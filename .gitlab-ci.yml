@@ -1,0 +1,30 @@
+# GitLab Pages 배포
+# - frontend/package.json 있으면: npm ci && npm run build → frontend/dist 를 public/ 으로 복사
+# - 없으면: pages/ 폴더(임시 소개 페이지)를 그대로 public/ 으로 배포
+# - Unity WebGL 빌드 결과물은 pages/ 아래(예: pages/game/)에 넣으면 같이 배포됨
+# 주소: https://<그룹>.<pages도메인>/<프로젝트>/  (Deploy → Pages 메뉴에서 확인)
+
+stages:
+  - deploy
+
+pages:
+  stage: deploy
+  image: node:20-alpine
+  script:
+    - rm -rf public && mkdir -p public
+    - |
+      if [ -f frontend/package.json ]; then
+        cd frontend
+        npm ci
+        # 하위 경로(/프로젝트명/) 배포라 vite.config 에 base: './' 필요 (절대경로면 자산 404)
+        npm run build
+        cd ..
+        cp -r frontend/dist/. public/
+      fi
+    - if [ -d pages ]; then cp -rn pages/. public/ || true; fi
+    - ls -la public
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
