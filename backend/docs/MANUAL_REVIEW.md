@@ -1,7 +1,7 @@
 # 처음부터 직접 확인하는 MVP2 검토 순서
 
 목표는 회원가입 → 로그인 → 과일 10개 → 전달 → 100코인 → 중복 지급 방지 → 재접속 후 유지입니다.
-현재 프론트 화면은 새 API와 계약을 맞추는 작업이 남아 있으므로 **PowerShell에서 실제 백엔드 API**를 확인합니다.
+이 문서는 **PowerShell에서 실제 백엔드 API**를 확인하는 절차입니다. 화면에서 검토하려면 [프론트·백엔드 연결 가이드](FRONTEND_REVIEW.md)를 먼저 읽으세요.
 아래 코드는 순서대로 복사해서 실행하세요. API 요청은 실제 로컬 DB에 테스트 계정과 기록을 만듭니다.
 
 ## 1. 코드와 준비물 확인
@@ -14,8 +14,7 @@ cd C:\Users\SSAFY\Desktop\S15P31B206
 git branch --show-current
 ```
 
-전체 코드는 현재 `feat/S15P31B206-49-mvp2-integration`에 있습니다. 개별 기능 브랜치에는 후속 기능이 없을 수 있습니다.
-다른 브랜치에 있다면 먼저 본인 수정 사항을 보존한 뒤 위 통합 브랜치로 전환하세요.
+기존 백엔드는 `main`에 병합됐습니다. 이번 프론트 연결은 `feat/S15P31B206-52-frontend-backend-integration`에서 검토합니다. 브랜치를 바꾸기 전에는 본인 수정 사항을 보존하세요.
 
 ```powershell
 cd C:\Users\SSAFY\Desktop\S15P31B206\backend

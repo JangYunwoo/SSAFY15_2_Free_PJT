@@ -103,3 +103,7 @@ Mock 요청이 아닌 실행 중인 서버에 PowerShell HttpClient로 요청했
 
 실행 방법과 오류 해결은 `../README.md`, 선택한 설계 규칙은 `MVP2_DESIGN.md`에서 확인할 수 있다.
 명세의 항목별 대조와 차이점은 `SPEC_AUDIT.md`에 기록했다.
+
+## 프론트 연결 후 검증
+
+S15P31B206-52의 V3·프론트 연결 후 테스트 결과와 재시작·브라우저 검증은 [FRONTEND_VALIDATION.md](FRONTEND_VALIDATION.md)에 기록한다. 최신 화면 검토 순서는 [FRONTEND_REVIEW.md](FRONTEND_REVIEW.md)를 참고한다.
