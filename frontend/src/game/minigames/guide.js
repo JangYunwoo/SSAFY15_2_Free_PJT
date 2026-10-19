@@ -109,7 +109,7 @@ export class GuideGame extends MiniGame {
     const sk = npcSkin({ shirt: ['#3f7fe0', '#e04a3a', '#3fbf6a', '#f28c28', '#9b5de5', '#ffffff', '#2a2a33'][(i * 5 + 3) % 7], pants: ['#3a3f4a', '#5b8fd8', '#c9a26b'][i % 3], hair: HAIRS[(i * 3) % HAIRS.length], skin: TONES[(i * 7) % TONES.length] });
     const av = new Avatar(sk, { height: 1.6 });
     // 배낭
-    box(0.42, 0.5, 0.22, ['#e8413a', '#2f7fd8', '#ffd23f'][i % 3], 0, 0.95, -0.25, av.torso);
+    box(0.34, 0.42, 0.22, ['#e8413a', '#2f7fd8', '#ffd23f'][i % 3], 0, av.chestY(0.75), -av.frontZ() - 0.06, av.torso);
     av.root.position.set((Math.random() - 0.5) * 2, 0, -16); av.root.rotation.y = 0;
     this.scene.add(av.root);
     const prog = Math.min(1, this.helped / 10);

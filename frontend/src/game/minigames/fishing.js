@@ -76,12 +76,12 @@ export class FishingGame extends MiniGame {
     const s = this.avatar.s;
     // 낚싯대: 오른손에 쥠
     const rod = new THREE.Group();
-    rod.position.set(0, -7 * s, 0);
+    rod.position.set(0, -1.3 * s, 0);
     box(0.06, 0.06, 2.0, '#8a5428', 0, 0, 0.9, rod);
     box(0.09, 0.09, 0.3, '#3b2416', 0, 0, -0.05, rod);
     box(0.1, 0.1, 0.1, '#a5a5b5', 0.06, 0, 0.15, rod); // 릴
     this.tip = new THREE.Object3D(); this.tip.position.set(0, 0, 1.9); rod.add(this.tip);
-    this.avatar.joints.armR.add(rod);
+    this.avatar.joints.handR.add(rod);
     this.armX = -0.9;
   }
 

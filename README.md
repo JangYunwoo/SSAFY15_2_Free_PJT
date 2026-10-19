@@ -35,6 +35,28 @@ http://localhost:5173/?slot=2   ← 탭 2: 곰돌이
 
 테스트: `cd backend && ./gradlew test`
 
+### 로컬 DB (Docker PostgreSQL)
+
+PostgreSQL 16을 컨테이너(`compose.yml`)로 띄워요. 백엔드 연결(드라이버·프로필·Flyway)은 아직 안 돼 있어서 백엔드는 지금처럼 H2를 써요.
+
+```bash
+cp .env.example .env    # 처음 한 번: DB_PASSWORD 를 본인 값으로 바꾸기 (.env 는 Git에 안 올라감)
+docker compose up -d
+docker compose ps       # STATUS 가 (healthy) 면 준비 끝
+```
+
+| 할 일 | 명령 (프로젝트 루트) |
+|---|---|
+| 켜기 | `docker compose up -d` |
+| 상태 확인 | `docker compose ps` (`healthy` 확인) · 로그 `docker compose logs -f postgres` |
+| 끄기 (데이터 유지) | `docker compose stop` 또는 `docker compose down` |
+| psql 접속 | `docker compose exec postgres psql -U seoulisland -d seoulisland` |
+| **데이터까지 지우기** | `docker compose down -v` (볼륨 삭제 — 되돌릴 수 없음) |
+
+- 접속 정보: `jdbc:postgresql://localhost:5432/seoulisland`, 사용자·DB 이름 `seoulisland`, 비밀번호는 `.env`의 `DB_PASSWORD`
+- 데이터는 named volume `seoulisland-postgres-data`에 저장돼요. 컨테이너를 재시작하거나 `docker compose down` 후 다시 `up` 해도 남고, `-v`를 붙일 때만 지워져요.
+- 5432 포트를 이미 다른 PostgreSQL이 쓰고 있으면 그걸 끄고 띄워 주세요.
+
 ## 게임
 
 | 키 | 동작 |

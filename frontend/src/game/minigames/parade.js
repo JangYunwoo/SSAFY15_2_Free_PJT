@@ -86,8 +86,9 @@ export class ParadeGame extends MiniGame {
       const av = new Avatar(sk, { height: lead ? 1.8 : 1.55 });
       // 망토 (국기 색 세 줄)
       const cape = CAPES[i % CAPES.length];
-      cape.forEach((c, j) => box(0.4, 0.75 / 3, 0.04, c, 0, 0.95 - j * 0.25, -0.23, av.torso));
-      if (lead) { box(0.06, 0.9, 0.06, '#8a5428', 0, -0.4, 0.12, av.joints.armR); box(0.5, 0.32, 0.03, '#e8413a', 0.25, 0.05, 0.12, av.joints.armR); }
+      const top = av.chestY(1) + 0.08, len = top * 0.79, w = av.P.bodyW * av.s * 1.3;
+      cape.forEach((c, j) => box(w, len / 3, 0.04, c, 0, top - len / 6 - j * len / 3, -av.frontZ() - 0.02, av.torso));
+      if (lead) { box(0.06, 0.9, 0.06, '#8a5428', 0, 0.07, 0.12, av.joints.handR); box(0.5, 0.32, 0.03, '#e8413a', 0.25, 0.52, 0.12, av.joints.handR); }
       av.root.position.set(x, 0, z); s.add(av.root);
       return { av, st: { move: null, t: 0, baseY: 0, yaw: 0, march: true } };
     };

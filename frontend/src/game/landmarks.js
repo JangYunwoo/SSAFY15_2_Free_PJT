@@ -619,13 +619,31 @@ const B = {
     sign('노량진수산시장', '노량진수산시장 (동작구)', ['새벽마다 경매가 열리는 노량진수산시장이에요.\n바로 앞 한강 부두에서 낚시도 해 봐요!'], 2.6, 1.6);
   },
   snu({ M, col, sign, tree }) {
-    // 정문 (ㅅ·ㄷ·ㄱ을 본뜬 조형 문)
-    M.box(0.35, 3.0, 0.5, '#d8d6d0', -1.4, 1.5, 0, 0, 0, -0.35);
-    M.box(0.35, 3.0, 0.5, '#d8d6d0', -0.4, 1.5, 0, 0, 0, 0.35);
-    M.box(2.4, 0.35, 0.5, '#d8d6d0', 0.6, 2.9, 0);
-    M.box(0.35, 2.9, 0.5, '#d8d6d0', 1.65, 1.45, 0);
-    M.box(1.2, 0.35, 0.5, '#d8d6d0', 1.1, 1.5, 0);
-    col(-1.95, -1.0, -0.3, 0.3); col(-0.8, 0.15, -0.3, 0.3); col(1.45, 1.85, -0.3, 0.3);
+    // 샤 정문: 꼭짓점에서 만나는 ㅅ과 오른쪽으로 뻗는 가로 획.
+    const silver = '#d8d6d0', thickness = 0.28, depth = 0.5;
+    const apexX = -0.5, apexY = 2.9, feet = [-2.1, 1.1];
+    const pillarX = 1.65, pillarHeight = 3.55, armLength = 0.7;
+    const beam = (x0, y0, x1, y1) => {
+      const dx = x1 - x0, dy = y1 - y0;
+      M.box(thickness, Math.hypot(dx, dy), depth, silver,
+        (x0 + x1) / 2, (y0 + y1) / 2, 0, 0, 0, -Math.atan2(dx, dy));
+    };
+    for (const foot of feet) beam(foot, 0.12, apexX, apexY);
+    // 넓은 ㅅ 옆에 더 높은 ㅑ를 세우고, 두 가로 획은 상단에 모은다.
+    M.box(thickness, pillarHeight, depth, silver, pillarX, pillarHeight / 2, 0);
+    for (const y of [2.9, 1.95]) {
+      M.box(armLength, thickness, depth, silver,
+        pillarX + (armLength - thickness) / 2, y, 0);
+    }
+    // 캐릭터 높이의 사선 하단만 충돌 처리해 중앙 통로를 비워 둔다.
+    for (let i = 0; i < 3; i++) {
+      const t = (i + 0.5) / 8;
+      for (const foot of feet) {
+        const x = foot + (apexX - foot) * t;
+        col(x - 0.25, x + 0.25, -0.3, 0.3);
+      }
+    }
+    col(pillarX - 0.21, pillarX + 0.21, -0.3, 0.3);
     for (const [x, z] of [[-2.2, -1], [2.2, -1]]) tree(x, z, 'ginkgo');
     sign('서울대학교', '서울대학교 (관악구)', ['관악산 아래 서울대학교 정문이에요.\n관악구는 젊은 사람이 많이 사는 동네예요.'], 2.2, 0.9);
   },
