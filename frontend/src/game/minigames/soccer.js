@@ -6,18 +6,21 @@ import { signTexture, rng } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
+import { SoccerPhysics, BALL_RADIUS, PITCH } from './soccerPhysics.js';
+import { createSoccerBall } from './soccerBall.js';
+import { SoccerSteering } from './soccerAI.js';
 
 // 경기장: x = 골대 방향(우리 팀은 +x 쪽 골대를 공격), z = 옆줄
-const FX = 11, FZ = 7, MOUTH = 1.7, NET = 1.2;
+const { halfLength: FX, halfWidth: FZ, goalHalfWidth: MOUTH, goalDepth: NET } = PITCH;
 const BLUE = '#3f7fe0', RED = '#e04a3a';
 const CONTROL_V = 9.5;   // 이보다 느린 공만 잡을 수 있음
-const FRICTION = 1.1;
+const TACKLE_TIME = 0.22, TACKLE_COOLDOWN = 1.2, TACKLE_REACH = 1.35;
 
 // 3:3 축구 — 나 + AI 팀원 2명(수비·골키퍼) vs AI 3명
 export class SoccerGame extends MiniGame {
   static meta = {
     id: 'soccer', title: '3:3 축구', duration: 90, resultTitle: '경기 종료!', fov: 42, sky: '#8fcdf0',
-    hint: 'WASD 이동 · Shift 달리기 · Space 슛 · E 패스 — 공에 가까이 가면 드리블해요. 오른쪽 골대에 넣으세요!',
+    hint: 'WASD 이동 · Shift 달리기 · Space 슛 · E 패스 · Q 태클 — 오른쪽 골대에 넣으세요!',
   };
 
   build() {
@@ -59,15 +62,23 @@ export class SoccerGame extends MiniGame {
 
     // 공
     this.ball = new THREE.Group();
-    const bm = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 0), toonMat({ color: '#ffffff', flatShading: true }));
+    const bm = createSoccerBall(BALL_RADIUS);
     bm.castShadow = true; this.ball.add(bm); this.ballMesh = bm;
-    for (const [x, y, z] of [[0.17, 0.05, 0], [-0.12, 0.12, 0.1], [0, -0.15, -0.12], [0.02, 0.1, -0.17]]) box(0.1, 0.1, 0.1, '#222222', x, y, z, bm);
     s.add(this.ball);
     this.bpos = new THREE.Vector3(); this.bvel = new THREE.Vector3(); this.by = 0; this.bvy = 0;
+    this.physics = new SoccerPhysics();
 
     // 내 발밑 표시
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 12), new THREE.MeshBasicMaterial({ color: '#ffd23f' }));
     this.ring.rotation.x = -Math.PI / 2; s.add(this.ring);
+    // 발앞의 작은 꺾쇠가 실제 캐릭터 정면(+z)을 가리킨다.
+    const chevron = new THREE.Shape();
+    chevron.moveTo(-0.17, 0.12); chevron.lineTo(0, -0.06); chevron.lineTo(0.17, 0.12);
+    chevron.lineTo(0.17, -0.02); chevron.lineTo(0, -0.2); chevron.lineTo(-0.17, -0.02);
+    chevron.closePath();
+    this.facingArrow = new THREE.Mesh(new THREE.ShapeGeometry(chevron).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#ffd23f', side: THREE.DoubleSide }));
+    s.add(this.facingArrow);
 
     // AI 선수 (팀원 2 + 상대 3)
     const mk = (team, role, i) => {
@@ -79,6 +90,7 @@ export class SoccerGame extends MiniGame {
       return { av, root: av.root, team, role, vel: new THREE.Vector3(), yaw: 0, cd: 0, think: 0, plan: null };
     };
     this.ai = [mk('B', 'df', 0), mk('B', 'gk', 1), mk('R', 'fw', 2), mk('R', 'df', 3), mk('R', 'gk', 4)];
+    this.aiSteering = new SoccerSteering(PITCH);
 
     this.camera.position.set(0, 17, 13.5);
     this.camera.lookAt(0, 0, 0.6);
@@ -92,6 +104,8 @@ export class SoccerGame extends MiniGame {
 
   // 시작 위치 (킥오프: kick 팀의 공격수가 공 앞에)
   kickoff(kick) {
+    this.tackleT = 0; this.tackleCD = 0; this.tackleDir = new THREE.Vector3();
+    this.ring.material.color.set('#ffd23f'); this.ring.scale.setScalar(1);
     const home = {
       B: { fw: [-1.6, 0], df: [-6, 2.2], gk: [-FX + 0.8, 0] },
       R: { fw: [1.6, 0], df: [6, -2.2], gk: [FX - 0.8, 0] },
@@ -104,6 +118,8 @@ export class SoccerGame extends MiniGame {
     const fw = this.all.find((p) => p.team === kick && p.role === 'fw');
     fw.root.position.set(kick === 'B' ? -0.5 : 0.5, 0, 0);
     this.bpos.set(0, 0, 0); this.bvel.set(0, 0, 0); this.by = 0; this.bvy = 0;
+    this.physics.reset(); this.ballMesh.quaternion.identity();
+    this.aiSteering.reset(this.all, this.bpos, this.bvel);
     this.owner = null; this.pause = 0.6;
   }
 
@@ -115,7 +131,7 @@ export class SoccerGame extends MiniGame {
 
   // ---------- 공 ----------
   syncBall() {
-    this.ball.position.set(this.bpos.x, 0.22 + this.by, this.bpos.z);
+    this.ball.position.set(this.bpos.x, BALL_RADIUS + this.by, this.bpos.z);
   }
   kick(p, dir, power, lift = 0) {
     dir.setY(0).normalize();
@@ -123,6 +139,8 @@ export class SoccerGame extends MiniGame {
     this.bvy = lift;
     this.owner = null; p.cd = 0.4;
     this.bpos.addScaledVector(dir, 0.15);
+    this.physics.ball.quaternion.copy(this.ballMesh.quaternion);
+    this.physics.ball.angularVelocity.set(this.bvel.z / BALL_RADIUS, 0, -this.bvel.x / BALL_RADIUS);
     sfx.catch(Math.min(12, power / 1.4));
   }
   goalTarget(team) { return new THREE.Vector3(team === 'B' ? FX : -FX, 0, 0); }
@@ -150,35 +168,20 @@ export class SoccerGame extends MiniGame {
       const atk = this.owner.team === 'B' ? 1 : -1;
       if (Math.sign(want.x) !== atk) want.x = THREE.MathUtils.clamp(want.x, -FX + 0.25, FX - 0.25);
       this.bpos.lerp(want, Math.min(1, dt * 16));
-      this.by = 0;
+      this.by = 0; this.bvy = 0;
     } else {
-      this.bpos.addScaledVector(this.bvel, dt);
-      this.bvel.multiplyScalar(Math.exp(-FRICTION * dt * (this.by > 0.01 ? 0.3 : 1)));
-      // 뜬 공
-      if (this.by > 0 || this.bvy > 0) {
-        this.bvy -= 22 * dt; this.by += this.bvy * dt;
-        if (this.by <= 0) { this.by = 0; this.bvy = Math.abs(this.bvy) > 2 ? -this.bvy * 0.35 : 0; }
-      }
+      const next = this.physics.step(dt, { position: this.bpos, velocity: this.bvel,
+        height: this.by, verticalVelocity: this.bvy }, this.all);
+      this.bpos.set(next.x, 0, next.z); this.bvel.set(next.vx, 0, next.vz);
+      this.by = next.height; this.bvy = next.vy;
+      this.ballMesh.quaternion.copy(next.quaternion);
     }
     const b = this.bpos;
     // 골 판정 (크로스바 아래로 골문 통과)
-    if (Math.abs(b.x) > FX && Math.abs(b.z) < MOUTH - 0.1 && this.by < 1.15) {
+    if (Math.abs(b.x) > FX + BALL_RADIUS && Math.abs(b.z) < MOUTH - BALL_RADIUS && this.by + 2 * BALL_RADIUS < PITCH.goalHeight) {
       if (!this.goalT) this.scoreGoal(b.x > 0 ? 'B' : 'R');
-      b.x = Math.sign(b.x) * Math.min(Math.abs(b.x), FX + NET - 0.25);
-      b.z = THREE.MathUtils.clamp(b.z, -MOUTH + 0.2, MOUTH - 0.2);
-      this.bvel.multiplyScalar(0.5);
-    } else {
-      // 옆줄/골라인 벽에 튕김 (광고판)
-      if (Math.abs(b.z) > FZ - 0.2) { b.z = Math.sign(b.z) * (FZ - 0.2); this.bvel.z *= -0.6; }
-      if (Math.abs(b.x) > FX - 0.2 && !(Math.abs(b.z) < MOUTH - 0.1 && this.by < 1.15)) {
-        if (Math.abs(b.x) < FX + 0.3) { b.x = Math.sign(b.x) * (FX - 0.2); this.bvel.x *= -0.6; if (this.owner) this.owner = null; }
-      }
     }
-    if (!this.owner) {
-      const sp = this.bvel.length();
-      this.ballMesh.rotation.z -= this.bvel.x * dt * 4; this.ballMesh.rotation.x += this.bvel.z * dt * 4;
-      if (sp < 0.05) this.bvel.set(0, 0, 0);
-    } else {
+    if (this.owner) {
       this.ballMesh.rotation.z -= this.bvel.x * dt * 3; this.ballMesh.rotation.x += this.bvel.z * dt * 3;
     }
     this.syncBall();
@@ -233,6 +236,31 @@ export class SoccerGame extends MiniGame {
   }
 
   // ---------- 선수 이동 ----------
+  tackle() {
+    if (this.tackleCD > 0 || (this.owner && this.owner.team === this.me.team)) return;
+    this.tackleCD = TACKLE_COOLDOWN; this.tackleT = TACKLE_TIME;
+    this.tackleDir.set(Math.sin(this.me.yaw), 0, Math.cos(this.me.yaw));
+    if (this.owner) {
+      const to = this.owner.root.position.clone().sub(this.me.root.position).setY(0);
+      if (to.lengthSq() > 0 && to.lengthSq() <= 2.8 ** 2) this.tackleDir.copy(to.normalize());
+    }
+    this.me.vel.copy(this.tackleDir).multiplyScalar(9);
+    this.tryTackle();
+  }
+  tryTackle() {
+    if (this.tackleT <= 0 || this.by > 0.6) return;
+    const opponent = this.owner;
+    if (opponent && opponent.team === this.me.team) return;
+    const target = opponent ? opponent.root.position : this.bpos;
+    const distance = Math.hypot(target.x - this.me.root.position.x, target.z - this.me.root.position.z);
+    if (distance > TACKLE_REACH) return;
+    if (opponent) opponent.cd = Math.max(opponent.cd, 1);
+    this.owner = this.me; this.lastTouch = this.me; this.me.cd = 0;
+    this.bvel.set(0, 0, 0); this.by = 0; this.bvy = 0; this.tackleT = 0;
+    this.me.vel.multiplyScalar(0.35);
+    this.float(this.me.root.position.clone().add(new THREE.Vector3(0, 2, 0)), '태클 성공!', 'gold');
+    sfx.click();
+  }
   moveP(p, dir, speed, dt) {
     const k = 1 - Math.exp(-dt * 10);
     p.vel.lerp(dir.clone().setY(0).multiplyScalar(speed), k);
@@ -253,6 +281,11 @@ export class SoccerGame extends MiniGame {
   }
 
   userStep(dt, keys) {
+    if (this.tackleT > 0) {
+      const v = this.moveP(this.me, this.tackleDir, 9, dt);
+      this.me.av.animate(dt, this.t, { moving: true, run: v > 0.4, yaw: this.me.yaw });
+      return;
+    }
     const mv = new THREE.Vector3();
     if (keys.has('KeyW') || keys.has('ArrowUp')) mv.z -= 1;
     if (keys.has('KeyS') || keys.has('ArrowDown')) mv.z += 1;
@@ -267,6 +300,8 @@ export class SoccerGame extends MiniGame {
   keyDown(code) {
     if (this.state !== 'play' || this.goalT || this.pause > 0) return;
     const me = this.me;
+    if (code === 'KeyQ') { this.tackle(); return; }
+    if (this.tackleT > 0) return;
     if (code === 'Space') {
       const near = Math.hypot(me.root.position.x - this.bpos.x, me.root.position.z - this.bpos.z) < 1.0 && this.by < 0.6;
       if (this.owner === me || (near && !this.owner)) {
@@ -302,6 +337,8 @@ export class SoccerGame extends MiniGame {
     const opps = this.all.filter((q) => q.team !== p.team);
     const has = this.owner && this.owner.team === p.team;
     const dir = new THREE.Vector3();
+    const target = new THREE.Vector3();
+    let pursue = false;
     let speed = 4.0;
 
     if (this.owner === p) {
@@ -314,6 +351,7 @@ export class SoccerGame extends MiniGame {
       const blocker = opps.find((q) => { const r = q.root.position.clone().sub(pos); return r.length() < 1.8 && r.normalize().dot(dir) > 0.6; });
       if (blocker) dir.z += (pos.z > blocker.root.position.z ? 1 : -1) * 1.2;
       dir.normalize();
+      target.copy(pos).addScaledVector(dir, 3);
       speed = 4.2;
       p.think -= dt;
       if (p.think <= 0) {
@@ -339,30 +377,28 @@ export class SoccerGame extends MiniGame {
       const bd = Math.hypot(b.x - ownGoalX, b.z);
       if (!has && bd < 3.2 && Math.sign(b.x) === Math.sign(ownGoalX)) { dir.set(b.x - pos.x, 0, b.z - pos.z); speed = 5.0; }
       else { dir.set(gx - pos.x, 0, THREE.MathUtils.clamp(b.z * 0.55, -MOUTH + 0.3, MOUTH - 0.3) - pos.z); speed = 4.2; if (dir.length() < 0.15) dir.set(0, 0, 0); }
-      if (dir.lengthSq() > 1) dir.normalize();
+      target.copy(pos).add(dir);
     } else {
       // 필드: 팀에서 공에 가장 가까운 필드 선수가 공을 쫓음
       const field = mates.filter((q) => q.role !== 'gk');
       const dist = (q) => Math.hypot(q.root.position.x - b.x, q.root.position.z - b.z);
       const chaser = field.reduce((a, c) => (dist(c) < dist(a) ? c : a));
       if (!has && chaser === p) {
-        // 공 뒤쪽(자기 골대 쪽)에서 접근
-        const tgt = b.clone().add(new THREE.Vector3(-atk * 0.35, 0, 0)).add(this.bvel.clone().multiplyScalar(0.25));
-        dir.set(tgt.x - pos.x, 0, tgt.z - pos.z);
+        // Yuka Pursuit가 공의 속도와 방향을 보고 앞쪽 지점을 예측한다.
+        pursue = true;
         speed = p.team === 'R' ? 5.4 : 5.6;
       } else if (has) {
         // 공격 지원: 공보다 앞, 반대편 옆으로 벌림
         const tx = THREE.MathUtils.clamp(b.x + atk * 3.5, -FX + 2, FX - 2);
         const tz = THREE.MathUtils.clamp(-b.z * 0.6 + (p.role === 'df' ? -atk * 2 : atk * 2), -FZ + 1, FZ - 1);
-        dir.set(tx - pos.x, 0, tz - pos.z); speed = 4.4;
+        target.set(tx, 0, tz); speed = 4.4;
       } else {
         // 수비: 공과 자기 골대 사이
         const tx = THREE.MathUtils.lerp(ownGoalX, b.x, 0.55), tz = b.z * 0.6;
-        dir.set(tx - pos.x, 0, tz - pos.z); speed = 4.6;
+        target.set(tx, 0, tz); speed = 4.6;
       }
-      if (dir.length() < 0.2) dir.set(0, 0, 0); else dir.normalize();
     }
-    const v = this.moveP(p, dir, speed, dt);
+    const v = this.aiSteering.move(p, target, speed, pursue, dt);
     p.av.animate(dt, this.t, { moving: v > 0.4, run: v > 4.8, yaw: p.yaw });
   }
   openness(q, opps) { return opps.reduce((m, o) => Math.min(m, o.root.position.distanceTo(q.root.position)), 99); }
@@ -370,12 +406,13 @@ export class SoccerGame extends MiniGame {
   idle(dt, t) {
     this.t = t;
     for (const p of this.all) p.av.animate(dt, t, { yaw: p.yaw, wave: this.state === 'done' && p.team === (this.result === 'L' ? 'R' : 'B') });
-    this.ring.position.set(this.player.position.x, 0.03, this.player.position.z);
+    this.syncIndicators();
     this.syncBall();
   }
 
   step(dt, t) {
     this.t = t;
+    this.tackleCD = Math.max(0, this.tackleCD - dt);
     for (const p of this.all) p.cd = Math.max(0, p.cd - dt);
     if (this.goalT) {
       // 골 세리머니 → 킥오프
@@ -388,18 +425,29 @@ export class SoccerGame extends MiniGame {
       for (const p of this.all) p.av.animate(dt, t, { yaw: p.yaw });
     } else {
       this.userStep(dt, this.keysRef);
+      this.aiSteering.sync(this.all, this.bpos, this.bvel, this.owner);
       for (const p of this.ai) this.aiStep(p, dt);
       this.separate();
+      this.tryTackle();
+      this.tackleT = Math.max(0, this.tackleT - dt);
       this.stepBall(dt);
       this.contest(dt);
     }
-    this.ring.position.set(this.player.position.x, 0.03, this.player.position.z);
+    this.syncIndicators();
+    this.ring.material.color.set(this.tackleT > 0 ? '#62e8ff' : '#ffd23f');
+    this.ring.scale.setScalar(this.tackleT > 0 ? 1.5 : 1);
     // 카메라는 공을 살짝 따라감
     this.camera.position.x += (this.bpos.x * 0.35 - this.camera.position.x) * Math.min(1, dt * 2);
     this.camera.lookAt(this.camera.position.x, 0, 0.6);
     if (this.time <= 0) this.endMatch();
   }
   update(dt, t, keys) { this.keysRef = keys; super.update(dt, t, keys); }
+  syncIndicators() {
+    const pos = this.player.position, yaw = this.player.rotation.y;
+    this.ring.position.set(pos.x, 0.03, pos.z);
+    this.facingArrow.position.set(pos.x + Math.sin(yaw) * 0.85, 0.045, pos.z + Math.cos(yaw) * 0.85);
+    this.facingArrow.rotation.y = yaw;
+  }
 
   endMatch() {
     if (this.result) return;
@@ -411,7 +459,7 @@ export class SoccerGame extends MiniGame {
   }
   finish() { this.endMatch(); super.finish(); }
 
-  extraText() { return `블루 ${this.goals.B} : ${this.goals.R} 레드`; }
+  extraText() { return `블루 ${this.goals.B} : ${this.goals.R} 레드 · Q 태클 ${this.tackleCD > 0 ? `${this.tackleCD.toFixed(1)}초` : '준비!'}`; }
   resultRows() {
     const rows = [['최종 스코어', `블루 ${this.goals.B} : ${this.goals.R} 레드`], ['내가 넣은 골', `${this.myGoals}골`]];
     if (this.bonus) rows.push([this.result === 'W' ? '승리 보너스' : '무승부 보너스', `+${this.bonus}`]);

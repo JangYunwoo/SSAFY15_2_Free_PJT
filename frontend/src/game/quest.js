@@ -31,7 +31,8 @@ export class FruitQuest {
     const face = Math.atan2(37.5 - GIVER.x, -13.5 - GIVER.z);
     this.giver = new Villager(world, GIVER, GIVER.x, GIVER.z, face);
     world.villagers.push(this.giver);
-    world.interactables.push({ x: GIVER.x, z: GIVER.z, r: 1.8, label: `${GIVER.name}에게 말 걸기 · 과일 심부름`, kind: 'quest' });
+    // questCode·giver·place: 퀘스트 수첩의 '누가 주는지'와 '지도에서 보기'가 씀 (서버가 퀘스트에 NPC·장소를 주면 그걸로 바꿈)
+    world.interactables.push({ x: GIVER.x, z: GIVER.z, r: 1.8, label: `${GIVER.name}에게 말 걸기 · 과일 심부름`, kind: 'quest', questCode: FRUIT_QUEST, giver: GIVER.name, place: '경동시장' });
     // 과일 (자리는 서버가 알려 줌 → load 에서 만듦)
     this.fruits = [];
     this.fruitGeo = new THREE.SphereGeometry(0.24, 14, 10);
