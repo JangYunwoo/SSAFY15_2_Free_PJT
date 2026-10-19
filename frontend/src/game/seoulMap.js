@@ -22,10 +22,11 @@ const STREAMS = [
   { name: '샛강', w: 1.0, pts: [[126.951, 37.5185], [126.938, 37.5148], [126.927, 37.5178], [126.917, 37.5238], [126.906, 37.5325]] },
 ];
 
-// 한강 다리 (lon, 다리 중심 위도)
+// 한강 다리 (이름, lon, 다리 중심 위도, 동서 타일 보정)
 // 서울섬엔 간격을 넉넉히 두고 꼭 필요한 다리만 (서→동): 서쪽 · 여의도 · 노들섬 · 반포(무지개분수) · 성수 · 잠실
 export const BRIDGES = [
-  ['양화대교', 126.9033, 37.546], ['마포대교', 126.9345, 37.533], ['한강대교', 126.9595, 37.520],
+  ['양화대교', 126.9033, 37.546], ['마포대교', 126.9345, 37.533],
+  ['한강대교', 126.9595, 37.520, 3], // 노들섬 텃밭 동쪽으로 진입 공간 확보
   ['반포대교', 126.9963, 37.515], ['성수대교', 127.0345, 37.534], ['잠실대교', 127.0925, 37.526],
 ];
 
@@ -81,7 +82,7 @@ export const LANDMARKS = [
   // 성형외과·가구점은 강남역 앞에 줄지어 겹쳐 보여서, 강남역은 두고 코엑스 남쪽 빈 땅으로 띄워 놓음
   { id: 'clinic', gu: '강남구', x: 44, z: 53.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 성형외과 (강남역 동쪽)
   { id: 'furniture', gu: '강남구', x: 55, z: 62, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },    // 가구거리 (코엑스 남쪽)
-  { id: 'ballpark', gu: '송파구', x: 66.3, z: 40.5, hw: 1.8, hd: 1.9, zone: 1, ground: 'plaza', door: [0, -2.1] },  // 잠실야구장 (홈런 더비) — 실제보다 조금 동쪽 (탄천 자리를 피함)
+  { id: 'ballpark', gu: '송파구', x: 66.3, z: 40.5, hw: 2.5, hd: 2.9, zone: 1, ground: 'plaza', door: [0, 3.1] },  // 잠실야구장 (홈런 더비) — 실제보다 조금 동쪽 (탄천 자리를 피함)
   { id: 'lotte', gu: '송파구', x: 74.5, z: 37.5, hw: 2.2, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.4] },
   { id: 'seokchon', gu: '송파구', x: 75, z: 42.5, hw: 3.6, hd: 2.3, zone: 1, door: [0, -2.4] },
   { id: 'olympic', gu: '송파구', x: 88, z: 31, hw: 6.5, hd: 5, zone: 2, door: [-6.6, 0] },
@@ -316,9 +317,9 @@ export class SeoulMap {
   }
 
   hanBridges() {
-    for (const [name, lon, lat] of BRIDGES) {
+    for (const [name, lon, lat, offsetX = 0] of BRIDGES) {
       const [bx, bz] = geo(lon, lat);
-      const tx0 = Math.floor(bx + HX), tc = Math.floor(bz + HZ);
+      const tx0 = Math.floor(bx + HX) + offsetX, tc = Math.floor(bz + HZ);
       let zN = -1, zS = -1;
       for (let tz = tc; tz >= Math.max(0, tc - 25); tz--) { const k = this.i(tx0, tz); if (this.isLand(k) && this.north(k) && this.zone[k] !== ZN.FOREST) { zN = tz; break; } }
       for (let tz = tc; tz < Math.min(NZ, tc + 25); tz++) { const k = this.i(tx0, tz); if (this.isLand(k) && this.south(k)) { zS = tz; break; } }

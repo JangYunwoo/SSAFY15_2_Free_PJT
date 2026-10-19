@@ -6,7 +6,7 @@ import { RunnerGame } from './runner.js';
 import { SoccerGame } from './soccer.js';
 import { DuckBoatGame } from './duckboat.js';
 import { LockGame } from './locks.js';
-import { CatchBallGame } from './catchball.js';
+import { FieldingGame as CatchBallGame } from './fielding.js';
 import { FeedGame } from './feed.js';
 import { KartGame } from './kart.js';
 import { KaraokeGame } from './karaoke.js';
