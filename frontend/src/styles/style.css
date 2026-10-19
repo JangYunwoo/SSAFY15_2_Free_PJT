@@ -440,6 +440,10 @@ button, input { font-family: inherit; color: inherit; }
 .bag-coins b.plus { color: var(--greenDk); }
 .bag-coins b.minus { color: #E0628A; }
 #bell small { font-size: 11px; opacity: .6; }
+/* 로그인 풀림 안내 */
+#expiredPanel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 32px)); z-index: 30; text-align: center; pointer-events: auto; }
+#expiredPanel h2 { margin: 0 0 6px; font-size: 22px; font-weight: var(--weight); }
+#expiredPanel p { margin: 0 0 16px; color: var(--sub); line-height: 1.6; }
 #rankingPanel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); pointer-events: auto; text-align: center; }
 #rankingPanel h2 { margin: 0 0 10px; font-size: 22px; font-weight: var(--weight); }
 .rank-select { width: 100%; font: inherit; font-size: 16px; color: var(--fg); background: var(--chip); border: none; border-radius: 999px; padding: 8px 14px; margin-bottom: 10px; outline: none; }
