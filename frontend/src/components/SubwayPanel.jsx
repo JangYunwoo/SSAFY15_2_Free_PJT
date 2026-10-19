@@ -7,13 +7,13 @@ export default function SubwayPanel({ engine }) {
   return (
     <div id="subwayPanel" className="panel">
       <h2><span className="line2-badge">2</span> 2호선 <b>{sw.here}</b>역</h2>
-      <p className="subway-sub">어디로 갈까요? 역을 누르거나 숫자키를 눌러요</p>
+      <p className="subway-sub">초록 순환열차를 타고 어디로 갈까요? 역을 누르거나 숫자키를 눌러요</p>
       <div className="subway-loop">
         <div className="loop-line" />
         {sw.stops.map((s) => (
           <button key={s.id} type="button" className={`stop${s.here ? ' here' : ''}`} style={{ left: `${s.left}%`, top: `${s.top}%` }}
             disabled={s.here} onClick={() => engine.rideTo(s.id)}>
-            <i /><b>{s.name}</b><small>{s.here ? '현재 위치' : `${s.key} · ${s.minutes}분`}</small><em>{s.near}</em>
+            <i /><b>{s.name}</b><small>{s.here ? '현재 위치' : s.secs ? `${s.key} · 약 ${s.secs}초` : `${s.key} · ${s.minutes}분`}</small><em>{s.near}</em>
           </button>
         ))}
       </div>

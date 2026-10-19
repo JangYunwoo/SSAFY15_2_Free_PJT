@@ -326,6 +326,7 @@ export class World {
       ...this.signSpots.map((p) => ({ x: p.x, z: p.z, r: p.r ?? SIGN_CLEAR })),
       ...this.markers.map((mk) => ({ x: mk.position.x, z: mk.position.z, r: SIGN_CLEAR })),
       ...this.villagers.map((v) => ({ x: v.x, z: v.z, r: 2.4 })),
+      ...(this.trackClear || []),
       { x: this.spawn.x, z: this.spawn.z, r: SPAWN_CLEAR },
     ];
     const gone = new Set();
@@ -513,6 +514,7 @@ export class World {
   }
   // 노을·밤 정도(0~1)에 맞춰 불빛 켜기
   setLamps(on) {
+    this.railway?.setNight(on > 0.45);
     if (!this.lampBulb) return;
     const k = THREE.MathUtils.smoothstep(on, 0.25, 0.6);
     this.lampBulb.color.set('#ffe7a8').lerp(new THREE.Color('#fff4d0'), k);
@@ -571,7 +573,7 @@ export class World {
       if (!m.inb(tx, tz)) continue;
       const k = m.i(tx, tz);
       if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK) continue;
-      if (!this.canWalk(x, z, 0.3)) continue;
+      if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k)) continue;
       for (let j = 0; j < 3; j++) fpos.push([x + (r() - 0.5) * 0.7, z + (r() - 0.5) * 0.7]);
     }
     const FL = ['#ffffff', '#ffd166', '#ff8fa3', '#c3a6ff', '#ffffff'].map((c) => soft(c));
@@ -690,6 +692,7 @@ export class World {
     } else U.stOn.value = 0;
     // 멀리 있는 나무 구역은 안 그림 (휘는 지평선 때문에 자동 컬링 대신 거리로)
     if (playerPos) for (const im of this.treeMeshes || []) { const c = im.userData.c; im.visible = Math.hypot(c[0] - playerPos.x, c[1] - playerPos.z) < 125; }
+    this.railway?.update(dt);
     for (const tex of this.spinners || []) tex.offset.y = (tex.offset.y - dt * 0.6) % 1; // 미용실 기둥
     for (const mk of this.markers) { mk.position.y = mk.userData.y + Math.sin(t * 3) * 0.15; mk.rotation.y = t * 2; }
     if (this.fountain) {

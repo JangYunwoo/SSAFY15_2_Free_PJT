@@ -43,7 +43,8 @@ function entranceModel(name) {
   return g;
 }
 
-export function buildSubway(world) {
+// entrances=false: 자리만 고르고 건물은 railway.js 가 원래 서울섬 승강장으로 세움
+export function buildSubway(world, { entrances = true } = {}) {
   const m = world.map;
   world.stations = [];
   for (const st of STATIONS) {
@@ -68,6 +69,7 @@ export function buildSubway(world) {
     }
     if (!spot) { console.warn('역 자리를 못 찾음', st.name); continue; }
     const [x, z, f] = spot; // f: 1이면 입구가 남쪽, -1이면 북쪽
+    if (!entrances) { world.stations.push({ ...st, x, z, f, exit: [x, z + 1.9 * f] }); continue; }
     const g = entranceModel(st.name); g.position.set(x, 0, z); if (f < 0) g.rotation.y = Math.PI;
     world.scene.add(g);
     const rect = (x0, x1, z0, z1) => world.addCollider({ type: 'r', x0: x + Math.min(x0 * f, x1 * f), x1: x + Math.max(x0 * f, x1 * f), z0: z + Math.min(z0 * f, z1 * f), z1: z + Math.max(z0 * f, z1 * f) });

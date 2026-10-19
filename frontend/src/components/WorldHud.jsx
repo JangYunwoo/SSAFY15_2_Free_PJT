@@ -22,6 +22,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const place = useUi((s) => s.place);
   const placing = useUi((s) => s.placing);
   const shop = useUi((s) => s.shop);
+  const ride = useUi((s) => s.ride);
 
   const pad = (code) => ({
     onPointerDown: (e) => { e.preventDefault(); engine?.padKey(code, true); },
@@ -56,6 +57,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           </button>
         ) : <span key={i} />))}
       </div>
+      {ride && <div id="ride" className="pill">🚃 초록 순환열차 <span>{ride.to}역 가는 중</span></div>}
       {hint && <div id="hint">WASD로 서울섬을 걸어 보세요<br />땅을 클릭해도 그곳으로 걸어가요</div>}
       {prompt && !dialog && (
         <button type="button" id="prompt" onClick={() => engine?.interact()}><span className="k">E</span><span>{prompt}</span></button>

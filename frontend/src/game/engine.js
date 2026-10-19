@@ -16,6 +16,7 @@ import { Tour } from './tour.js';
 import { U, WORLD_CURVE } from './toon.js';
 import { ui, toast } from './ui.js';
 import { Save } from './save.js';
+import { buildRailway } from './railway.js';
 import { Interior, SHOP_INFO } from './interior.js';
 import { signTexture } from './textures.js';
 import { toonMat } from './toon.js';
@@ -41,7 +42,9 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
   await new Promise((r) => setTimeout(r, 50));
   const world = new World();
   const dayNight = new DayNight(world);
-  buildSubway(world);
+  buildSubway(world, { entrances: false });
+  world.railway = buildRailway(world);
+  if (!world.railway) { world.stations = []; buildSubway(world); } // 선로를 못 깔면 예전 지하철 입구로
   buildPiers(world);
   const taxi = new WaterTaxi(world);
   world.finishTrees();
@@ -135,6 +138,8 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
       const m = /^(Digit|Numpad)([1-9])$/.exec(e.code);
       if (m) { const s = ui.get().subway?.stops.find((x) => x.key === +m[2]); if (s) rideTo(s.id); }
       if (e.code === 'Escape') closeSubway();
+    } else if (mode === 'world' && trainRide) {
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     } else if (mode === 'world') {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (dialog?.choice && dialog.shown >= dialog.lines[dialog.i].length && dialog.i === dialog.lines.length - 1) {
@@ -277,16 +282,26 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
     let n = 0;
     const stops = world.stations.map((s) => {
       const cur = s.id === from, [left, top] = LOOP_POS[s.id];
-      return { id: s.id, name: s.name, near: s.near, left, top, here: cur, key: cur ? null : ++n, minutes: cur ? 0 : travelMinutes(here, s) };
+      return { id: s.id, name: s.name, near: s.near, left, top, here: cur, key: cur ? null : ++n, minutes: cur ? 0 : travelMinutes(here, s), secs: cur || !world.railway ? 0 : world.railway.rideSeconds(here.id, s.id) };
     });
     subway = { from };
     ui.set({ subway: { here: here.name, stops } });
   }
   function closeSubway() { subway = null; ui.set({ subway: null }); }
+  // 초록 순환열차: 실제로 선로를 따라 타고 감 (원래 서울섬 열차처럼)
+  let trainRide = null;
   function rideTo(id) {
     if (!subway) return;
     const from = world.stations.find((s) => s.id === subway.from), to = world.stations.find((s) => s.id === id);
     closeSubway(); sfx.click();
+    if (world.railway) {
+      goal = null; keys.clear(); airborne = false; vy = 0;
+      trainRide = { from, to };
+      world.railway.startRide(from.id, to.id, player.position);
+      ui.set({ ride: { to: to.name } });
+      toast('곧 열차가 들어와요~ 뿌우!');
+      return;
+    }
     transition(() => {
       ui.set({ travel: { kind: 'subway', title: `${from.name} → ${to.name}`, sub: `이번 역은 ${to.name}, ${to.name}역입니다` } });
       player.position.set(to.exit[0], 0, to.exit[1]);
@@ -438,7 +453,33 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
   function jump() { if (airborne) return; airborne = true; vy = 8.2; sfx.jump(); }
 
   let zoneT = 0;
+  function updateTrain(dt, t) {
+    const r = world.railway.updateRide(dt);
+    player.position.set(r.x, r.y || 0, r.z);
+    if (r.yaw !== undefined) yaw = r.yaw;
+    if (r.event === 'boarding') toast('탑승! 문이 닫힙니다~');
+    if (r.event === 'arrived') { sfx.open(); toast(`${trainRide.to.name}역 도착! 띵동~`); }
+    // 달리는 동안 카메라는 열차 뒤에서 따라감
+    if (r.heading) {
+      const want = Math.atan2(-r.heading[0], -r.heading[1]);
+      let dy = want - cam.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      cam.yaw += dy * (1 - Math.exp(-1.6 * dt));
+      cam.pitch += (0.8 - cam.pitch) * (1 - Math.exp(-1.6 * dt));
+      cam.dist += (16 - cam.dist) * (1 - Math.exp(-1.6 * dt));
+    } else if (r.phase === 'alight') cam.pitch += (0.55 - cam.pitch) * (1 - Math.exp(-3 * dt));
+    if (r.done) { trainRide = null; ui.set({ ride: null }); cam.dist = 14; }
+    avatar.animate(dt, t, { moving: r.walking, yaw });
+    world.update(dt, t, player.position, camera);
+    cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + 1, player.position.z), 1 - Math.exp(-dt * 6));
+    placeCamera();
+    ui.set({ prompt: null });
+    updateZone(dt);
+    drawMinimap();
+    tickClock(dt);
+  }
+
   function updateWorld(dt, t) {
+    if (trainRide) { updateTrain(dt, t); return; }
     const mv = new THREE.Vector3();
     if (taxi.riding) {
       const b = taxi.update(dt, t, dialog ? new Set() : keys, cam.yaw);
@@ -505,16 +546,19 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
       }
     }
 
-    zoneT += dt;
-    if (zoneT > 0.2) {
-      zoneT = 0;
-      const p = player.position;
-      let zone = world.placeName(p.x, p.z), bd = 9;
-      for (const l of world.landmarkPins) { const d = Math.hypot(l.x - p.x, l.z - p.z); if (d < bd) { bd = d; zone = l.name; } }
-      ui.merge('hud', { zone, area: world.areaName(p.x, p.z) });
-    }
+    updateZone(dt);
     drawMinimap();
     tickClock(dt);
+  }
+  // 지금 있는 곳 이름 (가까운 명소 → 없으면 구 이름)
+  function updateZone(dt) {
+    zoneT += dt;
+    if (zoneT < 0.2) return;
+    zoneT = 0;
+    const p = player.position;
+    let zone = world.placeName(p.x, p.z), bd = 9;
+    for (const l of world.landmarkPins) { const d = Math.hypot(l.x - p.x, l.z - p.z); if (d < bd) { bd = d; zone = l.name; } }
+    ui.merge('hud', { zone, area: world.areaName(p.x, p.z) });
   }
 
   // ---------- 팔각정 망원경 ----------
@@ -618,6 +662,14 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
       if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
       mctx.fillStyle = '#ff8fa3'; mctx.beginPath(); mctx.arc(x, y, 2.6 * dpr, 0, 7); mctx.fill();
       if (showNames) label(l.name, x, y - 6 * dpr, '#6b4f2e');
+    }
+    // 초록 순환열차 선로
+    const rail = world.railway;
+    if (rail) {
+      mctx.strokeStyle = '#3cb44a'; mctx.lineWidth = (big ? 3 : 2.5) * dpr; mctx.lineJoin = 'round';
+      mctx.beginPath();
+      for (let i = 0; i <= rail.n; i += 2) { const s = rail.s[i % rail.n]; i ? mctx.lineTo(sx(s.x), sy(s.z)) : mctx.moveTo(sx(s.x), sy(s.z)); }
+      mctx.stroke();
     }
     for (const it of world.interactables) {
       if (it.kind !== 'minigame') continue;
