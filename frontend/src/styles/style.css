@@ -324,6 +324,14 @@ button, input { font-family: inherit; color: inherit; }
 #zoneP { padding: 8px 20px 8px 10px; font-size: 20px; }
 #area { background: var(--areaBg); color: var(--areaFg); border-radius: 999px; padding: 3px 12px; font-size: 15px; }
 #bell { padding: 6px 16px; font-size: 17px; }
+/* 퀘스트 진행 (과일 심부름) */
+.quest-pill { position: relative; padding: 6px 16px 9px; font-size: 15px; overflow: hidden; }
+.quest-pill .quest-text b { color: var(--accent); }
+.quest-pill .quest-bar { position: absolute; left: 14px; right: 14px; bottom: 4px; height: 3px; border-radius: 3px; background: var(--chip); }
+.quest-pill .quest-bar i { display: block; height: 100%; border-radius: 3px; background: var(--green); transition: width .3s; }
+.quest-pill.ready { background: var(--green); color: #fff; }
+.quest-pill.ready .quest-text b { color: #fff; }
+.quest-pill.ready .quest-bar { display: none; }
 .btn-pill { border: none; padding: 6px 16px; font-size: 16px; cursor: pointer; pointer-events: auto; }
 .btn-pill small { font-size: 11px; opacity: .6; }
 .mapWrap { position: absolute; right: 16px; top: 14px; border-radius: 50%; background: var(--panel); padding: 6px; box-shadow: 0 4px 0 var(--shadow); pointer-events: auto; }

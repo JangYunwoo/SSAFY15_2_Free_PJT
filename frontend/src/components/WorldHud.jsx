@@ -24,6 +24,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const placing = useUi((s) => s.placing);
   const shop = useUi((s) => s.shop);
   const ride = useUi((s) => s.ride);
+  const quest = useUi((s) => s.quest);
 
   const pad = (code) => ({
     onPointerDown: (e) => { e.preventDefault(); engine?.padKey(code, true); },
@@ -39,6 +40,13 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <span className="pill" id="bell"><span className="coin" /><b>{coins.toLocaleString()}</b> 벨
           {server === 'offline' && <em className="offline" title="서버에 연결하지 못해서 이 브라우저에만 저장하고 있어요">오프라인</em>}
         </span>
+        {quest && !inside && (
+          <span className={`pill quest-pill${quest.status === 'READY_TO_CLAIM' ? ' ready' : ''}`} id="questP" title="경동시장 청과상 보리의 과일 심부름">
+            <span aria-hidden="true">🍎</span>
+            <span className="quest-text"><b>{quest.current}/{quest.target}</b> {quest.status === 'READY_TO_CLAIM' ? '보리에게 가져가기' : quest.title}</span>
+            <i className="quest-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (quest.current / quest.target) * 100)}%` }} /></i>
+          </span>
+        )}
         <ResidentsPanel />
         {!inside && <button type="button" className="pill btn-pill" title="택시 부르기 (T)" onClick={() => engine?.openCab()}>🚕 택시 <small>T</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="미니게임 랭킹" onClick={() => engine?.openRanking('fruit')}>🏆 랭킹</button>}
