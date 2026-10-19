@@ -6,6 +6,6 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
-  # 테스트는 H2 메모리 DB에 엔티티로 바로 스키마 생성 (Flyway SQL은 PostgreSQL 전용)
-  flyway:
-    enabled: false
+  h2:
+    console:
+      enabled: false
