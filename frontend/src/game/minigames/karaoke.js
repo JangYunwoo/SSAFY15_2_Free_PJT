@@ -69,9 +69,9 @@ export class KaraokeGame extends MiniGame {
 
   onAvatar() { this.player.position.set(0, 0, 0.6); this.player.rotation.y = 0; this.mic(); }
   mic() { // 오른손에 마이크
-    const arm = this.avatar.joints.armR;
+    const hand = this.avatar.joints.handR, s = this.avatar.s;
     const m = new THREE.Group(); box(0.08, 0.28, 0.08, '#222', 0, 0, 0, m); box(0.14, 0.12, 0.14, '#9aa0a8', 0, 0.18, 0, m);
-    m.position.set(0, -0.5, 0.1); m.rotation.x = -0.6; arm.add(m);
+    m.position.set(0, -0.8 * s, 1.3 * s); m.rotation.x = -0.6; hand.add(m);
   }
 
   // 곡 고르기 → 카운트다운

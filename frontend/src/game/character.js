@@ -1,20 +1,43 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat, basic, blobShadow } from './toon.js';
 import CATALOG, { ITEMS } from '../data/catalog.js';
 
 // ============================================================
 //  서울섬 캐릭터: 동글동글한 사람·동물 주민
-//  관절 자리는 미니게임이 소품(낚싯대·망치·지휘봉 등)을 붙이는 자리와 같게 맞춤
-//  단위 "칸": 전체 키 22칸 (다리 0~5, 몸 5~12, 머리 12~22). 실제 크기 = 칸 × s (s = 키 / 22)
+//  단위 "칸": 전체 키 22칸. 실제 크기 = 칸 × s (s = 키 / 22)
+//   사람: 2등신 (다리 0~3.6, 몸 3.6~10.2, 머리 10.2~22) · 얼굴은 머리 앞쪽에 그린 그림
+//   동물: 다리 0~5, 몸 5~12, 머리 12~22
+//  미니게임 소품은 손(joints.handL/R)과 치수(av.P)를 기준으로 붙임
 //
 //  look(생김새):
-//   type · skin · hair · fur · shirt · pants (처음 고르는 색)
+//   type · gender · skin · shirt · pants (처음 고르는 것, 남자=짧은 머리 · 여자=단발)
+//   hair · fur                 — 머리·털 색 (미용실)
 //   top · bottom · hat · acc   — 옷 (shared/items.json 의 id, 기본: tee · pants · none)
-//   eyes · mouth · brows · cheek — 얼굴 (성형외과)
+//   eyes · mouth · brows · cheek — 얼굴 (성형외과, 기본: 콩알 눈)
 //   hairStyle                  — 머리 모양 (미용실, 사람만)
 // ============================================================
 export const MODEL_HEIGHT = 22;
 export const PART_KEYS = ['head', 'body', 'armL', 'armR', 'legL', 'legR'];
+
+// 몸 치수 (칸). 미니게임이 소품 자리를 잡을 때 av.P 로 읽음
+//  hc: 머리 관절에서 머리 중심까지 · head3: 머리 반지름(x, y, z) · eyeY: 머리 관절에서 눈 높이
+export const PROP = {
+  human: {
+    leg: [1.15, 3.6], body: 3.6, arm: [2.95, 9.25], head: 10.2, hand: -3.95,
+    bodyY: [3.6, 9.8], bodyW: 2.75, bodyD: 2.3, hc: 5.9, head3: [5.9, 5.5, 5.4], eyeY: 5.4, headTop: 23,
+  },
+  animal: {
+    leg: [1.9, 5], body: 5, arm: [4.7, 11.6], head: 12, hand: -5.7,
+    bodyY: [4.8, 12.4], bodyW: 4.4, bodyD: 3.9, hc: 5, head3: [5.2, 4.95, 4.95], eyeY: 5.35, headTop: 22,
+  },
+};
+// 사람 몸에 옛 옷·다리 모양을 줄여 입힘 (옛 몸 기준으로 만든 옷 코드를 그대로 씀)
+const LEG_FIT = [0.6, 0.72, 0.58];
+const BODY_FIT = { pos: [0, 0.16, 0], scale: [0.625, 0.816, 0.59] };
+
+export const GENDERS = [{ id: 'm', name: '남자' }, { id: 'f', name: '여자' }];
+export const baseHair = (gender) => (gender === 'f' ? 'bob' : 'short');
 
 export const TYPES = [
   { id: 'human', label: '사람' }, { id: 'bunny', label: '토끼' }, { id: 'cat', label: '고양이' }, { id: 'bear', label: '곰' },
@@ -27,8 +50,8 @@ export const CLOTH_COLORS = ['#7bc8f6', '#ff8fa3', '#ffd166', '#7fcb98', '#c3a6f
 
 export function defaultLook() {
   return {
-    type: 'human', skin: '#ffdcbf', hair: '#6b4226', fur: '#ffffff', shirt: '#7bc8f6', pants: '#4a6fa5', ribbon: '#ff8fa3',
-    top: 'tee', bottom: 'pants', hat: 'straw', acc: 'none', eyes: 'dot', mouth: 'small', brows: 'none', cheek: 'blush', hairStyle: 'short',
+    type: 'human', gender: 'm', skin: '#ffdcbf', hair: '#6b4226', fur: '#ffffff', shirt: '#ffffff', pants: '#4a6fa5', ribbon: '#ff8fa3',
+    top: 'tee', bottom: 'pants', hat: 'none', acc: 'none', eyes: 'dot', mouth: 'small', brows: 'none', cheek: 'blush', hairStyle: 'short',
   };
 }
 export function validLook(l) { return !!l && typeof l === 'object' && TYPES.some((t) => t.id === l.type) && typeof l.shirt === 'string'; }
@@ -64,7 +87,6 @@ const GC = {};
 const sph = (w = 16, h = 12) => (GC[`s${w}`] ||= new THREE.SphereGeometry(1, w, h));
 const cyl = (t, b, seg = 12) => (GC[`c${t}_${b}_${seg}`] ||= new THREE.CylinderGeometry(t, b, 1, seg));
 const cone = (seg = 10) => (GC[`k${seg}`] ||= new THREE.ConeGeometry(1, 1, seg));
-const capSph = () => (GC.cap ||= new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55));
 const halfSph = () => (GC.half ||= new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2));
 const torus = (arc = Math.PI * 2, tube = 0.22) => (GC[`t${arc.toFixed(2)}_${tube}`] ||= new THREE.TorusGeometry(1, tube, 8, 20, arc));
 const box = () => (GC.box ||= new THREE.BoxGeometry(1, 1, 1));
@@ -80,6 +102,184 @@ function stripeMat(a, b) {
     stripeCache.set(key, toonMat({ map: t }));
   }
   return stripeCache.get(key);
+}
+
+// ============================================================
+//  사람 얼굴 그림
+//  머리 앞쪽 곡면(가로 ±54°, 세로 65°~137°)에 입히는 캔버스. 그릴 때는 칸 단위 (x, y) 를 씀
+//  (x: 오른쪽 +, y: 머리 중심 기준 위 +) · 눈·입·눈썹·볼 모양별로 한 장씩 만들어 같이 씀
+// ============================================================
+const FACE = { phi: 1.9, t0: Math.PI * 0.36, tl: Math.PI * 0.4, W: 512, H: 336 };
+const faceGeo = () => (GC.face ||= new THREE.SphereGeometry(1, 48, 32, Math.PI / 2 - FACE.phi / 2, FACE.phi, FACE.t0, FACE.tl));
+// 머리 위 (x, y) 칸 → 캔버스 픽셀 [px, py, 가로 배율, 세로 배율]
+function facePx(x, y) {
+  const [rx, ry] = PROP.human.head3, clamp = THREE.MathUtils.clamp;
+  const th = Math.acos(clamp(y / ry, -1, 1));
+  const d = Math.asin(clamp(x / (rx * Math.sin(th)), -1, 1));
+  return [((d + FACE.phi / 2) / FACE.phi) * FACE.W, ((th - FACE.t0) / FACE.tl) * FACE.H, FACE.W / (FACE.phi * rx * Math.sin(th)), FACE.H / (FACE.tl * ry)];
+}
+// (x, y) 자리에 칸 단위 좌표를 깔고 그림 (그 안에서는 아래가 +)
+function faceAt(g, x, y, draw) {
+  const [px, py, sx, sy] = facePx(x, y);
+  g.save(); g.translate(px, py); g.scale(sx, sy); draw(); g.restore();
+}
+
+const LASH = '#24150e', TAU = Math.PI * 2, PI = Math.PI;
+function drawFace(g, look, closed) {
+  const ell = (x, y, rx, ry, fill) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fillStyle = fill; g.fill(); };
+  const arc = (x, y, rx, ry, a0, a1, w, col = LASH) => { g.beginPath(); g.ellipse(x, y, rx, ry, 0, a0, a1); g.lineWidth = w; g.strokeStyle = col; g.stroke(); };
+  const line = (x0, y0, x1, y1, w) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.lineWidth = w; g.strokeStyle = LASH; g.stroke(); };
+
+  // 콩알 눈 (기본)
+  const dot = (sx) => faceAt(g, sx * 1.9, -0.45, () => { ell(0, 0, 0.5, 0.68, '#2b1d14'); ell(0.17, -0.26, 0.19, 0.19, '#ffffff'); });
+  const dotShut = (sx) => faceAt(g, sx * 1.9, -0.45, () => arc(0, -0.2, 0.5, 0.32, PI * 0.12, PI * 0.88, 0.2));
+  // 반짝 눈: 흰자 + 그라데이션 눈동자 + 반사광 둘 + 굵은 윗속눈썹
+  const big = (sx) => faceAt(g, sx * 2.05, -0.55, () => {
+    g.save();
+    ell(0, 0, 1.1, 1.42, '#ffffff');
+    g.clip();
+    const gr = g.createLinearGradient(0, -1.3, 0, 1.4);
+    gr.addColorStop(0, '#21130c'); gr.addColorStop(0.55, '#6a4127'); gr.addColorStop(1, '#c08a5a');
+    ell(0, 0.14, 0.98, 1.3, gr);
+    ell(0, 0.22, 0.48, 0.7, '#160c07');
+    ell(0.34, -0.42, 0.36, 0.4, '#ffffff');
+    ell(-0.36, 0.66, 0.16, 0.16, '#ffffff');
+    g.restore();
+    arc(0, 0.12, 1.2, 1.52, PI * 1.06, PI * 1.94, 0.3);
+    line(sx * 1.08, -0.62, sx * 1.45, -0.98, 0.2);
+  });
+  const bigShut = (sx) => faceAt(g, sx * 2.05, -0.55, () => { arc(0, -0.35, 1.08, 0.5, PI * 0.08, PI * 0.92, 0.26); line(sx * 1.0, -0.05, sx * 1.35, -0.25, 0.17); });
+  // 웃는 눈 ∩
+  const happy = (sx) => faceAt(g, sx * 1.95, -0.4, () => arc(0, 0.3, 0.7, 0.6, PI * 1.1, PI * 1.9, 0.26));
+  // 졸린 눈: 납작한 눈 + 눈꺼풀
+  const sleepy = (sx) => faceAt(g, sx * 1.9, -0.45, () => { ell(0, 0.12, 0.55, 0.3, '#2b1d14'); arc(0, 0.2, 0.62, 0.4, PI * 1.08, PI * 1.92, 0.16); });
+
+  for (const sx of [-1, 1]) {
+    switch (look.eyes) {
+      case 'round': (closed ? bigShut : big)(sx); break;
+      case 'smile': happy(sx); break;
+      case 'sleepy': (closed ? dotShut : sleepy)(sx); break;
+      case 'wink': if (sx > 0) happy(sx); else (closed ? dotShut : dot)(sx); break;
+      default: (closed ? dotShut : dot)(sx);
+    }
+  }
+  // 눈썹 (머리 색)
+  if (look.brows === 'round' || look.brows === 'thick') {
+    const thick = look.brows === 'thick';
+    for (const sx of [-1, 1]) faceAt(g, sx * 1.95, 1.5, () => arc(0, 0.45, thick ? 0.72 : 0.82, 0.42, PI * 1.15, PI * 1.85, thick ? 0.34 : 0.16, look.hair || '#6b4226'));
+  }
+  // 코
+  faceAt(g, 0, -1.4, () => ell(0, 0, 0.11, 0.07, 'rgba(205,120,95,0.7)'));
+  // 볼
+  if (look.cheek === 'freckles') {
+    for (const sx of [-1, 1]) for (const [dx, dy] of [[0, 0], [0.45, -0.22], [0.4, 0.28]]) faceAt(g, sx * (2.8 + dx), -1.35 + dy, () => ell(0, 0, 0.11, 0.11, '#c98a5a'));
+  } else if (look.cheek !== 'none') {
+    for (const sx of [-1, 1]) faceAt(g, sx * 3.1, -1.55, () => {
+      const rg = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      rg.addColorStop(0, 'rgba(255,128,150,0.6)'); rg.addColorStop(1, 'rgba(255,128,150,0)');
+      g.scale(1.05, 0.6); ell(0, 0, 1, 1, rg);
+    });
+  }
+  // 입
+  faceAt(g, 0, -2.2, () => {
+    const red = '#8a3b2b';
+    if (look.mouth === 'cat') { arc(-0.3, -0.12, 0.3, 0.24, PI * 0.1, PI * 0.9, 0.12, red); arc(0.3, -0.12, 0.3, 0.24, PI * 0.1, PI * 0.9, 0.12, red); }
+    else if (look.mouth === 'open') {
+      g.beginPath(); g.moveTo(-0.5, -0.12); g.quadraticCurveTo(0, -0.02, 0.5, -0.12); g.quadraticCurveTo(0.42, 0.62, 0, 0.62); g.quadraticCurveTo(-0.42, 0.62, -0.5, -0.12);
+      g.fillStyle = '#9b3b35'; g.fill();
+      g.save(); g.clip(); ell(0, 0.62, 0.32, 0.22, '#ff9aa8'); g.restore();
+    } else if (look.mouth !== 'none') arc(0, -0.18, 0.38, 0.26, PI * 0.18, PI * 0.82, 0.13, red);
+  });
+}
+
+const faceCache = new Map();
+function faceMat(look, closed) {
+  const key = [look.eyes, look.mouth, look.brows, look.cheek, look.hair, closed].join('|');
+  if (!faceCache.has(key)) {
+    const cv = document.createElement('canvas'); cv.width = FACE.W; cv.height = FACE.H;
+    const g = cv.getContext('2d'); g.lineCap = 'round'; g.lineJoin = 'round';
+    drawFace(g, look, closed);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    faceCache.set(key, toonMat({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  }
+  return faceCache.get(key);
+}
+
+// ============================================================
+//  사람 머리카락: 머리를 덮는 한 덩어리 껍질
+//  정수리에서 내려오는 줄마다 "어디까지 덮을지"(머리선)와 "얼마나 부풀지"(두께)를 정해서 깎음
+//  a = 정면 기준 각도 (0 정면, ±π/2 귀, ±π 뒤통수) · 머리선은 정수리에서 잰 각도(0~π)
+// ============================================================
+const sstep = (e0, e1, x) => { const t = THREE.MathUtils.clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+// 뾰족한 가닥 끝: 끝은 V, 사이는 둥글게
+const tips = (a, k, ph) => (1 - Math.abs(Math.sin(k * (a - ph)))) ** 3;
+
+// front·side·back: 앞머리·옆머리·뒷머리가 끝나는 각도 (π 배수)
+function hairLine({ front, side, back, sideAt = [0.95, 1.3], backAt = [1.95, 2.45], tip = 0, k = 8.2, ph = 0.12, ragged = false, burn = 0, tipS = 0, tipB = 0 }) {
+  return (a) => {
+    const A = Math.abs(a), wS = sstep(...sideAt, A), wB = sstep(...backAt, A);
+    let t = mix(mix(front, side, wS), back, wB) * PI;
+    // 앞머리 끝 (ragged: 가운데가 길고 오른쪽으로 쓸리고 길이가 들쭉날쭉)
+    const len = ragged ? (1 - 0.3 * (A / 1.1) ** 2) * (1 + 0.2 * a) * (0.72 + 0.28 * Math.sin(a * 17 + 0.6)) : 1;
+    t += (1 - wS) * tip * PI * len * tips(a, k, ph);
+    t += burn * PI * Math.max(0, 1 - Math.abs(A - 1.27) / 0.2) ** 1.5; // 귀 앞 옆머리
+    t += wS * (1 - wB) * tipS * PI * tips(a, 9, 0.2);
+    t += wB * tipB * PI * tips(a, 6, 0);
+    return t;
+  };
+}
+// top: 정수리 두께 · edgeF/edgeS: 앞·옆 끝 두께 · bulge/curl: 아래쪽이 부풀었다 안으로 말림
+function hairOff({ top, edgeF, edgeS, sideAt = [0.95, 1.3], pow = 1.6, bulge = 0, curl = 0, ridge = 0.1, k = 7 }) {
+  return (v, a) => {
+    const wS = sstep(...sideAt, Math.abs(a));
+    return mix(top, mix(edgeF, edgeS, wS), v ** pow) + wS * (bulge * sstep(0.3, 0.8, v) - curl * sstep(0.88, 1, v)) + ridge * Math.abs(Math.sin(a * k)) * v;
+  };
+}
+const BOB_SIDE = [0.86, 1.02];
+const UP_LINE = hairLine({ front: 0.365, side: 0.52, back: 0.64, tip: 0.1, ragged: true, burn: 0.1 }); // 묶은 머리
+const UP_OFF = hairOff({ top: 0.95, edgeF: 0.2, edgeS: 0.3 });
+const HAIR = {
+  short: { line: hairLine({ front: 0.365, side: 0.53, back: 0.74, tip: 0.1, ragged: true, burn: 0.12, tipB: 0.05 }), off: hairOff({ top: 1.15, edgeF: 0.2, edgeS: 0.34 }) },
+  bob: {
+    line: hairLine({ front: 0.405, side: 0.73, back: 0.7, sideAt: BOB_SIDE, backAt: [2.0, 2.6], tip: 0.022, k: 14, ph: 0, tipS: 0.02 }),
+    off: hairOff({ top: 0.95, edgeF: 0.22, edgeS: 0.7, sideAt: BOB_SIDE, pow: 2, bulge: 0.85, curl: 0.45, ridge: 0.07, k: 8 }),
+  },
+  long: {
+    line: hairLine({ front: 0.405, side: 0.86, back: 0.9, sideAt: BOB_SIDE, backAt: [2.0, 2.6], tip: 0.022, k: 14, ph: 0, tipS: 0.02 }),
+    off: hairOff({ top: 0.95, edgeF: 0.22, edgeS: 0.75, sideAt: BOB_SIDE, pow: 2, bulge: 0.6, curl: 0.15, ridge: 0.07, k: 8 }),
+  },
+  ponytail: { line: UP_LINE, off: UP_OFF },
+  buns: { line: UP_LINE, off: UP_OFF },
+  curly: { line: hairLine({ front: 0.37, side: 0.56, back: 0.74, tip: 0.03, k: 11, ph: 0 }), off: hairOff({ top: 1.4, edgeF: 0.35, edgeS: 0.6, ridge: 0.25, k: 11 }) },
+  buzz: { line: hairLine({ front: 0.36, side: 0.5, back: 0.72 }), off: hairOff({ top: 0.45, edgeF: 0.2, edgeS: 0.25, ridge: 0.03 }) },
+};
+
+function hairGeometry({ line, off }) {
+  const [rx, ry, rz] = PROP.human.head3, U = 160, V = 40, pos = [], idx = [];
+  for (let i = 0; i <= U; i++) {
+    const phi = (i / U) * TAU;
+    let a = phi - PI / 2; a = Math.atan2(Math.sin(a), Math.cos(a));
+    const tm = line(a);
+    for (let j = 0; j <= V; j++) {
+      const v = j / V, th = v * tm, o = off(v, a);
+      pos.push(-(rx + o) * Math.cos(phi) * Math.sin(th), (ry + o) * Math.cos(th), (rz + o) * Math.sin(phi) * Math.sin(th));
+    }
+  }
+  for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) {
+    const p = i * (V + 1) + j, q = p + V + 1;
+    idx.push(p, p + 1, q, q, p + 1, q + 1);
+  }
+  let g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  g = mergeVertices(g, 1e-4); g.computeVertexNormals();
+  return g;
+}
+// 머리카락 안쪽 (아래에서 올려다볼 때 보이는 면): 조금 어둡게
+const hairInsideCache = new Map();
+function hairInside(c) {
+  if (!hairInsideCache.has(c)) hairInsideCache.set(c, toonMat({ color: new THREE.Color(c).offsetHSL(0, 0, -0.07), side: THREE.BackSide }));
+  return hairInsideCache.get(c);
 }
 
 // ============================================================
@@ -104,6 +304,9 @@ export class Avatar {
     };
     this.add = add;
     const joint = (name, parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x * s, y * s, z * s); parent.add(g); this.joints[name] = g; return g; };
+    // 칸 단위 자리에 늘이고 줄인 묶음 (사람 몸에 옛 옷 모양을 맞출 때)
+    const fit = (parent, [x, y, z], [sx, sy, sz]) => { const g = new THREE.Group(); g.position.set(x * s, y * s, z * s); g.scale.set(sx, sy, sz); parent.add(g); return g; };
+    const human = look.type === 'human', P = (this.P = human ? PROP.human : PROP.animal);
 
     const top = wear('top', look.top, look), bottom = wear('bottom', look.bottom, look);
     const topCol = top.colors[0], top2 = top.colors[1] || '#ffffff';
@@ -114,36 +317,60 @@ export class Avatar {
     // 다리
     const shoe = look.shoe || '#7a5a43';
     for (const [name, sx] of [['legL', -1], ['legR', 1]]) {
-      const j = joint(name, this.root, sx * 1.9, 5, 0);
-      if (legStyle === 'pants') add(j, cyl(0.85, 0.75), legCol, 0, -2.4, 0, 1.8, 4.6, 1.8);
-      else if (legStyle === 'shorts') { add(j, cyl(0.9, 0.85), legCol, 0, -1.0, 0, 1.9, 2.0, 1.9); add(j, cyl(0.8, 0.72), fur, 0, -3.1, 0, 1.55, 2.6, 1.55); }
-      else add(j, cyl(0.8, 0.72), fur, 0, -2.4, 0, 1.55, 4.4, 1.55);
-      add(j, sph(10, 8), shoe, 0, -4.7, 0.5, 1.9, 1.1, 2.5);
+      const j = joint(name, this.root, sx * P.leg[0], P.leg[1], 0);
+      const g = human ? fit(j, [0, 0, 0], LEG_FIT) : j;
+      if (legStyle === 'pants') add(g, cyl(0.85, 0.75), legCol, 0, -2.4, 0, 1.8, 4.6, 1.8);
+      else if (legStyle === 'shorts') { add(g, cyl(0.9, 0.85), legCol, 0, -1.0, 0, 1.9, 2.0, 1.9); add(g, cyl(0.8, 0.72), fur, 0, -3.1, 0, 1.55, 2.6, 1.55); }
+      else add(g, cyl(0.8, 0.72), fur, 0, -2.4, 0, 1.55, 4.4, 1.55);
+      add(g, sph(10, 8), shoe, 0, -4.7, 0.5, 1.9, 1.1, 2.5);
     }
-    // 몸 (위가 살짝 좁은 원통)
-    const body = joint('body', this.torso, 0, 5, 0);
+    // 몸 (위가 살짝 좁은 원통) — 사람은 같은 모양을 가늘고 짧게
+    const body = joint('body', this.torso, 0, P.body, 0);
+    const torsoG = human ? fit(body, BODY_FIT.pos, BODY_FIT.scale) : body;
     const bodyMat = top.style === 'stripe' ? stripeMat(topCol, top2) : M(topCol);
-    add(body, cyl(0.78, 1, 16), bodyMat, 0, 3.6, 0, 4.4, 7.6, 3.9);
-    add(body, sph(14, 8), bodyMat, 0, 0.2, 0, 4.4, 1.6, 3.9);
-    if (look.number) add(body, cyl(1, 1, 10), look.number, 0, 4.2, -3.55, 1.4, 0.2, 1.4).rotation.x = Math.PI / 2;
+    add(torsoG, cyl(0.78, 1, 16), bodyMat, 0, 3.6, 0, 4.4, 7.6, 3.9);
+    add(torsoG, sph(14, 8), bodyMat, 0, 0.2, 0, 4.4, 1.6, 3.9);
+    if (look.number) add(torsoG, cyl(1, 1, 10), look.number, 0, 4.2, -3.55, 1.4, 0.2, 1.4).rotation.x = Math.PI / 2;
     const skirtCol = top.style === 'dress' ? topCol : bottom.style === 'skirt' ? bottom.colors[0] : null;
-    this.buildTop(body, top, topCol, top2, skirtCol);
-    // 팔
+    this.buildTop(torsoG, top, topCol, top2, skirtCol);
+    if (human) {
+      add(body, cyl(1, 1, 16), fur, 0, 6.6, 0, 0.85, 1.8, 0.8); // 목
+      for (const sx of [-1, 1]) add(body, sph(14, 10), bodyMat, sx * 1.95, 5.75, 0, 1.15, 0.95, 1.1); // 둥근 어깨
+      if (top.style !== 'hoodie') add(body, torus(Math.PI * 2, 0.22), bodyMat, 0, 6.15, 0.05, 1.0, 1.0, 0.92).rotation.x = Math.PI / 2; // 목둘레
+    }
+    // 팔 · 손 (손 관절 = 소품 붙이는 자리)
+    const sleeveMat = top.style === 'stripe' ? stripeMat(topCol, top2) : M(topCol);
+    const longSleeve = ['hoodie', 'jacket', 'stripe'].includes(top.style);
     for (const [name, sx] of [['armL', -1], ['armR', 1]]) {
-      const j = joint(name, this.torso, sx * 4.7, 11.6, 0);
-      add(j, cyl(0.9, 1), top.style === 'stripe' ? stripeMat(topCol, top2) : M(topCol), 0, -2.6, 0, 1.25, 5.4, 1.25);
-      add(j, sph(10, 8), fur, 0, -5.7, 0, 1.35);
+      const j = joint(name, this.torso, sx * P.arm[0], P.arm[1], 0);
+      if (human) {
+        add(j, sph(14, 10), sleeveMat, 0, 0, 0, 0.98);
+        if (longSleeve) add(j, cyl(0.9, 1, 14), sleeveMat, 0, -1.7, 0, 1.0, 3.4, 1.0);
+        else { add(j, cyl(0.95, 1, 14), sleeveMat, 0, -0.85, 0, 1.0, 1.7, 1.0); add(j, cyl(1, 1, 12), fur, 0, -2.55, 0, 0.55, 2.4, 0.55); }
+        add(j, sph(14, 10), fur, 0, P.hand, 0, 0.74, 0.82, 0.74);
+      } else {
+        add(j, cyl(0.9, 1), sleeveMat, 0, -2.6, 0, 1.25, 5.4, 1.25);
+        add(j, sph(10, 8), fur, 0, P.hand, 0, 1.35);
+      }
+      joint(name === 'armL' ? 'handL' : 'handR', j, 0, P.hand, 0);
     }
     // 머리
-    const head = joint('head', this.torso, 0, 12, 0);
-    const hc = (this.hc = 5.0);
-    add(head, sph(22, 16), fur, 0, hc, 0, 5.2, 4.95, 4.95);
+    const head = joint('head', this.torso, 0, P.head, 0);
+    const hc = (this.hc = P.hc);
     this.eyes = []; this.ears = [];
-    this.buildFace(head, hc, look);
-    this.buildType(head, hc, look, fur, add, M);
+    if (human) {
+      add(head, sph(32, 24), fur, 0, hc, 0, ...P.head3);
+      for (const sx of [-1, 1]) add(head, sph(12, 10), fur, sx * 5.75, hc - 0.4, -0.3, 0.6, 0.95, 0.5); // 귀
+      this.buildFacePaint(head, hc, look);
+      this.buildHair(head, hc, look);
+    } else {
+      add(head, sph(22, 16), fur, 0, hc, 0, ...P.head3);
+      this.buildFace(head, hc, look);
+      this.buildType(head, hc, look, fur, add, M);
+    }
     this.buildHat(head, hc, look);
-    this.buildAcc(head, body, hc, look);
-    blobShadow(this.root, 5.2 * s);
+    this.buildAcc(head, torsoG, hc, look);
+    blobShadow(this.root, (human ? 4.2 : 5.2) * s);
 
     this.height = MODEL_HEIGHT * s;
     this.phase = 0; this.idleT = 0; this.blinkT = 2 + Math.random() * 3;
@@ -204,14 +431,45 @@ export class Avatar {
     }
   }
 
-  // 종류별 머리 장식 · 사람은 머리 모양 (미용실)
+  // 사람 얼굴: 머리 앞쪽 곡면에 그림을 입힘 · 깜빡일 때는 감은 눈 그림으로 바꿈
+  buildFacePaint(head, hc, look) {
+    const [rx, ry, rz] = PROP.human.head3, k = 1.004;
+    this.faceOpen = faceMat(look, false);
+    this.faceClosed = faceMat(look, true);
+    this.face = this.add(head, faceGeo(), this.faceOpen, 0, hc, 0, rx * k, ry * k, rz * k);
+  }
+
+  // 사람 머리 모양 (미용실): 머리를 덮는 한 덩어리 + 모양별 장식
+  buildHair(head, hc, look) {
+    const st = HAIR[look.hairStyle] ? look.hairStyle : 'short', h = look.hair || '#6b4226', add = this.add;
+    const geo = (GC[`hair_${st}`] ||= hairGeometry(HAIR[st]));
+    add(head, geo, h, 0, hc, 0, 1);
+    add(head, geo, hairInside(h), 0, hc, 0, 1);
+    const [rx, , rz] = PROP.human.head3;
+    if (st === 'bob') {
+      const pin = new THREE.Group(); pin.position.set(3.3 * this.s, (hc + 2.6) * this.s, 4.55 * this.s); pin.rotation.set(-0.45, 0.5, 0.5); head.add(pin);
+      add(pin, cyl(1, 1, 8), look.ribbon || '#ff8fa3', 0, 0, 0, 0.17, 1.5, 0.17);
+      add(pin, cyl(1, 1, 8), '#ffffff', 0.34, 0, 0, 0.17, 1.5, 0.17);
+    } else if (st === 'long') {
+      add(head, sph(18, 14), h, 0, hc - 6.0, -2.5, 5.6, 4.8, 2.6);
+      for (const sx of [-1, 1]) add(head, sph(14, 10), h, sx * 4.9, hc - 5.6, 0.4, 1.35, 3.2, 1.6);
+    } else if (st === 'ponytail') {
+      add(head, sph(8, 6), look.ribbon || '#ff8fa3', 0, hc + 1.4, -(rz + 1.0), 0.95);
+      add(head, sph(14, 10), h, 0, hc - 1.4, -(rz + 2.2), 1.9, 4.4, 1.9).rotation.x = 0.35;
+    } else if (st === 'buns') {
+      for (const sx of [-1, 1]) add(head, sph(16, 12), h, sx * 4.0, hc + 5.0, -0.9, 2.3);
+    } else if (st === 'curly') {
+      for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; add(head, sph(10, 8), h, Math.cos(a) * (rx - 0.6), hc + 2.6 + Math.sin(i * 1.7) * 0.6, Math.sin(a) * (rz - 0.9) - 0.7, 2.0); }
+      for (let i = 0; i < 6; i++) add(head, sph(10, 8), h, (i - 2.5) * 1.8, hc + 5.6, -0.9 + (i % 2) * 1.3, 2.0);
+    }
+  }
+
+  // 종류별 머리 장식 (동물)
   buildType(head, hc, look, fur, add, M) {
     const acc = M(look.accent || ACC[look.type] || '#ffffff');
     const t = look.type, K = 11.3;
     const at = (x, y, z) => [x * K, hc + y * K, z * K];
-    if (t === 'human') {
-      this.buildHair(head, hc, look);
-    } else if (t === 'bunny') {
+    if (t === 'bunny') {
       add(head, sph(8, 6), '#ff9eb5', ...at(0, -0.06, 0.44), 0.05 * K);
       for (const sx of [-1, 1]) {
         const ear = new THREE.Group(); ear.position.set(sx * 0.16 * K * this.s, (hc + 0.36 * K) * this.s, -0.02 * K * this.s); ear.rotation.z = -sx * 0.14; head.add(ear);
@@ -250,46 +508,14 @@ export class Avatar {
     }
   }
 
-  // 사람 머리 모양 (칸 단위, 머리 중심 hc · 반지름 약 5)
-  buildHair(head, hc, look) {
-    const add = this.add, h = look.hair || '#6b4226', st = look.hairStyle || 'short';
-    const cap = (sc = 1) => add(head, capSph(), h, 0, hc + 0.2, -0.2, 5.8 * sc, 5.5 * sc, 5.5 * sc);
-    if (st === 'buzz') { add(head, capSph(), h, 0, hc + 0.1, -0.1, 5.45, 5.2, 5.25); return; }
-    if (st === 'curly') {
-      cap(0.98);
-      for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; add(head, sph(10, 8), h, Math.cos(a) * 4.6, hc + 2.2 + Math.sin(i * 1.7) * 0.6, Math.sin(a) * 4.2 - 0.6, 1.9); }
-      for (let i = 0; i < 6; i++) add(head, sph(10, 8), h, (i - 2.5) * 1.6, hc + 4.6, -0.8 + (i % 2) * 1.2, 1.9);
-      add(head, sph(12, 10), h, 0, hc - 0.8, -1.8, 5.2, 4.6, 4.0);
-      return;
-    }
-    cap();
-    if (st === 'short') add(head, sph(18, 14), h, 0, hc - 0.45, -0.9, 5.3, 4.9, 4.8);
-    if (st === 'bob') {
-      add(head, sph(18, 14), h, 0, hc - 0.8, -0.9, 5.6, 5.3, 4.9);
-      for (const sx of [-1, 1]) add(head, sph(12, 10), h, sx * 4.4, hc - 1.8, 1.2, 1.6, 3.2, 2.6);
-    }
-    if (st === 'long') {
-      add(head, sph(18, 14), h, 0, hc - 0.6, -0.9, 5.4, 5.0, 4.9);
-      add(head, sph(14, 10), h, 0, hc - 5.2, -2.6, 4.8, 5.8, 2.4);
-      for (const sx of [-1, 1]) add(head, sph(12, 10), h, sx * 4.2, hc - 3.4, 0.6, 1.4, 4.4, 2.2);
-    }
-    if (st === 'ponytail') {
-      add(head, sph(18, 14), h, 0, hc - 0.45, -0.9, 5.3, 4.9, 4.8);
-      add(head, sph(8, 6), '#ff8fa3', 0, hc + 1.4, -5.0, 0.9);
-      add(head, sph(12, 10), h, 0, hc - 1.6, -6.2, 1.8, 4.4, 1.8).rotation.x = 0.35;
-    }
-    if (st === 'buns') {
-      add(head, sph(18, 14), h, 0, hc - 0.45, -0.9, 5.3, 4.9, 4.8);
-      for (const sx of [-1, 1]) add(head, sph(14, 10), h, sx * 3.6, hc + 4.4, -0.8, 2.1);
-    }
-  }
-
   buildHat(head, hc, look) {
     const it = wear('hat', look.hat, look);
     if (!it) return;
     const add = this.add, c = it.colors || ['#f2d38a'], K = 11.3;
-    const h = new THREE.Group(); h.position.set(0, (hc + 0.02 * K) * this.s, 0); h.rotation.x = -0.12; head.add(h);
-    const lift = look.type === 'human' ? 0 : 0.6;
+    const human = look.type === 'human';
+    const h = new THREE.Group(); h.position.set(0, (hc + 0.02 * K + (human ? 0.6 : 0)) * this.s, 0); h.rotation.x = -0.12; head.add(h);
+    if (human) h.scale.set(1.22, 1.15, 1.22); // 사람 머리가 크고 머리숱이 있어서 크게
+    const lift = human ? 0 : 0.6;
     if (it.style === 'straw') {
       add(h, cyl(1, 1, 28), c[0], 0, 0.26 * K + lift, 0, 0.78 * K, 0.04 * K, 0.78 * K);
       add(h, cyl(0.88, 1, 20), c[0], 0, 0.42 * K + lift, 0, 0.41 * K, 0.3 * K, 0.41 * K);
@@ -316,7 +542,15 @@ export class Avatar {
     const it = wear('acc', look.acc, look);
     if (!it) return;
     const add = this.add, c = it.colors[0];
-    if (it.style === 'glasses') {
+    if (look.type === 'human' && (it.style === 'glasses' || it.style === 'sunglasses')) {
+      // 사람 눈 자리 (얼굴 그림의 눈 가운데)
+      const sun = it.style === 'sunglasses';
+      for (const sx of [-1, 1]) {
+        const m = sun ? add(head, sph(12, 8), c, sx * 2.0, hc - 0.5, 5.15, 1.6, 1.25, 0.45) : add(head, torus(Math.PI * 2, 0.12), c, sx * 2.0, hc - 0.5, 5.3, 1.45, 1.45, 1.45);
+        m.rotation.y = sx * 0.35;
+      }
+      add(head, cyl(1, 1, 6), c, 0, hc - 0.25, 5.55, sun ? 0.15 : 0.12, 1.0, sun ? 0.15 : 0.12).rotation.z = Math.PI / 2;
+    } else if (it.style === 'glasses') {
       for (const sx of [-1, 1]) add(head, torus(Math.PI * 2, 0.12), c, sx * 1.75, hc + 0.35, 4.85, 1.15, 1.15, 1.15);
       add(head, cyl(1, 1, 6), c, 0, hc + 0.5, 5.0, 0.12, 1.1, 0.12).rotation.z = Math.PI / 2;
     } else if (it.style === 'sunglasses') {
@@ -331,6 +565,12 @@ export class Avatar {
       add(body, box(), c, 1.4, 5.4, 3.3, 1.1, 2.8, 0.5).rotation.z = 0.15;
     }
   }
+
+  // 소품 자리 (미터, torso 기준): f = 0 몸 아래 ~ 1 몸 위
+  chestY(f = 0.5) { const [a, b] = this.P.bodyY; return (a + (b - a) * f) * this.s; }
+  frontZ() { return this.P.bodyD * this.s; }
+  // 머리 관절 기준 머리카락 꼭대기
+  headTopY() { return (this.P.hc + this.P.head3[1] + (this.look.type === 'human' ? 1.2 : 1)) * this.s; }
 
   refreshAll() {}
   dispose() { this.root.parent?.remove(this.root); }
@@ -386,6 +626,7 @@ export class Avatar {
     const blink = this.blinkT < 0.12 ? 0.15 : 1;
     if (this.blinkT < 0) this.blinkT = 2.5 + Math.random() * 3;
     for (const e of this.eyes) e.scale.y = e.userData.sy * s * blink;
+    if (this.face) this.face.material = blink < 1 ? this.faceClosed : this.faceOpen;
     for (const e of this.ears) e.rotation.x = Math.sin(t * 2.6 + this.s * 40) * 0.12;
     if (this.tail) this.tail.rotation.y = Math.sin(t * 3) * 0.5;
   }

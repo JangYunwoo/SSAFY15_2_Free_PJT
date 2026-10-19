@@ -61,7 +61,7 @@ export class CatchBallGame extends MiniGame {
     const sk = npcSkin({ shirt: '#f4f4f4', pants: '#f4f4f4', hair: '#1e1a18', shoe: '#222222', number: '#2f4f8f' });
     this.partner = new Avatar(sk, { height: 1.6 });
     this.partner.root.position.set(0, 0.2, PZ); this.partner.root.rotation.y = 0; s.add(this.partner.root);
-    box(0.36, 0.3, 0.3, '#7a4a26', 0, 0, 0.0, this.partner.joints.armL).position.set(0, -0.62, 0.05); // 상대 글러브
+    box(0.36, 0.3, 0.3, '#7a4a26', 0, -0.08, 0.05, this.partner.joints.handL); // 상대 글러브
     // 공
     const ballMat = toonMat({ color: '#ffffff', flatShading: true });
     this.ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 0), ballMat); this.ball.castShadow = true; s.add(this.ball);

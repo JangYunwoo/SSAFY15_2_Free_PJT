@@ -83,10 +83,10 @@ export class ConductorGame extends MiniGame {
     const av = new Avatar(sk, { height: 1.3 });
     av.root.position.set(x, STAGE_Y + up, z);
     av.root.rotation.y = Math.atan2(-x, 1.4 - z) * 0.6; // 지휘자 쪽으로 살짝 고개
-    const T = av.torso, s = av.s;
-    if (kind === 'violin') { box(0.2, 0.1, 0.46, '#a0521e', 0, 0.02, 0.22, av.joints.armL).rotation.x = 0.4; box(0.03, 0.03, 0.6, '#e9d9b0', 0, -0.3, 0.12, av.joints.armR); }
+    const T = av.torso;
+    if (kind === 'violin') { box(0.2, 0.1, 0.46, '#a0521e', 0, 0.02, 0.22, av.joints.armL).rotation.x = 0.4; box(0.03, 0.03, 0.6, '#e9d9b0', 0, 0, 0.12, av.joints.handR); }
     if (kind === 'cello') { box(0.4, 0.8, 0.18, '#a0521e', 0.2, 0.45, 0.3, av.root); box(0.04, 0.45, 0.04, '#3a2410', 0.2, 1.05, 0.3, av.root); }
-    if (kind === 'trumpet') { box(0.1, 0.1, 0.5, '#e2b94e', 0, 9 * s, 0.36, T); box(0.2, 0.2, 0.06, '#f2cf5e', 0, 9 * s, 0.62, T); }
+    if (kind === 'trumpet') { const y = av.chestY(0.55), z = av.frontZ(); box(0.1, 0.1, 0.5, '#e2b94e', 0, y, z + 0.09, T); box(0.2, 0.2, 0.06, '#f2cf5e', 0, y, z + 0.35, T); }
     if (kind === 'timpani') { for (const dx of [-0.45, 0.45]) { box(0.5, 0.4, 0.5, '#c98a46', dx, 0.2, 0.45, av.root); box(0.52, 0.04, 0.52, '#f4ead8', dx, 0.42, 0.45, av.root); } }
     this.scene.add(av.root);
     this.players.push({ av, kind, pulse: 0, ph: i * 0.7, y: STAGE_Y + up });
@@ -95,7 +95,8 @@ export class ConductorGame extends MiniGame {
   onAvatar() {
     // 나 = 지휘자 (뒷모습), 오른손에 지휘봉
     this.player.position.set(0, STAGE_Y + 0.3, 1.4); this.player.rotation.y = Math.PI;
-    box(0.03, 0.03, 0.5, '#ffffff', 0, -0.48, 0.2, this.avatar.joints.armR);
+    const s = this.avatar.s;
+    box(0.03, 0.03, 0.5, '#ffffff', 0, -0.5 * s, 2.6 * s, this.avatar.joints.handR);
   }
 
   reset() {
