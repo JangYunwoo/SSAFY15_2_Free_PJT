@@ -390,7 +390,67 @@ SELECT scan_status, count(*), 보존일수 FROM uploaded_files GROUP BY scan_sta
 
 ## 3단계: 생성 작업 사용자 API
 
-상태: 미착수
+상태: **구현·검증 완료 / 병합 대기**
+브랜치: `feat/mvp3-generation-jobs` (2단계 브랜치 위에 스택)
+
+### 3-1. 자동 테스트
+
+```
+cd backend
+gradlew.bat clean test --console=plain
+BUILD SUCCESSFUL
+```
+
+| 테스트 클래스 | tests | failures | errors |
+|---|---|---|---|
+| `AuthFlowTest` | 6 | 0 | 0 |
+| `IslandSocketTest` | 4 | 0 | 0 |
+| `MigrationAndConstraintTest` | 16 | 0 | 0 |
+| `SeoulIslandApiTest` | 7 | 0 | 0 |
+| `ShopApiTest` | 6 | 0 | 0 |
+| `generation.job.GenerationJobApiTest` | 20 | 0 | 0 |
+| `generation.upload.ImageProbeTest` | 9 | 0 | 0 |
+| `generation.upload.UploadApiTest` | 14 | 0 | 0 |
+| 합계 | **82** | **0** | **0** |
+
+`GenerationJobApiTest` 의 입력 이미지는 2단계 업로드 경로(presign → PUT → finalize)를
+실제로 지나 `CLEAN` 이 된 파일만 쓴다.
+
+### 3-2. 실제 서버 스모크 (24/24 PASS)
+
+| # | 시나리오 | 기대 | 실제 | 결과 |
+|---|---|---|---|---|
+| 1 | FRONT 1장 작업 생성 | 202 | 202 | PASS |
+| 2 | 초기 상태 | QUEUED | QUEUED | PASS |
+| 3 | outbox `GENERATION_JOB_QUEUED` 1건 | 1 | 1 | PASS |
+| 4 | 작업 조회 | 200 | 200 | PASS |
+| 5 | 모델명은 서버값 | Hunyuan3D-2mv | 동일 | PASS |
+| 6 | 템플릿 버전은 서버값 | 1 | 1 | PASS |
+| 7 | 동시 작업 제한 | 429 `GENERATION_LIMIT_EXCEEDED` | 동일 | PASS |
+| 8 | QUEUED 취소 | 204 | 204 | PASS |
+| 9 | 취소 후 DB 상태 | CANCELLED | CANCELLED | PASS |
+| 10 | 종료된 작업 재취소 | 422 `INVALID_STATE_TRANSITION` | 동일 | PASS |
+| 11 | 취소 작업 재시도 거부 | 409 `JOB_NOT_RETRYABLE` | 동일 | PASS |
+| 12 | 4방향 작업 생성 | 202 | 202 | PASS |
+| 13 | 입력 4장 조회 | 4 | 4 | PASS |
+| 14 | FRONT 누락 거부 | 400 `INVALID_VIEW_SET` | 동일 | PASS |
+| 15 | 방향 중복 거부 | 400 `INVALID_VIEW_SET` | 동일 | PASS |
+| 16 | 같은 파일 두 방향 거부 | 400 `INVALID_VIEW_SET` | 동일 | PASS |
+| 17 | 빈 입력 거부 | 400 `INVALID_REQUEST` | 동일 | PASS |
+| 18 | CLEAN 아닌 파일 거부 | 422 `INVALID_STATE_TRANSITION` | 동일 | PASS |
+| 19 | 타인 파일 거부 | 404 `RESOURCE_NOT_FOUND` | 동일 | PASS |
+| 20 | 타인 작업 조회 거부 | 404 `RESOURCE_NOT_FOUND` | 동일 | PASS |
+| 21 | 조작 필드 포함 생성 | 202 | 202 | PASS |
+| 22 | 모델명 조작 무시 | Hunyuan3D-2mv | 동일 | PASS |
+| 23 | 템플릿 버전 조작 무시 | 1 | 1 | PASS |
+| 24 | 비로그인 거부 | 401 `AUTH_REQUIRED` | 동일 | PASS |
+
+21~23 은 요청 본문에 `modelName`·`modelVersion`·`price`·`vehicleTemplateVersion`·`playerId` 를
+일부러 넣고 보낸 결과다. 전부 무시되고 서버 값이 쓰였다.
+
+### 3-3. 3단계에서 기록한 오류
+
+없음. 자동 테스트 20건과 스모크 24건이 처음 실행에서 모두 통과했다.
 
 ---
 

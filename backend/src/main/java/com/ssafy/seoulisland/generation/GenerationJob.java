@@ -338,6 +338,21 @@ public class GenerationJob {
         this.userRetryCount++;
     }
 
+    /**
+     * 사용자가 다시 만들어 달라고 했다 (D-17: 시스템 재시도와 예산을 나눈다).
+     *
+     * <p>{@link #requeue} 와 달리 시스템 재시도 횟수 {@code attempt_count} 를 0 으로 되돌리고
+     * 지난 오류를 지운다. 사용자 재생성은 새로운 시도 묶음이다. 앞 시도에서 쓴 시스템 재시도
+     * 예산을 물려받으면 worker 가 한 번도 고쳐 볼 기회 없이 FAILED 로 떨어진다.
+     */
+    public void requeueForUserRetry(Instant now) {
+        requeue(now);
+        this.attemptCount = 0;
+        this.errorCode = null;
+        this.errorMessage = null;
+        incrementUserRetry();
+    }
+
     /** 취소 요청 접수. 이미 접수했으면 처음 시각을 유지한다. */
     public void requestCancel(Instant now) {
         if (now == null) {

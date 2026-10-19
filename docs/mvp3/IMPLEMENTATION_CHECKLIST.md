@@ -295,44 +295,71 @@ cd backend && gradlew.bat test --console=plain
 ## 3단계: 생성 작업 사용자 API
 
 ### 시작 전 점검
-- [ ] `git status` / 브랜치 / remote / 최신 커밋 확인
-- [ ] `develop` 최신화 및 2단계 병합분 반영
-- [ ] 기존 테스트 실행 및 상태 기록
-- [ ] 예상 오류·선행 조건 기록
+- [x] `git status` / 브랜치 / remote / 최신 커밋 확인
+- [x] 2단계 브랜치 위에서 `feat/mvp3-generation-jobs` 분기 (1·2단계 MR 미병합 — `ERR-20261019-003`)
+- [x] 기존 테스트 실행 및 상태 기록 (62/62 통과)
+- [x] 예상 오류·선행 조건 기록
 
 ### 구현 항목
-- [ ] `POST /api/v1/generation-jobs` → `202 Accepted`
-- [ ] `GET /api/v1/generation-jobs/{jobId}`
-- [ ] `POST /api/v1/generation-jobs/{jobId}/retry`
-- [ ] `POST /api/v1/generation-jobs/{jobId}/cancel` → `204 No Content`
-- [ ] 입력 형식 `inputs: [{fileId, viewRole}]`
-- [ ] FRONT 정확히 1개 필수
-- [ ] 방향 중복 금지
-- [ ] 모든 파일 소유자 동일
-- [ ] `CLEAN` 파일만 허용
-- [ ] 사용자당 실행 중 작업 1개 제한 (partial unique index)
-- [ ] 생성 횟수 제한
-- [ ] 상태 전이 검증
-- [ ] 취소·재시도 조건
-- [ ] 모델 버전·가격·소유자는 서버가 결정 (클라이언트 입력 거부)
-- [ ] `outbox_events` 발행
+- [x] `POST /api/v1/generation-jobs` → `202 Accepted`
+- [x] `GET /api/v1/generation-jobs/{jobId}`
+- [x] `POST /api/v1/generation-jobs/{jobId}/retry` → `202 Accepted`
+- [x] `POST /api/v1/generation-jobs/{jobId}/cancel` → `204 No Content`
+- [x] 입력 형식 `inputs: [{fileId, viewRole}]`
+- [x] FRONT 정확히 1개 필수
+- [x] 방향 중복 금지 / 같은 파일 중복 사용 금지
+- [x] 모든 파일 소유자 동일 (아니면 404로 존재 은닉)
+- [x] `CLEAN` 파일만 허용 (+ 보존 기간 만료 파일 거부)
+- [x] 사용자당 실행 중 작업 1개 제한 (조회 + partial unique index 위반 → 429)
+- [x] 하루 생성 횟수 제한
+- [x] 상태 전이 검증 (종료 작업 취소·재시도 차단)
+- [x] 취소: QUEUED 즉시 종료 / 실행 중은 `cancel_requested_at` 기록
+- [x] 재시도: 시스템 오류(FAILED·TIMEOUT)만, 사용자 재시도 예산 분리
+- [x] 모델 버전·템플릿 버전·스타일·소유자는 서버가 결정 (클라이언트 입력 무시)
+- [x] `outbox_events` 발행 (작업과 같은 트랜잭션)
 
-### 자동 테스트
-- [ ] FRONT 1장으로 작업 생성
-- [ ] 4방향 작업 생성
-- [ ] FRONT 누락 거부 (`INVALID_VIEW_SET`)
-- [ ] 중복 방향 거부
-- [ ] 다른 사용자 파일 거부
-- [ ] `CLEAN` 아닌 파일 거부
-- [ ] 동시 작업 제한 초과 거부 (`GENERATION_LIMIT_EXCEEDED`)
-- [ ] 작업 조회 (타인 작업은 404)
-- [ ] QUEUED 취소
-- [ ] 허용되지 않은 재시도 거부 (`JOB_NOT_RETRYABLE`)
+### 자동 테스트 (`GenerationJobApiTest` 20건)
+- [x] FRONT 1장으로 작업 생성
+- [x] 4방향 작업 생성 + 입력 조회
+- [x] outbox 이벤트가 함께 남는다
+- [x] FRONT 누락 거부 (`INVALID_VIEW_SET`)
+- [x] 중복 방향 거부
+- [x] 같은 파일 두 방향 거부
+- [x] 빈 입력 거부
+- [x] 다른 사용자 파일 거부 (404)
+- [x] `CLEAN` 아닌 파일 거부 (422)
+- [x] 없는 템플릿 코드 거부 (422)
+- [x] 동시 작업 제한 초과 거부 (429)
+- [x] 클라이언트가 보낸 모델·템플릿 버전 무시
+- [x] 작업 조회 / 타인 작업 404
+- [x] 비로그인 401
+- [x] QUEUED 취소 → CANCELLED + finished_at
+- [x] 실행 중 취소 → 상태 유지 + cancelRequested=true
+- [x] 종료 작업 재취소 거부 (422)
+- [x] FAILED 작업 재시도 (attemptCount 0 복귀, userRetryCount 1)
+- [x] 취소 작업 재시도 거부 (409 `JOB_NOT_RETRYABLE`)
+- [x] 재시도 횟수 초과 거부 (429)
 
-### 스모크 테스트 / 문서화 / PR/CI/병합 / 완료 증거
-- [ ] 위 10개 시나리오 실제 호출
-- [ ] `SMOKE_TEST.md` 3단계 결과
-- [ ] 커밋·push·MR·CI·병합
+### 스모크 테스트
+- [x] 실제 서버 24개 시나리오 PASS (`SMOKE_TEST.md` §3)
+
+### 문서화
+- [x] `docs/api/mvp3-generation-api.md` 3절
+- [x] `SMOKE_TEST.md` 3단계 결과
+
+### PR/CI/병합
+- [x] 3단계 체크리스트 전부 `[x]`
+- [x] 빌드·테스트 성공 (82/82)
+- [x] OPEN 상태 P0/P1 없음
+- [x] 비밀정보 미포함 확인
+- [x] 커밋·push·MR 생성
+- [ ] CI 결과 확인 — **Runner 환경 확인 필요** (`ERR-20261019-003`)
+- [ ] 병합 — **권한 없음, 사용자 조치 필요** (`ERR-20261019-003`)
+
+### 완료 증거
+- 브랜치: `feat/mvp3-generation-jobs` (2단계 브랜치 위에 스택)
+- 테스트: `gradlew.bat clean test` → 82 tests / 0 failures / 0 errors
+- 스모크: `docs/mvp3/SMOKE_TEST.md` §3 (24/24 PASS)
 
 ---
 
