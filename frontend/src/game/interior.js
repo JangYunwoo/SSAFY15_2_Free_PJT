@@ -14,6 +14,17 @@ import { ITEMS } from '../data/catalog.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게
 const HALF_X = 4.6, HALF_Z = 3.6;
+const _camPos = new THREE.Vector3(), _camLook = new THREE.Vector3();
+
+// 가게 판(#shopPanel)이 덮지 않는 화면 빈 곳: 가운데(NDC x, y)와 화면에서 차지하는 비율(w, h)
+//  style.css: 넓은 화면은 왼쪽, 760px 이하는 아래에 붙음
+function freeArea() {
+  const el = document.getElementById('shopPanel');
+  if (!el) return { x: 0, y: 0, w: 1, h: 1 };
+  const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight;
+  if (W <= 760) return { x: 0, y: 1 - r.top / H, w: 1, h: r.top / H };
+  return { x: r.right / W, y: 0, w: 1 - r.right / W, h: 1 };
+}
 
 export const SHOP_INFO = {
   boutique: {
@@ -246,7 +257,8 @@ export class Interior {
   }
 
   // 매 프레임: 움직이고 가장 가까운 대상 돌려주기
-  update(dt, t, keys, busy) {
+  //  mirror: 거울 보며 고르는 중 ('face' 성형외과·미용실 / 'body' 옷) → 카메라 쪽으로 돌아서고 카메라가 다가감
+  update(dt, t, keys, busy, mirror = null) {
     let f = 0, r = 0;
     if (!busy) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
@@ -262,6 +274,7 @@ export class Interior {
       if (this.canWalk(p.x, p.z + dz)) p.z += dz;
       this.yaw = Math.atan2(dx, dz);
     }
+    if (mirror) this.yaw = 0;
     this.avatar.animate(dt, t, { moving, yaw: this.yaw });
     if (this.keeper) {
       const d = Math.hypot(p.x, p.z + 2.9);
@@ -276,9 +289,27 @@ export class Interior {
       g.rotation.y = this.placing.rot * Math.PI / 2;
     }
     // 카메라: 방 앞 위에서, 플레이어를 살짝 따라감
-    const cx = p.x * 0.35;
-    this.camera.position.set(cx, 8.2, 9.6);
-    this.camera.lookAt(cx, 0.6, -0.3);
+    //  거울 보기: 앞에서 가까이. 판이 덮지 않는 빈 곳 가운데에 얼굴(또는 온몸)이 빈 곳의 65% 크기로 오게
+    let wantPos, wantLook;
+    if (mirror) {
+      const a = freeArea(), face = mirror === 'face', asp = this.camera.aspect;
+      const size = face ? 1.2 : 2.1, focusY = face ? 1.45 : 0.95, fill = 0.65; // 머리+모자 / 온몸 (m)
+      const half = Math.max(size / (fill * a.h), size / (fill * a.w * asp)) / 2; // 화면 절반 높이 (m)
+      const d = half / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+      const lx = THREE.MathUtils.clamp(p.x - a.x * half * asp, -HALF_X + 0.6, HALF_X - 0.6);
+      const ly = p.y + focusY - a.y * half;
+      wantLook = _camLook.set(lx, ly, p.z);
+      wantPos = _camPos.set(lx, ly + d * 0.12, p.z + d); // 살짝 내려다봄
+    } else {
+      const cx = p.x * 0.35;
+      wantPos = _camPos.set(cx, 8.2, 9.6);
+      wantLook = _camLook.set(cx, 0.6, -0.3);
+    }
+    const k = this.camPos ? 1 - Math.exp(-dt * 5) : 1;
+    this.camPos ||= new THREE.Vector3(); this.camLook ||= new THREE.Vector3();
+    this.camPos.lerp(wantPos, k); this.camLook.lerp(wantLook, k);
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camLook);
 
     if (busy) return null;
     let best = null, bd = Infinity;
