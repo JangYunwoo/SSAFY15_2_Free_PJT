@@ -57,3 +57,27 @@ test('signup accepts server-sized IDs/nicknames and rejects passwords over 72 UT
   assert.equal(checkSignup(input), null);
   assert.equal(checkSignup({ ...input, password: '한'.repeat(25), password2: '한'.repeat(25) }).field, 'password');
 });
+
+
+// Value: protects=explicit logout recovers from an expired session; fails_when=401 propagates and traps the member;
+// why_new=existing tests cover old-session responses but not logout of an expired session; seam=none;
+// no_claim=browser guest restoration (verified separately against the real server).
+test('logout accepts an already expired session but preserves network failure', async () => {
+  const { authApi } = await import('../src/api/authApi.js');
+  invalidateSession();
+  globalThis.fetch = async (url) => url.endsWith('/auth/csrf')
+    ? response({ headerName: 'X-CSRF-TOKEN', token: 'expired-session-token' })
+    : response({ code: 'UNAUTHENTICATED' }, 401);
+  await assert.doesNotReject(authApi.logout());
+  globalThis.fetch = async () => { throw new TypeError('connection lost'); };
+  await assert.rejects(authApi.logout(), { code: 'NETWORK' });
+  const oldLogout = deferred(), sent = deferred();
+  globalThis.fetch = async (url) => {
+    if (url.endsWith('/auth/csrf')) return response({ headerName: 'X-CSRF-TOKEN', token: 'old' });
+    sent.resolve(); return oldLogout.promise;
+  };
+  const pending = authApi.logout(); await sent.promise;
+  invalidateSession(); // 새 로그인 경계 이후에 이전 로그아웃 응답이 도착한다.
+  oldLogout.resolve(response({ code: 'UNAUTHENTICATED' }, 401));
+  await assert.rejects(pending, { code: 'SESSION_CHANGED' });
+});

@@ -53,6 +53,7 @@ export async function call(method, path, body, key, timeout = 5000) {
       if (['/auth/login', '/auth/logout'].includes(path)) invalidateSession();
       return data;
     } catch (e) {
+      if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
       if (owner === epoch && writing && attempt === 0 && e.code === 'CSRF_OR_ACCESS_DENIED') { csrf = null; continue; }
       if (owner === epoch && e.status === 401 && !AUTH_PATHS.includes(path)) { expireSession(); }
       throw e;
