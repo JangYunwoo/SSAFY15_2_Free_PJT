@@ -49,7 +49,17 @@ public enum ErrorCode {
     GENERATION_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "생성 제한을 넘었습니다."),
 
     /* 500 */
-    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버에서 문제가 생겼습니다.");
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버에서 문제가 생겼습니다."),
+
+    /* 503 — 우리 잘못이 아니라 의존 서비스가 지금 없는 경우 */
+    /**
+     * 오브젝트 스토리지에 닿지 못했다. (문서에 없는 신규 코드 — D-24)
+     *
+     * <p>500 과 구분하는 이유는 클라이언트의 행동이 다르기 때문이다. 500 은 "서버 결함이니
+     * 같은 요청을 다시 보내도 소용없다"는 뜻이고, 503 은 "지금은 안 되지만 잠시 뒤에는 된다"는
+     * 뜻이다. 스토리지가 잠깐 끊긴 것을 500 으로 알리면 사용자는 재시도를 포기한다.
+     */
+    STORAGE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "파일 저장소에 연결하지 못했습니다. 잠시 뒤에 다시 해 주세요.");
 
     private final HttpStatus status;
     private final String defaultMessage;

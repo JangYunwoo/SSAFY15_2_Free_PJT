@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
@@ -159,7 +160,9 @@ public class S3ObjectStorage implements ObjectStorage {
             if (e.statusCode() == 404) {
                 return Optional.empty();
             }
-            throw new IllegalStateException("오브젝트 스토리지 조회에 실패했습니다", e);
+            throw unavailable("오브젝트 스토리지 조회에 실패했습니다", e);
+        } catch (SdkException e) {
+            throw unavailable("오브젝트 스토리지 조회에 실패했습니다", e);
         }
     }
 
@@ -188,8 +191,10 @@ public class S3ObjectStorage implements ObjectStorage {
             return body;
         } catch (NoSuchKeyException e) {
             throw new IllegalStateException("오브젝트가 존재하지 않습니다", e);
+        } catch (SdkException e) {
+            throw unavailable("오브젝트를 읽지 못했습니다", e);
         } catch (IOException e) {
-            throw new IllegalStateException("오브젝트를 읽지 못했습니다", e);
+            throw unavailable("오브젝트를 읽지 못했습니다", e);
         }
     }
 
@@ -204,7 +209,11 @@ public class S3ObjectStorage implements ObjectStorage {
         if (contentType != null && !contentType.isBlank()) {
             put.contentType(contentType);
         }
-        s3.putObject(put.build(), RequestBody.fromBytes(body));
+        try {
+            s3.putObject(put.build(), RequestBody.fromBytes(body));
+        } catch (SdkException e) {
+            throw unavailable("오브젝트를 쓰지 못했습니다", e);
+        }
     }
 
     @Override
@@ -217,7 +226,20 @@ public class S3ObjectStorage implements ObjectStorage {
                     .build());
         } catch (NoSuchKeyException e) {
             // 이미 없으면 지운 것과 같다.
+        } catch (SdkException e) {
+            throw unavailable("오브젝트를 지우지 못했습니다", e);
         }
+    }
+
+    /**
+     * SDK 예외를 "지금 스토리지가 없다"로 바꾼다.
+     *
+     * <p>{@code NoSuchKeyException} 처럼 상태를 뜻하는 것은 호출부에서 먼저 걸러 내고,
+     * 연결 실패·5xx·타임아웃만 여기로 온다. 그래야 "파일이 없다"와 "저장소가 없다"가
+     * 서로 다른 응답으로 나간다.
+     */
+    private static ObjectStorageUnavailableException unavailable(String message, Throwable cause) {
+        return new ObjectStorageUnavailableException(message, cause);
     }
 
     @Override

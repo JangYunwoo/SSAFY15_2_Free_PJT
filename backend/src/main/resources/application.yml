@@ -33,6 +33,16 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
 
+# 운영 관측 (7단계). 노출 범위를 좁게 둬서 내부 사정이 새지 않게 한다.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,info
+  endpoint:
+    health:
+      show-details: when-authorized
+
 app:
   cors:
     # 쉼표로 여러 개 (개발: Vite 5173)
@@ -72,8 +82,16 @@ app:
     # 이미지 입력 한도
     max-image-bytes: ${GENERATION_MAX_IMAGE_BYTES:12582912}
     max-image-pixels: ${GENERATION_MAX_IMAGE_PIXELS:16000000}
+    # 만료된 임시 파일 정리 주기
+    cleanup-interval-ms: ${GENERATION_CLEANUP_INTERVAL_MS:300000}
     model-name: ${GENERATION_MODEL_NAME:Hunyuan3D-2mv}
     model-version: ${GENERATION_MODEL_VERSION:hunyuan3d-dit-v2-mv-turbo}
+
+  rate-limit:
+    # /api/v1 상태 변경 요청의 호출 빈도 상한 (행위자 = 로그인 사용자 또는 IP).
+    # 계수기가 프로세스 메모리에 있어 백엔드 한 대를 전제한다.
+    max-requests: ${RATE_LIMIT_MAX_REQUESTS:60}
+    window: ${RATE_LIMIT_WINDOW:1m}
 
   worker:
     # 사용자 세션과 분리된 service identity. 쉼표로 여러 개를 두어 무중단 회전한다.

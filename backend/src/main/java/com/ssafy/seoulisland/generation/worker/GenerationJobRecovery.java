@@ -1,10 +1,12 @@
 package com.ssafy.seoulisland.generation.worker;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +15,7 @@ import com.ssafy.seoulisland.config.GenerationProperties;
 import com.ssafy.seoulisland.generation.GenerationJob;
 import com.ssafy.seoulisland.generation.GenerationJobRepository;
 import com.ssafy.seoulisland.generation.JobStatus;
+import com.ssafy.seoulisland.generation.ops.GenerationObservability.GenerationJobEvent;
 
 /**
  * 임대가 끊긴 작업 회수.
@@ -34,10 +37,13 @@ public class GenerationJobRecovery {
 
     private final GenerationJobRepository jobs;
     private final GenerationProperties generation;
+    private final ApplicationEventPublisher events;
 
-    public GenerationJobRecovery(GenerationJobRepository jobs, GenerationProperties generation) {
+    public GenerationJobRecovery(GenerationJobRepository jobs, GenerationProperties generation,
+            ApplicationEventPublisher events) {
         this.jobs = jobs;
         this.generation = generation;
+        this.events = events;
     }
 
     /**
@@ -74,6 +80,8 @@ public class GenerationJobRecovery {
             }
             log.warn("임대가 끊긴 작업을 회수했습니다 jobId={} -> {} attemptCount={}",
                     job.getId(), job.getStatus(), job.getAttemptCount());
+            events.publishEvent(GenerationJobEvent.finished(job.getId().toString(), job.getStatus(),
+                    null, "LEASE_EXPIRED", Duration.between(job.getCreatedAt(), now)));
         }
         return stale.size();
     }

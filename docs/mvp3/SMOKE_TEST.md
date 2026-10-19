@@ -643,4 +643,95 @@ cd backend && gradlew.bat clean test     -> BUILD SUCCESSFUL, 151 tests / 0 fail
 
 ## 7단계: 장애 대응·보안·전체 통합
 
-상태: 미착수
+상태: **구현·검증 완료 / 병합 대기**
+브랜치: `feat/mvp3-operations` — MR !48
+
+### 7-1. 자동 테스트
+
+```
+cd backend && gradlew.bat clean test     -> BUILD SUCCESSFUL, 171 tests / 0 failures
+cd ai-worker && python -m unittest discover -s tests   -> OK, 38 tests
+```
+
+7단계에서 늘어난 20건:
+
+| 테스트 클래스 | 건수 | 무엇을 지키는가 |
+|---|---|---|
+| `EndToEndFlowTest` | 4 | 20단계 전체 흐름 한 번에 + worker 사망·사용자 취소·상태 영속 |
+| `RetentionCleanupTest` | 4 | 만료 정리, 멱등성, **구매분 제외**, 정리된 결과의 미리보기 억제 |
+| `RateLimitTest` | 4 | 429 발생, 재시도 안내, 창 경과 후 해제, 조회는 제외 |
+| `SecurityHardeningTest` | 8 | 남의 작업·파일·자산 404, storage key 미노출, 내부 API 차단, 오류 형식 통일, actuator 노출 범위 |
+
+### 7-2. 실제 서버 20단계 전체 흐름
+
+사전 조건: `docker compose up -d` (postgres + objectstorage), 백엔드 `SERVER_PORT=18080`.
+
+| # | 단계 | 결과 | 확인한 값 |
+|---|---|---|---|
+| 1 | 사용자 생성/로그인 | PASS | `POST /auth/signup` 201 → `/auth/login` 200 → `/me` 200 |
+| 2 | FRONT 이미지 presign | PASS | 201 + `uploadUrl` |
+| 3 | Object Storage 직접 업로드 | PASS | 200 (백엔드를 거치지 않음) |
+| 4 | finalize | PASS | `scanStatus=CLEAN`, 실측 160x90 |
+| 5 | generation job 생성 | PASS | 202 + `jobId`, outbox 1건 |
+| 6 | Worker claim | PASS | 200 + 임대 토큰, 같은 `jobId` |
+| 7 | AI 생성 | PASS | 검증된 fake (868B GLB, 4.30x1.45x1.80m) |
+| 8 | heartbeat | PASS | 3회 200, `cancelRequested=false` |
+| 9 | GLB·썸네일 업로드 | PASS | presigned PUT 200 |
+| 10 | complete | PASS | `status=SUCCEEDED` |
+| 11 | artifact 검증 | PASS | `validationStatus=PASSED` |
+| 12 | 사용자 상태 조회 | PASS | 200 `SUCCEEDED` |
+| 13 | 미리보기 URL 발급 | PASS | 서명 URL 200, 바이트 일치 |
+| 14 | Idempotency-Key 저장 | PASS | 201 + `assetId` |
+| 15 | 코인 1회 차감 | PASS | 잔액 1000 → 500, 원장 1건 |
+| 16 | 차량 자산 생성 | PASS | `vehicle_instances` 1건 |
+| 17 | 내 차량 목록 | PASS | 200, 1건 |
+| 18 | 활성 차량 선택 | PASS | 200 |
+| 19 | 같은 키 재요청 | PASS | 같은 응답, 잔액 500 유지 |
+| 20 | 만료 정리 후 구매 차량 유지 | PASS | 임시 86건 정리, **구매분 0건 정리**, GLB 200 |
+
+### 7-3. 장애·보안 시나리오 14종
+
+| # | 시나리오 | 결과 | 확인한 값 |
+|---|---|---|---|
+| F1 | worker 사망 → 임대 만료 자동 회수 | PASS | 18초 뒤 `QUEUED` 복귀 |
+| F2 | 회수된 작업 재할당 | PASS | 다른 claim 이 같은 `jobId` 획득 |
+| F3 | 만료된 임대 토큰으로 보고 | PASS | 409 `LEASE_INVALID` |
+| F4 | 사용자 취소가 heartbeat 로 전달 | PASS | `cancelRequested=true` |
+| F5 | 남의 작업 조회 | PASS | 404 (403 이 아님 — 존재 여부를 숨긴다) |
+| F6 | 내부 API 접근 차단 | PASS | 무자격 401 / 틀린 비밀 401 / 사용자 세션 401 |
+| F7 | 호출 빈도 제한 | PASS | 61번째 요청에서 429 + `Retry-After` |
+| F8 | 운영 엔드포인트 노출 범위 | PASS | `/actuator/health` 200, `/actuator/metrics` 익명 401 · 로그인 200 |
+| F9 | 서버 재시작 후 상태 유지 | PASS | 재시작 뒤에도 `SUCCEEDED` 조회 |
+| F10 | Object Storage 장애 | PASS | 503 `STORAGE_UNAVAILABLE` + `details.retryable=true` |
+| F11 | 스토리지가 죽어도 나머지 기능 유지 | PASS | `/me` 200, `/me/assets` 200 |
+| F12 | 스토리지 복구 후 정상 동작 | PASS | 업로드 200, finalize 200 `CLEAN` |
+| F13 | 잘못된 GLB | PASS | `validationStatus=FAILED`, 저장 시 422 `ARTIFACT_NOT_READY` |
+| F14 | 동시 저장 (키 4개 동시) | PASS | `[201,409,409,409]`, 잔액 500, 원장 1건 |
+
+### 7-4. 관측 확인
+
+```
+GET /actuator/metrics/generation.job.transition
+  -> tags: status=[QUEUED], reason=[LEASE_EXPIRED], COUNT=1
+GET /actuator/metrics/generation.job.duration
+  -> COUNT=1, TOTAL_TIME=14.152s
+```
+
+서버 로그 (`generation.ops`):
+
+```
+event=job_succeeded jobId=4807969b-... status=SUCCEEDED worker=gpu-01 reason=- durationMs=358 requestId=...
+event=job_queued    jobId=69476eaf-... status=QUEUED    worker=-      reason=LEASE_EXPIRED durationMs=14152
+```
+
+`grep` 으로 worker secret·임대 토큰을 찾아봤으나 **로그에 전혀 나타나지 않는다**.
+worker 는 `workerId` 로만 식별된다.
+
+### 7-5. 합계
+
+**20/20 + 14/14 전부 PASS.**
+
+F10 은 이 단계에서 **처음 발견한 제품 결함**이다 (ERR-20261019-017). 스토리지 장애가
+`500 INTERNAL_ERROR` 로 나가고 있었다 — 클라이언트 입장에서 "재시도해도 소용없음"이라는
+뜻이라 복구 가능한 장애에서 사용자가 포기하게 된다. 503 + `retryable` 로 고치고
+`StorageOutageTest` 로 회귀를 막았다.

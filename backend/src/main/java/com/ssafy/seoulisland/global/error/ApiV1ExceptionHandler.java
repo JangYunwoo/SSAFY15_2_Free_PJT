@@ -19,6 +19,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.ssafy.seoulisland.global.request.RequestId;
+import com.ssafy.seoulisland.storage.ObjectStorageUnavailableException;
 
 import jakarta.validation.ConstraintViolationException;
 
@@ -79,6 +80,19 @@ public class ApiV1ExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiV1ErrorResponse> handleNoResource(NoResourceFoundException e) {
         return respond(ErrorCode.RESOURCE_NOT_FOUND, null, null);
+    }
+
+    /**
+     * 오브젝트 스토리지가 지금 없을 때.
+     *
+     * <p>500 으로 묶지 않는다. 클라이언트가 할 일이 다르기 때문이다 — 500 은 재시도해도
+     * 소용없다는 뜻이고, 503 은 잠시 뒤에 다시 하면 된다는 뜻이다.
+     * 스택은 서버 로그에만 남기고 사용자에게는 보내지 않는다.
+     */
+    @ExceptionHandler(ObjectStorageUnavailableException.class)
+    public ResponseEntity<ApiV1ErrorResponse> handleStorageDown(ObjectStorageUnavailableException e) {
+        log.error("오브젝트 스토리지에 닿지 못했습니다 requestId={}", RequestId.current(), e);
+        return respond(ErrorCode.STORAGE_UNAVAILABLE, null, Map.of("retryable", true));
     }
 
     @ExceptionHandler(Exception.class)

@@ -93,6 +93,10 @@ public class UploadedFile {
     @Column(name = "expires_at")
     private Instant expiresAt;
 
+    /** 보존 기간이 지나 실제 파일을 지운 시각. 행과 계보는 남는다 (V5 참고). */
+    @Column(name = "purged_at")
+    private Instant purgedAt;
+
     protected UploadedFile() {
     }
 
@@ -209,6 +213,24 @@ public class UploadedFile {
         this.expiresAt = null;
     }
 
+    /**
+     * 보존 기간이 지나 실제 파일을 지웠다.
+     *
+     * <p>행은 남긴다. 구매한 자산의 계보가 이 행을 거쳐 원본 사진까지 이어지기 때문이다
+     * (docs/mvp.md:444). 사용자 사진 자체는 스토리지에서 사라진다.
+     */
+    public void markPurged(Instant purgedAt) {
+        if (purgedAt == null) {
+            throw new IllegalArgumentException("purgedAt 은 필수다");
+        }
+        this.purgedAt = purgedAt;
+    }
+
+    /** 실제 파일이 아직 스토리지에 있는가. 미리보기를 줄 수 있는지 판단에 쓴다. */
+    public boolean isAvailable() {
+        return purgedAt == null;
+    }
+
     public boolean isClean() {
         return scanStatus == ScanStatus.CLEAN;
     }
@@ -238,4 +260,5 @@ public class UploadedFile {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getFinalizedAt() { return finalizedAt; }
     public Instant getExpiresAt() { return expiresAt; }
+    public Instant getPurgedAt() { return purgedAt; }
 }

@@ -51,13 +51,20 @@ class MigrationAndConstraintTest {
     }
 
     @Test
-    @DisplayName("빈 DB 에 Flyway 네 개가 모두 적용된다")
+    @DisplayName("classpath 의 마이그레이션이 빈 DB 에 빠짐없이 적용된다")
     void 마이그레이션이_모두_적용된다() {
+        // 단계마다 늘어나는 숫자를 손으로 적지 않는다. 파일이 정본이고, 적용 결과가 그것과
+        // 같은지를 본다. 새 마이그레이션을 더할 때 이 테스트를 고치는 일이 없어야 한다.
+        List<String> onClasspath = java.util.Arrays.stream(flyway.info().all())
+                .filter(info -> info.getVersion() != null)
+                .map(info -> info.getVersion().getVersion())
+                .toList();
         List<Map<String, Object>> applied = jdbc.queryForList(
                 "SELECT version, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
 
-        assertThat(applied).hasSize(4);
-        assertThat(applied).extracting(row -> row.get("version")).containsExactly("1", "2", "3", "4");
+        assertThat(onClasspath).as("마이그레이션이 하나도 안 잡히면 이 테스트는 무의미하다").isNotEmpty();
+        assertThat(applied).extracting(row -> String.valueOf(row.get("version")))
+                .containsExactlyElementsOf(onClasspath);
         assertThat(applied).allSatisfy(row -> assertThat(row.get("success")).isEqualTo(Boolean.TRUE));
     }
 
