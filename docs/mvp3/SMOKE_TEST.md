@@ -305,7 +305,86 @@ BUILD SUCCESSFUL in 1m 41s
 
 ## 2단계: 이미지 업로드
 
-상태: 미착수
+상태: **구현·검증 완료 / 병합 대기**
+브랜치: `feat/mvp3-uploads` (1단계 브랜치 위에 스택)
+
+### 2-1. 자동 테스트
+
+```
+cd backend
+gradlew.bat clean test --console=plain
+BUILD SUCCESSFUL
+```
+
+| 테스트 클래스 | tests | failures | errors |
+|---|---|---|---|
+| `AuthFlowTest` | 6 | 0 | 0 |
+| `IslandSocketTest` | 4 | 0 | 0 |
+| `MigrationAndConstraintTest` | 16 | 0 | 0 |
+| `SeoulIslandApiTest` | 7 | 0 | 0 |
+| `ShopApiTest` | 6 | 0 | 0 |
+| `generation.upload.ImageProbeTest` | 9 | 0 | 0 |
+| `generation.upload.UploadApiTest` | 14 | 0 | 0 |
+| 합계 | **62** | **0** | **0** |
+
+`UploadApiTest` 는 랜덤 포트 실서버 + Testcontainers PostgreSQL + Testcontainers
+S3Mock 으로 돌린다. 테스트 스토리지가 서명을 검증하지 않으므로, 클라이언트가 선언과
+다른 바이트를 올리는 상황을 실제로 만들어 **서버의 finalize 재검증**을 시험할 수 있다.
+
+### 2-2. 실제 서버 스모크 (18/18 PASS)
+
+선행: `docker compose up -d` (postgres · objectstorage healthy), 백엔드 `SERVER_PORT=18080`.
+실제 PNG 219바이트(160x90)를 만들어 presign → Object Storage 직접 PUT → finalize 로 확인했다.
+
+| # | 시나리오 | 기대 | 실제 | 결과 |
+|---|---|---|---|---|
+| 1 | 로그인 | 200 | 200 | PASS |
+| 2 | presign 발급 | 201 | 201 | PASS |
+| 3 | 응답에 `storageKey` 없음 | 없음 | 없음 | PASS |
+| 4 | Object Storage 직접 업로드 (PUT) | 200 | 200 | PASS |
+| 5 | finalize | 200 | 200 | PASS |
+| 6 | finalize 결과 `scanStatus` | CLEAN | CLEAN | PASS |
+| 7 | 가로 실측 | 160 | 160 | PASS |
+| 8 | 세로 실측 | 90 | 90 | PASS |
+| 9 | 중복 finalize 안전 | 200 동일 | 200 동일 | PASS |
+| 10 | 잘못된 MIME(`image/gif`) 거부 | 400 `UNSUPPORTED_FILE` | 동일 | PASS |
+| 11 | 크기 상한 초과 거부 | 400 `UNSUPPORTED_FILE` | 동일 | PASS |
+| 12 | checksum 형식 오류 거부 | 400 `INVALID_REQUEST` | 동일 | PASS |
+| 13 | checksum 불일치 거부 | 400 + REJECTED | 동일 | PASS |
+| 14 | 크기 불일치 거부 | 400 + REJECTED | 동일 | PASS |
+| 15 | 이미지가 아님 거부 | 400 + REJECTED | 동일 | PASS |
+| 16 | 거부된 파일 재finalize | 409 `ALREADY_FINALIZED` | 동일 | PASS |
+| 17 | 업로드 전 finalize | 422 `INVALID_STATE_TRANSITION` | 동일 | PASS |
+| 18 | 타 사용자 finalize | 404 `RESOURCE_NOT_FOUND`, 상태 불변 | 동일 | PASS |
+| 19 | 비로그인 presign | 401 `AUTH_REQUIRED` | 동일 | PASS |
+
+거부 응답의 `details.rejectReason` 실제 값:
+
+```
+선언한 checksum 과 실제 내용이 다름
+선언한 크기와 실제 크기가 다름
+PNG · JPEG · WebP 이미지가 아님
+```
+
+### 2-3. DB 상태 확인
+
+```
+SELECT scan_status, count(*), 보존일수 FROM uploaded_files GROUP BY scan_status;
+
+ scan_status | count | retention_days
+-------------+-------+----------------
+ CLEAN       |     1 |              7
+ PENDING     |     1 |              7
+ REJECTED    |     3 |              7
+```
+
+거부 사유가 행에 남고, storage key 는 `uploads/source/{playerId}/...` 로 소유자별로 갈린다.
+
+### 2-4. 2단계에서 기록한 오류
+
+없음. 테스트 3건이 한 번 실패했으나 원인은 **테스트 코드 결함**이었다
+(거부 사유는 오류 봉투의 `details` 안에 있는데 최상위에서 읽었다). 제품 결함이 아니라
+오류 기록 대상이 아니다. 같은 명령으로 재검증해 62/62 통과를 확인했다.
 
 ---
 

@@ -127,6 +127,34 @@ public class UploadedFile {
     }
 
     /**
+     * presign 때 클라이언트가 "올리겠다"고 선언한 값을 적어 둔다.
+     *
+     * <p>PENDING 동안 {@code mime_type} · {@code size_bytes} · {@code checksum} 은
+     * <b>선언값</b>이다. finalize 가 스토리지의 실제 object 와 대조한 뒤
+     * {@link #markClean} 으로 실측값을 덮어쓴다. 선언값은 그 자체로는 아무 권한도 주지 않는다.
+     *
+     * <p>PENDING 상태에서만 부를 수 있다. 이미 끝난 파일의 기대값을 바꿔
+     * 검사를 우회하는 길을 막는다.
+     */
+    public void declareExpected(String mimeType, long sizeBytes, String checksum) {
+        if (scanStatus != ScanStatus.PENDING || finalizedAt != null) {
+            throw new IllegalStateException("검사가 끝난 파일의 선언값은 바꿀 수 없다: " + scanStatus);
+        }
+        if (mimeType == null || mimeType.isBlank()) {
+            throw new IllegalArgumentException("mimeType 은 필수다");
+        }
+        if (sizeBytes <= 0) {
+            throw new IllegalArgumentException("sizeBytes 는 0보다 커야 한다: " + sizeBytes);
+        }
+        if (checksum == null || !CHECKSUM_PATTERN.matcher(checksum).matches()) {
+            throw new IllegalArgumentException("checksum 은 소문자 hex 64자리여야 한다");
+        }
+        this.mimeType = mimeType;
+        this.sizeBytes = sizeBytes;
+        this.checksum = checksum;
+    }
+
+    /**
      * 검사 통과 처리.
      *
      * <p>{@code ck_uploaded_file_clean_complete} 때문에 CLEAN 으로 올라가려면
