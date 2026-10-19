@@ -15,7 +15,7 @@ export class Save {
   constructor() {
     let local = {};
     try { local = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* 무시 */ }
-    this.data = Object.assign({ playerId: null, name: '', look: null, coins: 0, best: {}, dex: {}, stamps: {}, inventory: {}, house: [] }, local);
+    this.data = Object.assign({ playerId: null, name: '', look: null, coins: 0, best: {}, dex: {}, stamps: {}, inventory: {}, house: [], pos: null }, local);
     this.data.look = validLook(this.data.look) ? normalizeLook(this.data.look) : defaultLook();
     this.online = false;
     this.patchT = 0;
@@ -47,6 +47,18 @@ export class Save {
     this.data.name = name; this.data.look = look;
     try { this.fromServer(await api.login(name, look)); }
     catch { this.online = false; this.writeLocal(); this.publish(); }
+  }
+
+  // 마지막 위치 (섬 위 자리): 이어하기 하면 여기서 시작
+  //  지금은 이 브라우저에만 저장. 서버 API(PUT /api/v1/me/world-position)가 생기면 여기서 같이 보냄
+  //  다른 주민으로 바꾸면 쓰지 않게 이름을 같이 적어 둠
+  savePosition(x, z, ry) {
+    this.data.pos = { name: this.data.name, x: +x.toFixed(2), z: +z.toFixed(2), ry: +ry.toFixed(2) };
+    this.writeLocal();
+  }
+  lastPosition() {
+    const p = this.data.pos;
+    return p && p.name === this.data.name && Number.isFinite(p.x) && Number.isFinite(p.z) ? p : null;
   }
 
   // 도감·생김새 바뀜 → 잠깐 모았다가 서버에 저장

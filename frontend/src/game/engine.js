@@ -479,6 +479,26 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function snapCamera() { cam.target.set(player.position.x, player.position.y + 1, player.position.z); placeCamera(); }
   function resetView() { cam.yaw = 0; cam.pitch = 0.55; cam.dist = 14; }
 
+  // ---------- 마지막 위치 ----------
+  // 섬 위를 걷는 동안 2초마다 기억 (열차·수상택시·투어·점프 중에는 안 함) · 창을 닫을 때도 한 번
+  let posT = 0;
+  function rememberPos(dt, now = false) {
+    posT -= dt;
+    if ((!now && posT > 0) || mode !== 'world' || !player || !S.name || trainRide || taxi.riding || tour || airborne) return;
+    posT = 2;
+    const p = player.position, last = save.lastPosition();
+    if (last && Math.abs(last.x - p.x) < 0.05 && Math.abs(last.z - p.z) < 0.05) return;
+    save.savePosition(p.x, p.z, yaw);
+  }
+  addEventListener('pagehide', () => rememberPos(0, true));
+  // 이어하기: 마지막 위치에서 시작. 저장된 자리가 섬 밖·물·건물 안이면 광화문광장
+  function placeAtLastPos() {
+    const p = save.lastPosition(), ok = !!p && world.canWalk(p.x, p.z, 0.4);
+    const x = ok ? p.x : world.spawn.x, z = ok ? p.z : world.spawn.z;
+    player.position.set(x, world.groundY(x, z), z);
+    yaw = ok ? p.ry || 0 : 0; player.rotation.y = yaw;
+  }
+
   const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0, t: 0 };
   const onDown = (e) => {
     canvas.focus({ preventScroll: true });
@@ -875,7 +895,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       renderer.render(stage.scene, cam2);
     } else if (mode === 'world') {
       if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null); tickClock(dt); if (tour.update(dt)) endTour(); }
-      else updateWorld(dt, t);
+      else { updateWorld(dt, t); rememberPos(dt); }
       syncOthers(dt, t, !tour);
       dayNight.update(gameMinutes / 60, t, camera.position);
       world.followSun(tour ? tour.focus : player.position);
@@ -929,7 +949,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     continueGame() {
       if (!S.name) return;
       sfx.unlock(); sfx.open();
-      transition(() => { setMode('world'); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.online ? '' : ' (서버에 연결하지 못해서 이 브라우저에만 저장해요)'}`), 500); });
+      transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.online ? '' : ' (서버에 연결하지 못해서 이 브라우저에만 저장해요)'}`), 500); });
     },
     setMakeView(patch) { Object.assign(makeView, patch); },
     setLook(look) { makeLook = { ...look }; if (mode === 'make') rebuildPlayer(); },
