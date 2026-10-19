@@ -24,6 +24,7 @@ import { toonMat } from './toon.js';
 import { ITEMS } from '../data/catalog.js';
 import { IslandNet } from './net.js';
 import { Others } from './others.js';
+import { FruitQuest } from './quest.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
@@ -51,6 +52,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   buildPiers(world);
   const taxi = new WaterTaxi(world);
   const stage = new MakeStage(); // 주민 만들기 무대 (섬과 따로)
+  const quest = new FruitQuest(world); // MVP 2 과일 심부름 (경동시장 청과상)
+  const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 벨 잔액
   world.finishTrees();
   const resumed = await save.resume();
 
@@ -254,16 +257,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function pushDialog() {
     if (!dialog) { ui.set({ dialog: null }); return; }
     const line = dialog.lines[dialog.i];
-    ui.set({ dialog: { name: dialog.name, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && dialog.i === dialog.lines.length - 1 && dialog.shown >= line.length, pick: dialog.pick } });
+    ui.set({ dialog: { name: dialog.name, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && dialog.i === dialog.lines.length - 1 && dialog.shown >= line.length, pick: dialog.pick, choices: dialog.choice?.choices } });
   }
   function openDialog(it) {
-    dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' ? it : null, pick: 0, after: it.after };
+    dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after };
     pushDialog();
   }
   function closeDialog() { dialog = null; ui.set({ dialog: null }); }
   function choose(c) {
     const it = dialog?.choice;
     closeDialog();
+    if (it?.onChoose) { sfx.click(); it.onChoose(c); return; }
     if (c === 'yes' && it) { sfx.open(); miniEntry = it; mini = getGame(it.game); transition(() => setMode('mini')); }
     else { sfx.click(); toast('다음에 또 놀자!'); }
   }
@@ -283,6 +287,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     goal = null;
     if (nearest.kind === 'shop') { sfx.open(); enterShop(nearest); return; }
     if (nearest.kind === 'dialog') { sfx.click(); openDialog(nearest); }
+    if (nearest.kind === 'quest') { sfx.click(); openDialog(quest.talk()); return; }
+    if (nearest.kind === 'fruit') { quest.pick(nearest); return; }
     if (nearest.kind === 'subway') { sfx.open(); openSubway(nearest.station); }
     if (nearest.kind === 'watertaxi') {
       const pier = world.piers.find((p) => p.id === nearest.pier);
@@ -633,6 +639,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const p = taxi.nearPier();
       if (p) nearest = { x: p.boatAt[0], z: p.boatAt[1], label: `내리기 (${p.name} 선착장)`, kind: 'leaveTaxi', pier: p };
     } else for (const it of world.interactables) {
+      if (it.hidden) continue;
       const d = Math.hypot(it.x - player.position.x, it.z - player.position.z);
       if (d < it.r && d < best) { best = d; nearest = it; }
     }
@@ -895,7 +902,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       renderer.render(stage.scene, cam2);
     } else if (mode === 'world') {
       if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null); tickClock(dt); if (tour.update(dt)) endTour(); }
-      else { updateWorld(dt, t); rememberPos(dt); }
+      else { updateWorld(dt, t); rememberPos(dt); quest.update(dt, t); }
       syncOthers(dt, t, !tour);
       dayNight.update(gameMinutes / 60, t, camera.position);
       world.followSun(tour ? tour.focus : player.position);
@@ -949,6 +956,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     continueGame() {
       if (!S.name) return;
       sfx.unlock(); sfx.open();
+      quest.start(questCoins);
       transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.online ? '' : ' (서버에 연결하지 못해서 이 브라우저에만 저장해요)'}`), 500); });
     },
     setMakeView(patch) { Object.assign(makeView, patch); },
@@ -958,6 +966,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       makeLook = { ...look };
       await save.login(name, look);
       updateHomePlate();
+      quest.start(questCoins);
       transition(() => { setMode('world'); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.online ? '' : ' (서버에 연결하지 못해서 이 브라우저에만 저장해요)'}`), 500); });
     },
     interact, choose,
