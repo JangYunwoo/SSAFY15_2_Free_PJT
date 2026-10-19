@@ -36,7 +36,7 @@ public class RecordService {
         player.earn(Math.min(coins, game.maxCoins()));
         records.flush();
         Long rank = record.getBestScore() > 0
-                ? records.countAhead(gameId, record.getBestScore(), record.getBestAt()) + 1
+                ? records.countAhead(record.getId(), gameId, record.getBestScore(), record.getBestAt()) + 1
                 : null;
         return new SubmitResponse(record.getBestScore(), newBest, rank, players.toResponse(player));
     }
