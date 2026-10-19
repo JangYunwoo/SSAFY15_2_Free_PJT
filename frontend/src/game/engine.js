@@ -197,6 +197,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (MOVE_KEYS.includes(e.code)) { goal = null; hideHint(); }
     if (mode === 'interior') {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (ui.get().authExpired) { if (e.code === 'Escape') ui.set({ authExpired: false }); return; } // 로그인 풀림 안내
       if (ui.get().bag) return; // 가방 창이 Esc·I 를 받음
       if (ui.get().shop) { if (e.code === 'Escape') closeShop(); return; }
       if (e.code === 'KeyI' && !e.repeat && !dialog && !interior?.placing) { api.openBag(); return; }
@@ -215,6 +216,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (['Escape', 'KeyE', 'Enter', 'Space'].includes(e.code) && !e.repeat) { e.preventDefault(); tour.skip(); }
     } else if (mode === 'world' && ui.get().ranking) {
       if (e.code === 'Escape') api.closeRanking();
+    } else if (mode === 'world' && ui.get().authExpired) {
+      if (e.code === 'Escape') ui.set({ authExpired: false }); // 로그인 풀림 안내: Esc = 나중에
     } else if (mode === 'world' && ui.get().bag) {
       // 가방 창이 Esc·I 를 받음 (섬 밖으로 나가지 않게)
     } else if (mode === 'world' && subway) {
@@ -597,7 +600,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       yaw = b.heading;
       player.position.set(b.x - Math.sin(b.heading) * 0.55, b.y, b.z - Math.cos(b.heading) * 0.55);
       player.visible = b.sink < 0.6;
-    } else if (!dialog && !subway && !cab && !ui.get().ranking && !ui.get().bag) {
+    } else if (!dialog && !subway && !cab && !ui.get().ranking && !ui.get().bag && !ui.get().authExpired) {
       let f = 0, r = 0;
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
@@ -913,7 +916,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       world.followSun(tour ? tour.focus : player.position);
       renderer.render(world.scene, camera);
     } else if (mode === 'interior' && interior) {
-      const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().bag;
+      const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().bag || !!ui.get().authExpired;
       const mirror = shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'boutique' || shop === 'wardrobe' ? 'body' : null;
       insideNearest = interior.update(dt, t, keys, busy, mirror);
       ui.set({ prompt: insideNearest && !busy && !interior.placing ? insideNearest.label : null });
