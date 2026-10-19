@@ -30,7 +30,7 @@ function Log({ engine, tab }) {
 
   useEffect(() => {
     Promise.all([questApi.listQuests(), questApi.myQuestRuns()])
-      .then(([q, r]) => alive.current && setData({ state: 'ok', quests: q?.items || [], runs: r?.items || [] }))
+      .then(([q, r]) => alive.current && setData({ state: 'ok', quests: q || [], runs: r || [] }))
       .catch((e) => alive.current && setData({ state: 'error', error: why(e) }));
   }, []);
 
@@ -43,10 +43,10 @@ function Log({ engine, tab }) {
     const active = data.runs.filter((r) => ACTIVE.includes(r.status));
     const busy = new Set(active.map((r) => r.questCode));
     const lists = {
-      active: active.map((r) => <Active key={r.id} run={r} quest={byCode[r.questCode]} engine={engine} />),
+      active: active.map((r) => <Active key={r.questRunId} run={r} quest={byCode[r.questCode]} engine={engine} />),
       open: data.quests.filter((q) => !busy.has(q.code)).map((q) => <Open key={q.code} quest={q} engine={engine} />),
       done: data.runs.filter((r) => r.status === 'CLAIMED').sort((a, b) => String(b.claimedAt).localeCompare(String(a.claimedAt)))
-        .map((r) => <Done key={r.id} run={r} quest={byCode[r.questCode]} />),
+        .map((r) => <Done key={r.questRunId} run={r} quest={byCode[r.questCode]} />),
     };
     const empty = { active: '진행 중인 퀘스트가 없어요. "받을 수 있음"에서 골라 보세요!', open: '지금 받을 수 있는 퀘스트를 모두 받았어요.', done: '아직 끝낸 퀘스트가 없어요.' };
     body = lists[tab].length ? <ul className="quest-list">{lists[tab]}</ul> : <p className="bag-empty">{empty[tab]}</p>;

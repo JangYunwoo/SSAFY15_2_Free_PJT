@@ -1,5 +1,5 @@
 // 상점 목록: 저장소 맨 위 shared/items.json (백엔드와 같은 파일)
-import CATALOG from '../../../shared/items.json';
+import CATALOG from '../../../shared/items.json' with { type: 'json' };
 
 export default CATALOG;
 export const ITEMS = Object.fromEntries(CATALOG.items.map((it) => [it.id, it]));

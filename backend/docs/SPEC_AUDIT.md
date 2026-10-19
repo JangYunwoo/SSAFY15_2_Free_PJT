@@ -3,6 +3,10 @@
 검토일: 2026-10-19 (한국 시간)
 기준: 저장소 `docs/erd-api-design.md`의 MVP 2 범위.
 
+## 최신 연동 변경 (S15P31B206-52)
+
+아래 본문은 최초 백엔드 검토 이력이다. 이후 승인한 설계에 따라 프론트를 수정해 세션·CSRF·배열·questRunId·available 계약을 연결했고, V3로 경동시장 배치를 적용했다. 현재 화면 검토와 실행 방법은 [FRONTEND_REVIEW.md](FRONTEND_REVIEW.md), 검증 결과는 [FRONTEND_VALIDATION.md](FRONTEND_VALIDATION.md)를 참고한다. 기존 데모 API·WebSocket 차단과 자동 데이터 이전 미지원은 유지한다.
+
 ## 판정
 
 명세를 기반으로 구현했다. 회원 인증·수집·전달·중복 지급 방지·영속성이라는 MVP 2 백엔드 핵심 계약은 검증을 통과했다.

@@ -4,7 +4,11 @@ import { Villager } from './npcs.js';
 import { toonMat } from './toon.js';
 import { ui, toast } from './ui.js';
 import { sfx } from './sfx.js';
-import { questApi, FRUIT_QUEST, newKey } from '../api/questApi.js';
+import { walletApi } from '../api/walletApi.js';
+import { authApi } from '../api/authApi.js';
+import { expireSession } from '../api/v1.js';
+import { PendingActions } from './questActions.js';
+import { questApi, FRUIT_QUEST } from '../api/questApi.js';
 
 // ============================================================
 //  MVP 2 과일 심부름: 경동시장 청과상 보리에게 퀘스트 받기 → 시장 둘레 풀밭에서 과일 줍기 → 보리에게 가져다주기
@@ -18,6 +22,7 @@ const GIVER = {
   x: 34.9, z: -8.9,
 };
 const COLLECTING = ['ACCEPTED', 'IN_PROGRESS'];
+const ACTIVE = [...COLLECTING, 'READY_TO_CLAIM'];
 
 export class FruitQuest {
   constructor(world) {
@@ -26,13 +31,18 @@ export class FruitQuest {
     this.quest = null;     // 퀘스트 정의
     this.busy = false;     // 요청 보내는 중 (두 번 누르기 막기)
     this.ready = false;    // 서버에서 퀘스트를 불러왔는지
+    this.generation = 0; this.owner = null; this.poll = null; this.refreshFlight = null;
+    this.onFocus = () => { this.syncPolling(); if (document.visibilityState === 'visible') this.refresh(); };
+    document.addEventListener('visibilitychange', this.onFocus);
+    window.addEventListener('focus', this.onFocus);
     this.onCoins = null;   // 보상 받은 뒤 서버가 알려 준 벨 잔액을 반영할 곳
     // 청과상 주인
     const face = Math.atan2(37.5 - GIVER.x, -13.5 - GIVER.z);
     this.giver = new Villager(world, GIVER, GIVER.x, GIVER.z, face);
     world.villagers.push(this.giver);
     // questCode·giver·place: 퀘스트 수첩의 '누가 주는지'와 '지도에서 보기'가 씀 (서버가 퀘스트에 NPC·장소를 주면 그걸로 바꿈)
-    world.interactables.push({ x: GIVER.x, z: GIVER.z, r: 1.8, label: `${GIVER.name}에게 말 걸기 · 과일 심부름`, kind: 'quest', questCode: FRUIT_QUEST, giver: GIVER.name, place: '경동시장' });
+    this.giverIt = { x: GIVER.x, z: GIVER.z, r: 1.8, label: `${GIVER.name}에게 말 걸기 · 과일 심부름`, kind: 'quest', questCode: FRUIT_QUEST, giver: GIVER.name, place: '경동시장' };
+    world.interactables.push(this.giverIt);
     // 과일 (자리는 서버가 알려 줌 → load 에서 만듦)
     this.fruits = [];
     this.fruitGeo = new THREE.SphereGeometry(0.24, 14, 10);
@@ -40,26 +50,74 @@ export class FruitQuest {
   }
 
   // 주민이 섬에 들어올 때: 그 주민의 퀘스트·과일 상태 불러오기
-  async start(onCoins) {
-    this.onCoins = onCoins;
-    this.run = null; this.ready = false; this.publish();
+  stop() {
+    this.generation++; clearInterval(this.poll); this.poll = null;
+    this.owner = null; this.run = null; this.ready = false; this.busy = false;
+    this.refreshFlight = null; this.onCoins = null;
+    for (const f of this.fruits) { f.mesh.visible = false; f.it.hidden = true; }
+    this.publish();
+  }
+
+  async start(onCoins, owner) {
+    this.stop();
+    if (!owner) return;
+    this.owner = owner; this.onCoins = onCoins;
+    this.actions = new PendingActions(owner);
+    const gen = this.generation;
     try {
-      const [{ items: quests }, { items: runs }, { items: spawns }] = await Promise.all([questApi.listQuests(), questApi.myQuestRuns(), questApi.listSpawns()]);
+      const quests = await questApi.listQuests();
+      if (gen !== this.generation) return;
       this.quest = quests.find((q) => q.code === FRUIT_QUEST);
-      this.run = runs.find((r) => r.questCode === FRUIT_QUEST && r.status !== 'CLAIMED') || null;
-      this.placeFruits(spawns);
+      if (this.quest?.npc) {
+        const { name, position: p } = this.quest.npc;
+        // 서버 배치는 시장의 기존 주민 위치와 함께 마이그레이션된다.
+        this.giverIt.giver = name; this.giverIt.label = `${name}에게 말 걸기 · 과일 심부름`;
+        Object.assign(this.giverIt, { x: p.x, z: p.z });
+        this.giver.x = p.x; this.giver.z = p.z; this.giver.av.root.position.set(p.x, p.y, p.z);
+      }
       this.ready = !!this.quest;
-      this.publish();
-    } catch (e) { console.warn('퀘스트를 불러오지 못함', e.message); }
+      await this.refresh();
+      if (gen !== this.generation) return;
+      this.syncPolling();
+    } catch (e) { if (gen === this.generation) toast(e.message || '퀘스트를 불러오지 못했어요'); }
+  }
+
+  async refresh() {
+    if (!this.owner || this.busy || this.refreshFlight) return;
+    const gen = this.generation;
+    const flight = (async () => {
+      const me = await authApi.me();
+      if (gen !== this.generation) return;
+      if (me.player.id !== this.owner) { expireSession(); return; }
+      const [runs, spawns, wallet] = await Promise.all([questApi.myQuestRuns(), questApi.listSpawns(), walletApi.wallet()]);
+      if (gen !== this.generation || this.busy) return;
+      this.run = runs.find((r) => r.questCode === FRUIT_QUEST && ACTIVE.includes(r.status)) || null;
+      if (this.run) {
+        this.actions?.done(`accept:${FRUIT_QUEST}`);
+        // 응답을 잃었어도 서버가 이번 회차 수집을 확인하면 재시도 대기를 끝낸다.
+        for (const sp of spawns) if (!sp.available) this.actions?.done(`collect:${this.run.questRunId}:${sp.id}`);
+      }
+      for (const r of runs) if (r.status === 'CLAIMED') this.actions?.done(`claim:${r.questRunId}`);
+      this.placeFruits(spawns); this.onCoins?.(wallet.coinBalance); this.publish();
+    })().catch((e) => {
+      if (gen !== this.generation) return;
+      if (e.status === 401) expireSession();
+      else console.warn('퀘스트 상태 확인 실패', e.message);
+    })
+      .finally(() => { if (this.refreshFlight === flight) this.refreshFlight = null; });
+    this.refreshFlight = flight;
+    return flight;
   }
 
   placeFruits(spawns) {
-    const w = this.world, old = new Set(this.fruits.map((f) => f.it));
-    for (const f of this.fruits) w.scene.remove(f.mesh);
-    w.interactables = w.interactables.filter((i) => !old.has(i));
-    this.fruits = [];
+    const w = this.world, existing = new Map(this.fruits.map((f) => [f.id, f]));
+    const ids = new Set(spawns.map((sp) => sp.id));
+    for (const f of this.fruits) if (!ids.has(f.id)) this.removeFruit(f);
+    this.fruits = this.fruits.filter((f) => ids.has(f.id));
     spawns.forEach((sp, i) => {
       const { x, z } = sp.position;
+      const prior = existing.get(sp.id);
+      if (prior) { prior.available = sp.available; prior.mesh.position.set(x, w.groundY(x, z), z); Object.assign(prior.it, { x, z }); return; }
       const g = new THREE.Group();
       const apple = new THREE.Mesh(this.fruitGeo, toonMat(i % 3 === 2 ? '#ffb84d' : '#ff5a4f'));
       const leaf = new THREE.Mesh(this.leafGeo, toonMat('#5fae3e')); leaf.position.set(0.08, 0.24, 0); leaf.rotation.z = -0.5;
@@ -70,77 +128,100 @@ export class FruitQuest {
       w.scene.add(g);
       const it = { x, z, r: 1.2, label: '과일 줍기', kind: 'fruit', spawnId: sp.id, hidden: true };
       w.interactables.push(it);
-      this.fruits.push({ id: sp.id, mesh: g, apple, it, availableAt: sp.availableAt, respawn: (sp.respawnSeconds || 60) * 1000, ph: i * 0.7 });
+      this.fruits.push({ id: sp.id, mesh: g, apple, it, available: sp.available, ph: i * 0.7 });
     });
   }
 
   // 매 프레임: 모으는 중일 때만 과일이 보임 · 다시 생길 시각이 되면 다시 보임
   update(dt, t) {
-    const collecting = !!this.run && COLLECTING.includes(this.run.status), now = Date.now();
+    const collecting = !!this.owner && !!this.run && COLLECTING.includes(this.run.status);
     for (const f of this.fruits) {
-      const show = collecting && (!f.availableAt || f.availableAt <= now);
-      if (show && f.availableAt) f.availableAt = null;
+      const show = collecting && f.available === true;
       f.mesh.visible = show; f.it.hidden = !show;
       if (show) { f.apple.position.y = 0.3 + Math.sin(t * 2.4 + f.ph) * 0.06; f.mesh.rotation.y = t * 0.8 + f.ph; }
     }
   }
 
+  syncPolling() {
+    clearInterval(this.poll); this.poll = null;
+    if (this.owner && COLLECTING.includes(this.run?.status) && document.visibilityState === 'visible') {
+      this.poll = setInterval(() => this.refresh(), 2000);
+    }
+  }
+
   publish() {
+    this.syncPolling();
     const r = this.run;
     ui.set({ quest: r ? { title: this.quest?.title || '과일 심부름', current: r.currentCount, target: r.targetCount, status: r.status } : null });
   }
 
   // 보리에게 말 걸었을 때 대화 (engine 의 openDialog 모양)
   talk() {
-    const base = { name: GIVER.name, tag: GIVER.tag };
+    const base = { name: this.giverIt.giver, tag: GIVER.tag };
+    if (!this.owner) return { ...base, lines: ['과일 심부름은 회원에게 맡기고 있어요.', '시작 화면에서 로그인한 뒤 다시 와 주세요!'] };
     if (!this.ready) return { ...base, lines: ['어서 와요! 경동시장 청과상 보리예요.', '미안해요, 지금은 심부름 장부를 못 찾겠어요.\n조금 있다 다시 와 줄래요?'] };
     const r = this.run, reward = this.quest.rewardCoins, target = this.quest.objectiveConfig.targetCount;
     if (!r) {
       return { ...base, lines: ['어서 와요! 경동시장 청과상 보리예요.', `시장 둘레 풀밭에 과일이 떨어져 있어요.\n${target}개만 주워다 줄래요? ${reward}벨 줄게요!`],
         choices: ['할게요!', '다음에'], onChoose: (c) => (c === 'yes' ? this.accept() : toast('언제든 다시 와요!')) };
     }
-    if (r.status === 'READY_TO_CLAIM') return { ...base, lines: [`와, ${r.targetCount}개 다 모았네요!`, `약속한 ${r.rewardCoins}벨이에요. 정말 고마워요!`], after: () => this.claim() };
+    if (r.status === 'READY_TO_CLAIM') return { ...base, lines: [`와, ${r.targetCount}개 다 모았네요!`, `과일을 전달하면 ${r.rewardCoins}벨을 드릴게요!`], after: () => this.claim() };
     return { ...base, lines: [`지금 ${r.currentCount}/${r.targetCount}개 모았네요.`, '시장 둘레 풀밭을 둘러봐요.\n주운 자리에는 조금 있으면 과일이 다시 생겨요.'] };
   }
 
-  async accept() {
-    if (this.busy) return;
+  async action(action, send, success) {
+    if (this.busy || !this.owner) return;
     this.busy = true;
+    // 진행 중인 조회가 쓰기 이후 과거 상태를 덮지 않도록 먼저 끝낸다.
+    const gen = this.generation;
+    await this.refreshFlight;
+    if (gen !== this.generation) return;
     try {
-      this.run = await questApi.acceptQuest(FRUIT_QUEST, newKey());
-      this.publish(); sfx.open();
-      toast(`퀘스트 시작! ${this.quest.title}`);
-    } catch (e) { sfx.miss(); toast(e.message || '퀘스트를 받지 못했어요'); }
-    this.busy = false;
-  }
-
-  async pick(it) {
-    if (this.busy || !this.run) return;
-    this.busy = true;
-    const f = this.fruits.find((x) => x.id === it.spawnId);
-    try {
-      const r = await questApi.collect(it.spawnId, this.run.id, newKey());
-      this.run = { ...this.run, ...r.questRun };
-      if (f) f.availableAt = Date.now() + f.respawn;
-      this.publish(); sfx.coin();
-      if (r.questRun.status === 'READY_TO_CLAIM') toast(`과일 ${r.questRun.targetCount}개를 다 모았어요! ${GIVER.name}에게 가져다주세요`);
-      else toast(`🍎 과일 +1 (${r.questRun.currentCount}/${r.questRun.targetCount})`);
+      const me = await authApi.me();
+      if (gen !== this.generation) return;
+      if (me.player.id !== this.owner) { expireSession(); return; }
+      const r = await send(this.actions.key(action));
+      if (gen !== this.generation) return;
+      this.actions.done(action); success(r); this.publish();
     } catch (e) {
-      sfx.miss(); toast(e.message || '과일을 줍지 못했어요');
-      if (e.code === 'ALREADY_COLLECTED' && f) f.availableAt = e.details?.availableAt || Date.now() + f.respawn;
+      if (gen !== this.generation) return;
+      if (e.status === 401) { expireSession(); return; }
+      if (e.code !== 'NETWORK' && e.code !== 'SESSION_CHANGED' && e.status < 500) this.actions.done(action);
+      sfx.miss(); toast(e.message || '다시 시도해 주세요');
+    } finally {
+      if (gen === this.generation) { this.busy = false; await this.refresh(); }
     }
-    this.busy = false;
   }
 
-  async claim() {
-    if (this.busy || !this.run) return;
-    this.busy = true;
-    try {
-      const r = await questApi.claim(this.run.id, newKey());
-      this.run = null; this.publish(); sfx.gold();
-      this.onCoins?.(r.coinBalance);
-      toast(`퀘스트 완료! +${r.grantedCoins}벨`);
-    } catch (e) { sfx.miss(); toast(e.message || '보상을 받지 못했어요'); }
-    this.busy = false;
+  accept() {
+    return this.action(`accept:${FRUIT_QUEST}`, (key) => questApi.acceptQuest(FRUIT_QUEST, key), (r) => {
+      this.run = r; sfx.open(); toast(`퀘스트 시작! ${this.quest.title}`);
+    });
+  }
+  pick(it) {
+    if (!this.run || !COLLECTING.includes(this.run.status)) return;
+    const runId = this.run.questRunId;
+    return this.action(`collect:${runId}:${it.spawnId}`, (key) => questApi.collect(it.spawnId, runId, key), (r) => {
+      this.run = { ...this.run, ...r.questRun, questRunId: r.questRun.id };
+      const f = this.fruits.find((x) => x.id === it.spawnId); if (f) f.available = false;
+      sfx.coin(); toast(r.questRun.status === 'READY_TO_CLAIM' ? `과일 10개를 다 모았어요! ${this.giverIt.giver}에게 가져다주세요` : `🍎 과일 +1 (${r.questRun.currentCount}/${r.questRun.targetCount})`);
+    });
+  }
+  claim() {
+    if (!this.run) return;
+    const runId = this.run.questRunId;
+    return this.action(`claim:${runId}`, (key) => questApi.claim(runId, key), (r) => {
+      this.run = null; this.onCoins?.(r.coinBalance); sfx.gold(); toast(`퀘스트 완료! +${r.grantedCoins}벨`);
+    });
+  }
+  removeFruit(f) {
+    this.world.scene.remove(f.mesh);
+    this.world.interactables = this.world.interactables.filter((it) => it !== f.it);
+    f.mesh.traverse((m) => { if (m.isMesh) { m.material.dispose(); if (m.geometry !== this.fruitGeo && m.geometry !== this.leafGeo) m.geometry.dispose(); } });
+  }
+  dispose() {
+    this.stop(); document.removeEventListener('visibilitychange', this.onFocus); window.removeEventListener('focus', this.onFocus);
+    for (const f of this.fruits) this.removeFruit(f);
+    this.fruits = []; this.fruitGeo.dispose(); this.leafGeo.dispose();
   }
 }

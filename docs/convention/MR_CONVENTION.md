@@ -72,5 +72,6 @@ Jira 컨벤션의 `[Jira키] <type>(<scope>): <변경 목적>` 형식을 사용�
 - 동시 요청에도 한 진행 기록당 코인 원장은 한 건.
 - 반복 수락은 새 진행 기록으로 생성.
 - 로그아웃·재로그인·서버/DB 재시작 후 데이터 유지.
-- 기존 프론트는 새 API에 아직 연결되지 않았고, 기본 실행에서는 기존 데모 API가 차단됨.
-- 재현·실행 가이드는 `backend/README.md`, 실제 검증 기록은 `backend/docs/VALIDATION.md` 참조.
+- 회원 프론트는 세션 인증과 과일 퀘스트 API에 연결되며, 미연동 회원 보상·구매는 제한됨. 손님 체험 저장은 별도로 유지됨.
+- 재현·실행 가이드는 `backend/README.md`, `backend/docs/FRONTEND_REVIEW.md` 참조.
+- 백엔드 검증은 `backend/docs/VALIDATION.md`, 연결 검증은 `backend/docs/FRONTEND_VALIDATION.md` 참조.
