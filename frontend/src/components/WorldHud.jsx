@@ -3,6 +3,7 @@ import Dialog from './Dialog.jsx';
 import CabPanel from './CabPanel.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
 import RankingPanel from './RankingPanel.jsx';
+import BagPanel from './BagPanel.jsx';
 import ShopPanel from './ShopPanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
 
@@ -37,9 +38,10 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
     <section id="hud" className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
       <div className="hud-tl">
         <span className="pill" id="zoneP"><span id="area">{inside ? '실내' : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
-        <span className="pill" id="bell"><span className="coin" /><b>{coins.toLocaleString()}</b> 벨
+        <button type="button" className="pill btn-pill" id="bell" title="가방·벨 내역 (I)" onClick={() => engine?.openBag()}><span className="coin" /><b>{coins.toLocaleString()}</b> 벨
           {server === 'offline' && <em className="offline" title="서버에 연결하지 못해서 이 브라우저에만 저장하고 있어요">오프라인</em>}
-        </span>
+          <small aria-hidden="true">🎒 I</small>
+        </button>
         {quest && !inside && (
           <span className={`pill quest-pill${quest.status === 'READY_TO_CLAIM' ? ' ready' : ''}`} id="questP" title="경동시장 청과상 보리의 과일 심부름">
             <span aria-hidden="true">🍎</span>
@@ -77,6 +79,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <CabPanel engine={engine} />
       <SubwayPanel engine={engine} />
       <RankingPanel engine={engine} />
+      <BagPanel engine={engine} />
       <ShopPanel engine={engine} />
       {placing && (
         <div id="placingBar" className="pill">

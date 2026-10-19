@@ -161,7 +161,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const prev = mode;
     mode = m;
     closeDialog();
-    ui.set({ mode: m, result: null, countdown: null, ranking: null });
+    ui.set({ mode: m, result: null, countdown: null, ranking: null, bag: null });
     const flat = m === 'mini' || m === 'interior' || m === 'make'; // 섬 밖 장면은 지평선이 안 휨
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
@@ -197,7 +197,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (MOVE_KEYS.includes(e.code)) { goal = null; hideHint(); }
     if (mode === 'interior') {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (ui.get().bag) return; // 가방 창이 Esc·I 를 받음
       if (ui.get().shop) { if (e.code === 'Escape') closeShop(); return; }
+      if (e.code === 'KeyI' && !e.repeat && !dialog && !interior?.placing) { api.openBag(); return; }
       if (interior?.placing) {
         if (e.code === 'KeyR' && !e.repeat) { interior.rotatePlacing(); sfx.click(); }
         else if (['KeyE', 'Enter', 'Space'].includes(e.code) && !e.repeat) placeHere();
@@ -213,6 +215,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (['Escape', 'KeyE', 'Enter', 'Space'].includes(e.code) && !e.repeat) { e.preventDefault(); tour.skip(); }
     } else if (mode === 'world' && ui.get().ranking) {
       if (e.code === 'Escape') api.closeRanking();
+    } else if (mode === 'world' && ui.get().bag) {
+      // 가방 창이 Esc·I 를 받음 (섬 밖으로 나가지 않게)
     } else if (mode === 'world' && subway) {
       const m = /^(Digit|Numpad)([1-9])$/.exec(e.code);
       if (m) { const s = ui.get().subway?.stops.find((x) => x.key === +m[2]); if (s) rideTo(s.id); }
@@ -232,6 +236,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'KeyR' && !e.repeat && !dialog) { resetView(); toast('시점을 처음대로 돌렸어요'); }
       if (e.code === 'KeyM' && !e.repeat) toggleMap();
       if (e.code === 'KeyT' && !e.repeat && !dialog) openCab();
+      if (e.code === 'KeyI' && !e.repeat && !dialog) api.openBag();
       if (e.code === 'Escape') { if (dialog) closeDialog(); else if (ui.get().mapBig) toggleMap(); else if (taxi.riding) toast('선착장에서 E를 눌러 내린 다음 나갈 수 있어요'); else transition(() => { setMode('title'); titleShot('home'); }); }
     } else if (mode === 'mini') {
       if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
@@ -592,7 +597,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       yaw = b.heading;
       player.position.set(b.x - Math.sin(b.heading) * 0.55, b.y, b.z - Math.cos(b.heading) * 0.55);
       player.visible = b.sink < 0.6;
-    } else if (!dialog && !subway && !cab && !ui.get().ranking) {
+    } else if (!dialog && !subway && !cab && !ui.get().ranking && !ui.get().bag) {
       let f = 0, r = 0;
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
@@ -908,7 +913,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       world.followSun(tour ? tour.focus : player.position);
       renderer.render(world.scene, camera);
     } else if (mode === 'interior' && interior) {
-      const shop = ui.get().shop?.kind, busy = !!dialog || !!shop;
+      const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().bag;
       const mirror = shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'boutique' || shop === 'wardrobe' ? 'body' : null;
       insideNearest = interior.update(dt, t, keys, busy, mirror);
       ui.set({ prompt: insideNearest && !busy && !interior.placing ? insideNearest.label : null });
@@ -983,6 +988,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (ui.get().ranking?.gameId === gameId) ui.set({ ranking: { gameId, list, loading: false, online: save.online } });
     },
     closeRanking() { ui.set({ ranking: null }); },
+    // 🎒 가방·벨 내역 (MVP 2): tab = 'items' | 'coins'
+    openBag(tab = 'items') { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ bag: { tab } }); },
+    closeBag() { ui.set({ bag: null }); },
     games: () => Object.entries(GAMES).map(([id, G]) => ({ id, title: G.meta.title })),
     // 가게
     closeShop, leaveShop, startPlacing,
