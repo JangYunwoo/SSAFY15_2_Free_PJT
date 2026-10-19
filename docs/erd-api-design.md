@@ -72,11 +72,11 @@
 | 1 | 서울섬 탐험 | 월드, 장소, NPC, 마지막 위치 |
 | 2 | 퀘스트·수입 | 계정, 퀘스트 실행, 수집, 인벤토리, 코인 원장 |
 | 3 | AI 자동차 | 업로드 파일, 생성 작업, 고유 자산, 차량 |
-| 4 | 게임·멀티플레이 | 방, 참가자, 경기 세션, 이벤트, 결과 |
+| 4 | 창작 거래소 | 판매 글, 거래, 소유권 이전, 사용권, 정산 |
 | 5 | 집·부동산 | 필지, 부동산 자산, 공간, 가구 배치 |
 | 6 | 생활·치장 | 상점 상품, 구매, 장착 슬롯, 외형 |
 | 7 | 콘텐츠 확장 | 교통 서비스, 탑승 기록, 추가 게임·퀘스트 |
-| 8 | 창작 거래소 | 판매 글, 거래, 소유권 이전, 사용권, 정산 |
+| 8 | 게임·멀티플레이 | 방, 참가자, 경기 세션, 이벤트, 결과 |
 
 ## 5. 전체 논리 ERD
 
@@ -792,25 +792,25 @@ worker API:
 
 생성 GLB는 외형으로만 사용한다. 바퀴·좌석·충돌·속도·가속·조향은 버전이 고정된 `vehicle_templates`가 제공한다. 임시 원본과 artifact는 7일 후 삭제하고 구매한 GLB만 영구 자산으로 승격한다.
 
-### 12.2 MVP 4 게임·멀티플레이
+### 12.2 MVP 4 창작 거래소
 
 추가 테이블:
 
-- `game_definitions`, `rooms`, `room_members`
-- `game_sessions`, `game_participants`
-- `game_events`, `game_results`
+- `market_listings`, `market_trades`
+- `asset_transfers`, `asset_licenses`
+- `content_reports`
 
 API:
 
-- `POST /api/v1/rooms`
-- `POST /api/v1/rooms/{roomId}/join`
-- `POST /api/v1/rooms/{roomId}/leave`
-- `POST /api/v1/rooms/{roomId}/start`
-- `GET /api/v1/game-sessions/{sessionId}`
-- `GET /api/v1/me/game-results`
-- WebSocket `/ws/v1/rooms/{roomId}`
+- `GET /api/v1/market/listings`
+- `POST /api/v1/market/listings`
+- `DELETE /api/v1/market/listings/{listingId}`
+- `POST /api/v1/market/listings/{listingId}/purchase`
+- `GET /api/v1/me/market/trades`
+- `GET /api/v1/me/licenses`
+- `POST /api/v1/reports`
 
-최종 점수·순위·코인은 서버가 확정한다. 연결 종료 후 기본 20초 재접속 유예를 둔다.
+소유권 판매와 사용권 판매를 구분한다. 구매 요청에는 가격과 판매자를 받지 않는다. 서버가 현재 판매 글과 자산 소유권을 다시 조회한다.
 
 ### 12.3 MVP 5 집·부동산
 
@@ -859,25 +859,25 @@ API:
 
 택시 요금은 서버가 노선 규칙으로 계산한다. 클라이언트가 완료 여부나 요금을 결정하지 않는다.
 
-### 12.6 MVP 8 창작 거래소
+### 12.6 MVP 8 게임·멀티플레이
 
 추가 테이블:
 
-- `market_listings`, `market_trades`
-- `asset_transfers`, `asset_licenses`
-- `content_reports`
+- `game_definitions`, `rooms`, `room_members`
+- `game_sessions`, `game_participants`
+- `game_events`, `game_results`
 
 API:
 
-- `GET /api/v1/market/listings`
-- `POST /api/v1/market/listings`
-- `DELETE /api/v1/market/listings/{listingId}`
-- `POST /api/v1/market/listings/{listingId}/purchase`
-- `GET /api/v1/me/market/trades`
-- `GET /api/v1/me/licenses`
-- `POST /api/v1/reports`
+- `POST /api/v1/rooms`
+- `POST /api/v1/rooms/{roomId}/join`
+- `POST /api/v1/rooms/{roomId}/leave`
+- `POST /api/v1/rooms/{roomId}/start`
+- `GET /api/v1/game-sessions/{sessionId}`
+- `GET /api/v1/me/game-results`
+- WebSocket `/ws/v1/rooms/{roomId}`
 
-소유권 판매와 사용권 판매를 구분한다. 구매 요청에는 가격과 판매자를 받지 않는다. 서버가 현재 판매 글과 자산 소유권을 다시 조회한다.
+최종 점수·순위·코인은 서버가 확정한다. 연결 종료 후 기본 20초 재접속 유예를 둔다.
 
 ## 13. 현재 코드 전환 계획
 
@@ -900,7 +900,7 @@ API:
 | `player.nickname` 로그인 | `auth_identities` LOCAL 로그인 | 계정과 플레이어 분리 |
 | `player.coins` | `players.coin_balance` | 초기 잔액 이전 후 `MIGRATION_OPENING_BALANCE` 원장 생성 |
 | `player_item` | `inventory_stacks` | 아이템 코드 매핑 후 수량 이전 |
-| `game_record` | 이후 `game_results`·랭킹 읽기 모델 | MVP 4에서 전환 |
+| `game_record` | 이후 `game_results`·랭킹 읽기 모델 | MVP 8에서 전환 |
 | JSON 외형·집 | 정규 구조 또는 목적별 JSONB | 해당 MVP에서 단계적 전환 |
 
 현재 데이터가 시연용뿐이면 복잡한 변환 마이그레이션보다 새 PostgreSQL 개발 DB를 만드는 편이 안전하다. 보존해야 할 사용자 데이터가 생긴 뒤에는 Flyway 데이터 마이그레이션을 작성한다.
