@@ -61,7 +61,7 @@ const heartMat = new THREE.MeshBasicMaterial({ color: '#ff4f9a' });
 function makeHeart(av, where) {
   const g = new THREE.Group(), px = where === 'top' ? 0.09 : 0.06;
   HEART.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === 'X') { const m = box(px, px, px, heartMat, (c - 2) * px, (4 - r) * px, 0, g); m.castShadow = false; } }));
-  if (where === 'top') { g.position.set(0, 11 * av.s, 0); av.joints.head.add(g); } else { g.position.set(0, 7.6 * av.s, 4 * av.s); av.torso.add(g); }
+  if (where === 'top') { g.position.set(0, av.headTopY(), 0); av.joints.head.add(g); } else { g.position.set(0, av.chestY(0.37), av.frontZ() + 0.1 * av.s); av.torso.add(g); }
   g.visible = false;
   return g;
 }
@@ -114,10 +114,10 @@ export class KpopGame extends MiniGame {
     const mkIdol = (i, x, z, lead = false) => {
       const sk = npcSkin({ shirt: lead ? '#ff6ec7' : '#f6f3ea', pants: '#1e1a24', hair: lead ? '#e8e2f0' : HAIRS[(i * 3 + 1) % HAIRS.length], skin: TONES[(i * 5) % TONES.length] });
       const av = new Avatar(sk, { height: lead ? 1.75 : 1.6 });
-      const sp = av.s;
-      for (const sx of [-1, 1]) box(2.6 * sp, 1.2 * sp, 5.4 * sp, lead ? '#ffe14f' : '#ff6ec7', sx * 4.3 * sp, 11.6 * sp, 0, av.torso); // 어깨 장식
-      box(8.2 * sp, 0.8 * sp, 5.2 * sp, '#ffe14f', 0, 7.0 * sp, 0, av.torso); // 벨트
-      box(0.6 * sp, 3 * sp, 0.6 * sp, '#2a2a2e', 5.2 * sp, 5.5 * sp, 3 * sp, av.joints.head); // 헤드셋 마이크
+      const sp = av.s, P = av.P, kw = P.bodyW / 4.4, kd = P.bodyD / 3.9;
+      for (const sx of [-1, 1]) box(2.6 * kw * sp, 1.2 * sp, 5.4 * kd * sp, lead ? '#ffe14f' : '#ff6ec7', sx * (P.arm[0] - 0.4) * sp, P.arm[1] * sp, 0, av.torso); // 어깨 장식
+      box(8.2 * kw * sp, 0.8 * sp, 5.2 * kd * sp, '#ffe14f', 0, av.chestY(0.29), 0, av.torso); // 벨트
+      box(0.6 * sp, 3 * sp, 0.6 * sp, '#2a2a2e', P.head3[0] * sp, (P.eyeY + 0.15) * sp, P.head3[2] * 0.6 * sp, av.joints.head); // 헤드셋 마이크
       av.root.position.set(x, 0.6, z); s.add(av.root);
       return this.dancer(av);
     };

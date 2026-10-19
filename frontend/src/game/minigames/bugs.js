@@ -89,9 +89,9 @@ export class BugGame extends MiniGame {
 
   onAvatar() {
     const s = this.avatar.s;
-    this.hammer.position.set(0, -7 * s, 0);
+    this.hammer.position.set(0, -1.3 * s, 0);
     this.hammer.rotation.x = -Math.PI / 2; // 손에서 앞으로
-    this.avatar.joints.armR.add(this.hammer);
+    this.avatar.joints.handR.add(this.hammer);
   }
 
   reset() {

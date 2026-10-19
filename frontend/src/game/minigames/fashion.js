@@ -42,21 +42,25 @@ const condIcon = (c) => ({ hat: '🧢', glasses: '🕶️', bag: '🎒', top: '�
 
 // 아바타에 소품 달기 (단위 s = 키/22 픽셀)
 function dress(av, o) {
-  const s = av.s, head = av.joints.head, torso = av.torso;
+  const s = av.s, head = av.joints.head, torso = av.torso, P = av.P;
+  const [rx, ry, rz] = P.head3, hair = av.look.type === 'human' ? 1.1 : 0; // 사람은 머리숱만큼 크게
+  const W = 2 * (rx + hair) + 0.2, T = P.hc + ry + hair, D = P.bodyD;
+  const kw = P.bodyW / 4.4, kh = (P.bodyY[1] - P.bodyY[0]) / 7.6;
   if (o.hat) {
     const c = colorOf(o.hat.color).c;
-    if (o.hat.type === 'cap') { box(10.6 * s, 2.6 * s, 10.6 * s, c, 0, 9.4 * s, 0, head); box(10 * s, 0.8 * s, 4.5 * s, c, 0, 8.4 * s, 6.8 * s, head); }
-    else { box(10.8 * s, 4.2 * s, 10.8 * s, c, 0, 9.0 * s, 0, head); box(10.9 * s, 1.2 * s, 10.9 * s, '#ffffff', 0, 7.2 * s, 0, head); box(2.6 * s, 2.6 * s, 2.6 * s, c, 0, 12 * s, 0, head); }
+    if (o.hat.type === 'cap') { box(W * s, 2.6 * s, W * s, c, 0, (T - 0.55) * s, 0, head); box((W - 0.6) * s, 0.8 * s, 4.5 * s, c, 0, (T - 1.55) * s, (rz + hair + 1.85) * s, head); }
+    else { box((W + 0.2) * s, 4.2 * s, (W + 0.2) * s, c, 0, (T - 0.95) * s, 0, head); box((W + 0.3) * s, 1.2 * s, (W + 0.3) * s, '#ffffff', 0, (T - 2.75) * s, 0, head); box(2.6 * s, 2.6 * s, 2.6 * s, c, 0, (T + 2.05) * s, 0, head); }
   }
   if (o.glasses) {
-    box(9.4 * s, 2 * s, 0.8 * s, '#1a1a1a', 0, 5.4 * s, 5.3 * s, head);
-    for (const x of [-5.2, 5.2]) box(0.6 * s, 0.7 * s, 5 * s, '#1a1a1a', x * s, 5.9 * s, 3 * s, head); // 다리 (옆에서도 보이게)
+    const h = hair ? 3 : 2;
+    box(2 * rx * 0.9 * s, h * s, 0.8 * s, '#1a1a1a', 0, P.eyeY * s, (rz + 0.35) * s, head);
+    for (const x of [-rx, rx]) box(0.6 * s, 0.7 * s, 5 * s, '#1a1a1a', x * s, (P.eyeY + 0.5) * s, rz * 0.6 * s, head); // 다리 (옆에서도 보이게)
   }
   if (o.bag) {
     const c = colorOf(o.bag).c;
-    box(6.4 * s, 6.4 * s, 3 * s, c, 0, 8.6 * s, -4.1 * s, torso);
-    box(4.4 * s, 2.2 * s, 0.8 * s, shade(c), 0, 7.2 * s, -5.7 * s, torso); // 앞주머니
-    for (const x of [-2.4, 2.4]) box(1 * s, 6.4 * s, 0.6 * s, shade(c), x * s, 8.8 * s, 2.7 * s, torso); // 멜빵 (앞에서도 보이게)
+    box(6.4 * kw * s, 6.4 * kh * s, 3 * s, c, 0, av.chestY(0.5), -(D + 0.2) * s, torso);
+    box(4.4 * kw * s, 2.2 * kh * s, 0.8 * s, shade(c), 0, av.chestY(0.32), -(D + 1.8) * s, torso); // 앞주머니
+    for (const x of [-2.4, 2.4]) box(1 * s, 6.4 * kh * s, 0.6 * s, shade(c), x * kw * s, av.chestY(0.53), D * 0.7 * s, torso); // 멜빵 (앞에서도 보이게)
   }
 }
 function shade(hex) { const c = new THREE.Color(hex); c.multiplyScalar(0.72); return `#${c.getHexString()}`; }
@@ -92,7 +96,8 @@ export class FashionGame extends MiniGame {
   onAvatar() {
     // 나 = 사진사 (뒷모습), 손에 카메라
     this.player.position.set(-3.0, 0, 6.2); this.player.rotation.y = Math.PI;
-    box(0.5, 0.34, 0.26, '#2a2a2e', 0, 1.05, 0.42, this.avatar.torso); box(0.18, 0.18, 0.2, '#555', 0, 1.05, 0.6, this.avatar.torso);
+    const av = this.avatar, y = av.chestY(1) + 0.08, z = av.frontZ() + 0.12;
+    box(0.5, 0.34, 0.26, '#2a2a2e', 0, y, z, av.torso); box(0.18, 0.18, 0.2, '#555', 0, y, z + 0.18, av.torso);
   }
 
   reset() {

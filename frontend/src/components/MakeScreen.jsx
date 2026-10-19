@@ -1,31 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import { SKIN_TONES, HAIR_COLORS, CLOTH_COLORS } from '../game/character.js';
-import { FACES, HAIR_STYLES } from '../data/catalog.js';
+import { SKIN_TONES, CLOTH_COLORS, GENDERS, baseHair, defaultLook } from '../game/character.js';
 import { sfx } from '../game/sfx.js';
 import Portrait from './Portrait.jsx';
 
-// 주민 만들기: 이름 → 색 → 얼굴 → 옷 → 완성 (한 단계씩) · 주민은 사람만
+// 주민 만들기: 이름 → 기본(성별·피부) → 옷 색 → 완성 (한 단계씩) · 주민은 사람만
+// 처음 고를 수 있는 건 성별·피부색·윗옷 색·바지 색뿐. 얼굴은 콩알 눈, 머리는 남자 짧은 머리 · 여자 단발
+// 다른 눈·입은 압구정 성형외과, 다른 머리는 홍대 미용실에서 바꿈
 // 고를 때마다 오른쪽(좁은 화면은 위) 3D 캐릭터가 바로 바뀜 · 드래그로 돌려 볼 수 있음
 const STEPS = [
   { id: 'name', label: '이름', title: '이름이 뭐예요?', desc: '섬 주민들이 부를 이름이에요. 8글자까지 쓸 수 있어요.' },
-  { id: 'color', label: '색', title: '색을 골라요', desc: '피부와 머리 색이에요. 머리 색은 나중에 홍대 미용실에서 바꿀 수 있어요.', zoom: 'face' },
-  { id: 'face', label: '얼굴', title: '얼굴을 꾸며요', desc: '나중에 압구정 성형외과·홍대 미용실에서 바꿀 수 있어요.', zoom: 'face' },
-  { id: 'outfit', label: '옷', title: '처음 입을 옷', desc: '다른 옷은 성수 편집샵에서 살 수 있어요.' },
+  { id: 'base', label: '나', title: '어떤 주민인가요?', desc: '머리 모양·색은 홍대 미용실, 눈·입은 압구정 성형외과에서 바꿀 수 있어요.', zoom: 'face' },
+  { id: 'outfit', label: '옷', title: '처음 입을 옷 색', desc: '다른 옷은 성수 편집샵에서 살 수 있어요.' },
   { id: 'done', label: '완성', title: '이 모습으로 할까요?', desc: '' },
 ];
-const FACE_LABEL = { eyes: '눈', mouth: '입', brows: '눈썹', cheek: '볼' };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const idOf = (v) => (typeof v === 'string' ? v : v.id);
 
-function randomLook(look) {
-  return {
-    ...look,
-    type: 'human', skin: pick(SKIN_TONES), hair: pick(HAIR_COLORS),
-    shirt: pick(CLOTH_COLORS), pants: pick(CLOTH_COLORS), hat: Math.random() < 0.5 ? 'straw' : 'none',
-    eyes: pick(FACES.eyes).id, mouth: pick(FACES.mouth).id, brows: pick(FACES.brows).id, cheek: pick(FACES.cheek).id,
-    hairStyle: pick(HAIR_STYLES).id,
-  };
+// 처음 모습: 고른 것(성별·피부·윗옷·바지) 말고는 모두 기본값
+function baseLook({ gender, skin, shirt, pants } = {}) {
+  const d = defaultLook(), g = gender === 'f' ? 'f' : 'm';
+  return { ...d, gender: g, hairStyle: baseHair(g), skin: skin || d.skin, shirt: shirt || d.shirt, pants: pants || d.pants };
 }
+const randomLook = () => baseLook({ gender: pick(GENDERS).id, skin: pick(SKIN_TONES), shirt: pick(CLOTH_COLORS), pants: pick(CLOTH_COLORS) });
 
 function Chips({ list, value, onPick, label, swatch }) {
   return (
@@ -48,7 +44,7 @@ function Row({ label, children }) {
 }
 
 export default function MakeScreen({ engine }) {
-  const [look, setLook] = useState(() => ({ ...engine.look(), type: 'human' }));
+  const [look, setLook] = useState(() => baseLook(engine.look()));
   const [name, setName] = useState(() => (engine.saved() ? '' : engine.name()));
   const [step, setStep] = useState(0);
   const [seen, setSeen] = useState(0);
@@ -77,9 +73,10 @@ export default function MakeScreen({ engine }) {
   const start = async () => {
     if (busy) return;
     setBusy(true);
-    await engine.enterWorld(name.trim() || '주민', { ...look, type: 'human', hat: look.hat === 'straw' ? 'straw' : 'none', top: 'tee', bottom: 'pants', acc: 'none' });
+    await engine.enterWorld(name.trim() || '주민', baseLook(look));
   };
-  const roll = () => { sfx.open(); setLook((l) => randomLook(l)); };
+  const roll = () => { sfx.open(); setLook(randomLook()); };
+  const setGender = (g) => setLook((l) => baseLook({ ...l, gender: g }));
 
   // Enter 다음 · Esc 이전 (이름 칸 안에서는 칸이 직접 처리)
   useEffect(() => {
@@ -129,19 +126,10 @@ export default function MakeScreen({ engine }) {
             </div>
           )}
 
-          {cur.id === 'color' && (
+          {cur.id === 'base' && (
             <div className="make-opts">
+              <Row label="성별"><Chips list={GENDERS} value={look.gender} onPick={setGender} /></Row>
               <Row label="피부"><Chips list={SKIN_TONES} value={look.skin} onPick={set('skin')} swatch /></Row>
-              <Row label="머리"><Chips list={HAIR_COLORS} value={look.hair} onPick={set('hair')} swatch /></Row>
-            </div>
-          )}
-
-          {cur.id === 'face' && (
-            <div className="make-opts">
-              {Object.entries(FACES).map(([part, opts]) => (
-                <Row key={part} label={FACE_LABEL[part]}><Chips list={opts} value={look[part]} onPick={set(part)} /></Row>
-              ))}
-              <Row label="머리"><Chips list={HAIR_STYLES} value={look.hairStyle} onPick={set('hairStyle')} /></Row>
             </div>
           )}
 
@@ -149,7 +137,6 @@ export default function MakeScreen({ engine }) {
             <div className="make-opts">
               <Row label="윗옷"><Chips list={CLOTH_COLORS} value={look.shirt} onPick={set('shirt')} swatch /></Row>
               <Row label="바지"><Chips list={CLOTH_COLORS} value={look.pants} onPick={set('pants')} swatch /></Row>
-              <Row label="모자"><Chips list={[{ id: 'straw', name: '👒 밀짚모자' }, { id: 'none', name: '안 쓸래요' }]} value={look.hat === 'straw' ? 'straw' : 'none'} onPick={set('hat')} /></Row>
             </div>
           )}
 
