@@ -881,8 +881,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       world.followSun(tour ? tour.focus : player.position);
       renderer.render(world.scene, camera);
     } else if (mode === 'interior' && interior) {
-      const busy = !!dialog || !!ui.get().shop;
-      insideNearest = interior.update(dt, t, keys, busy);
+      const shop = ui.get().shop?.kind, busy = !!dialog || !!shop;
+      const mirror = shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'boutique' || shop === 'wardrobe' ? 'body' : null;
+      insideNearest = interior.update(dt, t, keys, busy, mirror);
       ui.set({ prompt: insideNearest && !busy && !interior.placing ? insideNearest.label : null });
       if (dialog) {
         const line = dialog.lines[dialog.i];
