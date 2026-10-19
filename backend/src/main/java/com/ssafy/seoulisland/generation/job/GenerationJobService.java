@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.config.GenerationProperties;
 import com.ssafy.seoulisland.generation.AssetStyleProfile;
+import com.ssafy.seoulisland.generation.GenerationArtifact;
+import com.ssafy.seoulisland.generation.GenerationArtifactRepository;
 import com.ssafy.seoulisland.generation.AssetStyleProfileRepository;
 import com.ssafy.seoulisland.generation.DefinitionStatus;
 import com.ssafy.seoulisland.generation.GenerationJob;
@@ -26,9 +28,11 @@ import com.ssafy.seoulisland.generation.JobStatus;
 import com.ssafy.seoulisland.generation.JobType;
 import com.ssafy.seoulisland.generation.UploadedFile;
 import com.ssafy.seoulisland.generation.UploadedFileRepository;
+import com.ssafy.seoulisland.generation.ValidationStatus;
 import com.ssafy.seoulisland.generation.VehicleTemplate;
 import com.ssafy.seoulisland.generation.VehicleTemplateRepository;
 import com.ssafy.seoulisland.generation.ViewRole;
+import com.ssafy.seoulisland.generation.job.GenerationJobDtos.ArtifactView;
 import com.ssafy.seoulisland.generation.job.GenerationJobDtos.CreateJobRequest;
 import com.ssafy.seoulisland.generation.job.GenerationJobDtos.JobAcceptedResponse;
 import com.ssafy.seoulisland.generation.job.GenerationJobDtos.JobDetailResponse;
@@ -41,6 +45,10 @@ import com.ssafy.seoulisland.identity.GamePlayer;
 import com.ssafy.seoulisland.identity.GamePlayerRepository;
 import com.ssafy.seoulisland.outbox.OutboxEvent;
 import com.ssafy.seoulisland.outbox.OutboxEventRepository;
+import com.ssafy.seoulisland.storage.ObjectStorage;
+import com.ssafy.seoulisland.storage.StorageProperties;
+
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 생성 작업 접수·조회·취소·재시도.
@@ -70,12 +78,18 @@ public class GenerationJobService {
     private final AssetStyleProfileRepository styles;
     private final GamePlayerRepository players;
     private final OutboxEventRepository outbox;
+    private final GenerationArtifactRepository artifacts;
+    private final ObjectStorage storage;
+    private final ObjectMapper json;
     private final GenerationProperties generation;
+    private final StorageProperties storageProperties;
 
     public GenerationJobService(GenerationJobRepository jobs, GenerationJobInputRepository jobInputs,
             UploadedFileRepository files, VehicleTemplateRepository templates,
             AssetStyleProfileRepository styles, GamePlayerRepository players,
-            OutboxEventRepository outbox, GenerationProperties generation) {
+            OutboxEventRepository outbox, GenerationArtifactRepository artifacts,
+            ObjectStorage storage, ObjectMapper json,
+            GenerationProperties generation, StorageProperties storageProperties) {
         this.jobs = jobs;
         this.jobInputs = jobInputs;
         this.files = files;
@@ -83,7 +97,11 @@ public class GenerationJobService {
         this.styles = styles;
         this.players = players;
         this.outbox = outbox;
+        this.artifacts = artifacts;
+        this.storage = storage;
+        this.json = json;
         this.generation = generation;
+        this.storageProperties = storageProperties;
     }
 
     // --- 생성 --------------------------------------------------------------
@@ -142,7 +160,41 @@ public class GenerationJobService {
                 job.getCreatedAt(),
                 job.getStartedAt(),
                 job.getFinishedAt(),
-                null);   // 검사 결과는 5단계에서 채운다
+                artifacts.findByGenerationJobId(jobId).map(this::toArtifactView).orElse(null));
+    }
+
+    /**
+     * 검사 결과 + 미리보기.
+     *
+     * <p>미리보기 URL 은 <b>검사를 통과한 결과에만</b> 발급한다. 통과하지 못한 파일은
+     * 주소를 아는 것만으로도 열 수 있으면 안 된다 (docs/mvp.md:973).
+     * 저장 키는 응답에 넣지 않고, 수명이 짧은 signed URL 만 내보낸다.
+     */
+    private ArtifactView toArtifactView(GenerationArtifact artifact) {
+        boolean passed = artifact.getValidationStatus() == ValidationStatus.PASSED;
+        Instant previewExpiresAt = passed ? Instant.now().plus(storageProperties.previewUrlTtl()) : null;
+        String modelUrl = passed
+                ? storage.presignDownload(artifact.getModelFile().getStorageKey(), storageProperties.previewUrlTtl()).toString()
+                : null;
+        String thumbnailUrl = passed && artifact.getThumbnailFile() != null
+                ? storage.presignDownload(artifact.getThumbnailFile().getStorageKey(), storageProperties.previewUrlTtl()).toString()
+                : null;
+        return new ArtifactView(
+                artifact.getValidationStatus(),
+                artifact.getPolygonCount(),
+                artifact.getFileSizeBytes(),
+                artifact.getWidthM(),
+                artifact.getHeightM(),
+                artifact.getLengthM(),
+                readTree(artifact.getValidationReportJson()),
+                modelUrl,
+                thumbnailUrl,
+                previewExpiresAt,
+                artifact.getExpiresAt());
+    }
+
+    private Object readTree(String rawJson) {
+        return rawJson == null || rawJson.isBlank() ? json.createObjectNode() : json.readTree(rawJson);
     }
 
     // --- 취소 --------------------------------------------------------------

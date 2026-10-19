@@ -4,8 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +23,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
+import com.ssafy.seoulisland.generation.validation.GlbFixtures;
 import com.ssafy.seoulisland.support.ApiClient;
 import com.ssafy.seoulisland.support.ApiClient.Res;
 import com.ssafy.seoulisland.support.PostgresInitializer;
@@ -342,7 +341,10 @@ class WorkerApiTest {
         String jobId = queueJob();
         Res claimed = claim();
         String token = (String) claimed.body().get("leaseToken");
-        byte[] glb = uploadResults(claimed);
+        // 실제로 20m 짜리 모델을 올린다. 보고값만 바꾸면 "보고 불일치"로 걸려
+        // 치수 범위 검사가 동작하는지 확인하지 못한다.
+        byte[] glb = GlbFixtures.car(0.0, 20.0, 1.8, 1.45);
+        uploadModel(claimed, glb);
 
         Res done = complete(jobId, token, claimed, glb.length, 1000, "1.80", "1.45", "20.00");
 
@@ -471,7 +473,7 @@ class WorkerApiTest {
 
     /** 모델 GLB 와 썸네일을 presigned URL 로 올리고 GLB 바이트를 돌려준다. */
     private byte[] uploadResults(Res claimed) {
-        byte[] glb = minimalGlb();
+        byte[] glb = GlbFixtures.car();
         uploadModel(claimed, glb);
         uploadTicket(ticket(claimed, "thumbnail"), pngBytes());
         return glb;
@@ -538,26 +540,6 @@ class WorkerApiTest {
         return jdbc.queryForObject(
                 "SELECT validation_status FROM generation_artifacts WHERE generation_job_id = ?::uuid",
                 String.class, jobId);
-    }
-
-    /** 머리글이 올바른 최소 GLB (JSON 청크 하나). 5단계에서 내용까지 검사한다. */
-    private static byte[] minimalGlb() {
-        byte[] jsonChunk = "{\"asset\":{\"version\":\"2.0\"}}".getBytes(StandardCharsets.UTF_8);
-        int padding = (4 - (jsonChunk.length % 4)) % 4;
-        int chunkLength = jsonChunk.length + padding;
-        int total = 12 + 8 + chunkLength;
-
-        ByteBuffer buffer = ByteBuffer.allocate(total).order(ByteOrder.LITTLE_ENDIAN);
-        buffer.putInt(0x46546C67);   // "glTF"
-        buffer.putInt(2);
-        buffer.putInt(total);
-        buffer.putInt(chunkLength);
-        buffer.putInt(0x4E4F534A);   // "JSON"
-        buffer.put(jsonChunk);
-        for (int i = 0; i < padding; i++) {
-            buffer.put((byte) 0x20);
-        }
-        return buffer.array();
     }
 
     private static byte[] pngBytes() {

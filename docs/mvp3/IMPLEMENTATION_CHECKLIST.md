@@ -442,43 +442,56 @@ cd backend && gradlew.bat test --console=plain
 ## 5단계: GLB 검증·Artifact
 
 ### 시작 전 점검
-- [ ] `git status` / 브랜치 / remote / 최신 커밋 확인
-- [ ] `develop` 최신화 및 4단계 병합분 반영
-- [ ] 기존 테스트 실행 및 상태 기록
+- [x] `git status` / 브랜치 / remote / 최신 커밋 확인
+- [x] 4단계 브랜치 위에서 `feat/mvp3-glb-validation` 분기
+- [x] 기존 테스트 실행 및 상태 기록 (105/105 통과)
 
 ### 구현 항목
-- [ ] GLB magic/header 검사
-- [ ] 파싱 가능 여부 검사
-- [ ] 외부 URI·script 거부
-- [ ] NaN/Infinity 검사
-- [ ] 파일 크기 상한
-- [ ] 폴리곤 80,000 상한
-- [ ] 텍스처·노드·재질 개수 제한
-- [ ] Y-up 확인
-- [ ] 앞 +Z 확인
-- [ ] 바닥 y=0 확인
-- [ ] 차량 최대·최소 크기 확인
-- [ ] 차량 템플릿 연결 가능 여부
-- [ ] `validation_report_json` 기록
-- [ ] `PASSED`만 미리보기 가능
-- [ ] 미리보기용 짧은 signed URL
-- [ ] artifact `expires_at` 기록
+- [x] GLB magic/header 검사 (매직·버전·전체 길이 일치)
+- [x] 파싱 가능 여부 검사 (`GlbDocument` — 청크 구조, 길이 부풀리기 차단)
+- [x] 외부 URI 거부 (`buffers[].uri` · `images[].uri`, `data:` 포함)
+- [x] script 거부 (`javascript:` · `<script` · `vbscript:`)
+- [x] NaN/Infinity 검사 (JSON 트리 전체 순회)
+- [x] 파일 크기 상한
+- [x] 폴리곤 80,000 상한 (템플릿 `limit_config_json` 기준)
+- [x] 텍스처·노드·메시·재질·애니메이션 개수 제한
+- [x] 텍스처 해상도 제한 (이미지 머리글만 읽어 판정, 디코딩 없음)
+- [x] 바닥 y=0 (POSITION 접근자 min/max, 허용 오차 템플릿 설정)
+- [x] 차량 최대·최소 크기
+- [x] 보고값과 실제 bbox·파일 크기 대조
+- [x] 차량 템플릿 연결 가능 여부 (템플릿의 `limit_config_json` 을 기준으로 검사)
+- [x] 검사 결과를 `validation_report_json` 에 기록 (검사 항목·실패 사유·실측값·생성 계보)
+- [x] `PASSED` 결과만 미리보기 가능
+- [x] 미리보기용 짧은 signed URL (`app.storage.preview-url-ttl`, 기본 5분)
+- [x] artifact `expires_at` 기록
+
+> **Y-up / 앞 +Z**: "차 앞이 +Z 를 본다"는 의미는 바이트만으로 증명할 수 없다. 대신
+> worker 가 Z 축 길이 기준으로 정규화한다는 사실을 **바닥 접지 + 치수 범위 + 보고값 대조**로
+> 간접 확인한다. 이 한계를 검사기 javadoc 에 적어 두었다.
 
 ### 자동 테스트
-- [ ] 정상 GLB 통과
-- [ ] 깨진 GLB 거부
-- [ ] NaN 포함 GLB 거부
-- [ ] 과도한 폴리곤 거부
-- [ ] 과도한 크기 거부
-- [ ] 외부 URI 포함 파일 거부
-- [ ] 축·바닥 위반 거부
-- [ ] 차량 크기 범위 위반 거부
-- [ ] `FAILED` artifact 저장 차단
+- [x] `GlbValidatorTest` 21건 — 정상 통과 / 검사 항목 기록 / GLB 아님 / 길이 위조 /
+      JSON 청크 없음 / 청크 길이 부풀리기 / 외부 URI / 이미지 URI / 스크립트 / 무한대 /
+      폴리곤·재질·애니메이션 초과 / 과대 텍스처 / 공중에 뜬 모델 / 바닥 아래 모델 /
+      허용 오차 내 통과 / 크기 범위 초과 / 보고 치수 거짓 / 보고 크기 거짓 / POSITION 없음
+- [x] `ArtifactPreviewTest` 6건 — 통과 시 미리보기 발급 / URL 로 실제 GLB 수신 /
+      실패 시 미리보기 없음 / 검사 보고서 내용 / 저장 키 미노출 / 타인 결과 404
+- [x] 기존 `WorkerApiTest` 를 실제 GLB 픽스처로 갱신 (검증이 깊어져 최소 GLB 로는 통과 불가)
 
-### 스모크 테스트 / 문서화 / PR/CI/병합 / 완료 증거
-- [ ] signed URL 만료 확인
-- [ ] `SMOKE_TEST.md` 5단계 결과
-- [ ] 커밋·push·MR·CI·병합
+### 스모크 테스트
+- [x] 정상 GLB 통과 + 미리보기 URL 발급 + URL 로 실제 바이트 수신
+- [x] 깨진 GLB / 무한대 / 외부 URI / 스크립트 / 공중에 뜬 모델 / 과대 폴리곤 /
+      과대 크기 / 보고 치수 거짓 / 애니메이션 — 전부 거부
+- [x] FAILED artifact 에는 미리보기 URL 없음
+- [x] 저장 키가 응답에 없음
+
+### 문서화 / PR/CI/병합 / 완료 증거
+- [x] `docs/api/mvp3-generation-api.md` artifact 절
+- [x] `SMOKE_TEST.md` 5단계 결과
+- [x] 빌드·테스트 성공 (132/132)
+- [x] 커밋·push·MR 생성
+- [ ] CI 결과 확인 / 병합 — `ERR-20261019-003`
+- 브랜치: `feat/mvp3-glb-validation`
 
 ---
 
