@@ -218,7 +218,7 @@ SELECT version, description, success FROM flyway_schema_history ORDER BY install
 
 `coin_transactions`는 코인 지급 근거, `item_transactions`는 수집 +1과 전달 -10의 근거입니다.
 Spring Session의 `spring_session`·`spring_session_attributes`에는 로그인 세션을 저장합니다.
-테이블 구조는 `src/main/resources/db/migration` SQL이 만듭니다. 이미 적용한 파일을 고치지 말고 새 `V3__...sql`을 추가하세요.
+테이블 구조는 `src/main/resources/db/migration` SQL이 만듭니다. 이미 적용한 V1~V3 파일을 고치지 말고 다음 버전인 `V4__...sql`부터 추가하세요.
 
 ## 8. 개발자용 자동 테스트
 
