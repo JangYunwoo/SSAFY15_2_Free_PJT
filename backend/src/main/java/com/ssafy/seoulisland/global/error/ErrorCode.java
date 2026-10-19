@@ -1,0 +1,69 @@
+package com.ssafy.seoulisland.global.error;
+
+import org.springframework.http.HttpStatus;
+
+/**
+ * {@code /api/v1} · {@code /internal/v1} 공통 오류 코드.
+ *
+ * <p>목록과 HTTP 매핑은 {@code docs/mvp.md} §13.2 공통 오류 계약을 그대로 따른다.
+ * 레거시 {@code /api} 경로는 기존 {@link ErrorResponse} 형식을 유지한다.
+ */
+public enum ErrorCode {
+
+    /* 400 — 형식·범위·입력 방향·파일 오류 */
+    INVALID_REQUEST(HttpStatus.BAD_REQUEST, "요청 값이 올바르지 않습니다."),
+    INVALID_VIEW_SET(HttpStatus.BAD_REQUEST, "FRONT 사진 1장이 필요하고 같은 방향을 두 번 넣을 수 없습니다."),
+    UNSUPPORTED_FILE(HttpStatus.BAD_REQUEST, "지원하지 않는 파일입니다."),
+
+    /* 401 — 인증 없음·만료 */
+    AUTH_REQUIRED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+
+    /* 403 — 소유권·권한 없음 */
+    NOT_OWNER(HttpStatus.FORBIDDEN, "권한이 없습니다."),
+
+    /* 404 — 대상 없음 또는 타인 리소스 숨김 */
+    RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없습니다."),
+
+    /* 409 — 현재 상태 충돌 */
+    ALREADY_CLAIMED(HttpStatus.CONFLICT, "이미 처리된 요청입니다."),
+    ALREADY_PURCHASED(HttpStatus.CONFLICT, "이미 저장한 결과입니다."),
+    ALREADY_FINALIZED(HttpStatus.CONFLICT, "이미 업로드를 마친 파일입니다."),
+    PRICE_CHANGED(HttpStatus.CONFLICT, "가격이 바뀌었습니다. 최신 정보를 다시 받아 주세요."),
+    IDEMPOTENCY_KEY_REUSED(HttpStatus.CONFLICT, "같은 키로 다른 요청을 보냈습니다."),
+    ASSET_BUSY(HttpStatus.CONFLICT, "다른 작업이 진행 중입니다."),
+    JOB_NOT_RETRYABLE(HttpStatus.CONFLICT, "다시 시도할 수 없는 작업입니다."),
+    STALE_VERSION(HttpStatus.CONFLICT, "오래된 버전입니다. 최신 상태를 다시 받아 주세요."),
+    /** worker lease 토큰·소유자 불일치 또는 만료. (문서에 없는 신규 코드 — D-22) */
+    LEASE_INVALID(HttpStatus.CONFLICT, "작업 임대 정보가 올바르지 않습니다."),
+
+    /* 422 — 업무 규칙 불충족 */
+    ARTIFACT_NOT_READY(HttpStatus.UNPROCESSABLE_CONTENT, "검사를 통과한 결과가 아직 없습니다."),
+    QUEST_NOT_READY(HttpStatus.UNPROCESSABLE_CONTENT, "조건을 아직 채우지 못했습니다."),
+    INSUFFICIENT_COIN(HttpStatus.UNPROCESSABLE_CONTENT, "코인이 모자랍니다."),
+    INCOMPATIBLE_TEMPLATE(HttpStatus.UNPROCESSABLE_CONTENT, "차량 템플릿과 맞지 않습니다."),
+    INVALID_STATE_TRANSITION(HttpStatus.UNPROCESSABLE_CONTENT, "지금 상태에서는 할 수 없는 작업입니다."),
+    SELF_PURCHASE_NOT_ALLOWED(HttpStatus.UNPROCESSABLE_CONTENT, "본인 작품은 구매할 수 없습니다."),
+
+    /* 429 — 반복·동시 생성 제한 초과 */
+    RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 잦습니다. 잠시 뒤에 다시 해 주세요."),
+    GENERATION_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "생성 제한을 넘었습니다."),
+
+    /* 500 */
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버에서 문제가 생겼습니다.");
+
+    private final HttpStatus status;
+    private final String defaultMessage;
+
+    ErrorCode(HttpStatus status, String defaultMessage) {
+        this.status = status;
+        this.defaultMessage = defaultMessage;
+    }
+
+    public HttpStatus status() {
+        return status;
+    }
+
+    public String defaultMessage() {
+        return defaultMessage;
+    }
+}

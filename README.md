@@ -10,10 +10,15 @@
 
 ## 실행 (로컬)
 
-필요한 것: Java 21, Node.js 20 이상
+필요한 것: Java 21, Node.js 20 이상, Docker
 
 ```bash
-# 1) 백엔드 (http://localhost:8080) — 설치 없이 H2 파일 DB(backend/data/) 사용
+# 0) 로컬 인프라 (PostgreSQL + MinIO) — 처음 한 번만 .env 만들기
+cp .env.example .env    # DB_PASSWORD · STORAGE_ACCESS_KEY · STORAGE_SECRET_KEY 를 본인 값으로
+docker compose up -d
+docker compose ps       # postgres 가 (healthy), minio-init 이 완료되면 준비 끝
+
+# 1) 백엔드 (http://localhost:8080) — 기동할 때 Flyway 가 스키마를 만들어요
 cd backend
 ./gradlew bootRun
 
@@ -36,27 +41,51 @@ http://localhost:5173/?slot=2   ← 탭 2: 곰돌이
 
 테스트: `cd backend && ./gradlew test`
 
-### 로컬 DB (Docker PostgreSQL)
+### 로컬 인프라 (Docker PostgreSQL + MinIO)
 
-PostgreSQL 16을 컨테이너(`compose.yml`)로 띄워요. 백엔드 연결(드라이버·프로필·Flyway)은 아직 안 돼 있어서 백엔드는 지금처럼 H2를 써요.
+백엔드는 PostgreSQL 16을 쓰고, 업로드 파일은 S3 호환 Object Storage(로컬은 MinIO)에 둬요.
+둘 다 `compose.yml`로 띄워요. 스키마는 백엔드가 뜰 때 **Flyway**가 만들어요 (`ddl-auto`는 `validate`).
 
 ```bash
-cp .env.example .env    # 처음 한 번: DB_PASSWORD 를 본인 값으로 바꾸기 (.env 는 Git에 안 올라감)
+cp .env.example .env    # 처음 한 번: DB_PASSWORD · STORAGE_ACCESS_KEY · STORAGE_SECRET_KEY (.env 는 Git에 안 올라감)
 docker compose up -d
-docker compose ps       # STATUS 가 (healthy) 면 준비 끝
+docker compose ps       # postgres 가 (healthy) 면 준비 끝
 ```
 
 | 할 일 | 명령 (프로젝트 루트) |
 |---|---|
 | 켜기 | `docker compose up -d` |
-| 상태 확인 | `docker compose ps` (`healthy` 확인) · 로그 `docker compose logs -f postgres` |
+| 상태 확인 | `docker compose ps` · 로그 `docker compose logs -f postgres minio` |
 | 끄기 (데이터 유지) | `docker compose stop` 또는 `docker compose down` |
 | psql 접속 | `docker compose exec postgres psql -U seoulisland -d seoulisland` |
+| MinIO 콘솔 | http://localhost:9001 (`.env` 의 STORAGE_ACCESS_KEY / STORAGE_SECRET_KEY 로 로그인) |
 | **데이터까지 지우기** | `docker compose down -v` (볼륨 삭제 — 되돌릴 수 없음) |
 
-- 접속 정보: `jdbc:postgresql://localhost:5432/seoulisland`, 사용자·DB 이름 `seoulisland`, 비밀번호는 `.env`의 `DB_PASSWORD`
-- 데이터는 named volume `seoulisland-postgres-data`에 저장돼요. 컨테이너를 재시작하거나 `docker compose down` 후 다시 `up` 해도 남고, `-v`를 붙일 때만 지워져요.
-- 5432 포트를 이미 다른 PostgreSQL이 쓰고 있으면 그걸 끄고 띄워 주세요.
+- DB 접속 정보: `jdbc:postgresql://localhost:5432/seoulisland`, 사용자·DB 이름 `seoulisland`, 비밀번호는 `.env`의 `DB_PASSWORD`
+- Object Storage: `http://localhost:9000`, 버킷은 `STORAGE_BUCKET`(기본 `seoulisland`). `minio-init` 컨테이너가 처음 한 번 버킷을 만들어요
+- 데이터는 named volume `seoulisland-postgres-data` · `seoulisland-minio-data`에 저장돼요. `-v`를 붙일 때만 지워져요
+- 5432·9000·9001 포트를 이미 쓰고 있으면 그 프로그램을 끄고 띄워 주세요
+- 테스트는 Testcontainers가 빈 PostgreSQL을 따로 띄워서 돌아요. 위 개발용 DB는 건드리지 않아요
+
+### 환경 변수
+
+전체 목록과 기본값은 `.env.example`과 `backend/src/main/resources/application.yml`에 있어요.
+
+| 변수 | 쓰임 | 필수 |
+|---|---|---|
+| `DB_URL` · `DB_USERNAME` · `DB_PASSWORD` | PostgreSQL 접속 | `DB_PASSWORD` 필수 |
+| `STORAGE_ENDPOINT` · `STORAGE_PUBLIC_ENDPOINT` · `STORAGE_REGION` · `STORAGE_BUCKET` | Object Storage 주소·버킷 | 기본값 있음 |
+| `STORAGE_ACCESS_KEY` · `STORAGE_SECRET_KEY` | Object Storage 자격 증명 (MinIO 루트 계정과 같은 값) | 필수 |
+| `STORAGE_UPLOAD_URL_TTL` · `STORAGE_PREVIEW_URL_TTL` | presigned URL 유효 시간 | 기본 15분 / 5분 |
+| `GENERATION_MAX_ACTIVE_JOBS` · `GENERATION_DAILY_LIMIT` | 사용자별 동시·일일 생성 제한 | 기본 1 / 20 |
+| `GENERATION_MAX_SYSTEM_RETRIES` · `GENERATION_MAX_USER_RETRIES` | 시스템 자동 재시도 · 사용자 재생성 상한 | 기본 2 / 3 |
+| `GENERATION_RETENTION` | 저장 안 한 원본·결과 보존 기간 | 기본 7일 |
+| `WORKER_CREDENTIALS` | AI Worker 인증 `workerId:secret` (쉼표로 여러 개 = 무중단 회전) | Worker 쓸 때 필수 |
+| `WORKER_LEASE_DURATION` · `WORKER_HEARTBEAT_TIMEOUT` | 작업 임대·heartbeat 만료 | 기본 5분 / 2분 |
+| `APP_CORS_ORIGINS` | 프론트 주소 허용 목록 (쿠키를 쓰므로 `*` 금지) | 기본 Vite 주소 |
+| `ISLAND_MAX_PLAYERS` | 섬 최대 인원 | 기본 50 |
+
+비밀값은 `.env`와 배포 환경 변수로만 전달하고 Git에 올리지 않아요.
 
 ## 게임
 
@@ -118,13 +147,23 @@ frontend/
 shared/items.json           상점 목록 (옷·가구·성형외과/미용실 요금) — 프론트와 백엔드가 같이 읽음
 backend/
   src/main/java/com/ssafy/seoulisland/
-    shop/                    상점 (사고팔기 · 모습 바꾸기 · 내 집 가구 배치)
-    player/                  주민 (등록·조회·생김새/도감 저장·벨 쓰기·도장)
-    record/                  미니게임 최고 기록 · 랭킹
+    shop/                    상점 (사고팔기 · 모습 바꾸기 · 내 집 가구 배치)   ← 레거시 /api 데모
+    player/                  주민 (등록·조회·생김새/도감 저장·벨 쓰기·도장)   ← 레거시 /api 데모
+    record/                  미니게임 최고 기록 · 랭킹                        ← 레거시 /api 데모
     island/                  멀티플레이: 모두 같이 있는 섬 하나 (WebSocket /ws/island, 0.1초 틱)
     game/GameCatalog.java    미니게임 23종 id (프론트와 같아야 함)
-    global/                  CORS · 예외 처리
-  src/main/resources/application.yml   local(H2) / prod(MySQL) 프로필
+    identity/                계정 · 로그인 · 플레이어 (/api/v1/auth, /api/v1/me)
+    world/, catalog/         콘텐츠 버전 · 월드 · 아이템 정의
+    economy/                 코인 원장 · 멱등성(business_operations)
+    asset/                   고유 자산 · 소유권 이전 · 자산 파일
+    generation/              MVP 3 업로드 · AI 생성 작업 · 검사 결과 · 차량 템플릿
+    vehicle/                 차량 상세 · 월드별 활성 차량
+    outbox/                  transactional outbox
+    storage/                 S3 호환 Object Storage 포트 + MinIO/S3 구현
+    global/                  CORS · requestId · 오류 형식 (/api 레거시와 /api/v1 분리)
+  src/main/resources/
+    application.yml          기본(local) / prod 프로필 · 스토리지·생성·Worker 설정
+    db/migration/            Flyway 마이그레이션 (스키마 정본 — docs/db/README.md 참고)
 ```
 
 ## API
@@ -169,12 +208,13 @@ JSON 글자 메시지, `t`가 종류예요. 서버는 받은 위치를 모아 �
 
 ## 배포
 
-- 백엔드: `SPRING_PROFILES_ACTIVE=prod` + `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `APP_CORS_ORIGINS`(프론트 주소 — WebSocket 접속도 이 주소만 허용) 환경 변수로 MySQL에 연결. `ISLAND_MAX_PLAYERS`로 최대 인원
+- 백엔드: `SPRING_PROFILES_ACTIVE=prod` + `DB_URL`·`DB_USERNAME`·`DB_PASSWORD`(PostgreSQL), `STORAGE_*`(Object Storage), `APP_CORS_ORIGINS`(프론트 주소 — WebSocket 접속과 쿠키도 이 주소만 허용), `ISLAND_MAX_PLAYERS`. AI Worker 를 붙이면 `WORKER_CREDENTIALS` 도 필요해요. 전체 목록은 위 [환경 변수](#환경-변수) 표 참고
+- 스키마는 배포할 때 Flyway 가 적용해요. 이미 적용된 마이그레이션 파일은 고치지 말고 새 버전(`V5__...`)을 추가하세요
 - 프론트: `VITE_API_BASE=https://백엔드주소 npm run build` → `frontend/dist/`를 정적 호스팅. WebSocket은 같은 주소의 `/ws/island`로 가요 (따로 두려면 `VITE_WS_BASE`)
 - nginx 같은 프록시 뒤에 두면 `/ws/` 경로에 WebSocket 업그레이드(`Upgrade`·`Connection` 헤더)를 넘겨 주세요
 - 섬 상태는 서버 메모리에 있어서 백엔드는 **한 대**로 띄워야 해요 (여러 대면 서로 다른 섬이 됨)
 
-> 지금은 비밀번호 없이 이름으로만 구분하는 데모 방식이라, 같은 이름을 쓰면 누구나 그 주민으로 이어서 할 수 있어요.
+> 레거시 `/api` 데모는 아직 비밀번호 없이 이름으로만 구분해요. 새 기능은 전부 세션 로그인을 쓰는 `/api/v1` 에 만들고, 프론트 전환이 끝나면 레거시 경로를 걷어내요.
 
 ## 출처
 
