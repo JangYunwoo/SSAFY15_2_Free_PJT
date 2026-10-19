@@ -221,9 +221,11 @@ const B = {
     for (let i = 0; i < 9; i++) { M.box(0.5, 0.5, 0.06, '#8a8f96', -2 + i * 0.5, 0.35, 2.0); M.box(0.08, 0.08, 0.03, ['#e8413a', '#ffd23f', '#9b5de5', '#3fb8e8'][i % 4], -2 + i * 0.5, 0.4, 2.04); }
     col(-2.3, 2.3, 1.9, 2.1);
     const r = (a) => Math.sin(a * 12.9898) * 0.5 + 0.5;
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * Math.PI * 2, d = 3.4 + r(i) * (l.hw - 4);
+    // 둘레 나무는 듬성듬성, 명동·시청 쪽(북쪽)은 비워서 시내가 보이게
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2, d = 3.4 + r(i) * (l.hw - 4);
       const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.9;
+      if (Math.sin(a) < -0.2) continue;
       if (Math.abs(x + l.hw) < 2.2 && Math.abs(z) < 1.4) continue;
       if (Math.abs(x + 1.2) < 2.2 && z > 2 && z < 4.6) continue; // 자물쇠 찾기 입구 자리
       tree(x, z, i % 3 ? 'round' : (i % 2 ? 'pine' : 'maple'));
