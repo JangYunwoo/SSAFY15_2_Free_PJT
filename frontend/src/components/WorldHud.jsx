@@ -1,0 +1,63 @@
+import { useUi } from '../game/ui.js';
+import Dialog from './Dialog.jsx';
+import CabPanel from './CabPanel.jsx';
+import SubwayPanel from './SubwayPanel.jsx';
+import RankingPanel from './RankingPanel.jsx';
+
+const ARROWS = { KeyW: 'M6 15 L12 9 L18 15', KeyA: 'M15 6 L9 12 L15 18', KeyS: 'M6 9 L12 15 L18 9', KeyD: 'M9 6 L15 12 L9 18' };
+const LABEL = { KeyW: '앞으로 걷기', KeyA: '왼쪽으로 걷기', KeyS: '뒤로 걷기', KeyD: '오른쪽으로 걷기' };
+
+// 원래 서울섬 화면 배치: 왼쪽 위 구역·벨, 오른쪽 위 동그란 지도, 왼쪽 아래 시계, 오른쪽 아래 조작법
+export default function WorldHud({ engine, mapRef, visible }) {
+  const hud = useUi((s) => s.hud);
+  const coins = useUi((s) => s.player?.coins ?? 0);
+  const server = useUi((s) => s.server);
+  const hint = useUi((s) => s.hint);
+  const prompt = useUi((s) => s.prompt);
+  const dialog = useUi((s) => s.dialog);
+  const mapBig = useUi((s) => s.mapBig);
+  const touring = useUi((s) => s.touring);
+  const show = visible && !touring;
+
+  const pad = (code) => ({
+    onPointerDown: (e) => { e.preventDefault(); engine?.padKey(code, true); },
+    onPointerUp: () => engine?.padKey(code, false),
+    onPointerLeave: () => engine?.padKey(code, false),
+    onPointerCancel: () => engine?.padKey(code, false),
+  });
+
+  return (
+    <section id="hud" className={show ? '' : 'hidden'}>
+      <div className="hud-tl">
+        <span className="pill" id="zoneP"><span id="area">{hud.area}</span><span>{hud.zone}</span></span>
+        <span className="pill" id="bell"><span className="coin" /><b>{coins.toLocaleString()}</b> 벨
+          {server === 'offline' && <em className="offline" title="서버에 연결하지 못해서 이 브라우저에만 저장하고 있어요">오프라인</em>}
+        </span>
+        <button type="button" className="pill btn-pill" title="택시 부르기 (T)" onClick={() => engine?.openCab()}>🚕 택시 <small>T</small></button>
+        <button type="button" className="pill btn-pill" title="미니게임 랭킹" onClick={() => engine?.openRanking('fruit')}>🏆 랭킹</button>
+      </div>
+      <div className={`mapWrap${mapBig ? ' big' : ''}`}><canvas ref={mapRef} title="M·클릭: 지도 크게/작게 · 휠: 확대/축소 · 큰 지도는 드래그로 이동" /></div>
+      <div id="clock"><small>{hud.date}</small><b><em>{hud.time}</em> <span>{hud.ampm}</span></b></div>
+      <div id="help">
+        <span><b>WASD</b> 이동 <b>Shift</b> 달리기 <b>Space</b> 점프</span>
+        <span><b>클릭</b> 그곳으로 걷기 <b>드래그</b> 시점 <b>휠</b> 확대</span>
+        <span><b>E</b> 말 걸기 · 타기 <b>M</b> 지도 <b>T</b> 택시 <b>R</b> 시점</span>
+      </div>
+      <div id="pad">
+        {['', 'KeyW', '', 'KeyA', 'KeyS', 'KeyD'].map((k, i) => (k ? (
+          <button key={k} type="button" aria-label={LABEL[k]} {...pad(k)}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={ARROWS[k]} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+        ) : <span key={i} />))}
+      </div>
+      {hint && <div id="hint">WASD로 서울섬을 걸어 보세요<br />땅을 클릭해도 그곳으로 걸어가요</div>}
+      {prompt && !dialog && (
+        <button type="button" id="prompt" onClick={() => engine?.interact()}><span className="k">E</span><span>{prompt}</span></button>
+      )}
+      {dialog && <Dialog engine={engine} dialog={dialog} />}
+      <CabPanel engine={engine} />
+      <SubwayPanel engine={engine} />
+      <RankingPanel engine={engine} />
+    </section>
+  );
+}
