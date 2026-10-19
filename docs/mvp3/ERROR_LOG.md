@@ -53,6 +53,9 @@
 | ERR-20261019-016 | 테스트가 보낸 한글 헤더 값을 JDK HttpClient 가 거부 | 7 | P3 | RESOLVED |
 | ERR-20261019-017 | 스토리지 장애가 500 으로 나가 재시도 가능함을 못 알림 | 7 | P2 | RESOLVED |
 | ERR-20261019-018 | s3mock 재기동 후 버킷이 사라져 업로드가 404 | 7 | P4 | RESOLVED |
+| ERR-20261019-019 | MR !32 가 대상 브랜치(main) 때문에 충돌로 막힘 | 8 | P2 | RESOLVED |
+| ERR-20261019-020 | !40 이 Draft 라 스택된 MR 7개가 전부 병합 대기 | 병합 | P2 | RESOLVED |
+| ERR-20261019-021 | CI 러너가 0대라 파이프라인이 영원히 멈춤 | 병합 | P2 | OPEN |
 
 ---
 
@@ -545,3 +548,70 @@
 - 검증 방법: 위 명령 실행 후 업로드 200, finalize 200 `CLEAN` (스모크 F12).
 - 상태: RESOLVED (환경 절차로 해결)
 - 관련 커밋 또는 PR: `feat/mvp3-operations`
+
+---
+
+## ERR-20261019-019: MR !32 가 대상 브랜치 때문에 충돌로 막혀 있었음
+
+- 단계: 8단계 (그려서 타기 / 사전 작업)
+- 발생 시각: 2026-10-20 03:40
+- 심각도: P2 (완성된 기능이 아무 브랜치에도 들어가지 못하고 있었음)
+- 발생 명령 또는 요청: GitLab MR !32 `feat/drive-car` 상태 확인
+- 기대 결과: 병합 가능.
+- 실제 결과: `detailed_merge_status: conflict`. GitLab 화면에서는 "충돌 해결 필요"로 보여
+  손대기 어려운 상태였다.
+- 원인: 대상 브랜치가 **`main`** 이었다. `main` 에는 MVP3 백엔드가 없고 그 사이 다른
+  작업들이 올라가 있어서 충돌이 났다. 정작 이 브랜치가 들어가야 할 곳은 `develop` 이었다.
+- 수정 내용: 대상 브랜치를 `develop` 으로 바꿨다. **코드는 한 줄도 고치지 않았다.**
+  ```
+  PUT /merge_requests/32  { "target_branch": "develop" }  ->  detailed_merge_status: mergeable
+  ```
+  확인: `git merge-tree $(git merge-base develop feat/drive-car) develop feat/drive-car`
+  에서 충돌 표식 **0개**.
+- 검증 방법: 병합(`08ab076`) 후 브라우저에서 `V` → `E` → 주행까지 확인.
+- 상태: RESOLVED
+- 관련 커밋 또는 PR: MR !32
+
+---
+
+## ERR-20261019-020: !40 이 Draft 라 병합이 막혀 있었음
+
+- 단계: 병합
+- 발생 시각: 2026-10-20 03:10
+- 심각도: P2 (스택된 MR 7개가 전부 대기)
+- 발생 명령 또는 요청: MR !40 병합 시도
+- 기대 결과: 병합.
+- 실제 결과: `detailed_merge_status: draft_status`. 뒤에 스택된 !41~!48 도 같이 막혔다.
+- 원인: 1단계에서 `git push -o merge_request.create` 로 MR 을 만들 때 제목에 `Draft:`
+  접두어가 붙었다. GitLab 은 Draft MR 의 병합을 막는다.
+- 수정 내용: 제목에서 접두어를 제거했다. 이후 !40 → !41 → !42 → !44 → !45 → !46 → !48
+  순서대로 전부 병합.
+- 검증 방법: 병합본 `develop` 을 받아 `gradlew.bat test` **174/174 통과**. 내가 검증한
+  트리와 코드 차이 0 (`git diff -- backend ai-worker frontend` 출력 없음).
+- 상태: RESOLVED
+- 관련 커밋 또는 PR: MR !40~!48
+
+---
+
+## ERR-20261019-021: CI 러너가 0대라 파이프라인이 영원히 멈춤
+
+- 단계: 병합
+- 발생 시각: 2026-10-20 03:15
+- 심각도: P2 (모든 MR 이 빨간불로 보임 — 실제로는 코드 문제가 아님)
+- 발생 명령 또는 요청: MR !40~!42 의 파이프라인 상태 확인
+- 기대 결과: `.gitlab-ci.yml` 의 `backend-build` → `backend-test` 실행.
+- 실제 결과:
+  ```
+  failure_reason: stuck_or_timeout_failure
+  runner: null        started_at: null
+  GET /projects/.../runners  ->  []   (등록된 러너 0대)
+  ```
+- 원인: 프로젝트에 **등록된 러너가 한 대도 없다.** 잡을 가져갈 주체가 없어 대기하다
+  타임아웃됐다. 내가 추가한 `.gitlab-ci.yml` 이 지금은 영원히 멈춘 파이프라인만 만든다.
+  프로젝트 설정이 `only_allow_merge_if_pipeline_succeeds: false` 라 병합 자체는 막히지 않았다.
+- 수정 내용: **코드는 고치지 않았다.** 러너를 붙이면 그대로 동작하는 파일이라 지우는 것이
+  손해다. 대신 CI 대신 로컬 전체 테스트(177/177)와 실제 서버·브라우저 스모크로 검증했다.
+- 남은 조치(사용자): Settings → CI/CD → Runners 에서 러너 등록. 그때까지 MR 의 빨간
+  파이프라인 표시는 무시해도 된다.
+- 상태: OPEN (환경 문제, 코드로 해결할 수 없음)
+- 관련 커밋 또는 PR: `.gitlab-ci.yml`

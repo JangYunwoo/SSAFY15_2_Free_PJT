@@ -619,4 +619,50 @@ cd backend && gradlew.bat test --console=plain
 - [x] `SMOKE_TEST.md` 7단계 결과
 - [x] `ERROR_LOG.md` ERR-014 ~ ERR-018 기록
 - [x] 커밋·push·MR 생성
-- [ ] CI 통과 확인·병합 — **권한 없음** (ERR-20261019-003). MR !48 생성 완료, !40·!41·!42·!44·!45·!46·!48 전부 열린 상태
+- [x] 커밋·push·MR·병합 — MR !40·!41·!42·!44·!45·!46·!48 전부 `develop` 에 병합 완료
+
+
+---
+
+## 8단계(추가): 그려서 타기 — 프론트엔드 연결
+
+지시서 7단계 밖이다. "내 차를 그려서 타고 싶다"는 요청을 받아 **프론트엔드 화면과
+게임 연결**을 더했다. 백엔드 API 는 7단계까지로 이미 완성돼 있었고, 그것을 쓰는 쪽이
+비어 있었다 (원격 브랜치 14개 어디에도 `generation-jobs` 를 부르는 프론트 코드가 없었다).
+
+상태: **구현·검증 완료** — 브랜치 `feat/draw-my-car`
+
+### 사전 작업
+- [x] `feat/drive-car`(고나현) 를 `develop` 으로 병합 — 대상이 `main` 이라 충돌 상태였음
+- [x] `npm install` (develop 의 `yuka`·`cannon-es` 미설치 상태였음)
+- [x] vite 프록시 대상을 `BACKEND_PORT` 로 바꿀 수 있게 (8080 이 다른 컨테이너에 점유됨)
+
+### 백엔드 보강
+- [x] `GET /api/v1/me/worlds/{worldId}/active-vehicle` — `PUT` 만 있어 조회가 불가능했음
+- [x] `GET /api/v1/worlds` — 클라이언트가 `worldId`(UUID)를 알 방법이 없었음
+- [x] 응답에 `physics`·`attachment` 포함 — 모양만으로는 탈 수 없음
+- [x] 테스트 3건 추가 (174 → 177)
+
+### 프론트엔드
+- [x] 그리기 판 (`DrawCanvas.jsx`) — 색 9가지·굵기 3단·지우개·획 단위 되돌리기
+- [x] 업로드·생성·진행률 (`generationApi.js`, `GaragePanel.jsx`)
+- [x] 3D 미리보기 (`VehiclePreview.jsx`) — 드래그 회전, GPU 자원 해제
+- [x] 저장(결제)·내 차 목록·고르기
+- [x] 섬 연결 (`myVehicle.js`, `engine.js`) — 월드 진입 시 `setTemplate` + `setBody`
+- [x] HUD 버튼 🎨 차 만들기 + `G` 키
+- [x] **`car.js` 는 한 줄도 고치지 않음** (남의 코드, 이미 준비된 자리만 사용)
+
+### 브라우저 실제 확인
+- [x] `G` → 그리기 → 생성 → 진행률 → 3D 미리보기
+- [x] 저장 시 2,000 → 1,500 벨, 내 차 목록에 썸네일
+- [x] 차 고르기 → 섬에서 `V` 하면 **기본차가 아니라 내가 만든 차**(바퀴 포함)
+- [x] `E` 탑승 → `W`+`Shift` 주행, 속도계 동작
+
+### 문서
+- [x] `docs/api/mvp3-generation-api.md` §5.4·§5.5·§6
+- [x] `docs/mvp3/DRAW_YOUR_CAR.md` (사용법·설계 근거·한계)
+
+### 남은 한계
+- [ ] **실제 Hunyuan 생성 미검증** (ERR-20261019-004) — 가중치 미설치.
+      지금은 테스트 worker 가 규약을 지키는 고정 GLB 를 돌려준다.
+      화면·결제·주행은 검증됐으나 **그림이 실제로 3D 가 되는 것은 확인하지 못했다.**
