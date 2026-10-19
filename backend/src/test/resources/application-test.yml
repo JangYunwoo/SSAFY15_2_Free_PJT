@@ -1,11 +1,32 @@
+# 테스트는 Testcontainers PostgreSQL 을 쓴다.
+# 접속 정보는 PostgresInitializer 가 주입하므로 여기에 적지 않는다.
 spring:
-  datasource:
-    url: jdbc:h2:mem:seoulisland-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
-    username: sa
-    password:
   jpa:
     hibernate:
-      ddl-auto: create-drop
-  h2:
-    console:
-      enabled: false
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: false
+  flyway:
+    enabled: true
+    # 테스트마다 같은 컨테이너를 쓰므로 첫 컨텍스트에서만 실제로 적용된다.
+    clean-disabled: true
+  session:
+    jdbc:
+      initialize-schema: never
+
+app:
+  storage:
+    # 실제 비밀값이 아니라 테스트 고정값이다. MinIO 가 없는 단계에서는 호출되지 않는다.
+    endpoint: http://localhost:19000
+    public-endpoint: http://localhost:19000
+    bucket: seoulisland-test
+    access-key: test-access-key
+    secret-key: test-secret-key
+  worker:
+    credentials: "test-worker:test-worker-secret"
+
+logging:
+  level:
+    org.testcontainers: WARN
+    com.github.dockerjava: WARN

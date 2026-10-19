@@ -1,0 +1,338 @@
+# MVP 3 스모크 테스트 기록
+
+- 대상: `docs/mvp3/IMPLEMENTATION_CHECKLIST.md` 1~7단계
+- 규칙: **실제로 실행한 명령과 그 출력만** 기록한다. 실행하지 않은 항목은 `미실행`으로 남긴다.
+- 금지: 비밀번호·토큰·DB 접속 정보·개인정보를 붙여넣지 않는다. 환경 변수 이름만 적는다.
+
+## 실행 환경
+
+| 항목 | 값 |
+|---|---|
+| OS | Windows 11 Pro (10.0.26200) |
+| CPU | AMD Ryzen 5 5600 |
+| GPU | NVIDIA GeForce RTX 4060 (8188 MiB) |
+| Java | 21 (Gradle toolchain) |
+| Gradle | 9.1.0 (wrapper) |
+| Spring Boot | 4.0.8 / Spring Security 7.0.7 / Flyway 11.14.1 |
+| Docker | 29.6.1 / Compose v5.3.0 |
+| Python | 3.11.9 |
+
+> 이 PC 의 Docker 는 느리다. `postgres:16` 이 initdb 를 포함해 준비되는 데 **실측 91초** 걸린다.
+> 테스트 컨테이너 기동 제한시간을 5분으로 둔 이유다 (ERR-20261019-007).
+> 8080 포트는 다른 프로젝트 컨테이너가 쓰고 있어 스모크는 `SERVER_PORT=18080` 으로 실행했다.
+
+---
+
+## 0단계: 기준선 (구현 전)
+
+실행 시각: 2026-10-19
+
+```
+cd backend
+gradlew.bat test --console=plain
+```
+
+결과: `BUILD SUCCESSFUL in 40s`
+
+| 테스트 클래스 | tests | failures | errors |
+|---|---|---|---|
+| `IslandSocketTest` | 4 | 0 | 0 |
+| `SeoulIslandApiTest` | 7 | 0 | 0 |
+| `ShopApiTest` | 6 | 0 | 0 |
+| 합계 | **17** | **0** | **0** |
+
+### 저장소 상태
+
+```
+git status --porcelain=v1 -b
+## docs/mvp4-api-db-contract...origin/docs/mvp4-api-db-contract
+```
+
+미추적 파일 없음. 스테이지 변경 없음.
+
+```
+git rev-list --left-right --count develop...origin/develop
+0       0
+```
+
+### 도구 가용성
+
+```
+docker --version          Docker version 29.6.1
+docker compose version    Docker Compose version v5.3.0
+glab --version            command not found
+gh --version              command not found
+python --version          Python 3.11.9
+nvidia-smi                NVIDIA GeForce RTX 4060, 8188 MiB
+git config --get credential.helper   manager
+git push --dry-run origin HEAD       Everything up-to-date
+```
+
+---
+
+## 1단계: DB·스토리지 기반
+
+상태: **구현·검증 완료 / 병합 대기**
+브랜치: `feat/mvp3-db-storage-foundation`
+커밋: `7292dd5`
+MR: https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/40 (대상 `develop`, 열림)
+CI: **확인 불가** — 익명 API 404, MR 페이지 302. `ERR-20261019-003` 참고
+
+### 1-1. 인프라 기동 (빈 상태에서)
+
+```
+docker compose down
+docker volume rm seoulisland-objectstorage-data
+docker compose up -d
+```
+
+```
+ Container seoulisland-objectstorage Healthy
+ Container seoulisland-objectstorage-init Started
+
+SERVICE              STATUS
+objectstorage        Up 35 seconds (healthy)
+objectstorage-init   Exited (0) 25 seconds ago
+postgres             Up 35 seconds (healthy)
+```
+
+```
+docker compose logs objectstorage-init
+seoulisland-objectstorage-init  | 버킷 준비 완료: seoulisland
+```
+
+```
+curl -s "http://localhost:9000/" | grep -oE "<Name>[^<]*</Name>"
+<Name>seoulisland</Name>
+```
+
+✅ PostgreSQL 기동 · ✅ Object Storage 기동 · ✅ 버킷 생성
+
+### 1-2. 애플리케이션 기동 + Flyway 최초 적용
+
+```
+cd backend
+SERVER_PORT=18080 gradlew.bat bootRun
+```
+
+```
+org.flywaydb.core.FlywayExecutor : Schema history table "public"."flyway_schema_history" does not exist yet
+: Creating Schema History table "public"."flyway_schema_history" ...
+: Migrating schema "public" to version "1 - foundation"
+: Migrating schema "public" to version "2 - mvp3 generation"
+: Migrating schema "public" to version "3 - legacy demo"
+: Migrating schema "public" to version "4 - seed mvp3"
+: Successfully applied 4 migrations to schema "public", now at version v4 (execution time 00:14.064s)
+: Tomcat started on port 18080 (http) with context path '/'
+: Started SeoulIslandApplication in 5.857 seconds
+```
+
+✅ 빈 DB 에서 Flyway 적용 성공 · ✅ 애플리케이션 기동 성공 (`ddl-auto=validate` 통과)
+
+### 1-3. 재기동 시 마이그레이션 재실행 없음
+
+재기동 로그(18:56:09)에는 `Migrating schema` 줄이 없다.
+
+```
+docker compose exec -T postgres psql -U seoulisland -d seoulisland \
+  -c "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank;"
+
+ version |   description   | success
+---------+-----------------+---------
+ 1       | foundation      | t
+ 2       | mvp3 generation | t
+ 3       | legacy demo     | t
+ 4       | seed mvp3       | t
+(4 rows)
+```
+
+✅ 재기동 시 마이그레이션 재실행 오류 없음
+
+### 1-4. 기본 차량 템플릿 조회
+
+```
+docker compose exec -T postgres psql -U seoulisland -d seoulisland -c \
+ "SELECT t.code, t.version, t.status, i.code AS item, i.base_price,
+         t.limit_config_json->'budget'->>'maxPolygonCount' AS max_poly,
+         t.limit_config_json->'geometry'->>'frontAxis' AS front
+    FROM vehicle_templates t JOIN item_definitions i ON i.id=t.template_item_id;"
+
+   code    | version | status |            item            | base_price | max_poly | front
+-----------+---------+--------+----------------------------+------------+----------+-------
+ seoul-car |       1 | ACTIVE | VEHICLE_TEMPLATE_SEOUL_CAR |        500 | 80000    | +Z
+(1 row)
+```
+
+```
+SELECT count(*) FROM information_schema.tables WHERE table_schema='public';  -->  27
+```
+
+✅ 기본 차량 템플릿 조회 가능 (가격·폴리곤 상한·축 규약 포함)
+
+### 1-5. DB 제약조건이 실제로 막는지
+
+```
+INSERT INTO vehicle_templates (template_item_id, code, version)
+SELECT id,'seoul-car',1 FROM item_definitions WHERE code='VEHICLE_TEMPLATE_SEOUL_CAR';
+
+ERROR:  duplicate key value violates unique constraint "uq_vehicle_template_code_version"
+DETAIL:  Key (code, version)=(seoul-car, 1) already exists.
+```
+
+자동 테스트(`MigrationAndConstraintTest`)가 아래 제약을 모두 확인한다.
+
+| 제약 | 테스트 |
+|---|---|
+| `players.coin_balance >= 0` | 코인 잔액은 음수가 될 수 없다 |
+| `uq_vehicle_template_code_version` | 차량 템플릿은 (code, version)이 겹칠 수 없다 |
+| `ck_generation_job_status` | 생성 작업 상태는 정해진 값만 들어간다 |
+| `uq_generation_job_active_requester` (partial unique) | 한 사용자는 실행 중 작업을 두 개 가질 수 없다 |
+| `uq_generation_job_input_view` | 같은 작업에 같은 방향 입력을 두 번 넣을 수 없다 |
+| `uq_generation_job_input_file` | 같은 작업에 같은 파일을 두 방향으로 넣을 수 없다 |
+| `ck_uploaded_file_clean_complete` | 무결성 정보 없이 파일을 CLEAN 으로 올릴 수 없다 |
+| `ck_generation_artifact_passed_measured` | 실측값 없이 artifact 를 PASSED 로 만들 수 없다 |
+| `uq_generated_asset_job` | 한 작업의 결과는 한 번만 구매된다 |
+| `uq_player_vehicle_selection` | 월드별 활성 차량은 한 대만 기록된다 |
+| `uq_business_operation_key` | 같은 멱등성 키를 같은 작업에 두 번 쓸 수 없다 |
+| `ck_generation_job_lease_complete` | lease 는 worker·토큰·만료가 함께 있어야 한다 |
+
+✅ DB 제약조건 위반이 실제로 차단됨
+
+### 1-6. 인증 흐름 (MVP3 소유권 검사의 전제)
+
+```
+curl http://localhost:18080/api/v1/me
+401 {"code":"AUTH_REQUIRED","message":"로그인이 필요합니다.","requestId":"b224c922-...","details":{}}
+
+curl -X POST .../api/v1/auth/signup -d '{"loginId":"...","password":"...","nickname":"차돌이"}'
+201 {"player":{"id":"24cb6e90-...","nickname":"차돌이","coinBalance":0}}
+
+curl -X POST .../api/v1/auth/login -d '{"loginId":"...","password":"..."}'
+200 {"player":{"id":"24cb6e90-...","nickname":"차돌이","coinBalance":0}}
+
+curl -b cookie .../api/v1/me
+200 {"account":{"id":"e46a5f70-...","role":"USER"},"player":{"id":"24cb6e90-...","nickname":"차돌이","coinBalance":0}}
+
+curl -b cookie -X POST .../api/v1/auth/logout      -->  204
+curl -b cookie .../api/v1/me                       -->  401 AUTH_REQUIRED
+```
+
+음수 경로:
+
+```
+틀린 비밀번호  -->  401 {"code":"AUTH_REQUIRED","message":"아이디 또는 비밀번호가 올바르지 않습니다."}
+없는 아이디    -->  401 {"code":"AUTH_REQUIRED","message":"아이디 또는 비밀번호가 올바르지 않습니다."}   (구분 불가)
+중복 아이디    -->  409 {"code":"ALREADY_CLAIMED","message":"이미 쓰고 있는 아이디입니다."}
+형식 위반      -->  400 {"code":"INVALID_REQUEST", "details":{"fields":{"loginId":"아이디는 4~20자로 써 주세요.", ...}}}
+```
+
+세션이 DB 에 저장되는지:
+
+```
+SELECT principal_name, length(principal_name) FROM spring_session;
+            principal_name            | len
+--------------------------------------+-----
+ 24cb6e90-7b65-4d31-b783-83ddcb695b32 |  36
+```
+
+> 이 경로에서 **P0 버그를 하나 잡았다** — ERR-20261019-006 (로그인 500, 세션 `principal_name` 길이 초과).
+> MockMvc 로는 재현되지 않아 `AuthFlowTest` 를 랜덤 포트 실서버 테스트로 추가했다.
+
+### 1-7. 레거시 `/api` 영향 없음
+
+```
+POST /api/players {"nickname":"레거시","look":{"type":"bunny"}}
+200 {"id":1,"nickname":"레거시","look":{...},"coins":0, ...}
+
+POST /api/players {"nickname":" "}
+400 {"status":400,"message":"이름을 입력해 주세요"}     ← 예전 오류 형식 그대로
+```
+
+✅ 두 오류 형식이 경로별로 분리되어 공존한다 (`AuthFlowTest.레거시_오류형식은_유지된다` 가 회귀를 막는다)
+
+### 1-8. Object Storage 왕복 (일회성 probe, 실행 후 삭제)
+
+애플리케이션의 `ObjectStorage` 빈으로 직접 확인했다.
+
+```
+[probe] key=uploads/source/147975f7-.../291c31a0-....png
+[probe] presign url=http://localhost:9000/seoulisland/uploads/source/.../....png
+        ?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost
+        &X-Amz-Expires=900&X-Amz-Signature=...
+[probe] required headers={content-length=18, content-type=image/png}
+[probe] presigned PUT status=200
+[probe] head size=18 type=image/png
+[probe] read matches=true
+[probe] presigned GET status=200 body=seoul-island-probe
+[probe] after delete present=false
+```
+
+✅ 키 레이아웃(소유자·작업 id 포함) · ✅ presigned PUT(크기·타입 서명 포함) · ✅ HEAD · ✅ read · ✅ presigned GET · ✅ delete
+
+### 1-9. 자동 테스트
+
+```
+cd backend
+gradlew.bat test --console=plain
+BUILD SUCCESSFUL in 1m 41s
+```
+
+| 테스트 클래스 | tests | failures | errors |
+|---|---|---|---|
+| `AuthFlowTest` | 6 | 0 | 0 |
+| `IslandSocketTest` | 4 | 0 | 0 |
+| `MigrationAndConstraintTest` | 16 | 0 | 0 |
+| `SeoulIslandApiTest` | 7 | 0 | 0 |
+| `ShopApiTest` | 6 | 0 | 0 |
+| 합계 | **39** | **0** | **0** |
+
+기준선 17개가 모두 유지된 채 22개가 늘었다.
+
+### 1-10. 1단계에서 기록한 오류
+
+| ID | 제목 | 심각도 | 상태 |
+|---|---|---|---|
+| ERR-20261019-001 | MVP2 백엔드 기반 부재 | P1 | RESOLVED |
+| ERR-20261019-002 | CI 파이프라인 없음 | P2 | RESOLVED (Runner 확인은 ERR-003 종속) |
+| ERR-20261019-005 | Boot 4 가 `context.initializer.classes` 미적용 | P1 | RESOLVED |
+| ERR-20261019-006 | 로그인 500 — 세션 `principal_name` 길이 초과 | **P0** | RESOLVED |
+| ERR-20261019-007 | Testcontainers 2.x 모듈명 + 기동 제한시간 | P1 | RESOLVED |
+| ERR-20261019-008 | Boot 4 모듈 분리로 Flyway·Session 자동 설정 누락 | P1 | RESOLVED |
+| ERR-20261019-009 | MinIO 이미지 수급 불가 | P2 | RESOLVED |
+| ERR-20261019-010 | 새 인증 테스트 닉네임 충돌 | P2 | RESOLVED |
+
+---
+
+## 2단계: 이미지 업로드
+
+상태: 미착수
+
+---
+
+## 3단계: 생성 작업 사용자 API
+
+상태: 미착수
+
+---
+
+## 4단계: AI Worker·내부 API
+
+상태: 미착수
+
+---
+
+## 5단계: GLB 검증·Artifact
+
+상태: 미착수
+
+---
+
+## 6단계: 결제·차량 자산·활성 차량
+
+상태: 미착수
+
+---
+
+## 7단계: 장애 대응·보안·전체 통합
+
+상태: 미착수

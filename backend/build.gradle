@@ -27,17 +27,37 @@ repositories {
     mavenCentral()
 }
 
+ext {
+    awsSdkVersion = '2.31.77'
+    testcontainersVersion = '2.0.5'
+}
+
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
-    implementation 'org.springframework.boot:spring-boot-h2console'
-    runtimeOnly 'com.h2database:h2'
-    runtimeOnly 'com.mysql:mysql-connector-j'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    // 세션 저장소도 Boot 4 에서는 starter 로 들어와야 자동 설정이 붙는다
+    implementation 'org.springframework.boot:spring-boot-starter-session-jdbc'
+    // 스키마는 Flyway SQL 로만 바꾼다 (docs/erd-api-design.md:991, docs/mvp.md:746)
+    // Boot 4 는 자동 설정이 모듈로 쪼개져 있어 starter 를 넣어야 Flyway 가 동작한다
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+    runtimeOnly 'org.flywaydb:flyway-database-postgresql'
+    runtimeOnly 'org.postgresql:postgresql'
+
+    // S3 호환 Object Storage (로컬은 MinIO)
+    implementation platform("software.amazon.awssdk:bom:${awsSdkVersion}")
+    implementation 'software.amazon.awssdk:s3'
+    implementation 'software.amazon.awssdk:s3-transfer-manager'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testImplementation 'org.springframework.security:spring-security-test'
+    // Boot 4 BOM 은 Testcontainers 버전을 관리하지 않아 직접 고정한다
+    testImplementation platform("org.testcontainers:testcontainers-bom:${testcontainersVersion}")
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

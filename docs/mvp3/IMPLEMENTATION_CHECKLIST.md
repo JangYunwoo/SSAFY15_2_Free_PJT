@@ -1,0 +1,516 @@
+# MVP 3 AI 자동차 구현 체크리스트
+
+- 기준일: 2026-10-19
+- 대상 설계: `docs/mvp.md` §7·§8·§13(MVP 3), `docs/erd-api-design.md` §12.1
+- 참고 구현: `C:\Users\jngbn\Downloads\3-design` (`tools/hunyuan-local/`)
+- 규칙: `docs/convention/GIT_CONVENTION.md`, `docs/convention/JIRA_CONVENTION.md`
+- 오류 기록: `docs/mvp3/ERROR_LOG.md`
+- 스모크 기록: `docs/mvp3/SMOKE_TEST.md`
+
+체크박스는 **실제 명령 실행 결과를 `SMOKE_TEST.md`에 남긴 뒤에만** `[x]`로 바꾼다.
+명령을 돌리지 않은 항목은 `[ ]`로 둔다.
+
+---
+
+## 0. 사전 조사 결과 (2026-10-19)
+
+### 0.1 저장소 상태
+
+| 항목 | 값 |
+|---|---|
+| 작업 브랜치 | `docs/mvp4-api-db-contract` (origin과 동일, `d301d15`) |
+| 통합 브랜치 | `develop` = `origin/develop` = `7c21550` |
+| 릴리스 브랜치 | `origin/main` = `a636bf9` (로컬 `main`은 `5e9068f`로 4커밋 뒤처짐) |
+| 미추적 파일 | 없음 (`git status --porcelain` 공백) |
+| 스테이지 변경 | 없음 |
+| 로컬 `.env` | 없음 (`.env.example`만 존재) |
+
+> 기존 사용자 변경사항·미추적 파일이 **없음**을 확인했다. 따라서 이번 작업으로 덮어쓸 사용자 작업물이 없다.
+> 그래도 `git reset --hard`, 강제 checkout, 파일 삭제는 사용하지 않는다.
+
+### 0.2 기준선 테스트 (구현 전)
+
+```
+cd backend && gradlew.bat test --console=plain
+```
+
+| 테스트 클래스 | tests | failures | errors |
+|---|---|---|---|
+| `IslandSocketTest` | 4 | 0 | 0 |
+| `SeoulIslandApiTest` | 7 | 0 | 0 |
+| `ShopApiTest` | 6 | 0 | 0 |
+| **합계** | **17** | **0** | **0** |
+
+`BUILD SUCCESSFUL in 40s`. 기준선은 전부 통과 상태다.
+
+### 0.3 설계 문서 ↔ 실제 코드 차이 (DELTA)
+
+| # | 항목 | 설계 문서 | 실제 코드 | 처리 |
+|---|---|---|---|---|
+| D-01 | DB | PostgreSQL + Flyway, `ddl-auto=validate` (`erd-api-design.md:991`) | H2 파일(local)·H2 메모리(test)·MySQL(prod), `ddl-auto=update`, Flyway 없음 | 1단계에서 전환 |
+| D-02 | 인증 | 세션 쿠키 + Spring Session JDBC, `accounts`/`auth_identities`/`players` (`erd-api-design.md:648`) | 인증 전무. `Player.nickname` 업서트만 존재 | 1단계에서 MVP3 선행 기반으로 구현 |
+| D-03 | 식별자 | `players.id` UUID (`erd-api-design.md:324`) | `player.id` BIGINT IDENTITY | 신규 `players` 테이블을 UUID로 만들고 레거시 `player`는 분리 유지 |
+| D-04 | 코인 | `players.coin_balance` + `coin_transactions` 원장 + `business_operations` | `Player.coins` 직접 증감, 원장 없음 | 1단계에서 원장·멱등성 테이블 추가 |
+| D-05 | 오류 형식 | `{code, message, requestId, details}` (`erd-api-design.md:673`) | `record ErrorResponse(int status, String message)` | `/api/v1`·`/internal/v1` 전용 advice를 추가하고 레거시 `/api`는 유지 |
+| D-06 | API 버전 | `/api/v1` | `/api`만 존재. `/api/v1` 컨트롤러 0개 | 신규 기능은 전부 `/api/v1` |
+| D-07 | 프론트 선행 | — | `frontend/src/api/authApi.js`·`questApi.js`가 이미 `/api/v1/auth`·`/api/v1/me/*` 호출 (백엔드 미구현) | 1단계에서 auth 계약을 맞춰 구현 |
+| D-08 | MVP3 DDL | 없음 — 논리 컬럼 목록만 존재 | — | Flyway `V1~V4`를 **단일 정본**으로 작성. 별도 `docs/db/mvp3-postgresql.sql`은 드리프트 때문에 만들지 않음 (`docs/db/README.md`) |
+| D-09 | MVP3 API 본문 | `/save`만 JSON 예시 존재. 나머지 12개는 산문 | — | `docs/api/mvp3-generation-api.md`를 신규 작성해 계약 고정 |
+| D-10 | GLB 기하 규약 | **문서 어디에도 Y-up·앞 +Z·바닥 y=0·미터 규정이 없음** (`*_m` 컬럼 접미사만 단서) | — | 지시서 기준(Y-up/+Z/ y=0/m)을 채택하고 `vehicle_templates.limit_config_json`에 수치를 고정 |
+| D-11 | `coin_transactions` 유일 조건 | `(business_operation_id, leg_type, player_id)` (`mvp.md:195`) vs `(business_operation_id, player_id, reason_type)` (`erd:394`) — 상충 | — | `leg_type` 포함 버전 채택 (MVP4 3-leg 결제 표현 가능) |
+| D-12 | `business_operations` 컬럼명 | `response_body_json` (`mvp.md:175`) vs `response_body` (`erd:346`) — 상충 | — | `response_body_json JSONB` 채택 (`*_json` 접미사 일관성) |
+| D-13 | 오류 코드 어휘 | `mvp.md`: `INVALID_REQUEST`/`AUTH_REQUIRED`/`NOT_OWNER`/`RESOURCE_NOT_FOUND` vs `docs/api/mvp4-marketplace-api.md`: `VALIDATION_FAILED`/`AUTHENTICATION_REQUIRED`/`FORBIDDEN`/`NOT_FOUND` — 상충 | — | `mvp.md` §13.2 어휘 채택 (MVP1~8 마스터 문서가 상위) |
+| D-14 | `uploaded_files` 상태 | MVP3: `PENDING/CLEAN/REJECTED` (`mvp.md:373`) vs MVP4: 8단계 수명주기 (`mvp4.md:206`) | — | MVP3는 3값 유지. MVP4에서 확장 |
+| D-15 | `asset_files` PK | `mvp.md:438`은 복합키만. `docs/db/mvp4-postgresql.sql:57`은 `asset_files(id)` FK 참조 | — | 대리키 `id UUID PK` + `UNIQUE(asset_id, file_role)` |
+| D-16 | `outbox_events.status` | 값 미정의 | — | `PENDING/PROCESSING/SENT/FAILED` 채택 |
+| D-17 | 재시도 카운터 | 시스템 자동 2회 vs 사용자 `/retry` 횟수 제한이 `attempt_count` 하나를 공유 | — | `attempt_count`(시스템)와 `user_retry_count`(사용자)를 분리 |
+| D-18 | 가격 | "자동차 저장 가격" 수치 미정 (`mvp.md:1059`) | — | `vehicle_templates.template_item_id` → `item_definitions.base_price`에서 조회. 기본 시드 500 |
+| D-19 | 프론트 차량 | `origin/feat/drive-car`의 `frontend/src/game/car.js`가 `DEFAULT_TEMPLATE`·`setTemplate`·`setBody` 훅 보유 | 현재 브랜치에는 없음 | 프론트는 수정하지 않음. 백엔드가 같은 필드명을 제공 |
+| D-20 | `generation_jobs` 오류 컬럼 | `error_code`만 존재 | — | 운영 추적을 위해 `error_message VARCHAR(500)` 추가 |
+| D-21 | requestId 전달 헤더 | 본문 필드만 규정, 헤더 이름 없음 | — | `X-Request-Id` 채택 (요청값은 길이·문자 검사 후 재사용, 아니면 새로 발급) |
+| D-22 | worker lease 오류 코드 | 목록에 없음 | — | `409 LEASE_INVALID` 신설 (worker·토큰 불일치 또는 만료) |
+| D-23 | CSRF | "상태 변경 요청: CSRF 방어 적용" (`erd-api-design.md:650`) | 이미 병합된 `frontend/src/api/v1.js`가 토큰을 보내지 않음 | **이번 범위에서 CSRF 토큰 검사를 끔.** 대신 세션 쿠키 `SameSite=Lax` + CORS 출처 명시 허용목록(`allowCredentials(true)`라 `*` 불가)으로 방어. 프론트에 토큰 전송을 넣을 수 있게 되면 다시 켠다 |
+| D-24 | 세션 저장 | `auth_sessions` 테이블(`mvp.md:166`) vs Spring Session JDBC(`erd-api-design.md:649`) — 상충 | — | Spring Session JDBC 채택 (물리 설계가 더 구체적). `spring_session`·`spring_session_attributes`를 `V1`에서 생성 |
+| D-25 | 로컬 Object Storage | MinIO (`erd-api-design.md` §14 구성도엔 미명시) | MinIO 이미지를 익명으로 받을 수 없음 | 로컬은 `adobe/s3mock`. 백엔드 코드는 동일, `STORAGE_ENDPOINT`만 다름 (`ERR-20261019-009`) |
+
+### 0.4 `3-design` 재사용 범위
+
+| 재사용 | 출처 | 비고 |
+|---|---|---|
+| `load_pipeline()` (Hunyuan3D-2mv + FlashVDM + low-VRAM 보정) | `tools/hunyuan-local/server.py:47-69` | 그대로 이식 |
+| `decode_views()` (4방향 입력, FRONT 필수, rembg 자동 누끼) | `server.py:72-87` | base64 → 다운로드 바이트로 변경 |
+| 추론 호출 kwargs | `server.py:140-148` | `output_type="trimesh"`, `[0]` 인덱싱 포함 |
+| VRAM 정리 | `server.py:149-151` | `_all_hooks` offload + `empty_cache()` |
+| 색 전사 전체 | `tools/hunyuan-local/photo_colors.py` (148줄) | 그대로 이식 |
+| 환경 변수 전처리 | `server.py:93-99` | `HF_HOME`/`HY3DGEN_MODELS`/`U2NET_HOME`/`NUMBA_DISABLE_JIT` |
+| 의존성 목록 | `tools/hunyuan-local/setup.ts:24-39, 63-82` | `requirements.txt`로 전환 (+ `scipy`·`pillow` 명시) |
+| GLB magic 검사 | `src/web/hunyuan.ts:324-329` | 백엔드 검증기로 이식 |
+| 입력 한도 | `src/web/hunyuan.ts:168-201` | 12MB/장, 1,600만 픽셀 |
+
+| 재사용 안 함 | 출처 | 이유 |
+|---|---|---|
+| `BaseHTTPRequestHandler`/`HTTPServer` | `server.py:30,111-187` | Worker가 백엔드에서 당겨오는 구조로 대체 |
+| in-memory job Map·`active` 플래그·`/api/hunyuan/*` | `src/web/hunyuan.ts:202-351` | 작업 상태는 PostgreSQL이 소유 |
+| HF Space·Gradio 폴백 | `src/generate/hunyuan.ts`, `gradio.ts` | "외부 AI 서비스로 자동 전환하지 않는다"(`mvp.md:456`) |
+| 웹 서버·뷰어·공유 터널 | `src/web/server.ts`, `cad/`, `tools/share.ps1` | 범위 밖 |
+| `proportionScale()` | `src/reconstruct/finish.ts:24-40` | 6-view 실루엣 분석 파이프라인이 MVP3에 없음 |
+
+**신규 구현 필요(참고 프로젝트에 없음):** Y-up 보정, 앞 +Z 정렬, 바닥 y=0 이동, 미터 스케일. `3-design`에는 bbox 중심 정렬과 상대 비율 보정만 있다.
+
+### 0.5 선행 조건·권한 제약
+
+| # | 제약 | 상태 |
+|---|---|---|
+| C-01 | MVP2 백엔드 기반(PostgreSQL·Flyway·인증·코인 원장)이 **어느 브랜치에도 없음** (`origin/main`·`origin/feat/drive-car` 모두 프론트 전용) | 1단계 범위에 포함 — `ERR-20261019-001` |
+| C-02 | `.gitlab-ci.yml` 없음 → CI 파이프라인이 존재하지 않음 | 1단계에서 추가 — `ERR-20261019-002` |
+| C-03 | `glab`/`gh` CLI 없음, GitLab 토큰 없음 → **MR 병합 자동 수행 불가** | push option으로 MR 생성, 병합은 사용자 조치 — `ERR-20261019-003` |
+| C-04 | Hunyuan3D-2mv 가중치 미설치 (`D:\hf-cache\hub`에 해당 repo 없음), Hunyuan3D-2 체크아웃 없음 | 실제 생성은 환경 제약으로 기록 — `ERR-20261019-004` |
+| C-05 | GPU는 존재 (RTX 4060 8GB) → `--low-vram` 경로 필요 | 4단계에서 반영 |
+
+---
+
+## 1단계: DB·스토리지 기반
+
+### 시작 전 점검
+- [x] `git status` / 브랜치 / remote / 최신 커밋 확인 (§0.1)
+- [x] 기존 변경사항·미추적 파일 기록 (없음)
+- [x] `docs/convention/GIT_CONVENTION.md` 확인
+- [x] `git fetch --all --prune` 수행
+- [x] 현재 DB가 H2/MySQL 데모 구조인지 확인 (H2 file/mem + MySQL prod, `ddl-auto=update`)
+- [x] PostgreSQL/Flyway 도입 상태 확인 (compose.yml만 PostgreSQL, 백엔드 미연결, Flyway 없음)
+- [x] 기존 `Player` 코인 구조 확인 (`Player.coins long` + `earn`/`spend`, 원장 없음)
+- [x] `docs/db` 기존 SQL 보존 확인 (`mvp4-postgresql.sql` 유지, 수정 금지)
+- [x] API/ERD 문서와 실제 테이블 차이 기록 (§0.3)
+- [x] 예상 가능 오류·선행 조건 기록 (§0.5)
+- [x] 기존 테스트 실행 후 시작 시점 상태 기록 (§0.2, 17/17 통과)
+- [x] 문제점을 `ERROR_LOG.md`에 선기록
+
+#### 이 단계에서 예상되는 오류
+| 위험 | 선행 조건 | 대응 |
+|---|---|---|
+| `ddl-auto=validate` 전환 시 레거시 엔티티(`player`,`player_item`,`game_record`) 검증 실패 | 레거시 테이블도 Flyway로 생성 | V1 마이그레이션에 레거시 테이블 포함 |
+| `@Lob String`이 PostgreSQL에서 `oid`로 매핑되어 읽기 실패 | — | `@JdbcTypeCode(SqlTypes.LONGVARCHAR)` 또는 `text` 컬럼 |
+| H2 기준 기존 17개 테스트가 PostgreSQL에서 깨짐 | Testcontainers 기동 | 전 테스트를 PostgreSQL로 이관 후 재실행 |
+| `docker compose up` 실패 (`DB_PASSWORD` 미설정) | `.env` 생성 | `.env`는 커밋하지 않음 |
+| 신규 의존성 다운로드 실패 (오프라인) | 네트워크 | 실패 시 `ERROR_LOG.md` 기록 |
+
+### 구현 항목
+- [x] `build.gradle`: PostgreSQL 드라이버·Flyway·Spring Security·Spring Session JDBC·S3 클라이언트·Testcontainers 추가
+- [x] `application.yml`: PostgreSQL 기본 프로파일, `ddl-auto: validate`, Flyway 설정, 스토리지·생성·Worker 설정(전부 환경 변수)
+- [x] `compose.yml`: S3 호환 Object Storage + 버킷 초기화 서비스 추가 (MinIO → S3Mock, `ERR-20261019-009`)
+- [x] `.env.example`: 신규 환경 변수 추가 (자리표시자만, 실제 비밀값 없음)
+- [x] Flyway `V1__foundation.sql`: `content_versions`, `worlds`, `accounts`, `auth_identities`, `players`, `item_definitions`, `business_operations`, `coin_transactions`, `owned_assets`, `asset_transfers`, `outbox_events`, `spring_session*`
+- [x] Flyway `V2__mvp3_generation.sql`: `uploaded_files`, `vehicle_templates`, `asset_style_profiles`, `generation_jobs`, `generation_job_inputs`, `generation_artifacts`, `generated_assets`, `asset_files`, `vehicle_instances`, `player_vehicle_selections`
+- [x] Flyway `V3__legacy_demo.sql`: `player`, `player_item`, `game_record`
+- [x] Flyway `V4__seed_mvp3.sql`: 기본 `content_versions`·`worlds`·`item_definitions`·`vehicle_templates`·`asset_style_profiles`
+- [x] UUID PK, 상태 CHECK, UNIQUE, FK, 인덱스, partial unique index 구현
+- [x] JPA 엔티티·리포지터리 작성 (`ddl-auto=validate` 통과)
+- [x] S3 호환 Object Storage 추상화(`ObjectStorage`) + `S3ObjectStorage` 구현
+- [x] MVP3 선행 기반: 세션 인증(`/api/v1/auth/signup|login|logout`, `/api/v1/me`)과 공통 오류 형식(`code`/`message`/`requestId`/`details`) — `ERR-20261019-001`
+- [x] `.gitlab-ci.yml` · `.gitlab/merge_request_templates/Default.md` — `ERR-20261019-002`
+- [x] 스키마 정본 문서화 → `docs/db/README.md`
+
+> **문서화 방식 변경(D-08 수정):** 원래 `docs/db/mvp3-postgresql.sql`을 따로 쓰려 했으나, 실제 적용되는 Flyway 마이그레이션과 내용이 둘로 갈라져 서로 어긋난다.
+> MVP3는 MVP4 초안과 달리 **적용 가능한 SQL이 이미 저장소 안에** 있으므로 `backend/src/main/resources/db/migration/`을 단일 정본으로 두고,
+> 설계 의도와 문서와 다른 결정은 각 마이그레이션 상단 주석 + 이 문서 §0.3에 적었다. 근거는 `docs/db/README.md`.
+
+### 자동 테스트
+- [x] Flyway 마이그레이션이 빈 DB에 적용됨 (Testcontainers) — `마이그레이션이_모두_적용된다`
+- [x] 재기동 시 마이그레이션 재실행 오류 없음 — `재기동시_재실행되지_않는다`
+- [x] `ddl-auto=validate` 통과 (스키마 ↔ 엔티티 일치) — 컨텍스트 기동 자체가 검증
+- [x] MVP3 테이블 15종 존재 — `필요한_테이블이_모두_있다`
+- [x] 기본 차량 템플릿 조회 가능 — `기본_차량_템플릿을_읽는다`
+- [x] `players.coin_balance < 0` CHECK 위반 차단
+- [x] `vehicle_templates (code, version)` UNIQUE 위반 차단
+- [x] `generation_jobs.status` CHECK 위반 차단
+- [x] 사용자당 실행 중 작업 1개 partial unique index 차단
+- [x] `generation_job_inputs (job, view_role)` · `(job, file)` UNIQUE 위반 차단
+- [x] 미검증 파일의 `CLEAN` 승격 차단
+- [x] 미측정 artifact 의 `PASSED` 차단
+- [x] 같은 작업 결과 중복 구매 차단
+- [x] 월드별 활성 차량 중복 차단
+- [x] 멱등성 키 중복 차단
+- [x] 반쪽짜리 lease 차단
+- [x] 인증 흐름 회귀 테스트 (`AuthFlowTest`, 실서버) — `ERR-20261019-006` 재발 방지
+- [x] 기존 17개 테스트가 PostgreSQL에서 통과
+
+### 스모크 테스트
+- [x] PostgreSQL 기동 (`docker compose up -d`)
+- [x] Object Storage 기동 + 버킷 생성 확인
+- [x] 애플리케이션 기동 성공
+- [x] 빈 DB에서 Flyway 적용 성공 (`Successfully applied 4 migrations`)
+- [x] 재기동 시 오류 없음 (`Migrating` 로그 없음, history 4건 유지)
+- [x] 기본 차량 템플릿 조회 가능 (가격 500, 폴리곤 상한 80000, 앞 `+Z`)
+- [x] DB 제약조건 위반이 실제로 차단됨
+- [x] 인증 흐름 `signup → login → me → logout` 및 음수 경로 4종
+- [x] 레거시 `/api` 동작·오류 형식 유지
+- [x] `ObjectStorage` presigned PUT/GET·HEAD·read·delete 왕복 (일회성 probe, 실행 후 삭제)
+
+### 문서화
+- [x] 스키마 정본 안내 (`docs/db/README.md`)
+- [x] 환경 변수 목록 (`.env.example`, `README.md` "환경 변수" 절)
+- [x] `README.md` 로컬 실행·구조·배포 절 갱신
+- [x] `SMOKE_TEST.md` 1단계 결과
+- [x] `ERROR_LOG.md` 1단계 오류 8건
+
+### PR/CI/병합
+- [x] 1단계 체크리스트 전부 `[x]`
+- [x] 빌드 성공 (`gradlew.bat compileJava compileTestJava`)
+- [x] 단위·통합·스모크 테스트 성공 (39/39)
+- [x] OPEN 상태 P0/P1 없음 (ERR-003 은 권한 제약, 코드 결함 아님)
+- [x] 비밀정보·생성 파일 미포함 확인 (`.env` 는 `.gitignore:5` 로 제외, `git check-ignore` 확인)
+- [x] 기존 사용자 변경사항 침범 없음 (시작 시점 미추적 파일 0개)
+- [x] 커밋 (`GIT_CONVENTION.md` 형식)
+- [x] `origin`에 push
+- [x] `develop` 대상 MR 생성 (push option)
+- [ ] CI 결과 확인 — **Runner 환경 확인 필요** (`ERR-20261019-003`)
+- [ ] 병합 및 `develop` 최신화 — **권한 없음, 사용자 조치 필요** (`ERR-20261019-003`)
+
+### 완료 증거
+- 브랜치: `feat/mvp3-db-storage-foundation`
+- 테스트: `gradlew.bat test` → `BUILD SUCCESSFUL`, 39 tests / 0 failures / 0 errors
+  (`AuthFlowTest` 6, `IslandSocketTest` 4, `MigrationAndConstraintTest` 16, `SeoulIslandApiTest` 7, `ShopApiTest` 6)
+- 스모크: `docs/mvp3/SMOKE_TEST.md` §1
+- 오류: `docs/mvp3/ERROR_LOG.md` ERR-001·002·005~010 (전부 RESOLVED), ERR-003 OPEN(권한), ERR-004 DEFERRED(4단계)
+- 커밋: `7292dd5` (브랜치 `feat/mvp3-db-storage-foundation`, origin push 완료)
+- MR: https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/40 (대상 `develop`, **열림 — 리뷰·병합은 사용자 조치 필요**)
+
+---
+
+## 2단계: 이미지 업로드
+
+### 시작 전 점검
+- [ ] `git status` / 브랜치 / remote / 최신 커밋 확인
+- [ ] 기존 변경사항·미추적 파일 보존 확인
+- [ ] `git fetch` 후 `develop` 최신화
+- [ ] 1단계 산출물(스토리지 추상화, `uploaded_files`) 확인
+- [ ] 기존 테스트 실행 및 상태 기록
+- [ ] 예상 오류·선행 조건 기록
+
+### 구현 항목
+- [ ] `POST /api/v1/uploads/presign`
+- [ ] `POST /api/v1/uploads/{fileId}/finalize`
+- [ ] PNG·JPEG·WebP만 허용
+- [ ] 장당 최대 12MB
+- [ ] 최대 1,600만 픽셀
+- [ ] 사용자별 storage key 발급 (입력 경로·결과 경로 분리)
+- [ ] 업로드 목적(`purpose`)·소유자 기록
+- [ ] finalize 시 실제 object의 크기·MIME·checksum·해상도 확인
+- [ ] `CLEAN` / `REJECTED` 상태 저장
+- [ ] `expires_at` 기록 (7일)
+- [ ] 다른 사용자 파일 접근 차단 (404)
+
+### 자동 테스트
+- [ ] presign 성공
+- [ ] finalize 성공 → `CLEAN`
+- [ ] 잘못된 MIME 거부
+- [ ] 크기 불일치 거부
+- [ ] checksum 불일치 거부
+- [ ] 1,600만 픽셀 초과 거부
+- [ ] 다른 사용자 finalize 거부
+- [ ] 중복 finalize 안전 처리
+
+### 스모크 테스트
+- [ ] presign 발급
+- [ ] 테스트 이미지 업로드
+- [ ] finalize 성공
+- [ ] 음수 경로 8종 확인
+
+### 문서화 / PR/CI/병합 / 완료 증거
+- [ ] `docs/api/mvp3-generation-api.md` 업로드 절
+- [ ] `SMOKE_TEST.md` 2단계 결과
+- [ ] 커밋·push·MR·CI·병합
+
+---
+
+## 3단계: 생성 작업 사용자 API
+
+### 시작 전 점검
+- [ ] `git status` / 브랜치 / remote / 최신 커밋 확인
+- [ ] `develop` 최신화 및 2단계 병합분 반영
+- [ ] 기존 테스트 실행 및 상태 기록
+- [ ] 예상 오류·선행 조건 기록
+
+### 구현 항목
+- [ ] `POST /api/v1/generation-jobs` → `202 Accepted`
+- [ ] `GET /api/v1/generation-jobs/{jobId}`
+- [ ] `POST /api/v1/generation-jobs/{jobId}/retry`
+- [ ] `POST /api/v1/generation-jobs/{jobId}/cancel` → `204 No Content`
+- [ ] 입력 형식 `inputs: [{fileId, viewRole}]`
+- [ ] FRONT 정확히 1개 필수
+- [ ] 방향 중복 금지
+- [ ] 모든 파일 소유자 동일
+- [ ] `CLEAN` 파일만 허용
+- [ ] 사용자당 실행 중 작업 1개 제한 (partial unique index)
+- [ ] 생성 횟수 제한
+- [ ] 상태 전이 검증
+- [ ] 취소·재시도 조건
+- [ ] 모델 버전·가격·소유자는 서버가 결정 (클라이언트 입력 거부)
+- [ ] `outbox_events` 발행
+
+### 자동 테스트
+- [ ] FRONT 1장으로 작업 생성
+- [ ] 4방향 작업 생성
+- [ ] FRONT 누락 거부 (`INVALID_VIEW_SET`)
+- [ ] 중복 방향 거부
+- [ ] 다른 사용자 파일 거부
+- [ ] `CLEAN` 아닌 파일 거부
+- [ ] 동시 작업 제한 초과 거부 (`GENERATION_LIMIT_EXCEEDED`)
+- [ ] 작업 조회 (타인 작업은 404)
+- [ ] QUEUED 취소
+- [ ] 허용되지 않은 재시도 거부 (`JOB_NOT_RETRYABLE`)
+
+### 스모크 테스트 / 문서화 / PR/CI/병합 / 완료 증거
+- [ ] 위 10개 시나리오 실제 호출
+- [ ] `SMOKE_TEST.md` 3단계 결과
+- [ ] 커밋·push·MR·CI·병합
+
+---
+
+## 4단계: AI Worker·내부 API
+
+### 시작 전 점검
+- [ ] `git status` / 브랜치 / remote / 최신 커밋 확인
+- [ ] `develop` 최신화 및 3단계 병합분 반영
+- [ ] GPU·모델 가중치 가용성 확인 후 기록
+- [ ] 기존 테스트 실행 및 상태 기록
+
+### 구현 항목 (백엔드)
+- [ ] `POST /internal/v1/generation-jobs/claim`
+- [ ] `POST /internal/v1/generation-jobs/{jobId}/heartbeat`
+- [ ] `POST /internal/v1/generation-jobs/{jobId}/complete`
+- [ ] `POST /internal/v1/generation-jobs/{jobId}/fail`
+- [ ] 사용자 인증과 분리된 Worker service identity
+- [ ] 회전 가능한 Worker credential (복수 키 동시 허용)
+- [ ] lease token 발급 + hash 저장 (평문 미저장)
+- [ ] worker ID·lease token 일치 확인
+- [ ] lease 만료 처리
+- [ ] `FOR UPDATE SKIP LOCKED` 중복 claim 방지
+- [ ] heartbeat 응답에 취소 요청 전달
+- [ ] outbox 발행 구조
+- [ ] Worker credential 로그 마스킹
+
+### 구현 항목 (AI Worker)
+- [ ] `ai-worker/` 독립 Python 패키지
+- [ ] 백엔드 claim 폴링 루프
+- [ ] 입력 이미지 다운로드 (signed URL)
+- [ ] Hunyuan3D-2mv 실행 (`3-design` 이식)
+- [ ] 색 전사 (`photo_colors.py` 이식)
+- [ ] Y-up / 앞 +Z / 바닥 y=0 / 미터 정규화 (**신규**)
+- [ ] 썸네일 렌더
+- [ ] 진행 상태·heartbeat 전달
+- [ ] GLB·썸네일 업로드
+- [ ] 성공·실패 보고
+- [ ] 시스템 오류만 최대 2회 재시도
+- [ ] 사용자 취소 감지
+- [ ] fake provider (GPU 없이 계약 테스트용)
+- [ ] `requirements.txt`
+
+### 자동 테스트
+- [ ] 가짜 Worker로 claim/heartbeat/complete
+- [ ] 잘못된 토큰 거부
+- [ ] lease 만료 후 재할당
+- [ ] 같은 작업 중복 claim 차단 (동시 요청)
+- [ ] Worker 실패 상태 저장
+- [ ] 취소 요청 전달
+- [ ] 정규화 함수 단위 테스트 (Y-up/+Z/y=0/미터)
+
+### 스모크 테스트
+- [ ] 로컬 GPU `/health` 확인
+- [ ] 실제 이미지 1장으로 GLB 생성 (가능한 환경일 때만)
+- [ ] 불가능하면 사유를 **환경 제약**으로 기록하고 성공으로 표시하지 않음
+
+### 문서화 / PR/CI/병합 / 완료 증거
+- [ ] `ai-worker/README.md` 실행 방법
+- [ ] `SMOKE_TEST.md` 4단계 결과
+- [ ] 커밋·push·MR·CI·병합
+
+---
+
+## 5단계: GLB 검증·Artifact
+
+### 시작 전 점검
+- [ ] `git status` / 브랜치 / remote / 최신 커밋 확인
+- [ ] `develop` 최신화 및 4단계 병합분 반영
+- [ ] 기존 테스트 실행 및 상태 기록
+
+### 구현 항목
+- [ ] GLB magic/header 검사
+- [ ] 파싱 가능 여부 검사
+- [ ] 외부 URI·script 거부
+- [ ] NaN/Infinity 검사
+- [ ] 파일 크기 상한
+- [ ] 폴리곤 80,000 상한
+- [ ] 텍스처·노드·재질 개수 제한
+- [ ] Y-up 확인
+- [ ] 앞 +Z 확인
+- [ ] 바닥 y=0 확인
+- [ ] 차량 최대·최소 크기 확인
+- [ ] 차량 템플릿 연결 가능 여부
+- [ ] `validation_report_json` 기록
+- [ ] `PASSED`만 미리보기 가능
+- [ ] 미리보기용 짧은 signed URL
+- [ ] artifact `expires_at` 기록
+
+### 자동 테스트
+- [ ] 정상 GLB 통과
+- [ ] 깨진 GLB 거부
+- [ ] NaN 포함 GLB 거부
+- [ ] 과도한 폴리곤 거부
+- [ ] 과도한 크기 거부
+- [ ] 외부 URI 포함 파일 거부
+- [ ] 축·바닥 위반 거부
+- [ ] 차량 크기 범위 위반 거부
+- [ ] `FAILED` artifact 저장 차단
+
+### 스모크 테스트 / 문서화 / PR/CI/병합 / 완료 증거
+- [ ] signed URL 만료 확인
+- [ ] `SMOKE_TEST.md` 5단계 결과
+- [ ] 커밋·push·MR·CI·병합
+
+---
+
+## 6단계: 결제·차량 자산·활성 차량
+
+### 시작 전 점검
+- [ ] `git status` / 브랜치 / remote / 최신 커밋 확인
+- [ ] `develop` 최신화 및 5단계 병합분 반영
+- [ ] 기존 테스트 실행 및 상태 기록
+
+### 구현 항목
+- [ ] `POST /api/v1/generation-jobs/{jobId}/save` → `201 Created`
+- [ ] `GET /api/v1/me/assets?type=VEHICLE`
+- [ ] `PUT /api/v1/me/worlds/{worldId}/active-vehicle`
+- [ ] `Idempotency-Key` 필수
+- [ ] 작업 상태 `SUCCEEDED` 확인
+- [ ] artifact `PASSED` 확인
+- [ ] 요청자·소유자 일치
+- [ ] 미구매 확인
+- [ ] 가격은 서버 차량 템플릿에서 조회 (클라이언트 가격 미수용)
+- [ ] 충분한 코인 확인
+- [ ] 잠금 순서: 작업 → artifact → 지갑
+- [ ] 단일 트랜잭션: 코인 차감 / coin transaction / business operation / owned asset / generated asset / vehicle instance / asset files / asset transfer / 영구 파일 승격
+- [ ] 같은 작업 결과 1회 구매 (UNIQUE)
+- [ ] 같은 키 재요청은 기존 응답 반환
+- [ ] 같은 키 다른 본문은 409
+- [ ] 활성 차량: 소유·VEHICLE·ACTIVE·월드 사용 가능·월드별 1대
+
+### 자동 테스트
+- [ ] 정상 저장
+- [ ] 코인 부족 (`INSUFFICIENT_COIN`)
+- [ ] FAILED/PENDING artifact 저장 거부 (`ARTIFACT_NOT_READY`)
+- [ ] 중복 저장 방지 (`ALREADY_PURCHASED`)
+- [ ] 같은 Idempotency-Key 응답 재사용
+- [ ] 같은 키 다른 본문 → 409 (`IDEMPOTENCY_KEY_REUSED`)
+- [ ] 동시 저장 요청에서 한 번만 차감
+- [ ] 내 차량 목록 조회
+- [ ] 다른 사용자 차량 선택 거부
+- [ ] 활성 차량 선택·변경
+
+### 스모크 테스트 / 문서화 / PR/CI/병합 / 완료 증거
+- [ ] 위 10개 시나리오 실제 호출
+- [ ] `SMOKE_TEST.md` 6단계 결과
+- [ ] 커밋·push·MR·CI·병합
+
+---
+
+## 7단계: 장애 대응·보안·전체 통합
+
+### 시작 전 점검
+- [ ] `git status` / 브랜치 / remote / 최신 커밋 확인
+- [ ] `develop` 최신화 및 6단계 병합분 반영
+- [ ] 기존 테스트 실행 및 상태 기록
+
+### 구현 항목
+- [ ] 작업 TIMEOUT 처리
+- [ ] heartbeat 만료 복구 (스케줄러)
+- [ ] 미구매 원본·artifact 7일 후 정리
+- [ ] 구매한 GLB는 삭제 대상 제외
+- [ ] rate limiting
+- [ ] 사용자별 동시 생성 제한
+- [ ] Worker credential 로그 마스킹
+- [ ] storage key 외부 노출 방지
+- [ ] 타인 작업·파일·자산 404
+- [ ] API 공통 오류 형식 통일 (`code`/`message`/`requestId`/`details`)
+- [ ] requestId 기록
+- [ ] 모델·버전·설정·입력 계보 저장 (`generation_metadata_json`)
+- [ ] 운영 메트릭·구조화 로그
+- [ ] 실패 작업 재처리·관리자 확인 절차 문서화
+
+### 전체 스모크 시나리오 (20단계)
+- [ ] 1 사용자 생성/로그인
+- [ ] 2 FRONT 이미지 presign
+- [ ] 3 Object Storage 업로드
+- [ ] 4 finalize
+- [ ] 5 generation job 생성
+- [ ] 6 Worker claim
+- [ ] 7 AI 생성 (실제 또는 검증된 fake)
+- [ ] 8 heartbeat
+- [ ] 9 GLB 업로드
+- [ ] 10 complete
+- [ ] 11 artifact 검증 PASSED
+- [ ] 12 사용자 상태 조회
+- [ ] 13 미리보기 URL 발급
+- [ ] 14 Idempotency-Key 저장
+- [ ] 15 코인 1회 차감 확인
+- [ ] 16 차량 자산 생성 확인
+- [ ] 17 내 차량 목록 조회
+- [ ] 18 활성 차량 선택
+- [ ] 19 재요청 시 중복 차감 없음
+- [ ] 20 만료 정리에서 구매 차량 유지
+
+### 추가 장애 시나리오
+- [ ] 생성 중 Worker 종료
+- [ ] heartbeat 만료
+- [ ] 잘못된 GLB
+- [ ] Object Storage 장애
+- [ ] DB 트랜잭션 중간 실패
+- [ ] 동시 저장
+- [ ] 사용자 취소
+- [ ] 권한 없는 접근
+- [ ] 서버 재시작 후 작업 상태 복구
+
+### 문서화 / PR/CI/병합 / 완료 증거
+- [ ] 운영 문서(재처리·관리자 확인)
+- [ ] `SMOKE_TEST.md` 7단계 결과
+- [ ] 커밋·push·MR·CI·병합
