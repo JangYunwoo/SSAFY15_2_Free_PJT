@@ -2,6 +2,7 @@
 
 - 상태: 설계 완료
 - 관련 문서: `docs/mvp설계방법.md`, `docs/mvp.md`, `docs/erd-api-design.md`
+- 계약 문서: `docs/api/mvp4-marketplace-api.md` (API 상세), `docs/db/mvp4-postgresql.sql` (물리 스키마)
 - 범위: 자동차·가구·캐릭터 액세서리 디자인의 공개, 영구 개인 사용권 판매, 구매, 정산, 적용, 검수
 
 ## 1. 배경
@@ -171,7 +172,7 @@ POST   /api/v1/reports
 
 ### API 단계 확정 상태
 
-현재는 API 경로와 핵심 보안·중복 결제 규칙을 확정했다. 각 API의 최종 요청·응답 필드, 상태 코드 표, 상세 오류 코드와 OpenAPI 문서는 구현 직전에 확정한다.
+API 경로와 핵심 보안·중복 결제 규칙에 더해 요청·응답 필드, 상태 코드 표, 오류 코드를 `docs/api/mvp4-marketplace-api.md`에 확정했다. 물리 테이블·제약·트리거는 `docs/db/mvp4-postgresql.sql`에 있다. 가격 범위, 수수료율, 파일 제한 수치는 기준선 측정 후 설정값으로 확정한다.
 
 ## 7. 6단계: AI·OSS 생성 과정
 
