@@ -111,8 +111,18 @@ erDiagram
     OWNED_ASSET ||--o| PROPERTY_INSTANCE : details
     OWNED_ASSET ||--o| GENERATED_ASSET : details
 
-    UPLOADED_FILE ||--o{ GENERATION_JOB : inputs
-    GENERATION_JOB ||--o| GENERATED_ASSET : produces
+    GENERATION_JOB ||--o{ GENERATION_JOB_INPUT : receives
+    UPLOADED_FILE ||--o{ GENERATION_JOB_INPUT : supplies
+    UPLOADED_FILE ||--o{ GENERATION_ARTIFACT : stores
+    GENERATION_JOB ||--o| GENERATION_ARTIFACT : previews
+    GENERATION_ARTIFACT ||--o| GENERATED_ASSET : purchased_as
+    VEHICLE_TEMPLATE ||--o{ GENERATION_JOB : constrains
+    ITEM_DEFINITION ||--o{ VEHICLE_TEMPLATE : prices
+    ASSET_STYLE_PROFILE ||--o{ GENERATION_JOB : styles
+    VEHICLE_TEMPLATE ||--o{ VEHICLE_INSTANCE : drives
+    PLAYER ||--o{ PLAYER_VEHICLE_SELECTION : selects
+    WORLD ||--o{ PLAYER_VEHICLE_SELECTION : scopes
+    OWNED_ASSET ||--o{ PLAYER_VEHICLE_SELECTION : active_vehicle
 
     GAME_DEFINITION ||--o{ GAME_SESSION : starts
     ROOM ||--o{ ROOM_MEMBER : contains
@@ -747,28 +757,40 @@ inventory_stack.quantity 변경
 
 추가 테이블:
 
-- `uploaded_files`
-- `generation_jobs`
-- `owned_assets`
-- `generated_assets`
-- `asset_files`
-- `vehicle_instances`
-- `coin_holds`
+- `uploaded_files`: 원본·worker 결과 파일 메타데이터와 7일 만료
+- `generation_jobs`: 모델·템플릿·스타일 버전, 세부 상태, worker lease·재시도
+- `generation_job_inputs`: FRONT 필수, BACK·LEFT·RIGHT 선택 입력
+- `generation_artifacts`: 결제 전 임시 GLB·썸네일과 자동 검사 결과
+- `vehicle_templates`: 바퀴·좌석·충돌·공통 주행 성능
+- `asset_style_profiles`: 서울섬 셰이더·재질·팔레트 버전
+- `owned_assets`, `generated_assets`, `asset_files`: 결제 후 영구 자산과 파일
+- `vehicle_instances`: 생성 외형과 공통 차량 템플릿 연결
+- `player_vehicle_selections`: 월드별 현재 자동차
 
-API:
+`coin_holds`는 MVP 3 자동차 생성에 사용하지 않는다. 미리보기까지 무료이고 저장 성공 시 서버 가격으로 즉시 결제한다.
+
+사용자 API:
 
 - `POST /api/v1/uploads/presign`
 - `POST /api/v1/uploads/{fileId}/finalize`
 - `POST /api/v1/generation-jobs`
 - `GET /api/v1/generation-jobs/{jobId}`
-- `GET /api/v1/me/assets`
-- `POST /api/v1/me/vehicles/{assetId}/select`
+- `POST /api/v1/generation-jobs/{jobId}/retry`
+- `POST /api/v1/generation-jobs/{jobId}/cancel`
+- `POST /api/v1/generation-jobs/{jobId}/save`
+- `GET /api/v1/me/assets?type=VEHICLE`
+- `PUT /api/v1/me/worlds/{worldId}/active-vehicle`
+
+worker API:
+
 - `POST /internal/v1/generation-jobs/claim`
 - `POST /internal/v1/generation-jobs/{jobId}/heartbeat`
 - `POST /internal/v1/generation-jobs/{jobId}/complete`
 - `POST /internal/v1/generation-jobs/{jobId}/fail`
 
-AI 생성은 오래 걸리므로 결제 코인을 즉시 차감하지 않는다. 시작 시 `HELD`, 성공 시 `CAPTURED`, 실패·시간 초과 시 `RELEASED`로 처리한다.
+생성 요청은 `inputs: [{fileId, viewRole}]`을 받으며 FRONT 1장을 필수로 한다. 저장 요청에는 `Idempotency-Key`가 필요하다. 서버는 SUCCEEDED·자동 검사 통과·미구매 상태를 확인한 뒤 코인 차감, 원장, 소유 자산, 차량 상세와 소유권 기록을 하나의 트랜잭션으로 만든다. 같은 작업 결과는 한 번만 구매된다.
+
+생성 GLB는 외형으로만 사용한다. 바퀴·좌석·충돌·속도·가속·조향은 버전이 고정된 `vehicle_templates`가 제공한다. 임시 원본과 artifact는 7일 후 삭제하고 구매한 GLB만 영구 자산으로 승격한다.
 
 ### 12.2 MVP 4 게임·멀티플레이
 
