@@ -7,10 +7,22 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Query;
 
 /** 생성 작업 저장소 */
 public interface GenerationJobRepository extends JpaRepository<GenerationJob, UUID> {
+
+    /**
+     * 저장(결제) 트랜잭션의 첫 잠금. 잠금 순서는 작업 -> artifact -> 지갑이다
+     * (docs/mvp.md:865). 순서를 지켜야 서로 다른 요청이 교착하지 않는다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select j from GenerationJob j where j.id = :id")
+    Optional<GenerationJob> findByIdForUpdate(@Param("id") UUID id);
 
     /** 본인 작업만 집는다 */
     Optional<GenerationJob> findByIdAndRequesterPlayerId(UUID id, UUID requesterPlayerId);

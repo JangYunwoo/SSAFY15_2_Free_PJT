@@ -591,7 +591,53 @@ cd backend && gradlew.bat clean test     -> BUILD SUCCESSFUL, 132 tests / 0 fail
 
 ## 6단계: 결제·차량 자산·활성 차량
 
-상태: 미착수
+상태: **구현·검증 완료 / 병합 대기**
+브랜치: `feat/mvp3-save-payment`
+
+### 6-1. 자동 테스트
+
+```
+cd backend && gradlew.bat clean test     -> BUILD SUCCESSFUL, 151 tests / 0 failures
+```
+
+`SaveApiTest` 19건 추가. 동시성 2건은 실제로 4개 스레드가 같은 서버를 동시에 때린다.
+
+### 6-2. 실제 서버 스모크 (27/27 PASS)
+
+| 시나리오 | 기대 | 실제 |
+|---|---|---|
+| 정상 저장 | 201 | 201 |
+| 코인 1회 차감 (1000 → 500) | 500 | 500 |
+| 가격은 서버값 | 500 | 500 |
+| 자산 ACTIVE | 1건 | 1건 |
+| 차량 상세 생성 | 1건 | 1건 |
+| 자산 파일 (GLB·썸네일) | 2건 | 2건 |
+| 소유권 이력 CREATE | 1건 | 1건 |
+| 코인 원장 | 1줄 | 1줄 |
+| 구매 파일 영구보관 (`expires_at IS NULL`) | 만료 대상 0건 | 0건 |
+| 같은 키 재요청 → 동일 응답 | 동일 | 동일 |
+| 재요청해도 차감 1회 | 500 | 500 |
+| 같은 키 다른 작업 | 409 `IDEMPOTENCY_KEY_REUSED` | 동일 |
+| 다른 키로 같은 작업 | 409 `ALREADY_PURCHASED` | 동일 |
+| 코인 부족 | 422 `INSUFFICIENT_COIN` | 동일 |
+| 실패 시 차감 없음 | 100 | 100 |
+| 검사 실패 결과 저장 | 422 `ARTIFACT_NOT_READY` | 동일 |
+| 타인 작업 저장 | 404 `RESOURCE_NOT_FOUND` | 동일 |
+| 멱등성 키 누락 | 400 `INVALID_REQUEST` | 동일 |
+| **다른 키 4스레드 동시 저장** | 성공 1회 | `[201, 409, 409, 409]` |
+| **동시 저장 차감** | 1회 (2000 → 1500) | 1500 |
+| 내 차 목록 | 200, 1대 | 동일 |
+| GLB signed URL | 발급됨 | 발급됨 |
+| 저장 키 미노출 | 없음 | 없음 |
+| 활성 차량 선택 | 200 | 200 |
+| 타인 차량 선택 | 404 | 404 |
+| 월드당 1대 | 1건 | 1건 |
+
+### 6-3. 6단계에서 기록한 오류
+
+`ERR-20261019-013` — `GET /api/v1/me/assets` 가 500 이었다. `open-in-view=false` 인데
+컨트롤러가 트랜잭션 밖에서 `VehicleTemplate` 프록시를 건드려
+`LazyInitializationException` 이 났다. 목록 조립을 서비스의 읽기 트랜잭션 안으로 옮겼다.
 
 ---
 

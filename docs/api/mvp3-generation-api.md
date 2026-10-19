@@ -416,8 +416,86 @@ worker 가 죽거나 네트워크가 끊기면 작업이 "실행 중"인 채로 
 - 재시도 예산 남음 → `QUEUED` (다른 worker 가 가져간다)
 - 예산 소진 → `TIMEOUT`
 
-## 5. 저장·자산 (미구현 — 6단계)
+## 5. 저장·자산 (구현 완료)
 
-- `POST /api/v1/generation-jobs/{jobId}/save`
-- `GET /api/v1/me/assets?type=VEHICLE`
-- `PUT /api/v1/me/worlds/{worldId}/active-vehicle`
+### 5.1 `POST /api/v1/generation-jobs/{jobId}/save`
+
+**MVP 3 에서 코인이 빠지는 유일한 지점이다.** 생성과 미리보기는 무료이고, 저장에
+성공할 때만 차감한다. 그래서 실패 환불이 아예 생기지 않는다.
+
+헤더: `Idempotency-Key` **필수** (없으면 `400 INVALID_REQUEST`).
+요청 본문: **없음.**
+
+성공 `201 Created`:
+
+```json
+{
+  "operationId": "c84a645b-...",
+  "assetId": "...",
+  "vehicleTemplate": { "code": "seoul-car", "version": 1 },
+  "chargedCoins": 500,
+  "coinBalance": 500
+}
+```
+
+서버가 확인하는 것: 작업이 `SUCCEEDED`, artifact 가 `PASSED`, 요청자 == 작업 소유자,
+아직 구매되지 않음, 잔액 충분. 가격은 `vehicle_templates.template_item_id` →
+`item_definitions.base_price` 에서 읽는다. **클라이언트는 가격을 보내지 않는다.**
+
+한 트랜잭션에서 함께 일어나는 일:
+
+| 기록 | 내용 |
+|---|---|
+| `players.coin_balance` | 차감 |
+| `coin_transactions` | `VEHICLE_SAVE` leg (`balance_after` 포함) |
+| `business_operations` | 멱등성 기록 + 응답 보관 |
+| `owned_assets` | `VEHICLE`, `ACTIVE` |
+| `generated_assets` | 작업·artifact·생성 계보 |
+| `vehicle_instances` | 차량 템플릿 연결 |
+| `asset_files` | GLB · THUMBNAIL |
+| `asset_transfers` | `CREATE` |
+| `uploaded_files.expires_at` | `NULL` 로 해제 (영구 승격) |
+
+**잠금 순서는 작업 → artifact → 지갑** (docs/mvp.md:865). 모든 요청이 같은 순서로
+잠가야 서로를 기다리다 교착하지 않는다.
+
+중복 차감을 막는 장치가 세 겹이다.
+
+1. `business_operations (actor, type, idempotency_key)` 유일 조건 — 같은 키 재시도는
+   **저장된 응답을 그대로** 돌려준다.
+2. `generated_assets.generation_job_id` 유일 조건 — 키가 달라도 같은 결과는 한 번만 팔린다.
+3. 작업 행 잠금 — 동시 요청이 같은 검사를 동시에 통과하지 못한다.
+
+오류:
+
+| 상태 | 코드 | 상황 |
+|---|---|---|
+| `400` | `INVALID_REQUEST` | `Idempotency-Key` 없음 / 100자 초과 |
+| `404` | `RESOURCE_NOT_FOUND` | 없는 작업 또는 **남의 작업** |
+| `409` | `IDEMPOTENCY_KEY_REUSED` | 같은 키를 다른 요청에 사용 |
+| `409` | `ALREADY_PURCHASED` | 이미 저장한 결과 |
+| `409` | `ASSET_BUSY` | 같은 키의 요청이 처리 중 |
+| `422` | `ARTIFACT_NOT_READY` | 작업이 `SUCCEEDED` 가 아니거나 artifact 가 `PASSED` 아님 |
+| `422` | `INSUFFICIENT_COIN` | 잔액 부족 (`details.price`, `details.coinBalance`) |
+
+### 5.2 `GET /api/v1/me/assets?type=VEHICLE`
+
+```json
+{ "items": [ { "assetId": "...", "assetType": "VEHICLE", "lifecycleStatus": "ACTIVE",
+               "vehicleTemplate": { "code": "seoul-car", "version": 1 },
+               "glbUrl": "짧게 사는 signed URL",
+               "thumbnailUrl": "짧게 사는 signed URL",
+               "createdAt": "..." } ],
+  "nextCursor": null }
+```
+
+내 것만 나온다. 저장 키는 담기지 않는다. 한 사람이 가진 차는 많지 않아 지금은 전부
+돌려주고 `nextCursor` 는 `null` 이다 (docs/mvp.md:744 "작은 정적 목록은 일반 배열").
+
+### 5.3 `PUT /api/v1/me/worlds/{worldId}/active-vehicle`
+
+요청 `{ "vehicleAssetId": "..." }` → `200 { "worldId", "vehicleAssetId", "updatedAt" }`.
+
+- 현재 소유자 · `VEHICLE` 유형 · `ACTIVE` 상태를 모두 확인한다 (docs/mvp.md:480).
+- **월드마다 한 대**다 (`uq_player_vehicle_selection`). 다시 지정하면 바꿔 끼운다.
+- 남의 차나 없는 월드는 `404`. 자동차가 아니면 `400`, 쓸 수 없는 상태면 `422`.
