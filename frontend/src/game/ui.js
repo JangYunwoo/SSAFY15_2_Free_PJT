@@ -1,0 +1,74 @@
+// ============================================================
+//  게임 엔진 ↔ React 화면을 잇는 작은 저장소
+//  - 엔진(three.js)은 ui.set({...})으로 화면에 보여 줄 값만 바꿈 (값이 같으면 무시)
+//  - React는 useUi(선택 함수)로 필요한 값만 구독 (useSyncExternalStore)
+// ============================================================
+import { useSyncExternalStore } from 'react';
+
+const initial = {
+  mode: 'loading',          // loading | make | world | mini
+  hud: { area: '강북', zone: '광화문광장', coins: 0, time: '7:00', ampm: 'AM', date: '' },
+  dusk: false,              // 해 질 녘~새벽: 노을 테마
+  hint: true,               // 처음 "WASD로 걸어 보세요" 안내
+  prompt: null,             // 가까운 상호작용 대상 이름 (E 알약)
+  dialog: null,             // { name, tag, text, ask, pick }
+  toast: null,              // { msg, id }
+  cab: null,                // { query, list, sel }
+  subway: null,             // { here, stops }
+  travel: null,             // { kind: 'subway'|'cab', title, sub }
+  mapBig: false,
+  touring: false,           // 팔각정 망원경 보는 중 (HUD 숨김)
+  mini: null,               // 미니게임 위쪽 표시줄 { title, hint, hearts, maxHearts, timer, score, combo, showTimer }
+  miniTime: '',
+  countdown: null,          // 카운트다운 글자
+  result: null,             // 결과 창 { id, title, rows, score, best, isBest, coins, ranking, myRank }
+  ranking: null,            // 랭킹 창 { gameId, list, loading }
+  player: null,             // { id, nickname, coins } (서버 저장)
+  server: 'unknown',        // online | offline | unknown
+};
+
+let state = initial;
+const subs = new Set();
+
+function shallowEqual(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (const k of ka) if (a[k] !== b[k]) return false;
+  return true;
+}
+
+export const ui = {
+  get: () => state,
+  // patch의 각 칸이 객체면 얕게 비교해서 바뀐 것만 반영
+  set(patch) {
+    let changed = false;
+    const next = { ...state };
+    for (const [k, v] of Object.entries(patch)) {
+      if (shallowEqual(state[k], v)) continue;
+      next[k] = v; changed = true;
+    }
+    if (!changed) return;
+    state = next;
+    for (const fn of subs) fn();
+  },
+  // 객체 칸 일부만 바꾸기: ui.merge('hud', { zone: '남산' })
+  merge(key, patch) { ui.set({ [key]: { ...(state[key] || {}), ...patch } }); },
+  subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
+};
+
+export function useUi(select) {
+  return useSyncExternalStore(ui.subscribe, () => select(state));
+}
+
+// 미니게임 공통 표시줄 (base.js에서 씀)
+export const miniHud = (patch) => ui.merge('mini', patch);
+export const countdown = (text) => ui.set({ countdown: text });
+
+let toastT = 0, toastId = 0;
+export function toast(msg) {
+  ui.set({ toast: { msg, id: ++toastId } });
+  clearTimeout(toastT);
+  toastT = setTimeout(() => ui.set({ toast: null }), 2600);
+}
