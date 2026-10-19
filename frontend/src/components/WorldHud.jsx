@@ -3,8 +3,11 @@ import Dialog from './Dialog.jsx';
 import CabPanel from './CabPanel.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
 import RankingPanel from './RankingPanel.jsx';
+import BagPanel from './BagPanel.jsx';
+import QuestLog from './QuestLog.jsx';
 import ShopPanel from './ShopPanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
+import MapSearch from './MapSearch.jsx';
 
 const ARROWS = { KeyW: 'M6 15 L12 9 L18 15', KeyA: 'M15 6 L9 12 L15 18', KeyS: 'M6 9 L12 15 L18 9', KeyD: 'M9 6 L15 12 L9 18' };
 const LABEL = { KeyW: '앞으로 걷기', KeyA: '왼쪽으로 걷기', KeyS: '뒤로 걷기', KeyD: '오른쪽으로 걷기' };
@@ -24,7 +27,10 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const placing = useUi((s) => s.placing);
   const shop = useUi((s) => s.shop);
   const ride = useUi((s) => s.ride);
+  const navigation = useUi((s) => s.navigation);
   const quest = useUi((s) => s.quest);
+  const driving = useUi((s) => s.driving);
+  const speed = useUi((s) => s.speed);
 
   const pad = (code) => ({
     onPointerDown: (e) => { e.preventDefault(); engine?.padKey(code, true); },
@@ -37,28 +43,39 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
     <section id="hud" className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
       <div className="hud-tl">
         <span className="pill" id="zoneP"><span id="area">{inside ? '실내' : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
-        <span className="pill" id="bell"><span className="coin" /><b>{coins.toLocaleString()}</b> 벨
+        <button type="button" className="pill btn-pill" id="bell" title="가방·벨 내역 (I)" onClick={() => engine?.openBag()}><span className="coin" /><b>{coins.toLocaleString()}</b> 벨
           {server === 'offline' && <em className="offline" title="서버에 연결하지 못해서 이 브라우저에만 저장하고 있어요">오프라인</em>}
-        </span>
+          <small aria-hidden="true">🎒 I</small>
+        </button>
         {quest && !inside && (
-          <span className={`pill quest-pill${quest.status === 'READY_TO_CLAIM' ? ' ready' : ''}`} id="questP" title="경동시장 청과상 보리의 과일 심부름">
+          <button type="button" className={`pill btn-pill quest-pill${quest.status === 'READY_TO_CLAIM' ? ' ready' : ''}`} id="questP" title="퀘스트 수첩 열기 (Q)" onClick={() => engine?.openQuestLog('active')}>
             <span aria-hidden="true">🍎</span>
             <span className="quest-text"><b>{quest.current}/{quest.target}</b> {quest.status === 'READY_TO_CLAIM' ? '보리에게 가져가기' : quest.title}</span>
             <i className="quest-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (quest.current / quest.target) * 100)}%` }} /></i>
-          </span>
+          </button>
         )}
         <ResidentsPanel />
+        {!inside && <button type="button" className="pill btn-pill" title="내 차 부르기 (V)" onClick={() => engine?.callCar()}>🚗 내 차 <small>V</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="택시 부르기 (T)" onClick={() => engine?.openCab()}>🚕 택시 <small>T</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="미니게임 랭킹" onClick={() => engine?.openRanking('fruit')}>🏆 랭킹</button>}
+        {!inside && <button type="button" className="pill btn-pill" title="퀘스트 수첩 (Q)" onClick={() => engine?.openQuestLog()}>📖 퀘스트 <small>Q</small></button>}
         {inside && place === '내 집' && !placing && !shop && <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
         {inside && <button type="button" className="pill btn-pill" onClick={() => engine?.leaveShop()}>🚪 나가기</button>}
       </div>
-      <div className={`mapWrap${mapBig ? ' big' : ''}`}><canvas ref={mapRef} title="M·클릭: 지도 크게/작게 · 휠: 확대/축소 · 큰 지도는 드래그로 이동" /></div>
+      <div className={`mapWrap${mapBig ? ' big' : ''}`}>
+        {mapBig && <MapSearch engine={engine} />}
+        <canvas ref={mapRef} title="M·클릭: 지도 크게/작게 · 휠: 확대/축소 · 큰 지도는 드래그로 이동" />
+      </div>
       <div id="clock"><small>{hud.date}</small><b><em>{hud.time}</em> <span>{hud.ampm}</span></b></div>
+      {navigation && !inside && <div className="navigation-hud" aria-label="도보 길 안내">
+        <span className="navigation-arrow" aria-hidden="true" style={{ transform: `rotate(${navigation.angle}deg)` }}>↑</span>
+        <div><b>{navigation.name}</b><span>걸어서 약 {Math.max(1, Math.ceil(navigation.steps / 5))}초 · 하늘색 점선을 따라 이동하세요</span></div>
+        <button type="button" className="btn" onClick={() => engine.stopNavigation()}>안내 종료</button>
+      </div>}
       <div id="help">
         <span><b>WASD</b> 이동 <b>Shift</b> 달리기 <b>Space</b> 점프</span>
         <span><b>클릭</b> 그곳으로 걷기 <b>드래그</b> 시점 <b>휠</b> 확대</span>
-        <span><b>E</b> 말 걸기 · 타기 <b>M</b> 지도 <b>T</b> 택시 <b>R</b> 시점</span>
+        <span><b>E</b> 말 걸기 · 타기 <b>M</b> 지도 <b>T</b> 택시 <b>V</b> 내 차 <b>R</b> 시점</span>
         <span><b>Enter</b> 채팅</span>
       </div>
       <div id="pad">
@@ -68,6 +85,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           </button>
         ) : <span key={i} />))}
       </div>
+      {driving && !inside && <div id="speedo" className="pill" aria-live="off">🚗 <b>{speed || 0}</b> km/h <small>E 내리기 · Shift 부스터</small></div>}
       {ride && <div id="ride" className="pill">🚃 초록 순환열차 <span>{ride.to}역 가는 중</span></div>}
       {hint && <div id="hint">WASD로 서울섬을 걸어 보세요<br />땅을 클릭해도 그곳으로 걸어가요</div>}
       {prompt && !dialog && (
@@ -77,6 +95,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <CabPanel engine={engine} />
       <SubwayPanel engine={engine} />
       <RankingPanel engine={engine} />
+      <BagPanel engine={engine} />
+      <QuestLog engine={engine} />
       <ShopPanel engine={engine} />
       {placing && (
         <div id="placingBar" className="pill">

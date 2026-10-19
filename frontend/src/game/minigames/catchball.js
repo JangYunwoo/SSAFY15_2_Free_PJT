@@ -47,12 +47,15 @@ export class CatchBallGame extends MiniGame {
       for (let x = -19; x <= 19; x += 0.6) if (r() < 0.65) box(0.34, 0.42, 0.3, crowd[(r() * crowd.length) | 0], x, y + 0.9, z, s);
     }
     for (const sx of [-1, 1]) for (let row = 0; row < 4; row++) box(1.1, 0.7, 30, '#3a4a6a', sx * (13 + row * 1.1), row * 0.7 + 0.35, -8, s);
+    this.roofParts = [];
     for (let i = 0; i < 9; i++) { // 돔 지붕 골조
       const a = (i / 8) * Math.PI;
       const beam = box(0.4, 0.4, 46, '#c9cdd3', Math.cos(a) * 18, 4 + Math.sin(a) * 9, -8, s); beam.castShadow = false;
+      this.roofParts.push(beam);
     }
     const roof = new THREE.Mesh(new THREE.CylinderGeometry(18.5, 18.5, 46, 16, 1, true), toonMat({ color: '#e9ecef', side: THREE.BackSide }));
     roof.rotation.x = Math.PI / 2; roof.position.set(0, 4, -8); s.add(roof);
+    this.roofParts.push(roof);
     const board = new THREE.Mesh(rbox(8, 1.6, 0.2), toonMat({ map: signTexture('고척스카이돔', { w: 128, h: 26, size: 14, bg: '#2f4f8f', fg: '#ffffff' }) }));
     board.position.set(0, 5.6, PZ - 12); s.add(board);
     for (const x of [-12, -6, 6, 12]) { const l = box(1.4, 0.3, 0.6, '#fffbe8', x, 11.5, -6, s); l.material = new THREE.MeshBasicMaterial({ color: '#fffbe8' }); }
