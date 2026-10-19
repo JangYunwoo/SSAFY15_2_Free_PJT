@@ -75,7 +75,7 @@ export const LANDMARKS = [
   { id: 'noryangjin', gu: '동작구', x: -19, z: 38.5, hw: 2.6, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.8] },
   { id: 'snu', gu: '관악구', x: -15, z: 72, hw: 2.6, hd: 1.4, zone: 1, ground: 'plaza', door: [0, -1.6] },
   { id: 'artscenter', gu: '서초구', x: 23, z: 63, hw: 3.4, hd: 2.6, zone: 1, ground: 'plaza', door: [0, -2.8] },
-  { id: 'coex', gu: '강남구', x: 50, z: 39, hw: 3.6, hd: 2.4, zone: 1, ground: 'plaza', door: [0, -2.6] },
+  { id: 'coex', gu: '강남구', x: 50, z: 41, hw: 3.6, hd: 4.4, zone: 1, ground: 'plaza', door: [0, -4.6] }, // 봉은사와 띄우고 사이를 앞마당으로 (선로가 끼어들지 않게)
   { id: 'bongeunsa', gu: '강남구', x: 50, z: 33.5, hw: 2.2, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.8] },
   { id: 'gangnamstn', gu: '강남구', x: 31, z: 49, hw: 1.6, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.8] },
   // 성형외과·가구점은 강남역 앞에 줄지어 겹쳐 보여서, 강남역은 두고 코엑스 남쪽 빈 땅으로 띄워 놓음
