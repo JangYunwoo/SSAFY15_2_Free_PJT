@@ -46,6 +46,7 @@
 | ERR-20261019-009 | MinIO 이미지를 공개 레지스트리에서 받을 수 없음 | 1 | P2 | RESOLVED |
 | ERR-20261019-010 | 새 인증 테스트의 닉네임 충돌로 2건 실패 | 1 | P2 | RESOLVED |
 | ERR-20261019-011 | 작업 중 브랜치가 바뀌어 빈 MR 이 생성됨 | 1 | P1 | RESOLVED |
+| ERR-20261019-012 | 스케줄러 자기호출로 임대 회수가 커밋되지 않음 | 4 | P1 | RESOLVED |
 
 ---
 
@@ -347,3 +348,37 @@
   ```
 - 상태: RESOLVED
 - 관련 커밋 또는 PR: https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/40
+
+---
+
+## ERR-20261019-012: 스케줄러 자기호출로 임대 회수가 커밋되지 않음
+
+- 단계: 4단계 (스모크 테스트)
+- 발생 시각: 2026-10-19 21:05
+- 심각도: P1 (worker 가 죽으면 작업이 영원히 "실행 중"으로 남고, 그 사용자는 동시 작업
+  제한에 걸려 새 생성도 못 한다)
+- 발생 명령 또는 요청:
+  ```
+  UPDATE generation_jobs SET lease_expires_at = now() - interval '1 minute' WHERE id='...';
+  (회수 스케줄러 15초 주기 대기)
+  SELECT status FROM generation_jobs WHERE id='...';
+  ```
+- 기대 결과: 임대가 만료된 작업이 `QUEUED` 로 되돌아가 다른 worker 가 가져간다.
+- 실제 결과: 17초를 기다려도 `PREPROCESSING` 그대로였고, 이어진 claim 은 `204` 였다.
+  단위 테스트 `만료_후_재할당` 은 **통과**하고 있었다.
+- 원인: `GenerationJobRecovery` 에서 `@Scheduled` 가 붙은 `recoverExpiredLeases()` 가
+  `@Transactional` 이 붙은 `reclaim()` 을 **자기호출**했다. Spring 의 트랜잭션은 프록시로
+  동작하므로 같은 객체 안에서의 호출은 프록시를 거치지 않는다. 트랜잭션이 열리지 않아
+  조회된 엔티티가 분리(detached) 상태가 되고, 상태 변경이 조용히 사라졌다.
+  단위 테스트가 이를 못 잡은 이유는 주입받은 빈(=프록시)의 `reclaim()` 을 직접 불렀기
+  때문이다. **스케줄러가 실제로 타는 경로를 테스트하지 않았던 것이 진짜 빈틈이다.**
+- 수정 내용: `recoverExpiredLeases()` 에도 `@Transactional` 을 붙였다. 주석에 자기호출
+  함정을 남겼다.
+- 검증 방법:
+  1. 회귀 테스트 추가 — `스케줄러_진입점도_커밋된다` 는 `reclaim()` 이 아니라
+     **`recoverExpiredLeases()`** 를 프록시로 호출하고 DB 상태를 확인한다. 수정 전에는
+     실패하고 수정 후 통과한다.
+  2. 백엔드 재기동 후 같은 스모크 재실행: 만료 → `QUEUED` 자동 회수 → 다른 worker 재할당
+     (새 임대 토큰) → 예산 소진 시 `TIMEOUT` 까지 5/5 PASS.
+- 상태: RESOLVED
+- 관련 커밋 또는 PR: `feat/mvp3-worker`

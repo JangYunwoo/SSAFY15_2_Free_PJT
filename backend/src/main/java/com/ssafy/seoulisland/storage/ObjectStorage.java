@@ -25,6 +25,15 @@ public interface ObjectStorage {
     PresignedUpload presignUpload(String storageKey, String contentType, long contentLength);
 
     /**
+     * 크기를 모르는 결과물용 presigned PUT URL. worker 가 GLB 를 만들기 전에는 바이트 수를
+     * 알 수 없어 길이를 서명에 묶지 못한다.
+     *
+     * <p>사용자 업로드에는 쓰지 않는다. 이 티켓은 서비스 자격(worker)에게만 나가고,
+     * 키가 해당 작업 경로로 제한되며, 올라온 뒤 서버가 내용을 직접 검사한다.
+     */
+    PresignedUpload presignUpload(String storageKey, String contentType);
+
+    /**
      * 미리보기용 presigned GET URL 을 발급한다.
      *
      * @param ttl 요청 유효 기간. {@code app.storage.preview-url-ttl} 을 넘으면 그 값으로 잘린다.

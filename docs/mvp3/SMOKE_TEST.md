@@ -456,7 +456,88 @@ BUILD SUCCESSFUL
 
 ## 4단계: AI Worker·내부 API
 
-상태: 미착수
+상태: **구현·검증 완료 / 병합 대기**
+브랜치: `feat/mvp3-worker`
+
+### 4-1. 자동 테스트
+
+```
+cd backend && gradlew.bat clean test     -> BUILD SUCCESSFUL, 105 tests / 0 failures
+cd ai-worker && python -m unittest discover -s tests -v
+   Ran 38 tests in 9.908s
+   OK
+```
+
+백엔드 `WorkerApiTest` 23건 추가. Worker 38건은 GPU·네트워크 없이 돈다.
+
+### 4-2. 실제 서버 스모크 (35/35 PASS)
+
+인증 3 · claim 9 · heartbeat 4 · complete 8 · fail 4 · 임대 회수 5 · 기타 2.
+주요 결과:
+
+| 시나리오 | 기대 | 실제 |
+|---|---|---|
+| 자격 없음 / 틀린 비밀값 / 사용자 세션 | 401 | 401 |
+| 빈 큐 claim | 204 | 204 |
+| claim 성공 (임대 토큰·입력·업로드 티켓) | 200 | 200 |
+| DB 에는 해시(64자)만, 평문 토큰 없음 | 해시만 | 해시만 |
+| 중복 claim 차단 | 204 | 204 |
+| 잘못된 토큰 heartbeat | 409 `LEASE_INVALID` | 동일 |
+| 사용자 취소 → heartbeat 전달 | `cancelRequested=true` | 동일 |
+| complete 정상 GLB | SUCCEEDED / PASSED | 동일 |
+| complete 깨진 GLB | FAILED / FAILED | 동일 |
+| complete 폴리곤 80,001 | FAILED | `폴리곤이 너무 많습니다: 80001 > 80000` |
+| complete 길이 20m | FAILED | `길이가 너무 큽니다` |
+| complete 보고 크기 불일치 | FAILED | 동일 |
+| fail retryable + 예산 남음 | QUEUED, attempt 1 | 동일 |
+| fail 예산 소진 | FAILED | 동일 |
+| 만료 임대 자동 회수 | QUEUED | QUEUED |
+| 회수 후 다른 worker 재할당 (새 토큰) | 같은 jobId | 동일 |
+| 예산 소진 상태로 만료 | TIMEOUT | TIMEOUT |
+
+### 4-3. 실제 AI Worker ↔ 백엔드 E2E
+
+`ai-worker` 를 `GENERATION_PROVIDER=fake` 로 실제 백엔드에 붙여 한 건 완주시켰다.
+
+```
+INFO worker ready: id=gpu-01 provider=fake backend=http://localhost:18080 secret=<redacted:45d1511b>
+INFO claimed job 3129105d-… (type=IMAGE_TO_VEHICLE model=Hunyuan3D-2mv/hunyuan3d-dit-v2-mv-turbo
+     attempt=0 lease=<redacted:33cc62c0>)
+INFO downloaded 188 bytes from http://localhost:9000/seoulisland/…#71fdd27a
+INFO uploaded 5936 bytes as file 1e997a50-… to http://localhost:9000/seoulisland/…#6857f720
+INFO uploaded 5174 bytes as file a1977ada-… to http://localhost:9000/seoulisland/…#37ceb453
+INFO job 3129105d-… finished: completed status=SUCCEEDED validation=PASSED
+```
+
+로그에 비밀값·임대 토큰·presigned URL 전체가 남지 않는다 (`<redacted:…>`, `…#해시`).
+
+DB 확인:
+
+```
+  status   | validation_status | polygon_count | file_size_bytes | width_m | height_m | length_m
+-----------+-------------------+---------------+-----------------+---------+----------+----------
+ SUCCEEDED | PASSED            |           280 |            5936 |   2.795 |    2.293 |    4.300
+
+      purpose      | scan_status | measured
+-------------------+-------------+----------
+ THUMBNAIL         | CLEAN       | t
+ GENERATION_RESULT | CLEAN       | t
+```
+
+`length_m = 4.300` 은 `TARGET_CAR_LENGTH_M` 과 정확히 같다 — 미터 정규화가 실제로 적용됐다.
+
+### 4-4. 실제 Hunyuan 생성 — 미실행 (환경 제약)
+
+`tencent/Hunyuan3D-2mv` 가중치와 `Hunyuan3D-2` 체크아웃이 이 머신에 없다
+(`ERR-20261019-004`). 실행 경로 코드는 `3-design/tools/hunyuan-local/server.py` 에서
+그대로 이식했고 설치 절차는 `ai-worker/README.md` 에 있지만,
+**실제 GPU 생성은 수행하지 않았으므로 성공으로 표시하지 않는다.**
+
+### 4-5. 4단계에서 기록한 오류
+
+`ERR-20261019-012` — `@Scheduled` 메서드가 `@Transactional` 메서드를 자기호출해 프록시를
+우회, 임대 회수 결과가 커밋되지 않았다. 스모크에서 발견(단위 테스트는 프록시로 호출해
+통과했다). 수정 후 스케줄러 진입점을 직접 호출하는 회귀 테스트를 추가했다.
 
 ---
 

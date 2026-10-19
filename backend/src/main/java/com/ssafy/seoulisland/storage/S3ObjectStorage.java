@@ -92,6 +92,43 @@ public class S3ObjectStorage implements ObjectStorage {
     }
 
     @Override
+    public PresignedUpload presignUpload(String storageKey, String contentType) {
+        String key = requireManagedKey(storageKey);
+        if (contentType == null || contentType.isBlank()) {
+            throw new IllegalArgumentException("contentType 이 비어 있습니다");
+        }
+
+        // 크기를 서명에 묶지 않는 판. worker 가 GLB 를 만들기 전에는 바이트 수를 알 수 없다.
+        // 사용자 업로드와 달리 이쪽은 (1) 서비스 자격으로만 받는 티켓이고,
+        // (2) 키가 해당 작업 경로로 제한되며, (3) 올라온 뒤 서버가 GLB 를 직접 검사하므로
+        // 크기 바인딩이 없어도 신뢰 경계가 무너지지 않는다.
+        PutObjectRequest put = PutObjectRequest.builder()
+                .bucket(properties.bucket())
+                .key(key)
+                .contentType(contentType)
+                .build();
+        PresignedPutObjectRequest presigned = presigner.presignPutObject(PutObjectPresignRequest.builder()
+                .signatureDuration(properties.uploadUrlTtl())
+                .putObjectRequest(put)
+                .build());
+
+        Map<String, String> requiredHeaders = new LinkedHashMap<>();
+        presigned.signedHeaders().forEach((name, values) -> {
+            if (!"host".equalsIgnoreCase(name) && values != null && !values.isEmpty()) {
+                requiredHeaders.put(name, String.join(", ", values));
+            }
+        });
+        putIfMissing(requiredHeaders, "Content-Type", contentType);
+
+        return new PresignedUpload(
+                fileIdOf(key),
+                URI.create(presigned.url().toExternalForm()),
+                presigned.httpRequest().method().name(),
+                requiredHeaders,
+                presigned.expiration());
+    }
+
+    @Override
     public URI presignDownload(String storageKey, Duration ttl) {
         String key = requireManagedKey(storageKey);
         GetObjectRequest get = GetObjectRequest.builder()

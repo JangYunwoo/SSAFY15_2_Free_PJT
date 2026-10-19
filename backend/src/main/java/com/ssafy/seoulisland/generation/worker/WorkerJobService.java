@@ -1,0 +1,345 @@
+package com.ssafy.seoulisland.generation.worker;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.ssafy.seoulisland.config.GenerationProperties;
+import com.ssafy.seoulisland.config.WorkerProperties;
+import com.ssafy.seoulisland.generation.AssetStyleProfile;
+import com.ssafy.seoulisland.generation.FilePurpose;
+import com.ssafy.seoulisland.generation.GenerationArtifact;
+import com.ssafy.seoulisland.generation.GenerationArtifactRepository;
+import com.ssafy.seoulisland.generation.GenerationJob;
+import com.ssafy.seoulisland.generation.GenerationJobInputRepository;
+import com.ssafy.seoulisland.generation.GenerationJobRepository;
+import com.ssafy.seoulisland.generation.UploadedFile;
+import com.ssafy.seoulisland.generation.UploadedFileRepository;
+import com.ssafy.seoulisland.generation.ValidationStatus;
+import com.ssafy.seoulisland.generation.VehicleTemplate;
+import com.ssafy.seoulisland.generation.validation.GlbValidator;
+import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimResponse;
+import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimedInput;
+import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimedStyle;
+import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimedTemplate;
+import com.ssafy.seoulisland.generation.worker.WorkerDtos.CompleteRequest;
+import com.ssafy.seoulisland.generation.worker.WorkerDtos.CompleteResponse;
+import com.ssafy.seoulisland.generation.worker.WorkerDtos.FailRequest;
+import com.ssafy.seoulisland.generation.worker.WorkerDtos.FailResponse;
+import com.ssafy.seoulisland.generation.worker.WorkerDtos.HeartbeatRequest;
+import com.ssafy.seoulisland.generation.worker.WorkerDtos.HeartbeatResponse;
+import com.ssafy.seoulisland.generation.worker.WorkerDtos.UploadTicket;
+import com.ssafy.seoulisland.global.error.ApiV1Exception;
+import com.ssafy.seoulisland.global.error.ErrorCode;
+import com.ssafy.seoulisland.storage.ObjectStorage;
+import com.ssafy.seoulisland.storage.PresignedUpload;
+
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * worker 전용 작업 처리.
+ *
+ * <p>사용자 API 와 신뢰 경계가 다르다. worker 는 서비스 자격으로 인증하지만, 그렇다고
+ * 보고 내용을 그대로 믿지는 않는다. complete 가 들어오면 서버가 올라온 GLB 를 직접 열어
+ * 검사한 결과만 저장으로 넘어간다.
+ */
+@Service
+public class WorkerJobService {
+
+    /** 결과 GLB 를 메모리로 읽을 때의 상한. 템플릿 상한보다 넉넉히 잡아 "너무 큼"을 판정할 수 있게 한다. */
+    private static final long GLB_READ_LIMIT_BYTES = 128L * 1024 * 1024;
+
+    private static final String MODEL_CONTENT_TYPE = "model/gltf-binary";
+    private static final String THUMBNAIL_CONTENT_TYPE = "image/png";
+
+    private final GenerationJobRepository jobs;
+    private final GenerationJobInputRepository jobInputs;
+    private final GenerationArtifactRepository artifacts;
+    private final UploadedFileRepository files;
+    private final ObjectStorage storage;
+    private final GlbValidator validator;
+    private final WorkerProperties workerProperties;
+    private final GenerationProperties generation;
+    private final ObjectMapper json;
+
+    public WorkerJobService(GenerationJobRepository jobs, GenerationJobInputRepository jobInputs,
+            GenerationArtifactRepository artifacts, UploadedFileRepository files,
+            ObjectStorage storage, GlbValidator validator,
+            WorkerProperties workerProperties, GenerationProperties generation, ObjectMapper json) {
+        this.jobs = jobs;
+        this.jobInputs = jobInputs;
+        this.artifacts = artifacts;
+        this.files = files;
+        this.storage = storage;
+        this.validator = validator;
+        this.workerProperties = workerProperties;
+        this.generation = generation;
+        this.json = json;
+    }
+
+    // --- claim -------------------------------------------------------------
+
+    /**
+     * 대기열에서 작업 하나를 집는다.
+     *
+     * <p>{@code FOR UPDATE SKIP LOCKED} 로 집으므로 worker 를 여러 대로 늘려도 같은 행을
+     * 두 번 집지 않는다. 잠긴 행은 기다리지 않고 건너뛴다 (docs/mvp.md:1001).
+     */
+    @Transactional
+    public Optional<ClaimResponse> claim(String workerId) {
+        Optional<GenerationJob> picked = jobs.claimNextQueued();
+        if (picked.isEmpty()) {
+            return Optional.empty();
+        }
+        GenerationJob job = picked.get();
+        Instant now = Instant.now();
+
+        String leaseToken = LeaseTokens.issue();
+        job.assignLease(workerId, LeaseTokens.hash(leaseToken),
+                now.plus(workerProperties.getLeaseDuration()), now);
+
+        return Optional.of(new ClaimResponse(
+                job.getId(),
+                leaseToken,
+                job.getLeaseExpiresAt(),
+                job.getJobType(),
+                job.getModelName(),
+                job.getModelVersion(),
+                job.getAttemptCount(),
+                template(job.getVehicleTemplate()),
+                style(job.getStyleProfile()),
+                inputs(job),
+                uploadTickets(job)));
+    }
+
+    // --- heartbeat ---------------------------------------------------------
+
+    /**
+     * 살아 있음을 알리고 lease 를 연장한다.
+     *
+     * <p>응답의 {@code cancelRequested} 가 사용자 취소를 worker 에게 전달하는 유일한 통로다.
+     * 실행 중인 작업을 서버가 강제로 죽일 수는 없기 때문이다 (docs/mvp.md:792).
+     */
+    @Transactional
+    public HeartbeatResponse heartbeat(String workerId, String leaseToken, UUID jobId, HeartbeatRequest request) {
+        GenerationJob job = requireLeased(workerId, leaseToken, jobId);
+        Instant now = Instant.now();
+        try {
+            job.progress(request.status(), request.progressPercent(), now);
+        } catch (IllegalStateException e) {
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION, e.getMessage(),
+                    "jobId", jobId, "currentStatus", job.getStatus().name(),
+                    "requestedStatus", request.status().name());
+        }
+        // 같은 worker·같은 토큰으로 만료 시각만 미룬다.
+        job.assignLease(workerId, LeaseTokens.hash(leaseToken),
+                now.plus(workerProperties.getLeaseDuration()), now);
+
+        return new HeartbeatResponse(job.getId(), job.getStatus(), job.cancelRequested(), job.getLeaseExpiresAt());
+    }
+
+    // --- complete ----------------------------------------------------------
+
+    /**
+     * 결과 보고. 여기서 서버가 GLB 를 직접 검사한다.
+     *
+     * <p>검사를 통과하면 작업은 SUCCEEDED 가 되고 artifact 가 PASSED 로 남아 미리보기·저장이
+     * 열린다. 통과하지 못하면 artifact 를 FAILED 로 남기고 작업도 FAILED 로 끝낸다.
+     * 검사에 걸린 결과를 재시도로 되돌리지 않는 이유는, 같은 입력으로 다시 만들어도 같은
+     * 이유로 걸릴 가능성이 높아 GPU 를 낭비하기 때문이다. 사용자가 `/retry` 로 다시 시도할 수 있다.
+     */
+    @Transactional
+    public CompleteResponse complete(String workerId, String leaseToken, UUID jobId, CompleteRequest request) {
+        GenerationJob job = requireLeased(workerId, leaseToken, jobId);
+        Instant now = Instant.now();
+
+        UploadedFile model = requireResultFile(job, request.modelFileId(), FilePurpose.GENERATION_RESULT);
+        UploadedFile thumbnail = request.thumbnailFileId() == null
+                ? null
+                : requireResultFile(job, request.thumbnailFileId(), FilePurpose.THUMBNAIL);
+
+        byte[] glb = storage.read(model.getStorageKey(), GLB_READ_LIMIT_BYTES);
+        GlbValidator.Report report = validator.validate(glb,
+                new GlbValidator.Reported(request.polygonCount(), request.fileSizeBytes(),
+                        request.widthM(), request.heightM(), request.lengthM()),
+                job.getVehicleTemplate().getLimitConfigJson());
+
+        markResultFiles(model, thumbnail, glb, now);
+
+        GenerationArtifact artifact = artifacts.findByGenerationJobId(jobId)
+                .orElseGet(() -> artifacts.save(new GenerationArtifact(job, model, thumbnail,
+                        now.plus(generation.retention()))));
+        artifact.markValidated(
+                report.passed() ? ValidationStatus.PASSED : ValidationStatus.FAILED,
+                reportJson(report, request),
+                request.polygonCount(), (long) glb.length,
+                request.widthM(), request.heightM(), request.lengthM());
+
+        if (report.passed()) {
+            job.succeed(now);
+        } else {
+            job.fail("GLB_VALIDATION_FAILED", String.join(" / ", report.failures()), now);
+        }
+        return new CompleteResponse(job.getId(), job.getStatus(), artifact.getValidationStatus(), report.failures());
+    }
+
+    // --- fail --------------------------------------------------------------
+
+    /**
+     * 실패 보고.
+     *
+     * <p>시스템 오류만 다시 대기열로 돌린다. 재시도 예산은 서버가 센다
+     * ({@code app.generation.max-system-retries}, 기본 2 — docs/mvp.md:456).
+     * worker 가 스스로 몇 번 돌릴지 정하면, 죽은 worker 의 재시도가 영영 안 끝난다.
+     */
+    @Transactional
+    public FailResponse fail(String workerId, String leaseToken, UUID jobId, FailRequest request) {
+        GenerationJob job = requireLeased(workerId, leaseToken, jobId);
+        Instant now = Instant.now();
+
+        boolean budgetLeft = job.getAttemptCount() < generation.maxSystemRetries();
+        if (request.retryable() && budgetLeft && !job.cancelRequested()) {
+            job.requeue(now);
+        } else {
+            job.fail(request.errorCode(), request.errorMessage(), now);
+        }
+        return new FailResponse(job.getId(), job.getStatus(), job.getAttemptCount());
+    }
+
+    // --- 공통 --------------------------------------------------------------
+
+    /**
+     * lease 소유자 확인.
+     *
+     * <p>worker id 와 토큰이 모두 맞고 만료 전이어야 한다. 하나라도 어긋나면 409 다 —
+     * lease 가 만료돼 다른 worker 에게 넘어간 뒤 옛 worker 가 결과를 덮어쓰는 것을 막는다.
+     */
+    private GenerationJob requireLeased(String workerId, String leaseToken, UUID jobId) {
+        GenerationJob job = jobs.findById(jobId).orElseThrow(ApiV1Exception::notFound);
+        if (leaseToken == null || leaseToken.isBlank()
+                || !job.matchesLease(workerId, LeaseTokens.hash(leaseToken), Instant.now())) {
+            throw ApiV1Exception.detailed(ErrorCode.LEASE_INVALID,
+                    "이 작업의 임대 정보가 아닙니다. 작업을 놓아 주세요.",
+                    "jobId", jobId, "status", job.getStatus().name());
+        }
+        return job;
+    }
+
+    /** 결과 파일은 claim 때 서버가 만들어 둔 행이어야 한다. worker 가 임의 파일 id 를 끼워 넣지 못한다. */
+    private UploadedFile requireResultFile(GenerationJob job, UUID fileId, FilePurpose purpose) {
+        UploadedFile file = files.findById(fileId).orElseThrow(() -> ApiV1Exception.detailed(
+                ErrorCode.INVALID_REQUEST, "결과 파일을 찾을 수 없습니다.", "fileId", fileId));
+        boolean sameOwner = file.getUploaderPlayer().getId().equals(job.getRequesterPlayer().getId());
+        boolean samePurpose = file.getPurpose() == purpose;
+        boolean sameJobPath = file.getStorageKey().contains(job.getId().toString());
+        if (!sameOwner || !samePurpose || !sameJobPath) {
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST,
+                    "이 작업의 결과 파일이 아닙니다.", "fileId", fileId);
+        }
+        return file;
+    }
+
+    private void markResultFiles(UploadedFile model, UploadedFile thumbnail, byte[] glb, Instant now) {
+        if (!model.isFinalized()) {
+            model.markClean(MODEL_CONTENT_TYPE, glb.length, sha256(glb), null, null, now);
+        }
+        if (thumbnail != null && !thumbnail.isFinalized()) {
+            storage.head(thumbnail.getStorageKey()).ifPresent(stored -> {
+                byte[] bytes = storage.read(thumbnail.getStorageKey(), GLB_READ_LIMIT_BYTES);
+                thumbnail.markClean(THUMBNAIL_CONTENT_TYPE, bytes.length, sha256(bytes), null, null, now);
+            });
+        }
+    }
+
+    private String reportJson(GlbValidator.Report report, CompleteRequest request) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("passed", report.passed());
+        body.put("checked", report.checked());
+        body.put("failures", report.failures());
+        body.put("reported", Map.of(
+                "polygonCount", request.polygonCount(),
+                "fileSizeBytes", request.fileSizeBytes(),
+                "widthM", request.widthM(),
+                "heightM", request.heightM(),
+                "lengthM", request.lengthM()));
+        // 모델·설정·입력 계보. 나중에 "이 차가 어떻게 만들어졌나"를 설명할 수 있어야 한다.
+        body.put("generation", request.metadata() == null ? Map.of() : request.metadata());
+        return json.writeValueAsString(body);
+    }
+
+    private List<ClaimedInput> inputs(GenerationJob job) {
+        List<ClaimedInput> inputs = new ArrayList<>();
+        jobInputs.findByGenerationJobIdOrderByViewRole(job.getId()).forEach(input -> {
+            UploadedFile file = input.getUploadedFile();
+            inputs.add(new ClaimedInput(
+                    input.getViewRole(),
+                    storage.presignDownload(file.getStorageKey(), workerProperties.getLeaseDuration()).toString(),
+                    file.getMimeType(),
+                    file.getSizeBytes(),
+                    file.getChecksum()));
+        });
+        return inputs;
+    }
+
+    /**
+     * 결과물 업로드 티켓.
+     *
+     * <p>파일 행을 서버가 먼저 만들고 그 키로만 서명한다. worker 는 이 작업 경로 밖으로
+     * 한 바이트도 쓸 수 없다 (docs/mvp.md:794).
+     */
+    private Map<String, UploadTicket> uploadTickets(GenerationJob job) {
+        Instant expiresAt = Instant.now().plus(generation.retention());
+        UUID modelObjectId = UUID.randomUUID();
+        UUID thumbnailObjectId = UUID.randomUUID();
+
+        String modelKey = storage.resultKey(job.getId(), modelObjectId, "glb");
+        String thumbnailKey = storage.thumbnailKey(job.getId(), thumbnailObjectId, "png");
+
+        UploadedFile model = files.save(new UploadedFile(job.getRequesterPlayer(),
+                FilePurpose.GENERATION_RESULT, modelKey, expiresAt));
+        UploadedFile thumbnail = files.save(new UploadedFile(job.getRequesterPlayer(),
+                FilePurpose.THUMBNAIL, thumbnailKey, expiresAt));
+
+        Map<String, UploadTicket> tickets = new LinkedHashMap<>();
+        tickets.put("model", ticket(model.getId(), storage.presignUpload(modelKey, MODEL_CONTENT_TYPE)));
+        tickets.put("thumbnail", ticket(thumbnail.getId(), storage.presignUpload(thumbnailKey, THUMBNAIL_CONTENT_TYPE)));
+        return tickets;
+    }
+
+    private static UploadTicket ticket(UUID fileId, PresignedUpload upload) {
+        return new UploadTicket(fileId, upload.url().toString(), upload.method(), upload.requiredHeaders());
+    }
+
+    private ClaimedTemplate template(VehicleTemplate template) {
+        return new ClaimedTemplate(template.getCode(), template.getVersion(),
+                tree(template.getLimitConfigJson()));
+    }
+
+    private ClaimedStyle style(AssetStyleProfile style) {
+        return new ClaimedStyle(style.getCode(), style.getVersion(),
+                tree(style.getShaderConfigJson()),
+                tree(style.getMaterialConfigJson()),
+                tree(style.getPaletteConfigJson()));
+    }
+
+    /** JSONB 는 문자열이 아니라 JSON 으로 내보낸다. worker 가 두 번 파싱하지 않게. */
+    private Object tree(String rawJson) {
+        return rawJson == null || rawJson.isBlank() ? json.createObjectNode() : json.readTree(rawJson);
+    }
+
+    private static String sha256(byte[] body) {
+        try {
+            return java.util.HexFormat.of().formatHex(
+                    java.security.MessageDigest.getInstance("SHA-256").digest(body));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 을 쓸 수 없습니다", e);
+        }
+    }
+}

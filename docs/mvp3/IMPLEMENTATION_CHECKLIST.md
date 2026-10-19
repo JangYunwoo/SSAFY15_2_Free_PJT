@@ -366,60 +366,76 @@ cd backend && gradlew.bat test --console=plain
 ## 4단계: AI Worker·내부 API
 
 ### 시작 전 점검
-- [ ] `git status` / 브랜치 / remote / 최신 커밋 확인
-- [ ] `develop` 최신화 및 3단계 병합분 반영
-- [ ] GPU·모델 가중치 가용성 확인 후 기록
-- [ ] 기존 테스트 실행 및 상태 기록
+- [x] `git status` / 브랜치 / remote / 최신 커밋 확인
+- [x] 3단계 브랜치 위에서 `feat/mvp3-worker` 분기 (1~3단계 MR 미병합 — `ERR-20261019-003`)
+- [x] GPU·모델 가중치 가용성 확인 후 기록 (GPU 있음 / 가중치 없음 — `ERR-20261019-004`)
+- [x] 기존 테스트 실행 및 상태 기록 (82/82 통과)
 
 ### 구현 항목 (백엔드)
-- [ ] `POST /internal/v1/generation-jobs/claim`
-- [ ] `POST /internal/v1/generation-jobs/{jobId}/heartbeat`
-- [ ] `POST /internal/v1/generation-jobs/{jobId}/complete`
-- [ ] `POST /internal/v1/generation-jobs/{jobId}/fail`
-- [ ] 사용자 인증과 분리된 Worker service identity
-- [ ] 회전 가능한 Worker credential (복수 키 동시 허용)
-- [ ] lease token 발급 + hash 저장 (평문 미저장)
-- [ ] worker ID·lease token 일치 확인
-- [ ] lease 만료 처리
-- [ ] `FOR UPDATE SKIP LOCKED` 중복 claim 방지
-- [ ] heartbeat 응답에 취소 요청 전달
-- [ ] outbox 발행 구조
-- [ ] Worker credential 로그 마스킹
+- [x] `POST /internal/v1/generation-jobs/claim`
+- [x] `POST /internal/v1/generation-jobs/{jobId}/heartbeat`
+- [x] `POST /internal/v1/generation-jobs/{jobId}/complete`
+- [x] `POST /internal/v1/generation-jobs/{jobId}/fail`
+- [x] 사용자 인증과 분리된 Worker service identity (`WorkerAuthFilter`)
+- [x] 회전 가능한 Worker credential (복수 키 동시 허용)
+- [x] lease token 발급 + SHA-256 hash 저장 (평문 미저장)
+- [x] worker ID·lease token 일치 확인 (`MessageDigest.isEqual`)
+- [x] lease 만료 처리 + 만료 회수 스케줄러 (`GenerationJobRecovery`)
+- [x] `FOR UPDATE SKIP LOCKED` 중복 claim 방지
+- [x] heartbeat 응답에 취소 요청 전달
+- [x] 결과 업로드는 작업 경로로 제한된 signed URL 만 발급
+- [x] 서버가 GLB 를 직접 검사 (`GlbValidator`: 컨테이너·크기·폴리곤·치수)
+- [x] 시스템 오류 재시도 예산은 서버가 계산 (기본 2회)
+- [x] Worker credential·토큰 로그 마스킹
 
-### 구현 항목 (AI Worker)
-- [ ] `ai-worker/` 독립 Python 패키지
-- [ ] 백엔드 claim 폴링 루프
-- [ ] 입력 이미지 다운로드 (signed URL)
-- [ ] Hunyuan3D-2mv 실행 (`3-design` 이식)
-- [ ] 색 전사 (`photo_colors.py` 이식)
-- [ ] Y-up / 앞 +Z / 바닥 y=0 / 미터 정규화 (**신규**)
-- [ ] 썸네일 렌더
-- [ ] 진행 상태·heartbeat 전달
-- [ ] GLB·썸네일 업로드
-- [ ] 성공·실패 보고
-- [ ] 시스템 오류만 최대 2회 재시도
-- [ ] 사용자 취소 감지
-- [ ] fake provider (GPU 없이 계약 테스트용)
-- [ ] `requirements.txt`
+### 구현 항목 (AI Worker, `ai-worker/`)
+- [x] 백엔드 claim 폴링 루프 (`loop.py`)
+- [x] 입력 이미지 다운로드 + checksum 검증 (`storage.py`)
+- [x] Hunyuan3D-2mv 실행 이식 (`providers/hunyuan.py` ← `3-design/tools/hunyuan-local/server.py`)
+- [x] 색 전사 이식 (`photo_colors.py`)
+- [x] **Y-up / 앞 +Z / 바닥 y=0 / 미터 정규화** (`normalize.py` — 참고 프로젝트에 없던 신규 구현)
+- [x] 썸네일 렌더 (`thumbnail.py` — z-buffer + Lambert, GL 컨텍스트 불필요)
+- [x] 진행 상태·heartbeat 전달 (백그라운드 스레드)
+- [x] GLB·썸네일 presigned PUT 업로드
+- [x] 성공·실패 보고
+- [x] 시스템 오류만 재시도 요청 (`retryable=true`), 횟수는 서버가 관리
+- [x] 사용자 취소 감지 → 조용히 포기
+- [x] fake provider (GPU 없이 전체 경로 실행)
+- [x] `requirements.txt` / `requirements-gpu.txt`, 비밀값·토큰·presigned URL 로그 마스킹
 
 ### 자동 테스트
-- [ ] 가짜 Worker로 claim/heartbeat/complete
-- [ ] 잘못된 토큰 거부
-- [ ] lease 만료 후 재할당
-- [ ] 같은 작업 중복 claim 차단 (동시 요청)
-- [ ] Worker 실패 상태 저장
-- [ ] 취소 요청 전달
-- [ ] 정규화 함수 단위 테스트 (Y-up/+Z/y=0/미터)
+- [x] 백엔드 `WorkerApiTest` 23건 — 자격 없음/틀린 비밀값/사용자 세션 401, 빈 큐 204,
+      claim 성공, 토큰 평문 미저장, **동시 claim 4건 중 1건만 성공**, heartbeat 성공,
+      잘못된 토큰 409, 만료 임대 409, 만료 후 재할당, 예산 소진 TIMEOUT, 취소 전달,
+      complete 성공/깨진 GLB/폴리곤 초과/치수 초과/크기 불일치, fail 재큐·예산소진·비재시도,
+      스케줄러 진입점 커밋 회귀
+- [x] Worker `python -m unittest discover -s tests` 38건 — 정규화 9, 색 전사 6, 계약 23
 
 ### 스모크 테스트
-- [ ] 로컬 GPU `/health` 확인
-- [ ] 실제 이미지 1장으로 GLB 생성 (가능한 환경일 때만)
-- [ ] 불가능하면 사유를 **환경 제약**으로 기록하고 성공으로 표시하지 않음
+- [x] 가짜 Worker 로 claim/heartbeat/complete (실제 서버, 35/35 PASS)
+- [x] 잘못된 토큰 거부 / lease 만료 후 재할당 / 중복 claim 차단 / 실패 상태 저장 / 취소 전달
+- [x] **실제 `ai-worker` 를 fake provider 로 실행해 백엔드와 E2E 완주** (SUCCEEDED + PASSED)
+- [ ] 로컬 GPU 실제 생성 — **환경 제약**: Hunyuan 가중치·체크아웃 미설치 (`ERR-20261019-004`).
+      성공으로 표시하지 않는다.
 
-### 문서화 / PR/CI/병합 / 완료 증거
-- [ ] `ai-worker/README.md` 실행 방법
-- [ ] `SMOKE_TEST.md` 4단계 결과
-- [ ] 커밋·push·MR·CI·병합
+### 문서화
+- [x] `docs/api/mvp3-generation-api.md` 4절
+- [x] `ai-worker/README.md` (설치·환경 변수·실행·한계)
+- [x] `SMOKE_TEST.md` 4단계 결과
+
+### PR/CI/병합
+- [x] 빌드·테스트 성공 (백엔드 105, Worker 38)
+- [x] OPEN 상태 P0/P1 없음
+- [x] 비밀정보·모델 가중치·대용량 생성물 미포함
+- [x] 커밋·push·MR 생성
+- [ ] CI 결과 확인 — `ERR-20261019-003`
+- [ ] 병합 — 권한 없음, 사용자 조치 필요
+
+### 완료 증거
+- 브랜치: `feat/mvp3-worker`
+- 테스트: 백엔드 105/105, Worker 38/38
+- 스모크: `SMOKE_TEST.md` §4 (35/35 + E2E)
+- 오류: `ERR-20261019-012` (스케줄러 자기호출로 트랜잭션 미적용) RESOLVED
 
 ---
 

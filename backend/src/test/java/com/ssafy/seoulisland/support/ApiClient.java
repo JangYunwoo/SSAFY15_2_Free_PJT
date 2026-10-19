@@ -76,6 +76,20 @@ public final class ApiClient {
         return exchange(request);
     }
 
+    /** worker 내부 API 처럼 세션이 아니라 전용 헤더로 인증하는 경로용. */
+    public Res sendWithHeaders(String method, String path, Object body, Map<String, String> headers) {
+        HttpRequest.BodyPublisher payload = body == null
+                ? HttpRequest.BodyPublishers.noBody()
+                : HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body));
+        HttpRequest.Builder request = HttpRequest.newBuilder()
+                .uri(URI.create(base + path))
+                .timeout(Duration.ofSeconds(30))
+                .header("Content-Type", "application/json")
+                .method(method, payload);
+        headers.forEach(request::header);
+        return exchange(request);
+    }
+
     /** presigned URL 로 바이트를 직접 올린다. API 서버를 거치지 않는 경로다. */
     public int uploadTo(String url, String method, Map<String, String> requiredHeaders, byte[] body) {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url))

@@ -281,12 +281,117 @@ AI 실행은 요청 안에서 하지 않는다. 작업을 접수해 `202 Accepte
   **예산이 따로다**. 재시도하면 `attemptCount` 는 0 으로 돌아가고 `userRetryCount` 가 1 오른다.
 - 재생성 횟수를 모두 쓰면 `429 GENERATION_LIMIT_EXCEEDED`.
 
-## 4. Worker 내부 API (미구현 — 4단계)
+## 4. Worker 내부 API (구현 완료)
 
-- `POST /internal/v1/generation-jobs/claim`
-- `POST /internal/v1/generation-jobs/{jobId}/heartbeat`
-- `POST /internal/v1/generation-jobs/{jobId}/complete`
-- `POST /internal/v1/generation-jobs/{jobId}/fail`
+브라우저는 이 경로에 접근하지 않는다. GPU 가 달린 지정 PC 가 **바깥에서 안으로** 요청을
+걸어 작업을 가져간다. 사용자 세션과 신뢰 경계가 완전히 분리되어 있다.
+
+### 4.1 인증
+
+| 헤더 | 쓰임 |
+|---|---|
+| `X-Worker-Id` | 서비스 신원 |
+| `X-Worker-Secret` | 서비스 비밀값 |
+| `X-Lease-Token` | claim 으로 받은 작업 임대 토큰 (claim 이후 모든 호출) |
+
+- 자격은 `app.worker.credentials` 에 `id:secret,id:secret` 로 둔다. 여러 개를 동시에
+  허용하므로 **무중단 회전**이 된다(새 키 추가 → worker 이전 → 옛 키 제거).
+- 비교는 `MessageDigest.isEqual` 로 한다. 실패해도 어떤 헤더가 틀렸는지 알려 주지 않는다.
+- 로그에는 worker id 앞 3글자만 남는다. 비밀값·토큰은 어떤 형태로도 남기지 않는다.
+- 실패는 `401 AUTH_REQUIRED`.
+
+### 4.2 `POST /internal/v1/generation-jobs/claim`
+
+요청 본문 없음. 큐가 비면 `204 No Content`.
+
+성공 `200 OK`:
+
+```json
+{
+  "jobId": "...",
+  "leaseToken": "평문, 이 응답에서 단 한 번만 나간다",
+  "leaseExpiresAt": "...",
+  "jobType": "IMAGE_TO_VEHICLE",
+  "modelName": "Hunyuan3D-2mv",
+  "modelVersion": "hunyuan3d-dit-v2-mv-turbo",
+  "attemptCount": 0,
+  "vehicleTemplate": { "code": "seoul-car", "version": 1, "limitConfig": { ... } },
+  "styleProfile": { "code": "seoul-island", "version": 1, "shaderConfig": {}, "materialConfig": {}, "paletteConfig": {} },
+  "inputs": [ { "viewRole": "FRONT", "downloadUrl": "presigned GET", "mimeType": "image/png",
+                "sizeBytes": 219, "checksum": "..." } ],
+  "upload": {
+    "model":     { "fileId": "...", "url": "presigned PUT", "method": "PUT", "requiredHeaders": {...} },
+    "thumbnail": { "fileId": "...", "url": "presigned PUT", "method": "PUT", "requiredHeaders": {...} }
+  }
+}
+```
+
+- 대기열에서 가장 오래된 `QUEUED` 를 `FOR UPDATE SKIP LOCKED` 로 집는다. worker 를 여러 대로
+  늘려도 **같은 작업이 두 곳에 가지 않는다**. 잠긴 행은 기다리지 않고 건너뛴다.
+- 집은 작업은 `PREPROCESSING` 이 되고 lease 세 컬럼이 한꺼번에 채워진다.
+- **임대 토큰 평문은 저장하지 않는다.** DB 에는 SHA-256 해시만 남는다. DB 가 통째로 새도
+  남의 작업을 이어받아 결과를 덮어쓸 수 없다.
+- 업로드 티켓은 서버가 미리 만든 파일 행의 키로만 서명된다. worker 는 그 작업 경로 밖으로
+  한 바이트도 쓸 수 없다.
+- `limitConfig` 는 JSON 그대로 내려간다. worker 가 이 상한에 맞춰 만들고, 서버가 같은
+  기준으로 다시 검사한다.
+
+### 4.3 `POST /internal/v1/generation-jobs/{jobId}/heartbeat`
+
+요청 `{ "status": "GENERATING", "progressPercent": 40 }` →
+응답 `{ "jobId", "status", "cancelRequested", "leaseExpiresAt" }`.
+
+- 살아 있음을 알리고 **임대를 연장**한다.
+- `cancelRequested` 가 사용자 취소를 worker 에게 전달하는 **유일한 통로**다. 실행 중인
+  작업을 서버가 강제로 죽일 수 없기 때문이다.
+- 파이프라인을 거꾸로 돌리려 하면 `422 INVALID_STATE_TRANSITION`.
+- 토큰·worker 불일치 또는 임대 만료는 `409 LEASE_INVALID` → worker 는 작업을 놓는다.
+
+### 4.4 `POST /internal/v1/generation-jobs/{jobId}/complete`
+
+```json
+{ "modelFileId": "...", "thumbnailFileId": "...",
+  "polygonCount": 41233, "fileSizeBytes": 5242880,
+  "widthM": 1.82, "heightM": 1.44, "lengthM": 4.31,
+  "metadata": { "seed": 1234, "steps": 5, "octree": 256 } }
+```
+
+응답 `{ "jobId", "status", "validationStatus", "validationFailures": [] }`.
+
+**worker 의 보고를 그대로 믿지 않는다.** 서버가 올라온 GLB 를 직접 열어 검사한다.
+
+| 검사 | 기준 |
+|---|---|
+| GLB 컨테이너 | 매직 `glTF`, glTF 2.0, 머리글 길이 == 실제 크기 |
+| 파일 크기 | `limitConfig.budget.maxFileSizeBytes`, 보고값 == 실제값 |
+| 폴리곤 수 | `limitConfig.budget.maxPolygonCount` (기본 80,000) |
+| 차량 치수 | `limitConfig.bounds` 의 길이·너비·높이 범위 |
+
+통과하면 작업 `SUCCEEDED` + artifact `PASSED`(미리보기·저장이 열린다),
+실패하면 작업 `FAILED` + artifact `FAILED`. 결과는 `validation_report_json` 에
+검사 항목·실패 사유·보고값·생성 계보(모델·설정)와 함께 남는다.
+
+> 5단계에서 glTF JSON 청크까지 파고들어 NaN·외부 URI·노드/재질/텍스처 수·축·바닥을 더 본다.
+
+### 4.5 `POST /internal/v1/generation-jobs/{jobId}/fail`
+
+요청 `{ "errorCode": "GPU_OOM", "errorMessage": "...", "retryable": true }` →
+응답 `{ "jobId", "status", "attemptCount" }`.
+
+- **재시도 예산은 서버가 센다** (`app.generation.max-system-retries`, 기본 2).
+  worker 가 스스로 몇 번 돌릴지 정하면 죽은 worker 의 재시도가 영영 끝나지 않는다.
+- `retryable` + 예산 남음 + 취소 요청 없음 → `QUEUED` 로 되돌리고 `attemptCount` 증가.
+- 그 밖에는 `FAILED` 로 끝낸다.
+
+### 4.6 임대 만료 회수 (스케줄러)
+
+worker 가 죽거나 네트워크가 끊기면 작업이 "실행 중"인 채로 영원히 남고, 그 사용자는
+동시 작업 제한에 걸려 새로 만들지도 못한다. 그래서 `lease_expires_at` 이 지난 진행 작업을
+주기적으로 회수한다.
+
+- 취소 요청이 있던 작업 → `CANCELLED`
+- 재시도 예산 남음 → `QUEUED` (다른 worker 가 가져간다)
+- 예산 소진 → `TIMEOUT`
 
 ## 5. 저장·자산 (미구현 — 6단계)
 
