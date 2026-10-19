@@ -5,6 +5,7 @@ import { Merger, vcMat, lmat } from './city.js';
 import { LANDMARKS, GU } from './seoulMap.js';
 import { box, mat, makeSign, makeChicken } from './world.js';
 import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
+import { SHOP_BUILDERS } from './shops.js';
 
 const RED = '#a8322d', DAN = '#3d8a6e', GIWA = '#4a4f58', STONE = '#c9c1b2', STONE2 = '#b3ab9b', WHITE = '#f1ece2';
 let VC; // 공용 정점색 재질
@@ -778,6 +779,9 @@ const B = {
 function world_ltree(tree) { tree(2.6, 1.6, 'round', 1.25); }
 
 // 비행기 (공항·하늘)
+// 상점·내 집 건물 (shops.js)
+Object.assign(B, SHOP_BUILDERS);
+
 export function makePlane(body = '#ffffff', stripe = '#2f6fd8') {
   const g = new THREE.Group();
   box(0.6, 0.6, 3.6, body, 0, 0.75, 0, g);

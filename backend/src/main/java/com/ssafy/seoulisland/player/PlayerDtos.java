@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.player;
 
+import java.util.List;
 import java.util.Map;
 
 import jakarta.validation.constraints.Max;
@@ -37,7 +38,9 @@ public final class PlayerDtos {
             long coins,
             Map<String, Integer> best,
             Map<String, Object> dex,
-            Map<String, Object> stamps) {
+            Map<String, Object> stamps,
+            Map<String, Integer> inventory,
+            List<Map<String, Object>> house) {
     }
 
     public record StampResponse(int reward, PlayerResponse player) {

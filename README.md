@@ -39,6 +39,12 @@ npm run dev
 - **맵:** 서울 구 경계를 따라 만든 섬, 한강과 다리 6개(양화·마포·한강·반포·성수·잠실), 지천과 석촌호수, 반포 달빛무지개분수, 명소 안내판 43곳.
 - **미니게임 23종:** 노란 별 옆 주민에게 말을 걸면 시작해요. 점수만큼 벨을 받고, 결과 화면과 🏆 랭킹 창에서 순위를 볼 수 있어요.
 - **교통:** 지하철 2호선 6개 역, 한강 수상택시 직접 운전, 벨을 내는 택시.
+- **상점 (가게 안으로 들어가서 주인에게 말 걸기):**
+  - 성수동 **편집샵** — 옷(윗옷·아래옷·모자·소품) 사기 · 입어 보기 · 반값에 팔기
+  - 압구정 **성형외과** — 눈·입·눈썹·볼 바꾸기 (300벨)
+  - 홍대 **미용실** — 머리 모양 7가지(150벨) · 머리/털 색(80벨)
+  - 논현동 **가구점** — 가구 12종 사고팔기
+  - 북촌 **내 집** — 옷장에서 갈아입기, 🛋 가구 배치로 산 가구 놓기 · 옮기기(E) · 돌리기(R)
 - **하루의 흐름:** 실제 7초 = 게임 10분. 해가 지면 노을 테마로 바뀌고 가로등이 켜져요. 팔각정 망원경 야경 도장 +50벨.
 - **웹캠(선택):** 손 인식 10종 · 몸 인식 2종 게임 (MediaPipe, 영상은 브라우저 밖으로 나가지 않음).
 
@@ -48,19 +54,23 @@ npm run dev
 frontend/
   src/
     main.jsx, App.jsx        캔버스 + React 화면 조립
-    components/              주민 등록 · HUD · 대화 · 택시 · 지하철 · 미니게임 표시줄 · 결과 · 랭킹
+    components/              주민 등록 · HUD · 대화 · 택시 · 지하철 · 미니게임 표시줄 · 결과 · 랭킹 · 상점 창
     game/
       engine.js              게임 루프 · 입력 · 카메라 · 교통 · 결과 처리 (React와는 ui.js로 연결)
       ui.js                  엔진 ↔ React 상태 저장소 (useSyncExternalStore)
       save.js                저장: 서버 우선, 안 되면 localStorage
       world.js, seoulMap.js  서울 모양 섬 · 타일맵
       toon.js                그림체 (툰 셰이딩 · 색 보정 · 둥근 상자 · 휘는 지평선 · 노을 색)
-      character.js, npcs.js  주민 캐릭터 · 미니게임 주민
+      character.js, npcs.js  주민 캐릭터(옷·얼굴·머리 모양) · 미니게임 주민
+      shops.js, interior.js  상점·내 집 건물과 가게 안 장면
+      furniture.js           가구 모형
       minigames/             미니게임 23종 (base.js 공통 뼈대)
     api/client.js            백엔드 API 호출
     styles/style.css         서울섬 테마 (낮: Jua, 노을: Gowun Batang)
+shared/items.json           상점 목록 (옷·가구·성형외과/미용실 요금) — 프론트와 백엔드가 같이 읽음
 backend/
   src/main/java/com/ssafy/seoulisland/
+    shop/                    상점 (사고팔기 · 모습 바꾸기 · 내 집 가구 배치)
     player/                  주민 (등록·조회·생김새/도감 저장·벨 쓰기·도장)
     record/                  미니게임 최고 기록 · 랭킹
     game/GameCatalog.java    미니게임 23종 id (프론트와 같아야 함)
@@ -80,6 +90,11 @@ backend/
 | POST | `/api/players/{id}/stamps/{stampId}` | 도장 (처음 한 번만 보상, `nightView` = 50벨) |
 | GET | `/api/rankings/{gameId}?size=10` | 미니게임 랭킹 |
 | GET | `/api/games` | 미니게임 목록 |
+| GET | `/api/shop/items` | 상점 물건 목록 |
+| POST | `/api/players/{id}/items/buy` | 옷·가구 사기 `{ itemId, count }` |
+| POST | `/api/players/{id}/items/sell` | 반값에 팔기 (입고 있는 옷 · 집에 놓인 가구는 안 됨) |
+| POST | `/api/players/{id}/look` | 모습 바꾸기 `{ look, service }` — `wear`(가진 옷만, 무료) · `clinic`(얼굴) · `salon`(머리) |
+| PUT | `/api/players/{id}/house` | 내 집 가구 배치 `{ items: [{ itemId, x, z, rot }] }` (가진 개수만큼, 방 안에만) |
 
 에러는 `{ status, message }` 모양이고 message는 화면에 그대로 보여 줄 수 있는 한국어예요.
 

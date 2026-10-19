@@ -1,0 +1,71 @@
+{
+  "_comment": "서울섬 상점 목록 — 프론트(React)와 백엔드(Spring Boot)가 같이 읽음. 가격을 바꾸면 양쪽에 그대로 반영돼요.",
+  "sellRate": 0.5,
+  "services": {
+    "face": { "name": "얼굴 바꾸기", "price": 300 },
+    "hair": { "name": "머리 모양 바꾸기", "price": 150 },
+    "dye": { "name": "머리·털 색 바꾸기", "price": 80 }
+  },
+  "defaults": { "top": "tee", "bottom": "pants", "hat": "none", "acc": "none" },
+  "free": ["tee", "pants", "none", "straw"],
+  "items": [
+    { "id": "stripe_navy", "kind": "top", "name": "줄무늬 셔츠 (남색)", "price": 280, "style": "stripe", "colors": ["#4a6fa5", "#ffffff"] },
+    { "id": "stripe_pink", "kind": "top", "name": "줄무늬 셔츠 (분홍)", "price": 280, "style": "stripe", "colors": ["#ff8fa3", "#ffffff"] },
+    { "id": "hoodie_yellow", "kind": "top", "name": "노란 후드티", "price": 420, "style": "hoodie", "colors": ["#ffd166"] },
+    { "id": "hoodie_mint", "kind": "top", "name": "민트 후드티", "price": 420, "style": "hoodie", "colors": ["#7fcb98"] },
+    { "id": "overalls_denim", "kind": "top", "name": "청멜빵", "price": 520, "style": "overalls", "colors": ["#ffffff", "#5b84c4"] },
+    { "id": "jacket_brown", "kind": "top", "name": "갈색 재킷", "price": 650, "style": "jacket", "colors": ["#a8743f", "#fff8ec"] },
+    { "id": "dress_pink", "kind": "top", "name": "분홍 원피스", "price": 580, "style": "dress", "colors": ["#ff9fb8"] },
+    { "id": "dress_lilac", "kind": "top", "name": "연보라 원피스", "price": 580, "style": "dress", "colors": ["#c3a6ff"] },
+
+    { "id": "pants_denim", "kind": "bottom", "name": "청바지", "price": 260, "style": "pants", "colors": ["#4a6fa5"] },
+    { "id": "pants_black", "kind": "bottom", "name": "검정 바지", "price": 240, "style": "pants", "colors": ["#3b3b44"] },
+    { "id": "shorts_beige", "kind": "bottom", "name": "베이지 반바지", "price": 200, "style": "shorts", "colors": ["#e8cfa0"] },
+    { "id": "skirt_red", "kind": "bottom", "name": "빨간 치마", "price": 260, "style": "skirt", "colors": ["#ff6b6b"] },
+
+    { "id": "straw", "kind": "hat", "name": "밀짚모자", "price": 150, "style": "straw", "colors": ["#f2d38a", "#ff8fa3"] },
+    { "id": "cap_red", "kind": "hat", "name": "빨간 모자", "price": 180, "style": "cap", "colors": ["#ff6b6b"] },
+    { "id": "beanie_green", "kind": "hat", "name": "초록 비니", "price": 160, "style": "beanie", "colors": ["#7fcb98"] },
+    { "id": "bow_pink", "kind": "hat", "name": "분홍 리본", "price": 120, "style": "bow", "colors": ["#ff8fa3"] },
+    { "id": "crown_flower", "kind": "hat", "name": "꽃 화관", "price": 300, "style": "crown", "colors": ["#ffd166", "#ff8fa3", "#ffffff"] },
+
+    { "id": "glasses_round", "kind": "acc", "name": "동그란 안경", "price": 220, "style": "glasses", "colors": ["#6b4f2e"] },
+    { "id": "sunglasses", "kind": "acc", "name": "선글라스", "price": 260, "style": "sunglasses", "colors": ["#3b3b44"] },
+    { "id": "backpack_yellow", "kind": "acc", "name": "노란 가방", "price": 380, "style": "backpack", "colors": ["#ffd166"] },
+    { "id": "scarf_red", "kind": "acc", "name": "빨간 목도리", "price": 200, "style": "scarf", "colors": ["#ff6b6b"] },
+
+    { "id": "sofa_mint", "kind": "furniture", "name": "민트 소파", "price": 980, "style": "sofa", "colors": ["#7fcb98"], "size": [2.2, 1.0] },
+    { "id": "table_round", "kind": "furniture", "name": "동그란 탁자", "price": 450, "style": "table", "colors": ["#e9b98f"], "size": [1.2, 1.2] },
+    { "id": "chair_wood", "kind": "furniture", "name": "나무 의자", "price": 300, "style": "chair", "colors": ["#c99468"], "size": [0.7, 0.7] },
+    { "id": "bed_pink", "kind": "furniture", "name": "분홍 침대", "price": 1200, "style": "bed", "colors": ["#ff9fb8"], "size": [1.6, 2.4] },
+    { "id": "lamp_floor", "kind": "furniture", "name": "스탠드 조명", "price": 380, "style": "lamp", "colors": ["#ffe7a8"], "size": [0.6, 0.6] },
+    { "id": "shelf_book", "kind": "furniture", "name": "책장", "price": 700, "style": "shelf", "colors": ["#a8743f"], "size": [1.6, 0.5] },
+    { "id": "plant_pot", "kind": "furniture", "name": "화분", "price": 180, "style": "plant", "colors": ["#ff9f6b"], "size": [0.6, 0.6] },
+    { "id": "rug_round", "kind": "furniture", "name": "동그란 러그", "price": 260, "style": "rug", "colors": ["#c3a6ff"], "size": [2.2, 2.2], "flat": true },
+    { "id": "tv_retro", "kind": "furniture", "name": "레트로 TV", "price": 850, "style": "tv", "colors": ["#ffd166"], "size": [1.0, 0.7] },
+    { "id": "piano", "kind": "furniture", "name": "피아노", "price": 1500, "style": "piano", "colors": ["#3b3b44"], "size": [1.6, 0.8] },
+    { "id": "fridge", "kind": "furniture", "name": "냉장고", "price": 900, "style": "fridge", "colors": ["#bfe6f7"], "size": [0.9, 0.8] },
+    { "id": "cushion", "kind": "furniture", "name": "방석", "price": 120, "style": "cushion", "colors": ["#ffd166"], "size": [0.8, 0.8], "flat": true }
+  ],
+  "faces": {
+    "eyes": [
+      { "id": "dot", "name": "콩알 눈" }, { "id": "round", "name": "반짝 눈" }, { "id": "smile", "name": "웃는 눈" },
+      { "id": "sleepy", "name": "졸린 눈" }, { "id": "wink", "name": "윙크" }
+    ],
+    "mouth": [
+      { "id": "small", "name": "작은 입" }, { "id": "cat", "name": "고양이 입" }, { "id": "open", "name": "활짝 웃는 입" }, { "id": "none", "name": "입 없음" }
+    ],
+    "brows": [
+      { "id": "none", "name": "눈썹 없음" }, { "id": "round", "name": "동글 눈썹" }, { "id": "thick", "name": "진한 눈썹" }
+    ],
+    "cheek": [
+      { "id": "blush", "name": "발그레" }, { "id": "freckles", "name": "주근깨" }, { "id": "none", "name": "없음" }
+    ]
+  },
+  "hairStyles": [
+    { "id": "short", "name": "짧은 머리" }, { "id": "bob", "name": "단발" }, { "id": "long", "name": "긴 머리" },
+    { "id": "ponytail", "name": "포니테일" }, { "id": "buns", "name": "양갈래 똥머리" }, { "id": "curly", "name": "곱슬머리" }, { "id": "buzz", "name": "까까머리" }
+  ],
+  "hairColors": ["#6b4226", "#3b2416", "#c98a46", "#f2d38a", "#e8735a", "#8a6bc7", "#ff9fb8", "#7bc8f6"],
+  "furColors": ["#ffffff", "#f0d2a8", "#c98a4b", "#9b6b43", "#a7b0c2", "#f0a040", "#ffd6e0", "#3b3b44"]
+}

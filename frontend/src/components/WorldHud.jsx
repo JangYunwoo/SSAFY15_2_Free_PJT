@@ -3,12 +3,13 @@ import Dialog from './Dialog.jsx';
 import CabPanel from './CabPanel.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
 import RankingPanel from './RankingPanel.jsx';
+import ShopPanel from './ShopPanel.jsx';
 
 const ARROWS = { KeyW: 'M6 15 L12 9 L18 15', KeyA: 'M15 6 L9 12 L15 18', KeyS: 'M6 9 L12 15 L18 9', KeyD: 'M9 6 L15 12 L9 18' };
 const LABEL = { KeyW: '앞으로 걷기', KeyA: '왼쪽으로 걷기', KeyS: '뒤로 걷기', KeyD: '오른쪽으로 걷기' };
 
 // 원래 서울섬 화면 배치: 왼쪽 위 구역·벨, 오른쪽 위 동그란 지도, 왼쪽 아래 시계, 오른쪽 아래 조작법
-export default function WorldHud({ engine, mapRef, visible }) {
+export default function WorldHud({ engine, mapRef, visible, inside }) {
   const hud = useUi((s) => s.hud);
   const coins = useUi((s) => s.player?.coins ?? 0);
   const server = useUi((s) => s.server);
@@ -18,6 +19,9 @@ export default function WorldHud({ engine, mapRef, visible }) {
   const mapBig = useUi((s) => s.mapBig);
   const touring = useUi((s) => s.touring);
   const show = visible && !touring;
+  const place = useUi((s) => s.place);
+  const placing = useUi((s) => s.placing);
+  const shop = useUi((s) => s.shop);
 
   const pad = (code) => ({
     onPointerDown: (e) => { e.preventDefault(); engine?.padKey(code, true); },
@@ -27,14 +31,16 @@ export default function WorldHud({ engine, mapRef, visible }) {
   });
 
   return (
-    <section id="hud" className={show ? '' : 'hidden'}>
+    <section id="hud" className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
       <div className="hud-tl">
-        <span className="pill" id="zoneP"><span id="area">{hud.area}</span><span>{hud.zone}</span></span>
+        <span className="pill" id="zoneP"><span id="area">{inside ? '실내' : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
         <span className="pill" id="bell"><span className="coin" /><b>{coins.toLocaleString()}</b> 벨
           {server === 'offline' && <em className="offline" title="서버에 연결하지 못해서 이 브라우저에만 저장하고 있어요">오프라인</em>}
         </span>
-        <button type="button" className="pill btn-pill" title="택시 부르기 (T)" onClick={() => engine?.openCab()}>🚕 택시 <small>T</small></button>
-        <button type="button" className="pill btn-pill" title="미니게임 랭킹" onClick={() => engine?.openRanking('fruit')}>🏆 랭킹</button>
+        {!inside && <button type="button" className="pill btn-pill" title="택시 부르기 (T)" onClick={() => engine?.openCab()}>🚕 택시 <small>T</small></button>}
+        {!inside && <button type="button" className="pill btn-pill" title="미니게임 랭킹" onClick={() => engine?.openRanking('fruit')}>🏆 랭킹</button>}
+        {inside && place === '내 집' && !placing && !shop && <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
+        {inside && <button type="button" className="pill btn-pill" onClick={() => engine?.leaveShop()}>🚪 나가기</button>}
       </div>
       <div className={`mapWrap${mapBig ? ' big' : ''}`}><canvas ref={mapRef} title="M·클릭: 지도 크게/작게 · 휠: 확대/축소 · 큰 지도는 드래그로 이동" /></div>
       <div id="clock"><small>{hud.date}</small><b><em>{hud.time}</em> <span>{hud.ampm}</span></b></div>
@@ -58,6 +64,15 @@ export default function WorldHud({ engine, mapRef, visible }) {
       <CabPanel engine={engine} />
       <SubwayPanel engine={engine} />
       <RankingPanel engine={engine} />
+      <ShopPanel engine={engine} />
+      {placing && (
+        <div id="placingBar" className="pill">
+          <b>{placing.name}</b> 놓을 자리를 골라요
+          <button type="button" className="btn" onClick={() => engine.rotatePlacing()}>R 돌리기</button>
+          <button type="button" className="btn green" onClick={() => engine.placeHere()}>E 놓기</button>
+          <button type="button" className="btn" onClick={() => engine.cancelPlacing()}>그만</button>
+        </div>
+      )}
     </section>
   );
 }

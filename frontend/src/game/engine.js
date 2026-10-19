@@ -16,6 +16,10 @@ import { Tour } from './tour.js';
 import { U, WORLD_CURVE } from './toon.js';
 import { ui, toast } from './ui.js';
 import { Save } from './save.js';
+import { Interior, SHOP_INFO } from './interior.js';
+import { signTexture } from './textures.js';
+import { toonMat } from './toon.js';
+import { ITEMS } from '../data/catalog.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
@@ -58,6 +62,7 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
   let dialog = null, subway = null, cab = null, tour = null;
   let nearest = null, goal = null, stepT = 0, hint = true;
   let makeLook = { ...S.look };
+  let interior = null, shopDoor = null; // 가게 안 장면 · 들어온 문
 
   // ---------- 화면 전환 ----------
   const fade = document.getElementById('fade');
@@ -81,11 +86,12 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
     mode = m;
     closeDialog();
     ui.set({ mode: m, result: null, countdown: null, ranking: null });
-    U.uCurve.value = m === 'mini' ? 0 : WORLD_CURVE;
-    if (m === 'mini') { U.stOn.value = 0; U.uDusk.value = 0; }
+    U.uCurve.value = m === 'mini' || m === 'interior' ? 0 : WORLD_CURVE;
+    if (m === 'mini' || m === 'interior') { U.stOn.value = 0; U.uDusk.value = 0; }
+    if (m !== 'interior') ui.set({ shop: null, placing: null, place: null });
     if (m === 'make') { player?.position.copy(world.spawn); rebuildPlayer(); }
     if (m === 'world') {
-      if (prev === 'make') rebuildPlayer();
+      if (prev === 'make' || prev === 'interior') rebuildPlayer();
       player.visible = true;
     }
     if (m === 'mini') { ui.set({ mini: { title: '', hint: '', hearts: 0, maxHearts: 0, timer: 100, score: 0, combo: '', showTimer: false } }); mini.setPlayer(S.look); mini.start(); }
@@ -108,6 +114,19 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
     if (e.target.tagName === 'INPUT') return;
     keys.add(e.code);
     if (MOVE_KEYS.includes(e.code)) { goal = null; hideHint(); }
+    if (mode === 'interior') {
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (ui.get().shop) { if (e.code === 'Escape') closeShop(); return; }
+      if (interior?.placing) {
+        if (e.code === 'KeyR' && !e.repeat) { interior.rotatePlacing(); sfx.click(); }
+        else if (['KeyE', 'Enter', 'Space'].includes(e.code) && !e.repeat) placeHere();
+        else if (e.code === 'Escape') { interior.cancelPlacing(); ui.set({ placing: null }); }
+        return;
+      }
+      if ((e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') && !e.repeat) { if (dialog) interact(); else interactInside(); }
+      if (e.code === 'Escape' && dialog) closeDialog();
+      return;
+    }
     if (mode === 'world' && tour) {
       if (['Escape', 'KeyE', 'Enter', 'Space'].includes(e.code) && !e.repeat) { e.preventDefault(); tour.skip(); }
     } else if (mode === 'world' && ui.get().ranking) {
@@ -156,7 +175,7 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
     ui.set({ dialog: { name: dialog.name, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && dialog.i === dialog.lines.length - 1 && dialog.shown >= line.length, pick: dialog.pick } });
   }
   function openDialog(it) {
-    dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' ? it : null, pick: 0 };
+    dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' ? it : null, pick: 0, after: it.after };
     pushDialog();
   }
   function closeDialog() { dialog = null; ui.set({ dialog: null }); }
@@ -173,12 +192,14 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
       if (dialog.shown < line.length) { dialog.shown = line.length; pushDialog(); return; }
       if (dialog.choice && dialog.i === dialog.lines.length - 1) { choose(dialog.pick ? 'no' : 'yes'); return; }
       dialog.i++; dialog.shown = 0;
-      if (dialog.i >= dialog.lines.length) closeDialog(); else pushDialog();
+      if (dialog.i >= dialog.lines.length) { const after = dialog.after; closeDialog(); after?.(); } else pushDialog();
       sfx.click();
       return;
     }
+    if (mode === 'interior') { interactInside(); return; }
     if (!nearest) return;
     goal = null;
+    if (nearest.kind === 'shop') { sfx.open(); enterShop(nearest); return; }
     if (nearest.kind === 'dialog') { sfx.click(); openDialog(nearest); }
     if (nearest.kind === 'subway') { sfx.open(); openSubway(nearest.station); }
     if (nearest.kind === 'watertaxi') {
@@ -197,6 +218,51 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
       sfx.open(); miniEntry = nearest; mini = getGame(nearest.game);
       transition(() => setMode('mini'));
     }
+  }
+
+  // ---------- 가게 안 · 내 집 ----------
+  function enterShop(door) {
+    keys.clear(); closeDialog(); hideHint();
+    transition(() => {
+      shopDoor = door;
+      interior = new Interior(door.shop, { look: S.look, owner: S.name, house: S.house, onLayout: (l) => save.saveHouse(l) });
+      interior.resize(innerWidth / innerHeight);
+      setMode('interior');
+      ui.set({ place: SHOP_INFO[door.shop].title });
+      setTimeout(() => toast(door.shop === 'home' ? `${S.name}의 집이에요. 옷장에서 옷을 갈아입고, 🛋 가구 배치로 꾸며 보세요` : `${SHOP_INFO[door.shop].title}에 들어왔어요`), 400);
+    });
+  }
+  function leaveShop() {
+    interior?.cancelPlacing();
+    transition(() => {
+      interior = null;
+      player.position.set(shopDoor.ret[0], 0, shopDoor.ret[1]); player.rotation.y = 0;
+      setMode('world'); snapCamera();
+    });
+  }
+  function openShopPanel(kind) { sfx.open(); keys.clear(); ui.set({ shop: { kind } }); }
+  function closeShop() { ui.set({ shop: null }); interior?.setLook(S.look); }
+  let insideNearest = null;
+  function interactInside() {
+    if (dialog) return;
+    if (interior.placing) { placeHere(); return; }
+    const n = insideNearest;
+    if (!n) return;
+    if (n.kind === 'exit') { sfx.open(); leaveShop(); }
+    else if (n.kind === 'keeper') { sfx.click(); openDialog({ ...n, after: () => openShopPanel(interior.info.panel) }); }
+    else if (n.kind === 'closet') openShopPanel('wardrobe');
+    else if (n.kind === 'furn') { sfx.click(); interior.pickUp(n.f); ui.set({ placing: { name: n.f.it.name } }); }
+  }
+  function placeHere() {
+    if (interior.confirmPlacing()) { sfx.step(); ui.set({ placing: null }); toast('가구를 놓았어요'); }
+  }
+  function startPlacing(itemId) {
+    if (!interior || interior.kind !== 'home') return;
+    const it = ITEMS[itemId];
+    if (save.owned(itemId) - interior.placedCount(itemId) <= 0) { toast('놓을 수 있는 가구가 없어요. 가구점에서 사 오세요'); return; }
+    ui.set({ shop: null });
+    interior.startPlacing(itemId);
+    ui.set({ placing: { name: it.name } });
   }
 
   // ---------- 지하철 2호선 ----------
@@ -600,6 +666,7 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.fov = camera.aspect < 0.9 ? 62 : 46; camera.updateProjectionMatrix();
     for (const g of Object.values(games)) g.resize(w / h);
+    interior?.resize(w / h);
     sizeMinimap();
   }
   addEventListener('resize', resize);
@@ -627,6 +694,16 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
       dayNight.update(gameMinutes / 60, t, camera.position);
       world.followSun(tour ? tour.focus : player.position);
       renderer.render(world.scene, camera);
+    } else if (mode === 'interior' && interior) {
+      const busy = !!dialog || !!ui.get().shop;
+      insideNearest = interior.update(dt, t, keys, busy);
+      ui.set({ prompt: insideNearest && !busy && !interior.placing ? insideNearest.label : null });
+      if (dialog) {
+        const line = dialog.lines[dialog.i];
+        if (dialog.shown < line.length) { const before = Math.floor(dialog.shown); dialog.shown = Math.min(line.length, dialog.shown + dt * 40); if (Math.floor(dialog.shown) !== before) { if (before % 3 === 0) sfx.talk(); pushDialog(); } }
+      }
+      tickClock(dt);
+      renderer.render(interior.scene, interior.camera);
     } else if (mode === 'mini') {
       mini.update(dt, t, keys);
       tickClock(dt);
@@ -635,6 +712,13 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
     }
     raf = requestAnimationFrame(frame);
   }
+
+  // 북촌 내 집 문패에 내 이름
+  function updateHomePlate() {
+    const plate = world.homePlate; if (!plate || !S.name) return;
+    plate.material[4] = toonMat({ map: signTexture(`${S.name}의 집`, { w: 72, h: 17, size: 10 }) });
+  }
+  updateHomePlate();
 
   rebuildPlayer();
   setMode(resumed && S.name ? 'world' : 'make');
@@ -650,6 +734,7 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
       sfx.unlock(); sfx.open();
       makeLook = { ...look };
       await save.login(name, look);
+      updateHomePlate();
       transition(() => { setMode('world'); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.online ? '' : ' (서버에 연결하지 못해서 이 브라우저에만 저장해요)'}`), 500); });
     },
     interact, choose,
@@ -667,6 +752,21 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
     },
     closeRanking() { ui.set({ ranking: null }); },
     games: () => Object.entries(GAMES).map(([id, G]) => ({ id, title: G.meta.title })),
+    // 가게
+    closeShop, leaveShop, startPlacing,
+    previewLook(patch) { interior?.setLook({ ...S.look, ...patch }); },
+    async buy(itemId) { const r = await save.buy(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 샀어요!`)) : (sfx.miss(), toast(r.message)); return r; },
+    async sell(itemId) { const r = await save.sell(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 팔았어요`)) : (sfx.miss(), toast(r.message)); return r; },
+    async changeLook(patch, service) {
+      const r = await save.changeLook(patch, service);
+      if (r.ok) { sfx.gold(); interior?.setLook(S.look); toast(service === 'wear' ? '갈아입었어요!' : service === 'clinic' ? '새 얼굴이 됐어요!' : '머리를 바꿨어요!'); }
+      else { sfx.miss(); toast(r.message); }
+      return r;
+    },
+    rotatePlacing() { interior?.rotatePlacing(); },
+    placeHere() { if (interior?.placing) placeHere(); },
+    cancelPlacing() { interior?.cancelPlacing(); ui.set({ placing: null }); },
+    homeEdit() { openShopPanel('homeEdit'); },
     padKey(code, down) { if (down) { keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
     dispose() {
       cancelAnimationFrame(raf);
@@ -680,6 +780,6 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
     },
   };
   // 디버그·테스트용
-  window.__game = { api, world, cam, U, save, setTime(h) { gameMinutes = h * 60; }, get player() { return player; }, get mini() { return mini; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  window.__game = { api, world, cam, U, save, setTime(h) { gameMinutes = h * 60; }, get player() { return player; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }

@@ -27,7 +27,7 @@ export default function MakeScreen({ engine }) {
   const human = look.type === 'human';
 
   useEffect(() => {
-    const l = { ...look, hat: look.type === 'human' };
+    const l = { ...look, hat: look.type === 'human' ? 'straw' : 'none' };
     engine.setLook(l);
     drawPortrait(l, faceRef.current);
   }, [look, engine]);
@@ -36,7 +36,7 @@ export default function MakeScreen({ engine }) {
   const start = async () => {
     if (busy) return;
     setBusy(true);
-    await engine.enterWorld(name.trim() || '주민', { ...look, hat: human });
+    await engine.enterWorld(name.trim() || '주민', { ...look, hat: human ? 'straw' : 'none', top: 'tee', bottom: 'pants', acc: 'none' });
   };
 
   return (
@@ -62,7 +62,7 @@ export default function MakeScreen({ engine }) {
             <div className="opt"><span>바지</span><Chips list={CLOTH_COLORS} value={look.pants} onPick={set('pants')} /></div>
           </div>
         </div>
-        <p className="make-note">같은 이름으로 다시 들어오면 모은 벨과 기록을 이어서 할 수 있어요</p>
+        <p className="make-note">같은 이름으로 다시 들어오면 그 주민의 모습·벨·기록으로 이어서 해요</p>
         <div className="btn-row">
           <button type="button" className="btn big green" onClick={start} disabled={busy}>{busy ? '이사 가는 중…' : '서울섬으로 출발!'}</button>
         </div>

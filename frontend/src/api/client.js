@@ -41,4 +41,9 @@ export const api = {
   // 도장 (팔각정 야경 등) — 처음 한 번만 보상
   stamp: (id, stampId) => req('POST', `/players/${id}/stamps/${stampId}`),
   ranking: (gameId, size = 10) => req('GET', `/rankings/${gameId}?size=${size}`),
+  // 상점: 옷·가구 사고팔기, 옷 갈아입기·성형외과·미용실, 내 집 가구 배치
+  buy: (id, itemId, count = 1) => req('POST', `/players/${id}/items/buy`, { itemId, count }),
+  sell: (id, itemId, count = 1) => req('POST', `/players/${id}/items/sell`, { itemId, count }),
+  look: (id, look, service) => req('POST', `/players/${id}/look`, { look, service }),
+  house: (id, items) => req('PUT', `/players/${id}/house`, { items }),
 };

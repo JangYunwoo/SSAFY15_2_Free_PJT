@@ -59,6 +59,10 @@ export const LANDMARKS = [
   { id: 'clawshop', gu: '마포구', x: -31.2, z: 6.6, hw: 1.2, hd: 1.2, zone: 1, ground: 'plaza', door: [0, 1.4] },     // 홍대 인형뽑기 가게
   { id: 'license', gu: '노원구', x: 54, z: -77, hw: 4.6, hd: 3.4, zone: 1, ground: 'plaza', door: [0, 3.6] },          // 도봉운전면허시험장 (카트 레이싱)
   { id: 'worldcup', gu: '마포구', x: -46, z: -4, hw: 4.8, hd: 4, zone: 1, ground: 'plaza', door: [0, 4.3] },
+  // 상점·내 집 (가게 안으로 들어갈 수 있음 — interior.js)
+  { id: 'boutique', gu: '성동구', x: 48.6, z: 6.9, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 성수동 편집샵
+  { id: 'salon', gu: '마포구', x: -31.8, z: 2.2, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 홍대 미용실
+  { id: 'myhome', gu: '종로구', x: 11.0, z: -14.3, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 북촌 내 집
   // 강남
   { id: 'botanic', gu: '강서구', x: -84.7, z: -5.6, hw: 3, hd: 2.4, zone: 1, ground: 'plaza', door: [3.3, 0] },     // 마곡 서울식물원 (물 주기)
   { id: 'gimpo', gu: '강서구', x: -104, z: 4, hw: 7, hd: 3.5, zone: 1, ground: 'road', door: [7.5, 0] },
@@ -73,6 +77,8 @@ export const LANDMARKS = [
   { id: 'coex', gu: '강남구', x: 50, z: 39, hw: 3.6, hd: 2.4, zone: 1, ground: 'plaza', door: [0, -2.6] },
   { id: 'bongeunsa', gu: '강남구', x: 50, z: 33.5, hw: 2.2, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.8] },
   { id: 'gangnamstn', gu: '강남구', x: 31, z: 49, hw: 1.6, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.8] },
+  { id: 'clinic', gu: '강남구', x: 33.4, z: 30.4, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 압구정 성형외과
+  { id: 'furniture', gu: '강남구', x: 32.4, z: 38.8, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },  // 논현동 가구거리
   { id: 'ballpark', gu: '송파구', x: 66.3, z: 40.5, hw: 1.8, hd: 1.9, zone: 1, ground: 'plaza', door: [0, -2.1] },  // 잠실야구장 (홈런 더비) — 실제보다 조금 동쪽 (탄천 자리를 피함)
   { id: 'lotte', gu: '송파구', x: 74.5, z: 37.5, hw: 2.2, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.4] },
   { id: 'seokchon', gu: '송파구', x: 75, z: 42.5, hw: 3.6, hd: 2.3, zone: 1, door: [0, -2.4] },

@@ -32,7 +32,7 @@ export default function App() {
       <div id="fade" />
       {(!engine || mode === 'loading') && <div id="loading">{error || '서울섬을 불러오는 중…'}</div>}
       {engine && mode === 'make' && <MakeScreen engine={engine} />}
-      <WorldHud engine={engine} mapRef={mapRef} visible={!!engine && mode === 'world'} />
+      <WorldHud engine={engine} mapRef={mapRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'} />
       {/* 미니게임이 시작하자마자 #miniOverlay에 그리기 때문에 늘 붙여 두고 숨기기만 함 */}
       <MiniHud engine={engine} visible={!!engine && mode === 'mini'} />
       {engine && <ResultScreen engine={engine} />}

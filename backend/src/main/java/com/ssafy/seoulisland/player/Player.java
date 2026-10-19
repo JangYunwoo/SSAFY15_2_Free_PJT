@@ -42,6 +42,11 @@ public class Player {
     @Column(name = "stamps_json")
     private String stampsJson;
 
+    /** 내 집 가구 배치 JSON [{itemId, x, z, rot}] */
+    @Lob
+    @Column(name = "house_json")
+    private String houseJson;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -56,6 +61,7 @@ public class Player {
         this.lookJson = lookJson;
         this.dexJson = "{}";
         this.stampsJson = "{}";
+        this.houseJson = "[]";
     }
 
     @PrePersist
@@ -87,9 +93,11 @@ public class Player {
     public long getCoins() { return coins; }
     public String getDexJson() { return dexJson; }
     public String getStampsJson() { return stampsJson; }
+    public String getHouseJson() { return houseJson; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 
     public void setLookJson(String lookJson) { this.lookJson = lookJson; }
     public void setDexJson(String dexJson) { this.dexJson = dexJson; }
     public void setStampsJson(String stampsJson) { this.stampsJson = stampsJson; }
+    public void setHouseJson(String houseJson) { this.houseJson = houseJson; }
 }

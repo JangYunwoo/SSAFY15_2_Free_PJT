@@ -8,6 +8,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: { '/api': 'http://localhost:8080' },
+    // 상점 목록(../shared/items.json)을 백엔드와 같이 씀
+    fs: { allow: ['..'] },
   },
   build: { target: 'es2022', chunkSizeWarningLimit: 1500 },
 });

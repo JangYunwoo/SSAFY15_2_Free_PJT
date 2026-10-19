@@ -14,6 +14,15 @@ java {
     }
 }
 
+// 상점 목록(shared/items.json)을 프론트와 같이 씀 → 클래스패스 맨 위에 items.json 으로 들어감
+sourceSets {
+    main {
+        resources {
+            srcDir '../shared'
+        }
+    }
+}
+
 repositories {
     mavenCentral()
 }
