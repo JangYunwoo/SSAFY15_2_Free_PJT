@@ -1,0 +1,954 @@
+# 두근두근 서울섬 ERD·API 설계
+
+- 기준일: 2026-10-19
+- 대상: MVP 1~8 전체 확장 구조
+- 우선 구현: MVP 2 회원·과일 수집 퀘스트·코인 보상
+- DB 목표: PostgreSQL
+
+## 1. 문서 목적
+
+현재 코드는 `Player`, `PlayerItem`, `GameRecord` 중심의 데모 구조다. MVP 2부터 회원 인증, 퀘스트 진행, 인벤토리, 코인 거래 기록이 필요하다. 이후 AI 자동차, 멀티플레이, 부동산, 거래소까지 확장해도 공통 구조를 다시 만들지 않도록 데이터 경계와 API 규칙을 먼저 고정한다.
+
+이 문서에서 확정하는 것:
+
+- MVP 1~8이 공유할 도메인 경계
+- MVP 2에서 실제 생성할 물리 테이블과 제약조건
+- 클라이언트가 조작할 수 없는 서버 중심 경제 처리
+- 중복 요청, 동시 요청, 재접속 처리
+- 이후 MVP가 연결될 확장 지점
+
+이 문서에서 아직 확정하지 않는 것:
+
+- 퀘스트·게임별 최종 보상 수치
+- 부동산 가격과 거래 수수료
+- AI 생성 비용과 일일 제한
+- 미니게임별 상세 판정 알고리즘
+
+## 2. 현재 구현과 목표 구조
+
+### 2.1 현재 구현
+
+| 영역 | 현재 구현 | 문제 |
+|---|---|---|
+| 사용자 | 닉네임만으로 `POST /api/players` | 같은 닉네임으로 다른 사람이 접속 가능 |
+| 코인 | `player.coins` 직접 증감 | 지급·사용 이유와 중복 지급 추적 어려움 |
+| 게임 보상 | 클라이언트가 `coins` 제출 | 개발자 도구로 보상값 변경 가능 |
+| 아이템 | `player_item(player_id, item_id, count)` | 거래 기록과 예약 수량 없음 |
+| 퀘스트 | 없음 | 수락·진행·완료·보상 상태 저장 불가 |
+| 멀티플레이 | 인메모리 `Island`, `/ws/island` | 서버 재시작 시 세션 소멸, 계정 인증·경기 결과 구조 없음 |
+| DB | 로컬 H2, 배포 MySQL | 목표 PostgreSQL과 동작 차이 발생 가능 |
+| 스키마 | Hibernate `ddl-auto=update` | 배포별 스키마 변경 이력 추적 어려움 |
+
+### 2.2 목표 구조
+
+- `Account`: 로그인 주체
+- `Player`: 게임 캐릭터와 현재 코인 잔액
+- `CoinTransaction`: 모든 코인 증감 원장
+- `ItemDefinition`: 아이템 정의
+- `InventoryStack`: 수량형 아이템 보유량
+- `ItemTransaction`: 모든 아이템 증감 원장
+- `QuestDefinition`: 운영자가 정한 퀘스트 규칙
+- `QuestRun`: 사용자별 퀘스트 실행 기록
+- `CollectibleSpawn`: 맵에 배치된 수집물
+- `PlayerCollectEvent`: 수집 중복 방지 기록
+- `BusinessOperation`: 동일 요청 재전송 시 중복 처리 방지
+
+## 3. 설계 원칙
+
+1. 클라이언트는 입력과 화면 표시만 담당한다.
+2. 서버가 보상, 가격, 잔액, 소유자, 순위를 계산한다.
+3. 코인·아이템 변경은 현재값과 변경 불가능한 원장을 함께 저장한다.
+4. 코인·아이템·퀘스트 상태 변경은 하나의 DB 트랜잭션으로 묶는다.
+5. 수량형 아이템과 자동차·집·AI 작품 같은 고유 자산을 분리한다.
+6. API의 사용자 ID는 세션에서 구한다. 요청 본문의 `playerId`를 신뢰하지 않는다.
+7. 경제 변경 API는 `Idempotency-Key`로 중복 실행을 막는다.
+8. 콘텐츠 규칙은 버전으로 고정한다. 진행 중인 퀘스트 규칙을 중간에 바꾸지 않는다.
+9. PostgreSQL 제약조건과 Flyway 마이그레이션을 정본으로 사용한다.
+
+## 4. MVP별 데이터 범위
+
+| MVP | 핵심 기능 | 주요 데이터 |
+|---|---|---|
+| 1 | 서울섬 탐험 | 월드, 장소, NPC, 마지막 위치 |
+| 2 | 퀘스트·수입 | 계정, 퀘스트 실행, 수집, 인벤토리, 코인 원장 |
+| 3 | AI 자동차 | 업로드 파일, 생성 작업, 고유 자산, 차량 |
+| 4 | 게임·멀티플레이 | 방, 참가자, 경기 세션, 이벤트, 결과 |
+| 5 | 집·부동산 | 필지, 부동산 자산, 공간, 가구 배치 |
+| 6 | 생활·치장 | 상점 상품, 구매, 장착 슬롯, 외형 |
+| 7 | 콘텐츠 확장 | 교통 서비스, 탑승 기록, 추가 게임·퀘스트 |
+| 8 | 창작 거래소 | 판매 글, 거래, 소유권 이전, 사용권, 정산 |
+
+## 5. 전체 논리 ERD
+
+```mermaid
+erDiagram
+    ACCOUNT ||--|| PLAYER : owns
+    ACCOUNT ||--o{ AUTH_IDENTITY : authenticates_with
+    ACCOUNT ||--o{ AUTH_SESSION : has
+
+    PLAYER ||--o{ BUSINESS_OPERATION : initiates
+    PLAYER ||--o{ COIN_TRANSACTION : owns
+    PLAYER ||--o{ INVENTORY_STACK : owns
+    PLAYER ||--o{ ITEM_TRANSACTION : owns
+
+    CONTENT_VERSION ||--o{ QUEST_DEFINITION : versions
+    NPC_DEFINITION ||--o{ QUEST_DEFINITION : gives
+    QUEST_DEFINITION ||--o{ QUEST_RUN : instantiates
+    PLAYER ||--o{ QUEST_RUN : performs
+
+    WORLD ||--o{ LOCATION : contains
+    LOCATION ||--o{ COLLECTIBLE_SPAWN : contains
+    ITEM_DEFINITION ||--o{ COLLECTIBLE_SPAWN : represents
+    PLAYER ||--o{ PLAYER_COLLECT_EVENT : collects
+    COLLECTIBLE_SPAWN ||--o{ PLAYER_COLLECT_EVENT : claimed_as
+
+    ITEM_DEFINITION ||--o{ INVENTORY_STACK : stacked_as
+    BUSINESS_OPERATION ||--o{ COIN_TRANSACTION : records
+    BUSINESS_OPERATION ||--o{ ITEM_TRANSACTION : records
+
+    PLAYER ||--o{ OWNED_ASSET : owns
+    OWNED_ASSET ||--o| VEHICLE_INSTANCE : details
+    OWNED_ASSET ||--o| PROPERTY_INSTANCE : details
+    OWNED_ASSET ||--o| GENERATED_ASSET : details
+
+    UPLOADED_FILE ||--o{ GENERATION_JOB : inputs
+    GENERATION_JOB ||--o| GENERATED_ASSET : produces
+
+    GAME_DEFINITION ||--o{ GAME_SESSION : starts
+    ROOM ||--o{ ROOM_MEMBER : contains
+    ROOM ||--o| GAME_SESSION : starts
+    GAME_SESSION ||--o{ GAME_PARTICIPANT : contains
+    GAME_PARTICIPANT ||--o| GAME_RESULT : receives
+
+    PROPERTY_PARCEL ||--o| PROPERTY_INSTANCE : occupied_by
+    PROPERTY_INSTANCE ||--|| SPACE_INSTANCE : contains
+    SPACE_INSTANCE ||--o{ PLACED_ASSET : contains
+
+    OWNED_ASSET ||--o{ MARKET_LISTING : listed_as
+    MARKET_LISTING ||--o| MARKET_TRADE : completes
+    MARKET_TRADE ||--o{ ASSET_LICENSE : grants
+```
+
+## 6. MVP 2 물리 ERD
+
+MVP 2에서는 아래 테이블만 실제 마이그레이션한다. 이후 MVP 테이블은 논리 설계로 유지한다.
+
+```mermaid
+erDiagram
+    ACCOUNT {
+        uuid id PK
+        varchar role
+        varchar status
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    AUTH_IDENTITY {
+        uuid id PK
+        uuid account_id FK
+        varchar provider
+        varchar provider_subject UK
+        varchar password_hash
+        timestamptz last_login_at
+    }
+    PLAYER {
+        uuid id PK
+        uuid account_id FK_UK
+        varchar nickname UK
+        bigint coin_balance
+        bigint row_version
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    BUSINESS_OPERATION {
+        uuid id PK
+        uuid actor_player_id FK
+        varchar operation_type
+        varchar idempotency_key
+        varchar request_hash
+        varchar status
+    }
+    CONTENT_VERSION {
+        uuid id PK
+        varchar version UK
+        varchar status
+    }
+    ITEM_DEFINITION {
+        uuid id PK
+        varchar code UK
+        varchar name
+        varchar item_type
+        boolean stackable
+        boolean tradable
+    }
+    INVENTORY_STACK {
+        uuid player_id PK_FK
+        uuid item_definition_id PK_FK
+        integer quantity
+        integer reserved_quantity
+        bigint row_version
+    }
+    ITEM_TRANSACTION {
+        uuid id PK
+        uuid player_id FK
+        uuid item_definition_id FK
+        integer quantity_delta
+        varchar reason_type
+        uuid reason_id
+        uuid business_operation_id FK
+        timestamptz created_at
+    }
+    COIN_TRANSACTION {
+        uuid id PK
+        uuid player_id FK
+        bigint amount
+        bigint balance_after
+        varchar reason_type
+        uuid reason_id
+        uuid business_operation_id FK
+        timestamptz created_at
+    }
+    NPC_DEFINITION {
+        uuid id PK
+        varchar code
+        varchar name
+        jsonb position
+        uuid content_version_id FK
+    }
+    QUEST_DEFINITION {
+        uuid id PK
+        varchar code
+        varchar title
+        uuid npc_id FK
+        varchar repeat_type
+        jsonb objective_config
+        bigint reward_coins
+        uuid content_version_id FK
+        varchar status
+    }
+    QUEST_RUN {
+        uuid id PK
+        uuid player_id FK
+        uuid quest_definition_id FK
+        integer attempt_no
+        varchar status
+        integer current_count
+        integer target_count
+        bigint reward_coins_snapshot
+        uuid content_version_id FK
+        timestamptz accepted_at
+        timestamptz claimed_at
+    }
+    COLLECTIBLE_SPAWN {
+        uuid id PK
+        varchar spawn_code
+        uuid item_definition_id FK
+        jsonb position
+        integer respawn_seconds
+        boolean active
+    }
+    PLAYER_COLLECT_EVENT {
+        uuid id PK
+        uuid player_id FK
+        uuid spawn_id FK
+        varchar spawn_cycle_key
+        uuid quest_run_id FK
+        timestamptz collected_at
+    }
+
+    ACCOUNT ||--o{ AUTH_IDENTITY : has
+    ACCOUNT ||--|| PLAYER : owns
+    PLAYER ||--o{ BUSINESS_OPERATION : initiates
+    PLAYER ||--o{ QUEST_RUN : performs
+    PLAYER ||--o{ INVENTORY_STACK : owns
+    PLAYER ||--o{ COIN_TRANSACTION : owns
+    PLAYER ||--o{ ITEM_TRANSACTION : owns
+    CONTENT_VERSION ||--o{ QUEST_DEFINITION : versions
+    NPC_DEFINITION ||--o{ QUEST_DEFINITION : gives
+    QUEST_DEFINITION ||--o{ QUEST_RUN : creates
+    ITEM_DEFINITION ||--o{ INVENTORY_STACK : stacked_as
+    ITEM_DEFINITION ||--o{ COLLECTIBLE_SPAWN : appears_as
+    COLLECTIBLE_SPAWN ||--o{ PLAYER_COLLECT_EVENT : collected_as
+    QUEST_RUN ||--o{ PLAYER_COLLECT_EVENT : progresses
+    BUSINESS_OPERATION ||--o{ COIN_TRANSACTION : records
+    BUSINESS_OPERATION ||--o{ ITEM_TRANSACTION : records
+```
+
+## 7. MVP 2 테이블 계약
+
+### 7.1 `accounts`
+
+| 컬럼 | 타입 | 규칙 |
+|---|---|---|
+| `id` | UUID | PK |
+| `role` | VARCHAR(20) | `USER`, `ADMIN` |
+| `status` | VARCHAR(20) | `ACTIVE`, `SUSPENDED`, `DELETED` |
+| `created_at` | TIMESTAMPTZ | 필수 |
+| `updated_at` | TIMESTAMPTZ | 필수 |
+
+게임 데이터는 `account_id`에 연결한다. 나중에 LOCAL 로그인을 GitLab OAuth로 바꿔도 플레이어와 경제 데이터는 유지한다.
+
+### 7.2 `auth_identities`
+
+| 컬럼 | 타입 | 규칙 |
+|---|---|---|
+| `id` | UUID | PK |
+| `account_id` | UUID | FK `accounts.id` |
+| `provider` | VARCHAR(20) | `LOCAL`, `GITLAB` |
+| `provider_subject` | VARCHAR(255) | LOCAL 로그인 ID 또는 GitLab `sub` |
+| `password_hash` | VARCHAR(255) | LOCAL만 필수 |
+| `last_login_at` | TIMESTAMPTZ | 최근 로그인 시각 |
+
+유일 조건: `(provider, provider_subject)`.
+
+이메일만 같다는 이유로 LOCAL 계정과 GitLab 계정을 자동 연결하지 않는다. 로그인한 사용자가 연결 작업을 명시적으로 수행한다.
+
+### 7.3 `players`
+
+| 컬럼 | 타입 | 규칙 |
+|---|---|---|
+| `id` | UUID | PK |
+| `account_id` | UUID | FK, UNIQUE |
+| `nickname` | VARCHAR(20) | UNIQUE |
+| `coin_balance` | BIGINT | `CHECK (coin_balance >= 0)` |
+| `last_position` | JSONB | MVP 1 위치 복원용 |
+| `row_version` | BIGINT | 낙관적 잠금 |
+| `created_at` | TIMESTAMPTZ | 필수 |
+| `updated_at` | TIMESTAMPTZ | 필수 |
+
+`coin_balance`는 빠른 조회용 현재값이다. 모든 변경 근거는 `coin_transactions`에 남긴다.
+
+### 7.4 `business_operations`
+
+| 컬럼 | 타입 | 규칙 |
+|---|---|---|
+| `id` | UUID | PK |
+| `actor_player_id` | UUID | FK |
+| `operation_type` | VARCHAR(40) | `QUEST_ACCEPT`, `COLLECT`, `QUEST_CLAIM` 등 |
+| `idempotency_key` | VARCHAR(100) | 클라이언트 생성 키 |
+| `request_hash` | VARCHAR(64) | 같은 키에 다른 본문 사용 방지 |
+| `status` | VARCHAR(20) | `STARTED`, `COMMITTED`, `FAILED` |
+| `response_status` | INTEGER | 기존 응답 재사용 |
+| `response_body` | JSONB | 기존 응답 재사용 |
+| `created_at` | TIMESTAMPTZ | 필수 |
+| `completed_at` | TIMESTAMPTZ | 완료 시각 |
+
+유일 조건: `(actor_player_id, operation_type, idempotency_key)`.
+
+같은 키와 같은 요청이면 기존 결과를 반환한다. 같은 키에 다른 요청이면 `409 IDEMPOTENCY_KEY_REUSED`를 반환한다.
+
+### 7.5 `item_definitions`
+
+MVP 2 기본 데이터:
+
+| code | name | item_type | stackable | tradable |
+|---|---|---|---|---|
+| `FRUIT` | 과일 | `RESOURCE` | true | false |
+
+아이템 코드는 불변값이다. 기존 코드를 다른 의미로 재사용하지 않는다.
+
+### 7.6 `inventory_stacks`
+
+복합 PK: `(player_id, item_definition_id)`.
+
+제약조건:
+
+- `quantity >= 0`
+- `reserved_quantity >= 0`
+- `reserved_quantity <= quantity`
+
+과일 수집은 `quantity + 1`, 퀘스트 보상 수령은 `quantity - 10`으로 처리한다.
+
+### 7.7 `item_transactions`
+
+아이템 증감 기록. 기존 행을 수정하거나 삭제하지 않는다.
+
+MVP 2 사유:
+
+- `WORLD_COLLECT`: 과일 수집 `+1`
+- `QUEST_CONSUME`: 퀘스트 완료 시 과일 `-10`
+
+유일 조건 예시: `(business_operation_id, player_id, item_definition_id, reason_type)`.
+
+### 7.8 `coin_transactions`
+
+코인 증감 기록. 양수는 수입, 음수는 지출이다.
+
+MVP 2 사유:
+
+- `QUEST_REWARD`: 과일 퀘스트 보상 `+100`
+- 이후 `GAME_REWARD`, `SHOP_PURCHASE`, `TAXI_FARE`, `PROPERTY_BUY`, `MARKET_BUY` 추가
+
+유일 조건 예시: `(business_operation_id, player_id, reason_type)`.
+
+### 7.9 `quest_definitions`
+
+MVP 2 기본 데이터:
+
+```json
+{
+  "code": "FRUIT_DELIVERY_001",
+  "title": "과일 10개 가져오기",
+  "repeatType": "UNLIMITED",
+  "objectiveConfig": {
+    "type": "COLLECT_AND_DELIVER",
+    "itemCode": "FRUIT",
+    "targetCount": 10,
+    "consumeOnClaim": true
+  },
+  "rewardCoins": 100
+}
+```
+
+배포된 정의를 직접 수정하지 않는다. 규칙 변경 시 새 `content_version`을 만든다.
+
+### 7.10 `quest_runs`
+
+상태 전이:
+
+```text
+ACCEPTED -> IN_PROGRESS -> READY_TO_CLAIM -> CLAIMED
+                     \-> FAILED / EXPIRED
+```
+
+규칙:
+
+- 수락 시 목표 수량과 보상 값을 실행 기록에 복사한다.
+- 과일 수집 이벤트가 성공할 때 `current_count`를 증가시킨다.
+- `current_count >= target_count`이면 `READY_TO_CLAIM`으로 바꾼다.
+- `CLAIMED` 상태에서는 다시 보상받을 수 없다.
+- 반복 시 기존 행을 되돌리지 않고 `attempt_no + 1`인 새 행을 만든다.
+
+유일 조건: `(player_id, quest_definition_id, attempt_no)`.
+
+PostgreSQL partial unique index로 한 사용자에게 같은 퀘스트의 진행 중 실행이 동시에 둘 이상 생기지 않게 한다.
+
+```sql
+CREATE UNIQUE INDEX uq_active_quest_run
+ON quest_runs (player_id, quest_definition_id)
+WHERE status IN ('ACCEPTED', 'IN_PROGRESS', 'READY_TO_CLAIM');
+```
+
+### 7.11 `player_collect_events`
+
+같은 과일 스폰을 반복 요청하는 것을 막는다.
+
+유일 조건: `(player_id, spawn_id, spawn_cycle_key)`.
+
+`spawn_cycle_key`는 재생성 회차를 나타낸다. 예: `2026-10-19T05:00:00Z`.
+
+## 8. MVP 2 API 계약
+
+기본 경로: `/api/v1`
+
+### 8.1 인증
+
+#### `POST /api/v1/auth/signup`
+
+```json
+{
+  "loginId": "player01",
+  "password": "<사용자 입력값>",
+  "nickname": "모카"
+}
+```
+
+성공: `201 Created`
+
+```json
+{
+  "player": {
+    "id": "0192...",
+    "nickname": "모카",
+    "coinBalance": 0
+  }
+}
+```
+
+비밀번호 원문은 저장하지 않는다. Spring Security `PasswordEncoder` 결과만 저장한다.
+
+#### `POST /api/v1/auth/login`
+
+```json
+{
+  "loginId": "player01",
+  "password": "<사용자 입력값>"
+}
+```
+
+성공하면 서버 세션을 만들고 HttpOnly 쿠키를 발급한다.
+
+#### `POST /api/v1/auth/logout`
+
+현재 세션을 만료한다. 성공: `204 No Content`.
+
+#### `GET /api/v1/me`
+
+현재 로그인 사용자와 플레이어 정보를 조회한다.
+
+### 8.2 퀘스트
+
+#### `GET /api/v1/quests`
+
+수락 가능한 현재 콘텐츠 버전 퀘스트 목록을 조회한다.
+
+#### `POST /api/v1/quests/{questCode}/accept`
+
+헤더:
+
+```http
+Idempotency-Key: 0192f1f0-...
+```
+
+성공: `201 Created`
+
+```json
+{
+  "questRunId": "0192...",
+  "questCode": "FRUIT_DELIVERY_001",
+  "status": "ACCEPTED",
+  "currentCount": 0,
+  "targetCount": 10,
+  "rewardCoins": 100
+}
+```
+
+#### `GET /api/v1/me/quest-runs`
+
+내 퀘스트 진행 목록을 조회한다. `status` 필터를 선택적으로 받는다.
+
+#### `GET /api/v1/me/quest-runs/{runId}`
+
+내 퀘스트 진행 상세를 조회한다. 다른 사용자의 실행 기록은 `404`로 숨긴다.
+
+### 8.3 과일 수집
+
+#### `POST /api/v1/collectibles/{spawnId}/collect`
+
+헤더:
+
+```http
+Idempotency-Key: 0192f1f1-...
+```
+
+요청:
+
+```json
+{
+  "questRunId": "0192..."
+}
+```
+
+성공: `200 OK`
+
+```json
+{
+  "itemCode": "FRUIT",
+  "inventoryQuantity": 7,
+  "questRun": {
+    "id": "0192...",
+    "status": "IN_PROGRESS",
+    "currentCount": 7,
+    "targetCount": 10
+  }
+}
+```
+
+서버 검증:
+
+- 로그인 사용자와 퀘스트 소유자 일치
+- 퀘스트 상태가 진행 가능 상태인지 확인
+- 스폰 활성 여부와 서버가 계산한 현재 재생성 회차 확인
+- 동일 스폰 회차 중복 수집 여부 확인
+- 비정상적으로 빠른 수집 요청 제한
+
+### 8.4 보상 수령
+
+#### `POST /api/v1/quest-runs/{runId}/claim`
+
+헤더:
+
+```http
+Idempotency-Key: 0192f1f2-...
+```
+
+요청 본문 없음. 보상 금액을 클라이언트가 보내지 않는다.
+
+성공: `201 Created`
+
+```json
+{
+  "operationId": "0192...",
+  "questRunStatus": "CLAIMED",
+  "consumedItems": [
+    { "itemCode": "FRUIT", "quantity": 10 }
+  ],
+  "grantedCoins": 100,
+  "coinBalance": 100
+}
+```
+
+서버 처리 순서:
+
+1. `quest_run` 행 잠금
+2. 상태가 `READY_TO_CLAIM`인지 확인
+3. `inventory_stack` 행 잠금
+4. 과일 10개 보유 확인
+5. 과일 10개 차감
+6. `item_transaction`에 `-10` 기록
+7. 플레이어 코인 100 증가
+8. `coin_transaction`에 `+100`과 결과 잔액 기록
+9. 퀘스트 상태를 `CLAIMED`로 변경
+10. 모든 변경을 한 번에 커밋
+
+하나라도 실패하면 전체 롤백한다.
+
+### 8.5 인벤토리·코인
+
+- `GET /api/v1/me/inventory`
+- `GET /api/v1/me/wallet`
+- `GET /api/v1/me/coin-transactions?cursor={cursor}&size=20`
+
+예시:
+
+```json
+{
+  "coinBalance": 100,
+  "recentTransactions": [
+    {
+      "id": "0192...",
+      "amount": 100,
+      "reasonType": "QUEST_REWARD",
+      "reasonId": "0192...",
+      "balanceAfter": 100,
+      "createdAt": "2026-10-19T05:30:00Z"
+    }
+  ]
+}
+```
+
+## 9. 공통 API 규칙
+
+### 9.1 인증과 권한
+
+- 브라우저 세션 쿠키: `HttpOnly`, 운영 환경 `Secure`, `SameSite=Lax`
+- 세션 저장: Spring Session JDBC 기본 테이블 `SPRING_SESSION`, `SPRING_SESSION_ATTRIBUTES`
+- 상태 변경 요청: CSRF 방어 적용
+- 본인 리소스: `/me` 사용
+- 관리자 API: `/api/v1/admin`으로 분리
+- AI worker API: `/internal/v1`과 별도 서비스 인증 사용
+
+### 9.2 상태 코드
+
+| HTTP | 사용 |
+|---|---|
+| `200` | 조회·일반 처리 성공 |
+| `201` | 회원·퀘스트 실행·거래 등 리소스 생성 |
+| `202` | AI 생성 작업 접수 |
+| `204` | 로그아웃·취소 성공 |
+| `400` | 요청 형식 오류 |
+| `401` | 로그인 필요 |
+| `403` | 권한 없음 |
+| `404` | 리소스 없음 또는 타인 리소스 숨김 |
+| `409` | 중복 요청·이미 처리됨·버전 충돌 |
+| `422` | 코인 부족·퀘스트 조건 미달 등 업무 규칙 실패 |
+| `429` | 요청 빈도 초과 |
+
+### 9.3 오류 형식
+
+```json
+{
+  "code": "QUEST_NOT_READY",
+  "message": "과일 10개를 모두 모아야 합니다.",
+  "requestId": "0192...",
+  "details": {
+    "currentCount": 9,
+    "targetCount": 10
+  }
+}
+```
+
+### 9.4 페이지네이션
+
+커지는 거래·결과 목록은 커서 방식을 사용한다.
+
+```json
+{
+  "items": [],
+  "nextCursor": "opaque-cursor-or-null"
+}
+```
+
+### 9.5 ID와 시간
+
+- 신규 ID: UUID
+- 시간: UTC `TIMESTAMPTZ`, API는 ISO-8601
+- 코인: 정수 `BIGINT`
+- 위치·게임별 설정: PostgreSQL `JSONB`
+
+## 10. 트랜잭션·동시성 규칙
+
+### 10.1 퀘스트 보상
+
+`quest_run`, `inventory_stack`, `player` 순으로 잠근다. 동일 실행 기록을 동시에 청구해도 첫 요청만 성공한다.
+
+### 10.2 코인 변경
+
+모든 코인 변경은 다음 작업을 한 트랜잭션으로 처리한다.
+
+```text
+player.coin_balance 변경
++ coin_transaction 추가
++ 관련 업무 상태 변경
+```
+
+원장만 생성되거나 잔액만 변경되는 상태를 허용하지 않는다.
+
+### 10.3 아이템 변경
+
+모든 아이템 변경은 다음 작업을 한 트랜잭션으로 처리한다.
+
+```text
+inventory_stack.quantity 변경
++ item_transaction 추가
++ 수집/퀘스트/구매 상태 변경
+```
+
+### 10.4 중복 요청
+
+- 네트워크 재시도는 같은 `Idempotency-Key` 사용
+- 서버는 기존 `business_operation` 응답 재사용
+- 동일 키와 다른 요청 본문은 `409`
+- 코인·아이템·소유권 작업 기록은 자동 삭제하지 않음
+
+## 11. 개발자 도구 조작 방지
+
+브라우저의 JavaScript와 요청은 사용자가 바꿀 수 있다. 프론트 코드를 숨기는 방식이 아니라 서버가 중요한 값을 받지 않는 방식으로 막는다.
+
+금지할 API:
+
+- `POST /coins/add`
+- `PATCH /players/{id}/balance`
+- 게임 결과 요청의 `rewardCoins`
+- 구매 요청의 `price`, `sellerId`, `ownerId`
+
+서버가 결정할 값:
+
+- 퀘스트 보상 코인
+- 상점·택시·부동산·거래소 가격
+- 현재 자산 소유자
+- 경기 최종 점수·순위·보상
+- 과일 수집 가능 여부
+
+솔로 카메라 게임의 실제 신체 동작 여부는 브라우저 MediaPipe만으로 완전히 증명할 수 없다. 서버는 플레이 시간, 이벤트 순서, 요청 빈도, 점수 상한, 일일 보상 상한을 검증한다. 경제 영향이 큰 경쟁 게임은 서버가 경기 상태를 계산한다.
+
+## 12. 이후 MVP 확장 ERD·API
+
+### 12.1 MVP 3 AI 자동차
+
+추가 테이블:
+
+- `uploaded_files`
+- `generation_jobs`
+- `owned_assets`
+- `generated_assets`
+- `asset_files`
+- `vehicle_instances`
+- `coin_holds`
+
+API:
+
+- `POST /api/v1/uploads/presign`
+- `POST /api/v1/uploads/{fileId}/finalize`
+- `POST /api/v1/generation-jobs`
+- `GET /api/v1/generation-jobs/{jobId}`
+- `GET /api/v1/me/assets`
+- `POST /api/v1/me/vehicles/{assetId}/select`
+- `POST /internal/v1/generation-jobs/claim`
+- `POST /internal/v1/generation-jobs/{jobId}/heartbeat`
+- `POST /internal/v1/generation-jobs/{jobId}/complete`
+- `POST /internal/v1/generation-jobs/{jobId}/fail`
+
+AI 생성은 오래 걸리므로 결제 코인을 즉시 차감하지 않는다. 시작 시 `HELD`, 성공 시 `CAPTURED`, 실패·시간 초과 시 `RELEASED`로 처리한다.
+
+### 12.2 MVP 4 게임·멀티플레이
+
+추가 테이블:
+
+- `game_definitions`, `rooms`, `room_members`
+- `game_sessions`, `game_participants`
+- `game_events`, `game_results`
+
+API:
+
+- `POST /api/v1/rooms`
+- `POST /api/v1/rooms/{roomId}/join`
+- `POST /api/v1/rooms/{roomId}/leave`
+- `POST /api/v1/rooms/{roomId}/start`
+- `GET /api/v1/game-sessions/{sessionId}`
+- `GET /api/v1/me/game-results`
+- WebSocket `/ws/v1/rooms/{roomId}`
+
+최종 점수·순위·코인은 서버가 확정한다. 연결 종료 후 기본 20초 재접속 유예를 둔다.
+
+### 12.3 MVP 5 집·부동산
+
+추가 테이블:
+
+- `property_parcels`, `property_instances`
+- `space_instances`, `placed_assets`
+- `asset_transfers`
+
+API:
+
+- `GET /api/v1/properties`
+- `POST /api/v1/property-parcels/{parcelId}/purchase`
+- `GET /api/v1/me/properties`
+- `POST /api/v1/spaces/{spaceId}/placements`
+- `PATCH /api/v1/placements/{placementId}`
+- `DELETE /api/v1/placements/{placementId}`
+
+동시 구매는 필지 행을 잠근다. 먼저 커밋한 사용자만 소유권을 얻고 실패한 사용자의 코인은 차감하지 않는다.
+
+### 12.4 MVP 6 생활·치장
+
+추가 테이블:
+
+- `shop_offers`, `shop_purchases`
+- `equipped_items`
+
+API:
+
+- `GET /api/v1/shop/offers`
+- `POST /api/v1/shop/purchases`
+- `GET /api/v1/me/equipment`
+- `PUT /api/v1/me/equipment/{slot}`
+- `DELETE /api/v1/me/equipment/{slot}`
+
+### 12.5 MVP 7 콘텐츠 확장
+
+추가 테이블:
+
+- `transport_services`, `transport_rides`
+
+API:
+
+- `GET /api/v1/transport-services`
+- `POST /api/v1/transport-services/{serviceId}/rides`
+
+택시 요금은 서버가 노선 규칙으로 계산한다. 클라이언트가 완료 여부나 요금을 결정하지 않는다.
+
+### 12.6 MVP 8 창작 거래소
+
+추가 테이블:
+
+- `market_listings`, `market_trades`
+- `asset_transfers`, `asset_licenses`
+- `content_reports`
+
+API:
+
+- `GET /api/v1/market/listings`
+- `POST /api/v1/market/listings`
+- `DELETE /api/v1/market/listings/{listingId}`
+- `POST /api/v1/market/listings/{listingId}/purchase`
+- `GET /api/v1/me/market/trades`
+- `GET /api/v1/me/licenses`
+- `POST /api/v1/reports`
+
+소유권 판매와 사용권 판매를 구분한다. 구매 요청에는 가격과 판매자를 받지 않는다. 서버가 현재 판매 글과 자산 소유권을 다시 조회한다.
+
+## 13. 현재 코드 전환 계획
+
+### 13.1 의존성
+
+백엔드 목표 의존성:
+
+- PostgreSQL JDBC Driver
+- Flyway
+- Spring Security
+- Spring Session JDBC
+- Spring Data JPA
+- Bean Validation
+
+### 13.2 데이터 전환
+
+| 현재 | 목표 | 처리 |
+|---|---|---|
+| `player.id` BIGINT | `players.id` UUID | MVP 개발 DB는 초기화 후 재생성 권장 |
+| `player.nickname` 로그인 | `auth_identities` LOCAL 로그인 | 계정과 플레이어 분리 |
+| `player.coins` | `players.coin_balance` | 초기 잔액 이전 후 `MIGRATION_OPENING_BALANCE` 원장 생성 |
+| `player_item` | `inventory_stacks` | 아이템 코드 매핑 후 수량 이전 |
+| `game_record` | 이후 `game_results`·랭킹 읽기 모델 | MVP 4에서 전환 |
+| JSON 외형·집 | 정규 구조 또는 목적별 JSONB | 해당 MVP에서 단계적 전환 |
+
+현재 데이터가 시연용뿐이면 복잡한 변환 마이그레이션보다 새 PostgreSQL 개발 DB를 만드는 편이 안전하다. 보존해야 할 사용자 데이터가 생긴 뒤에는 Flyway 데이터 마이그레이션을 작성한다.
+
+### 13.3 API 전환
+
+1. 기존 `/api`는 프론트 전환 동안만 유지한다.
+2. 새 기능은 `/api/v1`에 구현한다.
+3. 프론트를 세션 기반 `/api/v1/me` 구조로 전환한다.
+4. 기존 `playerId` 기반 쓰기 API를 제거한다.
+5. 기존 `records` 요청의 `coins` 필드를 제거하고 서버 보상 정책을 사용한다.
+
+## 14. 로컬 개발 구성
+
+초기 구성:
+
+```text
+Docker Compose
+└── PostgreSQL + named volume
+
+호스트 실행
+├── Spring Boot
+├── React/Vite
+└── Python GPU worker (MVP 3부터)
+```
+
+원칙:
+
+- PostgreSQL은 백엔드 컨테이너 내부에 넣지 않는다.
+- named volume으로 컨테이너 재시작 후에도 데이터를 유지한다.
+- 비밀번호와 OAuth secret은 환경 변수로 전달하고 Git에 저장하지 않는다.
+- 로컬은 `ddl-auto=validate`, 스키마 변경은 Flyway로 수행한다.
+
+## 15. MVP 2 구현 순서
+
+1. Docker Compose PostgreSQL과 named volume 추가
+2. PostgreSQL·Flyway·Security·Session JDBC 의존성 추가
+3. 계정·인증·플레이어 마이그레이션과 엔티티 구현
+4. 회원가입·로그인·로그아웃·`/me` 구현
+5. 아이템 정의·인벤토리·아이템 원장 구현
+6. 코인 잔액·코인 원장·업무 작업 구현
+7. 퀘스트 정의·실행 구현
+8. 과일 스폰·수집 중복 방지 구현
+9. 보상 청구 트랜잭션 구현
+10. 프론트의 닉네임 로그인과 `playerId` 요청 제거
+11. 통합 테스트와 컨테이너 재시작 테스트
+
+## 16. MVP 2 검증 기준
+
+- 5명이 각각 회원가입·로그인하고 데이터가 섞이지 않는다.
+- 과일 9개로 보상을 받을 수 없다.
+- 과일 10개 청구 시 과일 10개가 차감되고 100코인이 지급된다.
+- 동일 `Idempotency-Key` 재요청은 같은 응답을 반환한다.
+- 다른 키로 보상 API를 동시에 호출해도 한 번만 지급된다.
+- 재로그인 후 퀘스트·과일·코인이 유지된다.
+- PostgreSQL 컨테이너 재시작 후 데이터가 유지된다.
+- 개발자 도구에서 코인·보상 값을 바꿔도 서버 결과가 변하지 않는다.
+- 모든 코인·아이템 변경에 원장 기록이 존재한다.
+- 치명적 API·DB 오류가 없다.
+
+## 17. 결정이 필요한 수치
+
+구조 변경 없이 설정으로 조정할 값:
+
+- 과일 스폰 개수와 재생성 시간
+- 퀘스트 일일 반복 제한
+- 미니게임별 보상식과 일일 코인 상한
+- 자동차 생성 비용과 재시도 제한
+- 택시·오리배 요금
+- 부동산 가격·수수료
+- 거래소 수수료·제작자 로열티
+
+MVP 2 기본값은 과일 10개, 과일 10개 차감, 100코인 보상, 반복 시 새 `QuestRun` 생성으로 확정한다.
