@@ -1,0 +1,203 @@
+// ============================================================
+//  다른 주민들 (멀티플레이)
+//  - 서버가 0.1초마다 보내 주는 위치를 0.15초 늦게 따라가며 부드럽게 보여 줌 (보간)
+//  - 머리 위 이름표 · 채팅 말풍선은 DOM(#nameTags)으로 그림 (글씨가 또렷하게)
+//    휘는 지평선 셰이더와 같은 식으로 화면 위치를 계산해서 캐릭터 머리에 딱 붙음
+//  - 가게 안 · 미니게임 · 열차 안에 있는 주민은 섬에서 안 보임 (주민 목록엔 나옴)
+// ============================================================
+import * as THREE from 'three';
+import { Avatar } from './character.js';
+import { makeTaxiBoat } from './watertaxi.js';
+import { U } from './toon.js';
+import { ui } from './ui.js';
+
+const DELAY = 150;          // ms: 이만큼 지난 위치를 보여 줌
+const SNAP = 12;            // 한 번에 이만큼 넘게 움직이면 순간이동(택시·지하철)으로 보고 바로 옮김
+const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
+const BUBBLE_SECS = 6, EMOTE_SECS = 2.6;
+export const EMOTES = { wave: '👋', heart: '❤️', laugh: '😆', wow: '❗' };
+const SEEN_ON_ISLAND = new Set(['world', 'tour', 'boat']);
+
+const v3 = new THREE.Vector3();
+
+export class Others {
+  // where(place, x, z): 주민 목록에 보여 줄 "어디에 있는지" 글자
+  constructor(world, layer, { where }) {
+    this.world = world; this.layer = layer; this.where = where;
+    this.list = new Map();
+    this.me = { id: null, name: '', tag: null };
+    this.listT = 0; this.listKey = '';
+  }
+
+  // ---------- 서버 메시지 ----------
+  welcome(m, myName) {
+    this.clear();
+    this.me.id = m.you; this.me.name = myName;
+    this.me.tag = this.makeTag('', true);
+    for (const p of m.players) this.add(p);
+    this.publish(true);
+  }
+  add(p) {
+    if (this.list.has(p.id)) this.remove(p.id);
+    const r = { id: p.id, name: p.name, look: p.look, buf: [], anim: 'idle', place: 'world', waveUntil: 0, boat: null };
+    r.av = this.makeAvatar(p.look);
+    r.tag = this.makeTag(p.name);
+    this.list.set(p.id, r);
+    this.push(r, p);
+    this.publish(true);
+  }
+  remove(id) {
+    const r = this.list.get(id);
+    if (!r) return;
+    r.av.dispose(); r.tag.el.remove();
+    if (r.boat) this.world.scene.remove(r.boat);
+    this.list.delete(id);
+    this.publish(true);
+  }
+  state(ps) { for (const p of ps) { const r = this.list.get(p.id); if (r) this.push(r, p); } }
+  look(id, look) {
+    const r = this.list.get(id);
+    if (!r) return;
+    const { position, rotation } = r.av.root;
+    const pos = position.clone(), ry = rotation.y;
+    r.av.dispose();
+    r.look = look; r.av = this.makeAvatar(look);
+    r.av.root.position.copy(pos); r.av.root.rotation.y = ry;
+  }
+  chat(id, text) { this.bubble(id, text, BUBBLE_SECS, false); }
+  emote(id, e) {
+    this.bubble(id, EMOTES[e] || '❗', EMOTE_SECS, true);
+    const r = this.list.get(id);
+    if (r && e === 'wave') r.waveUntil = performance.now() + EMOTE_SECS * 1000;
+  }
+  clear() {
+    for (const id of [...this.list.keys()]) this.remove(id);
+    this.me.tag?.el.remove();
+    this.me = { id: null, name: '', tag: null };
+    this.publish(true);
+  }
+
+  // ---------- 그리기 ----------
+  makeAvatar(look) {
+    const av = new Avatar(look, { height: 1.7 });
+    av.root.visible = false;
+    this.world.scene.add(av.root);
+    return av;
+  }
+  makeTag(name, mine = false) {
+    const el = document.createElement('div');
+    el.className = `ntag${mine ? ' mine' : ''}`;
+    const bubble = document.createElement('div'); bubble.className = 'nbubble';
+    const label = document.createElement('div'); label.className = 'nname'; label.textContent = name;
+    el.append(bubble, label);
+    if (mine) label.remove();
+    this.layer?.appendChild(el);
+    return { el, bubble, label, until: 0 };
+  }
+  bubble(id, text, secs, emoji) {
+    const tag = id === this.me.id ? this.me.tag : this.list.get(id)?.tag;
+    if (!tag) return;
+    tag.bubble.textContent = text;
+    tag.bubble.classList.toggle('emoji', emoji);
+    tag.bubble.classList.remove('pop'); void tag.bubble.offsetWidth; tag.bubble.classList.add('pop');
+    tag.until = performance.now() + secs * 1000;
+  }
+
+  push(r, p) {
+    const now = performance.now(), last = r.buf[r.buf.length - 1];
+    if (last && Math.hypot(p.x - last.x, p.z - last.z) > SNAP) r.buf.length = 0;
+    // 한동안 가만히 있다가 움직이면, 멈춰 있던 자리에서부터 걸어가게 점 하나 더 넣음
+    else if (last && now - last.t > 300) r.buf.push({ ...last, t: now - 100 });
+    r.buf.push({ t: now, x: p.x, y: p.y, z: p.z, yaw: p.yaw });
+    if (r.buf.length > 24) r.buf.splice(0, r.buf.length - 24);
+    if (p.a) r.anim = p.a;
+    if (p.pl) r.place = p.pl;
+  }
+
+  sample(r, now) {
+    const b = r.buf, rt = now - DELAY;
+    if (!b.length) return null;
+    if (rt <= b[0].t) return b[0];
+    for (let i = 1; i < b.length; i++) {
+      if (b[i].t >= rt) {
+        const a = b[i - 1], c = b[i], k = (rt - a.t) / Math.max(1, c.t - a.t);
+        if (i > 2) b.splice(0, i - 2);
+        return { x: a.x + (c.x - a.x) * k, y: a.y + (c.y - a.y) * k, z: a.z + (c.z - a.z) * k, yaw: c.yaw };
+      }
+    }
+    return b[b.length - 1];
+  }
+
+  // show: 섬 화면일 때만 true · me: 내 위치(내 말풍선용)
+  update(dt, t, camera, { show, me, meVisible = true }) {
+    const now = performance.now();
+    this.layer?.classList.toggle('hidden', !show);
+    camera.updateMatrixWorld();
+    for (const r of this.list.values()) {
+      const s = this.sample(r, now), root = r.av.root;
+      const onIsland = SEEN_ON_ISLAND.has(r.place);
+      if (s) root.position.set(s.x, s.y, s.z);
+      const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
+      root.visible = show && onIsland && !!s && !far;
+      if (root.visible) {
+        const moving = r.anim === 'walk' || r.anim === 'run';
+        r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving });
+      }
+      this.boatFor(r, root.visible && r.place === 'boat', s);
+      this.placeTag(r.tag, root.position, camera, root.visible, now, me);
+    }
+    if (this.me.tag) this.placeTag(this.me.tag, me, camera, show && meVisible, now, me);
+    this.listT -= dt;
+    if (this.listT <= 0) { this.listT = 0.5; this.publish(false, me); }
+  }
+
+  boatFor(r, on, s) {
+    if (on && !r.boat) { r.boat = makeTaxiBoat(); this.world.scene.add(r.boat); }
+    if (!r.boat) return;
+    r.boat.visible = on;
+    if (on) {
+      r.boat.position.set(s.x + Math.sin(s.yaw) * 0.55, s.y + 0.3, s.z + Math.cos(s.yaw) * 0.55);
+      r.boat.rotation.set(0, r.av.root.rotation.y, 0);
+    }
+  }
+
+  placeTag(tag, pos, camera, visible, now, me) {
+    const talking = now < tag.until;
+    const d = me && pos ? Math.hypot(pos.x - me.x, pos.z - me.z) : 0;
+    const showName = visible && tag.label.isConnected && d < NAME_FAR;
+    const showBubble = visible && talking && d < BUBBLE_FAR;
+    if (!showName && !showBubble) { tag.el.style.display = 'none'; return; }
+    // 휘는 지평선 셰이더와 같은 계산 (toon.js: mvPosition.y -= z² · uCurve)
+    v3.set(pos.x, pos.y + 2.0, pos.z).applyMatrix4(camera.matrixWorldInverse);
+    if (v3.z > -0.5) { tag.el.style.display = 'none'; return; }
+    v3.y -= v3.z * v3.z * U.uCurve.value;
+    v3.applyMatrix4(camera.projectionMatrix);
+    tag.el.style.display = '';
+    tag.el.style.transform = `translate(${(v3.x * 0.5 + 0.5) * innerWidth}px, ${(-v3.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -100%)`;
+    tag.el.style.opacity = d > NAME_FAR * 0.7 && !talking ? String(Math.max(0, 1 - (d - NAME_FAR * 0.7) / (NAME_FAR * 0.3))) : '';
+    tag.label.style.display = showName ? '' : 'none';
+    tag.bubble.style.display = showBubble ? '' : 'none';
+  }
+
+  // 주민 목록 (React 👥 창) — 바뀌었을 때만
+  publish(force, me) {
+    const rows = [];
+    if (this.me.id) rows.push({ id: this.me.id, name: this.me.name, where: me ? this.where(me.place, me.x, me.z) : '', me: true });
+    for (const r of this.list.values()) {
+      const p = r.av.root.position;
+      rows.push({ id: r.id, name: r.name, where: this.where(r.place, p.x, p.z), shirt: r.look?.shirt });
+    }
+    const key = JSON.stringify(rows);
+    if (!force && key === this.listKey) return;
+    this.listKey = key;
+    ui.set({ residents: rows });
+    ui.merge('net', { count: rows.length });
+  }
+
+  // 미니맵 점
+  dots() {
+    const out = [];
+    for (const r of this.list.values()) if (r.av.root.visible || (SEEN_ON_ISLAND.has(r.place) && r.buf.length)) out.push({ x: r.av.root.position.x, z: r.av.root.position.z, name: r.name });
+    return out;
+  }
+}

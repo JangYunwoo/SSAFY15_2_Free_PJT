@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { TYPES, SKIN_TONES, HAIR_COLORS, FUR_COLORS, CLOTH_COLORS, drawPortrait } from '../game/character.js';
 import { sfx } from '../game/sfx.js';
+import { api } from '../api/client.js';
 
 // 주민 등록: 이름 · 종류 · 색 고르기 (고를 때마다 뒤쪽 3D 캐릭터가 바뀜)
 function Chips({ list, value, onPick, label }) {
@@ -23,6 +24,7 @@ export default function MakeScreen({ engine }) {
   const [look, setLook] = useState(() => engine.look());
   const [name, setName] = useState(() => engine.name());
   const [busy, setBusy] = useState(false);
+  const [online, setOnline] = useState(null);
   const faceRef = useRef(null);
   const human = look.type === 'human';
 
@@ -31,6 +33,15 @@ export default function MakeScreen({ engine }) {
     engine.setLook(l);
     drawPortrait(l, faceRef.current);
   }, [look, engine]);
+
+  // 지금 섬에 몇 명 있는지 (서버가 꺼져 있으면 안 보여 줌)
+  useEffect(() => {
+    let alive = true;
+    const load = () => api.island().then((r) => alive && setOnline(r)).catch(() => alive && setOnline(null));
+    load();
+    const t = setInterval(load, 5000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
 
   const set = (key) => (v) => setLook((l) => ({ ...l, [key]: v }));
   const start = async () => {
@@ -63,6 +74,7 @@ export default function MakeScreen({ engine }) {
           </div>
         </div>
         <p className="make-note">같은 이름으로 다시 들어오면 그 주민의 모습·벨·기록으로 이어서 해요</p>
+        {online && <p className="make-note make-online">👥 지금 서울섬에 {online.online ? `주민 ${online.online}명이 놀고 있어요` : '아무도 없어요. 첫 주민이 되어 보세요!'}</p>}
         <div className="btn-row">
           <button type="button" className="btn big green" onClick={start} disabled={busy}>{busy ? '이사 가는 중…' : '서울섬으로 출발!'}</button>
         </div>

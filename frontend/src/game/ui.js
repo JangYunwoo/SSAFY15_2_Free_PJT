@@ -25,6 +25,11 @@ const initial = {
   ranking: null,            // 랭킹 창 { gameId, list, loading }
   player: null,             // { id, nickname, coins } (서버 저장)
   server: 'unknown',        // online | offline | unknown
+  // 멀티플레이
+  net: { status: 'off', count: 0, max: 0 }, // off | connecting | online | offline | kicked
+  residents: [],            // 같은 섬 주민 목록 [{ id, name, where, me }]
+  chat: [],                 // 채팅 [{ key, id, name, text, mine, old }]
+  chatOpen: false,          // 채팅 입력 중
 };
 
 let state = initial;

@@ -15,6 +15,9 @@ app:
   cors:
     # 쉼표로 여러 개 (개발: Vite 5173)
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  island:
+    # 서울섬 하나에 같이 있을 수 있는 최대 인원 (넘으면 "꽉 찼어요")
+    max-players: ${ISLAND_MAX_PLAYERS:50}
 
 ---
 # 로컬: 설치 없이 H2 파일 DB (backend/data/), http://localhost:8080/h2-console
