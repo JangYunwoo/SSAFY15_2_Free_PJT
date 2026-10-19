@@ -19,4 +19,10 @@ public interface UploadedFileRepository extends JpaRepository<UploadedFile, UUID
 
     /** 보존 만료 정리용. expires_at 이 NULL 인 영구 파일은 조건에서 빠진다. */
     List<UploadedFile> findByExpiresAtBefore(Instant cutoff);
+
+    /**
+     * 아직 지우지 않은 만료 파일. 구매로 영구 승격된 파일(expires_at IS NULL)과
+     * 이미 지운 파일은 조건에서 빠진다.
+     */
+    List<UploadedFile> findByExpiresAtBeforeAndPurgedAtIsNull(Instant cutoff);
 }

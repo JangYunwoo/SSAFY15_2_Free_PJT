@@ -48,6 +48,11 @@
 | ERR-20261019-011 | 작업 중 브랜치가 바뀌어 빈 MR 이 생성됨 | 1 | P1 | RESOLVED |
 | ERR-20261019-012 | 스케줄러 자기호출로 임대 회수가 커밋되지 않음 | 4 | P1 | RESOLVED |
 | ERR-20261019-013 | 내 자산 목록이 트랜잭션 밖 지연 로딩으로 500 | 6 | P1 | RESOLVED |
+| ERR-20261019-014 | 마이그레이션 개수를 손으로 적은 테스트가 V5 추가에 깨짐 | 7 | P3 | RESOLVED |
+| ERR-20261019-015 | 빈도 제한 테스트가 자기 로그인 요청에 막힘 | 7 | P3 | RESOLVED |
+| ERR-20261019-016 | 테스트가 보낸 한글 헤더 값을 JDK HttpClient 가 거부 | 7 | P3 | RESOLVED |
+| ERR-20261019-017 | 스토리지 장애가 500 으로 나가 재시도 가능함을 못 알림 | 7 | P2 | RESOLVED |
+| ERR-20261019-018 | s3mock 재기동 후 버킷이 사라져 업로드가 404 | 7 | P4 | RESOLVED |
 
 ---
 
@@ -411,3 +416,132 @@
   확인) 이 수정 전 실패, 수정 후 통과. 전체 151/151 통과. 실제 서버 스모크에서도 재확인.
 - 상태: RESOLVED
 - 관련 커밋 또는 PR: `feat/mvp3-save-payment`
+
+---
+
+## ERR-20261019-014: 마이그레이션 개수를 손으로 적은 테스트가 V5 추가에 깨짐
+
+- 단계: 7단계 (자동 테스트)
+- 발생 시각: 2026-10-20 01:10
+- 심각도: P3 (제품 결함 아님, 테스트 설계 문제)
+- 발생 명령 또는 요청: `gradlew.bat clean test` (V5__retention_purge.sql 추가 후)
+- 기대 결과: 마이그레이션을 하나 더해도 관련 없는 테스트는 그대로 통과.
+- 실제 결과: `MigrationAndConstraintTest > 빈 DB 에 Flyway 네 개가 모두 적용된다` 실패.
+  `assertThat(applied).hasSize(4)` 와 `containsExactly("1","2","3","4")` 가 하드코딩되어 있었다.
+- 원인: 테스트가 "파일과 적용 결과가 일치하는가"가 아니라 "개수가 4인가"를 보고 있었다.
+  단계마다 마이그레이션이 늘어나는 프로젝트에서 이런 단언은 매 단계 수정을 강요하고,
+  고치는 과정에서 "숫자만 늘려" 통과시키면 실제 검증력이 사라진다.
+- 수정 내용: `flyway.info().all()` 로 classpath 의 마이그레이션 목록을 읽어
+  `flyway_schema_history` 와 **순서까지 같은지** 비교하도록 바꿨다. 이제 파일이 정본이고,
+  새 마이그레이션을 더해도 이 테스트는 수정할 필요가 없다. 누락·순서 뒤바뀜은 여전히 잡는다.
+- 검증 방법: V5 가 있는 상태에서 `gradlew.bat test` 171/171 통과.
+- 상태: RESOLVED
+- 관련 커밋 또는 PR: `feat/mvp3-operations`
+
+---
+
+## ERR-20261019-015: 빈도 제한 테스트가 자기 로그인 요청에 막힘
+
+- 단계: 7단계 (자동 테스트)
+- 발생 시각: 2026-10-20 00:48
+- 심각도: P3 (테스트 설계 문제)
+- 발생 명령 또는 요청: `gradlew.bat test --tests *OperationsTest`
+  (클래스 전체에 `app.rate-limit.max-requests=5` 적용)
+- 기대 결과: 정리 테스트와 빈도 제한 테스트가 한 클래스에서 함께 통과.
+- 실제 결과: 5개 중 5개가 `IllegalStateException` — 테스트가 쓰는 `signup`/`login`
+  자체가 상한에 걸려 세션을 못 만들었다.
+- 원인: 로그인 전 요청은 행위자를 IP 로 묶는다. 한 테스트 클래스의 모든 메서드가
+  같은 IP 바구니를 공유하므로, 세션 하나당 2회씩 쌓여 세 번째 메서드에서 고갈됐다.
+  **제품 동작은 의도한 대로다** — 로그인 시도를 IP 로 제한하는 것은 무차별 대입 방어다.
+- 수정 내용: 한 클래스에 섞지 않고 둘로 나눴다.
+  - `RetentionCleanupTest`: 상한을 건드리지 않음 (test 프로필의 큰 값 사용).
+  - `RateLimitTest`: `max-requests=5`, `window=1s` 로 낮추고 각 테스트 시작에
+    창 하나를 통째로 쉬어(`@BeforeEach`) 계수기를 확실히 리셋. 창이 짧아진 덕에
+    "창이 지나면 다시 받아 준다"까지 함께 검증하게 됐다.
+- 검증 방법: `RetentionCleanupTest` 4/4, `RateLimitTest` 4/4 통과.
+- 상태: RESOLVED
+- 관련 커밋 또는 PR: `feat/mvp3-operations`
+
+---
+
+## ERR-20261019-016: 테스트가 보낸 한글 헤더 값을 JDK HttpClient 가 거부
+
+- 단계: 7단계 (자동 테스트)
+- 발생 시각: 2026-10-20 01:02
+- 심각도: P3 (테스트 코드 문제)
+- 발생 명령 또는 요청:
+  `X-Worker-Secret: 틀린-비밀` 로 `/internal/v1/generation-jobs/claim` 호출
+- 기대 결과: 401.
+- 실제 결과: 요청이 나가기 전에
+  `java.lang.IllegalArgumentException: invalid header value: "틀린-비밀"`.
+- 원인: HTTP 헤더 값은 ASCII 여야 한다(RFC 9110). `java.net.http.HttpClient` 가
+  전송 전에 막는다. 틀린 비밀을 한글로 적은 것은 읽기 좋으라고 한 것이었는데
+  프로토콜 제약을 어겼다.
+- 수정 내용: 값을 `wrong-secret` 으로 바꿨다. 테스트의 의도(틀린 비밀 → 401)는 그대로다.
+- 검증 방법: `SecurityHardeningTest` 8/8 통과.
+- 상태: RESOLVED
+- 관련 커밋 또는 PR: `feat/mvp3-operations`
+
+---
+
+## ERR-20261019-017: 스토리지 장애가 500 으로 나가 재시도해도 소용없는 것처럼 보임
+
+- 단계: 7단계 (실제 서버 스모크)
+- 발생 시각: 2026-10-20 02:05
+- 심각도: P2 (장애 중 사용자가 복구 가능한 상황을 포기하게 만든다)
+- 발생 명령 또는 요청:
+  ```
+  docker compose stop objectstorage
+  POST /api/v1/uploads/{fileId}/finalize
+  ```
+- 기대 결과: "지금은 안 되지만 잠시 뒤에 다시 하면 된다"가 드러나는 응답.
+- 실제 결과:
+  ```
+  500 {"code":"INTERNAL_ERROR","message":"서버에서 문제가 생겼습니다.","details":{}}
+  ```
+- 원인: `S3ObjectStorage` 가 AWS SDK 의 연결 실패(`SdkException`)를 잡지 않아
+  `ApiV1ExceptionHandler` 의 마지막 `Exception` 핸들러까지 흘러갔다. 그 핸들러는
+  모든 것을 `INTERNAL_ERROR` 로 바꾼다. **500 과 503 은 클라이언트가 할 일이 다르다** —
+  500 은 "서버 결함이니 다시 보내도 같다", 503 은 "의존 서비스가 잠깐 없으니 다시 하면 된다".
+  둘을 섞으면 복구 가능한 장애에서 사용자가 재시도를 포기한다.
+- 수정 내용:
+  - `ObjectStorageUnavailableException` 추가. `head`/`read`/`write`/`delete` 에서
+    `SdkException` 을 이 예외로 번역한다. **`NoSuchKeyException`(파일 없음)은 그대로 둔다** —
+    "파일이 없다"와 "저장소가 없다"는 다른 상황이고 응답도 달라야 한다.
+  - `ErrorCode.STORAGE_UNAVAILABLE`(503) 추가, 핸들러에서 `details.retryable=true` 와 함께 반환.
+- 검증 방법:
+  - `StorageOutageTest` — 아무도 듣지 않는 포트(127.0.0.1:1)를 향하게 해 **실제 연결 실패**를
+    만들고 네 메서드가 모두 전용 예외를 던지는지 확인. 모의 객체를 쓰지 않은 이유는
+    SDK 가 실제로 어떤 예외를 주는지가 바로 조용히 깨질 수 있는 지점이기 때문.
+  - 실서버 스모크 F10/F11/F12: 스토리지를 내린 상태에서 `503 STORAGE_UNAVAILABLE` +
+    `retryable=true`, 같은 시간에 `/api/v1/me` 와 `/api/v1/me/assets` 는 200,
+    스토리지 복구 후 업로드·finalize 정상.
+- 상태: RESOLVED
+- 관련 커밋 또는 PR: `feat/mvp3-operations`
+
+---
+
+## ERR-20261019-018: s3mock 재기동 후 버킷이 사라져 업로드가 404
+
+- 단계: 7단계 (실제 서버 스모크)
+- 발생 시각: 2026-10-20 02:12
+- 심각도: P4 (로컬 개발 환경 한정, 제품 결함 아님)
+- 발생 명령 또는 요청:
+  ```
+  docker compose stop objectstorage && docker compose start objectstorage
+  PUT <presigned url>
+  ```
+- 기대 결과: 스토리지가 돌아오면 업로드가 다시 된다.
+- 실제 결과: `404 NoSuchBucket`. 백엔드를 재시작해도 그대로였다.
+- 원인: 버킷을 만드는 주체는 백엔드가 아니라 `compose.yml` 의 일회성 서비스
+  `objectstorage-init` 이다. `adobe/s3mock` 을 재기동하면 버킷이 사라지는데, 그 서비스는
+  다시 실행되지 않으므로 아무도 버킷을 되살리지 않는다.
+- 수정 내용: **코드는 고치지 않았다.** 실제 S3/MinIO 의 버킷은 한 번 만들면 남아 있으므로
+  운영에서 재현되지 않는다. 대신 복구 절차를 남겼다:
+  ```
+  docker compose up objectstorage-init
+  ```
+  `docs/mvp3/OPERATIONS.md` §7 "알려진 한계"에 적어 두었다.
+- 검증 방법: 위 명령 실행 후 업로드 200, finalize 200 `CLEAN` (스모크 F12).
+- 상태: RESOLVED (환경 절차로 해결)
+- 관련 커밋 또는 PR: `feat/mvp3-operations`

@@ -171,13 +171,19 @@ public class GenerationJobService {
      * 저장 키는 응답에 넣지 않고, 수명이 짧은 signed URL 만 내보낸다.
      */
     private ArtifactView toArtifactView(GenerationArtifact artifact) {
-        boolean passed = artifact.getValidationStatus() == ValidationStatus.PASSED;
+        // 보존 기간이 지나 실제 파일을 지운 뒤에는 URL 을 주지 않는다. 서명은 멀쩡한데
+        // 열면 404 가 나는 주소를 쥐여 주면 클라이언트가 원인을 알 수 없다.
+        boolean passed = artifact.getValidationStatus() == ValidationStatus.PASSED
+                && artifact.getModelFile().isAvailable();
         Instant previewExpiresAt = passed ? Instant.now().plus(storageProperties.previewUrlTtl()) : null;
         String modelUrl = passed
-                ? storage.presignDownload(artifact.getModelFile().getStorageKey(), storageProperties.previewUrlTtl()).toString()
+                ? storage.presignDownload(artifact.getModelFile().getStorageKey(),
+                        storageProperties.previewUrlTtl()).toString()
                 : null;
         String thumbnailUrl = passed && artifact.getThumbnailFile() != null
-                ? storage.presignDownload(artifact.getThumbnailFile().getStorageKey(), storageProperties.previewUrlTtl()).toString()
+                && artifact.getThumbnailFile().isAvailable()
+                ? storage.presignDownload(artifact.getThumbnailFile().getStorageKey(),
+                        storageProperties.previewUrlTtl()).toString()
                 : null;
         return new ArtifactView(
                 artifact.getValidationStatus(),

@@ -81,6 +81,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/**").authenticated()
                         // 4. v1 이 아닌 레거시 데모 API 와 멀티플레이 WebSocket 은 그대로 열어 둔다
                         .requestMatchers(LEGACY_API, "/ws/**").permitAll()
+                        // 5. 운영 엔드포인트. health 만 열어 두고(컨테이너·로드밸런서가 찌른다)
+                        //    메트릭처럼 내부 사정을 드러내는 것은 로그인한 사람만 본다.
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/**").authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(authenticationEntryPoint())

@@ -555,61 +555,68 @@ cd backend && gradlew.bat test --console=plain
 
 ## 7단계: 장애 대응·보안·전체 통합
 
+상태: **구현·검증 완료 / 병합 대기** — 브랜치 `feat/mvp3-operations`
+
 ### 시작 전 점검
-- [ ] `git status` / 브랜치 / remote / 최신 커밋 확인
-- [ ] `develop` 최신화 및 6단계 병합분 반영
-- [ ] 기존 테스트 실행 및 상태 기록
+- [x] `git status` / 브랜치 / remote / 최신 커밋 확인
+- [x] `develop` 최신화 및 6단계 병합분 반영 — 6단계 MR !46 이 아직 열려 있어
+      `feat/mvp3-save-payment` 위에 스택 (ERR-20261019-003)
+- [x] 기존 테스트 실행 및 상태 기록 — 시작 시점 151 tests / 0 failures
 
 ### 구현 항목
-- [ ] 작업 TIMEOUT 처리
-- [ ] heartbeat 만료 복구 (스케줄러)
-- [ ] 미구매 원본·artifact 7일 후 정리
-- [ ] 구매한 GLB는 삭제 대상 제외
-- [ ] rate limiting
-- [ ] 사용자별 동시 생성 제한
-- [ ] Worker credential 로그 마스킹
-- [ ] storage key 외부 노출 방지
-- [ ] 타인 작업·파일·자산 404
-- [ ] API 공통 오류 형식 통일 (`code`/`message`/`requestId`/`details`)
-- [ ] requestId 기록
-- [ ] 모델·버전·설정·입력 계보 저장 (`generation_metadata_json`)
-- [ ] 운영 메트릭·구조화 로그
-- [ ] 실패 작업 재처리·관리자 확인 절차 문서화
+- [x] 작업 TIMEOUT 처리 — `GenerationJob.timeout()`, 재시도 예산 소진 시
+- [x] heartbeat 만료 복구 (스케줄러) — `GenerationJobRecovery`, 15초 주기
+- [x] 미구매 원본·artifact 7일 후 정리 — `RetentionCleanup`, `V5__retention_purge.sql`
+- [x] 구매한 GLB는 삭제 대상 제외 — 저장 시 `expires_at` 이 NULL 로 풀려 **대상에 들어오지 않음**
+- [x] rate limiting — `RateLimitFilter`, 기본 60회/분, 조회는 제외
+- [x] 사용자별 동시 생성 제한 — 3단계 `app.generation.max-active-jobs`
+- [x] Worker credential 로그 마스킹 — 로그에 `workerId` 만. 비밀·임대 토큰은 출력하지 않고
+      토큰은 DB 에도 해시로만 저장 (스모크에서 `grep` 으로 확인)
+- [x] storage key 외부 노출 방지 — `SecurityHardeningTest.storage_key_미노출`
+- [x] 타인 작업·파일·자산 404 — `SecurityHardeningTest` 3건 (403 이 아니라 404)
+- [x] API 공통 오류 형식 통일 — `SecurityHardeningTest.오류_형식_통일`
+- [x] requestId 기록 — 모든 오류 응답 + `generation.ops` 로그에 동시 기록
+- [x] 모델·버전·설정·입력 계보 저장 — 4단계 `generation_metadata_json`
+- [x] 운영 메트릭·구조화 로그 — `GenerationObservability`
+      (`generation.job.transition`, `generation.job.duration`, `event=job_* key=value` 로그)
+- [x] 실패 작업 재처리·관리자 확인 절차 문서화 — `docs/mvp3/OPERATIONS.md`
 
-### 전체 스모크 시나리오 (20단계)
-- [ ] 1 사용자 생성/로그인
-- [ ] 2 FRONT 이미지 presign
-- [ ] 3 Object Storage 업로드
-- [ ] 4 finalize
-- [ ] 5 generation job 생성
-- [ ] 6 Worker claim
-- [ ] 7 AI 생성 (실제 또는 검증된 fake)
-- [ ] 8 heartbeat
-- [ ] 9 GLB 업로드
-- [ ] 10 complete
-- [ ] 11 artifact 검증 PASSED
-- [ ] 12 사용자 상태 조회
-- [ ] 13 미리보기 URL 발급
-- [ ] 14 Idempotency-Key 저장
-- [ ] 15 코인 1회 차감 확인
-- [ ] 16 차량 자산 생성 확인
-- [ ] 17 내 차량 목록 조회
-- [ ] 18 활성 차량 선택
-- [ ] 19 재요청 시 중복 차감 없음
-- [ ] 20 만료 정리에서 구매 차량 유지
+### 전체 스모크 시나리오 (20단계) — 20/20 PASS
+- [x] 1 사용자 생성/로그인
+- [x] 2 FRONT 이미지 presign
+- [x] 3 Object Storage 업로드
+- [x] 4 finalize
+- [x] 5 generation job 생성
+- [x] 6 Worker claim
+- [x] 7 AI 생성 (검증된 fake — 실제 Hunyuan 은 ERR-20261019-004 로 보류)
+- [x] 8 heartbeat
+- [x] 9 GLB 업로드
+- [x] 10 complete
+- [x] 11 artifact 검증 PASSED
+- [x] 12 사용자 상태 조회
+- [x] 13 미리보기 URL 발급
+- [x] 14 Idempotency-Key 저장
+- [x] 15 코인 1회 차감 확인
+- [x] 16 차량 자산 생성 확인
+- [x] 17 내 차량 목록 조회
+- [x] 18 활성 차량 선택
+- [x] 19 재요청 시 중복 차감 없음
+- [x] 20 만료 정리에서 구매 차량 유지
 
-### 추가 장애 시나리오
-- [ ] 생성 중 Worker 종료
-- [ ] heartbeat 만료
-- [ ] 잘못된 GLB
-- [ ] Object Storage 장애
-- [ ] DB 트랜잭션 중간 실패
-- [ ] 동시 저장
-- [ ] 사용자 취소
-- [ ] 권한 없는 접근
-- [ ] 서버 재시작 후 작업 상태 복구
+### 추가 장애 시나리오 — 15/15 PASS
+- [x] 생성 중 Worker 종료 — F1 (18초 뒤 `QUEUED` 복귀), F2 (재할당)
+- [x] heartbeat 만료 — F3 (만료 토큰 409 `LEASE_INVALID`)
+- [x] 잘못된 GLB — F13 (`validationStatus=FAILED`, 저장 422 `ARTIFACT_NOT_READY`)
+- [x] Object Storage 장애 — F10/F11/F12 (503 `STORAGE_UNAVAILABLE`, 나머지 기능 유지, 복구 확인)
+- [x] DB 트랜잭션 중간 실패 — F15 (잔액 부족 저장 실패 시 차감·자산·만료해제 **모두 0건**)
+- [x] 동시 저장 — F14 (`[201,409,409,409]`, 원장 1건)
+- [x] 사용자 취소 — F4 (`cancelRequested=true` 전달)
+- [x] 권한 없는 접근 — F5 (남의 작업 404), F6 (내부 API 401×3), F7 (429), F8 (actuator 범위)
+- [x] 서버 재시작 후 작업 상태 복구 — F9
 
 ### 문서화 / PR/CI/병합 / 완료 증거
-- [ ] 운영 문서(재처리·관리자 확인)
-- [ ] `SMOKE_TEST.md` 7단계 결과
-- [ ] 커밋·push·MR·CI·병합
+- [x] 운영 문서(재처리·관리자 확인) — `docs/mvp3/OPERATIONS.md`
+- [x] `SMOKE_TEST.md` 7단계 결과
+- [x] `ERROR_LOG.md` ERR-014 ~ ERR-018 기록
+- [x] 커밋·push·MR 생성
+- [ ] CI 통과 확인·병합 — **권한 없음** (ERR-20261019-003). MR !40~!47 전부 열린 상태

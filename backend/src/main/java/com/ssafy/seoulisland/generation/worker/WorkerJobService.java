@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.generation.worker;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -8,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +18,7 @@ import com.ssafy.seoulisland.config.WorkerProperties;
 import com.ssafy.seoulisland.generation.AssetStyleProfile;
 import com.ssafy.seoulisland.generation.FilePurpose;
 import com.ssafy.seoulisland.generation.GenerationArtifact;
+import com.ssafy.seoulisland.generation.ops.GenerationObservability.GenerationJobEvent;
 import com.ssafy.seoulisland.generation.GenerationArtifactRepository;
 import com.ssafy.seoulisland.generation.GenerationJob;
 import com.ssafy.seoulisland.generation.GenerationJobInputRepository;
@@ -68,11 +71,13 @@ public class WorkerJobService {
     private final WorkerProperties workerProperties;
     private final GenerationProperties generation;
     private final ObjectMapper json;
+    private final ApplicationEventPublisher events;
 
     public WorkerJobService(GenerationJobRepository jobs, GenerationJobInputRepository jobInputs,
             GenerationArtifactRepository artifacts, UploadedFileRepository files,
             ObjectStorage storage, GlbValidator validator,
-            WorkerProperties workerProperties, GenerationProperties generation, ObjectMapper json) {
+            WorkerProperties workerProperties, GenerationProperties generation, ObjectMapper json,
+            ApplicationEventPublisher events) {
         this.jobs = jobs;
         this.jobInputs = jobInputs;
         this.artifacts = artifacts;
@@ -82,6 +87,7 @@ public class WorkerJobService {
         this.workerProperties = workerProperties;
         this.generation = generation;
         this.json = json;
+        this.events = events;
     }
 
     // --- claim -------------------------------------------------------------
@@ -187,6 +193,7 @@ public class WorkerJobService {
         } else {
             job.fail("GLB_VALIDATION_FAILED", String.join(" / ", report.failures()), now);
         }
+        publishFinished(job, workerId, report.passed() ? null : "GLB_VALIDATION_FAILED", now);
         return new CompleteResponse(job.getId(), job.getStatus(), artifact.getValidationStatus(), report.failures());
     }
 
@@ -207,13 +214,21 @@ public class WorkerJobService {
         boolean budgetLeft = job.getAttemptCount() < generation.maxSystemRetries();
         if (request.retryable() && budgetLeft && !job.cancelRequested()) {
             job.requeue(now);
+            events.publishEvent(GenerationJobEvent.of(job.getId().toString(), job.getStatus(), workerId));
         } else {
             job.fail(request.errorCode(), request.errorMessage(), now);
+            publishFinished(job, workerId, request.errorCode(), now);
         }
         return new FailResponse(job.getId(), job.getStatus(), job.getAttemptCount());
     }
 
     // --- 공통 --------------------------------------------------------------
+
+    /** 종료 전이를 한 곳에서 알린다. 접수부터 끝까지 걸린 시간은 대기 시간을 포함한 사용자 체감 시간이다. */
+    private void publishFinished(GenerationJob job, String workerId, String reason, Instant now) {
+        events.publishEvent(GenerationJobEvent.finished(job.getId().toString(), job.getStatus(),
+                workerId, reason, Duration.between(job.getCreatedAt(), now)));
+    }
 
     /**
      * lease 소유자 확인.
