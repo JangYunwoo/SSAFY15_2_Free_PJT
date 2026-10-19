@@ -142,22 +142,53 @@ DELETE /api/v1/me/design-applications/{targetType}/{targetId}
 POST   /api/v1/reports
 ```
 
-### 관리자
+### API 상세 확정 항목
 
-```http
-GET  /api/v1/admin/content-reports
-POST /api/v1/admin/design-versions/{versionId}/moderation
+각 API의 요청·응답·오류·권한을 구현 전에 확정한다.
+
+- 요청 JSON, 필수·선택 필드, 응답 JSON과 HTTP 상태 코드
+- 로그인 세션에서 사용자 확인. 요청 본문에 `playerId`를 받지 않음
+- 본인 디자인·판매 글·사용권·적용 대상만 변경·조회
+- 다른 사용자의 비공개 리소스는 404, 공개 리소스의 권한 부족은 403
+- 목록은 카테고리·키워드·자동차 레벨·가격 정렬과 cursor 페이지네이션 지원
+- 구매는 `Idempotency-Key`와 `If-Match`를 사용하고 가격은 서버 DB에서 계산
+- `INSUFFICIENT_COIN`, `ALREADY_LICENSED`, `PRICE_CHANGED`, `LISTING_NOT_ACTIVE`, `DESIGN_NOT_APPROVED`, `INCOMPATIBLE_TEMPLATE` 등 공통 오류 형식 사용
+- 결제·사용권 발급·제작자 지급·플랫폼 수수료를 한 트랜잭션에서 처리
+- 적용 API는 사용권·대상 소유권·카테고리·템플릿 버전·슬롯 호환성을 서버에서 확인
+
+공통 오류 응답은 다음 형식을 사용한다.
+
+```json
+{
+  "code": "ALREADY_LICENSED",
+  "message": "이미 구매한 디자인입니다.",
+  "requestId": "uuid",
+  "details": {}
+}
 ```
 
-### 구매 규칙
+디자인 등록 API는 업로드 URL 발급, 업로드 완료, 생성 작업 시작·상태 조회·재시도·미리보기·검수 신청까지 포함한다. 관리자 API는 신고 조회·처리와 디자인 승인·거절·정지·복원을 포함한다.
 
-- `Idempotency-Key`와 `If-Match`가 필수다.
-- 요청 본문에 가격·제작자·카테고리·자동차 레벨·성능을 받지 않는다.
-- 서버가 판매 상태, 검수 상태, 현재 가격·버전, 기존 사용권과 수수료 정책을 다시 확인한다.
-- 구매자 차감, 제작자 지급, 플랫폼 수수료, 구매 기록과 사용권을 하나의 DB 트랜잭션으로 처리한다.
-- 이미 산 디자인은 `ALREADY_LICENSED`, 가격 변경은 `PRICE_CHANGED`, 비호환 적용은 `INCOMPATIBLE_TEMPLATE`로 거절한다.
+### API 단계 확정 상태
+
+현재는 API 경로와 핵심 보안·중복 결제 규칙을 확정했다. 각 API의 최종 요청·응답 필드, 상태 코드 표, 상세 오류 코드와 OpenAPI 문서는 구현 직전에 확정한다.
 
 ## 7. 6단계: AI·OSS 생성 과정
+
+### 현재 결정 상태
+
+사용할 그림 제작 방식, AI 모델과 OSS는 아직 미정이다. 이 단계에서는 모델을 확정하지 않고 입력·출력 기준, 파일 검증, 템플릿 호환성, 실패 처리만 먼저 확정한다.
+
+추후 다음 순서로 결정한다.
+
+1. 자동차·가구·액세서리별 입력 및 3D 출력 기준 확정
+2. AI·OSS 후보 조사
+3. 고정 샘플로 생성 품질·처리 시간·라이선스 비교
+4. 프로젝트에 사용할 모델·설정·버전 결정
+
+생성 실패를 기본 자산으로 바꿔 성공 처리하지 않는다.
+
+### 생성 파이프라인 기준
 
 ```mermaid
 flowchart LR
