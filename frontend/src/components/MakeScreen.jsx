@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { TYPES, SKIN_TONES, HAIR_COLORS, FUR_COLORS, CLOTH_COLORS } from '../game/character.js';
+import { SKIN_TONES, HAIR_COLORS, CLOTH_COLORS } from '../game/character.js';
 import { FACES, HAIR_STYLES } from '../data/catalog.js';
 import { sfx } from '../game/sfx.js';
 import Portrait from './Portrait.jsx';
 
-// 주민 만들기: 이름 → 종류 → 색 → 얼굴 → 옷 → 완성 (한 단계씩)
+// 주민 만들기: 이름 → 색 → 얼굴 → 옷 → 완성 (한 단계씩) · 주민은 사람만
 // 고를 때마다 오른쪽(좁은 화면은 위) 3D 캐릭터가 바로 바뀜 · 드래그로 돌려 볼 수 있음
 const STEPS = [
   { id: 'name', label: '이름', title: '이름이 뭐예요?', desc: '섬 주민들이 부를 이름이에요. 8글자까지 쓸 수 있어요.' },
-  { id: 'type', label: '종류', title: '어떤 주민인가요?', desc: '사람도, 동물 친구도 될 수 있어요.' },
-  { id: 'color', label: '색', title: '색을 골라요', desc: '', zoom: 'face' },
+  { id: 'color', label: '색', title: '색을 골라요', desc: '피부와 머리 색이에요. 머리 색은 나중에 홍대 미용실에서 바꿀 수 있어요.', zoom: 'face' },
   { id: 'face', label: '얼굴', title: '얼굴을 꾸며요', desc: '나중에 압구정 성형외과·홍대 미용실에서 바꿀 수 있어요.', zoom: 'face' },
   { id: 'outfit', label: '옷', title: '처음 입을 옷', desc: '다른 옷은 성수 편집샵에서 살 수 있어요.' },
   { id: 'done', label: '완성', title: '이 모습으로 할까요?', desc: '' },
@@ -21,7 +20,7 @@ const idOf = (v) => (typeof v === 'string' ? v : v.id);
 function randomLook(look) {
   return {
     ...look,
-    type: pick(TYPES).id, skin: pick(SKIN_TONES), hair: pick(HAIR_COLORS), fur: pick(FUR_COLORS),
+    type: 'human', skin: pick(SKIN_TONES), hair: pick(HAIR_COLORS),
     shirt: pick(CLOTH_COLORS), pants: pick(CLOTH_COLORS), hat: Math.random() < 0.5 ? 'straw' : 'none',
     eyes: pick(FACES.eyes).id, mouth: pick(FACES.mouth).id, brows: pick(FACES.brows).id, cheek: pick(FACES.cheek).id,
     hairStyle: pick(HAIR_STYLES).id,
@@ -49,14 +48,13 @@ function Row({ label, children }) {
 }
 
 export default function MakeScreen({ engine }) {
-  const [look, setLook] = useState(() => engine.look());
+  const [look, setLook] = useState(() => ({ ...engine.look(), type: 'human' }));
   const [name, setName] = useState(() => (engine.saved() ? '' : engine.name()));
   const [step, setStep] = useState(0);
   const [seen, setSeen] = useState(0);
   const [nameError, setNameError] = useState('');
   const [busy, setBusy] = useState(false);
   const nameRef = useRef(null);
-  const human = look.type === 'human';
   const cur = STEPS[step];
 
   useEffect(() => { engine.setLook(look); }, [look, engine]);
@@ -79,7 +77,7 @@ export default function MakeScreen({ engine }) {
   const start = async () => {
     if (busy) return;
     setBusy(true);
-    await engine.enterWorld(name.trim() || '주민', { ...look, hat: look.hat === 'straw' ? 'straw' : 'none', top: 'tee', bottom: 'pants', acc: 'none' });
+    await engine.enterWorld(name.trim() || '주민', { ...look, type: 'human', hat: look.hat === 'straw' ? 'straw' : 'none', top: 'tee', bottom: 'pants', acc: 'none' });
   };
   const roll = () => { sfx.open(); setLook((l) => randomLook(l)); };
 
@@ -114,7 +112,7 @@ export default function MakeScreen({ engine }) {
             <button type="button" className="btn make-roll" onClick={roll} title="아무거나 골라 주기">🎲 아무거나</button>
           )}
         </div>
-        {(cur.desc || cur.id === 'color') && <p className="lead">{cur.id === 'color' ? (human ? '피부와 머리 색이에요. 머리 색은 나중에 미용실에서 바꿀 수 있어요.' : '털 색이에요. 나중에 미용실에서 바꿀 수 있어요.') : cur.desc}</p>}
+        {cur.desc && <p className="lead">{cur.desc}</p>}
 
         <div className="make-body" key={cur.id}>
           {cur.id === 'name' && (
@@ -131,23 +129,10 @@ export default function MakeScreen({ engine }) {
             </div>
           )}
 
-          {cur.id === 'type' && (
-            <div className="type-grid">
-              {TYPES.map((t) => (
-                <button key={t.id} type="button" className={`type-card${look.type === t.id ? ' on' : ''}`} aria-pressed={look.type === t.id}
-                  onClick={() => { sfx.click(); setLook((l) => ({ ...l, type: t.id, hat: t.id === 'human' ? 'straw' : 'none' })); }}>
-                  <Portrait look={{ ...look, type: t.id, hat: 'none' }} size={54} />
-                  <b>{t.label}</b>
-                </button>
-              ))}
-            </div>
-          )}
-
           {cur.id === 'color' && (
             <div className="make-opts">
-              {human && <Row label="피부"><Chips list={SKIN_TONES} value={look.skin} onPick={set('skin')} swatch /></Row>}
-              {human && <Row label="머리"><Chips list={HAIR_COLORS} value={look.hair} onPick={set('hair')} swatch /></Row>}
-              {!human && <Row label="털"><Chips list={FUR_COLORS} value={look.fur} onPick={set('fur')} swatch /></Row>}
+              <Row label="피부"><Chips list={SKIN_TONES} value={look.skin} onPick={set('skin')} swatch /></Row>
+              <Row label="머리"><Chips list={HAIR_COLORS} value={look.hair} onPick={set('hair')} swatch /></Row>
             </div>
           )}
 
@@ -156,7 +141,7 @@ export default function MakeScreen({ engine }) {
               {Object.entries(FACES).map(([part, opts]) => (
                 <Row key={part} label={FACE_LABEL[part]}><Chips list={opts} value={look[part]} onPick={set(part)} /></Row>
               ))}
-              {human && <Row label="머리"><Chips list={HAIR_STYLES} value={look.hairStyle} onPick={set('hairStyle')} /></Row>}
+              <Row label="머리"><Chips list={HAIR_STYLES} value={look.hairStyle} onPick={set('hairStyle')} /></Row>
             </div>
           )}
 
@@ -173,7 +158,7 @@ export default function MakeScreen({ engine }) {
               <Portrait look={look} size={96} />
               <div>
                 <b>{name.trim()}</b>
-                <span>{TYPES.find((t) => t.id === look.type)?.label} 주민 · 광화문광장에서 시작해요</span>
+                <span>광화문광장에서 시작해요</span>
                 <p className="make-note">처음 벨은 0개예요. 미니게임으로 벨을 모아 보세요!</p>
               </div>
             </div>
