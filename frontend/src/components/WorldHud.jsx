@@ -7,6 +7,7 @@ import BagPanel from './BagPanel.jsx';
 import QuestLog from './QuestLog.jsx';
 import ShopPanel from './ShopPanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
+import MapSearch from './MapSearch.jsx';
 
 const ARROWS = { KeyW: 'M6 15 L12 9 L18 15', KeyA: 'M15 6 L9 12 L15 18', KeyS: 'M6 9 L12 15 L18 9', KeyD: 'M9 6 L15 12 L9 18' };
 const LABEL = { KeyW: '앞으로 걷기', KeyA: '왼쪽으로 걷기', KeyS: '뒤로 걷기', KeyD: '오른쪽으로 걷기' };
@@ -26,6 +27,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const placing = useUi((s) => s.placing);
   const shop = useUi((s) => s.shop);
   const ride = useUi((s) => s.ride);
+  const navigation = useUi((s) => s.navigation);
   const quest = useUi((s) => s.quest);
 
   const pad = (code) => ({
@@ -57,8 +59,16 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         {inside && place === '내 집' && !placing && !shop && <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
         {inside && <button type="button" className="pill btn-pill" onClick={() => engine?.leaveShop()}>🚪 나가기</button>}
       </div>
-      <div className={`mapWrap${mapBig ? ' big' : ''}`}><canvas ref={mapRef} title="M·클릭: 지도 크게/작게 · 휠: 확대/축소 · 큰 지도는 드래그로 이동" /></div>
+      <div className={`mapWrap${mapBig ? ' big' : ''}`}>
+        {mapBig && <MapSearch engine={engine} />}
+        <canvas ref={mapRef} title="M·클릭: 지도 크게/작게 · 휠: 확대/축소 · 큰 지도는 드래그로 이동" />
+      </div>
       <div id="clock"><small>{hud.date}</small><b><em>{hud.time}</em> <span>{hud.ampm}</span></b></div>
+      {navigation && !inside && <div className="navigation-hud" aria-label="도보 길 안내">
+        <span className="navigation-arrow" aria-hidden="true" style={{ transform: `rotate(${navigation.angle}deg)` }}>↑</span>
+        <div><b>{navigation.name}</b><span>걸어서 약 {Math.max(1, Math.ceil(navigation.steps / 5))}초 · 하늘색 점선을 따라 이동하세요</span></div>
+        <button type="button" className="btn" onClick={() => engine.stopNavigation()}>안내 종료</button>
+      </div>}
       <div id="help">
         <span><b>WASD</b> 이동 <b>Shift</b> 달리기 <b>Space</b> 점프</span>
         <span><b>클릭</b> 그곳으로 걷기 <b>드래그</b> 시점 <b>휠</b> 확대</span>
