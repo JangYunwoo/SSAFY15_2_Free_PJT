@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { SKIN_TONES, CLOTH_COLORS, GENDERS, baseHair, defaultLook } from '../game/character.js';
 import { sfx } from '../game/sfx.js';
+import { ui } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
 
 // 주민 만들기: 이름 → 기본(성별·피부) → 옷 색 → 완성 (한 단계씩) · 주민은 사람만
@@ -45,7 +46,7 @@ function Row({ label, children }) {
 
 export default function MakeScreen({ engine }) {
   const [look, setLook] = useState(() => baseLook(engine.look()));
-  const [name, setName] = useState(() => (engine.saved() ? '' : engine.name()));
+  const [name, setName] = useState(() => ui.get().account?.nickname || (engine.saved() ? '' : engine.name())); // 로그인했으면 닉네임
   const [step, setStep] = useState(0);
   const [seen, setSeen] = useState(0);
   const [nameError, setNameError] = useState('');

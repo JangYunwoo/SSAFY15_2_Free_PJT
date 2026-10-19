@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react';
 import { npcLook } from '../game/character.js';
 import { sfx } from '../game/sfx.js';
 import { api } from '../api/client.js';
+import { authApi } from '../api/authApi.js';
+import { ui, toast } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
+import AuthScreen from './AuthScreen.jsx';
 
 // 시작 화면: 제목 · 이어하기/새로 시작 → (처음이면) 냥시장의 서울섬 소개 → 주민 만들기
+//  계정(MVP 2): 로그인·회원가입 화면, 로그인한 닉네임·로그아웃 (GET /api/v1/me 로 확인)
 const MAYOR = npcLook({ type: 'cat', fur: '#f0a040', accent: '#fff4e0', shirt: '#7bc8f6', pants: '#4a6fa5' });
 const INTRO = [
   { shot: 'home', text: '어서 와요! 나는 서울섬 냥시장이에요.\n서울을 꼭 닮은 이 섬에 새 주민이 온다고 해서 기다리고 있었어요.' },
@@ -17,9 +21,32 @@ const INTRO = [
 const TYPE_SPEED = 38; // 초당 글자 수
 
 export default function TitleScreen({ engine }) {
-  const [view, setView] = useState('menu'); // menu | intro
+  const [view, setView] = useState('menu'); // menu | intro | login | signup
   const [saved] = useState(() => engine.saved());
   const [online, setOnline] = useState(null);
+  const [account, setAccount] = useState(() => ui.get().account || null); // { nickname } · 로그인 안 했으면 null
+
+  // 로그인했는지 (세션 쿠키). 401·서버 없음이면 로그인 안 한 것으로 봄
+  useEffect(() => {
+    let alive = true;
+    authApi.me().then((me) => alive && signedIn(me)).catch(() => alive && signedIn(null));
+    return () => { alive = false; };
+  }, []);
+  const signedIn = (me) => {
+    const a = me ? { id: me.player?.id ?? me.id, nickname: me.player?.nickname ?? me.nickname ?? '' } : null;
+    setAccount(a); ui.set({ account: a });
+  };
+  const logout = async () => {
+    sfx.click();
+    try { await authApi.logout(); signedIn(null); toast('로그아웃했어요'); } catch (e) { toast(e.message); }
+  };
+  // 가입했으면 냥시장 소개 → 주민 만들기, 로그인했으면 이어하기(저장이 있으면) 또는 주민 만들기
+  const afterAuth = (me, joined) => {
+    signedIn(me);
+    if (joined) { setView('intro'); return; }
+    setView('menu');
+    if (saved) engine.continueGame(); else engine.startNew();
+  };
 
   // 지금 섬에 몇 명 있는지 (서버가 꺼져 있으면 안 보여 줌)
   useEffect(() => {
@@ -33,10 +60,12 @@ export default function TitleScreen({ engine }) {
   const startIntro = () => { sfx.unlock(); sfx.open(); setView('intro'); };
 
   if (view === 'intro') return <Intro engine={engine} onBack={() => { engine.titleShot('home'); setView('menu'); }} />;
-  return <Menu engine={engine} saved={saved} online={online} onNew={saved ? () => engine.startNew() : startIntro} />;
+  if (view === 'login' || view === 'signup') return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
+  return <Menu engine={engine} saved={saved} online={online} account={account} onAuth={(m) => { sfx.unlock(); sfx.click(); setView(m); }} onLogout={logout}
+    onNew={saved ? () => engine.startNew() : startIntro} />;
 }
 
-function Menu({ engine, saved, online, onNew }) {
+function Menu({ engine, saved, online, account, onAuth, onLogout, onNew }) {
   // Enter: 이어하기(저장이 있으면) 또는 시작하기
   useEffect(() => {
     const onKey = (e) => {
@@ -71,6 +100,16 @@ function Menu({ engine, saved, online, onNew }) {
           {saved ? '새 주민으로 시작하기' : '서울섬에 이사 가기'}
         </button>
         {saved && <p className="title-note">새 주민을 만들어도 {saved.name}은(는) 서버에 남아 있어요. 이름을 다시 입력하면 이어서 할 수 있어요</p>}
+        <div className="title-account">
+          {account ? (
+            <span className="pill who">👤 <b>{account.nickname}</b> 님 <button type="button" className="link-btn" onClick={onLogout}>로그아웃</button></span>
+          ) : (
+            <>
+              <button type="button" className="btn" onClick={() => onAuth('login')}>로그인</button>
+              <button type="button" className="btn" onClick={() => onAuth('signup')}>회원가입</button>
+            </>
+          )}
+        </div>
         {online && (
           <p className="title-online pill">
             <span className="dot" />
