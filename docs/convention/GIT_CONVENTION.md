@@ -1,50 +1,49 @@
 # Git 작업 안내
 
-- 기준일: 2026-
-- 저장소: `https://`
-- 개발 기준 브랜치: `develop`
+- 기준일: 2026-10-19
+- 저장소: `https://lab.ssafy.com/s15-final/S15P31B206`
+- 개발 기준 브랜치 및 MR 대상: `main`
 
 이 문서는 브랜치 전략, 커밋 규칙, Merge Request 절차를 하나로 정리한 팀 공통
 기준입니다. 규칙 변경이 필요하면 문서를 먼저 수정하고 팀에 공유합니다.
 
 ## 1. 브랜치 역할
 
-GitLab Flow를 응용해 `master` / `develop` / 작업 브랜치 3계층으로 운영합니다.
+`main` / 작업 브랜치 2계층으로 운영합니다. 별도 개발 통합 브랜치는 사용하지 않습니다.
 
 | 브랜치 | 역할 |
 | --- | --- |
-| `master` | 배포 가능한 릴리스 이력. 검증을 통과한 변경만 반영 |
-| `develop` | 다음 릴리스를 위한 개발 통합 기준선이자 일반 MR 대상 |
-| `feat/*` | `develop`에서 분기하는 기능·설계 작업 |
+| `main` | 개발 기준선이자 모든 MR 대상. 검증·리뷰를 통과한 변경만 반영 |
+| `feat/*` | `main`에서 분기하는 기능·설계 작업 |
 | `fix/*` | 버그 수정 |
 | `refactor/*` | 기능 변경 없는 코드 리팩터링 |
 | `docs/*` | 독립 문서 변경 (README, 가이드 등) |
-| `hotfix/*` | 운영 중 긴급 수정을 위해 `master`에서 분기하는 브랜치 |
-- 일반 작업은 최신 `develop`에서 분기하고 MR 대상도 `develop`입니다.
-- `master`에는 릴리스 승격과 긴급 수정만 반영합니다.
+| `hotfix/*` | 운영 중 긴급 수정을 위해 `main`에서 분기하는 브랜치 |
+- 일반 작업은 최신 `main`에서 분기하고 MR 대상도 `main`입니다.
 - 작업 브랜치는 MR 승인자가 병합 후 삭제합니다.
-- 현재 단계에서는 별도 `release/*` 브랜치를 강제하지 않습니다. 릴리스 검증은
-`develop`에서 수행하고, 통과한 상태만 `master`로 승격합니다.
+- 현재 단계에서는 별도 `release/*` 브랜치를 강제하지 않습니다. 검증은 작업
+브랜치에서 수행하고 승인 후 `main`에 병합합니다.
 
 ```
 feat/*
-fix/*        ---> develop ---> master
-refactor/*                       |
-docs/*                           +---> hotfix/* ---> master (+ develop 재반영)
+fix/*        ---> main
+refactor/*        ^
+docs/*            |
+hotfix/* ---------+
 ```
 
 ## 2. 작업 시작
 
 ```bash
 git fetch origin --prune
-git switch develop
-git pull --ff-only origin develop
-git switch -c feat/S15P21B210-123-user-login
+git switch main
+git pull --ff-only origin main
+git switch -c feat/S15P31B206-47-session-auth
 ```
 
 브랜치 이름은 `<type>/<Jira번호>-<kebab-case-description>`을 권장합니다.
 
-- 예: `feat/S15P21B210-45-spark-batch-pipeline`, `fix/S15P21B210-77-token-expiry`
+- 예: `feat/S15P31B206-48-fruit-quest`, `fix/S15P31B206-50-ranking-self-count`
 - Jira 번호가 없는 소규모 작업은 `docs/git-guide-update`처럼 설명만 사용합니다.
 
 ## 3. 경로별 기본 소유
@@ -140,7 +139,7 @@ git commit -m "feat(reco): 추천 알고리즘 개선 (Resolves #123)"
 - CI/CD·인프라 설정 (GitLab CI, Jenkins, Terraform 등)
 - 공용 스키마·설정 원본
 
-API나 스키마 변경은 계약을 먼저 MR로 합의하고, 병합된 `develop`을 각 구현
+API나 스키마 변경은 계약을 먼저 MR로 합의하고, 병합된 `main`을 각 구현
 브랜치에 다시 반영합니다. 이미 적용된 마이그레이션 파일은 수정하지 않고 새
 버전을 추가합니다.
 
@@ -169,8 +168,9 @@ TODO: 모듈별 빌드·테스트 명령 추가
 git push -u origin <branch-name>
 ```
 
-- 일반 기능·수정·문서 MR의 대상 브랜치는 `develop`입니다.
-- 기능 하나가 끝날 때마다 `master`로 MR을 만들지 않습니다.
+- 기능·수정·문서·긴급 수정 MR의 대상 브랜치는 모두 `main`입니다.
+- 선행 기능에 의존하는 작업은 MR 본문에 선행 Jira·브랜치와 병합 순서를 적고,
+  선행 MR 병합 후 최신 `main`을 반영해 검증합니다.
 - MR은 작성자가 아닌 리뷰어가 승인 후 병합하고, 작업 브랜치를 삭제합니다.
 
 MR에는 다음 내용을 포함합니다.
@@ -181,51 +181,43 @@ MR에는 다음 내용을 포함합니다.
 - 실행한 테스트와 결과
 - 리뷰어가 확인할 사항
 
-템플릿은 `.gitlab/merge_request_templates/`에서 관리합니다. (부록 A 참고)
+현재는 [MR_CONVENTION.md](./MR_CONVENTION.md)의 본문을 복사해 사용합니다.
+부록 A는 자동 템플릿을 설치할 경우의 예시입니다.
 
-## 8. 최신 develop 반영
+## 8. 최신 main 반영
 
 작업 중 하루에 한 번 이상 최신 기준을 반영합니다.
 
 ```bash
 git fetch origin
-git rebase origin/develop
+git rebase origin/main
 ```
 
 공유된 브랜치에서 이미 다른 사람이 작업을 이어받았다면 rebase 대신 merge를
 사용하고, 사전에 팀과 확인합니다.
 
 ```bash
-git switch develop
-git pull origin develop
+git switch main
+git pull --ff-only origin main
 git switch <branch-name>
-git merge develop
+git merge main
 ```
 
-## 9. develop 통합과 master 승격
+## 9. main 병합 순서
 
-팀 통합일에는 다음 순서로 진행합니다.
+1. 각 작업 브랜치에 최신 `origin/main`을 반영합니다.
+2. 충돌은 작업 브랜치에서 해결하고 해당 영역 테스트와 주요 사용자 흐름을 검증합니다.
+3. `main` 대상 MR에 Jira·변경 결과·검증 결과·의존 관계를 적습니다.
+4. 작성자가 아닌 리뷰어가 승인한 후 병합합니다. 선행 기능이 있으면 먼저 병합합니다.
+5. 병합 후 `main`의 CI와 주요 흐름을 확인합니다. 문제는 수정 브랜치와 MR로 처리합니다.
 
-1. `master`에만 있는 최신 변경이 있으면 먼저 `master` 에서 `develop`으로 MR을
-만들어 반영합니다.
-2. 각 작업 브랜치는 최신 `origin/develop`을 반영하고, 충돌은 작업 브랜치에서
-해결한 뒤 `develop` 대상 MR로 병합합니다.
-3. 한 브랜치를 병합할 때마다 정적 검사와 해당 영역 테스트를 실행합니다.
-4. 모든 작업을 합친 `develop`에서 전체 CI, 단위·통합 테스트와 주요 사용자 흐름
-스모크 테스트를 실행합니다.
-5. 충돌이 모두 해소되고 검증이 통과한 경우에만 `develop`에서 `master`로 MR을
-만들어 승격합니다.
-
-통합 중 발견한 문제는 `develop`에서 수정·재검증하며, 검증에 실패한 상태를
-`master`로 옮기지 않습니다.
-
-운영 중 긴급 수정은 `master`에서 `hotfix/*`를 분기해 검증 후 `master`로 MR을
-만들고, 동일 변경을 `develop`에도 병합합니다.
+운영 중 긴급 수정도 최신 `main`에서 `hotfix/*`를 분기해 검증한 후 `main`으로 MR을 만듭니다.
+브랜치 이름이 긴급 수정이어도 리뷰와 검증을 생략하지 않습니다.
 
 ## 10. 금지·주의
 
-- `develop`과 `master`에 직접 푸시하지 않고 MR과 리뷰를 거칩니다.
-- 일반 기능 브랜치에서 `master`로 바로 MR을 만들지 않습니다.
+- `main`에 직접 푸시하지 않고 MR과 리뷰를 거칩니다.
+- 별도 개발 통합 브랜치나 릴리스 승격 MR을 만들지 않습니다.
 - 다른 사람의 변경을 확인 없이 삭제하지 않습니다.
 - 공유 브랜치에 `git push --force`를 사용하지 않습니다.
 - `.env`, 비밀번호, 토큰, 인증서, Terraform 상태를 커밋하지 않습니다.
@@ -244,9 +236,9 @@ GitLab은 `.gitlab/merge_request_templates/` 아래 파일을 MR 생성 화면�
 ```
 .gitlab/
 └─ merge_request_templates/
-   ├─ Default.md      # feat/fix/refactor -> develop
-   ├─ Hotfix.md       # hotfix/*          -> master
-   └─ Docs.md         # docs/*            -> develop
+   ├─ Default.md      # feat/fix/refactor -> main
+   ├─ Hotfix.md       # hotfix/*          -> main
+   └─ Docs.md         # docs/*            -> main
 ```
 
 ### Default.md
@@ -305,7 +297,7 @@ GitLab은 `.gitlab/merge_request_templates/` 아래 파일을 MR 생성 화면�
 ## 체크리스트
 -[ ] 수정 부분을 테스트했습니다.
 -[ ] 기존 기능이 정상 동작함을 확인했습니다.
--[ ] `develop`에도 동일 변경을 반영할 계획을 적었습니다.
+-[ ] MR 대상이 `main`인지 확인했습니다.
 
 ## 기타
 -
