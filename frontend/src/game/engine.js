@@ -21,12 +21,14 @@ import { Interior, SHOP_INFO } from './interior.js';
 import { signTexture } from './textures.js';
 import { toonMat } from './toon.js';
 import { ITEMS } from '../data/catalog.js';
+import { IslandNet } from './net.js';
+import { Others } from './others.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
 const cabFare = (d) => Math.max(CAB_MIN_FARE, Math.ceil(d / WALK_SPEED));
 
-export async function createEngine({ canvas, minimap: mm, floaters }) {
+export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const save = new Save();
   const S = save.data; // 미니게임이 ctx.save로 그대로 씀
 
@@ -66,6 +68,63 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
   let nearest = null, goal = null, stepT = 0, hint = true;
   let makeLook = { ...S.look };
   let interior = null, shopDoor = null; // 가게 안 장면 · 들어온 문
+  let motion = { moving: false, run: false, air: false }; // 다른 주민에게 보낼 내 동작
+  let waveUntil = 0, clockLocked = false;
+
+  // ---------- 멀티플레이: 모두가 같은 서울섬 하나에 ----------
+  const others = new Others(world, tags, { where });
+  const net = new IslandNet({
+    hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose() }),
+    pose: () => (mode === 'make' ? null : myPose()),
+    on: {
+      welcome: (m) => {
+        others.welcome(m, S.name);
+        // "환영해요" 알림 다음에 보여 줌
+        setTimeout(() => {
+          const n = others.list.size;
+          if (net.online) toast(n ? `서울섬에 주민 ${n}명이 같이 있어요! Enter로 인사해 보세요` : '지금은 혼자예요. 친구가 들어오면 여기서 같이 놀 수 있어요');
+        }, 2800);
+      },
+      join: (p) => { others.add(p); toast(`${p.name}님이 서울섬에 놀러 왔어요`); },
+      leave: (id) => { const r = others.list.get(id); others.remove(id); if (r) toast(`${r.name}님이 집에 갔어요`); },
+      state: (ps) => others.state(ps),
+      look: (id, look) => others.look(id, look),
+      chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
+      emote: (id, e) => others.emote(id, e),
+      reset: () => others.clear(),
+    },
+  });
+  function myPlace() {
+    if (mode === 'interior') return `shop:${interior?.kind || shopDoor?.shop || 'home'}`;
+    if (mode === 'mini') return `mini:${miniEntry?.game || 'game'}`;
+    if (trainRide) return 'train';
+    if (taxi.riding) return 'boat';
+    if (tour) return 'tour';
+    return 'world';
+  }
+  function myPose() {
+    const p = player.position;
+    const a = taxi.riding ? 'sit' : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
+    return { x: p.x, y: p.y, z: p.z, yaw, a, pl: myPlace() };
+  }
+  // 주민 목록에 보여 줄 "어디 있는지"
+  function where(place, x, z) {
+    if (place === 'train') return '🚃 순환열차 타는 중';
+    if (place === 'boat') return '🚤 수상택시 타는 중';
+    if (place === 'tour') return '🔭 팔각정 망원경 보는 중';
+    if (place?.startsWith('shop:')) { const k = place.slice(5); return k === 'home' ? '🏠 집에서 쉬는 중' : `🛍️ ${SHOP_INFO[k]?.title || '가게'} 안`; }
+    if (place?.startsWith('mini:')) return `🎮 ${GAMES[place.slice(5)]?.meta?.title || '미니게임'} 하는 중`;
+    return `📍 ${zoneAt(x, z)}`;
+  }
+  function syncOthers(dt, t, show) {
+    const p = player.position;
+    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace() }, meVisible: player.visible });
+  }
+  function openChat() {
+    if (!net.online) { toast(net.kicked ? '연결이 끊겼어요. 새로고침하면 다시 들어갈 수 있어요' : '서버와 연결되어 있을 때만 채팅할 수 있어요'); return; }
+    keys.clear(); goal = null; hideHint();
+    ui.set({ chatOpen: true });
+  }
 
   // ---------- 화면 전환 ----------
   const fade = document.getElementById('fade');
@@ -92,7 +151,8 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
     U.uCurve.value = m === 'mini' || m === 'interior' ? 0 : WORLD_CURVE;
     if (m === 'mini' || m === 'interior') { U.stOn.value = 0; U.uDusk.value = 0; }
     if (m !== 'interior') ui.set({ shop: null, placing: null, place: null });
-    if (m === 'make') { player?.position.copy(world.spawn); rebuildPlayer(); }
+    if (m === 'make') { player?.position.copy(world.spawn); rebuildPlayer(); net.close(); ui.set({ chatOpen: false }); }
+    else if (S.name) net.open();
     if (m === 'world') {
       if (prev === 'make' || prev === 'interior') rebuildPlayer();
       player.visible = true;
@@ -126,6 +186,7 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
         else if (e.code === 'Escape') { interior.cancelPlacing(); ui.set({ placing: null }); }
         return;
       }
+      if (e.code === 'Enter' && !e.repeat && !dialog) { e.preventDefault(); openChat(); return; }
       if ((e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') && !e.repeat) { if (dialog) interact(); else interactInside(); }
       if (e.code === 'Escape' && dialog) closeDialog();
       return;
@@ -148,7 +209,8 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
         if (e.code === 'Digit1') { choose('yes'); return; }
       }
       if (e.code === 'Space' && !e.repeat) { if (dialog) interact(); else if (!taxi.riding) jump(); }
-      if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) interact();
+      if (e.code === 'Enter' && !e.repeat && !dialog) { e.preventDefault(); openChat(); }
+      else if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) interact();
       if (e.code === 'KeyR' && !e.repeat && !dialog) { resetView(); toast('시점을 처음대로 돌렸어요'); }
       if (e.code === 'KeyM' && !e.repeat) toggleMap();
       if (e.code === 'KeyT' && !e.repeat && !dialog) openCab();
@@ -468,6 +530,7 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
       cam.dist += (16 - cam.dist) * (1 - Math.exp(-1.6 * dt));
     } else if (r.phase === 'alight') cam.pitch += (0.55 - cam.pitch) * (1 - Math.exp(-3 * dt));
     if (r.done) { trainRide = null; ui.set({ ride: null }); cam.dist = 14; }
+    motion = { moving: !!r.walking, run: false, air: false };
     avatar.animate(dt, t, { moving: r.walking, yaw });
     world.update(dt, t, player.position, camera);
     cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + 1, player.position.z), 1 - Math.exp(-dt * 6));
@@ -520,7 +583,8 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
       } else player.position.y = gy;
       player.visible = true;
     }
-    avatar.animate(dt, t, { moving, run, air: airborne && !taxi.riding, yaw });
+    motion = { moving, run, air: airborne && !taxi.riding };
+    avatar.animate(dt, t, { moving, run, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil });
     world.update(dt, t, player.position, camera);
 
     cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + 1, player.position.z), 1 - Math.exp(-dt * 6));
@@ -556,9 +620,12 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
     if (zoneT < 0.2) return;
     zoneT = 0;
     const p = player.position;
-    let zone = world.placeName(p.x, p.z), bd = 9;
-    for (const l of world.landmarkPins) { const d = Math.hypot(l.x - p.x, l.z - p.z); if (d < bd) { bd = d; zone = l.name; } }
-    ui.merge('hud', { zone, area: world.areaName(p.x, p.z) });
+    ui.merge('hud', { zone: zoneAt(p.x, p.z), area: world.areaName(p.x, p.z) });
+  }
+  function zoneAt(x, z) {
+    let zone = world.placeName(x, z), bd = 9;
+    for (const l of world.landmarkPins) { const d = Math.hypot(l.x - x, l.z - z); if (d < bd) { bd = d; zone = l.name; } }
+    return zone;
   }
 
   // ---------- 팔각정 망원경 ----------
@@ -582,8 +649,10 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
   }
 
   // ---------- 시계: 실제 7초 = 게임 10분 ----------
+  // 서버에 연결되면 모두 같은 섬 시계 (실제 7초 = 게임 10분)
   function tickClock(dt) {
-    gameMinutes = (gameMinutes + dt * (10 / 7)) % (24 * 60);
+    const shared = clockLocked ? null : net.islandMinutes();
+    gameMinutes = shared ?? (gameMinutes + dt * (10 / 7)) % (24 * 60);
     const m10 = Math.floor(gameMinutes / 10) * 10, hh = Math.floor(m10 / 60), mi = m10 % 60;
     const time = `${((hh + 11) % 12) + 1}:${String(mi).padStart(2, '0')}`, ampm = hh < 12 ? 'AM' : 'PM';
     ui.merge('hud', { time, ampm });
@@ -693,6 +762,14 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
       mctx.font = font(14); mctx.lineWidth = 3 * dpr; mctx.strokeStyle = 'rgba(107,79,46,0.6)'; mctx.fillStyle = '#ffffff';
       for (const g of world.guLabels) { const x = sx(g.x), y = sy(g.z) + 16 * dpr; mctx.strokeText(g.name, x, y); mctx.fillText(g.name, x, y); }
     }
+    // 다른 주민들
+    for (const o of others.dots()) {
+      const x = sx(o.x), y = sy(o.z);
+      if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      mctx.fillStyle = '#B57EDC'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
+      mctx.beginPath(); mctx.arc(x, y, (big ? 4.5 : 3.5) * dpr, 0, 7); mctx.fill(); mctx.stroke();
+      if (showNames) label(o.name, x, y - 8 * dpr, '#6E4A99');
+    }
     mctx.save(); mctx.translate(sx(player.position.x), sy(player.position.z)); mctx.rotate(-yaw + Math.PI);
     mctx.scale(dpr, dpr);
     mctx.fillStyle = css.getPropertyValue('--mm-me') || '#F2A73B'; mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 2; mctx.lineJoin = 'round';
@@ -743,6 +820,7 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
     } else if (mode === 'world') {
       if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null); tickClock(dt); if (tour.update(dt)) endTour(); }
       else updateWorld(dt, t);
+      syncOthers(dt, t, !tour);
       dayNight.update(gameMinutes / 60, t, camera.position);
       world.followSun(tour ? tour.focus : player.position);
       renderer.render(world.scene, camera);
@@ -762,6 +840,7 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
       dayNight.applyMini(mini, gameMinutes / 60);
       renderer.render(mini.scene, mini.camera);
     }
+    if (mode !== 'world' && player) syncOthers(dt, t, false);
     raf = requestAnimationFrame(frame);
   }
 
@@ -811,7 +890,7 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
     async sell(itemId) { const r = await save.sell(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 팔았어요`)) : (sfx.miss(), toast(r.message)); return r; },
     async changeLook(patch, service) {
       const r = await save.changeLook(patch, service);
-      if (r.ok) { sfx.gold(); interior?.setLook(S.look); toast(service === 'wear' ? '갈아입었어요!' : service === 'clinic' ? '새 얼굴이 됐어요!' : '머리를 바꿨어요!'); }
+      if (r.ok) { sfx.gold(); interior?.setLook(S.look); net.lookChanged(S.look); toast(service === 'wear' ? '갈아입었어요!' : service === 'clinic' ? '새 얼굴이 됐어요!' : '머리를 바꿨어요!'); }
       else { sfx.miss(); toast(r.message); }
       return r;
     },
@@ -819,9 +898,18 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
     placeHere() { if (interior?.placing) placeHere(); },
     cancelPlacing() { interior?.cancelPlacing(); ui.set({ placing: null }); },
     homeEdit() { openShopPanel('homeEdit'); },
+    // 멀티플레이: 채팅 · 감정 표현
+    openChat,
+    closeChat() { ui.set({ chatOpen: false }); canvas.focus({ preventScroll: true }); },
+    say(text) { net.say(text); },
+    emote(e) {
+      if (!net.online) { toast('서버와 연결되어 있을 때만 쓸 수 있어요'); return; }
+      net.emote(e); if (e === 'wave') waveUntil = performance.now() + 2600;
+    },
     padKey(code, down) { if (down) { keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
     dispose() {
       cancelAnimationFrame(raf);
+      net.close(); others.clear();
       removeEventListener('keydown', onKeyDown); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
@@ -832,6 +920,6 @@ export async function createEngine({ canvas, minimap: mm, floaters }) {
     },
   };
   // 디버그·테스트용
-  window.__game = { api, world, cam, U, save, setTime(h) { gameMinutes = h * 60; }, get player() { return player; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  window.__game = { api, world, cam, U, save, net, others, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }

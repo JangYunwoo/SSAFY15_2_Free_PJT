@@ -4,6 +4,7 @@ import CabPanel from './CabPanel.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
 import RankingPanel from './RankingPanel.jsx';
 import ShopPanel from './ShopPanel.jsx';
+import ResidentsPanel from './ResidentsPanel.jsx';
 
 const ARROWS = { KeyW: 'M6 15 L12 9 L18 15', KeyA: 'M15 6 L9 12 L15 18', KeyS: 'M6 9 L12 15 L18 9', KeyD: 'M9 6 L15 12 L9 18' };
 const LABEL = { KeyW: '앞으로 걷기', KeyA: '왼쪽으로 걷기', KeyS: '뒤로 걷기', KeyD: '오른쪽으로 걷기' };
@@ -38,6 +39,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <span className="pill" id="bell"><span className="coin" /><b>{coins.toLocaleString()}</b> 벨
           {server === 'offline' && <em className="offline" title="서버에 연결하지 못해서 이 브라우저에만 저장하고 있어요">오프라인</em>}
         </span>
+        <ResidentsPanel />
         {!inside && <button type="button" className="pill btn-pill" title="택시 부르기 (T)" onClick={() => engine?.openCab()}>🚕 택시 <small>T</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="미니게임 랭킹" onClick={() => engine?.openRanking('fruit')}>🏆 랭킹</button>}
         {inside && place === '내 집' && !placing && !shop && <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
@@ -49,6 +51,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <span><b>WASD</b> 이동 <b>Shift</b> 달리기 <b>Space</b> 점프</span>
         <span><b>클릭</b> 그곳으로 걷기 <b>드래그</b> 시점 <b>휠</b> 확대</span>
         <span><b>E</b> 말 걸기 · 타기 <b>M</b> 지도 <b>T</b> 택시 <b>R</b> 시점</span>
+        <span><b>Enter</b> 채팅</span>
       </div>
       <div id="pad">
         {['', 'KeyW', '', 'KeyA', 'KeyS', 'KeyD'].map((k, i) => (k ? (

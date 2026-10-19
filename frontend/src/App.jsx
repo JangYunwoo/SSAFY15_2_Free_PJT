@@ -6,10 +6,11 @@ import WorldHud from './components/WorldHud.jsx';
 import MiniHud from './components/MiniHud.jsx';
 import ResultScreen from './components/ResultScreen.jsx';
 import Overlays from './components/Overlays.jsx';
+import ChatBox from './components/ChatBox.jsx';
 
 // 화면 구성: 캔버스(three.js) 위에 React로 그린 HUD·창들을 겹쳐 놓음
 export default function App() {
-  const canvasRef = useRef(null), mapRef = useRef(null), floatRef = useRef(null);
+  const canvasRef = useRef(null), mapRef = useRef(null), floatRef = useRef(null), tagRef = useRef(null);
   const [engine, setEngine] = useState(null);
   const [error, setError] = useState('');
   const mode = useUi((s) => s.mode);
@@ -17,7 +18,7 @@ export default function App() {
 
   useEffect(() => {
     let alive = true, eng = null;
-    createEngine({ canvas: canvasRef.current, minimap: mapRef.current, floaters: floatRef.current })
+    createEngine({ canvas: canvasRef.current, minimap: mapRef.current, floaters: floatRef.current, tags: tagRef.current })
       .then((e) => { if (alive) { eng = e; setEngine(e); } else e.dispose(); })
       .catch((err) => { console.error(err); setError(err?.message?.includes('WebGL') ? '이 브라우저에서는 3D(WebGL)를 켤 수 없어요' : `불러오지 못했어요: ${err?.message || err}`); });
     return () => { alive = false; eng?.dispose(); };
@@ -29,11 +30,14 @@ export default function App() {
   return (
     <>
       <canvas id="view" ref={canvasRef} tabIndex={0} aria-label="서울섬 3D 화면. WASD 또는 클릭으로 이동, 드래그로 시점 회전" />
+      {/* 다른 주민 이름표 · 말풍선 (엔진이 직접 그림) */}
+      <div id="nameTags" ref={tagRef} />
       <div id="fade" />
       {(!engine || mode === 'loading') && <div id="loading">{error || '서울섬을 불러오는 중…'}</div>}
       {engine && mode === 'make' && <MakeScreen engine={engine} />}
       <WorldHud engine={engine} mapRef={mapRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'} />
       {/* 미니게임이 시작하자마자 #miniOverlay에 그리기 때문에 늘 붙여 두고 숨기기만 함 */}
+      {engine && (mode === 'world' || mode === 'interior') && <ChatBox engine={engine} />}
       <MiniHud engine={engine} visible={!!engine && mode === 'mini'} />
       {engine && <ResultScreen engine={engine} />}
       <Overlays />

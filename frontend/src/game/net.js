@@ -1,0 +1,135 @@
+// ============================================================
+//  멀티플레이: 서울섬 하나에 모두 같이 (Spring Boot /ws/island WebSocket)
+//  - 들어가면 hello → welcome(먼저 와 있던 주민들 · 최근 채팅 · 서버 시각)
+//  - 0.1초마다 내 위치(바뀌었을 때만, 아니면 2초마다 한 번) 보내기
+//  - 서버가 0.1초마다 움직인 주민 위치를 모아서 보내 줌 (state)
+//  - 끊기면 조금씩 기다렸다가 다시 접속 (같은 주민이 다른 창에서 들어와서 끊긴 경우는 빼고)
+// ============================================================
+import { ui, toast } from './ui.js';
+
+function socketUrl() {
+  const base = import.meta.env.VITE_WS_BASE || import.meta.env.VITE_API_BASE;
+  if (base) return `${base.replace(/^http/, 'ws').replace(/\/$/, '')}/ws/island`;
+  return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/island`;
+}
+
+const SEND_EVERY = 100, KEEPALIVE = 2000;
+const CHAT_KEEP = 40;
+
+export class IslandNet {
+  // hello(): 들어갈 때 보낼 { playerId, name, look, x, z, pl }
+  // pose(): 지금 내 { x, y, z, yaw, a, pl }
+  // on: { welcome, join, leave, state, chat, emote, look }
+  constructor({ hello, pose, on }) {
+    this.hello = hello; this.pose = pose; this.on = on;
+    this.ws = null; this.want = false; this.me = null;
+    this.retry = 0; this.retryT = 0; this.sendT = 0;
+    this.last = ''; this.lastAt = 0;
+    this.offset = null; // 서버 시각 - 내 시각 (섬 시계를 모두 똑같이)
+    this.chat = [];
+    this.status('off');
+  }
+
+  get online() { return this.ws?.readyState === WebSocket.OPEN && !!this.me; }
+  status(s, extra = {}) { ui.merge('net', { status: s, ...extra }); }
+
+  open() {
+    if (this.want) return;
+    this.want = true; this.retry = 0;
+    this.connect();
+    this.sendT = setInterval(() => this.tick(), SEND_EVERY);
+  }
+
+  close() {
+    this.want = false;
+    clearInterval(this.sendT); clearTimeout(this.retryT);
+    const ws = this.ws; this.ws = null; this.me = null;
+    if (ws) { ws.onclose = null; ws.close(); }
+    this.chat = [];
+    ui.set({ chat: [], residents: [] });
+    this.status('off', { count: 0 });
+  }
+
+  connect() {
+    clearTimeout(this.retryT);
+    this.status('connecting');
+    let ws;
+    try { ws = new WebSocket(socketUrl()); } catch { this.later(); return; }
+    this.ws = ws;
+    ws.onopen = () => { this.last = ''; this.send({ t: 'hello', ...this.hello() }); };
+    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } this.receive(m); };
+    ws.onclose = () => {
+      if (this.ws !== ws) return;
+      const was = !!this.me;
+      this.ws = null; this.me = null;
+      this.on.reset?.();
+      if (this.kicked) { this.want = false; clearInterval(this.sendT); this.status('kicked'); return; }
+      if (was) toast('서버와 연결이 끊겼어요. 다시 연결하는 중…');
+      this.later();
+    };
+  }
+
+  // 1초 → 2초 → 4초 … 최대 15초
+  later() {
+    if (!this.want) return;
+    this.status('offline');
+    const wait = Math.min(15000, 1000 * 2 ** this.retry++);
+    this.retryT = setTimeout(() => this.connect(), wait);
+  }
+
+  send(m) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
+
+  tick() {
+    if (!this.online) return;
+    const p = this.pose();
+    if (!p) return;
+    const r = (v) => Math.round(v * 100) / 100;
+    const msg = { t: 'move', x: r(p.x), y: r(p.y), z: r(p.z), yaw: r(p.yaw), a: p.a, pl: p.pl };
+    const key = JSON.stringify(msg), now = performance.now();
+    if (key === this.last && now - this.lastAt < KEEPALIVE) return;
+    this.last = key; this.lastAt = now;
+    this.send(msg);
+  }
+
+  receive(m) {
+    switch (m.t) {
+      case 'welcome':
+        this.me = m.you; this.retry = 0; this.kicked = false;
+        this.offset = m.now - Date.now();
+        this.chat = (m.chat || []).map((c) => this.chatLine(c, true));
+        ui.set({ chat: this.chat });
+        this.status('online', { max: m.max });
+        this.on.welcome?.(m);
+        break;
+      case 'join': this.on.join?.(m.p); break;
+      case 'leave': this.on.leave?.(m.id); break;
+      case 'state': this.on.state?.(m.ps); break;
+      case 'look': this.on.look?.(m.id, m.look); break;
+      case 'emote': this.on.emote?.(m.id, m.e); break;
+      case 'chat': {
+        this.chat = [...this.chat, this.chatLine(m, false)].slice(-CHAT_KEEP);
+        ui.set({ chat: this.chat });
+        this.on.chat?.(m.id, m.text);
+        break;
+      }
+      case 'bye':
+        this.kicked = m.reason === 'duplicate' || m.reason === 'full';
+        toast(m.message);
+        break;
+      default:
+    }
+  }
+
+  chatLine(c, old) { return { key: `${c.id}-${c.at}`, id: c.id, name: c.name, text: c.text, got: Date.now(), mine: c.id === this.me, old }; }
+
+  say(text) { const t = text.trim(); if (t) this.send({ t: 'chat', text: t.slice(0, 80) }); }
+  emote(e) { this.send({ t: 'emote', e }); }
+  lookChanged(look) { this.send({ t: 'look', look }); }
+
+  // 모두 같은 섬 시계: 실제 7초 = 게임 10분, 서버 시각 기준 (서버와 연결 전엔 null)
+  islandMinutes() {
+    if (this.offset === null) return null;
+    const sec = (Date.now() + this.offset) / 1000;
+    return (7 * 60 + sec * (10 / 7)) % (24 * 60);
+  }
+}

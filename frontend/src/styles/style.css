@@ -463,3 +463,40 @@ button, input { font-family: inherit; color: inherit; }
 @media (max-width: 760px) { #shopPanel { left: 16px; top: auto; bottom: 16px; transform: none; max-height: 58vh; } }
 #ride { position: absolute; left: 50%; top: 126px; transform: translateX(-50%); padding: 6px 10px 6px 16px; font-size: 17px; }
 #ride span { background: #3CB44A; color: #fff; border-radius: 999px; padding: 2px 12px; font-size: 15px; }
+
+/* ---------- 멀티플레이: 다른 주민 이름표 · 말풍선 · 채팅 · 주민 목록 ---------- */
+#nameTags { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
+.ntag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; will-change: transform; }
+.nname { background: rgba(255,250,234,.92); color: var(--fg); border-radius: 999px; padding: 1px 10px; font-size: 14px; box-shadow: 0 2px 0 var(--shadow); white-space: nowrap; }
+.nbubble { position: relative; max-width: 220px; background: var(--panel); color: var(--fg); border-radius: 16px; padding: 6px 12px; font-size: 15px; line-height: 1.35; box-shadow: 0 3px 0 var(--shadow); text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.nbubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: var(--panel); }
+.nbubble.emoji { font-size: 26px; padding: 2px 10px; border-radius: 999px; }
+.nbubble.pop { animation: bubblePop .25s ease-out; }
+.ntag.mine .nbubble { background: #FFE7A0; }
+.ntag.mine .nbubble::after { border-top-color: #FFE7A0; }
+@keyframes bubblePop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+#chatBox { position: absolute; left: 20px; bottom: 112px; width: min(380px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2; }
+.chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; }
+.chat-log li { align-self: flex-start; max-width: 100%; background: rgba(255,250,234,.9); border-radius: 14px; padding: 4px 12px; font-size: 15px; line-height: 1.4; box-shadow: 0 2px 0 var(--shadow); overflow-wrap: anywhere; }
+.chat-log li b { font-weight: var(--weight); color: var(--sub); margin-right: 6px; }
+.chat-log li.mine { background: #FFE7A0; }
+#chatBox.open .chat-log { pointer-events: auto; background: rgba(255,250,234,.55); border-radius: 18px; padding: 8px; }
+.chat-input { pointer-events: auto; padding: 5px 5px 5px 16px; gap: 6px; }
+.chat-input input { flex: 1; min-width: 0; border: none; background: transparent; font-size: 16px; outline: none; padding: 6px 0; }
+.chat-input .btn { padding: 7px 14px; font-size: 14px; }
+.chat-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+.chat-bar .btn-pill { pointer-events: auto; }
+.chat-bar .emote { padding: 6px 10px; font-size: 17px; }
+.btn-pill.muted { opacity: .75; cursor: default; }
+.btn-pill b { font-weight: var(--weight); color: var(--accent); }
+#residents { pointer-events: auto; width: min(300px, calc(100vw - 40px)); max-height: 40vh; overflow-y: auto; }
+#residents ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+#residents li { display: grid; grid-template-columns: 14px 1fr; column-gap: 8px; align-items: center; padding: 4px 6px; border-radius: 12px; }
+#residents li.me { background: var(--chip); }
+#residents li i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(0,0,0,.1); }
+#residents li b { font-weight: var(--weight); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#residents li b small { font-size: 12px; color: var(--sub); }
+#residents li span { grid-column: 2; font-size: 13px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) { #chatBox { bottom: 96px; width: calc(100vw - 200px); } #chatBox.open { width: calc(100vw - 40px); } .nname { font-size: 12px; } }
+.make-online { margin-top: 4px; font-size: 14px; color: var(--fg); }

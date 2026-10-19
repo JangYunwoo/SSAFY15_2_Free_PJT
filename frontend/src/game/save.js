@@ -7,7 +7,9 @@ import { validLook, defaultLook, normalizeLook } from './character.js';
 import { ITEMS, isFree, sellPrice, SERVICES } from '../data/catalog.js';
 import { ui } from './ui.js';
 
-const KEY = 'seoul-island-save-v2';
+// ?slot=2 처럼 주소에 붙이면 저장 칸이 따로 생김 (한 브라우저에서 주민 여럿으로 멀티플레이 해 보기)
+const SLOT = new URLSearchParams(location.search).get('slot');
+const KEY = `seoul-island-save-v2${SLOT ? `-${SLOT}` : ''}`;
 
 export class Save {
   constructor() {
