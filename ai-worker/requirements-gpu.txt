@@ -1,0 +1,33 @@
+# Seoul Island AI worker — GPU set, for GENERATION_PROVIDER=hunyuan only.
+#
+# Transcribed from `3-design/tools/hunyuan-local/setup.ts:23-38`, which is the
+# de-facto dependency list proven against this checkpoint.
+#
+# Install order matters — torch must come from the CUDA index, never PyPI:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+#   pip install -r requirements-gpu.txt
+#
+# Shape generation only. Texture synthesis needs ~16 GB VRAM and compiled
+# extensions; this worker transfers colour from the photographs instead
+# (seoulisland_worker/photo_colors.py).
+
+-r requirements.txt
+
+# Two load-bearing pins (setup.ts:17-22):
+#   * transformers 5 renamed the DINOv2 weights the Hunyuan checkpoint stores;
+#     loading fails with missing `attention.q_proj` keys. Stay on 4.x.
+#   * diffusers 0.31.0 is the release matching that transformers' huggingface_hub.
+diffusers==0.31.0
+transformers==4.46.3
+
+accelerate
+huggingface_hub
+einops
+omegaconf
+tqdm
+opencv-python
+scikit-image
+pygltflib
+pymeshlab
+rembg[cpu]     # background cut-out for opaque photographs; CPU ONNX only, so
+               # it never competes with the diffusion model for VRAM.

@@ -1,0 +1,181 @@
+"""Put a generated mesh into the coordinate conventions the platform promises.
+
+Every GLB this worker uploads is guaranteed to be:
+
+  * **Y-up**, with the vehicle's **front facing +Z**,
+  * resting on the ground plane — the lowest vertex sits exactly at ``y = 0``,
+  * centred on X and Z,
+  * measured in **metres**.
+
+Why we may assume the incoming axes rather than detect them
+-----------------------------------------------------------
+Hunyuan3D-2mv emits its mesh in a fixed frame, and the reference project
+depends on that frame in two independent places:
+
+  * ``3-design/tools/hunyuan-local/photo_colors.py:17-23`` — the ``BASES``
+    table projects the *front* photograph along camera direction ``(0, 0, 1)``
+    with image-right ``(1, 0, 0)``, and ``project_colors`` builds its image
+    plane from ``(vertices @ right, -vertices[:, 1])``. Using ``-Y`` as the
+    image's downward axis is only correct if world ``+Y`` is up; using ``+Z``
+    as the front camera direction is only correct if the subject faces ``+Z``.
+    Those projections verifiably land the red front photo on the ``+Z`` pole
+    of a sphere (see that project's `test_photo_colors.py`).
+  * ``3-design/src/generate/local.ts:26`` — "The mesh arrives facing +Z".
+
+So the mesh is already in the right *orientation*; what it lacks is a floor,
+an origin, and a unit. That is exactly what this module supplies — no rotation
+is applied, because applying one would silently contradict the colour
+projection that already ran on these same vertices.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import trimesh
+
+#: Default slack for the floor-contact check: 0.1 mm at car scale.
+FLOOR_TOLERANCE_M = 1e-4
+
+
+class MeshError(ValueError):
+    """The mesh cannot be normalised — a content fault, never retryable."""
+
+
+@dataclass(frozen=True)
+class Dimensions:
+    """Bounding-box measurements, in metres, taken *after* normalisation."""
+
+    width_m: float
+    height_m: float
+    length_m: float
+    scale_factor: float
+
+    def as_payload(self) -> dict[str, float]:
+        """The three fields the backend's `complete` call expects."""
+        return {
+            "widthM": round(self.width_m, 4),
+            "heightM": round(self.height_m, 4),
+            "lengthM": round(self.length_m, 4),
+        }
+
+
+def _vertices(mesh: trimesh.Trimesh) -> np.ndarray:
+    vertices = np.asarray(mesh.vertices, dtype=np.float64)
+    if vertices.ndim != 2 or vertices.shape[1] != 3:
+        raise MeshError("mesh vertices are not an (N, 3) array")
+    return vertices
+
+
+def measure(mesh: trimesh.Trimesh) -> tuple[float, float, float]:
+    """Axis-aligned extents as ``(width_x, height_y, length_z)``."""
+    vertices = _vertices(mesh)
+    if len(vertices) == 0:
+        raise MeshError("mesh has no vertices")
+    low = vertices.min(axis=0)
+    high = vertices.max(axis=0)
+    span = high - low
+    return float(span[0]), float(span[1]), float(span[2])
+
+
+def normalize_vehicle(
+    mesh: trimesh.Trimesh, target_length_m: float
+) -> tuple[trimesh.Trimesh, Dimensions]:
+    """Return a copy of `mesh` in platform conventions, plus its measurements.
+
+    The transform is a translate → uniform scale → translate chain, applied in
+    that order for reasons given inline. The caller's mesh is never mutated:
+    the colour array produced earlier is indexed by vertex, and silently
+    re-ordering or re-processing vertices would invalidate it, so we only ever
+    `copy()` and `apply_transform`, both of which preserve vertex order and
+    count.
+    """
+    if target_length_m <= 0:
+        raise MeshError(f"target length must be positive, got {target_length_m}")
+
+    vertices = _vertices(mesh)
+    if len(vertices) == 0 or len(np.asarray(mesh.faces)) == 0:
+        raise MeshError("mesh is empty (no vertices or no faces)")
+    if not np.isfinite(vertices).all():
+        raise MeshError("mesh contains non-finite vertices (NaN or infinity)")
+
+    low = vertices.min(axis=0)
+    high = vertices.max(axis=0)
+    span = high - low
+    if span[2] <= 0:
+        raise MeshError("mesh has zero extent along Z; cannot scale to a length")
+
+    working = mesh.copy()
+
+    # 1. Centre on X and Z but *not* on Y. The vehicle template positions
+    #    wheels, seats and camera rigs relative to the model origin, so the
+    #    model must sit on the origin in plan view. Y is handled in step 3,
+    #    because "centred vertically" and "standing on the floor" conflict.
+    centre_xz = np.array([(low[0] + high[0]) / 2.0, 0.0, (low[2] + high[2]) / 2.0])
+    working.apply_translation(-centre_xz)
+
+    # 2. One uniform factor converts Hunyuan's unitless output to metres.
+    #    Uniform, never per-axis: a per-axis fit to a template bounding box
+    #    would stretch the car and is visible immediately as a wrong-looking
+    #    vehicle. Length (Z) is the anchor because it is the dimension users
+    #    and the template actually specify ("a 4.3 m car").
+    scale_factor = float(target_length_m / span[2])
+    working.apply_scale(scale_factor)
+
+    # 3. Drop the mesh onto the ground *after* scaling — scaling about the
+    #    origin moves Y, so flooring first would be undone here. The lowest
+    #    vertex becomes exactly y = 0, which is what the viewer, the physics
+    #    ground plane and the backend validator all assume.
+    scaled = _vertices(working)
+    working.apply_translation(np.array([0.0, -float(scaled[:, 1].min()), 0.0]))
+
+    width_m, height_m, length_m = measure(working)
+    return working, Dimensions(
+        width_m=width_m,
+        height_m=height_m,
+        length_m=length_m,
+        scale_factor=scale_factor,
+    )
+
+
+def assert_conventions(
+    mesh: trimesh.Trimesh, tolerance: float = FLOOR_TOLERANCE_M
+) -> list[str]:
+    """List every convention the mesh breaks; empty list means it is shippable.
+
+    Run immediately before upload. The backend validates the same properties
+    and would mark the job FAILED; catching it here turns a wasted round trip
+    into a precise, non-retryable error message.
+    """
+    violations: list[str] = []
+    try:
+        vertices = _vertices(mesh)
+    except MeshError as error:
+        return [str(error)]
+
+    faces = np.asarray(mesh.faces)
+    if len(vertices) == 0:
+        violations.append("mesh has no vertices")
+    if faces.size == 0:
+        violations.append("mesh has no faces")
+    if len(vertices) == 0 or faces.size == 0:
+        return violations
+
+    if not np.isfinite(vertices).all():
+        bad = int((~np.isfinite(vertices)).any(axis=1).sum())
+        violations.append(f"mesh contains {bad} non-finite vertices (NaN or infinity)")
+        return violations  # every further measurement would be meaningless
+
+    floor = float(vertices[:, 1].min())
+    if abs(floor) > tolerance:
+        violations.append(
+            f"floor contact broken: lowest vertex is at y={floor:.6f}, expected 0 "
+            f"(tolerance {tolerance})"
+        )
+
+    span = vertices.max(axis=0) - vertices.min(axis=0)
+    for axis, name in enumerate(("width (X)", "height (Y)", "length (Z)")):
+        if span[axis] <= 0:
+            violations.append(f"mesh is degenerate: zero {name} extent")
+    return violations
