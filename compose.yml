@@ -1,0 +1,26 @@
+# 로컬 개발용 PostgreSQL (Spring Boot는 호스트에서 실행)
+# 비밀번호는 프로젝트 루트 .env 의 DB_PASSWORD (예시: .env.example)
+services:
+  postgres:
+    image: postgres:16
+    container_name: seoulisland-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: seoulisland
+      POSTGRES_USER: seoulisland
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?.env 에 DB_PASSWORD 를 설정하세요 (.env.example 참고)}
+      TZ: Asia/Seoul
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seoulisland -d seoulisland"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  postgres-data:
+    name: seoulisland-postgres-data

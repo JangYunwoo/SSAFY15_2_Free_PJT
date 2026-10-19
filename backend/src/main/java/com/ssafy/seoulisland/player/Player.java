@@ -2,12 +2,14 @@ package com.ssafy.seoulisland.player;
 
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -25,7 +27,7 @@ public class Player {
     private String nickname;
 
     /** 생김새 (종류·피부·머리·옷 색) JSON */
-    @Lob
+    @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
     @Column(name = "look_json")
     private String lookJson;
 
@@ -33,17 +35,17 @@ public class Player {
     private long coins;
 
     /** 낚시 도감 JSON */
-    @Lob
+    @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
     @Column(name = "dex_json")
     private String dexJson;
 
     /** 받은 도장 JSON (팔각정 야경 등) */
-    @Lob
+    @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
     @Column(name = "stamps_json")
     private String stampsJson;
 
     /** 내 집 가구 배치 JSON [{itemId, x, z, rot}] */
-    @Lob
+    @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
     @Column(name = "house_json")
     private String houseJson;
 
