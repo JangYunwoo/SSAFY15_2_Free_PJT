@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createEngine } from './game/engine.js';
 import { useUi } from './game/ui.js';
+import TitleScreen from './components/TitleScreen.jsx';
 import MakeScreen from './components/MakeScreen.jsx';
 import WorldHud from './components/WorldHud.jsx';
 import MiniHud from './components/MiniHud.jsx';
@@ -34,6 +35,7 @@ export default function App() {
       <div id="nameTags" ref={tagRef} />
       <div id="fade" />
       {(!engine || mode === 'loading') && <div id="loading">{error || '서울섬을 불러오는 중…'}</div>}
+      {engine && mode === 'title' && <TitleScreen engine={engine} />}
       {engine && mode === 'make' && <MakeScreen engine={engine} />}
       <WorldHud engine={engine} mapRef={mapRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'} />
       {/* 미니게임이 시작하자마자 #miniOverlay에 그리기 때문에 늘 붙여 두고 숨기기만 함 */}

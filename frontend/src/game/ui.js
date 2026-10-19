@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from 'react';
 
 const initial = {
-  mode: 'loading',          // loading | make | world | mini
+  mode: 'loading',          // loading | title(시작 화면) | make(주민 만들기) | world | interior | mini
   hud: { area: '강북', zone: '광화문광장', coins: 0, time: '7:00', ampm: 'AM', date: '' },
   dusk: false,              // 해 질 녘~새벽: 노을 테마
   hint: true,               // 처음 "WASD로 걸어 보세요" 안내

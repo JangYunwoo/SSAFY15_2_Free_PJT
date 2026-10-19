@@ -5,7 +5,7 @@
 //  React의 버튼은 여기서 돌려주는 함수(interact, rideCab, …)를 부름.
 // ============================================================
 import * as THREE from 'three';
-import { Avatar } from './character.js';
+import { Avatar, defaultLook } from './character.js';
 import { World } from './world.js';
 import { DayNight } from './daynight.js';
 import { buildSubway, STATIONS, LINE2 } from './subway.js';
@@ -18,6 +18,7 @@ import { ui, toast } from './ui.js';
 import { Save } from './save.js';
 import { buildRailway } from './railway.js';
 import { Interior, SHOP_INFO } from './interior.js';
+import { MakeStage } from './stage.js';
 import { signTexture } from './textures.js';
 import { toonMat } from './toon.js';
 import { ITEMS } from '../data/catalog.js';
@@ -49,6 +50,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   if (!world.railway) { world.stations = []; buildSubway(world); } // 선로를 못 깔면 예전 지하철 입구로
   buildPiers(world);
   const taxi = new WaterTaxi(world);
+  const stage = new MakeStage(); // 주민 만들기 무대 (섬과 따로)
   world.finishTrees();
   const resumed = await save.resume();
 
@@ -70,6 +72,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let interior = null, shopDoor = null; // 가게 안 장면 · 들어온 문
   let motion = { moving: false, run: false, air: false }; // 다른 주민에게 보낼 내 동작
   let waveUntil = 0, clockLocked = false;
+  // 시작 화면: 섬 위를 천천히 도는 카메라 (소개 장면마다 다른 곳으로 날아감)
+  //  a: 카메라가 서는 방향 (0 = 남쪽에서 북쪽을 봄, π = 북쪽에서 남쪽을 봄) · 그 둘레로 살짝 흔들림
+  const shot = { x: 0, z: 0, r: 22, h: 13, ly: 1, a: 0 };
+  const tcam = { x: 0, z: 0, r: 40, h: 26, ly: 1, a: 0 };
+  // 주민 만들기: 몸 전체 / 얼굴 가까이 · 드래그로 돌려 보기
+  const makeView = { zoom: 'body', spin: 0, dragging: false };
+  const mk = { d: 5.2, h: 2.4, ly: 0.9, off: 1.6 };
+  let makePop = 0;
 
   // ---------- 멀티플레이: 모두가 같은 서울섬 하나에 ----------
   const others = new Others(world, tags, { where });
@@ -140,7 +150,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     avatar = new Avatar(mode === 'make' ? makeLook : S.look, { height: 1.7 });
     player = avatar.root;
     player.position.copy(pos); player.rotation.y = ry;
-    world.scene.add(player);
+    (mode === 'make' ? stage.scene : world.scene).add(player);
+    if (mode === 'make') makePop = 1;
   }
 
   function setMode(m) {
@@ -148,13 +159,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     mode = m;
     closeDialog();
     ui.set({ mode: m, result: null, countdown: null, ranking: null });
-    U.uCurve.value = m === 'mini' || m === 'interior' ? 0 : WORLD_CURVE;
-    if (m === 'mini' || m === 'interior') { U.stOn.value = 0; U.uDusk.value = 0; }
+    const flat = m === 'mini' || m === 'interior' || m === 'make'; // 섬 밖 장면은 지평선이 안 휨
+    U.uCurve.value = flat ? 0 : WORLD_CURVE;
+    if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     if (m !== 'interior') ui.set({ shop: null, placing: null, place: null });
-    if (m === 'make') { player?.position.copy(world.spawn); rebuildPlayer(); net.close(); ui.set({ chatOpen: false }); }
+    if (m === 'make' || m === 'title') { net.close(); ui.set({ chatOpen: false, mapBig: false }); }
     else if (S.name) net.open();
+    if (m === 'make') { player?.position.set(0, 0, 0); rebuildPlayer(); makeView.spin = 0; }
+    if (m === 'title' && player) player.visible = false;
     if (m === 'world') {
-      if (prev === 'make' || prev === 'interior') rebuildPlayer();
+      if (prev === 'make') player.position.copy(world.spawn); // 새 주민은 광화문광장에서 시작
+      if (prev === 'make' || prev === 'interior' || prev === 'title') rebuildPlayer();
       player.visible = true;
     }
     if (m === 'mini') { ui.set({ mini: { title: '', hint: '', hearts: 0, maxHearts: 0, timer: 100, score: 0, combo: '', showTimer: false } }); mini.setPlayer(S.look); mini.start(); }
@@ -214,7 +229,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'KeyR' && !e.repeat && !dialog) { resetView(); toast('시점을 처음대로 돌렸어요'); }
       if (e.code === 'KeyM' && !e.repeat) toggleMap();
       if (e.code === 'KeyT' && !e.repeat && !dialog) openCab();
-      if (e.code === 'Escape') { if (dialog) closeDialog(); else if (ui.get().mapBig) toggleMap(); else if (taxi.riding) toast('선착장에서 E를 눌러 내린 다음 나갈 수 있어요'); else transition(() => setMode('make')); }
+      if (e.code === 'Escape') { if (dialog) closeDialog(); else if (ui.get().mapBig) toggleMap(); else if (taxi.riding) toast('선착장에서 E를 눌러 내린 다음 나갈 수 있어요'); else transition(() => { setMode('title'); titleShot('home'); }); }
     } else if (mode === 'mini') {
       if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
       const resultOpen = !!ui.get().result;
@@ -468,6 +483,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const onDown = (e) => {
     canvas.focus({ preventScroll: true });
     if (mode === 'mini' && e.button === 0) { mini.pointerDown(e, innerWidth, innerHeight); return; }
+    if (mode === 'make') { Object.assign(drag, { on: true, x: e.clientX, y: e.clientY }); makeView.dragging = true; canvas.classList.add('grabbing'); return; }
     if (mode !== 'world') return;
     Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
     try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
@@ -476,14 +492,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   const onMove = (e) => {
     if (!drag.on) return;
+    if (mode === 'make') { makeView.spin += (e.clientX - drag.x) * 0.012; drag.x = e.clientX; return; }
     cam.yaw -= (e.clientX - drag.x) * 0.006;
     cam.pitch = THREE.MathUtils.clamp(cam.pitch + (e.clientY - drag.y) * 0.004, 0.25, 1.15);
     drag.x = e.clientX; drag.y = e.clientY;
   };
   const onUp = (e) => {
     if (!drag.on) return;
-    drag.on = false; canvas.classList.remove('grabbing');
-    if (e.type === 'pointerup' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && performance.now() - drag.t < 500) clickMove(e.clientX, e.clientY);
+    drag.on = false; canvas.classList.remove('grabbing'); makeView.dragging = false;
+    if (mode === 'world' && e.type === 'pointerup' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && performance.now() - drag.t < 500) clickMove(e.clientX, e.clientY);
   };
   const onCtx = (e) => e.preventDefault();
   canvas.addEventListener('pointerdown', onDown);
@@ -777,17 +794,33 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     mctx.restore();
   }
 
-  // 꾸미기 화면: 캐릭터와 카메라 사이를 가리는 것이 없는 방향을 고름 (남쪽부터)
-  const makeYaw = (() => {
-    const p = world.spawn;
-    for (let i = 0; i < 32; i++) {
-      const a = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.2;
-      let clear = true;
-      for (let d = 0.8; d <= 5.6 && clear; d += 0.4) if (!world.canWalk(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, 0.5)) clear = false;
-      if (clear) return a;
-    }
-    return 0;
+  // ---------- 시작 화면 카메라 장면 ----------
+  function pinNear(words) {
+    for (const w of words) { const p = world.landmarkPins.find((l) => l.name.includes(w)); if (p) return p; }
+    return null;
+  }
+  const SHOTS = (() => {
+    const sp = world.spawn;
+    const near = (list) => list.reduce((b, it) => (!b || Math.hypot(it.x - sp.x, it.z - sp.z) < Math.hypot(b.x - sp.x, b.z - sp.z) ? it : b), null);
+    const tower = pinNear(['남산', 'N서울', '타워']);
+    const river = world.piers?.find((p) => p.id === 'ichon') || pinNear(['한강', '반포', '여의도']);
+    const game = near(world.interactables.filter((i) => i.kind === 'minigame'));
+    // 광화문 북쪽 하늘에서 남산 쪽을 내려다보는 장면부터 (남산타워가 카메라를 가리지 않게)
+    return {
+      home: { x: sp.x, z: sp.z + 4, r: 26, h: 16, ly: 1, a: Math.PI },
+      seoul: { x: tower?.x ?? sp.x, z: tower?.z ?? sp.z, r: 24, h: 15, ly: 4, a: Math.PI * 0.75 },
+      river: { x: river?.x ?? sp.x, z: river?.z ?? sp.z, r: 24, h: 12, ly: 0, a: Math.PI },
+      games: { x: game?.x ?? sp.x, z: game?.z ?? sp.z, r: 11, h: 6, ly: 1, a: Math.PI * 0.85 },
+      friends: { x: sp.x, z: sp.z, r: 10, h: 4.5, ly: 1.4, a: 0 },
+    };
   })();
+  function titleShot(key, snap = false) {
+    Object.assign(shot, SHOTS[key] || SHOTS.home);
+    if (snap) Object.assign(tcam, { x: shot.x, z: shot.z, r: shot.r * 1.6, h: shot.h * 1.7, ly: shot.ly, a: shot.a });
+  }
+  titleShot('home', true);
+
+  const makeYaw = 0; // 무대 캐릭터는 카메라(+z) 쪽을 봄
 
   // ---------- 루프 ----------
   function resize() {
@@ -796,6 +829,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     camera.aspect = w / h; camera.fov = camera.aspect < 0.9 ? 62 : 46; camera.updateProjectionMatrix();
     for (const g of Object.values(games)) g.resize(w / h);
     interior?.resize(w / h);
+    stage.resize(w / h);
     sizeMinimap();
   }
   addEventListener('resize', resize);
@@ -807,16 +841,38 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function frame(ts) {
     timer.update(ts);
     const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
-    if (mode === 'make') {
-      const p = player.position, a = makeYaw + Math.sin(t * 0.4) * 0.35;
-      const sx = Math.cos(makeYaw) * 1.6, sz = -Math.sin(makeYaw) * 1.6; // 화면 오른쪽에 보이게 (왼쪽엔 꾸미기 판)
-      camera.position.set(p.x + Math.sin(a) * 5.2 - sx, 2.4, p.z + Math.cos(a) * 5.2 - sz);
-      camera.lookAt(p.x - sx, 0.9, p.z - sz);
-      avatar.animate(dt, t, { wave: Math.floor(t / 3) % 2 === 0, yaw: makeYaw });
+    if (mode === 'title') {
+      // 소개 장면이 바뀌면 그쪽으로 천천히 날아가며, 늘 조금씩 돌아봄
+      const k = 1 - Math.exp(-dt * 1.1);
+      for (const key of ['x', 'z', 'r', 'h', 'ly']) tcam[key] += (shot[key] - tcam[key]) * k;
+      tcam.a += Math.atan2(Math.sin(shot.a - tcam.a), Math.cos(shot.a - tcam.a)) * k;
+      const a = tcam.a + Math.sin(t * 0.13) * 0.4;
+      camera.position.set(tcam.x + Math.sin(a) * tcam.r, tcam.h, tcam.z + Math.cos(a) * tcam.r);
+      camera.lookAt(tcam.x, tcam.ly, tcam.z);
       world.update(dt, t, null);
+      tickClock(dt);
       dayNight.update(gameMinutes / 60, t, camera.position);
-      world.followSun(p);
+      world.followSun(new THREE.Vector3(tcam.x, 0, tcam.z));
       renderer.render(world.scene, camera);
+    } else if (mode === 'make') {
+      // 넓은 화면: 왼쪽 판 · 오른쪽 캐릭터 / 좁은 화면: 아래 판 · 위 캐릭터
+      const cam2 = stage.camera;
+      const face = makeView.zoom === 'face', narrow = innerWidth <= 760 || cam2.aspect < 0.9; // style.css 좁은 화면과 같은 기준
+      const k = 1 - Math.exp(-dt * 4);
+      const want = narrow
+        ? (face ? { d: 3.6, h: 1.7, ly: 0.75, off: 0 } : { d: 6.6, h: 2.2, ly: -0.45, off: 0 }) // 캐릭터가 화면 위쪽(판 위)에 오게
+        : (face ? { d: 2.9, h: 1.75, ly: 1.42, off: 0.8 } : { d: 5.2, h: 2.4, ly: 0.9, off: 1.6 });
+      for (const key of ['d', 'h', 'ly', 'off']) mk[key] += (want[key] - mk[key]) * k;
+      if (!makeView.dragging) makeView.spin *= Math.exp(-dt * 1.4); // 놓으면 천천히 앞을 봄
+      const p = player.position, a = makeYaw + Math.sin(t * 0.4) * (face ? 0.12 : 0.35);
+      const sx = Math.cos(makeYaw) * mk.off, sz = -Math.sin(makeYaw) * mk.off;
+      cam2.position.set(p.x + Math.sin(a) * mk.d - sx, p.y + mk.h, p.z + Math.cos(a) * mk.d - sz);
+      cam2.lookAt(p.x - sx, p.y + mk.ly, p.z - sz);
+      // 모습이 바뀌면 통! 하고 튀어 오름
+      makePop = Math.max(0, makePop - dt * 4);
+      player.scale.setScalar(1 + Math.sin(makePop * Math.PI) * 0.1);
+      avatar.animate(dt, t, { wave: !face && !makeView.dragging && Math.floor(t / 3) % 2 === 0, yaw: makeYaw + makeView.spin });
+      renderer.render(stage.scene, cam2);
     } else if (mode === 'world') {
       if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null); tickClock(dt); if (tour.update(dt)) endTour(); }
       else updateWorld(dt, t);
@@ -852,14 +908,29 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   updateHomePlate();
 
   rebuildPlayer();
-  setMode(resumed && S.name ? 'world' : 'make');
-  if (mode === 'world') { resetView(); snapCamera(); }
+  setMode('title');
   raf = requestAnimationFrame(frame);
 
   // ---------- React가 부르는 함수들 ----------
   const api = {
     look: () => ({ ...makeLook }),
     name: () => S.name,
+    // 시작 화면 · 주민 만들기
+    saved: () => (S.name ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
+    resumed: () => resumed,
+    titleShot: (key) => titleShot(key),
+    toTitle() { sfx.click(); transition(() => { setMode('title'); titleShot('home'); }); },
+    startNew() {
+      sfx.unlock(); sfx.open();
+      makeLook = S.name ? defaultLook() : { ...makeLook };
+      transition(() => setMode('make'));
+    },
+    continueGame() {
+      if (!S.name) return;
+      sfx.unlock(); sfx.open();
+      transition(() => { setMode('world'); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.online ? '' : ' (서버에 연결하지 못해서 이 브라우저에만 저장해요)'}`), 500); });
+    },
+    setMakeView(patch) { Object.assign(makeView, patch); },
     setLook(look) { makeLook = { ...look }; if (mode === 'make') rebuildPlayer(); },
     async enterWorld(name, look) {
       sfx.unlock(); sfx.open();
@@ -920,6 +991,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
   };
   // 디버그·테스트용
-  window.__game = { api, world, cam, U, save, net, others, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  window.__game = { api, world, cam, U, save, net, others, mk, tcam, stage, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }
