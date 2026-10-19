@@ -3,7 +3,7 @@ import { npcLook } from '../game/character.js';
 import { sfx } from '../game/sfx.js';
 import { api } from '../api/client.js';
 import { authApi } from '../api/authApi.js';
-import { ui, toast } from '../game/ui.js';
+import { ui, useUi, toast } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
 import AuthScreen from './AuthScreen.jsx';
 
@@ -25,6 +25,9 @@ export default function TitleScreen({ engine }) {
   const [saved] = useState(() => engine.saved());
   const [online, setOnline] = useState(null);
   const [account, setAccount] = useState(() => ui.get().account || null); // { nickname } · 로그인 안 했으면 null
+  // 다른 곳에서 "이 화면을 열어 줘" (로그인 풀림 → 다시 로그인)
+  const want = useUi((s) => s.titleView);
+  useEffect(() => { if (want) { setView(want); ui.set({ titleView: null }); } }, [want]);
 
   // 로그인했는지 (세션 쿠키). 401·서버 없음이면 로그인 안 한 것으로 봄
   useEffect(() => {
