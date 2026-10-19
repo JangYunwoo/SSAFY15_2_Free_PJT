@@ -49,6 +49,9 @@ export class Save {
     catch { this.online = false; this.writeLocal(); this.publish(); }
   }
 
+  // 서버가 알려 준 벨 잔액 반영 (퀘스트 보상 등)
+  setCoins(balance) { if (!Number.isFinite(balance)) return; this.data.coins = balance; this.writeLocal(); this.publish(); }
+
   // 마지막 위치 (섬 위 자리): 이어하기 하면 여기서 시작
   //  지금은 이 브라우저에만 저장. 서버 API(PUT /api/v1/me/world-position)가 생기면 여기서 같이 보냄
   //  다른 주민으로 바꾸면 쓰지 않게 이름을 같이 적어 둠

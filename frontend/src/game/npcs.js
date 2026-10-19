@@ -33,7 +33,7 @@ export const HOSTS = {
   stairs: { name: '계단왕 두식', tag: '#C9A23B', look: L('squirrel', '#a8743f', '#ffd166', { accent: '#f6e2c4' }), lines: ['63빌딩 엘리베이터가 고장 났어요! 계단으로 올라가 볼래요?', '다음 계단이 반대쪽이면 방향 바꾸기! 63층까지 가면 전망대예요.'] },
 };
 
-class Villager {
+export class Villager {
   constructor(world, def, x, z, face) {
     this.def = def; this.x = x; this.z = z;
     this.av = new Avatar(def.look, { height: 1.5 });
