@@ -4,6 +4,7 @@ import CabPanel from './CabPanel.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
 import RankingPanel from './RankingPanel.jsx';
 import BagPanel from './BagPanel.jsx';
+import QuestLog from './QuestLog.jsx';
 import ShopPanel from './ShopPanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
 
@@ -43,15 +44,16 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <small aria-hidden="true">🎒 I</small>
         </button>
         {quest && !inside && (
-          <span className={`pill quest-pill${quest.status === 'READY_TO_CLAIM' ? ' ready' : ''}`} id="questP" title="경동시장 청과상 보리의 과일 심부름">
+          <button type="button" className={`pill btn-pill quest-pill${quest.status === 'READY_TO_CLAIM' ? ' ready' : ''}`} id="questP" title="퀘스트 수첩 열기 (Q)" onClick={() => engine?.openQuestLog('active')}>
             <span aria-hidden="true">🍎</span>
             <span className="quest-text"><b>{quest.current}/{quest.target}</b> {quest.status === 'READY_TO_CLAIM' ? '보리에게 가져가기' : quest.title}</span>
             <i className="quest-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (quest.current / quest.target) * 100)}%` }} /></i>
-          </span>
+          </button>
         )}
         <ResidentsPanel />
         {!inside && <button type="button" className="pill btn-pill" title="택시 부르기 (T)" onClick={() => engine?.openCab()}>🚕 택시 <small>T</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="미니게임 랭킹" onClick={() => engine?.openRanking('fruit')}>🏆 랭킹</button>}
+        {!inside && <button type="button" className="pill btn-pill" title="퀘스트 수첩 (Q)" onClick={() => engine?.openQuestLog()}>📖 퀘스트 <small>Q</small></button>}
         {inside && place === '내 집' && !placing && !shop && <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
         {inside && <button type="button" className="pill btn-pill" onClick={() => engine?.leaveShop()}>🚪 나가기</button>}
       </div>
@@ -80,6 +82,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <SubwayPanel engine={engine} />
       <RankingPanel engine={engine} />
       <BagPanel engine={engine} />
+      <QuestLog engine={engine} />
       <ShopPanel engine={engine} />
       {placing && (
         <div id="placingBar" className="pill">
