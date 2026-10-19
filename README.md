@@ -9,43 +9,18 @@
 
 ## 실행 (로컬)
 
-필요한 것: Java 21, Node.js 20 이상, Docker (Docker Desktop)
+필요한 것: Java 21, Node.js 20 이상
 
 ```bash
-# 0) 처음 한 번: 환경 변수 파일 만들고 DB_PASSWORD 를 본인 값으로 바꾸기 (.env 는 Git에 안 올라감)
-cp .env.example .env
-
-# 1) DB (PostgreSQL 16, localhost:5432) — 프로젝트 루트에서
-docker compose up -d
-docker compose ps          # STATUS 가 (healthy) 면 준비 끝
-
-# 2) 백엔드 (http://localhost:8080) — 기본 local 프로필이 위 PostgreSQL에 접속 (Windows: gradlew.bat bootRun)
+# 1) 백엔드 (http://localhost:8080) — 설치 없이 H2 파일 DB(backend/data/) 사용
 cd backend
 ./gradlew bootRun
 
-# 3) 프론트 (http://localhost:5173) — /api 요청은 vite가 8080으로 넘김
+# 2) 프론트 (http://localhost:5173) — /api 요청은 vite가 8080으로 넘김
 cd frontend
 npm install
 npm run dev
 ```
-
-### 로컬 DB (Docker PostgreSQL)
-
-Spring Boot는 PC에서 그대로 돌리고, PostgreSQL만 컨테이너(`compose.yml`)로 띄워요.
-
-| 할 일 | 명령 (프로젝트 루트) |
-|---|---|
-| 켜기 | `docker compose up -d` |
-| 상태 확인 | `docker compose ps` (`healthy` 확인) · 로그 `docker compose logs -f postgres` |
-| 끄기 (데이터 유지) | `docker compose stop` 또는 `docker compose down` |
-| psql 접속 | `docker compose exec postgres psql -U seoulisland -d seoulisland` |
-| **데이터까지 지우기** | `docker compose down -v` (볼륨 삭제 — 되돌릴 수 없음) |
-
-- 데이터는 named volume `seoulisland-postgres-data`에 저장돼요. 컨테이너를 재시작하거나 `docker compose down` 후 다시 `up` 해도, 백엔드를 껐다 켜도 데이터가 남아요. `-v`를 붙일 때만 지워져요.
-- 접속 정보: `jdbc:postgresql://localhost:5432/seoulisland`, 사용자·DB 이름 `seoulisland`, 비밀번호는 `.env`의 `DB_PASSWORD`. 백엔드는 환경 변수 → 프로젝트 루트 `.env` 순서로 읽어요 (`DB_URL`·`DB_USERNAME`으로 바꿀 수 있음).
-- 테이블은 Flyway가 만들어요 (`backend/src/main/resources/db/migration/V{번호}__설명.sql`). Hibernate는 `ddl-auto=validate`로 엔티티와 테이블이 맞는지만 확인하니까, 엔티티를 바꾸면 **새 버전 마이그레이션 파일을 추가**하세요 (이미 적용된 파일은 고치지 않기).
-- 이전에 쓰던 H2 파일 DB(`backend/data/`)는 더 이상 쓰지 않아요 (옮겨 오지 않음).
-- 5432 포트를 이미 다른 PostgreSQL이 쓰고 있으면 그걸 끄고 띄워 주세요.
 
 백엔드가 꺼져 있어도 게임은 돌아가요. 이때는 벨·기록을 그 브라우저(localStorage)에만 저장하고, 랭킹은 볼 수 없어요 (화면에 "오프라인" 표시). 다른 주민도 안 보이고 "👥 혼자 노는 중"으로 나오며, 서버가 켜지면 알아서 다시 연결해요.
 
@@ -58,7 +33,29 @@ http://localhost:5173/?slot=2   ← 탭 2: 곰돌이
 
 같은 와이파이의 다른 컴퓨터·휴대폰으로 들어오려면 `npm run dev -- --host`로 띄우고 `http://내IP:5173`으로 접속하세요 (`APP_CORS_ORIGINS`에 그 주소도 넣어야 해요).
 
-테스트: `cd backend && ./gradlew test` — H2 메모리 DB(`test` 프로필)라 Docker 없이 돌아가요.
+테스트: `cd backend && ./gradlew test`
+
+### 로컬 DB (Docker PostgreSQL)
+
+PostgreSQL 16을 컨테이너(`compose.yml`)로 띄워요. 백엔드 연결(드라이버·프로필·Flyway)은 아직 안 돼 있어서 백엔드는 지금처럼 H2를 써요.
+
+```bash
+cp .env.example .env    # 처음 한 번: DB_PASSWORD 를 본인 값으로 바꾸기 (.env 는 Git에 안 올라감)
+docker compose up -d
+docker compose ps       # STATUS 가 (healthy) 면 준비 끝
+```
+
+| 할 일 | 명령 (프로젝트 루트) |
+|---|---|
+| 켜기 | `docker compose up -d` |
+| 상태 확인 | `docker compose ps` (`healthy` 확인) · 로그 `docker compose logs -f postgres` |
+| 끄기 (데이터 유지) | `docker compose stop` 또는 `docker compose down` |
+| psql 접속 | `docker compose exec postgres psql -U seoulisland -d seoulisland` |
+| **데이터까지 지우기** | `docker compose down -v` (볼륨 삭제 — 되돌릴 수 없음) |
+
+- 접속 정보: `jdbc:postgresql://localhost:5432/seoulisland`, 사용자·DB 이름 `seoulisland`, 비밀번호는 `.env`의 `DB_PASSWORD`
+- 데이터는 named volume `seoulisland-postgres-data`에 저장돼요. 컨테이너를 재시작하거나 `docker compose down` 후 다시 `up` 해도 남고, `-v`를 붙일 때만 지워져요.
+- 5432 포트를 이미 다른 PostgreSQL이 쓰고 있으면 그걸 끄고 띄워 주세요.
 
 ## 게임
 
@@ -126,8 +123,7 @@ backend/
     island/                  멀티플레이: 모두 같이 있는 섬 하나 (WebSocket /ws/island, 0.1초 틱)
     game/GameCatalog.java    미니게임 23종 id (프론트와 같아야 함)
     global/                  CORS · 예외 처리
-  src/main/resources/application.yml   local(PostgreSQL) / prod(MySQL) 프로필
-  src/main/resources/db/migration/     Flyway 스키마 (PostgreSQL)
+  src/main/resources/application.yml   local(H2) / prod(MySQL) 프로필
 ```
 
 ## API
@@ -172,7 +168,7 @@ JSON 글자 메시지, `t`가 종류예요. 서버는 받은 위치를 모아 �
 
 ## 배포
 
-- 백엔드: `SPRING_PROFILES_ACTIVE=prod` + `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `APP_CORS_ORIGINS`(프론트 주소 — WebSocket 접속도 이 주소만 허용) 환경 변수로 MySQL에 연결 (prod는 아직 Flyway 끔, `DDL_AUTO` 기본 `update`). `ISLAND_MAX_PLAYERS`로 최대 인원
+- 백엔드: `SPRING_PROFILES_ACTIVE=prod` + `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `APP_CORS_ORIGINS`(프론트 주소 — WebSocket 접속도 이 주소만 허용) 환경 변수로 MySQL에 연결. `ISLAND_MAX_PLAYERS`로 최대 인원
 - 프론트: `VITE_API_BASE=https://백엔드주소 npm run build` → `frontend/dist/`를 정적 호스팅. WebSocket은 같은 주소의 `/ws/island`로 가요 (따로 두려면 `VITE_WS_BASE`)
 - nginx 같은 프록시 뒤에 두면 `/ws/` 경로에 WebSocket 업그레이드(`Upgrade`·`Connection` 헤더)를 넘겨 주세요
 - 섬 상태는 서버 메모리에 있어서 백엔드는 **한 대**로 띄워야 해요 (여러 대면 서로 다른 섬이 됨)

@@ -1,7 +1,6 @@
 package com.ssafy.seoulisland.record;
 
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 
 import com.ssafy.seoulisland.player.Player;
 
@@ -51,7 +50,7 @@ public class GameRecord {
     public GameRecord(Player player, String gameId) {
         this.player = player;
         this.gameId = gameId;
-        this.bestAt = now();
+        this.bestAt = LocalDateTime.now();
     }
 
     /** 이번 점수를 반영하고, 최고 기록을 새로 세웠으면 true */
@@ -59,15 +58,10 @@ public class GameRecord {
         playCount++;
         if (score > bestScore) {
             bestScore = score;
-            bestAt = now();
+            bestAt = LocalDateTime.now();
             return true;
         }
         return false;
-    }
-
-    /** DB 컬럼(timestamp(6))과 같은 마이크로초 단위 — 반올림된 저장값과 비교해 내가 내 앞에 세어지는 일 방지 */
-    private static LocalDateTime now() {
-        return LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     public Long getId() { return id; }
