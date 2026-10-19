@@ -82,9 +82,19 @@ erDiagram
   OWNED_ASSET ||--o| VEHICLE_INSTANCE : vehicle_detail
   OWNED_ASSET ||--o| GENERATED_ASSET : generated_detail
   OWNED_ASSET ||--o| PROPERTY_INSTANCE : property_detail
-  UPLOADED_FILE ||--o{ GENERATION_JOB : supplies
+  GENERATION_JOB ||--o{ GENERATION_JOB_INPUT : receives
+  UPLOADED_FILE ||--o{ GENERATION_JOB_INPUT : supplies
+  UPLOADED_FILE ||--o{ GENERATION_ARTIFACT : stores
+  GENERATION_JOB ||--o| GENERATION_ARTIFACT : previews
+  GENERATION_ARTIFACT ||--o| GENERATED_ASSET : purchased_as
+  VEHICLE_TEMPLATE ||--o{ GENERATION_JOB : constrains
+  ASSET_STYLE_PROFILE ||--o{ GENERATION_JOB : styles
+  ITEM_DEFINITION ||--o{ VEHICLE_TEMPLATE : prices
+  VEHICLE_TEMPLATE ||--o{ VEHICLE_INSTANCE : drives
+  PLAYER ||--o{ PLAYER_VEHICLE_SELECTION : selects
+  WORLD ||--o{ PLAYER_VEHICLE_SELECTION : scopes
+  OWNED_ASSET ||--o{ PLAYER_VEHICLE_SELECTION : active_vehicle
   BUSINESS_OPERATION o|--o{ OUTBOX_EVENT : emits
-  GENERATION_JOB ||--o| GENERATED_ASSET : produces
   OWNED_ASSET ||--o{ ASSET_FILE : stores
   UPLOADED_FILE ||--o{ ASSET_FILE : linked_as
   OWNED_ASSET ||--o{ ASSET_MODERATION : reviewed
@@ -169,7 +179,7 @@ erDiagram
 
 - `id`, `player_id`
 - `amount`: 수입 양수, 지출 음수
-- `reason_type`: QUEST_REWARD, GAME_REWARD, SHOP_PURCHASE, TAXI_FARE, PROPERTY_BUY, PROPERTY_SELL, MARKET_BUY, MARKET_SELL, CREATOR_ROYALTY, REFUND, ADMIN_ADJUSTMENT
+- `reason_type`: QUEST_REWARD, GAME_REWARD, SHOP_PURCHASE, VEHICLE_SAVE, TAXI_FARE, PROPERTY_BUY, PROPERTY_SELL, MARKET_BUY, MARKET_SELL, CREATOR_ROYALTY, REFUND, ADMIN_ADJUSTMENT
 - `reason_id`
 - `balance_after`
 - `business_operation_id`, `leg_type`
@@ -187,7 +197,7 @@ erDiagram
 - 유일 조건: `business_operation_id`
 - 제약조건: `amount > 0`
 
-사용 가능 코인은 `coin_balance - HELD 합계`다. hold 생성은 player 행을 잠근 뒤 사용 가능액을 원자적으로 검사한다. hold 상태 전이는 현재 상태를 조건으로 한 CAS UPDATE로 한 번만 처리한다. 상점·부동산·거래소처럼 짧은 작업은 일반 DB 트랜잭션으로 즉시 결제한다. AI 생성처럼 오래 걸리는 작업만 hold를 만들고 성공 시 CAPTURE, 실패·시간 초과 시 RELEASE한다.
+사용 가능 코인은 `coin_balance - HELD 합계`다. hold 생성은 player 행을 잠근 뒤 사용 가능액을 원자적으로 검사한다. hold 상태 전이는 현재 상태를 조건으로 한 CAS UPDATE로 한 번만 처리한다. 상점·부동산·거래소처럼 짧은 작업은 일반 DB 트랜잭션으로 즉시 결제한다. MVP 3 자동차 생성은 미리보기까지 무료이고 저장 시 즉시 결제하므로 `coin_holds`를 사용하지 않는다. 향후 생성 시작 자체가 유료인 장기 작업에만 hold를 적용한다.
 
 ### 5.3 아이템·인벤토리
 
@@ -351,37 +361,81 @@ JSON에는 게임별 다른 설정만 둔다. 점수, 순위, 보상, 상태처�
 #### `uploaded_files`
 
 - `id`, `uploader_player_id`
-- `purpose`: GENERATION_SOURCE, ASSET_MODEL, THUMBNAIL
+- `purpose`: GENERATION_SOURCE, GENERATION_RESULT, THUMBNAIL
 - `storage_key`, `mime_type`, `size_bytes`, `checksum`
+- `width_px`, `height_px`
 - `scan_status`: PENDING, CLEAN, REJECTED
 - `created_at`, `expires_at`
 
-자산 생성 전 업로드도 독립적으로 참조할 수 있다.
+원본과 임시 결과는 저장하지 않으면 7일 후 삭제한다. object storage에는 사용자 입력 경로와 worker 결과 경로를 분리하고, DB에는 실제 파일 대신 저장 키와 무결성 정보를 기록한다.
+
+#### `vehicle_templates`
+
+- `id`, `template_item_id`
+- `code`, `version`
+- `physics_config_json`, `attachment_config_json`, `limit_config_json`
+- `status`: DRAFT, ACTIVE, RETIRED
+- 유일 조건: `(code, version)`
+
+자동차 템플릿이 바퀴·좌석·충돌·속도·가속·조향을 제공한다. 생성 GLB는 외형으로만 사용하며 성능을 결정하지 않는다. 저장 가격은 `template_item_id`가 가리키는 서버 상품 설정에서 조회한다.
+
+#### `asset_style_profiles`
+
+- `id`, `code`, `version`
+- `shader_config_json`, `material_config_json`, `palette_config_json`
+- `status`: DRAFT, ACTIVE, RETIRED
+- 유일 조건: `(code, version)`
+
+생성 당시 스타일 프로필 버전을 고정해 셰이더·재질 규칙이 바뀌어도 과거 결과를 재현하고 설명할 수 있게 한다.
 
 #### `generation_jobs`
 
 - `id`, `requester_player_id`
-- `source_file_id`
 - `job_type`: IMAGE_TO_VEHICLE, IMAGE_TO_FURNITURE, IMAGE_TO_COSMETIC
+- `vehicle_template_id`, `style_profile_id`
 - `model_name`, `model_version`
-- `status`: QUEUED, RUNNING, SUCCEEDED, FAILED, TIMEOUT, CANCELLED
-- `progress_percent`, `error_code`, `attempt_count`
-- `leased_by`, `lease_expires_at`, `heartbeat_at`
-- `business_operation_id`
+- `status`: QUEUED, PREPROCESSING, GENERATING, STYLING, OPTIMIZING, VALIDATING, SUCCEEDED, FAILED, TIMEOUT, CANCELLED
+- `progress_percent`, `error_code`, `attempt_count`, `cancel_requested_at`
+- `leased_by`, `lease_token_hash`, `lease_expires_at`, `heartbeat_at`
+- `request_operation_id`
 - `created_at`, `started_at`, `finished_at`
+
+#### `generation_job_inputs`
+
+- `generation_job_id`, `uploaded_file_id`
+- `view_role`: FRONT, BACK, LEFT, RIGHT
+- 유일 조건: `(generation_job_id, view_role)`, `(generation_job_id, uploaded_file_id)`
+
+FRONT는 필수이며 BACK·LEFT·RIGHT는 선택이다. 모든 파일은 같은 사용자의 CLEAN 상태여야 한다. 서로 다른 자동차, 잘린 피사체, 다중 피사체는 전처리에서 실패시킨다.
+
+#### `generation_artifacts`
+
+- `id`, `generation_job_id`
+- `model_file_id`, `thumbnail_file_id`
+- `validation_status`: PENDING, PASSED, FAILED
+- `validation_report_json`
+- `polygon_count`, `file_size_bytes`, `width_m`, `height_m`, `length_m`
+- `created_at`, `expires_at`
+- 유일 조건: `generation_job_id`
+
+artifact는 결제 전 미리보기용 임시 결과다. GLB 형식, NaN, 축, 바닥, 크기, 8만 폴리곤 상한, 파일 크기, 템플릿 연결 가능 여부를 모두 통과해야 저장할 수 있다.
 
 #### `generated_assets`
 
 - `owned_asset_id`
-- `generation_job_id`
+- `generation_job_id`, `generation_artifact_id`
 - `generation_metadata_json`
-- `validation_status`
+- 유일 조건: `generation_job_id`
+
+저장 명령은 generation job과 artifact를 잠근 뒤에만 실행한다. 성공할 때 `owned_assets`, `generated_assets`, `vehicle_instances`, `asset_files`, `asset_transfers`, 코인 원장을 같은 트랜잭션에서 생성하고 영구 GLB의 `expires_at`을 해제한다. 만료 정리는 구매되지 않은 artifact만 삭제한다. 같은 작업 결과는 한 번만 구매할 수 있다.
 
 #### `asset_files`
 
 - `asset_id`, `uploaded_file_id`
-- `file_role`: SOURCE_IMAGE, GLB, THUMBNAIL
+- `file_role`: GLB, THUMBNAIL
 - 유일 조건: `(asset_id, file_role)`
+
+원본 이미지의 계보는 `generated_assets → generation_jobs → generation_job_inputs`로 추적한다. 영구 자산에는 검사를 통과한 GLB와 썸네일만 연결한다.
 
 #### `asset_moderations`
 
@@ -389,11 +443,11 @@ JSON에는 게임별 다른 설정만 둔다. 점수, 순위, 보상, 상태처�
 - `status`: PENDING, APPROVED, REJECTED, HIDDEN
 - `reason_code`, `reviewer_account_id`, `reviewed_at`
 
-생성 완료만으로 거래 가능하지 않다. 파일 검증과 콘텐츠 검수가 모두 통과한 자산만 ACTIVE가 된다.
+MVP 3에서 구매한 자동차는 기본 비공개다. 본인 사용에는 자동 파일 검증 통과가 필요하고, 공개·판매는 MVP 8의 콘텐츠 검수 통과 후에만 허용한다.
 
-생성 작업은 API 서버 내부에서 직접 실행하지 않는다. 별도 worker가 queue에서 처리한다. DB 커밋 후 작업·알림 발행 누락을 막기 위해 `outbox_events`를 사용한다. 재시도 횟수와 마지막 오류를 작업에 저장한다.
+생성 작업은 API 서버 내부에서 직접 실행하지 않는다. 별도 worker가 queue에서 처리한다. DB 커밋 후 작업 발행 누락을 막기 위해 `outbox_events`를 사용한다. 사용자당 RUNNING 계열 작업은 1개로 제한하고 생성 횟수·대기시간 제한은 서버 설정으로 관리한다.
 
-초기에는 NVIDIA GPU가 있는 지정 PC 1대를 worker로 사용한다. worker가 서버에 outbound 방식으로 작업을 요청하며 브라우저가 worker에 직접 접근하지 않는다. 작업은 최대 2회 재시도한다. worker 종료·heartbeat 만료·GLB 검증 실패가 계속되면 TIMEOUT 또는 FAILED 처리하고 코인 hold를 해제한다. 외부 유료 AI API로 자동 전환하지 않는다.
+초기에는 NVIDIA GPU가 있는 지정 PC 1대를 worker로 사용한다. worker가 서버에 outbound 방식으로 작업을 요청하며 브라우저가 worker에 직접 접근하지 않는다. 시스템 오류는 최대 2회 재시도한다. worker 종료·heartbeat 만료·GLB 검증 실패가 계속되면 TIMEOUT 또는 FAILED 처리한다. 미리보기 전에는 코인을 차감하지 않으므로 실패 환불은 발생하지 않는다. 외부 AI 서비스로 자동 전환하지 않는다.
 
 #### `outbox_events`
 
@@ -406,10 +460,18 @@ JSON에는 게임별 다른 설정만 둔다. 점수, 순위, 보상, 상태처�
 
 #### `vehicle_instances`
 
-- `owned_asset_id`
-- `vehicle_level`
-- `speed`, `acceleration`, `handling`
+- `owned_asset_id`, `vehicle_template_id`
 - `appearance_config_json`
+
+차량 성능은 버전이 고정된 `vehicle_templates`에서 읽는다. 생성 결과나 클라이언트 입력으로 속도·가속·조향을 바꾸지 않는다.
+
+#### `player_vehicle_selections`
+
+- `player_id`, `world_id`, `vehicle_asset_id`
+- `updated_at`
+- 유일 조건: `(player_id, world_id)`
+
+선택 시 현재 소유자, VEHICLE 유형, ACTIVE 상태를 검사한다. 자산 소유권이 이전되거나 비활성화되면 선택을 해제한다.
 
 #### `property_parcels`
 
@@ -628,13 +690,21 @@ WebSocket 메시지는 `{type, sessionId, sequenceNo, clientTime, payload}` 형�
 - `POST /api/v1/uploads/{fileId}/finalize`
 - `POST /api/v1/generation-jobs`
 - `GET /api/v1/generation-jobs/{jobId}`
-- `POST /api/v1/generated-assets/{assetId}/publish`
-- `GET /api/v1/me/assets`
-- `POST /api/v1/me/vehicles/{assetId}/select`
+- `POST /api/v1/generation-jobs/{jobId}/retry`
+- `POST /api/v1/generation-jobs/{jobId}/cancel`
+- `POST /api/v1/generation-jobs/{jobId}/save`
+- `GET /api/v1/me/assets?type=VEHICLE`
+- `PUT /api/v1/me/worlds/{worldId}/active-vehicle`
 - worker 전용 `POST /internal/v1/generation-jobs/claim`
 - worker 전용 `POST /internal/v1/generation-jobs/{jobId}/heartbeat`
 - worker 전용 `POST /internal/v1/generation-jobs/{jobId}/complete`
 - worker 전용 `POST /internal/v1/generation-jobs/{jobId}/fail`
+
+생성 요청은 `inputs: [{fileId, viewRole}]`을 받는다. FRONT 1장은 필수이고 BACK·LEFT·RIGHT는 선택이다. 서버는 파일 소유권·CLEAN 상태·중복 방향·동시 작업 제한을 검사하고 `202 Accepted`로 작업 ID를 반환한다. 상태 조회는 진행률, 오류 코드, 자동 검사 결과와 권한이 제한된 임시 미리보기 URL을 반환한다.
+
+저장은 `Idempotency-Key`가 필수인 경제 명령이다. 서버가 현재 템플릿 가격을 계산하고 SUCCEEDED·검사 통과·미구매 작업인지 확인한 뒤 코인 차감, 원장, 고유 자산, 차량 상세, 소유권 생성까지 한 트랜잭션으로 처리한다. 생성과 미리보기는 무료이며 저장에 성공할 때만 코인을 차감한다.
+
+취소는 QUEUED면 즉시 완료하고 실행 중이면 `cancel_requested_at`을 기록한다. worker는 heartbeat 응답에서 취소 요청을 확인한다. 시스템 오류로 실패한 작업만 최대 2회 재시도하며 사용자 변심 재생성은 별도 생성 횟수 제한을 적용한다.
 
 worker API는 사용자 세션과 분리된 service identity를 사용한다. 초기에는 회전 가능한 worker credential과 TLS를 적용하고, claim 응답의 lease token·worker ID가 일치할 때만 heartbeat·완료·실패를 허용한다. 결과 파일 업로드는 해당 작업과 경로가 제한된 signed URL만 발급한다.
 
@@ -700,6 +770,7 @@ worker API는 사용자 세션과 분리된 service identity를 사용한다. �
 |---|---|---|---|---|
 | 퀘스트 보상 | `runId` | 상태, 목표 수량, 보상 정책 | quest run → inventory → player wallet | 목표 아이템 차감, 보상 아이템·코인 원장, CLAIMED |
 | 상점 구매 | `offerId`, `quantity` | 현재 가격, 판매 기간, 재고 | offer → player wallet → inventory/asset | 결제 원장, 아이템 지급 |
+| AI 자동차 저장 | `jobId` | SUCCEEDED, 검사 통과, 미구매, 템플릿 가격, 현재 소유자 | generation job → artifact → player wallet | 결제 원장, 고유 자산·차량·소유권 기록 |
 | 최초 부동산 구매 | `parcelId` | 분양 가능, 서버 가격 | parcel → buyer wallet | 자산·부동산 생성, 소유권 기록 |
 | 거래소 구매 | `listingId`, `If-Match` | ACTIVE, 현재 소유자, 서버 가격·버전 | listing → asset → 관련 wallet UUID 오름차순 | 결제·정산 원장, 소유권/사용권 처리 |
 | 게임 보상 | `sessionId` | 서버 결과, 정책, 지급 여부 | game result → player wallet | 결과와 코인 원장 연결 |
@@ -724,6 +795,20 @@ Idempotency-Key: 018f...
 ```
 
 ```http
+POST /api/v1/generation-jobs/{jobId}/save
+Idempotency-Key: 018f...
+
+201 Created
+{
+  "operationId": "...",
+  "assetId": "...",
+  "vehicleTemplateVersion": "seoul-car-v1",
+  "chargedCoins": 500,
+  "coinBalance": 700
+}
+```
+
+```http
 POST /api/v1/market/listings/{listingId}/purchase
 Idempotency-Key: 018f...
 If-Match: "7"
@@ -744,13 +829,13 @@ AI 생성 시작은 `202 Accepted`, 삭제·취소 성공은 `204 No Content`, �
 
 | HTTP | 코드 예시 | 의미 | 재시도 |
 |---|---|---|---|
-| 400 | `INVALID_REQUEST` | 형식·범위 오류 | 수정 후 가능 |
+| 400 | `INVALID_REQUEST`, `INVALID_VIEW_SET`, `UNSUPPORTED_FILE` | 형식·범위·입력 방향·파일 오류 | 수정 후 가능 |
 | 401 | `AUTH_REQUIRED` | 인증 없음·만료 | 재인증 후 가능 |
 | 403 | `NOT_OWNER` | 소유권·권한 없음 | 불가 |
 | 404 | `RESOURCE_NOT_FOUND` | 대상 없음 | 불가 |
-| 409 | `ALREADY_CLAIMED`, `PRICE_CHANGED`, `ASSET_BUSY`, `STALE_VERSION` | 현재 상태 충돌 | 최신 상태 조회 후 가능 |
-| 422 | `QUEST_NOT_READY`, `INSUFFICIENT_COIN`, `INVALID_STATE_TRANSITION` | 업무 규칙 불충족 | 조건 충족 후 가능 |
-| 429 | `RATE_LIMITED` | 반복 요청 초과 | 대기 후 가능 |
+| 409 | `ALREADY_CLAIMED`, `ALREADY_PURCHASED`, `PRICE_CHANGED`, `ASSET_BUSY`, `JOB_NOT_RETRYABLE`, `STALE_VERSION` | 현재 상태 충돌 | 최신 상태 조회 후 가능 |
+| 422 | `ARTIFACT_NOT_READY`, `QUEST_NOT_READY`, `INSUFFICIENT_COIN`, `INVALID_STATE_TRANSITION` | 업무 규칙 불충족 | 조건 충족 후 가능 |
+| 429 | `RATE_LIMITED`, `GENERATION_LIMIT_EXCEEDED` | 반복·동시 생성 제한 초과 | 대기 후 가능 |
 
 시간은 UTC ISO-8601, 코인은 정수형, ID는 UUID를 기본으로 한다. 목록 응답은 `items`, `nextCursor` 형식을 사용한다.
 
@@ -783,13 +868,14 @@ AI 생성 시작은 `202 Accepted`, 삭제·취소 성공은 `204 No Content`, �
 | 대상 | 허용 전이 | 전이 주체·조건 |
 |---|---|---|
 | 퀘스트 | ACCEPTED → IN_PROGRESS → READY_TO_CLAIM → CLAIMED | 서버가 이벤트와 인벤토리로 판단 |
-| 생성 작업 | QUEUED → RUNNING → SUCCEEDED/FAILED | worker만 변경, 실패는 제한 횟수 재시도 |
-| 생성 자산 | PENDING → ACTIVE/SUSPENDED | scan CLEAN, 모델 검증, moderation APPROVED 후 publish |
+| 생성 작업 | QUEUED → PREPROCESSING → GENERATING → STYLING → OPTIMIZING → VALIDATING → SUCCEEDED | worker lease 소유자만 진행. 어느 실행 상태에서도 제한 횟수 내 재시도 후 FAILED/TIMEOUT, 취소 요청 시 CANCELLED |
+| 생성 artifact | PENDING → PASSED/FAILED | 서버가 GLB 규격·크기·폴리곤·축·NaN·템플릿 연결 가능 여부 검사 |
+| 생성 자산 | PENDING → ACTIVE/SUSPENDED | 저장 트랜잭션과 파일 검사로 본인 사용 ACTIVE. 공개·판매는 별도 moderation APPROVED 필요 |
 | 판매 글 | ACTIVE → SOLD/CANCELLED/EXPIRED/SUSPENDED | 구매 트랜잭션, 판매자 취소, 서버 만료, 관리자 제재 |
 | 방 | WAITING → STARTING → PLAYING → FINISHED/CLOSED | 서버가 정원·READY·게임 상태 확인 |
 | 탑승 | REQUESTED → CHARGED → IN_PROGRESS → COMPLETED | 서버가 결제·출발·도착 확정. 실패 시 REFUNDED/FAILED |
 
-업로드 finalize는 object storage의 실제 크기·checksum·MIME을 확인한다. CLEAN 파일만 생성 작업에 사용한다. 사용자 publish는 모델 검증과 moderation 승인 후에만 성공하며 검수 상태를 바꾸지는 못한다.
+업로드 finalize는 object storage의 실제 크기·checksum·MIME·해상도를 확인한다. CLEAN 파일만 생성 작업에 사용할 수 있다. 생성 artifact가 PASSED여야 저장할 수 있고, 사용자는 검수 상태를 직접 바꿀 수 없다.
 
 ## 15. 먼저 잡아야 할 오류
 
@@ -871,7 +957,7 @@ PostgreSQL은 백엔드 컨테이너와 분리하고 named volume으로 영구 �
 - 부동산 공급량, 최초 가격, 재판매 수수료
 - 거래소 수수료와 제작자 로열티율
 - 게임별 이탈·무승부·부분 보상 정책
-- AI 생성 횟수 제한과 생성 비용
+- AI 생성 횟수·대기시간 제한과 자동차 저장 가격
 - 자산별 사용권 범위
 
 이 값들은 `reward_policies`, 상품·노선·거래 설정으로 관리한다. ERD 구조 변경 없이 조정 가능하다.
