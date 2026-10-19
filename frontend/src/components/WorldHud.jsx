@@ -17,6 +17,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const hud = useUi((s) => s.hud);
   const coins = useUi((s) => s.player?.coins ?? 0);
   const server = useUi((s) => s.server);
+  const account = useUi((s) => s.account);
   const hint = useUi((s) => s.hint);
   const prompt = useUi((s) => s.prompt);
   const dialog = useUi((s) => s.dialog);
@@ -42,7 +43,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <div className="hud-tl">
         <span className="pill" id="zoneP"><span id="area">{inside ? '실내' : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
         <button type="button" className="pill btn-pill" id="bell" title="가방·벨 내역 (I)" onClick={() => engine?.openBag()}><span className="coin" /><b>{coins.toLocaleString()}</b> 벨
-          {server === 'offline' && <em className="offline" title="서버에 연결하지 못해서 이 브라우저에만 저장하고 있어요">오프라인</em>}
+          {server === 'offline' && <em className="offline" title={account ? "다시 로그인하면 회원 기록을 불러와요. 회원 재화를 로컬에 지급하지 않아요." : "손님 체험은 이 브라우저에 저장돼요."}>{account ? "로그인 필요" : "손님 체험"}</em>}
           <small aria-hidden="true">🎒 I</small>
         </button>
         {quest && !inside && (

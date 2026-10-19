@@ -11,14 +11,14 @@ export const FRUIT_QUEST = 'FRUIT_DELIVERY_001';
 export const FRUIT = 'FRUIT';
 
 export const questApi = {
-  // GET /api/v1/quests → { items: [{ code, title, objectiveConfig: { itemCode, targetCount }, rewardCoins }] }
+  // GET /api/v1/quests → [{ code, title, objectiveConfig: { itemCode, targetCount }, rewardCoins }]
   listQuests: () => call('GET', '/quests'),
-  // GET /api/v1/me/quest-runs → { items: [{ id, questCode, status, currentCount, targetCount, rewardCoins }] }
+  // GET /api/v1/me/quest-runs → [{ questRunId, questCode, status, currentCount, targetCount, rewardCoins }]
   myQuestRuns: () => call('GET', '/me/quest-runs'),
   // POST /api/v1/quests/{questCode}/accept → 201 퀘스트 실행
   acceptQuest: (code, key) => call('POST', `/quests/${code}/accept`, null, key),
-  // 과일 자리 목록 — 계약에 아직 없음. 백엔드와 정해야 함
-  //  기대하는 모양: { items: [{ id, itemCode, position: { x, z }, respawnSeconds, availableAt }] } (availableAt: 내가 다시 주울 수 있는 시각 ms, 지금 되면 null)
+  // 과일 자리 목록 — 서버의 available 여부가 기준
+  // [{ id, itemCode, position: { x, z }, respawnSeconds, available }]
   listSpawns: () => call('GET', '/collectibles'),
   // POST /api/v1/collectibles/{spawnId}/collect → { itemCode, inventoryQuantity, questRun: { id, status, currentCount, targetCount } }
   collect: (spawnId, questRunId, key) => call('POST', `/collectibles/${spawnId}/collect`, { questRunId }, key),

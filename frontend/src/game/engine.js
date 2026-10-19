@@ -26,6 +26,7 @@ import { IslandNet } from './net.js';
 import { Others } from './others.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { findWalkingRoute, routeProgress, reachedDestination } from './navigation.js';
+import { onSessionExpired, invalidateSession } from '../api/v1.js';
 import { FruitQuest } from './quest.js';
 
 export const WALK_SPEED = 4.2;
@@ -170,8 +171,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     if (m !== 'interior') ui.set({ shop: null, placing: null, place: null });
-    if (m === 'make' || m === 'title') { net.close(); ui.set({ chatOpen: false, mapBig: false }); }
-    else if (S.name) net.open();
+    if (m === 'make' || m === 'title') { quest.stop(); net.close(); ui.set({ chatOpen: false, mapBig: false }); }
+    // 이전 익명 WebSocket은 회원 API와 연결되지 않아 열지 않는다.
     if (m === 'make') { player?.position.set(0, 0, 0); rebuildPlayer(); makeView.spin = 0; }
     if (m === 'title' && player) player.visible = false;
     if (m === 'world') {
@@ -445,6 +446,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const d = cab?.list[i];
     if (!d) return;
     if (d.near) { toast('바로 근처예요. 걸어가 봐요!'); return; }
+    if (save.member) { toast('회원 택시 결제는 아직 준비 중이에요. 도보·순환열차를 이용해 주세요.'); return; }
     if (d.fare > S.coins) { sfx.miss(); toast(`벨이 ${d.fare - S.coins}개 모자라요`); return; }
     closeCab();
     if (!(await save.spend(d.fare, 'taxi'))) { sfx.miss(); toast('벨이 모자라요'); return; }
@@ -467,10 +469,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // ---------- 결과 · 랭킹 ----------
   async function showResult({ id, title, score, coins, rows }) {
     save.persist(); // 낚시 도감 등
+    const owner = save.owner;
     const r = await save.submit(id, score, coins);
+    if (owner !== save.owner) return;
+    coins = r.grantedCoins ?? coins;
+    if (r.message) toast(r.message);
     const ranking = await save.ranking(id);
     setTimeout(() => {
-      ui.set({ result: { id, title, rows, score, coins, best: r.best, isBest: r.isBest && score > 0, myRank: r.myRank, ranking, online: save.online } });
+      if (owner !== save.owner || mode !== 'mini') return;
+      ui.set({ result: { id, title, rows, score, coins, best: r.best, isBest: r.isBest && score > 0, myRank: r.myRank, ranking, online: save.member ? 'unsupported' : save.online } });
       if (coins > 0) sfx.coin();
     }, 700);
   }
@@ -1064,10 +1071,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     look: () => ({ ...makeLook }),
     name: () => S.name,
     // 시작 화면 · 주민 만들기
+    adoptAccount(me) {
+      quest.stop(); net.close(); others.clear(); invalidateSession();
+      save.adoptMember(me); makeLook = { ...S.look };
+      ui.set({ authExpired: false, quest: null, bag: null, questLog: null, result: null, ranking: null });
+    },
+    endSession() {
+      quest.stop(); net.close(); others.clear(); invalidateSession(); save.guest();
+      makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
+    },
     saved: () => (S.name ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
     resumed: () => resumed,
     titleShot: (key) => titleShot(key),
-    toTitle() { sfx.click(); transition(() => { setMode('title'); titleShot('home'); }); },
+    toTitle() { quest.stop(); sfx.click(); transition(() => { setMode('title'); titleShot('home'); }); },
     startNew() {
       sfx.unlock(); sfx.open();
       makeLook = S.name ? defaultLook() : { ...makeLook };
@@ -1075,8 +1091,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     continueGame() {
       if (!S.name) return;
+      if (save.member && !save.authenticated) { ui.set({ authExpired: true }); return; }
       sfx.unlock(); sfx.open();
-      quest.start(questCoins);
+      quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.online ? '' : ' (서버에 연결하지 못해서 이 브라우저에만 저장해요)'}`), 500); });
     },
     setMakeView(patch) { Object.assign(makeView, patch); },
@@ -1086,7 +1103,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       makeLook = { ...look };
       await save.login(name, look);
       updateHomePlate();
-      quest.start(questCoins);
+      quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       transition(() => { setMode('world'); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.online ? '' : ' (서버에 연결하지 못해서 이 브라우저에만 저장해요)'}`), 500); });
     },
     interact, choose,
@@ -1100,7 +1117,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async openRanking(gameId) {
       ui.set({ ranking: { gameId, list: null, loading: true } });
       const list = await save.ranking(gameId);
-      if (ui.get().ranking?.gameId === gameId) ui.set({ ranking: { gameId, list, loading: false, online: save.online } });
+      if (ui.get().ranking?.gameId === gameId) ui.set({ ranking: { gameId, list, loading: false, online: save.member ? 'unsupported' : save.online } });
     },
     closeRanking() { ui.set({ ranking: null }); },
     // 🎒 가방·벨 내역 (MVP 2): tab = 'items' | 'coins'
@@ -1144,6 +1161,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     padKey(code, down) { if (down) { keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
     dispose() {
+      quest.dispose(); offExpired();
       stopNavigation();
       cancelAnimationFrame(raf);
       net.close(); others.clear();
@@ -1156,7 +1174,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       renderer.dispose();
     },
   };
+  const offExpired = onSessionExpired(() => {
+    if (!save.member) return;
+    quest.stop(); save.expire(); net.close(); others.clear();
+    ui.set({ authExpired: true, bag: null, questLog: null, result: null, ranking: null });
+  });
   // 디버그·테스트용
-  window.__game = { api, world, cam, U, save, net, others, mk, tcam, stage, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  window.__game = { api, quest, world, cam, U, save, net, others, mk, tcam, stage, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }

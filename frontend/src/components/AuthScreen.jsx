@@ -7,7 +7,7 @@ import { sfx } from '../game/sfx.js';
 //  서버가 준 오류 문구(중복 아이디 등)는 그대로 보여 줌
 const COPY = {
   login: { title: '다시 왔군요!', lead: '아이디와 비밀번호로 로그인해요.', submit: '로그인', busy: '로그인하는 중…' },
-  signup: { title: '서울섬 주민 등록', lead: '아이디를 만들면 어느 기기에서든 내 주민으로 이어서 놀 수 있어요.', submit: '가입하고 이사 가기', busy: '등록하는 중…' },
+  signup: { title: '서울섬 주민 등록', lead: '퀘스트·과일·벨은 계정에 저장돼요. 모습·위치는 이 브라우저에 저장돼요.', submit: '가입하고 이사 가기', busy: '등록하는 중…' },
 };
 
 export default function AuthScreen({ mode, onMode, onBack, onDone }) {
@@ -17,7 +17,7 @@ export default function AuthScreen({ mode, onMode, onBack, onDone }) {
   const [busy, setBusy] = useState(false);
   const firstRef = useRef(null);
 
-  useEffect(() => { setTimeout(() => firstRef.current?.focus(), 50); }, [mode]);
+  useEffect(() => { firstRef.current?.focus(); }, [mode]);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape' && !busy) { sfx.click(); onBack(); } };
     addEventListener('keydown', onKey);
