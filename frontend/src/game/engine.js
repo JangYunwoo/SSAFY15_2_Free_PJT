@@ -161,7 +161,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const prev = mode;
     mode = m;
     closeDialog();
-    ui.set({ mode: m, result: null, countdown: null, ranking: null, bag: null });
+    ui.set({ mode: m, result: null, countdown: null, ranking: null, bag: null, questLog: null });
     const flat = m === 'mini' || m === 'interior' || m === 'make'; // 섬 밖 장면은 지평선이 안 휨
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
@@ -198,9 +198,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode === 'interior') {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (ui.get().authExpired) { if (e.code === 'Escape') ui.set({ authExpired: false }); return; } // 로그인 풀림 안내
-      if (ui.get().bag) return; // 가방 창이 Esc·I 를 받음
+      if (ui.get().bag || ui.get().questLog) return; // 가방·퀘스트 수첩 창이 Esc·I·Q 를 받음
       if (ui.get().shop) { if (e.code === 'Escape') closeShop(); return; }
       if (e.code === 'KeyI' && !e.repeat && !dialog && !interior?.placing) { api.openBag(); return; }
+      if (e.code === 'KeyQ' && !e.repeat && !dialog && !interior?.placing) { api.openQuestLog(); return; }
       if (interior?.placing) {
         if (e.code === 'KeyR' && !e.repeat) { interior.rotatePlacing(); sfx.click(); }
         else if (['KeyE', 'Enter', 'Space'].includes(e.code) && !e.repeat) placeHere();
@@ -218,8 +219,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'Escape') api.closeRanking();
     } else if (mode === 'world' && ui.get().authExpired) {
       if (e.code === 'Escape') ui.set({ authExpired: false }); // 로그인 풀림 안내: Esc = 나중에
-    } else if (mode === 'world' && ui.get().bag) {
-      // 가방 창이 Esc·I 를 받음 (섬 밖으로 나가지 않게)
+    } else if (mode === 'world' && (ui.get().bag || ui.get().questLog)) {
+      // 가방·퀘스트 수첩 창이 Esc·I·Q 를 받음 (섬 밖으로 나가지 않게)
     } else if (mode === 'world' && subway) {
       const m = /^(Digit|Numpad)([1-9])$/.exec(e.code);
       if (m) { const s = ui.get().subway?.stops.find((x) => x.key === +m[2]); if (s) rideTo(s.id); }
@@ -240,6 +241,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'KeyM' && !e.repeat) toggleMap();
       if (e.code === 'KeyT' && !e.repeat && !dialog) openCab();
       if (e.code === 'KeyI' && !e.repeat && !dialog) api.openBag();
+      if (e.code === 'KeyQ' && !e.repeat && !dialog) api.openQuestLog();
       if (e.code === 'Escape') { if (dialog) closeDialog(); else if (ui.get().mapBig) toggleMap(); else if (taxi.riding) toast('선착장에서 E를 눌러 내린 다음 나갈 수 있어요'); else transition(() => { setMode('title'); titleShot('home'); }); }
     } else if (mode === 'mini') {
       if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
@@ -600,7 +602,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       yaw = b.heading;
       player.position.set(b.x - Math.sin(b.heading) * 0.55, b.y, b.z - Math.cos(b.heading) * 0.55);
       player.visible = b.sink < 0.6;
-    } else if (!dialog && !subway && !cab && !ui.get().ranking && !ui.get().bag && !ui.get().authExpired) {
+    } else if (!dialog && !subway && !cab && !ui.get().ranking && !ui.get().bag && !ui.get().questLog && !ui.get().authExpired) {
       let f = 0, r = 0;
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
@@ -720,6 +722,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // ---------- 미니맵 (동그란 작은 지도 / M: 큰 지도) ----------
   const mctx = mm.getContext('2d');
   const mmv = { small: 2.2, big: 1, cx: 0, cz: 0, drag: null };
+  let mapFocus = null; // 지도에서 보기 (퀘스트 수첩): { x, z, label } · 큰 지도를 닫으면 사라짐
   function sizeMinimap() {
     const img = world.minimap, big = ui.get().mapBig;
     const w = big ? Math.min(innerWidth - 40, (innerHeight - 120) * (img.width / img.height), 900) : (innerWidth < 760 ? 108 : 160);
@@ -731,7 +734,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function toggleMap() {
     const big = !ui.get().mapBig;
     ui.set({ mapBig: big });
-    if (big) { mmv.cx = player?.position.x || 0; mmv.cz = player?.position.z || 0; }
+    if (big) { mmv.cx = player?.position.x || 0; mmv.cz = player?.position.z || 0; } else mapFocus = null;
     sizeMinimap();
   }
   function mmView() {
@@ -821,6 +824,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.fillStyle = '#B57EDC'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y, (big ? 4.5 : 3.5) * dpr, 0, 7); mctx.fill(); mctx.stroke();
       if (showNames) label(o.name, x, y - 8 * dpr, '#6E4A99');
+    }
+    // 지도에서 보기: 콕 찍은 핀 + 이름 (살짝 콩콩)
+    if (mapFocus) {
+      const x = sx(mapFocus.x), y = sy(mapFocus.z), bob = Math.sin(performance.now() / 180) * 2 * dpr, r = 7 * dpr;
+      mctx.fillStyle = 'rgba(224,98,138,0.25)'; mctx.beginPath(); mctx.ellipse(x, y, r * 1.6, r * 0.7, 0, 0, 7); mctx.fill();
+      mctx.fillStyle = '#E0628A'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 2 * dpr;
+      mctx.beginPath(); mctx.moveTo(x, y + bob); mctx.arc(x, y - r * 1.8 + bob, r, Math.PI * 0.75, Math.PI * 2.25); mctx.closePath(); mctx.fill(); mctx.stroke();
+      mctx.fillStyle = '#fff'; mctx.beginPath(); mctx.arc(x, y - r * 1.8 + bob, r * 0.38, 0, 7); mctx.fill();
+      label(mapFocus.label, x, y - r * 3.3 + bob, '#C2416B');
     }
     mctx.save(); mctx.translate(sx(player.position.x), sy(player.position.z)); mctx.rotate(-yaw + Math.PI);
     mctx.scale(dpr, dpr);
@@ -916,7 +928,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       world.followSun(tour ? tour.focus : player.position);
       renderer.render(world.scene, camera);
     } else if (mode === 'interior' && interior) {
-      const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().bag || !!ui.get().authExpired;
+      const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().bag || !!ui.get().questLog || !!ui.get().authExpired;
       const mirror = shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'boutique' || shop === 'wardrobe' ? 'body' : null;
       insideNearest = interior.update(dt, t, keys, busy, mirror);
       ui.set({ prompt: insideNearest && !busy && !interior.placing ? insideNearest.label : null });
@@ -992,7 +1004,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     closeRanking() { ui.set({ ranking: null }); },
     // 🎒 가방·벨 내역 (MVP 2): tab = 'items' | 'coins'
-    openBag(tab = 'items') { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ bag: { tab } }); },
+    openBag(tab = 'items') { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ bag: { tab }, questLog: null }); },
+    // 📖 퀘스트 수첩 (MVP 2): tab = 'active' | 'open' | 'done'
+    openQuestLog(tab = 'active') { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ questLog: { tab }, bag: null }); },
+    closeQuestLog() { ui.set({ questLog: null }); },
+    // 퀘스트를 주는 주민 (섬에 세워 둔 자리): { x, z, giver, place }
+    questGiver(code) { const it = world.interactables.find((i) => i.kind === 'quest' && i.questCode === code); return it ? { x: it.x, z: it.z, giver: it.giver, place: it.place } : null; },
+    // 큰 지도를 열고 그 자리를 가운데에 핀으로 보여 줌
+    showOnMap(x, z, label) {
+      ui.set({ questLog: null, bag: null });
+      if (mode !== 'world') { toast(`밖으로 나가면 지도에서 ${label} 자리를 볼 수 있어요`); return; }
+      if (!ui.get().mapBig) toggleMap();
+      mapFocus = { x, z, label }; mmv.big = Math.max(mmv.big, 2.5); mmv.cx = x; mmv.cz = z; // 그 자리를 가운데에 크게
+    },
     closeBag() { ui.set({ bag: null }); },
     games: () => Object.entries(GAMES).map(([id, G]) => ({ id, title: G.meta.title })),
     // 가게
