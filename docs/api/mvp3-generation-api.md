@@ -257,7 +257,30 @@ AI 실행은 요청 안에서 하지 않는다. 작업을 접수해 `202 Accepte
 }
 ```
 
-`artifact` 는 5단계에서 채운다(검사 결과 + 짧게 사는 미리보기 URL). 남의 작업은 `404`.
+`artifact` 는 worker 가 결과를 보고한 뒤 채워진다.
+
+```json
+"artifact": {
+  "validationStatus": "PASSED",
+  "polygonCount": 41233,
+  "fileSizeBytes": 5242880,
+  "widthM": 1.80, "heightM": 1.45, "lengthM": 4.30,
+  "validationReport": { "passed": true, "checked": [...], "failures": [],
+                        "measured": { "minY": 0.0, "lengthM": 4.3, ... },
+                        "reported": {...}, "generation": { "seed": 1234, "steps": 5 } },
+  "previewUrl": "짧게 사는 signed URL (PASSED 일 때만)",
+  "thumbnailUrl": "짧게 사는 signed URL (PASSED 일 때만)",
+  "previewUrlExpiresAt": "...",
+  "expiresAt": "저장하지 않으면 삭제되는 시각(7일)"
+}
+```
+
+- **검사를 통과한 결과에만 미리보기 URL 을 준다.** `FAILED`·`PENDING` 이면 `previewUrl` 과
+  `thumbnailUrl` 은 `null` 이다. 통과하지 못한 파일은 주소를 아는 것만으로 열 수 있으면 안 된다.
+- URL 수명은 `app.storage.preview-url-ttl`(기본 5분). 만료되면 이 API 를 다시 호출한다.
+- 저장 키(`storageKey`)는 어떤 응답에도 담기지 않는다.
+
+남의 작업은 `404`.
 
 상태 값: `QUEUED → PREPROCESSING → GENERATING → STYLING → OPTIMIZING → VALIDATING → SUCCEEDED`,
 종료 상태는 `SUCCEEDED`·`FAILED`·`TIMEOUT`·`CANCELLED`.

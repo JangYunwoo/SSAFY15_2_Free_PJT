@@ -263,6 +263,8 @@ public class WorkerJobService {
         body.put("passed", report.passed());
         body.put("checked", report.checked());
         body.put("failures", report.failures());
+        // 서버가 파일에서 직접 잰 값. 나중에 "왜 통과/거부됐나"를 설명하는 근거가 된다.
+        body.put("measured", report.measured());
         body.put("reported", Map.of(
                 "polygonCount", request.polygonCount(),
                 "fileSizeBytes", request.fileSizeBytes(),

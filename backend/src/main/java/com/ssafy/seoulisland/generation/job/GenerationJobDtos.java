@@ -1,10 +1,12 @@
 package com.ssafy.seoulisland.generation.job;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 import com.ssafy.seoulisland.generation.JobStatus;
+import com.ssafy.seoulisland.generation.ValidationStatus;
 import com.ssafy.seoulisland.generation.ViewRole;
 
 import jakarta.validation.Valid;
@@ -76,7 +78,30 @@ public final class GenerationJobDtos {
             Instant createdAt,
             Instant startedAt,
             Instant finishedAt,
-            Object artifact) {
+            ArtifactView artifact) {
+    }
+
+    /**
+     * 검사 결과와 미리보기.
+     *
+     * @param previewUrl          검사를 통과했을 때만 채워지는 짧게 사는 signed URL.
+     *                            FAILED·PENDING 이면 null 이다 — 통과하지 않은 결과는
+     *                            보여 주지 않는다 (docs/mvp.md:973).
+     * @param previewUrlExpiresAt 위 URL 이 만료되는 시각. 지나면 상태를 다시 조회한다.
+     * @param expiresAt           저장하지 않으면 결과가 삭제되는 시각 (7일)
+     */
+    public record ArtifactView(
+            ValidationStatus validationStatus,
+            Integer polygonCount,
+            Long fileSizeBytes,
+            BigDecimal widthM,
+            BigDecimal heightM,
+            BigDecimal lengthM,
+            Object validationReport,
+            String previewUrl,
+            String thumbnailUrl,
+            Instant previewUrlExpiresAt,
+            Instant expiresAt) {
     }
 
     public record VehicleTemplateView(String code, int version) {
