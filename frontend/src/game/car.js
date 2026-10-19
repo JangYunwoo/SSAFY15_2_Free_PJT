@@ -1,0 +1,153 @@
+import * as THREE from 'three';
+import { rbox, toonMat, basic, blobShadow } from './toon.js';
+import { T } from './seoulMap.js';
+import { sfx } from './sfx.js';
+
+// ============================================================
+//  내 차 (MVP 3): 섬 위를 달리는 자동차
+//  - 성능(속도·가속·핸들)·충돌 크기·운전석은 템플릿에서만 읽음
+//    지금은 DEFAULT_TEMPLATE, 서버 vehicle_templates(physics_config · attachment_config)가 생기면 setTemplate 으로 바꿈
+//  - 겉모습(this.body)은 바퀴·좌석과 따로 있어서, AI가 만든 GLB 로 갈아 끼울 수 있음 (setBody)
+//  - 조작: W·↑ 가속 · S·↓ 브레이크/후진 · A/D·←/→ 핸들 · Shift 부스터 (카트 미니게임과 같은 느낌)
+// ============================================================
+export const DEFAULT_TEMPLATE = {
+  code: 'seoul-car', version: 'v1',
+  physics: { maxSpeed: 11, boostSpeed: 16, accel: 1.2, brake: 20, reverse: 4, steer: 1.9, offroad: 0.5, coast: 0.6 },
+  size: { width: 1.5, length: 2.6 },          // 충돌 크기 (m)
+  attachment: { seat: [0, 0.32, -0.2], wheels: [[-0.72, 0.85], [0.72, 0.85], [-0.72, -0.85], [0.72, -0.85]], wheelRadius: 0.28 },
+};
+
+const ROADS = new Set([T.ROAD, T.PATH, T.PLAZA, T.BRIDGE]);
+
+// 기본 겉모습: 지붕 없는 동글동글 오픈카 (앞이 +z)
+function makeBody(color) {
+  const g = new THREE.Group();
+  const M = (c) => toonMat(c);
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  add(rbox(1.5, 0.5, 2.6), M(color), 0, 0.5, 0);                     // 몸통
+  add(rbox(1.38, 0.22, 0.85), M(color), 0, 0.82, 0.82);              // 보닛
+  add(rbox(1.38, 0.26, 0.62), M(color), 0, 0.84, -0.98);             // 트렁크
+  add(rbox(1.52, 0.1, 2.62), M('#ffffff'), 0, 0.34, 0);              // 흰 줄
+  const glass = add(rbox(1.3, 0.42, 0.07), basic({ color: '#cfeaf6', transparent: true, opacity: 0.75 }), 0, 1.08, 0.36);
+  glass.rotation.x = -0.35;
+  add(rbox(1.1, 0.42, 0.18), M('#fff3d6'), 0, 0.95, -0.55);          // 등받이
+  for (const x of [-0.5, 0.5]) {
+    add(rbox(0.3, 0.16, 0.06), basic({ color: '#fff6c8' }), x, 0.6, 1.31);   // 전조등
+    add(rbox(0.28, 0.12, 0.06), basic({ color: '#ff6b6b' }), x, 0.62, -1.31); // 후미등
+  }
+  return g;
+}
+
+function makeWheel(r) {
+  const w = new THREE.Group(), spin = new THREE.Group();
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.24, 18), toonMat('#2b2b33'));
+  tire.rotation.z = Math.PI / 2; spin.add(tire);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.45, r * 0.45, 0.26, 12), toonMat('#e6e6e6'));
+  hub.rotation.z = Math.PI / 2; spin.add(hub);
+  w.add(spin); w.userData.spin = spin;
+  return w;
+}
+
+export class Car {
+  constructor(world, { template = DEFAULT_TEMPLATE, color = '#ff8fa3' } = {}) {
+    this.world = world;
+    this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.root.visible = false;
+    this.body = makeBody(color); this.root.add(this.body);
+    this.wheels = [];
+    this.shadow = blobShadow(this.root, 1); this.shadow.scale.set(0.95, 1, 1.55);
+    world.scene.add(this.root);
+    this.pos = new THREE.Vector3(); this.heading = 0; this.v = 0; this.steer = 0;
+    this.parked = false; this.driving = false;
+    // 세워 둔 차 옆에서 E
+    this.it = { kind: 'car', x: 0, z: 0, r: 2.3, label: '🚗 내 차 타기', hidden: true };
+    world.interactables.push(this.it);
+    this.setTemplate(template);
+  }
+
+  // 템플릿 (서버 vehicle_templates): 성능·크기·바퀴·운전석
+  setTemplate(tpl) {
+    this.tpl = tpl;
+    for (const w of this.wheels) this.root.remove(w);
+    const a = tpl.attachment, r = a.wheelRadius;
+    this.wheels = a.wheels.map(([x, z]) => { const w = makeWheel(r); w.position.set(x, r, z); w.userData.front = z > 0; this.root.add(w); return w; });
+  }
+  // 겉모습 바꾸기 (AI 생성 GLB 의 scene). 앞이 +z, 바닥이 y=0 이어야 함
+  setBody(obj) { this.root.remove(this.body); this.body = obj; this.root.add(obj); }
+
+  // 차가 (x, z)에 heading 방향으로 들어갈 수 있는지: 차 네 모서리·옆·가운데가 모두 걸을 수 있는 땅
+  fits(x, z, h = this.heading) {
+    const { width, length } = this.tpl.size, fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx;
+    for (const sx of [-0.5, 0.5]) for (const sz of [-0.5, 0, 0.5]) {
+      if (!this.world.canWalk(x + rx * sx * width + fx * sz * length, z + rz * sx * width + fz * sz * length, 0.12)) return false;
+    }
+    return this.world.canWalk(x, z, 0.12);
+  }
+
+  // 내 옆에 부르기: 옆 → 앞 → 뒤 순서로 빈 자리 (yaw = 내가 보는 방향)
+  call(px, pz, yaw) {
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx;
+    for (const [side, fwd] of [[1.9, 0.4], [-1.9, 0.4], [0, 3], [2.6, 2], [-2.6, 2], [0, -3]]) {
+      const x = px + rx * side + fx * fwd, z = pz + rz * side + fz * fwd;
+      if (this.fits(x, z, yaw)) { this.place(x, z, yaw); return true; }
+    }
+    return false;
+  }
+  place(x, z, h) {
+    this.pos.set(x, 0, z); this.heading = h; this.v = 0; this.steer = 0;
+    this.parked = true; this.driving = false; this.root.visible = true;
+    this.it.x = x; this.it.z = z; this.it.hidden = false;
+    this.sync(0, 0);
+  }
+  enter() { this.driving = true; this.parked = false; this.it.hidden = true; this.v = 0; }
+  // 내릴 자리: 운전석 옆 → 반대쪽 → 뒤 → 앞
+  exitSpot() {
+    const fx = Math.sin(this.heading), fz = Math.cos(this.heading), rx = fz, rz = -fx, { width, length } = this.tpl.size;
+    for (const [side, fwd] of [[-(width / 2 + 0.7), 0], [width / 2 + 0.7, 0], [0, -(length / 2 + 0.8)], [0, length / 2 + 0.8]]) {
+      const x = this.pos.x + rx * side + fx * fwd, z = this.pos.z + rz * side + fz * fwd;
+      if (this.world.canWalk(x, z, 0.35)) return [x, z];
+    }
+    return null;
+  }
+  leave() { this.driving = false; this.parked = true; this.v = 0; this.it.x = this.pos.x; this.it.z = this.pos.z; this.it.hidden = false; }
+
+  // 운전 중 매 프레임 → 운전석 자리 { x, y, z, heading, speed }
+  update(dt, t, keys) {
+    const P = this.tpl.physics;
+    const thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+    const steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    const boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const road = ROADS.has(this.world.tileAt(this.pos.x, this.pos.z));
+    const maxV = (boost ? P.boostSpeed : P.maxSpeed) * (road ? 1 : P.offroad);
+    if (thr > 0) this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? P.accel : 3));
+    else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * P.brake) : Math.max(-P.reverse, this.v - dt * 6);
+    else { this.v *= Math.exp(-dt * (road ? P.coast : P.coast * 2.5)); if (Math.abs(this.v) < 0.05) this.v = 0; }
+    // 핸들: 속도가 있을 때만 돎 (후진이면 반대로)
+    const h0 = this.heading, grip = Math.min(1, Math.abs(this.v) / 3) * Math.sign(this.v || 1);
+    this.heading -= steer * dt * P.steer * grip;
+    if (!this.fits(this.pos.x, this.pos.z)) this.heading = h0; // 벽에 붙어서 돌면 끼지 않게
+    this.steer += (steer - this.steer) * Math.min(1, dt * 10);
+    // 앞으로: 막히면 미끄러지듯 한 축만, 그것도 막히면 살짝 튕김
+    const hx = Math.sin(this.heading), hz = Math.cos(this.heading);
+    const nx = this.pos.x + hx * this.v * dt, nz = this.pos.z + hz * this.v * dt;
+    if (this.fits(nx, nz)) { this.pos.x = nx; this.pos.z = nz; }
+    else if (this.fits(nx, this.pos.z)) { this.pos.x = nx; this.v *= 0.9; }
+    else if (this.fits(this.pos.x, nz)) { this.pos.z = nz; this.v *= 0.9; }
+    else { if (Math.abs(this.v) > 4 && t - (this.bumpT ?? -9) > 0.6) { sfx.hurt(); this.bumpT = t; } this.v *= -0.2; } // 벽에 대고 누르고 있어도 쿵 소리는 가끔만
+    this.sync(dt, t);
+    const [sx, sy, sz] = this.tpl.attachment.seat, rx = hz, rz = -hx;
+    return { x: this.pos.x + rx * sx + hx * sz, y: this.root.position.y + sy, z: this.pos.z + rz * sx + hz * sz, heading: this.heading, speed: this.v, road };
+  }
+
+  // 모양 맞추기: 땅 높이 · 비탈이면 앞뒤로 기울기 · 바퀴 굴리기 · 앞바퀴 꺾기
+  sync(dt) {
+    const w = this.world, L = this.tpl.size.length / 2, hx = Math.sin(this.heading), hz = Math.cos(this.heading);
+    const gy = w.groundY(this.pos.x, this.pos.z), gf = w.groundY(this.pos.x + hx * L, this.pos.z + hz * L), gb = w.groundY(this.pos.x - hx * L, this.pos.z - hz * L);
+    this.root.position.set(this.pos.x, gy, this.pos.z);
+    this.root.rotation.set(-Math.atan2(gf - gb, L * 2), this.heading, -this.steer * 0.04 * Math.min(1, Math.abs(this.v) / 8));
+    const r = this.tpl.attachment.wheelRadius;
+    for (const wh of this.wheels) {
+      wh.userData.spin.rotation.x += (this.v * dt) / r;
+      if (wh.userData.front) wh.rotation.y = -this.steer * 0.45;
+    }
+  }
+}
