@@ -36,11 +36,11 @@
 | 1 | 서울섬 탐험 | 플레이어, 월드, 장소, NPC, 마지막 위치 |
 | 2 | 퀘스트·수입 | 퀘스트 정의·실행, 수량형 인벤토리, 코인 원장 |
 | 3 | AI 자동차 | 생성 작업, 생성 파일, 고유 자산, 차량 상세, 검수 |
-| 4 | 게임·멀티플레이 | 방, 참가자, 경기 세션, 이벤트, 결과, 순위 |
+| 4 | 창작 거래소 | 판매 글, 소유권 이전, 사용권, 정산, 신고 |
 | 5 | 집·부동산 | 필지, 부동산 자산, 공간, 가구 배치, 매매 |
 | 6 | 생활·치장 | 상점 상품, 구매, 보유 아이템, 장착 슬롯 |
 | 7 | 콘텐츠 확장 | 교통 서비스, 탑승 기록, 추가 게임·퀘스트 |
-| 8 | 창작 거래소 | 판매 글, 소유권 이전, 사용권, 정산, 신고 |
+| 8 | 게임·멀티플레이 | 방, 참가자, 경기 세션, 이벤트, 결과, 순위 |
 
 ## 4. 전체 논리 ERD
 
@@ -443,7 +443,7 @@ artifact는 결제 전 미리보기용 임시 결과다. GLB 형식, NaN, 축, �
 - `status`: PENDING, APPROVED, REJECTED, HIDDEN
 - `reason_code`, `reviewer_account_id`, `reviewed_at`
 
-MVP 3에서 구매한 자동차는 기본 비공개다. 본인 사용에는 자동 파일 검증 통과가 필요하고, 공개·판매는 MVP 8의 콘텐츠 검수 통과 후에만 허용한다.
+MVP 3에서 구매한 자동차는 기본 비공개다. 본인 사용에는 자동 파일 검증 통과가 필요하고, 공개·판매는 MVP 4의 콘텐츠 검수 통과 후에만 허용한다.
 
 생성 작업은 API 서버 내부에서 직접 실행하지 않는다. 별도 worker가 queue에서 처리한다. DB 커밋 후 작업 발행 누락을 막기 위해 `outbox_events`를 사용한다. 사용자당 RUNNING 계열 작업은 1개로 제한하고 생성 횟수·대기시간 제한은 서버 설정으로 관리한다.
 
@@ -645,7 +645,7 @@ WebSocket 메시지는 `{type, sessionId, sequenceNo, clientTime, payload}` 형�
 
 소유권 판매와 사용권 판매를 구분한다. 사용권 구매에서는 원본 소유자가 바뀌지 않는다. 소유권 이전이 확정되면 기존 소유자가 등록한 ACTIVE 사용권 판매 글은 같은 트랜잭션에서 취소한다. 새 소유자가 다시 등록해야 한다. 판매 글 생성도 asset 행을 먼저 잠근 뒤 현재 소유자를 검사한다. 소유권 이전은 같은 asset 잠금 아래 기존 소유자의 ACTIVE 사용권 판매 글을 모두 취소해 동시 등록을 막는다.
 
-사용권 판매량, 만료, 철회, 재판매 허용 정책은 MVP 8에서 확정한다. 현재는 논리 청사진이며 물리 마이그레이션 대상이 아니다.
+사용권 판매량, 만료, 철회, 재판매 허용 정책은 MVP 4에서 확정한다. 현재는 논리 청사진이며 물리 마이그레이션 대상이 아니다.
 
 ## 12. API 원칙
 
@@ -708,18 +708,22 @@ WebSocket 메시지는 `{type, sessionId, sequenceNo, clientTime, payload}` 형�
 
 worker API는 사용자 세션과 분리된 service identity를 사용한다. 초기에는 회전 가능한 worker credential과 TLS를 적용하고, claim 응답의 lease token·worker ID가 일치할 때만 heartbeat·완료·실패를 허용한다. 결과 파일 업로드는 해당 작업과 경로가 제한된 signed URL만 발급한다.
 
-### MVP 4: 멀티플레이
+### MVP 4: 창작 거래소
 
-- `POST /api/v1/rooms`
-- `POST /api/v1/rooms/{roomId}/join`
-- `POST /api/v1/rooms/{roomId}/leave`
-- `POST /api/v1/rooms/{roomId}/start`
-- `GET /api/v1/game-sessions/{sessionId}`
-- `GET /api/v1/me/game-results`
-- `GET /api/v1/games/{gameCode}/rankings`
-- WebSocket `/ws/v1/rooms/{roomId}`: 참가, 준비, 입력, 중요 이벤트, 상태 스냅샷
+- `GET /api/v1/market/listings`
+- `GET /api/v1/market/listings/{listingId}`
+- `POST /api/v1/market/listings`
+- `DELETE /api/v1/market/listings/{listingId}`
+- `POST /api/v1/market/listings/{listingId}/purchase`
+- `GET /api/v1/me/market/trades`
+- `GET /api/v1/me/licenses`
+- `POST /api/v1/reports`
 
-클라이언트가 최종 점수·순위·보상 코인을 직접 저장하는 API는 만들지 않는다.
+구매 요청에는 가격·판매자·소유자를 넣지 않는다. 화면의 가격이 바뀌었으면 서버가 `409 PRICE_CHANGED`와 현재 가격을 반환하고 사용자가 다시 확인한다.
+
+거래소 구매에는 `If-Match: "{listingVersion}"` 헤더를 보낸다. 버전이 다르면 결제하지 않고 `409 PRICE_CHANGED` 또는 `409 STALE_VERSION`을 반환한다. 가격은 서버 DB 값만 사용한다.
+
+구매자와 판매자가 같으면 `422 SELF_PURCHASE_NOT_ALLOWED`로 거절한다. creator와 seller가 같은 정상 판매는 허용하되 정산 leg만 합쳐 중복 지급하지 않는다.
 
 ### MVP 5: 집·부동산
 
@@ -747,22 +751,18 @@ worker API는 사용자 세션과 분리된 service identity를 사용한다. �
 - 교통 완료는 서버 내부 처리. 클라이언트 완료 API 없음.
 - 추가 활동은 `game_definitions`, `game_sessions`, `game_results` 재사용
 
-### MVP 8: 창작 거래소
+### MVP 8: 게임·멀티플레이
 
-- `GET /api/v1/market/listings`
-- `GET /api/v1/market/listings/{listingId}`
-- `POST /api/v1/market/listings`
-- `DELETE /api/v1/market/listings/{listingId}`
-- `POST /api/v1/market/listings/{listingId}/purchase`
-- `GET /api/v1/me/market/trades`
-- `GET /api/v1/me/licenses`
-- `POST /api/v1/reports`
+- `POST /api/v1/rooms`
+- `POST /api/v1/rooms/{roomId}/join`
+- `POST /api/v1/rooms/{roomId}/leave`
+- `POST /api/v1/rooms/{roomId}/start`
+- `GET /api/v1/game-sessions/{sessionId}`
+- `GET /api/v1/me/game-results`
+- `GET /api/v1/games/{gameCode}/rankings`
+- WebSocket `/ws/v1/rooms/{roomId}`: 참가, 준비, 입력, 중요 이벤트, 상태 스냅샷
 
-구매 요청에는 가격·판매자·소유자를 넣지 않는다. 화면의 가격이 바뀌었으면 서버가 `409 PRICE_CHANGED`와 현재 가격을 반환하고 사용자가 다시 확인한다.
-
-거래소 구매에는 `If-Match: "{listingVersion}"` 헤더를 보낸다. 버전이 다르면 결제하지 않고 `409 PRICE_CHANGED` 또는 `409 STALE_VERSION`을 반환한다. 가격은 서버 DB 값만 사용한다.
-
-구매자와 판매자가 같으면 `422 SELF_PURCHASE_NOT_ALLOWED`로 거절한다. creator와 seller가 같은 정상 판매는 허용하되 정산 leg만 합쳐 중복 지급하지 않는다.
+클라이언트가 최종 점수·순위·보상 코인을 직접 저장하는 API는 만들지 않는다.
 
 ## 13.1 핵심 명령 계약
 
