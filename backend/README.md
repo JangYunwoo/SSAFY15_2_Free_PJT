@@ -3,6 +3,10 @@
 회원가입부터 과일 수집·중복 보상 방지까지 요청을 하나씩 직접 실행하려면
 [처음부터 직접 확인하는 검토 순서](docs/MANUAL_REVIEW.md)를 따라 하세요.
 
+팀 협업 규칙은 [Git](../docs/convention/GIT_CONVENTION.md),
+[Jira](../docs/convention/JIRA_CONVENTION.md), [MR 작성](../docs/convention/MR_CONVENTION.md)을 참고하세요.
+컨벤션 문서는 별도 문서 브랜치에서 관리하므로 해당 MR 병합 후 링크를 사용할 수 있습니다.
+
 ## 이번에 만드는 흐름
 
 회원가입 → 로그인 → 퀘스트 수락 → 과일 10개 수집 → NPC에게 전달 요청 → 과일 10개 차감 + 100코인 지급.

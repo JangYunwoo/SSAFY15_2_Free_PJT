@@ -78,7 +78,7 @@ $password = 'LocalReview123!'
 $signup = Invoke-ReviewApi -Method POST -Path '/auth/signup' -Expected 201 -Body @{
     loginId = $loginId
     password = $password
-    nickname = 'reviewer'
+    nickname = $loginId
 }
 $signup | ConvertTo-Json -Depth 10
 ```
