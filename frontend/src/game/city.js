@@ -160,7 +160,7 @@ export function buildTrees(world, map, list) {
 
 // ---------- 다리 ----------
 // 한강 다리: 물 위로 BRIDGE_H만큼 떠 있고, 양 끝은 비탈 → 수상택시가 다리 밑으로 지나감
-// 서울섬 다리처럼 하얀 상판 + 알록달록 난간 + 나무 기둥
+// 서울섬 다리처럼 하얀 상판 + 알록달록 난간 + 나무 기둥 (폭 4칸: 차도 2칸 + 양옆 인도, 모양은 하나로)
 export const BRIDGE_H = 1.7, BRIDGE_RAMP = 3;
 // 원래 서울섬 다리 색: 마포 민트 · 한강 분홍 · 반포 연보라 (+ 새 다리들)
 const RAIL = { 양화대교: '#ffd166', 마포대교: '#7fcb98', 한강대교: '#ff8fa3', 반포대교: '#c3a6ff', 성수대교: '#7bc8f6', 잠실대교: '#ff9f43' };
@@ -185,7 +185,9 @@ export function buildBridges(world, map) {
     (map.bridgeInfo || []).forEach((b) => { const d = Math.abs((b.x0 + b.x1) / 2 - x); if (d < bd) { bd = d; name = b.name; } });
     return RAIL[name] || '#ffd166';
   };
-  const pierSpan = (tx, s, x) => {
+  // 교각: 다리마다 한 번, 가운데 칸(tx)의 길이로 줄 위치를 정하고 다리 폭(xL ~ xL+wN) 양 끝에 기둥
+  //  (바깥 칸은 끝이 들쭉날쭉해서 칸마다 세우면 줄이 늘어 수상택시가 못 지나감)
+  const pierSpan = (tx, s, xL, wN) => {
     let e = s; while (isB(tx, e + 1, 1)) e++;
     let o0 = -1, o1 = -1;
     for (let j = s; j <= e; j++) if (map.hanOrig ? map.hanOrig[j * NX + tx] : 1) { if (o0 < 0) o0 = j; o1 = j; }
@@ -200,8 +202,9 @@ export function buildBridges(world, map) {
     for (let i = 0; i < n; i++) {
       const z = a - HZ + ((i + 0.5) * (b - a)) / n, h = hAt(Math.floor(z + HZ) * NX + tx, z);
       const top = h - 0.28, bot = -1.2;
-      for (const px of [x + 0.05, x + 0.95]) deco.cyl(0.32, 0.36, top - bot, '#c99468', px, (top + bot) / 2, z, 12);
-      world.bridgePiers.push({ x0: x + 0.5 - 0.95, x1: x + 0.5 + 0.95, z0: z - 0.36, z1: z + 0.36 });
+      // 기둥은 다리 양 끝에 (수상택시는 기둥 줄 사이로 지나감)
+      for (const px of [xL + 0.05, xL + wN - 1 - 0.05]) deco.cyl(0.32, 0.36, top - bot, '#c99468', px, (top + bot) / 2, z, 12);
+      world.bridgePiers.push({ x0: xL - 0.45, x1: xL + wN - 0.55, z0: z - 0.36, z1: z + 0.36 });
     }
   };
   for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
@@ -220,7 +223,6 @@ export function buildBridges(world, map) {
         if (tz % 2 === 0) deco.box(0.18, 0.62, 0.18, '#c99468', x + sx * 0.44, h + 0.31, z);
         if (tz % 4 === 0) { deco.sphere(0.14, '#ffe7a8', x + sx * 0.44, h + 0.75, z); world.glowSpots?.push([x + sx * 0.44, h + 0.75, z, 1.8, '#ffb867']); }
       }
-      if (!isB(tx - 1, tz, 1) && !isB(tx, tz - 1, 1)) pierSpan(tx, tz, x);
     } else {
       small.box(1, 0.16, 1, '#e9b98f', x, -0.02, z);
       for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
@@ -229,6 +231,12 @@ export function buildBridges(world, map) {
         if (map.tile[nz * NX + nx] === T.WATER) small.box(dx ? 0.1 : 1, 0.3, dz ? 0.1 : 1, '#c99468', x + dx * 0.45, 0.2, z + dz * 0.45);
       }
     }
+  }
+  for (const b of map.bridgeInfo || []) {
+    const txL = Math.floor(b.x0 + HX), wN = Math.round(b.x1 - b.x0), tx = txL + (wN >> 1) - 1; // 예전 2칸 다리의 왼쪽 칸
+    let s = Math.floor(b.z0 + HZ); while (s < NZ && !isB(tx, s, 1)) s++;
+    while (isB(tx, s - 1, 1)) s--;
+    if (isB(tx, s, 1)) pierSpan(tx, s, txL + 0.5 - HX, wN);
   }
   for (const M of [big, deco, small]) if (!M.empty) world.scene.add(M.build());
   void rng;
