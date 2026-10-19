@@ -47,6 +47,7 @@
 | ERR-20261019-010 | 새 인증 테스트의 닉네임 충돌로 2건 실패 | 1 | P2 | RESOLVED |
 | ERR-20261019-011 | 작업 중 브랜치가 바뀌어 빈 MR 이 생성됨 | 1 | P1 | RESOLVED |
 | ERR-20261019-012 | 스케줄러 자기호출로 임대 회수가 커밋되지 않음 | 4 | P1 | RESOLVED |
+| ERR-20261019-013 | 내 자산 목록이 트랜잭션 밖 지연 로딩으로 500 | 6 | P1 | RESOLVED |
 
 ---
 
@@ -382,3 +383,31 @@
      (새 임대 토큰) → 예산 소진 시 `TIMEOUT` 까지 5/5 PASS.
 - 상태: RESOLVED
 - 관련 커밋 또는 PR: `feat/mvp3-worker`
+
+---
+
+## ERR-20261019-013: 내 자산 목록이 트랜잭션 밖 지연 로딩으로 500
+
+- 단계: 6단계 (자동 테스트)
+- 발생 시각: 2026-10-19 22:40
+- 심각도: P1 (구매한 차를 아예 볼 수 없다)
+- 발생 명령 또는 요청: `GET /api/v1/me/assets?type=VEHICLE`
+- 기대 결과: `200` + 내 차 목록.
+- 실제 결과: `500 INTERNAL_ERROR`. 서버 로그:
+  ```
+  org.hibernate.LazyInitializationException: Could not initialize proxy
+  [com.ssafy.seoulisland.generation.VehicleTemplate#fa2dc06d-...] - no session
+  ```
+- 원인: `spring.jpa.open-in-view=false` 라 컨트롤러 메서드는 트랜잭션 밖이다.
+  `MyAssetController.toItem()` 이 거기서 `VehicleInstance.getVehicleTemplate().getCode()` 를
+  불렀는데, 그 프록시는 서비스의 짧은 읽기 트랜잭션이 이미 닫힌 뒤라 초기화할 수 없었다.
+  서비스가 엔티티를 그대로 돌려주고 조립은 컨트롤러가 한 구조 자체가 원인이다.
+  (`open-in-view=false` 는 설계 문서가 정한 값이라 되돌리지 않았다. 그 설정은 트랜잭션
+  경계를 흐리게 만드는 지연 로딩을 일부러 막는 장치다.)
+- 수정 내용: 목록 조립을 `SaveService.listAssets()` 의 읽기 트랜잭션 안으로 옮겼다.
+  signed URL 발급도 같이 들어가 컨트롤러는 호출과 응답 포장만 한다. 쓰이지 않게 된
+  `myAssets`/`filesOf`/`vehicleOf` 는 지웠다.
+- 검증 방법: `SaveApiTest.내_차_목록` (실서버 호출로 `glbUrl`·`thumbnailUrl`·템플릿 코드까지
+  확인) 이 수정 전 실패, 수정 후 통과. 전체 151/151 통과. 실제 서버 스모크에서도 재확인.
+- 상태: RESOLVED
+- 관련 커밋 또는 PR: `feat/mvp3-save-payment`

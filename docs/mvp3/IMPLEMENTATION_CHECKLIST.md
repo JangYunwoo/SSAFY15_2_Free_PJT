@@ -498,44 +498,58 @@ cd backend && gradlew.bat test --console=plain
 ## 6단계: 결제·차량 자산·활성 차량
 
 ### 시작 전 점검
-- [ ] `git status` / 브랜치 / remote / 최신 커밋 확인
-- [ ] `develop` 최신화 및 5단계 병합분 반영
-- [ ] 기존 테스트 실행 및 상태 기록
+- [x] `git status` / 브랜치 / remote / 최신 커밋 확인
+- [x] 5단계 브랜치 위에서 `feat/mvp3-save-payment` 분기
+- [x] 기존 테스트 실행 및 상태 기록 (132/132 통과)
 
 ### 구현 항목
-- [ ] `POST /api/v1/generation-jobs/{jobId}/save` → `201 Created`
-- [ ] `GET /api/v1/me/assets?type=VEHICLE`
-- [ ] `PUT /api/v1/me/worlds/{worldId}/active-vehicle`
-- [ ] `Idempotency-Key` 필수
-- [ ] 작업 상태 `SUCCEEDED` 확인
-- [ ] artifact `PASSED` 확인
-- [ ] 요청자·소유자 일치
-- [ ] 미구매 확인
-- [ ] 가격은 서버 차량 템플릿에서 조회 (클라이언트 가격 미수용)
-- [ ] 충분한 코인 확인
-- [ ] 잠금 순서: 작업 → artifact → 지갑
-- [ ] 단일 트랜잭션: 코인 차감 / coin transaction / business operation / owned asset / generated asset / vehicle instance / asset files / asset transfer / 영구 파일 승격
-- [ ] 같은 작업 결과 1회 구매 (UNIQUE)
-- [ ] 같은 키 재요청은 기존 응답 반환
-- [ ] 같은 키 다른 본문은 409
-- [ ] 활성 차량: 소유·VEHICLE·ACTIVE·월드 사용 가능·월드별 1대
+- [x] `POST /api/v1/generation-jobs/{jobId}/save` → `201 Created`
+- [x] `GET /api/v1/me/assets?type=VEHICLE`
+- [x] `PUT /api/v1/me/worlds/{worldId}/active-vehicle`
+- [x] `Idempotency-Key` 필수 (없으면 400)
+- [x] 작업 상태 `SUCCEEDED` 확인
+- [x] artifact `PASSED` 확인
+- [x] 요청자·소유자 일치 (아니면 404)
+- [x] 미구매 확인
+- [x] 가격은 서버 차량 템플릿에서 조회 (클라이언트 가격 미수용 — 요청 본문 자체가 없음)
+- [x] 충분한 코인 확인
+- [x] 잠금 순서: 작업 → artifact → 지갑
+- [x] 단일 트랜잭션: 코인 차감 / coin transaction / business operation / owned asset /
+      generated asset / vehicle instance / asset files / asset transfer / 영구 파일 승격
+- [x] 같은 작업 결과 1회 구매 (`uq_generated_asset_job`)
+- [x] 같은 키 재요청은 기존 응답 반환
+- [x] 같은 키 다른 본문은 409
+- [x] 활성 차량: 소유·VEHICLE·ACTIVE·월드 존재·월드별 1대
 
-### 자동 테스트
-- [ ] 정상 저장
-- [ ] 코인 부족 (`INSUFFICIENT_COIN`)
-- [ ] FAILED/PENDING artifact 저장 거부 (`ARTIFACT_NOT_READY`)
-- [ ] 중복 저장 방지 (`ALREADY_PURCHASED`)
-- [ ] 같은 Idempotency-Key 응답 재사용
-- [ ] 같은 키 다른 본문 → 409 (`IDEMPOTENCY_KEY_REUSED`)
-- [ ] 동시 저장 요청에서 한 번만 차감
-- [ ] 내 차량 목록 조회
-- [ ] 다른 사용자 차량 선택 거부
-- [ ] 활성 차량 선택·변경
+### 자동 테스트 (`SaveApiTest` 19건)
+- [x] 정상 저장 (코인·자산·차량·파일·이력 전부 확인)
+- [x] 코인 원장 1줄, `balance_after` 일치
+- [x] 구매한 파일은 `expires_at IS NULL` (만료 정리 대상 제외)
+- [x] `Idempotency-Key` 누락 400
+- [x] 같은 키 재요청 → 동일 응답, 차감 1회
+- [x] 같은 키 다른 작업 → 409 `IDEMPOTENCY_KEY_REUSED`
+- [x] 다른 키로 같은 작업 → 409 `ALREADY_PURCHASED`
+- [x] **같은 키 4스레드 동시 요청 → 차감 1회**
+- [x] **다른 키 4스레드 동시 요청 → 성공 1회, 차감 1회**
+- [x] 코인 부족 422 (차감 없음)
+- [x] 검사 실패 결과 422
+- [x] 진행 중 작업 422
+- [x] 타인 작업 404
+- [x] 내 차 목록 / 남의 차 미노출 / 저장 키 미노출
+- [x] 활성 차량 선택·변경 (월드당 1대)
+- [x] 타인 차량 선택 404 / 없는 월드 404 / 비로그인 401
 
-### 스모크 테스트 / 문서화 / PR/CI/병합 / 완료 증거
-- [ ] 위 10개 시나리오 실제 호출
-- [ ] `SMOKE_TEST.md` 6단계 결과
-- [ ] 커밋·push·MR·CI·병합
+### 스모크 테스트
+- [x] 실제 서버 27개 시나리오 PASS (`SMOKE_TEST.md` §6)
+
+### 문서화 / PR/CI/병합 / 완료 증거
+- [x] `docs/api/mvp3-generation-api.md` 5절
+- [x] `SMOKE_TEST.md` 6단계 결과
+- [x] 빌드·테스트 성공 (151/151)
+- [x] 커밋·push·MR 생성
+- [ ] CI 결과 확인 / 병합 — `ERR-20261019-003`
+- 브랜치: `feat/mvp3-save-payment`
+- 오류: `ERR-20261019-013` (목록 조회가 트랜잭션 밖에서 지연 로딩) RESOLVED
 
 ---
 
