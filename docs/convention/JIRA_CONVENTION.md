@@ -16,8 +16,8 @@
 | --- | --- |
 | 로컬 Git 원격 | `origin`의 fetch/push 주소가 위 GitLab 주소로 설정되어 있음 |
 | 저장소 내용 | `frontend/`, `backend/`, `shared/`, `docs/`를 사용하는 3D 웹 게임 |
-| 실제 원격 브랜치 | 확인 시점에 `master`, `feat/resident-2head`. `develop`은 없음 |
-| Git 규칙의 목표 | `작업 브랜치 → develop → master` |
+| 개발 기준선 / MR 대상 | `main` |
+| Git 규칙의 목표 | `작업 브랜치 → main`. 별도 개발 통합 브랜치는 사용하지 않음 |
 | 현재 사용자 권한 | 오현민: Developer / 문종빈: Maintainer |
 | GitLab 연동 설정 | 현재 계정에 Settings 메뉴 없음. Integrations URL은 404 |
 | Jira 개발 정보·자동화 | 이 문서 작성만으로 활성화되지 않음. 실제 이벤트 검증 필요 |
@@ -27,8 +27,8 @@
 운영 이슈 [S15P31B206-19](https://ssafy.atlassian.net/browse/S15P31B206-19)가
 완료 상태여도 본문에는 미설정 사항이 남아 있으므로, 상태만으로 연결 성공을 판단하지 않는다.
 
-Maintainer는 최신 원격 `master`를 기준으로 `develop`을 준비하고 보호·병합 규칙을
-확인한 뒤 팀에 공지한다. 이 문서의 일반 작업 명령은 `develop` 준비 이후 사용한다.
+Maintainer는 `main`의 보호·병합 규칙을 확인한 뒤 팀에 공지한다.
+기능·수정·문서·긴급 수정은 모두 작업 브랜치에서 검증하고 `main`으로 MR을 만든다.
 기존 작업 브랜치나 열린 MR을 임의로 바꾸지 않는다.
 
 ## 2. Jira를 처음 쓰는 팀원의 작업 순서
@@ -98,12 +98,12 @@ fix/S15P31B206-번호-record-validation
 기능은 `feat/`, 수정은 `fix/`, 리팩터링은 `refactor/`, 문서는 `docs/`,
 긴급 수정은 `hotfix/`를 사용한다. Jira와 연결할 작업에는 전체 키를 포함한다.
 
-`develop` 준비 후, 별도 작업이 없는 깨끗한 작업 디렉터리에서 시작하는 예:
+별도 작업이 없는 깨끗한 작업 디렉터리에서 시작하는 예:
 
 ```bash
 git fetch origin --prune
-git switch develop
-git pull --ff-only origin develop
+git switch main
+git pull --ff-only origin main
 git switch -c docs/S15P31B206-7-git-convention
 ```
 
@@ -126,9 +126,8 @@ MR을 squash할 때는 최종 squash 커밋 제목에도 키를 보존한다.
 ### Merge Request
 
 - 제목: `[S15P31B206-7] docs: Git 협업 규칙 정리`
-- 일반 대상: `develop`
-- 릴리스: `develop → master`
-- 긴급 수정: `hotfix/* → master`, 이후 `develop`에도 동일 변경 반영
+- 일반·긴급 수정 대상: `main`
+- 선행 MR이 있으면 Jira·MR 본문에 의존 관계와 병합 순서를 기재하고, 병합 후 최신 `main` 반영
 - 리뷰어: 작성자 외 팀원. 공통 계약 변경은 관련 영역 담당자 포함
 
 복사해서 사용하는 MR 본문:
@@ -253,13 +252,14 @@ Codex 정기 점검과 Jira 규칙이 같은 필드를 동시에 수정하거나
 
 ## 7. MR 작성 화면에서 규칙 자동 표시
 
-기본 MR 템플릿은 [Default.md](../../.gitlab/merge_request_templates/Default.md)에서 관리한다.
-Jira·Git 규칙 링크, 이슈 키, 변경 이유, 영향 범위, 검증 결과와 리뷰 체크리스트를
-MR 설명에 기본으로 제공한다. 설명 자동 채움이며 규칙을 강제로 검사하는 기능은 아니다.
+현재 저장소에는 자동 템플릿을 설치하지 않았다.
+[MR_CONVENTION.md](./MR_CONVENTION.md)의 본문을 복사해 사용한다.
+아래는 추후 `.gitlab/merge_request_templates/Default.md`를 설치할 경우의 적용 순서다.
+설명 자동 채움이며 규칙을 강제로 검사하는 기능은 아니다.
 
 ### 최초 적용
 
-1. 템플릿과 두 규칙 문서를 저장소의 기본 브랜치(현재 `master`)에 함께 반영한다.
+1. 템플릿과 규칙 문서를 저장소의 기본 브랜치 `main`에 함께 반영한다.
 2. GitLab에서 새 MR 작성 화면을 열어 기본 설명이 자동 입력되는지 확인한다.
 3. 두 규칙 링크가 열리고 제목·체크리스트가 올바른지 확인한다. 확인용 MR은 제출할 필요 없다.
 4. 자동 입력되지 않으면 `Choose a template`에서 `Default`를 선택한다.
