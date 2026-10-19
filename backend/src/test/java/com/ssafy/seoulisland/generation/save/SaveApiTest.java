@@ -339,6 +339,57 @@ class SaveApiTest {
     }
 
     @Test
+    @DisplayName("고른 차를 다시 물으면 GLB 주소와 성능값까지 준다")
+    void 활성_차량_조회() {
+        Player buyer = newBuyer(1000);
+        String assetId = (String) save(buyer, finishedJob(buyer, true), newKey()).body().get("assetId");
+        String worldId = worldId();
+        selectVehicle(buyer, worldId, assetId);
+
+        Res current = api().send("GET", "/api/v1/me/worlds/" + worldId + "/active-vehicle", null, buyer.session());
+
+        assertThat(current.status()).isEqualTo(200);
+        assertThat(current.body().get("vehicleAssetId")).isEqualTo(assetId);
+        // 모양만 와서는 탈 수 없다. 성능과 붙임새가 같이 와야 차를 세울 수 있다.
+        assertThat((String) current.body().get("glbUrl")).isNotBlank();
+        Map<String, Object> template = current.child("vehicleTemplate");
+        assertThat(template.get("code")).isEqualTo("seoul-car");
+        assertThat((Map<String, Object>) template.get("physics")).containsKeys("maxSpeed", "steer");
+        assertThat((Map<String, Object>) template.get("attachment")).containsKeys("seat", "wheels", "wheelRadius");
+    }
+
+    @Test
+    @DisplayName("아직 차를 안 골랐으면 오류가 아니라 빈 응답이다")
+    void 안_고른_상태는_200() {
+        Player buyer = newBuyer(0);
+
+        Res current = api().send("GET", "/api/v1/me/worlds/" + worldId() + "/active-vehicle", null, buyer.session());
+
+        // 404 로 주면 게임이 "오류"로 받아들인다. 안 고른 것은 정상 상태다.
+        assertThat(current.status()).isEqualTo(200);
+        assertThat(current.body().get("vehicleAssetId")).isNull();
+        assertThat(current.body().get("glbUrl")).isNull();
+    }
+
+    @Test
+    @DisplayName("월드 목록으로 월드 id 를 알아낼 수 있다")
+    void 월드_목록() {
+        Player buyer = newBuyer(0);
+
+        Res worlds = api().send("GET", "/api/v1/worlds", null, buyer.session());
+
+        assertThat(worlds.status()).isEqualTo(200);
+        List<Object> items = worlds.list("items");
+        assertThat(items).isNotEmpty();
+        Map<String, Object> seoul = items.stream()
+                .map(item -> (Map<String, Object>) item)
+                .filter(item -> "seoul-island".equals(item.get("code")))
+                .findFirst().orElseThrow();
+        assertThat(seoul.get("id")).isEqualTo(worldId());
+        assertThat((String) seoul.get("name")).isNotBlank();
+    }
+
+    @Test
     @DisplayName("로그인하지 않으면 저장할 수 없다")
     void 비로그인_저장은_401() {
         Res saved = api().sendWithHeaders("POST",

@@ -28,6 +28,8 @@ import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { findWalkingRoute, routeProgress, reachedDestination } from './navigation.js';
 import { FruitQuest } from './quest.js';
 import { Car } from './car.js';
+import { equipMyVehicle } from './myVehicle.js';
+import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
@@ -254,6 +256,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'KeyI' && !e.repeat && !dialog) api.openBag();
       if (e.code === 'KeyQ' && !e.repeat && !dialog) api.openQuestLog();
       if (e.code === 'KeyV' && !e.repeat && !dialog) callCar();
+      if (e.code === 'KeyG' && !e.repeat && !dialog) openGarage();
       if (e.code === 'Escape') { if (dialog) closeDialog(); else if (ui.get().mapBig) toggleMap(); else if (taxi.riding) toast('선착장에서 E를 눌러 내린 다음 나갈 수 있어요'); else transition(() => { setMode('title'); titleShot('home'); }); }
     } else if (mode === 'mini') {
       if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
@@ -457,6 +460,22 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (car.call(player.position.x, player.position.z, yaw)) { sfx.open(); toast('내 차가 왔어요! 차 옆에서 E를 눌러 타요'); }
     else { sfx.miss(); toast('여기는 차를 세울 자리가 없어요. 넓은 길에서 불러 주세요'); }
   }
+  // 서버에 저장해 둔 내 차(그려서 만든 GLB)를 끼운다. 못 가져오면 기본 차로 탄다
+  let myWorldId = null;
+  async function equipMyCar(announce = false) {
+    const r = await equipMyVehicle(car);
+    if (r.world) myWorldId = r.world.id;
+    if (r.applied && announce) toast('내 차로 바꿨어요! V 로 불러 보세요');
+    return r;
+  }
+
+  function openGarage(tab = 'draw') {
+    if (mode !== 'world' && mode !== 'interior') return;
+    if (car.driving) { toast('차에서 내린 다음 만들 수 있어요'); return; }
+    keys.clear();
+    ui.set({ garage: { tab }, bag: null, questLog: null });
+  }
+
   function openCab() {
     if (cab || subway || tour || mode !== 'world') return;
     if (taxi.riding) { toast('수상택시에서 내린 다음 택시를 부를 수 있어요'); return; }
@@ -1113,6 +1132,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.unlock(); sfx.open();
       quest.start(questCoins);
       transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.online ? '' : ' (서버에 연결하지 못해서 이 브라우저에만 저장해요)'}`), 500); });
+      equipMyCar();
     },
     setMakeView(patch) { Object.assign(makeView, patch); },
     setLook(look) { makeLook = { ...look }; if (mode === 'make') rebuildPlayer(); },
@@ -1123,6 +1143,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       updateHomePlate();
       quest.start(questCoins);
       transition(() => { setMode('world'); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.online ? '' : ' (서버에 연결하지 못해서 이 브라우저에만 저장해요)'}`), 500); });
+      equipMyCar();
     },
     interact, choose,
     pickChoice(i) { if (dialog) { dialog.pick = i; pushDialog(); } },
@@ -1144,6 +1165,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     openQuestLog(tab = 'active') { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ questLog: { tab }, bag: null }); },
     closeQuestLog() { ui.set({ questLog: null }); },
     callCar: () => callCar(),
+    // 🚗 내 차 만들기 (MVP 3)
+    openGarage,
+    closeGarage() { ui.set({ garage: null }); canvas.focus({ preventScroll: true }); },
+    refreshMyCar: () => equipMyCar(),
+    async chooseMyCar(assetId) {
+      if (!myWorldId) { const w = await findWorld(); myWorldId = w?.id ?? null; }
+      if (!myWorldId) throw new Error('월드를 찾지 못했어요');
+      await chooseVehicle(myWorldId, assetId);
+      await equipMyCar(true);
+    },
+    coinsChanged(balance) { if (typeof balance === 'number') ui.set({ player: { ...(ui.get().player || {}), coins: balance } }); },
     // 퀘스트를 주는 주민 (섬에 세워 둔 자리): { x, z, giver, place }
     questGiver(code) { const it = world.interactables.find((i) => i.kind === 'quest' && i.questCode === code); return it ? { x: it.x, z: it.z, giver: it.giver, place: it.place } : null; },
     // 큰 지도를 열고 그 자리를 가운데에 핀으로 보여 줌

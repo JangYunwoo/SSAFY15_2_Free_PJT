@@ -1,15 +1,20 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// 개발 서버: /api 요청과 /ws(멀티플레이 WebSocket)는 Spring Boot(8080)로 넘김
+// 개발 서버: /api 요청과 /ws(멀티플레이 WebSocket)는 Spring Boot 로 넘김.
+// 8080 이 이미 다른 프로그램에 잡혀 있으면 BACKEND_PORT 로 바꿔 띄운다.
+//   BACKEND_PORT=18080 npm run dev
+const backendPort = process.env.BACKEND_PORT || '8080';
+const backendHost = process.env.BACKEND_HOST || 'localhost';
+
 export default defineConfig({
   plugins: [react()],
   base: './',
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://localhost:8080',
-      '/ws': { target: 'ws://localhost:8080', ws: true },
+      '/api': `http://${backendHost}:${backendPort}`,
+      '/ws': { target: `ws://${backendHost}:${backendPort}`, ws: true },
     },
     // 상점 목록(../shared/items.json)을 백엔드와 같이 씀
     fs: { allow: ['..'] },

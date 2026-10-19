@@ -42,8 +42,10 @@ import com.ssafy.seoulisland.generation.JobStatus;
 import com.ssafy.seoulisland.generation.UploadedFile;
 import com.ssafy.seoulisland.generation.ValidationStatus;
 import com.ssafy.seoulisland.generation.VehicleTemplate;
+import com.ssafy.seoulisland.generation.save.SaveDtos.ActiveVehicleDetail;
 import com.ssafy.seoulisland.generation.save.SaveDtos.AssetItem;
 import com.ssafy.seoulisland.generation.save.SaveDtos.SaveResponse;
+import com.ssafy.seoulisland.generation.save.SaveDtos.VehicleTemplateDetail;
 import com.ssafy.seoulisland.generation.save.SaveDtos.VehicleTemplateRef;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
@@ -54,6 +56,8 @@ import com.ssafy.seoulisland.vehicle.VehicleInstanceRepository;
 
 import com.ssafy.seoulisland.storage.ObjectStorage;
 
+import com.ssafy.seoulisland.vehicle.PlayerVehicleSelection;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -306,6 +310,46 @@ public class SaveService {
                 signed(files.get(AssetFileRole.GLB), storage, previewTtl),
                 signed(files.get(AssetFileRole.THUMBNAIL), storage, previewTtl),
                 asset.getCreatedAt());
+    }
+
+    /**
+     * 활성 차량 한 대를 게임이 쓸 수 있는 모양으로 편다.
+     *
+     * <p>{@link #listAssets} 와 같은 이유로 트랜잭션 안에서 조립한다
+     * (ERROR_LOG ERR-20261019-013).
+     *
+     * <p>차를 산 뒤 템플릿이 새 버전으로 올라가도 <b>살 때 박아 둔 버전을 그대로 쓴다</b>.
+     * {@code vehicle_instances.vehicle_template_id} 가 그 버전을 가리키기 때문이다.
+     * 어제 산 차가 오늘 갑자기 다르게 달리면 안 된다.
+     */
+    @Transactional(readOnly = true)
+    public ActiveVehicleDetail describeActiveVehicle(PlayerVehicleSelection selection,
+            ObjectStorage storage, Duration previewTtl) {
+        OwnedAsset asset = selection.getVehicleAsset();
+        Map<AssetFileRole, AssetFile> files = assetFiles.findByAssetId(asset.getId()).stream()
+                .collect(java.util.stream.Collectors.toMap(AssetFile::getFileRole, file -> file, (a, b) -> a));
+        VehicleTemplateDetail template = vehicleInstances.findByOwnedAssetId(asset.getId())
+                .map(instance -> {
+                    VehicleTemplate tpl = instance.getVehicleTemplate();
+                    return new VehicleTemplateDetail(tpl.getCode(), tpl.getVersion(),
+                            readJson(tpl.getPhysicsConfigJson()), readJson(tpl.getAttachmentConfigJson()));
+                })
+                .orElse(null);
+        return new ActiveVehicleDetail(
+                selection.getWorld().getId(),
+                asset.getId(),
+                template,
+                signed(files.get(AssetFileRole.GLB), storage, previewTtl),
+                signed(files.get(AssetFileRole.THUMBNAIL), storage, previewTtl),
+                selection.getUpdatedAt());
+    }
+
+    /** 템플릿 설정은 저장된 JSON 을 그대로 통과시킨다. 서버가 모양을 정의하지 않는다. */
+    private JsonNode readJson(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return json.createObjectNode();
+        }
+        return json.readTree(raw);
     }
 
     private String signed(AssetFile file, ObjectStorage storage, Duration previewTtl) {

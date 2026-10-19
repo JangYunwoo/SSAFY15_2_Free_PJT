@@ -499,3 +499,63 @@ worker 가 죽거나 네트워크가 끊기면 작업이 "실행 중"인 채로 
 - 현재 소유자 · `VEHICLE` 유형 · `ACTIVE` 상태를 모두 확인한다 (docs/mvp.md:480).
 - **월드마다 한 대**다 (`uq_player_vehicle_selection`). 다시 지정하면 바꿔 끼운다.
 - 남의 차나 없는 월드는 `404`. 자동차가 아니면 `400`, 쓸 수 없는 상태면 `422`.
+
+### 5.4 `GET /api/v1/me/worlds/{worldId}/active-vehicle`
+
+게임이 월드에 들어갈 때 한 번 부른다. **모양(GLB)과 성능(템플릿)을 함께** 준다.
+
+```json
+{ "worldId": "...", "vehicleAssetId": "...",
+  "vehicleTemplate": {
+    "code": "seoul-car", "version": 1,
+    "physics":    { "maxSpeed": 11, "boostSpeed": 16, "accel": 1.2, "brake": 20,
+                    "reverse": 4, "steer": 1.9, "offroad": 0.5, "coast": 0.6 },
+    "attachment": { "seat": [0, 0.32, -0.2],
+                    "wheels": [[-0.72, 0.85], [0.72, 0.85], [-0.72, -0.85], [0.72, -0.85]],
+                    "wheelRadius": 0.28,
+                    "collisionSize": { "widthM": 1.5, "lengthM": 2.6 } } },
+  "glbUrl": "짧게 사는 signed URL", "thumbnailUrl": "...", "updatedAt": "..." }
+```
+
+- **둘을 나눠 주지 않는 이유**: 모양만 먼저 받으면 기본 성능으로 달리는 어정쩡한 순간이 생긴다.
+- 아직 차를 안 골랐으면 **`200` + 전부 `null`** 이다. `404` 가 아닌 이유는 "안 골랐다"가
+  오류가 아니라 정상 상태이기 때문이다. 게임은 이때 기본 차로 탄다.
+- `physics` · `attachment` 는 `vehicle_templates` 의 JSON 을 **그대로** 통과시킨다.
+  서버가 구조를 정의하지 않는다 — 이 값은 게임 클라이언트와 콘텐츠 팀 사이의 약속이고,
+  서버가 중간에서 모양을 고치면 템플릿을 늘릴 때마다 서버도 같이 고쳐야 한다.
+- 차를 산 뒤 템플릿이 새 버전으로 올라가도 **살 때 박아 둔 버전**을 그대로 쓴다
+  (`vehicle_instances.vehicle_template_id`). 어제 산 차가 오늘 다르게 달리면 안 된다.
+- 없는 월드는 `404`.
+
+### 5.5 `GET /api/v1/worlds`
+
+```json
+{ "items": [ { "id": "...", "code": "seoul-island", "name": "서울섬" } ] }
+```
+
+5.3 · 5.4 가 `worldId`(서버가 만든 UUID)를 요구하는데 클라이언트가 그것을 알 길이 없어서
+넣었다. 코드를 하드코딩하게 두면 월드가 하나일 때는 돌아가지만 두 번째 월드가 생기는
+순간 클라이언트를 고쳐야 한다. `ACTIVE` 인 월드만 내보낸다.
+
+---
+
+## 6. 프론트엔드 연동 (그려서 타기)
+
+`frontend/` 가 위 API 를 쓰는 순서다. 화면은 `G` 키 또는 HUD 의 **🎨 차 만들기** 로 연다.
+
+| 단계 | 호출 | 파일 |
+|---|---|---|
+| 1. 그리기 | — (캔버스 → PNG `Blob`) | `components/DrawCanvas.jsx` |
+| 2. 올리기 | `POST /uploads/presign` → 스토리지 `PUT` → `POST /uploads/{id}/finalize` | `api/generationApi.js` |
+| 3. 생성 | `POST /generation-jobs` | `api/generationApi.js` |
+| 4. 진행률 | `GET /generation-jobs/{id}` 2초 간격 | `watchJob()` |
+| 5. 미리보기 | `artifact.previewUrl` → `GLTFLoader` | `components/VehiclePreview.jsx` |
+| 6. 저장 | `POST /generation-jobs/{id}/save` (+`Idempotency-Key`) | `api/generationApi.js` |
+| 7. 고르기 | `GET /me/assets` · `PUT .../active-vehicle` | `api/vehicleApi.js` |
+| 8. 섬에서 타기 | `GET .../active-vehicle` → `car.setTemplate()` · `car.setBody()` | `game/myVehicle.js` |
+
+- **그림 바이트는 백엔드를 거치지 않는다.** presign 으로 받은 주소로 브라우저가 스토리지에
+  직접 올린다. 큰 그림을 올려도 서버 메모리가 늘지 않는다.
+- 4번 폴링 간격이 2초인 이유: 생성은 분 단위라 더 자주 물어도 알 수 있는 게 없다.
+- 8번이 실패하면(로그인 안 함·네트워크·GLB 깨짐) **조용히 기본 차로 탄다.** 차를 못
+  불러온다고 게임이 멈추면 안 된다.
