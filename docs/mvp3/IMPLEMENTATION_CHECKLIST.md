@@ -220,46 +220,75 @@ cd backend && gradlew.bat test --console=plain
 ## 2단계: 이미지 업로드
 
 ### 시작 전 점검
-- [ ] `git status` / 브랜치 / remote / 최신 커밋 확인
-- [ ] 기존 변경사항·미추적 파일 보존 확인
-- [ ] `git fetch` 후 `develop` 최신화
-- [ ] 1단계 산출물(스토리지 추상화, `uploaded_files`) 확인
-- [ ] 기존 테스트 실행 및 상태 기록
-- [ ] 예상 오류·선행 조건 기록
+- [x] `git status` / 브랜치 / remote / 최신 커밋 확인
+- [x] 기존 변경사항·미추적 파일 보존 확인 (`HARNESS_ENGINEERING_RULES.md` untracked 유지)
+- [x] `git fetch` 후 1단계 브랜치 위에서 `feat/mvp3-uploads` 분기
+      (1단계 MR 미병합 — `ERR-20261019-003`. 병합 후 `develop` 재분기 대신 스택 유지)
+- [x] 1단계 산출물(`ObjectStorage`, `uploaded_files`) 확인
+- [x] 기존 테스트 실행 및 상태 기록 (39/39 통과)
+
+#### 이 단계에서 예상되는 오류
+| 위험 | 대응 |
+|---|---|
+| 이미지 디코딩 시 압축폭탄으로 메모리 고갈 | 디코딩하지 않고 매직바이트·머리글만 읽는다 |
+| 테스트용 S3 가 서명을 검증하지 않아 위조 경로를 못 만듦 | 오히려 그 점을 이용해 finalize 재검증을 직접 시험한다 |
+| 거부 사실이 저장되지 않아 같은 파일 재시도 가능 | REJECTED 를 커밋한 뒤 오류를 던진다 |
 
 ### 구현 항목
-- [ ] `POST /api/v1/uploads/presign`
-- [ ] `POST /api/v1/uploads/{fileId}/finalize`
-- [ ] PNG·JPEG·WebP만 허용
-- [ ] 장당 최대 12MB
-- [ ] 최대 1,600만 픽셀
-- [ ] 사용자별 storage key 발급 (입력 경로·결과 경로 분리)
-- [ ] 업로드 목적(`purpose`)·소유자 기록
-- [ ] finalize 시 실제 object의 크기·MIME·checksum·해상도 확인
-- [ ] `CLEAN` / `REJECTED` 상태 저장
-- [ ] `expires_at` 기록 (7일)
-- [ ] 다른 사용자 파일 접근 차단 (404)
+- [x] `POST /api/v1/uploads/presign`
+- [x] `POST /api/v1/uploads/{fileId}/finalize`
+- [x] PNG·JPEG·WebP만 허용 (선언값·실제 바이트 모두)
+- [x] 장당 최대 12MB
+- [x] 최대 1,600만 픽셀
+- [x] 사용자별 storage key 발급 (입력 `uploads/source/{playerId}/...`, 결과 경로와 분리)
+- [x] 업로드 목적(`purpose=GENERATION_SOURCE`)·소유자 기록
+- [x] finalize 시 실제 object의 크기·MIME·checksum·해상도 확인
+- [x] `CLEAN` / `REJECTED` 상태 저장
+- [x] `expires_at` 기록 (7일)
+- [x] 다른 사용자 파일 접근 차단 (404)
+- [x] 응답에 `storageKey` 미노출
 
 ### 자동 테스트
-- [ ] presign 성공
-- [ ] finalize 성공 → `CLEAN`
-- [ ] 잘못된 MIME 거부
-- [ ] 크기 불일치 거부
-- [ ] checksum 불일치 거부
-- [ ] 1,600만 픽셀 초과 거부
-- [ ] 다른 사용자 finalize 거부
-- [ ] 중복 finalize 안전 처리
+- [x] presign 성공 / finalize 성공 → `CLEAN` + 실측 가로·세로
+- [x] 잘못된 MIME 거부 (presign 단계)
+- [x] 크기 상한 초과 거부 (presign 단계)
+- [x] checksum 형식 오류 거부
+- [x] 크기 불일치 거부 → `REJECTED` 저장 확인
+- [x] checksum 불일치 거부 → `REJECTED` 저장 확인
+- [x] 선언 형식과 실제 형식 불일치 거부
+- [x] 이미지가 아닌 내용 거부
+- [x] 1,600만 픽셀 초과 거부 (디코딩 없이)
+- [x] 다른 사용자 finalize 거부 (404, 상태 불변)
+- [x] 중복 finalize 안전 처리 (같은 응답)
+- [x] 거부된 파일 재finalize 차단 (409)
+- [x] 업로드 전 finalize 차단 (422)
+- [x] 비로그인 presign 차단 (401)
+- [x] 이미지 머리글 판별 단위 테스트 9건 (PNG·JPEG·WebP 3종·비이미지·깨진 파일)
 
 ### 스모크 테스트
-- [ ] presign 발급
-- [ ] 테스트 이미지 업로드
-- [ ] finalize 성공
-- [ ] 음수 경로 8종 확인
+- [x] presign 발급 (`storageKey` 미노출 확인)
+- [x] 실제 PNG 를 Object Storage 로 직접 업로드
+- [x] finalize 성공 → `CLEAN`, 160x90 실측
+- [x] 음수 경로 10종 확인
+- [x] DB 확인: 보존 7일, 거부 사유 3종 저장, 키가 소유자별로 분리
 
-### 문서화 / PR/CI/병합 / 완료 증거
-- [ ] `docs/api/mvp3-generation-api.md` 업로드 절
-- [ ] `SMOKE_TEST.md` 2단계 결과
-- [ ] 커밋·push·MR·CI·병합
+### 문서화
+- [x] `docs/api/mvp3-generation-api.md` (공통 규칙 + 업로드 절)
+- [x] `SMOKE_TEST.md` 2단계 결과
+
+### PR/CI/병합
+- [x] 2단계 체크리스트 전부 `[x]`
+- [x] 빌드·테스트 성공 (62/62)
+- [x] OPEN 상태 P0/P1 없음
+- [x] 비밀정보 미포함 확인
+- [x] 커밋·push·MR 생성
+- [ ] CI 결과 확인 — **Runner 환경 확인 필요** (`ERR-20261019-003`)
+- [ ] 병합 — **권한 없음, 사용자 조치 필요** (`ERR-20261019-003`)
+
+### 완료 증거
+- 브랜치: `feat/mvp3-uploads` (1단계 `feat/mvp3-db-storage-foundation` 위에 스택)
+- 테스트: `gradlew.bat clean test` → `BUILD SUCCESSFUL`, 62 tests / 0 failures / 0 errors
+- 스모크: `docs/mvp3/SMOKE_TEST.md` §2 (18/18 PASS)
 
 ---
 
