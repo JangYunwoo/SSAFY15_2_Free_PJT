@@ -619,4 +619,4 @@ cd backend && gradlew.bat test --console=plain
 - [x] `SMOKE_TEST.md` 7단계 결과
 - [x] `ERROR_LOG.md` ERR-014 ~ ERR-018 기록
 - [x] 커밋·push·MR 생성
-- [ ] CI 통과 확인·병합 — **권한 없음** (ERR-20261019-003). MR !40~!47 전부 열린 상태
+- [ ] CI 통과 확인·병합 — **권한 없음** (ERR-20261019-003). MR !48 생성 완료, !40·!41·!42·!44·!45·!46·!48 전부 열린 상태

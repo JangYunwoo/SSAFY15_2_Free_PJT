@@ -644,7 +644,7 @@ cd backend && gradlew.bat clean test     -> BUILD SUCCESSFUL, 151 tests / 0 fail
 ## 7단계: 장애 대응·보안·전체 통합
 
 상태: **구현·검증 완료 / 병합 대기**
-브랜치: `feat/mvp3-operations`
+브랜치: `feat/mvp3-operations` — MR !48
 
 ### 7-1. 자동 테스트
 
