@@ -60,7 +60,7 @@ Beta v1 완료선은 다음 한 줄이다.
 | 1/12 | 보류 | 실제 Hunyuan E2E 검증 | 실제 그림이 GLB가 되고 저장·주행 성공. 고정 10개 첫 시도 성공률 80% 이상 |
 | 2/12 | 구현 완료 (fake 검증) | 핵심 루프 UX — 작업 복구 | 생성 중 창을 닫아도 계속 처리. 재로그인 후 동일 작업·결과 복원 |
 | 3/12 | 일부 구현 | 생성 품질 안정화 | 입력·출력 검증, 좌표 검사, 재시도 정책, 구조화 로그는 구현(아래 3/12 절). 실제 Hunyuan 품질(색 번짐·방향·폭, 성공률 80%)은 1/12 뒤에 측정 |
-| 4/12 | Beta v1 | 베타 계측 | 가입→그림→생성→저장→주행→관찰 단계별 성공·시간·오류 확인 |
+| 4/12 | 구현 완료 (fake 검증) | 베타 계측 | 가입→그림→생성→저장→주행→관찰 단계별 성공·시간·오류 확인 |
 | 5/12 | Beta v1 | 생성 경제 서버 권위화 | 저장 성공 때만 1회 차감. 동시 요청·실패에도 원장 불일치 0건 |
 | 6/12 | Beta v2 | 실제 자산 거래 연결 | 생성 차량을 작품으로 승격하고 검수·판매·구매·적용 |
 | 7/12 | 구현 완료 (자동 검증) · 수동 다중 계정 미검증 | 타 계정 차량 관찰 | 두 계정에서 같은 차량 외형·제작자 표시, 재접속 복원. 외형·위치·재접속은 구현(아래 7/12 절). 차 위 제작자 표시는 아직 없음 |
@@ -393,6 +393,39 @@ WAITING ⇄ READY → PLAYING → FINISHED
 - 실제 키보드 이동으로 전 구간을 걸어 본 플레이(점검은 순간이동 `__game.warp` 로 도착시킴). 강남 나들이(HANGANG_2)는 자동 테스트만.
 - 낮에 팔각정에 가서 안내 메시지를 받는 화면 흐름 (서버 거절은 자동 테스트로 확인).
 - 모바일 화면, 여러 명 동시 진행, 실제 베타 사용자의 완주율·소요 시간.
+
+## 4/12 베타 계측
+
+목표: AI 차량 생성 → 저장 → 월드 운전 과정의 성공률, 실패 원인, 이탈 지점을 잰다.
+
+상태: **구현 완료 (2026-10-20, fake provider·테스트 환경 기준)**. 문서: [`docs/analytics/BETA_ANALYTICS.md`](analytics/BETA_ANALYTICS.md)
+
+구현 내용:
+
+- DB `V17__analytics_events.sql` (`analytics_events`). 이벤트 7종: `generation_started|succeeded|failed`, `vehicle_save_started|saved|save_failed`, `vehicle_drive_started`.
+- 공통값: `event_id`, `occurred_at`, 익명 사용자 `actor_hash`(HMAC), `job_id`, `stage`, `duration_ms`(서버 측정), `failure_code`.
+- 생성·저장의 성공·실패는 **백엔드가 기록**한다(작업 접수·재생성·취소·worker 완료/실패·lease 회수·저장 요청). 트랜잭션 안의 기록은 커밋 뒤에만 쓴다.
+- 프론트는 `vehicle_drive_started` 하나만 보낸다(`frontend/src/api/analyticsApi.js`, 내 AI 차 탑승 시). 조작 가능 데이터로 보고 이름 허용 목록, 세션 사용자, 소유 자산에서 서버가 작업을 찾고, 차마다 첫 운전만 남긴다.
+- 중복 방지: 서버가 정한 `dedup_key` 유일 제약 + `client_event_id` 유일 제약, `ON CONFLICT DO NOTHING`.
+- 개인정보 없음: 원본 이미지·파일 키·URL·이메일/로그인 id·닉네임·토큰·멱등 키 원문·오류 문장 미저장. 오류는 `[A-Z0-9_]` 코드만(DB CHECK).
+- 기록 실패는 기능을 막지 않는다(별도 트랜잭션, 예외 삼킴, `analytics.events.dropped` 메트릭). `ANALYTICS_ENABLED=false` 로 기록만 끌 수 있다.
+- 운영 조회: `GET /api/v1/admin/analytics/funnel?from&to` (ADMIN, 요청마다 DB 역할 확인) → 퍼널 전환율, 단계별 성공·실패율과 p50/p95 처리 시간, 단계·오류 코드별 실패 집계. psql 쿼리는 문서에 있다.
+
+검증 (2026-10-20):
+
+| 대상 | 결과 |
+|---|---|
+| 백엔드 `test` | 261 tests, 실패 0 (`AnalyticsUnitTest` 13, `AnalyticsApiTest` 8, `AnalyticsFailureIsolationTest` 1 추가) |
+| 백엔드 `postgresTest` | 35 tests, 실패 0 |
+| 프론트 `npm test` | 143 tests, 143 pass |
+| 프론트 `npm run build` | 성공 (기존 1.5 MB 초과 경고 유지) |
+
+남은 항목:
+
+- 운영 환경에 `ANALYTICS_ACTOR_SECRET` 설정 (비우면 재기동마다 익명 식별자가 바뀜).
+- 관리자 지정은 아직 `accounts.role` 직접 변경.
+- 분석 이벤트 보존 기간·정리 정책 미정 (현재 무기한).
+- 실제 브라우저 탑승 → 이벤트 기록 수동 스모크, 실제 Hunyuan 기준 처리 시간 분포 확인은 1/12 와 함께.
 
 ## 관련 문서
 

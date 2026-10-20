@@ -16,6 +16,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.analytics.AnalyticsRecorder;
+import com.ssafy.seoulisland.analytics.FailureCodes;
 import com.ssafy.seoulisland.config.GenerationProperties;
 import com.ssafy.seoulisland.generation.AssetStyleProfile;
 import com.ssafy.seoulisland.generation.GenerationArtifact;
@@ -90,13 +92,15 @@ public class GenerationJobService {
     private final ObjectMapper json;
     private final GenerationProperties generation;
     private final StorageProperties storageProperties;
+    private final AnalyticsRecorder analytics;
 
     public GenerationJobService(GenerationJobRepository jobs, GenerationJobInputRepository jobInputs,
             UploadedFileRepository files, VehicleTemplateRepository templates,
             AssetStyleProfileRepository styles, GamePlayerRepository players,
             OutboxEventRepository outbox, GenerationArtifactRepository artifacts,
             GeneratedAssetRepository savedAssets, ObjectStorage storage, ObjectMapper json,
-            GenerationProperties generation, StorageProperties storageProperties) {
+            GenerationProperties generation, StorageProperties storageProperties,
+            AnalyticsRecorder analytics) {
         this.jobs = jobs;
         this.jobInputs = jobInputs;
         this.files = files;
@@ -110,6 +114,7 @@ public class GenerationJobService {
         this.json = json;
         this.generation = generation;
         this.storageProperties = storageProperties;
+        this.analytics = analytics;
     }
 
     // --- 생성 --------------------------------------------------------------
@@ -274,6 +279,8 @@ public class GenerationJobService {
         Instant now = Instant.now();
         if (job.getStatus() == JobStatus.QUEUED) {
             job.cancel(now);
+            // 사용자가 기다리다 그만둔 것도 이탈이다. 실행 중 취소는 worker 보고 때 남는다.
+            analytics.generationFailed(job, FailureCodes.CANCELLED);
         } else {
             job.requestCancel(now);
         }
