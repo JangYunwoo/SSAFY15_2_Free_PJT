@@ -34,9 +34,9 @@ test('late old-session CSRF and 401 responses cannot affect the next account', a
   await assert.rejects(read); assert.equal(expired, 0); off();
 });
 
-test('pending write key survives reload and is isolated per member and action', () => {
-  const storage = new Map();
-  globalThis.localStorage = { getItem: (k) => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.delete(k) };
+test('pending write key is reused for the same member and action, isolated otherwise, without browser storage', () => {
+  const forbidden = () => { throw new Error('localStorage must not be used'); };
+  globalThis.localStorage = { getItem: forbidden, setItem: forbidden, removeItem: forbidden };
   const a = new PendingActions('A'), key = a.key('claim:run');
   assert.equal(new PendingActions('A').key('claim:run'), key);
   assert.notEqual(new PendingActions('B').key('claim:run'), key);

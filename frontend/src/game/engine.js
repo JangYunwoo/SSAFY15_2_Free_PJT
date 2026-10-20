@@ -36,6 +36,7 @@ import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
+const GUEST_NOTE = ' (손님 기록은 저장되지 않아요. 로그인하면 서버에 저장돼요)';
 const cabFare = (d) => Math.max(CAB_MIN_FARE, Math.ceil(d / WALK_SPEED));
 
 export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
@@ -566,7 +567,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (last && Math.abs(last.x - p.x) < 0.05 && Math.abs(last.z - p.z) < 0.05) return;
     save.savePosition(p.x, p.z, yaw);
   }
-  addEventListener('pagehide', () => rememberPos(0, true));
+  addEventListener('pagehide', () => { rememberPos(0, true); save.flush(true); }); // 아직 못 보낸 저장도 서버로
   // 이어하기: 마지막 위치에서 시작. 저장된 자리가 섬 밖·물·건물 안이면 광화문광장
   function placeAtLastPos() {
     const p = save.lastPosition(), ok = !!p && world.canWalk(p.x, p.z, 0.4);
@@ -1126,9 +1127,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     look: () => ({ ...makeLook }),
     name: () => S.name,
     // 시작 화면 · 주민 만들기
-    adoptAccount(me) {
+    async adoptAccount(me) {
       quest.stop(); net.close(); others.clear(); invalidateSession();
-      save.adoptMember(me); makeLook = { ...S.look };
+      await save.adoptMember(me); makeLook = { ...S.look };
       ui.set({ authExpired: false, quest: null, bag: null, questLog: null, result: null, ranking: null });
     },
     endSession() {
@@ -1151,7 +1152,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (save.member && !save.authenticated) { ui.set({ authExpired: true }); return; }
       sfx.unlock(); sfx.open();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
-      transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.online ? '' : ' (서버에 연결하지 못해서 이 브라우저에만 저장해요)'}`), 500); });
+      transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); });
       equipMyCar();
     },
     setMakeView(patch) { Object.assign(makeView, patch); },
@@ -1162,7 +1163,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       await save.login(name, look);
       updateHomePlate();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
-      transition(() => { setMode('world'); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.online ? '' : ' (서버에 연결하지 못해서 이 브라우저에만 저장해요)'}`), 500); });
+      transition(() => { setMode('world'); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); });
       equipMyCar();
     },
     interact, choose,

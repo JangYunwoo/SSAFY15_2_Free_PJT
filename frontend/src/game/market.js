@@ -1,9 +1,9 @@
 // ============================================================
 //  창작물 판매 (주민이 그린 옷·가구를 상점에 올려 팔기)
 //
-//  ⚠ 지금은 서버 API 가 없어서 이 브라우저(localStorage)에만 저장하는 임시 저장소예요.
-//    같은 브라우저 안에서는 ?slot=1 · ?slot=2 처럼 다른 주민끼리 서로 올리고 살 수 있어요.
-//    서버가 생기면 아래 market 객체의 함수들을 API 호출로 바꾸면 돼요 (화면은 그대로).
+//  ⚠ 아직 프론트가 서버 거래소 API(backend/docs/CREATION_MARKET.md)에 연결되기 전이라 이번 판 메모리에만 있어요.
+//    브라우저 저장소에는 두지 않아서 새로고침하면 처음 작품만 남아요.
+//    서버에 붙일 때는 아래 market 객체의 함수들을 API 호출로 바꾸면 돼요 (화면은 그대로).
 //
 //  흐름: 그리기 → 3D로 바꾸기(변환 담당 · requestConversion) → 이름·가격 정하고 올리기 (올리는 돈 없음)
 //        → 검수(검수 담당 · requestReview) 통과 → 판매 중 → 다른 주민이 사면 상점 수수료를 떼고 나머지가 만든 주민 몫
@@ -14,26 +14,13 @@
 import { ui } from './ui.js';
 import { shopFee, creatorGets } from '../data/market.js';
 
-const KEY = 'seoul-island-market-v1';
 export const ART_SIZE = 256;
 
 let data; // 맨 아래에서 불러옴 (처음 작품 그림 함수가 먼저 정의돼야 해서)
-function load() {
-  let d = null;
-  try { d = JSON.parse(localStorage.getItem(KEY)); } catch { /* 무시 */ }
-  if (!d || !Array.isArray(d.listings)) d = { listings: [], sales: [], owned: {} };
-  // 처음 작품이 빠져 있으면 채움 (자동차처럼 나중에 생긴 종류도)
-  for (const s of seedListings()) if (!d.listings.some((l) => l.id === s.id)) d.listings.push(s);
-  return d;
-}
-function persist() {
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* 저장 공간이 꽉 차면 이번 판만 */ }
-  bump();
-}
+const load = () => ({ listings: seedListings(), sales: [], owned: {} });
 let rev = 0;
 const bump = () => ui.set({ marketRev: ++rev });
-// 다른 탭(다른 주민)이 사고팔면 바로 반영
-addEventListener('storage', (e) => { if (e.key === KEY) { data = load(); bump(); } });
+const persist = bump; // 메모리에만 두니 화면만 다시 그림
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -194,5 +181,3 @@ function seedListings() {
 }
 
 data = load();
-// 창을 닫았다 열면 검수 중이던 작품을 다시 검수 요청
-for (const l of data.listings) if (l.review === 'pending') startReview(l);

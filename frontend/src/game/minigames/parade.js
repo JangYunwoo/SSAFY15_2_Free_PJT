@@ -8,6 +8,7 @@ import { miniHud, countdown } from '../ui.js';
 import { MiniGame } from './base.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
 import { PoseInput } from '../pose.js';
+import { prefs } from '../prefs.js';
 
 const $ = (id) => document.getElementById(id);
 // 동작 4가지 (방향키/WASD)
@@ -24,9 +25,9 @@ let BEAT = 60 / BPM; // 판 시작할 때 모드에 맞춰 정함
 const WINDOW = 0.24, PERFECT = 0.1; // 박자 판정 (초)
 // 카메라: 인식이 조금 늦게 들어오므로 그만큼 당겨서 판정하고, 범위도 반 박자로 넉넉히 (박자만 맞으면 OK)
 const CAM_LAG = 0.12, CAM_WINDOW = 0.45, CAM_PERFECT = 0.2;
-const CAM_PREF = 'dotseoul.paradeCam';
-const loadPref = () => { try { return localStorage.getItem(CAM_PREF) === '1'; } catch { return false; } };
-const savePref = (on) => { try { localStorage.setItem(CAM_PREF, on ? '1' : '0'); } catch { /* 저장 못 해도 이번 판은 그대로 */ } };
+const CAM_PREF = 'cam.paradeCam';
+const loadPref = () => prefs.get(CAM_PREF) === true;
+const savePref = (on) => prefs.set(CAM_PREF, on);
 const cam = new PoseInput();
 // 퍼레이드 참가자 망토 색 (여러 나라 국기 색에서 따온 줄무늬)
 const CAPES = [['#0055a4', '#ffffff', '#ef4135'], ['#009c3b', '#ffdf00', '#002776'], ['#000000', '#dd0000', '#ffce00'], ['#ff9933', '#ffffff', '#138808'],
