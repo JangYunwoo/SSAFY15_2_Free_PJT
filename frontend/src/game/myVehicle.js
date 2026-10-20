@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DEFAULT_TEMPLATE } from './car.js';
+import { toonMat } from './toon.js';
 import { findWorld, activeVehicle } from '../api/vehicleApi.js';
 
 // ============================================================
@@ -44,10 +45,37 @@ export function loadGlb(url) {
   });
 }
 
-// 그림자가 지도록. GLTF 는 기본적으로 그림자를 안 던짐
-function castShadows(obj) {
-  obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+// 섬 그림체로 바꾸기: GLB 기본 재질(MeshStandard)은 휘는 지평선 셰이더를 안 타서
+// 멀리 줌아웃하면 땅·바퀴는 내려가는데 차체만 떠 보인다. 금속 재질이면 빛 반대쪽이 새까맣게 나옴
+function toonify(obj) {
+  obj.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = false;
+    // 생성 GLB 엔 법선이 없을 때가 있다. 로더는 그때 flatShading 으로 버티지만 toonMat 은 그걸 빼서
+    // 법선 없이 빛 계산 → 차 전체가 새까맣게 나옴. 법선을 직접 만들어 줌
+    if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+    const conv = (m) => toonMat({
+      color: m.color ?? '#ffffff', map: m.map ?? null, vertexColors: !!o.geometry.attributes.color,
+      transparent: m.transparent, opacity: m.opacity, side: THREE.DoubleSide,
+    });
+    o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+  });
   return obj;
+}
+
+// 차 크기를 템플릿(충돌 크기)에 맞춤. 생성 GLB 는 실제 차처럼 4m 넘게 오는데 섬 차는 2.6m 라
+// 그대로 두면 캐릭터보다 훨씬 크고 충돌 상자와도 안 맞는다. 비율은 그대로 두고 한 배율로 줄임
+const MAX_HEIGHT = 1.5;
+export function fitBody(obj, tpl) {
+  const box = new THREE.Box3().setFromObject(obj), size = new THREE.Vector3(), center = new THREE.Vector3();
+  box.getSize(size); box.getCenter(center);
+  const k = Math.min(tpl.size.length / (size.z || 1), tpl.size.width / (size.x || 1), MAX_HEIGHT / (size.y || 1));
+  // GLB 자체의 위치는 건드리지 않고 한 겹 감싸서 원점 기준으로 줄인 뒤 바닥·가운데로 옮김
+  const inner = new THREE.Group(); inner.add(obj);
+  inner.scale.setScalar(k);
+  inner.position.set(-center.x * k, -box.min.y * k, -center.z * k);
+  const g = new THREE.Group(); g.add(inner);
+  return g;
 }
 
 /**
@@ -66,10 +94,13 @@ export async function equipMyVehicle(car) {
     if (!detail) return { applied: false, world, reason: 'not-chosen' };
 
     // 성능부터 끼운다. 바퀴 위치·충돌 크기가 바뀌므로 모양보다 먼저여야 한다
-    car.setTemplate(toTemplate(detail));
+    const tpl = toTemplate(detail);
+    car.setTemplate(tpl);
 
     if (!detail.glbUrl) return { applied: false, world, detail, reason: 'no-glb' };
-    car.setBody(castShadows(await loadGlb(detail.glbUrl)));
+    car.setBody(fitBody(toonify(await loadGlb(detail.glbUrl)), tpl));
+    // 그린 차에는 바퀴가 이미 그려져 있다. 기본 바퀴까지 달면 바퀴가 두 벌이 됨
+    for (const w of car.wheels) w.visible = false;
     return { applied: true, world, detail };
   } catch (e) {
     // 로그인 안 함(401)·네트워크·GLB 깨짐 전부 여기로. 기본 차로 계속 탄다
