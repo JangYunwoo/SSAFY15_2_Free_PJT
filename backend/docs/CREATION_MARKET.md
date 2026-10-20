@@ -1,7 +1,11 @@
 # MVP 4 창작 거래소 백엔드
 
-기준: 2026-10-20, main `88a4ec2`의 MVP 3 백엔드 위에 추가한 구현이다. 수정 범위는 `backend/`다.
+초기 Backend 기준: 2026-10-20, main `88a4ec2`의 MVP 3 위에 추가했다. 최초 MR의 수정 범위는 `backend/`다.
 main의 Flyway V1~V9를 유지하고 창작 거래소는 `V10__creation_market.sql`로 추가한다.
+
+S15P31B206-82에서 사용자 요청으로 프론트 연동 범위를 추가했다. 회원 로그인 후 창작 거래소에서 등록·검수·판매·구매·적용·정산을 확인한다. [프론트 실행·검토 순서](../../frontend/docs/MARKET_INTEGRATION.md)를 따른다. 최신 main의 회원 프로필 저장 V11도 보존한다.
+
+브라우저 거래소 요청은 `X-Player-ID`를 보내며 실제 세션 플레이어와 다르면 409 `SESSION_CHANGED`로 거절한다. 기존 직접 API 도구의 헤더 생략은 허용하며, 모든 권한은 실제 세션으로 판단한다. 본인 디자인 응답에는 `listings`, 보유 대상 응답에는 `appliedAt`을 추가했다. 거래소 V9→V10 보존 테스트는 target=10으로 고정해 이후 migration과 분리한다.
 
 ## 결정과 범위
 

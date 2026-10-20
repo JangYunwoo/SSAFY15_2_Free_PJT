@@ -9,9 +9,9 @@ export const onSessionExpired = (fn) => { expired = fn; return () => { if (expir
 // 로그인 경계를 넘은 응답은 새 계정의 세션 상태를 덮어쓸 수 없다.
 export function invalidateSession() { epoch++; csrf = null; csrfFlight = null; }
 export const sessionVersion = () => epoch;
-if (typeof addEventListener === 'function') addEventListener('storage', (event) => {
-  if (event.key === 'seoul-island-member-v1') expireSession();
-});
+// 최신 main은 회원 정보를 브라우저 저장소에 두지 않는다. 탭 알림과 서버의 X-Player-ID 대조를 함께 사용한다.
+const authChannel = typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('seoul-island-auth') : null;
+if (authChannel) authChannel.onmessage = () => expireSession();
 export function expireSession() { invalidateSession(); expired?.(); }
 export const newKey = () => crypto.randomUUID();
 const AUTH_PATHS = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/csrf', '/me'];
@@ -59,7 +59,7 @@ export async function call(method, path, body, key, timeout = 5000, options = {}
       if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
       const data = await request(method, path, body, key, timeout, token, options);
       if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
-      if (['/auth/login', '/auth/logout'].includes(path)) invalidateSession();
+      if (['/auth/login', '/auth/logout'].includes(path)) { invalidateSession(); authChannel?.postMessage('changed'); }
       return data;
     } catch (e) {
       if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
