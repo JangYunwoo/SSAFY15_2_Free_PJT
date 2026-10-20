@@ -5,6 +5,10 @@ import { rng } from './rng.js';
 
 export { NX, NZ, GU };
 export const HX = NX / 2, HZ = NZ / 2;
+// 맵 배율: 맵(칸·건물·나무)은 그대로 두고 섬 위의 사람·차·카메라를 1/MAP_SCALE 로 줄여서
+// 맵 전체가 MAP_SCALE 배 커진 것처럼 보이게 함 (걷는 속도도 같이 줄어 이동 시간이 늘어남)
+export const MAP_SCALE = 1.5;
+export const ACTOR = 1 / MAP_SCALE;
 export const T = { WATER: 0, GRASS: 1, SAND: 2, PATH: 3, SOIL: 4, PLAZA: 5, BRIDGE: 6, ROAD: 7 };
 export const WK = { NONE: 0, HAN: 1, STREAM: 2, OUT: 3 }; // 물 종류
 export const ZN = { NONE: 0, LANDMARK: 1, PARK: 2, FOREST: 3 }; // 용도 구역

@@ -37,6 +37,7 @@ import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
 import { saveJob } from '../api/generationApi.js';
 import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
+import { ACTOR } from './seoulMap.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
@@ -172,6 +173,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     avatar = new Avatar(mode === 'make' ? makeLook : S.look, { height: 1.7 });
     player = avatar.root;
     player.position.copy(pos); player.rotation.y = ry;
+    if (mode !== 'make') player.scale.setScalar(ACTOR); // 섬 위에선 맵이 커 보이게 작게
     (mode === 'make' ? stage.scene : world.scene).add(player);
     if (mode === 'make') makePop = 1;
     if (mode !== 'make') marketAppearance.render();
@@ -281,7 +283,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   const onKeyUp = (e) => { keys.delete(e.code); if (mode === 'mini') mini.keyUp(e.code); };
   const onBlur = () => keys.clear();
-  const onWheel = (e) => { if (mode === 'world' && e.target === canvas) cam.dist = THREE.MathUtils.clamp(cam.dist + e.deltaY * 0.01, 7, 28); };
+  const onWheel = (e) => { if (mode === 'world' && e.target === canvas) cam.dist = THREE.MathUtils.clamp(cam.dist + e.deltaY * 0.01 * ACTOR, 7 * ACTOR, 28); };
   const onPointerMoveWin = (e) => { if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
   const onPointerUpWin = (e) => { if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
   addEventListener('keydown', onKeyDown);
@@ -465,7 +467,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const q = norm(cab.query), p = player.position;
     cab.list = cab.all
       .filter((d) => !q || norm(d.name).includes(q) || d.cat.includes(q))
-      .map((d) => { const dist = Math.hypot(d.x - p.x, d.z - p.z); return { ...d, dist, fare: cabFare(dist), secs: Math.round(dist / WALK_SPEED), near: dist < 6, poor: cabFare(dist) > S.coins }; })
+      .map((d) => { const dist = Math.hypot(d.x - p.x, d.z - p.z); return { ...d, dist, fare: cabFare(dist), secs: Math.round(dist / (WALK_SPEED * ACTOR)), near: dist < 6, poor: cabFare(dist) > S.coins }; })
       .sort((a, b) => a.dist - b.dist);
     cab.sel = Math.min(cab.sel, Math.max(0, cab.list.length - 1));
     ui.set({ cab: { query: cab.query, list: cab.list, sel: cab.sel } });
@@ -587,14 +589,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   // ---------- 카메라 (원래 서울섬: 뒤 위에서 내려다봄) ----------
-  const cam = { yaw: 0, pitch: 0.55, dist: 14, target: new THREE.Vector3() };
+  const CAM_DIST = 14 * ACTOR;
+  const cam = { yaw: 0, pitch: 0.55, dist: CAM_DIST, target: new THREE.Vector3() };
   function placeCamera() {
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, cam.target.z + Math.cos(cam.yaw) * cp * cam.dist);
-    camera.lookAt(cam.target.x, cam.target.y + 0.4, cam.target.z);
+    camera.lookAt(cam.target.x, cam.target.y + 0.4 * ACTOR, cam.target.z);
   }
-  function snapCamera() { cam.target.set(player.position.x, player.position.y + 1, player.position.z); placeCamera(); }
-  function resetView() { cam.yaw = 0; cam.pitch = 0.55; cam.dist = 14; }
+  function snapCamera() { cam.target.set(player.position.x, player.position.y + ACTOR, player.position.z); placeCamera(); }
+  function resetView() { cam.yaw = 0; cam.pitch = 0.55; cam.dist = CAM_DIST; }
 
   // ---------- 마지막 위치 ----------
   // 섬 위를 걷는 동안 2초마다 기억 (열차·수상택시·투어·점프 중에는 안 함) · 창을 닫을 때도 한 번
@@ -666,7 +669,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.6, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff8fa3', transparent: true, opacity: 0.9, depthWrite: false }));
   marker.visible = false; marker.renderOrder = 2; world.scene.add(marker);
 
-  function jump() { if (airborne) return; airborne = true; vy = 8.2; sfx.jump(); }
+  function jump() { if (airborne) return; airborne = true; vy = 8.2 * ACTOR; sfx.jump(); }
 
   let zoneT = 0;
   function updateTrain(dt, t) {
@@ -683,11 +686,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       cam.pitch += (0.8 - cam.pitch) * (1 - Math.exp(-1.6 * dt));
       cam.dist += (16 - cam.dist) * (1 - Math.exp(-1.6 * dt));
     } else if (r.phase === 'alight') cam.pitch += (0.55 - cam.pitch) * (1 - Math.exp(-3 * dt));
-    if (r.done) { trainRide = null; ui.set({ ride: null }); cam.dist = 14; }
+    if (r.done) { trainRide = null; ui.set({ ride: null }); cam.dist = CAM_DIST; }
     motion = { moving: !!r.walking, run: false, air: false };
     avatar.animate(dt, t, { moving: r.walking, yaw });
     world.update(dt, t, player.position, camera);
-    cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + 1, player.position.z), 1 - Math.exp(-dt * 6));
+    cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
     placeCamera();
     ui.set({ prompt: null });
     updateZone(dt);
@@ -727,7 +730,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     const moving = mv.lengthSq() > 0;
     if (moving) {
-      mv.normalize().multiplyScalar(5 * dt);
+      mv.normalize().multiplyScalar(5 * ACTOR * dt);
       const p = player.position, ox = p.x, oz = p.z;
       if (world.canWalk(p.x + mv.x, p.z)) p.x += mv.x;
       if (world.canWalk(p.x, p.z + mv.z)) p.z += mv.z;
@@ -740,7 +743,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!taxi.riding && !car.driving) {
       const gy = world.groundY(player.position.x, player.position.z);
       if (airborne) {
-        vy -= 26 * dt; player.position.y += vy * dt;
+        vy -= 26 * ACTOR * dt; player.position.y += vy * dt;
         if (player.position.y <= gy) { player.position.y = gy; vy = 0; airborne = false; sfx.step(); }
       } else player.position.y = gy;
       player.visible = true;
@@ -749,7 +752,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     avatar.animate(dt, t, { moving, run: false, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil });
     world.update(dt, t, player.position, camera);
 
-    cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + 1, player.position.z), 1 - Math.exp(-dt * 6));
+    cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
     placeCamera();
 
     nearest = null;
@@ -799,7 +802,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     sfx.open(); keys.clear();
     ui.set({ touring: true, prompt: null });
     const home = world.interactables.find((i) => i.kind === 'tour');
-    tour = new Tour(camera, home, { pos: camera.position.clone(), look: new THREE.Vector3(cam.target.x, cam.target.y + 0.4, cam.target.z) });
+    tour = new Tour(camera, home, { pos: camera.position.clone(), look: new THREE.Vector3(cam.target.x, cam.target.y + 0.4 * ACTOR, cam.target.z) });
     U.uCurve.value = WORLD_CURVE * 0.35;
   }
   async function endTour() {
