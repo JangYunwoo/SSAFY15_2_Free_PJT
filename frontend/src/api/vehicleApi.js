@@ -20,10 +20,19 @@ export async function activeVehicle(worldId) {
   return res?.vehicleAssetId ? res : null;
 }
 
-// 내가 가진 차 목록 (고르기 화면에서 씀)
-export async function myVehicles() {
-  const res = await call('GET', '/me/assets?type=VEHICLE');
-  return res?.items ?? [];
+// 내가 가진 차 목록 (고르기 화면에서 씀). 서버가 커서로 끊어 주므로 다음 쪽이 있으면 이어 받는다.
+// 고르기 화면은 한 줄 목록이라 최대 maxPages 쪽(기본 50대 x 4)까지만 모은다.
+export async function myVehicles({ size = 50, maxPages = 4 } = {}) {
+  const items = [];
+  let cursor = null;
+  for (let page = 0; page < maxPages; page++) {
+    const q = `/me/assets?type=VEHICLE&size=${size}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+    const res = await call('GET', q);
+    items.push(...(res?.items ?? []));
+    cursor = res?.nextCursor;
+    if (!cursor) break;
+  }
+  return items;
 }
 
 // 이 월드에서 탈 차 바꾸기

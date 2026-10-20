@@ -16,7 +16,6 @@ import com.ssafy.seoulisland.analytics.FailureCodes;
 import com.ssafy.seoulisland.config.GenerationProperties;
 import com.ssafy.seoulisland.generation.GenerationJob;
 import com.ssafy.seoulisland.generation.GenerationJobRepository;
-import com.ssafy.seoulisland.generation.JobStatus;
 import com.ssafy.seoulisland.generation.charge.GenerationChargeService;
 import com.ssafy.seoulisland.generation.ops.GenerationObservability.GenerationJobEvent;
 
@@ -31,13 +30,17 @@ import com.ssafy.seoulisland.generation.ops.GenerationObservability.GenerationJo
  * 되살리지 않고 바로 끝낸다. 실행 중 취소의 생성 비용 환불은 여기서 일어난다 — worker 는
  * 취소를 알아차리면 아무것도 보고하지 않고 작업을 놓기 때문이다.
  *
- * <p>단일 인스턴스를 전제한다(README "백엔드는 한 대"). 여러 대로 늘릴 때는 이 스케줄러에
- * 잠금이 필요하다 — 7단계에서 다룬다.
+ * <p>회수 대상은 {@code FOR UPDATE SKIP LOCKED} 로 집는다. worker 가 complete·fail·heartbeat 로
+ * 같은 행을 잠그고 있으면 건너뛰므로 완료 보고와 회수가 서로 덮어쓰지 않는다. 같은 이유로
+ * 백엔드를 여러 대 띄워도 두 인스턴스가 같은 작업을 이중으로 회수하지 않는다.
  */
 @Component
 public class GenerationJobRecovery {
 
     private static final Logger log = LoggerFactory.getLogger(GenerationJobRecovery.class);
+
+    /** 한 회차에 회수할 최대 건수. 장애로 한꺼번에 끊겨도 트랜잭션 하나가 너무 길어지지 않게 한다. */
+    static final int RECLAIM_BATCH = 100;
 
     private final GenerationJobRepository jobs;
     private final GenerationProperties generation;
@@ -73,10 +76,8 @@ public class GenerationJobRecovery {
     @Transactional
     public int reclaim() {
         Instant now = Instant.now();
-        List<GenerationJob> stale = jobs.findByStatusInAndLeaseExpiresAtBefore(
-                List.of(JobStatus.PREPROCESSING, JobStatus.GENERATING, JobStatus.STYLING,
-                        JobStatus.OPTIMIZING, JobStatus.VALIDATING),
-                now);
+        // 잠긴 행(worker 가 지금 보고 중인 작업)은 건너뛰고 다음 회차에 다시 본다.
+        List<GenerationJob> stale = jobs.lockExpiredLeases(now, RECLAIM_BATCH);
         for (GenerationJob job : stale) {
             boolean budgetLeft = job.getAttemptCount() < generation.maxSystemRetries();
             if (job.cancelRequested()) {

@@ -37,7 +37,15 @@ public class ApiV1ExceptionHandler {
 
     @ExceptionHandler(ApiV1Exception.class)
     public ResponseEntity<ApiV1ErrorResponse> handleApiV1(ApiV1Exception e) {
-        return respond(e.code(), e.getMessage(), e.details());
+        ResponseEntity<ApiV1ErrorResponse> response = respond(e.code(), e.getMessage(), e.details());
+        // 다시 올 때를 아는 거절(대기열 가득 참 등)은 표준 헤더로도 알린다. 클라이언트·프록시가 본문을 몰라도 된다.
+        Object retryAfter = e.details().get("retryAfterSeconds");
+        if (retryAfter instanceof Number seconds) {
+            return ResponseEntity.status(response.getStatusCode())
+                    .header("Retry-After", Long.toString(seconds.longValue()))
+                    .body(response.getBody());
+        }
+        return response;
     }
 
     @ExceptionHandler(AuthenticationException.class)

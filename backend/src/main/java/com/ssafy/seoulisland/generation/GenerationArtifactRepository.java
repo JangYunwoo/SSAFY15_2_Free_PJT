@@ -23,6 +23,11 @@ public interface GenerationArtifactRepository extends JpaRepository<GenerationAr
     /** 한 작업에 결과물은 하나뿐이다 (uq_generation_artifact_job) */
     Optional<GenerationArtifact> findByGenerationJobId(UUID generationJobId);
 
+    /** 상태 조회용. 미리보기 서명에 필요한 모델·썸네일 파일을 함께 읽는다. */
+    @Query("select a from GenerationArtifact a left join fetch a.modelFile left join fetch a.thumbnailFile"
+            + " where a.generationJob.id = :jobId")
+    Optional<GenerationArtifact> findWithFilesByJobId(@Param("jobId") UUID jobId);
+
     /** 보존 만료 정리용. expires_at 이 NULL 인 영구 결과물은 조건에서 빠진다. */
     List<GenerationArtifact> findByExpiresAtBefore(Instant cutoff);
 }

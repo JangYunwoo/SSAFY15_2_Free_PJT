@@ -59,7 +59,15 @@ public enum ErrorCode {
      * 같은 요청을 다시 보내도 소용없다"는 뜻이고, 503 은 "지금은 안 되지만 잠시 뒤에는 된다"는
      * 뜻이다. 스토리지가 잠깐 끊긴 것을 500 으로 알리면 사용자는 재시도를 포기한다.
      */
-    STORAGE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "파일 저장소에 연결하지 못했습니다. 잠시 뒤에 다시 해 주세요.");
+    STORAGE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "파일 저장소에 연결하지 못했습니다. 잠시 뒤에 다시 해 주세요."),
+    /**
+     * 생성 대기열이 가득 찼다. (문서에 없는 신규 코드 — 9/12 성능 안정화)
+     *
+     * <p>사용자 개인 한도(429 GENERATION_LIMIT_EXCEEDED)와 다르다. 이 사용자가 잘못한 것이 아니라
+     * 서버 전체가 지금 받을 수 있는 양을 넘었다. 무한정 쌓아 두면 대기 시간만 길어지고
+     * 사용자는 몇십 분 뒤에야 실패를 본다. 일찍 거절하고 {@code Retry-After} 로 다시 올 때를 알린다.
+     */
+    GENERATION_QUEUE_FULL(HttpStatus.SERVICE_UNAVAILABLE, "지금 만드는 사람이 많아요. 잠시 뒤에 다시 해 주세요.");
 
     private final HttpStatus status;
     private final String defaultMessage;

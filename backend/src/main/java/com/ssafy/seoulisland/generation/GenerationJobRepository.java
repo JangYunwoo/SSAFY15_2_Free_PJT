@@ -27,6 +27,14 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, UU
     /** 본인 작업만 집는다 */
     Optional<GenerationJob> findByIdAndRequesterPlayerId(UUID id, UUID requesterPlayerId);
 
+    /**
+     * 상태 조회(폴링)용. 템플릿을 함께 읽어 조회 한 번에 지연 로딩이 따로 나가지 않게 한다.
+     * 폴링은 사용자 수 x 초당 횟수로 곱해지므로 쿼리 한 개도 크게 늘어난다.
+     */
+    @Query("select j from GenerationJob j join fetch j.vehicleTemplate"
+            + " where j.id = :id and j.requesterPlayer.id = :playerId")
+    Optional<GenerationJob> findOwnForView(@Param("id") UUID id, @Param("playerId") UUID playerId);
+
     /** 동시 실행 제한 확인 (docs/mvp.md:454) */
     long countByRequesterPlayerIdAndStatusIn(UUID requesterPlayerId, Collection<JobStatus> statuses);
 
@@ -44,6 +52,9 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, UU
 
     /** 하루 생성 요청 상한 확인 */
     long countByRequesterPlayerIdAndCreatedAtAfter(UUID requesterPlayerId, Instant since);
+
+    /** 대기열 길이 (backpressure). {@code ix_generation_jobs_queued} 부분 인덱스만 읽는다. */
+    long countByStatus(JobStatus status);
 
     /**
      * worker claim 용. 가장 오래된 QUEUED 한 건을 행 잠금으로 집고, 이미 잠긴 행은 건너뛴다.
@@ -63,6 +74,21 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, UU
             """, nativeQuery = true)
     Optional<GenerationJob> claimNextQueued(@Param("now") Instant now);
 
-    /** lease · heartbeat 만료 회수 스케줄러용 */
-    List<GenerationJob> findByStatusInAndLeaseExpiresAtBefore(Collection<JobStatus> statuses, Instant cutoff);
+    /**
+     * lease 만료 회수 스케줄러용. 만료된 실행 중 작업을 행 잠금으로 집고, 잠긴 행은 건너뛴다.
+     *
+     * <p>worker 가 지금 complete·fail·heartbeat 로 잡고 있는 행은 잠겨 있으므로 이번 회차에서
+     * 빠진다. 잠금 없이 읽으면 worker 의 완료 보고가 커밋되는 사이에 회수가 끼어들어
+     * SUCCEEDED 를 QUEUED 로 덮어쓰고 같은 작업이 두 번 생성된다.
+     * {@code ix_generation_jobs_lease_expiry} 부분 인덱스를 탄다.
+     */
+    @Query(value = """
+            SELECT * FROM generation_jobs
+             WHERE status IN ('PREPROCESSING', 'GENERATING', 'STYLING', 'OPTIMIZING', 'VALIDATING')
+               AND lease_expires_at < :cutoff
+             ORDER BY lease_expires_at
+             LIMIT :limit
+             FOR UPDATE SKIP LOCKED
+            """, nativeQuery = true)
+    List<GenerationJob> lockExpiredLeases(@Param("cutoff") Instant cutoff, @Param("limit") int limit);
 }
