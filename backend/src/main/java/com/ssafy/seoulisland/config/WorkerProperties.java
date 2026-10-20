@@ -3,6 +3,7 @@ package com.ssafy.seoulisland.config;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -44,7 +45,7 @@ public class WorkerProperties {
         return heartbeatTimeout;
     }
 
-    /** workerId -> secret. 빈 항목·형식이 틀린 항목은 버린다. 이 값은 로그에 찍지 않는다. */
+    /** workerId -> secret (적은 순서 그대로). 빈 항목·형식이 틀린 항목은 버린다. 이 값은 로그에 찍지 않는다. */
     public Map<String, String> parsed() {
         return parsed;
     }
@@ -81,7 +82,8 @@ public class WorkerProperties {
                 result.put(workerId, secret);
             }
         }
-        return Map.copyOf(result);
+        // 순서를 지킨다: 로컬 Worker 는 첫 번째 항목을 쓴다 (LocalWorkerLauncher)
+        return Collections.unmodifiableMap(result);
     }
 
     private static Duration positiveOrDefault(Duration value, Duration fallback) {

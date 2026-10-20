@@ -89,10 +89,16 @@ class HunyuanProvider:
             sys.path.insert(0, resolved)
 
         import torch
-        from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline
 
+        # Checked before importing hy3dgen: there is no CPU fallback, and the
+        # import alone takes long enough to bury the real reason.
         if not torch.cuda.is_available():
-            raise ProviderError("no CUDA GPU found (torch.cuda.is_available() == False)")
+            raise ProviderError(
+                "no CUDA GPU found (torch.cuda.is_available() == False); this provider "
+                "only runs on an NVIDIA GPU — run `python -m seoulisland_worker.gpu_check`"
+            )
+
+        from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline
 
         LOGGER.info("loading %s/%s (low_vram=%s)", MODEL, SUBFOLDER, self._config.low_vram)
         low_vram = self._config.low_vram
