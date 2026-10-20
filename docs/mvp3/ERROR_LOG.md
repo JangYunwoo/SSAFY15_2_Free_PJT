@@ -743,7 +743,7 @@
 - 심각도: P3 (성능)
 - 발생 명령 또는 요청: `IslandSocketTest.서_있는_주민의_연결_유지_메시지는_...`, 부하 테스트 WebSocket 수신량
 - 실제 결과: 같은 위치를 보내도 `state` 가 다시 나가고, 자기 위치도 자기에게 되돌아옴.
-  50명 기준 클라이언트당 수신 16.7 KB/s.
+  50명 기준 클라이언트당 수신 18.9 KB/s (수정 후 16.7, docs/perf/LOAD_TEST.md).
 - 원인: `move` 를 받으면 값이 같아도 `dirty=true`, 틱은 한 메시지를 전원에게 방송.
 - 수정 내용: 보이는 값(반올림 기준)이 바뀐 때만 `dirty`, 받는 사람마다 자기 항목 제외.
 - 검증 방법과 결과: 테스트 통과, 부하 결과는 `docs/perf/LOAD_TEST.md`.
@@ -769,5 +769,5 @@
 - 실제 결과: 오류율 0.9% — `HikariPool-1 - Connection is not available, request timed out after 5011ms (total=20, active=20, idle=0, waiting=15)` 가 500 으로 나감.
 - 원인: `connection-timeout` 을 5초로 줄인 내 설정. 잠깐 밀린 요청이 실패로 바뀌었다.
 - 수정 내용: Hikari 기본값 30000ms 로 되돌리고 이유를 `application.yml` 주석에 남김.
-- 검증 방법과 결과: 설정 되돌림 후 전체 테스트. 같은 조건 부하 재측정은 남은 항목.
-- 상태: RESOLVED (재측정 대기)
+- 검증 방법과 결과: 되돌린 뒤 전체 테스트 299/299, 깨끗한 환경 재측정 10·30·50명 오류율 0%.
+- 상태: RESOLVED

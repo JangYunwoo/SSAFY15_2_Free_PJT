@@ -242,14 +242,17 @@ async function makeCar(u) {
   if (fin.status >= 300) return;
 
   // 같은 생성 요청을 동시에 2개 (더블 클릭 · 네트워크 재전송). 하나만 접수돼야 한다.
+  // 생성이 유료면 Idempotency-Key 가 필수다. 더블 클릭은 같은 키로 두 번 가는 것과 같다.
   const body = { inputs: [{ fileId: t.fileId, viewRole: 'FRONT' }] };
+  const headers = { 'Idempotency-Key': randomUUID() };
   const [a, b] = await Promise.all([
-    http('job.create', 'POST', '/api/v1/generation-jobs', { cookie: u.cookie, body }),
-    http('job.create', 'POST', '/api/v1/generation-jobs', { cookie: u.cookie, body }),
+    http('job.create', 'POST', '/api/v1/generation-jobs', { cookie: u.cookie, body, headers }),
+    http('job.create', 'POST', '/api/v1/generation-jobs', { cookie: u.cookie, body, headers }),
   ]);
   counters.duplicateCreatePairs++;
   const accepted = [a, b].filter((r) => r.status === 202);
-  if (accepted.length > 1) counters.duplicateCreateAccepted++;
+  // 같은 작업을 두 번 돌려준 것(재생)은 정상. 서로 다른 작업이 둘 생기면 중복 접수다
+  if (new Set(accepted.map((r) => r.json?.jobId)).size > 1) counters.duplicateCreateAccepted++;
   const job = accepted[0]?.json;
   if (!job) return;
   counters.jobsCreated++;

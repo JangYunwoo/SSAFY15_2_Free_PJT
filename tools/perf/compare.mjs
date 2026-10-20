@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 부하 테스트 결과 JSON 두 묶음(전·후)을 마크다운 표로 비교한다.
+// 부하 테스트 결과 JSON(before-N · server-N · after-N)을 마크다운 표로 비교한다.
 //   node tools/perf/compare.mjs <결과 디렉터리> 10 30 50
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,8 +27,10 @@ const rows = [
   ['DB 연결 최대', (d) => d.db.totalMax],
   ['중복 claim · 중복 접수 · 이중 결제', (d) => `${d.worker.duplicateClaims} · ${d.jobs.duplicateCreateAccepted} · ${d.jobs.saveDoubleCharged}`],
 ];
+// before = 변경 전, server = 변경 후 백엔드 + 예전 클라이언트 동작(2초 고정 폴링·GLB 매번), after = 변경 후 전체
+const LABELS = [['before', '전'], ['server', '후(서버만)'], ['after', '후(전체)']];
 for (const n of sizes) {
-  const b = load(`before-${n}`), a = load(`after-${n}`);
-  console.log(`\n#### ${n}명\n\n| 지표 | 전 | 후 |\n|---|---:|---:|`);
-  for (const [name, f] of rows) console.log(`| ${name} | ${f(b)} | ${f(a)} |`);
+  const runs = LABELS.map(([l, title]) => { try { return [title, load(`${l}-${n}`)]; } catch { return null; } }).filter(Boolean);
+  console.log(`\n#### ${n}명\n\n| 지표 | ${runs.map(([t]) => t).join(' | ')} |\n|---|${runs.map(() => '---:').join('|')}|`);
+  for (const [name, f] of rows) console.log(`| ${name} | ${runs.map(([, d]) => f(d)).join(' | ')} |`);
 }
