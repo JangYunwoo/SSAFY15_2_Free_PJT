@@ -5,6 +5,9 @@ AI 자동차 생성이 멈췄거나 이상할 때 무엇을 보고 무엇을 할
 
 > 이 문서에는 비밀번호·토큰을 적지 않습니다. 접속 정보는 `.env` 에만 둡니다 (`.env.example` 참고).
 
+> 서버·DB·스토리지·worker 중 **어디가** 아픈지 가르는 상태 점검(liveness/readiness/generation)과
+> 장애별 복구 절차는 `docs/ops/RUNBOOK.md` (8/12) 를 먼저 보세요. 이 문서는 작업 단위 SQL 점검입니다.
+
 ---
 
 ## 1. 5분 점검
@@ -263,4 +266,4 @@ curl -s --cookie "SESSION=<세션>" \
 | 관리자 전용 화면·API 없음 | 위 작업이 전부 SQL | 이 문서의 SQL 사용 |
 | 알림 연동 없음 | 실패가 늘어도 사람이 봐야 앎 | `grep WARN` 또는 메트릭을 외부 수집기에 연결 |
 | 버킷을 만드는 주체가 백엔드가 아님 | 로컬 `s3mock` 을 재기동하면 버킷이 사라져 업로드가 404 | `docker compose up objectstorage-init` (실제 S3 는 버킷이 durable 이라 재현되지 않음) |
-| `/actuator/health` 가 스토리지 상태를 반영하지 않음 | 스토리지가 죽어도 health 는 UP | 스토리지 장애는 API 가 503 `STORAGE_UNAVAILABLE` 로, 로그가 `오브젝트 스토리지에 닿지 못했습니다` 로 알린다 |
+| ~~`/actuator/health` 가 스토리지 상태를 반영하지 않음~~ | 8/12 에 해결 | `objectStorage` 가 readiness 에 들어감 (`docs/ops/RUNBOOK.md` §3-3) |

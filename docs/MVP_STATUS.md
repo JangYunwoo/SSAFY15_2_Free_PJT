@@ -618,6 +618,42 @@ WAITING ⇄ READY → PLAYING → FINISHED
       "생성 무료" 문장은 팀 확인 뒤 고칩니다.
 - [ ] **마이그레이션 번호** — `V19` 입니다. `main` 에 V16(quest chains)까지 있고 V17(analytics)·V18(worker heartbeats)은 다른 작업이 예약했습니다. 더 높은 번호가 먼저 병합되면 Flyway 순서 검증에 걸리므로 그때 다시 맞춰야 합니다.
 
+## 8/12 베타 운영·장애 대응 기반 (2026-10-20)
+
+위 표의 8/12 완료 조건(CI Runner, 백업·복원, rollback, 오류 대시보드) 가운데 이번에는 **장애 탐지·복구 기반**만 했다.
+운영 절차는 [`ops/RUNBOOK.md`](ops/RUNBOOK.md).
+
+### 구현한 것
+
+| 항목 | 내용 | 근거 테스트 |
+|---|---|---|
+| liveness / readiness 분리 | `/actuator/health/liveness`(프로세스만) · `/readiness`(db + objectStorage) | `OpsHealthApiTest.정상_상태`, `readiness_구성` |
+| 필수 의존성 상태 | DB(기본), 오브젝트 스토리지(HEAD bucket, 3초 제한). 장애 시 readiness 503, liveness 200 | `DependencyOutageHealthTest` |
+| AI Worker heartbeat | `V23__worker_heartbeats.sql`. 내부 API 호출마다 마지막 활동 기록, `aiWorker` health(만료 시 DEGRADED) | `OpsHealthApiTest.워커_heartbeat_저장과_만료`, `워커_없음` |
+| 멈춘·오래된 작업 탐지 | 밀린 QUEUED / heartbeat 끊긴 실행 / 회수 안 된 임대. 60초 점검, `event=ops_stale_jobs` | `OpsHealthApiTest.오래된_작업_탐지`, `회수_안_된_임대_탐지` |
+| requestId·jobId 구조화 로그 | 모든 줄에 `rid/job/worker`, `prod`·`json-logs` 프로필은 JSON(ECS) | `OpsHealthApiTest.로그_문맥`, `OpsUnitTest.로그_문맥_*` |
+| 민감정보 로그 차단 | 비밀번호·토큰·키·쿠키·서명 URL·base64 이미지·이메일 마스킹 (평문·JSON) | `OpsHealthApiTest.로그_민감정보_차단`, `OpsUnitTest.*_마스킹` |
+| 필수 환경변수 검증 | prod 는 누락·예시값이면 기동 중단(값 미출력), 로컬은 경고 | `OpsUnitTest.환경변수_*` |
+| 정상 종료 | graceful shutdown, 스케줄러 종료 대기, readiness `REFUSING_TRAFFIC` | `OpsHealthApiTest.정상_종료` |
+| 지표 | 게이지 `generation.queue.depth`·`generation.jobs.running`·`generation.queue.oldest.age`·`generation.jobs.stale`·`ai.worker.alive`, 기존 `generation.job.*` 재사용, `GET /api/v1/admin/ops/status` | `OpsHealthApiTest.운영자_상태`, `대기열_게이지` |
+
+외부 유료 모니터링은 연결하지 않았다. health·JSON 로그·Micrometer 이름을 그대로 붙일 수 있게만 했다 (RUNBOOK §4).
+
+### 하지 않은 것 (8/12 남은 항목)
+
+- CI Runner 등록 (`mvp3/TODO.md` §3)
+- DB 백업·복원 절차와 복원 리허설
+- 배포 rollback 절차
+- 오류 대시보드 (지표·로그 수집기 선택 후)
+- 생성 성공률의 기간 집계는 4/12 계측이 들어온 뒤 그쪽 집계를 쓴다. 지금 `ops/status` 는 프로세스 기동 후 누적값이다
+
+### 배포 전 필요한 설정
+
+- `SPRING_PROFILES_ACTIVE=prod` 와 필수 환경 변수 (`DB_*`, `STORAGE_*`, `WORKER_CREDENTIALS`, 분석 모듈이 있으면 `ANALYTICS_ACTOR_SECRET`)
+- 로드밸런서·오케스트레이터 프로브를 `/actuator/health/liveness`·`/readiness` 로 지정, 종료 유예를 `SHUTDOWN_TIMEOUT`(30초)보다 길게
+- 업타임 체커에 `/actuator/health/generation` 의 `"DEGRADED"` 문자열 알림
+- 실제 GPU worker 처리 시간 측정 뒤 `OPS_*_STALE_AFTER` 재조정
+
 ## 관련 문서
 
 - [MVP 1~8 설계](mvp.md)
@@ -626,4 +662,5 @@ WAITING ⇄ READY → PLAYING → FINISHED
 - [MVP 3 구현 체크리스트](mvp3/IMPLEMENTATION_CHECKLIST.md)
 - [MVP 3 남은 작업](mvp3/TODO.md)
 - [창작 거래소 현재 구현](../backend/docs/CREATION_MARKET.md)
+- [베타 운영 점검·장애 복구 절차](ops/RUNBOOK.md)
 
