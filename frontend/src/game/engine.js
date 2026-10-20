@@ -41,6 +41,8 @@ import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
 import { ACTOR } from './seoulMap.js';
 import { Housing } from './housing.js';
+import { Lottery } from './lottery.js';
+import { walletApi } from '../api/walletApi.js';
 import { roomApi } from '../api/roomApi.js';
 import { RoomClient } from './roomClient.js';
 import { createRoomLobby } from './roomLobby.js';
@@ -80,6 +82,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 벨 잔액
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
   const housing = new Housing(); // MVP 5 회원 집 (분양·입장·가구 배치는 서버 기준)
+  const lottery = new Lottery(); // 서울섬 은행 로또 (회원 · 회차와 당첨은 서버 기준)
   world.finishTrees();
   const resumed = await save.resume();
   market.refresh(save.member && save.authenticated ? { key: `p${S.playerId}` } : null);
@@ -137,6 +140,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       denied: () => { sharedVehicle = null; }, // 서버가 내 차로 인정하지 않음 → 다른 주민에겐 기본 차로 보임
       chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
       emote: (id, e) => others.emote(id, e),
+      // 서버가 정시 추첨을 마치면 섬 모두에게 알림 → 은행 창이 열려 있으면 새로 불러옴
+      lotto: (m) => {
+        if (!Array.isArray(m.numbers)) return;
+        sfx.coin(); toast(`🎱 서울섬 로또 ${m.roundNo}회 추첨! 당첨 번호 ${m.numbers.join(' · ')}`);
+        ui.set({ lottoDrawn: m.roundNo });
+        // 당첨금은 추첨할 때 서버가 바로 넣어 줌 → 벨 잔액을 다시 받아 옴
+        if (save.member && save.authenticated) walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
+      },
       reset: () => others.clear(),
     },
   });
@@ -1412,6 +1423,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     closeShop, leaveShop, startPlacing,
     // 회원 집 (MVP 5)
     loadHomes: () => housing.load(),
+    loadLottery: () => lottery.load(),
+    async buyLottery(roundNo, numbers) {
+      if (!save.member || !save.authenticated) { sfx.miss(); toast('로그인한 주민만 로또를 살 수 있어요'); return { ok: false }; }
+      const r = await lottery.buy(roundNo, numbers);
+      if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast(`${r.roundNo}회 로또를 샀어요! ${r.numbers.join(' · ')}`); }
+      else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
+      return r;
+    },
     async buyHome(parcelId) {
       const r = await housing.buy(parcelId);
       if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast('집을 샀어요! 들어가기를 눌러 보세요'); }

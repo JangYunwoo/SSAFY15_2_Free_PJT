@@ -111,6 +111,7 @@ export class IslandNet {
       case 'vehicle': this.on.vehicle?.(m.id, m.v); break;
       case 'denied': this.on.denied?.(m); break;
       case 'emote': this.on.emote?.(m.id, m.e); break;
+      case 'lotto': this.on.lotto?.(m); break;
       case 'chat': {
         this.chat = [...this.chat, this.chatLine(m, false)].slice(-CHAT_KEEP);
         ui.set({ chat: this.chat });

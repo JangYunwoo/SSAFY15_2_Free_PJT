@@ -5,6 +5,7 @@ import { normalizeLook } from '../game/character.js';
 import { MarketBuy, MyWorks, Earnings } from './MarketTabs.jsx';
 import CreatorStudio from './CreatorStudio.jsx';
 import ServerMarket from './ServerMarket.jsx';
+import { quickPick, verifySeed } from '../game/lottery.js';
 
 // 물건 아이콘 (그림 대신 귀여운 이모지 + 색 동그라미)
 const ICON = {
@@ -231,6 +232,100 @@ function Realty({ engine, player }) {
   );
 }
 
+// 서울섬 은행 (회원): 로또 사기 · 지난 추첨 결과 · 대출(준비 중) — 회차·가격·당첨은 서버가 정함
+const BALL_COLORS = ['#FFD166', '#7BC8F6', '#FF8FA3', '#7FCB98']; // 1~5 · 6~10 · 11~15 · 16~20
+const Ball = ({ n, on, dim, small, onClick }) => {
+  const style = { '--ball': BALL_COLORS[Math.min(3, Math.floor((n - 1) / 5))] };
+  const cls = `lotto-ball${on ? ' on' : ''}${dim ? ' dim' : ''}${small ? ' small' : ''}`;
+  return onClick ? <button type="button" className={cls} style={style} onClick={onClick} aria-pressed={!!on}>{n}</button> : <span className={cls} style={style}>{n}</span>;
+};
+const RANKS = { 1: '1등', 2: '2등', 3: '3등' };
+const clock = (ms) => {
+  if (ms <= 0) return '곧 추첨해요';
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return `${h ? `${h}시간 ` : ''}${m}분 ${s % 60}초 남음`;
+};
+const drawTimeText = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
+
+function Bank({ engine, player }) {
+  const account = useUi((s) => s.account);
+  const drawn = useUi((s) => s.lottoDrawn);
+  const [tab, setTab] = useState('lotto');
+  const [state, setState] = useState({ loading: true, data: null, error: null, skew: 0 });
+  const [picks, setPicks] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const [check, setCheck] = useState(null);
+  const reload = async () => {
+    try {
+      const data = await engine.loadLottery();
+      setState({ loading: false, data, error: null, skew: new Date(data.serverTime).getTime() - Date.now() });
+    } catch (e) { setState((s) => ({ ...s, loading: false, error: e.message || '로또 정보를 불러오지 못했어요' })); }
+  };
+  useEffect(() => { if (account) reload(); }, [account, drawn]);
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  const cur = state.data?.current, last = state.data?.last, rules = state.data?.rules;
+  const left = cur ? new Date(cur.drawAt).getTime() - (now + state.skew) : 0;
+  // 추첨 시각이 지나면 결과가 나올 때까지 몇 초마다 다시 물어봄 (섬 알림을 놓쳐도 갱신)
+  useEffect(() => { if (cur && left < -3000 && !busy) { const id = setTimeout(reload, 5000); return () => clearTimeout(id); } }, [cur?.roundNo, left < -3000]);
+  if (!account) return <p className="shop-empty">로그인한 주민만 로또를 살 수 있어요. 시작 화면에서 로그인해 주세요.</p>;
+  if (state.loading) return <p className="shop-empty">은행 창구를 여는 중이에요…</p>;
+  if (!state.data) return <p className="shop-empty">{state.error} <button type="button" className="btn" onClick={reload}>다시 불러오기</button></p>;
+
+  const toggle = (n) => setPicks((p) => p.includes(n) ? p.filter((x) => x !== n) : p.length >= rules.pick ? p : [...p, n].sort((a, b) => a - b));
+  const mine = cur.myTickets.length, full = mine >= rules.maxTicketsPerRound, poor = player.coins < cur.ticketPrice;
+  const buy = async () => {
+    if (busy || picks.length !== rules.pick) return;
+    setBusy(true);
+    try { const r = await engine.buyLottery(cur.roundNo, picks); if (r.ok || r.code === 'ROUND_CLOSED') { setPicks([]); await reload(); } }
+    finally { setBusy(false); }
+  };
+  const verify = async () => {
+    const v = await verifySeed(last.seed, rules.pick, rules.maxNumber);
+    setCheck(v.hash === last.seedHash && v.numbers.join() === last.numbers.join() ? 'ok' : 'bad');
+  };
+  return (
+    <>
+      <div className="shop-tabs">{[['lotto', '🎱 로또'], ['result', '지난 추첨'], ['loan', '💰 대출']].map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}</button>)}</div>
+      {tab === 'lotto' && <div className="lotto">
+        <div className="lotto-info">
+          <span><b>{cur.roundNo}회</b> · {drawTimeText(cur.drawAt)} 추첨</span>
+          <span className="lotto-left">{clock(left)}</span>
+          <span>1등 예상 <i className="coin" /><b>{cur.firstPrizePool.toLocaleString()}</b>벨{cur.carryover > 0 && <small> (이월 {cur.carryover.toLocaleString()})</small>} · 팔린 표 {cur.ticketCount}장</span>
+        </div>
+        <p className="shop-desc">1~{rules.maxNumber} 중 {rules.pick}개를 골라요. 2개 이상 맞히면 당첨! 판매금의 {rules.shares.bank}%는 은행 몫, 1등 {rules.shares.first}%(+이월) · 2등 {rules.shares.second}% · 3등 {rules.shares.third}%를 같은 등수끼리 나눠요.</p>
+        <div className="lotto-grid">{Array.from({ length: rules.maxNumber }, (_, i) => i + 1).map((n) => <Ball key={n} n={n} on={picks.includes(n)} dim={picks.length >= rules.pick && !picks.includes(n)} onClick={() => toggle(n)} />)}</div>
+        <div className="lotto-actions">
+          <button type="button" className="btn" onClick={() => setPicks(quickPick(rules.pick, rules.maxNumber))}>🎲 자동</button>
+          <button type="button" className="btn" disabled={!picks.length} onClick={() => setPicks([])}>지우기</button>
+          <button type="button" className="btn green" disabled={busy || picks.length !== rules.pick || full || poor || left <= 0} onClick={buy}>
+            <i className="coin" />{cur.ticketPrice}{full ? ' · 다 샀어요' : poor ? ' · 벨 부족' : left <= 0 ? ' · 마감' : ` · 사기 (${mine}/${rules.maxTicketsPerRound})`}
+          </button>
+        </div>
+        <div className="lotto-tickets">
+          {mine ? cur.myTickets.map((t, i) => <div key={t.ticketId} className="lotto-ticket"><small>{i + 1}번 표</small>{t.numbers.map((n) => <Ball key={n} n={n} small />)}</div>)
+            : <p className="shop-empty">이번 회차에 산 표가 없어요</p>}
+        </div>
+        <p className="lotto-hash" title="추첨 뒤 공개되는 seed 의 SHA-256. 추첨 전에 번호를 정해 두었다는 증거예요">공정성 확인값 {cur.seedHash.slice(0, 16)}…</p>
+      </div>}
+      {tab === 'result' && (last ? <div className="lotto">
+        <div className="lotto-info"><span><b>{last.roundNo}회</b> 당첨 번호</span><span className="lotto-win">{last.numbers.map((n) => <Ball key={n} n={n} />)}</span></div>
+        <div className="lotto-tiers">{last.tiers.map((t) => <div key={t.rank}><b>{RANKS[t.rank]}</b><span>{t.match}개 맞힘</span><span>{t.winners}명</span><span>{t.winners ? <><i className="coin" />{t.each.toLocaleString()}</> : '이월'}</span></div>)}</div>
+        <div className="lotto-tickets">
+          {last.myTickets.length ? last.myTickets.map((t) => <div key={t.ticketId} className={`lotto-ticket${t.prize ? ' won' : ''}`}>
+            {t.numbers.map((n) => <Ball key={n} n={n} small dim={!last.numbers.includes(n)} />)}
+            <em>{t.rank ? `${RANKS[t.rank]} · ${t.prize.toLocaleString()}벨` : `${t.matchCount}개 · 꽝`}</em>
+          </div>) : <p className="shop-empty">지난 회차에 산 표가 없어요</p>}
+        </div>
+        <p className="lotto-hash">판매 {last.sales.toLocaleString()} · 은행 {last.bankCut.toLocaleString()} · 다음 회차 이월 {last.leftover.toLocaleString()}벨
+          <button type="button" className="btn small" onClick={verify}>번호 검증</button>
+          {check === 'ok' && <b> ✓ 공개된 seed 로 계산한 번호와 같아요</b>}{check === 'bad' && <b> ✗ 다시 확인해 주세요</b>}</p>
+      </div> : <p className="shop-empty">아직 추첨한 회차가 없어요. 첫 추첨을 기다려 주세요!</p>)}
+      {tab === 'loan' && <p className="shop-empty">대출 창구는 준비 중이에요. 집이나 차를 살 때 빌릴 수 있게 열 예정이에요.</p>}
+    </>
+  );
+}
+
 // 내 집: 가진 가구 놓기 (회원 집은 그 집의 기본 가구 개수만큼)
 function HomeEdit({ engine, player }) {
   const home = useUi((s) => s.home);
@@ -249,7 +344,7 @@ function HomeEdit({ engine, player }) {
   );
 }
 
-const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeEdit: '🛋️ 가구 배치', realty: '🏠 서울섬 부동산' };
+const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeEdit: '🛋️ 가구 배치', realty: '🏠 서울섬 부동산', bank: '🏦 서울섬 은행' };
 
 export default function ShopPanel({ engine }) {
   const shop = useUi((s) => s.shop);
@@ -260,7 +355,7 @@ export default function ShopPanel({ engine }) {
   useEffect(() => { if (!shop) { setStudio(null); setAgain(0); } }, [shop]);
   if (!shop || !player || !engine) return null;
   const close = () => engine.closeShop();
-  const P = { boutique: Clothes, wardrobe: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeEdit: HomeEdit, cardealer: CarDealer, realty: Realty }[shop.kind];
+  const P = { boutique: Clothes, wardrobe: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeEdit: HomeEdit, cardealer: CarDealer, realty: Realty, bank: Bank }[shop.kind];
   return (
     <>
       <div id="shopPanel" className={`panel shop-${shop.kind}`} role="dialog" aria-label={TITLES[shop.kind]} onKeyDownCapture={(e) => { if (e.key === 'Escape' && !e.target.closest('dialog[open]')) { e.preventDefault(); e.stopPropagation(); close(); } }}>
