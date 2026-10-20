@@ -1,63 +1,128 @@
 // ============================================================
-//  저장: 서버(Spring Boot)가 기준, 서버가 꺼져 있으면 브라우저(localStorage)에 임시 저장
+//  회원 경제·외모·위치·기록은 서버 기준 (브라우저 저장소는 쓰지 않음).
+//  손님은 로그인하지 않았으니 이번 판 메모리에만 둠 (새로고침하면 처음부터)
 //  ctx.save 모양은 예전 그대로 { name, look, coins, best, dex, stamps } — 미니게임(낚시 도감 등)이 그대로 씀
 // ============================================================
-import { api } from '../api/client.js';
+import { authApi } from '../api/authApi.js';
+import { profileApi } from '../api/profileApi.js';
+import { walletApi } from '../api/walletApi.js';
+import { newKey } from '../api/v1.js';
 import { validLook, defaultLook, normalizeLook } from './character.js';
 import { ITEMS, isFree, sellPrice, SERVICES } from '../data/catalog.js';
-import { ui } from './ui.js';
+import { prefs } from './prefs.js';
+import { ui, toast } from './ui.js';
 
-// ?slot=2 처럼 주소에 붙이면 저장 칸이 따로 생김 (한 브라우저에서 주민 여럿으로 멀티플레이 해 보기)
-const SLOT = new URLSearchParams(location.search).get('slot');
-const KEY = `seoul-island-save-v2${SLOT ? `-${SLOT}` : ''}`;
+const LIMITED = '회원의 상점·미니게임 보상은 아직 연결 중이에요. 과일 퀘스트로 벨을 모아 주세요.';
+const blank = () => ({ playerId: null, name: '', look: defaultLook(), coins: 0, best: {}, dex: {}, stamps: {}, inventory: {}, house: [], pos: null });
+const SAVE_DELAY = 1000; // 바뀐 칸을 이만큼 모았다가 한 번에 서버로
 
 export class Save {
   constructor() {
-    let local = {};
-    try { local = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* 무시 */ }
-    this.data = Object.assign({ playerId: null, name: '', look: null, coins: 0, best: {}, dex: {}, stamps: {}, inventory: {}, house: [], pos: null }, local);
-    this.data.look = validLook(this.data.look) ? normalizeLook(this.data.look) : defaultLook();
+    this.data = blank();
+    this.guestData = null; // 회원으로 들어가는 동안 손님 기록을 잠깐 맡아 둠 (로그아웃하면 돌려줌)
     this.online = false;
-    this.patchT = 0;
+    this.member = false; this.authenticated = false; this.owner = 0;
+    this.loaded = false; // 서버 프로필을 읽었을 때만 저장 (못 읽었는데 기본값으로 덮어쓰지 않게)
+    this.dirty = new Set(); this.timer = null;
+    prefs.onChange(() => this.store('settings'));
   }
   get playerId() { return this.data.playerId; }
 
-  writeLocal() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* 무시 */ } }
-  fromServer(p) {
-    Object.assign(this.data, {
-      playerId: p.id, name: p.nickname, look: validLook(p.look) ? normalizeLook(p.look) : this.data.look,
-      coins: p.coins, best: p.best || {}, dex: p.dex || {}, stamps: p.stamps || {},
-      inventory: p.inventory || {}, house: p.house || [],
-    });
-    this.online = true;
-    this.writeLocal();
+  // ---------- 서버 저장 ----------
+  fields(names) {
+    const d = this.data, out = {};
+    for (const k of names) {
+      if (k === 'position') out.position = d.pos ? { x: d.pos.x, z: d.pos.z, ry: d.pos.ry } : null;
+      else if (k === 'settings') out.settings = prefs.all();
+      else out[k] = d[k];
+    }
+    return out;
+  }
+  // 회원이면 바뀐 칸을 기억해 뒀다가 조금 뒤 한 번에 보냄. 손님은 메모리에만
+  store(...names) {
+    if (!this.member || !this.authenticated || !this.loaded) return;
+    names.forEach((k) => this.dirty.add(k));
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.flush(), SAVE_DELAY);
+  }
+  async flush(exiting = false) {
+    clearTimeout(this.timer); this.timer = null;
+    if (!this.dirty.size || !this.member || !this.authenticated || !this.loaded) return;
+    const names = [...this.dirty], owner = this.owner;
+    this.dirty.clear();
+    if (exiting) { profileApi.patchOnExit(this.fields(names)); return; }
+    try { await profileApi.patch(this.fields(names)); }
+    catch {
+      // 실패한 칸은 다음 저장 때 다시 보냄 (그사이 다른 회원으로 바뀌었으면 버림)
+      if (owner === this.owner) { names.forEach((k) => this.dirty.add(k)); this.timer = setTimeout(() => this.flush(), SAVE_DELAY * 5); }
+    }
+  }
+  reset() { clearTimeout(this.timer); this.timer = null; this.dirty.clear(); this.loaded = false; }
+
+  async adoptMember(me) {
+    const p = me.player;
+    if (!this.member) this.guestData = { ...this.data, prefs: prefs.all() };
+    else await this.flush();
+    this.reset();
+    const owner = ++this.owner;
+    this.member = true; this.authenticated = true; this.online = true;
+    Object.assign(this.data, blank(), { playerId: p.id, name: p.nickname, coins: p.coinBalance });
+    prefs.replace({});
+    try {
+      const pr = await profileApi.get();
+      if (owner !== this.owner) return;
+      Object.assign(this.data, { look: pr.look, best: pr.best || {}, dex: pr.dex || {}, house: pr.house || [], pos: pr.position ? { name: p.nickname, ...pr.position } : null });
+      prefs.replace(pr.settings || {});
+      this.loaded = true;
+    } catch { /* 프로필을 못 읽으면 이번 판은 저장하지 않음 (서버의 기록을 기본값으로 덮지 않게) */ }
+    this.data.look = validLook(this.data.look) ? normalizeLook(this.data.look) : defaultLook();
     this.publish();
   }
-  publish() { const d = this.data; ui.set({ player: { id: d.playerId, nickname: d.name, coins: d.coins, look: d.look, inventory: d.inventory, house: d.house }, server: this.online ? 'online' : 'offline' }); }
-
-  // 다시 들어왔을 때: 저장된 주민 id로 서버에서 불러오기
-  async resume() {
-    if (!this.data.playerId) { this.publish(); return false; }
-    try { this.fromServer(await api.getPlayer(this.data.playerId)); return true; }
-    catch { this.online = false; this.publish(); return !!this.data.name; }
+  guest() {
+    this.reset();
+    this.owner++; this.member = false; this.authenticated = false; this.online = false;
+    const { prefs: kept = {}, ...back } = this.guestData || {};
+    this.guestData = null;
+    Object.assign(this.data, blank(), back);
+    prefs.replace(kept);
+    this.data.look = validLook(this.data.look) ? normalizeLook(this.data.look) : defaultLook();
+    this.publish();
   }
-
-  // 주민 등록 (같은 이름이 있으면 그 주민으로 이어서)
+  expire() {
+    this.reset();
+    this.owner++; this.authenticated = false; this.online = false;
+    this.data.coins = 0; this.data.inventory = {}; this.publish();
+  }
+  publish() {
+    const d = this.data;
+    ui.set({ player: { id: d.playerId, nickname: d.name, coins: d.coins, look: d.look, inventory: d.inventory, house: d.house },
+      account: this.member ? { id: d.playerId, nickname: d.name, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
+  }
+  async resume() {
+    try { await this.adoptMember(await authApi.me()); }
+    catch (e) {
+      // 연결 실패는 로그아웃이 아니다. 이미 회원이었으면 잠긴 상태로 보존한다.
+      if (e.status === 401 && this.member) this.expire();
+      this.publish();
+    }
+    return !!this.data.name;
+  }
   async login(name, look) {
-    this.data.name = name; this.data.look = look;
-    try { this.fromServer(await api.login(name, look)); }
-    catch { this.online = false; this.writeLocal(); this.publish(); }
+    if (this.member) {
+      if (!this.authenticated) throw new Error('다시 로그인해 주세요.');
+      this.data.look = look; this.store('look');
+    } else { this.data.name = name; this.data.look = look; }
+    this.publish();
   }
 
   // 서버가 알려 준 벨 잔액 반영 (퀘스트 보상 등)
-  setCoins(balance) { if (!Number.isFinite(balance)) return; this.data.coins = balance; this.writeLocal(); this.publish(); }
+  setCoins(balance) { if (!Number.isFinite(balance)) return; this.data.coins = balance; this.publish(); }
 
   // 마지막 위치 (섬 위 자리): 이어하기 하면 여기서 시작
-  //  지금은 이 브라우저에만 저장. 서버 API(PUT /api/v1/me/world-position)가 생기면 여기서 같이 보냄
-  //  다른 주민으로 바꾸면 쓰지 않게 이름을 같이 적어 둠
+  //  회원은 서버(players.last_position)에 저장 · 다른 주민으로 바꾸면 쓰지 않게 이름을 같이 적어 둠
   savePosition(x, z, ry) {
     this.data.pos = { name: this.data.name, x: +x.toFixed(2), z: +z.toFixed(2), ry: +ry.toFixed(2) };
-    this.writeLocal();
+    this.store('position');
   }
   lastPosition() {
     const p = this.data.pos;
@@ -66,47 +131,55 @@ export class Save {
 
   // 도감·생김새 바뀜 → 잠깐 모았다가 서버에 저장
   persist() {
-    this.writeLocal();
-    if (!this.online) return;
-    clearTimeout(this.patchT);
-    this.patchT = setTimeout(() => { api.update(this.data.playerId, { dex: this.data.dex }).catch(() => {}); }, 800);
+    this.store('dex', 'look');
   }
 
   // 미니게임 결과
   async submit(gameId, score, coins) {
     const d = this.data, prev = d.best[gameId] || 0;
-    if (this.online) {
-      try {
-        const r = await api.submitRecord(d.playerId, { gameId, score, coins });
-        this.fromServer(r.player);
-        return { best: r.bestScore, isBest: r.newBest, myRank: r.rank };
-      } catch { this.online = false; }
-    }
+    if (this.member) { d.best[gameId] = Math.max(prev, score); this.store('best'); return { best: d.best[gameId], isBest: score > prev, myRank: null, grantedCoins: 0, message: LIMITED }; }
     d.best[gameId] = Math.max(prev, score); d.coins += coins;
-    this.writeLocal(); this.publish();
+    this.publish();
     return { best: d.best[gameId], isBest: score > prev, myRank: null };
   }
 
-  async spend(amount, reason) {
+  async spend(amount) {
+    if (this.member) { toast(LIMITED); return false; }
     const d = this.data;
     if (amount > d.coins) return false;
-    if (this.online) {
-      try { this.fromServer(await api.spend(d.playerId, amount, reason)); return true; }
-      catch (e) { if (e.status === 400) return false; this.online = false; }
-    }
-    d.coins -= amount; this.writeLocal(); this.publish();
+    d.coins -= amount; this.publish();
     return true;
+  }
+
+  // 택시 요금 → { ok } 또는 { ok:false, message }
+  //  회원은 서버 원장에서 빠지고 남은 벨을 받아 옴. 응답을 못 받은 같은 요청은 같은 키로 다시 보내 두 번 빠지지 않게
+  async rideTaxi(destination, fare) {
+    if (!this.member) return (await this.spend(fare)) ? { ok: true } : { ok: false, message: '벨이 모자라요' };
+    if (!this.authenticated) return { ok: false, message: '다시 로그인해 주세요.' };
+    const owner = this.owner, req = `${owner}:${destination}:${fare}`;
+    if (this.taxiPending?.req !== req) this.taxiPending = { req, key: newKey() };
+    try {
+      const r = await walletApi.rideTaxi(destination, fare, this.taxiPending.key);
+      this.taxiPending = null;
+      if (owner !== this.owner) return { ok: false };
+      this.setCoins(r.coinBalance);
+      return { ok: true };
+    } catch (e) {
+      if (e.status) this.taxiPending = null; // 서버가 답한 거절은 다시 보내도 같음
+      if (e.code === 'INSUFFICIENT_COIN') {
+        if (owner === this.owner) this.setCoins(e.details?.coinBalance);
+        return { ok: false, message: '벨이 모자라요' };
+      }
+      return { ok: false, message: e.message || '택시를 부르지 못했어요' };
+    }
   }
 
   // 처음 한 번만 받는 도장 → 받았으면 보상 벨 수, 이미 받았으면 0
   async stamp(stampId, reward) {
+    if (this.member) { toast(LIMITED); return 0; }
     const d = this.data;
     if (d.stamps[stampId]) return 0;
-    if (this.online) {
-      try { const r = await api.stamp(d.playerId, stampId); this.fromServer(r.player); return r.reward; }
-      catch { this.online = false; }
-    }
-    d.stamps[stampId] = true; d.coins += reward; this.writeLocal(); this.publish();
+    d.stamps[stampId] = true; d.coins += reward; this.publish();
     return reward;
   }
 
@@ -118,25 +191,22 @@ export class Save {
     return this.data.look[it.kind] === id ? 1 : 0;
   }
   // 서버가 거절하면 { ok:false, message }, 성공하면 { ok:true }
-  async trade(fn, local) {
-    if (this.online) {
-      try { this.fromServer(await fn()); return { ok: true }; }
-      catch (e) { if (e.status) return { ok: false, message: e.message }; this.online = false; }
-    }
+  async trade(local) {
+    if (this.member) return { ok: false, message: LIMITED };
     const msg = local();
-    this.writeLocal(); this.publish();
+    this.publish();
     return msg ? { ok: false, message: msg } : { ok: true };
   }
   buy(itemId, count = 1) {
     const it = ITEMS[itemId], d = this.data;
-    return this.trade(() => api.buy(d.playerId, itemId, count), () => {
+    return this.trade(() => {
       if (it.price * count > d.coins) return '벨이 모자라요';
       d.coins -= it.price * count; d.inventory[itemId] = (d.inventory[itemId] || 0) + count; return null;
     });
   }
   sell(itemId, count = 1) {
     const it = ITEMS[itemId], d = this.data;
-    return this.trade(() => api.sell(d.playerId, itemId, count), () => {
+    return this.trade(() => {
       if ((d.inventory[itemId] || 0) - this.inUse(itemId) < count) return this.inUse(itemId) ? (it.kind === 'furniture' ? '집에 놓인 가구는 팔 수 없어요. 먼저 치워 주세요' : '입고 있는 옷은 팔 수 없어요') : '가진 물건이 모자라요';
       d.inventory[itemId] -= count; d.coins += sellPrice(it) * count; return null;
     });
@@ -144,7 +214,11 @@ export class Save {
   // service: wear(무료) · clinic(얼굴) · salon(머리)
   changeLook(patch, service) {
     const d = this.data;
-    return this.trade(() => api.look(d.playerId, patch, service), () => {
+    if (this.member && service === 'wear') {
+      if (Object.entries(patch).some(([, id]) => !this.owned(id))) return { ok: false, message: '가지고 있지 않은 옷이에요' };
+      d.look = wearing(d.look, patch); this.store('look'); this.publish(); return { ok: true };
+    }
+    return this.trade(() => {
       let cost = 0;
       if (service === 'clinic' && ['eyes', 'mouth', 'brows', 'cheek'].some((k) => k in patch && patch[k] !== d.look[k])) cost = SERVICES.face.price;
       if (service === 'salon') {
@@ -154,20 +228,27 @@ export class Save {
       }
       if (service === 'wear' && Object.entries(patch).some(([, id]) => !this.owned(id))) return '가지고 있지 않은 옷이에요';
       if (cost > d.coins) return '벨이 모자라요';
-      d.coins -= cost; d.look = { ...d.look, ...patch }; return null;
+      d.coins -= cost; d.look = wearing(d.look, patch); return null;
     });
+  }
+  // 직접 그린(또는 산) 윗옷 입기: 반팔 티 + 바탕색 + 앞판 그림 (거래소 디자인 버전 id) · 돈 안 듦
+  wearPrint(print, shirt) {
+    this.data.look = { ...this.data.look, top: 'tee', shirt, print };
+    this.store('look'); this.publish();
+    return { ok: true };
   }
   saveHouse(items) {
     const d = this.data;
     d.house = items.map((h) => ({ ...h }));
-    this.writeLocal(); this.publish();
-    if (!this.online) return;
-    clearTimeout(this.houseT);
-    this.houseT = setTimeout(() => { api.house(d.playerId, d.house).catch(() => {}); }, 600);
+    this.store('house'); this.publish();
   }
 
-  async ranking(gameId) {
-    if (!this.online) return null;
-    try { return await api.ranking(gameId); } catch { return null; }
-  }
+  async ranking() { return null; }
+}
+
+// 다른 윗옷으로 갈아입으면 그려 입던 앞판은 벗음
+function wearing(look, patch) {
+  const next = { ...look, ...patch };
+  if ('top' in patch) delete next.print;
+  return next;
 }

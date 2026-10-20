@@ -47,6 +47,7 @@ export function buildLandmarks(world, map) {
   VC = vcMat();
   world.markers = [];
   const L = Object.fromEntries(LANDMARKS.map((l) => [l.id, l]));
+  const tops = {};
   for (const l of LANDMARKS) {
     const fn = B[l.id];
     if (!fn) continue;
@@ -60,7 +61,7 @@ export function buildLandmarks(world, map) {
         const sg = makeSign(title); sg.position.set(dx, 0, dz); sg.rotation.y = ry; g.add(sg);
         world.addCollider({ type: 'c', x: l.x + dx, z: l.z + dz, r: 0.35 });
         world.signSpots.push({ x: l.x + dx, z: l.z + dz });
-        world.interactables.push({ x: l.x + dx + Math.sin(ry) * 0.6, z: l.z + dz + Math.cos(ry) * 0.6, r: 1.4, label: `${name} 안내판`, kind: 'dialog', name, lines });
+        world.interactables.push({ x: l.x + dx + Math.sin(ry) * 0.6, z: l.z + dz + Math.cos(ry) * 0.6, r: 1.4, label: `${name} 안내판`, kind: 'dialog', name, lines, at: l.id });
       },
       marker(x, y, z) { world.addMarker(l.x + x, y, l.z + z); },
       mini(game, label, x, z, rx, rz, r = 1.8) { world.interactables.push({ x: l.x + x, z: l.z + z, r, label, kind: 'minigame', game, ret: [l.x + rx, l.z + rz] }); },
@@ -70,9 +71,13 @@ export function buildLandmarks(world, map) {
     fn(ctx, L);
     if (!M.empty) g.add(M.build(VC));
     world.scene.add(g);
+    tops[l.id] = new THREE.Box3().setFromObject(g).max.y; // 장소 라벨을 건물 꼭대기 위에 띄우려고
   }
-  // 지도 표시용
-  world.landmarkPins = world.interactables.filter((i) => i.kind === 'dialog' && i.label.endsWith('안내판')).map((i) => ({ x: i.x, z: i.z, name: i.name.replace(/ \(.+\)$/, '') }));
+  // 지도 표시용 · a: 장소 라벨 자리 (랜드마크 가운데 꼭대기, 크기)
+  world.landmarkPins = world.interactables.filter((i) => i.kind === 'dialog' && i.label.endsWith('안내판')).map((i) => {
+    const m = L[i.at];
+    return { x: i.x, z: i.z, name: i.name.replace(/ \(.+\)$/, ''), a: m && { x: m.x, z: m.z, y: Number.isFinite(tops[m.id]) ? tops[m.id] : 2, hw: m.hw, hd: m.hd } };
+  });
   world.guLabels = GU.map((g) => ({ name: g.name, x: g.c[0], z: g.c[1] }));
 }
 
@@ -180,7 +185,7 @@ const B = {
     M.box(0.06, 0.8, 0.06, '#8e9a8c', 0.24, 1.75, 2.15, 0, 0.2);
     col(-0.35, 0.35, 1.65, 2.35);
     for (let i = 0; i < 6; i++) M.box(0.12, 0.02, 0.5, '#7cc6f2', -1.6, 0.02, -2.8 + i * 1.1); // 바닥분수
-    sign('광화문광장', '광화문광장', ['세종대왕 동상과 이순신 장군 동상이 있는\n서울의 한가운데 광장이에요.', '북쪽으로 가면 경복궁, 남쪽으로 가면 숭례문,\n동쪽엔 청계천이 흘러요.', '서울은 동서로 걸어서 약 1분!\nShift를 누르면 더 빨리 달릴 수 있어요.'], 1.7, 0.4);
+    sign('광화문광장', '광화문광장', ['세종대왕 동상과 이순신 장군 동상이 있는\n서울의 한가운데 광장이에요.', '북쪽으로 가면 경복궁, 남쪽으로 가면 숭례문,\n동쪽엔 청계천이 흘러요.', '서울은 동서로 걸어서 약 1분!'], 1.7, 0.4);
   },
   heunginjimun({ M, col, sign }) {
     M.box(3.4, 0.6, 2.4, STONE, 0, 0.3, -0.3); // 옹성 느낌의 둥근 석축
@@ -278,7 +283,7 @@ const B = {
     M.box(1.2, 0.8, 0.5, '#efe9dd', 0, 0.4, -0.8); // 계단
     M.box(5.4, 0.05, 0.9, '#4fa8e0', 0, 0.03, 1.8); // 거울못
     col(-3.75, -1.05, -1.15, 1.15); col(1.05, 3.75, -1.15, 1.15); col(-0.7, 0.7, -1.1, -0.5); col(-2.7, 2.7, 1.35, 2.25);
-    sign('국립중앙박물관', '국립중앙박물관 (용산구)', ['우리나라 최대의 박물관, 국립중앙박물관이에요.\n용산가족공원 바로 옆이에요.'], 0.9, -2.0);
+    sign('국립중앙박물관', '국립중앙박물관 (용산구)', ['우리나라 최대의 박물관, 국립중앙박물관이에요.\n용산가족공원 바로 옆이에요.'], 0.9, -2.0, Math.PI);
   },
   seoulforest({ sign, tree, l, M, add, world }) {
     for (let i = 0; i < 30; i++) {

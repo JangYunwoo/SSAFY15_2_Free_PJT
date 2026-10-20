@@ -3,7 +3,7 @@
 //  개발: vite가 /api → http://localhost:8080 으로 넘김
 //  배포: VITE_API_BASE 에 백엔드 주소를 넣으면 그쪽으로 보냄
 // ============================================================
-const BASE = `${import.meta.env.VITE_API_BASE || ''}/api`;
+const BASE = `${import.meta.env?.VITE_API_BASE || ''}/api`;
 
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }

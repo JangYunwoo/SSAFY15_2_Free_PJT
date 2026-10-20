@@ -1,172 +1,432 @@
 package com.ssafy.seoulisland.property;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.ssafy.seoulisland.global.error.ApiException;
-import com.ssafy.seoulisland.player.JsonText;
-import com.ssafy.seoulisland.player.Player;
-import com.ssafy.seoulisland.player.PlayerRepository;
-import com.ssafy.seoulisland.player.PlayerService;
-import com.ssafy.seoulisland.shop.PlayerItemRepository;
-import com.ssafy.seoulisland.shop.ShopDtos.HouseItem;
-import com.ssafy.seoulisland.shop.ShopService;
+import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.mvp.BusinessOperations;
+import com.ssafy.seoulisland.shop.ItemCatalog;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * MVP 5 집·부동산. 가격·소유자·공간은 모두 서버가 정하고, 클라이언트는 필지·공간 id 만 보낸다.
+ *
+ * <p>잠금 순서는 모든 쓰기에서 같다: players 행 → (구매) parcel 행 → (배치) space 행.
+ * players 행을 먼저 잡는 것은 {@link BusinessOperations} 의 약속이고, 같은 사람의 겹친 요청도 여기서 줄 선다.
+ * 서로 다른 사람이 같은 필지를 사면 parcel 행 잠금에서 줄 서고, 늦은 쪽은 이미 팔린 것을 본다.
+ * 마지막 안전장치는 property_instances.parcel_id 유일 조건이다.
+ *
+ * <p>남의 공간은 존재 여부도 알려 주지 않는다 (404).
+ */
 @Service
-@Transactional
 public class PropertyService {
-    private static final Map<String, Integer> PRICES = Map.of("sunny", 1200, "garden", 1900);
-    private static final Map<String, double[]> FURNITURE = Map.of(
-            "sofa_mint", new double[] {2.2, 1.0}, "table_round", new double[] {1.2, 1.2},
-            "chair_wood", new double[] {0.7, 0.7}, "bed_pink", new double[] {1.6, 2.4},
-            "lamp_floor", new double[] {0.6, 0.6});
+    private static final String FURNITURE_CODE_PREFIX = "MVP5_FURNITURE_";
+    /** 프론트 interior.js 에서 가구 놓는 칸이 닿는 범위 (V15 CHECK 와 같다). */
+    static final double MAX_X = 4.1, MIN_Z = -3.1, MAX_Z = 3.0;
+    static final int MAX_PLACEMENTS = 40;
+    /** 섬 밖 좌표를 막는 넉넉한 상한. 실제로 걸을 수 있는 자리인지는 프론트가 다시 확인한다. */
+    static final double MAX_WORLD = 10_000;
 
-    public record PropertyState(com.ssafy.seoulisland.player.PlayerDtos.PlayerResponse player,
-                                List<String> owned, Map<String, List<Map<String, Object>>> layouts) { }
+    private final JdbcClient db;
+    private final BusinessOperations operations;
+    private final ItemCatalog catalog;
+    private final JsonMapper json;
 
-    private final PlayerRepository playerRepository;
-    private final PlayerService players;
-    private final PlayerPropertyRepository properties;
-    private final PlayerItemRepository inventory;
-    private final ShopService shop;
-    private final JsonText json;
-
-    public PropertyService(PlayerRepository playerRepository, PlayerService players,
-                           PlayerPropertyRepository properties, PlayerItemRepository inventory,
-                           ShopService shop, JsonText json) {
-        this.playerRepository = playerRepository;
-        this.players = players;
-        this.properties = properties;
-        this.inventory = inventory;
-        this.shop = shop;
-        this.json = json;
+    public PropertyService(JdbcClient db, BusinessOperations operations, ItemCatalog catalog, JsonMapper json) {
+        this.db = db; this.operations = operations; this.catalog = catalog; this.json = json;
     }
 
-    private Player lockedPlayer(Long id) {
-        return playerRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> ApiException.notFound("주민을 찾을 수 없어요"));
+    public record Placement(String itemId, double x, double z, int rot) {}
+
+    // --- 조회 ----------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> parcels(UUID account) {
+        UUID p = player(account, false);
+        var items = db.sql("""
+            SELECT pp.id, pp.parcel_code, pp.name, pp.district, pp.property_type, pp.base_price, pp.sale_status,
+                   pp.furniture_allowance::text AS allowance, oa.owner_player_id AS owner
+            FROM property_parcels pp
+            LEFT JOIN property_instances pi ON pi.parcel_id = pp.id
+            LEFT JOIN owned_assets oa ON oa.id = pi.owned_asset_id
+            WHERE pp.sale_status <> 'DISABLED'
+            ORDER BY pp.sort_order, pp.parcel_code
+            """).query((rs, i) -> {
+                Object owner = rs.getObject("owner");
+                String status = owner == null ? ("AVAILABLE".equals(rs.getString("sale_status")) ? "AVAILABLE" : "UNAVAILABLE")
+                        : p.equals(owner) ? "MINE" : "SOLD";
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("parcelId", rs.getObject("id"));
+                m.put("parcelCode", rs.getString("parcel_code"));
+                m.put("name", rs.getString("name"));
+                m.put("district", rs.getString("district"));
+                m.put("propertyType", rs.getString("property_type"));
+                m.put("price", rs.getLong("base_price"));
+                m.put("status", status);
+                m.put("furnitureAllowance", json.readTree(rs.getString("allowance")));
+                return m;
+            }).list();
+        return Map.of("items", items);
     }
 
-    private void grantStarter(Player player) {
-        if (properties.findByPlayerId(player.getId()).isEmpty()) {
-            properties.save(new PlayerProperty(player, "sunny"));
+    @Transactional(readOnly = true)
+    public Map<String, Object> mine(UUID account) {
+        UUID p = player(account, false);
+        var items = db.sql("""
+            SELECT oa.id AS property_id, pp.id AS parcel_id, pp.parcel_code, pp.name, pp.district, pi.property_type,
+                   pi.purchase_price, pi.created_at, si.id AS space_id, si.layout_version
+            FROM owned_assets oa
+            JOIN property_instances pi ON pi.owned_asset_id = oa.id
+            JOIN property_parcels pp ON pp.id = pi.parcel_id
+            JOIN space_instances si ON si.property_asset_id = oa.id
+            WHERE oa.owner_player_id = ? AND oa.asset_type = 'PROPERTY' AND oa.lifecycle_status = 'ACTIVE'
+            ORDER BY pi.created_at, oa.id
+            """).param(p).query((rs, i) -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("propertyId", rs.getObject("property_id"));
+                m.put("parcelId", rs.getObject("parcel_id"));
+                m.put("parcelCode", rs.getString("parcel_code"));
+                m.put("name", rs.getString("name"));
+                m.put("district", rs.getString("district"));
+                m.put("propertyType", rs.getString("property_type"));
+                m.put("purchasePrice", rs.getLong("purchase_price"));
+                m.put("purchasedAt", rs.getObject("created_at", java.time.OffsetDateTime.class).toString());
+                m.put("spaceId", rs.getObject("space_id"));
+                m.put("layoutVersion", rs.getLong("layout_version"));
+                return m;
+            }).list();
+        return Map.of("items", items);
+    }
+
+    // --- 구매 ----------------------------------------------------------------
+
+    /** 최초 분양 구매. 결제·자산·소유권·공간 생성을 한 트랜잭션에서 처리하고, 하나라도 실패하면 전부 되돌린다. */
+    @Transactional
+    public BusinessOperations.Result purchase(UUID account, UUID parcelId, String key) {
+        UUID p = player(account, true);
+        return operations.execute(p, "PROPERTY_BUY", key, "property:" + parcelId, 201, op -> {
+            var parcel = db.sql("SELECT base_price, sale_status, property_type FROM property_parcels WHERE id=? FOR UPDATE")
+                    .param(parcelId).query((rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3)}).optional()
+                    .orElseThrow(() -> new ApiProblem(404, "PARCEL_NOT_FOUND", "없는 집입니다."));
+            long price = (long) parcel[0];
+            var owner = db.sql("""
+                SELECT oa.owner_player_id FROM property_instances pi JOIN owned_assets oa ON oa.id = pi.owned_asset_id
+                WHERE pi.parcel_id=?
+                """).param(parcelId).query(UUID.class).optional();
+            if (owner.isPresent())
+                throw owner.get().equals(p)
+                        ? new ApiProblem(409, "ALREADY_OWNED", "이미 가진 집입니다.")
+                        : new ApiProblem(409, "PARCEL_SOLD", "다른 주민이 먼저 산 집입니다.");
+            if (!"AVAILABLE".equals(parcel[1]))
+                throw new ApiProblem(409, "PARCEL_NOT_FOR_SALE", "지금은 팔지 않는 집입니다.");
+            long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
+            if (balance < price)
+                throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
+
+            long after = db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
+                    .params(price, p).query(Long.class).single();
+            UUID asset = UUID.randomUUID(), space = UUID.randomUUID();
+            db.sql("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status,tradable) VALUES(?,'PROPERTY',?,'ACTIVE',FALSE)")
+                    .params(asset, p).update();
+            db.sql("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price) VALUES(?,?,?,?)")
+                    .params(asset, parcelId, parcel[2], price).update();
+            db.sql("INSERT INTO space_instances(id,property_asset_id) VALUES(?,?)").params(space, asset).update();
+            db.sql("INSERT INTO asset_transfers(id,asset_id,to_player_id,transfer_type,business_operation_id) VALUES(?,?,?,'CREATE',?)")
+                    .params(UUID.randomUUID(), asset, p, op).update();
+            db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'PROPERTY_BUY',?,?)")
+                    .params(UUID.randomUUID(), p, -price, after, asset, op).update();
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("operationId", op);
+            body.put("propertyId", asset);
+            body.put("parcelId", parcelId);
+            body.put("spaceId", space);
+            body.put("price", price);
+            body.put("coinBalance", after);
+            return body;
+        });
+    }
+
+    /** 기본 가구와 별도로 구매한 가구를 기존 inventory_stacks에 기록한다. */
+    @Transactional
+    public BusinessOperations.Result purchaseFurniture(UUID account, String itemId, String key) {
+        UUID p = player(account, true);
+        ItemCatalog.Item item = catalog.item(itemId);
+        if (!item.furnitureKind())
+            throw new ApiProblem(400, "INVALID_FURNITURE", "구매할 수 없는 가구입니다.");
+        return operations.execute(p, "FURNITURE_BUY", key, "furniture:" + itemId, 201, op -> {
+            long price = item.price();
+            long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
+            if (balance < price)
+                throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
+
+            String code = FURNITURE_CODE_PREFIX + itemId;
+            db.sql("""
+                INSERT INTO item_definitions(code,name,item_type,base_price,stackable,tradable)
+                VALUES(?,?,'FURNITURE',?,TRUE,FALSE) ON CONFLICT(code) DO NOTHING
+                """).params(code, item.name(), price).update();
+            UUID definition = db.sql("SELECT id FROM item_definitions WHERE code=? AND item_type='FURNITURE'")
+                    .param(code).query(UUID.class).single();
+            int quantity = db.sql("""
+                INSERT INTO inventory_stacks(player_id,item_definition_id,quantity)
+                VALUES(?,?,1) ON CONFLICT(player_id,item_definition_id)
+                DO UPDATE SET quantity=inventory_stacks.quantity+1,row_version=inventory_stacks.row_version+1
+                RETURNING quantity
+                """).params(p, definition).query(Integer.class).single();
+            long after = db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
+                    .params(price, p).query(Long.class).single();
+            db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'SHOP_PURCHASE',?,?)")
+                    .params(UUID.randomUUID(), p, -price, after, definition, op).update();
+            return Map.of("itemId", itemId, "quantity", quantity, "price", price, "coinBalance", after);
+        });
+    }
+
+    // --- 공간 입장·퇴장 ------------------------------------------------------
+
+    /**
+     * 내 공간에 들어간다. 돌아갈 섬 위치를 서버에 남기고 마지막 위치도 그 자리로 둔다.
+     * 그래서 공간 안에서 창을 닫아도 다시 들어오면 들어가기 전 자리에서 이어진다.
+     * 이미 어떤 공간에 있으면 처음 들어갈 때의 섬 위치를 그대로 둔다.
+     */
+    @Transactional
+    public Map<String, Object> enter(UUID account, UUID spaceId, Map<String, Double> returnPosition) {
+        UUID p = player(account, true);
+        Space s = ownedSpace(p, spaceId, false);
+        String position = json.writeValueAsString(returnPosition);
+        db.sql("""
+            INSERT INTO player_space_presence(player_id,space_id,return_position) VALUES(?,?,CAST(? AS jsonb))
+            ON CONFLICT (player_id) DO UPDATE SET space_id=EXCLUDED.space_id, entered_at=now()
+            """).params(p, spaceId, position).update();
+        db.sql("""
+            UPDATE players SET last_position=(SELECT return_position FROM player_space_presence WHERE player_id=?),
+                   row_version=row_version+1, updated_at=now() WHERE id=?
+            """).params(p, p).update();
+        Map<String, Object> body = layout(s);
+        body.put("returnPosition", presenceOf(p).get("returnPosition"));
+        return body;
+    }
+
+    /** 공간에서 나온다. 들어가기 전 섬 위치를 돌려준다. 이미 나왔으면 마지막 위치를 그대로 돌려준다 (재시도 안전). */
+    @Transactional
+    public Map<String, Object> exit(UUID account, UUID spaceId) {
+        UUID p = player(account, true);
+        ownedSpace(p, spaceId, false);
+        var stored = db.sql("SELECT return_position::text FROM player_space_presence WHERE player_id=? AND space_id=?")
+                .params(p, spaceId).query(String.class).optional();
+        if (stored.isPresent()) {
+            db.sql("UPDATE players SET last_position=CAST(? AS jsonb),row_version=row_version+1,updated_at=now() WHERE id=?")
+                    .params(stored.get(), p).update();
+            db.sql("DELETE FROM player_space_presence WHERE player_id=?").param(p).update();
         }
+        String last = db.sql("SELECT last_position::text FROM players WHERE id=?").param(p).query(String.class).optional().orElse(null);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("spaceId", spaceId);
+        body.put("returnPosition", last == null ? null : json.readTree(last));
+        return body;
     }
 
-    private PropertyState response(Player player) {
-        List<String> owned = new ArrayList<>();
-        Map<String, List<Map<String, Object>>> layouts = new LinkedHashMap<>();
-        for (PlayerProperty property : properties.findByPlayerId(player.getId())) {
-            owned.add(property.getPropertyId());
-            layouts.put(property.getPropertyId(), json.readList(property.getLayoutJson()));
+    /** 재접속 복구: 지금 들어가 있는 공간. 없으면 null. 공간을 잃었으면(소유권 이전 등) 기록을 지우고 null. */
+    @Transactional
+    public Map<String, Object> presence(UUID account) {
+        UUID p = player(account, true);
+        Map<String, Object> current = presenceOf(p);
+        if (current == null) return null;
+        var still = db.sql("""
+            SELECT 1 FROM space_instances si JOIN owned_assets oa ON oa.id = si.property_asset_id
+            WHERE si.id=? AND oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE'
+            """).params(current.get("spaceId"), p).query(Integer.class).optional();
+        if (still.isEmpty()) {
+            db.sql("DELETE FROM player_space_presence WHERE player_id=?").param(p).update();
+            return null;
         }
-        return new PropertyState(players.toResponse(player), owned, layouts);
+        return current;
     }
 
-    public PropertyState get(Long playerId) {
-        Player player = lockedPlayer(playerId);
-        grantStarter(player); // 기존 체험의 시작 집은 벨을 소급 차감하지 않고 지급한다.
-        return response(player);
+    private Map<String, Object> presenceOf(UUID p) {
+        return db.sql("SELECT space_id, return_position::text AS pos FROM player_space_presence WHERE player_id=?").param(p)
+                .query((rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("spaceId", rs.getObject("space_id"));
+                    m.put("returnPosition", json.readTree(rs.getString("pos")));
+                    return m;
+                }).optional().orElse(null);
     }
 
-    public PropertyState buyProperty(Long playerId, String propertyId) {
-        Integer price = PRICES.get(propertyId);
-        if (price == null) throw ApiException.badRequest("없는 집이에요");
-        Player player = lockedPlayer(playerId);
-        grantStarter(player);
-        if (properties.findByPlayerIdAndPropertyId(playerId, propertyId).isPresent()) {
-            throw ApiException.badRequest("이미 구매한 집이에요");
-        }
-        if (!player.spend(price)) throw ApiException.badRequest("벨이 모자라요");
-        properties.save(new PlayerProperty(player, propertyId));
-        return response(player);
+    // --- 가구 배치 -----------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> placements(UUID account, UUID spaceId) {
+        return layout(ownedSpace(player(account, false), spaceId, false));
     }
 
-    public PropertyState buyFurniture(Long playerId, String itemId) {
-        if (!FURNITURE.containsKey(itemId)) throw ApiException.badRequest("없는 가구예요");
-        Player player = lockedPlayer(playerId);
-        grantStarter(player);
-        shop.buy(playerId, itemId, 1); // 기존 상점의 재고·벨 차감과 같은 트랜잭션
-        return response(player);
-    }
-
-    public PropertyState saveLayout(Long playerId, String propertyId, List<HouseItem> items) {
-        Player player = lockedPlayer(playerId);
-        grantStarter(player);
-        PlayerProperty property = properties.findByPlayerIdAndPropertyId(playerId, propertyId)
-                .orElseThrow(() -> ApiException.badRequest("소유하지 않은 집이에요"));
-        if (items == null || items.size() > 20) throw ApiException.badRequest("가구는 집마다 최대 20개까지 놓을 수 있어요");
+    /**
+     * 배치 전체를 한 번에 바꾼다. 클라이언트가 본 {@code layoutVersion} 이 지금과 다르면 409 STALE_VERSION.
+     * 놓을 수 있는 가구와 개수는 필지의 기본 가구(furniture_allowance)로 서버가 정한다.
+     */
+    @Transactional
+    public Map<String, Object> saveLayout(UUID account, UUID spaceId, long layoutVersion, List<Placement> items) {
+        UUID p = player(account, true);
+        Space s = ownedSpace(p, spaceId, true);
+        if (s.version != layoutVersion)
+            throw new ApiProblem(409, "STALE_VERSION", "다른 곳에서 배치가 바뀌었습니다. 다시 불러와 주세요.",
+                    Map.of("layoutVersion", s.version));
+        validate(items, effectiveAllowance(s));
+        db.sql("DELETE FROM placed_assets WHERE space_id=?").param(spaceId).update();
         for (int i = 0; i < items.size(); i++) {
-            HouseItem item = items.get(i);
-            validatePlacement(item, items.subList(0, i));
+            Placement it = items.get(i);
+            db.sql("INSERT INTO placed_assets(id,space_id,item_code,position_x,position_z,rotation_quarter,sort_order) VALUES(?,?,?,?,?,?,?)")
+                    .params(UUID.randomUUID(), spaceId, it.itemId(), round(it.x()), round(it.z()), it.rot(), i).update();
         }
+        db.sql("UPDATE space_instances SET layout_version=layout_version+1,updated_at=now() WHERE id=?").param(spaceId).update();
+        return layout(ownedSpace(p, spaceId, false));
+    }
+
+    private void validate(List<Placement> items, Map<String, Integer> allowance) {
+        if (items.size() > MAX_PLACEMENTS)
+            throw new ApiProblem(400, "INVALID_PLACEMENT", "가구는 " + MAX_PLACEMENTS + "개까지 놓을 수 있습니다.");
         Map<String, Integer> used = new HashMap<>();
-        for (Map<String, Object> old : json.readList(player.getHouseJson())) {
-            if (old.get("itemId") instanceof String id) used.merge(id, 1, Integer::sum);
-        }
-        for (PlayerProperty other : properties.findByPlayerId(playerId)) {
-            if (other.getPropertyId().equals(propertyId)) continue;
-            for (Map<String, Object> old : json.readList(other.getLayoutJson())) {
-                if (old.get("itemId") instanceof String id) used.merge(id, 1, Integer::sum);
+        List<Placement> accepted = new ArrayList<>();
+        for (Placement it : items) {
+            if (it.itemId() == null || catalog.all().stream().noneMatch(c -> c.id().equals(it.itemId()) && c.furnitureKind()))
+                throw new ApiProblem(400, "INVALID_PLACEMENT", "놓을 수 없는 물건입니다.", Map.of("itemId", String.valueOf(it.itemId())));
+            if (!Double.isFinite(it.x()) || !Double.isFinite(it.z()) || Math.abs(it.x()) > MAX_X || it.z() < MIN_Z || it.z() > MAX_Z)
+                throw new ApiProblem(400, "INVALID_PLACEMENT", "방 밖에는 놓을 수 없습니다.", Map.of("itemId", it.itemId()));
+            if (it.rot() < 0 || it.rot() > 3)
+                throw new ApiProblem(400, "INVALID_PLACEMENT", "회전은 0~3(90도 단위)입니다.", Map.of("itemId", it.itemId()));
+            var furniture = catalog.item(it.itemId());
+            double hw = (it.rot() % 2 == 0 ? furniture.width() : furniture.depth()) / 2;
+            double hd = (it.rot() % 2 == 0 ? furniture.depth() : furniture.width()) / 2;
+            if (it.x() - hw < -4.8 || it.x() + hw > 4.8 || it.z() - hd < -3.8 || it.z() + hd > 3.8)
+                throw new ApiProblem(400, "INVALID_PLACEMENT", "집 밖에는 놓을 수 없습니다.");
+            if (overlaps(it.x(), it.z(), hw, hd, -4.25, -2.75, -3.6, -2.7)
+                    || overlaps(it.x(), it.z(), hw, hd, -0.8, 0.8, 2.3, 3.9))
+                throw new ApiProblem(400, "INVALID_PLACEMENT", "출입구나 고정 가구와 겹칩니다.");
+            for (Placement other : accepted) {
+                var otherFurniture = catalog.item(other.itemId());
+                double ow = (other.rot() % 2 == 0 ? otherFurniture.width() : otherFurniture.depth()) / 2;
+                double od = (other.rot() % 2 == 0 ? otherFurniture.depth() : otherFurniture.width()) / 2;
+                if (overlaps(it.x(), it.z(), hw, hd, other.x() - ow, other.x() + ow, other.z() - od, other.z() + od))
+                    throw new ApiProblem(400, "INVALID_PLACEMENT", "다른 가구와 겹칩니다.");
             }
-        }
-        for (HouseItem item : items) used.merge(item.itemId(), 1, Integer::sum);
-        for (var entry : used.entrySet()) {
-            int have = inventory.findByPlayerIdAndItemId(playerId, entry.getKey())
-                    .map(it -> it.getCount()).orElse(0);
-            if (entry.getValue() > have) throw ApiException.badRequest("구매한 개수보다 많이 놓을 수 없어요");
-        }
-        List<Map<String, Object>> layout = items.stream().map(item -> {
-            Map<String, Object> value = new LinkedHashMap<>();
-            value.put("itemId", item.itemId());
-            value.put("x", Math.round(item.x() * 100) / 100.0);
-            value.put("z", Math.round(item.z() * 100) / 100.0);
-            value.put("rot", item.rot());
-            return value;
-        }).toList();
-        property.setLayoutJson(json.writeList(layout));
-        return response(player);
-    }
-
-    private void validatePlacement(HouseItem item, List<HouseItem> existing) {
-        if (item == null || !FURNITURE.containsKey(item.itemId()) || !Double.isFinite(item.x())
-                || !Double.isFinite(item.z()) || item.rot() < 0 || item.rot() > 3) {
-            throw ApiException.badRequest("배치 좌표가 올바르지 않아요");
-        }
-        double[] size = FURNITURE.get(item.itemId());
-        double hw = size[item.rot() % 2] / 2;
-        double hd = size[1 - item.rot() % 2] / 2;
-        double x = item.x(), z = item.z();
-        double epsilon = 1e-8;
-        if (x - hw < -4.8 - epsilon || x + hw > 4.8 + epsilon
-                || z - hd < -3.8 - epsilon || z + hd > 3.8 + epsilon) {
-            throw ApiException.badRequest("집 밖에는 놓을 수 없어요");
-        }
-        if (overlaps(x - hw, x + hw, z - hd, z + hd, -4.25, -2.75, -3.6, -2.7)) {
-            throw ApiException.badRequest("옷장과 겹쳐요");
-        }
-        if (overlaps(x - hw, x + hw, z - hd, z + hd, -0.8, 0.8, 2.3, 3.9)) {
-            throw ApiException.badRequest("출입 통로를 막을 수 없어요");
-        }
-        for (HouseItem other : existing) {
-            double[] otherSize = FURNITURE.get(other.itemId());
-            double ow = otherSize[other.rot() % 2] / 2;
-            double od = otherSize[1 - other.rot() % 2] / 2;
-            if (overlaps(x - hw, x + hw, z - hd, z + hd,
-                    other.x() - ow, other.x() + ow, other.z() - od, other.z() + od)) {
-                throw ApiException.badRequest("다른 가구와 겹쳐요");
-            }
+            int count = used.merge(it.itemId(), 1, Integer::sum);
+            if (count > allowance.getOrDefault(it.itemId(), 0))
+                throw new ApiProblem(422, "FURNITURE_NOT_OWNED", "이 집에서 놓을 수 있는 개수를 넘었습니다.",
+                        Map.of("itemId", it.itemId(), "allowed", allowance.getOrDefault(it.itemId(), 0)));
+            accepted.add(it);
         }
     }
 
-    private boolean overlaps(double ax0, double ax1, double az0, double az1,
-                             double bx0, double bx1, double bz0, double bz1) {
-        return ax0 < bx1 - 0.05 && ax1 > bx0 + 0.05 && az0 < bz1 - 0.05 && az1 > bz0 + 0.05;
+    private static boolean overlaps(double x, double z, double hw, double hd,
+                                    double bx0, double bx1, double bz0, double bz1) {
+        return x - hw < bx1 - 0.05 && x + hw > bx0 + 0.05
+                && z - hd < bz1 - 0.05 && z + hd > bz0 + 0.05;
+    }
+
+    private static BigDecimal round(double v) { return BigDecimal.valueOf(v).setScale(2, java.math.RoundingMode.HALF_UP); }
+
+    // --- 공통 ----------------------------------------------------------------
+
+    private record Space(UUID id, UUID propertyId, UUID owner, String name, String propertyType, long version, JsonNode allowance) {}
+
+    /** 세션 플레이어가 가진 공간만 찾는다. 남의 공간이거나 없으면 똑같이 404. */
+    private Space ownedSpace(UUID p, UUID spaceId, boolean lock) {
+        return db.sql("""
+            SELECT si.id, oa.id AS property_id, oa.owner_player_id AS owner, pp.name, pi.property_type, si.layout_version, pp.furniture_allowance::text AS allowance
+            FROM space_instances si
+            JOIN owned_assets oa ON oa.id = si.property_asset_id
+            JOIN property_instances pi ON pi.owned_asset_id = oa.id
+            JOIN property_parcels pp ON pp.id = pi.parcel_id
+            WHERE si.id=? AND oa.owner_player_id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status='ACTIVE'
+            """ + (lock ? " FOR UPDATE OF si" : "")).params(spaceId, p)
+                .query((rs, i) -> new Space(rs.getObject("id", UUID.class), rs.getObject("property_id", UUID.class), rs.getObject("owner", UUID.class), rs.getString("name"),
+                        rs.getString("property_type"), rs.getLong("layout_version"), json.readTree(rs.getString("allowance"))))
+                .optional().orElseThrow(() -> new ApiProblem(404, "SPACE_NOT_FOUND", "공간을 찾을 수 없습니다."));
+    }
+
+    /** 기본 가구는 집마다, 구매 가구는 전체 집에서 공유한다. 다른 집의 초과 배치만 구매 수량을 사용한다. */
+    private Map<String, Integer> effectiveAllowance(Space s) {
+        Map<String, Integer> allowed = new LinkedHashMap<>();
+        s.allowance.properties().forEach(entry -> allowed.put(entry.getKey(), entry.getValue().asInt(0)));
+        Map<String, Integer> purchased = new HashMap<>();
+        db.sql("""
+            SELECT i.code, stock.quantity FROM inventory_stacks stock
+            JOIN item_definitions i ON i.id=stock.item_definition_id
+            WHERE stock.player_id=? AND i.item_type='FURNITURE'
+            """).param(s.owner).query((rs, i) -> Map.entry(rs.getString("code"), rs.getInt("quantity")))
+                .list().forEach(entry -> {
+                    if (entry.getKey().startsWith(FURNITURE_CODE_PREFIX))
+                        purchased.put(entry.getKey().substring(FURNITURE_CODE_PREFIX.length()), entry.getValue());
+                });
+        if (purchased.isEmpty()) return allowed;
+
+        Map<String, Integer> usedElsewhere = new HashMap<>();
+        db.sql("""
+            SELECT pa.item_code, pp.furniture_allowance::text AS base, COUNT(*) AS used
+            FROM placed_assets pa
+            JOIN space_instances si ON si.id=pa.space_id
+            JOIN owned_assets oa ON oa.id=si.property_asset_id
+            JOIN property_instances pi ON pi.owned_asset_id=oa.id
+            JOIN property_parcels pp ON pp.id=pi.parcel_id
+            WHERE oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE' AND si.id<>? AND pa.item_code IS NOT NULL
+            GROUP BY si.id, pa.item_code, pp.furniture_allowance
+            """).params(s.owner, s.id).query((rs, i) -> {
+                String code = rs.getString("item_code");
+                int base = json.readTree(rs.getString("base")).path(code).asInt(0);
+                return Map.entry(code, Math.max(0, rs.getInt("used") - base));
+            }).list().forEach(entry -> usedElsewhere.merge(entry.getKey(), entry.getValue(), Integer::sum));
+        purchased.forEach((code, quantity) -> allowed.merge(code,
+                Math.max(0, quantity - usedElsewhere.getOrDefault(code, 0)), Integer::sum));
+        return allowed;
+    }
+
+    private Map<String, Object> layout(Space s) {
+        var items = db.sql("""
+            SELECT id, item_code, position_x, position_z, rotation_quarter FROM placed_assets
+            WHERE space_id=? ORDER BY sort_order, id
+            """).param(s.id).query((rs, i) -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", rs.getObject("id"));
+                m.put("itemId", rs.getString("item_code"));
+                m.put("x", rs.getBigDecimal("position_x").doubleValue());
+                m.put("z", rs.getBigDecimal("position_z").doubleValue());
+                m.put("rot", rs.getInt("rotation_quarter"));
+                return m;
+            }).list();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("spaceId", s.id);
+        body.put("propertyId", s.propertyId);
+        body.put("name", s.name);
+        body.put("propertyType", s.propertyType);
+        body.put("layoutVersion", s.version);
+        body.put("furnitureAllowance", effectiveAllowance(s));
+        body.put("items", new ArrayList<>(items));
+        return body;
+    }
+
+    private UUID player(UUID account, boolean lock) {
+        return db.sql("SELECT id FROM players WHERE account_id=?" + (lock ? " FOR UPDATE" : "")).param(account).query(UUID.class).optional()
+                .orElseThrow(() -> new ApiProblem(401, "AUTH_REQUIRED", "플레이어를 찾을 수 없습니다."));
+    }
+
+    static Map<String, Double> position(Map<String, Object> raw) {
+        if (raw == null) throw new ApiProblem(400, "INVALID_REQUEST", "returnPosition 이 필요합니다.");
+        Map<String, Double> clean = new LinkedHashMap<>();
+        for (String k : List.of("x", "z", "ry")) {
+            if (!(raw.get(k) instanceof Number n) || !Double.isFinite(n.doubleValue()) || Math.abs(n.doubleValue()) > MAX_WORLD)
+                throw new ApiProblem(400, "INVALID_REQUEST", "returnPosition." + k + " 는 숫자여야 합니다.");
+            clean.put(k, n.doubleValue());
+        }
+        if (raw.size() != 3) throw new ApiProblem(400, "INVALID_REQUEST", "returnPosition 은 x, z, ry 만 받습니다.");
+        return clean;
     }
 }

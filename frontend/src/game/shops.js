@@ -6,8 +6,28 @@
 import * as THREE from 'three';
 import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { toonify } from './myVehicle.js';
 
 const W = 4.4, D = 3.4;
+
+// 서울섬 은행 모델: seoul-building-kit-v1 의 한국은행 구 본관 (Blender 제작 · 1m 단위 · 정면 +z · 바닥 y=0)
+//  원본은 폭 30.8m 라 섬 크기로 줄임. 부지·나무·가로등(GEO-SITE*)과 실제 은행 이름 글자(GEO-BRANDING)는 빼고
+//  건물(GEO-BUILDING*)만 씀 — 바닥 광장과 간판은 게임이 그림
+const BANK_GLB = `${import.meta.env.BASE_URL}models/bank_of_korea.glb`;
+const BANK_SCALE = 0.21;
+let bankModel = null;
+function loadBankModel() {
+  return (bankModel ??= new GLTFLoader().loadAsync(BANK_GLB).then(({ scene }) => {
+    const drop = [];
+    scene.traverse((o) => { if (o.isMesh && !o.name.startsWith('GEO-BUILDING')) drop.push(o); });
+    for (const o of drop) o.removeFromParent();
+    toonify(scene);
+    scene.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
+    scene.scale.setScalar(BANK_SCALE);
+    return scene;
+  }));
+}
 
 function signboard(add, text, { w = 3.0, h = 0.6, bg = '#fff6dc', fg = '#6b4f2e', y = 2.7, z = D / 2 + 0.08 } = {}) {
   const tex = signTexture(text, { w: Math.round(w * 40), h: Math.round(h * 40), size: Math.round(h * 24), bg, fg });
@@ -64,6 +84,19 @@ function stripeTex(a, b) {
   return (stripeCache[key] = t);
 }
 
+// 앞마당 전시용 동글동글 자동차 (옆으로 긴 차 · 앞이 +x)
+function toyCar(M, color, x, z, ry = 0) {
+  const c = Math.cos(ry), sn = Math.sin(ry);
+  const at = (dx, dz) => [x + dx * c + dz * sn, z - dx * sn + dz * c];
+  const P = (dx, y, dz) => { const [px, pz] = at(dx, dz); return [px, y, pz]; };
+  M.box(1.7, 0.42, 0.82, color, ...P(0, 0.5, 0), ry);
+  M.box(0.95, 0.38, 0.74, color, ...P(-0.1, 0.88, 0), ry);
+  for (const sx of [-1, 1]) M.box(0.4, 0.26, 0.76, '#bfe6f7', ...P(-0.1 + sx * 0.24, 0.9, 0), ry);
+  const wheel = new THREE.CylinderGeometry(0.2, 0.2, 0.16, 14).rotateX(Math.PI / 2).toNonIndexed();
+  for (const dx of [-0.55, 0.55]) for (const dz of [-0.42, 0.42]) M.geom(wheel, '#3b3b44', ...P(dx, 0.22, dz), ry);
+  M.box(0.06, 0.12, 0.5, '#fff6dc', ...P(0.86, 0.55, 0), ry); // 전조등
+}
+
 export const SHOP_BUILDERS = {
   // ── 성동구: 성수동 편집샵 (빨간 벽돌 창고 카페 느낌) ──
   boutique(ctx) {
@@ -116,9 +149,20 @@ export const SHOP_BUILDERS = {
     // 앞에 내놓은 의자
     M.box(0.5, 0.08, 0.5, '#c99468', 2.7, 0.5, D / 2 + 0.6); M.box(0.5, 0.5, 0.08, '#c99468', 2.7, 0.75, D / 2 + 0.38);
     for (const [dx, dz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) M.box(0.06, 0.46, 0.06, '#a8743f', 2.7 + dx, 0.23, D / 2 + 0.6 + dz);
-    sign('논현 가구점', '논현 가구점 (강남구)', ['논현동 가구거리의 가구점이에요.\n가구를 사서 내 집(북촌)을 꾸며 보세요.'], -2.9, D / 2 + 0.9);
+    sign('논현 가구점', '논현 가구점 (강남구)', ['논현동 가구거리의 가구점이에요.\n가구를 사서 내 집(종로)을 꾸며 보세요.'], -2.9, D / 2 + 0.9);
   },
-  // ── 종로구: 북촌 내 집 (분홍 지붕 · 굴뚝 · 우체통) ──
+  // ── 노원구: 부릉부릉 자동차 매장 (운전면허시험장 옆 · 파란 쇼룸 · 앞마당 전시 차) ──
+  cardealer(ctx) {
+    const { M, add, sign, col } = ctx;
+    building(ctx, { shop: 'cardealer', label: '자동차 매장 들어가기', wall: '#dbe9f6', trim: '#ffffff', roof: 'flat', roofCol: '#3a7bd5', door: '#ffffff', glass: '#e6f6ff', awning: ['#5aa9e6', '#ffffff'], h: 2.6 });
+    signboard(add, '부릉부릉 자동차', { w: 2.8, h: 0.55, bg: '#3a7bd5', fg: '#ffffff', y: 3.05 });
+    // 앞마당 전시 차 (오른쪽) + 바퀴 멈춤 턱
+    toyCar(M, '#ff8fa3', 3.7, 0.4, Math.PI / 2);
+    M.box(1.3, 0.06, 2.2, '#f6f3ea', 3.7, 0.04, 0.4);
+    col(3.15, 4.25, -0.6, 1.4);
+    sign('자동차 매장', '부릉부릉 자동차 매장 (노원구)', ['운전면허시험장 옆 자동차 매장이에요.\n주민들이 직접 그린 자동차 디자인을 사고팔 수 있어요.'], -2.9, D / 2 + 0.9);
+  },
+  // ── 종로구: 흥인지문 옆 내 집 (분홍 지붕 · 굴뚝 · 우체통) ──
   myhome(ctx) {
     const { M, add, sign, world } = ctx;
     building(ctx, { shop: 'home', label: '내 집 들어가기', wall: '#fff8ec', trim: '#ff8fa3', roof: 'hip', roofCol: '#ff8fa3', door: '#c99468', glass: '#bfe6f7' });
@@ -130,6 +174,29 @@ export const SHOP_BUILDERS = {
     world.homePlate = plate;
     // 꽃밭
     for (let i = 0; i < 6; i++) M.sphere(0.13, ['#ff8fa3', '#ffd166', '#ffffff'][i % 3], -2.1 + i * 0.25 + (i > 2 ? 3.0 : 0), 0.3, D / 2 + 0.35);
-    sign('내 집', '내 집 (종로구 북촌)', ['북촌 한옥마을 옆, 서울섬에서 내 집이에요.\n가구점에서 산 가구를 놓고 옷장에서 옷을 갈아입을 수 있어요.'], 2.9, D / 2 + 0.9);
+    sign('내 집', '내 집 (종로구)', ['흥인지문 옆, 서울섬에서 내 집이에요.\n가구점에서 산 가구를 놓고 옷장에서 옷을 갈아입을 수 있어요.'], 2.9, D / 2 + 0.9);
+  },
+  // ── 중구: 서울섬 은행 (한국은행 구 본관 모델 · 네 모서리 돔 · 가운데 현관) ──
+  bank(ctx) {
+    const { add, sign, col, world, l } = ctx;
+    const k = BANK_SCALE, hw = 15.4 * k, back = 8.9 * k, face = 8.6 * k, porch = 11 * k;
+    col(-hw, hw, -back, face);
+    // 문 앞에서 E → 은행 안 (모델에 문 동작은 없어서 현관 앞 자리로 둠)
+    const it = { x: l.x, z: l.z + porch + 0.7, r: 1.5, label: '서울섬 은행 들어가기', kind: 'shop', shop: 'bank', ret: [l.x, l.z + porch + 1.5] };
+    world.interactables.push(it);
+    world.shopDoors = world.shopDoors || {};
+    world.shopDoors.bank = it;
+    // 모델을 받기 전(또는 못 받았을 때) 보이는 자리 건물: 같은 크기의 돌 상자 + 지붕
+    const stand = new THREE.Group();
+    const body = new THREE.Mesh(rbox(hw * 2, 10.2 * k, back + face), toonMat('#efe6d2'));
+    body.position.set(0, 5.1 * k, (face - back) / 2);
+    const roof = new THREE.Mesh(rbox(hw * 2 + 0.1, 0.3, back + face + 0.1), toonMat('#5f8f8f'));
+    roof.position.set(0, 10.2 * k + 0.15, (face - back) / 2);
+    stand.add(body, roof); add(stand);
+    loadBankModel().then((model) => { stand.removeFromParent(); add(model.clone()); })
+      .catch((e) => console.warn('은행 모델을 불러오지 못해 자리 건물로 둡니다', e));
+    // 현관 위 간판 (모델의 실제 은행 이름 글자는 빼고 섬 이름으로)
+    signboard(add, '서울섬 은행', { w: 1.5, h: 0.34, bg: '#3b4a6b', fg: '#ffe9a8', y: 4.4 * k, z: porch + 0.04 });
+    sign('서울섬 은행', '서울섬 은행 (중구)', ['한국은행 구 본관을 닮은 서울섬 은행이에요.\n매일 밤 9시에 모두 같이 로또를 추첨해요. 대출 창구도 곧 열려요.'], -1.7, porch + 0.9);
   },
 };

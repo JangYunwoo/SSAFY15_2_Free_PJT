@@ -65,6 +65,7 @@ class GenerationParams:
     chunks: int = 8000
     guidance: float = 5.0
     include_color: bool = True
+    max_faces: int = 40000
 
     @classmethod
     def from_config(cls, config: "WorkerConfig") -> "GenerationParams":
@@ -75,6 +76,7 @@ class GenerationParams:
             chunks=config.chunks,
             guidance=config.guidance,
             include_color=config.include_color,
+            max_faces=config.max_faces,
         )
 
     def as_metadata(self) -> dict[str, Any]:
@@ -84,6 +86,7 @@ class GenerationParams:
             "octreeResolution": self.octree,
             "numChunks": self.chunks,
             "guidanceScale": self.guidance,
+            "maxFaces": self.max_faces,
         }
 
 

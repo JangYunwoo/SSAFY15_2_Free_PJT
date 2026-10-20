@@ -4,6 +4,12 @@
 # 통합 테스트는 Testcontainers 로 PostgreSQL 을 띄운다. 따라서 Docker 를 쓸 수 있는
 # runner 가 필요하다. runner 에 Docker 가 없으면 test 잡은 실패하므로, 그런 환경에서는
 # BACKEND_IT_ENABLED 를 "false" 로 두어 단위 테스트만 돌린다.
+# 이 프로젝트에는 아직 runner 가 없다. 파이프라인이 pending 으로 멈추면 MR 이 즉시 머지 대신
+# auto-merge 대기로 걸리므로, runner 를 붙이고 CI/CD 변수 CI_ENABLED=true 를 줄 때까지 만들지 않는다.
+workflow:
+  rules:
+    - if: $CI_ENABLED == "true"
+
 stages:
   - build
   - test

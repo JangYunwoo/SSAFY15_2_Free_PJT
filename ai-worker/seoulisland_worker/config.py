@@ -127,8 +127,10 @@ class WorkerConfig:
     chunks: int = 8000
     seed: int = 1234
     include_color: bool = True
+    max_faces: int = 40000
 
     target_car_length_m: float = 4.3
+    max_width_ratio: float = 0.6
     max_system_retries: int = 2
     max_input_bytes: int = 25 * 1024 * 1024
     fake_delay_seconds: float = 0.05
@@ -172,7 +174,9 @@ class WorkerConfig:
             chunks=_as_int("CHUNKS", 8000),
             seed=_as_int("SEED", 1234),
             include_color=_as_bool("INCLUDE_COLOR", True),
+            max_faces=_as_int("MAX_FACES", 40000),
             target_car_length_m=_as_float("TARGET_CAR_LENGTH_M", 4.3),
+            max_width_ratio=_as_float("MAX_WIDTH_RATIO", 0.6),
             max_system_retries=_as_int("MAX_SYSTEM_RETRIES", 2),
             max_input_bytes=_as_int("MAX_INPUT_BYTES", 25 * 1024 * 1024),
             fake_delay_seconds=_as_float("FAKE_DELAY_SECONDS", 0.05),

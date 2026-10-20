@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { rbox, toonMat, basic, blobShadow } from './toon.js';
-import { T } from './seoulMap.js';
+import { T, ACTOR } from './seoulMap.js';
+import { nearSmallBridge } from './terrainSurface.js';
 import { sfx } from './sfx.js';
 
 // ============================================================
@@ -18,9 +19,10 @@ export const DEFAULT_TEMPLATE = {
 };
 
 const ROADS = new Set([T.ROAD, T.PATH, T.PLAZA, T.BRIDGE]);
+const BRIDGE_NEAR = 1.5; // 지천 다리 칸에서 이 거리(m) 안은 다리 건너는 길로 봄 (fits 참고)
 
-// 기본 겉모습: 지붕 없는 동글동글 오픈카 (앞이 +z)
-function makeBody(color) {
+// 기본 겉모습: 지붕 없는 동글동글 오픈카 (앞이 +z) · 다른 주민 차(remoteCars.js)도 같이 씀
+export function makeBody(color) {
   const g = new THREE.Group();
   const M = (c) => toonMat(c);
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
@@ -38,7 +40,7 @@ function makeBody(color) {
   return g;
 }
 
-function makeWheel(r) {
+export function makeWheel(r) {
   const w = new THREE.Group(), spin = new THREE.Group();
   const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.24, 18), toonMat('#2b2b33'));
   tire.rotation.z = Math.PI / 2; spin.add(tire);
@@ -48,10 +50,19 @@ function makeWheel(r) {
   return w;
 }
 
+// 기본 차 겉모습(몸통 + 바퀴)의 실제 크기 (m). 그린 차를 이 크기에 맞춰 줄여서 기본 차와 똑같은 크기로 보이게 함
+export const DEFAULT_LOOK = (() => {
+  const g = makeBody('#ffffff'), r = DEFAULT_TEMPLATE.attachment.wheelRadius;
+  for (const [x, z] of DEFAULT_TEMPLATE.attachment.wheels) { const w = makeWheel(r); w.position.set(x, r, z); g.add(w); }
+  const s = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
+  return { width: s.x, height: s.y, length: s.z };
+})();
+
 export class Car {
   constructor(world, { template = DEFAULT_TEMPLATE, color = '#ff8fa3' } = {}) {
     this.world = world;
     this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.root.visible = false;
+    this.root.scale.setScalar(ACTOR); // 사람과 같은 비율로 작게 (맵이 커 보이게) · 크기·속도·좌석도 아래에서 ACTOR 배
     this.body = makeBody(color); this.root.add(this.body);
     this.wheels = [];
     this.shadow = blobShadow(this.root, 1); this.shadow.scale.set(0.95, 1, 1.55);
@@ -75,19 +86,25 @@ export class Car {
   setBody(obj) { this.root.remove(this.body); this.body = obj; this.root.add(obj); }
 
   // 차가 (x, z)에 heading 방향으로 들어갈 수 있는지: 차 네 모서리·옆·가운데가 모두 걸을 수 있는 땅
+  //  지천 작은 다리는 1~2칸 폭이고 다리 끝 둑도 물가를 둥글게 다듬느라 좁아져서, 차 폭(1.5m)이 다 올라가면 거의 못 건넘.
+  //  그래서 다리 근처(BRIDGE_NEAR m 안)에서는 가운데 줄(앞·가운데·뒤)만 물 칸이 아니면 되고, 옆구리는 물 위로 나가도 됨.
+  //  건물·가로등 충돌은 어디서나 그대로 봄
   fits(x, z, h = this.heading) {
-    const { width, length } = this.tpl.size, fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx;
+    const width = this.tpl.size.width * ACTOR, length = this.tpl.size.length * ACTOR, fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx, w = this.world;
+    const ok = (px, pz, side) => w.canWalk(px, pz, 0.12) || (nearSmallBridge(w.map, px, pz, BRIDGE_NEAR)
+      && (side || w.map.tileAt(px, pz) !== T.WATER) && w.clearOfColliders(px, pz, 0.12));
+    for (const sz of [-0.5, 0, 0.5]) if (!ok(x + fx * sz * length, z + fz * sz * length, false)) return false;
     for (const sx of [-0.5, 0.5]) for (const sz of [-0.5, 0, 0.5]) {
-      if (!this.world.canWalk(x + rx * sx * width + fx * sz * length, z + rz * sx * width + fz * sz * length, 0.12)) return false;
+      if (!ok(x + rx * sx * width + fx * sz * length, z + rz * sx * width + fz * sz * length, true)) return false;
     }
-    return this.world.canWalk(x, z, 0.12);
+    return true;
   }
 
   // 내 옆에 부르기: 옆 → 앞 → 뒤 순서로 빈 자리 (yaw = 내가 보는 방향)
   call(px, pz, yaw) {
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx;
     for (const [side, fwd] of [[1.9, 0.4], [-1.9, 0.4], [0, 3], [2.6, 2], [-2.6, 2], [0, -3]]) {
-      const x = px + rx * side + fx * fwd, z = pz + rz * side + fz * fwd;
+      const x = px + (rx * side + fx * fwd) * ACTOR, z = pz + (rz * side + fz * fwd) * ACTOR;
       if (this.fits(x, z, yaw)) { this.place(x, z, yaw); return true; }
     }
     return false;
@@ -103,7 +120,7 @@ export class Car {
   exitSpot() {
     const fx = Math.sin(this.heading), fz = Math.cos(this.heading), rx = fz, rz = -fx, { width, length } = this.tpl.size;
     for (const [side, fwd] of [[-(width / 2 + 0.7), 0], [width / 2 + 0.7, 0], [0, -(length / 2 + 0.8)], [0, length / 2 + 0.8]]) {
-      const x = this.pos.x + rx * side + fx * fwd, z = this.pos.z + rz * side + fz * fwd;
+      const x = this.pos.x + (rx * side + fx * fwd) * ACTOR, z = this.pos.z + (rz * side + fz * fwd) * ACTOR;
       if (this.world.canWalk(x, z, 0.35)) return [x, z];
     }
     return null;
@@ -128,19 +145,19 @@ export class Car {
     this.steer += (steer - this.steer) * Math.min(1, dt * 10);
     // 앞으로: 막히면 미끄러지듯 한 축만, 그것도 막히면 살짝 튕김
     const hx = Math.sin(this.heading), hz = Math.cos(this.heading);
-    const nx = this.pos.x + hx * this.v * dt, nz = this.pos.z + hz * this.v * dt;
+    const nx = this.pos.x + hx * this.v * ACTOR * dt, nz = this.pos.z + hz * this.v * ACTOR * dt;
     if (this.fits(nx, nz)) { this.pos.x = nx; this.pos.z = nz; }
     else if (this.fits(nx, this.pos.z)) { this.pos.x = nx; this.v *= 0.9; }
     else if (this.fits(this.pos.x, nz)) { this.pos.z = nz; this.v *= 0.9; }
     else { if (Math.abs(this.v) > 4 && t - (this.bumpT ?? -9) > 0.6) { sfx.hurt(); this.bumpT = t; } this.v *= -0.2; } // 벽에 대고 누르고 있어도 쿵 소리는 가끔만
     this.sync(dt, t);
     const [sx, sy, sz] = this.tpl.attachment.seat, rx = hz, rz = -hx;
-    return { x: this.pos.x + rx * sx + hx * sz, y: this.root.position.y + sy, z: this.pos.z + rz * sx + hz * sz, heading: this.heading, speed: this.v, road };
+    return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, road };
   }
 
   // 모양 맞추기: 땅 높이 · 비탈이면 앞뒤로 기울기 · 바퀴 굴리기 · 앞바퀴 꺾기
   sync(dt) {
-    const w = this.world, L = this.tpl.size.length / 2, hx = Math.sin(this.heading), hz = Math.cos(this.heading);
+    const w = this.world, L = this.tpl.size.length / 2 * ACTOR, hx = Math.sin(this.heading), hz = Math.cos(this.heading);
     const gy = w.groundY(this.pos.x, this.pos.z), gf = w.groundY(this.pos.x + hx * L, this.pos.z + hz * L), gb = w.groundY(this.pos.x - hx * L, this.pos.z - hz * L);
     this.root.position.set(this.pos.x, gy, this.pos.z);
     this.root.rotation.set(-Math.atan2(gf - gb, L * 2), this.heading, -this.steer * 0.04 * Math.min(1, Math.abs(this.v) / 8));

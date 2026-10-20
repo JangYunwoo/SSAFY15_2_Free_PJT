@@ -1,0 +1,295 @@
+package com.ssafy.seoulisland.market;
+
+import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.mvp.BusinessOperations;
+import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
+import com.ssafy.seoulisland.storage.ObjectStorage;
+import com.ssafy.seoulisland.storage.StorageProperties;
+import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
+import java.time.OffsetDateTime;
+import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.ColumnMapRowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 생성 AI 차량 소유권 거래 (6/12, Beta v2).
+ *
+ * <p>창작 거래소({@link MarketService})는 디자인 버전의 사용권을 여러 번 판다. 여기서는 실제 차 한 대
+ * ({@code owned_assets})의 소유권을 한 번 판다. 결제·판매자 정산·수수료·소유권 이전·판매 완료 표시·
+ * 이전 소유자의 활성 차량 해제가 한 DB 트랜잭션이다. 어느 단계가 실패해도 전부 롤백된다.
+ *
+ * <p><b>잠금 순서: 참여 player UUID 오름차순 → 차량(owned_assets) → 판매 글.</b> 등록·가격 변경·취소도
+ * 판매자 player → 차량 → 판매 글 순서라 구매와 교착하지 않는다. 판매자 player 행을 모든 쓰기가 잡으므로
+ * 같은 판매 글의 동시 구매는 줄을 서고, 뒤의 요청은 SOLD 를 보고 거절된다.
+ */
+@Service
+@Transactional(readOnly=true)
+public class VehicleMarketService {
+    private static final Logger log=LoggerFactory.getLogger("market.vehicle");
+
+    private final JdbcClient db;
+    private final BusinessOperations operations;
+    private final ObjectStorage storage;
+    private final StorageProperties storageProperties;
+    private final int feeBps;
+
+    private static final String LISTING_SELECT="""
+        SELECT l.id,l.vehicle_asset_id,l.seller_player_id,l.price,l.listing_version,l.status,l.created_at,l.sold_at,l.cancelled_at,
+               sp.nickname AS seller_nickname,cp.nickname AS creator_nickname,vt.code AS template_code,vt.version AS template_version,
+               (SELECT u.storage_key FROM asset_files f JOIN uploaded_files u ON u.id=f.uploaded_file_id
+                 WHERE f.asset_id=l.vehicle_asset_id AND f.file_role='THUMBNAIL') AS thumbnail_key
+        FROM vehicle_listings l JOIN owned_assets a ON a.id=l.vehicle_asset_id
+        JOIN players sp ON sp.id=l.seller_player_id LEFT JOIN players cp ON cp.id=a.creator_player_id
+        LEFT JOIN vehicle_instances vi ON vi.owned_asset_id=a.id LEFT JOIN vehicle_templates vt ON vt.id=vi.vehicle_template_id
+        """;
+    // 판매 자격에 필요한 사실을 한 번에 읽는다. 클라이언트가 보낸 값은 쓰지 않는다.
+    private static final String ELIGIBILITY_SELECT="""
+        SELECT a.id,a.asset_type,a.owner_player_id,a.lifecycle_status,a.tradable,
+               (g.owned_asset_id IS NOT NULL) AS generated,
+               COALESCE(j.status='SUCCEEDED',false) AS job_succeeded,
+               COALESCE(ga.validation_status='PASSED',false) AS validated,
+               EXISTS(SELECT 1 FROM asset_files f JOIN uploaded_files u ON u.id=f.uploaded_file_id
+                       WHERE f.asset_id=a.id AND f.file_role='GLB' AND u.expires_at IS NULL) AS stored
+        FROM owned_assets a LEFT JOIN generated_assets g ON g.owned_asset_id=a.id
+        LEFT JOIN generation_jobs j ON j.id=g.generation_job_id
+        LEFT JOIN generation_artifacts ga ON ga.id=g.generation_artifact_id
+        WHERE a.id=?
+        """;
+
+    public VehicleMarketService(JdbcClient db,BusinessOperations operations,ObjectStorage storage,StorageProperties storageProperties,
+                                @Value("${app.market.fee-bps:500}") int feeBps) {
+        if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
+        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.feeBps=feeBps;
+    }
+
+    private Map<String,Object> row(String sql,Object... args) {
+        return db.sql(sql).params(args).query(new ColumnMapRowMapper()).optional()
+            .orElseThrow(()->new ApiProblem(404,"NOT_FOUND","대상을 찾을 수 없습니다."));
+    }
+    private List<Map<String,Object>> rows(String sql,Object... args) { return db.sql(sql).params(args).query().listOfRows(); }
+    private void update(String sql,Object... args) { db.sql(sql).params(args).update(); }
+    private UUID player(UUID account,boolean lock) {
+        return db.sql("SELECT id FROM players WHERE account_id=?"+(lock?" FOR UPDATE":""))
+            .param(account).query(UUID.class).optional().orElseThrow(()->new ApiProblem(401,"AUTH_REQUIRED","플레이어를 찾을 수 없습니다."));
+    }
+    private long match(String header) {
+        if(header==null) throw new ApiProblem(428,"IF_MATCH_REQUIRED","상세 응답의 ETag를 If-Match로 보내 주세요.");
+        if(!header.matches("\"[1-9][0-9]{0,18}\"")) throw new ApiProblem(400,"INVALID_REQUEST","If-Match는 큰따옴표로 감싼 판매 글 버전입니다.");
+        try { return Long.parseLong(header.substring(1,header.length()-1)); }
+        catch(NumberFormatException e) { throw new ApiProblem(400,"INVALID_REQUEST","올바른 판매 글 버전을 입력해 주세요."); }
+    }
+    private static void active(Map<String,Object> listing,long expected) {
+        String status=(String)listing.get("status");
+        if("SOLD".equals(status)) throw new ApiProblem(409,"LISTING_SOLD","이미 판매가 끝난 차량입니다.");
+        if(!"ACTIVE".equals(status)) throw new ApiProblem(409,"LISTING_NOT_ACTIVE","판매가 중단되었습니다.");
+        if(((Number)listing.get("listing_version")).longValue()!=expected)
+            throw new ApiProblem(412,"PRICE_CHANGED","가격 또는 판매 글이 변경되었습니다. 상세를 다시 확인해 주세요.");
+    }
+
+    /** 판매 자격이 없으면 그 이유. 있으면 null. */
+    static String blockReason(Map<String,Object> e,UUID owner) {
+        if(!"VEHICLE".equals(e.get("asset_type"))) return "NOT_A_VEHICLE";
+        if(!owner.equals(e.get("owner_player_id"))) return "NOT_OWNER";
+        if(!Boolean.TRUE.equals(e.get("generated"))) return "NOT_GENERATED";
+        if(!Boolean.TRUE.equals(e.get("job_succeeded"))) return "GENERATION_NOT_SUCCEEDED";
+        if(!Boolean.TRUE.equals(e.get("validated"))) return "NOT_VALIDATED";
+        if(!Boolean.TRUE.equals(e.get("stored"))) return "NOT_STORED";
+        if(!"ACTIVE".equals(e.get("lifecycle_status"))) return "NOT_ACTIVE";
+        if(!Boolean.TRUE.equals(e.get("tradable"))) return "NOT_TRADABLE";
+        return null;
+    }
+    private void sellable(Map<String,Object> e,UUID actor) {
+        String reason=blockReason(e,actor);
+        if(reason==null) return;
+        if(reason.equals("NOT_OWNER")) throw new ApiProblem(403,"NOT_VEHICLE_OWNER","내 차량만 판매할 수 있습니다.");
+        throw new ApiProblem(409,"VEHICLE_NOT_SELLABLE","생성·검사·저장을 마친 내 AI 차량만 판매할 수 있습니다.",Map.of("reason",reason));
+    }
+
+    private String signed(Object key) {
+        return key==null?null:storage.presignDownload((String)key,storageProperties.previewUrlTtl()).toString();
+    }
+    private Map<String,Object> view(Map<String,Object> r) {
+        Map<String,Object> v=new LinkedHashMap<>();
+        v.put("id",r.get("id")); v.put("vehicleAssetId",r.get("vehicle_asset_id"));
+        v.put("sellerPlayerId",r.get("seller_player_id")); v.put("sellerNickname",r.get("seller_nickname"));
+        v.put("creatorNickname",r.get("creator_nickname"));
+        v.put("price",r.get("price")); v.put("listingVersion",r.get("listing_version")); v.put("status",r.get("status"));
+        v.put("vehicleTemplate",r.get("template_code")==null?null:Map.of("code",r.get("template_code"),"version",r.get("template_version")));
+        v.put("thumbnailUrl",signed(r.get("thumbnail_key")));
+        v.put("createdAt",time(r.get("created_at"))); v.put("soldAt",time(r.get("sold_at"))); v.put("cancelledAt",time(r.get("cancelled_at")));
+        return v;
+    }
+    private static Object time(Object value) { return value instanceof Timestamp t?t.toInstant().toString():value; }
+    private Map<String,Object> listing(UUID id) { return view(row(LISTING_SELECT+" WHERE l.id=?",id)); }
+
+    public Object listings(String after,int size) {
+        if(size<1 || size>100) throw new ApiProblem(400,"INVALID_REQUEST","size는 1~100입니다.");
+        var args=new ArrayList<Object>(); String filter="";
+        if(after!=null) {
+            try {
+                if(after.length()>200) throw new IllegalArgumentException();
+                String[] parts=new String(Base64.getUrlDecoder().decode(after),StandardCharsets.UTF_8).split("\\|",-1);
+                if(parts.length!=2) throw new IllegalArgumentException();
+                OffsetDateTime time=OffsetDateTime.parse(parts[0]); UUID id=UUID.fromString(parts[1]);
+                filter=" AND (l.created_at<? OR (l.created_at=? AND l.id<?))"; args.add(time); args.add(time); args.add(id);
+            } catch(IllegalArgumentException|java.time.DateTimeException e) {
+                throw new ApiProblem(400,"INVALID_REQUEST","올바른 cursor를 입력해 주세요.");
+            }
+        }
+        args.add(size+1);
+        // 운영 정지 등으로 지금 살 수 없는 차는 진열하지 않는다. 구매 때도 다시 검사한다.
+        var raw=rows(LISTING_SELECT+" WHERE l.status='ACTIVE' AND a.owner_player_id=l.seller_player_id AND a.lifecycle_status='ACTIVE' AND a.tradable"+filter+" ORDER BY l.created_at DESC,l.id DESC LIMIT ?",args.toArray());
+        var items=raw.stream().limit(size).map(this::view).toList();
+        String next=null;
+        if(raw.size()>size) {
+            var last=items.getLast();
+            next=Base64.getUrlEncoder().withoutPadding().encodeToString((last.get("createdAt")+"|"+last.get("id")).getBytes(StandardCharsets.UTF_8));
+        }
+        Map<String,Object> result=new LinkedHashMap<>(); result.put("items",items); result.put("nextCursor",next); return result;
+    }
+
+    /** 판매 중이면 로그인한 누구나 본다. 끝난 글은 판매자와 구매자만 본다. */
+    public Map<String,Object> listingDetail(UUID account,UUID id) {
+        UUID actor=player(account,false); var l=listing(id);
+        if(!"ACTIVE".equals(l.get("status")) && !actor.equals(l.get("sellerPlayerId"))
+                && !db.sql("SELECT EXISTS(SELECT 1 FROM vehicle_trades WHERE listing_id=? AND buyer_player_id=?)").params(id,actor).query(Boolean.class).single())
+            throw new ApiProblem(404,"NOT_FOUND","판매 글을 찾을 수 없습니다.");
+        return l;
+    }
+
+    /** 내 차량과 각 차의 판매 자격·판매 중인 글. 판매 화면이 이 목록으로 버튼을 정한다. */
+    public Object myVehicles(UUID account) {
+        UUID actor=player(account,false);
+        var items=new ArrayList<Map<String,Object>>();
+        for(var a:rows("SELECT id FROM owned_assets WHERE owner_player_id=? AND asset_type='VEHICLE' ORDER BY created_at DESC,id DESC",actor)) {
+            UUID asset=(UUID)a.get("id");
+            String reason=blockReason(row(ELIGIBILITY_SELECT,asset),actor);
+            var listed=rows(LISTING_SELECT+" WHERE l.vehicle_asset_id=? AND l.status='ACTIVE'",asset);
+            var thumb=db.sql("SELECT u.storage_key FROM asset_files f JOIN uploaded_files u ON u.id=f.uploaded_file_id WHERE f.asset_id=? AND f.file_role='THUMBNAIL'")
+                .param(asset).query(String.class).optional().orElse(null);
+            Map<String,Object> item=new LinkedHashMap<>();
+            item.put("vehicleAssetId",asset); item.put("sellable",reason==null); item.put("blockReason",reason);
+            item.put("thumbnailUrl",signed(thumb)); item.put("listing",listed.isEmpty()?null:view(listed.getFirst()));
+            items.add(item);
+        }
+        return Map.of("items",items);
+    }
+
+    @Transactional
+    public Result list(UUID account,UUID asset,long price,String key) {
+        UUID actor=player(account,true);
+        try {
+            return operations.execute(actor,"MARKET_VEHICLE_LIST",key,asset+":"+price,201,op->{
+                db.sql("SELECT id FROM owned_assets WHERE id=? FOR UPDATE").param(asset).query(UUID.class).optional()
+                    .orElseThrow(()->new ApiProblem(404,"NOT_FOUND","차량을 찾을 수 없습니다."));
+                sellable(row(ELIGIBILITY_SELECT,asset),actor);
+                if(db.sql("SELECT EXISTS(SELECT 1 FROM vehicle_listings WHERE vehicle_asset_id=? AND status='ACTIVE')").param(asset).query(Boolean.class).single())
+                    throw new ApiProblem(409,"ALREADY_LISTED","이미 판매 중인 차량입니다.");
+                UUID id=UUID.randomUUID();
+                update("INSERT INTO vehicle_listings(id,vehicle_asset_id,seller_player_id,price,status) VALUES(?,?,?,?,'ACTIVE')",id,asset,actor,price);
+                log.info("vehicle_listing_created listingId={} assetId={} seller={} price={}",id,asset,actor,price);
+                return listing(id);
+            });
+        } catch(ApiProblem e) { rejected("list",actor,asset,e); throw e; }
+    }
+
+    /** price 가 null 이면 판매 취소. */
+    @Transactional
+    public Result change(UUID account,UUID id,Long price,String ifMatch,String key) {
+        long expected=match(ifMatch); UUID actor=player(account,true);
+        try {
+            return operations.execute(actor,price==null?"MARKET_VEHICLE_CANCEL":"MARKET_VEHICLE_PRICE",key,id+":"+expected+":"+price,200,op->{
+                var original=row("SELECT vehicle_asset_id,seller_player_id FROM vehicle_listings WHERE id=?",id);
+                if(!actor.equals(original.get("seller_player_id"))) throw new ApiProblem(403,"NOT_VEHICLE_OWNER","내 판매 글만 바꿀 수 있습니다.");
+                row("SELECT id FROM owned_assets WHERE id=? FOR UPDATE",original.get("vehicle_asset_id"));
+                active(row("SELECT * FROM vehicle_listings WHERE id=? FOR UPDATE",id),expected);
+                if(price==null) update("UPDATE vehicle_listings SET status='CANCELLED',cancelled_at=now(),listing_version=listing_version+1 WHERE id=?",id);
+                else update("UPDATE vehicle_listings SET price=?,listing_version=listing_version+1 WHERE id=?",price,id);
+                log.info("vehicle_listing_{} listingId={} seller={} price={}",price==null?"cancelled":"repriced",id,actor,price);
+                return listing(id);
+            });
+        } catch(ApiProblem e) { rejected(price==null?"cancel":"price",actor,id,e); throw e; }
+    }
+
+    @Transactional
+    public Result purchase(UUID account,UUID id,String ifMatch,String key) {
+        long expected=match(ifMatch); UUID actor=player(account,false);
+        var original=row("SELECT seller_player_id,vehicle_asset_id FROM vehicle_listings WHERE id=?",id);
+        UUID seller=(UUID)original.get("seller_player_id"),asset=(UUID)original.get("vehicle_asset_id");
+        // 구매자·판매자를 UUID 순으로 잠근다. 창작 거래소·퀘스트와 같은 순서라 상호 구매도 교착하지 않는다.
+        rows("SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE",actor,seller);
+        try {
+            return operations.execute(actor,"MARKET_VEHICLE_BUY",key,id+":"+expected,201,op->{
+                var vehicle=row("SELECT owner_player_id FROM owned_assets WHERE id=? FOR UPDATE",asset);
+                active(row("SELECT * FROM vehicle_listings WHERE id=? FOR UPDATE",id),expected);
+                if(actor.equals(seller)) throw new ApiProblem(409,"OWN_VEHICLE","자신의 차량은 구매할 수 없습니다.");
+                // 등록 뒤 소유·상태가 바뀌었으면(운영 정지 등) 판매 글을 믿지 않는다.
+                if(!seller.equals(vehicle.get("owner_player_id")) || blockReason(row(ELIGIBILITY_SELECT,asset),seller)!=null)
+                    throw new ApiProblem(409,"VEHICLE_NOT_AVAILABLE","지금은 이 차량을 살 수 없습니다.");
+                var l=row("SELECT price FROM vehicle_listings WHERE id=?",id);
+                long price=((Number)l.get("price")).longValue(); long fee=price*feeBps/10000; long earnings=price-fee;
+                long balance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(actor).query(Long.class).single();
+                if(balance<price) throw new ApiProblem(422,"INSUFFICIENT_COIN","구매할 코인이 부족합니다.",Map.of("price",price,"coinBalance",balance));
+                long sellerBalance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(seller).query(Long.class).single();
+                if(sellerBalance>Long.MAX_VALUE-earnings) throw new ApiProblem(409,"WALLET_LIMIT","판매자 지갑의 잔액 한도를 초과합니다.");
+                UUID trade=UUID.randomUUID();
+                update("""
+                    INSERT INTO vehicle_trades(id,listing_id,vehicle_asset_id,buyer_player_id,seller_player_id,listing_version,
+                        price,seller_earnings,platform_fee,fee_bps,business_operation_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                    """,trade,id,asset,actor,seller,expected,price,earnings,fee,feeBps,op);
+                moveCoins(actor,-price,balance-price,"MARKET_BUY","BUYER_DEBIT",trade,op);
+                if(earnings>0) moveCoins(seller,earnings,sellerBalance+earnings,"MARKET_SELL","SELLER_CREDIT",trade,op);
+                update("UPDATE vehicle_listings SET status='SOLD',sold_at=now(),listing_version=listing_version+1 WHERE id=?",id);
+                update("UPDATE owned_assets SET owner_player_id=?,row_version=row_version+1,updated_at=now() WHERE id=?",actor,asset);
+                update("INSERT INTO asset_transfers(id,asset_id,from_player_id,to_player_id,transfer_type,business_operation_id) VALUES(?,?,?,?,'PURCHASE',?)",
+                    UUID.randomUUID(),asset,seller,actor,op);
+                // 이전 소유자가 이 차를 타고 있었다면 내린다. 새 소유자는 차고에서 골라 탄다.
+                update("DELETE FROM player_vehicle_selections WHERE vehicle_asset_id=?",asset);
+                log.info("vehicle_sold tradeId={} listingId={} assetId={} seller={} buyer={} price={} fee={}",trade,id,asset,seller,actor,price,fee);
+                Map<String,Object> result=new LinkedHashMap<>();
+                result.put("tradeId",trade); result.put("listingId",id); result.put("vehicleAssetId",asset);
+                result.put("paidCoins",price); result.put("sellerEarnings",earnings); result.put("platformFee",fee);
+                result.put("coinBalance",balance-price);
+                return result;
+            });
+        } catch(ApiProblem e) { rejected("buy",actor,id,e); throw e; }
+    }
+    private void moveCoins(UUID player,long delta,long balance,String reason,String leg,UUID trade,UUID op) {
+        update("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?",balance,player);
+        update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) VALUES(?,?,?,?,?,?,?,?)",
+            UUID.randomUUID(),player,delta,balance,reason,trade,op,leg);
+    }
+    /** 관리자용 정합성 점검. 거래마다 판매 완료·소유권 이력·구매자 차감·판매자 입금이 맞아야 한다. */
+    @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public Object metrics(UUID account) {
+        if(!db.sql("SELECT EXISTS(SELECT 1 FROM accounts WHERE id=? AND role='ADMIN' AND status='ACTIVE')").param(account).query(Boolean.class).single())
+            throw new ApiProblem(403,"ADMIN_REQUIRED","관리자 권한이 필요합니다.");
+        var r=row("""
+            SELECT (SELECT count(*) FROM vehicle_listings WHERE status='ACTIVE') AS active_listings,
+                   count(*) AS trades,COALESCE(sum(t.price),0) AS spent_coins,COALESCE(sum(t.seller_earnings),0) AS seller_earnings,
+                   COALESCE(sum(t.platform_fee),0) AS platform_fees,
+                   count(*) FILTER (WHERE l.status<>'SOLD'
+                     OR NOT EXISTS(SELECT 1 FROM asset_transfers a WHERE a.business_operation_id=t.business_operation_id AND a.asset_id=t.vehicle_asset_id
+                                    AND a.from_player_id=t.seller_player_id AND a.to_player_id=t.buyer_player_id AND a.transfer_type='PURCHASE')
+                     OR COALESCE((SELECT sum(c.amount) FROM coin_transactions c WHERE c.reason_id=t.id AND c.player_id=t.buyer_player_id AND c.reason_type='MARKET_BUY'),0)<>-t.price
+                     OR COALESCE((SELECT sum(c.amount) FROM coin_transactions c WHERE c.reason_id=t.id AND c.player_id=t.seller_player_id AND c.reason_type='MARKET_SELL'),0)<>t.seller_earnings
+                   ) AS inconsistent_trades
+            FROM vehicle_trades t JOIN vehicle_listings l ON l.id=t.listing_id
+            """);
+        Map<String,Object> result=new LinkedHashMap<>();
+        result.put("activeListings",r.get("active_listings")); result.put("trades",r.get("trades"));
+        result.put("spentCoins",r.get("spent_coins")); result.put("sellerEarnings",r.get("seller_earnings"));
+        result.put("platformFees",r.get("platform_fees")); result.put("inconsistentTrades",r.get("inconsistent_trades"));
+        return result;
+    }
+
+    private static void rejected(String action,UUID actor,UUID target,ApiProblem e) {
+        log.warn("vehicle_market_rejected action={} actor={} target={} status={} code={}",action,actor,target,e.status(),e.code());
+    }
+}

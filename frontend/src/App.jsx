@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createEngine } from './game/engine.js';
-import { ui, useUi } from './game/ui.js';
-import { onSessionExpired } from './api/v1.js';
+import { useUi } from './game/ui.js';
 import TitleScreen from './components/TitleScreen.jsx';
 import MakeScreen from './components/MakeScreen.jsx';
 import WorldHud from './components/WorldHud.jsx';
@@ -27,8 +26,6 @@ export default function App() {
     return () => { alive = false; eng?.dispose(); };
   }, []);
 
-  // 로그인했던 사람이 401 을 받으면 "로그인이 풀렸어요" (로그인 안 한 손님은 각 화면 안내만)
-  useEffect(() => onSessionExpired(() => { if (ui.get().account) ui.set({ account: null, authExpired: true }); }), []);
 
   // 해 질 녘~새벽엔 원래 서울섬 노을 테마 (body.dusk → CSS 변수가 바뀜)
   useEffect(() => { document.body.classList.toggle('dusk', dusk); }, [dusk]);

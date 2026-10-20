@@ -5,6 +5,10 @@ import { rng } from './rng.js';
 
 export { NX, NZ, GU };
 export const HX = NX / 2, HZ = NZ / 2;
+// 맵 배율: 맵(칸·건물·나무)은 그대로 두고 섬 위의 사람·차·카메라를 1/MAP_SCALE 로 줄여서
+// 맵 전체가 MAP_SCALE 배 커진 것처럼 보이게 함 (걷는 속도도 같이 줄어 이동 시간이 늘어남)
+export const MAP_SCALE = 1.5;
+export const ACTOR = 1 / MAP_SCALE;
 export const T = { WATER: 0, GRASS: 1, SAND: 2, PATH: 3, SOIL: 4, PLAZA: 5, BRIDGE: 6, ROAD: 7 };
 export const WK = { NONE: 0, HAN: 1, STREAM: 2, OUT: 3 }; // 물 종류
 export const ZN = { NONE: 0, LANDMARK: 1, PARK: 2, FOREST: 3 }; // 용도 구역
@@ -13,7 +17,7 @@ const GI = Object.fromEntries(GU.map((g, i) => [g.name, i]));
 
 // ---------- 하천 (경위도 폴리라인, 반폭 타일) ----------
 const STREAMS = [
-  { name: '중랑천', w: 0.9, pts: [[127.047, 37.692], [127.052, 37.665], [127.058, 37.645], [127.066, 37.625], [127.072, 37.607], [127.071, 37.592], [127.063, 37.578], [127.054, 37.566], [127.047, 37.557], [127.040, 37.548], [127.036, 37.539]] },
+  { name: '중랑천', w: 0.9, pts: [[127.054, 37.692], [127.056, 37.678], [127.051, 37.672], [127.052, 37.665], [127.058, 37.645], [127.066, 37.625], [127.072, 37.607], [127.071, 37.592], [127.063, 37.578], [127.054, 37.566], [127.047, 37.557], [127.040, 37.548], [127.036, 37.539]] },
   { name: '청계천', w: 0.6, xz: [[3.4, -1.4], [10, -0.8], [20, -0.2], [30, 0.1], [37, 0.4], [42.4, 0.8]] }, // 광화문광장 끝에서 시작 (랜드마크 확대에 맞춰 조금 남쪽으로)
   { name: '안양천', w: 0.9, pts: [[126.889, 37.432], [126.888, 37.455], [126.884, 37.478], [126.878, 37.497], [126.873, 37.515], [126.872, 37.530], [126.869, 37.545], [126.862, 37.558]] },
   { name: '탄천', w: 0.9, pts: [[127.112, 37.468], [127.103, 37.483], [127.091, 37.497], [127.078, 37.509], [127.071, 37.520], [127.068, 37.530]] },
@@ -36,7 +40,7 @@ export const BRIDGES = [
 export const LANDMARKS = [
   // 강북
   { id: 'gyeongbok', gu: '종로구', x: 0.5, z: -15, hw: 6.5, hd: 7.5, zone: 1, ground: 'plaza', door: [0, 8] },
-  { id: 'bugak', gu: '종로구', x: 3.3, z: -29.8, hw: 2.4, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.9] },   // 북악스카이웨이 팔각정 (야경 전망대)
+  { id: 'bugak', gu: '종로구', x: 11.0, z: -14.3, hw: 2.4, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.9] },   // 북악스카이웨이 팔각정 (야경 전망대) — 경복궁 뒤에 가려져서 경복궁 동쪽(예전 내 집 자리)으로
   { id: 'gwanghwamun', gu: '종로구', x: 0.5, z: -4, hw: 2.4, hd: 3.2, zone: 1, ground: 'plaza', door: [0, 3.5] },
   { id: 'heunginjimun', gu: '종로구', x: 21, z: -5.5, hw: 2, hd: 1.4, zone: 1, door: [0, 2] },
   { id: 'ddp', gu: '중구', x: 20.5, z: 4.5, hw: 3.2, hd: 2.3, zone: 1, ground: 'plaza', door: [0, -2.8] },
@@ -64,7 +68,9 @@ export const LANDMARKS = [
   // 편집샵은 성수동 카페거리(스트리트 스냅) 바로 뒤에 있어서 가려졌음 → 같은 줄 동쪽 빈 땅으로 (어린이대공원 앞)
   { id: 'boutique', gu: '성동구', x: 55.5, z: 11.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },  // 성수동 편집샵
   { id: 'salon', gu: '마포구', x: -31.8, z: 2.2, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 홍대 미용실
-  { id: 'myhome', gu: '종로구', x: 11.0, z: -14.3, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 북촌 내 집
+  { id: 'cardealer', gu: '노원구', x: 60, z: -65, hw: 4.8, hd: 2.4, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 자동차 매장 (도봉운전면허시험장 옆 · 주민 자동차 디자인 사고팔기)
+  { id: 'myhome', gu: '종로구', x: 26.0, z: -10.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 내 집 (흥인지문 북쪽 · 팔각정에 자리를 내줌)
+  { id: 'bank', gu: '중구', x: 2.1, z: 1.6, hw: 3.4, hd: 2.6, zone: 1, ground: 'plaza', door: [0, 3.2] },   // 서울섬 은행 (한국은행 구 본관 모델 · 숭례문과 명동 사이 · 로또 · 대출)
   // 강남
   { id: 'botanic', gu: '강서구', x: -84.7, z: -5.6, hw: 3, hd: 2.4, zone: 1, ground: 'plaza', door: [3.3, 0] },     // 마곡 서울식물원 (물 주기)
   { id: 'gimpo', gu: '강서구', x: -104, z: 4, hw: 7, hd: 3.5, zone: 1, ground: 'road', door: [7.5, 0] },
@@ -110,7 +116,8 @@ export const STYLE_RECTS = [
 
 const GRID_SONGPA_Z = 45; // 송파구는 이보다 북쪽(잠실·올림픽공원 쪽)만 바둑판
 const HAN_WIDEN = 1;
-// 북악스카이웨이 길 (x, z) — 팔각정(bugak 랜드마크) 앞을 지나감
+export const BRIDGE_W = 4; // 한강 다리 폭 (칸): 인도 1 · 차도 2 · 인도 1
+// 북악스카이웨이 길 (x, z) — 북악산 숲 속 고갯길 (팔각정은 잘 보이게 경복궁 동쪽으로 옮김)
 export const SKYWAY = [[-5.6, -23.2], [-4.2, -25.6], [-2.0, -26.2], [-0.8, -27.6], [1.0, -27.5], [5.8, -27.5], [7.2, -28.8], [9.0, -29.2], [10.6, -27.4], [12.6, -26.6], [14.6, -28.0], [16.8, -27.6]];      // 한강을 양쪽으로 이만큼(칸) 넓힘
 
 export class SeoulMap {
@@ -136,6 +143,10 @@ export class SeoulMap {
     this.gangbukRoads();
     this.skyway();
     this.connectDoors();
+    this.ensureChangpowonCrossing();
+    this.openHeunginjimunStream();
+    this.protectLandmarkGround();
+    this.pruneDeadEndBridges();
   }
 
   i(tx, tz) { return tz * NX + tx; }
@@ -324,31 +335,47 @@ export class SeoulMap {
       for (let tz = tc; tz >= Math.max(0, tc - 25); tz--) { const k = this.i(tx0, tz); if (this.isLand(k) && this.north(k) && this.zone[k] !== ZN.FOREST) { zN = tz; break; } }
       for (let tz = tc; tz < Math.min(NZ, tc + 25); tz++) { const k = this.i(tx0, tz); if (this.isLand(k) && this.south(k)) { zS = tz; break; } }
       if (zN < 0 || zS < 0) continue;
-      for (const tx of [tx0, tx0 + 1]) {
-        for (let tz = zN + 1; tz < zS; tz++) {
+      // 폭 4칸: 인도 1 · 차도 2 · 인도 1 (차가 건널 수 있게). 가운데는 예전 2칸 다리와 같음
+      for (let tx = tx0 - 1; tx < tx0 - 1 + BRIDGE_W; tx++) {
+        // 바깥 칸은 물가 모양이 달라서, 다리 끝에 물 틈이 남지 않게 땅에 닿을 때까지 늘림
+        let n = zN, s = zS;
+        while (n > 0 && zN - n < 4 && this.tile[this.i(tx, n)] === T.WATER) n--;
+        while (s < NZ - 1 && s - zS < 4 && this.tile[this.i(tx, s)] === T.WATER) s++;
+        for (let tz = n + 1; tz < s; tz++) {
           const k = this.i(tx, tz);
           if (this.tile[k] === T.WATER) { this.tile[k] = T.BRIDGE; this.bkind[k] = 1; this.wk[k] = WK.HAN; }
           else if (this.zone[k] !== ZN.LANDMARK) this.tile[k] = T.ROAD;
         }
+        // 진입로가 다리 끝 바로 앞 지천을 만나면 작은 다리로 건너서 땅까지 이어 감 (넓힌 다리 끝이 지천에 걸리는 곳: 양화대교 남단)
+        //  한강 물이면 멈춤. 지천 칸은 길이 수에 넣지 않음 (다리 끝에서 6칸 안의 지천만)
+        const crossStream = (k, step) => {
+          if (this.tile[k] !== T.WATER || this.wk[k] !== WK.STREAM || step > 6) return false;
+          this.tile[k] = T.BRIDGE; this.bkind[k] = 2;
+          return true;
+        };
         // 남단: 바둑판 지역이면 큰길까지, 아니면 강변을 지나 마을길이 시작되는 곳까지
         const toGrid = this.grid(this.i(tx0, Math.min(NZ - 1, zS + 3)));
-        for (let tz = zS; tz < zS + (toGrid ? 14 : 4) && tz < NZ; tz++) {
+        for (let tz = s, made = 0, step = 0; made < (toGrid ? 14 : 4) && tz < NZ; tz++) {
           const k = this.i(tx, tz);
-          if (this.tile[k] === T.ROAD && tz > zS + 1) break;
+          if (this.tile[k] === T.ROAD && tz > s + 1) break;
+          if (this.tile[k] === T.BRIDGE && this.bkind[k] === 2) continue;
+          if (crossStream(k, ++step)) continue;
           if (this.tile[k] === T.WATER || this.zone[k] === ZN.LANDMARK) break;
-          this.tile[k] = T.ROAD;
+          this.tile[k] = T.ROAD; made++;
         }
         // 북단: 강변 모래·자전거길 지나 땅까지
-        for (let tz = zN; tz > zN - 4 && tz >= 0; tz--) {
+        for (let tz = n, made = 0, step = 0; made < 4 && tz >= 0; tz--) {
           const k = this.i(tx, tz);
+          if (this.tile[k] === T.BRIDGE && this.bkind[k] === 2) continue;
+          if (crossStream(k, ++step)) continue;
           if (this.tile[k] === T.WATER || this.zone[k] === ZN.LANDMARK) break;
-          this.tile[k] = T.PATH;
+          this.tile[k] = T.PATH; made++;
         }
       }
       const nx = tx0 + 1 - HX, nz = zN - 3 + 0.5 - HZ;
       this.nodes.push({ x: nx, z: nz, fixed: true, w: 2, bridge: name });
       if (!this.grid(this.i(tx0, Math.min(NZ - 1, zS + 3)))) this.nodes.push({ x: nx, z: zS + 3 + 0.5 - HZ, fixed: true, w: 2 });
-      this.bridgeInfo.push({ name, x0: tx0 - HX, x1: tx0 + 2 - HX, z0: zN + 1 - HZ, z1: zS - HZ });
+      this.bridgeInfo.push({ name, x0: tx0 - 1 - HX, x1: tx0 - 1 + BRIDGE_W - HX, z0: zN + 1 - HZ, z1: zS - HZ });
     }
   }
 
@@ -451,7 +478,7 @@ export class SeoulMap {
   }
 
   // 랜드마크 입구 → 가장 가까운 길까지 곧은 길
-  // 북악스카이웨이: 창의문 → 북악산 숲 속 구불구불한 고갯길 → 팔각정 앞 → 아리랑고개
+  // 북악스카이웨이: 창의문 → 북악산 숲 속 구불구불한 고갯길 → 아리랑고개
   skyway() {
     const pts = SKYWAY;
     for (let i = 0; i < pts.length - 1; i++) {
@@ -496,4 +523,102 @@ export class SeoulMap {
       }
     }
   }
+
+  // 창포원 앞 남쪽 접근로는 다른 랜드마크의 출입구 위치에 영향받지 않게 고정한다.
+  ensureChangpowonCrossing() {
+    // 자동 길 잇기가 만든 T자형 중복 다리는 아래의 직선 건널목으로 통일한다.
+    for (let z = -93; z <= -90; z++) for (let x = 46; x <= 48; x++) {
+      const k = this.i(...this.t(x + 0.5, z + 0.5));
+      if (this.tile[k] !== T.BRIDGE || this.bkind[k] !== 2 || this.wk[k] !== WK.STREAM) continue;
+      this.tile[k] = T.WATER;
+      this.bkind[k] = 0;
+    }
+    for (let z = -89; z <= -88; z++) for (let x = 47; x <= 48; x++) {
+      const k = this.i(...this.t(x + 0.5, z + 0.5));
+      if (this.tile[k] !== T.WATER || this.wk[k] !== WK.STREAM) continue;
+      this.tile[k] = T.BRIDGE;
+      this.bkind[k] = 2;
+    }
+  }
+
+  // 양쪽 끝이 같은 둑으로 이어지는 장식성/막다른 다리 조각은 물길로 되돌린다.
+  pruneDeadEndBridges() {
+    const seen = new Uint8Array(NX * NZ);
+    for (let start = 0; start < seen.length; start++) {
+      if (seen[start] || this.tile[start] !== T.BRIDGE || this.bkind[start] !== 2) continue;
+      const component = [start], shore = new Set();
+      let minX = NX, maxX = 0, minZ = NZ, maxZ = 0;
+      seen[start] = 1;
+      for (let head = 0; head < component.length; head++) {
+        const k = component[head], tx = k % NX, tz = (k / NX) | 0;
+        minX = Math.min(minX, tx); maxX = Math.max(maxX, tx);
+        minZ = Math.min(minZ, tz); maxZ = Math.max(maxZ, tz);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const x = tx + dx, z = tz + dz;
+          if (!this.inb(x, z)) continue;
+          const next = this.i(x, z), t = this.tile[next];
+          if (t === T.BRIDGE && this.bkind[next] === 2 && !seen[next]) { seen[next] = 1; component.push(next); }
+          else if (t !== T.WATER && !(t === T.BRIDGE && this.bkind[next] === 2)) shore.add(next);
+        }
+      }
+      // 해안 타일이 여러 개여도 같은 둑에서 굽어 나온 조각일 수 있다.
+      // 다리 주위 3칸에서 다리를 제외한 육지 연결 성분을 센다.
+      const visited = new Set();
+      const within = (x, z) => x >= minX - 3 && x <= maxX + 3 && z >= minZ - 3 && z <= maxZ + 3;
+      let banks = 0;
+      for (const first of shore) {
+        if (visited.has(first)) continue;
+        banks++;
+        if (banks >= 2) break;
+        const queue = [first]; visited.add(first);
+        for (let head = 0; head < queue.length; head++) {
+          const k = queue[head], tx = k % NX, tz = (k / NX) | 0;
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const x = tx + dx, z = tz + dz;
+            if (!this.inb(x, z) || !within(x, z)) continue;
+            const next = this.i(x, z);
+            if (visited.has(next) || this.tile[next] === T.WATER || this.tile[next] === T.BRIDGE) continue;
+            visited.add(next); queue.push(next);
+          }
+        }
+      }
+      if (banks < 2) for (const k of component) { this.tile[k] = T.WATER; this.bkind[k] = 0; }
+    }
+  }
+
+  // 흥인지문 남쪽 청계천: 다리와 그 옆에 남은 길 띠를 물로 돌려 한 줄로 연결한다.
+  openHeunginjimunStream() {
+    for (let z = -1; z <= 0; z++) for (let x = 17; x <= 23; x++) {
+      const [tx, tz] = this.t(x + 0.5, z + 0.5);
+      const k = this.i(tx, tz);
+      if (this.tile[k] !== T.BRIDGE || this.bkind[k] !== 2 || this.wk[k] !== WK.STREAM) continue;
+      this.tile[k] = T.WATER;
+      this.bkind[k] = 0;
+    }
+    for (let x = 9; x <= 18; x++) {
+      const [tx, tz] = this.t(x + 0.5, 0.5);
+      const k = this.i(tx, tz);
+      this.tile[k] = T.WATER;
+      this.wk[k] = WK.STREAM;
+      this.bkind[k] = 0;
+    }
+  }
+
+  // 도로를 만든 뒤, 기존 시설 부지에만 남은 물 칸을 땅으로 복구한다.
+  // 물길 전체나 랜드마크 좌표를 움직이지 않으므로 주변 동선에 미치는 영향을 줄인다.
+  protectLandmarkGround() {
+    for (const L of LANDMARKS) {
+      if (!L.ground || L.inRiver || L.island) continue;
+      const ground = { plaza: T.PLAZA, path: T.PATH, road: T.ROAD }[L.ground];
+      this.each(L.x - L.hw, L.x + L.hw - 0.01, L.z - L.hd, L.z + L.hd - 0.01, (k) => {
+        if (this.tile[k] !== T.WATER && !(this.tile[k] === T.BRIDGE && this.bkind[k] === 2)) return;
+        this.tile[k] = ground;
+        this.wk[k] = WK.NONE;
+        this.bkind[k] = 0;
+        this.zone[k] = L.zone;
+        this.gu[k] = GI[L.gu];
+      });
+    }
+  }
+
 }

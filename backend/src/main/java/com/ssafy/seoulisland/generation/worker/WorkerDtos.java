@@ -16,6 +16,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -125,7 +126,15 @@ public final class WorkerDtos {
             @Size(max = 500, message = "errorMessage 가 너무 깁니다.")
             String errorMessage,
 
-            boolean retryable) {
+            boolean retryable,
+
+            /**
+             * worker 내부 세부 단계 (예: INPUT_CHECK · GENERATE · GLB_CHECK · UPLOAD). 선택.
+             * heartbeat 상태보다 잘게 나눠 운영자가 어느 단계에서 죽었는지 구분하게 한다. 로그에만 남긴다.
+             */
+            @Size(max = 40, message = "failedStage 가 너무 깁니다.")
+            @Pattern(regexp = "^[A-Z_]*$", message = "failedStage 는 대문자와 _ 만 쓸 수 있습니다.")
+            String failedStage) {
     }
 
     public record FailResponse(

@@ -13,6 +13,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.analytics.AnalyticsRecorder;
+import com.ssafy.seoulisland.analytics.FailureCodes;
 import com.ssafy.seoulisland.config.GenerationProperties;
 import com.ssafy.seoulisland.config.WorkerProperties;
 import com.ssafy.seoulisland.generation.AssetStyleProfile;
@@ -23,10 +25,12 @@ import com.ssafy.seoulisland.generation.GenerationArtifactRepository;
 import com.ssafy.seoulisland.generation.GenerationJob;
 import com.ssafy.seoulisland.generation.GenerationJobInputRepository;
 import com.ssafy.seoulisland.generation.GenerationJobRepository;
+import com.ssafy.seoulisland.generation.JobStatus;
 import com.ssafy.seoulisland.generation.UploadedFile;
 import com.ssafy.seoulisland.generation.UploadedFileRepository;
 import com.ssafy.seoulisland.generation.ValidationStatus;
 import com.ssafy.seoulisland.generation.VehicleTemplate;
+import com.ssafy.seoulisland.generation.charge.GenerationChargeService;
 import com.ssafy.seoulisland.generation.validation.GlbValidator;
 import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimResponse;
 import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimedInput;
@@ -72,12 +76,14 @@ public class WorkerJobService {
     private final GenerationProperties generation;
     private final ObjectMapper json;
     private final ApplicationEventPublisher events;
+    private final AnalyticsRecorder analytics;
+    private final GenerationChargeService billing;
 
     public WorkerJobService(GenerationJobRepository jobs, GenerationJobInputRepository jobInputs,
             GenerationArtifactRepository artifacts, UploadedFileRepository files,
             ObjectStorage storage, GlbValidator validator,
             WorkerProperties workerProperties, GenerationProperties generation, ObjectMapper json,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, AnalyticsRecorder analytics, GenerationChargeService billing) {
         this.jobs = jobs;
         this.jobInputs = jobInputs;
         this.artifacts = artifacts;
@@ -88,6 +94,8 @@ public class WorkerJobService {
         this.generation = generation;
         this.json = json;
         this.events = events;
+        this.analytics = analytics;
+        this.billing = billing;
     }
 
     // --- claim -------------------------------------------------------------
@@ -100,7 +108,7 @@ public class WorkerJobService {
      */
     @Transactional
     public Optional<ClaimResponse> claim(String workerId) {
-        Optional<GenerationJob> picked = jobs.claimNextQueued();
+        Optional<GenerationJob> picked = jobs.claimNextQueued(Instant.now());
         if (picked.isEmpty()) {
             return Optional.empty();
         }
@@ -160,6 +168,10 @@ public class WorkerJobService {
      * 열린다. 통과하지 못하면 artifact 를 FAILED 로 남기고 작업도 FAILED 로 끝낸다.
      * 검사에 걸린 결과를 재시도로 되돌리지 않는 이유는, 같은 입력으로 다시 만들어도 같은
      * 이유로 걸릴 가능성이 높아 GPU 를 낭비하기 때문이다. 사용자가 `/retry` 로 다시 시도할 수 있다.
+     *
+     * <p>생성 비용은 같은 트랜잭션에서 정산한다: 통과면 확정, 검사 실패면 환불.
+     * 같은 결과를 두 번 보고하면 두 번째는 임대가 이미 반납돼 409 LEASE_INVALID 로 막히고,
+     * 설령 지나가더라도 HELD 비용이 남아 있지 않아 다시 정산되지 않는다.
      */
     @Transactional
     public CompleteResponse complete(String workerId, String leaseToken, UUID jobId, CompleteRequest request) {
@@ -179,9 +191,14 @@ public class WorkerJobService {
 
         markResultFiles(model, thumbnail, glb, now);
 
+        // 작업당 artifact 는 하나다. 재생성으로 다시 온 결과면 행을 재사용하되 파일을 새 것으로 바꾼다.
+        Instant artifactExpiresAt = now.plus(generation.retention());
         GenerationArtifact artifact = artifacts.findByGenerationJobId(jobId)
-                .orElseGet(() -> artifacts.save(new GenerationArtifact(job, model, thumbnail,
-                        now.plus(generation.retention()))));
+                .map(existing -> {
+                    existing.replaceResult(model, thumbnail, artifactExpiresAt);
+                    return existing;
+                })
+                .orElseGet(() -> artifacts.save(new GenerationArtifact(job, model, thumbnail, artifactExpiresAt)));
         artifact.markValidated(
                 report.passed() ? ValidationStatus.PASSED : ValidationStatus.FAILED,
                 reportJson(report, request),
@@ -193,6 +210,7 @@ public class WorkerJobService {
         } else {
             job.fail("GLB_VALIDATION_FAILED", String.join(" / ", report.failures()), now);
         }
+        billing.settle(job);
         publishFinished(job, workerId, report.passed() ? null : "GLB_VALIDATION_FAILED", now);
         return new CompleteResponse(job.getId(), job.getStatus(), artifact.getValidationStatus(), report.failures());
     }
@@ -205,29 +223,55 @@ public class WorkerJobService {
      * <p>시스템 오류만 다시 대기열로 돌린다. 재시도 예산은 서버가 센다
      * ({@code app.generation.max-system-retries}, 기본 2 — docs/mvp.md:456).
      * worker 가 스스로 몇 번 돌릴지 정하면, 죽은 worker 의 재시도가 영영 안 끝난다.
+     *
+     * <p>다시 대기열로 보낼 때는 {@code app.generation.retry-backoff} 만큼 띄운다. 일시적 장애는
+     * 곧바로 다시 집으면 같은 이유로 또 실패하기 쉽다. 재시도할 수 없는 오류(잘못된 입력 · 깨진
+     * 결과)는 예산과 상관없이 바로 FAILED 로 끝나므로 되풀이되지 않는다.
+     *
+     * <p>다시 대기열로 돌릴 때는 생성 비용을 그대로 묶어 둔다. 최종 실패일 때만 환불한다.
      */
     @Transactional
     public FailResponse fail(String workerId, String leaseToken, UUID jobId, FailRequest request) {
         GenerationJob job = requireLeased(workerId, leaseToken, jobId);
         Instant now = Instant.now();
+        // worker 가 단계를 안 보냈으면 마지막 heartbeat 상태가 실패 단계다.
+        String stage = request.failedStage() == null || request.failedStage().isBlank()
+                ? job.getStatus().name() : request.failedStage();
 
         boolean budgetLeft = job.getAttemptCount() < generation.maxSystemRetries();
         if (request.retryable() && budgetLeft && !job.cancelRequested()) {
-            job.requeue(now);
-            events.publishEvent(GenerationJobEvent.of(job.getId().toString(), job.getStatus(), workerId));
+            Duration delay = generation.systemRetryDelay(job.getAttemptCount() + 1);
+            job.requeue(now, now.plus(delay));
+            events.publishEvent(GenerationJobEvent.retrying(job.getId().toString(), job.getStatus(),
+                    workerId, request.errorCode(), stage, job.getAttemptCount(), delay));
         } else {
             job.fail(request.errorCode(), request.errorMessage(), now);
-            publishFinished(job, workerId, request.errorCode(), now);
+            billing.settle(job);
+            publishFinished(job, workerId, request.errorCode(), stage, now);
         }
         return new FailResponse(job.getId(), job.getStatus(), job.getAttemptCount());
     }
 
     // --- 공통 --------------------------------------------------------------
 
-    /** 종료 전이를 한 곳에서 알린다. 접수부터 끝까지 걸린 시간은 대기 시간을 포함한 사용자 체감 시간이다. */
+    /**
+     * 종료 전이를 한 곳에서 알린다. 접수부터 끝까지 걸린 시간은 대기 시간을 포함한 사용자 체감 시간이다.
+     *
+     * <p>분석 이벤트는 이 트랜잭션이 커밋된 뒤에 남는다 ({@link AnalyticsRecorder}).
+     * 사용자가 취소를 요청해 둔 작업이 실패로 끝나면 worker 가 보낸 코드 대신 취소로 센다.
+     */
     private void publishFinished(GenerationJob job, String workerId, String reason, Instant now) {
+        publishFinished(job, workerId, reason, null, now);
+    }
+
+    private void publishFinished(GenerationJob job, String workerId, String reason, String stage, Instant now) {
         events.publishEvent(GenerationJobEvent.finished(job.getId().toString(), job.getStatus(),
-                workerId, reason, Duration.between(job.getCreatedAt(), now)));
+                workerId, reason, Duration.between(job.getCreatedAt(), now)).withStage(stage, job.getAttemptCount()));
+        if (job.getStatus() == JobStatus.SUCCEEDED) {
+            analytics.generationSucceeded(job);
+        } else {
+            analytics.generationFailed(job, job.cancelRequested() ? FailureCodes.CANCELLED : reason);
+        }
     }
 
     /**

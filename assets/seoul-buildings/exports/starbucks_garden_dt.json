@@ -1,0 +1,20 @@
+{
+  "asset": "starbucks_garden_dt",
+  "blender": "5.2.2 LTS",
+  "triangles": 12528,
+  "render_meshes": 42,
+  "glb_bytes": 1465360,
+  "dimensions_blender_xyz_m": [
+    24.0,
+    20.0,
+    4.716
+  ],
+  "origin": "building center XY, road surface z=0; cafe site center +1.5m X",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Opaque stylized glazing; exterior-only.",
+    "Reference-based game interpretation, not surveyed dimensions."
+  ]
+}

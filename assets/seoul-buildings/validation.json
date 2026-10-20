@@ -1,0 +1,78 @@
+{
+  "blender_version": "5.2.2 LTS",
+  "checks": "GLB2 header, local embedded resources, Blender reimport, triangle count, finite geometry, unit scale, nonzero triangles",
+  "assets": [
+    {
+      "file": "bank_of_korea.glb",
+      "status": "PASS",
+      "bytes": 3189600,
+      "triangles_after_import": 49768,
+      "meshes": 22,
+      "embedded_images": 0,
+      "materials": 14,
+      "zero_area_triangles": 0,
+      "geometry_finite": true,
+      "standalone": true
+    },
+    {
+      "file": "modern_white_villa.glb",
+      "status": "PASS",
+      "bytes": 884208,
+      "triangles_after_import": 13814,
+      "meshes": 36,
+      "embedded_images": 0,
+      "materials": 24,
+      "zero_area_triangles": 0,
+      "geometry_finite": true,
+      "standalone": true
+    },
+    {
+      "file": "starbucks_curve_dt.glb",
+      "status": "PASS",
+      "bytes": 1616452,
+      "triangles_after_import": 15092,
+      "meshes": 45,
+      "embedded_images": 1,
+      "materials": 23,
+      "zero_area_triangles": 0,
+      "geometry_finite": true,
+      "standalone": true
+    },
+    {
+      "file": "starbucks_garden_dt.glb",
+      "status": "PASS",
+      "bytes": 1465360,
+      "triangles_after_import": 12528,
+      "meshes": 42,
+      "embedded_images": 1,
+      "materials": 22,
+      "zero_area_triangles": 0,
+      "geometry_finite": true,
+      "standalone": true
+    },
+    {
+      "file": "starbucks_timber_dt.glb",
+      "status": "PASS",
+      "bytes": 1954432,
+      "triangles_after_import": 19624,
+      "meshes": 37,
+      "embedded_images": 1,
+      "materials": 22,
+      "zero_area_triangles": 0,
+      "geometry_finite": true,
+      "standalone": true
+    },
+    {
+      "file": "urban_corner_clinic.glb",
+      "status": "PASS",
+      "bytes": 1436964,
+      "triangles_after_import": 25934,
+      "meshes": 36,
+      "embedded_images": 0,
+      "materials": 20,
+      "zero_area_triangles": 0,
+      "geometry_finite": true,
+      "standalone": true
+    }
+  ]
+}

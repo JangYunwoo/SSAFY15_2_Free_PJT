@@ -4,6 +4,7 @@
 //  - 0.1초마다 내 위치(바뀌었을 때만, 아니면 2초마다 한 번) 보내기
 //  - 서버가 0.1초마다 움직인 주민 위치를 모아서 보내 줌 (state)
 //  - 끊기면 조금씩 기다렸다가 다시 접속 (같은 주민이 다른 창에서 들어와서 끊긴 경우는 빼고)
+//  - 내 차: 위치는 move 의 car 로, 어떤 AI 차인지는 vehicle 로 (서버가 내 차인지 확인한 뒤 모두에게 알림)
 // ============================================================
 import { ui, toast } from './ui.js';
 
@@ -17,9 +18,9 @@ const SEND_EVERY = 100, KEEPALIVE = 2000;
 const CHAT_KEEP = 40;
 
 export class IslandNet {
-  // hello(): 들어갈 때 보낼 { playerId, name, look, x, z, pl }
-  // pose(): 지금 내 { x, y, z, yaw, a, pl }
-  // on: { welcome, join, leave, state, chat, emote, look }
+  // hello(): 들어갈 때 보낼 { playerId, name, look, x, z, pl, vehicle, car }
+  // pose(): 지금 내 { x, y, z, yaw, a, pl, car } · car = { x, z, h, d } 또는 null
+  // on: { welcome, join, leave, state, chat, emote, look, vehicle, denied }
   constructor({ hello, pose, on }) {
     this.hello = hello; this.pose = pose; this.on = on;
     this.ws = null; this.want = false; this.me = null;
@@ -84,7 +85,9 @@ export class IslandNet {
     const p = this.pose();
     if (!p) return;
     const r = (v) => Math.round(v * 100) / 100;
-    const msg = { t: 'move', x: r(p.x), y: r(p.y), z: r(p.z), yaw: r(p.yaw), a: p.a, pl: p.pl };
+    const c = p.car;
+    const msg = { t: 'move', x: r(p.x), y: r(p.y), z: r(p.z), yaw: r(p.yaw), a: p.a, pl: p.pl,
+      car: c ? { x: r(c.x), z: r(c.z), h: r(c.h), d: !!c.d } : null };
     const key = JSON.stringify(msg), now = performance.now();
     if (key === this.last && now - this.lastAt < KEEPALIVE) return;
     this.last = key; this.lastAt = now;
@@ -105,7 +108,10 @@ export class IslandNet {
       case 'leave': this.on.leave?.(m.id); break;
       case 'state': this.on.state?.(m.ps); break;
       case 'look': this.on.look?.(m.id, m.look); break;
+      case 'vehicle': this.on.vehicle?.(m.id, m.v); break;
+      case 'denied': this.on.denied?.(m); break;
       case 'emote': this.on.emote?.(m.id, m.e); break;
+      case 'lotto': this.on.lotto?.(m); break;
       case 'chat': {
         this.chat = [...this.chat, this.chatLine(m, false)].slice(-CHAT_KEEP);
         ui.set({ chat: this.chat });
@@ -125,6 +131,8 @@ export class IslandNet {
   say(text) { const t = text.trim(); if (t) this.send({ t: 'chat', text: t.slice(0, 80) }); }
   emote(e) { this.send({ t: 'emote', e }); }
   lookChanged(look) { this.send({ t: 'look', look }); }
+  // 내가 탈 AI 차 (서버에 저장·선택한 차 id, 기본 차·그린 차면 null). 끊겨 있으면 다시 들어갈 때 hello 로 보냄
+  vehicleChanged(id) { this.send({ t: 'vehicle', id: id ?? null }); }
 
   // 모두 같은 섬 시계: 실제 7초 = 게임 10분, 서버 시각 기준 (서버와 연결 전엔 null)
   islandMinutes() {

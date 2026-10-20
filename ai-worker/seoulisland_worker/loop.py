@@ -17,9 +17,15 @@ Failure policy
 system fault         `fail(retryable=True)` — OOM, storage 5xx, provider crash.
                      The backend owns the retry budget (`MAX_SYSTEM_RETRIES`).
 content fault        `fail(retryable=False)` — missing FRONT view, undecodable
-                     photo, checksum mismatch, mesh that breaks conventions.
-                     Re-running identical inputs cannot produce a better
-                     outcome, so the attempt budget must not be spent on it.
+                     photo, checksum mismatch, mesh that breaks conventions,
+                     GLB that fails `glb_check`. Re-running identical inputs
+                     cannot produce a better outcome, so the attempt budget
+                     must not be spent on it.
+
+Codes and player-facing messages live in `failures`. Every job also leaves a
+trail of `event=job_* …` log lines (`JobTrace`) carrying the job id, provider,
+stage, attempt, timings and error code — never a URL, a token or image bytes —
+so an operator can tell *where* a job died, not just that it did.
 """
 
 from __future__ import annotations
@@ -31,7 +37,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from . import storage
+from . import failures, storage
 from .backend import (
     BackendClient,
     BackendRejected,
@@ -40,7 +46,10 @@ from .backend import (
     LeaseLost,
 )
 from .config import WorkerConfig, mask_secret
+from .glb_check import RejectedOutput, inspect_glb
+from .inputs import prepare_image
 from .normalize import MeshError, assert_conventions, normalize_vehicle
+from .palette import stylize_colors
 from .photo_colors import export_color_glb
 from .providers import (
     ContentError,
@@ -48,11 +57,12 @@ from .providers import (
     GenerationProvider,
     ProviderError,
     create_provider,
-    load_image,
 )
 from .thumbnail import render_thumbnail
 
 LOGGER = logging.getLogger(__name__)
+#: One `key=value` line per job event, same shape as the backend's `generation.ops`.
+EVENTS = logging.getLogger("seoulisland_worker.events")
 
 #: Progress reported at each stage boundary. Monotonically increasing, because
 #: the UI renders it as a progress bar and a going-backwards bar reads as a bug.
@@ -83,6 +93,47 @@ class _Outcome:
 
     kind: str
     detail: str = ""
+
+
+class JobTrace:
+    """Structured, secret-free log lines for one job: where it is and how long each step took.
+
+    The stage names here are finer than the five heartbeat statuses — a
+    failure "in VALIDATING" could be the GLB check or the upload, and those
+    need different fixes.
+    """
+
+    def __init__(self, job: ClaimedJob, provider: str, clock: Callable[[], float]) -> None:
+        self._job = job
+        self._provider = provider
+        self._clock = clock
+        self._started = clock()
+        self._stage_started = self._started
+        self.stage = "CLAIMED"
+
+    def _emit(self, level: int, event: str, **fields: Any) -> None:
+        base = {
+            "jobId": self._job.job_id,
+            "provider": self._provider,
+            "attempt": self._job.attempt_count,
+            "stage": self.stage,
+        }
+        line = " ".join(f"{key}={_field(value)}" for key, value in {**base, **fields}.items())
+        EVENTS.log(level, "event=%s %s", event, line)
+
+    def enter(self, stage: str) -> None:
+        now = self._clock()
+        if self.stage != "CLAIMED":
+            self._emit(logging.INFO, "job_stage", durationMs=_ms(now - self._stage_started))
+        self.stage = stage
+        self._stage_started = now
+
+    def claimed(self) -> None:
+        self._emit(logging.INFO, "job_claimed", jobType=self._job.job_type)
+
+    def finished(self, outcome: str, **fields: Any) -> None:
+        level = logging.WARNING if outcome in {"failed", "abandoned"} else logging.INFO
+        self._emit(level, f"job_{outcome}", totalMs=_ms(self._clock() - self._started), **fields)
 
 
 class Heartbeat:
@@ -268,41 +319,49 @@ class WorkerLoop:
         heartbeat = Heartbeat(
             self._backend, job.job_id, self._config.heartbeat_interval_seconds
         )
+        trace = JobTrace(job, self._provider.name, self._clock)
+        trace.claimed()
         deadline = self._clock() + self._config.job_timeout_seconds
         heartbeat.start()
         try:
-            return self._execute(job, heartbeat, deadline)
+            outcome = self._execute(job, heartbeat, deadline, trace)
         except LeaseLost:
             # Someone else owns this job now. Say nothing: a `fail` here would
             # be rejected at best and corrupt the new attempt at worst.
             LOGGER.warning("lease lost for job %s; abandoning without a report", job.job_id)
-            return _Outcome("abandoned", "lease lost")
+            outcome = _Outcome("abandoned", "lease lost")
         except JobCancelled:
             LOGGER.info("job %s cancelled by user; abandoning", job.job_id)
-            return _Outcome("cancelled")
-        except (ContentError, MeshRejected, storage.ChecksumMismatch, storage.PayloadTooLarge,
-                MeshError) as error:
-            return self._report_failure(job, heartbeat, error, retryable=False)
+            outcome = _Outcome("cancelled")
+        except (ContentError, MeshRejected, RejectedOutput, storage.ChecksumMismatch,
+                storage.PayloadTooLarge, MeshError) as error:
+            outcome = self._report_failure(job, heartbeat, error, retryable=False, trace=trace)
         except (JobTimeout, ProviderError, storage.StorageError, BackendUnavailable) as error:
-            return self._report_failure(job, heartbeat, error, retryable=True)
+            outcome = self._report_failure(job, heartbeat, error, retryable=True, trace=trace)
         except Exception as error:  # provider crash, unexpected library fault
             LOGGER.exception("unexpected failure on job %s", job.job_id)
-            return self._report_failure(job, heartbeat, error, retryable=True)
+            outcome = self._report_failure(job, heartbeat, error, retryable=True, trace=trace)
         finally:
             heartbeat.stop()
             self._backend.clear_lease()
+        if outcome.kind in {"abandoned", "cancelled"}:  # completed/failed log their own line
+            trace.finished(outcome.kind)
+        return outcome
 
-    def _execute(self, job: ClaimedJob, heartbeat: Heartbeat, deadline: float) -> _Outcome:
+    def _execute(
+        self, job: ClaimedJob, heartbeat: Heartbeat, deadline: float, trace: JobTrace
+    ) -> _Outcome:
         timings: dict[str, float] = {}
 
         heartbeat.beat("PREPROCESSING")
         heartbeat.check()
         started = self._clock()
-        views = self._download_inputs(job)
+        views, input_info = self._download_inputs(job, trace)
         timings["downloadSeconds"] = round(self._clock() - started, 3)
         self._check_deadline(deadline, heartbeat)
 
         heartbeat.beat("GENERATING")
+        trace.enter("GENERATE")
         started = self._clock()
         generated = self._provider.generate(views, GenerationParams.from_config(self._config))
         timings["generateSeconds"] = round(self._clock() - started, 3)
@@ -314,21 +373,45 @@ class WorkerLoop:
         # it needs the cut-out images it already prepared).
         heartbeat.beat("STYLING")
 
+        trace.enter("NORMALIZE")
         started = self._clock()
-        mesh, dimensions = normalize_vehicle(generated.mesh, self._config.target_car_length_m)
+        mesh, dimensions = normalize_vehicle(
+            generated.mesh,
+            self._config.target_car_length_m,
+            max_width_ratio=self._config.max_width_ratio,
+        )
         timings["normalizeSeconds"] = round(self._clock() - started, 3)
         heartbeat.beat("OPTIMIZING")
         heartbeat.check()
 
-        violations = assert_conventions(mesh)
+        trace.enter("CONVENTION_CHECK")
+        violations = assert_conventions(mesh, target_length_m=self._config.target_car_length_m)
         if violations:
             raise MeshRejected("; ".join(violations))
 
+        # Projected drawing colours come back muddy (outline and edge bleed);
+        # reduce them to the island palette the style profile describes.
+        colors, palette = generated.vertex_colors, {}
+        if colors is not None:
+            palette_config = (job.style_profile or {}).get("paletteConfig")
+            colors, palette = stylize_colors(
+                colors, palette_config if isinstance(palette_config, dict) else None
+            )
+
+        trace.enter("EXPORT")
         glb = (
-            export_color_glb(mesh, generated.vertex_colors)
-            if generated.vertex_colors is not None
+            export_color_glb(mesh, colors)
+            if colors is not None
             else mesh.export(file_type="glb")
         )
+
+        # The bytes are what the backend, the viewer and the physics engine
+        # see. A GLB that fails here is never uploaded, so it can never be
+        # saved, driven or listed.
+        trace.enter("GLB_CHECK")
+        glb_report = inspect_glb(glb, (job.vehicle_template or {}).get("limitConfig"))
+
+        trace.enter("THUMBNAIL")
         started = self._clock()
         png = render_thumbnail(mesh)
         timings["thumbnailSeconds"] = round(self._clock() - started, 3)
@@ -336,6 +419,7 @@ class WorkerLoop:
 
         heartbeat.beat("VALIDATING")
         heartbeat.check()
+        trace.enter("UPLOAD")
         model_file_id = storage.upload(
             job.model_upload, glb, timeout=self._config.http_timeout_seconds
         )
@@ -362,13 +446,24 @@ class WorkerLoop:
                 "normalizeScaleFactor": round(dimensions.scale_factor, 6),
                 "conventions": "y-up;front=+z;floor=y0;units=m",
                 "thumbnailBytes": int(len(png)),
+                "inputs": input_info,
+                **glb_report.as_metadata(),
+                **palette,
                 **timings,
             },
         }
         # Silence the heartbeat thread first: a ping arriving after `complete`
         # would be a liveness report for a job that is already finished.
         heartbeat.stop()
+        trace.enter("COMPLETE")
         response = self._backend.complete(job.job_id, payload)
+        trace.finished(
+            "completed",
+            backendStatus=response.get("status"),
+            validation=response.get("validationStatus"),
+            triangles=glb_report.triangle_count,
+            glbBytes=glb_report.size_bytes,
+        )
         return _Outcome(
             "completed",
             f"status={response.get('status')} validation={response.get('validationStatus')}",
@@ -376,21 +471,29 @@ class WorkerLoop:
 
     # -------------------------------------------------------------- plumbing
 
-    def _download_inputs(self, job: ClaimedJob) -> dict[str, Any]:
+    def _download_inputs(
+        self, job: ClaimedJob, trace: JobTrace
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
         if not job.inputs:
             raise ContentError("job carries no input images")
+        if not any(item.view_role == "FRONT" for item in job.inputs):
+            raise ContentError("a FRONT view is required to generate a vehicle")
         views: dict[str, Any] = {}
+        info: dict[str, Any] = {}
         for item in job.inputs:
+            trace.enter("DOWNLOAD")
             data = storage.download(
                 item.download_url,
                 item.checksum or None,
                 self._config.max_input_bytes,
                 timeout=self._config.http_timeout_seconds,
             )
-            views[item.view_role] = load_image(data)
-        if "FRONT" not in views:
-            raise ContentError("a FRONT view is required to generate a vehicle")
-        return views
+            trace.enter("INPUT_CHECK")
+            prepared = prepare_image(data, item.mime_type, max_bytes=self._config.max_input_bytes)
+            views[item.view_role] = prepared.image
+            # Shape only — never the pixels, never the URL.
+            info[item.view_role] = prepared.as_metadata()
+        return views, info
 
     def _check_deadline(self, deadline: float, heartbeat: Heartbeat) -> None:
         heartbeat.check()
@@ -400,10 +503,17 @@ class WorkerLoop:
             )
 
     def _report_failure(
-        self, job: ClaimedJob, heartbeat: Heartbeat, error: Exception, *, retryable: bool
+        self,
+        job: ClaimedJob,
+        heartbeat: Heartbeat,
+        error: Exception,
+        *,
+        retryable: bool,
+        trace: JobTrace | None = None,
     ) -> _Outcome:
         code = getattr(error, "code", None) or _code_for(error)
-        message = f"{type(error).__name__}: {error}"
+        message = failures.user_message(code, f"{type(error).__name__}: {error}")
+        stage = trace.stage if trace is not None else None
         if retryable and job.attempt_count >= self._config.max_system_retries:
             # The backend owns the budget, but asking for a retry it cannot
             # grant only delays the user's error message by one round trip.
@@ -417,12 +527,14 @@ class WorkerLoop:
         LOGGER.error(
             "job %s failed (%s, retryable=%s): %s", job.job_id, code, retryable, error
         )
+        if trace is not None:
+            trace.finished("failed", errorCode=code, retryable=retryable)
         if heartbeat.lease_lost.is_set():
             LOGGER.warning("lease already lost; skipping the failure report")
             return _Outcome("abandoned", "lease lost")
         heartbeat.stop()
         try:
-            response = self._backend.fail(job.job_id, code, message, retryable)
+            response = self._backend.fail(job.job_id, code, message, retryable, stage=stage)
         except LeaseLost:
             return _Outcome("abandoned", "lease lost while reporting failure")
         except (BackendUnavailable, BackendRejected) as report_error:
@@ -438,6 +550,17 @@ def _reference(entry: dict[str, Any]) -> dict[str, Any] | None:
     if not entry:
         return None
     return {"code": entry.get("code"), "version": entry.get("version")}
+
+
+def _ms(seconds: float) -> int:
+    return int(round(seconds * 1000))
+
+
+def _field(value: Any) -> str:
+    """One log token: no spaces, so `key=value` stays splittable."""
+    if value is None:
+        return "-"
+    return str(value).replace(" ", "_")
 
 
 def _code_for(error: Exception) -> str:

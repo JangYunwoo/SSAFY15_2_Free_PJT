@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { useUi } from '../game/ui.js';
 
 const STATUS = {
+  off: '멀티플레이 준비 중',
   connecting: '연결 중…',
   offline: '혼자 노는 중',
   kicked: '연결 끊김',
 };
 const STATUS_TITLE = {
+  off: '회원용 실시간 연결은 아직 준비 중이에요',
   offline: '서버에 연결하지 못해서 다른 주민이 안 보여요. 잠시 후 다시 연결해요',
   kicked: '다른 창에서 같은 주민으로 들어왔거나 섬이 꽉 찼어요. 새로고침하면 다시 들어가요',
 };

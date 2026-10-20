@@ -1,38 +1,48 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useUi } from '../game/ui.js';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { ui, useUi } from '../game/ui.js';
 import DrawCanvas from './DrawCanvas.jsx';
+import { SMALL_TEXT } from './drawGuide.js';
 import VehiclePreview from './VehiclePreview.jsx';
-import { createJob, saveJob, uploadImage, watchJob } from '../api/generationApi.js';
+import { cancelJob, createJob, getJob, recoverJob, retryJob, saveJob, uploadImage, JOB_LABEL } from '../api/generationApi.js';
+import { createGarageJob } from '../game/garageJob.js';
 import { chooseVehicle, myVehicles } from '../api/vehicleApi.js';
+import { market } from '../game/market.js';
 
 // ============================================================
 //  🚗 내 차 만들기 (MVP 3)
-//  그리기 → 올리기 → AI 생성 → 돌려 보기 → 저장(벨 차감) → 섬에서 타기
+//  그리기 → 올리기 → AI 생성 → 돌려 보기 → 저장(무료) → 섬에서 타기
 //  - 저장하기 전까지는 전부 공짜. 마음에 안 들면 다시 그리면 됨
 //  - 생성이 오래 걸려서 진행률을 보여 주고, 창을 닫아도 작업은 서버에서 계속 돎
+//  - 다시 열면(새로고침·재로그인 뒤에도) 서버에서 내 작업을 찾아 이어서 보여 줌
 // ============================================================
+
+// 작업 상태는 창이 닫혀도 살아 있어야 하므로 컴포넌트 밖에 하나만 둔다.
+// 회원이 바뀌거나 로그아웃하면 이전 회원 작업을 바로 지운다 (손님은 서버에 묻지 않는다).
+const garageJob = createGarageJob({ recover: recoverJob, getJob, cancel: cancelJob, retry: retryJob });
+const accountKey = (s) => (s.account?.authenticated ? s.account.id : null);
+garageJob.setAccount(accountKey(ui.get()));
+ui.subscribe(() => garageJob.setAccount(accountKey(ui.get())));
 
 const STEP_LABEL = {
   presign: '올릴 자리를 받는 중…',
   upload: '그림을 올리는 중…',
   finalize: '그림을 확인하는 중…',
 };
-const JOB_LABEL = {
-  QUEUED: '차례를 기다리는 중', PREPROCESSING: '그림을 다듬는 중', GENERATING: '3D 로 만드는 중',
-  STYLING: '색을 입히는 중', OPTIMIZING: '가볍게 다듬는 중', VALIDATING: '검사하는 중',
-  SUCCEEDED: '다 만들었어요!', FAILED: '만들지 못했어요', TIMEOUT: '시간이 너무 오래 걸렸어요', CANCELLED: '그만뒀어요',
-};
+// 옆모습 한 장으로는 폭을 알 수 없어 AI 가 차를 얇게 만들 때가 있다. 그림 탓이 아니므로
+// 백엔드 검사의 너비 실패("너비가 너무 작습니다")에만 이 안내를 붙인다.
+const THIN_WIDTH_FAIL = /너비가 너무 작/;
+const THIN_WIDTH_HINT = '차량의 좌우 폭이 너무 얇게 생성됐어요. 자동 보정에 실패하여 다시 생성이 필요해요.';
 
 export default function GaragePanel({ engine }) {
   const garage = useUi((s) => s.garage);
   const coins = useUi((s) => s.player?.coins ?? 0);
   const [tab, setTab] = useState('draw');
   const [board, setBoard] = useState(null);
-  const [phase, setPhase] = useState('idle');     // idle | uploading | working | ready | saved | error
-  const [note, setNote] = useState('');
-  const [job, setJob] = useState(null);
+  const { phase, job, note: jobNote, notice, retryable, cancelling } = useSyncExternalStore(garageJob.subscribe, garageJob.get);
+  const [hint, setHint] = useState('');        // 빈 판·차 고르기처럼 작업과 무관한 안내
+  const [small, setSmall] = useState(false);   // 그림이 권장 크기보다 작다는 경고 (막지는 않음)
   const [mine, setMine] = useState(null);
-  const watcher = useRef(null);
+  const note = hint || jobNote;
 
   const open = !!garage;
 
@@ -44,50 +54,58 @@ export default function GaragePanel({ engine }) {
     if (!open) return undefined;
     setTab(garage.tab || 'draw');
     loadMine();
-    return () => watcher.current?.stop();
+    garageJob.attach();
+    return () => garageJob.detach();
   }, [open, garage?.tab, loadMine]);
+
+  // 미리보기 주소는 짧게 산다. 끝나기 전에 작업을 다시 조회해 새 주소를 받는다
+  const previewExpiresAt = job?.artifact?.previewUrlExpiresAt;
+  useEffect(() => {
+    if (!open) return undefined;
+    const ms = garageJob.previewRefreshIn();
+    if (ms == null) return undefined;
+    const t = setTimeout(() => garageJob.refreshPreview(), ms);
+    return () => clearTimeout(t);
+  }, [open, phase, previewExpiresAt]);
+
+  // 판에 획이 바뀌면 새 board 가 오므로 이전 크기 경고는 거둔다
+  // (아래 early return 보다 위에 있어야 열고 닫을 때 훅 개수가 바뀌지 않는다)
+  useEffect(() => { setSmall(false); }, [board]);
 
   if (!open) return null;
 
-  const close = () => { watcher.current?.stop(); engine?.closeGarage(); };
+  // 창 닫기: 화면과 지켜보기만 닫는다. 서버 작업은 계속 돈다 (서버 취소는 "생성 취소" 만)
+  const close = () => { garageJob.detach(); engine?.closeGarage(); };
 
-  const reset = () => {
-    watcher.current?.stop();
-    setPhase('idle'); setNote(''); setJob(null);
-  };
+  const reset = () => { setHint(''); garageJob.dismiss(); };
 
-  async function make() {
-    if (!board || board.isEmpty()) { setNote('먼저 자동차를 그려 주세요.'); return; }
-    setPhase('uploading'); setNote(STEP_LABEL.presign); setJob(null);
+  async function make(anyway = false) {
+    if (!board || board.isEmpty()) { setHint('먼저 자동차를 그려 주세요.'); return; }
+    if (!anyway && board.measure?.().tooSmall) { setSmall(true); setHint(''); return; }
+    setSmall(false); setHint('');
+    const g = garageJob.begin(STEP_LABEL.presign);
     try {
-      const file = await uploadImage(await board.toBlob(), (step) => setNote(STEP_LABEL[step] || ''));
-      const created = await createJob(file.fileId);
-      setPhase('working'); setJob({ jobId: created.jobId, status: created.status, progressPercent: 0 });
-
-      watcher.current = watchJob(created.jobId, (j) => setJob(j));
-      const done = await watcher.current.promise;
-      if (!done) return;                                  // 창을 닫아 지켜보기를 멈춤
-      if (done.status === 'SUCCEEDED') { setPhase('ready'); setNote(''); }
-      else { setPhase('error'); setNote(done.errorMessage || JOB_LABEL[done.status] || '만들지 못했어요'); }
+      const file = await uploadImage(await board.toBlob(), (step) => garageJob.uploadNote(g, STEP_LABEL[step] || ''));
+      garageJob.start(g, await createJob(file.fileId));
     } catch (e) {
-      setPhase('error');
-      setNote(e?.message || '문제가 생겼어요. 잠시 뒤에 다시 해 주세요.');
+      garageJob.fail(g, e?.message || '문제가 생겼어요. 잠시 뒤에 다시 해 주세요.');
     }
   }
 
   async function keep() {
-    setPhase('saving');
+    const jobId = job?.jobId;
+    if (!jobId) return;
+    setHint('');
+    garageJob.markSaving();
     try {
-      const saved = await saveJob(job.jobId);
-      setPhase('saved');
-      setNote(`${saved.chargedCoins} 벨을 내고 내 차가 됐어요!`);
+      const saved = await saveJob(jobId);
+      garageJob.markSaved(saved.chargedCoins > 0 ? `${saved.chargedCoins} 벨을 내고 내 차가 됐어요!` : '내 차가 됐어요! V 로 불러서 E 로 타 보세요.');
       engine?.coinsChanged?.(saved.coinBalance);
       await loadMine();
       await engine?.refreshMyCar?.();
       setTab('mine');
     } catch (e) {
-      setPhase('ready');
-      setNote(e?.code === 'INSUFFICIENT_COIN' ? '벨이 모자라요. 미니게임으로 벨을 모아 보세요.' : (e?.message || '저장하지 못했어요'));
+      garageJob.saveFailed(e?.code === 'INSUFFICIENT_COIN' ? '벨이 모자라요. 미니게임으로 벨을 모아 보세요.' : (e?.message || '저장하지 못했어요'));
     }
   }
 
@@ -95,11 +113,10 @@ export default function GaragePanel({ engine }) {
     try {
       await engine?.chooseMyCar?.(assetId);
       await loadMine();
-    } catch (e) { setNote(e?.message || '고르지 못했어요'); }
+    } catch (e) { setHint(e?.message || '고르지 못했어요'); }
   }
 
   const artifact = job?.artifact;
-  const busy = phase === 'uploading' || phase === 'working' || phase === 'saving';
 
   return (
     <div id="garage" className="panel-back" role="dialog" aria-label="내 차 만들기">
@@ -120,11 +137,20 @@ export default function GaragePanel({ engine }) {
         {tab === 'draw' && (
           <div className="garage-body">
             {phase === 'idle' && <DrawCanvas onReady={setBoard} />}
+            {phase === 'idle' && small && (
+              <div className="draw-warn" role="alert">
+                <p>{SMALL_TEXT}</p>
+                <div>
+                  <button type="button" className="btn" onClick={() => setSmall(false)}>다시 그리기</button>
+                  <button type="button" className="btn green" onClick={() => make(true)}>그대로 생성</button>
+                </div>
+              </div>
+            )}
 
             {(phase === 'uploading' || phase === 'working') && (
               <div className="garage-wait">
                 <div className="garage-spin" aria-hidden="true" />
-                <b>{phase === 'uploading' ? note : (JOB_LABEL[job?.status] || '만드는 중')}</b>
+                <b>{phase === 'uploading' ? note : cancelling ? '취소하는 중… 지금 단계가 끝나면 멈춰요' : (JOB_LABEL[job?.status] || '만드는 중')}</b>
                 <i className="garage-bar"><i style={{ width: `${Math.max(4, job?.progressPercent ?? 0)}%` }} /></i>
                 <small>{job?.progressPercent ?? 0}% · 창을 닫아도 계속 만들어져요</small>
               </div>
@@ -139,19 +165,35 @@ export default function GaragePanel({ engine }) {
               </div>
             )}
 
-            {phase === 'error' && <div className="garage-fail"><b>{note}</b><small>그림을 조금 더 또렷하게 그리면 잘 만들어져요.</small></div>}
+            {phase === 'error' && (
+              <div className="garage-fail" role="alert">
+                <b>{jobNote}</b>
+                {THIN_WIDTH_FAIL.test(jobNote) && <small>{THIN_WIDTH_HINT}</small>}
+                {notice && <small>{notice}</small>}
+              </div>
+            )}
+            {phase === 'cancelled' && <div className="garage-fail"><b>{jobNote}</b></div>}
+            {phase === 'working' && notice && <p className="garage-note" role="alert">{notice}</p>}
 
             <div className="garage-actions">
-              {phase === 'idle' && <button type="button" className="btn green big" onClick={make}>이 그림으로 만들기</button>}
-              {busy && <button type="button" className="btn" onClick={reset}>그만두기</button>}
+              {phase === 'idle' && <button type="button" className="btn green big" onClick={() => make()}>이 그림으로 만들기</button>}
+              {phase === 'working' && <>
+                <button type="button" className="btn" onClick={close}>창 닫기</button>
+                <button type="button" className="btn" disabled={cancelling} onClick={() => garageJob.cancel()}>
+                  {cancelling ? '취소하는 중…' : '생성 취소'}
+                </button>
+              </>}
               {phase === 'ready' && <>
                 <button type="button" className="btn" onClick={reset}>다시 그리기</button>
-                <button type="button" className="btn green big" onClick={keep}>저장하고 내 차로 (500 벨)</button>
+                <button type="button" className="btn green big" onClick={keep}>저장하고 내 차로 (무료)</button>
               </>}
               {phase === 'saved' && <button type="button" className="btn green big" onClick={reset}>한 대 더 만들기</button>}
-              {phase === 'error' && <button type="button" className="btn green" onClick={reset}>다시 그리기</button>}
+              {(phase === 'error' || phase === 'cancelled') && (
+                <button type="button" className={`btn${retryable ? '' : ' green'}`} onClick={reset}>다시 그리기</button>
+              )}
+              {phase === 'error' && retryable && <button type="button" className="btn green" onClick={() => garageJob.retry()}>다시 시도</button>}
             </div>
-            {note && phase !== 'uploading' && phase !== 'error' && <p className="garage-note">{note}</p>}
+            {note && !['uploading', 'error', 'cancelled'].includes(phase) && <p className="garage-note">{note}</p>}
           </div>
         )}
 
@@ -163,7 +205,7 @@ export default function GaragePanel({ engine }) {
               {mine?.map((v) => (
                 <button key={v.assetId} type="button" className="garage-card" onClick={() => pick(v.assetId)}>
                   {v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" /> : <span className="garage-noimg">🚗</span>}
-                  <b>{v.vehicleTemplate?.code || '내 차'}</b>
+                  <b>{market.carName(v.assetId) || v.vehicleTemplate?.code || '내 차'}</b>
                   <small>{new Date(v.createdAt).toLocaleDateString()}</small>
                   <em>이 차로 타기</em>
                 </button>

@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useUi } from '../game/ui.js';
-import CATALOG, { ITEMS, itemsOf, sellPrice, isFree, SERVICES, FACES, HAIR_STYLES } from '../data/catalog.js';
+import CATALOG, { ITEMS, itemsOf, isFree, SERVICES, FACES, HAIR_STYLES } from '../data/catalog.js';
 import { normalizeLook } from '../game/character.js';
+import { MarketBuy, MyWorks, Earnings } from './MarketTabs.jsx';
+import CreatorStudio from './CreatorStudio.jsx';
+import ServerMarket from './ServerMarket.jsx';
+import { quickPick, verifySeed } from '../game/lottery.js';
 
 // 물건 아이콘 (그림 대신 귀여운 이모지 + 색 동그라미)
 const ICON = {
@@ -35,9 +39,20 @@ function Header({ title, coins, onClose }) {
   );
 }
 
-// 편집샵(사기·팔기·입어 보기) · 옷장(입기)
-function Clothes({ engine, player, wardrobe }) {
-  const [tab, setTab] = useState(wardrobe ? 'wear' : 'buy');
+// 창작물 판매 탭 (편집샵·가구점 공통): 주민 작품 사기 · 내 작품 올리기 · 판매 수익
+const MARKET_TABS = [['market', '주민 작품'], ['mine', '내 작품'], ['earn', '판매 수익']];
+function MarketTab({ tab, ...p }) {
+  const account = useUi((s) => s.account);
+  if (account) return <ServerMarket key={`${p.player.id}:${tab}`} tab={tab} {...p} />;
+  if (tab === 'market') return <MarketBuy {...p} />;
+  if (tab === 'mine') return <MyWorks {...p} />;
+  return <Earnings {...p} />;
+}
+
+// 편집샵(사기·주민 작품·내 작품·판매 수익·갈아입기) · 옷장(입기)
+function Clothes({ engine, player, wardrobe, openStudio, startTab }) {
+  const account = useUi((s) => s.account);
+  const [tab, setTab] = useState(wardrobe ? 'wear' : startTab || (account ? 'market' : 'buy'));
   const [slot, setSlot] = useState('top');
   const [sel, setSel] = useState(null);
   const look = normalizeLook(player.look), inv = player.inventory || {};
@@ -55,7 +70,6 @@ function Clothes({ engine, player, wardrobe }) {
     if (tab === 'buy') action = owned(it.id) && !isFree(it.id)
       ? <button type="button" className="btn big" onClick={() => engine.buy(it.id)}>하나 더 사기 · {it.price}벨</button>
       : <button type="button" className="btn big green" disabled={player.coins < it.price} onClick={() => engine.buy(it.id)}>{player.coins < it.price ? '벨이 모자라요' : `사기 · ${it.price}벨`}</button>;
-    if (tab === 'sell') action = <button type="button" className="btn big green" onClick={() => engine.sell(it.id).then(() => setSel(null))}>팔기 · +{sellPrice(it)}벨</button>;
     if (tab === 'wear' || (tab === 'buy' && owned(it.id))) {
       const wearing = look[slot] === it.id;
       action = <>{action}<button type="button" className="btn big green" disabled={wearing} onClick={() => engine.changeLook({ [slot]: it.id }, 'wear')}>{wearing ? '입고 있어요' : '입기'}</button></>;
@@ -65,9 +79,10 @@ function Clothes({ engine, player, wardrobe }) {
     <>
       {!wardrobe && (
         <div className="shop-tabs">
-          {[['buy', '사기'], ['sell', '팔기'], ['wear', '갈아입기']].map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}</button>)}
+          {[...(!account ? [['buy', '기본 상품']] : []), ...MARKET_TABS, ['wear', '갈아입기']].map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}</button>)}
         </div>
       )}
+      {MARKET_TABS.some(([k]) => k === tab) ? <MarketTab tab={tab} engine={engine} player={player} kind="top" onNew={() => openStudio('top')} /> : <>
       <div className="shop-tabs small">
         {SLOTS.map(([k, t]) => <button key={k} type="button" className={`chip${slot === k ? ' on' : ''}`} onClick={() => setSlot(k)}>{t}</button>)}
       </div>
@@ -75,11 +90,12 @@ function Clothes({ engine, player, wardrobe }) {
         {list.length ? list.map((x) => (
           <Card key={x.id} it={x} sel={sel?.id === x.id} onClick={() => pick(x)}
             colors={x.id === 'tee' ? [look.shirt] : x.id === 'pants' ? [look.pants] : undefined}
-            price={tab === 'buy' ? x.price : tab === 'sell' ? sellPrice(x) : undefined}
+            price={tab === 'buy' ? x.price : undefined}
             badge={look[slot] === x.id ? '입는 중' : (inv[x.id] || 0) > 0 && tab !== 'wear' ? `${inv[x.id]}벌` : null} />
-        )) : <p className="shop-empty">{tab === 'sell' ? '팔 수 있는 옷이 없어요' : '아직 가진 옷이 없어요. 편집샵에서 사 보세요!'}</p>}
+        )) : <p className="shop-empty">아직 가진 옷이 없어요. 편집샵에서 사 보세요!</p>}
       </div>
-      <div className="shop-foot">{it ? <><span className="shop-sel">{it.name}</span>{action}</> : <span className="shop-hint">{tab === 'buy' ? '옷을 누르면 입어 볼 수 있어요' : tab === 'sell' ? '반값에 사 드려요 (입고 있는 옷은 못 팔아요)' : '갈아입을 옷을 골라요'}</span>}</div>
+      <div className="shop-foot">{it ? <><span className="shop-sel">{it.name}</span>{action}</> : <span className="shop-hint">{tab === 'buy' ? '옷을 누르면 입어 볼 수 있어요' : '갈아입을 옷을 골라요'}</span>}</div>
+      </>}
     </>
   );
 }
@@ -140,61 +156,241 @@ function Salon({ engine, player }) {
   );
 }
 
-// 가구점: 사기·팔기
-function Furniture({ engine, player }) {
-  const [tab, setTab] = useState('buy');
+// 가구점: 사기 · 주민 작품 · 내 작품 · 판매 수익
+function Furniture({ engine, player, openStudio, startTab }) {
+  const account = useUi((s) => s.account);
+  const [tab, setTab] = useState(startTab || (account ? 'market' : 'buy'));
   const [sel, setSel] = useState(null);
   const inv = player.inventory || {}, house = player.house || [];
   const placed = (id) => house.filter((h) => h.itemId === id).length;
-  const list = tab === 'buy' ? itemsOf('furniture') : itemsOf('furniture').filter((it) => (inv[it.id] || 0) > 0);
+  const list = itemsOf('furniture');
   return (
     <>
-      <div className="shop-tabs">{[['buy', '사기'], ['sell', '팔기']].map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => { setTab(k); setSel(null); }}>{t}</button>)}</div>
+      <div className="shop-tabs">{[...(!account ? [['buy', '기본 상품']] : []), ...MARKET_TABS].map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => { setTab(k); setSel(null); }}>{t}</button>)}</div>
+      {tab !== 'buy' ? <MarketTab tab={tab} engine={engine} player={player} kind="furniture" onNew={() => openStudio('furniture')} /> : <>
       <div className="item-grid">
         {list.length ? list.map((x) => (
-          <Card key={x.id} it={x} sel={sel?.id === x.id} onClick={() => setSel(x)} price={tab === 'buy' ? x.price : sellPrice(x)}
+          <Card key={x.id} it={x} sel={sel?.id === x.id} onClick={() => setSel(x)} price={x.price}
             badge={(inv[x.id] || 0) > 0 ? `${inv[x.id]}개${placed(x.id) ? ` · ${placed(x.id)}개 놓음` : ''}` : null} />
         )) : <p className="shop-empty">팔 수 있는 가구가 없어요</p>}
       </div>
       <div className="shop-foot">
-        {sel ? (tab === 'buy'
+        {sel
           ? <><span className="shop-sel">{sel.name}</span><button type="button" className="btn big green" disabled={player.coins < sel.price} onClick={() => engine.buy(sel.id)}>{player.coins < sel.price ? '벨이 모자라요' : `사기 · ${sel.price}벨`}</button></>
-          : <><span className="shop-sel">{sel.name}</span><button type="button" className="btn big green" disabled={(inv[sel.id] || 0) - placed(sel.id) <= 0} onClick={() => engine.sell(sel.id).then(() => setSel(null))}>{(inv[sel.id] || 0) - placed(sel.id) <= 0 ? '집에 놓여 있어요' : `팔기 · +${sellPrice(sel)}벨`}</button></>)
-          : <span className="shop-hint">{tab === 'buy' ? '산 가구는 북촌 내 집에 놓을 수 있어요' : '집에 놓인 가구는 먼저 치워야 팔 수 있어요'}</span>}
+          : <span className="shop-hint">산 가구는 종로 내 집에 놓을 수 있어요</span>}
+      </div>
+      </>}
+    </>
+  );
+}
+
+// 자동차 매장: 주민 작품 · 내 작품 · 판매 수익 (매장이 직접 파는 차는 없음)
+function CarDealer({ engine, player, openStudio, startTab }) {
+  const [tab, setTab] = useState(startTab || 'market');
+  return (
+    <>
+      <div className="shop-tabs">{MARKET_TABS.map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}</button>)}</div>
+      <MarketTab tab={tab} engine={engine} player={player} kind="car" onNew={() => openStudio('car')} />
+    </>
+  );
+}
+
+// 서울섬 부동산 (회원): 분양 목록 · 사기 · 내 집 들어가기 — 가격과 소유는 서버가 정함
+const TYPE_NAMES = { STUDIO: '원룸', DELUXE: '투룸', PENTHOUSE: '펜트하우스' };
+function Realty({ engine, player }) {
+  const [state, setState] = useState({ loading: true, parcels: [], mine: [], error: null });
+  const [busy, setBusy] = useState(false);
+  const reload = async () => {
+    try { const r = await engine.loadHomes(); setState({ loading: false, ...r, error: null }); }
+    catch (e) { setState((s) => ({ ...s, loading: false, error: e.message || '목록을 불러오지 못했어요' })); }
+  };
+  useEffect(() => { reload(); }, []);
+  const act = async (fn) => { if (busy) return; setBusy(true); try { await fn(); } finally { setBusy(false); } };
+  const spaceOf = (parcelId) => state.mine.find((m) => m.parcelId === parcelId)?.spaceId;
+  if (state.loading) return <p className="shop-empty">분양 목록을 불러오는 중이에요…</p>;
+  return (
+    <>
+      <p className="shop-desc">집을 사면 기본 가구가 함께 들어가요. 산 집은 나만 들어가고 꾸밀 수 있어요.</p>
+      {state.error && <p className="shop-empty">{state.error} <button type="button" className="btn" onClick={reload}>다시 불러오기</button></p>}
+      <div className="realty-list">
+        {state.parcels.map((x) => {
+          const space = spaceOf(x.parcelId), furniture = Object.values(x.furnitureAllowance || {}).reduce((a, b) => a + b, 0);
+          return (
+            <div key={x.parcelId} className={`realty-row${x.status === 'MINE' ? ' mine' : ''}`}>
+              <span className="item-icon">{x.status === 'MINE' ? '🏡' : x.status === 'SOLD' ? '🔒' : '🏠'}</span>
+              <span className="realty-info"><b>{x.name}</b><small>{x.district} · {TYPE_NAMES[x.propertyType] || x.propertyType} · 기본 가구 {furniture}개</small></span>
+              {x.status === 'MINE' && space
+                ? <button type="button" className="btn green" disabled={busy} onClick={() => act(() => engine.enterHome(space))}>들어가기</button>
+                : x.status === 'AVAILABLE'
+                  ? <button type="button" className="btn green" disabled={busy || player.coins < x.price} onClick={() => act(async () => { await engine.buyHome(x.parcelId); await reload(); })}><i className="coin" />{x.price.toLocaleString()}{player.coins < x.price ? ' · 벨 부족' : ' · 사기'}</button>
+                  : <span className="realty-sold">{x.status === 'SOLD' ? '팔림' : '분양 중지'}</span>}
+            </div>
+          );
+        })}
       </div>
     </>
   );
 }
 
-// 내 집: 가진 가구 놓기
-function HomeEdit({ engine, player }) {
-  const inv = player.inventory || {}, house = player.house || [];
-  const mine = itemsOf('furniture').filter((it) => (inv[it.id] || 0) > 0);
+// 서울섬 은행 (회원): 로또 사기 · 지난 추첨 결과 · 대출(준비 중) — 회차·가격·당첨은 서버가 정함
+const BALL_COLORS = ['#FFD166', '#7BC8F6', '#FF8FA3', '#7FCB98']; // 1~5 · 6~10 · 11~15 · 16~20
+const Ball = ({ n, on, dim, small, onClick }) => {
+  const style = { '--ball': BALL_COLORS[Math.min(3, Math.floor((n - 1) / 5))] };
+  const cls = `lotto-ball${on ? ' on' : ''}${dim ? ' dim' : ''}${small ? ' small' : ''}`;
+  return onClick ? <button type="button" className={cls} style={style} onClick={onClick} aria-pressed={!!on}>{n}</button> : <span className={cls} style={style}>{n}</span>;
+};
+const RANKS = { 1: '1등', 2: '2등', 3: '3등' };
+const clock = (ms) => {
+  if (ms <= 0) return '곧 추첨해요';
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return `${h ? `${h}시간 ` : ''}${m}분 ${s % 60}초 남음`;
+};
+const drawTimeText = (iso) => new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
+
+function Bank({ engine, player }) {
+  const account = useUi((s) => s.account);
+  const drawn = useUi((s) => s.lottoDrawn);
+  const [tab, setTab] = useState('lotto');
+  const [state, setState] = useState({ loading: true, data: null, error: null, skew: 0 });
+  const [picks, setPicks] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const [check, setCheck] = useState(null);
+  const reload = async () => {
+    try {
+      const data = await engine.loadLottery();
+      setState({ loading: false, data, error: null, skew: new Date(data.serverTime).getTime() - Date.now() });
+    } catch (e) { setState((s) => ({ ...s, loading: false, error: e.message || '로또 정보를 불러오지 못했어요' })); }
+  };
+  useEffect(() => { if (account) reload(); }, [account, drawn]);
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  const cur = state.data?.current, last = state.data?.last, rules = state.data?.rules;
+  const left = cur ? new Date(cur.drawAt).getTime() - (now + state.skew) : 0;
+  // 추첨 시각이 지나면 결과가 나올 때까지 몇 초마다 다시 물어봄 (섬 알림을 놓쳐도 갱신)
+  useEffect(() => { if (cur && left < -3000 && !busy) { const id = setTimeout(reload, 5000); return () => clearTimeout(id); } }, [cur?.roundNo, left < -3000]);
+  if (!account) return <p className="shop-empty">로그인한 주민만 로또를 살 수 있어요. 시작 화면에서 로그인해 주세요.</p>;
+  if (state.loading) return <p className="shop-empty">은행 창구를 여는 중이에요…</p>;
+  if (!state.data) return <p className="shop-empty">{state.error} <button type="button" className="btn" onClick={reload}>다시 불러오기</button></p>;
+
+  const toggle = (n) => setPicks((p) => p.includes(n) ? p.filter((x) => x !== n) : p.length >= rules.pick ? p : [...p, n].sort((a, b) => a - b));
+  const mine = cur.myTickets.length, full = mine >= rules.maxTicketsPerRound, poor = player.coins < cur.ticketPrice;
+  const buy = async () => {
+    if (busy || picks.length !== rules.pick) return;
+    setBusy(true);
+    try { const r = await engine.buyLottery(cur.roundNo, picks); if (r.ok || r.code === 'ROUND_CLOSED') { setPicks([]); await reload(); } }
+    finally { setBusy(false); }
+  };
+  const verify = async () => {
+    const v = await verifySeed(last.seed, rules.pick, rules.maxNumber);
+    setCheck(v.hash === last.seedHash && v.numbers.join() === last.numbers.join() ? 'ok' : 'bad');
+  };
   return (
     <>
-      <p className="shop-desc">놓을 가구를 고르면 내 앞에 나타나요. E 놓기 · R 돌리기 · 놓인 가구 앞에서 E로 옮기기</p>
+      <div className="shop-tabs">{[['lotto', '🎱 로또'], ['result', '지난 추첨'], ['loan', '💰 대출']].map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}</button>)}</div>
+      {tab === 'lotto' && <div className="lotto">
+        <div className="lotto-info">
+          <span><b>{cur.roundNo}회</b> · {drawTimeText(cur.drawAt)} 추첨</span>
+          <span className="lotto-left">{clock(left)}</span>
+          <span>1등 예상 <i className="coin" /><b>{cur.firstPrizePool.toLocaleString()}</b>벨{cur.carryover > 0 && <small> (이월 {cur.carryover.toLocaleString()})</small>} · 팔린 표 {cur.ticketCount}장</span>
+        </div>
+        <p className="shop-desc">1~{rules.maxNumber} 중 {rules.pick}개를 골라요. 2개 이상 맞히면 당첨! 판매금의 {rules.shares.bank}%는 은행 몫, 1등 {rules.shares.first}%(+이월) · 2등 {rules.shares.second}% · 3등 {rules.shares.third}%를 같은 등수끼리 나눠요.</p>
+        <div className="lotto-grid">{Array.from({ length: rules.maxNumber }, (_, i) => i + 1).map((n) => <Ball key={n} n={n} on={picks.includes(n)} dim={picks.length >= rules.pick && !picks.includes(n)} onClick={() => toggle(n)} />)}</div>
+        <div className="lotto-actions">
+          <button type="button" className="btn" onClick={() => setPicks(quickPick(rules.pick, rules.maxNumber))}>🎲 자동</button>
+          <button type="button" className="btn" disabled={!picks.length} onClick={() => setPicks([])}>지우기</button>
+          <button type="button" className="btn green" disabled={busy || picks.length !== rules.pick || full || poor || left <= 0} onClick={buy}>
+            <i className="coin" />{cur.ticketPrice}{full ? ' · 다 샀어요' : poor ? ' · 벨 부족' : left <= 0 ? ' · 마감' : ` · 사기 (${mine}/${rules.maxTicketsPerRound})`}
+          </button>
+        </div>
+        <div className="lotto-tickets">
+          {mine ? cur.myTickets.map((t, i) => <div key={t.ticketId} className="lotto-ticket"><small>{i + 1}번 표</small>{t.numbers.map((n) => <Ball key={n} n={n} small />)}</div>)
+            : <p className="shop-empty">이번 회차에 산 표가 없어요</p>}
+        </div>
+        <p className="lotto-hash" title="추첨 뒤 공개되는 seed 의 SHA-256. 추첨 전에 번호를 정해 두었다는 증거예요">공정성 확인값 {cur.seedHash.slice(0, 16)}…</p>
+      </div>}
+      {tab === 'result' && (last ? <div className="lotto">
+        <div className="lotto-info"><span><b>{last.roundNo}회</b> 당첨 번호</span><span className="lotto-win">{last.numbers.map((n) => <Ball key={n} n={n} />)}</span></div>
+        <div className="lotto-tiers">{last.tiers.map((t) => <div key={t.rank}><b>{RANKS[t.rank]}</b><span>{t.match}개 맞힘</span><span>{t.winners}명</span><span>{t.winners ? <><i className="coin" />{t.each.toLocaleString()}</> : '이월'}</span></div>)}</div>
+        <div className="lotto-tickets">
+          {last.myTickets.length ? last.myTickets.map((t) => <div key={t.ticketId} className={`lotto-ticket${t.prize ? ' won' : ''}`}>
+            {t.numbers.map((n) => <Ball key={n} n={n} small dim={!last.numbers.includes(n)} />)}
+            <em>{t.rank ? `${RANKS[t.rank]} · ${t.prize.toLocaleString()}벨` : `${t.matchCount}개 · 꽝`}</em>
+          </div>) : <p className="shop-empty">지난 회차에 산 표가 없어요</p>}
+        </div>
+        <p className="lotto-hash">판매 {last.sales.toLocaleString()} · 은행 {last.bankCut.toLocaleString()} · 다음 회차 이월 {last.leftover.toLocaleString()}벨
+          <button type="button" className="btn small" onClick={verify}>번호 검증</button>
+          {check === 'ok' && <b> ✓ 공개된 seed 로 계산한 번호와 같아요</b>}{check === 'bad' && <b> ✗ 다시 확인해 주세요</b>}</p>
+      </div> : <p className="shop-empty">아직 추첨한 회차가 없어요. 첫 추첨을 기다려 주세요!</p>)}
+      {tab === 'loan' && <p className="shop-empty">대출 창구는 준비 중이에요. 집이나 차를 살 때 빌릴 수 있게 열 예정이에요.</p>}
+    </>
+  );
+}
+
+// 내 집: 가진 가구 놓기 (회원 집은 그 집의 기본 가구 개수만큼)
+function HomeEdit({ engine, player }) {
+  const home = useUi((s) => s.home);
+  const inv = home ? home.allowance : player.inventory || {}, house = home ? engine.homeLayout() : player.house || [];
+  const mine = itemsOf('furniture').filter((it) => (inv[it.id] || 0) - house.filter((h) => h.itemId === it.id).length > 0);
+  return (
+    <>
+      <p className="shop-desc">{home
+        ? '가구를 선택한 뒤 WASD로 움직이고 E로 놓거나 R로 돌리세요. 놓인 가구는 클릭해서 옮길 수 있어요.'
+        : '놓을 가구를 고르면 내 앞에 나타나요. E 놓기 · R 돌리기 · 놓인 가구 앞에서 E로 옮기기'}</p>
       <div className="item-grid">
         {mine.length ? mine.map((x) => {
           const left = (inv[x.id] || 0) - house.filter((h) => h.itemId === x.id).length;
           return <Card key={x.id} it={x} onClick={() => left > 0 && engine.startPlacing(x.id)} badge={left > 0 ? `${left}개 놓을 수 있어요` : '다 놓았어요'} />;
-        }) : <p className="shop-empty">가진 가구가 없어요. 논현동 가구점에서 사 오세요!</p>}
+        }) : <p className="shop-empty">{home ? '이 집에는 놓을 수 있는 가구가 없어요' : '가진 가구가 없어요. 논현동 가구점에서 사 오세요!'}</p>}
       </div>
     </>
   );
 }
 
-const TITLES = { boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeEdit: '🛋️ 가구 배치' };
+function HomeFurniture({ engine, player }) {
+  const home = useUi((s) => s.home);
+  const [selected, setSelected] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const allowance = home?.allowance || {};
+  const placed = engine.homeLayout();
+  const buy = async () => {
+    if (!selected || busy) return;
+    setBusy(true);
+    try { await engine.buyHomeFurniture(selected.id); }
+    finally { setBusy(false); }
+  };
+  return <>
+    <p className="shop-desc">가구를 사면 내 집들에서 공유해 사용할 수 있어요. 가격과 보유 수량은 서버에 저장됩니다.</p>
+    <div className="item-grid">{itemsOf('furniture').map((item) => {
+      const available = (allowance[item.id] || 0) - placed.filter((entry) => entry.itemId === item.id).length;
+      return <Card key={item.id} it={item} sel={selected?.id === item.id} onClick={() => setSelected(item)}
+        price={item.price} badge={`${Math.max(0, available)}개 배치 가능`} />;
+    })}</div>
+    <div className="shop-foot">{selected
+      ? <><span className="shop-sel">{selected.name}</span><button type="button" className="btn big green" disabled={busy || player.coins < selected.price}
+          onClick={buy}>{busy ? '구매 중…' : player.coins < selected.price ? '벨이 모자라요' : `사기 · ${selected.price}벨`}</button></>
+      : <span className="shop-hint">가구를 골라 구매해 주세요</span>}</div>
+  </>;
+}
+
+const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏠 서울섬 부동산', bank: '🏦 서울섬 은행' };
 
 export default function ShopPanel({ engine }) {
   const shop = useUi((s) => s.shop);
   const player = useUi((s) => s.player);
+  const account = useUi((s) => s.account);
+  const [studio, setStudio] = useState(null); // 작업실에서 만드는 종류 (top | furniture)
+  const [again, setAgain] = useState(0);       // 올린 뒤 '내 작품' 탭으로 새로 엶
+  useEffect(() => { if (!shop) { setStudio(null); setAgain(0); } }, [shop]);
   if (!shop || !player || !engine) return null;
   const close = () => engine.closeShop();
-  const P = { boutique: Clothes, wardrobe: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeEdit: HomeEdit }[shop.kind];
+  const P = { boutique: Clothes, wardrobe: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeFurniture: HomeFurniture, homeEdit: HomeEdit, cardealer: CarDealer, realty: Realty, bank: Bank }[shop.kind];
   return (
-    <div id="shopPanel" className={`panel shop-${shop.kind}`}>
-      <Header title={TITLES[shop.kind]} coins={player.coins} onClose={close} />
-      <P engine={engine} player={player} wardrobe={shop.kind === 'wardrobe'} />
-    </div>
+    <>
+      <div id="shopPanel" className={`panel shop-${shop.kind}`} role="dialog" aria-label={TITLES[shop.kind]} onKeyDownCapture={(e) => { if (e.key === 'Escape' && !e.target.closest('dialog[open]')) { e.preventDefault(); e.stopPropagation(); close(); } }}>
+        <Header title={TITLES[shop.kind]} coins={player.coins} onClose={close} />
+        <P key={`${shop.kind}:${shop.market ? 'market' : 'shop'}:${again}`} engine={engine} player={player} wardrobe={shop.kind === 'wardrobe'} openStudio={setStudio} startTab={again ? 'mine' : shop.market ? 'market' : undefined} />
+      </div>
+      {studio && <CreatorStudio kind={studio} player={player} engine={engine} onClose={() => setStudio(null)} onDone={() => { setStudio(null); setAgain((n) => n + 1); }} />}
+    </>
   );
 }

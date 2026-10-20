@@ -44,6 +44,11 @@ public class AuthController {
         this.authService = authService;
     }
 
+    @org.springframework.web.bind.annotation.GetMapping("/csrf")
+    public java.util.Map<String,String> csrf(org.springframework.security.web.csrf.CsrfToken token) {
+        return java.util.Map.of("headerName",token.getHeaderName(),"token",token.getToken());
+    }
+
     /** {@code POST /api/v1/auth/signup} -> 201 {@code { "player": { "id", "nickname", "coinBalance" } }} */
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)

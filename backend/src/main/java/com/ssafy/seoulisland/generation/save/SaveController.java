@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.ssafy.seoulisland.analytics.AnalyticsRecorder;
 import com.ssafy.seoulisland.generation.save.SaveDtos.SaveResponse;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
@@ -33,18 +34,39 @@ public class SaveController {
     private static final int KEY_MAX = 100;
 
     private final SaveService save;
+    private final AnalyticsRecorder analytics;
 
-    public SaveController(SaveService save) {
+    public SaveController(SaveService save, AnalyticsRecorder analytics) {
         this.save = save;
+        this.analytics = analytics;
     }
 
+    /**
+     * 분석 기록은 저장 트랜잭션 밖인 여기서 한다. 실패는 트랜잭션이 롤백되므로 안에서 남기면
+     * 함께 사라지고, 성공은 {@link SaveService#save} 가 돌아온 시점에 이미 커밋돼 있다.
+     * 같은 키 재전송은 중복 방지 키가 같아 한 번만 남는다.
+     */
     @PostMapping("/{jobId}/save")
     public ResponseEntity<SaveResponse> save(
             @CurrentPlayer PlayerPrincipal me,
             @PathVariable UUID jobId,
             @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(save.save(me.playerId(), jobId, requireKey(idempotencyKey)));
+        String key = requireKey(idempotencyKey);
+        long startedAt = System.nanoTime();
+        analytics.saveStarted(me.playerId(), jobId, key);
+        SaveResponse response;
+        try {
+            response = save.save(me.playerId(), jobId, key);
+        } catch (RuntimeException e) {
+            analytics.saveFailed(me.playerId(), jobId, key, e, elapsedMs(startedAt));
+            throw e;
+        }
+        analytics.saved(me.playerId(), jobId, elapsedMs(startedAt));
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    private static long elapsedMs(long startedAt) {
+        return (System.nanoTime() - startedAt) / 1_000_000L;
     }
 
     /**

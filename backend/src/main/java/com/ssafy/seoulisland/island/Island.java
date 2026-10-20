@@ -1,13 +1,17 @@
 package com.ssafy.seoulisland.island;
 
 import java.io.IOException;
+import java.security.Principal;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
@@ -15,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -22,8 +27,11 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 
 import com.ssafy.seoulisland.global.error.ApiException;
+import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.player.PlayerDtos.PlayerResponse;
 import com.ssafy.seoulisland.player.PlayerService;
+import com.ssafy.seoulisland.storage.ObjectStorage;
+import com.ssafy.seoulisland.storage.StorageProperties;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -31,7 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * 모두가 같이 있는 서울섬 하나.
  * 주민들이 보낸 위치를 모아 두었다가 0.1초마다 바뀐 것만 모두에게 보내고,
- * 채팅 · 감정 표현 · 모습 바뀜 · 들어옴/나감을 알려 줌.
+ * 채팅 · 감정 표현 · 모습 바뀜 · 들어옴/나감 · 내 AI 차를 알려 줌.
  * 메시지 모양은 README 의 "멀티플레이" 참고.
  */
 @Component
@@ -46,6 +54,7 @@ public class Island {
     private static final int CHAT_KEEP = 30;
     private static final long CHAT_GAP_MS = 500;
     private static final long EMOTE_GAP_MS = 800;
+    private static final long VEHICLE_GAP_MS = 500;
     /** 이 시간 동안 아무 메시지도 없으면 접속을 끊음 (브라우저는 2초마다 위치를 보냄) */
     static final long TIMEOUT_MS = 30_000;
 
@@ -55,11 +64,18 @@ public class Island {
     private final JsonMapper mapper;
     private final PlayerService players;
     private final int maxPlayers;
+    private final IslandVehicles vehicles;
+    private final ObjectStorage storage;
+    private final Duration glbUrlTtl;
 
-    public Island(JsonMapper mapper, PlayerService players, @Value("${app.island.max-players:50}") int maxPlayers) {
+    public Island(JsonMapper mapper, PlayerService players, @Value("${app.island.max-players:50}") int maxPlayers,
+            IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties) {
         this.mapper = mapper;
         this.players = players;
         this.maxPlayers = maxPlayers;
+        this.vehicles = vehicles;
+        this.storage = storage;
+        this.glbUrlTtl = storageProperties.previewUrlTtl();
     }
 
     // ---------- 접속 ----------
@@ -67,7 +83,12 @@ public class Island {
     synchronized void connect(WebSocketSession raw) {
         // 여러 스레드(틱 · 다른 주민 메시지)에서 보내도 안전하게, 느린 접속은 버퍼가 차면 끊음
         WebSocketSession session = new ConcurrentWebSocketSessionDecorator(raw, 2_000, 256 * 1024);
-        residents.put(raw.getId(), new Resident("r" + seq.incrementAndGet(), session));
+        residents.put(raw.getId(), new Resident("r" + seq.incrementAndGet(), session, member(raw.getPrincipal())));
+    }
+
+    /** WebSocket 을 열 때 붙어 온 로그인 세션의 회원. 손님이면 null */
+    private static PlayerPrincipal member(Principal principal) {
+        return principal instanceof Authentication auth && auth.getPrincipal() instanceof PlayerPrincipal me ? me : null;
     }
 
     synchronized void disconnect(String sessionId) {
@@ -96,13 +117,14 @@ public class Island {
             case "chat" -> chat(r, m);
             case "emote" -> emote(r, m);
             case "look" -> look(r, m);
+            case "vehicle" -> vehicle(r, m.path("id"), true);
             default -> { } // ping 등은 lastSeen 만
         }
     }
 
     // ---------- 메시지 ----------
 
-    /** 섬에 들어오기: { t:hello, playerId?, name, look, x?, z?, place? } */
+    /** 섬에 들어오기: { t:hello, playerId?, name, look, x?, z?, place?, vehicle?, car? } */
     private void hello(Resident r, JsonNode m) {
         if (r.joined) {
             return;
@@ -119,7 +141,12 @@ public class Island {
                 playerId = null;
             }
         }
-        if (playerId == null) {
+        if (playerId == null && r.member != null) {
+            // 로그인한 회원: 이름은 세션 기준 (보낸 이름은 안 믿음)
+            r.name = clean(r.member.nickname() == null ? "" : r.member.nickname(), 8);
+            r.look = guestLook(m.path("look"));
+        }
+        if (playerId == null && r.name.isEmpty()) {
             r.name = clean(text(m, "name"), 8);
             if (r.name.isEmpty()) {
                 r.name = "손님";
@@ -131,21 +158,26 @@ public class Island {
             return;
         }
         // 같은 주민이 다른 창에서 또 들어오면 예전 창을 내보냄
-        if (r.playerId != null) {
+        // (같은 계정의 차가 두 대 보이는 일도 이걸로 막음)
+        if (r.playerId != null || r.member != null) {
             for (Resident o : List.copyOf(residents.values())) {
-                if (o != r && o.joined && r.playerId.equals(o.playerId)) {
+                if (o != r && o.joined && (r.playerId != null && r.playerId.equals(o.playerId)
+                        || r.member != null && o.member != null && r.member.playerId().equals(o.member.playerId()))) {
                     kick(o, "duplicate", "다른 창에서 같은 주민으로 들어와서 여기는 연결을 끊었어요");
                 }
             }
         }
         readPose(r, m);
+        if (m.has("vehicle")) {
+            vehicle(r, m.path("vehicle"), false); // 다시 접속: 타던 차 그대로 (들어오기 전이라 따로 알리지 않음)
+        }
         r.joined = true;
         r.dirty = false;
 
         List<Map<String, Object>> others = new ArrayList<>();
         for (Resident o : residents.values()) {
             if (o != r && o.joined) {
-                others.add(o.profile());
+                others.add(profile(o));
             }
         }
         Map<String, Object> welcome = new LinkedHashMap<>();
@@ -156,12 +188,13 @@ public class Island {
         welcome.put("max", maxPlayers);
         welcome.put("players", others);
         welcome.put("chat", List.copyOf(recentChat));
+        welcome.put("vehicle", view(r.vehicle));
         send(r, welcome);
-        broadcast(Map.of("t", "join", "p", r.profile()), r);
+        broadcast(Map.of("t", "join", "p", profile(r)), r);
         log.info("섬에 들어옴: {} ({}명)", r.name, joinedCount());
     }
 
-    /** 위치: { t:move, x, y, z, yaw, a, pl } */
+    /** 위치: { t:move, x, y, z, yaw, a, pl, car? } — car 는 내 차 자리 {x, z, h, d(타는 중)} 또는 null(차 없음) */
     private void move(Resident r, JsonNode m) {
         readPose(r, m);
         r.dirty = true;
@@ -180,6 +213,96 @@ public class Island {
         if (PLACE.matcher(pl).matches()) {
             r.place = pl;
         }
+        if (m.has("car")) {
+            JsonNode c = m.path("car");
+            r.carOn = c.isObject();
+            if (r.carOn) {
+                r.carX = num(c, "x", r.carX, 1000);
+                r.carZ = num(c, "z", r.carZ, 1000);
+                r.carHeading = num(c, "h", r.carHeading, 100);
+                r.carDriving = c.path("d").asBoolean(false);
+            }
+        }
+    }
+
+    /**
+     * 내 AI 차 바꿈: { t:vehicle, id: 차 자산 id | null(기본 차) }
+     *
+     * <p>차 id 는 서버가 다시 확인한다 — 로그인한 그 회원 것이고, 서울섬에서 지금 고른 차이고, 탈 수 있는 상태여야 함.
+     * 아니면 보낸 사람에게만 { t:denied, what:vehicle } 를 보내고 예전 차를 그대로 둔다 (남의 차를 내 것처럼 못 띄움).
+     * 이미 같은 차면 아무것도 안 함 (같은 메시지가 여러 번 와도 한 번만 알림).
+     */
+    private void vehicle(Resident r, JsonNode id, boolean announce) {
+        UUID wanted = uuid(id);
+        if (wanted == null && !id.isNull()) {
+            deny(r, "invalid");
+            return;
+        }
+        UUID current = r.vehicle == null ? null : r.vehicle.assetId();
+        if (Objects.equals(wanted, current)) {
+            return;
+        }
+        IslandVehicles.Card card = null;
+        if (wanted != null) {
+            long now = System.currentTimeMillis();
+            if (r.member == null) {
+                deny(r, "login");
+                return;
+            }
+            if (now - r.lastVehicle < VEHICLE_GAP_MS) {
+                deny(r, "busy");
+                return;
+            }
+            r.lastVehicle = now;
+            card = vehicles.verify(r.member.playerId(), wanted).orElse(null);
+            if (card == null) {
+                deny(r, "not-owner");
+                return;
+            }
+        }
+        r.vehicle = card;
+        if (announce) {
+            Map<String, Object> msg = new LinkedHashMap<>();
+            msg.put("t", "vehicle");
+            msg.put("id", r.id);
+            msg.put("v", view(card));
+            broadcast(msg, null);
+        }
+    }
+
+    private void deny(Resident r, String reason) {
+        send(r, Map.of("t", "denied", "what", "vehicle", "reason", reason));
+    }
+
+    /** 다른 사람에게 보여 줄 모습 + 차 */
+    private Map<String, Object> profile(Resident r) {
+        Map<String, Object> p = r.profile();
+        p.put("v", view(r.vehicle));
+        return p;
+    }
+
+    /**
+     * 보는 쪽이 그릴 차 { id, glb, tpl } (기본 차면 null).
+     * GLB 주소는 보낼 때마다 새로 서명한다 — 늦게 들어온 사람도 만료되지 않은 주소를 받음.
+     * 모델이 미검증이거나 서명을 못 하면 glb=null (보는 쪽이 기본 차로 그림).
+     */
+    private Map<String, Object> view(IslandVehicles.Card card) {
+        if (card == null) {
+            return null;
+        }
+        Map<String, Object> v = new LinkedHashMap<>();
+        v.put("id", card.assetId().toString());
+        String url = null;
+        if (card.glbKey() != null) {
+            try {
+                url = storage.presignDownload(card.glbKey(), glbUrlTtl).toString();
+            } catch (RuntimeException e) {
+                log.debug("차 모델 주소 서명 실패 ({}): {}", card.assetId(), e.getMessage());
+            }
+        }
+        v.put("glb", url);
+        v.put("tpl", card.template());
+        return v;
     }
 
     /** 채팅: { t:chat, text } → 모두에게 (보낸 사람 포함) */
@@ -280,6 +403,11 @@ public class Island {
         disconnect(r.session.getId());
     }
 
+    /** 서버가 직접 알리는 소식 (예: 로또 추첨 결과 { t:lotto, ... }). 섬에 들어와 있는 모두에게. */
+    public synchronized void announce(Map<String, Object> msg) {
+        broadcast(msg, null);
+    }
+
     private void broadcast(Map<String, Object> msg, Resident except) {
         TextMessage text = new TextMessage(mapper.writeValueAsString(msg));
         for (Resident r : List.copyOf(residents.values())) {
@@ -305,6 +433,17 @@ public class Island {
     }
 
     // ---------- 값 다듬기 ----------
+
+    private static UUID uuid(JsonNode v) {
+        if (!v.isString()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(v.stringValue());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
 
     private static String text(JsonNode m, String key) {
         JsonNode v = m.path(key);

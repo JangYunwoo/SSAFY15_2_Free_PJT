@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PropertyDemo, DEMO_FURNITURE, DOOR_CLEARANCE, FLOOR_LIMITS, clampPlacementCenter,
+import { PropertyDemo, DEMO_FURNITURE, DOOR_CLEARANCE, FLOOR_LIMITS, SERVER_CENTER_LIMITS, clampPlacementCenter,
   findFreePlacement, movePlacement, placementBounds, placementError } from './propertyDemo.js';
+
+test('서버 기본 가구와 서버 좌표 제한도 배치 판정에 사용한다', () => {
+  assert.equal(placementError('plant_pot', 0, 0, 0), null);
+  assert.equal(clampPlacementCenter('chair_wood', 5, 0, 0, SERVER_CENTER_LIMITS).x, 4.1);
+  assert.equal(placementError('chair_wood', 4.2, 0, 0, [], SERVER_CENTER_LIMITS), '집 밖에는 놓을 수 없어요');
+});
 
 function serverFixture(coins = 2000) {
   const state = { player: { id: 1, coins, inventory: {}, house: [] }, owned: ['sunny'], layouts: { sunny: [] } };

@@ -2,7 +2,7 @@
 //  MVP 2 회원·로그인 API — docs/erd-api-design.md 8.1
 //  로그인하면 서버가 세션을 만들고 HttpOnly 쿠키를 줌 (프론트는 토큰을 따로 들고 있지 않음)
 // ============================================================
-import { call } from './v1.js';
+import { call, invalidateSession } from './v1.js';
 
 export const authApi = {
   // POST /api/v1/auth/signup → 201 { player: { id, nickname, coinBalance } }
@@ -10,7 +10,14 @@ export const authApi = {
   // POST /api/v1/auth/login → 세션 쿠키 발급
   login: ({ loginId, password }) => call('POST', '/auth/login', { loginId, password }),
   // POST /api/v1/auth/logout → 204
-  logout: () => call('POST', '/auth/logout'),
+  logout: async () => {
+    try { return await call('POST', '/auth/logout'); }
+    catch (e) {
+      // 이미 만료된 세션도 명시적인 로그아웃을 마치고 손님 저장을 복원한다.
+      if (e.status !== 401) throw e;
+      invalidateSession();
+    }
+  },
   // GET /api/v1/me → 지금 로그인한 사용자와 플레이어 (로그인 안 했으면 401)
   me: () => call('GET', '/me'),
 };
@@ -20,6 +27,7 @@ export const LIMITS = { loginId: [4, 20], password: [8, 64], nickname: [1, 8] };
 export function checkSignup({ loginId, password, password2, nickname }) {
   if (!/^[a-zA-Z0-9_]+$/.test(loginId) || loginId.length < LIMITS.loginId[0] || loginId.length > LIMITS.loginId[1]) return { field: 'loginId', message: `아이디는 영문·숫자·_ ${LIMITS.loginId[0]}~${LIMITS.loginId[1]}자로 써 주세요` };
   if (password.length < LIMITS.password[0] || password.length > LIMITS.password[1]) return { field: 'password', message: `비밀번호는 ${LIMITS.password[0]}자 이상으로 써 주세요` };
+  if (new TextEncoder().encode(password).length > 72) return { field: 'password', message: '비밀번호는 UTF-8 기준 72바이트까지 쓸 수 있어요 (한글은 보통 1글자당 3바이트).' };
   if (password !== password2) return { field: 'password2', message: '비밀번호가 서로 달라요' };
   const nick = nickname.trim();
   if (nick.length < LIMITS.nickname[0] || nick.length > LIMITS.nickname[1]) return { field: 'nickname', message: `닉네임은 ${LIMITS.nickname[1]}글자까지 쓸 수 있어요` };

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND } from './textures.js';
+import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
-import { SeoulMap, T, WK, ZN, NX, NZ, HX, HZ, GU } from './seoulMap.js';
+import { SeoulMap, T, WK, ZN, NX, NZ, HX, HZ, GU, ACTOR } from './seoulMap.js';
 import { buildTrees, buildBridges } from './city.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildVillagers } from './npcs.js';
+import { field, softField, sample, groundMasks, visibleTerrain, walkableSurface, smallBridgeDeck, wangsimniStreamWater } from './terrainSurface.js';
 
 // ============================================================
 //  서울섬 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
@@ -112,7 +113,39 @@ function starGeometry() {
 }
 
 const SIGN_CLEAR = 3.5;
+const LAMP_SIGN_CLEAR = 2.5;
 const SPAWN_CLEAR = 10;
+const SHADOW_R = 30;     // 해 그림자를 그리는 반경 (내 주변)
+const SHADOW_STEP = 1;   // 그림자 상자가 따라오는 간격
+
+// 땅 그림의 알파에 바닥 종류를 담아 둠 (0.5 넘으면 다 보임 · 셰이더가 종류별 디테일을 고름)
+//  광장 200 · 길 220 · 모래·흙 240 · 잔디·숲 255
+const KIND_ALPHA = { plaza: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255 };
+function groundDetailMat(m) {
+  const D = groundDetail(), base = m.onBeforeCompile;
+  m.onBeforeCompile = (sh) => {
+    base(sh);
+    sh.uniforms.gPave = { value: D.pave }; sh.uniforms.gCobble = { value: D.cobble }; sh.uniforms.gGrass = { value: D.grass };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D gPave; uniform sampler2D gCobble; uniform sampler2D gGrass;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          float gk = diffuseColor.a;
+          float wPlaza = 1.0 - smoothstep(0.80, 0.84, gk);
+          float wPath = smoothstep(0.80, 0.84, gk) * (1.0 - smoothstep(0.88, 0.92, gk));
+          float wGrass = smoothstep(0.96, 0.99, gk);
+          vec2 wp = vStW.xz;
+          float pv = texture2D(gPave, wp / ${DETAIL_SPAN.pave.toFixed(1)}).r * 2.0;
+          float cb = texture2D(gCobble, wp / ${DETAIL_SPAN.cobble.toFixed(1)}).r * 2.0;
+          diffuseColor.rgb *= mix(1.0, pv, wPlaza) * mix(1.0, cb, wPath);
+          vec4 gd = texture2D(gGrass, wp / ${DETAIL_SPAN.grass.toFixed(1)});
+          diffuseColor.rgb = mix(diffuseColor.rgb, gd.rgb, gd.a * wGrass);
+          diffuseColor.a = gk > 0.5 ? 1.0 : 0.0;
+        }`);
+  };
+  m.customProgramCacheKey = () => 'seoulisland-ground';
+  return m;
+}
 
 export class World {
   constructor() {
@@ -179,54 +212,59 @@ export class World {
     }
   }
 
-  // ---------- 빛 (그림자 맵 대신 동그란 그림자) ----------
+  // ---------- 빛 · 그림자 ----------
+  //  해 그림자는 내 주변(SHADOW_R)만 그림 · 주민·동물 발밑 동그란 그림자는 그대로
   buildLights() {
     this.hemi = new THREE.HemisphereLight('#ffffff', '#6aa84a', 1.8);
     this.scene.add(this.hemi);
     const sun = new THREE.DirectionalLight('#fff1d6', 2.2);
     sun.position.set(30, 50, 25);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const sc = sun.shadow.camera;
+    sc.left = sc.bottom = -SHADOW_R; sc.right = sc.top = SHADOW_R; sc.near = 1; sc.far = 120; sc.updateProjectionMatrix();
+    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
     this.scene.add(sun, sun.target);
     this.sun = sun;
     this.sunOffset = sun.position.clone();
     this.amb = new THREE.AmbientLight('#ffffff', 0.1);
     this.scene.add(this.amb);
+    this._shadowN = -1; this._shadowT = 0;
   }
   followSun(p) {
-    this.sun.position.copy(p).add(this.sunOffset);
-    this.sun.target.position.copy(p);
+    // 그림자 칸에 맞춰 조금씩 끊어 따라감 (걸을 때 가장자리가 떨리지 않게)
+    const s = SHADOW_STEP, x = Math.round(p.x / s) * s, z = Math.round(p.z / s) * s;
+    this.sun.position.set(x, 0, z).add(this.sunOffset);
+    this.sun.target.position.set(x, 0, z);
+    // 가게·집·차처럼 나중에 붙는 것도 그림자를 드리우게 (가끔 한 번씩 훑음)
+    const now = performance.now();
+    if (this.scene.children.length !== this._shadowN || now - this._shadowT > 3000) this.markShadows(now);
+  }
+  markShadows(now = performance.now()) {
+    this._shadowN = this.scene.children.length; this._shadowT = now;
+    this.scene.traverse((o) => {
+      if (!o.isMesh || o.userData.shadowSet) return;
+      o.userData.shadowSet = true;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (!m || m.transparent || m.isMeshBasicMaterial) return;
+      const bb = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox);
+      const flat = Math.min(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) < 0.02; // 땅·물·길 같은 판
+      o.receiveShadow = true;
+      if (!flat) o.castShadow = true;
+    });
   }
 
   // ---------- 땅: 타일맵을 둥글게 다듬어 한 장의 그림으로 ----------
   // 타일마다 0/1 값을 이웃과 평균 낸 뒤 픽셀마다 이어 붙여 0.5에서 자르면 모서리가 둥근 모양이 됨
   field(pred, rad = 1) {
-    const m = this.map, raw = new Float32Array(NX * NZ), out = new Float32Array(NX * NZ);
-    for (let k = 0; k < NX * NZ; k++) raw[k] = pred(k) ? 1 : 0;
-    // 가로 → 세로 상자 평균
-    const tmp = new Float32Array(NX * NZ), n = rad * 2 + 1;
-    for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
-      let s = 0; for (let d = -rad; d <= rad; d++) { const x = Math.min(NX - 1, Math.max(0, tx + d)); s += raw[tz * NX + x]; }
-      tmp[tz * NX + tx] = s / n;
-    }
-    for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
-      let s = 0; for (let d = -rad; d <= rad; d++) { const z = Math.min(NZ - 1, Math.max(0, tz + d)); s += tmp[z * NX + tx]; }
-      out[tz * NX + tx] = s / n;
-    }
-    void m;
-    return out;
+    return field(pred, rad);
   }
   softField(pred) {
-    const raw = new Float32Array(NX * NZ), tmp = new Float32Array(NX * NZ), out = new Float32Array(NX * NZ);
-    for (let k = 0; k < NX * NZ; k++) raw[k] = pred(k) ? 1 : 0;
-    const at = (a, x, z) => a[Math.min(NZ - 1, Math.max(0, z)) * NX + Math.min(NX - 1, Math.max(0, x))];
-    for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) tmp[tz * NX + tx] = (at(raw, tx - 1, tz) + 2 * raw[tz * NX + tx] + at(raw, tx + 1, tz)) / 4;
-    for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) out[tz * NX + tx] = (at(tmp, tx, tz - 1) + 2 * tmp[tz * NX + tx] + at(tmp, tx, tz + 1)) / 4;
-    return out;
+    return softField(pred);
   }
   // 픽셀 (px, pz) 자리의 값 (타일 중심 사이를 이어 붙임)
   static sample(f, fx, fz) {
-    const x = Math.min(NX - 1.001, Math.max(0, fx - 0.5)), z = Math.min(NZ - 1.001, Math.max(0, fz - 0.5));
-    const x0 = x | 0, z0 = z | 0, ax = x - x0, az = z - z0, k = z0 * NX + x0;
-    return (f[k] * (1 - ax) + f[k + 1] * ax) * (1 - az) + (f[k + NX] * (1 - ax) + f[k + NX + 1] * ax) * az;
+    return sample(f, fx, fz);
   }
 
   buildGround() {
@@ -234,10 +272,10 @@ export class World {
     const land = (k) => m.tile[k] !== T.WATER && m.tile[k] !== T.BRIDGE;
     // 지천(중랑천·안양천·청계천…)·석촌호수: 1~2칸이라 둥글게 다듬으면 땅에 묻혀 버려서, 다듬지 않은 값으로 따로 파냄
     // 가운데에 무게를 둔 이웃 평균(1:2:1)으로 계단 모양만 다듬음 → 물이 실제 물 칸과 딱 맞게
-    const STREAM = this.softField((k) => m.wk[k] === WK.STREAM && (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE));
+    const masks = groundMasks(m), STREAM = masks.stream;
     this.streamField = STREAM;
     const F = {
-      land: this.field(land),
+      land: masks.land,
       forest: this.field((k) => land(k) && m.zone[k] === ZN.FOREST && m.tile[k] === T.GRASS, 2),
       sand: this.field((k) => m.tile[k] === T.SAND),
       path: this.field((k) => m.tile[k] === T.PATH || m.tile[k] === T.ROAD),
@@ -263,7 +301,8 @@ export class World {
       forest: pattern(GROUND.forest, (g) => { blobs('#62bc48', 0.5, 5, 9, 5)(g); g.strokeStyle = '#358f25'; g.lineWidth = 1.6; for (let i = 0; i < 8; i++) { const x = 4 + r() * 56, y = 4 + r() * 54; g.beginPath(); g.moveTo(x - 2, y); g.lineTo(x - 0.7, y + 3.5); g.moveTo(x + 2, y); g.lineTo(x + 0.7, y + 3.5); g.stroke(); } }),
       sand: pattern(GROUND.sand, blobs(GROUND.sandDk, 0.5, 6, 5, 3)),
       path: pattern(GROUND.path, blobs(GROUND.pathDk, 0.6, 5, 6, 4)),
-      plaza: pattern(GROUND.plaza, (g) => { g.fillStyle = GROUND.plazaLine; for (let i = 0; i < 4; i++) { g.fillRect(i * 16, 0, 8, 64); g.fillRect(0, i * 16, 64, 8); } }),
+      // 보도블록: 돌 무늬는 셰이더의 바닥 디테일(groundDetail)이 그림
+      plaza: pattern(GROUND.plaza),
       soil: pattern(GROUND.soil, (g) => { g.strokeStyle = GROUND.soilDk; g.lineWidth = 3; g.lineCap = 'round'; for (let y = 8; y < 64; y += 16) { g.beginPath(); g.moveTo(2, y); g.lineTo(62, y); g.stroke(); } }),
     };
     const order = [['soil', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];
@@ -273,17 +312,17 @@ export class World {
       const fz = (py + 0.5) / P;
       for (let px = 0; px < W; px++) {
         const fx = (px + 0.5) / P, o = (py * W + px) * 4;
-        if (World.sample(F.land, fx, fz) < 0.5 || World.sample(STREAM, fx, fz) > 0.4) { d[o + 3] = 0; continue; }
-        let pt = PT.grass;
-        for (const [name, thr] of order) if (World.sample(F[name], fx, fz) > thr) { pt = PT[name]; break; }
+        if (!visibleTerrain(m, F.land, STREAM, fx - HX, fz - HZ)) { d[o + 3] = 0; continue; }
+        let pt = PT.grass, kind = 'grass';
+        for (const [name, thr] of order) if (World.sample(F[name], fx, fz) > thr) { pt = PT[name]; kind = name; break; }
         const q = ((py & 63) * 64 + (px & 63)) * 4;
-        d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = 255;
+        d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = KIND_ALPHA[kind];
       }
     }
     ctx.putImageData(img, 0, 0);
     const tex = canvasTexture(c);
     tex.anisotropy = 8;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, 132, 110), toonMat({ map: tex, alphaTest: 0.5 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, 132, 110), groundDetailMat(toonMat({ map: tex, alphaTest: 0.5 })));
     ground.rotation.x = -Math.PI / 2;
     this.scene.add(ground);
     this.groundMesh = ground;
@@ -297,7 +336,8 @@ export class World {
         const o = (py * w + px) * 4;
         dd[o] = dd[o + 1] = dd[o + 2] = 255;
         const fx = (px + 0.5) / Q, fz = (py + 0.5) / Q;
-        dd[o + 3] = World.sample(f, fx, fz) > thr && World.sample(STREAM, fx, fz) <= cut ? 255 : 0;
+        dd[o + 3] = !wangsimniStreamWater(fx - HX, fz - HZ)
+          && World.sample(f, fx, fz) > thr && World.sample(STREAM, fx, fz) <= cut ? 255 : 0;
       }
       g.putImageData(im, 0, 0);
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, 66, 55), toonMat({ color, map: canvasTexture(cc), alphaTest: 0.5 }));
@@ -347,6 +387,7 @@ export class World {
     for (const list of cells.values()) buildTrees(this, this.map, list);
     this.buildFlowers();
     this.buildGlows();
+    this.buildLampMap();
   }
 
   addMarker(x, y, z) {
@@ -470,8 +511,10 @@ export class World {
       if (!dir) continue;
       const ck = `${Math.floor(tx / 7)},${Math.floor(tz / 7)}`;
       if (taken.has(ck) || (tx * 7 + tz * 13) % 5) continue;
-      taken.add(ck);
       const x = tx + 0.5 - HX - dir[0] * 0.3, z = tz + 0.5 - HZ - dir[1] * 0.3;
+      // 안내판 바로 앞에 서서 글씨를 가리지 않게
+      if (this.signSpots.some((p) => Math.hypot(x - p.x, z - p.z) < (p.r ?? LAMP_SIGN_CLEAR))) continue;
+      taken.add(ck);
       spots.push({ x, z });
       this.addCollider({ type: 'c', x, z, r: 0.14 });
     }
@@ -487,7 +530,7 @@ export class World {
       im.frustumCulled = false;
       this.scene.add(im); return im;
     });
-    for (const p of spots) this.glowSpots.push([p.x, 2.3, p.z, 2.4, '#ffb867']);
+    for (const p of spots) this.glowSpots.push([p.x, 2.3, p.z, 3.0, '#ffb867']);
   }
   // 불빛 번짐 (원래 서울섬 glow 스프라이트를 한꺼번에 그리는 점들로)
   buildGlows() {
@@ -512,13 +555,39 @@ export class World {
       this.scene.add(pts); this.glowMats.push(m);
     }
   }
+  // 가로등 아래 빛 고임: 불빛 자리마다 둥글게 번지는 빛을 땅 크기 그림 한 장에 미리 그려 둠
+  //  (가로등 수백 개를 진짜 빛으로 켜면 무거워서) → toon.js가 땅·벽 아래쪽에 더해 줌
+  buildLampMap() {
+    const Q = 4, w = NX * Q, h = NZ * Q;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'lighter';
+    const col = new THREE.Color();
+    for (const [x, y, z, size, hex] of this.glowSpots) {
+      const R = (1.2 + size * 0.9) * Q, px = (x + HX) * Q, pz = (z + HZ) * Q;
+      col.set(hex);
+      const rgb = `${(col.r * 255) | 0},${(col.g * 255) | 0},${(col.b * 255) | 0}`, a = Math.min(0.75, 0.35 + y * 0.12);
+      const rg = g.createRadialGradient(px, pz, 0, px, pz, R);
+      rg.addColorStop(0, `rgba(${rgb},${a})`); rg.addColorStop(0.45, `rgba(${rgb},${a * 0.45})`); rg.addColorStop(1, `rgba(${rgb},0)`);
+      g.fillStyle = rg; g.fillRect(px - R, pz - R, R * 2, R * 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
+    U.uLampMap.value = tex;
+    U.uLampBox.value.set(-HX, -HZ, NX, NZ);
+    // 섬을 그릴 때만 빛 고임을 켜고, 미니게임·가게 안·주민 만들기 화면에선 끔
+    this.scene.onBeforeRender = () => { U.uLampOn.value = this.lampLevel || 0; };
+    this.scene.onAfterRender = () => { U.uLampOn.value = 0; };
+  }
   // 노을·밤 정도(0~1)에 맞춰 불빛 켜기
   setLamps(on) {
     this.railway?.setNight(on > 0.45);
     if (!this.lampBulb) return;
     const k = THREE.MathUtils.smoothstep(on, 0.25, 0.6);
+    this.lampLevel = k * 0.9;
     this.lampBulb.color.set('#ffe7a8').lerp(new THREE.Color('#fff4d0'), k);
-    for (const m of this.glowMats || []) { m.opacity = k * 0.85; m.visible = k > 0.01; }
+    for (const m of this.glowMats || []) { m.opacity = k * 0.95; m.visible = k > 0.01; }
   }
 
   // ---------- 나무 흩뿌리기 (숲은 빽빽하게, 공원·길가는 적당히, 빈 풀밭은 드문드문) ----------
@@ -595,14 +664,14 @@ export class World {
     const r = this.r;
     const coop = this.coop || { x: 0, z: 0 };
     for (let i = 0; i < 5; i++) {
-      const c = makeChicken();
+      const c = makeChicken(); c.scale.setScalar(ACTOR); // 주민과 같은 비율
       c.position.set(coop.x - 2 + r() * 4, 0, coop.z + 0.5 + r() * 1.5);
       c.userData.target = c.position.clone(); c.userData.home = c.position.clone(); c.userData.wait = r() * 2;
       this.scene.add(c); this.animals.push(c);
     }
     for (const [hx, hz, n] of [[-0.6, -3.2, 6], [1.2, 9, 4], [32.4, 51.4, 4], [-30, 26, 4]]) {
       for (let i = 0; i < n; i++) {
-        const p = makePigeon();
+        const p = makePigeon(); p.scale.setScalar(ACTOR);
         p.position.set(hx + (r() - 0.5) * 2, 0, hz + (r() - 0.5) * 2);
         if (!this.canWalk(p.position.x, p.position.z, 0.2)) continue;
         p.userData = { ...p.userData, target: p.position.clone(), home: new THREE.Vector3(hx, 0, hz), wait: r() * 2, fly: 0 };
@@ -614,6 +683,7 @@ export class World {
     // 시장님 띠
     box(0.08, 0.9, 0.06, '#ffd166', 0, 0.62, 0.36, catAv.joints.body).rotation.z = 0.7;
     const cat = catAv.root;
+    cat.scale.setScalar(ACTOR); // 주민들과 같은 비율
     cat.userData.avatar = catAv;
     cat.position.set(-1.1, 0, -3.4);
     cat.userData.home = cat.position.clone(); cat.userData.target = cat.position.clone(); cat.userData.wait = 1;
@@ -656,9 +726,11 @@ export class World {
     const sea = hex('#36b2e0'), river = hex('#4fc0e6'), forest = hex('#4cae38'), lm = hex('#ffd1dc');
     for (let k = 0; k < NX * NZ; k++) {
       const t = m.tile[k];
-      let cc = t === T.WATER ? (m.wk[k] === WK.OUT ? sea : river) : col[t];
-      if (t === T.GRASS && m.zone[k] === ZN.FOREST) cc = forest;
-      if (m.zone[k] === ZN.LANDMARK && t !== T.WATER && t !== T.BRIDGE) cc = lm;
+      const x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ;
+      const dry = t === T.BRIDGE || visibleTerrain(m, this.landField, this.streamField, x, z);
+      let cc = dry ? (col[t] || col[T.GRASS]) : (m.wk[k] === WK.OUT ? sea : river);
+      if (dry && t === T.GRASS && m.zone[k] === ZN.FOREST) cc = forest;
+      if (dry && m.zone[k] === ZN.LANDMARK && t !== T.BRIDGE) cc = lm;
       img.data.set([...cc, 255], k * 4);
     }
     ctx.putImageData(img, 0, 0);
@@ -666,8 +738,25 @@ export class World {
   }
 
   canWalk(x, z, rad = 0.3) {
-    for (const w of this.walkRects) if (x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1) return true;
-    for (const [dx, dz] of [[rad, 0], [-rad, 0], [0, rad], [0, -rad]]) if (this.tileAt(x + dx, z + dz) === T.WATER) return false;
+    const onDeck = this.walkRects.some((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1);
+    if (!onDeck) {
+      if (!walkableSurface(this.map, this.landField, this.streamField, x, z)) return false;
+      const [tx, tz] = this.map.t(x, z);
+      for (const [dx, dz] of [[rad, 0], [-rad, 0], [0, rad], [0, -rad]]) {
+        const sx = x + dx, sz = z + dz;
+        const [stx, stz] = this.map.t(sx, sz);
+        // The center is on visible ground; don't let coastline blur reject its
+        // radius sample while that sample is still inside the same terrain tile.
+        if (!walkableSurface(this.map, this.landField, this.streamField, sx, sz)
+          && !smallBridgeDeck(this.map, sx, sz)
+          && (stx !== tx || stz !== tz)) return false;
+      }
+    }
+    return this.clearOfColliders(x, z, rad);
+  }
+
+  // 건물·가로등 같은 충돌체만 본다 (땅/물 판정은 canWalk)
+  clearOfColliders(x, z, rad = 0.3) {
     const seen = new Set();
     for (const [qx, qz] of [[x - rad, z - rad], [x + rad, z - rad], [x - rad, z + rad], [x + rad, z + rad]]) {
       const key = Math.floor(qx / 4) * 1000 + Math.floor(qz / 4);
@@ -687,7 +776,7 @@ export class World {
     this.waterTex.offset.x = (t * 0.018) % 1;
     if (playerPos && camera) {
       U.stOn.value = 1;
-      U.stP.value.set(playerPos.x, playerPos.y + 0.9, playerPos.z);
+      U.stP.value.set(playerPos.x, playerPos.y + 0.9 * ACTOR, playerPos.z);
       U.stC.value.copy(camera.position);
     } else U.stOn.value = 0;
     // 멀리 있는 나무 구역은 안 그림 (휘는 지평선 때문에 자동 컬링 대신 거리로)

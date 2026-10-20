@@ -1,4 +1,5 @@
 // MVP 5 집 목록과 가구 배치 판정. 거래·소유권은 서버를 기준으로 한다.
+import { ITEMS } from '../data/catalog.js';
 export const DEMO_PROPERTIES = [
   { id: 'sunny', name: '북촌 햇살집', price: 1200, description: '따뜻한 목재 바닥의 작은 집', icon: '🏡', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3' },
   { id: 'garden', name: '북촌 정원집', price: 1900, description: '민트색 벽과 밝은 바닥의 집', icon: '🏠', floor: '#d9d4b3', wall: '#eaffed', accent: '#7fcb98' },
@@ -15,23 +16,26 @@ export const DEMO_STARTER_PROPERTY = 'sunny';
 export const DOOR_CLEARANCE = { x0: -0.8, x1: 0.8, z0: 2.3, z1: 3.9 };
 // interior.js 바닥(9.6 × 7.6)과 벽의 안쪽 면에 맞춘 실제 배치 경계.
 export const FLOOR_LIMITS = { minX: -4.8, maxX: 4.8, minZ: -3.8, maxZ: 3.8 };
+// 서버 V15 배치 좌표 제약도 만족하도록 중심점의 범위를 더 좁힌다.
+export const SERVER_CENTER_LIMITS = { minX: -4.1, maxX: 4.1, minZ: -3.1, maxZ: 3.0 };
 
-const knownFurniture = (id) => DEMO_FURNITURE.some((item) => item.id === id);
-const furniture = (id) => DEMO_FURNITURE.find((item) => item.id === id);
+const furniture = (id) => ITEMS[id]?.kind === 'furniture' ? ITEMS[id] : null;
 
-export function placementBounds(itemId, rot) {
+export function placementBounds(itemId, rot, centerLimits = null) {
   const item = furniture(itemId);
   if (!item) return null;
   const [w, d] = item.size;
   const hw = (rot % 2 ? d : w) / 2;
   const hd = (rot % 2 ? w : d) / 2;
   const round = (value) => Math.round(value * 100) / 100;
-  return { minX: round(FLOOR_LIMITS.minX + hw), maxX: round(FLOOR_LIMITS.maxX - hw),
-    minZ: round(FLOOR_LIMITS.minZ + hd), maxZ: round(FLOOR_LIMITS.maxZ - hd) };
+  return { minX: Math.max(round(FLOOR_LIMITS.minX + hw), centerLimits?.minX ?? -Infinity),
+    maxX: Math.min(round(FLOOR_LIMITS.maxX - hw), centerLimits?.maxX ?? Infinity),
+    minZ: Math.max(round(FLOOR_LIMITS.minZ + hd), centerLimits?.minZ ?? -Infinity),
+    maxZ: Math.min(round(FLOOR_LIMITS.maxZ - hd), centerLimits?.maxZ ?? Infinity) };
 }
 
-export function clampPlacementCenter(itemId, x, z, rot) {
-  const bounds = placementBounds(itemId, rot);
+export function clampPlacementCenter(itemId, x, z, rot, centerLimits = null) {
+  const bounds = placementBounds(itemId, rot, centerLimits);
   if (!bounds) return { x, z };
   return {
     x: Math.max(bounds.minX, Math.min(bounds.maxX, x)),
@@ -40,14 +44,14 @@ export function clampPlacementCenter(itemId, x, z, rot) {
 }
 
 // 집 내부 실제 크기 및 고정 옷장·출입구와 같은 기준으로 배치 가능 여부를 검사한다.
-export function placementError(itemId, x, z, rot, layout = []) {
+export function placementError(itemId, x, z, rot, layout = [], centerLimits = null) {
   const item = furniture(itemId);
-  if (!item || !knownFurniture(itemId)) return '구매할 수 없는 가구예요';
+  if (!item) return '배치할 수 없는 가구예요';
   if (![x, z, rot].every(Number.isFinite) || !Number.isInteger(rot) || rot < 0 || rot > 3) return '배치 좌표가 올바르지 않아요';
   const [w, d] = item.size;
   const hw = (rot % 2 ? d : w) / 2;
   const hd = (rot % 2 ? w : d) / 2;
-  const bounds = placementBounds(itemId, rot);
+  const bounds = placementBounds(itemId, rot, centerLimits);
   const epsilon = 1e-8;
   if (x < bounds.minX - epsilon || x > bounds.maxX + epsilon ||
     z < bounds.minZ - epsilon || z > bounds.maxZ + epsilon) return '집 밖에는 놓을 수 없어요';
@@ -68,10 +72,10 @@ export function placementError(itemId, x, z, rot, layout = []) {
   return null;
 }
 
-export function findFreePlacement(itemId, x, z, rot, layout = []) {
-  const start = clampPlacementCenter(itemId, x, z, rot);
-  if (!placementError(itemId, start.x, start.z, rot, layout)) return start;
-  const bounds = placementBounds(itemId, rot);
+export function findFreePlacement(itemId, x, z, rot, layout = [], centerLimits = null) {
+  const start = clampPlacementCenter(itemId, x, z, rot, centerLimits);
+  if (!placementError(itemId, start.x, start.z, rot, layout, centerLimits)) return start;
+  const bounds = placementBounds(itemId, rot, centerLimits);
   if (!bounds) return null;
   const candidates = [];
   for (let px = Math.ceil(bounds.minX * 4) / 4; px <= bounds.maxX; px += 0.25) {
@@ -81,19 +85,19 @@ export function findFreePlacement(itemId, x, z, rot, layout = []) {
   }
   candidates.sort((a, b) => a.distance - b.distance);
   for (const candidate of candidates) {
-    if (!placementError(itemId, candidate.x, candidate.z, rot, layout)) return { x: candidate.x, z: candidate.z };
+    if (!placementError(itemId, candidate.x, candidate.z, rot, layout, centerLimits)) return { x: candidate.x, z: candidate.z };
   }
   return null;
 }
 
-export function movePlacement(itemId, x, z, rot, dx, dz, layout = []) {
+export function movePlacement(itemId, x, z, rot, dx, dz, layout = [], centerLimits = null) {
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.05));
   const round = (value) => Math.round(value * 100) / 100;
   for (let i = 0; i < steps; i++) {
-    const nextX = round(clampPlacementCenter(itemId, x + dx / steps, z, rot).x);
-    if (!placementError(itemId, nextX, z, rot, layout)) x = nextX;
-    const nextZ = round(clampPlacementCenter(itemId, x, z + dz / steps, rot).z);
-    if (!placementError(itemId, x, nextZ, rot, layout)) z = nextZ;
+    const nextX = round(clampPlacementCenter(itemId, x + dx / steps, z, rot, centerLimits).x);
+    if (!placementError(itemId, nextX, z, rot, layout, centerLimits)) x = nextX;
+    const nextZ = round(clampPlacementCenter(itemId, x, z + dz / steps, rot, centerLimits).z);
+    if (!placementError(itemId, x, nextZ, rot, layout, centerLimits)) z = nextZ;
   }
   return { x, z };
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DEFAULT_TEMPLATE } from './car.js';
+import { DEFAULT_TEMPLATE, DEFAULT_LOOK } from './car.js';
+import { soft, toonMat } from './toon.js';
 import { findWorld, activeVehicle } from '../api/vehicleApi.js';
 
 // ============================================================
@@ -44,10 +45,57 @@ export function loadGlb(url) {
   });
 }
 
-// 그림자가 지도록. GLTF 는 기본적으로 그림자를 안 던짐
-function castShadows(obj) {
-  obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+// 그린 차의 정점 색에도 기본 차와 같은 파스텔 보정(soft)을 입힌다.
+// toonMat 은 vertexColors 일 때 재질 색만 흰색으로 두고 soft 를 건너뛰어서, 그린 색이 원색 그대로 나왔다.
+// COLOR_0 은 선형 색이다. Worker 가 색을 몇 가지로 줄여 보내므로 같은 색은 한 번만 계산한다
+const _vc = new THREE.Color();
+export function softenVertexColors(geometry) {
+  const attr = geometry.attributes.color;
+  if (!attr || geometry.userData.softened) return geometry;
+  const done = new Map();
+  for (let i = 0; i < attr.count; i++) {
+    _vc.setRGB(attr.getX(i), attr.getY(i), attr.getZ(i), THREE.LinearSRGBColorSpace);
+    const key = _vc.getHex(THREE.LinearSRGBColorSpace);
+    if (!done.has(key)) done.set(key, soft(_vc, new THREE.Color()));
+    const c = done.get(key);
+    attr.setXYZ(i, c.r, c.g, c.b);
+  }
+  attr.needsUpdate = true;
+  geometry.userData.softened = true;
+  return geometry;
+}
+
+// 섬 그림체로 바꾸기: GLB 기본 재질(MeshStandard)은 휘는 지평선 셰이더를 안 타서
+// 멀리 줌아웃하면 땅·바퀴는 내려가는데 차체만 떠 보인다. 금속 재질이면 빛 반대쪽이 새까맣게 나옴
+export function toonify(obj) {
+  obj.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = false;
+    // 생성 GLB 엔 법선이 없을 때가 있다. 로더는 그때 flatShading 으로 버티지만 toonMat 은 그걸 빼서
+    // 법선 없이 빛 계산 → 차 전체가 새까맣게 나옴. 법선을 직접 만들어 줌
+    if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+    softenVertexColors(o.geometry);
+    const conv = (m) => toonMat({
+      color: m.color ?? '#ffffff', map: m.map ?? null, vertexColors: !!o.geometry.attributes.color,
+      transparent: m.transparent, opacity: m.opacity, side: THREE.DoubleSide,
+    });
+    o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+  });
   return obj;
+}
+
+// 차 크기를 기본 차(첫 번째 모델)에 맞춤. 생성 GLB 는 실제 차처럼 4m 넘게 오는데 기본 차는 2.7m 라
+// 그대로 두면 캐릭터보다 훨씬 크다. 비율은 그대로 두고 한 배율로, 기본 차의 전장·전폭·전고 안에 꼭 맞게 줄임
+export function fitBody(obj, look = DEFAULT_LOOK) {
+  const box = new THREE.Box3().setFromObject(obj), size = new THREE.Vector3(), center = new THREE.Vector3();
+  box.getSize(size); box.getCenter(center);
+  const k = Math.min(look.length / (size.z || 1), look.width / (size.x || 1), look.height / (size.y || 1));
+  // GLB 자체의 위치는 건드리지 않고 한 겹 감싸서 원점 기준으로 줄인 뒤 바닥·가운데로 옮김
+  const inner = new THREE.Group(); inner.add(obj);
+  inner.scale.setScalar(k);
+  inner.position.set(-center.x * k, -box.min.y * k, -center.z * k);
+  const g = new THREE.Group(); g.add(inner);
+  return g;
 }
 
 /**
@@ -66,15 +114,69 @@ export async function equipMyVehicle(car) {
     if (!detail) return { applied: false, world, reason: 'not-chosen' };
 
     // 성능부터 끼운다. 바퀴 위치·충돌 크기가 바뀌므로 모양보다 먼저여야 한다
-    car.setTemplate(toTemplate(detail));
+    const tpl = toTemplate(detail);
+    car.setTemplate(tpl);
 
     if (!detail.glbUrl) return { applied: false, world, detail, reason: 'no-glb' };
-    car.setBody(castShadows(await loadGlb(detail.glbUrl)));
+    car.setBody(fitBody(toonify(await loadGlb(detail.glbUrl))));
+    // 그린 차에는 바퀴가 이미 그려져 있다. 기본 바퀴까지 달면 바퀴가 두 벌이 됨
+    for (const w of car.wheels) w.visible = false;
     return { applied: true, world, detail };
   } catch (e) {
     // 로그인 안 함(401)·네트워크·GLB 깨짐 전부 여기로. 기본 차로 계속 탄다
     return { applied: false, world, reason: e?.code || e?.message || 'error' };
   }
+}
+
+// ---------- 그려서 내가 가진 차 (거래소 작품) ----------
+//  작업실 3D 변환이 붙기 전까지의 자리 모델: 옆에서 본 그림을 테두리대로 오린 판을 차 폭만큼 겹겹이 세움
+//  그림에서 칠한 곳만 잘라 쓰고(빈 곳은 버림) 비율 그대로 기본 차 길이·높이 안에 맞춤 · 그림 왼쪽이 차 앞(+z, AI 생성과 같음)
+const LAYERS = 40;
+
+// 칠한 곳(알파 > 0)을 감싸는 상자 [x0, y0, x1, y1] (픽셀) · 아무것도 없으면 null
+export function paintedBox({ data, width, height }) {
+  let x0 = width, y0 = height, x1 = -1, y1 = -1;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (data[(y * width + x) * 4 + 3] < 8) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  return x1 < 0 ? null : [x0, y0, x1 + 1, y1 + 1];
+}
+
+export async function drawnCarBody(url, look = DEFAULT_LOOK) {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const box = paintedBox(g.getImageData(0, 0, c.width, c.height));
+  if (!box) throw new Error('빈 그림');
+  const [x0, y0, x1, y1] = box, bw = x1 - x0, bh = y1 - y0;
+  const len = Math.min(look.length, look.height * 1.6 * (bw / bh)), hgt = len * (bh / bw);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.offset.set(x0 / c.width, 1 - y1 / c.height); tex.repeat.set(bw / c.width, bh / c.height);
+  const geo = new THREE.PlaneGeometry(len, hgt);
+  geo.rotateY(Math.PI / 2); geo.translate(0, hgt / 2, 0); // 그림 왼쪽(-x) → 앞(+z)
+  const mat = toonMat({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
+  const out = new THREE.Group();
+  for (let i = 0; i < LAYERS; i++) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.x = (i / (LAYERS - 1) - 0.5) * look.width * 0.8;
+    m.castShadow = true;
+    out.add(m);
+  }
+  return out;
+}
+
+// 그린 차를 car 에 끼움. 기본 성능 그대로, 그림에 바퀴가 있으니 기본 바퀴는 숨김
+export async function equipDrawnCar(car, url, mayApply = () => true) {
+  const body = await drawnCarBody(url);
+  if (!mayApply()) throw new Error("로그인 상태가 바뀌었어요.");
+  car.setBody(body);
+  for (const w of car.wheels) w.visible = false;
 }
 
 // 테스트·디버그용: 지금 끼운 차의 크기를 재서 규약(바닥 y=0)이 지켜졌는지 확인

@@ -22,7 +22,7 @@ import com.ssafy.seoulisland.player.PlayerRepository;
 import com.ssafy.seoulisland.player.PlayerService;
 import com.ssafy.seoulisland.property.PlayerProperty;
 import com.ssafy.seoulisland.property.PlayerPropertyRepository;
-import com.ssafy.seoulisland.property.PropertyService;
+import com.ssafy.seoulisland.property.LegacyPropertyService;
 import com.ssafy.seoulisland.shop.PlayerItemRepository;
 import com.ssafy.seoulisland.shop.ShopService;
 
@@ -49,7 +49,7 @@ class PropertyServiceUnitTest {
         when(json.readList(any())).thenReturn(List.of());
         when(players.toResponse(player)).thenAnswer(call -> new PlayerResponse(1L, "tester", Map.of(),
                 player.getCoins(), Map.of(), Map.of(), Map.of(), Map.of(), List.of()));
-        PropertyService service = new PropertyService(playerRepository, players, properties,
+        LegacyPropertyService service = new LegacyPropertyService(playerRepository, players, properties,
                 mock(PlayerItemRepository.class), mock(ShopService.class), json);
 
         assertEquals(List.of("sunny"), service.get(1L).owned());

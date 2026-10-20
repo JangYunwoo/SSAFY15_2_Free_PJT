@@ -1,0 +1,304 @@
+package com.ssafy.seoulisland;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import java.net.*;
+import java.net.http.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** MVP 5 집·부동산. 실제 HTTP 세션과 PostgreSQL 에서 구매·소유권·공간·배치를 검증한다. */
+@Tag("postgres")
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles({"test","local"})
+@org.springframework.test.context.ContextConfiguration(initializers=com.ssafy.seoulisland.support.PostgresInitializer.class)
+class PropertyPostgresTest {
+    @LocalServerPort int port;
+    @Autowired JsonMapper json;
+    @Autowired JdbcClient db;
+    static final String PASSWORD="TestPassword123!";
+    static final String ALLOWANCE="{\"bed_pink\":1,\"chair_wood\":2,\"plant_pot\":1}";
+
+    class User {
+        final CookieManager cookies=new CookieManager(null,CookiePolicy.ACCEPT_ALL);
+        HttpClient http=HttpClient.newBuilder().cookieHandler(cookies).build();
+        final String login="h"+UUID.randomUUID().toString().replace("-", "").substring(0,18);
+        String token; UUID player;
+        User() throws Exception {
+            csrf();
+            call("POST","/auth/signup",null,Map.of("loginId",login,"password",PASSWORD,"nickname",login.substring(0,8)),201);
+            login();
+        }
+        /** 새 브라우저로 다시 로그인 (재접속) */
+        void reconnect() throws Exception { cookies.getCookieStore().removeAll(); token=null; login(); }
+        void login() throws Exception {
+            csrf();
+            player=UUID.fromString(call("POST","/auth/login",null,Map.of("loginId",login,"password",PASSWORD),200).path("player").path("id").asText());
+            csrf();
+        }
+        void csrf() throws Exception { token=call("GET","/auth/csrf",null,null,200).path("token").asText(); }
+        HttpResponse<String> send(String method,String path,String key,Object body) throws Exception {
+            var builder=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/v1"+path)).timeout(java.time.Duration.ofSeconds(20));
+            if(token!=null) builder.header("X-CSRF-TOKEN",token);
+            if(key!=null) builder.header("Idempotency-Key",key);
+            if(body!=null) builder.header("Content-Type","application/json");
+            var publisher=body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(body instanceof String s?s:json.writeValueAsString(body));
+            return http.send(builder.method(method,publisher).build(),HttpResponse.BodyHandlers.ofString());
+        }
+        JsonNode call(String method,String path,String key,Object body,int expected) throws Exception {
+            var response=send(method,path,key,body);
+            assertThat(response.statusCode()).as("%s %s: %s",method,path,response.body()).isEqualTo(expected);
+            return response.body().isBlank()?json.createObjectNode():json.readTree(response.body());
+        }
+        JsonNode buy(UUID parcel,String key,int expected) throws Exception { return call("POST","/property-parcels/"+parcel+"/purchase",key,null,expected); }
+        void coins(long amount) { db.sql("UPDATE players SET coin_balance=? WHERE id=?").params(amount,player).update(); }
+        long balance() throws Exception { return call("GET","/me/wallet",null,null,200).path("coinBalance").asLong(); }
+    }
+
+    /** 테스트마다 자기 필지를 만든다 (시드 필지와 다른 테스트에 영향 없게). */
+    UUID parcel(long price) {
+        UUID id=UUID.randomUUID();
+        db.sql("INSERT INTO property_parcels(id,parcel_code,name,district,property_type,base_price,furniture_allowance,sort_order) VALUES(?,?,?,?,'STUDIO',?,CAST(? AS jsonb),1000)")
+            .params(id,"T-"+id.toString().substring(0,8),"테스트 "+id.toString().substring(0,4),"종로구",price,ALLOWANCE).update();
+        return id;
+    }
+    long count(String sql,Object... params) { return db.sql(sql).params(params).query(Long.class).single(); }
+
+    @Test void purchase_debits_once_and_creates_owned_property_space_and_ledger() throws Exception {
+        User u=new User(); u.coins(2000); UUID parcel=parcel(1500);
+        var listed=find(u.call("GET","/properties",null,null,200),parcel);
+        assertThat(listed.path("status").asText()).isEqualTo("AVAILABLE");
+        assertThat(listed.path("price").asLong()).isEqualTo(1500);
+
+        var first=u.buy(parcel,"buy-1",201);
+        assertThat(first.path("price").asLong()).isEqualTo(1500);
+        assertThat(first.path("coinBalance").asLong()).isEqualTo(500);
+        assertThat(u.buy(parcel,"buy-1",201)).isEqualTo(first); // 같은 키 재전송은 같은 응답, 차감 없음
+        assertThat(u.balance()).isEqualTo(500);
+
+        UUID asset=UUID.fromString(first.path("propertyId").asText());
+        assertThat(db.sql("SELECT owner_player_id FROM owned_assets WHERE id=? AND asset_type='PROPERTY' AND lifecycle_status='ACTIVE'").param(asset).query(UUID.class).single()).isEqualTo(u.player);
+        assertThat(count("SELECT count(*) FROM asset_transfers WHERE asset_id=? AND transfer_type='CREATE'",asset)).isEqualTo(1);
+        var history=u.call("GET","/me/coin-transactions",null,null,200).path("items");
+        assertThat(history.size()).isEqualTo(1);
+        assertThat(history.get(0).path("reasonType").asText()).isEqualTo("PROPERTY_BUY");
+        assertThat(history.get(0).path("amount").asLong()).isEqualTo(-1500);
+
+        var mine=u.call("GET","/me/properties",null,null,200).path("items");
+        assertThat(mine.size()).isEqualTo(1);
+        assertThat(mine.get(0).path("spaceId").asText()).isEqualTo(first.path("spaceId").asText());
+        assertThat(find(u.call("GET","/properties",null,null,200),parcel).path("status").asText()).isEqualTo("MINE");
+        assertThat(find(new User().call("GET","/properties",null,null,200),parcel).path("status").asText()).isEqualTo("SOLD");
+    }
+
+    @Test void insufficient_coin_changes_nothing() throws Exception {
+        User u=new User(); u.coins(1499); UUID parcel=parcel(1500);
+        var denied=u.buy(parcel,"poor",422);
+        assertThat(denied.path("code").asText()).isEqualTo("INSUFFICIENT_COIN");
+        assertThat(denied.path("details").path("coinBalance").asLong()).isEqualTo(1499);
+        assertThat(u.balance()).isEqualTo(1499);
+        assertThat(count("SELECT count(*) FROM property_instances WHERE parcel_id=?",parcel)).isZero();
+        assertThat(count("SELECT count(*) FROM business_operations WHERE actor_player_id=?",u.player)).isZero();
+        assertThat(u.call("GET","/me/properties",null,null,200).path("items").size()).isZero();
+        u.coins(1500);
+        assertThat(u.buy(parcel,"poor",201).path("coinBalance").asLong()).isZero(); // 거절은 기록되지 않아 같은 키로 다시 살 수 있다
+    }
+
+    @Test void duplicate_purchase_and_tampering_are_refused() throws Exception {
+        User u=new User(), other=new User(); u.coins(5000); other.coins(5000); UUID parcel=parcel(1000);
+        u.buy(parcel,"first",201);
+        assertThat(u.buy(parcel,"second",409).path("code").asText()).isEqualTo("ALREADY_OWNED");
+        assertThat(other.buy(parcel,"late",409).path("code").asText()).isEqualTo("PARCEL_SOLD");
+        u.buy(parcel,"first-other",409);
+        u.call("POST","/property-parcels/"+parcel+"/purchase","first",null,201); // 원래 키는 그대로 재생
+        u.call("POST","/property-parcels/"+parcel(1000)+"/purchase","first",null,409); // 같은 키를 다른 필지에
+        // 가격·소유자를 보내도 받지 않는다
+        UUID cheap=parcel(3000);
+        assertThat(other.call("POST","/property-parcels/"+cheap+"/purchase","tamper",Map.of("price",1,"ownerPlayerId",u.player),400).path("code").asText()).isEqualTo("INVALID_REQUEST");
+        other.call("POST","/property-parcels/"+UUID.randomUUID()+"/purchase","missing",null,404);
+        other.call("POST","/property-parcels/"+cheap+"/purchase",null,null,400);
+        db.sql("UPDATE property_parcels SET sale_status='RESERVED' WHERE id=?").param(cheap).update();
+        assertThat(other.buy(cheap,"reserved",409).path("code").asText()).isEqualTo("PARCEL_NOT_FOR_SALE");
+        assertThat(u.balance()).isEqualTo(4000);
+        assertThat(other.balance()).isEqualTo(5000);
+        assertThat(count("SELECT count(*) FROM property_instances WHERE parcel_id=?",cheap)).isZero();
+        new User().send("GET","/properties",null,null); // 로그인한 사용자만
+        var anon=HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/v1/property-parcels/"+parcel+"/purchase"))
+            .header("Idempotency-Key","anon").POST(HttpRequest.BodyPublishers.noBody()).build(),HttpResponse.BodyHandlers.ofString());
+        assertThat(anon.statusCode()).isEqualTo(401);
+    }
+
+    @Test void concurrent_purchases_sell_a_parcel_exactly_once() throws Exception {
+        // 서로 다른 8명이 같은 필지를 동시에 산다
+        UUID parcel=parcel(1000);
+        List<User> users=new ArrayList<>();
+        for(int i=0;i<8;i++) { User u=new User(); u.coins(1000); users.add(u); }
+        var statuses=race(users.size(),i -> users.get(i).send("POST","/property-parcels/"+parcel+"/purchase","race",null).statusCode());
+        assertThat(statuses).containsOnly(201,409);
+        assertThat(statuses.stream().filter(s->s==201).count()).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM property_instances WHERE parcel_id=?",parcel)).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM players WHERE id = ANY(?) AND coin_balance=0",(Object)users.stream().map(u->u.player).toArray(UUID[]::new))).isEqualTo(1);
+
+        // 한 사람이 다른 키로 / 같은 키로 동시에 누른다
+        for(boolean sameKey:List.of(false,true)) {
+            User u=new User(); u.coins(5000); UUID own=parcel(1000);
+            var mine=race(8,i -> u.send("POST","/property-parcels/"+own+"/purchase",sameKey?"same":"k"+i,null).statusCode());
+            assertThat(mine.stream().filter(s->s==201).count()).isEqualTo(sameKey?8:1);
+            assertThat(u.balance()).isEqualTo(4000);
+            assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?",u.player)).isEqualTo(1);
+        }
+    }
+
+    @Test void failure_midway_rolls_back_payment_ownership_and_operation() throws Exception {
+        User u=new User(); u.coins(1000); UUID parcel=parcel(800);
+        db.sql("CREATE OR REPLACE FUNCTION test_fail_space() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'boom'; END $$ LANGUAGE plpgsql").update();
+        db.sql("CREATE TRIGGER test_fail_space BEFORE INSERT ON space_instances FOR EACH ROW EXECUTE FUNCTION test_fail_space()").update();
+        try {
+            u.buy(parcel,"rollback",500);
+        } finally {
+            db.sql("DROP TRIGGER test_fail_space ON space_instances").update();
+            db.sql("DROP FUNCTION test_fail_space()").update();
+        }
+        assertThat(u.balance()).isEqualTo(1000);
+        assertThat(count("SELECT count(*) FROM property_instances WHERE parcel_id=?",parcel)).isZero();
+        assertThat(count("SELECT count(*) FROM owned_assets WHERE owner_player_id=?",u.player)).isZero();
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?",u.player)).isZero();
+        assertThat(count("SELECT count(*) FROM business_operations WHERE actor_player_id=?",u.player)).isZero();
+        assertThat(u.buy(parcel,"rollback",201).path("coinBalance").asLong()).isEqualTo(200);
+    }
+
+    @Test void enter_exit_and_reconnect_restore_space_and_world_position() throws Exception {
+        User u=new User(); u.coins(1000);
+        UUID space=UUID.fromString(u.buy(parcel(1000),"home",201).path("spaceId").asText());
+        u.call("GET","/me/space-presence",null,null,204);
+        var entered=u.call("POST","/spaces/"+space+"/enter",null,Map.of("returnPosition",Map.of("x",12.5,"z",-30,"ry",1.2)),200);
+        assertThat(entered.path("spaceId").asText()).isEqualTo(space.toString());
+        assertThat(entered.path("returnPosition").path("x").asDouble()).isEqualTo(12.5);
+
+        u.reconnect(); // 공간 안에서 창을 닫고 다시 접속
+        var presence=u.call("GET","/me/space-presence",null,null,200);
+        assertThat(presence.path("spaceId").asText()).isEqualTo(space.toString());
+        assertThat(u.call("GET","/me/profile",null,null,200).path("position").path("z").asDouble()).isEqualTo(-30);
+        // 다시 들어가도 처음 들어갈 때의 섬 위치를 지킨다
+        u.call("POST","/spaces/"+space+"/enter",null,Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0)),200);
+
+        var exited=u.call("POST","/spaces/"+space+"/exit",null,null,200);
+        assertThat(exited.path("returnPosition").path("x").asDouble()).isEqualTo(12.5);
+        assertThat(exited.path("returnPosition").path("z").asDouble()).isEqualTo(-30);
+        assertThat(u.call("POST","/spaces/"+space+"/exit",null,null,200).path("returnPosition").path("x").asDouble()).isEqualTo(12.5); // 재시도 안전
+        u.call("GET","/me/space-presence",null,null,204);
+
+        u.call("POST","/spaces/"+space+"/enter",null,Map.of("returnPosition",Map.of("x","a","z",0,"ry",0)),400);
+        u.call("POST","/spaces/"+space+"/enter",null,Map.of("returnPosition",Map.of("x",1,"z",0,"ry",0,"spaceOwner","me")),400);
+        u.call("POST","/spaces/"+space+"/enter",null,Map.of("returnPosition",Map.of("x",1e9,"z",0,"ry",0)),400);
+        u.call("GET","/me/space-presence",null,null,204);
+    }
+
+    @Test void layout_saves_restores_and_rejects_bad_or_stale_writes() throws Exception {
+        User u=new User(); u.coins(1000);
+        UUID space=UUID.fromString(u.buy(parcel(1000),"home",201).path("spaceId").asText());
+        var empty=u.call("GET","/spaces/"+space+"/placements",null,null,200);
+        assertThat(empty.path("layoutVersion").asLong()).isZero();
+        assertThat(empty.path("furnitureAllowance").path("chair_wood").asInt()).isEqualTo(2);
+
+        var items=List.of(Map.of("itemId","bed_pink","x",-3.5,"z",-1.5,"rot",1),Map.of("itemId","chair_wood","x",1.25,"z",0.5,"rot",3),Map.of("itemId","chair_wood","x",2,"z",0.5,"rot",0));
+        var saved=u.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",0,"items",items),200);
+        assertThat(saved.path("layoutVersion").asLong()).isEqualTo(1);
+        assertThat(saved.path("items").size()).isEqualTo(3);
+
+        u.reconnect();
+        var restored=u.call("GET","/spaces/"+space+"/placements",null,null,200);
+        assertThat(restored.path("items").get(0).path("itemId").asText()).isEqualTo("bed_pink");
+        assertThat(restored.path("items").get(0).path("x").asDouble()).isEqualTo(-3.5);
+        assertThat(restored.path("items").get(0).path("rot").asInt()).isEqualTo(1);
+        assertThat(restored.path("items").get(1).path("x").asDouble()).isEqualTo(1.25);
+
+        // 늦게 도착한 옛 버전 저장은 덮어쓰지 않는다
+        assertThat(u.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",0,"items",List.of()),409).path("code").asText()).isEqualTo("STALE_VERSION");
+        String path="/spaces/"+space+"/placements";
+        assertThat(u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","tee","x",0,"z",0,"rot",0))),400).path("code").asText()).isEqualTo("INVALID_PLACEMENT");
+        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","nope","x",0,"z",0,"rot",0))),400);
+        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","bed_pink","x",9,"z",0,"rot",0))),400);
+        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","bed_pink","x",0,"z",3.5,"rot",0))),400);
+        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","bed_pink","x",0,"z",0,"rot",4))),400);
+        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","bed_pink","x",0,"z",0,"rot",0,"ownerId","x"))),400);
+        assertThat(u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of(Map.of("itemId","piano","x",0,"z",0,"rot",0))),422).path("code").asText()).isEqualTo("FURNITURE_NOT_OWNED");
+        var twoBeds=List.of(Map.of("itemId","bed_pink","x",-2,"z",0,"rot",0),Map.of("itemId","bed_pink","x",2,"z",0,"rot",0));
+        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",twoBeds),422);
+        var overlapping=List.of(Map.of("itemId","chair_wood","x",0,"z",0,"rot",0),Map.of("itemId","chair_wood","x",0,"z",0,"rot",0));
+        u.call("PUT",path,null,Map.of("layoutVersion",1,"items",overlapping),400);
+        assertThat(u.call("GET",path,null,null,200)).isEqualTo(restored); // 거절된 저장은 아무것도 바꾸지 않음
+
+        assertThat(u.call("PUT",path,null,Map.of("layoutVersion",1,"items",List.of()),200).path("items").size()).isZero();
+    }
+
+    @Test void purchased_furniture_is_paid_once_and_shared_between_owned_homes() throws Exception {
+        User u=new User(); u.coins(5000);
+        UUID first=UUID.fromString(u.buy(parcel(1000),"first-home",201).path("spaceId").asText());
+        UUID second=UUID.fromString(u.buy(parcel(1000),"second-home",201).path("spaceId").asText());
+        String path="/furniture/sofa_mint/purchase";
+        assertThat(u.call("POST",path,"no-price",Map.of("price",1),400).path("code").asText()).isEqualTo("INVALID_REQUEST");
+        var bought=u.call("POST",path,"sofa-1",null,201);
+        assertThat(bought.path("price").asLong()).isEqualTo(980);
+        assertThat(bought.path("coinBalance").asLong()).isEqualTo(2020);
+        assertThat(u.call("POST",path,"sofa-1",null,201)).isEqualTo(bought);
+        assertThat(u.balance()).isEqualTo(2020);
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='SHOP_PURCHASE'",u.player)).isEqualTo(1);
+
+        String firstPath="/spaces/"+first+"/placements", secondPath="/spaces/"+second+"/placements";
+        assertThat(u.call("GET",firstPath,null,null,200).path("furnitureAllowance").path("sofa_mint").asInt()).isEqualTo(1);
+        var sofa=List.of(Map.of("itemId","sofa_mint","x",0,"z",0,"rot",0));
+        u.call("PUT",firstPath,null,Map.of("layoutVersion",0,"items",sofa),200);
+        assertThat(u.call("GET",secondPath,null,null,200).path("furnitureAllowance").path("sofa_mint").asInt()).isZero();
+        assertThat(u.call("PUT",secondPath,null,Map.of("layoutVersion",0,"items",sofa),422).path("code").asText()).isEqualTo("FURNITURE_NOT_OWNED");
+        u.call("PUT",firstPath,null,Map.of("layoutVersion",1,"items",List.of()),200);
+        assertThat(u.call("GET",secondPath,null,null,200).path("furnitureAllowance").path("sofa_mint").asInt()).isEqualTo(1);
+        u.call("PUT",secondPath,null,Map.of("layoutVersion",0,"items",sofa),200);
+        u.reconnect();
+        assertThat(u.call("GET",secondPath,null,null,200).path("items").get(0).path("itemId").asText()).isEqualTo("sofa_mint");
+        assertThat(u.call("GET",firstPath,null,null,200).path("furnitureAllowance").path("sofa_mint").asInt()).isZero();
+    }
+
+    @Test void others_cannot_read_enter_or_modify_my_space() throws Exception {
+        User owner=new User(), other=new User(); owner.coins(1000); other.coins(1000);
+        UUID space=UUID.fromString(owner.buy(parcel(1000),"home",201).path("spaceId").asText());
+        owner.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",0,"items",List.of(Map.of("itemId","plant_pot","x",0,"z",0,"rot",0))),200);
+        assertThat(other.call("GET","/spaces/"+space+"/placements",null,null,404).path("code").asText()).isEqualTo("SPACE_NOT_FOUND");
+        other.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",1,"items",List.of()),404);
+        other.call("POST","/spaces/"+space+"/enter",null,Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0)),404);
+        other.call("POST","/spaces/"+space+"/exit",null,null,404);
+        other.call("GET","/spaces/"+UUID.randomUUID()+"/placements",null,null,404);
+        assertThat(other.call("GET","/me/properties",null,null,200).path("items").size()).isZero();
+        assertThat(owner.call("GET","/spaces/"+space+"/placements",null,null,200).path("items").size()).isEqualTo(1);
+        assertThat(owner.call("GET","/spaces/"+space+"/placements",null,null,200).path("layoutVersion").asLong()).isEqualTo(1);
+    }
+
+    @Test void seeded_parcels_are_listed_with_server_prices() throws Exception {
+        var items=new User().call("GET","/properties",null,null,200).path("items");
+        var codes=new ArrayList<String>(); items.forEach(i->codes.add(i.path("parcelCode").asText()));
+        assertThat(codes).contains("JONGNO-101","JONGNO-201","JONGNO-301");
+        for(var i:items) assertThat(i.path("price").asLong()).isPositive();
+    }
+
+    private JsonNode find(JsonNode list,UUID parcel) {
+        for(var i:list.path("items")) if(i.path("parcelId").asText().equals(parcel.toString())) return i;
+        throw new AssertionError("필지가 목록에 없음: "+parcel);
+    }
+    interface Attempt { int run(int i) throws Exception; }
+    private List<Integer> race(int n,Attempt attempt) throws Exception {
+        try(var pool=Executors.newFixedThreadPool(n)) {
+            CountDownLatch gate=new CountDownLatch(1); var tasks=new ArrayList<Future<Integer>>();
+            for(int i=0;i<n;i++) { final int k=i; tasks.add(pool.submit(() -> { gate.await(); return attempt.run(k); })); }
+            gate.countDown();
+            var out=new ArrayList<Integer>(); for(var t:tasks) out.add(t.get(30,TimeUnit.SECONDS)); return out;
+        }
+    }
+}

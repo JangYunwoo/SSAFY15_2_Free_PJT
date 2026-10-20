@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { loadGlb } from '../game/myVehicle.js';
+import { loadGlb, fitBody, toonify } from '../game/myVehicle.js';
+import { DEFAULT_LOOK } from '../game/car.js';
 
 // ============================================================
 //  만들어진 차 돌려 보기
@@ -8,12 +9,14 @@ import { loadGlb } from '../game/myVehicle.js';
 //  - 드래그로 돌리고, 가만히 두면 천천히 돈다
 //  - 바닥 격자를 깔아 둠: 차가 땅에 붙어 있는지(y=0) 눈으로 보임
 // ============================================================
-export default function VehiclePreview({ url, height = 280 }) {
+export default function VehiclePreview({ url, height = 280, fit = 'car' }) {
   const hostRef = useRef(null);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host || !url) return undefined;
+    setError('');
 
     const width = host.clientWidth || 480;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -34,21 +37,23 @@ export default function VehiclePreview({ url, height = 280 }) {
 
     let raf = 0, disposed = false, spin = 0.5, dragging = false, lastX = 0, auto = true;
 
+    // 카메라는 기본 차(첫 번째 모델)에 맞춰 고정. 차마다 카메라를 옮기면 화면에서 차 크기가 달라 보인다
+    const reach = Math.max(DEFAULT_LOOK.width, DEFAULT_LOOK.height, DEFAULT_LOOK.length);
+    camera.position.set(reach * 1.5, reach * 0.9, reach * 1.8);
+    camera.lookAt(0, DEFAULT_LOOK.height * 0.45, 0);
+
     loadGlb(url)
       .then((obj) => {
         if (disposed) return;
-        pivot.add(obj);
-        // 차마다 크기가 달라서 화면에 꽉 차게 카메라를 맞춘다
-        const box = new THREE.Box3().setFromObject(obj);
-        const size = new THREE.Vector3(); box.getSize(size);
-        const center = new THREE.Vector3(); box.getCenter(center);
-        obj.position.x -= center.x;
-        obj.position.z -= center.z;
-        const reach = Math.max(size.x, size.y, size.z) || 2;
-        camera.position.set(reach * 1.5, reach * 0.9, reach * 1.8);
-        camera.lookAt(0, size.y * 0.45, 0);
+        // 차만 기본 차 크기로 줄여서 놓는다 (섬에서와 같은 배율 · 바닥 y=0 · 가운데)
+        if (fit === 'model') {
+          const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+          obj.position.sub(new THREE.Vector3(center.x, box.min.y, center.z)); pivot.add(obj);
+          const reach = Math.max(size.x, size.y, size.z, 0.2);
+          camera.position.set(reach * 1.5, reach, reach * 1.8); camera.lookAt(0, size.y * 0.45, 0);
+        } else pivot.add(fitBody(toonify(obj)));   // 섬에서 탈 때와 같은 툰 재질·파스텔 색으로 미리 보여 줌
       })
-      .catch(() => { /* 못 불러오면 빈 바닥만 보인다. 창을 깨뜨리지는 않음 */ });
+      .catch(() => { if (!disposed) setError('3D 모델을 표시하지 못했어요. 파일을 다시 확인해 주세요.'); });
 
     const onDown = (e) => { dragging = true; auto = false; lastX = e.clientX; };
     const onMove = (e) => { if (dragging) { spin += (e.clientX - lastX) * 0.01; lastX = e.clientX; } };
@@ -82,7 +87,7 @@ export default function VehiclePreview({ url, height = 280 }) {
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [url, height]);
+  }, [url, height, fit]);
 
-  return <div className="veh-preview" ref={hostRef} style={{ height }} />;
+  return <><div className="veh-preview" ref={hostRef} style={{ height }} />{error && <p role="alert">{error}</p>}</>;
 }

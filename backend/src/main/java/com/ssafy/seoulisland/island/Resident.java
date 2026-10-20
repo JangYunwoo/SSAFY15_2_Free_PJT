@@ -5,6 +5,8 @@ import java.util.Map;
 
 import org.springframework.web.socket.WebSocketSession;
 
+import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+
 /** 섬에 접속한 주민 한 명 (WebSocket 접속 하나) */
 final class Resident {
 
@@ -16,6 +18,8 @@ final class Resident {
     boolean joined;
     /** 서버에 저장된 주민이면 그 id, 오프라인 손님이면 null */
     Long playerId;
+    /** 로그인 세션으로 들어온 회원 (WebSocket 을 열 때 세션에서 꺼냄, 보낸 값은 안 믿음). 손님이면 null */
+    final PlayerPrincipal member;
     String name = "";
     Map<String, Object> look = new LinkedHashMap<>();
 
@@ -28,15 +32,26 @@ final class Resident {
     /** world · boat · train · tour · shop:가게 · mini:게임 */
     String place = "world";
 
+    /** 서버가 확인한 내 AI 차. null 이면 기본 차 */
+    IslandVehicles.Card vehicle;
+    long lastVehicle;
+    /** 섬에 세워 두었거나 타고 있는 차 자리. carOn=false 면 차가 안 보임 */
+    boolean carOn;
+    double carX;
+    double carZ;
+    double carHeading;
+    boolean carDriving;
+
     /** 위치가 바뀌어서 다음 틱에 다른 사람들에게 보내야 함 */
     volatile boolean dirty;
     volatile long lastSeen = System.currentTimeMillis();
     long lastChat;
     long lastEmote;
 
-    Resident(String id, WebSocketSession session) {
+    Resident(String id, WebSocketSession session, PlayerPrincipal member) {
         this.id = id;
         this.session = session;
+        this.member = member;
     }
 
     /** 다른 사람에게 보여 줄 모습 (들어올 때 · 새로 들어온 사람에게) */
@@ -57,7 +72,17 @@ final class Resident {
         p.put("yaw", round(yaw));
         p.put("a", anim);
         p.put("pl", place);
+        p.put("car", carOn ? car() : null);
         return p;
+    }
+
+    private Map<String, Object> car() {
+        Map<String, Object> c = new LinkedHashMap<>();
+        c.put("x", round(carX));
+        c.put("z", round(carZ));
+        c.put("h", round(carHeading));
+        c.put("d", carDriving);
+        return c;
     }
 
     private static double round(double v) {

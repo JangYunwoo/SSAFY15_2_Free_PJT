@@ -11,7 +11,7 @@ import { toonMat, basic, blobShadow } from './toon.js';
 import { plankTexture, signTexture } from './textures.js';
 import { makeFurniture, ghostOf } from './furniture.js';
 import { ITEMS } from '../data/catalog.js';
-import { DEMO_PROPERTIES, clampPlacementCenter, findFreePlacement, movePlacement, placementError } from './propertyDemo.js';
+import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePlacement, movePlacement, placementError } from './propertyDemo.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게
 const HALF_X = 4.6, HALF_Z = 3.6;
@@ -31,7 +31,7 @@ export const SHOP_INFO = {
   boutique: {
     title: '성수 편집샵', floor: '#e9d6c0', wall: '#fff8ec', accent: '#7fcb98', panel: 'boutique',
     keeper: { name: '세련', tag: '#3B9E7A', look: npcLook({ type: 'cat', fur: '#3b3b44', shirt: '#ffffff', pants: '#3b3b44', accent: '#ffffff' }) },
-    lines: ['어서 오세요, 성수 편집샵이에요!\n오늘 들어온 옷 구경하고 가세요~', '마음에 드는 옷은 입어 보고 사도 돼요.\n안 입는 옷은 반값에 사 드려요.'],
+    lines: ['어서 오세요, 성수 편집샵이에요!\n오늘 들어온 옷 구경하고 가세요~', '주민들이 직접 그린 옷도 팔아요.\n직접 그려서 올리면 팔릴 때마다 수익이 생겨요!'],
   },
   clinic: {
     title: '뷰티 성형외과', floor: '#fff0f4', wall: '#ffffff', accent: '#ff8fa3', panel: 'clinic',
@@ -46,7 +46,22 @@ export const SHOP_INFO = {
   furniture: {
     title: '논현 가구점', floor: '#e2c49a', wall: '#fff3d6', accent: '#ffd166', panel: 'furniture',
     keeper: { name: '목수 곰돌이', tag: '#A86F1F', look: npcLook({ type: 'bear', fur: '#9b6b43', shirt: '#7bc8f6', pants: '#4a6fa5', accent: '#e6c8a0' }) },
-    lines: ['논현 가구점이다곰! 튼튼한 가구만 판다곰.', '산 가구는 북촌 내 집에 놓을 수 있다곰.\n안 쓰는 가구는 반값에 사 준다곰.'],
+    lines: ['논현 가구점이다곰! 튼튼한 가구만 판다곰.', '산 가구는 종로 내 집에 놓을 수 있다곰.\n주민들이 그린 가구도 사고팔 수 있다곰.'],
+  },
+  cardealer: {
+    title: '부릉부릉 자동차 매장', floor: '#e6edf5', wall: '#ffffff', accent: '#5aa9e6', panel: 'cardealer',
+    keeper: { name: '부릉 사장', tag: '#3A7BD5', look: npcLook({ type: 'dog', fur: '#c98a4b', shirt: '#5aa9e6', pants: '#3b3b44', accent: '#9a6a43' }) },
+    lines: ['어서 오세요멍! 부릉부릉 자동차 매장이에요.\n주민들이 직접 그린 자동차 디자인을 팔아요멍.', '마음에 드는 디자인을 사 두세요멍.\n직접 그려서 올리면 팔릴 때마다 수익이 생겨요멍!'],
+  },
+  realty: {
+    title: '서울섬 부동산', floor: '#e8dcc8', wall: '#fff8ec', accent: '#8fc0a9', panel: 'realty',
+    keeper: { name: '복덕방 너구리', tag: '#5B8C6F', look: npcLook({ type: 'bear', fur: '#8a7a6a', shirt: '#8fc0a9', pants: '#4a5a6a', accent: '#3b3b44' }) },
+    lines: ['어서 오세요, 서울섬 부동산이에요.\n종로 흥인지문 옆 호실을 분양하고 있어요.', '집을 사면 기본 가구가 함께 들어가요.\n산 집은 언제든 여기서 들어갈 수 있어요.'],
+  },
+  bank: {
+    title: '서울섬 은행', floor: '#ece3d0', wall: '#fffaf0', accent: '#3b4a6b', panel: 'bank',
+    keeper: { name: '창구 직원 금비', tag: '#3B4A6B', look: npcLook({ shirt: '#3b4a6b', pants: '#3b3b44', hair: '#2b1d14', skin: '#ffdcbf', hairStyle: 'bob' }) },
+    lines: ['어서 오세요, 서울섬 은행이에요.\n오늘은 어떤 일로 오셨어요?', '로또는 1~20 중 번호 4개를 고르면 돼요. 한 장에 100벨이에요.\n매일 밤 9시에 섬 주민 모두 같이 추첨해요!'],
   },
   home: { title: '내 집', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3', panel: null },
 };
@@ -56,6 +71,7 @@ export class Interior {
     this.kind = kind;
     this.propertyId = propertyId;
     const property = DEMO_PROPERTIES.find((entry) => entry.id === propertyId);
+    this.placementLimits = propertyId && !property ? SERVER_CENTER_LIMITS : null;
     this.info = property && kind === 'home' ? { ...SHOP_INFO.home, ...property, title: property.name } : SHOP_INFO[kind];
     this.onLayout = onLayout;
     const S = (this.scene = new THREE.Scene());
@@ -178,6 +194,55 @@ export class Interior {
     box(1.2, 0.8, 0.8, '#ffffff', 0, 0.4, 1.8, S); box(0.8, 0.12, 0.5, '#bfe6f7', 0, 0.85, 1.8, S);
     this.rect(-0.65, 0.65, 1.35, 2.25);
   }
+  build_cardealer() {
+    const S = this.scene;
+    // 쇼룸: 양옆 돌림판 위 전시 차 2대 + 가운데 안내 기둥
+    for (const [x, col] of [[-3.0, '#ffd166'], [3.0, '#7bc8f6']]) {
+      const g = new THREE.Group(); g.position.set(x, 0, 0.6); g.rotation.y = x < 0 ? 0.5 : -0.5; S.add(g);
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.3, 0.12, 32), toonMat('#ffffff')); disc.position.y = 0.06; g.add(disc);
+      box(1.7, 0.42, 0.82, col, 0, 0.5, 0, g);
+      box(0.95, 0.38, 0.74, col, -0.1, 0.88, 0, g);
+      for (const sx of [-1, 1]) box(0.4, 0.26, 0.76, '#bfe6f7', -0.1 + sx * 0.24, 0.9, 0, g);
+      for (const dx of [-0.55, 0.55]) for (const dz of [-0.42, 0.42]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 14), toonMat('#3b3b44'));
+        w.rotation.x = Math.PI / 2; w.position.set(dx, 0.22, dz); g.add(w);
+      }
+      this.rect(x - 1.3, x + 1.3, -0.7, 1.9);
+    }
+    box(0.5, 1.2, 0.5, this.info.accent, 0, 0.6, 1.6, S);
+    const tag = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.4, 0.06), toonMat({ map: signTexture('주민 디자인', { w: 72, h: 24, size: 11 }) }));
+    tag.position.set(0, 1.45, 1.6); S.add(tag);
+    this.rect(-0.3, 0.3, 1.3, 1.9);
+  }
+  build_bank() {
+    const S = this.scene;
+    // 왼쪽: 로또 추첨기 (투명 공 안에 번호 공들이 빙글빙글)
+    box(1.1, 0.7, 1.1, '#3b4a6b', -3.2, 0.35, 0.2, S);
+    const drum = new THREE.Group(); drum.position.set(-3.2, 1.35, 0.2); S.add(drum);
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 16), new THREE.MeshBasicMaterial({ color: '#e6f6ff', transparent: true, opacity: 0.35, depthWrite: false }));
+    drum.add(glass);
+    const cols = ['#ff6b6b', '#ffd166', '#7fcb98', '#7bc8f6', '#c3a6ff', '#ff8fa3'];
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4, rr = 0.2 + (i % 3) * 0.12;
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), toonMat(cols[i % cols.length]));
+      ball.position.set(Math.cos(a) * rr, -0.3 + (i % 5) * 0.13, Math.sin(a) * rr); drum.add(ball);
+    }
+    this.drum = drum;
+    const tag = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.36, 0.06), toonMat({ map: signTexture('매일 밤 9시 추첨', { w: 96, h: 26, size: 11 }) }));
+    tag.position.set(-3.2, 0.5, 0.78); S.add(tag);
+    this.rect(-3.8, -2.6, -0.4, 0.8);
+    // 오른쪽 뒤: 둥근 금고 문
+    const vault = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.16, 32).rotateX(Math.PI / 2), toonMat('#c9ced6'));
+    vault.position.set(3.2, 1.3, -HALF_Z - 0.1); S.add(vault);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 8, 24), toonMat('#8a94a6'));
+    wheel.position.set(3.2, 1.3, -HALF_Z + 0.02); S.add(wheel);
+    for (let i = 0; i < 3; i++) { const sp = box(0.66, 0.05, 0.05, '#8a94a6', 3.2, 1.3, -HALF_Z + 0.03, S); sp.rotation.z = (i * Math.PI) / 3; }
+    // 대기 의자 + 번호표 기계
+    box(2.0, 0.45, 0.6, '#d9c7a3', 2.6, 0.3, 1.8, S); box(2.0, 0.5, 0.15, '#d9c7a3', 2.6, 0.6, 2.05, S);
+    this.rect(1.55, 3.65, 1.45, 2.2);
+    box(0.4, 1.1, 0.35, '#3b4a6b', 3.9, 0.55, -0.6, S); box(0.3, 0.12, 0.05, '#ffd166', 3.9, 0.9, -0.42, S);
+    this.rect(3.65, 4.15, -0.85, -0.35);
+  }
   build_furniture() {
     const S = this.scene, list = Object.values(ITEMS).filter((it) => it.kind === 'furniture' && !it.flat);
     // 진열: 양옆에 가구들
@@ -228,7 +293,7 @@ export class Interior {
     if (this.placing) this.cancelPlacing();
     const rot = from?.rot || 0;
     const center = this.propertyId
-      ? findFreePlacement(itemId, from?.x ?? 0, from?.z ?? 0, rot, this.layout)
+      ? findFreePlacement(itemId, from?.x ?? 0, from?.z ?? 0, rot, this.layout, this.placementLimits)
       : { x: 0, z: 0 };
     if (!center) return false;
     const real = makeFurniture(it), ghost = ghostOf(real);
@@ -241,8 +306,8 @@ export class Interior {
     if (!this.placing) return;
     const placing = this.placing;
     const nextRot = (placing.rot + 1) % 4;
-    const next = this.propertyId ? clampPlacementCenter(placing.it.id, placing.x, placing.z, nextRot) : null;
-    if (this.propertyId && placementError(placing.it.id, next.x, next.z, nextRot, this.layout)) return;
+    const next = this.propertyId ? clampPlacementCenter(placing.it.id, placing.x, placing.z, nextRot, this.placementLimits) : null;
+    if (this.propertyId && placementError(placing.it.id, next.x, next.z, nextRot, this.layout, this.placementLimits)) return;
     placing.rot = nextRot;
     if (next) Object.assign(placing, next);
   }
@@ -262,7 +327,11 @@ export class Interior {
     try {
       if (this.propertyId) {
         const saved = await this.onLayout?.(this.layout);
-        if (saved?.ok === false) { this.lastPlacementError = saved.message; return false; }
+        if (saved?.ok === false) {
+          this.lastPlacementError = saved.message;
+          if (saved.items) this.setLayout(saved.items);
+          return false;
+        }
       }
     } catch (error) { this.lastPlacementError = error.message; return false; }
     finally { this.placementSaving = false; }
@@ -275,12 +344,16 @@ export class Interior {
     const { x, z } = p.ghost.position;
     const next = { itemId: p.it.id, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, rot: p.rot };
     if (this.propertyId) {
-      this.lastPlacementError = placementError(next.itemId, next.x, next.z, next.rot, this.layout);
+      this.lastPlacementError = placementError(next.itemId, next.x, next.z, next.rot, this.layout, this.placementLimits);
       if (this.lastPlacementError) return false;
       this.placementSaving = true;
       try {
         const saved = await this.onLayout?.([...this.layout, next]);
-        if (saved?.ok === false) { this.lastPlacementError = saved.message; return false; }
+        if (saved?.ok === false) {
+          this.lastPlacementError = saved.message;
+          if (saved.items) this.setLayout(saved.items);
+          return false;
+        }
       } catch (error) { this.lastPlacementError = error.message; return false; }
       finally { this.placementSaving = false; }
     }
@@ -312,6 +385,13 @@ export class Interior {
     }
     return null;
   }
+  // 서버가 돌려준 배치로 바꿈 (저장이 거절됐을 때)
+  setLayout(items) {
+    if (this.kind !== 'home') return;
+    if (this.placing) { this.scene.remove(this.placing.ghost); this.placing = null; }
+    this.layout = items.map(({ itemId, x, z, rot }) => ({ itemId, x, z, rot: rot || 0 }));
+    this.rebuildFurniture();
+  }
   // 가구를 더 놓을 수 있는지: 가진 개수 - 놓인 개수
   placedCount(itemId) { return this.layout.filter((h) => h.itemId === itemId).length + (this.placing?.it.id === itemId ? 1 : 0); }
 
@@ -328,13 +408,14 @@ export class Interior {
   }
   canWalk(x, z) {
     if (Math.abs(x) > HALF_X - 0.35 || z < -HALF_Z + 0.35 || z > HALF_Z - 0.05) return false;
-    for (const c of [...this.colliders, ...this.furnColliders()]) if (x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3) return false;
+    for (const c of [...this.colliders, ...this.furnColliders(), ...(this.marketCollider ? [this.marketCollider] : [])]) if (x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3) return false;
     return true;
   }
 
   // 매 프레임: 움직이고 가장 가까운 대상 돌려주기
   //  mirror: 거울 보며 고르는 중 ('face' 성형외과·미용실 / 'body' 옷) → 카메라 쪽으로 돌아서고 카메라가 다가감
   update(dt, t, keys, busy, mirror = null) {
+    if (this.drum) this.drum.rotation.y = t * 0.9;
     let f = 0, r = 0;
     if (!busy) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
@@ -346,7 +427,7 @@ export class Interior {
     if (moving && this.editMode && this.propertyId && this.placing) {
       const step = 3.8 * dt / Math.hypot(f, r);
       Object.assign(this.placing, movePlacement(this.placing.it.id, this.placing.x, this.placing.z,
-        this.placing.rot, r * step, -f * step, this.layout));
+        this.placing.rot, r * step, -f * step, this.layout, this.placementLimits));
     } else if (moving && this.editMode && this.propertyId) {
       const step = 4.8 * dt / Math.hypot(f, r);
       this.editFocus.x = THREE.MathUtils.clamp(this.editFocus.x + r * step, -HALF_X, HALF_X);
@@ -379,8 +460,8 @@ export class Interior {
       const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
       const height = Math.max(9, (HALF_Z * 2 + 0.5) / (2 * Math.tan(halfFov)),
         (HALF_X * 2 + 0.5) / (2 * this.camera.aspect * Math.tan(halfFov))) * 1.35 * 1.5;
-      wantPos = _camPos.set(0, height, 0);
-      wantLook = _camLook.set(0, 0, 0);
+      wantPos = _camPos.set(this.editFocus.x, height, this.editFocus.z);
+      wantLook = _camLook.set(this.editFocus.x, 0, this.editFocus.z);
     } else if (mirror) {
       const a = freeArea(), face = mirror === 'face', asp = this.camera.aspect;
       const size = face ? 1.2 : 2.1, focusY = face ? 1.45 : 0.95, fill = 0.65; // 머리+모자 / 온몸 (m)
