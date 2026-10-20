@@ -115,6 +115,8 @@ function starGeometry() {
 const SIGN_CLEAR = 3.5;
 const LAMP_SIGN_CLEAR = 2.5;
 const SPAWN_CLEAR = 10;
+const SHADOW_R = 30;     // 해 그림자를 그리는 반경 (내 주변)
+const SHADOW_STEP = 1;   // 그림자 상자가 따라오는 간격
 
 export class World {
   constructor() {
@@ -181,21 +183,46 @@ export class World {
     }
   }
 
-  // ---------- 빛 (그림자 맵 대신 동그란 그림자) ----------
+  // ---------- 빛 · 그림자 ----------
+  //  해 그림자는 내 주변(SHADOW_R)만 그림 · 주민·동물 발밑 동그란 그림자는 그대로
   buildLights() {
     this.hemi = new THREE.HemisphereLight('#ffffff', '#6aa84a', 1.8);
     this.scene.add(this.hemi);
     const sun = new THREE.DirectionalLight('#fff1d6', 2.2);
     sun.position.set(30, 50, 25);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const sc = sun.shadow.camera;
+    sc.left = sc.bottom = -SHADOW_R; sc.right = sc.top = SHADOW_R; sc.near = 1; sc.far = 120; sc.updateProjectionMatrix();
+    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
     this.scene.add(sun, sun.target);
     this.sun = sun;
     this.sunOffset = sun.position.clone();
     this.amb = new THREE.AmbientLight('#ffffff', 0.1);
     this.scene.add(this.amb);
+    this._shadowN = -1; this._shadowT = 0;
   }
   followSun(p) {
-    this.sun.position.copy(p).add(this.sunOffset);
-    this.sun.target.position.copy(p);
+    // 그림자 칸에 맞춰 조금씩 끊어 따라감 (걸을 때 가장자리가 떨리지 않게)
+    const s = SHADOW_STEP, x = Math.round(p.x / s) * s, z = Math.round(p.z / s) * s;
+    this.sun.position.set(x, 0, z).add(this.sunOffset);
+    this.sun.target.position.set(x, 0, z);
+    // 가게·집·차처럼 나중에 붙는 것도 그림자를 드리우게 (가끔 한 번씩 훑음)
+    const now = performance.now();
+    if (this.scene.children.length !== this._shadowN || now - this._shadowT > 3000) this.markShadows(now);
+  }
+  markShadows(now = performance.now()) {
+    this._shadowN = this.scene.children.length; this._shadowT = now;
+    this.scene.traverse((o) => {
+      if (!o.isMesh || o.userData.shadowSet) return;
+      o.userData.shadowSet = true;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (!m || m.transparent || m.isMeshBasicMaterial) return;
+      const bb = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox);
+      const flat = Math.min(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) < 0.02; // 땅·물·길 같은 판
+      o.receiveShadow = true;
+      if (!flat) o.castShadow = true;
+    });
   }
 
   // ---------- 땅: 타일맵을 둥글게 다듬어 한 장의 그림으로 ----------

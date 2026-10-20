@@ -15,7 +15,7 @@ export const U = {
   night: { value: 0 },
   // 노을 색 보정 (원래 서울섬 '노을' 팔레트 쪽으로): 0 낮 ~ 1 노을·밤
   uDusk: { value: 0 }, uNight: { value: 0 },
-  // 낮 색 부드럽게 (0 = 진한 그대로, 1 = 살짝 연하게). 노을·밤에는 영향 없음
+  // 낮 색 보정 세기 (0 = 그대로, 1 = 따뜻하고 또렷하게). 노을·밤에는 영향 없음
   uDaySoft: { value: 1 },
 };
 export const WORLD_CURVE = 0.0016;
@@ -69,9 +69,10 @@ function patch(sh) {
       float dayW = (1.0 - uDusk) * uDaySoft;
       if (dayW > 0.001) {
         vec3 hd = si_hsv(gl_FragColor.rgb);
-        hd.y *= 1.0 - 0.2 * dayW;              // 채도를 조금 빼고
-        hd.z += (1.0 - hd.z) * 0.07 * dayW;    // 살짝 밝게
-        gl_FragColor.rgb = si_rgb(hd);
+        hd.y *= 1.0 - 0.08 * dayW;                      // 채도는 아주 조금만 빼고
+        vec3 dc = si_rgb(hd) * mix(vec3(1.0), vec3(1.04, 1.0, 0.92), dayW); // 따뜻한 햇살 색
+        dc = mix(dc, (dc - 0.5) * 1.06 + 0.5, dayW);    // 명암을 조금 또렷하게
+        gl_FragColor.rgb = clamp(dc, 0.0, 1.0);
       }
       if (uDusk > 0.001) {
         vec3 hv = si_hsv(gl_FragColor.rgb);

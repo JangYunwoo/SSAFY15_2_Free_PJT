@@ -28,15 +28,15 @@ function rrect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
-// 바닥 색 (원래 서울섬 낮 팔레트)
+// 바닥 색 (원래 서울섬 낮 팔레트를 조금 더 깊고 따뜻하게)
 export const GROUND = {
-  grass: '#6cc63f', grassLt: '#86d65a', grassDk: '#4aa52c',
-  sand: '#f8d585', sandDk: '#e9bd5f',
-  path: '#eec27a', pathDk: '#d9a556',
+  grass: '#5cb23a', grassLt: '#74c34e', grassDk: '#3f912a',
+  sand: '#f2cf86', sandDk: '#e0b35e',
+  path: '#e4b273', pathDk: '#cd9550',
   soil: '#b8733f', soilDk: '#965730',
-  plaza: '#f3e4c8', plazaLine: 'rgba(150,110,70,0.16)', // 보도블록: 연한 돌 바닥 + 옅은 줄눈 (예전 분홍 체크무늬는 뺌)
-  road: '#ddcbb0', roadDk: '#c4ae8e',
-  bed: '#d9b06a', forest: '#4cae38',
+  plaza: '#ecdabb', plazaLine: 'rgba(140,100,62,0.24)', // 보도블록: 연한 돌 바닥 + 옅은 줄눈 (예전 분홍 체크무늬는 뺌)
+  road: '#d6c1a2', roadDk: '#bba383',
+  bed: '#d4a764', forest: '#3f9f30',
 };
 
 // 16×16 바닥 조각 (미니게임 바닥 tileGround · 달리기 모래)
