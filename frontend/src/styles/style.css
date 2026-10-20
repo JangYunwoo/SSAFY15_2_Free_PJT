@@ -772,6 +772,19 @@ button, input { font-family: inherit; color: inherit; }
 .draw-sizes { display: flex; gap: 6px; flex-wrap: wrap; }
 .draw-board { width: 100%; aspect-ratio: 3 / 2; background: #fff; border: 2.5px solid var(--line); border-radius: 18px; box-shadow: 0 4px 0 var(--shadow); touch-action: none; cursor: crosshair; }
 .draw-tip { margin: 0; font-size: 14px; color: var(--sub); }
+.draw-stage { position: relative; }
+.draw-stage .draw-board { display: block; }
+/* 판 테두리 안쪽에 딱 겹침. 포인터는 그대로 캔버스로 */
+.draw-guide { position: absolute; inset: 2.5px; width: calc(100% - 5px); height: calc(100% - 5px); pointer-events: none; transition: opacity .25s; }
+.draw-guide.faded { opacity: .3; }
+.draw-guide-box { fill: none; stroke: #8a8f9c; stroke-width: 3; stroke-dasharray: 14 10; }
+.draw-guide-car { fill: #2b2b33; opacity: .07; }
+.draw-guide-glass { fill: #2b2b33; opacity: .05; }
+.draw-guide-text { font-size: 19px; fill: #5c6170; font-weight: 700; }
+.draw-guide-label { font-size: 16px; fill: #8a8f9c; }
+.draw-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; justify-content: space-between; padding: 10px 14px; border-radius: 14px; background: #fff4d6; border: 2px solid #e0a400; color: #5a4300; }
+.draw-warn p { margin: 0; font-weight: 700; }
+.draw-warn div { display: flex; gap: 8px; }
 
 /* 만드는 중 */
 .garage-wait { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 36px 0; text-align: center; }

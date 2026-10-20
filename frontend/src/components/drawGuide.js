@@ -1,0 +1,43 @@
+// ============================================================
+//  그리기 판 권장 영역 가이드
+//  - 판 가운데 가로로 긴 점선 박스: 차를 이만큼 크게 그리면 AI 가 모양을 잘 잡음
+//  - 2D 그림이 판을 얼마나 채우는지만 본다. 만들어질 3D 차의 폭·크기를 약속하지 않음
+//    (보이지 않는 깊이는 AI 가 추정하므로 옆모습을 크게 그려도 폭은 얇게 나올 수 있음)
+//  - DOM 없이 돌아서 node --test 로 바로 검사할 수 있다
+// ============================================================
+
+export const GUIDE_TEXT = '자동차가 점선 영역을 충분히 채우도록 옆모습을 크게 그려 주세요.';
+export const SMALL_TEXT = '그림이 너무 작아요. 자동차를 점선 영역에 맞춰 더 크게 그려 주세요.';
+
+const GUIDE_W = 0.8, GUIDE_H = 0.55;     // 판 대비 가이드 크기
+const MIN_W = 0.65, MIN_H = 0.45;        // 가이드 대비 이보다 작으면 경고
+
+// 판 가운데 놓인 권장 영역 (판 픽셀 좌표)
+export function guideRect(width, height) {
+  const w = width * GUIDE_W, h = height * GUIDE_H;
+  return { x: (width - w) / 2, y: (height - h) / 2, w, h };
+}
+
+// 흰 바탕이 아닌 픽셀만 감싸는 상자. 지우개는 흰색으로 덮으므로 지운 자리는 빠진다
+// 가장자리 안티앨리어싱으로 아주 옅게 물든 픽셀은 잉크로 치지 않음
+export function inkBounds(data, width, height, threshold = 245) {
+  let minX = width, minY = height, maxX = -1, maxY = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (data[i + 3] === 0) continue;   // 투명은 흰 바탕과 같음
+      if (data[i] >= threshold && data[i + 1] >= threshold && data[i + 2] >= threshold) continue;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  return maxX < 0 ? null : { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
+}
+
+// 너비가 권장 영역의 65% 미만이거나 높이가 45% 미만이면 너무 작다
+export function isTooSmall(bounds, guide) {
+  if (!bounds) return true;
+  return bounds.w < guide.w * MIN_W || bounds.h < guide.h * MIN_H;
+}

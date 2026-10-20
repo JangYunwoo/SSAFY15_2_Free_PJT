@@ -1,15 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { GUIDE_TEXT, guideRect, inkBounds, isTooSmall } from './drawGuide.js';
 
 // ============================================================
 //  내 차 그리기 판
 //  - 흰 바탕에 그림: AI 는 배경이 단순할수록 차 모양을 잘 잡아 냄
 //  - 되돌리기는 획 단위 (점 단위로 되돌리면 한참 눌러야 함)
 //  - 포인터 이벤트 하나로 마우스·터치·펜을 같이 받음
+//  - 권장 영역 점선·실루엣은 판 위에 겹친 SVG. 캔버스에 안 그려서 PNG 에는 선과 흰 바탕만 남음
 // ============================================================
 
 const COLORS = ['#2b2b33', '#ff6b6b', '#ff8fa3', '#ffb703', '#6ad28a', '#5aa9e6', '#9b7ede', '#8b5e3c', '#ffffff'];
 const SIZES = [{ id: 'thin', label: '가늘게', px: 4 }, { id: 'mid', label: '보통', px: 10 }, { id: 'bold', label: '굵게', px: 22 }];
 const W = 768, H = 512;   // 가로로 긴 판: 차는 옆·앞에서 보면 가로가 길다
+const G = guideRect(W, H);
+
+// 가이드 박스 안에 흐리게 깔 옆모습 (판 좌표, 박스 77~691 × 115~397 안에 들어감)
+const CAR_BODY = 'M112 338 L112 296 Q116 268 152 262 L250 250 L318 192 Q334 178 362 177 L522 177 Q548 177 564 194 L616 250 L646 256 Q666 262 666 290 L666 338 Z';
+const CAR_WINDOWS = 'M272 250 L326 202 Q336 194 352 194 L430 194 L430 250 Z M446 194 L516 194 Q534 194 546 208 L586 250 L446 250 Z';
 
 export default function DrawCanvas({ onReady, disabled }) {
   const canvasRef = useRef(null);
@@ -19,6 +26,8 @@ export default function DrawCanvas({ onReady, disabled }) {
   const [px, setPx] = useState(10);
   const [erase, setErase] = useState(false);
   const [count, setCount] = useState(0);
+  const tipId = useId();
+  const [down, setDown] = useState(false);   // 펜을 대는 순간부터 가이드를 흐리게
 
   // 획 목록을 처음부터 다시 그린다. 되돌리기·지우기가 이 한 함수로 끝난다
   const repaint = useCallback(() => {
@@ -50,6 +59,7 @@ export default function DrawCanvas({ onReady, disabled }) {
     if (disabled) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     drawing.current = true;
+    setDown(true);
     strokes.current.push({ color, px, erase, points: [at(e)] });
     repaint();
   };
@@ -61,6 +71,7 @@ export default function DrawCanvas({ onReady, disabled }) {
   const end = () => {
     if (!drawing.current) return;
     drawing.current = false;
+    setDown(false);
     setCount(strokes.current.length);
   };
 
@@ -72,7 +83,15 @@ export default function DrawCanvas({ onReady, disabled }) {
     () => new Promise((resolve) => canvasRef.current.toBlob(resolve, 'image/png')),
     [],
   );
-  useEffect(() => { onReady?.({ toBlob, isEmpty: () => strokes.current.length === 0 }); }, [onReady, toBlob, count]);
+  // 실제 칠해진 픽셀로 크기를 잰다. 지우개로 지운 자리·흰색 선은 빠짐
+  const measure = useCallback(() => {
+    const ctx = canvasRef.current?.getContext('2d');
+    const bounds = ctx ? inkBounds(ctx.getImageData(0, 0, W, H).data, W, H) : null;
+    return { bounds, guide: G, tooSmall: isTooSmall(bounds, G) };
+  }, []);
+  useEffect(() => {
+    onReady?.({ toBlob, measure, isEmpty: () => strokes.current.length === 0 });
+  }, [onReady, toBlob, measure, count]);
 
   return (
     <div className="draw">
@@ -97,12 +116,28 @@ export default function DrawCanvas({ onReady, disabled }) {
           <button type="button" className="btn" onClick={clear} disabled={!count}>전부 지우기</button>
         </div>
       </div>
-      <canvas
-        ref={canvasRef} width={W} height={H} className="draw-board"
-        onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerLeave={end} onPointerCancel={end}
-      />
-      <p className="draw-tip">
-        자동차를 <b>옆에서 본 모습</b>으로 크게 그리면 잘 만들어져요. 바탕은 흰색으로 두세요.
+      <div className="draw-stage">
+        <canvas
+          ref={canvasRef} width={W} height={H} className="draw-board"
+          aria-label="자동차 그리기 판" aria-describedby={tipId}
+          onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerLeave={end} onPointerCancel={end}
+        />
+        {/* viewBox 가 판과 같은 768×512 라서 화면이 줄면 점선·글자도 같은 비율로 줄어든다 */}
+        <svg
+          className={`draw-guide${down || count ? ' faded' : ''}`} viewBox={`0 0 ${W} ${H}`}
+          aria-hidden="true" data-testid="draw-guide"
+        >
+          <text x={W / 2} y={G.y - 22} textAnchor="middle" className="draw-guide-text">{GUIDE_TEXT}</text>
+          <path d={CAR_BODY} className="draw-guide-car" />
+          <path d={CAR_WINDOWS} className="draw-guide-glass" />
+          <circle cx="214" cy="338" r="40" className="draw-guide-car" />
+          <circle cx="566" cy="338" r="40" className="draw-guide-car" />
+          <rect x={G.x} y={G.y} width={G.w} height={G.h} rx="14" className="draw-guide-box" />
+          <text x={G.x + 12} y={G.y + G.h - 12} className="draw-guide-label">권장 영역</text>
+        </svg>
+      </div>
+      <p className="draw-tip" id={tipId}>
+        {GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이에요. 바탕은 흰색으로 두세요.
       </p>
     </div>
   );
