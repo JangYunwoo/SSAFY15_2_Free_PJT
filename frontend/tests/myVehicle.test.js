@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { fitBody, measure } from '../src/game/myVehicle.js';
+import { fitBody, measure, softenVertexColors, toonify } from '../src/game/myVehicle.js';
+import { soft } from '../src/game/toon.js';
 import { DEFAULT_LOOK } from '../src/game/car.js';
 
 const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -29,4 +30,33 @@ test('the default car envelope matches the built-in car (body + wheels)', () => 
   assert.ok(Math.abs(DEFAULT_LOOK.width - 1.7) < 0.01);
   assert.ok(Math.abs(DEFAULT_LOOK.length - 2.68) < 0.01);
   assert.ok(Math.abs(DEFAULT_LOOK.height - 1.285) < 0.01);
+});
+
+// 그린 차 색(정점 색)도 기본 차 색처럼 soft() 를 거친다. 예전엔 vertexColors 면 건너뛰어 원색 그대로였다
+function painted(hexes) {
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  const n = geo.attributes.position.count;
+  const lin = hexes.map((h) => new THREE.Color(h));   // Color 는 선형으로 들고 있음
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const c = lin[i % lin.length]; arr.set([c.r, c.g, c.b], i * 3); }
+  geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial());
+}
+const rgbOf = (attr, i) => new THREE.Color().setRGB(attr.getX(i), attr.getY(i), attr.getZ(i), THREE.LinearSRGBColorSpace);
+
+test('vertex colours get the same pastel soft() as the built-in car colours', () => {
+  const mesh = painted(['#5aa9e6', '#2b2b33']);
+  toonify(mesh);
+  const attr = mesh.geometry.attributes.color;
+  assert.equal(rgbOf(attr, 0).getHexString(), soft('#5aa9e6').getHexString());
+  assert.equal(rgbOf(attr, 1).getHexString(), soft('#2b2b33').getHexString());
+  assert.equal(mesh.material.vertexColors, true);
+});
+
+test('softening runs once even if a body is toonified twice', () => {
+  const mesh = painted(['#ff6b6b']);
+  softenVertexColors(mesh.geometry);
+  const once = rgbOf(mesh.geometry.attributes.color, 0).getHexString();
+  softenVertexColors(mesh.geometry);
+  assert.equal(rgbOf(mesh.geometry.attributes.color, 0).getHexString(), once);
 });

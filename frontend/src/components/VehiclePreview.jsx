@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { loadGlb, fitBody } from '../game/myVehicle.js';
+import { loadGlb, fitBody, toonify } from '../game/myVehicle.js';
 import { DEFAULT_LOOK } from '../game/car.js';
 
 // ============================================================
@@ -51,7 +51,7 @@ export default function VehiclePreview({ url, height = 280, fit = 'car' }) {
           obj.position.sub(new THREE.Vector3(center.x, box.min.y, center.z)); pivot.add(obj);
           const reach = Math.max(size.x, size.y, size.z, 0.2);
           camera.position.set(reach * 1.5, reach, reach * 1.8); camera.lookAt(0, size.y * 0.45, 0);
-        } else pivot.add(fitBody(obj));
+        } else pivot.add(fitBody(toonify(obj)));   // 섬에서 탈 때와 같은 툰 재질·파스텔 색으로 미리 보여 줌
       })
       .catch(() => { if (!disposed) setError('3D 모델을 표시하지 못했어요. 파일을 다시 확인해 주세요.'); });
 
