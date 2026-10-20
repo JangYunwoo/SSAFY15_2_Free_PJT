@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.generation.job;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -7,6 +8,7 @@ import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -20,6 +22,7 @@ import com.ssafy.seoulisland.generation.GenerationArtifact;
 import com.ssafy.seoulisland.generation.GenerationArtifactRepository;
 import com.ssafy.seoulisland.generation.AssetStyleProfileRepository;
 import com.ssafy.seoulisland.generation.DefinitionStatus;
+import com.ssafy.seoulisland.generation.GeneratedAssetRepository;
 import com.ssafy.seoulisland.generation.GenerationJob;
 import com.ssafy.seoulisland.generation.GenerationJobInput;
 import com.ssafy.seoulisland.generation.GenerationJobInputRepository;
@@ -71,6 +74,9 @@ public class GenerationJobService {
     /** 시스템 오류로 끝난 작업만 다시 돌릴 수 있다. 사용자가 취소했거나 성공한 작업은 아니다. */
     private static final Set<JobStatus> RETRYABLE = EnumSet.of(JobStatus.FAILED, JobStatus.TIMEOUT);
 
+    /** 실패·timeout 결과를 차고에 다시 띄워 주는 기간. 그보다 오래된 실패는 새로 그리면 된다. */
+    static final Duration RECOVERABLE_FAILURE_WINDOW = Duration.ofHours(24);
+
     private final GenerationJobRepository jobs;
     private final GenerationJobInputRepository jobInputs;
     private final UploadedFileRepository files;
@@ -79,6 +85,7 @@ public class GenerationJobService {
     private final GamePlayerRepository players;
     private final OutboxEventRepository outbox;
     private final GenerationArtifactRepository artifacts;
+    private final GeneratedAssetRepository savedAssets;
     private final ObjectStorage storage;
     private final ObjectMapper json;
     private final GenerationProperties generation;
@@ -88,7 +95,7 @@ public class GenerationJobService {
             UploadedFileRepository files, VehicleTemplateRepository templates,
             AssetStyleProfileRepository styles, GamePlayerRepository players,
             OutboxEventRepository outbox, GenerationArtifactRepository artifacts,
-            ObjectStorage storage, ObjectMapper json,
+            GeneratedAssetRepository savedAssets, ObjectStorage storage, ObjectMapper json,
             GenerationProperties generation, StorageProperties storageProperties) {
         this.jobs = jobs;
         this.jobInputs = jobInputs;
@@ -98,6 +105,7 @@ public class GenerationJobService {
         this.players = players;
         this.outbox = outbox;
         this.artifacts = artifacts;
+        this.savedAssets = savedAssets;
         this.storage = storage;
         this.json = json;
         this.generation = generation;
@@ -140,7 +148,50 @@ public class GenerationJobService {
 
     @Transactional(readOnly = true)
     public JobDetailResponse get(UUID playerId, UUID jobId) {
-        GenerationJob job = requireOwnJob(playerId, jobId);
+        return detail(requireOwnJob(playerId, jobId));
+    }
+
+    /**
+     * 차고를 다시 열었을 때 이어서 보여 줄 내 작업.
+     *
+     * <ol>
+     *   <li>진행 중 작업이 있으면 그것 (1인 1건).</li>
+     *   <li>없으면 <b>가장 최근에 끝난</b> 작업 1건만 본다. 그것이 저장하지 않은 성공 결과이거나
+     *       {@link #RECOVERABLE_FAILURE_WINDOW} 안의 FAILED·TIMEOUT 이면 돌려준다.</li>
+     * </ol>
+     *
+     * <p>가장 최근 결과가 이미 저장했거나 취소한 작업이면 아무것도 돌려주지 않는다. 더 오래된
+     * 실패를 거슬러 올라가 찾지 않는 이유: 사용자가 이미 다음 걸음으로 넘어간 뒤에 지난 실패가
+     * 다시 튀어나오면 안 된다. 조회는 항상 본인 작업으로 좁힌다.
+     */
+    @Transactional(readOnly = true)
+    public Optional<JobDetailResponse> recoverable(UUID playerId) {
+        Optional<GenerationJob> active = jobs
+                .findFirstByRequesterPlayerIdAndStatusInOrderByCreatedAtDesc(playerId, activeStatuses());
+        if (active.isPresent()) {
+            return active.map(this::detail);
+        }
+        Instant now = Instant.now();
+        return jobs.findFirstByRequesterPlayerIdAndFinishedAtIsNotNullOrderByFinishedAtDescIdDesc(playerId)
+                .filter(job -> isRecoverableResult(job, now))
+                .map(this::detail);
+    }
+
+    private boolean isRecoverableResult(GenerationJob job, Instant now) {
+        return switch (job.getStatus()) {
+            case SUCCEEDED -> !savedAssets.existsByGenerationJobId(job.getId())
+                    && artifacts.findByGenerationJobId(job.getId())
+                            .filter(artifact -> artifact.getValidationStatus() == ValidationStatus.PASSED)
+                            .filter(artifact -> artifact.getModelFile().isAvailable())
+                            .filter(artifact -> artifact.getExpiresAt() == null || artifact.getExpiresAt().isAfter(now))
+                            .isPresent();
+            case FAILED, TIMEOUT -> job.getFinishedAt().isAfter(now.minus(RECOVERABLE_FAILURE_WINDOW));
+            default -> false;
+        };
+    }
+
+    private JobDetailResponse detail(GenerationJob job) {
+        UUID jobId = job.getId();
         List<JobInputView> inputs = jobInputs.findByGenerationJobIdOrderByViewRole(jobId).stream()
                 .map(input -> new JobInputView(input.getUploadedFile().getId(), input.getViewRole()))
                 .toList();

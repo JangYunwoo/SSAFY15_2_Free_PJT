@@ -53,6 +53,8 @@ export function createJob(fileId) {
 }
 
 export const getJob = (jobId) => call('GET', `/generation-jobs/${jobId}`);
+// 차고를 다시 열 때 이어서 볼 내 작업. 없으면 204 → null (jobId 는 브라우저에 두지 않는다)
+export const recoverJob = () => call('GET', '/generation-jobs/recoverable');
 export const cancelJob = (jobId) => call('POST', `/generation-jobs/${jobId}/cancel`);
 export const retryJob = (jobId) => call('POST', `/generation-jobs/${jobId}/retry`);
 

@@ -304,6 +304,22 @@ AI 실행은 요청 안에서 하지 않는다. 작업을 접수해 `202 Accepte
   **예산이 따로다**. 재시도하면 `attemptCount` 는 0 으로 돌아가고 `userRetryCount` 가 1 오른다.
 - 재생성 횟수를 모두 쓰면 `429 GENERATION_LIMIT_EXCEEDED`.
 
+### 3.5 `GET /api/v1/generation-jobs/recoverable`
+
+차고를 다시 열었을 때 이어서 보여 줄 **내** 작업. 새로고침·로그아웃 뒤에도 브라우저가
+`jobId` 를 들고 있을 필요가 없도록 서버 DB 가 정본이다.
+
+- 있으면 `200 OK`, 본문은 3.2 와 같다 (성공 결과면 새로 서명한 `artifact.previewUrl` 포함).
+- 없으면 `204 No Content` (오류 아님).
+- 고르는 순서
+  1. 진행 중 작업(`QUEUED`~`VALIDATING`, 취소 요청 중 포함)이 있으면 그것. 1인 1건이다.
+  2. 없으면 **가장 최근에 끝난**(`finishedAt` 최신) 작업 1건만 본다.
+     - `SUCCEEDED` 이고 아직 저장하지 않았고, 결과가 `PASSED`·보존 기간 안이면 돌려준다.
+     - `FAILED`·`TIMEOUT` 이고 끝난 지 24시간 안이면 돌려준다.
+     - 저장한 작업·`CANCELLED`·24시간 지난 실패면 `204`. 더 오래된 작업을 거슬러 찾지 않는다
+       (이미 다음 걸음으로 넘어간 사용자에게 지난 결과를 다시 띄우지 않기 위해).
+- 남의 작업은 상태와 무관하게 절대 돌려주지 않는다. 로그인하지 않으면 `401`.
+
 ## 4. Worker 내부 API (구현 완료)
 
 브라우저는 이 경로에 접근하지 않는다. GPU 가 달린 지정 PC 가 **바깥에서 안으로** 요청을
@@ -548,7 +564,9 @@ worker 가 죽거나 네트워크가 끊기면 작업이 "실행 중"인 채로 
 | 1. 그리기 | — (캔버스 → PNG `Blob`) | `components/DrawCanvas.jsx` |
 | 2. 올리기 | `POST /uploads/presign` → 스토리지 `PUT` → `POST /uploads/{id}/finalize` | `api/generationApi.js` |
 | 3. 생성 | `POST /generation-jobs` | `api/generationApi.js` |
-| 4. 진행률 | `GET /generation-jobs/{id}` 2초 간격 | `watchJob()` |
+| 4. 진행률 | `GET /generation-jobs/{id}` 2초 간격 | `game/garageJob.js` |
+| 4-1. 복구 | 차고를 열 때 `GET /generation-jobs/recoverable` (회원만) | `game/garageJob.js` |
+| 4-2. 취소·재시도 | `POST /generation-jobs/{id}/cancel` · `/retry` | `game/garageJob.js` |
 | 5. 미리보기 | `artifact.previewUrl` → `GLTFLoader` | `components/VehiclePreview.jsx` |
 | 6. 저장 | `POST /generation-jobs/{id}/save` (+`Idempotency-Key`) | `api/generationApi.js` |
 | 7. 고르기 | `GET /me/assets` · `PUT .../active-vehicle` | `api/vehicleApi.js` |
@@ -557,5 +575,14 @@ worker 가 죽거나 네트워크가 끊기면 작업이 "실행 중"인 채로 
 - **그림 바이트는 백엔드를 거치지 않는다.** presign 으로 받은 주소로 브라우저가 스토리지에
   직접 올린다. 큰 그림을 올려도 서버 메모리가 늘지 않는다.
 - 4번 폴링 간격이 2초인 이유: 생성은 분 단위라 더 자주 물어도 알 수 있는 게 없다.
+- **창 닫기와 생성 취소는 다르다.** 창 닫기는 화면과 폴링만 멈추고 서버 작업은 계속 돈다.
+  `생성 취소` 버튼만 3.3 을 부른다. 취소 뒤에는 상태를 다시 조회해 `QUEUED` 였으면 바로
+  `CANCELLED`, 실행 중이었으면 worker 가 멈출 때까지 폴링한다.
+- 차고를 다시 열면 4-1 로 작업을 찾아 진행 중이면 같은 `jobId` 로 폴링을 다시 시작하고,
+  성공 결과면 미리보기·저장 화면을, 실패·timeout 이면 이유와 `다시 시도`(3.4) 를 보여 준다.
+  `jobId` 는 `localStorage` 에 두지 않는다.
+- 회원이 바뀌거나 로그아웃하면 이전 회원 작업 화면을 즉시 지우고, 그 뒤에 도착한 이전 응답은 버린다.
+  같은 작업을 지켜보는 폴러는 한 번에 하나뿐이다.
+- 미리보기 주소(`previewUrlExpiresAt`)가 끝나기 30초 전에 3.2 를 다시 불러 새 주소를 받는다.
 - 8번이 실패하면(로그인 안 함·네트워크·GLB 깨짐) **조용히 기본 차로 탄다.** 차를 못
   불러온다고 게임이 멈추면 안 된다.
