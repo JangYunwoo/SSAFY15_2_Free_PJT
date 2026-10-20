@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DEFAULT_TEMPLATE, DEFAULT_LOOK } from './car.js';
-import { toonMat } from './toon.js';
+import { soft, toonMat } from './toon.js';
 import { findWorld, activeVehicle } from '../api/vehicleApi.js';
 
 // ============================================================
@@ -45,6 +45,26 @@ export function loadGlb(url) {
   });
 }
 
+// 그린 차의 정점 색에도 기본 차와 같은 파스텔 보정(soft)을 입힌다.
+// toonMat 은 vertexColors 일 때 재질 색만 흰색으로 두고 soft 를 건너뛰어서, 그린 색이 원색 그대로 나왔다.
+// COLOR_0 은 선형 색이다. Worker 가 색을 몇 가지로 줄여 보내므로 같은 색은 한 번만 계산한다
+const _vc = new THREE.Color();
+export function softenVertexColors(geometry) {
+  const attr = geometry.attributes.color;
+  if (!attr || geometry.userData.softened) return geometry;
+  const done = new Map();
+  for (let i = 0; i < attr.count; i++) {
+    _vc.setRGB(attr.getX(i), attr.getY(i), attr.getZ(i), THREE.LinearSRGBColorSpace);
+    const key = _vc.getHex(THREE.LinearSRGBColorSpace);
+    if (!done.has(key)) done.set(key, soft(_vc, new THREE.Color()));
+    const c = done.get(key);
+    attr.setXYZ(i, c.r, c.g, c.b);
+  }
+  attr.needsUpdate = true;
+  geometry.userData.softened = true;
+  return geometry;
+}
+
 // 섬 그림체로 바꾸기: GLB 기본 재질(MeshStandard)은 휘는 지평선 셰이더를 안 타서
 // 멀리 줌아웃하면 땅·바퀴는 내려가는데 차체만 떠 보인다. 금속 재질이면 빛 반대쪽이 새까맣게 나옴
 export function toonify(obj) {
@@ -54,6 +74,7 @@ export function toonify(obj) {
     // 생성 GLB 엔 법선이 없을 때가 있다. 로더는 그때 flatShading 으로 버티지만 toonMat 은 그걸 빼서
     // 법선 없이 빛 계산 → 차 전체가 새까맣게 나옴. 법선을 직접 만들어 줌
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+    softenVertexColors(o.geometry);
     const conv = (m) => toonMat({
       color: m.color ?? '#ffffff', map: m.map ?? null, vertexColors: !!o.geometry.attributes.color,
       transparent: m.transparent, opacity: m.opacity, side: THREE.DoubleSide,
