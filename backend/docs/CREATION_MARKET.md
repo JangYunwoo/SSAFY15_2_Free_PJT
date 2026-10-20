@@ -1,7 +1,11 @@
 # MVP 4 창작 거래소 백엔드
 
-기준: 2026-10-20, main `88a4ec2`의 MVP 3 백엔드 위에 추가한 구현이다. 수정 범위는 `backend/`다.
+초기 Backend 기준: 2026-10-20, main `88a4ec2`의 MVP 3 위에 추가했다. 최초 MR의 수정 범위는 `backend/`다.
 main의 Flyway V1~V9를 유지하고 창작 거래소는 `V10__creation_market.sql`로 추가한다.
+
+S15P31B206-82에서 사용자 요청으로 프론트 연동 범위를 추가했다. 회원 로그인 후 창작 거래소에서 등록·검수·판매·구매·적용·정산을 확인한다. [프론트 실행·검토 순서](../../frontend/docs/MARKET_INTEGRATION.md)를 따른다. 최신 main의 회원 프로필 저장 V11과 PNG 미리보기·윗옷 템플릿 V12도 보존한다. 관리자 검수 화면을 제공하므로 로컬 자동 승인 기본값은 `MARKET_AUTO_APPROVE_AFTER_MS=-1`이다.
+
+브라우저 거래소 요청은 `X-Player-ID`를 보내며 실제 세션 플레이어와 다르면 409 `SESSION_CHANGED`로 거절한다. 기존 직접 API 도구의 헤더 생략은 허용하며, 모든 권한은 실제 세션으로 판단한다. 본인 디자인 응답에는 `listings`, 보유 대상 응답에는 `appliedAt`을 추가했다. 거래소 V9→V10 보존 테스트는 target=10으로 고정해 이후 migration과 분리한다.
 
 ## 결정과 범위
 
@@ -98,7 +102,7 @@ main의 Flyway V1~V9를 유지하고 창작 거래소는 `V10__creation_market.s
 | 오류·버전 | 가격 변경은 412 `PRICE_CHANGED`, If-Match 누락은 428 `IF_MATCH_REQUIRED`다. 본인 구매는 409 `OWN_DESIGN`, 미승인 버전은 409 `DESIGN_NOT_APPROVED`, 사용권 부족은 403 `LICENSE_REQUIRED`다. |
 | 관리자·운영 | 매 요청 ACTIVE ADMIN 역할을 DB에서 검사한다. 최근 재인증, 거래소 kill switch, 사용권별 enforcement 상태는 구현하지 않았다. |
 
-실제 렌더러, 자동차 인스턴스, 가구 배치·앉기, 캐릭터 모자 장착과 `design_targets`를 연결하는 작업은 후속 프런트·도메인 통합 범위다.
+S15P31B206-82는 `design_targets`의 최근 적용 외형을 실제 자동차·캐릭터 모자·윗옷·내 집 의자 렌더러에 연결한다. 자동차의 기존 성능·좌석·충돌 템플릿은 유지한다. `vehicle_instances`와 대상 모델 통합, 가구 자유 배치·앉기는 후속 범위다.
 
 ## 파일과 생성 경계
 
@@ -143,7 +147,7 @@ PostgreSQL 검증에는 V9→V10 기존 데이터 보존, V4→V5 배치 변경 
 리포트: `build/reports/tests/test/index.html`, `build/reports/tests/postgresTest/index.html`.
 
 브라우저에서 실제 3D 렌더링·차량 주행·가구 앉기·모자 장착은 이번 백엔드 테스트의 증거가 아니다.
-집 외형 기술 테스트와 프론트 통합을 완료하기 전에는 전체 MVP 4 Go를 선언할 수 없다.
+집 외형 기술 테스트와 AI 생성 파이프라인 통합을 완료하기 전에는 전체 MVP 4 Go를 선언할 수 없다.
 
 `/admin/market/metrics`의 `inconsistentTrades`는 구매자/제작자/수수료 원장 및 사용권을 대조한다.
 처리 시간은 완료된 DB 작업의 트랜잭션 구간 통계다. 실패율·3D 생성 완료율·브라우저 적용률과 전체 요청 지연은 외부 관측 연동이 필요하다.

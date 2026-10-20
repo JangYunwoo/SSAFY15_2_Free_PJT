@@ -1,78 +1,99 @@
-// ============================================================
-//  MVP 4 창작 거래소 API — backend/docs/CREATION_MARKET.md
-//  디자인 초안 → GLB 버전 올리기(+그림 미리보기) → 검수 제출 → (승인되면) 판매 글 → 구매 · 판매 중단
-//  거래소 쓰기 요청에는 CSRF 토큰 · Idempotency-Key 가 필요하고, 구매·판매 중단은 If-Match(판매 글 버전)도 보냄
-//  조회도 모두 로그인이 필요함
-// ============================================================
-import { call, newKey, sessionEpoch } from './v1.js';
+import { call, sessionVersion, V1Error } from './v1.js';
+import { PendingActions } from '../game/questActions.js';
 
-const BASE = `${import.meta.env?.VITE_API_BASE || ''}/api/v1`;
-const PAGE = 100; // 서버 최대 페이지 크기
-const MAX_PAGES = 10;
+export const MARKET_CATEGORIES = { car: 'VEHICLE', furniture: 'FURNITURE', top: 'ACCESSORY' };
+export const MODERATION_LABELS = { DRAFT: '초안', PENDING_REVIEW: '검수 중', APPROVED: '승인', REJECTED: '반려', SUSPENDED: '사용 정지' };
+const id = encodeURIComponent;
+export const artifactPath = (version) => `/design-versions/${id(version)}/artifact`;
 
-// CSRF 토큰은 세션에 묶임 → 로그인 상태가 바뀌면 다시 받음
-let csrf = null;
-async function token(fresh = false) {
-  if (fresh || !csrf || csrf.epoch !== sessionEpoch()) {
-    const t = await call('GET', '/auth/csrf');
-    csrf = { epoch: sessionEpoch(), header: { [t.headerName]: t.token } };
+// 계정 전환 이후에는 이어지는 등록 단계나 늦은 잔액 응답을 새 계정에 적용하지 않는다.
+export class MarketSession {
+  constructor(playerId) { this.owner = playerId; this.epoch = sessionVersion(); this.pending = new PendingActions(`market:${playerId}`); }
+  assertCurrent() {
+    if (this.epoch !== sessionVersion()) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요. 다시 열어 주세요.');
   }
-  return csrf.header;
-}
-// 쓰기 요청: 토큰이 낡아 403 이면 한 번만 새 토큰으로 다시 보냄 (같은 요청 키라 두 번 처리되지 않음)
-async function write(method, path, body, extra = {}, timeout = 5000) {
-  const key = newKey();
-  try { return await call(method, path, body, key, timeout, { ...(await token()), ...extra }); }
-  catch (e) {
-    if (e.status !== 403) throw e;
-    return call(method, path, body, key, timeout, { ...(await token(true)), ...extra });
+  async read(path, options) {
+    this.assertCurrent(); const result = await call('GET', path, null, null, 15000, { ...options, headers: { ...options?.headers, 'X-Player-ID': this.owner } }); this.assertCurrent(); return result;
   }
-}
-// 커서 페이지를 끝까지 (로컬 개발 규모라 몇 쪽이면 끝남)
-async function all(path) {
-  const items = [];
-  let cursor = null;
-  for (let i = 0; i < MAX_PAGES; i++) {
-    const r = await call('GET', `${path}${path.includes('?') ? '&' : '?'}size=${PAGE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
-    items.push(...(r?.items || []));
-    if (!r?.nextCursor) break;
-    cursor = r.nextCursor;
+  async write(method, path, body, action, headers, keep = false) {
+    this.assertCurrent();
+    const identity = `${method}:${path}:${action}`;
+    try {
+      const result = await call(method, path, body, this.pending.key(identity), 30000, { headers: { ...headers, 'X-Player-ID': this.owner } });
+      this.assertCurrent(); if (!keep) this.pending.done(identity); return result;
+    } catch (e) {
+      if (e.status >= 400 && e.status < 500 && ![408, 429].includes(e.status)) this.pending.done(identity);
+      throw e;
+    }
   }
-  return items;
-}
-const ifMatch = (listingVersion) => ({ 'If-Match': `"${listingVersion}"` });
-
-export const marketApi = {
-  // GET /design-templates → [{ id, category, slot, name, rules: { bounds: [x, y, z], … } }]
-  templates: () => call('GET', '/design-templates'),
-  // POST /designs { title, description } → 201 디자인
-  createDesign: (title) => write('POST', '/designs', { title, description: '' }),
-  // POST /designs/{id}/versions (multipart: templateId · file(GLB) · preview(PNG)) → 201 버전 { id, moderationStatus: 'DRAFT' }
-  uploadVersion(designId, templateId, glb, preview) {
-    const form = new FormData();
-    form.append('templateId', templateId);
-    form.append('file', new Blob([glb], { type: 'model/gltf-binary' }), 'design.glb');
+  async all(path) {
+    const result = [], seen = new Set(); let cursor;
+    do {
+      const page = await this.read(`${path}${path.includes('?') ? '&' : '?'}size=100${cursor ? `&cursor=${id(cursor)}` : ''}`);
+      result.push(...page.items); cursor = page.nextCursor;
+      if (cursor && seen.has(cursor)) throw new Error('목록을 이어서 읽지 못했어요. 다시 열어 주세요.');
+      if (cursor) seen.add(cursor);
+    } while (cursor);
+    return result;
+  }
+  templates = () => this.read('/design-templates');
+  designs = () => this.all('/me/designs');
+  licenses = () => this.all('/me/licenses');
+  targets = () => this.all('/me/design-targets');
+  earnings = () => this.read('/me/market/earnings');
+  sales = () => this.all('/me/market/sales');
+  purchases = () => this.all('/me/market/purchases');
+  queue = () => this.all('/admin/design-versions');
+  reports = () => this.all('/admin/content-reports');
+  wallet = () => this.read('/me/wallet');
+  artifact = (version) => this.read(artifactPath(version), { responseType: 'blob' });
+  listings = (filters = {}) => this.read('/market/listings?' + new URLSearchParams(Object.entries(filters).filter(([, v]) => v !== '' && v != null)));
+  detail = (listing) => this.read(`/market/listings/${id(listing)}`, { withHeaders: true });
+  buy = (listing, etag) => this.write('POST', `/market/listings/${id(listing)}/purchase`, null, etag, { 'If-Match': etag });
+  list = (version, price) => this.write('POST', '/market/listings', { designVersionId: version, price }, `${version}:${price}`);
+  change = (listing, price, etag) => this.write('PATCH', `/market/listings/${id(listing)}`, { price }, `${price}:${etag}`, { 'If-Match': etag });
+  cancel = (listing, etag) => this.write('DELETE', `/market/listings/${id(listing)}`, null, etag, { 'If-Match': etag });
+  submit = (design, version) => this.write('POST', `/designs/${id(design)}/submit?versionId=${id(version)}`, null, version);
+  apply = (target, version) => this.write('PUT', `/me/design-applications/${target.category}/${id(target.id)}`, { designVersionId: version }, version);
+  unapply = (target) => this.write('DELETE', `/me/design-applications/${target.category}/${id(target.id)}`, null, target.designVersionId);
+  report = (version, reason) => this.write('POST', '/reports', { designVersionId: version, reason }, JSON.stringify([version, reason]));
+  moderate = (version, status, reason, reportId) => this.write('POST', `/admin/design-versions/${id(version)}/moderation`, { status, reason, ...(reportId ? { reportId } : {}) }, JSON.stringify([status, reason, reportId]));
+  provision = (player, template) => this.write('POST', `/admin/players/${id(player)}/design-targets`, { templateId: template }, template);
+  async register({ title, description = '', templateId, file, preview }) {
+    if (!file || file.size === 0 || file.size > 10485760) throw new Error('10MiB 이하의 GLB 파일을 골라 주세요.');
+    const bytes = await file.arrayBuffer(); this.assertCurrent();
+    const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const previewDigest = preview ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', await preview.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('') : null;
+    this.assertCurrent();
+    const group = JSON.stringify([title, description, templateId, digest, previewDigest]);
+    // 전체 과정이 끝날 때까지 성공한 단계의 키도 보존한다. 업로드/제출 실패 후 재시도 시 초안을 중복 생성하지 않는다.
+    const design = await this.write('POST', '/designs', { title, description }, group, null, true);
+    const form = new FormData(); form.append('templateId', templateId); form.append('file', file, file.name || 'design.glb');
     if (preview) form.append('preview', preview, 'preview.png');
-    return write('POST', `/designs/${designId}/versions`, form, {}, 20000);
-  },
-  // POST /designs/{id}/submit?versionId= → 버전 { moderationStatus: 'PENDING_REVIEW' }
-  submit: (designId, versionId) => write('POST', `/designs/${designId}/submit?versionId=${versionId}`),
-  // GET /me/designs → 내 디자인 + 버전들 (검수 상태)
-  myDesigns: () => all('/me/designs'),
-  // GET /market/listings → 판매 중인 글 { id, designVersionId, sellerPlayerId, price, listingVersion, title, creatorNickname, templateId, soldCount, createdAt }
-  listings: () => all('/market/listings'),
-  // POST /market/listings { designVersionId, price } → 201 판매 글
-  list: (designVersionId, price) => write('POST', '/market/listings', { designVersionId, price }),
-  // DELETE /market/listings/{id} + If-Match → 판매 중단
-  cancel: (listingId, listingVersion) => write('DELETE', `/market/listings/${listingId}`, null, ifMatch(listingVersion)),
-  // POST /market/listings/{id}/purchase + If-Match → 201 { paidCoins, creatorEarnings, platformFee, coinBalance, … }
-  buy: (listingId, listingVersion) => write('POST', `/market/listings/${listingId}/purchase`, null, ifMatch(listingVersion)),
-  // GET /me/licenses → 내가 산 디자인 버전 (사용권)
-  licenses: () => all('/me/licenses'),
-  // GET /me/market/sales → 내 작품이 팔린 기록 { title, templateId, buyerNickname, price, creatorEarnings, createdAt }
-  sales: () => all('/me/market/sales'),
-  // GET /me/market/earnings → { saleCount, grossCoins, earnedCoins, platformFees }
-  earnings: () => call('GET', '/me/market/earnings'),
-  // 그림 미리보기 (판매 중이면 누구나, 아니면 제작자·사용권 보유자)
-  previewUrl: (versionId) => `${BASE}/design-versions/${versionId}/preview`,
+    const uploadPath = `/designs/${id(design.id)}/versions`;
+    const version = await this.write('POST', uploadPath, form, group, null, true);
+    const submitPath = `/designs/${id(design.id)}/submit?versionId=${id(version.id)}`;
+    const result = await this.write('POST', submitPath, null, group, null, true);
+    for (const [method, path] of [['POST', '/designs'], ['POST', uploadPath], ['POST', submitPath]]) this.pending.done(`${method}:${path}:${group}`);
+    return result;
+  }
+}
+
+// main의 그림 제작 화면도 같은 세션·재시도 계약을 사용한다. 소유자는 호출 시점에 명시한다.
+const forPlayer = (owner) => {
+  if (!owner?.startsWith('p') || owner.length < 2) throw new V1Error(0, 'SESSION_CHANGED', '로그인한 주민으로 다시 열어 주세요.');
+  return new MarketSession(owner.slice(1));
+};
+export const marketApi = {
+  templates: (owner) => forPlayer(owner).templates(),
+  register: (input, owner) => forPlayer(owner).register(input),
+  myDesigns: (owner) => forPlayer(owner).designs(),
+  listings: (owner) => forPlayer(owner).all('/market/listings'),
+  licenses: (owner) => forPlayer(owner).licenses(),
+  sales: (owner) => forPlayer(owner).sales(),
+  earnings: (owner) => forPlayer(owner).earnings(),
+  list: (version, price, owner) => forPlayer(owner).list(version, price),
+  cancel: (listing, version, owner) => forPlayer(owner).cancel(listing, `"${version}"`),
+  buy: (listing, version, owner) => forPlayer(owner).buy(listing, `"${version}"`),
+  previewUrl: (version) => `${import.meta.env?.VITE_API_BASE || ''}/api/v1/design-versions/${id(version)}/preview`,
 };
