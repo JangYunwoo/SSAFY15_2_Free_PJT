@@ -25,13 +25,13 @@ public class MarketService {
     private final int feeBps;
     private static final String VERSION_SELECT="""
         SELECT v.id,v.design_id,v.version_no,v.template_id,v.checksum,v.scan_status,v.moderation_status,v.created_at,
-               d.creator_player_id,d.title,d.description,t.category,t.version AS template_version,t.slot,t.enabled
+               d.creator_player_id,d.title,d.description,t.category,t.version AS template_version,t.slot,t.enabled,(v.preview IS NOT NULL) AS has_preview
         FROM design_versions v JOIN designs d ON d.id=v.design_id JOIN design_templates t ON t.id=v.template_id
         """;
     private static final String LISTING_SELECT="""
         SELECT l.id,l.design_version_id,l.seller_player_id,l.price,l.listing_version,l.status,l.created_at,
                d.title,d.description,p.nickname AS creator_nickname,t.category,t.id AS template_id,t.slot,
-               v.checksum,v.moderation_status,
+               v.checksum,v.moderation_status,(v.preview IS NOT NULL) AS has_preview,
                (SELECT count(*) FROM market_trades m WHERE m.listing_id=l.id) AS sold_count
         FROM market_listings l JOIN design_versions v ON v.id=l.design_version_id
         JOIN designs d ON d.id=v.design_id JOIN design_templates t ON t.id=v.template_id
@@ -292,7 +292,7 @@ public class MarketService {
         String filter=cursor(after,"a",args,size); args.add(size+1);
         return page(rows("""
             SELECT a.id,a.trade_id,a.design_version_id,a.license_type,a.created_at,d.title,t.id AS template_id,t.category,t.slot,
-                   (v.moderation_status='APPROVED' AND t.enabled=true) AS usable
+                   (v.moderation_status='APPROVED' AND t.enabled=true) AS usable,(v.preview IS NOT NULL) AS has_preview
             FROM asset_licenses a JOIN design_versions v ON v.id=a.design_version_id
             JOIN designs d ON d.id=v.design_id JOIN design_templates t ON t.id=v.template_id WHERE a.player_id=?
             """+filter+" ORDER BY a.created_at DESC,a.id DESC LIMIT ?",args.toArray()),size);

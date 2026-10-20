@@ -27,15 +27,17 @@ import { IslandNet } from './net.js';
 import { Others } from './others.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { findWalkingRoute, routeProgress, reachedDestination } from './navigation.js';
-import { onSessionExpired, invalidateSession } from '../api/v1.js';
+import { onSessionExpired, invalidateSession, sessionVersion } from '../api/v1.js';
 import { FruitQuest } from './quest.js';
 import { Car } from './car.js';
 import { equipMyVehicle, equipDrawnCar } from './myVehicle.js';
 import { prefs } from './prefs.js';
-import { marketApi } from '../api/marketApi.js';
+import { marketApi, MarketSession } from '../api/marketApi.js';
 import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
 import { saveJob } from '../api/generationApi.js';
 import { MarketAppearance } from './marketAppearance.js';
+import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
+import { ACTOR } from './seoulMap.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
@@ -171,6 +173,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     avatar = new Avatar(mode === 'make' ? makeLook : S.look, { height: 1.7 });
     player = avatar.root;
     player.position.copy(pos); player.rotation.y = ry;
+    if (mode !== 'make') player.scale.setScalar(ACTOR); // 섬 위에선 맵이 커 보이게 작게
     (mode === 'make' ? stage.scene : world.scene).add(player);
     if (mode === 'make') makePop = 1;
     if (mode !== 'make') marketAppearance.render();
@@ -280,7 +283,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   const onKeyUp = (e) => { keys.delete(e.code); if (mode === 'mini') mini.keyUp(e.code); };
   const onBlur = () => keys.clear();
-  const onWheel = (e) => { if (mode === 'world' && e.target === canvas) cam.dist = THREE.MathUtils.clamp(cam.dist + e.deltaY * 0.01, 7, 28); };
+  const onWheel = (e) => { if (mode === 'world' && e.target === canvas) cam.dist = THREE.MathUtils.clamp(cam.dist + e.deltaY * 0.01 * ACTOR, 7 * ACTOR, 28); };
   const onPointerMoveWin = (e) => { if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
   const onPointerUpWin = (e) => { if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
   addEventListener('keydown', onKeyDown);
@@ -377,7 +380,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       setMode('world'); snapCamera();
     });
   }
-  function openShopPanel(kind) { sfx.open(); keys.clear(); ui.set({ shop: { kind } }); }
+  function openShopPanel(kind) {
+    const marketKind = Object.keys(MARKET_SHOPS).find((key) => MARKET_SHOPS[key].shop === kind);
+    if (marketKind && !canTradeHere(mode, interior?.kind, marketKind)) return;
+    sfx.open(); keys.clear(); ui.set({ shop: { kind } });
+    if (marketKind && save.authenticated) market.refresh(api.me(), (key) => canTradeHere(mode, interior?.kind, key));
+  }
   function closeShop() { ui.set({ shop: null }); interior?.setLook(S.look); marketAppearance.render(); }
   let insideNearest = null;
   function interactInside() {
@@ -459,7 +467,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const q = norm(cab.query), p = player.position;
     cab.list = cab.all
       .filter((d) => !q || norm(d.name).includes(q) || d.cat.includes(q))
-      .map((d) => { const dist = Math.hypot(d.x - p.x, d.z - p.z); return { ...d, dist, fare: cabFare(dist), secs: Math.round(dist / WALK_SPEED), near: dist < 6, poor: cabFare(dist) > S.coins }; })
+      .map((d) => { const dist = Math.hypot(d.x - p.x, d.z - p.z); return { ...d, dist, fare: cabFare(dist), secs: Math.round(dist / (WALK_SPEED * ACTOR)), near: dist < 6, poor: cabFare(dist) > S.coins }; })
       .sort((a, b) => a.dist - b.dist);
     cab.sel = Math.min(cab.sel, Math.max(0, cab.list.length - 1));
     ui.set({ cab: { query: cab.query, list: cab.list, sel: cab.sel } });
@@ -474,21 +482,35 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast('여기는 차를 세울 자리가 없어요. 넓은 길에서 불러 주세요'); }
   }
   // 서버에 저장해 둔 내 차(그려서 만든 GLB)를 끼운다. 못 가져오면 기본 차로 탄다
+  let drawnBase = null;
   let myWorldId = null, myAssetId = null; // 지금 서버에서 고른 내 차 (그린 판 차를 탈 때는 안 씀)
   async function equipMyCar(announce = false) {
-    const drawn = prefs.get(CAR_DESIGN);
+    const owner = save.member && save.authenticated ? save.playerId : null, epoch = sessionVersion();
+    const fresh = await market.refresh(owner ? { key: `p${owner}` } : null);
+    if (epoch !== sessionVersion() || owner !== (save.member && save.authenticated ? save.playerId : null)) return { applied: false };
+    marketAppearance.detach();
+    if (drawnBase) { car.setBody(drawnBase.body); car.wheels.forEach((w, i) => { w.visible = drawnBase.wheels[i] ?? true; }); drawnBase = null; }
+    let drawn = prefs.get(CAR_DESIGN);
+    if (fresh === true) {
+      if (drawn && !market.usable(market.byVersion(drawn))) { prefs.set(CAR_DESIGN, undefined); drawn = null; }
+      if (S.look.print && !market.usable(market.byVersion(S.look.print))) {
+        save.wearPrint(undefined, S.look.shirt); rebuildPlayer(); interior?.setLook(S.look); net.lookChanged(S.look);
+      }
+    }
+    if (fresh !== true) drawn = null;
     let r = null;
     if (drawn) {
-      try { await equipDrawnCar(car, marketApi.previewUrl(drawn)); r = { applied: true, drawn }; }
+      try { const base = { body: car.body, wheels: car.wheels.map((w) => w.visible) }; await equipDrawnCar(car, marketApi.previewUrl(drawn), () => epoch === sessionVersion() && owner === save.playerId && prefs.get(CAR_DESIGN) === drawn); drawnBase = base; r = { applied: true, drawn }; }
       catch { /* 그림을 못 받으면 서버에 저장해 둔 차로 */ }
     }
+    if (epoch !== sessionVersion() || owner !== (save.member && save.authenticated ? save.playerId : null)) return { applied: false };
     if (!r) {
       r = await equipMyVehicle(car);
       if (r.world) myWorldId = r.world.id;
       myAssetId = r.detail?.vehicleAssetId ?? null;
     }
     try { await marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null); }
-    catch (e) { toast(e.message || '거래소 외형을 복원하지 못했어요. 다시 연결해 주세요.'); }
+    catch (e) { toast(e.message || '거래소 작품을 복원하지 못했어요. 다시 연결해 주세요.'); }
     if (r.applied && announce) toast('내 차로 바꿨어요! V 로 불러 보세요');
     return r;
   }
@@ -567,14 +589,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   // ---------- 카메라 (원래 서울섬: 뒤 위에서 내려다봄) ----------
-  const cam = { yaw: 0, pitch: 0.55, dist: 14, target: new THREE.Vector3() };
+  const CAM_DIST = 14 * ACTOR;
+  const cam = { yaw: 0, pitch: 0.55, dist: CAM_DIST, target: new THREE.Vector3() };
   function placeCamera() {
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, cam.target.z + Math.cos(cam.yaw) * cp * cam.dist);
-    camera.lookAt(cam.target.x, cam.target.y + 0.4, cam.target.z);
+    camera.lookAt(cam.target.x, cam.target.y + 0.4 * ACTOR, cam.target.z);
   }
-  function snapCamera() { cam.target.set(player.position.x, player.position.y + 1, player.position.z); placeCamera(); }
-  function resetView() { cam.yaw = 0; cam.pitch = 0.55; cam.dist = 14; }
+  function snapCamera() { cam.target.set(player.position.x, player.position.y + ACTOR, player.position.z); placeCamera(); }
+  function resetView() { cam.yaw = 0; cam.pitch = 0.55; cam.dist = CAM_DIST; }
 
   // ---------- 마지막 위치 ----------
   // 섬 위를 걷는 동안 2초마다 기억 (열차·수상택시·투어·점프 중에는 안 함) · 창을 닫을 때도 한 번
@@ -646,7 +669,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.6, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff8fa3', transparent: true, opacity: 0.9, depthWrite: false }));
   marker.visible = false; marker.renderOrder = 2; world.scene.add(marker);
 
-  function jump() { if (airborne) return; airborne = true; vy = 8.2; sfx.jump(); }
+  function jump() { if (airborne) return; airborne = true; vy = 8.2 * ACTOR; sfx.jump(); }
 
   let zoneT = 0;
   function updateTrain(dt, t) {
@@ -663,11 +686,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       cam.pitch += (0.8 - cam.pitch) * (1 - Math.exp(-1.6 * dt));
       cam.dist += (16 - cam.dist) * (1 - Math.exp(-1.6 * dt));
     } else if (r.phase === 'alight') cam.pitch += (0.55 - cam.pitch) * (1 - Math.exp(-3 * dt));
-    if (r.done) { trainRide = null; ui.set({ ride: null }); cam.dist = 14; }
+    if (r.done) { trainRide = null; ui.set({ ride: null }); cam.dist = CAM_DIST; }
     motion = { moving: !!r.walking, run: false, air: false };
     avatar.animate(dt, t, { moving: r.walking, yaw });
     world.update(dt, t, player.position, camera);
-    cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + 1, player.position.z), 1 - Math.exp(-dt * 6));
+    cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
     placeCamera();
     ui.set({ prompt: null });
     updateZone(dt);
@@ -707,7 +730,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     const moving = mv.lengthSq() > 0;
     if (moving) {
-      mv.normalize().multiplyScalar(5 * dt);
+      mv.normalize().multiplyScalar(5 * ACTOR * dt);
       const p = player.position, ox = p.x, oz = p.z;
       if (world.canWalk(p.x + mv.x, p.z)) p.x += mv.x;
       if (world.canWalk(p.x, p.z + mv.z)) p.z += mv.z;
@@ -720,7 +743,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!taxi.riding && !car.driving) {
       const gy = world.groundY(player.position.x, player.position.z);
       if (airborne) {
-        vy -= 26 * dt; player.position.y += vy * dt;
+        vy -= 26 * ACTOR * dt; player.position.y += vy * dt;
         if (player.position.y <= gy) { player.position.y = gy; vy = 0; airborne = false; sfx.step(); }
       } else player.position.y = gy;
       player.visible = true;
@@ -729,7 +752,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     avatar.animate(dt, t, { moving, run: false, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil });
     world.update(dt, t, player.position, camera);
 
-    cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + 1, player.position.z), 1 - Math.exp(-dt * 6));
+    cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
     placeCamera();
 
     nearest = null;
@@ -779,7 +802,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     sfx.open(); keys.clear();
     ui.set({ touring: true, prompt: null });
     const home = world.interactables.find((i) => i.kind === 'tour');
-    tour = new Tour(camera, home, { pos: camera.position.clone(), look: new THREE.Vector3(cam.target.x, cam.target.y + 0.4, cam.target.z) });
+    tour = new Tour(camera, home, { pos: camera.position.clone(), look: new THREE.Vector3(cam.target.x, cam.target.y + 0.4 * ACTOR, cam.target.z) });
     U.uCurve.value = WORLD_CURVE * 0.35;
   }
   async function endTour() {
@@ -1222,7 +1245,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     coinsChanged(balance) { if (typeof balance === 'number') save.setCoins(balance); },
     marketWallet(balance, owner) { if (save.member && save.authenticated && save.playerId === owner) save.setCoins(balance); },
-    refreshMarketAppearance: (targets) => marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null, targets),
+    async refreshMarketAppearance(targets) {
+      if (prefs.get(CAR_DESIGN) || S.look.print) await equipMyCar();
+      return marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null, targets);
+    },
     // 퀘스트를 주는 주민 (섬에 세워 둔 자리): { x, z, giver, place }
     questGiver(code) { const it = world.interactables.find((i) => i.kind === 'quest' && i.questCode === code); return it ? { x: it.x, z: it.z, giver: it.giver, place: it.place } : null; },
     // 큰 지도를 열고 그 자리를 가운데에 핀으로 보여 줌
@@ -1236,15 +1262,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     games: () => Object.entries(GAMES).map(([id, G]) => ({ id, title: G.meta.title })),
     // 가게
     closeShop, leaveShop, startPlacing,
-    openMarket(kind = 'cardealer') { if (['cardealer', 'boutique', 'furniture'].includes(kind)) { keys.clear(); ui.set({ shop: { kind, market: true } }); } },
+    canTrade(kind) { return save.member && save.authenticated && canTradeHere(mode, interior?.kind, kind); },
+    openMarket(shop = interior?.kind) {
+      const kind = Object.keys(MARKET_SHOPS).find((key) => MARKET_SHOPS[key].shop === shop);
+      if (!api.canTrade(kind)) { toast('해당 상점의 직원에게 말을 걸어 거래해 주세요.'); return false; }
+      keys.clear(); ui.set({ shop: { kind: shop, market: true } }); return true;
+    },
     previewLook(patch) { interior?.setLook({ ...S.look, ...patch }); marketAppearance.render(); },
     async buy(itemId) { const r = await save.buy(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 샀어요!`)) : (sfx.miss(), toast(r.message)); return r; },
     // 창작물 판매 (MVP 4): 올리기는 공짜 → 검수 통과 후 판매 · 작품 기록과 벨 이동은 서버 거래소 (market.js · 회원만)
     me: () => ({ key: S.playerId ? `p${S.playerId}` : `n:${S.name}`, name: S.name }),
     async marketRegister(d) {
+      if (!api.canTrade(d.kind)) { toast('해당 상점 안에서 작품을 등록해 주세요.'); return { ok: false }; }
       if (!save.member || !save.authenticated) { sfx.miss(); toast(MARKET_LOGIN); return { ok: false }; }
       try {
-        const listing = await market.register(api.me(), d);
+        const listing = await market.register(api.me(), d, () => api.canTrade(d.kind));
         sfx.open(); toast(`'${listing.name}'을(를) 올렸어요! 검수를 통과하면 상점에 나와요`);
         return { ok: true, listing };
       } catch (e) { sfx.miss(); toast(e.message); return { ok: false }; }
@@ -1252,11 +1284,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 내가 갖기 (판매 없이 소장 · 검수 없음). 차·윗옷은 바로 타기·입기
     async marketKeep(d) {
       if (!save.member || !save.authenticated) { sfx.miss(); toast(MARKET_LOGIN); return { ok: false }; }
+      const owner = save.playerId, epoch = sessionVersion(), who = api.me();
+      const assertOwner = () => { if (epoch !== sessionVersion() || !save.authenticated || owner !== save.playerId) throw new Error('로그인 상태가 바뀌었어요.'); };
       try {
         // 자동차는 AI 3D 생성 결과를 저장해 내 차(자산)로 → 작품과 짝지어 둠
         const saved = d.jobId ? await saveJob(d.jobId) : null;
-        if (saved) api.coinsChanged(saved.coinBalance);
-        const work = await market.keep(api.me(), d);
+        assertOwner();
+        if (saved) { const wallet = await new MarketSession(owner).wallet(); assertOwner(); api.marketWallet(wallet.coinBalance, owner); }
+        const work = await market.keep(who, d);
+        assertOwner();
         if (saved && work.versionId) market.linkCar(work.versionId, saved.assetId);
         if (work.id && market.usable(work)) await api.marketUse(work.id, true);
         else { sfx.gold(); toast(`'${work.name}'을(를) 내 작품으로 간직했어요!`); }
@@ -1265,8 +1301,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     // 갖고 있던 내 작품을 판매로 올리기 (가격을 정하면 검수 → 판매)
     async marketSell(id, price) {
+      const kind = market.get(id)?.kind;
+      if (!api.canTrade(kind)) { toast('해당 상점 안에서 작품을 판매해 주세요.'); return { ok: false }; }
       try {
-        const l = await market.sell(api.me(), id, price);
+        const l = await market.sell(api.me(), id, price, () => api.canTrade(kind));
         sfx.open(); toast(l?.listingId ? `'${l.name}'을(를) 상점에 올렸어요!` : `'${l?.name}'을(를) 올렸어요! 검수를 통과하면 상점에 나와요`);
         return { ok: true };
       } catch (e) { sfx.miss(); toast(e.message); return { ok: false }; }
@@ -1274,12 +1312,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 내 작품·산 작품 쓰기: 윗옷은 입고, 차는 내 차로 (V 로 불러 탐)
     //  id: 작품 id 또는 디자인 버전 id (서버 거래소 화면) · 목록에 아직 없으면 한 번 새로 받아 옴
     async marketUse(id, fresh = false) {
-      if (!market.get(id) && !market.byVersion(id)) await market.refresh();
+      const owner = save.playerId, epoch = sessionVersion();
+      if (!save.member || !save.authenticated || await market.refresh() !== true || owner !== save.playerId || epoch !== sessionVersion()) return { ok: false };
       const l = market.get(id) || market.byVersion(id);
       if (!market.usable(l)) return { ok: false };
       const got = fresh ? `'${l.name}'을(를) 갖고 ` : '';
       if (l.kind === 'top') {
-        save.wearPrint(l.versionId, await edgeColor(l.art));
+        const shirt = await edgeColor(l.art);
+        if (owner !== save.playerId || epoch !== sessionVersion()) return { ok: false };
+        save.wearPrint(l.versionId, shirt);
         interior?.setLook(S.look); net.lookChanged(S.look);
         sfx.gold(); toast(`${got}바로 입었어요!`);
         return { ok: true };
@@ -1294,6 +1335,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const before = prefs.get(CAR_DESIGN);
       prefs.set(CAR_DESIGN, l.versionId);
       const r = await equipMyCar();
+      if (owner !== save.playerId || epoch !== sessionVersion()) return { ok: false };
       if (r.drawn !== l.versionId) { prefs.set(CAR_DESIGN, before); sfx.miss(); toast('차를 불러오지 못했어요. 잠시 뒤에 다시 해 주세요'); return { ok: false }; }
       sfx.gold(); toast(`${got}내 차로 삼았어요! 밖에서 V 로 불러 E 로 타 보세요`);
       return { ok: true };
@@ -1306,11 +1348,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return asset ? !prefs.get(CAR_DESIGN) && myAssetId === asset : prefs.get(CAR_DESIGN) === l.versionId;
     },
     async marketBuy(id) {
+      if (!api.canTrade(market.get(id)?.kind)) { toast('해당 상점 안에서 구매해 주세요.'); return { ok: false }; }
       if (!save.member || !save.authenticated) { sfx.miss(); toast(MARKET_LOGIN); return { ok: false }; }
       const me = api.me(), l = market.get(id), why = market.canBuy(me, l, S.coins);
       if (why) { sfx.miss(); toast(why); return { ok: false }; }
       try {
-        const r = await market.buy(me, id);
+        const r = await market.buy(me, id, () => api.canTrade(l.kind));
         api.marketWallet(r.coinBalance, me.key.slice(1));
         sfx.coin(); toast(`${l.creatorName}님의 '${l.name}'을(를) 샀어요! (${l.creatorName}님 몫 ${r.creatorEarnings}벨)`);
         return { ok: true };
@@ -1321,9 +1364,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
     },
     async marketStop(id) {
+      if (!api.canTrade(market.get(id)?.kind)) { toast('해당 상점 안에서 판매를 관리해 주세요.'); return; }
       const pending = market.review(market.get(id)) === 'pending';
       try {
-        await market.stop(api.me(), id); sfx.click();
+        await market.stop(api.me(), id, () => api.canTrade(market.get(id)?.kind)); sfx.click();
         toast(pending ? '올리기를 취소했어요' : '판매를 그만뒀어요. 이미 산 주민은 그대로 가져요');
       } catch (e) { sfx.miss(); toast(e.message); }
     },

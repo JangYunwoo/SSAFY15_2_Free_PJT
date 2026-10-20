@@ -172,9 +172,9 @@ export async function drawnCarBody(url, look = DEFAULT_LOOK) {
 }
 
 // 그린 차를 car 에 끼움. 기본 성능 그대로, 그림에 바퀴가 있으니 기본 바퀴는 숨김
-export async function equipDrawnCar(car, url) {
+export async function equipDrawnCar(car, url, mayApply = () => true) {
   const body = await drawnCarBody(url);
-  car.setTemplate(DEFAULT_TEMPLATE);
+  if (!mayApply()) throw new Error("로그인 상태가 바뀌었어요.");
   car.setBody(body);
   for (const w of car.wheels) w.visible = false;
 }

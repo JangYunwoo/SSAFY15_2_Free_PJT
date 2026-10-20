@@ -4,6 +4,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { ACTOR } from './seoulMap.js';
 
 // 셰이더 공통 값
 //  uCurve: 지평선이 둥글게 휘는 정도 (월드에서만 켜고 미니게임에선 0)
@@ -88,10 +89,10 @@ function patch(sh) {
       if (stOn > 0.5 && vStW.y > 0.35) {
         vec3 dd = stP - stC; float L = length(dd); vec3 n = dd / L;
         vec3 w = vStW - stC; float t = dot(w, n);
-        if (t > 0.0 && t < L - 1.1) {
+        if (t > 0.0 && t < L - ${(1.1 * ACTOR).toFixed(3)}) {
           float rr = length(w - n * t);
           vec2 g = floor(gl_FragCoord.xy * 0.5);
-          if (rr < 1.4 || (rr < 2.3 && mod(g.x + g.y, 2.0) < 1.0)) discard;
+          if (rr < ${(1.4 * ACTOR).toFixed(3)} || (rr < ${(2.3 * ACTOR).toFixed(3)} && mod(g.x + g.y, 2.0) < 1.0)) discard;
         }
       }`);
 }
