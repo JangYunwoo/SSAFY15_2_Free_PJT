@@ -31,6 +31,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const ride = useUi((s) => s.ride);
   const navigation = useUi((s) => s.navigation);
   const quest = useUi((s) => s.quest);
+  const storyQuest = useUi((s) => s.storyQuest);
   const driving = useUi((s) => s.driving);
   const speed = useUi((s) => s.speed);
 
@@ -54,6 +55,13 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             <span aria-hidden="true">🍎</span>
             <span className="quest-text"><b>{quest.current}/{quest.target}</b> {quest.status === 'READY_TO_CLAIM' ? '보리에게 가져가기' : quest.title}</span>
             <i className="quest-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (quest.current / quest.target) * 100)}%` }} /></i>
+          </button>
+        )}
+        {storyQuest && !inside && (
+          <button type="button" className={`pill btn-pill quest-pill${storyQuest.status === 'READY_TO_CLAIM' ? ' ready' : ''}`} id="storyP" title="퀘스트 수첩 열기 (Q)" onClick={() => engine?.openQuestLog('active')}>
+            <span aria-hidden="true">🧭</span>
+            <span className="quest-text"><b>{storyQuest.current}/{storyQuest.target}</b> {storyQuest.next ? `${storyQuest.title} · ${storyQuest.next}` : storyQuest.title}</span>
+            <i className="quest-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (storyQuest.current / storyQuest.target) * 100)}%` }} /></i>
           </button>
         )}
         <ResidentsPanel />
