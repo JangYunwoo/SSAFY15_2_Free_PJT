@@ -315,7 +315,11 @@ class WorkerLoop:
         heartbeat.beat("STYLING")
 
         started = self._clock()
-        mesh, dimensions = normalize_vehicle(generated.mesh, self._config.target_car_length_m)
+        mesh, dimensions = normalize_vehicle(
+            generated.mesh,
+            self._config.target_car_length_m,
+            max_width_ratio=self._config.max_width_ratio,
+        )
         timings["normalizeSeconds"] = round(self._clock() - started, 3)
         heartbeat.beat("OPTIMIZING")
         heartbeat.check()

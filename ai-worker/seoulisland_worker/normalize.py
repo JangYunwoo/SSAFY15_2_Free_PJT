@@ -22,10 +22,11 @@ depends on that frame in two independent places:
     of a sphere (see that project's `test_photo_colors.py`).
   * ``3-design/src/generate/local.ts:26`` — "The mesh arrives facing +Z".
 
-So the mesh is already in the right *orientation*; what it lacks is a floor,
-an origin, and a unit. That is exactly what this module supplies — no rotation
-is applied, because applying one would silently contradict the colour
-projection that already ran on these same vertices.
+So the mesh is already Y-up; what it lacks is a floor, an origin, and a unit.
+The one rotation applied is a quarter turn about Y when the mesh is wider than
+it is long (a side-profile drawing). It runs after colour projection, but the
+colours live on the vertices and a rigid rotation keeps vertex order, so they
+travel with the geometry.
 """
 
 from __future__ import annotations
@@ -80,7 +81,7 @@ def measure(mesh: trimesh.Trimesh) -> tuple[float, float, float]:
 
 
 def normalize_vehicle(
-    mesh: trimesh.Trimesh, target_length_m: float
+    mesh: trimesh.Trimesh, target_length_m: float, *, max_width_ratio: float | None = None
 ) -> tuple[trimesh.Trimesh, Dimensions]:
     """Return a copy of `mesh` in platform conventions, plus its measurements.
 
@@ -100,13 +101,22 @@ def normalize_vehicle(
     if not np.isfinite(vertices).all():
         raise MeshError("mesh contains non-finite vertices (NaN or infinity)")
 
+    working = mesh.copy()
+
+    # 0. A car is longer than it is wide. Players draw the side profile, which
+    #    goes in as the FRONT view, so Hunyuan lays the car's length along X.
+    #    Turn it a quarter about Y so length lies on Z. A rigid rotation keeps
+    #    vertex order, so colours already projected onto the vertices stay put.
+    span = vertices.max(axis=0) - vertices.min(axis=0)
+    if span[0] <= 0 or span[2] <= 0:
+        raise MeshError("mesh has zero extent along X or Z; cannot scale to a length")
+    if span[0] > span[2]:
+        working.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
+        vertices = _vertices(working)
+
     low = vertices.min(axis=0)
     high = vertices.max(axis=0)
     span = high - low
-    if span[2] <= 0:
-        raise MeshError("mesh has zero extent along Z; cannot scale to a length")
-
-    working = mesh.copy()
 
     # 1. Centre on X and Z but *not* on Y. The vehicle template positions
     #    wheels, seats and camera rigs relative to the model origin, so the
@@ -122,6 +132,16 @@ def normalize_vehicle(
     #    and the template actually specify ("a 4.3 m car").
     scale_factor = float(target_length_m / span[2])
     working.apply_scale(scale_factor)
+
+    # 2b. The one exception to "uniform": a single drawing says nothing about
+    #     width, so the model guesses, and it often guesses a car too fat for
+    #     the template. Narrow X alone down to the cap rather than fail a car
+    #     whose silhouette is fine.
+    if max_width_ratio is not None:
+        max_width = max_width_ratio * target_length_m
+        width = float(span[0]) * scale_factor
+        if width > max_width:
+            working.apply_transform(np.diag([max_width / width, 1.0, 1.0, 1.0]))
 
     # 3. Drop the mesh onto the ground *after* scaling — scaling about the
     #    origin moves Y, so flooring first would be undone here. The lowest

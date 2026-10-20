@@ -63,14 +63,18 @@ with the subject facing +Z — the reference project depends on exactly that in
 `3-design/tools/hunyuan-local/photo_colors.py:17-23` (the `BASES` table
 projects the front photo along camera direction `(0,0,1)` and uses `-Y` as the
 image's downward axis) and states it outright in
-`3-design/src/generate/local.ts:26` ("The mesh arrives facing +Z"). Rotating
-here would silently contradict the colour projection that already ran on those
-same vertices, so `normalize_vehicle` only translates and scales:
+`3-design/src/generate/local.ts:26` ("The mesh arrives facing +Z"). Colours
+live on the vertices, so a rigid rotation after projection carries them along;
+`normalize_vehicle` therefore:
 
+0. turns the mesh a quarter about Y when it is wider (X) than long (Z) — the
+   length must lie on Z;
 1. translate X and Z so the bounding box is centred on the origin (the vehicle
    template positions wheels and seats relative to it);
 2. **uniform** scale by `target_length_m / z_extent` — one factor for all three
-   axes, because a per-axis fit would stretch the car;
+   axes, because a per-axis fit would stretch the car. The single exception:
+   if the width would exceed `MAX_WIDTH_RATIO` x length, X alone is narrowed
+   to that cap (a drawing says nothing about width, so the model guesses);
 3. translate Y so the lowest vertex lands exactly on `y = 0` — after the scale,
    since scaling about the origin moves Y.
 
@@ -147,6 +151,8 @@ contains the secret, the lease token, or a URL with a query string.
 | `CHUNKS` | `8000` | `num_chunks` |
 | `SEED` | `1234` | fixed seed; same photos → same mesh |
 | `INCLUDE_COLOR` | `true` | transfer photo colour onto vertex colours |
+| `MAX_FACES` | `40000` | decimate the raw mesh (~500k triangles) to this many faces; backend budget is 80k |
+| `MAX_WIDTH_RATIO` | `0.6` | width cap as a fraction of length; backend allows 2.8 m at 4.3 m |
 | `TARGET_CAR_LENGTH_M` | `4.3` | Z extent after normalisation |
 | `MAX_SYSTEM_RETRIES` | `2` | backend's budget, mirrored for the downgrade rule above |
 | `MAX_INPUT_BYTES` | `26214400` | refuse oversized inputs before buffering |

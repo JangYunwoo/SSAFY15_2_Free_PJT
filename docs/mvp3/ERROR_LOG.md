@@ -615,3 +615,59 @@
   파이프라인 표시는 무시해도 된다.
 - 상태: OPEN (환경 문제, 코드로 해결할 수 없음)
 - 관련 커밋 또는 PR: `.gitlab-ci.yml`
+
+---
+
+## ERR-20261020-001: 그림을 올리자마자 "서버에서 문제가 생겼습니다"
+
+- 단계: 로컬 실행 (내 차 만들기)
+- 발생 시각: 2026-10-20 09:30
+- 심각도: P1 (그리기 기능 전체가 동작하지 않음)
+- 발생 명령 또는 요청: `POST /api/v1/uploads/presign`
+- 기대 결과: 201 + presigned URL.
+- 실제 결과:
+  ```
+  500 INTERNAL_ERROR
+  IllegalStateException: Only SigV4 signers are supported at this time,
+  but the configured signer did not seem to generate a SigV4 signature.
+  ```
+- 원인: 로컬 `.env` 에 `STORAGE_ACCESS_KEY`·`STORAGE_SECRET_KEY` 가 없었다.
+  `StorageConfig` 는 키가 비면 `AnonymousCredentialsProvider` 를 쓰는데, 익명 자격으로는
+  SDK presigner 가 서명을 만들지 못하고 예외를 던진다. 처리되지 않아 500 이 됐다.
+- 수정 내용: **코드는 고치지 않았다.** `.env` 에 키를 넣었다 (s3mock 은 서명을 검사하지
+  않으므로 비어 있지 않은 아무 값이면 된다). `.env.example` 에는 이미 필수로 적혀 있다.
+- 검증 방법: presign 201 → PUT 200 → finalize `CLEAN` → 작업 접수 202.
+- 상태: RESOLVED (환경 설정)
+- 관련 커밋 또는 PR: -
+
+---
+
+## ERR-20261020-002: 진짜 모델(Hunyuan3D)로 만든 차가 전부 GLB 검증에서 떨어짐
+
+- 단계: 로컬 실행 (내 차 만들기, `GENERATION_PROVIDER=hunyuan`)
+- 발생 시각: 2026-10-20 10:40
+- 심각도: P1 (fake 가 아닌 실제 생성 결과가 하나도 저장 가능 상태가 되지 못함)
+- 발생 명령 또는 요청: 자동차 옆모습 그림 1장으로 생성 작업
+- 기대 결과: `SUCCEEDED`.
+- 실제 결과:
+  ```
+  GLB_VALIDATION_FAILED
+  폴리곤이 너무 많습니다: 490852 > 80000 / 너비가 너무 큽니다: 4.312m > 2.800m
+  ```
+- 원인:
+  1. Worker 가 marching cubes 원본 메시(약 50만 삼각형)를 줄이지 않고 그대로 올렸다.
+  2. 그리기 화면은 **옆모습**을 그리라고 안내하는데(`DrawCanvas.jsx`), Worker 는 그 그림을
+     Hunyuan 에 **정면(front)** 으로 넘겼다. 모델은 그림의 가로를 차 폭으로 보고 길이를
+     지어내서, 위에서 보면 정사각형인 차를 만들었다.
+- 수정 내용:
+  - `providers/hunyuan.py`: 생성 직후 hy3dgen 의 `FloaterRemover`·`DegenerateFaceRemover`·
+    `FaceReducer` 로 `MAX_FACES`(기본 40000)까지 줄인다. 색 입히기 **전**에 해서 색 배열이
+    최종 정점과 맞는다.
+  - `providers/hunyuan.py`: 입력이 한 장뿐이면(= 그리기) Hunyuan 에 `left`(옆) 로 넘긴다.
+  - `normalize.py`: 폭(X)이 길이(Z)보다 길면 Y 축으로 90° 돌린다. 폭이
+    `MAX_WIDTH_RATIO`(기본 0.6) x 길이를 넘으면 X 만 그 값으로 줄인다 — 그림 한 장에는 폭
+    정보가 없어 모델이 짐작한 값이라 균일 축척 원칙의 예외로 둔다.
+- 검증 방법: Worker 단위 테스트 41/41. 실제 RTX 4050(6GB, `LOW_VRAM=true`)에서 빨간 차
+  옆모습 그림 → 40000 삼각형, 4.30 x 2.58 x 2.76 m, 정점 색 빨강, `SUCCEEDED`.
+- 상태: RESOLVED
+- 관련 커밋 또는 PR: `fix/hunyuan-drawing-generation`
