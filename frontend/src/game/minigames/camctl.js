@@ -1,6 +1,7 @@
 import { HandInput } from '../hands.js';
 import { sfx } from '../sfx.js';
 import { miniHud } from '../ui.js';
+import { prefs } from '../prefs.js';
 
 const $ = (id) => document.getElementById(id);
 const hands = new HandInput(); // 카메라는 하나만 (게임끼리 같이 씀)
@@ -14,8 +15,8 @@ const hands = new HandInput(); // 카메라는 하나만 (게임끼리 같이 �
 export class CamControl {
   constructor(game, { hint = '', onEvent = null } = {}) {
     this.game = game; this.hint = hint; this.onEvent = onEvent;
-    this.key = `dotseoul.cam.${game.meta.id}`;
-    try { this.on = localStorage.getItem(this.key) === '1'; } catch { this.on = false; }
+    this.key = `cam.${game.meta.id}`;
+    this.on = prefs.get(this.key) === true;
     this.pending = false; this.err = null;
   }
   get hands() { return hands; }
@@ -50,7 +51,7 @@ export class CamControl {
       if (this.left) this.save(false); else this.set(false);
     });
   }
-  save(on) { this.on = on; try { localStorage.setItem(this.key, on ? '1' : '0'); } catch { /* 저장 못 해도 이번 판은 그대로 */ } }
+  save(on) { this.on = on; prefs.set(this.key, on); }
   // 켜고 끄면 처음부터 다시
   set(on) { this.save(on); this.game.restart(); }
   stop() { this.left = true; hands.stop(); }

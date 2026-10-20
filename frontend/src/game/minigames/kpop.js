@@ -8,6 +8,7 @@ import { miniHud, countdown } from '../ui.js';
 import { MiniGame } from './base.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
 import { PoseInput } from '../pose.js';
+import { prefs } from '../prefs.js';
 
 const $ = (id) => document.getElementById(id);
 // ============================================================
@@ -26,9 +27,9 @@ const POSES = [
 const BPM = 100, BEAT = 60 / BPM;
 const HOLD = 0.4;                   // 몸으로: 이만큼 포즈를 유지하면 성공
 const LIMIT0 = 3.4, LIMIT_MIN = 1.8; // 한 포즈 제한 시간 (점점 짧아짐)
-const CAM_PREF = 'dotseoul.kpopCam';
-const loadPref = () => { try { return localStorage.getItem(CAM_PREF) === '1'; } catch { return false; } };
-const savePref = (on) => { try { localStorage.setItem(CAM_PREF, on ? '1' : '0'); } catch { /* 저장 못 해도 이번 판은 그대로 */ } };
+const CAM_PREF = 'cam.kpopCam';
+const loadPref = () => prefs.get(CAM_PREF) === true;
+const savePref = (on) => prefs.set(CAM_PREF, on);
 const cam = new PoseInput();
 const BASS = [110, 110, 131, 147, 110, 165, 147, 131];
 

@@ -1,15 +1,17 @@
 import { newKey } from '../api/v1.js';
 
-// 결과를 받지 못한 요청은 같은 키로 다시 보낸다. 회원마다 별도 보관한다.
+// 결과를 받지 못한 요청은 같은 키로 다시 보낸다. 회원마다 따로 보관한다.
+// 브라우저 저장소에는 두지 않음: 새로고침하면 서버의 퀘스트 상태를 다시 읽어서 이어 감
+const keys = new Map();
+
 export class PendingActions {
-  constructor(owner) { this.prefix = `seoul-island-pending-v1:${owner}:`; this.memory = new Map(); }
-  key(action) {
-    if (this.memory.has(action)) return this.memory.get(action);
-    let key;
-    try { key = localStorage.getItem(this.prefix + action); } catch { /* memory fallback */ }
-    key ||= newKey(); this.memory.set(action, key);
-    try { localStorage.setItem(this.prefix + action, key); } catch { /* memory fallback */ }
-    return key;
+  constructor(owner) {
+    if (!keys.has(owner)) keys.set(owner, new Map());
+    this.memory = keys.get(owner);
   }
-  done(action) { this.memory.delete(action); try { localStorage.removeItem(this.prefix + action); } catch { /* memory fallback */ } }
+  key(action) {
+    if (!this.memory.has(action)) this.memory.set(action, newKey());
+    return this.memory.get(action);
+  }
+  done(action) { this.memory.delete(action); }
 }
