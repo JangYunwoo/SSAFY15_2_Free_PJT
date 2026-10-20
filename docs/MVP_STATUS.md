@@ -62,7 +62,7 @@ Beta v1 완료선은 다음 한 줄이다.
 | 3/12 | 일부 구현 | 생성 품질 안정화 | 입력·출력 검증, 좌표 검사, 재시도 정책, 구조화 로그는 구현(아래 3/12 절). 실제 Hunyuan 품질(색 번짐·방향·폭, 성공률 80%)은 1/12 뒤에 측정 |
 | 4/12 | 구현 완료 (fake 검증) | 베타 계측 | 가입→그림→생성→저장→주행→관찰 단계별 성공·시간·오류 확인 |
 | 5/12 | 구현 완료 (fake 검증) | 생성 경제 서버 권위화 | 생성 접수 때 서버 설정 비용 1회 차감, 성공 확정·실패/취소/timeout 자동 환불. 동시 요청·중복 콜백에도 원장 불일치 0건 |
-| 6/12 | Beta v2 | 실제 자산 거래 연결 | 생성 차량을 작품으로 승격하고 검수·판매·구매·적용 |
+| 6/12 | Beta v2 · 구현 완료 (테스트 환경) | 실제 자산 거래 연결 | 생성·검사·저장한 AI 차량을 소유권째 판매·구매. 아래 6/12 절 참고 |
 | 7/12 | 구현 완료 (자동 검증) · 수동 다중 계정 미검증 | 타 계정 차량 관찰 | 두 계정에서 같은 차량 외형·제작자 표시, 재접속 복원. 외형·위치·재접속은 구현(아래 7/12 절). 차 위 제작자 표시는 아직 없음 |
 | 8/12 | Beta v1 | 운영 기반 | CI Runner, 백업·복원, rollback, 오류 대시보드 |
 | 9/12 | Beta v1 | 동시접속·성능 | 5→20명 시험, WebSocket 복구, API 지연·FPS 기록, P0 0건 |
@@ -193,6 +193,86 @@ API 호환성: 사용자 API 응답 형태는 바뀌지 않았다. worker `fail`
 4. 손상 PNG, 40px 그림, GIF, 확장자만 바꾼 JPEG 를 차고에서 올려 업로드 단계 또는 `INPUT_*` 실패 메시지가 보이는지 확인한다.
 5. 생성 중 MinIO 를 잠시 멈춰 `STORAGE_UNAVAILABLE` → `QUEUED`(next_attempt_at 약 10초 뒤) → 재시도 성공 흐름을 확인한다.
 6. 검사 실패 후 "다시 시도"로 성공시켜 저장한 차가 새 GLB 로 주행되는지 확인한다.
+
+## 6/12 생성 AI 차량 거래 (Beta v2)
+
+**Beta v2 범위다.** Beta v1 완료선(생성 → 저장 → 주행 → 다른 계정 관찰)에는 포함하지 않는다.
+상태: **구현 완료 (2026-10-20, fake provider·테스트 환경 기준)**. 실제 Hunyuan 차량·실제 브라우저 두 계정 거래는 아직 확인하지 않았다.
+
+### 결정
+
+기존 창작 거래소는 디자인 버전의 **사용권**을 여러 번 판다. 생성 차량은 차 한 대(`owned_assets`)의 **소유권**을 한 번 판다.
+요구(판매 완료·재구매 차단·소유권 이전)가 달라 별도 표 `vehicle_listings`·`vehicle_trades`(V20)를 두고, 나머지 계약은 기존 거래소를 그대로 재사용했다:
+세션·CSRF(`/api/v1/market/**`)·`X-Player-ID`·`Idempotency-Key`(`BusinessOperations`)·ETag/`If-Match`·수수료(`MARKET_FEE_BPS`, 기본 5%)·코인 원장, 프론트 `MarketSession`.
+
+### API (`/api/v1`)
+
+| 메서드·경로 | 내용 |
+|---|---|
+| GET `/me/market/vehicles` | 내 차 목록 + `sellable`·`blockReason`·판매 중 글 |
+| POST `/market/vehicle-listings` | `{vehicleAssetId,price}`만 받음(그 밖의 필드 400) → 201 `ACTIVE` |
+| GET `/market/vehicle-listings` | 판매 중이고 지금 살 수 있는 차 (커서 페이지) |
+| GET `/market/vehicle-listings/{id}` | 상세 + `ETag`. 끝난 글은 판매자·구매자만 |
+| PATCH / DELETE `/market/vehicle-listings/{id}` | 가격 변경 / 판매 취소. 판매자만, `If-Match` 필수 |
+| POST `/market/vehicle-listings/{id}/purchase` | 본문 없음 + `If-Match` → 결제·정산·소유권 이전 |
+| GET `/admin/market/vehicle-metrics` | 관리자: 거래 수·금액·정합성 불일치 수 |
+
+판매 상태: `ACTIVE`(판매 중) → `SOLD`(판매 완료) / `CANCELLED`(취소). 산 사람은 같은 차를 새 글로 다시 팔 수 있다.
+
+### 판매 자격 (서버가 DB에서 직접 확인)
+
+차량 유형 · 현재 소유자 = 요청자 · 생성 계보(`generated_assets`) · 작업 `SUCCEEDED` · 결과 검사 `PASSED` · GLB 영구 보관(`expires_at IS NULL`) · `ACTIVE` · `tradable`.
+V20이 기존 생성 차량을 `tradable=true`로 올리고, 이후 저장분도 `tradable=true`로 만든다. 운영자는 차별로 `tradable=false`로 신규 판매를 막을 수 있다.
+요청은 차량 ID만 받으므로 임의 GLB URL을 등록할 수 없다.
+
+### 거래 흐름 (한 DB 트랜잭션)
+
+1. 구매자·판매자 player 행을 UUID 순으로 잠근다 (기존 거래소·퀘스트와 같은 순서).
+2. 같은 키의 이전 요청이면 첫 응답을 그대로 돌려준다.
+3. 차량 행 → 판매 글 행을 잠그고 재검증: 판매 상태, `If-Match` 버전, 자기 차 여부, 판매자가 아직 주인인지, 판매 자격, 구매자 잔액, 판매자 지갑 한도.
+4. `vehicle_trades` 기록(판매 글당 1건 UNIQUE) → 구매자 차감(`BUYER_DEBIT`) → 판매자 입금(`SELLER_CREDIT`, 새 원장 다리) → 판매 글 `SOLD` → 소유자 변경 → `asset_transfers` `PURCHASE` → 이전 소유자의 활성 차량 선택 해제.
+5. 어느 단계든 실패하면 전부 롤백된다. 같은 키로 다시 시도할 수 있다.
+
+구매 뒤 새 소유자는 `/me/assets`에서 차를 보고 `PUT /me/worlds/{id}/active-vehicle`로 골라 탄다. 활성 차량 조회는 현재 소유자인지 다시 확인한다.
+
+### 실패 코드
+
+| 코드 | 상황 |
+|---|---|
+| 403 `NOT_VEHICLE_OWNER` | 남의 차 등록, 남의 판매 글 변경 |
+| 409 `VEHICLE_NOT_SELLABLE` (`details.reason`) | `NOT_GENERATED`·`GENERATION_NOT_SUCCEEDED`·`NOT_VALIDATED`·`NOT_STORED`·`NOT_ACTIVE`·`NOT_TRADABLE`·`NOT_A_VEHICLE` |
+| 409 `ALREADY_LISTED` | 이미 판매 중인 차 |
+| 409 `LISTING_SOLD` / `LISTING_NOT_ACTIVE` | 판매 완료 차 재구매 / 취소된 글 |
+| 409 `OWN_VEHICLE` | 자기 차 구매 |
+| 409 `VEHICLE_NOT_AVAILABLE` | 등록 뒤 소유·상태가 바뀐 차 |
+| 422 `INSUFFICIENT_COIN` | 잔액 부족 |
+| 412 `PRICE_CHANGED` · 428 `IF_MATCH_REQUIRED` | 확인하지 않은 가격 결제 차단 |
+| 409 `IDEMPOTENCY_KEY_REUSED` | 같은 키로 다른 요청 |
+
+운영 로그(`market.vehicle`): `vehicle_listing_created`·`vehicle_listing_repriced`·`vehicle_listing_cancelled`·`vehicle_sold`(tradeId·assetId·seller·buyer·price·fee), 거절은 WARN `vehicle_market_rejected action actor target status code`.
+
+### UI
+
+자동차 매장의 기존 거래소 화면(`ServerMarket`) 아래에 `VehicleMarket`을 붙였다. **주민 작품** 탭: AI 차 진열·상세·구매 확인. **내 작품** 탭: 내 차별 판매 가능 여부·판매 시작·가격 변경·판매 취소. API는 `frontend/src/api/vehicleMarketApi.js`가 기존 `MarketSession`으로 호출한다.
+
+### 검증 (2026-10-20, 최신 main `c3980bf` + 이 변경, 별도 worktree)
+
+| 대상 | 결과 |
+|---|---|
+| 백엔드 `test` | 228 tests, 실패 0 (`VehicleMarketApiTest` 8개 추가) |
+| 백엔드 `postgresTest` | 26 tests, 실패 0 |
+| 프론트 `npm test` | 124 tests, 124 pass (`vehicleMarket.test.js` 3개 추가) |
+| 프론트 `npm run build` | 성공 (기존 1.5 MB 초과 경고 유지) |
+
+`VehicleMarketApiTest`는 실제 업로드 → 생성 작업 → worker 완료·검사 → 저장 경로로 만든 차를 쓴다: 정상 등록·구매·소유권 이전·판매자 정산, 구매 차량 조회·선택·주행 정보, 판매자 활성 차량 해제, 판매 완료 재구매 차단·새 소유자 재판매, 가격 변경·취소, 미검증·미저장·거래 금지·정지·비생성 차 등록 차단, 타인 차 등록·변경 차단, GLB URL 끼워 넣기·CSRF 누락 차단, 잔액 부족·자기 차 구매, 8명 동시 구매 중 1명 성공, 같은 키 동시 재시도·다른 키 중복, 소유권 이력 저장 실패 시 전체 롤백 후 재시도 성공.
+
+### 남은 위험
+
+- 실제 브라우저 두 계정 거래·주행 E2E와 실제 Hunyuan 차량 거래는 확인하지 않았다.
+- 차를 팔면 판매자 화면에 이미 올라 있던 3D 차는 재접속(활성 차량 재조회) 전까지 남는다. 서버 기준으로는 즉시 내려진다.
+- 판매 중에도 판매자는 차를 계속 탈 수 있다(의도). 판매 글을 올린 동안의 사용 제한은 없다.
+- 판매 완료 기록(`vehicle_trades`)은 구매·판매 내역 API·수익 화면에 아직 합쳐지지 않았다. 관리자 `vehicle-metrics`로만 집계한다.
+- 거래 가능 차 기준은 생성 계보에 의존한다. 관리 지급·기본 차는 판매할 수 없다.
 
 ## 7/12 다른 사용자의 AI 차량 월드 표시 (2026-10-20)
 

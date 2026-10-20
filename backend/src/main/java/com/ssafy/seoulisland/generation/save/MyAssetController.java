@@ -98,7 +98,9 @@ public class MyAssetController {
             @CurrentPlayer PlayerPrincipal me,
             @PathVariable UUID worldId) {
         worlds.findById(worldId).orElseThrow(ApiV1Exception::notFound);
+        // 거래로 차가 다른 주민에게 넘어갔으면 이전 소유자의 선택은 무시한다 (6/12 차량 거래).
         return ResponseEntity.ok(selections.findByPlayerIdAndWorldId(me.playerId(), worldId)
+                .filter(selection -> selection.getVehicleAsset().isOwnedBy(me.playerId()))
                 .map(selection -> save.describeActiveVehicle(
                         selection, storage, storageProperties.previewUrlTtl()))
                 .orElseGet(() -> ActiveVehicleDetail.none(worldId)));

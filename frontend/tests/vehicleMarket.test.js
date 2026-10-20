@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MarketSession } from '../src/api/marketApi.js';
+import { invalidateSession, V1Error } from '../src/api/v1.js';
+import { vehicleMarket, vehicleMarketMessage, validPrice } from '../src/api/vehicleMarketApi.js';
+const storage = new Map();
+globalThis.localStorage = { getItem: (k) => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.delete(k) };
+const response = (data, status = 200, headers) => new Response(JSON.stringify(data), { status, headers });
+const token = () => response({ headerName: 'X-CSRF-TOKEN', token: 'test-only-csrf' });
+const reset = () => { storage.clear(); invalidateSession(); };
+
+// Value: a lost purchase response must not lead to a second debit, and the displayed price is pinned by If-Match.
+test('vehicle purchase sends ETag, CSRF and player header, and retries with the same key', async () => {
+  reset(); const sent = []; let failed = false;
+  globalThis.fetch = async (url, options) => {
+    if (url.endsWith('/auth/csrf')) return token();
+    if (options.method === 'GET') return response({ id: 'L1', price: 100, status: 'ACTIVE' }, 200, { ETag: '"3"' });
+    sent.push({ url, options });
+    if (!failed) { failed = true; throw new TypeError('response lost after commit'); }
+    return response({ tradeId: 'T1', paidCoins: 100 }, 201);
+  };
+  const api = vehicleMarket(new MarketSession('A')), detail = await api.detail('L1');
+  assert.equal(detail.etag, '"3"');
+  await assert.rejects(api.buy('L1', detail.etag), { code: 'NETWORK' });
+  assert.equal((await vehicleMarket(new MarketSession('A')).buy('L1', detail.etag)).tradeId, 'T1');
+  assert.match(sent[0].url, /\/api\/v1\/market\/vehicle-listings\/L1\/purchase$/);
+  assert.equal(sent[0].options.headers['Idempotency-Key'], sent[1].options.headers['Idempotency-Key']);
+  assert.equal(sent[0].options.headers['If-Match'], '"3"');
+  assert.equal(sent[0].options.headers['X-CSRF-TOKEN'], 'test-only-csrf');
+  assert.equal(sent[0].options.headers['X-Player-ID'], 'A');
+  assert.equal(sent[0].options.body, undefined);
+});
+
+// Value: the client can only name a vehicle and a price; no file URL or seller can be smuggled into the listing.
+test('listing sends only the vehicle id and price', async () => {
+  reset(); const bodies = [];
+  globalThis.fetch = async (url, options) => {
+    if (url.endsWith('/auth/csrf')) return token();
+    bodies.push(JSON.parse(options.body)); return response({ id: 'L2', status: 'ACTIVE' }, 201);
+  };
+  await vehicleMarket(new MarketSession('A')).list('asset-1', 250);
+  assert.deepEqual(bodies[0], { vehicleAssetId: 'asset-1', price: 250 });
+});
+
+test('server refusal codes become player-facing messages', () => {
+  assert.equal(vehicleMarketMessage(new V1Error(409, 'VEHICLE_NOT_SELLABLE', 'x', { reason: 'NOT_VALIDATED' })), '검사를 통과하지 못했어요');
+  assert.equal(vehicleMarketMessage(new V1Error(409, 'LISTING_SOLD', 'x')), '이미 다른 주민이 산 차예요.');
+  assert.equal(vehicleMarketMessage(new V1Error(409, 'UNKNOWN', '서버 문구')), '서버 문구');
+  assert.ok(validPrice('100')); assert.ok(!validPrice(0)); assert.ok(!validPrice(1.5)); assert.ok(!validPrice(1000000001));
+});
