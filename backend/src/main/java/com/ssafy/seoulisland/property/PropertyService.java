@@ -25,7 +25,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>잠금 순서는 모든 쓰기에서 같다: players 행 → (구매) parcel 행 → (배치) space 행.
  * players 행을 먼저 잡는 것은 {@link BusinessOperations} 의 약속이고, 같은 사람의 겹친 요청도 여기서 줄 선다.
  * 서로 다른 사람이 같은 필지를 사면 parcel 행 잠금에서 줄 서고, 늦은 쪽은 이미 팔린 것을 본다.
- * 마지막 안전장치는 property_instances.parcel_id 유일 조건이다.
+ * 마지막 안전장치는 "지금 누가 가진 집"(released_at IS NULL) 안에서의 parcel_id 유일 조건이다 (V24).
+ * 대출을 못 갚아 압류된 집은 {@link #release} 로 풀려 같은 필지를 다시 분양한다.
  *
  * <p>남의 공간은 존재 여부도 알려 주지 않는다 (404).
  */
@@ -57,7 +58,7 @@ public class PropertyService {
             SELECT pp.id, pp.parcel_code, pp.name, pp.district, pp.property_type, pp.base_price, pp.sale_status,
                    pp.furniture_allowance::text AS allowance, oa.owner_player_id AS owner
             FROM property_parcels pp
-            LEFT JOIN property_instances pi ON pi.parcel_id = pp.id
+            LEFT JOIN property_instances pi ON pi.parcel_id = pp.id AND pi.released_at IS NULL
             LEFT JOIN owned_assets oa ON oa.id = pi.owned_asset_id
             WHERE pp.sale_status <> 'DISABLED'
             ORDER BY pp.sort_order, pp.parcel_code
@@ -114,46 +115,71 @@ public class PropertyService {
     @Transactional
     public BusinessOperations.Result purchase(UUID account, UUID parcelId, String key) {
         UUID p = player(account, true);
-        return operations.execute(p, "PROPERTY_BUY", key, "property:" + parcelId, 201, op -> {
-            var parcel = db.sql("SELECT base_price, sale_status, property_type FROM property_parcels WHERE id=? FOR UPDATE")
-                    .param(parcelId).query((rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3)}).optional()
-                    .orElseThrow(() -> new ApiProblem(404, "PARCEL_NOT_FOUND", "없는 집입니다."));
-            long price = (long) parcel[0];
-            var owner = db.sql("""
-                SELECT oa.owner_player_id FROM property_instances pi JOIN owned_assets oa ON oa.id = pi.owned_asset_id
-                WHERE pi.parcel_id=?
-                """).param(parcelId).query(UUID.class).optional();
-            if (owner.isPresent())
-                throw owner.get().equals(p)
-                        ? new ApiProblem(409, "ALREADY_OWNED", "이미 가진 집입니다.")
-                        : new ApiProblem(409, "PARCEL_SOLD", "다른 주민이 먼저 산 집입니다.");
-            if (!"AVAILABLE".equals(parcel[1]))
-                throw new ApiProblem(409, "PARCEL_NOT_FOR_SALE", "지금은 팔지 않는 집입니다.");
-            long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
-            if (balance < price)
-                throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
+        return operations.execute(p, "PROPERTY_BUY", key, "property:" + parcelId, 201, op -> buyParcel(p, parcelId, op));
+    }
 
-            long after = db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
-                    .params(price, p).query(Long.class).single();
-            UUID asset = UUID.randomUUID(), space = UUID.randomUUID();
-            db.sql("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status,tradable) VALUES(?,'PROPERTY',?,'ACTIVE',FALSE)")
-                    .params(asset, p).update();
-            db.sql("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price) VALUES(?,?,?,?)")
-                    .params(asset, parcelId, parcel[2], price).update();
-            db.sql("INSERT INTO space_instances(id,property_asset_id) VALUES(?,?)").params(space, asset).update();
-            db.sql("INSERT INTO asset_transfers(id,asset_id,to_player_id,transfer_type,business_operation_id) VALUES(?,?,?,'CREATE',?)")
-                    .params(UUID.randomUUID(), asset, p, op).update();
-            db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'PROPERTY_BUY',?,?)")
-                    .params(UUID.randomUUID(), p, -price, after, asset, op).update();
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("operationId", op);
-            body.put("propertyId", asset);
-            body.put("parcelId", parcelId);
-            body.put("spaceId", space);
-            body.put("price", price);
-            body.put("coinBalance", after);
-            return body;
-        });
+    /**
+     * 분양 한 건 (결제·자산·소유권·공간). 호출자는 같은 트랜잭션에서 p 의 players 행을 잠그고
+     * {@link BusinessOperations} 작업(op) 안에서 부른다. 주택담보대출은 대출금을 먼저 넣고 이걸 부른다.
+     */
+    public Map<String, Object> buyParcel(UUID p, UUID parcelId, UUID op) {
+        var parcel = db.sql("SELECT base_price, sale_status, property_type FROM property_parcels WHERE id=? FOR UPDATE")
+                .param(parcelId).query((rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3)}).optional()
+                .orElseThrow(() -> new ApiProblem(404, "PARCEL_NOT_FOUND", "없는 집입니다."));
+        long price = (long) parcel[0];
+        var owner = db.sql("""
+            SELECT oa.owner_player_id FROM property_instances pi JOIN owned_assets oa ON oa.id = pi.owned_asset_id
+            WHERE pi.parcel_id=? AND pi.released_at IS NULL
+            """).param(parcelId).query(UUID.class).optional();
+        if (owner.isPresent())
+            throw owner.get().equals(p)
+                    ? new ApiProblem(409, "ALREADY_OWNED", "이미 가진 집입니다.")
+                    : new ApiProblem(409, "PARCEL_SOLD", "다른 주민이 먼저 산 집입니다.");
+        if (!"AVAILABLE".equals(parcel[1]))
+            throw new ApiProblem(409, "PARCEL_NOT_FOR_SALE", "지금은 팔지 않는 집입니다.");
+        long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
+        if (balance < price)
+            throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
+
+        long after = db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
+                .params(price, p).query(Long.class).single();
+        UUID asset = UUID.randomUUID(), space = UUID.randomUUID();
+        db.sql("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status,tradable) VALUES(?,'PROPERTY',?,'ACTIVE',FALSE)")
+                .params(asset, p).update();
+        db.sql("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price) VALUES(?,?,?,?)")
+                .params(asset, parcelId, parcel[2], price).update();
+        db.sql("INSERT INTO space_instances(id,property_asset_id) VALUES(?,?)").params(space, asset).update();
+        db.sql("INSERT INTO asset_transfers(id,asset_id,to_player_id,transfer_type,business_operation_id) VALUES(?,?,?,'CREATE',?)")
+                .params(UUID.randomUUID(), asset, p, op).update();
+        db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'PROPERTY_BUY',?,?)")
+                .params(UUID.randomUUID(), p, -price, after, asset, op).update();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("operationId", op);
+        body.put("propertyId", asset);
+        body.put("parcelId", parcelId);
+        body.put("spaceId", space);
+        body.put("price", price);
+        body.put("coinBalance", after);
+        return body;
+    }
+
+    /**
+     * 집 압류. 소유 자산을 BURNED 로 닫고, 필지를 다시 분양할 수 있게 풀고, 가구 배치와
+     * 그 집에 들어가 있던 기록을 지운다. 호출자(대출 압류)가 담보 대출 행을 잠근 트랜잭션 안에서 부른다.
+     *
+     * @return 풀린 필지 이름 (이미 풀린 집이면 null)
+     */
+    public String release(UUID propertyAsset) {
+        var name = db.sql("""
+            SELECT pp.name FROM property_instances pi JOIN property_parcels pp ON pp.id = pi.parcel_id
+            WHERE pi.owned_asset_id=? AND pi.released_at IS NULL FOR UPDATE OF pi
+            """).param(propertyAsset).query(String.class).optional();
+        if (name.isEmpty()) return null;
+        db.sql("UPDATE property_instances SET released_at=now() WHERE owned_asset_id=?").param(propertyAsset).update();
+        db.sql("UPDATE owned_assets SET lifecycle_status='BURNED',row_version=row_version+1,updated_at=now() WHERE id=?").param(propertyAsset).update();
+        db.sql("DELETE FROM player_space_presence WHERE space_id IN (SELECT id FROM space_instances WHERE property_asset_id=?)").param(propertyAsset).update();
+        db.sql("DELETE FROM placed_assets WHERE space_id IN (SELECT id FROM space_instances WHERE property_asset_id=?)").param(propertyAsset).update();
+        return name.get();
     }
 
     // --- 공간 입장·퇴장 ------------------------------------------------------

@@ -1,6 +1,6 @@
 package com.ssafy.seoulisland.economy;
 
-/** 코인 원장 사유. V22 {@code ck_coin_transaction_reason} 의 16개 값과 정확히 같아야 한다. */
+/** 코인 원장 사유. V24 {@code ck_coin_transaction_reason} 의 18개 값과 정확히 같아야 한다. */
 public enum CoinReasonType {
     QUEST_REWARD,
     GAME_REWARD,
@@ -21,5 +21,9 @@ public enum CoinReasonType {
     /** 서울섬 은행 로또 표 구매 (V22). */
     LOTTERY_TICKET,
     /** 로또 당첨금 (판매금 풀에서 나눔). */
-    LOTTERY_PRIZE
+    LOTTERY_PRIZE,
+    /** 은행 대출금 지급 (V24). 주택담보는 같은 작업에서 바로 PROPERTY_BUY 로 나간다. */
+    LOAN_DISBURSE,
+    /** 대출 상환 — 이자 먼저, 그다음 원금 (V24). */
+    LOAN_REPAY
 }
