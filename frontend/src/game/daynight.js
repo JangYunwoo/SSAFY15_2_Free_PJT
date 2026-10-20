@@ -11,17 +11,17 @@ import { U } from './toon.js';
 // ============================================================
 // [시각, 안개(지평선), 하늘광, 땅광, 세기, 햇빛 색, 햇빛 세기, 그늘(환경광) 색, 환경광 세기, 노을, 밤]
 const KEYS = [
-  [0.0, '#4a3f78', '#8a80c8', '#2a2448', 1.0, '#b8b0ff', 0.55, '#3a3060', 0.35, 1, 1],
-  [4.6, '#4a3f78', '#8a80c8', '#2a2448', 1.0, '#b8b0ff', 0.55, '#3a3060', 0.35, 1, 1],
+  [0.0, '#4a3f78', '#8a80c8', '#3a2c3c', 1.0, '#c4b4f0', 0.6, '#4a3850', 0.38, 1, 1],
+  [4.6, '#4a3f78', '#8a80c8', '#3a2c3c', 1.0, '#c4b4f0', 0.6, '#4a3850', 0.38, 1, 1],
   [5.4, '#8a74a8', '#b8a8d8', '#3a3158', 1.35, '#d8b8ff', 0.9, '#5a4a80', 0.35, 1, 0.65],
   [6.1, '#ffcfa6', '#ffd9c0', '#5b4a78', 1.9, '#ffb98a', 1.9, '#6a5a90', 0.4, 0.9, 0.1],
-  [7.2, '#e2f4fb', '#ffffff', '#6aa84a', 1.8, '#fff1d6', 2.2, '#ffffff', 0.1, 0, 0],
-  [16.6, '#e2f4fb', '#ffffff', '#6aa84a', 1.8, '#fff1d6', 2.2, '#ffffff', 0.1, 0, 0],
+  [7.2, '#e2f4fb', '#ffffff', '#6aa84a', 1.45, '#fff0d2', 2.65, '#ffffff', 0.1, 0, 0],
+  [16.6, '#e2f4fb', '#ffffff', '#6aa84a', 1.45, '#fff0d2', 2.65, '#ffffff', 0.1, 0, 0],
   [17.7, '#ffe2c0', '#ffeedd', '#7a8a58', 1.85, '#ffd2a0', 2.4, '#b8a8c8', 0.2, 0.55, 0],
   [18.4, '#ffcfa6', '#ffd9c0', '#5b4a78', 1.95, '#ffb98a', 2.8, '#6a5a90', 0.55, 1, 0],
   [19.3, '#e8b0a0', '#e8c0c0', '#4a3c6a', 1.6, '#ff9f80', 1.8, '#5a4a80', 0.5, 1, 0.35],
-  [20.4, '#4a3f78', '#8a80c8', '#2a2448', 1.0, '#b8b0ff', 0.55, '#3a3060', 0.35, 1, 1],
-  [24, '#4a3f78', '#8a80c8', '#2a2448', 1.0, '#b8b0ff', 0.55, '#3a3060', 0.35, 1, 1],
+  [20.4, '#4a3f78', '#8a80c8', '#3a2c3c', 1.0, '#c4b4f0', 0.6, '#4a3850', 0.38, 1, 1],
+  [24, '#4a3f78', '#8a80c8', '#3a2c3c', 1.0, '#c4b4f0', 0.6, '#4a3850', 0.38, 1, 1],
 ].map(([h, ...v]) => ({ h, hor: new THREE.Color(v[0]), hs: new THREE.Color(v[1]), hg: new THREE.Color(v[2]), hi: v[3], lc: new THREE.Color(v[4]), li: v[5], ac: new THREE.Color(v[6]), ai: v[7], dusk: v[8], night: v[9] }));
 
 const SUNRISE = 6, SUNSET = 19;
@@ -148,7 +148,7 @@ export class DayNight {
     // 빛 방향: 낮엔 해를 따라, 노을엔 원래 서울섬처럼 낮게 서쪽에서, 밤엔 달
     const day = (hour - SUNRISE) / (SUNSET - SUNRISE);
     const sa = THREE.MathUtils.clamp(day, 0, 1) * Math.PI;
-    const dir = new THREE.Vector3(Math.cos(sa), Math.max(0.45, Math.sin(sa) * 1.1), 0.55).normalize();
+    const dir = new THREE.Vector3(Math.cos(sa) * 0.8 + 0.55, Math.max(0.45, Math.sin(sa) * 0.95), 0.3).normalize(); // 옆에서 비스듬히 비춰서 그림자가 화면에 보이게
     const duskDir = new THREE.Vector3(-40, 16, -30).normalize();
     dir.lerp(duskDir, s.dusk * (1 - s.night)).normalize();
     w.sunOffset.copy(dir.multiplyScalar(30));

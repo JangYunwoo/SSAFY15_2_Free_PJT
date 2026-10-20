@@ -15,8 +15,10 @@ export const U = {
   night: { value: 0 },
   // 노을 색 보정 (원래 서울섬 '노을' 팔레트 쪽으로): 0 낮 ~ 1 노을·밤
   uDusk: { value: 0 }, uNight: { value: 0 },
-  // 낮 색 부드럽게 (0 = 진한 그대로, 1 = 살짝 연하게). 노을·밤에는 영향 없음
+  // 낮 색 보정 세기 (0 = 그대로, 1 = 따뜻하고 또렷하게). 노을·밤에는 영향 없음
   uDaySoft: { value: 1 },
+  // 밤 가로등 빛 고임: 가로등 자리를 미리 그려 둔 빛 지도 (world.buildGlows) · 섬을 그릴 때만 켜짐
+  uLampOn: { value: 0 }, uLampMap: { value: null }, uLampBox: { value: new THREE.Vector4(0, 0, 1, 1) },
 };
 export const WORLD_CURVE = 0.0016;
 
@@ -61,7 +63,7 @@ function patch(sh) {
       gl_Position = projectionMatrix * mvPosition;`);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
-      uniform vec3 stP; uniform vec3 stC; uniform float stOn; uniform float uDusk; uniform float uNight; uniform float uDaySoft; varying vec3 vStW;
+      uniform vec3 stP; uniform vec3 stC; uniform float stOn; uniform float uDusk; uniform float uNight; uniform float uDaySoft; uniform float uLampOn; uniform sampler2D uLampMap; uniform vec4 uLampBox; varying vec3 vStW;
       vec3 si_hsv(vec3 c) { vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x); }
       vec3 si_rgb(vec3 c) { vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0); vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www); return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y); }`)
     .replace('#include <fog_fragment>', `
@@ -69,9 +71,10 @@ function patch(sh) {
       float dayW = (1.0 - uDusk) * uDaySoft;
       if (dayW > 0.001) {
         vec3 hd = si_hsv(gl_FragColor.rgb);
-        hd.y *= 1.0 - 0.2 * dayW;              // 채도를 조금 빼고
-        hd.z += (1.0 - hd.z) * 0.07 * dayW;    // 살짝 밝게
-        gl_FragColor.rgb = si_rgb(hd);
+        hd.y *= 1.0 - 0.08 * dayW;                      // 채도는 아주 조금만 빼고
+        vec3 dc = si_rgb(hd) * mix(vec3(1.0), vec3(1.04, 1.0, 0.92), dayW); // 따뜻한 햇살 색
+        dc = mix(dc, (dc - 0.5) * 1.06 + 0.5, dayW);    // 명암을 조금 또렷하게
+        gl_FragColor.rgb = clamp(dc, 0.0, 1.0);
       }
       if (uDusk > 0.001) {
         vec3 hv = si_hsv(gl_FragColor.rgb);
@@ -82,6 +85,11 @@ function patch(sh) {
         dv.x = mix(dv.x, 0.69, bw); dv.y *= mix(1.0, 0.55, bw);
         vec3 dc = si_rgb(dv) * vec3(1.0, 0.95, 0.9);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, dc, uDusk);
+      }
+      if (uLampOn > 0.001) {
+        vec2 luv = (vStW.xz - uLampBox.xy) / uLampBox.zw;
+        vec3 lamp = min(texture2D(uLampMap, luv).rgb, vec3(0.7)) * (1.0 - smoothstep(0.6, 3.2, vStW.y)); // 땅·벽 아래쪽만
+        gl_FragColor.rgb += lamp * (0.35 + diffuseColor.rgb) * uLampOn * 1.6;
       }
       #endif
       #include <fog_fragment>`)
