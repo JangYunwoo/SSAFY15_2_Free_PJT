@@ -387,6 +387,7 @@ export class World {
     for (const list of cells.values()) buildTrees(this, this.map, list);
     this.buildFlowers();
     this.buildGlows();
+    this.buildLampMap();
   }
 
   addMarker(x, y, z) {
@@ -529,7 +530,7 @@ export class World {
       im.frustumCulled = false;
       this.scene.add(im); return im;
     });
-    for (const p of spots) this.glowSpots.push([p.x, 2.3, p.z, 2.4, '#ffb867']);
+    for (const p of spots) this.glowSpots.push([p.x, 2.3, p.z, 3.0, '#ffb867']);
   }
   // 불빛 번짐 (원래 서울섬 glow 스프라이트를 한꺼번에 그리는 점들로)
   buildGlows() {
@@ -554,13 +555,39 @@ export class World {
       this.scene.add(pts); this.glowMats.push(m);
     }
   }
+  // 가로등 아래 빛 고임: 불빛 자리마다 둥글게 번지는 빛을 땅 크기 그림 한 장에 미리 그려 둠
+  //  (가로등 수백 개를 진짜 빛으로 켜면 무거워서) → toon.js가 땅·벽 아래쪽에 더해 줌
+  buildLampMap() {
+    const Q = 4, w = NX * Q, h = NZ * Q;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'lighter';
+    const col = new THREE.Color();
+    for (const [x, y, z, size, hex] of this.glowSpots) {
+      const R = (1.2 + size * 0.9) * Q, px = (x + HX) * Q, pz = (z + HZ) * Q;
+      col.set(hex);
+      const rgb = `${(col.r * 255) | 0},${(col.g * 255) | 0},${(col.b * 255) | 0}`, a = Math.min(0.75, 0.35 + y * 0.12);
+      const rg = g.createRadialGradient(px, pz, 0, px, pz, R);
+      rg.addColorStop(0, `rgba(${rgb},${a})`); rg.addColorStop(0.45, `rgba(${rgb},${a * 0.45})`); rg.addColorStop(1, `rgba(${rgb},0)`);
+      g.fillStyle = rg; g.fillRect(px - R, pz - R, R * 2, R * 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
+    U.uLampMap.value = tex;
+    U.uLampBox.value.set(-HX, -HZ, NX, NZ);
+    // 섬을 그릴 때만 빛 고임을 켜고, 미니게임·가게 안·주민 만들기 화면에선 끔
+    this.scene.onBeforeRender = () => { U.uLampOn.value = this.lampLevel || 0; };
+    this.scene.onAfterRender = () => { U.uLampOn.value = 0; };
+  }
   // 노을·밤 정도(0~1)에 맞춰 불빛 켜기
   setLamps(on) {
     this.railway?.setNight(on > 0.45);
     if (!this.lampBulb) return;
     const k = THREE.MathUtils.smoothstep(on, 0.25, 0.6);
+    this.lampLevel = k * 0.9;
     this.lampBulb.color.set('#ffe7a8').lerp(new THREE.Color('#fff4d0'), k);
-    for (const m of this.glowMats || []) { m.opacity = k * 0.85; m.visible = k > 0.01; }
+    for (const m of this.glowMats || []) { m.opacity = k * 0.95; m.visible = k > 0.01; }
   }
 
   // ---------- 나무 흩뿌리기 (숲은 빽빽하게, 공원·길가는 적당히, 빈 풀밭은 드문드문) ----------
