@@ -65,7 +65,7 @@ Beta v1 완료선은 다음 한 줄이다.
 | 6/12 | Beta v2 · 구현 완료 (테스트 환경) | 실제 자산 거래 연결 | 생성·검사·저장한 AI 차량을 소유권째 판매·구매. 아래 6/12 절 참고 |
 | 7/12 | 구현 완료 (자동 검증) · 수동 다중 계정 미검증 | 타 계정 차량 관찰 | 두 계정에서 같은 차량 외형·제작자 표시, 재접속 복원. 외형·위치·재접속은 구현(아래 7/12 절). 차 위 제작자 표시는 아직 없음 |
 | 8/12 | Beta v1 | 운영 기반 | CI Runner, 백업·복원, rollback, 오류 대시보드 |
-| 9/12 | Beta v1 | 동시접속·성능 | 5→20명 시험, WebSocket 복구, API 지연·FPS 기록, P0 0건 |
+| 9/12 | Beta v1 | 동시접속·성능 | 10·30·50명 로컬 측정·동시성 수정 완료 (FPS·운영 환경 측정 남음) — [아래](#912-동시-접속성능-안정화-2026-10-20) |
 | 10/12 | 핵심 구현 완료 | 집·부동산 | 구매·소유권·동시 구매·가구 배치 서버 복원 |
 | 11/12 | 구현 완료 (자동 테스트) · 수동 다중 계정 미검증 | 멀티플레이 미니게임 — 벌레 잡기 | 방·준비·시작·점수·이탈 복구를 게임 1개로 완주 (아래 11/12 절) |
 | 12/12 | 구현 완료 (로컬 검증) | 퀘스트·NPC·월드 콘텐츠 확장 | 체인 6개·NPC 2명, 서버 진행·보상 1회, 재접속 복구(아래 12/12 절). 실제 베타 유지율 데이터로 추가 판단 |
@@ -618,6 +618,82 @@ WAITING ⇄ READY → PLAYING → FINISHED
       "생성 무료" 문장은 팀 확인 뒤 고칩니다.
 - [ ] **마이그레이션 번호** — `V19` 입니다. `main` 에 V16(quest chains)까지 있고 V17(analytics)·V18(worker heartbeats)은 다른 작업이 예약했습니다. 더 높은 번호가 먼저 병합되면 Flyway 순서 검증에 걸리므로 그때 다시 맞춰야 합니다.
 
+## 8/12 베타 운영·장애 대응 기반 (2026-10-20)
+
+위 표의 8/12 완료 조건(CI Runner, 백업·복원, rollback, 오류 대시보드) 가운데 이번에는 **장애 탐지·복구 기반**만 했다.
+운영 절차는 [`ops/RUNBOOK.md`](ops/RUNBOOK.md).
+
+### 구현한 것
+
+| 항목 | 내용 | 근거 테스트 |
+|---|---|---|
+| liveness / readiness 분리 | `/actuator/health/liveness`(프로세스만) · `/readiness`(db + objectStorage) | `OpsHealthApiTest.정상_상태`, `readiness_구성` |
+| 필수 의존성 상태 | DB(기본), 오브젝트 스토리지(HEAD bucket, 3초 제한). 장애 시 readiness 503, liveness 200 | `DependencyOutageHealthTest` |
+| AI Worker heartbeat | `V23__worker_heartbeats.sql`. 내부 API 호출마다 마지막 활동 기록, `aiWorker` health(만료 시 DEGRADED) | `OpsHealthApiTest.워커_heartbeat_저장과_만료`, `워커_없음` |
+| 멈춘·오래된 작업 탐지 | 밀린 QUEUED / heartbeat 끊긴 실행 / 회수 안 된 임대. 60초 점검, `event=ops_stale_jobs` | `OpsHealthApiTest.오래된_작업_탐지`, `회수_안_된_임대_탐지` |
+| requestId·jobId 구조화 로그 | 모든 줄에 `rid/job/worker`, `prod`·`json-logs` 프로필은 JSON(ECS) | `OpsHealthApiTest.로그_문맥`, `OpsUnitTest.로그_문맥_*` |
+| 민감정보 로그 차단 | 비밀번호·토큰·키·쿠키·서명 URL·base64 이미지·이메일 마스킹 (평문·JSON) | `OpsHealthApiTest.로그_민감정보_차단`, `OpsUnitTest.*_마스킹` |
+| 필수 환경변수 검증 | prod 는 누락·예시값이면 기동 중단(값 미출력), 로컬은 경고 | `OpsUnitTest.환경변수_*` |
+| 정상 종료 | graceful shutdown, 스케줄러 종료 대기, readiness `REFUSING_TRAFFIC` | `OpsHealthApiTest.정상_종료` |
+| 지표 | 게이지 `generation.queue.depth`·`generation.jobs.running`·`generation.queue.oldest.age`·`generation.jobs.stale`·`ai.worker.alive`, 기존 `generation.job.*` 재사용, `GET /api/v1/admin/ops/status` | `OpsHealthApiTest.운영자_상태`, `대기열_게이지` |
+
+외부 유료 모니터링은 연결하지 않았다. health·JSON 로그·Micrometer 이름을 그대로 붙일 수 있게만 했다 (RUNBOOK §4).
+
+### 하지 않은 것 (8/12 남은 항목)
+
+- CI Runner 등록 (`mvp3/TODO.md` §3)
+- DB 백업·복원 절차와 복원 리허설
+- 배포 rollback 절차
+- 오류 대시보드 (지표·로그 수집기 선택 후)
+- 생성 성공률의 기간 집계는 4/12 계측이 들어온 뒤 그쪽 집계를 쓴다. 지금 `ops/status` 는 프로세스 기동 후 누적값이다
+
+### 배포 전 필요한 설정
+
+- `SPRING_PROFILES_ACTIVE=prod` 와 필수 환경 변수 (`DB_*`, `STORAGE_*`, `WORKER_CREDENTIALS`, 분석 모듈이 있으면 `ANALYTICS_ACTOR_SECRET`)
+- 로드밸런서·오케스트레이터 프로브를 `/actuator/health/liveness`·`/readiness` 로 지정, 종료 유예를 `SHUTDOWN_TIMEOUT`(30초)보다 길게
+- 업타임 체커에 `/actuator/health/generation` 의 `"DEGRADED"` 문자열 알림
+- 실제 GPU worker 처리 시간 측정 뒤 `OPS_*_STALE_AFTER` 재조정
+
+## 9/12 동시 접속·성능 안정화 (2026-10-20)
+
+- 브랜치: `feat/concurrency-stability` · 결과 문서: [`docs/perf/LOAD_TEST.md`](perf/LOAD_TEST.md)
+- 상태: 구현·로컬 검증 완료. 운영 환경 성능은 측정하지 않았다(로컬 수치는 상대 비교용).
+
+### 병목·결함 원인
+
+| 원인 | 영향 | 고친 것 |
+|---|---|---|
+| worker 보고·회수·사용자 취소가 작업 행을 잠그지 않고 통째로 다시 씀 | 동시 complete 500, 회수가 보고 중인 작업을 되돌림, 취소가 worker 임대를 덮어씀 | 행 잠금 + 임대 재확인, 회수는 `SKIP LOCKED` |
+| 내 차 목록이 차 1대당 쿼리 4~5개 (N+1), 페이지 없음 | 차가 늘수록 월드 입장이 느려짐 | 커서 페이지(기본 20·최대 50) + 일괄 fetch join |
+| 상태 조회 2초 고정 폴링 | 50명·대기열 길 때 작업당 15회 조회 | 대기 중 3→10초 점진, 탭 숨김 15초, Retry-After |
+| 섬 WebSocket 이 서 있는 사람의 keepalive·자기 위치까지 방송 | 접속자 수만큼 전송량 증가 | 바뀐 값만, 자기 제외 |
+| 월드 차량 첫 지정이 "조회 후 INSERT" | 동시 요청 시 500 | upsert |
+| 생성 대기열 상한 없음, 조회 빈도 무제한 | 몰리면 대기만 무한정 길어짐 | `503 GENERATION_QUEUE_FULL`+Retry-After, 조회 분당 600 |
+| `@Scheduled` 스레드 1개 공유, 풀·Tomcat 설정 암묵 | 정리 작업 중 섬 틱 정지 가능 | 스케줄러 4, 풀 20, Tomcat 명시 |
+
+### 전·후 (로컬, 50명, 90초 한 판)
+
+| 지표 | 전 | 후 |
+|---|---:|---:|
+| 작업당 상태 조회 | 14.9 | 6.5 |
+| `active-vehicle` p95 | 614ms | 223ms |
+| `me/assets` p95 | 439ms | 198ms |
+| WebSocket 수신 KB/클라이언트/초 | 18.9 | 16.7 |
+| 오류율 · 중복 claim · 이중 결제 | 0% · 0 · 0 | 0% · 0 · 0 |
+| 접수→완료 인지 시간 (나빠짐) | 31.5초 | 38.2초 |
+
+### 검증
+
+- 백엔드 `./gradlew test` 363/363 (최신 `main` 위, 새 동시성 테스트 포함 — 그중 8개는 수정 전 코드에서 실패 확인)
+- 프론트 `node --test tests/*.test.js` 156/156, `vite build` 성공
+
+### 남은 운영 환경 검증
+
+- [ ] 운영 사양에서 같은 스크립트로 반복 측정 (50명 complete·save p95 흔들림 확인 포함)
+- [ ] 실제 GPU worker 기준 `max-queue-depth`·폴링 상한 재조정
+- [ ] 백엔드 여러 대: 빈도 제한·섬 상태 공유 저장소
+- [ ] 브라우저 FPS 측정, 생성 완료 WebSocket 알림
+
 ## 관련 문서
 
 - [MVP 1~8 설계](mvp.md)
@@ -626,4 +702,5 @@ WAITING ⇄ READY → PLAYING → FINISHED
 - [MVP 3 구현 체크리스트](mvp3/IMPLEMENTATION_CHECKLIST.md)
 - [MVP 3 남은 작업](mvp3/TODO.md)
 - [창작 거래소 현재 구현](../backend/docs/CREATION_MARKET.md)
+- [베타 운영 점검·장애 복구 절차](ops/RUNBOOK.md)
 

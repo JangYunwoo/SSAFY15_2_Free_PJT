@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  로그 출력 (8/12 베타 운영).
+
+  - 모든 줄에 requestId · jobId · workerId 를 붙인다 (MDC: RequestId 필터, JobMdcInterceptor).
+  - 메시지·예외는 출력 직전에 민감정보를 가린다 (ops.logging.LogMasker).
+  - 기본은 사람이 읽는 평문. prod 또는 json-logs 프로필이면 한 줄 JSON(ECS)으로 바꿔
+    외부 로그 수집기(ELK·Loki·CloudWatch 등)가 그대로 읽게 한다. JSON 도 같은 마스킹을 거친다
+    (application.yml 의 logging.structured.json.customizer).
+  - 로그 레벨은 지금처럼 application.yml 의 logging.level.* 로 조정한다.
+-->
+<configuration>
+    <conversionRule conversionWord="maskedMsg" class="com.ssafy.seoulisland.ops.logging.MaskingMessageConverter"/>
+    <conversionRule conversionWord="maskedEx" class="com.ssafy.seoulisland.ops.logging.MaskingThrowableConverter"/>
+
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <springProfile name="prod | json-logs">
+        <springProperty scope="context" name="STRUCTURED_FORMAT" source="logging.structured.format.console"
+                        defaultValue="ecs"/>
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+                <level>${CONSOLE_LOG_THRESHOLD}</level>
+            </filter>
+            <encoder class="org.springframework.boot.logging.logback.StructuredLogEncoder">
+                <format>${STRUCTURED_FORMAT}</format>
+                <charset>${CONSOLE_LOG_CHARSET}</charset>
+            </encoder>
+        </appender>
+    </springProfile>
+
+    <springProfile name="!(prod | json-logs)">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+                <level>${CONSOLE_LOG_THRESHOLD}</level>
+            </filter>
+            <encoder>
+                <pattern>%clr(%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX}){faint} %clr(%5p) %clr([%15.15t]){faint} %clr(%-40.40logger{39}){cyan} %clr([rid=%X{requestId:--} job=%X{jobId:--} worker=%X{workerId:--}]){faint} : %maskedMsg%n%maskedEx</pattern>
+                <charset>${CONSOLE_LOG_CHARSET}</charset>
+            </encoder>
+        </appender>
+    </springProfile>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

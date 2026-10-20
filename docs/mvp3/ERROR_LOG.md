@@ -694,3 +694,80 @@
   내보낸 GLB bbox 와 보고 치수 일치).
 - 상태: RESOLVED
 - 관련 커밋 또는 PR: `fix/normalize-thin-vehicle-width`
+
+## ERR-20261020-901: worker 완료 보고와 임대 회수가 같은 작업을 덮어씀 (9/12)
+
+- 단계: 9/12 동시 접속·성능 안정화
+- 발생 시각: 2026-10-20 14:30 (코드 조사 후 테스트로 재현)
+- 심각도: P1 (같은 작업 이중 생성·결과 유실 가능)
+- 발생 명령 또는 요청: `ConcurrencyStabilityTest` 의 세 시나리오를 수정 전 코드(`ae154e8`)에 그대로 실행
+- 기대 결과: 작업 하나는 한 번만 처리된다.
+- 실제 결과:
+  - worker 가 행을 잡고 있는 동안 `GenerationJobRecovery.reclaim()` 이 그 작업을 회수함 (`expected: 0 but was: 1`)
+  - 같은 complete 를 동시에 2번 → `[500, 200]` (기대 `[200, 409]`)
+  - 사용자 취소와 claim 이 겹치면 worker 가 받은 작업이 `CANCELLED` 로 덮어써짐 (round 0)
+- 원인: claim 만 `FOR UPDATE SKIP LOCKED` 였고 heartbeat·complete·fail·회수·취소·재시도는 잠금 없이
+  읽고 엔티티 전체를 다시 썼다. 나중에 커밋한 쪽이 앞의 상태·임대 정보를 통째로 덮어썼다.
+- 수정 내용: worker 보고는 행 잠금(`findByIdForUpdate`) 후 임대 확인, complete 는 GLB 검사를 잠금 없이 한 뒤
+  `refresh(PESSIMISTIC_WRITE)` 로 다시 확인, 회수는 `lockExpiredLeases`(SKIP LOCKED, 100건), 취소·재시도는 `findOwnForUpdate`.
+- 검증 방법과 결과: 같은 테스트가 수정 후 5/5 통과, 전체 191/191.
+- 상태: RESOLVED
+- 관련 커밋 또는 MR: 9/12 MR
+
+## ERR-20261020-902: 월드 차량을 동시에 처음 고르면 500 (9/12)
+
+- 단계: 9/12
+- 심각도: P2
+- 발생 명령 또는 요청: `SaveApiTest.활성_차량_동시_선택` (같은 사용자·월드로 PUT 6개 동시)
+- 기대 결과: 모두 200, 선택 행 1개.
+- 실제 결과: `[500, 200, 500, 200, 500, 500]`
+- 원인: "조회 후 없으면 INSERT" 를 두 요청이 동시에 해 `uq_player_vehicle_selection` 위반.
+- 수정 내용: `INSERT ... ON CONFLICT (player_id, world_id) DO UPDATE` 한 문장 upsert.
+- 검증 방법과 결과: 수정 후 통과.
+- 상태: RESOLVED
+
+## ERR-20261020-903: 내 차 목록 N+1 (9/12)
+
+- 단계: 9/12
+- 심각도: P3 (성능)
+- 발생 명령 또는 요청: `SaveApiTest.내_차_목록_쿼리_수는_일정하다`
+- 실제 결과: 차 1대 6쿼리, 3대 14쿼리 (차 1대당 +4).
+- 원인: 자산마다 파일·업로드 파일·차량 인스턴스·템플릿을 따로 지연 로딩.
+- 수정 내용: 페이지 단위 `findWithFilesByAssetIds`·`findWithTemplateByAssetIds` (fetch join), 커서 페이지네이션.
+- 검증 방법과 결과: 1대·3대 쿼리 수 동일.
+- 상태: RESOLVED
+
+## ERR-20261020-904: 섬 WebSocket 이 서 있는 사람의 keepalive 까지 모두에게 다시 뿌림 (9/12)
+
+- 단계: 9/12
+- 심각도: P3 (성능)
+- 발생 명령 또는 요청: `IslandSocketTest.서_있는_주민의_연결_유지_메시지는_...`, 부하 테스트 WebSocket 수신량
+- 실제 결과: 같은 위치를 보내도 `state` 가 다시 나가고, 자기 위치도 자기에게 되돌아옴.
+  50명 기준 클라이언트당 수신 18.9 KB/s (수정 후 16.7, docs/perf/LOAD_TEST.md).
+- 원인: `move` 를 받으면 값이 같아도 `dirty=true`, 틱은 한 메시지를 전원에게 방송.
+- 수정 내용: 보이는 값(반올림 기준)이 바뀐 때만 `dirty`, 받는 사람마다 자기 항목 제외.
+- 검증 방법과 결과: 테스트 통과, 부하 결과는 `docs/perf/LOAD_TEST.md`.
+- 상태: RESOLVED
+
+## ERR-20261020-905: 커넥션 풀 설정을 Duration 으로 적어 기동 실패 (9/12, 개발 중)
+
+- 단계: 9/12
+- 심각도: P3 (개발 중 발견, 배포 전)
+- 발생 명령 또는 요청: `./gradlew test`
+- 실제 결과: 전 테스트 컨텍스트 기동 실패 `Failed to convert ... [5s] to type [long]`
+- 원인: `spring.datasource.hikari.connection-timeout` 은 밀리초 long 이다 (Duration 아님).
+- 수정 내용: 밀리초 값으로 바꿈 (`DB_POOL_MAX_LIFETIME_MS:1800000`). 대기 시간은 ERR-20261020-906 에서 기본값 30000 으로 되돌림.
+- 검증 방법과 결과: 전체 191/191.
+- 상태: RESOLVED
+
+## ERR-20261020-906: 커넥션 대기 5초로 줄였더니 붐빌 때 500 (9/12, 개발 중)
+
+- 단계: 9/12
+- 심각도: P2 (배포 전 발견)
+- 발생 명령 또는 요청: `tools/perf/run-local.sh` 30명, 수정본 jar (같은 기계에서 다른 테스트 컨테이너가 돌던 시점)
+- 기대 결과: 느려지더라도 오류 없음.
+- 실제 결과: 오류율 0.9% — `HikariPool-1 - Connection is not available, request timed out after 5011ms (total=20, active=20, idle=0, waiting=15)` 가 500 으로 나감.
+- 원인: `connection-timeout` 을 5초로 줄인 내 설정. 잠깐 밀린 요청이 실패로 바뀌었다.
+- 수정 내용: Hikari 기본값 30000ms 로 되돌리고 이유를 `application.yml` 주석에 남김.
+- 검증 방법과 결과: 되돌린 뒤 전체 테스트 299/299, 깨끗한 환경 재측정 10·30·50명 오류율 0%.
+- 상태: RESOLVED

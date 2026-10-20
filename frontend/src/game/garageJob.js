@@ -6,6 +6,7 @@
 //  - 계정이 바뀌면 이전 계정 작업과 늦게 도착한 응답을 모두 버린다 (gen 번호로 구분)
 // ============================================================
 import { JOB_LABEL, isDone } from '../api/generationApi.js';
+import { nextPollDelay } from '../api/pollPolicy.js';
 
 const blank = () => ({
   phase: 'idle',      // idle | uploading | working | ready | saving | saved | error | cancelled
@@ -26,7 +27,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * @param api { recover, getJob, cancel, retry } — 테스트에서 가짜로 바꿔 끼운다
  */
-export function createGarageJob(api, { intervalMs = 2000, wait = sleep, now = Date.now } = {}) {
+// 조회 간격: intervalMs 를 주면 고정, 아니면 상태·변화·탭 표시에 따라 늘림 (9/12 폴링 줄이기)
+const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
+export function createGarageJob(api, { intervalMs, wait = sleep, now = Date.now } = {}) {
+  const delay = (status, same, retryAfterSeconds) => intervalMs
+    ?? nextPollDelay(status, same, { hidden: hidden(), retryAfterSeconds });
   let state = blank();
   let owner = null;        // 로그인한 회원 id. 손님·로그아웃이면 null
   let gen = 0;             // 계정 변경·화면 초기화마다 올린다. 이전 번호로 시작한 응답은 버린다
@@ -66,7 +72,7 @@ export function createGarageJob(api, { intervalMs = 2000, wait = sleep, now = Da
     const alive = () => !w.stopped && fresh(g);
     watcher = w;
     w.promise = (async () => {
-      let failures = 0;
+      let failures = 0, last = null, same = 0;
       while (alive()) {
         let job;
         try {
@@ -74,7 +80,10 @@ export function createGarageJob(api, { intervalMs = 2000, wait = sleep, now = Da
           failures = 0;
         } catch (e) {
           if (!alive()) return null;
-          if (transient(e) && ++failures < MAX_TRANSIENT) { await wait(intervalMs); continue; }
+          if (transient(e) && ++failures < MAX_TRANSIENT) {
+            await wait(delay(null, 0, Number(e?.details?.retryAfterSeconds) || 2 * failures));
+            continue;
+          }
           if (watcher === w) watcher = null;
           set({ phase: 'error', note: e?.message || '작업 상태를 확인하지 못했어요', retryable: false, cancelling: false });
           return null;
@@ -86,7 +95,10 @@ export function createGarageJob(api, { intervalMs = 2000, wait = sleep, now = Da
           return job;
         }
         set({ job, cancelling: state.cancelling || !!job.cancelRequested });
-        await wait(intervalMs);
+        const key = `${job.status}:${job.progressPercent ?? ''}`;
+        same = key === last ? same + 1 : 0;
+        last = key;
+        await wait(delay(job.status, same));
       }
       return null;
     })();

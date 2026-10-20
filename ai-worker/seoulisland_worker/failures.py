@@ -38,6 +38,7 @@ _SPECS = (
     FailureSpec("INPUT_RESOLUTION_TOO_LARGE", False, "그림 해상도가 너무 커요. 줄여서 올려 주세요."),
     FailureSpec("INPUT_TOO_LARGE", False, "그림 파일이 너무 커요. 줄여서 올려 주세요."),
     FailureSpec("INPUT_CHECKSUM_MISMATCH", False, "올린 그림이 전송 중에 바뀌었어요. 다시 올려 주세요."),
+    FailureSpec("INPUT_DRAWING_EMPTY", False, "그림에서 자동차를 찾지 못했어요. 흰 판에 자동차 옆모습을 크게 그려 주세요."),
     # --- output (never retryable) -----------------------------------------
     FailureSpec("MESH_INVALID", False, "차 모양을 만들지 못했어요. 다른 그림으로 다시 시도해 주세요."),
     FailureSpec("MESH_CONVENTION_VIOLATION", False, "차 모양을 바닥에 맞추지 못했어요. 다른 그림으로 다시 시도해 주세요."),
@@ -47,6 +48,7 @@ _SPECS = (
     FailureSpec("OUTPUT_NON_FINITE", False, "차 모양 좌표가 깨졌어요. 다시 시도해 주세요."),
     FailureSpec("OUTPUT_BOUNDS_INVALID", False, "차 크기나 위치가 규격을 벗어났어요. 다른 그림으로 다시 시도해 주세요."),
     FailureSpec("OUTPUT_TOO_LARGE", False, "차 파일이 너무 커요. 더 단순한 그림으로 다시 시도해 주세요."),
+    FailureSpec("VEHICLE_TEMPLATE_FAILED", False, "기본 차 모양에 그림을 입히지 못했어요. 다른 그림으로 다시 시도해 주세요."),
     # --- system (retryable within the backend's budget) -------------------
     FailureSpec("GENERATION_FAILED", True, "차를 만드는 중 문제가 생겼어요. 잠시 뒤 자동으로 다시 시도해요."),
     FailureSpec("GPU_OUT_OF_MEMORY", True, "생성 서버가 바빠요. 잠시 뒤 자동으로 다시 시도해요."),

@@ -122,3 +122,52 @@ def stylize_colors(
         "paletteColors": swatches,
         "paletteSnappedShare": round(snapped / len(colors), 4),
     }
+
+
+#: Most swatches reported for a per-vertex snap; the colours themselves are
+#: never limited, only the metadata list.
+MAX_REPORTED_SWATCHES = 12
+
+
+def snap_colors(
+    linear_colors: np.ndarray, palette_config: dict | None = None
+) -> tuple[np.ndarray, dict[str, object]]:
+    """Snap each colour on its own to the island palette — no clustering.
+
+    For the template car, whose colours are already the drawing's crayons
+    plus fixed part colours (glass, tyres, lights). Clustering those into
+    `MAX_COLORS` groups would merge a tail light into the body or a thin
+    stripe into its neighbour; snapping per colour keeps every crayon the
+    player used. Anti-aliased in-between colours still land on a crayon.
+    """
+    config = {**DEFAULT_CONFIG, **(palette_config or {})}
+    colors = np.asarray(linear_colors, dtype=np.float64)
+    if colors.ndim != 2 or colors.shape[1] != 3 or len(colors) == 0:
+        return np.asarray(linear_colors, dtype=np.float32), {"paletteMode": "skipped"}
+
+    unique, inverse, counts = np.unique(
+        np.round(colors, 4), axis=0, return_inverse=True, return_counts=True
+    )
+    inverse = np.asarray(inverse).reshape(-1)
+    lab = linear_to_lab(unique)
+    distance = np.linalg.norm(lab[:, None, :] - PALETTE_LAB[None, :, :], axis=2)
+    nearest = distance.argmin(axis=1)
+    snapped_flags = distance[np.arange(len(unique)), nearest] <= SNAP_DELTA_E
+    mapped_srgb = np.empty_like(unique)
+    for index in range(len(unique)):
+        if snapped_flags[index]:
+            mapped_srgb[index] = PALETTE_SRGB[nearest[index]]
+        else:
+            mapped_srgb[index] = clamp_hsl(tuple(linear_to_srgb(unique[index])), config)
+    out = srgb_to_linear(mapped_srgb)[inverse]
+
+    usage: dict[str, int] = {}
+    for index in range(len(unique)):
+        swatch = "#" + "".join(f"{round(c * 255):02x}" for c in mapped_srgb[index])
+        usage[swatch] = usage.get(swatch, 0) + int(counts[index])
+    ordered = sorted(usage, key=lambda key: (-usage[key], key))
+    return out.astype(np.float32), {
+        "paletteMode": "island-palette-snap",
+        "paletteColors": ordered[:MAX_REPORTED_SWATCHES],
+        "paletteSnappedShare": round(float(counts[snapped_flags].sum()) / len(colors), 4),
+    }

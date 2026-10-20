@@ -39,6 +39,8 @@ MIN_GLB_BYTES = 12 + 8 + 2
 FLOAT = 5126
 COMPONENT_SIZES = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
 INDEX_DTYPES = {5121: "<u1", 5123: "<u2", 5125: "<u4"}
+#: COLOR_0 encodings glTF allows: float, or normalised unsigned byte/short.
+COLOUR_DTYPES = {5126: "<f4", 5121: "<u1", 5123: "<u2"}
 TYPE_WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 MODE_TRIANGLES = 4
 
@@ -79,12 +81,15 @@ class GlbReport:
     min_y: float
     centre_x: float
     centre_z: float
+    #: Every primitive carries a valid COLOR_0 (the player's design).
+    vertex_colors: bool = False
 
     def as_metadata(self) -> dict[str, Any]:
         return {
             "glbCheck": "passed",
             "glbVertexCount": self.vertex_count,
             "glbTriangleCount": self.triangle_count,
+            "glbVertexColors": self.vertex_colors,
         }
 
 
@@ -108,7 +113,7 @@ def inspect_glb(data: bytes | None, limit_config: dict[str, Any] | None = None) 
         raise RejectedOutput("OUTPUT_TOO_LARGE", f"GLB is {len(data)} bytes, limit is {max_bytes}")
 
     tree, binary = _read_container(data)
-    positions, triangles, mesh_count = _read_geometry(tree, binary, limits)
+    positions, triangles, mesh_count, coloured = _read_geometry(tree, binary, limits)
 
     low = positions.min(axis=0)
     high = positions.max(axis=0)
@@ -124,6 +129,7 @@ def inspect_glb(data: bytes | None, limit_config: dict[str, Any] | None = None) 
         min_y=float(low[1]),
         centre_x=float((low[0] + high[0]) / 2.0),
         centre_z=float((low[2] + high[2]) / 2.0),
+        vertex_colors=coloured,
     )
     _check_bounds(report, limits)
     return report
@@ -251,11 +257,12 @@ def _accessor_array(tree: dict[str, Any], binary: bytes, index: Any, dtype: str,
     return accessor, values
 
 
-def _read_geometry(tree: dict[str, Any], binary: bytes, limits: dict[str, Any]) -> tuple[np.ndarray, int, int]:
+def _read_geometry(tree: dict[str, Any], binary: bytes, limits: dict[str, Any]) -> tuple[np.ndarray, int, int, bool]:
     meshes = _list(tree, "meshes")
     mesh_indices = _scene_meshes(tree)
     all_positions: list[np.ndarray] = []
     triangles = 0
+    primitive_count = coloured = 0
     for mesh_index in mesh_indices:
         if not 0 <= mesh_index < len(meshes):
             raise RejectedOutput("OUTPUT_GLB_CORRUPT", f"node references missing mesh {mesh_index}")
@@ -276,6 +283,11 @@ def _read_geometry(tree: dict[str, Any], binary: bytes, limits: dict[str, Any]) 
                 bad = int((~np.isfinite(positions)).any(axis=1).sum())
                 raise RejectedOutput("OUTPUT_NON_FINITE", f"{bad} vertices are NaN or infinite")
             _check_declared_bounds(accessor, positions)
+            primitive_count += 1
+            colour_index = (primitive.get("attributes") or {}).get("COLOR_0")
+            if colour_index is not None:
+                _check_colours(tree, binary, colour_index, len(positions))
+                coloured += 1
 
             index_ref = primitive.get("indices")
             if index_ref is None:
@@ -299,7 +311,24 @@ def _read_geometry(tree: dict[str, Any], binary: bytes, limits: dict[str, Any]) 
     max_polygons = int(limits["budget"].get("maxPolygonCount") or 0)
     if max_polygons > 0 and triangles > max_polygons:
         raise RejectedOutput("OUTPUT_TOO_LARGE", f"{triangles} triangles, limit is {max_polygons}")
-    return np.concatenate(all_positions), triangles, len(mesh_indices)
+    return np.concatenate(all_positions), triangles, len(mesh_indices), coloured == primitive_count > 0
+
+
+
+def _check_colours(tree: dict[str, Any], binary: bytes, index: Any, vertex_count: int) -> None:
+    """A COLOR_0 that viewers would misread is as broken as a bad POSITION."""
+    accessor = _accessor(tree, index)
+    dtype = COLOUR_DTYPES.get(accessor.get("componentType"))
+    width = TYPE_WIDTHS.get(accessor.get("type"))
+    if dtype is None or width not in (3, 4):
+        raise RejectedOutput("OUTPUT_GLB_CORRUPT", "COLOR_0 must be a float or normalised VEC3/VEC4")
+    if dtype != "<f4" and not accessor.get("normalized"):
+        raise RejectedOutput("OUTPUT_GLB_CORRUPT", "integer COLOR_0 must be normalised")
+    _, values = _accessor_array(tree, binary, index, dtype, width)
+    if len(values) != vertex_count:
+        raise RejectedOutput("OUTPUT_GLB_CORRUPT", f"COLOR_0 has {len(values)} entries for {vertex_count} vertices")
+    if dtype == "<f4" and not (np.isfinite(values).all() and values.min() >= 0.0 and values.max() <= 1.0):
+        raise RejectedOutput("OUTPUT_GLB_CORRUPT", "COLOR_0 values must be finite and in [0, 1]")
 
 
 def _check_declared_bounds(accessor: dict[str, Any], positions: np.ndarray) -> None:

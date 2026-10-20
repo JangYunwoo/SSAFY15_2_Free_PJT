@@ -19,6 +19,7 @@ app:
   # 테스트는 한 IP 에서 수백 번 호출한다. 빈도 제한은 전용 테스트에서만 낮춰 확인한다.
   rate-limit:
     max-requests: 100000
+    max-read-requests: 100000
   generation:
     # 정리 스케줄러가 테스트 중에 끼어들지 않게 아주 길게 둔다 (테스트는 직접 호출한다)
     cleanup-interval-ms: 3600000
@@ -37,6 +38,9 @@ app:
   lottery:
     # 추첨 스케줄러가 테스트 중에 끼어들지 않게 아주 길게 둔다 (테스트는 drawDue() 를 직접 부른다)
     draw-check-ms: 3600000
+  loan:
+    # 압류 스케줄러가 테스트 중에 끼어들지 않게 (테스트는 forecloseDue() 를 직접 부른다)
+    check-ms: 3600000
   worker:
     credentials: "test-worker:test-worker-secret"
     # 테스트는 GPU Worker 를 띄우지 않는다. {"test","local"} 로 함께 켜도 프로필 파일이 이겨서 꺼진다.
@@ -44,6 +48,9 @@ app:
   analytics:
     # 테스트 고정값. 실제 비밀값이 아니다.
     actor-secret: test-analytics-secret
+  ops:
+    # 감시 스케줄러가 테스트 중에 끼어들지 않게 아주 길게 둔다 (테스트는 check() 를 직접 부른다)
+    monitor-interval-ms: 3600000
 
 logging:
   level:

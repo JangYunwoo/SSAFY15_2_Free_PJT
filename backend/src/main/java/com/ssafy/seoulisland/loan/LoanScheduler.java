@@ -1,0 +1,26 @@
+package com.ssafy.seoulisland.loan;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+/** 압류 시각(기한 + 유예)이 지나도록 다 못 갚은 대출의 담보 집을 압류한다. 서버가 꺼져 있던 동안 지난 것도 켜지면 처리한다. */
+@Component
+public class LoanScheduler {
+    private static final Logger log = LoggerFactory.getLogger(LoanScheduler.class);
+
+    private final LoanService loans;
+
+    public LoanScheduler(LoanService loans) { this.loans = loans; }
+
+    @Scheduled(fixedDelayString = "${app.loan.check-ms:30000}", initialDelayString = "${app.loan.check-ms:30000}")
+    public void run() {
+        try {
+            for (var f : loans.forecloseDue())
+                log.info("대출 압류: 플레이어 {} 의 {} (대출 {}건)", f.player(), f.propertyName(), f.loans().size());
+        } catch (RuntimeException e) {
+            log.warn("대출 압류 확인 실패 (다음 확인 때 다시 시도): {}", e.getMessage(), e);
+        }
+    }
+}

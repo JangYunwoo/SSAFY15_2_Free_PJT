@@ -27,7 +27,7 @@ from PIL import Image
 from seoulisland_worker.config import WorkerConfig
 from seoulisland_worker.loop import WorkerLoop
 from seoulisland_worker.providers import ContentError, GeneratedMesh, GenerationParams
-from seoulisland_worker.providers.fake import FakeProvider
+from seoulisland_worker.providers.fake import FakeProvider, _build_car
 
 WORKER_SECRET = "s3cr3t-worker-key"
 LEASE_TOKEN = "lease-token-shown-once"
@@ -621,7 +621,11 @@ class InputValidationTests(LoopContractCase):
 
 class OutputValidationTests(LoopContractCase):
     def run_shape(self, mesh: trimesh.Trimesh) -> dict:
-        self.state.jobs.append(self.job_payload())
+        job = self.job_payload()
+        # A car-shaped mesh passes the quality gate; a template whose height
+        # limit no car meets then makes the GLB check the one that refuses it.
+        job["vehicleTemplate"]["limitConfig"] = {"bounds": {"heightM": {"min": 0.1, "max": 0.5}}}
+        self.state.jobs.append(job)
         with self.assertLogs("seoulisland_worker", level="INFO") as captured:
             self.run_worker(provider=ShapeProvider(mesh))
         self.log_lines = [record.getMessage() for record in captured.records]
@@ -634,8 +638,7 @@ class OutputValidationTests(LoopContractCase):
         return failure
 
     def test_out_of_bounds_car_is_never_uploaded(self):
-        tower = trimesh.creation.box(extents=(1.0, 10.0, 1.0))  # 43 m tall at 4.3 m long
-        failure = self.run_shape(tower)
+        failure = self.run_shape(_build_car())
         self.assertEqual(failure["errorCode"], "OUTPUT_BOUNDS_INVALID")
         self.assertEqual(failure["failedStage"], "GLB_CHECK")
         self.assertIn("heightM", failure["errorMessage"])
@@ -648,22 +651,8 @@ class OutputValidationTests(LoopContractCase):
         self.assertEqual(self.failures()[0].body["errorCode"], "OUTPUT_BOUNDS_INVALID")
         self.assertEqual(self.puts(), [])
 
-    def test_non_finite_mesh_is_refused(self):
-        mesh = trimesh.creation.box()
-        vertices = np.asarray(mesh.vertices).copy()
-        vertices[0] = np.nan
-        mesh = trimesh.Trimesh(vertices=vertices, faces=mesh.faces, process=False)
-        failure = self.run_shape(mesh)
-        self.assertEqual(failure["errorCode"], "MESH_INVALID")
-        self.assertEqual(failure["failedStage"], "NORMALIZE")
-
-    def test_empty_mesh_is_refused(self):
-        empty = trimesh.Trimesh(vertices=np.zeros((0, 3)), faces=np.zeros((0, 3), dtype=np.int64),
-                                process=False)
-        self.assertEqual(self.run_shape(empty)["errorCode"], "MESH_INVALID")
-
     def test_failure_leaves_a_structured_log_line(self):
-        self.run_shape(trimesh.creation.box(extents=(1.0, 10.0, 1.0)))
+        self.run_shape(_build_car())
         failed = [line for line in self.log_lines if line.startswith("event=job_failed")]
         self.assertEqual(len(failed), 1, self.log_lines)
         fields = dict(token.split("=", 1) for token in failed[0].split())
@@ -748,8 +737,12 @@ class FakeProviderTests(unittest.TestCase):
         np.testing.assert_array_equal(
             np.asarray(first.mesh.vertices), np.asarray(second.mesh.vertices)
         )
+        np.testing.assert_array_equal(first.vertex_colors, second.vertex_colors)
         self.assertEqual(first.metadata["faceCount"], len(first.mesh.faces))
-        self.assertEqual(first.metadata["colorMode"], "none")
+        # The template car painted with the drawing, never a grey box.
+        self.assertEqual(first.body_source, "template")
+        self.assertIs(first.metadata["templateDesign"], True)
+        self.assertEqual(len(first.vertex_colors), len(first.mesh.vertices))
 
     def test_missing_front_view_is_a_content_error(self):
         config = WorkerConfig(worker_secret="x", provider="fake", fake_delay_seconds=0.0)

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DEFAULT_TEMPLATE, DEFAULT_LOOK } from './car.js';
+import { DEFAULT_TEMPLATE, DEFAULT_LOOK, makeWheel } from './car.js';
 import { soft, toonMat } from './toon.js';
-import { findWorld, activeVehicle } from '../api/vehicleApi.js';
+import * as vehicleApi from '../api/vehicleApi.js';
 
 // ============================================================
 //  서버에 저장된 내 차를 섬으로 가져오기 (MVP 3)
@@ -84,6 +84,25 @@ export function toonify(obj) {
   return obj;
 }
 
+// 내 차 GLB 를 자산 id 로 한 번만 받는다 (다른 주민 차의 remoteCars.ModelCache 와 같은 생각).
+// signed URL 은 받을 때마다 서명이 달라져 브라우저 HTTP 캐시가 못 알아본다. 섬에 다시 들어오거나
+// 차를 바꿨다 돌아올 때마다 같은 GLB 를 또 받고 다시 툰 재질로 바꾸지 않게, 바뀌지 않는 자산 id 를 열쇠로 쓴다.
+// 구매한 GLB 는 내용이 바뀌지 않는다(같은 자산 = 같은 파일). 같은 순간 두 번 불러도 다운로드는 한 번(진행 중 Promise 공유).
+// 내 차는 한 대라 clone 하지 않고 같은 모델을 다시 끼운다.
+const GLB_CACHE_MAX = 4;
+const glbCache = new Map(); // vehicleAssetId -> Promise<Object3D>
+export function loadVehicleGlb(assetId, url, load = loadGlb) {
+  const build = () => load(url).then((scene) => fitBody(toonify(scene)));
+  if (!assetId) return build();
+  let hit = glbCache.get(assetId);
+  if (hit) { glbCache.delete(assetId); glbCache.set(assetId, hit); return hit; } // 최근에 쓴 것을 뒤로
+  hit = build();
+  hit.catch(() => glbCache.delete(assetId)); // 실패는 기억하지 않는다 (다음에 다시 받기)
+  glbCache.set(assetId, hit);
+  while (glbCache.size > GLB_CACHE_MAX) glbCache.delete(glbCache.keys().next().value);
+  return hit;
+}
+
 // 차 크기를 기본 차(첫 번째 모델)에 맞춤. 생성 GLB 는 실제 차처럼 4m 넘게 오는데 기본 차는 2.7m 라
 // 그대로 두면 캐릭터보다 훨씬 크다. 비율은 그대로 두고 한 배율로, 기본 차의 전장·전폭·전고 안에 꼭 맞게 줄임
 export function fitBody(obj, look = DEFAULT_LOOK) {
@@ -98,19 +117,44 @@ export function fitBody(obj, look = DEFAULT_LOOK) {
   return g;
 }
 
+// ---------- 바퀴 정책: GLB 바퀴와 템플릿 바퀴 중 한 벌만 보인다 ----------
+//  Worker 는 GLB 기본 장면 extras 에 { seoulislandVehicle: { wheels } } 를 적는다 (GLTFLoader → scene.userData)
+//    'embedded' → GLB 안에 바퀴 한 벌이 있음: 템플릿 바퀴를 숨김
+//    'template' → GLB 는 차체만: 템플릿 바퀴를 보임
+//  표시가 없는 예전 GLB(이 계약 전에 저장된 차)는 바퀴를 그려서 만든 차라 'embedded' 로 본다 (예전 동작 그대로)
+//  미리보기·섬·다른 주민 차·거래소 차가 모두 이 함수 하나로 정한다
+export function wheelPolicy(obj) {
+  let declared = null;
+  obj?.traverse?.((o) => { if (!declared) declared = o.userData?.seoulislandVehicle?.wheels ?? null; });
+  return declared === 'template' ? 'template' : 'embedded';
+}
+
+// 템플릿 바퀴 보이기/숨기기 (policy 대로)
+export function showTemplateWheels(wheels, policy) {
+  for (const w of wheels) w.visible = policy === 'template';
+}
+
+// 미리보기용 템플릿 바퀴 한 벌 (섬에서 car.setTemplate 이 다는 것과 같은 자리·크기)
+export function templateWheels(tpl = DEFAULT_TEMPLATE) {
+  const g = new THREE.Group(), r = tpl.attachment.wheelRadius;
+  for (const [x, z] of tpl.attachment.wheels) { const w = makeWheel(r); w.position.set(x, r, z); g.add(w); }
+  return g;
+}
+
 /**
  * 내 차를 서버에서 받아 car 에 끼운다.
  *
  * 돌려주는 값: { applied, world, detail, reason }
  *   applied=false 면 기본 차 그대로다. reason 으로 왜인지 알 수 있다.
+ * api · load 는 테스트에서 바꿔 끼우는 자리 (기본은 서버 API 와 GLTFLoader)
  */
-export async function equipMyVehicle(car) {
+export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb } = {}) {
   let world = null;
   try {
-    world = await findWorld();
+    world = await api.findWorld();
     if (!world) return { applied: false, reason: 'no-world' };
 
-    const detail = await activeVehicle(world.id);
+    const detail = await api.activeVehicle(world.id);
     if (!detail) return { applied: false, world, reason: 'not-chosen' };
 
     // 성능부터 끼운다. 바퀴 위치·충돌 크기가 바뀌므로 모양보다 먼저여야 한다
@@ -118,9 +162,10 @@ export async function equipMyVehicle(car) {
     car.setTemplate(tpl);
 
     if (!detail.glbUrl) return { applied: false, world, detail, reason: 'no-glb' };
-    car.setBody(fitBody(toonify(await loadGlb(detail.glbUrl))));
-    // 그린 차에는 바퀴가 이미 그려져 있다. 기본 바퀴까지 달면 바퀴가 두 벌이 됨
-    for (const w of car.wheels) w.visible = false;
+    const body = await loadVehicleGlb(detail.vehicleAssetId, detail.glbUrl, load);
+    car.setBody(body);
+    // GLB 가 바퀴를 가졌으면 템플릿 바퀴는 숨김 (두 벌 방지), 차체만이면 템플릿 바퀴를 보임 (바퀴 없는 차 방지)
+    showTemplateWheels(car.wheels, wheelPolicy(body));
     return { applied: true, world, detail };
   } catch (e) {
     // 로그인 안 함(401)·네트워크·GLB 깨짐 전부 여기로. 기본 차로 계속 탄다

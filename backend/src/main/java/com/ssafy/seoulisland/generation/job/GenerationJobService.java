@@ -90,6 +90,9 @@ public class GenerationJobService {
     private static final String DEFAULT_STYLE_CODE = "seoul-island";
 
     /** 시스템 오류로 끝난 작업만 다시 돌릴 수 있다. 사용자가 취소했거나 성공한 작업은 아니다. */
+    /** 대기열이 가득 찼을 때 다시 오라고 알려 주는 시간(초). worker 한 대가 작업 하나를 끝내는 정도. */
+    private static final long QUEUE_FULL_RETRY_AFTER_SECONDS = 30;
+
     private static final Set<JobStatus> RETRYABLE = EnumSet.of(JobStatus.FAILED, JobStatus.TIMEOUT);
 
     /** 실패·timeout 결과를 차고에 다시 띄워 주는 기간. 그보다 오래된 실패는 새로 그리면 된다. */
@@ -178,6 +181,7 @@ public class GenerationJobService {
         enforceActiveJobLimit(playerId);
         enforceDailyLimit(playerId);
         billing.requireAffordable(requester);
+        enforceQueueCapacity();
 
         VehicleTemplate template = resolveTemplate(request.vehicleTemplateCode());
         AssetStyleProfile style = styles
@@ -211,7 +215,8 @@ public class GenerationJobService {
 
     @Transactional(readOnly = true)
     public JobDetailResponse get(UUID playerId, UUID jobId) {
-        return detail(requireOwnJob(playerId, jobId));
+        // 폴링 경로라 쿼리 수를 줄인다: 작업+템플릿 1번, 입력+파일 1번, artifact+파일 1번.
+        return detail(jobs.findOwnForView(jobId, playerId).orElseThrow(ApiV1Exception::notFound));
     }
 
     /**
@@ -255,7 +260,7 @@ public class GenerationJobService {
 
     private JobDetailResponse detail(GenerationJob job) {
         UUID jobId = job.getId();
-        List<JobInputView> inputs = jobInputs.findByGenerationJobIdOrderByViewRole(jobId).stream()
+        List<JobInputView> inputs = jobInputs.findWithFilesByJobId(jobId).stream()
                 .map(input -> new JobInputView(input.getUploadedFile().getId(), input.getViewRole()))
                 .toList();
         return new JobDetailResponse(
@@ -274,7 +279,7 @@ public class GenerationJobService {
                 job.getCreatedAt(),
                 job.getStartedAt(),
                 job.getFinishedAt(),
-                artifacts.findByGenerationJobId(jobId).map(this::toArtifactView).orElse(null),
+                artifacts.findWithFilesByJobId(jobId).map(this::toArtifactView).orElse(null),
                 charges.findFirstByGenerationJobIdOrderByChargeSeqDesc(jobId)
                         .map(GenerationJobService::toChargeView).orElse(null));
     }
@@ -380,6 +385,7 @@ public class GenerationJobService {
         enforceActiveJobLimit(playerId);
         GamePlayer wallet = players.findByIdForUpdate(playerId).orElseThrow(ApiV1Exception::notFound);
         billing.requireAffordable(wallet);
+        enforceQueueCapacity();
 
         job.requeueForUserRetry(Instant.now());
         flushJob();
@@ -472,6 +478,24 @@ public class GenerationJobService {
         }
     }
 
+    /**
+     * 서버 전체 대기열 상한 (backpressure).
+     *
+     * <p>worker 처리량보다 빨리 요청이 들어오면 대기열이 끝없이 길어진다. 그러면 모두가 오래
+     * 기다리다 lease·재시도 예산을 함께 태운다. 상한을 넘으면 접수하지 않고 503 + Retry-After 로
+     * 돌려보낸다. 개수만 세므로 정확히 상한에서 멈추지는 않는다(동시에 들어온 몇 건은 넘을 수 있다).
+     * 목적이 "무한정 쌓이지 않게"라서 그 정도 오차는 받아들인다.
+     */
+    private void enforceQueueCapacity() {
+        long queued = jobs.countByStatus(JobStatus.QUEUED);
+        if (queued >= generation.maxQueueDepth()) {
+            throw ApiV1Exception.detailed(ErrorCode.GENERATION_QUEUE_FULL,
+                    ErrorCode.GENERATION_QUEUE_FULL.defaultMessage(),
+                    "retryAfterSeconds", QUEUE_FULL_RETRY_AFTER_SECONDS,
+                    "retryable", true);
+        }
+    }
+
     private VehicleTemplate resolveTemplate(String requestedCode) {
         String code = requestedCode == null || requestedCode.isBlank()
                 ? DEFAULT_TEMPLATE_CODE
@@ -515,10 +539,6 @@ public class GenerationJobService {
                 """
                 {"jobId":"%s","jobType":"%s","modelName":"%s","modelVersion":"%s"}"""
                         .formatted(job.getId(), job.getJobType(), job.getModelName(), job.getModelVersion())));
-    }
-
-    private GenerationJob requireOwnJob(UUID playerId, UUID jobId) {
-        return jobs.findByIdAndRequesterPlayerId(jobId, playerId).orElseThrow(ApiV1Exception::notFound);
     }
 
     /** 상태를 바꾸고 코인을 움직이는 경로용. 잠근 뒤 소유자를 확인하고, 남의 작업은 없는 것처럼 답한다. */

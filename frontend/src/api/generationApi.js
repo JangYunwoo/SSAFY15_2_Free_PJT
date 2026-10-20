@@ -4,7 +4,10 @@
 //  - 그림 바이트는 백엔드를 거치지 않고 스토리지로 바로 간다 (서버 메모리·대역폭을 안 씀)
 //  - 생성 접수에 서버가 정한 비용이 든다(실패·취소면 자동 환불). 저장(save)은 따로 결제한다
 // ============================================================
-import { call } from './v1.js';
+import { call, newKey } from './v1.js';
+import { nextPollDelay } from './pollPolicy.js';
+
+export { nextPollDelay };
 
 // 작업 상태 → 화면 글자 (차 만들기 창 · 작업실이 같이 씀)
 export const JOB_LABEL = {
@@ -62,21 +65,32 @@ export const retryJob = (jobId) => call('POST', `/generation-jobs/${jobId}/retry
 // 작업 ID를 기본 재시도 키로 사용: 응답 유실·후속 등록 실패 뒤에도 저장 결과를 이어 받는다
 export const saveJob = (jobId, key = jobId) => call('POST', `/generation-jobs/${jobId}/save`, undefined, key, 15000);
 
-/**
- * 끝날 때까지 지켜본다.
- *
- * <p>폴링 간격을 2초로 둔 이유: 생성은 분 단위라 더 자주 물어도 알 수 있는 게 없고,
- * 서버 쪽 빈도 제한과도 부딪치지 않는다(조회는 제한 대상이 아니지만 습관적으로 아낀다).
- */
-export function watchJob(jobId, onTick, { intervalMs = 2000 } = {}) {
+/** 끝날 때까지 지켜본다. 일시적인 네트워크·서버 오류는 몇 번까지 참고 다시 묻는다. */
+export function watchJob(jobId, onTick, { maxErrors = 5 } = {}) {
   let stopped = false;
   const promise = (async () => {
+    let last = null, same = 0, errors = 0;
     for (;;) {
       if (stopped) return null;
-      const job = await getJob(jobId);
-      onTick?.(job);
-      if (isDone(job.status)) return job;
-      await new Promise((r) => setTimeout(r, intervalMs));
+      let job = null, retryAfterSeconds;
+      try {
+        job = await getJob(jobId);
+        errors = 0;
+      } catch (e) {
+        // 404·401 처럼 다시 물어도 안 바뀌는 오류는 바로 넘긴다
+        const transient = e?.status === 0 || e?.status === 429 || e?.status >= 500;
+        if (!transient || ++errors > maxErrors) throw e;
+        retryAfterSeconds = Number(e?.details?.retryAfterSeconds) || 2 * errors;
+      }
+      if (job) {
+        onTick?.(job);
+        if (isDone(job.status)) return job;
+        const key = `${job.status}:${job.progressPercent ?? ''}`;
+        same = key === last ? same + 1 : 0;
+        last = key;
+      }
+      const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+      await new Promise((r) => setTimeout(r, nextPollDelay(job?.status, same, { hidden, retryAfterSeconds })));
     }
   })();
   return { promise, stop() { stopped = true; } };

@@ -200,6 +200,7 @@ const TYPE_NAMES = { STUDIO: '원룸', DELUXE: '투룸', PENTHOUSE: '펜트하�
 function Realty({ engine, player }) {
   const [state, setState] = useState({ loading: true, parcels: [], mine: [], error: null });
   const [busy, setBusy] = useState(false);
+  const [loanFor, setLoanFor] = useState(null); // 대출로 사려고 고른 필지 (확인 단계)
   const reload = async () => {
     try { const r = await engine.loadHomes(); setState({ loading: false, ...r, error: null }); }
     catch (e) { setState((s) => ({ ...s, loading: false, error: e.message || '목록을 불러오지 못했어요' })); }
@@ -210,11 +211,21 @@ function Realty({ engine, player }) {
   if (state.loading) return <p className="shop-empty">분양 목록을 불러오는 중이에요…</p>;
   return (
     <>
-      <p className="shop-desc">집을 사면 기본 가구가 함께 들어가요. 산 집은 나만 들어가고 꾸밀 수 있어요.</p>
+      <p className="shop-desc">집을 사면 기본 가구가 함께 들어가요. 산 집은 나만 들어가고 꾸밀 수 있어요. 벨이 모자라면 서울섬 은행 대출로 집값의 {LOAN_LTV}%까지 빌릴 수 있어요.</p>
       {state.error && <p className="shop-empty">{state.error} <button type="button" className="btn" onClick={reload}>다시 불러오기</button></p>}
       <div className="realty-list">
         {state.parcels.map((x) => {
           const space = spaceOf(x.parcelId), furniture = Object.values(x.furnitureAllowance || {}).reduce((a, b) => a + b, 0);
+          const short = x.price - player.coins, canLoan = x.status === 'AVAILABLE' && short > 0 && short <= Math.floor((x.price * LOAN_LTV) / 100);
+          if (loanFor === x.parcelId && canLoan) return (
+            <div key={x.parcelId} className="realty-row loan-confirm">
+              <span className="item-icon">🏦</span>
+              <span className="realty-info"><b>{x.name} · {short.toLocaleString()}벨 빌려서 사기</b>
+                <small>내 벨 {player.coins.toLocaleString()} + 대출 {short.toLocaleString()}. 하루 이자 1% · 14일 안에 서울섬 은행에서 갚기 · 못 갚으면 7일 뒤 이 집이 압류돼요</small></span>
+              <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor(null)}>취소</button>
+              <button type="button" className="btn green" disabled={busy} onClick={() => act(async () => { const r = await engine.buyHomeWithLoan(x.parcelId, short); setLoanFor(null); if (r.ok) await reload(); })}>빌려서 사기</button>
+            </div>
+          );
           return (
             <div key={x.parcelId} className={`realty-row${x.status === 'MINE' ? ' mine' : ''}`}>
               <span className="item-icon">{x.status === 'MINE' ? '🏡' : x.status === 'SOLD' ? '🔒' : '🏠'}</span>
@@ -222,7 +233,9 @@ function Realty({ engine, player }) {
               {x.status === 'MINE' && space
                 ? <button type="button" className="btn green" disabled={busy} onClick={() => act(() => engine.enterHome(space))}>들어가기</button>
                 : x.status === 'AVAILABLE'
-                  ? <button type="button" className="btn green" disabled={busy || player.coins < x.price} onClick={() => act(async () => { await engine.buyHome(x.parcelId); await reload(); })}><i className="coin" />{x.price.toLocaleString()}{player.coins < x.price ? ' · 벨 부족' : ' · 사기'}</button>
+                  ? canLoan
+                    ? <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor(x.parcelId)}><i className="coin" />{x.price.toLocaleString()} · 대출로 사기</button>
+                    : <button type="button" className="btn green" disabled={busy || player.coins < x.price} onClick={() => act(async () => { await engine.buyHome(x.parcelId); await reload(); })}><i className="coin" />{x.price.toLocaleString()}{player.coins < x.price ? ' · 벨 부족' : ' · 사기'}</button>
                   : <span className="realty-sold">{x.status === 'SOLD' ? '팔림' : '분양 중지'}</span>}
             </div>
           );
@@ -232,7 +245,86 @@ function Realty({ engine, player }) {
   );
 }
 
-// 서울섬 은행 (회원): 로또 사기 · 지난 추첨 결과 · 대출(준비 중) — 회차·가격·당첨은 서버가 정함
+// 은행 대출 한도 (집값의 %) — 서버 LoanRules.LTV_PCT 와 같게. 서버가 다시 확인함
+const LOAN_LTV = 70;
+
+// 서울섬 은행 대출 탭: 내 대출 · 갚기 · 집 담보 현금 대출 — 이자·기한·압류는 서버가 정함
+const LOAN_KIND = { MORTGAGE: '🏠 주택담보', CASH: '💵 현금' };
+const LOAN_STATUS = { ACTIVE: '갚는 중', OVERDUE: '연체', PAID: '다 갚음', FORECLOSED: '압류됨' };
+function dday(iso, now) {
+  const d = (new Date(iso).getTime() - now) / 86400000;
+  return d >= 0 ? `D-${Math.ceil(d)}` : `D+${Math.ceil(-d)}`;
+}
+function dayLeft(iso, now, dayMinutes) {
+  const ms = new Date(iso).getTime() - now;
+  if (dayMinutes === 1440) return dday(iso, now);
+  const m = Math.round(ms / 60000); // 테스트용 짧은 하루: 분으로
+  return m >= 0 ? `${m}분 남음` : `${-m}분 지남`;
+}
+function LoanTab({ engine, player }) {
+  const [state, setState] = useState({ loading: true, data: null, error: null, skew: 0 });
+  const [busy, setBusy] = useState(false);
+  const [pay, setPay] = useState({});        // loanId → 갚을 금액 입력
+  const [house, setHouse] = useState(null);  // 현금 대출 담보 집
+  const [amount, setAmount] = useState(100);
+  const reload = async () => {
+    try { const data = await engine.loadLoans(); setState({ loading: false, data, error: null, skew: new Date(data.serverTime).getTime() - Date.now() }); }
+    catch (e) { setState((s) => ({ ...s, loading: false, error: e.message || '대출 정보를 불러오지 못했어요' })); }
+  };
+  useEffect(() => { reload(); }, []);
+  if (state.loading) return <p className="shop-empty">대출 창구를 여는 중이에요…</p>;
+  if (!state.data) return <p className="shop-empty">{state.error} <button type="button" className="btn" onClick={reload}>다시 불러오기</button></p>;
+  const { rules, loans, collateral, overdue } = state.data, now = Date.now() + state.skew;
+  const act = async (fn) => { if (busy) return; setBusy(true); try { if ((await fn())?.ok) await reload(); } finally { setBusy(false); } };
+  const pick = collateral.find((c) => c.propertyId === house) || collateral[0];
+  const limit = pick?.cashLimit || 0, want = Math.max(0, Math.floor(Number(amount) || 0));
+  const active = loans.filter((l) => l.status === 'ACTIVE' || l.status === 'OVERDUE');
+  return (
+    <div className="loan">
+      <p className="shop-desc">하루 이자 {rules.dailyRatePct}% (남은 원금에 붙어요) · {rules.termDays}일 안에 갚기 · 그 뒤 {rules.graceDays}일 안에도 못 갚으면 담보 집이 압류돼요. 한 집으로 집값의 {rules.ltvPct}%까지 빌릴 수 있어요.{rules.dayMinutes !== 1440 && ` (시험용: 하루 = ${rules.dayMinutes}분)`}</p>
+      {overdue && <p className="loan-warn">⚠️ 연체 중인 대출이 있어요. 압류되기 전에 갚아 주세요. 연체 중에는 새로 빌릴 수 없어요.</p>}
+      <div className="loan-list">
+        {loans.length ? loans.map((l) => {
+          const open = l.status === 'ACTIVE' || l.status === 'OVERDUE', value = pay[l.loanId] ?? '';
+          return (
+            <div key={l.loanId} className={`loan-row ${l.status.toLowerCase()}`}>
+              <div className="loan-head">
+                <b>{LOAN_KIND[l.kind]} · {l.propertyName}</b>
+                <span className={`loan-chip ${l.status.toLowerCase()}`}>{LOAN_STATUS[l.status]}</span>
+              </div>
+              <div className="loan-nums">
+                <span>빌린 돈 <b>{l.principal.toLocaleString()}</b></span>
+                {open && <><span>남은 원금 <b>{l.principalLeft.toLocaleString()}</b></span><span>이자 <b>{l.interestLeft.toLocaleString()}</b></span><span>갚을 돈 <b className="owe"><i className="coin" />{l.owed.toLocaleString()}</b></span></>}
+                {!open && <span>낸 이자 <b>{l.interestPaid.toLocaleString()}</b></span>}
+              </div>
+              {open && <div className="loan-due">{l.status === 'OVERDUE' ? `기한 지남 · 압류까지 ${dayLeft(l.forecloseAt, now, rules.dayMinutes)}` : `기한 ${dayLeft(l.dueAt, now, rules.dayMinutes)}`}</div>}
+              {open && <div className="loan-actions">
+                <input type="number" min="1" max={l.owed} placeholder="갚을 금액" value={value} onChange={(e) => setPay((p) => ({ ...p, [l.loanId]: e.target.value }))} />
+                <button type="button" className="btn" disabled={busy || !(Number(value) >= 1)} onClick={() => act(() => engine.repayLoan(l.loanId, Math.floor(Number(value))))}>갚기</button>
+                <button type="button" className="btn green" disabled={busy || player.coins < l.owed} onClick={() => act(() => engine.repayLoan(l.loanId, l.owed))}><i className="coin" />{l.owed.toLocaleString()} · 전부 갚기</button>
+              </div>}
+            </div>
+          );
+        }) : <p className="shop-empty">빌린 돈이 없어요.</p>}
+      </div>
+      <div className="loan-new">
+        <b>💵 집 담보로 현금 빌리기</b>
+        {!collateral.length ? <p className="shop-empty">담보로 쓸 집이 없어요. 부동산(종로 흥인지문 옆)에서 집을 사면 빌릴 수 있어요. 집을 살 때도 대출로 살 수 있어요.</p> : <>
+          <div className="loan-actions">
+            <select value={pick.propertyId} onChange={(e) => setHouse(e.target.value)}>
+              {collateral.map((c) => <option key={c.propertyId} value={c.propertyId}>{c.name} (빚 {c.outstanding.toLocaleString()} · 한도 {c.cashLimit.toLocaleString()})</option>)}
+            </select>
+            <input type="number" min={rules.minCash} max={limit} value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <button type="button" className="btn green" disabled={busy || overdue || active.length >= rules.maxActive || want < rules.minCash || want > limit} onClick={() => act(() => engine.takeCashLoan(pick.propertyId, want))}>빌리기</button>
+          </div>
+          <small className="loan-hint">{rules.minCash}~{Math.min(rules.maxCash, limit).toLocaleString()}벨 · 하루 이자 약 {Math.ceil((want * rules.dailyRatePct) / 100)}벨 · 동시에 {rules.maxActive}건까지 ({active.length}건 빌리는 중)</small>
+        </>}
+      </div>
+    </div>
+  );
+}
+
+// 서울섬 은행 (회원): 로또 사기 · 지난 추첨 결과 · 대출 — 회차·가격·당첨은 서버가 정함
 const BALL_COLORS = ['#FFD166', '#7BC8F6', '#FF8FA3', '#7FCB98']; // 1~5 · 6~10 · 11~15 · 16~20
 const Ball = ({ n, on, dim, small, onClick }) => {
   const style = { '--ball': BALL_COLORS[Math.min(3, Math.floor((n - 1) / 5))] };
@@ -321,7 +413,7 @@ function Bank({ engine, player }) {
           <button type="button" className="btn small" onClick={verify}>번호 검증</button>
           {check === 'ok' && <b> ✓ 공개된 seed 로 계산한 번호와 같아요</b>}{check === 'bad' && <b> ✗ 다시 확인해 주세요</b>}</p>
       </div> : <p className="shop-empty">아직 추첨한 회차가 없어요. 첫 추첨을 기다려 주세요!</p>)}
-      {tab === 'loan' && <p className="shop-empty">대출 창구는 준비 중이에요. 집이나 차를 살 때 빌릴 수 있게 열 예정이에요.</p>}
+      {tab === 'loan' && <LoanTab engine={engine} player={player} />}
     </>
   );
 }

@@ -26,7 +26,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * {@code /api/v1} 상태 변경 요청의 호출 빈도 제한.
+ * {@code /api/v1} 호출 빈도 제한. 상태 변경과 조회를 다른 바구니로 센다.
  *
  * <p>생성 횟수 제한(3단계)과는 다른 층이다. 그쪽은 "자동차를 몇 대 만들 수 있나"라는
  * 업무 규칙이고, 이쪽은 "초당 몇 번 두드릴 수 있나"라는 보호 장치다. 업로드 presign 처럼
@@ -50,13 +50,16 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final Map<String, Window> windows = new ConcurrentHashMap<>();
     private final ObjectMapper json;
     private final int maxRequests;
+    private final int maxReadRequests;
     private final Duration window;
 
     public RateLimitFilter(ObjectMapper json,
             @Value("${app.rate-limit.max-requests:60}") int maxRequests,
+            @Value("${app.rate-limit.max-read-requests:600}") int maxReadRequests,
             @Value("${app.rate-limit.window:1m}") Duration window) {
         this.json = json;
         this.maxRequests = maxRequests;
+        this.maxReadRequests = maxReadRequests;
         this.window = window;
     }
 
@@ -65,16 +68,26 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (!request.getRequestURI().startsWith(PREFIX)) {
             return true;
         }
-        // 조회는 제한하지 않는다. 상태 조회를 폴링하는 것이 정상 사용 방식이다.
-        return "GET".equalsIgnoreCase(request.getMethod())
-                || "HEAD".equalsIgnoreCase(request.getMethod())
-                || "OPTIONS".equalsIgnoreCase(request.getMethod());
+        return "OPTIONS".equalsIgnoreCase(request.getMethod());
+    }
+
+    /**
+     * 조회는 쓰기와 다른 바구니로 넉넉하게 센다 (기본 분당 600 = 초당 10).
+     *
+     * <p>상태 폴링은 정상 사용 방식이라 쓰기 상한에 넣으면 안 된다. 그렇다고 아예 풀어 두면
+     * 탭 여러 개·버그 난 클라이언트의 폴링 폭주가 그대로 DB 로 간다. 정상 폴링(2~10초 간격)의
+     * 수십 배라 일반 사용자는 닿지 않는다.
+     */
+    private static boolean isRead(HttpServletRequest request) {
+        return "GET".equalsIgnoreCase(request.getMethod()) || "HEAD".equalsIgnoreCase(request.getMethod());
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String actor = actorOf(request);
+        boolean read = isRead(request);
+        int limit = read ? maxReadRequests : maxRequests;
+        String actor = (read ? "read:" : "write:") + actorOf(request);
         Window counter = windows.compute(actor, (key, existing) -> {
             Instant now = Instant.now();
             if (existing == null || existing.startedAt.plus(window).isBefore(now)) {
@@ -83,7 +96,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return existing;
         });
 
-        if (counter.count.incrementAndGet() > maxRequests) {
+        if (counter.count.incrementAndGet() > limit) {
             Instant retryAt = counter.startedAt.plus(window);
             long retryAfter = Math.max(1, Duration.between(Instant.now(), retryAt).toSeconds());
             response.setStatus(ErrorCode.RATE_LIMITED.status().value());
@@ -91,7 +104,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             response.setContentType("application/json;charset=UTF-8");
             response.getWriter().write(json.writeValueAsString(ApiV1ErrorResponse.of(
                     ErrorCode.RATE_LIMITED, null, RequestId.current(),
-                    Map.of("retryAfterSeconds", retryAfter, "maxRequests", maxRequests))));
+                    Map.of("retryAfterSeconds", retryAfter, "maxRequests", limit))));
             return;
         }
         chain.doFilter(request, response);

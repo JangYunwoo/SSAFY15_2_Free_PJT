@@ -1,0 +1,258 @@
+# 베타 운영 점검·장애 복구 절차 (8/12)
+
+서버·DB·오브젝트 스토리지·AI Worker 중 어디가 아픈지 **5분 안에** 가르고, 상황별로 무엇을
+하면 되는지 적은 문서입니다. 생성 작업 하나하나를 SQL 로 들여다보는 방법은
+`docs/mvp3/OPERATIONS.md` 에 있고, 이 문서는 그 위의 "어디가 문제인가"를 다룹니다.
+
+> 비밀번호·토큰은 이 문서에 적지 않습니다. 접속 정보는 `.env`(로컬) 또는 배포 환경 변수에만 둡니다.
+
+---
+
+## 1. 상태 점검 구조
+
+| 경로 | 무엇을 보나 | 실패 시 | 누가 쓰나 |
+|---|---|---|---|
+| `GET /actuator/health/liveness` | 프로세스가 살아 있나 (외부 의존성은 **보지 않음**) | 503 | 컨테이너 재시작 판단 |
+| `GET /actuator/health/readiness` | 요청을 받아도 되나: `db` + `objectStorage` + 종료 중 여부 | 503 | 로드밸런서 트래픽 판단 |
+| `GET /actuator/health/generation` | 생성 파이프라인: `aiWorker` + `generationQueue` | **200 + `DEGRADED`** | 운영자·알림 |
+| `GET /actuator/health` | 위 전부의 합 | DOWN 이면 503, DEGRADED 면 200 | 사람이 한눈에 |
+| `GET /api/v1/admin/ops/status` | worker 별 마지막 활동, 대기열, 멈춘 작업 id, 기동 후 생성 성공률·실패율·처리 시간 | 403(관리자 아님) | 운영자 (ADMIN) |
+
+원칙
+
+- **liveness 는 DB 를 따라가지 않는다.** DB 가 죽었다고 백엔드를 재시작해도 낫지 않고, 재시작 루프만 생깁니다.
+- **worker 장애는 readiness 를 내리지 않는다.** worker 가 없어도 로그인·조회·저장은 되고 생성 요청은
+  대기열에 쌓였다가 worker 가 돌아오면 처리됩니다. 그래서 `DEGRADED`(200) 로만 알립니다.
+- **상세는 관리자만.** 익명·일반 사용자는 `{"status":"UP"}` 만 봅니다. 관리자 세션으로 보면
+  `components` 아래에 이유가 나옵니다 (`management.endpoint.health.roles: ADMIN`).
+
+### 판정 기준 (모두 환경 변수로 조정)
+
+| 항목 | 기준 | 설정 |
+|---|---|---|
+| worker 생존 | 마지막 활동(claim·heartbeat·complete·fail)이 2분 이내 | `OPS_WORKER_STALE_AFTER` |
+| 밀린 대기 | `QUEUED` 로 10분 넘게 기다림 | `OPS_QUEUE_STALE_AFTER` |
+| 멈춘 실행 | 실행 중인데 마지막 heartbeat 가 15분 넘게 없음, 또는 임대가 만료된 지 2분이 지났는데도 회수되지 않음 | `OPS_RUNNING_STALE_AFTER` |
+| 점검 주기 | 60초마다 위를 점검해 경고 로그·게이지 갱신 | `OPS_MONITOR_INTERVAL_MS` |
+
+worker 는 할 일이 없어도 몇 초마다 claim 을 부르므로, 대기 중인 worker 도 살아 있음이 기록됩니다
+(`worker_heartbeats` 표, 같은 worker 의 빈 claim 은 15초에 한 번만 씁니다).
+
+---
+
+## 2. 5분 점검
+
+```bash
+B=http://localhost:8080
+curl -s -o /dev/null -w "liveness %{http_code}\n"  $B/actuator/health/liveness
+curl -s -o /dev/null -w "readiness %{http_code}\n" $B/actuator/health/readiness
+curl -s $B/actuator/health/generation                          # {"status":"UP"} 또는 "DEGRADED"
+# 자세히 (관리자 세션 쿠키 필요)
+curl -s --cookie "SESSION=<관리자 세션>" $B/actuator/health/readiness
+curl -s --cookie "SESSION=<관리자 세션>" $B/api/v1/admin/ops/status
+```
+
+| liveness | readiness | generation | 뜻 | 갈 곳 |
+|---|---|---|---|---|
+| 응답 없음 | 응답 없음 | — | 백엔드 프로세스가 없음 | §3-1 |
+| 200 | 503 | — | DB 또는 스토리지 장애, 또는 종료 중 | §3-2, §3-3, §3-6 |
+| 200 | 200 | DEGRADED | worker 없음 또는 작업이 밀림/멈춤 | §3-4, §3-5 |
+| 200 | 200 | UP | 인프라 정상. 개별 작업 문제면 `OPERATIONS.md` §2 | — |
+
+관리자 계정은 아직 화면이 없습니다. `accounts.role` 을 `ADMIN` 으로 바꿉니다. `ops/status` 는 요청마다 DB 역할을 보므로
+바로 열리지만, health 상세는 로그인 때 붙는 권한을 보므로 **다시 로그인**해야 보입니다.
+
+```sql
+UPDATE accounts SET role = 'ADMIN'
+ WHERE id = (SELECT account_id FROM auth_identities WHERE provider_subject = '<로그인 아이디>');
+```
+
+---
+
+## 3. 장애 상태별 확인·복구
+
+### 3-1. 백엔드가 응답하지 않는다
+
+1. 프로세스·컨테이너가 떠 있는지 확인합니다.
+2. 기동 로그 첫 부분에서 다음을 찾습니다.
+   - `필수 환경 변수가 올바르지 않아 기동을 멈춥니다: DB_PASSWORD(비어 있음), ...`
+     → 적힌 **환경 변수 이름**을 채우고 다시 시작합니다 (§5). 값은 로그에 나오지 않습니다.
+   - Flyway 오류 → 마이그레이션 실패. DB 를 손으로 고치지 말고 오류 메시지를 기록한 뒤 개발자에게 넘깁니다.
+3. 기동은 되는데 바로 죽는다면 `event=` 가 붙은 WARN/ERROR 줄부터 봅니다.
+
+### 3-2. readiness 503 — DB
+
+관리자 세션으로 `/actuator/health/readiness` 를 보면 `components.db.status = DOWN`.
+
+```bash
+docker compose ps postgres
+docker compose logs --tail 50 postgres
+pg_isready -h <DB 호스트> -U seoulisland -d seoulisland
+```
+
+- DB 가 돌아오면 **백엔드는 재시작하지 않아도** 커넥션 풀이 다시 붙고 readiness 가 UP 으로 돌아옵니다.
+- DB 가 죽은 동안 worker 보고가 실패해도 작업은 잃지 않습니다. 임대 만료 뒤 회수 스케줄러가
+  대기열로 되돌립니다 (`OPERATIONS.md` §2-1).
+- 감시 스케줄러는 `event=ops_check_failed` 경고만 남기고 계속 돕니다.
+
+### 3-3. readiness 503 — 오브젝트 스토리지
+
+`components.objectStorage.status = DOWN`, `details.error` 에 예외 종류가 나옵니다.
+
+```bash
+docker compose ps objectstorage
+docker compose logs --tail 50 objectstorage
+grep "오브젝트 스토리지에 닿지 못했습니다" backend.log | tail
+```
+
+- 로컬 `s3mock` 을 재기동했다면 버킷이 사라졌을 수 있습니다 → `docker compose up objectstorage-init`
+  (이 경우 `details.error` 가 `NoSuchBucketException` 계열).
+- 자격 증명 오류(`S3Exception` 403)면 `STORAGE_ACCESS_KEY`/`STORAGE_SECRET_KEY` 를 확인합니다.
+- 복구되면 사용자는 그대로 다시 시도하면 됩니다 (API 는 503 `STORAGE_UNAVAILABLE`, `retryable=true`).
+
+### 3-4. generation DEGRADED — worker 가 없다 / 하트비트 만료
+
+`components.aiWorker.details.reason`
+
+| reason | 뜻 |
+|---|---|
+| `NO_WORKER_SEEN` | 이 DB 에 worker 가 한 번도 붙은 적이 없음 (처음 배포, 또는 기록을 지움) |
+| `WORKER_HEARTBEAT_EXPIRED` | 붙어 있던 worker 가 모두 2분 넘게 조용함 |
+
+`/api/v1/admin/ops/status` 의 `workers[]` 에서 worker 별 `lastSeenAt`·`lastAction`·`currentJobId` 를 봅니다.
+로그에서는 대기 작업이 있는데 살아 있는 worker 가 없을 때만 `event=ops_worker_down` 이 1분마다 찍힙니다.
+
+1. GPU PC 에서 worker 프로세스가 떠 있는지, 로그에 `claim failed`·`claim rejected` 가 있는지 봅니다.
+   - `claim rejected` (401) → `WORKER_ID`/`WORKER_SECRET` 이 백엔드 `WORKER_CREDENTIALS` 와 다릅니다.
+   - `claim failed` 반복 → 백엔드 주소(`BACKEND_URL`)나 네트워크 문제입니다.
+2. worker 를 다시 띄웁니다 (`cd ai-worker && python -m seoulisland_worker`; 로컬 프로필은 백엔드가 기동할 때
+   `LocalWorkerLauncher` 로 함께 띄우므로 백엔드 재시작). 처리하던 작업은 임대 만료 뒤
+   회수되어 다시 대기열로 갑니다. 손으로 상태를 바꾸지 않습니다.
+3. 몇 초 안에 `aiWorker` 가 UP 으로 돌아오는지 확인합니다.
+
+worker 를 일부러 꺼 둔 시간(밤 등)에는 `aiWorker=DEGRADED` 가 정상입니다. 대기 작업이 없으면
+`event=ops_worker_down` 경고도 나오지 않습니다.
+
+### 3-5. generation DEGRADED — 작업이 밀리거나 멈췄다
+
+`components.generationQueue.details` 에 `staleQueued`·`stuckRunning` 수와 작업 id(최대 20개)가 나옵니다.
+로그는 `event=ops_stale_jobs ... staleQueuedJobIds=[...] stuckRunningJobIds=[...]`.
+
+| 증상 | 원인 후보 | 할 일 |
+|---|---|---|
+| `staleQueued` > 0, worker 는 UP | worker 가 한 작업에 오래 붙어 있음 (GPU 1대 = 한 번에 1건) | 처리 시간이 정상인지 확인 (§4 `generation.job.duration`). 계속 늘면 worker 증설 검토 |
+| `staleQueued` > 0, worker 는 DEGRADED | worker 없음 | §3-4 |
+| `stuckRunning` > 0, 임대 만료 지남 | 회수 스케줄러가 돌지 않음 | `grep "임대가 끊긴 작업을 회수" backend.log` 가 최근에 없으면 백엔드 재시작. 그래도 남으면 `OPERATIONS.md` §3 의 수동 되돌리기 |
+| `stuckRunning` > 0, 임대는 유효 | worker 가 heartbeat 로 임대는 늘리는데 진행이 없음 (모델이 멈춤) | worker 로그 확인 후 worker 재시작. 임대 만료 뒤 자동 회수됨 |
+
+작업 하나의 이력은 jobId 로 찾습니다.
+
+```bash
+grep "job=<jobId>" backend.log      # 평문 로그: 요청·worker 보고·서버 처리 전부
+grep "<jobId>" backend.log           # event=job_* 줄까지
+```
+
+### 3-6. readiness 503 — 종료 중
+
+배포·재시작 중에는 정상입니다. 로그에 `event=shutdown_started inFlightRequests=N` 이 찍힌 뒤
+처리 중 요청이 끝날 때까지(최대 `SHUTDOWN_TIMEOUT`, 기본 30초) 기다렸다가 종료합니다.
+
+- 새 요청은 받지 않습니다. 로드밸런서는 readiness 503 을 보고 트래픽을 다른 곳으로 돌립니다.
+- 스케줄러(회수·정리·감시)는 실행 중인 회차가 끝날 때까지 기다립니다.
+- worker 가 들고 있던 작업은 DB 에 그대로 남습니다. 재기동 뒤 worker heartbeat 가 이어지면 계속 진행되고,
+  끊겼으면 임대 만료 뒤 회수됩니다. **작업을 잃지 않습니다.**
+- worker 쪽은 SIGTERM 을 받으면 지금 작업을 끝까지 보고한 뒤 종료합니다 (`ai-worker` `WorkerLoop`).
+
+강제 종료(SIGKILL)는 피합니다. 해야 했다면 위와 같이 임대 만료 뒤 자동 회수됩니다.
+
+---
+
+## 4. 지표
+
+`/actuator/metrics/<이름>` (로그인 필요). 외부 수집기는 같은 이름을 그대로 쓰면 됩니다.
+
+| 이름 | 태그 | 뜻 | 출처 |
+|---|---|---|---|
+| `generation.job.transition` | `status`, `reason` | 상태 전이 횟수. `status:FAILED` 비율이 실패율 | 7단계 (기존) |
+| `generation.job.duration` | `status` | 접수~종료 처리 시간 분포 | 7단계 (기존) |
+| `generation.queue.depth` | — | 대기(QUEUED) 작업 수 | 8/12 |
+| `generation.jobs.running` | — | 실행 중 작업 수 | 8/12 |
+| `generation.queue.oldest.age` | — | 가장 오래 기다린 대기 작업의 대기 초 | 8/12 |
+| `generation.jobs.stale` | `kind=queued\|running` | 밀린/멈춘 작업 수 | 8/12 |
+| `ai.worker.alive` | — | 살아 있는 worker 수 | 8/12 |
+
+생성 **성공률·실패율·처리 시간**은 새로 세지 않고 위 `generation.job.*` 메트릭을 그대로 읽습니다.
+
+- 기동 후 누적: `/api/v1/admin/ops/status` 의 `generationSinceStart` (`succeeded`·`failed`·`timedOut`·`successRate`·`failureRate`·`successMeanMs`)
+- 기간을 정한 집계·퍼널은 4/12 베타 계측 쪽 집계를 씁니다 (그 모듈이 들어온 뒤).
+
+8/12 게이지는 60초 주기 점검 결과를 읽습니다(메트릭 조회가 DB 를 부르지 않게). 실시간 값은 health 나 ops/status 를 봅니다.
+
+### 외부 모니터링 연결 (아직 연결하지 않음)
+
+유료 서비스는 연결하지 않았고, 붙일 수 있는 형태까지만 만들었습니다.
+
+- **health**: `/actuator/health/readiness`·`/actuator/health/generation` 을 업타임 체커가 찌르면 됩니다.
+  `generation` 은 장애여도 200 이므로 **본문의 `"status":"DEGRADED"` 문자열**로 알림을 거세요.
+- **로그**: `prod`(또는 `json-logs`) 프로필이면 한 줄 JSON(ECS) 으로 나갑니다. `requestId`·`jobId`·`workerId`
+  가 필드로 들어 있어 수집기에서 바로 필터됩니다. 알림 후보: `event=ops_stale_jobs`, `event=ops_worker_down`,
+  `event=job_failed`, `event=worker_report_rejected`, `event=config_incomplete`.
+- **메트릭**: Micrometer 이름 그대로입니다. Prometheus 로 긁으려면 `micrometer-registry-prometheus` 의존성을
+  추가하고 `management.endpoints.web.exposure.include` 에 `prometheus` 를 더하면 됩니다. 이때
+  `/actuator/**` 가 로그인 필요이므로 수집기 전용 접근 경로(내부망 제한 등)를 먼저 정해야 합니다.
+
+---
+
+## 5. 배포 전 필수 설정
+
+`prod` 프로필(`SPRING_PROFILES_ACTIVE=prod`)은 아래 값이 **비었거나 `.env.example` 의 예시값(`change-me`)이면
+기동을 멈춥니다.** 오류 메시지에 빠진 환경 변수 이름이 한 번에 모두 나옵니다. 값은 출력하지 않습니다.
+
+| 환경 변수 | 용도 |
+|---|---|
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL |
+| `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | 오브젝트 스토리지 |
+| `WORKER_CREDENTIALS` | `workerId:secret` 하나 이상 |
+| `ANALYTICS_ACTOR_SECRET` | 분석 익명 식별자 (분석을 끄면 `ANALYTICS_ENABLED=false` 로 면제) |
+
+로컬·테스트는 같은 검사를 경고(`event=config_incomplete`)로만 합니다. 로컬에서도 막으려면 `APP_OPS_STRICT_CONFIG=true`.
+
+선택 설정: `SHUTDOWN_TIMEOUT`, `OPS_WORKER_STALE_AFTER`, `OPS_QUEUE_STALE_AFTER`, `OPS_RUNNING_STALE_AFTER`,
+`OPS_MONITOR_INTERVAL_MS` (`.env.example` 참고).
+
+---
+
+## 6. 로그와 민감정보
+
+모든 로그 줄에 문맥이 붙습니다.
+
+```
+2026-10-20T14:30:01.123+09:00  WARN [nio-8080-exec-3] c.s.s.g.worker.WorkerJobController [rid=5f1c... job=3f2b... worker=gpu-01] : event=worker_report_rejected action=HEARTBEAT code=LEASE_INVALID
+```
+
+- `rid` 는 사용자가 받은 오류 응답의 `requestId` 와 같습니다. 문의가 오면 `grep "rid=<값>"`.
+- `job` 은 경로에 작업 id 가 있는 요청과 worker claim 에 붙습니다. 경로 값이 UUID 가 아니면 넣지 않습니다(로그 위조 방지).
+
+출력 직전에 다음을 가립니다 (평문·JSON 모두, `ops.logging.LogMasker`).
+
+| 대상 | 예 → 결과 |
+|---|---|
+| 비밀번호·secret·토큰·키·쿠키·세션 | `password=abc` → `password=****`, `X-Worker-Secret: x` → `X-Worker-Secret: ****` |
+| Bearer 토큰 | `Bearer eyJ...` → `Bearer ****` |
+| presigned URL 서명 | `X-Amz-Signature=...` → `X-Amz-Signature=****` |
+| 원본 이미지·파일 바이트 | `data:image/png;base64,...` → `data:<omitted>`, 200자 이상 base64 → `<binary omitted>` |
+| 이메일 | `hong@example.com` → `****@example.com` |
+
+마스킹은 마지막 방어선입니다. 비밀을 로그 인자로 넘기지 않는 것이 먼저입니다.
+
+---
+
+## 7. 알려진 한계
+
+| 한계 | 영향 | 대처 |
+|---|---|---|
+| 감시·회수 스케줄러에 잠금이 없음 | 백엔드를 여러 대로 늘리면 같은 경고가 대수만큼 찍힘 | 한 대 운영 (`docs/mvp3/TODO.md` §4) |
+| worker 생존 기록은 worker 가 백엔드를 부를 때만 갱신 | 네트워크만 끊긴 worker 와 죽은 worker 를 구분하지 못함 | worker PC 로그로 구분 |
+| 파일 로그 설정 없음 (`logback-spring.xml` 은 콘솔만) | 파일로 남기려면 실행 시 리다이렉트 | `java -jar ... > backend.log 2>&1` 또는 수집기 |
+| 관리자 지정 화면 없음 | SQL 로 역할 변경 | §2 의 SQL |
+| 알림 연동 없음 | 사람이 봐야 앎 | §4 의 연결 지점 사용 |
