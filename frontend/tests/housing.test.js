@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const { Housing } = await import('../src/game/housing.js');
+
+const fail = (status, code, message = code, details) => Object.assign(new Error(message), { status, code, details });
+
+// 서버처럼 행동하는 가짜 API: 배치 버전을 검사하고 마지막 저장만 남김
+function fakeApi() {
+  const s = { calls: [], version: 0, items: [], presence: null, keys: [] };
+  s.api = {
+    parcels: async () => ({ items: [{ parcelId: 'p1', price: 1500, status: 'AVAILABLE' }] }),
+    mine: async () => ({ items: [] }),
+    purchase: async (parcelId, key) => { s.keys.push(key); return s.purchaseResult(parcelId, key); },
+    enter: async (spaceId, returnPosition) => {
+      s.calls.push(['enter', spaceId, returnPosition]);
+      s.presence ||= { spaceId, returnPosition };
+      return { spaceId, name: '종로 한옥 101호', layoutVersion: s.version, furnitureAllowance: { bed_pink: 1, chair_wood: 2 }, items: s.items };
+    },
+    exit: async (spaceId) => { s.calls.push(['exit', spaceId]); const back = s.presence?.returnPosition; s.presence = null; return { returnPosition: back }; },
+    presence: async () => s.presence,
+    placements: async () => ({ layoutVersion: s.version, furnitureAllowance: { bed_pink: 1, chair_wood: 2 }, items: s.items }),
+    saveLayout: async (spaceId, version, items) => {
+      s.calls.push(['save', version, items.length]);
+      await new Promise((r) => setTimeout(r, 5));
+      if (s.reject) throw s.reject;
+      if (version !== s.version) throw fail(409, 'STALE_VERSION');
+      s.version++; s.items = items;
+      return { layoutVersion: s.version, items };
+    },
+  };
+  return s;
+}
+
+test('purchase retries reuse the idempotency key only for unanswered requests', async () => {
+  const s = fakeApi(), h = new Housing(s.api);
+  let n = 0;
+  s.purchaseResult = () => { n++; if (n === 1) throw fail(0, 'NETWORK', '연결 실패'); return { coinBalance: 0, spaceId: 'sp1' }; };
+  assert.equal((await h.buy('p1')).ok, false);
+  assert.equal((await h.buy('p1')).ok, true);
+  assert.equal(s.keys[0], s.keys[1]); // 응답을 못 받은 같은 구매는 같은 키 → 두 번 빠지지 않음
+
+  s.purchaseResult = () => { throw fail(422, 'INSUFFICIENT_COIN', 'x', { coinBalance: 10 }); };
+  const poor = await h.buy('p1');
+  assert.deepEqual([poor.ok, poor.message, poor.coinBalance], [false, '벨이 모자라요', 10]);
+  s.purchaseResult = () => { throw fail(409, 'PARCEL_SOLD'); };
+  assert.equal((await h.buy('p1')).message, '다른 주민이 먼저 산 집이에요');
+  assert.notEqual(s.keys[2], s.keys[3]); // 서버가 답한 거절 뒤에는 새 키
+});
+
+test('enter, save in order, exit back to the world position', async () => {
+  const s = fakeApi(), h = new Housing(s.api);
+  const back = { x: 12.5, z: -30, ry: 1.2 };
+  await h.enter('sp1', back);
+  assert.equal(h.active, true);
+  assert.equal(h.allowance('chair_wood'), 2);
+  assert.equal(h.allowance('piano'), 0);
+
+  // 빠르게 여러 번 바뀌어도 한 번에 하나씩, 마지막 배치가 남음
+  h.save([{ itemId: 'bed_pink', x: 0, z: 0, rot: 1, extra: 'drop' }]);
+  h.save([{ itemId: 'bed_pink', x: 1, z: 0, rot: 1 }]);
+  await h.save([{ itemId: 'bed_pink', x: 2, z: 0, rot: 1 }, { itemId: 'chair_wood', x: 0, z: 1 }]);
+  await h.flush();
+  assert.deepEqual(s.items, [{ itemId: 'bed_pink', x: 2, z: 0, rot: 1 }, { itemId: 'chair_wood', x: 0, z: 1, rot: 0 }]);
+  assert.ok(s.calls.filter((c) => c[0] === 'save').length <= 2);
+
+  // 재접속: 서버가 공간을 기억
+  const again = new Housing(s.api);
+  assert.equal((await again.presence()).spaceId, 'sp1');
+  const entered = await again.enter('sp1', { x: 0, z: 0, ry: 0 });
+  assert.equal(entered.items.length, 2);
+
+  assert.deepEqual(await again.exit(), back);
+  assert.equal(again.active, false);
+  assert.equal(await again.presence(), null);
+});
+
+test('rejected saves restore the server layout', async () => {
+  const s = fakeApi(), h = new Housing(s.api);
+  s.items = [{ itemId: 'bed_pink', x: 0, z: 0, rot: 0 }]; s.version = 3;
+  await h.enter('sp1', { x: 0, z: 0, ry: 0 });
+  s.version = 4; // 다른 탭이 먼저 저장
+  let restored = null;
+  await h.save([], (items, msg) => { restored = { items, msg }; });
+  assert.equal(restored.items.length, 1);
+  assert.equal(restored.msg, 'STALE_VERSION');
+  await h.save([]); // 다시 받은 버전으로는 저장됨
+  assert.equal(s.items.length, 0);
+
+  s.reject = fail(422, 'FURNITURE_NOT_OWNED');
+  restored = null;
+  await h.save([{ itemId: 'piano', x: 0, z: 0, rot: 0 }], (items) => { restored = items; });
+  assert.deepEqual(restored, []);
+});
+
+test('logout drops the space so a late reply never leaks into the next account', async () => {
+  const s = fakeApi(), h = new Housing(s.api);
+  const slow = s.api.enter;
+  s.api.enter = async (...a) => { await new Promise((r) => setTimeout(r, 10)); return slow(...a); };
+  const pending = h.enter('sp1', { x: 0, z: 0, ry: 0 });
+  h.reset();
+  await assert.rejects(pending, (e) => e.code === 'SESSION_CHANGED');
+  assert.equal(h.active, false);
+  await h.save([{ itemId: 'bed_pink', x: 0, z: 0, rot: 0 }]);
+  assert.equal(s.calls.filter((c) => c[0] === 'save').length, 0);
+});
