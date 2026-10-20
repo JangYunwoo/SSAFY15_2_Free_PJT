@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { GUIDE_TEXT, guideRect, inkBounds, isTooSmall } from './drawGuide.js';
+import { BACK_LABEL, FRONT_LABEL, GUIDE_TEXT, guideRect, inkBounds, isTooSmall } from './drawGuide.js';
 
 // ============================================================
 //  내 차 그리기 판
@@ -7,6 +7,7 @@ import { GUIDE_TEXT, guideRect, inkBounds, isTooSmall } from './drawGuide.js';
 //  - 되돌리기는 획 단위 (점 단위로 되돌리면 한참 눌러야 함)
 //  - 포인터 이벤트 하나로 마우스·터치·펜을 같이 받음
 //  - 권장 영역 점선·실루엣은 판 위에 겹친 SVG. 캔버스에 안 그려서 PNG 에는 선과 흰 바탕만 남음
+//  - 앞·뒤 표시는 그리는 중에도 흐려지지 않게 따로 겹친 SVG (실루엣도 왼쪽을 봄)
 // ============================================================
 
 const COLORS = ['#2b2b33', '#ff6b6b', '#ff8fa3', '#ffb703', '#6ad28a', '#5aa9e6', '#9b7ede', '#8b5e3c', '#ffffff'];
@@ -16,6 +17,7 @@ const G = guideRect(W, H);
 
 // 가이드 박스 안에 흐리게 깔 옆모습 (판 좌표, 박스 77~691 × 115~397 안에 들어감)
 const CAR_BODY = 'M112 338 L112 296 Q116 268 152 262 L250 250 L318 192 Q334 178 362 177 L522 177 Q548 177 564 194 L616 250 L646 256 Q666 262 666 290 L666 338 Z';
+const HEADLIGHT = { cx: 124, cy: 286, r: 9 };   // 실루엣 앞(왼쪽) 끝의 전조등
 const CAR_WINDOWS = 'M272 250 L326 202 Q336 194 352 194 L430 194 L430 250 Z M446 194 L516 194 Q534 194 546 208 L586 250 L446 250 Z';
 
 export default function DrawCanvas({ onReady, disabled }) {
@@ -132,12 +134,17 @@ export default function DrawCanvas({ onReady, disabled }) {
           <path d={CAR_WINDOWS} className="draw-guide-glass" />
           <circle cx="214" cy="338" r="40" className="draw-guide-car" />
           <circle cx="566" cy="338" r="40" className="draw-guide-car" />
+          <circle {...HEADLIGHT} className="draw-guide-light" />
           <rect x={G.x} y={G.y} width={G.w} height={G.h} rx="14" className="draw-guide-box" />
           <text x={G.x + 12} y={G.y + G.h - 12} className="draw-guide-label">권장 영역</text>
         </svg>
+        <svg className="draw-heading" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" data-testid="draw-heading">
+          <text x={G.x / 2} y={H / 2} textAnchor="middle" className="draw-heading-front">{FRONT_LABEL}</text>
+          <text x={W - G.x / 2} y={H / 2} textAnchor="middle" className="draw-heading-back">{BACK_LABEL}</text>
+        </svg>
       </div>
       <p className="draw-tip" id={tipId}>
-        {GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이에요. 바탕은 흰색으로 두세요.
+        {GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이고, <b>왼쪽이 차 앞</b>이에요. 바탕은 흰색으로 두세요.
       </p>
     </div>
   );
