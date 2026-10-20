@@ -7,6 +7,7 @@ import { toast } from '../game/ui.js';
 import ModelSlot from './ModelSlot.jsx';
 import VehiclePreview from './VehiclePreview.jsx';
 import { createJob, uploadImage, watchJob, JOB_LABEL } from '../api/generationApi.js';
+import { FRONT_LABEL, BACK_LABEL } from './drawGuide.js';
 
 // ✏️ 작업실: 그리기 → 3D로 바꾸기 → 이름 짓기 → '내가 갖기' 또는 '상점에 올려 팔기'
 //  자동차의 3D로 바꾸기는 차 만들기(G)와 같은 AI 생성(업로드 → 생성 작업 → 지켜보기)을 씀
@@ -49,6 +50,8 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
     g.font = '12px Jua, sans-serif'; g.fillStyle = 'rgba(107,79,46,0.45)'; g.textAlign = 'center';
     if (kind === 'top') { g.beginPath(); g.arc(S / 2, 0, S * 0.16, 0, Math.PI); g.stroke(); g.fillText('목둘레', S / 2, S * 0.22); }
     else { g.beginPath(); g.moveTo(8, S - 6); g.lineTo(S - 8, S - 6); g.stroke(); g.fillText('바닥 (여기에 닿게 그려요)', S / 2, S - 12); }
+    // 자동차: 그림 왼쪽이 차 앞 (AI 생성이 그림 왼쪽을 앞(+z)으로 봄 · 차 만들기 판과 같은 표시)
+    if (kind === 'car') { g.font = '13px Jua, sans-serif'; g.textAlign = 'left'; g.fillText(FRONT_LABEL, 6, 18); g.textAlign = 'right'; g.fillText(BACK_LABEL, S - 6, 18); }
   }, [kind]);
 
   const ctx = () => canvasRef.current.getContext('2d', { willReadFrequently: true });

@@ -109,7 +109,7 @@ export async function equipMyVehicle(car) {
 
 // ---------- 그려서 내가 가진 차 (거래소 작품) ----------
 //  작업실 3D 변환이 붙기 전까지의 자리 모델: 옆에서 본 그림을 테두리대로 오린 판을 차 폭만큼 겹겹이 세움
-//  그림에서 칠한 곳만 잘라 쓰고(빈 곳은 버림) 비율 그대로 기본 차 길이·높이 안에 맞춤 · 그림 오른쪽이 차 앞(+z)
+//  그림에서 칠한 곳만 잘라 쓰고(빈 곳은 버림) 비율 그대로 기본 차 길이·높이 안에 맞춤 · 그림 왼쪽이 차 앞(+z, AI 생성과 같음)
 const LAYERS = 40;
 
 // 칠한 곳(알파 > 0)을 감싸는 상자 [x0, y0, x1, y1] (픽셀) · 아무것도 없으면 null
@@ -138,7 +138,7 @@ export async function drawnCarBody(url, look = DEFAULT_LOOK) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.offset.set(x0 / c.width, 1 - y1 / c.height); tex.repeat.set(bw / c.width, bh / c.height);
   const geo = new THREE.PlaneGeometry(len, hgt);
-  geo.rotateY(-Math.PI / 2); geo.translate(0, hgt / 2, 0);
+  geo.rotateY(Math.PI / 2); geo.translate(0, hgt / 2, 0); // 그림 왼쪽(-x) → 앞(+z)
   const mat = toonMat({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
   const out = new THREE.Group();
   for (let i = 0; i < LAYERS; i++) {

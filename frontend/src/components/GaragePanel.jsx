@@ -49,7 +49,8 @@ export default function GaragePanel({ engine }) {
     return () => watcher.current?.stop();
   }, [open, garage?.tab, loadMine]);
 
-  // 판에 획이 바뀌면 새 board 가 오므로 이전 크기 경고는 거둔다 (훅이라 창이 닫혀 있을 때 돌아가는 return 보다 위에 둠)
+  // 판에 획이 바뀌면 새 board 가 오므로 이전 크기 경고는 거둔다
+  // (아래 early return 보다 위에 있어야 열고 닫을 때 훅 개수가 바뀌지 않는다)
   useEffect(() => { setSmall(false); }, [board]);
 
   if (!open) return null;
