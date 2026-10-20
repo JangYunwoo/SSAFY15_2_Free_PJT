@@ -57,6 +57,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           </button>
         )}
         <ResidentsPanel />
+        {account && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 창작 거래소</button>}
         {!inside && <button type="button" className="pill btn-pill" title="내 차 부르기 (V)" onClick={() => engine?.callCar()}>🚗 내 차 <small>V</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="자동차를 그려서 만들기 (G)" onClick={() => engine?.openGarage()}>🎨 차 만들기 <small>G</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="택시 부르기 (T)" onClick={() => engine?.openCab()}>🚕 택시 <small>T</small></button>}

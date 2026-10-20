@@ -668,6 +668,11 @@ export class World {
           && (stx !== tx || stz !== tz)) return false;
       }
     }
+    return this.clearOfColliders(x, z, rad);
+  }
+
+  // 건물·가로등 같은 충돌체만 본다 (땅/물 판정은 canWalk)
+  clearOfColliders(x, z, rad = 0.3) {
     const seen = new Set();
     for (const [qx, qz] of [[x - rad, z - rad], [x + rad, z - rad], [x - rad, z + rad], [x + rad, z + rad]]) {
       const key = Math.floor(qx / 4) * 1000 + Math.floor(qz / 4);

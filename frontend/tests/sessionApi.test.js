@@ -45,10 +45,13 @@ test('pending write key is reused for the same member and action, isolated other
 });
 
 
-test('signup accepts server-sized IDs/nicknames and rejects passwords over 72 UTF-8 bytes', async () => {
+test('signup matches the real server 20-character login, 8-character nickname and password limits', async () => {
   const { checkSignup } = await import('../src/api/authApi.js');
-  const input = { loginId: 'a'.repeat(30), nickname: '주'.repeat(20), password: 'password123', password2: 'password123' };
+  const input = { loginId: 'a'.repeat(20), nickname: '주'.repeat(8), password: 'password123', password2: 'password123' };
   assert.equal(checkSignup(input), null);
+  assert.equal(checkSignup({ ...input, loginId: 'a'.repeat(21) }).field, 'loginId');
+  assert.equal(checkSignup({ ...input, nickname: '주'.repeat(9) }).field, 'nickname');
+  assert.equal(checkSignup({ ...input, password: 'p'.repeat(65) }).field, 'password');
   assert.equal(checkSignup({ ...input, password: '한'.repeat(25), password2: '한'.repeat(25) }).field, 'password');
 });
 
