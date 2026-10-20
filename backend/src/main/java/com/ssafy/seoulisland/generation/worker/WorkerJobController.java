@@ -1,7 +1,11 @@
 package com.ssafy.seoulisland.generation.worker;
 
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,6 +22,10 @@ import com.ssafy.seoulisland.generation.worker.WorkerDtos.FailRequest;
 import com.ssafy.seoulisland.generation.worker.WorkerDtos.FailResponse;
 import com.ssafy.seoulisland.generation.worker.WorkerDtos.HeartbeatRequest;
 import com.ssafy.seoulisland.generation.worker.WorkerDtos.HeartbeatResponse;
+import com.ssafy.seoulisland.global.error.ApiV1Exception;
+import com.ssafy.seoulisland.ops.WorkerPresence;
+import com.ssafy.seoulisland.ops.WorkerPresence.Action;
+import com.ssafy.seoulisland.ops.logging.JobMdcInterceptor;
 
 import jakarta.validation.Valid;
 
@@ -34,21 +42,36 @@ import jakarta.validation.Valid;
  * <p>브라우저는 이 경로에 접근하지 않는다. 인증은 사용자 세션이 아니라
  * {@link WorkerAuthFilter} 의 서비스 자격이고, claim 이후의 호출은 그 claim 에서 받은
  * lease token 까지 맞아야 통과한다.
+ *
+ * <p>모든 호출은 그 worker 의 생존 신호로도 기록된다({@link WorkerPresence}). 보고가 거절돼도
+ * worker 가 살아서 요청을 보냈다는 사실은 남긴다. 기록은 작업 처리와 별개라 실패해도 응답에 영향이 없다.
  */
 @RestController
 @RequestMapping("/internal/v1/generation-jobs")
 public class WorkerJobController {
 
-    private final WorkerJobService worker;
+    private static final Logger log = LoggerFactory.getLogger(WorkerJobController.class);
 
-    public WorkerJobController(WorkerJobService worker) {
+    private final WorkerJobService worker;
+    private final WorkerPresence presence;
+
+    public WorkerJobController(WorkerJobService worker, WorkerPresence presence) {
         this.worker = worker;
+        this.presence = presence;
     }
 
     @PostMapping("/claim")
     public ResponseEntity<ClaimResponse> claim(
             @RequestAttribute(WorkerAuthFilter.WORKER_ID_ATTRIBUTE) String workerId) {
-        return worker.claim(workerId)
+        Optional<ClaimResponse> claimed = Optional.empty();
+        try {
+            claimed = worker.claim(workerId);
+        } finally {
+            UUID jobId = claimed.map(ClaimResponse::jobId).orElse(null);
+            JobMdcInterceptor.putJobId(jobId);
+            presence.seen(workerId, jobId == null ? Action.IDLE : Action.CLAIM, jobId);
+        }
+        return claimed
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
@@ -59,7 +82,8 @@ public class WorkerJobController {
             @RequestHeader(WorkerAuthFilter.LEASE_TOKEN_HEADER) String leaseToken,
             @PathVariable UUID jobId,
             @Valid @RequestBody HeartbeatRequest request) {
-        return ResponseEntity.ok(worker.heartbeat(workerId, leaseToken, jobId, request));
+        return ResponseEntity.ok(report(workerId, Action.HEARTBEAT, jobId,
+                () -> worker.heartbeat(workerId, leaseToken, jobId, request)));
     }
 
     @PostMapping("/{jobId}/complete")
@@ -68,7 +92,8 @@ public class WorkerJobController {
             @RequestHeader(WorkerAuthFilter.LEASE_TOKEN_HEADER) String leaseToken,
             @PathVariable UUID jobId,
             @Valid @RequestBody CompleteRequest request) {
-        return ResponseEntity.ok(worker.complete(workerId, leaseToken, jobId, request));
+        return ResponseEntity.ok(report(workerId, Action.COMPLETE, jobId,
+                () -> worker.complete(workerId, leaseToken, jobId, request)));
     }
 
     @PostMapping("/{jobId}/fail")
@@ -77,6 +102,22 @@ public class WorkerJobController {
             @RequestHeader(WorkerAuthFilter.LEASE_TOKEN_HEADER) String leaseToken,
             @PathVariable UUID jobId,
             @Valid @RequestBody FailRequest request) {
-        return ResponseEntity.ok(worker.fail(workerId, leaseToken, jobId, request));
+        return ResponseEntity.ok(report(workerId, Action.FAIL, jobId,
+                () -> worker.fail(workerId, leaseToken, jobId, request)));
+    }
+
+    /**
+     * 작업 보고 공통. 생존 신호를 남기고, 보고가 거절되면 한 줄 경고를 남긴다.
+     * 임대 불일치(LEASE_INVALID)가 잦으면 worker 가 회수된 작업을 계속 붙잡고 있다는 신호다.
+     * 로그 문맥(requestId·jobId·workerId)은 MDC 가 붙인다. 임대 토큰은 적지 않는다.
+     */
+    private <T> T report(String workerId, Action action, UUID jobId, Supplier<T> call) {
+        presence.seen(workerId, action, jobId);
+        try {
+            return call.get();
+        } catch (ApiV1Exception e) {
+            log.warn("event=worker_report_rejected action={} code={}", action, e.code());
+            throw e;
+        }
     }
 }
