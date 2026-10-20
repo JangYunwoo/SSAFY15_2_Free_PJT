@@ -37,6 +37,11 @@ RETRY_ATTEMPTS = 4
 RETRY_BASE_SECONDS = 0.5
 RETRY_CAP_SECONDS = 15.0
 
+#: Field limits of the backend's `FailRequest` (`WorkerDtos.java`).
+FAIL_CODE_MAX = 60
+FAIL_MESSAGE_MAX = 500
+FAIL_STAGE_MAX = 40
+
 HEARTBEAT_STATUSES = (
     "PREPROCESSING",
     "GENERATING",
@@ -284,19 +289,26 @@ class BackendClient:
         return body or {}
 
     def fail(
-        self, job_id: str, code: str, message: str, retryable: bool
+        self,
+        job_id: str,
+        code: str,
+        message: str,
+        retryable: bool,
+        *,
+        stage: str | None = None,
     ) -> dict[str, Any]:
-        _, body = self._post(
-            f"/generation-jobs/{job_id}/fail",
-            {
-                "errorCode": code,
-                # Error text can quote a URL; never let a signature through.
-                "errorMessage": message[:1000],
-                "retryable": bool(retryable),
-            },
-            with_lease=True,
-        )
-        return body or {}
+        body: dict[str, Any] = {
+            "errorCode": code[:FAIL_CODE_MAX],
+            # The backend validator refuses anything longer with a 400, which
+            # would lose the report and leave the job to expire its lease.
+            "errorMessage": message[:FAIL_MESSAGE_MAX],
+            "retryable": bool(retryable),
+        }
+        if stage:
+            # Finer than the heartbeat status: tells an operator which step died.
+            body["failedStage"] = stage[:FAIL_STAGE_MAX]
+        _, response = self._post(f"/generation-jobs/{job_id}/fail", body, with_lease=True)
+        return response or {}
 
 
 def _parse(raw: bytes | None) -> dict[str, Any] | None:

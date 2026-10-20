@@ -64,17 +64,22 @@ public class GenerationObservability {
     }
 
     private void write(GenerationJobEvent event) {
-        String line = "event=job_%s jobId=%s status=%s worker=%s reason=%s durationMs=%s requestId=%s".formatted(
-                event.status().name().toLowerCase(),
+        String line = ("event=job_%s jobId=%s status=%s worker=%s reason=%s stage=%s attempt=%s"
+                + " retryInMs=%s durationMs=%s requestId=%s").formatted(
+                event.retryDelay() != null ? "retry_scheduled" : event.status().name().toLowerCase(),
                 event.jobId(),
                 event.status(),
                 event.workerId() == null ? "-" : event.workerId(),
                 event.reason() == null ? "-" : event.reason(),
+                event.stage() == null ? "-" : event.stage(),
+                event.attemptCount() == null ? "-" : event.attemptCount(),
+                event.retryDelay() == null ? "-" : event.retryDelay().toMillis(),
                 event.duration() == null ? "-" : event.duration().toMillis(),
                 RequestId.current() == null ? "-" : RequestId.current());
 
         // 실패는 바로 눈에 띄어야 한다. 성공은 조용히 쌓이면 된다.
-        if (event.status() == JobStatus.FAILED || event.status() == JobStatus.TIMEOUT) {
+        if (event.status() == JobStatus.FAILED || event.status() == JobStatus.TIMEOUT
+                || event.retryDelay() != null) {
             log.warn(line);
         } else {
             log.info(line);
@@ -84,26 +89,42 @@ public class GenerationObservability {
     /**
      * 작업 상태가 바뀌었다는 사실. 서비스가 관측 코드를 직접 알지 않도록 이벤트로 끊는다.
      *
-     * @param duration 접수부터 종료까지. 종료 전이가 아니면 {@code null}.
+     * @param duration     접수부터 종료까지. 종료 전이가 아니면 {@code null}.
+     * @param stage        실패한 세부 단계 (worker 가 보낸 값, 없으면 마지막 상태). 실패가 아니면 {@code null}.
+     * @param attemptCount 이 전이 직후의 시스템 재시도 횟수. 모르면 {@code null}.
+     * @param retryDelay   시스템 재시도로 대기열에 돌려보냈을 때 다음 시도까지의 간격. 아니면 {@code null}.
      */
     public record GenerationJobEvent(
             String jobId,
             JobStatus status,
             String workerId,
             String reason,
-            Duration duration) {
+            Duration duration,
+            String stage,
+            Integer attemptCount,
+            Duration retryDelay) {
 
         public static GenerationJobEvent of(String jobId, JobStatus status) {
-            return new GenerationJobEvent(jobId, status, null, null, null);
+            return new GenerationJobEvent(jobId, status, null, null, null, null, null, null);
         }
 
         public static GenerationJobEvent of(String jobId, JobStatus status, String workerId) {
-            return new GenerationJobEvent(jobId, status, workerId, null, null);
+            return new GenerationJobEvent(jobId, status, workerId, null, null, null, null, null);
         }
 
         public static GenerationJobEvent finished(String jobId, JobStatus status, String workerId,
                 String reason, Duration duration) {
-            return new GenerationJobEvent(jobId, status, workerId, reason, duration);
+            return new GenerationJobEvent(jobId, status, workerId, reason, duration, null, null, null);
+        }
+
+        /** 일시적 오류로 대기열에 돌려보냈다. {@code reason} 은 worker 가 보고한 오류 코드다. */
+        public static GenerationJobEvent retrying(String jobId, JobStatus status, String workerId,
+                String reason, String stage, int attemptCount, Duration retryDelay) {
+            return new GenerationJobEvent(jobId, status, workerId, reason, null, stage, attemptCount, retryDelay);
+        }
+
+        public GenerationJobEvent withStage(String failedStage, int attempts) {
+            return new GenerationJobEvent(jobId, status, workerId, reason, duration, failedStage, attempts, retryDelay);
         }
     }
 }

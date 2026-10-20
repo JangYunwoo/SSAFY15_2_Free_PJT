@@ -50,15 +50,18 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, UU
      *
      * <p>반드시 쓰기 트랜잭션 안에서 호출해야 잠금이 유지된다.
      * {@code ix_generation_jobs_queued} 부분 인덱스를 탄다.
+     *
+     * <p>시스템 재시도로 돌아온 작업은 {@code next_attempt_at} 이 지나야 집는다 (V13 backoff).
      */
     @Query(value = """
             SELECT * FROM generation_jobs
              WHERE status = 'QUEUED'
+               AND (next_attempt_at IS NULL OR next_attempt_at <= :now)
              ORDER BY created_at, id
              LIMIT 1
              FOR UPDATE SKIP LOCKED
             """, nativeQuery = true)
-    Optional<GenerationJob> claimNextQueued();
+    Optional<GenerationJob> claimNextQueued(@Param("now") Instant now);
 
     /** lease · heartbeat 만료 회수 스케줄러용 */
     List<GenerationJob> findByStatusInAndLeaseExpiresAtBefore(Collection<JobStatus> statuses, Instant cutoff);

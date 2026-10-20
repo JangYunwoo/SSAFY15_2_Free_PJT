@@ -11,11 +11,12 @@ processes, each with its own `WORKER_ID`.
 
 ```
 claim ─▶ download inputs (sha256 verified)
+      ─▶ check + decode each image (format, MIME, size, resolution, EXIF)
       ─▶ PREPROCESSING 10
       ─▶ provider.generate()          ← heartbeat thread keeps the lease alive
       ─▶ STYLING 70                   ← photo colour already on the vertices
       ─▶ normalize + measure · OPTIMIZING 85
-      ─▶ assert_conventions · render thumbnail
+      ─▶ assert_conventions · export GLB · glb_check (bytes) · render thumbnail
       ─▶ PUT model.glb + thumb.png · VALIDATING 95
       ─▶ complete(dimensions, polygon count, lineage)
 ```
@@ -32,6 +33,9 @@ ai-worker/
     backend.py                /internal/v1 client (claim/heartbeat/complete/fail)
     storage.py                presigned GET + PUT, checksum verification
     loop.py                   poll → claim → run → report state machine
+    inputs.py                 input image checks: format, MIME, size, resolution, decode, EXIF, resize
+    glb_check.py              parse the exported GLB bytes: structure, finiteness, bounds, budget
+    failures.py               standard error codes, retry class, player-facing message
     normalize.py              Y-up / front +Z / floor y=0 / metre scaling
     thumbnail.py              512px numpy software rasterizer (no GL context)
     photo_colors.py           photo → vertex colour transfer
@@ -84,6 +88,58 @@ live on the vertices, so a rigid rotation after projection carries them along;
 Vertex order and count are preserved throughout, which is what keeps the
 per-vertex colour array produced during generation valid.
 
+`assert_conventions` also checks the X/Z centring (1 mm) and that the Z extent
+equals `TARGET_CAR_LENGTH_M`. A raw provider mesh whose extent is outside
+`[1e-6, 1e6]` is refused before scaling (`MESH_INVALID`) rather than blown up
+into a "car".
+
+## Input and output validation
+
+**Inputs** (`inputs.prepare_image`, stage `INPUT_CHECK`). The backend sniffs
+headers at upload; the worker repeats that and adds a full decode, because a
+truncated body behind a valid header would otherwise crash the provider. In
+order, before any bitmap is allocated: non-empty, `≤ MAX_INPUT_BYTES`,
+magic bytes are PNG/JPEG/WebP, declared MIME agrees with the bytes, each side
+`≥ 64 px`, `≤ 16 M` pixels. Then decode, apply EXIF orientation, convert to
+**RGBA** (not RGB — the Hunyuan provider reads the alpha channel to tell a
+cut-out drawing from an opaque photo), and shrink to 2048 px on the long side.
+
+**Output** (`glb_check.inspect_glb`, stage `GLB_CHECK`). Runs on the exact bytes
+about to be uploaded: header and chunk layout, JSON, a default scene that
+reaches at least one mesh, identity node transforms, POSITION as float VEC3
+with `count > 0`, indices in range, every vertex finite (read from the BIN
+chunk, not just the JSON `min`/`max`), `min`/`max` that match the data,
+floor/centre/size against the job's `vehicleTemplate.limitConfig` (defaults
+equal the seeded `seoul-car` template), triangle and byte budget. A GLB that
+fails is **never uploaded**, so it can never be saved, driven or listed.
+
+| Code | Retry | Raised by |
+|---|---|---|
+| `INPUT_UNSUPPORTED_FORMAT` · `INPUT_MIME_MISMATCH` · `INPUT_IMAGE_CORRUPT` · `INPUT_RESOLUTION_TOO_SMALL` · `INPUT_RESOLUTION_TOO_LARGE` · `INPUT_TOO_LARGE` · `INPUT_CHECKSUM_MISMATCH` · `INVALID_INPUT` | no | input checks, checksum, provider |
+| `MESH_INVALID` · `MESH_CONVENTION_VIOLATION` | no | `normalize`, `assert_conventions` |
+| `OUTPUT_GLB_EMPTY` · `OUTPUT_GLB_CORRUPT` · `OUTPUT_MESH_MISSING` · `OUTPUT_NON_FINITE` · `OUTPUT_BOUNDS_INVALID` · `OUTPUT_TOO_LARGE` | no | `glb_check` |
+| `JOB_TIMEOUT` · `STORAGE_UNAVAILABLE` · `BACKEND_UNAVAILABLE` · `GPU_OUT_OF_MEMORY` · `GENERATION_FAILED` · `WORKER_INTERNAL_ERROR` | yes, within budget | deadline, storage, backend, provider |
+
+`errorMessage` starts with a Korean sentence from `failures.py` (the garage
+shows it verbatim), followed by the technical detail in brackets, cut to the
+backend's 500-character limit. The `fail` body also carries `failedStage`
+(`DOWNLOAD`, `INPUT_CHECK`, `GENERATE`, `NORMALIZE`, `CONVENTION_CHECK`,
+`EXPORT`, `GLB_CHECK`, `THUMBNAIL`, `UPLOAD`, `COMPLETE`).
+
+## Structured job log
+
+Logger `seoulisland_worker.events` writes one `key=value` line per event, in
+the same shape as the backend's `generation.ops`:
+
+```
+event=job_claimed   jobId=… provider=hunyuan attempt=0 stage=CLAIMED jobType=IMAGE_TO_VEHICLE
+event=job_stage     jobId=… provider=hunyuan attempt=0 stage=GENERATE durationMs=81234
+event=job_failed    jobId=… provider=hunyuan attempt=0 stage=GLB_CHECK totalMs=90412 errorCode=OUTPUT_BOUNDS_INVALID retryable=False
+event=job_completed jobId=… provider=hunyuan attempt=1 stage=COMPLETE totalMs=… backendStatus=SUCCEEDED validation=PASSED triangles=… glbBytes=…
+```
+
+No URL, token, image byte or player identifier is ever a field.
+
 ## Cancel and retry semantics
 
 **Cancellation: abandon, never `fail`.** When a heartbeat answers
@@ -101,14 +157,16 @@ the job now. Reporting anything would be rejected at best and corrupt the new
 attempt at worst.
 
 **System faults → `fail(retryable=true)`** — GPU OOM, storage 5xx, provider
-crash, job timeout. The backend owns the retry budget. As a courtesy the worker
+crash, job timeout. The backend owns the retry budget and spaces the attempts
+(`app.generation.retry-backoff`, 10 s doubling to a 2 min cap, stored in
+`generation_jobs.next_attempt_at`). As a courtesy the worker
 downgrades to `retryable=false` once `attemptCount >= MAX_SYSTEM_RETRIES`,
 because asking for a retry that cannot be granted only delays the user's error
 message by one round trip.
 
 **Content faults → `fail(retryable=false)`** — no FRONT view, undecodable
 image, input checksum mismatch, input over `MAX_INPUT_BYTES`, mesh that fails
-the convention check. Re-running identical inputs cannot produce a better
+the convention check, GLB that fails `glb_check`. Re-running identical inputs cannot produce a better
 result, so these must not consume the attempt budget.
 
 **Backend unreachable** (connection refused / timeout / 5xx) is never charged
@@ -224,6 +282,11 @@ sequence, auth header scoping, non-decreasing progress, the two presigned
 PUTs, a GLB that really does come back Y-up/floored/4.3 m long, a 512 px
 transparent thumbnail, `204` idling, `409 LEASE_INVALID` abandonment, cancel
 handling, retryable vs non-retryable failures, and log redaction.
+`test_inputs.py` (good/bad/corrupt/oversized/EXIF images), `test_glb_check.py`
+(empty, corrupt, mesh-less, NaN, lying bounds, off-floor/off-centre/oversize
+GLBs) and `test_failures.py` cover the validation layer; the loop contract
+test proves a rejected input never reaches the provider and a rejected GLB is
+never uploaded. None of this exercises real Hunyuan output.
 
 ## Installing the real Hunyuan3D-2mv path
 

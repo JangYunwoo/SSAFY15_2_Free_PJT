@@ -40,6 +40,16 @@ import trimesh
 #: Default slack for the floor-contact check: 0.1 mm at car scale.
 FLOOR_TOLERANCE_M = 1e-4
 
+#: Slack for "centred on X and Z" and "Z extent equals the target length".
+#: Same order as the floor check: anything larger is a bug, not rounding.
+ORIGIN_TOLERANCE_M = 1e-3
+
+#: A raw provider mesh outside this span is garbage, not a car at an odd
+#: unit: Hunyuan emits roughly a unit cube. Scaling a 1e-9 speck up to 4.3 m
+#: would "succeed" and ship noise.
+MIN_RAW_EXTENT = 1e-6
+MAX_RAW_EXTENT = 1e6
+
 #: Bounding box of the built-in starter car (``frontend/src/game/car.js``,
 #: wheels included). Its width-to-length ratio is the reference shape a thin
 #: generated car is widened back to.
@@ -126,6 +136,8 @@ def normalize_vehicle(
     span = vertices.max(axis=0) - vertices.min(axis=0)
     if span[0] <= 0 or span[2] <= 0:
         raise MeshError("mesh has zero extent along X or Z; cannot scale to a length")
+    if float(span.max()) < MIN_RAW_EXTENT or float(span.max()) > MAX_RAW_EXTENT:
+        raise MeshError(f"raw mesh extent {float(span.max()):.3g} is outside [{MIN_RAW_EXTENT}, {MAX_RAW_EXTENT}]")
 
     low = vertices.min(axis=0)
     high = vertices.max(axis=0)
@@ -183,7 +195,11 @@ def normalize_vehicle(
 
 
 def assert_conventions(
-    mesh: trimesh.Trimesh, tolerance: float = FLOOR_TOLERANCE_M
+    mesh: trimesh.Trimesh,
+    tolerance: float = FLOOR_TOLERANCE_M,
+    *,
+    target_length_m: float | None = None,
+    origin_tolerance: float = ORIGIN_TOLERANCE_M,
 ) -> list[str]:
     """List every convention the mesh breaks; empty list means it is shippable.
 
@@ -217,8 +233,24 @@ def assert_conventions(
             f"(tolerance {tolerance})"
         )
 
-    span = vertices.max(axis=0) - vertices.min(axis=0)
+    low = vertices.min(axis=0)
+    high = vertices.max(axis=0)
+    span = high - low
     for axis, name in enumerate(("width (X)", "height (Y)", "length (Z)")):
         if span[axis] <= 0:
             violations.append(f"mesh is degenerate: zero {name} extent")
+
+    # The vehicle template places wheels, seat and camera relative to the
+    # origin, so an off-centre car drives with its body beside its wheels.
+    centre_x = float((low[0] + high[0]) / 2.0)
+    centre_z = float((low[2] + high[2]) / 2.0)
+    if abs(centre_x) > origin_tolerance or abs(centre_z) > origin_tolerance:
+        violations.append(
+            f"origin broken: bounding box centred at x={centre_x:.6f}, z={centre_z:.6f}, "
+            f"expected 0 (tolerance {origin_tolerance})"
+        )
+    if target_length_m is not None and abs(float(span[2]) - target_length_m) > origin_tolerance:
+        violations.append(
+            f"length (Z) is {float(span[2]):.6f} m, expected {target_length_m} m"
+        )
     return violations

@@ -62,6 +62,8 @@ class StubState:
     heartbeat_count: int = 0
     #: `(index, body) -> (status, payload)`; index is 1-based.
     on_heartbeat: Callable[[int, dict], tuple[int, dict | None]] | None = None
+    #: Status every presigned PUT answers with; 503 simulates a storage outage.
+    put_status: int = 200
     lock: threading.Lock = field(default_factory=threading.Lock)
 
     def record(self, call: Call) -> None:
@@ -127,6 +129,9 @@ class StubHandler(BaseHTTPRequestHandler):
         key = self.path.split("?")[0]
         data = self._read_body()
         self.state.record(Call("PUT", self.path, self._headers(), data))
+        if self.state.put_status != 200:
+            self._send(self.state.put_status, {"code": "UNAVAILABLE"})
+            return
         with self.state.lock:
             self.state.uploads[key] = data
         self._send(200, {"ok": True})
@@ -531,6 +536,203 @@ class FailureTests(LoopContractCase):
         self.assertEqual(processed, 1)
         claims = [path for path in self.state.paths() if path.endswith("/claim")]
         self.assertEqual(len(claims), 3)
+
+
+class ShapeProvider:
+    """Returns a fixed raw mesh, so the output checks see exactly that shape."""
+
+    name = "shape"
+
+    def __init__(self, mesh: trimesh.Trimesh) -> None:
+        self._mesh = mesh
+
+    def load(self) -> None:
+        pass
+
+    def generate(self, views, params) -> GeneratedMesh:
+        return GeneratedMesh(mesh=self._mesh.copy(), metadata={"provider": self.name})
+
+
+class CountingProvider(FakeProvider):
+    """The fake provider, counting calls: proves a bad input never reaches the GPU."""
+
+    def __init__(self, config: WorkerConfig) -> None:
+        super().__init__(config)
+        self.calls = 0
+
+    def generate(self, views, params) -> GeneratedMesh:
+        self.calls += 1
+        return super().generate(views, params)
+
+
+class InputValidationTests(LoopContractCase):
+    def run_with_front(self, data: bytes, mime: str = "image/png") -> CountingProvider:
+        self.front = data
+        self.state.inputs["/objects/inputs/front.png"] = data
+        job = self.job_payload()
+        job["inputs"][0]["mimeType"] = mime
+        self.state.jobs.append(job)
+        provider = CountingProvider(self.config())
+        self.run_worker(provider=provider)
+        return provider
+
+    def assert_input_rejected(self, provider: CountingProvider, code: str) -> dict:
+        failure = self.failures()[0].body
+        self.assertEqual(failure["errorCode"], code)
+        self.assertIs(failure["retryable"], False)
+        self.assertEqual(failure["failedStage"], "INPUT_CHECK")
+        self.assertEqual(provider.calls, 0)
+        self.assertEqual(self.puts(), [])
+        self.assertEqual(self.completes(), [])
+        return failure
+
+    def test_corrupt_image_is_refused_before_generation(self):
+        broken = png_bytes(640, 480)[:120]
+        provider = self.run_with_front(broken)
+        failure = self.assert_input_rejected(provider, "INPUT_IMAGE_CORRUPT")
+        # The garage shows errorMessage verbatim: a sentence first, detail after.
+        self.assertTrue(failure["errorMessage"].startswith("그림 파일이 손상됐어요"))
+
+    def test_unsupported_format(self):
+        buffer = io.BytesIO()
+        Image.new("RGB", (640, 480)).save(buffer, format="GIF")
+        provider = self.run_with_front(buffer.getvalue())
+        self.assert_input_rejected(provider, "INPUT_UNSUPPORTED_FORMAT")
+
+    def test_mime_that_disagrees_with_the_bytes(self):
+        buffer = io.BytesIO()
+        Image.new("RGB", (640, 480)).save(buffer, format="JPEG")
+        provider = self.run_with_front(buffer.getvalue(), mime="image/png")
+        self.assert_input_rejected(provider, "INPUT_MIME_MISMATCH")
+
+    def test_image_too_small(self):
+        provider = self.run_with_front(png_bytes(40, 40))
+        self.assert_input_rejected(provider, "INPUT_RESOLUTION_TOO_SMALL")
+
+    def test_oversized_file_is_refused_by_the_byte_limit(self):
+        self.front = png_bytes(640, 480)
+        self.state.inputs["/objects/inputs/front.png"] = self.front
+        self.state.jobs.append(self.job_payload())
+        self.run_worker(provider=ExplodingProvider(), config=self.config(max_input_bytes=100))
+        failure = self.failures()[0].body
+        self.assertEqual(failure["errorCode"], "INPUT_TOO_LARGE")
+        self.assertIs(failure["retryable"], False)
+
+
+class OutputValidationTests(LoopContractCase):
+    def run_shape(self, mesh: trimesh.Trimesh) -> dict:
+        self.state.jobs.append(self.job_payload())
+        with self.assertLogs("seoulisland_worker", level="INFO") as captured:
+            self.run_worker(provider=ShapeProvider(mesh))
+        self.log_lines = [record.getMessage() for record in captured.records]
+        # A result that failed validation must never be uploaded, so it can
+        # never be saved, driven or listed.
+        self.assertEqual(self.puts(), [])
+        self.assertEqual(self.completes(), [])
+        failure = self.failures()[0].body
+        self.assertIs(failure["retryable"], False)
+        return failure
+
+    def test_out_of_bounds_car_is_never_uploaded(self):
+        tower = trimesh.creation.box(extents=(1.0, 10.0, 1.0))  # 43 m tall at 4.3 m long
+        failure = self.run_shape(tower)
+        self.assertEqual(failure["errorCode"], "OUTPUT_BOUNDS_INVALID")
+        self.assertEqual(failure["failedStage"], "GLB_CHECK")
+        self.assertIn("heightM", failure["errorMessage"])
+
+    def test_template_limits_from_the_claim_are_applied(self):
+        job = self.job_payload()
+        job["vehicleTemplate"]["limitConfig"] = {"bounds": {"lengthM": {"min": 5.0, "max": 6.0}}}
+        self.state.jobs.append(job)
+        self.run_worker()
+        self.assertEqual(self.failures()[0].body["errorCode"], "OUTPUT_BOUNDS_INVALID")
+        self.assertEqual(self.puts(), [])
+
+    def test_non_finite_mesh_is_refused(self):
+        mesh = trimesh.creation.box()
+        vertices = np.asarray(mesh.vertices).copy()
+        vertices[0] = np.nan
+        mesh = trimesh.Trimesh(vertices=vertices, faces=mesh.faces, process=False)
+        failure = self.run_shape(mesh)
+        self.assertEqual(failure["errorCode"], "MESH_INVALID")
+        self.assertEqual(failure["failedStage"], "NORMALIZE")
+
+    def test_empty_mesh_is_refused(self):
+        empty = trimesh.Trimesh(vertices=np.zeros((0, 3)), faces=np.zeros((0, 3), dtype=np.int64),
+                                process=False)
+        self.assertEqual(self.run_shape(empty)["errorCode"], "MESH_INVALID")
+
+    def test_failure_leaves_a_structured_log_line(self):
+        self.run_shape(trimesh.creation.box(extents=(1.0, 10.0, 1.0)))
+        failed = [line for line in self.log_lines if line.startswith("event=job_failed")]
+        self.assertEqual(len(failed), 1, self.log_lines)
+        fields = dict(token.split("=", 1) for token in failed[0].split())
+        self.assertEqual(fields["jobId"], str(uuid.UUID(int=7)))
+        self.assertEqual(fields["provider"], "shape")
+        self.assertEqual(fields["stage"], "GLB_CHECK")
+        self.assertEqual(fields["attempt"], "0")
+        self.assertEqual(fields["errorCode"], "OUTPUT_BOUNDS_INVALID")
+        self.assertEqual(fields["retryable"], "False")
+        self.assertIn("totalMs", fields)
+        stages = [line for line in self.log_lines if line.startswith("event=job_stage")]
+        self.assertTrue(any("stage=GENERATE" in line and "durationMs=" in line for line in stages))
+        joined = "\n".join(self.log_lines)
+        self.assertNotIn(SIGNATURE, joined)
+        self.assertNotIn(LEASE_TOKEN, joined)
+
+
+class RetryPolicyTests(LoopContractCase):
+    def test_storage_outage_is_retryable_after_bounded_in_process_retries(self):
+        self.state.jobs.append(self.job_payload())
+        self.state.put_status = 503
+        self.run_worker()
+        failure = self.failures()[0].body
+        self.assertEqual(failure["errorCode"], "STORAGE_UNAVAILABLE")
+        self.assertIs(failure["retryable"], True)
+        self.assertEqual(failure["failedStage"], "UPLOAD")
+        # storage.RETRY_ATTEMPTS PUTs for the model, then it gives up: no thumbnail, no complete.
+        self.assertEqual(len(self.puts()), 3)
+        self.assertEqual(self.completes(), [])
+
+    def test_job_timeout_is_retryable(self):
+        self.state.jobs.append(self.job_payload())
+        self.run_worker(config=self.config(job_timeout_seconds=-1.0))
+        failure = self.failures()[0].body
+        self.assertEqual(failure["errorCode"], "JOB_TIMEOUT")
+        self.assertIs(failure["retryable"], True)
+        self.assertEqual(self.puts(), [])
+
+    def test_last_attempt_turns_a_transient_fault_terminal(self):
+        self.state.jobs.append(self.job_payload(attempt=2))
+        self.run_worker(config=self.config(job_timeout_seconds=-1.0))
+        failure = self.failures()[0].body
+        self.assertEqual(failure["errorCode"], "JOB_TIMEOUT")
+        self.assertIs(failure["retryable"], False)
+
+    def test_content_faults_stay_terminal_on_the_first_attempt(self):
+        self.state.jobs.append(self.job_payload(attempt=0))
+        self.run_worker(provider=RefusingProvider())
+        self.assertIs(self.failures()[0].body["retryable"], False)
+
+    def test_failure_message_fits_the_backend_limit(self):
+        class Verbose(ExplodingProvider):
+            def generate(self, views, params):
+                raise RuntimeError("x" * 5000)
+
+        self.state.jobs.append(self.job_payload())
+        self.run_worker(provider=Verbose())
+        self.assertLessEqual(len(self.failures()[0].body["errorMessage"]), 500)
+
+
+class CompletionMetadataTests(LoopContractCase):
+    def test_complete_reports_input_shape_and_glb_check(self):
+        self.state.jobs.append(self.job_payload())
+        self.run_worker()
+        metadata = self.completes()[0].body["metadata"]
+        self.assertEqual(metadata["glbCheck"], "passed")
+        self.assertGreater(metadata["glbTriangleCount"], 0)
+        self.assertEqual(metadata["inputs"]["FRONT"]["widthPx"], 640)
+        self.assertEqual(metadata["inputs"]["FRONT"]["mimeType"], "image/png")
 
 
 class FakeProviderTests(unittest.TestCase):
