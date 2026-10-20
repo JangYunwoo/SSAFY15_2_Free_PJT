@@ -1,291 +1,410 @@
 package com.ssafy.seoulisland.market;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.regex.Pattern;
-
-import org.springframework.dao.DataIntegrityViolationException;
+import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.mvp.BusinessOperations;
+import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
+import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
+import java.time.OffsetDateTime;
+import java.util.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.ColumnMapRowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+import static com.ssafy.seoulisland.market.MarketDtos.*;
 
-import com.ssafy.seoulisland.economy.CoinLegType;
-import com.ssafy.seoulisland.economy.CoinReasonType;
-import com.ssafy.seoulisland.economy.CoinTransaction;
-import com.ssafy.seoulisland.economy.CoinTransactionRepository;
-import com.ssafy.seoulisland.global.error.ApiV1Exception;
-import com.ssafy.seoulisland.global.error.ErrorCode;
-import com.ssafy.seoulisland.identity.GamePlayer;
-import com.ssafy.seoulisland.identity.GamePlayerRepository;
-import com.ssafy.seoulisland.market.MarketDtos.CreateListingRequest;
-import com.ssafy.seoulisland.market.MarketDtos.EarningsResponse;
-import com.ssafy.seoulisland.market.MarketDtos.ListingView;
-import com.ssafy.seoulisland.market.MarketDtos.PurchaseResponse;
-import com.ssafy.seoulisland.market.MarketDtos.Sale;
-
-/**
- * 창작 장터: 작품 올리기 · 둘러보기 · 사기 · 판매 중지 · 판매 수익.
- *
- * <p>예전에는 프론트가 localStorage 에 가짜 장터를 들고 있었다. 이제 작품·구매·벨 이동이 모두
- * 서버에 남고, 벨 이동은 {@code coin_transactions} 원장에 한 줄씩 기록된다.
- *
- * <p><b>구매의 잠금 순서는 작품 → 지갑(플레이어 id 오름차순)</b>이다. 작품 행을 먼저 잠가
- * 판매 중지·같은 작품 동시 구매와 줄을 세우고, 구매자와 작가 지갑은 id 순서로 잠근다.
- * A 가 B 의 작품을, B 가 A 의 작품을 동시에 사도 두 요청이 같은 순서로 잠가서 교착하지 않는다.
- *
- * <p>수수료(가격의 10%)는 아무에게도 적립하지 않는다. 구매자에게서 빠진 벨 중 작가 몫만
- * 작가에게 가고 나머지는 사라진다(코인 소각). 시스템 진열품은 작가가 없어 전액이 사라진다.
- */
 @Service
+@Transactional(readOnly=true)
 public class MarketService {
+    private final JdbcClient db;
+    private final JsonMapper json;
+    private final BusinessOperations operations;
+    private final GlbValidator files;
+    private final int feeBps;
+    private static final String VERSION_SELECT="""
+        SELECT v.id,v.design_id,v.version_no,v.template_id,v.checksum,v.scan_status,v.moderation_status,v.created_at,
+               d.creator_player_id,d.title,d.description,t.category,t.version AS template_version,t.slot,t.enabled
+        FROM design_versions v JOIN designs d ON d.id=v.design_id JOIN design_templates t ON t.id=v.template_id
+        """;
+    private static final String LISTING_SELECT="""
+        SELECT l.id,l.design_version_id,l.seller_player_id,l.price,l.listing_version,l.status,l.created_at,
+               d.title,d.description,p.nickname AS creator_nickname,t.category,t.id AS template_id,t.slot,
+               v.checksum,v.moderation_status
+        FROM market_listings l JOIN design_versions v ON v.id=l.design_version_id
+        JOIN designs d ON d.id=v.design_id JOIN design_templates t ON t.id=v.template_id
+        JOIN players p ON p.id=l.seller_player_id
+        """;
 
-    static final long MIN_PRICE = 50;
-    static final long MAX_PRICE = 3000;
-    static final int MAX_NAME = 12;
-    static final int MAX_ART = 700_000;
-    static final int MAX_MODEL_URL = 512;
-    static final String ART_PREFIX = "data:image/png;base64,";
-    private static final Pattern HEX_COLOR = Pattern.compile("^#[0-9a-fA-F]{6}$");
-
-    private final MarketListingRepository listings;
-    private final MarketPurchaseRepository purchases;
-    private final GamePlayerRepository players;
-    private final CoinTransactionRepository coinTransactions;
-
-    public MarketService(MarketListingRepository listings, MarketPurchaseRepository purchases,
-            GamePlayerRepository players, CoinTransactionRepository coinTransactions) {
-        this.listings = listings;
-        this.purchases = purchases;
-        this.players = players;
-        this.coinTransactions = coinTransactions;
+    public MarketService(JdbcClient db,JsonMapper json,BusinessOperations operations,GlbValidator files,
+                         @Value("${app.market.fee-bps:500}") int feeBps) {
+        if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
+        this.db=db; this.json=json; this.operations=operations; this.files=files; this.feeBps=feeBps;
     }
 
-    /** 장터 수수료: 가격의 10% 반올림. */
-    static long feeOf(long price) {
-        return Math.round(price * 0.1);
+    private Map<String,Object> row(String sql,Object... args) {
+        return db.sql(sql).params(args).query(new ColumnMapRowMapper()).optional()
+            .orElseThrow(()->new ApiProblem(404,"NOT_FOUND","대상을 찾을 수 없습니다."));
+    }
+    private List<Map<String,Object>> rows(String sql,Object... args) { return db.sql(sql).params(args).query().listOfRows(); }
+    private boolean exists(String sql,Object... args) { return db.sql(sql).params(args).query(Boolean.class).single(); }
+    private void update(String sql,Object... args) { db.sql(sql).params(args).update(); }
+    private UUID player(UUID account,boolean lock) {
+        return db.sql("SELECT id FROM players WHERE account_id=?"+(lock?" FOR UPDATE":""))
+            .param(account).query(UUID.class).optional().orElseThrow(()->new ApiProblem(401,"AUTH_REQUIRED","플레이어를 찾을 수 없습니다."));
+    }
+    private void admin(UUID account) {
+        if (!exists("SELECT EXISTS(SELECT 1 FROM accounts WHERE id=? AND role='ADMIN' AND status='ACTIVE')",account))
+            throw new ApiProblem(403,"ADMIN_REQUIRED","관리자 권한이 필요합니다.");
+    }
+    private Map<String,Object> view(Map<String,Object> raw) {
+        Map<String,Object> result=new LinkedHashMap<>();
+        raw.forEach((key,value)-> {
+            StringBuilder name=new StringBuilder(); boolean upper=false;
+            for(char c:key.toCharArray()) { if(c=='_') upper=true; else { name.append(upper?Character.toUpperCase(c):c); upper=false; } }
+            Object output=value instanceof Timestamp time?time.toInstant().toString():value;
+            if(key.equals("rules")) output=json.readTree(value.toString());
+            result.put(name.toString(),output);
+        });
+        return result;
+    }
+    private Map<String,Object> version(UUID id,boolean lock) {
+        return row(VERSION_SELECT+" WHERE v.id=?"+(lock?" FOR UPDATE OF v":""),id);
+    }
+    private void approved(Map<String,Object> v) {
+        if (!"APPROVED".equals(v.get("moderation_status")) || !"PASSED".equals(v.get("scan_status")))
+            throw new ApiProblem(409,"DESIGN_NOT_APPROVED","검수 승인된 디자인만 사용할 수 있습니다.");
+        if (!Boolean.TRUE.equals(v.get("enabled"))) throw new ApiProblem(409,"INCOMPATIBLE_TEMPLATE","비활성 템플릿입니다.");
+    }
+    public static String etag(long version) { return "\""+version+"\""; }
+    private long match(String header) {
+        if(header==null) throw new ApiProblem(428,"IF_MATCH_REQUIRED","상세 응답의 ETag를 If-Match로 보내 주세요.");
+        if(!header.matches("\"[1-9][0-9]{0,18}\"")) throw new ApiProblem(400,"INVALID_REQUEST","If-Match는 큰따옴표로 감싼 판매 글 버전입니다.");
+        try { return Long.parseLong(header.substring(1,header.length()-1)); }
+        catch(NumberFormatException e) { throw new ApiProblem(400,"INVALID_REQUEST","올바른 판매 글 버전을 입력해 주세요."); }
+    }
+    private void current(Map<String,Object> listing,long expected) {
+        if(!"ACTIVE".equals(listing.get("status"))) throw new ApiProblem(409,"LISTING_NOT_ACTIVE","판매가 중단되었습니다.");
+        if(((Number)listing.get("listing_version")).longValue()!=expected)
+            throw new ApiProblem(412,"PRICE_CHANGED","가격 또는 판매 글이 변경되었습니다. 상세를 다시 확인해 주세요.");
     }
 
-    // --- 둘러보기 ------------------------------------------------------------
-
-    /**
-     * 장터 목록. 로그인하지 않았으면 {@code me} 가 null 이고 판매 중인 작품만 보인다.
-     * 로그인했으면 내가 올린 작품(심사 대기 포함)과 내가 산 작품도 함께 보인다.
-     */
-    @Transactional(readOnly = true)
-    public List<ListingView> list(UUID me) {
-        List<MarketListing> found = me == null
-                ? listings.findOnSale(ReviewStatus.APPROVED)
-                : listings.findVisibleTo(me, ReviewStatus.APPROVED);
-        Set<UUID> owned = me == null ? Set.of() : new HashSet<>(purchases.findListingIdsByBuyer(me));
-        Map<UUID, Long> sold = soldCounts(found);
-        return found.stream()
-                .map(listing -> view(listing, me, owned.contains(listing.getId()),
-                        sold.getOrDefault(listing.getId(), 0L)))
-                .toList();
-    }
-
-    private Map<UUID, Long> soldCounts(List<MarketListing> found) {
-        Map<UUID, Long> sold = new HashMap<>();
-        if (found.isEmpty()) {
-            return sold;
-        }
-        List<UUID> ids = found.stream().map(MarketListing::getId).toList();
-        for (Object[] row : purchases.countByListingIds(ids)) {
-            sold.put((UUID) row[0], ((Number) row[1]).longValue());
-        }
-        return sold;
-    }
-
-    // --- 올리기 ----------------------------------------------------------------
-
-    /** 새 작품은 심사 대기로 들어간다. 자동 심사({@link MarketReviewJob})가 통과시키기 전까지 남에게 안 보인다. */
-    @Transactional
-    public ListingView create(UUID me, CreateListingRequest request) {
-        if (request == null) {
-            throw invalid("요청 본문이 필요해요.");
-        }
-        MarketKind kind = MarketKind.fromApi(request.kind());
-        if (kind == null) {
-            throw invalid("종류는 top · furniture · car 중 하나예요.");
-        }
-        String name = request.name() == null ? "" : request.name().trim();
-        int nameLength = name.codePointCount(0, name.length());
-        if (nameLength < 1 || nameLength > MAX_NAME) {
-            throw invalid("이름은 1~%d자로 지어 주세요.".formatted(MAX_NAME));
-        }
-        Long price = request.price();
-        if (price == null || price < MIN_PRICE || price > MAX_PRICE || price % 10 != 0) {
-            throw invalid("가격은 %d~%d 벨, 10 벨 단위로 정해 주세요.".formatted(MIN_PRICE, MAX_PRICE));
-        }
-        String art = request.art();
-        if (art == null || !art.startsWith(ART_PREFIX) || art.length() <= ART_PREFIX.length()) {
-            throw invalid("그림이 없어요.");
-        }
-        if (art.length() > MAX_ART) {
-            throw invalid("그림이 너무 커요.");
-        }
-        String base = blankToNull(request.base());
-        if (base != null && !HEX_COLOR.matcher(base).matches()) {
-            throw invalid("바탕색은 #rrggbb 형식이어야 해요.");
-        }
-        String modelUrl = blankToNull(request.modelUrl());
-        if (modelUrl != null && modelUrl.length() > MAX_MODEL_URL) {
-            throw invalid("모델 주소가 너무 길어요.");
-        }
-
-        GamePlayer creator = players.findById(me).orElseThrow(ApiV1Exception::notFound);
-        MarketListing listing = listings.saveAndFlush(new MarketListing(kind, name, price, art, base,
-                modelUrl, creator.getId(), creator.getNickname()));
-        return view(listing, me, false, 0);
-    }
-
-    // --- 사기 ------------------------------------------------------------------
-
-    @Transactional
-    public PurchaseResponse purchase(UUID me, UUID listingId) {
-        // 1) 작품 잠금. 같은 작품의 판매 중지·동시 구매가 여기서 줄을 선다.
-        MarketListing listing = listings.findByIdForUpdate(listingId).orElseThrow(ApiV1Exception::notFound);
-        if (listing.isCreatedBy(me)) {
-            throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "내가 만든 작품이에요", "listingId", listingId);
-        }
-        if (!listing.isOnSale()) {
-            throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION, "판매가 끝난 작품이에요",
-                    "listingId", listingId);
-        }
-        if (purchases.existsByListingIdAndBuyerPlayerId(listingId, me)) {
-            throw ApiV1Exception.detailed(ErrorCode.ALREADY_PURCHASED, "이미 산 작품이에요", "listingId", listingId);
-        }
-
-        long price = listing.getPrice();
-        long fee = feeOf(price);
-        long net = price - fee;
-
-        // 2) 지갑 잠금. 교착을 피하려고 언제나 id 오름차순으로 잠근다.
-        UUID creatorId = listing.getCreatorPlayerId();
-        Map<UUID, GamePlayer> wallets = lockInOrder(me, creatorId);
-        GamePlayer buyer = wallets.get(me);
-        if (buyer == null) {
-            throw ApiV1Exception.notFound();
-        }
-
-        // 0 벨 거래는 원장이 받지 않는다 (ck_coin_transaction_amount). 최소 가격이 50 이라 보통은 없다.
-        if (price > 0) {
-            if (!buyer.debit(price)) {
-                throw ApiV1Exception.detailed(ErrorCode.INSUFFICIENT_COIN, "벨이 모자라요",
-                        "price", price, "coinBalance", buyer.getCoinBalance());
-            }
-            coinTransactions.save(new CoinTransaction(buyer, -price, buyer.getCoinBalance(),
-                    CoinReasonType.MARKET_BUY, listingId, null, CoinLegType.BUYER_DEBIT));
-        }
-
-        GamePlayer creator = creatorId == null ? null : wallets.get(creatorId);
-        if (creator != null && net > 0) {
-            creator.credit(net);
-            coinTransactions.save(new CoinTransaction(creator, net, creator.getCoinBalance(),
-                    CoinReasonType.CREATOR_ROYALTY, listingId, null, CoinLegType.CREATOR_CREDIT));
-        }
-
+    // 모든 페이지는 생성 시각+UUID로 정렬한다. 큰 offset이나 클라이언트 SQL 조각을 받지 않는다.
+    private String cursor(String cursor,String alias,List<Object> args,int size) {
+        if(size<1 || size>100) throw new ApiProblem(400,"INVALID_REQUEST","size는 1~100입니다.");
+        if(cursor==null) return "";
         try {
-            purchases.saveAndFlush(new MarketPurchase(listingId, me, price, fee, net));
-        } catch (DataIntegrityViolationException e) {
-            // 작품 행 잠금으로 보통은 위 검사에서 걸러진다. 그래도 DB 유일 조건이 최종 방어선이다.
-            String message = String.valueOf(e.getMostSpecificCause().getMessage());
-            if (message.contains("uq_market_purchase_listing_buyer")) {
-                throw ApiV1Exception.of(ErrorCode.ALREADY_PURCHASED, "이미 산 작품이에요");
-            }
-            throw e;
+            if(cursor.length()>200) throw new IllegalArgumentException();
+            String[] parts=new String(Base64.getUrlDecoder().decode(cursor),StandardCharsets.UTF_8).split("\\|",-1);
+            if(parts.length!=2) throw new IllegalArgumentException();
+            OffsetDateTime time=OffsetDateTime.parse(parts[0]); UUID id=UUID.fromString(parts[1]);
+            args.add(time); args.add(time); args.add(id);
+            return " AND ("+alias+".created_at<? OR ("+alias+".created_at=? AND "+alias+".id<?))";
+        } catch(IllegalArgumentException|java.time.DateTimeException e) {
+            throw new ApiProblem(400,"INVALID_REQUEST","올바른 cursor를 입력해 주세요.");
         }
-
-        ListingView view = view(listing, me, true, purchases.countByListingId(listingId));
-        return new PurchaseResponse(view, buyer.getCoinBalance(), fee, net);
+    }
+    private Map<String,Object> page(List<Map<String,Object>> raw,int size) {
+        var items=raw.stream().limit(size).map(this::view).toList();
+        String next=null;
+        if(raw.size()>size) {
+            var last=items.getLast();
+            next=Base64.getUrlEncoder().withoutPadding().encodeToString((last.get("createdAt")+"|"+last.get("id")).getBytes(StandardCharsets.UTF_8));
+        }
+        Map<String,Object> result=new LinkedHashMap<>(); result.put("items",items); result.put("nextCursor",next); return result;
     }
 
-    private Map<UUID, GamePlayer> lockInOrder(UUID buyerId, UUID creatorId) {
-        List<UUID> ids = new ArrayList<>();
-        ids.add(buyerId);
-        if (creatorId != null && !creatorId.equals(buyerId)) {
-            ids.add(creatorId);
-        }
-        ids.sort(null);
-        Map<UUID, GamePlayer> locked = new HashMap<>();
-        for (UUID id : ids) {
-            players.findByIdForUpdate(id).ifPresent(player -> locked.put(id, player));
-        }
-        return locked;
-    }
+    public Object templates() { return rows("SELECT id,category,version,slot,name,rules FROM design_templates WHERE enabled=true ORDER BY id").stream().map(this::view).toList(); }
 
-    // --- 판매 중지 ---------------------------------------------------------------
-
-    /** 작가만 멈출 수 있다. 남의 작품은 존재 사실도 숨긴다(404). 이미 산 사람의 소유는 그대로다. */
     @Transactional
-    public ListingView stop(UUID me, UUID listingId) {
-        MarketListing listing = listings.findByIdForUpdate(listingId)
-                .filter(found -> found.isCreatedBy(me))
-                .orElseThrow(ApiV1Exception::notFound);
-        listing.stop();
-        listings.flush();
-        return view(listing, me, purchases.existsByListingIdAndBuyerPlayerId(listingId, me),
-                purchases.countByListingId(listingId));
+    public Result createDesign(UUID account,CreateDesign input,String key) {
+        UUID actor=player(account,true);
+        return operations.execute(actor,"MARKET_DESIGN_CREATE",key,json.writeValueAsString(input),201,op->{
+            UUID id=UUID.randomUUID();
+            update("INSERT INTO designs(id,creator_player_id,title,description) VALUES(?,?,?,?)",id,actor,input.title().strip(),input.description()==null?"":input.description().strip());
+            return view(row("SELECT * FROM designs WHERE id=?",id));
+        });
     }
 
-    // --- 판매 수익 ---------------------------------------------------------------
+    @Transactional
+    public Result uploadVersion(UUID account,UUID design,String templateId,byte[] artifact,String key) {
+        // 검사 실패는 DB에 저장하지 않는다. 사용자 제출 파일은 승인 전에는 제작자/관리자만 볼 수 있다.
+        String checksum=files.validate(artifact);
+        UUID actor=player(account,true);
+        return operations.execute(actor,"MARKET_VERSION_UPLOAD",key,design+":"+templateId+":"+checksum,201,op->{
+            row("SELECT id FROM designs WHERE id=? AND creator_player_id=? FOR UPDATE",design,actor);
+            var template=row("SELECT id,category,rules FROM design_templates WHERE id=? AND enabled=true",templateId);
+            if(exists("SELECT EXISTS(SELECT 1 FROM design_versions v JOIN design_templates t ON t.id=v.template_id WHERE v.design_id=? AND t.category<>?)",design,template.get("category")))
+                throw new ApiProblem(422,"INCOMPATIBLE_TEMPLATE","같은 디자인의 카테고리는 변경할 수 없습니다.");
+            files.compatible(artifact,json.readTree(template.get("rules").toString()));
+            int number=db.sql("SELECT COALESCE(MAX(version_no),0)+1 FROM design_versions WHERE design_id=?").param(design).query(Integer.class).single();
+            UUID id=UUID.randomUUID();
+            update("INSERT INTO design_versions(id,design_id,version_no,template_id,artifact,checksum,scan_status) VALUES(?,?,?,?,?,?,'PASSED')",
+                id,design,number,templateId,artifact,checksum);
+            return view(version(id,false));
+        });
+    }
 
-    @Transactional(readOnly = true)
-    public EarningsResponse earnings(UUID me) {
-        List<Sale> sales = new ArrayList<>();
-        long gross = 0;
-        long commission = 0;
-        long net = 0;
-        for (Object[] row : purchases.findSalesOf(me)) {
-            MarketPurchase purchase = (MarketPurchase) row[0];
-            String name = (String) row[1];
-            MarketKind kind = (MarketKind) row[2];
-            String buyerName = (String) row[3];
-            sales.add(new Sale(purchase.getId(), purchase.getListingId(), name, kind.api(), buyerName,
-                    purchase.getPrice(), purchase.getFee(), purchase.getNet(),
-                    purchase.getCreatedAt().toEpochMilli()));
-            gross += purchase.getPrice();
-            commission += purchase.getFee();
-            net += purchase.getNet();
+    public Object designs(UUID account,String after,int size) {
+        UUID actor=player(account,false); var args=new ArrayList<Object>(); args.add(actor);
+        String filter=cursor(after,"d",args,size); args.add(size+1);
+        var raw=rows("SELECT d.* FROM designs d WHERE creator_player_id=?"+filter+" ORDER BY d.created_at DESC,d.id DESC LIMIT ?",args.toArray());
+        var result=page(raw,size);
+        var items=new ArrayList<Map<String,Object>>();
+        for(var design:raw.stream().limit(size).toList()) {
+            var item=view(design);
+            item.put("versions",rows(VERSION_SELECT+" WHERE v.design_id=? ORDER BY v.version_no DESC",design.get("id")).stream().map(this::view).toList());
+            items.add(item);
         }
-        return new EarningsResponse(sales, sales.size(), gross, commission, net);
+        result.put("items",items); return result;
+    }
+    public Object designDrafts(UUID account,String after,int size) {
+        UUID actor=player(account,false); var args=new ArrayList<Object>(); args.add(actor);
+        String filter=cursor(after,"d",args,size); args.add(size+1);
+        return page(rows("SELECT d.* FROM designs d WHERE creator_player_id=?"+filter+" ORDER BY d.created_at DESC,d.id DESC LIMIT ?",args.toArray()),size);
     }
 
-    // --- 공통 ------------------------------------------------------------------
-
-    private static ListingView view(MarketListing listing, UUID me, boolean owned, long soldCount) {
-        return new ListingView(
-                listing.getId(),
-                listing.getKind().api(),
-                listing.getName(),
-                listing.getPrice(),
-                listing.getArt(),
-                listing.getSeedKey(),
-                listing.getBaseColor(),
-                listing.getModelUrl(),
-                listing.getCreatorPlayerId(),
-                listing.getCreatorName(),
-                me != null && listing.isCreatedBy(me),
-                me != null && owned,
-                listing.isActive(),
-                listing.getReviewStatus().api(),
-                listing.getReviewNote(),
-                soldCount,
-                listing.getCreatedAt().toEpochMilli());
+    @Transactional
+    public Result submit(UUID account,UUID design,UUID versionId,String key) {
+        UUID actor=player(account,true);
+        return operations.execute(actor,"MARKET_DESIGN_SUBMIT",key,design+":"+versionId,200,op->{
+            row("SELECT id FROM designs WHERE id=? AND creator_player_id=?",design,actor);
+            Map<String,Object> v;
+            if(versionId==null) {
+                UUID latest=db.sql("SELECT id FROM design_versions WHERE design_id=? ORDER BY version_no DESC LIMIT 1").param(design).query(UUID.class).optional()
+                    .orElseThrow(()->new ApiProblem(409,"VERSION_REQUIRED","먼저 GLB 디자인 버전을 등록해 주세요."));
+                v=version(latest,true);
+            } else v=version(versionId,true);
+            if(!design.equals(v.get("design_id"))) throw new ApiProblem(404,"NOT_FOUND","디자인 버전을 찾을 수 없습니다.");
+            if(!Set.of("DRAFT","REJECTED").contains(v.get("moderation_status")))
+                throw new ApiProblem(409,"INVALID_DESIGN_STATE","초안 또는 거절 상태만 검수에 제출할 수 있습니다.");
+            update("UPDATE design_versions SET moderation_status='PENDING_REVIEW' WHERE id=?",v.get("id"));
+            return view(version((UUID)v.get("id"),false));
+        });
     }
 
-    private static String blankToNull(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
+    public Object listings(String query,Category category,String templateId,String after,int size) {
+        if(query!=null && query.length()>100 || templateId!=null && templateId.length()>60)
+            throw new ApiProblem(400,"INVALID_REQUEST","검색어는 100자, 템플릿 ID는 60자 이하입니다.");
+        var args=new ArrayList<Object>(); String filter="";
+        if(query!=null && !query.isBlank()) { filter+=" AND strpos(lower(d.title || ' ' || d.description),lower(?))>0"; args.add(query.strip()); }
+        if(category!=null) { filter+=" AND t.category=?"; args.add(category.name()); }
+        if(templateId!=null) { filter+=" AND t.id=?"; args.add(templateId); }
+        filter+=cursor(after,"l",args,size); args.add(size+1);
+        return page(rows(LISTING_SELECT+" WHERE l.status='ACTIVE' AND v.moderation_status='APPROVED' AND v.scan_status='PASSED' AND t.enabled=true"+filter+" ORDER BY l.created_at DESC,l.id DESC LIMIT ?",args.toArray()),size);
+    }
+    public Map<String,Object> listing(UUID id) { return view(row(LISTING_SELECT+" WHERE l.id=?",id)); }
+
+    public Map<String,Object> listingDetail(UUID account,UUID id) {
+        UUID actor=player(account,false); var l=listing(id);
+        boolean publicListing="ACTIVE".equals(l.get("status")) && "APPROVED".equals(l.get("moderationStatus"));
+        if(!publicListing && !actor.equals(l.get("sellerPlayerId")) && !exists("SELECT EXISTS(SELECT 1 FROM asset_licenses WHERE player_id=? AND design_version_id=?)",actor,l.get("designVersionId")))
+            throw new ApiProblem(404,"NOT_FOUND","판매 글을 찾을 수 없습니다.");
+        return l;
+    }
+
+    @Transactional
+    public Result list(UUID account,CreateListing input,String key) {
+        UUID actor=player(account,true);
+        return operations.execute(actor,"MARKET_LIST",key,json.writeValueAsString(input),201,op->{
+            var v=version(input.designVersionId(),true);
+            if(!actor.equals(v.get("creator_player_id"))) throw new ApiProblem(403,"NOT_CREATOR","제작자만 판매할 수 있습니다.");
+            approved(v);
+            if(exists("SELECT EXISTS(SELECT 1 FROM market_listings WHERE design_version_id=? AND status='ACTIVE')",input.designVersionId()))
+                throw new ApiProblem(409,"ALREADY_LISTED","이미 판매 중인 디자인 버전입니다.");
+            UUID id=UUID.randomUUID();
+            update("INSERT INTO market_listings(id,design_version_id,seller_player_id,price,status) VALUES(?,?,?,?,'ACTIVE')",id,input.designVersionId(),actor,input.price());
+            return listing(id);
+        });
+    }
+
+    @Transactional
+    public Result changeListing(UUID account,UUID id,Long price,String ifMatch,String key) {
+        long expected=match(ifMatch); UUID actor=player(account,true);
+        return operations.execute(actor,price==null?"MARKET_CANCEL":"MARKET_PRICE",key,id+":"+expected+":"+price,200,op->{
+            var original=row("SELECT * FROM market_listings WHERE id=? AND seller_player_id=?",id,actor);
+            version((UUID)original.get("design_version_id"),true);
+            var l=row("SELECT * FROM market_listings WHERE id=? FOR UPDATE",id); current(l,expected);
+            if(price==null) update("UPDATE market_listings SET status='CANCELLED',cancelled_at=now(),listing_version=listing_version+1 WHERE id=?",id);
+            else update("UPDATE market_listings SET price=?,listing_version=listing_version+1 WHERE id=?",price,id);
+            return listing(id);
+        });
+    }
+
+    @Transactional
+    public Result purchase(UUID account,UUID id,String ifMatch,String key) {
+        long expected=match(ifMatch); UUID actor=player(account,false);
+        var original=row("SELECT seller_player_id,design_version_id FROM market_listings WHERE id=?",id);
+        UUID seller=(UUID)original.get("seller_player_id");
+        // 모든 참여자를 UUID 순으로 잠가 구매·상호 구매·기존 퀘스트 간 교착을 방지한다.
+        rows("SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE",actor,seller);
+        return operations.execute(actor,"MARKET_BUY",key,id+":"+expected,201,op->{
+            var v=version((UUID)original.get("design_version_id"),true);
+            var l=row("SELECT * FROM market_listings WHERE id=? FOR UPDATE",id); current(l,expected); approved(v);
+            if(actor.equals(seller)) throw new ApiProblem(409,"OWN_DESIGN","자신의 디자인은 구매할 수 없습니다.");
+            if(exists("SELECT EXISTS(SELECT 1 FROM asset_licenses WHERE player_id=? AND design_version_id=?)",actor,v.get("id")))
+                throw new ApiProblem(409,"ALREADY_LICENSED","이미 구매한 디자인 버전입니다.");
+            long price=((Number)l.get("price")).longValue(); long fee=price*feeBps/10000; long earnings=price-fee;
+            long balance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(actor).query(Long.class).single();
+            if(balance<price) throw new ApiProblem(422,"INSUFFICIENT_COIN","구매할 코인이 부족합니다.");
+            long sellerBalance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(seller).query(Long.class).single();
+            if(sellerBalance>Long.MAX_VALUE-earnings) throw new ApiProblem(409,"WALLET_LIMIT","제작자 지갑의 잔액 한도를 초과합니다.");
+            UUID trade=UUID.randomUUID(),license=UUID.randomUUID();
+            update("""
+                INSERT INTO market_trades(id,listing_id,design_version_id,buyer_player_id,seller_player_id,listing_version,
+                    price,creator_earnings,platform_fee,fee_bps,business_operation_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                """,trade,id,v.get("id"),actor,seller,expected,price,earnings,fee,feeBps,op);
+            moveCoins(actor,-price,balance-price,"MARKET_BUY",trade,op);
+            if(earnings>0) moveCoins(seller,earnings,sellerBalance+earnings,"MARKET_SELL",trade,op);
+            if(fee>0) update("INSERT INTO platform_fee_transactions(id,trade_id,amount,business_operation_id) VALUES(?,?,?,?)",UUID.randomUUID(),trade,fee,op);
+            update("INSERT INTO asset_licenses(id,trade_id,design_version_id,player_id) VALUES(?,?,?,?)",license,trade,v.get("id"),actor);
+            return Map.of("tradeId",trade,"licenseId",license,"designVersionId",v.get("id"),"paidCoins",price,
+                "creatorEarnings",earnings,"platformFee",fee,"coinBalance",balance-price);
+        });
+    }
+    private void moveCoins(UUID player,long delta,long balance,String reason,UUID trade,UUID op) {
+        update("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?",balance,player);
+        update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) VALUES(?,?,?,?,?,?,?,?)",
+            UUID.randomUUID(),player,delta,balance,reason,trade,op,delta<0?"BUYER_DEBIT":"CREATOR_CREDIT");
+    }
+
+    public Object trades(UUID account,boolean sales,String after,int size) {
+        UUID actor=player(account,false); var args=new ArrayList<Object>(); args.add(actor);
+        String filter=cursor(after,"m",args,size); args.add(size+1);
+        return page(rows("""
+            SELECT m.id,m.listing_id,m.design_version_id,m.buyer_player_id,m.seller_player_id,m.price,m.creator_earnings,
+                   m.platform_fee,m.fee_bps,m.created_at,d.title FROM market_trades m
+            JOIN design_versions v ON v.id=m.design_version_id JOIN designs d ON d.id=v.design_id WHERE
+            """+(sales?" m.seller_player_id=?":" m.buyer_player_id=?")+filter+" ORDER BY m.created_at DESC,m.id DESC LIMIT ?",args.toArray()),size);
+    }
+    public Object earnings(UUID account) {
+        UUID actor=player(account,false);
+        return view(row("SELECT count(*) AS sale_count,COALESCE(sum(price),0) AS gross_coins,COALESCE(sum(creator_earnings),0) AS earned_coins,COALESCE(sum(platform_fee),0) AS platform_fees FROM market_trades WHERE seller_player_id=?",actor));
+    }
+    public Object licenses(UUID account,String after,int size) {
+        UUID actor=player(account,false); var args=new ArrayList<Object>(); args.add(actor);
+        String filter=cursor(after,"a",args,size); args.add(size+1);
+        return page(rows("""
+            SELECT a.id,a.trade_id,a.design_version_id,a.license_type,a.created_at,d.title,t.id AS template_id,t.category,t.slot,
+                   (v.moderation_status='APPROVED' AND t.enabled=true) AS usable
+            FROM asset_licenses a JOIN design_versions v ON v.id=a.design_version_id
+            JOIN designs d ON d.id=v.design_id JOIN design_templates t ON t.id=v.template_id WHERE a.player_id=?
+            """+filter+" ORDER BY a.created_at DESC,a.id DESC LIMIT ?",args.toArray()),size);
+    }
+
+    public byte[] artifact(UUID account,UUID versionId) {
+        UUID actor=player(account,false); var v=version(versionId,false);
+        boolean isAdmin=exists("SELECT EXISTS(SELECT 1 FROM accounts WHERE id=? AND role='ADMIN' AND status='ACTIVE')",account);
+        if(!actor.equals(v.get("creator_player_id")) && !isAdmin) {
+            if(!exists("SELECT EXISTS(SELECT 1 FROM asset_licenses WHERE player_id=? AND design_version_id=?)",actor,versionId))
+                throw new ApiProblem(403,"LICENSE_REQUIRED","사용권이 필요합니다.");
+            approved(v);
         }
-        return value.trim();
+        return db.sql("SELECT artifact FROM design_versions WHERE id=?").param(versionId).query(byte[].class).single();
+    }
+    private Map<String,Object> target(UUID actor,String type,UUID id,boolean lock) {
+        var target=row("SELECT a.id,a.template_id,t.category FROM design_targets a JOIN design_templates t ON t.id=a.template_id WHERE a.id=? AND a.player_id=?"+(lock?" FOR UPDATE OF a":""),id,actor);
+        if(!target.get("category").equals(type)) throw new ApiProblem(422,"INCOMPATIBLE_TEMPLATE","대상 종류가 일치하지 않습니다.");
+        return target;
+    }
+    public Object targets(UUID account,String after,int size) {
+        UUID actor=player(account,false); var args=new ArrayList<Object>(); args.add(actor);
+        String filter=cursor(after,"a",args,size); args.add(size+1);
+        return page(rows("""
+            SELECT a.id,a.template_id,a.created_at,t.category,t.slot,t.rules,
+                x.design_version_id,(v.moderation_status='APPROVED' AND t.enabled=true) AS design_usable
+            FROM design_targets a JOIN design_templates t ON t.id=a.template_id
+            LEFT JOIN design_applications x ON x.target_id=a.id LEFT JOIN design_versions v ON v.id=x.design_version_id
+            WHERE a.player_id=?
+            """+filter+" ORDER BY a.created_at DESC,a.id DESC LIMIT ?",args.toArray()),size);
+    }
+    @Transactional
+    public Result apply(UUID account,String type,UUID targetId,UUID versionId,String key) {
+        UUID actor=player(account,true);
+        return operations.execute(actor,versionId==null?"MARKET_UNAPPLY":"MARKET_APPLY",key,type+":"+targetId+":"+versionId,200,op->{
+            // 적용도 버전 -> 대상 순서로 잠근다. 검수 정지와 경합하면 한쪽 상태만 관찰한다.
+            Map<String,Object> v=versionId==null?null:version(versionId,true);
+            var target=target(actor,type,targetId,true);
+            if(v==null) update("DELETE FROM design_applications WHERE target_id=?",targetId);
+            else {
+                approved(v);
+                if(!actor.equals(v.get("creator_player_id")) && !exists("SELECT EXISTS(SELECT 1 FROM asset_licenses WHERE player_id=? AND design_version_id=?)",actor,versionId))
+                    throw new ApiProblem(403,"LICENSE_REQUIRED","사용권이 필요합니다.");
+                if(!target.get("template_id").equals(v.get("template_id"))) throw new ApiProblem(422,"INCOMPATIBLE_TEMPLATE","카테고리·템플릿 버전·슬롯이 일치해야 합니다.");
+                update("INSERT INTO design_applications(target_id,player_id,design_version_id) VALUES(?,?,?) ON CONFLICT(target_id) DO UPDATE SET design_version_id=excluded.design_version_id,applied_at=now()",targetId,actor,versionId);
+            }
+            Map<String,Object> result=new LinkedHashMap<>(); result.put("targetId",targetId); result.put("designVersionId",versionId); return result;
+        });
+    }
+    @Transactional
+    public Result provision(UUID account,UUID owner,String templateId,String key) {
+        admin(account); UUID actor=player(account,true);
+        return operations.execute(actor,"MARKET_PROVISION",key,owner+":"+templateId,201,op->{
+            row("SELECT id FROM players WHERE id=?",owner); row("SELECT id FROM design_templates WHERE id=? AND enabled=true",templateId);
+            UUID id=UUID.randomUUID(); update("INSERT INTO design_targets(id,player_id,template_id) VALUES(?,?,?)",id,owner,templateId);
+            return Map.of("id",id,"playerId",owner,"templateId",templateId);
+        });
     }
 
-    private static ApiV1Exception invalid(String message) {
-        return ApiV1Exception.of(ErrorCode.INVALID_REQUEST, message);
+    @Transactional
+    public Result report(UUID account,Report input,String key) {
+        UUID actor=player(account,true);
+        return operations.execute(actor,"MARKET_REPORT",key,json.writeValueAsString(input),201,op->{
+            var v=version(input.designVersionId(),false);
+            boolean visible=actor.equals(v.get("creator_player_id")) || exists("SELECT EXISTS(SELECT 1 FROM asset_licenses WHERE player_id=? AND design_version_id=?)",actor,input.designVersionId())
+                || exists("SELECT EXISTS(SELECT 1 FROM market_listings WHERE design_version_id=? AND status='ACTIVE')",input.designVersionId());
+            if(!visible) throw new ApiProblem(404,"NOT_FOUND","공개되거나 구매한 디자인만 신고할 수 있습니다.");
+            UUID id=UUID.randomUUID(); update("INSERT INTO content_reports(id,reporter_player_id,design_version_id,reason) VALUES(?,?,?,?)",id,actor,input.designVersionId(),input.reason().strip());
+            return Map.of("id",id,"status","OPEN");
+        });
+    }
+    public Object reports(UUID account,String after,int size) {
+        admin(account); var args=new ArrayList<Object>(); String filter=cursor(after,"r",args,size); args.add(size+1);
+        return page(rows("SELECT r.* FROM content_reports r WHERE true"+filter+" ORDER BY r.created_at DESC,r.id DESC LIMIT ?",args.toArray()),size);
+    }
+    public Object reviewQueue(UUID account,String after,int size) {
+        admin(account); var args=new ArrayList<Object>(); String filter=cursor(after,"v",args,size); args.add(size+1);
+        return page(rows(VERSION_SELECT+" WHERE v.moderation_status='PENDING_REVIEW'"+filter+" ORDER BY v.created_at DESC,v.id DESC LIMIT ?",args.toArray()),size);
+    }
+    @Transactional
+    public Result moderate(UUID account,UUID versionId,Moderate input,String key) {
+        admin(account); UUID actor=player(account,true);
+        return operations.execute(actor,"MARKET_MODERATE",key,versionId+":"+json.writeValueAsString(input),200,op->{
+            var v=version(versionId,true); String before=(String)v.get("moderation_status"); String next=input.status().name();
+            if(actor.equals(v.get("creator_player_id"))) throw new ApiProblem(403,"SELF_REVIEW_DENIED","자신의 디자인을 검수할 수 없습니다.");
+            boolean valid=switch(input.status()) {
+                case APPROVED -> Set.of("PENDING_REVIEW","SUSPENDED").contains(before);
+                case REJECTED -> before.equals("PENDING_REVIEW");
+                case SUSPENDED -> before.equals("APPROVED");
+            };
+            if(!valid) throw new ApiProblem(409,"INVALID_DESIGN_STATE","허용되지 않은 검수 상태 변경입니다.");
+            if(input.reportId()!=null) row("SELECT id FROM content_reports WHERE id=? AND design_version_id=? FOR UPDATE",input.reportId(),versionId);
+            update("INSERT INTO design_moderations(id,design_version_id,moderator_player_id,previous_status,new_status,reason,report_id) VALUES(?,?,?,?,?,?,?)",
+                UUID.randomUUID(),versionId,actor,before,next,input.reason().strip(),input.reportId());
+            update("UPDATE design_versions SET moderation_status=? WHERE id=?",next,versionId);
+            if(input.reportId()!=null) update("UPDATE content_reports SET status='RESOLVED' WHERE id=?",input.reportId());
+            // ETag도 갱신해 정지/복원 중의 오래된 결제를 막는다.
+            update("UPDATE market_listings SET listing_version=listing_version+1 WHERE design_version_id=? AND status='ACTIVE'",versionId);
+            return view(version(versionId,false));
+        });
+    }
+
+    @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public Object metrics(UUID account) {
+        admin(account);
+        return Map.of("economy",view(row("""
+            SELECT count(*) AS trades,COALESCE(sum(price),0) AS spent_coins,COALESCE(sum(creator_earnings),0) AS creator_earnings,
+                COALESCE(sum(platform_fee),0) AS platform_fees FROM market_trades
+            """)),"integrity",view(row("""
+            SELECT count(*) AS inconsistent_trades FROM market_trades t WHERE
+              NOT EXISTS(SELECT 1 FROM asset_licenses a WHERE a.trade_id=t.id AND a.player_id=t.buyer_player_id AND a.design_version_id=t.design_version_id)
+              OR COALESCE((SELECT sum(c.amount) FROM coin_transactions c WHERE c.reason_id=t.id AND c.player_id=t.buyer_player_id AND c.reason_type='MARKET_BUY'),0)<>-t.price
+              OR COALESCE((SELECT sum(c.amount) FROM coin_transactions c WHERE c.reason_id=t.id AND c.player_id=t.seller_player_id AND c.reason_type='MARKET_SELL'),0)<>t.creator_earnings
+              OR COALESCE((SELECT sum(f.amount) FROM platform_fee_transactions f WHERE f.trade_id=t.id),0)<>t.platform_fee
+            """)),"operations",rows("""
+            SELECT operation_type,count(*) AS completed_count,avg(extract(epoch FROM (completed_at-created_at))*1000) AS average_ms
+            FROM business_operations WHERE operation_type LIKE 'MARKET_%' AND status='COMMITTED' GROUP BY operation_type ORDER BY operation_type
+            """).stream().map(this::view).toList());
     }
 }

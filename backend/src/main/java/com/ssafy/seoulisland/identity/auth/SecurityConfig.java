@@ -36,7 +36,7 @@ import tools.jackson.databind.ObjectMapper;
  * {@code spring_session_attributes} 에 저장한다. 서버를 여러 대로 늘려도 같은 세션을 본다.
  *
  * <p><b>문서와 다른 점 (docs/erd-api-design.md:650 "상태 변경 요청: CSRF 방어 적용")</b><br>
- * CSRF 토큰 검사를 끈다. 이미 배포된 프론트 클라이언트
+ * 기존 MVP2/3 경로는 CSRF 토큰 검사를 끈다. 이미 배포된 프론트 클라이언트
  * ({@code frontend/src/api/v1.js} 의 {@code call()})는 CSRF 토큰을 읽지도 보내지도 않고,
  * 그 파일은 이번 단계에서 고치지 않는 전제다. 대신 두 가지로 막는다.
  * <ul>
@@ -45,7 +45,7 @@ import tools.jackson.databind.ObjectMapper;
  *       {@link com.ssafy.seoulisland.global.config.WebConfig}). {@code allowCredentials(true)} 를
  *       쓰므로 {@code *} 는 쓸 수 없다.</li>
  * </ul>
- * 프론트에 토큰 전송을 넣을 수 있게 되면 {@code csrf} 를 다시 켠다.
+ * 신규 거래소 쓰기 경로는 CSRF를 검증한다. 기존 경로는 프론트 토큰 전송과 함께 전환한다.
  */
 @Configuration
 @EnableWebSecurity
@@ -62,10 +62,15 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        var paths=org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults();
+        var marketPaths=new org.springframework.security.web.util.matcher.OrRequestMatcher(
+            paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"),
+            paths.matcher("/api/v1/me/design-applications/**"), paths.matcher("/api/v1/reports"),
+            paths.matcher("/api/v1/admin/design-versions/**"), paths.matcher("/api/v1/admin/players/**"));
         http
                 .cors(Customizer.withDefaults())
-                // 위 javadoc 참고: 배포된 프론트가 토큰을 보내지 않아 SameSite=Lax + CORS 허용목록으로 대신한다.
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf.requireCsrfProtectionMatcher(new org.springframework.security.web.util.matcher.AndRequestMatcher(
+                    org.springframework.security.web.csrf.CsrfFilter.DEFAULT_CSRF_MATCHER,marketPaths)))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 // 로그아웃은 AuthController 의 POST /api/v1/auth/logout 이 맡는다.
@@ -74,9 +79,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // 1. 로그인 전에 부를 수 있어야 하는 두 곳
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login").permitAll()
-                        //    + 장터 둘러보기. 로그인 전에도 구경만은 할 수 있다 (MarketController).
-                        //      로그인했으면 세션이 그대로 읽혀 내 작품·산 작품 표시가 붙는다.
-                        .requestMatchers(HttpMethod.GET, "/api/v1/market/listings").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
                         // 2. AI worker 전용 구간. 사용자 세션이 아니라 service identity 로 인증한다.
                         //    4단계에서 들어오는 worker 전용 필터가 이 경로의 인증을 직접 소유하므로
                         //    세션 기준으로는 열어 둔다 (docs/erd-api-design.md:653).

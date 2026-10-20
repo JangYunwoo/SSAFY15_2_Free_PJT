@@ -113,6 +113,7 @@ function starGeometry() {
 }
 
 const SIGN_CLEAR = 3.5;
+const LAMP_SIGN_CLEAR = 2.5;
 const SPAWN_CLEAR = 10;
 
 export class World {
@@ -453,8 +454,10 @@ export class World {
       if (!dir) continue;
       const ck = `${Math.floor(tx / 7)},${Math.floor(tz / 7)}`;
       if (taken.has(ck) || (tx * 7 + tz * 13) % 5) continue;
-      taken.add(ck);
       const x = tx + 0.5 - HX - dir[0] * 0.3, z = tz + 0.5 - HZ - dir[1] * 0.3;
+      // 안내판 바로 앞에 서서 글씨를 가리지 않게
+      if (this.signSpots.some((p) => Math.hypot(x - p.x, z - p.z) < (p.r ?? LAMP_SIGN_CLEAR))) continue;
+      taken.add(ck);
       spots.push({ x, z });
       this.addCollider({ type: 'c', x, z, r: 0.14 });
     }

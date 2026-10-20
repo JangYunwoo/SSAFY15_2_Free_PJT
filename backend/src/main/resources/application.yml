@@ -43,6 +43,10 @@ management:
     health:
       show-details: when-authorized
 app:
+  market:
+    fee-bps: ${MARKET_FEE_BPS:500}
+  collection:
+    min-interval-ms: 300
   cors:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   island:
@@ -83,12 +87,6 @@ app:
     cleanup-interval-ms: ${GENERATION_CLEANUP_INTERVAL_MS:300000}
     model-name: ${GENERATION_MODEL_NAME:Hunyuan3D-2mv}
     model-version: ${GENERATION_MODEL_VERSION:hunyuan3d-dit-v2-mv-turbo}
-
-  market:
-    # 창작 장터 자동 심사(MarketReviewJob) 주기. 사람 심사 화면이 생기기 전까지의 대역이다.
-    review-interval-ms: ${MARKET_REVIEW_INTERVAL_MS:2000}
-    # 올라온 지 이만큼 지난 심사 대기 작품을 자동으로 통과시킨다
-    auto-approve-after-ms: ${MARKET_AUTO_APPROVE_AFTER_MS:4000}
 
   rate-limit:
     # /api/v1 상태 변경 요청의 호출 빈도 상한 (행위자 = 로그인 사용자 또는 IP).

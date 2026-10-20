@@ -1,88 +1,115 @@
 package com.ssafy.seoulisland.market;
 
+import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
+import jakarta.validation.Valid;
+import java.io.IOException;
 import java.util.UUID;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import static com.ssafy.seoulisland.market.MarketDtos.*;
 
-import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
-import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
-import com.ssafy.seoulisland.market.MarketDtos.CreateListingRequest;
-import com.ssafy.seoulisland.market.MarketDtos.EarningsResponse;
-import com.ssafy.seoulisland.market.MarketDtos.ListingListResponse;
-import com.ssafy.seoulisland.market.MarketDtos.ListingView;
-import com.ssafy.seoulisland.market.MarketDtos.PurchaseResponse;
-
-/**
- * 창작 장터.
- *
- * <pre>
- * GET  /api/v1/market/listings                 (로그인 없이도 됨) -> 200 { listings: [...] }
- * POST /api/v1/market/listings                 -> 201 작품
- * POST /api/v1/market/listings/{id}/purchase   -> 200 { listing, coinBalance, fee, net }
- * POST /api/v1/market/listings/{id}/stop       -> 200 작품   (작가만)
- * GET  /api/v1/market/earnings                 -> 200 { sales, count, gross, commission, net }
- * </pre>
- *
- * <p>목록만 {@link com.ssafy.seoulisland.identity.auth.SecurityConfig} 에서 열어 둔다. 타이틀 화면처럼
- * 로그인 전에도 장터를 구경할 수 있게 하려는 것이다. 로그인했으면 내 작품·산 작품 표시가 붙는다.
- */
 @RestController
-@RequestMapping("/api/v1/market")
+@RequestMapping("/api/v1")
 public class MarketController {
-
     private final MarketService market;
-
-    public MarketController(MarketService market) {
-        this.market = market;
+    public MarketController(MarketService market) { this.market=market; }
+    private UUID account(Authentication auth) { return ((com.ssafy.seoulisland.identity.auth.PlayerPrincipal)auth.getPrincipal()).accountId(); }
+    private ResponseEntity<?> result(Result r) { return ResponseEntity.status(r.status()).body(r.body()); }
+    private void empty(String body) {
+        if(body!=null && !body.isBlank()) throw new ApiProblem(400,"INVALID_REQUEST","요청 본문이 없는 API입니다.");
     }
 
-    @GetMapping("/listings")
-    public ListingListResponse list() {
-        return new ListingListResponse(market.list(currentPlayerIdOrNull()));
+    @GetMapping("/design-templates") Object templates() { return market.templates(); }
+    @PostMapping("/designs") ResponseEntity<?> create(Authentication auth,@Valid @RequestBody CreateDesign body,@RequestHeader("Idempotency-Key") String key) {
+        return result(market.createDesign(account(auth),body,key));
     }
-
-    @PostMapping("/listings")
-    public ResponseEntity<ListingView> create(@CurrentPlayer PlayerPrincipal me,
-            @RequestBody CreateListingRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(market.create(me.playerId(), request));
+    @PostMapping(value="/designs/{id}/versions",consumes="multipart/form-data")
+    ResponseEntity<?> upload(Authentication auth,@PathVariable UUID id,@RequestParam String templateId,
+            @RequestPart MultipartFile file,@RequestHeader("Idempotency-Key") String key) throws IOException {
+        if(!templateId.matches("[a-zA-Z0-9_-]{1,60}") || file.isEmpty()) throw new ApiProblem(400,"INVALID_REQUEST","템플릿과 GLB 파일을 확인해 주세요.");
+        return result(market.uploadVersion(account(auth),id,templateId,file.getBytes(),key));
     }
-
-    @PostMapping("/listings/{id}/purchase")
-    public PurchaseResponse purchase(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
-        return market.purchase(me.playerId(), id);
+    @GetMapping("/me/designs") Object designs(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return market.designs(account(auth),cursor,size);
     }
-
-    @PostMapping("/listings/{id}/stop")
-    public ListingView stop(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
-        return market.stop(me.playerId(), id);
+    @GetMapping("/me/design-drafts") Object drafts(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return market.designDrafts(account(auth),cursor,size);
     }
-
-    @GetMapping("/earnings")
-    public EarningsResponse earnings(@CurrentPlayer PlayerPrincipal me) {
-        return market.earnings(me.playerId());
+    @PostMapping("/designs/{designId}/submit")
+    ResponseEntity<?> submit(Authentication auth,@PathVariable UUID designId,@RequestParam(required=false) UUID versionId,
+            @RequestHeader("Idempotency-Key") String key,@RequestBody(required=false) String body) {
+        empty(body); return result(market.submit(account(auth),designId,versionId,key));
     }
-
-    /**
-     * 공개 경로라 {@link CurrentPlayer} 를 쓸 수 없다(익명이면 401 을 던진다).
-     * 세션에 로그인 정보가 있으면 그 플레이어, 없으면 null.
-     */
-    private static UUID currentPlayerIdOrNull() {
-        Authentication authentication = SecurityContextHolder.getContextHolderStrategy().getContext().getAuthentication();
-        if (authentication == null || authentication instanceof AnonymousAuthenticationToken
-                || !authentication.isAuthenticated()
-                || !(authentication.getPrincipal() instanceof PlayerPrincipal principal)) {
-            return null;
-        }
-        return principal.playerId();
+    @GetMapping("/design-versions/{id}/artifact")
+    ResponseEntity<byte[]> artifact(Authentication auth,@PathVariable UUID id) {
+        return ResponseEntity.ok().header("Content-Type","model/gltf-binary").header("X-Content-Type-Options","nosniff")
+            .header("Cache-Control","private, no-store").header("Content-Disposition","attachment; filename=\""+id+".glb\"")
+            .body(market.artifact(account(auth),id));
     }
+    @GetMapping("/market/listings")
+    Object listings(@RequestParam(required=false) String q,@RequestParam(required=false) Category category,
+            @RequestParam(required=false) String templateId,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return market.listings(q,category,templateId,cursor,size);
+    }
+    @GetMapping("/market/listings/{id}") ResponseEntity<?> listing(Authentication auth,@PathVariable UUID id) {
+        var body=market.listingDetail(account(auth),id);
+        return ResponseEntity.ok().eTag(MarketService.etag(((Number)body.get("listingVersion")).longValue())).body(body);
+    }
+    @PostMapping("/market/listings") ResponseEntity<?> list(Authentication auth,@Valid @RequestBody CreateListing body,@RequestHeader("Idempotency-Key") String key) {
+        return result(market.list(account(auth),body,key));
+    }
+    @PatchMapping("/market/listings/{id}") ResponseEntity<?> price(Authentication auth,@PathVariable UUID id,@Valid @RequestBody ChangePrice body,
+            @RequestHeader("Idempotency-Key") String key,@RequestHeader(value="If-Match",required=false) String match) {
+        return result(market.changeListing(account(auth),id,body.price(),match,key));
+    }
+    @DeleteMapping("/market/listings/{id}") ResponseEntity<?> cancel(Authentication auth,@PathVariable UUID id,
+            @RequestHeader("Idempotency-Key") String key,@RequestHeader(value="If-Match",required=false) String match,@RequestBody(required=false) String body) {
+        empty(body); return result(market.changeListing(account(auth),id,null,match,key));
+    }
+    @PostMapping("/market/listings/{id}/purchase") ResponseEntity<?> buy(Authentication auth,@PathVariable UUID id,
+            @RequestHeader("Idempotency-Key") String key,@RequestHeader(value="If-Match",required=false) String match,@RequestBody(required=false) String body) {
+        empty(body); return result(market.purchase(account(auth),id,match,key));
+    }
+    @GetMapping("/me/market/purchases") Object purchases(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return market.trades(account(auth),false,cursor,size);
+    }
+    @GetMapping("/me/market/sales") Object sales(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return market.trades(account(auth),true,cursor,size);
+    }
+    @GetMapping("/me/market/earnings") Object earnings(Authentication auth) { return market.earnings(account(auth)); }
+    @GetMapping("/me/licenses") Object licenses(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return market.licenses(account(auth),cursor,size);
+    }
+    @GetMapping("/me/design-targets") Object targets(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return market.targets(account(auth),cursor,size);
+    }
+    @PutMapping("/me/design-applications/{targetType}/{targetId}") ResponseEntity<?> apply(Authentication auth,@PathVariable Category targetType,@PathVariable UUID targetId,
+            @Valid @RequestBody ApplyDesign body,@RequestHeader("Idempotency-Key") String key) {
+        return result(market.apply(account(auth),targetType.name(),targetId,body.designVersionId(),key));
+    }
+    @DeleteMapping("/me/design-applications/{targetType}/{targetId}") ResponseEntity<?> unapply(Authentication auth,@PathVariable Category targetType,@PathVariable UUID targetId,
+            @RequestHeader("Idempotency-Key") String key,@RequestBody(required=false) String body) {
+        empty(body); return result(market.apply(account(auth),targetType.name(),targetId,null,key));
+    }
+    @PostMapping("/reports") ResponseEntity<?> report(Authentication auth,@Valid @RequestBody Report body,@RequestHeader("Idempotency-Key") String key) {
+        return result(market.report(account(auth),body,key));
+    }
+    @GetMapping("/admin/content-reports") Object reports(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return market.reports(account(auth),cursor,size);
+    }
+    @GetMapping("/admin/design-versions") Object queue(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return market.reviewQueue(account(auth),cursor,size);
+    }
+    @PostMapping("/admin/design-versions/{id}/moderation") ResponseEntity<?> moderate(Authentication auth,@PathVariable UUID id,@Valid @RequestBody Moderate body,
+            @RequestHeader("Idempotency-Key") String key) {
+        return result(market.moderate(account(auth),id,body,key));
+    }
+    @PostMapping("/admin/players/{id}/design-targets") ResponseEntity<?> provision(Authentication auth,@PathVariable UUID id,@Valid @RequestBody ProvisionTarget body,
+            @RequestHeader("Idempotency-Key") String key) {
+        return result(market.provision(account(auth),id,body.templateId(),key));
+    }
+    @GetMapping("/admin/market/metrics") Object metrics(Authentication auth) { return market.metrics(account(auth)); }
 }
