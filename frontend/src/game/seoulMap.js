@@ -7,7 +7,7 @@ export { NX, NZ, GU };
 export const HX = NX / 2, HZ = NZ / 2;
 // 맵 배율: 맵(칸·건물·나무)은 그대로 두고 섬 위의 사람·차·카메라를 1/MAP_SCALE 로 줄여서
 // 맵 전체가 MAP_SCALE 배 커진 것처럼 보이게 함 (걷는 속도도 같이 줄어 이동 시간이 늘어남)
-export const MAP_SCALE = 1.5;
+export const MAP_SCALE = 2;
 export const ACTOR = 1 / MAP_SCALE;
 export const T = { WATER: 0, GRASS: 1, SAND: 2, PATH: 3, SOIL: 4, PLAZA: 5, BRIDGE: 6, ROAD: 7 };
 export const WK = { NONE: 0, HAN: 1, STREAM: 2, OUT: 3 }; // 물 종류
@@ -114,6 +114,8 @@ export const STYLE_RECTS = [
   { style: 'apt', x0: 62, x1: 82, z0: 26, z1: 36 },         // 잠실
 ];
 
+export const EX = { NONE: 0, ROAD: 1, CROSS: 2 }; // 강변도로: 자동차 전용 칸 · 건널목(사람·차 모두)
+const EXPRESS_MIN = 24; // 이보다 짧게 끊긴 강변도로 조각(작은 섬 둘레 등)은 만들지 않음
 const GRID_SONGPA_Z = 45; // 송파구는 이보다 북쪽(잠실·올림픽공원 쪽)만 바둑판
 const HAN_WIDEN = 1;
 export const BRIDGE_W = 4; // 한강 다리 폭 (칸): 인도 1 · 차도 2 · 인도 1
@@ -147,6 +149,7 @@ export class SeoulMap {
     this.openHeunginjimunStream();
     this.protectLandmarkGround();
     this.pruneDeadEndBridges();
+    this.expressways();
   }
 
   i(tx, tz) { return tz * NX + tx; }
@@ -155,6 +158,13 @@ export class SeoulMap {
   tileAt(x, z) { const [tx, tz] = this.t(x, z); return this.inb(tx, tz) ? this.tile[this.i(tx, tz)] : T.WATER; }
   guAt(x, z) { const [tx, tz] = this.t(x, z); return this.inb(tx, tz) ? this.gu[this.i(tx, tz)] : -1; }
   isLand(k) { return this.tile[k] !== T.WATER && this.tile[k] !== T.BRIDGE; }
+  expressAt(x, z) { const [tx, tz] = this.t(x, z); return this.inb(tx, tz) ? this.express[this.i(tx, tz)] : EX.NONE; }
+  // 사람이 못 들어가는 자동차 전용 칸 (건널목 제외)
+  carOnly(x, z) { return this.expressAt(x, z) === EX.ROAD; }
+  // 건널목 열기: (x, z) 반경 r 안의 강변도로 칸을 사람도 건널 수 있게
+  openCrossing(x, z, r) {
+    this.each(x - r, x + r, z - r, z + r, (k, cx, cz) => { if (this.express[k] === EX.ROAD && Math.hypot(cx - x, cz - z) <= r + 0.5) this.express[k] = EX.CROSS; });
+  }
   north(k) { return this.gu[k] >= 0 && GU[this.gu[k]].north; }
   south(k) { return this.gu[k] >= 0 && !GU[this.gu[k]].north; }
   // 바둑판 도로는 강남구·서초구 + 잠실(송파구 북쪽)만, 나머지는 구불구불한 마을길
@@ -601,6 +611,57 @@ export class SeoulMap {
       this.tile[k] = T.WATER;
       this.wk[k] = WK.STREAM;
       this.bkind[k] = 0;
+    }
+  }
+
+  nextToHanBridge(k) {
+    const tx = k % NX, tz = (k / NX) | 0;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (this.inb(tx + dx, tz + dz) && this.tile[this.i(tx + dx, tz + dz)] === T.BRIDGE && this.bkind[this.i(tx + dx, tz + dz)] === 1) return true;
+    }
+    return false;
+  }
+  // 한강 강변도로 (강변북로·올림픽대로처럼): 한강에서 2~3칸 떨어진 띠(예전 자전거길 자리)
+  //  사람은 못 걷고 차는 빨리 달림. 지천을 만나면 작은 다리로 건너고, 한강 다리 진입로는 건널목으로 남김
+  expressways() {
+    const n = NX * NZ, band = new Uint8Array(n);
+    this.express = new Uint8Array(n);
+    for (let k = 0; k < n; k++) {
+      const d = this.dHan[k], t = this.tile[k];
+      if ((d !== 2 && d !== 3) || this.wk[k] === WK.HAN || this.wk[k] === WK.OUT || this.zone[k] === ZN.LANDMARK) continue;
+      if (t === T.WATER && (this.wk[k] !== WK.STREAM || this.nextToHanBridge(k))) continue;
+      band[k] = 1;
+    }
+    // 짧은 조각은 빼고 이어진 띠만
+    const seen = new Uint8Array(n);
+    for (let start = 0; start < n; start++) {
+      if (!band[start] || seen[start]) continue;
+      const part = [start]; seen[start] = 1;
+      for (let h = 0; h < part.length; h++) {
+        const k = part[h], tx = k % NX, tz = (k / NX) | 0;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          if (!this.inb(tx + dx, tz + dz)) continue;
+          const j = this.i(tx + dx, tz + dz);
+          if (band[j] && !seen[j]) { seen[j] = 1; part.push(j); }
+        }
+      }
+      if (part.length < EXPRESS_MIN) continue;
+      for (const k of part) {
+        this.express[k] = EX.ROAD;
+        if (this.tile[k] === T.WATER) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; } // 지천 위는 작은 다리
+        else if (this.tile[k] !== T.BRIDGE) this.tile[k] = T.ROAD;
+      }
+    }
+    // 지천 하구처럼 한쪽 둑에만 닿는 다리는 다시 물로 (그 칸은 강변도로에서도 뺌)
+    this.pruneDeadEndBridges();
+    for (let k = 0; k < n; k++) if (this.tile[k] === T.WATER) this.express[k] = EX.NONE;
+    // 한강 다리 진입로 = 건널목 (다리로 걸어서 건너갈 수 있게)
+    for (const b of this.bridgeInfo) {
+      for (let tx = Math.floor(b.x0 + HX) - 1; tx <= Math.floor(b.x1 + HX); tx++) {
+        for (let tz = Math.floor(b.z0 + HZ) - 6; tz <= Math.floor(b.z1 + HZ) + 6; tz++) {
+          if (this.inb(tx, tz) && this.express[this.i(tx, tz)] === EX.ROAD) this.express[this.i(tx, tz)] = EX.CROSS;
+        }
+      }
     }
   }
 

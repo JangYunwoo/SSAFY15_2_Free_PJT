@@ -87,6 +87,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const lottery = new Lottery(); // 서울섬 은행 로또 (회원 · 회차와 당첨은 서버 기준)
   const loans = new Loans(); // 서울섬 은행 대출 (회원 · 이자·기한·압류는 서버 기준)
   world.finishTrees();
+  // 강가 시설 앞 강변도로는 건널목으로 (선착장·오리배·퀘스트 장소에 걸어서 닿게)
+  world.openRiverCrossings([...world.interactables, ...world.piers.map((p) => ({ x: p.land?.[0], z: p.land?.[1] })), world.spawn]);
   const resumed = await save.resume();
   market.refresh(save.member && save.authenticated ? { key: `p${S.playerId}` } : null);
 
@@ -873,7 +875,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       player.position.set(c.x, c.y, c.z);
       // 카메라는 차 뒤로 천천히 따라감 (마우스로 돌리는 동안은 그대로)
       if (!drag.on && Math.abs(c.speed) > 0.5) { let d = c.heading + Math.PI - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * 2.2)); }
-      ui.set({ speed: Math.round(Math.abs(c.speed) * 9) });
+      ui.set({ speed: Math.round(Math.abs(c.speed) * 9), express: c.express });
     } else if (!dialog && !subway && !cab && !ui.get().ranking && !ui.get().mapBig && !ui.get().bag && !ui.get().questLog && !ui.get().propertyPanel && !ui.get().authExpired) {
       let f = 0, r = 0;
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
@@ -1067,7 +1069,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       progress = routeProgress(path, pos);
     }
     const dx = progress.next.x - pos.x, dz = progress.next.z - pos.z;
-    ui.set({ navigation: { name: navigation.place.name, steps: Math.ceil(progress.remaining),
+    ui.set({ navigation: { name: navigation.place.name, steps: Math.ceil(progress.remaining), secs: Math.max(1, Math.ceil(progress.remaining / (WALK_SPEED * ACTOR))),
       angle: Math.round((Math.atan2(dx, -dz) + cam.yaw) * 180 / Math.PI) } });
   }
   const walkGuide = createNavigator({ canWalk: navigationCanWalk, draw: drawNavigationDots, clear: clearNavigationDots });

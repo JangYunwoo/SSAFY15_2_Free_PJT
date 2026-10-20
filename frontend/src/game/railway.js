@@ -5,11 +5,12 @@
 //  - 역은 원래 서울섬 역처럼 초록 지붕 승강장, 열차를 타면 실제로 선로를 따라 달려감
 // ============================================================
 import * as THREE from 'three';
-import { NX, NZ, HX, HZ, T, WK, ZN } from './seoulMap.js';
+import { HX, HZ, T, WK } from './seoulMap.js';
 import { box } from './world.js';
 import { toonMat, basic } from './toon.js';
 import { signTexture } from './textures.js';
-import { STATIONS } from './subway.js';
+import { STATIONS } from './subwayStations.js';
+import { planRailTiles, railLine, selfCrossings } from './railPlan.js';
 
 const GREEN = '#3cb44a', BED = '#fff4dc', SLEEPER = '#c99468', WOOD_DK = '#c99468';
 const STEP = 0.5;          // 선로 샘플 간격
@@ -17,53 +18,6 @@ const HAN_H = 1.8;         // 한강 위 높이 (수상택시가 밑으로 지�
 const STREAM_H = 0.7;      // 지천 위 높이
 const RAMP = 9;            // 비탈 길이 (샘플 수)
 const CAR_GAP = 3.1;       // 열차 칸 사이
-const CROSS = { 양화대교: -3, 잠실대교: 3 }; // 한강을 건너는 곳: 그 다리에서 몇 칸 옆
-
-// ---------- 길찾기 (A*) ----------
-function findPath(m, start, goal, cost) {
-  const N = NX * NZ, g = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
-  const heap = [];
-  const push = (k, f) => { heap.push([f, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
-  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let s = i; if (l < heap.length && heap[l][0] < heap[s][0]) s = l; if (r < heap.length && heap[r][0] < heap[s][0]) s = r; if (s === i) break; [heap[s], heap[i]] = [heap[i], heap[s]]; i = s; } } return top; };
-  const gx = goal % NX, gz = (goal / NX) | 0;
-  const h = (k) => { const dx = Math.abs(k % NX - gx), dz = Math.abs(((k / NX) | 0) - gz); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
-  g[start] = 0; push(start, h(start));
-  const D = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
-  while (heap.length) {
-    const [, k] = pop();
-    if (closed[k]) continue;
-    if (k === goal) break;
-    closed[k] = 1;
-    const x = k % NX, z = (k / NX) | 0;
-    for (const [dx, dz, len] of D) {
-      const nx = x + dx, nz = z + dz;
-      if (nx < 0 || nz < 0 || nx >= NX || nz >= NZ) continue;
-      const j = nz * NX + nx, c = cost(j);
-      if (!isFinite(c)) continue;
-      if (dx && dz && (!isFinite(cost(z * NX + nx)) || !isFinite(cost(nz * NX + x)))) continue; // 모서리 끼어 지나가지 않게
-      const ng = g[k] + c * len;
-      if (ng < g[j]) { g[j] = ng; from[j] = k; push(j, ng + h(j)); }
-    }
-  }
-  if (!isFinite(g[goal])) return null;
-  const out = [];
-  for (let k = goal; k !== -1; k = from[k]) out.push(k);
-  return out.reverse();
-}
-
-// 닫힌 선 부드럽게 (Chaikin)
-function chaikin(pts, iter) {
-  let p = pts;
-  for (let n = 0; n < iter; n++) {
-    const q = [];
-    for (let i = 0; i < p.length; i++) {
-      const a = p[i], b = p[(i + 1) % p.length];
-      q.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
-    }
-    p = q;
-  }
-  return p;
-}
 
 // ---------- 열차 (원래 서울섬 초록 열차 그대로) ----------
 function makeCar(front) {
@@ -173,37 +127,11 @@ export function buildRailway(world) {
   // 1) 역 자리 (subway.js 가 고른 빈 자리)
   const anchors = STATIONS.map((st) => world.stations.find((s) => s.id === st.id)).filter(Boolean);
   if (anchors.length < 3) return null;
-  const anchorTiles = new Set();
-  for (const a of anchors) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const k = tileOf(a.x + dx, a.z + dz); if (k >= 0) anchorTiles.add(k); }
-  // 2) 한강 건너는 칸 (2호선 철교 자리)
-  const crossCols = new Set();
-  for (const b of m.bridgeInfo) if (b.name in CROSS) { const off = CROSS[b.name]; crossCols.add(Math.floor((off < 0 ? b.x0 : b.x1) + HX) + off); }
-  const cost = (k) => {
-    const t = m.tile[k], x = k % NX;
-    if (t === T.WATER || t === T.BRIDGE) {
-      if (m.wk[k] === WK.HAN) return crossCols.has(x) && t === T.WATER ? 3 : Infinity;
-      if (m.wk[k] === WK.STREAM) return t === T.BRIDGE ? Infinity : 6;
-      return Infinity;
-    }
-    if (m.zone[k] === ZN.LANDMARK && !anchorTiles.has(k)) return Infinity;
-    if (t === T.PATH || t === T.ROAD) return 1;
-    if (t === T.PLAZA) return 1.4;
-    if (t === T.SAND) return 2.2;
-    if (m.zone[k] === ZN.FOREST) return 8;
-    return 3.5;
-  };
-  // 3) 역 → 다음 역 길찾기 (순환)
-  let tiles = [];
-  for (let i = 0; i < anchors.length; i++) {
-    const a = anchors[i], b = anchors[(i + 1) % anchors.length];
-    const seg = findPath(m, tileOf(a.x, a.z), tileOf(b.x, b.z), cost);
-    if (!seg) { console.warn('선로 길을 못 찾음', a.name, '→', b.name); return null; }
-    tiles = tiles.concat(i ? seg.slice(1) : seg);
-  }
-  tiles.pop(); // 처음 역과 겹침
-  // 4) 부드럽게 → 고른 간격으로 다시 나누기
-  const raw = tiles.filter((_, i) => i % 2 === 0).map((k) => [(k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ]);
-  const smooth = chaikin(raw, 3);
+  // 2) 칸 순서 → 3) 부드럽게
+  const tiles = planRailTiles(m, anchors);
+  if (!tiles) return null;
+  const smooth = railLine(tiles);
+  if (selfCrossings(smooth).length) console.warn('선로가 스스로 엇갈림', selfCrossings(smooth).length);
   const curve = new THREE.CatmullRomCurve3(smooth.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
   const L = curve.getLength(), N = Math.round(L / STEP);
   const pts = curve.getSpacedPoints(N).slice(0, N);
