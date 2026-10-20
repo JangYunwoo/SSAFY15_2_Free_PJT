@@ -223,6 +223,32 @@ class ConventionTests(unittest.TestCase):
         violations = assert_conventions(empty)
         self.assertTrue(any("no vertices" in item for item in violations), violations)
 
+    def test_off_centre_mesh_is_reported(self):
+        mesh, _ = normalize_vehicle(car_like(), TARGET)
+        mesh.apply_translation((0.0, 0.0, 0.2))
+        violations = assert_conventions(mesh)
+        self.assertEqual(len(violations), 1)
+        self.assertIn("origin broken", violations[0])
+
+    def test_wrong_length_is_reported_when_a_target_is_given(self):
+        mesh, _ = normalize_vehicle(car_like(), TARGET)
+        self.assertEqual(assert_conventions(mesh, target_length_m=TARGET), [])
+        violations = assert_conventions(mesh, target_length_m=TARGET + 0.5)
+        self.assertEqual(len(violations), 1)
+        self.assertIn("length (Z)", violations[0])
+
+
+class RawScaleTests(unittest.TestCase):
+    def test_speck_is_refused_rather_than_blown_up_to_a_car(self):
+        speck = trimesh.creation.box(extents=(1e-8, 1e-8, 1e-8))
+        with self.assertRaises(MeshError):
+            normalize_vehicle(speck, TARGET)
+
+    def test_absurdly_large_raw_mesh_is_refused(self):
+        giant = trimesh.creation.box(extents=(1e7, 1e7, 1e7))
+        with self.assertRaises(MeshError):
+            normalize_vehicle(giant, TARGET)
+
 
 if __name__ == "__main__":
     unittest.main()

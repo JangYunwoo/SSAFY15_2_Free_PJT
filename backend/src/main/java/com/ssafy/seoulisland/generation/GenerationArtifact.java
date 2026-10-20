@@ -146,6 +146,29 @@ public class GenerationArtifact {
         this.lengthM = lengthM;
     }
 
+    /**
+     * 같은 작업을 다시 돌려 새 결과가 왔다 (사용자 재생성).
+     *
+     * <p>작업당 artifact 는 하나다({@code uq_generation_artifact_job}). 행을 재사용하되 이전 시도의
+     * 파일을 계속 가리키면, 검사에 떨어진 옛 GLB 가 새 검사 결과(PASSED)를 달고 저장 · 주행 ·
+     * 거래로 넘어간다. 그래서 파일을 바꾸고 검사 전 상태로 되돌린 뒤 {@link #markValidated} 를 받는다.
+     */
+    public void replaceResult(UploadedFile modelFile, UploadedFile thumbnailFile, Instant expiresAt) {
+        if (modelFile == null) {
+            throw new IllegalArgumentException("modelFile 은 필수다");
+        }
+        this.modelFile = modelFile;
+        this.thumbnailFile = thumbnailFile;
+        this.validationStatus = ValidationStatus.PENDING;
+        this.validationReportJson = "{}";
+        this.polygonCount = null;
+        this.fileSizeBytes = null;
+        this.widthM = null;
+        this.heightM = null;
+        this.lengthM = null;
+        this.expiresAt = expiresAt;
+    }
+
     /** 저장(결제) 성공 -> 보존 만료 해제 (영구 보관) */
     public void promoteToPermanent() {
         this.expiresAt = null;

@@ -29,7 +29,8 @@ import tools.jackson.databind.ObjectMapper;
  *   <li>외부 참조 — 외부 URI·스크립트 (파일 하나로 닫혀 있어야 한다)</li>
  *   <li>수치 건전성 — NaN·Infinity</li>
  *   <li>예산 — 노드·메시·재질·텍스처·애니메이션 개수, 텍스처 해상도</li>
- *   <li>기하 — 바닥 y=0, 차량 치수 범위, 보고한 치수와 실제 bbox 의 일치</li>
+ *   <li>구성 — 장면 · 메시 · 정점이 실제로 있는가</li>
+ *   <li>기하 — 바닥 y=0, X·Z 중심이 원점, 차량 치수 범위, 보고한 치수와 실제 bbox 의 일치</li>
  *   <li>폴리곤 수</li>
  * </ol>
  *
@@ -53,10 +54,11 @@ public class GlbValidator {
     /** 서버가 파일에서 직접 잰 값. worker 보고와 대조한다. */
     public record Measured(Integer nodeCount, Integer meshCount, Integer materialCount,
             Integer textureCount, Integer animationCount,
-            Double minY, Double widthM, Double heightM, Double lengthM) {
+            Double minY, Double widthM, Double heightM, Double lengthM,
+            Double centerX, Double centerZ) {
 
         static Measured empty() {
-            return new Measured(null, null, null, null, null, null, null, null, null);
+            return new Measured(null, null, null, null, null, null, null, null, null, null, null);
         }
     }
 
@@ -84,6 +86,7 @@ public class GlbValidator {
         checkPolygons(reported, limits, failures, checked);
         checkExternalReferences(document, failures, checked);
         checkFinite(document, failures, checked);
+        checkMeshPresence(document, failures, checked);
         Measured measured = measure(document);
         checkBudget(document, measured, limits, failures, checked);
         checkTextures(document, limits, failures, checked);
@@ -180,7 +183,40 @@ public class GlbValidator {
         return false;
     }
 
-    // --- 4. 예산 ------------------------------------------------------------
+    // --- 4. 구성 ------------------------------------------------------------
+
+    /**
+     * 장면 · 메시 · 정점이 실제로 있는가.
+     *
+     * <p>빈 GLB 도 컨테이너로는 멀쩡하다. 그대로 통과시키면 저장한 차가 월드에서 보이지 않는다.
+     * 크기 검사보다 먼저 이유를 분명히 남긴다.
+     */
+    private void checkMeshPresence(GlbDocument document, List<String> failures, List<String> checked) {
+        checked.add("meshPresence");
+        if (document.count("scenes") == 0) {
+            failures.add("장면(scene)이 없습니다.");
+        }
+        if (document.count("meshes") == 0) {
+            failures.add("메시가 없습니다.");
+            return;
+        }
+        JsonNode accessors = document.json().path("accessors");
+        long vertices = 0;
+        for (JsonNode mesh : document.json().path("meshes")) {
+            for (JsonNode primitive : mesh.path("primitives")) {
+                JsonNode position = primitive.path("attributes").path("POSITION");
+                if (position.isNumber() && accessors.isArray()
+                        && position.asInt() >= 0 && position.asInt() < accessors.size()) {
+                    vertices += Math.max(0, accessors.get(position.asInt()).path("count").asLong(0));
+                }
+            }
+        }
+        if (vertices == 0) {
+            failures.add("정점이 없습니다.");
+        }
+    }
+
+    // --- 5. 예산 ------------------------------------------------------------
 
     private Measured measure(GlbDocument document) {
         double[] bounds = positionBounds(document);
@@ -193,7 +229,9 @@ public class GlbValidator {
                 bounds == null ? null : bounds[1],
                 bounds == null ? null : bounds[3] - bounds[0],
                 bounds == null ? null : bounds[4] - bounds[1],
-                bounds == null ? null : bounds[5] - bounds[2]);
+                bounds == null ? null : bounds[5] - bounds[2],
+                bounds == null ? null : (bounds[0] + bounds[3]) / 2,
+                bounds == null ? null : (bounds[2] + bounds[5]) / 2);
     }
 
     private void checkBudget(GlbDocument document, Measured measured, JsonNode limits,
@@ -245,7 +283,7 @@ public class GlbValidator {
         }
     }
 
-    // --- 5. 기하 ------------------------------------------------------------
+    // --- 6. 기하 ------------------------------------------------------------
 
     /**
      * 바닥 접지와 차량 치수.
@@ -265,6 +303,12 @@ public class GlbValidator {
         if (Math.abs(measured.minY()) > tolerance) {
             failures.add("바닥이 y=0 에 닿지 않습니다: minY=%.4fm (허용 %.4fm)"
                     .formatted(measured.minY(), tolerance));
+        }
+        // 템플릿은 바퀴 · 좌석 · 충돌 상자를 원점 기준으로 붙인다. 중심이 어긋나면 차체만 옆으로 밀려 보인다.
+        double originTolerance = geometry.path("originToleranceM").asDouble(0.05);
+        if (Math.abs(measured.centerX()) > originTolerance || Math.abs(measured.centerZ()) > originTolerance) {
+            failures.add("모델 중심이 원점에서 벗어났습니다: x=%.4fm z=%.4fm (허용 %.4fm)"
+                    .formatted(measured.centerX(), measured.centerZ(), originTolerance));
         }
 
         JsonNode bounds = limits.path("bounds");

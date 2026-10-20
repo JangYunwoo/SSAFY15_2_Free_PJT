@@ -59,7 +59,7 @@ Beta v1 완료선은 다음 한 줄이다.
 |---:|---|---|---|
 | 1/12 | 보류 | 실제 Hunyuan E2E 검증 | 실제 그림이 GLB가 되고 저장·주행 성공. 고정 10개 첫 시도 성공률 80% 이상 |
 | 2/12 | 구현 완료 (fake 검증) | 핵심 루프 UX — 작업 복구 | 생성 중 창을 닫아도 계속 처리. 재로그인 후 동일 작업·결과 복원 |
-| 3/12 | 조건부 | 생성 품질 안정화 | 색 번짐·방향·폭 문제 수정. 성공률 80% 미만이면 다각도 입력 추가 |
+| 3/12 | 일부 구현 | 생성 품질 안정화 | 입력·출력 검증, 좌표 검사, 재시도 정책, 구조화 로그는 구현(아래 3/12 절). 실제 Hunyuan 품질(색 번짐·방향·폭, 성공률 80%)은 1/12 뒤에 측정 |
 | 4/12 | Beta v1 | 베타 계측 | 가입→그림→생성→저장→주행→관찰 단계별 성공·시간·오류 확인 |
 | 5/12 | Beta v1 | 생성 경제 서버 권위화 | 저장 성공 때만 1회 차감. 동시 요청·실패에도 원장 불일치 0건 |
 | 6/12 | Beta v2 · 구현 완료 (테스트 환경) | 실제 자산 거래 연결 | 생성·검사·저장한 AI 차량을 소유권째 판매·구매. 아래 6/12 절 참고 |
@@ -143,6 +143,57 @@ Beta v1 완료선은 다음 한 줄이다.
 6. 실패 화면의 `다시 시도`를 기존 재시도 API와 연결한다.
 7. 새로고침·재로그인·계정 변경·타인 작업 차단 테스트를 추가한다.
 
+## 3/12 구현 범위 (2026-10-20)
+
+목표: 잘못된 입력, 깨진 GLB, 비정상 크기·위치, 일시적 실패를 자동으로 걸러 안전하게 끝낸다.
+**실제 Hunyuan 가중치로 한 번도 실행하지 않았다.** 아래는 fake provider · fixture · stub 서버로만 검증한 범위다.
+
+### 구현한 것
+
+| 영역 | 위치 | 내용 |
+|---|---|---|
+| 입력 이미지 검증 (worker) | `ai-worker/seoulisland_worker/inputs.py` | 빈 파일 · 바이트 상한 · PNG/JPEG/WebP 매직 · 선언 MIME 불일치 · 가로·세로 64px 미만 · 1600만 픽셀 초과(디코딩 전) · 손상 데이터(전체 디코딩) 차단. EXIF 방향 보정, RGBA 변환(알파는 Hunyuan 배경 판정에 필요), 긴 변 2048px 축소 |
+| 입력 해상도 하한 (backend) | `UploadService` · `app.generation.min-image-side-px` (기본 64) | 업로드 finalize 때 작은 그림을 REJECTED 로 돌려보낸다. 생성 대기열·GPU 를 쓰기 전 |
+| 생성 결과 GLB 검증 (worker) | `ai-worker/seoulisland_worker/glb_check.py` | 업로드 직전 바이트를 직접 파싱. 헤더·청크·JSON, scene→mesh 도달, 노드 변환 없음, POSITION float VEC3 · count>0, 인덱스 범위, BIN 안 정점의 NaN/Infinity, min/max 와 실제 데이터 일치, 바닥 · 중심 · 길이/너비/높이 범위, 폴리곤 · 파일 크기 상한. 기준은 작업의 `vehicleTemplate.limitConfig`(없으면 seoul-car 기본값). **실패하면 업로드하지 않으므로 저장 · 주행 · 거래 등록으로 갈 수 없다** |
+| GLB 검증 보강 (backend) | `GlbValidator` | scene · mesh · 정점 존재 검사, `originToleranceM` 으로 X·Z 중심 검사 추가 (템플릿에 있던 값을 처음으로 사용) |
+| 좌표 정규화 | 기존 `normalize.py` 재사용 | 새로 만들지 않았다. `assert_conventions` 에 중심(1mm) · 목표 길이 검사를 더하고, 원시 메시 크기가 `[1e-6, 1e6]` 밖이면 확대하지 않고 `MESH_INVALID` |
+| 실패·재시도 정책 | `failures.py` · `WorkerJobService.fail` · `GenerationJobRecovery` · `V13__generation_retry_backoff.sql` | 표준 오류 코드 표. 입력·출력 오류는 항상 재시도 불가. 시간 초과 · 저장소/백엔드 연결 · GPU 메모리만 재시도. 횟수는 기존 `max-system-retries`(2), 간격은 `next_attempt_at` 으로 10초→20초(상한 2분). 프로세스 안 HTTP 재시도는 기존 지수 backoff(저장소 3회, 백엔드 4회) 유지 |
+| 중복 저장 방지 | `GenerationArtifact.replaceResult` | 사용자 재생성 뒤 complete 가 기존 artifact 행을 재사용하면서 **옛(검사 실패) GLB 파일을 계속 가리키던 결함**을 고침. 이제 새 결과 파일로 바꾼 뒤 검사한다 |
+| 관측성 | worker `JobTrace` · backend `GenerationObservability` | worker: `event=job_claimed/job_stage/job_failed/job_completed jobId provider attempt stage durationMs totalMs errorCode retryable`. fail 보고에 `failedStage`(INPUT_CHECK · GENERATE · GLB_CHECK · UPLOAD 등). backend 로그에 `stage` · `attempt` · `retryInMs` 와 `event=job_retry_scheduled` 추가. URL · 토큰 · 이미지 바이트는 기록하지 않는다 |
+| 사용자 메시지 | `failures.py` | 차고는 `errorMessage` 를 그대로 보여 주므로, 한국어 안내 문장을 앞에 두고 기술 상세를 괄호로 붙인다(500자 상한). worker 가 1000자로 자르던 것을 backend 검증 한도 500자로 맞췄다(넘으면 400 으로 실패 보고가 사라졌다) |
+
+검증 결과 (2026-10-20, `origin/main` + 이 변경만 둔 별도 worktree, fake provider · fixture · Testcontainers):
+
+| 대상 | 결과 |
+|---|---|
+| AI Worker | 149 tests, 149 pass (기존 74 + 입력 19 · GLB 29 · 오류 표 7 · 정규화 4 · 루프 계약 16) |
+| 백엔드 일반 테스트 | 233 tests, 실패 0 |
+| 백엔드 PostgreSQL 테스트 | 26 tests, 실패 0 |
+| 프론트엔드 | 이번 변경 없음 (사용자 API 계약 그대로) |
+
+API 호환성: 사용자 API 응답 형태는 바뀌지 않았다. worker `fail` 요청에 선택 필드 `failedStage` 가 늘었고, DB 에 `generation_jobs.next_attempt_at` 열이 늘었다.
+
+### 바퀴 인식 등 하지 않은 것
+
+- 바퀴 위치 인식, 차종 분류처럼 지금 신뢰할 수 없는 기능은 만들지 않았다.
+- 색 번짐 · 방향 · 폭 같은 **생성 품질 자체**는 실제 Hunyuan 출력이 있어야 판단할 수 있다. 이번 작업은 품질이 나쁜 결과를 "성공"으로 만들지 않는 안전장치까지다.
+
+### 아직 검증하지 못한 것
+
+- 실제 Hunyuan3D-2mv 출력이 새 GLB 검사(특히 높이 0.6~2.8m, 중심 · 바닥 허용 오차)를 몇 % 통과하는지. 정상 차가 과하게 걸리면 기준 조정이 필요하다.
+- 실제 사진 · 그림(EXIF 회전 사진, 투명 PNG, 큰 JPEG)으로 입력 검사 → 생성까지 이어지는 흐름.
+- 재시도 backoff 가 실제 GPU 장애(OOM, 드라이버 오류)에서 회복에 도움이 되는지.
+- 생성 실패 메시지가 차고 화면에서 읽기 좋은지(브라우저 수동 확인 안 함).
+
+### 다음 수동 검증 절차
+
+1. 1/12 환경(GPU + 가중치)에서 worker 를 `GENERATION_PROVIDER=hunyuan` 으로 띄운다.
+2. 고정 그림 10장으로 생성 요청. 각 작업의 `event=job_*` 로그와 `generation_jobs.error_code` 를 모은다.
+3. `OUTPUT_BOUNDS_INVALID` 비율이 높으면 `failedStage` · 오류 상세의 치수를 보고 `limit_config_json` 또는 정규화 규칙을 조정한다.
+4. 손상 PNG, 40px 그림, GIF, 확장자만 바꾼 JPEG 를 차고에서 올려 업로드 단계 또는 `INPUT_*` 실패 메시지가 보이는지 확인한다.
+5. 생성 중 MinIO 를 잠시 멈춰 `STORAGE_UNAVAILABLE` → `QUEUED`(next_attempt_at 약 10초 뒤) → 재시도 성공 흐름을 확인한다.
+6. 검사 실패 후 "다시 시도"로 성공시켜 저장한 차가 새 GLB 로 주행되는지 확인한다.
+
 ## 6/12 생성 AI 차량 거래 (Beta v2)
 
 **Beta v2 범위다.** Beta v1 완료선(생성 → 저장 → 주행 → 다른 계정 관찰)에는 포함하지 않는다.
@@ -222,7 +273,6 @@ V14가 기존 생성 차량을 `tradable=true`로 올리고, 이후 저장분도
 - 판매 중에도 판매자는 차를 계속 탈 수 있다(의도). 판매 글을 올린 동안의 사용 제한은 없다.
 - 판매 완료 기록(`vehicle_trades`)은 구매·판매 내역 API·수익 화면에 아직 합쳐지지 않았다. 관리자 `vehicle-metrics`로만 집계한다.
 - 거래 가능 차 기준은 생성 계보에 의존한다. 관리 지급·기본 차는 판매할 수 없다.
-- 마이그레이션 순서: 이 변경은 V14다. 진행 중인 3/12 브랜치의 V13이 나중에 main에 들어오면, 이미 V14를 적용한 기존 개발 DB는 Flyway 검증(out-of-order 미허용)에서 멈춘다. V13을 먼저 합치거나, 그 DB만 새로 만들어야 한다.
 
 ## 관련 문서
 
