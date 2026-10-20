@@ -32,7 +32,11 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
+
 from ..config import WorkerConfig
+from ..frame import align_to_drawing
+from ..heading import orient_drawing
 from . import CapacityError, ContentError, GeneratedMesh, GenerationParams, ProviderError
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -61,6 +65,7 @@ class HunyuanProvider:
         self._pipeline: Any = None
         self._device = "unknown"
         self._remove_background: Any = None
+        self._heading: Any = None
 
     # ------------------------------------------------------------------ boot
 
@@ -157,6 +162,7 @@ class HunyuanProvider:
         fully opaque photograph is segmented with rembg, exactly as the
         reference server does (`server.py:72-87`).
         """
+        self._heading = None
         images: dict[str, Image] = {}
         for role, image in views.items():
             key = ROLE_TO_HUNYUAN.get(role.upper())
@@ -175,7 +181,10 @@ class HunyuanProvider:
             # draw the car from the side. Fed in as "front", the model has to
             # invent the length and makes it as wide as the drawing — a square
             # car the backend rejects. As the side view it invents the width.
-            return {"left": images["front"]}
+            # In that view image-left becomes the front (+Z), so a drawing
+            # whose nose points right is mirrored first (see `heading`).
+            drawing, self._heading = orient_drawing(images["front"])
+            return {"left": drawing}
         # Preserve the model's preferred ordering for reproducibility.
         return {key: images[key] for key in VIEW_KEYS if key in images}
 
@@ -219,6 +228,14 @@ class HunyuanProvider:
         mesh = self._cleanup(mesh, int(params.max_faces))
         reduce_seconds = time.time() - started
 
+        # A lone garage drawing: turn the mesh so the drawing faces the "left"
+        # camera with image-left at +Z, which colour projection and
+        # `normalize` both rely on. Hunyuan does not return it that way (see
+        # `frame`). Before colour transfer, so the colours land on the right faces.
+        frame: dict[str, Any] = {}
+        if list(images) == ["left"]:
+            mesh, frame = align_to_drawing(mesh, np.asarray(images["left"].getchannel("A")) > 127)
+
         metadata: dict[str, Any] = {
             "provider": self.name,
             "model": MODEL,
@@ -232,6 +249,8 @@ class HunyuanProvider:
             "rawFaceCount": raw_faces,
             "reduceSeconds": round(reduce_seconds, 3),
             **params.as_metadata(),
+            **(self._heading.as_metadata() if self._heading is not None else {}),
+            **frame,
         }
 
         colors = None
