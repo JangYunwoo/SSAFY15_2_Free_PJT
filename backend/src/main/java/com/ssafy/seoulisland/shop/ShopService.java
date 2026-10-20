@@ -14,6 +14,7 @@ import com.ssafy.seoulisland.player.JsonText;
 import com.ssafy.seoulisland.player.Player;
 import com.ssafy.seoulisland.player.PlayerDtos.PlayerResponse;
 import com.ssafy.seoulisland.player.PlayerService;
+import com.ssafy.seoulisland.property.PlayerPropertyRepository;
 import com.ssafy.seoulisland.shop.ItemCatalog.Item;
 import com.ssafy.seoulisland.shop.ShopDtos.HouseItem;
 
@@ -30,17 +31,20 @@ public class ShopService {
     private final PlayerItemRepository inventory;
     private final ItemCatalog catalog;
     private final JsonText json;
+    private final PlayerPropertyRepository properties;
 
-    public ShopService(PlayerService players, PlayerItemRepository inventory, ItemCatalog catalog, JsonText json) {
+    public ShopService(PlayerService players, PlayerItemRepository inventory, ItemCatalog catalog, JsonText json,
+                       PlayerPropertyRepository properties) {
         this.players = players;
         this.inventory = inventory;
         this.catalog = catalog;
         this.json = json;
+        this.properties = properties;
     }
 
     public PlayerResponse buy(Long playerId, String itemId, int count) {
         Item item = catalog.item(itemId);
-        Player player = players.find(playerId);
+        Player player = players.findForUpdate(playerId);
         if (!player.spend((long) item.price() * count)) {
             throw ApiException.badRequest("벨이 모자라요");
         }
@@ -186,8 +190,13 @@ public class ShopService {
     /** 입고 있는 옷 / 집에 놓인 가구 개수 */
     private int inUse(Player player, Item item) {
         if (item.furnitureKind()) {
-            return (int) json.readList(player.getHouseJson()).stream()
+            int used = (int) json.readList(player.getHouseJson()).stream()
                     .filter(m -> item.id().equals(m.get("itemId"))).count();
+            for (var property : properties.findByPlayerId(player.getId())) {
+                used += (int) json.readList(property.getLayoutJson()).stream()
+                        .filter(m -> item.id().equals(m.get("itemId"))).count();
+            }
+            return used;
         }
         Map<String, Object> look = json.read(player.getLookJson());
         return item.id().equals(look.get(item.kind())) ? 1 : 0;

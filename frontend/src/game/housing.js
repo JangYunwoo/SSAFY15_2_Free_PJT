@@ -19,6 +19,7 @@ export class Housing {
     this.owner++;
     this.space = null;     // { spaceId, name, layoutVersion, allowance }
     this.pendingBuy = null;
+    this.pendingFurniture = null;
     this.queued = null; this.saving = null;
   }
   get active() { return !!this.space; }
@@ -45,6 +46,24 @@ export class Housing {
         PARCEL_NOT_FOR_SALE: '지금은 팔지 않는 집이에요',
       }[e.code] || e.message || '집을 사지 못했어요';
       return { ok: false, code: e.code, message, coinBalance: e.details?.coinBalance };
+    }
+  }
+
+  async buyFurniture(itemId) {
+    if (this.pendingFurniture?.itemId !== itemId)
+      this.pendingFurniture = { itemId, key: newKey() };
+    try {
+      const result = await this.api.purchaseFurniture(itemId, this.pendingFurniture.key);
+      this.pendingFurniture = null;
+      if (this.space) {
+        const allowance = this.space.allowance;
+        this.space.allowance = { ...allowance, [itemId]: (allowance[itemId] || 0) + 1 };
+      }
+      return { ok: true, ...result, allowance: this.space?.allowance };
+    } catch (error) {
+      if (error.status) this.pendingFurniture = null;
+      return { ok: false, code: error.code, message: error.message || '가구를 사지 못했어요',
+        coinBalance: error.details?.coinBalance };
     }
   }
 
@@ -77,6 +96,29 @@ export class Housing {
     this.queued = { items: plain(items), onReset, space: this.space };
     if (!this.saving) this.saving = this.drain().finally(() => { this.saving = null; });
     return this.saving;
+  }
+  // 배치 모드는 저장 성공을 확인한 뒤에만 화면의 가구를 확정한다.
+  async saveChecked(items) {
+    const space = this.space;
+    if (!space) return { ok: false, message: '집에 다시 입장해 주세요' };
+    await this.flush();
+    if (space !== this.space) return { ok: false, message: '집에 다시 입장해 주세요' };
+    try {
+      const result = await this.api.saveLayout(space.spaceId, space.layoutVersion, plain(items));
+      space.layoutVersion = result.layoutVersion;
+      space.allowance = result.furnitureAllowance || space.allowance;
+      return { ok: true };
+    } catch (error) {
+      try {
+        const fresh = await this.api.placements(space.spaceId);
+        if (space === this.space) {
+          space.layoutVersion = fresh.layoutVersion;
+          space.allowance = fresh.furnitureAllowance || space.allowance;
+          return { ok: false, message: error.message || '배치를 저장하지 못했어요', items: fresh.items || [] };
+        }
+      } catch { /* 연결이 끊겼으면 현재 배치를 확정하지 않고 재시도를 기다린다. */ }
+      return { ok: false, message: error.message || '배치를 저장하지 못했어요' };
+    }
   }
   async flush() {
     await this.saving;

@@ -46,6 +46,10 @@ export const api = {
   sell: (id, itemId, count = 1) => req('POST', `/players/${id}/items/sell`, { itemId, count }),
   look: (id, look, service) => req('POST', `/players/${id}/look`, { look, service }),
   house: (id, items) => req('PUT', `/players/${id}/house`, { items }),
+  properties: (id) => req('GET', `/players/${id}/properties`),
+  buyProperty: (id, propertyId) => req('POST', `/players/${id}/properties/${propertyId}/buy`),
+  buyPropertyFurniture: (id, itemId) => req('POST', `/players/${id}/properties/furniture/${itemId}/buy`),
+  savePropertyLayout: (id, propertyId, items) => req('PUT', `/players/${id}/properties/${propertyId}/layout`, { items }),
   // 지금 섬에 있는 인원 { online, max }
   island: () => req('GET', '/island', null, 3000),
 };

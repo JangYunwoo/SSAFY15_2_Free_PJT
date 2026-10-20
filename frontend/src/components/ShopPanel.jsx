@@ -422,10 +422,12 @@ function Bank({ engine, player }) {
 function HomeEdit({ engine, player }) {
   const home = useUi((s) => s.home);
   const inv = home ? home.allowance : player.inventory || {}, house = home ? engine.homeLayout() : player.house || [];
-  const mine = itemsOf('furniture').filter((it) => (inv[it.id] || 0) > 0);
+  const mine = itemsOf('furniture').filter((it) => (inv[it.id] || 0) - house.filter((h) => h.itemId === it.id).length > 0);
   return (
     <>
-      <p className="shop-desc">놓을 가구를 고르면 내 앞에 나타나요. E 놓기 · R 돌리기 · 놓인 가구 앞에서 E로 옮기기</p>
+      <p className="shop-desc">{home
+        ? '가구를 선택한 뒤 WASD로 움직이고 E로 놓거나 R로 돌리세요. 놓인 가구는 클릭해서 옮길 수 있어요.'
+        : '놓을 가구를 고르면 내 앞에 나타나요. E 놓기 · R 돌리기 · 놓인 가구 앞에서 E로 옮기기'}</p>
       <div className="item-grid">
         {mine.length ? mine.map((x) => {
           const left = (inv[x.id] || 0) - house.filter((h) => h.itemId === x.id).length;
@@ -436,7 +438,33 @@ function HomeEdit({ engine, player }) {
   );
 }
 
-const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeEdit: '🛋️ 가구 배치', realty: '🏠 서울섬 부동산', bank: '🏦 서울섬 은행' };
+function HomeFurniture({ engine, player }) {
+  const home = useUi((s) => s.home);
+  const [selected, setSelected] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const allowance = home?.allowance || {};
+  const placed = engine.homeLayout();
+  const buy = async () => {
+    if (!selected || busy) return;
+    setBusy(true);
+    try { await engine.buyHomeFurniture(selected.id); }
+    finally { setBusy(false); }
+  };
+  return <>
+    <p className="shop-desc">가구를 사면 내 집들에서 공유해 사용할 수 있어요. 가격과 보유 수량은 서버에 저장됩니다.</p>
+    <div className="item-grid">{itemsOf('furniture').map((item) => {
+      const available = (allowance[item.id] || 0) - placed.filter((entry) => entry.itemId === item.id).length;
+      return <Card key={item.id} it={item} sel={selected?.id === item.id} onClick={() => setSelected(item)}
+        price={item.price} badge={`${Math.max(0, available)}개 배치 가능`} />;
+    })}</div>
+    <div className="shop-foot">{selected
+      ? <><span className="shop-sel">{selected.name}</span><button type="button" className="btn big green" disabled={busy || player.coins < selected.price}
+          onClick={buy}>{busy ? '구매 중…' : player.coins < selected.price ? '벨이 모자라요' : `사기 · ${selected.price}벨`}</button></>
+      : <span className="shop-hint">가구를 골라 구매해 주세요</span>}</div>
+  </>;
+}
+
+const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeFurniture: '🛒 가구 구매', homeEdit: '🛋️ 가구 배치', realty: '🏠 집 고르기', bank: '🏦 서울섬 은행' };
 
 export default function ShopPanel({ engine }) {
   const shop = useUi((s) => s.shop);
@@ -447,7 +475,7 @@ export default function ShopPanel({ engine }) {
   useEffect(() => { if (!shop) { setStudio(null); setAgain(0); } }, [shop]);
   if (!shop || !player || !engine) return null;
   const close = () => engine.closeShop();
-  const P = { boutique: Clothes, wardrobe: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeEdit: HomeEdit, cardealer: CarDealer, realty: Realty, bank: Bank }[shop.kind];
+  const P = { boutique: Clothes, wardrobe: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeFurniture: HomeFurniture, homeEdit: HomeEdit, cardealer: CarDealer, realty: Realty, bank: Bank }[shop.kind];
   return (
     <>
       <div id="shopPanel" className={`panel shop-${shop.kind}`} role="dialog" aria-label={TITLES[shop.kind]} onKeyDownCapture={(e) => { if (e.key === 'Escape' && !e.target.closest('dialog[open]')) { e.preventDefault(); e.stopPropagation(); close(); } }}>

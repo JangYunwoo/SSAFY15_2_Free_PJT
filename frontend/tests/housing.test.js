@@ -6,19 +6,20 @@ const fail = (status, code, message = code, details) => Object.assign(new Error(
 
 // 서버처럼 행동하는 가짜 API: 배치 버전을 검사하고 마지막 저장만 남김
 function fakeApi() {
-  const s = { calls: [], version: 0, items: [], presence: null, keys: [] };
+  const s = { calls: [], version: 0, items: [], presence: null, keys: [], furnitureKeys: [], allowance: { bed_pink: 1, chair_wood: 2 } };
   s.api = {
     parcels: async () => ({ items: [{ parcelId: 'p1', price: 1500, status: 'AVAILABLE' }] }),
     mine: async () => ({ items: [] }),
     purchase: async (parcelId, key) => { s.keys.push(key); return s.purchaseResult(parcelId, key); },
+    purchaseFurniture: async (itemId, key) => { s.furnitureKeys.push(key); return s.furniturePurchaseResult(itemId, key); },
     enter: async (spaceId, returnPosition) => {
       s.calls.push(['enter', spaceId, returnPosition]);
       s.presence ||= { spaceId, returnPosition };
-      return { spaceId, name: '종로 한옥 101호', layoutVersion: s.version, furnitureAllowance: { bed_pink: 1, chair_wood: 2 }, items: s.items };
+      return { spaceId, name: '종로 한옥 101호', layoutVersion: s.version, furnitureAllowance: s.allowance, items: s.items };
     },
     exit: async (spaceId) => { s.calls.push(['exit', spaceId]); const back = s.presence?.returnPosition; s.presence = null; return { returnPosition: back }; },
     presence: async () => s.presence,
-    placements: async () => ({ layoutVersion: s.version, furnitureAllowance: { bed_pink: 1, chair_wood: 2 }, items: s.items }),
+    placements: async () => ({ layoutVersion: s.version, furnitureAllowance: s.allowance, items: s.items }),
     saveLayout: async (spaceId, version, items) => {
       s.calls.push(['save', version, items.length]);
       await new Promise((r) => setTimeout(r, 5));
@@ -30,6 +31,26 @@ function fakeApi() {
   };
   return s;
 }
+
+test('furniture purchase retries with one key and updates the active home allowance', async () => {
+  const s = fakeApi(), h = new Housing(s.api);
+  await h.enter('sp1', { x: 0, z: 0, ry: 0 });
+  let calls = 0;
+  s.furniturePurchaseResult = (itemId) => {
+    if (++calls === 1) throw fail(0, 'NETWORK', '연결 실패');
+    s.allowance = { ...s.allowance, [itemId]: 1 };
+    return { itemId, quantity: 1, price: 120, coinBalance: 880 };
+  };
+  assert.equal((await h.buyFurniture('sofa_mint')).ok, false);
+  const bought = await h.buyFurniture('sofa_mint');
+  assert.equal(bought.ok, true);
+  assert.equal(h.allowance('sofa_mint'), 1);
+  assert.equal(bought.coinBalance, 880);
+  assert.equal(s.furnitureKeys[0], s.furnitureKeys[1]);
+  s.furniturePurchaseResult = () => { throw fail(422, 'INSUFFICIENT_COIN', '벨이 모자랍니다.', { coinBalance: 5 }); };
+  assert.equal((await h.buyFurniture('sofa_mint')).coinBalance, 5);
+  assert.notEqual(s.furnitureKeys[1], s.furnitureKeys[2]);
+});
 
 test('purchase retries reuse the idempotency key only for unanswered requests', async () => {
   const s = fakeApi(), h = new Housing(s.api);
@@ -90,6 +111,17 @@ test('rejected saves restore the server layout', async () => {
   restored = null;
   await h.save([{ itemId: 'piano', x: 0, z: 0, rot: 0 }], (items) => { restored = items; });
   assert.deepEqual(restored, []);
+});
+
+test('checked placement commits only after the server accepts it', async () => {
+  const s = fakeApi(), h = new Housing(s.api);
+  await h.enter('sp1', { x: 0, z: 0, ry: 0 });
+  const item = { itemId: 'chair_wood', x: 0, z: 0, rot: 0 };
+  assert.equal((await h.saveChecked([item])).ok, true);
+  assert.deepEqual(s.items, [item]);
+  s.reject = fail(422, 'FURNITURE_NOT_OWNED', '배치 불가');
+  assert.deepEqual(await h.saveChecked([]), { ok: false, message: '배치 불가', items: [item] });
+  assert.deepEqual(s.items, [item]);
 });
 
 test('logout drops the space so a late reply never leaks into the next account', async () => {

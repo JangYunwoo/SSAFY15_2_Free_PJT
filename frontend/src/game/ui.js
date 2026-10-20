@@ -26,6 +26,11 @@ const initial = {
   ranking: null,            // 랭킹 창 { gameId, list, loading }
   rooms: null,              // 게임방 창 { view: 'list'|'room', list, room, me, busy, error } (roomLobby.js)
   garage: null,             // 내 차 만들기 창 { tab: 'draw' | 'mine' }
+  propertyDemo: null,       // MVP 5 서버 집·가구 상태
+  propertyBusy: false,
+  propertyPanel: null,
+  propertyActive: null,
+  propertyEditing: false,
   player: null,             // { id, nickname, coins } (서버 저장)
   server: 'unknown',        // online | offline | unknown
   // 멀티플레이

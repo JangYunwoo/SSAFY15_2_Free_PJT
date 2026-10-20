@@ -10,6 +10,8 @@ export const propertyApi = {
   // POST /property-parcels/{id}/purchase + Idempotency-Key (본문 없음) → 201 { propertyId, spaceId, price, coinBalance }
   //  422 INSUFFICIENT_COIN · 409 ALREADY_OWNED | PARCEL_SOLD | PARCEL_NOT_FOR_SALE
   purchase: (parcelId, key) => call('POST', `/property-parcels/${encodeURIComponent(parcelId)}/purchase`, null, key),
+  // 서버 카탈로그 가격으로 한 개 구매. 재시도 시 같은 Idempotency-Key 사용.
+  purchaseFurniture: (itemId, key) => call('POST', `/furniture/${encodeURIComponent(itemId)}/purchase`, null, key),
   // GET /me/properties → { items: [{ propertyId, parcelId, name, spaceId, layoutVersion, ... }] }
   mine: () => call('GET', '/me/properties'),
   // GET /me/space-presence → { spaceId, returnPosition } | null (204)

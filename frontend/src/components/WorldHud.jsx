@@ -6,6 +6,7 @@ import RankingPanel from './RankingPanel.jsx';
 import BagPanel from './BagPanel.jsx';
 import QuestLog from './QuestLog.jsx';
 import ShopPanel from './ShopPanel.jsx';
+import PropertyPanel from './PropertyPanel.jsx';
 import GaragePanel from './GaragePanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
 import MapSearch from './MapSearch.jsx';
@@ -28,6 +29,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const show = visible && !touring;
   const place = useUi((s) => s.place);
   const placing = useUi((s) => s.placing);
+  const propertyActive = useUi((s) => s.propertyActive);
+  const propertyEditing = useUi((s) => s.propertyEditing);
   const shop = useUi((s) => s.shop);
   const ride = useUi((s) => s.ride);
   const navigation = useUi((s) => s.navigation);
@@ -73,7 +76,12 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         {!inside && account && <button type="button" className="pill btn-pill" title="여럿이 벌레 잡기 게임방" onClick={() => engine?.openRooms()}>🎮 게임방</button>}
         {!inside && <button type="button" className="pill btn-pill" title="퀘스트 수첩 (Q)" onClick={() => engine?.openQuestLog()}>📖 퀘스트 <small>Q</small></button>}
         {inside && account && !shop && ['car', 'furniture', 'top'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
-        {inside && place === '내 집' && !placing && !shop && <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
+        {inside && propertyActive && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
+          <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeFurniture()}>🛒 가구 구매</button>
+          {propertyEditing
+            ? <><button type="button" className="pill btn-pill" onClick={() => engine?.showHomeFurnitureList()}>🛋️ 가구 목록</button><button type="button" className="pill btn-pill" onClick={() => engine?.finishHomeEdit()}>✅ 배치 완료</button></>
+            : <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
+        </>}
         {inside && <button type="button" className="pill btn-pill" onClick={() => engine?.leaveShop()}>🚪 나가기</button>}
       </div>
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
@@ -113,12 +121,14 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <BagPanel engine={engine} />
       <QuestLog engine={engine} />
       <ShopPanel engine={engine} />
+      <PropertyPanel engine={engine} inside={inside} />
       <GaragePanel engine={engine} />
       {placing && (
         <div id="placingBar" className="pill">
           <b>{placing.name}</b> 놓을 자리를 골라요
           <button type="button" className="btn" onClick={() => engine.rotatePlacing()}>R 돌리기</button>
           <button type="button" className="btn green" onClick={() => engine.placeHere()}>E 놓기</button>
+          {placing.from && propertyActive && <button type="button" className="btn" onClick={() => engine.storePlacing()}>보관</button>}
           <button type="button" className="btn" onClick={() => engine.cancelPlacing()}>그만</button>
         </div>
       )}

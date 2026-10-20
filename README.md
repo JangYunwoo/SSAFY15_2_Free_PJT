@@ -225,9 +225,15 @@ backend/
 | POST | `/api/players/{id}/items/sell` | 반값에 팔기 (입고 있는 옷 · 집에 놓인 가구는 안 됨) |
 | POST | `/api/players/{id}/look` | 모습 바꾸기 `{ look, service }` — `wear`(가진 옷만, 무료) · `clinic`(얼굴) · `salon`(머리) |
 | PUT | `/api/players/{id}/house` | 내 집 가구 배치 `{ items: [{ itemId, x, z, rot }] }` (가진 개수만큼, 방 안에만) |
+| GET | `/api/players/{id}/properties` | 게임 주민의 집 소유권·집별 가구 배치·실제 벨/재고 조회. 첫 조회 시 시작 집 지급 |
+| POST | `/api/players/{id}/properties/{propertyId}/buy` | 서버 가격으로 집 구매, 벨 차감·소유권 저장을 한 트랜잭션에서 처리 |
+| POST | `/api/players/{id}/properties/furniture/{itemId}/buy` | 기존 상점 재고와 같은 가구를 실제 벨로 구매 |
+| PUT | `/api/players/{id}/properties/{propertyId}/layout` | 집별 가구 배치 저장 `{ items: [{ itemId, x, z, rot }] }` — 수량·경계·문 앞·가구 겹침 검사 |
 | GET | `/api/island` | 지금 섬에 있는 인원 `{ online, max }` |
 
 에러는 `{ status, message }` 모양이고 message는 화면에 그대로 보여 줄 수 있는 한국어예요.
+
+현재 게임의 집·가구 화면은 HUD·상점과 같은 레거시 주민 벨(`/api/players`)을 사용하며, 브라우저의 이전 체험 벨·구매 기록은 실제 구매로 이전하지 않습니다. 서버/PostgreSQL이 꺼져 있으면 집 구매·배치가 비활성화됩니다. 별도 `/api/v1/me/wallet` 계정 지갑과 통합하는 작업은 아직 포함되지 않습니다.
 
 ### 멀티플레이 WebSocket `/ws/island`
 

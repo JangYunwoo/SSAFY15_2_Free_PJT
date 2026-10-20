@@ -8,6 +8,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import com.ssafy.seoulisland.property.LegacyPropertyController;
 
 /**
  * 레거시 {@code /api} 데모 경로 전용 오류 처리. 형식은 {@code {status, message}} 그대로 둔다.
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
         "com.ssafy.seoulisland.shop",
         "com.ssafy.seoulisland.record",
         "com.ssafy.seoulisland.island"
-})
+}, assignableTypes = LegacyPropertyController.class)
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class GlobalExceptionHandler {
 

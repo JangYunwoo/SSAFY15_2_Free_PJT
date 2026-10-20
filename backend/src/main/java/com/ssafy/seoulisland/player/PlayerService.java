@@ -78,7 +78,7 @@ public class PlayerService {
 
     @Transactional
     public PlayerResponse spend(Long id, int amount) {
-        Player player = find(id);
+        Player player = findForUpdate(id);
         if (!player.spend(amount)) {
             throw ApiException.badRequest("벨이 모자라요");
         }
@@ -102,6 +102,10 @@ public class PlayerService {
 
     public Player find(Long id) {
         return players.findById(id).orElseThrow(() -> ApiException.notFound("주민을 찾을 수 없어요"));
+    }
+
+    public Player findForUpdate(Long id) {
+        return players.findByIdForUpdate(id).orElseThrow(() -> ApiException.notFound("주민을 찾을 수 없어요"));
     }
 
     public PlayerResponse toResponse(Player p) {

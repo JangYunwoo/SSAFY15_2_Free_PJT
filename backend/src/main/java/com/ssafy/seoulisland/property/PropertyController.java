@@ -20,6 +20,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * <pre>
  * GET  /api/v1/properties                          분양 목록 (AVAILABLE · SOLD · MINE)
  * POST /api/v1/property-parcels/{parcelId}/purchase  Idempotency-Key, 본문 없음 → 201
+ * POST /api/v1/furniture/{itemId}/purchase         Idempotency-Key, 본문 없음 → 201
  * GET  /api/v1/me/properties                       내 집
  * GET  /api/v1/me/space-presence                   들어가 있는 공간 → 200 | 204
  * POST /api/v1/spaces/{spaceId}/enter              { returnPosition: {x,z,ry} }
@@ -56,6 +57,14 @@ public class PropertyController {
         if (body != null && !body.isBlank()) throw new ApiProblem(400, "INVALID_REQUEST", "구매 요청에는 본문을 보내지 않습니다. 가격은 서버가 정합니다.");
         var r = properties.purchase(account(auth), parcelId, key);
         return ResponseEntity.status(r.status()).body(r.body());
+    }
+
+    @PostMapping("/furniture/{itemId}/purchase")
+    ResponseEntity<?> purchaseFurniture(Authentication auth, @PathVariable String itemId, @RequestHeader("Idempotency-Key") String key,
+            @RequestBody(required = false) String body) {
+        if (body != null && !body.isBlank()) throw new ApiProblem(400, "INVALID_REQUEST", "구매 요청에는 본문을 보내지 않습니다. 가격은 서버가 정합니다.");
+        var result = properties.purchaseFurniture(account(auth), itemId, key);
+        return ResponseEntity.status(result.status()).body(result.body());
     }
 
     @GetMapping("/me/space-presence")
