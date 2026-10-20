@@ -303,6 +303,50 @@ public class MarketService {
         }
         return db.sql("SELECT artifact FROM design_versions WHERE id=?").param(versionId).query(byte[].class).single();
     }
+    private Map<String,Object> target(UUID actor,String type,UUID id,boolean lock) {
+        var target=row("SELECT a.id,a.template_id,t.category FROM design_targets a JOIN design_templates t ON t.id=a.template_id WHERE a.id=? AND a.player_id=?"+(lock?" FOR UPDATE OF a":""),id,actor);
+        if(!target.get("category").equals(type)) throw new ApiProblem(422,"INCOMPATIBLE_TEMPLATE","대상 종류가 일치하지 않습니다.");
+        return target;
+    }
+    public Object targets(UUID account,String after,int size) {
+        UUID actor=player(account,false); var args=new ArrayList<Object>(); args.add(actor);
+        String filter=cursor(after,"a",args,size); args.add(size+1);
+        return page(rows("""
+            SELECT a.id,a.template_id,a.created_at,t.category,t.slot,t.rules,
+                x.design_version_id,(v.moderation_status='APPROVED' AND t.enabled=true) AS design_usable
+            FROM design_targets a JOIN design_templates t ON t.id=a.template_id
+            LEFT JOIN design_applications x ON x.target_id=a.id LEFT JOIN design_versions v ON v.id=x.design_version_id
+            WHERE a.player_id=?
+            """+filter+" ORDER BY a.created_at DESC,a.id DESC LIMIT ?",args.toArray()),size);
+    }
+    @Transactional
+    public Result apply(UUID account,String type,UUID targetId,UUID versionId,String key) {
+        UUID actor=player(account,true);
+        return operations.execute(actor,versionId==null?"MARKET_UNAPPLY":"MARKET_APPLY",key,type+":"+targetId+":"+versionId,200,op->{
+            // 적용도 버전 -> 대상 순서로 잠근다. 검수 정지와 경합하면 한쪽 상태만 관찰한다.
+            Map<String,Object> v=versionId==null?null:version(versionId,true);
+            var target=target(actor,type,targetId,true);
+            if(v==null) update("DELETE FROM design_applications WHERE target_id=?",targetId);
+            else {
+                approved(v);
+                if(!actor.equals(v.get("creator_player_id")) && !exists("SELECT EXISTS(SELECT 1 FROM asset_licenses WHERE player_id=? AND design_version_id=?)",actor,versionId))
+                    throw new ApiProblem(403,"LICENSE_REQUIRED","사용권이 필요합니다.");
+                if(!target.get("template_id").equals(v.get("template_id"))) throw new ApiProblem(422,"INCOMPATIBLE_TEMPLATE","카테고리·템플릿 버전·슬롯이 일치해야 합니다.");
+                update("INSERT INTO design_applications(target_id,player_id,design_version_id) VALUES(?,?,?) ON CONFLICT(target_id) DO UPDATE SET design_version_id=excluded.design_version_id,applied_at=now()",targetId,actor,versionId);
+            }
+            Map<String,Object> result=new LinkedHashMap<>(); result.put("targetId",targetId); result.put("designVersionId",versionId); return result;
+        });
+    }
+    @Transactional
+    public Result provision(UUID account,UUID owner,String templateId,String key) {
+        admin(account); UUID actor=player(account,true);
+        return operations.execute(actor,"MARKET_PROVISION",key,owner+":"+templateId,201,op->{
+            row("SELECT id FROM players WHERE id=?",owner); row("SELECT id FROM design_templates WHERE id=? AND enabled=true",templateId);
+            UUID id=UUID.randomUUID(); update("INSERT INTO design_targets(id,player_id,template_id) VALUES(?,?,?)",id,owner,templateId);
+            return Map.of("id",id,"playerId",owner,"templateId",templateId);
+        });
+    }
+
     @Transactional
     public Result report(UUID account,Report input,String key) {
         UUID actor=player(account,true);

@@ -83,6 +83,17 @@ public class MarketController {
     @GetMapping("/me/licenses") Object licenses(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
         return market.licenses(account(auth),cursor,size);
     }
+    @GetMapping("/me/design-targets") Object targets(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return market.targets(account(auth),cursor,size);
+    }
+    @PutMapping("/me/design-applications/{targetType}/{targetId}") ResponseEntity<?> apply(Authentication auth,@PathVariable Category targetType,@PathVariable UUID targetId,
+            @Valid @RequestBody ApplyDesign body,@RequestHeader("Idempotency-Key") String key) {
+        return result(market.apply(account(auth),targetType.name(),targetId,body.designVersionId(),key));
+    }
+    @DeleteMapping("/me/design-applications/{targetType}/{targetId}") ResponseEntity<?> unapply(Authentication auth,@PathVariable Category targetType,@PathVariable UUID targetId,
+            @RequestHeader("Idempotency-Key") String key,@RequestBody(required=false) String body) {
+        empty(body); return result(market.apply(account(auth),targetType.name(),targetId,null,key));
+    }
     @PostMapping("/reports") ResponseEntity<?> report(Authentication auth,@Valid @RequestBody Report body,@RequestHeader("Idempotency-Key") String key) {
         return result(market.report(account(auth),body,key));
     }
@@ -95,6 +106,10 @@ public class MarketController {
     @PostMapping("/admin/design-versions/{id}/moderation") ResponseEntity<?> moderate(Authentication auth,@PathVariable UUID id,@Valid @RequestBody Moderate body,
             @RequestHeader("Idempotency-Key") String key) {
         return result(market.moderate(account(auth),id,body,key));
+    }
+    @PostMapping("/admin/players/{id}/design-targets") ResponseEntity<?> provision(Authentication auth,@PathVariable UUID id,@Valid @RequestBody ProvisionTarget body,
+            @RequestHeader("Idempotency-Key") String key) {
+        return result(market.provision(account(auth),id,body.templateId(),key));
     }
     @GetMapping("/admin/market/metrics") Object metrics(Authentication auth) { return market.metrics(account(auth)); }
 }
