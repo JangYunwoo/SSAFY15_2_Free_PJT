@@ -508,7 +508,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       myAssetId = r.detail?.vehicleAssetId ?? null;
     }
     try { await marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null); }
-    catch (e) { toast(e.message || '거래소 외형을 복원하지 못했어요. 다시 연결해 주세요.'); }
+    catch (e) { toast(e.message || '거래소 작품을 복원하지 못했어요. 다시 연결해 주세요.'); }
     if (r.applied && announce) toast('내 차로 바꿨어요! V 로 불러 보세요');
     return r;
   }
