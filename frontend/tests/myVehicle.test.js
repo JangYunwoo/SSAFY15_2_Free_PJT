@@ -30,3 +30,11 @@ test('the default car envelope matches the built-in car (body + wheels)', () => 
   assert.ok(Math.abs(DEFAULT_LOOK.length - 2.68) < 0.01);
   assert.ok(Math.abs(DEFAULT_LOOK.height - 1.285) < 0.01);
 });
+
+test('a drawn car is cut to the painted area of the picture', async () => {
+  const { paintedBox } = await import('../src/game/myVehicle.js');
+  const width = 8, height = 6, data = new Uint8ClampedArray(width * height * 4);
+  for (const [x, y] of [[2, 1], [5, 4], [3, 3]]) data[(y * width + x) * 4 + 3] = 255;
+  assert.deepEqual(paintedBox({ data, width, height }), [2, 1, 6, 5]);
+  assert.equal(paintedBox({ data: new Uint8ClampedArray(width * height * 4), width, height }), null);
+});
