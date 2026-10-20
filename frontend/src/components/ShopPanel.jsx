@@ -174,7 +174,7 @@ function Furniture({ engine, player, openStudio, startTab }) {
       <div className="shop-foot">
         {sel
           ? <><span className="shop-sel">{sel.name}</span><button type="button" className="btn big green" disabled={player.coins < sel.price} onClick={() => engine.buy(sel.id)}>{player.coins < sel.price ? '벨이 모자라요' : `사기 · ${sel.price}벨`}</button></>
-          : <span className="shop-hint">산 가구는 북촌 내 집에 놓을 수 있어요</span>}
+          : <span className="shop-hint">산 가구는 종로 내 집에 놓을 수 있어요</span>}
       </div>
       </>}
     </>
