@@ -261,7 +261,7 @@
 .gi-foot { margin: 10px 0 0; font-size: 11px; opacity: .8; }
 /* ============================================================
    두근두근 서울섬 — 원래 서울섬의 크림색 알약 · 말풍선 · Jua 글씨
-   낮: Jua / 노을(해 질 녘~새벽): Gowun Batang + 보랏빛 (body.dusk)
+   낮: Jua / 노을(해 질 녘~새벽): 같은 Jua 글씨 + 보랏빛 (body.dusk)
    ============================================================ */
 :root {
   --bg: #CFEAF6; --panel: #FFFAEA; --fg: #6B4F2E; --sub: #8A6B45; --shadow: rgba(107,79,46,.18);
@@ -274,7 +274,7 @@
 body.dusk {
   --bg: #F2B59A; --panel: #FBF3E4; --fg: #3A3150; --sub: #6E5F96; --shadow: rgba(30,22,48,.35);
   --line: rgba(58,49,80,.3); --ink: #3A3150;
-  --font: 'Gowun Batang', serif; --weight: 700; --accent: #3A3150; --accentFg: #FFD27A; --areaBg: #3A3150; --areaFg: #FFD27A;
+  --accent: #3A3150; --accentFg: #FFD27A; --areaBg: #3A3150; --areaFg: #FFD27A;
   --bubble: 26px; --green: #8FBE72; --greenDk: #6E9E58; --chip: #F6E6CC;
   --mm-sea: #9C93D6; --mm-me: #FF8FA3;
 }
