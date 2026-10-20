@@ -19,6 +19,10 @@ const STEP_LABEL = {
   upload: '그림을 올리는 중…',
   finalize: '그림을 확인하는 중…',
 };
+// 옆모습 한 장으로는 폭을 알 수 없어 AI 가 차를 얇게 만들 때가 있다. 그림 탓이 아니므로
+// 백엔드 검사의 너비 실패("너비가 너무 작습니다")에만 이 안내를 붙인다.
+const THIN_WIDTH_FAIL = /너비가 너무 작/;
+const THIN_WIDTH_HINT = '차량의 좌우 폭이 너무 얇게 생성됐어요. 자동 보정에 실패하여 다시 생성이 필요해요.';
 
 export default function GaragePanel({ engine }) {
   const garage = useUi((s) => s.garage);
@@ -151,7 +155,7 @@ export default function GaragePanel({ engine }) {
               </div>
             )}
 
-            {phase === 'error' && <div className="garage-fail"><b>{note}</b><small>그림을 조금 더 또렷하게 그리면 잘 만들어져요.</small></div>}
+            {phase === 'error' && <div className="garage-fail"><b>{note}</b>{THIN_WIDTH_FAIL.test(note) && <small>{THIN_WIDTH_HINT}</small>}</div>}
 
             <div className="garage-actions">
               {phase === 'idle' && <button type="button" className="btn green big" onClick={() => make()}>이 그림으로 만들기</button>}

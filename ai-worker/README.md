@@ -74,7 +74,10 @@ live on the vertices, so a rigid rotation after projection carries them along;
 2. **uniform** scale by `target_length_m / z_extent` — one factor for all three
    axes, because a per-axis fit would stretch the car. The single exception:
    if the width would exceed `MAX_WIDTH_RATIO` x length, X alone is narrowed
-   to that cap (a drawing says nothing about width, so the model guesses);
+   to that cap (a drawing says nothing about width, so the model guesses).
+   The opposite guess is corrected too: below 1.0 m (the backend minimum), X
+   alone is widened to the starter car's ratio (1.70 / 2.68 x length, about
+   2.73 m at 4.3 m), never past the backend maximum of 2.8 m;
 3. translate Y so the lowest vertex lands exactly on `y = 0` — after the scale,
    since scaling about the origin moves Y.
 

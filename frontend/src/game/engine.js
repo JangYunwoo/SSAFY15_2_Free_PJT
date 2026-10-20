@@ -706,16 +706,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
     }
     const moving = mv.lengthSq() > 0;
-    const run = keys.has('ShiftLeft') || keys.has('ShiftRight');
     if (moving) {
-      mv.normalize().multiplyScalar((run ? 9 : 5) * dt);
+      mv.normalize().multiplyScalar(5 * dt);
       const p = player.position, ox = p.x, oz = p.z;
       if (world.canWalk(p.x + mv.x, p.z)) p.x += mv.x;
       if (world.canWalk(p.x, p.z + mv.z)) p.z += mv.z;
       if (goal) { if (Math.hypot(p.x - ox, p.z - oz) < mv.length() * 0.25) { goal.t += dt; if (goal.t > 0.5) goal = null; } else goal.t = 0; }
       yaw = Math.atan2(mv.x, mv.z);
       stepT -= dt;
-      if (stepT <= 0 && !airborne) { sfx.step(); stepT = run ? 0.22 : 0.32; }
+      if (stepT <= 0 && !airborne) { sfx.step(); stepT = 0.32; }
     }
     if (!goal) marker.visible = false; else { const s = 1 + Math.sin(t * 8) * 0.15; marker.scale.set(s, 1, s); }
     if (!taxi.riding && !car.driving) {
@@ -726,8 +725,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       } else player.position.y = gy;
       player.visible = true;
     }
-    motion = { moving, run, air: airborne && !taxi.riding };
-    avatar.animate(dt, t, { moving, run, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil });
+    motion = { moving, run: false, air: airborne && !taxi.riding };
+    avatar.animate(dt, t, { moving, run: false, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil });
     world.update(dt, t, player.position, camera);
 
     cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + 1, player.position.z), 1 - Math.exp(-dt * 6));
