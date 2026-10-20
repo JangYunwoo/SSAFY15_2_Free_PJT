@@ -37,10 +37,13 @@ ai-worker/
     glb_check.py              parse the exported GLB bytes: structure, finiteness, bounds, budget
     failures.py               standard error codes, retry class, player-facing message
     normalize.py              Y-up / front +Z / floor y=0 / metre scaling
-    thumbnail.py              512px numpy software rasterizer (no GL context)
-    photo_colors.py           photo → vertex colour transfer
+    thumbnail.py              512px numpy software rasterizer (no GL context), vertex-coloured
+    photo_colors.py           photo → vertex colour transfer, COLOR_0 + scene extras export
+    drawing.py                garage drawing cut-out (white board vs white paint), heading, main colour
+    vehicle_template.py       stable template car (body/cabin/glass/bumpers/lights/4 wheels) painted with the drawing
+    vehicle_quality.py        "is it still a car?" gate for free-form meshes; wheel-safe floater removal
     providers/hunyuan.py      real Hunyuan3D-2mv
-    providers/fake.py         deterministic GPU-free provider
+    providers/fake.py         deterministic GPU-free provider (the template car)
   tests/                      stdlib unittest; no GPU, no network
 ```
 
@@ -92,6 +95,50 @@ per-vertex colour array produced during generation valid.
 equals `TARGET_CAR_LENGTH_M`. A raw provider mesh whose extent is outside
 `[1e-6, 1e6]` is refused before scaling (`MESH_INVALID`) rather than blown up
 into a "car".
+
+## Hybrid car: quality gate and template fallback
+
+A single side drawing leaves Hunyuan guessing the width, the far side and the
+wheels, and a bad guess used to ship as a melted grey mould. Every job now
+ends in a car that is recognisably a car, in the player's design:
+
+1. **Drawing read** (before the GPU): the lone FRONT image is cut out — board
+   white connected to the border is background, white enclosed by ink is
+   paint — turned front-left, and its main colour measured. An empty board
+   fails now as `INPUT_DRAWING_EMPTY` (not retryable).
+2. **Quality gate** (`vehicle_quality.evaluate`, `vehicle-quality-v1`) on a
+   free-form provider mesh: `EMPTY`, `NON_FINITE`, `TOO_FEW_FACES`,
+   `TOO_FLAT`/`TOO_TALL` (height/length outside 0.18–0.80), `TOO_THIN`/`TOO_WIDE`
+   (width/length outside 0.15–0.95), `FRAGMENTED` (voxel components),
+   `SILHOUETTE_MISMATCH` (side IoU vs the drawing < 0.70), `SILHOUETTE_LUMPY`
+   (fills > 0.15 more than the drawing), `NO_WHEELS` (side view stands on one
+   run). Side checks need the drawing's frame, so multi-view photo jobs run
+   only the frame-free ones. All metrics land in `metadata.qualityGate`.
+3. **Fallback**: a failed gate is a model fault, not the player's. The job
+   still succeeds with the **template car** (`vehicle_template`) painted with
+   the same drawing; metadata says `fallbackUsed=true`,
+   `fallbackReason=MODEL_QUALITY`, `bodySource=template`. Only a template that
+   cannot be built fails (`VEHICLE_TEMPLATE_FAILED`, not retryable).
+4. **Colour**: template colours are snapped per colour to the island palette
+   (`snap_colors`, every crayon survives); Hunyuan projection colours keep the
+   k-means `stylize_colors`. Hunyuan now projects the drawing on both sides
+   (mirrored for the far side) and fills unseen roof/ends with the main colour
+   instead of a nearest-colour smear. A provider that returns no colours gets
+   the main colour (`colorMode=main-color`, `colorFallbackReason`).
+5. **GLB contract** (`seoulisland-vehicle-v2`): `COLOR_0` linear float VEC3,
+   checked by `glb_check` (`glbVertexColors`), and on the default scene
+   `extras.seoulislandVehicle = {contract, wheels: "embedded", body}`. The
+   frontend (`myVehicle.wheelPolicy`) hides its template wheels for
+   `embedded`, shows them for `template`; GLBs without the field (saved before
+   this contract) keep the old behaviour (`embedded`).
+6. **Thumbnail**: rendered from the same final colours, softened like the
+   game's `soft()`; grey only when there are no colours.
+
+Hunyuan's upstream `FloaterRemover` (drops components < 0.5 % of faces) is
+replaced by `remove_floaters`, which applies the same rule but keeps
+components in the lower 45 % inside the body's footprint — a separately
+modelled wheel. Its counts are in `floaterComponents`,
+`floaterFacesRemoved`, `wheelZoneComponentsKept`.
 
 ## Input and output validation
 
@@ -211,7 +258,7 @@ contains the secret, the lease token, or a URL with a query string.
 | `GUIDANCE` | `5.0` | `guidance_scale` |
 | `CHUNKS` | `8000` | `num_chunks` |
 | `SEED` | `1234` | fixed seed; same photos → same mesh |
-| `INCLUDE_COLOR` | `true` | transfer photo colour onto vertex colours |
+| `INCLUDE_COLOR` | `true` | colour the car: photo projection (Hunyuan), drawing design (template), main-colour fill. `false` is the only path that ships a grey car (`colorMode=disabled`) |
 | `MAX_FACES` | `40000` | decimate the raw mesh (~500k triangles) to this many faces; backend budget is 80k |
 | `MAX_WIDTH_RATIO` | `0.6` | width cap as a fraction of length; backend allows 2.8 m at 4.3 m |
 | `TARGET_CAR_LENGTH_M` | `4.3` | Z extent after normalisation |

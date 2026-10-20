@@ -1,13 +1,15 @@
 """GPU-free provider used for contract tests and smoke runs.
 
-Builds a crude but *plausible* car — body, cabin, four wheels — proportioned
-from the input photographs, so everything downstream of generation (normalise,
-convention checks, thumbnail, upload, complete payload) is exercised for real.
-Deliberately deterministic: the same photographs always yield byte-identical
-geometry, which is what lets the loop test assert exact dimensions.
+Returns the template car (`vehicle_template`) painted with the FRONT drawing,
+so everything downstream of generation — palette, normalise, convention and
+GLB checks, coloured thumbnail, upload, complete payload — runs on a car that
+looks like the player's drawing instead of a grey box. It is exactly what the
+Hunyuan path falls back to, so a smoke run with this provider shows what a
+player gets when the model's guess is rejected.
 
-Never imports torch. That is the whole point: `GENERATION_PROVIDER=fake` must
-run on a laptop with no CUDA, no weights and no network.
+Deterministic: the same drawing always yields byte-identical geometry and
+colours. Never imports torch: `GENERATION_PROVIDER=fake` must run on a laptop
+with no CUDA, no weights and no network.
 """
 
 from __future__ import annotations
@@ -20,18 +22,14 @@ import numpy as np
 import trimesh
 
 from ..config import WorkerConfig
+from ..drawing import EmptyDrawing, read_drawing
+from ..vehicle_template import build_template_car
 from . import ContentError, GeneratedMesh, GenerationParams
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from PIL.Image import Image
 
 LOGGER = logging.getLogger(__name__)
-
-#: Unitless like real Hunyuan output — `normalize` supplies the metres.
-CABIN_HEIGHT = 0.55
-BODY_HEIGHT = 0.45
-WHEEL_RADIUS = 0.28
-WHEEL_WIDTH = 0.18
 
 
 class FakeProvider:
@@ -58,69 +56,39 @@ class FakeProvider:
         if self._config.fake_delay_seconds > 0:
             time.sleep(self._config.fake_delay_seconds)
 
-        front = roles["FRONT"]
-        # Front photo width:height sets how wide the car is for its height.
-        width = _clamp(front.width / max(front.height, 1), 0.6, 1.6)
-        side = roles.get("LEFT") or roles.get("RIGHT")
-        # A side photo, when present, sets how long it is; otherwise a sedan-ish
-        # 2.4:1 length-to-height ratio.
-        length = _clamp(side.width / max(side.height, 1), 1.6, 3.4) if side else 2.4
-
-        mesh = _build_car(width=width, length=length)
+        try:
+            drawing = read_drawing(roles["FRONT"])
+        except EmptyDrawing as error:
+            raise ContentError(f"no car found in the drawing: {error}") from error
+        car = build_template_car(drawing, design=params.include_color)
         duration = time.perf_counter() - started
         return GeneratedMesh(
-            mesh=mesh,
+            mesh=car.mesh,
             metadata={
                 "provider": self.name,
-                "model": "fake-box-car",
-                "modelVersion": "1",
+                "model": "fake-template-car",
+                "modelVersion": "2",
                 "device": "cpu",
                 "views": sorted(roles),
-                "vertexCount": int(len(mesh.vertices)),
-                "faceCount": int(len(mesh.faces)),
+                "vertexCount": int(len(car.mesh.vertices)),
+                "faceCount": int(len(car.mesh.faces)),
                 "shapeSeconds": round(duration, 3),
-                "colorMode": "none",
-                "aspect": {"width": round(width, 4), "length": round(length, 4)},
+                **car.metadata(),
                 **params.as_metadata(),
             },
+            vertex_colors=car.linear_colors if params.include_color else None,
+            body_source="template",
         )
 
 
-def _clamp(value: float, low: float, high: float) -> float:
-    return float(min(max(value, low), high))
+def _build_car(width: float = 1.0, length: float = 2.4) -> trimesh.Trimesh:
+    """An unpainted template car, `length` long and `width` wide, off the origin.
 
-
-def _build_car(width: float, length: float) -> trimesh.Trimesh:
-    """Y-up, facing +Z, sitting *off* the origin so normalisation has work."""
-    parts: list[trimesh.Trimesh] = []
-
-    body = trimesh.creation.box(extents=(width, BODY_HEIGHT, length))
-    body.apply_translation((0.0, WHEEL_RADIUS + BODY_HEIGHT / 2, 0.0))
-    parts.append(body)
-
-    cabin = trimesh.creation.box(extents=(width * 0.86, CABIN_HEIGHT, length * 0.48))
-    # Cabin sits behind the bonnet: the car faces +Z, so it shifts toward -Z.
-    cabin.apply_translation(
-        (0.0, WHEEL_RADIUS + BODY_HEIGHT + CABIN_HEIGHT / 2, -length * 0.08)
-    )
-    parts.append(cabin)
-
-    # Wheel axles run along X, so the cylinders are rotated out of their
-    # default Z alignment.
-    axle = trimesh.transformations.rotation_matrix(np.pi / 2, (0.0, 1.0, 0.0))
-    for sign_x in (-1.0, 1.0):
-        for sign_z in (-1.0, 1.0):
-            wheel = trimesh.creation.cylinder(
-                radius=WHEEL_RADIUS, height=WHEEL_WIDTH, sections=16
-            )
-            wheel.apply_transform(axle)
-            wheel.apply_translation(
-                (sign_x * (width / 2 - WHEEL_WIDTH / 3), WHEEL_RADIUS, sign_z * length * 0.32)
-            )
-            parts.append(wheel)
-
-    mesh = trimesh.util.concatenate(parts)
-    # Push the whole car off the ground and off the origin, so a worker that
-    # skipped normalisation would visibly fail the convention check.
+    For tests that need a valid car mesh; the offset makes a test that skips
+    normalisation fail the convention checks visibly.
+    """
+    mesh = build_template_car(None, design=False).mesh.copy()
+    span = np.ptp(np.asarray(mesh.vertices), axis=0)
+    mesh.apply_transform(np.diag([width / span[0], length / span[2], length / span[2], 1.0]))
     mesh.apply_translation((0.37, 0.21, -0.13))
     return mesh

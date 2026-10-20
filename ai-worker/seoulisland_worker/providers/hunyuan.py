@@ -143,15 +143,22 @@ class HunyuanProvider:
         return self._device
 
     @staticmethod
-    def _cleanup(mesh: Any, max_faces: int) -> Any:
-        """Upstream's own post-processors: drop floaters and slivers, then decimate."""
-        from hy3dgen.shapegen import DegenerateFaceRemover, FaceReducer, FloaterRemover
+    def _cleanup(mesh: Any, max_faces: int) -> tuple[Any, dict[str, Any]]:
+        """Drop floaters (keeping wheels), then upstream's sliver removal and decimation.
 
-        mesh = FloaterRemover()(mesh)
+        Upstream's `FloaterRemover` deletes every component under 0.5 % of the
+        faces, which can include a separately modelled wheel; ours applies the
+        same rule but spares components in the wheel zone (`vehicle_quality`).
+        """
+        from hy3dgen.shapegen import DegenerateFaceRemover, FaceReducer
+
+        from ..vehicle_quality import remove_floaters
+
+        mesh, info = remove_floaters(mesh)
         mesh = DegenerateFaceRemover()(mesh)
         if len(mesh.faces) > max_faces:
             mesh = FaceReducer()(mesh, max_facenum=max_faces)
-        return mesh
+        return mesh, info
 
     # ----------------------------------------------------------------- views
 
@@ -225,7 +232,7 @@ class HunyuanProvider:
         # because the colour array is indexed by the final vertex set.
         raw_faces = int(len(mesh.faces))
         started = time.time()
-        mesh = self._cleanup(mesh, int(params.max_faces))
+        mesh, floaters = self._cleanup(mesh, int(params.max_faces))
         reduce_seconds = time.time() - started
 
         # A lone garage drawing: turn the mesh so the drawing faces the "left"
@@ -248,6 +255,7 @@ class HunyuanProvider:
             "shapeSeconds": round(shape_seconds, 3),
             "rawFaceCount": raw_faces,
             "reduceSeconds": round(reduce_seconds, 3),
+            **floaters,
             **params.as_metadata(),
             **(self._heading.as_metadata() if self._heading is not None else {}),
             **frame,
@@ -258,12 +266,13 @@ class HunyuanProvider:
             from ..photo_colors import project_colors
 
             started = time.time()
+            projection, fill = self._projection_views(images)
             try:
-                colors, info = project_colors(mesh, images)
+                colors, info = project_colors(mesh, projection, fill=fill)
             except ValueError as error:
-                # No surface was observed in any photograph: a content fault,
-                # not a system fault. Ship the uncoloured shape rather than
-                # failing a job whose geometry is perfectly good.
+                # No surface was observed in any photograph. The loop paints
+                # the drawing's main colour instead and records why, so the
+                # car is never silently grey.
                 LOGGER.warning("photo colour transfer skipped: %s", error)
                 metadata["colorMode"] = "none"
                 metadata["colorSkippedReason"] = str(error)
@@ -271,9 +280,10 @@ class HunyuanProvider:
                 metadata["colorMode"] = "photo-projection"
                 metadata["colorCoverage"] = round(float(info["coverage"]), 4)
                 metadata["colorViews"] = info["views"]
+                metadata["colorFill"] = "main-color" if fill is not None else "nearest"
                 metadata["colorSeconds"] = round(time.time() - started, 3)
         else:
-            metadata["colorMode"] = "none"
+            metadata["colorMode"] = "disabled"
 
         LOGGER.info(
             "generated %d triangles (raw %d) from %s in %.1fs",
@@ -282,4 +292,27 @@ class HunyuanProvider:
             "/".join(images),
             shape_seconds,
         )
-        return GeneratedMesh(mesh=mesh, metadata=metadata, vertex_colors=colors)
+        return GeneratedMesh(mesh=mesh, metadata=metadata, vertex_colors=colors, body_source="model")
+
+    @staticmethod
+    def _projection_views(images: "dict[str, Image]") -> "tuple[dict[str, Image], Any]":
+        """Views to project colour from, and the colour for surfaces none of them sees.
+
+        A lone garage drawing shows one side. The car's other side is the
+        same design seen from the other way, so the mirrored drawing is
+        projected as the "right" view; roof, bonnet and ends take the
+        drawing's main colour instead of a nearest-colour smear.
+        """
+        if list(images) != ["left"]:
+            return images, None
+        from PIL import ImageOps
+
+        from ..drawing import EmptyDrawing, read_drawing
+        from ..palette import srgb_to_linear
+
+        drawing = images["left"]
+        try:
+            main = read_drawing(drawing, orient=False).main_srgb
+        except EmptyDrawing:
+            return images, None
+        return {"left": drawing, "right": ImageOps.mirror(drawing)}, srgb_to_linear(np.asarray(main))

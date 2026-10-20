@@ -98,11 +98,16 @@ class GeneratedMesh:
     path ran. It is kept separate from the mesh because the normalise step
     must not touch it: it is indexed by vertex, and the transform preserves
     vertex order precisely so this array stays valid.
+
+    `body_source` is ``"model"`` for a free-form shape the loop must put
+    through the vehicle quality gate, ``"template"`` for the template car
+    (`vehicle_template`), which is a car by construction.
     """
 
     mesh: "trimesh.Trimesh"
     metadata: dict[str, Any] = field(default_factory=dict)
     vertex_colors: "np.ndarray | None" = None
+    body_source: str = "model"
 
 
 @runtime_checkable
