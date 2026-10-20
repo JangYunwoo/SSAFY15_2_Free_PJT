@@ -194,9 +194,47 @@ function CarDealer({ engine, player, openStudio, startTab }) {
   );
 }
 
-// 내 집: 가진 가구 놓기
+// 서울섬 부동산 (회원): 분양 목록 · 사기 · 내 집 들어가기 — 가격과 소유는 서버가 정함
+const TYPE_NAMES = { STUDIO: '원룸', DELUXE: '투룸', PENTHOUSE: '펜트하우스' };
+function Realty({ engine, player }) {
+  const [state, setState] = useState({ loading: true, parcels: [], mine: [], error: null });
+  const [busy, setBusy] = useState(false);
+  const reload = async () => {
+    try { const r = await engine.loadHomes(); setState({ loading: false, ...r, error: null }); }
+    catch (e) { setState((s) => ({ ...s, loading: false, error: e.message || '목록을 불러오지 못했어요' })); }
+  };
+  useEffect(() => { reload(); }, []);
+  const act = async (fn) => { if (busy) return; setBusy(true); try { await fn(); } finally { setBusy(false); } };
+  const spaceOf = (parcelId) => state.mine.find((m) => m.parcelId === parcelId)?.spaceId;
+  if (state.loading) return <p className="shop-empty">분양 목록을 불러오는 중이에요…</p>;
+  return (
+    <>
+      <p className="shop-desc">집을 사면 기본 가구가 함께 들어가요. 산 집은 나만 들어가고 꾸밀 수 있어요.</p>
+      {state.error && <p className="shop-empty">{state.error} <button type="button" className="btn" onClick={reload}>다시 불러오기</button></p>}
+      <div className="realty-list">
+        {state.parcels.map((x) => {
+          const space = spaceOf(x.parcelId), furniture = Object.values(x.furnitureAllowance || {}).reduce((a, b) => a + b, 0);
+          return (
+            <div key={x.parcelId} className={`realty-row${x.status === 'MINE' ? ' mine' : ''}`}>
+              <span className="item-icon">{x.status === 'MINE' ? '🏡' : x.status === 'SOLD' ? '🔒' : '🏠'}</span>
+              <span className="realty-info"><b>{x.name}</b><small>{x.district} · {TYPE_NAMES[x.propertyType] || x.propertyType} · 기본 가구 {furniture}개</small></span>
+              {x.status === 'MINE' && space
+                ? <button type="button" className="btn green" disabled={busy} onClick={() => act(() => engine.enterHome(space))}>들어가기</button>
+                : x.status === 'AVAILABLE'
+                  ? <button type="button" className="btn green" disabled={busy || player.coins < x.price} onClick={() => act(async () => { await engine.buyHome(x.parcelId); await reload(); })}><i className="coin" />{x.price.toLocaleString()}{player.coins < x.price ? ' · 벨 부족' : ' · 사기'}</button>
+                  : <span className="realty-sold">{x.status === 'SOLD' ? '팔림' : '분양 중지'}</span>}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+// 내 집: 가진 가구 놓기 (회원 집은 그 집의 기본 가구 개수만큼)
 function HomeEdit({ engine, player }) {
-  const inv = player.inventory || {}, house = player.house || [];
+  const home = useUi((s) => s.home);
+  const inv = home ? home.allowance : player.inventory || {}, house = home ? engine.homeLayout() : player.house || [];
   const mine = itemsOf('furniture').filter((it) => (inv[it.id] || 0) > 0);
   return (
     <>
@@ -205,13 +243,13 @@ function HomeEdit({ engine, player }) {
         {mine.length ? mine.map((x) => {
           const left = (inv[x.id] || 0) - house.filter((h) => h.itemId === x.id).length;
           return <Card key={x.id} it={x} onClick={() => left > 0 && engine.startPlacing(x.id)} badge={left > 0 ? `${left}개 놓을 수 있어요` : '다 놓았어요'} />;
-        }) : <p className="shop-empty">가진 가구가 없어요. 논현동 가구점에서 사 오세요!</p>}
+        }) : <p className="shop-empty">{home ? '이 집에는 놓을 수 있는 가구가 없어요' : '가진 가구가 없어요. 논현동 가구점에서 사 오세요!'}</p>}
       </div>
     </>
   );
 }
 
-const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeEdit: '🛋️ 가구 배치' };
+const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeEdit: '🛋️ 가구 배치', realty: '🏠 서울섬 부동산' };
 
 export default function ShopPanel({ engine }) {
   const shop = useUi((s) => s.shop);
@@ -222,7 +260,7 @@ export default function ShopPanel({ engine }) {
   useEffect(() => { if (!shop) { setStudio(null); setAgain(0); } }, [shop]);
   if (!shop || !player || !engine) return null;
   const close = () => engine.closeShop();
-  const P = { boutique: Clothes, wardrobe: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeEdit: HomeEdit, cardealer: CarDealer }[shop.kind];
+  const P = { boutique: Clothes, wardrobe: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeEdit: HomeEdit, cardealer: CarDealer, realty: Realty }[shop.kind];
   return (
     <>
       <div id="shopPanel" className={`panel shop-${shop.kind}`} role="dialog" aria-label={TITLES[shop.kind]} onKeyDownCapture={(e) => { if (e.key === 'Escape' && !e.target.closest('dialog[open]')) { e.preventDefault(); e.stopPropagation(); close(); } }}>
