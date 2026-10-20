@@ -228,6 +228,11 @@ class EndToEndFlowTest {
         recovery();
 
         assertThat(statusOf(jobId)).isEqualTo("QUEUED");
+        // 회수도 시스템 재시도라 retry-backoff 동안은 집히지 않는다 (V13). 기다리는 대신 시각을 당긴다.
+        assertThat(worker("POST", "/internal/v1/generation-jobs/claim", Map.of(), null).status())
+                .isEqualTo(204);
+        jdbc.update("UPDATE generation_jobs SET next_attempt_at = now() - interval '1 second'"
+                + " WHERE id = ?::uuid", jobId);
         Res reclaimed = worker("POST", "/internal/v1/generation-jobs/claim", Map.of(), null);
         assertThat(reclaimed.body().get("jobId")).isEqualTo(jobId);
     }

@@ -232,6 +232,24 @@ class UploadApiTest {
     }
 
     @Test
+    @DisplayName("가로·세로가 최소 해상도보다 작은 이미지는 거부한다")
+    void 해상도_하한_미달() throws Exception {
+        String session = login();
+        // application-test.yml 의 min-image-side-px 는 16. 64x8 은 세로가 모자란다.
+        byte[] thin = encode("png", 64, 8);
+
+        Res presign = presign(session, "image/png", thin.length, sha256(thin));
+        upload(presign, thin);
+        String fileId = (String) presign.body().get("fileId");
+
+        Res finalized = finalize(session, fileId);
+
+        assertThat(finalized.status()).isEqualTo(400);
+        assertThat(rejectReason(finalized)).contains("해상도가 너무 작음");
+        assertThat(scanStatusOf(fileId)).isEqualTo("REJECTED");
+    }
+
+    @Test
     @DisplayName("한 번 거부된 파일은 다시 finalize 할 수 없다")
     void 거부된_파일의_재finalize는_409() {
         String session = login();

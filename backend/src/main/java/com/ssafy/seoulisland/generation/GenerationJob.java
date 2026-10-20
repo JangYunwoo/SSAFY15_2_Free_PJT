@@ -123,6 +123,10 @@ public class GenerationJob {
     @Column(name = "heartbeat_at")
     private Instant heartbeatAt;
 
+    /** 시스템 재시도로 돌아온 작업을 이 시각 전에는 집지 않는다 (V13). null 이면 바로 집을 수 있다. */
+    @Column(name = "next_attempt_at")
+    private Instant nextAttemptAt;
+
     /** 생성 요청을 멱등하게 만든 업무 작업 (있을 때만) */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "request_operation_id")
@@ -226,6 +230,7 @@ public class GenerationJob {
         if (this.status == JobStatus.QUEUED) {
             this.status = JobStatus.PREPROCESSING;
         }
+        this.nextAttemptAt = null;
     }
 
     /** lease 세 컬럼을 함께 비운다 (ck_generation_job_lease_complete). */
@@ -322,6 +327,16 @@ public class GenerationJob {
      * {@code ck_generation_job_terminal_finished} 는 깨지지 않는다.
      */
     public void requeue(Instant now) {
+        requeue(now, null);
+    }
+
+    /**
+     * 다시 대기열로 보내되 {@code notBefore} 전에는 집히지 않게 한다 (시스템 재시도 backoff).
+     *
+     * <p>일시적 장애는 바로 다시 집으면 같은 이유로 또 실패하기 쉽다. 간격은 호출자가
+     * {@code GenerationProperties#systemRetryDelay} 로 정한다. {@code null} 이면 바로 집을 수 있다.
+     */
+    public void requeue(Instant now, Instant notBefore) {
         if (now == null) {
             throw new IllegalArgumentException("now 는 필수다");
         }
@@ -330,6 +345,7 @@ public class GenerationJob {
         this.finishedAt = null;
         this.attemptCount++;
         this.heartbeatAt = now;
+        this.nextAttemptAt = notBefore;
         clearLease();
     }
 
@@ -374,6 +390,7 @@ public class GenerationJob {
         }
         this.status = terminal;
         this.finishedAt = now;
+        this.nextAttemptAt = null;
         clearLease();
     }
 
@@ -401,6 +418,7 @@ public class GenerationJob {
     public String getLeasedBy() { return leasedBy; }
     public Instant getLeaseExpiresAt() { return leaseExpiresAt; }
     public Instant getHeartbeatAt() { return heartbeatAt; }
+    public Instant getNextAttemptAt() { return nextAttemptAt; }
     public BusinessOperation getRequestOperation() { return requestOperation; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getStartedAt() { return startedAt; }

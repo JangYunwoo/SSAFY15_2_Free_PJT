@@ -22,6 +22,8 @@ app:
   generation:
     # 정리 스케줄러가 테스트 중에 끼어들지 않게 아주 길게 둔다 (테스트는 직접 호출한다)
     cleanup-interval-ms: 3600000
+    # 테스트 그림은 40x30 같은 작은 PNG 다. 최소 해상도 거부는 UploadApiTest 가 이 값 기준으로 따로 확인한다
+    min-image-side-px: 16
   storage:
     # 실제 비밀값이 아니라 테스트 고정값이다. MinIO 가 없는 단계에서는 호출되지 않는다.
     endpoint: http://localhost:19000

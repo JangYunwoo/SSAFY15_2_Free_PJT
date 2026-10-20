@@ -161,6 +161,10 @@ public class UploadService {
         if (image.pixels() > generation.maxImagePixels()) {
             return reject(file, "해상도 상한 초과", now);
         }
+        // 너무 작은 그림은 차 윤곽을 읽을 수 없다. 생성 대기열과 GPU 를 쓰기 전에 여기서 돌려보낸다.
+        if (image.widthPx() < generation.minImageSidePx() || image.heightPx() < generation.minImageSidePx()) {
+            return reject(file, "해상도가 너무 작음 (가로·세로 %dpx 이상)".formatted(generation.minImageSidePx()), now);
+        }
 
         file.markClean(image.mimeType(), actualSize, actualChecksum, image.widthPx(), image.heightPx(), now);
         return toResponse(file);
