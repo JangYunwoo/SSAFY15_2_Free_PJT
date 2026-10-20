@@ -51,6 +51,9 @@ function toonify(obj) {
   obj.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = false;
+    // 생성 GLB 엔 법선이 없을 때가 있다. 로더는 그때 flatShading 으로 버티지만 toonMat 은 그걸 빼서
+    // 법선 없이 빛 계산 → 차 전체가 새까맣게 나옴. 법선을 직접 만들어 줌
+    if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
     const conv = (m) => toonMat({
       color: m.color ?? '#ffffff', map: m.map ?? null, vertexColors: !!o.geometry.attributes.color,
       transparent: m.transparent, opacity: m.opacity, side: THREE.DoubleSide,
