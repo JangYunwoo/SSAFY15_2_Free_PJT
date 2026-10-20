@@ -1,0 +1,16 @@
+// ============================================================
+//  창작물 판매 (MVP 4 창작 거래소) 숫자 — 임시 값 (docs/mvp4.md: 수수료율은 기준선 측정 후 확정)
+//  주민이 직접 그린 윗옷·가구·자동차 디자인을 상점에 올림 → 검수를 통과하면 판매
+//  → 팔릴 때마다 상점이 수수료를 떼고 나머지는 만든 주민에게 (올릴 때 드는 돈은 없음)
+// ============================================================
+export const MARKET_KINDS = {
+  top: { name: '윗옷', shop: 'boutique', hint: '티셔츠 앞판을 그려요. 바탕색도 고를 수 있어요' },
+  furniture: { name: '가구', shop: 'furniture', hint: '가구를 앞에서 본 모습으로 그려요. 이 그림으로 3D 가구를 만들어요' },
+  car: { name: '자동차', shop: 'cardealer', hint: '자동차를 옆에서 본 모습으로 그려요. 이 그림으로 3D 자동차를 만들어요' },
+};
+export const COMMISSION = 0.1; // 상점 수수료 10%
+export const PRICE = { min: 50, max: 3000, step: 10, default: 300 };
+export const NAME_MAX = 12;
+
+export const shopFee = (price) => Math.round(price * COMMISSION);
+export const creatorGets = (price) => price - shopFee(price);

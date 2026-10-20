@@ -64,6 +64,19 @@ function stripeTex(a, b) {
   return (stripeCache[key] = t);
 }
 
+// 앞마당 전시용 동글동글 자동차 (옆으로 긴 차 · 앞이 +x)
+function toyCar(M, color, x, z, ry = 0) {
+  const c = Math.cos(ry), sn = Math.sin(ry);
+  const at = (dx, dz) => [x + dx * c + dz * sn, z - dx * sn + dz * c];
+  const P = (dx, y, dz) => { const [px, pz] = at(dx, dz); return [px, y, pz]; };
+  M.box(1.7, 0.42, 0.82, color, ...P(0, 0.5, 0), ry);
+  M.box(0.95, 0.38, 0.74, color, ...P(-0.1, 0.88, 0), ry);
+  for (const sx of [-1, 1]) M.box(0.4, 0.26, 0.76, '#bfe6f7', ...P(-0.1 + sx * 0.24, 0.9, 0), ry);
+  const wheel = new THREE.CylinderGeometry(0.2, 0.2, 0.16, 14).rotateX(Math.PI / 2).toNonIndexed();
+  for (const dx of [-0.55, 0.55]) for (const dz of [-0.42, 0.42]) M.geom(wheel, '#3b3b44', ...P(dx, 0.22, dz), ry);
+  M.box(0.06, 0.12, 0.5, '#fff6dc', ...P(0.86, 0.55, 0), ry); // 전조등
+}
+
 export const SHOP_BUILDERS = {
   // ── 성동구: 성수동 편집샵 (빨간 벽돌 창고 카페 느낌) ──
   boutique(ctx) {
@@ -117,6 +130,17 @@ export const SHOP_BUILDERS = {
     M.box(0.5, 0.08, 0.5, '#c99468', 2.7, 0.5, D / 2 + 0.6); M.box(0.5, 0.5, 0.08, '#c99468', 2.7, 0.75, D / 2 + 0.38);
     for (const [dx, dz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) M.box(0.06, 0.46, 0.06, '#a8743f', 2.7 + dx, 0.23, D / 2 + 0.6 + dz);
     sign('논현 가구점', '논현 가구점 (강남구)', ['논현동 가구거리의 가구점이에요.\n가구를 사서 내 집(북촌)을 꾸며 보세요.'], -2.9, D / 2 + 0.9);
+  },
+  // ── 노원구: 부릉부릉 자동차 매장 (운전면허시험장 옆 · 파란 쇼룸 · 앞마당 전시 차) ──
+  cardealer(ctx) {
+    const { M, add, sign, col } = ctx;
+    building(ctx, { shop: 'cardealer', label: '자동차 매장 들어가기', wall: '#dbe9f6', trim: '#ffffff', roof: 'flat', roofCol: '#3a7bd5', door: '#ffffff', glass: '#e6f6ff', awning: ['#5aa9e6', '#ffffff'], h: 2.6 });
+    signboard(add, '부릉부릉 자동차', { w: 2.8, h: 0.55, bg: '#3a7bd5', fg: '#ffffff', y: 3.05 });
+    // 앞마당 전시 차 (오른쪽) + 바퀴 멈춤 턱
+    toyCar(M, '#ff8fa3', 3.7, 0.4, Math.PI / 2);
+    M.box(1.3, 0.06, 2.2, '#f6f3ea', 3.7, 0.04, 0.4);
+    col(3.15, 4.25, -0.6, 1.4);
+    sign('자동차 매장', '부릉부릉 자동차 매장 (노원구)', ['운전면허시험장 옆 자동차 매장이에요.\n주민들이 직접 그린 자동차 디자인을 사고팔 수 있어요.'], -2.9, D / 2 + 0.9);
   },
   // ── 종로구: 북촌 내 집 (분홍 지붕 · 굴뚝 · 우체통) ──
   myhome(ctx) {
