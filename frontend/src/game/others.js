@@ -181,6 +181,16 @@ export class Others {
     if (car.root.visible) car.place(c.x, this.world.groundY(c.x, c.z), c.z, c.h);
   }
 
+  // 장소 라벨의 "근처 주민 수" — 섬에 보이는 주민만
+  countNear(x, z, hw, hd) {
+    let n = 0;
+    for (const r of this.list.values()) {
+      const p = r.av.root.position;
+      if (r.av.root.visible && Math.abs(p.x - x) < hw && Math.abs(p.z - z) < hd) n++;
+    }
+    return n;
+  }
+
   placeTag(tag, pos, camera, visible, now, me) {
     const talking = now < tag.until;
     const d = me && pos ? Math.hypot(pos.x - me.x, pos.z - me.z) : 0;

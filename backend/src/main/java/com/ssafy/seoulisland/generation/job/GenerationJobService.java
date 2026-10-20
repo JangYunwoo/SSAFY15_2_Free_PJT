@@ -1,22 +1,32 @@
 package com.ssafy.seoulisland.generation.job;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.config.GenerationProperties;
+import com.ssafy.seoulisland.economy.BusinessOperation;
+import com.ssafy.seoulisland.economy.BusinessOperationRepository;
+import com.ssafy.seoulisland.economy.GenerationCharge;
+import com.ssafy.seoulisland.economy.GenerationChargeRepository;
+import com.ssafy.seoulisland.economy.OperationStatus;
 import com.ssafy.seoulisland.generation.AssetStyleProfile;
 import com.ssafy.seoulisland.generation.GenerationArtifact;
 import com.ssafy.seoulisland.generation.GenerationArtifactRepository;
@@ -35,7 +45,9 @@ import com.ssafy.seoulisland.generation.ValidationStatus;
 import com.ssafy.seoulisland.generation.VehicleTemplate;
 import com.ssafy.seoulisland.generation.VehicleTemplateRepository;
 import com.ssafy.seoulisland.generation.ViewRole;
+import com.ssafy.seoulisland.generation.charge.GenerationChargeService;
 import com.ssafy.seoulisland.generation.job.GenerationJobDtos.ArtifactView;
+import com.ssafy.seoulisland.generation.job.GenerationJobDtos.ChargeView;
 import com.ssafy.seoulisland.generation.job.GenerationJobDtos.CreateJobRequest;
 import com.ssafy.seoulisland.generation.job.GenerationJobDtos.JobAcceptedResponse;
 import com.ssafy.seoulisland.generation.job.GenerationJobDtos.JobDetailResponse;
@@ -60,7 +72,11 @@ import tools.jackson.databind.ObjectMapper;
  * `202 Accepted` 로 끝낸다. 실제 생성은 별도 worker 가 가져간다 (docs/mvp.md:454).
  *
  * <p><b>서버가 정하는 값</b>: 차량 템플릿 버전 · 스타일 프로필 버전 · 모델 이름 · 모델 버전 ·
- * 소유자. 클라이언트는 "어떤 사진을 어느 방향으로" 와 템플릿 코드까지만 고른다.
+ * 소유자 · 생성 비용. 클라이언트는 "어떤 사진을 어느 방향으로" 와 템플릿 코드까지만 고른다.
+ *
+ * <p><b>생성 비용</b>(D-26): 접수와 사용자 재생성 때 {@link GenerationChargeService} 가
+ * 서버 설정 금액을 즉시 차감하고, 작업이 끝날 때 성공이면 확정·아니면 환불한다.
+ * 유료 설정에서는 접수에 {@code Idempotency-Key} 가 필수다 — 코인이 움직이는 명령이기 때문이다.
  */
 @Service
 public class GenerationJobService {
@@ -77,6 +93,8 @@ public class GenerationJobService {
     /** 실패·timeout 결과를 차고에 다시 띄워 주는 기간. 그보다 오래된 실패는 새로 그리면 된다. */
     static final Duration RECOVERABLE_FAILURE_WINDOW = Duration.ofHours(24);
 
+    static final String OPERATION_TYPE = "VEHICLE_GENERATION";
+
     private final GenerationJobRepository jobs;
     private final GenerationJobInputRepository jobInputs;
     private final UploadedFileRepository files;
@@ -90,13 +108,18 @@ public class GenerationJobService {
     private final ObjectMapper json;
     private final GenerationProperties generation;
     private final StorageProperties storageProperties;
+    private final GenerationChargeService billing;
+    private final GenerationChargeRepository charges;
+    private final BusinessOperationRepository operations;
 
     public GenerationJobService(GenerationJobRepository jobs, GenerationJobInputRepository jobInputs,
             UploadedFileRepository files, VehicleTemplateRepository templates,
             AssetStyleProfileRepository styles, GamePlayerRepository players,
             OutboxEventRepository outbox, GenerationArtifactRepository artifacts,
             GeneratedAssetRepository savedAssets, ObjectStorage storage, ObjectMapper json,
-            GenerationProperties generation, StorageProperties storageProperties) {
+            GenerationProperties generation, StorageProperties storageProperties,
+            GenerationChargeService billing, GenerationChargeRepository charges,
+            BusinessOperationRepository operations) {
         this.jobs = jobs;
         this.jobInputs = jobInputs;
         this.files = files;
@@ -110,20 +133,46 @@ public class GenerationJobService {
         this.json = json;
         this.generation = generation;
         this.storageProperties = storageProperties;
+        this.billing = billing;
+        this.charges = charges;
+        this.operations = operations;
     }
 
     // --- 생성 --------------------------------------------------------------
 
+    /**
+     * 접수.
+     *
+     * <p>지갑(플레이어 행)을 <b>가장 먼저</b> 잠근다. 같은 사용자의 접수 요청이 여기서 줄을 서므로
+     * 멱등성 키 조회·동시 작업 수·잔액 검사가 모두 앞 요청의 커밋 결과를 보고 판단한다.
+     * 무료 설정에서도 같은 순서를 지켜 동작 차이를 없앤다.
+     *
+     * @param idempotencyKey 유료 설정이면 필수. 같은 키 + 같은 본문이면 처음 응답을 그대로 돌려주고
+     *                       코인은 다시 빠지지 않는다.
+     */
     @Transactional
-    public JobAcceptedResponse create(UUID playerId, CreateJobRequest request) {
+    public JobAcceptedResponse create(UUID playerId, CreateJobRequest request, String idempotencyKey) {
         List<JobInput> inputs = request.inputs();
         validateViewSet(inputs);
+        if (generation.paid() && idempotencyKey == null) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST,
+                    "코인이 드는 요청이라 Idempotency-Key 헤더가 필요합니다.");
+        }
 
-        GamePlayer requester = players.findById(playerId).orElseThrow(ApiV1Exception::notFound);
+        GamePlayer requester = players.findByIdForUpdate(playerId).orElseThrow(ApiV1Exception::notFound);
+        String requestHash = idempotencyKey == null ? null : hash(canonical(request));
+        if (idempotencyKey != null) {
+            Optional<JobAcceptedResponse> replayed = replay(playerId, idempotencyKey, requestHash);
+            if (replayed.isPresent()) {
+                return replayed.get();
+            }
+        }
+
         List<UploadedFile> sources = loadOwnedCleanFiles(playerId, inputs);
 
         enforceActiveJobLimit(playerId);
         enforceDailyLimit(playerId);
+        billing.requireAffordable(requester);
 
         VehicleTemplate template = resolveTemplate(request.vehicleTemplateCode());
         AssetStyleProfile style = styles
@@ -131,9 +180,14 @@ public class GenerationJobService {
                 .orElseThrow(() -> ApiV1Exception.of(ErrorCode.INCOMPATIBLE_TEMPLATE,
                         "사용할 수 있는 스타일 프로필이 없습니다."));
 
+        BusinessOperation operation = idempotencyKey == null
+                ? null
+                : startOperation(requester, idempotencyKey, requestHash);
+
         GenerationJob job = new GenerationJob(requester, MVP3_JOB_TYPE, template, style,
-                generation.modelName(), generation.modelVersion(), null);
+                generation.modelName(), generation.modelVersion(), operation);
         saveJob(job);
+        Optional<GenerationCharge> charge = billing.hold(requester, job, operation);
 
         Map<UUID, UploadedFile> byId = index(sources);
         for (JobInput input : inputs) {
@@ -141,7 +195,11 @@ public class GenerationJobService {
         }
         publishQueued(job);
 
-        return accepted(job);
+        JobAcceptedResponse response = accepted(job, charge, requester);
+        if (operation != null) {
+            operation.commit(202, json.writeValueAsString(response), Instant.now());
+        }
+        return response;
     }
 
     // --- 조회 --------------------------------------------------------------
@@ -211,7 +269,14 @@ public class GenerationJobService {
                 job.getCreatedAt(),
                 job.getStartedAt(),
                 job.getFinishedAt(),
-                artifacts.findByGenerationJobId(jobId).map(this::toArtifactView).orElse(null));
+                artifacts.findByGenerationJobId(jobId).map(this::toArtifactView).orElse(null),
+                charges.findFirstByGenerationJobIdOrderByChargeSeqDesc(jobId)
+                        .map(GenerationJobService::toChargeView).orElse(null));
+    }
+
+    private static ChargeView toChargeView(GenerationCharge charge) {
+        return new ChargeView(charge.getAmount(), charge.getStatus(), charge.getChargeSeq(),
+                charge.getCreatedAt(), charge.getSettledAt());
     }
 
     /**
@@ -262,10 +327,13 @@ public class GenerationJobService {
      * <p>아직 아무도 집어가지 않은 QUEUED 는 즉시 끝낸다. 이미 worker 가 돌리고 있으면
      * 중간에 죽일 수 없으므로 취소 <b>요청</b>만 적어 두고, worker 가 heartbeat 응답에서
      * 이를 보고 스스로 멈춘다 (docs/mvp.md:792).
+     *
+     * <p>즉시 끝난 작업은 같은 트랜잭션에서 생성 비용을 환불한다. 실행 중이던 작업은 worker 가
+     * 멈춘 뒤 임대 회수({@code GenerationJobRecovery})가 CANCELLED 로 끝내면서 환불한다.
      */
     @Transactional
     public void cancel(UUID playerId, UUID jobId) {
-        GenerationJob job = requireOwnJob(playerId, jobId);
+        GenerationJob job = requireOwnJobForUpdate(playerId, jobId);
         if (job.isTerminal()) {
             throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION,
                     "이미 끝난 작업은 취소할 수 없습니다.",
@@ -274,6 +342,7 @@ public class GenerationJobService {
         Instant now = Instant.now();
         if (job.getStatus() == JobStatus.QUEUED) {
             job.cancel(now);
+            billing.settle(job);
         } else {
             job.requestCancel(now);
         }
@@ -281,9 +350,15 @@ public class GenerationJobService {
 
     // --- 재시도 ------------------------------------------------------------
 
+    /**
+     * 사용자 재생성. 새 시도이므로 비용을 다시 받는다 (앞 시도는 실패 때 이미 환불됐다).
+     *
+     * <p>작업 행을 먼저 잠근다. 같은 작업에 재시도 두 번이 동시에 들어와도 두 번째는 앞의
+     * 커밋 뒤 QUEUED 상태를 보고 거절되므로 두 번 차감되지 않는다.
+     */
     @Transactional
     public JobAcceptedResponse retry(UUID playerId, UUID jobId) {
-        GenerationJob job = requireOwnJob(playerId, jobId);
+        GenerationJob job = requireOwnJobForUpdate(playerId, jobId);
         if (!RETRYABLE.contains(job.getStatus())) {
             throw ApiV1Exception.detailed(ErrorCode.JOB_NOT_RETRYABLE,
                     "시스템 오류로 끝난 작업만 다시 시도할 수 있습니다.",
@@ -296,11 +371,14 @@ public class GenerationJobService {
                     "maxUserRetries", generation.maxUserRetries());
         }
         enforceActiveJobLimit(playerId);
+        GamePlayer wallet = players.findByIdForUpdate(playerId).orElseThrow(ApiV1Exception::notFound);
+        billing.requireAffordable(wallet);
 
         job.requeueForUserRetry(Instant.now());
         flushJob();
+        Optional<GenerationCharge> charge = billing.hold(wallet, job, null);
         publishQueued(job);
-        return accepted(job);
+        return accepted(job, charge, wallet);
     }
 
     // --- 검증 --------------------------------------------------------------
@@ -436,9 +514,80 @@ public class GenerationJobService {
         return jobs.findByIdAndRequesterPlayerId(jobId, playerId).orElseThrow(ApiV1Exception::notFound);
     }
 
-    private static JobAcceptedResponse accepted(GenerationJob job) {
+    /** 상태를 바꾸고 코인을 움직이는 경로용. 잠근 뒤 소유자를 확인하고, 남의 작업은 없는 것처럼 답한다. */
+    private GenerationJob requireOwnJobForUpdate(UUID playerId, UUID jobId) {
+        return jobs.findByIdForUpdate(jobId)
+                .filter(found -> found.getRequesterPlayer().getId().equals(playerId))
+                .orElseThrow(ApiV1Exception::notFound);
+    }
+
+    private static JobAcceptedResponse accepted(GenerationJob job, Optional<GenerationCharge> charge,
+            GamePlayer wallet) {
         return new JobAcceptedResponse(job.getId(), job.getStatus(),
-                job.getAttemptCount(), job.getUserRetryCount(), job.getCreatedAt());
+                job.getAttemptCount(), job.getUserRetryCount(), job.getCreatedAt(),
+                charge.map(GenerationCharge::getAmount).orElse(0L), wallet.getCoinBalance());
+    }
+
+    // --- 멱등성 -------------------------------------------------------------
+
+    /**
+     * 같은 키로 다시 들어온 접수 요청 처리 ({@code SaveService} 와 같은 규칙).
+     *
+     * <p>같은 키 + 같은 본문이면 처음 응답을 그대로 돌려준다 — 작업도 비용도 새로 생기지 않는다.
+     * 같은 키 + 다른 본문이면 409 다.
+     */
+    private Optional<JobAcceptedResponse> replay(UUID playerId, String idempotencyKey, String requestHash) {
+        Optional<BusinessOperation> existing = operations
+                .findByActorPlayerIdAndOperationTypeAndIdempotencyKey(playerId, OPERATION_TYPE, idempotencyKey);
+        if (existing.isEmpty()) {
+            return Optional.empty();
+        }
+        BusinessOperation operation = existing.get();
+        if (!operation.matchesRequestHash(requestHash)) {
+            throw ApiV1Exception.detailed(ErrorCode.IDEMPOTENCY_KEY_REUSED,
+                    "같은 키로 다른 요청을 보냈습니다.", "idempotencyKey", idempotencyKey);
+        }
+        if (operation.getStatus() == OperationStatus.COMMITTED && operation.getResponseBodyJson() != null) {
+            return Optional.of(json.readValue(operation.getResponseBodyJson(), JobAcceptedResponse.class));
+        }
+        throw ApiV1Exception.detailed(ErrorCode.ASSET_BUSY,
+                "같은 요청이 처리 중입니다. 잠시 뒤 상태를 다시 확인해 주세요.",
+                "idempotencyKey", idempotencyKey);
+    }
+
+    private BusinessOperation startOperation(GamePlayer actor, String idempotencyKey, String requestHash) {
+        try {
+            return operations.saveAndFlush(
+                    new BusinessOperation(actor, OPERATION_TYPE, idempotencyKey, requestHash));
+        } catch (DataIntegrityViolationException e) {
+            throw ApiV1Exception.detailed(ErrorCode.ASSET_BUSY,
+                    "같은 요청이 처리 중입니다. 잠시 뒤 상태를 다시 확인해 주세요.",
+                    "idempotencyKey", idempotencyKey);
+        }
+    }
+
+    /**
+     * 요청 본문의 정규형. 입력 순서가 달라도 같은 요청으로 본다.
+     * 템플릿 코드는 서버가 해석하는 방식({@link #resolveTemplate})과 똑같이 기본값을 채운다.
+     */
+    private static String canonical(CreateJobRequest request) {
+        String template = request.vehicleTemplateCode() == null || request.vehicleTemplateCode().isBlank()
+                ? DEFAULT_TEMPLATE_CODE
+                : request.vehicleTemplateCode().trim();
+        String inputs = request.inputs().stream()
+                .sorted(Comparator.comparing((JobInput input) -> input.viewRole().name()))
+                .map(input -> input.viewRole().name() + ":" + input.fileId())
+                .collect(Collectors.joining(","));
+        return "template=" + template + ";inputs=" + inputs;
+    }
+
+    private static String hash(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException("SHA-256 을 쓸 수 없습니다", e);
+        }
     }
 
     private static List<JobStatus> activeStatuses() {
@@ -452,6 +601,6 @@ public class GenerationJobService {
     }
 
     private static Map<UUID, UploadedFile> index(List<UploadedFile> files) {
-        return files.stream().collect(java.util.stream.Collectors.toMap(UploadedFile::getId, file -> file));
+        return files.stream().collect(Collectors.toMap(UploadedFile::getId, file -> file));
     }
 }

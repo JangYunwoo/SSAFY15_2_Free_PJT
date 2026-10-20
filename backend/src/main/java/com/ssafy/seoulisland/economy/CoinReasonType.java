@@ -1,9 +1,6 @@
 package com.ssafy.seoulisland.economy;
 
-/**
- * 코인 원장 사유. {@code ck_coin_transaction_reason} (V1, V19 에서 확장) 의 값과 맞춰야 한다.
- * V19 제약은 다른 브랜치(V18)의 VEHICLE_GENERATION 도 미리 허용한다.
- */
+/** 코인 원장 사유. V22 {@code ck_coin_transaction_reason} 의 16개 값과 정확히 같아야 한다. */
 public enum CoinReasonType {
     QUEST_REWARD,
     GAME_REWARD,
@@ -19,7 +16,9 @@ public enum CoinReasonType {
     REFUND,
     ADMIN_ADJUSTMENT,
     MIGRATION_OPENING_BALANCE,
-    /** 서울섬 은행 로또 표 구매. */
+    /** AI 자동차 생성 요청 비용 (V19). 실패·취소면 같은 금액의 REFUND 가 뒤따른다. */
+    VEHICLE_GENERATION,
+    /** 서울섬 은행 로또 표 구매 (V22). */
     LOTTERY_TICKET,
     /** 로또 당첨금 (판매금 풀에서 나눔). */
     LOTTERY_PRIZE

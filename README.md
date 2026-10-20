@@ -11,6 +11,8 @@
 
 ## 실행 (로컬)
 
+별도 실험용 **[몽글몽글 동물 합성 연구소](prototypes/animal-fusion/README.md)**: `cd prototypes/animal-fusion` → `npm start` → `http://localhost:4177`. Node.js 22 이상이 필요한 독립형 2D 동물 합성 프로토타입이며, 무료 데모와 API 키 설정 후 실제 AI 이미지 생성을 지원해요.
+
 필요한 것: Java 21, Node.js 20 이상, Docker
 
 ```bash

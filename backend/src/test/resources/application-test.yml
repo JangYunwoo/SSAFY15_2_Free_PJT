@@ -24,6 +24,9 @@ app:
     cleanup-interval-ms: 3600000
     # 테스트 그림은 40x30 같은 작은 PNG 다. 최소 해상도 거부는 UploadApiTest 가 이 값 기준으로 따로 확인한다
     min-image-side-px: 16
+    # 기존 생성 흐름 테스트는 무료로 돌린다. 비용·환불은 GenerationChargeTest 가
+    # cost-coins 를 따로 켜서 확인한다.
+    cost-coins: 0
   storage:
     # 실제 비밀값이 아니라 테스트 고정값이다. MinIO 가 없는 단계에서는 호출되지 않는다.
     endpoint: http://localhost:19000

@@ -28,15 +28,15 @@ function rrect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
-// 바닥 색 (원래 서울섬 낮 팔레트)
+// 바닥 색 (원래 서울섬 낮 팔레트를 조금 더 깊고 따뜻하게)
 export const GROUND = {
-  grass: '#6cc63f', grassLt: '#86d65a', grassDk: '#4aa52c',
-  sand: '#f8d585', sandDk: '#e9bd5f',
-  path: '#eec27a', pathDk: '#d9a556',
+  grass: '#5cb23a', grassLt: '#74c34e', grassDk: '#3f912a',
+  sand: '#f2cf86', sandDk: '#e0b35e',
+  path: '#e4b273', pathDk: '#cd9550',
   soil: '#b8733f', soilDk: '#965730',
-  plaza: '#f3e4c8', plazaLine: 'rgba(150,110,70,0.16)', // 보도블록: 연한 돌 바닥 + 옅은 줄눈 (예전 분홍 체크무늬는 뺌)
-  road: '#ddcbb0', roadDk: '#c4ae8e',
-  bed: '#d9b06a', forest: '#4cae38',
+  plaza: '#ecdabb', plazaLine: 'rgba(140,100,62,0.24)', // 보도블록: 연한 돌 바닥 + 옅은 줄눈 (예전 분홍 체크무늬는 뺌)
+  road: '#d6c1a2', roadDk: '#bba383',
+  bed: '#d4a764', forest: '#3f9f30',
 };
 
 // 16×16 바닥 조각 (미니게임 바닥 tileGround · 달리기 모래)
@@ -146,4 +146,70 @@ export function giwaTexture() {
   ctx.fillStyle = '#8b9ab0'; ctx.fillRect(0, 0, 64, 64);
   ctx.fillStyle = '#7a8aa2'; for (let x = 0; x < 64; x += 16) ctx.fillRect(x, 0, 5, 64);
   return canvasTexture(c, true);
+}
+
+// ---------- 바닥 디테일 (땅 그림 위에 촘촘히 반복해 겹침) ----------
+//  땅 그림은 한 칸에 8px뿐이라 돌 하나하나를 못 그려서, 256px 무늬를 세계 좌표로 반복해 셰이더에서 곱함
+//  pave: 광장 보도블록 · cobble: 길 자갈돌 → 흑백 곱하기 값 (128 = 그대로, 셰이더에서 ×2)
+//  grass: 잔디 결 · 떨어진 잎 → 색 + 덮는 정도(알파)
+export const DETAIL_SPAN = { pave: 3, cobble: 3, grass: 4 }; // 무늬 한 장이 덮는 세계 크기
+let DETAIL = null;
+export function groundDetail() {
+  if (DETAIL) return DETAIL;
+  const S = 256, r = rng(7);
+  const make = (draw, color) => {
+    const [c, g] = makeCanvas(S, S);
+    draw(g);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+    return t;
+  };
+  const gray = (v) => { const n = Math.round(Math.max(0, Math.min(1, v / 2)) * 255); return `rgb(${n},${n},${n})`; };
+  // 가장자리를 넘는 돌은 반대편에도 그려서 이음매 없이 반복
+  const wrap = (fn) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) fn(ox, oy); };
+  const stone = (g, x, y, w, h, rad, tone) => {
+    wrap((ox, oy) => {
+      g.fillStyle = gray(tone * 0.9); rrect(g, x + ox, y + oy + 1.5, w, h, rad); g.fill();          // 아래쪽 그늘
+      g.fillStyle = gray(tone); rrect(g, x + ox, y + oy, w, h - 1.5, rad); g.fill();
+      g.fillStyle = gray(tone * 1.07); rrect(g, x + ox + 2, y + oy + 1, w - 4, Math.max(2, h * 0.28), rad * 0.6); g.fill(); // 위쪽 빛
+    });
+  };
+  DETAIL = {
+    // 광장: 엇갈려 쌓은 직사각 보도블록 (32×16px = 0.375×0.19칸)
+    pave: make((g) => {
+      g.fillStyle = gray(0.8); g.fillRect(0, 0, S, S);
+      for (let row = 0; row < S / 16; row++) for (let col = 0; col < S / 32; col++) {
+        const x = col * 32 + (row % 2) * 16 + 1, y = row * 16 + 1;
+        stone(g, x, y, 30, 14, 3, 0.96 + r() * 0.1);
+      }
+    }),
+    // 길: 크기가 조금씩 다른 둥근 자갈돌
+    cobble: make((g) => {
+      g.fillStyle = gray(0.74); g.fillRect(0, 0, S, S);
+      const N = 8, cell = S / N;
+      for (let row = 0; row < N; row++) for (let col = 0; col < N; col++) {
+        const w = cell - 4 - r() * 6, h = cell - 4 - r() * 6;
+        const x = col * cell + (row % 2) * cell * 0.5 + (cell - w) / 2 + (r() - 0.5) * 3, y = row * cell + (cell - h) / 2 + (r() - 0.5) * 3;
+        stone(g, x, y, w, h, Math.min(w, h) * 0.38, 0.94 + r() * 0.14);
+      }
+    }),
+    // 잔디: 짧은 풀 결 + 드문드문 떨어진 잎
+    grass: make((g) => {
+      g.lineCap = 'round'; g.lineWidth = 2;
+      for (let i = 0; i < 260; i++) {
+        const x = r() * S, y = r() * S, dark = r() < 0.6;
+        g.strokeStyle = dark ? 'rgba(48,120,34,0.35)' : 'rgba(150,214,98,0.35)';
+        wrap((ox, oy) => { g.beginPath(); g.moveTo(x + ox - 2, y + oy); g.lineTo(x + ox - 1, y + oy - 6); g.moveTo(x + ox + 2, y + oy); g.lineTo(x + ox + 1.5, y + oy - 5); g.stroke(); });
+      }
+      const leaves = ['#e2a23b', '#d9773a', '#f0c24f', '#c9612f'];
+      for (let i = 0; i < 14; i++) {
+        const x = r() * S, y = r() * S, a = r() * Math.PI, col = leaves[(r() * leaves.length) | 0];
+        g.fillStyle = col; g.globalAlpha = 0.9;
+        wrap((ox, oy) => { g.beginPath(); g.ellipse(x + ox, y + oy, 4, 2.2, a, 0, Math.PI * 2); g.fill(); });
+        g.globalAlpha = 1;
+      }
+    }, true),
+  };
+  return DETAIL;
 }

@@ -27,6 +27,7 @@ import com.ssafy.seoulisland.generation.UploadedFile;
 import com.ssafy.seoulisland.generation.UploadedFileRepository;
 import com.ssafy.seoulisland.generation.ValidationStatus;
 import com.ssafy.seoulisland.generation.VehicleTemplate;
+import com.ssafy.seoulisland.generation.charge.GenerationChargeService;
 import com.ssafy.seoulisland.generation.validation.GlbValidator;
 import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimResponse;
 import com.ssafy.seoulisland.generation.worker.WorkerDtos.ClaimedInput;
@@ -72,12 +73,13 @@ public class WorkerJobService {
     private final GenerationProperties generation;
     private final ObjectMapper json;
     private final ApplicationEventPublisher events;
+    private final GenerationChargeService billing;
 
     public WorkerJobService(GenerationJobRepository jobs, GenerationJobInputRepository jobInputs,
             GenerationArtifactRepository artifacts, UploadedFileRepository files,
             ObjectStorage storage, GlbValidator validator,
             WorkerProperties workerProperties, GenerationProperties generation, ObjectMapper json,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, GenerationChargeService billing) {
         this.jobs = jobs;
         this.jobInputs = jobInputs;
         this.artifacts = artifacts;
@@ -88,6 +90,7 @@ public class WorkerJobService {
         this.generation = generation;
         this.json = json;
         this.events = events;
+        this.billing = billing;
     }
 
     // --- claim -------------------------------------------------------------
@@ -160,6 +163,10 @@ public class WorkerJobService {
      * 열린다. 통과하지 못하면 artifact 를 FAILED 로 남기고 작업도 FAILED 로 끝낸다.
      * 검사에 걸린 결과를 재시도로 되돌리지 않는 이유는, 같은 입력으로 다시 만들어도 같은
      * 이유로 걸릴 가능성이 높아 GPU 를 낭비하기 때문이다. 사용자가 `/retry` 로 다시 시도할 수 있다.
+     *
+     * <p>생성 비용은 같은 트랜잭션에서 정산한다: 통과면 확정, 검사 실패면 환불.
+     * 같은 결과를 두 번 보고하면 두 번째는 임대가 이미 반납돼 409 LEASE_INVALID 로 막히고,
+     * 설령 지나가더라도 HELD 비용이 남아 있지 않아 다시 정산되지 않는다.
      */
     @Transactional
     public CompleteResponse complete(String workerId, String leaseToken, UUID jobId, CompleteRequest request) {
@@ -198,6 +205,7 @@ public class WorkerJobService {
         } else {
             job.fail("GLB_VALIDATION_FAILED", String.join(" / ", report.failures()), now);
         }
+        billing.settle(job);
         publishFinished(job, workerId, report.passed() ? null : "GLB_VALIDATION_FAILED", now);
         return new CompleteResponse(job.getId(), job.getStatus(), artifact.getValidationStatus(), report.failures());
     }
@@ -214,6 +222,8 @@ public class WorkerJobService {
      * <p>다시 대기열로 보낼 때는 {@code app.generation.retry-backoff} 만큼 띄운다. 일시적 장애는
      * 곧바로 다시 집으면 같은 이유로 또 실패하기 쉽다. 재시도할 수 없는 오류(잘못된 입력 · 깨진
      * 결과)는 예산과 상관없이 바로 FAILED 로 끝나므로 되풀이되지 않는다.
+     *
+     * <p>다시 대기열로 돌릴 때는 생성 비용을 그대로 묶어 둔다. 최종 실패일 때만 환불한다.
      */
     @Transactional
     public FailResponse fail(String workerId, String leaseToken, UUID jobId, FailRequest request) {
@@ -231,6 +241,7 @@ public class WorkerJobService {
                     workerId, request.errorCode(), stage, job.getAttemptCount(), delay));
         } else {
             job.fail(request.errorCode(), request.errorMessage(), now);
+            billing.settle(job);
             publishFinished(job, workerId, request.errorCode(), stage, now);
         }
         return new FailResponse(job.getId(), job.getStatus(), job.getAttemptCount());

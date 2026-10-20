@@ -1,5 +1,5 @@
 -- ============================================================================
---  V19 서울섬 은행 · 정시 추첨 로또
+--  V22 서울섬 은행 · 정시 추첨 로또
 --
 --   - lottery_rounds  : 회차. 정해진 시각(draw_at)에 모두 같이 추첨한다.
 --                       seed 는 회차를 만들 때 정하고 seed_hash 만 미리 공개한다.
@@ -9,9 +9,9 @@
 --  당첨금은 서버가 새로 찍지 않는다. 이번 회차 판매금 + 지난 회차 이월금을 등수별로 나누고,
 --  은행 몫은 원장 어디에도 지급하지 않아 벨이 줄어드는 곳(sink)이 된다. 규칙은 LotteryRules.
 --
---  번호: 다른 작업 브랜치가 V14·V16·V18 을 쓰고 있어 V19 로 둔다.
---  coin 사유 제약은 V18(generation_charges)이 넣는 VEHICLE_GENERATION 도 함께 허용해서
---  어느 쪽이 먼저 합쳐져도 서로의 값을 지우지 않게 한다.
+--  번호: main 의 V19(generation_charges) 다음. 다른 브랜치가 V20·V21 을 쓰고 있어 V22 로 둔다.
+--  coin 사유 제약은 V19 의 14개 값에
+--  LOTTERY_TICKET · LOTTERY_PRIZE 를 더한 16개로 다시 만든다 (CoinReasonType 과 같아야 함).
 -- ============================================================================
 
 ALTER TABLE coin_transactions DROP CONSTRAINT ck_coin_transaction_reason;

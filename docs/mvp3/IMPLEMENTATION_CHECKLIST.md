@@ -72,6 +72,7 @@ cd backend && gradlew.bat test --console=plain
 | D-23 | CSRF | "상태 변경 요청: CSRF 방어 적용" (`erd-api-design.md:650`) | 이미 병합된 `frontend/src/api/v1.js`가 토큰을 보내지 않음 | **이번 범위에서 CSRF 토큰 검사를 끔.** 대신 세션 쿠키 `SameSite=Lax` + CORS 출처 명시 허용목록(`allowCredentials(true)`라 `*` 불가)으로 방어. 프론트에 토큰 전송을 넣을 수 있게 되면 다시 켠다 |
 | D-24 | 세션 저장 | `auth_sessions` 테이블(`mvp.md:166`) vs Spring Session JDBC(`erd-api-design.md:649`) — 상충 | — | Spring Session JDBC 채택 (물리 설계가 더 구체적). `spring_session`·`spring_session_attributes`를 `V1`에서 생성 |
 | D-25 | 로컬 Object Storage | MinIO (`erd-api-design.md` §14 구성도엔 미명시) | MinIO 이미지를 익명으로 받을 수 없음 | 로컬은 `adobe/s3mock`. 백엔드 코드는 동일, `STORAGE_ENDPOINT`만 다름 (`ERR-20261019-009`) |
+| D-26 | 생성 비용 | "생성·미리보기 무료, 저장 시에만 결제" (`mvp.md:790`), 유료 장기 작업은 `coin_holds`(`mvp.md:206`) | 저장·상점이 `coin_balance` 를 그대로 보고 차감 → hold 모델이면 묶인 코인을 써 버림 | 접수 때 `app.generation.cost-coins` 즉시 차감 → 성공 `CAPTURED` / 실패·시간초과·취소 `REFUNDED`(REFUND 원장). `generation_charges`(V19) 신설, 유료 설정이면 접수에 `Idempotency-Key` 필수 (`docs/MVP_STATUS.md`) |
 
 ### 0.4 `3-design` 재사용 범위
 

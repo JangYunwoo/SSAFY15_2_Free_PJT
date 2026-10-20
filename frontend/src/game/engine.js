@@ -25,6 +25,7 @@ import { ITEMS } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
 import { Others } from './others.js';
+import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { findWalkingRoute, routeProgress, reachedDestination } from './navigation.js';
 import { onSessionExpired, invalidateSession, sessionVersion } from '../api/v1.js';
@@ -116,6 +117,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // ---------- 멀티플레이: 모두가 같은 서울섬 하나에 ----------
   const others = new Others(world, tags, { where });
+  const placeLabels = new PlaceLabels(world, tags);
   let sharedVehicle = null; // 다른 주민에게 보여 줄 내 AI 차 id (그린 차·기본 차면 null) · 서버가 다시 확인함
   const net = new IslandNet({
     hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose(), vehicle: sharedVehicle }),
@@ -174,6 +176,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function syncOthers(dt, t, show) {
     const p = player.position;
     others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace() }, meVisible: player.visible });
+    placeLabels.update(camera, { show, me: p, others });
   }
   function openChat() {
     if (!net.online) { toast(net.kicked ? '연결이 끊겼어요. 새로고침하면 다시 들어갈 수 있어요' : '서버와 연결되어 있을 때만 채팅할 수 있어요'); return; }
@@ -1566,7 +1569,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       quest.dispose(); story.dispose(); offExpired();
       stopNavigation();
       cancelAnimationFrame(raf);
-      net.close(); others.clear(); offReviewed();
+      net.close(); others.clear(); placeLabels.dispose(); offReviewed();
       removeEventListener('keydown', onKeyDown); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);

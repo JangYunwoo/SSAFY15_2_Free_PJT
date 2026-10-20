@@ -1,0 +1,20 @@
+{
+  "asset": "urban_corner_clinic",
+  "blender": "5.2.2 LTS",
+  "triangles": 25934,
+  "render_meshes": 36,
+  "glb_bytes": 1436964,
+  "dimensions_blender_xyz_m": [
+    13.4,
+    10.5,
+    15.09
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Alpha-blended glazing, decorative interior; no playable interior or collision.",
+    "Reference-based game interpretation, not surveyed dimensions."
+  ]
+}
