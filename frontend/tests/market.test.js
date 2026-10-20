@@ -62,6 +62,58 @@ test('an approved design with a saved price is listed once, the saved price is c
   assert.equal(tee.listingId, 'l-v2'); assert.equal(market.canBuy({ key: ME }, tee, 9999), '내가 만든 작품이에요');
 });
 
+test('a kept design stays mine without review or price, and can be put up for sale later', async () => {
+  reset();
+  const submitted = [];
+  marketApi.submit = async (designId, versionId) => {
+    submitted.push(versionId);
+    server.designs.find((d) => d.id === designId).versions[0].moderationStatus = 'PENDING_REVIEW';
+  };
+  server.designs = [{ id: 'd3', title: '내 차', versions: [{ id: 'v3', templateId: 'vehicle-l1-v1', moderationStatus: 'DRAFT', createdAt: at }] }];
+  await market.refresh({ key: ME });
+  const [car] = market.mine({ key: ME }, 'car');
+  assert.equal(car.review, 'kept'); assert.equal(car.active, false);
+  assert.equal(market.usable(car), true); assert.equal(market.canSell(car), true);
+  assert.equal(market.listings('car').length, 0, '소장한 작품은 상점에 안 나옴');
+
+  await market.sell({ key: ME }, car.id, 700, () => true);
+  assert.deepEqual(submitted, ['v3']);
+  const sent = market.get(car.id);
+  assert.equal(sent.review, 'pending'); assert.equal(sent.active, true); assert.equal(sent.price, 700);
+  assert.equal(market.canSell(sent), false);
+  await assert.rejects(market.sell({ key: ME }, car.id, 700, () => true));
+
+  server.designs[0].versions[0].moderationStatus = 'APPROVED';
+  await market.refresh(undefined, () => true);
+  assert.deepEqual(server.listed, [{ designVersionId: 'v3', price: 700 }]);
+});
+
+test('an approved design whose sale was stopped goes back on sale without another review', async () => {
+  reset();
+  const submitted = [];
+  marketApi.submit = async (designId, versionId) => { submitted.push(versionId); };
+  server.designs = [{ id: 'd4', title: '곰 의자', versions: [{ id: 'v4', templateId: 'chair-v1', moderationStatus: 'APPROVED', createdAt: at }] }];
+  await market.refresh({ key: ME });
+  const [chair] = market.mine({ key: ME }, 'furniture');
+  assert.equal(chair.review, 'approved'); assert.equal(chair.active, false);
+  assert.equal(market.usable(chair), false, '가구 놓기는 아직');
+  await market.sell({ key: ME }, chair.id, 400, () => true);
+  assert.deepEqual(submitted, []);
+  assert.deepEqual(server.listed, [{ designVersionId: 'v4', price: 400 }]);
+});
+
+test('a kept car made by AI 3D is linked to my saved car and named in the garage', async () => {
+  reset();
+  server.designs = [{ id: 'd5', title: '분홍 붕붕', versions: [{ id: 'v5', templateId: 'vehicle-l1-v1', moderationStatus: 'DRAFT', createdAt: at }] }];
+  await market.refresh({ key: ME });
+  const [car] = market.mine({ key: ME }, 'car');
+  assert.equal(market.carAsset(car), null);
+  market.linkCar(car.versionId, 'asset-1');
+  assert.equal(market.carAsset(car), 'asset-1');
+  assert.equal(market.carName('asset-1'), '분홍 붕붕');
+  assert.equal(market.carName('asset-2'), null);
+});
+
 test('guests see an empty, locked market', async () => {
   reset();
   await market.refresh(null);
@@ -79,4 +131,65 @@ test('background approval refresh never starts a sale outside the matching shop'
   assert.equal(server.listed.length, 0);
   await market.refresh(undefined, (kind) => kind === 'top');
   assert.equal(server.listed.length, 1);
+});
+
+
+test('private ownership does not permit a sale outside its shop, and suspended licenses cannot be worn', async () => {
+  reset();
+  server.designs = [{ id: 'd-out', title: 'Private tee', versions: [{ id: 'v-out', templateId: 'top-v1', moderationStatus: 'DRAFT', createdAt: at }] }];
+  server.licenses = [{ designVersionId: 'v-blocked', title: 'Blocked tee', templateId: 'top-v1', usable: false, createdAt: at }];
+  await market.refresh({ key: ME });
+  await assert.rejects(market.sell({ key: ME }, 'v:v-out', 100), /상점/);
+  assert.equal(prefs.get('market.price.v-out'), undefined);
+  assert.equal(market.usable(market.byVersion('v-blocked')), false);
+  assert.equal(market.usable(market.byVersion('v-out')), true);
+  server.designs[0].versions[0].moderationStatus = 'SUSPENDED';
+  await market.refresh();
+  assert.equal(market.usable(market.byVersion('v-out')), false);
+});
+
+test('a permission refresh failure is distinguishable from a fresh successful read', async () => {
+  reset();
+  assert.equal(await market.refresh({ key: ME }), true);
+  const original = marketApi.licenses;
+  marketApi.licenses = async () => { throw new Error('offline'); };
+  try { assert.equal(await market.refresh(), false); }
+  finally { marketApi.licenses = original; }
+});
+
+
+test('permission refresh retains an older owned draft while rejecting a suspended newer version', async () => {
+  reset();
+  server.designs = [{ id: 'd-history', title: 'My versions', versions: [
+    { id: 'v-new', templateId: 'top-v1', moderationStatus: 'SUSPENDED', createdAt: at },
+    { id: 'v-old', templateId: 'top-v1', moderationStatus: 'DRAFT', createdAt: at },
+  ] }];
+  await market.refresh({ key: ME });
+  assert.equal(market.usable(market.byVersion('v-old')), true);
+  assert.equal(market.usable(market.byVersion('v-new')), false);
+});
+
+
+test('private registration preserves its version after read failure but rejects completion after account change', async () => {
+  reset(); await market.refresh({ key: ME });
+  const previous = { Image: globalThis.Image, document: globalThis.document, templates: marketApi.templates, register: marketApi.register, listings: marketApi.listings };
+  globalThis.Image = class { async decode() {} };
+  globalThis.document = { createElement: () => ({ getContext: () => ({ drawImage() {}, fillRect() {} }), toBlob: (done) => done(new Blob(['png'])) }) };
+  marketApi.templates = async () => [{ id: 'top-v1', rules: { bounds: [1, 1, 1] } }];
+  marketApi.register = async () => ({ id: 'saved-version', designId: 'saved-design' });
+  try {
+    marketApi.listings = async () => { throw new Error('offline'); };
+    const saved = await market.keep({ key: ME }, { kind: 'top', name: 'My tee', art: 'fixture' });
+    assert.equal(saved.versionId, 'saved-version');
+    assert.equal(saved.designId, 'saved-design');
+    let finish, entered;
+    const ready = new Promise((resolve) => { entered = resolve; });
+    marketApi.listings = (owner) => owner === ME ? new Promise((resolve) => { finish = resolve; entered(); }) : Promise.resolve([]);
+    const pending = market.keep({ key: ME }, { kind: 'top', name: 'Old account tee', art: 'fixture' });
+    await ready; await market.refresh({ key: OTHER }); finish([]);
+    await assert.rejects(pending, /로그인/);
+  } finally {
+    globalThis.Image = previous.Image; globalThis.document = previous.document;
+    marketApi.templates = previous.templates; marketApi.register = previous.register; marketApi.listings = previous.listings;
+  }
 });

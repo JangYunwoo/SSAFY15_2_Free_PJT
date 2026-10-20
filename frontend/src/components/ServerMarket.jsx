@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MarketSession, MARKET_CATEGORIES, MODERATION_LABELS } from '../api/marketApi.js';
 import { useUi } from '../game/ui.js';
+import { market } from '../game/market.js';
 import VehiclePreview from './VehiclePreview.jsx';
 import MarketDialog from './MarketDialog.jsx';
 import { loadMarketView, marketMessage } from '../api/marketView.js';
@@ -16,6 +17,14 @@ function Cover({ item, icon }) {
   return <span className="market-cover" aria-hidden="true">{item.hasPreview && !failed
     ? <img src={`${import.meta.env?.VITE_API_BASE || ''}/api/v1/design-versions/${item.designVersionId || item.id}/preview`} alt="" onError={() => setFailed(true)} />
     : <span className="market-cover-icon">{icon}</span>}<span className="market-cover-tag">주민의 작품</span></span>;
+}
+
+const USE = { ACCESSORY: ['입기', '입고 있어요'], VEHICLE: ['이 차로 타기', '타는 차예요'] };
+function UseButton({ engine, version, templateId, busy, act }) {
+  if (templateId !== 'top-v1' && !templateId?.startsWith('vehicle-')) return null;
+  const [label, using] = USE[templateId === 'top-v1' ? 'ACCESSORY' : 'VEHICLE'];
+  const inUse = engine.marketInUse(market.byVersion(version));
+  return <button type="button" className="btn" disabled={busy || inUse} onClick={() => act(async () => { const result = await engine.marketUse(version); if (!result?.ok) throw new Error('지금은 이 작품을 사용할 수 없어요. 다시 연결해 사용 상태를 확인해 주세요.'); }, '작품을 사용했어요.')}>{inUse ? using : label}</button>;
 }
 
 function Preview({ client, version }) {
@@ -135,7 +144,7 @@ export default function ServerMarket({ engine, player, kind, tab, onNew }) {
         </> : <div className="market-inspect-empty"><span aria-hidden="true">↖</span><h3>어떤 작품이 마음에 드나요?</h3><p>진열대에서 작품을 골라<br />가격과 상세 정보를 확인하세요.</p></div>}</aside></div>
       </>}
       {tab === 'mine' && <>
-        <div className="market-create-actions">{onNew && <button type="button" className="btn" disabled={blocked} onClick={onNew}>✎ 새 {kind === 'car' ? '자동차' : kind === 'top' ? '윗옷' : '의자'} 그림 그리기</button>}<span>완성된 외형은 아래에서 등록할 수 있어요.</span></div>
+        <div className="market-create-actions">{onNew && <button type="button" className="btn" disabled={blocked} onClick={onNew}>✎ 새 {kind === 'car' ? '자동차' : kind === 'top' ? '윗옷' : '의자'} 그림 그리기</button>}<span>그린 작품은 팔지 않고 간직할 수 있어요. 나중에 판매로 올려 보세요.</span></div>
         <details className="market-register-box"><summary>＋ 완성된 GLB 작품 등록</summary><form ref={registerRef} className="market-register" onSubmit={(e) => { e.preventDefault(); act(async () => { await client.register({ title: title.trim(), description, templateId, file }); if (mounted.current) { setFile(null); setTitle(''); setDescription(''); setTemplateId(''); registerRef.current?.reset(); } }, '등록하고 검수를 요청했어요. 승인 후 아래에서 판매 가격을 정해 주세요.'); }}>
           <h3>새 {names[category]} 외형 등록</h3><p>완성된 GLB 파일을 등록해요. 생성 중인 자동차는 내 차 만들기에서 먼저 완성해 주세요.</p>
           <label>작품 이름 <input required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
@@ -145,14 +154,15 @@ export default function ServerMarket({ engine, player, kind, tab, onNew }) {
           <button type="submit" className="btn green" disabled={blocked || !title.trim() || !templateId || !file}>{busy ? '등록 중…' : '등록·검수 요청'}</button>
         </form></details>
         <h3>내가 등록한 버전</h3>
-        {versionRows.map((v) => <article key={v.id} className="market-detail"><b>{v.title} · v{v.versionNo}</b><span>{MODERATION_LABELS[v.moderationStatus]} · {templateName(v.templateId)}</span>
+        {versionRows.map((v) => <article key={v.id} className="market-detail"><b>{v.title} · v{v.versionNo}</b><span>{v.moderationStatus === 'DRAFT' ? '내 소장 · 팔지 않는 작품' : MODERATION_LABELS[v.moderationStatus]} · {templateName(v.templateId)}</span>
           <button type="button" className="btn" disabled={blocked} onClick={() => setPreview({ ...v, allowApply: v.moderationStatus === 'APPROVED' })}>3D 보기</button>
-          {['DRAFT', 'REJECTED'].includes(v.moderationStatus) && <button type="button" className="btn" disabled={blocked} onClick={() => act(() => client.submit(v.designId, v.id), '검수를 요청했어요.')}>검수 요청</button>}
+          <UseButton engine={engine} version={v.id} templateId={v.templateId} busy={blocked} act={act} />
+          {['DRAFT', 'REJECTED'].includes(v.moderationStatus) && <button type="button" className="btn" disabled={blocked} onClick={() => act(() => client.submit(v.designId, v.id), '검수를 요청했어요. 승인되면 가격을 정해 판매할 수 있어요.')}>{v.moderationStatus === 'DRAFT' ? '판매로 올리기 (검수 요청)' : '검수 요청'}</button>}
           {v.moderationStatus === 'APPROVED' && <><label>판매 가격 (벨) <input aria-label={`${v.title} 판매 가격`} type="number" min="1" max="1000000000" step="1" value={prices[v.id] ?? v.listing?.price ?? 100} onChange={(e) => changePrice(v.id, e.target.value)} /></label>
             <button type="button" className="btn green" disabled={blocked || !Number.isSafeInteger(Number(prices[v.id] ?? v.listing?.price ?? 100)) || Number(prices[v.id] ?? v.listing?.price ?? 100) < 1 || Number(prices[v.id] ?? v.listing?.price ?? 100) > 1000000000} onClick={() => act(async () => { const price = Number(prices[v.id] ?? v.listing?.price ?? 100); if (v.listing) { const latest = await client.detail(v.listing.id); await client.change(v.listing.id, price, latest.etag); } else await client.list(v.id, price); }, '판매 가격을 반영했어요.')}>{v.listing ? '가격 변경' : '판매 시작'}</button></>}
           {v.listing && <button type="button" className="btn" disabled={blocked} onClick={() => act(async () => { const latest = await client.detail(v.listing.id); await client.cancel(v.listing.id, latest.etag); }, '판매를 중단했어요. 기존 사용권은 유지돼요.')}>판매 중단</button>}
         </article>)}
-        <h3>내가 산 사용권</h3>{licenses.length ? licenses.map((l) => <article key={l.id} className="market-detail"><b>{l.title}</b><span>{l.usable ? '영구 개인 사용권' : '사용 정지'} · {templateName(l.templateId)}</span><button type="button" className="btn" disabled={!l.usable} onClick={() => setPreview({ id: l.designVersionId, templateId: l.templateId, title: l.title, allowApply: true })}>3D 보기·적용</button></article>) : <p>구매한 사용권이 없어요.</p>}
+        <h3>내가 산 사용권</h3>{licenses.length ? licenses.map((l) => <article key={l.id} className="market-detail"><b>{l.title}</b><span>{l.usable ? '영구 개인 사용권' : '사용 정지'} · {templateName(l.templateId)}</span><button type="button" className="btn" disabled={!l.usable} onClick={() => setPreview({ id: l.designVersionId, templateId: l.templateId, title: l.title, allowApply: true })}>3D 보기·적용</button>{l.usable && <UseButton engine={engine} version={l.designVersionId} templateId={l.templateId} busy={blocked} act={act} />}</article>) : <p>구매한 사용권이 없어요.</p>}
         <h3>보유 대상과 적용 상태</h3>{targets.length ? targets.map((t) => <article key={t.id} className="market-detail"><span>{templateName(t.templateId)} · 대상 {targets.indexOf(t) + 1}</span><span>{t.designVersionId ? t.designUsable ? '외형 적용 중' : '외형 사용 정지' : '기본 외형'}</span>{t.designVersionId && <button type="button" className="btn" disabled={blocked} onClick={() => act(async () => { await client.unapply(t); await refreshAppearance(); }, '외형을 해제했어요.')}>적용 해제</button>}</article>) : <p>보유 대상이 없어요. 관리자가 지급한 대상에 외형을 적용할 수 있어요.</p>}
       </>}
       {confirmBuy && selected && <MarketDialog title="작품 구매 확인" busy={busy} onClose={() => setConfirmBuy(false)}><div className="market-confirm"><span className="market-badge">영구 개인 사용권</span><h3>{selected.title}</h3><dl><div><dt>구매 가격</dt><dd>{coins(selected.price)}벨</dd></div><div><dt>현재 잔액</dt><dd>{coins(player.coins)}벨</dd></div></dl><p>이 작품의 외형을 개인적으로 사용할 수 있어요. {targets.some((t) => t.templateId === selected.templateId) ? '같은 종류의 보유 대상에 적용할 수 있어요.' : '현재 적용할 대상이 없어요. 대상은 구매와 별도로 지급받아야 해요.'}</p><button type="button" className="btn green market-primary" disabled={blocked || player.coins < selected.price} onClick={purchase}>{busy ? '구매 처리 중…' : `${coins(selected.price)}벨 결제하기`}</button></div></MarketDialog>}

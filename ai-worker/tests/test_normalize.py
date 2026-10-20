@@ -58,14 +58,16 @@ class NormalizeTests(unittest.TestCase):
             {"widthM": round(width, 4), "heightM": round(height, 4), "lengthM": round(length, 4)},
         )
 
-    def test_side_profile_mesh_is_turned_so_length_lies_on_z(self):
-        # A side-view drawing comes back longer along X than along Z.
-        sideways = trimesh.creation.box(extents=(3.0, 1.0, 2.0))
-        mesh, dimensions = normalize_vehicle(sideways, TARGET)
-        width, _, length = measure(mesh)
+    def test_mesh_deeper_than_long_is_never_turned_only_narrowed(self):
+        # Hunyuan often invents a depth (X) longer than the drawn profile (Z).
+        # `frame` has already put the profile on Z; turning here would undo it.
+        deep = trimesh.creation.box(extents=(3.0, 1.0, 2.0))
+        mesh, dimensions = normalize_vehicle(deep, TARGET, max_width_ratio=0.6)
+        width, height, length = measure(mesh)
         self.assertAlmostEqual(length, TARGET, places=9)
-        self.assertAlmostEqual(width / length, 2.0 / 3.0, places=9)
-        self.assertEqual(len(mesh.vertices), len(sideways.vertices))
+        self.assertAlmostEqual(height / length, 1.0 / 2.0, places=9)
+        self.assertAlmostEqual(width, 0.6 * TARGET, places=9)
+        self.assertEqual(len(mesh.vertices), len(deep.vertices))
 
     def test_too_wide_mesh_is_narrowed_to_the_cap_only(self):
         fat = trimesh.creation.box(extents=(2.0, 1.0, 3.0))

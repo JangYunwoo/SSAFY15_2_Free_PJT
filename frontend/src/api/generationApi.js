@@ -4,7 +4,14 @@
 //  - 그림 바이트는 백엔드를 거치지 않고 스토리지로 바로 간다 (서버 메모리·대역폭을 안 씀)
 //  - 저장(save)에만 코인이 든다. 그리기·생성·미리보기는 공짜
 // ============================================================
-import { call, newKey } from './v1.js';
+import { call } from './v1.js';
+
+// 작업 상태 → 화면 글자 (차 만들기 창 · 작업실이 같이 씀)
+export const JOB_LABEL = {
+  QUEUED: '차례를 기다리는 중', PREPROCESSING: '그림을 다듬는 중', GENERATING: '3D 로 만드는 중',
+  STYLING: '색을 입히는 중', OPTIMIZING: '가볍게 다듬는 중', VALIDATING: '검사하는 중',
+  SUCCEEDED: '다 만들었어요!', FAILED: '만들지 못했어요', TIMEOUT: '시간이 너무 오래 걸렸어요', CANCELLED: '그만뒀어요',
+};
 
 // 작업이 끝났다고 볼 수 있는 상태들
 const DONE = new Set(['SUCCEEDED', 'FAILED', 'TIMEOUT', 'CANCELLED']);
@@ -49,8 +56,8 @@ export const getJob = (jobId) => call('GET', `/generation-jobs/${jobId}`);
 export const cancelJob = (jobId) => call('POST', `/generation-jobs/${jobId}/cancel`);
 export const retryJob = (jobId) => call('POST', `/generation-jobs/${jobId}/retry`);
 
-// 저장 = 결제. 같은 키로 두 번 보내도 한 번만 빠진다
-export const saveJob = (jobId, key = newKey()) => call('POST', `/generation-jobs/${jobId}/save`, undefined, key, 15000);
+// 작업 ID를 기본 재시도 키로 사용: 응답 유실·후속 등록 실패 뒤에도 저장 결과를 이어 받는다
+export const saveJob = (jobId, key = jobId) => call('POST', `/generation-jobs/${jobId}/save`, undefined, key, 15000);
 
 /**
  * 끝날 때까지 지켜본다.

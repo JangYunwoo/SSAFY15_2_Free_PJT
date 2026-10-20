@@ -22,22 +22,26 @@ import { MakeStage } from './stage.js';
 import { signTexture } from './textures.js';
 import { toonMat } from './toon.js';
 import { ITEMS } from '../data/catalog.js';
-import { market, onReviewed } from './market.js';
+import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
 import { Others } from './others.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { findWalkingRoute, routeProgress, reachedDestination } from './navigation.js';
-import { onSessionExpired, invalidateSession } from '../api/v1.js';
+import { onSessionExpired, invalidateSession, sessionVersion } from '../api/v1.js';
 import { FruitQuest } from './quest.js';
 import { Car } from './car.js';
-import { equipMyVehicle } from './myVehicle.js';
+import { equipMyVehicle, equipDrawnCar } from './myVehicle.js';
+import { prefs } from './prefs.js';
+import { marketApi, MarketSession } from '../api/marketApi.js';
 import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
+import { saveJob } from '../api/generationApi.js';
 import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
 const MARKET_LOGIN = '창작 거래소는 로그인한 주민만 둘러보고 사고팔 수 있어요';
+const CAR_DESIGN = 'car.design'; // 그려서 가진 차(거래소 디자인 버전 id)로 탈 때 · 서버 프로필 설정에 둠
 const GUEST_NOTE = ' (손님 기록은 저장되지 않아요. 로그인하면 서버에 저장돼요)';
 const cabFare = (d) => Math.max(CAB_MIN_FARE, Math.ceil(d / WALK_SPEED));
 
@@ -476,10 +480,33 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast('여기는 차를 세울 자리가 없어요. 넓은 길에서 불러 주세요'); }
   }
   // 서버에 저장해 둔 내 차(그려서 만든 GLB)를 끼운다. 못 가져오면 기본 차로 탄다
-  let myWorldId = null;
+  let drawnBase = null;
+  let myWorldId = null, myAssetId = null; // 지금 서버에서 고른 내 차 (그린 판 차를 탈 때는 안 씀)
   async function equipMyCar(announce = false) {
-    const r = await equipMyVehicle(car);
-    if (r.world) myWorldId = r.world.id;
+    const owner = save.member && save.authenticated ? save.playerId : null, epoch = sessionVersion();
+    const fresh = await market.refresh(owner ? { key: `p${owner}` } : null);
+    if (epoch !== sessionVersion() || owner !== (save.member && save.authenticated ? save.playerId : null)) return { applied: false };
+    marketAppearance.detach();
+    if (drawnBase) { car.setBody(drawnBase.body); car.wheels.forEach((w, i) => { w.visible = drawnBase.wheels[i] ?? true; }); drawnBase = null; }
+    let drawn = prefs.get(CAR_DESIGN);
+    if (fresh === true) {
+      if (drawn && !market.usable(market.byVersion(drawn))) { prefs.set(CAR_DESIGN, undefined); drawn = null; }
+      if (S.look.print && !market.usable(market.byVersion(S.look.print))) {
+        save.wearPrint(undefined, S.look.shirt); rebuildPlayer(); interior?.setLook(S.look); net.lookChanged(S.look);
+      }
+    }
+    if (fresh !== true) drawn = null;
+    let r = null;
+    if (drawn) {
+      try { const base = { body: car.body, wheels: car.wheels.map((w) => w.visible) }; await equipDrawnCar(car, marketApi.previewUrl(drawn), () => epoch === sessionVersion() && owner === save.playerId && prefs.get(CAR_DESIGN) === drawn); drawnBase = base; r = { applied: true, drawn }; }
+      catch { /* 그림을 못 받으면 서버에 저장해 둔 차로 */ }
+    }
+    if (epoch !== sessionVersion() || owner !== (save.member && save.authenticated ? save.playerId : null)) return { applied: false };
+    if (!r) {
+      r = await equipMyVehicle(car);
+      if (r.world) myWorldId = r.world.id;
+      myAssetId = r.detail?.vehicleAssetId ?? null;
+    }
     try { await marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null); }
     catch (e) { toast(e.message || '거래소 외형을 복원하지 못했어요. 다시 연결해 주세요.'); }
     if (r.applied && announce) toast('내 차로 바꿨어요! V 로 불러 보세요');
@@ -1111,7 +1138,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     raf = requestAnimationFrame(frame);
   }
 
-  // 북촌 내 집 문패에 내 이름
+  // 내 집 문패에 내 이름
   function updateHomePlate() {
     const plate = world.homePlate; if (!plate || !S.name) return;
     plate.material[4] = toonMat({ map: signTexture(`${S.name}의 집`, { w: 72, h: 17, size: 10 }) });
@@ -1206,15 +1233,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     openGarage,
     closeGarage() { ui.set({ garage: null }); canvas.focus({ preventScroll: true }); },
     refreshMyCar: () => equipMyCar(),
-    async chooseMyCar(assetId) {
+    async chooseMyCar(assetId, announce = true) {
       if (!myWorldId) { const w = await findWorld(); myWorldId = w?.id ?? null; }
       if (!myWorldId) throw new Error('월드를 찾지 못했어요');
       await chooseVehicle(myWorldId, assetId);
-      await equipMyCar(true);
+      prefs.set(CAR_DESIGN, undefined);
+      await equipMyCar(announce);
     },
     coinsChanged(balance) { if (typeof balance === 'number') save.setCoins(balance); },
     marketWallet(balance, owner) { if (save.member && save.authenticated && save.playerId === owner) save.setCoins(balance); },
-    refreshMarketAppearance: (targets) => marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null, targets),
+    async refreshMarketAppearance(targets) {
+      if (prefs.get(CAR_DESIGN) || S.look.print) await equipMyCar();
+      return marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null, targets);
+    },
     // 퀘스트를 주는 주민 (섬에 세워 둔 자리): { x, z, giver, place }
     questGiver(code) { const it = world.interactables.find((i) => i.kind === 'quest' && i.questCode === code); return it ? { x: it.x, z: it.z, giver: it.giver, place: it.place } : null; },
     // 큰 지도를 열고 그 자리를 가운데에 핀으로 보여 줌
@@ -1246,6 +1277,72 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         sfx.open(); toast(`'${listing.name}'을(를) 올렸어요! 검수를 통과하면 상점에 나와요`);
         return { ok: true, listing };
       } catch (e) { sfx.miss(); toast(e.message); return { ok: false }; }
+    },
+    // 내가 갖기 (판매 없이 소장 · 검수 없음). 차·윗옷은 바로 타기·입기
+    async marketKeep(d) {
+      if (!save.member || !save.authenticated) { sfx.miss(); toast(MARKET_LOGIN); return { ok: false }; }
+      const owner = save.playerId, epoch = sessionVersion(), who = api.me();
+      const assertOwner = () => { if (epoch !== sessionVersion() || !save.authenticated || owner !== save.playerId) throw new Error('로그인 상태가 바뀌었어요.'); };
+      try {
+        // 자동차는 AI 3D 생성 결과를 저장해 내 차(자산)로 → 작품과 짝지어 둠
+        const saved = d.jobId ? await saveJob(d.jobId) : null;
+        assertOwner();
+        if (saved) { const wallet = await new MarketSession(owner).wallet(); assertOwner(); api.marketWallet(wallet.coinBalance, owner); }
+        const work = await market.keep(who, d);
+        assertOwner();
+        if (saved && work.versionId) market.linkCar(work.versionId, saved.assetId);
+        if (work.id && market.usable(work)) await api.marketUse(work.id, true);
+        else { sfx.gold(); toast(`'${work.name}'을(를) 내 작품으로 간직했어요!`); }
+        return { ok: true, work };
+      } catch (e) { sfx.miss(); toast(e.message); return { ok: false }; }
+    },
+    // 갖고 있던 내 작품을 판매로 올리기 (가격을 정하면 검수 → 판매)
+    async marketSell(id, price) {
+      const kind = market.get(id)?.kind;
+      if (!api.canTrade(kind)) { toast('해당 상점 안에서 작품을 판매해 주세요.'); return { ok: false }; }
+      try {
+        const l = await market.sell(api.me(), id, price, () => api.canTrade(kind));
+        sfx.open(); toast(l?.listingId ? `'${l.name}'을(를) 상점에 올렸어요!` : `'${l?.name}'을(를) 올렸어요! 검수를 통과하면 상점에 나와요`);
+        return { ok: true };
+      } catch (e) { sfx.miss(); toast(e.message); return { ok: false }; }
+    },
+    // 내 작품·산 작품 쓰기: 윗옷은 입고, 차는 내 차로 (V 로 불러 탐)
+    //  id: 작품 id 또는 디자인 버전 id (서버 거래소 화면) · 목록에 아직 없으면 한 번 새로 받아 옴
+    async marketUse(id, fresh = false) {
+      const owner = save.playerId, epoch = sessionVersion();
+      if (!save.member || !save.authenticated || await market.refresh() !== true || owner !== save.playerId || epoch !== sessionVersion()) return { ok: false };
+      const l = market.get(id) || market.byVersion(id);
+      if (!market.usable(l)) return { ok: false };
+      const got = fresh ? `'${l.name}'을(를) 갖고 ` : '';
+      if (l.kind === 'top') {
+        const shirt = await edgeColor(l.art);
+        if (owner !== save.playerId || epoch !== sessionVersion()) return { ok: false };
+        save.wearPrint(l.versionId, shirt);
+        interior?.setLook(S.look); net.lookChanged(S.look);
+        sfx.gold(); toast(`${got}바로 입었어요!`);
+        return { ok: true };
+      }
+      const asset = market.carAsset(l);
+      if (asset) {
+        try { await api.chooseMyCar(asset, false); }
+        catch { sfx.miss(); toast('차를 불러오지 못했어요. 잠시 뒤에 다시 해 주세요'); return { ok: false }; }
+        sfx.gold(); toast(`${got}내 차로 삼았어요! 밖에서 V 로 불러 E 로 타 보세요`);
+        return { ok: true };
+      }
+      const before = prefs.get(CAR_DESIGN);
+      prefs.set(CAR_DESIGN, l.versionId);
+      const r = await equipMyCar();
+      if (owner !== save.playerId || epoch !== sessionVersion()) return { ok: false };
+      if (r.drawn !== l.versionId) { prefs.set(CAR_DESIGN, before); sfx.miss(); toast('차를 불러오지 못했어요. 잠시 뒤에 다시 해 주세요'); return { ok: false }; }
+      sfx.gold(); toast(`${got}내 차로 삼았어요! 밖에서 V 로 불러 E 로 타 보세요`);
+      return { ok: true };
+    },
+    // 지금 입고 있거나 타는 작품인지 (버튼 글자용)
+    marketInUse(l) {
+      if (!l) return false;
+      if (l.kind === 'top') return S.look.print === l.versionId;
+      const asset = market.carAsset(l);
+      return asset ? !prefs.get(CAR_DESIGN) && myAssetId === asset : prefs.get(CAR_DESIGN) === l.versionId;
     },
     async marketBuy(id) {
       if (!api.canTrade(market.get(id)?.kind)) { toast('해당 상점 안에서 구매해 주세요.'); return { ok: false }; }

@@ -23,8 +23,9 @@ depends on that frame in two independent places:
   * ``3-design/src/generate/local.ts:26`` — "The mesh arrives facing +Z".
 
 So the mesh is already Y-up; what it lacks is a floor, an origin, and a unit.
-The one rotation applied is a quarter turn about Y when the mesh is wider than
-it is long (a side-profile drawing). It runs after colour projection, but the
+Which end is the front, and which axis is the length, are settled before this
+module runs: `heading` mirrors a right-facing drawing and `frame` turns the
+mesh so the drawing's left is +Z. Nothing here rotates. It runs after colour projection, but the
 colours live on the vertices and a rigid rotation keeps vertex order, so they
 travel with the geometry.
 """
@@ -116,16 +117,15 @@ def normalize_vehicle(
 
     working = mesh.copy()
 
-    # 0. A car is longer than it is wide. Players draw the side profile, which
-    #    goes in as the FRONT view, so Hunyuan lays the car's length along X.
-    #    Turn it a quarter about Y so length lies on Z. A rigid rotation keeps
-    #    vertex order, so colours already projected onto the vertices stay put.
+    # 0. No turning here. Which way the car faces is settled before colour
+    #    transfer (`frame` turns the mesh so the drawing's left is +Z). Turning
+    #    by "longer axis = length" used to live here, but Hunyuan's invented
+    #    depth is often longer than the drawn profile, so that rule turned
+    #    correctly aligned cars sideways again. A too-deep car is narrowed by
+    #    the width cap in 2b instead.
     span = vertices.max(axis=0) - vertices.min(axis=0)
     if span[0] <= 0 or span[2] <= 0:
         raise MeshError("mesh has zero extent along X or Z; cannot scale to a length")
-    if span[0] > span[2]:
-        working.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
-        vertices = _vertices(working)
 
     low = vertices.min(axis=0)
     high = vertices.max(axis=0)

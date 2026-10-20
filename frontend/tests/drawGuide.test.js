@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { GUIDE_TEXT, SMALL_TEXT, guideRect, inkBounds, isTooSmall } from '../src/components/drawGuide.js';
+import { BACK_LABEL, FRONT_LABEL, GUIDE_TEXT, SMALL_TEXT, guideRect, inkBounds, isTooSmall } from '../src/components/drawGuide.js';
 
 const W = 768, H = 512;
 const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -45,7 +45,7 @@ test('a drawing below 65% of the guide width or 45% of its height is too small',
 });
 
 test('guide copy talks about the 2D drawing only, never a guaranteed 3D width', () => {
-  assert.equal(GUIDE_TEXT, '자동차가 점선 영역을 충분히 채우도록 옆모습을 크게 그려 주세요.');
+  assert.equal(GUIDE_TEXT, '앞이 왼쪽을 보게, 점선 영역을 채우도록 옆모습을 크게 그려 주세요.');
   assert.equal(SMALL_TEXT, '그림이 너무 작아요. 자동차를 점선 영역에 맞춰 더 크게 그려 주세요.');
   for (const t of [GUIDE_TEXT, SMALL_TEXT]) assert.doesNotMatch(t, /폭|\d\s*m\b|미터/);
 });
@@ -64,4 +64,22 @@ test('the guide is an overlay outside the canvas pixels, and the warning is an a
   const garage = readFileSync(new URL('../src/components/GaragePanel.jsx', import.meta.url), 'utf8');
   assert.match(garage, /role="alert"/);
   assert.match(garage, /다시 그리기<\/button>[\s\S]*make\(true\)[^<]*그대로 생성/);
+});
+
+// Worker 는 그림을 Hunyuan 의 "left" 시점으로 넣는다 → 그림 왼쪽이 게임의 앞(+Z)
+test('the board says the front is on the left, always visible, and the silhouette faces left', () => {
+  assert.match(GUIDE_TEXT, /앞이 왼쪽/);
+  assert.match(FRONT_LABEL, /◀/);
+  assert.match(BACK_LABEL, /▶/);
+
+  const canvas = readFileSync(new URL('../src/components/DrawCanvas.jsx', import.meta.url), 'utf8');
+  const heading = canvas.slice(canvas.indexOf('className="draw-heading"'));
+  assert.match(heading, /x=\{G\.x \/ 2\}[^>]*>\{FRONT_LABEL\}/, 'front label sits in the left margin');
+  assert.match(heading, /x=\{W - G\.x \/ 2\}[^>]*>\{BACK_LABEL\}/, 'back label sits in the right margin');
+  assert.doesNotMatch(canvas, /draw-heading\$\{|draw-heading[^"]*faded/, 'heading never fades');
+  const light = canvas.match(/HEADLIGHT = \{ cx: (\d+)/);
+  assert.ok(light && Number(light[1]) < W / 2, 'headlight is on the left end of the silhouette');
+
+  const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.draw-heading \{[^}]*pointer-events: none/);
 });

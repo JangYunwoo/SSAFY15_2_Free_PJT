@@ -147,3 +147,17 @@ test('leaving while CSRF is loading cannot send a purchase from outside the shop
   await assert.rejects(purchase, { code: 'SHOP_REQUIRED' });
   assert.deepEqual(urls, ['/api/v1/auth/csrf']);
 });
+
+
+test('retrying a generated car save uses its original job key after an unknown outcome', async () => {
+  reset(); const writes = [];
+  const { saveJob } = await import('../src/api/generationApi.js');
+  globalThis.fetch = async (url, options) => {
+    writes.push(options.headers['Idempotency-Key']);
+    if (writes.length === 1) throw new TypeError('lost reply');
+    return response({ assetId: 'saved-car', coinBalance: 100 });
+  };
+  await assert.rejects(saveJob('same-job'), { code: 'NETWORK' });
+  assert.equal((await saveJob('same-job')).assetId, 'saved-car');
+  assert.deepEqual(writes, ['same-job', 'same-job']);
+});

@@ -62,7 +62,8 @@ export class MarketSession {
   report = (version, reason) => this.write('POST', '/reports', { designVersionId: version, reason }, JSON.stringify([version, reason]));
   moderate = (version, status, reason, reportId) => this.write('POST', `/admin/design-versions/${id(version)}/moderation`, { status, reason, ...(reportId ? { reportId } : {}) }, JSON.stringify([status, reason, reportId]));
   provision = (player, template) => this.write('POST', `/admin/players/${id(player)}/design-targets`, { templateId: template }, template);
-  async register({ title, description = '', templateId, file, preview }) {
+  // submit=false 면 초안 · 버전까지만 (내가 갖기: 검수에 내지 않음) → 버전 + designId
+  async register({ title, description = '', templateId, file, preview }, { submit = true } = {}) {
     if (!file || file.size === 0 || file.size > 10485760) throw new Error('10MiB 이하의 GLB 파일을 골라 주세요.');
     const bytes = await file.arrayBuffer(); this.assertCurrent();
     const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -75,6 +76,10 @@ export class MarketSession {
     if (preview) form.append('preview', preview, 'preview.png');
     const uploadPath = `/designs/${id(design.id)}/versions`;
     const version = await this.write('POST', uploadPath, form, group, null, true);
+    if (!submit) {
+      for (const [method, path] of [['POST', '/designs'], ['POST', uploadPath]]) this.pending.done(`${method}:${path}:${group}`);
+      return { ...version, designId: design.id };
+    }
     const submitPath = `/designs/${id(design.id)}/submit?versionId=${id(version.id)}`;
     const result = await this.write('POST', submitPath, null, group, null, true);
     for (const [method, path] of [['POST', '/designs'], ['POST', uploadPath], ['POST', submitPath]]) this.pending.done(`${method}:${path}:${group}`);
@@ -89,7 +94,8 @@ const forPlayer = (owner, mayWrite) => {
 };
 export const marketApi = {
   templates: (owner) => forPlayer(owner).templates(),
-  register: (input, owner, mayWrite) => forPlayer(owner, mayWrite).register(input),
+  register: (input, owner, options, mayWrite) => forPlayer(owner, mayWrite).register(input, options),
+  submit: (design, version, owner, mayWrite) => forPlayer(owner, mayWrite).submit(design, version),
   myDesigns: (owner) => forPlayer(owner).designs(),
   listings: (owner) => forPlayer(owner).all('/market/listings'),
   licenses: (owner) => forPlayer(owner).licenses(),
