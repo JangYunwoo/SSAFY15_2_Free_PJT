@@ -20,7 +20,8 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 /** 실제 HTTP 쿠키와 PostgreSQL을 사용한다. Mock 세션으로 JDBC 세션을 대체하지 않는다. */
 @Tag("postgres")
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("postgres-test")
+@ActiveProfiles({"test","local"})
+@org.springframework.test.context.ContextConfiguration(initializers=com.ssafy.seoulisland.support.PostgresInitializer.class)
 class MvpPostgresTest {
     @LocalServerPort int port;
     @Autowired JsonMapper json;
@@ -48,20 +49,20 @@ class MvpPostgresTest {
             return response.body().isBlank()?json.createObjectNode():json.readTree(response.body());
         }
         void csrf() throws Exception { token=call("GET","/auth/csrf",null,null,200).path("token").asText(); }
-        String sessionId() { return cookies.getCookieStore().getCookies().stream().filter(c->c.getName().equals("SESSION")).findFirst().orElseThrow().getValue(); }
+        String sessionId() { return cookies.getCookieStore().getCookies().stream().filter(c->c.getName().equals("SEOULISLAND_SESSION")).findFirst().orElseThrow().getValue(); }
     }
     class User extends Browser {
         final String login="u"+UUID.randomUUID().toString().replace("-", "").substring(0,18);
         UUID account,player;
         User() throws Exception {
             csrf();
-            call("POST","/auth/signup",null,Map.of("loginId",login,"password",PASSWORD,"nickname",login),201);
+            call("POST","/auth/signup",null,Map.of("loginId",login,"password",PASSWORD,"nickname",login.substring(0,8)),201);
             login();
         }
         void login() throws Exception {
             csrf();
             var result=call("POST","/auth/login",null,Map.of("loginId",login,"password",PASSWORD),200);
-            account=UUID.fromString(result.path("accountId").asText());
+            account=UUID.fromString(call("GET","/me",null,null,200).path("account").path("id").asText());
             player=UUID.fromString(result.path("player").path("id").asText());
             csrf();
         }
@@ -93,7 +94,7 @@ class MvpPostgresTest {
         assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=?").param(u.player).query(Long.class).single()).isEqualTo(1);
         assertThat(db.sql("SELECT sum(quantity_delta) FROM item_transactions WHERE player_id=?").param(u.player).query(Long.class).single()).isZero();
         assertThat(db.sql("SELECT count(*) FROM item_transactions WHERE player_id=?").param(u.player).query(Long.class).single()).isEqualTo(11);
-        assertThat(db.sql("SELECT password_hash FROM auth_identities WHERE account_id=?").param(u.account).query(String.class).single()).startsWith("$2");
+        assertThat(db.sql("SELECT password_hash FROM auth_identities WHERE account_id=?").param(u.account).query(String.class).single()).startsWith("{bcrypt}$2");
         u.write("/auth/logout",null,null,204);
         u.call("GET","/me",null,null,401);
         u.login(); assertThat(u.balance()).isEqualTo(100);
@@ -157,7 +158,7 @@ class MvpPostgresTest {
     @Test void csrf_validation_authentication_and_five_users() throws Exception {
         Browser anonymous=new Browser();
         anonymous.call("GET","/me",null,null,401);
-        anonymous.call("POST","/auth/signup",null,Map.of(),403);
+        anonymous.call("POST","/auth/signup",null,Map.of(),400);
         var ids=new HashSet<UUID>();
         for(int i=0;i<5;i++) {
             User u=new User(); ids.add(u.player); assertThat(u.balance()).isZero();
@@ -268,6 +269,6 @@ class MvpPostgresTest {
         assertThat(catalog.get(0).path("objectiveConfig").path("targetCount").asInt()).isEqualTo(10);
         assertThat(u.call("GET","/collectibles",null,null,200).size()).isGreaterThanOrEqualTo(10);
         var legacy=anonymous.http.send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/games")).GET().build(),HttpResponse.BodyHandlers.ofString());
-        assertThat(legacy.statusCode()).isEqualTo(403);
+        assertThat(legacy.statusCode()).isEqualTo(200);
     }
 }

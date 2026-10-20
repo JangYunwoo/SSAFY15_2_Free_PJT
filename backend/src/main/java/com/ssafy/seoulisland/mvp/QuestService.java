@@ -1,7 +1,6 @@
 package com.ssafy.seoulisland.mvp;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.function.Function;
@@ -22,9 +21,10 @@ public class QuestService {
     private final JdbcClient db;
     private final JsonMapper json;
     private final long minInterval;
+    private final BusinessOperations operations;
 
-    public QuestService(JdbcClient db, JsonMapper json, @Value("${app.collection.min-interval-ms:300}") long minInterval) {
-        this.db=db; this.json=json; this.minInterval=minInterval;
+    public QuestService(JdbcClient db, JsonMapper json, BusinessOperations operations, @Value("${app.collection.min-interval-ms:300}") long minInterval) {
+        this.db=db; this.json=json; this.operations=operations; this.minInterval=minInterval;
     }
 
     public record Result(int status, JsonNode body) {}
@@ -35,29 +35,9 @@ public class QuestService {
             .orElseThrow(() -> new ApiProblem(401,"AUTH_REQUIRED","플레이어를 찾을 수 없습니다."));
     }
 
-    private String hash(String text) {
-        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8))); }
-        catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
-    }
-
     private Result operation(UUID player, String type, String key, String request, int status, Function<UUID,Object> action) {
-        if (key == null || !key.matches("[A-Za-z0-9_.:-]{1,100}"))
-            throw new ApiProblem(400,"INVALID_IDEMPOTENCY_KEY","Idempotency-Key는 영문·숫자 및 _ . : - 1~100자입니다.");
-        String fingerprint=hash(request);
-        var old=db.sql("SELECT request_hash,response_status,response_body::text AS body FROM business_operations WHERE actor_player_id=? AND operation_type=? AND idempotency_key=?")
-            .params(player,type,key).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional();
-        if (old.isPresent()) {
-            if (!fingerprint.equals(old.get().get("request_hash")))
-                throw new ApiProblem(409,"IDEMPOTENCY_KEY_REUSED","같은 키를 다른 요청에 사용할 수 없습니다.");
-            return new Result(((Number)old.get().get("response_status")).intValue(),json.readTree((String)old.get().get("body")));
-        }
-        UUID id=UUID.randomUUID();
-        db.sql("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status) VALUES(?,?,?,?,?,'STARTED')")
-            .params(id,player,type,key,fingerprint).update();
-        JsonNode body=json.valueToTree(action.apply(id));
-        db.sql("UPDATE business_operations SET status='COMMITTED',response_status=?,response_body=CAST(? AS jsonb),completed_at=now() WHERE id=?")
-            .params(status,json.writeValueAsString(body),id).update();
-        return new Result(status,body);
+        var result=operations.execute(player,type,key,request,status,action);
+        return new Result(result.status(),result.body());
     }
 
     public List<Map<String,Object>> quests() {
@@ -66,7 +46,7 @@ public class QuestService {
                    n.code AS npc_code,n.name AS npc_name,n.position::text AS npc_position
             FROM quest_definitions q JOIN npc_definitions n ON n.id=q.npc_id
             JOIN content_versions v ON v.id=q.content_version_id
-            WHERE q.status='ACTIVE' AND v.status='ACTIVE' ORDER BY q.code
+            WHERE q.status='ACTIVE' AND v.status='PUBLISHED' ORDER BY q.code
             """).query((rs,n) -> Map.<String,Object>of(
                 "code",rs.getString("code"),"title",rs.getString("title"),"repeatType",rs.getString("repeat_type"),
                 "rewardCoins",rs.getLong("reward_coins"),"objectiveConfig",json.readTree(rs.getString("config")),
@@ -114,7 +94,7 @@ public class QuestService {
     public Result accept(UUID account,String code,String key) {
         UUID p=player(account,true);
         return operation(p,"QUEST_ACCEPT",key,"accept:"+code,201,op -> {
-            var q=db.sql("SELECT q.* FROM quest_definitions q JOIN content_versions v ON v.id=q.content_version_id WHERE q.code=? AND q.status='ACTIVE' AND v.status='ACTIVE'")
+            var q=db.sql("SELECT q.* FROM quest_definitions q JOIN content_versions v ON v.id=q.content_version_id WHERE q.code=? AND q.status='ACTIVE' AND v.status='PUBLISHED'")
                 .param(code).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional().orElseThrow(() -> new ApiProblem(404,"QUEST_NOT_FOUND","퀘스트를 찾을 수 없습니다."));
             boolean active=db.sql("SELECT EXISTS(SELECT 1 FROM quest_runs WHERE player_id=? AND quest_definition_id=? AND status IN "+ACTIVE+")")
                 .params(p,q.get("id")).query(Boolean.class).single();

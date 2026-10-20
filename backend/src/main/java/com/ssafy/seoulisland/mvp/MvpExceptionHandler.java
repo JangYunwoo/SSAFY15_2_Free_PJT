@@ -17,7 +17,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.bind.MissingRequestHeaderException;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(basePackages = "com.ssafy.seoulisland.mvp")
+@RestControllerAdvice(basePackages = {"com.ssafy.seoulisland.mvp", "com.ssafy.seoulisland.market"})
 public class MvpExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(MvpExceptionHandler.class);
 
@@ -31,9 +31,15 @@ public class MvpExceptionHandler {
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
-            MissingRequestHeaderException.class})
+            MissingRequestHeaderException.class, org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class})
     ResponseEntity<?> invalid(Exception e) {
         return ResponseEntity.badRequest().body(body("INVALID_REQUEST", "요청 형식과 필수 헤더를 확인해 주세요.", Map.of()));
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<?> uploadTooLarge(Exception e) {
+        return ResponseEntity.status(413).body(body("ARTIFACT_TOO_LARGE", "GLB 파일은 10MiB 이하여야 합니다.", Map.of()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

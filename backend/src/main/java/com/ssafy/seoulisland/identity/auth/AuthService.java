@@ -39,6 +39,7 @@ import com.ssafy.seoulisland.identity.auth.AuthDtos.PlayerSummary;
 @Transactional
 public class AuthService {
 
+    private final org.springframework.jdbc.core.simple.JdbcClient db;
     private final AccountRepository accounts;
     private final AuthIdentityRepository identities;
     private final GamePlayerRepository players;
@@ -51,7 +52,8 @@ public class AuthService {
     private final String decoyHash;
 
     public AuthService(AccountRepository accounts, AuthIdentityRepository identities,
-            GamePlayerRepository players, PasswordEncoder passwordEncoder) {
+            GamePlayerRepository players, PasswordEncoder passwordEncoder, org.springframework.jdbc.core.simple.JdbcClient db) {
+        this.db=db;
         this.accounts = accounts;
         this.identities = identities;
         this.players = players;
@@ -83,6 +85,7 @@ public class AuthService {
             identities.saveAndFlush(
                     new AuthIdentity(account, AuthProvider.LOCAL, subject, passwordEncoder.encode(rawPassword)));
             GamePlayer player = players.saveAndFlush(new GamePlayer(account, nick));
+            db.sql("INSERT INTO inventory_stacks(player_id,item_definition_id) SELECT ?,id FROM item_definitions WHERE code='FRUIT' ON CONFLICT DO NOTHING").param(player.getId()).update();
             return PlayerSummary.of(player);
         } catch (DataIntegrityViolationException e) {
             // 같은 순간에 같은 아이디·닉네임으로 두 번 들어온 경우. 어느 쪽인지는 밝히지 않는다.
