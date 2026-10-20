@@ -39,6 +39,19 @@ import trimesh
 #: Default slack for the floor-contact check: 0.1 mm at car scale.
 FLOOR_TOLERANCE_M = 1e-4
 
+#: Bounding box of the built-in starter car (``frontend/src/game/car.js``,
+#: wheels included). Its width-to-length ratio is the reference shape a thin
+#: generated car is widened back to.
+DEFAULT_CAR_WIDTH_M = 1.70
+DEFAULT_CAR_LENGTH_M = 2.68
+DEFAULT_CAR_WIDTH_RATIO = DEFAULT_CAR_WIDTH_M / DEFAULT_CAR_LENGTH_M
+
+#: Width bounds the backend validator enforces on every vehicle GLB
+#: (``vehicle_templates`` seed, ``V7__seed_mvp3.sql``). Below the minimum the
+#: width is a failed guess, not a design; the maximum is never exceeded.
+MIN_VEHICLE_WIDTH_M = 1.0
+MAX_VEHICLE_WIDTH_M = 2.8
+
 
 class MeshError(ValueError):
     """The mesh cannot be normalised — a content fault, never retryable."""
@@ -142,6 +155,16 @@ def normalize_vehicle(
         width = float(span[0]) * scale_factor
         if width > max_width:
             working.apply_transform(np.diag([max_width / width, 1.0, 1.0, 1.0]))
+
+    # 2c. The opposite guess: a single side drawing hides the car's width, and
+    #     the model sometimes extrudes it into a sliver (0.1 m wide). That is
+    #     the model's fault, not the player's, so widen X alone back to the
+    #     starter car's proportions. The mesh is already centred on X, so a
+    #     scale about the origin keeps it centred; Y and Z are untouched.
+    width = measure(working)[0]
+    if width < MIN_VEHICLE_WIDTH_M:
+        target_width = min(DEFAULT_CAR_WIDTH_RATIO * target_length_m, MAX_VEHICLE_WIDTH_M)
+        working.apply_transform(np.diag([target_width / width, 1.0, 1.0, 1.0]))
 
     # 3. Drop the mesh onto the ground *after* scaling — scaling about the
     #    origin moves Y, so flooring first would be undone here. The lowest
