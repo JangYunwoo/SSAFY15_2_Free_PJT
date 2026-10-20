@@ -8,7 +8,7 @@ export const artifactPath = (version) => `/design-versions/${id(version)}/artifa
 
 // 계정 전환 이후에는 이어지는 등록 단계나 늦은 잔액 응답을 새 계정에 적용하지 않는다.
 export class MarketSession {
-  constructor(playerId) { this.owner = playerId; this.epoch = sessionVersion(); this.pending = new PendingActions(`market:${playerId}`); }
+  constructor(playerId, mayWrite = () => true) { this.owner = playerId; this.epoch = sessionVersion(); this.mayWrite = mayWrite; this.pending = new PendingActions(`market:${playerId}`); }
   assertCurrent() {
     if (this.epoch !== sessionVersion()) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요. 다시 열어 주세요.');
   }
@@ -17,9 +17,12 @@ export class MarketSession {
   }
   async write(method, path, body, action, headers, keep = false) {
     this.assertCurrent();
+    if (!this.mayWrite()) throw new V1Error(403, 'SHOP_REQUIRED', '해당 상점 안에서 거래해 주세요.');
     const identity = `${method}:${path}:${action}`;
     try {
-      const result = await call(method, path, body, this.pending.key(identity), 30000, { headers: { ...headers, 'X-Player-ID': this.owner } });
+      const result = await call(method, path, body, this.pending.key(identity), 30000, { headers: { ...headers, 'X-Player-ID': this.owner }, beforeSend: () => {
+        this.assertCurrent(); if (!this.mayWrite()) throw new V1Error(403, 'SHOP_REQUIRED', '해당 상점 안에서 거래해 주세요.');
+      } });
       this.assertCurrent(); if (!keep) this.pending.done(identity); return result;
     } catch (e) {
       if (e.status >= 400 && e.status < 500 && ![408, 429].includes(e.status)) this.pending.done(identity);
@@ -80,20 +83,20 @@ export class MarketSession {
 }
 
 // main의 그림 제작 화면도 같은 세션·재시도 계약을 사용한다. 소유자는 호출 시점에 명시한다.
-const forPlayer = (owner) => {
+const forPlayer = (owner, mayWrite) => {
   if (!owner?.startsWith('p') || owner.length < 2) throw new V1Error(0, 'SESSION_CHANGED', '로그인한 주민으로 다시 열어 주세요.');
-  return new MarketSession(owner.slice(1));
+  return new MarketSession(owner.slice(1), mayWrite);
 };
 export const marketApi = {
   templates: (owner) => forPlayer(owner).templates(),
-  register: (input, owner) => forPlayer(owner).register(input),
+  register: (input, owner, mayWrite) => forPlayer(owner, mayWrite).register(input),
   myDesigns: (owner) => forPlayer(owner).designs(),
   listings: (owner) => forPlayer(owner).all('/market/listings'),
   licenses: (owner) => forPlayer(owner).licenses(),
   sales: (owner) => forPlayer(owner).sales(),
   earnings: (owner) => forPlayer(owner).earnings(),
-  list: (version, price, owner) => forPlayer(owner).list(version, price),
-  cancel: (listing, version, owner) => forPlayer(owner).cancel(listing, `"${version}"`),
-  buy: (listing, version, owner) => forPlayer(owner).buy(listing, `"${version}"`),
+  list: (version, price, owner, mayWrite) => forPlayer(owner, mayWrite).list(version, price),
+  cancel: (listing, version, owner, mayWrite) => forPlayer(owner, mayWrite).cancel(listing, `"${version}"`),
+  buy: (listing, version, owner, mayWrite) => forPlayer(owner, mayWrite).buy(listing, `"${version}"`),
   previewUrl: (version) => `${import.meta.env?.VITE_API_BASE || ''}/api/v1/design-versions/${id(version)}/preview`,
 };

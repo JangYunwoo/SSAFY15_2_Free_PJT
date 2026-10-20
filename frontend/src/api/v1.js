@@ -24,11 +24,13 @@ async function request(method, path, body, key, timeout, token, options = {}) {
     const multipart = typeof FormData !== 'undefined' && body instanceof FormData;
     const headers = { ...(body != null && !multipart ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'Idempotency-Key': key } : {}), ...options.headers };
     if (token) headers[token.headerName] = token.token;
+    options.beforeSend?.();
     const res = await fetch(BASE + path, { method, headers, body: multipart ? body : body != null ? JSON.stringify(body) : undefined, credentials: 'include', signal: ctrl.signal });
     if (res.ok && options.responseType === 'blob') return await res.blob();
     const text = await res.text();
     let data = null;
-    try { data = text ? JSON.parse(text) : null; } catch { /* 프록시 오류 등 */ }
+    try { data = text ? JSON.parse(text) : null; }
+    catch { if (res.ok) throw new V1Error(0, 'INVALID_RESPONSE', '서버가 올바른 응답을 보내지 않았어요. 다시 연결해 주세요.'); }
     if (!res.ok) throw new V1Error(res.status, data?.code || (res.status >= 500 ? 'NETWORK' : 'ERROR'), data?.message || `서버 오류 (${res.status})`, data?.details);
     return options.withHeaders ? { data, etag: res.headers.get('ETag') } : data;
   } catch (e) {

@@ -1,4 +1,4 @@
-﻿param([ValidateRange(1024,65535)][int]$Port=8080,[switch]$Rebuild,[ValidatePattern('^[a-z][a-z0-9_]{0,62}$')][string]$DbName='seoulisland')
+﻿param([ValidateRange(1024,65535)][int]$Port=8080,[switch]$Rebuild,[ValidatePattern('^[a-z][a-z0-9_]{0,62}$')][string]$DbName='seoulisland',[switch]$MarketReviewOnly)
 $ErrorActionPreference='Stop'
 $backendRoot=Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $backendRoot
@@ -49,6 +49,11 @@ foreach($listener in $listeners) {
 }
 Copy-Item -LiteralPath $builtJar -Destination $runtimeJar -Force
 $arguments=@('-jar',('"{0}"' -f $runtimeJar),"--server.port=$Port",'--spring.profiles.active=local')
+if($MarketReviewOnly) {
+    # 거래소 API/화면 검토 전용. 기본 local GPU 필수 정책과 실제 생성 경로는 바꾸지 않는다.
+    $arguments+='--app.worker.autostart=false'
+    Write-Host '거래소 검토 전용: AI 생성 Worker는 실행하지 않습니다.'
+}
 $process=Start-Process -FilePath $javaExecutable -ArgumentList $arguments -WorkingDirectory $backendRoot -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput (Join-Path $runtime 'server.log') -RedirectStandardError (Join-Path $runtime 'server-error.log')
 $process.Id | Set-Content -LiteralPath (Join-Path $runtime 'server.pid') -Encoding ascii

@@ -33,6 +33,7 @@ import { Car } from './car.js';
 import { equipMyVehicle } from './myVehicle.js';
 import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
 import { MarketAppearance } from './marketAppearance.js';
+import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
@@ -373,7 +374,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       setMode('world'); snapCamera();
     });
   }
-  function openShopPanel(kind) { sfx.open(); keys.clear(); ui.set({ shop: { kind } }); }
+  function openShopPanel(kind) {
+    const marketKind = Object.keys(MARKET_SHOPS).find((key) => MARKET_SHOPS[key].shop === kind);
+    if (marketKind && !canTradeHere(mode, interior?.kind, marketKind)) return;
+    sfx.open(); keys.clear(); ui.set({ shop: { kind } });
+    if (marketKind && save.authenticated) market.refresh(api.me(), (key) => canTradeHere(mode, interior?.kind, key));
+  }
   function closeShop() { ui.set({ shop: null }); interior?.setLook(S.look); marketAppearance.render(); }
   let insideNearest = null;
   function interactInside() {
@@ -1222,25 +1228,32 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     games: () => Object.entries(GAMES).map(([id, G]) => ({ id, title: G.meta.title })),
     // 가게
     closeShop, leaveShop, startPlacing,
-    openMarket(kind = 'cardealer') { if (['cardealer', 'boutique', 'furniture'].includes(kind)) { keys.clear(); ui.set({ shop: { kind, market: true } }); } },
+    canTrade(kind) { return save.member && save.authenticated && canTradeHere(mode, interior?.kind, kind); },
+    openMarket(shop = interior?.kind) {
+      const kind = Object.keys(MARKET_SHOPS).find((key) => MARKET_SHOPS[key].shop === shop);
+      if (!api.canTrade(kind)) { toast('해당 상점의 직원에게 말을 걸어 거래해 주세요.'); return false; }
+      keys.clear(); ui.set({ shop: { kind: shop, market: true } }); return true;
+    },
     previewLook(patch) { interior?.setLook({ ...S.look, ...patch }); marketAppearance.render(); },
     async buy(itemId) { const r = await save.buy(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 샀어요!`)) : (sfx.miss(), toast(r.message)); return r; },
     // 창작물 판매 (MVP 4): 올리기는 공짜 → 검수 통과 후 판매 · 작품 기록과 벨 이동은 서버 거래소 (market.js · 회원만)
     me: () => ({ key: S.playerId ? `p${S.playerId}` : `n:${S.name}`, name: S.name }),
     async marketRegister(d) {
+      if (!api.canTrade(d.kind)) { toast('해당 상점 안에서 작품을 등록해 주세요.'); return { ok: false }; }
       if (!save.member || !save.authenticated) { sfx.miss(); toast(MARKET_LOGIN); return { ok: false }; }
       try {
-        const listing = await market.register(api.me(), d);
+        const listing = await market.register(api.me(), d, () => api.canTrade(d.kind));
         sfx.open(); toast(`'${listing.name}'을(를) 올렸어요! 검수를 통과하면 상점에 나와요`);
         return { ok: true, listing };
       } catch (e) { sfx.miss(); toast(e.message); return { ok: false }; }
     },
     async marketBuy(id) {
+      if (!api.canTrade(market.get(id)?.kind)) { toast('해당 상점 안에서 구매해 주세요.'); return { ok: false }; }
       if (!save.member || !save.authenticated) { sfx.miss(); toast(MARKET_LOGIN); return { ok: false }; }
       const me = api.me(), l = market.get(id), why = market.canBuy(me, l, S.coins);
       if (why) { sfx.miss(); toast(why); return { ok: false }; }
       try {
-        const r = await market.buy(me, id);
+        const r = await market.buy(me, id, () => api.canTrade(l.kind));
         api.marketWallet(r.coinBalance, me.key.slice(1));
         sfx.coin(); toast(`${l.creatorName}님의 '${l.name}'을(를) 샀어요! (${l.creatorName}님 몫 ${r.creatorEarnings}벨)`);
         return { ok: true };
@@ -1251,9 +1264,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
     },
     async marketStop(id) {
+      if (!api.canTrade(market.get(id)?.kind)) { toast('해당 상점 안에서 판매를 관리해 주세요.'); return; }
       const pending = market.review(market.get(id)) === 'pending';
       try {
-        await market.stop(api.me(), id); sfx.click();
+        await market.stop(api.me(), id, () => api.canTrade(market.get(id)?.kind)); sfx.click();
         toast(pending ? '올리기를 취소했어요' : '판매를 그만뒀어요. 이미 산 주민은 그대로 가져요');
       } catch (e) { sfx.miss(); toast(e.message); }
     },

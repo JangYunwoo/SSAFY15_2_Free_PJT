@@ -122,3 +122,28 @@ test('drawing registration facade sends its captured player and PNG through the 
   assert.equal(writes[1].body.get('preview').name, 'preview.png');
   await assert.rejects(async () => marketApi.buy('listing', 1, null), { code: 'SESSION_CHANGED' });
 });
+
+test('a proxy returning HTML with HTTP 200 is a connection failure, not a successful trade result', async () => {
+  reset();
+  globalThis.fetch = async () => new Response('<html>proxy fallback</html>', { headers: { 'Content-Type': 'text/html' } });
+  await assert.rejects(new MarketSession('A').listings(), { code: 'INVALID_RESPONSE' });
+});
+
+test('leaving the shop during registration blocks subsequent writes even if the first stage committed', async () => {
+  reset(); let here = true; const writes = [];
+  globalThis.fetch = async (url, options) => {
+    if (url.endsWith('/auth/csrf')) return token();
+    writes.push(url); here = false; return response({ id: 'draft' }, 201);
+  };
+  await assert.rejects(new MarketSession('A', () => here).register({ title: '외형', templateId: 'chair-v1', file: new File(['glb'], 'chair.glb') }), { code: 'SHOP_REQUIRED' });
+  assert.deepEqual(writes, ['/api/v1/designs']);
+});
+
+test('leaving while CSRF is loading cannot send a purchase from outside the shop', async () => {
+  reset(); let here = true, finish, started; const ready = new Promise((r) => { started = r; }); const urls = [];
+  globalThis.fetch = async (url) => { urls.push(url); started(); return new Promise((r) => { finish = r; }); };
+  const purchase = new MarketSession('A', () => here).buy('listing', '"1"');
+  await ready; here = false; finish(token());
+  await assert.rejects(purchase, { code: 'SHOP_REQUIRED' });
+  assert.deepEqual(urls, ['/api/v1/auth/csrf']);
+});

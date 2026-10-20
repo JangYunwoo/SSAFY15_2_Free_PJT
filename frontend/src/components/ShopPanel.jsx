@@ -50,7 +50,8 @@ function MarketTab({ tab, ...p }) {
 
 // 편집샵(사기·주민 작품·내 작품·판매 수익·갈아입기) · 옷장(입기)
 function Clothes({ engine, player, wardrobe, openStudio, startTab }) {
-  const [tab, setTab] = useState(wardrobe ? 'wear' : startTab || 'buy');
+  const account = useUi((s) => s.account);
+  const [tab, setTab] = useState(wardrobe ? 'wear' : startTab || (account ? 'market' : 'buy'));
   const [slot, setSlot] = useState('top');
   const [sel, setSel] = useState(null);
   const look = normalizeLook(player.look), inv = player.inventory || {};
@@ -77,7 +78,7 @@ function Clothes({ engine, player, wardrobe, openStudio, startTab }) {
     <>
       {!wardrobe && (
         <div className="shop-tabs">
-          {[['buy', '사기'], ...MARKET_TABS, ['wear', '갈아입기']].map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}</button>)}
+          {[...(!account ? [['buy', '기본 상품']] : []), ...MARKET_TABS, ['wear', '갈아입기']].map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}</button>)}
         </div>
       )}
       {MARKET_TABS.some(([k]) => k === tab) ? <MarketTab tab={tab} engine={engine} player={player} kind="top" onNew={() => openStudio('top')} /> : <>
@@ -156,14 +157,15 @@ function Salon({ engine, player }) {
 
 // 가구점: 사기 · 주민 작품 · 내 작품 · 판매 수익
 function Furniture({ engine, player, openStudio, startTab }) {
-  const [tab, setTab] = useState(startTab || 'buy');
+  const account = useUi((s) => s.account);
+  const [tab, setTab] = useState(startTab || (account ? 'market' : 'buy'));
   const [sel, setSel] = useState(null);
   const inv = player.inventory || {}, house = player.house || [];
   const placed = (id) => house.filter((h) => h.itemId === id).length;
   const list = itemsOf('furniture');
   return (
     <>
-      <div className="shop-tabs">{[['buy', '사기'], ...MARKET_TABS].map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => { setTab(k); setSel(null); }}>{t}</button>)}</div>
+      <div className="shop-tabs">{[...(!account ? [['buy', '기본 상품']] : []), ...MARKET_TABS].map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => { setTab(k); setSel(null); }}>{t}</button>)}</div>
       {tab !== 'buy' ? <MarketTab tab={tab} engine={engine} player={player} kind="furniture" onNew={() => openStudio('furniture')} /> : <>
       <div className="item-grid">
         {list.length ? list.map((x) => (
@@ -217,15 +219,14 @@ export default function ShopPanel({ engine }) {
   const account = useUi((s) => s.account);
   const [studio, setStudio] = useState(null); // 작업실에서 만드는 종류 (top | furniture)
   const [again, setAgain] = useState(0);       // 올린 뒤 '내 작품' 탭으로 새로 엶
-  useEffect(() => { if (!shop) setStudio(null); }, [shop]);
+  useEffect(() => { if (!shop) { setStudio(null); setAgain(0); } }, [shop]);
   if (!shop || !player || !engine) return null;
   const close = () => engine.closeShop();
   const P = { boutique: Clothes, wardrobe: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeEdit: HomeEdit, cardealer: CarDealer }[shop.kind];
   return (
     <>
-      <div id="shopPanel" className={`panel shop-${shop.kind}`}>
+      <div id="shopPanel" className={`panel shop-${shop.kind}`} role="dialog" aria-label={TITLES[shop.kind]} onKeyDownCapture={(e) => { if (e.key === 'Escape' && !e.target.closest('dialog[open]')) { e.preventDefault(); e.stopPropagation(); close(); } }}>
         <Header title={TITLES[shop.kind]} coins={player.coins} onClose={close} />
-        {account && ['cardealer', 'boutique', 'furniture'].includes(shop.kind) && <nav className="shop-tabs" aria-label="거래소 종류">{[['cardealer', '자동차 외형'], ['furniture', '의자 외형'], ['boutique', '모자·윗옷 외형']].map(([k, label]) => <button key={k} type="button" className={`chip${shop.kind === k ? ' on' : ''}`} onClick={() => engine.openMarket(k)}>{label}</button>)}</nav>}
         <P key={`${shop.kind}:${shop.market ? 'market' : 'shop'}:${again}`} engine={engine} player={player} wardrobe={shop.kind === 'wardrobe'} openStudio={setStudio} startTab={again ? 'mine' : shop.market ? 'market' : undefined} />
       </div>
       {studio && <CreatorStudio kind={studio} player={player} engine={engine} onClose={() => setStudio(null)} onDone={() => { setStudio(null); setAgain((n) => n + 1); }} />}

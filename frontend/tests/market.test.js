@@ -53,7 +53,7 @@ test('an approved design with a saved price is listed once, the saved price is c
   const told = [];
   const off = onReviewed((l) => told.push(l.review));
   server.designs[0].versions[0].moderationStatus = 'APPROVED';
-  await market.refresh();
+  await market.refresh(undefined, () => true);
   off();
   assert.deepEqual(server.listed, [{ designVersionId: 'v2', price: 500 }]);
   assert.equal(prefs.get('market.price.v2'), undefined);
@@ -67,4 +67,16 @@ test('guests see an empty, locked market', async () => {
   await market.refresh(null);
   assert.equal(market.online(), false);
   assert.equal(market.listings('car').length, 0);
+});
+
+test('background approval refresh never starts a sale outside the matching shop', async () => {
+  reset();
+  server.designs = [{ id: 'd2', title: '별 티', versions: [{ id: 'v2', templateId: 'top-v1', moderationStatus: 'APPROVED', createdAt: at }] }];
+  prefs.set('market.price.v2', 500);
+  await market.refresh({ key: ME });
+  assert.equal(server.listed.length, 0);
+  await market.refresh(undefined, (kind) => kind === 'car');
+  assert.equal(server.listed.length, 0);
+  await market.refresh(undefined, (kind) => kind === 'top');
+  assert.equal(server.listed.length, 1);
 });

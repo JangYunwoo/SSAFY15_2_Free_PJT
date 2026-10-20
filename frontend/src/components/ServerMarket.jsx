@@ -2,10 +2,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MarketSession, MARKET_CATEGORIES, MODERATION_LABELS } from '../api/marketApi.js';
 import { useUi } from '../game/ui.js';
 import VehiclePreview from './VehiclePreview.jsx';
+import MarketDialog from './MarketDialog.jsx';
+import { loadMarketView, marketMessage } from '../api/marketView.js';
+import { MARKET_SHOPS } from '../game/marketShop.js';
 
 const names = { VEHICLE: '자동차', FURNITURE: '의자', ACCESSORY: '모자·윗옷' };
 const coins = (n) => Number(n || 0).toLocaleString();
-const message = (e) => e.code === 'PRICE_CHANGED' ? '가격이 바뀌었어요. 새 가격을 확인한 뒤 다시 구매해 주세요.' : e.message || '처리하지 못했어요. 다시 시도해 주세요.';
+const message = marketMessage;
+const empty = { templates: [], designs: [], licenses: [], targets: [], sales: [], purchases: [] };
+
+function Cover({ item, icon }) {
+  const [failed, setFailed] = useState(false);
+  return <span className="market-cover" aria-hidden="true">{item.hasPreview && !failed
+    ? <img src={`${import.meta.env?.VITE_API_BASE || ''}/api/v1/design-versions/${item.designVersionId || item.id}/preview`} alt="" onError={() => setFailed(true)} />
+    : <span className="market-cover-icon">{icon}</span>}<span className="market-cover-tag">주민의 작품</span></span>;
+}
 
 function Preview({ client, version }) {
   const [url, setUrl] = useState(null), [error, setError] = useState('');
@@ -22,7 +33,7 @@ function Preview({ client, version }) {
 
 export default function ServerMarket({ engine, player, kind, tab, onNew }) {
   const account = useUi((s) => s.account);
-  const client = useMemo(() => new MarketSession(player.id), [player.id, account?.authenticated]);
+  const client = useMemo(() => new MarketSession(player.id, () => mounted.current && engine.canTrade(kind)), [player.id, account?.authenticated, engine, kind]);
   const [data, setData] = useState(null), [rows, setRows] = useState([]), [next, setNext] = useState(null);
   const [query, setQuery] = useState(''), [search, setSearch] = useState(''), [detail, setDetail] = useState(null);
   const [error, setError] = useState(''), [notice, setNotice] = useState(''), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
@@ -30,41 +41,51 @@ export default function ServerMarket({ engine, player, kind, tab, onNew }) {
   const [title, setTitle] = useState(''), [description, setDescription] = useState(''), [templateId, setTemplateId] = useState(''), [file, setFile] = useState(null);
   const [prices, setPrices] = useState({}), [reason, setReason] = useState(''), [admin, setAdmin] = useState(false);
   const [reviewRows, setReviewRows] = useState([]), [reports, setReports] = useState([]), [ownerId, setOwnerId] = useState('');
+  const [adminTemplate, setAdminTemplate] = useState(''), [adminOpen, setAdminOpen] = useState(false), [confirmBuy, setConfirmBuy] = useState(false);
+  const [loadError, setLoadError] = useState(''), [ready, setReady] = useState(false), [bought, setBought] = useState(new Set());
+  const detailRef = useRef(null), registerRef = useRef(null), selectedId = useRef(null);
   const lock = useRef(false), generation = useRef(0), selection = useRef(0), mounted = useRef(true);
   const category = MARKET_CATEGORIES[kind];
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; generation.current++; }; }, []);
   const load = useCallback(async () => {
     if (!account?.authenticated) return;
-    const run = ++generation.current; setLoading(true);
+    const run = ++generation.current; setLoading(true); setReady(false); setLoadError('');
     try {
-      const [me, templates, designs, licenses, targets, earnings, sales, purchases, listed, wallet] = await Promise.all([
-        client.read('/me'), client.templates(), client.designs(), client.licenses(), client.targets(), client.earnings(), client.sales(), client.purchases(),
-        client.listings({ category, q: search, size: 20 }), client.wallet(),
+      const selectionRun = selection.current;
+      const [{ me, listed, wallet, ...view }, latestDetail] = await Promise.all([
+        loadMarketView(client, tab, { category, q: search, size: 20 }),
+        selectedId.current ? client.detail(selectedId.current).catch(() => null) : null,
       ]);
       if (!mounted.current || run !== generation.current) return;
       if (me.player.id !== player.id) { const error = new Error('로그인 계정이 바뀌었어요. 다시 로그인해 주세요.'); error.code = 'SESSION_CHANGED'; throw error; }
-      setData({ templates, designs, licenses, targets, earnings, sales, purchases }); setRows(listed.items); setNext(listed.nextCursor);
+      setData({ ...empty, ...view }); if (listed) { setRows(listed.items); setNext(listed.nextCursor); }
       setAdmin(me.account.role === 'ADMIN'); engine.marketWallet(wallet.coinBalance, player.id);
-      await engine.refreshMarketAppearance(targets);
-      if (me.account.role === 'ADMIN') {
-        const [queue, reported] = await Promise.all([client.queue(), client.reports()]);
-        if (mounted.current && run === generation.current) { setReviewRows(queue); setReports(reported); }
-      }
-    } catch (e) { if (mounted.current && run === generation.current) setError(message(e)); }
+      if (selectionRun === selection.current && selectedId.current) setDetail(latestDetail);
+      setReady(true);
+      if (view.targets) engine.refreshMarketAppearance(view.targets).catch(() => { if (mounted.current && run === generation.current) setError('거래 내역은 연결됐지만 3D 외형을 복원하지 못했어요. 상점을 다시 열어 확인해 주세요.'); });
+    } catch (e) { if (mounted.current && run === generation.current) setLoadError(message(e)); }
     finally { if (mounted.current && run === generation.current) setLoading(false); }
-  }, [client, category, search, account?.authenticated, engine, player.id]);
-  useEffect(() => { selection.current++; setDetail(null); setPreview(null); setError(''); load(); }, [load, tab]);
+  }, [client, category, search, tab, account?.authenticated, engine, player.id]);
+  useEffect(() => { selection.current++; selectedId.current = null; setDetail(null); setPreview(null); setError(''); load(); }, [load, tab]);
+  useEffect(() => {
+    if (!adminOpen || !admin) return;
+    let live = true;
+    Promise.all([client.queue(), client.reports()]).then(([queue, reported]) => { if (live) { setReviewRows(queue); setReports(reported); } }).catch((e) => { if (live) setError(message(e)); });
+    return () => { live = false; };
+  }, [adminOpen, admin, client, data]);
   async function act(work, success) {
-    if (lock.current || !account?.authenticated) return;
+    if (lock.current || !ready || !account?.authenticated || !engine.canTrade(kind)) return;
     lock.current = true; setBusy(true); setError(''); setNotice('');
     try { const result = await work(); if (mounted.current) { setNotice(typeof result === 'string' ? result : success); if (!result?.skipReload) await load(); } }
     catch (e) { if (mounted.current) setError(message(e)); }
     finally { lock.current = false; if (mounted.current) setBusy(false); }
   }
   async function chooseListing(row) {
+    if (lock.current) return;
     const run = ++selection.current;
+    selectedId.current = row.id;
     setDetail(null); setPreview(null); setError('');
-    try { const value = await client.detail(row.id); if (mounted.current && run === selection.current) setDetail(value); }
+    try { const value = await client.detail(row.id); if (mounted.current && run === selection.current) { setDetail(value); setRows((old) => old.flatMap((item) => item.id !== row.id ? [item] : value.data.status === 'ACTIVE' ? [{ ...item, ...value.data }] : [])); requestAnimationFrame(() => detailRef.current?.focus()); } }
     catch (e) { if (mounted.current && run === selection.current) setError(message(e)); }
   }
   if (!account?.authenticated) return <p className="shop-empty">로그인 상태를 확인해 주세요. 회원 거래는 서버에 연결되어야 해요.</p>;
@@ -73,60 +94,76 @@ export default function ServerMarket({ engine, player, kind, tab, onNew }) {
   const targets = data?.targets.filter((t) => t.category === category) || [];
   const selected = detail?.data;
   const own = selected?.sellerPlayerId === player.id;
-  const owned = selected && data?.licenses.some((l) => l.designVersionId === selected.designVersionId);
+  const owned = selected && (bought.has(selected.designVersionId) || data?.licenses.some((l) => l.designVersionId === selected.designVersionId));
   const matching = targets.filter((t) => t.templateId === (preview?.templateId || selected?.templateId));
   const chosenTarget = matching.find((t) => t.id === targetId) || matching[0];
   const applyVersion = preview?.id || (owned || own ? selected?.designVersionId : null);
   const changePrice = (key, value) => setPrices((p) => ({ ...p, [key]: value }));
-  return <section className="server-market" aria-label={`${names[category]} 서버 거래소`}>
-    <div className="market-toolbar"><p className="shop-desc">회원 거래 · {names[category]} 외형 사용권 · 잔액과 수익은 서버에 바로 반영돼요.</p><button className="btn" type="button" disabled={busy || loading} onClick={() => { setError(''); load(); }}>새로고침</button></div>
+  const templateName = (id) => data?.templates.find((t) => t.id === id)?.name || '작품 외형';
+  const blocked = busy || loading || !ready;
+  async function refreshAppearance() {
+    try { await engine.refreshMarketAppearance(); }
+    catch { if (mounted.current) setError('적용 기록은 저장됐지만 3D 파일을 표시하지 못했어요. 상점을 다시 열어 확인해 주세요.'); }
+  }
+  const purchase = () => act(async () => {
+    try {
+      const result = await client.buy(selected.id, detail.etag);
+      if (mounted.current) { setBought((old) => new Set([...old, selected.designVersionId])); engine.marketWallet(result.coinBalance, player.id); setConfirmBuy(false); }
+      return `구매 완료! ${coins(result.paidCoins)}벨 결제 · 제작자 ${coins(result.creatorEarnings)}벨 · 상점 수수료 ${coins(result.platformFee)}벨`;
+    } catch (e) {
+      if (mounted.current) setConfirmBuy(false);
+      if ([404, 409, 412].includes(e.status)) { const latest = await client.detail(selected.id).catch(() => null); if (mounted.current) setDetail(latest); await load(); }
+      throw e;
+    }
+  });
+  return <section className="server-market" aria-label={`${names[category]} 작품 거래소`}>
+    <div className="market-intro"><div><span>이 상점의 주민 작품</span><h3>{MARKET_SHOPS[kind].note}</h3></div><button className="btn" type="button" disabled={blocked || loading} onClick={() => { setError(''); load(); }}>↻ 새로고침</button></div>
     {error && <p className="market-error" role="alert">{error}</p>}
     {notice && <p className="market-notice" role="status">{notice}</p>}
     {loading && <p role="status">거래 내역을 불러오는 중…</p>}
+    {loadError && <div className="market-error" role="alert"><p>{loadError}</p><button type="button" className="btn" onClick={load}>다시 연결</button></div>}
     {!data && !loading && <button type="button" className="btn" onClick={load}>다시 연결</button>}
     {data && <>
       {tab === 'market' && <>
-        <form className="market-toolbar" onSubmit={(e) => { e.preventDefault(); setSearch(query.trim()); }}><label>작품 검색 <input value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} /></label><button type="submit" className="btn">검색</button></form>
-        <div className="item-grid">{rows.map((l) => <button key={l.id} type="button" className={`item-card${selected?.id === l.id ? ' sel' : ''}`} onClick={() => chooseListing(l)}><span className="item-icon">{category === 'VEHICLE' ? '🚗' : category === 'FURNITURE' ? '🪑' : '👒'}</span><b>{l.title}</b><span>{coins(l.price)}벨</span><small>{l.creatorNickname} · {l.templateId}</small></button>)}</div>
-        {!rows.length && !loading && <p className="shop-empty">판매 중인 작품이 없어요.</p>}
-        {next && <button type="button" className="btn" disabled={busy || loading} onClick={() => act(async () => { const page = await client.listings({ category, q: search, cursor: next, size: 20 }); if (mounted.current) { setRows((p) => [...p, ...page.items]); setNext(page.nextCursor); } return { skipReload: true }; }, '')}>더 보기</button>}
-        {selected && <div className="market-detail"><h3>{selected.title}</h3><p>{selected.description}</p><p>{selected.creatorNickname} · {coins(selected.price)}벨 · {selected.templateId}</p>
-          {own || owned ? <><button type="button" className="btn" onClick={() => setPreview({ id: selected.designVersionId, templateId: selected.templateId })}>3D 보기·적용</button><span>{own ? '내 작품' : '보유한 사용권'}</span></> : <><p>검수 승인된 외형이에요. 구매 후 3D 보기와 적용을 사용할 수 있어요.</p><button type="button" className="btn green" disabled={busy || !detail.etag || player.coins < selected.price || selected.status !== 'ACTIVE'} onClick={() => act(async () => {
-            try { const result = await client.buy(selected.id, detail.etag); return `구매 완료 · ${coins(result.paidCoins)}벨 / 제작자 ${coins(result.creatorEarnings)}벨 / 수수료 ${coins(result.platformFee)}벨 · 내 작품에서 적용해 보세요.`; }
-            catch (e) { if (e.status === 412) setDetail(await client.detail(selected.id)); throw e; }
-          }, '사용권을 구매했어요. 내 작품에서 적용해 보세요.')}>{busy ? '구매 확인 중…' : player.coins < selected.price ? '벨이 모자라요' : `${coins(selected.price)}벨에 구매`}</button></>}
-          <label>신고 사유 <input maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} /></label><button type="button" className="btn" disabled={busy || !reason.trim()} onClick={() => act(() => client.report(selected.designVersionId, reason.trim()), '신고를 접수했어요.')}>신고</button>
-        </div>}
+        <form className="market-search" onSubmit={(e) => { e.preventDefault(); if (search === query.trim()) load(); else setSearch(query.trim()); }}><label htmlFor="market-search">작품 찾기</label><input id="market-search" value={query} maxLength={100} placeholder="마음에 드는 작품 이름" onChange={(e) => setQuery(e.target.value)} /><button type="submit" className="btn" disabled={blocked}>검색</button></form>
+        <div className="market-browse"><div className="market-shelf"><div className="market-cards">{rows.map((l) => <button key={l.id} type="button" disabled={blocked || loading} aria-pressed={selected?.id === l.id} className={`market-work${selected?.id === l.id ? ' selected' : ''}`} onClick={() => chooseListing(l)}><Cover item={l} icon={MARKET_SHOPS[kind].icon} /><span className="market-work-text"><b>{l.title}</b><small>{l.creatorNickname}님의 작품</small><strong>{coins(l.price)}<span> 벨</span></strong></span></button>)}</div>
+        {!rows.length && !loading && !loadError && <div className="market-empty"><span aria-hidden="true">{MARKET_SHOPS[kind].icon}</span><h4>{search ? '찾는 작품이 없어요' : '첫 작품을 기다리고 있어요'}</h4><p>{search ? '다른 이름으로 검색해 보세요.' : '내 작품에서 등록하면 이 상점의 진열대에 올라와요.'}</p></div>}
+        {next && <button type="button" className="btn" disabled={blocked || loading} onClick={() => act(async () => { const page = await client.listings({ category, q: search, cursor: next, size: 20 }); if (mounted.current) { setRows((p) => [...p, ...page.items]); setNext(page.nextCursor); } return { skipReload: true }; }, '')}>더 보기</button>}
+        </div><aside className="market-inspect" ref={detailRef} tabIndex={-1} aria-label="선택한 작품 상세">{selected ? <><span className="market-badge">{own ? '내가 만든 작품' : owned ? '✓ 보유한 작품' : selected.status === 'ACTIVE' ? '검수 승인 작품' : '판매 종료'}</span><h3>{selected.title}</h3><p className="market-by">{selected.creatorNickname}님의 작품</p><p>{selected.description || '주민이 직접 만든 외형으로 개성을 더해 보세요.'}</p><p>{templateName(selected.templateId)} · 영구 개인 사용권</p><p className="market-price">{coins(selected.price)}<span> 벨</span></p>
+          {own || owned ? <button type="button" className="btn green market-primary" disabled={blocked} onClick={() => setPreview({ id: selected.designVersionId, templateId: selected.templateId, title: selected.title, allowApply: selected.moderationStatus === 'APPROVED' })}>3D 보기 · 외형 적용</button> : <><button type="button" className="btn green market-primary" disabled={blocked || !detail.etag || player.coins < selected.price || selected.status !== 'ACTIVE'} onClick={() => setConfirmBuy(true)}>{selected.status !== 'ACTIVE' ? '판매가 끝났어요' : player.coins < selected.price ? '벨이 모자라요' : `${coins(selected.price)}벨에 구매`}</button><p className="market-fine">외형의 사용권을 구매해요. 적용할 대상은 별도로 보유해야 해요.</p></>}
+          <details className="market-report"><summary>이 작품 신고하기</summary><label>신고 사유 <input maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} /></label><button type="button" className="btn" disabled={blocked || !reason.trim()} onClick={() => act(() => client.report(selected.designVersionId, reason.trim()), '신고를 접수했어요.')}>신고 접수</button></details>
+        </> : <div className="market-inspect-empty"><span aria-hidden="true">↖</span><h3>어떤 작품이 마음에 드나요?</h3><p>진열대에서 작품을 골라<br />가격과 상세 정보를 확인하세요.</p></div>}</aside></div>
       </>}
       {tab === 'mine' && <>
-        {onNew && <button type="button" className="btn green" disabled={busy} onClick={onNew}>새 {kind === 'top' ? '윗옷' : '의자'} 그림 그리기</button>}
-        <form className="market-register" onSubmit={(e) => { e.preventDefault(); act(async () => { await client.register({ title: title.trim(), description, templateId, file }); setFile(null); }, '등록하고 검수를 요청했어요. 승인 후 아래에서 판매 가격을 정해 주세요.'); }}>
+        <div className="market-create-actions">{onNew && <button type="button" className="btn" disabled={blocked} onClick={onNew}>✎ 새 {kind === 'car' ? '자동차' : kind === 'top' ? '윗옷' : '의자'} 그림 그리기</button>}<span>완성된 외형은 아래에서 등록할 수 있어요.</span></div>
+        <details className="market-register-box"><summary>＋ 완성된 GLB 작품 등록</summary><form ref={registerRef} className="market-register" onSubmit={(e) => { e.preventDefault(); act(async () => { await client.register({ title: title.trim(), description, templateId, file }); if (mounted.current) { setFile(null); setTitle(''); setDescription(''); setTemplateId(''); registerRef.current?.reset(); } }, '등록하고 검수를 요청했어요. 승인 후 아래에서 판매 가격을 정해 주세요.'); }}>
           <h3>새 {names[category]} 외형 등록</h3><p>완성된 GLB 파일을 등록해요. 생성 중인 자동차는 내 차 만들기에서 먼저 완성해 주세요.</p>
           <label>작품 이름 <input required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
           <label>설명 <textarea maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
           <label>기능 템플릿 <select required value={templateId} onChange={(e) => setTemplateId(e.target.value)}><option value="">선택해 주세요</option>{data.templates.filter((t) => t.category === category).map((t) => <option key={t.id} value={t.id}>{t.name} · {t.id}</option>)}</select></label>
           <label>GLB 파일 · 최대 10MiB <input type="file" accept=".glb,model/gltf-binary" required onChange={(e) => setFile(e.target.files[0] || null)} /></label>
-          <button type="submit" className="btn green" disabled={busy || !title.trim() || !templateId || !file}>{busy ? '등록 중…' : '등록·검수 요청'}</button>
-        </form>
+          <button type="submit" className="btn green" disabled={blocked || !title.trim() || !templateId || !file}>{busy ? '등록 중…' : '등록·검수 요청'}</button>
+        </form></details>
         <h3>내가 등록한 버전</h3>
-        {versionRows.map((v) => <article key={v.id} className="market-detail"><b>{v.title} · v{v.versionNo}</b><span>{MODERATION_LABELS[v.moderationStatus]} · {v.templateId}</span>
-          <button type="button" className="btn" onClick={() => setPreview(v)}>3D 보기</button>
-          {['DRAFT', 'REJECTED'].includes(v.moderationStatus) && <button type="button" className="btn" disabled={busy} onClick={() => act(() => client.submit(v.designId, v.id), '검수를 요청했어요.')}>검수 요청</button>}
+        {versionRows.map((v) => <article key={v.id} className="market-detail"><b>{v.title} · v{v.versionNo}</b><span>{MODERATION_LABELS[v.moderationStatus]} · {templateName(v.templateId)}</span>
+          <button type="button" className="btn" disabled={blocked} onClick={() => setPreview({ ...v, allowApply: v.moderationStatus === 'APPROVED' })}>3D 보기</button>
+          {['DRAFT', 'REJECTED'].includes(v.moderationStatus) && <button type="button" className="btn" disabled={blocked} onClick={() => act(() => client.submit(v.designId, v.id), '검수를 요청했어요.')}>검수 요청</button>}
           {v.moderationStatus === 'APPROVED' && <><label>판매 가격 (벨) <input aria-label={`${v.title} 판매 가격`} type="number" min="1" max="1000000000" step="1" value={prices[v.id] ?? v.listing?.price ?? 100} onChange={(e) => changePrice(v.id, e.target.value)} /></label>
-            <button type="button" className="btn green" disabled={busy || !Number.isSafeInteger(Number(prices[v.id] ?? v.listing?.price ?? 100)) || Number(prices[v.id] ?? v.listing?.price ?? 100) < 1 || Number(prices[v.id] ?? v.listing?.price ?? 100) > 1000000000} onClick={() => act(async () => { const price = Number(prices[v.id] ?? v.listing?.price ?? 100); if (v.listing) { const latest = await client.detail(v.listing.id); await client.change(v.listing.id, price, latest.etag); } else await client.list(v.id, price); }, '판매 가격을 반영했어요.')}>{v.listing ? '가격 변경' : '판매 시작'}</button></>}
-          {v.listing && <button type="button" className="btn" disabled={busy} onClick={() => act(async () => { const latest = await client.detail(v.listing.id); await client.cancel(v.listing.id, latest.etag); }, '판매를 중단했어요. 기존 사용권은 유지돼요.')}>판매 중단</button>}
+            <button type="button" className="btn green" disabled={blocked || !Number.isSafeInteger(Number(prices[v.id] ?? v.listing?.price ?? 100)) || Number(prices[v.id] ?? v.listing?.price ?? 100) < 1 || Number(prices[v.id] ?? v.listing?.price ?? 100) > 1000000000} onClick={() => act(async () => { const price = Number(prices[v.id] ?? v.listing?.price ?? 100); if (v.listing) { const latest = await client.detail(v.listing.id); await client.change(v.listing.id, price, latest.etag); } else await client.list(v.id, price); }, '판매 가격을 반영했어요.')}>{v.listing ? '가격 변경' : '판매 시작'}</button></>}
+          {v.listing && <button type="button" className="btn" disabled={blocked} onClick={() => act(async () => { const latest = await client.detail(v.listing.id); await client.cancel(v.listing.id, latest.etag); }, '판매를 중단했어요. 기존 사용권은 유지돼요.')}>판매 중단</button>}
         </article>)}
-        <h3>내가 산 사용권</h3>{licenses.length ? licenses.map((l) => <article key={l.id} className="market-detail"><b>{l.title}</b><span>{l.usable ? '영구 개인 사용권' : '사용 정지'} · {l.templateId}</span><button type="button" className="btn" disabled={!l.usable} onClick={() => setPreview({ id: l.designVersionId, templateId: l.templateId })}>3D 보기·적용</button></article>) : <p>구매한 사용권이 없어요.</p>}
-        <h3>보유 대상과 적용 상태</h3>{targets.length ? targets.map((t) => <article key={t.id} className="market-detail"><span>{t.templateId} · {t.id.slice(0, 8)}</span><span>{t.designVersionId ? t.designUsable ? '외형 적용 중' : '외형 사용 정지' : '기본 외형'}</span>{t.designVersionId && <button type="button" className="btn" disabled={busy} onClick={() => act(async () => { await client.unapply(t); await engine.refreshMarketAppearance(); }, '외형을 해제했어요.')}>적용 해제</button>}</article>) : <p>보유 대상이 없어요. 관리자가 지급한 대상에 외형을 적용할 수 있어요.</p>}
+        <h3>내가 산 사용권</h3>{licenses.length ? licenses.map((l) => <article key={l.id} className="market-detail"><b>{l.title}</b><span>{l.usable ? '영구 개인 사용권' : '사용 정지'} · {templateName(l.templateId)}</span><button type="button" className="btn" disabled={!l.usable} onClick={() => setPreview({ id: l.designVersionId, templateId: l.templateId, title: l.title, allowApply: true })}>3D 보기·적용</button></article>) : <p>구매한 사용권이 없어요.</p>}
+        <h3>보유 대상과 적용 상태</h3>{targets.length ? targets.map((t) => <article key={t.id} className="market-detail"><span>{templateName(t.templateId)} · 대상 {targets.indexOf(t) + 1}</span><span>{t.designVersionId ? t.designUsable ? '외형 적용 중' : '외형 사용 정지' : '기본 외형'}</span>{t.designVersionId && <button type="button" className="btn" disabled={blocked} onClick={() => act(async () => { await client.unapply(t); await refreshAppearance(); }, '외형을 해제했어요.')}>적용 해제</button>}</article>) : <p>보유 대상이 없어요. 관리자가 지급한 대상에 외형을 적용할 수 있어요.</p>}
       </>}
-      {preview && <div className="market-detail"><h3>3D 외형 확인</h3><Preview client={client} version={preview.id} /><button type="button" className="btn" onClick={() => setPreview(null)}>미리보기 닫기</button>
-        {matching.length > 0 ? <><label>적용 대상 <select value={chosenTarget?.id || ''} onChange={(e) => setTargetId(e.target.value)}>{matching.map((t) => <option key={t.id} value={t.id}>{t.templateId} · {t.id.slice(0, 8)}</option>)}</select></label><button type="button" className="btn green" disabled={busy || !chosenTarget || !applyVersion} onClick={() => act(async () => { await client.apply(chosenTarget, applyVersion); await engine.refreshMarketAppearance(); }, '외형을 적용했어요. 자동차는 V로, 의자는 내 집에서, 모자는 캐릭터에서 확인해 주세요.')}>이 외형 적용</button></> : <p>같은 템플릿의 보유 대상이 있어야 적용할 수 있어요.</p>}
-      </div>}
-      {tab === 'earn' && <><div className="earn-sum"><div><small>팔린 횟수</small><b>{coins(data.earnings.saleCount)}번</b></div><div><small>판매 총액</small><b>{coins(data.earnings.grossCoins)}</b></div><div><small>수수료</small><b>{coins(data.earnings.platformFees)}</b></div><div className="mine"><small>지급된 수익</small><b>{coins(data.earnings.earnedCoins)}</b></div></div><p>판매와 동시에 서버 지갑에 지급돼요. 수수료는 각 거래에 확정된 금액이에요.</p><ul className="earn-list">{data.sales.map((s) => <li key={s.id}><b>{s.title}</b><span>{coins(s.price)}벨 · 수수료 {coins(s.platformFee)}</span><strong>+{coins(s.creatorEarnings)}</strong></li>)}</ul><h3>구매 내역</h3><ul>{data.purchases.map((p) => <li key={p.id}>{p.title} · {coins(p.price)}벨</li>)}</ul></>}
-      {admin && <details className="market-detail"><summary>관리자 검수·신고·대상 지급</summary><label>검수·조치 사유 <input value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></label>
-        {reviewRows.map((v) => <article key={v.id}><b>{v.title} · {v.templateId}</b><button type="button" className="btn" onClick={() => setPreview(v)}>파일 확인</button>{['APPROVED', 'REJECTED'].map((status) => <button key={status} type="button" className="btn" disabled={busy || !reason.trim() || v.creatorPlayerId === player.id} onClick={() => act(() => client.moderate(v.id, status, reason.trim()), '검수 결과를 저장했어요.')}>{MODERATION_LABELS[status]}</button>)}</article>)}
-        {reports.filter((r) => r.status === 'OPEN').map((r) => <article key={r.id}><p>신고: {r.reason}</p><span>{r.designVersionId}</span><button type="button" className="btn" disabled={busy || !reason.trim()} onClick={() => act(() => client.moderate(r.designVersionId, 'SUSPENDED', reason.trim(), r.id), '신고한 버전을 정지했어요.')}>사용 정지</button></article>)}
-        <label>지급할 플레이어 ID <input value={ownerId} onChange={(e) => setOwnerId(e.target.value)} placeholder="플레이어 UUID" /></label><label>대상 템플릿 <select value={templateId} onChange={(e) => setTemplateId(e.target.value)}><option value="">선택해 주세요</option>{data.templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label><button type="button" className="btn" disabled={busy || !/^[a-f0-9-]{36}$/i.test(ownerId) || !templateId} onClick={() => act(() => client.provision(ownerId, templateId), '대상을 지급했어요.')}>대상 지급</button>
+      {confirmBuy && selected && <MarketDialog title="작품 구매 확인" busy={busy} onClose={() => setConfirmBuy(false)}><div className="market-confirm"><span className="market-badge">영구 개인 사용권</span><h3>{selected.title}</h3><dl><div><dt>구매 가격</dt><dd>{coins(selected.price)}벨</dd></div><div><dt>현재 잔액</dt><dd>{coins(player.coins)}벨</dd></div></dl><p>이 작품의 외형을 개인적으로 사용할 수 있어요. {targets.some((t) => t.templateId === selected.templateId) ? '같은 종류의 보유 대상에 적용할 수 있어요.' : '현재 적용할 대상이 없어요. 대상은 구매와 별도로 지급받아야 해요.'}</p><button type="button" className="btn green market-primary" disabled={blocked || player.coins < selected.price} onClick={purchase}>{busy ? '구매 처리 중…' : `${coins(selected.price)}벨 결제하기`}</button></div></MarketDialog>}
+      {preview && <MarketDialog title={(preview.title || '작품') + ' · 3D 외형'} busy={busy} onClose={() => setPreview(null)}><Preview key={preview.id} client={client} version={preview.id} /><div className="market-apply">
+        {!preview.allowApply ? <p>승인된 작품만 적용할 수 있어요.</p> : matching.length > 0 ? <><label>적용 대상 <select value={chosenTarget?.id || ''} onChange={(e) => setTargetId(e.target.value)}>{matching.map((t) => <option key={t.id} value={t.id}>{templateName(t.templateId)} · 대상 {matching.indexOf(t) + 1}</option>)}</select></label><button type="button" className="btn green" disabled={blocked || !chosenTarget || !applyVersion || chosenTarget.designVersionId === applyVersion} onClick={() => act(async () => { await client.apply(chosenTarget, applyVersion); await refreshAppearance(); }, '외형을 적용했어요. 자동차는 V로, 의자는 내 집에서, 모자는 캐릭터에서 확인해 주세요.')}>{chosenTarget?.designVersionId === applyVersion ? '✓ 이 외형을 적용 중이에요' : '이 외형 적용하기'}</button></> : <p>사용권은 보유하고 있어요. 같은 종류의 적용 대상을 지급받으면 사용할 수 있어요.</p>}
+        {notice && <p className="market-notice" role="status">{notice}</p>}{error && <p className="market-error" role="alert">{error}</p>}</div></MarketDialog>}
+      {tab === 'earn' && data.earnings && <><div className="earn-sum"><div><small>팔린 횟수</small><b>{coins(data.earnings.saleCount)}번</b></div><div><small>판매 총액</small><b>{coins(data.earnings.grossCoins)}</b></div><div><small>수수료</small><b>{coins(data.earnings.platformFees)}</b></div><div className="mine"><small>지급된 수익</small><b>{coins(data.earnings.earnedCoins)}</b></div></div><p>판매와 동시에 지갑에 지급돼요. 수수료는 각 거래에 확정된 금액이에요.</p><ul className="earn-list">{data.sales.map((s) => <li key={s.id}><b>{s.title}</b><span>{coins(s.price)}벨 · 수수료 {coins(s.platformFee)}</span><strong>+{coins(s.creatorEarnings)}</strong></li>)}</ul><h3>구매 내역</h3><ul>{data.purchases.map((p) => <li key={p.id}>{p.title} · {coins(p.price)}벨</li>)}</ul></>}
+      {admin && <details className="market-detail market-admin" open={adminOpen} onToggle={(e) => setAdminOpen(e.currentTarget.open)}><summary>관리자 도구 · 검수와 신고</summary><label>검수·조치 사유 <input value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></label>
+        {reviewRows.map((v) => <article key={v.id}><b>{v.title} · {v.templateId}</b><button type="button" className="btn" onClick={() => setPreview({ ...v, allowApply: false })}>파일 확인</button>{['APPROVED', 'REJECTED'].map((status) => <button key={status} type="button" className="btn" disabled={blocked || !reason.trim() || v.creatorPlayerId === player.id} onClick={() => act(() => client.moderate(v.id, status, reason.trim()), '검수 결과를 저장했어요.')}>{MODERATION_LABELS[status]}</button>)}</article>)}
+        {reports.filter((r) => r.status === 'OPEN').map((r) => <article key={r.id}><p>신고: {r.reason}</p><span>{r.designVersionId}</span><button type="button" className="btn" disabled={blocked || !reason.trim()} onClick={() => act(() => client.moderate(r.designVersionId, 'SUSPENDED', reason.trim(), r.id), '신고한 버전을 정지했어요.')}>사용 정지</button></article>)}
+        <label>지급할 플레이어 ID <input value={ownerId} onChange={(e) => setOwnerId(e.target.value)} placeholder="플레이어 UUID" /></label><label>대상 템플릿 <select value={adminTemplate} onChange={(e) => setAdminTemplate(e.target.value)}><option value="">선택해 주세요</option>{data.templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label><button type="button" className="btn" disabled={blocked || !/^[a-f0-9-]{36}$/i.test(ownerId) || !adminTemplate} onClick={() => act(() => client.provision(ownerId, adminTemplate), '대상을 지급했어요.')}>대상 지급</button>
       </details>}
     </>}
   </section>;

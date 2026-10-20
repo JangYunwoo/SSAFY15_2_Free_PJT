@@ -74,7 +74,7 @@ export const market = {
   online: () => !!me,
 
   // 서버에서 다시 받아 옴. 로그인·로그아웃 뒤(who = engine.me(), 손님이면 null)와 사고판 뒤에 부름
-  async refresh(who) {
+  async refresh(who, mayList = () => false) {
     if (who !== undefined) me = who?.key || null;
     if (!me) { works = []; earned = NO_EARNINGS; bump(); return; }
     const owner = me, before = new Map(works.filter((l) => l.mine).map((l) => [l.versionId, l.review]));
@@ -103,18 +103,19 @@ export const market = {
     // 검수 결과가 나온 내 작품 알림
     for (const l of works) if (l.mine && before.get(l.versionId) === 'pending' && l.review !== 'pending') reviewListeners.forEach((fn) => fn(l));
     // 검수를 통과했는데 아직 판매 글이 없으면 정해 둔 가격으로 판매 시작
-    const ready = works.filter((l) => l.mine && !l.listingId && l.review === 'approved' && l.active);
+    const ready = works.filter((l) => l.mine && !l.listingId && l.review === 'approved' && l.active && mayList(l.kind));
     let started = 0;
     for (const l of ready) {
-      if (owner !== me) return;
-      try { await marketApi.list(l.versionId, l.price, owner); if (owner !== me) return; prefs.set(priceKey(l.versionId), undefined); started++; }
+      if (owner !== me || !mayList(l.kind)) return;
+      try { await marketApi.list(l.versionId, l.price, owner, () => mayList(l.kind)); if (owner !== me) return; prefs.set(priceKey(l.versionId), undefined); started++; }
       catch (e) { if (owner !== me) return; if (e.code === 'ALREADY_LISTED') { prefs.set(priceKey(l.versionId), undefined); started++; } }
     }
-    if (started) return market.refresh(); // 실패만 했으면 다음 refresh 때 다시 (여기서 되풀이하지 않음)
-    watch();
+    if (started) return market.refresh(undefined, mayList);
+    watch(mayList);
   },
   // 올리기 (돈 안 듦): 디자인 초안 → GLB 버전(+그림) → 검수 제출. 통과하면 refresh 가 판매 글을 만듦
-  async register(who, { kind, name, price, art, base }) {
+  async register(who, { kind, name, price, art, base }, mayWrite = () => false) {
+    if (!mayWrite()) throw new Error('해당 상점 안에서 작품을 등록해 주세요.');
     const owner = who.key;
     const png = await flatten(art, kind === 'top' ? base : null);
     if (owner !== me) throw new Error('로그인 상태가 바뀌었어요.');
@@ -122,25 +123,25 @@ export const market = {
     const template = TEMPLATE[kind];
     const file = new Blob([cardGlb(new Uint8Array(await png.arrayBuffer()), bounds[template])], { type: 'model/gltf-binary' });
     if (owner !== me) throw new Error('로그인 상태가 바뀌었어요.');
-    const version = await marketApi.register({ title: name, templateId: template, file, preview: png }, owner);
+    const version = await marketApi.register({ title: name, templateId: template, file, preview: png }, owner, mayWrite);
     if (owner !== me) throw new Error('로그인 상태가 바뀌었어요.');
     prefs.set(priceKey(version.id), price);
     await market.refresh();
     return market.get(`v:${version.id}`) || { name };
   },
   // 서버가 벨을 옮기고(산 주민 → 만든 주민, 수수료 뺌) 사용권을 줌 → { paidCoins, creatorEarnings, platformFee, coinBalance }
-  async buy(who, id) {
+  async buy(who, id, mayWrite = () => false) {
     const l = market.get(id);
-    const r = await marketApi.buy(l.listingId, l.listingVersion, who.key);
+    const r = await marketApi.buy(l.listingId, l.listingVersion, who.key, mayWrite);
     await market.refresh();
     if (who.key !== me) throw new Error('로그인 상태가 바뀌었어요.');
     return r;
   },
   review: (l) => l?.review || 'approved',
   // 판매 그만두기 (이미 산 주민은 그대로 가짐) · 검수 중이면 통과해도 팔지 않게 정해 둔 가격을 지움
-  async stop(who, id) {
+  async stop(who, id, mayWrite = () => false) {
     const l = market.get(id);
-    if (l.listingId) await marketApi.cancel(l.listingId, l.listingVersion, who.key);
+    if (l.listingId) await marketApi.cancel(l.listingId, l.listingVersion, who.key, mayWrite);
     else prefs.set(priceKey(l.versionId), undefined);
     await market.refresh();
   },
@@ -158,9 +159,9 @@ export const market = {
 
 // 내 작품 중 검수 중인 게 있으면 잠깐 뒤 다시 확인
 let watching = null;
-function watch() {
+function watch(mayList) {
   if (watching || !works.some((l) => l.mine && l.review === 'pending' && l.active)) return;
-  watching = setTimeout(() => { watching = null; market.refresh(); }, WATCH_MS);
+  watching = setTimeout(() => { watching = null; market.refresh(undefined, mayList); }, WATCH_MS);
 }
 
 // 그림(투명 배경 PNG data URL) → 서버에 올릴 PNG. 윗옷은 바탕색을 깔아 한 장으로
