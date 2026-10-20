@@ -47,6 +47,7 @@ export function buildLandmarks(world, map) {
   VC = vcMat();
   world.markers = [];
   const L = Object.fromEntries(LANDMARKS.map((l) => [l.id, l]));
+  const tops = {};
   for (const l of LANDMARKS) {
     const fn = B[l.id];
     if (!fn) continue;
@@ -60,7 +61,7 @@ export function buildLandmarks(world, map) {
         const sg = makeSign(title); sg.position.set(dx, 0, dz); sg.rotation.y = ry; g.add(sg);
         world.addCollider({ type: 'c', x: l.x + dx, z: l.z + dz, r: 0.35 });
         world.signSpots.push({ x: l.x + dx, z: l.z + dz });
-        world.interactables.push({ x: l.x + dx + Math.sin(ry) * 0.6, z: l.z + dz + Math.cos(ry) * 0.6, r: 1.4, label: `${name} 안내판`, kind: 'dialog', name, lines });
+        world.interactables.push({ x: l.x + dx + Math.sin(ry) * 0.6, z: l.z + dz + Math.cos(ry) * 0.6, r: 1.4, label: `${name} 안내판`, kind: 'dialog', name, lines, at: l.id });
       },
       marker(x, y, z) { world.addMarker(l.x + x, y, l.z + z); },
       mini(game, label, x, z, rx, rz, r = 1.8) { world.interactables.push({ x: l.x + x, z: l.z + z, r, label, kind: 'minigame', game, ret: [l.x + rx, l.z + rz] }); },
@@ -70,9 +71,13 @@ export function buildLandmarks(world, map) {
     fn(ctx, L);
     if (!M.empty) g.add(M.build(VC));
     world.scene.add(g);
+    tops[l.id] = new THREE.Box3().setFromObject(g).max.y; // 장소 라벨을 건물 꼭대기 위에 띄우려고
   }
-  // 지도 표시용
-  world.landmarkPins = world.interactables.filter((i) => i.kind === 'dialog' && i.label.endsWith('안내판')).map((i) => ({ x: i.x, z: i.z, name: i.name.replace(/ \(.+\)$/, '') }));
+  // 지도 표시용 · a: 장소 라벨 자리 (랜드마크 가운데 꼭대기, 크기)
+  world.landmarkPins = world.interactables.filter((i) => i.kind === 'dialog' && i.label.endsWith('안내판')).map((i) => {
+    const m = L[i.at];
+    return { x: i.x, z: i.z, name: i.name.replace(/ \(.+\)$/, ''), a: m && { x: m.x, z: m.z, y: Number.isFinite(tops[m.id]) ? tops[m.id] : 2, hw: m.hw, hd: m.hd } };
+  });
   world.guLabels = GU.map((g) => ({ name: g.name, x: g.c[0], z: g.c[1] }));
 }
 
