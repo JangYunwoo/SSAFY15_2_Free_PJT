@@ -348,7 +348,7 @@ button, input { font-family: inherit; color: inherit; }
 .mapWrap { position: absolute; right: 16px; top: 14px; border-radius: 50%; background: var(--panel); padding: 6px; box-shadow: var(--shadow-md); pointer-events: auto; }
 .mapWrap canvas { display: block; border-radius: 50%; cursor: pointer; }
 .mapWrap.big { right: 50%; top: 50%; transform: translate(50%, -50%); border-radius: 28px; padding: 10px; z-index: 5; }
-.mapWrap.big canvas { border-radius: 20px; cursor: grab; }
+.mapWrap.big canvas { border-radius: 20px; cursor: crosshair; touch-action: none; }
 .map-search { position: relative; z-index: 1; margin-bottom: 8px; font-family: 'Gowun Dodum', sans-serif; }
 .map-search-bar { display: flex; align-items: center; gap: 8px; }
 .map-search-bar input { width: 0; min-width: 0; flex: 1; height: 42px; border: 1px solid var(--sub); border-radius: 14px; padding: 0 12px; background: var(--panel); color: var(--fg); font: inherit; font-size: 14px; }
@@ -364,6 +364,11 @@ button, input { font-family: inherit; color: inherit; }
 .map-search-selected { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 4px 0; font-size: 13px; overflow-wrap: anywhere; }
 .map-search-selected .btn { flex-shrink: 0; font-size: 13px; padding: 7px 10px; margin: 0; }
 .map-search-selected span { color: var(--sub); margin-left: 5px; font-size: 11px; }
+.map-pick > div:first-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.map-pick span { margin-left: 0; }
+.map-pick em { font-style: normal; color: #c23a44; font-size: 12px; }
+.map-pick-actions { display: flex; flex-shrink: 0; gap: 6px; }
+.map-pick-hint { margin: 6px 4px 0; font-size: 12px; color: var(--sub); }
 .navigation-hud { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); width: min(460px, calc(100vw - 32px)); box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--panel); color: var(--fg); border-radius: 20px; box-shadow: var(--shadow-md); pointer-events: auto; font-family: 'Gowun Dodum', sans-serif; }
 .navigation-arrow { flex-shrink: 0; color: #008c9a; font-size: 36px; line-height: 1; }
 .navigation-hud > div { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
@@ -371,7 +376,7 @@ button, input { font-family: inherit; color: inherit; }
 .navigation-hud div span { font-size: 12px; color: var(--sub); }
 .navigation-hud .btn { flex-shrink: 0; padding: 7px 10px; margin: 0; font-size: 12px; }
 @media (max-width: 1000px) { .navigation-hud { top: auto; bottom: 140px; } }
-@media (max-width: 480px) { .map-search-result small { display: none; } .map-search-bar input { font-size: 16px; } }
+@media (max-width: 480px) { .map-search-result small { display: none; } .map-search-bar input { font-size: 16px; } .map-pick { flex-direction: column; align-items: stretch; } .map-pick-actions .btn { flex: 1; } }
 #clock { position: absolute; left: 20px; bottom: 18px; background: var(--panel); border-radius: 26px; padding: 10px 22px 12px; box-shadow: var(--shadow-md); display: flex; flex-direction: column; }
 #clock small { font-size: 14px; font-weight: var(--weight); color: var(--sub); }
 #clock b { font-size: 38px; line-height: 1.08; font-weight: var(--weight); }

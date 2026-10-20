@@ -86,7 +86,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       </div>
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
         {mapBig && <MapSearch engine={engine} />}
-        <canvas ref={mapRef} title="M·클릭: 지도 크게/작게 · 휠: 확대/축소 · 큰 지도는 드래그로 이동" />
+        <canvas ref={mapRef} title={mapBig ? '클릭: 목적지 고르기 · 드래그: 이동 · 휠: 확대/축소 · M·Esc: 닫기' : 'M·클릭: 큰 지도 열기 · 휠: 확대/축소'} />
       </div>
       <div id="clock"><small>{hud.date}</small><b><em>{hud.time}</em> <span>{hud.ampm}</span></b></div>
       {navigation && !inside && <div className="navigation-hud" aria-label="도보 길 안내">

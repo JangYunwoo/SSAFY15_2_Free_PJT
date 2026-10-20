@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findWalkingRoute, clearSegment, routeProgress, reachedDestination } from '../src/game/navigation.js';
+import { findWalkingRoute, clearSegment, routeProgress, reachedDestination, nearestWalkable, routeTo, createNavigator } from '../src/game/navigation.js';
 
 const bounds = { width: 20, height: 20 };
 function verify(path, canWalk, target) {
@@ -53,4 +53,89 @@ test('arrival triggers near the accessible endpoint, but not across a wall', () 
   assert.equal(reachedDestination(path, path.at(-1), () => true), true);
   assert.equal(reachedDestination(path, { x: -0.5, z: 0 }, (x) => !(x > -0.4 && x < -0.1)), false);
   assert.equal(reachedDestination([], { x: 0, z: 0 }, () => true), false);
+});
+
+test('nearestWalkable keeps walkable clicks and snaps blocked ones to the closest walkable spot', () => {
+  const road = (x, z) => Math.abs(z) <= 1; // a road along x, buildings elsewhere
+  assert.deepEqual(nearestWalkable(road, 3, 0.5), { x: 3, z: 0.5, snapped: false });
+  const snapped = nearestWalkable(road, 3, 4);
+  assert.equal(snapped.snapped, true);
+  assert(road(snapped.x, snapped.z));
+  assert(Math.hypot(snapped.x - 3, snapped.z - 4) <= 3.01, 'closest ring wins');
+});
+
+test('nearestWalkable gives up safely inside a bounded radius', () => {
+  let calls = 0;
+  const sea = () => { calls++; return false; };
+  assert.equal(nearestWalkable(sea, 0, 0, { maxRadius: 4, step: 0.25 }), null);
+  assert(calls < 2000, `bounded search, made ${calls} checks`);
+  assert.equal(nearestWalkable((x) => x > 20, 0, 0, { maxRadius: 4 }), null, 'far land is out of range');
+});
+
+test('routeTo ends exactly on a walkable clicked destination', () => {
+  const walk = (x, z) => !(Math.abs(x) < 2 && Math.abs(z) < 3);
+  const target = { x: 7.13, z: 0.37 };
+  const path = routeTo(walk, { x: -7, z: 0 }, target, bounds);
+  verify(path, walk, target);
+  assert.deepEqual(path.at(-1), target);
+});
+
+function fakeGuide(canWalk) {
+  const log = [];
+  const guide = createNavigator({
+    canWalk,
+    route: (walk, from, to) => routeTo(walk, from, to, bounds),
+    draw: (path) => log.push(['draw', path.at(-1)]),
+    clear: () => log.push(['clear']),
+  });
+  return { guide, log };
+}
+
+test('navigator starts place and clicked destinations through the same flow', () => {
+  const sign = (x, z) => Math.hypot(x - 4, z) > 0.8; // search place sits on a blocked sign
+  const { guide, log } = fakeGuide(sign);
+  const placed = guide.start({ x: -4, z: 0 }, { x: 4, z: 0, name: '안내판', id: 'p:1' });
+  assert.equal(placed.ok, true);
+  assert.deepEqual(guide.current.place, { x: 4, z: 0, name: '안내판', id: 'p:1' }, 'pin stays on the place');
+  assert(sign(guide.current.target.x, guide.current.target.z), 'route ends on a walkable snapped point');
+  assert.deepEqual(guide.current.path.at(-1), guide.current.target);
+  assert.deepEqual(log.map((l) => l[0]), ['draw']);
+});
+
+test('replacing a destination clears the previous route; failures keep the old one', () => {
+  const walk = (x) => x < 6 || x > 8; // wall-less but x in (6, 8) is a river
+  const { guide, log } = fakeGuide((x, z) => walk(x, z) && Math.abs(z) < 9);
+  assert.equal(guide.start({ x: -5, z: 0 }, { x: 0, z: 5, name: '선택한 위치' }).ok, true);
+  const first = guide.current;
+  assert.equal(guide.start({ x: -5, z: 0 }, { x: 2, z: -5, name: '선택한 위치' }).ok, true);
+  assert.notEqual(guide.current, first);
+  assert.deepEqual(log.map((l) => l[0]), ['draw', 'clear', 'draw']);
+  const second = guide.current;
+  assert.deepEqual(guide.start({ x: -5, z: 0 }, { x: 9, z: 0 }), { ok: false, reason: 'noRoute' });
+  assert.deepEqual(guide.start({ x: -5, z: 0 }, { x: 50, z: 50 }), { ok: false, reason: 'unwalkable' });
+  assert.deepEqual(guide.start({ x: -5, z: 0 }, { x: NaN, z: 0 }), { ok: false, reason: 'invalid' });
+  assert.equal(guide.current, second, 'failed starts leave the active guide alone');
+  assert.equal(log.length, 3);
+});
+
+test('reroute redraws from the new position and stop clears once', () => {
+  const { guide, log } = fakeGuide(() => true);
+  guide.start({ x: -5, z: 0 }, { x: 5, z: 0, name: '선택한 위치' });
+  const path = guide.reroute({ x: 0, z: 6 });
+  assert.deepEqual(path[0], { x: 0, z: 6 });
+  assert.deepEqual(path.at(-1), { x: 5, z: 0 });
+  guide.stop(); guide.stop();
+  assert.equal(guide.current, null);
+  assert.equal(guide.reroute({ x: 0, z: 0 }), null);
+  assert.deepEqual(log.map((l) => l[0]), ['draw', 'clear', 'draw', 'clear']);
+});
+
+test('a snapped spot behind a wall falls back to approaching the original place', () => {
+  const walk = (x, z) => Math.hypot(x, z) > 0.5; // place sits on a small blocked post
+  const pocket = { x: 1.5, z: 3.6, snapped: true }; // pretend the closest walkable spot is sealed off
+  const guide = createNavigator({ canWalk: walk, snap: () => pocket,
+    route: (w, from, to) => (to === pocket ? null : routeTo(w, from, to, bounds)), draw() {}, clear() {} });
+  assert.equal(guide.start({ x: -5, z: 0 }, { x: 0, z: 0, name: '기둥' }).ok, true);
+  assert.deepEqual(guide.current.target, guide.current.path.at(-1));
+  assert(Math.hypot(guide.current.target.x, guide.current.target.z) <= 1.3);
 });

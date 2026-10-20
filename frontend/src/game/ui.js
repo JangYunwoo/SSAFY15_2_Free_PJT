@@ -18,6 +18,7 @@ const initial = {
   travel: null,             // { kind: 'subway'|'cab', title, sub }
   mapBig: false,
   navigation: null,         // { name, steps, angle } 도보 길 안내
+  mapPick: null,            // 큰 지도에서 고른 목적지 후보 { x, z, name, snapped } | { error }
   touring: false,           // 팔각정 망원경 보는 중 (HUD 숨김)
   mini: null,               // 미니게임 위쪽 표시줄 { title, hint, hearts, maxHearts, timer, score, combo, showTimer }
   miniTime: '',

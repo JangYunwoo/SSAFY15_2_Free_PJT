@@ -27,7 +27,8 @@ import { IslandNet } from './net.js';
 import { Others } from './others.js';
 import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
-import { findWalkingRoute, routeProgress, reachedDestination } from './navigation.js';
+import { createNavigator, nearestWalkable, routeProgress, reachedDestination } from './navigation.js';
+import { createTapTracker, mapTapAction, mapToWorld } from './mapPick.js';
 import { onSessionExpired, invalidateSession, sessionVersion } from '../api/v1.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
@@ -103,7 +104,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let gameMinutes = 7 * 60;
   let dialog = null, subway = null, cab = null, tour = null;
   let nearest = null, goal = null, stepT = 0, hint = true;
-  let navigation = null, navigationDots = null, navigationTick = 0;
+  let navigationDots = null, navigationTick = 0;
   let makeLook = { ...S.look };
   let interior = null, shopDoor = null; // 가게 안 장면 · 들어온 문
   const marketAppearance = new MarketAppearance(() => ({ car, avatar, interior, owner: save.member && save.authenticated ? save.playerId : null }));
@@ -208,7 +209,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   function setMode(m) {
-    if (m !== 'world') stopNavigation();
+    if (m !== 'world') { stopNavigation(); cancelMapPick(); }
     const prev = mode;
     mode = m;
     closeDialog();
@@ -246,7 +247,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function onKeyDown(e) {
     if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName)) return;
     if (mode === 'world' && ui.get().mapBig) {
-      if (['KeyM', 'Escape'].includes(e.code) && !e.repeat) { e.preventDefault(); toggleMap(); }
+      if (e.code === 'Escape' && !e.repeat && ui.get().mapPick) { e.preventDefault(); cancelMapPick(); }
+      else if (['KeyM', 'Escape'].includes(e.code) && !e.repeat) { e.preventDefault(); toggleMap(); }
       return;
     }
     keys.add(e.code);
@@ -1001,7 +1003,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     navigationDots.geometry.dispose(); navigationDots.material.dispose(); navigationDots = null;
   }
   function stopNavigation() {
-    navigation = null; clearNavigationDots(); ui.set({ navigation: null });
+    walkGuide.stop(); ui.set({ navigation: null });
   }
   function drawNavigationDots(path) {
     clearNavigationDots();
@@ -1021,20 +1023,32 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     });
     navigationDots.frustumCulled = false; world.scene.add(navigationDots);
   }
-  function startNavigation(id) {
-    const place = searchablePlaces.find((p) => p.id === id);
-    if (!place || mode !== 'world') return;
-    if (taxi.riding || trainRide) { toast('내린 다음 길 안내를 시작해 주세요'); return; }
-    const path = findWalkingRoute(navigationCanWalk, player.position, place);
-    if (!path) { toast('걸어서 갈 수 있는 경로를 찾지 못했어요. 다른 장소를 선택해 주세요'); return; }
-    navigation = { place, path, rerouteT: 0 }; navigationTick = 0;
-    drawNavigationDots(path);
+  const NAVIGATION_FAIL = {
+    invalid: '목적지를 알 수 없어요. 지도를 다시 눌러 주세요',
+    unwalkable: '그 근처에는 걸어갈 수 있는 길이 없어요. 도로나 공원 쪽을 골라 주세요',
+    noRoute: '걸어서 갈 수 있는 경로를 찾지 못했어요. 다른 곳을 선택해 주세요',
+  };
+  // 검색 장소와 지도에서 고른 자리가 함께 쓰는 길 안내 시작 · 실패하면 이전 안내는 그대로 둠
+  function startNavigationTo({ x, z, name, id }) {
+    if (mode !== 'world' || !player) return { ok: false, reason: 'mode' };
+    if (taxi.riding || trainRide) { toast('내린 다음 길 안내를 시작해 주세요'); return { ok: false, reason: 'riding' }; }
+    const result = walkGuide.start(player.position, { x, z, name: name || '선택한 위치', id });
+    if (!result.ok) { toast(NAVIGATION_FAIL[result.reason]); return result; }
+    navigationTick = 0;
+    cancelMapPick();
     if (ui.get().mapBig) toggleMap();
     keys.clear(); goal = null;
     canvas.focus({ preventScroll: true });
     updateNavigation(0.2);
+    return result;
+  }
+  function startNavigation(id) {
+    const place = searchablePlaces.find((p) => p.id === id);
+    if (!place) return { ok: false, reason: 'invalid' };
+    return startNavigationTo({ x: place.x, z: place.z, name: place.name, id: place.id });
   }
   function updateNavigation(dt) {
+    const navigation = walkGuide.current;
     if (!navigation) return;
     if (taxi.riding || trainRide) { stopNavigation(); toast('탑승하여 도보 안내를 종료했어요'); return; }
     navigationTick += dt; navigation.rerouteT += dt;
@@ -1048,16 +1062,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     let progress = routeProgress(navigation.path, pos);
     if (progress.offRoute > 3 && navigation.rerouteT >= 1) {
       navigation.rerouteT = 0;
-      const path = findWalkingRoute(navigationCanWalk, pos, navigation.place);
+      const path = walkGuide.reroute(pos);
       if (!path) { stopNavigation(); toast('현재 위치에서 이어지는 길을 찾지 못해 안내를 종료했어요'); return; }
-      navigation.path = path; drawNavigationDots(path); progress = routeProgress(path, pos);
+      progress = routeProgress(path, pos);
     }
     const dx = progress.next.x - pos.x, dz = progress.next.z - pos.z;
     ui.set({ navigation: { name: navigation.place.name, steps: Math.ceil(progress.remaining),
       angle: Math.round((Math.atan2(dx, -dz) + cam.yaw) * 180 / Math.PI) } });
   }
+  const walkGuide = createNavigator({ canWalk: navigationCanWalk, draw: drawNavigationDots, clear: clearNavigationDots });
   const mctx = mm.getContext('2d');
-  const mmv = { small: 2.2, big: 1, cx: 0, cz: 0, drag: null, target: null };
+  const mmv = { small: 2.2, big: 1, cx: 0, cz: 0, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
   const searchablePlaces = mapPlaces(world);
   let mapFocus = null; // 지도에서 보기 (퀘스트 수첩): { x, z, label } · 큰 지도를 닫으면 사라짐
   function sizeMinimap() {
@@ -1070,7 +1085,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function toggleMap() {
     const big = !ui.get().mapBig;
-    keys.clear(); goal = null; mmv.target = null; mmv.drag = null;
+    keys.clear(); goal = null; mmv.target = null; mmTap.cancel(); cancelMapPick();
     ui.set({ mapBig: big });
     if (big) { mmv.cx = player?.position.x || 0; mmv.cz = player?.position.z || 0; } else mapFocus = null;
     sizeMinimap();
@@ -1096,17 +1111,44 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (v.big) { mmv.big = next; const k2 = (mm.width / world.minimap.width) * next; mmv.cx = wx - (sx - mm.width / 2) / k2; mmv.cz = wz - (sy - mm.height / 2) / k2; }
     else mmv.small = next;
   };
-  const mmDown = (e) => { mmv.drag = { x: e.clientX, y: e.clientY, moved: 0 }; mm.setPointerCapture(e.pointerId); };
+  const mmTap = createTapTracker();
+  function cancelMapPick() {
+    if (!mmv.pick && !ui.get().mapPick) return;
+    mmv.pick = null; ui.set({ mapPick: null });
+  }
+  // 큰 지도에서 누른 자리 → 걸을 수 있는 가까운 곳으로 맞춘 목적지 후보 (확인 전에는 안내하지 않음)
+  function pickMapPoint(clientX, clientY) {
+    const at = mapToWorld(mmView(), mm, mm.getBoundingClientRect(), clientX, clientY);
+    const spot = nearestWalkable(navigationCanWalk, at.x, at.z);
+    mmv.target = null; mapFocus = null;
+    mmv.pick = { clicked: at, spot };
+    ui.set({ mapPick: spot ? { x: spot.x, z: spot.z, name: '선택한 위치', snapped: spot.snapped }
+      : { error: '그 근처에는 걸어갈 수 있는 길이 없어요. 도로나 공원 쪽을 눌러 주세요' } });
+  }
+  function confirmMapPick() {
+    const spot = mmv.pick?.spot;
+    if (!spot) return false;
+    const result = startNavigationTo({ x: spot.x, z: spot.z, name: '선택한 위치' });
+    // 길이 이어지지 않으면 후보를 남겨 둔 채 이유를 보여 줌
+    if (!result.ok && mmv.pick?.spot === spot) ui.set({ mapPick: { ...ui.get().mapPick, error: NAVIGATION_FAIL[result.reason] || '지금은 길 안내를 시작할 수 없어요' } });
+    return result.ok;
+  }
+  const mmDown = (e) => { if (mmTap.down(e)) { try { mm.setPointerCapture(e.pointerId); } catch { /* 무시 */ } } };
   const mmMove = (e) => {
-    const d = mmv.drag; if (!d) return;
-    const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY; d.moved += Math.abs(dx) + Math.abs(dy);
-    if (ui.get().mapBig) { const v = mmView(), r = mm.getBoundingClientRect(); mmv.cx -= dx * (mm.width / r.width) / v.k; mmv.cz -= dy * (mm.height / r.height) / v.k; }
+    const d = mmTap.move(e); if (!d) return;
+    if (ui.get().mapBig) { const v = mmView(), r = mm.getBoundingClientRect(); mmv.cx -= d.dx * (mm.width / r.width) / v.k; mmv.cz -= d.dy * (mm.height / r.height) / v.k; }
   };
-  const mmUp = () => { const d = mmv.drag; mmv.drag = null; if (d && d.moved < 5) toggleMap(); };
+  const mmUp = (e) => {
+    const release = mmTap.up(e), action = mapTapAction(ui.get().mapBig, release);
+    if (action === 'open') toggleMap();
+    else if (action === 'pick' && mode === 'world') pickMapPoint(release.x, release.y);
+  };
+  const mmCancel = () => mmTap.cancel();
   mm.addEventListener('wheel', mmWheel, { passive: false });
   mm.addEventListener('pointerdown', mmDown);
   mm.addEventListener('pointermove', mmMove);
   mm.addEventListener('pointerup', mmUp);
+  mm.addEventListener('pointercancel', mmCancel);
   function drawMinimap() {
     const W = mm.width, H = mm.height, img = world.minimap, dpr = W / parseFloat(mm.style.width || W);
     const { k, cx, cz, zoom, big } = mmView();
@@ -1116,6 +1158,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     mctx.imageSmoothingEnabled = true;
     mctx.fillStyle = css.getPropertyValue('--mm-sea') || '#36b2e0'; mctx.fillRect(0, 0, W, H);
     mctx.drawImage(img, sx(-img.width / 2), sy(-img.height / 2), img.width * k, img.height * k);
+    const navigation = walkGuide.current;
     if (navigation) {
       mctx.strokeStyle = '#007f96'; mctx.lineWidth = (big ? 4 : 3) * dpr; mctx.lineJoin = 'round';
       mctx.beginPath();
@@ -1193,6 +1236,24 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.beginPath(); mctx.moveTo(x, y + bob); mctx.arc(x, y - r * 1.8 + bob, r, Math.PI * 0.75, Math.PI * 2.25); mctx.closePath(); mctx.fill(); mctx.stroke();
       mctx.fillStyle = '#fff'; mctx.beginPath(); mctx.arc(x, y - r * 1.8 + bob, r * 0.38, 0, 7); mctx.fill();
       label(mapFocus.label, x, y - r * 3.3 + bob, '#C2416B');
+    }
+    // 지도를 눌러 고른 목적지 후보: 파란 핀 (걷지 못하는 곳을 눌렀으면 누른 자리에서 맞춘 자리까지 점선)
+    if (big && mmv.pick) {
+      const { clicked, spot } = mmv.pick, r = 7 * dpr;
+      if (!spot || spot.snapped) {
+        mctx.strokeStyle = spot ? '#1f6fd1' : '#e14e57'; mctx.lineWidth = 2 * dpr; mctx.setLineDash([4 * dpr, 3 * dpr]);
+        mctx.beginPath(); mctx.arc(sx(clicked.x), sy(clicked.z), 5 * dpr, 0, 7);
+        if (spot) { mctx.moveTo(sx(clicked.x), sy(clicked.z)); mctx.lineTo(sx(spot.x), sy(spot.z)); }
+        mctx.stroke(); mctx.setLineDash([]);
+      }
+      if (spot) {
+        const x = sx(spot.x), y = sy(spot.z);
+        mctx.fillStyle = 'rgba(31,111,209,0.25)'; mctx.beginPath(); mctx.ellipse(x, y, r * 1.6, r * 0.7, 0, 0, 7); mctx.fill();
+        mctx.fillStyle = '#1f6fd1'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 2 * dpr;
+        mctx.beginPath(); mctx.moveTo(x, y); mctx.arc(x, y - r * 1.8, r, Math.PI * 0.75, Math.PI * 2.25); mctx.closePath(); mctx.fill(); mctx.stroke();
+        mctx.fillStyle = '#fff'; mctx.beginPath(); mctx.arc(x, y - r * 1.8, r * 0.38, 0, 7); mctx.fill();
+        label('선택한 위치', x, y - r * 3.3, '#1a4f94');
+      }
     }
     mctx.save(); mctx.translate(sx(player.position.x), sy(player.position.z)); mctx.rotate(-yaw + Math.PI);
     mctx.scale(dpr, dpr);
@@ -1322,7 +1383,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // ---------- React가 부르는 함수들 ----------
   const api = {
     startNavigation,
+    startNavigationTo,
     stopNavigation,
+    confirmMapPick,
+    cancelMapPick,
     toggleMap,
     searchMap: (query) => searchMapPlaces(searchablePlaces, query),
     stopMapMovement() { keys.clear(); goal = null; },
@@ -1330,7 +1394,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     focusMapPlace(id) {
       const place = searchablePlaces.find((p) => p.id === id);
       if (!place || !ui.get().mapBig) return;
-      keys.clear(); goal = null;
+      keys.clear(); goal = null; cancelMapPick();
       mmv.target = place; mmv.cx = place.x; mmv.cz = place.z; mmv.big = Math.max(mmv.big, 3);
     },
     look: () => ({ ...makeLook }),
@@ -1656,7 +1720,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     dispose() {
       marketAppearance.clear();
       quest.dispose(); story.dispose(); offExpired();
-      stopNavigation();
+      stopNavigation(); cancelMapPick(); mmTap.cancel();
       cancelAnimationFrame(raf);
       net.close(); others.clear(); placeLabels.dispose(); offReviewed();
       removeEventListener('keydown', onKeyDown); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur);
@@ -1664,7 +1728,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       removeEventListener('resize', resize);
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('contextmenu', onCtx);
-      mm.removeEventListener('wheel', mmWheel); mm.removeEventListener('pointerdown', mmDown); mm.removeEventListener('pointermove', mmMove); mm.removeEventListener('pointerup', mmUp);
+      mm.removeEventListener('wheel', mmWheel); mm.removeEventListener('pointerdown', mmDown); mm.removeEventListener('pointermove', mmMove); mm.removeEventListener('pointerup', mmUp); mm.removeEventListener('pointercancel', mmCancel);
       renderer.dispose();
     },
   };
@@ -1681,6 +1745,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast(`'${l.name}'이(가) 검수에서 반려됐어요${l.reviewNote ? `: ${l.reviewNote}` : ''}`); }
   });
   // 디버그·테스트용
-  window.__game = { api, world, cam, U, save, net, others, mk, tcam, stage, car, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  window.__game = { api, world, cam, U, save, net, others, mk, tcam, stage, car, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get navigation() { return walkGuide.current; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }

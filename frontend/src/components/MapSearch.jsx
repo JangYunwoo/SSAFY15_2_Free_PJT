@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useUi } from '../game/ui.js';
 
 export default function MapSearch({ engine }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(null);
   const [active, setActive] = useState(-1);
+  const mapPick = useUi((s) => s.mapPick);
+  // 지도를 눌러 고른 자리가 생기면 검색으로 고른 장소는 내려놓음 (두 후보가 겹치지 않게)
+  useEffect(() => { if (mapPick) { setSelected(null); setActive(-1); } }, [mapPick]);
   const results = engine?.searchMap(query) || [];
-  const searching = !!query.trim() && !selected;
+  const searching = !!query.trim() && !selected && !mapPick;
   const choose = (place) => {
     engine.focusMapPlace(place.id);
     setSelected(place); setActive(-1);
@@ -13,7 +17,7 @@ export default function MapSearch({ engine }) {
   const keyDown = (event) => {
     event.stopPropagation();
     if (event.nativeEvent.isComposing) return;
-    if (event.key === 'Escape') { event.preventDefault(); engine.toggleMap(); }
+    if (event.key === 'Escape') { event.preventDefault(); if (mapPick) engine.cancelMapPick(); else engine.toggleMap(); }
     else if (searching && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
       event.preventDefault();
       setActive((index) => {
@@ -32,7 +36,7 @@ export default function MapSearch({ engine }) {
           autoComplete="off" spellCheck={false} value={query}
           aria-controls={searching ? 'map-search-results' : undefined}
           onFocus={() => engine.stopMapMovement()}
-          onChange={(event) => { setQuery(event.target.value); setSelected(null); setActive(-1); engine.clearMapTarget(); }} />
+          onChange={(event) => { setQuery(event.target.value); setSelected(null); setActive(-1); engine.clearMapTarget(); engine.cancelMapPick(); }} />
         <button type="button" className="btn" onClick={() => engine.toggleMap()}>닫기</button>
       </div>
       {searching && <div className="map-search-results" id="map-search-results" aria-label="지도 검색 결과">
@@ -42,10 +46,21 @@ export default function MapSearch({ engine }) {
           <span>{place.cat}</span><b>{place.name}</b><small>위치 보기</small>
         </button>)}
       </div>}
-      {selected && <div className="map-search-selected">
+      {selected && !mapPick && <div className="map-search-selected">
         <div role="status">📍 {selected.name} <span>{selected.cat}</span></div>
         <button type="button" className="btn green" onClick={() => engine.startNavigation(selected.id)}>여기로 길 안내</button>
       </div>}
+      {mapPick && <div className={`map-search-selected map-pick${mapPick.error ? ' error' : ''}`}>
+        <div role="status" aria-live="polite">
+          {Number.isFinite(mapPick.x) && <>📍 {mapPick.name} {mapPick.snapped && <span>걸을 수 있는 가까운 길로 맞췄어요</span>}</>}
+          {mapPick.error && <em>{mapPick.error}</em>}
+        </div>
+        <div className="map-pick-actions">
+          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick()}>이곳으로 길 안내</button>}
+          <button type="button" className="btn" onClick={() => engine.cancelMapPick()}>취소</button>
+        </div>
+      </div>}
+      {!mapPick && !selected && !searching && <p className="map-pick-hint">지도를 눌러 가고 싶은 곳을 고를 수 있어요</p>}
     </div>
   );
 }
