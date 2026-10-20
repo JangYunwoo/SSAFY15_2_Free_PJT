@@ -344,10 +344,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (nearest.kind === 'car') {
       car.enter(); airborne = false; vy = 0; sfx.open();
+      canvas.focus({ preventScroll: true });
       toast('W 가속 · S 브레이크 · A/D 핸들 · Shift 부스터 · E 내리기');
       return;
     }
     if (nearest.kind === 'leaveCar') {
+      canvas.focus({ preventScroll: true });
       const s = car.exitSpot();
       if (!s) { toast('여기서는 내릴 자리가 없어요. 조금 넓은 곳에서 내려 주세요'); return; }
       car.leave(); player.position.set(s[0], world.groundY(s[0], s[1]), s[1]); sfx.open();
