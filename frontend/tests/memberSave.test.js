@@ -81,6 +81,19 @@ test('a failed first session check is retried and adopts the member', async () =
   assert.equal(save.authenticated, true); assert.equal(save.data.coins, 120);
 });
 
+test('a drawn shirt is worn as a tee print and taken off when another top is put on', async () => {
+  server.clear(); patches = [];
+  const save = new Save();
+  await signIn(save, 'C', '회원C');
+  const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+  save.wearPrint(id, '#ff6b8b');
+  assert.equal(save.data.look.top, 'tee'); assert.equal(save.data.look.shirt, '#ff6b8b'); assert.equal(save.data.look.print, id);
+  await save.flush();
+  assert.equal(server.get('C').look.print, id);
+  assert.equal((await save.changeLook({ top: 'tee' }, 'wear')).ok, true);
+  assert.equal(save.data.look.print, undefined);
+});
+
 test('member taxi fare is paid on the server and a lost reply is retried with the same key', async () => {
   server.clear();
   const calls = [];

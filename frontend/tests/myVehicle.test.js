@@ -60,3 +60,11 @@ test('softening runs once even if a body is toonified twice', () => {
   softenVertexColors(mesh.geometry);
   assert.equal(rgbOf(mesh.geometry.attributes.color, 0).getHexString(), once);
 });
+
+test('a drawn car is cut to the painted area of the picture', async () => {
+  const { paintedBox } = await import('../src/game/myVehicle.js');
+  const width = 8, height = 6, data = new Uint8ClampedArray(width * height * 4);
+  for (const [x, y] of [[2, 1], [5, 4], [3, 3]]) data[(y * width + x) * 4 + 3] = 255;
+  assert.deepEqual(paintedBox({ data, width, height }), [2, 1, 6, 5]);
+  assert.equal(paintedBox({ data: new Uint8ClampedArray(width * height * 4), width, height }), null);
+});

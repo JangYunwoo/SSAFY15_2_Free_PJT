@@ -3,8 +3,9 @@ import { useUi } from '../game/ui.js';
 import DrawCanvas from './DrawCanvas.jsx';
 import { SMALL_TEXT } from './drawGuide.js';
 import VehiclePreview from './VehiclePreview.jsx';
-import { createJob, saveJob, uploadImage, watchJob } from '../api/generationApi.js';
+import { createJob, saveJob, uploadImage, watchJob, JOB_LABEL } from '../api/generationApi.js';
 import { chooseVehicle, myVehicles } from '../api/vehicleApi.js';
+import { market } from '../game/market.js';
 
 // ============================================================
 //  🚗 내 차 만들기 (MVP 3)
@@ -17,11 +18,6 @@ const STEP_LABEL = {
   presign: '올릴 자리를 받는 중…',
   upload: '그림을 올리는 중…',
   finalize: '그림을 확인하는 중…',
-};
-const JOB_LABEL = {
-  QUEUED: '차례를 기다리는 중', PREPROCESSING: '그림을 다듬는 중', GENERATING: '3D 로 만드는 중',
-  STYLING: '색을 입히는 중', OPTIMIZING: '가볍게 다듬는 중', VALIDATING: '검사하는 중',
-  SUCCEEDED: '다 만들었어요!', FAILED: '만들지 못했어요', TIMEOUT: '시간이 너무 오래 걸렸어요', CANCELLED: '그만뒀어요',
 };
 // 옆모습 한 장으로는 폭을 알 수 없어 AI 가 차를 얇게 만들 때가 있다. 그림 탓이 아니므로
 // 백엔드 검사의 너비 실패("너비가 너무 작습니다")에만 이 안내를 붙인다.
@@ -184,7 +180,7 @@ export default function GaragePanel({ engine }) {
               {mine?.map((v) => (
                 <button key={v.assetId} type="button" className="garage-card" onClick={() => pick(v.assetId)}>
                   {v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" /> : <span className="garage-noimg">🚗</span>}
-                  <b>{v.vehicleTemplate?.code || '내 차'}</b>
+                  <b>{market.carName(v.assetId) || v.vehicleTemplate?.code || '내 차'}</b>
                   <small>{new Date(v.createdAt).toLocaleDateString()}</small>
                   <em>이 차로 타기</em>
                 </button>

@@ -17,6 +17,7 @@ import CATALOG, { ITEMS } from '../data/catalog.js';
 //   top · bottom · hat · acc   — 옷 (shared/items.json 의 id, 기본: tee · pants · none)
 //   eyes · mouth · brows · cheek — 얼굴 (성형외과, 기본: 콩알 눈)
 //   hairStyle                  — 머리 모양 (미용실, 사람만)
+//   print                      — 직접 그린 윗옷 앞판 (거래소 디자인 버전 id). 반팔 티 앞쪽에 그림을 입힘
 // ============================================================
 export const MODEL_HEIGHT = 22;
 export const PART_KEYS = ['head', 'body', 'armL', 'armR', 'legL', 'legR'];
@@ -94,6 +95,23 @@ const halfSph = () => (GC.half ||= new THREE.SphereGeometry(1, 18, 10, 0, Math.P
 const torus = (arc = Math.PI * 2, tube = 0.22) => (GC[`t${arc.toFixed(2)}_${tube}`] ||= new THREE.TorusGeometry(1, tube, 8, 20, arc));
 const box = () => (GC.box ||= new THREE.BoxGeometry(1, 1, 1));
 const blushM = () => (GC.blush ||= basic({ color: '#ff8fa3', transparent: true, opacity: 0.55 }));
+// 직접 그린 윗옷 앞판: 몸통 원통의 앞쪽 반을 그대로 덮는 껍질 + 그림 (그림을 받기 전엔 안 보임)
+//  다른 주민 생김새로도 오는 값이라 id 모양만 받고, 주소는 여기서 만듦 (볼 권한이 없으면 그냥 안 보임)
+const PRINT_ID = /^[0-9a-f-]{36}$/i;
+const printCache = new Map();
+function printMat(id) {
+  if (!printCache.has(id)) {
+    printCache.set(id, new Promise((resolve) => {
+      new THREE.TextureLoader().load(`${import.meta.env?.VITE_API_BASE || ''}/api/v1/design-versions/${id}/preview`, (t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        resolve(charMat({ map: t, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+      }, undefined, () => { printCache.delete(id); resolve(null); });
+    }));
+  }
+  return printCache.get(id);
+}
+const printGeo = () => (GC.print ||= new THREE.CylinderGeometry(0.78 * 1.012, 1.012, 1, 24, 1, true, -Math.PI / 2, Math.PI));
+
 const stripeCache = new Map();
 function stripeMat(a, b) {
   const key = a + b;
@@ -338,6 +356,11 @@ export class Avatar {
     if (look.number) add(torsoG, cyl(1, 1, 10), look.number, 0, 4.2, -3.55, 1.4, 0.2, 1.4).rotation.x = Math.PI / 2;
     const skirtCol = top.style === 'dress' ? topCol : bottom.style === 'skirt' ? bottom.colors[0] : null;
     this.buildTop(torsoG, top, topCol, top2, skirtCol);
+    if (top.style === 'tee' && PRINT_ID.test(look.print || '')) {
+      const m = add(torsoG, printGeo(), bodyMat, 0, 3.6, 0, 4.4, 7.6, 3.9);
+      m.visible = false;
+      printMat(look.print).then((mat) => { if (mat) { m.material = mat; m.visible = true; } });
+    }
     if (human) {
       const sh = P.arm[1] - P.body; // 어깨 높이 (몸 관절 기준)
       add(body, cyl(1, 1, 16), fur, 0, P.neck, 0, 0.8, 1.8, 0.76); // 목

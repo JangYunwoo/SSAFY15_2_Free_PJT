@@ -6,6 +6,13 @@
 // ============================================================
 import { call, newKey } from './v1.js';
 
+// 작업 상태 → 화면 글자 (차 만들기 창 · 작업실이 같이 씀)
+export const JOB_LABEL = {
+  QUEUED: '차례를 기다리는 중', PREPROCESSING: '그림을 다듬는 중', GENERATING: '3D 로 만드는 중',
+  STYLING: '색을 입히는 중', OPTIMIZING: '가볍게 다듬는 중', VALIDATING: '검사하는 중',
+  SUCCEEDED: '다 만들었어요!', FAILED: '만들지 못했어요', TIMEOUT: '시간이 너무 오래 걸렸어요', CANCELLED: '그만뒀어요',
+};
+
 // 작업이 끝났다고 볼 수 있는 상태들
 const DONE = new Set(['SUCCEEDED', 'FAILED', 'TIMEOUT', 'CANCELLED']);
 export const isDone = (status) => DONE.has(status);

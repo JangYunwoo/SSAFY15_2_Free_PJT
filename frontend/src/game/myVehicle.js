@@ -128,6 +128,57 @@ export async function equipMyVehicle(car) {
   }
 }
 
+// ---------- 그려서 내가 가진 차 (거래소 작품) ----------
+//  작업실 3D 변환이 붙기 전까지의 자리 모델: 옆에서 본 그림을 테두리대로 오린 판을 차 폭만큼 겹겹이 세움
+//  그림에서 칠한 곳만 잘라 쓰고(빈 곳은 버림) 비율 그대로 기본 차 길이·높이 안에 맞춤 · 그림 왼쪽이 차 앞(+z, AI 생성과 같음)
+const LAYERS = 40;
+
+// 칠한 곳(알파 > 0)을 감싸는 상자 [x0, y0, x1, y1] (픽셀) · 아무것도 없으면 null
+export function paintedBox({ data, width, height }) {
+  let x0 = width, y0 = height, x1 = -1, y1 = -1;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (data[(y * width + x) * 4 + 3] < 8) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  return x1 < 0 ? null : [x0, y0, x1 + 1, y1 + 1];
+}
+
+export async function drawnCarBody(url, look = DEFAULT_LOOK) {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const box = paintedBox(g.getImageData(0, 0, c.width, c.height));
+  if (!box) throw new Error('빈 그림');
+  const [x0, y0, x1, y1] = box, bw = x1 - x0, bh = y1 - y0;
+  const len = Math.min(look.length, look.height * 1.6 * (bw / bh)), hgt = len * (bh / bw);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.offset.set(x0 / c.width, 1 - y1 / c.height); tex.repeat.set(bw / c.width, bh / c.height);
+  const geo = new THREE.PlaneGeometry(len, hgt);
+  geo.rotateY(Math.PI / 2); geo.translate(0, hgt / 2, 0); // 그림 왼쪽(-x) → 앞(+z)
+  const mat = toonMat({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
+  const out = new THREE.Group();
+  for (let i = 0; i < LAYERS; i++) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.x = (i / (LAYERS - 1) - 0.5) * look.width * 0.8;
+    m.castShadow = true;
+    out.add(m);
+  }
+  return out;
+}
+
+// 그린 차를 car 에 끼움. 기본 성능 그대로, 그림에 바퀴가 있으니 기본 바퀴는 숨김
+export async function equipDrawnCar(car, url) {
+  const body = await drawnCarBody(url);
+  car.setTemplate(DEFAULT_TEMPLATE);
+  car.setBody(body);
+  for (const w of car.wheels) w.visible = false;
+}
+
 // 테스트·디버그용: 지금 끼운 차의 크기를 재서 규약(바닥 y=0)이 지켜졌는지 확인
 export function measure(obj) {
   const box = new THREE.Box3().setFromObject(obj);
