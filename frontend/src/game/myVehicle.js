@@ -47,7 +47,7 @@ export function loadGlb(url) {
 
 // 섬 그림체로 바꾸기: GLB 기본 재질(MeshStandard)은 휘는 지평선 셰이더를 안 타서
 // 멀리 줌아웃하면 땅·바퀴는 내려가는데 차체만 떠 보인다. 금속 재질이면 빛 반대쪽이 새까맣게 나옴
-function toonify(obj) {
+export function toonify(obj) {
   obj.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = false;

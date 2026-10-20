@@ -23,7 +23,7 @@ export const authApi = {
 };
 
 // 입력 확인 (서버도 다시 확인함). 문제가 없으면 null
-export const LIMITS = { loginId: [4, 30], password: [8, 72], nickname: [1, 20] };
+export const LIMITS = { loginId: [4, 20], password: [8, 64], nickname: [1, 8] };
 export function checkSignup({ loginId, password, password2, nickname }) {
   if (!/^[a-zA-Z0-9_]+$/.test(loginId) || loginId.length < LIMITS.loginId[0] || loginId.length > LIMITS.loginId[1]) return { field: 'loginId', message: `아이디는 영문·숫자·_ ${LIMITS.loginId[0]}~${LIMITS.loginId[1]}자로 써 주세요` };
   if (password.length < LIMITS.password[0] || password.length > LIMITS.password[1]) return { field: 'password', message: `비밀번호는 ${LIMITS.password[0]}자 이상으로 써 주세요` };

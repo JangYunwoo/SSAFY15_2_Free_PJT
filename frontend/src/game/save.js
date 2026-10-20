@@ -5,12 +5,14 @@
 // ============================================================
 import { authApi } from '../api/authApi.js';
 import { profileApi } from '../api/profileApi.js';
+import { walletApi } from '../api/walletApi.js';
+import { newKey } from '../api/v1.js';
 import { validLook, defaultLook, normalizeLook } from './character.js';
 import { ITEMS, isFree, sellPrice, SERVICES } from '../data/catalog.js';
 import { prefs } from './prefs.js';
 import { ui, toast } from './ui.js';
 
-const LIMITED = '회원의 상점·이동 비용·미니게임 보상은 아직 연결 중이에요. 과일 퀘스트로 벨을 모아 주세요.';
+const LIMITED = '회원의 상점·미니게임 보상은 아직 연결 중이에요. 과일 퀘스트로 벨을 모아 주세요.';
 const blank = () => ({ playerId: null, name: '', look: defaultLook(), coins: 0, best: {}, dex: {}, stamps: {}, inventory: {}, house: [], pos: null });
 const SAVE_DELAY = 1000; // 바뀐 칸을 이만큼 모았다가 한 번에 서버로
 
@@ -147,6 +149,29 @@ export class Save {
     if (amount > d.coins) return false;
     d.coins -= amount; this.publish();
     return true;
+  }
+
+  // 택시 요금 → { ok } 또는 { ok:false, message }
+  //  회원은 서버 원장에서 빠지고 남은 벨을 받아 옴. 응답을 못 받은 같은 요청은 같은 키로 다시 보내 두 번 빠지지 않게
+  async rideTaxi(destination, fare) {
+    if (!this.member) return (await this.spend(fare)) ? { ok: true } : { ok: false, message: '벨이 모자라요' };
+    if (!this.authenticated) return { ok: false, message: '다시 로그인해 주세요.' };
+    const owner = this.owner, req = `${owner}:${destination}:${fare}`;
+    if (this.taxiPending?.req !== req) this.taxiPending = { req, key: newKey() };
+    try {
+      const r = await walletApi.rideTaxi(destination, fare, this.taxiPending.key);
+      this.taxiPending = null;
+      if (owner !== this.owner) return { ok: false };
+      this.setCoins(r.coinBalance);
+      return { ok: true };
+    } catch (e) {
+      if (e.status) this.taxiPending = null; // 서버가 답한 거절은 다시 보내도 같음
+      if (e.code === 'INSUFFICIENT_COIN') {
+        if (owner === this.owner) this.setCoins(e.details?.coinBalance);
+        return { ok: false, message: '벨이 모자라요' };
+      }
+      return { ok: false, message: e.message || '택시를 부르지 못했어요' };
+    }
   }
 
   // 처음 한 번만 받는 도장 → 받았으면 보상 벨 수, 이미 받았으면 0

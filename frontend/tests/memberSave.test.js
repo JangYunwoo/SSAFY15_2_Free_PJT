@@ -8,6 +8,7 @@ const { Save } = await import('../src/game/save.js');
 const { authApi } = await import('../src/api/authApi.js');
 const { profileApi } = await import('../src/api/profileApi.js');
 const { prefs } = await import('../src/game/prefs.js');
+const { walletApi } = await import('../src/api/walletApi.js');
 
 // 회원별 프로필을 들고 있는 가짜 서버 (PATCH 는 보낸 칸만 통째로 바꿈)
 const server = new Map();
@@ -91,4 +92,34 @@ test('a drawn shirt is worn as a tee print and taken off when another top is put
   assert.equal(server.get('C').look.print, id);
   assert.equal((await save.changeLook({ top: 'tee' }, 'wear')).ok, true);
   assert.equal(save.data.look.print, undefined);
+});
+
+test('member taxi fare is paid on the server and a lost reply is retried with the same key', async () => {
+  server.clear();
+  const calls = [];
+  let reply = 'lost';
+  walletApi.rideTaxi = async (destination, fare, key) => {
+    calls.push({ destination, fare, key });
+    if (reply === 'lost') throw Object.assign(new Error('서버에 연결하지 못했어요.'), { status: 0, code: 'NETWORK' });
+    if (reply === 'poor') throw Object.assign(new Error('택시비가 모자랍니다.'), { status: 422, code: 'INSUFFICIENT_COIN', details: { fare, coinBalance: 3 } });
+    return { fare, coinBalance: 70 };
+  };
+  const save = new Save();
+  await signIn(save, 'A', '회원A', 100);
+  assert.equal((await save.rideTaxi('남산타워', 30)).ok, false);
+  assert.equal(save.data.coins, 100);
+  reply = 'ok';
+  assert.deepEqual(await save.rideTaxi('남산타워', 30), { ok: true });
+  assert.equal(save.data.coins, 70);
+  assert.equal(calls[0].key, calls[1].key);
+  await save.rideTaxi('남산타워', 30);
+  assert.notEqual(calls[2].key, calls[1].key);
+  reply = 'poor';
+  assert.deepEqual(await save.rideTaxi('잠실', 80), { ok: false, message: '벨이 모자라요' });
+  assert.equal(save.data.coins, 3);
+
+  save.guest(); save.data.coins = 50; calls.length = 0;
+  assert.deepEqual(await save.rideTaxi('남산타워', 30), { ok: true });
+  assert.equal(save.data.coins, 20);
+  assert.equal(calls.length, 0);
 });

@@ -545,6 +545,7 @@ export class Avatar {
     const add = this.add, c = it.colors || ['#f2d38a'], K = 11.3;
     const human = look.type === 'human';
     const h = new THREE.Group(); h.position.set(0, (hc + 0.02 * K + (human ? 0.6 : 0)) * this.s, 0); h.rotation.x = -0.12; head.add(h);
+    this.hatRoot = h;
     if (human) h.scale.set(1.22, 1.15, 1.22); // 사람 머리가 크고 머리숱이 있어서 크게
     const lift = human ? 0 : 0.6;
     if (it.style === 'straw') {

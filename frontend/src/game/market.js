@@ -71,6 +71,7 @@ export const market = {
   // 상점에 올라온 작품: 판매 중인 것만 (최근 것부터)
   listings: (kind) => works.filter((l) => l.kind === kind && l.listingId && l.active).sort((a, b) => b.at - a.at),
   get: (id) => works.find((l) => l.id === id) || null,
+  byVersion: (versionId) => works.find((l) => l.versionId === versionId) || null,
   mine: (who, kind) => works.filter((l) => l.mine && (!kind || l.kind === kind)).sort((a, b) => b.at - a.at),
   bought: (who, kind) => works.filter((l) => l.owned && (!kind || l.kind === kind)),
   owns: (who, id) => !!market.get(id)?.owned,
@@ -86,7 +87,7 @@ export const market = {
     let listings, designs, licenses, sales, sum;
     try {
       [listings, designs, licenses, sales, sum] = await Promise.all([
-        marketApi.listings(), marketApi.myDesigns(), marketApi.licenses(), marketApi.sales(), marketApi.earnings()]);
+        marketApi.listings(owner), marketApi.myDesigns(owner), marketApi.licenses(owner), marketApi.sales(owner), marketApi.earnings(owner)]);
     } catch { return; /* 연결이 안 되면 들고 있던 목록 그대로 */ }
     if (owner !== me) return; // 그사이 다른 주민으로 바뀜
     const owned = new Set(licenses.map((a) => a.designVersionId));
@@ -111,22 +112,23 @@ export const market = {
     const ready = works.filter((l) => l.mine && !l.listingId && l.review === 'approved' && l.active);
     let started = 0;
     for (const l of ready) {
-      try { await marketApi.list(l.versionId, l.price); prefs.set(priceKey(l.versionId), undefined); started++; }
-      catch (e) { if (e.code === 'ALREADY_LISTED') { prefs.set(priceKey(l.versionId), undefined); started++; } }
+      if (owner !== me) return;
+      try { await marketApi.list(l.versionId, l.price, owner); if (owner !== me) return; prefs.set(priceKey(l.versionId), undefined); started++; }
+      catch (e) { if (owner !== me) return; if (e.code === 'ALREADY_LISTED') { prefs.set(priceKey(l.versionId), undefined); started++; } }
     }
     if (started) return market.refresh(); // 실패만 했으면 다음 refresh 때 다시 (여기서 되풀이하지 않음)
     watch();
   },
   // 내가 갖기 (판매 없이 소장): 디자인 초안 → GLB 버전(+그림)까지만. 검수에 내지 않음
   async keep(who, d) {
-    const version = await saveDesign(d);
+    const version = await saveDesign(who.key, d);
     await market.refresh();
     return market.get(`v:${version.id}`) || { name: d.name };
   },
   // 올리기 (돈 안 듦): 디자인 초안 → GLB 버전(+그림) → 검수 제출. 통과하면 refresh 가 판매 글을 만듦
   async register(who, d) {
-    const version = await saveDesign(d, d.price);
-    await marketApi.submit(version.designId, version.id);
+    const version = await saveDesign(who.key, d, true);
+    prefs.set(priceKey(version.id), d.price);
     await market.refresh();
     return market.get(`v:${version.id}`) || { name: d.name };
   },
@@ -137,7 +139,7 @@ export const market = {
     const l = market.get(id);
     if (!market.canSell(l)) throw new Error('이미 판매 중이거나 검수 중인 작품이에요');
     prefs.set(priceKey(l.versionId), price);
-    try { if (l.status === 'DRAFT' || l.status === 'REJECTED') await marketApi.submit(l.designId, l.versionId); }
+    try { if (l.status === 'DRAFT' || l.status === 'REJECTED') await marketApi.submit(l.designId, l.versionId, who.key); }
     catch (e) { prefs.set(priceKey(l.versionId), undefined); throw e; }
     await market.refresh();
     return market.get(id);
@@ -155,15 +157,16 @@ export const market = {
   // 서버가 벨을 옮기고(산 주민 → 만든 주민, 수수료 뺌) 사용권을 줌 → { paidCoins, creatorEarnings, platformFee, coinBalance }
   async buy(who, id) {
     const l = market.get(id);
-    const r = await marketApi.buy(l.listingId, l.listingVersion);
+    const r = await marketApi.buy(l.listingId, l.listingVersion, who.key);
     await market.refresh();
+    if (who.key !== me) throw new Error('로그인 상태가 바뀌었어요.');
     return r;
   },
   review: (l) => l?.review || 'approved',
   // 판매 그만두기 (이미 산 주민은 그대로 가짐) · 검수 중이면 통과해도 팔지 않게 정해 둔 가격을 지움
   async stop(who, id) {
     const l = market.get(id);
-    if (l.listingId) await marketApi.cancel(l.listingId, l.listingVersion);
+    if (l.listingId) await marketApi.cancel(l.listingId, l.listingVersion, who.key);
     else prefs.set(priceKey(l.versionId), undefined);
     await market.refresh();
   },
@@ -179,15 +182,17 @@ export const market = {
   },
 };
 
-// 디자인 초안 → GLB 버전(+그림). price 가 있으면 검수 통과 뒤 팔 가격으로 적어 둠 → 버전 { id, designId, … }
-async function saveDesign({ kind, name, art, base }, price) {
+// 디자인 초안 → GLB 버전(+그림) (submit 이면 검수 제출까지) → 버전 { id, designId?, … } · 그사이 로그인이 바뀌면 멈춤
+async function saveDesign(owner, { kind, name, art, base }, submit = false) {
   const png = await flatten(art, kind === 'top' ? base : null);
-  bounds ||= Object.fromEntries((await marketApi.templates()).map((t) => [t.id, t.rules?.bounds]));
+  if (owner !== me) throw new Error('로그인 상태가 바뀌었어요.');
+  bounds ||= Object.fromEntries((await marketApi.templates(owner)).map((t) => [t.id, t.rules?.bounds]));
   const template = TEMPLATE[kind];
-  const design = await marketApi.createDesign(name);
-  const version = await marketApi.uploadVersion(design.id, template, cardGlb(new Uint8Array(await png.arrayBuffer()), bounds[template]), png);
-  if (price) prefs.set(priceKey(version.id), price);
-  return { ...version, designId: design.id };
+  const file = new Blob([cardGlb(new Uint8Array(await png.arrayBuffer()), bounds[template])], { type: 'model/gltf-binary' });
+  if (owner !== me) throw new Error('로그인 상태가 바뀌었어요.');
+  const version = await marketApi.register({ title: name, templateId: template, file, preview: png }, owner, { submit });
+  if (owner !== me) throw new Error('로그인 상태가 바뀌었어요.');
+  return version;
 }
 
 // 그림 가장자리 색 (윗옷 그림은 바탕색을 깔아 올리므로 = 바탕색). 못 읽으면 흰색

@@ -35,6 +35,7 @@ import { prefs } from './prefs.js';
 import { marketApi } from '../api/marketApi.js';
 import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
 import { saveJob } from '../api/generationApi.js';
+import { MarketAppearance } from './marketAppearance.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
@@ -89,6 +90,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let navigation = null, navigationDots = null, navigationTick = 0;
   let makeLook = { ...S.look };
   let interior = null, shopDoor = null; // 가게 안 장면 · 들어온 문
+  const marketAppearance = new MarketAppearance(() => ({ car, avatar, interior, owner: save.member && save.authenticated ? save.playerId : null }));
   let motion = { moving: false, run: false, air: false }; // 다른 주민에게 보낼 내 동작
   let waveUntil = 0, clockLocked = false;
   // 시작 화면: 섬 위를 천천히 도는 카메라 (소개 장면마다 다른 곳으로 날아감)
@@ -171,6 +173,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     player.position.copy(pos); player.rotation.y = ry;
     (mode === 'make' ? stage.scene : world.scene).add(player);
     if (mode === 'make') makePop = 1;
+    if (mode !== 'make') marketAppearance.render();
   }
 
   function setMode(m) {
@@ -210,7 +213,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   function hideHint() { if (hint) { hint = false; ui.set({ hint: false }); } }
   function onKeyDown(e) {
-    if (e.target.tagName === 'INPUT') return;
+    if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName)) return;
     if (mode === 'world' && ui.get().mapBig) {
       if (['KeyM', 'Escape'].includes(e.code) && !e.repeat) { e.preventDefault(); toggleMap(); }
       return;
@@ -361,6 +364,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       interior = new Interior(door.shop, { look: S.look, owner: S.name, house: S.house, onLayout: (l) => save.saveHouse(l) });
       interior.resize(innerWidth / innerHeight);
       setMode('interior');
+      marketAppearance.render();
       ui.set({ place: SHOP_INFO[door.shop].title });
       setTimeout(() => toast(door.shop === 'home' ? `${S.name}의 집이에요. 옷장에서 옷을 갈아입고, 🛋 가구 배치로 꾸며 보세요` : `${SHOP_INFO[door.shop].title}에 들어왔어요`), 400);
     });
@@ -374,7 +378,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     });
   }
   function openShopPanel(kind) { sfx.open(); keys.clear(); ui.set({ shop: { kind } }); }
-  function closeShop() { ui.set({ shop: null }); interior?.setLook(S.look); }
+  function closeShop() { ui.set({ shop: null }); interior?.setLook(S.look); marketAppearance.render(); }
   let insideNearest = null;
   function interactInside() {
     if (dialog) return;
@@ -473,16 +477,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let myWorldId = null, myAssetId = null; // 지금 서버에서 고른 내 차 (그린 판 차를 탈 때는 안 씀)
   async function equipMyCar(announce = false) {
     const drawn = prefs.get(CAR_DESIGN);
+    let r = null;
     if (drawn) {
-      try {
-        await equipDrawnCar(car, marketApi.previewUrl(drawn));
-        if (announce) toast('내 차로 바꿨어요! V 로 불러 보세요');
-        return { applied: true, drawn };
-      } catch { /* 그림을 못 받으면 서버에 저장해 둔 차로 */ }
+      try { await equipDrawnCar(car, marketApi.previewUrl(drawn)); r = { applied: true, drawn }; }
+      catch { /* 그림을 못 받으면 서버에 저장해 둔 차로 */ }
     }
-    const r = await equipMyVehicle(car);
-    if (r.world) myWorldId = r.world.id;
-    myAssetId = r.detail?.vehicleAssetId ?? null;
+    if (!r) {
+      r = await equipMyVehicle(car);
+      if (r.world) myWorldId = r.world.id;
+      myAssetId = r.detail?.vehicleAssetId ?? null;
+    }
+    try { await marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null); }
+    catch (e) { toast(e.message || '거래소 외형을 복원하지 못했어요. 다시 연결해 주세요.'); }
     if (r.applied && announce) toast('내 차로 바꿨어요! V 로 불러 보세요');
     return r;
   }
@@ -506,10 +512,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const d = cab?.list[i];
     if (!d) return;
     if (d.near) { toast('바로 근처예요. 걸어가 봐요!'); return; }
-    if (save.member) { toast('회원 택시 결제는 아직 준비 중이에요. 도보·순환열차를 이용해 주세요.'); return; }
     if (d.fare > S.coins) { sfx.miss(); toast(`벨이 ${d.fare - S.coins}개 모자라요`); return; }
     closeCab();
-    if (!(await save.spend(d.fare, 'taxi'))) { sfx.miss(); toast('벨이 모자라요'); return; }
+    const paid = await save.rideTaxi(d.name, d.fare);
+    if (!paid.ok) { sfx.miss(); if (paid.message) toast(paid.message); return; }
     sfx.coin();
     let spot = [d.x, d.z];
     for (let r = 0; r <= 4; r += 0.5) {
@@ -1142,12 +1148,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     name: () => S.name,
     // 시작 화면 · 주민 만들기
     async adoptAccount(me) {
+      marketAppearance.clear();
       quest.stop(); net.close(); others.clear(); invalidateSession();
       await save.adoptMember(me); makeLook = { ...S.look };
       ui.set({ authExpired: false, quest: null, bag: null, questLog: null, result: null, ranking: null });
       market.refresh(api.me()); // 내 작품 · 산 작품 표시가 회원마다 다름
     },
     endSession() {
+      marketAppearance.clear();
       quest.stop(); net.close(); others.clear(); invalidateSession(); save.guest();
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
       market.refresh(null);
@@ -1213,7 +1221,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       prefs.set(CAR_DESIGN, undefined);
       await equipMyCar(announce);
     },
-    coinsChanged(balance) { if (typeof balance === 'number') ui.set({ player: { ...(ui.get().player || {}), coins: balance } }); },
+    coinsChanged(balance) { if (typeof balance === 'number') save.setCoins(balance); },
+    marketWallet(balance, owner) { if (save.member && save.authenticated && save.playerId === owner) save.setCoins(balance); },
+    refreshMarketAppearance: (targets) => marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null, targets),
     // 퀘스트를 주는 주민 (섬에 세워 둔 자리): { x, z, giver, place }
     questGiver(code) { const it = world.interactables.find((i) => i.kind === 'quest' && i.questCode === code); return it ? { x: it.x, z: it.z, giver: it.giver, place: it.place } : null; },
     // 큰 지도를 열고 그 자리를 가운데에 핀으로 보여 줌
@@ -1227,7 +1237,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     games: () => Object.entries(GAMES).map(([id, G]) => ({ id, title: G.meta.title })),
     // 가게
     closeShop, leaveShop, startPlacing,
-    previewLook(patch) { interior?.setLook({ ...S.look, ...patch }); },
+    openMarket(kind = 'cardealer') { if (['cardealer', 'boutique', 'furniture'].includes(kind)) { keys.clear(); ui.set({ shop: { kind, market: true } }); } },
+    previewLook(patch) { interior?.setLook({ ...S.look, ...patch }); marketAppearance.render(); },
     async buy(itemId) { const r = await save.buy(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 샀어요!`)) : (sfx.miss(), toast(r.message)); return r; },
     // 창작물 판매 (MVP 4): 올리기는 공짜 → 검수 통과 후 판매 · 작품 기록과 벨 이동은 서버 거래소 (market.js · 회원만)
     me: () => ({ key: S.playerId ? `p${S.playerId}` : `n:${S.name}`, name: S.name }),
@@ -1262,8 +1273,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       } catch (e) { sfx.miss(); toast(e.message); return { ok: false }; }
     },
     // 내 작품·산 작품 쓰기: 윗옷은 입고, 차는 내 차로 (V 로 불러 탐)
+    //  id: 작품 id 또는 디자인 버전 id (서버 거래소 화면) · 목록에 아직 없으면 한 번 새로 받아 옴
     async marketUse(id, fresh = false) {
-      const l = market.get(id);
+      if (!market.get(id) && !market.byVersion(id)) await market.refresh();
+      const l = market.get(id) || market.byVersion(id);
       if (!market.usable(l)) return { ok: false };
       const got = fresh ? `'${l.name}'을(를) 갖고 ` : '';
       if (l.kind === 'top') {
@@ -1299,7 +1312,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (why) { sfx.miss(); toast(why); return { ok: false }; }
       try {
         const r = await market.buy(me, id);
-        save.setCoins(r.coinBalance);
+        api.marketWallet(r.coinBalance, me.key.slice(1));
         sfx.coin(); toast(`${l.creatorName}님의 '${l.name}'을(를) 샀어요! (${l.creatorName}님 몫 ${r.creatorEarnings}벨)`);
         return { ok: true };
       } catch (e) {
@@ -1318,7 +1331,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async sell(itemId) { const r = await save.sell(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 팔았어요`)) : (sfx.miss(), toast(r.message)); return r; },
     async changeLook(patch, service) {
       const r = await save.changeLook(patch, service);
-      if (r.ok) { sfx.gold(); interior?.setLook(S.look); net.lookChanged(S.look); toast(service === 'wear' ? '갈아입었어요!' : service === 'clinic' ? '새 얼굴이 됐어요!' : '머리를 바꿨어요!'); }
+      if (r.ok) { sfx.gold(); interior?.setLook(S.look); marketAppearance.render(); net.lookChanged(S.look); toast(service === 'wear' ? '갈아입었어요!' : service === 'clinic' ? '새 얼굴이 됐어요!' : '머리를 바꿨어요!'); }
       else { sfx.miss(); toast(r.message); }
       return r;
     },
@@ -1336,6 +1349,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     padKey(code, down) { if (down) { keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
     dispose() {
+      marketAppearance.clear();
       quest.dispose(); offExpired();
       stopNavigation();
       cancelAnimationFrame(raf);
@@ -1351,7 +1365,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   const offExpired = onSessionExpired(() => {
     if (!save.member) return;
-    quest.stop(); save.expire(); net.close(); others.clear(); market.refresh(null);
+    marketAppearance.clear(); quest.stop(); save.expire(); net.close(); others.clear(); market.refresh(null);
     ui.set({ authExpired: true, bag: null, questLog: null, result: null, ranking: null });
   });
   // 내가 올린 작품의 검수 결과 알림
