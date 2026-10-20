@@ -30,7 +30,7 @@ export const SHOP_INFO = {
   boutique: {
     title: '성수 편집샵', floor: '#e9d6c0', wall: '#fff8ec', accent: '#7fcb98', panel: 'boutique',
     keeper: { name: '세련', tag: '#3B9E7A', look: npcLook({ type: 'cat', fur: '#3b3b44', shirt: '#ffffff', pants: '#3b3b44', accent: '#ffffff' }) },
-    lines: ['어서 오세요, 성수 편집샵이에요!\n오늘 들어온 옷 구경하고 가세요~', '마음에 드는 옷은 입어 보고 사도 돼요.\n안 입는 옷은 반값에 사 드려요.'],
+    lines: ['어서 오세요, 성수 편집샵이에요!\n오늘 들어온 옷 구경하고 가세요~', '주민들이 직접 그린 옷도 팔아요.\n직접 그려서 올리면 팔릴 때마다 수익이 생겨요!'],
   },
   clinic: {
     title: '뷰티 성형외과', floor: '#fff0f4', wall: '#ffffff', accent: '#ff8fa3', panel: 'clinic',
@@ -45,7 +45,12 @@ export const SHOP_INFO = {
   furniture: {
     title: '논현 가구점', floor: '#e2c49a', wall: '#fff3d6', accent: '#ffd166', panel: 'furniture',
     keeper: { name: '목수 곰돌이', tag: '#A86F1F', look: npcLook({ type: 'bear', fur: '#9b6b43', shirt: '#7bc8f6', pants: '#4a6fa5', accent: '#e6c8a0' }) },
-    lines: ['논현 가구점이다곰! 튼튼한 가구만 판다곰.', '산 가구는 북촌 내 집에 놓을 수 있다곰.\n안 쓰는 가구는 반값에 사 준다곰.'],
+    lines: ['논현 가구점이다곰! 튼튼한 가구만 판다곰.', '산 가구는 북촌 내 집에 놓을 수 있다곰.\n주민들이 그린 가구도 사고팔 수 있다곰.'],
+  },
+  cardealer: {
+    title: '부릉부릉 자동차 매장', floor: '#e6edf5', wall: '#ffffff', accent: '#5aa9e6', panel: 'cardealer',
+    keeper: { name: '부릉 사장', tag: '#3A7BD5', look: npcLook({ type: 'dog', fur: '#c98a4b', shirt: '#5aa9e6', pants: '#3b3b44', accent: '#9a6a43' }) },
+    lines: ['어서 오세요멍! 부릉부릉 자동차 매장이에요.\n주민들이 직접 그린 자동차 디자인을 팔아요멍.', '마음에 드는 디자인을 사 두세요멍.\n직접 그려서 올리면 팔릴 때마다 수익이 생겨요멍!'],
   },
   home: { title: '내 집', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3', panel: null },
 };
@@ -160,6 +165,26 @@ export class Interior {
     // 샴푸대
     box(1.2, 0.8, 0.8, '#ffffff', 0, 0.4, 1.8, S); box(0.8, 0.12, 0.5, '#bfe6f7', 0, 0.85, 1.8, S);
     this.rect(-0.65, 0.65, 1.35, 2.25);
+  }
+  build_cardealer() {
+    const S = this.scene;
+    // 쇼룸: 양옆 돌림판 위 전시 차 2대 + 가운데 안내 기둥
+    for (const [x, col] of [[-3.0, '#ffd166'], [3.0, '#7bc8f6']]) {
+      const g = new THREE.Group(); g.position.set(x, 0, 0.6); g.rotation.y = x < 0 ? 0.5 : -0.5; S.add(g);
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.3, 0.12, 32), toonMat('#ffffff')); disc.position.y = 0.06; g.add(disc);
+      box(1.7, 0.42, 0.82, col, 0, 0.5, 0, g);
+      box(0.95, 0.38, 0.74, col, -0.1, 0.88, 0, g);
+      for (const sx of [-1, 1]) box(0.4, 0.26, 0.76, '#bfe6f7', -0.1 + sx * 0.24, 0.9, 0, g);
+      for (const dx of [-0.55, 0.55]) for (const dz of [-0.42, 0.42]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 14), toonMat('#3b3b44'));
+        w.rotation.x = Math.PI / 2; w.position.set(dx, 0.22, dz); g.add(w);
+      }
+      this.rect(x - 1.3, x + 1.3, -0.7, 1.9);
+    }
+    box(0.5, 1.2, 0.5, this.info.accent, 0, 0.6, 1.6, S);
+    const tag = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.4, 0.06), toonMat({ map: signTexture('주민 디자인', { w: 72, h: 24, size: 11 }) }));
+    tag.position.set(0, 1.45, 1.6); S.add(tag);
+    this.rect(-0.3, 0.3, 1.3, 1.9);
   }
   build_furniture() {
     const S = this.scene, list = Object.values(ITEMS).filter((it) => it.kind === 'furniture' && !it.flat);

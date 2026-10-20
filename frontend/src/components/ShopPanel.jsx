@@ -178,6 +178,17 @@ function Furniture({ engine, player, openStudio, startTab }) {
   );
 }
 
+// 자동차 매장: 주민 작품 · 내 작품 · 판매 수익 (매장이 직접 파는 차는 없음)
+function CarDealer({ engine, player, openStudio, startTab }) {
+  const [tab, setTab] = useState(startTab || 'market');
+  return (
+    <>
+      <div className="shop-tabs">{MARKET_TABS.map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}</button>)}</div>
+      <MarketTab tab={tab} engine={engine} player={player} kind="car" onNew={() => openStudio('car')} />
+    </>
+  );
+}
+
 // 내 집: 가진 가구 놓기
 function HomeEdit({ engine, player }) {
   const inv = player.inventory || {}, house = player.house || [];
@@ -195,7 +206,7 @@ function HomeEdit({ engine, player }) {
   );
 }
 
-const TITLES = { boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeEdit: '🛋️ 가구 배치' };
+const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '👕 성수 편집샵', wardrobe: '🚪 옷장', clinic: '💗 뷰티 성형외과', salon: '✂️ 홍대 헤어살롱', furniture: '🛋️ 논현 가구점', homeEdit: '🛋️ 가구 배치' };
 
 export default function ShopPanel({ engine }) {
   const shop = useUi((s) => s.shop);
@@ -205,7 +216,7 @@ export default function ShopPanel({ engine }) {
   useEffect(() => { if (!shop) setStudio(null); }, [shop]);
   if (!shop || !player || !engine) return null;
   const close = () => engine.closeShop();
-  const P = { boutique: Clothes, wardrobe: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeEdit: HomeEdit }[shop.kind];
+  const P = { boutique: Clothes, wardrobe: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeEdit: HomeEdit, cardealer: CarDealer }[shop.kind];
   return (
     <>
       <div id="shopPanel" className={`panel shop-${shop.kind}`}>

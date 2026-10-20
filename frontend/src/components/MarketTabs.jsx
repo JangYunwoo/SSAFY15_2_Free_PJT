@@ -10,6 +10,14 @@ const ago = (t) => {
   return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`;
 };
 
+// 내 작품 상태: 검수 중 → 판매 중 / 반려 · 판매 끝
+const statusOf = (l) => {
+  const r = market.review(l);
+  if (r === 'pending') return l.active ? '검수 중' : '올리기 취소';
+  if (r === 'rejected') return '반려';
+  return l.active ? '판매 중' : '판매 끝';
+};
+
 function Thumb({ l }) {
   return <span className="work-thumb" style={{ background: l.kind === 'top' ? l.base : undefined }}><img src={l.art} alt="" /></span>;
 }
@@ -73,12 +81,12 @@ export function MyWorks({ engine, player, kind, onNew }) {
     <>
       <div className="work-new">
         <button type="button" className="btn green" onClick={onNew}>✏️ 새 {MARKET_KINDS[kind].name} 그리기</button>
-        <span className="shop-desc">등록비 {MARKET_KINDS[kind].fee}벨 · 팔릴 때마다 수수료 {COMMISSION * 100}%</span>
+        <span className="shop-desc">올리는 건 공짜 · 검수 후 판매 · 팔릴 때마다 수수료 {COMMISSION * 100}%</span>
       </div>
       <h3 className="work-h">내가 올린 작품</h3>
       <div className="item-grid">
         {mine.length ? mine.map((x) => (
-          <WorkCard key={x.id} l={x} sel={sel === x.id} onClick={() => setSel(x.id)} sub={`${market.soldCount(x.id)}번 팔림`} badge={x.active ? '판매 중' : '판매 끝'} />
+          <WorkCard key={x.id} l={x} sel={sel === x.id} onClick={() => setSel(x.id)} sub={`${market.soldCount(x.id)}번 팔림`} badge={statusOf(x)} />
         )) : <p className="shop-empty">아직 올린 작품이 없어요</p>}
       </div>
       {bought.length > 0 && <>
@@ -92,13 +100,13 @@ export function MyWorks({ engine, player, kind, onNew }) {
         <div className="work-info">
           <b>{l.name}</b>
           {l.creatorKey === me.key
-            ? <span>{l.active ? '판매 중' : '판매 끝'} · {sold}번 팔림 · 가격 {l.price}벨</span>
+            ? <span>{statusOf(l)} · {sold}번 팔림 · 가격 {l.price}벨{market.review(l) === 'rejected' && l.reviewNote ? ` · 반려 이유: ${l.reviewNote}` : ''}</span>
             : <span>{l.creatorName}님 작품 · 입기·집에 놓기는 3D 변환과 서버가 연결되면 열려요</span>}
         </div>
       </div>}
       <div className="shop-foot">
-        {l && l.creatorKey === me.key && l.active
-          ? <button type="button" className="btn" onClick={() => engine.marketStop(l.id)}>판매 그만두기</button>
+        {l && l.creatorKey === me.key && l.active && market.review(l) !== 'rejected'
+          ? <button type="button" className="btn" onClick={() => engine.marketStop(l.id)}>{market.review(l) === 'pending' ? '올리기 취소' : '판매 그만두기'}</button>
           : <span className="shop-hint">작품을 누르면 자세히 볼 수 있어요</span>}
       </div>
     </>
@@ -117,7 +125,7 @@ export function Earnings({ engine }) {
         <div><small>상점 수수료</small><b>−{e.commission.toLocaleString()}</b></div>
         <div className="mine"><small>내 몫</small><b><i className="coin" />{e.net.toLocaleString()}</b></div>
       </div>
-      <p className="shop-desc">지금까지 낸 등록비 {e.listingFees.toLocaleString()}벨 · 내 몫은 지금 '정산 예정'으로만 쌓여요 (서버 정산이 붙으면 벨로 들어와요)</p>
+      <p className="shop-desc">내 몫은 지금 '정산 예정'으로만 쌓여요 (서버 정산이 붙으면 벨로 들어와요)</p>
       <ul className="earn-list">
         {e.sales.length ? e.sales.map((s) => (
           <li key={s.id}>

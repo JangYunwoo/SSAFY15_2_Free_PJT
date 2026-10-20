@@ -6,7 +6,7 @@ import { sfx } from '../game/sfx.js';
 import { toast } from '../game/ui.js';
 import ModelSlot from './ModelSlot.jsx';
 
-// ✏️ 작업실: 그리기 → 3D로 바꾸기 → 이름·가격 → 등록비 내고 상점에 올리기
+// ✏️ 작업실: 그리기 → 3D로 바꾸기 → 이름·가격 → 올리기(공짜) → 검수 통과하면 판매
 // 3D 변환은 변환 담당 서비스가 함 (market.js 의 requestConversion 이 연결 자리). 이 화면은 결과 상태만 보여 줌
 const PALETTE = ['#2b1d14', '#ffffff', '#ff6b8b', '#ff9f43', '#ffd166', '#7fcb98', '#3cb44a', '#7bc8f6', '#4a6fa5', '#c3a6ff', '#8a5a2b', '#c99468', '#e8735a', '#a7b0c2'];
 const SIZES = [[5, '가늘게'], [12, '보통'], [26, '굵게']];
@@ -91,10 +91,10 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
   const stale = draft && (draft.at !== dirty || (kind === 'top' && draft.base !== base));
 
   // ---------- 올리기 ----------
-  const fee = info.fee, nm = name.trim();
+  const nm = name.trim();
   const priceOk = Number.isFinite(price) && price >= PRICE.min && price <= PRICE.max;
   const why = !draft ? '먼저 3D로 바꿔 주세요' : stale ? '그림이 바뀌었어요. 다시 3D로 바꿔 주세요' : !nm ? '작품 이름을 지어 주세요'
-    : !priceOk ? `가격은 ${PRICE.min}~${PRICE.max}벨이에요` : player.coins < fee ? `등록비 ${fee}벨이 모자라요` : null;
+    : !priceOk ? `가격은 ${PRICE.min}~${PRICE.max}벨이에요` : null;
   const submit = async () => {
     if (why || busy) return;
     setBusy(true);
@@ -122,6 +122,7 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
           <li className="on">1 그리기</li>
           <li className={draft && !stale ? 'on' : ''}>2 3D로 바꾸기</li>
           <li className={draft && !stale && nm ? 'on' : ''}>3 이름·가격 정하고 올리기</li>
+          <li>4 검수 통과하면 판매 시작</li>
         </ol>
         <div className="studio-body">
           <section className="studio-draw">
@@ -178,12 +179,11 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
               </div>
             </div>
             <dl className="studio-money">
-              <div><dt>등록비 (지금 내요)</dt><dd><i className="coin" />{fee}</dd></div>
               <div><dt>한 번 팔릴 때 상점 수수료</dt><dd>−{priceOk ? shopFee(price) : '?'}</dd></div>
               <div className="mine"><dt>한 번 팔릴 때 내 몫</dt><dd><i className="coin" />{priceOk ? creatorGets(price) : '?'}</dd></div>
             </dl>
             <button type="button" className="btn big green" disabled={!!why || busy} onClick={submit}>
-              {busy ? '올리는 중…' : why || `등록비 ${fee}벨 내고 상점에 올리기`}
+              {busy ? '올리는 중…' : why || '상점에 올리기 (검수 후 판매)'}
             </button>
           </section>
         </div>

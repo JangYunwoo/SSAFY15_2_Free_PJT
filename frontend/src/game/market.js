@@ -5,13 +5,14 @@
 //    같은 브라우저 안에서는 ?slot=1 · ?slot=2 처럼 다른 주민끼리 서로 올리고 살 수 있어요.
 //    서버가 생기면 아래 market 객체의 함수들을 API 호출로 바꾸면 돼요 (화면은 그대로).
 //
-//  흐름: 그리기 → 3D로 바꾸기(변환 담당 서비스 · 아래 requestConversion 이 연결 자리) → 등록비 내고 올리기
-//        → 다른 주민이 사면 상점 수수료를 떼고 나머지가 만든 주민 몫(판매 수익)으로 쌓임
+//  흐름: 그리기 → 3D로 바꾸기(변환 담당 · requestConversion) → 이름·가격 정하고 올리기 (올리는 돈 없음)
+//        → 검수(검수 담당 · requestReview) 통과 → 판매 중 → 다른 주민이 사면 상점 수수료를 떼고 나머지가 만든 주민 몫
 //
-//  작품 하나: { id, kind, name, price, art(그림 PNG), base(윗옷 바탕색), modelUrl(3D 변환 결과, 연결 전엔 null), creator…, active }
+//  작품 하나: { id, kind(top·furniture·car), name, price, art(그림 PNG), base(윗옷 바탕색), modelUrl(3D 변환 결과, 연결 전엔 null),
+//            review(pending 검수 중 · approved 통과 · rejected 반려) · reviewNote, active(판매 그만두면 false), creator… }
 // ============================================================
 import { ui } from './ui.js';
-import { MARKET_KINDS, shopFee, creatorGets } from '../data/market.js';
+import { shopFee, creatorGets } from '../data/market.js';
 
 const KEY = 'seoul-island-market-v1';
 export const ART_SIZE = 256;
@@ -21,7 +22,8 @@ function load() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(KEY)); } catch { /* 무시 */ }
   if (!d || !Array.isArray(d.listings)) d = { listings: [], sales: [], owned: {} };
-  if (!d.seeded) { d.listings.push(...seedListings()); d.seeded = true; }
+  // 처음 작품이 빠져 있으면 채움 (자동차처럼 나중에 생긴 종류도)
+  for (const s of seedListings()) if (!d.listings.some((l) => l.id === s.id)) d.listings.push(s);
   return d;
 }
 function persist() {
@@ -36,19 +38,20 @@ addEventListener('storage', (e) => { if (e.key === KEY) { data = load(); bump();
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 export const market = {
-  // 상점에 올라온 작품 (최근 것부터)
-  listings: (kind) => data.listings.filter((l) => l.kind === kind && l.active).sort((a, b) => b.at - a.at),
+  // 상점에 올라온 작품: 검수를 통과하고 판매 중인 것만 (최근 것부터)
+  listings: (kind) => data.listings.filter((l) => l.kind === kind && l.active && reviewOf(l) === 'approved').sort((a, b) => b.at - a.at),
   get: (id) => data.listings.find((l) => l.id === id) || null,
   mine: (me, kind) => data.listings.filter((l) => l.creatorKey === me.key && (!kind || l.kind === kind)).sort((a, b) => b.at - a.at),
   bought: (me, kind) => (data.owned[me.key] || []).map((id) => market.get(id)).filter((l) => l && (!kind || l.kind === kind)),
   owns: (me, id) => (data.owned[me.key] || []).includes(id),
   soldCount: (id) => data.sales.filter((s) => s.listingId === id).length,
 
-  // 등록비는 엔진이 먼저 벨로 냄 → 여기서는 기록만
+  // 올리기 (돈 안 듦) → 검수 중으로 시작, 검수 결과가 오면 판매 시작 또는 반려
   register(me, { kind, name, price, art, base, modelUrl = null }) {
-    const l = { id: newId(), kind, name, price, art, base, modelUrl, creatorKey: me.key, creatorName: me.name, at: Date.now(), active: true, fee: MARKET_KINDS[kind].fee };
+    const l = { id: newId(), kind, name, price, art, base, modelUrl, creatorKey: me.key, creatorName: me.name, at: Date.now(), active: true, review: 'pending' };
     data.listings.push(l);
     persist();
+    startReview(l);
     return l;
   },
   // 값은 엔진이 먼저 벨로 냄 → 수수료 · 만든 주민 몫을 기록하고 산 사람에게 줌
@@ -60,6 +63,7 @@ export const market = {
     persist();
     return sale;
   },
+  review: (l) => reviewOf(l),
   // 판매 그만두기 (이미 산 주민은 그대로 가짐)
   stop(me, id) {
     const l = market.get(id);
@@ -69,12 +73,11 @@ export const market = {
   earnings(me) {
     const sales = data.sales.filter((s) => s.creatorKey === me.key).sort((a, b) => b.at - a.at);
     const sum = (k) => sales.reduce((n, s) => n + s[k], 0);
-    const fees = data.listings.filter((l) => l.creatorKey === me.key).reduce((n, l) => n + (l.fee || 0), 0);
-    return { sales, count: sales.length, gross: sum('price'), commission: sum('fee'), net: sum('net'), listingFees: fees };
+    return { sales, count: sales.length, gross: sum('price'), commission: sum('fee'), net: sum('net') };
   },
   // 판매 가능 여부 (이유는 화면에 그대로 보여 줌)
   canBuy(me, l, coins) {
-    if (!l?.active) return '판매가 끝난 작품이에요';
+    if (!l?.active || reviewOf(l) !== 'approved') return '판매가 끝난 작품이에요';
     if (l.creatorKey === me.key) return '내가 만든 작품이에요';
     if (market.owns(me, l.id)) return '이미 산 작품이에요';
     if (coins < l.price) return '벨이 모자라요';
@@ -93,6 +96,34 @@ export async function requestConversion({ kind, art }) {
   await new Promise((r) => setTimeout(r, 900));
   return { status: 'ready', modelUrl: null };
 }
+
+// ---------- 검수 (검수 담당 · 연결 자리) ----------
+//  docs/mvp4.md: 디자인 제작 → 자동 검사 → 검수 → 판매 등록. 화면은 작품의 review 상태만 보여 줌
+//  requestReview 는 { decision: 'approved' } 또는 { decision: 'rejected', note: '반려 이유' } 를 돌려줌
+//  지금은 연결 전이라 몇 초 뒤 자동으로 통과시킴 (연결할 때 이 함수 안만 검수 API 로 바꾸면 됨)
+export async function requestReview(listing) {
+  void listing;
+  await new Promise((r) => setTimeout(r, 4000));
+  return { decision: 'approved' };
+}
+const reviewOf = (l) => l.review || 'approved'; // 검수 단계가 생기기 전 기록은 통과로 봄
+const reviewing = new Set();
+function startReview(l) {
+  if (reviewing.has(l.id)) return;
+  reviewing.add(l.id);
+  requestReview(l).then((r) => {
+    reviewing.delete(l.id);
+    const cur = market.get(l.id);
+    if (!cur || cur.review !== 'pending') return;
+    cur.review = r.decision === 'approved' ? 'approved' : 'rejected';
+    cur.reviewNote = r.note || '';
+    persist();
+    reviewListeners.forEach((fn) => fn(cur));
+  });
+}
+// 검수 결과 알림 (엔진이 "검수 통과!" 알림을 띄움)
+const reviewListeners = new Set();
+export const onReviewed = (fn) => { reviewListeners.add(fn); return () => reviewListeners.delete(fn); };
 
 // ---------- 처음부터 상점에 있는 다른 주민 작품 (빈 상점이 되지 않게) ----------
 function art(draw) {
@@ -113,10 +144,24 @@ const star = (g, x, y, r, fill) => {
   for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
   g.closePath(); g.fillStyle = fill; g.fill();
 };
+// 옆에서 본 동글동글 자동차 (처음 작품용)
+function car(g, S, body, win, van = false) {
+  g.fillStyle = body;
+  g.beginPath(); g.roundRect(S * 0.1, S * 0.5, S * 0.8, S * 0.2, S * 0.08); g.fill();
+  g.beginPath(); g.roundRect(S * (van ? 0.14 : 0.24), S * (van ? 0.3 : 0.36), S * (van ? 0.66 : 0.48), S * 0.2, S * 0.08); g.fill();
+  g.fillStyle = win;
+  g.beginPath(); g.roundRect(S * (van ? 0.18 : 0.29), S * (van ? 0.34 : 0.4), S * 0.17, S * 0.1, S * 0.03); g.fill();
+  g.beginPath(); g.roundRect(S * (van ? 0.4 : 0.5), S * (van ? 0.34 : 0.4), S * 0.17, S * 0.1, S * 0.03); g.fill();
+  for (const x of [0.28, 0.72]) {
+    g.fillStyle = '#3b3b44'; g.beginPath(); g.arc(S * x, S * 0.72, S * 0.09, 0, 7); g.fill();
+    g.fillStyle = '#d9d9de'; g.beginPath(); g.arc(S * x, S * 0.72, S * 0.04, 0, 7); g.fill();
+  }
+  g.fillStyle = '#fff6dc'; g.beginPath(); g.arc(S * 0.86, S * 0.56, S * 0.03, 0, 7); g.fill();
+}
 function seedListings() {
   if (typeof document === 'undefined') return [];
   const t0 = Date.now() - 86400000;
-  const L = (id, kind, name, price, base, creatorName, draw, i) => ({ id: `seed-${id}`, kind, name, price, base, art: art(draw), creatorKey: `npc:${creatorName}`, creatorName, at: t0 + i * 60000, active: true, fee: MARKET_KINDS[kind].fee });
+  const L = (id, kind, name, price, base, creatorName, draw, i) => ({ id: `seed-${id}`, kind, name, price, base, art: art(draw), modelUrl: null, creatorKey: `npc:${creatorName}`, creatorName, at: t0 + i * 60000, active: true, review: 'approved' });
   return [
     L('heart', 'top', '하트 뿅뿅 티', 240, '#ffd6e0', '냥시장', (g, S) => { heart(g, S / 2, S * 0.5, S * 0.22, '#ff6b8b'); heart(g, S * 0.24, S * 0.25, S * 0.06, '#ffffff'); heart(g, S * 0.78, S * 0.78, S * 0.07, '#ffffff'); }, 1),
     L('star', 'top', '밤하늘 별 티', 320, '#3a3f6b', '도토리', (g, S) => { star(g, S * 0.5, S * 0.45, S * 0.16, '#ffd166'); [[0.2, 0.2], [0.8, 0.25], [0.3, 0.75], [0.75, 0.7], [0.55, 0.85]].forEach(([x, y]) => star(g, S * x, S * y, S * 0.05, '#fff6dc')); }, 2),
@@ -136,6 +181,9 @@ function seedListings() {
       g.fillStyle = '#ffffff'; g.fillRect(S * 0.2, S * 0.58, S * 0.6, S * 0.1);
       g.fillStyle = '#a8743f'; for (const x of [0.18, 0.76]) g.fillRect(S * x, S * 0.76, S * 0.06, S * 0.18);
     }, 5),
+    L('minicar', 'car', '말랑 미니카', 900, '#ffffff', '냥시장', (g, S) => car(g, S, '#ff8fa3', '#ffffff'), 7),
+    L('bluevan', 'car', '하늘 캠핑밴', 1400, '#ffffff', '도토리', (g, S) => { car(g, S, '#7bc8f6', '#fff6dc', true); }, 8),
+    L('lemon', 'car', '레몬 택시', 1100, '#ffffff', '모카', (g, S) => { car(g, S, '#ffd166', '#2b1d14'); g.fillStyle = '#2b1d14'; g.fillRect(S * 0.42, S * 0.3, S * 0.16, S * 0.06); }, 9),
     L('flowerpot', 'furniture', '해바라기 화분', 260, '#ffffff', '모카', (g, S) => {
       g.fillStyle = '#5fae7a'; g.fillRect(S * 0.48, S * 0.35, S * 0.05, S * 0.35);
       g.fillStyle = '#ffd166'; for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; g.beginPath(); g.arc(S * 0.5 + Math.cos(a) * S * 0.11, S * 0.28 + Math.sin(a) * S * 0.11, S * 0.06, 0, 7); g.fill(); }
@@ -146,3 +194,5 @@ function seedListings() {
 }
 
 data = load();
+// 창을 닫았다 열면 검수 중이던 작품을 다시 검수 요청
+for (const l of data.listings) if (l.review === 'pending') startReview(l);

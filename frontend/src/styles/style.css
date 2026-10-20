@@ -690,7 +690,7 @@ button, input { font-family: inherit; color: inherit; }
 .studio-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 18px; }
 .studio-draw { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .studio-canvas { position: relative; width: min(100%, 340px); aspect-ratio: 1; border-radius: 18px; overflow: hidden; box-shadow: inset 0 0 0 3px var(--line); align-self: center; touch-action: none; }
-.studio-canvas.furniture { background: repeating-conic-gradient(#f3ead8 0 25%, #fffaf0 0 50%) 0 0 / 22px 22px; }
+.studio-canvas.furniture, .studio-canvas.car { background: repeating-conic-gradient(#f3ead8 0 25%, #fffaf0 0 50%) 0 0 / 22px 22px; }
 .studio-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 .studio-canvas .studio-guide { pointer-events: none; }
 .studio-tools { display: flex; flex-direction: column; gap: 6px; }
