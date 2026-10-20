@@ -8,9 +8,14 @@ import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
 
 const W = 4.4, D = 3.4;
+// 간판이 지붕에 가려지지 않게: 평지붕 판(앞으로 D/2+0.15)보다 앞 · 뾰족지붕은 처마(앞으로 ~D/2+0.5) 끝에 매달기
+const HIP_SIGN = { y: 2.52, z: D / 2 + 0.62 };
 
-function signboard(add, text, { w = 3.0, h = 0.6, bg = '#fff6dc', fg = '#6b4f2e', y = 2.7, z = D / 2 + 0.08 } = {}) {
-  const tex = signTexture(text, { w: Math.round(w * 40), h: Math.round(h * 40), size: Math.round(h * 24), bg, fg });
+function signboard(add, text, { w = 3.0, h = 0.6, bg = '#fff6dc', fg = '#6b4f2e', y = 2.7, z = D / 2 + 0.24 } = {}) {
+  // 여러 줄이면 줄 수만큼 글씨를 줄여서 판 안에 다 들어가게
+  const n = String(text).split('\n').length, ph = Math.round(h * 40);
+  const size = n > 1 ? Math.floor((ph - 6) / n) - 2 : Math.round(h * 24);
+  const tex = signTexture(text, { w: Math.round(w * 40), h: ph, size, bg, fg });
   const wood = toonMat('#e9b98f');
   const m = new THREE.Mesh(rbox(w, h, 0.12), [wood, wood, wood, wood, toonMat({ map: tex }), wood]);
   m.position.set(0, y, z);
@@ -85,7 +90,7 @@ export const SHOP_BUILDERS = {
     for (let y = 0.5; y < 2.7; y += 0.32) M.box(W + 0.02, 0.03, D + 0.02, '#d07c62', 0, y, 0); // 벽돌 줄
     // 창 안의 마네킹
     for (const sx of [-1.45, 1.45]) { M.sphere(0.14, '#fff8ec', sx, 1.62, D / 2 - 0.15); M.cyl(0.18, 0.24, 0.5, sx < 0 ? '#ffd166' : '#c3a6ff', sx, 1.25, D / 2 - 0.15, 10); }
-    signboard(add, 'SEONGSU SELECT\n성수 편집샵', { w: 3.0, h: 0.7, bg: '#3b3b44', fg: '#ffffff', y: 3.05 });
+    signboard(add, 'SEONGSU SELECT\n성수 편집샵', { w: 3.0, h: 0.85, bg: '#3b3b44', fg: '#ffffff', y: 3.1 });
     // 옷걸이 간판
     M.cyl(0.04, 0.04, 0.9, '#3b3b44', 2.5, 2.4, D / 2 + 0.3, 6);
     sign('성수 편집샵', '성수 편집샵 (성동구)', ['성수동 카페거리 옆 편집샵이에요.\n옷을 사고, 안 입는 옷은 반값에 팔 수 있어요.'], -2.9, D / 2 + 0.9);
@@ -116,7 +121,7 @@ export const SHOP_BUILDERS = {
     pole.position.set(2.45, 1.4, D / 2 + 0.25); add(pole);
     M.sphere(0.2, '#ffffff', 2.45, 2.0, D / 2 + 0.25); M.sphere(0.2, '#ffffff', 2.45, 0.8, D / 2 + 0.25);
     world.spinners = world.spinners || []; world.spinners.push(t);
-    signboard(add, '홍대 헤어살롱', { w: 2.6, h: 0.5, bg: '#ffffff', fg: '#8a6bc7', y: 2.62 });
+    signboard(add, '홍대 헤어살롱', { w: 2.6, h: 0.5, bg: '#ffffff', fg: '#8a6bc7', ...HIP_SIGN });
     sign('홍대 헤어살롱', '홍대 헤어살롱 (마포구)', ['홍대 거리의 미용실이에요.\n머리 모양과 색을 바꿀 수 있어요. 동물 주민은 털색도!'], -2.9, D / 2 + 0.9);
     void l;
   },
@@ -125,7 +130,7 @@ export const SHOP_BUILDERS = {
     const { M, add, sign } = ctx;
     building(ctx, { shop: 'furniture', label: '가구점 들어가기', wall: '#f5dcbc', trim: '#a8743f', roof: 'hip', roofCol: '#a8743f', door: '#a8743f', glass: '#fff3d6', awning: ['#ffd166', '#ffffff'] });
     for (const sx of [-1.45, 1.45]) { M.box(0.7, 0.25, 0.3, '#7fcb98', sx, 1.05, D / 2 - 0.2); M.box(0.7, 0.3, 0.1, '#7fcb98', sx, 1.25, D / 2 - 0.32); }
-    signboard(add, '논현 가구점', { w: 2.6, h: 0.5, bg: '#fff6dc', fg: '#a8743f', y: 2.62 });
+    signboard(add, '논현 가구점', { w: 2.6, h: 0.5, bg: '#fff6dc', fg: '#a8743f', ...HIP_SIGN });
     // 앞에 내놓은 의자
     M.box(0.5, 0.08, 0.5, '#c99468', 2.7, 0.5, D / 2 + 0.6); M.box(0.5, 0.5, 0.08, '#c99468', 2.7, 0.75, D / 2 + 0.38);
     for (const [dx, dz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) M.box(0.06, 0.46, 0.06, '#a8743f', 2.7 + dx, 0.23, D / 2 + 0.6 + dz);
@@ -150,7 +155,7 @@ export const SHOP_BUILDERS = {
     // 우체통 + 이름표 (이름은 들어올 때 바꿈)
     M.cyl(0.05, 0.05, 0.9, '#c99468', -2.6, 0.45, D / 2 + 0.7, 6);
     M.box(0.45, 0.32, 0.3, '#ff8fa3', -2.6, 1.0, D / 2 + 0.7);
-    const plate = signboard(add, '우리 집', { w: 1.8, h: 0.42, y: 2.62 });
+    const plate = signboard(add, '우리 집', { w: 1.8, h: 0.42, ...HIP_SIGN });
     world.homePlate = plate;
     // 꽃밭
     for (let i = 0; i < 6; i++) M.sphere(0.13, ['#ff8fa3', '#ffd166', '#ffffff'][i % 3], -2.1 + i * 0.25 + (i > 2 ? 3.0 : 0), 0.3, D / 2 + 0.35);
