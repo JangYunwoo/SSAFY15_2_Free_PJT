@@ -47,6 +47,9 @@ app:
   analytics:
     # 테스트 고정값. 실제 비밀값이 아니다.
     actor-secret: test-analytics-secret
+  ops:
+    # 감시 스케줄러가 테스트 중에 끼어들지 않게 아주 길게 둔다 (테스트는 check() 를 직접 부른다)
+    monitor-interval-ms: 3600000
 
 logging:
   level:
