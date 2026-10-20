@@ -1144,8 +1144,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       makeLook = S.name ? defaultLook() : { ...makeLook };
       transition(() => setMode('make'));
     },
-    continueGame() {
+    async continueGame() {
       if (!S.name) return;
+      // 시작할 때 확인이 실패했어도 지금은 세션이 살아 있을 수 있다. 안내 전에 서버에 다시 묻는다
+      if (save.member && !save.authenticated) await save.resume();
       if (save.member && !save.authenticated) { ui.set({ authExpired: true }); return; }
       sfx.unlock(); sfx.open();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
