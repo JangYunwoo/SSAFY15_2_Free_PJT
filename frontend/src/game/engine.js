@@ -476,7 +476,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     keys.clear();
     ui.set({ garage: { tab }, bag: null, questLog: null });
   }
-
   function openCab() {
     if (cab || subway || tour || mode !== 'world') return;
     if (taxi.riding) { toast('수상택시에서 내린 다음 택시를 부를 수 있어요'); return; }
