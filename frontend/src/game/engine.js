@@ -29,6 +29,7 @@ import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { findWalkingRoute, routeProgress, reachedDestination } from './navigation.js';
 import { onSessionExpired, invalidateSession, sessionVersion } from '../api/v1.js';
 import { FruitQuest } from './quest.js';
+import { StoryQuests } from './storyQuest.js';
 import { Car } from './car.js';
 import { equipMyVehicle, equipDrawnCar } from './myVehicle.js';
 import { prefs } from './prefs.js';
@@ -73,6 +74,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const taxi = new WaterTaxi(world);
   const stage = new MakeStage(); // 주민 만들기 무대 (섬과 따로)
   const quest = new FruitQuest(world); // MVP 2 과일 심부름 (경동시장 청과상)
+  const story = new StoryQuests(world); // 12/12 안내원 이야기 퀘스트 (명소 찾아가기 체인)
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 벨 잔액
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
   const housing = new Housing(); // MVP 5 회원 집 (분양·입장·가구 배치는 서버 기준)
@@ -199,7 +201,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     if (m !== 'interior') ui.set({ shop: null, placing: null, place: null });
     if (m !== 'world' && car.driving) car.leave();
-    if (m === 'make' || m === 'title') { quest.stop(); net.close(); ui.set({ chatOpen: false, mapBig: false }); }
+    if (m === 'make' || m === 'title') { quest.stop(); story.stop(); net.close(); ui.set({ chatOpen: false, mapBig: false }); }
     else if (S.name) net.open();
     if (m === 'make') { player?.position.set(0, 0, 0); rebuildPlayer(); makeView.spin = 0; }
     if (m === 'title' && player) player.visible = false;
@@ -339,7 +341,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 회원은 '내 집' 문으로 부동산에 들어가 자기 집을 고름 (손님은 예전처럼 이번 판 집)
     if (nearest.kind === 'shop') { sfx.open(); enterShop(nearest.shop === 'home' && save.member && save.authenticated ? { ...nearest, shop: 'realty' } : nearest); return; }
     if (nearest.kind === 'dialog') { sfx.click(); openDialog(nearest); }
-    if (nearest.kind === 'quest') { sfx.click(); openDialog(quest.talk()); return; }
+    if (nearest.kind === 'quest') { sfx.click(); openDialog(nearest.npcCode ? story.talk(nearest) : quest.talk()); return; }
     if (nearest.kind === 'fruit') { quest.pick(nearest); return; }
     if (nearest.kind === 'subway') { sfx.open(); openSubway(nearest.station); }
     if (nearest.kind === 'watertaxi') {
@@ -919,7 +921,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     U.uCurve.value = WORLD_CURVE;
     ui.set({ touring: false });
     snapCamera();
-    if (dayNight.sample(gameMinutes / 60).night > 0.5) {
+    // 회원의 야경 보상은 서버 퀘스트(해치 안내원 '팔각정 야경')가 한 번만 지급. 손님 도장은 이번 판 메모리에만
+    if (save.member) toast(dayNight.sample(gameMinutes / 60).night > 0.5 ? '반짝반짝 서울섬 야경이에요 🌃' : '해가 진 뒤에 다시 보면 반짝이는 야경을 볼 수 있어요! (해치 안내원의 \'팔각정 야경\' 퀘스트)');
+    else if (dayNight.sample(gameMinutes / 60).night > 0.5) {
       const got = await save.stamp('nightView', 50);
       if (got) { sfx.gold(); toast(`🌃 서울섬 야경 도장을 받았어요! +${got}벨`); }
       else toast('반짝반짝 서울섬 야경이에요 🌃');
@@ -1119,6 +1123,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.fillStyle = '#e14e57'; mctx.beginPath(); mctx.arc(x, y, 4 * dpr, 0, Math.PI * 2); mctx.fill();
       if (big) label(mapTarget.name, x, y - 21 * dpr, '#b32a36');
     }
+    // 이야기 퀘스트의 남은 목표 장소 (초록 마름모 · 밤 전용은 보라)
+    for (const g of story.targets()) {
+      const x = sx(g.x), y = sy(g.z), r = (big ? 6 : 4.5) * dpr;
+      if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      mctx.fillStyle = g.nightOnly ? '#a99cff' : '#3cb46e'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
+      mctx.beginPath(); mctx.moveTo(x, y - r); mctx.lineTo(x + r, y); mctx.lineTo(x, y + r); mctx.lineTo(x - r, y); mctx.closePath(); mctx.fill(); mctx.stroke();
+      if (showNames) label(g.label, x, y - r - 4 * dpr, '#22744a');
+    }
     // 다른 주민들
     for (const o of others.dots()) {
       const x = sx(o.x), y = sy(o.z);
@@ -1224,7 +1236,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       renderer.render(stage.scene, cam2);
     } else if (mode === 'world') {
       if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null); tickClock(dt); if (tour.update(dt)) endTour(); }
-      else { updateWorld(dt, t); rememberPos(dt); quest.update(dt, t); }
+      else { updateWorld(dt, t); rememberPos(dt); quest.update(dt, t); story.update(dt, t, player.position, dayNight.sample(gameMinutes / 60).night > 0.5); }
       syncOthers(dt, t, !tour);
       dayNight.update(gameMinutes / 60, t, camera.position);
       world.followSun(tour ? tour.focus : player.position);
@@ -1280,7 +1292,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 시작 화면 · 주민 만들기
     async adoptAccount(me) {
       marketAppearance.clear();
-      quest.stop(); net.close(); others.clear(); invalidateSession(); leaveRoomGame(); lobby.reset();
+      quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); leaveRoomGame(); lobby.reset();
       housing.reset(); ui.set({ home: null });
       await save.adoptMember(me); makeLook = { ...S.look };
       ui.set({ authExpired: false, quest: null, bag: null, questLog: null, result: null, ranking: null });
@@ -1288,14 +1300,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     endSession() {
       marketAppearance.clear();
-      quest.stop(); net.close(); others.clear(); invalidateSession(); leaveRoomGame(); lobby.reset(); save.guest(); housing.reset(); ui.set({ home: null });
+      quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); leaveRoomGame(); lobby.reset(); save.guest(); housing.reset(); ui.set({ home: null });
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
       market.refresh(null);
     },
     saved: () => (S.name ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
     resumed: () => resumed,
     titleShot: (key) => titleShot(key),
-    toTitle() { quest.stop(); sfx.click(); transition(() => { setMode('title'); titleShot('home'); }); },
+    toTitle() { quest.stop(); story.stop(); sfx.click(); transition(() => { setMode('title'); titleShot('home'); }); },
     startNew() {
       sfx.unlock(); sfx.open();
       makeLook = S.name ? defaultLook() : { ...makeLook };
@@ -1308,6 +1320,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (save.member && !save.authenticated) { ui.set({ authExpired: true }); return; }
       sfx.unlock(); sfx.open();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
+      story.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); });
       equipMyCar();
       // 집 안에서 창을 닫았으면 그 집 안에서 이어감 (나가면 들어가기 전 자리로)
@@ -1324,6 +1337,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       await save.login(name, look);
       updateHomePlate();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
+      story.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       transition(() => { setMode('world'); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); });
       equipMyCar();
     },
@@ -1377,7 +1391,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null, targets);
     },
     // 퀘스트를 주는 주민 (섬에 세워 둔 자리): { x, z, giver, place }
-    questGiver(code) { const it = world.interactables.find((i) => i.kind === 'quest' && i.questCode === code); return it ? { x: it.x, z: it.z, giver: it.giver, place: it.place } : null; },
+    questGiver(code) { const it = world.interactables.find((i) => i.kind === 'quest' && (i.questCode === code || i.questCodes?.includes(code))); return it ? { x: it.x, z: it.z, giver: it.giver, place: it.place } : null; },
     // 큰 지도를 열고 그 자리를 가운데에 핀으로 보여 줌
     showOnMap(x, z, label) {
       ui.set({ questLog: null, bag: null });
@@ -1530,7 +1544,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     padKey(code, down) { if (down) { keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
     dispose() {
       marketAppearance.clear();
-      quest.dispose(); offExpired();
+      quest.dispose(); story.dispose(); offExpired();
       stopNavigation();
       cancelAnimationFrame(raf);
       net.close(); others.clear(); offReviewed();
@@ -1545,7 +1559,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   const offExpired = onSessionExpired(() => {
     if (!save.member) return;
-    marketAppearance.clear(); quest.stop(); save.expire(); net.close(); others.clear(); market.refresh(null);
+    marketAppearance.clear(); quest.stop(); story.stop(); save.expire(); net.close(); others.clear(); market.refresh(null);
     leaveRoomGame(); lobby.reset();
     ui.set({ authExpired: true, bag: null, questLog: null, result: null, ranking: null });
   });
