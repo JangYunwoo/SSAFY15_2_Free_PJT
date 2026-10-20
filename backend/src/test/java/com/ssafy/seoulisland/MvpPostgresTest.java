@@ -117,6 +117,31 @@ class MvpPostgresTest {
         assertThat(last.path("nextCursor").isNull()).isTrue();
     }
 
+    @Test void taxi_fare_debits_once_and_refuses_bad_fares() throws Exception {
+        User u=new User();
+        var ride=Map.of("destination","남산타워","fare",30);
+        assertThat(u.write("/taxi-rides","poor",ride,422).path("code").asText()).isEqualTo("INSUFFICIENT_COIN");
+        db.sql("UPDATE players SET coin_balance=100 WHERE id=?").param(u.player).update();
+        var first=u.write("/taxi-rides","ride-1",ride,201);
+        assertThat(first.path("coinBalance").asLong()).isEqualTo(70);
+        assertThat(u.write("/taxi-rides","ride-1",ride,201)).isEqualTo(first);
+        u.write("/taxi-rides","ride-1",Map.of("destination","남산타워","fare",31),409);
+        assertThat(u.write("/taxi-rides","cheap",Map.of("destination","남산타워","fare",1),400).path("code").asText()).isEqualTo("INVALID_FARE");
+        u.write("/taxi-rides","huge",Map.of("destination","남산타워","fare",1_000_000),400);
+        u.write("/taxi-rides","negative",Map.of("destination","남산타워","fare",-50),400);
+        u.write("/taxi-rides","blank",Map.of("destination"," ","fare",30),400);
+        u.write("/taxi-rides","extra",Map.of("destination","남산타워","fare",30,"coinBalance",9999),400);
+        u.write("/taxi-rides",null,ride,400);
+        assertThat(u.write("/taxi-rides","too-far",Map.of("destination","잠실","fare",71),422).path("details").path("coinBalance").asLong()).isEqualTo(70);
+        assertThat(u.balance()).isEqualTo(70);
+        var history=u.call("GET","/me/coin-transactions",null,null,200).path("items");
+        assertThat(history.size()).isEqualTo(1);
+        assertThat(history.get(0).path("reasonType").asText()).isEqualTo("TAXI_FARE");
+        assertThat(history.get(0).path("amount").asLong()).isEqualTo(-30);
+        assertThat(history.get(0).path("balanceAfter").asLong()).isEqualTo(70);
+        new Browser().call("POST","/taxi-rides","anon",ride,401);
+    }
+
     @Test void collection_replay_duplicate_throttle_and_owner_isolation() throws Exception {
         User u=new User(); User other=new User(); UUID run=u.accept();
         var body=Map.of("questRunId",run);

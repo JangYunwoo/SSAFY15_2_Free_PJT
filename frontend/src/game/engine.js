@@ -499,10 +499,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const d = cab?.list[i];
     if (!d) return;
     if (d.near) { toast('바로 근처예요. 걸어가 봐요!'); return; }
-    if (save.member) { toast('회원 택시 결제는 아직 준비 중이에요. 도보·순환열차를 이용해 주세요.'); return; }
     if (d.fare > S.coins) { sfx.miss(); toast(`벨이 ${d.fare - S.coins}개 모자라요`); return; }
     closeCab();
-    if (!(await save.spend(d.fare, 'taxi'))) { sfx.miss(); toast('벨이 모자라요'); return; }
+    const paid = await save.rideTaxi(d.name, d.fare);
+    if (!paid.ok) { sfx.miss(); if (paid.message) toast(paid.message); return; }
     sfx.coin();
     let spot = [d.x, d.z];
     for (let r = 0; r <= 4; r += 0.5) {

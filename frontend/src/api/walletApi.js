@@ -1,6 +1,6 @@
 // ============================================================
 //  MVP 2 가방·벨 내역 API — docs/erd-api-design.md 8.5
-//  모든 증감은 서버 원장(item_transactions · coin_transactions)에 남고, 여기서는 읽기만 함
+//  모든 증감은 서버 원장(item_transactions · coin_transactions)에 남음. 여기서 바꾸는 건 택시 요금뿐
 // ============================================================
 import { call } from './v1.js';
 
@@ -11,6 +11,9 @@ export const walletApi = {
   wallet: () => call('GET', '/me/wallet'),
   // GET /api/v1/me/coin-transactions?cursor=&size=20 → { items: [{ id, amount, reasonType, reasonId, balanceAfter, createdAt }], nextCursor }
   coinTransactions: (cursor, size = 20) => call('GET', `/me/coin-transactions?size=${size}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`),
+  // POST /api/v1/taxi-rides { destination, fare } + Idempotency-Key → 201 { operationId, destination, fare, coinBalance }
+  //  벨이 모자라면 422 INSUFFICIENT_COIN { details: { fare, coinBalance } }
+  rideTaxi: (destination, fare, key) => call('POST', '/taxi-rides', { destination, fare }, key),
 };
 
 // 아이템 코드 → 보여 줄 이름·그림 (서버가 name 을 주면 그걸 씀)
