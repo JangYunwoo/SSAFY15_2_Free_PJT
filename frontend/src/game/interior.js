@@ -52,6 +52,11 @@ export const SHOP_INFO = {
     keeper: { name: '부릉 사장', tag: '#3A7BD5', look: npcLook({ type: 'dog', fur: '#c98a4b', shirt: '#5aa9e6', pants: '#3b3b44', accent: '#9a6a43' }) },
     lines: ['어서 오세요멍! 부릉부릉 자동차 매장이에요.\n주민들이 직접 그린 자동차 디자인을 팔아요멍.', '마음에 드는 디자인을 사 두세요멍.\n직접 그려서 올리면 팔릴 때마다 수익이 생겨요멍!'],
   },
+  realty: {
+    title: '서울섬 부동산', floor: '#e8dcc8', wall: '#fff8ec', accent: '#8fc0a9', panel: 'realty',
+    keeper: { name: '복덕방 너구리', tag: '#5B8C6F', look: npcLook({ type: 'bear', fur: '#8a7a6a', shirt: '#8fc0a9', pants: '#4a5a6a', accent: '#3b3b44' }) },
+    lines: ['어서 오세요, 서울섬 부동산이에요.\n종로 흥인지문 옆 호실을 분양하고 있어요.', '집을 사면 기본 가구가 함께 들어가요.\n산 집은 언제든 여기서 들어갈 수 있어요.'],
+  },
   home: { title: '내 집', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3', panel: null },
 };
 
@@ -261,6 +266,13 @@ export class Interior {
     this.rebuildFurniture();
     this.startPlacing(f.h.itemId, f.h);
     this.onLayout?.(this.layout);
+  }
+  // 서버가 돌려준 배치로 바꿈 (저장이 거절됐을 때)
+  setLayout(items) {
+    if (this.kind !== 'home') return;
+    if (this.placing) { this.scene.remove(this.placing.ghost); this.placing = null; }
+    this.layout = items.map(({ itemId, x, z, rot }) => ({ itemId, x, z, rot: rot || 0 }));
+    this.rebuildFurniture();
   }
   // 가구를 더 놓을 수 있는지: 가진 개수 - 놓인 개수
   placedCount(itemId) { return this.layout.filter((h) => h.itemId === itemId).length + (this.placing?.it.id === itemId ? 1 : 0); }

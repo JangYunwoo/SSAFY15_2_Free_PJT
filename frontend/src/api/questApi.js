@@ -22,6 +22,9 @@ export const questApi = {
   listSpawns: () => call('GET', '/collectibles'),
   // POST /api/v1/collectibles/{spawnId}/collect → { itemCode, inventoryQuantity, questRun: { id, status, currentCount, targetCount } }
   collect: (spawnId, questRunId, key) => call('POST', `/collectibles/${spawnId}/collect`, { questRunId }, key),
+  // POST /api/v1/quest-runs/{runId}/checkpoints/{code} { x, z } → { checkpointCode, questRun }
+  //  장소 찾아가기(VISIT) 도착 기록. 서버가 거리·밤 조건·중복을 다시 확인함
+  arrive: (runId, code, pos, key) => call('POST', `/quest-runs/${runId}/checkpoints/${code}`, pos, key),
   // POST /api/v1/quest-runs/{runId}/claim → 201 { questRunStatus, consumedItems, grantedCoins, coinBalance }
   claim: (runId, key) => call('POST', `/quest-runs/${runId}/claim`, null, key),
   // GET /api/v1/me/inventory

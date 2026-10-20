@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND } from './textures.js';
+import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
 import { SeoulMap, T, WK, ZN, NX, NZ, HX, HZ, GU, ACTOR } from './seoulMap.js';
@@ -115,6 +115,37 @@ function starGeometry() {
 const SIGN_CLEAR = 3.5;
 const LAMP_SIGN_CLEAR = 2.5;
 const SPAWN_CLEAR = 10;
+const SHADOW_R = 30;     // 해 그림자를 그리는 반경 (내 주변)
+const SHADOW_STEP = 1;   // 그림자 상자가 따라오는 간격
+
+// 땅 그림의 알파에 바닥 종류를 담아 둠 (0.5 넘으면 다 보임 · 셰이더가 종류별 디테일을 고름)
+//  광장 200 · 길 220 · 모래·흙 240 · 잔디·숲 255
+const KIND_ALPHA = { plaza: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255 };
+function groundDetailMat(m) {
+  const D = groundDetail(), base = m.onBeforeCompile;
+  m.onBeforeCompile = (sh) => {
+    base(sh);
+    sh.uniforms.gPave = { value: D.pave }; sh.uniforms.gCobble = { value: D.cobble }; sh.uniforms.gGrass = { value: D.grass };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D gPave; uniform sampler2D gCobble; uniform sampler2D gGrass;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          float gk = diffuseColor.a;
+          float wPlaza = 1.0 - smoothstep(0.80, 0.84, gk);
+          float wPath = smoothstep(0.80, 0.84, gk) * (1.0 - smoothstep(0.88, 0.92, gk));
+          float wGrass = smoothstep(0.96, 0.99, gk);
+          vec2 wp = vStW.xz;
+          float pv = texture2D(gPave, wp / ${DETAIL_SPAN.pave.toFixed(1)}).r * 2.0;
+          float cb = texture2D(gCobble, wp / ${DETAIL_SPAN.cobble.toFixed(1)}).r * 2.0;
+          diffuseColor.rgb *= mix(1.0, pv, wPlaza) * mix(1.0, cb, wPath);
+          vec4 gd = texture2D(gGrass, wp / ${DETAIL_SPAN.grass.toFixed(1)});
+          diffuseColor.rgb = mix(diffuseColor.rgb, gd.rgb, gd.a * wGrass);
+          diffuseColor.a = gk > 0.5 ? 1.0 : 0.0;
+        }`);
+  };
+  m.customProgramCacheKey = () => 'seoulisland-ground';
+  return m;
+}
 
 export class World {
   constructor() {
@@ -181,21 +212,46 @@ export class World {
     }
   }
 
-  // ---------- 빛 (그림자 맵 대신 동그란 그림자) ----------
+  // ---------- 빛 · 그림자 ----------
+  //  해 그림자는 내 주변(SHADOW_R)만 그림 · 주민·동물 발밑 동그란 그림자는 그대로
   buildLights() {
     this.hemi = new THREE.HemisphereLight('#ffffff', '#6aa84a', 1.8);
     this.scene.add(this.hemi);
     const sun = new THREE.DirectionalLight('#fff1d6', 2.2);
     sun.position.set(30, 50, 25);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const sc = sun.shadow.camera;
+    sc.left = sc.bottom = -SHADOW_R; sc.right = sc.top = SHADOW_R; sc.near = 1; sc.far = 120; sc.updateProjectionMatrix();
+    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
     this.scene.add(sun, sun.target);
     this.sun = sun;
     this.sunOffset = sun.position.clone();
     this.amb = new THREE.AmbientLight('#ffffff', 0.1);
     this.scene.add(this.amb);
+    this._shadowN = -1; this._shadowT = 0;
   }
   followSun(p) {
-    this.sun.position.copy(p).add(this.sunOffset);
-    this.sun.target.position.copy(p);
+    // 그림자 칸에 맞춰 조금씩 끊어 따라감 (걸을 때 가장자리가 떨리지 않게)
+    const s = SHADOW_STEP, x = Math.round(p.x / s) * s, z = Math.round(p.z / s) * s;
+    this.sun.position.set(x, 0, z).add(this.sunOffset);
+    this.sun.target.position.set(x, 0, z);
+    // 가게·집·차처럼 나중에 붙는 것도 그림자를 드리우게 (가끔 한 번씩 훑음)
+    const now = performance.now();
+    if (this.scene.children.length !== this._shadowN || now - this._shadowT > 3000) this.markShadows(now);
+  }
+  markShadows(now = performance.now()) {
+    this._shadowN = this.scene.children.length; this._shadowT = now;
+    this.scene.traverse((o) => {
+      if (!o.isMesh || o.userData.shadowSet) return;
+      o.userData.shadowSet = true;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (!m || m.transparent || m.isMeshBasicMaterial) return;
+      const bb = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox);
+      const flat = Math.min(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) < 0.02; // 땅·물·길 같은 판
+      o.receiveShadow = true;
+      if (!flat) o.castShadow = true;
+    });
   }
 
   // ---------- 땅: 타일맵을 둥글게 다듬어 한 장의 그림으로 ----------
@@ -245,8 +301,8 @@ export class World {
       forest: pattern(GROUND.forest, (g) => { blobs('#62bc48', 0.5, 5, 9, 5)(g); g.strokeStyle = '#358f25'; g.lineWidth = 1.6; for (let i = 0; i < 8; i++) { const x = 4 + r() * 56, y = 4 + r() * 54; g.beginPath(); g.moveTo(x - 2, y); g.lineTo(x - 0.7, y + 3.5); g.moveTo(x + 2, y); g.lineTo(x + 0.7, y + 3.5); g.stroke(); } }),
       sand: pattern(GROUND.sand, blobs(GROUND.sandDk, 0.5, 6, 5, 3)),
       path: pattern(GROUND.path, blobs(GROUND.pathDk, 0.6, 5, 6, 4)),
-      // 보도블록: 엇갈린 돌 줄눈만 옅게 (분홍 체크무늬 없음)
-      plaza: pattern(GROUND.plaza, (g) => { g.fillStyle = GROUND.plazaLine; for (let i = 0; i < 4; i++) { g.fillRect(0, i * 16, 64, 1.5); for (let j = 0; j < 2; j++) g.fillRect(((j * 32 + (i % 2) * 16) % 64), i * 16, 1.5, 16); } }),
+      // 보도블록: 돌 무늬는 셰이더의 바닥 디테일(groundDetail)이 그림
+      plaza: pattern(GROUND.plaza),
       soil: pattern(GROUND.soil, (g) => { g.strokeStyle = GROUND.soilDk; g.lineWidth = 3; g.lineCap = 'round'; for (let y = 8; y < 64; y += 16) { g.beginPath(); g.moveTo(2, y); g.lineTo(62, y); g.stroke(); } }),
     };
     const order = [['soil', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];
@@ -257,16 +313,16 @@ export class World {
       for (let px = 0; px < W; px++) {
         const fx = (px + 0.5) / P, o = (py * W + px) * 4;
         if (!visibleTerrain(m, F.land, STREAM, fx - HX, fz - HZ)) { d[o + 3] = 0; continue; }
-        let pt = PT.grass;
-        for (const [name, thr] of order) if (World.sample(F[name], fx, fz) > thr) { pt = PT[name]; break; }
+        let pt = PT.grass, kind = 'grass';
+        for (const [name, thr] of order) if (World.sample(F[name], fx, fz) > thr) { pt = PT[name]; kind = name; break; }
         const q = ((py & 63) * 64 + (px & 63)) * 4;
-        d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = 255;
+        d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = KIND_ALPHA[kind];
       }
     }
     ctx.putImageData(img, 0, 0);
     const tex = canvasTexture(c);
     tex.anisotropy = 8;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, 132, 110), toonMat({ map: tex, alphaTest: 0.5 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, 132, 110), groundDetailMat(toonMat({ map: tex, alphaTest: 0.5 })));
     ground.rotation.x = -Math.PI / 2;
     this.scene.add(ground);
     this.groundMesh = ground;
@@ -331,6 +387,7 @@ export class World {
     for (const list of cells.values()) buildTrees(this, this.map, list);
     this.buildFlowers();
     this.buildGlows();
+    this.buildLampMap();
   }
 
   addMarker(x, y, z) {
@@ -473,7 +530,7 @@ export class World {
       im.frustumCulled = false;
       this.scene.add(im); return im;
     });
-    for (const p of spots) this.glowSpots.push([p.x, 2.3, p.z, 2.4, '#ffb867']);
+    for (const p of spots) this.glowSpots.push([p.x, 2.3, p.z, 3.0, '#ffb867']);
   }
   // 불빛 번짐 (원래 서울섬 glow 스프라이트를 한꺼번에 그리는 점들로)
   buildGlows() {
@@ -498,13 +555,39 @@ export class World {
       this.scene.add(pts); this.glowMats.push(m);
     }
   }
+  // 가로등 아래 빛 고임: 불빛 자리마다 둥글게 번지는 빛을 땅 크기 그림 한 장에 미리 그려 둠
+  //  (가로등 수백 개를 진짜 빛으로 켜면 무거워서) → toon.js가 땅·벽 아래쪽에 더해 줌
+  buildLampMap() {
+    const Q = 4, w = NX * Q, h = NZ * Q;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'lighter';
+    const col = new THREE.Color();
+    for (const [x, y, z, size, hex] of this.glowSpots) {
+      const R = (1.2 + size * 0.9) * Q, px = (x + HX) * Q, pz = (z + HZ) * Q;
+      col.set(hex);
+      const rgb = `${(col.r * 255) | 0},${(col.g * 255) | 0},${(col.b * 255) | 0}`, a = Math.min(0.75, 0.35 + y * 0.12);
+      const rg = g.createRadialGradient(px, pz, 0, px, pz, R);
+      rg.addColorStop(0, `rgba(${rgb},${a})`); rg.addColorStop(0.45, `rgba(${rgb},${a * 0.45})`); rg.addColorStop(1, `rgba(${rgb},0)`);
+      g.fillStyle = rg; g.fillRect(px - R, pz - R, R * 2, R * 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
+    U.uLampMap.value = tex;
+    U.uLampBox.value.set(-HX, -HZ, NX, NZ);
+    // 섬을 그릴 때만 빛 고임을 켜고, 미니게임·가게 안·주민 만들기 화면에선 끔
+    this.scene.onBeforeRender = () => { U.uLampOn.value = this.lampLevel || 0; };
+    this.scene.onAfterRender = () => { U.uLampOn.value = 0; };
+  }
   // 노을·밤 정도(0~1)에 맞춰 불빛 켜기
   setLamps(on) {
     this.railway?.setNight(on > 0.45);
     if (!this.lampBulb) return;
     const k = THREE.MathUtils.smoothstep(on, 0.25, 0.6);
+    this.lampLevel = k * 0.9;
     this.lampBulb.color.set('#ffe7a8').lerp(new THREE.Color('#fff4d0'), k);
-    for (const m of this.glowMats || []) { m.opacity = k * 0.85; m.visible = k > 0.01; }
+    for (const m of this.glowMats || []) { m.opacity = k * 0.95; m.visible = k > 0.01; }
   }
 
   // ---------- 나무 흩뿌리기 (숲은 빽빽하게, 공원·길가는 적당히, 빈 풀밭은 드문드문) ----------

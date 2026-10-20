@@ -5,6 +5,7 @@
 과일 퀘스트는 수락 → 과일 10개 수집 → 전달 → 과일 차감·100코인 지급을 제공한다. 거래소는 디자인·GLB 등록 → 관리자 검수 → 판매 → 버전별 영구 개인 사용권 구매 → 별도 보유 대상에 적용하는 Backend API를 제공한다.
 거래소의 실제 계약은 [CREATION_MARKET.md](docs/CREATION_MARKET.md), 수동 검토 순서는 [MARKET_REVIEW.md](docs/MARKET_REVIEW.md)를 참고한다.
 루트 [MVP 4 API 설계](../docs/api/mvp4-marketplace-api.md)와 현재 구현의 차이도 거래소 문서에 기록했다.
+가구 다중 구매·적용·재로그인의 실제 실행 기록과 검증 버전은 [2026-10-20 가구 검증](docs/MARKET_FURNITURE_QA_20261020.md)을 참고한다.
 
 ## DB 이력과 기존 데이터
 
@@ -83,8 +84,10 @@ Invoke-RestMethod http://localhost:8081/api/v1/auth/csrf
 
 ## 프런트·도메인 후속 작업
 
-현재 적용 대상은 관리자 API가 지급하는 별도 `design_targets`다. MVP 3의 실제 자동차 인스턴스, 기존 보유 자산, 렌더러와 자동 연결되어 있지 않다.
-차량 주행·좌석·가구 배치·앉기·모자 장착, 기존 생성 결과의 거래소 등록, 재접속 시 외형 복원과 `designUsable=false`일 때 기본 외형을 표시하는 프런트 연결은 후속 작업이다.
+초기 Backend API 검토의 적용 대상은 관리자 API가 지급하는 별도 `design_targets`였다. 그 API 검토 자체는 MVP 3의 실제 자동차 인스턴스, 기존 보유 자산, 렌더러의 자동 연결까지 검증하지 않았다.
+차량 주행·좌석·가구 배치·앉기·모자 장착, 기존 생성 결과의 거래소 등록, 재접속 시 외형 복원과 `designUsable=false`일 때 기본 외형을 표시하는 프런트 연결은 당시 API 검토의 범위 밖이었다. 이후 연결 범위는 [프런트 거래소 연동](../frontend/docs/MARKET_INTEGRATION.md)과 [상점 동선 수정](../frontend/docs/MARKET_SHOP_REPAIR.md)을 참고한다. 개별 QA 기록은 각 문서에 명시된 버전과 시나리오만 검증한다.
 Backend 테스트 통과만으로 실제 게임 화면의 렌더링이나 전체 MVP 4 완료를 선언하지 않는다.
+
+위 후속 작업 설명의 원본 GLB 대상 적용과 구분하여, 구매 PNG를 사용하는 개인 그림차·윗옷 경로의 구매·주행·착용·재로그인 실행 결과는 [2026-10-20 자동차·옷 검증](docs/MARKET_CAR_CLOTHES_QA_20261020.md)에 기록했다. 검증한 버전과 마우스 탑승 포커스 문제도 함께 확인한다.
 
 팀 협업 규칙은 [Git](../docs/convention/GIT_CONVENTION.md), [Jira](../docs/convention/JIRA_CONVENTION.md), [MR 작성](../docs/convention/MR_CONVENTION.md)을 참고한다.

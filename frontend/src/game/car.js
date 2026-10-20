@@ -21,8 +21,8 @@ export const DEFAULT_TEMPLATE = {
 const ROADS = new Set([T.ROAD, T.PATH, T.PLAZA, T.BRIDGE]);
 const BRIDGE_NEAR = 1.5; // 지천 다리 칸에서 이 거리(m) 안은 다리 건너는 길로 봄 (fits 참고)
 
-// 기본 겉모습: 지붕 없는 동글동글 오픈카 (앞이 +z)
-function makeBody(color) {
+// 기본 겉모습: 지붕 없는 동글동글 오픈카 (앞이 +z) · 다른 주민 차(remoteCars.js)도 같이 씀
+export function makeBody(color) {
   const g = new THREE.Group();
   const M = (c) => toonMat(c);
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
@@ -40,7 +40,7 @@ function makeBody(color) {
   return g;
 }
 
-function makeWheel(r) {
+export function makeWheel(r) {
   const w = new THREE.Group(), spin = new THREE.Group();
   const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.24, 18), toonMat('#2b2b33'));
   tire.rotation.z = Math.PI / 2; spin.add(tire);

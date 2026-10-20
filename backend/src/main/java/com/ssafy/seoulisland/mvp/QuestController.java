@@ -30,6 +30,17 @@ public class QuestController {
     ResponseEntity<?> collect(Authentication auth,@PathVariable UUID id,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody Collect body) {
         return result(quests.collect(account(auth),id,body.questRunId(),key));
     }
+    record Arrive(@NotNull Double x,@NotNull Double z) {
+        Arrive {
+            for (Double v : new Double[]{x,z})
+                if (v!=null && (!Double.isFinite(v) || Math.abs(v)>1000)) throw new ApiProblem(400,"INVALID_REQUEST","올바른 위치가 아닙니다.");
+        }
+        @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key,Object value) { throw new IllegalArgumentException("알 수 없는 필드: "+key); }
+    }
+    @PostMapping("/quest-runs/{id}/checkpoints/{code}")
+    ResponseEntity<?> checkpoint(Authentication auth,@PathVariable UUID id,@PathVariable String code,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody Arrive body) {
+        return result(quests.checkpoint(account(auth),id,code,body.x(),body.z(),key));
+    }
     @PostMapping("/quest-runs/{id}/claim")
     ResponseEntity<?> claim(Authentication auth,@PathVariable UUID id,@RequestHeader("Idempotency-Key") String key,
             @RequestBody(required=false) String body) {

@@ -171,6 +171,7 @@ frontend/
       engine.js              게임 루프 · 입력 · 카메라 · 교통 · 결과 처리 (React와는 ui.js로 연결)
       net.js                 멀티플레이 WebSocket (접속 · 다시 접속 · 내 위치 보내기 · 같은 섬 시계)
       others.js              다른 주민: 캐릭터 · 부드럽게 따라가기(보간) · 이름표 · 말풍선
+      remoteCars.js          다른 주민의 차: 서버가 확인한 AI 차 GLB(차 id 당 한 번만 받음) · 못 쓰면 기본 차
       ui.js                  엔진 ↔ React 상태 저장소 (useSyncExternalStore)
       stage.js               주민 만들기 무대 (섬과 따로 있는 작은 광장 장면)
       save.js                저장: 회원은 서버 프로필(/api/v1/me/profile), 손님은 이번 판 메모리
@@ -232,14 +233,17 @@ JSON 글자 메시지, `t`가 종류예요. 서버는 받은 위치를 모아 �
 
 | 방향 | t | 내용 |
 |---|---|---|
-| → 서버 | `hello` | `{ playerId?, name, look, x, y, z, yaw, a, pl }` 들어가기. 저장된 주민이면 이름·모습은 DB 값을 씀 |
-| → 서버 | `move` | `{ x, y, z, yaw, a, pl }` 0.1초마다(바뀌었을 때만, 아니면 2초마다) · `a`: idle·walk·run·air·sit · `pl`: world·boat·train·tour·shop:가게·mini:게임 |
+| → 서버 | `hello` | `{ playerId?, name, look, x, y, z, yaw, a, pl, vehicle?, car? }` 들어가기. 저장된 주민이면 이름·모습은 DB 값을 씀. 로그인 세션 쿠키가 붙어 오면 이름은 세션 회원 기준 |
+| → 서버 | `move` | `{ x, y, z, yaw, a, pl, car }` 0.1초마다(바뀌었을 때만, 아니면 2초마다) · `a`: idle·walk·run·air·sit · `pl`: world·boat·train·tour·shop:가게·mini:게임 · `car`: 내 차 자리 `{ x, z, h, d(타는 중) }` 또는 `null` |
+| → 서버 | `vehicle` | `{ id }` 내 AI 차 자산 id (`null` = 기본 차). 서버가 로그인 회원 소유 · 서울섬 활성 차량 · ACTIVE 인지 DB로 확인. 아니면 보낸 사람에게만 `denied` |
 | → 서버 | `chat` | `{ text }` 80자까지, 0.5초에 한 번 |
 | → 서버 | `emote` | `{ e }` wave·heart·laugh·wow |
 | → 서버 | `look` | 모습이 바뀜 (저장된 주민은 서버가 DB에서 다시 읽음) |
-| ← 서버 | `welcome` | `{ you, name, now, max, players: [주민], chat: [최근 채팅] }` |
-| ← 서버 | `join` · `leave` | `{ p: 주민 }` · `{ id }` |
-| ← 서버 | `state` | `{ ps: [{ id, x, y, z, yaw, a, pl }] }` |
+| ← 서버 | `welcome` | `{ you, name, now, max, players: [주민], chat: [최근 채팅], vehicle }` · 주민 = `{ id, …위치, car, name, look, v }` |
+| ← 서버 | `join` · `leave` | `{ p: 주민 }` · `{ id }` (leave 면 그 주민의 차도 지움) |
+| ← 서버 | `state` | `{ ps: [{ id, x, y, z, yaw, a, pl, car }] }` |
+| ← 서버 | `vehicle` | `{ id, v }` 주민이 탈 차가 바뀜 · `v` = `{ id, glb, tpl }` 또는 `null`(기본 차). `glb` 는 보낼 때마다 새로 서명한 주소, 검사 통과 모델이 아니면 `null`(기본 차 모양) |
+| ← 서버 | `denied` | `{ what: vehicle, reason: not-owner·login·busy·invalid }` 차 바꿈 거절 (예전 차 유지) |
 | ← 서버 | `chat` · `emote` · `look` | `{ id, name, text, at }` · `{ id, e }` · `{ id, look }` |
 | ← 서버 | `bye` | `{ reason: duplicate·full, message }` 다음 연결 끊김 |
 

@@ -4,6 +4,8 @@
 //  - 머리 위 이름표 · 채팅 말풍선은 DOM(#nameTags)으로 그림 (글씨가 또렷하게)
 //    휘는 지평선 셰이더와 같은 식으로 화면 위치를 계산해서 캐릭터 머리에 딱 붙음
 //  - 가게 안 · 미니게임 · 열차 안에 있는 주민은 섬에서 안 보임 (주민 목록엔 나옴)
+//  - 주민의 차(서버가 확인한 AI 차 또는 기본 차)도 같은 식으로 따라감. 주인이 가게에 들어가도 세워 둔 차는 섬에 보임
+//    주민이 나가면(leave · 연결 끊김 · 다시 접속) 차도 같이 지움 → 유령 차가 남지 않음
 // ============================================================
 import * as THREE from 'three';
 import { Avatar } from './character.js';
@@ -11,6 +13,7 @@ import { makeTaxiBoat } from './watertaxi.js';
 import { ACTOR } from './seoulMap.js';
 import { U } from './toon.js';
 import { ui } from './ui.js';
+import { ModelCache, RemoteCar, lerpCar } from './remoteCars.js';
 
 const DELAY = 150;          // ms: 이만큼 지난 위치를 보여 줌
 const SNAP = 12;            // 한 번에 이만큼 넘게 움직이면 순간이동(택시·지하철)으로 보고 바로 옮김
@@ -28,6 +31,7 @@ export class Others {
     this.list = new Map();
     this.me = { id: null, name: '', tag: null };
     this.listT = 0; this.listKey = '';
+    this.models = new ModelCache(); // 차 GLB 는 id 당 한 번만 받음 (다시 접속해도 그대로 씀)
   }
 
   // ---------- 서버 메시지 ----------
@@ -43,6 +47,8 @@ export class Others {
     const r = { id: p.id, name: p.name, look: p.look, buf: [], anim: 'idle', place: 'world', waveUntil: 0, boat: null };
     r.av = this.makeAvatar(p.look);
     r.tag = this.makeTag(p.name);
+    r.car = new RemoteCar(this.world.scene, this.models);
+    r.car.setVehicle(p.v ?? null);
     this.list.set(p.id, r);
     this.push(r, p);
     this.publish(true);
@@ -50,7 +56,7 @@ export class Others {
   remove(id) {
     const r = this.list.get(id);
     if (!r) return;
-    r.av.dispose(); r.tag.el.remove();
+    r.av.dispose(); r.tag.el.remove(); r.car.dispose();
     if (r.boat) this.world.scene.remove(r.boat);
     this.list.delete(id);
     this.publish(true);
@@ -65,6 +71,8 @@ export class Others {
     r.look = look; r.av = this.makeAvatar(look);
     r.av.root.position.copy(pos); r.av.root.rotation.y = ry;
   }
+  // 주민이 탈 차를 바꿈 (v: { id, glb, tpl } 또는 null = 기본 차). 모르는 주민이면 무시
+  vehicle(id, v) { this.list.get(id)?.car.setVehicle(v ?? null); }
   chat(id, text) { this.bubble(id, text, BUBBLE_SECS, false); }
   emote(id, e) {
     this.bubble(id, EMOTES[e] || '❗', EMOTE_SECS, true);
@@ -110,7 +118,9 @@ export class Others {
     if (last && Math.hypot(p.x - last.x, p.z - last.z) > SNAP) r.buf.length = 0;
     // 한동안 가만히 있다가 움직이면, 멈춰 있던 자리에서부터 걸어가게 점 하나 더 넣음
     else if (last && now - last.t > 300) r.buf.push({ ...last, t: now - 100 });
-    r.buf.push({ t: now, x: p.x, y: p.y, z: p.z, yaw: p.yaw });
+    // 차 자리 { x, z, h, d } · null 이면 차 없음 · 예전 서버처럼 car 가 아예 없으면 직전 값 그대로
+    const c = 'car' in p ? p.car : (last?.c ?? null);
+    r.buf.push({ t: now, x: p.x, y: p.y, z: p.z, yaw: p.yaw, c: c && [c.x, c.z, c.h].every(Number.isFinite) ? c : null });
     if (r.buf.length > 24) r.buf.splice(0, r.buf.length - 24);
     if (p.a) r.anim = p.a;
     if (p.pl) r.place = p.pl;
@@ -124,7 +134,7 @@ export class Others {
       if (b[i].t >= rt) {
         const a = b[i - 1], c = b[i], k = (rt - a.t) / Math.max(1, c.t - a.t);
         if (i > 2) b.splice(0, i - 2);
-        return { x: a.x + (c.x - a.x) * k, y: a.y + (c.y - a.y) * k, z: a.z + (c.z - a.z) * k, yaw: c.yaw };
+        return { x: a.x + (c.x - a.x) * k, y: a.y + (c.y - a.y) * k, z: a.z + (c.z - a.z) * k, yaw: c.yaw, c: lerpCar(a.c, c.c, k) };
       }
     }
     return b[b.length - 1];
@@ -146,6 +156,7 @@ export class Others {
         r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving });
       }
       this.boatFor(r, root.visible && r.place === 'boat', s);
+      this.carFor(r, show, s?.c, me);
       this.placeTag(r.tag, root.position, camera, root.visible, now, me);
     }
     if (this.me.tag) this.placeTag(this.me.tag, me, camera, show && meVisible, now, me);
@@ -161,6 +172,23 @@ export class Others {
       r.boat.position.set(s.x + Math.sin(s.yaw) * 0.55, s.y + 0.3, s.z + Math.cos(s.yaw) * 0.55);
       r.boat.rotation.set(0, r.av.root.rotation.y, 0);
     }
+  }
+
+  // 세워 둔 차 · 타고 가는 차: 땅 높이에 맞춰 그 방향으로
+  carFor(r, show, c, me) {
+    const car = r.car;
+    car.root.visible = !!(show && c && me && Math.hypot(c.x - me.x, c.z - me.z) <= HIDE_FAR);
+    if (car.root.visible) car.place(c.x, this.world.groundY(c.x, c.z), c.z, c.h);
+  }
+
+  // 장소 라벨의 "근처 주민 수" — 섬에 보이는 주민만
+  countNear(x, z, hw, hd) {
+    let n = 0;
+    for (const r of this.list.values()) {
+      const p = r.av.root.position;
+      if (r.av.root.visible && Math.abs(p.x - x) < hw && Math.abs(p.z - z) < hd) n++;
+    }
+    return n;
   }
 
   placeTag(tag, pos, camera, visible, now, me) {

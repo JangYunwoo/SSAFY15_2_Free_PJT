@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.ssafy.seoulisland.economy.GenerationChargeStatus;
 import com.ssafy.seoulisland.generation.JobStatus;
 import com.ssafy.seoulisland.generation.ValidationStatus;
 import com.ssafy.seoulisland.generation.ViewRole;
@@ -48,13 +49,20 @@ public final class GenerationJobDtos {
             ViewRole viewRole) {
     }
 
-    /** 생성 요청 접수 응답 (202). 작업은 worker 가 비동기로 처리한다. */
+    /**
+     * 생성 요청 접수 응답 (202). 작업은 worker 가 비동기로 처리한다.
+     *
+     * @param chargedCoins 이번 접수로 차감한 코인 (무료 설정이면 0). 서버 설정에서 온 값이다.
+     * @param coinBalance  차감 직후 잔액. 같은 키 재요청이면 처음 응답 시점의 값이다.
+     */
     public record JobAcceptedResponse(
             UUID jobId,
             JobStatus status,
             int attemptCount,
             int userRetryCount,
-            Instant createdAt) {
+            Instant createdAt,
+            long chargedCoins,
+            long coinBalance) {
     }
 
     /**
@@ -78,7 +86,21 @@ public final class GenerationJobDtos {
             Instant createdAt,
             Instant startedAt,
             Instant finishedAt,
-            ArtifactView artifact) {
+            ArtifactView artifact,
+            ChargeView charge) {
+    }
+
+    /**
+     * 가장 최근 시도의 생성 비용. 무료로 만든 작업이면 null 이다.
+     *
+     * @param status HELD(진행 중) · CAPTURED(성공 확정) · REFUNDED(실패·취소 환불)
+     */
+    public record ChargeView(
+            long amount,
+            GenerationChargeStatus status,
+            int chargeSeq,
+            Instant chargedAt,
+            Instant settledAt) {
     }
 
     /**
