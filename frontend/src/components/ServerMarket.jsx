@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MarketSession, MARKET_CATEGORIES, MODERATION_LABELS } from '../api/marketApi.js';
 import { useUi } from '../game/ui.js';
+import VehicleMarket from './VehicleMarket.jsx';
 import { market } from '../game/market.js';
 import VehiclePreview from './VehiclePreview.jsx';
 import MarketDialog from './MarketDialog.jsx';
@@ -176,5 +177,6 @@ export default function ServerMarket({ engine, player, kind, tab, onNew }) {
         <label>지급할 플레이어 ID <input value={ownerId} onChange={(e) => setOwnerId(e.target.value)} placeholder="플레이어 UUID" /></label><label>대상 템플릿 <select value={adminTemplate} onChange={(e) => setAdminTemplate(e.target.value)}><option value="">선택해 주세요</option>{data.templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label><button type="button" className="btn" disabled={blocked || !/^[a-f0-9-]{36}$/i.test(ownerId) || !adminTemplate} onClick={() => act(() => client.provision(ownerId, adminTemplate), '대상을 지급했어요.')}>대상 지급</button>
       </details>}
     </>}
+    {data && kind === 'car' && (tab === 'market' || tab === 'mine') && <VehicleMarket client={client} tab={tab} player={player} onWallet={(coins) => engine.marketWallet(coins, player.id)} />}
   </section>;
 }

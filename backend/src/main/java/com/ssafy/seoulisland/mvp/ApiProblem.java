@@ -8,6 +8,7 @@ public class ApiProblem extends RuntimeException {
     final Map<String, Object> details;
 
     public int status() { return status; }
+    public String code() { return code; }
 
     public ApiProblem(int status, String code, String message) {
         this(status, code, message, Map.of());

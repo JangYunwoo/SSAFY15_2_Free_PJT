@@ -168,7 +168,7 @@ public class SaveService {
         }
 
         OwnedAsset asset = ownedAssets.save(
-                new OwnedAsset(AssetType.VEHICLE, priced, buyer, buyer, false));
+                new OwnedAsset(AssetType.VEHICLE, priced, buyer, buyer, true));
         asset.activate();
         ownedAssets.flush();
 
