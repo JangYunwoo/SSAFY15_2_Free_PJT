@@ -402,7 +402,7 @@ WAITING ⇄ READY → PLAYING → FINISHED
 
 구현 내용:
 
-- DB `V17__analytics_events.sql` (`analytics_events`). 이벤트 7종: `generation_started|succeeded|failed`, `vehicle_save_started|saved|save_failed`, `vehicle_drive_started`.
+- DB `V21__analytics_events.sql` (`analytics_events`). 이벤트 7종: `generation_started|succeeded|failed`, `vehicle_save_started|saved|save_failed`, `vehicle_drive_started`.
 - 공통값: `event_id`, `occurred_at`, 익명 사용자 `actor_hash`(HMAC), `job_id`, `stage`, `duration_ms`(서버 측정), `failure_code`.
 - 생성·저장의 성공·실패는 **백엔드가 기록**한다(작업 접수·재생성·취소·worker 완료/실패·lease 회수·저장 요청). 트랜잭션 안의 기록은 커밋 뒤에만 쓴다.
 - 프론트는 `vehicle_drive_started` 하나만 보낸다(`frontend/src/api/analyticsApi.js`, 내 AI 차 탑승 시). 조작 가능 데이터로 보고 이름 허용 목록, 세션 사용자, 소유 자산에서 서버가 작업을 찾고, 차마다 첫 운전만 남긴다.

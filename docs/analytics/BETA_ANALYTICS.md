@@ -18,7 +18,7 @@ AI 차량 생성 → 저장 → 월드 운전 과정의 **성공률 · 실패 �
 - 취소는 `generation_failed` + `CANCELLED`, lease 만료로 끝난 작업은 `TIMEOUT` 으로 남는다.
 - 작업 생성 전 거절(입력 방향 오류·생성 제한 등)은 `job_id` 가 비어 있는 `generation_failed` 다. 퍼널 분모에는 들어가지 않고 실패 집계에만 나온다 (`beforeJob=true`).
 
-### 공통 값 (`analytics_events`, V17)
+### 공통 값 (`analytics_events`, V21)
 
 `event_id` · `occurred_at`(timestamp) · `actor_hash`(익명 사용자) · `job_id` · `stage` · `duration_ms` · `failure_code` · `source` · `dedup_key` · `client_event_id`
 
