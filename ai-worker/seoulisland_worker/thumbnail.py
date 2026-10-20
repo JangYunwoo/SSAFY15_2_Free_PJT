@@ -4,21 +4,30 @@
 is routinely headless and its one GPU is already busy holding the diffusion
 model, so we rasterise in numpy instead. Same recipe as the reference
 renderer `3-design/src/render/ortho.ts`: 512 px, orthographic, 6 % margin,
-ambient 0.35, head-on light, light grey albedo — only the camera differs
-(three-quarter instead of the six canonical views) because this is a preview
-thumbnail, not a technical drawing.
+ambient 0.35, head-on light — only the camera differs (three-quarter instead
+of the six canonical views) because this is a preview thumbnail, not a
+technical drawing.
+
+Colour: when the job produced vertex colours (linear, what COLOR_0 stores),
+each face is drawn in the mean of its three vertex colours, softened the way
+the game softens them (`frontend/src/game/toon.js` ``soft``) so the list
+thumbnail, the 3D preview and the island show the same car. Only a mesh
+without colours falls back to the light grey albedo.
 
 Fully deterministic: same mesh in, byte-identical PNG out.
 """
 
 from __future__ import annotations
 
+import colorsys
 import io
 import math
 
 import numpy as np
 import trimesh
 from PIL import Image
+
+from .palette import linear_to_srgb, srgb_to_linear
 
 SIZE = 512
 MARGIN = 0.06
@@ -135,18 +144,56 @@ def _rasterize(
     return winner.reshape(size, size)
 
 
+def soften(srgb: tuple[float, float, float]) -> tuple[float, float, float]:
+    """Port of the game's `soft()` (toon.js): pastel, with warm darks."""
+    h, l, s = colorsys.rgb_to_hls(*srgb)
+    if l < 0.2:
+        s = min(s, 0.4)
+        l = 0.07 + l * 0.75
+        if s < 0.12:
+            h, s = 0.07, 0.3
+    else:
+        s = min(1.0, s * 1.1 + (0.03 if s > 0.08 else 0.0))
+        if s > 0.2:
+            l = min(l, 0.88)
+    return colorsys.hls_to_rgb(h, l, s)
+
+
+def face_albedo(faces: np.ndarray, vertex_count: int, vertex_colors: np.ndarray | None) -> np.ndarray | None:
+    """Per-face linear albedo from per-vertex linear colour, or None when unusable."""
+    if vertex_colors is None:
+        return None
+    colors = np.asarray(vertex_colors, dtype=np.float64)
+    if colors.ndim != 2 or colors.shape[1] < 3 or len(colors) != vertex_count:
+        return None
+    colors = colors[:, :3]
+    if not np.isfinite(colors).all():
+        return None
+    per_face = np.clip(colors[faces].mean(axis=1), 0.0, 1.0)
+    # Soften each distinct colour once (a palette-reduced car has a handful).
+    unique, inverse = np.unique(np.round(per_face, 4), axis=0, return_inverse=True)
+    softened = np.array([soften(tuple(linear_to_srgb(c))) for c in unique])
+    return srgb_to_linear(softened)[np.asarray(inverse).reshape(-1)]
+
+
 def render_thumbnail(
     mesh: trimesh.Trimesh,
     size: int = SIZE,
     *,
+    vertex_colors: np.ndarray | None = None,
     yaw_degrees: float = YAW_DEGREES,
     pitch_degrees: float = PITCH_DEGREES,
 ) -> bytes:
-    """Render `mesh` to a transparent-background PNG and return its bytes."""
+    """Render `mesh` to a transparent-background PNG and return its bytes.
+
+    `vertex_colors` is linear RGB per vertex (the GLB's COLOR_0). Without it,
+    or when it does not fit the mesh, the car is drawn in the grey albedo.
+    """
     vertices = np.asarray(mesh.vertices, dtype=np.float64)
     faces = np.asarray(mesh.faces, dtype=np.int64)
     if len(vertices) == 0 or len(faces) == 0 or not np.isfinite(vertices).all():
         return _blank()
+    albedo = face_albedo(faces, len(vertices), vertex_colors)
 
     right, up, forward = camera_basis(yaw_degrees, pitch_degrees)
     screen_u = vertices @ right
@@ -187,7 +234,11 @@ def render_thumbnail(
         # silhouette, matching the reference renderer's `lambert`.
         intensity = AMBIENT + (1.0 - AMBIENT) * np.clip(normals @ forward, 0.0, 1.0)
         shade = intensity[winner[covered]]
-        colour = np.clip(np.array(ALBEDO)[None, :] * shade[:, None], 0.0, 1.0)
+        if albedo is None:
+            colour = np.clip(np.array(ALBEDO)[None, :] * shade[:, None], 0.0, 1.0)
+        else:
+            # Light in linear space, encode to sRGB for the PNG.
+            colour = linear_to_srgb(albedo[winner[covered]] * shade[:, None])
         image[covered, :3] = np.rint(colour * 255).astype(np.uint8)
         image[covered, 3] = 255
 

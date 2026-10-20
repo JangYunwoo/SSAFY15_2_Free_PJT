@@ -17,10 +17,17 @@ Failure policy
 system fault         `fail(retryable=True)` — OOM, storage 5xx, provider crash.
                      The backend owns the retry budget (`MAX_SYSTEM_RETRIES`).
 content fault        `fail(retryable=False)` — missing FRONT view, undecodable
-                     photo, checksum mismatch, mesh that breaks conventions,
-                     GLB that fails `glb_check`. Re-running identical inputs
-                     cannot produce a better outcome, so the attempt budget
-                     must not be spent on it.
+                     photo, empty drawing, checksum mismatch, mesh that breaks
+                     conventions, GLB that fails `glb_check`. Re-running
+                     identical inputs cannot produce a better outcome, so the
+                     attempt budget must not be spent on it.
+model quality fault  *not* a failure. A free-form mesh that fails the vehicle
+                     quality gate (`vehicle_quality`) is replaced by the
+                     template car painted with the same drawing
+                     (`vehicle_template`); the job succeeds and its metadata
+                     says `fallbackUsed=true` and why. Only when the template
+                     itself cannot be built does the job fail
+                     (`VEHICLE_TEMPLATE_FAILED`).
 
 Codes and player-facing messages live in `failures`. Every job also leaves a
 trail of `event=job_* …` log lines (`JobTrace`) carrying the job id, provider,
@@ -37,6 +44,8 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
+import numpy as np
+
 from . import failures, storage
 from .backend import (
     BackendClient,
@@ -46,19 +55,23 @@ from .backend import (
     LeaseLost,
 )
 from .config import WorkerConfig, mask_secret
+from .drawing import Drawing, EmptyDrawing, read_drawing
 from .glb_check import RejectedOutput, inspect_glb
 from .inputs import prepare_image
 from .normalize import MeshError, assert_conventions, normalize_vehicle
-from .palette import stylize_colors
+from .palette import snap_colors, srgb_to_linear, stylize_colors
 from .photo_colors import export_color_glb
 from .providers import (
     ContentError,
+    GeneratedMesh,
     GenerationParams,
     GenerationProvider,
     ProviderError,
     create_provider,
 )
 from .thumbnail import render_thumbnail
+from .vehicle_quality import evaluate
+from .vehicle_template import build_template_car
 
 LOGGER = logging.getLogger(__name__)
 #: One `key=value` line per job event, same shape as the backend's `generation.ops`.
@@ -85,6 +98,29 @@ class JobTimeout(Exception):
 
 class MeshRejected(Exception):
     """The produced mesh breaks a platform convention; never retryable."""
+
+
+class TemplateFailed(Exception):
+    """The template fallback could not be built — a bug, not bad luck; never retryable."""
+
+    code = "VEHICLE_TEMPLATE_FAILED"
+
+
+class DrawingRejected(ContentError):
+    """The lone garage drawing has no car in it."""
+
+    code = "INPUT_DRAWING_EMPTY"
+
+
+#: Declared on every vehicle GLB's default scene (`scene.extras`, which
+#: three's GLTFLoader exposes as `scene.userData`). `wheels: "embedded"` means
+#: the GLB carries exactly one set of wheels, so the game must not add its
+#: template wheels; the frontend reads it in `myVehicle.wheelPolicy`.
+GLB_CONTRACT = "seoulisland-vehicle-v2"
+
+#: Body colour when there is no drawing to take one from (multi-view photos
+#: whose FRONT is unreadable as a drawing).
+DEFAULT_BODY_SRGB = (0.82, 0.84, 0.88)
 
 
 @dataclass
@@ -334,7 +370,7 @@ class WorkerLoop:
             LOGGER.info("job %s cancelled by user; abandoning", job.job_id)
             outcome = _Outcome("cancelled")
         except (ContentError, MeshRejected, RejectedOutput, storage.ChecksumMismatch,
-                storage.PayloadTooLarge, MeshError) as error:
+                storage.PayloadTooLarge, MeshError, TemplateFailed) as error:
             outcome = self._report_failure(job, heartbeat, error, retryable=False, trace=trace)
         except (JobTimeout, ProviderError, storage.StorageError, BackendUnavailable) as error:
             outcome = self._report_failure(job, heartbeat, error, retryable=True, trace=trace)
@@ -357,6 +393,9 @@ class WorkerLoop:
         heartbeat.check()
         started = self._clock()
         views, input_info = self._download_inputs(job, trace)
+        # A lone FRONT image is the garage drawing: read it before the GPU
+        # runs, so an empty board fails fast and the fallback has its design.
+        drawing, drawing_info = self._read_drawing(views)
         timings["downloadSeconds"] = round(self._clock() - started, 3)
         self._check_deadline(deadline, heartbeat)
 
@@ -372,6 +411,11 @@ class WorkerLoop:
         # the vertices (the Hunyuan provider does it inside `generate`, because
         # it needs the cut-out images it already prepared).
         heartbeat.beat("STYLING")
+
+        trace.enter("QUALITY_GATE")
+        started = self._clock()
+        generated, body_info = self._choose_body(job, generated, drawing, single_view=len(views) == 1)
+        timings["qualitySeconds"] = round(self._clock() - started, 3)
 
         trace.enter("NORMALIZE")
         started = self._clock()
@@ -389,31 +433,30 @@ class WorkerLoop:
         if violations:
             raise MeshRejected("; ".join(violations))
 
-        # Projected drawing colours come back muddy (outline and edge bleed);
-        # reduce them to the island palette the style profile describes.
-        colors, palette = generated.vertex_colors, {}
-        if colors is not None:
-            palette_config = (job.style_profile or {}).get("paletteConfig")
-            colors, palette = stylize_colors(
-                colors, palette_config if isinstance(palette_config, dict) else None
-            )
+        trace.enter("COLOR")
+        colors, color_info = self._final_colors(job, generated, drawing)
 
         trace.enter("EXPORT")
-        glb = (
-            export_color_glb(mesh, colors)
-            if colors is not None
-            else mesh.export(file_type="glb")
-        )
+        glb = export_color_glb(mesh, colors, extras={
+            "seoulislandVehicle": {
+                "contract": GLB_CONTRACT,
+                "wheels": "embedded",
+                "body": generated.body_source,
+            }
+        })
 
         # The bytes are what the backend, the viewer and the physics engine
         # see. A GLB that fails here is never uploaded, so it can never be
         # saved, driven or listed.
         trace.enter("GLB_CHECK")
         glb_report = inspect_glb(glb, (job.vehicle_template or {}).get("limitConfig"))
+        if colors is not None and not glb_report.vertex_colors:
+            raise RejectedOutput("OUTPUT_GLB_CORRUPT", "colours were produced but the GLB carries no COLOR_0")
 
+        # Same colours as the GLB, so the list thumbnail shows the same car.
         trace.enter("THUMBNAIL")
         started = self._clock()
-        png = render_thumbnail(mesh)
+        png = render_thumbnail(mesh, vertex_colors=colors)
         timings["thumbnailSeconds"] = round(self._clock() - started, 3)
         self._check_deadline(deadline, heartbeat)
 
@@ -447,8 +490,10 @@ class WorkerLoop:
                 "conventions": "y-up;front=+z;floor=y0;units=m",
                 "thumbnailBytes": int(len(png)),
                 "inputs": input_info,
+                **drawing_info,
+                **body_info,
+                **color_info,
                 **glb_report.as_metadata(),
-                **palette,
                 **timings,
             },
         }
@@ -468,6 +513,110 @@ class WorkerLoop:
             "completed",
             f"status={response.get('status')} validation={response.get('validationStatus')}",
         )
+
+    # ---------------------------------------------------------- body/colour
+
+    def _read_drawing(self, views: dict[str, Any]) -> tuple[Drawing | None, dict[str, Any]]:
+        """The garage drawing when the job is a lone FRONT image, else best effort.
+
+        A lone drawing with nothing on it is the player's fault and fails now
+        (`INPUT_DRAWING_EMPTY`). For multi-view photo jobs the FRONT image is
+        only a source for the body colour, so an unreadable one is not fatal.
+        """
+        front = views.get("FRONT")
+        if front is None:
+            return None, {}
+        try:
+            drawing = read_drawing(front)
+        except EmptyDrawing as error:
+            if len(views) == 1:
+                raise DrawingRejected(f"no car found in the drawing: {error}") from error
+            return None, {"drawingCutout": "unreadable"}
+        return drawing, drawing.as_metadata()
+
+    def _choose_body(
+        self, job: ClaimedJob, generated: GeneratedMesh, drawing: Drawing | None, *, single_view: bool
+    ) -> tuple[GeneratedMesh, dict[str, Any]]:
+        """Keep a free-form mesh that reads as a car; otherwise switch to the template."""
+        if generated.body_source == "template":
+            return generated, {
+                "bodySource": "template",
+                "fallbackUsed": False,
+                "qualityGate": {"passed": True, "skipped": "template-body"},
+            }
+        side = None
+        if single_view and drawing is not None:
+            side = drawing.facing_left_as(generated.metadata.get("drawingFront"))
+        report = evaluate(generated.mesh, side, side_view=single_view)
+        if report.passed:
+            return generated, {"bodySource": "model", "fallbackUsed": False, "qualityGate": report.as_metadata()}
+
+        # A model fault, not the player's: say so in the log and the metadata,
+        # and give them a car that is unmistakably a car, in their design.
+        LOGGER.warning(
+            "job %s: generated mesh failed the vehicle quality gate (%s); using the template car",
+            job.job_id, ",".join(report.failures),
+        )
+        design = side is not None and self._config.include_color
+        try:
+            car = build_template_car(side or drawing, design=design, shape=side is not None)
+        except Exception as error:  # deterministic code: any failure is a bug
+            raise TemplateFailed(f"template car could not be built: {type(error).__name__}: {error}") from error
+        # The rejected model's colour fields describe a mesh nobody will see.
+        metadata = {key: value for key, value in generated.metadata.items() if not key.startswith("color")}
+        metadata.update(car.metadata())
+        metadata["vertexCount"] = int(len(car.mesh.vertices))
+        metadata["faceCount"] = int(len(car.mesh.faces))
+        fallback = GeneratedMesh(
+            mesh=car.mesh, metadata=metadata,
+            vertex_colors=car.linear_colors if self._config.include_color else None,
+            body_source="template",
+        )
+        return fallback, {
+            "bodySource": "template",
+            "fallbackUsed": True,
+            "fallbackReason": "MODEL_QUALITY",
+            "fallbackDesign": "drawing" if design else "main-color",
+            "qualityGate": report.as_metadata(),
+        }
+
+    def _final_colors(
+        self, job: ClaimedJob, generated: GeneratedMesh, drawing: Drawing | None
+    ) -> tuple[Any, dict[str, Any]]:
+        """Palette-reduced linear colours for the GLB and thumbnail, plus how they were made.
+
+        Grey is only ever the result of `INCLUDE_COLOR=false` with a provider
+        that returned no colours. Any other path that would end up grey
+        paints the drawing's main colour instead and records why.
+        """
+        palette_config = (job.style_profile or {}).get("paletteConfig")
+        palette_config = palette_config if isinstance(palette_config, dict) else None
+
+        colors = generated.vertex_colors
+        reason = None
+        if colors is not None and len(colors) != len(generated.mesh.vertices):
+            reason = "vertex-count-mismatch"
+            colors = None
+
+        if generated.body_source == "template" and colors is not None:
+            colors, palette = snap_colors(colors, palette_config)
+            mode = "template-design" if generated.metadata.get("templateDesign", True) else "template-main-color"
+            return colors, {"colorMode": mode, **palette}
+
+        if colors is not None:
+            # Projected drawing colours come back muddy (outline and edge bleed);
+            # reduce them to the island palette the style profile describes.
+            colors, palette = stylize_colors(colors, palette_config)
+            return colors, {"colorMode": generated.metadata.get("colorMode", "photo-projection"), **palette}
+
+        if not self._config.include_color:
+            return None, {"colorMode": "disabled"}
+        reason = reason or generated.metadata.get("colorSkippedReason") or "provider returned no colours"
+        LOGGER.warning("job %s: no usable vertex colours (%s); painting the main colour", job.job_id, reason)
+        main = drawing.main_srgb if drawing is not None else DEFAULT_BODY_SRGB
+        colors = np.tile(srgb_to_linear(np.asarray(main, dtype=np.float64)), (len(generated.mesh.vertices), 1))
+        colors, palette = snap_colors(colors, palette_config)
+        return colors, {"colorMode": "main-color", "colorFallbackReason": reason, **palette}
 
     # -------------------------------------------------------------- plumbing
 
@@ -566,6 +715,8 @@ def _field(value: Any) -> str:
 def _code_for(error: Exception) -> str:
     if isinstance(error, MeshRejected):
         return "MESH_CONVENTION_VIOLATION"
+    if isinstance(error, TemplateFailed):
+        return "VEHICLE_TEMPLATE_FAILED"
     if isinstance(error, MeshError):
         return "MESH_INVALID"
     if isinstance(error, JobTimeout):

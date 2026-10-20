@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeBody, makeWheel, DEFAULT_TEMPLATE } from './car.js';
-import { loadGlb, toonify, fitBody } from './myVehicle.js';
+import { loadGlb, toonify, fitBody, wheelPolicy, showTemplateWheels } from './myVehicle.js';
 
 // ============================================================
 //  다른 주민의 차 (멀티플레이)
@@ -92,10 +92,10 @@ export class RemoteCar {
     this.wheels = wheels.map(([x, z]) => { const w = makeWheel(r); w.position.set(x, r, z); this.root.add(w); return w; });
   }
 
-  // 캐시 모델은 나눠 쓰므로 clone (지오메트리·재질 공유). 그린 차라 바퀴는 숨김
+  // 캐시 모델은 나눠 쓰므로 clone (지오메트리·재질 공유). 바퀴는 내 차와 같은 정책 (wheelPolicy)
   useModel(model, id) {
     this.swapBody(model.clone(true));
-    for (const w of this.wheels) w.visible = false;
+    showTemplateWheels(this.wheels, wheelPolicy(model));
     this.modelId = id;
   }
 

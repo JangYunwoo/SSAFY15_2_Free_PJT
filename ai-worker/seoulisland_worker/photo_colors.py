@@ -65,7 +65,14 @@ def srgb_to_linear(colors):
     return np.where(colors <= 0.04045, colors / 12.92, ((colors + 0.055) / 1.055) ** 2.4)
 
 
-def project_colors(mesh, images):
+def project_colors(mesh, images, fill=None):
+    """Per-vertex linear colour from role-named images.
+
+    Unobserved vertices take `fill` (a linear RGB triple) when given — the
+    drawing's main colour, so a roof or bonnet no camera saw is painted the
+    body colour instead of whichever colour happened to be nearest — and
+    otherwise inherit the nearest observed colour, as the reference does.
+    """
     vertices = np.asarray(mesh.vertices)
     normals = np.asarray(mesh.vertex_normals)
     accumulated = np.zeros((len(vertices), 3), dtype=np.float64)
@@ -116,30 +123,49 @@ def project_colors(mesh, images):
         raise ValueError("사진에서 색을 옮길 표면을 찾지 못했습니다. 물체가 잘 보이는 정면 사진을 넣어주세요.")
     colors = accumulated / np.maximum(total[:, None], 1e-20)
     if not np.all(observed):
-        _, nearest = cKDTree(vertices[observed]).query(vertices[~observed])
-        colors[~observed] = colors[observed][nearest]
+        if fill is not None:
+            colors[~observed] = np.asarray(fill, dtype=np.float64)
+        else:
+            _, nearest = cKDTree(vertices[observed]).query(vertices[~observed])
+            colors[~observed] = colors[observed][nearest]
     return colors.astype(np.float32), {"coverage": float(observed.mean()), "views": used_views}
 
 
-def export_color_glb(mesh, linear_colors):
-    """Append float colour data, preserving the exported positions and indices."""
+def export_color_glb(mesh, linear_colors, extras=None):
+    """Append float colour data, preserving the exported positions and indices.
+
+    `linear_colors` may be None (uncoloured export). `extras` lands on the
+    default scene, which three's GLTFLoader exposes as `scene.userData`.
+    A colour array that does not match the exported vertex count raises
+    instead of producing a GLB whose colours belong to other vertices.
+    """
     original = mesh.export(file_type="glb")
     json_length = struct.unpack_from("<I", original, 12)[0]
     tree = json.loads(original[20:20 + json_length])
     bin_start = 20 + json_length
     bin_length = struct.unpack_from("<I", original, bin_start)[0]
     binary = original[bin_start + 8:bin_start + 8 + bin_length]
-    color_bytes = np.asarray(linear_colors, dtype="<f4").tobytes()
-    view = len(tree["bufferViews"])
-    accessor = len(tree["accessors"])
-    tree["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(color_bytes), "target": 34962})
-    tree["accessors"].append({"bufferView": view, "componentType": 5126, "count": len(linear_colors), "type": "VEC3"})
-    material = len(tree.setdefault("materials", []))
-    tree["materials"].append({"name": "사진 색", "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0, "roughnessFactor": 1}})
-    for primitive in tree["meshes"][0]["primitives"]:
-        primitive["attributes"]["COLOR_0"] = accessor
-        primitive["material"] = material
-    binary += color_bytes
+    if extras:
+        scene = tree.get("scene", 0)
+        tree["scenes"][scene].setdefault("extras", {}).update(extras)
+    if linear_colors is not None:
+        primitives = tree["meshes"][0]["primitives"]
+        if len(tree["meshes"]) != 1 or len(primitives) != 1:
+            raise ValueError("colour export expects exactly one mesh primitive")
+        positions = tree["accessors"][primitives[0]["attributes"]["POSITION"]]["count"]
+        colors = np.clip(np.asarray(linear_colors, dtype=np.float64), 0.0, 1.0)
+        if colors.shape != (positions, 3):
+            raise ValueError(f"colour array {colors.shape} does not match {positions} exported vertices")
+        color_bytes = colors.astype("<f4").tobytes()
+        view = len(tree["bufferViews"])
+        accessor = len(tree["accessors"])
+        tree["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(color_bytes), "target": 34962})
+        tree["accessors"].append({"bufferView": view, "componentType": 5126, "count": positions, "type": "VEC3"})
+        material = len(tree.setdefault("materials", []))
+        tree["materials"].append({"name": "사진 색", "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0, "roughnessFactor": 1}})
+        primitives[0]["attributes"]["COLOR_0"] = accessor
+        primitives[0]["material"] = material
+        binary += color_bytes
     tree["buffers"][0]["byteLength"] = len(binary)
     encoded = json.dumps(tree, ensure_ascii=True, separators=(",", ":")).encode()
     encoded += b" " * (-len(encoded) % 4)
