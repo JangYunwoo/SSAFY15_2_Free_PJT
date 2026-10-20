@@ -131,6 +131,17 @@ class HunyuanProvider:
     def device(self) -> str:
         return self._device
 
+    @staticmethod
+    def _cleanup(mesh: Any, max_faces: int) -> Any:
+        """Upstream's own post-processors: drop floaters and slivers, then decimate."""
+        from hy3dgen.shapegen import DegenerateFaceRemover, FaceReducer, FloaterRemover
+
+        mesh = FloaterRemover()(mesh)
+        mesh = DegenerateFaceRemover()(mesh)
+        if len(mesh.faces) > max_faces:
+            mesh = FaceReducer()(mesh, max_facenum=max_faces)
+        return mesh
+
     # ----------------------------------------------------------------- views
 
     def decode_views(self, views: "dict[str, Image]") -> "dict[str, Image]":
@@ -153,6 +164,12 @@ class HunyuanProvider:
             images[key] = rgba
         if "front" not in images:
             raise ContentError("a FRONT view is required to generate a vehicle")
+        if len(images) == 1:
+            # A lone image is the garage drawing, and the garage asks players to
+            # draw the car from the side. Fed in as "front", the model has to
+            # invent the length and makes it as wide as the drawing — a square
+            # car the backend rejects. As the side view it invents the width.
+            return {"left": images["front"]}
         # Preserve the model's preferred ordering for reproducibility.
         return {key: images[key] for key in VIEW_KEYS if key in images}
 
@@ -188,6 +205,14 @@ class HunyuanProvider:
             ) from error
         shape_seconds = time.time() - started
 
+        # The raw marching-cubes surface is ~500k triangles, far over the
+        # backend's polygon budget. Reduce it here, *before* colour transfer,
+        # because the colour array is indexed by the final vertex set.
+        raw_faces = int(len(mesh.faces))
+        started = time.time()
+        mesh = self._cleanup(mesh, int(params.max_faces))
+        reduce_seconds = time.time() - started
+
         metadata: dict[str, Any] = {
             "provider": self.name,
             "model": MODEL,
@@ -198,6 +223,8 @@ class HunyuanProvider:
             "vertexCount": int(len(mesh.vertices)),
             "faceCount": int(len(mesh.faces)),
             "shapeSeconds": round(shape_seconds, 3),
+            "rawFaceCount": raw_faces,
+            "reduceSeconds": round(reduce_seconds, 3),
             **params.as_metadata(),
         }
 
@@ -224,8 +251,9 @@ class HunyuanProvider:
             metadata["colorMode"] = "none"
 
         LOGGER.info(
-            "generated %d triangles from %s in %.1fs",
+            "generated %d triangles (raw %d) from %s in %.1fs",
             len(mesh.faces),
+            raw_faces,
             "/".join(images),
             shape_seconds,
         )

@@ -54,6 +54,24 @@ class NormalizeTests(unittest.TestCase):
             {"widthM": round(width, 4), "heightM": round(height, 4), "lengthM": round(length, 4)},
         )
 
+    def test_side_profile_mesh_is_turned_so_length_lies_on_z(self):
+        # A side-view drawing comes back longer along X than along Z.
+        sideways = trimesh.creation.box(extents=(3.0, 1.0, 2.0))
+        mesh, dimensions = normalize_vehicle(sideways, TARGET)
+        width, _, length = measure(mesh)
+        self.assertAlmostEqual(length, TARGET, places=9)
+        self.assertAlmostEqual(width / length, 2.0 / 3.0, places=9)
+        self.assertEqual(len(mesh.vertices), len(sideways.vertices))
+
+    def test_too_wide_mesh_is_narrowed_to_the_cap_only(self):
+        fat = trimesh.creation.box(extents=(2.0, 1.0, 3.0))
+        mesh, dimensions = normalize_vehicle(fat, TARGET, max_width_ratio=0.5)
+        width, height, length = measure(mesh)
+        self.assertAlmostEqual(width, 0.5 * TARGET, places=9)
+        self.assertAlmostEqual(height / length, 1.0 / 3.0, places=9)
+        self.assertAlmostEqual(dimensions.width_m, width, places=9)
+        self.assertAlmostEqual(float(np.asarray(mesh.vertices)[:, 0].min() + width / 2), 0.0, places=9)
+
     def test_normalizing_twice_changes_nothing(self):
         once, first = normalize_vehicle(car_like(), TARGET)
         twice, second = normalize_vehicle(once, TARGET)
@@ -91,7 +109,7 @@ class NormalizeTests(unittest.TestCase):
             faces=np.array([[0, 1, 2]]),
             process=False,
         )
-        with self.assertRaisesRegex(MeshError, "zero extent along Z"):
+        with self.assertRaisesRegex(MeshError, "zero extent along X or Z"):
             normalize_vehicle(flat, TARGET)
 
     def test_non_positive_target_length_is_rejected(self):
