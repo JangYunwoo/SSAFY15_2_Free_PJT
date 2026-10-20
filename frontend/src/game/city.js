@@ -24,7 +24,7 @@ const niCache = new WeakMap();
 const nonIndexed = (g) => { if (!g.index) return g; let n = niCache.get(g); if (!n) { n = g.toNonIndexed(); niCache.set(g, n); } return n; };
 export class Merger {
   // round: 상자 모서리를 둥글게 (서울섬 그림체). 아주 많은 작은 조각(다리 상판)은 false
-  constructor({ round = true } = {}) { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.round = round; }
+  constructor({ round = true } = {}) { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.lit = []; this.round = round; this.litNow = 0; }
   add(geom, color, matrix) {
     const g = nonIndexed(geom);
     const p = g.attributes.position, nm = g.attributes.normal, u = g.attributes.uv;
@@ -35,10 +35,30 @@ export class Merger {
       _v.fromBufferAttribute(nm, i).applyMatrix3(_n).normalize(); this.nor.push(_v.x, _v.y, _v.z);
       if (u) this.uv.push(u.getX(i), u.getY(i)); else this.uv.push(0, 0);
       this.col.push(_c.r, _c.g, _c.b);
+      this.lit.push(this.litNow);
     }
     return this;
   }
-  box(w, h, d, color, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0) {
+  // 창문 유리: 밤에 불이 켜지고(정점 lit=1) 십자 창살 · 창턱이 붙음
+  pane(w, h, d, color, x = 0, y = 0, z = 0, ry = 0) {
+    this.litNow = 1;
+    this.box(w, h, d, color, x, y, z, ry, 0, 0, true);
+    this.litNow = 0;
+    const thinZ = d <= w, frame = '#fffaf0';
+    if (thinZ) {
+      this.box(0.045, h, d + 0.03, frame, x, y, z, ry, 0, 0, true);
+      this.box(w, 0.045, d + 0.03, frame, x, y, z, ry, 0, 0, true);
+      this.box(w + 0.14, 0.06, d + 0.16, '#efe6d6', x, y - h / 2 - 0.03, z, ry, 0, 0, true);
+    } else {
+      this.box(w + 0.03, h, 0.045, frame, x, y, z, ry, 0, 0, true);
+      this.box(w + 0.03, 0.045, d, frame, x, y, z, ry, 0, 0, true);
+      this.box(w + 0.16, 0.06, d + 0.14, '#efe6d6', x, y - h / 2 - 0.03, z, ry, 0, 0, true);
+    }
+    return this;
+  }
+  box(w, h, d, color, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, plain = false) {
+    // 얇고 창문 크기인 하늘색 판은 창문으로 봄 (랜드마크마다 따로 고치지 않아도 창살·창턱·밤 불빛이 붙게)
+    if (!plain && !rx && !rz && isWindowPane(w, h, d, color)) return this.pane(w, h, d, color, x, y, z, ry);
     _e.set(rx, ry, rz); _q.setFromEuler(_e);
     if (this.round) {
       _m.compose(_v.set(x, y, z), _q, _s.set(1, 1, 1));
@@ -90,14 +110,48 @@ export class Merger {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    if (this.lit.some((v) => v)) g.setAttribute('lit', new THREE.Float32BufferAttribute(this.lit, 1));
     g.computeBoundingSphere();
     return g;
   }
   build(material) { return new THREE.Mesh(this.geometry(), material || vcMat()); }
   get empty() { return this.pos.length === 0; }
 }
+// 창문 판 판별: 하늘색(색상 0.5~0.62 · 밝고 · 채도 있음) + 한 변이 아주 얇고 + 창문만 한 크기
+const _wc = new THREE.Color(), _hsl = {};
+function isWindowPane(w, h, d, color) {
+  if (typeof color !== 'string') return false;
+  const thin = Math.min(w, d), wide = Math.max(w, d);
+  if (thin > 0.14 || wide < 0.25 || wide > 1.6 || h < 0.3 || h > 1.6) return false;
+  _wc.set(color).getHSL(_hsl, THREE.SRGBColorSpace);
+  return _hsl.h > 0.5 && _hsl.h < 0.62 && _hsl.l > 0.6 && _hsl.s > 0.25;
+}
+
+// 정점색 재질 (건물 · 나무 · 소품): 정점 lit=1 인 창문은 밤에 따뜻하게 불이 켜짐
+//  창마다 켜짐/꺼짐을 자리로 정해서 모든 창이 한꺼번에 켜지지 않게
 let VC = null;
-export function vcMat() { return (VC ||= toonMat({ vertexColors: true })); }
+export function vcMat() {
+  if (VC) return VC;
+  VC = toonMat({ vertexColors: true });
+  const base = VC.onBeforeCompile;
+  VC.onBeforeCompile = (sh) => {
+    base(sh);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float lit;\nvarying float vLit;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vLit;')
+      .replace(/#include <fog_fragment>(?![\s\S]*#include <fog_fragment>)/, `
+        if (vLit > 0.5 && uLampOn > 0.001) {
+          vec3 cell = floor(vStW * vec3(1.1, 1.4, 1.1));
+          float on = step(0.28, fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.83, 0.52), on * uLampOn);
+        }
+        #include <fog_fragment>`);
+  };
+  VC.customProgramCacheKey = () => 'seoulisland-vc';
+  return VC;
+}
 
 // ---------- 나무 (원래 서울섬 동글동글 나무, 인스턴싱) ----------
 //  round: 초록 뭉게 나무 · maple: 벚꽃 나무 · ginkgo: 노란 은행나무 · pine: 고깔 소나무

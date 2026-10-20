@@ -25,13 +25,15 @@ function building(ctx, o) {
   M.box(W + 0.3, 0.2, D + 0.3, o.base || '#e8dcc8', 0, 0.1, 0);
   M.box(W, h, D, o.wall, 0, h / 2 + 0.2, 0);
   if (o.trim) M.box(W + 0.12, 0.18, D + 0.12, o.trim, 0, h + 0.2, 0);
-  // 문
+  // 문 + 문 앞 돌계단
   M.box(1.0, 1.55, 0.12, o.door || '#c99468', 0, 0.98, D / 2 + 0.02);
+  M.box(1.16, 0.08, 0.16, o.trim || '#fff8ec', 0, 1.79, D / 2 + 0.06); // 문 위 인방
   M.sphere(0.07, '#ffd166', 0.32, 0.95, D / 2 + 0.1);
-  // 창문 (양옆)
+  M.box(1.5, 0.1, 0.42, '#d9ccb4', 0, 0.05, D / 2 + 0.36);
+  // 창문 (양옆): 흰 창틀 + 창살 · 창턱 · 밤에 불 켜지는 유리
   for (const sx of [-1, 1]) {
     M.box(1.0, 0.9, 0.08, '#ffffff', sx * 1.45, 1.35, D / 2 + 0.03);
-    M.box(0.86, 0.76, 0.06, o.glass || '#bfe6f7', sx * 1.45, 1.35, D / 2 + 0.07);
+    M.pane(0.86, 0.76, 0.06, o.glass || '#bfe6f7', sx * 1.45, 1.35, D / 2 + 0.07);
   }
   // 지붕
   if (o.roof === 'hip') {
@@ -43,6 +45,10 @@ function building(ctx, o) {
   if (o.awning) {
     const aw = new THREE.Mesh(rbox(W - 0.3, 0.08, 0.9), toonMat({ map: stripeTex(o.awning[0], o.awning[1]) }));
     aw.position.set(0, 2.15, D / 2 + 0.45); aw.rotation.x = 0.28; ctx.add(aw);
+  } else if (o.porch) {
+    // 차양 대신 문 위 작은 지붕 (집)
+    M.box(1.6, 0.08, 0.7, o.porch, 0, 2.0, D / 2 + 0.33, 0, 0.26);
+    for (const sx of [-0.68, 0.68]) M.box(0.07, 0.3, 0.07, o.trim || '#fff8ec', sx, 1.86, D / 2 + 0.58);
   }
   col(-W / 2 - 0.15, W / 2 + 0.15, -D / 2 - 0.15, D / 2 + 0.15);
   // 문 앞에서 E → 가게 안
@@ -94,7 +100,9 @@ export const SHOP_BUILDERS = {
   clinic(ctx) {
     const { M, add, sign } = ctx;
     const h = building(ctx, { shop: 'clinic', label: '성형외과 들어가기', wall: '#ffd1dc', trim: '#ffffff', roof: 'flat', roofCol: '#ff9fb8', door: '#ffffff', glass: '#ffe9f0', h: 3.4 });
-    for (const sx of [-1.45, 0, 1.45]) { M.box(0.9, 0.7, 0.08, '#ffffff', sx, 2.85, D / 2 + 0.03); M.box(0.78, 0.58, 0.06, '#ffe9f0', sx, 2.85, D / 2 + 0.07); }
+    for (const sx of [-1.45, 0, 1.45]) { M.box(0.9, 0.7, 0.08, '#ffffff', sx, 2.85, D / 2 + 0.03); M.pane(0.78, 0.58, 0.06, '#ffe9f0', sx, 2.85, D / 2 + 0.07); }
+    // 2층 창 위 작은 차양
+    for (const sx of [-1.45, 0, 1.45]) M.box(0.96, 0.06, 0.34, '#ff9fb8', sx, 3.27, D / 2 + 0.17, 0, 0.3);
     // 하트 간판
     const heart = new THREE.Shape();
     heart.moveTo(0, -0.35); heart.bezierCurveTo(-0.6, 0.05, -0.35, 0.5, 0, 0.25); heart.bezierCurveTo(0.35, 0.5, 0.6, 0.05, 0, -0.35);
@@ -145,7 +153,7 @@ export const SHOP_BUILDERS = {
   // ── 종로구: 흥인지문 옆 내 집 (분홍 지붕 · 굴뚝 · 우체통) ──
   myhome(ctx) {
     const { M, add, sign, world } = ctx;
-    building(ctx, { shop: 'home', label: '내 집 들어가기', wall: '#fff8ec', trim: '#ff8fa3', roof: 'hip', roofCol: '#ff8fa3', door: '#c99468', glass: '#bfe6f7' });
+    building(ctx, { shop: 'home', label: '내 집 들어가기', wall: '#fff8ec', trim: '#ff8fa3', roof: 'hip', roofCol: '#ff8fa3', door: '#c99468', glass: '#bfe6f7', porch: '#ff8fa3' });
     M.box(0.4, 1.0, 0.4, '#c99468', 1.2, 3.6, -0.6); // 굴뚝
     // 우체통 + 이름표 (이름은 들어올 때 바꿈)
     M.cyl(0.05, 0.05, 0.9, '#c99468', -2.6, 0.45, D / 2 + 0.7, 6);
