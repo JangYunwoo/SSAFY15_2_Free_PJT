@@ -5,24 +5,18 @@ import { PendingActions } from '../src/game/questActions.js';
 const response = (data, status = 200) => new Response(JSON.stringify(data), { status });
 const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
 
-test('POST shares CSRF lookup, refreshes after login, and retries with the original idempotency key', async () => {
-  invalidateSession(); const requests = []; let tokens = 0, rejected = false;
+test('POST sends session cookies without calling the unavailable CSRF endpoint', async () => {
+  invalidateSession(); const requests = [];
   globalThis.fetch = async (url, options) => {
     requests.push({ url, ...options });
-    if (url.endsWith('/auth/csrf')) return response({ headerName: 'X-CSRF-TOKEN', token: `t${++tokens}` });
-    if (url.endsWith('/claim') && !rejected) { rejected = true; return response({ code: 'CSRF_OR_ACCESS_DENIED' }, 403); }
     return response({ ok: true });
   };
-  await Promise.all([call('POST', '/a'), call('POST', '/b')]);
-  assert.equal(tokens, 1);
-  assert.ok(requests.filter((r) => r.method === 'POST').every((r) => r.headers['X-CSRF-TOKEN'] === 't1' && r.credentials === 'include'));
-  await call('POST', '/auth/login', { loginId: 'demo' });
-  await call('POST', '/claim', null, 'stable-key');
-  assert.equal(tokens, 3);
-  const claims = requests.filter((r) => r.url.endsWith('/claim'));
-  assert.equal(claims.length, 2);
-  assert.deepEqual(claims.map((r) => r.headers['Idempotency-Key']), ['stable-key', 'stable-key']);
-  assert.deepEqual(claims.map((r) => r.headers['X-CSRF-TOKEN']), ['t2', 't3']);
+  await call('POST', '/auth/signup', { loginId: 'demo', password: 'password123', nickname: 'demo' });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, '/api/v1/auth/signup');
+  assert.equal(requests[0].credentials, 'include');
+  assert.equal(requests[0].headers['Content-Type'], 'application/json');
+  assert.equal(requests[0].headers['X-CSRF-TOKEN'], undefined);
 });
 
 test('late old-session CSRF and 401 responses cannot affect the next account', async () => {
