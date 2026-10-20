@@ -33,3 +33,15 @@ test('member economy never falls back, guest data survives account changes and n
   save.expire(); assert.equal(save.member, true); assert.equal(save.data.coins, 0);
   save.guest(); assert.equal(save.data, stable); assert.equal(save.data.coins, 777); assert.equal(save.data.name, '손님');
 });
+
+test('a member locked by a failed first check is unlocked once the session answers again', async () => {
+  storage.clear();
+  const save = new Save();
+  save.adoptMember({ player: { id: 'A', nickname: '회원A', coinBalance: 100 } });
+  authApi.me = async () => { throw Object.assign(new Error('network'), { status: 0 }); };
+  const reopened = new Save(); await reopened.resume();
+  assert.equal(reopened.authenticated, false);
+  authApi.me = async () => ({ player: { id: 'A', nickname: '회원A', coinBalance: 120 } });
+  await reopened.resume();
+  assert.equal(reopened.authenticated, true); assert.equal(reopened.data.coins, 120);
+});
