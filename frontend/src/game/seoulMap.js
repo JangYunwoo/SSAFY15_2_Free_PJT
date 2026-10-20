@@ -13,7 +13,7 @@ const GI = Object.fromEntries(GU.map((g, i) => [g.name, i]));
 
 // ---------- 하천 (경위도 폴리라인, 반폭 타일) ----------
 const STREAMS = [
-  { name: '중랑천', w: 0.9, pts: [[127.047, 37.692], [127.052, 37.665], [127.058, 37.645], [127.066, 37.625], [127.072, 37.607], [127.071, 37.592], [127.063, 37.578], [127.054, 37.566], [127.047, 37.557], [127.040, 37.548], [127.036, 37.539]] },
+  { name: '중랑천', w: 0.9, pts: [[127.054, 37.692], [127.056, 37.678], [127.051, 37.672], [127.052, 37.665], [127.058, 37.645], [127.066, 37.625], [127.072, 37.607], [127.071, 37.592], [127.063, 37.578], [127.054, 37.566], [127.047, 37.557], [127.040, 37.548], [127.036, 37.539]] },
   { name: '청계천', w: 0.6, xz: [[3.4, -1.4], [10, -0.8], [20, -0.2], [30, 0.1], [37, 0.4], [42.4, 0.8]] }, // 광화문광장 끝에서 시작 (랜드마크 확대에 맞춰 조금 남쪽으로)
   { name: '안양천', w: 0.9, pts: [[126.889, 37.432], [126.888, 37.455], [126.884, 37.478], [126.878, 37.497], [126.873, 37.515], [126.872, 37.530], [126.869, 37.545], [126.862, 37.558]] },
   { name: '탄천', w: 0.9, pts: [[127.112, 37.468], [127.103, 37.483], [127.091, 37.497], [127.078, 37.509], [127.071, 37.520], [127.068, 37.530]] },
@@ -138,6 +138,10 @@ export class SeoulMap {
     this.gangbukRoads();
     this.skyway();
     this.connectDoors();
+    this.ensureChangpowonCrossing();
+    this.openHeunginjimunStream();
+    this.protectLandmarkGround();
+    this.pruneDeadEndBridges();
   }
 
   i(tx, tz) { return tz * NX + tx; }
@@ -514,4 +518,102 @@ export class SeoulMap {
       }
     }
   }
+
+  // 창포원 앞 남쪽 접근로는 다른 랜드마크의 출입구 위치에 영향받지 않게 고정한다.
+  ensureChangpowonCrossing() {
+    // 자동 길 잇기가 만든 T자형 중복 다리는 아래의 직선 건널목으로 통일한다.
+    for (let z = -93; z <= -90; z++) for (let x = 46; x <= 48; x++) {
+      const k = this.i(...this.t(x + 0.5, z + 0.5));
+      if (this.tile[k] !== T.BRIDGE || this.bkind[k] !== 2 || this.wk[k] !== WK.STREAM) continue;
+      this.tile[k] = T.WATER;
+      this.bkind[k] = 0;
+    }
+    for (let z = -89; z <= -88; z++) for (let x = 47; x <= 48; x++) {
+      const k = this.i(...this.t(x + 0.5, z + 0.5));
+      if (this.tile[k] !== T.WATER || this.wk[k] !== WK.STREAM) continue;
+      this.tile[k] = T.BRIDGE;
+      this.bkind[k] = 2;
+    }
+  }
+
+  // 양쪽 끝이 같은 둑으로 이어지는 장식성/막다른 다리 조각은 물길로 되돌린다.
+  pruneDeadEndBridges() {
+    const seen = new Uint8Array(NX * NZ);
+    for (let start = 0; start < seen.length; start++) {
+      if (seen[start] || this.tile[start] !== T.BRIDGE || this.bkind[start] !== 2) continue;
+      const component = [start], shore = new Set();
+      let minX = NX, maxX = 0, minZ = NZ, maxZ = 0;
+      seen[start] = 1;
+      for (let head = 0; head < component.length; head++) {
+        const k = component[head], tx = k % NX, tz = (k / NX) | 0;
+        minX = Math.min(minX, tx); maxX = Math.max(maxX, tx);
+        minZ = Math.min(minZ, tz); maxZ = Math.max(maxZ, tz);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const x = tx + dx, z = tz + dz;
+          if (!this.inb(x, z)) continue;
+          const next = this.i(x, z), t = this.tile[next];
+          if (t === T.BRIDGE && this.bkind[next] === 2 && !seen[next]) { seen[next] = 1; component.push(next); }
+          else if (t !== T.WATER && !(t === T.BRIDGE && this.bkind[next] === 2)) shore.add(next);
+        }
+      }
+      // 해안 타일이 여러 개여도 같은 둑에서 굽어 나온 조각일 수 있다.
+      // 다리 주위 3칸에서 다리를 제외한 육지 연결 성분을 센다.
+      const visited = new Set();
+      const within = (x, z) => x >= minX - 3 && x <= maxX + 3 && z >= minZ - 3 && z <= maxZ + 3;
+      let banks = 0;
+      for (const first of shore) {
+        if (visited.has(first)) continue;
+        banks++;
+        if (banks >= 2) break;
+        const queue = [first]; visited.add(first);
+        for (let head = 0; head < queue.length; head++) {
+          const k = queue[head], tx = k % NX, tz = (k / NX) | 0;
+          for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const x = tx + dx, z = tz + dz;
+            if (!this.inb(x, z) || !within(x, z)) continue;
+            const next = this.i(x, z);
+            if (visited.has(next) || this.tile[next] === T.WATER || this.tile[next] === T.BRIDGE) continue;
+            visited.add(next); queue.push(next);
+          }
+        }
+      }
+      if (banks < 2) for (const k of component) { this.tile[k] = T.WATER; this.bkind[k] = 0; }
+    }
+  }
+
+  // 흥인지문 남쪽 청계천: 다리와 그 옆에 남은 길 띠를 물로 돌려 한 줄로 연결한다.
+  openHeunginjimunStream() {
+    for (let z = -1; z <= 0; z++) for (let x = 17; x <= 23; x++) {
+      const [tx, tz] = this.t(x + 0.5, z + 0.5);
+      const k = this.i(tx, tz);
+      if (this.tile[k] !== T.BRIDGE || this.bkind[k] !== 2 || this.wk[k] !== WK.STREAM) continue;
+      this.tile[k] = T.WATER;
+      this.bkind[k] = 0;
+    }
+    for (let x = 9; x <= 18; x++) {
+      const [tx, tz] = this.t(x + 0.5, 0.5);
+      const k = this.i(tx, tz);
+      this.tile[k] = T.WATER;
+      this.wk[k] = WK.STREAM;
+      this.bkind[k] = 0;
+    }
+  }
+
+  // 도로를 만든 뒤, 기존 시설 부지에만 남은 물 칸을 땅으로 복구한다.
+  // 물길 전체나 랜드마크 좌표를 움직이지 않으므로 주변 동선에 미치는 영향을 줄인다.
+  protectLandmarkGround() {
+    for (const L of LANDMARKS) {
+      if (!L.ground || L.inRiver || L.island) continue;
+      const ground = { plaza: T.PLAZA, path: T.PATH, road: T.ROAD }[L.ground];
+      this.each(L.x - L.hw, L.x + L.hw - 0.01, L.z - L.hd, L.z + L.hd - 0.01, (k) => {
+        if (this.tile[k] !== T.WATER && !(this.tile[k] === T.BRIDGE && this.bkind[k] === 2)) return;
+        this.tile[k] = ground;
+        this.wk[k] = WK.NONE;
+        this.bkind[k] = 0;
+        this.zone[k] = L.zone;
+        this.gu[k] = GI[L.gu];
+      });
+    }
+  }
+
 }
