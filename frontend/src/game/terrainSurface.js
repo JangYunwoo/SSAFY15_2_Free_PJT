@@ -84,6 +84,20 @@ export function smallBridgeDeck(map, x, z, overhang = SMALL_BRIDGE_OVERHANG) {
   return false;
 }
 
+// 지천 작은 다리 칸(bkind 2)에서 reach(m) 안쪽인지. 좁은 다리를 건너는 차 판정에 쓴다.
+export function nearSmallBridge(map, x, z, reach) {
+  const [tx, tz] = map.t(x, z), r = Math.ceil(reach);
+  for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+    const bx = tx + dx, bz = tz + dz;
+    if (!map.inb(bx, bz)) continue;
+    const k = map.i(bx, bz);
+    if (map.tile[k] !== T.BRIDGE || map.bkind[k] !== 2) continue;
+    const x0 = bx - HX, z0 = bz - HZ;
+    if (Math.hypot(Math.max(x0 - x, x - x0 - 1, 0), Math.max(z0 - z, z - z0 - 1, 0)) <= reach) return true;
+  }
+  return false;
+}
+
 export function visibleTerrain(map, land, stream, x, z) {
   if (x < -HX || x >= HX || z < -HZ || z >= HZ) return false;
   if (wangsimniStreamWater(x, z)) return false;
