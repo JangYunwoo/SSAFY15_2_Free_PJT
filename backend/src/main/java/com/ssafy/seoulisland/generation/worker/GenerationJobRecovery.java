@@ -74,7 +74,8 @@ public class GenerationJobRecovery {
             if (job.cancelRequested()) {
                 job.cancel(now);
             } else if (budgetLeft) {
-                job.requeue(now);
+                // worker 가 죽은 원인(GPU 멈춤 · 네트워크)이 아직 남아 있을 수 있어 바로 집지 않는다.
+                job.requeue(now, now.plus(generation.systemRetryDelay(job.getAttemptCount() + 1)));
             } else {
                 job.timeout(now);
             }

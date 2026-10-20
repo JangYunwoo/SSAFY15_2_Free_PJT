@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -233,6 +236,9 @@ class WorkerApiTest {
 
         assertThat(reclaimed).isEqualTo(1);
         assertThat(statusOf(jobId)).isEqualTo("QUEUED");
+        // 회수도 시스템 재시도다. backoff 가 지나기 전에는 집히지 않는다.
+        assertThat(claim().status()).isEqualTo(204);
+        passBackoff(jobId);
         Res second = claim();
         assertThat(second.status()).isEqualTo(200);
         assertThat(second.body().get("jobId")).isEqualTo(jobId);
@@ -317,6 +323,38 @@ class WorkerApiTest {
         assertThat(done.body().get("validationStatus")).isEqualTo("FAILED");
         assertThat(done.body().get("status")).isEqualTo("FAILED");
         assertThat(artifactStatusOf(jobId)).isEqualTo("FAILED");
+    }
+
+    @Test
+    @DisplayName("검사에 떨어진 뒤 다시 만들면 artifact 는 새 결과 파일만 가리킨다")
+    void 재생성_후_artifact는_새_파일을_가리킨다() {
+        drainQueue();
+        String session = api().newSession();
+        String jobId = queueJob(session);
+        Res first = claim();
+        byte[] junk = "이건 GLB 가 아닙니다".getBytes(StandardCharsets.UTF_8);
+        uploadModel(first, junk);
+        complete(jobId, (String) first.body().get("leaseToken"), first, junk.length, 1000, "1.80", "1.45", "4.30");
+        assertThat(artifactStatusOf(jobId)).isEqualTo("FAILED");
+
+        Res retried = api().send("POST", "/api/v1/generation-jobs/" + jobId + "/retry", null, session);
+        assertThat(retried.status()).isEqualTo(202);
+        Res second = claim();
+        assertThat(second.body().get("jobId")).isEqualTo(jobId);
+        byte[] glb = uploadResults(second);
+        Res done = complete(jobId, (String) second.body().get("leaseToken"), second,
+                glb.length, 1000, "1.80", "1.45", "4.30");
+
+        assertThat(done.body().get("validationStatus")).isEqualTo("PASSED");
+        // 깨진 첫 결과가 PASSED artifact 로 저장 · 주행 · 거래에 쓰이면 안 된다.
+        String modelFileId = jdbc.queryForObject(
+                "SELECT model_file_id::text FROM generation_artifacts WHERE generation_job_id = ?::uuid",
+                String.class, jobId);
+        assertThat(modelFileId).isEqualTo(ticket(second, "model").get("fileId"));
+        assertThat(modelFileId).isNotEqualTo(ticket(first, "model").get("fileId"));
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM generation_artifacts WHERE generation_job_id = ?::uuid",
+                Integer.class, jobId)).isEqualTo(1);
     }
 
     @Test
@@ -408,6 +446,69 @@ class WorkerApiTest {
 
         assertThat(failed.body().get("status")).isEqualTo("FAILED");
         assertThat(errorCodeOf(jobId)).isEqualTo("BAD_INPUT_IMAGE");
+        assertThat(nextAttemptAtOf(jobId)).isNull();
+    }
+
+    @Test
+    @DisplayName("시스템 재시도는 backoff 가 지나기 전에는 다시 집히지 않는다")
+    void 재시도_backoff() {
+        drainQueue();
+        String jobId = queueJob();
+        String token = (String) claim().body().get("leaseToken");
+
+        Instant before = Instant.now();
+        fail(jobId, token, "STORAGE_UNAVAILABLE", true);
+
+        // 기본 retry-backoff 10s. 첫 재시도는 그만큼 뒤로 미룬다.
+        Timestamp next = nextAttemptAtOf(jobId);
+        assertThat(next).isNotNull();
+        assertThat(next.toInstant()).isAfter(before.plusSeconds(5));
+        assertThat(claim().status()).isEqualTo(204);
+
+        passBackoff(jobId);
+        Res again = claim();
+        assertThat(again.status()).isEqualTo(200);
+        assertThat(again.body().get("jobId")).isEqualTo(jobId);
+        assertThat(((Number) again.body().get("attemptCount")).intValue()).isEqualTo(1);
+        // 집은 뒤에는 재시도 시각이 남지 않는다.
+        assertThat(nextAttemptAtOf(jobId)).isNull();
+    }
+
+    @Test
+    @DisplayName("두 번째 시스템 재시도는 첫 번째보다 더 오래 기다린다")
+    void 재시도_간격은_늘어난다() {
+        drainQueue();
+        String jobId = queueJob();
+        fail(jobId, (String) claim().body().get("leaseToken"), "GPU_OUT_OF_MEMORY", true);
+        Duration first = waitOf(jobId);
+        passBackoff(jobId);
+        fail(jobId, (String) claim().body().get("leaseToken"), "GPU_OUT_OF_MEMORY", true);
+        Duration second = waitOf(jobId);
+
+        assertThat(second).isGreaterThan(first);
+        assertThat(statusOf(jobId)).isEqualTo("QUEUED");
+    }
+
+    @Test
+    @DisplayName("worker 가 보낸 실패 단계는 형식을 검사한다")
+    void 실패_단계_형식() {
+        drainQueue();
+        String jobId = queueJob();
+        String token = (String) claim().body().get("leaseToken");
+
+        Res bad = worker("POST", "/internal/v1/generation-jobs/" + jobId + "/fail",
+                Map.of("errorCode", "OUTPUT_BOUNDS_INVALID", "errorMessage", "테스트",
+                        "retryable", false, "failedStage", "glb check; drop table"),
+                WORKER_ID, WORKER_SECRET, token);
+        assertThat(bad.status()).isEqualTo(400);
+        assertThat(statusOf(jobId)).isEqualTo("PREPROCESSING");
+
+        Res ok = worker("POST", "/internal/v1/generation-jobs/" + jobId + "/fail",
+                Map.of("errorCode", "OUTPUT_BOUNDS_INVALID", "errorMessage", "테스트",
+                        "retryable", false, "failedStage", "GLB_CHECK"),
+                WORKER_ID, WORKER_SECRET, token);
+        assertThat(ok.status()).isEqualTo(200);
+        assertThat(errorCodeOf(jobId)).isEqualTo("OUTPUT_BOUNDS_INVALID");
     }
 
     // --- 도우미 -------------------------------------------------------------
@@ -521,6 +622,25 @@ class WorkerApiTest {
             throw new IllegalStateException("작업 생성 실패: " + created.body());
         }
         return (String) created.body().get("jobId");
+    }
+
+    /** backoff 를 실제로 기다리지 않고 지난 것으로 만든다. */
+    private void passBackoff(String jobId) {
+        jdbc.update("UPDATE generation_jobs SET next_attempt_at = now() - interval '1 second'"
+                + " WHERE id = ?::uuid", jobId);
+    }
+
+    private Timestamp nextAttemptAtOf(String jobId) {
+        return jdbc.queryForObject("SELECT next_attempt_at FROM generation_jobs WHERE id = ?::uuid",
+                Timestamp.class, jobId);
+    }
+
+    /** 재시도 요청 시각(heartbeat_at = requeue 시각)부터 next_attempt_at 까지 */
+    private Duration waitOf(String jobId) {
+        return jdbc.queryForObject("""
+                SELECT EXTRACT(EPOCH FROM (next_attempt_at - heartbeat_at)) * 1000
+                  FROM generation_jobs WHERE id = ?::uuid
+                """, (rs, row) -> Duration.ofMillis(Math.round(rs.getDouble(1))), jobId);
     }
 
     private void expireLease(String jobId) {

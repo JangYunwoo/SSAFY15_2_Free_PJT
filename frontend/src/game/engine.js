@@ -108,8 +108,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // ---------- 멀티플레이: 모두가 같은 서울섬 하나에 ----------
   const others = new Others(world, tags, { where });
+  let sharedVehicle = null; // 다른 주민에게 보여 줄 내 AI 차 id (그린 차·기본 차면 null) · 서버가 다시 확인함
   const net = new IslandNet({
-    hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose() }),
+    hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose(), vehicle: sharedVehicle }),
     pose: () => (mode === 'make' ? null : myPose()),
     on: {
       welcome: (m) => {
@@ -124,6 +125,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       leave: (id) => { const r = others.list.get(id); others.remove(id); if (r) toast(`${r.name}님이 집에 갔어요`); },
       state: (ps) => others.state(ps),
       look: (id, look) => others.look(id, look),
+      vehicle: (id, v) => others.vehicle(id, v),
+      denied: () => { sharedVehicle = null; }, // 서버가 내 차로 인정하지 않음 → 다른 주민에겐 기본 차로 보임
       chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
       emote: (id, e) => others.emote(id, e),
       reset: () => others.clear(),
@@ -140,7 +143,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function myPose() {
     const p = player.position;
     const a = taxi.riding || car.driving ? 'sit' : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
-    return { x: p.x, y: p.y, z: p.z, yaw, a, pl: myPlace() };
+    const c = car.root.visible && (car.parked || car.driving) ? { x: car.pos.x, z: car.pos.z, h: car.heading, d: car.driving } : null;
+    return { x: p.x, y: p.y, z: p.z, yaw, a, pl: myPlace(), car: c };
   }
   // 주민 목록에 보여 줄 "어디 있는지"
   function where(place, x, z) {
@@ -544,6 +548,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (r.world) myWorldId = r.world.id;
       myAssetId = r.detail?.vehicleAssetId ?? null;
     }
+    sharedVehicle = r.drawn ? null : myAssetId;
+    net.vehicleChanged(sharedVehicle);
     try { await marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null); }
     catch (e) { toast(e.message || '거래소 작품을 복원하지 못했어요. 다시 연결해 주세요.'); }
     if (r.applied && announce) toast('내 차로 바꿨어요! V 로 불러 보세요');

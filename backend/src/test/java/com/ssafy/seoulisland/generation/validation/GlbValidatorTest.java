@@ -318,6 +318,80 @@ class GlbValidatorTest {
     }
 
     @Test
+    @DisplayName("X·Z 중심이 원점에서 벗어난 모델은 거부한다")
+    void 원점에서_벗어난_모델은_거부() {
+        GlbValidator.Report report = validate(carAt(0.4, 0.0));
+
+        assertThat(report.passed()).isFalse();
+        assertThat(report.failures().toString()).contains("중심이 원점에서 벗어났습니다");
+        assertThat(report.measured().centerX()).isCloseTo(0.4, org.assertj.core.data.Offset.offset(1e-6));
+    }
+
+    @Test
+    @DisplayName("허용 오차 안의 중심 오차는 통과한다")
+    void 작은_중심_오차는_통과() {
+        GlbValidator.Report report = validate(carAt(0.01, -0.02));
+
+        assertThat(report.failures()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("메시가 없는 GLB 는 거부한다")
+    void 메시_없으면_거부() {
+        byte[] glb = GlbFixtures.withJson("""
+                {"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[]}]}
+                """);
+
+        GlbValidator.Report report = validate(glb);
+
+        assertThat(report.passed()).isFalse();
+        assertThat(report.failures().toString()).contains("메시가 없습니다");
+    }
+
+    @Test
+    @DisplayName("정점이 하나도 없는 GLB 는 거부한다")
+    void 정점_없으면_거부() {
+        byte[] glb = GlbFixtures.withJson("""
+                {"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+                 "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
+                 "accessors":[{"type":"VEC3","componentType":5126,"count":0,
+                               "min":[-0.9,0,-2.15],"max":[0.9,1.45,2.15]}]}
+                """);
+
+        GlbValidator.Report report = validate(glb);
+
+        assertThat(report.passed()).isFalse();
+        assertThat(report.failures().toString()).contains("정점이 없습니다");
+    }
+
+    @Test
+    @DisplayName("장면이 없는 GLB 는 거부한다")
+    void 장면_없으면_거부() {
+        byte[] glb = GlbFixtures.withJson("""
+                {"asset":{"version":"2.0"},"nodes":[{"mesh":0}],
+                 "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
+                 "accessors":[{"type":"VEC3","componentType":5126,"count":8,
+                               "min":[-0.9,0,-2.15],"max":[0.9,1.45,2.15]}]}
+                """);
+
+        GlbValidator.Report report = validate(glb);
+
+        assertThat(report.passed()).isFalse();
+        assertThat(report.failures().toString()).contains("장면(scene)이 없습니다");
+    }
+
+    /** 기본 차를 X·Z 로 옮긴 것. 크기와 바닥은 그대로다. */
+    private static byte[] carAt(double offsetX, double offsetZ) {
+        return GlbFixtures.withJson("""
+                {"asset":{"version":"2.0"},
+                 "scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+                 "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
+                 "accessors":[{"type":"VEC3","componentType":5126,"count":8,
+                               "min":[%s,0,%s],"max":[%s,1.45,%s]}]}
+                """.formatted(-0.9 + offsetX, -2.15 + offsetZ, 0.9 + offsetX, 2.15 + offsetZ));
+    }
+
+    @Test
     @DisplayName("POSITION 범위가 없으면 크기를 확인할 수 없어 거부한다")
     void POSITION_없으면_거부() {
         byte[] glb = GlbFixtures.withJson("""
