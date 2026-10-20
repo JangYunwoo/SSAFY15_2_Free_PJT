@@ -11,6 +11,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.analytics.AnalyticsRecorder;
+import com.ssafy.seoulisland.analytics.FailureCodes;
 import com.ssafy.seoulisland.config.GenerationProperties;
 import com.ssafy.seoulisland.generation.GenerationJob;
 import com.ssafy.seoulisland.generation.GenerationJobRepository;
@@ -40,13 +42,15 @@ public class GenerationJobRecovery {
     private final GenerationJobRepository jobs;
     private final GenerationProperties generation;
     private final ApplicationEventPublisher events;
+    private final AnalyticsRecorder analytics;
     private final GenerationChargeService billing;
 
     public GenerationJobRecovery(GenerationJobRepository jobs, GenerationProperties generation,
-            ApplicationEventPublisher events, GenerationChargeService billing) {
+            ApplicationEventPublisher events, AnalyticsRecorder analytics, GenerationChargeService billing) {
         this.jobs = jobs;
         this.generation = generation;
         this.events = events;
+        this.analytics = analytics;
         this.billing = billing;
     }
 
@@ -77,11 +81,14 @@ public class GenerationJobRecovery {
             boolean budgetLeft = job.getAttemptCount() < generation.maxSystemRetries();
             if (job.cancelRequested()) {
                 job.cancel(now);
+                analytics.generationFailed(job, FailureCodes.CANCELLED);
             } else if (budgetLeft) {
+                // 시스템 재시도는 사용자에게 아직 실패가 아니다. 분석 이벤트를 남기지 않는다.
                 // worker 가 죽은 원인(GPU 멈춤 · 네트워크)이 아직 남아 있을 수 있어 바로 집지 않는다.
                 job.requeue(now, now.plus(generation.systemRetryDelay(job.getAttemptCount() + 1)));
             } else {
                 job.timeout(now);
+                analytics.generationFailed(job, FailureCodes.TIMEOUT);
             }
             // CANCELLED·TIMEOUT 이면 환불, 다시 대기열이면 비용을 그대로 묶어 둔다.
             billing.settle(job);

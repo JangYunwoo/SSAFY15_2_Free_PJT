@@ -13,6 +13,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.analytics.AnalyticsRecorder;
+import com.ssafy.seoulisland.analytics.FailureCodes;
 import com.ssafy.seoulisland.config.GenerationProperties;
 import com.ssafy.seoulisland.config.WorkerProperties;
 import com.ssafy.seoulisland.generation.AssetStyleProfile;
@@ -23,6 +25,7 @@ import com.ssafy.seoulisland.generation.GenerationArtifactRepository;
 import com.ssafy.seoulisland.generation.GenerationJob;
 import com.ssafy.seoulisland.generation.GenerationJobInputRepository;
 import com.ssafy.seoulisland.generation.GenerationJobRepository;
+import com.ssafy.seoulisland.generation.JobStatus;
 import com.ssafy.seoulisland.generation.UploadedFile;
 import com.ssafy.seoulisland.generation.UploadedFileRepository;
 import com.ssafy.seoulisland.generation.ValidationStatus;
@@ -73,13 +76,14 @@ public class WorkerJobService {
     private final GenerationProperties generation;
     private final ObjectMapper json;
     private final ApplicationEventPublisher events;
+    private final AnalyticsRecorder analytics;
     private final GenerationChargeService billing;
 
     public WorkerJobService(GenerationJobRepository jobs, GenerationJobInputRepository jobInputs,
             GenerationArtifactRepository artifacts, UploadedFileRepository files,
             ObjectStorage storage, GlbValidator validator,
             WorkerProperties workerProperties, GenerationProperties generation, ObjectMapper json,
-            ApplicationEventPublisher events, GenerationChargeService billing) {
+            ApplicationEventPublisher events, AnalyticsRecorder analytics, GenerationChargeService billing) {
         this.jobs = jobs;
         this.jobInputs = jobInputs;
         this.artifacts = artifacts;
@@ -90,6 +94,7 @@ public class WorkerJobService {
         this.generation = generation;
         this.json = json;
         this.events = events;
+        this.analytics = analytics;
         this.billing = billing;
     }
 
@@ -249,7 +254,12 @@ public class WorkerJobService {
 
     // --- 공통 --------------------------------------------------------------
 
-    /** 종료 전이를 한 곳에서 알린다. 접수부터 끝까지 걸린 시간은 대기 시간을 포함한 사용자 체감 시간이다. */
+    /**
+     * 종료 전이를 한 곳에서 알린다. 접수부터 끝까지 걸린 시간은 대기 시간을 포함한 사용자 체감 시간이다.
+     *
+     * <p>분석 이벤트는 이 트랜잭션이 커밋된 뒤에 남는다 ({@link AnalyticsRecorder}).
+     * 사용자가 취소를 요청해 둔 작업이 실패로 끝나면 worker 가 보낸 코드 대신 취소로 센다.
+     */
     private void publishFinished(GenerationJob job, String workerId, String reason, Instant now) {
         publishFinished(job, workerId, reason, null, now);
     }
@@ -257,6 +267,11 @@ public class WorkerJobService {
     private void publishFinished(GenerationJob job, String workerId, String reason, String stage, Instant now) {
         events.publishEvent(GenerationJobEvent.finished(job.getId().toString(), job.getStatus(),
                 workerId, reason, Duration.between(job.getCreatedAt(), now)).withStage(stage, job.getAttemptCount()));
+        if (job.getStatus() == JobStatus.SUCCEEDED) {
+            analytics.generationSucceeded(job);
+        } else {
+            analytics.generationFailed(job, job.cancelRequested() ? FailureCodes.CANCELLED : reason);
+        }
     }
 
     /**

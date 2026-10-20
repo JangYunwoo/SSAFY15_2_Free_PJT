@@ -21,6 +21,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.analytics.AnalyticsRecorder;
+import com.ssafy.seoulisland.analytics.FailureCodes;
 import com.ssafy.seoulisland.config.GenerationProperties;
 import com.ssafy.seoulisland.economy.BusinessOperation;
 import com.ssafy.seoulisland.economy.BusinessOperationRepository;
@@ -108,6 +110,7 @@ public class GenerationJobService {
     private final ObjectMapper json;
     private final GenerationProperties generation;
     private final StorageProperties storageProperties;
+    private final AnalyticsRecorder analytics;
     private final GenerationChargeService billing;
     private final GenerationChargeRepository charges;
     private final BusinessOperationRepository operations;
@@ -118,6 +121,7 @@ public class GenerationJobService {
             OutboxEventRepository outbox, GenerationArtifactRepository artifacts,
             GeneratedAssetRepository savedAssets, ObjectStorage storage, ObjectMapper json,
             GenerationProperties generation, StorageProperties storageProperties,
+            AnalyticsRecorder analytics,
             GenerationChargeService billing, GenerationChargeRepository charges,
             BusinessOperationRepository operations) {
         this.jobs = jobs;
@@ -133,6 +137,7 @@ public class GenerationJobService {
         this.json = json;
         this.generation = generation;
         this.storageProperties = storageProperties;
+        this.analytics = analytics;
         this.billing = billing;
         this.charges = charges;
         this.operations = operations;
@@ -342,6 +347,8 @@ public class GenerationJobService {
         Instant now = Instant.now();
         if (job.getStatus() == JobStatus.QUEUED) {
             job.cancel(now);
+            // 사용자가 기다리다 그만둔 것도 이탈이다. 실행 중 취소는 worker 보고 때 남는다.
+            analytics.generationFailed(job, FailureCodes.CANCELLED);
             billing.settle(job);
         } else {
             job.requestCancel(now);

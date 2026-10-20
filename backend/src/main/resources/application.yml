@@ -112,6 +112,13 @@ app:
     max-requests: ${RATE_LIMIT_MAX_REQUESTS:60}
     window: ${RATE_LIMIT_WINDOW:1m}
 
+  analytics:
+    # 베타 분석 이벤트 (생성 -> 저장 -> 운전 퍼널). 문제가 생기면 기능은 두고 기록만 끈다.
+    enabled: ${ANALYTICS_ENABLED:true}
+    # 사용자 익명 식별자(HMAC) 비밀값. 비우면 프로세스마다 임시 키를 쓴다(재기동 시 식별자 바뀜).
+    # 값은 환경 변수로만 전달하고 Git 에 저장하지 않는다.
+    actor-secret: ${ANALYTICS_ACTOR_SECRET:}
+
   worker:
     # 사용자 세션과 분리된 service identity. 쉼표로 여러 개를 두어 무중단 회전한다.
     # 값은 환경 변수로만 전달하고 Git 에 저장하지 않는다 (docs/mvp.md:794)

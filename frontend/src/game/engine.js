@@ -44,6 +44,7 @@ import { Housing } from './housing.js';
 import { roomApi } from '../api/roomApi.js';
 import { RoomClient } from './roomClient.js';
 import { createRoomLobby } from './roomLobby.js';
+import { trackDriveStarted } from '../api/analyticsApi.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
@@ -355,6 +356,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'car') {
       car.enter(); airborne = false; vy = 0; sfx.open();
       canvas.focus({ preventScroll: true });
+      if (myVehicleAssetId) trackDriveStarted(myVehicleAssetId); // 베타 분석: 내가 만든 차로 첫 운전 (실패해도 무시)
       toast('W 가속 · S 브레이크 · A/D 핸들 · Shift 부스터 · E 내리기');
       return;
     }
@@ -535,6 +537,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 서버에 저장해 둔 내 차(그려서 만든 GLB)를 끼운다. 못 가져오면 기본 차로 탄다
   let drawnBase = null;
   let myWorldId = null, myAssetId = null; // 지금 서버에서 고른 내 차 (그린 판 차를 탈 때는 안 씀)
+  let myVehicleAssetId = null; // 지금 실제로 끼운 AI 차 (기본 차·그린 판 차면 null) · 베타 분석용
   async function equipMyCar(announce = false) {
     const owner = save.member && save.authenticated ? save.playerId : null, epoch = sessionVersion();
     const fresh = await market.refresh(owner ? { key: `p${owner}` } : null);
@@ -562,6 +565,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     sharedVehicle = r.drawn ? null : myAssetId;
     net.vehicleChanged(sharedVehicle);
+    myVehicleAssetId = r.applied && !r.drawn ? myAssetId : null;
     try { await marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null); }
     catch (e) { toast(e.message || '거래소 작품을 복원하지 못했어요. 다시 연결해 주세요.'); }
     if (r.applied && announce) toast('내 차로 바꿨어요! V 로 불러 보세요');

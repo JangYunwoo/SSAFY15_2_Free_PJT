@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.ssafy.seoulisland.analytics.AnalyticsRecorder;
 import com.ssafy.seoulisland.generation.job.GenerationJobDtos.CreateJobRequest;
 import com.ssafy.seoulisland.generation.job.GenerationJobDtos.JobAcceptedResponse;
 import com.ssafy.seoulisland.generation.job.GenerationJobDtos.JobDetailResponse;
@@ -46,17 +47,31 @@ public class GenerationJobController {
     private static final int KEY_MAX = 100;
 
     private final GenerationJobService jobs;
+    private final AnalyticsRecorder analytics;
 
-    public GenerationJobController(GenerationJobService jobs) {
+    public GenerationJobController(GenerationJobService jobs, AnalyticsRecorder analytics) {
         this.jobs = jobs;
+        this.analytics = analytics;
     }
 
+    /**
+     * 분석 기록은 트랜잭션 밖인 여기서 한다. 접수는 커밋된 뒤에만 "시작"으로 세고,
+     * 거절은 서비스 트랜잭션이 롤백되므로 안에서 남기면 함께 사라진다.
+     */
     @PostMapping
     public ResponseEntity<JobAcceptedResponse> create(
             @CurrentPlayer PlayerPrincipal me,
             @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreateJobRequest request) {
-        return ResponseEntity.accepted().body(jobs.create(me.playerId(), request, normalizeKey(idempotencyKey)));
+        JobAcceptedResponse accepted;
+        try {
+            accepted = jobs.create(me.playerId(), request, normalizeKey(idempotencyKey));
+        } catch (RuntimeException e) {
+            analytics.generationRejected(me.playerId(), e);
+            throw e;
+        }
+        analytics.generationStarted(me.playerId(), accepted.jobId(), accepted.userRetryCount());
+        return ResponseEntity.accepted().body(accepted);
     }
 
     /** 빈 키는 "키 없음"으로 본다. 필수 여부는 비용 설정을 아는 서비스가 정한다. */
@@ -96,7 +111,10 @@ public class GenerationJobController {
     public ResponseEntity<JobAcceptedResponse> retry(
             @CurrentPlayer PlayerPrincipal me,
             @PathVariable UUID jobId) {
-        return ResponseEntity.accepted().body(jobs.retry(me.playerId(), jobId));
+        JobAcceptedResponse accepted = jobs.retry(me.playerId(), jobId);
+        // 사용자 재생성은 같은 작업의 새 회차다. 회차가 달라 앞 회차의 시작과 겹치지 않는다.
+        analytics.generationStarted(me.playerId(), accepted.jobId(), accepted.userRetryCount());
+        return ResponseEntity.accepted().body(accepted);
     }
 
     @PostMapping("/{jobId}/cancel")

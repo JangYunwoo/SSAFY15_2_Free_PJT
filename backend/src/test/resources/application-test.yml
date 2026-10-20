@@ -38,6 +38,9 @@ app:
     credentials: "test-worker:test-worker-secret"
     # 테스트는 GPU Worker 를 띄우지 않는다. {"test","local"} 로 함께 켜도 프로필 파일이 이겨서 꺼진다.
     autostart: false
+  analytics:
+    # 테스트 고정값. 실제 비밀값이 아니다.
+    actor-secret: test-analytics-secret
 
 logging:
   level:
