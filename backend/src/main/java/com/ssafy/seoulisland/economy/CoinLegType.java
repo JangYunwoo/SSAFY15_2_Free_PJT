@@ -11,7 +11,7 @@ public enum CoinLegType {
     PRIMARY,
     BUYER_DEBIT,
     CREATOR_CREDIT,
-    /** 생성 차량 소유권 판매 대금 (V14). 판매자가 제작자가 아닐 수 있다. */
+    /** 생성 차량 소유권 판매 대금 (V20). 판매자가 제작자가 아닐 수 있다. */
     SELLER_CREDIT,
     PLATFORM_FEE
 }

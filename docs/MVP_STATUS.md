@@ -202,7 +202,7 @@ API 호환성: 사용자 API 응답 형태는 바뀌지 않았다. worker `fail`
 ### 결정
 
 기존 창작 거래소는 디자인 버전의 **사용권**을 여러 번 판다. 생성 차량은 차 한 대(`owned_assets`)의 **소유권**을 한 번 판다.
-요구(판매 완료·재구매 차단·소유권 이전)가 달라 별도 표 `vehicle_listings`·`vehicle_trades`(V14)를 두고, 나머지 계약은 기존 거래소를 그대로 재사용했다:
+요구(판매 완료·재구매 차단·소유권 이전)가 달라 별도 표 `vehicle_listings`·`vehicle_trades`(V20)를 두고, 나머지 계약은 기존 거래소를 그대로 재사용했다:
 세션·CSRF(`/api/v1/market/**`)·`X-Player-ID`·`Idempotency-Key`(`BusinessOperations`)·ETag/`If-Match`·수수료(`MARKET_FEE_BPS`, 기본 5%)·코인 원장, 프론트 `MarketSession`.
 
 ### API (`/api/v1`)
@@ -222,7 +222,7 @@ API 호환성: 사용자 API 응답 형태는 바뀌지 않았다. worker `fail`
 ### 판매 자격 (서버가 DB에서 직접 확인)
 
 차량 유형 · 현재 소유자 = 요청자 · 생성 계보(`generated_assets`) · 작업 `SUCCEEDED` · 결과 검사 `PASSED` · GLB 영구 보관(`expires_at IS NULL`) · `ACTIVE` · `tradable`.
-V14가 기존 생성 차량을 `tradable=true`로 올리고, 이후 저장분도 `tradable=true`로 만든다. 운영자는 차별로 `tradable=false`로 신규 판매를 막을 수 있다.
+V20이 기존 생성 차량을 `tradable=true`로 올리고, 이후 저장분도 `tradable=true`로 만든다. 운영자는 차별로 `tradable=false`로 신규 판매를 막을 수 있다.
 요청은 차량 ID만 받으므로 임의 GLB URL을 등록할 수 없다.
 
 ### 거래 흐름 (한 DB 트랜잭션)
