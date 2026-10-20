@@ -1118,7 +1118,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     raf = requestAnimationFrame(frame);
   }
 
-  // 북촌 내 집 문패에 내 이름
+  // 내 집 문패에 내 이름
   function updateHomePlate() {
     const plate = world.homePlate; if (!plate || !S.name) return;
     plate.material[4] = toonMat({ map: signTexture(`${S.name}의 집`, { w: 72, h: 17, size: 10 }) });
