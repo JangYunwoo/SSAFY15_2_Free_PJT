@@ -38,6 +38,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const storyQuest = useUi((s) => s.storyQuest);
   const driving = useUi((s) => s.driving);
   const speed = useUi((s) => s.speed);
+  const express = useUi((s) => s.express);
 
   const pad = (code) => ({
     onPointerDown: (e) => { e.preventDefault(); engine?.padKey(code, true); },
@@ -91,7 +92,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <div id="clock"><small>{hud.date}</small><b><em>{hud.time}</em> <span>{hud.ampm}</span></b></div>
       {navigation && !inside && <div className="navigation-hud" aria-label="도보 길 안내">
         <span className="navigation-arrow" aria-hidden="true" style={{ transform: `rotate(${navigation.angle}deg)` }}>↑</span>
-        <div><b>{navigation.name}</b><span>걸어서 약 {Math.max(1, Math.ceil(navigation.steps / 5))}초 · 하늘색 점선을 따라 이동하세요</span></div>
+        <div><b>{navigation.name}</b><span>걸어서 약 {navigation.secs}초 · 하늘색 점선을 따라 이동하세요</span></div>
         <button type="button" className="btn" onClick={() => engine.stopNavigation()}>안내 종료</button>
       </div>}
       <div id="help">
@@ -107,7 +108,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           </button>
         ) : <span key={i} />))}
       </div>
-      {driving && !inside && <div id="speedo" className="pill" aria-live="off">🚗 <b>{speed || 0}</b> km/h <small>E 내리기 · Shift 부스터</small></div>}
+      {driving && !inside && <div id="speedo" className="pill" aria-live="off">🚗 <b>{speed || 0}</b> km/h {express && <em className="speedo-express">강변도로</em>} <small>E 내리기 · Shift 부스터</small></div>}
       {ride && <div id="ride" className="pill">🚃 초록 순환열차 <span>{ride.to}역 가는 중</span></div>}
       {hint && <div id="hint">WASD로 서울섬을 걸어 보세요<br />땅을 클릭해도 그곳으로 걸어가요</div>}
       {prompt && !dialog && (

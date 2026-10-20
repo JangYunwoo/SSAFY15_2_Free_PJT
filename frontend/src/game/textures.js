@@ -36,6 +36,7 @@ export const GROUND = {
   soil: '#b8733f', soilDk: '#965730',
   plaza: '#ecdabb', plazaLine: 'rgba(140,100,62,0.24)', // 보도블록: 연한 돌 바닥 + 옅은 줄눈 (예전 분홍 체크무늬는 뺌)
   road: '#d6c1a2', roadDk: '#bba383',
+  asphalt: '#8b8f99', asphaltDk: '#7a7e88', // 강변도로 (자동차 전용)
   bed: '#d4a764', forest: '#3f9f30',
 };
 

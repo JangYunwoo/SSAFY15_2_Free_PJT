@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rbox, toonMat, basic, blobShadow } from './toon.js';
-import { T, ACTOR } from './seoulMap.js';
+import { T, ACTOR, EX } from './seoulMap.js';
 import { nearSmallBridge } from './terrainSurface.js';
 import { sfx } from './sfx.js';
 
@@ -19,6 +19,7 @@ export const DEFAULT_TEMPLATE = {
 };
 
 const ROADS = new Set([T.ROAD, T.PATH, T.PLAZA, T.BRIDGE]);
+const EXPRESS_BOOST = 1.5; // 강변도로(자동차 전용)에서는 이만큼 더 빨리
 const BRIDGE_NEAR = 1.5; // 지천 다리 칸에서 이 거리(m) 안은 다리 건너는 길로 봄 (fits 참고)
 
 // 기본 겉모습: 지붕 없는 동글동글 오픈카 (앞이 +z) · 다른 주민 차(remoteCars.js)도 같이 씀
@@ -91,7 +92,7 @@ export class Car {
   //  건물·가로등 충돌은 어디서나 그대로 봄
   fits(x, z, h = this.heading) {
     const width = this.tpl.size.width * ACTOR, length = this.tpl.size.length * ACTOR, fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx, w = this.world;
-    const ok = (px, pz, side) => w.canWalk(px, pz, 0.12) || (nearSmallBridge(w.map, px, pz, BRIDGE_NEAR)
+    const ok = (px, pz, side) => w.canDrive(px, pz, 0.12) || (nearSmallBridge(w.map, px, pz, BRIDGE_NEAR)
       && (side || w.map.tileAt(px, pz) !== T.WATER) && w.clearOfColliders(px, pz, 0.12));
     for (const sz of [-0.5, 0, 0.5]) if (!ok(x + fx * sz * length, z + fz * sz * length, false)) return false;
     for (const sx of [-0.5, 0.5]) for (const sz of [-0.5, 0, 0.5]) {
@@ -134,7 +135,8 @@ export class Car {
     const steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     const boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
     const road = ROADS.has(this.world.tileAt(this.pos.x, this.pos.z));
-    const maxV = (boost ? P.boostSpeed : P.maxSpeed) * (road ? 1 : P.offroad);
+    const express = this.world.map.expressAt(this.pos.x, this.pos.z) !== EX.NONE;
+    const maxV = (boost ? P.boostSpeed : P.maxSpeed) * (express ? EXPRESS_BOOST : road ? 1 : P.offroad);
     if (thr > 0) this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? P.accel : 3));
     else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * P.brake) : Math.max(-P.reverse, this.v - dt * 6);
     else { this.v *= Math.exp(-dt * (road ? P.coast : P.coast * 2.5)); if (Math.abs(this.v) < 0.05) this.v = 0; }
@@ -152,7 +154,7 @@ export class Car {
     else { if (Math.abs(this.v) > 4 && t - (this.bumpT ?? -9) > 0.6) { sfx.hurt(); this.bumpT = t; } this.v *= -0.2; } // 벽에 대고 누르고 있어도 쿵 소리는 가끔만
     this.sync(dt, t);
     const [sx, sy, sz] = this.tpl.attachment.seat, rx = hz, rz = -hx;
-    return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, road };
+    return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, road, express };
   }
 
   // 모양 맞추기: 땅 높이 · 비탈이면 앞뒤로 기울기 · 바퀴 굴리기 · 앞바퀴 꺾기

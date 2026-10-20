@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
-import { SeoulMap, T, WK, ZN, NX, NZ, HX, HZ, GU, ACTOR } from './seoulMap.js';
+import { SeoulMap, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, ACTOR } from './seoulMap.js';
 import { buildTrees, buildBridges } from './city.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildVillagers } from './npcs.js';
@@ -121,7 +121,7 @@ const SHADOW_STEP = 1;   // 그림자 상자가 따라오는 간격
 
 // 땅 그림의 알파에 바닥 종류를 담아 둠 (0.5 넘으면 다 보임 · 셰이더가 종류별 디테일을 고름)
 //  광장 200 · 길 220 · 모래·흙 240 · 잔디·숲 255
-const KIND_ALPHA = { plaza: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255 };
+const KIND_ALPHA = { plaza: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255, express: 230, cross: 230 };
 function groundDetailMat(m) {
   const D = groundDetail(), base = m.onBeforeCompile;
   m.onBeforeCompile = (sh) => {
@@ -282,6 +282,8 @@ export class World {
       path: this.field((k) => m.tile[k] === T.PATH || m.tile[k] === T.ROAD),
       plaza: this.field((k) => m.tile[k] === T.PLAZA),
       soil: this.field((k) => m.tile[k] === T.SOIL),
+      express: this.field((k) => m.express[k] === EX.ROAD),
+      cross: this.field((k) => m.express[k] === EX.CROSS),
     };
     this.landField = F.land;
     // 무늬 (64px 반복)
@@ -305,8 +307,11 @@ export class World {
       // 보도블록: 돌 무늬는 셰이더의 바닥 디테일(groundDetail)이 그림
       plaza: pattern(GROUND.plaza),
       soil: pattern(GROUND.soil, (g) => { g.strokeStyle = GROUND.soilDk; g.lineWidth = 3; g.lineCap = 'round'; for (let y = 8; y < 64; y += 16) { g.beginPath(); g.moveTo(2, y); g.lineTo(62, y); g.stroke(); } }),
+      // 강변도로: 회색 아스팔트 · 건널목: 하얀 줄무늬
+      express: pattern(GROUND.asphalt, blobs(GROUND.asphaltDk, 0.35, 6, 4, 3)),
+      cross: pattern(GROUND.asphalt, (g) => { g.fillStyle = '#f4f1ea'; for (let x = 4; x < 64; x += 16) g.fillRect(x, 0, 8, 64); }),
     };
-    const order = [['soil', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];
+    const order = [['cross', 0.5], ['express', 0.5], ['soil', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const ctx = c.getContext('2d'), img = ctx.createImageData(W, H), d = img.data;
     for (let py = 0; py < H; py++) {
@@ -460,8 +465,10 @@ export class World {
     // 다리 이름표 (북단)
     for (const b of m.bridgeInfo) {
       const sg = makeSign(b.name);
-      const x = b.x0 - 0.9, z = b.z0 - 1.2;
-      if (m.tileAt(x, z) === T.WATER) continue;
+      const x = b.x0 - 0.9;
+      let z = b.z0 - 1.2;
+      while (m.expressAt(x, z) && z > b.z0 - 6) z -= 0.5; // 강변도로 위에 세우지 않음
+      if (m.tileAt(x, z) === T.WATER || m.expressAt(x, z)) continue;
       sg.position.set(x, 0, z); sg.scale.setScalar(0.8); s.add(sg);
       this.addCollider({ type: 'c', x, z, r: 0.5 });
       this.signSpots.push({ x, z });
@@ -725,7 +732,7 @@ export class World {
     const ctx = c.getContext('2d'), img = ctx.createImageData(NX, NZ);
     const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
     const col = { [T.GRASS]: hex('#6cc63f'), [T.SAND]: hex('#f8d585'), [T.PATH]: hex('#eec27a'), [T.SOIL]: hex('#e0b58c'), [T.PLAZA]: hex('#fff6e6'), [T.BRIDGE]: hex('#fff8ec'), [T.ROAD]: hex('#eec27a') };
-    const sea = hex('#36b2e0'), river = hex('#4fc0e6'), forest = hex('#4cae38'), lm = hex('#ffd1dc');
+    const sea = hex('#36b2e0'), river = hex('#4fc0e6'), forest = hex('#4cae38'), lm = hex('#ffd1dc'), asphalt = hex('#8b8f99'), cross = hex('#d9dce2');
     for (let k = 0; k < NX * NZ; k++) {
       const t = m.tile[k];
       const x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ;
@@ -733,20 +740,48 @@ export class World {
       let cc = dry ? (col[t] || col[T.GRASS]) : (m.wk[k] === WK.OUT ? sea : river);
       if (dry && t === T.GRASS && m.zone[k] === ZN.FOREST) cc = forest;
       if (dry && m.zone[k] === ZN.LANDMARK && t !== T.BRIDGE) cc = lm;
+      if (dry && m.express[k]) cc = m.express[k] === EX.CROSS ? cross : asphalt;
       img.data.set([...cc, 255], k * 4);
     }
     ctx.putImageData(img, 0, 0);
     this.minimap = c;
   }
 
-  canWalk(x, z, rad = 0.3) {
+  // 강가 시설(선착장·오리배 등) 앞의 강변도로를 건널목으로 열어 걸어서 닿을 수 있게.
+  // 땅 그림은 이미 그려졌으므로 새로 연 칸에는 줄무늬 판을 깔고 미니맵 색만 고친다
+  openRiverCrossings(points, r = 2) {
+    const m = this.map, before = m.express.slice();
+    for (const p of points) if (Number.isFinite(p?.x) && Number.isFinite(p?.z)) m.openCrossing(p.x, p.z, r);
+    const opened = [];
+    for (let k = 0; k < before.length; k++) if (before[k] === EX.ROAD && m.express[k] === EX.CROSS) opened.push(k);
+    if (!opened.length) return 0;
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const g = c.getContext('2d'); g.fillStyle = GROUND.asphalt; g.fillRect(0, 0, 32, 32); g.fillStyle = '#f4f1ea';
+    for (let x = 2; x < 32; x += 8) g.fillRect(x, 0, 4, 32);
+    const deck = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), toonMat({ map: canvasTexture(c) }), opened.length);
+    const dm = new THREE.Object3D(), px = this.minimap?.getContext('2d');
+    opened.forEach((k, i) => {
+      const tx = k % NX, tz = (k / NX) | 0, x = tx + 0.5 - HX, z = tz + 0.5 - HZ;
+      dm.position.set(x, this.groundY(x, z) + 0.015, z); dm.updateMatrix(); deck.setMatrixAt(i, dm.matrix);
+      if (px) { px.fillStyle = '#d9dce2'; px.fillRect(tx, tz, 1, 1); }
+    });
+    deck.frustumCulled = false; this.scene.add(deck);
+    return opened.length;
+  }
+
+  canWalk(x, z, rad = 0.3) { return this.passable(x, z, rad, false); }
+  // 차: 강변도로(자동차 전용)에도 들어갈 수 있음
+  canDrive(x, z, rad = 0.12) { return this.passable(x, z, rad, true); }
+  passable(x, z, rad, vehicle) {
     const onDeck = this.walkRects.some((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1);
     if (!onDeck) {
+      if (!vehicle && this.map.carOnly(x, z)) return false;
       if (!walkableSurface(this.map, this.landField, this.streamField, x, z)) return false;
       const [tx, tz] = this.map.t(x, z);
       for (const [dx, dz] of [[rad, 0], [-rad, 0], [0, rad], [0, -rad]]) {
         const sx = x + dx, sz = z + dz;
         const [stx, stz] = this.map.t(sx, sz);
+        if (!vehicle && this.map.carOnly(sx, sz)) return false;
         // The center is on visible ground; don't let coastline blur reject its
         // radius sample while that sample is still inside the same terrain tile.
         if (!walkableSurface(this.map, this.landField, this.streamField, sx, sz)
