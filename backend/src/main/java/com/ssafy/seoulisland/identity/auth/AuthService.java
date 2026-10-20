@@ -1,0 +1,151 @@
+package com.ssafy.seoulisland.identity.auth;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.ssafy.seoulisland.global.error.ApiV1Exception;
+import com.ssafy.seoulisland.global.error.ErrorCode;
+import com.ssafy.seoulisland.identity.Account;
+import com.ssafy.seoulisland.identity.AccountRepository;
+import com.ssafy.seoulisland.identity.AccountRole;
+import com.ssafy.seoulisland.identity.AccountStatus;
+import com.ssafy.seoulisland.identity.AuthIdentity;
+import com.ssafy.seoulisland.identity.AuthIdentityRepository;
+import com.ssafy.seoulisland.identity.AuthProvider;
+import com.ssafy.seoulisland.identity.GamePlayer;
+import com.ssafy.seoulisland.identity.GamePlayerRepository;
+import com.ssafy.seoulisland.identity.auth.AuthDtos.AccountSummary;
+import com.ssafy.seoulisland.identity.auth.AuthDtos.MeResponse;
+import com.ssafy.seoulisland.identity.auth.AuthDtos.PlayerSummary;
+
+/**
+ * 로컬(아이디·비밀번호) 회원가입과 로그인.
+ *
+ * <p>계정({@code accounts}) · 인증 수단({@code auth_identities}) · 플레이어({@code players}) 를
+ * 한 트랜잭션에서 같이 만든다 (docs/erd-api-design.md §8.1).
+ *
+ * <p>비밀번호 원문은 {@link PasswordEncoder#encode} 로 넘기는 것 말고는 어디에도 두지 않는다.
+ * 저장·로그·예외 메시지·{@code details} 어디에도 원문과 해시를 싣지 않는다.
+ */
+@Service
+@Transactional
+public class AuthService {
+
+    private final AccountRepository accounts;
+    private final AuthIdentityRepository identities;
+    private final GamePlayerRepository players;
+    private final PasswordEncoder passwordEncoder;
+
+    /**
+     * 없는 아이디로 들어온 로그인도 같은 시간만큼 해시를 계산하게 만드는 미끼 해시.
+     * 응답 시간 차이로 "이 아이디는 있다" 를 알아내지 못하게 한다.
+     */
+    private final String decoyHash;
+
+    public AuthService(AccountRepository accounts, AuthIdentityRepository identities,
+            GamePlayerRepository players, PasswordEncoder passwordEncoder) {
+        this.accounts = accounts;
+        this.identities = identities;
+        this.players = players;
+        this.passwordEncoder = passwordEncoder;
+        this.decoyHash = passwordEncoder.encode(UUID.randomUUID().toString());
+    }
+
+    /**
+     * 회원가입. 아이디·닉네임이 겹치면 409 {@code ALREADY_CLAIMED}.
+     *
+     * <p>먼저 중복을 조회해서 친절한 메시지를 주고, 동시에 들어온 같은 아이디는
+     * 유니크 제약({@code uq_auth_identity_provider_subject}, {@code uq_player_nickname})이 막는다.
+     */
+    public PlayerSummary signup(String loginId, String rawPassword, String nickname) {
+        String subject = loginId.trim();
+        String nick = nickname.trim();
+        if (nick.isEmpty()) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "닉네임을 입력해 주세요.");
+        }
+        if (identities.existsByProviderAndProviderSubject(AuthProvider.LOCAL, subject)) {
+            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 아이디입니다.");
+        }
+        if (players.existsByNickname(nick)) {
+            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 닉네임입니다.");
+        }
+
+        try {
+            Account account = accounts.save(new Account(AccountRole.USER, AccountStatus.ACTIVE));
+            identities.saveAndFlush(
+                    new AuthIdentity(account, AuthProvider.LOCAL, subject, passwordEncoder.encode(rawPassword)));
+            GamePlayer player = players.saveAndFlush(new GamePlayer(account, nick));
+            return PlayerSummary.of(player);
+        } catch (DataIntegrityViolationException e) {
+            // 같은 순간에 같은 아이디·닉네임으로 두 번 들어온 경우. 어느 쪽인지는 밝히지 않는다.
+            throw ApiV1Exception.of(ErrorCode.ALREADY_CLAIMED, "이미 쓰고 있는 아이디이거나 닉네임입니다.");
+        }
+    }
+
+    /**
+     * 로그인. 성공하면 세션에 넣을 {@link PlayerPrincipal} 을 돌려준다.
+     *
+     * <p>없는 아이디 · 틀린 비밀번호 · 정지된 계정 모두 같은 코드와 같은 메시지로 거절한다.
+     * 어떤 아이디가 있는지 알려 주지 않기 위해서다.
+     */
+    public PlayerPrincipal login(String loginId, String rawPassword) {
+        AuthIdentity identity = identities
+                .findByProviderAndProviderSubject(AuthProvider.LOCAL, loginId.trim())
+                .orElse(null);
+
+        String hash = identity == null || identity.getPasswordHash() == null ? decoyHash : identity.getPasswordHash();
+        boolean passwordMatches = passwordEncoder.matches(rawPassword, hash);
+        if (identity == null || !passwordMatches) {
+            throw invalidCredentials();
+        }
+
+        Account account = identity.getAccount();
+        if (account.getStatus() != AccountStatus.ACTIVE) {
+            throw invalidCredentials();
+        }
+        GamePlayer player = players.findByAccountId(account.getId()).orElseThrow(this::invalidCredentials);
+
+        identity.markLoggedIn(Instant.now());
+        return new PlayerPrincipal(account.getId(), player.getId(), player.getNickname());
+    }
+
+    /**
+     * 세션에 저장할 {@code Authentication}. 권한은 로그인 시점의 계정 역할에서 가져온다.
+     *
+     * <p>역할은 바뀔 수 있어서 {@link PlayerPrincipal} 에 넣지 않고 토큰 권한으로만 둔다.
+     */
+    @Transactional(readOnly = true)
+    public UsernamePasswordAuthenticationToken authenticationFor(PlayerPrincipal principal) {
+        AccountRole role = accounts.findById(principal.accountId())
+                .map(Account::getRole)
+                .orElseThrow(this::invalidCredentials);
+        return UsernamePasswordAuthenticationToken.authenticated(principal, null,
+                List.of(new SimpleGrantedAuthority("ROLE_" + role.name())));
+    }
+
+    /** {@code GET /api/v1/me}. 코인 잔액처럼 바뀌는 값은 세션이 아니라 DB 에서 읽는다. */
+    @Transactional(readOnly = true)
+    public MeResponse me(PlayerPrincipal principal) {
+        GamePlayer player = requirePlayer(principal.playerId());
+        return new MeResponse(AccountSummary.of(player.getAccount()), PlayerSummary.of(player));
+    }
+
+    /** 플레이어를 불러온다. 없으면 404 (타인 리소스도 같은 응답으로 숨긴다). */
+    @Transactional(readOnly = true)
+    public GamePlayer requirePlayer(UUID playerId) {
+        return players.findById(playerId).orElseThrow(ApiV1Exception::notFound);
+    }
+
+    /** 없는 아이디·틀린 비밀번호·정지 계정이 구분되지 않도록 항상 같은 예외를 쓴다. */
+    private ApiV1Exception invalidCredentials() {
+        return ApiV1Exception.of(ErrorCode.AUTH_REQUIRED, "아이디 또는 비밀번호가 올바르지 않습니다.");
+    }
+}

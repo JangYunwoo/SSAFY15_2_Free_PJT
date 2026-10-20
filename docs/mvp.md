@@ -4,10 +4,11 @@
 - 상태: APPROVED
 - 대상 프로젝트: `C:\S15P31B206`
 범위: MVP 1~8 전체 논리 구조, 공통 핵심 상세 설계
+- MVP 4 상세 설계: `docs/mvp4.md`
 
 ## 1. 목적
 
-서울 오픈월드, 퀘스트 경제, AI 생성 자동차, 멀티플레이, 부동산, 생활·치장, 이동 콘텐츠, 창작 거래소를 순차 개발한다. 지금 모든 기능의 물리 스키마를 고정하지 않는다. 대신 전체 도메인과 관계를 먼저 확인하고, 뒤에서 구조를 갈아엎게 만드는 공통 요소를 먼저 확정한다.
+서울 오픈월드, 퀘스트 경제, AI 생성 자동차, 창작 거래소, 부동산, 생활·치장, 이동 콘텐츠, 멀티플레이를 순차 개발한다. 지금 모든 기능의 물리 스키마를 고정하지 않는다. 대신 전체 도메인과 관계를 먼저 확인하고, 뒤에서 구조를 갈아엎게 만드는 공통 요소를 먼저 확정한다.
 
 핵심 원칙:
 
@@ -36,7 +37,7 @@
 | 1 | 서울섬 탐험 | 플레이어, 월드, 장소, NPC, 마지막 위치 |
 | 2 | 퀘스트·수입 | 퀘스트 정의·실행, 수량형 인벤토리, 코인 원장 |
 | 3 | AI 자동차 | 생성 작업, 생성 파일, 고유 자산, 차량 상세, 검수 |
-| 4 | 창작 거래소 | 판매 글, 소유권 이전, 사용권, 정산, 신고 |
+| 4 | 창작 거래소 | 제작자 디자인, 개인 사용권, 구매·정산, 적용, 검수·신고 |
 | 5 | 집·부동산 | 필지, 부동산 자산, 공간, 가구 배치, 매매 |
 | 6 | 생활·치장 | 상점 상품, 구매, 보유 아이템, 장착 슬롯 |
 | 7 | 콘텐츠 확장 | 교통 서비스, 탑승 기록, 추가 게임·퀘스트 |
@@ -115,9 +116,14 @@ erDiagram
   PLAYER ||--o{ SHOP_PURCHASE : makes
   PLAYER ||--o{ EQUIPPED_ITEM : equips
 
-  OWNED_ASSET ||--o{ MARKET_LISTING : listed
-  MARKET_LISTING ||--o| MARKET_TRADE : completes
-  MARKET_TRADE ||--o{ ASSET_LICENSE : grants
+  OWNED_ASSET ||--o| CREATOR_DESIGN : publishes_as
+  PLAYER ||--o{ CREATOR_DESIGN : creates
+  CREATOR_DESIGN ||--o{ DESIGN_VERSION : versions
+  DESIGN_VERSION ||--o{ DESIGN_TEMPLATE_COMPATIBILITY : fits
+  DESIGN_VERSION ||--o{ MARKET_LISTING : offered_as
+  MARKET_LISTING ||--o{ MARKET_PURCHASE : purchased_through
+  MARKET_PURCHASE ||--|| DESIGN_LICENSE : grants
+  DESIGN_LICENSE ||--o{ DESIGN_APPLICATION : applied_as
   PLAYER ||--o{ CONTENT_REPORT : reports
 ```
 
@@ -254,7 +260,7 @@ erDiagram
 
 고유 자산은 복사하지 않는다. 소유자 변경과 이전 기록을 함께 저장한다.
 
-장착·배치·판매 상태를 `owned_assets`에 중복 저장하지 않는다. 각각 `equipped_items`, `placed_assets`, ACTIVE `market_listings` 존재 여부로 판단한다. 소유권 판매 등록 시 장착·배치 여부를 검사하지만 사용권 판매는 원본 사용을 막지 않는다.
+장착·배치 상태를 `owned_assets`에 중복 저장하지 않고 `equipped_items`, `placed_assets` 관계로 판단한다. MVP 4 디자인 판매는 원본 자산의 소유권과 장착·배치를 바꾸지 않으며, 적용 권한은 `design_licenses`와 `design_applications`로 판단한다.
 
 ## 5.5 월드·수집
 
@@ -611,41 +617,120 @@ MVP 3에서 구매한 자동차는 기본 비공개다. 본인 사용에는 자�
 
 WebSocket 메시지는 `{type, sessionId, sequenceNo, clientTime, payload}` 형식을 사용한다. 서버는 ack와 증가하는 `sequenceNo`를 반환한다. 재접속 시 마지막 ack 이후 중요 이벤트 또는 최신 상태 스냅샷을 보낸다.
 
-## 11. 거래소·창작물 사용권
+## 11. MVP 4 창작 거래소
+
+### 11.1 목표 범위와 카테고리
+
+MVP 4는 제작자가 만든 디자인을 공개하고 다른 사용자가 코인으로 영구 개인 사용권을 구매해 호환되는 게임 기능 템플릿에 적용하는 흐름을 검증한다. 원본과 제작자 표시는 유지되며 사용권은 양도·재판매·재허락·원본 파일 내보내기를 허용하지 않는다. 소유권 이전, 경매, 선물, 현금 출금은 제외한다.
+
+지원 카테고리는 다음과 같다.
+
+- `VEHICLE_DESIGN`: 레벨 1·2·3 기능 템플릿과 호환되는 외형. 속도·가속·조향·충돌·좌석은 서버 템플릿이 결정하며 디자인 구매는 레벨을 해금하거나 성능을 바꾸지 않는다.
+- `FURNITURE_DESIGN`: 의자부터 시작하는 동물의 숲풍 가구 외형. MVP 4에서는 호환 템플릿 인스턴스에 적용하는 공통 경계만 제공하고 집 구매·전체 배치 시스템은 MVP 5에서 구현한다.
+- `CHARACTER_ACCESSORY`: 모자부터 시작하는 고정형 액세서리. MVP 4에서는 슬롯 적용 경계만 제공하고 의상·헤어·전체 치장 시스템은 MVP 6에서 구현한다.
+- `HOUSE_EXTERIOR`: 문·창문 anchor, 출입, 충돌, 내부 공간 연결, 재접속 복원 PoC가 모두 통과할 때만 feature flag로 활성화한다.
+- 공간 장식물은 MVP 4에서 제외한다.
+
+자동차를 첫 번째 수직 흐름으로 완성한 뒤 가구와 액세서리에 같은 계약을 확장한다. AI는 외형만 만들고 기능과 성능은 버전이 고정된 서버 템플릿이 제공한다.
+
+### 11.2 데이터 계약
+
+#### `creator_designs`, `design_versions`
+
+- `creator_designs`: `id`, `creator_player_id`, `category`, `status`, `created_at`, `updated_at`
+- `design_versions`: `id`, `design_id`, `version_no`, `source_asset_id`, `sanitized_asset_file_id`, `content_digest`, `moderation_status`, `created_at`
+- 카테고리와 제작자는 서버만 기록하고 변경하지 않는다.
+- 판매·사용권·적용은 mutable 원본이 아니라 검수된 immutable `design_version`을 참조한다.
+
+#### `design_template_compatibility`
+
+- `design_version_id`, `template_id`, `template_version`, `slot` nullable
+- 유일 조건: `(design_version_id, template_id, template_version, slot)`
+- 호환 정보와 자동차 레벨·성능은 서버가 계산한다. 브라우저가 보낸 category, tier, physics, slot은 신뢰하지 않는다.
 
 #### `market_listings`
 
-- `id`, `asset_id`, `seller_player_id`
-- `listing_type`: OWNERSHIP_TRANSFER, USAGE_LICENSE
-- `price`
-- `status`: ACTIVE, SOLD, CANCELLED, EXPIRED, SUSPENDED
-- `row_version`, `created_at`, `expires_at`
-- 한 자산의 ACTIVE 소유권 판매 글은 최대 1개
+- `id`, `design_version_id`, `creator_player_id`, `price`, `status`
+- `status`: DRAFT, ACTIVE, DELISTED, SUSPENDED
+- `row_version`, `created_at`, `updated_at`
+- partial unique: 한 `design_version`의 ACTIVE 판매 글은 최대 1개
+- 구매가 발생해도 재사용 가능한 사용권 판매 글은 ACTIVE를 유지한다.
 
-#### `market_trades`
+#### `market_purchases`
 
-- `id`, `listing_id`, `buyer_player_id`, `seller_player_id`
-- `price`, `seller_amount`, `creator_royalty`, `platform_fee`
-- `buyer_coin_transaction_id`, `seller_coin_transaction_id`
-- `creator_coin_transaction_id` nullable
+- `id`, `listing_id`, `design_version_id`, `buyer_player_id`, `creator_player_id`
+- `gross_price`, `platform_fee`, `creator_net`, `fee_policy_id`
+- `buyer_coin_transaction_id`, `creator_coin_transaction_id`, `platform_coin_transaction_id`
 - `business_operation_id`, `created_at`
+- CHECK: `gross_price > 0`, `platform_fee >= 0`, `creator_net >= 0`, `gross_price = platform_fee + creator_net`
 
-#### `asset_licenses`
+#### `design_licenses`
 
-- `id`, `source_asset_id`, `licensee_player_id`
-- `license_type`: PERSONAL_USE, REUSABLE_COPY
-- `source_trade_id`, `status`, `granted_at`, `expires_at` nullable
-- 유일 조건: `(source_asset_id, licensee_player_id, license_type)`
+- `id`, `design_version_id`, `licensee_player_id`, `source_purchase_id`
+- `grant_type`: PERSONAL_USE
+- `enforcement_status`: AVAILABLE, BLOCKED
+- `granted_at`; 만료·양도 대상·재판매 필드는 두지 않는다.
+- 유일 조건: `(design_version_id, licensee_player_id)`
 
-#### `content_reports`
+#### `design_applications`
 
-- `id`, `reporter_player_id`
-- `target_type`, `target_id`, `reason_code`, `details`
-- `status`, `created_at`, `resolved_at`
+- `id`, `design_license_id`, `licensee_player_id`, `target_type`, `target_id`
+- `target_template_id`, `target_template_version`, `slot` nullable
+- `status`: ACTIVE, REMOVED, BLOCKED
+- `created_at`, `updated_at`
+- target 또는 slot별 ACTIVE 적용은 최대 1개다. 교체·해제 이력은 삭제하지 않는다.
 
-소유권 판매와 사용권 판매를 구분한다. 사용권 구매에서는 원본 소유자가 바뀌지 않는다. 소유권 이전이 확정되면 기존 소유자가 등록한 ACTIVE 사용권 판매 글은 같은 트랜잭션에서 취소한다. 새 소유자가 다시 등록해야 한다. 판매 글 생성도 asset 행을 먼저 잠근 뒤 현재 소유자를 검사한다. 소유권 이전은 같은 asset 잠금 아래 기존 소유자의 ACTIVE 사용권 판매 글을 모두 취소해 동시 등록을 막는다.
+#### 검수·신고
 
-사용권 판매량, 만료, 철회, 재판매 허용 정책은 MVP 4에서 확정한다. 현재는 논리 청사진이며 물리 마이그레이션 대상이 아니다.
+- `asset_moderations`는 immutable `design_version`을 검수하며 `PENDING → APPROVED/REJECTED/HIDDEN`만 허용한다.
+- `moderation_actions`는 관리자, 이전·이후 상태, 사유, 근거와 시각을 append-only로 기록한다.
+- `content_reports`는 `DESIGN_VERSION` 또는 `MARKET_LISTING`만 대상으로 하고 `(reporter_player_id, target_type, target_id, reason_code)` 중복을 막는다.
+- 판매 중단은 신규 구매만 차단하고 기존 영구 사용권은 유지한다. 관리자 숨김은 판매·새 적용·현재 렌더링을 차단하되 구매·사용권 이력은 삭제하지 않는다.
+
+가격 범위, 플랫폼 수수료율, 생성 제한은 버전이 있는 서버 설정이다. 초기 수치는 기준선 측정 전 가설이며 구조적 완료 조건으로 고정하지 않는다.
+
+### 11.3 구매·적용 계약
+
+구매는 `Idempotency-Key`와 `If-Match`가 필수다. 서버는 business operation을 확보한 뒤 판매 글과 디자인 버전을 잠그고, 구매자·제작자·플랫폼 지갑을 UUID 오름차순으로 잠근다. ACTIVE 판매 글, APPROVED 디자인, 현재 가격·버전, 자기 작품 구매 금지, 기존 사용권 부재를 확인한 뒤 구매 기록, 영구 사용권, 구매자 차감, 제작자 지급, 플랫폼 수수료 leg를 하나의 DB 트랜잭션으로 기록한다. outbox는 알림과 캐시 무효화에만 사용하고 돈과 사용권 확정에는 사용하지 않는다.
+
+같은 키와 같은 요청은 저장된 응답을 반환하고 같은 키의 다른 요청은 `409 IDEMPOTENCY_KEY_REUSED`다. 다른 키로 이미 산 디자인을 요청하면 `409 ALREADY_LICENSED`이며 추가 차감하지 않는다. 가격·버전 불일치는 결제 전 `409 PRICE_CHANGED` 또는 `409 STALE_VERSION`으로 끝난다.
+
+적용 명령은 세션 사용자, AVAILABLE 사용권, APPROVED 디자인 버전, 대상 인스턴스 소유권, category·template version·slot 호환성, ACTIVE 기능 템플릿과 feature flag를 같은 트랜잭션에서 검사한다. 클라이언트가 자동차 tier나 성능을 정하지 않는다.
+
+권한은 deny-by-default다.
+
+| 행동 | 서버 권한 조건 |
+|---|---|
+| 업로드·finalize·원본 조회 | ACTIVE 제작자이며 `uploader_player_id` 일치. 검사 상태 전이는 service identity만 허용 |
+| 디자인·버전·판매 글 생성 | 원본과 디자인의 제작자이며 SANITIZED·APPROVED exact version |
+| 공개 목록·상세 조회 | APPROVED design version과 ACTIVE listing의 공개 DTO만 반환 |
+| 판매 중단 | 해당 제작자이며 현재 row version 일치 |
+| 구매 | ACTIVE 구매자, 자기 작품 아님, ACTIVE listing, APPROVED version, 기존 사용권 없음 |
+| 내 구매·사용권·적용 조회 | 세션 사용자 자신의 데이터만 반환 |
+| 적용·해제 | 사용권과 target을 모두 소유하고 호환성·검수 조건 충족 |
+| 신고 | ACTIVE 사용자이며 볼 수 있는 허용 target |
+| 승인·정지·복원 | ACTIVE ADMIN만 허용 |
+
+공개 DTO에는 storage key, 원본 파일, uploader metadata, reporter·reviewer 정보, wallet ID와 내부 검사 상세를 넣지 않는다. 비공개 타인 리소스는 404로 숨기며 cookie mutation은 CSRF를 검증한다.
+
+### 11.4 AI·OSS 생성·공개 과정
+
+파일은 `PRESIGNED → UPLOADED → QUARANTINED → SCANNING → VALIDATED → SANITIZED → MODERATION_PENDING → APPROVED`를 거치며 실패 상태는 REJECTED 또는 EXPIRED다. service identity만 검사·정제 상태를 전이한다.
+
+- presign은 사용자, 용도, 서버 생성 경로, 최대 크기·형식, checksum, 짧은 만료를 묶는다.
+- finalize는 object storage의 실제 소유 경로, 바이트 수, digest와 MIME을 검증하고 이후 덮어쓰기를 막는다.
+- scanner는 격리된 환경에서 시간·메모리·압축 해제 한도를 적용한다. archive, polyglot, 외부 URI, script, network/file reference, NaN/Inf, 과도한 node·mesh·polygon·material·texture·animation을 거부한다.
+- 이미지 metadata를 제거하고 GLB를 canonical derivative로 재구성한다. 공개 미리보기와 적용은 정제된 immutable digest만 사용한다.
+- 모델·OSS 이름과 버전, 설정, 템플릿·스타일 버전, 입력 계보, 라이선스 검토 결과와 외부 전송 동의를 기록한다.
+- 생성 실패를 기본 자산으로 바꿔 성공 처리하지 않는다.
+
+### 11.5 측정·구현·검증
+
+측정 지표는 ① 무단 접근·위험 파일 공개·검수 우회 건수, ② 원장 불일치 금액·정산 누락 건수, ③ 중복·stale·재시도 후 추가 차감·사용권 건수, ④ 생성→검수→등록→구매→적용 완료율, ⑤ 검사·구매·적용 P50/P95다. 앞의 세 지표는 0이 필수고 완료율과 지연 목표는 고정 평가 세트와 내부 파일럿 기준선을 측정한 뒤 확정한다.
+
+구현 순서는 카테고리·집 외형 PoC → 물리 스키마와 원자적 구매 → 자동차 수직 흐름 → 가구·액세서리 적용 → 검색·신고·관리자 검수 → 장애·동시성 검증이다. `mvp4-marketplace-eval-v1`은 synthetic 데이터만 사용하고 checksum·seed·설정·판정값을 고정한다. 16개 계정 역할, 9개 호환·비호환 기능 템플릿, 정상 5개와 MIME 위장·손상·checksum 변조·과대·압축 폭탄·과도한 geometry·외부 texture·NaN/Inf·경로 탈출·active content·검사용 비활성 악성 signature·EXIF/GPS·finalize 후 변조를 포함한 18개 artifact, 8개 판매 상태, 정상·제작자 leg 누락·수수료 오류·중복 leg의 4개 원장 fixture를 포함한다. 실제 개인정보와 실제 악성 코드는 사용하지 않는다.
+
+Go 조건은 자동차·가구·액세서리에서 공개→구매→적용→재접속이 실제 환경에서 완료되고, 동시 20회 구매와 응답 유실 재시도에도 사용권·차감·정산이 각 1건이며, 원장 합이 0이고, 무단 적용·위험 파일 공개·검수 우회가 0건인 것이다. 프로세스 종료 지점별 장애 주입 후 작업은 전부 커밋되거나 전부 없어야 한다. 운영자가 정지와 marketplace kill switch를 실제로 수행해야 한다. 이 불변 조건 중 한 건이라도 실패하면 No-Go다.
 
 ## 12. API 원칙
 
@@ -710,20 +795,26 @@ worker API는 사용자 세션과 분리된 service identity를 사용한다. �
 
 ### MVP 4: 창작 거래소
 
+- `GET /api/v1/design-templates`
+- `GET /api/v1/me/designs`
+- `POST /api/v1/designs/{designId}/submit`
 - `GET /api/v1/market/listings`
 - `GET /api/v1/market/listings/{listingId}`
 - `POST /api/v1/market/listings`
 - `DELETE /api/v1/market/listings/{listingId}`
 - `POST /api/v1/market/listings/{listingId}/purchase`
-- `GET /api/v1/me/market/trades`
+- `GET /api/v1/me/market/purchases`
+- `GET /api/v1/me/market/sales`
 - `GET /api/v1/me/licenses`
+- `PUT /api/v1/me/design-applications/{targetType}/{targetId}`
+- `DELETE /api/v1/me/design-applications/{targetType}/{targetId}`
 - `POST /api/v1/reports`
+- 관리자 전용 `GET /api/v1/admin/content-reports`
+- 관리자 전용 `POST /api/v1/admin/design-versions/{versionId}/moderation`
 
-구매 요청에는 가격·판매자·소유자를 넣지 않는다. 화면의 가격이 바뀌었으면 서버가 `409 PRICE_CHANGED`와 현재 가격을 반환하고 사용자가 다시 확인한다.
+구매 요청에는 가격·제작자·category·tier·성능을 넣지 않는다. `Idempotency-Key`와 `If-Match: "{listingVersion}"`가 필수이며 서버가 현재 판매 글, 검수 상태, 가격, 사용권과 fee policy를 다시 조회한다. 가격·버전이 바뀌면 차감 없이 `409 PRICE_CHANGED` 또는 `409 STALE_VERSION`을 반환한다. 자기 작품 구매는 `422 SELF_PURCHASE_NOT_ALLOWED`, 이미 가진 사용권은 `409 ALREADY_LICENSED`다.
 
-거래소 구매에는 `If-Match: "{listingVersion}"` 헤더를 보낸다. 버전이 다르면 결제하지 않고 `409 PRICE_CHANGED` 또는 `409 STALE_VERSION`을 반환한다. 가격은 서버 DB 값만 사용한다.
-
-구매자와 판매자가 같으면 `422 SELF_PURCHASE_NOT_ALLOWED`로 거절한다. creator와 seller가 같은 정상 판매는 허용하되 정산 leg만 합쳐 중복 지급하지 않는다.
+적용 API는 세션 사용자에게 해당 사용권과 target 소유권이 있고 서버가 기록한 category·template version·slot이 호환될 때만 성공한다. 다른 사용자의 비공개 리소스는 404, 공개 리소스에서 행동 권한만 없으면 403을 반환한다.
 
 ### MVP 5: 집·부동산
 
@@ -772,10 +863,10 @@ worker API는 사용자 세션과 분리된 service identity를 사용한다. �
 | 상점 구매 | `offerId`, `quantity` | 현재 가격, 판매 기간, 재고 | offer → player wallet → inventory/asset | 결제 원장, 아이템 지급 |
 | AI 자동차 저장 | `jobId` | SUCCEEDED, 검사 통과, 미구매, 템플릿 가격, 현재 소유자 | generation job → artifact → player wallet | 결제 원장, 고유 자산·차량·소유권 기록 |
 | 최초 부동산 구매 | `parcelId` | 분양 가능, 서버 가격 | parcel → buyer wallet | 자산·부동산 생성, 소유권 기록 |
-| 거래소 구매 | `listingId`, `If-Match` | ACTIVE, 현재 소유자, 서버 가격·버전 | listing → asset → 관련 wallet UUID 오름차순 | 결제·정산 원장, 소유권/사용권 처리 |
+| 거래소 구매 | `listingId`, `If-Match` | ACTIVE, APPROVED, 서버 가격·수수료·버전, 기존 사용권 부재 | business operation → listing/design version → buyer·creator·platform wallet UUID 오름차순 | 구매자 차감, 제작자·플랫폼 지급, 구매·영구 사용권 |
 | 게임 보상 | `sessionId` | 서버 결과, 정책, 지급 여부 | game result → player wallet | 결과와 코인 원장 연결 |
 
-모든 경제 명령은 인증 사용자와 `Idempotency-Key`를 사용한다. 코인·아이템 원장은 `business_operation_id` 아래 여러 leg를 기록한다. seller와 creator가 같으면 판매 대금과 로열티 계산 항목은 유지하되 실제 입금 원장은 `SELLER_AND_CREATOR` 한 leg로 합산해 중복 지급을 막는다. 이때 `seller_coin_transaction_id`가 합산 원장을 참조하고 `creator_coin_transaction_id`는 NULL이다. 서로 다를 때만 두 입금 원장을 각각 참조한다. 여러 wallet은 역할이 아니라 player UUID 오름차순으로 잠근다. 존재하지 않는 inventory stack은 UPSERT와 복합 유일 조건으로 생성한다.
+모든 경제 명령은 인증 사용자와 `Idempotency-Key`를 사용한다. 코인·아이템 원장은 `business_operation_id` 아래 여러 leg를 기록한다. 거래소 구매는 구매자 debit, 제작자 credit, 플랫폼 treasury credit의 합이 0이어야 하며 `gross_price = creator_net + platform_fee`를 만족해야 한다. 여러 wallet은 역할이 아니라 player UUID 오름차순으로 잠근다. 존재하지 않는 inventory stack은 UPSERT와 복합 유일 조건으로 생성한다.
 
 ### 핵심 요청·응답 예시
 
@@ -816,9 +907,13 @@ If-Match: "7"
 201 Created
 {
   "operationId": "...",
-  "tradeId": "...",
-  "assetId": "...",
-  "listingStatus": "SOLD",
+  "purchaseId": "...",
+  "licenseId": "...",
+  "designVersionId": "...",
+  "listingStatus": "ACTIVE",
+  "chargedCoins": 100,
+  "creatorNet": 90,
+  "platformFee": 10,
   "coinBalance": 1200
 }
 ```
@@ -833,8 +928,8 @@ AI 생성 시작은 `202 Accepted`, 삭제·취소 성공은 `204 No Content`, �
 | 401 | `AUTH_REQUIRED` | 인증 없음·만료 | 재인증 후 가능 |
 | 403 | `NOT_OWNER` | 소유권·권한 없음 | 불가 |
 | 404 | `RESOURCE_NOT_FOUND` | 대상 없음 | 불가 |
-| 409 | `ALREADY_CLAIMED`, `ALREADY_PURCHASED`, `PRICE_CHANGED`, `ASSET_BUSY`, `JOB_NOT_RETRYABLE`, `STALE_VERSION` | 현재 상태 충돌 | 최신 상태 조회 후 가능 |
-| 422 | `ARTIFACT_NOT_READY`, `QUEST_NOT_READY`, `INSUFFICIENT_COIN`, `INVALID_STATE_TRANSITION` | 업무 규칙 불충족 | 조건 충족 후 가능 |
+| 409 | `ALREADY_CLAIMED`, `ALREADY_PURCHASED`, `ALREADY_LICENSED`, `PRICE_CHANGED`, `IDEMPOTENCY_KEY_REUSED`, `ASSET_BUSY`, `JOB_NOT_RETRYABLE`, `STALE_VERSION` | 현재 상태 충돌 | 최신 상태 조회 후 가능 |
+| 422 | `ARTIFACT_NOT_READY`, `QUEST_NOT_READY`, `INSUFFICIENT_COIN`, `INCOMPATIBLE_TEMPLATE`, `INVALID_STATE_TRANSITION`, `SELF_PURCHASE_NOT_ALLOWED` | 업무 규칙 불충족 | 조건 충족 후 가능 |
 | 429 | `RATE_LIMITED`, `GENERATION_LIMIT_EXCEEDED` | 반복·동시 생성 제한 초과 | 대기 후 가능 |
 
 시간은 UTC ISO-8601, 코인은 정수형, ID는 UUID를 기본으로 한다. 목록 응답은 `items`, `nextCursor` 형식을 사용한다.
@@ -871,7 +966,7 @@ AI 생성 시작은 `202 Accepted`, 삭제·취소 성공은 `204 No Content`, �
 | 생성 작업 | QUEUED → PREPROCESSING → GENERATING → STYLING → OPTIMIZING → VALIDATING → SUCCEEDED | worker lease 소유자만 진행. 어느 실행 상태에서도 제한 횟수 내 재시도 후 FAILED/TIMEOUT, 취소 요청 시 CANCELLED |
 | 생성 artifact | PENDING → PASSED/FAILED | 서버가 GLB 규격·크기·폴리곤·축·NaN·템플릿 연결 가능 여부 검사 |
 | 생성 자산 | PENDING → ACTIVE/SUSPENDED | 저장 트랜잭션과 파일 검사로 본인 사용 ACTIVE. 공개·판매는 별도 moderation APPROVED 필요 |
-| 판매 글 | ACTIVE → SOLD/CANCELLED/EXPIRED/SUSPENDED | 구매 트랜잭션, 판매자 취소, 서버 만료, 관리자 제재 |
+| 판매 글 | DRAFT → ACTIVE → DELISTED 또는 SUSPENDED → ACTIVE/DELISTED | APPROVED 디자인만 제작자가 활성·중단하고 관리자가 정지·복원. 구매는 상태를 바꾸지 않음 |
 | 방 | WAITING → STARTING → PLAYING → FINISHED/CLOSED | 서버가 정원·READY·게임 상태 확인 |
 | 탑승 | REQUESTED → CHARGED → IN_PROGRESS → COMPLETED | 서버가 결제·출발·도착 확정. 실패 시 REFUNDED/FAILED |
 
@@ -883,16 +978,16 @@ AI 생성 시작은 `202 Accepted`, 삭제·취소 성공은 `204 No Content`, �
 |---|---|
 | 보상 API 연속 호출 | business operation 유일 조건 + 기존 응답 재사용 |
 | 코인 음수·hold 초과 예약 | DB CHECK + player 행 잠금 + 사용 가능액 검사 + hold 상태 CAS 전이 |
-| 집·자동차 동시 구매 | 판매 글/자산 행 잠금 + 버전 검사 |
-| 같은 자산 중복 판매 | ACTIVE 판매 글 유일 조건 |
-| 판매 중인 자산 장착·배치 | 관계 검사 + listing/asset 잠금 + ACTIVE 판매 글 partial unique index |
+| 같은 디자인 중복 판매 | design version별 ACTIVE 판매 글 partial unique index |
+| 사용권 없는 디자인 적용 | 세션 사용자·사용권·target 소유권·template/slot 호환성을 같은 트랜잭션에서 검사 |
+| 자동차 디자인으로 성능 변경 | tier·속도·가속·조향·충돌은 서버 기능 템플릿만 제공 |
 | 클라이언트가 가격 변경 | 서버가 DB 가격 재조회 |
 | 클라이언트가 승리·점수 조작 | 서버 경기 세션에서 결과 계산 |
 | 재접속 후 규칙 변경 | 세션에 콘텐츠 버전 고정 |
 | AI 생성 실패·중복 요청 | 작업 상태 머신 + idempotency 키 |
-| 악성·깨진 3D 파일 | 크기·형식·검사·검수 통과 후 활성화 |
-| 원작자 수익 누락 | 거래 한 건에서 구매·판매·로열티 원장 동시 생성 |
-| 사용권 구매가 원본 이전으로 처리 | listing_type과 asset_license 분리 |
+| 악성·깨진 3D 파일 | 격리 검사·metadata 제거·canonical derivative·검수 통과 후 공개 |
+| 제작자 수익 누락·원장 불균형 | 구매자·제작자·플랫폼 leg와 사용권을 한 트랜잭션에서 생성하고 합계 CHECK·reconciliation 수행 |
+| 정지된 디자인의 direct URL·캐시 우회 | design version을 검수 정본으로 사용하고 listing·application·signed URL·캐시를 함께 차단 |
 | 경기 중 이탈 | 게임별 이탈·몰수·부분 보상 정책 저장 |
 | JSON 규칙 오류 | JSON Schema 검증 + 콘텐츠 버전 배포 절차 |
 | DB 반영 후 작업·알림 발행 실패 | transactional outbox + worker 재시도 |
@@ -931,12 +1026,14 @@ PostgreSQL은 백엔드 컨테이너와 분리하고 named volume으로 영구 �
 2. `worlds`, 위치, 월드 세션, 수집 스폰·중복 수집 방지.
 3. `players`, 코인 원장, 아이템 정의, 수량 인벤토리, idempotency.
 4. 퀘스트 정의·실행·보상 청구.
-5. 고유 자산과 소유권 이전 기반.
-6. 업로드·AI 생성 worker·파일·차량 상세·검수.
-7. 방·경기 세션·결과와 WebSocket.
-8. 부동산·공간·가구 배치.
-9. 상점·치장·교통.
-10. 거래소·사용권·제작자 정산·신고.
+5. 업로드·AI 생성 worker·파일·자동차 기능 템플릿·검수.
+6. MVP 4 카테고리·집 외형 PoC와 물리 스키마.
+7. 거래소 원자적 구매·정산·사용권과 자동차 수직 흐름.
+8. 가구·액세서리 공통 적용 경계, 검색·신고·관리자 검수.
+9. 부동산·공간·전체 가구 배치.
+10. 상점·생활·전체 치장.
+11. 교통과 추가 콘텐츠.
+12. 방·경기 세션·결과와 WebSocket.
 
 각 단계에서 필요한 테이블만 실제 생성한다. 논리 ERD와 API 계약은 유지하되 사용성 검증 결과에 따라 상세 컬럼을 바꾼다.
 
@@ -945,20 +1042,20 @@ PostgreSQL은 백엔드 컨테이너와 분리하고 named volume으로 영구 �
 - MVP 1~8의 데이터 소유자가 모두 식별됨.
 - 모든 코인 증감이 원장으로 추적됨.
 - 수량 아이템과 고유 자산이 구분됨.
-- 자동차·집·AI 작품의 소유권 이전이 하나의 흐름을 사용함.
-- 서버가 퀘스트 보상·게임 결과·가격·소유권을 확정함.
-- 중복 요청과 동시 구매가 이중 지급·이중 소유를 만들지 않음.
-- 콘텐츠 버전 변경 후에도 과거 경기 결과를 해석할 수 있음.
-- 사용권 판매와 소유권 판매가 구분됨.
+- 자동차·집 같은 고유 자산의 소유권 이전과 제작자 디자인 개인 사용권이 분리됨.
+- 서버가 퀘스트 보상·게임 결과·가격·소유권·디자인 호환성을 확정함.
+- 중복 요청과 동시 구매가 이중 지급·이중 소유·중복 사용권을 만들지 않음.
+- 콘텐츠 버전 변경 후에도 과거 경기 결과와 거래·정산을 해석할 수 있음.
+- 하나의 판매 글이 여러 구매자에게 영구 개인 사용권을 발급해도 원본 제작자와 판매 상태가 유지됨.
 
 ## 19. 아직 수치만 미확정인 항목
 
 - 퀘스트·게임별 보상액과 일일 상한
 - 부동산 공급량, 최초 가격, 재판매 수수료
-- 거래소 수수료와 제작자 로열티율
+- 거래소 가격 범위·플랫폼 수수료율과 반올림 규칙
 - 게임별 이탈·무승부·부분 보상 정책
 - AI 생성 횟수·대기시간 제한과 자동차 저장 가격
-- 자산별 사용권 범위
+- 생성·검사·구매·적용 지연 목표와 house exterior feature flag
 
 이 값들은 `reward_policies`, 상품·노선·거래 설정으로 관리한다. ERD 구조 변경 없이 조정 가능하다.
 

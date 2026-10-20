@@ -1,0 +1,73 @@
+// ============================================================
+//  내 차 만들기 (MVP 3) — 그림 한 장 → AI 3D 자동차
+//  흐름: presign → Object Storage 에 직접 올림 → finalize → 생성 작업 → (폴링) → 저장
+//  - 그림 바이트는 백엔드를 거치지 않고 스토리지로 바로 간다 (서버 메모리·대역폭을 안 씀)
+//  - 저장(save)에만 코인이 든다. 그리기·생성·미리보기는 공짜
+// ============================================================
+import { call, newKey } from './v1.js';
+
+// 작업이 끝났다고 볼 수 있는 상태들
+const DONE = new Set(['SUCCEEDED', 'FAILED', 'TIMEOUT', 'CANCELLED']);
+export const isDone = (status) => DONE.has(status);
+
+export async function sha256(buf) {
+  const hash = await crypto.subtle.digest('SHA-256', buf);
+  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * 그림 한 장을 올리고 fileId 를 받는다.
+ *
+ * 세 걸음인 이유: 서버는 "올려도 된다"는 서명만 주고(1), 바이트는 클라이언트가 스토리지로
+ * 직접 보내고(2), 다 올라간 뒤에 서버가 실제 파일을 확인한다(3). 서버가 바이트를 들고
+ * 있지 않아서 큰 그림을 올려도 서버 메모리가 늘지 않는다.
+ */
+export async function uploadImage(blob, onStep) {
+  const buf = await blob.arrayBuffer();
+  onStep?.('presign');
+  const ticket = await call('POST', '/uploads/presign', {
+    mimeType: blob.type || 'image/png',
+    sizeBytes: buf.byteLength,
+    checksum: await sha256(buf),
+  });
+
+  onStep?.('upload');
+  const put = await fetch(ticket.uploadUrl, { method: ticket.method, headers: ticket.requiredHeaders, body: buf });
+  if (!put.ok) throw new Error(`그림을 올리지 못했어요 (${put.status})`);
+
+  onStep?.('finalize');
+  const file = await call('POST', `/uploads/${ticket.fileId}/finalize`);
+  return { fileId: ticket.fileId, ...file };
+}
+
+// 생성 작업 접수. 지금은 정면 그림 한 장만 보낸다 (서버가 FRONT 1장을 요구함)
+export function createJob(fileId) {
+  return call('POST', '/generation-jobs', { inputs: [{ fileId, viewRole: 'FRONT' }] });
+}
+
+export const getJob = (jobId) => call('GET', `/generation-jobs/${jobId}`);
+export const cancelJob = (jobId) => call('POST', `/generation-jobs/${jobId}/cancel`);
+export const retryJob = (jobId) => call('POST', `/generation-jobs/${jobId}/retry`);
+
+// 저장 = 결제. 같은 키로 두 번 보내도 한 번만 빠진다
+export const saveJob = (jobId, key = newKey()) => call('POST', `/generation-jobs/${jobId}/save`, undefined, key, 15000);
+
+/**
+ * 끝날 때까지 지켜본다.
+ *
+ * <p>폴링 간격을 2초로 둔 이유: 생성은 분 단위라 더 자주 물어도 알 수 있는 게 없고,
+ * 서버 쪽 빈도 제한과도 부딪치지 않는다(조회는 제한 대상이 아니지만 습관적으로 아낀다).
+ */
+export function watchJob(jobId, onTick, { intervalMs = 2000 } = {}) {
+  let stopped = false;
+  const promise = (async () => {
+    for (;;) {
+      if (stopped) return null;
+      const job = await getJob(jobId);
+      onTick?.(job);
+      if (isDone(job.status)) return job;
+      await new Promise((r) => setTimeout(r, intervalMs));
+    }
+  })();
+  return { promise, stop() { stopped = true; } };
+}

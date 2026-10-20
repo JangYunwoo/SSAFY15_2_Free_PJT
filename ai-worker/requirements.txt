@@ -1,0 +1,18 @@
+# Seoul Island AI worker — base set (Python 3.11)
+#
+# Everything the worker loop needs: claim, download, normalise, render,
+# upload, report, plus the `fake` provider and the whole test suite.
+# No GPU, no CUDA, no model weights.
+#
+#   pip install -r requirements.txt
+#   GENERATION_PROVIDER=fake python -m seoulisland_worker
+#
+# The real Hunyuan3D-2mv path additionally needs requirements-gpu.txt.
+# HTTP is stdlib `urllib`; there is no web framework here — this is a client.
+
+numpy
+scipy          # photo_colors: map_coordinates / maximum_filter / cKDTree.
+               # The reference project only ever picked it up transitively.
+pillow         # image decode + PNG thumbnail encode. Also transitive-only in
+               # the reference; made explicit so the base set is self-contained.
+trimesh        # mesh container, GLB export, primitive construction.

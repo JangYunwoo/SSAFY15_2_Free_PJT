@@ -1,19 +1,38 @@
+# 테스트는 Testcontainers PostgreSQL 을 쓴다.
+# 접속 정보는 PostgresInitializer 가 주입하므로 여기에 적지 않는다.
 spring:
-  flyway:
-    enabled: false
-  session:
-    jdbc:
-      initialize-schema: always
-  datasource:
-    url: jdbc:h2:mem:seoulisland-test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
-    username: sa
-    password:
   jpa:
     hibernate:
-      ddl-auto: create-drop
-  h2:
-    console:
-      enabled: false
-app:
-  legacy-api:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: false
+  flyway:
     enabled: true
+    # 테스트마다 같은 컨테이너를 쓰므로 첫 컨텍스트에서만 실제로 적용된다.
+    clean-disabled: true
+  session:
+    jdbc:
+      initialize-schema: never
+
+app:
+  # 테스트는 한 IP 에서 수백 번 호출한다. 빈도 제한은 전용 테스트에서만 낮춰 확인한다.
+  rate-limit:
+    max-requests: 100000
+  generation:
+    # 정리 스케줄러가 테스트 중에 끼어들지 않게 아주 길게 둔다 (테스트는 직접 호출한다)
+    cleanup-interval-ms: 3600000
+  storage:
+    # 실제 비밀값이 아니라 테스트 고정값이다. MinIO 가 없는 단계에서는 호출되지 않는다.
+    endpoint: http://localhost:19000
+    public-endpoint: http://localhost:19000
+    bucket: seoulisland-test
+    access-key: test-access-key
+    secret-key: test-secret-key
+  worker:
+    credentials: "test-worker:test-worker-secret"
+
+logging:
+  level:
+    org.testcontainers: WARN
+    com.github.dockerjava: WARN

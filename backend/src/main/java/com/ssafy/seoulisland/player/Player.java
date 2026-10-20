@@ -7,7 +7,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -25,26 +24,22 @@ public class Player {
     private String nickname;
 
     /** 생김새 (종류·피부·머리·옷 색) JSON */
-    @Lob
-    @Column(name = "look_json")
+    @Column(name = "look_json", columnDefinition = "text")
     private String lookJson;
 
     @Column(nullable = false)
     private long coins;
 
     /** 낚시 도감 JSON */
-    @Lob
-    @Column(name = "dex_json")
+    @Column(name = "dex_json", columnDefinition = "text")
     private String dexJson;
 
     /** 받은 도장 JSON (팔각정 야경 등) */
-    @Lob
-    @Column(name = "stamps_json")
+    @Column(name = "stamps_json", columnDefinition = "text")
     private String stampsJson;
 
     /** 내 집 가구 배치 JSON [{itemId, x, z, rot}] */
-    @Lob
-    @Column(name = "house_json")
+    @Column(name = "house_json", columnDefinition = "text")
     private String houseJson;
 
     @Column(nullable = false, updatable = false)
