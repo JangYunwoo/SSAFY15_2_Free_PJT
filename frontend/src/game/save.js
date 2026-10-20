@@ -191,7 +191,7 @@ export class Save {
     const d = this.data;
     if (this.member && service === 'wear') {
       if (Object.entries(patch).some(([, id]) => !this.owned(id))) return { ok: false, message: '가지고 있지 않은 옷이에요' };
-      d.look = { ...d.look, ...patch }; this.store('look'); this.publish(); return { ok: true };
+      d.look = wearing(d.look, patch); this.store('look'); this.publish(); return { ok: true };
     }
     return this.trade(() => {
       let cost = 0;
@@ -203,8 +203,14 @@ export class Save {
       }
       if (service === 'wear' && Object.entries(patch).some(([, id]) => !this.owned(id))) return '가지고 있지 않은 옷이에요';
       if (cost > d.coins) return '벨이 모자라요';
-      d.coins -= cost; d.look = { ...d.look, ...patch }; return null;
+      d.coins -= cost; d.look = wearing(d.look, patch); return null;
     });
+  }
+  // 직접 그린(또는 산) 윗옷 입기: 반팔 티 + 바탕색 + 앞판 그림 (거래소 디자인 버전 id) · 돈 안 듦
+  wearPrint(print, shirt) {
+    this.data.look = { ...this.data.look, top: 'tee', shirt, print };
+    this.store('look'); this.publish();
+    return { ok: true };
   }
   saveHouse(items) {
     const d = this.data;
@@ -213,4 +219,11 @@ export class Save {
   }
 
   async ranking() { return null; }
+}
+
+// 다른 윗옷으로 갈아입으면 그려 입던 앞판은 벗음
+function wearing(look, patch) {
+  const next = { ...look, ...patch };
+  if ('top' in patch) delete next.print;
+  return next;
 }

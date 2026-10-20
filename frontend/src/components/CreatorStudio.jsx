@@ -6,11 +6,14 @@ import { sfx } from '../game/sfx.js';
 import { toast } from '../game/ui.js';
 import ModelSlot from './ModelSlot.jsx';
 
-// ✏️ 작업실: 그리기 → 3D로 바꾸기 → 이름·가격 → 올리기(공짜) → 검수 통과하면 판매
+// ✏️ 작업실: 그리기 → 3D로 바꾸기 → 이름 짓기 → '내가 갖기' 또는 '상점에 올려 팔기'
+//  갖기: 가격·수수료·검수 없이 바로 내 것 (차·윗옷은 바로 타기·입기) · 나중에 '내 작품'에서 판매로 올릴 수 있음
+//  팔기: 가격 정하고 올리기(공짜) → 검수 통과하면 판매
 // 3D 변환은 변환 담당 서비스가 함 (market.js 의 requestConversion 이 연결 자리). 이 화면은 결과 상태만 보여 줌
 const PALETTE = ['#2b1d14', '#ffffff', '#ff6b8b', '#ff9f43', '#ffd166', '#7fcb98', '#3cb44a', '#7bc8f6', '#4a6fa5', '#c3a6ff', '#8a5a2b', '#c99468', '#e8735a', '#a7b0c2'];
 const SIZES = [[5, '가늘게'], [12, '보통'], [26, '굵게']];
 const UNDO_MAX = 25;
+const KEEP_LABEL = { car: '내가 갖기 · 바로 내 차로', top: '내가 갖기 · 바로 입기', furniture: '내가 갖기' };
 
 export default function CreatorStudio({ kind, player, engine, onClose, onDone }) {
   const info = MARKET_KINDS[kind];
@@ -25,6 +28,7 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
   const [converting, setConverting] = useState(false);
   const [convertError, setConvertError] = useState('');
   const [name, setName] = useState('');
+  const [goal, setGoal] = useState('keep'); // keep 내가 갖기 | sell 상점에 올려 팔기
   const [price, setPrice] = useState(PRICE.default);
   const [busy, setBusy] = useState(false);
   const undo = useRef([]);
@@ -90,17 +94,19 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
   };
   const stale = draft && (draft.at !== dirty || (kind === 'top' && draft.base !== base));
 
-  // ---------- 올리기 ----------
+  // ---------- 갖기 · 올리기 ----------
   const nm = name.trim();
+  const selling = goal === 'sell';
   const priceOk = Number.isFinite(price) && price >= PRICE.min && price <= PRICE.max;
   const why = !draft ? '먼저 3D로 바꿔 주세요' : stale ? '그림이 바뀌었어요. 다시 3D로 바꿔 주세요' : !nm ? '작품 이름을 지어 주세요'
-    : !priceOk ? `가격은 ${PRICE.min}~${PRICE.max}벨이에요` : null;
+    : selling && !priceOk ? `가격은 ${PRICE.min}~${PRICE.max}벨이에요` : null;
   const submit = async () => {
     if (why || busy) return;
     setBusy(true);
-    const r = await engine.marketRegister({ kind, name: nm, price, art: draft.art, base: kind === 'top' ? draft.base : '#ffffff', modelUrl: draft.modelUrl });
+    const d = { kind, name: nm, art: draft.art, base: kind === 'top' ? draft.base : '#ffffff', modelUrl: draft.modelUrl };
+    const r = selling ? await engine.marketRegister({ ...d, price }) : await engine.marketKeep(d);
     setBusy(false);
-    if (r.ok) onDone(r.listing);
+    if (r.ok) onDone(r.listing || r.work);
   };
 
   // Esc: 작업실만 닫기 (가게 창까지 닫히지 않게)
@@ -121,8 +127,8 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
         <ol className="studio-steps">
           <li className="on">1 그리기</li>
           <li className={draft && !stale ? 'on' : ''}>2 3D로 바꾸기</li>
-          <li className={draft && !stale && nm ? 'on' : ''}>3 이름·가격 정하고 올리기</li>
-          <li>4 검수 통과하면 판매 시작</li>
+          <li className={draft && !stale && nm ? 'on' : ''}>3 이름 짓기</li>
+          <li>{selling ? '4 가격 정해 올리기 → 검수 후 판매' : '4 내가 갖기 (팔고 싶으면 상점에)'}</li>
         </ol>
         <div className="studio-body">
           <section className="studio-draw">
@@ -170,6 +176,13 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
             <label className="opt"><span>이름</span>
               <input value={name} maxLength={NAME_MAX} placeholder="작품 이름" onChange={(e) => setName(e.target.value)} />
             </label>
+            <div className="studio-goal" role="radiogroup" aria-label="만든 작품을 어떻게 할까요">
+              {[['keep', '🎒 내가 갖기'], ['sell', '🏪 상점에 올려 팔기']].map(([k, t]) => (
+                <button key={k} type="button" role="radio" aria-checked={goal === k} className={`chip${goal === k ? ' on' : ''}`} onClick={() => setGoal(k)}>{t}</button>
+              ))}
+            </div>
+            {!selling && <p className="studio-goal-note">가격·수수료·검수 없이 바로 내 것이 돼요. 나중에 '내 작품'에서 판매로 올릴 수도 있어요</p>}
+            {selling && <>
             <div className="opt"><span>가격</span>
               <div className="studio-price">
                 <button type="button" className="chip" onClick={() => setPrice((p) => Math.max(PRICE.min, (Number(p) || 0) - 50))} aria-label="50벨 내리기">−</button>
@@ -182,8 +195,9 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
               <div><dt>한 번 팔릴 때 상점 수수료</dt><dd>−{priceOk ? shopFee(price) : '?'}</dd></div>
               <div className="mine"><dt>한 번 팔릴 때 내 몫</dt><dd><i className="coin" />{priceOk ? creatorGets(price) : '?'}</dd></div>
             </dl>
+            </>}
             <button type="button" className="btn big green" disabled={!!why || busy} onClick={submit}>
-              {busy ? '올리는 중…' : why || '상점에 올리기 (검수 후 판매)'}
+              {busy ? (selling ? '올리는 중…' : '내 것으로 만드는 중…') : why || (selling ? '상점에 올리기 (검수 후 판매)' : KEEP_LABEL[kind])}
             </button>
           </section>
         </div>

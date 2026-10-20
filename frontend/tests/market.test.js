@@ -62,6 +62,46 @@ test('an approved design with a saved price is listed once, the saved price is c
   assert.equal(tee.listingId, 'l-v2'); assert.equal(market.canBuy({ key: ME }, tee, 9999), '내가 만든 작품이에요');
 });
 
+test('a kept design stays mine without review or price, and can be put up for sale later', async () => {
+  reset();
+  const submitted = [];
+  marketApi.submit = async (designId, versionId) => {
+    submitted.push(versionId);
+    server.designs.find((d) => d.id === designId).versions[0].moderationStatus = 'PENDING_REVIEW';
+  };
+  server.designs = [{ id: 'd3', title: '내 차', versions: [{ id: 'v3', templateId: 'vehicle-l1-v1', moderationStatus: 'DRAFT', createdAt: at }] }];
+  await market.refresh({ key: ME });
+  const [car] = market.mine({ key: ME }, 'car');
+  assert.equal(car.review, 'kept'); assert.equal(car.active, false);
+  assert.equal(market.usable(car), true); assert.equal(market.canSell(car), true);
+  assert.equal(market.listings('car').length, 0, '소장한 작품은 상점에 안 나옴');
+
+  await market.sell({ key: ME }, car.id, 700);
+  assert.deepEqual(submitted, ['v3']);
+  const sent = market.get(car.id);
+  assert.equal(sent.review, 'pending'); assert.equal(sent.active, true); assert.equal(sent.price, 700);
+  assert.equal(market.canSell(sent), false);
+  await assert.rejects(market.sell({ key: ME }, car.id, 700));
+
+  server.designs[0].versions[0].moderationStatus = 'APPROVED';
+  await market.refresh();
+  assert.deepEqual(server.listed, [{ designVersionId: 'v3', price: 700 }]);
+});
+
+test('an approved design whose sale was stopped goes back on sale without another review', async () => {
+  reset();
+  const submitted = [];
+  marketApi.submit = async (designId, versionId) => { submitted.push(versionId); };
+  server.designs = [{ id: 'd4', title: '곰 의자', versions: [{ id: 'v4', templateId: 'chair-v1', moderationStatus: 'APPROVED', createdAt: at }] }];
+  await market.refresh({ key: ME });
+  const [chair] = market.mine({ key: ME }, 'furniture');
+  assert.equal(chair.review, 'approved'); assert.equal(chair.active, false);
+  assert.equal(market.usable(chair), false, '가구 놓기는 아직');
+  await market.sell({ key: ME }, chair.id, 400);
+  assert.deepEqual(submitted, []);
+  assert.deepEqual(server.listed, [{ designVersionId: 'v4', price: 400 }]);
+});
+
 test('guests see an empty, locked market', async () => {
   reset();
   await market.refresh(null);

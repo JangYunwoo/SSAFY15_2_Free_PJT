@@ -4,13 +4,16 @@
 //  작품 · 판매 기록 · 벨 이동은 서버 거래소(api/marketApi.js · backend/docs/CREATION_MARKET.md)에 있음.
 //  여기는 서버에서 받은 목록을 화면이 바로 읽을 수 있는 모양으로 들고 있는 곳 (화면 함수는 예전처럼 동기)
 //
-//  흐름: 그리기 → 3D로 바꾸기(변환 담당 · requestConversion) → 이름·가격 정하고 올리기 (올리는 돈 없음)
-//        → 서버: 디자인 초안 · GLB 버전(그림을 붙인 자리 모델 · designGlb.js) · 검수 제출
+//  흐름: 그리기 → 3D로 바꾸기(변환 담당 · requestConversion) → 이름 짓고 '내가 갖기' 또는 '상점에 올려 팔기'
+//    갖기: 서버에 디자인 초안 · GLB 버전(그림을 붙인 자리 모델 · designGlb.js)만 만들고 검수에 내지 않음 → 내 소장
+//          (만든 주민은 검수 없이도 자기 그림을 볼 수 있음) · 나중에 '판매로 올리기'로 가격을 정해 검수 제출
+//    팔기: 초안 · GLB 버전 → 검수 제출 (올리는 돈 없음)
 //        → 검수 통과 → 정해 둔 가격으로 판매 글 → 다른 주민이 사면 수수료를 뺀 몫이 만든 주민에게 (서버 원장)
 //  검수 통과 전에는 판매 글을 만들 수 없어서, 정한 가격은 회원 프로필 설정(prefs → 서버)에 잠깐 적어 둠
 //
 //  작품 하나(화면용): { id, kind(top·furniture·car), name, price, art(그림 주소), base, modelUrl(연결 전엔 null),
-//            review(pending 검수 중 · approved 통과 · rejected 반려), active(판매 중 또는 판매 대기), mine · owned · soldCount · creator… }
+//            review(kept 내 소장(검수에 안 냄) · pending 검수 중 · approved 통과 · rejected 반려), active(판매 중 또는 판매 대기),
+//            status(서버 검수 상태), mine · owned · soldCount · creator… }
 // ============================================================
 import { ui } from './ui.js';
 import { prefs } from './prefs.js';
@@ -45,11 +48,12 @@ function fromListing(l, owned) {
 // 판매 글이 없는 내 디자인 (검수 중 · 반려 · 판매 끝)
 function fromDesign(d, v, sold) {
   const wanted = prefs.get(priceKey(v.id));
+  const review = v.moderationStatus === 'DRAFT' && !wanted ? 'kept' : REVIEW[v.moderationStatus] || 'pending';
   return {
-    id: `v:${v.id}`, listingId: null, versionId: v.id, designId: d.id,
+    id: `v:${v.id}`, listingId: null, versionId: v.id, designId: d.id, status: v.moderationStatus,
     kind: kindOf(v.templateId), name: d.title, price: wanted || 0, art: marketApi.previewUrl(v.id), base: '#ffffff', modelUrl: null,
     creatorKey: me, creatorName: '', at: Date.parse(v.createdAt),
-    active: !!wanted && REVIEW[v.moderationStatus] !== 'rejected', review: REVIEW[v.moderationStatus] || 'pending', reviewNote: '',
+    active: !!wanted && review !== 'rejected', review, reviewNote: '',
     soldCount: sold.get(v.id) || 0, mine: true, owned: false,
   };
 }
@@ -112,18 +116,33 @@ export const market = {
     if (started) return market.refresh(); // 실패만 했으면 다음 refresh 때 다시 (여기서 되풀이하지 않음)
     watch();
   },
-  // 올리기 (돈 안 듦): 디자인 초안 → GLB 버전(+그림) → 검수 제출. 통과하면 refresh 가 판매 글을 만듦
-  async register(who, { kind, name, price, art, base }) {
-    const png = await flatten(art, kind === 'top' ? base : null);
-    bounds ||= Object.fromEntries((await marketApi.templates()).map((t) => [t.id, t.rules?.bounds]));
-    const template = TEMPLATE[kind];
-    const design = await marketApi.createDesign(name);
-    const version = await marketApi.uploadVersion(design.id, template, cardGlb(new Uint8Array(await png.arrayBuffer()), bounds[template]), png);
-    prefs.set(priceKey(version.id), price);
-    await marketApi.submit(design.id, version.id);
+  // 내가 갖기 (판매 없이 소장): 디자인 초안 → GLB 버전(+그림)까지만. 검수에 내지 않음
+  async keep(who, d) {
+    const version = await saveDesign(d);
     await market.refresh();
-    return market.get(`v:${version.id}`) || { name };
+    return market.get(`v:${version.id}`) || { name: d.name };
   },
+  // 올리기 (돈 안 듦): 디자인 초안 → GLB 버전(+그림) → 검수 제출. 통과하면 refresh 가 판매 글을 만듦
+  async register(who, d) {
+    const version = await saveDesign(d, d.price);
+    await marketApi.submit(version.designId, version.id);
+    await market.refresh();
+    return market.get(`v:${version.id}`) || { name: d.name };
+  },
+  // 갖고 있던 내 작품을 판매로 올리기: 가격을 적어 두고, 아직 검수 전(소장)·반려면 검수에 냄
+  //  이미 통과한 작품(판매를 그만뒀던 것)은 검수 없이 refresh 가 바로 판매 글을 만듦
+  canSell: (l) => !!l?.mine && !l.listingId && !l.active,
+  async sell(who, id, price) {
+    const l = market.get(id);
+    if (!market.canSell(l)) throw new Error('이미 판매 중이거나 검수 중인 작품이에요');
+    prefs.set(priceKey(l.versionId), price);
+    try { if (l.status === 'DRAFT' || l.status === 'REJECTED') await marketApi.submit(l.designId, l.versionId); }
+    catch (e) { prefs.set(priceKey(l.versionId), undefined); throw e; }
+    await market.refresh();
+    return market.get(id);
+  },
+  // 입기·타기에 쓸 수 있는지: 내가 만든 것(검수 전이어도) · 산 것. 가구 놓기는 아직
+  usable: (l) => !!l && (l.mine || l.owned) && (l.kind === 'top' || l.kind === 'car'),
   // 서버가 벨을 옮기고(산 주민 → 만든 주민, 수수료 뺌) 사용권을 줌 → { paidCoins, creatorEarnings, platformFee, coinBalance }
   async buy(who, id) {
     const l = market.get(id);
@@ -150,6 +169,31 @@ export const market = {
     return null;
   },
 };
+
+// 디자인 초안 → GLB 버전(+그림). price 가 있으면 검수 통과 뒤 팔 가격으로 적어 둠 → 버전 { id, designId, … }
+async function saveDesign({ kind, name, art, base }, price) {
+  const png = await flatten(art, kind === 'top' ? base : null);
+  bounds ||= Object.fromEntries((await marketApi.templates()).map((t) => [t.id, t.rules?.bounds]));
+  const template = TEMPLATE[kind];
+  const design = await marketApi.createDesign(name);
+  const version = await marketApi.uploadVersion(design.id, template, cardGlb(new Uint8Array(await png.arrayBuffer()), bounds[template]), png);
+  if (price) prefs.set(priceKey(version.id), price);
+  return { ...version, designId: design.id };
+}
+
+// 그림 가장자리 색 (윗옷 그림은 바탕색을 깔아 올리므로 = 바탕색). 못 읽으면 흰색
+export async function edgeColor(url) {
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const c = document.createElement('canvas'); c.width = c.height = 1;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 1, 1, 1, 1, 0, 0, 1, 1);
+    const [r, gr, b, a] = g.getImageData(0, 0, 1, 1).data;
+    return a < 128 ? '#ffffff' : `#${((1 << 24) | (r << 16) | (gr << 8) | b).toString(16).slice(1)}`;
+  } catch { return '#ffffff'; }
+}
 
 // 내 작품 중 검수 중인 게 있으면 잠깐 뒤 다시 확인
 let watching = null;
