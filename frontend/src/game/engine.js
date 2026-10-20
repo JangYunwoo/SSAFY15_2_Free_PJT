@@ -39,6 +39,9 @@ import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
 import { ACTOR } from './seoulMap.js';
 import { Housing } from './housing.js';
+import { roomApi } from '../api/roomApi.js';
+import { RoomClient } from './roomClient.js';
+import { createRoomLobby } from './roomLobby.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
@@ -251,6 +254,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (['Escape', 'KeyE', 'Enter', 'Space'].includes(e.code) && !e.repeat) { e.preventDefault(); tour.skip(); }
     } else if (mode === 'world' && ui.get().ranking) {
       if (e.code === 'Escape') api.closeRanking();
+    } else if (mode === 'world' && ui.get().rooms) {
+      if (e.code === 'Escape') api.closeRooms(); // 게임방 창: 섬에서 걷지 않게 다른 키는 막음
     } else if (mode === 'world' && ui.get().authExpired) {
       if (e.code === 'Escape') ui.set({ authExpired: false }); // 로그인 풀림 안내: Esc = 나중에
     } else if (mode === 'world' && (ui.get().bag || ui.get().questLog)) {
@@ -620,13 +625,74 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     floaters?.appendChild(el);
     setTimeout(() => el.remove(), 950);
   }
-  function retry() { sfx.click(); ui.set({ result: null }); mini.start(); }
-  function exitMini() { sfx.click(); backToIsland(); }
+  function retry() {
+    sfx.click(); ui.set({ result: null });
+    if (mini.multi) { leaveRoomGame(); lobby.done(); backToIsland(); setTimeout(() => api.openRooms(), 900); return; } // 여럿이: 다시 하려면 새 방
+    mini.start();
+  }
+  function exitMini() { sfx.click(); if (mini?.multi) { leaveRoomGame(); lobby.done(); } backToIsland(); }
   function quitMini() {
     if (mode !== 'mini' || mini.state === 'done') return;
     sfx.click(); mini.quit();
+    if (mini.multi) { leaveRoomGame(); lobby.leave(); toast('방에서 나왔어요. 이번 판은 몰수패라 보상이 없어요'); backToIsland(); return; }
     toast('게임을 그만뒀어요. 이번 판 보상은 없어요');
     backToIsland();
+  }
+
+  // ---------- 멀티플레이 게임방 (벌레 잡기 · 서버 판정) ----------
+  const lobby = createRoomLobby({
+    api: roomApi,
+    makeClient: (roomId, on) => new RoomClient(roomId, on),
+    onState: (st) => ui.set({ rooms: st.open ? { ...st } : null }),
+    onMessage: roomMessage,
+  });
+  const roomGame = () => (mode === 'mini' && mini?.multi ? mini : null);
+  function enterRoomGame(client) {
+    if (roomGame()) { mini.syncRoom(client.room); return; }
+    if (mode !== 'world' && mode !== 'interior') return; // 다른 화면이면 창을 열 때 다시 들어옴
+    miniEntry = world.interactables.find((i) => i.game === 'bug') || null;
+    mini = getGame('bug');
+    mini.startMulti(client);
+    lobby.close(); keys.clear();
+    sfx.open();
+    transition(() => setMode('mini'));
+  }
+  function leaveRoomGame() { if (mini?.multi) mini.endMulti(); }
+  function roomMessage(m, client) {
+    const g = roomGame();
+    switch (m.t) {
+      case 'welcome': case 'start':
+        if (m.room?.status === 'PLAYING' || m.t === 'start') enterRoomGame(client);
+        break;
+      case 'bug': g?.serverBug(m); break;
+      case 'hit': case 'miss': g?.serverHit(m); break;
+      case 'room': if (g && m.room) g.room = { ...m.room }; break;
+      case 'end': {
+        if (!g) break;
+        g.serverEnd(m.room);
+        const me = client?.me;
+        const rows = (m.room.results || []).map((r) => [
+          `${r.rank ? `${r.rank}위` : '몰수'} ${r.playerId === me ? `${r.nickname} (나)` : r.nickname}`,
+          `${r.score}점${r.reward ? ` · +${r.reward}벨` : ''}`,
+        ]);
+        const mine = (m.room.results || []).find((r) => r.playerId === me);
+        const title = mine?.outcome === 'WIN' ? '🏆 이겼어요!' : mine?.outcome === 'FORFEIT' ? '나간 판이에요' : '아쉽게 졌어요';
+        ui.set({ result: { id: 'bug', multi: true, title, rows, score: mine?.score ?? 0, coins: mine?.reward ?? 0, ranking: [] } });
+        break;
+      }
+      case 'reward':
+        save.setCoins(m.coinBalance); sfx.coin(); toast(`게임 보상 +${m.reward}벨을 받았어요`);
+        break;
+      case 'cancelled':
+        toast('게임방이 취소됐어요');
+        if (g) { leaveRoomGame(); lobby.done(); backToIsland(); }
+        break;
+      case 'bye':
+        if (m.message) toast(m.message);
+        if (g) { leaveRoomGame(); backToIsland(); }
+        break;
+      default:
+    }
   }
 
   // ---------- 카메라 (원래 서울섬: 뒤 위에서 내려다봄) ----------
@@ -1212,7 +1278,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 시작 화면 · 주민 만들기
     async adoptAccount(me) {
       marketAppearance.clear();
-      quest.stop(); net.close(); others.clear(); invalidateSession();
+      quest.stop(); net.close(); others.clear(); invalidateSession(); leaveRoomGame(); lobby.reset();
       housing.reset(); ui.set({ home: null });
       await save.adoptMember(me); makeLook = { ...S.look };
       ui.set({ authExpired: false, quest: null, bag: null, questLog: null, result: null, ranking: null });
@@ -1220,7 +1286,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     endSession() {
       marketAppearance.clear();
-      quest.stop(); net.close(); others.clear(); invalidateSession(); save.guest(); housing.reset(); ui.set({ home: null });
+      quest.stop(); net.close(); others.clear(); invalidateSession(); leaveRoomGame(); lobby.reset(); save.guest(); housing.reset(); ui.set({ home: null });
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
       market.refresh(null);
     },
@@ -1273,6 +1339,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (ui.get().ranking?.gameId === gameId) ui.set({ ranking: { gameId, list, loading: false, online: save.member ? 'unsupported' : save.online } });
     },
     closeRanking() { ui.set({ ranking: null }); },
+    // 🎮 여럿이 벌레 잡기 (MVP 8 · 회원만)
+    openRooms() {
+      if (mode !== 'world' && mode !== 'interior') return;
+      if (!save.member || !save.authenticated) { sfx.miss(); toast('게임방은 로그인한 회원만 쓸 수 있어요'); return; }
+      keys.clear(); lobby.open();
+    },
+    closeRooms() { lobby.close(); },
+    roomRefresh: () => lobby.refresh(),
+    roomCreate: (name, max) => lobby.create(name, max),
+    roomJoin: (id) => lobby.join(id),
+    roomReady: (on) => lobby.ready(on),
+    roomLeave: () => lobby.leave(),
     // 🎒 가방·벨 내역 (MVP 2): tab = 'items' | 'coins'
     openBag(tab = 'items') { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ bag: { tab }, questLog: null }); },
     // 📖 퀘스트 수첩 (MVP 2): tab = 'active' | 'open' | 'done'
@@ -1466,6 +1544,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const offExpired = onSessionExpired(() => {
     if (!save.member) return;
     marketAppearance.clear(); quest.stop(); save.expire(); net.close(); others.clear(); market.refresh(null);
+    leaveRoomGame(); lobby.reset();
     ui.set({ authExpired: true, bag: null, questLog: null, result: null, ranking: null });
   });
   // 내가 올린 작품의 검수 결과 알림

@@ -51,6 +51,16 @@ app:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   island:
     max-players: ${ISLAND_MAX_PLAYERS:50}
+  # 멀티플레이 게임방 (벌레 잡기). 시간은 ms
+  rooms:
+    max-players: 4
+    min-players: 2
+    countdown-ms: 3000
+    duration-ms: 40000
+    grace-ms: 20000
+    idle-ttl-ms: 600000
+    result-ttl-ms: 120000
+    rewards: 40,20,10,5
 
   storage:
     # S3 호환 Object Storage. 로컬은 docker compose 의 MinIO.
