@@ -104,7 +104,9 @@ export function vcMat() { return (VC ||= toonMat({ vertexColors: true })); }
 const TREE_COLS = {
   round: ['#38a852', '#2c9346', '#6acb80'], maple: ['#ff7ea2', '#ff638e', '#ffb6ca'], ginkgo: ['#ffbd1a', '#f0a000', '#ffd650'],
 };
-// 나무는 수천 그루라 정점 수를 아끼려고 인덱스 지오메트리를 그대로 합침
+// 나무는 인덱스 지오메트리를 그대로 합침 (정점 수 아낌)
+//  잎 덩어리: 가운데 큰 공 + 아래 고리 5개 + 위 고리 3개 + 꼭대기 → 몽글몽글한 구름 모양
+//  정점색은 아래가 어둡고 위가 밝게 (둥근 덩어리가 입체로 보이게)
 const treeCache = {};
 function treeGeometry(kind) {
   if (treeCache[kind]) return treeCache[kind];
@@ -117,18 +119,33 @@ function treeGeometry(kind) {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     parts.push(g);
   };
-  part(new THREE.CylinderGeometry(0.2, 0.28, 1, 8, 1), '#b58965', 0, 0.7, 0, 1, 1.4, 1);
+  part(new THREE.CylinderGeometry(0.17, 0.26, 1, 8, 1), '#9a6a45', 0, 0.75, 0, 1, 1.5, 1);
+  let lo = 1.3, hi = 3.4;
   if (kind === 'pine') {
-    const c = ['#2a8748', '#35a058', '#4fb86c'], cg = new THREE.ConeGeometry(1, 1, 10, 1);
+    const c = ['#2a8748', '#35a058', '#4fb86c'], cg = new THREE.ConeGeometry(1, 1, 12, 1);
     [[1.3, 1.5, 1.7], [1.0, 1.3, 2.5], [0.7, 1.1, 3.2]].forEach(([r, h, y], i) => part(cg, c[i], 0, y, 0, r, h, r));
+    lo = 1.0; hi = 3.8;
   } else {
-    const [a, b, hi] = TREE_COLS[kind] || TREE_COLS.round, sg = new THREE.SphereGeometry(1, 12, 8);
-    part(sg, a, 0, 2.25, 0, 1.25, 1.19, 1.25);
-    part(sg, b, 0.75, 1.85, 0.35, 0.9);
-    part(sg, b, -0.7, 1.95, -0.3, 0.85);
-    part(sg, hi, -0.3, 2.95, 0.5, 0.55);
+    const [a, b, top] = TREE_COLS[kind] || TREE_COLS.round, sg = new THREE.SphereGeometry(1, 16, 12);
+    part(sg, a, 0, 2.2, 0, 1.08, 0.98, 1.08);                       // 가운데
+    for (let i = 0; i < 5; i++) {                                    // 아래 고리
+      const t = (i / 5) * Math.PI * 2 + 0.3, rr = 0.8 + (i % 2) * 0.08;
+      part(sg, i % 2 ? b : a, Math.cos(t) * rr, 1.82 + (i % 3) * 0.06, Math.sin(t) * rr, 0.66 + (i % 2) * 0.06);
+    }
+    for (let i = 0; i < 3; i++) {                                    // 위 고리
+      const t = (i / 3) * Math.PI * 2 + 1.1;
+      part(sg, i === 0 ? top : a, Math.cos(t) * 0.48, 2.72, Math.sin(t) * 0.48, 0.6);
+    }
+    part(sg, top, 0.08, 3.08, -0.04, 0.46);                          // 꼭대기
   }
-  return (treeCache[kind] = mergeGeometries(parts));
+  const g = mergeGeometries(parts), pos = g.attributes.position, col = g.attributes.color;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    if (y < 1.0 && kind !== 'pine') continue; // 줄기는 그대로
+    const k = 0.76 + 0.34 * THREE.MathUtils.smoothstep(y, lo, hi);
+    col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k);
+  }
+  return (treeCache[kind] = g);
 }
 
 export function buildTrees(world, map, list) {
