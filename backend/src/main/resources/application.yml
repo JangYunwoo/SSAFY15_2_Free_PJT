@@ -93,6 +93,11 @@ app:
     # 이미지 입력 한도
     max-image-bytes: ${GENERATION_MAX_IMAGE_BYTES:12582912}
     max-image-pixels: ${GENERATION_MAX_IMAGE_PIXELS:16000000}
+    # 가로·세로 최소 픽셀. worker 의 inputs.MIN_IMAGE_SIDE_PX 와 같게 둔다
+    min-image-side-px: ${GENERATION_MIN_IMAGE_SIDE_PX:64}
+    # 시스템 재시도 간격: 첫 재시도까지 retry-backoff, 이후 두 배씩, retry-backoff-max 상한
+    retry-backoff: ${GENERATION_RETRY_BACKOFF:10s}
+    retry-backoff-max: ${GENERATION_RETRY_BACKOFF_MAX:2m}
     # 만료된 임시 파일 정리 주기
     cleanup-interval-ms: ${GENERATION_CLEANUP_INTERVAL_MS:300000}
     model-name: ${GENERATION_MODEL_NAME:Hunyuan3D-2mv}

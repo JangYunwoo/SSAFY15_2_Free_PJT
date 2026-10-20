@@ -11,7 +11,7 @@
 
 | 구분 | 추정 완료율 | 현재 판단 |
 |---|---:|---|
-| MVP 1~8 전체 | 약 72% | 기능 골격 존재. 집·부동산과 멀티플레이 게임방이 큰 공백 |
+| MVP 1~8 전체 | 약 77% | 기능 골격 존재. 집·부동산 핵심 흐름 구현(10/12). 멀티플레이 게임방은 벌레 잡기 1종 구현(11/12) |
 | 알파 통합 | 약 60% | 회원 저장·퀘스트·AI 작업·거래소·월드 연결 진행. 레거시 API 공존 |
 | Beta v1 준비 | 약 25% | 작업 복구 구현(2/12). 실제 Hunyuan, 계측, 운영·부하 검증 필요 |
 
@@ -31,7 +31,7 @@ Beta v1 완료선은 다음 한 줄이다.
 | MVP 2 퀘스트·수입 | 90% | 회원 인증, 과일 퀘스트, 인벤토리, 코인 원장, 중복 보상 방지 | 전체 경제 흐름과 게임 화면 E2E 재검증 |
 | MVP 3 AI 자동차 | 85% | 업로드, 작업 큐, Worker 계약, GLB 검사, 저장 결제, 차량 선택·주행 | 실제 Hunyuan 가중치 실행과 생성 성공률 검증 |
 | MVP 4 창작 거래소 | 80% | 등록·검수·판매·구매·수수료·사용권·외형 적용 | 실제 AI 생성 자산 승격, 운영 검수, 실제 브라우저 전체 E2E |
-| MVP 5 집·부동산 | 35% | 내 집 화면과 가구 배치 데모 | 집 목록·구매·소유권·동시 구매·서버 배치 복원 |
+| MVP 5 집·부동산 | 70% | 분양 목록·서버 가격 구매·소유권·동시 구매 차단·개인 공간 입장/퇴장·재접속 복구·서버 가구 배치(10/12) | 재판매·회원 가구 인벤토리 연결·방문·실제 브라우저 E2E |
 | MVP 6 생활·치장 | 70% | 옷·머리·얼굴·가구 상점, 착용·배치·회원 저장 | 신규 `/api/v1` 자산·장착 구조로 통합 |
 | MVP 7 콘텐츠 확장 | 75% | 교통, 낚시, 도장, 23개 미니게임, 여러 생활 콘텐츠 | 점수·보상 서버 판정, 경제 밸런스, 반복 이용 검증 |
 | MVP 8 게임·멀티플레이 | 70% | 같은 섬 위치 동기화, 채팅, 감정표현, 주민 목록, 벌레 잡기 게임방(방·준비·서버 시작·서버 점수·이탈·재접속·보상 1회) | 실제 브라우저 다인 수동 검증, 다른 미니게임 확장, 서버 재시작 시 진행 중 판 복구 |
@@ -59,15 +59,15 @@ Beta v1 완료선은 다음 한 줄이다.
 |---:|---|---|---|
 | 1/12 | 보류 | 실제 Hunyuan E2E 검증 | 실제 그림이 GLB가 되고 저장·주행 성공. 고정 10개 첫 시도 성공률 80% 이상 |
 | 2/12 | 구현 완료 (fake 검증) | 핵심 루프 UX — 작업 복구 | 생성 중 창을 닫아도 계속 처리. 재로그인 후 동일 작업·결과 복원 |
-| 3/12 | 조건부 | 생성 품질 안정화 | 색 번짐·방향·폭 문제 수정. 성공률 80% 미만이면 다각도 입력 추가 |
+| 3/12 | 일부 구현 | 생성 품질 안정화 | 입력·출력 검증, 좌표 검사, 재시도 정책, 구조화 로그는 구현(아래 3/12 절). 실제 Hunyuan 품질(색 번짐·방향·폭, 성공률 80%)은 1/12 뒤에 측정 |
 | 4/12 | Beta v1 | 베타 계측 | 가입→그림→생성→저장→주행→관찰 단계별 성공·시간·오류 확인 |
 | 5/12 | Beta v1 | 생성 경제 서버 권위화 | 저장 성공 때만 1회 차감. 동시 요청·실패에도 원장 불일치 0건 |
 | 6/12 | Beta v2 | 실제 자산 거래 연결 | 생성 차량을 작품으로 승격하고 검수·판매·구매·적용 |
-| 7/12 | Beta v1 | 타 계정 차량 관찰 | 두 계정에서 같은 차량 외형·제작자 표시, 재접속 복원 |
+| 7/12 | 구현 완료 (자동 검증) · 수동 다중 계정 미검증 | 타 계정 차량 관찰 | 두 계정에서 같은 차량 외형·제작자 표시, 재접속 복원. 외형·위치·재접속은 구현(아래 7/12 절). 차 위 제작자 표시는 아직 없음 |
 | 8/12 | Beta v1 | 운영 기반 | CI Runner, 백업·복원, rollback, 오류 대시보드 |
 | 9/12 | Beta v1 | 동시접속·성능 | 5→20명 시험, WebSocket 복구, API 지연·FPS 기록, P0 0건 |
-| 10/12 | Later | 집·부동산 | 구매·소유권·동시 구매·가구 배치 서버 복원 |
-| 11/12 | 구현 완료 (자동 테스트) | 멀티플레이 미니게임 — 벌레 잡기 | 방·준비·시작·점수·이탈 복구를 게임 1개로 완주 |
+| 10/12 | 핵심 구현 완료 | 집·부동산 | 구매·소유권·동시 구매·가구 배치 서버 복원 |
+| 11/12 | 구현 완료 (자동 테스트) · 수동 다중 계정 미검증 | 멀티플레이 미니게임 — 벌레 잡기 | 방·준비·시작·점수·이탈 복구를 게임 1개로 완주 (아래 11/12 절) |
 | 12/12 | Later | 콘텐츠 확장 | 실제 유지율·이탈 데이터가 요구할 때만 추가 |
 
 ## 1/12 보류 기록
@@ -143,6 +143,171 @@ Beta v1 완료선은 다음 한 줄이다.
 6. 실패 화면의 `다시 시도`를 기존 재시도 API와 연결한다.
 7. 새로고침·재로그인·계정 변경·타인 작업 차단 테스트를 추가한다.
 
+## 3/12 구현 범위 (2026-10-20)
+
+목표: 잘못된 입력, 깨진 GLB, 비정상 크기·위치, 일시적 실패를 자동으로 걸러 안전하게 끝낸다.
+**실제 Hunyuan 가중치로 한 번도 실행하지 않았다.** 아래는 fake provider · fixture · stub 서버로만 검증한 범위다.
+
+### 구현한 것
+
+| 영역 | 위치 | 내용 |
+|---|---|---|
+| 입력 이미지 검증 (worker) | `ai-worker/seoulisland_worker/inputs.py` | 빈 파일 · 바이트 상한 · PNG/JPEG/WebP 매직 · 선언 MIME 불일치 · 가로·세로 64px 미만 · 1600만 픽셀 초과(디코딩 전) · 손상 데이터(전체 디코딩) 차단. EXIF 방향 보정, RGBA 변환(알파는 Hunyuan 배경 판정에 필요), 긴 변 2048px 축소 |
+| 입력 해상도 하한 (backend) | `UploadService` · `app.generation.min-image-side-px` (기본 64) | 업로드 finalize 때 작은 그림을 REJECTED 로 돌려보낸다. 생성 대기열·GPU 를 쓰기 전 |
+| 생성 결과 GLB 검증 (worker) | `ai-worker/seoulisland_worker/glb_check.py` | 업로드 직전 바이트를 직접 파싱. 헤더·청크·JSON, scene→mesh 도달, 노드 변환 없음, POSITION float VEC3 · count>0, 인덱스 범위, BIN 안 정점의 NaN/Infinity, min/max 와 실제 데이터 일치, 바닥 · 중심 · 길이/너비/높이 범위, 폴리곤 · 파일 크기 상한. 기준은 작업의 `vehicleTemplate.limitConfig`(없으면 seoul-car 기본값). **실패하면 업로드하지 않으므로 저장 · 주행 · 거래 등록으로 갈 수 없다** |
+| GLB 검증 보강 (backend) | `GlbValidator` | scene · mesh · 정점 존재 검사, `originToleranceM` 으로 X·Z 중심 검사 추가 (템플릿에 있던 값을 처음으로 사용) |
+| 좌표 정규화 | 기존 `normalize.py` 재사용 | 새로 만들지 않았다. `assert_conventions` 에 중심(1mm) · 목표 길이 검사를 더하고, 원시 메시 크기가 `[1e-6, 1e6]` 밖이면 확대하지 않고 `MESH_INVALID` |
+| 실패·재시도 정책 | `failures.py` · `WorkerJobService.fail` · `GenerationJobRecovery` · `V13__generation_retry_backoff.sql` | 표준 오류 코드 표. 입력·출력 오류는 항상 재시도 불가. 시간 초과 · 저장소/백엔드 연결 · GPU 메모리만 재시도. 횟수는 기존 `max-system-retries`(2), 간격은 `next_attempt_at` 으로 10초→20초(상한 2분). 프로세스 안 HTTP 재시도는 기존 지수 backoff(저장소 3회, 백엔드 4회) 유지 |
+| 중복 저장 방지 | `GenerationArtifact.replaceResult` | 사용자 재생성 뒤 complete 가 기존 artifact 행을 재사용하면서 **옛(검사 실패) GLB 파일을 계속 가리키던 결함**을 고침. 이제 새 결과 파일로 바꾼 뒤 검사한다 |
+| 관측성 | worker `JobTrace` · backend `GenerationObservability` | worker: `event=job_claimed/job_stage/job_failed/job_completed jobId provider attempt stage durationMs totalMs errorCode retryable`. fail 보고에 `failedStage`(INPUT_CHECK · GENERATE · GLB_CHECK · UPLOAD 등). backend 로그에 `stage` · `attempt` · `retryInMs` 와 `event=job_retry_scheduled` 추가. URL · 토큰 · 이미지 바이트는 기록하지 않는다 |
+| 사용자 메시지 | `failures.py` | 차고는 `errorMessage` 를 그대로 보여 주므로, 한국어 안내 문장을 앞에 두고 기술 상세를 괄호로 붙인다(500자 상한). worker 가 1000자로 자르던 것을 backend 검증 한도 500자로 맞췄다(넘으면 400 으로 실패 보고가 사라졌다) |
+
+검증 결과 (2026-10-20, `origin/main` + 이 변경만 둔 별도 worktree, fake provider · fixture · Testcontainers):
+
+| 대상 | 결과 |
+|---|---|
+| AI Worker | 149 tests, 149 pass (기존 74 + 입력 19 · GLB 29 · 오류 표 7 · 정규화 4 · 루프 계약 16) |
+| 백엔드 일반 테스트 | 233 tests, 실패 0 |
+| 백엔드 PostgreSQL 테스트 | 26 tests, 실패 0 |
+| 프론트엔드 | 이번 변경 없음 (사용자 API 계약 그대로) |
+
+API 호환성: 사용자 API 응답 형태는 바뀌지 않았다. worker `fail` 요청에 선택 필드 `failedStage` 가 늘었고, DB 에 `generation_jobs.next_attempt_at` 열이 늘었다.
+
+### 바퀴 인식 등 하지 않은 것
+
+- 바퀴 위치 인식, 차종 분류처럼 지금 신뢰할 수 없는 기능은 만들지 않았다.
+- 색 번짐 · 방향 · 폭 같은 **생성 품질 자체**는 실제 Hunyuan 출력이 있어야 판단할 수 있다. 이번 작업은 품질이 나쁜 결과를 "성공"으로 만들지 않는 안전장치까지다.
+
+### 아직 검증하지 못한 것
+
+- 실제 Hunyuan3D-2mv 출력이 새 GLB 검사(특히 높이 0.6~2.8m, 중심 · 바닥 허용 오차)를 몇 % 통과하는지. 정상 차가 과하게 걸리면 기준 조정이 필요하다.
+- 실제 사진 · 그림(EXIF 회전 사진, 투명 PNG, 큰 JPEG)으로 입력 검사 → 생성까지 이어지는 흐름.
+- 재시도 backoff 가 실제 GPU 장애(OOM, 드라이버 오류)에서 회복에 도움이 되는지.
+- 생성 실패 메시지가 차고 화면에서 읽기 좋은지(브라우저 수동 확인 안 함).
+
+### 다음 수동 검증 절차
+
+1. 1/12 환경(GPU + 가중치)에서 worker 를 `GENERATION_PROVIDER=hunyuan` 으로 띄운다.
+2. 고정 그림 10장으로 생성 요청. 각 작업의 `event=job_*` 로그와 `generation_jobs.error_code` 를 모은다.
+3. `OUTPUT_BOUNDS_INVALID` 비율이 높으면 `failedStage` · 오류 상세의 치수를 보고 `limit_config_json` 또는 정규화 규칙을 조정한다.
+4. 손상 PNG, 40px 그림, GIF, 확장자만 바꾼 JPEG 를 차고에서 올려 업로드 단계 또는 `INPUT_*` 실패 메시지가 보이는지 확인한다.
+5. 생성 중 MinIO 를 잠시 멈춰 `STORAGE_UNAVAILABLE` → `QUEUED`(next_attempt_at 약 10초 뒤) → 재시도 성공 흐름을 확인한다.
+6. 검사 실패 후 "다시 시도"로 성공시켜 저장한 차가 새 GLB 로 주행되는지 확인한다.
+
+## 7/12 다른 사용자의 AI 차량 월드 표시 (2026-10-20)
+
+목표: 계정 A 가 저장·선택한 AI 차를 계정 B 의 월드에서도 같은 모양·위치·방향으로 본다.
+**실제 Hunyuan 가중치는 실행하지 않았다.** 차 GLB 는 테스트 fixture(검사 통과 GLB)로 만들었다.
+
+### 구현한 것
+
+| 영역 | 위치 | 내용 |
+|---|---|---|
+| 실시간 통신 | 기존 `/ws/island` (`Island` · `IslandSocketHandler`) 재사용 | 새 소켓·새 프로토콜 없이 메시지만 늘렸다. `move` 에 `car {x,z,h,d}`, 새 `vehicle {id}` · `denied`, 주민 정보에 `v {id, glb, tpl}`. 모양은 README "멀티플레이 WebSocket" 표 |
+| 사용자 확인 | `Island.connect` | WebSocket 업그레이드 요청의 로그인 세션(`SEOULISLAND_SESSION`)에서 `PlayerPrincipal` 을 꺼낸다. 메시지 본문의 playerId 는 믿지 않는다. 회원 이름도 세션 기준 |
+| 차량 소유권 확인 | `island/IslandVehicles.verify` | 보낸 차 id 가 (1) 그 회원이 서울섬에서 지금 고른 차(`player_vehicle_selections`) (2) 본인 소유 (3) `VEHICLE` · `ACTIVE` 일 때만 인정. 아니면 보낸 사람에게만 `denied{reason:not-owner}`, 손님은 `login`. 예전 차는 그대로 |
+| 모델 검증 | `IslandVehicles.verifiedModelKey` | 생성 artifact `PASSED` + 자산 GLB 파일이 그 artifact 결과 파일과 같음 + 스캔 `CLEAN` + 미삭제일 때만 GLB 주소를 준다. 아니면 `glb:null` → 보는 쪽은 기본 차 모양 |
+| GLB 주소 | `Island.view` | 저장 키는 서버에만 두고, 보낼 때마다 짧게 사는 signed URL 을 새로 만든다. 늦게 들어온 사람도 만료되지 않은 주소를 받는다 |
+| 늦은 입장 | `welcome.players[].v` · `car` | 들어올 때 이미 있는 주민들의 차와 차 자리를 한 번에 받는다 |
+| 이동 동기화 | `move.car` → 0.1초 틱 `state.ps[].car` | 세워 둔 차 · 타고 가는 차의 위치 · 방향 · 타는 중. 차를 집어넣으면 `car:null` |
+| 퇴장 · 재접속 | `leave` · `hello.vehicle` | 나가면 그 주민의 차를 같이 지운다. 다시 접속하면 hello 에 타던 차 id 를 실어 보내고 서버가 다시 확인한다 |
+| 중복 · 유령 차 방지 | `Island.hello` · `Island.vehicle` · `RemoteCar.setVehicle` | 같은 계정이 창을 또 열면 예전 창을 `bye{duplicate}` 로 내보냄(차 두 대 방지). 같은 차 id 를 다시 보내면 서버는 알리지 않고, 클라이언트도 같은 차면 다시 만들지 않는다. 모르는 주민의 `state`·`vehicle` 은 무시. 받는 사이 차가 바뀌면 늦게 온 예전 모델은 버린다 |
+| 다른 사용자 차 조작 차단 | `Island.receive` | 모든 메시지는 보낸 사람 자신의 주민 상태만 바꾼다. 메시지에 다른 주민 id 를 넣어도 쓰지 않는다. 차 바꿈은 0.5초 간격 제한 |
+| GLB 캐시 | `frontend/src/game/remoteCars.js` `ModelCache` | 차 자산 id 당 한 번만 받는다(서명 주소가 바뀌어도). 실패도 기억해서 다시 요청하지 않는다. 받은 모델은 `clone` 으로 나눠 쓰고, 매 프레임에는 위치만 옮긴다 |
+| 잘못된 모델 대체 | `remoteCars.js` `usableModel` · `RemoteCar` | 메시가 없거나 크기가 비정상(유한하지 않음 · 50m 이상)이거나 불러오기 실패면 기본 차 모양. 모델이 올 때까지도 기본 차를 보여 준다. 템플릿 바퀴 값이 이상하면 기본 바퀴 |
+| 보내는 쪽 | `engine.js` · `net.js` | 내 차를 서버에서 끼우면 `vehicle{id}` 전송. 그린 차·기본 차면 `null`. 서버가 거절하면 다른 사람에겐 기본 차로 보인다 |
+
+### 검증 결과 (2026-10-20, 로컬)
+
+| 대상 | 결과 |
+|---|---|
+| 백엔드 `IslandVehicleSyncTest` (신규, PostgreSQL + S3Mock, 실제 로그인 세션 두 개) | 6 tests, 실패 0 — A 차가 B 에게 표시(받은 signed URL 로 실제 GLB 다운로드 확인) · 위치·회전·타는 중 동기화 · 늦은 입장 · 퇴장 후 제거 · 재접속 복원 · 같은 계정 두 창 · 중복 메시지 1회만 알림 · 남의 차 id 거절 · 손님 거절 · 미검증 모델 `glb:null` |
+| 백엔드 기존 `IslandSocketTest` | 4 tests, 실패 0 (손님·레거시 주민 흐름 그대로) |
+| 백엔드 전체 `test` | 239 tests, 실패 0 |
+| 백엔드 전체 `postgresTest` | 26 tests, 실패 0 |
+| 프론트 `npm test` | 128 tests, 128 pass (`remoteCars.test.js` 7개 추가: 캐시 1회 요청 · 깨진 모델 대체 · 중복 메시지 · 늦은 모델 무시 · 퇴장 시 장면에서 제거 · 방향 보간) |
+| 프론트 `npm run build` | 성공 (기존 1.5 MB 초과 경고 유지) |
+
+### 수동 다중 계정 검증
+
+**하지 않았다.** 자동 테스트는 실제 서버·DB·스토리지와 실제 로그인 세션 두 개로 WebSocket 흐름을 확인했지만, 브라우저 두 개로 화면을 직접 보지는 않았다.
+
+다음 절차로 확인한다.
+
+1. 백엔드 · 프론트를 띄우고 일반 창과 시크릿 창(또는 다른 브라우저)에서 서로 다른 계정으로 로그인한다.
+2. A 계정: 차고에서 생성 → 저장 → 내 차로 고르기 → `V` 로 부르기. B 화면에 A 차가 AI 모양으로 보이는지.
+3. A 가 차를 타고 달린다. B 화면에서 차 위치·방향이 부드럽게 따라가고, A 캐릭터가 운전석에 앉아 보이는지.
+4. B 를 새로고침(늦은 입장)해도 A 차가 그 자리에 보이는지. 개발자 도구 Network 에서 같은 GLB 를 반복 요청하지 않는지.
+5. A 창을 닫으면 B 화면에서 A 차가 사라지는지. A 를 다시 열고 들어오면 같은 차로 돌아오는지.
+6. A 가 같은 계정으로 탭을 하나 더 열면 예전 탭이 끊기고 B 화면에 차가 한 대만 보이는지.
+7. DB 에서 A 차 artifact 를 `FAILED` 로 바꾼 뒤 A 가 다시 접속하면 B 화면에 기본 차 모양으로 보이는지.
+
+### 남은 제한
+
+- 차 위 제작자·주인 이름 표시는 없다(주인 캐릭터 이름표만 있음). 7/12 완료 조건의 "제작자 표시"는 남았다.
+- 거래소에서 산 "그린 차"(`equipDrawnCar`)는 다른 사람에게 기본 차로 보인다. 이번 범위는 AI 생성 차.
+- 차를 다른 사람에게 넘기거나 소각해도 이미 섬에 떠 있는 차는 그 주인이 다시 접속하거나 차를 바꿀 때까지 그대로 보인다(접속 중 소유권 변경 알림 없음).
+- 섬 상태는 서버 메모리에 있어 백엔드 한 대 기준이다(기존 제약 그대로).
+- 5명 이상 · 차 여러 대 동시 렌더링 FPS 는 재지 않았다(9/12 에서).
+
+## 10/12 부동산·개인 공간
+
+상태: **핵심 흐름 구현 완료 (2026-10-20, 자동 테스트 기준)**. 실제 브라우저 수동 E2E는 아직 기록하지 않았다.
+
+기존 상태 (작업 전):
+
+- 백엔드에 부동산 테이블·API 없음. `AssetType.PROPERTY`, `CoinReasonType.PROPERTY_BUY`만 정의.
+- 모든 사람이 종로 '내 집' 건물 하나를 공짜로 공유. 가구 배치는 `player_profiles.house` 자유 JSON(검증 없음)에 저장.
+- 회원은 가구 인벤토리가 서버에 없어 실제로 놓을 가구가 없었다. 손님만 이번 판 메모리로 가구 배치.
+
+완성된 사용자 흐름 (회원):
+
+1. 종로 '내 집' 문에서 E → `서울섬 부동산` 안으로. 직원에게 말을 걸면 분양 목록(이름·종류·가격·기본 가구 수·팔림/내 집).
+2. `사기` → 서버가 잔액·판매 상태·소유를 다시 확인하고 결제·자산·소유권·공간을 한 트랜잭션으로 만든다.
+3. `들어가기` → 지금 섬 위치를 돌아올 자리로 서버에 남기고, 서버 배치로 방을 꾸민다.
+4. `🛋️ 가구 배치` → 그 집의 기본 가구 개수 안에서 놓기·옮기기·돌리기(90도). 바뀔 때마다 서버에 저장(버전 확인).
+5. 문 앞 발판 → 서버가 기억한 들어가기 전 섬 위치로 돌아간다.
+6. 집 안에서 창을 닫고 다시 `이어하기` → 들어가기 전 자리에서 시작해 같은 집 안으로 자동 복귀. 배치도 그대로.
+
+API (`PropertyController`):
+
+| API | 설명 |
+|---|---|
+| `GET /api/v1/properties` | 분양 목록. `status`: AVAILABLE · SOLD · MINE · UNAVAILABLE |
+| `POST /api/v1/property-parcels/{parcelId}/purchase` | `Idempotency-Key` 필수, 본문 금지(가격·소유자 조작 차단) → 201 |
+| `GET /api/v1/me/properties` | 내 집과 `spaceId` |
+| `GET /api/v1/me/space-presence` | 들어가 있는 공간 → 200 / 없으면 204 |
+| `POST /api/v1/spaces/{spaceId}/enter` | `{ returnPosition: {x,z,ry} }`. 처음 들어갈 때 위치를 유지 |
+| `POST /api/v1/spaces/{spaceId}/exit` | 돌아갈 섬 위치. 재시도 안전 |
+| `GET·PUT /api/v1/spaces/{spaceId}/placements` | 배치 조회·전체 교체. `layoutVersion` 다르면 409 `STALE_VERSION` |
+
+안전 규칙:
+
+- 잠금 순서: players 행 → parcel 행 → space 행. 다른 사람 동시 구매는 parcel 잠금에서 줄 서고, 마지막 안전장치는 `property_instances.parcel_id` 유일 조건.
+- 같은 키 재전송은 같은 응답, 다른 키 중복 구매는 `409 ALREADY_OWNED`, 남이 산 집은 `409 PARCEL_SOLD`, 잔액 부족은 `422 INSUFFICIENT_COIN`.
+- 남의 공간은 조회·입장·퇴장·수정 모두 `404 SPACE_NOT_FOUND` (존재 여부도 숨김).
+- 배치는 카탈로그 가구만, 방 안 좌표(|x|≤4.1, -3.1≤z≤3.0), 회전 0~3, 집별 기본 가구 개수 이하. DB CHECK 로도 막는다.
+- 스키마: `V15__property_housing.sql` (진행 중인 다른 작업이 V13·V14 를 쓰고 있어 V15). 시드 필지 5개(종로 101·102·201·202·301호).
+
+검증 (2026-10-20):
+
+| 대상 | 결과 |
+|---|---|
+| 백엔드 `PropertyPostgresTest` | 9 tests, 실패 0 — 정상 구매·잔액 차감, 잔액 부족, 중복·조작 구매, 동시 구매(8명 / 한 사람 다른 키·같은 키), 중간 실패 전체 롤백, 입장·퇴장·재접속, 배치 저장·복구·거절, 타인 공간 차단 |
+| 프론트 `housing.test.js` | 4 tests — 구매 재시도 키, 저장 순서·마지막 배치, 거절 시 서버 배치 복구, 로그아웃 뒤 늦은 응답 차단 |
+| 전체 (origin/main 병합 후) | 백엔드 `test` 239 tests 실패 0 · `postgresTest` 35 tests 실패 0 · 프론트 `npm test` 132 pass · `npm run build` 성공(기존 1.5 MB 경고 유지) |
+
+남은 하우징 기능:
+
+- 회원 가구 인벤토리 연결: 가구점 구매(회원 상점은 아직 미연결) → 산 가구 배치. 지금은 집별 기본 가구만.
+- 고유 가구(`owned_asset_id` 배치)와 거래소 가구 적용 — 스키마 칸만 준비.
+- 재판매·양도(`PROPERTY_SELL`), 분양 예약(`RESERVED`) 운영 도구.
+- 다른 주민 집 방문·초대, 멀티플레이에서 집 안 위치 표시.
+- 집 크기·외관 차등(모든 호실이 같은 방 크기), 월드 위 필지 표시와 `HOUSE_EXTERIOR`.
+- 배치 API 를 문서의 개별 POST·PATCH·DELETE 대신 전체 교체 PUT 으로 구현. 개별 API 가 필요하면 추가.
+- 손님 집과 예전 `player_profiles.house` 는 그대로 둔다(회원 집은 더 이상 쓰지 않음).
+- 실제 브라우저에서 구매→입장→배치→새로고침→퇴장 수동 E2E 기록.
+
 ## 11/12 멀티플레이 미니게임 — 벌레 잡기
 
 상태: **구현 완료 (2026-10-20, 자동 테스트 기준)**. 실제 브라우저 여러 창 수동 검증은 남아 있다.
@@ -179,9 +344,9 @@ WAITING ⇄ READY → PLAYING → FINISHED
 
 | 대상 | 결과 |
 |---|---|
-| 백엔드 `test` | 245 tests, 실패 0 (`BugMatchTest` 5, `GameRoomTest` 15, `RoomApiTest` 5 추가) |
-| 백엔드 `postgresTest` | 26 tests, 실패 0 |
-| 프론트 `npm test` | 132 tests, 132 pass (`roomClient.test.js` 추가) |
+| 백엔드 `test` | 264 tests, 실패 0 (`BugMatchTest` 5, `GameRoomTest` 15, `RoomApiTest` 5 추가, origin/main 병합 후) |
+| 백엔드 `postgresTest` | 35 tests, 실패 0 |
+| 프론트 `npm test` | 143 tests, 143 pass (`roomClient.test.js` 11개 추가) |
 | 프론트 `npm run build` | 성공 (기존 1.5 MB 초과 경고 유지) |
 
 `RoomApiTest`는 실제 서버·세션 쿠키·WebSocket 3개·PostgreSQL로 방 생성→참가→준비→서버 시작→점수 조작 시도 무시→중도 퇴장(몰수)→재접속→서버 종료→두 화면 같은 결과→보상 1줄→중복 종료·재정산 무시→방 정리를 한 판으로 돈다. 동시 보상 8건 → 원장 1줄도 확인.

@@ -16,6 +16,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param maxUserRetries        사용자 재생성 횟수 상한
  * @param maxImageBytes         입력 이미지 최대 바이트
  * @param maxImagePixels        입력 이미지 최대 픽셀 수
+ * @param minImageSidePx        입력 이미지 가로·세로 최소 픽셀. 이보다 작으면 윤곽을 읽을 수 없다
+ * @param retryBackoff          첫 시스템 재시도까지 기다리는 시간. 시도마다 두 배가 된다
+ * @param retryBackoffMax       시스템 재시도 대기 시간 상한
  * @param modelName             생성 모델 이름
  * @param modelVersion          생성 모델 버전
  */
@@ -28,10 +31,24 @@ public record GenerationProperties(
         int maxUserRetries,
         long maxImageBytes,
         long maxImagePixels,
+        int minImageSidePx,
+        Duration retryBackoff,
+        Duration retryBackoffMax,
         String modelName,
         String modelVersion) {
 
+    /** worker 의 {@code inputs.MIN_IMAGE_SIDE_PX} 와 같다. */
+    public static final int DEFAULT_MIN_IMAGE_SIDE_PX = 64;
+
     public GenerationProperties {
+        minImageSidePx = minImageSidePx <= 0 ? DEFAULT_MIN_IMAGE_SIDE_PX : minImageSidePx;
+        retryBackoff = retryBackoff == null || retryBackoff.isNegative() ? Duration.ofSeconds(10) : retryBackoff;
+        if (retryBackoffMax == null || retryBackoffMax.isNegative()) {
+            retryBackoffMax = Duration.ofMinutes(2);
+        }
+        if (retryBackoffMax.compareTo(retryBackoff) < 0) {
+            retryBackoffMax = retryBackoff;
+        }
         retention = retention == null || retention.isNegative() ? Duration.ofDays(7) : retention;
         maxActiveJobsPerPlayer = Math.max(1, maxActiveJobsPerPlayer);
         dailyJobLimit = Math.max(1, dailyJobLimit);
@@ -45,5 +62,16 @@ public record GenerationProperties(
         }
         modelName = modelName == null ? "" : modelName.trim();
         modelVersion = modelVersion == null ? "" : modelVersion.trim();
+    }
+
+    /**
+     * {@code attempt} 번째 시스템 재시도 전에 기다릴 시간 (1부터). 지수 증가, 상한 있음.
+     *
+     * <p>재시도 "횟수"는 {@link #maxSystemRetries} 가 정하고, 이 값은 그 사이 "간격"만 정한다.
+     */
+    public Duration systemRetryDelay(int attempt) {
+        int doublings = Math.min(Math.max(attempt, 1) - 1, 20);
+        Duration delay = retryBackoff.multipliedBy(1L << doublings);
+        return delay.compareTo(retryBackoffMax) > 0 ? retryBackoffMax : delay;
     }
 }
