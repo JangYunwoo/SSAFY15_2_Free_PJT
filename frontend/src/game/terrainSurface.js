@@ -1,0 +1,105 @@
+import { NX, NZ, HX, HZ, T, WK, ZN } from './seoulMap.js';
+
+// The ground texture, movement and minimap must all sample the same masks.
+export function field(pred, rad = 1) {
+  const raw = new Float32Array(NX * NZ);
+  const tmp = new Float32Array(NX * NZ);
+  const out = new Float32Array(NX * NZ);
+  for (let k = 0; k < raw.length; k++) raw[k] = pred(k) ? 1 : 0;
+  const n = rad * 2 + 1;
+  for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) {
+    let sum = 0;
+    for (let d = -rad; d <= rad; d++) sum += raw[z * NX + Math.min(NX - 1, Math.max(0, x + d))];
+    tmp[z * NX + x] = sum / n;
+  }
+  for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) {
+    let sum = 0;
+    for (let d = -rad; d <= rad; d++) sum += tmp[Math.min(NZ - 1, Math.max(0, z + d)) * NX + x];
+    out[z * NX + x] = sum / n;
+  }
+  return out;
+}
+
+export function softField(pred) {
+  const raw = new Float32Array(NX * NZ);
+  const tmp = new Float32Array(NX * NZ);
+  const out = new Float32Array(NX * NZ);
+  for (let k = 0; k < raw.length; k++) raw[k] = pred(k) ? 1 : 0;
+  const at = (a, x, z) => a[Math.min(NZ - 1, Math.max(0, z)) * NX + Math.min(NX - 1, Math.max(0, x))];
+  for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) {
+    tmp[z * NX + x] = (at(raw, x - 1, z) + 2 * raw[z * NX + x] + at(raw, x + 1, z)) / 4;
+  }
+  for (let z = 0; z < NZ; z++) for (let x = 0; x < NX; x++) {
+    out[z * NX + x] = (at(tmp, x, z - 1) + 2 * tmp[z * NX + x] + at(tmp, x, z + 1)) / 4;
+  }
+  return out;
+}
+
+export function sample(f, fx, fz) {
+  const x = Math.min(NX - 1.001, Math.max(0, fx - 0.5));
+  const z = Math.min(NZ - 1.001, Math.max(0, fz - 0.5));
+  const x0 = x | 0, z0 = z | 0, ax = x - x0, az = z - z0, k = z0 * NX + x0;
+  return (f[k] * (1 - ax) + f[k + 1] * ax) * (1 - az)
+    + (f[k + NX] * (1 - ax) + f[k + NX + 1] * ax) * az;
+}
+
+export function groundMasks(map) {
+  return {
+    land: field((k) => map.tile[k] !== T.WATER && map.tile[k] !== T.BRIDGE),
+    stream: softField((k) => map.wk[k] === WK.STREAM && (map.tile[k] === T.WATER || map.tile[k] === T.BRIDGE)),
+  };
+}
+
+export function visibleGround(land, stream, x, z) {
+  if (x < -HX || x >= HX || z < -HZ || z >= HZ) return false;
+  return sample(land, x + HX, z + HZ) >= 0.5 && sample(stream, x + HX, z + HZ) <= 0.4;
+}
+
+// 왕십리역 남쪽 청계천 물 타일 위에 스무딩된 땅/모래 테두리가
+// 긴 직선 흙길처럼 남았다. 선로 경로에 쓰는 타일은 바꾸지 않는다.
+export function wangsimniStreamWater(x, z) {
+  const startX = 35.5, endX = 43.7;
+  const closestX = Math.max(startX, Math.min(endX, x));
+  const centerZ = 0.4 - (closestX - startX) * 0.035;
+  const ribbon = Math.hypot(x - closestX, z - centerZ) < 0.7;
+  const mouth = ((x - 42.7) / 1.55) ** 2 + ((z + 0.08) / 0.72) ** 2 < 1;
+  return ribbon || mouth;
+}
+
+export const SMALL_BRIDGE_OVERHANG = 0.35;
+
+export function smallBridgeDeck(map, x, z, overhang = SMALL_BRIDGE_OVERHANG) {
+  const [tx, tz] = map.t(x, z);
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const bx = tx + dx, bz = tz + dz;
+    if (!map.inb(bx, bz)) continue;
+    const k = map.i(bx, bz);
+    if (map.tile[k] !== T.BRIDGE || map.bkind[k] !== 2) continue;
+    const x0 = bx - HX, x1 = x0 + 1, z0 = bz - HZ, z1 = z0 + 1;
+    const ox = Math.max(x0 - x, x - x1, 0);
+    const oz = Math.max(z0 - z, z - z1, 0);
+    // Only the player's edge may extend slightly past the original bridge mesh.
+    if ((ox <= overhang && oz === 0) || (oz <= overhang && ox === 0)) return true;
+  }
+  return false;
+}
+
+export function visibleTerrain(map, land, stream, x, z) {
+  if (x < -HX || x >= HX || z < -HZ || z >= HZ) return false;
+  if (wangsimniStreamWater(x, z)) return false;
+  const [tx, tz] = map.t(x, z);
+  const k = map.i(tx, tz), tile = map.tile[k];
+  // 시설물 부지의 마른 타일은 해안선 블러에 깎이지 않게 그대로 그린다.
+  if (tile !== T.WATER && tile !== T.BRIDGE && map.zone[k] === ZN.LANDMARK) return true;
+  if (visibleGround(land, stream, x, z)) return true;
+  // 창포원 다리 왼쪽 둑의 작은 홈만 둥글게 메운다. 물 칸이나 다른 해안선은 바꾸지 않는다.
+  if (tile !== T.WATER && tile !== T.BRIDGE && x >= 46 && x < 47 && z >= -88 && z < -87
+    && Math.hypot((x - 46.6) / 0.5, (z + 87.55) / 0.55) <= 1) return true;
+  // Preserve the original bridge model: fill only the smoothed-out land bank beside it.
+  return tile !== T.WATER && tile !== T.BRIDGE && smallBridgeDeck(map, x, z);
+}
+
+export function walkableSurface(map, land, stream, x, z) {
+  if (x < -HX || x >= HX || z < -HZ || z >= HZ) return false;
+  return visibleTerrain(map, land, stream, x, z) || map.tileAt(x, z) === T.BRIDGE;
+}
