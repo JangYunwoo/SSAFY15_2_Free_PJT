@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import struct
 import threading
 import unittest
 import uuid
@@ -447,6 +448,48 @@ class RefusingProvider:
 
     def generate(self, views, params) -> GeneratedMesh:
         raise ContentError("a FRONT view is required to generate a vehicle")
+
+
+class MuddyColourProvider:
+    """The fake car, coloured like a projected drawing: crayon blue gone muddy."""
+
+    name = "muddy"
+
+    def __init__(self, config: WorkerConfig) -> None:
+        self._fake = FakeProvider(config)
+
+    def load(self) -> None:
+        self._fake.load()
+
+    def generate(self, views, params) -> GeneratedMesh:
+        generated = self._fake.generate(views, params)
+        muddy_blue = np.array([0.1022, 0.3968, 0.7913]) * 0.6   # linear #5aa9e6, darkened
+        colors = np.tile(muddy_blue, (len(generated.mesh.vertices), 1)).astype(np.float32)
+        return GeneratedMesh(mesh=generated.mesh, metadata=generated.metadata, vertex_colors=colors)
+
+
+class PaletteTests(LoopContractCase):
+    def test_projected_colours_reach_the_glb_reduced_to_the_island_palette(self):
+        self.state.jobs.append(self.job_payload())
+        self.run_worker(provider=MuddyColourProvider(self.config()))
+        metadata = self.completes()[0].body["metadata"]
+        self.assertEqual(metadata["paletteMode"], "island-palette")
+        self.assertEqual(metadata["paletteColors"], ["#5aa9e6"])
+
+        # COLOR_0 is linear; the crayon itself, not the muddy input, must be stored.
+        glb = self.state.uploads["/objects/models/model.glb"]
+        json_length = struct.unpack_from("<I", glb, 12)[0]
+        tree = json.loads(glb[20:20 + json_length])
+        accessor = tree["accessors"][tree["meshes"][0]["primitives"][0]["attributes"]["COLOR_0"]]
+        view = tree["bufferViews"][accessor["bufferView"]]
+        colors = np.frombuffer(glb, dtype="<f4", count=accessor["count"] * 3,
+                               offset=20 + json_length + 8 + view.get("byteOffset", 0)).reshape(-1, 3)
+        np.testing.assert_allclose(colors, np.tile([0.1022, 0.3968, 0.7913], (len(colors), 1)), atol=2e-3)
+
+    def test_uncoloured_meshes_skip_the_palette(self):
+        self.state.jobs.append(self.job_payload())
+        self.run_worker()
+        self.assertNotIn("paletteMode", self.completes()[0].body["metadata"])
 
 
 class FailureTests(LoopContractCase):
