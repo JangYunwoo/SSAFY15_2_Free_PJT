@@ -48,6 +48,14 @@ function makeWheel(r) {
   return w;
 }
 
+// 기본 차 겉모습(몸통 + 바퀴)의 실제 크기 (m). 그린 차를 이 크기에 맞춰 줄여서 기본 차와 똑같은 크기로 보이게 함
+export const DEFAULT_LOOK = (() => {
+  const g = makeBody('#ffffff'), r = DEFAULT_TEMPLATE.attachment.wheelRadius;
+  for (const [x, z] of DEFAULT_TEMPLATE.attachment.wheels) { const w = makeWheel(r); w.position.set(x, r, z); g.add(w); }
+  const s = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
+  return { width: s.x, height: s.y, length: s.z };
+})();
+
 export class Car {
   constructor(world, { template = DEFAULT_TEMPLATE, color = '#ff8fa3' } = {}) {
     this.world = world;

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { loadGlb } from '../game/myVehicle.js';
+import { loadGlb, fitBody } from '../game/myVehicle.js';
+import { DEFAULT_LOOK } from '../game/car.js';
 
 // ============================================================
 //  만들어진 차 돌려 보기
@@ -34,19 +35,16 @@ export default function VehiclePreview({ url, height = 280 }) {
 
     let raf = 0, disposed = false, spin = 0.5, dragging = false, lastX = 0, auto = true;
 
+    // 카메라는 기본 차(첫 번째 모델)에 맞춰 고정. 차마다 카메라를 옮기면 화면에서 차 크기가 달라 보인다
+    const reach = Math.max(DEFAULT_LOOK.width, DEFAULT_LOOK.height, DEFAULT_LOOK.length);
+    camera.position.set(reach * 1.5, reach * 0.9, reach * 1.8);
+    camera.lookAt(0, DEFAULT_LOOK.height * 0.45, 0);
+
     loadGlb(url)
       .then((obj) => {
         if (disposed) return;
-        pivot.add(obj);
-        // 차마다 크기가 달라서 화면에 꽉 차게 카메라를 맞춘다
-        const box = new THREE.Box3().setFromObject(obj);
-        const size = new THREE.Vector3(); box.getSize(size);
-        const center = new THREE.Vector3(); box.getCenter(center);
-        obj.position.x -= center.x;
-        obj.position.z -= center.z;
-        const reach = Math.max(size.x, size.y, size.z) || 2;
-        camera.position.set(reach * 1.5, reach * 0.9, reach * 1.8);
-        camera.lookAt(0, size.y * 0.45, 0);
+        // 차만 기본 차 크기로 줄여서 놓는다 (섬에서와 같은 배율 · 바닥 y=0 · 가운데)
+        pivot.add(fitBody(obj));
       })
       .catch(() => { /* 못 불러오면 빈 바닥만 보인다. 창을 깨뜨리지는 않음 */ });
 
