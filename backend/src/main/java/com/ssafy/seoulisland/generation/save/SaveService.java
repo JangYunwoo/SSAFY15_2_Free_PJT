@@ -153,7 +153,8 @@ public class SaveService {
         VehicleTemplate template = job.getVehicleTemplate();
         ItemDefinition priced = template.getTemplateItem();
         long price = priced.getBasePrice();
-        if (!buyer.debit(price)) {
+        // 무료(0 벨)면 차감도 원장도 없다. 원장은 0 원 거래를 허용하지 않는다 (ck_coin_transaction_amount).
+        if (price > 0 && !buyer.debit(price)) {
             throw ApiV1Exception.detailed(ErrorCode.INSUFFICIENT_COIN,
                     "코인이 모자랍니다.",
                     "price", price, "coinBalance", buyer.getCoinBalance());
@@ -161,8 +162,10 @@ public class SaveService {
 
         BusinessOperation operation = startOperation(buyer, idempotencyKey, requestHash);
 
-        coinTransactions.save(new CoinTransaction(buyer, -price, buyer.getCoinBalance(),
-                CoinReasonType.VEHICLE_SAVE, jobId, operation, CoinLegType.PRIMARY));
+        if (price > 0) {
+            coinTransactions.save(new CoinTransaction(buyer, -price, buyer.getCoinBalance(),
+                    CoinReasonType.VEHICLE_SAVE, jobId, operation, CoinLegType.PRIMARY));
+        }
 
         OwnedAsset asset = ownedAssets.save(
                 new OwnedAsset(AssetType.VEHICLE, priced, buyer, buyer, false));
