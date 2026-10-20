@@ -7,6 +7,7 @@ import { SeoulMap, T, WK, ZN, NX, NZ, HX, HZ, GU, ACTOR } from './seoulMap.js';
 import { buildTrees, buildBridges } from './city.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildVillagers } from './npcs.js';
+import { buildProps } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, walkableSurface, smallBridgeDeck, wangsimniStreamWater } from './terrainSurface.js';
 
 // ============================================================
@@ -385,6 +386,7 @@ export class World {
       cells.get(key).push(t);
     }
     for (const list of cells.values()) buildTrees(this, this.map, list);
+    buildProps(this); // 벤치·덤불·꽃 화분 (꽃보다 먼저 자리를 잡음)
     this.buildFlowers();
     this.buildGlows();
     this.buildLampMap();

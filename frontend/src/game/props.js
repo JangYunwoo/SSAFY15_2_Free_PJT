@@ -1,0 +1,143 @@
+// ============================================================
+//  길가 · 광장 소품: 벤치 · 덤불 · 꽃 화분 (원래 서울섬 둥근 상자 그림체)
+//  - 큰길 옆 잔디엔 벤치와 덤불, 광장 가장자리엔 꽃 화분, 공원엔 덤불을 드문드문
+//  - 종류마다 한 번 합친 모양을 24칸 구역별 인스턴싱으로 (멀리 있는 구역은 안 그림)
+//  - 안내판·미니게임 입구·선로·시작 지점 근처는 비워 둠
+// ============================================================
+import * as THREE from 'three';
+import { T, ZN, NX, NZ, HX, HZ } from './seoulMap.js';
+import { Merger, vcMat } from './city.js';
+import { rng } from './rng.js';
+
+const CELL = 24;          // 인스턴싱 구역 크기
+const CLEAR_SIGN = 2.2;   // 안내판·입구 앞은 비움
+const CLEAR_SPAWN = 5;
+
+// ---------- 모양 (원점 = 바닥 가운데, +z 가 앞) ----------
+function benchGeo() {
+  const M = new Merger();
+  const wood = '#c08a56', woodDk = '#a8733f', iron = '#5d4b3f';
+  for (const i of [0, 1, 2]) M.box(0.92, 0.05, 0.11, i % 2 ? woodDk : wood, 0, 0.3, -0.12 + i * 0.12); // 앉는 판
+  for (const i of [0, 1]) M.box(0.92, 0.1, 0.045, i ? wood : woodDk, 0, 0.47 + i * 0.13, -0.2, 0, -0.18); // 등받이
+  for (const sx of [-0.4, 0.4]) {
+    M.box(0.05, 0.3, 0.05, iron, sx, 0.15, 0.1); M.box(0.05, 0.62, 0.05, iron, sx, 0.31, -0.2); // 다리
+    M.box(0.05, 0.05, 0.36, iron, sx, 0.25, -0.04); // 팔걸이 받침
+  }
+  return M.geometry();
+}
+function bushGeo(seed) {
+  const M = new Merger(), r = rng(seed);
+  const cols = ['#3f9a3c', '#4fae46', '#6cc35a'];
+  M.sphere(0.32, cols[0], 0, 0.26, 0, 1.15, 0.85, 1);
+  M.sphere(0.24, cols[1], 0.26, 0.2, 0.08, 1, 0.9, 1);
+  M.sphere(0.22, cols[1], -0.24, 0.19, -0.06, 1, 0.9, 1);
+  M.sphere(0.16, cols[2], 0.05 + (r() - 0.5) * 0.1, 0.46, 0.1, 1, 0.85, 1);
+  if (r() < 0.5) for (let i = 0; i < 4; i++) { const a = r() * Math.PI * 2; M.sphere(0.045, ['#ffffff', '#ff8fa3', '#ffd166'][i % 3], Math.cos(a) * 0.3, 0.3 + r() * 0.15, Math.sin(a) * 0.3); }
+  return M.geometry();
+}
+function planterGeo(seed) {
+  const M = new Merger(), r = rng(seed);
+  M.box(0.7, 0.26, 0.32, '#b07a4a', 0, 0.13, 0);
+  M.box(0.74, 0.04, 0.36, '#93603a', 0, 0.27, 0);  // 테두리
+  M.box(0.64, 0.03, 0.26, '#6b4a33', 0, 0.28, 0);  // 흙
+  const FL = ['#ff8fa3', '#ffd166', '#ffffff', '#c3a6ff', '#ff9a5c'];
+  const pick = [FL[(r() * FL.length) | 0], FL[(r() * FL.length) | 0]];
+  for (let i = 0; i < 7; i++) {
+    const x = -0.26 + i * 0.087, z = (r() - 0.5) * 0.14;
+    M.sphere(0.06, '#5aad78', x, 0.33, z, 1, 0.7, 1);
+    M.sphere(0.055, pick[i % 2], x, 0.4 + r() * 0.04, z);
+  }
+  return M.geometry();
+}
+
+export function buildProps(world) {
+  const m = world.map, r = rng(4242);
+  const isWay = (t) => t === T.ROAD || t === T.PATH;
+  const wideAt = (tx, tz) => {
+    if (!m.inb(tx, tz) || !isWay(m.tile[m.i(tx, tz)])) return false;
+    let c = 0;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (m.inb(tx + dx, tz + dz) && isWay(m.tile[m.i(tx + dx, tz + dz)])) c++;
+    return c >= 5;
+  };
+  const clear = [
+    ...world.signSpots.map((p) => ({ x: p.x, z: p.z, r: CLEAR_SIGN })),
+    ...world.markers.map((mk) => ({ x: mk.position.x, z: mk.position.z, r: CLEAR_SIGN })),
+    ...world.interactables.map((it) => ({ x: it.x, z: it.z, r: Math.max(1.4, it.r || 0) })),
+    { x: world.spawn.x, z: world.spawn.z, r: CLEAR_SPAWN },
+  ];
+  const blocked = (x, z, rad) => {
+    if (clear.some((c) => Math.hypot(x - c.x, z - c.z) < c.r)) return true;
+    const cell = world.cgrid.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) || [];
+    return cell.some((c) => (c.type === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r + rad : x > c.x0 - rad && x < c.x1 + rad && z > c.z0 - rad && z < c.z1 + rad));
+  };
+  const free = (x, z, rad, k) => !world.trackCells?.has(k) && world.canWalk(x, z, rad) && !blocked(x, z, rad);
+
+  // kind → [{x, z, ry, s}]
+  const spots = { bench: [], bush: [], planter: [] };
+  const put = (kind, x, z, ry, s, rad) => { spots[kind].push({ x, z, ry, s }); world.addCollider({ type: 'c', x, z, r: rad }); };
+  const benchTaken = new Set();
+  for (let tz = 1; tz < NZ - 1; tz++) for (let tx = 1; tx < NX - 1; tx++) {
+    const k = m.i(tx, tz), t = m.tile[k], zone = m.zone[k];
+    if (zone === ZN.FOREST) continue;
+    const cx = tx + 0.5 - HX, cz = tz + 0.5 - HZ;
+    if (t === T.GRASS && zone !== ZN.LANDMARK) {
+      let dir = null;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (wideAt(tx + dx, tz + dz)) { dir = [dx, dz]; break; }
+      if (dir) {
+        const ry = Math.atan2(dir[0], dir[1]); // 앞(+z)이 길 쪽
+        // 벤치: 길을 바라보게, 9칸 구역마다 하나쯤
+        const ck = `${Math.floor(tx / 9)},${Math.floor(tz / 9)}`;
+        const bx = cx + dir[0] * 0.15, bz = cz + dir[1] * 0.15;
+        if (!benchTaken.has(ck) && r() < 0.5 && free(bx, bz, 0.5, k)) { benchTaken.add(ck); put('bench', bx, bz, ry, 1, 0.4); continue; }
+        // 덤불: 길가를 따라 띄엄띄엄
+        const ux = cx - dir[0] * 0.2 + (r() - 0.5) * 0.4, uz = cz - dir[1] * 0.2 + (r() - 0.5) * 0.4;
+        if (r() < 0.32 && free(ux, uz, 0.3, k)) put('bush', ux, uz, r() * Math.PI * 2, 0.8 + r() * 0.45, 0.28);
+        continue;
+      }
+      if (zone === ZN.PARK && r() < 0.035) {
+        const ux = cx + (r() - 0.5) * 0.6, uz = cz + (r() - 0.5) * 0.6;
+        if (free(ux, uz, 0.3, k)) put('bush', ux, uz, r() * Math.PI * 2, 0.9 + r() * 0.5, 0.3);
+      }
+    } else if (t === T.PLAZA) {
+      // 광장 가장자리(잔디와 맞닿은 칸)에 꽃 화분
+      let dir = null;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (m.inb(tx + dx, tz + dz) && m.tile[m.i(tx + dx, tz + dz)] === T.GRASS) { dir = [dx, dz]; break; }
+      if (dir && (tx * 5 + tz * 3) % 4 === 0 && r() < 0.5) {
+        const px = cx + dir[0] * 0.25, pz = cz + dir[1] * 0.25;
+        if (free(px, pz, 0.4, k)) put('planter', px, pz, Math.atan2(dir[0], dir[1]), 1, 0.38);
+      }
+    }
+  }
+
+  // 모양 몇 가지씩 돌려 씀
+  const shapes = {
+    bench: [benchGeo()],
+    bush: [bushGeo(1), bushGeo(2), bushGeo(3)],
+    planter: [planterGeo(1), planterGeo(2), planterGeo(3)],
+  };
+  const mat = vcMat(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(), mtx = new THREE.Matrix4();
+  let count = 0;
+  for (const [kind, list] of Object.entries(spots)) {
+    const groups = new Map(); // `구역|모양` → 자리들
+    list.forEach((s, i) => {
+      const key = `${Math.floor(s.x / CELL)},${Math.floor(s.z / CELL)}|${i % shapes[kind].length}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(s);
+    });
+    for (const [key, items] of groups) {
+      const geo = shapes[kind][Number(key.split('|')[1])];
+      const im = new THREE.InstancedMesh(geo, mat, items.length);
+      items.forEach((s, i) => {
+        e.set(0, s.ry, 0); q.setFromEuler(e);
+        mtx.compose(p.set(s.x, world.groundY ? world.groundY(s.x, s.z) : 0, s.z), q, sc.setScalar(s.s));
+        im.setMatrixAt(i, mtx);
+      });
+      im.computeBoundingSphere();
+      im.castShadow = true; im.receiveShadow = true;
+      im.userData.props = kind;
+      world.scene.add(im);
+      count += items.length;
+    }
+  }
+  world.propCount = { bench: spots.bench.length, bush: spots.bush.length, planter: spots.planter.length, total: count };
+}
