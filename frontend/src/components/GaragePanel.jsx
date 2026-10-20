@@ -7,7 +7,7 @@ import { chooseVehicle, myVehicles } from '../api/vehicleApi.js';
 
 // ============================================================
 //  🚗 내 차 만들기 (MVP 3)
-//  그리기 → 올리기 → AI 생성 → 돌려 보기 → 저장(벨 차감) → 섬에서 타기
+//  그리기 → 올리기 → AI 생성 → 돌려 보기 → 저장(무료) → 섬에서 타기
 //  - 저장하기 전까지는 전부 공짜. 마음에 안 들면 다시 그리면 됨
 //  - 생성이 오래 걸려서 진행률을 보여 주고, 창을 닫아도 작업은 서버에서 계속 돎
 // ============================================================
@@ -80,7 +80,7 @@ export default function GaragePanel({ engine }) {
     try {
       const saved = await saveJob(job.jobId);
       setPhase('saved');
-      setNote(`${saved.chargedCoins} 벨을 내고 내 차가 됐어요!`);
+      setNote(saved.chargedCoins > 0 ? `${saved.chargedCoins} 벨을 내고 내 차가 됐어요!` : '내 차가 됐어요! V 로 불러서 E 로 타 보세요.');
       engine?.coinsChanged?.(saved.coinBalance);
       await loadMine();
       await engine?.refreshMyCar?.();
@@ -146,7 +146,7 @@ export default function GaragePanel({ engine }) {
               {busy && <button type="button" className="btn" onClick={reset}>그만두기</button>}
               {phase === 'ready' && <>
                 <button type="button" className="btn" onClick={reset}>다시 그리기</button>
-                <button type="button" className="btn green big" onClick={keep}>저장하고 내 차로 (500 벨)</button>
+                <button type="button" className="btn green big" onClick={keep}>저장하고 내 차로 (무료)</button>
               </>}
               {phase === 'saved' && <button type="button" className="btn green big" onClick={reset}>한 대 더 만들기</button>}
               {phase === 'error' && <button type="button" className="btn green" onClick={reset}>다시 그리기</button>}

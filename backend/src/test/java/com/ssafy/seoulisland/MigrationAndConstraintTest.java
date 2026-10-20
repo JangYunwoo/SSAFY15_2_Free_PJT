@@ -107,7 +107,7 @@ class MigrationAndConstraintTest {
 
         assertThat(row.get("status")).isEqualTo("ACTIVE");
         assertThat(row.get("item_code")).isEqualTo("VEHICLE_TEMPLATE_SEOUL_CAR");
-        assertThat(((Number) row.get("base_price")).longValue()).isEqualTo(500L);
+        assertThat(((Number) row.get("base_price")).longValue()).as("V9: 내 차 저장은 무료").isZero();
         // 문서가 정한 유일한 수치: 폴리곤 8만 상한 (docs/mvp.md:427)
         assertThat((String) row.get("budget")).contains("\"maxPolygonCount\": 80000");
 

@@ -14,6 +14,8 @@ import java.util.concurrent.Future;
 
 import javax.imageio.ImageIO;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +37,9 @@ import com.ssafy.seoulisland.support.S3MockInitializer;
  * <p>MVP 3 에서 코인이 빠지는 유일한 지점이라, 여기서 지켜야 할 것은 하나다 —
  * <b>어떤 경로로도 두 번 차감되지 않는다.</b> 재시도, 같은 키 동시 요청, 다른 키로 같은
  * 결과 재구매를 모두 확인한다.
+ *
+ * <p>지금 정본 가격은 0 벨(V9)이다. 그래도 가격을 다시 올릴 수 있으니 기본은 유료 경로를
+ * 지키고(@BeforeEach 에서 {@link #PRICE} 로 올림), 무료 경로는 따로 확인한다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -60,7 +65,53 @@ class SaveApiTest {
         return api;
     }
 
-    // --- 정상 저장 ----------------------------------------------------------
+    @BeforeEach
+    void 유료_가격으로() {
+        setPrice(PRICE);
+    }
+
+    @AfterEach
+    void 정본_가격_되돌리기() {
+        setPrice(0);
+    }
+
+    // --- 무료 저장 ----------------------------------------------------------
+
+    @Test
+    @DisplayName("벨이 0 이어도 무료로 저장하고 내 차로 고를 수 있다")
+    void 무료_저장() {
+        setPrice(0);
+        Player buyer = newBuyer(0);
+        String jobId = finishedJob(buyer, true);
+
+        Res saved = save(buyer, jobId, newKey());
+
+        assertThat(saved.status()).isEqualTo(201);
+        assertThat(((Number) saved.body().get("chargedCoins")).longValue()).isZero();
+        assertThat(((Number) saved.body().get("coinBalance")).longValue()).isZero();
+        assertThat(coinBalance(buyer)).isZero();
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid", buyer.id()))
+                .as("0 벨 거래는 원장에 남기지 않는다").isZero();
+
+        String assetId = (String) saved.body().get("assetId");
+        assertThat(selectVehicle(buyer, worldId(), assetId).status()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("무료여도 같은 결과를 두 번 저장할 수는 없다")
+    void 무료_중복_저장() {
+        setPrice(0);
+        Player buyer = newBuyer(0);
+        String jobId = finishedJob(buyer, true);
+        save(buyer, jobId, newKey());
+
+        Res again = save(buyer, jobId, newKey());
+
+        assertThat(again.status()).isEqualTo(409);
+        assertThat(again.code()).isEqualTo("ALREADY_PURCHASED");
+    }
+
+    // --- 유료 저장 ----------------------------------------------------------
 
     @Test
     @DisplayName("검사를 통과한 결과를 저장하면 코인이 한 번 빠지고 차가 생긴다")
@@ -439,6 +490,10 @@ class SaveApiTest {
         // 테스트는 잔액을 직접 세팅한다.
         jdbc.update("UPDATE players SET coin_balance = ? WHERE id = ?::uuid", coins, id);
         return new Player(session, id);
+    }
+
+    private void setPrice(long price) {
+        jdbc.update("UPDATE item_definitions SET base_price = ? WHERE code = 'VEHICLE_TEMPLATE_SEOUL_CAR'", price);
     }
 
     private long coinBalance(Player player) {
