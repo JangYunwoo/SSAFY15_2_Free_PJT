@@ -295,7 +295,7 @@ API (`PropertyController`):
 |---|---|
 | 백엔드 `PropertyPostgresTest` | 9 tests, 실패 0 — 정상 구매·잔액 차감, 잔액 부족, 중복·조작 구매, 동시 구매(8명 / 한 사람 다른 키·같은 키), 중간 실패 전체 롤백, 입장·퇴장·재접속, 배치 저장·복구·거절, 타인 공간 차단 |
 | 프론트 `housing.test.js` | 4 tests — 구매 재시도 키, 저장 순서·마지막 배치, 거절 시 서버 배치 복구, 로그아웃 뒤 늦은 응답 차단 |
-| 전체 | 백엔드 `test` 220 tests 실패 0 · `postgresTest` 35 tests 실패 0 · 프론트 `npm test` 125 pass · `npm run build` 성공(기존 1.5 MB 경고 유지) |
+| 전체 (origin/main 병합 후) | 백엔드 `test` 239 tests 실패 0 · `postgresTest` 35 tests 실패 0 · 프론트 `npm test` 132 pass · `npm run build` 성공(기존 1.5 MB 경고 유지) |
 
 남은 하우징 기능:
 
