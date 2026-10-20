@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Avatar, npcLook } from './character.js';
+import { ACTOR } from './seoulMap.js';
 
 // ============================================================
 //  서울섬 주민: 미니게임마다 놀이를 준비해 둔 주민이 입구 옆에 서 있어요
@@ -38,10 +39,11 @@ export class Villager {
     this.def = def; this.x = x; this.z = z;
     this.av = new Avatar(def.look, { height: 1.5 });
     this.av.root.position.set(x, 0, z);
+    this.av.root.scale.setScalar(ACTOR); // 내 캐릭터와 같은 비율
     this.av.root.rotation.y = face;
     this.face = face; this.ph = Math.random() * 6;
     world.scene.add(this.av.root);
-    world.addCollider({ type: 'c', x, z, r: 0.45 });
+    world.addCollider({ type: 'c', x, z, r: 0.45 * ACTOR });
   }
   update(dt, t, p) {
     const near = p && Math.hypot(p.x - this.x, p.z - this.z) < 6;

@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
-import { SeoulMap, T, WK, ZN, NX, NZ, HX, HZ, GU } from './seoulMap.js';
+import { SeoulMap, T, WK, ZN, NX, NZ, HX, HZ, GU, ACTOR } from './seoulMap.js';
 import { buildTrees, buildBridges } from './city.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildVillagers } from './npcs.js';
@@ -581,14 +581,14 @@ export class World {
     const r = this.r;
     const coop = this.coop || { x: 0, z: 0 };
     for (let i = 0; i < 5; i++) {
-      const c = makeChicken();
+      const c = makeChicken(); c.scale.setScalar(ACTOR); // 주민과 같은 비율
       c.position.set(coop.x - 2 + r() * 4, 0, coop.z + 0.5 + r() * 1.5);
       c.userData.target = c.position.clone(); c.userData.home = c.position.clone(); c.userData.wait = r() * 2;
       this.scene.add(c); this.animals.push(c);
     }
     for (const [hx, hz, n] of [[-0.6, -3.2, 6], [1.2, 9, 4], [32.4, 51.4, 4], [-30, 26, 4]]) {
       for (let i = 0; i < n; i++) {
-        const p = makePigeon();
+        const p = makePigeon(); p.scale.setScalar(ACTOR);
         p.position.set(hx + (r() - 0.5) * 2, 0, hz + (r() - 0.5) * 2);
         if (!this.canWalk(p.position.x, p.position.z, 0.2)) continue;
         p.userData = { ...p.userData, target: p.position.clone(), home: new THREE.Vector3(hx, 0, hz), wait: r() * 2, fly: 0 };
@@ -600,6 +600,7 @@ export class World {
     // 시장님 띠
     box(0.08, 0.9, 0.06, '#ffd166', 0, 0.62, 0.36, catAv.joints.body).rotation.z = 0.7;
     const cat = catAv.root;
+    cat.scale.setScalar(ACTOR); // 주민들과 같은 비율
     cat.userData.avatar = catAv;
     cat.position.set(-1.1, 0, -3.4);
     cat.userData.home = cat.position.clone(); cat.userData.target = cat.position.clone(); cat.userData.wait = 1;
@@ -692,7 +693,7 @@ export class World {
     this.waterTex.offset.x = (t * 0.018) % 1;
     if (playerPos && camera) {
       U.stOn.value = 1;
-      U.stP.value.set(playerPos.x, playerPos.y + 0.9, playerPos.z);
+      U.stP.value.set(playerPos.x, playerPos.y + 0.9 * ACTOR, playerPos.z);
       U.stC.value.copy(camera.position);
     } else U.stOn.value = 0;
     // 멀리 있는 나무 구역은 안 그림 (휘는 지평선 때문에 자동 컬링 대신 거리로)
