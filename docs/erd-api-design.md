@@ -641,6 +641,28 @@ Idempotency-Key: 0192f1f2-...
 }
 ```
 
+### 8.6 택시 요금
+
+#### `POST /api/v1/taxi-rides`
+
+헤더: `Idempotency-Key` (같은 키로 다시 보내면 한 번만 빠진다)
+
+```json
+{ "destination": "남산타워", "fare": 30 }
+```
+
+목적지 목록과 거리는 섬 지도를 가진 프론트가 계산하므로 요금도 프론트가 보낸다. 서버는 `5~1000`벨 범위와 잔액만 확인한다.
+
+성공: `201 Created`
+
+```json
+{ "operationId": "0192...", "destination": "남산타워", "fare": 30, "coinBalance": 70 }
+```
+
+- 벨 부족: `422 INSUFFICIENT_COIN`, `details: { fare, coinBalance }`
+- 범위 밖 요금: `400 INVALID_FARE`
+- 원장: `coin_transactions`에 `TAXI_FARE`, `-fare`, `reason_id`는 작업 id
+
 ## 9. 공통 API 규칙
 
 ### 9.1 인증과 권한
