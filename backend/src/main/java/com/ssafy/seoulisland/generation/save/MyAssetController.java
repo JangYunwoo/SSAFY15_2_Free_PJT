@@ -1,7 +1,6 @@
 package com.ssafy.seoulisland.generation.save;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -22,19 +21,14 @@ import com.ssafy.seoulisland.asset.OwnedAsset;
 import com.ssafy.seoulisland.generation.save.SaveDtos.ActiveVehicleDetail;
 import com.ssafy.seoulisland.generation.save.SaveDtos.ActiveVehicleRequest;
 import com.ssafy.seoulisland.generation.save.SaveDtos.ActiveVehicleResponse;
-import com.ssafy.seoulisland.generation.save.SaveDtos.AssetItem;
 import com.ssafy.seoulisland.generation.save.SaveDtos.AssetListResponse;
 import com.ssafy.seoulisland.generation.save.SaveDtos.VehicleTemplateRef;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
-import com.ssafy.seoulisland.identity.GamePlayer;
-import com.ssafy.seoulisland.identity.GamePlayerRepository;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.storage.ObjectStorage;
 import com.ssafy.seoulisland.storage.StorageProperties;
-import com.ssafy.seoulisland.vehicle.PlayerVehicleSelection;
 import com.ssafy.seoulisland.vehicle.PlayerVehicleSelectionRepository;
-import com.ssafy.seoulisland.world.World;
 import com.ssafy.seoulisland.world.WorldRepository;
 
 import jakarta.validation.Valid;
@@ -43,7 +37,7 @@ import jakarta.validation.Valid;
  * 내 자산과 월드별 활성 차량.
  *
  * <pre>
- * GET /api/v1/me/assets?type=VEHICLE                  -> 200 내 차 목록
+ * GET /api/v1/me/assets?type=VEHICLE&cursor=&size=20 -> 200 내 차 목록 (커서 페이지)
  * GET /api/v1/me/worlds/{worldId}/active-vehicle      -> 200 지금 타는 차 (없으면 필드가 null)
  * PUT /api/v1/me/worlds/{worldId}/active-vehicle      -> 200 활성 차량 지정
  * </pre>
@@ -58,29 +52,27 @@ public class MyAssetController {
     private final ObjectStorage storage;
     private final StorageProperties storageProperties;
     private final WorldRepository worlds;
-    private final GamePlayerRepository players;
     private final PlayerVehicleSelectionRepository selections;
 
     public MyAssetController(SaveService save, ObjectStorage storage, StorageProperties storageProperties,
-            WorldRepository worlds, GamePlayerRepository players,
-            PlayerVehicleSelectionRepository selections) {
+            WorldRepository worlds, PlayerVehicleSelectionRepository selections) {
         this.save = save;
         this.storage = storage;
         this.storageProperties = storageProperties;
         this.worlds = worlds;
-        this.players = players;
         this.selections = selections;
     }
 
     @GetMapping("/assets")
     public ResponseEntity<AssetListResponse> assets(
             @CurrentPlayer PlayerPrincipal me,
-            @RequestParam(name = "type", defaultValue = "VEHICLE") AssetType type) {
-        List<AssetItem> items = save.listAssets(
-                me.playerId(), type, storage, storageProperties.previewUrlTtl());
-        // 한 사람이 가진 차는 많지 않다. 커서 페이지네이션은 목록이 커질 때 넣는다
-        // (docs/mvp.md:744 "작은 정적 목록은 일반 배열").
-        return ResponseEntity.ok(new AssetListResponse(items, null));
+            @RequestParam(name = "type", defaultValue = "VEHICLE") AssetType type,
+            @RequestParam(name = "cursor", required = false) String cursor,
+            @RequestParam(name = "size", defaultValue = "" + SaveService.ASSET_PAGE_DEFAULT) int size) {
+        // 차가 쌓이면 한 번에 다 주는 응답이 커지고 항목마다 signed URL 서명 비용이 든다.
+        // (created_at, id) 커서로 끊어 준다. size 는 1~50 으로 자른다.
+        return ResponseEntity.ok(save.listAssets(
+                me.playerId(), type, cursor, size, storage, storageProperties.previewUrlTtl()));
     }
 
     /**
@@ -110,7 +102,7 @@ public class MyAssetController {
      * 월드별 활성 차량 지정.
      *
      * <p>월드마다 한 대만 둔다. 같은 월드에 다시 지정하면 바꿔 끼운다
-     * (`uq_player_vehicle_selection`).
+     * (`uq_player_vehicle_selection`, ON CONFLICT upsert).
      */
     @PutMapping("/worlds/{worldId}/active-vehicle")
     @Transactional
@@ -118,16 +110,12 @@ public class MyAssetController {
             @CurrentPlayer PlayerPrincipal me,
             @PathVariable UUID worldId,
             @Valid @RequestBody ActiveVehicleRequest request) {
-        World world = worlds.findById(worldId).orElseThrow(ApiV1Exception::notFound);
+        worlds.findById(worldId).orElseThrow(ApiV1Exception::notFound);
         OwnedAsset vehicle = save.requireUsableVehicle(me.playerId(), request.vehicleAssetId());
-        GamePlayer player = players.findById(me.playerId()).orElseThrow(ApiV1Exception::notFound);
 
         Instant now = Instant.now();
-        PlayerVehicleSelection selection = selections
-                .findByPlayerIdAndWorldId(me.playerId(), worldId)
-                .orElseGet(() -> new PlayerVehicleSelection(player, world, vehicle));
-        selection.changeVehicle(vehicle, now);
-        selections.save(selection);
+        // 동시에 두 번 골라도(더블 클릭·창 두 개) 한 줄만 남고 500 이 나지 않게 upsert 한다.
+        selections.upsert(me.playerId(), worldId, vehicle.getId(), now);
 
         return ResponseEntity.ok(new ActiveVehicleResponse(worldId, vehicle.getId(), now));
     }

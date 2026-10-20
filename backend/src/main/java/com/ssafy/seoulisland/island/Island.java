@@ -194,10 +194,19 @@ public class Island {
         log.info("섬에 들어옴: {} ({}명)", r.name, joinedCount());
     }
 
-    /** 위치: { t:move, x, y, z, yaw, a, pl, car? } — car 는 내 차 자리 {x, z, h, d(타는 중)} 또는 null(차 없음) */
+    /**
+     * 위치: { t:move, x, y, z, yaw, a, pl, car? } — car 는 내 차 자리 {x, z, h, d(타는 중)} 또는 null(차 없음)
+     *
+     * <p>다른 사람에게 보이는 값({@link Resident#state()})이 실제로 바뀐 경우에만 다음 틱에 보낸다.
+     * 브라우저는 서 있어도 2초마다 같은 위치를 보내는데(연결 유지용), 이것까지 모두에게 다시 뿌리면
+     * 가만히 있는 사람 수만큼 전송량이 는다. 연결 유지는 {@code lastSeen} 갱신으로 이미 됐다.
+     */
     private void move(Resident r, JsonNode m) {
+        Map<String, Object> before = r.state();
         readPose(r, m);
-        r.dirty = true;
+        if (!before.equals(r.state())) {
+            r.dirty = true;
+        }
     }
 
     private void readPose(Resident r, JsonNode m) {
@@ -353,18 +362,37 @@ public class Island {
 
     // ---------- 틱 ----------
 
-    /** 0.1초마다: 움직인 주민 위치만 모아서 모두에게 */
+    /**
+     * 0.1초마다: 움직인 주민 위치만 모아서 보낸다.
+     *
+     * <p>자기 위치는 자기에게 보내지 않는다(브라우저는 자기 id 를 버린다). 주민 하나의 위치 JSON 은
+     * 한 번만 만들고, 받는 사람마다 자기 것만 빼고 이어 붙인다. 자기만 움직였으면 아무것도 안 보낸다.
+     */
     @Scheduled(fixedRate = 100)
     public synchronized void tick() {
-        List<Map<String, Object>> moved = new ArrayList<>();
+        Map<Resident, String> moved = new LinkedHashMap<>();
         for (Resident r : residents.values()) {
             if (r.joined && r.dirty) {
                 r.dirty = false;
-                moved.add(r.state());
+                moved.put(r, mapper.writeValueAsString(r.state()));
             }
         }
-        if (!moved.isEmpty()) {
-            broadcast(Map.of("t", "state", "ps", moved), null);
+        if (moved.isEmpty()) {
+            return;
+        }
+        for (Resident to : List.copyOf(residents.values())) {
+            if (!to.joined) {
+                continue;
+            }
+            StringBuilder ps = new StringBuilder();
+            for (Map.Entry<Resident, String> e : moved.entrySet()) {
+                if (e.getKey() != to) {
+                    ps.append(ps.isEmpty() ? "" : ",").append(e.getValue());
+                }
+            }
+            if (!ps.isEmpty()) {
+                send(to, new TextMessage("{\"t\":\"state\",\"ps\":[" + ps + "]}"));
+            }
         }
     }
 

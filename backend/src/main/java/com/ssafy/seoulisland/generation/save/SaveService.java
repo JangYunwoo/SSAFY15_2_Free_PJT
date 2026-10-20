@@ -44,6 +44,7 @@ import com.ssafy.seoulisland.generation.ValidationStatus;
 import com.ssafy.seoulisland.generation.VehicleTemplate;
 import com.ssafy.seoulisland.generation.save.SaveDtos.ActiveVehicleDetail;
 import com.ssafy.seoulisland.generation.save.SaveDtos.AssetItem;
+import com.ssafy.seoulisland.generation.save.SaveDtos.AssetListResponse;
 import com.ssafy.seoulisland.generation.save.SaveDtos.SaveResponse;
 import com.ssafy.seoulisland.generation.save.SaveDtos.VehicleTemplateDetail;
 import com.ssafy.seoulisland.generation.save.SaveDtos.VehicleTemplateRef;
@@ -80,6 +81,10 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Service
 public class SaveService {
+
+    /** 내 자산 목록 한 페이지 기본·최대 크기 (docs/api/mvp4-marketplace-api.md §1.4 와 같은 규칙). */
+    public static final int ASSET_PAGE_DEFAULT = 20;
+    public static final int ASSET_PAGE_MAX = 50;
 
     static final String OPERATION_TYPE = "VEHICLE_SAVE";
 
@@ -290,29 +295,72 @@ public class SaveService {
      * <p>signed URL 발급도 여기서 한다. 저장 키는 바깥으로 나가지 않는다.
      */
     @Transactional(readOnly = true)
-    public List<AssetItem> listAssets(UUID playerId, AssetType type,
+    public AssetListResponse listAssets(UUID playerId, AssetType type, String cursor, int size,
             ObjectStorage storage, Duration previewTtl) {
-        return ownedAssets.findByOwnerPlayerIdAndAssetTypeOrderByCreatedAtDescIdDesc(playerId, type).stream()
-                .map(asset -> toItem(asset, storage, previewTtl))
-                .toList();
+        int pageSize = Math.max(1, Math.min(ASSET_PAGE_MAX, size));
+        List<OwnedAsset> rows;
+        if (cursor == null || cursor.isBlank()) {
+            rows = ownedAssets.findPage(playerId, type.name(), pageSize + 1);
+        } else {
+            AssetCursor after = AssetCursor.decode(cursor);
+            rows = ownedAssets.findPageAfter(playerId, type.name(), after.createdAt(), after.id(), pageSize + 1);
+        }
+        boolean more = rows.size() > pageSize;
+        List<OwnedAsset> page = more ? rows.subList(0, pageSize) : rows;
+
+        // 자산마다 파일·템플릿을 따로 묻지 않고 페이지 단위로 두 번에 읽는다 (예전: 자산 1개당 쿼리 4~5개).
+        List<UUID> ids = page.stream().map(OwnedAsset::getId).toList();
+        Map<UUID, Map<AssetFileRole, AssetFile>> filesByAsset = new java.util.HashMap<>();
+        Map<UUID, VehicleTemplateRef> templateByAsset = new java.util.HashMap<>();
+        if (!ids.isEmpty()) {
+            for (AssetFile file : assetFiles.findWithFilesByAssetIds(ids)) {
+                filesByAsset.computeIfAbsent(file.getAsset().getId(), id -> new java.util.EnumMap<>(AssetFileRole.class))
+                        .putIfAbsent(file.getFileRole(), file);
+            }
+            for (VehicleInstance instance : vehicleInstances.findWithTemplateByAssetIds(ids)) {
+                templateByAsset.put(instance.getOwnedAssetId(), new VehicleTemplateRef(
+                        instance.getVehicleTemplate().getCode(), instance.getVehicleTemplate().getVersion()));
+            }
+        }
+        List<AssetItem> items = page.stream().map(asset -> {
+            Map<AssetFileRole, AssetFile> files = filesByAsset.getOrDefault(asset.getId(), Map.of());
+            return new AssetItem(
+                    asset.getId(),
+                    asset.getAssetType().name(),
+                    asset.getLifecycleStatus(),
+                    templateByAsset.get(asset.getId()),
+                    signed(files.get(AssetFileRole.GLB), storage, previewTtl),
+                    signed(files.get(AssetFileRole.THUMBNAIL), storage, previewTtl),
+                    asset.getCreatedAt());
+        }).toList();
+
+        OwnedAsset last = page.isEmpty() ? null : page.get(page.size() - 1);
+        String nextCursor = more ? new AssetCursor(last.getCreatedAt(), last.getId()).encode() : null;
+        return new AssetListResponse(items, nextCursor);
     }
 
-    private AssetItem toItem(OwnedAsset asset, ObjectStorage storage, Duration previewTtl) {
-        Map<AssetFileRole, AssetFile> files = assetFiles.findByAssetId(asset.getId()).stream()
-                .collect(java.util.stream.Collectors.toMap(AssetFile::getFileRole, file -> file, (a, b) -> a));
-        VehicleTemplateRef template = vehicleInstances.findByOwnedAssetId(asset.getId())
-                .map(instance -> new VehicleTemplateRef(
-                        instance.getVehicleTemplate().getCode(),
-                        instance.getVehicleTemplate().getVersion()))
-                .orElse(null);
-        return new AssetItem(
-                asset.getId(),
-                asset.getAssetType().name(),
-                asset.getLifecycleStatus(),
-                template,
-                signed(files.get(AssetFileRole.GLB), storage, previewTtl),
-                signed(files.get(AssetFileRole.THUMBNAIL), storage, previewTtl),
-                asset.getCreatedAt());
+    /**
+     * 목록 커서. 클라이언트에게는 뜻 없는 문자열이다 (docs/api/mvp4-marketplace-api.md §1.4).
+     * 안에는 마지막 항목의 (created_at, id) 가 들어 있어 다음 페이지를 인덱스에서 바로 이어 읽는다.
+     */
+    record AssetCursor(Instant createdAt, UUID id) {
+
+        String encode() {
+            String raw = createdAt.toString() + "|" + id;
+            return java.util.Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+
+        static AssetCursor decode(String cursor) {
+            try {
+                String raw = new String(java.util.Base64.getUrlDecoder().decode(cursor),
+                        java.nio.charset.StandardCharsets.UTF_8);
+                int bar = raw.indexOf('|');
+                return new AssetCursor(Instant.parse(raw.substring(0, bar)), UUID.fromString(raw.substring(bar + 1)));
+            } catch (RuntimeException e) {
+                throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "목록 커서가 올바르지 않습니다.", "cursor", cursor);
+            }
+        }
     }
 
     /**
@@ -329,9 +377,11 @@ public class SaveService {
     public ActiveVehicleDetail describeActiveVehicle(PlayerVehicleSelection selection,
             ObjectStorage storage, Duration previewTtl) {
         OwnedAsset asset = selection.getVehicleAsset();
-        Map<AssetFileRole, AssetFile> files = assetFiles.findByAssetId(asset.getId()).stream()
+        // 월드 입장마다 부르는 경로라 파일·템플릿을 fetch join 으로 한 번씩만 읽는다.
+        Map<AssetFileRole, AssetFile> files = assetFiles.findWithFilesByAssetIds(List.of(asset.getId())).stream()
                 .collect(java.util.stream.Collectors.toMap(AssetFile::getFileRole, file -> file, (a, b) -> a));
-        VehicleTemplateDetail template = vehicleInstances.findByOwnedAssetId(asset.getId())
+        VehicleTemplateDetail template = vehicleInstances.findWithTemplateByAssetIds(List.of(asset.getId()))
+                .stream().findFirst()
                 .map(instance -> {
                     VehicleTemplate tpl = instance.getVehicleTemplate();
                     return new VehicleTemplateDetail(tpl.getCode(), tpl.getVersion(),

@@ -24,6 +24,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
+import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.player.PlayerService;
 
 import tools.jackson.databind.JsonNode;
@@ -187,5 +188,69 @@ class IslandSocketTest {
         second.await("welcome");
         JsonNode bye = first.await("bye");
         assertThat(bye.path("reason").stringValue()).isEqualTo("duplicate");
+    }
+
+    @Autowired
+    Island island;
+
+    @Test
+    void 여럿이_한꺼번에_들어왔다_나가도_남은_주민에게_나감이_가고_인원이_맞는다() throws Exception {
+        int before = island.joinedCount();
+        Client watcher = guest("지기");
+        watcher.await("welcome");
+        List<Client> crowd = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            Client c = guest("손님" + i);
+            ids.add(c.await("welcome").path("you").stringValue());
+            crowd.add(c);
+        }
+        assertThat(island.joinedCount()).isEqualTo(before + 21);
+
+        // 모두 한 번씩 움직이고 한꺼번에 나간다
+        for (Client c : crowd) {
+            c.send(Map.of("t", "move", "x", 3.0, "y", 0, "z", 4.0, "yaw", 0.5, "a", "walk", "pl", "world"));
+        }
+        for (Client c : crowd) {
+            c.session.close();
+        }
+
+        java.util.Set<String> left = new java.util.HashSet<>();
+        while (left.size() < ids.size()) {
+            left.add(watcher.await("leave").path("id").stringValue());
+        }
+        assertThat(left).containsExactlyInAnyOrderElementsOf(ids);
+        long until = System.currentTimeMillis() + 5_000;
+        while (island.joinedCount() != before + 1 && System.currentTimeMillis() < until) {
+            Thread.sleep(50);
+        }
+        assertThat(island.joinedCount()).as("끊긴 접속이 섬에 남지 않는다").isEqualTo(before + 1);
+    }
+
+    @Test
+    void 서_있는_주민의_연결_유지_메시지는_다시_뿌리지_않고_내_위치는_나에게_오지_않는다() throws Exception {
+        Client a = guest("차카");
+        a.await("welcome");
+        Client b = guest("타파");
+        String bid = b.await("welcome").path("you").stringValue();
+        a.await("join");
+
+        Map<String, Object> pose = Map.of("t", "move", "x", 7.0, "y", 0, "z", 8.0, "yaw", 0.0, "a", "idle", "pl", "world");
+        b.send(pose);
+        JsonNode first = a.await("state");
+        assertThat(first.path("ps").get(0).path("id").stringValue()).isEqualTo(bid);
+
+        // 같은 위치를 2초마다 보내는 연결 유지 메시지: 다른 사람에게 다시 갈 이유가 없다
+        a.inbox.clear();
+        b.inbox.clear();
+        for (int i = 0; i < 3; i++) {
+            b.send(pose);
+            Thread.sleep(150);
+        }
+        Thread.sleep(300);
+        assertThat(a.inbox).as("바뀐 것이 없으면 state 를 보내지 않는다")
+                .noneMatch(m -> "state".equals(m.path("t").stringValue()));
+        assertThat(b.inbox).as("자기 위치를 자기에게 되돌려 보내지 않는다")
+                .noneMatch(m -> "state".equals(m.path("t").stringValue()));
     }
 }

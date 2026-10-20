@@ -19,6 +19,7 @@ app:
   # 테스트는 한 IP 에서 수백 번 호출한다. 빈도 제한은 전용 테스트에서만 낮춰 확인한다.
   rate-limit:
     max-requests: 100000
+    max-read-requests: 100000
   generation:
     # 정리 스케줄러가 테스트 중에 끼어들지 않게 아주 길게 둔다 (테스트는 직접 호출한다)
     cleanup-interval-ms: 3600000
