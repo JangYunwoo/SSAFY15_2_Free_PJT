@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import DrawCanvas from './DrawCanvas.jsx';
+import { SMALL_TEXT } from './drawGuide.js';
 import VehiclePreview from './VehiclePreview.jsx';
 import { createJob, saveJob, uploadImage, watchJob } from '../api/generationApi.js';
 import { chooseVehicle, myVehicles } from '../api/vehicleApi.js';
@@ -31,6 +32,7 @@ export default function GaragePanel({ engine }) {
   const [phase, setPhase] = useState('idle');     // idle | uploading | working | ready | saved | error
   const [note, setNote] = useState('');
   const [job, setJob] = useState(null);
+  const [small, setSmall] = useState(false);   // 그림이 권장 크기보다 작다는 경고 (막지는 않음)
   const [mine, setMine] = useState(null);
   const watcher = useRef(null);
 
@@ -56,8 +58,13 @@ export default function GaragePanel({ engine }) {
     setPhase('idle'); setNote(''); setJob(null);
   };
 
-  async function make() {
+  // 판에 획이 바뀌면 새 board 가 오므로 이전 크기 경고는 거둔다
+  useEffect(() => { setSmall(false); }, [board]);
+
+  async function make(anyway = false) {
     if (!board || board.isEmpty()) { setNote('먼저 자동차를 그려 주세요.'); return; }
+    if (!anyway && board.measure?.().tooSmall) { setSmall(true); setNote(''); return; }
+    setSmall(false);
     setPhase('uploading'); setNote(STEP_LABEL.presign); setJob(null);
     try {
       const file = await uploadImage(await board.toBlob(), (step) => setNote(STEP_LABEL[step] || ''));
@@ -120,6 +127,15 @@ export default function GaragePanel({ engine }) {
         {tab === 'draw' && (
           <div className="garage-body">
             {phase === 'idle' && <DrawCanvas onReady={setBoard} />}
+            {phase === 'idle' && small && (
+              <div className="draw-warn" role="alert">
+                <p>{SMALL_TEXT}</p>
+                <div>
+                  <button type="button" className="btn" onClick={() => setSmall(false)}>다시 그리기</button>
+                  <button type="button" className="btn green" onClick={() => make(true)}>그대로 생성</button>
+                </div>
+              </div>
+            )}
 
             {(phase === 'uploading' || phase === 'working') && (
               <div className="garage-wait">
@@ -142,7 +158,7 @@ export default function GaragePanel({ engine }) {
             {phase === 'error' && <div className="garage-fail"><b>{note}</b><small>그림을 조금 더 또렷하게 그리면 잘 만들어져요.</small></div>}
 
             <div className="garage-actions">
-              {phase === 'idle' && <button type="button" className="btn green big" onClick={make}>이 그림으로 만들기</button>}
+              {phase === 'idle' && <button type="button" className="btn green big" onClick={() => make()}>이 그림으로 만들기</button>}
               {busy && <button type="button" className="btn" onClick={reset}>그만두기</button>}
               {phase === 'ready' && <>
                 <button type="button" className="btn" onClick={reset}>다시 그리기</button>
