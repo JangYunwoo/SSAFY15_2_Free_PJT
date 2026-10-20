@@ -24,6 +24,7 @@ import jakarta.validation.Valid;
  *
  * <pre>
  * POST /api/v1/generation-jobs             -> 202 접수
+ * GET  /api/v1/generation-jobs/recoverable -> 200 복구할 작업 | 204 없음
  * GET  /api/v1/generation-jobs/{jobId}     -> 200 상태
  * POST /api/v1/generation-jobs/{jobId}/retry  -> 202 재접수
  * POST /api/v1/generation-jobs/{jobId}/cancel -> 204 취소
@@ -47,6 +48,19 @@ public class GenerationJobController {
             @CurrentPlayer PlayerPrincipal me,
             @Valid @RequestBody CreateJobRequest request) {
         return ResponseEntity.accepted().body(jobs.create(me.playerId(), request));
+    }
+
+    /**
+     * 차고를 다시 열었을 때 이어서 보여 줄 내 작업.
+     *
+     * <p>새로고침·재로그인 뒤에도 jobId 를 브라우저에 들고 있지 않아도 되도록 서버 DB 가 정본이다.
+     * 보여 줄 작업이 없으면 오류가 아니라 {@code 204 No Content} 다.
+     */
+    @GetMapping("/recoverable")
+    public ResponseEntity<JobDetailResponse> recoverable(@CurrentPlayer PlayerPrincipal me) {
+        return jobs.recoverable(me.playerId())
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @GetMapping("/{jobId}")

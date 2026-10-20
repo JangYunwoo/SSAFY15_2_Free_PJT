@@ -6,6 +6,7 @@
 - **frontend/** — React 19 + Vite, three.js 게임 엔진 (JavaScript)
 - **backend/** — Spring Boot 4 (Java 21) REST API: 주민 저장 · 미니게임 최고 기록 · 랭킹 + WebSocket(`/ws/island`) 멀티플레이
 - **docs/mvp.md** — MVP 1~8 로드맵 · 전체 논리 ERD · API·보안·동시성 설계
+- **docs/MVP_STATUS.md** — 현재 MVP·알파·베타 완료율 · 검증 증거 · 남은 작업 1~12
 - **docs/mvp설계방법.md** — 새 컨텍스트에서도 이전 결정을 확인하고 같은 8단계로 MVP를 설계하는 인계 가이드
 
 ## 실행 (로컬)

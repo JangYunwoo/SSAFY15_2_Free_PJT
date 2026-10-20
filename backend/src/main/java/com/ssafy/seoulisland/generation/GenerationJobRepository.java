@@ -30,6 +30,18 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, UU
     /** 동시 실행 제한 확인 (docs/mvp.md:454) */
     long countByRequesterPlayerIdAndStatusIn(UUID requesterPlayerId, Collection<JobStatus> statuses);
 
+    /** 진행 중 작업 복구용. 진행 중 작업은 1인 1건이지만(uq_generation_job_active_requester) 최신 1건만 본다. */
+    Optional<GenerationJob> findFirstByRequesterPlayerIdAndStatusInOrderByCreatedAtDesc(
+            UUID requesterPlayerId, Collection<JobStatus> statuses);
+
+    /**
+     * 가장 최근에 끝난 작업 1건 (복구용).
+     *
+     * <p>사용자 재시도는 같은 행을 다시 돌리므로 created_at 이 아니라 finished_at 순으로 본다.
+     */
+    Optional<GenerationJob> findFirstByRequesterPlayerIdAndFinishedAtIsNotNullOrderByFinishedAtDescIdDesc(
+            UUID requesterPlayerId);
+
     /** 하루 생성 요청 상한 확인 */
     long countByRequesterPlayerIdAndCreatedAtAfter(UUID requesterPlayerId, Instant since);
 
