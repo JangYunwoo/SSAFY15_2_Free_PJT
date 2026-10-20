@@ -28,9 +28,10 @@ public class MarketController {
     }
     @PostMapping(value="/designs/{id}/versions",consumes="multipart/form-data")
     ResponseEntity<?> upload(Authentication auth,@PathVariable UUID id,@RequestParam String templateId,
-            @RequestPart MultipartFile file,@RequestHeader("Idempotency-Key") String key) throws IOException {
+            @RequestPart MultipartFile file,@RequestPart(required=false) MultipartFile preview,
+            @RequestHeader("Idempotency-Key") String key) throws IOException {
         if(!templateId.matches("[a-zA-Z0-9_-]{1,60}") || file.isEmpty()) throw new ApiProblem(400,"INVALID_REQUEST","템플릿과 GLB 파일을 확인해 주세요.");
-        return result(market.uploadVersion(account(auth),id,templateId,file.getBytes(),key));
+        return result(market.uploadVersion(account(auth),id,templateId,file.getBytes(),preview==null||preview.isEmpty()?null:preview.getBytes(),key));
     }
     @GetMapping("/me/designs") Object designs(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
         return market.designs(account(auth),cursor,size);
@@ -48,6 +49,12 @@ public class MarketController {
         return ResponseEntity.ok().header("Content-Type","model/gltf-binary").header("X-Content-Type-Options","nosniff")
             .header("Cache-Control","private, no-store").header("Content-Disposition","attachment; filename=\""+id+".glb\"")
             .body(market.artifact(account(auth),id));
+    }
+    // 상점 목록에 보여 줄 원본 그림 (판매 중이면 누구나, 아니면 제작자·관리자·사용권 보유자)
+    @GetMapping("/design-versions/{id}/preview")
+    ResponseEntity<byte[]> preview(Authentication auth,@PathVariable UUID id) {
+        return ResponseEntity.ok().header("Content-Type","image/png").header("X-Content-Type-Options","nosniff")
+            .header("Cache-Control","private, max-age=3600").body(market.preview(account(auth),id));
     }
     @GetMapping("/market/listings")
     Object listings(@RequestParam(required=false) String q,@RequestParam(required=false) Category category,

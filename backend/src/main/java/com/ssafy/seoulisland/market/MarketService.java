@@ -31,7 +31,8 @@ public class MarketService {
     private static final String LISTING_SELECT="""
         SELECT l.id,l.design_version_id,l.seller_player_id,l.price,l.listing_version,l.status,l.created_at,
                d.title,d.description,p.nickname AS creator_nickname,t.category,t.id AS template_id,t.slot,
-               v.checksum,v.moderation_status
+               v.checksum,v.moderation_status,
+               (SELECT count(*) FROM market_trades m WHERE m.listing_id=l.id) AS sold_count
         FROM market_listings l JOIN design_versions v ON v.id=l.design_version_id
         JOIN designs d ON d.id=v.design_id JOIN design_templates t ON t.id=v.template_id
         JOIN players p ON p.id=l.seller_player_id
@@ -128,9 +129,11 @@ public class MarketService {
     }
 
     @Transactional
-    public Result uploadVersion(UUID account,UUID design,String templateId,byte[] artifact,String key) {
+    public Result uploadVersion(UUID account,UUID design,String templateId,byte[] artifact,byte[] preview,String key) {
         // 검사 실패는 DB에 저장하지 않는다. 사용자 제출 파일은 승인 전에는 제작자/관리자만 볼 수 있다.
         String checksum=files.validate(artifact);
+        if(preview!=null && (preview.length<8 || preview.length>524288 || !png(preview)))
+            throw new ApiProblem(422,"INVALID_PREVIEW","미리보기는 512KB 이하의 PNG만 등록할 수 있습니다.");
         UUID actor=player(account,true);
         return operations.execute(actor,"MARKET_VERSION_UPLOAD",key,design+":"+templateId+":"+checksum,201,op->{
             row("SELECT id FROM designs WHERE id=? AND creator_player_id=? FOR UPDATE",design,actor);
@@ -140,8 +143,8 @@ public class MarketService {
             files.compatible(artifact,json.readTree(template.get("rules").toString()));
             int number=db.sql("SELECT COALESCE(MAX(version_no),0)+1 FROM design_versions WHERE design_id=?").param(design).query(Integer.class).single();
             UUID id=UUID.randomUUID();
-            update("INSERT INTO design_versions(id,design_id,version_no,template_id,artifact,checksum,scan_status) VALUES(?,?,?,?,?,?,'PASSED')",
-                id,design,number,templateId,artifact,checksum);
+            update("INSERT INTO design_versions(id,design_id,version_no,template_id,artifact,checksum,scan_status,preview) VALUES(?,?,?,?,?,?,'PASSED',?)",
+                id,design,number,templateId,artifact,checksum,preview);
             return view(version(id,false));
         });
     }
@@ -274,8 +277,9 @@ public class MarketService {
         String filter=cursor(after,"m",args,size); args.add(size+1);
         return page(rows("""
             SELECT m.id,m.listing_id,m.design_version_id,m.buyer_player_id,m.seller_player_id,m.price,m.creator_earnings,
-                   m.platform_fee,m.fee_bps,m.created_at,d.title FROM market_trades m
-            JOIN design_versions v ON v.id=m.design_version_id JOIN designs d ON d.id=v.design_id WHERE
+                   m.platform_fee,m.fee_bps,m.created_at,d.title,v.template_id,bp.nickname AS buyer_nickname FROM market_trades m
+            JOIN design_versions v ON v.id=m.design_version_id JOIN designs d ON d.id=v.design_id
+            JOIN players bp ON bp.id=m.buyer_player_id WHERE
             """+(sales?" m.seller_player_id=?":" m.buyer_player_id=?")+filter+" ORDER BY m.created_at DESC,m.id DESC LIMIT ?",args.toArray()),size);
     }
     public Object earnings(UUID account) {
@@ -291,6 +295,25 @@ public class MarketService {
             FROM asset_licenses a JOIN design_versions v ON v.id=a.design_version_id
             JOIN designs d ON d.id=v.design_id JOIN design_templates t ON t.id=v.template_id WHERE a.player_id=?
             """+filter+" ORDER BY a.created_at DESC,a.id DESC LIMIT ?",args.toArray()),size);
+    }
+
+    private static boolean png(byte[] b) {
+        byte[] magic={(byte)0x89,'P','N','G',0x0D,0x0A,0x1A,0x0A};
+        for(int i=0;i<magic.length;i++) if(b[i]!=magic[i]) return false;
+        return true;
+    }
+    // 판매 중인 승인 버전의 그림은 로그인한 누구나 본다. 그 밖에는 GLB 와 같은 권한을 따른다.
+    public byte[] preview(UUID account,UUID versionId) {
+        UUID actor=player(account,false); var v=version(versionId,false);
+        boolean listed="APPROVED".equals(v.get("moderation_status"))
+            && exists("SELECT EXISTS(SELECT 1 FROM market_listings WHERE design_version_id=? AND status='ACTIVE')",versionId);
+        boolean isAdmin=exists("SELECT EXISTS(SELECT 1 FROM accounts WHERE id=? AND role='ADMIN' AND status='ACTIVE')",account);
+        if(!listed && !actor.equals(v.get("creator_player_id")) && !isAdmin
+                && !exists("SELECT EXISTS(SELECT 1 FROM asset_licenses WHERE player_id=? AND design_version_id=?)",actor,versionId))
+            throw new ApiProblem(404,"NOT_FOUND","미리보기를 찾을 수 없습니다.");
+        var image=db.sql("SELECT preview FROM design_versions WHERE id=?").param(versionId).query(byte[].class).list();
+        if(image.isEmpty() || image.getFirst()==null) throw new ApiProblem(404,"NOT_FOUND","미리보기가 없는 버전입니다.");
+        return image.getFirst();
     }
 
     public byte[] artifact(UUID account,UUID versionId) {

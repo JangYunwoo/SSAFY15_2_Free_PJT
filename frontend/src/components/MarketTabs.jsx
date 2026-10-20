@@ -49,7 +49,7 @@ export function MarketBuy({ engine, player, kind }) {
         {list.length ? list.map((x) => (
           <WorkCard key={x.id} l={x} sel={sel === x.id} onClick={() => setSel(x.id)} sub={`by ${x.creatorName}`}
             badge={x.creatorKey === me.key ? '내 작품' : market.owns(me, x.id) ? '샀어요' : null} />
-        )) : <p className="shop-empty">아직 올라온 작품이 없어요. '내 작품'에서 첫 작품을 올려 보세요!</p>}
+        )) : <p className="shop-empty">{market.online() ? "아직 올라온 작품이 없어요. '내 작품'에서 첫 작품을 올려 보세요!" : '로그인하면 다른 주민이 올린 작품을 보고 살 수 있어요'}</p>}
       </div>
       {l && (
         <div className="work-detail">
@@ -125,7 +125,7 @@ export function Earnings({ engine }) {
         <div><small>상점 수수료</small><b>−{e.commission.toLocaleString()}</b></div>
         <div className="mine"><small>내 몫</small><b><i className="coin" />{e.net.toLocaleString()}</b></div>
       </div>
-      <p className="shop-desc">내 몫은 지금 '정산 예정'으로만 쌓여요 (서버 정산이 붙으면 벨로 들어와요)</p>
+      <p className="shop-desc">내 몫은 팔릴 때마다 바로 벨로 들어와요</p>
       <ul className="earn-list">
         {e.sales.length ? e.sales.map((s) => (
           <li key={s.id}>

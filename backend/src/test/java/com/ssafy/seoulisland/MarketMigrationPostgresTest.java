@@ -33,7 +33,7 @@ class MarketMigrationPostgresTest {
             }
             var tables=List.of("accounts","players","business_operations","coin_transactions","quest_definitions","collectible_spawns");
             Map<String,List<String>> before=new HashMap<>(); for(String t:tables) before.put(t,rows(c,"SELECT to_jsonb(x)::text FROM "+t+" x ORDER BY 1"));
-            assertThat(Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).load().migrate().migrationsExecuted).isEqualTo(1);
+            assertThat(Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).target("10").load().migrate().migrationsExecuted).isEqualTo(1);
             for(String t:tables) assertThat(rows(c,"SELECT to_jsonb(x)::text FROM "+t+" x ORDER BY 1")).isEqualTo(before.get(t));
             assertThat(rows(c,"SELECT count(*)::text FROM design_templates")).containsExactly("5");
             assertThat(rows(c,"SELECT count(*)::text FROM design_templates WHERE category NOT IN ('VEHICLE','FURNITURE','ACCESSORY')")).containsExactly("0");
