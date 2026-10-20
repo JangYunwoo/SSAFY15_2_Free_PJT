@@ -33,6 +33,7 @@ const initial = {
   residents: [],            // 같은 섬 주민 목록 [{ id, name, where, me }]
   chat: [],                 // 채팅 [{ key, id, name, text, mine, old }]
   chatOpen: false,          // 채팅 입력 중
+  lottoDrawn: null,         // 마지막으로 알림 받은 로또 추첨 회차 (은행 창 새로 불러오기)
 };
 
 let state = initial;

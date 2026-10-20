@@ -6,8 +6,28 @@
 import * as THREE from 'three';
 import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { toonify } from './myVehicle.js';
 
 const W = 4.4, D = 3.4;
+
+// 서울섬 은행 모델: seoul-building-kit-v1 의 한국은행 구 본관 (Blender 제작 · 1m 단위 · 정면 +z · 바닥 y=0)
+//  원본은 폭 30.8m 라 섬 크기로 줄임. 부지·나무·가로등(GEO-SITE*)과 실제 은행 이름 글자(GEO-BRANDING)는 빼고
+//  건물(GEO-BUILDING*)만 씀 — 바닥 광장과 간판은 게임이 그림
+const BANK_GLB = `${import.meta.env.BASE_URL}models/bank_of_korea.glb`;
+const BANK_SCALE = 0.21;
+let bankModel = null;
+function loadBankModel() {
+  return (bankModel ??= new GLTFLoader().loadAsync(BANK_GLB).then(({ scene }) => {
+    const drop = [];
+    scene.traverse((o) => { if (o.isMesh && !o.name.startsWith('GEO-BUILDING')) drop.push(o); });
+    for (const o of drop) o.removeFromParent();
+    toonify(scene);
+    scene.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
+    scene.scale.setScalar(BANK_SCALE);
+    return scene;
+  }));
+}
 
 function signboard(add, text, { w = 3.0, h = 0.6, bg = '#fff6dc', fg = '#6b4f2e', y = 2.7, z = D / 2 + 0.08 } = {}) {
   const tex = signTexture(text, { w: Math.round(w * 40), h: Math.round(h * 40), size: Math.round(h * 24), bg, fg });
@@ -155,5 +175,28 @@ export const SHOP_BUILDERS = {
     // 꽃밭
     for (let i = 0; i < 6; i++) M.sphere(0.13, ['#ff8fa3', '#ffd166', '#ffffff'][i % 3], -2.1 + i * 0.25 + (i > 2 ? 3.0 : 0), 0.3, D / 2 + 0.35);
     sign('내 집', '내 집 (종로구)', ['흥인지문 옆, 서울섬에서 내 집이에요.\n가구점에서 산 가구를 놓고 옷장에서 옷을 갈아입을 수 있어요.'], 2.9, D / 2 + 0.9);
+  },
+  // ── 중구: 서울섬 은행 (한국은행 구 본관 모델 · 네 모서리 돔 · 가운데 현관) ──
+  bank(ctx) {
+    const { add, sign, col, world, l } = ctx;
+    const k = BANK_SCALE, hw = 15.4 * k, back = 8.9 * k, face = 8.6 * k, porch = 11 * k;
+    col(-hw, hw, -back, face);
+    // 문 앞에서 E → 은행 안 (모델에 문 동작은 없어서 현관 앞 자리로 둠)
+    const it = { x: l.x, z: l.z + porch + 0.7, r: 1.5, label: '서울섬 은행 들어가기', kind: 'shop', shop: 'bank', ret: [l.x, l.z + porch + 1.5] };
+    world.interactables.push(it);
+    world.shopDoors = world.shopDoors || {};
+    world.shopDoors.bank = it;
+    // 모델을 받기 전(또는 못 받았을 때) 보이는 자리 건물: 같은 크기의 돌 상자 + 지붕
+    const stand = new THREE.Group();
+    const body = new THREE.Mesh(rbox(hw * 2, 10.2 * k, back + face), toonMat('#efe6d2'));
+    body.position.set(0, 5.1 * k, (face - back) / 2);
+    const roof = new THREE.Mesh(rbox(hw * 2 + 0.1, 0.3, back + face + 0.1), toonMat('#5f8f8f'));
+    roof.position.set(0, 10.2 * k + 0.15, (face - back) / 2);
+    stand.add(body, roof); add(stand);
+    loadBankModel().then((model) => { stand.removeFromParent(); add(model.clone()); })
+      .catch((e) => console.warn('은행 모델을 불러오지 못해 자리 건물로 둡니다', e));
+    // 현관 위 간판 (모델의 실제 은행 이름 글자는 빼고 섬 이름으로)
+    signboard(add, '서울섬 은행', { w: 1.5, h: 0.34, bg: '#3b4a6b', fg: '#ffe9a8', y: 4.4 * k, z: porch + 0.04 });
+    sign('서울섬 은행', '서울섬 은행 (중구)', ['한국은행 구 본관을 닮은 서울섬 은행이에요.\n매일 밤 9시에 모두 같이 로또를 추첨해요. 대출 창구도 곧 열려요.'], -1.7, porch + 0.9);
   },
 };

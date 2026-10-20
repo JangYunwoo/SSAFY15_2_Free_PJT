@@ -70,6 +70,7 @@ export const LANDMARKS = [
   { id: 'salon', gu: '마포구', x: -31.8, z: 2.2, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 홍대 미용실
   { id: 'cardealer', gu: '노원구', x: 60, z: -65, hw: 4.8, hd: 2.4, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 자동차 매장 (도봉운전면허시험장 옆 · 주민 자동차 디자인 사고팔기)
   { id: 'myhome', gu: '종로구', x: 26.0, z: -10.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 내 집 (흥인지문 북쪽 · 팔각정에 자리를 내줌)
+  { id: 'bank', gu: '중구', x: 2.1, z: 1.6, hw: 3.4, hd: 2.6, zone: 1, ground: 'plaza', door: [0, 3.2] },   // 서울섬 은행 (한국은행 구 본관 모델 · 숭례문과 명동 사이 · 로또 · 대출)
   // 강남
   { id: 'botanic', gu: '강서구', x: -84.7, z: -5.6, hw: 3, hd: 2.4, zone: 1, ground: 'plaza', door: [3.3, 0] },     // 마곡 서울식물원 (물 주기)
   { id: 'gimpo', gu: '강서구', x: -104, z: 4, hw: 7, hd: 3.5, zone: 1, ground: 'road', door: [7.5, 0] },

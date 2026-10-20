@@ -51,6 +51,12 @@ app:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   island:
     max-players: ${ISLAND_MAX_PLAYERS:50}
+  # 서울섬 은행 로또. 기본은 매일 21:00(서울) 추첨. 개발 중 빨리 보려면 LOTTERY_ROUND_MINUTES=5 처럼 줄인다
+  lottery:
+    draw-time: ${LOTTERY_DRAW_TIME:21:00}
+    zone: ${LOTTERY_ZONE:Asia/Seoul}
+    round-minutes: ${LOTTERY_ROUND_MINUTES:1440}
+    draw-check-ms: ${LOTTERY_DRAW_CHECK_MS:10000}
   # 멀티플레이 게임방 (벌레 잡기). 시간은 ms
   rooms:
     max-players: 4

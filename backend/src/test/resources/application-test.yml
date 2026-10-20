@@ -31,6 +31,9 @@ app:
     bucket: seoulisland-test
     access-key: test-access-key
     secret-key: test-secret-key
+  lottery:
+    # 추첨 스케줄러가 테스트 중에 끼어들지 않게 아주 길게 둔다 (테스트는 drawDue() 를 직접 부른다)
+    draw-check-ms: 3600000
   worker:
     credentials: "test-worker:test-worker-secret"
     # 테스트는 GPU Worker 를 띄우지 않는다. {"test","local"} 로 함께 켜도 프로필 파일이 이겨서 꺼진다.

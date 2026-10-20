@@ -57,6 +57,11 @@ export const SHOP_INFO = {
     keeper: { name: '복덕방 너구리', tag: '#5B8C6F', look: npcLook({ type: 'bear', fur: '#8a7a6a', shirt: '#8fc0a9', pants: '#4a5a6a', accent: '#3b3b44' }) },
     lines: ['어서 오세요, 서울섬 부동산이에요.\n종로 흥인지문 옆 호실을 분양하고 있어요.', '집을 사면 기본 가구가 함께 들어가요.\n산 집은 언제든 여기서 들어갈 수 있어요.'],
   },
+  bank: {
+    title: '서울섬 은행', floor: '#ece3d0', wall: '#fffaf0', accent: '#3b4a6b', panel: 'bank',
+    keeper: { name: '창구 직원 금비', tag: '#3B4A6B', look: npcLook({ shirt: '#3b4a6b', pants: '#3b3b44', hair: '#2b1d14', skin: '#ffdcbf', hairStyle: 'bob' }) },
+    lines: ['어서 오세요, 서울섬 은행이에요.\n오늘은 어떤 일로 오셨어요?', '로또는 1~20 중 번호 4개를 고르면 돼요. 한 장에 100벨이에요.\n매일 밤 9시에 섬 주민 모두 같이 추첨해요!'],
+  },
   home: { title: '내 집', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3', panel: null },
 };
 
@@ -191,6 +196,35 @@ export class Interior {
     tag.position.set(0, 1.45, 1.6); S.add(tag);
     this.rect(-0.3, 0.3, 1.3, 1.9);
   }
+  build_bank() {
+    const S = this.scene;
+    // 왼쪽: 로또 추첨기 (투명 공 안에 번호 공들이 빙글빙글)
+    box(1.1, 0.7, 1.1, '#3b4a6b', -3.2, 0.35, 0.2, S);
+    const drum = new THREE.Group(); drum.position.set(-3.2, 1.35, 0.2); S.add(drum);
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 16), new THREE.MeshBasicMaterial({ color: '#e6f6ff', transparent: true, opacity: 0.35, depthWrite: false }));
+    drum.add(glass);
+    const cols = ['#ff6b6b', '#ffd166', '#7fcb98', '#7bc8f6', '#c3a6ff', '#ff8fa3'];
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4, rr = 0.2 + (i % 3) * 0.12;
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), toonMat(cols[i % cols.length]));
+      ball.position.set(Math.cos(a) * rr, -0.3 + (i % 5) * 0.13, Math.sin(a) * rr); drum.add(ball);
+    }
+    this.drum = drum;
+    const tag = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.36, 0.06), toonMat({ map: signTexture('매일 밤 9시 추첨', { w: 96, h: 26, size: 11 }) }));
+    tag.position.set(-3.2, 0.5, 0.78); S.add(tag);
+    this.rect(-3.8, -2.6, -0.4, 0.8);
+    // 오른쪽 뒤: 둥근 금고 문
+    const vault = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.16, 32).rotateX(Math.PI / 2), toonMat('#c9ced6'));
+    vault.position.set(3.2, 1.3, -HALF_Z - 0.1); S.add(vault);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 8, 24), toonMat('#8a94a6'));
+    wheel.position.set(3.2, 1.3, -HALF_Z + 0.02); S.add(wheel);
+    for (let i = 0; i < 3; i++) { const sp = box(0.66, 0.05, 0.05, '#8a94a6', 3.2, 1.3, -HALF_Z + 0.03, S); sp.rotation.z = (i * Math.PI) / 3; }
+    // 대기 의자 + 번호표 기계
+    box(2.0, 0.45, 0.6, '#d9c7a3', 2.6, 0.3, 1.8, S); box(2.0, 0.5, 0.15, '#d9c7a3', 2.6, 0.6, 2.05, S);
+    this.rect(1.55, 3.65, 1.45, 2.2);
+    box(0.4, 1.1, 0.35, '#3b4a6b', 3.9, 0.55, -0.6, S); box(0.3, 0.12, 0.05, '#ffd166', 3.9, 0.9, -0.42, S);
+    this.rect(3.65, 4.15, -0.85, -0.35);
+  }
   build_furniture() {
     const S = this.scene, list = Object.values(ITEMS).filter((it) => it.kind === 'furniture' && !it.flat);
     // 진열: 양옆에 가구들
@@ -296,6 +330,7 @@ export class Interior {
   // 매 프레임: 움직이고 가장 가까운 대상 돌려주기
   //  mirror: 거울 보며 고르는 중 ('face' 성형외과·미용실 / 'body' 옷) → 카메라 쪽으로 돌아서고 카메라가 다가감
   update(dt, t, keys, busy, mirror = null) {
+    if (this.drum) this.drum.rotation.y = t * 0.9;
     let f = 0, r = 0;
     if (!busy) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;

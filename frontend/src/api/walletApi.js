@@ -36,4 +36,6 @@ export const REASONS = {
   CREATOR_ROYALTY: '창작물 수익',
   REFUND: '환불',
   ADMIN_ADJUSTMENT: '운영자 조정',
+  LOTTERY_TICKET: '로또를 삼',
+  LOTTERY_PRIZE: '로또 당첨금',
 };

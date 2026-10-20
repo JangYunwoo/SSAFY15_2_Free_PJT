@@ -403,6 +403,11 @@ public class Island {
         disconnect(r.session.getId());
     }
 
+    /** 서버가 직접 알리는 소식 (예: 로또 추첨 결과 { t:lotto, ... }). 섬에 들어와 있는 모두에게. */
+    public synchronized void announce(Map<String, Object> msg) {
+        broadcast(msg, null);
+    }
+
     private void broadcast(Map<String, Object> msg, Resident except) {
         TextMessage text = new TextMessage(mapper.writeValueAsString(msg));
         for (Resident r : List.copyOf(residents.values())) {
