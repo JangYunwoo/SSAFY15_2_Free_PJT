@@ -159,6 +159,28 @@ contains the secret, the lease token, or a URL with a query string.
 | `FAKE_DELAY_SECONDS` | `0.05` | artificial pause in the fake provider |
 | `LOG_LEVEL` | `INFO` | standard logging level name |
 
+## Local backend (alpha test): GPU required
+
+When the Spring backend runs with the `local` profile it launches this worker
+itself and **refuses to start** unless the worker can run Hunyuan on the local
+NVIDIA GPU: `.venv` present, `WORKER_CREDENTIALS` set, `HUNYUAN_REPO` an
+existing directory, `GENERATION_PROVIDER=hunyuan`, and
+`python -m seoulisland_worker.gpu_check` printing `GPU_OK<TAB><device name>`.
+There is no fallback to `fake` on that path. Run the check by hand with:
+
+```bash
+cd ai-worker
+.venv/bin/python -m seoulisland_worker.gpu_check      # Windows: .venv\Scripts\python …
+```
+
+It prints one line — `GPU_OK<TAB>name<TAB>torch<TAB>cuda` or
+`GPU_FAIL<TAB>code<TAB>detail` (codes: `TORCH_MISSING`, `CPU_ONLY_TORCH`,
+`CUDA_UNAVAILABLE`, `GPU_NAME_UNAVAILABLE`) — and exits non-zero on failure.
+The backend's Korean error message maps each code to its fix.
+
+The `fake` provider below is still available when you run the worker yourself
+(tests, protocol smoke tests); the local backend just never selects it.
+
 ## GPU-free smoke test
 
 The `fake` provider builds a deterministic box-and-wheels car proportioned from
