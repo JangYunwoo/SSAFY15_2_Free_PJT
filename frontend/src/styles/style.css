@@ -502,6 +502,14 @@ button, input { font-family: inherit; color: inherit; }
 /* ---------- 가게 안 · 상점 창 ---------- */
 #hud.inside .mapWrap, #hud.inside #help { display: none; }
 #shopPanel { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); width: min(470px, calc(100vw - 32px)); max-height: calc(100vh - 150px); display: flex; flex-direction: column; gap: 8px; pointer-events: auto; padding: 18px 20px; }
+#propertyPanel { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 140px); display: flex; flex-direction: column; gap: 12px; pointer-events: auto; padding: 18px 20px; overflow-y: auto; }
+.property-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.property-card { display: flex; align-items: center; gap: 10px; background: var(--chip); border-radius: 14px; padding: 10px; }
+.property-card > div { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.property-card b { font-size: 16px; }
+.property-card small { color: var(--sub); font-size: 12px; }
+.property-card .btn { flex: none; }
+.property-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: #e9d6c0; font-size: 26px; flex: none; }
 .shop-head { display: flex; align-items: center; gap: 8px; }
 .shop-head h2 { margin: 0; font-size: 22px; font-weight: var(--weight); flex: 1; }
 .shop-coins { padding: 4px 12px; font-size: 15px; box-shadow: 0 2px 0 var(--shadow); background: var(--chip); }
@@ -528,7 +536,7 @@ button, input { font-family: inherit; color: inherit; }
 #shopPanel .opt > span { padding-top: 6px; }
 #placingBar { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); padding: 6px 8px 6px 18px; font-size: 16px; pointer-events: auto; gap: 8px; }
 #placingBar .btn { padding: 6px 12px; font-size: 14px; }
-@media (max-width: 760px) { #shopPanel { left: 16px; top: auto; bottom: 16px; transform: none; max-height: 58vh; } }
+@media (max-width: 760px) { #shopPanel, #propertyPanel { left: 16px; top: auto; bottom: 16px; transform: none; max-height: 58vh; } }
 /* 🚗 운전 중 속도계 */
 #speedo { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); padding: 6px 16px; font-size: 16px; font-variant-numeric: tabular-nums; }
 #speedo b { font-size: 22px; font-weight: var(--weight); color: var(--accent); min-width: 2.2em; text-align: right; display: inline-block; }

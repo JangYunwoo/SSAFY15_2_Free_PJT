@@ -11,6 +11,7 @@ import { toonMat, basic, blobShadow } from './toon.js';
 import { plankTexture, signTexture } from './textures.js';
 import { makeFurniture, ghostOf } from './furniture.js';
 import { ITEMS } from '../data/catalog.js';
+import { DEMO_PROPERTIES, clampPlacementCenter, findFreePlacement, movePlacement, placementError } from './propertyDemo.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게
 const HALF_X = 4.6, HALF_Z = 3.6;
@@ -51,9 +52,11 @@ export const SHOP_INFO = {
 };
 
 export class Interior {
-  constructor(kind, { look, owner = '', house = [], onLayout } = {}) {
+  constructor(kind, { look, owner = '', house = [], onLayout, propertyId = null } = {}) {
     this.kind = kind;
-    this.info = SHOP_INFO[kind];
+    this.propertyId = propertyId;
+    const property = DEMO_PROPERTIES.find((entry) => entry.id === propertyId);
+    this.info = property && kind === 'home' ? { ...SHOP_INFO.home, ...property, title: property.name } : SHOP_INFO[kind];
     this.onLayout = onLayout;
     const S = (this.scene = new THREE.Scene());
     S.background = new THREE.Color(this.info.wall === '#ffffff' ? '#ffe9f0' : '#f6e6cc');
@@ -61,6 +64,9 @@ export class Interior {
     const sun = new THREE.DirectionalLight('#fff1d6', 1.6); sun.position.set(3, 8, 6); S.add(sun);
     S.add(new THREE.AmbientLight('#ffffff', 0.25));
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    this.editMode = false;
+    this.editBlend = 0;
+    this.editFocus = { x: 0, z: 0 };
     this.colliders = [];
     this.spots = [];
     this.buildRoom();
@@ -73,6 +79,17 @@ export class Interior {
     if (kind === 'home') { this.layout = house.map((h) => ({ ...h })); this.furn = []; this.rebuildFurniture(); }
     this.setLook(look);
     this.yaw = Math.PI;
+  }
+
+  setEditMode(enabled) {
+    if (enabled && !this.editMode) {
+      this.editFocus = { x: 0, z: 0 };
+      this.editBasePos = this.camPos?.clone();
+      this.editBaseLook = this.camLook?.clone();
+    }
+    if (!enabled) { this.editBasePos = null; this.editBaseLook = null; }
+    this.editMode = !!enabled;
+    if (this.player) this.player.visible = !this.editMode;
   }
 
   // ---------- 방 ----------
@@ -177,7 +194,7 @@ export class Interior {
   build_home(owner) {
     const S = this.scene;
     if (owner) {
-      const t = signTexture(`${owner}의 집`, { w: 160, h: 40, size: 22 });
+      const t = signTexture(this.propertyId ? this.info.title : `${owner}의 집`, { w: 160, h: 40, size: 22 });
       this.signMesh.material = toonMat({ map: t });
     }
     // 옷장 (뒷벽 왼쪽) — E: 옷 갈아입기
@@ -207,27 +224,71 @@ export class Interior {
     });
   }
   startPlacing(itemId, from = null) {
-    const it = ITEMS[itemId]; if (!it) return;
+    const it = ITEMS[itemId]; if (!it) return false;
     if (this.placing) this.cancelPlacing();
+    const rot = from?.rot || 0;
+    const center = this.propertyId
+      ? findFreePlacement(itemId, from?.x ?? 0, from?.z ?? 0, rot, this.layout)
+      : { x: 0, z: 0 };
+    if (!center) return false;
     const real = makeFurniture(it), ghost = ghostOf(real);
     this.scene.add(ghost);
-    this.placing = { it, ghost, rot: from?.rot || 0, from };
+    ghost.position.set(center.x, 0.02, center.z);
+    this.placing = { it, ghost, rot, from, ...center };
+    return true;
   }
-  rotatePlacing() { if (this.placing) this.placing.rot = (this.placing.rot + 1) % 4; }
+  rotatePlacing() {
+    if (!this.placing) return;
+    const placing = this.placing;
+    const nextRot = (placing.rot + 1) % 4;
+    const next = this.propertyId ? clampPlacementCenter(placing.it.id, placing.x, placing.z, nextRot) : null;
+    if (this.propertyId && placementError(placing.it.id, next.x, next.z, nextRot, this.layout)) return;
+    placing.rot = nextRot;
+    if (next) Object.assign(placing, next);
+  }
   cancelPlacing() {
+    if (this.placementSaving) return;
     const p = this.placing; if (!p) return;
     this.scene.remove(p.ghost);
-    if (p.from) { this.layout.push(p.from); this.rebuildFurniture(); } // 옮기다 그만두면 원래 자리로
+    if (p.from) {
+      this.layout.push(p.from); this.rebuildFurniture();
+      if (!this.propertyId) this.onLayout?.(this.layout); // 서버 집은 집어 든 상태를 저장하지 않았으므로 복원만 한다.
+    }
     this.placing = null;
   }
-  confirmPlacing() {
-    const p = this.placing; if (!p) return false;
+  async storePlacing() {
+    if (!this.placing?.from || this.placementSaving) return false;
+    this.placementSaving = true;
+    try {
+      if (this.propertyId) {
+        const saved = await this.onLayout?.(this.layout);
+        if (saved?.ok === false) { this.lastPlacementError = saved.message; return false; }
+      }
+    } catch (error) { this.lastPlacementError = error.message; return false; }
+    finally { this.placementSaving = false; }
+    this.scene.remove(this.placing.ghost);
+    this.placing = null;
+    return true;
+  }
+  async confirmPlacing() {
+    const p = this.placing; if (!p || this.placementSaving) return false;
     const { x, z } = p.ghost.position;
-    this.layout.push({ itemId: p.it.id, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, rot: p.rot });
+    const next = { itemId: p.it.id, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, rot: p.rot };
+    if (this.propertyId) {
+      this.lastPlacementError = placementError(next.itemId, next.x, next.z, next.rot, this.layout);
+      if (this.lastPlacementError) return false;
+      this.placementSaving = true;
+      try {
+        const saved = await this.onLayout?.([...this.layout, next]);
+        if (saved?.ok === false) { this.lastPlacementError = saved.message; return false; }
+      } catch (error) { this.lastPlacementError = error.message; return false; }
+      finally { this.placementSaving = false; }
+    }
+    this.layout.push(next);
     this.scene.remove(p.ghost);
     this.placing = null;
     this.rebuildFurniture();
-    this.onLayout?.(this.layout);
+    if (!this.propertyId) this.onLayout?.(this.layout);
     return true;
   }
   pickUp(f) {
@@ -235,7 +296,21 @@ export class Interior {
     this.layout.splice(i, 1);
     this.rebuildFurniture();
     this.startPlacing(f.h.itemId, f.h);
-    this.onLayout?.(this.layout);
+    if (!this.propertyId) this.onLayout?.(this.layout);
+  }
+  pickFurnitureAt(x, y) {
+    if (!this.editMode || this.placing) return null;
+    this.camera.updateMatrixWorld();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(x, y), this.camera);
+    for (const hit of ray.intersectObjects(this.furnRoot.children, true)) {
+      const selected = this.furn.find(({ g }) => {
+        for (let node = hit.object; node; node = node.parent) if (node === g) return true;
+        return false;
+      });
+      if (selected) return selected;
+    }
+    return null;
   }
   // 가구를 더 놓을 수 있는지: 가진 개수 - 놓인 개수
   placedCount(itemId) { return this.layout.filter((h) => h.itemId === itemId).length + (this.placing?.it.id === itemId ? 1 : 0); }
@@ -248,6 +323,7 @@ export class Interior {
     this.avatar = new Avatar(look, { height: 1.7 });
     this.player = this.avatar.root;
     this.player.position.copy(pos); this.player.rotation.y = ry;
+    this.player.visible = !this.editMode;
     this.scene.add(this.player);
   }
   canWalk(x, z) {
@@ -267,7 +343,15 @@ export class Interior {
       if (keys.has('KeyD') || keys.has('ArrowRight')) r += 1;
     }
     const moving = !!(f || r), p = this.player.position;
-    if (moving) {
+    if (moving && this.editMode && this.propertyId && this.placing) {
+      const step = 3.8 * dt / Math.hypot(f, r);
+      Object.assign(this.placing, movePlacement(this.placing.it.id, this.placing.x, this.placing.z,
+        this.placing.rot, r * step, -f * step, this.layout));
+    } else if (moving && this.editMode && this.propertyId) {
+      const step = 4.8 * dt / Math.hypot(f, r);
+      this.editFocus.x = THREE.MathUtils.clamp(this.editFocus.x + r * step, -HALF_X, HALF_X);
+      this.editFocus.z = THREE.MathUtils.clamp(this.editFocus.z - f * step, -HALF_Z, HALF_Z);
+    } else if (moving && !this.editMode) {
       const l = Math.hypot(f, r), sp = 3.8 * dt;
       const dx = (r / l) * sp, dz = (-f / l) * sp;
       if (this.canWalk(p.x + dx, p.z)) p.x += dx;
@@ -275,23 +359,29 @@ export class Interior {
       this.yaw = Math.atan2(dx, dz);
     }
     if (mirror) this.yaw = 0;
-    this.avatar.animate(dt, t, { moving, yaw: this.yaw });
+    this.avatar.animate(dt, t, { moving: moving && !this.editMode, yaw: this.yaw });
     if (this.keeper) {
       const d = Math.hypot(p.x, p.z + 2.9);
       this.keeper.animate(dt, t, { yaw: Math.atan2(p.x, p.z + 2.9), wave: d < 3 && Math.sin(t * 0.9) > 0.6 });
     }
-    // 놓을 자리: 내 앞 1.4칸, 0.5칸 단위
+    // 집 꾸미기 모드는 선택한 가구를 직접 움직이고, 기존 내 집 모드는 캐릭터 앞에 둔다.
     if (this.placing) {
       const g = this.placing.ghost;
-      const gx = THREE.MathUtils.clamp(Math.round((p.x + Math.sin(this.yaw) * 1.4) * 2) / 2, -HALF_X + 0.5, HALF_X - 0.5);
-      const gz = THREE.MathUtils.clamp(Math.round((p.z + Math.cos(this.yaw) * 1.4) * 2) / 2, -HALF_Z + 0.5, HALF_Z - 0.6);
+      const gx = this.editMode && this.propertyId ? this.placing.x : THREE.MathUtils.clamp(Math.round((p.x + Math.sin(this.yaw) * 1.4) * 2) / 2, -HALF_X + 0.5, HALF_X - 0.5);
+      const gz = this.editMode && this.propertyId ? this.placing.z : THREE.MathUtils.clamp(Math.round((p.z + Math.cos(this.yaw) * 1.4) * 2) / 2, -HALF_Z + 0.5, HALF_Z - 0.6);
       g.position.set(gx, 0.02 + Math.sin(t * 5) * 0.03, gz);
       g.rotation.y = this.placing.rot * Math.PI / 2;
     }
     // 카메라: 방 앞 위에서, 플레이어를 살짝 따라감
     //  거울 보기: 앞에서 가까이. 판이 덮지 않는 빈 곳 가운데에 얼굴(또는 온몸)이 빈 곳의 65% 크기로 오게
     let wantPos, wantLook;
-    if (mirror) {
+    if (this.editMode && this.kind === 'home') {
+      const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
+      const height = Math.max(9, (HALF_Z * 2 + 0.5) / (2 * Math.tan(halfFov)),
+        (HALF_X * 2 + 0.5) / (2 * this.camera.aspect * Math.tan(halfFov))) * 1.35 * 1.5;
+      wantPos = _camPos.set(0, height, 0);
+      wantLook = _camLook.set(0, 0, 0);
+    } else if (mirror) {
       const a = freeArea(), face = mirror === 'face', asp = this.camera.aspect;
       const size = face ? 1.2 : 2.1, focusY = face ? 1.45 : 0.95, fill = 0.65; // 머리+모자 / 온몸 (m)
       const half = Math.max(size / (fill * a.h), size / (fill * a.w * asp)) / 2; // 화면 절반 높이 (m)
@@ -307,14 +397,39 @@ export class Interior {
     }
     const k = this.camPos ? 1 - Math.exp(-dt * 5) : 1;
     this.camPos ||= new THREE.Vector3(); this.camLook ||= new THREE.Vector3();
-    this.camPos.lerp(wantPos, k); this.camLook.lerp(wantLook, k);
+    const topDown = this.editMode && this.kind === 'home';
+    if (topDown) {
+      // 배치 시점으로 진입하는 움직임만 보간하고, WASD 이동량은 그대로 더한다.
+      this.editBasePos ||= this.camPos.clone();
+      this.editBaseLook ||= this.camLook.clone();
+      this.editBasePos.lerp(wantPos, k);
+      this.editBaseLook.lerp(wantLook, k);
+      this.camPos.copy(this.editBasePos);
+      this.camLook.copy(this.editBaseLook);
+      this.camPos.x += this.editFocus.x; this.camPos.z += this.editFocus.z;
+      this.camLook.x += this.editFocus.x; this.camLook.z += this.editFocus.z;
+    } else {
+      this.camPos.lerp(wantPos, k);
+      this.camLook.lerp(wantLook, k);
+    }
+    this.editBlend = THREE.MathUtils.clamp(this.editBlend + (topDown ? 1 : -1) * dt * 2.5, 0, 1);
+    const blend = this.editBlend * this.editBlend * (3 - 2 * this.editBlend);
+    this.camera.up.set(0, 1 - blend, -blend).normalize();
+    if (topDown && this.editBlend === 1 && this.editBasePos.distanceToSquared(wantPos) < 0.0001) {
+      this.editBasePos.copy(wantPos);
+      this.editBaseLook.copy(wantLook);
+      this.camPos.copy(wantPos);
+      this.camLook.copy(wantLook);
+      this.camPos.x += this.editFocus.x; this.camPos.z += this.editFocus.z;
+      this.camLook.x += this.editFocus.x; this.camLook.z += this.editFocus.z;
+    }
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
 
-    if (busy) return null;
+    if (busy || (this.editMode && this.propertyId)) return null;
     let best = null, bd = Infinity;
     for (const s of this.spots) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < s.r && d < bd) { bd = d; best = s; } }
-    if (!best && this.kind === 'home' && !this.placing) {
+    if (!best && this.kind === 'home' && !this.placing && !this.propertyId) {
       for (const fu of this.furn) {
         const d = Math.hypot(fu.h.x - p.x, fu.h.z - p.z);
         if (d < 1.4 && d < bd) { bd = d; best = { kind: 'furn', f: fu, label: `${fu.it.name} 옮기기` }; }

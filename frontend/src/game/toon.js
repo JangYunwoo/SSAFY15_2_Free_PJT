@@ -171,6 +171,7 @@ export function blobShadow(parent, r = 0.5, y = 0.03) {
   blobGeo ||= (() => { const g = new THREE.CircleGeometry(1, 20); g.rotateX(-Math.PI / 2); return g; })();
   blobMat ||= stylize(new THREE.MeshBasicMaterial({ color: '#2c4a2a', transparent: true, opacity: 0.16, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
   const m = new THREE.Mesh(blobGeo, blobMat);
+  m.userData.blobShadow = true;
   m.position.y = y; m.scale.set(r, 1, r); m.renderOrder = 1;
   parent.add(m);
   return m;

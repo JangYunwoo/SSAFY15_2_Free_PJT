@@ -25,6 +25,11 @@ const initial = {
   result: null,             // 결과 창 { id, title, rows, score, best, isBest, coins, ranking, myRank }
   ranking: null,            // 랭킹 창 { gameId, list, loading }
   garage: null,             // 내 차 만들기 창 { tab: 'draw' | 'mine' }
+  propertyDemo: null,       // MVP 5 서버 집·가구 상태
+  propertyBusy: false,
+  propertyPanel: null,
+  propertyActive: null,
+  propertyEditing: false,
   player: null,             // { id, nickname, coins } (서버 저장)
   server: 'unknown',        // online | offline | unknown
   // 멀티플레이

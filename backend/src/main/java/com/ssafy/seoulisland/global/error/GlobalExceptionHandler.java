@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice(basePackages = {
         "com.ssafy.seoulisland.player",
         "com.ssafy.seoulisland.shop",
+        "com.ssafy.seoulisland.property",
         "com.ssafy.seoulisland.record",
         "com.ssafy.seoulisland.island"
 })

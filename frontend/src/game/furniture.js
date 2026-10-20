@@ -4,7 +4,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { box } from './world.js';
-import { toonMat, basic, blobShadow } from './toon.js';
+import { toonMat } from './toon.js';
 
 const GC = {};
 const sphere = (r, color, x, y, z, parent, sx = 1, sy = 1, sz = 1) => {
@@ -91,7 +91,6 @@ export function makeFurniture(item) {
     default:
       box(0.8, 0.8, 0.8, c, 0, 0.4, 0, g);
   }
-  if (!item.flat) blobShadow(g, Math.max(...(item.size || [1, 1])) * 0.55);
   g.userData.item = item;
   return g;
 }
@@ -99,6 +98,19 @@ export function makeFurniture(item) {
 // 놓을 자리 미리보기 (반투명)
 export function ghostOf(group) {
   const g = group.clone(true);
-  g.traverse((o) => { if (o.isMesh) { o.material = basic({ color: '#ffffff', transparent: true, opacity: 0.45, depthWrite: false }); } });
+  const shadows = [];
+  g.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.userData.blobShadow) { shadows.push(o); return; }
+    const translucent = (material) => {
+      const copy = material.clone();
+      copy.transparent = true;
+      copy.opacity = 0.72;
+      copy.depthWrite = false;
+      return copy;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(translucent) : translucent(o.material);
+  });
+  for (const shadow of shadows) shadow.parent.remove(shadow);
   return g;
 }
