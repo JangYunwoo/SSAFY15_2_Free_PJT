@@ -1,0 +1,20 @@
+{
+  "asset": "modern_white_villa",
+  "blender": "5.2.2 LTS",
+  "triangles": 13814,
+  "render_meshes": 36,
+  "glb_bytes": 884208,
+  "dimensions_blender_xyz_m": [
+    23.0,
+    18.5,
+    7.568
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Alpha-blended glazing, decorative interior; no playable interior or collision.",
+    "Reference-based game interpretation, not surveyed dimensions."
+  ]
+}

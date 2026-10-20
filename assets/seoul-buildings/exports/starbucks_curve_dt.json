@@ -1,0 +1,20 @@
+{
+  "asset": "starbucks_curve_dt",
+  "blender": "5.2.2 LTS",
+  "triangles": 15092,
+  "render_meshes": 45,
+  "glb_bytes": 1616452,
+  "dimensions_blender_xyz_m": [
+    27.0,
+    22.0,
+    10.52
+  ],
+  "origin": "building center XY, road surface z=0; cafe site center +1.5m X",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Opaque stylized glazing; exterior-only.",
+    "Reference-based game interpretation, not surveyed dimensions."
+  ]
+}
