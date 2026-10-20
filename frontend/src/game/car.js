@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { rbox, toonMat, basic, blobShadow } from './toon.js';
 import { T } from './seoulMap.js';
+import { nearSmallBridge } from './terrainSurface.js';
 import { sfx } from './sfx.js';
 
 // ============================================================
@@ -18,6 +19,7 @@ export const DEFAULT_TEMPLATE = {
 };
 
 const ROADS = new Set([T.ROAD, T.PATH, T.PLAZA, T.BRIDGE]);
+const BRIDGE_NEAR = 1.5; // 지천 다리 칸에서 이 거리(m) 안은 다리 건너는 길로 봄 (fits 참고)
 
 // 기본 겉모습: 지붕 없는 동글동글 오픈카 (앞이 +z)
 function makeBody(color) {
@@ -83,12 +85,18 @@ export class Car {
   setBody(obj) { this.root.remove(this.body); this.body = obj; this.root.add(obj); }
 
   // 차가 (x, z)에 heading 방향으로 들어갈 수 있는지: 차 네 모서리·옆·가운데가 모두 걸을 수 있는 땅
+  //  지천 작은 다리는 1~2칸 폭이고 다리 끝 둑도 물가를 둥글게 다듬느라 좁아져서, 차 폭(1.5m)이 다 올라가면 거의 못 건넘.
+  //  그래서 다리 근처(BRIDGE_NEAR m 안)에서는 가운데 줄(앞·가운데·뒤)만 물 칸이 아니면 되고, 옆구리는 물 위로 나가도 됨.
+  //  건물·가로등 충돌은 어디서나 그대로 봄
   fits(x, z, h = this.heading) {
-    const { width, length } = this.tpl.size, fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx;
+    const { width, length } = this.tpl.size, fx = Math.sin(h), fz = Math.cos(h), rx = fz, rz = -fx, w = this.world;
+    const ok = (px, pz, side) => w.canWalk(px, pz, 0.12) || (nearSmallBridge(w.map, px, pz, BRIDGE_NEAR)
+      && (side || w.map.tileAt(px, pz) !== T.WATER) && w.clearOfColliders(px, pz, 0.12));
+    for (const sz of [-0.5, 0, 0.5]) if (!ok(x + fx * sz * length, z + fz * sz * length, false)) return false;
     for (const sx of [-0.5, 0.5]) for (const sz of [-0.5, 0, 0.5]) {
-      if (!this.world.canWalk(x + rx * sx * width + fx * sz * length, z + rz * sx * width + fz * sz * length, 0.12)) return false;
+      if (!ok(x + rx * sx * width + fx * sz * length, z + rz * sx * width + fz * sz * length, true)) return false;
     }
-    return this.world.canWalk(x, z, 0.12);
+    return true;
   }
 
   // 내 옆에 부르기: 옆 → 앞 → 뒤 순서로 빈 자리 (yaw = 내가 보는 방향)
