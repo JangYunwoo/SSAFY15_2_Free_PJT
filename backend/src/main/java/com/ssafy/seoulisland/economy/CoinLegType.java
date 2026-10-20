@@ -1,0 +1,15 @@
+package com.ssafy.seoulisland.economy;
+
+/**
+ * 한 업무 작업 안에서의 원장 다리(leg). V1 {@code ck_coin_transaction_leg} 와 값이 같아야 한다.
+ *
+ * <p>{@code (business_operation_id, leg_type, player_id)} 가 유일하므로 같은 작업에서
+ * 같은 역할의 원장이 두 번 생기지 않는다.
+ */
+public enum CoinLegType {
+    /** 단일 당사자 거래. */
+    PRIMARY,
+    BUYER_DEBIT,
+    CREATOR_CREDIT,
+    PLATFORM_FEE
+}

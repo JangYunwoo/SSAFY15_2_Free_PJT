@@ -1,0 +1,153 @@
+package com.ssafy.seoulisland.identity.auth;
+
+import java.io.IOException;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.session.web.http.DefaultCookieSerializer;
+
+import com.ssafy.seoulisland.global.error.ApiV1ErrorResponse;
+import com.ssafy.seoulisland.global.error.ErrorCode;
+import com.ssafy.seoulisland.global.request.RequestId;
+
+import jakarta.servlet.http.HttpServletResponse;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * 세션 기반 인증 설정 (docs/erd-api-design.md §9.1).
+ *
+ * <p>세션은 Spring Session JDBC 가 Flyway V1 의 {@code spring_session} ·
+ * {@code spring_session_attributes} 에 저장한다. 서버를 여러 대로 늘려도 같은 세션을 본다.
+ *
+ * <p><b>문서와 다른 점 (docs/erd-api-design.md:650 "상태 변경 요청: CSRF 방어 적용")</b><br>
+ * CSRF 토큰 검사를 끈다. 이미 배포된 프론트 클라이언트
+ * ({@code frontend/src/api/v1.js} 의 {@code call()})는 CSRF 토큰을 읽지도 보내지도 않고,
+ * 그 파일은 이번 단계에서 고치지 않는 전제다. 대신 두 가지로 막는다.
+ * <ul>
+ *   <li>세션 쿠키 {@code SameSite=Lax} — 다른 사이트에서 보낸 {@code POST} 에는 쿠키가 붙지 않는다.</li>
+ *   <li>CORS 허용 출처를 명시 목록으로만 둔다 ({@code app.cors.allowed-origins},
+ *       {@link com.ssafy.seoulisland.global.config.WebConfig}). {@code allowCredentials(true)} 를
+ *       쓰므로 {@code *} 는 쓸 수 없다.</li>
+ * </ul>
+ * 프론트에 토큰 전송을 넣을 수 있게 되면 {@code csrf} 를 다시 켠다.
+ */
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+    /** 레거시 데모 API (/api/players, /api/shop, /api/rankings, /api/games, /api/island) */
+    private static final String LEGACY_API = "/api/**";
+
+    private final ObjectMapper objectMapper;
+
+    public SecurityConfig(ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http
+                .cors(Customizer.withDefaults())
+                // 위 javadoc 참고: 배포된 프론트가 토큰을 보내지 않아 SameSite=Lax + CORS 허용목록으로 대신한다.
+                .csrf(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .httpBasic(AbstractHttpConfigurer::disable)
+                // 로그아웃은 AuthController 의 POST /api/v1/auth/logout 이 맡는다.
+                .logout(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                .authorizeHttpRequests(auth -> auth
+                        // 1. 로그인 전에 부를 수 있어야 하는 두 곳
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login").permitAll()
+                        // 2. AI worker 전용 구간. 사용자 세션이 아니라 service identity 로 인증한다.
+                        //    4단계에서 들어오는 worker 전용 필터가 이 경로의 인증을 직접 소유하므로
+                        //    세션 기준으로는 열어 둔다 (docs/erd-api-design.md:653).
+                        .requestMatchers("/internal/v1/**").permitAll()
+                        // 3. 나머지 v1 은 전부 로그인 필요
+                        .requestMatchers("/api/v1/**").authenticated()
+                        // 4. v1 이 아닌 레거시 데모 API 와 멀티플레이 WebSocket 은 그대로 열어 둔다
+                        .requestMatchers(LEGACY_API, "/ws/**").permitAll()
+                        // 5. 운영 엔드포인트. health 만 열어 두고(컨테이너·로드밸런서가 찌른다)
+                        //    메트릭처럼 내부 사정을 드러내는 것은 로그인한 사람만 본다.
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/**").authenticated()
+                        .anyRequest().permitAll())
+                .exceptionHandling(handling -> handling
+                        .authenticationEntryPoint(authenticationEntryPoint())
+                        .accessDeniedHandler(accessDeniedHandler()));
+        return http.build();
+    }
+
+    /** 로그인하지 않은 요청: 401 {@code AUTH_REQUIRED} 를 v1 오류 형식으로 (docs/erd-api-design.md §9.3). */
+    private AuthenticationEntryPoint authenticationEntryPoint() {
+        return (request, response, authException) -> writeError(response, ErrorCode.AUTH_REQUIRED);
+    }
+
+    /** 권한이 모자란 요청: 403 {@code NOT_OWNER}. */
+    private AccessDeniedHandler accessDeniedHandler() {
+        return (request, response, deniedException) -> writeError(response, ErrorCode.NOT_OWNER);
+    }
+
+    private void writeError(HttpServletResponse response, ErrorCode code) throws IOException {
+        if (response.isCommitted()) {
+            return;
+        }
+        response.setStatus(code.status().value());
+        response.setContentType("application/json;charset=UTF-8");
+        ApiV1ErrorResponse body = ApiV1ErrorResponse.of(code, null, RequestId.current(), null);
+        response.getWriter().write(objectMapper.writeValueAsString(body));
+    }
+
+    /**
+     * 세션 쿠키 모양. {@code HttpOnly} 라서 자바스크립트가 읽지 못하고,
+     * {@code SameSite=Lax} 라서 다른 사이트의 상태 변경 요청에는 붙지 않는다.
+     * {@code Secure} 는 local 프로필(http://localhost)에서만 끈다.
+     */
+    @Bean
+    public DefaultCookieSerializer cookieSerializer(Environment environment) {
+        boolean secure = !environment.acceptsProfiles(Profiles.of("local"));
+        DefaultCookieSerializer serializer = new DefaultCookieSerializer();
+        serializer.setCookieName("SEOULISLAND_SESSION");
+        serializer.setCookiePath("/");
+        serializer.setUseHttpOnlyCookie(true);
+        serializer.setUseSecureCookie(secure);
+        serializer.setSameSite("Lax");
+        return serializer;
+    }
+
+    /**
+     * 비밀번호 해시. {@code {bcrypt}} 접두사가 붙어 저장되므로 나중에 알고리즘을 바꿔도
+     * 예전 해시를 그대로 확인할 수 있다.
+     */
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+    }
+
+    /**
+     * 로그인은 {@link AuthService} 가 {@code auth_identities} 를 직접 조회해 처리한다.
+     *
+     * <p>이 빈이 없으면 Spring Boot 가 임의 비밀번호를 가진 기본 사용자 {@code user} 를 만들어
+     * 로그에 찍는다. 쓰지 않는 계정을 두지 않으려고 항상 거부하는 구현을 등록한다.
+     */
+    @Bean
+    public UserDetailsService userDetailsService() {
+        return username -> {
+            throw new UsernameNotFoundException("세션 로그인만 사용합니다.");
+        };
+    }
+}

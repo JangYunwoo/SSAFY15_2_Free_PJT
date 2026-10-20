@@ -18,10 +18,11 @@
 
 1. `docs/mvp설계방법.md`: 설계를 진행하는 방법
 2. `docs/mvp.md`: MVP 1~8 전체 논리 ERD와 공통 API·보안·동시성 원칙
-3. `docs/erd-api-design.md`: 현재 MVP의 물리 ERD와 API 상세 설계
-4. 해당 MVP의 최신 회의록·Google Docs·요약 문서
-5. 실제 저장소의 코드·마이그레이션·API
-6. 기술 PoC와 검증 자료
+3. 해당 MVP 상세 설계 문서(예: `docs/mvp4.md`): 단계별 확정·미확정 결정
+4. `docs/erd-api-design.md`: 현재 MVP의 물리 ERD와 API 상세 설계
+5. 해당 MVP의 최신 회의록·Google Docs·요약 문서
+6. 실제 저장소의 코드·마이그레이션·API
+7. 기술 PoC와 검증 자료
 
 충돌할 때는 실제 코드가 현재 구현 상태의 기준이고, 병합된 저장소 문서가 합의된 설계의 기준이다. 외부 회의 문서에 더 새로운 결정이 있으면 저장소 문서에 반영한 뒤 정본으로 사용한다.
 

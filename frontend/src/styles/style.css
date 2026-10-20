@@ -529,6 +529,10 @@ button, input { font-family: inherit; color: inherit; }
 #placingBar { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); padding: 6px 8px 6px 18px; font-size: 16px; pointer-events: auto; gap: 8px; }
 #placingBar .btn { padding: 6px 12px; font-size: 14px; }
 @media (max-width: 760px) { #shopPanel { left: 16px; top: auto; bottom: 16px; transform: none; max-height: 58vh; } }
+/* 🚗 운전 중 속도계 */
+#speedo { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); padding: 6px 16px; font-size: 16px; font-variant-numeric: tabular-nums; }
+#speedo b { font-size: 22px; font-weight: var(--weight); color: var(--accent); min-width: 2.2em; text-align: right; display: inline-block; }
+#speedo small { font-size: 12px; color: var(--sub); }
 #ride { position: absolute; left: 50%; top: 126px; transform: translateX(-50%); padding: 6px 10px 6px 16px; font-size: 17px; }
 #ride span { background: #3CB44A; color: #fff; border-radius: 999px; padding: 2px 12px; font-size: 15px; }
 
@@ -676,3 +680,46 @@ button, input { font-family: inherit; color: inherit; }
   .make-body { min-height: 0; }
   .make-drag { display: none; }
 }
+
+/* 🎨 내 차 만들기 (MVP 3) */
+#garage { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(32, 28, 40, .35); pointer-events: auto; z-index: 7; }
+.panel.garage { width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 60px); display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.garage-tabs { display: flex; gap: 8px; }
+.garage-body { display: flex; flex-direction: column; gap: 12px; }
+.garage-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.btn.big { padding: 12px 22px; font-size: 17px; }
+.garage-note { margin: 0; color: var(--sub); font-size: 14px; }
+
+/* 그리기 판 */
+.draw { display: flex; flex-direction: column; gap: 10px; }
+.draw-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
+.draw-colors { display: flex; gap: 6px; }
+.draw-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid var(--line); cursor: pointer; padding: 0; }
+.draw-swatch.sel { outline: 3px solid var(--green); outline-offset: 2px; }
+.draw-sizes { display: flex; gap: 6px; flex-wrap: wrap; }
+.draw-board { width: 100%; aspect-ratio: 3 / 2; background: #fff; border: 2.5px solid var(--line); border-radius: 18px; box-shadow: 0 4px 0 var(--shadow); touch-action: none; cursor: crosshair; }
+.draw-tip { margin: 0; font-size: 14px; color: var(--sub); }
+
+/* 만드는 중 */
+.garage-wait { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 36px 0; text-align: center; }
+.garage-spin { width: 46px; height: 46px; border-radius: 50%; border: 6px solid var(--chip); border-top-color: var(--green); animation: garage-spin 1s linear infinite; }
+@keyframes garage-spin { to { transform: rotate(360deg); } }
+.garage-bar { display: block; width: min(420px, 80%); height: 12px; background: var(--chip); border-radius: 8px; overflow: hidden; }
+.garage-bar i { display: block; height: 100%; background: var(--green); border-radius: 8px; transition: width .4s; }
+.garage-wait small { color: var(--sub); }
+
+/* 다 만든 차 */
+.garage-done { display: flex; flex-direction: column; gap: 6px; }
+.veh-preview { width: 100%; border-radius: 18px; background: linear-gradient(#eaf7ef, #d7ecdf); border: 2.5px solid var(--line); overflow: hidden; touch-action: none; cursor: grab; }
+.garage-size { margin: 0; text-align: center; font-size: 14px; color: var(--sub); }
+.garage-fail { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 0; text-align: center; }
+.garage-fail small { color: var(--sub); }
+
+/* 내 차 목록 */
+.garage-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.garage-card { display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--chip); border: 2.5px solid transparent; border-radius: 18px; padding: 10px; cursor: pointer; font: inherit; }
+.garage-card:hover { border-color: var(--green); }
+.garage-card img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 12px; background: #fff; }
+.garage-noimg { font-size: 42px; }
+.garage-card small { color: var(--sub); font-size: 12px; }
+.garage-card em { font-style: normal; font-size: 13px; color: var(--green); font-weight: var(--weight); }
