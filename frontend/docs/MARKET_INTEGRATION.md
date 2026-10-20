@@ -6,22 +6,22 @@ S15P31B206-82는 Backend MR !74~!78의 API를 회원 거래소에 연결한다. 
 
 Java 21, Docker, Node.js가 필요하다. [Backend 가이드](../../backend/README.md)에 따라 최신 main의 migration history와 호환되는 별도 DB를 준비한다. 이전 V1~V4 DB를 repair/clean하지 않는다.
 
-기본 프론트/Backend 포트는 5173/8080이다. 기존 프로세스를 보존하는 검토 예제는 5174/8081이며, Backend의 Git 제외 `.env`에 새 DB_URL과 실제 DB_PASSWORD를 지정한다. 5174 검토 시 `APP_CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:5174`와 `WORKER_AUTOSTART=false`를 사용한다.
+기본 프론트/Backend 포트는 5173/8080이다. 기존 프로세스를 보존하는 검토 예제는 5174/8081이며, Backend의 Git 제외 `.env`에 새 DB_URL과 실제 DB_PASSWORD를 지정한다. 5174 검토 시 `APP_CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:5174`를 사용한다. 최신 main은 local GPU Worker를 필수로 실행한다. 거래소만 검토할 때는 아래의 명시적 `-MarketReviewOnly` 옵션을 사용하며 실제 AI 생성은 검증하지 않는다.
 
 ```powershell
 # backend
-.\scripts\Start-Background.ps1 -DbName seoulisland_market -Port 8081 -Rebuild
+.\scripts\Start-Background.ps1 -DbName seoulisland_market -Port 8081 -Rebuild -MarketReviewOnly
 # frontend (별도 터미널)
 npm.cmd ci
 $env:BACKEND_PORT = '8081'
 npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
 ```
 
-`http://127.0.0.1:5174`에서 로그인 후 **창작 거래소**를 누른다. 자동차·의자·모자 외형을 선택한다.
+`http://127.0.0.1:5174`에서 로그인하고 **자동차 매장·논현 가구점·성수 편집샵** 중 거래할 종류의 상점에 들어간다. 직원과 대화하거나 매장 안의 **이 상점의 주민 작품**을 누른다. 밖에서는 거래 버튼이 없으며 다른 상점 종류로 원격 전환할 수 없다.
 
 ## 직접 확인
 
-1. 제작자: **내 작품**에서 이름·설명·템플릿·10MiB 이하 GLB를 골라 **등록·검수 요청**한다. 생성 중인 자동차는 내 차 만들기에서 먼저 완성해야 하며 거래소 자동 승격은 아직 제공하지 않는다.
+1. 제작자: **내 작품 → 완성된 GLB 작품 등록**에서 이름·설명·종류·10MiB 이하 GLB를 골라 **등록·검수 요청**한다. 생성 중인 자동차는 내 차 만들기에서 먼저 완성해야 하며 거래소 자동 승격은 아직 제공하지 않는다.
 2. 관리자: **관리자 검수·신고·대상 지급**에서 파일을 확인하고 사유를 적어 승인/반려한다. 자기 작품은 승인할 수 없다. ADMIN 승격은 신뢰할 수 있는 DB 운영 경로만 사용한다.
 3. 제작자: 새로고침 후 승인된 버전에 가격을 정해 **판매 시작**한다. 가격 변경·판매 중단도 가능하다.
 4. 구매자: **주민 작품**에서 검색·선택하고 표시된 가격에 구매한다. 가격이 바뀌면 자동 결제하지 않고 다시 확인하도록 한다.

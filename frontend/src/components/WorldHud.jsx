@@ -57,12 +57,12 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           </button>
         )}
         <ResidentsPanel />
-        {account && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 창작 거래소</button>}
         {!inside && <button type="button" className="pill btn-pill" title="내 차 부르기 (V)" onClick={() => engine?.callCar()}>🚗 내 차 <small>V</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="자동차를 그려서 만들기 (G)" onClick={() => engine?.openGarage()}>🎨 차 만들기 <small>G</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="택시 부르기 (T)" onClick={() => engine?.openCab()}>🚕 택시 <small>T</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="미니게임 랭킹" onClick={() => engine?.openRanking('fruit')}>🏆 랭킹</button>}
         {!inside && <button type="button" className="pill btn-pill" title="퀘스트 수첩 (Q)" onClick={() => engine?.openQuestLog()}>📖 퀘스트 <small>Q</small></button>}
+        {inside && account && !shop && ['car', 'furniture', 'top'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
         {inside && place === '내 집' && !placing && !shop && <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
         {inside && <button type="button" className="pill btn-pill" onClick={() => engine?.leaveShop()}>🚪 나가기</button>}
       </div>

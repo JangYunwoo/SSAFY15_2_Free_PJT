@@ -53,7 +53,7 @@ test('an approved design with a saved price is listed once, the saved price is c
   const told = [];
   const off = onReviewed((l) => told.push(l.review));
   server.designs[0].versions[0].moderationStatus = 'APPROVED';
-  await market.refresh();
+  await market.refresh(undefined, () => true);
   off();
   assert.deepEqual(server.listed, [{ designVersionId: 'v2', price: 500 }]);
   assert.equal(prefs.get('market.price.v2'), undefined);
@@ -76,15 +76,15 @@ test('a kept design stays mine without review or price, and can be put up for sa
   assert.equal(market.usable(car), true); assert.equal(market.canSell(car), true);
   assert.equal(market.listings('car').length, 0, '소장한 작품은 상점에 안 나옴');
 
-  await market.sell({ key: ME }, car.id, 700);
+  await market.sell({ key: ME }, car.id, 700, () => true);
   assert.deepEqual(submitted, ['v3']);
   const sent = market.get(car.id);
   assert.equal(sent.review, 'pending'); assert.equal(sent.active, true); assert.equal(sent.price, 700);
   assert.equal(market.canSell(sent), false);
-  await assert.rejects(market.sell({ key: ME }, car.id, 700));
+  await assert.rejects(market.sell({ key: ME }, car.id, 700, () => true));
 
   server.designs[0].versions[0].moderationStatus = 'APPROVED';
-  await market.refresh();
+  await market.refresh(undefined, () => true);
   assert.deepEqual(server.listed, [{ designVersionId: 'v3', price: 700 }]);
 });
 
@@ -97,7 +97,7 @@ test('an approved design whose sale was stopped goes back on sale without anothe
   const [chair] = market.mine({ key: ME }, 'furniture');
   assert.equal(chair.review, 'approved'); assert.equal(chair.active, false);
   assert.equal(market.usable(chair), false, '가구 놓기는 아직');
-  await market.sell({ key: ME }, chair.id, 400);
+  await market.sell({ key: ME }, chair.id, 400, () => true);
   assert.deepEqual(submitted, []);
   assert.deepEqual(server.listed, [{ designVersionId: 'v4', price: 400 }]);
 });
@@ -119,4 +119,77 @@ test('guests see an empty, locked market', async () => {
   await market.refresh(null);
   assert.equal(market.online(), false);
   assert.equal(market.listings('car').length, 0);
+});
+
+test('background approval refresh never starts a sale outside the matching shop', async () => {
+  reset();
+  server.designs = [{ id: 'd2', title: '별 티', versions: [{ id: 'v2', templateId: 'top-v1', moderationStatus: 'APPROVED', createdAt: at }] }];
+  prefs.set('market.price.v2', 500);
+  await market.refresh({ key: ME });
+  assert.equal(server.listed.length, 0);
+  await market.refresh(undefined, (kind) => kind === 'car');
+  assert.equal(server.listed.length, 0);
+  await market.refresh(undefined, (kind) => kind === 'top');
+  assert.equal(server.listed.length, 1);
+});
+
+
+test('private ownership does not permit a sale outside its shop, and suspended licenses cannot be worn', async () => {
+  reset();
+  server.designs = [{ id: 'd-out', title: 'Private tee', versions: [{ id: 'v-out', templateId: 'top-v1', moderationStatus: 'DRAFT', createdAt: at }] }];
+  server.licenses = [{ designVersionId: 'v-blocked', title: 'Blocked tee', templateId: 'top-v1', usable: false, createdAt: at }];
+  await market.refresh({ key: ME });
+  await assert.rejects(market.sell({ key: ME }, 'v:v-out', 100), /상점/);
+  assert.equal(prefs.get('market.price.v-out'), undefined);
+  assert.equal(market.usable(market.byVersion('v-blocked')), false);
+  assert.equal(market.usable(market.byVersion('v-out')), true);
+  server.designs[0].versions[0].moderationStatus = 'SUSPENDED';
+  await market.refresh();
+  assert.equal(market.usable(market.byVersion('v-out')), false);
+});
+
+test('a permission refresh failure is distinguishable from a fresh successful read', async () => {
+  reset();
+  assert.equal(await market.refresh({ key: ME }), true);
+  const original = marketApi.licenses;
+  marketApi.licenses = async () => { throw new Error('offline'); };
+  try { assert.equal(await market.refresh(), false); }
+  finally { marketApi.licenses = original; }
+});
+
+
+test('permission refresh retains an older owned draft while rejecting a suspended newer version', async () => {
+  reset();
+  server.designs = [{ id: 'd-history', title: 'My versions', versions: [
+    { id: 'v-new', templateId: 'top-v1', moderationStatus: 'SUSPENDED', createdAt: at },
+    { id: 'v-old', templateId: 'top-v1', moderationStatus: 'DRAFT', createdAt: at },
+  ] }];
+  await market.refresh({ key: ME });
+  assert.equal(market.usable(market.byVersion('v-old')), true);
+  assert.equal(market.usable(market.byVersion('v-new')), false);
+});
+
+
+test('private registration preserves its version after read failure but rejects completion after account change', async () => {
+  reset(); await market.refresh({ key: ME });
+  const previous = { Image: globalThis.Image, document: globalThis.document, templates: marketApi.templates, register: marketApi.register, listings: marketApi.listings };
+  globalThis.Image = class { async decode() {} };
+  globalThis.document = { createElement: () => ({ getContext: () => ({ drawImage() {}, fillRect() {} }), toBlob: (done) => done(new Blob(['png'])) }) };
+  marketApi.templates = async () => [{ id: 'top-v1', rules: { bounds: [1, 1, 1] } }];
+  marketApi.register = async () => ({ id: 'saved-version', designId: 'saved-design' });
+  try {
+    marketApi.listings = async () => { throw new Error('offline'); };
+    const saved = await market.keep({ key: ME }, { kind: 'top', name: 'My tee', art: 'fixture' });
+    assert.equal(saved.versionId, 'saved-version');
+    assert.equal(saved.designId, 'saved-design');
+    let finish, entered;
+    const ready = new Promise((resolve) => { entered = resolve; });
+    marketApi.listings = (owner) => owner === ME ? new Promise((resolve) => { finish = resolve; entered(); }) : Promise.resolve([]);
+    const pending = market.keep({ key: ME }, { kind: 'top', name: 'Old account tee', art: 'fixture' });
+    await ready; await market.refresh({ key: OTHER }); finish([]);
+    await assert.rejects(pending, /로그인/);
+  } finally {
+    globalThis.Image = previous.Image; globalThis.document = previous.document;
+    marketApi.templates = previous.templates; marketApi.register = previous.register; marketApi.listings = previous.listings;
+  }
 });

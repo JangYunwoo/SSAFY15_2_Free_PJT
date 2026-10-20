@@ -55,6 +55,7 @@ class MarketPreviewPostgresTest {
         UUID listing=UUID.fromString(body(market.list(creator,new CreateListing(version,300L),"l")).path("id").asText());
         assertThat(market.preview(stranger,version)).as("판매 중이면 누구나").isEqualTo(PNG);
         assertThat(market.listing(listing).get("soldCount")).isEqualTo(0L);
+        assertThat(market.listing(listing).get("hasPreview")).isEqualTo(true);
 
         market.purchase(buyer,listing,"\"1\"","p");
         assertThat(market.listing(listing).get("soldCount")).isEqualTo(1L);
@@ -66,6 +67,11 @@ class MarketPreviewPostgresTest {
         // 그림 없이 올린 버전, PNG 가 아닌 그림
         UUID plain=UUID.fromString(body(market.uploadVersion(creator,design,"top-v1",MarketFixtures.glb(false,0.05f),null,"v2")).path("id").asText());
         assertThatThrownBy(()->market.preview(creator,plain)).isInstanceOf(ApiProblem.class);
+        @SuppressWarnings("unchecked")
+        var designs=(List<Map<String,Object>>)((Map<String,Object>)market.designs(creator,null,20)).get("items");
+        @SuppressWarnings("unchecked")
+        var versions=(List<Map<String,Object>>)designs.getFirst().get("versions");
+        assertThat(versions.stream().filter(v->v.get("id").toString().equals(plain.toString())).findFirst().orElseThrow().get("hasPreview")).isEqualTo(false);
         assertThatThrownBy(()->market.uploadVersion(creator,design,"top-v1",MarketFixtures.glb(false,0.02f),"GIF89a..".getBytes(),"v3"))
             .isInstanceOf(ApiProblem.class);
     }
