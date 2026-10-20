@@ -77,7 +77,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <button type="button" className="btn" onClick={() => engine.stopNavigation()}>안내 종료</button>
       </div>}
       <div id="help">
-        <span><b>WASD</b> 이동 <b>Shift</b> 달리기 <b>Space</b> 점프</span>
+        <span><b>WASD</b> 이동 <b>Space</b> 점프</span>
         <span><b>클릭</b> 그곳으로 걷기 <b>드래그</b> 시점 <b>휠</b> 확대</span>
         <span><b>E</b> 말 걸기 · 타기 <b>M</b> 지도 <b>T</b> 택시 <b>V</b> 내 차 <b>G</b> 차 만들기 <b>R</b> 시점</span>
         <span><b>Enter</b> 채팅</span>
