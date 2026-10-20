@@ -1,0 +1,232 @@
+"""Hunyuan3D-2mv on the local GPU.
+
+Ported from `3-design/tools/hunyuan-local/server.py`. The HTTP layer of that
+script is gone — the Spring backend owns job state — but the model handling is
+deliberately unchanged, because each of those lines was earned against this
+checkpoint:
+
+  * `enable_flashvdm()` and the turbo subfolder, matching what the public
+    Space serves (`server.py:47-69`);
+  * the low-VRAM `pipeline.components` / `pipeline.device` fix-ups, without
+    which upstream's standalone pipeline crashes under CPU offload — needed on
+    this box's 8 GB RTX 4060;
+  * the rembg `u2net` session pinned to the CPU provider, so background
+    removal never competes with the diffusion model for VRAM
+    (`server.py:105-109`);
+  * the `_all_hooks` offload plus `torch.cuda.empty_cache()` after every
+    generation (`server.py:149-151`) — skipping it leaks VRAM across jobs, and
+    this process is long-lived, which the reference script was not.
+
+The weights live in the Hugging Face cache and the `hy3dgen` package comes
+from a checkout of https://github.com/Tencent-Hunyuan/Hunyuan3D-2 placed on
+`sys.path` (`HUNYUAN_REPO`). Neither is installed on the development machine —
+see `ERR-20261019-004` and the README's limitation section.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import sys
+import time
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from ..config import WorkerConfig
+from . import CapacityError, ContentError, GeneratedMesh, GenerationParams, ProviderError
+
+if TYPE_CHECKING:  # pragma: no cover - typing only
+    from PIL.Image import Image
+
+LOGGER = logging.getLogger(__name__)
+
+MODEL = "tencent/Hunyuan3D-2mv"
+SUBFOLDER = "hunyuan3d-dit-v2-mv-turbo"
+
+#: Hunyuan names views from the *image's* point of view: its "left" shows the
+#: subject facing image-left, which is the subject's own right-hand side. The
+#: reference client performs the same swap when posting to the local server
+#: (`3-design/src/generate/local.ts:36`).
+ROLE_TO_HUNYUAN = {"FRONT": "front", "BACK": "back", "LEFT": "right", "RIGHT": "left"}
+VIEW_KEYS = ("front", "left", "back", "right")
+
+
+class HunyuanProvider:
+    """One pipeline, loaded once, reused for every job in this process."""
+
+    name = "hunyuan"
+
+    def __init__(self, config: WorkerConfig) -> None:
+        self._config = config
+        self._pipeline: Any = None
+        self._device = "unknown"
+        self._remove_background: Any = None
+
+    # ------------------------------------------------------------------ boot
+
+    def _prepare_environment(self) -> None:
+        """Mirror the reference script's env preamble (`server.py:93-99`)."""
+        root = Path(self._config.hunyuan_repo).resolve().parent
+        os.environ.setdefault("HF_HOME", str(root / "cache" / "huggingface"))
+        os.environ.setdefault("HY3DGEN_MODELS", str(root / "models"))
+        os.environ.setdefault("U2NET_HOME", str(root / "models" / "rembg"))
+        os.environ.setdefault("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
+        # rembg's remove() uses ONNX masks with alpha_matting=False. Avoid
+        # compiling the unused pymatting kernels on first launch; PyTorch
+        # inference is unaffected.
+        os.environ.setdefault("NUMBA_DISABLE_JIT", "1")
+
+    def load(self) -> None:
+        repo = Path(self._config.hunyuan_repo)
+        if not repo.is_dir():
+            raise ProviderError(
+                f"HUNYUAN_REPO {repo} is not a directory; clone "
+                "https://github.com/Tencent-Hunyuan/Hunyuan3D-2 first (see README)"
+            )
+        self._prepare_environment()
+        resolved = str(repo.resolve())
+        if resolved not in sys.path:
+            sys.path.insert(0, resolved)
+
+        import torch
+        from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline
+
+        if not torch.cuda.is_available():
+            raise ProviderError("no CUDA GPU found (torch.cuda.is_available() == False)")
+
+        LOGGER.info("loading %s/%s (low_vram=%s)", MODEL, SUBFOLDER, self._config.low_vram)
+        low_vram = self._config.low_vram
+        pipeline = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(
+            MODEL,
+            subfolder=SUBFOLDER,
+            variant="fp16",
+            device="cpu" if low_vram else "cuda",
+        )
+        pipeline.enable_flashvdm()
+        if low_vram:
+            # Upstream's standalone pipeline does not inherit DiffusionPipeline's
+            # components property; its offload helper nevertheless expects it.
+            pipeline.components = {
+                "conditioner": pipeline.conditioner,
+                "model": pipeline.model,
+                "vae": pipeline.vae,
+            }
+            pipeline.enable_model_cpu_offload()
+            # Tensors are prepared on the execution GPU while hooks move modules.
+            pipeline.device = torch.device("cuda:0")
+
+        self._pipeline = pipeline
+        self._device = torch.cuda.get_device_name(0)
+
+        from rembg import new_session, remove
+
+        # Pin the classic rembg model rather than following changed package defaults.
+        session = new_session("u2net", providers=["CPUExecutionProvider"])
+        self._remove_background = lambda image: remove(
+            image, session=session, bgcolor=[255, 255, 255, 0]
+        )
+        LOGGER.info("pipeline ready on %s", self._device)
+
+    @property
+    def device(self) -> str:
+        return self._device
+
+    # ----------------------------------------------------------------- views
+
+    def decode_views(self, views: "dict[str, Image]") -> "dict[str, Image]":
+        """Map backend roles onto Hunyuan's names and cut out opaque photos.
+
+        An image that already carries an alpha cut-out is passed through; a
+        fully opaque photograph is segmented with rembg, exactly as the
+        reference server does (`server.py:72-87`).
+        """
+        images: dict[str, Image] = {}
+        for role, image in views.items():
+            key = ROLE_TO_HUNYUAN.get(role.upper())
+            if key is None:
+                continue
+            rgba = image.convert("RGBA")
+            if rgba.getchannel("A").getextrema()[0] == 255:
+                if self._remove_background is None:
+                    raise ProviderError("provider.load() has not run")
+                rgba = self._remove_background(rgba.convert("RGB"))
+            images[key] = rgba
+        if "front" not in images:
+            raise ContentError("a FRONT view is required to generate a vehicle")
+        # Preserve the model's preferred ordering for reproducibility.
+        return {key: images[key] for key in VIEW_KEYS if key in images}
+
+    # ------------------------------------------------------------- inference
+
+    def generate(
+        self, views: "dict[str, Image]", params: GenerationParams
+    ) -> GeneratedMesh:
+        if self._pipeline is None:
+            raise ProviderError("provider.load() has not run")
+        import torch
+
+        images = self.decode_views(views)
+        started = time.time()
+        try:
+            mesh = self._pipeline(
+                image=images,
+                num_inference_steps=int(params.steps),
+                octree_resolution=int(params.octree),
+                num_chunks=int(params.chunks),
+                guidance_scale=float(params.guidance),
+                generator=torch.manual_seed(int(params.seed)),
+                output_type="trimesh",
+            )[0]
+            for hook in getattr(self._pipeline, "_all_hooks", []):
+                hook.offload()
+            torch.cuda.empty_cache()
+        except torch.cuda.OutOfMemoryError as error:
+            torch.cuda.empty_cache()
+            raise CapacityError(
+                "GPU ran out of memory; restart the worker with LOW_VRAM=true "
+                "or lower OCTREE"
+            ) from error
+        shape_seconds = time.time() - started
+
+        metadata: dict[str, Any] = {
+            "provider": self.name,
+            "model": MODEL,
+            "modelVersion": SUBFOLDER,
+            "device": self._device,
+            "lowVram": self._config.low_vram,
+            "views": list(images),
+            "vertexCount": int(len(mesh.vertices)),
+            "faceCount": int(len(mesh.faces)),
+            "shapeSeconds": round(shape_seconds, 3),
+            **params.as_metadata(),
+        }
+
+        colors = None
+        if params.include_color:
+            from ..photo_colors import project_colors
+
+            started = time.time()
+            try:
+                colors, info = project_colors(mesh, images)
+            except ValueError as error:
+                # No surface was observed in any photograph: a content fault,
+                # not a system fault. Ship the uncoloured shape rather than
+                # failing a job whose geometry is perfectly good.
+                LOGGER.warning("photo colour transfer skipped: %s", error)
+                metadata["colorMode"] = "none"
+                metadata["colorSkippedReason"] = str(error)
+            else:
+                metadata["colorMode"] = "photo-projection"
+                metadata["colorCoverage"] = round(float(info["coverage"]), 4)
+                metadata["colorViews"] = info["views"]
+                metadata["colorSeconds"] = round(time.time() - started, 3)
+        else:
+            metadata["colorMode"] = "none"
+
+        LOGGER.info(
+            "generated %d triangles from %s in %.1fs",
+            len(mesh.faces),
+            "/".join(images),
+            shape_seconds,
+        )
+        return GeneratedMesh(mesh=mesh, metadata=metadata, vertex_colors=colors)

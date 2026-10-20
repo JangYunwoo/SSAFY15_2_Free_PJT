@@ -397,7 +397,7 @@ export class World {
       box(4.2, 0.16, 1.2, dp, 0, 0.0, 1.1, dock);
       this.duckBoats = [];
       ['#ffd166', '#fff8ec', '#ffb7c8', '#9fd8f5'].forEach((c, i) => {
-        const b = new THREE.Group(); b.position.set(-1.6 + i * 1.05, -0.12, 2.5); b.rotation.y = Math.PI;
+        const b = new THREE.Group(); b.position.set(-2.1 + i * 1.4, -0.12, 2.8); b.rotation.y = Math.PI; b.scale.setScalar(1.6);
         sph(0.42, c, 0, 0, 0, b, 0.85, 0.5, 1.2);
         sph(0.22, c, 0, 0.42, 0.42, b);
         const bk = new THREE.Mesh(GS.cone ||= new THREE.ConeGeometry(1, 1, 12), mat('#ff9f43')); bk.scale.set(0.08, 0.18, 0.08); bk.rotation.x = Math.PI / 2; bk.position.set(0, 0.4, 0.66); b.add(bk);

@@ -6,6 +6,10 @@ import { LANDMARKS, GU } from './seoulMap.js';
 import { box, mat, makeSign, makeChicken } from './world.js';
 import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
+import { buildWorldcupStadium } from './worldcupStadium.js';
+import { buildJamsilBallpark } from './jamsilBallpark.js';
+import { buildGocheokDome } from './gocheokDome.js';
+import { createBaseball } from './minigames/baseball.js';
 
 const RED = '#a8322d', DAN = '#3d8a6e', GIWA = '#4a4f58', STONE = '#c9c1b2', STONE2 = '#b3ab9b', WHITE = '#f1ece2';
 let VC; // 공용 정점색 재질
@@ -108,16 +112,12 @@ const B = {
     world.interactables.push({ x: l.x + tx, z: l.z + tz - 0.5, r: 1.3, label: '망원경으로 서울 내려다보기', kind: 'tour' });
     sign('북악스카이웨이', '북악스카이웨이 팔각정 (종로구)', ['북악산 고갯길을 따라 달리는 북악스카이웨이, 그 꼭대기의 팔각정이에요.', '망원경으로 서울을 내려다볼 수 있어요.\n해가 진 뒤에 오면 반짝이는 야경이 정말 멋져요!'], -2.0, 1.0);
   },
-  // ── 송파구: 잠실야구장 (홈런 더비) ── 문은 북쪽(-z)
+  // ── 송파구: 잠실야구장 (홈런 더비) ── 문은 남쪽(+z)
   ballpark({ M, col, sign, marker, mini }) {
-    M.box(3.4, 0.04, 3.4, '#5fae4a', 0, 0.02, 0.1);                         // 잔디
-    M.box(1.6, 0.05, 1.6, '#c98a46', 0, 0.03, 0.9, Math.PI / 4);              // 내야 흙
-    for (const [x, z, w, d] of [[0, 1.75, 3.6, 0.5], [-1.75, 0.3, 0.5, 2.9], [1.75, 0.3, 0.5, 2.9]]) M.box(w, 0.9, d, '#2f6fd8', x, 0.45, z); // 관중석
-    for (const x of [-1.6, 1.6]) { M.box(0.12, 3.2, 0.12, '#d8d4cc', x, 1.6, -1.5); M.box(0.6, 0.3, 0.12, '#fff3b0', x, 3.25, -1.5); } // 조명탑
-    col(-2.0, 2.0, 1.5, 2.0); col(-2.0, -1.5, -1.2, 1.8); col(1.5, 2.0, -1.2, 1.8);
-    marker(0, 2.2, -1.1);
-    mini('homerun', '잠실야구장 홈런 더비', 0, -1.1, 0, -2.6, 1.4);
-    sign('잠실야구장', '잠실야구장 (송파구)', ['프로야구 팀들의 홈구장, 잠실야구장이에요.\n오늘은 홈런 더비가 열려요!'], 1.2, -1.6, Math.PI);
+    buildJamsilBallpark({ M, col });
+    marker(0, 2.2, 1.1);
+    mini('homerun', '잠실야구장 홈런 더비', 0, 1.1, 0, 2.6, 1.4);
+    sign('잠실야구장', '잠실야구장 (송파구)', ['프로야구 팀들의 홈구장, 잠실야구장이에요.\n오늘은 홈런 더비가 열려요!'], 1.2, 2.5);
   },
   // ── 강서구: 마곡 서울식물원 (물 주기) ── 문은 동쪽(+x)
   botanic({ M, col, sign, marker, mini, add }) {
@@ -191,12 +191,48 @@ const B = {
     sign('흥인지문', '흥인지문 (동대문)', ['한양도성의 동쪽 대문, 흥인지문이에요.\n흔히 동대문이라고 불러요.'], 1.6, 1.4);
   },
   ddp({ M, col, sign }) {
-    const g = new THREE.SphereGeometry(1, 10, 5).toNonIndexed();
-    M.geom(g, '#c5cad1', 0, 0.7, 0, 0.2, 3.0, 1.1, 2.0);
-    M.geom(g, '#d7dbe0', 0.6, 0.9, -0.2, 0.2, 2.0, 0.9, 1.4);
-    for (let i = 0; i < 7; i++) M.box(0.04, 0.9, 1.8, '#aab0b8', -2.2 + i * 0.7, 0.8, 0, 0.2);
-    M.box(0.9, 0.9, 0.08, '#2c3440', -0.6, 0.45, 1.75, 0.2);
-    col(-2.6, 2.6, -1.6, 1.6);
+    // 하나로 이어지는 비대칭 은빛 지붕. 외피와 패널 선이 같은 곡면을 사용한다.
+    const surface = (nx, ny, nz, lift = 0) => new THREE.Vector3(
+      2.95 * nx * (1 + 0.1 * nz) + 0.22 * ny,
+      Math.max(0.16, 0.65 + 1.15 * ny * (1 - 0.2 * nx)) + lift,
+      1.65 * nz * (1 - 0.12 * nx) + 0.12 * nx,
+    );
+    const shell = new THREE.SphereGeometry(1, 48, 24);
+    const positions = shell.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      const p = surface(positions.getX(i), positions.getY(i), positions.getZ(i));
+      positions.setXYZ(i, p.x, p.y, p.z);
+    }
+    shell.computeVertexNormals();
+    M.geom(shell, '#cbd0d6');
+    shell.dispose();
+    const panelLine = (points) => {
+      const curve = new THREE.CatmullRomCurve3(points);
+      const line = new THREE.TubeGeometry(curve, points.length * 2, 0.004, 3, false);
+      M.geom(line, '#aeb7c0');
+      line.dispose();
+    };
+    const panelPoint = (phi, theta) => surface(
+      Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta), 0.012,
+    );
+    for (let row = 1; row <= 12; row++) {
+      const phi = 0.18 + row * 0.135;
+      panelLine(Array.from({ length: 65 }, (_, i) => panelPoint(phi, i * Math.PI / 32)));
+    }
+    for (let column = 0; column < 40; column++) {
+      const theta = column * Math.PI / 20;
+      panelLine(Array.from({ length: 25 }, (_, i) => panelPoint(0.2 + i * 1.58 / 24, theta)));
+    }
+    // 곡면 앞쪽의 낮은 유리 입구와 출입문.
+    M.box(1.6, 0.52, 0.16, '#354b5e', -0.35, 0.3, 1.58);
+    for (let i = 0; i < 5; i++) {
+      M.box(0.035, 0.52, 0.18, '#b7c0c9', -1.1 + i * 0.375, 0.3, 1.6);
+    }
+    M.box(0.5, 0.44, 0.03, '#20323f', -0.35, 0.25, 1.68);
+    M.box(0.035, 0.44, 0.04, '#cbd0d6', -0.35, 0.25, 1.7);
+    col(-1.8, 1.8, -1.75, 1.75);
+    col(-2.6, -1.8, -1.3, 1.3); col(1.8, 2.6, -1.3, 1.3);
+    col(-3.0, -2.6, -0.8, 0.8); col(2.6, 3.0, -0.8, 0.8);
     sign('DDP', '동대문디자인플라자 (중구)', ['은빛 곡선의 동대문디자인플라자(DDP)예요.\n밤새 불 켜진 동대문 패션타운이 바로 옆!'], -2.6, -2.1);
   },
   sungnyemun({ M, col, sign }) {
@@ -488,23 +524,7 @@ const B = {
   },
   // ── 마포구: 서울월드컵경기장 ──
   worldcup({ M, col, sign, marker, mini }) {
-    const n = 26, rx = 4.0, rz = 3.2;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2, x = Math.cos(a) * rx, z = Math.sin(a) * rz;
-      const len = (2 * Math.PI * Math.hypot(rx, rz) / Math.SQRT2) / n + 0.08;
-      if (Math.abs(a - Math.PI / 2) < 0.18) { M.box(len, 0.3, 0.6, '#c9c4b8', x, 1.25, z, -a + Math.PI / 2); continue; } // 입구
-      M.box(len, 1.4, 0.6, '#d9d4c8', x, 0.7, z, -a + Math.PI / 2);
-      M.box(len, 0.08, 1.4, '#fbfaf6', Math.cos(a) * (rx - 0.2), 1.75, Math.sin(a) * (rz - 0.2), -a + Math.PI / 2, -0.25);
-      if (i % 3 === 0) M.box(0.08, 1.4, 0.08, '#e8e4dc', Math.cos(a) * (rx + 0.2), 2.1, Math.sin(a) * (rz + 0.2));
-    }
-    M.box(5.4, 0.03, 3.8, '#5fae3e', 0, 0.02, 0);
-    M.box(0.05, 0.035, 3.8, '#ffffff', 0, 0.025, 0); M.box(5.4, 0.035, 0.05, '#ffffff', 0, 0.025, 1.9); M.box(5.4, 0.035, 0.05, '#ffffff', 0, 0.025, -1.9);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      if (Math.abs(a - Math.PI / 2) < 0.18) continue;
-      const x = Math.cos(a) * rx, z = Math.sin(a) * rz;
-      col(x - 0.45, x + 0.45, z - 0.45, z + 0.45);
-    }
+    buildWorldcupStadium({ M, col });
     // 미니게임: 3:3 축구 (경기장 한가운데)
     marker(0, 2.3, 0);
     mini('soccer', '3:3 축구 시작', 0, 0.2, 0, 1.4, 2.0);
@@ -558,15 +578,25 @@ const B = {
     col(-2.5, 2.5, -1.0, 0.2);
     sign('목동 아파트 단지', '목동 (양천구)', ['반듯반듯한 아파트 단지가 끝없이 이어지는 목동이에요.\n안양천 산책로가 바로 옆이에요.'], 0, 1.4);
   },
-  gocheok({ M, col, sign, marker, mini }) {
-    M.cyl(3.0, 3.0, 1.2, '#c9cdd3', 0, 0.6, 0, 16);
-    M.geom(new THREE.SphereGeometry(3.1, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(), '#eef0f2', 0, 1.2, 0, 0, 1, 0.45, 1);
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; M.box(0.1, 1.4, 0.1, '#9aa1aa', Math.cos(a) * 3.05, 1.5, Math.sin(a) * 3.05); }
-    M.box(1.2, 0.8, 0.1, '#2f4f8f', 0, 0.5, 3.0);
-    col(-2.8, 2.8, -2.8, 2.8);
+  gocheok({ M, col, sign, marker, mini, add }) {
+    buildGocheokDome({ M, col });
+    for (const [text, w, h, y, color] of [
+      ['GOCHEOK', 1.1, 0.17, 2.27, '#596d7b'],
+      ['SKY DOME', 2.1, 0.32, 1.98, '#a99b69'],
+      ['고척스카이돔', 1.1, 0.17, 1.68, '#566d7e'],
+    ]) {
+      const name = new THREE.Mesh(rbox(w, h, 0.025), toonMat({ map: signTexture(text, { w: 384, h: 48, size: 37, bg: '#bac4ca', fg: color }) }));
+      name.position.set(0, y, 2.47); add(name);
+    }
+    for (const x of [-1.34, 1.34]) {
+      const banner = new THREE.Mesh(rbox(0.38, 0.48, 0.035), toonMat({ map: signTexture('HEROES', { w: 128, h: 96, size: 25, bg: '#73334a', fg: '#fff4e4' }) }));
+      banner.position.set(x, 0.84, 2.44); add(banner);
+    }
+    const sculpture = createBaseball(0.37);
+    sculpture.position.set(-2.35, 0.8, 2.5); add(sculpture);
     // 미니게임: 캐치볼 (돔 입구 앞)
     marker(-0.5, 2.4, 3.7);
-    mini('catchball', '고척돔 캐치볼', -0.5, 3.7, -0.6, 3.8, 1.6); // 돔 앞 길이 좁아서 돌아올 자리도 문 앞
+    mini('catchball', '고척돔 수비왕', -0.5, 3.7, -0.6, 3.8, 1.6); // 돔 앞 길이 좁아서 돌아올 자리도 문 앞
     sign('고척스카이돔', '고척스카이돔 (구로구)', ['우리나라 첫 돔 야구장, 고척스카이돔이에요.\n구로구엔 구로디지털단지도 있어요.'], 1.4, 3.4);
   },
   gasan({ M, col, sign, marker, mini }) {

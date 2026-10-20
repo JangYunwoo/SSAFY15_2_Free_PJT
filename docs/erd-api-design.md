@@ -4,15 +4,16 @@
 - 대상: MVP 1~8 전체 확장 구조
 - 우선 구현: MVP 2 회원·과일 수집 퀘스트·코인 보상
 - DB 목표: PostgreSQL
+- MVP 4 상세 설계: `docs/mvp4.md`
 
 ## 1. 문서 목적
 
-현재 코드는 `Player`, `PlayerItem`, `GameRecord` 중심의 데모 구조다. MVP 2부터 회원 인증, 퀘스트 진행, 인벤토리, 코인 거래 기록이 필요하다. 이후 AI 자동차, 멀티플레이, 부동산, 거래소까지 확장해도 공통 구조를 다시 만들지 않도록 데이터 경계와 API 규칙을 먼저 고정한다.
+현재 코드는 `Player`, `PlayerItem`, `GameRecord` 중심의 데모 구조다. MVP 2부터 회원 인증, 퀘스트 진행, 인벤토리, 코인 거래 기록이 필요하다. 이후 AI 자동차, 창작 거래소, 부동산, 생활·치장, 콘텐츠 확장, 멀티플레이까지 확장해도 공통 구조를 다시 만들지 않도록 데이터 경계와 API 규칙을 먼저 고정한다.
 
 이 문서에서 확정하는 것:
 
 - MVP 1~8이 공유할 도메인 경계
-- MVP 2에서 실제 생성할 물리 테이블과 제약조건
+- MVP 2에서 실제 생성할 물리 테이블과 MVP 4 창작 거래소의 구현 계약
 - 클라이언트가 조작할 수 없는 서버 중심 경제 처리
 - 중복 요청, 동시 요청, 재접속 처리
 - 이후 MVP가 연결될 확장 지점
@@ -72,11 +73,11 @@
 | 1 | 서울섬 탐험 | 월드, 장소, NPC, 마지막 위치 |
 | 2 | 퀘스트·수입 | 계정, 퀘스트 실행, 수집, 인벤토리, 코인 원장 |
 | 3 | AI 자동차 | 업로드 파일, 생성 작업, 고유 자산, 차량 |
-| 4 | 게임·멀티플레이 | 방, 참가자, 경기 세션, 이벤트, 결과 |
+| 4 | 창작 거래소 | 제작자 디자인·버전, 호환 템플릿, 판매 글, 구매, 개인 사용권, 적용, 정산·검수 |
 | 5 | 집·부동산 | 필지, 부동산 자산, 공간, 가구 배치 |
 | 6 | 생활·치장 | 상점 상품, 구매, 장착 슬롯, 외형 |
 | 7 | 콘텐츠 확장 | 교통 서비스, 탑승 기록, 추가 게임·퀘스트 |
-| 8 | 창작 거래소 | 판매 글, 거래, 소유권 이전, 사용권, 정산 |
+| 8 | 게임·멀티플레이 | 방, 참가자, 경기 세션, 이벤트, 결과 |
 
 ## 5. 전체 논리 ERD
 
@@ -111,8 +112,18 @@ erDiagram
     OWNED_ASSET ||--o| PROPERTY_INSTANCE : details
     OWNED_ASSET ||--o| GENERATED_ASSET : details
 
-    UPLOADED_FILE ||--o{ GENERATION_JOB : inputs
-    GENERATION_JOB ||--o| GENERATED_ASSET : produces
+    GENERATION_JOB ||--o{ GENERATION_JOB_INPUT : receives
+    UPLOADED_FILE ||--o{ GENERATION_JOB_INPUT : supplies
+    UPLOADED_FILE ||--o{ GENERATION_ARTIFACT : stores
+    GENERATION_JOB ||--o| GENERATION_ARTIFACT : previews
+    GENERATION_ARTIFACT ||--o| GENERATED_ASSET : purchased_as
+    VEHICLE_TEMPLATE ||--o{ GENERATION_JOB : constrains
+    ITEM_DEFINITION ||--o{ VEHICLE_TEMPLATE : prices
+    ASSET_STYLE_PROFILE ||--o{ GENERATION_JOB : styles
+    VEHICLE_TEMPLATE ||--o{ VEHICLE_INSTANCE : drives
+    PLAYER ||--o{ PLAYER_VEHICLE_SELECTION : selects
+    WORLD ||--o{ PLAYER_VEHICLE_SELECTION : scopes
+    OWNED_ASSET ||--o{ PLAYER_VEHICLE_SELECTION : active_vehicle
 
     GAME_DEFINITION ||--o{ GAME_SESSION : starts
     ROOM ||--o{ ROOM_MEMBER : contains
@@ -124,9 +135,13 @@ erDiagram
     PROPERTY_INSTANCE ||--|| SPACE_INSTANCE : contains
     SPACE_INSTANCE ||--o{ PLACED_ASSET : contains
 
-    OWNED_ASSET ||--o{ MARKET_LISTING : listed_as
-    MARKET_LISTING ||--o| MARKET_TRADE : completes
-    MARKET_TRADE ||--o{ ASSET_LICENSE : grants
+    PLAYER ||--o{ CREATOR_DESIGN : creates
+    CREATOR_DESIGN ||--o{ DESIGN_VERSION : versions
+    DESIGN_VERSION ||--o{ DESIGN_TEMPLATE_COMPATIBILITY : fits
+    DESIGN_VERSION ||--o{ MARKET_LISTING : offered_as
+    MARKET_LISTING ||--o{ MARKET_PURCHASE : receives
+    MARKET_PURCHASE ||--|| DESIGN_LICENSE : grants
+    DESIGN_LICENSE ||--o{ DESIGN_APPLICATION : authorizes
 ```
 
 ## 6. MVP 2 물리 ERD
@@ -747,48 +762,111 @@ inventory_stack.quantity 변경
 
 추가 테이블:
 
-- `uploaded_files`
-- `generation_jobs`
-- `owned_assets`
-- `generated_assets`
-- `asset_files`
-- `vehicle_instances`
-- `coin_holds`
+- `uploaded_files`: 원본·worker 결과 파일 메타데이터와 7일 만료
+- `generation_jobs`: 모델·템플릿·스타일 버전, 세부 상태, worker lease·재시도
+- `generation_job_inputs`: FRONT 필수, BACK·LEFT·RIGHT 선택 입력
+- `generation_artifacts`: 결제 전 임시 GLB·썸네일과 자동 검사 결과
+- `vehicle_templates`: 바퀴·좌석·충돌·공통 주행 성능
+- `asset_style_profiles`: 서울섬 셰이더·재질·팔레트 버전
+- `owned_assets`, `generated_assets`, `asset_files`: 결제 후 영구 자산과 파일
+- `vehicle_instances`: 생성 외형과 공통 차량 템플릿 연결
+- `player_vehicle_selections`: 월드별 현재 자동차
 
-API:
+`coin_holds`는 MVP 3 자동차 생성에 사용하지 않는다. 미리보기까지 무료이고 저장 성공 시 서버 가격으로 즉시 결제한다.
+
+사용자 API:
 
 - `POST /api/v1/uploads/presign`
 - `POST /api/v1/uploads/{fileId}/finalize`
 - `POST /api/v1/generation-jobs`
 - `GET /api/v1/generation-jobs/{jobId}`
-- `GET /api/v1/me/assets`
-- `POST /api/v1/me/vehicles/{assetId}/select`
+- `POST /api/v1/generation-jobs/{jobId}/retry`
+- `POST /api/v1/generation-jobs/{jobId}/cancel`
+- `POST /api/v1/generation-jobs/{jobId}/save`
+- `GET /api/v1/me/assets?type=VEHICLE`
+- `PUT /api/v1/me/worlds/{worldId}/active-vehicle`
+
+worker API:
+
 - `POST /internal/v1/generation-jobs/claim`
 - `POST /internal/v1/generation-jobs/{jobId}/heartbeat`
 - `POST /internal/v1/generation-jobs/{jobId}/complete`
 - `POST /internal/v1/generation-jobs/{jobId}/fail`
 
-AI 생성은 오래 걸리므로 결제 코인을 즉시 차감하지 않는다. 시작 시 `HELD`, 성공 시 `CAPTURED`, 실패·시간 초과 시 `RELEASED`로 처리한다.
+생성 요청은 `inputs: [{fileId, viewRole}]`을 받으며 FRONT 1장을 필수로 한다. 저장 요청에는 `Idempotency-Key`가 필요하다. 서버는 SUCCEEDED·자동 검사 통과·미구매 상태를 확인한 뒤 코인 차감, 원장, 소유 자산, 차량 상세와 소유권 기록을 하나의 트랜잭션으로 만든다. 같은 작업 결과는 한 번만 구매된다.
 
-### 12.2 MVP 4 게임·멀티플레이
+생성 GLB는 외형으로만 사용한다. 바퀴·좌석·충돌·속도·가속·조향은 버전이 고정된 `vehicle_templates`가 제공한다. 임시 원본과 artifact는 7일 후 삭제하고 구매한 GLB만 영구 자산으로 승격한다.
 
-추가 테이블:
+### 12.2 MVP 4 창작 거래소
 
-- `game_definitions`, `rooms`, `room_members`
-- `game_sessions`, `game_participants`
-- `game_events`, `game_results`
+#### 제품 불변 조건
 
-API:
+- 제작자가 원본 디자인을 계속 보유하고 검수된 immutable 버전의 영구 `PERSONAL_USE` 사용권만 판매한다.
+- 사용권은 양도·재판매·재허락·만료·원본 파일 내보내기를 지원하지 않는다.
+- 한 판매 글은 여러 구매자에게 사용권을 발급하며 구매 후에도 ACTIVE다.
+- 자동차 디자인은 외형뿐이다. 레벨 1·2·3과 속도·가속·조향·충돌·좌석은 서버 기능 템플릿이 결정한다.
+- `FURNITURE_DESIGN`, `CHARACTER_ACCESSORY`는 generic template instance 적용 경계까지만 MVP 4에 포함한다. 전체 집·치장 시스템은 각각 MVP 5·6 범위다.
+- `HOUSE_EXTERIOR`는 문·창문 anchor, 출입, 충돌, 내부 연결, 재접속 PoC를 통과한 feature flag에서만 허용하고 공간 장식물은 제외한다.
 
-- `POST /api/v1/rooms`
-- `POST /api/v1/rooms/{roomId}/join`
-- `POST /api/v1/rooms/{roomId}/leave`
-- `POST /api/v1/rooms/{roomId}/start`
-- `GET /api/v1/game-sessions/{sessionId}`
-- `GET /api/v1/me/game-results`
-- WebSocket `/ws/v1/rooms/{roomId}`
+#### 물리 테이블과 핵심 제약
 
-최종 점수·순위·코인은 서버가 확정한다. 연결 종료 후 기본 20초 재접속 유예를 둔다.
+| 테이블 | 핵심 컬럼 | 필수 제약 |
+|---|---|---|
+| `creator_designs` | `id`, `creator_player_id`, `category`, `status`, timestamps | creator·category 불변, 허용 category CHECK |
+| `design_versions` | `id`, `design_id`, `version_no`, `source_asset_id`, `sanitized_asset_file_id`, `content_digest`, `moderation_status` | `UNIQUE(design_id, version_no)`, digest 불변 |
+| `design_template_compatibility` | `design_version_id`, `template_id`, `template_version`, `slot` | 조합 UNIQUE, 서버 작성 |
+| `market_listings` | `id`, `design_version_id`, `creator_player_id`, `price`, `status`, `row_version` | `price > 0`, version별 ACTIVE partial UNIQUE |
+| `fee_policies` | `id`, `version`, `fee_rate`, `rounding_rule`, `active_from` | version UNIQUE, 과거 정책 수정 금지 |
+| `market_purchases` | listing·design version·buyer·creator, gross·fee·net, 세 원장 ID, `fee_policy_id`, `business_operation_id` | 금액 비음수, `gross = fee + net`, operation UNIQUE |
+| `design_licenses` | `design_version_id`, `licensee_player_id`, `source_purchase_id`, `grant_type`, `enforcement_status`, `granted_at` | `(design_version_id, licensee_player_id)` UNIQUE, `grant_type=PERSONAL_USE` |
+| `design_applications` | license·licensee·target·template version·slot·status, timestamps | target/slot별 ACTIVE partial UNIQUE |
+| `moderation_actions` | design version, actor, 이전·이후 상태, 사유·근거·시각 | append-only |
+| `content_reports` | reporter, target type·ID, reason, details, status | 허용 target CHECK, reporter·target·reason UNIQUE |
+
+판매 글 상태는 `DRAFT → ACTIVE → DELISTED`와 관리자 `ACTIVE ↔ SUSPENDED`만 허용한다. 구매는 상태를 바꾸지 않는다. 디자인 검수는 `PENDING → APPROVED/REJECTED/HIDDEN`이며 새 버전마다 다시 검수한다. 제작자 delist는 신규 구매만 막고 기존 사용권은 유지한다. 관리자 HIDDEN은 listing과 새 application을 차단하고 현재 application을 BLOCKED로 만들되 구매·사용권 이력은 보존한다.
+
+#### 사용자 API
+
+- `GET /api/v1/design-templates`
+- `GET /api/v1/me/designs`
+- `POST /api/v1/designs/{designId}/submit`
+- `GET /api/v1/market/listings`
+- `GET /api/v1/market/listings/{listingId}`
+- `POST /api/v1/market/listings`
+- `DELETE /api/v1/market/listings/{listingId}`
+- `POST /api/v1/market/listings/{listingId}/purchase`
+- `GET /api/v1/me/market/purchases`
+- `GET /api/v1/me/market/sales`
+- `GET /api/v1/me/licenses`
+- `PUT /api/v1/me/design-applications/{targetType}/{targetId}`
+- `DELETE /api/v1/me/design-applications/{targetType}/{targetId}`
+- `POST /api/v1/reports`
+
+관리자 API는 report 조회·처리와 design version 승인·거절·숨김·복원을 `/api/v1/admin` 아래에서 제공한다. 모든 cookie mutation은 CSRF 검증을 적용하고 검수 명령은 ACTIVE ADMIN 세션과 최근 재인증을 요구한다.
+
+#### 구매 트랜잭션
+
+`POST .../purchase`는 `Idempotency-Key`와 `If-Match`가 필수이며 body에 가격·제작자·category·tier·성능을 받지 않는다.
+
+1. `(actor, operation type, idempotency key)` business operation을 확보하고 request hash에 listing ID·version·명령 의미를 포함한다.
+2. listing과 immutable design version을 잠그고 ACTIVE·APPROVED·가격·version·자기 구매 금지·기존 사용권 부재를 검증한다.
+3. 구매자·제작자·platform treasury 지갑을 UUID 오름차순으로 잠근다.
+4. versioned fee policy와 정수 반올림 규칙으로 `gross_price`, `platform_fee`, `creator_net`을 snapshot한다.
+5. purchase, 영구 license, 구매자 debit, 제작자 credit, platform credit을 하나의 트랜잭션으로 기록하고 저장 응답을 커밋한다.
+
+같은 키·같은 요청은 같은 응답, 같은 키·다른 요청은 `409 IDEMPOTENCY_KEY_REUSED`다. 다른 키로 동시 구매해 license UNIQUE와 충돌하면 `409 ALREADY_LICENSED`이며 추가 원장 leg가 없어야 한다. stale version은 차감 전 `409 PRICE_CHANGED` 또는 `409 STALE_VERSION`이다. outbox는 커밋 후 알림·검색 cache invalidation에만 사용한다. 환불·정정은 원장을 수정·삭제하지 않고 반대 leg를 가진 새 operation과 명시적 license enforcement 상태로 기록한다.
+
+#### 적용·파일·검수
+
+적용 명령은 세션 actor, AVAILABLE license, target 소유권, APPROVED exact design version, category·template family/version·slot 호환성, ACTIVE template과 feature flag를 같은 트랜잭션에서 검증한다. 서버가 기록한 호환 정보만 사용하며 browser의 actor·tier·physics·category·license status를 신뢰하지 않는다.
+
+업로드는 `PRESIGNED → UPLOADED → QUARANTINED → SCANNING → VALIDATED → SANITIZED → MODERATION_PENDING → APPROVED`를 거친다. object 소유 경로·바이트·digest·MIME을 storage에서 확인하고 sandbox resource limit, archive·polyglot·외부 URI·script·NaN/Inf·과대 geometry/texture 검사를 적용한다. 이미지 metadata를 제거하고 canonical GLB derivative를 다시 만든다. source와 storage key는 공개하지 않고 미리보기·적용은 정제된 digest와 짧은 signed URL만 사용한다. 모델·OSS·설정·template·style·입력 계보·라이선스 검토·외부 전송 동의를 버전 기록한다.
+
+#### 측정·검증
+
+무단 접근·위험 파일 공개·검수 우회, 원장 불균형·정산 누락, 중복·stale·재시도 후 추가 차감·사용권은 모두 0건이 Go 조건이다. 정상 완료율과 scan·purchase·application P50/P95는 checksum이 고정된 평가 세트와 내부 파일럿 기준선 이후 목표를 확정한다.
+
+자동차·가구·액세서리별 공개→구매→적용→재접속을 실제 환경에서 실행한다. 같은 키와 다른 키로 각각 동시 20회 구매, 서로 다른 10명의 동시 구매, 가격 변경·delist·suspend와 구매 race, 응답 유실 후 서버 재시작·재시도, 트랜잭션 경계별 process kill, 비호환 template·무사용권 적용, 관리자 아닌 검수, direct URL·cache 우회를 검증한다. 결과는 각 구매당 license·debit·creator credit·platform credit 1건이고 원장 합이 0이어야 한다. house exterior는 PoC와 feature flag 검증 전 항상 거절한다.
 
 ### 12.3 MVP 5 집·부동산
 
@@ -837,25 +915,25 @@ API:
 
 택시 요금은 서버가 노선 규칙으로 계산한다. 클라이언트가 완료 여부나 요금을 결정하지 않는다.
 
-### 12.6 MVP 8 창작 거래소
+### 12.6 MVP 8 게임·멀티플레이
 
 추가 테이블:
 
-- `market_listings`, `market_trades`
-- `asset_transfers`, `asset_licenses`
-- `content_reports`
+- `game_definitions`, `rooms`, `room_members`
+- `game_sessions`, `game_participants`
+- `game_events`, `game_results`
 
 API:
 
-- `GET /api/v1/market/listings`
-- `POST /api/v1/market/listings`
-- `DELETE /api/v1/market/listings/{listingId}`
-- `POST /api/v1/market/listings/{listingId}/purchase`
-- `GET /api/v1/me/market/trades`
-- `GET /api/v1/me/licenses`
-- `POST /api/v1/reports`
+- `POST /api/v1/rooms`
+- `POST /api/v1/rooms/{roomId}/join`
+- `POST /api/v1/rooms/{roomId}/leave`
+- `POST /api/v1/rooms/{roomId}/start`
+- `GET /api/v1/game-sessions/{sessionId}`
+- `GET /api/v1/me/game-results`
+- WebSocket `/ws/v1/rooms/{roomId}`
 
-소유권 판매와 사용권 판매를 구분한다. 구매 요청에는 가격과 판매자를 받지 않는다. 서버가 현재 판매 글과 자산 소유권을 다시 조회한다.
+최종 점수·순위·코인은 서버가 확정한다. 연결 종료 후 기본 20초 재접속 유예를 둔다.
 
 ## 13. 현재 코드 전환 계획
 
@@ -878,7 +956,7 @@ API:
 | `player.nickname` 로그인 | `auth_identities` LOCAL 로그인 | 계정과 플레이어 분리 |
 | `player.coins` | `players.coin_balance` | 초기 잔액 이전 후 `MIGRATION_OPENING_BALANCE` 원장 생성 |
 | `player_item` | `inventory_stacks` | 아이템 코드 매핑 후 수량 이전 |
-| `game_record` | 이후 `game_results`·랭킹 읽기 모델 | MVP 4에서 전환 |
+| `game_record` | 이후 `game_results`·랭킹 읽기 모델 | MVP 8에서 전환 |
 | JSON 외형·집 | 정규 구조 또는 목적별 JSONB | 해당 MVP에서 단계적 전환 |
 
 현재 데이터가 시연용뿐이면 복잡한 변환 마이그레이션보다 새 PostgreSQL 개발 DB를 만드는 편이 안전하다. 보존해야 할 사용자 데이터가 생긴 뒤에는 Flyway 데이터 마이그레이션을 작성한다.
@@ -949,6 +1027,6 @@ Docker Compose
 - 자동차 생성 비용과 재시도 제한
 - 택시·오리배 요금
 - 부동산 가격·수수료
-- 거래소 수수료·제작자 로열티
+- 거래소 가격 범위·플랫폼 수수료율과 정수 반올림 규칙
 
 MVP 2 기본값은 과일 10개, 과일 10개 차감, 100코인 보상, 반복 시 새 `QuestRun` 생성으로 확정한다.

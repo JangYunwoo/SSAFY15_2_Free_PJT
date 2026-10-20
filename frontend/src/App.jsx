@@ -8,6 +8,7 @@ import MiniHud from './components/MiniHud.jsx';
 import ResultScreen from './components/ResultScreen.jsx';
 import Overlays from './components/Overlays.jsx';
 import ChatBox from './components/ChatBox.jsx';
+import SessionExpired from './components/SessionExpired.jsx';
 
 // 화면 구성: 캔버스(three.js) 위에 React로 그린 HUD·창들을 겹쳐 놓음
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
       .catch((err) => { console.error(err); setError(err?.message?.includes('WebGL') ? '이 브라우저에서는 3D(WebGL)를 켤 수 없어요' : `불러오지 못했어요: ${err?.message || err}`); });
     return () => { alive = false; eng?.dispose(); };
   }, []);
+
 
   // 해 질 녘~새벽엔 원래 서울섬 노을 테마 (body.dusk → CSS 변수가 바뀜)
   useEffect(() => { document.body.classList.toggle('dusk', dusk); }, [dusk]);
@@ -42,6 +44,7 @@ export default function App() {
       {engine && (mode === 'world' || mode === 'interior') && <ChatBox engine={engine} />}
       <MiniHud engine={engine} visible={!!engine && mode === 'mini'} />
       {engine && <ResultScreen engine={engine} />}
+      {engine && <SessionExpired engine={engine} />}
       <Overlays />
       <div id="floaters" ref={floatRef} />
     </>

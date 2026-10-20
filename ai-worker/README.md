@@ -1,0 +1,272 @@
+# Seoul Island AI Worker
+
+Python 3.11 job runner that turns vehicle photographs into platform-ready GLB
+models. It is a **client, not a server**: it polls the Spring backend's
+worker-only queue, runs a generation provider on the local GPU, normalises the
+mesh into the platform's coordinate conventions, renders a thumbnail, uploads
+both artefacts through presigned URLs, and reports the result.
+
+One process owns one GPU and runs one job at a time. Scale by running more
+processes, each with its own `WORKER_ID`.
+
+```
+claim ─▶ download inputs (sha256 verified)
+      ─▶ PREPROCESSING 10
+      ─▶ provider.generate()          ← heartbeat thread keeps the lease alive
+      ─▶ STYLING 70                   ← photo colour already on the vertices
+      ─▶ normalize + measure · OPTIMIZING 85
+      ─▶ assert_conventions · render thumbnail
+      ─▶ PUT model.glb + thumb.png · VALIDATING 95
+      ─▶ complete(dimensions, polygon count, lineage)
+```
+
+## Layout
+
+```
+ai-worker/
+  requirements.txt            base set — worker loop + fake provider, no GPU
+  requirements-gpu.txt        adds Hunyuan3D-2mv (NVIDIA only)
+  seoulisland_worker/
+    __main__.py               python -m seoulisland_worker
+    config.py                 env settings, secret masking, URL redaction
+    backend.py                /internal/v1 client (claim/heartbeat/complete/fail)
+    storage.py                presigned GET + PUT, checksum verification
+    loop.py                   poll → claim → run → report state machine
+    normalize.py              Y-up / front +Z / floor y=0 / metre scaling
+    thumbnail.py              512px numpy software rasterizer (no GL context)
+    photo_colors.py           photo → vertex colour transfer
+    providers/hunyuan.py      real Hunyuan3D-2mv
+    providers/fake.py         deterministic GPU-free provider
+  tests/                      stdlib unittest; no GPU, no network
+```
+
+There is no `pyproject.toml`. The worker is never imported as a library and is
+always started with `python -m seoulisland_worker` from this directory, so
+packaging metadata would be pure ceremony. Dependencies live in the two
+requirements files.
+
+## GLB conventions this worker guarantees
+
+Every model it uploads satisfies all four, verified by `assert_conventions`
+immediately before upload:
+
+| Property  | Guarantee |
+|-----------|-----------|
+| Up axis   | **+Y** |
+| Facing    | vehicle front points at **+Z** |
+| Ground    | lowest vertex sits at **y = 0** (floor contact) |
+| Origin    | centred on **X and Z** |
+| Units     | **metres**; Z extent equals `TARGET_CAR_LENGTH_M` (default 4.3 m) |
+
+The orientation is inherited, not imposed. Hunyuan3D-2mv already emits Y-up
+with the subject facing +Z — the reference project depends on exactly that in
+`3-design/tools/hunyuan-local/photo_colors.py:17-23` (the `BASES` table
+projects the front photo along camera direction `(0,0,1)` and uses `-Y` as the
+image's downward axis) and states it outright in
+`3-design/src/generate/local.ts:26` ("The mesh arrives facing +Z"). Rotating
+here would silently contradict the colour projection that already ran on those
+same vertices, so `normalize_vehicle` only translates and scales:
+
+1. translate X and Z so the bounding box is centred on the origin (the vehicle
+   template positions wheels and seats relative to it);
+2. **uniform** scale by `target_length_m / z_extent` — one factor for all three
+   axes, because a per-axis fit would stretch the car;
+3. translate Y so the lowest vertex lands exactly on `y = 0` — after the scale,
+   since scaling about the origin moves Y.
+
+Vertex order and count are preserved throughout, which is what keeps the
+per-vertex colour array produced during generation valid.
+
+## Cancel and retry semantics
+
+**Cancellation: abandon, never `fail`.** When a heartbeat answers
+`cancelRequested: true`, the worker stops at the next stage boundary, lets the
+heartbeat thread die, and goes back to polling. It sends **no** terminal
+report. Rationale: cancellation is a user action the backend already knows
+about and already has a state machine for. A `fail(CANCELLED_BY_USER)` from
+the worker would race that path, and `retryable=false` on a job the backend
+may have already moved to `CANCELLED` is at best redundant and at worst flips
+the job into `FAILED`. The backend observed our last heartbeat, so it knows the
+worker acknowledged the cancel; the lease then simply expires.
+
+**Lease lost (409 `LEASE_INVALID`): abandon in silence.** Another worker owns
+the job now. Reporting anything would be rejected at best and corrupt the new
+attempt at worst.
+
+**System faults → `fail(retryable=true)`** — GPU OOM, storage 5xx, provider
+crash, job timeout. The backend owns the retry budget. As a courtesy the worker
+downgrades to `retryable=false` once `attemptCount >= MAX_SYSTEM_RETRIES`,
+because asking for a retry that cannot be granted only delays the user's error
+message by one round trip.
+
+**Content faults → `fail(retryable=false)`** — no FRONT view, undecodable
+image, input checksum mismatch, input over `MAX_INPUT_BYTES`, mesh that fails
+the convention check. Re-running identical inputs cannot produce a better
+result, so these must not consume the attempt budget.
+
+**Backend unreachable** (connection refused / timeout / 5xx) is never charged
+to the job: `BackendClient` retries with bounded exponential backoff
+(0.5 s → 15 s cap, 4 attempts) and the poll loop backs off up to 60 s.
+
+**SIGINT / SIGTERM** stop the loop *between* jobs. The current job always runs
+to a terminal report first, so the backend is never left holding a lease it
+cannot reclaim before expiry.
+
+**Heartbeats stop before the terminal report.** `Heartbeat.stop()` waits out
+any beat already in flight and rejects every later one, so `complete` and
+`fail` are always the last call the backend sees for a job — never a liveness
+ping for work that has already finished.
+
+## Secret handling
+
+No log line may contain the worker secret, a lease token, or a full presigned
+URL — the query string of a presigned URL *is* a write capability until it
+expires. `config.mask_secret` renders secrets as `<redacted:xxxxxxxx>` and
+`config.redact` reduces a URL to `scheme://host/<first-segment>/…#<digest>`.
+`WorkerConfig.__repr__` masks the secret, so logging the whole config is safe.
+`test_loop_contract.py` asserts no captured log record from a full job run
+contains the secret, the lease token, or a URL with a query string.
+
+## Environment variables
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BACKEND_URL` | `http://localhost:8080` | Spring backend root; `/internal/v1` is appended |
+| `WORKER_ID` | *(required)* | sent as `X-Worker-Id`; unique per process |
+| `WORKER_SECRET` | *(required)* | sent as `X-Worker-Secret`; never logged |
+| `GENERATION_PROVIDER` | `hunyuan` | `hunyuan` or `fake` |
+| `HUNYUAN_REPO` | *(required for `hunyuan`)* | path to the Hunyuan3D-2 checkout that supplies `hy3dgen` |
+| `LOW_VRAM` | `true` | CPU-offload idle sub-models; required on 8 GB cards |
+| `POLL_INTERVAL_SECONDS` | `3` | sleep when the queue is empty |
+| `HEARTBEAT_INTERVAL_SECONDS` | `20` | background lease renewal period |
+| `JOB_TIMEOUT_SECONDS` | `900` | checked at stage boundaries |
+| `HTTP_TIMEOUT_SECONDS` | `30` | per-request socket timeout |
+| `STEPS` | `5` | `num_inference_steps` (turbo checkpoint) |
+| `OCTREE` | `256` | `octree_resolution` |
+| `GUIDANCE` | `5.0` | `guidance_scale` |
+| `CHUNKS` | `8000` | `num_chunks` |
+| `SEED` | `1234` | fixed seed; same photos → same mesh |
+| `INCLUDE_COLOR` | `true` | transfer photo colour onto vertex colours |
+| `TARGET_CAR_LENGTH_M` | `4.3` | Z extent after normalisation |
+| `MAX_SYSTEM_RETRIES` | `2` | backend's budget, mirrored for the downgrade rule above |
+| `MAX_INPUT_BYTES` | `26214400` | refuse oversized inputs before buffering |
+| `FAKE_DELAY_SECONDS` | `0.05` | artificial pause in the fake provider |
+| `LOG_LEVEL` | `INFO` | standard logging level name |
+
+## GPU-free smoke test
+
+The `fake` provider builds a deterministic box-and-wheels car proportioned from
+the input photographs, so everything downstream of generation runs for real.
+
+```bash
+pip install -r requirements.txt
+GENERATION_PROVIDER=fake \
+BACKEND_URL=http://localhost:8080 \
+WORKER_ID=worker-local WORKER_SECRET=dev-secret \
+python -m seoulisland_worker
+```
+
+PowerShell:
+
+```powershell
+$env:GENERATION_PROVIDER="fake"; $env:WORKER_ID="worker-local"; $env:WORKER_SECRET="dev-secret"
+python -m seoulisland_worker
+```
+
+With no backend running it logs `claim failed, backing off …` and keeps
+retrying — that is the correct behaviour, not a crash.
+
+## Tests
+
+Stdlib `unittest` only; no pytest dependency. No GPU and no network: the
+contract test boots a real `http.server` on an ephemeral loopback port and
+serves both the `/internal/v1` API and the "presigned" object URLs.
+
+```bash
+cd ai-worker
+python -m unittest discover -s tests -v
+```
+
+Coverage: normalisation invariants and idempotence, the six carried-over
+photo-colour cases, and the full loop against the stub backend — call
+sequence, auth header scoping, non-decreasing progress, the two presigned
+PUTs, a GLB that really does come back Y-up/floored/4.3 m long, a 512 px
+transparent thumbnail, `204` idling, `409 LEASE_INVALID` abandonment, cancel
+handling, retryable vs non-retryable failures, and log redaction.
+
+## Installing the real Hunyuan3D-2mv path
+
+Needs an NVIDIA GPU. 8 GB is enough with `LOW_VRAM=true`; the first run
+downloads several GB of weights.
+
+```bash
+# 1. hy3dgen comes from the upstream checkout, NOT from pip.
+git clone --depth 1 https://github.com/Tencent-Hunyuan/Hunyuan3D-2.git /opt/hunyuan/Hunyuan3D-2
+
+# 2. Virtual environment
+python3.11 -m venv /opt/hunyuan/venv
+source /opt/hunyuan/venv/bin/activate      # Windows: \opt\hunyuan\venv\Scripts\activate
+python -m pip install --upgrade pip
+
+# 3. CUDA PyTorch — from the cu124 index, never plain PyPI
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+python -c "import torch; assert torch.cuda.is_available(); print(torch.cuda.get_device_name(0))"
+
+# 4. The rest
+pip install -r requirements-gpu.txt
+
+# 5. Prefetch the weights (otherwise the first job pays for it)
+export HY3DGEN_MODELS=/opt/hunyuan/models
+python - <<'PY'
+import os
+from huggingface_hub import hf_hub_download
+specs = [("tencent/Hunyuan3D-2mv", "hunyuan3d-dit-v2-mv-turbo"),
+         ("tencent/Hunyuan3D-2",   "hunyuan3d-vae-v2-0-turbo")]
+for repo, sub in specs:
+    for name in ("config.yaml", "model.fp16.safetensors"):
+        print("Model:", repo, sub, name, flush=True)
+        hf_hub_download(repo, f"{sub}/{name}",
+                        local_dir=os.path.join(os.environ["HY3DGEN_MODELS"], repo))
+PY
+
+# 6. Run
+export HUNYUAN_REPO=/opt/hunyuan/Hunyuan3D-2
+export GENERATION_PROVIDER=hunyuan LOW_VRAM=true
+export WORKER_ID=gpu-01 WORKER_SECRET=...
+python -m seoulisland_worker
+```
+
+`HF_HOME`, `HY3DGEN_MODELS`, `U2NET_HOME`, `HF_HUB_DISABLE_IMPLICIT_TOKEN` and
+`NUMBA_DISABLE_JIT` default to sensible values derived from `HUNYUAN_REPO`'s
+parent directory (`providers/hunyuan.py::_prepare_environment`); set them
+yourself to override.
+
+The pipeline is loaded **once at worker start**, not per job, and after every
+generation the worker runs the `_all_hooks` offload plus
+`torch.cuda.empty_cache()` — the reference script could skip that because it
+was short-lived; a long-running worker cannot.
+
+## Limitation — the real Hunyuan path is unverified on this machine
+
+**`ERR-20261019-004`.** The development box has an RTX 4060 (8 GB), but the
+Hunyuan3D-2mv weights are not in the Hugging Face cache (`D:\hf-cache\hub`
+holds only Qwen2.5, faster-whisper and wav2vec2) and there is no Hunyuan3D-2
+checkout on disk. The one-time install above — repository clone, CUDA PyTorch,
+several GB of weights — has never been run here.
+
+Consequently:
+
+* `providers/hunyuan.py` is complete and ported line-for-line from the proven
+  reference server, **but it has not been executed**. No claim in this
+  repository should be read as "the real generation path was run and passed".
+* Everything *around* it is verified end to end with the `fake` provider:
+  the queue protocol, checksum verification, normalisation, convention checks,
+  thumbnail rendering, presigned uploads, the completion payload, and all four
+  failure modes.
+* The `fake` provider does not exercise the photo-colour transfer path
+  (`INCLUDE_COLOR`); that code is covered separately by the six cases in
+  `tests/test_photo_colors.py`, carried over from the reference project.
+
+To close this out, run the install sequence on a GPU machine, start the worker
+with `GENERATION_PROVIDER=hunyuan`, and confirm one real job reaches
+`SUCCEEDED`.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { SKIN_TONES, CLOTH_COLORS, GENDERS, baseHair, defaultLook } from '../game/character.js';
 import { sfx } from '../game/sfx.js';
+import { ui } from '../game/ui.js';
 import Portrait from './Portrait.jsx';
 
 // 주민 만들기: 이름 → 기본(성별·피부) → 옷 색 → 완성 (한 단계씩) · 주민은 사람만
@@ -44,8 +45,9 @@ function Row({ label, children }) {
 }
 
 export default function MakeScreen({ engine }) {
+  const account = ui.get().account;
   const [look, setLook] = useState(() => baseLook(engine.look()));
-  const [name, setName] = useState(() => (engine.saved() ? '' : engine.name()));
+  const [name, setName] = useState(() => ui.get().account?.nickname || (engine.saved() ? '' : engine.name())); // 로그인했으면 닉네임
   const [step, setStep] = useState(0);
   const [seen, setSeen] = useState(0);
   const [nameError, setNameError] = useState('');
@@ -55,7 +57,7 @@ export default function MakeScreen({ engine }) {
 
   useEffect(() => { engine.setLook(look); }, [look, engine]);
   useEffect(() => { engine.setMakeView({ zoom: cur.zoom || 'body' }); }, [cur, engine]);
-  useEffect(() => { if (cur.id === 'name') setTimeout(() => nameRef.current?.focus(), 50); }, [cur]);
+  useEffect(() => { if (cur.id === 'name') nameRef.current?.focus(); }, [cur]);
 
   const set = (key) => (v) => setLook((l) => ({ ...l, [key]: v }));
   const go = (n) => {
@@ -73,7 +75,8 @@ export default function MakeScreen({ engine }) {
   const start = async () => {
     if (busy) return;
     setBusy(true);
-    await engine.enterWorld(name.trim() || '주민', baseLook(look));
+    try { await engine.enterWorld(name.trim() || '주민', baseLook(look)); }
+    catch (e) { setNameError(e.message); setBusy(false); }
   };
   const roll = () => { sfx.open(); setLook(randomLook()); };
   const setGender = (g) => setLook((l) => baseLook({ ...l, gender: g }));
@@ -114,15 +117,15 @@ export default function MakeScreen({ engine }) {
         <div className="make-body" key={cur.id}>
           {cur.id === 'name' && (
             <div className="make-name">
-              <input ref={nameRef} value={name} maxLength={8} placeholder="이름 입력" autoComplete="off" spellCheck={false} aria-label="이름"
+              <input ref={nameRef} value={name} readOnly={!!account} maxLength={account ? 20 : 8} placeholder="이름 입력" autoComplete="off" spellCheck={false} aria-label="이름"
                 aria-invalid={!!nameError} onChange={(e) => { setName(e.target.value); setNameError(''); }}
                 onKeyDown={(e) => {
                   if (e.nativeEvent.isComposing) return; // 한글 입력 중 Enter는 글자 확정
                   if (e.key === 'Enter') { e.preventDefault(); go(step + 1); } else if (e.key === 'Escape') go(step - 1);
                 }} />
-              <span className="make-count">{name.length}/8</span>
+              <span className="make-count">{name.length}/{account ? 20 : 8}</span>
               {nameError ? <p className="make-error" role="alert">{nameError}</p>
-                : <p className="make-note">이미 있는 이름이면 그 주민의 모습·벨·기록으로 이어서 해요</p>}
+                : <p className="make-note">{account ? '회원가입한 닉네임으로 입장해요. 모습·위치는 이 브라우저에 저장돼요.' : '손님 체험 기록은 이 브라우저에 저장돼요.'}</p>}
             </div>
           )}
 
@@ -146,7 +149,7 @@ export default function MakeScreen({ engine }) {
               <div>
                 <b>{name.trim()}</b>
                 <span>광화문광장에서 시작해요</span>
-                <p className="make-note">처음 벨은 0개예요. 미니게임으로 벨을 모아 보세요!</p>
+                <p className="make-note">{account ? `지금 ${engine.saved()?.coins ?? 0}벨이에요. 경동시장 보리의 과일 퀘스트를 해 보세요!` : '처음 벨은 0개예요. 손님 체험의 벨은 이 브라우저에 저장돼요.'}</p>
               </div>
             </div>
           )}

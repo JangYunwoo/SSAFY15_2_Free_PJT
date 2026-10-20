@@ -1,0 +1,50 @@
+"""Entry point: `python -m seoulisland_worker`.
+
+Settings come from the environment only — there are no command-line options,
+because the worker runs as a service and a service is configured by its unit
+file, not by an operator's shell history.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import sys
+
+from .config import ConfigError, WorkerConfig
+from .loop import WorkerLoop
+
+
+def configure_logging() -> None:
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+        stream=sys.stdout,
+    )
+
+
+def main() -> int:
+    configure_logging()
+    logger = logging.getLogger("seoulisland_worker")
+    try:
+        config = WorkerConfig.from_env()
+    except ConfigError as error:
+        logger.error("configuration error: %s", error)
+        return 2
+
+    # Safe: WorkerConfig.__repr__ masks the secret.
+    logger.info("starting with %s", config)
+    loop = WorkerLoop(config)
+    loop.install_signal_handlers()
+    try:
+        loop.run()
+    except KeyboardInterrupt:  # pragma: no cover - interactive only
+        logger.info("interrupted")
+    except Exception:
+        logger.exception("worker crashed")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

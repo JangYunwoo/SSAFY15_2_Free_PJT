@@ -3,46 +3,121 @@ spring:
     name: seoul-island
   profiles:
     default: local
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/seoulisland}
+    username: ${DB_USERNAME:seoulisland}
+    password: ${DB_PASSWORD:}
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: update
+      # 스키마 변경은 Flyway SQL 로만 한다 (docs/erd-api-design.md:991)
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+  session:
+    timeout: ${SESSION_TIMEOUT:7d}
+    jdbc:
+      # SPRING_SESSION 테이블도 Flyway(V1)가 만든다
+      initialize-schema: never
+  servlet:
+    multipart:
+      max-file-size: 12MB
+      max-request-size: 64MB
 
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
 
+# 운영 관측 (7단계). 노출 범위를 좁게 둬서 내부 사정이 새지 않게 한다.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,info
+  endpoint:
+    health:
+      show-details: when-authorized
 app:
   cors:
-    # 쉼표로 여러 개 (개발: Vite 5173)
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   island:
-    # 서울섬 하나에 같이 있을 수 있는 최대 인원 (넘으면 "꽉 찼어요")
     max-players: ${ISLAND_MAX_PLAYERS:50}
 
+  storage:
+    # S3 호환 Object Storage. 로컬은 docker compose 의 MinIO.
+    endpoint: ${STORAGE_ENDPOINT:http://localhost:9000}
+    public-endpoint: ${STORAGE_PUBLIC_ENDPOINT:http://localhost:9000}
+    region: ${STORAGE_REGION:us-east-1}
+    bucket: ${STORAGE_BUCKET:seoulisland}
+    access-key: ${STORAGE_ACCESS_KEY:}
+    secret-key: ${STORAGE_SECRET_KEY:}
+    # MinIO 는 virtual-host 스타일 주소를 쓰지 않는다
+    path-style-access: ${STORAGE_PATH_STYLE:true}
+    # 사용자 입력 경로와 worker 결과 경로를 분리한다 (docs/mvp.md:376)
+    source-prefix: uploads/source
+    result-prefix: uploads/result
+    thumbnail-prefix: uploads/thumbnail
+    upload-url-ttl: ${STORAGE_UPLOAD_URL_TTL:15m}
+    preview-url-ttl: ${STORAGE_PREVIEW_URL_TTL:5m}
+
+  generation:
+    # 저장하지 않은 원본·artifact 보존 기간 (docs/mvp.md:376)
+    retention: ${GENERATION_RETENTION:7d}
+    # 사용자당 동시에 실행 중인 작업 수 (docs/mvp.md:454)
+    max-active-jobs-per-player: ${GENERATION_MAX_ACTIVE_JOBS:1}
+    # 하루 생성 요청 상한 (docs/mvp.md:1059 — 수치 미확정, 설정으로 조정)
+    daily-job-limit: ${GENERATION_DAILY_LIMIT:20}
+    # 시스템 오류 자동 재시도 (docs/mvp.md:456)
+    max-system-retries: ${GENERATION_MAX_SYSTEM_RETRIES:2}
+    # 사용자 재생성 횟수 상한
+    max-user-retries: ${GENERATION_MAX_USER_RETRIES:3}
+    # 이미지 입력 한도
+    max-image-bytes: ${GENERATION_MAX_IMAGE_BYTES:12582912}
+    max-image-pixels: ${GENERATION_MAX_IMAGE_PIXELS:16000000}
+    # 만료된 임시 파일 정리 주기
+    cleanup-interval-ms: ${GENERATION_CLEANUP_INTERVAL_MS:300000}
+    model-name: ${GENERATION_MODEL_NAME:Hunyuan3D-2mv}
+    model-version: ${GENERATION_MODEL_VERSION:hunyuan3d-dit-v2-mv-turbo}
+
+  rate-limit:
+    # /api/v1 상태 변경 요청의 호출 빈도 상한 (행위자 = 로그인 사용자 또는 IP).
+    # 계수기가 프로세스 메모리에 있어 백엔드 한 대를 전제한다.
+    max-requests: ${RATE_LIMIT_MAX_REQUESTS:60}
+    window: ${RATE_LIMIT_WINDOW:1m}
+
+  worker:
+    # 사용자 세션과 분리된 service identity. 쉼표로 여러 개를 두어 무중단 회전한다.
+    # 값은 환경 변수로만 전달하고 Git 에 저장하지 않는다 (docs/mvp.md:794)
+    credentials: ${WORKER_CREDENTIALS:}
+    lease-duration: ${WORKER_LEASE_DURATION:5m}
+    heartbeat-timeout: ${WORKER_HEARTBEAT_TIMEOUT:2m}
+
+logging:
+  level:
+    org.flywaydb: INFO
+
 ---
-# 로컬: 설치 없이 H2 파일 DB (backend/data/), http://localhost:8080/h2-console
+# 로컬 개발: docker compose 의 PostgreSQL + MinIO (호스트에서 Spring Boot 실행)
 spring:
   config:
     activate:
       on-profile: local
-  datasource:
-    url: jdbc:h2:file:./data/seoulisland;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
-    username: sa
-    password:
-  h2:
-    console:
-      enabled: true
+  jpa:
+    properties:
+      hibernate:
+        format_sql: true
 
 ---
-# 배포: MySQL (환경 변수로 접속 정보)
+# 배포
 spring:
   config:
     activate:
       on-profile: prod
-  datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3306/seoulisland?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
-    username: ${DB_USERNAME:seoulisland}
-    password: ${DB_PASSWORD:}
   jpa:
     hibernate:
-      ddl-auto: ${DDL_AUTO:update}
+      ddl-auto: validate

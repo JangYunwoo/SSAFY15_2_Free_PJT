@@ -1,0 +1,84 @@
+import { useEffect, useRef, useState } from 'react';
+import { authApi, checkSignup, LIMITS } from '../api/authApi.js';
+import { sfx } from '../game/sfx.js';
+
+// 로그인·회원가입 (MVP 2, /api/v1/auth): 시작 화면에서 열림
+//  회원가입이 되면 바로 로그인까지 하고 onDone(나, true), 로그인이 되면 onDone(나, false)
+//  서버가 준 오류 문구(중복 아이디 등)는 그대로 보여 줌
+const COPY = {
+  login: { title: '다시 왔군요!', lead: '아이디와 비밀번호로 로그인해요.', submit: '로그인', busy: '로그인하는 중…' },
+  signup: { title: '서울섬 주민 등록', lead: '퀘스트·과일·벨은 계정에 저장돼요. 모습·위치는 이 브라우저에 저장돼요.', submit: '가입하고 이사 가기', busy: '등록하는 중…' },
+};
+
+export default function AuthScreen({ mode, onMode, onBack, onDone }) {
+  const signup = mode === 'signup', copy = COPY[mode];
+  const [f, setF] = useState({ loginId: '', password: '', password2: '', nickname: '' });
+  const [err, setErr] = useState(null); // { field?, message }
+  const [busy, setBusy] = useState(false);
+  const firstRef = useRef(null);
+
+  useEffect(() => { firstRef.current?.focus(); }, [mode]);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && !busy) { sfx.click(); onBack(); } };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [busy, onBack]);
+
+  const set = (k) => (e) => { const v = e.target.value; setF((s) => ({ ...s, [k]: v })); setErr(null); };
+  const bad = (k) => err?.field === k;
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const problem = signup ? checkSignup(f) : !f.loginId ? { field: 'loginId', message: '아이디를 입력해 주세요' } : !f.password ? { field: 'password', message: '비밀번호를 입력해 주세요' } : null;
+    if (problem) { sfx.miss(); setErr(problem); return; }
+    setBusy(true); setErr(null);
+    let joined = false;
+    try {
+      if (signup) { await authApi.signup({ loginId: f.loginId, password: f.password, nickname: f.nickname.trim() }); joined = true; }
+      await authApi.login({ loginId: f.loginId, password: f.password });
+      const me = await authApi.me();
+      sfx.gold();
+      onDone(me, signup);
+    } catch (x) {
+      sfx.miss();
+      if (joined) { setErr({ message: `가입은 됐어요. 로그인하지 못했어요: ${x.message}` }); onMode('login'); }
+      else setErr({ message: x.status === 401 ? '아이디나 비밀번호가 맞지 않아요' : x.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const field = (k, label, props) => (
+    <label className="auth-field">
+      <span>{label}</span>
+      <input value={f[k]} onChange={set(k)} aria-invalid={bad(k)} disabled={busy} spellCheck={false} {...props} />
+    </label>
+  );
+
+  return (
+    <section id="authScreen" className="screen">
+      <div className="panel auth-panel">
+        <div className="auth-tabs" role="tablist" aria-label="로그인·회원가입">
+          {[['login', '로그인'], ['signup', '회원가입']].map(([m, t]) => (
+            <button key={m} type="button" role="tab" aria-selected={mode === m} className={`chip${mode === m ? ' on' : ''}`} disabled={busy}
+              onClick={() => { if (mode !== m) { sfx.click(); setErr(null); onMode(m); } }}>{t}</button>
+          ))}
+        </div>
+        <h1 className="title">{copy.title}</h1>
+        <p className="lead">{copy.lead}</p>
+        <form className="auth-form" onSubmit={submit} noValidate>
+          {field('loginId', '아이디', { ref: firstRef, autoComplete: 'username', maxLength: LIMITS.loginId[1], placeholder: signup ? `영문·숫자 ${LIMITS.loginId[0]}~${LIMITS.loginId[1]}자` : '' })}
+          {field('password', '비밀번호', { type: 'password', autoComplete: signup ? 'new-password' : 'current-password', maxLength: LIMITS.password[1], placeholder: signup ? `${LIMITS.password[0]}자 이상` : '' })}
+          {signup && field('password2', '비밀번호 확인', { type: 'password', autoComplete: 'new-password', maxLength: LIMITS.password[1] })}
+          {signup && field('nickname', '닉네임 (주민 이름)', { autoComplete: 'nickname', maxLength: LIMITS.nickname[1], placeholder: `${LIMITS.nickname[1]}글자까지` })}
+          {err && <p className="make-error" role="alert">{err.message}</p>}
+          <div className="auth-foot">
+            <button type="button" className="btn" onClick={() => { sfx.click(); onBack(); }} disabled={busy}>처음으로</button>
+            <button type="submit" className="btn green" disabled={busy}>{busy ? copy.busy : copy.submit}</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  );
+}

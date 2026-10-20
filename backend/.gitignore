@@ -7,3 +7,5 @@ data/
 *.iml
 out/
 .DS_Store
+.env
+.runtime/

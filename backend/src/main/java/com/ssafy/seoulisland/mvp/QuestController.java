@@ -1,0 +1,47 @@
+package com.ssafy.seoulisland.mvp;
+
+import java.util.UUID;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1")
+public class QuestController {
+    private final QuestService quests;
+    public QuestController(QuestService quests) { this.quests=quests; }
+    private UUID account(Authentication auth) { return UUID.fromString(auth.getName()); }
+    private ResponseEntity<?> result(QuestService.Result r) { return ResponseEntity.status(r.status()).body(r.body()); }
+    record Collect(@NotNull UUID questRunId) {}
+
+    @GetMapping("/quests") Object quests() { return quests.quests(); }
+    @GetMapping("/collectibles") Object collectibles(Authentication auth) { return quests.collectibles(account(auth)); }
+    @PostMapping("/quests/{code}/accept")
+    ResponseEntity<?> accept(Authentication auth,@PathVariable String code,@RequestHeader("Idempotency-Key") String key,
+            @RequestBody(required=false) String body) {
+        noBody(body);
+        return result(quests.accept(account(auth),code,key));
+    }
+    @GetMapping("/me/quest-runs") Object runs(Authentication auth,@RequestParam(required=false) String status) { return quests.runs(account(auth),status); }
+    @GetMapping("/me/quest-runs/{id}") Object detail(Authentication auth,@PathVariable UUID id) { return quests.detail(account(auth),id); }
+    @PostMapping("/collectibles/{id}/collect")
+    ResponseEntity<?> collect(Authentication auth,@PathVariable UUID id,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody Collect body) {
+        return result(quests.collect(account(auth),id,body.questRunId(),key));
+    }
+    @PostMapping("/quest-runs/{id}/claim")
+    ResponseEntity<?> claim(Authentication auth,@PathVariable UUID id,@RequestHeader("Idempotency-Key") String key,
+            @RequestBody(required=false) String body) {
+        noBody(body);
+        return result(quests.claim(account(auth),id,key));
+    }
+    private void noBody(String body) {
+        if (body!=null && !body.isBlank()) throw new ApiProblem(400,"INVALID_REQUEST","요청 본문이 없는 API입니다.");
+    }
+    @GetMapping("/me/inventory") Object inventory(Authentication auth) { return quests.inventory(account(auth)); }
+    @GetMapping("/me/wallet") Object wallet(Authentication auth) { return quests.wallet(account(auth)); }
+    @GetMapping("/me/coin-transactions") Object history(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return quests.history(account(auth),cursor,size);
+    }
+}

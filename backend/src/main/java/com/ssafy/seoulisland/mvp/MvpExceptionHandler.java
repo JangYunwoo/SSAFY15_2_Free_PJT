@@ -1,0 +1,56 @@
+package com.ssafy.seoulisland.mvp;
+
+import java.util.Map;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+
+@Order(Ordered.HIGHEST_PRECEDENCE)
+@RestControllerAdvice(basePackages = "com.ssafy.seoulisland.mvp")
+public class MvpExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(MvpExceptionHandler.class);
+
+    static Map<String, Object> body(String code, String message, Map<String, Object> details) {
+        return Map.of("code", code, "message", message, "requestId", UUID.randomUUID().toString(), "details", details);
+    }
+
+    @ExceptionHandler(ApiProblem.class)
+    ResponseEntity<?> business(ApiProblem e) {
+        return ResponseEntity.status(e.status).body(body(e.code, e.getMessage(), e.details));
+    }
+
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+            MissingRequestHeaderException.class})
+    ResponseEntity<?> invalid(Exception e) {
+        return ResponseEntity.badRequest().body(body("INVALID_REQUEST", "요청 형식과 필수 헤더를 확인해 주세요.", Map.of()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<?> validation(MethodArgumentNotValidException e) {
+        String message = e.getBindingResult().getFieldErrors().getFirst().getDefaultMessage();
+        return ResponseEntity.badRequest().body(body("INVALID_REQUEST", message, Map.of()));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<?> conflict(DataIntegrityViolationException e) {
+        return ResponseEntity.status(409).body(body("DATA_CONFLICT", "이미 등록되었거나 처리된 데이터입니다.", Map.of()));
+    }
+
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<?> unexpected(Exception e) {
+        var response = body("INTERNAL_ERROR", "서버에서 문제가 발생했습니다.", Map.of());
+        log.error("API failure requestId={}", response.get("requestId"), e);
+        return ResponseEntity.internalServerError().body(response);
+    }
+}

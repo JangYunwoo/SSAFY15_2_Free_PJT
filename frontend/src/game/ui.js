@@ -17,12 +17,14 @@ const initial = {
   subway: null,             // { here, stops }
   travel: null,             // { kind: 'subway'|'cab', title, sub }
   mapBig: false,
+  navigation: null,         // { name, steps, angle } 도보 길 안내
   touring: false,           // 팔각정 망원경 보는 중 (HUD 숨김)
   mini: null,               // 미니게임 위쪽 표시줄 { title, hint, hearts, maxHearts, timer, score, combo, showTimer }
   miniTime: '',
   countdown: null,          // 카운트다운 글자
   result: null,             // 결과 창 { id, title, rows, score, best, isBest, coins, ranking, myRank }
   ranking: null,            // 랭킹 창 { gameId, list, loading }
+  garage: null,             // 내 차 만들기 창 { tab: 'draw' | 'mine' }
   player: null,             // { id, nickname, coins } (서버 저장)
   server: 'unknown',        // online | offline | unknown
   // 멀티플레이

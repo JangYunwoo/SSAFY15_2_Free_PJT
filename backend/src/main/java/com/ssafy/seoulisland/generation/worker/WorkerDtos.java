@@ -1,0 +1,136 @@
+package com.ssafy.seoulisland.generation.worker;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.ssafy.seoulisland.generation.JobStatus;
+import com.ssafy.seoulisland.generation.JobType;
+import com.ssafy.seoulisland.generation.ValidationStatus;
+import com.ssafy.seoulisland.generation.ViewRole;
+
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+/**
+ * worker 내부 API 요청·응답.
+ *
+ * <p>{@code leaseToken} 평문은 claim 응답 딱 한 번만 나간다. 이후 호출은 헤더로 보낸다.
+ */
+public final class WorkerDtos {
+
+    private WorkerDtos() {
+    }
+
+    /** 입력 이미지 한 장. {@code downloadUrl} 은 짧게 사는 presigned GET 이다. */
+    public record ClaimedInput(
+            ViewRole viewRole,
+            String downloadUrl,
+            String mimeType,
+            Long sizeBytes,
+            String checksum) {
+    }
+
+    /** 결과물 업로드 티켓. 키가 해당 작업 경로로 제한된다. */
+    public record UploadTicket(
+            UUID fileId,
+            String url,
+            String method,
+            Map<String, String> requiredHeaders) {
+    }
+
+    public record ClaimedTemplate(String code, int version, Object limitConfig) {
+    }
+
+    public record ClaimedStyle(String code, int version,
+            Object shaderConfig, Object materialConfig, Object paletteConfig) {
+    }
+
+    /** claim 성공 응답. 큐가 비면 `204 No Content` 라 본문이 없다. */
+    public record ClaimResponse(
+            UUID jobId,
+            String leaseToken,
+            Instant leaseExpiresAt,
+            JobType jobType,
+            String modelName,
+            String modelVersion,
+            int attemptCount,
+            ClaimedTemplate vehicleTemplate,
+            ClaimedStyle styleProfile,
+            List<ClaimedInput> inputs,
+            Map<String, UploadTicket> upload) {
+    }
+
+    public record HeartbeatRequest(
+            @NotNull(message = "status 는 필수입니다.")
+            JobStatus status,
+
+            @Min(value = 0, message = "progressPercent 는 0 이상이어야 합니다.")
+            @Max(value = 100, message = "progressPercent 는 100 이하여야 합니다.")
+            int progressPercent) {
+    }
+
+    /**
+     * @param cancelRequested 사용자가 취소를 요청했다. worker 는 여기서 멈춘다 (docs/mvp.md:792).
+     */
+    public record HeartbeatResponse(
+            UUID jobId,
+            JobStatus status,
+            boolean cancelRequested,
+            Instant leaseExpiresAt) {
+    }
+
+    public record CompleteRequest(
+            @NotNull(message = "modelFileId 는 필수입니다.")
+            UUID modelFileId,
+
+            UUID thumbnailFileId,
+
+            @NotNull @Min(value = 0, message = "polygonCount 는 0 이상이어야 합니다.")
+            Integer polygonCount,
+
+            @NotNull @Min(value = 1, message = "fileSizeBytes 는 1 이상이어야 합니다.")
+            Long fileSizeBytes,
+
+            @NotNull @DecimalMin(value = "0.001", message = "widthM 는 0보다 커야 합니다.")
+            BigDecimal widthM,
+
+            @NotNull @DecimalMin(value = "0.001", message = "heightM 는 0보다 커야 합니다.")
+            BigDecimal heightM,
+
+            @NotNull @DecimalMin(value = "0.001", message = "lengthM 는 0보다 커야 합니다.")
+            BigDecimal lengthM,
+
+            Map<String, Object> metadata) {
+    }
+
+    public record CompleteResponse(
+            UUID jobId,
+            JobStatus status,
+            ValidationStatus validationStatus,
+            List<String> validationFailures) {
+    }
+
+    public record FailRequest(
+            @NotBlank(message = "errorCode 는 필수입니다.")
+            @Size(max = 60, message = "errorCode 가 너무 깁니다.")
+            String errorCode,
+
+            @Size(max = 500, message = "errorMessage 가 너무 깁니다.")
+            String errorMessage,
+
+            boolean retryable) {
+    }
+
+    public record FailResponse(
+            UUID jobId,
+            JobStatus status,
+            int attemptCount) {
+    }
+}

@@ -122,6 +122,35 @@ export function toonMat(arg = {}, extra) {
   return stylize(m);
 }
 
+// ---------- 캐릭터 재질: 부드럽게 넘어가는 그늘 + 가장자리 빛 (동숲 느낌) ----------
+//  월드는 3단 툰 그대로, 주민만 이 재질을 씀
+let SOFT_GRAD = null;
+function softGradientMap() {
+  if (SOFT_GRAD) return SOFT_GRAD;
+  SOFT_GRAD = new THREE.DataTexture(new Uint8Array([150, 196, 232, 255]), 4, 1, THREE.RedFormat);
+  SOFT_GRAD.minFilter = SOFT_GRAD.magFilter = THREE.LinearFilter; SOFT_GRAD.generateMipmaps = false; SOFT_GRAD.needsUpdate = true;
+  return SOFT_GRAD;
+}
+function patchChar(sh) {
+  patch(sh);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    float rim = 1.0 - max(dot(normalize(vViewPosition), normal), 0.0);
+    totalEmissiveRadiance += diffuseColor.rgb * smoothstep(0.55, 1.0, rim) * 0.22;`);
+}
+const charCache = new Map();
+// charMat(색) 또는 charMat({ color, map, ... }) — toonMat 과 같은 모양으로 씀
+export function charMat(arg = {}) {
+  const plain = typeof arg === 'string' || typeof arg === 'number' || arg?.isColor;
+  const key = plain ? (arg.isColor ? arg.getHexString() : String(arg)) : null;
+  if (key && charCache.has(key)) return charCache.get(key);
+  const m = toonMat(plain ? { color: arg } : arg);
+  m.gradientMap = softGradientMap();
+  m.onBeforeCompile = patchChar;
+  m.customProgramCacheKey = () => 'seoulisland-char';
+  if (key) charCache.set(key, m);
+  return m;
+}
+
 // ---------- 둥근 상자 ----------
 const gcache = new Map();
 export function rbox(w, h, d) {
