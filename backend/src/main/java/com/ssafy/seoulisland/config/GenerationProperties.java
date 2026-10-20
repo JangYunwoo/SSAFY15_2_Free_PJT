@@ -21,6 +21,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param retryBackoffMax       시스템 재시도 대기 시간 상한
  * @param modelName             생성 모델 이름
  * @param modelVersion          생성 모델 버전
+ * @param costCoins             생성 요청 1회(최초·사용자 재생성 각각) 비용. 0 이면 무료.
+ *                              금액의 유일한 출처다 — 클라이언트는 금액을 보내지 않는다 (D-26).
  */
 @ConfigurationProperties(prefix = "app.generation")
 public record GenerationProperties(
@@ -35,7 +37,8 @@ public record GenerationProperties(
         Duration retryBackoff,
         Duration retryBackoffMax,
         String modelName,
-        String modelVersion) {
+        String modelVersion,
+        long costCoins) {
 
     /** worker 의 {@code inputs.MIN_IMAGE_SIDE_PX} 와 같다. */
     public static final int DEFAULT_MIN_IMAGE_SIDE_PX = 64;
@@ -62,6 +65,14 @@ public record GenerationProperties(
         }
         modelName = modelName == null ? "" : modelName.trim();
         modelVersion = modelVersion == null ? "" : modelVersion.trim();
+        if (costCoins < 0) {
+            throw new IllegalArgumentException("app.generation.cost-coins 는 0 이상이어야 합니다");
+        }
+    }
+
+    /** 생성에 코인이 드는가. 무료면 차감·정산 행을 아예 만들지 않는다. */
+    public boolean paid() {
+        return costCoins > 0;
     }
 
     /**

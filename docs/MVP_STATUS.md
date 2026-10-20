@@ -61,7 +61,7 @@ Beta v1 완료선은 다음 한 줄이다.
 | 2/12 | 구현 완료 (fake 검증) | 핵심 루프 UX — 작업 복구 | 생성 중 창을 닫아도 계속 처리. 재로그인 후 동일 작업·결과 복원 |
 | 3/12 | 일부 구현 | 생성 품질 안정화 | 입력·출력 검증, 좌표 검사, 재시도 정책, 구조화 로그는 구현(아래 3/12 절). 실제 Hunyuan 품질(색 번짐·방향·폭, 성공률 80%)은 1/12 뒤에 측정 |
 | 4/12 | 구현 완료 (fake 검증) | 베타 계측 | 가입→그림→생성→저장→주행→관찰 단계별 성공·시간·오류 확인 |
-| 5/12 | Beta v1 | 생성 경제 서버 권위화 | 저장 성공 때만 1회 차감. 동시 요청·실패에도 원장 불일치 0건 |
+| 5/12 | 구현 완료 (fake 검증) | 생성 경제 서버 권위화 | 생성 접수 때 서버 설정 비용 1회 차감, 성공 확정·실패/취소/timeout 자동 환불. 동시 요청·중복 콜백에도 원장 불일치 0건 |
 | 6/12 | Beta v2 | 실제 자산 거래 연결 | 생성 차량을 작품으로 승격하고 검수·판매·구매·적용 |
 | 7/12 | 구현 완료 (자동 검증) · 수동 다중 계정 미검증 | 타 계정 차량 관찰 | 두 계정에서 같은 차량 외형·제작자 표시, 재접속 복원. 외형·위치·재접속은 구현(아래 7/12 절). 차 위 제작자 표시는 아직 없음 |
 | 8/12 | Beta v1 | 운영 기반 | CI Runner, 백업·복원, rollback, 오류 대시보드 |
@@ -426,6 +426,117 @@ WAITING ⇄ READY → PLAYING → FINISHED
 - 관리자 지정은 아직 `accounts.role` 직접 변경.
 - 분석 이벤트 보존 기간·정리 정책 미정 (현재 무기한).
 - 실제 브라우저 탑승 → 이벤트 기록 수동 스모크, 실제 Hunyuan 기준 처리 시간 분포 확인은 1/12 와 함께.
+
+## 5/12 AI 차량 생성 비용·보상 서버 검증
+
+결정 번호: D-26 (`docs/mvp3/IMPLEMENTATION_CHECKLIST.md` §0.3)
+
+### 바뀐 정책
+
+지금까지는 **생성·미리보기 무료, 저장할 때만 결제**였습니다 (`docs/mvp.md:790`,
+`HARNESS_ENGINEERING_RULES.md` §2). 이번 작업부터는 **생성 접수에도 비용이 듭니다.**
+저장은 `V9__free_vehicle_save` 이후 무료(`base_price` 0)라, 사실상 **생성 접수가 유일한 결제 지점**입니다.
+
+| 시점 | 코인 | 정산 상태 | 원장 |
+|---|---|---|---|
+| 접수 (`POST /generation-jobs`) | 즉시 `-cost` | `HELD` | `VEHICLE_GENERATION` 음수 |
+| 시스템 자동 재시도 (worker `fail` retryable, 임대 만료 후 재대기) | 변화 없음 | `HELD` 유지 | — |
+| `SUCCEEDED` | 변화 없음 | `CAPTURED` | — |
+| `FAILED` (worker 최종 실패 · GLB 검사 실패) | `+cost` | `REFUNDED` | `REFUND` 양수 |
+| `TIMEOUT` (재시도 예산 소진 후 임대 만료) | `+cost` | `REFUNDED` | `REFUND` 양수 |
+| `CANCELLED` — 대기 중 취소 | 즉시 `+cost` | `REFUNDED` | `REFUND` 양수 |
+| `CANCELLED` — 실행 중 취소 | worker 가 손을 뗀 뒤 임대 회수 때 `+cost` | `REFUNDED` | `REFUND` 양수 |
+| 사용자 재생성 (`/retry`) | 새 시도라 다시 `-cost` | 새 행 `HELD` (`charge_seq` +1) | `VEHICLE_GENERATION` 음수 |
+
+- 비용은 서버 설정 `app.generation.cost-coins`(`GENERATION_COST_COINS`, 기본 **100**)에서만 옵니다.
+  `0` 이면 무료이며 정산 행을 만들지 않습니다. 요청 본문의 금액·잔액 값은 읽지 않습니다.
+- 성공한 뒤 취소 요청이 들어와 있었더라도 결과가 나왔으면 `CAPTURED` 입니다.
+- 과거 원장은 고치지 않고 반대 방향 원장을 추가합니다 (`docs/mvp.md` §5.2 원칙).
+
+### 왜 `coin_holds` 를 쓰지 않았나
+
+`docs/mvp.md` §5.2 의 `coin_holds` 는 "잔액은 그대로 두고 사용 가능액 = 잔액 − HELD 합계"
+모델입니다. 그런데 저장 결제(`SaveService`)·상점은 모두 `coin_balance` 를 그대로 보고 차감합니다.
+잔액을 그대로 두면 그 경로들이 묶인 코인까지 써 버립니다. 그래서 **접수 때 실제로 빼고, 실패하면
+돌려주는** 모델을 택했고, 상태 추적은 새 테이블 `generation_charges` 가 맡습니다.
+
+### 구현
+
+| 항목 | 위치 |
+|---|---|
+| 스키마: `generation_charges` + 원장 사유 `VEHICLE_GENERATION` | `backend/.../db/migration/V19__generation_charges.sql` |
+| 차감·확정·환불 | `generation/charge/GenerationChargeService` (`Propagation.MANDATORY` — 작업 상태 전이와 같은 트랜잭션에서만 돈다) |
+| 접수·취소·재생성 연결 | `generation/job/GenerationJobService` |
+| worker 결과(성공·실패·검사 실패) 정산 | `generation/worker/WorkerJobService` |
+| 임대 회수(취소·시간 초과) 정산 | `generation/worker/GenerationJobRecovery` |
+| 설정 | `GenerationProperties.costCoins`, `application.yml` `app.generation.cost-coins` |
+| 응답 | 접수 202 에 `chargedCoins`·`coinBalance`, 상세에 `charge {amount,status,chargeSeq,chargedAt,settledAt}` |
+| 프론트 | `frontend/src/api/generationApi.js` `createJob` 이 `Idempotency-Key` 를 보낸다 |
+
+**거래 내역**: `generation_charges` 한 행이 사용자(`player_id`)·작업(`generation_job_id`)·금액(`amount`)·
+상태(`status`, `settled_job_status`)·시간(`created_at`, `settled_at`)을 담고, 실제 코인 이동은
+`debit_transaction_id`·`refund_transaction_id` 로 `coin_transactions`(유형 = `reason_type`)에 연결됩니다.
+
+**중복·동시성 방어**
+
+| 위험 | 방어 |
+|---|---|
+| 같은 요청 재전송 | 유료 설정에서 접수에 `Idempotency-Key` 필수. `business_operations(VEHICLE_GENERATION)` 에 응답을 저장하고 같은 키 + 같은 본문이면 그대로 돌려줌. 다른 본문이면 `409 IDEMPOTENCY_KEY_REUSED` |
+| 동시 접수 | 지갑(플레이어 행) `SELECT … FOR UPDATE` 를 **가장 먼저** 잡아 같은 사용자 접수를 직렬화. 그 뒤에 키 조회·작업 수·잔액을 판단 |
+| 잔액 음수 | 잠근 잔액으로 검사 + `ck_player_coin_balance`(V1) |
+| 같은 시도 이중 청구 | `uq_generation_charge_seq (job, charge_seq)`, `uq_generation_charge_held (job) WHERE HELD` |
+| 성공 콜백 반복 | 첫 complete 가 임대를 반납 → 두 번째는 `409 LEASE_INVALID`. 정산 자체도 HELD 행을 잠근 뒤에만 바꾸므로 여러 번 불려도 한 번만 정산 |
+| 재생성·취소 동시 요청 | 작업 행 `FOR UPDATE` 후 상태 재확인 |
+| 교착 | 잠금 순서 작업 → 생성 비용 → 지갑 (저장 결제의 작업 → artifact → 지갑과 같은 방향) |
+
+**오류 코드** (모두 기존 §13.2 어휘 재사용)
+
+| 상황 | 응답 |
+|---|---|
+| 코인 부족 (접수·재생성) | `422 INSUFFICIENT_COIN` details `price`, `coinBalance` |
+| 유료인데 키 없음 / 키 100자 초과 | `400 INVALID_REQUEST` |
+| 같은 키 + 다른 본문 | `409 IDEMPOTENCY_KEY_REUSED` |
+| 같은 키 처리 중 · 같은 시도 중복 청구 | `409 ASSET_BUSY` |
+
+**운영 로그·메트릭** — 로거 `generation.charge`, `key=value` 한 줄, `requestId` 포함
+
+- `event=charge_held` / `charge_captured` / `charge_refunded` (info), `charge_rejected reason=INSUFFICIENT_COIN` · `charge_duplicate` (warn)
+- 공통 필드: `chargeId jobId playerId amount` (+ `balanceAfter`, 환불은 `jobStatus errorCode`)
+- 메트릭 `generation.charge{action=hold|capture|refund, outcome=…}`
+
+### 검증
+
+`./gradlew test` (Testcontainers PostgreSQL 16 + S3Mock)
+
+- 전체 **285 / 285 통과** (`origin/main` `3a529e4` 기준 264 + 신규 21). `postgresTest`(로컬 PostgreSQL 필요)는 실행하지 않았다.
+- 신규 `GenerationChargeTest` 21개를 3회 반복 실행, 매번 21 / 21 통과.
+
+| 요구 | 테스트 |
+|---|---|
+| 정상 생성과 비용 확정 | `정상_생성과_확정`, `클라이언트_금액_무시` |
+| 포인트 부족 | `포인트_부족`, `재생성_재청구`(재생성 시 부족) |
+| 실패·취소 환불 | `생성_실패_환불`, `검사_실패_환불`, `대기_취소_환불`, `실행중_취소_환불`, `시간초과_환불`, `시스템_재시도는_유지` |
+| 같은 요청 반복 | `같은_요청_반복`, `같은_키_다른_요청`, `키_없음` |
+| 성공 콜백 반복 | `성공_콜백_반복`, `환불_반복` |
+| 동시 요청 | `동시_생성_요청`(6건 동시, 잔액 250), `같은_키_동시_요청`, `동시_취소` |
+| 트랜잭션 오류·롤백 | `환불_중_오류_롤백`, `차감_중_오류_롤백`, `DB_제약` |
+
+기존 테스트는 `application-test.yml` 의 `cost-coins: 0`(무료)으로 돌아 동작이 바뀌지 않았습니다.
+
+### 남은 검증·결정
+
+- [ ] **비용 수치 결정** — 기본 100 은 임시값입니다. 신규 가입 잔액이 0 이라
+      유료 설정이면 새 사용자는 생성부터 막힙니다. 지급 경로 또는 무료 체험 정책이 필요합니다.
+- [ ] **프론트 화면** — 키 전송만 넣었습니다. 비용 안내, `INSUFFICIENT_COIN` 안내, 환불 표시 UI 는 없습니다.
+- [ ] **실행 중 취소 환불 지연** — worker 가 아무 보고 없이 손을 떼므로 임대 만료(기본 5분) 뒤 회수 때 환불됩니다.
+- [ ] **작업 상태 lost update** — `generation_jobs` 에 `@Version` 이 없어, 임대 회수와 늦은 worker 보고가
+      겹치면 작업 상태가 뒤엣것으로 덮일 수 있습니다(기존 문제). 정산은 먼저 정한 쪽으로 한 번만 일어나
+      **돈은 어긋나지 않지만** 작업 상태와 정산 결과가 다르게 보일 수 있습니다.
+- [ ] **오래된 HELD 점검** — `ix_generation_charges_held_created` 인덱스만 있고 알림·대사 작업은 없습니다.
+- [ ] **실서버 스모크** — 실제 worker(`ai-worker`)·MinIO 로 유료 흐름을 돌려 보지 않았습니다.
+- [ ] **문서 정본 갱신** — `docs/mvp.md:206·456·790`, `erd-api-design.md:775`, 하네스 불변 조건의
+      "생성 무료" 문장은 팀 확인 뒤 고칩니다.
+- [ ] **마이그레이션 번호** — `V19` 입니다. `main` 에 V16(quest chains)까지 있고 V17(analytics)·V18(worker heartbeats)은 다른 작업이 예약했습니다. 더 높은 번호가 먼저 병합되면 Flyway 순서 검증에 걸리므로 그때 다시 맞춰야 합니다.
 
 ## 관련 문서
 

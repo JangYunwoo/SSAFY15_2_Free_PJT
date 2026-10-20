@@ -1,6 +1,6 @@
 package com.ssafy.seoulisland.economy;
 
-/** 코인 원장 사유. V1 {@code ck_coin_transaction_reason} 의 13개 값과 정확히 같아야 한다. */
+/** 코인 원장 사유. V19 {@code ck_coin_transaction_reason} 의 14개 값과 정확히 같아야 한다. */
 public enum CoinReasonType {
     QUEST_REWARD,
     GAME_REWARD,
@@ -15,5 +15,7 @@ public enum CoinReasonType {
     CREATOR_ROYALTY,
     REFUND,
     ADMIN_ADJUSTMENT,
-    MIGRATION_OPENING_BALANCE
+    MIGRATION_OPENING_BALANCE,
+    /** AI 자동차 생성 요청 비용 (V19). 실패·취소면 같은 금액의 REFUND 가 뒤따른다. */
+    VEHICLE_GENERATION
 }
