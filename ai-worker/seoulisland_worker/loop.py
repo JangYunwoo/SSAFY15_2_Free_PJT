@@ -41,6 +41,7 @@ from .backend import (
 )
 from .config import WorkerConfig, mask_secret
 from .normalize import MeshError, assert_conventions, normalize_vehicle
+from .palette import stylize_colors
 from .photo_colors import export_color_glb
 from .providers import (
     ContentError,
@@ -328,9 +329,18 @@ class WorkerLoop:
         if violations:
             raise MeshRejected("; ".join(violations))
 
+        # Projected drawing colours come back muddy (outline and edge bleed);
+        # reduce them to the island palette the style profile describes.
+        colors, palette = generated.vertex_colors, {}
+        if colors is not None:
+            palette_config = (job.style_profile or {}).get("paletteConfig")
+            colors, palette = stylize_colors(
+                colors, palette_config if isinstance(palette_config, dict) else None
+            )
+
         glb = (
-            export_color_glb(mesh, generated.vertex_colors)
-            if generated.vertex_colors is not None
+            export_color_glb(mesh, colors)
+            if colors is not None
             else mesh.export(file_type="glb")
         )
         started = self._clock()
@@ -366,6 +376,7 @@ class WorkerLoop:
                 "normalizeScaleFactor": round(dimensions.scale_factor, 6),
                 "conventions": "y-up;front=+z;floor=y0;units=m",
                 "thumbnailBytes": int(len(png)),
+                **palette,
                 **timings,
             },
         }
