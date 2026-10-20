@@ -5,14 +5,19 @@ import { MARKET_KINDS, PRICE, NAME_MAX, shopFee, creatorGets } from '../data/mar
 import { sfx } from '../game/sfx.js';
 import { toast } from '../game/ui.js';
 import ModelSlot from './ModelSlot.jsx';
+import VehiclePreview from './VehiclePreview.jsx';
+import { createJob, uploadImage, watchJob, JOB_LABEL } from '../api/generationApi.js';
 
 // ✏️ 작업실: 그리기 → 3D로 바꾸기 → 이름 짓기 → '내가 갖기' 또는 '상점에 올려 팔기'
+//  자동차의 3D로 바꾸기는 차 만들기(G)와 같은 AI 생성(업로드 → 생성 작업 → 지켜보기)을 씀
+//   → 내가 가지면 그 3D 차를 저장해 바로 내 차로 · 윗옷·가구는 아직 자리 모델
 //  갖기: 가격·수수료·검수 없이 바로 내 것 (차·윗옷은 바로 타기·입기) · 나중에 '내 작품'에서 판매로 올릴 수 있음
 //  팔기: 가격 정하고 올리기(공짜) → 검수 통과하면 판매
 // 3D 변환은 변환 담당 서비스가 함 (market.js 의 requestConversion 이 연결 자리). 이 화면은 결과 상태만 보여 줌
 const PALETTE = ['#2b1d14', '#ffffff', '#ff6b8b', '#ff9f43', '#ffd166', '#7fcb98', '#3cb44a', '#7bc8f6', '#4a6fa5', '#c3a6ff', '#8a5a2b', '#c99468', '#e8735a', '#a7b0c2'];
 const SIZES = [[5, '가늘게'], [12, '보통'], [26, '굵게']];
 const UNDO_MAX = 25;
+const GEN_SIZE = 768; // AI 생성에 보낼 그림 크기 (흰 바탕에 키워서)
 const KEEP_LABEL = { car: '내가 갖기 · 바로 내 차로', top: '내가 갖기 · 바로 입기', furniture: '내가 갖기' };
 
 export default function CreatorStudio({ kind, player, engine, onClose, onDone }) {
@@ -27,6 +32,9 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
   const [draft, setDraft] = useState(null);   // 3D로 바꾼 결과 { kind, art, base, modelUrl, at: dirty }
   const [converting, setConverting] = useState(false);
   const [convertError, setConvertError] = useState('');
+  const [job, setJob] = useState(null);       // 자동차 AI 생성 진행 { status, progressPercent }
+  const watcher = useRef(null);
+  useEffect(() => () => watcher.current?.stop(), []);
   const [name, setName] = useState('');
   const [goal, setGoal] = useState('keep'); // keep 내가 갖기 | sell 상점에 올려 팔기
   const [price, setPrice] = useState(PRICE.default);
@@ -84,6 +92,7 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
     if (empty()) { sfx.miss(); toast('먼저 그림을 그려 주세요'); return; }
     sfx.open(); setConverting(true); setConvertError('');
     const art = canvasRef.current.toDataURL('image/png'), at0 = dirty, b = base;
+    if (kind === 'car') return convertCar(art, at0);
     try {
       const r = await requestConversion({ kind, art });
       if (r.status !== 'ready') throw new Error(r.message);
@@ -91,6 +100,22 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
     } catch (e) {
       setDraft(null); setConvertError(e?.message || ''); sfx.miss();
     } finally { setConverting(false); }
+  };
+  // 자동차: 흰 바탕에 키운 그림을 올려 AI 생성 → 다 되면 3D 미리보기 · 작업 id 는 '내가 갖기'에서 저장할 때 씀
+  const convertCar = async (art, at0) => {
+    watcher.current?.stop();
+    setJob({ status: 'QUEUED', progressPercent: 0 });
+    try {
+      const file = await uploadImage(await genBlob(canvasRef.current));
+      const created = await createJob(file.fileId);
+      watcher.current = watchJob(created.jobId, setJob);
+      const done = await watcher.current.promise;
+      if (!done) return; // 창을 닫음
+      if (done.status !== 'SUCCEEDED' || !done.artifact?.previewUrl) throw new Error(done.errorMessage || JOB_LABEL[done.status]);
+      setDraft({ kind, art, base: '#ffffff', modelUrl: done.artifact.previewUrl, jobId: created.jobId, at: at0 }); sfx.gold();
+    } catch (e) {
+      setDraft(null); setConvertError(e?.code === 'UNAUTHORIZED' || e?.status === 401 ? '로그인한 주민만 3D로 바꿀 수 있어요' : e?.message || ''); sfx.miss();
+    } finally { setConverting(false); setJob(null); }
   };
   const stale = draft && (draft.at !== dirty || (kind === 'top' && draft.base !== base));
 
@@ -103,7 +128,7 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
   const submit = async () => {
     if (why || busy) return;
     setBusy(true);
-    const d = { kind, name: nm, art: draft.art, base: kind === 'top' ? draft.base : '#ffffff', modelUrl: draft.modelUrl };
+    const d = { kind, name: nm, art: draft.art, base: kind === 'top' ? draft.base : '#ffffff', modelUrl: draft.modelUrl, jobId: draft.jobId };
     const r = selling ? await engine.marketRegister({ ...d, price }) : await engine.marketKeep(d);
     setBusy(false);
     if (r.ok) onDone(r.listing || r.work);
@@ -168,7 +193,11 @@ export default function CreatorStudio({ kind, player, engine, onClose, onDone })
 
           <section className="studio-side">
             <div className="studio-preview">
-              <ModelSlot item={draft} status={converting ? 'converting' : convertError ? 'failed' : draft ? 'ready' : 'idle'} message={convertError} />
+              {kind === 'car' && converting && job
+                ? <div className="model-slot wait"><span className="studio-spin" />{JOB_LABEL[job.status] || '3D로 바꾸는 중'}<small>{job.progressPercent ?? 0}%</small></div>
+                : kind === 'car' && draft?.modelUrl && !converting
+                  ? <VehiclePreview url={draft.modelUrl} height={240} />
+                  : <ModelSlot item={draft} status={converting ? 'converting' : convertError ? 'failed' : draft ? 'ready' : 'idle'} message={convertError} />}
               {stale && !converting && <p className="studio-stale">그림이 바뀌었어요</p>}
             </div>
             <button type="button" className="btn green" onClick={convert} disabled={converting}>✨ {draft ? '다시 3D로 바꾸기' : '3D로 바꾸기'}</button>
@@ -228,4 +257,13 @@ function floodFill(g, [px, py], hex) {
     stack.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
   }
   g.putImageData(img, 0, 0);
+}
+
+// 그림(투명 바탕 256) → AI 생성에 보낼 PNG: 흰 바탕에 키워서 (차 만들기 판과 같은 흰 바탕)
+function genBlob(src) {
+  const c = document.createElement('canvas'); c.width = c.height = GEN_SIZE;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, GEN_SIZE, GEN_SIZE);
+  g.drawImage(src, 0, 0, GEN_SIZE, GEN_SIZE);
+  return new Promise((resolve) => c.toBlob(resolve, 'image/png'));
 }

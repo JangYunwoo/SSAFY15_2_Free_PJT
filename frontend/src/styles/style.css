@@ -722,6 +722,8 @@ button, input { font-family: inherit; color: inherit; }
 .studio-money .mine { font-size: 15px; color: var(--fg); border-top: 1px dashed var(--line); padding-top: 4px; }
 .studio-money .coin { width: 12px; height: 12px; }
 .studio-side .btn.big { font-size: 16px; }
+.studio-preview .veh-preview { width: 100%; }
+.studio-preview .model-slot.wait small { display: block; margin-top: 4px; }
 .studio-goal { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .studio-goal .chip { justify-content: center; padding: 8px 6px; font-size: 14px; }
 .studio-goal-note { margin: 0; font-size: 12px; color: var(--sub); line-height: 1.45; }

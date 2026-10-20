@@ -28,6 +28,7 @@ const TEMPLATE = { top: 'top-v1', furniture: 'chair-v1', car: 'vehicle-l1-v1' };
 const kindOf = (templateId) => (templateId === 'top-v1' ? 'top' : templateId === 'chair-v1' ? 'furniture' : templateId?.startsWith('vehicle-') ? 'car' : null);
 const REVIEW = { DRAFT: 'pending', PENDING_REVIEW: 'pending', APPROVED: 'approved', REJECTED: 'rejected', SUSPENDED: 'rejected' };
 const priceKey = (versionId) => `market.price.${versionId}`;
+const carKey = (versionId) => `market.car.${versionId}`;
 
 let me = null; // 로그인한 주민의 key (engine.me().key) · 손님이면 null
 let works = [];
@@ -140,6 +141,14 @@ export const market = {
     catch (e) { prefs.set(priceKey(l.versionId), undefined); throw e; }
     await market.refresh();
     return market.get(id);
+  },
+  // 작업실에서 AI 3D로 만들어 가진 차: 작품(디자인 버전) ↔ 저장한 내 차(자산) 짝 · 서버 프로필 설정에 둠
+  linkCar: (versionId, assetId) => prefs.set(carKey(versionId), assetId),
+  carAsset: (l) => (l?.kind === 'car' && l.versionId ? prefs.get(carKey(l.versionId)) || null : null),
+  // 내 차 목록(차 만들기 창)에 보여 줄 이름
+  carName(assetId) {
+    const key = Object.entries(prefs.all()).find(([k, v]) => k.startsWith('market.car.') && v === assetId)?.[0];
+    return key ? market.get(`v:${key.slice('market.car.'.length)}`)?.name || null : null;
   },
   // 입기·타기에 쓸 수 있는지: 내가 만든 것(검수 전이어도) · 산 것. 가구 놓기는 아직
   usable: (l) => !!l && (l.mine || l.owned) && (l.kind === 'top' || l.kind === 'car'),

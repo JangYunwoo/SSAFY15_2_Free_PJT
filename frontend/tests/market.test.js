@@ -102,6 +102,18 @@ test('an approved design whose sale was stopped goes back on sale without anothe
   assert.deepEqual(server.listed, [{ designVersionId: 'v4', price: 400 }]);
 });
 
+test('a kept car made by AI 3D is linked to my saved car and named in the garage', async () => {
+  reset();
+  server.designs = [{ id: 'd5', title: '분홍 붕붕', versions: [{ id: 'v5', templateId: 'vehicle-l1-v1', moderationStatus: 'DRAFT', createdAt: at }] }];
+  await market.refresh({ key: ME });
+  const [car] = market.mine({ key: ME }, 'car');
+  assert.equal(market.carAsset(car), null);
+  market.linkCar(car.versionId, 'asset-1');
+  assert.equal(market.carAsset(car), 'asset-1');
+  assert.equal(market.carName('asset-1'), '분홍 붕붕');
+  assert.equal(market.carName('asset-2'), null);
+});
+
 test('guests see an empty, locked market', async () => {
   reset();
   await market.refresh(null);

@@ -3,8 +3,9 @@ import { useUi } from '../game/ui.js';
 import DrawCanvas from './DrawCanvas.jsx';
 import { SMALL_TEXT } from './drawGuide.js';
 import VehiclePreview from './VehiclePreview.jsx';
-import { createJob, saveJob, uploadImage, watchJob } from '../api/generationApi.js';
+import { createJob, saveJob, uploadImage, watchJob, JOB_LABEL } from '../api/generationApi.js';
 import { chooseVehicle, myVehicles } from '../api/vehicleApi.js';
+import { market } from '../game/market.js';
 
 // ============================================================
 //  🚗 내 차 만들기 (MVP 3)
@@ -17,11 +18,6 @@ const STEP_LABEL = {
   presign: '올릴 자리를 받는 중…',
   upload: '그림을 올리는 중…',
   finalize: '그림을 확인하는 중…',
-};
-const JOB_LABEL = {
-  QUEUED: '차례를 기다리는 중', PREPROCESSING: '그림을 다듬는 중', GENERATING: '3D 로 만드는 중',
-  STYLING: '색을 입히는 중', OPTIMIZING: '가볍게 다듬는 중', VALIDATING: '검사하는 중',
-  SUCCEEDED: '다 만들었어요!', FAILED: '만들지 못했어요', TIMEOUT: '시간이 너무 오래 걸렸어요', CANCELLED: '그만뒀어요',
 };
 
 export default function GaragePanel({ engine }) {
@@ -49,6 +45,9 @@ export default function GaragePanel({ engine }) {
     return () => watcher.current?.stop();
   }, [open, garage?.tab, loadMine]);
 
+  // 판에 획이 바뀌면 새 board 가 오므로 이전 크기 경고는 거둔다 (훅이라 창이 닫혀 있을 때 돌아가는 return 보다 위에 둠)
+  useEffect(() => { setSmall(false); }, [board]);
+
   if (!open) return null;
 
   const close = () => { watcher.current?.stop(); engine?.closeGarage(); };
@@ -57,9 +56,6 @@ export default function GaragePanel({ engine }) {
     watcher.current?.stop();
     setPhase('idle'); setNote(''); setJob(null);
   };
-
-  // 판에 획이 바뀌면 새 board 가 오므로 이전 크기 경고는 거둔다
-  useEffect(() => { setSmall(false); }, [board]);
 
   async function make(anyway = false) {
     if (!board || board.isEmpty()) { setNote('먼저 자동차를 그려 주세요.'); return; }
@@ -179,7 +175,7 @@ export default function GaragePanel({ engine }) {
               {mine?.map((v) => (
                 <button key={v.assetId} type="button" className="garage-card" onClick={() => pick(v.assetId)}>
                   {v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" /> : <span className="garage-noimg">🚗</span>}
-                  <b>{v.vehicleTemplate?.code || '내 차'}</b>
+                  <b>{market.carName(v.assetId) || v.vehicleTemplate?.code || '내 차'}</b>
                   <small>{new Date(v.createdAt).toLocaleDateString()}</small>
                   <em>이 차로 타기</em>
                 </button>

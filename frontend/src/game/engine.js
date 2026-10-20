@@ -34,6 +34,7 @@ import { equipMyVehicle, equipDrawnCar } from './myVehicle.js';
 import { prefs } from './prefs.js';
 import { marketApi } from '../api/marketApi.js';
 import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
+import { saveJob } from '../api/generationApi.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
@@ -469,7 +470,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast('여기는 차를 세울 자리가 없어요. 넓은 길에서 불러 주세요'); }
   }
   // 서버에 저장해 둔 내 차(그려서 만든 GLB)를 끼운다. 못 가져오면 기본 차로 탄다
-  let myWorldId = null;
+  let myWorldId = null, myAssetId = null; // 지금 서버에서 고른 내 차 (그린 판 차를 탈 때는 안 씀)
   async function equipMyCar(announce = false) {
     const drawn = prefs.get(CAR_DESIGN);
     if (drawn) {
@@ -481,6 +482,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     const r = await equipMyVehicle(car);
     if (r.world) myWorldId = r.world.id;
+    myAssetId = r.detail?.vehicleAssetId ?? null;
     if (r.applied && announce) toast('내 차로 바꿨어요! V 로 불러 보세요');
     return r;
   }
@@ -1204,12 +1206,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     openGarage,
     closeGarage() { ui.set({ garage: null }); canvas.focus({ preventScroll: true }); },
     refreshMyCar: () => equipMyCar(),
-    async chooseMyCar(assetId) {
+    async chooseMyCar(assetId, announce = true) {
       if (!myWorldId) { const w = await findWorld(); myWorldId = w?.id ?? null; }
       if (!myWorldId) throw new Error('월드를 찾지 못했어요');
       await chooseVehicle(myWorldId, assetId);
       prefs.set(CAR_DESIGN, undefined);
-      await equipMyCar(true);
+      await equipMyCar(announce);
     },
     coinsChanged(balance) { if (typeof balance === 'number') ui.set({ player: { ...(ui.get().player || {}), coins: balance } }); },
     // 퀘스트를 주는 주민 (섬에 세워 둔 자리): { x, z, giver, place }
@@ -1241,7 +1243,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async marketKeep(d) {
       if (!save.member || !save.authenticated) { sfx.miss(); toast(MARKET_LOGIN); return { ok: false }; }
       try {
+        // 자동차는 AI 3D 생성 결과를 저장해 내 차(자산)로 → 작품과 짝지어 둠
+        const saved = d.jobId ? await saveJob(d.jobId) : null;
+        if (saved) api.coinsChanged(saved.coinBalance);
         const work = await market.keep(api.me(), d);
+        if (saved && work.versionId) market.linkCar(work.versionId, saved.assetId);
         if (work.id && market.usable(work)) await api.marketUse(work.id, true);
         else { sfx.gold(); toast(`'${work.name}'을(를) 내 작품으로 간직했어요!`); }
         return { ok: true, work };
@@ -1266,6 +1272,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         sfx.gold(); toast(`${got}바로 입었어요!`);
         return { ok: true };
       }
+      const asset = market.carAsset(l);
+      if (asset) {
+        try { await api.chooseMyCar(asset, false); }
+        catch { sfx.miss(); toast('차를 불러오지 못했어요. 잠시 뒤에 다시 해 주세요'); return { ok: false }; }
+        sfx.gold(); toast(`${got}내 차로 삼았어요! 밖에서 V 로 불러 E 로 타 보세요`);
+        return { ok: true };
+      }
       const before = prefs.get(CAR_DESIGN);
       prefs.set(CAR_DESIGN, l.versionId);
       const r = await equipMyCar();
@@ -1274,7 +1287,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return { ok: true };
     },
     // 지금 입고 있거나 타는 작품인지 (버튼 글자용)
-    marketInUse(l) { return !!l && (l.kind === 'top' ? S.look.print === l.versionId : prefs.get(CAR_DESIGN) === l.versionId); },
+    marketInUse(l) {
+      if (!l) return false;
+      if (l.kind === 'top') return S.look.print === l.versionId;
+      const asset = market.carAsset(l);
+      return asset ? !prefs.get(CAR_DESIGN) && myAssetId === asset : prefs.get(CAR_DESIGN) === l.versionId;
+    },
     async marketBuy(id) {
       if (!save.member || !save.authenticated) { sfx.miss(); toast(MARKET_LOGIN); return { ok: false }; }
       const me = api.me(), l = market.get(id), why = market.canBuy(me, l, S.coins);
