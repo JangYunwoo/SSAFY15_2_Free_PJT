@@ -684,8 +684,8 @@ WAITING ⇄ READY → PLAYING → FINISHED
 
 ### 검증
 
-- 백엔드 `./gradlew test` 299/299 (새 동시성 테스트 포함, 그중 8개는 수정 전 코드에서 실패 확인)
-- 프론트 `node --test tests/*.test.js` 153/153, `vite build` 성공
+- 백엔드 `./gradlew test` 363/363 (최신 `main` 위, 새 동시성 테스트 포함 — 그중 8개는 수정 전 코드에서 실패 확인)
+- 프론트 `node --test tests/*.test.js` 156/156, `vite build` 성공
 
 ### 남은 운영 환경 검증
 

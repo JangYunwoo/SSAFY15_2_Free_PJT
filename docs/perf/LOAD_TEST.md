@@ -2,6 +2,9 @@
 
 - 측정일: 2026-10-20
 - 비교 기준: 변경 전 = `main` `97f6c2b`, 변경 후 = `feat/concurrency-stability` (같은 `main` 위로 rebase)
+- 측정 뒤 `main` 에 8/12 운영·4/12 분석·거래소 등이 더 병합돼 MR 은 그 위로 다시 rebase 했다. 측정한 코드와
+  최종 코드의 차이는 rebase 충돌 해결(설정 블록 합치기·import)뿐이고, 최종 코드는 전체 테스트로 다시 확인했다.
+  병합된 기능이 늘어난 만큼 숫자는 다시 재면 달라질 수 있다.
 - 환경: 개발 PC 한 대 (Windows 11, RAM 16GB). 백엔드 jar `-Xmx1g`, PostgreSQL 16·S3Mock 은 docker compose 컨테이너, 부하 발생기도 같은 PC
 
 > **이 숫자는 로컬 숫자다.** 백엔드·DB·스토리지·부하 발생기가 한 PC 에서 CPU·메모리를 나눠 쓴다.
