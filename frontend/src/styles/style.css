@@ -809,3 +809,15 @@ button, input { font-family: inherit; color: inherit; }
 .garage-noimg { font-size: 42px; }
 .garage-card small { color: var(--sub); font-size: 12px; }
 .garage-card em { font-style: normal; font-size: 13px; color: var(--green); font-weight: var(--weight); }
+
+.server-market { display: grid; gap: 12px; min-width: 0; }
+.market-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; }
+.market-register, .market-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; border: 2px solid var(--line); border-radius: 16px; background: var(--chip); }
+.market-register h3, .market-register p, .market-detail h3, .market-detail p, .market-detail .veh-preview { flex-basis: 100%; margin: 0; }
+.market-register label, .market-detail label { display: grid; gap: 5px; flex: 1 1 190px; min-width: 0; }
+.server-market input, .server-market textarea, .server-market select { max-width: 100%; padding: 8px; border: 2px solid var(--line); border-radius: 8px; font: inherit; background: #fff; color: inherit; }
+.server-market input[type=file] { min-width: 0; width: 100%; }
+.market-detail > article { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; padding: 8px 0; }
+.market-detail summary { width: 100%; cursor: pointer; }
+.market-error { color: #8d2339; background: #fff0f3; padding: 10px; border-radius: 10px; }
+.market-notice { color: #245f3b; background: #edf9f0; padding: 10px; border-radius: 10px; }

@@ -4,6 +4,7 @@ import CATALOG, { ITEMS, itemsOf, isFree, SERVICES, FACES, HAIR_STYLES } from '.
 import { normalizeLook } from '../game/character.js';
 import { MarketBuy, MyWorks, Earnings } from './MarketTabs.jsx';
 import CreatorStudio from './CreatorStudio.jsx';
+import ServerMarket from './ServerMarket.jsx';
 
 // 물건 아이콘 (그림 대신 귀여운 이모지 + 색 동그라미)
 const ICON = {
@@ -40,6 +41,8 @@ function Header({ title, coins, onClose }) {
 // 창작물 판매 탭 (편집샵·가구점 공통): 주민 작품 사기 · 내 작품 올리기 · 판매 수익
 const MARKET_TABS = [['market', '주민 작품'], ['mine', '내 작품'], ['earn', '판매 수익']];
 function MarketTab({ tab, ...p }) {
+  const account = useUi((s) => s.account);
+  if (account) return <ServerMarket key={`${p.player.id}:${tab}`} tab={tab} {...p} />;
   if (tab === 'market') return <MarketBuy {...p} />;
   if (tab === 'mine') return <MyWorks {...p} />;
   return <Earnings {...p} />;
@@ -211,6 +214,7 @@ const TITLES = { cardealer: '🚗 부릉부릉 자동차 매장', boutique: '�
 export default function ShopPanel({ engine }) {
   const shop = useUi((s) => s.shop);
   const player = useUi((s) => s.player);
+  const account = useUi((s) => s.account);
   const [studio, setStudio] = useState(null); // 작업실에서 만드는 종류 (top | furniture)
   const [again, setAgain] = useState(0);       // 올린 뒤 '내 작품' 탭으로 새로 엶
   useEffect(() => { if (!shop) setStudio(null); }, [shop]);
@@ -221,7 +225,8 @@ export default function ShopPanel({ engine }) {
     <>
       <div id="shopPanel" className={`panel shop-${shop.kind}`}>
         <Header title={TITLES[shop.kind]} coins={player.coins} onClose={close} />
-        <P key={again} engine={engine} player={player} wardrobe={shop.kind === 'wardrobe'} openStudio={setStudio} startTab={again ? 'mine' : undefined} />
+        {account && ['cardealer', 'boutique', 'furniture'].includes(shop.kind) && <nav className="shop-tabs" aria-label="거래소 종류">{[['cardealer', '자동차 외형'], ['furniture', '의자 외형'], ['boutique', '모자 외형']].map(([k, label]) => <button key={k} type="button" className={`chip${shop.kind === k ? ' on' : ''}`} onClick={() => engine.openMarket(k)}>{label}</button>)}</nav>}
+        <P key={`${shop.kind}:${shop.market ? 'market' : 'shop'}:${again}`} engine={engine} player={player} wardrobe={shop.kind === 'wardrobe'} openStudio={setStudio} startTab={again ? 'mine' : shop.market ? 'market' : undefined} />
       </div>
       {studio && <CreatorStudio kind={studio} player={player} engine={engine} onClose={() => setStudio(null)} onDone={() => { setStudio(null); setAgain((n) => n + 1); }} />}
     </>

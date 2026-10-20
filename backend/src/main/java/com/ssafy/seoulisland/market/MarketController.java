@@ -15,8 +15,17 @@ import static com.ssafy.seoulisland.market.MarketDtos.*;
 @RequestMapping("/api/v1")
 public class MarketController {
     private final MarketService market;
-    public MarketController(MarketService market) { this.market=market; }
-    private UUID account(Authentication auth) { return ((com.ssafy.seoulisland.identity.auth.PlayerPrincipal)auth.getPrincipal()).accountId(); }
+    private final jakarta.servlet.http.HttpServletRequest request;
+    public MarketController(MarketService market,jakarta.servlet.http.HttpServletRequest request) { this.market=market; this.request=request; }
+    private UUID account(Authentication auth) {
+        var principal=(com.ssafy.seoulisland.identity.auth.PlayerPrincipal)auth.getPrincipal();
+        String expected=request.getHeader("X-Player-ID");
+        // 다른 탭에서 쿠키가 바뀌어도 화면 A의 요청으로 계정 B의 재화를 변경할 수 없다.
+        // 기존 직접 API 도구는 헤더가 없으므로 세션만 사용한다. 프론트는 모든 거래소 요청에 전송한다.
+        if(expected!=null && !principal.playerId().toString().equals(expected))
+            throw new ApiProblem(409,"SESSION_CHANGED","로그인 계정이 바뀌었습니다. 다시 로그인 상태를 확인해 주세요.");
+        return principal.accountId();
+    }
     private ResponseEntity<?> result(Result r) { return ResponseEntity.status(r.status()).body(r.body()); }
     private void empty(String body) {
         if(body!=null && !body.isBlank()) throw new ApiProblem(400,"INVALID_REQUEST","요청 본문이 없는 API입니다.");

@@ -155,6 +155,7 @@ public class MarketService {
         for(var design:raw.stream().limit(size).toList()) {
             var item=view(design);
             item.put("versions",rows(VERSION_SELECT+" WHERE v.design_id=? ORDER BY v.version_no DESC",design.get("id")).stream().map(this::view).toList());
+            item.put("listings",rows(LISTING_SELECT+" WHERE d.id=? ORDER BY l.created_at DESC,l.id DESC",design.get("id")).stream().map(this::view).toList());
             items.add(item);
         }
         result.put("items",items); return result;
@@ -313,7 +314,7 @@ public class MarketService {
         String filter=cursor(after,"a",args,size); args.add(size+1);
         return page(rows("""
             SELECT a.id,a.template_id,a.created_at,t.category,t.slot,t.rules,
-                x.design_version_id,(v.moderation_status='APPROVED' AND t.enabled=true) AS design_usable
+                x.design_version_id,x.applied_at,(v.moderation_status='APPROVED' AND t.enabled=true) AS design_usable
             FROM design_targets a JOIN design_templates t ON t.id=a.template_id
             LEFT JOIN design_applications x ON x.target_id=a.id LEFT JOIN design_versions v ON v.id=x.design_version_id
             WHERE a.player_id=?

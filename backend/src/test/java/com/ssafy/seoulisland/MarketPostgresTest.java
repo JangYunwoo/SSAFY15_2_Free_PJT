@@ -114,6 +114,22 @@ class MarketPostgresTest {
         user.call("DELETE","/market/listings/"+id,null,"csrf-check","\"1\"",403);
     }
 
+    @Test void stale_tab_player_header_cannot_charge_a_different_session_account() throws Exception {
+        User seller=new User(),buyer=new User(); buyer.fund(100);
+        Sale sale=sale(seller,"chair-v1","다른 탭 결제 경계");
+        var wrong=buyer.request("/market/listings/"+sale.listing+"/purchase","stale-tab","\"1\"")
+            .header("X-Player-ID",seller.player.toString()).POST(HttpRequest.BodyPublishers.noBody()).build();
+        var response=buyer.http.send(wrong,HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(409);
+        assertThat(json.readTree(response.body()).path("code").asText()).isEqualTo("SESSION_CHANGED");
+        assertThat(buyer.balance()).isEqualTo(100); assertThat(seller.balance()).isEqualTo(0);
+        assertThat(buyer.get("/me/licenses").path("items")).isEmpty();
+        var right=buyer.request("/market/listings/"+sale.listing+"/purchase","correct-tab","\"1\"")
+            .header("X-Player-ID",buyer.player.toString()).POST(HttpRequest.BodyPublishers.noBody()).build();
+        assertThat(buyer.http.send(right,HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(201);
+        assertThat(buyer.balance()).isEqualTo(0); assertThat(seller.balance()).isEqualTo(95);
+    }
+
     @Test void all_five_templates_buy_apply_relogin_and_preserve_server_performance() throws Exception {
         User seller=new User(),buyer=new User(); buyer.fund(1000);
         var templates=buyer.get("/design-templates"); assertThat(templates.size()).isEqualTo(5);
@@ -129,6 +145,13 @@ class MarketPostgresTest {
             JsonNode restored=null; for(var item:targets) if(item.path("id").asText().equals(owned.toString())) restored=item;
             assertThat(restored).isNotNull(); assertThat(restored.path("designVersionId").asText()).isEqualTo(sale.version.toString());
             assertThat(restored.path("designUsable").asBoolean()).isTrue();
+            assertThat(restored.path("appliedAt").asText()).isNotBlank();
+            java.time.Instant.parse(restored.path("appliedAt").asText());
+            var ownDesigns=seller.get("/me/designs").path("items");
+            JsonNode ownDesign=null; for(var d:ownDesigns) if(d.path("id").asText().equals(sale.design.toString())) ownDesign=d;
+            assertThat(ownDesign).isNotNull();
+            assertThat(ownDesign.path("listings").get(0).path("id").asText()).isEqualTo(sale.listing.toString());
+            assertThat(ownDesign.path("listings").get(0).path("price").asInt()).isEqualTo(100);
             JsonNode rules=null; for(var t:templates) if(t.path("id").asText().equals(template)) rules=t.path("rules");
             assertThat(restored.path("rules")).isEqualTo(rules);
             var file=buyer.http.send(buyer.request("/design-versions/"+sale.version+"/artifact",null,null).GET().build(),HttpResponse.BodyHandlers.ofByteArray());
