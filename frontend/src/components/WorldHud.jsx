@@ -9,6 +9,7 @@ import ShopPanel from './ShopPanel.jsx';
 import GaragePanel from './GaragePanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
 import MapSearch from './MapSearch.jsx';
+import RoomPanel from './RoomPanel.jsx';
 
 const ARROWS = { KeyW: 'M6 15 L12 9 L18 15', KeyA: 'M15 6 L9 12 L15 18', KeyS: 'M6 9 L12 15 L18 9', KeyD: 'M9 6 L15 12 L9 18' };
 const LABEL = { KeyW: '앞으로 걷기', KeyA: '왼쪽으로 걷기', KeyS: '뒤로 걷기', KeyD: '오른쪽으로 걷기' };
@@ -61,6 +62,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         {!inside && <button type="button" className="pill btn-pill" title="자동차를 그려서 만들기 (G)" onClick={() => engine?.openGarage()}>🎨 차 만들기 <small>G</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="택시 부르기 (T)" onClick={() => engine?.openCab()}>🚕 택시 <small>T</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="미니게임 랭킹" onClick={() => engine?.openRanking('fruit')}>🏆 랭킹</button>}
+        {!inside && account && <button type="button" className="pill btn-pill" title="여럿이 벌레 잡기 게임방" onClick={() => engine?.openRooms()}>🎮 게임방</button>}
         {!inside && <button type="button" className="pill btn-pill" title="퀘스트 수첩 (Q)" onClick={() => engine?.openQuestLog()}>📖 퀘스트 <small>Q</small></button>}
         {inside && account && !shop && ['car', 'furniture', 'top'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
         {inside && place === '내 집' && !placing && !shop && <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
@@ -99,6 +101,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <CabPanel engine={engine} />
       <SubwayPanel engine={engine} />
       <RankingPanel engine={engine} />
+      <RoomPanel engine={engine} />
       <BagPanel engine={engine} />
       <QuestLog engine={engine} />
       <ShopPanel engine={engine} />
