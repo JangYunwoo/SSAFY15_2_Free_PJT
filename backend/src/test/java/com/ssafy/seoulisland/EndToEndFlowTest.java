@@ -86,8 +86,8 @@ class EndToEndFlowTest {
         // 1) 사용자 생성·로그인
         String session = api().newSession();
         String playerId = (String) api().send("GET", "/api/v1/me", null, session).child("player").get("id");
-        jdbc.update("UPDATE players SET coin_balance = 1000 WHERE id = ?::uuid", playerId);
-        step(1, "로그인 + 잔액 1000");
+        jdbc.update("UPDATE players SET coin_balance = 0 WHERE id = ?::uuid", playerId);
+        step(1, "로그인 + 잔액 0");
 
         // 2~4) presign → 직접 업로드 → finalize
         byte[] photo = png(160, 90);
@@ -161,15 +161,15 @@ class EndToEndFlowTest {
         assertThat(fetch(previewUrl)).isEqualTo(glb);
         step(13, "미리보기 URL 발급 + 실제 바이트 수신");
 
-        // 14~16) 저장 (결제)
+        // 14~16) 저장 (무료)
         String key = UUID.randomUUID().toString();
         Res saved = save(session, jobId, key);
         assertThat(saved.status()).isEqualTo(201);
         step(14, "Idempotency-Key 로 저장");
 
-        assertThat(coinBalance(playerId)).isEqualTo(500);
-        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid", playerId)).isEqualTo(1);
-        step(15, "코인 1회 차감 (1000 → 500)");
+        assertThat(coinBalance(playerId)).isZero();
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid", playerId)).isZero();
+        step(15, "0 벨로 저장 (차감·원장 없음)");
 
         String assetId = (String) saved.body().get("assetId");
         assertThat(count("SELECT count(*) FROM vehicle_instances WHERE owned_asset_id=?::uuid", assetId)).isEqualTo(1);
@@ -189,8 +189,8 @@ class EndToEndFlowTest {
         // 19) 같은 키 재요청
         Res replay = save(session, jobId, key);
         assertThat(replay.body()).isEqualTo(saved.body());
-        assertThat(coinBalance(playerId)).isEqualTo(500);
-        step(19, "같은 키 재요청 → 중복 차감 없음");
+        assertThat(coinBalance(playerId)).isZero();
+        step(19, "같은 키 재요청 → 같은 응답");
 
         // 20) 보존 정리 후에도 산 차는 남는다
         jdbc.update("UPDATE uploaded_files SET expires_at = ? WHERE expires_at IS NOT NULL",
