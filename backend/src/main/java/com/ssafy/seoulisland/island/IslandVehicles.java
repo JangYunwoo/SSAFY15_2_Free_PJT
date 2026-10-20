@@ -1,0 +1,107 @@
+package com.ssafy.seoulisland.island;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.ssafy.seoulisland.asset.AssetFileRepository;
+import com.ssafy.seoulisland.asset.AssetFileRole;
+import com.ssafy.seoulisland.asset.AssetType;
+import com.ssafy.seoulisland.asset.OwnedAsset;
+import com.ssafy.seoulisland.generation.GeneratedAssetRepository;
+import com.ssafy.seoulisland.generation.GenerationArtifact;
+import com.ssafy.seoulisland.generation.UploadedFile;
+import com.ssafy.seoulisland.generation.ValidationStatus;
+import com.ssafy.seoulisland.vehicle.PlayerVehicleSelectionRepository;
+import com.ssafy.seoulisland.vehicle.VehicleInstanceRepository;
+import com.ssafy.seoulisland.world.WorldRepository;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 섬에서 다른 주민에게 보여 줄 "내 AI 차" 확인.
+ *
+ * <p>클라이언트는 차 id 만 보낸다. 그 차가 정말 보낸 사람 것이고, 서울섬에서 지금 고른 차이고,
+ * 탈 수 있는 상태인지는 전부 DB 로 다시 본다. 남의 차 id 를 보내면 빈 값(거절)이다.
+ *
+ * <p>모델 파일은 검사를 통과했고(artifact PASSED) 스캔이 깨끗하고 아직 지워지지 않은 것만 내보낸다.
+ * 그렇지 않으면 차는 인정하되 {@code glbKey} 를 비워서, 보는 쪽이 기본 차 모양으로 그린다.
+ */
+@Service
+public class IslandVehicles {
+
+    static final String WORLD_CODE = "seoul-island";
+
+    /**
+     * 확인된 차 한 대.
+     *
+     * @param glbKey     모델 저장 키. 미검증·삭제된 모델이면 null (기본 차로 그림)
+     * @param template   기능 템플릿 코드·버전·붙임새 (보는 쪽 크기·바퀴 자리)
+     */
+    public record Card(UUID assetId, String glbKey, Map<String, Object> template) {
+    }
+
+    private final WorldRepository worlds;
+    private final PlayerVehicleSelectionRepository selections;
+    private final GeneratedAssetRepository generatedAssets;
+    private final AssetFileRepository assetFiles;
+    private final VehicleInstanceRepository vehicleInstances;
+    private final JsonMapper mapper;
+
+    public IslandVehicles(WorldRepository worlds, PlayerVehicleSelectionRepository selections,
+            GeneratedAssetRepository generatedAssets, AssetFileRepository assetFiles,
+            VehicleInstanceRepository vehicleInstances, JsonMapper mapper) {
+        this.worlds = worlds;
+        this.selections = selections;
+        this.generatedAssets = generatedAssets;
+        this.assetFiles = assetFiles;
+        this.vehicleInstances = vehicleInstances;
+        this.mapper = mapper;
+    }
+
+    /** playerId 가 서울섬에서 지금 고른 차가 assetId 이고 탈 수 있으면 그 차, 아니면 빈 값 */
+    @Transactional(readOnly = true)
+    public Optional<Card> verify(UUID playerId, UUID assetId) {
+        return worlds.findByCode(WORLD_CODE)
+                .flatMap(world -> selections.findByPlayerIdAndWorldId(playerId, world.getId()))
+                .map(selection -> selection.getVehicleAsset())
+                .filter(asset -> asset.getId().equals(assetId))
+                .filter(asset -> asset.isOwnedBy(playerId)
+                        && asset.getAssetType() == AssetType.VEHICLE && asset.isActive())
+                .map(asset -> new Card(asset.getId(), verifiedModelKey(asset), template(asset)));
+    }
+
+    /** 검사를 통과한 그 결과 파일이 자산의 GLB 로 붙어 있고 지금도 받을 수 있을 때만 */
+    private String verifiedModelKey(OwnedAsset asset) {
+        GenerationArtifact artifact = generatedAssets.findById(asset.getId())
+                .map(generated -> generated.getGenerationArtifact())
+                .orElse(null);
+        if (artifact == null || artifact.getValidationStatus() != ValidationStatus.PASSED) {
+            return null;
+        }
+        return assetFiles.findByAssetIdAndFileRole(asset.getId(), AssetFileRole.GLB)
+                .map(file -> file.getUploadedFile())
+                .filter(file -> file.getId().equals(artifact.getModelFile().getId()))
+                .filter(file -> file.isClean() && file.isAvailable())
+                .map(UploadedFile::getStorageKey)
+                .orElse(null);
+    }
+
+    private Map<String, Object> template(OwnedAsset asset) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        vehicleInstances.findByOwnedAssetId(asset.getId()).ifPresent(instance -> {
+            var tpl = instance.getVehicleTemplate();
+            out.put("code", tpl.getCode());
+            out.put("version", tpl.getVersion());
+            String raw = tpl.getAttachmentConfigJson();
+            if (raw != null && !raw.isBlank()) {
+                out.put("attachment", mapper.readTree(raw));
+            }
+        });
+        return out;
+    }
+}

@@ -1,0 +1,443 @@
+package com.ssafy.seoulisland;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+import javax.imageio.ImageIO;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketHttpHeaders;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.client.standard.StandardWebSocketClient;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+
+import com.ssafy.seoulisland.generation.validation.GlbFixtures;
+import com.ssafy.seoulisland.support.ApiClient;
+import com.ssafy.seoulisland.support.ApiClient.Res;
+import com.ssafy.seoulisland.support.PostgresInitializer;
+import com.ssafy.seoulisland.support.S3MockInitializer;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 다른 주민의 AI 차가 섬에서 보이는지 (/ws/island).
+ *
+ * <p>계정 둘을 실제 로그인 세션으로 만들고, A 는 생성 → 저장 → 서울섬 활성 차량 지정까지 실제 API 로 거친다.
+ * 그 뒤 WebSocket 을 세션 쿠키와 함께 열어 B 가 A 의 차를 받는지 본다.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+@ContextConfiguration(initializers = {PostgresInitializer.class, S3MockInitializer.class})
+class IslandVehicleSyncTest {
+
+    private static final String WORKER_ID = "test-worker";
+    private static final String WORKER_SECRET = "test-worker-secret";
+
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    JsonMapper mapper;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    private ApiClient api;
+    private final List<Client> clients = new ArrayList<>();
+
+    private ApiClient api() {
+        if (api == null) {
+            api = new ApiClient(port);
+        }
+        return api;
+    }
+
+    @AfterEach
+    void closeAll() throws Exception {
+        for (Client c : clients) {
+            if (c.session.isOpen()) {
+                c.session.close();
+            }
+        }
+    }
+
+    // --- 테스트 -------------------------------------------------------------
+
+    @Test
+    @DisplayName("A 가 고른 AI 차가 늦게 들어온 B 에게 모델·위치·회전과 함께 보인다")
+    void 늦게_들어와도_A의_차가_보인다() throws Exception {
+        Member a = memberWithVehicle();
+        Client ca = open(a.session());
+        ca.send(hello(a.assetId(), car(12.5, -4.25, 1.57, false)));
+        String aid = ca.await("welcome").path("you").stringValue();
+
+        Member b = member();
+        Client cb = open(b.session());
+        cb.send(hello(null, null));
+        JsonNode seen = find(cb.await("welcome").path("players"), aid);
+
+        assertThat(seen).isNotNull();
+        assertThat(seen.path("v").path("id").stringValue()).isEqualTo(a.assetId());
+        assertThat(seen.path("v").path("tpl").path("code").stringValue()).isEqualTo("seoul-car");
+        assertThat(seen.path("car").path("x").asDouble()).isEqualTo(12.5);
+        assertThat(seen.path("car").path("z").asDouble()).isEqualTo(-4.25);
+        assertThat(seen.path("car").path("h").asDouble()).isEqualTo(1.57);
+        assertThat(seen.path("car").path("d").asBoolean()).isFalse();
+
+        // 받은 주소로 실제 GLB 를 받을 수 있다
+        String glb = seen.path("v").path("glb").stringValue();
+        HttpResponse<byte[]> res = HttpClient.newHttpClient().send(
+                HttpRequest.newBuilder(URI.create(glb)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(res.statusCode()).isEqualTo(200);
+        assertThat(new String(res.body(), 0, 4)).isEqualTo("glTF");
+    }
+
+    @Test
+    @DisplayName("A 가 차를 몰면 B 화면에 차 위치·방향·타는 중이 따라간다")
+    void 차_위치와_회전이_따라간다() throws Exception {
+        Member a = memberWithVehicle();
+        Client ca = open(a.session());
+        ca.send(hello(a.assetId(), car(0, 0, 0, false)));
+        String aid = ca.await("welcome").path("you").stringValue();
+        Client cb = open(member().session());
+        cb.send(hello(null, null));
+        cb.await("welcome");
+
+        Map<String, Object> move = new LinkedHashMap<>(Map.of("t", "move", "x", 30.0, "y", 0.3, "z", 40.0,
+                "yaw", 2.0, "a", "sit", "pl", "world"));
+        move.put("car", car(30.4, 40.2, -2.25, true));
+        ca.send(move);
+
+        JsonNode moved = awaitState(cb, aid);
+        assertThat(moved.path("car").path("x").asDouble()).isEqualTo(30.4);
+        assertThat(moved.path("car").path("z").asDouble()).isEqualTo(40.2);
+        assertThat(moved.path("car").path("h").asDouble()).isEqualTo(-2.25);
+        assertThat(moved.path("car").path("d").asBoolean()).isTrue();
+
+        // 차를 집어넣으면 (car:null) 차 자리도 사라진다
+        Map<String, Object> away = new LinkedHashMap<>(move);
+        away.put("x", 31.0);
+        away.put("car", null);
+        ca.send(away);
+        assertThat(awaitState(cb, aid).path("car").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("나가면 차도 사라지고, 다시 들어오면 타던 차 그대로 한 대만 보인다")
+    void 퇴장과_재접속() throws Exception {
+        Member a = memberWithVehicle();
+        Client watcher = open(member().session());
+        watcher.send(hello(null, null));
+        watcher.await("welcome");
+
+        Client first = open(a.session());
+        first.send(hello(a.assetId(), car(5, 5, 0, false)));
+        String firstId = first.await("welcome").path("you").stringValue();
+        assertThat(watcher.await("join").path("p").path("v").path("id").stringValue()).isEqualTo(a.assetId());
+
+        first.session.close();
+        assertThat(watcher.await("leave").path("id").stringValue()).isEqualTo(firstId);
+
+        Client again = open(a.session());
+        again.send(hello(a.assetId(), car(6, 7, 0.5, false)));
+        String againId = again.await("welcome").path("you").stringValue();
+        JsonNode join = watcher.await("join").path("p");
+        assertThat(join.path("id").stringValue()).isEqualTo(againId);
+        assertThat(join.path("v").path("id").stringValue()).isEqualTo(a.assetId());
+        assertThat(join.path("car").path("x").asDouble()).isEqualTo(6.0);
+
+        // 같은 계정이 창을 하나 더 열면 예전 창은 나가서 차가 두 대 보이지 않는다
+        Client third = open(a.session());
+        third.send(hello(a.assetId(), null));
+        third.await("welcome");
+        assertThat(again.await("bye").path("reason").stringValue()).isEqualTo("duplicate");
+        assertThat(watcher.await("leave").path("id").stringValue()).isEqualTo(againId);
+    }
+
+    @Test
+    @DisplayName("같은 차 바꿈 메시지가 여러 번 와도 한 번만 알린다")
+    void 중복_메시지() throws Exception {
+        Member a = memberWithVehicle();
+        Client ca = open(a.session());
+        ca.send(hello(null, null));
+        String aid = ca.await("welcome").path("you").stringValue();
+        Client cb = open(member().session());
+        cb.send(hello(null, null));
+        cb.await("welcome");
+
+        ca.send(Map.of("t", "vehicle", "id", a.assetId()));
+        ca.send(Map.of("t", "vehicle", "id", a.assetId()));
+        ca.send(Map.of("t", "vehicle", "id", a.assetId()));
+
+        JsonNode v = cb.await("vehicle");
+        assertThat(v.path("id").stringValue()).isEqualTo(aid);
+        assertThat(v.path("v").path("id").stringValue()).isEqualTo(a.assetId());
+        assertThat(cb.none("vehicle", 800)).as("두 번째부터는 알리지 않음").isTrue();
+        assertThat(ca.none("denied", 100)).isTrue();
+
+        // 기본 차로 돌아가기도 알린다 (v:null)
+        Map<String, Object> reset = new LinkedHashMap<>();
+        reset.put("t", "vehicle");
+        reset.put("id", null);
+        ca.send(reset);
+        assertThat(cb.await("vehicle").path("v").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("남의 차 id 를 보내면 거절되고, 손님은 AI 차를 띄울 수 없다")
+    void 남의_차는_못_띄운다() throws Exception {
+        Member a = memberWithVehicle();
+        Member b = member();
+        Client watcher = open(member().session());
+        watcher.send(hello(null, null));
+        watcher.await("welcome");
+
+        Client cb = open(b.session());
+        cb.send(hello(a.assetId(), null)); // 들어올 때부터 남의 차
+        assertThat(cb.await("denied").path("reason").stringValue()).isEqualTo("not-owner");
+        String bid = cb.await("welcome").path("you").stringValue();
+        assertThat(watcher.await("join").path("p").path("v").isNull()).isTrue();
+
+        Thread.sleep(600); // 차 바꿈 간격
+        cb.send(Map.of("t", "vehicle", "id", a.assetId()));
+        assertThat(cb.await("denied").path("reason").stringValue()).isEqualTo("not-owner");
+        assertThat(watcher.none("vehicle", 600)).isTrue();
+
+        // B 가 차를 움직여도 B 자기 차 자리만 바뀐다 (A 의 상태에 닿는 메시지가 없음)
+        Map<String, Object> move = new LinkedHashMap<>(Map.of("t", "move", "x", 1.0, "z", 1.0, "yaw", 0, "a", "idle", "pl", "world"));
+        move.put("car", car(2, 2, 0, false));
+        move.put("id", "r1"); // 다른 주민 id 를 끼워 넣어도 무시
+        cb.send(move);
+        JsonNode state = awaitState(watcher, bid);
+        assertThat(state.path("car").path("x").asDouble()).isEqualTo(2.0);
+        assertThat(state.path("v").isMissingNode()).isTrue();
+
+        Client guest = open(null);
+        guest.send(Map.of("t", "hello", "name", "손님", "vehicle", a.assetId()));
+        assertThat(guest.await("denied").path("reason").stringValue()).isEqualTo("login");
+        assertThat(guest.await("welcome").path("vehicle").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("검사를 통과하지 못한 모델이면 차는 인정하되 GLB 없이 내려서 기본 차로 그린다")
+    void 미검증_모델은_기본_차() throws Exception {
+        Member a = memberWithVehicle();
+        jdbc.update("""
+                UPDATE generation_artifacts SET validation_status='FAILED'
+                 WHERE id = (SELECT generation_artifact_id FROM generated_assets WHERE owned_asset_id=?::uuid)
+                """, a.assetId());
+
+        Client ca = open(a.session());
+        ca.send(hello(a.assetId(), null));
+        String aid = ca.await("welcome").path("you").stringValue();
+        Client cb = open(member().session());
+        cb.send(hello(null, null));
+        JsonNode seen = find(cb.await("welcome").path("players"), aid);
+
+        assertThat(seen.path("v").path("id").stringValue()).isEqualTo(a.assetId());
+        assertThat(seen.path("v").path("glb").isNull()).isTrue();
+    }
+
+    // --- 접속 ---------------------------------------------------------------
+
+    class Client extends TextWebSocketHandler {
+        final BlockingQueue<JsonNode> inbox = new LinkedBlockingQueue<>();
+        WebSocketSession session;
+        volatile CloseStatus closed;
+
+        void send(Map<String, Object> msg) throws Exception {
+            session.sendMessage(new TextMessage(mapper.writeValueAsString(msg)));
+        }
+
+        JsonNode await(String type) throws Exception {
+            long until = System.currentTimeMillis() + 5_000;
+            while (System.currentTimeMillis() < until) {
+                JsonNode m = inbox.poll(100, TimeUnit.MILLISECONDS);
+                if (m != null && type.equals(m.path("t").stringValue())) {
+                    return m;
+                }
+            }
+            throw new AssertionError(type + " 메시지가 오지 않았어요");
+        }
+
+        /** ms 동안 이 종류의 메시지가 안 오면 true */
+        boolean none(String type, long ms) throws Exception {
+            long until = System.currentTimeMillis() + ms;
+            while (System.currentTimeMillis() < until) {
+                JsonNode m = inbox.poll(50, TimeUnit.MILLISECONDS);
+                if (m != null && type.equals(m.path("t").stringValue())) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        @Override
+        protected void handleTextMessage(WebSocketSession s, TextMessage message) {
+            inbox.add(mapper.readTree(message.getPayload()));
+        }
+
+        @Override
+        public void afterConnectionClosed(WebSocketSession s, CloseStatus status) {
+            closed = status;
+        }
+    }
+
+    private Client open(String cookie) throws Exception {
+        Client c = new Client();
+        WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
+        if (cookie != null) {
+            headers.add("Cookie", cookie);
+        }
+        c.session = new StandardWebSocketClient()
+                .execute(c, headers, URI.create("ws://localhost:" + port + "/ws/island")).get(5, TimeUnit.SECONDS);
+        clients.add(c);
+        return c;
+    }
+
+    private static Map<String, Object> hello(String vehicle, Map<String, Object> car) {
+        Map<String, Object> m = new LinkedHashMap<>(Map.of("t", "hello", "name", "주민",
+                "look", Map.of("type", "cat"), "x", 0, "z", 0, "pl", "world"));
+        if (vehicle != null) {
+            m.put("vehicle", vehicle);
+        }
+        m.put("car", car);
+        return m;
+    }
+
+    private static Map<String, Object> car(double x, double z, double h, boolean driving) {
+        return Map.of("x", x, "z", z, "h", h, "d", driving);
+    }
+
+    private static JsonNode find(JsonNode players, String id) {
+        for (JsonNode p : players) {
+            if (p.path("id").stringValue().equals(id)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    private static JsonNode awaitState(Client c, String id) throws Exception {
+        while (true) {
+            JsonNode p = find(c.await("state").path("ps"), id);
+            if (p != null) {
+                return p;
+            }
+        }
+    }
+
+    // --- 계정·차 준비 (SaveApiTest 와 같은 실제 경로) ----------------------
+
+    private record Member(String session, String id, String assetId) {
+    }
+
+    private Member member() {
+        String session = api().newSession();
+        String id = (String) api().send("GET", "/api/v1/me", null, session).child("player").get("id");
+        return new Member(session, id, null);
+    }
+
+    private Member memberWithVehicle() {
+        Member m = member();
+        String jobId = finishedJob(m);
+        Res saved = api().sendWithHeaders("POST", "/api/v1/generation-jobs/" + jobId + "/save", null,
+                Map.of("Idempotency-Key", java.util.UUID.randomUUID().toString(), "Cookie", m.session()));
+        assertThat(saved.status()).as("저장: %s", saved.body()).isEqualTo(201);
+        String assetId = (String) saved.body().get("assetId");
+        String worldId = jdbc.queryForObject("SELECT id::text FROM worlds WHERE code='seoul-island'", String.class);
+        Res chosen = api().send("PUT", "/api/v1/me/worlds/" + worldId + "/active-vehicle",
+                Map.of("vehicleAssetId", assetId), m.session());
+        assertThat(chosen.status()).isEqualTo(200);
+        return new Member(m.session(), m.id(), assetId);
+    }
+
+    @SuppressWarnings("unchecked")
+    private String finishedJob(Member buyer) {
+        jdbc.update("""
+                UPDATE generation_jobs
+                   SET status='CANCELLED', finished_at=COALESCE(finished_at, now()),
+                       leased_by=NULL, lease_token_hash=NULL, lease_expires_at=NULL
+                 WHERE status NOT IN ('SUCCEEDED','FAILED','TIMEOUT','CANCELLED')
+                """);
+        byte[] png = png();
+        Res presign = api().send("POST", "/api/v1/uploads/presign", Map.of(
+                "mimeType", "image/png", "sizeBytes", png.length,
+                "checksum", ApiClient.sha256(png)), buyer.session());
+        api().uploadTo((String) presign.body().get("uploadUrl"), (String) presign.body().get("method"),
+                (Map<String, String>) presign.body().get("requiredHeaders"), png);
+        String fileId = (String) presign.body().get("fileId");
+        api().send("POST", "/api/v1/uploads/" + fileId + "/finalize", null, buyer.session());
+        Res created = api().send("POST", "/api/v1/generation-jobs",
+                Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), buyer.session());
+        assertThat(created.status()).as("작업 생성: %s", created.body()).isEqualTo(202);
+        String jobId = (String) created.body().get("jobId");
+
+        Res claimed = api().sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", Map.of(), workerHeaders(null));
+        Map<String, Object> model = (Map<String, Object>) claimed.child("upload").get("model");
+        Map<String, Object> thumbnail = (Map<String, Object>) claimed.child("upload").get("thumbnail");
+        byte[] glb = GlbFixtures.car();
+        api().uploadTo((String) model.get("url"), (String) model.get("method"),
+                (Map<String, String>) model.get("requiredHeaders"), glb);
+        api().uploadTo((String) thumbnail.get("url"), (String) thumbnail.get("method"),
+                (Map<String, String>) thumbnail.get("requiredHeaders"), png);
+        api().sendWithHeaders("POST", "/internal/v1/generation-jobs/" + jobId + "/complete", Map.of(
+                "modelFileId", model.get("fileId"),
+                "thumbnailFileId", thumbnail.get("fileId"),
+                "polygonCount", 1000, "fileSizeBytes", glb.length,
+                "widthM", "1.80", "heightM", "1.45", "lengthM", "4.30",
+                "metadata", Map.of("seed", 1234)),
+                workerHeaders((String) claimed.body().get("leaseToken")));
+        return jobId;
+    }
+
+    private static Map<String, String> workerHeaders(String leaseToken) {
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("X-Worker-Id", WORKER_ID);
+        headers.put("X-Worker-Secret", WORKER_SECRET);
+        if (leaseToken != null) {
+            headers.put("X-Lease-Token", leaseToken);
+        }
+        return headers;
+    }
+
+    private static byte[] png() {
+        try {
+            BufferedImage image = new BufferedImage(64, 48, BufferedImage.TYPE_INT_RGB);
+            for (int x = 0; x < 64; x++) {
+                for (int y = 0; y < 48; y++) {
+                    image.setRGB(x, y, (x * 13 + y * 7) & 0xFFFFFF);
+                }
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ImageIO.write(image, "png", out);
+            return out.toByteArray();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}
