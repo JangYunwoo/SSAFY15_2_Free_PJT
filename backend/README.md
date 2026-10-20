@@ -1,273 +1,90 @@
-# 백엔드 로컬 실행 가이드
+# 백엔드 실행·검증 가이드
 
-회원가입부터 과일 수집·중복 보상 방지까지 요청을 하나씩 직접 실행하려면
-[처음부터 직접 확인하는 검토 순서](docs/MANUAL_REVIEW.md)를 따라 하세요.
+현재 후보는 main `88a4ec2`의 MVP 3 백엔드 위에 창작 거래소를 추가한다. main의 Flyway V1~V9는 유지하고 `V10__creation_market.sql`을 추가한다.
 
-팀 협업 규칙은 [Git](../docs/convention/GIT_CONVENTION.md),
-[Jira](../docs/convention/JIRA_CONVENTION.md), [MR 작성](../docs/convention/MR_CONVENTION.md)을 참고하세요.
-화면에서 확인하려면 [프론트·백엔드 실행 및 검토 가이드](docs/FRONTEND_REVIEW.md)를 따라 하세요.
+과일 퀘스트는 수락 → 과일 10개 수집 → 전달 → 과일 차감·100코인 지급을 제공한다. 거래소는 디자인·GLB 등록 → 관리자 검수 → 판매 → 버전별 영구 개인 사용권 구매 → 별도 보유 대상에 적용하는 Backend API를 제공한다.
+거래소의 실제 계약은 [CREATION_MARKET.md](docs/CREATION_MARKET.md), 수동 검토 순서는 [MARKET_REVIEW.md](docs/MARKET_REVIEW.md)를 참고한다.
+루트 [MVP 4 API 설계](../docs/api/mvp4-marketplace-api.md)와 현재 구현의 차이도 거래소 문서에 기록했다.
 
-## 이번에 만드는 흐름
+## DB 이력과 기존 데이터
 
-회원가입 → 로그인 → 퀘스트 수락 → 과일 10개 수집 → NPC에게 전달 요청 → 과일 10개 차감 + 100코인 지급.
-과일 개수·퀘스트 상태·코인·변경 이력은 PostgreSQL에 저장됩니다. 다시 로그인해도 이어집니다.
-한 퀘스트 진행 기록에는 보상이 한 번만 지급됩니다. 반복 수락하면 `attemptNo`가 증가한 **새 진행 기록**이 생깁니다.
+이전 원본 구현의 V1~V4가 적용된 DB는 현재 main의 V1~V9와 migration history가 다르다. 버전 번호가 같아도 같은 스키마가 아니다.
+원본 DB를 이 후보에 재사용하거나 Flyway `repair`·`clean`·history 수동 수정으로 맞추지 않는다. 원본 DB·Docker 볼륨을 보존하고 새 별도 DB를 사용한다.
+같은 main V1~V9가 정상 적용된 DB는 V10만 추가하는 대상이다. 마이그레이션은 [SQL 디렉터리](src/main/resources/db/migration)에서 확인한다.
 
-Jira `S15P31B206-52`에서 프론트 화면을 기존 `/api/v1` 계약에 연결했습니다. 세션·CSRF를 유지하며 회원의 퀘스트·잔액은 서버를 사용합니다. 손님 체험 저장은 분리하고 미연동 회원 보상·구매는 제한합니다.
-경동시장 보리·과일 배치는 V3에서 갱신하며 기존 UUID·회원·진행·원장은 보존합니다.
-기존 ERD와 달라진 테이블·관계·제약조건은 [ERD 변경 브리핑](docs/ERD_CHANGES.md)에서 확인할 수 있습니다.
+기존 원본 서버의 `.env`, `.runtime` 데모 기록, JAR, 테스트 결과를 현재 후보의 증거로 재사용하지 않는다. 후보 checkout의 `backend` 디렉터리에서 작업하고 접속 DB를 명시한다.
 
-## 먼저 알아두면 좋은 용어
+## 준비물과 자동 테스트
 
-| 용어 | 이번 프로젝트에서 하는 일 |
-|---|---|
-| 백엔드 서버 | 요청을 받아 과일·보상 규칙을 검사하는 Spring Boot 프로그램 |
-| DB | 서버가 꺼져도 회원·아이템·코인을 보관하는 PostgreSQL |
-| Docker 컨테이너 | PostgreSQL을 PC에 직접 설치하지 않고 실행하는 공간 |
-| 볼륨 | 컨테이너를 다시 만들어도 DB 파일이 남는 저장 공간 |
-| 세션 | 로그인 성공 정보를 서버에 보관한 기록 |
-| 쿠키 | 브라우저가 자기 세션을 찾도록 요청마다 보내는 작은 식별표 |
-| CSRF 토큰 | 다른 사이트가 내 로그인 상태를 이용해 임의의 요청을 보내는 것을 막는 확인 값 |
-| 트랜잭션 | 과일 차감·코인 지급·기록 저장을 모두 성공시키거나 모두 취소하는 단위 |
-| 원장 | 언제, 어떤 이유로 아이템·코인이 변했는지 남기는 이력 |
-| Idempotency-Key | 네트워크 문제로 같은 동작을 재전송할 때 중복 실행을 막는 요청 번호 |
-| Flyway | DB 테이블 생성·변경 SQL을 순서대로 적용하고 이력을 기록하는 도구 |
-
-## 1. 준비물
-
-- Docker Desktop: 실행하고 Linux 컨테이너 엔진이 준비될 때까지 기다립니다.
-- **Java 21 JDK**: JRE만으로는 빌드할 수 없습니다.
-- PowerShell 터미널. Node.js·Python은 백엔드 실행과 아래 PowerShell 검증에 필요하지 않습니다.
-
-이 PC에는 Java 17 기본 경로와 별도로 Java 21이 있어, 아래처럼 Java 21 경로를 지정합니다.
-다른 PC라면 본인이 설치한 JDK 21 경로로 바꾸세요. 이 설정은 현재 터미널에만 적용됩니다.
+Java 21 JDK, Docker Desktop의 Linux 엔진, PowerShell이 필요하다. Gradle wrapper를 사용한다.
 
 ```powershell
-cd C:\Users\SSAFY\Desktop\S15P31B206\backend
+# 현재 후보 checkout의 backend 디렉터리에서 실행
 $env:JAVA_HOME = "$env:USERPROFILE\.jdks\jbr-21.0.11"
+$env:GRADLE_USER_HOME = "$PWD\.gradle"
 & "$env:JAVA_HOME\bin\java.exe" -version
 docker version
+.\gradlew.bat test postgresTest --console=plain
 ```
 
-출력에 Java `21`이 나오면 됩니다. Gradle은 저장소의 `gradlew.bat`이 자동으로 내려받습니다.
+다른 PC에서는 설치된 JDK 21 경로를 사용한다. 첫 실행에는 Gradle 의존성과 PostgreSQL 이미지 다운로드가 필요할 수 있다.
+`test`와 `postgresTest`의 DB 통합 테스트는 `PostgresInitializer`의 PostgreSQL 16 Testcontainers를 사용한다. 일반 `test`에도 DB 통합 테스트가 있으므로 Docker가 필요하다.
+JVM마다 새 컨테이너 DB에서 Flyway를 적용하고, 같은 JVM 안에서는 테스트들이 컨테이너를 공유한다. 개발 DB나 `seoulisland_test`를 수동으로 만들거나 DB 비밀번호를 로드할 필요가 없다. `TEST_DB_URL`은 이 initializer의 접속 설정이 아니다.
 
-## 2. DB와 백엔드를 한 번에 켜기
+`test`는 postgres 태그를 제외하고 `postgresTest`는 해당 태그를 실행한다. 거래소 테스트는 다섯 템플릿, 권한·호환성·파일 검증, 중복 요청, 동시 구매, 가격·정지 경합, 결제 롤백, V9→V10 데이터 보존과 서버 컨텍스트 재기동 후 세션·구매·적용 상태를 확인한다.
+최종 결과는 현재 후보의 실행 결과로 기록한다. 리포트는 다음 경로에 생성된다.
 
-이번 작업에서 실행해 둔 서버는 백그라운드로 동작합니다. `http://localhost:8080`이 응답한다면 그대로 3단계 테스트를 실행하면 됩니다.
-직접 실행하는 방식으로 바꾸려면 먼저 `backend` 폴더에서 `.\scripts\Stop-Background.ps1`로 기존 서버를 종료하세요.
-백그라운드 서버 로그는 `.runtime/server.log`입니다.
+- `build/reports/tests/test/index.html`
+- `build/reports/tests/postgresTest/index.html`
 
-`backend` 폴더에서 실행합니다.
+JAR가 필요하면 같은 디렉터리에서 `.\gradlew.bat bootJar --console=plain`을 실행한다. 산출물은 `build/libs/seoul-island-backend-1.0.0.jar`다.
+
+## 수동 서버 실행
+
+새 별도 PostgreSQL DB를 먼저 준비한다. 다음 예제는 로컬 `seoulisland-postgres` 컨테이너와 `seoulisland` DB 사용자를 기준으로 한다. `seoulisland_market`가 아직 없을 때 한 번만 생성하며 기존 DB·볼륨은 유지한다. 다른 구성에서는 해당 컨테이너·사용자·접속 주소로 바꾼다.
 
 ```powershell
-.\scripts\Start-Local.ps1
+docker exec seoulisland-postgres psql -U seoulisland -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE seoulisland_market'
 ```
-
-스크립트가 처음에 `backend/.env`에 임의의 로컬 DB 비밀번호를 만들고, Docker DB가 준비되면 서버를 실행합니다.
-`.env`는 Git에 올라가지 않습니다. 이 파일을 바꾸는 것만으로 이미 생성된 DB 사용자의 비밀번호가 바뀌지는 않습니다.
-이미 루트 Compose로 같은 이름의 컨테이너를 만든 경우에는 **그 DB 비밀번호와 같은 값**을 `backend/.env`에 넣으세요.
-
-처음 실행은 Gradle·라이브러리·PostgreSQL 이미지 다운로드 때문에 시간이 걸립니다.
-`Tomcat started on port 8080`이 나오면 준비 완료입니다. 해당 터미널은 켜 둡니다.
-
-PowerShell 실행 정책 때문에 스크립트가 차단되면 시스템 정책을 바꾸는 대신 이번 실행에만 다음을 사용합니다.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\Start-Local.ps1
+# 새 별도 DB를 준비한 다음, 후보 backend에서 실행
+$env:DB_URL = 'jdbc:postgresql://localhost:5432/seoulisland_market'
+$env:DB_USERNAME = 'seoulisland'
+# DB_PASSWORD는 해당 DB 사용자의 실제 비밀번호를 프로세스 환경으로 설정
+$env:SPRING_PROFILES_ACTIVE = 'local'
+$env:SERVER_PORT = '8081'
+.\gradlew.bat bootRun --console=plain
 ```
 
-주소를 확인하려면 새 터미널에서 실행합니다.
+`DB_PASSWORD`가 설정되어 있어야 한다. `bootRun`은 이 DB에 V1~V10을 적용한다. 기존 원본 V1~V4 DB를 가리키지 않는지 실행 전에 확인한다.
+`Start-Local.ps1`·`Start-Background.ps1`은 후보 `backend/.env`를 읽는다. 이 파일의 `DB_URL`도 위 새 DB로 맞추고 `DB_PASSWORD`를 설정한다. `.env`는 Git에 저장하지 않는다.
+백그라운드 실행은 `.\scripts\Start-Background.ps1 -DbName seoulisland_market -Port 8081 -Rebuild`를 사용한다. `-DbName`이 서버 DB_URL을 지정한다. 기본값 `seoulisland`를 그대로 사용하지 않는다.
+8081 포트 예제는 기존 8080 서버를 보존한다. `Start-Background.ps1`은 선택 DB의 기존 Flyway foundation 이력을 검사하며 호환되지 않으면 기존 서버를 종료하기 전에 거절한다. 이 검사는 이전 DB를 변환하지 않는다.
 
 ```powershell
-Invoke-RestMethod http://localhost:8080/api/v1/auth/csrf
+Invoke-RestMethod http://localhost:8081/api/v1/auth/csrf
 ```
 
-`token`, `headerName`이 나오면 서버가 응답하는 상태입니다. 루트 주소 `/`에는 테스트 화면을 만들지 않았습니다.
+`{headerName,token}`이 반환되면 API가 응답하는 상태다. 루트 `/`에는 거래소 UI가 없다. 거래소 검토 스크립트는 [MARKET_REVIEW.md](docs/MARKET_REVIEW.md)의 DB 조건을 확인하고 사용한다.
 
-## 3. 전체 흐름을 자동으로 확인하기
+## 인증과 요청 계약
 
-**서버 터미널은 그대로 두고 새 터미널**을 열어 실행하세요.
+세션은 PostgreSQL `spring_session`·`spring_session_attributes`에 저장하며 쿠키 이름은 `SEOULISLAND_SESSION`이다. 기본 세션 유효시간은 7일이고 `SESSION_TIMEOUT`으로 설정한다. 운영 프로필 쿠키는 HTTPS에서 사용한다.
 
-```powershell
-cd C:\Users\SSAFY\Desktop\S15P31B206\backend
-.\scripts\Smoke-Test.ps1
-```
+회원가입은 `{loginId,password,nickname}`을 받고 계정만 생성한다. 아이디는 영문·숫자·밑줄 4~20자, 비밀번호는 8~64자, 닉네임은 1~8자다.
+로그인은 `{loginId,password}`를 받고 `{player:{id,nickname,coinBalance}}`와 세션 쿠키를 반환한다. 계정 ID는 로그인 응답의 `accountId`가 아니라 `GET /api/v1/me`의 `account.id`에서 읽는다. 브라우저 요청은 `credentials: 'include'`로 쿠키를 유지한다.
 
-실제로 HTTP 요청을 보내 다음을 확인합니다.
+거래소의 상태 변경 경로에 CSRF 검사를 추가했다. 같은 쿠키로 `GET /api/v1/auth/csrf`를 호출하고 로그인 후 다시 조회한 토큰을 응답의 `headerName` 헤더에 넣는다. 거래소 변경 요청에는 `Idempotency-Key`도 필요하다.
+가입·로그인·로그아웃, 퀘스트와 기존 생성 API는 main의 기존 CSRF 정책을 유지한다. 모든 POST가 CSRF 토큰을 요구한다고 해석하지 않는다.
+퀘스트 수락·수집·보상에는 `Idempotency-Key`가 필요하며, 새 동작에는 새 키를 쓰고 결과가 불확실한 재전송에는 원래 키를 쓴다.
 
-1. 새 테스트 회원가입·세션 로그인.
-2. 퀘스트 수락 후 과일 9개 수집. 보상 요청은 `422`로 거절.
-3. 10번째 과일 수집 후 전달. 과일은 0개, 코인은 100.
-4. 같은 키로 보상 재요청 시 기존 결과 반환. 다른 키로 재요청 시 `409`.
-5. 로그아웃·재로그인 후 같은 진행 기록과 100코인 확인.
+판매 상세 응답의 ETag를 큰따옴표까지 그대로 `If-Match`에 넣어 가격 변경·판매 중단·구매를 요청한다. 오래된 ETag는 412 `PRICE_CHANGED`, 누락은 428 `IF_MATCH_REQUIRED`다. 거래소 API 목록·오류·페이지 형식은 [현재 계약](docs/CREATION_MARKET.md)을 참고한다.
 
-모든 줄이 `PASS`면 정상입니다. 실행할 때마다 별도의 테스트 회원이 생깁니다.
-재확인용 세션 쿠키만 `backend/.runtime/smoke-state.json`에 저장합니다. 이 파일도 Git에서 제외되며 다른 사람과 공유하지 않습니다.
+## 프런트·도메인 후속 작업
 
-## 4. 재시작해도 남는지 확인하기
+현재 적용 대상은 관리자 API가 지급하는 별도 `design_targets`다. MVP 3의 실제 자동차 인스턴스, 기존 보유 자산, 렌더러와 자동 연결되어 있지 않다.
+차량 주행·좌석·가구 배치·앉기·모자 장착, 기존 생성 결과의 거래소 등록, 재접속 시 외형 복원과 `designUsable=false`일 때 기본 외형을 표시하는 프런트 연결은 후속 작업이다.
+Backend 테스트 통과만으로 실제 게임 화면의 렌더링이나 전체 MVP 4 완료를 선언하지 않는다.
 
-먼저 3단계 스크립트를 한 번 실행한 상태여야 합니다.
-
-```powershell
-# backend 폴더, DB 재시작 (데이터 유지)
-docker compose -p seoulisland -f compose.yml restart postgres
-docker compose -p seoulisland -f compose.yml ps
-
-# 같은 저장 결과 재확인
-.\scripts\Smoke-Test.ps1 -VerifySaved
-```
-
-백엔드도 `Ctrl+C`로 종료한 다음 `Start-Local.ps1`로 다시 켜고 `-VerifySaved`를 실행해 보세요.
-이번에 실행해 둔 백그라운드 서버는 `Ctrl+C` 대신 `Stop-Background.ps1`로 종료합니다.
-세션 유효시간(기본 12시간) 안이면 로그인 세션까지 복원됩니다. 시간이 지나 로그인이 풀려도 회원·과일·코인은 삭제되지 않으며 다시 로그인하면 됩니다.
-
-DB 컨테이너를 내렸다 다시 올려도 볼륨이 유지됩니다.
-
-```powershell
-docker compose -p seoulisland -f compose.yml down
-docker compose -p seoulisland -f compose.yml up -d --wait
-```
-
-데이터를 보관하려면 `down`에 `-v`를 붙이지 마세요. 볼륨 삭제 옵션입니다.
-
-## 5. 요청을 직접 이해하기
-
-프론트가 해야 하는 요청 순서는 다음과 같습니다. 회원가입은 계정 생성만 하므로, 이어서 로그인해야 합니다.
-
-| 순서 | 요청 | 의미 |
-|---|---|---|
-| 1 | `GET /api/v1/auth/csrf` | 쿠키와 CSRF 토큰 준비 |
-| 2 | `POST /api/v1/auth/signup` | `{ "loginId":"player01", "password":"TestPassword123!", "nickname":"모카" }` |
-| 3 | `POST /api/v1/auth/login` | `{ "loginId":"player01", "password":"TestPassword123!" }` |
-| 4 | `GET /api/v1/auth/csrf` | 로그인 후 새 CSRF 토큰 조회 |
-| 5 | `GET /api/v1/quests` | NPC 정보와 퀘스트 규칙 조회 |
-| 6 | `POST /api/v1/quests/FRUIT_DELIVERY_001/accept` | 본문 없이 수락. 응답의 `questRunId` 보관 |
-| 7 | `GET /api/v1/collectibles` | 과일 ID·좌표·현재 수집 가능 여부 조회 |
-| 8 | `POST /api/v1/collectibles/{spawnId}/collect` | `{ "questRunId":"수락 응답의 UUID" }`, 서로 다른 과일 10개 |
-| 9 | `POST /api/v1/quest-runs/{runId}/claim` | NPC에게 전달하는 동작. 본문 없이 요청 |
-| 10 | `GET /api/v1/me/wallet` | 100코인과 지급 원장 확인 |
-| 11 | `GET /api/v1/me/inventory` | 과일 0개 확인 |
-
-모든 POST 요청에는 `X-CSRF-TOKEN: 조회한 토큰`을 넣습니다.
-수락·수집·보상 요청에는 추가로 `Idempotency-Key` 헤더를 넣습니다.
-새 동작마다 새 UUID를 쓰고, **실패 여부가 불확실해서 같은 동작을 재전송할 때에는 원래 키**를 씁니다.
-보상·가격·사용자 ID를 요청에 넣지 않습니다. 다른 필드를 보내거나 보상 청구에 본문을 넣으면 `400`입니다.
-
-```javascript
-// 세션과 CSRF를 사용하는 요청 예시. 실제 공통 처리는 frontend/src/api/v1.js 참고.
-const apiBase = 'http://localhost:8080';
-const csrf = await fetch(`${apiBase}/api/v1/auth/csrf`, {
-  credentials: 'include',
-}).then(r => r.json());
-
-const operationKey = crypto.randomUUID(); // 재전송할 때 재사용하도록 보관
-const response = await fetch(`${apiBase}/api/v1/quests/FRUIT_DELIVERY_001/accept`, {
-  method: 'POST',
-  credentials: 'include', // 서버 로그인 쿠키를 함께 보냄
-  headers: {
-    [csrf.headerName]: csrf.token,
-    'Idempotency-Key': operationKey,
-  },
-});
-```
-
-회원가입·로그인에도 CSRF 토큰이 필요하며, 로그인 성공·로그아웃 후 토큰을 다시 조회합니다.
-`localhost`와 `127.0.0.1`을 섞지 않고 브라우저에서 같은 호스트 이름으로 접속하세요.
-
-추가 조회 API:
-
-| 요청 | 설명 |
-|---|---|
-| `GET /api/v1/me` | 내 계정·플레이어·코인 |
-| `GET /api/v1/me/quest-runs?status=CLAIMED` | 내 퀘스트 목록, 상태 필터 선택 |
-| `GET /api/v1/me/quest-runs/{runId}` | 내 퀘스트 상세, 다른 사람 기록은 404 |
-| `GET /api/v1/me/coin-transactions?size=20` | 거래 이력, 다음 페이지는 응답의 `nextCursor` 사용 |
-| `POST /api/v1/auth/logout` | 현재 세션 무효화, 204 응답 |
-
-오류 응답은 `{ code, message, requestId, details }`입니다.
-`400`은 형식·헤더 문제, `401`은 로그인 필요, `403`은 CSRF·접근 문제, `404`는 대상 없음,
-`409`는 중복·충돌, `422`는 과일 부족, `429`는 너무 빠른 수집입니다.
-
-## 6. 과일·NPC·반복 규칙
-
-- `FRUIT_GUIDE` NPC는 경동시장 청과상 보리 `(34.9,0,-8.9)`입니다.
-- 과일 10개는 경동시장 둘레에 배치합니다. 정확한 좌표는 [화면 검토 가이드](docs/FRONTEND_REVIEW.md)를 참고하세요.
-- 과일은 **사용자별**로 수집합니다. 다른 사용자의 수집을 막지 않습니다.
-- 각 과일의 재생성 시간은 300초입니다. 서버 시각을 기준으로 한 회차에서 한 번만 수집됩니다.
-- 서로 다른 과일도 수집 간격 300ms보다 빠르면 `429`입니다.
-- 10개를 모으면 `READY_TO_CLAIM`, 전달하면 `CLAIMED`입니다.
-- 전달 후 다시 수락하면 새 기록이 생깁니다. 과일이 아직 재생성되지 않았다면 다음 회차를 기다립니다.
-- 화면의 NPC 대화·수집을 API에 연결했습니다. API 자체의 캐릭터 거리 검증은 이번 범위에 없습니다.
-
-## 7. DB 안의 데이터 보기
-
-```powershell
-docker compose -p seoulisland -f compose.yml exec postgres psql -U seoulisland -d seoulisland
-```
-
-psql 안에서 다음 SQL을 실행할 수 있습니다. 종료는 `\q`입니다.
-
-```sql
-SELECT nickname, coin_balance FROM players;
-SELECT id, player_id, attempt_no, status, current_count, target_count FROM quest_runs;
-SELECT player_id, quantity FROM inventory_stacks;
-SELECT player_id, amount, balance_after, reason_type FROM coin_transactions;
-SELECT player_id, quantity_delta, reason_type FROM item_transactions;
-SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank;
-```
-
-`coin_transactions`는 코인 지급 근거, `item_transactions`는 수집 +1과 전달 -10의 근거입니다.
-Spring Session의 `spring_session`·`spring_session_attributes`에는 로그인 세션을 저장합니다.
-테이블 구조는 `src/main/resources/db/migration` SQL이 만듭니다. 이미 적용한 V1~V3 파일을 고치지 말고 다음 버전인 `V4__...sql`부터 추가하세요.
-
-## 8. 개발자용 자동 테스트
-
-일반 회귀 테스트는 H2를 사용하므로 Docker가 없어도 실행됩니다. 새 경제 API는 아래 PostgreSQL 통합 테스트로 검증합니다.
-
-```powershell
-$env:GRADLE_USER_HOME = "$PWD\.gradle"
-.\gradlew.bat test
-
-# 테스트용 DB를 처음 한 번만 생성 (이미 있으면 다시 만들 필요 없음)
-docker compose -p seoulisland -f compose.yml exec postgres createdb -U seoulisland seoulisland_test
-
-# 현재 PowerShell에 DB 비밀번호 로드. 출력·하드코딩하지 않음
-foreach ($line in Get-Content .env) {
-    if ($line -match '^DB_PASSWORD=(.*)$') { $env:DB_PASSWORD = $Matches[1] }
-}
-.\gradlew.bat postgresTest
-```
-
-통합 테스트는 `seoulisland_test`에 무작위 테스트 계정을 생성하며 개발 DB를 초기화하지 않습니다.
-다른 테스트 DB를 쓰려면 `TEST_DB_URL`을 지정하세요.
-리포트는 `build/reports/tests/test/index.html`, `build/reports/tests/postgresTest/index.html`입니다.
-
-## 9. 문제가 생기면
-
-| 증상 | 먼저 확인할 것 |
-|---|---|
-| Docker 연결 실패 | Docker Desktop 실행 상태, Linux 엔진 준비 여부 |
-| 5432 포트 사용 중 | 기존 PostgreSQL·컨테이너가 같은 포트를 쓰는지 확인 |
-| DB 비밀번호 오류 | `backend/.env` 값과 컨테이너를 최초 생성한 비밀번호가 같은지 확인 |
-| Java 21을 찾지 못함 | `JAVA_HOME`이 JDK 21 폴더인지 확인 |
-| 8080 포트 사용 중 | 이미 실행 중인 백엔드가 있으면 그 서버를 사용하거나 종료 |
-| 첫 다운로드 실패 | 인터넷·프록시 설정 확인 후 같은 Gradle 명령 재실행 |
-| 로그인했는데 401 | 동일 브라우저 쿠키 유지, fetch `credentials: 'include'` 확인 |
-| POST에 403 | 같은 세션으로 CSRF 조회, 로그인 후 새 토큰 사용 |
-| 두 번째 과일 수집에 429 | 300ms 이상 기다린 후 같은 동작의 키로 재시도 |
-| 기존 프론트가 오프라인 표시 | 손님은 로컬 체험으로 표시. 회원은 `/api/v1/me` 응답과 백엔드 실행 상태 확인 |
-
-## 10. 나중에 EC2·OAuth로 갈 때
-
-지금은 PC에서 Spring Boot와 PostgreSQL을 실행합니다. EC2가 준비되면 같은 백엔드에 운영용 DB 접속 정보를 환경 변수로 주입합니다.
-배포 환경은 `SPRING_PROFILES_ACTIVE=prod`, HTTPS, 실제 프론트 주소의 `APP_CORS_ORIGINS`, 외부 비공개 DB 구성이 필요합니다.
-운영 프로필은 쿠키 `Secure=true`이므로 HTTPS에서 사용합니다. 현재 Compose의 DB 포트는 로컬 루프백에만 공개됩니다.
-
-OAuth를 추가할 때는 `auth_identities`에 제공자·고유 식별자를 저장하고 기존 `accounts`에 연결합니다.
-인증 방식과 게임 데이터가 분리되어 있어 퀘스트·인벤토리·코인 테이블을 다시 만들 필요가 없습니다.
-OAuth와 세션은 서로 대체 관계가 아닙니다. OAuth로 신원을 확인한 뒤에도 서버 세션으로 로그인 상태를 유지할 수 있습니다.
-계정 연결은 사용자가 인증한 상태에서 명시적으로 수행해야 하며, 이메일이 같다는 이유로 자동 통합하지 않습니다.
-
-이번에는 EC2 배포·OAuth 제공자 연결을 구현하지 않았습니다. 현재 검증 결과는 `docs/VALIDATION.md`, 설계 선택은 `docs/MVP2_DESIGN.md`를 참고하세요.
-세션/CSRF 적용 방식은 [Spring Security 공식 문서](https://docs.spring.io/spring-security/reference/servlet/authentication/session-management.html)와
-[CSRF 공식 문서](https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html)를 참고했습니다.
+팀 협업 규칙은 [Git](../docs/convention/GIT_CONVENTION.md), [Jira](../docs/convention/JIRA_CONVENTION.md), [MR 작성](../docs/convention/MR_CONVENTION.md)을 참고한다.
