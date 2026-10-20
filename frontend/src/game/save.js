@@ -1,61 +1,93 @@
 // ============================================================
-//  회원 경제는 서버 기준. 손님 체험과 회원별 외모·위치는 별도 로컬 저장.
+//  회원 경제·외모·위치·기록은 서버 기준 (브라우저 저장소는 쓰지 않음).
+//  손님은 로그인하지 않았으니 이번 판 메모리에만 둠 (새로고침하면 처음부터)
 //  ctx.save 모양은 예전 그대로 { name, look, coins, best, dex, stamps } — 미니게임(낚시 도감 등)이 그대로 씀
 // ============================================================
 import { authApi } from '../api/authApi.js';
+import { profileApi } from '../api/profileApi.js';
 import { validLook, defaultLook, normalizeLook } from './character.js';
 import { ITEMS, isFree, sellPrice, SERVICES } from '../data/catalog.js';
+import { prefs } from './prefs.js';
 import { ui, toast } from './ui.js';
 
-// ?slot=2 처럼 주소에 붙이면 저장 칸이 따로 생김 (한 브라우저에서 주민 여럿으로 멀티플레이 해 보기)
-const SLOT = new URLSearchParams(location.search).get('slot');
-const MEMBER = 'seoul-island-member-v1';
 const LIMITED = '회원의 상점·이동 비용·미니게임 보상은 아직 연결 중이에요. 과일 퀘스트로 벨을 모아 주세요.';
 const blank = () => ({ playerId: null, name: '', look: defaultLook(), coins: 0, best: {}, dex: {}, stamps: {}, inventory: {}, house: [], pos: null });
-const KEY = `seoul-island-save-v2${SLOT ? `-${SLOT}` : ''}`;
+const SAVE_DELAY = 1000; // 바뀐 칸을 이만큼 모았다가 한 번에 서버로
 
 export class Save {
   constructor() {
-    let local = {};
-    try { local = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* 무시 */ }
-    this.data = Object.assign({ playerId: null, name: '', look: null, coins: 0, best: {}, dex: {}, stamps: {}, inventory: {}, house: [], pos: null }, local);
-    this.data.look = validLook(this.data.look) ? normalizeLook(this.data.look) : defaultLook();
+    this.data = blank();
+    this.guestData = null; // 회원으로 들어가는 동안 손님 기록을 잠깐 맡아 둠 (로그아웃하면 돌려줌)
     this.online = false;
     this.member = false; this.authenticated = false; this.owner = 0;
-    try {
-      const last = JSON.parse(localStorage.getItem(MEMBER));
-      if (last?.id) { this.adoptMember({ player: { ...last, coinBalance: 0 } }); this.authenticated = false; this.online = false; }
-    } catch { /* 저장소를 쓸 수 없어도 세션으로 확인 */ }
+    this.loaded = false; // 서버 프로필을 읽었을 때만 저장 (못 읽었는데 기본값으로 덮어쓰지 않게)
+    this.dirty = new Set(); this.timer = null;
+    prefs.onChange(() => this.store('settings'));
   }
   get playerId() { return this.data.playerId; }
 
-  writeLocal() {
-    try {
-      if (this.member) {
-        const d = this.data;
-        localStorage.setItem(`${MEMBER}:${d.playerId}`, JSON.stringify({ look: d.look, pos: d.pos, best: d.best, dex: d.dex, house: d.house }));
-      } else localStorage.setItem(KEY, JSON.stringify(this.data));
-    } catch { /* 저장소 용량/권한 */ }
+  // ---------- 서버 저장 ----------
+  fields(names) {
+    const d = this.data, out = {};
+    for (const k of names) {
+      if (k === 'position') out.position = d.pos ? { x: d.pos.x, z: d.pos.z, ry: d.pos.ry } : null;
+      else if (k === 'settings') out.settings = prefs.all();
+      else out[k] = d[k];
+    }
+    return out;
   }
-  adoptMember(me) {
+  // 회원이면 바뀐 칸을 기억해 뒀다가 조금 뒤 한 번에 보냄. 손님은 메모리에만
+  store(...names) {
+    if (!this.member || !this.authenticated || !this.loaded) return;
+    names.forEach((k) => this.dirty.add(k));
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.flush(), SAVE_DELAY);
+  }
+  async flush(exiting = false) {
+    clearTimeout(this.timer); this.timer = null;
+    if (!this.dirty.size || !this.member || !this.authenticated || !this.loaded) return;
+    const names = [...this.dirty], owner = this.owner;
+    this.dirty.clear();
+    if (exiting) { profileApi.patchOnExit(this.fields(names)); return; }
+    try { await profileApi.patch(this.fields(names)); }
+    catch {
+      // 실패한 칸은 다음 저장 때 다시 보냄 (그사이 다른 회원으로 바뀌었으면 버림)
+      if (owner === this.owner) { names.forEach((k) => this.dirty.add(k)); this.timer = setTimeout(() => this.flush(), SAVE_DELAY * 5); }
+    }
+  }
+  reset() { clearTimeout(this.timer); this.timer = null; this.dirty.clear(); this.loaded = false; }
+
+  async adoptMember(me) {
     const p = me.player;
-    let local = {};
-    try { local = JSON.parse(localStorage.getItem(`${MEMBER}:${p.id}`)) || {}; } catch { /* 무시 */ }
-    this.owner++; this.member = true; this.authenticated = true; this.online = true;
-    Object.assign(this.data, blank(), local, { playerId: p.id, name: p.nickname, coins: p.coinBalance, inventory: {}, stamps: {} });
+    if (!this.member) this.guestData = { ...this.data, prefs: prefs.all() };
+    else await this.flush();
+    this.reset();
+    const owner = ++this.owner;
+    this.member = true; this.authenticated = true; this.online = true;
+    Object.assign(this.data, blank(), { playerId: p.id, name: p.nickname, coins: p.coinBalance });
+    prefs.replace({});
+    try {
+      const pr = await profileApi.get();
+      if (owner !== this.owner) return;
+      Object.assign(this.data, { look: pr.look, best: pr.best || {}, dex: pr.dex || {}, house: pr.house || [], pos: pr.position ? { name: p.nickname, ...pr.position } : null });
+      prefs.replace(pr.settings || {});
+      this.loaded = true;
+    } catch { /* 프로필을 못 읽으면 이번 판은 저장하지 않음 (서버의 기록을 기본값으로 덮지 않게) */ }
     this.data.look = validLook(this.data.look) ? normalizeLook(this.data.look) : defaultLook();
-    try { localStorage.setItem(MEMBER, JSON.stringify({ id: p.id, nickname: p.nickname })); } catch { /* 무시 */ }
     this.publish();
   }
   guest() {
+    this.reset();
     this.owner++; this.member = false; this.authenticated = false; this.online = false;
-    let local = {};
-    try { local = JSON.parse(localStorage.getItem(KEY)) || {}; localStorage.removeItem(MEMBER); } catch { /* 무시 */ }
-    Object.assign(this.data, blank(), local);
+    const { prefs: kept = {}, ...back } = this.guestData || {};
+    this.guestData = null;
+    Object.assign(this.data, blank(), back);
+    prefs.replace(kept);
     this.data.look = validLook(this.data.look) ? normalizeLook(this.data.look) : defaultLook();
     this.publish();
   }
   expire() {
+    this.reset();
     this.owner++; this.authenticated = false; this.online = false;
     this.data.coins = 0; this.data.inventory = {}; this.publish();
   }
@@ -65,9 +97,9 @@ export class Save {
       account: this.member ? { id: d.playerId, nickname: d.name, authenticated: this.authenticated } : null, server: this.online ? 'online' : 'offline' });
   }
   async resume() {
-    try { this.adoptMember(await authApi.me()); }
+    try { await this.adoptMember(await authApi.me()); }
     catch (e) {
-      // 연결 실패는 로그아웃이 아니다. 이전 회원은 잠긴 상태로 보존한다.
+      // 연결 실패는 로그아웃이 아니다. 이미 회원이었으면 잠긴 상태로 보존한다.
       if (e.status === 401 && this.member) this.expire();
       this.publish();
     }
@@ -76,20 +108,19 @@ export class Save {
   async login(name, look) {
     if (this.member) {
       if (!this.authenticated) throw new Error('다시 로그인해 주세요.');
-      this.data.look = look;
+      this.data.look = look; this.store('look');
     } else { this.data.name = name; this.data.look = look; }
-    this.writeLocal(); this.publish();
+    this.publish();
   }
 
   // 서버가 알려 준 벨 잔액 반영 (퀘스트 보상 등)
-  setCoins(balance) { if (!Number.isFinite(balance)) return; this.data.coins = balance; this.writeLocal(); this.publish(); }
+  setCoins(balance) { if (!Number.isFinite(balance)) return; this.data.coins = balance; this.publish(); }
 
   // 마지막 위치 (섬 위 자리): 이어하기 하면 여기서 시작
-  //  지금은 이 브라우저에만 저장. 서버 API(PUT /api/v1/me/world-position)가 생기면 여기서 같이 보냄
-  //  다른 주민으로 바꾸면 쓰지 않게 이름을 같이 적어 둠
+  //  회원은 서버(players.last_position)에 저장 · 다른 주민으로 바꾸면 쓰지 않게 이름을 같이 적어 둠
   savePosition(x, z, ry) {
     this.data.pos = { name: this.data.name, x: +x.toFixed(2), z: +z.toFixed(2), ry: +ry.toFixed(2) };
-    this.writeLocal();
+    this.store('position');
   }
   lastPosition() {
     const p = this.data.pos;
@@ -98,15 +129,15 @@ export class Save {
 
   // 도감·생김새 바뀜 → 잠깐 모았다가 서버에 저장
   persist() {
-    this.writeLocal();
+    this.store('dex', 'look');
   }
 
   // 미니게임 결과
   async submit(gameId, score, coins) {
     const d = this.data, prev = d.best[gameId] || 0;
-    if (this.member) { d.best[gameId] = Math.max(prev, score); this.writeLocal(); return { best: d.best[gameId], isBest: score > prev, myRank: null, grantedCoins: 0, message: LIMITED }; }
+    if (this.member) { d.best[gameId] = Math.max(prev, score); this.store('best'); return { best: d.best[gameId], isBest: score > prev, myRank: null, grantedCoins: 0, message: LIMITED }; }
     d.best[gameId] = Math.max(prev, score); d.coins += coins;
-    this.writeLocal(); this.publish();
+    this.publish();
     return { best: d.best[gameId], isBest: score > prev, myRank: null };
   }
 
@@ -114,7 +145,7 @@ export class Save {
     if (this.member) { toast(LIMITED); return false; }
     const d = this.data;
     if (amount > d.coins) return false;
-    d.coins -= amount; this.writeLocal(); this.publish();
+    d.coins -= amount; this.publish();
     return true;
   }
 
@@ -123,7 +154,7 @@ export class Save {
     if (this.member) { toast(LIMITED); return 0; }
     const d = this.data;
     if (d.stamps[stampId]) return 0;
-    d.stamps[stampId] = true; d.coins += reward; this.writeLocal(); this.publish();
+    d.stamps[stampId] = true; d.coins += reward; this.publish();
     return reward;
   }
 
@@ -138,7 +169,7 @@ export class Save {
   async trade(local) {
     if (this.member) return { ok: false, message: LIMITED };
     const msg = local();
-    this.writeLocal(); this.publish();
+    this.publish();
     return msg ? { ok: false, message: msg } : { ok: true };
   }
   buy(itemId, count = 1) {
@@ -160,7 +191,7 @@ export class Save {
     const d = this.data;
     if (this.member && service === 'wear') {
       if (Object.entries(patch).some(([, id]) => !this.owned(id))) return { ok: false, message: '가지고 있지 않은 옷이에요' };
-      d.look = { ...d.look, ...patch }; this.writeLocal(); this.publish(); return { ok: true };
+      d.look = { ...d.look, ...patch }; this.store('look'); this.publish(); return { ok: true };
     }
     return this.trade(() => {
       let cost = 0;
@@ -178,7 +209,7 @@ export class Save {
   saveHouse(items) {
     const d = this.data;
     d.house = items.map((h) => ({ ...h }));
-    this.writeLocal(); this.publish();
+    this.store('house'); this.publish();
   }
 
   async ranking() { return null; }

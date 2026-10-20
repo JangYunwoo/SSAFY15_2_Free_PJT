@@ -35,8 +35,8 @@ export default function TitleScreen({ engine }) {
     try { await authApi.logout(); engine.endSession(); toast('로그아웃했어요'); } catch (e) { toast(e.message); }
   };
   // 가입했으면 냥시장 소개 → 주민 만들기, 로그인했으면 이어하기(저장이 있으면) 또는 주민 만들기
-  const afterAuth = (me, joined) => {
-    signedIn(me);
+  const afterAuth = async (me, joined) => {
+    await signedIn(me); // 서버에서 프로필(생김새·위치 등)을 받아 온 뒤에 이어하기
     if (joined) { setView('intro'); return; }
     setView('menu');
     if (engine.saved()) engine.continueGame(); else engine.startNew();

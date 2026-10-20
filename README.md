@@ -30,9 +30,11 @@ npm run dev
 
 **AI Worker 는 자동으로 켜져요:** 백엔드를 켜면(`./gradlew bootRun` 이든 IntelliJ 실행 버튼이든) local 프로필에서 AI Worker(그림 → 3D 차)도 같이 켜지고, 백엔드를 끄면 같이 꺼져요. 백엔드는 프로젝트 루트 `.env` 를 직접 읽어요. `HUNYUAN_REPO` 가 있으면 진짜 모델, 없으면 박스 차를 만드는 fake 로 켜지고, `ai-worker/.venv` 나 `WORKER_CREDENTIALS` 가 없으면 Worker 없이 백엔드만 켜져요. 끄려면 `WORKER_AUTOSTART=false`. Docker 와 백엔드를 한 번에: `./scripts/dev.sh`.
 
-백엔드가 꺼져 있어도 게임은 돌아가요. 이때는 벨·기록을 그 브라우저(localStorage)에만 저장하고, 랭킹은 볼 수 없어요 (화면에 "오프라인" 표시). 다른 주민도 안 보이고 "👥 혼자 노는 중"으로 나오며, 서버가 켜지면 알아서 다시 연결해요.
+**저장은 전부 서버 DB(각자 로컬 Docker 의 PostgreSQL)에 해요.** 브라우저 저장소(localStorage)는 쓰지 않아요. 회원의 벨·퀘스트·생김새·최고 기록·도감·집 가구·마지막 위치·카메라 설정은 `player_profiles` · `players` 에, 창작 거래소 작품·판매 기록은 `market_listings` · `market_purchases` 에 있어요. 손님(로그인 안 함)은 이번 판 메모리에만 있어서 새로고침하면 처음부터예요.
 
-**혼자서 멀티플레이 확인하기:** 저장이 브라우저 주소별로 하나라서 같은 브라우저 탭 두 개는 같은 주민이 돼요 (같은 주민으로 또 들어오면 예전 창은 연결이 끊김). 주소 뒤에 `?slot=2`처럼 붙이면 저장 칸이 따로 생겨서 다른 주민으로 들어갈 수 있어요.
+백엔드가 꺼져 있어도 게임은 돌아가요 (손님처럼 이번 판만). 랭킹은 볼 수 없어요 (화면에 "오프라인" 표시). 다른 주민도 안 보이고 "👥 혼자 노는 중"으로 나오며, 서버가 켜지면 알아서 다시 연결해요.
+
+**혼자서 멀티플레이 확인하기:** 로그인 세션이 브라우저 쿠키라서 같은 브라우저 탭 두 개는 같은 주민이 돼요 (같은 주민으로 또 들어오면 예전 창은 연결이 끊김). 시크릿 창이나 다른 브라우저로 다른 계정에 로그인하면 다른 주민으로 들어갈 수 있어요.
 
 ```
 http://localhost:5173/?slot=1   ← 탭 1: 토순이
@@ -125,13 +127,13 @@ docker compose ps       # postgres 가 (healthy) 면 준비 끝
     (3D 변환은 변환 담당 몫. 화면은 `frontend/src/game/market.js` 의 `requestConversion` 하나만 부르고 변환 중·완료·실패를 보여 줌.
     지금은 연결 전이라 '🧊 3D 모델 자리'에 그린 그림이 보이고, 결과의 `modelUrl` 이 작품에 함께 저장됨)
   - 이름·가격(50~3000벨)을 정해 올리면 (**올리는 돈 없음**) **검수 중** → 통과하면 상점 '주민 작품'에 나옴 · 반려되면 '반려'와 이유 표시
-    (검수도 검수 담당 몫: `requestReview` 가 연결 자리. 지금은 몇 초 뒤 자동 통과)
+    (검수도 검수 담당 몫: 지금은 서버가 몇 초 뒤 자동 통과 — `app.market.auto-approve-after-ms`)
   - 다른 주민이 사면 값에서 **상점 수수료 10%**를 떼고 나머지가 만든 주민 몫 → '판매 수익'에서 팔린 횟수·판매 금액·수수료·내 몫·누가 샀는지 확인
   - 산 사람은 개인 사용권만 받고, 같은 디자인을 여러 명이 살 수 있고, 판매를 그만둬도 이미 산 주민은 그대로 가짐 (docs/mvp4.md 와 같음)
   - 수수료·가격 범위는 `frontend/src/data/market.js` (임시 값 — docs/mvp4.md: 수수료율은 기준선 측정 후 확정)
-  - ⚠ 아직 서버 API(docs/api/mvp4-marketplace-api.md) 연결 전이라 작품·판매 기록은 **이 브라우저(localStorage)에만** 저장돼요. 같은 브라우저에서 `?slot=1` · `?slot=2` 주민끼리 사고팔 수 있어요.
-    살 때 값은 지금도 벨에서 빠지지만(`/spend`), 만든 주민 몫은 '정산 예정'으로만 쌓이고 산 작품을 입기·집에 놓기·내 차에 쓰기는 3D 변환과 서버가 연결되면 열려요.
-    서버를 붙일 때는 `frontend/src/game/market.js` 의 `market` 함수들만 API 호출로 바꾸면 돼요.
+  - 작품·판매 기록은 서버 DB(`market_listings` · `market_purchases`)에 있고 올리기·사기는 **로그인한 주민만** 할 수 있어요 (손님은 구경만).
+    살 때 서버가 산 주민 벨을 빼고(`MARKET_BUY`) 수수료를 뺀 몫을 만든 주민에게 넣어요(`CREATOR_ROYALTY`). 산 작품을 입기·집에 놓기·내 차에 쓰기는 3D 변환이 연결되면 열려요.
+    API: `GET /api/v1/market/listings` · `POST /api/v1/market/listings` · `POST .../{id}/purchase` · `POST .../{id}/stop` · `GET /api/v1/market/earnings`
   - 예전 '반값에 팔기' 탭은 뺐어요 (서버 API `/items/sell` 은 그대로 있음)
   - 북촌 **내 집** — 옷장에서 갈아입기, 🛋 가구 배치로 산 가구 놓기 · 옮기기(E) · 돌리기(R)
 - **하루의 흐름:** 실제 7초 = 게임 10분. 해가 지면 노을 테마로 바뀌고 가로등이 켜져요. 팔각정 망원경 야경 도장 +50벨.
@@ -150,7 +152,7 @@ frontend/
       others.js              다른 주민: 캐릭터 · 부드럽게 따라가기(보간) · 이름표 · 말풍선
       ui.js                  엔진 ↔ React 상태 저장소 (useSyncExternalStore)
       stage.js               주민 만들기 무대 (섬과 따로 있는 작은 광장 장면)
-      save.js                저장: 서버 우선, 안 되면 localStorage
+      save.js                저장: 회원은 서버 프로필(/api/v1/me/profile), 손님은 이번 판 메모리
       world.js, seoulMap.js  서울 모양 섬 · 타일맵
       toon.js                그림체 (툰 셰이딩 · 색 보정 · 둥근 상자 · 휘는 지평선 · 노을 색)
       character.js, npcs.js  주민 캐릭터(옷·얼굴·머리 모양) · 미니게임 주민

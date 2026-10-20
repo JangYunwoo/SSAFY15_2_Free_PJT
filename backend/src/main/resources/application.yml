@@ -84,6 +84,12 @@ app:
     model-name: ${GENERATION_MODEL_NAME:Hunyuan3D-2mv}
     model-version: ${GENERATION_MODEL_VERSION:hunyuan3d-dit-v2-mv-turbo}
 
+  market:
+    # 창작 장터 자동 심사(MarketReviewJob) 주기. 사람 심사 화면이 생기기 전까지의 대역이다.
+    review-interval-ms: ${MARKET_REVIEW_INTERVAL_MS:2000}
+    # 올라온 지 이만큼 지난 심사 대기 작품을 자동으로 통과시킨다
+    auto-approve-after-ms: ${MARKET_AUTO_APPROVE_AFTER_MS:4000}
+
   rate-limit:
     # /api/v1 상태 변경 요청의 호출 빈도 상한 (행위자 = 로그인 사용자 또는 IP).
     # 계수기가 프로세스 메모리에 있어 백엔드 한 대를 전제한다.

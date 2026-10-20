@@ -22,7 +22,6 @@ import { MakeStage } from './stage.js';
 import { signTexture } from './textures.js';
 import { toonMat } from './toon.js';
 import { ITEMS } from '../data/catalog.js';
-import { creatorGets } from '../data/market.js';
 import { market, onReviewed } from './market.js';
 import { IslandNet } from './net.js';
 import { Others } from './others.js';
@@ -36,6 +35,8 @@ import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
+const GUEST_NOTE = ' (손님 기록은 저장되지 않아요. 로그인하면 서버에 저장돼요)';
+const MARKET_LOGIN = '창작 거래소는 로그인한 주민만 올리고 살 수 있어요';
 const cabFare = (d) => Math.max(CAB_MIN_FARE, Math.ceil(d / WALK_SPEED));
 
 export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
@@ -566,7 +567,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (last && Math.abs(last.x - p.x) < 0.05 && Math.abs(last.z - p.z) < 0.05) return;
     save.savePosition(p.x, p.z, yaw);
   }
-  addEventListener('pagehide', () => rememberPos(0, true));
+  addEventListener('pagehide', () => { rememberPos(0, true); save.flush(true); }); // 아직 못 보낸 저장도 서버로
   // 이어하기: 마지막 위치에서 시작. 저장된 자리가 섬 밖·물·건물 안이면 광화문광장
   function placeAtLastPos() {
     const p = save.lastPosition(), ok = !!p && world.canWalk(p.x, p.z, 0.4);
@@ -1126,14 +1127,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     look: () => ({ ...makeLook }),
     name: () => S.name,
     // 시작 화면 · 주민 만들기
-    adoptAccount(me) {
+    async adoptAccount(me) {
       quest.stop(); net.close(); others.clear(); invalidateSession();
-      save.adoptMember(me); makeLook = { ...S.look };
+      await save.adoptMember(me); makeLook = { ...S.look };
       ui.set({ authExpired: false, quest: null, bag: null, questLog: null, result: null, ranking: null });
+      market.refresh(); // 내 작품 · 산 작품 표시가 회원마다 다름
     },
     endSession() {
       quest.stop(); net.close(); others.clear(); invalidateSession(); save.guest();
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
+      market.refresh();
     },
     saved: () => (S.name ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
     resumed: () => resumed,
@@ -1151,7 +1154,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (save.member && !save.authenticated) { ui.set({ authExpired: true }); return; }
       sfx.unlock(); sfx.open();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
-      transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.online ? '' : ' (서버에 연결하지 못해서 이 브라우저에만 저장해요)'}`), 500); });
+      transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); });
       equipMyCar();
     },
     setMakeView(patch) { Object.assign(makeView, patch); },
@@ -1162,7 +1165,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       await save.login(name, look);
       updateHomePlate();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
-      transition(() => { setMode('world'); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.online ? '' : ' (서버에 연결하지 못해서 이 브라우저에만 저장해요)'}`), 500); });
+      transition(() => { setMode('world'); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); });
       equipMyCar();
     },
     interact, choose,
@@ -1211,25 +1214,33 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     closeShop, leaveShop, startPlacing,
     previewLook(patch) { interior?.setLook({ ...S.look, ...patch }); },
     async buy(itemId) { const r = await save.buy(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 샀어요!`)) : (sfx.miss(), toast(r.message)); return r; },
-    // 창작물 판매 (MVP 4): 올리기는 공짜 → 검수 통과 후 판매 · 살 때 값은 벨로 냄(서버 /spend) · 작품 기록은 market.js (지금은 이 브라우저 저장)
+    // 창작물 판매 (MVP 4): 올리기는 공짜 → 검수 통과 후 판매 · 작품 기록과 벨 이동은 서버 (market.js · 회원만)
     me: () => ({ key: S.playerId ? `p${S.playerId}` : `n:${S.name}`, name: S.name }),
     async marketRegister(d) {
-      const listing = market.register(api.me(), d);
-      sfx.open(); toast(`'${listing.name}'을(를) 올렸어요! 검수를 통과하면 상점에 나와요`);
-      return { ok: true, listing };
+      if (!save.member || !save.authenticated) { sfx.miss(); toast(MARKET_LOGIN); return { ok: false }; }
+      try {
+        const listing = await market.register(api.me(), d);
+        sfx.open(); toast(`'${listing.name}'을(를) 올렸어요! 검수를 통과하면 상점에 나와요`);
+        return { ok: true, listing };
+      } catch (e) { sfx.miss(); toast(e.message); return { ok: false }; }
     },
     async marketBuy(id) {
+      if (!save.member || !save.authenticated) { sfx.miss(); toast(MARKET_LOGIN); return { ok: false }; }
       const me = api.me(), l = market.get(id), why = market.canBuy(me, l, S.coins);
       if (why) { sfx.miss(); toast(why); return { ok: false }; }
-      if (!(await save.spend(l.price, 'market-buy'))) { sfx.miss(); toast('벨이 모자라요'); return { ok: false }; }
-      market.buy(me, id);
-      sfx.coin(); toast(`${l.creatorName}님의 '${l.name}'을(를) 샀어요! (${l.creatorName}님 몫 ${creatorGets(l.price)}벨)`);
-      return { ok: true };
+      try {
+        const r = await market.buy(me, id);
+        save.setCoins(r.coinBalance);
+        sfx.coin(); toast(`${l.creatorName}님의 '${l.name}'을(를) 샀어요! (${l.creatorName}님 몫 ${r.net}벨)`);
+        return { ok: true };
+      } catch (e) { sfx.miss(); toast(e.message); return { ok: false }; }
     },
-    marketStop(id) {
+    async marketStop(id) {
       const pending = market.review(market.get(id)) === 'pending';
-      market.stop(api.me(), id); sfx.click();
-      toast(pending ? '올리기를 취소했어요' : '판매를 그만뒀어요. 이미 산 주민은 그대로 가져요');
+      try {
+        await market.stop(api.me(), id); sfx.click();
+        toast(pending ? '올리기를 취소했어요' : '판매를 그만뒀어요. 이미 산 주민은 그대로 가져요');
+      } catch (e) { sfx.miss(); toast(e.message); }
     },
     async sell(itemId) { const r = await save.sell(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 팔았어요`)) : (sfx.miss(), toast(r.message)); return r; },
     async changeLook(patch, service) {
