@@ -34,7 +34,7 @@ export const GROUND = {
   sand: '#f8d585', sandDk: '#e9bd5f',
   path: '#eec27a', pathDk: '#d9a556',
   soil: '#b8733f', soilDk: '#965730',
-  plaza: '#f9e6c6', plazaLine: 'rgba(255,90,130,0.45)',
+  plaza: '#f3e4c8', plazaLine: 'rgba(150,110,70,0.16)', // 보도블록: 연한 돌 바닥 + 옅은 줄눈 (예전 분홍 체크무늬는 뺌)
   road: '#ddcbb0', roadDk: '#c4ae8e',
   bed: '#d9b06a', forest: '#4cae38',
 };
@@ -59,7 +59,7 @@ export function drawTile(ctx, ox, oy, type, r) {
     for (let y = 3; y < 16; y += 5) { ctx.beginPath(); ctx.moveTo(ox + 1, oy + y); ctx.lineTo(ox + 15, oy + y); ctx.stroke(); }
   } else if (type === 'plaza') {
     ctx.fillStyle = G.plazaLine;
-    ctx.fillRect(ox, oy, 8, 16); ctx.fillRect(ox, oy, 16, 8);
+    ctx.fillRect(ox, oy, 1, 16); ctx.fillRect(ox, oy, 16, 1);
   }
 }
 
