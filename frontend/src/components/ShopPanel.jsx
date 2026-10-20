@@ -225,7 +225,7 @@ export default function ShopPanel({ engine }) {
     <>
       <div id="shopPanel" className={`panel shop-${shop.kind}`}>
         <Header title={TITLES[shop.kind]} coins={player.coins} onClose={close} />
-        {account && ['cardealer', 'boutique', 'furniture'].includes(shop.kind) && <nav className="shop-tabs" aria-label="거래소 종류">{[['cardealer', '자동차 외형'], ['furniture', '의자 외형'], ['boutique', '모자 외형']].map(([k, label]) => <button key={k} type="button" className={`chip${shop.kind === k ? ' on' : ''}`} onClick={() => engine.openMarket(k)}>{label}</button>)}</nav>}
+        {account && ['cardealer', 'boutique', 'furniture'].includes(shop.kind) && <nav className="shop-tabs" aria-label="거래소 종류">{[['cardealer', '자동차 외형'], ['furniture', '의자 외형'], ['boutique', '모자·윗옷 외형']].map(([k, label]) => <button key={k} type="button" className={`chip${shop.kind === k ? ' on' : ''}`} onClick={() => engine.openMarket(k)}>{label}</button>)}</nav>}
         <P key={`${shop.kind}:${shop.market ? 'market' : 'shop'}:${again}`} engine={engine} player={player} wardrobe={shop.kind === 'wardrobe'} openStudio={setStudio} startTab={again ? 'mine' : shop.market ? 'market' : undefined} />
       </div>
       {studio && <CreatorStudio kind={studio} player={player} engine={engine} onClose={() => setStudio(null)} onDone={() => { setStudio(null); setAgain((n) => n + 1); }} />}

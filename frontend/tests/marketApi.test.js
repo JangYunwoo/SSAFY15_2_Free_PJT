@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MarketSession } from '../src/api/marketApi.js';
+import { MarketSession, marketApi } from '../src/api/marketApi.js';
 import { call, invalidateSession } from '../src/api/v1.js';
 const storage = new Map();
 globalThis.localStorage = { getItem: (k) => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.delete(k) };
@@ -106,4 +106,19 @@ test('unprotected existing generation and authentication calls do not fetch a CS
   await call('POST', '/generation-jobs', { inputs: [] });
   await call('POST', '/auth/login', { loginId: 'test', password: 'fixture-only' });
   assert.deepEqual(urls, ['/api/v1/generation-jobs', '/api/v1/auth/login']);
+});
+
+test('drawing registration facade sends its captured player and PNG through the shared multipart contract', async () => {
+  reset(); const writes = [];
+  globalThis.fetch = async (url, options) => {
+    if (url.endsWith('/auth/csrf')) return token();
+    writes.push({ url, ...options });
+    return response({ id: url.endsWith('/designs') ? 'draft' : 'version' }, 201);
+  };
+  const preview = new Blob(['png-fixture'], { type: 'image/png' });
+  const result = await marketApi.register({ title: '그림', templateId: 'top-v1', file: new Blob(['glb-fixture']), preview }, 'pA');
+  assert.equal(result.id, 'version');
+  assert.ok(writes.every((w) => w.headers['X-Player-ID'] === 'A'));
+  assert.equal(writes[1].body.get('preview').name, 'preview.png');
+  await assert.rejects(async () => marketApi.buy('listing', 1, null), { code: 'SESSION_CHANGED' });
 });

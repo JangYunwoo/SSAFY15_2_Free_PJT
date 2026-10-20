@@ -3,7 +3,7 @@ import { MarketSession, MARKET_CATEGORIES, MODERATION_LABELS } from '../api/mark
 import { useUi } from '../game/ui.js';
 import VehiclePreview from './VehiclePreview.jsx';
 
-const names = { VEHICLE: '자동차', FURNITURE: '의자', ACCESSORY: '모자' };
+const names = { VEHICLE: '자동차', FURNITURE: '의자', ACCESSORY: '모자·윗옷' };
 const coins = (n) => Number(n || 0).toLocaleString();
 const message = (e) => e.code === 'PRICE_CHANGED' ? '가격이 바뀌었어요. 새 가격을 확인한 뒤 다시 구매해 주세요.' : e.message || '처리하지 못했어요. 다시 시도해 주세요.';
 
@@ -20,7 +20,7 @@ function Preview({ client, version }) {
   return url ? <VehiclePreview url={url} fit="model" height={220} /> : <p role="status">3D 파일을 불러오는 중…</p>;
 }
 
-export default function ServerMarket({ engine, player, kind, tab }) {
+export default function ServerMarket({ engine, player, kind, tab, onNew }) {
   const account = useUi((s) => s.account);
   const client = useMemo(() => new MarketSession(player.id), [player.id, account?.authenticated]);
   const [data, setData] = useState(null), [rows, setRows] = useState([]), [next, setNext] = useState(null);
@@ -99,6 +99,7 @@ export default function ServerMarket({ engine, player, kind, tab }) {
         </div>}
       </>}
       {tab === 'mine' && <>
+        {onNew && <button type="button" className="btn green" disabled={busy} onClick={onNew}>새 {kind === 'top' ? '윗옷' : '의자'} 그림 그리기</button>}
         <form className="market-register" onSubmit={(e) => { e.preventDefault(); act(async () => { await client.register({ title: title.trim(), description, templateId, file }); setFile(null); }, '등록하고 검수를 요청했어요. 승인 후 아래에서 판매 가격을 정해 주세요.'); }}>
           <h3>새 {names[category]} 외형 등록</h3><p>완성된 GLB 파일을 등록해요. 생성 중인 자동차는 내 차 만들기에서 먼저 완성해 주세요.</p>
           <label>작품 이름 <input required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} /></label>

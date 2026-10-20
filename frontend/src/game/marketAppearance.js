@@ -7,7 +7,8 @@ export function latestAppearances(targets) {
   const result = new Map();
   for (const target of [...targets].filter((t) => t.designVersionId).sort((a, b) =>
     Date.parse(b.appliedAt || b.createdAt) - Date.parse(a.appliedAt || a.createdAt) || b.id.localeCompare(a.id))) {
-    if (!result.has(target.category)) result.set(target.category, target);
+    const slot = target.templateId === 'top-v1' ? 'TOP' : target.category;
+    if (!result.has(slot)) result.set(slot, target);
   }
   return result;
 }
@@ -59,6 +60,13 @@ export class MarketAppearance {
       if (person.hatRoot && !this.hats.some(([hat]) => hat === person.hatRoot)) { this.hats.push([person.hatRoot, person.hatRoot.visible]); person.hatRoot.visible = false; }
       const object = accessory.clone(true); object.position.y = (person.hc + 5.4) * person.s;
       person.joints.head.add(object); this.attachments.push(object);
+    }
+    const top = this.models.get('TOP');
+    if (top) for (const person of [avatar, interior?.avatar].filter(Boolean)) {
+      const object = top.clone(true);
+      object.scale.setScalar(person.P.bodyW * person.s * 1.6);
+      object.position.set(0, person.P.bodyY[0] * person.s, person.frontZ() + 0.03);
+      person.torso.add(object); this.attachments.push(object);
     }
     const chair = this.models.get('FURNITURE');
     if (chair && interior?.kind === 'home') {

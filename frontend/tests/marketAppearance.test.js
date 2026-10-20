@@ -55,3 +55,18 @@ test('fresh suspended server state removes an existing appearance and never fetc
   await manager.refresh('A', [{ id: 'target', category: 'VEHICLE', designVersionId: 'version', designUsable: false, appliedAt: '2026-10-20T00:00:00Z' }]);
   assert.equal(fetches, 0); assert.equal(car.body, base); assert.equal(car.wheels[0].visible, true); assert.equal(manager.models.size, 0);
 });
+
+test('upstream shirt templates attach to the torso independently of the hat slot and are removed on logout', () => {
+  const targets = latestAppearances([
+    { id: 'hat', templateId: 'hat-v1', category: 'ACCESSORY', designVersionId: 'hat' },
+    { id: 'top', templateId: 'top-v1', category: 'ACCESSORY', designVersionId: 'shirt' },
+  ]);
+  assert.equal(targets.get('TOP').designVersionId, 'shirt');
+  assert.equal(targets.get('ACCESSORY').designVersionId, 'hat');
+  const avatar = { torso: new THREE.Group(), P: { bodyW: 2.75, bodyY: [5, 11.6] }, s: 0.06, frontZ: () => 0.2 };
+  const manager = new MarketAppearance(() => ({ owner: 'A', car: {}, avatar })); manager.owner = 'A';
+  manager.models.set('TOP', new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.2), new THREE.MeshBasicMaterial()));
+  manager.render(); assert.equal(avatar.torso.children.length, 1);
+  assert.ok(avatar.torso.children[0].position.z > avatar.frontZ());
+  manager.clear(); assert.equal(avatar.torso.children.length, 0);
+});

@@ -132,7 +132,7 @@ class MarketPostgresTest {
 
     @Test void all_five_templates_buy_apply_relogin_and_preserve_server_performance() throws Exception {
         User seller=new User(),buyer=new User(); buyer.fund(1000);
-        var templates=buyer.get("/design-templates"); assertThat(templates.size()).isEqualTo(5);
+        var templates=buyer.get("/design-templates"); assertThat(templates.size()).isEqualTo(6); // V12 top-v1 은 MarketPreviewPostgresTest
         for(String template:List.of("vehicle-l1-v1","vehicle-l2-v1","vehicle-l3-v1","chair-v1","hat-v1")) {
             Sale sale=sale(seller,template,"시나리오 "+template); String type=template.startsWith("vehicle")?"VEHICLE":template.startsWith("chair")?"FURNITURE":"ACCESSORY";
             UUID owned=target(buyer,template); var buy=buyer.buy(sale.listing,"buy-"+template,"\"1\"",201);
