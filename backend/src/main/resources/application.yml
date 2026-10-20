@@ -43,6 +43,10 @@ management:
     health:
       show-details: when-authorized
 app:
+  market:
+    fee-bps: ${MARKET_FEE_BPS:500}
+  collection:
+    min-interval-ms: 300
   cors:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   island:

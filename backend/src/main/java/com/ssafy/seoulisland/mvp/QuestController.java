@@ -12,9 +12,9 @@ import org.springframework.web.bind.annotation.*;
 public class QuestController {
     private final QuestService quests;
     public QuestController(QuestService quests) { this.quests=quests; }
-    private UUID account(Authentication auth) { return UUID.fromString(auth.getName()); }
+    private UUID account(Authentication auth) { return ((com.ssafy.seoulisland.identity.auth.PlayerPrincipal)auth.getPrincipal()).accountId(); }
     private ResponseEntity<?> result(QuestService.Result r) { return ResponseEntity.status(r.status()).body(r.body()); }
-    record Collect(@NotNull UUID questRunId) {}
+    record Collect(@NotNull UUID questRunId) { @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key,Object value) { throw new IllegalArgumentException("알 수 없는 필드: "+key); } }
 
     @GetMapping("/quests") Object quests() { return quests.quests(); }
     @GetMapping("/collectibles") Object collectibles(Authentication auth) { return quests.collectibles(account(auth)); }
