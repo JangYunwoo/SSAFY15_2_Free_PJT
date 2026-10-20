@@ -53,6 +53,10 @@ export default function GaragePanel({ engine }) {
     return () => watcher.current?.stop();
   }, [open, garage?.tab, loadMine]);
 
+  // 판에 획이 바뀌면 새 board 가 오므로 이전 크기 경고는 거둔다
+  // (아래 early return 보다 위에 있어야 열고 닫을 때 훅 개수가 바뀌지 않는다)
+  useEffect(() => { setSmall(false); }, [board]);
+
   if (!open) return null;
 
   const close = () => { watcher.current?.stop(); engine?.closeGarage(); };
@@ -61,9 +65,6 @@ export default function GaragePanel({ engine }) {
     watcher.current?.stop();
     setPhase('idle'); setNote(''); setJob(null);
   };
-
-  // 판에 획이 바뀌면 새 board 가 오므로 이전 크기 경고는 거둔다
-  useEffect(() => { setSmall(false); }, [board]);
 
   async function make(anyway = false) {
     if (!board || board.isEmpty()) { setNote('먼저 자동차를 그려 주세요.'); return; }
