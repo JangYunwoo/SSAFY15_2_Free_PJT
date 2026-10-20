@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND } from './textures.js';
+import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
 import { SeoulMap, T, WK, ZN, NX, NZ, HX, HZ, GU, ACTOR } from './seoulMap.js';
@@ -117,6 +117,35 @@ const LAMP_SIGN_CLEAR = 2.5;
 const SPAWN_CLEAR = 10;
 const SHADOW_R = 30;     // 해 그림자를 그리는 반경 (내 주변)
 const SHADOW_STEP = 1;   // 그림자 상자가 따라오는 간격
+
+// 땅 그림의 알파에 바닥 종류를 담아 둠 (0.5 넘으면 다 보임 · 셰이더가 종류별 디테일을 고름)
+//  광장 200 · 길 220 · 모래·흙 240 · 잔디·숲 255
+const KIND_ALPHA = { plaza: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255 };
+function groundDetailMat(m) {
+  const D = groundDetail(), base = m.onBeforeCompile;
+  m.onBeforeCompile = (sh) => {
+    base(sh);
+    sh.uniforms.gPave = { value: D.pave }; sh.uniforms.gCobble = { value: D.cobble }; sh.uniforms.gGrass = { value: D.grass };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D gPave; uniform sampler2D gCobble; uniform sampler2D gGrass;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          float gk = diffuseColor.a;
+          float wPlaza = 1.0 - smoothstep(0.80, 0.84, gk);
+          float wPath = smoothstep(0.80, 0.84, gk) * (1.0 - smoothstep(0.88, 0.92, gk));
+          float wGrass = smoothstep(0.96, 0.99, gk);
+          vec2 wp = vStW.xz;
+          float pv = texture2D(gPave, wp / ${DETAIL_SPAN.pave.toFixed(1)}).r * 2.0;
+          float cb = texture2D(gCobble, wp / ${DETAIL_SPAN.cobble.toFixed(1)}).r * 2.0;
+          diffuseColor.rgb *= mix(1.0, pv, wPlaza) * mix(1.0, cb, wPath);
+          vec4 gd = texture2D(gGrass, wp / ${DETAIL_SPAN.grass.toFixed(1)});
+          diffuseColor.rgb = mix(diffuseColor.rgb, gd.rgb, gd.a * wGrass);
+          diffuseColor.a = gk > 0.5 ? 1.0 : 0.0;
+        }`);
+  };
+  m.customProgramCacheKey = () => 'seoulisland-ground';
+  return m;
+}
 
 export class World {
   constructor() {
@@ -272,8 +301,8 @@ export class World {
       forest: pattern(GROUND.forest, (g) => { blobs('#62bc48', 0.5, 5, 9, 5)(g); g.strokeStyle = '#358f25'; g.lineWidth = 1.6; for (let i = 0; i < 8; i++) { const x = 4 + r() * 56, y = 4 + r() * 54; g.beginPath(); g.moveTo(x - 2, y); g.lineTo(x - 0.7, y + 3.5); g.moveTo(x + 2, y); g.lineTo(x + 0.7, y + 3.5); g.stroke(); } }),
       sand: pattern(GROUND.sand, blobs(GROUND.sandDk, 0.5, 6, 5, 3)),
       path: pattern(GROUND.path, blobs(GROUND.pathDk, 0.6, 5, 6, 4)),
-      // 보도블록: 엇갈린 돌 줄눈만 옅게 (분홍 체크무늬 없음)
-      plaza: pattern(GROUND.plaza, (g) => { g.fillStyle = GROUND.plazaLine; for (let i = 0; i < 4; i++) { g.fillRect(0, i * 16, 64, 1.5); for (let j = 0; j < 2; j++) g.fillRect(((j * 32 + (i % 2) * 16) % 64), i * 16, 1.5, 16); } }),
+      // 보도블록: 돌 무늬는 셰이더의 바닥 디테일(groundDetail)이 그림
+      plaza: pattern(GROUND.plaza),
       soil: pattern(GROUND.soil, (g) => { g.strokeStyle = GROUND.soilDk; g.lineWidth = 3; g.lineCap = 'round'; for (let y = 8; y < 64; y += 16) { g.beginPath(); g.moveTo(2, y); g.lineTo(62, y); g.stroke(); } }),
     };
     const order = [['soil', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];
@@ -284,16 +313,16 @@ export class World {
       for (let px = 0; px < W; px++) {
         const fx = (px + 0.5) / P, o = (py * W + px) * 4;
         if (!visibleTerrain(m, F.land, STREAM, fx - HX, fz - HZ)) { d[o + 3] = 0; continue; }
-        let pt = PT.grass;
-        for (const [name, thr] of order) if (World.sample(F[name], fx, fz) > thr) { pt = PT[name]; break; }
+        let pt = PT.grass, kind = 'grass';
+        for (const [name, thr] of order) if (World.sample(F[name], fx, fz) > thr) { pt = PT[name]; kind = name; break; }
         const q = ((py & 63) * 64 + (px & 63)) * 4;
-        d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = 255;
+        d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = KIND_ALPHA[kind];
       }
     }
     ctx.putImageData(img, 0, 0);
     const tex = canvasTexture(c);
     tex.anisotropy = 8;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, 132, 110), toonMat({ map: tex, alphaTest: 0.5 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, 132, 110), groundDetailMat(toonMat({ map: tex, alphaTest: 0.5 })));
     ground.rotation.x = -Math.PI / 2;
     this.scene.add(ground);
     this.groundMesh = ground;
