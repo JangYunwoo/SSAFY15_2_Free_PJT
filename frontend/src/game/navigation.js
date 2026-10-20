@@ -102,3 +102,59 @@ export function reachedDestination(path, position, canWalk) {
   const end = path.at(-1);
   return !!end && distance(position, end) < 0.85 && clearSegment(canWalk, position, end);
 }
+
+// Bounded ring search around a clicked point (buildings, rivers, sea) for the closest walkable spot.
+export function nearestWalkable(canWalk, x, z, { maxRadius = 8, step = 0.25 } = {}) {
+  if (canWalk(x, z)) return { x, z, snapped: false };
+  for (let r = step; r <= maxRadius + 1e-9; r += step) {
+    const count = Math.max(8, Math.ceil(Math.PI * 2 * r / step));
+    let best = null;
+    for (let i = 0; i < count; i++) {
+      const a = i / count * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (canWalk(px, pz)) { best = { x: px, z: pz, snapped: true }; break; }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+// Route to the destination; when it is walkable and visible from the last grid point, end exactly on it.
+export function routeTo(canWalk, start, target, options) {
+  const path = findWalkingRoute(canWalk, start, target, options);
+  if (path && canWalk(target.x, target.z) && clearSegment(canWalk, path.at(-1), target)
+    && Math.hypot(path.at(-1).x - target.x, path.at(-1).z - target.z) > 1e-6) path.push({ x: target.x, z: target.z });
+  return path;
+}
+
+// One active walking guide. `place` is what the map pin shows; `target` is the snapped walkable endpoint.
+export function createNavigator({ canWalk, draw, clear, route = routeTo, snap = nearestWalkable }) {
+  let current = null;
+  return {
+    get current() { return current; },
+    start(from, { x, z, name, id }) {
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return { ok: false, reason: 'invalid' };
+      const target = snap(canWalk, x, z);
+      if (!target) return { ok: false, reason: 'unwalkable' };
+      let path = route(canWalk, from, target), end = target;
+      // A snapped spot can sit behind a wall; fall back to approaching the original point like before.
+      if (!path && target.snapped) { path = route(canWalk, from, { x, z }); end = path?.at(-1); }
+      // Keep the previous guide untouched when the new destination is unreachable.
+      if (!path) return { ok: false, reason: 'noRoute' };
+      if (current) clear();
+      current = { place: { x, z, name, id }, target: { x: end.x, z: end.z }, path, rerouteT: 0 };
+      draw(path);
+      return { ok: true, navigation: current };
+    },
+    reroute(from) {
+      if (!current) return null;
+      const path = route(canWalk, from, current.target);
+      if (!path) return null;
+      clear(); current.path = path; draw(path);
+      return path;
+    },
+    stop() {
+      if (current) clear();
+      current = null;
+    },
+  };
+}
