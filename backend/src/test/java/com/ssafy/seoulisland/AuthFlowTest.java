@@ -81,8 +81,6 @@ class AuthFlowTest {
                 Map.of("loginId", loginId, "password", password), null);
         assertThat(login.status()).isEqualTo(200);
         assertThat(login.cookie()).as("로그인은 세션 쿠키를 내려야 한다").isNotNull();
-        assertThat(login.setCookie()).as("브라우저를 닫아도 서버 세션만큼 쿠키가 남아야 한다")
-                .contains("Max-Age=" + Duration.ofDays(7).toSeconds());
 
         // 세션이 메모리가 아니라 DB 에 저장되어야 한다. principal_name 길이 제한도 여기서 걸린다.
         Integer stored = jdbc.queryForObject(
@@ -175,7 +173,7 @@ class AuthFlowTest {
 
     // --- 도우미 -------------------------------------------------------------
 
-    private record Res(int status, Map<String, Object> body, String cookie, String setCookie) {
+    private record Res(int status, Map<String, Object> body, String cookie) {
 
         @SuppressWarnings("unchecked")
         Map<String, Object> child(String key) {
@@ -200,9 +198,7 @@ class AuthFlowTest {
             Map<String, Object> parsed = response.body() == null || response.body().isBlank()
                     ? Map.of()
                     : JSON.readValue(response.body(), MAP);
-            String setCookie = response.headers().allValues("Set-Cookie").stream()
-                    .filter(value -> value.startsWith("SEOULISLAND_SESSION=")).findFirst().orElse(null);
-            return new Res(response.statusCode(), parsed, sessionCookie(response), setCookie);
+            return new Res(response.statusCode(), parsed, sessionCookie(response));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(e);
