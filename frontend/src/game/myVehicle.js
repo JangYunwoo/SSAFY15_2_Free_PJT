@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DEFAULT_TEMPLATE } from './car.js';
+import { DEFAULT_TEMPLATE, DEFAULT_LOOK } from './car.js';
 import { toonMat } from './toon.js';
 import { findWorld, activeVehicle } from '../api/vehicleApi.js';
 
@@ -63,13 +63,12 @@ function toonify(obj) {
   return obj;
 }
 
-// 차 크기를 템플릿(충돌 크기)에 맞춤. 생성 GLB 는 실제 차처럼 4m 넘게 오는데 섬 차는 2.6m 라
-// 그대로 두면 캐릭터보다 훨씬 크고 충돌 상자와도 안 맞는다. 비율은 그대로 두고 한 배율로 줄임
-const MAX_HEIGHT = 1.5;
-export function fitBody(obj, tpl) {
+// 차 크기를 기본 차(첫 번째 모델)에 맞춤. 생성 GLB 는 실제 차처럼 4m 넘게 오는데 기본 차는 2.7m 라
+// 그대로 두면 캐릭터보다 훨씬 크다. 비율은 그대로 두고 한 배율로, 기본 차의 전장·전폭·전고 안에 꼭 맞게 줄임
+export function fitBody(obj, look = DEFAULT_LOOK) {
   const box = new THREE.Box3().setFromObject(obj), size = new THREE.Vector3(), center = new THREE.Vector3();
   box.getSize(size); box.getCenter(center);
-  const k = Math.min(tpl.size.length / (size.z || 1), tpl.size.width / (size.x || 1), MAX_HEIGHT / (size.y || 1));
+  const k = Math.min(look.length / (size.z || 1), look.width / (size.x || 1), look.height / (size.y || 1));
   // GLB 자체의 위치는 건드리지 않고 한 겹 감싸서 원점 기준으로 줄인 뒤 바닥·가운데로 옮김
   const inner = new THREE.Group(); inner.add(obj);
   inner.scale.setScalar(k);
@@ -98,7 +97,7 @@ export async function equipMyVehicle(car) {
     car.setTemplate(tpl);
 
     if (!detail.glbUrl) return { applied: false, world, detail, reason: 'no-glb' };
-    car.setBody(fitBody(toonify(await loadGlb(detail.glbUrl)), tpl));
+    car.setBody(fitBody(toonify(await loadGlb(detail.glbUrl))));
     // 그린 차에는 바퀴가 이미 그려져 있다. 기본 바퀴까지 달면 바퀴가 두 벌이 됨
     for (const w of car.wheels) w.visible = false;
     return { applied: true, world, detail };
