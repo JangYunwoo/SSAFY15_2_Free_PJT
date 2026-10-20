@@ -782,6 +782,12 @@ button, input { font-family: inherit; color: inherit; }
 .draw-guide-glass { fill: #2b2b33; opacity: .05; }
 .draw-guide-text { font-size: 19px; fill: #5c6170; font-weight: 700; }
 .draw-guide-label { font-size: 16px; fill: #8a8f9c; }
+.draw-guide-light { fill: #f2a73b; opacity: .35; }
+/* 앞·뒤 표시: 가이드와 같은 자리에 겹치지만 그리는 중에도 흐려지지 않음 */
+.draw-heading { position: absolute; inset: 2.5px; width: calc(100% - 5px); height: calc(100% - 5px); pointer-events: none; }
+.draw-heading text { font-size: 20px; font-weight: 800; dominant-baseline: middle; }
+.draw-heading-front { fill: #e0892a; }
+.draw-heading-back { fill: #a3a8b4; }
 .draw-warn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; justify-content: space-between; padding: 10px 14px; border-radius: 14px; background: #fff4d6; border: 2px solid #e0a400; color: #5a4300; }
 .draw-warn p { margin: 0; font-weight: 700; }
 .draw-warn div { display: flex; gap: 8px; }
