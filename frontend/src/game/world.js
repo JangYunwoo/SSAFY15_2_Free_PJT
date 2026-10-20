@@ -244,7 +244,8 @@ export class World {
       forest: pattern(GROUND.forest, (g) => { blobs('#62bc48', 0.5, 5, 9, 5)(g); g.strokeStyle = '#358f25'; g.lineWidth = 1.6; for (let i = 0; i < 8; i++) { const x = 4 + r() * 56, y = 4 + r() * 54; g.beginPath(); g.moveTo(x - 2, y); g.lineTo(x - 0.7, y + 3.5); g.moveTo(x + 2, y); g.lineTo(x + 0.7, y + 3.5); g.stroke(); } }),
       sand: pattern(GROUND.sand, blobs(GROUND.sandDk, 0.5, 6, 5, 3)),
       path: pattern(GROUND.path, blobs(GROUND.pathDk, 0.6, 5, 6, 4)),
-      plaza: pattern(GROUND.plaza, (g) => { g.fillStyle = GROUND.plazaLine; for (let i = 0; i < 4; i++) { g.fillRect(i * 16, 0, 8, 64); g.fillRect(0, i * 16, 64, 8); } }),
+      // 보도블록: 엇갈린 돌 줄눈만 옅게 (분홍 체크무늬 없음)
+      plaza: pattern(GROUND.plaza, (g) => { g.fillStyle = GROUND.plazaLine; for (let i = 0; i < 4; i++) { g.fillRect(0, i * 16, 64, 1.5); for (let j = 0; j < 2; j++) g.fillRect(((j * 32 + (i % 2) * 16) % 64), i * 16, 1.5, 16); } }),
       soil: pattern(GROUND.soil, (g) => { g.strokeStyle = GROUND.soilDk; g.lineWidth = 3; g.lineCap = 'round'; for (let y = 8; y < 64; y += 16) { g.beginPath(); g.moveTo(2, y); g.lineTo(62, y); g.stroke(); } }),
     };
     const order = [['soil', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];
