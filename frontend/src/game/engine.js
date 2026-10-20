@@ -42,6 +42,7 @@ import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
 import { ACTOR } from './seoulMap.js';
 import { Housing } from './housing.js';
 import { Lottery } from './lottery.js';
+import { Loans } from './loans.js';
 import { walletApi } from '../api/walletApi.js';
 import { roomApi } from '../api/roomApi.js';
 import { RoomClient } from './roomClient.js';
@@ -83,6 +84,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
   const housing = new Housing(); // MVP 5 회원 집 (분양·입장·가구 배치는 서버 기준)
   const lottery = new Lottery(); // 서울섬 은행 로또 (회원 · 회차와 당첨은 서버 기준)
+  const loans = new Loans(); // 서울섬 은행 대출 (회원 · 이자·기한·압류는 서버 기준)
   world.finishTrees();
   const resumed = await save.resume();
   market.refresh(save.member && save.authenticated ? { key: `p${S.playerId}` } : null);
@@ -1434,6 +1436,26 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async buyHome(parcelId) {
       const r = await housing.buy(parcelId);
       if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast('집을 샀어요! 들어가기를 눌러 보세요'); }
+      else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
+      return r;
+    },
+    // 대출로 집 사기: 모자란 만큼 은행이 빌려줘서 그 자리에서 집값으로 나감
+    async buyHomeWithLoan(parcelId, loanAmount) {
+      const r = await loans.mortgage(parcelId, loanAmount);
+      if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast(`${loanAmount.toLocaleString()}벨을 빌려 집을 샀어요! 14일 안에 서울섬 은행에서 갚아요`); }
+      else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
+      return r;
+    },
+    loadLoans: () => loans.load(),
+    async takeCashLoan(propertyId, amount) {
+      const r = await loans.cash(propertyId, amount);
+      if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast(`${amount.toLocaleString()}벨을 빌렸어요. 14일 안에 갚아요`); }
+      else { sfx.miss(); toast(r.message); }
+      return r;
+    },
+    async repayLoan(loanId, amount) {
+      const r = await loans.repay(loanId, amount);
+      if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast(r.loan?.status === 'PAID' ? '대출을 다 갚았어요!' : `${r.paid.toLocaleString()}벨을 갚았어요`); }
       else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
       return r;
     },

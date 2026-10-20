@@ -38,4 +38,6 @@ export const REASONS = {
   ADMIN_ADJUSTMENT: '운영자 조정',
   LOTTERY_TICKET: '로또를 삼',
   LOTTERY_PRIZE: '로또 당첨금',
+  LOAN_DISBURSE: '은행 대출금',
+  LOAN_REPAY: '대출 상환',
 };

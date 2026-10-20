@@ -57,6 +57,10 @@ app:
     zone: ${LOTTERY_ZONE:Asia/Seoul}
     round-minutes: ${LOTTERY_ROUND_MINUTES:1440}
     draw-check-ms: ${LOTTERY_DRAW_CHECK_MS:10000}
+  # 서울섬 은행 대출. 하루 길이(분)로 이자·기한·압류 시각을 센다. 개발 중 빨리 보려면 LOAN_DAY_MINUTES=1 처럼 줄인다
+  loan:
+    day-minutes: ${LOAN_DAY_MINUTES:1440}
+    check-ms: ${LOAN_CHECK_MS:30000}
   # 멀티플레이 게임방 (벌레 잡기). 시간은 ms
   rooms:
     max-players: 4
