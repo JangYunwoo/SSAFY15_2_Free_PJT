@@ -22,6 +22,8 @@ import { MakeStage } from './stage.js';
 import { signTexture } from './textures.js';
 import { toonMat } from './toon.js';
 import { ITEMS } from '../data/catalog.js';
+import { MARKET_KINDS, creatorGets } from '../data/market.js';
+import { market } from './market.js';
 import { IslandNet } from './net.js';
 import { Others } from './others.js';
 
@@ -959,6 +961,24 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     closeShop, leaveShop, startPlacing,
     previewLook(patch) { interior?.setLook({ ...S.look, ...patch }); },
     async buy(itemId) { const r = await save.buy(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 샀어요!`)) : (sfx.miss(), toast(r.message)); return r; },
+    // 창작물 판매: 등록비·값은 벨로 내고(서버 /spend) 작품 기록은 market.js (지금은 이 브라우저 저장)
+    me: () => ({ key: S.playerId ? `p${S.playerId}` : `n:${S.name}`, name: S.name }),
+    async marketRegister(d) {
+      const fee = MARKET_KINDS[d.kind].fee;
+      if (!(await save.spend(fee, 'market-listing'))) { sfx.miss(); toast(`등록비 ${fee}벨이 모자라요`); return { ok: false }; }
+      const listing = market.register(api.me(), d);
+      sfx.gold(); toast(`'${listing.name}'을(를) 상점에 올렸어요! (등록비 -${fee}벨)`);
+      return { ok: true, listing };
+    },
+    async marketBuy(id) {
+      const me = api.me(), l = market.get(id), why = market.canBuy(me, l, S.coins);
+      if (why) { sfx.miss(); toast(why); return { ok: false }; }
+      if (!(await save.spend(l.price, 'market-buy'))) { sfx.miss(); toast('벨이 모자라요'); return { ok: false }; }
+      market.buy(me, id);
+      sfx.coin(); toast(`${l.creatorName}님의 '${l.name}'을(를) 샀어요! (${l.creatorName}님 몫 ${creatorGets(l.price)}벨)`);
+      return { ok: true };
+    },
+    marketStop(id) { market.stop(api.me(), id); sfx.click(); toast('판매를 그만뒀어요. 이미 산 주민은 그대로 가져요'); },
     async sell(itemId) { const r = await save.sell(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 팔았어요`)) : (sfx.miss(), toast(r.message)); return r; },
     async changeLook(patch, service) {
       const r = await save.changeLook(patch, service);
