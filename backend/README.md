@@ -88,4 +88,6 @@ Invoke-RestMethod http://localhost:8081/api/v1/auth/csrf
 차량 주행·좌석·가구 배치·앉기·모자 장착, 기존 생성 결과의 거래소 등록, 재접속 시 외형 복원과 `designUsable=false`일 때 기본 외형을 표시하는 프런트 연결은 당시 API 검토의 범위 밖이었다. 이후 연결 범위는 [프런트 거래소 연동](../frontend/docs/MARKET_INTEGRATION.md)과 [상점 동선 수정](../frontend/docs/MARKET_SHOP_REPAIR.md)을 참고한다. 개별 QA 기록은 각 문서에 명시된 버전과 시나리오만 검증한다.
 Backend 테스트 통과만으로 실제 게임 화면의 렌더링이나 전체 MVP 4 완료를 선언하지 않는다.
 
+위 후속 작업 설명의 원본 GLB 대상 적용과 구분하여, 구매 PNG를 사용하는 개인 그림차·윗옷 경로의 구매·주행·착용·재로그인 실행 결과는 [2026-10-20 자동차·옷 검증](docs/MARKET_CAR_CLOTHES_QA_20261020.md)에 기록했다. 검증한 버전과 마우스 탑승 포커스 문제도 함께 확인한다.
+
 팀 협업 규칙은 [Git](../docs/convention/GIT_CONVENTION.md), [Jira](../docs/convention/JIRA_CONVENTION.md), [MR 작성](../docs/convention/MR_CONVENTION.md)을 참고한다.
