@@ -122,6 +122,9 @@ app:
   worker:
     # 백엔드가 뜨면 ai-worker 도 같이 띄운다 (LocalWorkerLauncher). 끄려면 WORKER_AUTOSTART=false
     autostart: ${WORKER_AUTOSTART:true}
+  market:
+    # 관리자 검수 화면이 생기기 전까지 검수 대기 작품을 이만큼 뒤 자동 승인 (MarketAutoReview). 끄려면 -1
+    auto-approve-after-ms: ${MARKET_AUTO_APPROVE_AFTER_MS:4000}
 
 ---
 # 배포

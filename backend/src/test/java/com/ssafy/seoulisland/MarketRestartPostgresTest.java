@@ -48,7 +48,7 @@ class MarketRestartPostgresTest {
         UUID player=db.sql("SELECT id FROM players WHERE account_id=?").param(buyer).query(UUID.class).single();
         db.sql("UPDATE players SET coin_balance=500 WHERE id=?").param(player).update();
         UUID design=UUID.fromString(market.createDesign(creator,new CreateDesign("재기동 모자","지속성"),"design").body().path("id").asText());
-        version=UUID.fromString(market.uploadVersion(creator,design,"hat-v1",MarketFixtures.glb(false,0.1f),"upload").body().path("id").asText());
+        version=UUID.fromString(market.uploadVersion(creator,design,"hat-v1",MarketFixtures.glb(false,0.1f),null,"upload").body().path("id").asText());
         market.submit(creator,design,version,"submit");
         market.moderate(admin,version,new Moderate(ModerationStatus.APPROVED,"검수",null),"approve");
         UUID listing=UUID.fromString(market.list(creator,new CreateListing(version,100L),"listing").body().path("id").asText());

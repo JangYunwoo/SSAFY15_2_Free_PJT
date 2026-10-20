@@ -22,7 +22,6 @@ import { MakeStage } from './stage.js';
 import { signTexture } from './textures.js';
 import { toonMat } from './toon.js';
 import { ITEMS } from '../data/catalog.js';
-import { creatorGets } from '../data/market.js';
 import { market, onReviewed } from './market.js';
 import { IslandNet } from './net.js';
 import { Others } from './others.js';
@@ -36,6 +35,7 @@ import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
 
 export const WALK_SPEED = 4.2;
 const CAB_MIN_FARE = 5;
+const MARKET_LOGIN = '창작 거래소는 로그인한 주민만 둘러보고 사고팔 수 있어요';
 const GUEST_NOTE = ' (손님 기록은 저장되지 않아요. 로그인하면 서버에 저장돼요)';
 const cabFare = (d) => Math.max(CAB_MIN_FARE, Math.ceil(d / WALK_SPEED));
 
@@ -66,6 +66,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
   world.finishTrees();
   const resumed = await save.resume();
+  market.refresh(save.member && save.authenticated ? { key: `p${S.playerId}` } : null);
 
   const games = {};
   let mini = null, miniEntry = null;
@@ -1131,10 +1132,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       quest.stop(); net.close(); others.clear(); invalidateSession();
       await save.adoptMember(me); makeLook = { ...S.look };
       ui.set({ authExpired: false, quest: null, bag: null, questLog: null, result: null, ranking: null });
+      market.refresh(api.me()); // 내 작품 · 산 작품 표시가 회원마다 다름
     },
     endSession() {
       quest.stop(); net.close(); others.clear(); invalidateSession(); save.guest();
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
+      market.refresh(null);
     },
     saved: () => (S.name ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
     resumed: () => resumed,
@@ -1212,25 +1215,37 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     closeShop, leaveShop, startPlacing,
     previewLook(patch) { interior?.setLook({ ...S.look, ...patch }); },
     async buy(itemId) { const r = await save.buy(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 샀어요!`)) : (sfx.miss(), toast(r.message)); return r; },
-    // 창작물 판매 (MVP 4): 올리기는 공짜 → 검수 통과 후 판매 · 살 때 값은 벨로 냄(서버 /spend) · 작품 기록은 market.js (지금은 이 브라우저 저장)
+    // 창작물 판매 (MVP 4): 올리기는 공짜 → 검수 통과 후 판매 · 작품 기록과 벨 이동은 서버 거래소 (market.js · 회원만)
     me: () => ({ key: S.playerId ? `p${S.playerId}` : `n:${S.name}`, name: S.name }),
     async marketRegister(d) {
-      const listing = market.register(api.me(), d);
-      sfx.open(); toast(`'${listing.name}'을(를) 올렸어요! 검수를 통과하면 상점에 나와요`);
-      return { ok: true, listing };
+      if (!save.member || !save.authenticated) { sfx.miss(); toast(MARKET_LOGIN); return { ok: false }; }
+      try {
+        const listing = await market.register(api.me(), d);
+        sfx.open(); toast(`'${listing.name}'을(를) 올렸어요! 검수를 통과하면 상점에 나와요`);
+        return { ok: true, listing };
+      } catch (e) { sfx.miss(); toast(e.message); return { ok: false }; }
     },
     async marketBuy(id) {
+      if (!save.member || !save.authenticated) { sfx.miss(); toast(MARKET_LOGIN); return { ok: false }; }
       const me = api.me(), l = market.get(id), why = market.canBuy(me, l, S.coins);
       if (why) { sfx.miss(); toast(why); return { ok: false }; }
-      if (!(await save.spend(l.price, 'market-buy'))) { sfx.miss(); toast('벨이 모자라요'); return { ok: false }; }
-      market.buy(me, id);
-      sfx.coin(); toast(`${l.creatorName}님의 '${l.name}'을(를) 샀어요! (${l.creatorName}님 몫 ${creatorGets(l.price)}벨)`);
-      return { ok: true };
+      try {
+        const r = await market.buy(me, id);
+        save.setCoins(r.coinBalance);
+        sfx.coin(); toast(`${l.creatorName}님의 '${l.name}'을(를) 샀어요! (${l.creatorName}님 몫 ${r.creatorEarnings}벨)`);
+        return { ok: true };
+      } catch (e) {
+        sfx.miss(); toast(e.code === 'PRICE_CHANGED' ? '가격이 바뀌었어요. 다시 확인해 주세요' : e.message);
+        market.refresh();
+        return { ok: false };
+      }
     },
-    marketStop(id) {
+    async marketStop(id) {
       const pending = market.review(market.get(id)) === 'pending';
-      market.stop(api.me(), id); sfx.click();
-      toast(pending ? '올리기를 취소했어요' : '판매를 그만뒀어요. 이미 산 주민은 그대로 가져요');
+      try {
+        await market.stop(api.me(), id); sfx.click();
+        toast(pending ? '올리기를 취소했어요' : '판매를 그만뒀어요. 이미 산 주민은 그대로 가져요');
+      } catch (e) { sfx.miss(); toast(e.message); }
     },
     async sell(itemId) { const r = await save.sell(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 팔았어요`)) : (sfx.miss(), toast(r.message)); return r; },
     async changeLook(patch, service) {
@@ -1268,7 +1283,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   const offExpired = onSessionExpired(() => {
     if (!save.member) return;
-    quest.stop(); save.expire(); net.close(); others.clear();
+    quest.stop(); save.expire(); net.close(); others.clear(); market.refresh(null);
     ui.set({ authExpired: true, bag: null, questLog: null, result: null, ranking: null });
   });
   // 내가 올린 작품의 검수 결과 알림
