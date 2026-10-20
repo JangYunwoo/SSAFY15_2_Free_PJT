@@ -28,7 +28,28 @@ npm install
 npm run dev
 ```
 
-**AI Worker 는 자동으로 켜져요:** 백엔드를 켜면(`./gradlew bootRun` 이든 IntelliJ 실행 버튼이든) local 프로필에서 AI Worker(그림 → 3D 차)도 같이 켜지고, 백엔드를 끄면 같이 꺼져요. 백엔드는 프로젝트 루트 `.env` 를 직접 읽어요. `HUNYUAN_REPO` 가 있으면 진짜 모델, 없으면 박스 차를 만드는 fake 로 켜지고, `ai-worker/.venv` 나 `WORKER_CREDENTIALS` 가 없으면 Worker 없이 백엔드만 켜져요. 끄려면 `WORKER_AUTOSTART=false`. Docker 와 백엔드를 한 번에: `./scripts/dev.sh`.
+### AI Worker (로컬 GPU 필수)
+
+알파테스트에서는 **로컬 서버를 켜면 차량 3D 생성이 반드시 내 PC 의 NVIDIA GPU 에서 돌아야 해요.** 그래서 local 프로필로 백엔드를 켜면(`./gradlew bootRun` 이든 IntelliJ 실행 버튼이든) AI Worker(그림 → 3D 차, Hunyuan3D-2mv)를 같이 켜고, 백엔드를 끄면 같이 꺼요. 끄는 스위치는 없어요. Docker 와 백엔드를 한 번에: `./scripts/dev.sh`.
+
+서버는 웹 서버를 열기 전에 아래를 모두 확인하고, **하나라도 안 되면 fake(박스 차)로 대신하지 않고 한국어 오류와 해결 방법을 출력한 뒤 기동을 멈춰요.**
+
+| 확인 | 준비 방법 |
+|---|---|
+| `ai-worker/` 폴더 | 프로젝트 루트나 `backend/` 에서 실행 (다른 곳이면 `app.worker.autostart-dir`) |
+| `ai-worker/.venv` Python | `cd ai-worker` → `python -m venv .venv` → 가상환경 켜고 아래 두 줄 |
+| CUDA PyTorch · GPU 패키지 | `pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124` → `pip install -r requirements-gpu.txt` |
+| `WORKER_CREDENTIALS` | `.env` 에 `WORKER_CREDENTIALS=local-gpu:<본인이 정한 비밀값>` |
+| `HUNYUAN_REPO` (실제 폴더) | `git clone --depth 1 https://github.com/Tencent-Hunyuan/Hunyuan3D-2.git C:/hunyuan/Hunyuan3D-2` → `.env` 에 `HUNYUAN_REPO=C:/hunyuan/Hunyuan3D-2` |
+| `GENERATION_PROVIDER=hunyuan` | `.env` 에 그대로 (`fake` 면 기동 실패) |
+| `torch.cuda.is_available()` 가 true, GPU 이름 확인 | NVIDIA 드라이버 최신으로. 직접 확인: `cd ai-worker` → `.venv\Scripts\python -m seoulisland_worker.gpu_check` (macOS/Linux: `.venv/bin/python …`) → `GPU_OK <GPU 이름>` |
+
+모델 가중치 받기 등 전체 설치 순서는 [ai-worker/README.md](ai-worker/README.md) 의 "Installing the real Hunyuan3D-2mv path" 를 보세요.
+
+- 통과하면 로그에 `AI Worker 실행 중: GPU=<GPU 이름> provider=hunyuan pid=<PID> workerId=<ID>` 가 찍혀요. secret 은 로그에 찍지 않아요.
+- Worker 가 켜진 직후(기본 15초, `WORKER_STARTUP_GRACE`) 종료하면 기동 실패예요. 바로 위 Worker 로그의 ERROR 줄이 원인이에요.
+- 서버가 도는 중에 Worker 가 죽어도 GPU 없이 서버만 남지 않도록 서버를 같이 꺼요.
+- test 프로필(`./gradlew test`)은 Worker 를 켜지 않고, prod 프로필은 이 기능과 상관없이 GPU 서버의 외부 Worker 를 그대로 써요.
 
 **저장은 전부 서버 DB(각자 로컬 Docker 의 PostgreSQL)에 해요.** 브라우저 저장소(localStorage)는 쓰지 않아요. 회원의 벨·퀘스트·생김새·최고 기록·도감·집 가구·마지막 위치·카메라 설정은 `player_profiles` · `players` 에 있어요. 손님(로그인 안 함)은 이번 판 메모리에만 있어서 새로고침하면 처음부터예요.
 
@@ -79,7 +100,10 @@ docker compose ps       # postgres 가 (healthy) 면 준비 끝
 | `GENERATION_MAX_ACTIVE_JOBS` · `GENERATION_DAILY_LIMIT` | 사용자별 동시·일일 생성 제한 | 기본 1 / 20 |
 | `GENERATION_MAX_SYSTEM_RETRIES` · `GENERATION_MAX_USER_RETRIES` | 시스템 자동 재시도 · 사용자 재생성 상한 | 기본 2 / 3 |
 | `GENERATION_RETENTION` | 저장 안 한 원본·결과 보존 기간 | 기본 7일 |
-| `WORKER_CREDENTIALS` | AI Worker 인증 `workerId:secret` (쉼표로 여러 개 = 무중단 회전) | Worker 쓸 때 필수 |
+| `WORKER_CREDENTIALS` | AI Worker 인증 `workerId:secret` (쉼표로 여러 개 = 무중단 회전) | local 필수 (prod 는 Worker 붙일 때) |
+| `HUNYUAN_REPO` · `GENERATION_PROVIDER` | 로컬 GPU Worker 의 Hunyuan3D-2 경로 · provider (`hunyuan` 만 허용) | local 필수 |
+| `LOW_VRAM` | 8GB 이하 GPU 에서 쉬는 모델을 CPU 로 내림 | 기본 true |
+| `WORKER_GPU_CHECK_TIMEOUT` · `WORKER_STARTUP_GRACE` | 로컬 기동 전 GPU 확인 제한 시간 · Worker 즉시 종료 감시 시간 | 기본 3분 / 15초 |
 | `WORKER_LEASE_DURATION` · `WORKER_HEARTBEAT_TIMEOUT` | 작업 임대·heartbeat 만료 | 기본 5분 / 2분 |
 | `APP_CORS_ORIGINS` | 프론트 주소 허용 목록 (쿠키를 쓰므로 `*` 금지) | 기본 Vite 주소 |
 | `ISLAND_MAX_PLAYERS` | 섬 최대 인원 | 기본 50 |
