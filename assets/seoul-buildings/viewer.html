@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>서울섬 — 건축 에셋 컬렉션</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9e8e1;color:#213b32;font:14px/1.55 "Segoe UI","Malgun Gothic",sans-serif}
+header{height:80px;padding:0 32px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #c8cec4}
+header strong{font-size:21px}header small{display:block;color:#66786b;font-size:11px;letter-spacing:2px}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 330px;height:calc(100vh - 80px)}
+main{position:relative;min-width:0}#canvas{width:100%;height:100%;display:block}
+.title{position:absolute;top:24px;left:32px;pointer-events:none}.title h1{font-size:30px;font-weight:500;margin:0}.title p{margin:5px 0;color:#52685c}
+.tools{position:absolute;left:24px;bottom:24px;display:flex;gap:8px;align-items:center}
+button,a.download{font:inherit;background:#f7f6ef;border:1px solid #bbc6ba;color:#213b32;padding:9px 15px;border-radius:5px;cursor:pointer;text-decoration:none}
+button:hover,a.download:hover{background:#d9e5d6}button:focus-visible,a:focus-visible{outline:3px solid #3d8b65;outline-offset:3px}
+.tools span{font-size:12px;color:#52685c;margin-left:10px}aside{padding:24px;background:#f7f6ef;border-left:1px solid #c8cec4;overflow:auto}
+.asset{width:100%;text-align:left;display:flex;gap:12px;align-items:center;margin:0 0 9px;padding:12px}
+.asset.active{background:#214e3b;color:#fff;border-color:#214e3b}.asset .num{font-size:23px;opacity:.55}.asset small{display:block;font-size:11px;opacity:.75}
+.spec{margin-top:24px;border-top:1px solid #ccd2c7;padding-top:16px}.spec dl{display:grid;grid-template-columns:1fr 1fr;gap:9px}.spec dt{color:#6e7b6e}.spec dd{margin:0;text-align:right}
+label{display:block;margin:11px 0}input{accent-color:#24583c;margin-right:7px}.downloads{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+.note{font-size:12px;color:#657464;line-height:1.7}.loading{position:absolute;inset:0;display:grid;place-items:center;background:#e9e8e1e6;font-size:18px}
+.loading[hidden]{display:none}#renderLink{color:#385f47}#error{color:#9c2c23}
+@media(max-width:800px){.workspace{grid-template-columns:1fr;height:auto}main{height:65vh}aside{border-left:0}.title h1{font-size:24px}.tools span{display:none}header{padding:0 20px}.title{left:20px}}
+</style>
+<script type="importmap">
+{"imports":{"three":"/vendor/build/three.module.js","three/addons/":"/vendor/examples/jsm/"}}
+</script>
+<header><div><strong>서울섬 건축 컬렉션</strong><small>SEOUL ISLAND / BUILDING ASSETS</small></div><span>Blender · 6 models</span></header>
+<div class="workspace">
+<main><canvas id="canvas"></canvas>
+  <div class="title"><h1 id="name">Curve DT</h1><p id="subtitle">곡선과 벽돌, 코너 유리창이 있는 2층 매장</p></div>
+  <div class="tools"><button id="reset">시점 초기화</button><button id="rotate" aria-pressed="false">자동 회전</button><span>드래그 회전 · 휠 확대 · 우클릭 이동</span></div>
+  <div class="loading" id="loading">모델을 불러오는 중…</div>
+</main>
+<aside>
+  <div id="assets"></div>
+  <div class="spec">
+    <strong>에셋 정보</strong>
+    <dl><dt>삼각형</dt><dd id="tris">—</dd><dt>GLB 용량</dt><dd id="size">—</dd><dt>부지 포함 치수</dt><dd id="dims">—</dd></dl>
+    <label><input type="checkbox" id="site" checked>부지·조경 표시</label>
+    <label><input type="checkbox" id="props" checked>DT 시설 표시</label>
+    <label><input type="checkbox" id="brand" checked>브랜드 표시</label>
+    <div class="downloads"><a class="download" id="glb" download>GLB 받기</a><a class="download" id="blend" download>Blender 원본</a></div>
+    <p><a id="renderLink" target="_blank">고해상도 렌더 보기 ↗</a></p>
+    <p class="note">1 단위 = 1m. 외관용 미니어처 에셋입니다. 모던 주택과 코너 상가는 반투명 유리와 장식용 실내를 포함합니다. 다른 건물은 불투명 유리 재질입니다. 사진 기반의 게임용 해석형 모델입니다.</p>
+    <p id="error" role="alert"></p>
+  </div>
+</aside>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const items=[
+ ['starbucks_curve_dt','Curve DT','곡선과 벽돌, 코너 유리창이 있는 2층 매장'],
+ ['starbucks_timber_dt','Timber DT','목재 루버와 접힌 지붕이 있는 3층 매장'],
+ ['starbucks_garden_dt','Garden DT','정원 테라스와 넓은 캐노피가 있는 소형 매장'],
+ ['bank_of_korea','Bank of Korea','석조 파사드와 네 개의 돔이 있는 랜드마크'],
+ ['modern_white_villa','White Frame Villa','흰색 외장과 통유리, 검은 발코니의 모던 주택'],
+ ['urban_corner_clinic','Urban Corner Clinic','세로 간판, 통유리 테라스와 옥상 철제 스크린']
+];
+const $=id=>document.getElementById(id), canvas=$('canvas');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#e9e8e1');
+const pmrem=new THREE.PMREMGenerator(renderer), room=new RoomEnvironment();
+const env=pmrem.fromScene(room,.04);scene.environment=env.texture;scene.environmentIntensity=.75;room.dispose();pmrem.dispose();
+scene.add(new THREE.HemisphereLight(0xd9edff,0x9b947c,.65));
+const sun=new THREE.DirectionalLight(0xffefdb,1.7);sun.position.set(-15,30,20);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,near:1,far:100});
+sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.025;scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(300,300),new THREE.MeshStandardMaterial({color:0xe9e8e1,roughness:1}));
+ground.rotation.x=-Math.PI/2;ground.position.y=-.46;ground.receiveShadow=true;scene.add(ground);
+const camera=new THREE.PerspectiveCamera(38,1,.1,500);
+const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.maxPolarAngle=Math.PI*.485;
+controls.minDistance=10;controls.maxDistance=130;controls.autoRotateSpeed=.7;
+let model,request=0,bounds,center=new THREE.Vector3(),current=items[0][0];
+const loader=new GLTFLoader();
+function dispose(group){group.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const m of [o.material].flat()){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose();}}});}
+function reset(){
+ if(!bounds)return;bounds.getCenter(center);const size=bounds.getSize(new THREE.Vector3());
+ let fit=Math.max(size.x,size.z,size.y)*1.62;
+ controls.target.set(center.x,Math.max(2,size.y*.28),center.z);
+ const direction=new THREE.Vector3(current==='urban_corner_clinic'?-.66:.66,.64,1).normalize();
+ if(current==='urban_corner_clinic'){
+  controls.target.copy(center);
+  const right=new THREE.Vector3().crossVectors(camera.up,direction).normalize();
+  const up=new THREE.Vector3().crossVectors(direction,right).normalize();
+  const tanY=Math.tan(THREE.MathUtils.degToRad(camera.fov/2)),tanX=tanY*camera.aspect;
+  fit=0;
+  for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
+   const p=new THREE.Vector3(x,y,z).sub(center),depth=p.dot(direction);
+   fit=Math.max(fit,depth+Math.abs(p.dot(right))/tanX,depth+Math.abs(p.dot(up))/tanY);
+  }
+  fit*=1.16;
+ }
+ camera.position.copy(controls.target).add(direction.multiplyScalar(fit));
+ controls.update();
+}
+function visibility(){
+ model?.traverse(o=>{
+  if(!o.isMesh)return;
+  let visible=true;
+  if(o.name.startsWith('GEO-SITE'))visible&&=$('site').checked;
+  if(o.name.startsWith('GEO-DT_PROPS'))visible&&=$('props').checked;
+  if(o.name.includes('BRANDING')||o.name.endsWith('-logo'))visible&&=$('brand').checked;
+  o.visible=visible;
+ });
+}
+async function load(i){
+ const token=++request,[id,title,desc]=items[i];current=id;
+ $('loading').hidden=false;$('error').textContent='';
+ document.querySelectorAll('.asset').forEach((b,j)=>{b.classList.toggle('active',i===j);b.setAttribute('aria-pressed',String(i===j));});
+ try{
+  const [gltf,info]=await Promise.all([loader.loadAsync('/exports/'+id+'.glb'),fetch('/exports/'+id+'.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json();})]);
+  if(token!==request){dispose(gltf.scene);return;}
+  if(model){scene.remove(model);dispose(model);}
+  model=gltf.scene;model.traverse(o=>{if(o.isMesh){o.castShadow=![o.material].flat().some(m=>m.transparent);o.receiveShadow=true;}});scene.add(model);
+  bounds=new THREE.Box3().setFromObject(model);reset();visibility();
+  $('name').textContent=title;$('subtitle').textContent=desc;
+  $('tris').textContent=info.triangles.toLocaleString();$('size').textContent=(info.glb_bytes/1048576).toFixed(2)+' MB';
+  $('dims').textContent=info.dimensions_blender_xyz_m.map(v=>v.toFixed(1)).join(' × ')+' m';
+  $('glb').href='/exports/'+id+'.glb';$('blend').href='/exports/'+id+'.blend';
+  $('renderLink').href='/renders/'+id+'_hero.png';$('loading').hidden=true;
+  window.assetReview={asset:id,meshes:info.render_meshes,triangles:info.triangles,loaded:true};
+ }catch(e){if(token!==request)return;$('loading').hidden=true;$('error').textContent='모델을 불러오지 못했습니다: '+e.message;window.assetReview={asset:id,loaded:false,error:e.message};}
+}
+items.forEach((item,i)=>{const b=document.createElement('button');b.className='asset';
+ b.innerHTML='<span class="num">'+String(i+1).padStart(2,'0')+'</span><span>'+item[1]+'<small>'+item[2]+'</small></span>';
+ b.addEventListener('click',()=>load(i));$('assets').appendChild(b);});
+$('reset').onclick=reset;$('rotate').onclick=()=>{controls.autoRotate=!controls.autoRotate;$('rotate').setAttribute('aria-pressed',String(controls.autoRotate));$('rotate').textContent=controls.autoRotate?'회전 멈춤':'자동 회전';};
+for(const id of ['site','props','brand'])$(id).addEventListener('change',visibility);
+new ResizeObserver(()=>{const r=canvas.parentElement.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();if(current==='urban_corner_clinic')reset();}).observe(canvas.parentElement);
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
+const requestedAsset=new URLSearchParams(location.search).get('asset');
+load(Math.max(0,items.findIndex(item=>item[0]===requestedAsset)));
+</script>
+</html>
