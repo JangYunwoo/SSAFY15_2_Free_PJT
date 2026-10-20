@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.identity.auth;
 
 import java.io.IOException;
+import java.time.Duration;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -116,6 +117,8 @@ public class SecurityConfig {
      * 세션 쿠키 모양. {@code HttpOnly} 라서 자바스크립트가 읽지 못하고,
      * {@code SameSite=Lax} 라서 다른 사이트의 상태 변경 요청에는 붙지 않는다.
      * {@code Secure} 는 local 프로필(http://localhost)에서만 끈다.
+     * 수명은 서버 세션({@code spring.session.timeout})과 맞춘다. 수명이 없으면 브라우저를 닫을 때
+     * 쿠키만 지워져서, 서버 세션은 살아 있는데 로그인이 풀린다.
      */
     @Bean
     public DefaultCookieSerializer cookieSerializer(Environment environment) {
@@ -126,6 +129,8 @@ public class SecurityConfig {
         serializer.setUseHttpOnlyCookie(true);
         serializer.setUseSecureCookie(secure);
         serializer.setSameSite("Lax");
+        Duration timeout = environment.getProperty("spring.session.timeout", Duration.class, Duration.ofDays(7));
+        serializer.setCookieMaxAge((int) timeout.toSeconds());
         return serializer;
     }
 
