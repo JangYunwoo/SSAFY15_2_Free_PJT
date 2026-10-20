@@ -2,7 +2,7 @@
 //  내 차 만들기 (MVP 3) — 그림 한 장 → AI 3D 자동차
 //  흐름: presign → Object Storage 에 직접 올림 → finalize → 생성 작업 → (폴링) → 저장
 //  - 그림 바이트는 백엔드를 거치지 않고 스토리지로 바로 간다 (서버 메모리·대역폭을 안 씀)
-//  - 저장(save)에만 코인이 든다. 그리기·생성·미리보기는 공짜
+//  - 생성 접수에 서버가 정한 비용이 든다(실패·취소면 자동 환불). 저장(save)은 따로 결제한다
 // ============================================================
 import { call } from './v1.js';
 
@@ -48,8 +48,9 @@ export async function uploadImage(blob, onStep) {
 }
 
 // 생성 작업 접수. 지금은 정면 그림 한 장만 보낸다 (서버가 FRONT 1장을 요구함)
-export function createJob(fileId) {
-  return call('POST', '/generation-jobs', { inputs: [{ fileId, viewRole: 'FRONT' }] });
+// 코인이 빠지는 요청이라 키가 필요하다. 같은 키로 다시 보내면 한 번만 빠진다
+export function createJob(fileId, key = newKey()) {
+  return call('POST', '/generation-jobs', { inputs: [{ fileId, viewRole: 'FRONT' }] }, key);
 }
 
 export const getJob = (jobId) => call('GET', `/generation-jobs/${jobId}`);

@@ -15,6 +15,7 @@ import com.ssafy.seoulisland.config.GenerationProperties;
 import com.ssafy.seoulisland.generation.GenerationJob;
 import com.ssafy.seoulisland.generation.GenerationJobRepository;
 import com.ssafy.seoulisland.generation.JobStatus;
+import com.ssafy.seoulisland.generation.charge.GenerationChargeService;
 import com.ssafy.seoulisland.generation.ops.GenerationObservability.GenerationJobEvent;
 
 /**
@@ -25,7 +26,8 @@ import com.ssafy.seoulisland.generation.ops.GenerationObservability.GenerationJo
  *
  * <p>그래서 lease 만료를 기준으로 되돌린다. 재시도 예산이 남아 있으면 대기열로 돌리고,
  * 다 썼으면 TIMEOUT 으로 끝낸다 (docs/mvp.md:456). 사용자가 취소를 요청해 둔 작업은
- * 되살리지 않고 바로 끝낸다.
+ * 되살리지 않고 바로 끝낸다. 실행 중 취소의 생성 비용 환불은 여기서 일어난다 — worker 는
+ * 취소를 알아차리면 아무것도 보고하지 않고 작업을 놓기 때문이다.
  *
  * <p>단일 인스턴스를 전제한다(README "백엔드는 한 대"). 여러 대로 늘릴 때는 이 스케줄러에
  * 잠금이 필요하다 — 7단계에서 다룬다.
@@ -38,12 +40,14 @@ public class GenerationJobRecovery {
     private final GenerationJobRepository jobs;
     private final GenerationProperties generation;
     private final ApplicationEventPublisher events;
+    private final GenerationChargeService billing;
 
     public GenerationJobRecovery(GenerationJobRepository jobs, GenerationProperties generation,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, GenerationChargeService billing) {
         this.jobs = jobs;
         this.generation = generation;
         this.events = events;
+        this.billing = billing;
     }
 
     /**
@@ -79,6 +83,8 @@ public class GenerationJobRecovery {
             } else {
                 job.timeout(now);
             }
+            // CANCELLED·TIMEOUT 이면 환불, 다시 대기열이면 비용을 그대로 묶어 둔다.
+            billing.settle(job);
             log.warn("임대가 끊긴 작업을 회수했습니다 jobId={} -> {} attemptCount={}",
                     job.getId(), job.getStatus(), job.getAttemptCount());
             events.publishEvent(GenerationJobEvent.finished(job.getId().toString(), job.getStatus(),
