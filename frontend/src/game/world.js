@@ -7,6 +7,7 @@ import { SeoulMap, T, WK, ZN, NX, NZ, HX, HZ, GU } from './seoulMap.js';
 import { buildTrees, buildBridges } from './city.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildVillagers } from './npcs.js';
+import { field, softField, sample, groundMasks, visibleTerrain, walkableSurface, smallBridgeDeck, wangsimniStreamWater } from './terrainSurface.js';
 
 // ============================================================
 //  서울섬 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
@@ -199,34 +200,14 @@ export class World {
   // ---------- 땅: 타일맵을 둥글게 다듬어 한 장의 그림으로 ----------
   // 타일마다 0/1 값을 이웃과 평균 낸 뒤 픽셀마다 이어 붙여 0.5에서 자르면 모서리가 둥근 모양이 됨
   field(pred, rad = 1) {
-    const m = this.map, raw = new Float32Array(NX * NZ), out = new Float32Array(NX * NZ);
-    for (let k = 0; k < NX * NZ; k++) raw[k] = pred(k) ? 1 : 0;
-    // 가로 → 세로 상자 평균
-    const tmp = new Float32Array(NX * NZ), n = rad * 2 + 1;
-    for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
-      let s = 0; for (let d = -rad; d <= rad; d++) { const x = Math.min(NX - 1, Math.max(0, tx + d)); s += raw[tz * NX + x]; }
-      tmp[tz * NX + tx] = s / n;
-    }
-    for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
-      let s = 0; for (let d = -rad; d <= rad; d++) { const z = Math.min(NZ - 1, Math.max(0, tz + d)); s += tmp[z * NX + tx]; }
-      out[tz * NX + tx] = s / n;
-    }
-    void m;
-    return out;
+    return field(pred, rad);
   }
   softField(pred) {
-    const raw = new Float32Array(NX * NZ), tmp = new Float32Array(NX * NZ), out = new Float32Array(NX * NZ);
-    for (let k = 0; k < NX * NZ; k++) raw[k] = pred(k) ? 1 : 0;
-    const at = (a, x, z) => a[Math.min(NZ - 1, Math.max(0, z)) * NX + Math.min(NX - 1, Math.max(0, x))];
-    for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) tmp[tz * NX + tx] = (at(raw, tx - 1, tz) + 2 * raw[tz * NX + tx] + at(raw, tx + 1, tz)) / 4;
-    for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) out[tz * NX + tx] = (at(tmp, tx, tz - 1) + 2 * tmp[tz * NX + tx] + at(tmp, tx, tz + 1)) / 4;
-    return out;
+    return softField(pred);
   }
   // 픽셀 (px, pz) 자리의 값 (타일 중심 사이를 이어 붙임)
   static sample(f, fx, fz) {
-    const x = Math.min(NX - 1.001, Math.max(0, fx - 0.5)), z = Math.min(NZ - 1.001, Math.max(0, fz - 0.5));
-    const x0 = x | 0, z0 = z | 0, ax = x - x0, az = z - z0, k = z0 * NX + x0;
-    return (f[k] * (1 - ax) + f[k + 1] * ax) * (1 - az) + (f[k + NX] * (1 - ax) + f[k + NX + 1] * ax) * az;
+    return sample(f, fx, fz);
   }
 
   buildGround() {
@@ -234,10 +215,10 @@ export class World {
     const land = (k) => m.tile[k] !== T.WATER && m.tile[k] !== T.BRIDGE;
     // 지천(중랑천·안양천·청계천…)·석촌호수: 1~2칸이라 둥글게 다듬으면 땅에 묻혀 버려서, 다듬지 않은 값으로 따로 파냄
     // 가운데에 무게를 둔 이웃 평균(1:2:1)으로 계단 모양만 다듬음 → 물이 실제 물 칸과 딱 맞게
-    const STREAM = this.softField((k) => m.wk[k] === WK.STREAM && (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE));
+    const masks = groundMasks(m), STREAM = masks.stream;
     this.streamField = STREAM;
     const F = {
-      land: this.field(land),
+      land: masks.land,
       forest: this.field((k) => land(k) && m.zone[k] === ZN.FOREST && m.tile[k] === T.GRASS, 2),
       sand: this.field((k) => m.tile[k] === T.SAND),
       path: this.field((k) => m.tile[k] === T.PATH || m.tile[k] === T.ROAD),
@@ -273,7 +254,7 @@ export class World {
       const fz = (py + 0.5) / P;
       for (let px = 0; px < W; px++) {
         const fx = (px + 0.5) / P, o = (py * W + px) * 4;
-        if (World.sample(F.land, fx, fz) < 0.5 || World.sample(STREAM, fx, fz) > 0.4) { d[o + 3] = 0; continue; }
+        if (!visibleTerrain(m, F.land, STREAM, fx - HX, fz - HZ)) { d[o + 3] = 0; continue; }
         let pt = PT.grass;
         for (const [name, thr] of order) if (World.sample(F[name], fx, fz) > thr) { pt = PT[name]; break; }
         const q = ((py & 63) * 64 + (px & 63)) * 4;
@@ -297,7 +278,8 @@ export class World {
         const o = (py * w + px) * 4;
         dd[o] = dd[o + 1] = dd[o + 2] = 255;
         const fx = (px + 0.5) / Q, fz = (py + 0.5) / Q;
-        dd[o + 3] = World.sample(f, fx, fz) > thr && World.sample(STREAM, fx, fz) <= cut ? 255 : 0;
+        dd[o + 3] = !wangsimniStreamWater(fx - HX, fz - HZ)
+          && World.sample(f, fx, fz) > thr && World.sample(STREAM, fx, fz) <= cut ? 255 : 0;
       }
       g.putImageData(im, 0, 0);
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, 66, 55), toonMat({ color, map: canvasTexture(cc), alphaTest: 0.5 }));
@@ -656,9 +638,11 @@ export class World {
     const sea = hex('#36b2e0'), river = hex('#4fc0e6'), forest = hex('#4cae38'), lm = hex('#ffd1dc');
     for (let k = 0; k < NX * NZ; k++) {
       const t = m.tile[k];
-      let cc = t === T.WATER ? (m.wk[k] === WK.OUT ? sea : river) : col[t];
-      if (t === T.GRASS && m.zone[k] === ZN.FOREST) cc = forest;
-      if (m.zone[k] === ZN.LANDMARK && t !== T.WATER && t !== T.BRIDGE) cc = lm;
+      const x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ;
+      const dry = t === T.BRIDGE || visibleTerrain(m, this.landField, this.streamField, x, z);
+      let cc = dry ? (col[t] || col[T.GRASS]) : (m.wk[k] === WK.OUT ? sea : river);
+      if (dry && t === T.GRASS && m.zone[k] === ZN.FOREST) cc = forest;
+      if (dry && m.zone[k] === ZN.LANDMARK && t !== T.BRIDGE) cc = lm;
       img.data.set([...cc, 255], k * 4);
     }
     ctx.putImageData(img, 0, 0);
@@ -666,8 +650,20 @@ export class World {
   }
 
   canWalk(x, z, rad = 0.3) {
-    for (const w of this.walkRects) if (x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1) return true;
-    for (const [dx, dz] of [[rad, 0], [-rad, 0], [0, rad], [0, -rad]]) if (this.tileAt(x + dx, z + dz) === T.WATER) return false;
+    const onDeck = this.walkRects.some((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1);
+    if (!onDeck) {
+      if (!walkableSurface(this.map, this.landField, this.streamField, x, z)) return false;
+      const [tx, tz] = this.map.t(x, z);
+      for (const [dx, dz] of [[rad, 0], [-rad, 0], [0, rad], [0, -rad]]) {
+        const sx = x + dx, sz = z + dz;
+        const [stx, stz] = this.map.t(sx, sz);
+        // The center is on visible ground; don't let coastline blur reject its
+        // radius sample while that sample is still inside the same terrain tile.
+        if (!walkableSurface(this.map, this.landField, this.streamField, sx, sz)
+          && !smallBridgeDeck(this.map, sx, sz)
+          && (stx !== tx || stz !== tz)) return false;
+      }
+    }
     const seen = new Set();
     for (const [qx, qz] of [[x - rad, z - rad], [x + rad, z - rad], [x - rad, z + rad], [x + rad, z + rad]]) {
       const key = Math.floor(qx / 4) * 1000 + Math.floor(qz / 4);
