@@ -28,7 +28,7 @@ npm install
 npm run dev
 ```
 
-**한 번에 켜기:** `./scripts/dev.sh` 를 실행하면 Docker 인프라, 백엔드, AI Worker(그림 → 3D 차)가 같이 켜지고 Ctrl+C 로 같이 꺼져요 (Windows 는 Git Bash). 설정은 `.env` 에서 읽어요. `HUNYUAN_REPO` 가 있으면 진짜 모델, 없으면 박스 차를 만드는 fake 로 켜지고, `ai-worker/.venv` 가 없으면 Worker 없이 백엔드만 켜져요. 프론트는 따로 `npm run dev`.
+**AI Worker 는 자동으로 켜져요:** 백엔드를 켜면(`./gradlew bootRun` 이든 IntelliJ 실행 버튼이든) local 프로필에서 AI Worker(그림 → 3D 차)도 같이 켜지고, 백엔드를 끄면 같이 꺼져요. 백엔드는 프로젝트 루트 `.env` 를 직접 읽어요. `HUNYUAN_REPO` 가 있으면 진짜 모델, 없으면 박스 차를 만드는 fake 로 켜지고, `ai-worker/.venv` 나 `WORKER_CREDENTIALS` 가 없으면 Worker 없이 백엔드만 켜져요. 끄려면 `WORKER_AUTOSTART=false`. Docker 와 백엔드를 한 번에: `./scripts/dev.sh`.
 
 백엔드가 꺼져 있어도 게임은 돌아가요. 이때는 벨·기록을 그 브라우저(localStorage)에만 저장하고, 랭킹은 볼 수 없어요 (화면에 "오프라인" 표시). 다른 주민도 안 보이고 "👥 혼자 노는 중"으로 나오며, 서버가 켜지면 알아서 다시 연결해요.
 
