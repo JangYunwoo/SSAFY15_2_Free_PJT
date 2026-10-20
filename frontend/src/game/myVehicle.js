@@ -84,6 +84,25 @@ export function toonify(obj) {
   return obj;
 }
 
+// 내 차 GLB 를 자산 id 로 한 번만 받는다 (다른 주민 차의 remoteCars.ModelCache 와 같은 생각).
+// signed URL 은 받을 때마다 서명이 달라져 브라우저 HTTP 캐시가 못 알아본다. 섬에 다시 들어오거나
+// 차를 바꿨다 돌아올 때마다 같은 GLB 를 또 받고 다시 툰 재질로 바꾸지 않게, 바뀌지 않는 자산 id 를 열쇠로 쓴다.
+// 구매한 GLB 는 내용이 바뀌지 않는다(같은 자산 = 같은 파일). 같은 순간 두 번 불러도 다운로드는 한 번(진행 중 Promise 공유).
+// 내 차는 한 대라 clone 하지 않고 같은 모델을 다시 끼운다.
+const GLB_CACHE_MAX = 4;
+const glbCache = new Map(); // vehicleAssetId -> Promise<Object3D>
+export function loadVehicleGlb(assetId, url, load = loadGlb) {
+  const build = () => load(url).then((scene) => fitBody(toonify(scene)));
+  if (!assetId) return build();
+  let hit = glbCache.get(assetId);
+  if (hit) { glbCache.delete(assetId); glbCache.set(assetId, hit); return hit; } // 최근에 쓴 것을 뒤로
+  hit = build();
+  hit.catch(() => glbCache.delete(assetId)); // 실패는 기억하지 않는다 (다음에 다시 받기)
+  glbCache.set(assetId, hit);
+  while (glbCache.size > GLB_CACHE_MAX) glbCache.delete(glbCache.keys().next().value);
+  return hit;
+}
+
 // 차 크기를 기본 차(첫 번째 모델)에 맞춤. 생성 GLB 는 실제 차처럼 4m 넘게 오는데 기본 차는 2.7m 라
 // 그대로 두면 캐릭터보다 훨씬 크다. 비율은 그대로 두고 한 배율로, 기본 차의 전장·전폭·전고 안에 꼭 맞게 줄임
 export function fitBody(obj, look = DEFAULT_LOOK) {
@@ -143,10 +162,10 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb } =
     car.setTemplate(tpl);
 
     if (!detail.glbUrl) return { applied: false, world, detail, reason: 'no-glb' };
-    const model = await load(detail.glbUrl);
-    car.setBody(fitBody(toonify(model)));
+    const body = await loadVehicleGlb(detail.vehicleAssetId, detail.glbUrl, load);
+    car.setBody(body);
     // GLB 가 바퀴를 가졌으면 템플릿 바퀴는 숨김 (두 벌 방지), 차체만이면 템플릿 바퀴를 보임 (바퀴 없는 차 방지)
-    showTemplateWheels(car.wheels, wheelPolicy(model));
+    showTemplateWheels(car.wheels, wheelPolicy(body));
     return { applied: true, world, detail };
   } catch (e) {
     // 로그인 안 함(401)·네트워크·GLB 깨짐 전부 여기로. 기본 차로 계속 탄다

@@ -56,6 +56,9 @@ class SaveApiTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private jakarta.persistence.EntityManagerFactory entityManagerFactory;
+
     private ApiClient api;
 
     private ApiClient api() {
@@ -346,7 +349,75 @@ class SaveApiTest {
         assertThat(assets.list("items")).isEmpty();
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    @DisplayName("내 차 목록은 커서로 끊어 주고, 페이지가 겹치거나 빠지지 않는다")
+    void 내_차_목록_페이지() {
+        Player buyer = newBuyer(5000);
+        List<String> saved = new java.util.ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            saved.add((String) save(buyer, finishedJob(buyer, true), newKey()).body().get("assetId"));
+        }
+
+        Res first = api().send("GET", "/api/v1/me/assets?type=VEHICLE&size=2", null, buyer.session());
+        String cursor = (String) first.body().get("nextCursor");
+        Res second = api().send("GET", "/api/v1/me/assets?type=VEHICLE&size=2&cursor=" + cursor, null, buyer.session());
+
+        assertThat(first.list("items")).hasSize(2);
+        assertThat(cursor).isNotBlank();
+        assertThat(second.list("items")).hasSize(1);
+        assertThat(second.body().get("nextCursor")).as("마지막 페이지").isNull();
+        List<Object> ids = new java.util.ArrayList<>();
+        first.list("items").forEach(item -> ids.add(((Map<String, Object>) item).get("assetId")));
+        second.list("items").forEach(item -> ids.add(((Map<String, Object>) item).get("assetId")));
+        assertThat(ids).as("최신순, 겹침·빠짐 없음").containsExactlyElementsOf(saved.reversed());
+    }
+
+    @Test
+    @DisplayName("잘못된 목록 커서는 400 이다")
+    void 잘못된_커서는_400() {
+        Player buyer = newBuyer(0);
+
+        Res res = api().send("GET", "/api/v1/me/assets?type=VEHICLE&cursor=not-a-cursor", null, buyer.session());
+
+        assertThat(res.status()).isEqualTo(400);
+        assertThat(res.code()).isEqualTo("INVALID_REQUEST");
+    }
+
+    @Test
+    @DisplayName("내 차 목록 쿼리 수는 차가 늘어도 그대로다 (N+1 없음)")
+    void 내_차_목록_쿼리_수는_일정하다() {
+        Player one = newBuyer(1000);
+        save(one, finishedJob(one, true), newKey());
+        Player three = newBuyer(5000);
+        for (int i = 0; i < 3; i++) {
+            save(three, finishedJob(three, true), newKey());
+        }
+
+        long withOne = statementsFor(() -> api().send("GET", "/api/v1/me/assets?type=VEHICLE", null, one.session()));
+        long withThree = statementsFor(() -> api().send("GET", "/api/v1/me/assets?type=VEHICLE", null, three.session()));
+
+        assertThat(withThree).as("차 1대: %d개, 3대: %d개", withOne, withThree).isEqualTo(withOne);
+    }
+
     // --- 활성 차량 ----------------------------------------------------------
+
+    @Test
+    @DisplayName("같은 월드에 차를 동시에 여러 번 골라도 오류 없이 한 줄만 남는다")
+    void 활성_차량_동시_선택() throws Exception {
+        Player buyer = newBuyer(2000);
+        String firstAsset = (String) save(buyer, finishedJob(buyer, true), newKey()).body().get("assetId");
+        String secondAsset = (String) save(buyer, finishedJob(buyer, true), newKey()).body().get("assetId");
+        String worldId = worldId();
+        java.util.concurrent.atomic.AtomicInteger turn = new java.util.concurrent.atomic.AtomicInteger();
+
+        List<Integer> statuses = race(() -> selectVehicle(buyer, worldId,
+                turn.getAndIncrement() % 2 == 0 ? firstAsset : secondAsset).status(), 6);
+
+        assertThat(statuses).as("처음 고르는 순간 둘이 겹쳐도 500 이 나면 안 된다").containsOnly(200);
+        assertThat(count("SELECT count(*) FROM player_vehicle_selections WHERE player_id=?::uuid", buyer.id()))
+                .isEqualTo(1);
+    }
 
     @Test
     @DisplayName("월드에 쓸 차를 고르고 바꿀 수 있다")
@@ -494,6 +565,18 @@ class SaveApiTest {
 
     private void setPrice(long price) {
         jdbc.update("UPDATE item_definitions SET base_price = ? WHERE code = 'VEHICLE_TEMPLATE_SEOUL_CAR'", price);
+    }
+
+    /** 이 호출 동안 Hibernate 가 보낸 SQL 수. 세션 조회(Spring Session JDBC)는 Hibernate 밖이라 빠진다. */
+    private long statementsFor(Runnable call) {
+        org.hibernate.stat.Statistics stats = entityManagerFactory
+                .unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        stats.setStatisticsEnabled(true);
+        stats.clear();
+        call.run();
+        long count = stats.getPrepareStatementCount();
+        stats.setStatisticsEnabled(false);
+        return count;
     }
 
     private long coinBalance(Player player) {

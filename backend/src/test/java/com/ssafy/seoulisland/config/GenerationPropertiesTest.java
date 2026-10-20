@@ -16,7 +16,7 @@ class GenerationPropertiesTest {
 
     private static GenerationProperties properties(Duration backoff, Duration max, int minSide) {
         return new GenerationProperties(Duration.ofDays(7), 1, 20, 2, 3,
-                12_582_912L, 16_000_000L, minSide, backoff, max, "Hunyuan3D-2mv", "turbo", 0L);
+                12_582_912L, 16_000_000L, minSide, backoff, max, "Hunyuan3D-2mv", "turbo", 0L, 200);
     }
 
     @Test

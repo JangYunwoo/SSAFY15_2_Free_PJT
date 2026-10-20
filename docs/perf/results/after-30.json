@@ -1,0 +1,275 @@
+{
+  "label": "after-30",
+  "users": 30,
+  "durationS": 90,
+  "elapsedS": 99.5,
+  "poll": "adaptive",
+  "workers": 4,
+  "totalRequests": 2495,
+  "throughputRps": 25.1,
+  "errorRate": 0,
+  "jobs": {
+    "created": 121,
+    "done": 102,
+    "succeeded": 102,
+    "pollsPerJobAvg": 5,
+    "endToEndMsAvg": 20638.7,
+    "duplicateCreatePairs": 121,
+    "duplicateCreateAccepted": 0,
+    "savePairs": 102,
+    "saves": 102,
+    "saveDoubleCharged": 0
+  },
+  "glb": {
+    "cache": true,
+    "downloads": 94,
+    "bytes": 27824,
+    "cacheHits": 0
+  },
+  "worker": {
+    "claims": 102,
+    "duplicateClaims": 0,
+    "completes": 102,
+    "completeConflicts": 0
+  },
+  "websocket": {
+    "opened": 30,
+    "failed": 0,
+    "closedByServer": 0,
+    "sentMessages": 12942,
+    "receivedMessages": 26164,
+    "receivedBytes": 30699947,
+    "receivedKBPerClientPerSec": 10.05
+  },
+  "db": {
+    "samples": 87,
+    "activeMax": 9,
+    "activeAvg": 1.9,
+    "totalMax": 21
+  },
+  "endpoints": {
+    "auth.signup": {
+      "count": 30,
+      "rps": 0.3,
+      "p50": 230.3,
+      "p95": 336.4,
+      "p99": 354.4,
+      "max": 354.4,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "201": 30
+      }
+    },
+    "glb.download": {
+      "count": 94,
+      "rps": 0.95,
+      "p50": 24.6,
+      "p95": 42,
+      "p99": 69.9,
+      "max": 69.9,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "200": 94
+      }
+    },
+    "job.create": {
+      "count": 242,
+      "rps": 2.43,
+      "p50": 177.5,
+      "p95": 263,
+      "p99": 313.4,
+      "max": 349.1,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "202": 242
+      }
+    },
+    "job.get": {
+      "count": 566,
+      "rps": 5.69,
+      "p50": 68.7,
+      "p95": 117.7,
+      "p99": 306.3,
+      "max": 447.1,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "200": 566
+      }
+    },
+    "job.save": {
+      "count": 204,
+      "rps": 2.05,
+      "p50": 163.3,
+      "p95": 285.1,
+      "p99": 527,
+      "max": 631.4,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 102,
+      "codes": {
+        "201": 102,
+        "409": 102
+      }
+    },
+    "me.assets": {
+      "count": 124,
+      "rps": 1.25,
+      "p50": 72.6,
+      "p95": 187.1,
+      "p99": 449,
+      "max": 502.6,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "200": 124
+      }
+    },
+    "upload.finalize": {
+      "count": 121,
+      "rps": 1.22,
+      "p50": 173.6,
+      "p95": 296.6,
+      "p99": 419.6,
+      "max": 567.5,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "200": 121
+      }
+    },
+    "upload.presign": {
+      "count": 121,
+      "rps": 1.22,
+      "p50": 132.3,
+      "p95": 225.8,
+      "p99": 535.8,
+      "max": 551,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "201": 121
+      }
+    },
+    "upload.put": {
+      "count": 121,
+      "rps": 1.22,
+      "p50": 47.4,
+      "p95": 93.1,
+      "p99": 115.9,
+      "max": 301.8,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "200": 121
+      }
+    },
+    "worker.claim": {
+      "count": 114,
+      "rps": 1.15,
+      "p50": 65,
+      "p95": 108.5,
+      "p99": 278.3,
+      "max": 474.4,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "200": 102,
+        "204": 12
+      }
+    },
+    "worker.complete": {
+      "count": 102,
+      "rps": 1.03,
+      "p50": 149.7,
+      "p95": 255.9,
+      "p99": 327.6,
+      "max": 357.6,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "200": 102
+      }
+    },
+    "worker.heartbeat": {
+      "count": 102,
+      "rps": 1.03,
+      "p50": 64.8,
+      "p95": 89.3,
+      "p99": 106.6,
+      "max": 115.3,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "200": 102
+      }
+    },
+    "worker.putModel": {
+      "count": 102,
+      "rps": 1.03,
+      "p50": 52.3,
+      "p95": 145.6,
+      "p99": 265.1,
+      "max": 302.4,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "200": 102
+      }
+    },
+    "worker.putThumb": {
+      "count": 102,
+      "rps": 1.03,
+      "p50": 63.1,
+      "p95": 141.2,
+      "p99": 185,
+      "max": 194.7,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "200": 102
+      }
+    },
+    "world.activeVehicle": {
+      "count": 124,
+      "rps": 1.25,
+      "p50": 69.5,
+      "p95": 231.6,
+      "p99": 463.7,
+      "max": 464.5,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "200": 124
+      }
+    },
+    "world.chooseVehicle": {
+      "count": 102,
+      "rps": 1.03,
+      "p50": 129.6,
+      "p95": 164.1,
+      "p99": 317.5,
+      "max": 543.5,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "200": 102
+      }
+    },
+    "world.list": {
+      "count": 124,
+      "rps": 1.25,
+      "p50": 74.3,
+      "p95": 171.9,
+      "p99": 275.1,
+      "max": 276,
+      "errors5xxOrNet": 0,
+      "rejected4xx": 0,
+      "codes": {
+        "200": 124
+      }
+    }
+  }
+}

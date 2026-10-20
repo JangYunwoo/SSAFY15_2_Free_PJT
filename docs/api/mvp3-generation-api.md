@@ -45,6 +45,12 @@
 | 임시 파일 보존 | 7일 | `app.generation.retention` |
 | 업로드 URL 유효 시간 | 15분 | `app.storage.upload-url-ttl` |
 | 미리보기 URL 유효 시간 | 5분 | `app.storage.preview-url-ttl` |
+| 서버 전체 생성 대기열 상한 | 200건 | `app.generation.max-queue-depth` |
+| 상태 변경 요청 빈도 (사용자별) | 60/분 | `app.rate-limit.max-requests` |
+| 조회 요청 빈도 (사용자별, 쓰기와 따로 셈) | 600/분 | `app.rate-limit.max-read-requests` |
+
+`429`·`503` 거절에 `details.retryAfterSeconds` 가 있으면 `Retry-After` 헤더도 같은 값으로 온다.
+클라이언트는 그 시간이 지난 뒤 다시 시도한다.
 
 **응답에 `storageKey` 는 절대 담기지 않는다.** 클라이언트는 `fileId` 와 짧게 사는
 presigned URL 만 받는다.
@@ -230,6 +236,9 @@ AI 실행은 요청 안에서 하지 않는다. 작업을 접수해 `202 Accepte
 | `422` | `INVALID_STATE_TRANSITION` | `CLEAN` 이 아닌 파일, 보존 기간이 지난 파일 |
 | `422` | `INCOMPATIBLE_TEMPLATE` | 없는/비활성 차량 템플릿 코드 |
 | `429` | `GENERATION_LIMIT_EXCEEDED` | 진행 중 작업이 이미 있음, 하루 횟수 초과 |
+| `503` | `GENERATION_QUEUE_FULL` | 서버 전체 대기열이 상한(`max-queue-depth`)에 닿음. `details.retryAfterSeconds` + `Retry-After` 헤더. 접수되지 않았으므로 같은 요청을 나중에 다시 보내면 된다 (9/12 신규) |
+
+같은 사용자가 같은 요청을 동시에 여러 번 보내면(더블 클릭) 하나만 `202` 이고 나머지는 `429` 다.
 
 동시 작업 제한은 세어 보는 것만으로는 동시 요청을 막지 못한다. 최종 방어선은
 `uq_generation_job_active_requester` 부분 유일 인덱스이고, 그 위반도 같은 `429` 가 된다.
@@ -432,6 +441,12 @@ worker 가 죽거나 네트워크가 끊기면 작업이 "실행 중"인 채로 
 - 재시도 예산 남음 → `QUEUED` (다른 worker 가 가져간다)
 - 예산 소진 → `TIMEOUT`
 
+회수 대상은 `FOR UPDATE SKIP LOCKED` 로 집는다(한 번에 최대 100건). worker 가 complete·fail·heartbeat
+로 그 행을 잡고 있으면 이번 회차에서 건너뛴다. complete 는 GLB 를 잠금 없이 검사한 뒤 쓰기 직전에
+행을 잠그고 임대를 다시 확인하므로, 검사하는 사이 임대가 끝나 회수·재claim 된 작업의 결과는
+`409 LEASE_INVALID` 로 버려진다. 같은 결과를 동시에 두 번 complete 해도 한 번만 반영된다(나머지 `409`).
+사용자 취소·재시도도 같은 행을 잠그고 바꾼다.
+
 ## 5. 저장·자산 (구현 완료)
 
 ### 5.1 `POST /api/v1/generation-jobs/{jobId}/save`
@@ -494,7 +509,7 @@ worker 가 죽거나 네트워크가 끊기면 작업이 "실행 중"인 채로 
 | `422` | `ARTIFACT_NOT_READY` | 작업이 `SUCCEEDED` 가 아니거나 artifact 가 `PASSED` 아님 |
 | `422` | `INSUFFICIENT_COIN` | 잔액 부족 (`details.price`, `details.coinBalance`) |
 
-### 5.2 `GET /api/v1/me/assets?type=VEHICLE`
+### 5.2 `GET /api/v1/me/assets?type=VEHICLE&cursor=&size=20`
 
 ```json
 { "items": [ { "assetId": "...", "assetType": "VEHICLE", "lifecycleStatus": "ACTIVE",
@@ -502,11 +517,16 @@ worker 가 죽거나 네트워크가 끊기면 작업이 "실행 중"인 채로 
                "glbUrl": "짧게 사는 signed URL",
                "thumbnailUrl": "짧게 사는 signed URL",
                "createdAt": "..." } ],
-  "nextCursor": null }
+  "nextCursor": "opaque-cursor-or-null" }
 ```
 
-내 것만 나온다. 저장 키는 담기지 않는다. 한 사람이 가진 차는 많지 않아 지금은 전부
-돌려주고 `nextCursor` 는 `null` 이다 (docs/mvp.md:744 "작은 정적 목록은 일반 배열").
+내 것만 나온다. 저장 키는 담기지 않는다. 최신순(`created_at DESC, id DESC`)이다.
+
+- `size` 기본 20, 1~50 으로 잘린다. `cursor` 는 앞 응답의 `nextCursor` 를 그대로 보낸다 (9/12 에서 추가).
+- 커서는 `(created_at, id)` 를 담은 opaque 문자열이라 사이에 새 차가 생겨도 겹치거나 빠지지 않는다.
+  잘못된 커서는 `400 INVALID_REQUEST`.
+- 예전처럼 파라미터 없이 부르면 첫 20대만 온다. 다음 쪽이 있으면 `nextCursor` 가 `null` 이 아니다.
+- 한 페이지는 차 수와 상관없이 목록 1·파일 1·템플릿 1 쿼리로 읽는다 (예전: 차 1대당 4~5개, N+1).
 
 ### 5.3 `PUT /api/v1/me/worlds/{worldId}/active-vehicle`
 
@@ -514,6 +534,7 @@ worker 가 죽거나 네트워크가 끊기면 작업이 "실행 중"인 채로 
 
 - 현재 소유자 · `VEHICLE` 유형 · `ACTIVE` 상태를 모두 확인한다 (docs/mvp.md:480).
 - **월드마다 한 대**다 (`uq_player_vehicle_selection`). 다시 지정하면 바꿔 끼운다.
+  처음 고르는 요청이 동시에 여러 번 와도 upsert 라 모두 `200` 이고 한 줄만 남는다 (9/12).
 - 남의 차나 없는 월드는 `404`. 자동차가 아니면 `400`, 쓸 수 없는 상태면 `422`.
 
 ### 5.4 `GET /api/v1/me/worlds/{worldId}/active-vehicle`

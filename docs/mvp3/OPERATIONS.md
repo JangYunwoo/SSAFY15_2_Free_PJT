@@ -169,7 +169,13 @@ docker compose up objectstorage-init
 | `RATE_LIMITED` | 호출 빈도 | 너무 자주 눌렀습니다. `details.retryAfterSeconds` 뒤에 다시 하면 됩니다 |
 | `TOO_MANY_ACTIVE_JOBS` | 업무 규칙 | 동시에 만들 수 있는 수를 넘겼습니다. 진행 중인 작업이 끝나야 합니다 |
 
-빈도 상한은 `app.rate-limit.max-requests`(기본 60/분)로 바꿉니다.
+빈도 상한은 `app.rate-limit.max-requests`(기본 60/분)로 바꿉니다. 조회(GET)는 다른 바구니로
+`app.rate-limit.max-read-requests`(기본 600/분)까지 받습니다. 정상 폴링의 수십 배라 일반 사용자는
+닿지 않고, 탭 여러 개·고장 난 클라이언트의 폴링 폭주만 막습니다.
+
+`503 GENERATION_QUEUE_FULL` 은 사용자 잘못이 아니라 **서버 전체 대기열이 가득 찬 것**입니다
+(`app.generation.max-queue-depth`, 기본 200). worker 가 밀려 있다는 뜻이므로 §1 대기열 상태와
+worker 생존을 먼저 봅니다. 상한을 올리는 것보다 worker 를 늘리는 것이 맞습니다.
 **계수기가 백엔드 프로세스 메모리에 있습니다.** 백엔드를 여러 대로 늘리면 상한이 대수만큼
 느슨해지고, 재시작하면 초기화됩니다.
 
@@ -252,6 +258,12 @@ curl -s --cookie "SESSION=<세션>" \
 | `app.generation.max-user-retries` | `3` | 사용자가 다시 시도할 수 있는 횟수 |
 | `app.generation.max-active-jobs` | `1` | 한 사람이 동시에 돌릴 수 있는 작업 수 |
 | `app.rate-limit.max-requests` | `60` | 창 하나당 상태 변경 요청 상한 |
+| `app.rate-limit.max-read-requests` | `600` | 창 하나당 조회 요청 상한 (쓰기와 따로 셈) |
+| `app.generation.max-queue-depth` | `200` | 서버 전체 대기열 상한. 넘으면 503 + Retry-After |
+| `spring.datasource.hikari.maximum-pool-size` | `20` (`DB_POOL_MAX`) | DB 커넥션 풀. 백엔드 대수 x 이 값 < PostgreSQL `max_connections` |
+| `spring.datasource.hikari.connection-timeout` | `30000` ms (`DB_POOL_CONNECTION_TIMEOUT_MS`) | 풀이 마르면 기다리는 시간. 5초로 줄이면 붐빌 때 500 이 난다 (LOAD_TEST §4) |
+| `server.tomcat.threads.max` / `accept-count` | `200` / `100` | 요청 스레드 / 스레드가 다 찼을 때 대기 줄 |
+| `spring.task.scheduling.pool.size` | `4` | `@Scheduled` 스레드. 섬 0.1초 틱이 정리·회수 작업 뒤에 밀리지 않게 |
 | `app.rate-limit.window` | `1m` | 그 창의 길이 |
 | `app.worker.lease-ttl` | `5m` | 임대 유효 시간. heartbeat 가 끊기면 이만큼 뒤 회수 |
 
@@ -262,7 +274,7 @@ curl -s --cookie "SESSION=<세션>" \
 | 한계 | 영향 | 지금의 대처 |
 |---|---|---|
 | 빈도 제한 계수기가 프로세스 메모리에 있음 | 백엔드를 여러 대로 늘리면 상한이 느슨해짐 | 백엔드 한 대 운영. 늘릴 때 공유 저장소로 옮겨야 함 |
-| 정리·회수 스케줄러에 잠금이 없음 | 여러 대면 같은 일을 중복 수행 | 같은 이유로 한 대 운영. 중복해도 결과는 같지만 스토리지 호출이 낭비됨 |
+| 정리 스케줄러에 잠금이 없음 | 여러 대면 같은 일을 중복 수행 | 같은 이유로 한 대 운영. 중복해도 결과는 같지만 스토리지 호출이 낭비됨. (회수 스케줄러는 9/12 에서 `SKIP LOCKED` 로 바뀌어 여러 대여도 같은 작업을 이중 회수하지 않는다) |
 | 관리자 전용 화면·API 없음 | 위 작업이 전부 SQL | 이 문서의 SQL 사용 |
 | 알림 연동 없음 | 실패가 늘어도 사람이 봐야 앎 | `grep WARN` 또는 메트릭을 외부 수집기에 연결 |
 | 버킷을 만드는 주체가 백엔드가 아님 | 로컬 `s3mock` 을 재기동하면 버킷이 사라져 업로드가 404 | `docker compose up objectstorage-init` (실제 S3 는 버킷이 durable 이라 재현되지 않음) |

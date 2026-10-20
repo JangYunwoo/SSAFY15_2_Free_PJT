@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { fitBody, measure, softenVertexColors, toonify } from '../src/game/myVehicle.js';
+import { fitBody, loadVehicleGlb, measure, softenVertexColors, toonify } from '../src/game/myVehicle.js';
 import { soft } from '../src/game/toon.js';
 import { DEFAULT_LOOK } from '../src/game/car.js';
 
@@ -67,4 +67,21 @@ test('a drawn car is cut to the painted area of the picture', async () => {
   for (const [x, y] of [[2, 1], [5, 4], [3, 3]]) data[(y * width + x) * 4 + 3] = 255;
   assert.deepEqual(paintedBox({ data, width, height }), [2, 1, 6, 5]);
   assert.equal(paintedBox({ data: new Uint8ClampedArray(width * height * 4), width, height }), null);
+});
+
+// 9/12: 섬에 다시 들어올 때마다 같은 GLB 를 또 받지 않는다 (signed URL 은 매번 달라도 자산 id 는 같음)
+test('my car GLB is downloaded once per asset id, and a failed download is retried later', async () => {
+  let calls = 0;
+  const load = () => { calls++; return Promise.resolve(new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.45, 4.3))); };
+  const a = await loadVehicleGlb('asset-cache-1', 'https://s/1?sig=a', load);
+  const b = await loadVehicleGlb('asset-cache-1', 'https://s/1?sig=b', load);
+  assert.equal(calls, 1);
+  assert.equal(a, b);
+
+  let failing = 0;
+  const flaky = () => (++failing === 1 ? Promise.reject(new Error('net')) : load());
+  await assert.rejects(loadVehicleGlb('asset-cache-2', 'u', flaky));
+  await new Promise((r) => setTimeout(r, 0));
+  await loadVehicleGlb('asset-cache-2', 'u', flaky);
+  assert.equal(failing, 2);
 });

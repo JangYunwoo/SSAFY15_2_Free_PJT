@@ -48,6 +48,9 @@ import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.storage.ObjectStorage;
 import com.ssafy.seoulisland.storage.PresignedUpload;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -78,6 +81,9 @@ public class WorkerJobService {
     private final ApplicationEventPublisher events;
     private final AnalyticsRecorder analytics;
     private final GenerationChargeService billing;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     public WorkerJobService(GenerationJobRepository jobs, GenerationJobInputRepository jobInputs,
             GenerationArtifactRepository artifacts, UploadedFileRepository files,
@@ -175,8 +181,10 @@ public class WorkerJobService {
      */
     @Transactional
     public CompleteResponse complete(String workerId, String leaseToken, UUID jobId, CompleteRequest request) {
-        GenerationJob job = requireLeased(workerId, leaseToken, jobId);
-        Instant now = Instant.now();
+        // 무거운 일(GLB 읽기·검사)은 행 잠금 없이 한다. 잠근 채로 수십 MB 를 읽으면 그동안
+        // 같은 작업의 heartbeat·사용자 취소가 줄줄이 기다린다. 대신 쓰기 직전에 잠그고 다시 확인한다.
+        GenerationJob job = jobs.findById(jobId).orElseThrow(ApiV1Exception::notFound);
+        verifyLease(job, workerId, leaseToken);
 
         UploadedFile model = requireResultFile(job, request.modelFileId(), FilePurpose.GENERATION_RESULT);
         UploadedFile thumbnail = request.thumbnailFileId() == null
@@ -188,6 +196,11 @@ public class WorkerJobService {
                 new GlbValidator.Reported(request.polygonCount(), request.fileSizeBytes(),
                         request.widthM(), request.heightM(), request.lengthM()),
                 job.getVehicleTemplate().getLimitConfigJson());
+
+        // 검사하는 사이 lease 가 끝나 회수·재claim 됐으면 이 결과는 버린다 (같은 작업 이중 완료 방지).
+        entityManager.refresh(job, LockModeType.PESSIMISTIC_WRITE);
+        verifyLease(job, workerId, leaseToken);
+        Instant now = Instant.now();
 
         markResultFiles(model, thumbnail, glb, now);
 
@@ -275,20 +288,28 @@ public class WorkerJobService {
     }
 
     /**
-     * lease 소유자 확인.
+     * lease 소유자 확인 + 행 잠금.
      *
      * <p>worker id 와 토큰이 모두 맞고 만료 전이어야 한다. 하나라도 어긋나면 409 다 —
      * lease 가 만료돼 다른 worker 에게 넘어간 뒤 옛 worker 가 결과를 덮어쓰는 것을 막는다.
+     *
+     * <p>행을 잠근 뒤에 확인한다. 잠그지 않으면 같은 작업에 대한 heartbeat·fail·회수가 동시에
+     * 들어왔을 때 각자 옛 상태를 읽고 쓴 뒤 나중 커밋이 앞의 전이를 덮어쓴다.
      */
     private GenerationJob requireLeased(String workerId, String leaseToken, UUID jobId) {
-        GenerationJob job = jobs.findById(jobId).orElseThrow(ApiV1Exception::notFound);
+        GenerationJob job = jobs.findByIdForUpdate(jobId).orElseThrow(ApiV1Exception::notFound);
+        verifyLease(job, workerId, leaseToken);
+        return job;
+    }
+
+    private static void verifyLease(GenerationJob job, String workerId, String leaseToken) {
+        UUID jobId = job.getId();
         if (leaseToken == null || leaseToken.isBlank()
                 || !job.matchesLease(workerId, LeaseTokens.hash(leaseToken), Instant.now())) {
             throw ApiV1Exception.detailed(ErrorCode.LEASE_INVALID,
                     "이 작업의 임대 정보가 아닙니다. 작업을 놓아 주세요.",
                     "jobId", jobId, "status", job.getStatus().name());
         }
-        return job;
     }
 
     /** 결과 파일은 claim 때 서버가 만들어 둔 행이어야 한다. worker 가 임의 파일 id 를 끼워 넣지 못한다. */
