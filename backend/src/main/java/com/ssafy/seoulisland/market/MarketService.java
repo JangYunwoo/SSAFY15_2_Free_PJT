@@ -184,6 +184,115 @@ public class MarketService {
         });
     }
 
+    public Object listings(String query,Category category,String templateId,String after,int size) {
+        if(query!=null && query.length()>100 || templateId!=null && templateId.length()>60)
+            throw new ApiProblem(400,"INVALID_REQUEST","검색어는 100자, 템플릿 ID는 60자 이하입니다.");
+        var args=new ArrayList<Object>(); String filter="";
+        if(query!=null && !query.isBlank()) { filter+=" AND strpos(lower(d.title || ' ' || d.description),lower(?))>0"; args.add(query.strip()); }
+        if(category!=null) { filter+=" AND t.category=?"; args.add(category.name()); }
+        if(templateId!=null) { filter+=" AND t.id=?"; args.add(templateId); }
+        filter+=cursor(after,"l",args,size); args.add(size+1);
+        return page(rows(LISTING_SELECT+" WHERE l.status='ACTIVE' AND v.moderation_status='APPROVED' AND v.scan_status='PASSED' AND t.enabled=true"+filter+" ORDER BY l.created_at DESC,l.id DESC LIMIT ?",args.toArray()),size);
+    }
+    public Map<String,Object> listing(UUID id) { return view(row(LISTING_SELECT+" WHERE l.id=?",id)); }
+
+    public Map<String,Object> listingDetail(UUID account,UUID id) {
+        UUID actor=player(account,false); var l=listing(id);
+        boolean publicListing="ACTIVE".equals(l.get("status")) && "APPROVED".equals(l.get("moderationStatus"));
+        if(!publicListing && !actor.equals(l.get("sellerPlayerId")) && !exists("SELECT EXISTS(SELECT 1 FROM asset_licenses WHERE player_id=? AND design_version_id=?)",actor,l.get("designVersionId")))
+            throw new ApiProblem(404,"NOT_FOUND","판매 글을 찾을 수 없습니다.");
+        return l;
+    }
+
+    @Transactional
+    public Result list(UUID account,CreateListing input,String key) {
+        UUID actor=player(account,true);
+        return operations.execute(actor,"MARKET_LIST",key,json.writeValueAsString(input),201,op->{
+            var v=version(input.designVersionId(),true);
+            if(!actor.equals(v.get("creator_player_id"))) throw new ApiProblem(403,"NOT_CREATOR","제작자만 판매할 수 있습니다.");
+            approved(v);
+            if(exists("SELECT EXISTS(SELECT 1 FROM market_listings WHERE design_version_id=? AND status='ACTIVE')",input.designVersionId()))
+                throw new ApiProblem(409,"ALREADY_LISTED","이미 판매 중인 디자인 버전입니다.");
+            UUID id=UUID.randomUUID();
+            update("INSERT INTO market_listings(id,design_version_id,seller_player_id,price,status) VALUES(?,?,?,?,'ACTIVE')",id,input.designVersionId(),actor,input.price());
+            return listing(id);
+        });
+    }
+
+    @Transactional
+    public Result changeListing(UUID account,UUID id,Long price,String ifMatch,String key) {
+        long expected=match(ifMatch); UUID actor=player(account,true);
+        return operations.execute(actor,price==null?"MARKET_CANCEL":"MARKET_PRICE",key,id+":"+expected+":"+price,200,op->{
+            var original=row("SELECT * FROM market_listings WHERE id=? AND seller_player_id=?",id,actor);
+            version((UUID)original.get("design_version_id"),true);
+            var l=row("SELECT * FROM market_listings WHERE id=? FOR UPDATE",id); current(l,expected);
+            if(price==null) update("UPDATE market_listings SET status='CANCELLED',cancelled_at=now(),listing_version=listing_version+1 WHERE id=?",id);
+            else update("UPDATE market_listings SET price=?,listing_version=listing_version+1 WHERE id=?",price,id);
+            return listing(id);
+        });
+    }
+
+    @Transactional
+    public Result purchase(UUID account,UUID id,String ifMatch,String key) {
+        long expected=match(ifMatch); UUID actor=player(account,false);
+        var original=row("SELECT seller_player_id,design_version_id FROM market_listings WHERE id=?",id);
+        UUID seller=(UUID)original.get("seller_player_id");
+        // 모든 참여자를 UUID 순으로 잠가 구매·상호 구매·기존 퀘스트 간 교착을 방지한다.
+        rows("SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE",actor,seller);
+        return operations.execute(actor,"MARKET_BUY",key,id+":"+expected,201,op->{
+            var v=version((UUID)original.get("design_version_id"),true);
+            var l=row("SELECT * FROM market_listings WHERE id=? FOR UPDATE",id); current(l,expected); approved(v);
+            if(actor.equals(seller)) throw new ApiProblem(409,"OWN_DESIGN","자신의 디자인은 구매할 수 없습니다.");
+            if(exists("SELECT EXISTS(SELECT 1 FROM asset_licenses WHERE player_id=? AND design_version_id=?)",actor,v.get("id")))
+                throw new ApiProblem(409,"ALREADY_LICENSED","이미 구매한 디자인 버전입니다.");
+            long price=((Number)l.get("price")).longValue(); long fee=price*feeBps/10000; long earnings=price-fee;
+            long balance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(actor).query(Long.class).single();
+            if(balance<price) throw new ApiProblem(422,"INSUFFICIENT_COIN","구매할 코인이 부족합니다.");
+            long sellerBalance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(seller).query(Long.class).single();
+            if(sellerBalance>Long.MAX_VALUE-earnings) throw new ApiProblem(409,"WALLET_LIMIT","제작자 지갑의 잔액 한도를 초과합니다.");
+            UUID trade=UUID.randomUUID(),license=UUID.randomUUID();
+            update("""
+                INSERT INTO market_trades(id,listing_id,design_version_id,buyer_player_id,seller_player_id,listing_version,
+                    price,creator_earnings,platform_fee,fee_bps,business_operation_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                """,trade,id,v.get("id"),actor,seller,expected,price,earnings,fee,feeBps,op);
+            moveCoins(actor,-price,balance-price,"MARKET_BUY",trade,op);
+            if(earnings>0) moveCoins(seller,earnings,sellerBalance+earnings,"MARKET_SELL",trade,op);
+            if(fee>0) update("INSERT INTO platform_fee_transactions(id,trade_id,amount,business_operation_id) VALUES(?,?,?,?)",UUID.randomUUID(),trade,fee,op);
+            update("INSERT INTO asset_licenses(id,trade_id,design_version_id,player_id) VALUES(?,?,?,?)",license,trade,v.get("id"),actor);
+            return Map.of("tradeId",trade,"licenseId",license,"designVersionId",v.get("id"),"paidCoins",price,
+                "creatorEarnings",earnings,"platformFee",fee,"coinBalance",balance-price);
+        });
+    }
+    private void moveCoins(UUID player,long delta,long balance,String reason,UUID trade,UUID op) {
+        update("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?",balance,player);
+        update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) VALUES(?,?,?,?,?,?,?,?)",
+            UUID.randomUUID(),player,delta,balance,reason,trade,op,delta<0?"BUYER_DEBIT":"CREATOR_CREDIT");
+    }
+
+    public Object trades(UUID account,boolean sales,String after,int size) {
+        UUID actor=player(account,false); var args=new ArrayList<Object>(); args.add(actor);
+        String filter=cursor(after,"m",args,size); args.add(size+1);
+        return page(rows("""
+            SELECT m.id,m.listing_id,m.design_version_id,m.buyer_player_id,m.seller_player_id,m.price,m.creator_earnings,
+                   m.platform_fee,m.fee_bps,m.created_at,d.title FROM market_trades m
+            JOIN design_versions v ON v.id=m.design_version_id JOIN designs d ON d.id=v.design_id WHERE
+            """+(sales?" m.seller_player_id=?":" m.buyer_player_id=?")+filter+" ORDER BY m.created_at DESC,m.id DESC LIMIT ?",args.toArray()),size);
+    }
+    public Object earnings(UUID account) {
+        UUID actor=player(account,false);
+        return view(row("SELECT count(*) AS sale_count,COALESCE(sum(price),0) AS gross_coins,COALESCE(sum(creator_earnings),0) AS earned_coins,COALESCE(sum(platform_fee),0) AS platform_fees FROM market_trades WHERE seller_player_id=?",actor));
+    }
+    public Object licenses(UUID account,String after,int size) {
+        UUID actor=player(account,false); var args=new ArrayList<Object>(); args.add(actor);
+        String filter=cursor(after,"a",args,size); args.add(size+1);
+        return page(rows("""
+            SELECT a.id,a.trade_id,a.design_version_id,a.license_type,a.created_at,d.title,t.id AS template_id,t.category,t.slot,
+                   (v.moderation_status='APPROVED' AND t.enabled=true) AS usable
+            FROM asset_licenses a JOIN design_versions v ON v.id=a.design_version_id
+            JOIN designs d ON d.id=v.design_id JOIN design_templates t ON t.id=v.template_id WHERE a.player_id=?
+            """+filter+" ORDER BY a.created_at DESC,a.id DESC LIMIT ?",args.toArray()),size);
+    }
+
     public byte[] artifact(UUID account,UUID versionId) {
         UUID actor=player(account,false); var v=version(versionId,false);
         boolean isAdmin=exists("SELECT EXISTS(SELECT 1 FROM accounts WHERE id=? AND role='ADMIN' AND status='ACTIVE')",account);
@@ -235,5 +344,23 @@ public class MarketService {
             update("UPDATE market_listings SET listing_version=listing_version+1 WHERE design_version_id=? AND status='ACTIVE'",versionId);
             return view(version(versionId,false));
         });
+    }
+
+    @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public Object metrics(UUID account) {
+        admin(account);
+        return Map.of("economy",view(row("""
+            SELECT count(*) AS trades,COALESCE(sum(price),0) AS spent_coins,COALESCE(sum(creator_earnings),0) AS creator_earnings,
+                COALESCE(sum(platform_fee),0) AS platform_fees FROM market_trades
+            """)),"integrity",view(row("""
+            SELECT count(*) AS inconsistent_trades FROM market_trades t WHERE
+              NOT EXISTS(SELECT 1 FROM asset_licenses a WHERE a.trade_id=t.id AND a.player_id=t.buyer_player_id AND a.design_version_id=t.design_version_id)
+              OR COALESCE((SELECT sum(c.amount) FROM coin_transactions c WHERE c.reason_id=t.id AND c.player_id=t.buyer_player_id AND c.reason_type='MARKET_BUY'),0)<>-t.price
+              OR COALESCE((SELECT sum(c.amount) FROM coin_transactions c WHERE c.reason_id=t.id AND c.player_id=t.seller_player_id AND c.reason_type='MARKET_SELL'),0)<>t.creator_earnings
+              OR COALESCE((SELECT sum(f.amount) FROM platform_fee_transactions f WHERE f.trade_id=t.id),0)<>t.platform_fee
+            """)),"operations",rows("""
+            SELECT operation_type,count(*) AS completed_count,avg(extract(epoch FROM (completed_at-created_at))*1000) AS average_ms
+            FROM business_operations WHERE operation_type LIKE 'MARKET_%' AND status='COMMITTED' GROUP BY operation_type ORDER BY operation_type
+            """).stream().map(this::view).toList());
     }
 }

@@ -49,6 +49,40 @@ public class MarketController {
             .header("Cache-Control","private, no-store").header("Content-Disposition","attachment; filename=\""+id+".glb\"")
             .body(market.artifact(account(auth),id));
     }
+    @GetMapping("/market/listings")
+    Object listings(@RequestParam(required=false) String q,@RequestParam(required=false) Category category,
+            @RequestParam(required=false) String templateId,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return market.listings(q,category,templateId,cursor,size);
+    }
+    @GetMapping("/market/listings/{id}") ResponseEntity<?> listing(Authentication auth,@PathVariable UUID id) {
+        var body=market.listingDetail(account(auth),id);
+        return ResponseEntity.ok().eTag(MarketService.etag(((Number)body.get("listingVersion")).longValue())).body(body);
+    }
+    @PostMapping("/market/listings") ResponseEntity<?> list(Authentication auth,@Valid @RequestBody CreateListing body,@RequestHeader("Idempotency-Key") String key) {
+        return result(market.list(account(auth),body,key));
+    }
+    @PatchMapping("/market/listings/{id}") ResponseEntity<?> price(Authentication auth,@PathVariable UUID id,@Valid @RequestBody ChangePrice body,
+            @RequestHeader("Idempotency-Key") String key,@RequestHeader(value="If-Match",required=false) String match) {
+        return result(market.changeListing(account(auth),id,body.price(),match,key));
+    }
+    @DeleteMapping("/market/listings/{id}") ResponseEntity<?> cancel(Authentication auth,@PathVariable UUID id,
+            @RequestHeader("Idempotency-Key") String key,@RequestHeader(value="If-Match",required=false) String match,@RequestBody(required=false) String body) {
+        empty(body); return result(market.changeListing(account(auth),id,null,match,key));
+    }
+    @PostMapping("/market/listings/{id}/purchase") ResponseEntity<?> buy(Authentication auth,@PathVariable UUID id,
+            @RequestHeader("Idempotency-Key") String key,@RequestHeader(value="If-Match",required=false) String match,@RequestBody(required=false) String body) {
+        empty(body); return result(market.purchase(account(auth),id,match,key));
+    }
+    @GetMapping("/me/market/purchases") Object purchases(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return market.trades(account(auth),false,cursor,size);
+    }
+    @GetMapping("/me/market/sales") Object sales(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return market.trades(account(auth),true,cursor,size);
+    }
+    @GetMapping("/me/market/earnings") Object earnings(Authentication auth) { return market.earnings(account(auth)); }
+    @GetMapping("/me/licenses") Object licenses(Authentication auth,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int size) {
+        return market.licenses(account(auth),cursor,size);
+    }
     @PostMapping("/reports") ResponseEntity<?> report(Authentication auth,@Valid @RequestBody Report body,@RequestHeader("Idempotency-Key") String key) {
         return result(market.report(account(auth),body,key));
     }
@@ -62,4 +96,5 @@ public class MarketController {
             @RequestHeader("Idempotency-Key") String key) {
         return result(market.moderate(account(auth),id,body,key));
     }
+    @GetMapping("/admin/market/metrics") Object metrics(Authentication auth) { return market.metrics(account(auth)); }
 }
