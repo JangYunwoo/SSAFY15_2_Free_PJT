@@ -10,6 +10,7 @@ import { expireSession } from '../api/v1.js';
 import { PendingActions } from './questActions.js';
 import { questApi, FRUIT_QUEST } from '../api/questApi.js';
 import { createQuestMarker, questMarkerHeight } from './questMarker.js';
+import { nearLandmark } from './seoulMap.js';
 
 // ============================================================
 //  MVP 2 과일 심부름: 경동시장 청과상 보리에게 퀘스트 받기 → 시장 둘레 풀밭에서 과일 줍기 → 보리에게 가져다주기
@@ -20,8 +21,9 @@ import { createQuestMarker, questMarkerHeight } from './questMarker.js';
 const GIVER = {
   name: '청과상 보리', tag: '#E0703A',
   look: npcLook({ shirt: '#ff9f43', pants: '#6b4a33', hair: '#3b2416', skin: '#f2c29b', hairStyle: 'short' }),
-  x: 34.9, z: -8.9,
+  ...(([x, z]) => ({ x, z }))(nearLandmark('gyeongdong', 34.9, -8.9)), // 서버 npc_definitions FRUIT_GUIDE 와 같은 자리
 };
+const MARKET = nearLandmark('gyeongdong', 37.5, -13.5); // 경동시장 가운데 (주인이 바라보는 쪽)
 const COLLECTING = ['ACCEPTED', 'IN_PROGRESS'];
 const ACTIVE = [...COLLECTING, 'READY_TO_CLAIM'];
 
@@ -38,7 +40,7 @@ export class FruitQuest {
     window.addEventListener('focus', this.onFocus);
     this.onCoins = null;   // 보상 받은 뒤 서버가 알려 준 벨 잔액을 반영할 곳
     // 청과상 주인
-    const face = Math.atan2(37.5 - GIVER.x, -13.5 - GIVER.z);
+    const face = Math.atan2(MARKET[0] - GIVER.x, MARKET[1] - GIVER.z);
     this.giver = new Villager(world, GIVER, GIVER.x, GIVER.z, face);
     world.villagers.push(this.giver);
     // questCode·giver·place: 퀘스트 수첩의 '누가 주는지'와 '지도에서 보기'가 씀 (서버가 퀘스트에 NPC·장소를 주면 그걸로 바꿈)

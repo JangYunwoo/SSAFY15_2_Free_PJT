@@ -20,11 +20,14 @@ const _camPos = new THREE.Vector3(), _camLook = new THREE.Vector3();
 
 // 가게 판(#shopPanel)이 덮지 않는 화면 빈 곳: 가운데(NDC x, y)와 화면에서 차지하는 비율(w, h)
 //  style.css: 넓은 화면은 왼쪽, 760px 이하는 아래에 붙음
-function freeArea() {
+// 창이 덮지 않는 빈 곳: x·y 는 빈 곳 가운데 (화면 가운데 0, 가장자리 ±1), w·h 는 화면에 대한 비율
+//  왼쪽 창(가게) → 오른쪽 빈 곳 · 오른쪽 창(옷장) → 왼쪽 빈 곳 · 좁은 화면(아래 창) → 위쪽 빈 곳
+export function freeArea() {
   const el = document.getElementById('shopPanel');
   if (!el) return { x: 0, y: 0, w: 1, h: 1 };
   const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight;
   if (W <= 760) return { x: 0, y: 1 - r.top / H, w: 1, h: r.top / H };
+  if (r.left + r.right > W) return { x: r.left / W - 1, y: 0, w: r.left / W, h: 1 }; // 창 가운데가 화면 오른쪽 (HUD 확대와 상관없이)
   return { x: r.right / W, y: 0, w: 1 - r.right / W, h: 1 };
 }
 

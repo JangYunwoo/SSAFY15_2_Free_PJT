@@ -467,6 +467,33 @@ public class Island {
         disconnect(r.session.getId());
     }
 
+    /** 지금 섬에 들어와 있는 로그인 회원 (players.id) — 폰 친구 목록의 접속 표시 */
+    public synchronized Set<UUID> onlineMembers() {
+        Set<UUID> ids = new java.util.HashSet<>();
+        for (Resident r : residents.values()) {
+            if (r.joined && r.member != null) {
+                ids.add(r.member.playerId());
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * 한 회원에게만 보내는 소식 (친구 신청 · 1:1 메시지 { t:friend | dm, ... }).
+     * 그 회원이 지금 섬에 없으면 버린다 — 저장은 DB 에 되어 있어서 다음에 폰을 열면 다시 받는다.
+     */
+    public synchronized void tell(UUID playerId, Map<String, Object> msg) {
+        TextMessage text = null;
+        for (Resident r : residents.values()) {
+            if (r.joined && r.member != null && r.member.playerId().equals(playerId)) {
+                if (text == null) {
+                    text = new TextMessage(mapper.writeValueAsString(msg));
+                }
+                send(r, text);
+            }
+        }
+    }
+
     /** 서버가 직접 알리는 소식 (예: 로또 추첨 결과 { t:lotto, ... }). 섬에 들어와 있는 모두에게. */
     public synchronized void announce(Map<String, Object> msg) {
         broadcast(msg, null);

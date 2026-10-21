@@ -3,7 +3,7 @@ import { rbox, toonMat } from '../toon.js';
 import { box } from '../world.js';
 import { Avatar } from '../character.js';
 import { signTexture } from '../textures.js';
-import { geo } from '../seoulMap.js';
+import { geo, W } from '../seoulMap.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
@@ -57,7 +57,7 @@ export class GuideGame extends MiniGame {
     const w = this.ctx.world;
     const list = [...w.landmarkPins.map((p) => ({ name: p.name, x: p.x, z: p.z })), ...(w.stations || []).map((s) => ({ name: `${s.name}역`, x: s.x, z: s.z }))];
     const seen = new Set();
-    return list.filter((p) => { const d = Math.hypot(p.x - ORIGIN[0], p.z - ORIGIN[1]); if (d < 9 || seen.has(p.name) || p.name === '명동') return false; seen.add(p.name); return true; });
+    return list.filter((p) => { const d = Math.hypot(p.x - ORIGIN[0], p.z - ORIGIN[1]); if (d < W(9) || seen.has(p.name) || p.name === '명동') return false; seen.add(p.name); return true; });
   }
   dirOf(p) { const a = Math.atan2(p.x - ORIGIN[0], -(p.z - ORIGIN[1])); return ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8; }
 

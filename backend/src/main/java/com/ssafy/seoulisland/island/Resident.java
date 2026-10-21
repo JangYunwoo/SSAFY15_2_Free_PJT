@@ -59,6 +59,8 @@ final class Resident {
         Map<String, Object> p = state();
         p.put("name", name);
         p.put("look", look);
+        // 로그인 회원이면 전체 닉네임 (name 은 8자로 잘림) → 폰에서 친구 신청 · 친구 찾아가기. 손님이면 null
+        p.put("m", member == null ? null : member.nickname());
         return p;
     }
 

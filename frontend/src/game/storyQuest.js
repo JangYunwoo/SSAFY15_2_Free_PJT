@@ -9,6 +9,7 @@ import { expireSession } from '../api/v1.js';
 import { PendingActions } from './questActions.js';
 import { questApi } from '../api/questApi.js';
 import { createQuestMarker, questMarkerSymbol, questMarkerHeight } from './questMarker.js';
+import { nearLandmark } from './seoulMap.js';
 
 // ============================================================
 //  이야기 퀘스트: 안내원 NPC에게 받기 → 명소 건물 입구 찾아가기 → NPC에게 돌아가 보상
@@ -18,10 +19,11 @@ import { createQuestMarker, questMarkerSymbol, questMarkerHeight } from './quest
 // ============================================================
 
 // NPC 생김새 (화면 전용). 자리·이름은 서버 값이 우선이고, 서버를 못 읽은 손님에게는 이 자리에 세워 둠
+const xz = ([x, z]) => ({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }); // 서버 npc_definitions 와 같은 자리 (V36)
 export const STORY_NPCS = {
-  SEOUL_GUIDE: { name: '해치 안내원', tag: '#D9822B', x: -4.6, z: -0.4, place: '광화문광장',
+  SEOUL_GUIDE: { name: '해치 안내원', tag: '#D9822B', ...xz(nearLandmark('gwanghwamun', -4.6, -0.4)), place: '광화문광장',
     look: npcLook({ type: 'dog', fur: '#f2c14e', shirt: '#3d8a6e', accent: '#fff3c4', pants: '#f2c14e' }) },
-  HANGANG_GUIDE: { name: '한강 지킴이 물결', tag: '#2F7FB8', x: -31.0, z: 28.5, place: '여의도',
+  HANGANG_GUIDE: { name: '한강 지킴이 물결', tag: '#2F7FB8', ...xz(nearLandmark('bank', -32.0, 23.6)), place: '여의도',
     look: npcLook({ type: 'cat', fur: '#a7c4dc', shirt: '#7bc8f6', accent: '#ffffff', pants: '#2f5a8a' }) },
 };
 const COLLECTING = ['ACCEPTED', 'IN_PROGRESS'];

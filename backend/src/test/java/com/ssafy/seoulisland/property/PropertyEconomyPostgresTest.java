@@ -100,6 +100,7 @@ class PropertyEconomyPostgresTest {
     @Autowired VehicleCapacityPolicy capacity;
     @Autowired AssetTransferRepository transfers;
     @Autowired PlatformTransactionManager txManager;
+    @Autowired PropertyIncomeMail incomeMail;
 
     @AfterEach void resetClock() { clock.set(null); }
 
@@ -483,6 +484,26 @@ class PropertyEconomyPostgresTest {
         assertThat(income(u.player)).isEqualTo(625);
         assertThat(u.balance()).isEqualTo(2000 + 625);
         assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='PROPERTY_INCOME'", u.player)).isEqualTo(2);
+    }
+
+    @Test void full_income_mails_the_owner_once_per_cursor() throws Exception {
+        User u = new User(); u.coins(10_000);
+        clock.set(Instant.parse("2026-03-03T00:00:00Z"));
+        UUID shop = u.own(parcel("SHOP", 8000)); // 순 25/h · 24시간까지 쌓임
+        String sql = "SELECT count(*) FROM player_mail WHERE player_id=? AND kind='PROPERTY_INCOME_FULL' AND data->>'propertyId'=?";
+        clock.plusSeconds(23 * 3600);
+        incomeMail.check();
+        assertThat(count(sql, u.player, shop.toString())).as("아직 덜 참").isZero();
+        clock.plusSeconds(3600);
+        incomeMail.check();
+        incomeMail.check();
+        assertThat(count(sql, u.player, shop.toString())).as("가득 차면 한 번만").isEqualTo(1);
+        assertThat(db.sql("SELECT data->>'amount' FROM player_mail WHERE player_id=? AND kind='PROPERTY_INCOME_FULL'").param(u.player).query(String.class).single()).isEqualTo("600");
+        // 받은 뒤 다시 가득 차면 또 옴
+        u.claim(shop, key(), 200);
+        clock.plusSeconds(24 * 3600);
+        incomeMail.check();
+        assertThat(count(sql, u.player, shop.toString())).isEqualTo(2);
     }
 
     @Test void zero_net_income_moves_only_the_cursor() throws Exception {

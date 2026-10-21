@@ -55,7 +55,10 @@ public class LotteryService {
     private final ZoneId zone;
     private final int roundMinutes;
 
+    private final com.ssafy.seoulisland.mail.MailService mail;
+
     public LotteryService(JdbcClient db, BusinessOperations operations, JsonMapper json, PlatformTransactionManager txManager,
+            com.ssafy.seoulisland.mail.MailService mail,
             @Value("${app.lottery.draw-time:21:00}") LocalTime drawTime,
             @Value("${app.lottery.zone:Asia/Seoul}") ZoneId zone,
             @Value("${app.lottery.round-minutes:1440}") int roundMinutes) {
@@ -63,6 +66,7 @@ public class LotteryService {
         this.db = db;
         this.operations = operations;
         this.json = json;
+        this.mail = mail;
         this.tx = new TransactionTemplate(txManager);
         this.clock = Clock.systemUTC();
         this.drawTime = drawTime;
@@ -275,6 +279,23 @@ public class LotteryService {
                 """).params(sales, pgArray(winning), prizesJson(split), split.bankCut(), split.leftover(), id).update();
         if (split.leftover() > 0)
             db.sql("UPDATE lottery_rounds SET carryover=carryover+? WHERE id=?").params(split.leftover(), next).update();
+        // 📱 표를 산 회원마다 메일 한 통 (같은 추첨 트랜잭션 · 회차마다 한 번)
+        Map<UUID, int[]> byPlayer = new LinkedHashMap<>(); // [산 표, 당첨 표]
+        for (Ticket t : tickets) {
+            int[] c = byPlayer.computeIfAbsent(t.player(), k -> new int[2]);
+            c[0]++;
+            if (LotteryRules.rank(t.match()) > 0) c[1]++;
+        }
+        String numbers = String.join(" · ", winning.stream().map(String::valueOf).toList());
+        byPlayer.forEach((p, c) -> {
+            long prize = prizeByPlayer.getOrDefault(p, 0L);
+            boolean won = prize > 0;
+            mail.send(p, com.ssafy.seoulisland.mail.MailService.Kind.LOTTERY_RESULT,
+                    won ? "🎉 로또 " + roundNo + "회 당첨!" : "로또 " + roundNo + "회 결과",
+                    won ? c[0] + "장 중 " + c[1] + "장이 당첨돼서 " + prize + "벨이 들어왔어요. 당첨 번호 " + numbers
+                        : "아쉽게도 " + c[0] + "장 모두 당첨되지 않았어요. 당첨 번호 " + numbers,
+                    Map.of("roundNo", roundNo, "numbers", winning, "tickets", c[0], "won", c[1], "prize", prize), "lotto:" + id);
+        });
         return Optional.of(new Drawn(roundNo, winning, split));
     }
 
