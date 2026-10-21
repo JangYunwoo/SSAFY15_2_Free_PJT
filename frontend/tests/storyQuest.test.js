@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { StoryQuests, questState, remaining, npcTopic } from '../src/game/storyQuest.js';
 import { questApi } from '../src/api/questApi.js';
 import { authApi } from '../src/api/authApi.js';
+import { ui } from '../src/game/ui.js';
 
 const cp = (code, x, z, extra = {}) => ({ code, label: `${code} 안내판`, position: { x, z }, radius: 3, nightOnly: false, ...extra });
 const npc = (code) => ({ code, name: code === 'A' ? '해치 안내원' : '물결', position: { x: 0, z: 0 } });
@@ -37,9 +38,35 @@ test('remaining·npcTopic: 서버 기록 기준으로 남은 곳과 NPC 대화 �
   assert.equal(npcTopic('Z', quests, []), null);
 });
 
+test('daily eligibility uses the server period and repeat quests honour the daily cap', () => {
+  const daily = { ...Q1, repeatType: 'DAILY', periodStart: '2026-10-21T20:00:00Z' };
+  const yesterday = run('S1', 'CLAIMED', [], { acceptedAt: '2026-10-20T21:00:00Z' });
+  assert.equal(questState(daily, [yesterday]).state, 'open');
+  const today = run('S1', 'CLAIMED', [], { acceptedAt: '2026-10-21T20:00:00.001Z' });
+  assert.equal(questState(daily, [yesterday, today]).state, 'done');
+  assert.equal(questState({ ...daily, dailyAvailable: false }, []).state, 'unavailable');
+  assert.equal(questState({ ...daily, dailyAvailable: false }, [run('S1','IN_PROGRESS',[],{acceptedAt:'2026-10-21T20:00:01Z'})]).state, 'active');
+  const repeat = { ...daily, repeatType: 'UNLIMITED', objectiveConfig: { ...daily.objectiveConfig, dailyLimit: 5 } };
+  assert.equal(questState(repeat, Array.from({ length: 5 }, () => today)).state, 'done');
+  assert.equal(questState(repeat, [today]).state, 'open');
+});
+
 const controller = () => Object.assign(Object.create(StoryQuests.prototype), {
   generation: 1, owner: 'P', ready: true, busy: false, refreshFlight: null, quests: [Q1, Q2, H1], runs: [],
   cool: new Map(), npcs: new Map(), beacons: [], sent: new Map(), publish() {}, syncBeacons() {},
+});
+
+test('HUD summaries include every accepted quest, put rewards first and clear on logout', () => {
+  const q = controller();
+  q.runs = [run('S1', 'IN_PROGRESS', ['G']), run('S2', 'CLAIMED'), run('H1', 'READY_TO_CLAIM', ['G', 'H'])];
+  StoryQuests.prototype.publish.call(q);
+  assert.deepEqual(ui.get().storyQuests.map((s) => s.code), ['H1', 'S1']);
+  assert.equal(ui.get().storyQuests[1].next, 'H 안내판');
+  assert.match(ui.get().storyQuests[0].next, /물결.*보상/);
+  q.owner = null;
+  StoryQuests.prototype.publish.call(q);
+  assert.deepEqual(ui.get().storyQuests, []);
+  assert.equal(ui.get().storyQuest, null);
 });
 
 test('talk: 잠김·제안·진행·보상 대사가 서버 데이터에서 나온다', () => {

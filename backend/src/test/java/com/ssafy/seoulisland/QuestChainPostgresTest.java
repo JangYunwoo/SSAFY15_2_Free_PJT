@@ -84,6 +84,51 @@ class QuestChainPostgresTest {
         }
     }
 
+    @Test void daily_bonus_requires_all_today_quests_and_pays_once_per_period() throws Exception {
+        clock.now=Instant.parse("2026-10-20T21:00:00Z");
+        var u=new User(); var other=new User();
+        var state=u.call("GET","/me/daily-quest-bonus",null,null,200);
+        assertThat(state.path("total").asInt()).isEqualTo(3);
+        assertThat(state.path("eligible").asBoolean()).isFalse();
+        u.call("POST","/me/daily-quest-bonus/claim",UUID.randomUUID().toString(),null,422);
+        long rewards=0;
+        for (JsonNode q : catalog(u).values()) {
+            if (!"DAILY".equals(q.path("repeatType").asText()) || !q.path("dailyAvailable").asBoolean()) continue;
+            // 같은 실제 날짜 안에서 섬 시각의 야간 조건도 만족한다.
+            while (!QuestService.islandNight(clock.now)) clock.now=clock.now.plusSeconds(1);
+            String id=u.accept(q.path("code").asText(),201).path("questRunId").asText();
+            u.visitAll(q,id);
+            u.claim(id,UUID.randomUUID().toString(),201);
+            rewards+=q.path("rewardCoins").asLong();
+        }
+        state=u.call("GET","/me/daily-quest-bonus",null,null,200);
+        assertThat(state.path("completed").asInt()).isEqualTo(3);
+        assertThat(state.path("eligible").asBoolean()).isTrue();
+        other.call("POST","/me/daily-quest-bonus/claim",UUID.randomUUID().toString(),null,422);
+        String key=UUID.randomUUID().toString();
+        var executor=Executors.newFixedThreadPool(2);
+        JsonNode paid;
+        try {
+            var requests=executor.invokeAll(List.<Callable<JsonNode>>of(
+                () -> u.call("POST","/me/daily-quest-bonus/claim",key,null,201),
+                () -> u.call("POST","/me/daily-quest-bonus/claim",key,null,201)));
+            paid=requests.get(0).get();
+            assertThat(requests.get(1).get()).isEqualTo(paid);
+        } finally { executor.shutdownNow(); }
+        assertThat(paid.path("grantedCoins").asLong()).isEqualTo(100);
+        assertThat(u.call("POST","/me/daily-quest-bonus/claim",key,null,201)).isEqualTo(paid);
+        u.call("POST","/me/daily-quest-bonus/claim",UUID.randomUUID().toString(),null,409);
+        assertThat(u.balance()).isEqualTo(rewards+100);
+        u.login();
+        assertThat(u.call("GET","/me/daily-quest-bonus",null,null,200).path("claimed").asBoolean()).isTrue();
+        clock.now=Instant.parse("2026-10-21T20:00:00Z");
+        state=u.call("GET","/me/daily-quest-bonus",null,null,200);
+        assertThat(state.path("claimed").asBoolean()).isFalse();
+        assertThat(state.path("completed").asInt()).isZero();
+        u.call("POST","/me/daily-quest-bonus/claim",UUID.randomUUID().toString(),null,422);
+        assertThat(u.balance()).isEqualTo(rewards+100);
+    }
+
     Map<String,JsonNode> catalog(User u) throws Exception {
         var map=new LinkedHashMap<String,JsonNode>();
         for (JsonNode q : u.call("GET","/quests",null,null,200)) map.put(q.path("code").asText(),q);
@@ -103,7 +148,11 @@ class QuestChainPostgresTest {
             assertThat(q.path("objectiveConfig").path("targetCount").asInt()).isEqualTo(q.path("checkpoints").size());
             assertThat(q.path("dialog").path("offer").size()).isPositive();
             assertThat(q.path("dialog").path("complete").size()).isPositive();
-            for (JsonNode c : q.path("checkpoints")) assertThat(c.path("position").has("z")).isTrue();
+            for (JsonNode c : q.path("checkpoints")) {
+                assertThat(c.path("position").has("z")).isTrue();
+                assertThat(c.path("landmarkId").asText()).isNotBlank();
+                assertThat(c.path("label").asText()).doesNotContain("안내판");
+            }
         }
         assertThat(quests.get("SEOUL_FIRST_2").path("prerequisiteCode").asText()).isEqualTo("SEOUL_FIRST_1");
         assertThat(quests.get("HANGANG_1").path("prerequisiteCode").asText()).isEqualTo("SEOUL_FIRST_1");
@@ -145,9 +194,9 @@ class QuestChainPostgresTest {
         assertThat(restored.path("currentCount").asInt()).isEqualTo(1);
         assertThat(restored.path("reachedCheckpoints").get(0).asText()).isEqualTo("GYEONGBOK");
 
-        var done=u.arrive(id,"GWANGHWAMUN",2.2,-3.0,200);
+        var done=u.arrive(id,"GWANGHWAMUN",0.75,-2.5,200);
         assertThat(done.path("questRun").path("status").asText()).isEqualTo("READY_TO_CLAIM");
-        u.arrive(id,"GWANGHWAMUN",2.2,-3.0,409);
+        u.arrive(id,"GWANGHWAMUN",0.75,-2.5,409);
 
         // 동시에 다른 키로 보상을 요청해도 한 번만 지급된다.
         var pool=Executors.newFixedThreadPool(4);
@@ -193,14 +242,84 @@ class QuestChainPostgresTest {
         String run=u.accept("SEOUL_FIRST_4",201).path("questRunId").asText();
         try {
             clock.islandHour(12);
-            var day=u.arrive(run,"BUGAK_NIGHT",9.0,-12.7,422);
+            var day=u.arrive(run,"BUGAK_NIGHT",16.5,-19.55,422);
             assertThat(day.path("code").asText()).isEqualTo("CHECKPOINT_NOT_NIGHT");
             assertThat(u.call("GET","/me/quest-runs/"+run,null,null,200).path("currentCount").asInt()).isZero();
             clock.islandHour(22);
-            assertThat(u.arrive(run,"BUGAK_NIGHT",9.0,-12.7,200).path("questRun").path("status").asText()).isEqualTo("READY_TO_CLAIM");
+            assertThat(u.arrive(run,"BUGAK_NIGHT",16.5,-19.55,200).path("questRun").path("status").asText()).isEqualTo("READY_TO_CLAIM");
         } finally { clock.now=Instant.now(); }
         assertThat(u.claim(run,"night",201).path("grantedCoins").asLong()).isEqualTo(100);
         assertThat(u.balance()).isEqualTo(30+60+80+100);
+    }
+
+    @Test void daily_quests_reset_at_five_am_and_cannot_claim_an_expired_reward() throws Exception {
+        try {
+            clock.now=Instant.parse("2026-10-20T21:00:00Z");
+            User u=new User(); var quests=catalog(u);
+            var today=quests.values().stream().filter(q -> "DAILY".equals(q.path("repeatType").asText()) && q.path("dailyAvailable").asBoolean())
+                .filter(q -> { for(var c:q.path("checkpoints")) if(c.path("nightOnly").asBoolean()) return false; return true; }).toList();
+            String first=today.get(0).path("code").asText(), second=today.get(1).path("code").asText();
+            long reward=today.get(0).path("rewardCoins").asLong();
+            String id=u.accept(first,201).path("questRunId").asText();
+            u.visitAll(quests.get(first),id);
+            u.claim(id,"daily-reward",201); u.claim(id,"daily-reward",201);
+            assertThat(u.balance()).isEqualTo(reward);
+            assertThat(u.accept(first,409).path("code").asText()).isEqualTo("QUEST_DAILY_LIMIT");
+            String old=u.accept(second,201).path("questRunId").asText();
+            u.visitAll(quests.get(second),old);
+            clock.now=Instant.parse("2026-10-21T20:00:00Z"); // 다음 날 한국시간 05:00
+            u.claim(old,"expired-reward",422);
+            assertThat(u.balance()).isEqualTo(reward);
+            var records=u.call("GET","/me/quest-runs",null,null,200);
+            assertThat(records.toString()).contains("EXPIRED");
+            var next=catalog(u).values().stream().filter(q -> "DAILY".equals(q.path("repeatType").asText()) && q.path("dailyAvailable").asBoolean()).toList();
+            assertThat(next).hasSize(3);
+            u.accept(next.get(0).path("code").asText(),201);
+            assertThat(QuestService.periodStart(Instant.parse("2026-10-21T19:59:59Z")))
+                .isEqualTo(Instant.parse("2026-10-20T20:00:00Z"));
+            assertThat(QuestService.periodStart(clock.instant())).isEqualTo(clock.instant());
+        } finally { clock.now=Instant.now(); }
+    }
+
+    @Test void daily_rotation_is_shared_stable_and_off_menu_accepts_are_refused() throws Exception {
+        try {
+            clock.now=Instant.parse("2026-10-20T21:00:00Z");
+            User a=new User(), b=new User(); var definitions=catalog(a);
+            var daily=definitions.values().stream().filter(q->"DAILY".equals(q.path("repeatType").asText())).toList();
+            assertThat(daily).hasSize(12);
+            Set<String> offered=new HashSet<>();
+            for(var q:daily) if(q.path("dailyAvailable").asBoolean()) offered.add(q.path("code").asText());
+            assertThat(offered).hasSize(3);
+            Set<String> second=new HashSet<>();
+            for(var q:catalog(b).values()) if("DAILY".equals(q.path("repeatType").asText()) && q.path("dailyAvailable").asBoolean()) second.add(q.path("code").asText());
+            assertThat(second).isEqualTo(offered);
+            String hidden=daily.stream().filter(q->!q.path("dailyAvailable").asBoolean()).findFirst().orElseThrow().path("code").asText();
+            assertThat(a.accept(hidden,409).path("code").asText()).isEqualTo("QUEST_NOT_TODAY");
+            assertThat(a.balance()).isZero();
+            clock.now=clock.now.plusSeconds(86400);
+            Set<String> tomorrow=new HashSet<>();
+            for(var q:catalog(a).values()) if("DAILY".equals(q.path("repeatType").asText()) && q.path("dailyAvailable").asBoolean()) tomorrow.add(q.path("code").asText());
+            assertThat(tomorrow).hasSize(3).isNotEqualTo(offered);
+        } finally { clock.now=Instant.now(); }
+    }
+
+    @Test void repeated_quests_enforce_cooldown_daily_cap_and_reward_isolation() throws Exception {
+        try {
+            clock.now=Instant.parse("2026-10-20T21:00:00Z");
+            User u=new User(), other=new User(); var quests=catalog(u);
+            for(int i=0;i<5;i++) {
+                String id=u.accept("REPEAT_GATE_PATROL",201).path("questRunId").asText();
+                other.claim(id,"not-my-run-"+i,404);
+                u.visitAll(quests.get("REPEAT_GATE_PATROL"),id);
+                u.claim(id,"repeat-reward-"+i,201);
+                if(i<4) assertThat(u.accept("REPEAT_GATE_PATROL",409).path("code").asText()).isEqualTo("QUEST_COOLDOWN");
+                clock.now=clock.now.plusSeconds(121);
+            }
+            assertThat(u.balance()).isEqualTo(150); assertThat(other.balance()).isZero();
+            assertThat(u.accept("REPEAT_GATE_PATROL",409).path("code").asText()).isEqualTo("QUEST_DAILY_LIMIT");
+            clock.now=clock.now.plusSeconds(86400);
+            u.accept("REPEAT_GATE_PATROL",201);
+        } finally { clock.now=Instant.now(); }
     }
 
     @Test void island_clock_matches_frontend_formula() {

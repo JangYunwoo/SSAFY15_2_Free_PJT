@@ -1,0 +1,60 @@
+{
+  "status": "PASS",
+  "asset": "compact_hatchback",
+  "sha256": "40a21b31ac8ced969585020e498de58f95598c2a922b46c4905c52ec5acdb524",
+  "triangles": 66438,
+  "wheel_checks": [
+    {
+      "wheel": "FL",
+      "pivot": [
+        0.7379999756813049,
+        -1.1399999856948853,
+        0.2919999957084656
+      ],
+      "spin_keeps_hub_center": true,
+      "steering_parent_verified": true
+    },
+    {
+      "wheel": "RL",
+      "pivot": [
+        0.7379999756813049,
+        1.159999966621399,
+        0.2919999957084656
+      ],
+      "spin_keeps_hub_center": true,
+      "steering_parent_verified": false
+    },
+    {
+      "wheel": "FR",
+      "pivot": [
+        -0.7379999756813049,
+        -1.1399999856948853,
+        0.2919999957084656
+      ],
+      "spin_keeps_hub_center": true,
+      "steering_parent_verified": true
+    },
+    {
+      "wheel": "RR",
+      "pivot": [
+        -0.7379999756813049,
+        1.159999966621399,
+        0.2919999957084656
+      ],
+      "spin_keeps_hub_center": true,
+      "steering_parent_verified": false
+    }
+  ],
+  "independent_light_materials": 16,
+  "checks": [
+    "valid embedded GLB",
+    "four hub-centered wheel pivots",
+    "spin and steering keep hub centers",
+    "separate named light nodes and materials",
+    "reverse lenses visible from rear (raycast)",
+    "no brand or model wordmarks",
+    "finite nondegenerate triangles",
+    "unit object scale",
+    "no exported studio or animation clips"
+  ]
+}

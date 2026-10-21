@@ -114,7 +114,8 @@ public class LocalWorkerLauncher implements InitializingBean, DisposableBean {
         childEnv.put("HUNYUAN_REPO", ready.hunyuanRepo().toString());
         // requirements·로그의 한글을 Windows 기본 코드페이지(cp949)로 다루다 깨지지 않게
         childEnv.put("PYTHONUTF8", "1");
-        passThrough(childEnv, "LOW_VRAM", "MAX_FACES", "MAX_WIDTH_RATIO", "LOG_LEVEL");
+        passThrough(childEnv, "LOW_VRAM", "MAX_FACES", "MAX_WIDTH_RATIO", "LOG_LEVEL",
+                "HF_HOME", "HY3DGEN_MODELS", "U2NET_HOME");
 
         Process started;
         try {

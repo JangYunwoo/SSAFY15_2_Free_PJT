@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SeoulMap, T, WK, NX } from '../src/game/seoulMap.js';
+import { SeoulMap, T, WK, NX, W } from '../src/game/seoulMap.js';
 import { STATIONS } from '../src/game/subwayStations.js';
 import { eraseLoops, selfCrossings, RAIL_STEP, RAMP_SAMPLES, PORTAL_H, DECK, CLEARANCE } from '../src/game/railPlan.js';
 
@@ -72,4 +72,17 @@ test('eraseLoops removes a short spur but keeps a straight run', () => {
   const out = eraseLoops(spur);
   assert.ok(out.length < spur.length);
   assert.deepEqual(out.at(-1), k(2, 3));
+});
+test('the railway in front of Dongnimmun has no hairpin turn or overlapping station spur', () => {
+  const samples = new SeoulMap().transport.railSamples;
+  const local = samples.map((s, i) => ({ s, next: samples[(i + 1) % samples.length] }))
+    .filter(({ s }) => s.x > W(-20) && s.x < W(-4) && s.z > W(-4) && s.z < W(5));
+  assert.ok(local.length > 0);
+  for (const { s, next } of local) {
+    assert.ok(s.tx * next.tx + s.tz * next.tz > 0.5, 'rail direction must change gradually instead of doubling back');
+  }
+  // 독립문 앞 칸은 선로가 한 번만 지나감 (역까지 들어갔다 되돌아 나오는 갈래 없이)
+  const inFront = samples.map((s, i) => (s.x > W(-14) && s.x < W(-5) && s.z > W(-1) && s.z < W(2) ? i : -1)).filter((i) => i >= 0);
+  const runs = inFront.filter((i, j) => j === 0 || inFront[j - 1] !== i - 1).length;
+  assert.ok(runs <= 1, 'remove the narrow out-and-back spur in front of the monument');
 });

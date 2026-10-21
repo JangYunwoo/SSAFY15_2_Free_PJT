@@ -18,6 +18,12 @@ public class QuestController {
     record Collect(@NotNull UUID questRunId) { @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key,Object value) { throw new IllegalArgumentException("알 수 없는 필드: "+key); } }
 
     @GetMapping("/quests") Object quests() { return quests.quests(); }
+    @GetMapping("/me/daily-quest-bonus") Object dailyBonus(Authentication auth) { return quests.dailyBonus(account(auth)); }
+    @PostMapping("/me/daily-quest-bonus/claim")
+    ResponseEntity<?> claimDailyBonus(Authentication auth,@RequestHeader("Idempotency-Key") String key,@RequestBody(required=false) String body) {
+        noBody(body);
+        return result(quests.claimDailyBonus(account(auth),key));
+    }
     @GetMapping("/collectibles") Object collectibles(Authentication auth) { return quests.collectibles(account(auth)); }
     @PostMapping("/quests/{code}/accept")
     ResponseEntity<?> accept(Authentication auth,@PathVariable String code,@RequestHeader("Idempotency-Key") String key,

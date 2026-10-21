@@ -140,7 +140,7 @@ export default function GaragePanel({ engine }) {
         </div>
 
         <div className="garage-tabs">
-          <button type="button" className={`btn${tab === 'draw' ? ' green' : ''}`} onClick={() => setTab('draw')}>그리기</button>
+          {!garage.phone && <button type="button" className={`btn${tab === 'draw' ? ' green' : ''}`} onClick={() => setTab('draw')}>그리기</button>}
           <button type="button" className={`btn${tab === 'mine' ? ' green' : ''}`} onClick={() => { setTab('mine'); loadMine(); }}>
             내 차 {mine ? `(${mine.length})` : ''}
           </button>

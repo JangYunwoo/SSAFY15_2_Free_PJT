@@ -12,12 +12,10 @@ function keyTexture(k) {
 }
 import { sfx } from '../sfx.js';
 import { MiniGame, addFence } from './base.js';
-import { countdown } from '../ui.js';
 
 const KEYS = [['KeyQ', 'KeyW', 'KeyE'], ['KeyA', 'KeyS', 'KeyD'], ['KeyZ', 'KeyX', 'KeyC']];
 const NUMPAD = [['Numpad7', 'Numpad8', 'Numpad9'], ['Numpad4', 'Numpad5', 'Numpad6'], ['Numpad1', 'Numpad2', 'Numpad3']];
 const GAP = 2.3;
-const SINK = 0.18, RISE = 0.15;
 const BUGS = {
   worm: { pts: 1, w: 62, label: '+1' },
   beetle: { pts: 3, w: 12, label: '+3 황금!' },
@@ -96,69 +94,8 @@ export class BugGame extends MiniGame {
     this.avatar.joints.handR.add(this.hammer);
   }
 
-  // ---------- 여럿이 하기 (서버 판정) ----------
-  // 서버가 벌레를 띄우고 점수를 정함. 여기서는 그리기와 망치질 보내기만
-  startMulti(client) { this.multi = client; this.chosen = true; this.serverDone = false; }
-  endMulti() { this.multi = null; this.serverDone = false; }
-  get serverNow() { return this.multi.serverNow(); }
-  syncRoom(room) {
-    if (!this.multi || !room) return;
-    this.room = room;
-    if (room.durationMs) this.duration = room.durationMs / 1000;
-    const me = room.players?.find((p) => p.playerId === this.multi.me);
-    if (me) this.score = me.score;
-    for (const b of room.bugs || []) this.serverBug(b);
-  }
-  serverBug(b) {
-    if (!this.multi || this.state === 'done') return;
-    const h = this.holes[b.hole];
-    if (h.bug?.id === b.id) return;
-    if (h.bug) this.scene.remove(h.bug.mesh);
-    const mesh = makeBug(b.kind);
-    mesh.position.set(h.x, -1.1, h.z);
-    this.scene.add(mesh);
-    const life = (b.goneAt - b.spawnAt) / 1000;
-    h.bug = { id: b.id, kind: b.kind, mesh, t: Math.max(0, (this.serverNow - b.spawnAt) / 1000), up: Math.max(0.1, life - RISE - SINK), hit: false };
-  }
-  serverHit(m) {
-    if (!this.multi) return;
-    const mine = m.by === this.multi.me;
-    if (this.room) this.room = { ...this.room, players: this.room.players.map((p) => (m.scores && p.playerId in m.scores ? { ...p, score: m.scores[p.playerId] } : p)) };
-    if (mine) this.score = m.score;
-    if (m.t === 'miss') { if (mine) this.combo = 0; return; }
-    const h = this.holes[m.hole], b = h?.bug;
-    const pos = new THREE.Vector3(h.x, 1.6, h.z);
-    if (b && b.id === m.bugId && !b.hit) { b.hit = true; b.t = Math.max(b.t, 99); b.mesh.scale.set(1.3, 0.35, 1.3); }
-    const who = mine ? '' : `${this.room?.players.find((p) => p.playerId === m.by)?.nickname || '친구'} `;
-    if (m.kind === 'lady') {
-      if (mine) { this.combo = 0; this.ladyHits++; sfx.hurt(); }
-      this.float(pos, `${who}${m.points}`, 'bad');
-    } else {
-      if (mine) {
-        this.combo = m.combo; this.maxCombo = Math.max(this.maxCombo, this.combo); this.hits++;
-        if (m.kind === 'beetle') { this.golden++; sfx.gold(); } else sfx.catch(this.combo);
-      }
-      this.float(pos, `${who}+${m.points}`, m.kind === 'beetle' ? 'gold' : mine ? '' : 'bad');
-    }
-  }
-  serverEnd(room) {
-    if (room) this.room = room;
-    this.serverDone = true;
-    this.state = 'done';
-    countdown(null);
-    sfx.end();
-  }
-  // 여럿이 할 땐 끝도 서버가 정함 ('end' 메시지를 기다림)
-  finish() { if (this.multi) { this.time = 0; return; } super.finish(); }
-
   reset() {
     for (const h of this.holes) { if (h.bug) this.scene.remove(h.bug.mesh); h.bug = null; }
-    if (this.multi) { // 카운트다운·제한 시간은 서버 시각에 맞춤
-      const r = this.multi.room;
-      this.syncRoom(r);
-      this.cdT = Math.max(0, ((r?.startAt ?? this.serverNow) - this.serverNow) / 1000);
-      if (r?.status === 'PLAYING' && this.serverNow >= r.startAt) { this.state = 'play'; countdown(null); }
-    }
     this.player.position.set(0, 0, 3.6);
     this.target = null; this.swingT = 0; this.spawnT = 0.5; this.elapsed = 0;
     this.hits = 0; this.golden = 0; this.ladyHits = 0; this.yaw = Math.PI;
@@ -193,7 +130,6 @@ export class BugGame extends MiniGame {
   }
   whack(hole) {
     if (this.state !== 'play' || this.swingT > 0.05) return;
-    this.multi?.whack(this.holes.indexOf(hole)); // 판정은 서버가 (도착 순서대로)
     this.target = hole;
     this.from = this.player.position.clone();
     this.dest = new THREE.Vector3(hole.x - 0.15, 0, hole.z + 0.95);
@@ -204,7 +140,6 @@ export class BugGame extends MiniGame {
 
   step(dt, t) {
     this.elapsed += dt;
-    if (this.multi && this.room?.endsAt) this.time = Math.max(0, (this.room.endsAt - this.serverNow) / 1000);
     // 이동 + 망치 휘두르기 (0~0.12: 점프 이동, 0.12~0.2: 내려치기, ~0.35: 복귀)
     if (this.swingT > 0) {
       this.swingT += dt;
@@ -217,7 +152,7 @@ export class BugGame extends MiniGame {
     this.avatar.animate(dt, t, { yaw: Math.PI, air: this.swingT > 0 && this.swingT < 0.12 });
     this.armPose(dt);
     this.spawnT -= dt;
-    if (this.spawnT <= 0 && !this.multi) {
+    if (this.spawnT <= 0) {
       const prog = this.elapsed / this.duration;
       this.spawn();
       if (prog > 0.45 && Math.random() < 0.35) this.spawn();
@@ -243,7 +178,6 @@ export class BugGame extends MiniGame {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 12), new THREE.MeshBasicMaterial({ color: '#fff3d0', transparent: true, opacity: 0.9 }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(hole.x, 0.2, hole.z); this.scene.add(ring);
     let rt = 0; const anim = () => { rt += 0.05; ring.scale.setScalar(1 + rt * 3); ring.material.opacity = 0.9 - rt * 2; if (rt < 0.45) requestAnimationFrame(anim); else this.scene.remove(ring); }; anim();
-    if (this.multi) return; // 점수는 서버 'hit' 으로
     if (!b || b.hit || b.mesh.position.y < -0.5) { this.combo = 0; return; }
     b.hit = true; b.t = Math.max(b.t, 99);
     const info = BUGS[b.kind];
@@ -272,15 +206,12 @@ export class BugGame extends MiniGame {
       else if (b.t < 0.15 + b.up) y = Math.sin(b.t * 9) * 0.04;           // 꿈틀
       else y = -((b.t - 0.15 - b.up) / 0.18) * 1.1;                        // 내려감
       m.position.y = y;
-      if (!b.hit && b.kind !== 'lady' && b.t > 0.15 + b.up && b.t < 0.15 + b.up + dt * 1.5 && live && !this.multi) { this.combo = 0; }
+      if (!b.hit && b.kind !== 'lady' && b.t > 0.15 + b.up && b.t < 0.15 + b.up + dt * 1.5 && live) { this.combo = 0; }
       if (y <= -1.1 || (b.hit && y < -1)) { this.scene.remove(m); h.bug = null; }
     }
   }
 
   extraText() {
-    if (this.multi && this.room?.players) {
-      return this.room.players.filter((p) => !p.left).map((p) => `${p.playerId === this.multi.me ? '나' : p.nickname} ${p.score}`).join(' · ');
-    }
     return this.combo >= 3 ? `${this.combo}콤보` : '';
   }
   resultRows() {

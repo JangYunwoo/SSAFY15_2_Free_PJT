@@ -25,7 +25,7 @@ import tools.jackson.databind.JsonNode;
  * 카트 레이스 결과의 형식·범위·모순 검증, 보상 계산, 정본 요청 해시.
  *
  * <p>서버 물리나 부정행위 탐지는 하지 않는다. 숫자가 말이 되는 범위인지와 완주/DNF 조건이
- * 서로 모순되지 않는지만 본다. 같은 규칙을 V29 검사 제약도 막는다.
+ * 서로 모순되지 않는지만 본다. 같은 규칙을 V37 검사 제약도 막는다.
  */
 public final class KartRaceRules {
 

@@ -114,6 +114,9 @@ export class IslandNet {
       case 'denied': this.on.denied?.(m); break;
       case 'emote': this.on.emote?.(m.id, m.e); break;
       case 'lotto': this.on.lotto?.(m); break;
+      case 'friend': this.on.friend?.(m); break; // 친구 신청 · 수락 · 끊기 (나에게만)
+      case 'dm': this.on.dm?.(m); break;         // 1:1 메시지 (나에게만)
+      case 'mail': this.on.mail?.(m); break;     // 📱 메일 (나에게만)
       case 'chat': {
         this.chat = [...this.chat, this.chatLine(m, false)].slice(-CHAT_KEEP);
         ui.set({ chat: this.chat });

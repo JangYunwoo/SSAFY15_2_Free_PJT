@@ -16,15 +16,22 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class MarketAutoReview {
     private final JdbcClient db;
+    private final MarketService market;
     private final long afterMs;
-    public MarketAutoReview(JdbcClient db,@Value("${app.market.auto-approve-after-ms:-1}") long afterMs) { this.db=db; this.afterMs=afterMs; }
+    public MarketAutoReview(JdbcClient db,MarketService market,@Value("${app.market.auto-approve-after-ms:-1}") long afterMs) { this.db=db; this.market=market; this.afterMs=afterMs; }
 
     @Scheduled(fixedDelayString="${app.market.auto-review-interval-ms:2000}")
     public void run() { if(afterMs>=0) approve(Instant.now().minusMillis(afterMs)); }
 
     @Transactional
     public int approve(Instant submittedBefore) {
-        return db.sql("UPDATE design_versions SET moderation_status='APPROVED' WHERE moderation_status='PENDING_REVIEW' AND created_at<=?")
-            .param(java.sql.Timestamp.from(submittedBefore)).update();
+        var done=db.sql("""
+            UPDATE design_versions v SET moderation_status='APPROVED' FROM designs d
+            WHERE d.id=v.design_id AND v.moderation_status='PENDING_REVIEW' AND v.created_at<=?
+            RETURNING v.id,d.creator_player_id,d.title
+            """).param(java.sql.Timestamp.from(submittedBefore))
+            .query((rs,i)->new Object[] {rs.getObject(1,java.util.UUID.class),rs.getObject(2,java.util.UUID.class),rs.getString(3)}).list();
+        for(var r:done) market.reviewed((java.util.UUID)r[1],(String)r[2],"APPROVED",null,(java.util.UUID)r[0],null); // 📱 만든 사람 메일함
+        return done.size();
     }
 }

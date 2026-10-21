@@ -91,6 +91,8 @@ class VehicleMarketApiTest {
                 + " AND from_player_id=?::uuid AND to_player_id=?::uuid", asset, seller.id(), buyer.id())).isEqualTo(1);
         assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid AND leg_type='SELLER_CREDIT' AND amount=95",
                 seller.id())).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM player_mail WHERE player_id=?::uuid AND kind='VEHICLE_SOLD' AND data->>'earnings'='95'",
+                seller.id())).isEqualTo(1); // 📱 판 사람 메일함
         assertThat(get(buyer, "/api/v1/market/vehicle-listings/" + listing).body().get("status")).isEqualTo("SOLD");
 
         // 구매자: 내 차 목록에 보이고, 골라 타면 GLB 와 성능을 받는다.

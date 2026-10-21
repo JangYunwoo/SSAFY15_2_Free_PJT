@@ -25,6 +25,7 @@ export function posePitcher(avatar, seconds) {
   J.head.rotation.set(-blend('lean') * 0.5, -blend('turn'), 0);
   J.legL.rotation.set(-blend('lift'), 0, -0.06);
   J.legR.rotation.set(seconds > 0 && seconds < 0.5 ? 0.25 * Math.sin(seconds * Math.PI / 0.5) : 0, 0, 0.06);
+  for (const e of [J.elbowL, J.elbowR]) e?.rotation.set(0, 0, 0); // 곧은 팔 기준 자세
   for (const [arm, name] of [[J.armR, 'right'], [J.armL, 'left']]) {
     const down = new THREE.Vector3(0, -1, 0);
     const from = new THREE.Quaternion().setFromUnitVectors(down, new THREE.Vector3().fromArray(a[name]).normalize());

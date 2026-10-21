@@ -15,8 +15,8 @@ const KEYS = [
   [4.6, '#4a3f78', '#8a80c8', '#3a2c3c', 1.0, '#c4b4f0', 0.6, '#4a3850', 0.38, 1, 1],
   [5.4, '#8a74a8', '#b8a8d8', '#3a3158', 1.35, '#d8b8ff', 0.9, '#5a4a80', 0.35, 1, 0.65],
   [6.1, '#ffcfa6', '#ffd9c0', '#5b4a78', 1.9, '#ffb98a', 1.9, '#6a5a90', 0.4, 0.9, 0.1],
-  [7.2, '#e2f4fb', '#ffffff', '#6aa84a', 1.45, '#fff0d2', 2.65, '#ffffff', 0.1, 0, 0],
-  [16.6, '#e2f4fb', '#ffffff', '#6aa84a', 1.45, '#fff0d2', 2.65, '#ffffff', 0.1, 0, 0],
+  [7.2, '#d2eaf8', '#ffffff', '#6aa84a', 1.45, '#fff0d2', 2.65, '#ffffff', 0.1, 0, 0],
+  [16.6, '#d2eaf8', '#ffffff', '#6aa84a', 1.45, '#fff0d2', 2.65, '#ffffff', 0.1, 0, 0],
   [17.7, '#ffe2c0', '#ffeedd', '#7a8a58', 1.85, '#ffd2a0', 2.4, '#b8a8c8', 0.2, 0.55, 0],
   [18.4, '#ffcfa6', '#ffd9c0', '#5b4a78', 1.95, '#ffb98a', 2.8, '#6a5a90', 0.55, 1, 0],
   [19.3, '#e8b0a0', '#e8c0c0', '#4a3c6a', 1.6, '#ff9f80', 1.8, '#5a4a80', 0.5, 1, 0.35],
@@ -34,17 +34,26 @@ function skyLayer(kind) {
   g.scale(S, S);
   const w = SW / S, h = SH / S;
   const stops = {
-    day: [[0, '#6fc0ec'], [0.5, '#a9dcf4'], [1, '#d6eef8']],
+    day: [[0, '#3f8ee4'], [0.45, '#6cb1ee'], [1, '#c9e5f8']],
     dusk: [[0, '#7A6BB5'], [0.42, '#E59FA8'], [0.78, '#FFC59C'], [1, '#FFD7AB']],
     night: [[0, '#1e1a44'], [0.5, '#3a3170'], [1, '#6a5aa0']],
   }[kind];
-  const gr = g.createLinearGradient(0, 0, 0, h * 0.55);
+  const gr = g.createLinearGradient(0, 0, 0, h * (kind === 'day' ? 0.72 : 0.55));
   stops.forEach((st) => gr.addColorStop(st[0], st[1]));
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
   if (kind === 'day') {
-    g.fillStyle = 'rgba(255,255,255,0.92)';
-    [[150, 62, 1], [470, 44, 1.2], [760, 84, 0.95], [940, 36, 0.7], [320, 120, 0.6]].forEach((cl) => {
-      [[0, 0, 26], [26, -12, 32], [58, 0, 26], [30, 10, 26]].forEach((p) => { g.beginPath(); g.arc(cl[0] + p[0] * cl[2], cl[1] + p[1] * cl[2], p[2] * cl[2], 0, Math.PI * 2); g.fill(); });
+    // 바닥이 평평한 뭉게구름: 연한 하늘빛 그늘 덩어리 위에 하얀 덩어리를 조금 위로 겹쳐 입체감
+    let a = 11; const r = () => ((a = (a * 16807) % 2147483647) / 2147483647);
+    const puffs = (x, y, k, n) => { const out = []; for (let i = 0; i < n; i++) { const t = n === 1 ? 0.5 : i / (n - 1), rad = (18 + 16 * Math.sin(t * Math.PI) + r() * 8) * k; out.push([x + (t - 0.5) * 150 * k, y - rad * 0.55, rad]); } return out; };
+    const draw = (ps, dy, col, base) => {
+      g.save(); g.beginPath(); g.rect(0, 0, w, base); g.clip(); g.fillStyle = col;
+      for (const [px, py, pr] of ps) { g.beginPath(); g.arc(px, py + dy, pr, 0, Math.PI * 2); g.fill(); }
+      g.restore();
+    };
+    [[170, 92, 1.1, 6], [500, 60, 1.35, 7], [800, 112, 1.0, 6], [960, 54, 0.7, 4], [330, 150, 0.6, 4], [660, 168, 0.55, 4]].forEach(([x, y, k, n]) => {
+      const ps = puffs(x, y, k, n);
+      draw(ps, 0, 'rgba(214,230,246,0.96)', y);                                             // 그늘 (아래쪽)
+      draw(ps.map(([px, py, pr]) => [px - pr * 0.08, py - pr * 0.16, pr * 0.9]), 0, 'rgba(255,255,255,0.98)', y - 4 * k); // 햇빛 받는 위쪽
     });
   } else if (kind === 'dusk') {
     const sg = g.createRadialGradient(230, 110, 10, 230, 110, 210);

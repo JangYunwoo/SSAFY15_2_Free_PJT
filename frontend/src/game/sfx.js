@@ -1,4 +1,7 @@
 // 아주 작은 8비트 효과음 (외부 파일 없이 WebAudio로 생성)
+import { prefs } from './prefs.js';
+
+export const SOUND_OFF = 'sound.off'; // 폰 설정에서 효과음 끄기 · 회원은 서버 프로필 설정에 둠
 let ac = null;
 function ctx() {
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
@@ -6,6 +9,7 @@ function ctx() {
   return ac;
 }
 function tone(freq, dur = 0.1, type = 'square', vol = 0.08, slide = 0, delay = 0) {
+  if (prefs.get(SOUND_OFF)) return;
   const a = ctx(); if (!a) return;
   const t0 = a.currentTime + delay;
   const o = a.createOscillator(), g = a.createGain();

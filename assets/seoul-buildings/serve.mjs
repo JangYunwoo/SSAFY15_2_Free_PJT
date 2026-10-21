@@ -19,7 +19,7 @@ const server = http.createServer(async (req, res) => {
     const file = path.resolve(base, rel);
     const within = path.relative(base, file);
     if (within.startsWith('..') || path.isAbsolute(within)) { res.writeHead(403).end(); return; }
-    if (!isVendor && !/^(viewer\.html|exports[/\\]|renders[/\\]|validation\.json|README\.md)/.test(rel)) {
+    if (!isVendor && !/^(viewer\.html|exports[/\\]|sources[/\\]|renders[/\\]|reports[/\\]validation\.json|README\.md)/.test(rel)) {
       res.writeHead(404).end(); return;
     }
     const info = await stat(file);
