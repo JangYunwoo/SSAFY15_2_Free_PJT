@@ -91,12 +91,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <div><b>{navigation.automatic ? '자동 이동 · ' : '길 안내 · '}{navigation.name}</b><span>걸어서 약 {navigation.secs}초 · {navigation.automatic ? '이동 키 또는 Esc로 정지' : '하늘색 점선을 따라 이동하세요'}</span></div>
         <button type="button" className="btn" onClick={() => engine.stopNavigation()}>{navigation.automatic ? '자동 이동 정지' : '안내 종료'}</button>
       </div>}
-      <div id="help">
-        <span><b>WASD</b> 이동 <b>Shift</b> 초고속 달리기 <b>Space</b> 점프</span>
-        <span><b>클릭</b> 그곳으로 걷기 <b>드래그</b> 시점 <b>휠</b> 확대</span>
-        <span><b>E</b> 말 걸기 · 타기 <b>P</b> 폰 <b>M</b> 지도 <b>T</b> 택시 <b>V</b> 내 차 <b>G</b> 차 만들기 <b>R</b> 시점</span>
-        <span><b>Enter</b> 채팅</span>
-      </div>
       <div id="pad">
         {PAD_KEYS.map((k, i) => (k ? (
           <button key={k} type="button" aria-label={LABEL[k]} {...pad(k)}>
