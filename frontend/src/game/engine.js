@@ -958,7 +958,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       player.visible = true;
     }
     motion = { moving, run: running, air: airborne && !taxi.riding };
-    avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil });
+    avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil, fidget: true });
     world.update(dt, t, player.position, camera);
 
     cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
@@ -1399,7 +1399,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 모습이 바뀌면 통! 하고 튀어 오름
       makePop = Math.max(0, makePop - dt * 4);
       player.scale.setScalar(1 + Math.sin(makePop * Math.PI) * 0.1);
-      avatar.animate(dt, t, { wave: !face && !makeView.dragging && Math.floor(t / 3) % 2 === 0, yaw: makeYaw + makeView.spin });
+      avatar.animate(dt, t, { wave: !face && !makeView.dragging && Math.floor(t / 3) % 2 === 0, yaw: makeYaw + makeView.spin, fidget: true });
       renderer.render(stage.scene, cam2);
     } else if (mode === 'world') {
       if (tour) { avatar.animate(dt, t, { yaw: Math.PI }); world.update(dt, t, null, null); tickClock(dt); if (tour.update(dt)) endTour(); }

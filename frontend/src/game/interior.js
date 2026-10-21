@@ -454,7 +454,7 @@ export class Interior {
       this.yaw = Math.atan2(dx, dz);
     }
     if (mirror) this.yaw = 0;
-    this.avatar.animate(dt, t, { moving: moving && !this.editMode, yaw: this.yaw });
+    this.avatar.animate(dt, t, { moving: moving && !this.editMode, yaw: this.yaw, fidget: true });
     if (this.keeper) {
       const d = Math.hypot(p.x, p.z + 2.9);
       this.keeper.animate(dt, t, { yaw: Math.atan2(p.x, p.z + 2.9), wave: d < 3 && Math.sin(t * 0.9) > 0.6 });

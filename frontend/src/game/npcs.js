@@ -49,7 +49,7 @@ export class Villager {
     const near = p && Math.hypot(p.x - this.x, p.z - this.z) < 6;
     const yaw = near ? Math.atan2(p.x - this.x, p.z - this.z) : this.face;
     const close = p && Math.hypot(p.x - this.x, p.z - this.z) < 3;
-    this.av.animate(dt, t + this.ph, { yaw, wave: close && Math.sin(t * 0.9 + this.ph) > 0.55 });
+    this.av.animate(dt, t + this.ph, { yaw, wave: close && Math.sin(t * 0.9 + this.ph) > 0.55, fidget: true });
   }
 }
 

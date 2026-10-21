@@ -49,6 +49,7 @@ export function poseBat(avatar, bat, yaw, tilt) {
   }
   for (const [armName, grip] of [['armL', 0.015], ['armR', 0.15]]) {
     const arm = avatar.joints[armName];
+    avatar.joints[armName === 'armL' ? 'elbowL' : 'elbowR']?.rotation.set(0, 0, 0); // 곧은 팔 기준으로 손을 맞춤
     const target = bat.localToWorld(new THREE.Vector3(grip, 0, 0));
     arm.parent.worldToLocal(target); target.sub(arm.position);
     const reach = target.length();
