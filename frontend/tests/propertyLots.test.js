@@ -54,8 +54,8 @@ test('property lots do not overlap each other or landmark footprints', () => {
   }
 });
 
-test('property lot overlay does not change the east-expanded deterministic transport plan', () => {
-  assert.equal(planHash(map.transport), 'cc2e2307');
+test('property lot overlay does not change the two-lane, east-expanded deterministic transport plan', () => {
+  assert.equal(planHash(map.transport), 'cbe4302b');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {

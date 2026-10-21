@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN, drawCement } from './textures.js';
+import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN, drawAsphalt } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
 import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, ACTOR, W as wide, WXZ, WORLD_SCALE, nearLandmark, onGangwonIsland } from './seoulMap.js';
@@ -13,6 +13,8 @@ import { buildProps } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
 import { passableAt, clearOfColliders } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
+import { paintRoadMarkings } from './roadMarkings.js';
+import { LANES } from './roadPlan.js';
 
 // ============================================================
 //  서울섬 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
@@ -309,8 +311,8 @@ export class World {
       forest: pattern(GROUND.forest, (g) => { blobs('#72c24c', 0.5, 5, 9, 5)(g); grassTri('#4a9a30', 0.45, 10)(g); grassTri('#a8dc72', 0.45, 6)(g); }),
       sand: pattern(GROUND.sand, blobs(GROUND.sandDk, 0.5, 6, 5, 3)),
       path: pattern(GROUND.path, blobs(GROUND.pathDk, 0.6, 5, 6, 4)),
-      road: pattern(GROUND.cement, (g) => drawCement(g, r)),
-      roadEdge: pattern(GROUND.cementEdge, (g) => drawCement(g, r, GROUND.cementEdge)),
+      road: pattern(GROUND.roadAsphalt, (g) => drawAsphalt(g, r)),
+      roadEdge: pattern(GROUND.curb),
       // 보도블록: 돌 무늬는 셰이더의 바닥 디테일(groundDetail)이 그림
       plaza: pattern(GROUND.plaza),
       soil: pattern(GROUND.soil, (g) => { g.strokeStyle = GROUND.soilDk; g.lineWidth = 3; g.lineCap = 'round'; for (let y = 8; y < 64; y += 16) { g.beginPath(); g.moveTo(2, y); g.lineTo(62, y); g.stroke(); } }),
@@ -321,6 +323,7 @@ export class World {
     const order = [['cross', 0.5], ['express', 0.5], ['road', ROAD_THR], ['soil', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const ctx = c.getContext('2d'), img = ctx.createImageData(W, H), d = img.data;
+    const roadPx = new Uint8Array(W * H); // 차선 그리기용: 아스팔트·연석 픽셀
     for (let py = 0; py < H; py++) {
       const fz = (py + 0.5) / P;
       for (let px = 0; px < W; px++) {
@@ -335,8 +338,12 @@ export class World {
         }
         const q = ((py & 63) * 64 + (px & 63)) * 4;
         d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = KIND_ALPHA[kind];
+        if (kind === 'road' || kind === 'roadEdge') roadPx[py * W + px] = 1;
       }
     }
+    // 차선: 노란 중앙선 · 4차선은 흰 점선 (roadMarkings.js). 차선 수는 그 픽셀 칸의 roadClass
+    const rc = m.roadClass;
+    this.roadMarkCount = paintRoadMarkings(d, W, H, P, roadPx, (px, py) => LANES[rc[((py / P) | 0) * NX + ((px / P) | 0)]]);
     ctx.putImageData(img, 0, 0);
     const tex = canvasTexture(c);
     tex.anisotropy = 8;
@@ -793,7 +800,7 @@ export class World {
     c.width = NX; c.height = NZ;
     const ctx = c.getContext('2d'), img = ctx.createImageData(NX, NZ);
     const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-    const col = { [T.GRASS]: hex('#6cc63f'), [T.SAND]: hex('#f8d585'), [T.PATH]: hex('#eec27a'), [T.SOIL]: hex('#e0b58c'), [T.PLAZA]: hex('#fff6e6'), [T.BRIDGE]: hex('#fff8ec'), [T.ROAD]: hex('#b9b5ab') }; // 차도 회색 · 보행로 황토 · 선로 초록(엔진이 위에 그림)
+    const col = { [T.GRASS]: hex('#6cc63f'), [T.SAND]: hex('#f8d585'), [T.PATH]: hex('#eec27a'), [T.SOIL]: hex('#e0b58c'), [T.PLAZA]: hex('#fff6e6'), [T.BRIDGE]: hex('#fff8ec'), [T.ROAD]: hex('#7d818a') }; // 차도 진회색(아스팔트) · 보행로 황토 · 선로 초록(엔진이 위에 그림)
     const sea = hex('#36b2e0'), river = hex('#4fc0e6'), forest = hex('#4cae38'), lm = hex('#ffd1dc'), asphalt = hex('#8b8f99'), cross = hex('#d9dce2');
     for (let k = 0; k < NX * NZ; k++) {
       const t = m.tile[k];

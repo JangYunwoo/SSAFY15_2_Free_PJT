@@ -4,13 +4,19 @@
 //  → 차수 제한 최소 신장 트리 → 커버리지 앵커 → 우회·막다른 길 보조 간선 → 칸 단위 A* 로 도로 타일
 //  선로 예약대(railReserve)는 포털 개구부 말고는 절대 지나가지 않음
 // ============================================================
-import { NX, NZ, HX, HZ, T, WK, ZN, EX, RC, W, WORLD_SCALE } from './mapConst.js';
+import { NX, NZ, NX0, HX, HZ, T, WK, ZN, EX, RC, W, WORLD_SCALE } from './mapConst.js';
 import { DIRS, gridPath, labelRegions } from './gridSearch.js';
 
 export { DIRS, gridPath, labelRegions };
 
 const N = NX * NZ;
-export const HALF = [0, 0.5, 0.95];                                                  // roadClass → 반폭 (칸)
+// 추가된 동쪽 외해에는 도로가 없고, 강원 섬도 교통 계획 이후에 칠한다.
+const ROAD_NX = Math.round(NX0 * WORLD_SCALE);
+// 차선 1개 = 1칸(차 폭 0.75 + 여유). 동네길(LOCAL) 2차선 = 2칸, 큰길(ARTERIAL) 4차선 = 4칸
+export const LANES = [0, 2, 4];                                                       // roadClass → 차선 수
+export const HALF = [0, 0.95, 1.95];                                                  // roadClass → 반폭 (칸)
+const NARROW_HALF = 0.5;  // 2칸 자리가 끝내 없을 때만 쓰는 1칸 길 (narrowEdges 로 셈, 지금 지도는 0개가 목표)
+export const CAR_HALF = 0.5; // 차 한 대가 설 수 있는지 볼 때의 반폭 (차선 수와 무관)
 export const ROAD_LIMITS = {
   maxAnchors: 96, maxCoverage: 48, kStart: 3, kMax: 6, maxDegree: 4, maxJunctions: 8,
   detourRatio: 1.6, deadEndRounds: 12, maxDeadEnd: 0.15, coverRadius: W(8), coverTarget: 0.95, // 거리(칸)는 섬 넓히기 배율만큼
@@ -42,7 +48,9 @@ export function streamGuard() {
 // 도로를 깔 수 있는 칸의 비용 (Infinity = 금지)
 export function roadBaseCost(m, reserve, guard = streamGuard()) {
   const c = new Float32Array(N);
-  for (let k = 0; k < N; k++) {
+  c.fill(Infinity);
+  for (let z0 = 0; z0 < NZ; z0++) for (let x0 = 0; x0 < ROAD_NX; x0++) {
+    const k = z0 * NX + x0;
     const t = m.tile[k], z = m.zone[k], ex = m.express[k];
     let v;
     if (reserve[k]) v = Infinity;
@@ -60,17 +68,21 @@ export function roadBaseCost(m, reserve, guard = streamGuard()) {
   return c;
 }
 
-// 노드 → 중심선 점 (칸 좌표): LOCAL 은 칸 가운데, ARTERIAL 은 칸 남동 모서리 (2칸 폭이 칸 경계에 걸치게)
-const nodePoint = (k, cls) => { const o = cls === RC.ARTERIAL ? 1 : 0.5; return [tx(k) + o, tz(k) + o]; };
+// 노드 → 중심선 점 (칸 좌표): 칸 남동 모서리 (짝수 칸 폭이 칸 경계에 걸치게) · 1칸 비상 길만 칸 가운데
+//  중앙선이 칸 경계에 놓여서 2차선은 칸 하나씩, 4차선은 칸 둘씩 한 방향
+const nodePoint = (k, narrow) => { const o = narrow ? 0.5 : 1; return [tx(k) + o, tz(k) + o]; };
+// 노드 칸 k 에서 도로가 차지하는 정사각 블록 (칸 오프셋 lo..hi): LOCAL 2×2, ARTERIAL 4×4
+export const BLOCK = [null, [0, 1], [-1, 2]];
 function segDist(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
   const u = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
   return Math.hypot(px - ax - dx * u, pz - az - dz * u);
 }
 // 중심선 polyline 에서 타일 중심까지 최단거리가 반폭 이하인 칸만 도로 (렌더·안전 마스크와 같은 공식)
-export function rasterize(path, cls) {
-  const hw = HALF[cls], out = new Set();
-  const pts = path.map((k) => nodePoint(k, cls));
+export function rasterize(path, cls, narrow = false) {
+  if (!narrow && cls === RC.LOCAL && unitSteps(path)) return blockUnion(path);
+  const hw = narrow ? NARROW_HALF : HALF[cls], out = new Set();
+  const pts = path.map((k) => nodePoint(k, narrow));
   const segs = pts.length === 1 ? [[pts[0], pts[0]]] : pts.slice(1).map((p, i) => [pts[i], p]);
   for (const [[ax, az], [bx, bz]] of segs) {
     const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - hw - 1)), x1 = Math.min(NX - 1, Math.ceil(Math.max(ax, bx) + hw));
@@ -79,7 +91,14 @@ export function rasterize(path, cls) {
   }
   return Int32Array.from([...out].sort((a, b) => a - b));
 }
-// 대각선 한 걸음 → 가로 한 칸 + 세로 한 칸 (LOCAL 1칸 폭 도로가 끊김 없이 4방향으로 이어짐 · gridPath 의 대각선 규칙이 두 칸 다 통과 가능함을 보장)
+// 2차선(반폭 0.95, 중심선이 칸 모서리)에서 한 칸씩 걷는 길은 노드마다 2×2 블록을 합친 것과 같음 (모서리 원·대각선 띠가 이웃 블록 안에 들어감)
+const unitSteps = (path) => { for (let i = 1; i < path.length; i++) if (Math.abs(tx(path[i]) - tx(path[i - 1])) > 1 || Math.abs(tz(path[i]) - tz(path[i - 1])) > 1) return false; return true; };
+function blockUnion(path) {
+  const out = new Set();
+  for (const k of path) { const x = tx(k), z = tz(k); for (let dz = 0; dz <= 1; dz++) for (let dx = 0; dx <= 1; dx++) if (x + dx < NX && z + dz < NZ) out.add(k + dz * NX + dx); }
+  return Int32Array.from([...out].sort((a, b) => a - b));
+}
+// 대각선 한 걸음 → 가로 한 칸 + 세로 한 칸 (1칸 폭 도로가 끊김 없이 4방향으로 이어짐 · gridPath 의 대각선 규칙이 두 칸 다 통과 가능함을 보장)
 export const staircase = (path) => {
   const out = [path[0]];
   for (let i = 1; i < path.length; i++) {
@@ -296,17 +315,66 @@ export function planRoads(m, rail, { banPortals = new Set() } = {}) {
 
   lap('mst');
   // ---------- 5) 칸 A* 로 도로 깔기 ----------
-  const validL = (q) => fin(q) || allowed[q] === 1;
+  const okL = (q) => fin(q) || allowed[q] === 1;
   const costL = (q) => (allowed[q] ? REUSE : cost[q]);
-  const validA = (q) => { const x = tx(q), z = tz(q); return x < NX - 1 && z < NZ - 1 && fin(q) && fin(q + 1) && fin(q + NX) && fin(q + NX + 1); };
-  const costA = (q) => Math.max(cost[q], cost[q + 1], cost[q + NX], cost[q + NX + 1]);
   const wetL = (q) => m.tile[q] === T.WATER;
-  const wetA = (q) => wetL(q) || wetL(q + 1) || wetL(q + NX) || wetL(q + NX + 1);
+  // 노드 칸의 블록(BLOCK[cls]) 전체가 깔 수 있어야 함 · 비용은 블록 안 최댓값 · 블록에 물이 있으면 대각선 금지
+  //  블록 가능 여부는 미리 계산해 두고, 칸이 금지로 바뀔 때(지천 다리 금지)만 그 주변을 다시 계산함
+  const blockOf = (cls) => {
+    const [lo, hi] = BLOCK[cls], offs = [];
+    for (let dz = lo; dz <= hi; dz++) for (let dx = lo; dx <= hi; dx++) offs.push(dz * NX + dx);
+    const D = Int32Array.from(offs), ok = new Uint8Array(N), wet = new Uint8Array(N);
+    const calc = (q) => {
+      const x = tx(q), z = tz(q);
+      if (x + lo < 0 || z + lo < 0 || x + hi >= NX || z + hi >= NZ) { ok[q] = 0; return; }
+      let v = 1, w = 0;
+      for (let i = 0; i < D.length; i++) { const j = q + D[i]; if (!okL(j)) v = 0; if (m.tile[j] === T.WATER) w = 1; }
+      ok[q] = v; wet[q] = w;
+    };
+    // 처음 계산: 칸 가능 여부를 한 번 표로 만들고, 2×2 는 네 칸, 4×4 는 2×2 네 개로 (16칸을 다 보지 않음)
+    const base = cls === RC.LOCAL ? null : BL[RC.LOCAL];
+    for (let z = 0; z < NZ; z++) for (let x = 0; x < ROAD_NX; x++) {
+      const q = z * NX + x;
+      if (x + lo < 0 || z + lo < 0 || x + hi >= NX || z + hi >= NZ) continue;
+      if (!base) {
+        const a = OK[q], b = OK[q + 1], c = OK[q + NX], d = OK[q + NX + 1];
+        ok[q] = a & b & c & d; wet[q] = WET[q] | WET[q + 1] | WET[q + NX] | WET[q + NX + 1];
+      } else {
+        const p0 = q - NX - 1, p1 = q - NX + 1, p2 = q + NX - 1, p3 = q + NX + 1;
+        ok[q] = base.ok[p0] & base.ok[p1] & base.ok[p2] & base.ok[p3]; wet[q] = base.wetA[p0] | base.wetA[p1] | base.wetA[p2] | base.wetA[p3];
+      }
+    }
+    const costAt = (q) => { let c = 0; for (let i = 0; i < D.length; i++) { const v = costL(q + D[i]); if (v > c) c = v; } return c; };
+    // 2×2 블록 비용은 표로 들고 있다가 칸 비용이 바뀔 때(도로를 깔 때·금지할 때) 그 칸을 품은 블록만 고침
+    const bc = cls === RC.LOCAL ? new Float32Array(N) : null;
+    if (bc) for (let z = 0; z < NZ; z++) for (let x = 0; x < ROAD_NX; x++) {
+      const q = z * NX + x;
+      if (ok[q]) bc[q] = costAt(q);
+    }
+    return {
+      ok, wetA: wet,
+      valid: (q) => ok[q] === 1,
+      cost: bc ? (q) => bc[q] : costAt,
+      costTouch: (j) => { if (!bc) return; for (let i = 0; i < D.length; i++) { const q = j - D[i]; if (q >= 0 && q < N && ok[q]) bc[q] = costAt(q); } },
+      wet: (q) => wet[q] === 1,
+      // 칸 j 가 금지로 바뀜 → j 를 블록에 품는 노드 칸만 다시
+      touch: (j) => { for (let i = 0; i < D.length; i++) { const q = j - D[i]; if (q >= 0 && q < N) calc(q); } },
+    };
+  };
+  const OK = new Uint8Array(N), WET = new Uint8Array(N);
+  for (let z = 0; z < NZ; z++) for (let x = 0; x < ROAD_NX; x++) {
+    const q = z * NX + x;
+    OK[q] = okL(q) ? 1 : 0;
+    WET[q] = m.tile[q] === T.WATER ? 1 : 0;
+  }
+  const BL = {};
+  BL[RC.LOCAL] = blockOf(RC.LOCAL); BL[RC.ARTERIAL] = blockOf(RC.ARTERIAL);
+  let narrowEdges = 0;
   const lay = (e) => {
     for (const q of e.tiles) {
       if (!fin(q) && !allowed[q]) throw new RoadPlanError(`도로 칸이 금지 칸을 지남 (${cx(q)}, ${cz(q)})`);
       if (roadClass[q] < e.cls) roadClass[q] = e.cls;
-      cost[q] = Math.min(cost[q], REUSE);
+      if (cost[q] > REUSE) { cost[q] = REUSE; BL[RC.LOCAL].costTouch(q); }
     }
   };
   const classOf = (a, b) => (a.types.some((t) => MAJOR.has(t)) && b.types.some((t) => MAJOR.has(t))) || (dist(a, b) >= W(18) && ![a, b].some((x) => x.types.some((t) => t === 'door' || t === 'station' || t === 'cover')))
@@ -314,11 +382,16 @@ export function planRoads(m, rail, { banPortals = new Set() } = {}) {
   const build = (ai, bi, want = classOf(anchors[ai], anchors[bi])) => {
     const a = anchors[ai], b = anchors[bi];
     if (a.region !== b.region) return null;
-    let cls = want, path = null;
-    if (cls === RC.ARTERIAL) path = gridPath(validA, costA, a.k, b.k, { weight: ASTAR_W, wet: wetA });
-    if (!path) { cls = RC.LOCAL; path = gridPath(validL, costL, a.k, b.k, { weight: ASTAR_W, wet: wetL }); }
+    let cls = want, path = null, narrow = false;
+    // 끝점(출입구·역 출구 옆)은 블록이 다 비지 않아도 칸 하나만 깔 수 있으면 됨 → 넓은 길이 문 앞까지 와서 좁아짐
+    const tryCls = (c) => { const B = BL[c]; return gridPath((q) => (q === a.k || q === b.k ? okL(q) : B.valid(q)), (q) => (q === a.k || q === b.k ? costL(q) : B.cost(q)), a.k, b.k, { weight: ASTAR_W, wet: B.wet }); };
+    // 4차선 → 2차선 → (자리가 정말 없을 때만) 1칸 길
+    if (cls === RC.ARTERIAL) path = tryCls(RC.ARTERIAL);
+    if (!path) { cls = RC.LOCAL; path = tryCls(RC.LOCAL); }
+    if (!path) { narrow = true; path = gridPath(okL, costL, a.k, b.k, { weight: ASTAR_W, wet: wetL }); }
     if (!path) throw new RoadPlanError(`A* 실패 ${a.type}#${a.id} → ${b.type}#${b.id}`);
-    return { id: -1, a: ai, b: bi, cls, path, tiles: rasterize(cls === RC.LOCAL ? staircase(path) : path, cls), len: pathLength(path) };
+    const tiles = rasterize(narrow ? staircase(path) : path, cls, narrow).filter((q) => okL(q)); // 끝점 블록에서 못 까는 칸만 빠짐
+    return { id: -1, a: ai, b: bi, cls, narrow, path, tiles, len: pathLength(path) };
   };
   // 지천 다리: 도로가 새로 덮는 물 칸은 SeoulMap.pruneDeadEndBridges 와 같은 규칙(양쪽 둑)을 지금 바로 검사
   //  한쪽 둑에만 닿는 칸(물가를 스치는 넓은 도로 · 물길 끝 근처 건너기)은 금지 칸으로 바꾸고 그 간선만 다시 A*
@@ -380,10 +453,10 @@ export function planRoads(m, rail, { banPortals = new Set() } = {}) {
       const bad = wetTry(e.tiles);
       if (!bad.length) break;
       if (tries >= 4) throw new RoadPlanError(`지천 다리가 한쪽 둑에만 닿음 (${cx(bad[0])}, ${cz(bad[0])})`);
-      for (const q of bad) { cost[q] = Infinity; bannedWater++; }
+      for (const q of bad) { cost[q] = Infinity; bannedWater++; BL[RC.LOCAL].touch(q); BL[RC.ARTERIAL].touch(q); BL[RC.LOCAL].costTouch(q); }
       e = build(e.a, e.b);
     }
-    e.id = edges.length; edges.push(e); lay(e); return e;
+    e.id = edges.length; edges.push(e); lay(e); if (e.narrow) narrowEdges++; return e;
   };
   for (const e of edges) {
     const bad = wetTry(e.tiles);
@@ -480,7 +553,7 @@ export function planRoads(m, rail, { banPortals = new Set() } = {}) {
   const d2 = deg(), dead = deadEnds();
   const metrics = {
     anchorCount: anchors.length, requiredAnchors: counts.required, portalAnchors: counts.portal, junctions: counts.junction, coverageAnchors: counts.cover,
-    candidateK: k, detourEdges: detourAdded, bannedStreamTiles: bannedWater, edgeCount: edges.length,
+    candidateK: k, detourEdges: detourAdded, narrowEdges, bannedStreamTiles: bannedWater, edgeCount: edges.length,
     habitableCoveragePct: +(coverage() * 100).toFixed(2), deadEndCount: dead.length, deadEndRatio: +(dead.length / anchors.length).toFixed(4),
     maxDegree: Math.max(...d2),
     phaseMs,
@@ -543,13 +616,14 @@ export function selectPortals(m, rail, { cost, regions, bigRegion, anchors, banP
       const sin = best.dot, angle = (Math.asin(Math.min(1, sin)) * 180) / Math.PI;
       if (angle < 60) continue;
       const [ctx, ctz] = m.t(s.x, s.z), c = m.i(ctx, ctz);
-      const half = Math.ceil((2 + HALF[RC.LOCAL] + 0.5) / sin); // 개구부 도로 방향 반길이 (world)
+      const half = Math.ceil((2 + HALF[RC.LOCAL] + 1) / sin); // 개구부 도로 방향 반길이 (world)
       const stepsOut = Math.ceil((half + 1) / best.l);
-      const line = [], opening = [];
+      const line = [], opening = [], centers = [];
       let ok = true;
       for (let j = -stepsOut; j <= stepsOut && ok; j++) {
         const x = ctx + j * best.dx, z = ctz + j * best.dz;
         if (!m.inb(x, z) || !m.inb(x, z - best.dz)) { ok = false; break; }
+        centers.push(m.i(x, z));
         // 대각선 도로는 계단처럼 옆 칸을 하나 끼워 4방향으로 이어지게 (1칸 폭 도로가 모서리로만 닿지 않게)
         const steps = best.dx && best.dz && j > -stepsOut ? [[m.i(x, z - best.dz), j - 0.5], [m.i(x, z), j]] : [[m.i(x, z), j]];
         for (const [k, along] of steps) {
@@ -558,7 +632,16 @@ export function selectPortals(m, rail, { cost, regions, bigRegion, anchors, banP
         }
       }
       if (!ok) continue;
+      // 2차선으로 넓힘: 가운데 줄(계단 칸)을 칸 모서리 중심선으로 다시 칠함. 예약대 칸은 지면이어야 하고 개구부 안, 밖은 깔 수 있는 칸
       const ends = [line[0], line.at(-1)];
+      const wide = rasterize(centers, RC.LOCAL); // 계단 칸 말고 곧은 중심 칸으로 (대각선 띠가 개구부 밖으로 안 나가게)
+      const ux0 = best.dx / best.l, uz0 = best.dz / best.l;
+      for (const k of wide) {
+        const along = ((tx(k) + 0.5) - (ctx + 0.5)) * ux0 + ((tz(k) + 0.5) - (ctz + 0.5)) * uz0;
+        if (reserve[k] ? !groundOk(k) || Math.abs(along) > half : !fin(k)) { ok = false; break; }
+      }
+      if (!ok) continue;
+      line.length = 0; line.push(...wide);
       if (ends.some((k) => reserve[k] || !bigRegion(k)) || regionOf(ends[0]) === regionOf(ends[1])) continue;
       // 개구부: 도로 방향 |along| ≤ half, 법선 방향 |normal| ≤ 반폭+0.5 인 예약대 칸
       const ux = best.dx / best.l, uz = best.dz / best.l, ccx = ctx + 0.5, ccz = ctz + 0.5;
@@ -566,7 +649,7 @@ export function selectPortals(m, rail, { cost, regions, bigRegion, anchors, banP
         const x = ctx + dx, z = ctz + dz;
         if (!m.inb(x, z)) continue;
         const k = m.i(x, z), px = x + 0.5 - ccx, pz = z + 0.5 - ccz;
-        if (!reserve[k] || Math.abs(px * ux + pz * uz) > half || Math.abs(-px * uz + pz * ux) > HALF[RC.LOCAL] + 0.5 + 1e-9) continue;
+        if (!reserve[k] || Math.abs(px * ux + pz * uz) > half || Math.abs(-px * uz + pz * ux) > HALF[RC.LOCAL] + 1 + 1e-9) continue;
         if (!groundOk(k)) { ok = false; break; }
         opening.push(k);
       }
@@ -623,7 +706,7 @@ export function isRoadSpeedTile(m, k) {
   return (m.roadClass?.[k] ?? 0) > RC.NONE || t === T.PLAZA || t === T.BRIDGE || m.express[k] !== EX.NONE;
 }
 // 차가 칸 k 에 반폭 halfWidth 로 설 수 있는지: 물·랜드마크·선로 예약(포털 개구부 제외)을 반폭+0.25 안에서 검사
-export function isDrivableTile(m, plan, k, halfWidth = HALF[RC.LOCAL]) {
+export function isDrivableTile(m, plan, k, halfWidth = CAR_HALF) {
   const r = halfWidth + 0.25, x0 = tx(k), z0 = tz(k), R = Math.ceil(r);
   for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
     if (Math.hypot(dx, dz) > r) continue;
@@ -637,7 +720,7 @@ export function isDrivableTile(m, plan, k, halfWidth = HALF[RC.LOCAL]) {
   return true;
 }
 // 같은 8방향/대각선 규칙으로 연결성만 검사 → 칸 경로 또는 null. roadsOnly 면 시멘트 도로 칸만
-export function findDriveRoute(m, plan, startK, goalK, { roadsOnly = false, halfWidth = HALF[RC.LOCAL] } = {}) {
+export function findDriveRoute(m, plan, startK, goalK, { roadsOnly = false, halfWidth = CAR_HALF } = {}) {
   const valid = (k) => (k === startK || k === goalK || !roadsOnly || plan.roadClass[k] > RC.NONE) && isDrivableTile(m, plan, k, halfWidth);
   return gridPath(valid, () => 1, startK, goalK);
 }

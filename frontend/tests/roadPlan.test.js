@@ -201,6 +201,6 @@ test('planning time scales with the east-only ocean extension (median of 20 afte
   for (let i = 0; i < 23; i++) { const ms = new SeoulMap().transport.metrics.planMs; if (i >= 3) runs.push(ms); }
   runs.sort((a, b) => a - b);
   const median = (runs[9] + runs[10]) / 2;
-  const budget = 100 * NX / 396; // main의 396열 기준 100ms, 동쪽 바다 108열만 비례 반영
+  const budget = 130 * NX / 396; // 2·4차선 블록 검사 기준 396열에서 130ms, 동쪽 외해 108열은 폭에 비례
   assert.ok(median <= budget, `median plan time ${median.toFixed(1)} ms (budget ${budget.toFixed(1)} ms)`);
 });
