@@ -4,6 +4,7 @@ import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, gr
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
 import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, ACTOR, W as wide, WXZ, WORLD_SCALE, nearLandmark, onGangwonIsland } from './seoulMap.js';
+import { warpZ } from './mapConst.js';
 import { buildTrees, buildBridges, vcMat, treeGeometry } from './city.js';
 import { flowerGeometries, lampGeometries } from './nature.js';
 import { buildLandmarks } from './landmarks.js';
@@ -349,7 +350,7 @@ export class World {
     tex.anisotropy = 8;
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, NX / 2, NZ / 2), groundDetailMat(toonMat({ map: tex, alphaTest: 0.5 })));
     ground.rotation.x = -Math.PI / 2;
-    ground.position.x = NX / 2 - HX;
+    ground.position.set(NX / 2 - HX, 0, NZ / 2 - HZ); // 지도 원점(HX, HZ)이 가운데가 아님 (한강을 넓혀 아래로 길어짐)
     this.scene.add(ground);
     this.groundMesh = ground;
 
@@ -487,7 +488,7 @@ export class World {
     // 한강 달리기 출발선 (여의도 한강공원)
     const rx = wide(-28.5);
     let gz = null;
-    for (let z = wide(26); z > wide(6); z -= 0.5) { const k = m.i(...m.t(rx, z)); if (m.tile[k] === T.SAND) { gz = Math.floor(z + HZ) + 0.5 - HZ; break; } }
+    for (let z = warpZ(rx, wide(26)); z > warpZ(rx, wide(6)); z -= 0.5) { const k = m.i(...m.t(rx, z)); if (m.tile[k] === T.SAND) { gz = Math.floor(z + HZ) + 0.5 - HZ; break; } }
     if (gz !== null) {
       const gate = new THREE.Group(); gate.position.set(rx, 0, gz);
       for (const gx of [-1.9, 1.9]) { box(0.25, 2.8, 0.25, '#fff8ec', gx, 1.4, 0, gate); sph(0.22, '#ff8fa3', gx, 2.9, 0, gate); }
@@ -502,7 +503,7 @@ export class World {
     // 오리배 선착장 (성동구 한강공원)
     const ox = wide(31.5);
     let oz = null;
-    for (let z = wide(12); z < wide(22); z += 0.5) { const k = m.i(...m.t(ox, z)); if (m.tile[k] === T.SAND) { oz = Math.floor(z + HZ) + 0.5 - HZ; break; } }
+    for (let z = warpZ(ox, wide(12)); z < warpZ(ox, wide(22)); z += 0.5) { const k = m.i(...m.t(ox, z)); if (m.tile[k] === T.SAND) { oz = Math.floor(z + HZ) + 0.5 - HZ; break; } }
     if (oz !== null) {
       const dock = new THREE.Group(); dock.position.set(ox, 0, oz);
       const dp = plank(); dp.map.repeat.set(3, 1);

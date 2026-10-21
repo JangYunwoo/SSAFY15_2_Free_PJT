@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { LANDMARKS } from '../src/game/seoulMap.js';
 
 test('every server landmark quest destination matches its building entrance', () => {
-  const sql = readFileSync(new URL('../../backend/src/main/resources/db/migration/V36__world_scale_1_5.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../backend/src/main/resources/db/migration/V40__wide_han_river.sql', import.meta.url), 'utf8');
   const targets = [...sql.matchAll(/\('([A-Z_0-9]+)','([a-z_0-9]+)',(-?[\d.]+),(-?[\d.]+)\)/g)];
   assert.equal(targets.length, 16);
   for (const [, code, id, x, z] of targets) {

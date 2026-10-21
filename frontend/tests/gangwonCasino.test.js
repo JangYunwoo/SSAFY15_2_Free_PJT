@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { SeoulMap, T, WK, NX, NZ, HX, HZ, GU, W, GANGDONG_PIER_TARGET, GANGWON_ISLAND, onGangwonIsland } from '../src/game/seoulMap.js';
+import { SeoulMap, T, WK, NX, NZ, HX, HZ, GU, W, WXZ, GANGDONG_PIER_TARGET, GANGWON_ISLAND, onGangwonIsland } from '../src/game/seoulMap.js';
+import { NZ_BASE, RIVER_D } from '../src/game/mapConst.js';
 import { isNortheastSeaTile } from '../src/game/gangwonNav.js';
 import { cabPlaces } from '../src/game/cabDestinations.js';
 import { CASINO_COLLIDER, CASINO_GROUND_OFFSET, CASINO_INTERACTION, prepareCasinoScene } from '../src/game/gangwonCasino.js';
@@ -16,7 +17,9 @@ const at = (x, z) => { const [tx, tz] = m.t(x, z); return m.i(tx, tz); };
 
 test('eastern ocean extends the map without shifting Seoul, and the larger island has a clear shore', () => {
   assert.equal(NX, 504);
-  assert.equal(NZ, 330);
+  assert.equal(NZ_BASE, 330);
+  assert.equal(NZ, NZ_BASE + RIVER_D); // 한강 넓히기: 아래로만 길어짐 (북쪽·강원 아일랜드 좌표는 그대로)
+  assert.equal(HZ, NZ_BASE / 2);
   const { x, z } = GANGWON_ISLAND;
   assert.equal(x, W(170));
   assert.equal(z, W(-78));
@@ -59,7 +62,7 @@ test('the casino entrance and the island path stay walkable up to the pier', () 
 });
 
 test('Gangdong pier target has a nearby walkable coast with room for a five-tile dock', () => {
-  assert.deepEqual(GANGDONG_PIER_TARGET, [W(119.5), W(-10.5)]);
+  assert.deepEqual(GANGDONG_PIER_TARGET, WXZ([119.5, -10.5])); // 강동구(한강 남쪽)라 한강을 넓힌 만큼 아래로
   const [x, z] = GANGDONG_PIER_TARGET;
   const gangdong = GU.findIndex((g) => g.name === '강동구');
   const { land, stream } = groundMasks(m);
