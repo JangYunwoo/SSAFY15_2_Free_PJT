@@ -10,6 +10,7 @@ import { buildVillagers } from './npcs.js';
 import { buildProps } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
 import { passableAt, clearOfColliders } from './collision.js';
+import { bridgePlaces } from './bridgePlaces.js';
 
 // ============================================================
 //  서울섬 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
@@ -478,14 +479,7 @@ export class World {
       this.interactables.push({ x: ox, z: oz + 1.0, r: 1.9, label: '오리배 레이스', kind: 'minigame', game: 'duckboat', ret: [ox, oz] });
     }
     this.buildFountain();
-    // 다리 이름표 (북단)
-    for (const b of m.bridgeInfo) {
-      const x = b.x0 - 0.9;
-      let z = b.z0 - 1.2;
-      while (m.expressAt(x, z) && z > b.z0 - 6) z -= 0.5; // 강변도로 위에 세우지 않음
-      if (m.tileAt(x, z) === T.WATER || m.expressAt(x, z)) continue;
-      this.landmarkPins?.push({ id: `bridge:${b.name}`, x, z, name: b.name, a: { x, z, y: 0.8, hw: 1, hd: 1 } });
-    }
+    this.landmarkPins?.push(...bridgePlaces(m, this.groundY));
   }
 
   // ---------- 반포한강공원 달빛무지개분수 (원래 서울섬 반포 무지개다리) ----------
