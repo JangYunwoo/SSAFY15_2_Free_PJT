@@ -139,6 +139,9 @@ class WorkerConfig:
     #: poll tries it before the generation queue.
     photo_analysis_enabled: bool = True
     photo_analysis_timeout_seconds: float = 60.0
+    #: ``auto`` | ``border`` | ``u2net`` (`vehicle_image.saliency`). A directly built config
+    #: (tests) keeps the dependency-free border model; ``from_env`` defaults to ``auto``.
+    photo_segmenter: str = "border"
 
     @property
     def internal_base(self) -> str:
@@ -187,6 +190,7 @@ class WorkerConfig:
             fake_delay_seconds=_as_float("FAKE_DELAY_SECONDS", 0.05),
             photo_analysis_enabled=_as_bool("PHOTO_ANALYSIS_ENABLED", True),
             photo_analysis_timeout_seconds=_as_float("PHOTO_ANALYSIS_TIMEOUT_SECONDS", 60.0),
+            photo_segmenter=(_raw("PHOTO_SEGMENTER", "auto") or "auto").strip().lower(),
         )
 
     def __repr__(self) -> str:
