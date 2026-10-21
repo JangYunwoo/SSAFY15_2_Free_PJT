@@ -22,7 +22,7 @@ test('eastern ocean extends the map without shifting Seoul, and the larger islan
   assert.equal(HZ, NZ_BASE / 2);
   const { x, z } = GANGWON_ISLAND;
   assert.equal(x, W(170));
-  assert.equal(z, W(-78));
+  assert.equal(z, W(-78) + RIVER_D); // 강동 선착장과 함께 한강 넓히기만큼 남쪽으로
   assert.ok(NX - HX - (x + GANGWON_ISLAND.rx) >= 6, 'east coast keeps open water at the map edge');
   assert.ok(z - GANGWON_ISLAND.rz + HZ >= 6, 'north coast keeps open water at the map edge');
   assert.ok(GANGWON_ISLAND.rx >= 26 && GANGWON_ISLAND.rz >= 23);
@@ -255,7 +255,7 @@ test('casino camera orbits the player position rather than a fixed room-centered
 });
 
 test('northeast sailing corridor connects the river to the island but excludes the other open sea', () => {
-  const start = at(W(80), W(10)), goal = at(GANGWON_ISLAND.x, GANGWON_ISLAND.z + GANGWON_ISLAND.rz + 2);
+  const start = at(W(80), W(10) + RIVER_D), goal = at(GANGWON_ISLAND.x, GANGWON_ISLAND.z + GANGWON_ISLAND.rz + 2);
   const canSail = (k) => m.tile[k] === T.WATER && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || isNortheastSeaTile(m, k));
   assert.ok(canSail(start));
   assert.ok(canSail(goal));
