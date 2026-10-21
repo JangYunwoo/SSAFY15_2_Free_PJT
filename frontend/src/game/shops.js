@@ -100,6 +100,11 @@ function stripeTex(a, b) {
 }
 
 export const SHOP_BUILDERS = {
+  noryangjin(ctx) {
+    addBuildingAsset(ctx, 'noryangjin');
+    registerDoor(ctx.world, ctx.l, 'noryangjin', '노량진 수산시장 들어가기', ...ctx.l.door);
+    ctx.sign('노량진수산시장', '노량진수산시장 (동작구)', ['활어 판매장과 2층 전망 통로를 둘러보세요.\n입구의 낚시 안내소에서 한강 낚시 부두도 안내해 드려요.'], -3.5, 2);
+  },
   // ── 성동구: 성수동 편집샵 (빨간 벽돌 창고 카페 느낌) ──
   boutique(ctx) {
     const { M, add, sign } = ctx;

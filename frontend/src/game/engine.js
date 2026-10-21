@@ -18,6 +18,7 @@ import { ui, toast } from './ui.js';
 import { Save } from './save.js';
 import { buildRailway } from './railway.js';
 import { Interior, SHOP_INFO } from './interior.js';
+import { NoryangjinInterior } from './noryangjinInterior.js';
 import { MakeStage } from './stage.js';
 import { signTexture } from './textures.js';
 import { toonMat } from './toon.js';
@@ -428,12 +429,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     keys.clear(); closeDialog(); hideHint();
     transition(() => {
       shopDoor = door;
-      interior = new Interior(door.shop, { look: S.look, owner: S.name, house: S.house, onLayout: async (l) => {
+      const options = { look: S.look, owner: S.name, house: S.house, onLayout: async (l) => {
         const r = await save.saveHouse(l);
         if (!r.ok) toast(r.message);
         if (r.code === 'LAYOUT_CHANGED') { ui.set({ placing: null }); return { ...r, house: S.house }; }
         return r;
-      } });
+      } };
+      interior = door.shop === 'noryangjin' ? new NoryangjinInterior(options) : new Interior(door.shop, options);
       interior.resize(innerWidth / innerHeight);
       setMode('interior');
       marketAppearance.render();
@@ -442,7 +444,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     });
   }
   let leaving = false;
-  async function leaveShop() {
+  async function leaveShop(onExit) {
     if (interior?.saving) { toast('가구를 저장하는 중이에요. 잠시 기다려 주세요.'); return; }
     if (leaving) return;
     leaving = true;
@@ -454,12 +456,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ home: null });
     }
     transition(() => {
+      if (interior?.kind === 'noryangjin') interior.dispose();
       interior = null;
       const ok = back && Number.isFinite(back.x) && world.canWalk(back.x, back.z, 0.4);
       const x = ok ? back.x : shopDoor.ret[0], z = ok ? back.z : shopDoor.ret[1];
       player.position.set(x, ok ? world.groundY(x, z) : 0, z); yaw = ok ? back.ry || 0 : 0; player.rotation.y = yaw;
       setMode('world'); snapCamera();
       leaving = false;
+      onExit?.();
     });
   }
   // 회원 집 들어가기: 지금 섬 위치를 돌아올 자리로 서버에 남기고 서버 배치로 방을 꾸밈
@@ -496,6 +500,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const n = insideNearest;
     if (!n) return;
     if (n.kind === 'exit') { sfx.open(); leaveShop(); }
+    else if (n.kind === 'dialog') { sfx.click(); openDialog(n); }
+    else if (n.kind === 'fishing-guide') {
+      sfx.click();
+      const fishing = world.interactables.find((it) => it.kind === 'minigame' && it.game === 'fish');
+      const place = fishing && searchablePlaces.find((p) => p.cat === '미니게임' && p.x === fishing.x && p.z === fishing.z);
+      if (!place) { openDialog({ ...n, lines: ['지금은 낚시 부두 안내를 준비 중이에요.\n시장 안을 먼저 둘러봐 주세요.'] }); return; }
+      openDialog({ ...n, choices: ['부두까지 길 안내', '더 둘러볼게요'], onChoose: (choice) => {
+        if (choice === 'yes') leaveShop(() => startNavigation(place.id));
+      } });
+    }
     else if (n.kind === 'keeper') { sfx.click(); openDialog({ ...n, after: () => openShopPanel(interior.info.panel) }); }
     else if (n.kind === 'closet') openShopPanel('wardrobe');
     else if (n.kind === 'furn') { sfx.click(); interior.pickUp(n.f); ui.set({ placing: { name: n.f.it.name, from: true } }); }
@@ -1809,6 +1823,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     padKey(code, down) { if (down) { if (navigation?.automatic && MOVE_KEYS.includes(code)) stopNavigation(); keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
     dispose() {
+      if (interior?.kind === 'noryangjin') interior.dispose();
       marketAppearance.clear();
       quest.dispose(); story.dispose(); offExpired();
       stopNavigation(); cancelMapPick(); mmTap.cancel();

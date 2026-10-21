@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN, drawCement } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
-import { SeoulMap, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, ACTOR } from './seoulMap.js';
+import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, ACTOR } from './seoulMap.js';
 import { buildTrees, buildBridges } from './city.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildVillagers } from './npcs.js';
@@ -423,7 +423,9 @@ export class World {
     const plank = () => { const p = toonMat({ map: plankTexture() }); return p; };
     const firstWaterNorth = (x, zStart) => { for (let z = zStart; z > zStart - 20; z -= 0.5) if (m.wk[m.i(...m.t(x, z))] === WK.HAN && m.tile[m.i(...m.t(x, z))] === T.WATER) return Math.floor(z + HZ) + 1 - HZ; return null; };
     // 낚시 부두 (노량진수산시장 앞)
-    const dx = -16.5, bank = firstWaterNorth(dx, 37);
+    // 넓어진 시장 외관이 부두 입구를 가리지 않도록 예약 부지 동쪽에 둔다.
+    const market = LANDMARKS.find((l) => l.id === 'noryangjin');
+    const dx = market.x + market.hw + 1.5, bank = firstWaterNorth(dx, market.z - market.hd);
     if (bank !== null) {
       const len = 5.5, z1 = bank, z0 = bank - len;
       const dp = plank(); dp.map.repeat.set(1, 4);
