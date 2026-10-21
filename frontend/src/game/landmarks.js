@@ -7,7 +7,7 @@ import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
 import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
-import { CAFE_BUILDERS } from './seoulBuildingModels.js';
+import { addBuildingAsset, CAFE_BUILDERS } from './seoulBuildingModels.js';
 import { buildWorldcupStadium } from './worldcupStadium.js';
 import { buildJamsilBallpark } from './jamsilBallpark.js';
 import { buildGocheokDome } from './gocheokDome.js';
@@ -179,15 +179,11 @@ const B = {
     sign('경복궁', '경복궁 (종로구)', ['조선의 법궁, 경복궁이에요.\n1395년 태조 때 처음 지어졌어요.', '정문인 광화문을 지나면 왕이 나랏일을 보던\n근정전이 나와요.', '왼쪽 연못 위 누각은 경회루!\n나라의 큰 잔치를 열던 곳이에요.'], 2.4, hd + 1.4);
   },
   // ── 광화문광장 (세종대왕·이순신 동상) ──
-  gwanghwamun({ M, col, sign }) {
-    M.box(0.9, 0.5, 1.2, STONE, 0, 0.25, -1.2);
-    M.box(0.75, 0.55, 0.55, '#c9a23a', 0, 0.78, -1.25); M.box(0.55, 0.65, 0.4, '#d9b44a', 0, 1.35, -1.25); M.box(0.32, 0.32, 0.32, '#c9a23a', 0, 1.85, -1.2);
-    M.box(0.12, 0.25, 0.25, '#b08a2a', 0.25, 1.2, -1.0);
-    col(-0.5, 0.5, -1.85, -0.6);
-    M.box(0.6, 1.4, 0.6, STONE, 0, 0.7, 2.0);
-    M.box(0.42, 0.7, 0.3, '#4f5d4c', 0, 1.75, 2.0); M.box(0.26, 0.26, 0.26, '#4f5d4c', 0, 2.25, 2.0);
-    M.box(0.06, 0.8, 0.06, '#8e9a8c', 0.24, 1.75, 2.15, 0, 0.2);
-    col(-0.35, 0.35, 1.65, 2.35);
+  gwanghwamun(ctx) {
+    const { M, sign } = ctx;
+    // 받침대가 포함된 GLB로 교체한다. 두 동상 모두 정면 +Z(남쪽).
+    addBuildingAsset(ctx, 'king_sejong', { z: -1.2 });
+    addBuildingAsset(ctx, 'yi_sun_sin', { z: 2 });
     for (let i = 0; i < 6; i++) M.box(0.12, 0.02, 0.5, '#7cc6f2', -1.6, 0.02, -2.8 + i * 1.1); // 바닥분수
     sign('광화문광장', '광화문광장', ['세종대왕 동상과 이순신 장군 동상이 있는\n서울의 한가운데 광장이에요.', '북쪽으로 가면 경복궁, 남쪽으로 가면 숭례문,\n동쪽엔 청계천이 흘러요.', '서울은 동서로 걸어서 약 1분!'], 1.7, 0.4);
   },
@@ -529,12 +525,9 @@ const B = {
     col(-1.5, 2.5, 2.45, 2.75);
     sign('은평한옥마을', '은평한옥마을 (은평구)', ['북한산을 병풍처럼 두른 은평한옥마을이에요.\n새로 지은 한옥들이 모여 있어요.'], -1, 2.6);
   },
-  dongnimmun({ M, col, sign }) {
-    M.box(2.6, 2.8, 1.2, '#d6d0c4', 0, 1.4, 0);
-    M.box(0.9, 1.6, 1.22, '#4a3f35', 0, 0.8, 0);
-    M.box(2.8, 0.25, 1.35, '#c4beb2', 0, 2.92, 0); M.box(1.4, 0.3, 0.06, '#b1a999', 0, 2.4, 0.62);
-    for (let y = 0.4; y < 2.6; y += 0.4) M.box(2.62, 0.03, 1.22, '#c4beb2', 0, y, 0);
-    col(-1.3, -0.45, -0.6, 0.6); col(0.45, 1.3, -0.6, 0.6);
+  dongnimmun(ctx) {
+    const { M, col, sign } = ctx;
+    addBuildingAsset(ctx, 'dongnimmun');
     // 서대문형무소 (붉은 벽돌)
     M.box(2.2, 1.3, 1.0, '#a5523e', -0.4, 0.65, -1.4 - 0.1);
     for (let i = 0; i < 5; i++) M.box(0.16, 0.25, 0.02, '#3a2a22', -1.25 + i * 0.4, 0.9, -0.99);
