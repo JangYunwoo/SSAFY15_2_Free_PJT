@@ -74,7 +74,7 @@ export function buildProps(world) {
 
   // kind → [{x, z, ry, s}]
   const spots = { bench: [], bush: [], planter: [] };
-  const put = (kind, x, z, ry, s, rad) => { spots[kind].push({ x, z, ry, s }); world.addCollider({ type: 'c', x, z, r: rad }); };
+  const put = (kind, x, z, ry, s, rad) => { spots[kind].push({ x, z, ry, s }); world.addCollider({ type: 'c', x, z, r: rad, decor: true }); }; // 장식: 걸을 땐 지나감
   const benchTaken = new Set();
   for (let tz = 1; tz < NZ - 1; tz++) for (let tx = 1; tx < NX - 1; tx++) {
     const k = m.i(tx, tz), t = m.tile[k], zone = m.zone[k];
