@@ -118,6 +118,52 @@ app:
   loan:
     day-minutes: ${LOAN_DAY_MINUTES:1440}
     check-ms: ${LOAN_CHECK_MS:30000}
+  # 🏗️ 협동 건설 퀘스트 (docs/designs/coop-build-quest.md). 시간은 밀리초, 거리는 섬 좌표(칸)
+  # 밸런스 값(목표 · 홀드 · 다시 생김)은 플레이테스트로 맞춘다. 2명이 끝까지 분담하면 성공, 1명이 빠지면 빠듯하게.
+  coop:
+    min-players: 2
+    max-players: 4
+    countdown-ms: 3000
+    duration-ms: ${COOP_DURATION_MS:300000}
+    grace-ms: ${COOP_GRACE_MS:60000}
+    idle-ttl-ms: 600000
+    result-ttl-ms: 120000
+    per-player-goal: ${COOP_PER_PLAYER_GOAL:25}
+    carry-max: 3
+    respawn-ms: 5000
+    cost-per-assembly: 2
+    hold-ms: 4000
+    reach: 1.2
+    slack: 1.0
+    base-reward: 30
+    bonus-pool: 60
+    bonus-cap: 30
+    recruit-gap-ms: 180000
+    # 현장 좌표는 프론트 seoulMap.js 의 LANDMARKS 'coopsite' 를 섬 넓히기(WORLD_SCALE 1.5)로 옮긴 값과 같아야 한다
+    # (LANDMARKS 의 -7, 1.5 × 1.5). 납품함 · 조립대 · 자재 자리는 중심 기준이고 넓히지 않는다
+    sites:
+      - id: gwanghwa-site
+        name: 광화문 공사 현장
+        x: -10.5
+        z: 2.25
+        zone-radius: 6.0
+        bin: { x: 0.0, z: 0.9 }
+        slots:
+          - { x: -1.5, z: 0.3 }
+          - { x: 1.5, z: 0.3 }
+        spawns:
+          - { x: -3.6, z: -2.4 }
+          - { x: 3.6, z: -2.4 }
+          - { x: -3.6, z: 2.4 }
+          - { x: 3.6, z: 2.4 }
+          - { x: -3.6, z: -0.8 }
+          - { x: 3.6, z: -0.8 }
+          - { x: -3.6, z: 0.8 }
+          - { x: 3.6, z: 0.8 }
+          - { x: -2.0, z: 2.6 }
+          - { x: 2.0, z: 2.6 }
+          - { x: -2.2, z: -2.6 }
+          - { x: 2.2, z: -2.6 }
 
   storage:
     # S3 호환 Object Storage. 로컬은 docker compose 의 MinIO.

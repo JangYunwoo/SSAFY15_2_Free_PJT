@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.core.Authentication;
@@ -67,9 +68,13 @@ public class Island {
     private final IslandVehicles vehicles;
     private final ObjectStorage storage;
     private final Duration glbUrlTtl;
+    /** 협동 퀘스트 등 (생성자 순환을 피하려고 처음 쓸 때 꺼냄) */
+    private final ObjectProvider<IslandListener> listeners;
 
     public Island(JsonMapper mapper, PlayerService players, @Value("${app.island.max-players:50}") int maxPlayers,
-            IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties) {
+            IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
+            ObjectProvider<IslandListener> listeners) {
+        this.listeners = listeners;
         this.mapper = mapper;
         this.players = players;
         this.maxPlayers = maxPlayers;
@@ -95,7 +100,15 @@ public class Island {
         Resident r = residents.remove(sessionId);
         if (r != null && r.joined) {
             broadcast(Map.of("t", "leave", "id", r.id), null);
+            if (r.member != null && !memberOnline(r.member.playerId())) {
+                UUID id = r.member.playerId();
+                listeners.forEach(l -> l.memberLeft(id));
+            }
         }
+    }
+
+    private boolean memberOnline(UUID playerId) {
+        return residents.values().stream().anyMatch(o -> o.joined && o.member != null && o.member.playerId().equals(playerId));
     }
 
     synchronized void receive(String sessionId, JsonNode m) {
@@ -118,7 +131,14 @@ public class Island {
             case "emote" -> emote(r, m);
             case "look" -> look(r, m);
             case "vehicle" -> vehicle(r, m.path("id"), true);
-            default -> { } // ping 등은 lastSeen 만
+            default -> {
+                // 협동 퀘스트 행동 { t:coop.pick | coop.deliver | coop.assemble | coop.assembleCancel } 은 회원만
+                if (type.startsWith("coop.") && r.member != null) {
+                    UUID id = r.member.playerId();
+                    listeners.forEach(l -> l.memberMessage(id, r.x, r.z, type, m));
+                }
+                // 그 밖(ping 등)은 lastSeen 만
+            }
         }
     }
 
@@ -191,6 +211,10 @@ public class Island {
         welcome.put("vehicle", view(r.vehicle));
         send(r, welcome);
         broadcast(Map.of("t", "join", "p", profile(r)), r);
+        if (r.member != null) {
+            UUID id = r.member.playerId();
+            listeners.forEach(l -> l.memberJoined(id));
+        }
         log.info("섬에 들어옴: {} ({}명)", r.name, joinedCount());
     }
 
@@ -206,6 +230,10 @@ public class Island {
         readPose(r, m);
         if (!before.equals(r.state())) {
             r.dirty = true;
+            if (r.member != null) {
+                UUID id = r.member.playerId();
+                listeners.forEach(l -> l.memberMoved(id, r.x, r.z));
+            }
         }
     }
 
@@ -465,6 +493,16 @@ public class Island {
             // 이미 닫힘
         }
         disconnect(r.session.getId());
+    }
+
+    /** 이 회원의 지금 섬 위치 {x, z}. 섬에 없으면 null (협동 퀘스트 참가 때 현장 근처인지 확인) */
+    public synchronized double[] positionOf(UUID playerId) {
+        for (Resident r : residents.values()) {
+            if (r.joined && r.member != null && r.member.playerId().equals(playerId)) {
+                return new double[] {r.x, r.z};
+            }
+        }
+        return null;
     }
 
     /** 지금 섬에 들어와 있는 로그인 회원 (players.id) — 폰 친구 목록의 접속 표시 */

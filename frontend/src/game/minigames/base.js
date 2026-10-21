@@ -74,7 +74,7 @@ export class MiniGame {
     if (!this.chosen) { this.showIntro(); return; }
     this.time = this.duration; this.score = 0; this.combo = 0; this.maxCombo = 0;
     this.hearts = this.maxHearts; this.hitFlash = 0;
-    this.state = 'countdown'; this.cdT = 3.2;
+    this.state = 'countdown'; this.cdT = this.meta.countdown ?? 3.2; this.goT = 0;
     $('miniOverlay').innerHTML = '';
     this.reset();
     this.setupHud();
@@ -124,16 +124,23 @@ export class MiniGame {
       this.idle(dt, t); return;
     }
     if (this.state === 'countdown') {
+      // meta.countdown(초)을 정한 게임만: 정확히 그 시각에 play 로 넘어가고 '시작!'은 goOverlay 동안 겹쳐 보임
+      // 정하지 않은 게임은 예전 그대로 (3.2초 + '시작!' 0.5초 뒤 play)
+      const exact = this.meta.countdown != null;
       const prev = Math.ceil(this.cdT);
       this.cdT -= dt;
       const n = Math.ceil(this.cdT);
       countdown(n > 0 ? String(n) : '시작!');
       if (n !== prev) n > 0 ? sfx.tick() : sfx.go();
-      if (this.cdT < -0.5) { this.state = 'play'; countdown(null); }
-      this.idle(dt, t);
-      return;
+      if (exact ? this.cdT <= 0 : this.cdT < -0.5) {
+        this.state = 'play';
+        if (exact) { this.goT = this.meta.goOverlay ?? 0.5; dt = -this.cdT; } // 이번 프레임에서 0초를 넘긴 만큼만 play
+        else countdown(null);
+      }
+      if (!exact || this.state === 'countdown') { this.idle(dt, t); return; }
     }
     if (this.state !== 'play') { this.idle(dt, t); return; }
+    if (this.goT > 0) { this.goT -= dt; if (this.goT <= 0) countdown(null); }
     if (this.duration) this.time = Math.max(0, this.time - dt);
     this.step(dt, t, keys);
     // 피격 깜빡임

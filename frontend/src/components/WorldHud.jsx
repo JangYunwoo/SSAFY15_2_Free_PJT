@@ -14,6 +14,7 @@ import ExitConfirm from './ExitConfirm.jsx';
 import ChatBox from './ChatBox.jsx';
 import { MARKET_CAMERAS } from '../game/marketCamera.js';
 import Phone from './Phone.jsx';
+import CoopPanel from './CoopPanel.jsx';
 
 const ARROWS = { KeyW: 'M6 15 L12 9 L18 15', KeyA: 'M15 6 L9 12 L15 18', KeyS: 'M6 9 L12 15 L18 9', KeyD: 'M9 6 L15 12 L9 18' };
 const LABEL = { KeyW: '앞으로 걷기', KeyA: '왼쪽으로 걷기', KeyS: '뒤로 걷기', KeyD: '오른쪽으로 걷기', ShiftLeft: '초고속 달리기 또는 자동차 터보' };
@@ -110,6 +111,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <button type="button" id="prompt" onClick={() => engine?.interact()}><span className="k">E</span><span>{prompt}</span></button>
       )}
       {dialog && <Dialog engine={engine} dialog={dialog} />}
+      {!inside && <CoopPanel engine={engine} />}
       <SubwayPanel engine={engine} />
       <CasinoPanel engine={engine} />
       <BagPanel engine={engine} />

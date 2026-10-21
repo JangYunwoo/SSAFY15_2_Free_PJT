@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  PROPERTY_CLASS_LAYOUTS, PROPERTY_LOTS, mapParcelsToLots,
+  propertyLotBounds, propertyLotDoor, propertyLotPoint, propertyStatusDisplay,
+} from '../src/data/propertyLots.js';
+import { GU, LANDMARKS, SeoulMap, T, ZN } from '../src/game/seoulMap.js';
+import { planHash } from '../src/game/transportPlan.js';
+
+const map = new SeoulMap();
+const jongno = GU.findIndex((gu) => gu.name === '종로구');
+
+function footprint(lot) {
+  const layout = PROPERTY_CLASS_LAYOUTS[lot.propertyClass], points = [];
+  for (let z = -layout.depth / 2; z <= layout.depth / 2 + 0.001; z += 0.4)
+    for (let x = -layout.width / 2; x <= layout.width / 2 + 0.001; x += 0.4) points.push(propertyLotPoint(lot, x, z));
+  return points;
+}
+
+test('all seeded parcels have one class-specific Jongno lot beside a road', () => {
+  assert.deepEqual(PROPERTY_LOTS.map((lot) => lot.parcelCode).sort(), [
+    'JONGNO-101', 'JONGNO-102', 'JONGNO-201', 'JONGNO-202', 'JONGNO-301',
+  ]);
+  assert.equal(new Set(PROPERTY_LOTS.map((lot) => lot.parcelCode)).size, PROPERTY_LOTS.length);
+
+  for (const lot of PROPERTY_LOTS) {
+    const center = map.i(...map.t(lot.x, lot.z));
+    assert.equal(map.gu[center], jongno, `${lot.parcelCode}: center is outside Jongno`);
+    for (const point of footprint(lot)) {
+      const k = map.i(...map.t(point.x, point.z));
+      assert.equal(map.tile[k], T.GRASS, `${lot.parcelCode}: footprint is not open land`);
+      assert.notEqual(map.zone[k], ZN.LANDMARK, `${lot.parcelCode}: overlaps landmark zone`);
+      assert.equal(map.railReserve[k], 0, `${lot.parcelCode}: overlaps railway reserve`);
+    }
+    const door = propertyLotDoor(lot), doorTile = map.i(...map.t(door.x, door.z));
+    assert.ok(map.roadClass[doorTile] > 0, `${lot.parcelCode}: entrance is not beside a road`);
+  }
+});
+
+test('property lots do not overlap each other or landmark footprints', () => {
+  const bounds = PROPERTY_LOTS.map((lot) => [lot, propertyLotBounds(lot)]);
+  for (let i = 0; i < bounds.length; i++) {
+    const [lot, a] = bounds[i];
+    for (const landmark of LANDMARKS) {
+      const separated = a.x1 + 0.5 <= landmark.x - landmark.hw || a.x0 - 0.5 >= landmark.x + landmark.hw
+        || a.z1 + 0.5 <= landmark.z - landmark.hd || a.z0 - 0.5 >= landmark.z + landmark.hd;
+      assert.ok(separated, `${lot.parcelCode}: overlaps ${landmark.id}`);
+    }
+    for (let j = i + 1; j < bounds.length; j++) {
+      const [other, b] = bounds[j];
+      const separated = a.x1 + 0.5 <= b.x0 || a.x0 - 0.5 >= b.x1 || a.z1 + 0.5 <= b.z0 || a.z0 - 0.5 >= b.z1;
+      assert.ok(separated, `${lot.parcelCode}: overlaps ${other.parcelCode}`);
+    }
+  }
+});
+
+test('property lot overlay does not change the east-expanded deterministic transport plan', () => {
+  assert.equal(planHash(map.transport), 'cc2e2307');
+});
+
+test('status maps only available and mine parcels to visible markers', () => {
+  assert.deepEqual(propertyStatusDisplay('AVAILABLE', 1500), { kind: 'available', title: '분양 중', subtitle: '1,500벨' });
+  assert.deepEqual(propertyStatusDisplay('MINE', 1500), { kind: 'mine', title: '내 집', subtitle: '' });
+  assert.equal(propertyStatusDisplay('SOLD', 1500), null);
+  assert.equal(propertyStatusDisplay('UNAVAILABLE', 1500), null);
+});
+
+test('a parcel without a coordinate is warned and not rendered', () => {
+  const warnings = [];
+  const mapped = mapParcelsToLots([
+    { parcelCode: 'JONGNO-101', parcelId: 'known' },
+    { parcelCode: 'UNKNOWN-999', parcelId: 'missing' },
+  ], (message) => warnings.push(message));
+  assert.deepEqual(mapped.map(({ parcel }) => parcel.parcelId), ['known']);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /UNKNOWN-999/);
+});
+
+test('lot transforms keep the building footprint and road-facing entrance aligned after rotation', () => {
+  const lot = { propertyClass: 'SMALL_GARAGE', x: 10, z: -4, rotY: Math.PI / 2 };
+  const local = propertyLotPoint(lot, 2, 3);
+  assert.ok(Math.abs(local.x - 13) < 1e-9);
+  assert.ok(Math.abs(local.z - (-6)) < 1e-9);
+
+  const bounds = propertyLotBounds(lot);
+  const layout = PROPERTY_CLASS_LAYOUTS.SMALL_GARAGE;
+  assert.ok(Math.abs((bounds.x1 - bounds.x0) - layout.depth) < 1e-9);
+  assert.ok(Math.abs((bounds.z1 - bounds.z0) - layout.width) < 1e-9);
+  const door = propertyLotDoor(lot, 1);
+  assert.ok(Math.abs(door.x - (lot.x + layout.depth / 2 + 1)) < 1e-9);
+  assert.ok(Math.abs(door.z - lot.z) < 1e-9);
+});
+
+test('seed lots expose three visually distinct classes and preserve parcel response order', () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(PROPERTY_CLASS_LAYOUTS).map(([key, value]) => [key, [value.label, value.icon]])), {
+    SMALL_GARAGE: ['작은 차고', '🅿️'], WORKSHOP: ['정비소', '🔧'], SHOP: ['상점', '🏪'],
+  });
+  assert.equal(new Set(Object.values(PROPERTY_CLASS_LAYOUTS).map(({ width, depth, height }) => `${width}:${depth}:${height}`)).size, 3);
+  assert.deepEqual(
+    PROPERTY_LOTS.reduce((counts, lot) => ({ ...counts, [lot.propertyClass]: (counts[lot.propertyClass] || 0) + 1 }), {}),
+    { SMALL_GARAGE: 2, WORKSHOP: 2, SHOP: 1 },
+  );
+  const reversed = PROPERTY_LOTS.toReversed().map((lot, index) => ({ parcelCode: lot.parcelCode, parcelId: `p${index}` }));
+  assert.deepEqual(mapParcelsToLots(reversed).map(({ parcel }) => parcel.parcelId), ['p0', 'p1', 'p2', 'p3', 'p4']);
+  assert.deepEqual(mapParcelsToLots(null), []);
+});

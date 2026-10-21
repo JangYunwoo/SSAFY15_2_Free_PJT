@@ -6,6 +6,7 @@
 //  - 끊기면 조금씩 기다렸다가 다시 접속 (같은 주민이 다른 창에서 들어와서 끊긴 경우는 빼고)
 //  - 내 차: 위치는 move 의 car 로, 어떤 AI 차인지는 vehicle 로 (서버가 내 차인지 확인한 뒤 모두에게 알림)
 //  - 차 색: 저장 API 가 커밋되면 서버가 vehicle-appearance { residentId, vehicleAssetId, app } 를 모두에게 보냄
+//  - 협동 건설 퀘스트: coop.* 를 보내고 받음 (coop.js)
 // ============================================================
 import { ui, toast } from './ui.js';
 
@@ -129,6 +130,8 @@ export class IslandNet {
         toast(m.message);
         break;
       default:
+        // 🏗️ 협동 건설 퀘스트: 판 상황판 coop · 거부 coop.denied · 보상 coop.reward · 완공도 coop.site · 모집 coop.recruit
+        if (typeof m.t === 'string' && m.t.startsWith('coop')) this.on.coop?.(m);
     }
   }
 

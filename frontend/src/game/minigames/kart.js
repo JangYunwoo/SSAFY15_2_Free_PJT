@@ -3,65 +3,62 @@ import { rbox, toonMat } from '../toon.js';
 import { box, makeTree } from '../world.js';
 import { Avatar } from '../character.js';
 import { rng, signTexture } from '../textures.js';
+import { rng as seededRng } from '../rng.js';
 import { sfx } from '../sfx.js';
+import { prefs } from '../prefs.js';
 import { MiniGame } from './base.js';
 import { CamControl } from './camctl.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
+import { RACE, SIM_HZ, DEFAULT_DIFFICULTY, DIFFICULTIES, DEFAULT_SENSITIVITY, STEER_SENSITIVITY, MAX_FRAME_DELTA, raceReward, steerCurve } from './kartConfig.js';
+import { defaultTrack, createRace, stepRace, standings, kartSummary, raceTimeLeft, FixedStep, InputModeTracker, createTrace, recordInput, checksum, CHECKSUM_EVERY } from './kartRace.js';
+import { createRoster, decide } from './kartAI.js';
+import { speedOf } from './kartPhysics.js';
+import { buildRaceBody, disposeRaceBody, makeKart } from './kartVehicle.js';
+import { startRecord, KartRecorder } from './kartRecord.js';
+import { KartHud, CameraRig, KartEffects } from './kartPresentation.js';
 
-const $ = (id) => document.getElementById(id);
-const LAPS = 3, W = 6;          // 바퀴 수, 도로 폭
-const N = 480;                   // 중심선 샘플 수
-// 기능시험장 코스 느낌: 긴 직선 + 큰 곡선 + S자 구간 (반시계 방향)
-const CTRL = [[-26, -15], [0, -17], [24, -15], [31, -4], [27, 9], [14, 12], [7, 4], [-2, 11], [-11, 18], [-26, 15], [-33, 2]];
+// ============================================================
+//  운전면허시험장 카트 레이싱: 3바퀴, 4대 — orchestration adapter
+//  - 물리·경기·AI 는 순수 코어(kartPhysics·kartRace·kartAI)가 고정 step 으로 돌림. 여기는 입력 → 코어 → 화면 동기화만
+//  - 외형은 ctx.kart.appearance() snapshot 으로만 받음 (engine adapter 한 곳). 성능·collider 와 무관
+//  - 결과는 kartRecord 로 한 번만 finalize (finish · timeout · quit)
+// ============================================================
+
+const W = 6; // 도로 폭 (kartConfig.TRACK_SHAPE.halfRoad × 2)
 const KARTS = [
   { name: '나', body: '#e8413a' }, { name: '노원번개', body: '#3f7fe0' },
   { name: '상계드리프트', body: '#5fc04a' }, { name: '마들초보', body: '#ffd23f' },
 ];
-
-function makeKart(color) {
-  const g = new THREE.Group();
-  box(1.1, 0.25, 1.9, color, 0, 0.28, 0, g);
-  box(0.9, 0.12, 0.5, '#f4f4f4', 0, 0.42, 0.75, g);         // 앞 범퍼 줄
-  box(1.3, 0.1, 0.35, '#222222', 0, 0.55, -0.95, g);         // 뒤 날개
-  for (const x of [-0.45, 0.45]) box(0.08, 0.25, 0.08, '#222', x, 0.42, -0.95, g);
-  box(0.5, 0.35, 0.12, '#333', 0, 0.55, 0.35, g);             // 핸들 기둥
-  for (const [x, z] of [[-0.62, -0.62], [0.62, -0.62], [-0.6, 0.65], [0.6, 0.65]]) box(0.24, 0.36, 0.42, '#1a1a1a', x, 0.18, z, g);
-  g.traverse((o) => (o.castShadow = true));
-  return g;
-}
-
-// 운전면허시험장 카트 레이싱: 3바퀴, 4대
+const DIFF_LABEL = { BEGINNER: '초보', NORMAL: '보통', EXPERT: '고수' };
+const SENS_LABEL = { low: '낮음', normal: '보통', high: '높음' };
+const DIFF_KEY = 'kart.difficulty', SENS_KEY = 'kart.steer', SHAKE_KEY = 'kart.shake';
 // 손 핸들 (라디안): 이보다 덜 기울이면 직진 / 이만큼 기울이면 끝까지 / 이보다 더 꺾으면 드리프트
 const HAND_DEAD = 0.14, HAND_FULL = 0.85, HAND_DRIFT = 0.95;
+const DEV = !!import.meta.env?.DEV;
+
 export class KartGame extends MiniGame {
   static meta = {
-    id: 'kart', title: '면허시험장 카트', duration: 150, resultTitle: '레이스 끝!', fov: 55, sky: '#a8dcf5',
-    hint: 'W·↑ 가속 · S·↓ 브레이크 · A/D·←/→ 핸들 · Space 드리프트 — 잔디로 나가면 느려지고, 노란 화살표를 밟으면 부스터!',
+    id: 'kart', title: '면허시험장 카트', duration: RACE.duration, resultTitle: '레이스 끝!', fov: 55, sky: '#a8dcf5',
+    countdown: RACE.countdown, goOverlay: RACE.goOverlay, // 카트만 정확히 3.0초 잠금
+    hint: 'W·↑ 가속 · S·↓ 브레이크/후진 · A/D·←/→ 핸들 · Space 드리프트 · R 복구 — 잔디로 나가면 느려지고, 노란 화살표를 밟으면 부스터!',
   };
 
   build() {
     this.handSteer = 0;
-    this.camCtl = new CamControl(this, { hint: '✊✊ 두 손으로 핸들을 잡듯이 → 돌리면 방향, 쥐고 있으면 가속, 두 손을 활짝 펴면 브레이크, 크게 꺾으면 드리프트!' });
-    const s = this.scene;
+    this.camCtl = new CamControl(this, { hint: '✊✊ 두 손으로 핸들을 잡듯이 → 돌리면 방향, 쥐고 있으면 가속, 두 손을 활짝 펴면 브레이크, 크게 꺾으면 드리프트!', live: true });
+    this.track = defaultTrack();
+    this.clock = this.ctx?.clock || (() => performance.now());
+    const s = this.scene, pts = this.track.pts, tan = this.track.tan, N = this.track.N;
     s.fog = new THREE.Fog('#a8dcf5', 50, 110);
     this.lights({ pos: [-10, 30, 14], size: 45, intensity: 1.9 });
     this.sun.shadow.mapSize.set(2048, 2048);
-    // 잔디
     const grass = new THREE.Mesh(new THREE.PlaneGeometry(140, 110), toonMat({ color: '#6cbb48' }));
     grass.rotation.x = -Math.PI / 2; grass.receiveShadow = true; s.add(grass);
-    // 중심선
-    const curve = new THREE.CatmullRomCurve3(CTRL.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
-    // 출발선은 아래쪽 긴 직선 가운데 (곡선에서 출발하지 않게 샘플 순서를 돌려 0번을 거기로)
-    const raw = curve.getSpacedPoints(N).slice(0, N);
-    let k0 = 0; raw.forEach((p, i) => { if (Math.hypot(p.x + 4, p.z + 16.8) < Math.hypot(raw[k0].x + 4, raw[k0].z + 16.8)) k0 = i; });
-    this.pts = raw.slice(k0).concat(raw.slice(0, k0));
-    this.tan = this.pts.map((p, i) => this.pts[(i + 1) % N].clone().sub(this.pts[(i - 1 + N) % N]).normalize());
-    this.len = curve.getLength();
-    // 도로·흰 선·연석 (띠 메시)
+    // 도로·흰 선·연석 (띠 메시) — kartTrack 샘플 그대로
     const ribbon = (off0, off1, y, color, every = 0) => {
       const pos = [], col = [], c1 = new THREE.Color(color), c2 = new THREE.Color('#ffffff');
       for (let i = 0; i <= N; i++) {
-        const p = this.pts[i % N], t = this.tan[i % N], nx = -t.z, nz = t.x;
+        const p = pts[i % N], t = tan[i % N], nx = -t.z, nz = t.x;
         pos.push(p.x + nx * off0, y, p.z + nz * off0, p.x + nx * off1, y, p.z + nz * off1);
         const c = every && Math.floor(i / every) % 2 ? c2 : c1;
         col.push(c.r, c.g, c.b, c.r, c.g, c.b);
@@ -80,25 +77,25 @@ export class KartGame extends MiniGame {
     ribbon(W / 2 - 0.4, W / 2 - 0.25, 0.04, '#ffffff');
     ribbon(-0.08, 0.08, 0.04, '#ffd23f', 6);                    // 가운데 노란 점선
     // 출발선 (체크무늬)
-    const p0 = this.pts[0], t0 = this.tan[0], ang = Math.atan2(t0.x, t0.z);
+    const p0 = pts[0], t0 = tan[0], ang = Math.atan2(t0.x, t0.z);
     for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) {
       const c = box(W / 12, 0.02, 0.4, (i + j) % 2 ? '#222' : '#fff', 0, 0, 0, s);
       const off = -W / 2 + (i + 0.5) * (W / 12);
       c.position.set(p0.x - t0.z * off + t0.x * (j * 0.4), 0.05, p0.z + t0.x * off + t0.z * (j * 0.4)); c.rotation.y = ang; c.castShadow = false;
     }
     // 출발 게이트 + 신호등
-    const gate = new THREE.Group(); gate.position.copy(p0); gate.rotation.y = ang;
+    const gate = new THREE.Group(); gate.position.set(p0.x, 0, p0.z); gate.rotation.y = ang;
     for (const x of [-W / 2 - 1, W / 2 + 1]) box(0.3, 4, 0.3, '#3a3f46', x, 2, 0, gate);
     const banner = new THREE.Mesh(rbox(W + 2.3, 0.8, 0.1), toonMat({ map: signTexture('도봉운전면허시험장 카트대회', { w: 200, h: 24, size: 13, bg: '#1f4f9a', fg: '#ffffff' }) }));
     banner.position.set(0, 3.6, 0); gate.add(banner);
     this.lightsOn = [];
     for (let i = 0; i < 3; i++) { const l = box(0.45, 0.45, 0.12, '#330000', -0.6 + i * 0.6, 2.9, 0.08, gate); l.material = new THREE.MeshBasicMaterial({ color: '#330000' }); this.lightsOn.push(l); }
     s.add(gate);
-    // 라바콘·타이어 벽 (바깥쪽 굽은 곳)
+    // 라바콘 (바깥쪽 굽은 곳)
     const r = rng(9);
     for (let i = 0; i < N; i += 8) {
-      const p = this.pts[i], t = this.tan[i], t2 = this.tan[(i + 10) % N];
-      const turn = t.x * t2.z - t.z * t2.x; // 굽는 방향
+      const p = pts[i], t = tan[i], t2 = tan[(i + 10) % N];
+      const turn = t.x * t2.z - t.z * t2.x;
       if (Math.abs(turn) < 0.05) continue;
       const side = turn > 0 ? -1 : 1, off = (W / 2 + 1.4) * side;
       const cone = new THREE.Group(); cone.position.set(p.x - t.z * off, 0, p.z + t.x * off);
@@ -106,207 +103,315 @@ export class KartGame extends MiniGame {
       box(0.4, 0.04, 0.4, '#f28c28', 0, 0.02, 0, cone); box(0.3, 0.08, 0.3, '#ffffff', 0, 0.3, 0, cone);
       s.add(cone);
     }
-    // 부스터 (노란 화살표)
-    this.boosts = [70, 200, 330].map((i) => {
-      const p = this.pts[i], t = this.tan[i], g = new THREE.Group();
+    // 부스터 (노란 화살표) — 패드마다 재질 하나: 내 cooldown 동안 어둡게
+    this.padViews = this.track.pads.map((pad) => {
+      const p = pad.p, t = tan[pad.index], g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: '#ffd23f' });
       g.position.set(p.x, 0.05, p.z); g.rotation.y = Math.atan2(t.x, t.z);
-      for (let k = 0; k < 3; k++) { const a = box(1.4, 0.03, 0.3, '#ffd23f', 0, 0, -0.6 + k * 0.6, g); a.material = new THREE.MeshBasicMaterial({ color: '#ffd23f' }); box(0.3, 0.031, 0.5, '#ffd23f', -0.5, 0, -0.75 + k * 0.6, g).rotation.y = 0.6; box(0.3, 0.031, 0.5, '#ffd23f', 0.5, 0, -0.75 + k * 0.6, g).rotation.y = -0.6; }
-      s.add(g); return { i, g };
+      for (let k = 0; k < 3; k++) { box(1.4, 0.03, 0.3, mat, 0, 0, -0.6 + k * 0.6, g); box(0.3, 0.031, 0.5, mat, -0.5, 0, -0.75 + k * 0.6, g).rotation.y = 0.6; box(0.3, 0.031, 0.5, mat, 0.5, 0, -0.75 + k * 0.6, g).rotation.y = -0.6; }
+      s.add(g); return { g, mat, flash: 0 };
     });
-    // 주변 나무·관중석·시험장 건물
     for (let i = 0; i < 40; i++) {
       const a = (i / 40) * Math.PI * 2, x = Math.cos(a) * (44 + r() * 8), z = Math.sin(a) * (32 + r() * 6);
       const t = makeTree(r, r() < 0.5 ? 'pine' : 'round'); t.position.set(x, 0, z); t.scale.setScalar(1.4); s.add(t);
     }
-    box(10, 4, 5, '#e8e4dc', -15, 2, 0, s); box(10.4, 0.3, 5.4, '#2f7fd8', -15, 4.1, 0, s); // 트랙 안쪽 시험장 건물
+    box(10, 4, 5, '#e8e4dc', -15, 2, 0, s); box(10.4, 0.3, 5.4, '#2f7fd8', -15, 4.1, 0, s);
     const bs = new THREE.Mesh(rbox(6, 1, 0.1), toonMat({ map: signTexture('운전면허시험장', { w: 128, h: 22, size: 14, bg: '#ffffff', fg: '#1f4f9a' }) }));
     bs.position.set(-15, 3, 2.55); s.add(bs);
-    // 카트 4대
-    this.karts = KARTS.map((k, i) => {
-      const g = makeKart(k.body); s.add(g);
-      const kt = { g, i, name: k.name, user: i === 0, pos: new THREE.Vector3(), heading: 0, v: 0, idx: 0, lap: 0, prog: 0, done: false, rank: 0, finishT: 0, boost: 0, skill: 0, lane: 0 };
+    // 카트 4대 (보이는 것만 · 물리는 코어). 플레이어 몸체는 경기마다 외형 snapshot 으로 바꿔 끼움
+    this.groups = KARTS.map((k, i) => {
+      const g = new THREE.Group(); s.add(g);
       if (i > 0) {
+        g.add(makeKart(k.body));
         const av = new Avatar(npcSkin({ shirt: k.body, pants: '#3a3f4a', hair: HAIRS[(i * 2) % HAIRS.length], skin: TONES[i % TONES.length] }), { height: 1.2 });
-        av.root.position.set(0, 0.25, -0.15); g.add(av.root); kt.av = av;
+        av.root.position.set(0, 0.25, -0.15); g.add(av.root); g.userData.av = av;
       }
-      return kt;
+      return g;
     });
-    this.me = this.karts[0];
+    this.bodyResult = { body: makeKart(KARTS[0].body), source: 'fallback', reason: 'not-prepared', snapshot: null, applied: [] };
+    this.groups[0].add(this.bodyResult.body);
+    this.effects = new KartEffects(s, KARTS.length);
+    this.groups.forEach((g, i) => this.effects.attachFlame(i, g));
+    this.rig = new CameraRig(this.camera, this.baseFov);
     this.camera.position.set(0, 6, 10);
+    this.inputs = new InputModeTracker();
+    this.perf = { marks: {}, frames: [] };
+    // 탭이 숨으면 simulation · AI · 입력 · race clock 을 같이 멈춤
+    this.onVisibility = () => {
+      if (!this.stepper) return;
+      if (document.hidden) { this.stepper.pause(); this.mark('pause'); }
+      else { this.stepper.resume(); this.lastFrame = this.clock(); this.mark('resume'); }
+    };
+    document.addEventListener('visibilitychange', this.onVisibility);
   }
 
   onAvatar() {
-    for (const c of [...this.me.g.children]) if (c.userData.rider) this.me.g.remove(c);
+    const g = this.groups[0];
+    for (const c of [...g.children]) if (c.userData.rider) g.remove(c);
     this.player.userData.rider = true;
     this.player.scale.setScalar(1.2 / 1.6);
     this.player.position.set(0, 0.25, -0.15); this.player.rotation.y = 0;
-    this.me.g.add(this.player);
-    this.me.av = this.avatar;
+    g.add(this.player);
+    g.userData.av = this.avatar;
+  }
+
+  get difficulty() { const d = prefs.get(DIFF_KEY); return DIFFICULTIES[d] ? d : DEFAULT_DIFFICULTY; }
+  get sensitivity() { const v = prefs.get(SENS_KEY); return STEER_SENSITIVITY[v] ? v : DEFAULT_SENSITIVITY; }
+  get shakeOn() { return prefs.get(SHAKE_KEY) !== false; }
+
+  // 들어올 때 한 번 외형을 준비 (최대 3초 · 실패하면 기본 카트). 경기 중에는 바꾸지 않음
+  prepareBody() {
+    if (this.bodyPrep) return this.bodyPrep;
+    this.perf.marks.bodyStart = this.clock();
+    const raw = this.ctx?.kart?.appearance?.() ?? null;
+    this.bodyPrep = buildRaceBody(raw).then((res) => {
+      this.perf.marks.bodyReady = this.clock();
+      if (this.state === 'play') { disposeRaceBody(res); return res; } // 이미 달리는 중이면 늦은 교체 안 함
+      disposeRaceBody(this.bodyResult);
+      this.bodyResult = res; this.groups[0].add(res.body);
+      return res;
+    });
+    return this.bodyPrep;
+  }
+
+  start() {
+    this.meta = this.constructor.meta;
+    this.prepareBody();
+    if (this.chosen) this.perf.marks.start = this.clock();
+    super.start();
   }
 
   reset() {
-    // 출발선 뒤 2×2 격자
-    this.karts.forEach((k, i) => {
-      const back = 3 + Math.floor(i / 2) * 3.2, side = (i % 2 ? 1 : -1) * 1.4;
-      const j = (N - Math.round(back / (this.len / N))) % N, p = this.pts[j], t = this.tan[j];
-      k.pos.set(p.x - t.z * side, 0, p.z + t.x * side);
-      k.heading = Math.atan2(t.x, t.z); k.v = 0; k.idx = j; k.lap = -1; k.done = false; k.rank = 0; k.finishT = 0; k.boost = 0; k.half = true;
-      k.skill = 13.0 + Math.random() * 1.2 - (i === 3 ? 1.0 : 0); k.lane = (Math.random() - 0.5) * 2.4; k.drift = false;
-      k.g.position.copy(k.pos); k.g.rotation.set(0, k.heading, 0);
-    });
-    this.finished = 0; this.endT = 0;
+    const seed = (this.ctx?.seed?.() ?? (crypto.getRandomValues(new Uint32Array(1))[0] >>> 0)) || 1;
+    this.seed = seed;
+    this.race = createRace({ seed, hz: SIM_HZ });
+    this.me = this.race.karts[0];
+    this.ais = createRoster({ difficulty: this.difficulty, rng: seededRng(seed) });
+    this.stepper = new FixedStep(SIM_HZ);
+    this.inputs = new InputModeTracker();
+    this.record = startRecord({ vehicleId: this.bodyResult.snapshot?.vehicleId ?? null, difficulty: this.difficulty });
+    this.trace = DEV ? createTrace(this.race) : null;
+    this.renderPrev = this.race.karts.map((k) => ({ x: k.position.x, z: k.position.z, h: k.heading }));
+    this.endT = 0; this.place = 0; this.lastFrame = null; this.recoverKey = false; this.sfxPair = {};
+    this.effects.reset();
+    for (const p of this.padViews) { p.mat.color.set('#ffd23f'); p.flash = 0; }
+    this.perf.frames = []; this.perf.marks.controllable = null;
     this.overlay();
-    this.cam(1);
+    this.syncAll(1);
+    this.rig.snap(this.view());
   }
 
   overlay() {
-    const o = $('miniOverlay');
-    const mm = document.createElement('canvas'); mm.className = 'kart-map'; mm.width = 170; mm.height = 120;
-    o.appendChild(mm); this.mm = mm;
-    const sp = document.createElement('div'); sp.className = 'kart-speed'; o.appendChild(sp); this.spEl = sp;
-  }
-  drawMap() {
-    const g = this.mm.getContext('2d'), W2 = this.mm.width, H2 = this.mm.height, k = 2.2;
-    const tx = (x) => W2 / 2 + x * k, tz = (z) => H2 / 2 + z * k;
-    g.clearRect(0, 0, W2, H2); g.fillStyle = 'rgba(40,60,30,0.6)'; g.fillRect(0, 0, W2, H2);
-    g.strokeStyle = '#d8d8d8'; g.lineWidth = 6; g.beginPath();
-    this.pts.forEach((p, i) => (i ? g.lineTo(tx(p.x), tz(p.z)) : g.moveTo(tx(p.x), tz(p.z)))); g.closePath(); g.stroke();
-    for (const c of [...this.karts].reverse()) { g.fillStyle = KARTS[c.i].body; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.arc(tx(c.pos.x), tz(c.pos.z), c.user ? 5 : 3.5, 0, Math.PI * 2); g.fill(); g.stroke(); }
-  }
-
-  // 가장 가까운 중심선 샘플 (지난 위치 근처만 찾음)
-  nearest(k) {
-    let best = k.idx, bd = Infinity;
-    for (let d = -25; d <= 40; d++) { const j = (k.idx + d + N) % N, p = this.pts[j]; const dd = (p.x - k.pos.x) ** 2 + (p.z - k.pos.z) ** 2; if (dd < bd) { bd = dd; best = j; } }
-    return { j: best, dist: Math.sqrt(bd) };
+    const o = document.getElementById('miniOverlay');
+    this.hud?.dispose();
+    this.hud = new KartHud(o, this.track, KARTS.map((k) => k.body));
+    const opts = document.createElement('div'); opts.className = 'kart-opts';
+    const btn = (label, fn) => { const b = document.createElement('button'); b.className = 'btn small'; b.textContent = label; b.onclick = () => { sfx.click(); b.blur(); fn(b); }; opts.appendChild(b); return b; };
+    // 난이도는 출발 전에만 바꿈 (바꾸면 같은 화면에서 다시 출발)
+    this.diffBtn = btn(`난이도 ${DIFF_LABEL[this.difficulty]}`, () => {
+      if (this.state !== 'countdown') return;
+      const order = Object.keys(DIFFICULTIES), next = order[(order.indexOf(this.difficulty) + 1) % order.length];
+      prefs.set(DIFF_KEY, next); this.restart();
+    });
+    btn(`핸들 감도 ${SENS_LABEL[this.sensitivity]}`, (b) => { const order = Object.keys(STEER_SENSITIVITY), next = order[(order.indexOf(this.sensitivity) + 1) % order.length]; prefs.set(SENS_KEY, next); b.textContent = `핸들 감도 ${SENS_LABEL[next]}`; });
+    btn(`화면 흔들림 ${this.shakeOn ? '켬' : '끔'}`, (b) => { prefs.set(SHAKE_KEY, !this.shakeOn); b.textContent = `화면 흔들림 ${this.shakeOn ? '켬' : '끔'}`; });
+    o.appendChild(opts); this.optsEl = opts;
   }
 
-  drive(k, dt, throttle, steer, drift) {
-    const near = this.nearest(k);
-    // 바퀴 세기: 출발선(0번 샘플)을 앞으로 지나가면 +1 (반 바퀴 지점을 거쳐야 인정)
-    if (near.j > N * 0.4 && near.j < N * 0.6) k.half = true;
-    if (k.idx > N * 0.85 && near.j < N * 0.15 && k.half) { k.lap++; k.half = false; if (k.lap >= 1 && k.user && k.lap < LAPS) { sfx.gold(); this.float(k.pos.clone().add(new THREE.Vector3(0, 2.4, 0)), `${k.lap + 1}바퀴째!${k.lap + 1 === LAPS ? ' 마지막!' : ''}`, 'gold'); } }
-    k.idx = near.j;
-    k.prog = k.lap * N + k.idx;
-    const off = near.dist > W / 2 + 0.3;           // 도로 밖
-    let maxV = (k.user ? 14 : k.skill) * (off ? 0.45 : 1);
-    if (k.boost > 0) { k.boost -= dt; maxV += 7; }
-    if (throttle > 0) k.v += (maxV - k.v) * Math.min(1, dt * (k.v < maxV ? 1.1 : 3));
-    else if (throttle < 0) k.v = Math.max(-4, k.v - dt * (k.v > 0 ? 22 : 6));
-    else k.v *= Math.exp(-dt * (off ? 1.8 : 0.7));
-    if (off && k.v > maxV) k.v += (maxV - k.v) * Math.min(1, dt * 3);
-    // 핸들: 속도가 있을 때만 돌고, 드리프트면 더 많이 돎
-    const grip = Math.min(1, Math.abs(k.v) / 4) * Math.sign(k.v || 1);
-    k.heading -= steer * dt * (drift ? 2.9 : 2.1) * grip;
-    if (drift && Math.abs(k.v) > 6) k.v *= Math.exp(-dt * 0.25);
-    k.pos.x += Math.sin(k.heading) * k.v * dt; k.pos.z += Math.cos(k.heading) * k.v * dt;
-    // 바깥 경계 (타이어 벽): 도로에서 너무 멀어지면 밀어 넣음
-    if (near.dist > W / 2 + 4) {
-      const p = this.pts[near.j], dx = k.pos.x - p.x, dz = k.pos.z - p.z, d = Math.hypot(dx, dz);
-      k.pos.x = p.x + (dx / d) * (W / 2 + 4); k.pos.z = p.z + (dz / d) * (W / 2 + 4); k.v *= 0.6;
-      if (k.user) sfx.hurt();
+  // CamControl(live) 이 경기 중 켜고 끌 때: 입력 장치만 바뀜. 속도·드리프트·경기 상태는 그대로
+  onInputSource(on) { this.handSteer = 0; if (!on) this.handState = null; }
+
+  keyDown(code) { if (code === 'KeyR') this.recoverKey = true; }
+
+  // 키보드 + 손 → 실제로 차에 넣을 입력. 누가 어떤 동작에 기여했는지 inputMode 에 기록
+  readInput(dt) {
+    const keys = this.keysRef || new Set(), sens = this.sensitivity;
+    const kb = {
+      throttle: keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0,
+      brake: keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0,
+      steer: steerCurve((keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0), sens),
+      drift: keys.has('Space'), recover: this.recoverKey,
+    };
+    this.recoverKey = false;
+    const input = { ...kb };
+    let hand = null;
+    const cam = this.camCtl.on && this.camCtl.hands;
+    if (cam) {
+      const a = cam.wheel(), hs = cam.fresh;
+      if (a !== null) {
+        const u = Math.min(1, Math.max(0, (Math.abs(a) - HAND_DEAD) / (HAND_FULL - HAND_DEAD)));
+        this.handSteer += (Math.sign(a) * u - this.handSteer) * Math.min(1, dt * 8);
+        const open = hs.every((h) => h.shape === 'open');
+        hand = { throttle: open ? 0 : 1, brake: open ? 1 : 0, steer: steerCurve(Math.abs(this.handSteer) < 0.03 ? 0 : this.handSteer, sens), drift: Math.abs(a) > HAND_DRIFT, recover: false };
+        cam.label = hand.brake ? '✋✋ 브레이크' : hand.drift ? '🔥 드리프트!' : hand.steer ? (hand.steer > 0 ? '➡️ 오른쪽' : '⬅️ 왼쪽') : '⬆️ 앞으로';
+      } else cam.label = hs.length === 1 ? '두 손이 다 보이게 잡아요' : '';
     }
-    // 부스터
-    for (const b of this.boosts) { const p = this.pts[b.i]; if (Math.hypot(p.x - k.pos.x, p.z - k.pos.z) < 1.6 && k.boost <= 0) { k.boost = 1.0; if (k.user) { sfx.catch(10); this.float(k.pos.clone().add(new THREE.Vector3(0, 2, 0)), '부스터!', 'gold'); } } }
-    // 결승
-    if (!k.done && k.lap >= LAPS) {
-      k.done = true; this.finished++; k.rank = this.finished; k.finishT = this.duration - this.time;
-      if (k.user) { sfx.end(); this.float(k.pos.clone().add(new THREE.Vector3(0, 2.6, 0)), `${k.rank}등 골인!`, 'gold'); this.endT = 1.8; }
+    // 키보드가 누른 동작은 키보드가, 나머지는 손이 (손을 놓쳐도 키보드로 이어서 · 상태 초기화 없음)
+    const used = { throttle: 'keyboard', brake: 'keyboard', steer: 'keyboard', drift: 'keyboard' };
+    if (hand) {
+      if (!kb.throttle && !kb.brake) { input.throttle = hand.throttle; input.brake = hand.brake; used.throttle = used.brake = 'hand'; }
+      if (!kb.steer) { input.steer = hand.steer; used.steer = 'hand'; }
+      if (!kb.drift) { input.drift = hand.drift; used.drift = 'hand'; }
+    }
+    const part = (src) => ({ throttle: used.throttle === src ? input.throttle : 0, brake: used.brake === src ? input.brake : 0, steer: used.steer === src ? input.steer : 0, drift: used.drift === src ? input.drift : false, recover: src === 'keyboard' ? input.recover : false });
+    this.lastSources = { keyboard: part('keyboard'), hand: hand ? part('hand') : null };
+    return input;
+  }
+
+  mark(type) { if (this.trace) this.trace.markers.push({ tick: this.race?.tick ?? 0, type }); }
+
+  // 한 fixed step: 플레이어 입력 + AI intent → 코어
+  tick(input) {
+    const race = this.race;
+    race.karts.forEach((k, i) => { const p = this.renderPrev[i]; p.x = k.position.x; p.z = k.position.z; p.h = k.heading; });
+    const inputs = [input];
+    for (let i = 1; i < race.karts.length; i++) inputs[i] = decide(this.ais[i - 1], race.karts[i], race, this.me);
+    if (!this.me.race.finished) { this.inputs.record('keyboard', this.lastSources.keyboard); this.inputs.record('hand', this.lastSources.hand); }
+    if (this.trace) recordInput(this.trace, race.tick + 1, input);
+    const evs = stepRace(race, inputs);
+    if (this.trace && race.tick % CHECKSUM_EVERY === 0) this.trace.checksums.periodic.push(checksum(race));
+    for (const e of evs) this.onRaceEvent(e);
+  }
+
+  onRaceEvent(e) {
+    const me = this.me, mine = e.kart === 0, byId = this.race.karts, now = this.clock() / 1000;
+    this.effects.onEvent(e, byId);
+    if (e.type === 'kartHit') {
+      if (e.a === 0 || e.b === 0) { sfx.hurt(); this.rig.kick(e.strength); }
+    } else if (e.type === 'wall' && mine) { sfx.hurt(); this.rig.kick(e.speed * (e.headOn ? 1 : 0.4)); }
+    else if (e.type === 'pad') { this.padViews[e.pad].flash = 0.4; if (mine) { sfx.catch(10); this.float(this.groups[0].position.clone().add(new THREE.Vector3(0, 2, 0)), '부스터!', 'gold'); } }
+    else if (e.type === 'driftBoost' && mine) { sfx.catch(e.seconds > 1.2 ? 12 : e.seconds > 0.8 ? 8 : 4); this.hud.flash(`드리프트 부스터 ${e.seconds}초!`, 'good', 1, now); }
+    else if (e.type === 'spin' && mine) { sfx.miss(); this.hud.flash('빙글! 너무 오래 꺾었어요', 'bad', 1.2, now); }
+    else if (e.type === 'missedCheckpoint' && mine) { sfx.miss(); this.hud.flash('체크포인트를 놓쳤어요 — 바퀴로 안 쳐요', 'bad', 2, now); }
+    else if (e.type === 'recover' && mine) { sfx.miss(); this.hud.flash(`복구 +${e.penalty}초 벌점`, 'bad', 1.6, now); this.rig.snap(this.view()); }
+    else if (e.type === 'lap' && mine && me.race.lap < this.race.laps) {
+      sfx.gold();
+      this.hud.flash(me.race.lap + 1 === this.race.laps ? '마지막 바퀴!' : `${me.race.lap + 1}바퀴째!`, 'gold', 1.8, now);
+      if (e.newBest && me.race.lap > 1) this.hud.flash(`새 베스트 랩 ${e.lapTime.toFixed(2)}초!`, 'good', 1.8, now + 0.01);
+    } else if (e.type === 'finish' && mine) {
+      sfx.end(); this.float(this.groups[0].position.clone().add(new THREE.Vector3(0, 2.6, 0)), `${e.rank}등 골인!`, 'gold'); this.endT = 1.8;
     }
   }
 
-  aiStep(k, dt) {
-    if (k.done) { this.drive(k, dt, 0, 0, false); return; }
-    const look = this.pts[(k.idx + 14) % N], t = this.tan[(k.idx + 14) % N];
-    const target = new THREE.Vector3(look.x - t.z * k.lane, 0, look.z + t.x * k.lane);
-    let want = Math.atan2(target.x - k.pos.x, target.z - k.pos.z), d = want - k.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
-    // 굽은 정도에 따라 감속 + 고무줄 (너무 앞서면 살살, 뒤처지면 힘냄)
-    const t2 = this.tan[(k.idx + 30) % N], bend = 1 - (this.tan[k.idx].x * t2.x + this.tan[k.idx].z * t2.z);
-    const gap = this.me.prog - k.prog;
-    const save = k.skill;
-    k.skill = save * (1 - Math.min(0.25, bend * 0.55)) * (gap > 60 ? 1.15 : gap < -80 ? 0.9 : 1);
-    if (Math.random() < dt * 0.3) k.lane = (Math.random() - 0.5) * 2.4;
-    this.drive(k, dt, 1, THREE.MathUtils.clamp(-d * 2.2, -1, 1), Math.abs(d) > 0.5);
-    k.skill = save;
+  view() {
+    const k = this.me, p = this.renderPrev?.[0], a = this.stepper?.alpha ?? 1;
+    const x = p ? p.x + (k.position.x - p.x) * a : k.position.x, z = p ? p.z + (k.position.z - p.z) * a : k.position.z;
+    const slip = k.drift.phase === 'SLIDING' || k.drift.phase === 'ENTERING' ? k.drift.slip * k.drift.dir : 0;
+    return { x, z, heading: k.heading, speed: speedOf(k), slip: -slip };
   }
 
-  cam(snap = 0) {
-    const k = this.me, back = new THREE.Vector3(-Math.sin(k.heading) * 7, 3.6, -Math.cos(k.heading) * 7);
-    this.camera.position.lerp(k.pos.clone().add(back), snap || 0.1);
-    this.camera.lookAt(k.pos.x + Math.sin(k.heading) * 4, 0.8, k.pos.z + Math.cos(k.heading) * 4);
-    this.sun.position.set(k.pos.x - 10, 30, k.pos.z + 14); this.sun.target.position.copy(k.pos); this.sun.target.updateMatrixWorld();
+  // 코어 상태 → Three.js (렌더 프레임 사이 보간)
+  syncAll(alpha, t = 0) {
+    const ks = this.race.karts;
+    for (let i = 0; i < ks.length; i++) {
+      const k = ks[i], g = this.groups[i], p = this.renderPrev[i];
+      const x = p.x + (k.position.x - p.x) * alpha, z = p.z + (k.position.z - p.z) * alpha;
+      let dh = k.heading - p.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+      const v = speedOf(k);
+      g.position.set(x, Math.abs(Math.sin(t * 30 + i)) * 0.02 * Math.min(1, v / 5), z);
+      g.rotation.set(0, p.h + dh * alpha, -k.steer * 0.05 * Math.min(1, v / 8));
+      if (!g.visible) g.visible = true;
+      g.userData.av?.animate(0.016, t, { armsUp: k.race.finished && k.race.rank === 1 });
+    }
   }
 
-  syncKart(k, t, steer) {
-    k.g.position.set(k.pos.x, Math.abs(Math.sin(t * 30 + k.i)) * 0.02 * Math.min(1, k.v / 5), k.pos.z);
-    k.g.rotation.set(0, k.heading + (k.drift ? steer * 0.35 : 0), steer * 0.05 * Math.min(1, k.v / 8));
-    k.av?.animate(0.016, t, { armsUp: k.done && k.rank === 1 });
+  hudView() {
+    const k = this.me;
+    return { rank: k.race.finished ? k.race.rank : standings(this.race).indexOf(k) + 1, lap: Math.min(this.race.laps, k.race.lap + 1), laps: this.race.laps, timeLeft: raceTimeLeft(this.race),
+      speed: speedOf(k), driftPhase: k.drift.phase, charge: k.drift.charge, boost: k.boost.remaining, reverse: k.race.reverseWarning };
   }
 
   idle(dt, t) {
     // 카운트다운 동안 신호등: 빨강 → 노랑 → 초록
     const lit = this.state === 'countdown' ? Math.max(0, 3 - Math.ceil(this.cdT)) : 3;
     this.lightsOn.forEach((l, i) => l.material.color.set(i < lit ? (lit === 3 ? '#5fc04a' : '#e8413a') : '#330000'));
-    for (const k of this.karts) this.syncKart(k, t, 0);
-    if (this.mm) this.drawMap();
-    this.cam();
+    if (!this.race) return;
+    this.syncAll(1, t);
+    this.hud?.update(this.hudView(), this.clock() / 1000);
+    this.hud?.drawMap(this.race.karts);
+    this.rig.update(dt, this.view(), { shake: this.shakeOn });
+    this.followSun();
   }
+
+  followSun() { const g = this.groups[0].position; this.sun.position.set(g.x - 10, 30, g.z + 14); this.sun.target.position.copy(g); this.sun.target.updateMatrixWorld(); }
 
   step(dt, t) {
     this.lightsOn.forEach((l) => l.material.color.set('#5fc04a'));
-    const keys = this.keysRef;
-    let thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-    let steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-    const me = this.me;
-    me.drift = keys.has('Space') && Math.abs(steer) > 0;
-    // 손으로 하기: 두 손을 잇는 선의 기울기 = 핸들
-    const cam = this.camCtl.on && this.camCtl.hands;
-    if (cam && !thr && !steer) {
-      const a = cam.wheel(), hs = cam.fresh;
-      if (a !== null) {
-        const u = THREE.MathUtils.clamp((Math.abs(a) - HAND_DEAD) / (HAND_FULL - HAND_DEAD), 0, 1);
-        const want = Math.sign(a) * u ** 1.6;
-        this.handSteer += (want - this.handSteer) * Math.min(1, dt * 5);
-        steer = Math.abs(this.handSteer) < 0.03 ? 0 : this.handSteer;
-        thr = hs.every((h) => h.shape === 'open') ? -1 : 1;
-        me.drift = Math.abs(a) > HAND_DRIFT;
-        cam.label = thr < 0 ? '✋✋ 브레이크' : me.drift ? '🔥 드리프트!' : steer ? (steer > 0 ? '➡️ 오른쪽' : '⬅️ 왼쪽') : '⬆️ 앞으로';
-      } else cam.label = hs.length === 1 ? '두 손이 다 보이게 잡아요' : '';
+    if (this.perf.marks.controllable == null) { this.perf.marks.controllable = this.clock(); this.optsEl?.classList.add('racing'); }
+    let input = this.readInput(dt);
+    // 개발 빌드 전용: 브라우저 E2E·성능 측정 스크립트가 넣는 자동 운전 (scripts/kart-browser.mjs). 배포 빌드에는 없음
+    if (DEV && this.autopilot) { input = this.autopilot(this.me, this.race); this.lastSources = { keyboard: input, hand: null }; }
+    // 실제 프레임 간격이 너무 길면(탭 전환·멈춤) 그 시간은 버림 — 기록이 짧아지지 않음
+    const now = this.clock(), gap = this.lastFrame == null ? 0 : (now - this.lastFrame) / 1000;
+    this.lastFrame = now;
+    if (gap > MAX_FRAME_DELTA) { this.stepper.acc = 0; this.mark('pause'); this.mark('resume'); }
+    else this.stepper.advance(dt, () => this.tick(input), (m) => this.mark(m));
+    if (this.race.tick > 0) this.perf.frames.push(dt * 1000);
+    this.syncAll(this.stepper.alpha, t);
+    this.effects.update(dt, this.race.karts, this.groups);
+    for (const [i, p] of this.padViews.entries()) {
+      p.flash = Math.max(0, p.flash - dt);
+      p.mat.color.set(p.flash > 0 ? '#ffffff' : this.me.boost.padCooldowns[i] > 0 ? '#8a7a30' : '#ffd23f');
     }
-    if (!me.done) this.drive(me, dt, thr, steer, me.drift); else this.drive(me, dt, 0, 0, false);
-    for (const k of this.karts) if (!k.user) this.aiStep(k, dt);
-    // 카트끼리 부딪힘
-    for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) {
-      const A = this.karts[a], B = this.karts[b], dx = B.pos.x - A.pos.x, dz = B.pos.z - A.pos.z, d = Math.hypot(dx, dz);
-      if (d > 0 && d < 1.5) { const push = (1.5 - d) / 2; A.pos.x -= (dx / d) * push; A.pos.z -= (dz / d) * push; B.pos.x += (dx / d) * push; B.pos.z += (dz / d) * push; A.v *= 0.97; B.v *= 0.97; }
-    }
-    for (const k of this.karts) this.syncKart(k, t, k.user ? steer : 0);
-    // 순위
-    const order = [...this.karts].sort((a, b) => (a.done && b.done ? a.rank - b.rank : a.done ? -1 : b.done ? 1 : b.prog - a.prog));
-    order.forEach((k, i) => (k.place = i + 1));
-    this.spEl.textContent = `${Math.round(Math.abs(me.v) * 9)} km/h${me.boost > 0 ? ' 🔥' : ''}${me.drift ? ' 드리프트!' : ''}`;
-    this.drawMap();
-    this.cam();
+    this.hud.update(this.hudView(), now / 1000);
+    this.hud.drawMap(this.race.karts);
+    this.rig.update(dt, this.view(), { shake: this.shakeOn });
+    this.followSun();
+    this.time = raceTimeLeft(this.race); // 제한 시간 = 완료된 tick 의 active time 기준
     if (this.endT > 0) { this.endT -= dt; if (this.endT <= 0) this.finish(); }
+    else if (this.race.phase === 'done' && !this.me.race.finished) this.finish();
   }
   update(dt, t, keys) { this.keysRef = keys; super.update(dt, t, keys); }
 
-  extraText() { return this.state === 'play' || this.state === 'done' ? `${this.me.place || 4}위 · ${Math.min(LAPS, Math.max(1, this.me.lap + 1))}/${LAPS}바퀴` : ''; }
+  extraText() { return this.state === 'play' || this.state === 'done' ? `${this.hudView().rank}위 · ${this.hudView().lap}/${this.race.laps}바퀴` : ''; }
+
+  // finish · timeout · quit 공통: 이번 경기 결과를 한 번만 확정
+  finalizeRecord() {
+    if (!this.record || this.record.finalized) return this.record;
+    if (this.trace) this.trace.checksums.final = checksum(this.race);
+    const summary = kartSummary(this.race, this.me);
+    const recorder = this.ctx?.kart?.recorder?.() ?? new KartRecorder({ api: null, member: false });
+    recorder.finalize(this.record, summary, this.inputs.mode);
+    this.recorder = recorder;
+    return this.record;
+  }
+
   finish() {
     if (this.state === 'done') return;
-    const place = this.me.done ? this.me.rank : this.me.place || 4;
-    this.placePts = [120, 80, 50, 30][place - 1] * (this.me.done ? 1 : 0.3) | 0;
-    this.timeBonus = this.me.done ? Math.ceil(this.time) : 0;
-    this.score = this.placePts + this.timeBonus;
-    this.place = place;
-    this.meta = { ...this.meta, resultTitle: !this.me.done ? '시간 초과!' : place === 1 ? '1등! 합격입니다!' : `${place}등으로 골인!` };
+    const rec = this.finalizeRecord(), s = rec.summary;
+    this.place = s.dnf ? s.place : s.finishRank;
+    this.score = raceReward(rec.body);
+    this.meta = { ...this.meta, resultTitle: s.dnf ? '시간 초과!' : this.place === 1 ? '1등! 합격입니다!' : `${this.place}등으로 골인!` };
     super.finish();
   }
+  coins() { return this.score; }
   resultRows() {
-    const rows = [['순위', `${this.place}위 / 4대${this.me.done ? '' : ' (미완주)'}`], ['순위 점수', `+${this.placePts}`]];
-    if (this.timeBonus) rows.push(['남은 시간 보너스', `+${this.timeBonus}`]);
-    if (this.me.done) rows.push(['기록', `${this.me.finishT.toFixed(1)}초`]);
+    const s = this.record.summary, rows = [['순위', `${this.place}위 / 4대${s.dnf ? ' (미완주)' : ''}`]];
+    if (!s.dnf) rows.push(['기록', `${s.finishTime.toFixed(2)}초${s.penalty ? ` (벌점 +${s.penalty}초 포함)` : ''}`]);
+    rows.push(['완주 바퀴', `${s.completedLaps}/${this.race.laps}`]);
+    if (s.bestLapTime != null) rows.push(['베스트 랩', `${s.bestLapTime.toFixed(2)}초`]);
+    rows.push(['드리프트 · 부스터', `${s.driftCount}번 · ${s.boostCount}번`]);
+    rows.push(['난이도 · 조작', `${DIFF_LABEL[this.record.difficulty]} · ${{ KEYBOARD: '키보드', HAND: '손', MIXED: '키보드+손' }[this.record.inputMode]}`]);
     return rows;
   }
-  start() { this.meta = this.constructor.meta; super.start(); }
+  // onEnd 에 이번 경기 기록을 같이 넘김 (engine 이 일반 submit 대신 상세 저장 경로를 씀)
+  get kartRecord() { return this.record; }
+
+  // 도중에 나가기: 공통 동작(결과 화면 없음·보상 없음 안내)은 그대로, 카트는 DNF 기록만 남김
+  quit() {
+    if (this.state === 'play' && this.race?.activeTicks > 0 && !this.record?.finalized) {
+      const rec = this.finalizeRecord();
+      this.ctx?.kart?.onQuit?.(rec, this.recorder);
+    }
+    super.quit();
+  }
+  leave() {
+    super.leave();
+    disposeRaceBody(this.bodyResult);
+    this.bodyResult = { body: makeKart(KARTS[0].body), source: 'fallback', reason: 'left', snapshot: null, applied: [] };
+    this.groups[0].add(this.bodyResult.body);
+    this.bodyPrep = null; // 다음에 들어오면 그때 장착한 차로 다시 준비
+    this.effects.reset();
+    this.hud?.dispose(); this.hud = null;
+  }
 }
+

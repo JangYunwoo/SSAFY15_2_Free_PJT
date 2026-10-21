@@ -1,4 +1,4 @@
--- 강원 아일랜드 777: 기존 원장·멱등 작업에 연결한다. 기존 마이그레이션은 수정하지 않는다.
+-- V39 강원 아일랜드 777: 기존 원장·멱등 작업에 연결한다. 기존 마이그레이션은 수정하지 않는다.
 CREATE TABLE casino_spins (
     id UUID PRIMARY KEY,
     player_id UUID NOT NULL REFERENCES players(id),
