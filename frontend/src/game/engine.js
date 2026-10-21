@@ -62,6 +62,9 @@ import { walletApi } from '../api/walletApi.js';
 import { socialApi } from '../api/socialApi.js';
 import { mailApi } from '../api/mailApi.js';
 import { trackDriveStarted } from '../api/analyticsApi.js';
+import { voiceApi } from '../api/voiceApi.js';
+import { VoiceChat } from './voice.js';
+import { PTT_KEY } from './voiceRules.js';
 import { WALK_SPEED, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
 import { upscaleMinimap } from './minimapUpscale.js';
 
@@ -251,6 +254,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
   });
   const coop = new CoopSites({ world, net, save }); // 🏗️ 협동 건설 퀘스트 (현장 · 판 · 건물 단계)
+  // 🎙️ 근접 보이스 (로그인 주민 · "보이스 켜기" 전에는 SDK · 마이크 · 서버 연결 모두 안 함). 자원은 voice.js 가 소유
+  const VOICE_MUTED = 'voiceMuted'; // 개별 음소거한 주민 identity 목록 (회원 settings 에 저장)
+  const voice = new VoiceChat({
+    fetchToken: () => voiceApi.token(),
+    snapshot: () => {
+      const p = player.position, s = ui.get();
+      return { mode, place: myPlace(), local: { x: p.x, z: p.z }, remotes: others.voiceRemotes(), chatOpen: s.chatOpen, dialog: s.dialog, phone: s.phone };
+    },
+    publish: (v) => ui.set({ voice: v }),
+    onMutedChange: (list) => prefs.set(VOICE_MUTED, list.length ? list : undefined),
+  });
+  // 채팅창 · 대화창 · 폰 · 화면 전환이 바뀌면 바로 마이크 판단 (B 를 누른 채여도 닫힘)
+  const offVoiceGate = ui.subscribe(() => voice.refreshGate());
   // 📱 폰 앱 배지 (안 읽은 메시지 · 받은 친구 신청 · 안 읽은 메일) — 회원만, 서버가 정본
   let socialSeq = 0;
   function socialEvent(e) { ui.set({ socialEvent: { ...e, seq: ++socialSeq } }); }
@@ -335,7 +351,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     if (m !== 'interior') ui.set({ shop: null, placing: null, place: null, home: null, propertyActive: null, propertyEditing: false, marketCamera: null });
     if (m !== 'world' && car.driving) car.leave();
-    if (m === 'make' || m === 'title') { quest.stop(); story.stop(); net.close(); ui.set({ chatOpen: false, mapBig: false }); }
+    if (m === 'make' || m === 'title') { quest.stop(); story.stop(); net.close(); voice.disable(); ui.set({ chatOpen: false, mapBig: false }); }
     else if (S.name) net.open();
     if (m === 'make') { player?.position.set(0, 0, 0); rebuildPlayer(); makeView.spin = 0; }
     if (m === 'title' && player) player.visible = false;
@@ -365,6 +381,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
     if (e.defaultPrevented || (e.code === 'Escape' && e.repeat)) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    // 🎙️ B 를 누르는 동안 말하기 (보이스 버튼에 포커스가 있어도 됨). 막힐 이유가 있으면 voice.js 가 무시
+    if (e.code === PTT_KEY) { if (!e.repeat) voice.setPushToTalk(true); if (voice.active) e.preventDefault(); return; }
     if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape') return;
     if ((mode === 'world' || mode === 'interior') && ui.get().casino) {
       if (e.code === 'Escape' && !ui.get().casino.busy) { ui.set({ casino: null }); casinoPending = null; }
@@ -462,7 +480,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       else if (!e.repeat && !resultOpen && mini.state !== 'choose') mini.keyDown(e.code);
     }
   }
-  const onKeyUp = (e) => { keys.delete(e.code); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(); };
+  const onKeyUp = (e) => { if (e.code === PTT_KEY) voice.setPushToTalk(false); keys.delete(e.code); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(); };
   const onBlur = () => { keys.clear(); coop.release(); if (navigation?.automatic) stopNavigation(); };
   const onWheel = (e) => {
     if (e.target !== canvas) return;
@@ -1725,9 +1743,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async adoptAccount(me) {
       marketAppearance.clear();
       dropDrawn(); clearLocalModel(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능을 내려놓음
-      quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); coop.setSession(null);
+      quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null);
       housing.reset(); ui.set({ home: null });
       await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
+      voice.setMutedList(prefs.get(VOICE_MUTED));
       ui.set({ authExpired: false, quest: null, bag: null, questLog: null, result: null, ranking: null });
       market.refresh(api.me()); // 내 작품 · 산 작품 표시가 회원마다 다름
       void refreshPropertyBuildings();
@@ -1735,7 +1754,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     endSession() {
       marketAppearance.clear();
       dropDrawn(); clearLocalModel(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능을 내려놓음
-      quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); coop.setSession(null); save.guest(); housing.reset(); ui.set({ home: null });
+      quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); save.guest(); housing.reset(); ui.set({ home: null });
+      voice.setMutedList([]);
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
       market.refresh(null); clearPropertyBuildings();
     },
@@ -2271,6 +2291,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     openChat,
     closeChat() { ui.set({ chatOpen: false }); canvas.focus({ preventScroll: true }); },
     say(text) { net.say(text); },
+    // 🎙️ 근접 보이스 (VoiceControls · ResidentsPanel)
+    voiceEnable() {
+      if (!save.member || !save.authenticated) { toast('로그인한 주민만 보이스를 쓸 수 있어요'); return; }
+      void voice.enable();
+    },
+    voiceDisable() { voice.disable(); },
+    voiceTalk(on) { voice.setPushToTalk(on); },
+    voiceDevice(id) { void voice.setInputDevice(id); },
+    voiceMute(identity, muted) { voice.setParticipantMuted(identity, muted); },
+    voiceStartAudio() { void voice.startAudio(); },
     emote(e) {
       if (!net.online) { toast('서버와 연결되어 있을 때만 쓸 수 있어요'); return; }
       net.emote(e); if (e === 'wave') waveUntil = performance.now() + 2600;
@@ -2282,7 +2312,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       quest.dispose(); story.dispose(); offExpired();
       stopNavigation(); cancelMapPick(); mmTap.cancel();
       cancelAnimationFrame(raf);
-      net.close(); others.clear(); placeLabels.dispose(); offReviewed();
+      net.close(); voice.dispose(); offVoiceGate(); others.clear(); placeLabels.dispose(); offReviewed();
       removeEventListener('keydown', onKeyDown); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
@@ -2294,7 +2324,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   const offExpired = onSessionExpired(() => {
     if (!save.member) return;
-    marketAppearance.clear(); quest.stop(); story.stop(); save.expire(); net.close(); others.clear(); market.refresh(null);
+    marketAppearance.clear(); quest.stop(); story.stop(); save.expire(); net.close(); voice.disable(); others.clear(); market.refresh(null);
     clearPropertyBuildings();
     ui.set({ authExpired: true, bag: null, questLog: null, result: null, ranking: null, casino: null });
   });
@@ -2305,6 +2335,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast(`'${l.name}'이(가) 검수에서 반려됐어요${l.reviewNote ? `: ${l.reviewNote}` : ''}`); }
   });
   // 디버그·테스트용
-  window.__game = { api, world, cam, U, save, net, others, mk, tcam, stage, car, renderer, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get navigation() { return walkGuide.current; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  window.__game = { api, world, cam, U, save, net, others, voice, mk, tcam, stage, car, renderer, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get navigation() { return walkGuide.current; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }
