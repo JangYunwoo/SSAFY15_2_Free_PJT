@@ -117,6 +117,17 @@ class MvpPostgresTest {
         assertThat(last.path("nextCursor").isNull()).isTrue();
     }
 
+    @Test void coin_history_allows_null_reason_id() throws Exception {
+        User u=new User();
+        db.sql("UPDATE players SET coin_balance=50 WHERE id=?").param(u.player).update();
+        db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type) VALUES(?,?,50,50,'ADMIN_ADJUSTMENT')")
+                .params(UUID.randomUUID(),u.player).update();
+        var items=u.call("GET","/me/coin-transactions",null,null,200).path("items");
+        assertThat(items.size()).isEqualTo(1);
+        assertThat(items.get(0).path("reasonType").asText()).isEqualTo("ADMIN_ADJUSTMENT");
+        assertThat(items.get(0).path("reasonId").isNull()).isTrue();
+    }
+
     @Test void taxi_fare_debits_once_and_refuses_bad_fares() throws Exception {
         User u=new User();
         var ride=Map.of("destination","남산타워","fare",30);

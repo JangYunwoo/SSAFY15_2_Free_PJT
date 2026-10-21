@@ -381,8 +381,14 @@ public class QuestService {
         var rows=query.param(size+1).query().listOfRows();
         boolean more=rows.size()>size;
         var page=rows.subList(0,Math.min(rows.size(),size));
-        var items=page.stream().map(r -> Map.<String,Object>of("id",r.get("id"),"amount",r.get("amount"),"balanceAfter",r.get("balance_after"),
-            "reasonType",r.get("reason_type"),"reasonId",r.get("reason_id"),"createdAt",((java.sql.Timestamp)r.get("created_at")).toInstant().toString())).toList();
+        // reason_id 는 NULL 일 수 있다 (ADMIN_ADJUSTMENT 등). Map.of 는 null 값을 거부하므로 LinkedHashMap 을 쓴다.
+        var items=page.stream().map(r -> {
+            var item=new LinkedHashMap<String,Object>();
+            item.put("id",r.get("id")); item.put("amount",r.get("amount")); item.put("balanceAfter",r.get("balance_after"));
+            item.put("reasonType",r.get("reason_type")); item.put("reasonId",r.get("reason_id"));
+            item.put("createdAt",((java.sql.Timestamp)r.get("created_at")).toInstant().toString());
+            return item;
+        }).toList();
         String next=null;
         if (more) {
             var last=page.getLast();
