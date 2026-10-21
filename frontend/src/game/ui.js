@@ -29,7 +29,6 @@ const initial = {
   countdown: null,          // 카운트다운 글자
   result: null,             // 결과 창 { id, title, rows, score, best, isBest, coins, ranking, myRank }
   ranking: null,            // 랭킹 창 { gameId, list, loading }
-  rooms: null,              // 게임방 창 { view: 'list'|'room', list, room, me, busy, error } (roomLobby.js)
   garage: null,             // 내 차 만들기 창 { tab: 'draw' | 'mine' }
   propertyDemo: null,       // MVP 5 서버 집·가구 상태
   propertyBusy: false,
