@@ -1,0 +1,73 @@
+import { raceReward } from './kartConfig.js';
+
+// ============================================================
+//  카트 경기 결과 저장 (한 경기 = raceId 하나 · 한 번만 finalize)
+//  - 회원: 상세 API 하나만 (일반 미니게임 submit 은 부르지 않음 → 보상 이중 지급 없음)
+//    성공하면 서버 result·reward·records 가 기준. 실패해도 결과 화면은 바로 띄우고 같은 raceId·key·body 로 재시도
+//  - 손님: 서버를 부르지 않음. 같은 보상 공식으로 이번 브라우저 세션의 결과·최고 기록·벨만 한 번 갱신
+// ============================================================
+
+const uuid = () => globalThis.crypto.randomUUID();
+export const REQUEST_FIELDS = ['raceId', 'vehicleId', 'difficulty', 'inputMode', 'finishRank', 'finishTime', 'bestLapTime', 'completedLaps', 'checkpointCount', 'driftCount', 'boostCount', 'offroadTime', 'dnf'];
+
+// 경기 시작 때: raceId 와 Idempotency-Key 를 같이 만들어 끝까지 씀
+export function startRecord({ vehicleId = null, difficulty }) {
+  return { raceId: uuid(), key: uuid(), vehicleId, difficulty, finalized: false, body: null, state: 'racing', response: null, error: null };
+}
+
+// 서버가 받는 13개 필드만 (createdAt·rewardEligible·coins 는 보내지 않음)
+export function requestBody(rec, summary, inputMode) {
+  const body = {
+    raceId: rec.raceId, vehicleId: rec.vehicleId, difficulty: rec.difficulty, inputMode,
+    finishRank: summary.dnf ? null : summary.finishRank, finishTime: summary.dnf ? null : summary.finishTime,
+    bestLapTime: summary.completedLaps >= 1 ? summary.bestLapTime : null,
+    completedLaps: summary.completedLaps, checkpointCount: summary.checkpointCount,
+    driftCount: Math.min(1000, summary.driftCount), boostCount: Math.min(1000, summary.boostCount), offroadTime: Math.min(300, summary.offroadTime),
+    dnf: summary.dnf,
+  };
+  return Object.fromEntries(REQUEST_FIELDS.map((k) => [k, body[k]]));
+}
+
+const retryable = (e) => !e?.status || e.status >= 500 || e.status === 408 || e.status === 429 || e.code === 'RACE_SAVE_UNAVAILABLE';
+
+export class KartRecorder {
+  // api.submit(body, key) · guest: { apply({ reward, summary }) } · onChange(rec)
+  constructor({ api, member, guest = null, onChange = null }) { this.api = api; this.member = member; this.guest = guest; this.onChange = onChange; }
+
+  // finish · timeout · quit 모두 여기로. 같은 경기는 두 번째부터 무시하고 처음 것을 돌려줌
+  finalize(rec, summary, inputMode) {
+    if (rec.finalized) return rec;
+    rec.finalized = true; rec.summary = summary; rec.inputMode = inputMode;
+    rec.body = requestBody(rec, summary, inputMode);
+    rec.localReward = raceReward(rec.body);
+    if (!this.member) {
+      rec.state = 'guest';
+      rec.guestResult = this.guest?.apply({ reward: rec.localReward, summary: rec.body }) ?? null;
+      this.onChange?.(rec);
+      return rec;
+    }
+    rec.state = 'saving'; this.onChange?.(rec);
+    rec.pending = this.send(rec);
+    return rec;
+  }
+
+  async send(rec) {
+    try {
+      const res = await this.api.submit(rec.body, rec.key);
+      rec.state = 'saved'; rec.response = res; rec.error = null;
+    } catch (e) {
+      rec.error = { status: e?.status ?? 0, code: e?.code || 'NETWORK', message: e?.message || '' };
+      rec.state = retryable(e) ? 'failed' : 'rejected';
+    }
+    this.onChange?.(rec);
+    return rec;
+  }
+
+  // 같은 raceId · 같은 key · 같은 body 로만 다시 보냄
+  retry(rec) {
+    if (!this.member || rec.state !== 'failed') return rec.pending ?? Promise.resolve(rec);
+    rec.state = 'saving'; this.onChange?.(rec);
+    rec.pending = this.send(rec);
+    return rec.pending;
+  }
+}

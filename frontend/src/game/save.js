@@ -162,6 +162,19 @@ export class Save {
     return { best: d.best[gameId], isBest: score > prev, myRank: null };
   }
 
+  // 손님 카트 결과: 서버를 부르지 않고 이번 세션의 벨·최고 기록만 (KartRecorder 가 경기마다 한 번만 부름)
+  kartGuestResult({ reward, summary }) {
+    if (this.member) return null;
+    const d = this.data, best = d.kartBest || (d.kartBest = { finishTime: null, lapTime: null });
+    const newBestFinish = summary.finishTime != null && (best.finishTime == null || summary.finishTime < best.finishTime);
+    const newBestLap = summary.bestLapTime != null && (best.lapTime == null || summary.bestLapTime < best.lapTime);
+    if (newBestFinish) best.finishTime = summary.finishTime;
+    if (newBestLap) best.lapTime = summary.bestLapTime;
+    d.coins += reward;
+    this.publish();
+    return { newBestFinish, newBestLap, best: { ...best } };
+  }
+
   async spend(amount) {
     if (this.member) { toast(LIMITED); return false; }
     const d = this.data;
