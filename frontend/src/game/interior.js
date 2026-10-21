@@ -11,6 +11,7 @@ import { toonMat, basic, blobShadow } from './toon.js';
 import { plankTexture, signTexture } from './textures.js';
 import { makeFurniture, ghostOf } from './furniture.js';
 import { ITEMS } from '../data/catalog.js';
+import { layoutError } from './placementRules.js';
 import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePlacement, movePlacement, placementError } from './propertyDemo.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게
@@ -31,17 +32,17 @@ export const SHOP_INFO = {
   boutique: {
     title: '성수 편집샵', floor: '#e9d6c0', wall: '#fff8ec', accent: '#7fcb98', panel: 'boutique',
     keeper: { name: '세련', tag: '#3B9E7A', look: npcLook({ type: 'cat', fur: '#3b3b44', shirt: '#ffffff', pants: '#3b3b44', accent: '#ffffff' }) },
-    lines: ['어서 오세요, 성수 편집샵이에요!\n오늘 들어온 옷 구경하고 가세요~', '주민들이 직접 그린 옷도 팔아요.\n직접 그려서 올리면 팔릴 때마다 수익이 생겨요!'],
+    lines: ['어서 오세요, 성수 편집샵이에요!\n오늘 들어온 옷 구경하고 가세요~', '옷과 머리·얼굴·등 액세서리를 골라 보세요.\n회원은 한 번 구매하면 계속 사용할 수 있어요.'],
   },
   clinic: {
     title: '뷰티 성형외과', floor: '#fff0f4', wall: '#ffffff', accent: '#ff8fa3', panel: 'clinic',
     keeper: { name: '닥터 하트', tag: '#E0628A', look: npcLook({ shirt: '#ffffff', pants: '#7bc8f6', hair: '#3b2416', skin: '#ffdcbf', hairStyle: 'bob' }) },
-    lines: ['뷰티 성형외과에 오신 걸 환영해요.\n눈·입·눈썹·볼을 바꿔 드릴게요.', '거울로 미리 보고 마음에 들면 결정하세요.\n한 번에 300벨이에요.'],
+    lines: ['뷰티 성형외과에 오신 걸 환영해요.\n마음에 드는 얼굴을 골라 보세요.', '회원은 얼굴 세트를 한 번 구매하면\n다시 적용할 때는 무료예요.'],
   },
   salon: {
     title: '홍대 헤어살롱', floor: '#f2ecff', wall: '#fff8ec', accent: '#c3a6ff', panel: 'salon',
     keeper: { name: '가위손 미미', tag: '#8A6BC7', look: npcLook({ type: 'bunny', fur: '#ffd6e0', shirt: '#c3a6ff', accent: '#ff8fa3' }) },
-    lines: ['홍대 헤어살롱이에요깡총!\n오늘은 어떤 머리로 해 드릴까깡총?', '머리 모양은 150벨, 색만 바꾸면 80벨이야깡총.\n동물 친구는 털색을 바꿔 줄게!'],
+    lines: ['홍대 헤어살롱이에요깡총!\n오늘은 어떤 머리로 해 드릴까깡총?', '회원은 헤어를 구매하면 무료로 다시 장착할 수 있어깡총.\n헤어 아이템은 사람 친구 전용이야깡총!'],
   },
   furniture: {
     title: '논현 가구점', floor: '#e2c49a', wall: '#fff3d6', accent: '#ffd166', panel: 'furniture',
@@ -289,6 +290,7 @@ export class Interior {
     });
   }
   startPlacing(itemId, from = null) {
+    if (this.placementSaving) return false;
     const it = ITEMS[itemId]; if (!it) return false;
     if (this.placing) this.cancelPlacing();
     const rot = from?.rot || 0;
@@ -303,7 +305,7 @@ export class Interior {
     return true;
   }
   rotatePlacing() {
-    if (!this.placing) return;
+    if (!this.placing || this.placementSaving) return;
     const placing = this.placing;
     const nextRot = (placing.rot + 1) % 4;
     const next = this.propertyId ? clampPlacementCenter(placing.it.id, placing.x, placing.z, nextRot, this.placementLimits) : null;
@@ -317,7 +319,6 @@ export class Interior {
     this.scene.remove(p.ghost);
     if (p.from) {
       this.layout.push(p.from); this.rebuildFurniture();
-      if (!this.propertyId) this.onLayout?.(this.layout); // 서버 집은 집어 든 상태를 저장하지 않았으므로 복원만 한다.
     }
     this.placing = null;
   }
@@ -342,16 +343,17 @@ export class Interior {
   async confirmPlacing() {
     const p = this.placing; if (!p || this.placementSaving) return false;
     const { x, z } = p.ghost.position;
-    const next = { itemId: p.it.id, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, rot: p.rot };
-    if (this.propertyId) {
-      this.lastPlacementError = placementError(next.itemId, next.x, next.z, next.rot, this.layout, this.placementLimits);
+    const grid = this.propertyId ? 100 : 2;
+    const next = { itemId: p.it.id, x: Math.round(x * grid) / grid, z: Math.round(z * grid) / grid, rot: p.rot };
+    {
+      this.lastPlacementError = this.propertyId ? placementError(next.itemId, next.x, next.z, next.rot, this.layout, this.placementLimits) : layoutError([...this.layout, next]);
       if (this.lastPlacementError) return false;
       this.placementSaving = true;
       try {
         const saved = await this.onLayout?.([...this.layout, next]);
         if (saved?.ok === false) {
           this.lastPlacementError = saved.message;
-          if (saved.items) this.setLayout(saved.items);
+          if (saved.items || saved.house) this.setLayout(saved.items || saved.house);
           return false;
         }
       } catch (error) { this.lastPlacementError = error.message; return false; }
@@ -361,15 +363,16 @@ export class Interior {
     this.scene.remove(p.ghost);
     this.placing = null;
     this.rebuildFurniture();
-    if (!this.propertyId) this.onLayout?.(this.layout);
     return true;
   }
+  get saving() { return this.placementSaving; }
+  set saving(value) { this.placementSaving = value; }
   pickUp(f) {
+    if (this.saving) return;
     const i = this.layout.indexOf(f.h); if (i < 0) return;
     this.layout.splice(i, 1);
     this.rebuildFurniture();
     this.startPlacing(f.h.itemId, f.h);
-    if (!this.propertyId) this.onLayout?.(this.layout);
   }
   pickFurnitureAt(x, y) {
     if (!this.editMode || this.placing) return null;
@@ -417,7 +420,7 @@ export class Interior {
   update(dt, t, keys, busy, mirror = null) {
     if (this.drum) this.drum.rotation.y = t * 0.9;
     let f = 0, r = 0;
-    if (!busy) {
+    if (!busy && !this.saving) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) r -= 1;

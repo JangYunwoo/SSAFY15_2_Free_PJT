@@ -20,7 +20,7 @@ const CAR_BODY = 'M112 338 L112 296 Q116 268 152 262 L250 250 L318 192 Q334 178 
 const HEADLIGHT = { cx: 124, cy: 286, r: 9 };   // 실루엣 앞(왼쪽) 끝의 전조등
 const CAR_WINDOWS = 'M272 250 L326 202 Q336 194 352 194 L430 194 L430 250 Z M446 194 L516 194 Q534 194 546 208 L586 250 L446 250 Z';
 
-export default function DrawCanvas({ onReady, disabled }) {
+export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, label = '자동차' }) {
   const canvasRef = useRef(null);
   const drawing = useRef(false);
   const strokes = useRef([]);          // [{ color, px, erase, points: [[x,y], ...] }]
@@ -121,7 +121,7 @@ export default function DrawCanvas({ onReady, disabled }) {
       <div className="draw-stage">
         <canvas
           ref={canvasRef} width={W} height={H} className="draw-board"
-          aria-label="자동차 그리기 판" aria-describedby={tipId}
+          aria-label={`${label} 그리기 판`} aria-describedby={tipId}
           onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerLeave={end} onPointerCancel={end}
         />
         {/* viewBox 가 판과 같은 768×512 라서 화면이 줄면 점선·글자도 같은 비율로 줄어든다 */}
@@ -129,22 +129,22 @@ export default function DrawCanvas({ onReady, disabled }) {
           className={`draw-guide${down || count ? ' faded' : ''}`} viewBox={`0 0 ${W} ${H}`}
           aria-hidden="true" data-testid="draw-guide"
         >
-          <text x={W / 2} y={G.y - 22} textAnchor="middle" className="draw-guide-text">{GUIDE_TEXT}</text>
-          <path d={CAR_BODY} className="draw-guide-car" />
+          <text x={W / 2} y={G.y - 22} textAnchor="middle" className="draw-guide-text">{vehicleGuide ? GUIDE_TEXT : '점선 상자 안에 자유롭게 그려 주세요.'}</text>
+          {vehicleGuide && <><path d={CAR_BODY} className="draw-guide-car" />
           <path d={CAR_WINDOWS} className="draw-guide-glass" />
           <circle cx="214" cy="338" r="40" className="draw-guide-car" />
           <circle cx="566" cy="338" r="40" className="draw-guide-car" />
-          <circle {...HEADLIGHT} className="draw-guide-light" />
+          <circle {...HEADLIGHT} className="draw-guide-light" /></>}
           <rect x={G.x} y={G.y} width={G.w} height={G.h} rx="14" className="draw-guide-box" />
           <text x={G.x + 12} y={G.y + G.h - 12} className="draw-guide-label">권장 영역</text>
         </svg>
-        <svg className="draw-heading" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" data-testid="draw-heading">
+        {vehicleGuide && <svg className="draw-heading" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" data-testid="draw-heading">
           <text x={G.x / 2} y={H / 2} textAnchor="middle" className="draw-heading-front">{FRONT_LABEL}</text>
           <text x={W - G.x / 2} y={H / 2} textAnchor="middle" className="draw-heading-back">{BACK_LABEL}</text>
-        </svg>
+        </svg>}
       </div>
       <p className="draw-tip" id={tipId}>
-        {GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이고, <b>왼쪽이 차 앞</b>이에요. 바탕은 흰색으로 두세요.
+        {vehicleGuide ? <>{GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이고, <b>왼쪽이 차 앞</b>이에요. 바탕은 흰색으로 두세요.</> : <>판 가운데 <b>점선 상자</b> 안에 {label}을 자유롭게 그려 주세요. 바탕은 흰색으로 두세요.</>}
       </p>
     </div>
   );

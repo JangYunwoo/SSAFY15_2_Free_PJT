@@ -393,6 +393,12 @@ public class PropertyService {
                     if (entry.getKey().startsWith(FURNITURE_CODE_PREFIX))
                         purchased.put(entry.getKey().substring(FURNITURE_CODE_PREFIX.length()), entry.getValue());
                 });
+        // 꾸미기 상점과 집 안 가구 상점의 구매분을 함께 인정한다.
+        db.sql("SELECT item_code,quantity FROM customization_stock WHERE player_id=?").param(s.owner)
+                .query((rs, i) -> Map.entry(rs.getString(1), rs.getInt(2))).list().forEach(entry -> {
+                    var item = catalog.all().stream().filter(candidate -> candidate.id().equals(entry.getKey())).findFirst().orElse(null);
+                    if (item != null && item.furnitureKind()) purchased.merge(entry.getKey(), entry.getValue(), Integer::sum);
+                });
         if (purchased.isEmpty()) return allowed;
 
         Map<String, Integer> usedElsewhere = new HashMap<>();

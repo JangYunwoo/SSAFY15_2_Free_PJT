@@ -57,7 +57,7 @@ export default function VehiclePreview({ url, height = 280, fit = 'car' }) {
           if (wheelPolicy(obj) === 'template') pivot.add(templateWheels());
         }
       })
-      .catch(() => { if (!disposed) setError('3D 모델을 표시하지 못했어요. 파일을 다시 확인해 주세요.'); });
+      .catch(() => { if (!disposed) setError('3D 모델을 불러오지 못했어요. 생성 서버와 모델 파일을 확인해 주세요.'); });
 
     const onDown = (e) => { dragging = true; auto = false; lastX = e.clientX; };
     const onMove = (e) => { if (dragging) { spin += (e.clientX - lastX) * 0.01; lastX = e.clientX; } };
