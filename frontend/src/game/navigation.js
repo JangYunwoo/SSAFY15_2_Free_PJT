@@ -1,3 +1,4 @@
+import { NX, NZ } from './mapConst.js';
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 // Follow corners in order and cap each step so slow frames cannot overshoot.
@@ -29,7 +30,7 @@ export function clearSegment(canWalk, a, b) {
 }
 
 // A* over the same collision checks used by player movement, including bridges.
-export function findWalkingRoute(canWalk, start, target, { width = 264, height = 220, step = 0.5, radius = 1.3 } = {}) {
+export function findWalkingRoute(canWalk, start, target, { width = NX, height = NZ, step = 0.5, radius = 1.3 } = {}) {
   const cols = Math.floor(width / step), rows = Math.floor(height / step), size = cols * rows;
   const point = (id) => ({ x: (id % cols) * step - width / 2 + step / 2, z: Math.floor(id / cols) * step - height / 2 + step / 2 });
   const walk = new Int8Array(size), closed = new Uint8Array(size);

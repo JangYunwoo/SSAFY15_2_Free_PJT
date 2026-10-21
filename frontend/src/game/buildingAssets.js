@@ -21,6 +21,7 @@ export const BUILDING_ASSETS = {
 };
 
 // 물길과 기존 시설 사이의 마른 땅. 부지 전체를 예약해 나무·선로가 건물을 관통하지 않게 한다.
+// 좌표는 넓히기 전(1배) 값 — seoulMap.js LANDMARKS 에 섞이면서 W() 로 넓혀짐 (여기서 따로 쓰지 말 것)
 export const CAFE_SITES = [
   { id: 'cafe_curve', gu: '성동구', x: 49.5, z: 4.5, hw: 3.8, hd: 3.1, zone: 1, ground: 'plaza', door: [0, 3.5] },
   { id: 'cafe_timber', gu: '은평구', x: -22, z: -52, hw: 3.9, hd: 3.3, zone: 1, ground: 'plaza', door: [0, 3.7] },

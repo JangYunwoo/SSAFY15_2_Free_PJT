@@ -139,12 +139,13 @@ app:
     bonus-pool: 60
     bonus-cap: 30
     recruit-gap-ms: 180000
-    # 현장 좌표는 프론트 seoulMap.js 의 LANDMARKS 'coopsite' 와 같아야 한다. 납품함 · 조립대 · 자재 자리는 중심 기준
+    # 현장 좌표는 프론트 seoulMap.js 의 LANDMARKS 'coopsite' 를 섬 넓히기(WORLD_SCALE 1.5)로 옮긴 값과 같아야 한다
+    # (LANDMARKS 의 -7, 1.5 × 1.5). 납품함 · 조립대 · 자재 자리는 중심 기준이고 넓히지 않는다
     sites:
       - id: gwanghwa-site
         name: 광화문 공사 현장
-        x: -7.0
-        z: 1.5
+        x: -10.5
+        z: 2.25
         zone-radius: 6.0
         bin: { x: 0.0, z: 0.9 }
         slots:

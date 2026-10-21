@@ -194,9 +194,9 @@ class QuestChainPostgresTest {
         assertThat(restored.path("currentCount").asInt()).isEqualTo(1);
         assertThat(restored.path("reachedCheckpoints").get(0).asText()).isEqualTo("GYEONGBOK");
 
-        var done=u.arrive(id,"GWANGHWAMUN",2.2,-3.0,200);
+        var done=u.arrive(id,"GWANGHWAMUN",0.75,-2.5,200);
         assertThat(done.path("questRun").path("status").asText()).isEqualTo("READY_TO_CLAIM");
-        u.arrive(id,"GWANGHWAMUN",2.2,-3.0,409);
+        u.arrive(id,"GWANGHWAMUN",0.75,-2.5,409);
 
         // 동시에 다른 키로 보상을 요청해도 한 번만 지급된다.
         var pool=Executors.newFixedThreadPool(4);
@@ -242,11 +242,11 @@ class QuestChainPostgresTest {
         String run=u.accept("SEOUL_FIRST_4",201).path("questRunId").asText();
         try {
             clock.islandHour(12);
-            var day=u.arrive(run,"BUGAK_NIGHT",9.0,-12.7,422);
+            var day=u.arrive(run,"BUGAK_NIGHT",16.5,-19.55,422);
             assertThat(day.path("code").asText()).isEqualTo("CHECKPOINT_NOT_NIGHT");
             assertThat(u.call("GET","/me/quest-runs/"+run,null,null,200).path("currentCount").asInt()).isZero();
             clock.islandHour(22);
-            assertThat(u.arrive(run,"BUGAK_NIGHT",9.0,-12.7,200).path("questRun").path("status").asText()).isEqualTo("READY_TO_CLAIM");
+            assertThat(u.arrive(run,"BUGAK_NIGHT",16.5,-19.55,200).path("questRun").path("status").asText()).isEqualTo("READY_TO_CLAIM");
         } finally { clock.now=Instant.now(); }
         assertThat(u.claim(run,"night",201).path("grantedCoins").asLong()).isEqualTo(100);
         assertThat(u.balance()).isEqualTo(30+60+80+100);

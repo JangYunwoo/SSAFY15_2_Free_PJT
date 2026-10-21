@@ -3,7 +3,7 @@ import { rbox, toonMat, basic, blobShadow } from './toon.js';
 import { T, ACTOR, EX } from './seoulMap.js';
 import { nearSmallBridge } from './terrainSurface.js';
 import { sfx } from './sfx.js';
-import { carSpeedLimit, isShiftHeld, movementSteps } from './movementSpeed.js';
+import { carSpeedLimit, isShiftHeld, movementSteps, TRAVEL_SCALE } from './movementSpeed.js';
 
 // ============================================================
 //  내 차 (MVP 3): 섬 위를 달리는 자동차
@@ -152,9 +152,10 @@ export class Car {
     this.steer += (steer - this.steer) * Math.min(1, dt * 10);
     // 앞으로: 막히면 미끄러지듯 한 축만, 그것도 막히면 살짝 튕김
     const hx = Math.sin(this.heading), hz = Math.cos(this.heading);
-    const steps = movementSteps(this.v * ACTOR * dt), stepDt = dt / steps;
+    const stride = ACTOR * TRAVEL_SCALE; // 넓힌 섬에서도 같은 시간에 같은 곳까지
+    const steps = movementSteps(this.v * stride * dt), stepDt = dt / steps;
     for (let i = 0; i < steps; i++) {
-      const nx = this.pos.x + hx * this.v * ACTOR * stepDt, nz = this.pos.z + hz * this.v * ACTOR * stepDt;
+      const nx = this.pos.x + hx * this.v * stride * stepDt, nz = this.pos.z + hz * this.v * stride * stepDt;
       if (this.fits(nx, nz)) { this.pos.x = nx; this.pos.z = nz; }
       else if (this.fits(nx, this.pos.z)) { this.pos.x = nx; this.v *= 0.9; }
       else if (this.fits(this.pos.x, nz)) { this.pos.z = nz; this.v *= 0.9; }

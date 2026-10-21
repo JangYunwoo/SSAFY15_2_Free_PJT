@@ -11,7 +11,7 @@ Mode: Builder (목표: 프로젝트 시연/데모)
 이 문서의 결정은 그대로 구현했다. 아래는 구현하면서 바뀐 값과 이름이다. 본문과 다르면 이 절이 맞다.
 
 - **섬 좌표 기준으로 다시 잡은 값**: 섬은 걷기 2.1칸/초, 초고속 8.4칸/초다. 작업 구역 6칸, 상호작용 거리 1.2칸(+서버 여유 1.0칸), 목표 25회/인, 홀드 4초, 완공 300(골조 20%).
-- **현장**: 광화문광장 서쪽 `gwanghwa-site` (중심 -7, 1.5). 프론트 `LANDMARKS.coopsite`와 백엔드 `app.coop.sites`가 같은 좌표다.
+- **현장**: 광화문광장 서쪽 `gwanghwa-site` (섬 넓히기 반영 중심 -10.5, 2.25). 프론트 `LANDMARKS.coopsite`와 백엔드 `app.coop.sites`가 같은 좌표다.
 - **API**: `GET /api/v1/coop/sites`(손님도), `GET /api/v1/coop/me`, `POST /api/v1/coop/sites/{siteId}/join`, `POST /api/v1/coop/leave`, `POST /api/v1/coop/ready`. 개발용 `POST /api/v1/dev/coop/sites/{siteId}/progress`(local·test 프로필).
 - **섬 소켓 메시지**: 보내기 `coop.pick {id}` · `coop.deliver` · `coop.assemble {slot}` · `coop.assembleCancel`. 받기 `coop`(판 전체) · `coop.denied` · `coop.reward` · `coop.site` · `coop.recruit`.
 - **보내는 방법**: coop가 소켓을 직접 들고 있지 않다. 판 잠금 안에서 메시지를 모으고(`drain`), 잠금을 놓은 뒤 `Island.tell`로 보낸다. 잠금 순서 규칙은 같다.
@@ -276,7 +276,7 @@ CoopService (@Scheduled 100ms tick, 5s sweep, 현장별 활성 세션 맵)
   - 자재 목록과 상태, 납품함 재고와 예약 수, 조립 슬롯
   - 플레이어별 기여 점수(납품/조립)와 최신 위치
   - 남은 시간, 결과, 플레이어별 지급 상태, `siteStatus`
-- **DB 신규 테이블**(V36, 현재 최신은 V35):
+- **DB 신규 테이블**(V37, V36 은 섬 넓히기가 먼저 씀):
   - `site_progress(site_id PK, progress INT, max_progress INT, stage SMALLINT, updated_at)` + 시드 1행
   - `site_contributions(session_id PK, site_id FK, delta, created_at)`
 - **재사용**: `coin_transactions` 보상 원장(reason_type `GAME_REWARD`)
@@ -331,7 +331,7 @@ Approach A. 파일 구성(eng review D2, 작은 구성):
 | `coop/CoopSites.java` (신규) | 정산 트랜잭션, 현장 조회, dev 리셋 (`world` 패키지는 이미 다른 용도로 있어서 coop 안에 둠) |
 | `coop/CoopDevController.java` (신규) | local·test 프로필 전용 완공도 지정 |
 | `island/Island.java` (수정) | `coop.*` 위임, 회원 hello/disconnect/move를 coop에 알림 |
-| `db/migration/V36__coop_site_progress.sql` (신규) | 테이블 2개 + 시드 |
+| `db/migration/V37__coop_site_progress.sql` (신규) | 테이블 2개 + 시드 |
 | `application.yml` (수정) | `app.coop.*` |
 | 프론트 `game/coopClient.js` (신규) | 섬 소켓의 coop 메시지 처리(순수 상태 갱신) |
 | 프론트 `components/CoopPanel.jsx` (신규) | 대기 패널, 진행 HUD, 결과 패널 |
@@ -604,7 +604,7 @@ finding above. Run with Claude Code or Codex; checkbox as you ship.
   - Verify: `./gradlew test --tests '*CoopPostgresTest'`
 - [ ] **T5 (P1, human: ~1d / CC: ~20min)** — world — V36 마이그레이션, SiteProgressService, WorldController(+dev 리셋)
   - Surfaced by: Scope Challenge #2 (V36), 정산 트랜잭션
-  - Files: db/migration/V36__coop_site_progress.sql, world/SiteProgressService.java, world/WorldController.java
+  - Files: db/migration/V37__coop_site_progress.sql, world/SiteProgressService.java, world/WorldController.java
   - Verify: `./gradlew test --tests '*CoopPostgresTest'`
 - [ ] **T6 (P1, human: ~2d / CC: ~1h)** — frontend — coopApi, coopClient, CoopPanel, 현장 interactable·프롬프트·홀드·재접속 복귀
   - Surfaced by: Test review — user flow gaps
