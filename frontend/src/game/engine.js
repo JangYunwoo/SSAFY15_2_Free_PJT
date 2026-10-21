@@ -46,6 +46,7 @@ import { saveJob } from '../api/generationApi.js';
 import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
 import { ACTOR, WORLD_SCALE } from './seoulMap.js';
+import { buildPropertyBuildings } from './propertyBuildings.js';
 import { Housing } from './housing.js';
 import { Lottery } from './lottery.js';
 import { Loans } from './loans.js';
@@ -78,6 +79,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   await document.fonts.load('20px Jua').catch(() => {});
   await new Promise((r) => setTimeout(r, 50));
   const world = new World();
+  // 나무 위치를 뽑은 뒤 필지를 예약한다. 시드는 유지하고 필지 안 장식만 finishTrees에서 비운다.
+  const propertyBuildings = buildPropertyBuildings(world);
   const dayNight = new DayNight(world);
   buildSubway(world); // 역·선로는 교통 계획(map.transport) 그대로 · 계획이 깨지면 SeoulMap 이 오류를 던짐
   world.railway = buildRailway(world);
@@ -89,8 +92,33 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 벨 잔액
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
   const housing = new Housing(); // MVP 5 회원 집 (분양·입장·가구 배치는 서버 기준)
+  let propertyRefresh = 0;
+  const propertySession = () => ({ owner: save.playerId, epoch: sessionVersion() });
+  const isCurrentPropertySession = ({ owner, epoch }) => save.authenticated && save.playerId === owner && sessionVersion() === epoch;
+  const changedPropertySession = () => ({ ok: false, code: 'SESSION_CHANGED', message: '로그인 상태가 바뀌었어요. 다시 열어 주세요.' });
+  const clearPropertyBuildings = () => { propertyRefresh++; propertyBuildings.update([]); };
+  const refreshPropertyBuildings = async () => {
+    const request = ++propertyRefresh, session = propertySession();
+    if (!save.member || !save.authenticated) { propertyBuildings.update([]); return null; }
+    try {
+      const homes = await housing.load();
+      if (request !== propertyRefresh || !isCurrentPropertySession(session)) return null;
+      propertyBuildings.update(homes.parcels);
+      return homes;
+    } catch (error) {
+      console.warn('부동산 건물 상태를 갱신하지 못했습니다.', error);
+      return null;
+    }
+  };
+  const updatePropertyBuildings = (result, session) => {
+    if (!isCurrentPropertySession(session)) return;
+    if (result?.fresh?.parcels) { propertyRefresh++; propertyBuildings.update(result.fresh.parcels); }
+    else if (result?.ok) void refreshPropertyBuildings();
+  };
   // 부동산 변경 결과: 서버가 알려 준 잔액을 반영하고 알림
-  const homeResult = (r, okMessage) => {
+  const homeResult = (r, okMessage, session) => {
+    if (!isCurrentPropertySession(session)) return changedPropertySession();
+    updatePropertyBuildings(r, session);
     const balance = r.fresh?.coinBalance ?? r.coinBalance;
     if (Number.isFinite(balance)) save.setCoins(balance);
     if (r.ok) { if (okMessage) { sfx.coin(); toast(okMessage); } }
@@ -103,6 +131,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 강가 시설 앞 강변도로는 건널목으로 (선착장·오리배·퀘스트 장소에 걸어서 닿게)
   world.openRiverCrossings([...world.interactables, ...world.piers.map((p) => ({ x: p.land?.[0], z: p.land?.[1] })), world.spawn]);
   const resumed = await save.resume();
+  void refreshPropertyBuildings();
   market.refresh(save.member && save.authenticated ? { key: `p${S.playerId}` } : null);
 
   const games = {};
@@ -465,6 +494,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
       return;
     }
+    if (nearest.kind === 'property') {
+      if (!save.member || !save.authenticated) { sfx.miss(); toast('매물 상세는 로그인한 주민만 볼 수 있어요'); return; }
+      if (!nearest.parcelId) { sfx.miss(); toast('매물 정보를 불러오는 중이에요. 잠시 뒤 다시 봐 주세요'); void refreshPropertyBuildings(); return; }
+      openShopPanel('realty', { parcelId: nearest.parcelId });
+      return;
+    }
     if (nearest.kind?.startsWith('coop')) { coop.interact(nearest); return; }
     if (nearest.kind === 'dialog') { sfx.click(); openDialog(nearest); }
     if (nearest.kind === 'quest') { sfx.click(); openDialog(nearest.npcCode ? story.talk(nearest) : quest.talk()); return; }
@@ -564,10 +599,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     });
     return true;
   }
-  function openShopPanel(kind) {
+  function openShopPanel(kind, options = {}) {
     const marketKind = Object.keys(MARKET_SHOPS).find((key) => MARKET_SHOPS[key].shop === kind);
     if (marketKind && !canTradeHere(mode, interior?.kind, marketKind)) return;
-    sfx.open(); keys.clear(); ui.set({ shop: { kind } });
+    sfx.open(); keys.clear(); ui.set({ shop: { kind, ...options } });
     if (marketKind && save.authenticated) market.refresh(api.me(), (key) => canTradeHere(mode, interior?.kind, key));
   }
   function closeShop() { ui.set({ shop: null }); showLook(); marketAppearance.render(); }
@@ -1613,12 +1648,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
       ui.set({ authExpired: false, quest: null, bag: null, questLog: null, result: null, ranking: null });
       market.refresh(api.me()); // 내 작품 · 산 작품 표시가 회원마다 다름
+      void refreshPropertyBuildings();
     },
     endSession() {
       marketAppearance.clear();
       quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); coop.setSession(null); save.guest(); housing.reset(); ui.set({ home: null });
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
-      market.refresh(null);
+      market.refresh(null); clearPropertyBuildings();
     },
     saved: () => (S.name && (!save.member || save.configured) ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
     resumed: () => resumed,
@@ -1647,6 +1683,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 시작할 때 확인이 실패했어도 지금은 세션이 살아 있을 수 있다. 안내 전에 서버에 다시 묻는다
       if (save.member && !save.authenticated) await save.resume();
       if (save.member && !save.authenticated) { ui.set({ authExpired: true }); return; }
+      void refreshPropertyBuildings();
       sfx.unlock(); sfx.open();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       story.start(questCoins, save.member && save.authenticated ? save.playerId : null);
@@ -1664,6 +1701,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       sfx.unlock(); sfx.open();
       makeLook = { ...look };
       await save.login(name, look);
+      void refreshPropertyBuildings();
       updateHomePlate();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       story.start(questCoins, save.member && save.authenticated ? save.playerId : null);
@@ -1837,7 +1875,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
     },
     // 회원 집 (MVP 5)
-    loadHomes: () => housing.load(),
+    async loadHomes() {
+      const request = ++propertyRefresh, session = propertySession();
+      const homes = await housing.load();
+      if (!isCurrentPropertySession(session)) throw Object.assign(new Error('로그인 상태가 바뀌었어요. 다시 열어 주세요.'), { code: 'SESSION_CHANGED' });
+      if (request === propertyRefresh) propertyBuildings.update(homes.parcels);
+      return homes;
+    },
     loadLottery: () => lottery.load(),
     async buyLottery(roundNo, numbers) {
       if (!save.member || !save.authenticated) { sfx.miss(); toast('로그인한 주민만 로또를 살 수 있어요'); return { ok: false }; }
@@ -1847,24 +1891,34 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return r;
     },
     async buyHome(parcelId) {
+      const session = propertySession();
       const r = await housing.buy(parcelId);
+      if (!isCurrentPropertySession(session)) return changedPropertySession();
+      updatePropertyBuildings(r, session);
       if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast('집을 샀어요! 들어가기를 눌러 보세요'); }
       else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
       return r;
     },
     // 부동산 경제: 매물 상세(서버 가격 재조회) · 수익 받기 · 팔기 · 차 세우기. 성공하면 housing 이 지갑·목록을 다시 받아 옴
-    homeDetail: (parcelId) => housing.detail(parcelId),
+    async homeDetail(parcelId) {
+      const session = propertySession(), detail = await housing.detail(parcelId);
+      if (!isCurrentPropertySession(session)) throw Object.assign(new Error('로그인 상태가 바뀌었어요. 다시 열어 주세요.'), { code: 'SESSION_CHANGED' });
+      return detail;
+    },
     async claimHomeIncome(propertyId) {
+      const session = propertySession();
       const r = await housing.claim(propertyId);
-      return homeResult(r, r.claimedIncome > 0 ? `부동산 수익 ${r.claimedIncome.toLocaleString()}벨을 받았어요` : '아직 받을 수익이 없어요 (1시간마다 쌓여요)');
+      return homeResult(r, r.claimedIncome > 0 ? `부동산 수익 ${r.claimedIncome.toLocaleString()}벨을 받았어요` : '아직 받을 수익이 없어요 (1시간마다 쌓여요)', session);
     },
     async sellHome(propertyId) {
+      const session = propertySession();
       const r = await housing.sell(propertyId);
-      return homeResult(r, `${(r.payout || 0).toLocaleString()}벨에 팔았어요${r.settledIncome > 0 ? ` · 남은 수익 ${r.settledIncome.toLocaleString()}벨도 받았어요` : ''}`);
+      return homeResult(r, `${(r.payout || 0).toLocaleString()}벨에 팔았어요${r.settledIncome > 0 ? ` · 남은 수익 ${r.settledIncome.toLocaleString()}벨도 받았어요` : ''}`, session);
     },
     async parkVehicle(vehicleAssetId, propertyId, rowVersion) {
+      const session = propertySession();
       const r = await housing.park(vehicleAssetId, propertyId, rowVersion);
-      return homeResult(r, r.changed === false ? null : propertyId ? '차를 차고에 세웠어요' : '차를 차고에서 뺐어요');
+      return homeResult(r, r.changed === false ? null : propertyId ? '차를 차고에 세웠어요' : '차를 차고에서 뺐어요', session);
     },
     async buyHomeFurniture(itemId) {
       if (!housing.active || !save.member || !save.authenticated) {
@@ -1884,7 +1938,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     // 대출로 집 사기: 모자란 만큼 은행이 빌려줘서 그 자리에서 집값으로 나감
     async buyHomeWithLoan(parcelId, loanAmount) {
+      const session = propertySession();
       const r = await loans.mortgage(parcelId, loanAmount);
+      if (!isCurrentPropertySession(session)) return changedPropertySession();
+      updatePropertyBuildings(r, session);
       if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast(`${loanAmount.toLocaleString()}벨을 빌려 집을 샀어요! 14일 안에 서울섬 은행에서 갚아요`); }
       else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
       return r;
@@ -2097,6 +2154,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const offExpired = onSessionExpired(() => {
     if (!save.member) return;
     marketAppearance.clear(); quest.stop(); story.stop(); save.expire(); net.close(); others.clear(); market.refresh(null);
+    clearPropertyBuildings();
     ui.set({ authExpired: true, bag: null, questLog: null, result: null, ranking: null });
   });
   // 내가 올린 작품의 검수 결과 알림

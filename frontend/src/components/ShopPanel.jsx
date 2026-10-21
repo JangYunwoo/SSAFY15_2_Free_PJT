@@ -208,7 +208,7 @@ const TYPE_NAMES = { STUDIO: '원룸', DELUXE: '투룸', PENTHOUSE: '펜트하�
 const CLASS_ICONS = { SMALL_GARAGE: '🅿️', WORKSHOP: '🔧', SHOP: '🏪' };
 const BUY_BLOCKERS = { PROPERTY_LIMIT_REACHED: '부동산 5개 보유 중', INSUFFICIENT_COIN: '벨 부족' };
 const num = (n) => (Number(n) || 0).toLocaleString();
-function Realty({ engine, player }) {
+function Realty({ engine, player, parcelId }) {
   const [tab, setTab] = useState('list');
   const [state, setState] = useState({ loading: true, parcels: [], mine: [], owned: null, error: null });
   const [busy, setBusy] = useState(false);
@@ -218,11 +218,25 @@ function Realty({ engine, player }) {
   const [sold, setSold] = useState(null);       // 방금 판 결과
   const [moveTo, setMoveTo] = useState({});     // vehicleAssetId → 옮길 propertyId ('' = 빼기)
   const apply = (fresh) => setState((s) => ({ ...s, loading: false, parcels: fresh.parcels, mine: fresh.mine, owned: fresh.owned, error: null }));
-  const reload = async () => {
-    try { const r = await engine.loadHomes(); setState({ loading: false, ...r, error: null }); }
-    catch (e) { setState((s) => ({ ...s, loading: false, error: e.message || '목록을 불러오지 못했어요' })); }
+  const load = async (active) => {
+    try {
+      const r = await engine.loadHomes();
+      if (active()) setState({ loading: false, ...r, error: null });
+    } catch (e) {
+      if (active()) setState((s) => ({ ...s, loading: false, error: e.message || '목록을 불러오지 못했어요' }));
+    }
   };
-  useEffect(() => { reload(); }, []);
+  const reload = () => load(() => true);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      await load(() => active);
+      if (!active || !parcelId) return;
+      try { setConfirm(await engine.homeDetail(parcelId)); }
+      catch (e) { if (active) setState((s) => ({ ...s, error: e.message || '매물 정보를 불러오지 못했어요' })); }
+    })();
+    return () => { active = false; };
+  }, [parcelId]);
   // 요청 중에는 모든 버튼을 잠금. 결과에 새 목록이 실려 오면 그대로 반영, 아니면 다시 받음
   const act = async (fn) => {
     if (busy) return null;
@@ -603,7 +617,7 @@ export default function ShopPanel({ engine }) {
         <Header title={TITLES[shop.kind]} coins={player.coins} onClose={close} />
         {account && ['boutique', 'furniture'].includes(shop.kind) && <nav className="shop-tabs" aria-label="상점 종류"><button className={`chip${section === 'custom' ? ' on' : ''}`} onClick={() => setSection('custom')}>기본 아이템</button><button className={`chip${section === 'market' ? ' on' : ''}`} onClick={() => setSection('market')}>주민 작품 거래소</button></nav>}
         {['boutique', 'salon', 'furniture', 'homeEdit'].includes(shop.kind) && <button className="btn" onClick={() => setDrawing(shop.kind === 'salon' ? 'hair' : ['furniture', 'homeEdit'].includes(shop.kind) ? 'furniture' : 'top')}>🎨 직접 그려서 만들기</button>}
-        {player.member && section === 'market' && ['boutique', 'furniture'].includes(shop.kind) ? <MemberMarket key={`${player.id}:${shop.kind}:${again}`} engine={engine} player={player} kind={shop.kind} openStudio={setStudio} startTab={again ? 'mine' : undefined} /> : player.member && ['boutique', 'clinic', 'salon', 'furniture'].includes(shop.kind) ? <CustomizationShop key={shop.kind} engine={engine} player={player} kind={shop.kind} /> : <P key={`${shop.kind}:${again}`} engine={engine} player={player} wardrobe={shop.kind === 'wardrobe'} openStudio={setStudio} startTab={again ? 'mine' : shop.market ? 'market' : undefined} />}
+        {player.member && section === 'market' && ['boutique', 'furniture'].includes(shop.kind) ? <MemberMarket key={`${player.id}:${shop.kind}:${again}`} engine={engine} player={player} kind={shop.kind} openStudio={setStudio} startTab={again ? 'mine' : undefined} /> : player.member && ['boutique', 'clinic', 'salon', 'furniture'].includes(shop.kind) ? <CustomizationShop key={shop.kind} engine={engine} player={player} kind={shop.kind} /> : <P key={`${player.id}:${shop.kind}:${shop.parcelId || ''}:${again}`} engine={engine} player={player} parcelId={shop.parcelId} wardrobe={shop.kind === 'wardrobe'} openStudio={setStudio} startTab={again ? 'mine' : shop.market ? 'market' : undefined} />}
       </div>
       {studio && <CreatorStudio kind={studio} player={player} engine={engine} onClose={() => setStudio(null)} onDone={() => { setStudio(null); setAgain((n) => n + 1); }} />}
       {drawing && <DrawingStudio key={`${player.id || player.nickname}:${drawing}`} kind={drawing} player={player} engine={engine} onClose={() => setDrawing(null)} />}
