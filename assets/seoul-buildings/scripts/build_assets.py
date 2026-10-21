@@ -12,10 +12,11 @@ import random
 from pathlib import Path
 from mathutils import Vector
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "exports"
+SOURCES = ROOT / "sources"
 RENDERS = ROOT / "renders"
-for directory in (OUT, RENDERS):
+for directory in (OUT, SOURCES, RENDERS):
     directory.mkdir(parents=True, exist_ok=True)
 random.seed(206)
 COL = None
@@ -769,6 +770,12 @@ def frame_camera(back=False):
         direction = Vector((.95, -1.25, .64)).normalized()
     if ASSET == "urban_corner_clinic" and not back:
         direction = Vector((-.95, -1.4, .76)).normalized()
+    if ASSET == "aeki_furniture_store" and not back:
+        direction = Vector((.75, -1.4, .60)).normalized()
+    if ASSET == "vovol_car_showroom" and not back:
+        direction = Vector((.85, -1.4, .52)).normalized()
+    if ASSET == "crimson_casino" and not back:
+        direction = Vector((.85, -1.4, .64)).normalized()
     camera.location = target+direction*70
     camera.rotation_euler = (target-camera.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.view_layer.update()
@@ -802,7 +809,7 @@ def export_asset():
     for area in bpy.context.screen.areas:
         if area.type == "VIEW_3D":
             area.spaces.active.region_3d.view_perspective = "CAMERA"
-    bpy.ops.wm.save_as_mainfile(filepath=str(OUT / (ASSET+".blend")))
+    bpy.ops.wm.save_as_mainfile(filepath=str(SOURCES / (ASSET+".blend")))
     # Merge by semantic group/material for inexpensive GLB draw calls.
     # Work on duplicates, leaving the editable source file intact.
     copies = []
@@ -858,7 +865,7 @@ def export_asset():
               "origin": "building center XY, road surface z=0" + ("; cafe site center +1.5m X" if ASSET.startswith("starbucks") else ""), "front_blender": "-Y",
               "glb_up": "+Y", "glb_front": "+Z",
               "notes": [("Alpha-blended glazing, decorative interior; no playable interior or collision."
-                         if ASSET in {"modern_white_villa", "urban_corner_clinic"} else "Opaque stylized glazing; exterior-only."),
+                         if ASSET in {"modern_white_villa", "urban_corner_clinic", "aeki_furniture_store", "vovol_car_showroom", "crimson_casino"} else "Opaque stylized glazing; exterior-only."),
                         "Reference-based game interpretation, not surveyed dimensions."]}
     (OUT/(ASSET+".json")).write_text(json.dumps(report, indent=2), encoding="utf-8")
     for o in copies:

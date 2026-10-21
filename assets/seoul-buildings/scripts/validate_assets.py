@@ -5,7 +5,7 @@ import math
 import struct
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 records = []
 for path in sorted((ROOT / "exports").glob("*.glb")):
     data = path.read_bytes()
@@ -27,6 +27,37 @@ for path in sorted((ROOT / "exports").glob("*.glb")):
             glazing = [m for m in doc["materials"] if material_name in m.get("name", "")]
             assert len(glazing) == 1 and glazing[0].get("alphaMode") == "BLEND"
             assert 0 < glazing[0]["pbrMetallicRoughness"]["baseColorFactor"][3] < 1
+    if path.stem == "aeki_furniture_store":
+        assert not doc.get("images"), "AEKI asset must not contain photo textures"
+        assert all("IKEA" not in n.get("name", "").upper() for n in doc.get("nodes", []))
+        glazing = [m for m in doc["materials"] if "aeki-glass" in m.get("name", "")]
+        assert len(glazing) == 1 and glazing[0].get("alphaMode") == "BLEND"
+    if path.stem == "vovol_car_showroom":
+        assert not doc.get("images"), "VOVOL must not contain source-photo textures"
+        assert all("VOLVO" not in n.get("name", "").upper() for n in doc.get("nodes", []))
+        glazing = [m for m in doc["materials"] if "vovol-glass" in m.get("name", "")]
+        assert len(glazing) == 1 and glazing[0].get("alphaMode") == "BLEND"
+        panels = [m for m in doc["materials"] if "vovol-panel-" in m.get("name", "")]
+        assert len(panels) == 3 and all(max(m.get("emissiveFactor",[0])) > 0 for m in panels)
+    if path.stem == "crimson_casino":
+        assert not doc.get("images"), "Casino should not contain photo textures"
+        for material_name in ("casino-neon", "casino-bulb"):
+            emissive = [m for m in doc["materials"] if material_name in m.get("name", "")]
+            assert len(emissive) == 1 and max(emissive[0].get("emissiveFactor", [0])) > 0
+        glazing = [m for m in doc["materials"] if "casino-glass" in m.get("name", "")]
+        assert len(glazing) == 1 and glazing[0].get("alphaMode") == "BLEND"
+    if path.stem in {"yi_sun_sin_statue", "king_sejong_statue"}:
+        assert not doc.get("images"), "Statues use authored geometry and PBR materials"
+        node_names = [n.get("name", "") for n in doc.get("nodes", [])]
+        for group in ("FIGURE", "PEDESTAL", "BRANDING"):
+            assert any(group in name for name in node_names), (path.name, group)
+    if path.stem == "noryangjin_market_interior":
+        assert not doc.get("images"), "Interior must be self-contained authored geometry"
+        glazing = [m for m in doc["materials"] if "tank-glass" in m.get("name", "")]
+        assert len(glazing) == 1 and glazing[0].get("alphaMode") == "BLEND"
+        navigation = json.loads(path.with_suffix(".navigation.json").read_text(encoding="utf-8"))
+        assert len(navigation["interaction_points"]) == 12
+        assert len(navigation["colliders"]) > 20
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(path))
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
@@ -49,10 +80,13 @@ for path in sorted((ROOT / "exports").glob("*.glb")):
                     "zero_area_triangles": zero_area,
                     "geometry_finite": True, "standalone": True})
 expected_ids = {"bank_of_korea", "starbucks_curve_dt", "starbucks_timber_dt",
-                "starbucks_garden_dt", "modern_white_villa", "urban_corner_clinic"}
+                "starbucks_garden_dt", "modern_white_villa", "urban_corner_clinic", "aeki_furniture_store",
+                "vovol_car_showroom", "crimson_casino", "noryangjin_fish_market", "noryangjin_market_interior",
+                "yi_sun_sin_statue", "king_sejong_statue"}
 assert {Path(r["file"]).stem for r in records} == expected_ids, "Missing or unexpected asset"
 report = {"blender_version": bpy.app.version_string,
           "checks": "GLB2 header, local embedded resources, Blender reimport, triangle count, finite geometry, unit scale, nonzero triangles",
           "assets": records}
-(ROOT / "validation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+(ROOT / "reports").mkdir(parents=True, exist_ok=True)
+(ROOT / "reports" / "validation.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 print("VALIDATION_OK", json.dumps(report))

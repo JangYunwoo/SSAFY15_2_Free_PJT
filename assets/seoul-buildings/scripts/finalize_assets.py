@@ -4,13 +4,13 @@ import importlib.util
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location("building_kit", ROOT / "build_assets.py")
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("building_kit", Path(__file__).with_name("build_assets.py"))
 kit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(kit)
 args = sys.argv[sys.argv.index("--")+1:]
 kit.ASSET = args[0]
-bpy.ops.wm.open_mainfile(filepath=str(ROOT / "exports" / (kit.ASSET+".blend")))
+bpy.ops.wm.open_mainfile(filepath=str(ROOT / "sources" / (kit.ASSET+".blend")))
 kit.M = {mat.name.removeprefix("MAT-"): mat for mat in bpy.data.materials}
 if "bronze" not in kit.M:
     kit.material("bronze", (.39, .25, .12), .4, 1)
