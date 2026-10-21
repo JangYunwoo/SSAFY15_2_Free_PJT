@@ -1,0 +1,209 @@
+// ============================================================
+//  그린 탈것 브라우저 E2E (Chrome DevTools Protocol · 추가 의존성 없음 · kart-browser.mjs 와 같은 방식)
+//
+//  준비: 개발 서버  npx vite --port 5173  (백엔드 없이도 됨: 손님으로 섬에 들어간다)
+//  실행: node scripts/e2e-drawn-vehicle.mjs [--url http://localhost:5173/] [--headless] [--shots <폴더>]
+//   1) 판에 마우스로 직접 그림 → "3D 탈것 만들기" → 진행 단계 → 3D 미리보기 (폴백 아님)
+//   2) 그림 파일 올리기 (피카츄 · 공 · 변기 모양 PNG) → 각각 3D 미리보기
+//   3) 빈 판 → 기본 3D 실루엣 폴백 + 안내 (오류 화면 아님)
+//   4) 확장자만 .png 인 SVG 파일 → 업로드 거절 안내 (그림으로 쓰지 않음)
+//  결과는 JSON 한 줄씩 stdout. 실패하면 종료 코드 1
+// ============================================================
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { encodePng } from '../src/vehicle/png.js';
+
+const args = process.argv.slice(2);
+const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : def; };
+const URL_ = opt('url', 'http://localhost:5173/');
+const HEADLESS = args.includes('--headless');
+const SHOTS = opt('shots', null);
+const PORT = 9234;
+const CHROME = process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(existsSync);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const out = (o) => console.log(JSON.stringify(o));
+
+// ---------- 시험 그림 (PNG 파일) ----------
+const work = mkdtempSync(join(tmpdir(), 'drawn-e2e-'));
+function picture(w, h, paint, bg = [255, 255, 255, 255]) {
+  const data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data.set(paint(x, y) ?? bg, (y * w + x) * 4);
+  return { width: w, height: h, data };
+}
+const inE = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+const FIXTURES = {
+  // 피카츄 옆모습: 노란 몸통 + 귀(검은 끝) + 빨간 볼 + 검은 눈 · 검은 테두리
+  pikachu: picture(640, 420, (x, y) => {
+    const body = inE(x, y, 320, 260, 190, 120), ear = inE(x, y, 190, 110, 30, 80) || inE(x, y, 270, 100, 30, 80);
+    if (inE(x, y, 175, 240, 14, 16)) return [20, 20, 20, 255];
+    if (inE(x, y, 175, 290, 26, 20)) return [235, 70, 60, 255];
+    if (ear && y < 60) return [20, 20, 20, 255];
+    if (body || ear) return [250, 215, 45, 255];
+    if (inE(x, y, 320, 260, 196, 126)) return [30, 30, 30, 255];
+    return null;
+  }),
+  ball: picture(400, 400, (x, y) => (inE(x, y, 200, 200, 150, 150) ? (Math.floor((x + y) / 50) % 2 ? [240, 240, 240, 255] : [230, 60, 60, 255]) : null)),
+  // 변기: 키 큰 물통 + 둥근 변기통 + 받침
+  toilet: picture(360, 520, (x, y) => {
+    if (x > 200 && x < 320 && y > 40 && y < 300) return [235, 240, 248, 255];
+    if (inE(x, y, 180, 330, 150, 70)) return [245, 245, 250, 255];
+    if (x > 120 && x < 230 && y > 330 && y < 480) return [225, 230, 240, 255];
+    return null;
+  }, [255, 255, 255, 255]),
+};
+const files = {};
+for (const [name, img] of Object.entries(FIXTURES)) { files[name] = join(work, `${name}.png`); writeFileSync(files[name], await encodePng(img)); }
+files.fakePng = join(work, 'not-really.png');
+writeFileSync(files.fakePng, '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><rect width="10" height="10"/></svg>');
+
+// ---------- Chrome + CDP ----------
+const profile = mkdtempSync(join(tmpdir(), 'drawn-chrome-'));
+const chrome = spawn(CHROME, [
+  `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+  '--window-size=1400,1000', '--force-device-scale-factor=1', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
+  ...(HEADLESS ? ['--headless=new', '--enable-unsafe-swiftshader'] : []), 'about:blank',
+], { stdio: 'ignore' });
+let ws, seq = 0;
+const pending = new Map();
+async function connect() {
+  for (let i = 0; i < 50; i++) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+      const page = list.find((t) => t.type === 'page');
+      if (page) { ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; }); break; }
+    } catch { /* 아직 안 떴음 */ }
+    await sleep(200);
+  }
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { const { res, rej } = pending.get(d.id); pending.delete(d.id); d.error ? rej(new Error(d.error.message)) : res(d.result); } };
+}
+const send = (method, params = {}) => new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params })); });
+async function evaluate(expr) {
+  const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+  return r.result.value;
+}
+async function waitFor(expr, timeout = 30000, every = 100) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) { if (await evaluate(`(()=>{try{return !!(${expr})}catch{return false}})()`)) return true; await sleep(every); }
+  throw new Error(`timeout: ${expr}`);
+}
+const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
+const buttonByText = (text) => `[...document.querySelectorAll('#garage button')].find((b) => b.textContent.trim() === ${JSON.stringify(text)})`;
+async function click(text) { await waitFor(buttonByText(text), 10000); await evaluate(`${buttonByText(text)}.click()`); }
+async function shot(name) {
+  if (!SHOTS) return;
+  mkdirSync(SHOTS, { recursive: true });
+  const { data } = await send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(data, 'base64'));
+}
+// 실제 마우스 입력으로 판에 획 긋기 (화면 좌표)
+async function stroke(points) {
+  const box = await evaluate(`(() => { const r = ${q('.draw-board')}.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+  const at = ([u, v]) => ({ x: box.x + u * box.w, y: box.y + v * box.h });
+  const p0 = at(points[0]);
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: p0.x, y: p0.y, button: 'left', buttons: 1, clickCount: 1 });
+  for (const p of points.slice(1)) { const a = at(p); await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: a.x, y: a.y, button: 'left', buttons: 1 }); }
+  const pe = at(points[points.length - 1]);
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pe.x, y: pe.y, button: 'left', buttons: 0, clickCount: 1 });
+}
+const previewState = () => evaluate(`(() => {
+  const p = ${q('[data-testid="drawn-preview"] canvas')};
+  const note = ${q('.drawn-notice')}?.textContent ?? null;
+  const size = ${q('.drawn-done .garage-size')}?.textContent ?? '';
+  if (!p) return { ok: false };
+  // 미리보기 캔버스에 실제로 무언가 그려졌는지: 가운데 줄 픽셀 중 투명하지 않은 칸 수
+  const c = document.createElement('canvas'); c.width = p.width; c.height = p.height;
+  const g = c.getContext('2d'); g.drawImage(p, 0, 0);
+  const row = g.getImageData(0, Math.floor(p.height * 0.55), p.width, 1).data;
+  let lit = 0; for (let i = 3; i < row.length; i += 4) if (row[i] > 0) lit++;
+  return { ok: true, note, size, litPixels: lit };
+})()`);
+
+const results = [];
+const check = (name, cond, extra = {}) => { results.push({ name, pass: !!cond, ...extra }); out({ name, pass: !!cond, ...extra }); };
+
+async function openGarage() {
+  await evaluate(`__game.api.openGarage('draw')`);
+  await waitFor(q('#garage .draw-board'), 15000);
+}
+async function backToBoard() { await click('다시 그리기'); await waitFor(`!${q('[data-testid="drawn-preview"]')}`, 10000); }
+
+try {
+  await connect();
+  await send('Page.enable');
+  await send('Page.navigate', { url: URL_ });
+  await waitFor('window.__game && window.__game.api', 60000, 250);
+  // 손님으로 섬에 들어감 (백엔드 없어도 됨)
+  await evaluate(`(async () => { const { defaultLook } = await import('/src/game/character.js'); await __game.api.enterWorld('그림탈것', defaultLook()); })()`);
+  await waitFor(`document.querySelector('#view') && !document.querySelector('#makeScreen')`, 30000, 250);
+  await sleep(1500);
+
+  // 1) 직접 그리기 → 3D
+  await openGarage();
+  const car = [[0.18, 0.7], [0.2, 0.45], [0.35, 0.4], [0.45, 0.25], [0.65, 0.25], [0.75, 0.42], [0.85, 0.45], [0.86, 0.7], [0.18, 0.7]];
+  await stroke(car);
+  for (const cx of [0.32, 0.7]) await stroke(Array.from({ length: 13 }, (_, i) => [cx + 0.05 * Math.cos(i / 12 * Math.PI * 2), 0.72 + 0.075 * Math.sin(i / 12 * Math.PI * 2)]));
+  await shot('1-drawn-board');
+  await click('3D 탈것 만들기');
+  const sawSteps = await waitFor(q('.drawn-steps'), 5000, 20).catch(() => false);
+  await waitFor(q('[data-testid="drawn-preview"] canvas'), 20000);
+  await sleep(800);
+  let s = await previewState();
+  check('draw→3D preview', s.ok && s.litPixels > 20 && !s.note, { ...s, sawSteps });
+  await shot('1-drawn-preview');
+
+  // 2) 그림 올리기: 피카츄 · 공 · 변기
+  await backToBoard();
+  for (const name of ['pikachu', 'ball', 'toilet']) {
+    const { root } = await send('DOM.getDocument');
+    const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#garage input[type=file]' });
+    await send('DOM.setFileInputFiles', { nodeId, files: [resolve(files[name])] });
+    await waitFor(q('.drawn-upload img'), 10000);
+    await click('3D 탈것 만들기');
+    await waitFor(q('[data-testid="drawn-preview"] canvas'), 20000);
+    await sleep(800);
+    s = await previewState();
+    check(`upload ${name}→3D preview`, s.ok && s.litPixels > 20 && !s.note, s);
+    await shot(`2-upload-${name}`);
+    await backToBoard();
+    await click('올린 그림 빼고 판에 그리기');
+  }
+
+  // 3) 빈 판 → 안내 후 멈춤 / 지운 판으로 만들면 기본 실루엣 폴백
+  await click('전부 지우기').catch(() => {});
+  await click('3D 탈것 만들기');
+  const hint = await evaluate(`${q('#garage .garage-note')}?.textContent ?? ''`);
+  check('empty board asks to draw first', /그리거나 그림을 올려/.test(hint), { hint });
+  // 흰 선만 그은 판 = 획은 있지만 그림은 비어 있음 → 폴백
+  await evaluate(`[...document.querySelectorAll('.draw-swatch')].find((b) => b.title === '흰색').click()`);
+  await stroke([[0.3, 0.5], [0.7, 0.5]]);
+  await click('3D 탈것 만들기');
+  await waitFor(q('[data-testid="drawn-preview"] canvas'), 20000);
+  await sleep(600);
+  s = await previewState();
+  check('blank drawing falls back to default 3D silhouette', s.ok && s.litPixels > 20 && /기본 3D 실루엣/.test(s.note ?? ''), s);
+  await shot('3-fallback');
+  await backToBoard();
+
+  // 4) 가짜 PNG(SVG) → 거절
+  {
+    const { root } = await send('DOM.getDocument');
+    const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#garage input[type=file]' });
+    await send('DOM.setFileInputFiles', { nodeId, files: [resolve(files.fakePng)] });
+    await waitFor(`/PNG · JPG · WebP/.test(${q('#garage .garage-note')}?.textContent ?? '')`, 5000);
+    const shown = await evaluate(`!!${q('.drawn-upload img')}`);
+    check('svg disguised as png is rejected', !shown);
+  }
+} catch (e) {
+  check('e2e run', false, { error: String(e?.stack || e) });
+} finally {
+  try { ws?.close(); } catch { /* 이미 닫힘 */ }
+  chrome.kill();
+  await sleep(500);
+  try { rmSync(profile, { recursive: true, force: true }); rmSync(work, { recursive: true, force: true }); } catch { /* 크롬이 아직 잡고 있을 수 있음 */ }
+  const failed = results.filter((r) => !r.pass);
+  out({ summary: true, total: results.length, failed: failed.length });
+  process.exit(failed.length ? 1 : 0);
+}
