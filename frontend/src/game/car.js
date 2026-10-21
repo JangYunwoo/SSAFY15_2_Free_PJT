@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rbox, toonMat, basic, blobShadow } from './toon.js';
-import { T, ACTOR, EX } from './seoulMap.js';
+import { T, ACTOR } from './seoulMap.js';
 import { nearSmallBridge } from './terrainSurface.js';
 import { sfx } from './sfx.js';
 import { carSpeedLimit, isShiftHeld, movementSteps, TRAVEL_SCALE } from './movementSpeed.js';
@@ -142,10 +142,9 @@ export class Car {
     const thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     const steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     const boost = isShiftHeld(keys);
-    // 정상 속도: 시멘트 차도(roadClass) · 광장 · 다리 · 강변도로. 황토 보행로(T.PATH)·풀밭은 비포장 속도
+    // 정상 속도: 시멘트 차도(roadClass) · 광장 · 다리. 황토 보행로(T.PATH)·풀밭은 비포장 속도
     const road = this.world.map.roadSpeedAt(this.pos.x, this.pos.z);
-    const express = this.world.map.expressAt(this.pos.x, this.pos.z) !== EX.NONE;
-    const maxV = carSpeedLimit(P, { turbo: boost, express, road });
+    const maxV = carSpeedLimit(P, { turbo: boost, road });
     if (thr > 0) this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? P.accel : 3));
     else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * P.brake) : Math.max(-P.reverse, this.v - dt * 6);
     else { this.v *= Math.exp(-dt * (road ? P.coast : P.coast * 2.5)); if (Math.abs(this.v) < 0.05) this.v = 0; }
@@ -167,7 +166,7 @@ export class Car {
     }
     this.sync(dt, t);
     const [sx, sy, sz] = this.tpl.attachment.seat, rx = hz, rz = -hx;
-    return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, road, express };
+    return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, road };
   }
 
   // 모양 맞추기: 땅 높이 · 비탈이면 앞뒤로 기울기 · 바퀴 굴리기 · 앞바퀴 꺾기

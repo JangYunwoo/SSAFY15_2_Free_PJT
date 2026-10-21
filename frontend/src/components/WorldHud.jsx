@@ -26,9 +26,8 @@ const PAD_KEYS = ['', 'KeyW', '', 'KeyA', 'KeyS', 'KeyD', '', 'ShiftLeft', ''];
 function Speedo() {
   const driving = useUi((s) => s.driving);
   const speed = useUi((s) => s.speed);
-  const express = useUi((s) => s.express);
   if (!driving) return null;
-  return <div id="speedo" className="pill" aria-live="off">🚗 <b>{speed || 0}</b> km/h {express && <em className="speedo-express">강변도로</em>} <small>E 내리기 · Shift/⚡ 터보</small></div>;
+  return <div id="speedo" className="pill" aria-live="off">🚗 <b>{speed || 0}</b> km/h <small>E 내리기 · Shift/⚡ 터보</small></div>;
 }
 
 function NavigationHud({ engine }) {
