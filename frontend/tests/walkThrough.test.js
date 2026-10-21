@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { SeoulMap, T, NX, NZ, HX, HZ } from '../src/game/seoulMap.js';
+import { SeoulMap, T, EX, NX, NZ, HX, HZ } from '../src/game/seoulMap.js';
 import { groundMasks } from '../src/game/terrainSurface.js';
 import { passableAt, clearOfColliders } from '../src/game/collision.js';
 import { buildProps } from '../src/game/props.js';
+import { findWalkingRoute } from '../src/game/navigation.js';
 
 const map = new SeoulMap();
 const { land, stream } = groundMasks(map);
@@ -81,4 +82,35 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   assert.equal(seeded, 733);
   assert.equal(props.length, 962);
   assert.equal((h >>> 0).toString(16), '221b0a7a');
+});
+
+// 한 줄로 7칸 이어진 강변도로 구간 { p, q } (6칸 떨어진 양 끝)
+function expressStretch() {
+  for (let k = 0; k < map.express.length; k++) {
+    const tx = k % NX, tz = (k / NX) | 0;
+    for (const [dx, dz] of [[1, 0], [0, 1]]) {
+      let ok = true;
+      for (let i = 0; i <= 6 && ok; i++) ok = map.inb(tx + dx * i, tz + dz * i) && map.express[map.i(tx + dx * i, tz + dz * i)] === EX.ROAD;
+      if (ok) { const p = center(k); return { p, q: { x: p.x + dx * 6, z: p.z + dz * 6 } }; }
+    }
+  }
+  throw new Error('no expressway');
+}
+
+test('people can walk on the car-only riverside expressway (it stayed blocked only while building)', () => {
+  const { p } = expressStretch();
+  assert.equal(map.carOnly(p.x, p.z), true);
+  const w = fakeWorld();
+  assert.equal(w.canWalk(p.x, p.z), true);
+  assert.equal(w.canDrive(p.x, p.z), true);
+  w.placing = true; // 섬을 짓는 동안엔 예전처럼 강변도로에 아무것도 세우지 않음
+  assert.equal(w.canWalk(p.x, p.z), false);
+  assert.equal(w.canDrive(p.x, p.z), true);
+});
+
+test('click-to-walk routes along the riverside expressway', () => {
+  const { p, q } = expressStretch(), w = fakeWorld();
+  const route = findWalkingRoute((x, z) => w.canWalk(x, z), p, q, { step: 0.5, radius: 1.3 });
+  assert.ok(route, 'walking route over the expressway');
+  assert.ok(route.some((r) => map.carOnly(r.x, r.z)), 'route uses the expressway');
 });

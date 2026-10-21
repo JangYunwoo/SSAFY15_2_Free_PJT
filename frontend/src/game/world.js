@@ -157,7 +157,7 @@ export class World {
     this.scene.background = new THREE.Color('#bfe6f7');
     this.scene.fog = new THREE.Fog('#e2f4fb', 75, 165);
     this.r = rng(2026);
-    this.placing = true; // 섬을 짓는 동안: 장식도 자리를 막음 (finishTrees 끝에서 풂)
+    this.placing = true; // 섬을 짓는 동안: 장식·강변도로도 자리를 막음 (finishTrees 끝에서 풂)
     this.colliders = [];
     this.cgrid = new Map();
     this.walkRects = [];
@@ -408,7 +408,7 @@ export class World {
     this.buildFlowers();
     this.buildGlows();
     this.buildLampMap();
-    this.placing = false; // 이제부터 걷기·운전은 장식을 지나감
+    this.placing = false; // 이제부터 걷기·운전은 장식·강변도로를 지나감
   }
 
   addMarker(x, y, z) {
@@ -791,9 +791,8 @@ export class World {
     return opened.length;
   }
 
-  // 사람·차 모두 장식물(나무·덤불·꽃 화분·벤치)을 지나감
+  // 사람·차 모두 강변도로(자동차 전용)와 장식물(나무·덤불·꽃 화분·벤치)을 지나감
   canWalk(x, z, rad = 0.3) { return this.passable(x, z, rad, false); }
-  // 차: 강변도로(자동차 전용)에도 들어갈 수 있음
   canDrive(x, z, rad = 0.12) { return this.passable(x, z, rad, true); }
   passable(x, z, rad, vehicle) { return passableAt(this, x, z, rad, vehicle); }
 
