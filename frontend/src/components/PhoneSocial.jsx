@@ -3,7 +3,8 @@ import { useUi, toast } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { socialApi } from '../api/socialApi.js';
 
-// 📱 폰 친구 · 메시지 (회원만, 서버 /api/v1/me/friends · /me/messages)
+// 📱 폰 친구 앱: 친구 목록 · 신청 · 1:1 대화 (회원만, 서버 /api/v1/me/friends · /me/messages)
+//  대화는 친구 앱 안에서 열림 (ui.phone.with = 대화 중인 친구)
 //  새 소식은 섬 WebSocket 으로 와서 ui.socialEvent 가 바뀜 → 열려 있는 화면이 서버에서 다시 받음
 
 const why = (e) => (e?.status === 401 ? '로그인하면 쓸 수 있어요' : e?.message || '불러오지 못했어요');
@@ -38,7 +39,8 @@ function useFriends() {
 }
 
 export function FriendsApp({ engine }) {
-  return <MembersOnly><Friends engine={engine} /></MembersOnly>;
+  const peer = useUi((s) => s.phone?.with);
+  return <MembersOnly>{peer ? <Chat key={peer.playerId} engine={engine} peer={peer} /> : <Friends engine={engine} />}</MembersOnly>;
 }
 
 function Friends({ engine }) {
@@ -86,7 +88,8 @@ function Friends({ engine }) {
       {state.friends.map((f) => (
         <div key={f.playerId} className="phone-row friend-row">
           <span className={`friend-dot${f.online ? ' on' : ''}`} aria-label={f.online ? '접속 중' : '접속 안 함'} />
-          <b>{f.nickname}</b><small>{f.online ? '서울섬에 있어요' : '접속 안 함'}</small>
+          <b>{f.nickname}</b>
+          <small className="friend-last">{f.last ? `${f.last.mine ? '나: ' : ''}${f.last.text}` : f.online ? '서울섬에 있어요' : '접속 안 함'}</small>
           <div className="friend-acts">
             {f.online && <button type="button" className="btn" title="친구 옆으로 자동으로 걸어가요" onClick={() => engine.goToFriend(f.nickname)}>🚶</button>}
             <button type="button" className="btn" title="메시지" onClick={() => engine.openDm(f)}>💬{f.unread > 0 && <em className="phone-badge inline">{f.unread}</em>}</button>
@@ -117,31 +120,6 @@ function Friends({ engine }) {
           </div>
         ))}
       </>}
-    </div>
-  );
-}
-
-export function MessagesApp({ engine }) {
-  const peer = useUi((s) => s.phone?.with);
-  return <MembersOnly>{peer ? <Chat key={peer.playerId} engine={engine} peer={peer} /> : <Inbox engine={engine} />}</MembersOnly>;
-}
-
-// 대화 목록: 친구마다 마지막 메시지 · 안 읽은 수
-function Inbox({ engine }) {
-  const [state, reload] = useFriends();
-  if (state.loading) return <p className="phone-empty">불러오는 중…</p>;
-  if (state.error) return <p className="phone-empty">{state.error}<br /><button type="button" className="btn" onClick={reload}>다시</button></p>;
-  if (!state.friends.length) return <p className="phone-empty">친구가 생기면 여기서 메시지를 주고받아요.<br /><button type="button" className="btn" onClick={() => engine.phoneApp('friends')}>👥 친구 찾기</button></p>;
-  return (
-    <div className="phone-list">
-      {state.friends.map((f) => (
-        <button key={f.playerId} type="button" className="phone-row inbox-row" onClick={() => engine.openDm(f)}>
-          <span className={`friend-dot${f.online ? ' on' : ''}`} aria-hidden="true" />
-          <b>{f.nickname}</b>
-          <small>{f.last ? `${f.last.mine ? '나: ' : ''}${f.last.text}` : '아직 나눈 말이 없어요'}</small>
-          <em className="inbox-meta">{f.last && <i>{ago(f.last.at)}</i>}{f.unread > 0 && <em className="phone-badge inline">{f.unread}</em>}</em>
-        </button>
-      ))}
     </div>
   );
 }
@@ -195,7 +173,7 @@ function Chat({ engine, peer }) {
   return (
     <div className="chat">
       <div className="chat-peer">
-        <button type="button" className="btn" onClick={() => engine.phoneApp('messages')}>‹ 목록</button>
+        <button type="button" className="btn" onClick={() => engine.phoneApp('friends')}>‹ 친구 목록</button>
         <b><span className={`friend-dot${online ? ' on' : ''}`} aria-hidden="true" />{peer.nickname}</b>
       </div>
       <div className="chat-log" ref={logRef} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
@@ -209,7 +187,7 @@ function Chat({ engine, peer }) {
       </div>
       <form className="chat-send" onSubmit={send}>
         <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder="메시지 보내기" autoComplete="off" aria-label={`${peer.nickname}님에게 보낼 메시지`}
-          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); engine.phoneApp('messages'); } }} />
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); engine.phoneApp('friends'); } }} />
         <button type="submit" className="btn green" disabled={sending || !text.trim()}>보내기</button>
       </form>
     </div>

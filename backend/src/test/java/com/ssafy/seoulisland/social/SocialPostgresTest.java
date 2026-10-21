@@ -19,6 +19,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.ssafy.seoulisland.mail.MailService;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -31,6 +33,7 @@ class SocialPostgresTest {
     @LocalServerPort int port;
     @Autowired JsonMapper json;
     @Autowired JdbcClient db;
+    @Autowired MailService mail;
     static final String PASSWORD = "TestPassword123!";
 
     class User {
@@ -94,6 +97,39 @@ class SocialPostgresTest {
         assertThat(a.call("POST", "/me/friends/requests", Map.of("nickname", a.name), 422).path("code").asText()).isEqualTo("SELF_FRIEND");
         assertThat(a.call("POST", "/me/friends/requests", Map.of("nickname", "없는주민" + UUID.randomUUID().toString().substring(0, 4)), 404).path("code").asText()).isEqualTo("PLAYER_NOT_FOUND");
         a.call("POST", "/me/friends/requests", Map.of("nickname", b.name, "playerId", a.player.toString()), 400); // 행위자는 세션에서만
+    }
+
+    @Test void friend_requests_and_accepts_land_in_mail_and_mail_can_be_read() throws Exception {
+        User a = new User(), b = new User(), c = new User();
+        a.ask(b, 201);
+        JsonNode inbox = b.call("GET", "/me/mail", null, 200);
+        assertThat(inbox.path("unread").asInt()).isEqualTo(1);
+        JsonNode first = inbox.path("items").get(0);
+        assertThat(first.path("kind").asText()).isEqualTo("FRIEND_REQUEST");
+        assertThat(first.path("data").path("nickname").asText()).isEqualTo(a.name);
+        assertThat(first.path("read").asBoolean()).isFalse();
+
+        b.call("POST", "/me/friends/" + a.player + "/accept", null, 200);
+        assertThat(a.call("GET", "/me/mail", null, 200).path("items").get(0).path("kind").asText()).isEqualTo("FRIEND_ACCEPTED");
+        assertThat(a.call("GET", "/me/mail/unread", null, 200).path("unread").asInt()).isEqualTo(1);
+
+        // 남의 메일은 읽음 처리 못 함 (있는지도 모름)
+        long id = first.path("id").asLong();
+        assertThat(c.call("POST", "/me/mail/" + id + "/read", null, 404).path("code").asText()).isEqualTo("MAIL_NOT_FOUND");
+        assertThat(b.call("POST", "/me/mail/" + id + "/read", null, 200).path("unread").asInt()).isZero();
+        assertThat(b.call("GET", "/me/mail", null, 200).path("items").get(0).path("read").asBoolean()).isTrue();
+        assertThat(a.call("POST", "/me/mail/read-all", null, 200).path("unread").asInt()).isZero();
+        assertThat(a.call("GET", "/me/mail/unread", null, 200).path("unread").asInt()).isZero();
+        assertThat(c.call("GET", "/me/mail", null, 200).path("items").size()).isZero();
+    }
+
+    @Test void the_same_dedupe_key_mails_only_once() {
+        UUID p = db.sql("SELECT id FROM players LIMIT 1").query(UUID.class).single();
+        assertThat(mail.send(p, MailService.Kind.LOTTERY_RESULT, "t", "b", Map.of(), "test-once:" + UUID.randomUUID())).isTrue();
+        String key = "test-twice:" + UUID.randomUUID();
+        assertThat(mail.send(p, MailService.Kind.LOTTERY_RESULT, "t", "b", Map.of(), key)).isTrue();
+        assertThat(mail.send(p, MailService.Kind.LOTTERY_RESULT, "t", "b", Map.of(), key)).isFalse();
+        assertThat(db.sql("SELECT count(*) FROM player_mail WHERE dedupe_key=?").param(key).query(Integer.class).single()).isEqualTo(1);
     }
 
     @Test void messages_are_stored_paged_and_marked_read() throws Exception {

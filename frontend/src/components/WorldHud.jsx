@@ -32,7 +32,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const touring = useUi((s) => s.touring);
   const photo = useUi((s) => s.photo);
   const phone = useUi((s) => s.phone);
-  const news = useUi((s) => (s.social?.unread || 0) + (s.social?.requests || 0));
+  const news = useUi((s) => (s.social?.unread || 0) + (s.social?.requests || 0) + (s.social?.mail || 0));
   const show = visible && !touring && !photo;
   const place = useUi((s) => s.place);
   const placing = useUi((s) => s.placing);

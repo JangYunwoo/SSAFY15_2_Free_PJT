@@ -133,6 +133,15 @@ class LotteryPostgresTest {
         var drawn = lottery.drawDue();
         assertThat(drawn).extracting(LotteryService.Drawn::roundNo).contains(round);
         assertThat(lottery.drawDue()).extracting(LotteryService.Drawn::roundNo).doesNotContain(round); // 두 번 추첨하지 않음
+        // 📱 표를 산 사람마다 메일 한 통 (당첨이면 당첨금, 아니면 낙첨)
+        for (User u : List.of(a, b, c)) {
+            var mails = db.sql("SELECT title, data->>'prize' FROM player_mail WHERE player_id=? AND kind='LOTTERY_RESULT' AND dedupe_key=?")
+                    .params(u.player, "lotto:" + roundId).query((rs, i) -> new String[] {rs.getString(1), rs.getString(2)}).list();
+            assertThat(mails).hasSize(1);
+            long prize = db.sql("SELECT COALESCE(SUM(prize),0) FROM lottery_tickets WHERE round_id=? AND player_id=?").params(roundId, u.player).query(Long.class).single();
+            assertThat(Long.parseLong(mails.get(0)[1])).isEqualTo(prize);
+            assertThat(mails.get(0)[0]).contains(prize > 0 ? "당첨!" : "결과");
+        }
 
         var r = db.sql("SELECT sales, carryover, bank_cut, leftover, status FROM lottery_rounds WHERE id=?").param(roundId)
                 .query((rs, i) -> new long[] {rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), "DRAWN".equals(rs.getString(5)) ? 1 : 0}).single();

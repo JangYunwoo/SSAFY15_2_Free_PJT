@@ -48,6 +48,7 @@ import { Lottery } from './lottery.js';
 import { Loans } from './loans.js';
 import { walletApi } from '../api/walletApi.js';
 import { socialApi } from '../api/socialApi.js';
+import { mailApi } from '../api/mailApi.js';
 import { roomApi } from '../api/roomApi.js';
 import { RoomClient } from './roomClient.js';
 import { createRoomLobby } from './roomLobby.js';
@@ -185,19 +186,30 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         }
         socialEvent({ ...m, type: 'dm' });
       },
+      // ✉️ 새 메일 (친구 신청 · 판매 · 로또 · 압류 · 부동산 수익 · 검수)
+      mail: (m) => {
+        if (!m.mail) return;
+        // 친구 신청 · 수락은 friend 소식이 이미 알렸으니 소리·말풍선은 한 번만
+        if (!m.mail.kind?.startsWith('FRIEND_')) { sfx.gold(); toast(`✉️ ${m.mail.title} · 폰 메일에서 볼 수 있어요`); }
+        ui.merge('social', { mail: (ui.get().social?.mail || 0) + 1 });
+        socialEvent({ ...m, type: 'mail' });
+        // 판매 · 당첨금 · 압류 정산은 벨이 바뀜 → 잔액 다시
+        if (['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT', 'LOAN_FORECLOSED'].includes(m.mail.kind) && save.member && save.authenticated)
+          walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
+      },
       reset: () => others.clear(),
     },
   });
-  // 📱 폰 앱 배지 (안 읽은 메시지 · 받은 친구 신청) — 회원만, 서버가 정본
+  // 📱 폰 앱 배지 (안 읽은 메시지 · 받은 친구 신청 · 안 읽은 메일) — 회원만, 서버가 정본
   let socialSeq = 0;
   function socialEvent(e) { ui.set({ socialEvent: { ...e, seq: ++socialSeq } }); }
   async function refreshSocial() {
     if (!save.member || !save.authenticated) { ui.set({ social: null }); return; }
     const owner = save.playerId;
     try {
-      const r = await socialApi.friends();
+      const [r, m] = await Promise.all([socialApi.friends(), mailApi.unread()]);
       if (owner !== save.playerId) return;
-      ui.set({ social: { unread: r.friends.reduce((n, f) => n + (f.unread || 0), 0), requests: r.incoming.length } });
+      ui.set({ social: { unread: r.friends.reduce((n, f) => n + (f.unread || 0), 0), requests: r.incoming.length, mail: m.unread || 0 } });
     } catch { /* 배지는 다음에 다시 */ }
   }
   function myPlace() {
@@ -1643,7 +1655,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mapFocus = { x, z, label }; mmv.big = Math.max(mmv.big, 2.5); mmv.cx = x; mmv.cz = z; // 그 자리를 가운데에 크게
     },
     closeBag() { ui.set({ bag: null }); },
-    // 📱 폰: app = null(홈 화면) | 'car' | 'settings' | 'friends' | 'messages' — 다른 창을 여는 앱은 폰을 닫고 그 창을 엶
+    // 📱 폰: app = null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail' — 다른 창을 여는 앱은 폰을 닫고 그 창을 엶
     openPhone(app = null) {
       if (mode !== 'world' && mode !== 'interior') return;
       if (tour || trainRide || ui.get().photo) return;
@@ -1654,10 +1666,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ phone: { app }, bag: null, questLog: null, ranking: null, garage: null });
     },
     phoneApp(app, extra) { if (ui.get().phone) { sfx.click(); ui.set({ phone: { app, ...extra } }); } },
-    // 💬 친구와 1:1 대화 열기 (폰 안)
+    // 💬 친구와 1:1 대화 열기 (폰 친구 앱 안)
     openDm(friend) {
       if (!ui.get().phone) api.openPhone();
-      if (ui.get().phone) ui.set({ phone: { app: 'messages', with: { playerId: friend.playerId, nickname: friend.nickname } } });
+      if (ui.get().phone) ui.set({ phone: { app: 'friends', with: { playerId: friend.playerId, nickname: friend.nickname } } });
     },
     refreshSocial: () => refreshSocial(),
     // 👥 섬에 있는 친구 옆으로 자동으로 걸어가기 (친구는 회원 이름으로 찾음)

@@ -256,6 +256,7 @@ JSON 글자 메시지, `t`가 종류예요. 서버는 받은 위치를 모아 �
 | ← 서버 | `chat` · `emote` · `look` | `{ id, name, text, at }` · `{ id, e }` · `{ id, look }` |
 | ← 서버 | `bye` | `{ reason: duplicate·full, message }` 다음 연결 끊김 |
 | ← 서버 | `friend` | `{ kind: request·accept·remove, from: { playerId, nickname } }` 📱 친구 신청·수락·끊기 (그 회원에게만, 저장이 커밋된 뒤) |
+| ← 서버 | `mail` | `{ mail: { id, kind, title, body, data, at, read } }` 📱 새 메일 (그 회원에게만, 저장이 커밋된 뒤). 목록·읽음은 REST `/api/v1/me/mail` |
 | ← 서버 | `dm` | `{ from: { playerId, nickname }, msg: { id, mine, text, at } }` 📱 1:1 메시지 (받는 회원에게만). 친구·메시지 자체는 REST `/api/v1/me/friends` · `/api/v1/me/messages/{playerId}` |
 
 30초 동안 아무 메시지가 없으면 서버가 접속을 정리해요. 브라우저는 끊기면 1·2·4…최대 15초 간격으로 다시 접속해요.

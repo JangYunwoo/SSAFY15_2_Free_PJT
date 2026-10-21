@@ -19,6 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.island.Island;
+import com.ssafy.seoulisland.island.IslandNotice;
+import com.ssafy.seoulisland.mail.MailService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
 /**
@@ -28,8 +30,9 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * 친구 한 쌍은 방향과 상관없이 한 줄이고 (uq_friendship_pair), A→B 와 B→A 신청이 엇갈리면 나중 쪽이 수락이 된다.
  * 메시지는 ACCEPTED 친구끼리만 보낼 수 있다.
  *
- * <p>상대에게 가는 실시간 알림({@link Notify})은 커밋된 뒤에만 섬으로 나간다 ({@link SocialRelay}).
+ * <p>상대에게 가는 실시간 알림({@link IslandNotice})은 커밋된 뒤에만 섬으로 나간다.
  * 상대가 섬에 없으면 알림은 버려지고, 다음에 폰을 열 때 DB 에서 다시 읽는다.
+ * 친구 신청 · 수락은 상대 메일함에도 남는다.
  */
 @Service
 public class SocialService {
@@ -40,16 +43,14 @@ public class SocialService {
     /** 한 사람이 메시지를 보내는 최소 간격 (도배 막기) */
     static final long SEND_GAP_MS = 300;
 
-    /** 커밋 뒤 한 회원에게 보낼 섬 소식 */
-    public record Notify(UUID to, Map<String, Object> message) {}
-
     private final JdbcClient db;
     private final Island island;
     private final ApplicationEventPublisher events;
+    private final MailService mail;
     private final Map<UUID, Long> lastSend = new ConcurrentHashMap<>();
 
-    public SocialService(JdbcClient db, Island island, ApplicationEventPublisher events) {
-        this.db = db; this.island = island; this.events = events;
+    public SocialService(JdbcClient db, Island island, ApplicationEventPublisher events, MailService mail) {
+        this.db = db; this.island = island; this.events = events; this.mail = mail;
     }
 
     // --- 친구 -----------------------------------------------------------------
@@ -151,6 +152,8 @@ public class SocialService {
             throw new ApiProblem(409, "ALREADY_REQUESTED", "상대도 방금 신청했어요. 폰을 다시 열어 확인해 주세요.");
         }
         tell(them, "request", me, myName);
+        mail.send(them, MailService.Kind.FRIEND_REQUEST, "친구 신청", myName + "님이 친구가 되고 싶어 해요. 친구 앱에서 수락할 수 있어요.",
+                Map.of("playerId", me, "nickname", myName), null);
         return Map.of("status", "PENDING", "friend", friend);
     }
 
@@ -168,6 +171,8 @@ public class SocialService {
             """).params(them, me).update();
         if (n == 0) throw new ApiProblem(404, "REQUEST_NOT_FOUND", "받은 친구 신청이 없어요. 상대가 취소했을 수 있어요.");
         tell(them, "accept", me, myName);
+        mail.send(them, MailService.Kind.FRIEND_ACCEPTED, "친구가 됐어요", myName + "님이 친구 신청을 받아 줬어요. 이제 메시지를 주고받을 수 있어요.",
+                Map.of("playerId", me, "nickname", myName), null);
     }
 
     /** 거절 · 신청 취소 · 친구 끊기 (모두 그 줄을 지움). 없어도 성공 */
@@ -222,7 +227,7 @@ public class SocialService {
         msg.put("t", "dm");
         msg.put("from", Map.of("playerId", me, "nickname", nickname(me)));
         msg.put("msg", incoming);
-        events.publishEvent(new Notify(them, msg));
+        events.publishEvent(new IslandNotice(them, msg));
         return row;
     }
 
@@ -253,7 +258,7 @@ public class SocialService {
         msg.put("t", "friend");
         msg.put("kind", kind);
         msg.put("from", Map.of("playerId", from, "nickname", fromName));
-        events.publishEvent(new Notify(to, msg));
+        events.publishEvent(new IslandNotice(to, msg));
     }
 
     private static Map<String, Object> message(long id, boolean mine, String text, Timestamp at) {

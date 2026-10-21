@@ -44,10 +44,10 @@ const initial = {
   chatOpen: false,          // 채팅 입력 중
   lottoDrawn: null,         // 마지막으로 알림 받은 로또 추첨 회차 (은행 창 새로 불러오기)
   // 📱 폰
-  phone: null,              // { app: null | 'car' | 'settings' | 'friends' | 'messages', with?: { playerId, nickname } }
+  phone: null,              // { app: null | 'car' | 'settings' | 'friends' | 'mail', with?: { playerId, nickname } (친구 앱 대화) }
   photo: null,              // 카메라 사진 모드 { shot: null | dataURL }
-  social: null,             // 회원 폰 배지 { unread, requests }
-  socialEvent: null,        // 마지막 친구·메시지 소식 { type: 'friend' | 'dm', kind?, from, msg?, seq } (열린 폰 화면이 새로 불러옴)
+  social: null,             // 회원 폰 배지 { unread(메시지), requests(받은 친구 신청), mail(안 읽은 메일) }
+  socialEvent: null,        // 마지막 친구·메시지 소식 { type: 'friend' | 'dm' | 'mail', kind?, from?, msg?, mail?, seq } (열린 폰 화면이 새로 불러옴)
 };
 
 let state = initial;

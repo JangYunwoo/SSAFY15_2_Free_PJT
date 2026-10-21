@@ -46,13 +46,17 @@ public class LoanService {
     private final TransactionTemplate tx;
     private final Duration day;
 
+    private final com.ssafy.seoulisland.mail.MailService mail;
+
     public LoanService(JdbcClient db, BusinessOperations operations, PropertyService properties, PropertyEconomyService economy,
-            PropertyClock clock, PlatformTransactionManager txManager, @Value("${app.loan.day-minutes:1440}") long dayMinutes) {
+            PropertyClock clock, PlatformTransactionManager txManager, com.ssafy.seoulisland.mail.MailService mail,
+            @Value("${app.loan.day-minutes:1440}") long dayMinutes) {
         if (dayMinutes < 1) throw new IllegalArgumentException("app.loan.day-minutes 는 1 이상이어야 합니다.");
         this.db = db;
         this.operations = operations;
         this.properties = properties;
         this.economy = economy;
+        this.mail = mail;
         this.clock = clock;
         this.tx = new TransactionTemplate(txManager);
         this.day = Duration.ofMinutes(dayMinutes);
@@ -322,6 +326,11 @@ public class LoanService {
         String name = properties.terminate(house);
         List<UUID> ids = locked.stream().map(r -> (UUID) r[0]).toList();
         db.sql("UPDATE loans SET status='FORECLOSED', closed_at=now() WHERE collateral_asset_id=? AND status='ACTIVE'").param(house).update();
+        // 📱 압류된 회원 메일함 (같은 압류 트랜잭션 · 집마다 한 번)
+        String more = (income > 0 ? " 그동안 쌓인 수익 " + income + "벨은 받았어요." : "") + (vehicles.isEmpty() ? "" : " 세워 둔 차는 그대로 내 차예요.");
+        mail.send(player, com.ssafy.seoulisland.mail.MailService.Kind.LOAN_FORECLOSED, "집이 압류됐어요",
+                "대출을 기한 안에 다 갚지 못해서 '" + name + "'이(가) 압류됐어요." + more,
+                Map.of("propertyName", name, "loans", ids.size(), "settledIncome", income), "foreclose:" + house);
         return new Foreclosed(player, name, ids, vehicles, income);
     }
 

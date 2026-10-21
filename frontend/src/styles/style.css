@@ -1218,10 +1218,12 @@ body.dusk .phone-screen { color: #3A3150; }
 .tone-green { --t1: #A9E4A0; --t2: #5FB86B; } .tone-gray { --t1: #DCCDB8; --t2: #A8927A; }
 
 .phone-page { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-.phone-page-head { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
-.phone-page-head h2 { margin: 0; font-size: 21px; font-weight: var(--weight); }
-.phone-back { width: 36px; height: 36px; border: none; border-radius: 50%; background: #fff; box-shadow: var(--shadow-sm); font-size: 24px; line-height: 1; cursor: pointer; padding-bottom: 3px; }
-.phone-page-body { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 2px 56px; }
+/* 앱 화면: 위쪽에 앱 색 띠 (‹ 뒤로 · 이름 · ✕ 닫기) */
+.phone-page-head { display: flex; align-items: center; gap: 10px; margin: -26px -18px 12px; padding: 24px 14px 14px; background: linear-gradient(160deg, var(--t1), var(--t2)); box-shadow: inset 0 -4px 0 rgba(0,0,0,.08); color: #fff; }
+.phone-page-head h2 { flex: 1; margin: 0; font-size: 21px; font-weight: var(--weight); text-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.phone-back { flex: 0 0 auto; width: 38px; height: 38px; border: none; border-radius: 50%; background: #fff; color: var(--fg); box-shadow: inset 0 -3px 0 rgba(0,0,0,.08), var(--shadow-sm); font-size: 24px; line-height: 1; cursor: pointer; padding-bottom: 3px; }
+.phone-back.phone-x { font-size: 17px; padding: 0; }
+.phone-page-body { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 2px 20px; }
 .phone-list { display: flex; flex-direction: column; gap: 8px; }
 .phone-row { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; column-gap: 8px; border: none; border-radius: 18px; background: #fff; box-shadow: var(--shadow-sm); padding: 11px 14px; text-align: left; cursor: pointer; font-size: 15px; }
 .phone-row > span { grid-row: span 2; font-size: 24px; text-align: center; }
@@ -1279,7 +1281,7 @@ body.dusk .phone-screen { color: #3A3150; }
 .inbox-meta { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-style: normal; }
 .inbox-meta i { font-style: normal; font-size: 11px; color: var(--sub); }
 .chat { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.phone-page-body:has(.chat) { overflow: hidden; display: flex; flex-direction: column; padding-bottom: 44px; }
+.phone-page-body:has(.chat) { overflow: hidden; display: flex; flex-direction: column; padding-bottom: 8px; }
 .chat-peer { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .chat-peer .btn { margin: 0; padding: 5px 12px; font-size: 13px; }
 .chat-peer b { display: flex; align-items: center; gap: 6px; font-weight: var(--weight); font-size: 16px; }
@@ -1290,4 +1292,22 @@ body.dusk .phone-screen { color: #3A3150; }
 .chat-msg time { font-size: 10px; color: var(--sub); white-space: nowrap; }
 .chat-msg.mine { align-self: flex-end; flex-direction: row-reverse; }
 .chat-msg.mine p { background: #FFD978; border-radius: 16px 16px 4px 16px; }
-.chat-send { display: flex; gap: 6px; padding-top: 6px; margin-right: 46px; }
+.chat-send { display: flex; gap: 6px; padding-top: 6px; }
+
+/* ✉️ 메일 */
+.mail-tools { display: flex; justify-content: flex-end; margin: -2px 0 4px; }
+.mail-tools .btn { margin: 0; padding: 4px 12px; font-size: 12px; box-shadow: var(--shadow-sm); }
+.mail-row { grid-template-columns: 40px 1fr auto; align-items: start; position: relative; }
+.mail-row > span { grid-row: span 2; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-size: 19px; background: linear-gradient(160deg, var(--t1, #FFE07A), var(--t2, #F2B83B)); }
+.mail-row b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-row small { grid-column: 2 / span 2; line-height: 1.4; white-space: normal; }
+.mail-row time { grid-column: 3; grid-row: 1; font-size: 11px; color: var(--sub); white-space: nowrap; }
+.mail-row.unread { box-shadow: inset 3px 0 0 #EE7FA6, var(--shadow-sm); }
+.mail-row.unread b::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #FF5A6E; vertical-align: middle; }
+.mail-row.read { opacity: .72; }
+.mail-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; margin-top: 38%; color: var(--fg); }
+.mail-empty .phone-icon { width: 76px; height: 76px; font-size: 36px; }
+.mail-empty b { font-size: 19px; font-weight: var(--weight); }
+.mail-empty small { color: var(--sub); font-size: 13px; line-height: 1.5; padding: 0 10px; }
+.mail-more { align-self: center; margin: 4px auto 0; padding: 4px 14px; font-size: 12px; }
+.friend-row small.friend-last { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

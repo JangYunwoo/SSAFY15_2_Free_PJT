@@ -69,10 +69,12 @@ public class VehicleMarketService {
         """;
 
     public VehicleMarketService(JdbcClient db,BusinessOperations operations,ObjectStorage storage,StorageProperties storageProperties,
-                                CustomizationTransfer customizations,VehicleCapacityPolicy capacity,@Value("${app.market.fee-bps:500}") int feeBps) {
+                                CustomizationTransfer customizations,VehicleCapacityPolicy capacity,com.ssafy.seoulisland.mail.MailService mail,
+                                @Value("${app.market.fee-bps:500}") int feeBps) {
         if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
-        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.capacity=capacity; this.feeBps=feeBps;
+        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.capacity=capacity; this.mail=mail; this.feeBps=feeBps;
     }
+    private final com.ssafy.seoulisland.mail.MailService mail;
 
     private Map<String,Object> row(String sql,Object... args) {
         return db.sql(sql).params(args).query(new ColumnMapRowMapper()).optional()
@@ -258,6 +260,11 @@ public class VehicleMarketService {
                     """,trade,id,asset,actor,seller,expected,price,earnings,fee,feeBps,op);
                 moveCoins(actor,-price,balance-price,"MARKET_BUY","BUYER_DEBIT",trade,op);
                 if(earnings>0) moveCoins(seller,earnings,sellerBalance+earnings,"MARKET_SELL","SELLER_CREDIT",trade,op);
+                // 📱 판 사람 메일함
+                String buyer=db.sql("SELECT nickname FROM players WHERE id=?").param(actor).query(String.class).single();
+                mail.send(seller,com.ssafy.seoulisland.mail.MailService.Kind.VEHICLE_SOLD,"내 차가 팔렸어요",
+                    buyer+"님이 내 차를 "+price+"벨에 샀어요. 수수료를 빼고 "+earnings+"벨이 들어왔어요.",
+                    Map.of("buyer",buyer,"price",price,"earnings",earnings),"vehicle-sale:"+trade);
                 update("UPDATE vehicle_listings SET status='SOLD',sold_at=now(),listing_version=listing_version+1 WHERE id=?",id);
                 update("UPDATE owned_assets SET owner_player_id=?,row_version=row_version+1,updated_at=now() WHERE id=?",actor,asset);
                 update("INSERT INTO asset_transfers(id,asset_id,from_player_id,to_player_id,transfer_type,business_operation_id) VALUES(?,?,?,?,'PURCHASE',?)",

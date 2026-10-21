@@ -2,16 +2,17 @@ import { useEffect, useState } from 'react';
 import { useUi, toast } from '../game/ui.js';
 import { prefs } from '../game/prefs.js';
 import { sfx, SOUND_OFF } from '../game/sfx.js';
-import { FriendsApp, MessagesApp } from './PhoneSocial.jsx';
+import { FriendsApp } from './PhoneSocial.jsx';
+import { MailApp } from './PhoneMail.jsx';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
-//  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'messages', with?: 대화 중인 친구 }
+//  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail', with?: 친구 앱에서 대화 중인 친구 }
 //  다른 창을 여는 앱(퀘스트·택시·가방…)은 폰을 닫고 그 창을 엶 (engine.fromPhone)
 //  outside: 섬 위에서만 되는 앱 (가게·집 안에서는 안내만)
 const APPS = [
   { id: 'quest', label: '퀘스트', icon: '📖', tone: 'blue', run: (e) => e.fromPhone(() => e.openQuestLog()) },
   { id: 'friends', label: '친구', icon: '👥', tone: 'sky', screen: true },
-  { id: 'messages', label: '메시지', icon: '💬', tone: 'pink', screen: true },
+  { id: 'mail', label: '메일', icon: '✉️', tone: 'pink', screen: true },
   { id: 'cab', label: '택시', icon: '🚕', tone: 'yellow', outside: true, run: (e) => e.fromPhone(() => e.openCab()) },
   { id: 'car', label: '내 차', icon: '🚗', tone: 'red', screen: true },
   { id: 'bag', label: '가방', icon: '👜', tone: 'brown', run: (e) => e.fromPhone(() => e.openBag()) },
@@ -21,7 +22,7 @@ const APPS = [
   { id: 'home', label: '내 집', icon: '🏠', tone: 'green', run: (e) => e.fromPhone(() => e.openHome()) },
   { id: 'settings', label: '설정', icon: '⚙️', tone: 'gray', screen: true },
 ];
-const TITLES = Object.fromEntries(APPS.map((a) => [a.id, `${a.icon} ${a.label}`]));
+const APP = Object.fromEntries(APPS.map((a) => [a.id, a]));
 
 export default function Phone({ engine, inside }) {
   const phone = useUi((s) => s.phone);
@@ -29,7 +30,7 @@ export default function Phone({ engine, inside }) {
     if (!phone || !engine) return undefined;
     const onKey = (e) => {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.isComposing) return;
-      if (e.key === 'Escape' && phone.app) { e.preventDefault(); engine.phoneApp(phone.with ? 'messages' : null); return; } // 대화 → 목록 → 홈 화면
+      if (e.key === 'Escape' && phone.app) { e.preventDefault(); engine.phoneApp(phone.with ? phone.app : null); return; } // 대화 → 친구 목록 → 홈 화면
       if (e.key === 'Escape' || e.code === 'KeyP') { e.preventDefault(); sfx.click(); engine.closePhone(); }
     };
     addEventListener('keydown', onKey);
@@ -40,8 +41,10 @@ export default function Phone({ engine, inside }) {
     <div id="phone" role="dialog" aria-label="폰">
       <div className="phone-screen">
         <i className="phone-notch" aria-hidden="true" />
-        {phone.app ? <AppScreen engine={engine} app={phone.app} /> : <Home engine={engine} inside={inside} />}
-        <button type="button" className="phone-close" aria-label="폰 닫기 (P)" onClick={() => engine.closePhone()}>✕</button>
+        {phone.app ? <AppScreen engine={engine} app={phone.app} /> : <>
+          <Home engine={engine} inside={inside} />
+          <button type="button" className="phone-close" aria-label="폰 닫기 (P)" onClick={() => engine.closePhone()}>✕</button>
+        </>}
         <i className="phone-bar" aria-hidden="true" />
       </div>
     </div>
@@ -56,7 +59,7 @@ function Home({ engine, inside }) {
   const shown = [quest, story].find((q) => q?.status === 'READY_TO_CLAIM') || story || quest;
   const ready = [quest, story].some((q) => q?.status === 'READY_TO_CLAIM');
   const social = useUi((s) => s.social);
-  const badge = { quest: ready ? '!' : null, friends: social?.requests || null, messages: social?.unread || null };
+  const badge = { quest: ready ? '!' : null, friends: (social?.requests || 0) + (social?.unread || 0) || null, mail: social?.mail || null };
   const open = (app) => {
     if (inside && app.outside) { sfx.miss(); toast('밖으로 나가면 쓸 수 있어요'); return; }
     if (app.screen) engine.phoneApp(app.id);
@@ -92,16 +95,17 @@ function Home({ engine, inside }) {
 
 function AppScreen({ engine, app }) {
   return (
-    <section className="phone-page">
+    <section className={`phone-page tone-${APP[app].tone}`}>
       <header className="phone-page-head">
         <button type="button" className="phone-back" aria-label="홈 화면으로" onClick={() => engine.phoneApp(null)}>‹</button>
-        <h2>{TITLES[app]}</h2>
+        <h2><span aria-hidden="true">{APP[app].icon}</span> {APP[app].label}</h2>
+        <button type="button" className="phone-back phone-x" aria-label="폰 닫기 (P)" onClick={() => engine.closePhone()}>✕</button>
       </header>
       <div className="phone-page-body">
         {app === 'car' && <CarApp engine={engine} />}
         {app === 'settings' && <SettingsApp engine={engine} />}
         {app === 'friends' && <FriendsApp engine={engine} />}
-        {app === 'messages' && <MessagesApp engine={engine} />}
+        {app === 'mail' && <MailApp engine={engine} />}
       </div>
     </section>
   );
