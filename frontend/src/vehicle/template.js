@@ -90,6 +90,24 @@ export async function loadTemplate({ loadBytes = fetchBytes, manifest = MANIFEST
   return { manifest, size, masks: { body, secondary, protected: prot }, base, protectedRgb: protectedColors(manifest, prot), stock };
 }
 
+/**
+ * preset 의 upload decal 들을 받아 decode 하고 서버가 알려 준 rawRgbaSha256 과 맞는지 본다.
+ * decalFiles: CustomizationResponse.decalFiles · have: 이미 받은 이미지 Map (편집 중 올린 것) · 돌려주는 값: Map(fileId → 이미지)
+ */
+export async function loadUploadDecals(doc, decalFiles = [], { loadBytes = fetchBytes, have = new Map() } = {}) {
+  const out = new Map();
+  const ids = [...new Set(doc.decals.filter((d) => d.ref.kind === 'upload').map((d) => d.ref.fileId))];
+  await Promise.all(ids.map(async (id) => {
+    const meta = decalFiles.find((f) => f.fileId === id);
+    const known = have.get(id);
+    if (known && (!meta || known.rawRgbaSha256 === meta.rawRgbaSha256)) { out.set(id, known); return; }
+    if (!meta?.url) throw Object.assign(new Error(`올린 그림 ${id} 의 주소가 없어요`), { code: 'DECAL_MISSING' });
+    const img = await decodeVerified(`decal ${id}`, await loadBytes(meta.url), meta.rawRgbaSha256);
+    out.set(id, Object.assign(img, { tint: 'none' }));
+  }));
+  return out;
+}
+
 // 브라우저에서는 한 번만 받는다 (실패는 기억하지 않음)
 let shared = null;
 export function sharedTemplate(opts) {
