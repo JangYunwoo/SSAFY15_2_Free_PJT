@@ -1,0 +1,89 @@
+/* 🎨 차 꾸미기 (차고 "꾸미기" 탭) — style.css 의 .panel/.btn/.garage-* 위에 필요한 것만 */
+.vc { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.vc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vc-section { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 18px; background: var(--chip); }
+.vc-section h3 { margin: 0; font-size: 16px; }
+.vc-section h3 small { color: var(--sub); font-weight: normal; margin-left: 6px; }
+
+/* 차 목록 */
+.vc-vehicles { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.vc-vehicle { flex: 0 0 120px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; border-radius: 16px; border: 2.5px solid transparent; background: var(--chip); font: inherit; cursor: pointer; }
+.vc-vehicle.sel { border-color: var(--green); }
+.vc-vehicle.locked { opacity: .6; cursor: not-allowed; }
+.vc-vehicle img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 10px; background: #fff; }
+.vc-vehicle b { font-size: 13px; text-align: center; }
+.vc-vehicle em { font-style: normal; font-size: 12px; color: var(--green); font-weight: var(--weight); }
+.vc-grant { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+
+/* 알림 */
+.vc-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 14px; font-size: 14px; background: #eef6ff; border: 2px solid #8bb8e8; }
+.vc-notice span { flex: 1 1 220px; }
+.vc-notice.error { background: #fdecec; border-color: #e07a7a; color: #7a1f1f; }
+.vc-notice.warn { background: #fff4d6; border-color: #e0a400; color: #5a4300; }
+.vc-notice.success { background: #eaf7ef; border-color: #7fc797; color: #1f5a33; }
+.vc-notice .btn { padding: 4px 12px; font-size: 14px; }
+
+/* preset */
+.vc-presets { display: flex; flex-direction: column; gap: 6px; }
+.vc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.vc-chip { border: 2px solid transparent; background: var(--chip); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+.vc-chip.sel { border-color: var(--green); font-weight: var(--weight); }
+.vc-chip.draft { cursor: default; border-style: dashed; }
+.vc-preset-actions, .vc-rename { display: flex; flex-wrap: wrap; gap: 6px; }
+.vc-preset-actions .btn, .vc-rename .btn { padding: 5px 14px; font-size: 14px; }
+.vc-rename input, .vc-name { font: inherit; font-size: 15px; padding: 6px 12px; border-radius: 999px; border: 2px solid var(--chip); min-width: 0; }
+
+/* 편집기: 데스크톱은 미리보기 | 도구 두 칸, 좁으면 한 칸 */
+.vc-main { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 12px; align-items: start; }
+.vc-stage { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.vc-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.vc-toolbar .btn { padding: 6px 14px; font-size: 14px; }
+.vc-cap { color: var(--sub); }
+.vc-preview { position: relative; width: 100%; aspect-ratio: 2 / 1; border-radius: 16px; overflow: hidden; background: repeating-conic-gradient(#f2f4f7 0 25%, #fff 0 50%) 0 0 / 24px 24px; border: var(--edge); }
+.vc-preview canvas, .vc-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vc-overlay { touch-action: none; cursor: grab; }
+.vc-overlay.ro { cursor: default; pointer-events: none; }
+.vc-sel { fill: none; stroke: #2e6bd8; stroke-width: 3; stroke-dasharray: 10 6; vector-effect: non-scaling-stroke; }
+.vc-handle { fill: #fff; stroke: #2e6bd8; stroke-width: 3; cursor: nwse-resize; vector-effect: non-scaling-stroke; }
+.vc-handle.rot { cursor: grab; }
+.vc-front { position: absolute; right: 8px; bottom: 6px; font-size: 12px; color: var(--sub); pointer-events: none; }
+.vc-preview-fail { position: absolute; left: 8px; right: 8px; top: 8px; margin: 0; padding: 6px 10px; border-radius: 10px; background: #fdecec; color: #7a1f1f; font-size: 13px; }
+
+/* 색 */
+.vc-palette { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.vc-swatch { aspect-ratio: 1; border-radius: 50%; border: var(--edge); cursor: pointer; padding: 0; }
+.vc-swatch.sel { outline: 3px solid var(--green); outline-offset: 2px; }
+.vc-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.vc-row input[type="color"] { width: 40px; height: 30px; border: none; background: none; padding: 0; cursor: pointer; }
+.vc-row .btn { padding: 6px 14px; font-size: 14px; }
+
+/* 스티커 */
+.vc-stock { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+.vc-stock-item { aspect-ratio: 1; border-radius: 12px; border: 2px solid transparent; background: #fff; padding: 4px; cursor: pointer; }
+.vc-stock-item:hover { border-color: var(--green); }
+.vc-stock-item img { width: 100%; height: 100%; object-fit: contain; }
+.vc-stock-item img.tinted { filter: drop-shadow(0 0 1px #2b2b33) brightness(.7); }
+.vc-layers { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.vc-layer { width: 100%; text-align: left; border: 2px solid transparent; background: #fff; border-radius: 10px; padding: 4px 10px; font: inherit; font-size: 14px; cursor: pointer; }
+.vc-layer.sel { border-color: #2e6bd8; }
+.vc-slider { display: grid; grid-template-columns: 52px 1fr 56px; align-items: center; gap: 8px; font-size: 14px; }
+.vc-slider output { text-align: right; font-variant-numeric: tabular-nums; color: var(--sub); }
+
+/* 사진 분석 */
+.vc-wait { padding: 12px 0; }
+.vc-fail { padding: 12px 0; }
+.vc-candidates { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.vc-candidate { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border-radius: 14px; border: 2px solid transparent; background: #fff; font: inherit; cursor: pointer; }
+.vc-candidate:hover { border-color: var(--green); }
+.vc-cand-swatch { width: 48px; height: 48px; border-radius: 50%; border: var(--edge); }
+.vc-candidate small { color: var(--sub); font-size: 12px; }
+.vc-candidate em { font-style: normal; font-size: 13px; color: var(--green); font-weight: var(--weight); }
+
+.vc-actions { align-items: center; }
+.vc-actions .vc-name { flex: 1 1 160px; }
+
+@media (max-width: 720px) {
+  .vc-main { grid-template-columns: minmax(0, 1fr); }
+  .vc-palette { grid-template-columns: repeat(4, 1fr); }
+  .vc-actions .btn { flex: 1 1 auto; }
+}

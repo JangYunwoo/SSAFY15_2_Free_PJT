@@ -3,6 +3,7 @@ import { ui, useUi } from '../game/ui.js';
 import DrawCanvas from './DrawCanvas.jsx';
 import { SMALL_TEXT } from './drawGuide.js';
 import VehiclePreview from './VehiclePreview.jsx';
+import VehicleCustomizationPanel from './vehicleCustomization/VehicleCustomizationPanel.jsx';
 import { cancelJob, createJob, getJob, recoverJob, retryJob, saveJob, uploadImage, JOB_LABEL } from '../api/generationApi.js';
 import { createGarageJob } from '../game/garageJob.js';
 import { chooseVehicle, myVehicles } from '../api/vehicleApi.js';
@@ -132,7 +133,10 @@ export default function GaragePanel({ engine }) {
           <button type="button" className={`btn${tab === 'mine' ? ' green' : ''}`} onClick={() => { setTab('mine'); loadMine(); }}>
             내 차 {mine ? `(${mine.length})` : ''}
           </button>
+          <button type="button" className={`btn${tab === 'custom' ? ' green' : ''}`} onClick={() => setTab('custom')}>꾸미기</button>
         </div>
+
+        {tab === 'custom' && <VehicleCustomizationPanel engine={engine} />}
 
         {tab === 'draw' && (
           <div className="garage-body">

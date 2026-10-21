@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
-    "check:terrain": "node scripts/check-terrain.mjs"
+    "check:terrain": "node scripts/check-terrain.mjs",
+    "golden:record": "node scripts/record-vehicle-golden.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.1.1",
