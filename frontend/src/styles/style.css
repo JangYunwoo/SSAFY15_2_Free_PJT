@@ -270,7 +270,7 @@
   --bg: #CFEAF6; --panel: #FFFAEA; --fg: #6B4F2E; --sub: #8A6B45; --shadow: rgba(107,79,46,.18);
   --line: rgba(107,79,46,.28); --ink: #6B4F2E;
   --font: 'Jua', sans-serif; --weight: 400; --accent: #F2A73B; --accentFg: #FFFFFF; --areaBg: #DCF1FA; --areaFg: #23607A;
-  --bubble: 46% 54% 50% 50% / 60% 60% 40% 40%;
+  --bubble: 26px; /* 대화창 둥글기 (시작 화면 소개 · 인게임 대화 같은 모양) */
   --green: #7FCB98; --greenDk: #5FAE7A; --pink: #FF8FA3; --chip: #FFF3D6;
   --mm-sea: #36B2E0; --mm-me: #F2A73B;
   /* 그림자 · 테두리 · 둥글기 — 딱딱한 0 Npx 0 대신 부드럽게 퍼지는 그림자 */
@@ -285,7 +285,7 @@ body.dusk {
   --bg: #F2B59A; --panel: #FBF3E4; --fg: #3A3150; --sub: #6E5F96; --shadow: rgba(30,22,48,.35);
   --line: rgba(58,49,80,.3); --ink: #3A3150;
   --accent: #3A3150; --accentFg: #FFD27A; --areaBg: #3A3150; --areaFg: #FFD27A;
-  --bubble: 26px; --green: #8FBE72; --greenDk: #6E9E58; --chip: #F6E6CC;
+  --green: #8FBE72; --greenDk: #6E9E58; --chip: #F6E6CC;
   --mm-sea: #9C93D6; --mm-me: #FF8FA3;
   --shadow-soft: rgba(30,22,48,.26);
 }
@@ -764,11 +764,10 @@ button.lotto-ball:hover { opacity: 0.85; }
 #introScreen { pointer-events: none; }
 #introScreen button { pointer-events: auto; }
 .intro-skip { position: absolute; top: 18px; right: 18px; border: none; }
-.intro-box { position: absolute; left: 0; right: 0; bottom: 26px; margin: 0 auto; width: min(680px, calc(100vw - 32px)); animation: titleIn .45s ease-out both; }
-.intro-speaker { position: absolute; left: 36px; top: -40px; z-index: 1; display: flex; align-items: center; gap: 8px; }
-.intro-speaker .portrait { box-shadow: var(--shadow-md); border: 3px solid var(--panel); }
-.intro-speaker span { background: #E08E1F; color: #fff; font-size: 20px; padding: 5px 18px; border-radius: 999px; transform: rotate(-4deg); box-shadow: var(--shadow-md); margin-top: 22px; }
-.intro-text { display: block; width: 100%; text-align: left; border: none; cursor: pointer; background: var(--panel); border-radius: var(--bubble); padding: 42px 56px 30px; min-height: 140px; font-size: 21px; line-height: 1.6; font-weight: var(--weight); white-space: pre-line; box-shadow: var(--shadow-lg); position: relative; }
+/* 인게임 대화창(#dialog)과 같은 크기 · 이름표 · 말풍선 */
+.intro-box { position: absolute; left: 0; right: 0; bottom: 26px; margin: 0 auto; width: min(640px, calc(100vw - 32px)); animation: titleIn .45s ease-out both; }
+.intro-speaker { position: absolute; top: -14px; left: 50px; z-index: 1; background: #E08E1F; color: #FFFFFF; font-size: 20px; font-weight: var(--weight); padding: 6px 20px; border-radius: 999px; transform: rotate(-4deg); box-shadow: var(--shadow-md); }
+.intro-text { display: block; width: 100%; text-align: left; font-size: 21px; font-weight: var(--weight); line-height: 1.55; background: var(--panel); border: none; border-radius: var(--bubble); padding: 32px 60px 28px; min-height: 120px; box-shadow: var(--shadow-lg); cursor: pointer; white-space: pre-line; position: relative; }
 .intro-more { position: absolute; right: 44px; bottom: 18px; font-style: normal; color: var(--accent); font-size: 16px; animation: bob .8s ease-in-out infinite; }
 .intro-foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 .intro-dots { flex: 1; display: flex; gap: 6px; padding-left: 12px; }
@@ -812,8 +811,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 
 @media (max-width: 760px) {
   .title-kicker { font-size: 13px; }
-  .intro-text { padding: 40px 24px 24px; font-size: 17px; min-height: 120px; }
-  .intro-speaker { left: 20px; }
+  .intro-text { padding: 28px 26px 22px; font-size: 18px; }
   #makeScreen { align-items: flex-end; padding: 0 0 12px; justify-content: center; }
   .make-panel { max-height: 58vh; padding: 16px 18px; }
   .make-steps span { display: none; }
