@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { useUi, toast } from '../game/ui.js';
 import { prefs } from '../game/prefs.js';
 import { sfx, SOUND_OFF } from '../game/sfx.js';
+import { FriendsApp, MessagesApp } from './PhoneSocial.jsx';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
-//  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'messages' }
+//  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'messages', with?: 대화 중인 친구 }
 //  다른 창을 여는 앱(퀘스트·택시·가방…)은 폰을 닫고 그 창을 엶 (engine.fromPhone)
 //  outside: 섬 위에서만 되는 앱 (가게·집 안에서는 안내만)
 const APPS = [
@@ -28,7 +29,7 @@ export default function Phone({ engine, inside }) {
     if (!phone || !engine) return undefined;
     const onKey = (e) => {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.isComposing) return;
-      if (e.key === 'Escape' && phone.app) { e.preventDefault(); engine.phoneApp(null); return; } // 앱 안이면 홈 화면으로
+      if (e.key === 'Escape' && phone.app) { e.preventDefault(); engine.phoneApp(phone.with ? 'messages' : null); return; } // 대화 → 목록 → 홈 화면
       if (e.key === 'Escape' || e.code === 'KeyP') { e.preventDefault(); sfx.click(); engine.closePhone(); }
     };
     addEventListener('keydown', onKey);
@@ -54,6 +55,8 @@ function Home({ engine, inside }) {
   const story = useUi((s) => s.storyQuest);
   const shown = [quest, story].find((q) => q?.status === 'READY_TO_CLAIM') || story || quest;
   const ready = [quest, story].some((q) => q?.status === 'READY_TO_CLAIM');
+  const social = useUi((s) => s.social);
+  const badge = { quest: ready ? '!' : null, friends: social?.requests || null, messages: social?.unread || null };
   const open = (app) => {
     if (inside && app.outside) { sfx.miss(); toast('밖으로 나가면 쓸 수 있어요'); return; }
     if (app.screen) engine.phoneApp(app.id);
@@ -78,7 +81,7 @@ function Home({ engine, inside }) {
       <nav className="phone-apps" aria-label="앱">
         {APPS.map((app) => (
           <button key={app.id} type="button" className={`phone-app tone-${app.tone}${inside && app.outside ? ' off' : ''}`} onClick={() => open(app)}>
-            <span className="phone-icon" aria-hidden="true">{app.icon}{app.id === 'quest' && ready && <em className="phone-badge">!</em>}</span>
+            <span className="phone-icon" aria-hidden="true">{app.icon}{badge[app.id] && <em className="phone-badge">{badge[app.id] > 99 ? '99+' : badge[app.id]}</em>}</span>
             <b>{app.label}</b>
           </button>
         ))}
@@ -97,7 +100,8 @@ function AppScreen({ engine, app }) {
       <div className="phone-page-body">
         {app === 'car' && <CarApp engine={engine} />}
         {app === 'settings' && <SettingsApp engine={engine} />}
-        {(app === 'friends' || app === 'messages') && <p className="phone-empty">곧 열려요!</p>}
+        {app === 'friends' && <FriendsApp engine={engine} />}
+        {app === 'messages' && <MessagesApp engine={engine} />}
       </div>
     </section>
   );

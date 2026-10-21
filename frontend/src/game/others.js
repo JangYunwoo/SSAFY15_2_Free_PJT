@@ -44,7 +44,7 @@ export class Others {
   }
   add(p) {
     if (this.list.has(p.id)) this.remove(p.id);
-    const r = { id: p.id, name: p.name, look: p.look, buf: [], anim: 'idle', place: 'world', waveUntil: 0, boat: null };
+    const r = { id: p.id, name: p.name, member: p.m || null, look: p.look, buf: [], anim: 'idle', place: 'world', waveUntil: 0, boat: null };
     r.av = this.makeAvatar(p.look);
     r.tag = this.makeTag(p.name);
     r.car = new RemoteCar(this.world.scene, this.models);
@@ -217,7 +217,7 @@ export class Others {
     if (this.me.id) rows.push({ id: this.me.id, name: this.me.name, where: me ? this.where(me.place, me.x, me.z) : '', me: true });
     for (const r of this.list.values()) {
       const p = r.av.root.position;
-      rows.push({ id: r.id, name: r.name, where: this.where(r.place, p.x, p.z), shirt: r.look?.shirt });
+      rows.push({ id: r.id, name: r.name, member: r.member, where: this.where(r.place, p.x, p.z), shirt: r.look?.shirt });
     }
     const key = JSON.stringify(rows);
     if (!force && key === this.listKey) return;

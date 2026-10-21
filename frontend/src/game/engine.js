@@ -47,6 +47,7 @@ import { Housing } from './housing.js';
 import { Lottery } from './lottery.js';
 import { Loans } from './loans.js';
 import { walletApi } from '../api/walletApi.js';
+import { socialApi } from '../api/socialApi.js';
 import { roomApi } from '../api/roomApi.js';
 import { RoomClient } from './roomClient.js';
 import { createRoomLobby } from './roomLobby.js';
@@ -142,6 +143,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     on: {
       welcome: (m) => {
         others.welcome(m, S.name);
+        refreshSocial();
         // "환영해요" 알림 다음에 보여 줌
         setTimeout(() => {
           const n = others.list.size;
@@ -166,9 +168,38 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         // 당첨금은 추첨할 때 서버가 바로 넣어 줌 → 벨 잔액을 다시 받아 옴
         if (save.member && save.authenticated) walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
       },
+      // 📱 친구 신청 · 메시지: 열려 있는 폰 화면은 ui.socialEvent 를 보고 새로 불러옴
+      friend: (m) => {
+        const who = m.from?.nickname || '주민';
+        const say = { request: `👥 ${who}님이 친구 신청을 보냈어요! P → 친구에서 확인해요`, accept: `👥 ${who}님과 친구가 됐어요!` }[m.kind];
+        if (say) { sfx.gold(); toast(say); }
+        socialEvent({ ...m, type: 'friend' });
+        refreshSocial();
+      },
+      dm: (m) => {
+        if (!m.from?.playerId || !m.msg) return;
+        const watching = ui.get().phone?.with?.playerId === m.from.playerId;
+        if (!watching) {
+          sfx.open(); toast(`💬 ${m.from.nickname}: ${m.msg.text}`);
+          ui.merge('social', { unread: (ui.get().social?.unread || 0) + 1 });
+        }
+        socialEvent({ ...m, type: 'dm' });
+      },
       reset: () => others.clear(),
     },
   });
+  // 📱 폰 앱 배지 (안 읽은 메시지 · 받은 친구 신청) — 회원만, 서버가 정본
+  let socialSeq = 0;
+  function socialEvent(e) { ui.set({ socialEvent: { ...e, seq: ++socialSeq } }); }
+  async function refreshSocial() {
+    if (!save.member || !save.authenticated) { ui.set({ social: null }); return; }
+    const owner = save.playerId;
+    try {
+      const r = await socialApi.friends();
+      if (owner !== save.playerId) return;
+      ui.set({ social: { unread: r.friends.reduce((n, f) => n + (f.unread || 0), 0), requests: r.incoming.length } });
+    } catch { /* 배지는 다음에 다시 */ }
+  }
   function myPlace() {
     if (mode === 'interior') return `shop:${interior?.kind || shopDoor?.shop || 'home'}`;
     if (mode === 'mini') return `mini:${miniEntry?.game || 'game'}`;
@@ -1621,7 +1652,23 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (ui.get().shop) closeShop();
       ui.set({ phone: { app }, bag: null, questLog: null, ranking: null, garage: null });
     },
-    phoneApp(app) { if (ui.get().phone) { sfx.click(); ui.set({ phone: { app } }); } },
+    phoneApp(app, extra) { if (ui.get().phone) { sfx.click(); ui.set({ phone: { app, ...extra } }); } },
+    // 💬 친구와 1:1 대화 열기 (폰 안)
+    openDm(friend) {
+      if (!ui.get().phone) api.openPhone();
+      if (ui.get().phone) ui.set({ phone: { app: 'messages', with: { playerId: friend.playerId, nickname: friend.nickname } } });
+    },
+    refreshSocial: () => refreshSocial(),
+    // 👥 섬에 있는 친구 옆으로 자동으로 걸어가기 (친구는 회원 이름으로 찾음)
+    goToFriend(nickname) {
+      const r = [...others.list.values()].find((o) => o.member === nickname);
+      if (!r) { toast(`${nickname}님은 지금 서울섬에 없어요`); return; }
+      if (mode !== 'world') { toast('밖으로 나간 다음 찾아갈 수 있어요'); return; }
+      if (r.place !== 'world') { toast(`${nickname}님은 지금 ${others.where(r.place, r.av.root.position.x, r.av.root.position.z)}에 있어요`); return; }
+      const p = r.av.root.position;
+      ui.set({ phone: null });
+      startNavigationTo({ x: p.x, z: p.z, name: `${nickname}님 옆` }, true);
+    },
     closePhone() { ui.set({ phone: null }); canvas.focus({ preventScroll: true }); },
     // 폰에서 다른 창으로: 폰을 닫고 그 창을 엶
     fromPhone(fn) { ui.set({ phone: null }); canvas.focus({ preventScroll: true }); fn(); },

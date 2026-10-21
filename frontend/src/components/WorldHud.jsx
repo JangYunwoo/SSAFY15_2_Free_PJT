@@ -32,6 +32,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const touring = useUi((s) => s.touring);
   const photo = useUi((s) => s.photo);
   const phone = useUi((s) => s.phone);
+  const news = useUi((s) => (s.social?.unread || 0) + (s.social?.requests || 0));
   const show = visible && !touring && !photo;
   const place = useUi((s) => s.place);
   const placing = useUi((s) => s.placing);
@@ -61,7 +62,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <small aria-hidden="true">🎒 I</small>
         </button>
         <ResidentsPanel />
-        <button type="button" className={`pill btn-pill phone-pill${phone ? ' on' : ''}`} title="폰 열기 (P) · 퀘스트·친구·메시지·택시·내 차·옷장·카메라…" onClick={() => (phone ? engine?.closePhone() : engine?.openPhone())}>📱 폰 <small>P</small></button>
+        <button type="button" className={`pill btn-pill phone-pill${phone ? ' on' : ''}`} title="폰 열기 (P) · 퀘스트·친구·메시지·택시·내 차·옷장·카메라…" onClick={() => (phone ? engine?.closePhone() : engine?.openPhone())}>📱 폰 <small>P</small>{news > 0 && <em className="phone-badge inline">{news > 99 ? '99+' : news}</em>}</button>
         {!inside && account && <button type="button" className="pill btn-pill" title="여럿이 벌레 잡기 게임방" onClick={() => engine?.openRooms()}>🎮 게임방</button>}
         {inside && account && !shop && ['car', 'furniture', 'top'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
         {inside && propertyActive && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
