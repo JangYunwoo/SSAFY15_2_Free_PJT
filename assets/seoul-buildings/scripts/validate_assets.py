@@ -73,6 +73,18 @@ for path in sorted((ROOT / "exports").glob("*.glb")):
     expected = json.loads(path.with_suffix(".json").read_text())
     assert tris == expected["triangles"], (tris, expected["triangles"])
     assert zero_area == 0, (path.name, zero_area)
+    if path.stem == "dongnimmun_gate":
+        from mathutils import Vector
+        assert len(doc.get("images", [])) == 5, "Granite textures must be embedded"
+        for group in ("ARCH_STRUCTURE", "BALUSTRADE", "FORECOURT_PILLARS", "INSCRIPTIONS", "SITE"):
+            assert any(group in n.get("name", "") for n in doc.get("nodes", [])), group
+        deps=bpy.context.evaluated_depsgraph_get()
+        for x,z in [(x,z) for x in (-2.6,0,2.6) for z in (1,4,7)]+[(0,9.7)]:
+            hit,*_=bpy.context.scene.ray_cast(deps,Vector((x,-11,z)),Vector((0,1,0)),distance=20)
+            assert not hit,("Arch passage blocked",x,z)
+        for x in (-4.6,4.6):
+            hit,*_=bpy.context.scene.ray_cast(deps,Vector((x,-3,5)),Vector((0,1,0)),distance=6)
+            assert hit,"Pier geometry missing"
     records.append({"file": path.name, "status": "PASS", "bytes": len(data),
                     "triangles_after_import": tris, "meshes": len(meshes),
                     "embedded_images": len(doc.get("images", [])),
@@ -82,7 +94,7 @@ for path in sorted((ROOT / "exports").glob("*.glb")):
 expected_ids = {"bank_of_korea", "starbucks_curve_dt", "starbucks_timber_dt",
                 "starbucks_garden_dt", "modern_white_villa", "urban_corner_clinic", "aeki_furniture_store",
                 "vovol_car_showroom", "crimson_casino", "noryangjin_fish_market", "noryangjin_market_interior",
-                "yi_sun_sin_statue", "king_sejong_statue"}
+                "yi_sun_sin_statue", "king_sejong_statue", "dongnimmun_gate"}
 assert {Path(r["file"]).stem for r in records} == expected_ids, "Missing or unexpected asset"
 report = {"blender_version": bpy.app.version_string,
           "checks": "GLB2 header, local embedded resources, Blender reimport, triangle count, finite geometry, unit scale, nonzero triangles",
