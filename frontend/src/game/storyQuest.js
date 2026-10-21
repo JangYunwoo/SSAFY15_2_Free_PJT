@@ -8,6 +8,7 @@ import { authApi } from '../api/authApi.js';
 import { expireSession } from '../api/v1.js';
 import { PendingActions } from './questActions.js';
 import { questApi } from '../api/questApi.js';
+import { createQuestMarker, questMarkerSymbol, questMarkerHeight } from './questMarker.js';
 
 // ============================================================
 //  12/12 이야기 퀘스트: 안내원 NPC에게 받기 → 명소 안내판 앞까지 찾아가기 → NPC에게 돌아가 보상
@@ -29,11 +30,16 @@ const isStory = (q) => q?.objectiveConfig?.type === 'VISIT';
 
 // 퀘스트 하나의 지금 상태: done(다시 못 받음) · ready · active · open · locked
 export function questState(quest, runs) {
-  const mine = runs.filter((r) => r.questCode === quest.code);
+  const all = runs.filter((r) => r.questCode === quest.code);
+  const inPeriod = (r) => !quest.periodStart || Date.parse(r.acceptedAt) >= Date.parse(quest.periodStart);
+  const mine = quest.repeatType === 'DAILY' ? all.filter(inPeriod) : all;
   const run = mine.find((r) => ACTIVE.includes(r.status)) || null;
   if (run) return { state: run.status === 'READY_TO_CLAIM' ? 'ready' : 'active', run };
+  if (quest.repeatType === 'DAILY' && quest.dailyAvailable === false) return { state: 'unavailable', run: null };
   const cleared = mine.some((r) => r.status === 'CLAIMED');
   if (cleared && quest.repeatType !== 'UNLIMITED') return { state: 'done', run: null };
+  const today = all.filter((r) => inPeriod(r) || (r.claimedAt && Date.parse(r.claimedAt) >= Date.parse(quest.periodStart)));
+  if (quest.objectiveConfig?.dailyLimit && today.length >= quest.objectiveConfig.dailyLimit) return { state: 'done', run: null };
   const pre = quest.prerequisiteCode;
   if (pre && !runs.some((r) => r.questCode === pre && r.status === 'CLAIMED')) return { state: 'locked', run: null, prerequisite: pre };
   return { state: 'open', run: null };
@@ -65,10 +71,8 @@ export class StoryQuests {
     this.cool = new Map(); // 목표 장소마다 실패 뒤 잠깐 쉬기 (같은 자리에서 계속 보내지 않게)
     this.beacons = [];
     this.beaconGeo = new THREE.OctahedronGeometry(0.32, 0);
-    this.bangGeo = new THREE.ConeGeometry(0.22, 0.5, 4);
     this.beaconMat = toonMat({ color: '#5fd38a', emissive: '#1f6a3a' });
     this.nightMat = toonMat({ color: '#a99cff', emissive: '#3a2f8a' });
-    this.bangMat = toonMat({ color: '#ffd166', emissive: '#7a5a00' });
     this.npcs = new Map();
     for (const [code, def] of Object.entries(STORY_NPCS)) this.placeNpc(code, def.name, def.x, def.z);
   }
@@ -86,16 +90,16 @@ export class StoryQuests {
     this.world.villagers.push(villager);
     const it = { x, z, r: 1.8, label: `${name}에게 말 걸기 · 이야기 퀘스트`, kind: 'quest', npcCode: code, questCodes: [], giver: name, tag: look.tag, place: look.place };
     this.world.interactables.push(it);
-    const bang = new THREE.Mesh(this.bangGeo, this.bangMat);
-    bang.rotation.x = Math.PI; bang.visible = false;
+    const marker = createQuestMarker(), bang = marker.sprite;
     this.world.scene.add(bang);
-    this.npcs.set(code, { villager, it, bang });
+    this.npcs.set(code, { villager, it, bang, marker });
   }
 
   stop() {
     this.generation++;
     this.owner = null; this.ready = false; this.busy = false; this.runs = [];
     this.refreshFlight = null; this.onCoins = null; this.cool.clear();
+    for (const { bang } of this.npcs.values()) bang.visible = false;
     this.syncBeacons(); this.publish();
   }
 
@@ -127,8 +131,9 @@ export class StoryQuests {
     if (!this.owner || this.busy || this.refreshFlight) return this.refreshFlight;
     const gen = this.generation;
     const flight = (async () => {
-      const runs = await questApi.myQuestRuns();
+      const [runs, quests] = await Promise.all([questApi.myQuestRuns(), questApi.listQuests()]);
       if (gen !== this.generation || this.busy) return;
+      this.applyQuests(quests);
       this.runs = runs || [];
       for (const r of this.runs) {
         if (r.status === 'CLAIMED') this.actions?.done(`claim:${r.questRunId}`);
@@ -172,21 +177,24 @@ export class StoryQuests {
 
   publish() {
     const list = this.owner ? this.activeRuns() : [];
-    const s = list.find((x) => x.state === 'ready') || list[0];
-    if (!s) { ui.set({ storyQuest: null }); return; }
-    const next = remaining(s.quest, s.run)[0];
-    ui.set({ storyQuest: { code: s.quest.code, title: s.quest.title, current: s.run.currentCount, target: s.run.targetCount, status: s.run.status,
-      next: s.state === 'ready' ? `${s.quest.npc?.name || '안내원'}에게 돌아가기` : next?.label || '' } });
+    const summaries = [...list].sort((a, b) => Number(b.state === 'ready') - Number(a.state === 'ready')).map((s) => ({
+      code: s.quest.code, title: s.quest.title, repeatType: s.quest.repeatType, current: s.run.currentCount, target: s.run.targetCount, status: s.run.status,
+      next: s.state === 'ready' ? `${s.quest.npc?.name || '안내원'}에게 돌아가 보상 받기` : remaining(s.quest, s.run)[0]?.label || '',
+    }));
+    ui.set({ storyQuest: summaries[0] || null, storyQuests: summaries });
   }
 
   // 매 프레임: 목표 장소 반짝이기 · 가까이 가면 서버에 도착 알리기 · 받을 거리가 있는 NPC 머리 위 표시
   update(dt, t, pos, night) {
+    const resetAt = this.quests[0]?.resetAt;
+    if (this.owner && resetAt && Date.now() >= Date.parse(resetAt) && performance.now() >= (this.periodRefreshAt || 0)) {
+      this.periodRefreshAt = performance.now() + 60000;
+      this.refresh();
+    }
     for (const b of this.beacons) { b.position.y = 2.4 + Math.sin(t * 2.6) * 0.18; b.rotation.y = t * 1.8; }
     for (const [code, n] of this.npcs) {
-      const topic = this.owner && this.ready ? npcTopic(code, this.quests, this.runs) : null;
-      const show = topic && (topic.state === 'open' || topic.state === 'ready');
-      n.bang.visible = !!show;
-      if (show) n.bang.position.set(n.villager.x, 2.25 + Math.sin(t * 3) * 0.1, n.villager.z);
+      const states = this.owner && this.ready ? this.quests.filter((q) => q.npc?.code === code).map((q) => questState(q, this.runs).state) : [];
+      n.marker.update(questMarkerSymbol(states), n.villager.x, questMarkerHeight(n.villager, t), n.villager.z);
     }
     if (!pos || !this.owner || this.busy) return;
     for (const s of this.activeRuns()) {
@@ -284,7 +292,7 @@ export class StoryQuests {
   dispose() {
     this.stop();
     for (const b of this.beacons) this.world.scene.remove(b);
-    for (const { bang } of this.npcs.values()) this.world.scene.remove(bang);
-    this.beaconGeo.dispose(); this.bangGeo.dispose();
+    for (const { marker } of this.npcs.values()) marker.dispose();
+    this.beaconGeo.dispose();
   }
 }

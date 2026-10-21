@@ -11,6 +11,8 @@ export const FRUIT_QUEST = 'FRUIT_DELIVERY_001';
 export const FRUIT = 'FRUIT';
 
 export const questApi = {
+  dailyBonus: () => call('GET', '/me/daily-quest-bonus'),
+  claimDailyBonus: (key) => call('POST', '/me/daily-quest-bonus/claim', null, key),
   // GET /api/v1/quests → [{ code, title, objectiveConfig: { itemCode, targetCount }, rewardCoins }]
   listQuests: () => call('GET', '/quests'),
   // GET /api/v1/me/quest-runs → [{ questRunId, questCode, status, currentCount, targetCount, rewardCoins }]

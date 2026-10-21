@@ -9,6 +9,7 @@ import { authApi } from '../api/authApi.js';
 import { expireSession } from '../api/v1.js';
 import { PendingActions } from './questActions.js';
 import { questApi, FRUIT_QUEST } from '../api/questApi.js';
+import { createQuestMarker, questMarkerHeight } from './questMarker.js';
 
 // ============================================================
 //  MVP 2 과일 심부름: 경동시장 청과상 보리에게 퀘스트 받기 → 시장 둘레 풀밭에서 과일 줍기 → 보리에게 가져다주기
@@ -43,6 +44,7 @@ export class FruitQuest {
     // questCode·giver·place: 퀘스트 수첩의 '누가 주는지'와 '지도에서 보기'가 씀 (서버가 퀘스트에 NPC·장소를 주면 그걸로 바꿈)
     this.giverIt = { x: GIVER.x, z: GIVER.z, r: 1.8, label: `${GIVER.name}에게 말 걸기 · 과일 심부름`, kind: 'quest', questCode: FRUIT_QUEST, giver: GIVER.name, place: '경동시장' };
     world.interactables.push(this.giverIt);
+    this.marker = createQuestMarker(); world.scene.add(this.marker.sprite);
     // 과일 (자리는 서버가 알려 줌 → load 에서 만듦)
     this.fruits = [];
   }
@@ -51,6 +53,7 @@ export class FruitQuest {
   stop() {
     this.generation++; clearInterval(this.poll); this.poll = null;
     this.owner = null; this.run = null; this.ready = false; this.busy = false;
+    this.marker.sprite.visible = false;
     this.refreshFlight = null; this.onCoins = null;
     for (const f of this.fruits) { f.mesh.visible = false; f.it.hidden = true; }
     this.publish();
@@ -131,6 +134,8 @@ export class FruitQuest {
 
   // 매 프레임: 모으는 중일 때만 과일이 보임 · 다시 생길 시각이 되면 다시 보임
   update(dt, t) {
+    const symbol = this.owner && this.ready ? this.run?.status === 'READY_TO_CLAIM' ? '?' : !this.run ? '!' : null : null;
+    this.marker.update(symbol, this.giver.x, questMarkerHeight(this.giver, t), this.giver.z);
     const collecting = !!this.owner && !!this.run && COLLECTING.includes(this.run.status);
     for (const f of this.fruits) {
       const show = collecting && f.available === true;
@@ -149,7 +154,7 @@ export class FruitQuest {
   publish() {
     this.syncPolling();
     const r = this.run;
-    ui.set({ quest: r ? { title: this.quest?.title || '과일 심부름', current: r.currentCount, target: r.targetCount, status: r.status } : null });
+    ui.set({ quest: r ? { title: this.quest?.title || '과일 심부름', repeatType: this.quest?.repeatType || 'UNLIMITED', current: r.currentCount, target: r.targetCount, status: r.status } : null });
   }
 
   // 보리에게 말 걸었을 때 대화 (engine 의 openDialog 모양)
@@ -217,6 +222,7 @@ export class FruitQuest {
     f.mesh.traverse((m) => { if (m.isMesh && !m.userData.shared) { m.material.dispose(); m.geometry.dispose(); } }); // 과일 모양·재질은 같이 씀 → 그림자만
   }
   dispose() {
+    this.marker.dispose();
     this.stop(); document.removeEventListener('visibilitychange', this.onFocus); window.removeEventListener('focus', this.onFocus);
     for (const f of this.fruits) this.removeFruit(f);
     this.fruits = [];
