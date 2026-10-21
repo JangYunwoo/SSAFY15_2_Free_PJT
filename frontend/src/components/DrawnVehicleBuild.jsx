@@ -1,0 +1,68 @@
+import { useEffect, useState } from 'react';
+import DrawnVehiclePreview from './DrawnVehiclePreview.jsx';
+import { disposeModel, FALLBACK_TEXT, generateVehicle, STEPS } from '../vehicle/drawing3d/generate.js';
+
+// ============================================================
+//  그림 → 3D 탈것: 진행 단계 → 3D 미리보기
+//  - request = { id, load: () => Promise<ImageData 모양>, reason? } 가 바뀔 때마다 새로 만든다
+//  - 실패해도 오류 화면으로 끝내지 않는다: 기본 3D 실루엣 + 왜 그렇게 됐는지 안내
+//  - children(model) 으로 다음 단계 버튼(꾸미기 · 타 보기)을 붙인다
+// ============================================================
+export default function DrawnVehicleBuild({ request, onBack, onModel, children }) {
+  const [state, setState] = useState({ step: 0, model: null });
+
+  useEffect(() => {
+    if (!request) return undefined;
+    const ac = new AbortController();
+    let made = null;
+    setState({ step: 0, model: null });
+    (async () => {
+      let image = null;
+      try { image = await request.load(); } catch { image = null; }
+      if (ac.signal.aborted) return;
+      // 그림을 못 읽어도 (빈 이미지로) 진행 → 생성기가 기본 실루엣으로 바꾼다
+      const model = await generateVehicle(image ?? { width: 1, height: 1, data: new Uint8ClampedArray(4) }, {
+        signal: ac.signal,
+        onStep: (_, i) => setState((s) => ({ ...s, step: i })),
+      });
+      if (model.cancelled || ac.signal.aborted) { if (!model.cancelled) disposeModel(model); return; }
+      if (request.reason && model.fallback === false) model.notice = FALLBACK_TEXT[request.reason];
+      made = model;
+      setState({ step: STEPS.length, model });
+      onModel?.(model);
+    })();
+    return () => { ac.abort(); if (made) disposeModel(made); };
+  }, [request]); // onModel 이 바뀌어도 다시 만들지 않는다
+
+  const { step, model } = state;
+  const pct = Math.round((Math.min(step + (model ? 0 : 0.5), STEPS.length) / STEPS.length) * 100);
+  const notice = model?.notice ?? (model?.fallback ? FALLBACK_TEXT[model.reason] ?? FALLBACK_TEXT.empty : null);
+
+  if (!model) {
+    return (
+      <div className="garage-wait drawn-wait" aria-live="polite">
+        <div className="garage-spin" aria-hidden="true" />
+        <b>{STEPS[Math.min(step, STEPS.length - 1)].label}…</b>
+        <i className="garage-bar"><i style={{ width: `${Math.max(4, pct)}%` }} /></i>
+        <ol className="drawn-steps">
+          {STEPS.map((s, i) => <li key={s.id} className={i < step ? 'done' : i === step ? 'now' : ''}>{s.label}</li>)}
+        </ol>
+      </div>
+    );
+  }
+
+  return (
+    <div className="garage-done drawn-done">
+      {notice && <p className="drawn-notice" role="status">{notice}</p>}
+      <DrawnVehiclePreview model={model} />
+      <p className="garage-size">
+        길이 {model.size.length.toFixed(2)}m · 폭 {model.size.width.toFixed(2)}m · 높이 {model.size.height.toFixed(2)}m
+        {' · '}드래그로 돌리고, 휠·두 손가락으로 확대해요
+      </p>
+      <div className="garage-actions">
+        <button type="button" className="btn" onClick={onBack}>다시 그리기</button>
+        {children?.(model)}
+      </div>
+    </div>
+  );
+}
