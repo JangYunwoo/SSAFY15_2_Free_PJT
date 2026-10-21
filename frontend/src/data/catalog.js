@@ -9,3 +9,11 @@ export const isFree = (id) => CATALOG.free.includes(id);
 export const SERVICES = CATALOG.services;
 export const FACES = CATALOG.faces;
 export const HAIR_STYLES = CATALOG.hairStyles;
+
+// 옷 · 소품 그림 (상점 카드 · 옷장 카드)
+export const ITEM_ICON = {
+  tee: '👕', stripe: '👕', hoodie: '🧥', overalls: '👖', jacket: '🧥', dress: '👗',
+  pants: '👖', shorts: '🩳', skirt: '👗', straw: '👒', cap: '🧢', beanie: '🧶', bow: '🎀', crown: '🌼',
+  glasses: '👓', sunglasses: '🕶️', backpack: '🎒', scarf: '🧣',
+  sofa: '🛋️', table: '🟤', chair: '🪑', bed: '🛏️', lamp: '💡', shelf: '📚', plant: '🪴', rug: '⭕', tv: '📺', piano: '🎹', fridge: '🧊', cushion: '🟡',
+};

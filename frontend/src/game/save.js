@@ -294,6 +294,55 @@ export class Save {
       d.coins -= cost; d.look = wearing(d.look, patch); return null;
     });
   }
+  // 👕 옷장: 기본 모습 무료로 바꾸기 (얼굴 부위 · 머리 모양 · 피부/털/머리/신발/바지 색)
+  //  얼굴 부위를 고르면 유료 얼굴 아이템을, 머리 모양을 고르면 헤어 아이템을 벗음 (서버와 같은 규칙)
+  changeBase(patch) {
+    if (this.member) return this.memberAction(`base:${JSON.stringify(patch)}`, (key) => customizationApi.base(patch, key));
+    const d = this.data, next = { ...d.look, ...patch };
+    if (['eyes', 'mouth', 'brows', 'cheek'].some((k) => k in patch)) next.faceItem = 'none';
+    if ('hairStyle' in patch) next.hairItem = 'none';
+    d.look = next; this.store('look'); this.publish();
+    return Promise.resolve({ ok: true });
+  }
+  // 👕 코디: 회원은 서버에 (10개까지), 손님은 이번 판에만
+  //  outfit = 회원 { top, hat, faceAcc, backAcc, shoe, pants } · 손님 { top, bottom, hat, acc, shoe, pants }
+  async outfits() {
+    if (this.member) return customizationApi.outfits();
+    return { items: [...(this.guestOutfits ||= [])], limit: 10 };
+  }
+  async saveOutfit(name) {
+    if (this.member) {
+      try { const r = await customizationApi.saveOutfit(name); return { ok: true, outfit: r }; }
+      catch (e) { return { ok: false, message: e.message || '저장하지 못했어요' }; }
+    }
+    const list = (this.guestOutfits ||= []), l = this.data.look;
+    if (list.length >= 10) return { ok: false, message: '코디는 10개까지 저장할 수 있어요. 안 쓰는 코디를 지워 주세요.' };
+    const outfit = { id: `g${Date.now()}`, name: name.trim().slice(0, 20), at: new Date().toISOString(),
+      outfit: { top: l.top || 'tee', bottom: l.bottom || 'pants', hat: l.hat || 'none', acc: l.acc || 'none', shoe: l.shoe, pants: l.pants } };
+    list.push(outfit);
+    return { ok: true, outfit };
+  }
+  async deleteOutfit(id) {
+    if (this.member) { try { await customizationApi.deleteOutfit(id); return { ok: true }; } catch (e) { return { ok: false, message: e.message }; } }
+    this.guestOutfits = (this.guestOutfits || []).filter((o) => o.id !== id);
+    return { ok: true };
+  }
+  async wearOutfit(o) {
+    if (this.member) {
+      let missing = [];
+      const r = await this.memberAction(`outfit:${o.id}`, async (key) => { missing = (await customizationApi.wearOutfit(o.id, key)).missing || []; });
+      if (r.ok) this.printLook = null, this.data.look = { ...this.customLook }, this.store('look'), this.publish();
+      return { ...r, missing };
+    }
+    const d = this.data, f = o.outfit, patch = {}, missing = [];
+    for (const slot of ['top', 'bottom', 'hat', 'acc']) {
+      const id = f[slot]; if (!id) continue;
+      if (this.owned(id)) patch[slot] = id; else missing.push(id);
+    }
+    for (const c of ['shoe', 'pants']) if (f[c]) patch[c] = f[c];
+    d.look = wearing(d.look, patch); this.store('look'); this.publish();
+    return { ok: true, missing };
+  }
   // 직접 그린(또는 산) 윗옷 입기: 반팔 티 + 바탕색 + 앞판 그림 (거래소 디자인 버전 id) · 돈 안 듦
   wearPrint(print, shirt) {
     this.printLook = { print, shirt };

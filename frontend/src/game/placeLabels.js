@@ -10,7 +10,7 @@ const LEAVE = 7.5;        // 경계에서 깜빡이지 않게 떠나는 거리�
 export const PLACE_LABEL_EXIT_MS = 220; // CSS placeLabelOut과 같게
 const LIFT = 0.7;         // 꼭대기에서 이만큼 위
 const PAD = 6;            // 겹침 판정 여유 (px)
-const HUD_SEL = '#hud .hud-tl, #hud .mapWrap, #clock, #help, #chatBox, #prompt, #dialog, #toast';
+const HUD_SEL = '#hud .hud-tl, #hud .mapWrap, #clock, #chatBox, #prompt, #dialog, #toast';
 
 const PIN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c-3.9 0-7 3-7 6.9 0 4.6 5.6 10.5 6.3 11.2.4.4 1 .4 1.4 0 .7-.7 6.3-6.6 6.3-11.2 0-3.9-3.1-6.9-7-6.9Zm0 9.6a2.7 2.7 0 1 1 0-5.4 2.7 2.7 0 0 1 0 5.4Z"/></svg>';
 const PEOPLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm7.5-.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2.5 19c0-3 2.9-5.5 6.5-5.5s6.5 2.5 6.5 5.5c0 .6-.4 1-1 1h-11c-.6 0-1-.4-1-1Zm14.6 1h3.4c.6 0 1-.4 1-1 0-2.6-2.3-4.7-5.2-4.9 1 1.2 1.6 2.6 1.6 4.2 0 .6-.3 1.2-.8 1.7Z"/></svg>';

@@ -128,6 +128,10 @@ class MarketPostgresTest {
             .header("X-Player-ID",buyer.player.toString()).POST(HttpRequest.BodyPublishers.noBody()).build();
         assertThat(buyer.http.send(right,HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(201);
         assertThat(buyer.balance()).isEqualTo(0); assertThat(seller.balance()).isEqualTo(95);
+        // 📱 만든 사람 메일함: 검수 승인 한 통 · 판매 한 통 (+95벨)
+        assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id=? AND kind='DESIGN_REVIEWED' AND data->>'status'='APPROVED'").param(seller.player).query(Long.class).single()).isEqualTo(1);
+        assertThat(db.sql("SELECT data->>'earnings' FROM player_mail WHERE player_id=? AND kind='MARKET_SOLD'").param(seller.player).query(String.class).list()).containsExactly("95");
+        assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id=?").param(buyer.player).query(Long.class).single()).isZero();
     }
 
     @Test void all_five_templates_buy_apply_relogin_and_preserve_server_performance() throws Exception {

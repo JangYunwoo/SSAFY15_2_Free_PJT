@@ -189,6 +189,9 @@ class LoanPostgresTest {
         var done = loans.forecloseDue();
         assertThat(done).anyMatch(f -> f.loans().contains(UUID.fromString(loan)) && f.player().equals(u.player));
         assertThat(loans.forecloseDue()).noneMatch(f -> f.loans().contains(UUID.fromString(loan))); // 두 번 압류하지 않음
+        // 📱 압류 메일 한 통
+        assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id=? AND kind='LOAN_FORECLOSED' AND dedupe_key=?")
+                .params(u.player, "foreclose:" + house).query(Long.class).single()).isEqualTo(1);
 
         assertThat(find(u.status(), loan).path("status").asText()).isEqualTo("FORECLOSED");
         assertThat(u.status().path("overdue").asBoolean()).isFalse();
