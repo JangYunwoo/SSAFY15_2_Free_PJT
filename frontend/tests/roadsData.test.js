@@ -10,7 +10,6 @@ const map = new SeoulMap();
 
 test('roads.json matches the current tile map (re-run node scripts/export-roads.mjs if this fails)', () => {
   assert.equal(ROADS.tileHash, tileHash(map.roadClass), 'roads.json 이 지금 칸 지도(roadClass)와 다름 → node scripts/export-roads.mjs');
-  assert.equal(ROADS.roads.length, map.transport.roadEdges.length);
 });
 
 test('roads.json entries are well formed', () => {

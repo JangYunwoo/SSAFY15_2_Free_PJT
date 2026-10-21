@@ -2,23 +2,24 @@ import * as THREE from 'three';
 import { toonMat, soft } from './toon.js';
 import { rng } from './rng.js';
 import { NX, NZ, HX, HZ } from './mapConst.js';
-import { LANE_COLORS } from './roadMarkings.js';
+import { LANE_OFFSET } from './roadNetwork.js';
 
 // ============================================================
-//  시멘트 차도 겉면: 땅 그림(1칸 8px)에 픽셀로 칠하지 않고, 땅 위에 따로 그리는 판 하나
-//   - 차도 경계: roads.json 중심선을 곡선화해 땅 그림 해상도(1칸 8px)로 구운 "차도 경계까지 거리" (roadNetwork.js)
-//     → 셰이더가 거리로 경계를 그어서 곧은 길은 곧게, 굽은 길은 일정한 곡률로 매끈 (fwidth 로 1px 안티에일리어싱)
+//  시멘트 차도 겉면: 땅 그림에 픽셀로 칠하지 않고, 땅 위에 따로 그리는 판 하나
+//   - roads.json 중심선을 곡선화해 굽은 값(roadNetwork.bakeRoads)을 텍스처 두 장으로 올리고 셰이더가 거리로 선을 그음
+//     → 곧은 길은 곧게, 굽은 길은 일정한 곡률로, 어느 거리에서 봐도 선명 (fwidth 로 1px 안티에일리어싱)
 //   - 연석: 경계에서 일정한 폭의 밝은 돌 띠 + 안쪽 배수 홈 그늘
 //   - 아스팔트: 세계 좌표로 반복하는 촘촘한 알갱이 무늬 (가까이 가도 흐려지지 않음)
-//   - 차선: 땅 그림 해상도로 찾은 차선 자리까지의 거리를 텍스처로 올려 셰이더에서 선을 그음
-//     2차선 길 가운데 = 흰 점선 · 큰길 가운데 = 노란 실선 · 큰길 차선 = 흰 점선
-//     점선은 선을 따라 잰 길이로 끊어서 굽은 길에서도 일정한 간격
+//   - 차선: 그 길 중심선에서 떨어진 거리로 긋고, 점선은 선을 따라 잰 길이로 끊음 (굽은 길에서도 같은 간격)
+//     2차선 = 가운데 흰 점선 · 4차선 큰길·한강 다리 = 가운데 노란 겹실선 + 양쪽 흰 점선 · 1칸 길 = 차선 없음
+//     교차로 원(roadNetwork.junctions) 안에서는 차선을 끊음
 // ============================================================
 const CURB_W = 0.16;      // 연석 폭 (칸)
 const GUTTER_W = 0.06;    // 연석 안쪽 배수 홈 그늘 폭 (칸)
-const MK_SCALE = 50;      // 차선 거리 텍스처: 값 = 거리(px) × 50 (최대 약 5px)
-const MK_R = 3;           // 차선 거리를 재는 반경 (px)
-const DASH = 8, GAP = 6;  // 점선: 칠한 길이 · 빈 길이 (px, 1칸 = 8px)
+const LINE_HW = 0.06;     // 흰 차선 반폭 (칸)
+const YELLOW = [0.045, 0.125]; // 노란 겹실선: 가운데에서 이 사이 (칸)
+// 텍스처 값 = 128 + 거리(칸) × 배율
+const E_SCALE = 64, C_SCALE = 40, D_SCALE = 200, LANE_STEP = 120;
 
 // 아스팔트 알갱이 (128 = 그대로, 셰이더에서 ×2)
 let SPECK = null;
@@ -42,132 +43,72 @@ function speckleTexture() {
   return (SPECK = t);
 }
 
-// 차선 픽셀 다듬기: 1~2px 끊긴 틈을 메우고(양쪽 반대편에 차선 픽셀이 있으면 채움), 아주 짧은 조각은 지움
-function tidyLine(on, road, W, H, minLen = 10) {
-  const out = on.slice();
-  const dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
-  for (let pass = 0; pass < 2; pass++) {
-    const src = out.slice();
-    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
-      const i = y * W + x;
-      if (src[i] || !road[i]) continue;
-      for (const [dx, dy] of dirs) {
-        const a = src[i + dy * W + dx] || src[i + 2 * dy * W + 2 * dx], b = src[i - dy * W - dx] || src[i - 2 * dy * W - 2 * dx];
-        if (a && b) { out[i] = 1; break; }
-      }
-    }
-  }
-  // 조각 크기 세기 (8방향으로 이어진 덩어리)
-  const seen = new Uint8Array(W * H);
-  for (let s = 0; s < out.length; s++) {
-    if (!out[s] || seen[s]) continue;
-    const q = [s]; seen[s] = 1;
-    for (let h = 0; h < q.length; h++) {
-      const i = q[h], x = i % W, y = (i / W) | 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const X = x + dx, Y = y + dy, j = Y * W + X;
-        if (X >= 0 && Y >= 0 && X < W && Y < H && out[j] && !seen[j]) { seen[j] = 1; q.push(j); }
-      }
-    }
-    if (q.length < minLen) for (const i of q) out[i] = 0;
-  }
-  return out;
-}
+const dataTex = (data, W, H, format) => {
+  const t = new THREE.DataTexture(data, W, H, format);
+  t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  return t;
+};
+const byte = (v) => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v));
 
-// 차선 픽셀 → 선을 따라 잰 길이로 점선 끊기 (끝점에서 출발하는 너비 우선 탐색, 갈림길도 이어서)
-function dashPixels(on, W, H) {
-  const keep = new Uint8Array(W * H), seen = new Uint8Array(W * H), dist = new Float32Array(W * H);
-  const nbr = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [-1, 1, 1.414], [1, -1, 1.414], [-1, -1, 1.414]];
-  const neighbors = (i, fn) => { const x = i % W, y = (i / W) | 0; for (const [dx, dy, w] of nbr) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < W && Y < H && on[Y * W + X]) fn(Y * W + X, w); } };
-  const flood = (start) => { // 한 덩어리를 훑어 가장 먼 픽셀과 방문 목록
-    const q = [start], mark = new Map([[start, 0]]);
-    let far = start;
-    for (let h = 0; h < q.length; h++) { const i = q[h], d = mark.get(i); if (d > mark.get(far)) far = i; neighbors(i, (j, w) => { if (!mark.has(j)) { mark.set(j, d + w); q.push(j); } }); }
-    return { far, mark };
-  };
-  for (let s = 0; s < on.length; s++) {
-    if (!on[s] || seen[s]) continue;
-    const { far } = flood(s), { mark } = flood(far); // 한쪽 끝에서 다시 재면 선을 따라 잰 길이
-    for (const [i, d] of mark) { seen[i] = 1; dist[i] = d; if (d % (DASH + GAP) < DASH) keep[i] = 1; }
+// baked: bakeRoads 결과 ({ e, c, dash, lane }, W×H, 1칸 = Q px) · block: 막는 정도 0~1 (물·다리 상판·강변도로)
+// junctions: 차선을 끊을 원 [x, z, r] (세계 좌표)
+export function buildRoadSurface(scene, { baked, block, junctions, W, H, Q }) {
+  const N = W * H, A = new Uint8Array(N * 4), B = new Uint8Array(N * 2);
+  for (let i = 0; i < N; i++) {
+    A[i * 4] = byte(128 + baked.e[i] * E_SCALE);
+    A[i * 4 + 1] = byte(128 + baked.c[i] * C_SCALE);
+    A[i * 4 + 2] = byte(128 + baked.dash[i] * D_SCALE);
+    A[i * 4 + 3] = byte(block[i] * 255);
+    B[i * 2] = baked.lane[i] * LANE_STEP;
+    B[i * 2 + 1] = baked.seam[i] ? 255 : 0; // 도로가 바뀌는 이음매도 차선 끊기
   }
-  return keep;
-}
-
-// (W×H 땅 그림 픽셀) 차도 픽셀 근처마다 가장 가까운 흰선·노란선 픽셀까지 거리 → data 의 B(흰선)·A(노란선)
-function markChannels(data, white, yellow, road, W, H) {
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x;
-    data[i * 4 + 2] = data[i * 4 + 3] = 255;
-    if (!road[i]) continue;
-    let bw = 1e9, by = 1e9;
-    for (let dy = -MK_R; dy <= MK_R; dy++) {
-      const Y = y + dy; if (Y < 0 || Y >= H) continue;
-      for (let dx = -MK_R; dx <= MK_R; dx++) {
-        const X = x + dx; if (X < 0 || X >= W) continue;
-        const j = Y * W + X, d2 = dx * dx + dy * dy;
-        if (white[j] && d2 < bw) bw = d2;
-        if (yellow[j] && d2 < by) by = d2;
-      }
-    }
-    data[i * 4 + 2] = Math.min(255, Math.sqrt(bw) * MK_SCALE);
-    data[i * 4 + 3] = Math.min(255, Math.sqrt(by) * MK_SCALE);
+  for (const [x, z, r] of junctions) { // 교차로 원 → G = 255 (차선 끊기)
+    const cx = (x + HX) * Q, cz = (z + HZ) * Q, R = r * Q;
+    for (let y = Math.max(0, Math.floor(cz - R)); y <= Math.min(H - 1, Math.ceil(cz + R)); y++)
+      for (let px = Math.max(0, Math.floor(cx - R)); px <= Math.min(W - 1, Math.ceil(cx + R)); px++)
+        if ((px + 0.5 - cx) ** 2 + (y + 0.5 - cz) ** 2 <= R * R) B[(y * W + px) * 2 + 1] = 255;
   }
-}
-
-// 차도 텍스처 한 장 (W×H RGBA8, 텍셀 가운데 = 땅 그림 픽셀 가운데)
-//  R: 차도 경계까지 거리 (128 + 거리(칸)×E_SCALE, 안쪽 음수) · G: 막음 (물·다리 상판·강변도로 칸 = 255) · B·A: 흰선·노란선까지 거리
-const E_SCALE = 64;
-// edges: 픽셀마다 차도 경계까지 거리 (bakeRoadEdges) · block: 막는 픽셀 · marks: 차선을 칠한 땅 그림 픽셀(RGBA)
-// road: 차도 픽셀 · lanesAt(px, py): 2 또는 4
-export function buildRoadSurface(scene, { edges, block, marks, road, W, H, lanesAt }) {
-  // 차선 픽셀 나누기: 2차선 가운데·큰길 차선 = 흰 점선 / 큰길 가운데 = 노란 실선
-  const white = new Uint8Array(W * H), yellow = new Uint8Array(W * H);
-  const is = (i, c) => marks[i * 4] === c[0] && marks[i * 4 + 1] === c[1] && marks[i * 4 + 2] === c[2] && marks[i * 4 + 3] === 255;
-  for (let i = 0; i < W * H; i++) {
-    if (!road[i]) continue;
-    if (is(i, LANE_COLORS.center)) { if (lanesAt(i % W, (i / W) | 0) === 4) yellow[i] = 1; else white[i] = 1; }
-    else if (is(i, LANE_COLORS.lane)) white[i] = 1;
-  }
-  const data = new Uint8Array(W * H * 4);
-  for (let i = 0; i < W * H; i++) {
-    data[i * 4] = Math.max(0, Math.min(255, Math.round(128 + edges[i] * E_SCALE)));
-    data[i * 4 + 1] = block[i] ? 255 : 0;
-  }
-  markChannels(data, dashPixels(tidyLine(white, road, W, H), W, H), tidyLine(yellow, road, W, H), road, W, H);
-  const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
-  tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  const tA = dataTex(A, W, H, THREE.RGBAFormat), tB = dataTex(B, W, H, THREE.RGFormat);
 
   const m = toonMat({ color: '#ffffff', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const base = m.onBeforeCompile;
   m.onBeforeCompile = (sh) => {
     base(sh);
     Object.assign(sh.uniforms, {
-      rRoad: { value: tex }, rSpeck: { value: speckleTexture() },
+      rA: { value: tA }, rB: { value: tB }, rSpeck: { value: speckleTexture() },
       rAsph: { value: soft('#6b6f78') }, rCurb: { value: soft('#e3ded3') }, rWhite: { value: soft('#f6f3ec') }, rYellow: { value: soft('#f2c14e') },
     });
     const f = (v) => v.toFixed(4);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D rRoad; uniform sampler2D rSpeck; uniform vec3 rAsph; uniform vec3 rCurb; uniform vec3 rWhite; uniform vec3 rYellow;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D rA; uniform sampler2D rB; uniform sampler2D rSpeck; uniform vec3 rAsph; uniform vec3 rCurb; uniform vec3 rWhite; uniform vec3 rYellow;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         {
           vec2 wp = vStW.xz + vec2(${f(HX)}, ${f(HZ)});            // 지도 모서리 기준 칸 좌표
           vec2 uv = wp / vec2(${f(NX)}, ${f(NZ)});
-          vec4 rt = texture2D(rRoad, uv);
-          float d = (128.0 - rt.r * 255.0) / ${f(E_SCALE)};                 // 차도 경계까지 거리 (칸, 안쪽 +)
+          vec4 ta = texture2D(rA, uv);
+          vec2 tb = texture2D(rB, uv).rg;
+          float d = (128.0 - ta.r * 255.0) / ${f(E_SCALE)};           // 차도 경계까지 거리 (칸, 안쪽 +)
           float aa = max(fwidth(d), 1e-4);
-          float a = smoothstep(-aa, aa, d) * (1.0 - smoothstep(0.4, 0.6, rt.g)); // 물·다리 상판·강변도로 칸은 막음
+          float a = smoothstep(-aa, aa, d) * (1.0 - smoothstep(0.35, 0.65, ta.a)); // 물·다리 상판·강변도로는 막음
           if (a < 0.003) discard;
           vec3 col = rAsph * texture2D(rSpeck, wp / 3.0).r * 2.0;
           float gutter = smoothstep(${f(CURB_W)} - aa, ${f(CURB_W)} + aa, d) * (1.0 - smoothstep(${f(CURB_W + GUTTER_W)} - aa, ${f(CURB_W + GUTTER_W)} + aa, d));
           col *= 1.0 - 0.18 * gutter;
           float curb = 1.0 - smoothstep(${f(CURB_W)} - aa, ${f(CURB_W)} + aa, d);
           col = mix(col, rCurb * (0.94 + 0.06 * smoothstep(0.0, ${f(CURB_W)}, d)), curb);
-          vec2 md = rt.ba * (255.0 / ${f(MK_SCALE)}); // 차선까지 거리 (px)
-          vec2 mw = max(fwidth(md), vec2(1e-3));
-          float wl = 1.0 - smoothstep(0.8 - mw.x, 0.8 + mw.x, md.x);
-          float yl = 1.0 - smoothstep(0.9 - mw.y, 0.9 + mw.y, md.y);
-          col = mix(col, rWhite, wl * (1.0 - curb));
-          col = mix(col, rYellow, yl * (1.0 - curb));
+          // 차선: 연석·배수 홈 안쪽에서만, 교차로 원 밖에서만
+          float inner = smoothstep(${f(CURB_W + GUTTER_W + 0.04)}, ${f(CURB_W + GUTTER_W + 0.1)}, d) * (1.0 - smoothstep(0.4, 0.6, tb.g));
+          float lane = tb.r * 255.0 / ${f(LANE_STEP)};
+          float two = step(0.5, lane) * (1.0 - step(1.5, lane)), four = step(1.5, lane);
+          float c = abs((ta.g * 255.0 - 128.0) / ${f(C_SCALE)});    // 그 길 중심선에서 떨어진 거리 (칸)
+          float dd = (ta.b * 255.0 - 128.0) / ${f(D_SCALE)};         // 점선 경계까지 거리 (칸, 점선 안쪽 +)
+          float cw = max(fwidth(c), 1e-4), dw = max(fwidth(dd), 1e-4);
+          float dashOn = smoothstep(-dw, dw, dd);
+          float centerW = (1.0 - smoothstep(${f(LINE_HW)} - cw, ${f(LINE_HW)} + cw, c)) * dashOn * two;
+          float laneW = (1.0 - smoothstep(${f(LINE_HW)} - cw, ${f(LINE_HW)} + cw, abs(c - ${f(LANE_OFFSET)}))) * dashOn * four;
+          float yellow = smoothstep(${f(YELLOW[0])} - cw, ${f(YELLOW[0])} + cw, c) * (1.0 - smoothstep(${f(YELLOW[1])} - cw, ${f(YELLOW[1])} + cw, c)) * four;
+          col = mix(col, rWhite, max(centerW, laneW) * inner);
+          col = mix(col, rYellow, yellow * inner);
           diffuseColor = vec4(col, a);
         }`);
   };

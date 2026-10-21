@@ -15,11 +15,9 @@ import { buildProps } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
 import { passableAt, clearOfColliders } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
-import { paintRoadMarkings } from './roadMarkings.js';
 import { buildRoadSurface } from './roadSurface.js';
-import { smoothRoads, bakeRoadEdges } from './roadNetwork.js';
+import { smoothRoads, bakeRoads, junctions } from './roadNetwork.js';
 import ROADS from '../data/roads.json';
-import { LANES } from './roadPlan.js';
 
 // ============================================================
 //  서울섬 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
@@ -354,10 +352,12 @@ export class World {
     const t0 = performance.now();
     const apron = [];
     for (let k = 0; k < NX * NZ; k++) if (m.tile[k] === T.ROAD && m.express[k] === EX.NONE && !m.roadClass[k]) apron.push(k);
-    const edges = bakeRoadEdges(smoothRoads(ROADS.roads), W, H, P, { extraTiles: apron });
+    // 차도 텍스처는 1칸 RQ px (거리값은 선형이라 땅 그림보다 낮은 해상도로도 경계·차선이 정확)
+    const RQ = 4, RW = NX * RQ, RH = NZ * RQ, curves = smoothRoads(ROADS.roads);
+    const baked = bakeRoads(curves, RW, RH, RQ, { extraTiles: apron });
     this.roadBakeMs = performance.now() - t0;
     // 막는 픽셀: 땅 그림이 강변도로·건널목을 칠하는 곳, 땅이 안 보이는 곳(물·다리 상판) — 땅 그림과 같은 판정이라 경계가 맞물림
-    const roadPx = new Uint8Array(W * H), block = new Uint8Array(W * H); // 차선 그리기용 차도 픽셀 · 막는 픽셀
+    const block = new Uint8Array(W * H);
     for (let py = 0; py < H; py++) {
       const fz = (py + 0.5) / P;
       for (let px = 0; px < W; px++) {
@@ -372,16 +372,18 @@ export class World {
           break;
         }
         if (kind === 'cross' || kind === 'express') block[i] = 1;
-        else roadPx[i] = edges[i] < 0 ? 1 : 0;
         const q = ((py & 63) * 64 + (px & 63)) * 4;
         d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = KIND_ALPHA[kind];
       }
     }
-    // 차선 자리 찾기 (roadMarkings.js, 따로 칠한 그림) → 시멘트 차도 겉면 (roadSurface.js): 매끈한 경계·연석·아스팔트·차선
-    const rc = m.roadClass, lanesAt = (px, py) => LANES[rc[((py / P) | 0) * NX + ((px / P) | 0)]];
-    const marks = new Uint8ClampedArray(W * H * 4);
-    this.roadMarkCount = paintRoadMarkings(marks, W, H, P, roadPx, lanesAt, { dashLanes: false });
-    this.roadSurface = buildRoadSurface(this.scene, { edges, block, marks, road: roadPx, W, H, lanesAt });
+    // 시멘트 차도 겉면 (roadSurface.js): 매끈한 경계·연석·아스팔트·차선 · 막는 정도는 차도 텍스처 해상도로 줄여 평균
+    const step = P / RQ, blockQ = new Float32Array(RW * RH);
+    for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
+      let sum = 0;
+      for (let dy = 0; dy < step; dy++) for (let dx = 0; dx < step; dx++) sum += block[(y * step + dy) * W + x * step + dx];
+      blockQ[y * RW + x] = sum / (step * step);
+    }
+    this.roadSurface = buildRoadSurface(this.scene, { baked, block: blockQ, junctions: junctions(curves), W: RW, H: RH, Q: RQ });
     ctx.putImageData(img, 0, 0);
     const tex = canvasTexture(c);
     tex.anisotropy = 8;

@@ -1,6 +1,7 @@
 // ============================================================
 //  차도 중심선 데이터 (순수 데이터 — DOM/three 없이 동작, node 에서 그대로 씀)
 //  src/data/roads.json 의 모양: { version, source, tileHash, roads: [{ id, from, to, kind, lanes, halfWidth, points: [[x, z], ...] }] }
+//   - from/to: 양 끝 점 이름 ("x,z"). 같은 이름이면 같은 교차점 (교차로·이어짐 판단에 씀)
 //   - points: 세계 좌표 (칸 단위, 지도 가운데가 0) 의 꺾은선. 첫 점·끝 점은 앵커(교차점·출입구) 자리로 고정
 //   - kind: local(2차선) · arterial(4차선 큰길) · narrow(1칸 길) · bridge(한강 다리) · skyway · portal
 //   - halfWidth: 차도 반폭 (칸). 판정 칸(roadClass)을 칠할 때 쓰는 값과 같음 (roadPlan.HALF)
@@ -78,41 +79,89 @@ export function lineFromTiles(tiles) {
 }
 
 // 지금 칸 지도의 도로 계획(map.transport.roadEdges) → roads.json 내용
-//  A* 경로가 있는 간선: 경로 점(칸 모서리 = 2·4차선 중심선)을 단순화
+//  2·4차선: A* 경로들을 하나의 도로망으로 합쳐 교차점·앵커·차선 수가 바뀌는 점 사이를 한 도로로 (겹친 길은 한 번만), 그리고 단순화
 //  한강 다리: 다리 가운데 줄(city.js 다리 곡면과 같은 x)을 따라 북쪽 진입로 끝 ~ 남쪽 진입로 끝
 //  스카이웨이: 지도에 길을 칠할 때 쓴 꺾은선(seoulMap.SKYWAY) 그대로 · 포털: 칸 무리에서 뽑은 곧은 선
 export function extractRoads(map, { skyway = null } = {}) {
   const plan = map.transport, roads = [], report = [];
   const toWorld = ([x, z]) => [round(x - HX), round(z - HZ)];
   const anchorOf = (id) => plan.anchors[id];
+  const push = (kind, lanes, halfWidth, pts, caps) => {
+    const points = pts.map(toWorld), key = ([x, z]) => `${x},${z}`;
+    const road = { id: roads.length, from: key(points[0]), to: key(points[points.length - 1]), kind, lanes, halfWidth, points };
+    if (caps) road.caps = caps;
+    roads.push(road);
+  };
+  // 1) 2·4차선 A* 경로를 하나의 도로망으로 합침
+  //  A* 가 깔린 길을 다시 쓰면서 여러 간선이 같은 길을 겹쳐 지나가므로, 칸 모서리 점 사이 걸음을 한 번씩만 남김
+  //  걸음마다 지나가는 간선 중 가장 넓은 차선 수
+  const node = (k) => tz(k) * (NX + 1) + tx(k) + 1 + (NX + 1); // 칸 모서리 점 (tx+1, tz+1) 의 번호
+  const nx = (n) => n % (NX + 1), nz = (n) => (n / (NX + 1)) | 0;
+  const adj = new Map(), stepCls = new Map(), anchorNode = new Set();
+  const stepKey = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
   for (const e of plan.roadEdges) {
-    const lanes = e.narrow ? 1 : e.class === RC.ARTERIAL ? 4 : 2;
-    let halfWidth = e.narrow ? NARROW_HALF : HALF[e.class];
-    let kind = e.narrow ? 'narrow' : e.class === RC.ARTERIAL ? 'arterial' : 'local', pts;
-    if (e.path) {
-      const o = e.narrow ? 0.5 : 1; // roadPlan.nodePoint 와 같은 자리
-      pts = simplify(e.path.map((k) => [tx(k) + o, tz(k) + o]));
-    } else if (e.fixed === 'bridge') {
-      kind = 'bridge';
+    if (!e.path || e.narrow) continue;
+    const ns = e.path.map(node);
+    anchorNode.add(ns[0]); anchorNode.add(ns[ns.length - 1]);
+    for (let i = 1; i < ns.length; i++) {
+      const a = ns[i - 1], b = ns[i];
+      if (a === b) continue;
+      if (!adj.has(a)) adj.set(a, new Set());
+      if (!adj.has(b)) adj.set(b, new Set());
+      adj.get(a).add(b); adj.get(b).add(a);
+      const k = stepKey(a, b);
+      stepCls.set(k, Math.max(stepCls.get(k) || 0, e.class));
+    }
+  }
+  // 2) 끊는 점: 교차점(이웃 수가 2 가 아님) · 앵커(출입구·역·다리 끝 등) · 차선 수가 바뀌는 점 → 사이를 한 도로로
+  const clsAt = (a, b) => stepCls.get(stepKey(a, b));
+  const isBreak = (n) => {
+    const nb = adj.get(n);
+    if (nb.size !== 2 || anchorNode.has(n)) return true;
+    const [p, q] = [...nb];
+    return clsAt(n, p) !== clsAt(n, q);
+  };
+  const used = new Set();
+  const walk = (start, next) => {
+    const chain = [start];
+    let prev = start, cur = next;
+    used.add(stepKey(start, next));
+    while (true) {
+      chain.push(cur);
+      if (isBreak(cur)) break;
+      const nb = [...adj.get(cur)].find((v) => v !== prev && !used.has(stepKey(cur, v)));
+      if (nb === undefined) break;
+      used.add(stepKey(cur, nb)); prev = cur; cur = nb;
+      if (cur === start) { chain.push(cur); break; } // 끊는 점 없는 고리
+    }
+    return chain;
+  };
+  const chains = [];
+  for (const n of adj.keys()) if (isBreak(n)) for (const v of adj.get(n)) if (!used.has(stepKey(n, v))) chains.push(walk(n, v));
+  for (const n of adj.keys()) for (const v of adj.get(n)) if (!used.has(stepKey(n, v))) chains.push(walk(n, v)); // 남은 고리
+  for (const ch of chains) {
+    const cls = clsAt(ch[0], ch[1]);
+    push(cls === RC.ARTERIAL ? 'arterial' : 'local', cls === RC.ARTERIAL ? 4 : 2, HALF[cls], simplify(ch.map((n) => [nx(n), nz(n)])));
+  }
+  // 3) 1칸 길·다리·스카이웨이·포털은 간선 하나씩
+  for (const e of plan.roadEdges) {
+    if (e.path && !e.narrow) continue;
+    if (e.path) { push('narrow', 1, NARROW_HALF, simplify(e.path.map((k) => [tx(k) + 0.5, tz(k) + 0.5]))); continue; } // roadPlan.nodePoint(narrow)
+    if (e.fixed === 'bridge') {
       const a = anchorOf(e.from), b = anchorOf(e.to);
       const info = (map.bridgeInfo || []).find((bi) => a.x >= bi.x0 - 0.5 && a.x <= bi.x1 + 0.5) || null;
       const cx = info ? (info.x0 + info.x1) / 2 + HX : tx(a.k) + 1;
       const za = Math.min(tz(a.k), tz(b.k)), zb = Math.max(tz(a.k), tz(b.k)) + 1;
-      pts = [[cx, za], [cx, zb]];
-      halfWidth = info ? (info.x1 - info.x0) / 2 : halfWidth; // 다리 칸 폭 그대로 (인도까지 판정 칸, city.js 다리 곡면과 같은 폭)
+      // 다리 칸 폭 그대로 (인도까지 판정 칸, city.js 다리 곡면과 같은 x·폭)
+      push('bridge', 4, info ? (info.x1 - info.x0) / 2 : HALF[RC.ARTERIAL], [[cx, za], [cx, zb]], 'flat');
     } else if (e.fixed === 'skyway' && skyway) {
-      kind = 'skyway';
-      pts = skyway.map(([x, z]) => [x + HX, z + HZ]);
+      push('skyway', 2, HALF[e.class], skyway.map(([x, z]) => [x + HX, z + HZ]));
     } else {
-      kind = e.fixed; // portal (또는 꺾은선이 없는 skyway)
       const land = Array.from(e.tiles).filter((k) => map.tile[k] === T.ROAD);
       const { points, rms } = lineFromTiles(land.length ? land : Array.from(e.tiles));
-      pts = points;
-      report.push({ id: e.id, kind, tiles: e.tiles.length, rms: +rms.toFixed(3) });
+      push(e.fixed || 'portal', 2, HALF[e.class], points, 'flat');
+      report.push({ id: roads.length - 1, kind: e.fixed, tiles: e.tiles.length, rms: +rms.toFixed(3) });
     }
-    const road = { id: e.id, from: e.from, to: e.to, kind, lanes, halfWidth, points: pts.map(toWorld) };
-    if (kind === 'bridge' || kind === 'portal') road.caps = 'flat';
-    roads.push(road);
   }
   return { data: { version: 1, source: 'roadPlan', tileHash: tileHash(map.roadClass), roads }, report };
 }
