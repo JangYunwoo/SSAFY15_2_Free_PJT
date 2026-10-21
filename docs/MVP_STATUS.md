@@ -703,4 +703,3 @@ WAITING ⇄ READY → PLAYING → FINISHED
 - [MVP 3 남은 작업](mvp3/TODO.md)
 - [창작 거래소 현재 구현](../backend/docs/CREATION_MARKET.md)
 - [베타 운영 점검·장애 복구 절차](ops/RUNBOOK.md)
-

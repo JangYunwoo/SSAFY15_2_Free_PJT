@@ -1,5 +1,24 @@
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+// Follow corners in order and cap each step so slow frames cannot overshoot.
+export function walkingStep(path, position, index, maxDistance) {
+  while (index < path.length && distance(position, path[index]) < 0.01) index++;
+  if (index >= path.length) return { x: 0, z: 0, index };
+  const target = path[index], length = distance(position, target);
+  const scale = Math.min(Math.max(0, maxDistance), length) / length;
+  return { x: (target.x - position.x) * scale, z: (target.z - position.z) * scale, index };
+}
+
+export function pickMapPlace(places, position, radius) {
+  let selected = null, best = radius;
+  for (const place of places) {
+    if (place.cat === '지역') continue;
+    const d = distance(place, position);
+    if (d <= best) { selected = place; best = d; }
+  }
+  return selected;
+}
+
 export function clearSegment(canWalk, a, b) {
   const count = Math.max(1, Math.ceil(distance(a, b) / 0.2));
   for (let i = 0; i <= count; i++) {
