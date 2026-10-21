@@ -178,6 +178,36 @@ const A_SHIN = [[1.05, -2.3], [1.1, -2.0], [1.14, -1.0], [1.17, -0.2], [1.08, 0.
 const A_PANTS_UP = [[1.28, -3.0], [1.45, -2.4], [1.5, -1.2], [1.55, -0.1], [1.1, 0.45], [0, 0.6]];
 const A_PANTS_LOW = [[1.32, -2.25], [1.4, -2.2], [1.42, -1.0], [1.45, -0.2], [1.36, 0.12], [0.9, 0.34], [0, 0.42]];
 const A_SHORTS = [[1.45, -2.0], [1.6, -1.95], [1.58, -1.0], [1.55, -0.1], [1.1, 0.45], [0, 0.6]];
+// 동물 몸통 (몸 관절 기준): 통통한 종 모양. 어깨는 둥글게 팔 관절까지 나와서 소매와 이어짐 (앞뒤는 0.89배)
+const A_TORSO = [[0, -0.85], [3.1, -0.75], [4.1, -0.25], [4.4, 0.5], [4.3, 2.4], [4.05, 4.6], [3.95, 5.9], [3.5, 6.9], [2.3, 7.5], [0, 7.7]];
+const A_DEPTH = 3.9 / 4.4;
+// 둥근 삼각 귀 (밑변 반지름 1, 높이 1 기준): 끝이 뾰족하지 않고 둥글게
+const EAR = [[0, -0.5], [0.95, -0.46], [0.8, -0.05], [0.45, 0.32], [0, 0.5]];
+// 굵기가 이어지는 굽은 관 (꼬리): 점 pts 를 지나는 곡선 + 점마다 반지름 rs, 양 끝은 둥글게 닫힘
+function taperTube(key, pts, rs, seg = 40, rad = 14) {
+  return (GC[`tt_${key}`] ||= (() => {
+    const curve = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q)));
+    const frames = curve.computeFrenetFrames(seg, false), pos = [], idx = [];
+    const rAt = (t) => { const f = t * (rs.length - 1), i = Math.min(rs.length - 2, Math.floor(f)), u = f - i; return rs[i] + (rs[i + 1] - rs[i]) * (u * u * (3 - 2 * u)); };
+    for (let i = 0; i <= seg; i++) {
+      const t = i / seg, c = curve.getPointAt(t), N = frames.normals[i], B = frames.binormals[i];
+      const cap = Math.sqrt(Math.max(0, 1 - Math.max(0, Math.abs(t - 0.5) * 2 - 0.88) / 0.12)); // 양 끝 12% 에서 둥글게 오므림
+      const r = rAt(t) * cap;
+      for (let j = 0; j <= rad; j++) {
+        const a = (j / rad) * TAU, cx = Math.cos(a) * r, sy = Math.sin(a) * r;
+        pos.push(c.x + N.x * cx + B.x * sy, c.y + N.y * cx + B.y * sy, c.z + N.z * cx + B.z * sy);
+      }
+    }
+    for (let i = 0; i < seg; i++) for (let j = 0; j < rad; j++) {
+      const p = i * (rad + 1) + j, q = p + rad + 1;
+      idx.push(p, q, p + 1, q, q + 1, p + 1);
+    }
+    let g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    g = mergeVertices(g, 1e-5); g.computeVertexNormals();
+    return g;
+  })());
+}
 
 const stripeCache = new Map();
 function stripeMat(a, b) {
@@ -459,7 +489,9 @@ export class Avatar {
         add(knee, lathe('aPantsLow', A_PANTS_LOW), legCol, 0, 0, 0, 1);
         add(knee, sph(14, 10), legCol, 0, 0, 0, 1.3);
       } else if (legStyle === 'shorts') add(j, lathe('aShorts', A_SHORTS), legCol, 0, 0, 0, 1);
-      add(knee, sph(10, 8), shoe, 0, -4.7 - P.knee, 0.5, 1.9, 1.1, 2.5);
+      // 사람과 같은 둥근 실내화 (바닥 평평 + 밝은 밑창)
+      add(knee, halfSph(), shoe, 0, -P.leg[1] - P.knee + 0.12, 0.6, 1.65, 1.3, 2.3);
+      add(knee, cyl(1, 1, 18), '#f3e6d4', 0, -P.leg[1] - P.knee + 0.07, 0.6, 1.72, 0.16, 2.38);
     }
     // 몸: 사람은 매끈한 회전체, 동물은 위가 살짝 좁은 원통
     //  옷 장식은 옛 원통 기준 치수라 사람은 torsoG 로 줄여서 붙임
@@ -471,8 +503,7 @@ export class Avatar {
       // 바지 입으면 엉덩이를 바지 색으로 (셔츠 아랫단 밑으로 다리와 이어짐)
       if (legStyle === 'pants' || legStyle === 'shorts') add(body, sph(16, 12), legCol, 0, -0.05, 0, 2.05, 1.1, 2.05 * BODY_DEPTH);
     } else {
-      add(torsoG, cyl(0.78, 1, 16), bodyMat, 0, 3.6, 0, 4.4, 7.6, 3.9);
-      add(torsoG, sph(14, 8), bodyMat, 0, 0.2, 0, 4.4, 1.6, 3.9);
+      add(torsoG, lathe('aTorso', A_TORSO, 32, 48), bodyMat, 0, 0, 0, 1, 1, A_DEPTH);
     }
     if (look.number) add(torsoG, cyl(1, 1, 10), look.number, 0, 4.2, -3.55, 1.4, 0.2, 1.4).rotation.x = Math.PI / 2;
     const skirtCol = top.style === 'dress' ? topCol : bottom.style === 'skirt' ? bottom.colors[0] : null;
@@ -516,7 +547,7 @@ export class Avatar {
         add(j, lathe('aArmUp', A_ARM_UP), sleeveMat, 0, 0, 0, 1);
         add(elbow, sph(14, 10), sleeveMat, 0, 0, 0, 1.0);
         add(elbow, lathe('aArmLow', A_ARM_LOW), sleeveMat, 0, 0, 0, 1);
-        add(elbow, sph(10, 8), fur, 0, fl, 0, 1.35);
+        add(elbow, sph(20, 14), fur, 0, fl - 0.15, 0, 1.22); // 소맷부리보다 가늘게 해서 소매 안에서 깔끔하게 나옴
         joint(name === 'armL' ? 'handL' : 'handR', elbow, 0, fl, 0);
       }
     }
@@ -532,7 +563,7 @@ export class Avatar {
       this.buildFacePaint(head, hc, look);
       this.buildHair(head, hc, look);
     } else {
-      add(head, sph(22, 16), fur, 0, hc, 0, ...P.head3);
+      add(head, sph(32, 24), fur, 0, hc, 0, ...P.head3);
       this.buildFace(head, hc, look);
       this.buildType(head, hc, look, fur, add, M);
     }
@@ -571,34 +602,36 @@ export class Avatar {
   // 얼굴 (성형외과에서 바꿈)
   buildFace(head, hc, look) {
     const add = this.add, eyeM = '#2b1d14';
+    // 눈동자와 반사광을 한 묶음으로 → 깜빡일 때 묶음째 세로로 접혀서 반사광도 같이 감김
     const dot = (sx, big = false) => {
-      const e = add(head, sph(10, 8), eyeM, sx * 1.7, hc + 0.35, 4.5, big ? 0.95 : 0.72, big ? 1.1 : 0.98, 0.42);
-      this.eyes.push(e); e.userData.sy = big ? 1.1 : 0.98;
-      add(head, sph(6, 6), basic({ color: '#ffffff' }), sx * 1.7 + 0.25, hc + 0.8, 4.88, big ? 0.32 : 0.24);
-      if (big) add(head, sph(6, 6), basic({ color: '#ffffff' }), sx * 1.7 - 0.25, hc + 0.05, 4.9, 0.14);
+      const g = new THREE.Group(); g.position.set(sx * 1.7 * this.s, (hc + 0.35) * this.s, 4.5 * this.s); head.add(g);
+      add(g, sph(16, 12), eyeM, 0, 0, 0, big ? 0.95 : 0.72, big ? 1.1 : 0.98, 0.42);
+      add(g, sph(16, 12), basic({ color: '#ffffff' }), 0.25, 0.45, 0.38, big ? 0.32 : 0.24);
+      if (big) add(g, sph(16, 12), basic({ color: '#ffffff' }), -0.25, -0.3, 0.4, 0.14);
+      this.eyes.push(g);
     };
     const arc = (sx) => add(head, torus(Math.PI, 0.28), eyeM, sx * 1.7, hc + 0.2, 4.6, 0.75, 0.75, 0.75);
     switch (look.eyes) {
       case 'round': dot(-1, true); dot(1, true); break;
       case 'smile': arc(-1); arc(1); break;
-      case 'sleepy': for (const sx of [-1, 1]) add(head, sph(10, 8), eyeM, sx * 1.7, hc + 0.2, 4.55, 0.85, 0.28, 0.4); break;
+      case 'sleepy': for (const sx of [-1, 1]) add(head, sph(16, 12), eyeM, sx * 1.7, hc + 0.2, 4.55, 0.85, 0.28, 0.4); break;
       case 'wink': dot(-1); arc(1); break;
       default: dot(-1); dot(1);
     }
     switch (look.mouth) {
       case 'cat': for (const sx of [-0.42, 0.42]) add(head, torus(Math.PI, 0.3), '#8a3b2b', sx, hc - 1.45, 4.62, 0.42, 0.42, 0.42).rotation.z = Math.PI; break;
-      case 'open': add(head, halfSph(), '#8a3b2b', 0, hc - 1.3, 4.5, 0.75, 0.6, 0.4).rotation.x = Math.PI; add(head, sph(8, 6), '#ff8fa3', 0, hc - 1.75, 4.62, 0.4, 0.2, 0.2); break;
+      case 'open': add(head, halfSph(), '#8a3b2b', 0, hc - 1.3, 4.5, 0.75, 0.6, 0.4).rotation.x = Math.PI; add(head, sph(14, 10), '#ff8fa3', 0, hc - 1.75, 4.62, 0.4, 0.2, 0.2); break;
       case 'none': break;
-      default: add(head, sph(8, 6), '#8a3b2b', 0, hc - 1.65, 4.55, 0.55, 0.24, 0.2);
+      default: add(head, sph(14, 10), '#8a3b2b', 0, hc - 1.65, 4.55, 0.55, 0.24, 0.2);
     }
     if (look.brows === 'round' || look.brows === 'thick') {
       const t = look.brows === 'thick';
-      for (const sx of [-1, 1]) { const b = add(head, sph(8, 6), look.type === 'human' ? (look.hair || '#6b4226') : '#6b4f2e', sx * 1.75, hc + 1.75, 4.35, t ? 0.75 : 0.55, t ? 0.26 : 0.17, 0.2); b.rotation.z = -sx * 0.12; }
+      for (const sx of [-1, 1]) { const b = add(head, sph(14, 10), look.type === 'human' ? (look.hair || '#6b4226') : '#6b4f2e', sx * 1.75, hc + 1.75, 4.35, t ? 0.75 : 0.55, t ? 0.26 : 0.17, 0.2); b.rotation.z = -sx * 0.12; }
     }
     if (look.cheek === 'freckles') {
-      for (const sx of [-1, 1]) for (const [dx, dy] of [[0, 0], [0.5, 0.25], [0.45, -0.3]]) add(head, sph(6, 6), '#c98a5a', sx * (2.6 + dx), hc - 0.8 + dy, 4.05, 0.13);
+      for (const sx of [-1, 1]) for (const [dx, dy] of [[0, 0], [0.5, 0.25], [0.45, -0.3]]) add(head, sph(10, 8), '#c98a5a', sx * (2.6 + dx), hc - 0.8 + dy, 4.05, 0.13);
     } else if (look.cheek !== 'none') {
-      for (const sx of [-1, 1]) add(head, sph(10, 8), blushM(), sx * 2.95, hc - 1.1, 3.7, 0.8, 0.45, 0.35);
+      for (const sx of [-1, 1]) add(head, sph(16, 12), blushM(), sx * 2.95, hc - 1.1, 3.7, 0.8, 0.45, 0.35);
     }
   }
 
@@ -641,41 +674,48 @@ export class Avatar {
     const t = look.type, K = 11.3;
     const at = (x, y, z) => [x * K, hc + y * K, z * K];
     if (t === 'bunny') {
-      add(head, sph(8, 6), '#ff9eb5', ...at(0, -0.06, 0.44), 0.05 * K);
+      add(head, sph(14, 10), '#ff9eb5', ...at(0, -0.06, 0.44), 0.05 * K);
       for (const sx of [-1, 1]) {
         const ear = new THREE.Group(); ear.position.set(sx * 0.16 * K * this.s, (hc + 0.36 * K) * this.s, -0.02 * K * this.s); ear.rotation.z = -sx * 0.14; head.add(ear);
-        add(ear, sph(10, 8), fur, 0, 0.28 * K, 0, 0.11 * K, 0.33 * K, 0.066 * K);
-        add(ear, sph(8, 6), acc, 0, 0.28 * K, 0.045 * K, 0.07 * K, 0.18 * K, 0.028 * K);
+        add(ear, sph(16, 12), fur, 0, 0.28 * K, 0, 0.11 * K, 0.33 * K, 0.066 * K);
+        add(ear, sph(14, 10), acc, 0, 0.28 * K, 0.045 * K, 0.07 * K, 0.18 * K, 0.028 * K);
         this.ears.push(ear);
       }
     } else if (t === 'squirrel' || t === 'bear' || t === 'dog' || t === 'deer') {
-      add(head, sph(10, 8), acc, ...at(0, -0.1, 0.33), 0.17 * K, 0.12 * K, 0.1 * K);
-      add(head, sph(8, 6), '#3b2a20', ...at(0, -0.05, 0.46), 0.055 * K);
+      add(head, sph(16, 12), acc, ...at(0, -0.1, 0.33), 0.17 * K, 0.12 * K, 0.1 * K);
+      add(head, sph(14, 10), '#3b2a20', ...at(0, -0.05, 0.46), 0.055 * K);
       if (t === 'squirrel') {
-        for (const sx of [-1, 1]) add(head, cone(8), fur, ...at(sx * 0.25, 0.46, 0), 0.1 * K, 0.22 * K, 0.1 * K).rotation.z = -sx * 0.3;
+        for (const sx of [-1, 1]) add(head, lathe('ear', EAR), fur, ...at(sx * 0.25, 0.46, 0), 0.1 * K, 0.22 * K, 0.06 * K).rotation.z = -sx * 0.3;
         const tail = new THREE.Group(); tail.position.set(0, 9 * this.s, -3.4 * this.s); this.torso.add(tail);
-        [[0, 0.1, -0.1, 0.22], [0, 0.45, -0.28, 0.27], [0, 0.82, -0.18, 0.25], [0, 1.02, 0.04, 0.18]].forEach((q) => add(tail, sph(12, 10), fur, q[0] * K, q[1] * K, q[2] * K, q[3] * K));
+        // 구슬을 꿴 모양 대신 굵기가 이어지는 한 덩어리 복슬 꼬리 (등에서 올라가 끝이 앞으로 말림)
+        add(tail, taperTube('tailSq', [[0, 0.02, -0.05], [0, 0.4, -0.3], [0, 0.82, -0.2], [0, 1.05, 0.05]], [0.16, 0.27, 0.25, 0.14]), fur, 0, 0, 0, K);
         this.ears.push(tail);
       } else if (t === 'bear') {
-        for (const sx of [-1, 1]) add(head, sph(10, 8), fur, ...at(sx * 0.3, 0.36, 0), 0.14 * K);
+        for (const sx of [-1, 1]) add(head, sph(16, 12), fur, ...at(sx * 0.3, 0.36, 0), 0.14 * K);
       } else if (t === 'dog') {
-        for (const sx of [-1, 1]) { const e = add(head, sph(10, 8), acc, ...at(sx * 0.42, 0.1, 0), 0.08 * K, 0.2 * K, 0.1 * K); e.rotation.z = sx * 0.4; this.ears.push(e); }
+        for (const sx of [-1, 1]) { const e = add(head, sph(16, 12), acc, ...at(sx * 0.42, 0.1, 0), 0.08 * K, 0.2 * K, 0.1 * K); e.rotation.z = sx * 0.4; this.ears.push(e); }
       } else {
         for (const sx of [-1, 1]) {
-          add(head, sph(8, 6), fur, ...at(sx * 0.4, 0.18, 0), 0.15 * K, 0.06 * K, 0.06 * K);
+          add(head, sph(14, 10), fur, ...at(sx * 0.4, 0.18, 0), 0.15 * K, 0.06 * K, 0.06 * K);
           add(head, cyl(0.7, 1, 6), '#e8d3a8', ...at(sx * 0.15, 0.52, -0.02), 0.035 * K, 0.36 * K, 0.035 * K).rotation.z = -sx * 0.3;
           add(head, cyl(0.8, 1, 6), '#e8d3a8', ...at(sx * 0.26, 0.62, -0.02), 0.025 * K, 0.18 * K, 0.025 * K).rotation.z = -sx * 1.0;
         }
       }
     } else if (t === 'cat') {
-      add(head, sph(8, 6), '#ff9eb5', ...at(0, -0.06, 0.45), 0.04 * K);
-      for (const sx of [-1, 1]) { const e = add(head, cone(4), fur, ...at(sx * 0.24, 0.44, 0), 0.13 * K, 0.26 * K, 0.13 * K); e.rotation.z = -sx * 0.25; this.ears.push(e); }
+      add(head, sph(14, 10), '#ff9eb5', ...at(0, -0.06, 0.45), 0.04 * K);
+      // 둥근 삼각 귀 + 안쪽 색
+      for (const sx of [-1, 1]) {
+        const e = new THREE.Group(); e.position.set(...at(sx * 0.24, 0.44, 0).map((v) => v * this.s)); e.rotation.z = -sx * 0.25; head.add(e);
+        add(e, lathe('ear', EAR), fur, 0, 0, 0, 0.13 * K, 0.26 * K, 0.08 * K);
+        add(e, lathe('ear', EAR), '#ffb3c4', 0, -0.01 * K, 0.035 * K, 0.075 * K, 0.17 * K, 0.04 * K);
+        this.ears.push(e);
+      }
       const tail = new THREE.Group(); tail.position.set(0, 6 * this.s, -3.6 * this.s); this.torso.add(tail);
-      add(tail, cyl(0.7, 1, 8), fur, 0, 3, -1.2, 0.9, 7, 0.9).rotation.x = -0.5;
+      add(tail, taperTube('tailCat', [[0, 0, 0], [0, 1.6, -1.6], [0, 4.2, -2.3], [0, 6.6, -1.4]], [0.95, 0.85, 0.75, 0.6]), fur, 0, 0, 0, 1);
       this.tail = tail;
     } else if (t === 'sheep') {
-      [[0, 0.36, 0], [0.22, 0.3, 0.05], [-0.22, 0.3, 0.05], [0.12, 0.4, -0.18], [-0.12, 0.4, -0.18], [0.34, 0.12, -0.08], [-0.34, 0.12, -0.08], [0, 0.25, -0.3]].forEach((w) => add(head, sph(10, 8), '#ffffff', ...at(w[0], w[1], w[2]), 0.17 * K));
-      for (const sx of [-1, 1]) { const e = add(head, sph(8, 6), '#6b5a4e', ...at(sx * 0.44, 0.04, 0), 0.13 * K, 0.05 * K, 0.06 * K); e.rotation.z = sx * 0.3; }
+      [[0, 0.36, 0], [0.22, 0.3, 0.05], [-0.22, 0.3, 0.05], [0.12, 0.4, -0.18], [-0.12, 0.4, -0.18], [0.34, 0.12, -0.08], [-0.34, 0.12, -0.08], [0, 0.25, -0.3]].forEach((w) => add(head, sph(16, 12), '#ffffff', ...at(w[0], w[1], w[2]), 0.17 * K));
+      for (const sx of [-1, 1]) { const e = add(head, sph(14, 10), '#6b5a4e', ...at(sx * 0.44, 0.04, 0), 0.13 * K, 0.05 * K, 0.06 * K); e.rotation.z = sx * 0.3; }
     }
   }
 
@@ -802,7 +842,7 @@ export class Avatar {
     this.blinkT -= dt;
     const blink = this.blinkT < 0.12 ? 0.15 : 1;
     if (this.blinkT < 0) this.blinkT = 2.5 + Math.random() * 3;
-    for (const e of this.eyes) e.scale.y = e.userData.sy * s * blink;
+    for (const e of this.eyes) e.scale.y = blink;
     if (this.face) this.face.material = blink < 1 ? this.faceClosed : this.faceOpen;
     for (const e of this.ears) e.rotation.x = Math.sin(t * 2.6 + this.s * 40) * 0.12;
     if (this.tail) this.tail.rotation.y = Math.sin(t * 3) * 0.5;
