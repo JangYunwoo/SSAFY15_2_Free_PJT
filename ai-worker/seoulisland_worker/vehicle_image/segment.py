@@ -25,6 +25,19 @@ surroundings, so the frame border is background by assumption:
 
 Known limitation: a car that fills the frame edge to edge, or a background
 with the car's own colour on the border, is refused rather than guessed.
+On real photos that is most white, black and grey cars (a white wall or a
+grey road on the border), so when a **saliency mask** is available
+(`saliency.py`, U2Net via rembg) it replaces steps 1–2:
+
+* foreground = saliency ≥ `SALIENCY_THRESHOLD`; steps 3's cleaning and
+  component checks are the same, except that only a component touching all
+  four edges is "unclear" (a close-up that crops the bumpers is still a car);
+* a salient object that is not car-shaped — convex-hull solidity below
+  `SOLIDITY_MIN` (a building behind a tiny car; measured: cars 0.85–0.97,
+  side views lowest because of the wheel arches) — is refused as
+  ``NO_VEHICLE_FOUND / not-vehicle``. It is a heuristic, not a car detector;
+* `certainty` (mean saliency inside the mask, 0..1) stands in for the border
+  colour separation in the confidence score.
 """
 
 from __future__ import annotations
@@ -45,6 +58,8 @@ MULTIPLE_RATIO = 0.35
 MULTIPLE_MIN_SHARE = 0.02
 MIN_VEHICLE_SHARE = 0.06
 MIN_VEHICLE_SPAN = 0.35
+SALIENCY_THRESHOLD = 0.5
+SOLIDITY_MIN = 0.83
 
 _SQUARE = np.ones((3, 3), dtype=bool)
 
@@ -59,6 +74,9 @@ class Foreground:
     coverage: float                # mask share of the frame
     second_ratio: float            # second component area / largest (0 when alone)
     background_colors: int
+    method: str = "border"         # "border" (colour model) | "saliency" (U2Net mask)
+    certainty: float | None = None  # saliency only: mean mask probability mapped to 0..1
+    solidity: float | None = None   # saliency only: area / convex hull area
 
     def as_metadata(self) -> dict[str, object]:
         row0, row1, col0, col1 = self.bbox
@@ -69,6 +87,9 @@ class Foreground:
             "secondComponentRatio": round(self.second_ratio, 4),
             "backgroundColors": self.background_colors,
             "foregroundDeltaE": FOREGROUND_DELTA_E,
+            "method": self.method,
+            **({"certainty": round(self.certainty, 4)} if self.certainty is not None else {}),
+            **({"solidity": round(self.solidity, 4)} if self.solidity is not None else {}),
         }
 
 
@@ -98,13 +119,33 @@ def background_distance(lab: np.ndarray, opaque: np.ndarray) -> tuple[np.ndarray
     return distance, int(len(palette))
 
 
-def find_vehicle(lab: np.ndarray, opaque: np.ndarray) -> Foreground:
-    """Return the single vehicle region or raise the user-facing reason why not."""
+def _solidity(mask: np.ndarray) -> float:
+    """Mask area over its convex hull area (1 for a convex blob)."""
+    rows, cols = np.nonzero(mask)
+    if rows.size < 3:
+        return 1.0
+    from scipy.spatial import ConvexHull, QhullError
+
+    try:
+        hull = ConvexHull(np.column_stack([cols, rows]).astype(np.float64))
+    except QhullError:
+        return 1.0
+    return float(min(1.0, mask.sum() / max(hull.volume, 1.0)))
+
+
+def find_vehicle(lab: np.ndarray, opaque: np.ndarray, saliency: np.ndarray | None = None) -> Foreground:
+    """Return the single vehicle region or raise the user-facing reason why not.
+
+    `saliency` (H, W) in 0..1 replaces the border colour model when given.
+    """
     height, width = opaque.shape
     total = float(height * width)
     distance, palette_size = background_distance(lab, opaque)
 
-    raw = (distance > FOREGROUND_DELTA_E) & opaque
+    if saliency is not None:
+        raw = (np.asarray(saliency) >= SALIENCY_THRESHOLD) & opaque
+    else:
+        raw = (distance > FOREGROUND_DELTA_E) & opaque
     cleaned = ndimage.binary_opening(raw, structure=_SQUARE, iterations=MORPH_ITERATIONS)
     cleaned = ndimage.binary_closing(cleaned, structure=_SQUARE, iterations=MORPH_ITERATIONS)
     cleaned = ndimage.binary_fill_holes(cleaned) & opaque
@@ -128,7 +169,7 @@ def find_vehicle(lab: np.ndarray, opaque: np.ndarray) -> Foreground:
     cols = np.flatnonzero(mask.any(axis=0))
     row0, row1, col0, col1 = int(rows[0]), int(rows[-1]) + 1, int(cols[0]), int(cols[-1]) + 1
     touches = sum((row0 == 0, row1 == height, col0 == 0, col1 == width))
-    if touches >= 3:
+    if touches >= (4 if saliency is not None else 3):
         raise AnalysisFailure(
             "NO_VEHICLE_FOUND", "foreground-unclear",
             f"the foreground touches {touches} frame edges; the background could not be separated",
@@ -141,6 +182,15 @@ def find_vehicle(lab: np.ndarray, opaque: np.ndarray) -> Foreground:
             "MULTIPLE_VEHICLES", "multiple-foreground",
             f"second foreground object is {second_ratio:.2f}x the largest",
         )
+    solidity = certainty = None
+    if saliency is not None:
+        solidity = _solidity(mask)
+        if solidity < SOLIDITY_MIN:
+            raise AnalysisFailure(
+                "NO_VEHICLE_FOUND", "not-vehicle",
+                f"salient object has solidity {solidity:.2f}, not a car shape",
+            )
+        certainty = float(np.clip((float(np.asarray(saliency)[mask].mean()) - 0.5) / 0.45, 0.0, 1.0))
     span = max((row1 - row0) / height, (col1 - col0) / width)
     if coverage < MIN_VEHICLE_SHARE or span < MIN_VEHICLE_SPAN:
         raise AnalysisFailure(
@@ -155,4 +205,7 @@ def find_vehicle(lab: np.ndarray, opaque: np.ndarray) -> Foreground:
         coverage=float(coverage),
         second_ratio=float(second_ratio),
         background_colors=palette_size,
+        method="saliency" if saliency is not None else "border",
+        certainty=certainty,
+        solidity=solidity,
     )

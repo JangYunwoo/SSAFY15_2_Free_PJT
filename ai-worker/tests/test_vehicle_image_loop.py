@@ -267,7 +267,7 @@ class ProtocolTests(AnalysisCase):
         for item in body["candidates"]:
             self.assertIsNone(validator.first_error(item["customization"]))
             self.assertEqual(item["customization"]["vehicleAssetId"], VEHICLE_ASSET_ID)
-        self.assertEqual(body["analysis"]["version"], "photo-analysis-v1")
+        self.assertEqual(body["analysis"]["version"], "photo-analysis-v2")
 
     def test_no_heartbeat_after_the_terminal_report(self):
         self.run_one()

@@ -4,8 +4,10 @@ Everything is measured in CIELAB on the vehicle mask from `segment`.
 
 Sampling
     The mask is eroded by `EDGE_ERODE_PX` (anti-aliased edges mix the car
-    with the background) and pixels still within `FOREGROUND_DELTA_E` of a
-    background colour (sky through a window) are dropped.
+    with the background) and, with the border colour model, pixels still
+    within `FOREGROUND_DELTA_E` of a background colour (sky through a window)
+    are dropped. A saliency mask skips that drop: on a white car against a
+    white wall it would drop the paint itself.
 
 Clustering — deterministic by construction, no RNG
     Lloyd's k-means with `K` centres and `ITERATIONS` fixed iterations. The
@@ -26,11 +28,29 @@ Scoring — why the background, highlights and shadows do not win
     `REFINE_DELTA_E` of it — the flat paint, not the cluster's mean, which a
     neighbouring shade would drag.
 
+Lit paint — why a red car is not reported maroon, a white one not grey
+    One paint under real light is several clusters: the sunlit side, the
+    shaded side (often the larger) and highlights. Players name a car by its
+    lit colour.
+
+    * Chromatic body (winner chroma ≥ `LIT_MIN_CHROMA`): the *family* is every
+      non-specular sample within `SHADE_HUE_DEG` of the winner's hue with
+      chroma ≥ `LIT_MIN_CHROMA`. Shade lowers lightness (and for most hues
+      chroma), a highlight removes chroma, so the body is the median of the
+      family's top `LIT_CHROMA_QUANTILE` share by L* + C* — bright *and*
+      saturated, the diffuse sunlit paint (chroma alone picks a yellow car's
+      olive shade).
+    * Light achromatic body (winner L ≥ `LIT_ACHROMATIC_MIN_L`, a white or
+      silver car): the lightest achromatic cluster holding at least
+      `LIT_MIN_FAMILY_SHARE` of the achromatic family, then the usual refine.
+    * Dark achromatic (black) keeps the plain winner: its "light" clusters
+      are reflections.
+
 Secondary colour
     The best-scoring other cluster at least `SECONDARY_MIN_DELTA_E` from the
-    body (dark trims count; highlights and the body's own shade — same hue
-    within `SHADE_HUE_DEG`, darker — do not); a detected stripe overrides
-    it. With no candidate, white on a dark body and near-black on a light one.
+    body (dark trims count; highlights and the body's own shades — same hue
+    within `SHADE_HUE_DEG`, darker *or lighter* — do not); a detected stripe
+    overrides it. With no candidate, white on a dark body and near-black on a light one.
 
 Finish (heuristic, recorded as such)
     ``metallic`` when specular pixels cover ≥ `METALLIC_SPECULAR` of the car
@@ -68,6 +88,12 @@ SPECULAR_C = 10.0
 ACHROMATIC_C = 8.0
 SPECULAR_MAX_SHARE = 0.2
 SHADE_HUE_DEG = 25.0
+
+LIT_MIN_CHROMA = 15.0
+LIT_MIN_FAMILY_SHARE = 0.25
+LIT_CHROMA_QUANTILE = 0.25
+LIT_ACHROMATIC_MIN_L = 50.0
+LIT_FAMILY_MIN_PIXELS = 50
 
 SECONDARY_MIN_DELTA_E = 20.0
 GLOSSY_SPECULAR = 0.005
@@ -265,7 +291,7 @@ def extract(lab: np.ndarray, foreground: Foreground) -> Style:
     """Measure the body/secondary colours, finish and stripe of the vehicle."""
     eroded = ndimage.binary_erosion(foreground.mask, structure=np.ones((3, 3), dtype=bool),
                                     iterations=EDGE_ERODE_PX)
-    sample_mask = eroded & (foreground.background_distance > FOREGROUND_DELTA_E)
+    sample_mask = eroded if foreground.method == "saliency" else eroded & (foreground.background_distance > FOREGROUND_DELTA_E)
     samples = lab[sample_mask]
     if len(samples) < MIN_SAMPLE_PIXELS:
         raise SampleTooSmall(f"only {len(samples)} clean vehicle pixels")
@@ -279,7 +305,7 @@ def extract(lab: np.ndarray, foreground: Foreground) -> Style:
         for index in range(len(centers))
     ]
     clusters.sort(key=lambda cluster: (-cluster.score, -cluster.share, tuple(cluster.center)))
-    body_lab, members = _refine(samples, clusters[0].center)
+    body_lab, members = _body_paint(samples, clusters)
     body_share = float(members.mean())
     separation = float(np.median(foreground.background_distance[sample_mask][members])) if members.any() else 0.0
     member_l = samples[members][:, 0] if members.any() else samples[:, 0]
@@ -313,6 +339,36 @@ def extract(lab: np.ndarray, foreground: Foreground) -> Style:
     )
 
 
+def _body_paint(samples: np.ndarray, clusters: list[Cluster]) -> tuple[np.ndarray, np.ndarray]:
+    """Lit body colour and the samples counted as body paint (see module docstring)."""
+    winner = clusters[0]
+    if winner.chroma >= LIT_MIN_CHROMA:
+        chroma = np.hypot(samples[:, 1], samples[:, 2])
+        hue = np.degrees(np.arctan2(samples[:, 2], samples[:, 1])) % 360.0
+        difference = np.abs(hue - _hue(winner.center)) % 360.0
+        family = (np.minimum(difference, 360.0 - difference) < SHADE_HUE_DEG) & (chroma >= LIT_MIN_CHROMA) & ~_is_specular(samples)
+        if int(family.sum()) >= LIT_FAMILY_MIN_PIXELS:
+            vivid = samples[:, 0] + chroma
+            cut = np.quantile(vivid[family], 1.0 - LIT_CHROMA_QUANTILE)
+            lit = family & (vivid >= cut)
+            body = np.median(samples[lit], axis=0)
+            # Paint share = the flat paint in sun or in shade (near the lit colour or the
+            # winning cluster), not the whole hue family — a mosaic of random colours is
+            # not one paint and must stay low-confidence
+            _, shade = _refine(samples, winner.center)
+            return body, shade | (np.linalg.norm(samples - body, axis=1) <= REFINE_DELTA_E)
+        return _refine(samples, winner.center)
+    if winner.lightness >= LIT_ACHROMATIC_MIN_L:
+        family = [cluster for cluster in clusters if cluster.chroma < ACHROMATIC_C and cluster.lightness >= LIT_ACHROMATIC_MIN_L - 10.0]
+        total = sum(cluster.share for cluster in family)
+        lit = [cluster for cluster in family if cluster.share >= LIT_MIN_FAMILY_SHARE * total]
+        if lit:
+            # Lightest first; ties by share then the centre (deterministic)
+            chosen = max(lit, key=lambda cluster: (cluster.lightness, cluster.share, tuple(-cluster.center)))
+            return _refine(samples, chosen.center)
+    return _refine(samples, winner.center)
+
+
 def _secondary(body_lab: np.ndarray, clusters: list[Cluster]) -> tuple[np.ndarray, str]:
     best: tuple[float, Cluster] | None = None
     for cluster in clusters[1:]:
@@ -337,13 +393,18 @@ def _hue(lab: np.ndarray) -> float:
     return float(np.degrees(np.arctan2(lab[2], lab[1])) % 360.0)
 
 
-def _is_shade_of(lab: np.ndarray, body_lab: np.ndarray) -> bool:
-    """The body paint in shadow: same hue, darker — not a second colour."""
-    body_chroma = float(np.hypot(body_lab[1], body_lab[2]))
-    if body_chroma < 15.0 or float(lab[0]) >= float(body_lab[0]):
-        return False
-    difference = abs(_hue(lab) - _hue(body_lab)) % 360.0
+def _same_hue(lab: np.ndarray, other: np.ndarray) -> bool:
+    difference = abs(_hue(lab) - _hue(other)) % 360.0
     return min(difference, 360.0 - difference) < SHADE_HUE_DEG
+
+
+def _is_shade_of(lab: np.ndarray, body_lab: np.ndarray) -> bool:
+    """The body paint in shadow or in sun: same hue, darker or lighter — not a second colour."""
+    body_chroma = float(np.hypot(body_lab[1], body_lab[2]))
+    chroma = float(np.hypot(lab[1], lab[2]))
+    if body_chroma < LIT_MIN_CHROMA or chroma < ACHROMATIC_C:
+        return False
+    return _same_hue(lab, body_lab)
 
 
 def find_stripe(lab: np.ndarray, foreground: Foreground, body_lab: np.ndarray,

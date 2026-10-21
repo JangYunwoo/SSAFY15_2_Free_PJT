@@ -180,7 +180,10 @@ backend's 500-character limit. The `fail` body also carries `failedStage`
 A second, separate job queue: a player's car photo becomes **Customization v1
 candidates** (body/secondary colour, finish, one stock stripe) for the
 procedural `seoul-car` template. No mesh, no GPU — the package imports only
-numpy, scipy and Pillow (a test asserts torch/trimesh are never loaded).
+numpy, scipy and Pillow (a test asserts torch/trimesh are never loaded). When
+rembg is installed (it is in `requirements-gpu.txt`) the background step uses
+its U2Net salient-object mask instead of the border colour model
+(`PHOTO_SEGMENTER`, `vehicle_image/saliency.py`); rembg is imported only then.
 Contract: `docs/api/vehicle-customization-api.md` §6–7 and the machine-readable
 files in `shared/vehicle-customization/`, which the worker reads at boot
 (`VEHICLE_CUSTOMIZATION_DIR` overrides the location; missing files refuse to
@@ -191,10 +194,12 @@ POST /internal/v1/vehicle-image-jobs/claim            (each poll, before the gen
   ─▶ ANALYZING 10           download (sizeBytes ≤ maxBytes), sha256 vs claim, MIME sniff vs declared,
                             ≥ 256 px/side, ≤ 40 M px, full decode, EXIF orientation → pixels,
                             all metadata dropped, LANCZOS to long side 512, dark/overexposed/blur gate
-  ─▶ REMOVING_BACKGROUND 35 border colours (CIELAB, KD-tree) → foreground ΔE > 12, open/close/fill,
-                            components: none · several · too small → user error
-  ─▶ EXTRACTING_STYLE 60    deterministic k-means in CIELAB, paint scoring, median refine,
-                            secondary, finish heuristic, horizontal stripe
+  ─▶ REMOVING_BACKGROUND 35 U2Net mask ≥ 0.5 (rembg, CPU) when available, else border colours
+                            (CIELAB, KD-tree) → foreground ΔE > 12; open/close/fill,
+                            components: none · several · too small · not car-shaped → user error
+  ─▶ EXTRACTING_STYLE 60    deterministic k-means in CIELAB, paint scoring, lit paint
+                            (sunlit side, not the larger shade), secondary, finish heuristic,
+                            horizontal stripe
   ─▶ GENERATING 85          candidates, each validated by the schema-subset interpreter
   ─▶ POST /{jobId}/complete { attempt, candidates, analysis }
 ```
@@ -208,10 +213,10 @@ generation, see below).
 
 | id | label | how |
 |---|---|---|
-| `dominant` | 대표색 | measured body colour; secondary = best other cluster (not highlight, not the body's own shade) |
+| `dominant` | 대표색 | measured body colour — the sunlit paint: for a coloured car the median of its hue family's brightest-and-most-saturated quarter, for a white/silver car its lightest large grey; secondary = best other cluster (not highlight, not the body's own shade or tint) |
 | `pattern` | 줄무늬 | only when a stripe is found: dominant + `stripe-01` on left and right, secondary = stripe colour (stock tint is `secondary`) |
 | `vivid` | 선명하게 | chroma × 1.3 + 4, same L and hue, pulled into sRGB gamut |
-| `palette` | 게임 팔레트 | body and secondary snapped to the nearest island palette colour |
+| `palette` | 게임 팔레트 | body and secondary snapped to the nearest island palette colour within ΔE 30 *and* 30° of hue (coloured cars), else clamped to the island's soft range (`palette.clamp_hsl`) — the GLB colour rule; a dark red is never snapped to brown |
 | `simple` | 단순하게 | posterised (L/10, C/20, h/30°), contrast secondary, matte |
 
 Each has `metrics {bodyLab, coverage, confidence}`. A result whose
@@ -224,7 +229,7 @@ as `NO_VEHICLE_FOUND / low-confidence` instead of suggesting a wrong colour.
 |---|---|---|
 | `UNSUPPORTED_IMAGE` | no | `mime-mismatch` `unsupported-format` `corrupt` `too-small` `too-many-pixels` `too-large` `checksum-mismatch` |
 | `IMAGE_QUALITY_TOO_LOW` | no | `dark` `overexposed` `blur` |
-| `NO_VEHICLE_FOUND` · `MULTIPLE_VEHICLES` · `VEHICLE_TOO_SMALL` | no | `no-foreground` `foreground-unclear` `low-confidence` · `multiple-foreground` · `too-small` |
+| `NO_VEHICLE_FOUND` · `MULTIPLE_VEHICLES` · `VEHICLE_TOO_SMALL` | no | `no-foreground` `foreground-unclear` `low-confidence` `not-vehicle` (U2Net found an object whose convex-hull solidity is < 0.83, e.g. a building behind a tiny car) · `multiple-foreground` · `too-small` |
 | `JOB_TIMEOUT` · `WORKER_INPUT_UNAVAILABLE` · `WORKER_INTERNAL` | yes (no on attempt 3) | `deadline` · `download` · `exception` |
 
 **Determinism.** No RNG anywhere: k-means starts from the most populated Lab
@@ -241,13 +246,34 @@ checks two runs are byte-identical.
 photo bytes, mask pixels, the presigned URL (`config.redact`), the lease token
 (`mask_secret`) or EXIF/GPS values (`test_vehicle_image_loop.LoggingTests`).
 
-**Known limitations.** The background model assumes the car is fully inside
+**Segmenter.** `PHOTO_SEGMENTER=auto` (the default from the environment) uses
+U2Net when rembg loads and logs a warning and keeps the border model when it
+does not; `border` never loads a model; `u2net` refuses to start without it.
+rembg downloads `u2net.onnx` (176 MB) to `U2NET_HOME` on first use — prepare
+that directory on a machine without internet. The mask is deterministic (ONNX
+CPU), so the determinism guarantee below holds with either segmenter. A config
+built in code (the tests) defaults to `border`.
+
+**Real photos** (eight Wikimedia Commons cars: red sedan, red city car in a
+dark car park, yellow classic, white SUV, white box car, dark grey and black
+cars, and a tiny car in front of a building), photo-analysis-v2:
+
+| | border model | U2Net |
+|---|---|---|
+| analysed | 3 of 7 cars (every white, black and grey car refused) | 7 of 7 |
+| building behind a tiny car | refused | refused (`not-vehicle`) |
+| red in a dark car park (v1 gave maroon `#772725`, palette brown) | — | `#913934`, vivid `#A42228`, palette red |
+
+**Known limitations.** The border model assumes the car is fully inside
 the frame with its surroundings on the border: a car filling the frame edge to
 edge, or a background in the car's own colour, is refused, not guessed.
-Finish is a highlight-statistics heuristic. Only one pattern (a horizontal
-stripe) is detected, and a near-white stripe is not distinguished from a
-specular highlight (it is ignored). Real-photo accuracy has only been measured
-on the synthetic golden fixtures.
+U2Net finds the photo's main object, not specifically a car; the solidity check
+only rejects clearly non-car shapes. Finish is a highlight-statistics heuristic.
+Only one pattern (a horizontal stripe) is detected, and a near-white stripe is
+not distinguished from a specular highlight (it is ignored). The body class
+(KEI/SEDAN/SUV/SPORTS/OPEN) is not suggested yet: most real photos are
+three-quarter views where the side-view ratios of the visual spec §7.2 do not
+apply.
 
 ## Structured job log
 
@@ -344,6 +370,8 @@ contains the secret, the lease token, or a URL with a query string.
 | `LOG_LEVEL` | `INFO` | standard logging level name |
 | `PHOTO_ANALYSIS_ENABLED` | `true` | poll `/internal/v1/vehicle-image-jobs` before the generation queue |
 | `PHOTO_ANALYSIS_TIMEOUT_SECONDS` | `60` | per analysis job budget (lease is 120 s); past it → `JOB_TIMEOUT` |
+| `PHOTO_SEGMENTER` | `auto` | photo background step: `auto` U2Net if rembg loads else border colours · `border` · `u2net` (refuse to start without it) |
+| `U2NET_HOME` | rembg default (`~/.u2net`) | where rembg keeps / downloads `u2net.onnx` for the photo segmenter |
 | `VEHICLE_CUSTOMIZATION_DIR` | `../shared/vehicle-customization` | shared contract files (limits, schema, stock decals, template) |
 
 ## Local backend (alpha test): GPU required
