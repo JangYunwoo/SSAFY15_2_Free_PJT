@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN, drawCement } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
-import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, ACTOR } from './seoulMap.js';
+import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, ACTOR, W as wide, WXZ, WORLD_SCALE, nearLandmark } from './seoulMap.js';
 import { buildTrees, buildBridges } from './city.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildVillagers } from './npcs.js';
@@ -173,7 +173,7 @@ export class World {
     this.glowSpots = []; // [x, y, z, 크기, 색] 노을에 켜지는 불빛
     this.map = new SeoulMap();
     this.occ = new Uint8Array(NX * NZ); // 건물 칸 (서울섬엔 없음)
-    this.spawn = new THREE.Vector3(1.6, 0, -1.4); // 광화문광장
+    this.spawn = new THREE.Vector3(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', 1.6, -1.4))); // 광화문광장
 
     this.buildLights();
     this.buildGround();
@@ -341,7 +341,7 @@ export class World {
     ctx.putImageData(img, 0, 0);
     const tex = canvasTexture(c);
     tex.anisotropy = 8;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, 132, 110), groundDetailMat(toonMat({ map: tex, alphaTest: 0.5 })));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, NX / 2, NZ / 2), groundDetailMat(toonMat({ map: tex, alphaTest: 0.5 })));
     ground.rotation.x = -Math.PI / 2;
     this.scene.add(ground);
     this.groundMesh = ground;
@@ -359,7 +359,7 @@ export class World {
           && World.sample(f, fx, fz) > thr && World.sample(STREAM, fx, fz) <= cut ? 255 : 0;
       }
       g.putImageData(im, 0, 0);
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, 66, 55), toonMat({ color, map: canvasTexture(cc), alphaTest: 0.5 }));
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, Math.round(NX / 4), Math.round(NZ / 4)), toonMat({ color, map: canvasTexture(cc), alphaTest: 0.5 }));
       mesh.rotation.x = -Math.PI / 2; mesh.position.y = y;
       this.scene.add(mesh);
       return mesh;
@@ -421,7 +421,7 @@ export class World {
   buildRiverSpots() {
     const m = this.map, s = this.scene;
     const plank = () => { const p = toonMat({ map: plankTexture() }); return p; };
-    const firstWaterNorth = (x, zStart) => { for (let z = zStart; z > zStart - 20; z -= 0.5) if (m.wk[m.i(...m.t(x, z))] === WK.HAN && m.tile[m.i(...m.t(x, z))] === T.WATER) return Math.floor(z + HZ) + 1 - HZ; return null; };
+    const firstWaterNorth = (x, zStart) => { for (let z = zStart; z > zStart - wide(20); z -= 0.5) if (m.wk[m.i(...m.t(x, z))] === WK.HAN && m.tile[m.i(...m.t(x, z))] === T.WATER) return Math.floor(z + HZ) + 1 - HZ; return null; };
     // 낚시 부두 (노량진수산시장 앞)
     // 넓어진 시장 외관이 부두 입구를 가리지 않도록 예약 부지 동쪽에 둔다.
     const market = LANDMARKS.find((l) => l.id === 'noryangjin');
@@ -437,9 +437,9 @@ export class World {
       this.interactables.push({ x: dx, z: z0 + 0.8, r: 1.7, label: '한강 낚시', kind: 'minigame', game: 'fish', ret: [dx, z0 + 1.6] });
     }
     // 한강 달리기 출발선 (여의도 한강공원)
-    const rx = -28.5;
+    const rx = wide(-28.5);
     let gz = null;
-    for (let z = 26; z > 6; z -= 0.5) { const k = m.i(...m.t(rx, z)); if (m.tile[k] === T.SAND) { gz = Math.floor(z + HZ) + 0.5 - HZ; break; } }
+    for (let z = wide(26); z > wide(6); z -= 0.5) { const k = m.i(...m.t(rx, z)); if (m.tile[k] === T.SAND) { gz = Math.floor(z + HZ) + 0.5 - HZ; break; } }
     if (gz !== null) {
       const gate = new THREE.Group(); gate.position.set(rx, 0, gz);
       for (const gx of [-1.9, 1.9]) { box(0.25, 2.8, 0.25, '#fff8ec', gx, 1.4, 0, gate); sph(0.22, '#ff8fa3', gx, 2.9, 0, gate); }
@@ -452,9 +452,9 @@ export class World {
       this.interactables.push({ x: rx, z: gz + 0.6, r: 1.9, label: '해변 달리기', kind: 'minigame', game: 'runner', ret: [rx, gz + 1.6] });
     }
     // 오리배 선착장 (성동구 한강공원)
-    const ox = 31.5;
+    const ox = wide(31.5);
     let oz = null;
-    for (let z = 12; z < 22; z += 0.5) { const k = m.i(...m.t(ox, z)); if (m.tile[k] === T.SAND) { oz = Math.floor(z + HZ) + 0.5 - HZ; break; } }
+    for (let z = wide(12); z < wide(22); z += 0.5) { const k = m.i(...m.t(ox, z)); if (m.tile[k] === T.SAND) { oz = Math.floor(z + HZ) + 0.5 - HZ; break; } }
     if (oz !== null) {
       const dock = new THREE.Group(); dock.position.set(ox, 0, oz);
       const dp = plank(); dp.map.repeat.set(3, 1);
@@ -655,7 +655,7 @@ export class World {
   buildFlowers() {
     const r = this.r, m = this.map;
     const fpos = [];
-    for (let i = 0; i < 40000 && fpos.length < 6000; i++) {
+    for (let i = 0; i < 40000 * WORLD_SCALE ** 2 && fpos.length < 6000 * WORLD_SCALE ** 2; i++) { // 넓힌 만큼 꽃도 같은 밀도로
       const x = (r() - 0.5) * NX, z = (r() - 0.5) * NZ;
       const [tx, tz] = m.t(x, z);
       if (!m.inb(tx, tz)) continue;
@@ -688,7 +688,7 @@ export class World {
       c.userData.target = c.position.clone(); c.userData.home = c.position.clone(); c.userData.wait = r() * 2;
       this.scene.add(c); this.animals.push(c);
     }
-    for (const [hx, hz, n] of [[-0.6, -3.2, 6], [1.2, 9, 4], [32.4, 51.4, 4], [-30, 26, 4]]) {
+    for (const [hx, hz, n] of [[...nearLandmark('gwanghwamun', -0.6, -3.2), 6], [...WXZ([1.2, 9]), 4], [...nearLandmark('gangnamstn', 32.4, 51.4), 4], [...nearLandmark('assembly', -33.6, 25.8), 4]]) {
       for (let i = 0; i < n; i++) {
         const p = makePigeon(); p.scale.setScalar(ACTOR);
         p.position.set(hx + (r() - 0.5) * 2, 0, hz + (r() - 0.5) * 2);
@@ -704,7 +704,7 @@ export class World {
     const cat = catAv.root;
     cat.scale.setScalar(ACTOR); // 주민들과 같은 비율
     cat.userData.avatar = catAv;
-    cat.position.set(-1.1, 0, -3.4);
+    cat.position.set(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', -1.1, -3.4)));
     cat.userData.home = cat.position.clone(); cat.userData.target = cat.position.clone(); cat.userData.wait = 1;
     this.scene.add(cat);
     this.cat = cat;
@@ -721,7 +721,7 @@ export class World {
     // 나비
     const wingMat = ['#fff3a6', '#ffb7c8', '#ffffff'].map((c) => toonMat(c, { side: THREE.DoubleSide }));
     const wingG = new THREE.CircleGeometry(0.1, 10);
-    const spots = [[2, -12], [8, 12], [36, 11], [63.5, 8.5], [88, 31], [42, -93], [0, 0], [-20, -60], [75, 42], [-10.5, 33.5], [-84, -5], [23, 63]];
+    const spots = [[2, -12], [8, 12], [36, 11], [63.5, 8.5], [88, 31], [42, -93], [0, 0], [-20, -60], [75, 42], [-10.5, 33.5], [-84, -5], [23, 63]].map(WXZ);
     for (let i = 0; i < 30; i++) {
       const b = new THREE.Group();
       const mt = wingMat[i % 3];
@@ -896,7 +896,7 @@ export class World {
     }
     // 서울섬 하늘을 도는 비행기
     if (this.flyPlane) {
-      const a = t * 0.045, R = 70;
+      const a = t * 0.045, R = wide(70);
       this.flyPlane.position.set(Math.cos(a) * R * 1.3, 24 + Math.sin(t * 0.3) * 1.5, Math.sin(a) * R);
       const ax = -Math.sin(a) * R * 1.3, az = Math.cos(a) * R;
       this.flyPlane.rotation.set(0, Math.atan2(ax, az), 0);

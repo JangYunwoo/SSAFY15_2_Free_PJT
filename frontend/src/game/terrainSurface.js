@@ -1,4 +1,4 @@
-import { NX, NZ, HX, HZ, T, WK, ZN } from './seoulMap.js';
+import { NX, NZ, HX, HZ, T, WK, ZN, W } from './seoulMap.js';
 
 // The ground texture, movement and minimap must all sample the same masks.
 export function field(pred, rad = 1) {
@@ -58,11 +58,12 @@ export function visibleGround(land, stream, x, z) {
 // 왕십리역 남쪽 청계천 물 타일 위에 스무딩된 땅/모래 테두리가
 // 긴 직선 흙길처럼 남았다. 선로 경로에 쓰는 타일은 바꾸지 않는다.
 export function wangsimniStreamWater(x, z) {
-  const startX = 35.5, endX = 43.7;
+  // 좌표는 넓히기 전 값을 W() 로 넓힘 (물길 폭은 그대로)
+  const startX = W(35.5), endX = W(43.7);
   const closestX = Math.max(startX, Math.min(endX, x));
-  const centerZ = 0.4 - (closestX - startX) * 0.035;
+  const centerZ = W(0.4) - (closestX - startX) * 0.035;
   const ribbon = Math.hypot(x - closestX, z - centerZ) < 0.7;
-  const mouth = ((x - 42.7) / 1.55) ** 2 + ((z + 0.08) / 0.72) ** 2 < 1;
+  const mouth = ((x - W(42.7)) / 1.55) ** 2 + ((z - W(-0.08)) / 0.72) ** 2 < 1;
   return ribbon || mouth;
 }
 
@@ -107,8 +108,8 @@ export function visibleTerrain(map, land, stream, x, z) {
   if (tile !== T.WATER && tile !== T.BRIDGE && map.zone[k] === ZN.LANDMARK) return true;
   if (visibleGround(land, stream, x, z)) return true;
   // 창포원 다리 왼쪽 둑의 작은 홈만 둥글게 메운다. 물 칸이나 다른 해안선은 바꾸지 않는다.
-  if (tile !== T.WATER && tile !== T.BRIDGE && x >= 46 && x < 47 && z >= -88 && z < -87
-    && Math.hypot((x - 46.6) / 0.5, (z + 87.55) / 0.55) <= 1) return true;
+  if (tile !== T.WATER && tile !== T.BRIDGE && x >= W(46) && x < W(47) && z >= W(-88) && z < W(-87)
+    && Math.hypot((x - W(46.6)) / 0.5, (z - W(-87.55)) / 0.55) <= 1) return true;
   // Preserve the original bridge model: fill only the smoothed-out land bank beside it.
   return tile !== T.WATER && tile !== T.BRIDGE && smallBridgeDeck(map, x, z);
 }
