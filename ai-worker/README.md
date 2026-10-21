@@ -44,6 +44,8 @@ ai-worker/
     vehicle_quality.py        "is it still a car?" gate for free-form meshes; wheel-safe floater removal
     providers/hunyuan.py      real Hunyuan3D-2mv
     providers/fake.py         deterministic GPU-free provider (the template car)
+    lease.py                  Heartbeat (lease renewal, cancel flag) shared by both queues
+    vehicle_image/            photo → Customization v1 analysis job (CPU only, see below)
   tests/                      stdlib unittest; no GPU, no network
 ```
 
@@ -173,6 +175,80 @@ backend's 500-character limit. The `fail` body also carries `failedStage`
 (`DOWNLOAD`, `INPUT_CHECK`, `GENERATE`, `NORMALIZE`, `CONVENTION_CHECK`,
 `EXPORT`, `GLB_CHECK`, `THUMBNAIL`, `UPLOAD`, `COMPLETE`).
 
+## Photo analysis job (`vehicle_image`, Customization v1)
+
+A second, separate job queue: a player's car photo becomes **Customization v1
+candidates** (body/secondary colour, finish, one stock stripe) for the
+procedural `seoul-car` template. No mesh, no GPU — the package imports only
+numpy, scipy and Pillow (a test asserts torch/trimesh are never loaded).
+Contract: `docs/api/vehicle-customization-api.md` §6–7 and the machine-readable
+files in `shared/vehicle-customization/`, which the worker reads at boot
+(`VEHICLE_CUSTOMIZATION_DIR` overrides the location; missing files refuse to
+start rather than claim jobs it cannot validate).
+
+```
+POST /internal/v1/vehicle-image-jobs/claim            (each poll, before the generation claim)
+  ─▶ ANALYZING 10           download (sizeBytes ≤ maxBytes), sha256 vs claim, MIME sniff vs declared,
+                            ≥ 256 px/side, ≤ 40 M px, full decode, EXIF orientation → pixels,
+                            all metadata dropped, LANCZOS to long side 512, dark/overexposed/blur gate
+  ─▶ REMOVING_BACKGROUND 35 border colours (CIELAB, KD-tree) → foreground ΔE > 12, open/close/fill,
+                            components: none · several · too small → user error
+  ─▶ EXTRACTING_STYLE 60    deterministic k-means in CIELAB, paint scoring, median refine,
+                            secondary, finish heuristic, horizontal stripe
+  ─▶ GENERATING 85          candidates, each validated by the schema-subset interpreter
+  ─▶ POST /{jobId}/complete { attempt, candidates, analysis }
+```
+
+Every heartbeat/complete/fail carries the claim's `attempt` and the
+`X-Lease-Token` header. `409 JOB_LEASE_LOST` → abandon without any report;
+`cancelRequested` → stop at the next stage, no report (same policy as
+generation, see below).
+
+**Candidates** (≤ 5, all `source: "image"`, the claim's vehicle/template, stock decals only):
+
+| id | label | how |
+|---|---|---|
+| `dominant` | 대표색 | measured body colour; secondary = best other cluster (not highlight, not the body's own shade) |
+| `pattern` | 줄무늬 | only when a stripe is found: dominant + `stripe-01` on left and right, secondary = stripe colour (stock tint is `secondary`) |
+| `vivid` | 선명하게 | chroma × 1.3 + 4, same L and hue, pulled into sRGB gamut |
+| `palette` | 게임 팔레트 | body and secondary snapped to the nearest island palette colour |
+| `simple` | 단순하게 | posterised (L/10, C/20, h/30°), contrast secondary, matte |
+
+Each has `metrics {bodyLab, coverage, confidence}`. A result whose
+confidence is below 0.35 (or whose paint covers < 12 % of the car) is refused
+as `NO_VEHICLE_FOUND / low-confidence` instead of suggesting a wrong colour.
+
+**Failures** (`fail` body `{attempt, errorCode, errorMessage, retryable, reason}`):
+
+| errorCode | retryable | reason |
+|---|---|---|
+| `UNSUPPORTED_IMAGE` | no | `mime-mismatch` `unsupported-format` `corrupt` `too-small` `too-many-pixels` `too-large` `checksum-mismatch` |
+| `IMAGE_QUALITY_TOO_LOW` | no | `dark` `overexposed` `blur` |
+| `NO_VEHICLE_FOUND` · `MULTIPLE_VEHICLES` · `VEHICLE_TOO_SMALL` | no | `no-foreground` `foreground-unclear` `low-confidence` · `multiple-foreground` · `too-small` |
+| `JOB_TIMEOUT` · `WORKER_INPUT_UNAVAILABLE` · `WORKER_INTERNAL` | yes (no on attempt 3) | `deadline` · `download` · `exception` |
+
+**Determinism.** No RNG anywhere: k-means starts from the most populated Lab
+histogram bins, runs a fixed number of iterations, ties go to the lowest
+index; resize is LANCZOS without `reducing_gap`; hex rounding is
+`floor(v·255 + 0.5)`; embedded ICC profiles are ignored (pixels are taken as
+sRGB, recorded as `iccProfile: ignored`); EXIF orientation is applied, then the
+working image is rebuilt from a bare array (no EXIF/GPS/ICC). Dependency
+ranges in `requirements.txt` record the tested versions. `test_vehicle_image_pipeline`
+runs every case of `fixtures/photo-cases.v1.json` with its own ΔE tolerance and
+checks two runs are byte-identical.
+
+**Logs** carry job id, attempt, stage, codes, timings and image shape — never
+photo bytes, mask pixels, the presigned URL (`config.redact`), the lease token
+(`mask_secret`) or EXIF/GPS values (`test_vehicle_image_loop.LoggingTests`).
+
+**Known limitations.** The background model assumes the car is fully inside
+the frame with its surroundings on the border: a car filling the frame edge to
+edge, or a background in the car's own colour, is refused, not guessed.
+Finish is a highlight-statistics heuristic. Only one pattern (a horizontal
+stripe) is detected, and a near-white stripe is not distinguished from a
+specular highlight (it is ignored). Real-photo accuracy has only been measured
+on the synthetic golden fixtures.
+
 ## Structured job log
 
 Logger `seoulisland_worker.events` writes one `key=value` line per event, in
@@ -266,6 +342,9 @@ contains the secret, the lease token, or a URL with a query string.
 | `MAX_INPUT_BYTES` | `26214400` | refuse oversized inputs before buffering |
 | `FAKE_DELAY_SECONDS` | `0.05` | artificial pause in the fake provider |
 | `LOG_LEVEL` | `INFO` | standard logging level name |
+| `PHOTO_ANALYSIS_ENABLED` | `true` | poll `/internal/v1/vehicle-image-jobs` before the generation queue |
+| `PHOTO_ANALYSIS_TIMEOUT_SECONDS` | `60` | per analysis job budget (lease is 120 s); past it → `JOB_TIMEOUT` |
+| `VEHICLE_CUSTOMIZATION_DIR` | `../shared/vehicle-customization` | shared contract files (limits, schema, stock decals, template) |
 
 ## Local backend (alpha test): GPU required
 
@@ -334,6 +413,12 @@ handling, retryable vs non-retryable failures, and log redaction.
 GLBs) and `test_failures.py` cover the validation layer; the loop contract
 test proves a rejected input never reaches the provider and a rejected GLB is
 never uploaded. None of this exercises real Hunyuan output.
+The analysis job has its own three files: `test_vehicle_image_schema.py` (the
+46 shared conformance cases), `test_vehicle_image_pipeline.py` (every golden
+photo case, input/EXIF/quality/foreground/colour/candidate checks,
+determinism, no GPU imports) and `test_vehicle_image_loop.py` (protocol,
+attempt + lease fencing, retryable vs user failures, timeout, lease loss,
+cancel, loop integration, log redaction).
 
 ## Installing the real Hunyuan3D-2mv path
 
