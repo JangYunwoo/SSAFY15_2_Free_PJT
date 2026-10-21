@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN, drawAsphalt } from './textures.js';
+import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
 import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, ACTOR, W as wide, WXZ, WORLD_SCALE, nearLandmark, onGangwonIsland } from './seoulMap.js';
@@ -15,8 +15,9 @@ import { buildProps } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
 import { passableAt, clearOfColliders } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
-import { paintRoadMarkings } from './roadMarkings.js';
-import { LANES } from './roadPlan.js';
+import { buildRoadSurface } from './roadSurface.js';
+import { smoothRoads, bakeRoads, junctions } from './roadNetwork.js';
+import ROADS from '../data/roads.json';
 
 // ============================================================
 //  서울섬 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
@@ -130,8 +131,7 @@ const LAMP_DIM = new THREE.Color('#ffe7a8'), LAMP_LIT = new THREE.Color('#fff4d0
 // 땅 그림의 알파에 바닥 종류를 담아 둠 (0.5 넘으면 다 보임 · 셰이더가 종류별 디테일을 고름)
 //  광장 200 · 길 220 · 모래·흙 240 · 잔디·숲 255
 //  시멘트 차도 245: 셰이더 디테일(보도블록·자갈·잔디) 없이 줄눈 무늬 그대로
-const KIND_ALPHA = { plaza: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255, express: 230, cross: 230, road: 245, roadEdge: 245 };
-const ROAD_THR = 0.4, ROAD_EDGE = 0.5; // 시멘트 차도 경계 (softField 값) · 그 안쪽 얇은 띠는 가장자리 명암
+const KIND_ALPHA = { plaza: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255, express: 230, cross: 230 };
 function groundDetailMat(m) {
   const D = groundDetail(), base = m.onBeforeCompile;
   m.onBeforeCompile = (sh) => {
@@ -313,7 +313,6 @@ export class World {
       sand: this.field((k) => m.tile[k] === T.SAND),
       // 황토 보행로(T.PATH)와 시멘트 차도(T.ROAD, 강변도로 제외)는 따로 그림
       path: this.field((k) => m.tile[k] === T.PATH),
-      road: this.softField((k) => m.tile[k] === T.ROAD && m.express[k] === EX.NONE),
       plaza: this.field((k) => m.tile[k] === T.PLAZA),
       soil: this.field((k) => m.tile[k] === T.SOIL),
       express: this.field((k) => m.express[k] === EX.ROAD),
@@ -336,8 +335,6 @@ export class World {
       forest: pattern(GROUND.forest, (g) => { blobs('#72c24c', 0.5, 5, 9, 5)(g); grassTri('#4a9a30', 0.45, 10)(g); grassTri('#a8dc72', 0.45, 6)(g); }),
       sand: pattern(GROUND.sand, blobs(GROUND.sandDk, 0.5, 6, 5, 3)),
       path: pattern(GROUND.path, blobs(GROUND.pathDk, 0.6, 5, 6, 4)),
-      road: pattern(GROUND.roadAsphalt, (g) => drawAsphalt(g, r)),
-      roadEdge: pattern(GROUND.curb),
       // 보도블록: 돌 무늬는 셰이더의 바닥 디테일(groundDetail)이 그림
       plaza: pattern(GROUND.plaza),
       soil: pattern(GROUND.soil, (g) => { g.strokeStyle = GROUND.soilDk; g.lineWidth = 3; g.lineCap = 'round'; for (let y = 8; y < 64; y += 16) { g.beginPath(); g.moveTo(2, y); g.lineTo(62, y); g.stroke(); } }),
@@ -345,30 +342,46 @@ export class World {
       express: pattern(GROUND.asphalt, blobs(GROUND.asphaltDk, 0.35, 6, 4, 3)),
       cross: pattern(GROUND.asphalt, (g) => { g.fillStyle = '#f4f1ea'; for (let x = 4; x < 64; x += 16) g.fillRect(x, 0, 8, 64); }),
     };
-    const order = [['cross', 0.5], ['express', 0.5], ['road', ROAD_THR], ['soil', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];
+    const order = [['cross', 0.5], ['express', 0.5], ['soil', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const ctx = c.getContext('2d'), img = ctx.createImageData(W, H), d = img.data;
-    const roadPx = new Uint8Array(W * H); // 차선 그리기용: 아스팔트·연석 픽셀
+    // 시멘트 차도: 땅 그림에는 칠하지 않고 (밑은 그 아래 바닥 종류), roads.json 중심선으로 구운 거리장으로 위에 따로 그림
+    //  판정 길은 아니지만 차도로 칠해진 칸(랜드마크 앞마당)은 칸 네모 그대로 · 물·다리 상판·강변도로 칸은 막음
+    const t0 = performance.now();
+    const apron = [];
+    for (let k = 0; k < NX * NZ; k++) if (m.tile[k] === T.ROAD && m.express[k] === EX.NONE && !m.roadClass[k]) apron.push(k);
+    // 차도 텍스처는 1칸 RQ px (거리값은 선형이라 땅 그림보다 낮은 해상도로도 경계·차선이 정확)
+    const RQ = 4, RW = NX * RQ, RH = NZ * RQ, curves = smoothRoads(ROADS.roads);
+    const baked = bakeRoads(curves, RW, RH, RQ, { extraTiles: apron });
+    this.roadBakeMs = performance.now() - t0;
+    // 막는 픽셀: 땅 그림이 강변도로·건널목을 칠하는 곳, 땅이 안 보이는 곳(물·다리 상판) — 땅 그림과 같은 판정이라 경계가 맞물림
+    const block = new Uint8Array(W * H);
     for (let py = 0; py < H; py++) {
       const fz = (py + 0.5) / P;
       for (let px = 0; px < W; px++) {
         const fx = (px + 0.5) / P, o = (py * W + px) * 4;
-        if (!visibleTerrain(m, F.land, STREAM, fx - HX, fz - HZ)) { d[o + 3] = 0; continue; }
+        const i = py * W + px;
+        if (!visibleTerrain(m, F.land, STREAM, fx - HX, fz - HZ)) { d[o + 3] = 0; block[i] = 1; continue; }
         let pt = PT.grass, kind = 'grass';
         for (const [name, thr] of order) {
           const v = World.sample(F[name], fx, fz);
           if (v <= thr) continue;
-          kind = name === 'road' && v < ROAD_EDGE ? 'roadEdge' : name; pt = PT[kind];
+          kind = name; pt = PT[kind];
           break;
         }
+        if (kind === 'cross' || kind === 'express') block[i] = 1;
         const q = ((py & 63) * 64 + (px & 63)) * 4;
         d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = KIND_ALPHA[kind];
-        if (kind === 'road' || kind === 'roadEdge') roadPx[py * W + px] = 1;
       }
     }
-    // 차선: 노란 중앙선 · 4차선은 흰 점선 (roadMarkings.js). 차선 수는 그 픽셀 칸의 roadClass
-    const rc = m.roadClass;
-    this.roadMarkCount = paintRoadMarkings(d, W, H, P, roadPx, (px, py) => LANES[rc[((py / P) | 0) * NX + ((px / P) | 0)]]);
+    // 시멘트 차도 겉면 (roadSurface.js): 매끈한 경계·연석·아스팔트·차선 · 막는 정도는 차도 텍스처 해상도로 줄여 평균
+    const step = P / RQ, blockQ = new Float32Array(RW * RH);
+    for (let y = 0; y < RH; y++) for (let x = 0; x < RW; x++) {
+      let sum = 0;
+      for (let dy = 0; dy < step; dy++) for (let dx = 0; dx < step; dx++) sum += block[(y * step + dy) * W + x * step + dx];
+      blockQ[y * RW + x] = sum / (step * step);
+    }
+    this.roadSurface = buildRoadSurface(this.scene, { baked, block: blockQ, junctions: junctions(curves), W: RW, H: RH, Q: RQ });
     ctx.putImageData(img, 0, 0);
     const tex = canvasTexture(c);
     tex.anisotropy = 8;

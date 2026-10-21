@@ -167,7 +167,7 @@ export function planTransport(m) {
     tile: p.tile, x: p.x, z: p.z, roadEdgeId: p.edge.id, railSample: p.sample, angleDeg: p.angleDeg, railHeight: +railSamples[p.sample].h.toFixed(3),
     plateau: p.plateau, demand: +p.demand.toFixed(2), line: p.line,
   }));
-  const roadEdges = roads.edges.map((e) => ({ id: e.id, from: e.a, to: e.b, class: e.cls, tiles: e.tiles, fixed: e.fixed || null }));
+  const roadEdges = roads.edges.map((e) => ({ id: e.id, from: e.a, to: e.b, class: e.cls, tiles: e.tiles, fixed: e.fixed || null, path: e.path || null, narrow: !!e.narrow }));
   const plan = {
     railTiles: Int32Array.from(railTiles), railReserve, railCrossings, roadClass, roadEdges, portalMask, railSamples,
     stationAnchors: stations, anchors: roads.anchors.map((a) => ({ id: a.id, k: a.k, x: a.x, z: a.z, type: a.type, types: a.types, name: a.name, terminal: roads.isTerminal(a) })),
