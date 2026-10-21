@@ -1,6 +1,6 @@
 # 서울섬 건물 에셋
 
-스타벅스 DT 3종, 한국은행 구 본관, 모던 미용실, 도심 코너 상가, AEKI 가구 매장, VOVOL 자동차 전시장, 카지노, 노량진 수산시장 외관·내부 맵, 광화문광장 동상 2종으로 구성한 게임용 에셋 총 13종.
+스타벅스 DT 3종, 한국은행 구 본관, 모던 미용실, 도심 코너 상가, AEKI 가구 매장, VOVOL 자동차 전시장, 카지노, 노량진 수산시장 외관·내부 맵, 광화문광장 동상 2종, 독립문으로 구성한 게임용 에셋 총 14종.
 사용자가 선택한 **깔끔한 반실사·미니어처** 스타일로 Blender 5.2.2 LTS에서 제작했다.
 
 | 에셋 | 특징 | 게임 모델 | Blender 원본 |
@@ -18,6 +18,7 @@
 | 노량진 수산시장 내부 | 판매대 12곳, 수조·해산물, 복층과 계단, 별도 충돌·동선 데이터 | [GLB](exports/noryangjin_market_interior.glb) | [BLEND](sources/noryangjin_market_interior.blend) |
 | 충무공 이순신 동상 | 투구·갑옷과 장검, 높은 석조 받침대, 거북선과 북 | [GLB](exports/yi_sun_sin_statue.glb) | [BLEND](sources/yi_sun_sin_statue.blend) |
 | 세종대왕 동상 | 앉은 자세, 펼친 손과 책, 청동 의자와 예복 | [GLB](exports/king_sejong_statue.glb) | [BLEND](sources/king_sejong_statue.blend) |
+| 독립문 | 석조 아치 통로, 상단 돌난간, 앞쪽 돌기둥 2개와 보도 | [GLB](exports/dongnimmun_gate.glb) | [BLEND](sources/dongnimmun_gate.blend) |
 
 ## 파일 구성
 
@@ -26,8 +27,8 @@ seoul-buildings/
 ├─ README.md          # 에셋 목록과 사용법
 ├─ viewer.html        # 전체 모델 3D 뷰어
 ├─ serve.mjs          # 로컬 뷰어 실행
-├─ exports/           # 게임용 GLB 13종, 모델 정보와 내부 맵 동선 JSON
-├─ sources/           # 편집 가능한 Blender 원본 13종
+├─ exports/           # 게임용 GLB 14종, 모델 정보와 내부 맵 동선 JSON
+├─ sources/           # 편집 가능한 Blender 원본 14종
 ├─ renders/           # 모델 렌더와 브라우저 검수 이미지
 ├─ references/        # 제작 참고 원본 이미지
 ├─ scripts/           # 생성·마무리·검증 스크립트
@@ -47,6 +48,7 @@ seoul-buildings/
 
 세부 설명: [미용실](docs/VILLA_README.md), [병원](docs/CLINIC_README.md),
 [AEKI](docs/AEKI_README.md), [VOVOL](docs/VOVOL_README.md), [카지노](docs/CASINO_README.md).
+[독립문](docs/DONGNIMMUN_README.md).
 [제작 기준](docs/DESIGN.md)과 [검수 기록](docs/QA.md)도 함께 보관한다.
 
 ## 바로 보기

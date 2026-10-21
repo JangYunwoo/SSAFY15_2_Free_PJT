@@ -691,8 +691,8 @@ button.lotto-ball:hover { opacity: 0.85; }
 
 /* ---------- 지도 위 장소 라벨 (랜드마크 꼭대기 말풍선) ---------- */
 .place-labels { position: absolute; inset: 0; }
-.plabel { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; will-change: transform; transition: opacity .2s; }
-.plabel-pill { position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; background: var(--panel); color: var(--fg); border-radius: 999px; box-shadow: var(--shadow-md); white-space: nowrap; font-size: 16px; animation: bubblePop .2s ease-out; }
+.plabel { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; will-change: transform; }
+.plabel-pill { position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; background: var(--panel); color: var(--fg); border-radius: 999px; box-shadow: var(--shadow-md); white-space: nowrap; font-size: 16px; transform-origin: 50% calc(100% + 7px); }
 .plabel-pill::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: var(--panel); }
 .plabel-ico { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); flex: none; }
 .plabel-ico svg { width: 17px; height: 17px; fill: var(--accentFg); }
@@ -704,12 +704,27 @@ button.lotto-ball:hover { opacity: 0.85; }
 .plabel.here .plabel-ico { background: var(--green); }
 .plabel.here .plabel-ico svg { fill: #fff; }
 .plabel-dot { width: 12px; height: 12px; margin-top: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.45), var(--shadow-sm); }
-/* 멀리 있는 곳: 이름 없이 동그란 핀만 */
-.plabel.pin .plabel-pill { padding: 4px; }
-.plabel.pin .plabel-pill b, .plabel.pin .plabel-count { display: none; }
-.plabel.pin .plabel-ico { width: 24px; height: 24px; }
-.plabel.pin .plabel-ico svg { width: 14px; height: 14px; }
-.plabel.pin .plabel-dot { width: 9px; height: 9px; margin-top: 10px; }
+.plabel.is-entering .plabel-pill { animation: placeLabelIn 280ms ease-out both; }
+.plabel.is-leaving .plabel-pill { animation: placeLabelOut 220ms ease-in both; }
+.plabel.is-entering .plabel-dot { animation: placeLabelIn 280ms ease-out both; }
+.plabel.is-leaving .plabel-dot { animation: placeLabelOut 220ms ease-in both; }
+@keyframes placeLabelIn {
+  0% { opacity: 0; transform: translateY(10px) scale(.45); }
+  60% { opacity: 1; transform: translateY(-3px) scale(1.08); }
+  80% { transform: translateY(1px) scale(.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes placeLabelOut {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  30% { opacity: 1; transform: translateY(-2px) scale(1.04); }
+  100% { opacity: 0; transform: translateY(10px) scale(.45); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plabel.is-entering .plabel-pill, .plabel.is-entering .plabel-dot { animation: placeLabelFadeIn 100ms linear both; }
+  .plabel.is-leaving .plabel-pill, .plabel.is-leaving .plabel-dot { animation: placeLabelFadeOut 100ms linear both; }
+}
+@keyframes placeLabelFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes placeLabelFadeOut { from { opacity: 1; } to { opacity: 0; } }
 @media (max-width: 760px) { .plabel-pill { font-size: 14px; gap: 6px; } .plabel-ico { width: 26px; height: 26px; } }
 
 #chatBox { position: absolute; left: 20px; bottom: 112px; width: min(380px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2; }
@@ -1164,7 +1179,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 #phoneBtn:focus-visible .phone-mini { outline: 3px solid var(--accent); outline-offset: 3px; }
 #phone {
   position: absolute; right: 108px; bottom: 16px; z-index: 12; /* 오른쪽 아래 휴대폰 버튼 바로 옆에서 올라옴 */
-  width: min(340px, calc(100vw - 32px)); height: min(660px, calc(100vh - 32px));
+  width: min(300px, calc(var(--hud-width, 100vw) - 120px)); height: min(620px, calc(var(--hud-height, 100vh) - 32px)); /* #hud 확대(zoom) 기준 */
   padding: 10px; border-radius: 46px; background: linear-gradient(160deg, #FFD978, #F2B544);
   box-shadow: inset 0 -6px 0 rgba(176,116,24,.35), var(--shadow-lg); pointer-events: auto;
   animation: phone-up .28s cubic-bezier(.2,.9,.3,1.2);
@@ -1237,7 +1252,7 @@ body.dusk .phone-screen { color: #3A3150; }
 .phone-keys dd { margin: 0; }
 .phone-empty { text-align: center; color: var(--sub); margin-top: 40px; }
 @media (max-width: 760px) {
-  #phone { right: 50%; bottom: 140px; transform: translateX(50%); height: min(600px, calc(100vh - 156px)); animation: phone-up-m .28s cubic-bezier(.2,.9,.3,1.2); }
+  #phone { right: 50%; bottom: 120px; transform: translateX(50%); width: min(300px, calc(var(--hud-width, 100vw) - 32px)); height: min(600px, calc(var(--hud-height, 100vh) - 136px)); animation: phone-up-m .28s cubic-bezier(.2,.9,.3,1.2); }
   @keyframes phone-up-m { from { transform: translate(50%, 24px) scale(.94); opacity: 0; } }
 }
 
@@ -1321,7 +1336,7 @@ body.dusk .phone-screen { color: #3A3150; }
 .ranking-app .rank-list li.me { background: #FFE7A0; }
 
 /* 👕 옷장: 오른쪽 판 (왼쪽에 내 주민이 크게) */
-#shopPanel.wardrobe { left: auto; right: 20px; top: 20px; bottom: 20px; transform: none; width: min(460px, calc(100vw - 40px)); max-height: none; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 18px; z-index: 14; }
+#hud > #shopPanel.wardrobe { left: auto; right: 20px; top: 20px; bottom: 20px; transform: none; width: min(420px, calc(var(--hud-width, 100vw) * 0.42)); max-height: none; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 18px; z-index: 14; }
 .wd-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 5px; border-radius: 999px; background: var(--chip); flex-shrink: 0; }
 .wd-tabs button { border: none; background: none; border-radius: 999px; padding: 9px 4px; font: inherit; font-size: 16px; color: var(--sub); cursor: pointer; }
 .wd-tabs button.on { background: var(--panel); color: var(--fg); box-shadow: var(--shadow-sm); }
@@ -1362,8 +1377,53 @@ body.dusk .phone-screen { color: #3A3150; }
 .wd-foot .btn { flex: 1; margin: 0; padding: 12px 0; font-size: 16px; }
 .wd-foot input { flex: 2; min-width: 0; border: var(--edge); border-radius: 14px; padding: 0 12px; font: inherit; font-size: 15px; background: #fff; -webkit-user-select: text; user-select: text; }
 @media (max-width: 760px) {
-  #shopPanel.wardrobe { left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; height: 56vh; max-height: 56vh; }
+  #hud > #shopPanel.wardrobe { left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; height: calc(var(--hud-height, 100vh) * 0.56); max-height: none; }
   .wd-grid.items { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
 }
 /* 옷장을 보는 동안은 장소 이름표 · 이름표 · 첫 안내를 숨겨 주민이 잘 보이게 */
 body:has(#shopPanel.wardrobe) #nameTags, body:has(#shopPanel.wardrobe) #hint { display: none; }
+
+/* 탐색 UI: 기존 HUD의 150%. 확대된 레이아웃 안에서 창 크기도 제한한다. */
+#hud { --hud-scale: 1.5; --hud-width: calc(100vw / var(--hud-scale)); --hud-height: calc(100dvh / var(--hud-scale)); zoom: var(--hud-scale); }
+.hud-tl { max-width: calc(100% - 40px); }
+.hud-status-row { display: flex; align-items: center; gap: 10px; max-width: 100%; }
+.hud-status-row > .pill { min-height: 44px; }
+.hud-menu { pointer-events: auto; max-width: 100%; }
+.hud-menu-toggle { min-height: 36px; list-style: none; width: fit-content; }
+.hud-menu-toggle::-webkit-details-marker { display: none; }
+.hud-menu-chevron { margin-left: 12px; transition: transform 150ms ease; }
+.hud-menu[open] .hud-menu-chevron { transform: rotate(180deg); }
+.hud-menu-items { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 10px; padding: 4px 6px 8px 0; max-width: 100%; max-height: max(100px, calc(var(--hud-height) - 230px)); overflow-y: auto; overscroll-behavior: contain; }
+.hud-menu-items > .btn-pill { min-height: 36px; }
+.hud-menu-items .quest-pill { max-width: 100%; white-space: normal; text-align: left; }
+#hud .btn-pill:hover, .hud-menu-toggle:hover { background: var(--chip); }
+#hud .btn-pill:focus-visible, .hud-menu-toggle:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+#hud > .panel, #hud #dialog, #hud #prompt { max-width: calc(var(--hud-width) - 40px); }
+#hud > .panel { max-height: calc(var(--hud-height) - 40px); overflow-y: auto; }
+#hud .navigation-hud { top: 82px; max-width: calc(var(--hud-width) - 40px); }
+#hud #residents { max-width: calc(var(--hud-width) - 40px); }
+#hud #chatBox { max-width: calc(var(--hud-width) - 40px); }
+.exit-confirm { width: min(440px, calc(var(--hud-width) - 32px)); max-height: calc(var(--hud-height) - 32px); overflow-y: auto; border: 2px solid var(--chip); color: var(--fg); text-align: center; pointer-events: auto; }
+.exit-confirm::backdrop { background: #23362d88; }
+.exit-confirm-icon { font-size: 36px; }
+.exit-confirm h2 { margin: 12px 0; font-size: 24px; line-height: 1.35; }
+.exit-confirm p { margin: 0 0 24px; color: var(--sub); font-size: 16px; line-height: 1.6; }
+.exit-confirm-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.exit-confirm-actions .btn { min-height: 44px; }
+.exit-confirm kbd { margin-left: 6px; font: inherit; font-size: 14px; }
+@media (max-width: 760px) {
+  .hud-tl { left: 10px; top: 12px; max-width: calc(100% - 20px); }
+  .hud-status-row { gap: 6px; }
+  #hud #zoneP { padding: 6px 8px; gap: 5px; font-size: 15px; }
+  #hud #area { padding: 3px 5px; font-size: 12px; }
+  #hud #bell { padding: 6px 8px; gap: 5px; font-size: 15px; }
+  #hud #bell .offline { display: none; }
+  #hud .mapWrap:not(.big) { top: 108px; right: 10px; }
+  #hud #clock { left: 10px; bottom: 12px; padding: 8px 12px; }
+  #hud #clock small { font-size: 12px; }
+  #hud #pad { right: 10px; bottom: 108px; width: 126px; }
+  #hud #prompt { bottom: 90px; font-size: 16px; white-space: normal; }
+  #hud .navigation-hud { top: auto; bottom: 270px; }
+  .hud-menu-items { max-width: calc(var(--hud-width) - 146px); }
+}
+@media (prefers-reduced-motion: reduce) { .hud-menu-chevron { transition: none; } }

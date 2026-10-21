@@ -39,6 +39,18 @@
       "standalone": true
     },
     {
+      "file": "dongnimmun_gate.glb",
+      "status": "PASS",
+      "bytes": 4607972,
+      "triangles_after_import": 65916,
+      "meshes": 32,
+      "embedded_images": 5,
+      "materials": 10,
+      "zero_area_triangles": 0,
+      "geometry_finite": true,
+      "standalone": true
+    },
+    {
       "file": "king_sejong_statue.glb",
       "status": "PASS",
       "bytes": 530644,

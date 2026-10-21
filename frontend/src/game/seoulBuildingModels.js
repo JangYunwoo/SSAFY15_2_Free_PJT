@@ -24,21 +24,26 @@ function loadModel(asset) {
   return models.get(asset.file);
 }
 
-export function addBuildingAsset({ add, col }, id) {
+export function addBuildingAsset({ add, col }, id, { x = 0, z = 0 } = {}) {
   const asset = BUILDING_ASSETS[id];
   const k = asset.scale, offset = (asset.siteOffsetX || 0) * k;
-  const [x0, x1, z0, z1] = asset.collision.map((value) => value * k);
-  col(x0 - offset, x1 - offset, z0, z1);
   const group = new THREE.Group();
   group.name = `seoul-building-${asset.file}`;
+  group.position.set(x, 0, z);
   // 로딩 중에도 같은 높이의 자리 건물을 둬 장소 라벨과 충돌 위치가 안정적이다.
-  const placeholder = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, asset.height * k, z1 - z0), toonMat('#efe6d2'));
-  placeholder.position.set((x0 + x1) / 2 - offset, asset.height * k / 2, (z0 + z1) / 2);
+  const placeholder = new THREE.Group();
+  for (const bounds of asset.collisions || [asset.collision]) {
+    const [x0, x1, z0, z1] = bounds.map((value) => value * k);
+    col(x + x0 - offset, x + x1 - offset, z + z0, z + z1);
+    const part = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, asset.height * k, z1 - z0), toonMat('#efe6d2'));
+    part.position.set((x0 + x1) / 2 - offset, asset.height * k / 2, (z0 + z1) / 2);
+    placeholder.add(part);
+  }
   group.add(placeholder);
   add(group);
   loadModel(asset).then((model) => {
     placeholder.removeFromParent();
-    placeholder.geometry.dispose();
+    placeholder.children.forEach((part) => part.geometry.dispose());
     group.add(model.clone(true));
   }).catch((error) => console.warn(`${asset.file} 모델을 불러오지 못해 자리 건물로 둡니다`, error));
 }

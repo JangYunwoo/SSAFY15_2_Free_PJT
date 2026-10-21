@@ -278,7 +278,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     mode = m;
     closeDialog();
     if (cab) closeCab(); // 폰 택시 앱에서 고르던 중이었으면 정리
-    ui.set({ mode: m, result: null, countdown: null, ranking: null, bag: null, questLog: null, propertyPanel: null, phone: null, photo: null });
+    ui.set({ mode: m, exitConfirm: false, result: null, countdown: null, ranking: null, bag: null, questLog: null, propertyPanel: null, phone: null, photo: null });
     const flat = m === 'mini' || m === 'interior' || m === 'make'; // 섬 밖 장면은 지평선이 안 휨
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
@@ -310,7 +310,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   function hideHint() { if (hint) { hint = false; ui.set({ hint: false }); } }
   function onKeyDown(e) {
-    if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName)) return;
+    // 네이티브 확인창이 포커스와 Esc 취소를 관리한다. 누르고 있는 Esc는 무시한다.
+    if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
+    if (e.defaultPrevented || (e.code === 'Escape' && e.repeat)) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape') return;
     if (mode === 'world' && ui.get().mapBig) {
       if (e.code === 'Escape' && !e.repeat && ui.get().mapPick) { e.preventDefault(); cancelMapPick(); }
       else if (['KeyM', 'Escape'].includes(e.code) && !e.repeat) { e.preventDefault(); toggleMap(); }
@@ -357,6 +361,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'Escape') ui.set({ authExpired: false }); // 로그인 풀림 안내: Esc = 나중에
     } else if (mode === 'world' && ui.get().shop) {
       if (e.code === 'Escape') closeShop();
+    } else if (mode === 'world' && ui.get().garage) {
+      if (e.code === 'Escape' && !e.repeat) api.closeGarage();
+    } else if (mode === 'world' && ui.get().propertyPanel) {
+      if (e.code === 'Escape' && !e.repeat) ui.set({ propertyPanel: null });
+    } else if (mode === 'world' && cab) {
+      if (e.code === 'Escape') closeCab();
     } else if (mode === 'world' && (ui.get().bag || ui.get().questLog)) {
       // 가방·퀘스트 수첩 창이 Esc·I·Q 를 받음 (섬 밖으로 나가지 않게)
     } else if (mode === 'world' && subway) {
@@ -383,7 +393,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'KeyV' && !e.repeat && !dialog) callCar();
       if (e.code === 'KeyG' && !e.repeat && !dialog) openGarage();
       if (e.code === 'KeyP' && !e.repeat && !dialog) api.openPhone();
-      if (e.code === 'Escape') { if (dialog) closeDialog(); else if (ui.get().mapBig) toggleMap(); else if (taxi.riding) toast('선착장에서 E를 눌러 내린 다음 나갈 수 있어요'); else transition(() => { setMode('title'); titleShot('home'); }); }
+      if (e.code === 'Escape' && !e.repeat) {
+        e.preventDefault();
+        if (dialog) closeDialog();
+        else if (ui.get().mapBig) toggleMap();
+        else if (taxi.riding) toast('선착장에서 E를 눌러 내린 다음 나갈 수 있어요');
+        else api.requestExit();
+      }
     } else if (mode === 'mini') {
       if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
       const resultOpen = !!ui.get().result;
@@ -903,6 +919,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0, t: 0 };
   const onDown = (e) => {
+    if (ui.get().exitConfirm) return;
     canvas.focus({ preventScroll: true });
     if (mode === 'mini' && e.button === 0) { mini.pointerDown(e, innerWidth, innerHeight); return; }
     if (mode === 'make') { Object.assign(drag, { on: true, x: e.clientX, y: e.clientY }); makeView.dragging = true; canvas.classList.add('grabbing'); return; }
@@ -990,6 +1007,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   function updateWorld(dt, t) {
+    if (ui.get().exitConfirm) return;
     if (trainRide) { updateTrain(dt, t); return; }
     const mv = new THREE.Vector3();
     let autoStep = false;
@@ -1240,9 +1258,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function sizeMinimap() {
     const img = world.minimap, big = ui.get().mapBig;
     const even = (v) => Math.round(v / 2) * 2; // 짝수 px: 가운데 정렬해도 0.5px 에 걸쳐 번지지 않게
-    const w = even(big ? Math.max(120, Math.min(innerWidth - 40, (innerHeight - 190) * (img.width / img.height), 900)) : (innerWidth < 760 ? 108 : 160));
+    const scale = Number.parseFloat(getComputedStyle(mm.closest('#hud')).getPropertyValue('--hud-scale')) || 1;
+    const w = even(big ? Math.max(120, Math.min(innerWidth / scale - 40, (innerHeight / scale - 190) * (img.width / img.height), 900)) : (innerWidth < 760 ? 108 : 160));
     const h = big ? even(w * img.height / img.width) : w;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const dpr = Math.min(devicePixelRatio || 1, 2) * scale;
     mm.width = Math.round(w * dpr); mm.height = Math.round(h * dpr);
     mm.style.width = `${Math.round(w)}px`; mm.style.height = `${Math.round(h)}px`;
   }
@@ -1587,6 +1606,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     saved: () => (S.name && (!save.member || save.configured) ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
     resumed: () => resumed,
     titleShot: (key) => titleShot(key),
+    requestExit() {
+      if (mode !== 'world' || ui.get().exitConfirm) return;
+      keys.clear(); goal = null; drag.on = false;
+      canvas.classList.remove('grabbing');
+      ui.set({ exitConfirm: true, chatOpen: false });
+    },
+    cancelExit() { ui.set({ exitConfirm: false }); canvas.focus({ preventScroll: true }); },
+    confirmExit() {
+      if (!ui.get().exitConfirm) return;
+      rememberPos(0, true); save.flush(true);
+      ui.set({ exitConfirm: false });
+      api.toTitle();
+    },
     toTitle() { quest.stop(); story.stop(); sfx.click(); transition(() => { setMode('title'); titleShot('home'); }); },
     startNew() {
       sfx.unlock(); sfx.open();

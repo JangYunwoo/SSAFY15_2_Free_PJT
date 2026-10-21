@@ -7,7 +7,6 @@ import WorldHud from './components/WorldHud.jsx';
 import MiniHud from './components/MiniHud.jsx';
 import ResultScreen from './components/ResultScreen.jsx';
 import Overlays from './components/Overlays.jsx';
-import ChatBox from './components/ChatBox.jsx';
 import SessionExpired from './components/SessionExpired.jsx';
 import PhotoMode from './components/PhotoMode.jsx';
 
@@ -18,7 +17,6 @@ export default function App() {
   const [error, setError] = useState('');
   const mode = useUi((s) => s.mode);
   const dusk = useUi((s) => s.dusk);
-  const photo = useUi((s) => !!s.photo);
 
   useEffect(() => {
     let alive = true, eng = null;
@@ -43,7 +41,6 @@ export default function App() {
       {engine && mode === 'make' && <MakeScreen engine={engine} />}
       <WorldHud engine={engine} mapRef={mapRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'} />
       {/* 미니게임이 시작하자마자 #miniOverlay에 그리기 때문에 늘 붙여 두고 숨기기만 함 */}
-      {engine && (mode === 'world' || mode === 'interior') && !photo && <ChatBox engine={engine} />}
       {engine && (mode === 'world' || mode === 'interior') && <PhotoMode engine={engine} />}
       <MiniHud engine={engine} visible={!!engine && mode === 'mini'} />
       {engine && <ResultScreen engine={engine} />}

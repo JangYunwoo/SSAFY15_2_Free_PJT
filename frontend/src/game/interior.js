@@ -27,7 +27,7 @@ export function freeArea() {
   if (!el) return { x: 0, y: 0, w: 1, h: 1 };
   const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight;
   if (W <= 760) return { x: 0, y: 1 - r.top / H, w: 1, h: r.top / H };
-  if (r.left > W / 2) return { x: r.left / W - 1, y: 0, w: r.left / W, h: 1 };
+  if (r.left + r.right > W) return { x: r.left / W - 1, y: 0, w: r.left / W, h: 1 }; // 창 가운데가 화면 오른쪽 (HUD 확대와 상관없이)
   return { x: r.right / W, y: 0, w: 1 - r.right / W, h: 1 };
 }
 
