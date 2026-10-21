@@ -42,7 +42,7 @@ import tools.jackson.databind.node.ObjectNode;
  * 버전 비교는 본문 {@code version} 하나로 통일한다 (DELETE 는 {@code ?version=}).
  */
 @Service
-public class CustomizationService {
+public class VehicleCustomizationService {
 
     static final String OP_BASE_VEHICLE = "BASE_VEHICLE_GRANT";
     static final String OP_CREATE = "CUSTOMIZATION_CREATE";
@@ -56,7 +56,7 @@ public class CustomizationService {
     private final JsonMapper json;
     private final VehicleCapacityPolicy capacity;
 
-    public CustomizationService(JdbcClient db, CustomizationStore store, CustomizationValidator validator,
+    public VehicleCustomizationService(JdbcClient db, CustomizationStore store, CustomizationValidator validator,
             CustomizationContract contract, IdempotentOperations operations, JsonMapper json,
             VehicleCapacityPolicy capacity) {
         this.db = db;

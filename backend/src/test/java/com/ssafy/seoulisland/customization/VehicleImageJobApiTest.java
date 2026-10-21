@@ -436,6 +436,8 @@ class VehicleImageJobApiTest {
     }
 
     private String savedGlbVehicle(Player owner) {
+        // 생성 GLB 차 + 기준 차 = 차 두 대: 보유 한도(기본 1)를 넘으니 차고 슬롯을 준다
+        com.ssafy.seoulisland.support.PropertyFixtures.garage(jdbc, owner.id());
         String jobId = new GenerationFixtures(api, jdbc).succeededJob(owner.session());
         Res saved = fx().call(owner, "POST", "/api/v1/generation-jobs/" + jobId + "/save", null, key());
         assertThat(saved.status()).as(saved.body().toString()).isEqualTo(201);

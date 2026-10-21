@@ -60,6 +60,22 @@ class VehicleCustomizationApiTest {
     // --- 기준 차량 ------------------------------------------------------------
 
     @Test
+    @DisplayName("기준 차량도 차량 보유 한도를 지킨다: 차가 이미 한 대면 차고 없이 받을 수 없고 아무것도 생기지 않는다")
+    void 기준_차량_보유_한도() {
+        Player me = fx().newPlayer();
+        String jobId = new GenerationFixtures(api, jdbc).succeededJob(me.session());
+        assertThat(fx().call(me, "POST", "/api/v1/generation-jobs/" + jobId + "/save", null, key()).status()).isEqualTo(201);
+
+        Res full = fx().call(me, "POST", "/api/v1/me/base-vehicle", null, key());
+        assertThat(full.status()).as(full.body().toString()).isEqualTo(409);
+        assertThat(full.code()).isEqualTo("VEHICLE_CAPACITY_EXCEEDED");
+        assertThat(count("SELECT count(*) FROM vehicle_instances WHERE procedural_creator_player_id = ?::uuid", me.id())).isZero();
+
+        com.ssafy.seoulisland.support.PropertyFixtures.garage(jdbc, me.id());
+        assertThat(fx().call(me, "POST", "/api/v1/me/base-vehicle", null, key()).status()).isEqualTo(201);
+    }
+
+    @Test
     @DisplayName("기준 차량은 한 번만 생기고 기본 preset 이 장착된다. 같은 키는 처음 응답을 그대로, 다른 키는 200")
     void 기준_차량() {
         Player me = fx().newPlayer();
@@ -670,6 +686,8 @@ class VehicleCustomizationApiTest {
     }
 
     private String savedGlbVehicle(Player owner) {
+        // 생성 GLB 차 + 기준 차 = 차 두 대: 보유 한도(기본 1)를 넘으니 차고 슬롯을 준다
+        com.ssafy.seoulisland.support.PropertyFixtures.garage(jdbc, owner.id());
         String jobId = new GenerationFixtures(api, jdbc).succeededJob(owner.session());
         Res saved = fx().call(owner, "POST", "/api/v1/generation-jobs/" + jobId + "/save", null, key());
         assertThat(saved.status()).as(saved.body().toString()).isEqualTo(201);
