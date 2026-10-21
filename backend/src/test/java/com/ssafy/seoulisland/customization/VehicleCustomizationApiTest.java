@@ -27,6 +27,7 @@ import com.ssafy.seoulisland.support.CustomizationFixtures;
 import com.ssafy.seoulisland.support.CustomizationFixtures.Player;
 import com.ssafy.seoulisland.support.GenerationFixtures;
 import com.ssafy.seoulisland.support.PostgresInitializer;
+import com.ssafy.seoulisland.support.PropertyFixtures;
 import com.ssafy.seoulisland.support.S3MockInitializer;
 
 /**
@@ -71,7 +72,7 @@ class VehicleCustomizationApiTest {
         assertThat(full.code()).isEqualTo("VEHICLE_CAPACITY_EXCEEDED");
         assertThat(count("SELECT count(*) FROM vehicle_instances WHERE procedural_creator_player_id = ?::uuid", me.id())).isZero();
 
-        com.ssafy.seoulisland.support.PropertyFixtures.garage(jdbc, me.id());
+        PropertyFixtures.garage(jdbc, me.id());
         assertThat(fx().call(me, "POST", "/api/v1/me/base-vehicle", null, key()).status()).isEqualTo(201);
     }
 
@@ -686,8 +687,7 @@ class VehicleCustomizationApiTest {
     }
 
     private String savedGlbVehicle(Player owner) {
-        // 생성 GLB 차 + 기준 차 = 차 두 대: 보유 한도(기본 1)를 넘으니 차고 슬롯을 준다
-        com.ssafy.seoulisland.support.PropertyFixtures.garage(jdbc, owner.id());
+        PropertyFixtures.garage(jdbc, owner.id()); // 기본 차 + 생성 차 두 대: 차고 슬롯
         String jobId = new GenerationFixtures(api, jdbc).succeededJob(owner.session());
         Res saved = fx().call(owner, "POST", "/api/v1/generation-jobs/" + jobId + "/save", null, key());
         assertThat(saved.status()).as(saved.body().toString()).isEqualTo(201);

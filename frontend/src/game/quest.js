@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { npcLook } from './character.js';
 import { Villager } from './npcs.js';
-import { toonMat } from './toon.js';
+import { makeFruitModel, FRUIT_KINDS } from './fruitModels.js';
 import { ui, toast } from './ui.js';
 import { sfx } from './sfx.js';
 import { walletApi } from '../api/walletApi.js';
@@ -45,8 +45,6 @@ export class FruitQuest {
     world.interactables.push(this.giverIt);
     // 과일 (자리는 서버가 알려 줌 → load 에서 만듦)
     this.fruits = [];
-    this.fruitGeo = new THREE.SphereGeometry(0.24, 14, 10);
-    this.leafGeo = new THREE.SphereGeometry(0.1, 8, 6); this.leafGeo.scale(1.4, 0.4, 0.8);
   }
 
   // 주민이 섬에 들어올 때: 그 주민의 퀘스트·과일 상태 불러오기
@@ -119,11 +117,10 @@ export class FruitQuest {
       const prior = existing.get(sp.id);
       if (prior) { prior.available = sp.available; prior.mesh.position.set(x, w.groundY(x, z), z); Object.assign(prior.it, { x, z }); return; }
       const g = new THREE.Group();
-      const apple = new THREE.Mesh(this.fruitGeo, toonMat(i % 3 === 2 ? '#ffb84d' : '#ff5a4f'));
-      const leaf = new THREE.Mesh(this.leafGeo, toonMat('#5fae3e')); leaf.position.set(0.08, 0.24, 0); leaf.rotation.z = -0.5;
+      const apple = makeFruitModel(FRUIT_KINDS[i % FRUIT_KINDS.length]); // 사과 · 포도 · 망고 돌아가며
       const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.26, 16), new THREE.MeshBasicMaterial({ color: '#2c4a2a', transparent: true, opacity: 0.18, depthWrite: false }));
       shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02;
-      g.add(apple, leaf, shadow);
+      g.add(apple, shadow);
       g.position.set(x, w.groundY(x, z), z);
       w.scene.add(g);
       const it = { x, z, r: 1.2, label: '과일 줍기', kind: 'fruit', spawnId: sp.id, hidden: true };
@@ -217,11 +214,11 @@ export class FruitQuest {
   removeFruit(f) {
     this.world.scene.remove(f.mesh);
     this.world.interactables = this.world.interactables.filter((it) => it !== f.it);
-    f.mesh.traverse((m) => { if (m.isMesh) { m.material.dispose(); if (m.geometry !== this.fruitGeo && m.geometry !== this.leafGeo) m.geometry.dispose(); } });
+    f.mesh.traverse((m) => { if (m.isMesh && !m.userData.shared) { m.material.dispose(); m.geometry.dispose(); } }); // 과일 모양·재질은 같이 씀 → 그림자만
   }
   dispose() {
     this.stop(); document.removeEventListener('visibilitychange', this.onFocus); window.removeEventListener('focus', this.onFocus);
     for (const f of this.fruits) this.removeFruit(f);
-    this.fruits = []; this.fruitGeo.dispose(); this.leafGeo.dispose();
+    this.fruits = [];
   }
 }
