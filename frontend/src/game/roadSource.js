@@ -67,8 +67,8 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
   const bridgeEnds = {};
   for (const b of map.bridgeInfo) bridgeEnds[b.name] = [[(b.x0 + b.x1) / 2, b.z0], [(b.x0 + b.x1) / 2, b.z1]];
 
-  src.roads.forEach((r, order) => { for (const line of r.lines) {
-    const pts = simplify(line.map(([lo, la]) => geo(lo, la)), SRC_SIMPLIFY);
+  src.roads.forEach((r, order) => { for (const line of joinEnds(r.lines.map((l) => l.map(([lo, la]) => geo(lo, la))))) {
+    const pts = simplify(line, SRC_SIMPLIFY);
     // 잘라내기 + 다리 잇는 대로 4차선 구간 나누기 → 같은 종류가 이어지는 조각마다 하나의 도로
     const dense = densify(pts), why = {};
     let run = [], runLanes = 0;
@@ -107,6 +107,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
     clipReserve(roads, railLoop, map.transport.railReserve, report);
   }
   clipBand(roads, (k) => siteAt(map, k), report, '부지'); // 지천을 비키거나 철도에서 꺾으며 랜드마크·공원 부지에 닿은 구간
+  trimParallel(roads, report, { sameOnly: true });          // 철도·부지에서 잘리며 새로 생긴 같은 노선 토막끼리 겹침
   // 한강 다리: 상판 + 양 끝 진입로 (지도에 깔린 다리 칸 중 가운데 두 줄의 끝까지, 양 끝 반듯하게)
   for (const b of map.bridgeInfo) {
     const cx = (b.x0 + b.x1) / 2, mid = b.tiles.filter((k) => Math.abs((k % NX) + 0.5 - HX - cx) < 1).map((k) => ((k / NX) | 0) - HZ);
@@ -310,6 +311,24 @@ function avoidStreams(roads, map, report) {
   }
 }
 
+// 같은 노선의 선 조각끼리 끝과 끝이 JOIN 칸 안이면 이어 붙임 (원본에서 머리핀을 끊거나 범위를 자르며 생긴 짧은 틈)
+export const JOIN = 2;
+function joinEnds(lines) {
+  const out = lines.map((l) => l.slice());
+  for (let merged = true; merged;) {
+    merged = false;
+    for (let i = 0; i < out.length && !merged; i++) for (let j = 0; j < out.length && !merged; j++) {
+      if (i === j) continue;
+      const a = out[i], b = out[j], d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+      // a 의 끝 → b 의 처음 (필요하면 b 를 뒤집음)
+      const bb = d(a.at(-1), b[0]) <= JOIN ? b : d(a.at(-1), b.at(-1)) <= JOIN ? b.slice().reverse() : null;
+      if (!bb) continue;
+      out[i] = a.concat(bb); out.splice(j, 1); merged = true;
+    }
+  }
+  return out;
+}
+
 // 칸 가운데가 (x, z) 에서 hw 안인 칸들 (차도 띠가 덮는 칸)
 function bandTiles(x, z, hw) {
   const out = [];
@@ -464,12 +483,13 @@ function bendLowAngle(roads, loop, map, report) {
 //  같은 노선 조각끼리(원본에서 한 줄로 못 합친 양방향 차로 · 지천 양쪽 둑 등)는 SPACING 안에서 긴 조각을 남김 · 끝과 끝이 이어지는 곳은 그대로
 export const SPACING = 8, EX_SPACING = 5;
 const rank = (r) => (r.grade === 'expressway' ? 100 : r.grade === 'bridge' ? (r.lanes === 4 ? 90 : 50) : (r.priority || 1) + 10 * 0);
-function trimParallel(roads, report) {
+function trimParallel(roads, report, { sameOnly = false } = {}) {
   const order = roads.slice().sort((a, b) => rank(b) - rank(a) || a.order - b.order || len(b.points) - len(a.points));
   const kept = [];
   const both = (o, r) => o.grade === 'expressway' && r.grade === 'expressway';
   const parallelNear = (x, z, u, r) => kept.some((o) => {
     const same = o.name === r.name;
+    if (sameOnly && !same) return false;
     if (!same && (both(o, r) ? o.order > r.order : rank(o) <= rank(r))) return false;
     const gap = same ? SPACING : both(o, r) ? EX_SPACING : SPACING;
     for (let i = 0; i < o.points.length - 1; i++) {

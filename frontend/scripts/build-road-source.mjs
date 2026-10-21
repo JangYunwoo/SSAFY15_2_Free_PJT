@@ -1,7 +1,7 @@
 // 서울섬 실제 도로 원본 만들기: OSM 1차 가공본(import-osm-roads.mjs 결과)에서 노선을 골라 shared/seoul-roads.src.json 으로
 //  node scripts/build-road-source.mjs <ways.json> <ways-minor.json> [extractDate]
 //  - ways-minor.json (secondary·tertiary): 끊긴 도로를 잇는 실제 하위 도로로 shared/seoul-roads-minor.src.json 에 (게임엔 안 실림, roads.json 만들 때만 씀)
-//  - 같은 이름의 조각을 끝점으로 이어 긴 선으로, 양방향 분리 차로는 한 줄만 남김 (서로 60m 안에서 나란히 가면 겹친 것으로 봄)
+//  - 같은 이름의 조각을 끝점으로 이어 긴 선으로, 되접히는 머리핀은 끊고, 양방향 분리 차로는 한 줄만 남김 (서로 60m 안에서 나란히 가면 겹친 것으로 봄)
 //  - 서울 범위로 자르고 30m 허용 오차로 단순화 (게임 좌표로 바꿀 때 다시 1.5칸으로 단순화)
 //  - 노선 목록(ROUTES)·등급·차선 수는 여기서 정함. 섬 모양·물·랜드마크 처리와 연결로는 게임 좌표 변환(roadSource.js)에서
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -94,6 +94,21 @@ function chain(parts) {
   }
   return out;
 }
+// 머리핀: 양방향 차로가 끝점에서 이어 붙어 선이 되접히는 곳(30m 단순화한 꼭짓점에서 150° 넘게 꺾임)에서 끊음
+//  → 겹친 반쪽은 dedupe 가 지움 (그대로 두면 철도를 짧은 사이에 두 번 건너는 것처럼 보여 잘려 나감)
+const HAIRPIN = Math.cos((150 * Math.PI) / 180);
+function splitHairpins(line) {
+  const keys = rdp(line, SIMPLIFY_M), cut = [];
+  for (let i = 1; i < keys.length - 1; i++) {
+    const a = xy(keys[i - 1]), b = xy(keys[i]), c = xy(keys[i + 1]);
+    const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]], l = Math.hypot(...u) * Math.hypot(...v);
+    if (l && (u[0] * v[0] + u[1] * v[1]) / l < HAIRPIN) cut.push(line.indexOf(keys[i]));
+  }
+  const out = []; let s0 = 0;
+  for (const c of cut) { if (c - s0 >= 1) out.push(line.slice(s0, c + 1)); s0 = c; }
+  out.push(line.slice(s0));
+  return out.filter((l) => l.length >= 2);
+}
 // 양방향 분리 차로: 긴 선부터 남기고, 이미 남긴 선과 SAME_M 안에서 나란히 가는 구간은 지움
 function dedupe(lines) {
   lines.sort((a, b) => lenM(b) - lenM(a));
@@ -120,7 +135,7 @@ for (const r of ROUTES) {
     for (const p of w.pts) { if (inBox(p)) run.push(p); else { if (run.length >= 2) parts.push(run); run = []; } }
     if (run.length >= 2) parts.push(run);
   }
-  const lines = dedupe(chain(parts)).map((l) => rdp(l, SIMPLIFY_M));
+  const lines = dedupe(chain(parts).flatMap(splitHairpins)).map((l) => rdp(l, SIMPLIFY_M));
   const km = lines.reduce((a, l) => a + lenM(l), 0) / 1000;
   report.push(`${r.name.padEnd(8)} ${r.grade.padEnd(10)} 조각 ${String(parts.length).padStart(3)} → 선 ${lines.length}, ${km.toFixed(1)}km`);
   if (!lines.length) continue;

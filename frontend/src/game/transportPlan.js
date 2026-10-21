@@ -165,6 +165,9 @@ export function planTransport(m, roadsData = null) {
     if (m.tile[k] === T.WATER) { m.tile[k] = T.BRIDGE; m.bkind[k] = 2; }
     else if (m.tile[k] !== T.BRIDGE) m.tile[k] = T.ROAD;
   }
+  // 한강 다리 진입로로 미리 깔아 둔 칸 중 다리 도로·연결로가 덮지 않는 자투리는 풀밭으로 (판정 칸이 아닌 차도 칸이 네모로 남지 않게)
+  let apronCleared = 0;
+  if (roadsData) for (const b of m.bridgeInfo) for (const k of b.tiles) if (m.tile[k] === T.ROAD && !roadClass[k] && m.express[k] === EX.NONE) { m.tile[k] = T.GRASS; apronCleared++; }
   // 한쪽 둑에만 닿는 작은 다리(지천 끝자락을 건너거나 지천을 따라가며 물가를 덮는 도로)는 다리 대신 메워서 땅 위 차도로
   //  그 때문에 떨어져 나온 작은 물 조각(SMALL_POND 칸 이하)도 땅으로 → 물길이 그만큼 짧아지거나 좁아짐 (metrics.filledStreamTiles)
   //  메우면 옆 다리의 둑 모양이 바뀔 수 있어 더 바뀌지 않을 때까지 되풀이
@@ -237,6 +240,7 @@ export function planTransport(m, roadsData = null) {
     mainlandComponentCount: componentCount(netMask),
     roadTileCount: roadMask.reduce((s, v) => s + v, 0),
     filledStreamTiles: filled.length,
+    apronCleared,
     keptStreamTiles: kept,
     ...roads.metrics,
     planMs: 0,

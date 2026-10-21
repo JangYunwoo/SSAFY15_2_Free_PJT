@@ -36,6 +36,7 @@ export function paintRoads(m, rail, roads) {
   const raster = roads.map((r) => rasterizeRoad(r));
 
   // ---------- 1) 포털 ----------
+  const resTiles = [...new Set(raster.flat().filter((k) => reserve[k]))];
   const portals = [];
   const cyc = (a, b) => { const d = Math.abs(a - b) % n; return Math.min(d, n - d); };
   roads.forEach((r, ri) => {
@@ -49,7 +50,11 @@ export function paintRoads(m, rail, roads) {
       const reach = (2 + 1.5 + r.halfWidth) / Math.max(sin, 0.5) + 1.5;
       const along = (k) => Math.abs((cx(k) - h.p[0]) * h.dir[0] + (cz(k) - h.p[1]) * h.dir[1]);
       const line = raster[ri].filter((k) => along(k) <= reach + 2);
-      const opening = line.filter((k) => reserve[k] && along(k) <= reach);
+      // 교차점 근처 예약대 칸에서 시작해, 차도가 예약대 안에서 이어지는 칸 전부 (굽은 도로·교차 근처에서 나뉜 같은 도로 조각)
+      const inRes = new Set(resTiles), opening = line.filter((k) => reserve[k] && along(k) <= reach);
+      for (const k of opening) inRes.delete(k);
+      for (let h = 0; h < opening.length; h++) for (const d of [1, -1, NX, -NX]) { const q = opening[h] + d; if (inRes.has(q)) { inRes.delete(q); opening.push(q); } }
+      for (const k of opening) if (!line.includes(k)) line.push(k);
       const badGround = opening.filter((k) => (m.tile[k] === T.WATER && (m.wk[k] !== WK.STREAM || guard[k])) || (m.tile[k] === T.BRIDGE && m.bkind[k] === 1) || m.zone[k] === ZN.LANDMARK || m.express[k] !== EX.NONE);
       if (badGround.length) throw new RoadPaintError(`${r.name} 철도 교차 (${h.p[0].toFixed(1)}, ${h.p[1].toFixed(1)}) 개구부에 땅이 아닌 칸 ${badGround.length}개 (${badGround.slice(0, 4).map((k) => `${cx(k)},${cz(k)} t${m.tile[k]} w${m.wk[k]} z${m.zone[k]} e${m.express[k]}`).join(" ")})`);
       const P = portalPlateau(samples, sample, h.p, h.dir, r.halfWidth), st = stationClash(n, stationSamples, sample, P);
