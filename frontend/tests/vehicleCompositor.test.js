@@ -81,6 +81,8 @@ test('golden raw RGBA SHA-256 lock for every case and side', async () => {
   assert.deepEqual(Object.keys(GOLDEN.cases).sort(), CASES.map((c) => c.name).sort());
   for (const c of CASES) for (const side of ['left', 'right']) {
     assert.equal(await rawRgbaSha256(composite(T, c.customization, side)), GOLDEN.cases[c.name][side], `${c.name} ${side}`);
+    // 통합 리드가 shared fixture 에 옮긴 정본 해시와 frontend 잠금 값이 같아야 한다
+    assert.equal(c.expectedRawRgbaSha256[side], GOLDEN.cases[c.name][side], `shared ${c.name} ${side}`);
   }
 });
 

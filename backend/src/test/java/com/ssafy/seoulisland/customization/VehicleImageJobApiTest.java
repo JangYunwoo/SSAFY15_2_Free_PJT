@@ -270,8 +270,6 @@ class VehicleImageJobApiTest {
         String jobId = queued(s);
         String token = claimToken(jobId);
         assertThat(fail(jobId, token, 1, "NOT_A_CODE", false, null).code()).isEqualTo("INVALID_REQUEST");
-        assertThat(fail(jobId, token, 1, "JOB_TIMEOUT", true, null).code()).as("timeout 은 서버만 정한다")
-                .isEqualTo("INVALID_REQUEST");
 
         Res failed = fail(jobId, token, 1, "IMAGE_QUALITY_TOO_LOW", true, "dark");
         assertThat(failed.body()).containsEntry("status", "FAILED").containsEntry("retryable", false);
@@ -284,6 +282,20 @@ class VehicleImageJobApiTest {
 
         // 끝났으니 새 분석을 받을 수 있다
         assertThat(analyze(s.player(), s.photo(), s.vehicle(), "seoul-car", 1, key()).status()).isEqualTo(202);
+    }
+
+    @Test
+    @DisplayName("worker 가 자기 deadline 초과를 JOB_TIMEOUT 으로 알리면 FAILED 가 아니라 TIMEOUT 이고 다시 시도할 수 있다")
+    void worker_deadline_timeout() {
+        Setup s = setup();
+        String jobId = queued(s);
+        String token = claimToken(jobId);
+        Res reported = fail(jobId, token, 1, "JOB_TIMEOUT", true, "deadline");
+        assertThat(reported.body()).containsEntry("status", "TIMEOUT").containsEntry("retryable", true);
+        Res job = fx().get(s.player(), "/api/v1/vehicle-images/jobs/" + jobId);
+        assertThat(job.body()).containsEntry("status", "TIMEOUT");
+        assertThat(job.child("error")).containsEntry("code", "JOB_TIMEOUT").containsEntry("reason", "deadline");
+        assertThat(retry(s.player(), jobId).body()).containsEntry("status", "QUEUED").containsEntry("attempt", 2);
     }
 
     @Test

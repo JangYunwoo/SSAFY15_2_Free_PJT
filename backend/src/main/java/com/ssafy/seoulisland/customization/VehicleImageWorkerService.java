@@ -284,15 +284,17 @@ public class VehicleImageWorkerService {
                 && job.attempt() < contract.maxAttempts();
         String message = clip(request.errorMessage(), MESSAGE_MAX);
         String reason = clip(request.reason(), REASON_MAX);
+        // worker 가 자기 deadline 을 넘겼다고 알리면 실패가 아니라 시간 초과다 (lease 만료 복구와 같은 TIMEOUT 상태)
+        String status = "JOB_TIMEOUT".equals(code) ? "TIMEOUT" : "FAILED";
         Instant now = Instant.now();
         db.sql("""
                 UPDATE vehicle_image_jobs
-                   SET status = 'FAILED', retryable = ?, error_code = ?, error_message = ?, error_reason = ?,
+                   SET status = ?, retryable = ?, error_code = ?, error_message = ?, error_reason = ?,
                        leased_by = NULL, lease_token_hash = NULL, lease_expires_at = NULL,
                        finished_at = ?, updated_at = ?
                  WHERE id = ?
-                """).params(retryable, code, message, reason, utc(now), utc(now), jobId).update();
-        return new FailResponse(jobId, "FAILED", retryable);
+                """).params(status, retryable, code, message, reason, utc(now), utc(now), jobId).update();
+        return new FailResponse(jobId, status, retryable);
     }
 
     // --- lease -------------------------------------------------------------

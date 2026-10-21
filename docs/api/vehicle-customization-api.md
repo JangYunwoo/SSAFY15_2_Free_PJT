@@ -132,8 +132,8 @@ exclusiveMaximum maxItems items $ref oneOf $defs` (주석용 `$schema $id title 
   "vehicleTemplate": { "code": "seoul-car", "version": 1 }, "activeCustomizationId": "b1e0…", "created": true }
 ```
 
-받을 때 서버가 기본 preset(`bodyColor #FF8FA3`, `secondaryColor #FFFFFF`, `matte`, decal 없음, `manual`)을
-만들고 active 로 둔다. 받은 차를 남에게 팔면 다시 받을 수 없다.
+받을 때 서버가 기본 preset(`기본 꾸미기`: `bodyColor #FF8FA3`, `secondaryColor #FFFFFF`, `matte`, decal 없음, `manual`)을
+만들고 active 로 둔다. 받은 차를 남에게 넘겼으면 다시 받을 수 없다 (`422 INVALID_STATE_TRANSITION`, `details.reason=BASE_VEHICLE_ALREADY_GRANTED`).
 
 ### `GET /api/v1/me/assets?type=VEHICLE` (기존, 필드 추가)
 
@@ -340,6 +340,14 @@ claim 응답:
   heartbeat 상태는 전이표를 따라 앞으로만 간다.
 - complete 는 후보 검증(각 후보가 Customization v1, `source: "image"`, 같은 vehicleAssetId·template, 최대 5개,
   stock 만 참조)과 결과 저장·COMPLETED 전환을 한 transaction 에서 한다.
+- `fail.errorCode` 는 `contract.v1.json errorCodes` 중 `worker` 가 `user`·`infra` 인 코드만 받는다 (그 밖은 400).
+  사용자 원인은 항상 `retryable=false` 로 저장하고, 인프라 원인은 attempt < 3 일 때만 retryable 이다.
+  `reason` 은 짧은 자유 문자열(길면 서버가 자름)이며 화면 안내 분기에만 쓴다.
+- worker 가 자기 처리 제한 시간(기본 60초)을 넘겨 `JOB_TIMEOUT` 을 보고하면 job 은 `FAILED` 가 아니라 `TIMEOUT` 이 된다.
+- heartbeat 는 현재 상태 반복 또는 다음 한 단계만 허용하고, complete 는 `GENERATING` 에서만 받는다.
+- `complete.analysis` 는 worker 가 정하는 진단 JSON(입력 크기·품질·전경·스타일 지표)이며 그대로 저장한다.
+- 사용자가 취소하면 서버가 lease 를 바로 끊으므로 worker 는 다음 보고에서 `JOB_LEASE_LOST` 를 받고 멈춘다
+  (heartbeat 의 `cancelRequested` 는 lease 가 살아 있는 동안의 예비 신호다).
 - worker 는 lease 를 잃으면 아무것도 보고하지 않는다. 로그에 원본 이미지·mask·signed URL·secret·위치 metadata 를 남기지 않는다.
 
 ---
