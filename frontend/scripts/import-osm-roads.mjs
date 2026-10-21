@@ -1,5 +1,5 @@
 // OpenStreetMap 추출본(osm.gz, XML)에서 서울 주요 도로(motorway·trunk·primary)를 뽑는 1차 가공
-//  node scripts/import-osm-roads.mjs <Seoul.osm.gz> <out.json>
+//  node scripts/import-osm-roads.mjs <Seoul.osm.gz> <out.json> [highway 종류, 쉼표로 · 기본 motorway,trunk,primary]
 //  - 원본 추출본은 저장소에 넣지 않음 (BBBike 서울 추출본: https://download.bbbike.org/osm/bbbike/Seoul/)
 //  - 결과(out.json): 도로 조각(way)마다 { id, name, highway, ref, oneway, lanes, pts: [[lon, lat], ...] }
 //    → scripts/build-road-source.mjs 가 노선을 골라 shared/seoul-roads.src.json 으로 정리
@@ -8,9 +8,9 @@ import { createReadStream, writeFileSync } from 'node:fs';
 import { createGunzip } from 'node:zlib';
 import { createInterface } from 'node:readline';
 
-const [, , src, out] = process.argv;
+const [, , src, out, kinds = 'motorway,trunk,primary'] = process.argv;
 if (!src || !out) { console.error('usage: node scripts/import-osm-roads.mjs <Seoul.osm.gz> <out.json>'); process.exit(1); }
-const KEEP = new Set(['motorway', 'trunk', 'primary']);
+const KEEP = new Set(kinds.split(','));
 const attr = (line, k) => { const m = line.match(new RegExp(`\\s${k}="([^"]*)"`)); return m ? m[1] : null; };
 const unescape = (s) => s && s.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const lines = () => createInterface({ input: createReadStream(src).pipe(createGunzip()), crlfDelay: Infinity });

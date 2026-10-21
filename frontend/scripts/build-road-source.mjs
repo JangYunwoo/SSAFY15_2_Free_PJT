@@ -1,14 +1,16 @@
 // 서울섬 실제 도로 원본 만들기: OSM 1차 가공본(import-osm-roads.mjs 결과)에서 노선을 골라 shared/seoul-roads.src.json 으로
-//  node scripts/build-road-source.mjs <ways.json> [extractDate]
+//  node scripts/build-road-source.mjs <ways.json> <ways-minor.json> [extractDate]
+//  - ways-minor.json (secondary·tertiary): 끊긴 도로를 잇는 실제 하위 도로로 shared/seoul-roads-minor.src.json 에 (게임엔 안 실림, roads.json 만들 때만 씀)
 //  - 같은 이름의 조각을 끝점으로 이어 긴 선으로, 양방향 분리 차로는 한 줄만 남김 (서로 60m 안에서 나란히 가면 겹친 것으로 봄)
 //  - 서울 범위로 자르고 30m 허용 오차로 단순화 (게임 좌표로 바꿀 때 다시 1.5칸으로 단순화)
 //  - 노선 목록(ROUTES)·등급·차선 수는 여기서 정함. 섬 모양·물·랜드마크 처리와 연결로는 게임 좌표 변환(roadSource.js)에서
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const [, , src, extractDate = 'unknown'] = process.argv;
-if (!src) { console.error('usage: node scripts/build-road-source.mjs <ways.json> [extractDate]'); process.exit(1); }
+const [, , src, minorSrc, extractDate = 'unknown'] = process.argv;
+if (!src || !minorSrc) { console.error('usage: node scripts/build-road-source.mjs <ways.json> <ways-minor.json> [extractDate]'); process.exit(1); }
 
+// anyGrade: OSM 등급과 상관없이 이름으로 (하위 도로에서도 찾음)
 // grade: expressway(도시고속도로, 4차선) · bridge(다리 잇는 대로, 다리 가까이만 4차선) · arterial(간선, 2차선)
 //  priority: 밀도·간격 때문에 뺄 때 작은 것부터 (간선끼리)
 export const ROUTES = [
@@ -38,10 +40,9 @@ export const ROUTES = [
   { name: '시흥대로', grade: 'arterial', priority: 7 },
   { name: '영동대로', grade: 'arterial', priority: 7 },
   { name: '왕산로', grade: 'arterial', priority: 6 },
-  { name: '도산대로', grade: 'arterial', priority: 5 },
+  { name: '도산대로', grade: 'arterial', priority: 5, anyGrade: true },
   { name: '신촌로', grade: 'arterial', priority: 5 },
   { name: '노량진로', grade: 'arterial', priority: 4 },
-  { name: '의주로', grade: 'arterial', priority: 4 },
   { name: '양재대로', grade: 'arterial', priority: 3 },
   { name: '화랑로', grade: 'arterial', priority: 3 },
   { name: '도봉로', grade: 'arterial', priority: 2 },
@@ -107,13 +108,13 @@ function dedupe(lines) {
   return kept;
 }
 
-const ways = JSON.parse(readFileSync(src, 'utf8')).ways;
+const ways = JSON.parse(readFileSync(src, 'utf8')).ways, minor = JSON.parse(readFileSync(minorSrc, 'utf8')).ways;
 const roads = [], report = [];
 for (const r of ROUTES) {
   const names = new Set([r.name, ...(r.alias || [])]);
   // 서울 범위로 자른 조각 (범위를 벗어나면 끊음)
   const parts = [];
-  for (const w of ways) {
+  for (const w of r.anyGrade ? ways.concat(minor) : ways) {
     if (!names.has(w.name)) continue;
     let run = [];
     for (const p of w.pts) { if (inBox(p)) run.push(p); else { if (run.length >= 2) parts.push(run); run = []; } }
@@ -135,5 +136,17 @@ const head = {
 };
 const body = roads.map((r) => `    ${JSON.stringify(r)}`).join(',\n');
 writeFileSync(out, `${JSON.stringify(head, null, 2).slice(0, -2)},\n  "roads": [\n${body}\n  ]\n}\n`);
+// 하위 도로 (secondary·tertiary): 서울 범위로 자르고 40m 로 단순화, 조각 그대로 (이름 없는 것도) — 끊긴 끝·연결로가 따라갈 실제 길
+const minorLines = [];
+for (const w of minor) {
+  let run = [];
+  const flush = () => { if (run.length >= 2) minorLines.push(rdp(run, 40).map(([lo, la]) => [+lo.toFixed(5), +la.toFixed(5)])); run = []; };
+  for (const p of w.pts) { if (inBox(p)) run.push(p); else flush(); }
+  flush();
+}
+const minorOut = fileURLToPath(new URL('../../shared/seoul-roads-minor.src.json', import.meta.url));
+const minorHead = { ...head, name: '서울섬 실제 하위 도로 (secondary·tertiary, 끊긴 도로를 잇는 데만 씀)' };
+writeFileSync(minorOut, `${JSON.stringify(minorHead, null, 2).slice(0, -2)},\n  "lines": [\n${minorLines.map((l) => `    ${JSON.stringify(l)}`).join(',\n')}\n  ]\n}\n`);
+console.log(`→ ${minorOut} (${minorLines.length} lines)`);
 console.log(report.join('\n'));
 console.log(`→ ${out} (${roads.length} routes)`);
