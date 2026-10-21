@@ -28,9 +28,9 @@ function rrect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
-// 바닥 색 (원래 서울섬 낮 팔레트를 조금 더 깊고 따뜻하게)
+// 바닥 색 (잔디는 밝은 연두: 햇살 받은 잔디밭 느낌)
 export const GROUND = {
-  grass: '#5cb23a', grassLt: '#74c34e', grassDk: '#3f912a',
+  grass: '#68b947', grassLt: '#80c95c', grassDk: '#529e39',
   sand: '#f2cf86', sandDk: '#e0b35e',
   path: '#e4b273', pathDk: '#cd9550',
   soil: '#b8733f', soilDk: '#965730',
@@ -38,7 +38,7 @@ export const GROUND = {
   road: '#d6c1a2', roadDk: '#bba383',
   asphalt: '#8b8f99', asphaltDk: '#7a7e88', // 강변도로 (자동차 전용)
   cement: '#c9c6bd', cementDk: '#aba89f', cementSeam: 'rgba(112,108,100,0.28)', cementEdge: '#b7b3aa', // 시멘트 차도 (따뜻한 회색)
-  bed: '#d4a764', forest: '#3f9f30',
+  bed: '#d4a764', forest: '#56a83c',
 };
 
 // 16×16 바닥 조각 (미니게임 바닥 tileGround · 달리기 모래)
@@ -82,12 +82,23 @@ export function dirtSideTexture() {
   return canvasTexture(c, true);
 }
 
+// 물: 맑은 하늘색 + 옅은 물빛 얼룩 + 가늘게 휜 반짝이는 물결 (가장자리를 넘는 건 반대편에도 그려 이음매 없이 반복)
 export function waterTexture() {
   const [c, ctx] = makeCanvas(128, 128);
   const r = rng(3);
-  ctx.fillStyle = '#36b2e0'; ctx.fillRect(0, 0, 128, 128);
-  ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-  for (let i = 0; i < 9; i++) { const x = r() * 100, y = 6 + r() * 116; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 10 + r() * 18, y); ctx.stroke(); }
+  const wrap = (fn) => { for (const ox of [-128, 0, 128]) for (const oy of [-128, 0, 128]) fn(ox, oy); };
+  ctx.fillStyle = '#56bfe8'; ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 7; i++) {
+    const x = r() * 128, y = r() * 128, rw = 14 + r() * 18, rh = 6 + r() * 6;
+    ctx.fillStyle = r() < 0.5 ? 'rgba(130,214,244,0.45)' : 'rgba(64,170,222,0.35)';
+    wrap((ox, oy) => { ctx.beginPath(); ctx.ellipse(x + ox, y + oy, rw, rh, 0, 0, Math.PI * 2); ctx.fill(); });
+  }
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 10; i++) {
+    const x = r() * 128, y = r() * 128, len = 8 + r() * 16, bend = 1.5 + r() * 2;
+    ctx.strokeStyle = `rgba(255,255,255,${0.45 + r() * 0.35})`; ctx.lineWidth = 1.6 + r() * 1.2;
+    wrap((ox, oy) => { ctx.beginPath(); ctx.moveTo(x + ox, y + oy); ctx.quadraticCurveTo(x + ox + len / 2, y + oy - bend, x + ox + len, y + oy); ctx.stroke(); });
+  }
   return canvasTexture(c, true);
 }
 
@@ -206,13 +217,18 @@ export function groundDetail() {
         stone(g, x, y, w, h, Math.min(w, h) * 0.38, 0.94 + r() * 0.14);
       }
     }),
-    // 잔디: 짧은 풀 결 + 드문드문 떨어진 잎
+    // 잔디: 작은 삼각 풀잎 무늬 (밝은 것·짙은 것을 섞어 잔디밭 결) + 드문드문 떨어진 잎
     grass: make((g) => {
-      g.lineCap = 'round'; g.lineWidth = 2;
-      for (let i = 0; i < 260; i++) {
-        const x = r() * S, y = r() * S, dark = r() < 0.6;
-        g.strokeStyle = dark ? 'rgba(48,120,34,0.35)' : 'rgba(150,214,98,0.35)';
-        wrap((ox, oy) => { g.beginPath(); g.moveTo(x + ox - 2, y + oy); g.lineTo(x + ox - 1, y + oy - 6); g.moveTo(x + ox + 2, y + oy); g.lineTo(x + ox + 1.5, y + oy - 5); g.stroke(); });
+      for (let i = 0; i < 300; i++) {
+        const x = r() * S, y = r() * S, light = r() < 0.55, s = 3 + r() * 3, a = (r() - 0.5) * 0.8;
+        g.fillStyle = light ? 'rgba(186,232,120,0.42)' : 'rgba(62,138,40,0.26)';
+        wrap((ox, oy) => {
+          const cx = x + ox, cy = y + oy;
+          g.beginPath();
+          g.moveTo(cx + Math.sin(a) * s, cy - Math.cos(a) * s);
+          g.lineTo(cx - s * 0.55, cy + s * 0.4); g.lineTo(cx + s * 0.55, cy + s * 0.4);
+          g.closePath(); g.fill();
+        });
       }
       const leaves = ['#e2a23b', '#d9773a', '#f0c24f', '#c9612f'];
       for (let i = 0; i < 14; i++) {
