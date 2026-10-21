@@ -277,6 +277,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const prev = mode;
     mode = m;
     closeDialog();
+    if (cab) closeCab(); // 폰 택시 앱에서 고르던 중이었으면 정리
     ui.set({ mode: m, result: null, countdown: null, ranking: null, bag: null, questLog: null, propertyPanel: null, phone: null, photo: null });
     const flat = m === 'mini' || m === 'interior' || m === 'make'; // 섬 밖 장면은 지평선이 안 휨
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
@@ -706,13 +707,31 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     keys.clear();
     ui.set({ garage: fromPhone ? { tab: 'mine', phone: true } : { tab }, bag: null, questLog: null });
   }
-  function openCab() {
-    if (cab || subway || tour || mode !== 'world') return;
-    if (taxi.riding) { toast('수상택시에서 내린 다음 택시를 부를 수 있어요'); return; }
-    if (car.driving) { toast('차에서 내린 다음 택시를 부를 수 있어요'); return; }
-    closeDialog(); keys.clear(); sfx.open();
+  // 🚕 택시는 폰 택시 앱 안에서 고름 (T 키도 폰을 열고 택시 앱으로)
+  function openCab() { api.openPhone('cab'); }
+  // 택시 목적지 목록 준비 → 못 부르는 상황이면 안내하고 false
+  function startCab() {
+    if (cab) return true;
+    if (mode === 'interior') { toast('밖으로 나가면 택시를 부를 수 있어요'); return false; }
+    if (subway || tour || mode !== 'world') return false;
+    if (taxi.riding) { toast('수상택시에서 내린 다음 택시를 부를 수 있어요'); return false; }
+    if (car.driving) { toast('차에서 내린 다음 택시를 부를 수 있어요'); return false; }
     cab = { all: cabPlaces(), list: [], sel: 0, query: '' };
     renderCab();
+    return true;
+  }
+  // 폰 앱을 떠날 때 그 앱이 쓰던 상태 정리 (택시 목록 · 랭킹)
+  function leavePhoneApp(next) {
+    const app = ui.get().phone?.app;
+    if (app === next) return;
+    if (app === 'cab') closeCab();
+    if (app === 'ranking') ui.set({ ranking: null });
+  }
+  // 폰 앱에 들어갈 때 준비 (못 들어가면 false)
+  function enterPhoneApp(app) {
+    if (app === 'cab') return startCab();
+    if (app === 'ranking' && !ui.get().ranking) api.openRanking(Object.keys(GAMES)[0]);
+    return true;
   }
   function closeCab() { cab = null; ui.set({ cab: null }); }
   async function rideCab(i) {
@@ -720,7 +739,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!d) return;
     if (d.near) { toast('바로 근처예요. 걸어가 봐요!'); return; }
     if (d.fare > S.coins) { sfx.miss(); toast(`벨이 ${d.fare - S.coins}개 모자라요`); return; }
-    closeCab();
+    closeCab(); ui.set({ phone: null }); canvas.focus({ preventScroll: true });
     const paid = await save.rideTaxi(d.name, d.fare);
     if (!paid.ok) { sfx.miss(); if (paid.message) toast(paid.message); return; }
     sfx.coin();
@@ -1659,13 +1678,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     openPhone(app = null) {
       if (mode !== 'world' && mode !== 'interior') return;
       if (tour || trainRide || ui.get().photo) return;
-      keys.clear(); closeDialog(); sfx.open();
+      keys.clear(); closeDialog();
       if (cab) closeCab();
       if (ui.get().rooms) lobby.close();
       if (ui.get().shop) closeShop();
-      ui.set({ phone: { app }, bag: null, questLog: null, ranking: null, garage: null });
+      ui.set({ bag: null, questLog: null, ranking: null, garage: null });
+      if (app && !enterPhoneApp(app)) { if (!ui.get().phone) return; app = null; } // 못 여는 앱이면 홈 화면 (이미 열려 있으면 그대로)
+      sfx.open();
+      ui.set({ phone: { app } });
     },
-    phoneApp(app, extra) { if (ui.get().phone) { sfx.click(); ui.set({ phone: { app, ...extra } }); } },
+    phoneApp(app, extra) {
+      if (!ui.get().phone) return;
+      leavePhoneApp(app);
+      if (app && app !== ui.get().phone.app && !enterPhoneApp(app)) return;
+      sfx.click(); ui.set({ phone: { app, ...extra } });
+    },
     // 💬 친구와 1:1 대화 열기 (폰 친구 앱 안)
     openDm(friend) {
       if (!ui.get().phone) api.openPhone();
@@ -1682,9 +1709,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ phone: null });
       startNavigationTo({ x: p.x, z: p.z, name: `${nickname}님 옆` }, true);
     },
-    closePhone() { ui.set({ phone: null }); canvas.focus({ preventScroll: true }); },
+    closePhone() { leavePhoneApp(null); ui.set({ phone: null }); canvas.focus({ preventScroll: true }); },
     // 폰에서 다른 창으로: 폰을 닫고 그 창을 엶
-    fromPhone(fn) { ui.set({ phone: null }); canvas.focus({ preventScroll: true }); fn(); },
+    fromPhone(fn) { leavePhoneApp(null); ui.set({ phone: null }); canvas.focus({ preventScroll: true }); fn(); },
     // 👕 옷장: 어디서든 가진 옷으로 갈아입기 (섬 위에서는 내 주민 모습이 바로 바뀜)
     openWardrobe() {
       if (mode !== 'world' && mode !== 'interior') return;

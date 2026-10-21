@@ -1,8 +1,6 @@
 import { useUi } from '../game/ui.js';
 import Dialog from './Dialog.jsx';
-import CabPanel from './CabPanel.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
-import RankingPanel from './RankingPanel.jsx';
 import BagPanel from './BagPanel.jsx';
 import QuestLog from './QuestLog.jsx';
 import QuestTracker from './QuestTracker.jsx';
@@ -104,9 +102,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <button type="button" id="prompt" onClick={() => engine?.interact()}><span className="k">E</span><span>{prompt}</span></button>
       )}
       {dialog && <Dialog engine={engine} dialog={dialog} />}
-      <CabPanel engine={engine} />
       <SubwayPanel engine={engine} />
-      <RankingPanel engine={engine} />
       <RoomPanel engine={engine} />
       <BagPanel engine={engine} />
       <QuestLog engine={engine} />

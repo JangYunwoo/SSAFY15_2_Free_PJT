@@ -4,6 +4,8 @@ import { prefs } from '../game/prefs.js';
 import { sfx, SOUND_OFF } from '../game/sfx.js';
 import { FriendsApp } from './PhoneSocial.jsx';
 import { MailApp } from './PhoneMail.jsx';
+import { CabApp } from './PhoneCab.jsx';
+import { RankingApp } from './PhoneRanking.jsx';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
 //  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail', with?: 친구 앱에서 대화 중인 친구 }
@@ -13,12 +15,12 @@ const APPS = [
   { id: 'quest', label: '퀘스트', icon: '📖', tone: 'blue', run: (e) => e.fromPhone(() => e.openQuestLog()) },
   { id: 'friends', label: '친구', icon: '👥', tone: 'sky', screen: true },
   { id: 'mail', label: '메일', icon: '✉️', tone: 'pink', screen: true },
-  { id: 'cab', label: '택시', icon: '🚕', tone: 'yellow', outside: true, run: (e) => e.fromPhone(() => e.openCab()) },
+  { id: 'cab', label: '택시', icon: '🚕', tone: 'yellow', outside: true, screen: true },
   { id: 'car', label: '내 차', icon: '🚗', tone: 'red', screen: true },
   { id: 'bag', label: '가방', icon: '👜', tone: 'brown', run: (e) => e.fromPhone(() => e.openBag()) },
   { id: 'wardrobe', label: '옷장', icon: '👕', tone: 'coral', run: (e) => e.fromPhone(() => e.openWardrobe()) },
   { id: 'camera', label: '카메라', icon: '📷', tone: 'teal', run: (e) => e.openPhoto() },
-  { id: 'ranking', label: '랭킹', icon: '🏆', tone: 'purple', run: (e) => e.fromPhone(() => e.openRanking('fruit')) },
+  { id: 'ranking', label: '랭킹', icon: '🏆', tone: 'purple', screen: true },
   { id: 'home', label: '내 집', icon: '🏠', tone: 'green', run: (e) => e.fromPhone(() => e.openHome()) },
   { id: 'settings', label: '설정', icon: '⚙️', tone: 'gray', screen: true },
 ];
@@ -106,6 +108,8 @@ function AppScreen({ engine, app }) {
         {app === 'settings' && <SettingsApp engine={engine} />}
         {app === 'friends' && <FriendsApp engine={engine} />}
         {app === 'mail' && <MailApp engine={engine} />}
+        {app === 'cab' && <CabApp engine={engine} />}
+        {app === 'ranking' && <RankingApp engine={engine} />}
       </div>
     </section>
   );

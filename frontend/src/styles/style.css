@@ -175,8 +175,6 @@
 .tour-skip { position: fixed; right: 16px; bottom: 16px; z-index: 20; color: #fff; font-size: 12px; text-shadow: 0 4px 0 var(--shadow); }
 
 /* ---------- 택시 (데모) ---------- */
-#cabPanel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 32px)); pointer-events: auto; text-align: center; }
-#cabPanel h2 { margin: 0 0 4px; font-size: 22px; }
 #cabSearch { width: 100%; font-size: 16px; padding: 8px 10px; border: var(--edge); background: var(--panel); margin-bottom: 8px; }
 .cab-list { max-height: min(46vh, 340px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; text-align: left; }
 .cab-row { display: flex; align-items: center; gap: 8px; width: 100%; font-family: inherit; font-size: 14px; color: var(--ink); background: var(--panel); border: var(--edge); padding: 6px 8px; cursor: pointer; }
@@ -536,8 +534,6 @@ button, input { font-family: inherit; color: inherit; }
 #expiredPanel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100vw - 32px)); z-index: 30; text-align: center; pointer-events: auto; }
 #expiredPanel h2 { margin: 0 0 6px; font-size: 22px; font-weight: var(--weight); }
 #expiredPanel p { margin: 0 0 16px; color: var(--sub); line-height: 1.6; }
-#rankingPanel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 32px)); pointer-events: auto; text-align: center; }
-#rankingPanel h2 { margin: 0 0 10px; font-size: 22px; font-weight: var(--weight); }
 /* 🎮 게임방 (여럿이 벌레 잡기) */
 #roomPanel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; pointer-events: auto; }
 #roomPanel h2 { margin: 0 0 8px; font-size: 22px; font-weight: var(--weight); text-align: center; }
@@ -1311,3 +1307,15 @@ body.dusk .phone-screen { color: #3A3150; }
 .mail-empty small { color: var(--sub); font-size: 13px; line-height: 1.5; padding: 0 10px; }
 .mail-more { align-self: center; margin: 4px auto 0; padding: 4px 14px; font-size: 12px; }
 .friend-row small.friend-last { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 🚕 폰 택시 · 🏆 폰 랭킹 */
+.phone-page-body:has(.cab-app), .phone-page-body:has(.ranking-app) { overflow: hidden; display: flex; flex-direction: column; }
+.cab-app, .ranking-app { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.cab-app .phone-hint { margin: 0 0 8px; text-align: left; }
+.cab-app #cabSearch { border-radius: 14px; background: #fff; }
+.cab-app .cab-list { flex: 1; max-height: none; margin: 0; padding-bottom: 6px; }
+.cab-app .cab-row { background: #fff; box-shadow: var(--shadow-sm); padding: 9px 10px; }
+.ranking-app .rank-select { margin-bottom: 8px; background: #fff; box-shadow: var(--shadow-sm); }
+.ranking-app .rank-list { flex: 1; max-height: none; margin: 0; padding-bottom: 6px; }
+.ranking-app .rank-list li { background: #fff; box-shadow: var(--shadow-sm); }
+.ranking-app .rank-list li.me { background: #FFE7A0; }
