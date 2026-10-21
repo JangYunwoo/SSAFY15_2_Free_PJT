@@ -31,11 +31,12 @@ export function edgeDistance(road, W, H) {
 
 // rgba: 땅 그림 픽셀 (Uint8ClampedArray) · road: 차도 픽셀 1 · lanesAt(px, py): 그 픽셀 칸의 차선 수 (2 또는 4)
 // P: 1칸 px. 반환: 칠한 픽셀 수 { center, lane }
-export function paintRoadMarkings(rgba, W, H, P, road, lanesAt) {
+// dashLanes: false 면 큰길 차선을 끊지 않고 이어서 칠함 (점선은 그리는 쪽에서 선을 따라 끊음)
+export function paintRoadMarkings(rgba, W, H, P, road, lanesAt, { dashLanes = true } = {}) {
   const d = edgeDistance(road, W, H), px = (v) => v / 3;
   // 반폭(px) 기대값: 2차선은 1칸, 4차선은 2칸 (땅 그림 경계가 칸 경계보다 살짝 바깥이라 여유를 둠)
   const band = { 2: [0.75 * P, 1.6 * P], 4: [1.75 * P, 2.75 * P] };
-  const put = (i, c) => { const o = i * 4; rgba[o] = c[0]; rgba[o + 1] = c[1]; rgba[o + 2] = c[2]; };
+  const put = (i, c) => { const o = i * 4; rgba[o] = c[0]; rgba[o + 1] = c[1]; rgba[o + 2] = c[2]; rgba[o + 3] = 255; };
   const count = { center: 0, lane: 0 };
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
     const i = y * W + x, v = d[i];
@@ -51,7 +52,7 @@ export function paintRoadMarkings(rgba, W, H, P, road, lanesAt) {
     }
     // 4차선 흰 점선: 가장자리에서 1칸(차선 하나) 들어온 줄, 반폭이 4차선만큼 되는 곳에서만
     if (lanes === 4 && Math.abs(r - (P + 0.5)) <= 0.5 && hasFar(d, W, H, x, y, 3 * 1.75 * P, Math.ceil(1.6 * P))) {
-      if (((x + y) >> 3) & 1) { put(i, LANE_COLORS.lane); count.lane++; }
+      if (!dashLanes || ((x + y) >> 3) & 1) { put(i, LANE_COLORS.lane); count.lane++; }
     }
   }
   return count;

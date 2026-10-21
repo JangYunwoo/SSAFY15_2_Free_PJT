@@ -16,6 +16,7 @@ import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamW
 import { passableAt, clearOfColliders } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
 import { paintRoadMarkings } from './roadMarkings.js';
+import { buildRoadSurface, roadField, ROAD_THR } from './roadSurface.js';
 import { LANES } from './roadPlan.js';
 
 // ============================================================
@@ -131,7 +132,6 @@ const LAMP_DIM = new THREE.Color('#ffe7a8'), LAMP_LIT = new THREE.Color('#fff4d0
 //  광장 200 · 길 220 · 모래·흙 240 · 잔디·숲 255
 //  시멘트 차도 245: 셰이더 디테일(보도블록·자갈·잔디) 없이 줄눈 무늬 그대로
 const KIND_ALPHA = { plaza: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255, express: 230, cross: 230, road: 245, roadEdge: 245 };
-const ROAD_THR = 0.4, ROAD_EDGE = 0.5; // 시멘트 차도 경계 (softField 값) · 그 안쪽 얇은 띠는 가장자리 명암
 function groundDetailMat(m) {
   const D = groundDetail(), base = m.onBeforeCompile;
   m.onBeforeCompile = (sh) => {
@@ -313,7 +313,7 @@ export class World {
       sand: this.field((k) => m.tile[k] === T.SAND),
       // 황토 보행로(T.PATH)와 시멘트 차도(T.ROAD, 강변도로 제외)는 따로 그림
       path: this.field((k) => m.tile[k] === T.PATH),
-      road: this.softField((k) => m.tile[k] === T.ROAD && m.express[k] === EX.NONE),
+      road: roadField((k) => m.tile[k] === T.ROAD && m.express[k] === EX.NONE), // 계단 없이 곧게 펴서 그리는 차도 값 (roadSurface.js)
       plaza: this.field((k) => m.tile[k] === T.PLAZA),
       soil: this.field((k) => m.tile[k] === T.SOIL),
       express: this.field((k) => m.express[k] === EX.ROAD),
@@ -358,17 +358,20 @@ export class World {
         for (const [name, thr] of order) {
           const v = World.sample(F[name], fx, fz);
           if (v <= thr) continue;
-          kind = name === 'road' && v < ROAD_EDGE ? 'roadEdge' : name; pt = PT[kind];
+          // 시멘트 차도는 땅 그림에 칠하지 않고 표시만 (roadSurface.js 가 위에 매끈하게 그림) → 밑은 그 아래 바닥 종류
+          if (name === 'road') { roadPx[py * W + px] = 1; continue; }
+          kind = name; pt = PT[kind];
           break;
         }
         const q = ((py & 63) * 64 + (px & 63)) * 4;
         d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = KIND_ALPHA[kind];
-        if (kind === 'road' || kind === 'roadEdge') roadPx[py * W + px] = 1;
       }
     }
-    // 차선: 노란 중앙선 · 4차선은 흰 점선 (roadMarkings.js). 차선 수는 그 픽셀 칸의 roadClass
-    const rc = m.roadClass;
-    this.roadMarkCount = paintRoadMarkings(d, W, H, P, roadPx, (px, py) => LANES[rc[((py / P) | 0) * NX + ((px / P) | 0)]]);
+    // 차선 자리 찾기 (roadMarkings.js, 따로 칠한 그림) → 시멘트 차도 겉면 (roadSurface.js): 매끈한 경계·연석·아스팔트·차선
+    const rc = m.roadClass, lanesAt = (px, py) => LANES[rc[((py / P) | 0) * NX + ((px / P) | 0)]];
+    const marks = new Uint8ClampedArray(W * H * 4);
+    this.roadMarkCount = paintRoadMarkings(marks, W, H, P, roadPx, lanesAt, { dashLanes: false });
+    this.roadSurface = buildRoadSurface(this.scene, { roadField: F.road, marks, road: roadPx, W, H, lanesAt });
     ctx.putImageData(img, 0, 0);
     const tex = canvasTexture(c);
     tex.anisotropy = 8;
