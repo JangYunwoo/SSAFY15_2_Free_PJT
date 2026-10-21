@@ -28,6 +28,9 @@ app:
     # 기존 생성 흐름 테스트는 무료로 돌린다. 비용·환불은 GenerationChargeTest 가
     # cost-coins 를 따로 켜서 확인한다.
     cost-coins: 0
+  vehicle-customization:
+    # 사진 분석 timeout 스케줄러가 테스트 중에 끼어들지 않게 (테스트는 reclaim() 을 직접 부른다)
+    recovery-interval-ms: 3600000
   storage:
     # 실제 비밀값이 아니라 테스트 고정값이다. MinIO 가 없는 단계에서는 호출되지 않는다.
     endpoint: http://localhost:19000

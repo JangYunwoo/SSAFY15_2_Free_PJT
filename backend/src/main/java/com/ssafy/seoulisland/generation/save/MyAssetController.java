@@ -117,7 +117,9 @@ public class MyAssetController {
         // 동시에 두 번 골라도(더블 클릭·창 두 개) 한 줄만 남고 500 이 나지 않게 upsert 한다.
         selections.upsert(me.playerId(), worldId, vehicle.getId(), now);
 
-        return ResponseEntity.ok(new ActiveVehicleResponse(worldId, vehicle.getId(), now));
+        return ResponseEntity.ok(new ActiveVehicleResponse(worldId, vehicle.getId(), now,
+                save.appearanceKind(vehicle.getId()),
+                save.activeCustomization(me.playerId(), vehicle.getId())));
     }
 
 }

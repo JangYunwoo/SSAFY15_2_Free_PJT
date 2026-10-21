@@ -25,6 +25,8 @@ import com.ssafy.seoulisland.asset.OwnedAsset;
 import com.ssafy.seoulisland.asset.OwnedAssetRepository;
 import com.ssafy.seoulisland.asset.TransferType;
 import com.ssafy.seoulisland.catalog.ItemDefinition;
+import com.ssafy.seoulisland.customization.CustomizationDtos.CustomizationResponse;
+import com.ssafy.seoulisland.customization.CustomizationStore;
 import com.ssafy.seoulisland.economy.BusinessOperation;
 import com.ssafy.seoulisland.economy.BusinessOperationRepository;
 import com.ssafy.seoulisland.economy.CoinLegType;
@@ -99,13 +101,14 @@ public class SaveService {
     private final BusinessOperationRepository operations;
     private final CoinTransactionRepository coinTransactions;
     private final ObjectMapper json;
+    private final CustomizationStore customizations;
 
     public SaveService(GenerationJobRepository jobs, GenerationArtifactRepository artifacts,
             GeneratedAssetRepository generatedAssets, OwnedAssetRepository ownedAssets,
             AssetFileRepository assetFiles, AssetTransferRepository assetTransfers,
             VehicleInstanceRepository vehicleInstances, GamePlayerRepository players,
             BusinessOperationRepository operations, CoinTransactionRepository coinTransactions,
-            ObjectMapper json) {
+            ObjectMapper json, CustomizationStore customizations) {
         this.jobs = jobs;
         this.artifacts = artifacts;
         this.generatedAssets = generatedAssets;
@@ -117,6 +120,7 @@ public class SaveService {
         this.operations = operations;
         this.coinTransactions = coinTransactions;
         this.json = json;
+        this.customizations = customizations;
     }
 
     @Transactional
@@ -312,18 +316,23 @@ public class SaveService {
         List<UUID> ids = page.stream().map(OwnedAsset::getId).toList();
         Map<UUID, Map<AssetFileRole, AssetFile>> filesByAsset = new java.util.HashMap<>();
         Map<UUID, VehicleTemplateRef> templateByAsset = new java.util.HashMap<>();
+        Map<UUID, VehicleInstance> instanceByAsset = new java.util.HashMap<>();
         if (!ids.isEmpty()) {
             for (AssetFile file : assetFiles.findWithFilesByAssetIds(ids)) {
                 filesByAsset.computeIfAbsent(file.getAsset().getId(), id -> new java.util.EnumMap<>(AssetFileRole.class))
                         .putIfAbsent(file.getFileRole(), file);
             }
             for (VehicleInstance instance : vehicleInstances.findWithTemplateByAssetIds(ids)) {
+                instanceByAsset.put(instance.getOwnedAssetId(), instance);
                 templateByAsset.put(instance.getOwnedAssetId(), new VehicleTemplateRef(
                         instance.getVehicleTemplate().getCode(), instance.getVehicleTemplate().getVersion()));
             }
         }
         List<AssetItem> items = page.stream().map(asset -> {
             Map<AssetFileRole, AssetFile> files = filesByAsset.getOrDefault(asset.getId(), Map.of());
+            VehicleInstance instance = instanceByAsset.get(asset.getId());
+            // 꾸미기 필드(차량 꾸미기 §2). 차가 아닌 자산은 GLB/false/null 로 둔다.
+            boolean procedural = instance != null && instance.isProcedural();
             return new AssetItem(
                     asset.getId(),
                     asset.getAssetType().name(),
@@ -331,7 +340,10 @@ public class SaveService {
                     templateByAsset.get(asset.getId()),
                     signed(files.get(AssetFileRole.GLB), storage, previewTtl),
                     signed(files.get(AssetFileRole.THUMBNAIL), storage, previewTtl),
-                    asset.getCreatedAt());
+                    asset.getCreatedAt(),
+                    instance == null ? CustomizationStore.GLB : instance.getAppearanceKind(),
+                    procedural,
+                    procedural ? instance.getActiveCustomizationId() : null);
         }).toList();
 
         OwnedAsset last = page.isEmpty() ? null : page.get(page.size() - 1);
@@ -380,8 +392,9 @@ public class SaveService {
         // 월드 입장마다 부르는 경로라 파일·템플릿을 fetch join 으로 한 번씩만 읽는다.
         Map<AssetFileRole, AssetFile> files = assetFiles.findWithFilesByAssetIds(List.of(asset.getId())).stream()
                 .collect(java.util.stream.Collectors.toMap(AssetFile::getFileRole, file -> file, (a, b) -> a));
-        VehicleTemplateDetail template = vehicleInstances.findWithTemplateByAssetIds(List.of(asset.getId()))
-                .stream().findFirst()
+        Optional<VehicleInstance> found = vehicleInstances.findWithTemplateByAssetIds(List.of(asset.getId()))
+                .stream().findFirst();
+        VehicleTemplateDetail template = found
                 .map(instance -> {
                     VehicleTemplate tpl = instance.getVehicleTemplate();
                     return new VehicleTemplateDetail(tpl.getCode(), tpl.getVersion(),
@@ -394,7 +407,25 @@ public class SaveService {
                 template,
                 signed(files.get(AssetFileRole.GLB), storage, previewTtl),
                 signed(files.get(AssetFileRole.THUMBNAIL), storage, previewTtl),
+                found.map(VehicleInstance::getAppearanceKind).orElse(CustomizationStore.GLB),
+                activeCustomization(asset.getOwnerPlayer().getId(), asset.getId()),
                 selection.getUpdatedAt());
+    }
+
+    /**
+     * 장착 preset (차량 꾸미기 §5). GLB 차와 아직 장착 전인 차는 null.
+     * 새 경로는 appearance_config_json 을 읽지 않는다 — 정본은 vehicle_customizations 다.
+     */
+    @Transactional(readOnly = true)
+    public CustomizationResponse activeCustomization(UUID ownerId, UUID vehicleAssetId) {
+        return customizations.activeResponse(ownerId, vehicleAssetId);
+    }
+
+    /** 차량 외형 종류. 인스턴스가 없으면(차 아님) GLB 로 본다. */
+    @Transactional(readOnly = true)
+    public String appearanceKind(UUID vehicleAssetId) {
+        return vehicleInstances.findByOwnedAssetId(vehicleAssetId)
+                .map(VehicleInstance::getAppearanceKind).orElse(CustomizationStore.GLB);
     }
 
     /** 템플릿 설정은 저장된 JSON 을 그대로 통과시킨다. 서버가 모양을 정의하지 않는다. */
