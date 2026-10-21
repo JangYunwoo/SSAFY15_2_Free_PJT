@@ -60,6 +60,7 @@ from .glb_check import RejectedOutput, inspect_glb
 from .inputs import prepare_image
 from .normalize import MeshError, assert_conventions, normalize_vehicle
 from .palette import snap_colors, srgb_to_linear, stylize_colors
+from .appearance import CONTRACT as APPEARANCE_CONTRACT, appearance_extras
 from .photo_colors import export_color_glb
 from .providers import (
     ContentError,
@@ -116,7 +117,9 @@ class DrawingRejected(ContentError):
 #: three's GLTFLoader exposes as `scene.userData`). `wheels: "embedded"` means
 #: the GLB carries exactly one set of wheels, so the game must not add its
 #: template wheels; the frontend reads it in `myVehicle.wheelPolicy`.
-GLB_CONTRACT = "seoulisland-vehicle-v2"
+#: v3 adds the optional `appearance` block (`appearance.py`): only a template
+#: body with exact paint weights declares it.
+GLB_CONTRACT = APPEARANCE_CONTRACT
 
 #: Body colour when there is no drawing to take one from (multi-view photos
 #: whose FRONT is unreadable as a drawing).
@@ -437,13 +440,15 @@ class WorkerLoop:
         colors, color_info = self._final_colors(job, generated, drawing)
 
         trace.enter("EXPORT")
-        glb = export_color_glb(mesh, colors, extras={
-            "seoulislandVehicle": {
-                "contract": GLB_CONTRACT,
-                "wheels": "embedded",
-                "body": generated.body_source,
-            }
-        })
+        paint = self._paint_weights(generated, mesh)
+        vehicle_extras: dict[str, Any] = {
+            "contract": GLB_CONTRACT,
+            "wheels": "embedded",
+            "body": generated.body_source,
+        }
+        if paint is not None:
+            vehicle_extras["appearance"] = appearance_extras()
+        glb = export_color_glb(mesh, colors, extras={"seoulislandVehicle": vehicle_extras}, paint_weights=paint)
 
         # The bytes are what the backend, the viewer and the physics engine
         # see. A GLB that fails here is never uploaded, so it can never be
@@ -452,6 +457,8 @@ class WorkerLoop:
         glb_report = inspect_glb(glb, (job.vehicle_template or {}).get("limitConfig"))
         if colors is not None and not glb_report.vertex_colors:
             raise RejectedOutput("OUTPUT_GLB_CORRUPT", "colours were produced but the GLB carries no COLOR_0")
+        if paint is not None and glb_report.primary_paint != "vertex-weight-v1":
+            raise RejectedOutput("OUTPUT_GLB_CORRUPT", "paint weights were produced but the GLB declares no paint contract")
 
         # Same colours as the GLB, so the list thumbnail shows the same car.
         trace.enter("THUMBNAIL")
@@ -516,6 +523,22 @@ class WorkerLoop:
 
     # ---------------------------------------------------------- body/colour
 
+    @staticmethod
+    def _paint_weights(generated: GeneratedMesh, mesh: Any) -> Any:
+        """Exact primary-paint weights, or None (no contract) for anything but the template car.
+
+        A free-form provider mesh has no part labels, so it never gets weights:
+        recolouring it would mean guessing the body from colour or shape.
+        """
+        weights = generated.paint_weights
+        if generated.body_source != "template" or weights is None:
+            return None
+        if len(weights) != len(mesh.vertices):
+            LOGGER.warning("paint weights (%d) do not match the mesh (%d vertices); no paint contract",
+                           len(weights), len(mesh.vertices))
+            return None
+        return weights
+
     def _read_drawing(self, views: dict[str, Any]) -> tuple[Drawing | None, dict[str, Any]]:
         """The garage drawing when the job is a lone FRONT image, else best effort.
 
@@ -571,6 +594,7 @@ class WorkerLoop:
             mesh=car.mesh, metadata=metadata,
             vertex_colors=car.linear_colors if self._config.include_color else None,
             body_source="template",
+            paint_weights=car.paint_weights,
         )
         return fallback, {
             "bodySource": "template",

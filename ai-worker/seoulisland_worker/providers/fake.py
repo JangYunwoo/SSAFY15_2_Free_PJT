@@ -78,6 +78,7 @@ class FakeProvider:
             },
             vertex_colors=car.linear_colors if params.include_color else None,
             body_source="template",
+            paint_weights=car.paint_weights,
         )
 
 
