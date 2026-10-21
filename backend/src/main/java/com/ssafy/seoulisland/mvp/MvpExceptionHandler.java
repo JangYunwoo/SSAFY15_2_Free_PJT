@@ -17,7 +17,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.bind.MissingRequestHeaderException;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(basePackages = {"com.ssafy.seoulisland.mvp", "com.ssafy.seoulisland.market", "com.ssafy.seoulisland.property", "com.ssafy.seoulisland.lottery", "com.ssafy.seoulisland.loan", "com.ssafy.seoulisland.social", "com.ssafy.seoulisland.mail"})
+@RestControllerAdvice(basePackages = {"com.ssafy.seoulisland.mvp", "com.ssafy.seoulisland.market", "com.ssafy.seoulisland.property", "com.ssafy.seoulisland.lottery", "com.ssafy.seoulisland.loan", "com.ssafy.seoulisland.social", "com.ssafy.seoulisland.mail", "com.ssafy.seoulisland.coop"})
 public class MvpExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(MvpExceptionHandler.class);
 

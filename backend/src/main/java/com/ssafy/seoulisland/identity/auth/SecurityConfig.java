@@ -80,6 +80,8 @@ public class SecurityConfig {
                         // 1. 로그인 전에 부를 수 있어야 하는 두 곳
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
+                        // 협동 퀘스트 공사 현장 완공도: 손님도 섬 건물 모습을 같이 본다 (읽기 전용)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/coop/sites").permitAll()
                         // 2. AI worker 전용 구간. 사용자 세션이 아니라 service identity 로 인증한다.
                         //    4단계에서 들어오는 worker 전용 필터가 이 경로의 인증을 직접 소유하므로
                         //    세션 기준으로는 열어 둔다 (docs/erd-api-design.md:653).
