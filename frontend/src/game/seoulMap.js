@@ -1,18 +1,15 @@
 // 서울 타일맵 생성 (순수 데이터 — DOM/three 없이 동작)
 // 좌표: x = 동(+)/서(-), z = 남(+)/북(-). 1타일 = 1유닛 ≈ 147m
-import { NX, NZ, LONC, LATC, KX, KZ, GU, ROWS } from './seoulData.js';
+import { GU, ROWS } from './seoulData.js';
 import { rng } from './rng.js';
+import { NX, NZ, HX, HZ, T, WK, ZN, EX, RC, geo } from './mapConst.js';
+import { planTransport } from './transportPlan.js';
 
-export { NX, NZ, GU };
-export const HX = NX / 2, HZ = NZ / 2;
+export { NX, NZ, GU, HX, HZ, T, WK, ZN, EX, RC, geo };
 // 맵 배율: 맵(칸·건물·나무)은 그대로 두고 섬 위의 사람·차·카메라를 1/MAP_SCALE 로 줄여서
 // 맵 전체가 MAP_SCALE 배 커진 것처럼 보이게 함 (걷는 속도도 같이 줄어 이동 시간이 늘어남)
 export const MAP_SCALE = 2;
 export const ACTOR = 1 / MAP_SCALE;
-export const T = { WATER: 0, GRASS: 1, SAND: 2, PATH: 3, SOIL: 4, PLAZA: 5, BRIDGE: 6, ROAD: 7 };
-export const WK = { NONE: 0, HAN: 1, STREAM: 2, OUT: 3 }; // 물 종류
-export const ZN = { NONE: 0, LANDMARK: 1, PARK: 2, FOREST: 3 }; // 용도 구역
-export const geo = (lon, lat) => [(lon - LONC) * KX, -(lat - LATC) * KZ];
 const GI = Object.fromEntries(GU.map((g, i) => [g.name, i]));
 
 // ---------- 하천 (경위도 폴리라인, 반폭 타일) ----------
@@ -114,9 +111,7 @@ export const STYLE_RECTS = [
   { style: 'apt', x0: 62, x1: 82, z0: 26, z1: 36 },         // 잠실
 ];
 
-export const EX = { NONE: 0, ROAD: 1, CROSS: 2 }; // 강변도로: 자동차 전용 칸 · 건널목(사람·차 모두)
 const EXPRESS_MIN = 24; // 이보다 짧게 끊긴 강변도로 조각(작은 섬 둘레 등)은 만들지 않음
-const GRID_SONGPA_Z = 45; // 송파구는 이보다 북쪽(잠실·올림픽공원 쪽)만 바둑판
 const HAN_WIDEN = 1;
 export const BRIDGE_W = 4; // 한강 다리 폭 (칸): 인도 1 · 차도 2 · 인도 1
 // 북악스카이웨이 길 (x, z) — 북악산 숲 속 고갯길 (팔각정은 잘 보이게 경복궁 동쪽으로 옮김)
@@ -131,25 +126,28 @@ export class SeoulMap {
     this.wk = new Uint8Array(n);
     this.zone = new Uint8Array(n);
     this.bkind = new Uint8Array(n); // 1 한강다리 2 작은 다리
-    this.nodes = [];
     this.bridgeInfo = [];
+    // 1) 기반 지형: 해안·한강·지천·숲·랜드마크·한강 다리·강변도로 (교통망 없음)
     this.decode();
     this.widenHan();
-    this.markGrid();
     this.addIslands();
     this.paintStreams();
     this.paintZones();
     this.riverside();
-    this.gangnamGrid();
     this.hanBridges();
-    this.gangbukRoads();
     this.skyway();
-    this.connectDoors();
     this.ensureChangpowonCrossing();
     this.openHeunginjimunStream();
     this.protectLandmarkGround();
     this.pruneDeadEndBridges();
     this.expressways();
+    // 교통 계획 입력: 비섬 랜드마크 출입구 · 구 중심
+    this.doors = LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).map((L) => ({ id: L.id, x: L.x + L.door[0], z: L.z + L.door[1] }));
+    this.guCenters = GU.map((g) => g.c);
+    // 2) 교통 계획: 역 → 선로 → 예약대 → 입체교차 → 시멘트 도로망 (transportPlan.js, 실패하면 오류를 던짐)
+    this.transport = planTransport(this);
+    this.roadClass = this.transport.roadClass;
+    this.railReserve = this.transport.railReserve;
   }
 
   i(tx, tz) { return tz * NX + tx; }
@@ -167,18 +165,6 @@ export class SeoulMap {
   }
   north(k) { return this.gu[k] >= 0 && GU[this.gu[k]].north; }
   south(k) { return this.gu[k] >= 0 && !GU[this.gu[k]].north; }
-  // 바둑판 도로는 강남구·서초구 + 잠실(송파구 북쪽)만, 나머지는 구불구불한 마을길
-  grid(k) { return this.gridA[k] === 1; }
-  organic(k) { return this.gu[k] >= 0 && this.gridA[k] === 0; }
-  markGrid() {
-    this.gridA = new Uint8Array(NX * NZ);
-    const GN = GI['강남구'], SC = GI['서초구'], SP = GI['송파구'];
-    for (let k = 0; k < NX * NZ; k++) {
-      const g = this.gu[k], z = ((k / NX) | 0) + 0.5 - HZ;
-      // 서울섬: 바둑판 큰길(빌딩 숲)은 만들지 않고 강남도 구불구불한 흙길로
-      void g; void z; void GN; void SC; void SP;
-    }
-  }
 
   decode() {
     for (let tz = 0; tz < NZ; tz++) {
@@ -314,29 +300,6 @@ export class SeoulMap {
     this.dHan = dH;
   }
 
-  // 강남·잠실 — 바둑판 도로
-  gangnamGrid() {
-    const P = 10, OX = 3, OZ = 4; // 큰길 간격
-    for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
-      const k = this.i(tx, tz);
-      if (!this.grid(k) && !(this.wk[k] === WK.STREAM && this.nearGrid(tx, tz))) continue;
-      if (this.zone[k] === ZN.LANDMARK || this.zone[k] === ZN.FOREST || this.zone[k] === ZN.PARK) continue;
-      if (this.tile[k] === T.SAND) continue;
-      const mx = (((tx - OX) % P) + P) % P, mz = (((tz - OZ) % P) + P) % P;
-      const main = mx <= 1 || mz <= 1;
-      const alley = mx === 6 || mz === 6;
-      if (!main && !alley) continue;
-      if (this.tile[k] === T.WATER) { if (this.wk[k] === WK.STREAM) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; } continue; }
-      this.tile[k] = main ? T.ROAD : T.PLAZA;
-    }
-  }
-  nearGrid(tx, tz) {
-    for (let d = 1; d <= 3; d++) for (const [dx, dz] of [[d, 0], [-d, 0], [0, d], [0, -d]]) {
-      if (this.inb(tx + dx, tz + dz) && this.grid(this.i(tx + dx, tz + dz))) return true;
-    }
-    return false;
-  }
-
   hanBridges() {
     for (const [name, lon, lat, offsetX = 0] of BRIDGES) {
       const [bx, bz] = geo(lon, lat);
@@ -346,6 +309,8 @@ export class SeoulMap {
       for (let tz = tc; tz < Math.min(NZ, tc + 25); tz++) { const k = this.i(tx0, tz); if (this.isLand(k) && this.south(k)) { zS = tz; break; } }
       if (zN < 0 || zS < 0) continue;
       // 폭 4칸: 인도 1 · 차도 2 · 인도 1 (차가 건널 수 있게). 가운데는 예전 2칸 다리와 같음
+      const tiles = [], nTop = {}, sBot = {};
+      const lay = (k, tx, tz) => { tiles.push(k); nTop[tx] = Math.min(nTop[tx] ?? tz, tz); sBot[tx] = Math.max(sBot[tx] ?? tz, tz); };
       for (let tx = tx0 - 1; tx < tx0 - 1 + BRIDGE_W; tx++) {
         // 바깥 칸은 물가 모양이 달라서, 다리 끝에 물 틈이 남지 않게 땅에 닿을 때까지 늘림
         let n = zN, s = zS;
@@ -353,185 +318,56 @@ export class SeoulMap {
         while (s < NZ - 1 && s - zS < 4 && this.tile[this.i(tx, s)] === T.WATER) s++;
         for (let tz = n + 1; tz < s; tz++) {
           const k = this.i(tx, tz);
-          if (this.tile[k] === T.WATER) { this.tile[k] = T.BRIDGE; this.bkind[k] = 1; this.wk[k] = WK.HAN; }
-          else if (this.zone[k] !== ZN.LANDMARK) this.tile[k] = T.ROAD;
+          if (this.tile[k] === T.WATER) { this.tile[k] = T.BRIDGE; this.bkind[k] = 1; this.wk[k] = WK.HAN; lay(k, tx, tz); }
+          else if (this.zone[k] !== ZN.LANDMARK) { this.tile[k] = T.ROAD; lay(k, tx, tz); }
         }
         // 진입로가 다리 끝 바로 앞 지천을 만나면 작은 다리로 건너서 땅까지 이어 감 (넓힌 다리 끝이 지천에 걸리는 곳: 양화대교 남단)
         //  한강 물이면 멈춤. 지천 칸은 길이 수에 넣지 않음 (다리 끝에서 6칸 안의 지천만)
         const crossStream = (k, step) => {
           if (this.tile[k] !== T.WATER || this.wk[k] !== WK.STREAM || step > 6) return false;
-          this.tile[k] = T.BRIDGE; this.bkind[k] = 2;
+          this.tile[k] = T.BRIDGE; this.bkind[k] = 2; tiles.push(k);
           return true;
         };
-        // 남단: 바둑판 지역이면 큰길까지, 아니면 강변을 지나 마을길이 시작되는 곳까지
-        const toGrid = this.grid(this.i(tx0, Math.min(NZ - 1, zS + 3)));
-        for (let tz = s, made = 0, step = 0; made < (toGrid ? 14 : 4) && tz < NZ; tz++) {
+        // 남단·북단 진입로: 강변 모래·자전거길·강변도로를 지나 땅까지 (시멘트 간선도로의 시작)
+        //  강가 공원(서울숲) 안에 내려앉는 다리는 공원 밖까지 이어서 다른 도로와 만나게 함
+        for (let tz = s, made = 0, step = 0; made < 4 && tz < NZ; tz++) {
           const k = this.i(tx, tz);
           if (this.tile[k] === T.ROAD && tz > s + 1) break;
           if (this.tile[k] === T.BRIDGE && this.bkind[k] === 2) continue;
+          if (this.zone[k] === ZN.PARK && this.tile[k] === T.WATER) break; // 공원 안 물길은 다리로 덮지 않음
           if (crossStream(k, ++step)) continue;
           if (this.tile[k] === T.WATER || this.zone[k] === ZN.LANDMARK) break;
-          this.tile[k] = T.ROAD; made++;
+          this.tile[k] = T.ROAD; lay(k, tx, tz); if (this.zone[k] !== ZN.PARK) made++;
         }
-        // 북단: 강변 모래·자전거길 지나 땅까지
         for (let tz = n, made = 0, step = 0; made < 4 && tz >= 0; tz--) {
           const k = this.i(tx, tz);
           if (this.tile[k] === T.BRIDGE && this.bkind[k] === 2) continue;
+          if (this.zone[k] === ZN.PARK && this.tile[k] === T.WATER) break; // 공원 안 물길은 다리로 덮지 않음
           if (crossStream(k, ++step)) continue;
           if (this.tile[k] === T.WATER || this.zone[k] === ZN.LANDMARK) break;
-          this.tile[k] = T.PATH; made++;
+          this.tile[k] = T.ROAD; lay(k, tx, tz); if (this.zone[k] !== ZN.PARK) made++;
         }
       }
-      const nx = tx0 + 1 - HX, nz = zN - 3 + 0.5 - HZ;
-      this.nodes.push({ x: nx, z: nz, fixed: true, w: 2, bridge: name });
-      if (!this.grid(this.i(tx0, Math.min(NZ - 1, zS + 3)))) this.nodes.push({ x: nx, z: zS + 3 + 0.5 - HZ, fixed: true, w: 2 });
-      this.bridgeInfo.push({ name, x0: tx0 - 1 - HX, x1: tx0 - 1 + BRIDGE_W - HX, z0: zN + 1 - HZ, z1: zS - HZ });
+      // 다리 양끝 (간선도로 앵커): 가운데 두 칸 진입로의 끝
+      const nEnd = this.i(tx0, Math.max(nTop[tx0], nTop[tx0 + 1])), sEnd = this.i(tx0, Math.min(sBot[tx0], sBot[tx0 + 1]) - 1);
+      this.bridgeInfo.push({ name, x0: tx0 - 1 - HX, x1: tx0 - 1 + BRIDGE_W - HX, z0: zN + 1 - HZ, z1: zS - HZ, tiles, nEnd, sEnd });
     }
   }
 
-  // 강북 + 강남·잠실 밖의 한강 이남 — 구불구불 자연스러운 길
-  gangbukRoads() {
-    const r = this.r;
-    const nodes = this.nodes.slice();
-    for (const L of LANDMARKS) {
-      if (L.island || L.inRiver) continue;
-      const [dtx, dtz] = this.t(L.x + L.door[0] * 1.15, L.z + L.door[1] * 1.15);
-      if (!this.inb(dtx, dtz) || this.grid(this.i(dtx, dtz))) continue;
-      nodes.push({ x: L.x + L.door[0] * 1.15, z: L.z + L.door[1] * 1.15, fixed: true, w: 2 });
-    }
-    // 무작위 마을 거점
-    let tries = 0;
-    while (tries++ < 6000) {
-      const x = (r() - 0.5) * NX, z = (r() - 0.5) * NZ;
-      const [tx, tz] = this.t(x, z);
-      if (!this.inb(tx, tz)) continue;
-      const k = this.i(tx, tz);
-      if (!this.organic(k) || !this.isLand(k) || this.zone[k] === ZN.LANDMARK) continue;
-      if (this.zone[k] === ZN.FOREST && r() < 0.85) continue;
-      if (nodes.some((n) => Math.hypot(n.x - x, n.z - z) < 11)) continue;
-      nodes.push({ x, z, w: 1 });
-    }
-    this.gbNodes = nodes;
-    // 최소 신장 트리 (큰길) + 가까운 이웃 몇 개 (골목)
-    const N = nodes.length, inT = new Uint8Array(N), best = new Float64Array(N).fill(Infinity), par = new Int32Array(N).fill(-1);
-    best[0] = 0;
-    const edges = [];
-    for (let it = 0; it < N; it++) {
-      let u = -1;
-      for (let v = 0; v < N; v++) if (!inT[v] && (u < 0 || best[v] < best[u])) u = v;
-      inT[u] = 1;
-      if (par[u] >= 0 && best[u] < 1e5) edges.push([par[u], u, 2]); // 한강 건너는 연결은 빼기 (다리가 이어 줌)
-      for (let v = 0; v < N; v++) {
-        if (inT[v]) continue;
-        const d = this.edgeCost(nodes[u], nodes[v]);
-        if (d < best[v]) { best[v] = d; par[v] = u; }
-      }
-    }
-    const has = new Set(edges.map(([a, b]) => `${Math.min(a, b)}-${Math.max(a, b)}`));
-    for (let a = 0; a < N; a++) {
-      const near = nodes.map((n, b) => [b, Math.hypot(n.x - nodes[a].x, n.z - nodes[a].z)]).filter(([b, d]) => b !== a && d < 19).sort((p, q) => p[1] - q[1]).slice(0, 2);
-      for (const [b] of near) {
-        const key = `${Math.min(a, b)}-${Math.max(a, b)}`;
-        if (has.has(key) || this.edgeCost(nodes[a], nodes[b]) > 1e5) continue;
-        has.add(key); edges.push([a, b, 1]);
-      }
-    }
-    this.gbEdges = edges;
-    for (const [a, b, w] of edges) this.curvyPath(nodes[a], nodes[b], w);
-    // 짧은 골목길
-    for (let i = 0; i < 40; i++) {
-      const n = nodes[(r() * N) | 0];
-      const ang = r() * Math.PI * 2, len = 3 + r() * 5;
-      const ex = n.x + Math.cos(ang) * len * (0.8 + r()), ez = n.z + Math.sin(ang) * len * (0.8 + r());
-      this.curvyPath({ x: n.x + (r() - 0.5) * 6, z: n.z + (r() - 0.5) * 6 }, { x: ex, z: ez }, 1, true);
-    }
-  }
-  // 한강/바다/다른 강안을 건너면 비싸게
-  edgeCost(a, b) {
-    const d = Math.hypot(b.x - a.x, b.z - a.z);
-    const steps = Math.ceil(d / 0.7);
-    let bad = 0;
-    for (let j = 1; j < steps; j++) {
-      const u = j / steps;
-      const [tx, tz] = this.t(a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u);
-      if (!this.inb(tx, tz)) { bad++; continue; }
-      const k = this.i(tx, tz);
-      if (this.wk[k] === WK.HAN || this.wk[k] === WK.OUT || this.grid(k) || this.zone[k] === ZN.LANDMARK) bad++;
-    }
-    return bad ? 1e6 + d : d;
-  }
-  curvyPath(a, b, w, soft = false) {
-    const r = this.r;
-    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
-    if (d < 0.5) return;
-    const nx = -dz / d, nz = dx / d;
-    const a1 = (r() - 0.5) * d * 0.28, a2 = (r() - 0.5) * d * 0.14, a3 = (r() - 0.5) * d * 0.06;
-    const steps = Math.ceil(d / 0.2);
-    const rad = w === 2 ? 0.95 : 0.5;
-    for (let j = 0; j <= steps; j++) {
-      const u = j / steps;
-      const off = a1 * Math.sin(Math.PI * u) + a2 * Math.sin(2 * Math.PI * u) + a3 * Math.sin(3 * Math.PI * u);
-      const x = a.x + dx * u + nx * off, z = a.z + dz * u + nz * off;
-      let stop = false;
-      this.each(x - rad - 0.5, x + rad + 0.5, z - rad - 0.5, z + rad + 0.5, (k, cx, cz) => {
-        if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) > rad) return;
-        const t = this.tile[k];
-        if (this.zone[k] === ZN.LANDMARK || this.grid(k)) { if (soft) stop = true; return; }
-        if (t === T.WATER) {
-          if (this.wk[k] === WK.STREAM) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; } else if (soft) stop = true;
-          return;
-        }
-        if (t === T.GRASS || t === T.SAND) this.tile[k] = T.PATH;
-      });
-      if (stop) return;
-    }
-  }
-
-  // 랜드마크 입구 → 가장 가까운 길까지 곧은 길
   // 북악스카이웨이: 창의문 → 북악산 숲 속 구불구불한 고갯길 → 아리랑고개
   skyway() {
-    const pts = SKYWAY;
+    const pts = SKYWAY, laid = new Set();
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
       const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.25);
       for (let j = 0; j <= steps; j++) {
         const u = j / steps, x = ax + (bx - ax) * u, z = az + (bz - az) * u;
         this.each(x - 1.5, x + 1.5, z - 1.5, z + 1.5, (k, cx, cz) => {
-          if (Math.hypot(cx - x, cz - z) <= 0.75 && this.isLand(k) && this.zone[k] !== ZN.LANDMARK) this.tile[k] = T.ROAD;
+          if (Math.hypot(cx - x, cz - z) <= 0.75 && this.isLand(k) && this.zone[k] !== ZN.LANDMARK) { this.tile[k] = T.ROAD; laid.add(k); }
         });
       }
     }
-  }
-
-  connectDoors() {
-    for (const L of LANDMARKS) {
-      if (L.inRiver || L.island) continue;
-      let x = L.x + L.door[0], z = L.z + L.door[1];
-      const ux = Math.sign(L.door[0]) * (Math.abs(L.door[0]) > Math.abs(L.door[1]) ? 1 : 0);
-      const uz = Math.sign(L.door[1]) * (Math.abs(L.door[1]) >= Math.abs(L.door[0]) ? 1 : 0);
-      const isRoad = (t) => t === T.ROAD || t === T.PATH || t === T.PLAZA || t === T.BRIDGE;
-      const path = [];
-      let ok = false;
-      for (let s = 0; s < 14; s++) {
-        const [tx, tz] = this.t(x, z);
-        if (!this.inb(tx, tz)) break;
-        const k = this.i(tx, tz);
-        if (this.zone[k] !== ZN.LANDMARK && isRoad(this.tile[k]) && s > 0) { ok = true; break; }
-        if (this.tile[k] === T.WATER) { if (this.wk[k] === WK.STREAM) path.push([k, true]); else break; }
-        else if (this.zone[k] !== ZN.LANDMARK) path.push([k, false]);
-        x += ux; z += uz;
-      }
-      if (!ok) continue;
-      const [gtx, gtz] = this.t(L.x + L.door[0], L.z + L.door[1]);
-      const south = this.inb(gtx, gtz) && this.grid(this.i(gtx, gtz)); // 바둑판 지역은 보도블록, 나머지는 흙길
-      for (const [k, br] of path) {
-        if (br) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; } else this.tile[k] = south ? T.PLAZA : T.PATH;
-        // 길 폭 2
-        const tx = k % NX, tz = (k / NX) | 0;
-        const k2 = ux ? this.i(tx, tz + 1) : this.i(tx + 1, tz);
-        if (!br && this.tile[k2] !== T.WATER && this.zone[k2] !== ZN.LANDMARK) this.tile[k2] = south ? T.PLAZA : T.PATH;
-      }
-    }
+    this.skywayTiles = [...laid].sort((p, q) => p - q);
   }
 
   // 창포원 앞 남쪽 접근로는 다른 랜드마크의 출입구 위치에 영향받지 않게 고정한다.
