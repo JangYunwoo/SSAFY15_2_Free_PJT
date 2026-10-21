@@ -83,8 +83,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // ---------- 렌더러 ----------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = true; // 미니게임 무대만 그림자 (월드는 동그란 그림자)
+  // 고해상도(2배) 화면에서 2배로 그리면 픽셀이 4배 + 안티앨리어싱 → GPU가 버거움. 1.5배면 충분히 선명함
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  renderer.shadowMap.enabled = true; // 월드: 내 주변(SHADOW_R)만 해 그림자 · 미니게임 무대도 그림자
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 400);
 
@@ -306,6 +307,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function syncOthers(dt, t, show) {
     const p = player.position;
+    if (show) placeLabels.measureHud(); // DOM 읽기를 이름표 쓰기보다 먼저
     others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace() }, meVisible: player.visible });
     placeLabels.update(camera, { show, me: p, others });
   }
@@ -317,9 +319,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // ---------- 화면 전환 ----------
   const fade = document.getElementById('fade');
+  // fn 이 Promise 를 돌려주면(셰이더 미리 준비 등) 끝날 때까지 화면을 가려 둠
   function transition(fn) {
     fade?.classList.add('on');
-    setTimeout(() => { fn(); setTimeout(() => fade?.classList.remove('on'), 60); }, 380);
+    setTimeout(() => {
+      Promise.resolve().then(fn).catch((e) => console.error(e))
+        .finally(() => setTimeout(() => fade?.classList.remove('on'), 60));
+    }, 380);
+  }
+  // 장면의 셰이더를 미리 컴파일: 처음 들어간 장면을 첫 프레임에 한꺼번에 컴파일하느라 멈칫하지 않게
+  //  (빛·그림자 구성이 섬과 달라 가게 안은 프로그램을 새로 만듦) · 실패해도 그냥 진행 (첫 프레임에 컴파일됨)
+  function warmUp(scene, cam) {
+    return renderer.compileAsync(scene, cam).catch(() => {});
   }
 
   function rebuildPlayer(look = S.look) {
@@ -588,7 +599,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // ---------- 가게 안 · 내 집 ----------
   function enterShop(door) {
     keys.clear(); closeDialog(); hideHint();
-    transition(() => {
+    transition(async () => {
       shopDoor = door;
       const options = { look: S.look, owner: S.name, house: S.house, onLayout: async (l) => {
         const r = await save.saveHouse(l);
@@ -596,8 +607,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (r.code === 'LAYOUT_CHANGED') { ui.set({ placing: null }); return { ...r, house: S.house }; }
         return r;
       } };
-      interior = door.shop === 'casino' ? new CasinoInterior(options) : door.shop === 'noryangjin' ? new NoryangjinInterior(options) : new Interior(door.shop, options);
-      interior.resize(innerWidth / innerHeight);
+      const room = door.shop === 'casino' ? new CasinoInterior(options) : door.shop === 'noryangjin' ? new NoryangjinInterior(options) : new Interior(door.shop, options);
+      room.resize(innerWidth / innerHeight);
+      await warmUp(room.scene, room.camera);
+      interior = room;
       setMode('interior');
       marketAppearance.render();
       ui.set({ place: SHOP_INFO[door.shop].title, propertyActive: null, propertyEditing: false, marketCamera: interior.cameraMode || null });
@@ -636,10 +649,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     catch (e) { if (e.code !== 'SESSION_CHANGED') toast(e.message || '집에 들어가지 못했어요'); return false; }
     shopDoor ||= world.interactables.find((it) => it.kind === 'shop' && it.shop === 'home');
     keys.clear(); closeDialog();
-    transition(() => {
-      interior = new Interior('home', { look: S.look, owner: S.name, house: r.items || [], propertyId: r.propertyId,
+    transition(async () => {
+      const room = new Interior('home', { look: S.look, owner: S.name, house: r.items || [], propertyId: r.propertyId,
         onLayout: (items) => housing.saveChecked(items) });
-      interior.resize(innerWidth / innerHeight);
+      room.resize(innerWidth / innerHeight);
+      await warmUp(room.scene, room.camera);
+      interior = room;
       setMode('interior');
       marketAppearance.render();
       ui.set({ place: SHOP_INFO.home.title, home: { name: r.name, allowance: r.furnitureAllowance || {} }, propertyActive: r.propertyId, propertyEditing: false });
@@ -1501,16 +1516,33 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   mm.addEventListener('pointermove', mmMove);
   mm.addEventListener('pointerup', mmUp);
   mm.addEventListener('pointercancel', mmCancel);
+  // 지도 색(CSS 변수)은 낮·밤에만 바뀜: 매 프레임 getComputedStyle 로 스타일 계산을 부르지 않고 가끔만 읽음
+  let mmCss = null, mmCssT = 0;
+  function minimapColors() {
+    const now = performance.now();
+    if (!mmCss || now - mmCssT > 500) {
+      const css = getComputedStyle(document.body);
+      mmCss = { sea: css.getPropertyValue('--mm-sea') || '#36b2e0', me: css.getPropertyValue('--mm-me') || '#F2A73B' };
+      mmCssT = now;
+    }
+    return mmCss;
+  }
   function drawMinimap() {
     const W = mm.width, H = mm.height, img = world.minimap, dpr = W / parseFloat(mm.style.width || W);
     const { k, cx, cz, zoom, big } = mmView();
     const sx = (x) => W / 2 + (x - cx) * k, sy = (z) => H / 2 + (z - cz) * k;
     const showNames = big || zoom >= 5 * WORLD_SCALE;
-    const css = getComputedStyle(document.body);
-    mctx.fillStyle = css.getPropertyValue('--mm-sea') || '#36b2e0'; mctx.fillRect(0, 0, W, H);
+    const css = minimapColors();
+    mctx.fillStyle = css.sea; mctx.fillRect(0, 0, W, H);
     // 선명한 그림을 2배 넘게 늘려야 할 만큼 확대하면 흐리게 섞지 않고 또렷하게
     mctx.imageSmoothingEnabled = k / MM_HI < 2; mctx.imageSmoothingQuality = 'high';
-    mctx.drawImage(minimapHi(), sx(-HX), sy(-HZ), img.width * k, img.height * k);
+    // 큰 원본(수천 px) 전체를 매 프레임 줄여 그리지 않고, 지도 칸에 보이는 부분만 잘라 그림
+    const hi = minimapHi(), dx = sx(-HX), dy = sy(-HZ), dw = img.width * k, dh = img.height * k;
+    const x0 = Math.max(0, dx), y0 = Math.max(0, dy), x1 = Math.min(W, dx + dw), y1 = Math.min(H, dy + dh);
+    if (x1 > x0 && y1 > y0) {
+      const fx = hi.width / dw, fy = hi.height / dh;
+      mctx.drawImage(hi, (x0 - dx) * fx, (y0 - dy) * fy, (x1 - x0) * fx, (y1 - y0) * fy, x0, y0, x1 - x0, y1 - y0);
+    }
     mctx.imageSmoothingEnabled = true;
     const navigation = walkGuide.current;
     if (navigation) {
@@ -1611,7 +1643,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     mctx.save(); mctx.translate(sx(player.position.x), sy(player.position.z)); mctx.rotate(-yaw + Math.PI);
     mctx.scale(dpr, dpr);
-    mctx.fillStyle = css.getPropertyValue('--mm-me') || '#F2A73B'; mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 2; mctx.lineJoin = 'round';
+    mctx.fillStyle = css.me; mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 2; mctx.lineJoin = 'round';
     mctx.beginPath(); mctx.moveTo(0, -7); mctx.lineTo(5.5, 5); mctx.lineTo(0, 2.5); mctx.lineTo(-5.5, 5); mctx.closePath(); mctx.stroke(); mctx.fill();
     mctx.restore();
   }
@@ -1732,6 +1764,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   rebuildPlayer();
   setMode('title');
+  await warmUp(world.scene, camera);
   raf = requestAnimationFrame(frame);
 
   // ---------- React가 부르는 함수들 ----------

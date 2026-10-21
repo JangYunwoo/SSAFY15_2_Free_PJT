@@ -120,6 +120,11 @@ const LAMP_SIGN_CLEAR = 2.5;
 const SPAWN_CLEAR = 10;
 const SHADOW_R = 30;     // 해 그림자를 그리는 반경 (내 주변)
 const SHADOW_STEP = 1;   // 그림자 상자가 따라오는 간격
+const TREE_SHADOW_R = SHADOW_R * 1.5 + 17; // 나무 구역(24칸) 가운데까지 거리: 그림자 상자 대각선 + 구역 반 대각선
+const FLOWER_CELL = 32;  // 꽃을 묶어 그리는 구역 크기
+const FLOWER_FAR = 70;   // 이보다 먼 구역의 꽃은 안 그림 (멀면 점보다 작음)
+const SHADOW_SCAN = 8;
+const LAMP_DIM = new THREE.Color('#ffe7a8'), LAMP_LIT = new THREE.Color('#fff4d0');   // 그림자 표시를 확인할 씬 자식 수 (프레임마다)
 
 // 땅 그림의 알파에 바닥 종류를 담아 둠 (0.5 넘으면 다 보임 · 셰이더가 종류별 디테일을 고름)
 //  광장 200 · 길 220 · 모래·흙 240 · 잔디·숲 255
@@ -253,20 +258,23 @@ export class World {
     this.sunOffset = sun.position.clone();
     this.amb = new THREE.AmbientLight('#ffffff', 0.1);
     this.scene.add(this.amb);
-    this._shadowN = -1; this._shadowT = 0;
+    this._shadowN = -1; this._shadowI = 0;
   }
   followSun(p) {
     // 그림자 칸에 맞춰 조금씩 끊어 따라감 (걸을 때 가장자리가 떨리지 않게)
     const s = SHADOW_STEP, x = Math.round(p.x / s) * s, z = Math.round(p.z / s) * s;
     this.sun.position.set(x, 0, z).add(this.sunOffset);
     this.sun.target.position.set(x, 0, z);
-    // 가게·집·차처럼 나중에 붙는 것도 그림자를 드리우게 (가끔 한 번씩 훑음)
-    const now = performance.now();
-    if (this.scene.children.length !== this._shadowN || now - this._shadowT > 3000) this.markShadows(now);
+    // 가게·집·차처럼 나중에 붙는 것도 그림자를 드리우게
+    //  씬 전체를 한 번에 훑으면 그 프레임이 끊기므로: 새로 붙은 것만 바로, 나머지는 프레임마다 몇 개씩 돌아가며
+    const kids = this.scene.children, n = kids.length;
+    if (this._shadowN < 0) this.markShadows(this.scene);
+    else if (n > this._shadowN) for (let i = this._shadowN; i < n; i++) this.markShadows(kids[i]);
+    this._shadowN = n;
+    for (let k = 0; k < SHADOW_SCAN && n; k++) { this._shadowI = (this._shadowI + 1) % n; this.markShadows(kids[this._shadowI]); }
   }
-  markShadows(now = performance.now()) {
-    this._shadowN = this.scene.children.length; this._shadowT = now;
-    this.scene.traverse((o) => {
+  markShadows(root = this.scene) {
+    root.traverse((o) => {
       if (!o.isMesh || o.userData.shadowSet) return;
       o.userData.shadowSet = true;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
@@ -274,7 +282,7 @@ export class World {
       const bb = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox);
       const flat = Math.min(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) < 0.02; // 땅·물·길 같은 판
       o.receiveShadow = true;
-      if (!flat) o.castShadow = true;
+      if (!flat) o.castShadow = o.userData.castable = true;
     });
   }
 
@@ -670,11 +678,15 @@ export class World {
   }
   // 노을·밤 정도(0~1)에 맞춰 불빛 켜기
   setLamps(on) {
-    this.railway?.setNight(on > 0.45);
+    // 매 프레임 불림: 바뀔 때만 일하고 색 객체는 만들어 둔 것을 씀
+    const night = on > 0.45;
+    if (night !== this._lampNight) { this._lampNight = night; this.railway?.setNight(night); }
     if (!this.lampBulb) return;
     const k = THREE.MathUtils.smoothstep(on, 0.25, 0.6);
+    if (k === this._lampK) return;
+    this._lampK = k;
     this.lampLevel = k * 0.9;
-    this.lampBulb.color.set('#ffe7a8').lerp(new THREE.Color('#fff4d0'), k);
+    this.lampBulb.color.copy(LAMP_DIM).lerp(LAMP_LIT, k);
     for (const m of this.glowMats || []) { m.opacity = k * 0.95; m.visible = k > 0.01; }
   }
 
@@ -738,22 +750,42 @@ export class World {
     const TULIP = ['#ff5b4c', '#ffcf3a', '#ff9db6', '#fff1cf'].map((c) => soft(c));
     const COSMOS = ['#ffffff', '#ffe0ea'].map((c) => soft(c));
     const geo = flowerGeometries(), pick = fpos.map(() => r());
-    const nCos = pick.filter((v) => v < 0.3).length;
-    const tm = new THREE.InstancedMesh(geo.tulip, vcMat(), fpos.length - nCos);
-    const cm = new THREE.InstancedMesh(geo.cosmos, vcMat(), nCos);
-    const sm = new THREE.InstancedMesh(geo.stem, vcMat(), fpos.length);
-    const dummy = new THREE.Object3D();
-    let ti = 0, ci = 0;
+    // 섬 전체 꽃(수만 송이 · 수백만 삼각형)을 매 프레임 다 그리지 않게 FLOWER_CELL 구역으로 나눠 가까운 구역만 그림
+    //  (나무처럼 휘는 지평선 때문에 자동 컬링 대신 거리로 · update 의 treeMeshes 에서 켜고 끔)
+    const cells = new Map();
     fpos.forEach((p, i) => {
-      const h = Math.sin(i * 12.9898) * 43758.5453, f = h - Math.floor(h); // 자리마다 고정된 값 (방향·크기·기울기)
-      dummy.position.set(p[0], 0, p[1]); dummy.rotation.set((f - 0.5) * 0.3, f * Math.PI * 2, 0); dummy.scale.setScalar(0.9 + f * 0.3); dummy.updateMatrix();
-      sm.setMatrixAt(i, dummy.matrix);
-      const v = pick[i];
-      if (v < 0.3) { cm.setMatrixAt(ci, dummy.matrix); cm.setColorAt(ci++, COSMOS[f < 0.75 ? 0 : 1]); }
-      else { tm.setMatrixAt(ti, dummy.matrix); tm.setColorAt(ti++, TULIP[Math.min(3, ((v - 0.3) / 0.7 * 4) | 0)]); }
+      const key = `${Math.floor(p[0] / FLOWER_CELL)},${Math.floor(p[1] / FLOWER_CELL)}`;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(i);
     });
-    tm.frustumCulled = cm.frustumCulled = sm.frustumCulled = false;
-    this.scene.add(sm, tm, cm);
+    const dummy = new THREE.Object3D();
+    this.treeMeshes ||= [];
+    for (const list of cells.values()) {
+      const nCos = list.filter((i) => pick[i] < 0.3).length;
+      const tm = new THREE.InstancedMesh(geo.tulip, vcMat(), list.length - nCos);
+      const cm = new THREE.InstancedMesh(geo.cosmos, vcMat(), nCos);
+      const sm = new THREE.InstancedMesh(geo.stem, vcMat(), list.length);
+      let ti = 0, ci = 0, cx = 0, cz = 0;
+      list.forEach((i, n) => {
+        const p = fpos[i];
+        const h = Math.sin(i * 12.9898) * 43758.5453, f = h - Math.floor(h); // 자리마다 고정된 값 (방향·크기·기울기)
+        dummy.position.set(p[0], 0, p[1]); dummy.rotation.set((f - 0.5) * 0.3, f * Math.PI * 2, 0); dummy.scale.setScalar(0.9 + f * 0.3); dummy.updateMatrix();
+        sm.setMatrixAt(n, dummy.matrix);
+        const v = pick[i];
+        if (v < 0.3) { cm.setMatrixAt(ci, dummy.matrix); cm.setColorAt(ci++, COSMOS[f < 0.75 ? 0 : 1]); }
+        else { tm.setMatrixAt(ti, dummy.matrix); tm.setColorAt(ti++, TULIP[Math.min(3, ((v - 0.3) / 0.7 * 4) | 0)]); }
+        cx += p[0]; cz += p[1];
+      });
+      cx /= list.length; cz /= list.length;
+      for (const fm of [sm, tm, cm]) {
+        if (!fm.count) continue;
+        fm.frustumCulled = false;
+        // 꽃 그림자는 작아서 안 보임: 그림자 그리기에서 빼고 받기만
+        fm.castShadow = false; fm.receiveShadow = true; fm.userData.shadowSet = true;
+        fm.userData.c = [cx, cz]; fm.userData.far = FLOWER_FAR;
+        this.scene.add(fm); this.treeMeshes.push(fm);
+      }
+    }
   }
 
   // ---------- 동물 · 고양이 시장 · 나비 ----------
@@ -880,7 +912,12 @@ export class World {
       U.stC.value.copy(camera.position);
     } else U.stOn.value = 0;
     // 멀리 있는 나무 구역은 안 그림 (휘는 지평선 때문에 자동 컬링 대신 거리로)
-    if (playerPos) for (const im of this.treeMeshes || []) { const c = im.userData.c; im.visible = Math.hypot(c[0] - playerPos.x, c[1] - playerPos.z) < 125; }
+    //  해 그림자도 그림자 상자(SHADOW_R) 근처 구역만: 나무는 컬링을 꺼 둬서 그대로 두면 125 안 나무가 전부 그림자 그리기에 들어감
+    if (playerPos) for (const im of this.treeMeshes || []) {
+      const c = im.userData.c, d = Math.hypot(c[0] - playerPos.x, c[1] - playerPos.z);
+      im.visible = d < (im.userData.far || 125);
+      if (im.userData.castable) im.castShadow = d < TREE_SHADOW_R;
+    }
     this.railway?.update(dt);
     for (const tex of this.spinners || []) tex.offset.y = (tex.offset.y - dt * 0.6) % 1; // 미용실 기둥
     for (const mk of this.markers) { mk.position.y = mk.userData.y + Math.sin(t * 3) * 0.15; mk.rotation.y = t * 2; }

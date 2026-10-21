@@ -35,6 +35,7 @@ from .candidates import JobTarget
 from .client import AnalysisJob, VehicleImageClient
 from .contract import Contract
 from .errors import AnalysisFailure, unsupported
+from .saliency import Saliency
 from .pipeline import analyze
 
 LOGGER = logging.getLogger(__name__)
@@ -68,8 +69,10 @@ class AnalysisRunner:
         http_timeout: float,
         clock: Callable[[], float] = time.monotonic,
         download: Downloader = storage.download,
+        saliency: Saliency | None = None,
     ) -> None:
         self._client = client
+        self._saliency = saliency
         self._contract = contract
         self._interval = heartbeat_interval
         self._timeout = timeout_seconds
@@ -148,6 +151,7 @@ class AnalysisRunner:
         result = analyze(
             data, job.source.mime_type, target, self._contract,
             limits=limits, expected_checksum=job.source.checksum or None, on_stage=on_stage,
+            saliency=self._saliency,
         )
         heartbeat.check()
         if self._clock() > deadline:

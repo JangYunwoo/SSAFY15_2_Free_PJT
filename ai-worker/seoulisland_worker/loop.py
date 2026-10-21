@@ -75,6 +75,7 @@ from .thumbnail import render_thumbnail
 from .vehicle_image.client import VehicleImageClient
 from .vehicle_image.contract import load_contract
 from .vehicle_image.runner import AnalysisRunner
+from .vehicle_image.saliency import make_saliency
 from .vehicle_quality import evaluate
 from .vehicle_template import build_template_car
 
@@ -206,6 +207,7 @@ class WorkerLoop:
                 timeout_seconds=config.photo_analysis_timeout_seconds,
                 http_timeout=config.http_timeout_seconds,
                 clock=clock,
+                saliency=make_saliency(config.photo_segmenter),
             )
         self._analysis_rejected_logged = False
 

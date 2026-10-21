@@ -12,7 +12,13 @@ worker. Order and ids are fixed:
 ``vivid``    선명하게   chroma × `VIVID_CHROMA_GAIN` (+`VIVID_CHROMA_ADD`),
                         lightness and hue kept, pulled back into sRGB gamut.
 ``palette``  게임 팔레트 body and secondary snapped to the nearest island
-                        palette colour (`palette.PALETTE_HEX`, CIELAB ΔE76).
+                        palette colour (`palette.PALETTE_HEX`, CIELAB ΔE76)
+                        when it is within `palette.SNAP_DELTA_E`, otherwise
+                        clamped to the island's soft range
+                        (`palette.clamp_hsl`) — the same rule as GLB colours —
+                        and, for chromatic colours, only to a palette colour
+                        within `SNAP_MAX_HUE_DEG` of its hue, so a dark red
+                        car is never "snapped" to brown.
 ``simple``   단순하게   posterised: L to 10s, chroma to 20s, hue to 30°,
                         contrast secondary, matte.
 
@@ -29,7 +35,7 @@ from typing import Any
 
 import numpy as np
 
-from ..palette import PALETTE_HEX, PALETTE_LAB
+from ..palette import DEFAULT_CONFIG, PALETTE_HEX, PALETTE_LAB, SNAP_DELTA_E, clamp_hsl
 from .color import hex_to_lab, lab_hex, with_lch
 from .contract import Contract
 from .schema import SubsetValidator
@@ -48,6 +54,8 @@ PHOTO_PANEL_TOP = 0.28
 PHOTO_PANEL_BOTTOM = 0.79
 STRIPE_SCALE_MIN = 0.2
 STRIPE_SCALE_MAX = 0.85
+SNAP_MAX_HUE_DEG = 30.0
+SNAP_CHROMATIC_C = 15.0
 
 
 class CandidateInvalid(RuntimeError):
@@ -72,9 +80,30 @@ def _lab_metric(code: str) -> list[float]:
 
 
 def _palette_hex(lab: np.ndarray) -> tuple[str, float]:
-    distance = np.linalg.norm(PALETTE_LAB - np.asarray(lab)[None, :], axis=1)
+    """Nearest island palette colour; a chromatic colour only considers palette
+    colours of a similar hue (`SNAP_MAX_HUE_DEG`) — the rest count as infinitely far."""
+    lab = np.asarray(lab, dtype=np.float64)
+    distance = np.linalg.norm(PALETTE_LAB - lab[None, :], axis=1)
+    if math.hypot(lab[1], lab[2]) >= SNAP_CHROMATIC_C:
+        hue = math.degrees(math.atan2(lab[2], lab[1])) % 360.0
+        palette_hue = np.degrees(np.arctan2(PALETTE_LAB[:, 2], PALETTE_LAB[:, 1])) % 360.0
+        difference = np.abs(palette_hue - hue) % 360.0
+        far = (np.minimum(difference, 360.0 - difference) > SNAP_MAX_HUE_DEG) | (np.hypot(PALETTE_LAB[:, 1], PALETTE_LAB[:, 2]) < SNAP_CHROMATIC_C)
+        distance = np.where(far, np.inf, distance)
     nearest = int(distance.argmin())
     return PALETTE_HEX[nearest].upper(), float(distance[nearest])
+
+
+def _island_hex(lab: np.ndarray) -> tuple[str, float | None]:
+    """Snap to the island palette within `SNAP_DELTA_E`, else clamp (`palette.clamp_hsl`).
+
+    Returns the colour and the snap distance (``None`` when clamped)."""
+    code, distance = _palette_hex(lab)
+    if distance <= SNAP_DELTA_E:
+        return code, distance
+    own = lab_hex(lab)
+    srgb = clamp_hsl(tuple(int(own[i:i + 2], 16) / 255.0 for i in (1, 3, 5)), DEFAULT_CONFIG)
+    return "#" + "".join(f"{min(255, max(0, math.floor(c * 255 + 0.5))):02X}" for c in srgb), None
 
 
 def _contrast_secondary(body_lab: np.ndarray) -> str:
@@ -171,10 +200,10 @@ def build_candidates(
     vivid_lab = with_lch(style.body_lab, chroma_value=body_c * VIVID_CHROMA_GAIN + VIVID_CHROMA_ADD)
     out.append(candidate("vivid", "선명하게", lab_hex(vivid_lab), secondary_hex, style.finish, [], 0.9))
 
-    palette_body, snap_distance = _palette_hex(style.body_lab)
-    palette_secondary, _ = _palette_hex(style.secondary_lab)
+    palette_body, snap_distance = _island_hex(style.body_lab)
+    palette_secondary, _ = _island_hex(style.secondary_lab)
     out.append(candidate("palette", "게임 팔레트", palette_body, palette_secondary, style.finish, [],
-                         max(0.5, 1.0 - snap_distance / 100.0)))
+                         max(0.5, 1.0 - snap_distance / 100.0) if snap_distance is not None else 0.7))
 
     simple_lab = _posterise(style.body_lab)
     out.append(candidate("simple", "단순하게", lab_hex(simple_lab), _contrast_secondary(simple_lab),
