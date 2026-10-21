@@ -5,7 +5,7 @@ import { extractSilhouette, polygonArea, traceOutline, components } from '../src
 import { buildPaintSource, quantize } from '../src/vehicle/drawing3d/paintTexture.js';
 import { generateVehicle, fallbackModel, STEPS } from '../src/vehicle/drawing3d/generate.js';
 import { bodySize, BODY_MAX_HEIGHT } from '../src/vehicle/drawing3d/extrude.js';
-import { chassisFor, mountBody, RIDE_HEIGHT } from '../src/vehicle/drawing3d/chassis.js';
+import { chassisFor, mountBody } from '../src/vehicle/drawing3d/chassis.js';
 import { checkDimensions, sniffImageType } from '../src/vehicle/drawing3d/imageInput.js';
 import { DEFAULT_TEMPLATE } from '../src/game/car.js';
 
@@ -160,18 +160,16 @@ test('generation can be cancelled', async () => {
   assert.deepEqual(await generateVehicle(canvas(100, 100), { signal: ac.signal }), { cancelled: true });
 });
 
-// ---------- 섀시 연결 ----------
-test('the chassis interface keeps the default collider and seat, and lifts the body by the ride height', () => {
+// ---------- 섀시 연결 (자세한 배치 검사는 drawnChassis.test.js) ----------
+test('the chassis interface keeps the default performance unless a preset is given, and floats the body', () => {
   const model = fallbackModel('empty');
   const tpl = chassisFor(model);
-  assert.deepEqual(tpl.size, DEFAULT_TEMPLATE.size);
-  assert.deepEqual(tpl.attachment.wheels, DEFAULT_TEMPLATE.attachment.wheels);
   assert.deepEqual(tpl.physics, DEFAULT_TEMPLATE.physics);
   const custom = chassisFor(model, { physics: { maxSpeed: 12.5 } });
   assert.equal(custom.physics.maxSpeed, 12.5);
   assert.equal(custom.physics.steer, DEFAULT_TEMPLATE.physics.steer);
   const body = mountBody(model, tpl);
-  assert.ok(Math.abs(measure(body).min.y - RIDE_HEIGHT) < 1e-6);
+  assert.ok(Math.abs(measure(body).min.y - tpl.layout.ride) < 1e-6);
 });
 
 // ---------- 업로드 검사 ----------

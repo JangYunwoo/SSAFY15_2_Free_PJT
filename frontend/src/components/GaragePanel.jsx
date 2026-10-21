@@ -204,7 +204,9 @@ export default function GaragePanel({ engine }) {
 
         {tab === 'draw' && drawn && (
           <div className="garage-body">
-            <DrawnVehicleBuild request={drawn} onBack={backFromDrawn} />
+            <DrawnVehicleBuild request={drawn} onBack={backFromDrawn} actions={(model) => (
+              <button type="button" className="btn green big" onClick={() => { if (engine?.rideDrawnVehicle?.(model)) setDrawn(null); }}>🚗 섬에서 타기</button>
+            )} />
           </div>
         )}
 

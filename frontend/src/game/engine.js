@@ -39,7 +39,9 @@ import { cabPlaces } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
 import { Car } from './car.js';
-import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance } from './myVehicle.js';
+import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWheels } from './myVehicle.js';
+import { chassisFor, mountBody } from '../vehicle/drawing3d/chassis.js';
+import { disposeModel } from '../vehicle/drawing3d/generate.js';
 import { KartRecorder } from './minigames/kartRecord.js';
 import { kartRaceApi } from '../api/kartRaceApi.js';
 import { CUSTOM_ITEMS } from '../data/customization.js';
@@ -738,11 +740,37 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let myWorldId = null, myAssetId = null; // 지금 서버에서 고른 내 차 (그린 판 차를 탈 때는 안 씀)
   let myVehicleAssetId = null; // 지금 실제로 끼운 AI 차 (기본 차·그린 판 차면 null) · 베타 분석용
   let myVehicleDetail = null; // 그 차의 서버 상세 (카트 레이스 외형 snapshot 재료)
+
+  // 🎨 그린 탈것 (그림 → 3D 실루엣): 몸통을 공통 섀시(chassisFor · mountBody)에 얹어 내 차로 쓴다
+  //  고른 동안(drawnRide)은 서버 차를 다시 끼워도(equipMyCar) 마지막에 다시 얹는다. 서버 차를 고르면 내려놓음
+  //  성능은 physics(차종 프리셋)로만 바뀌고 겉모습과 무관. 다른 주민에게는 기본 차로 보인다 (서버에 없는 몸통)
+  let drawnRide = null; // { model, physics, base: { body, tpl, wheels } }
+  function mountDrawn() {
+    const { model, physics } = drawnRide;
+    drawnRide.base ??= { body: car.body, tpl: car.tpl, wheels: car.wheels.map((w) => w.visible) };
+    const tpl = chassisFor(model, physics ? { physics } : undefined);
+    car.setTemplate(tpl); car.setBody(mountBody(model, tpl));
+    showTemplateWheels(car.wheels, 'template');
+  }
+  function unmountDrawn() {
+    const b = drawnRide?.base;
+    if (!b) return;
+    car.setTemplate(b.tpl); car.setBody(b.body);
+    car.wheels.forEach((w, i) => { w.visible = b.wheels[i] ?? true; });
+    drawnRide.base = null;
+  }
+  function dropDrawn() {
+    if (!drawnRide) return;
+    unmountDrawn();
+    if (drawnRide.model) { drawnRide.model.kept = false; disposeModel(drawnRide.model); }
+    drawnRide = null;
+  }
   async function equipMyCar(announce = false) {
     const owner = save.member && save.authenticated ? save.playerId : null, epoch = sessionVersion();
     const fresh = await market.refresh(owner ? { key: `p${owner}` } : null);
     if (epoch !== sessionVersion() || owner !== (save.member && save.authenticated ? save.playerId : null)) return { applied: false };
     marketAppearance.detach();
+    unmountDrawn();
     if (drawnBase) { car.setBody(drawnBase.body); car.wheels.forEach((w, i) => { w.visible = drawnBase.wheels[i] ?? true; }); drawnBase = null; }
     let drawn = prefs.get(CAR_DESIGN);
     if (fresh === true) {
@@ -769,8 +797,31 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     myVehicleDetail = r.applied && !r.drawn ? r.detail ?? null : null;
     try { await marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null); }
     catch (e) { toast(e.message || '거래소 작품을 복원하지 못했어요. 다시 연결해 주세요.'); }
+    if (drawnRide) {
+      mountDrawn();
+      sharedVehicle = null; net.vehicleChanged(null); myVehicleAssetId = null; myVehicleDetail = null;
+      return { applied: true, drawnVehicle: true, world: r.world };
+    }
     if (r.applied && announce) toast('내 차로 바꿨어요! V 로 불러 보세요');
     return r;
+  }
+
+  // 그린 탈것을 내 차로 → 차고를 닫고 내 옆에 부른다 (E 로 타기). 이전 그린 탈것의 GPU 자원은 놓음
+  function rideDrawnVehicle(model, physics = null) {
+    if (mode !== 'world') { toast('섬 밖에서는 탈 수 없어요. 밖으로 나가서 다시 해 주세요'); return false; }
+    if (car.driving) { toast('차에서 내린 다음 바꿀 수 있어요'); return false; }
+    if (drawnRide && drawnRide.model !== model) {
+      unmountDrawn();
+      drawnRide.model.kept = false; disposeModel(drawnRide.model);
+    }
+    unmountDrawn();
+    model.kept = true; // 차고 화면이 닫혀도 몸통 자원을 놓지 않게 (이제 섬의 차가 주인)
+    drawnRide = { model, physics, base: null };
+    mountDrawn();
+    sharedVehicle = null; net.vehicleChanged(null); myVehicleAssetId = null; myVehicleDetail = null;
+    ui.set({ garage: null }); canvas.focus({ preventScroll: true });
+    callCar();
+    return true;
   }
 
   // fromPhone: 폰의 내 차고 — 내 차 목록만 (그리기 탭 없음)
@@ -1663,6 +1714,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 시작 화면 · 주민 만들기
     async adoptAccount(me) {
       marketAppearance.clear();
+      dropDrawn(); // 계정이 바뀌면 이전 주민의 그린 탈것을 내려놓음
       quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); coop.setSession(null);
       housing.reset(); ui.set({ home: null });
       await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
@@ -1672,6 +1724,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     endSession() {
       marketAppearance.clear();
+      dropDrawn(); // 계정이 바뀌면 이전 주민의 그린 탈것을 내려놓음
       quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); coop.setSession(null); save.guest(); housing.reset(); ui.set({ home: null });
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
       market.refresh(null); clearPropertyBuildings();
@@ -1753,6 +1806,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     openGarage,
     closeGarage() { ui.set({ garage: null }); canvas.focus({ preventScroll: true }); },
     refreshMyCar: () => equipMyCar(),
+    rideDrawnVehicle,
+    get drawnVehicle() { return drawnRide?.model ?? null; },
     // 차고에서 색을 저장함: 지금 타는 그 차면 바로 입힘 (GLB 다시 안 받음). 다른 주민에게는 서버가 알림
     myCarAppearanceSaved(vehicleAssetId, appearance) {
       if (!vehicleAssetId || vehicleAssetId !== myVehicleAssetId) return false;
@@ -1764,6 +1819,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!myWorldId) throw new Error('월드를 찾지 못했어요');
       await chooseVehicle(myWorldId, assetId);
       prefs.set(CAR_DESIGN, undefined);
+      dropDrawn(); // 서버 차를 고르면 그린 탈것은 내려놓음
       await equipMyCar(announce);
     },
     coinsChanged(balance) { if (typeof balance === 'number') save.setCoins(balance); },

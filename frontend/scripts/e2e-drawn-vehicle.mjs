@@ -6,6 +6,7 @@
 //   1) 판에 마우스로 직접 그림 → "3D 탈것 만들기" → 진행 단계 → 3D 미리보기 (폴백 아님)
 //      → 꾸미기 자동 이동: 3D 몸통 눌러 영역 고르기 · 영역 색 · 무늬 · 스티커 · 재질 · 되돌리기/다시/처음 모양으로 · 완료
 //      → 390px 모바일 폭에서 한 칸·넘침 없음
+//      → 섬에서 타기: 차고 닫힘 · 옆에 소환 · E 타기 · W 달리기 · D 조향 · E 내리기 · V 다시 부르기
 //   2) 그림 파일 올리기 (피카츄 · 공 · 변기 모양 PNG) → 각각 3D 미리보기
 //   3) 빈 판 → 기본 3D 실루엣 폴백 + 안내 (오류 화면 아님)
 //   4) 확장자만 .png 인 SVG 파일 → 업로드 거절 안내 (그림으로 쓰지 않음)
@@ -140,6 +141,14 @@ async function tapPreview(fx = 0.5, fy = 0.5) {
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
 }
+// 실제 키보드 입력 (엔진은 window 의 keydown/keyup 을 듣는다)
+const KEY = { KeyE: ['e', 69], KeyW: ['w', 87], KeyD: ['d', 68], KeyV: ['v', 86], KeyS: ['s', 83] };
+async function keyDown(code) { const [key, vk] = KEY[code]; await send('Input.dispatchKeyEvent', { type: 'keyDown', code, key, windowsVirtualKeyCode: vk, text: key }); }
+async function keyUp(code) { const [key, vk] = KEY[code]; await send('Input.dispatchKeyEvent', { type: 'keyUp', code, key, windowsVirtualKeyCode: vk }); }
+async function press(code) { await keyDown(code); await sleep(60); await keyUp(code); }
+async function hold(codes, ms) { for (const c of codes) await keyDown(c); await sleep(ms); for (const c of codes) await keyUp(c); }
+const carState = () => evaluate(`(() => { const c = __game.car; return { body: c.body.name, chassis: c.tpl.code, visible: c.root.visible, parked: c.parked, driving: c.driving, x: c.pos.x, z: c.pos.z, heading: c.heading, wheels: c.wheels.filter((w) => w.visible).length, seatY: c.tpl.attachment.seat[1], garage: !!document.querySelector('#garage') }; })()`);
+
 const pressSel = (sel) => evaluate(`${q(sel)}.click()`);
 const isChecked = (label) => evaluate(`[...document.querySelectorAll('#garage [role=radio]')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})?.getAttribute('aria-checked') === 'true'`);
 
@@ -227,8 +236,37 @@ try {
   await send('Emulation.clearDeviceMetricsOverride');
   await sleep(300);
 
+  // 1-d) 섬에서 타기: 차고가 닫히고 내 옆에 그린 탈것 → E 타기 → W 달리기 → D 조향 → E 내리기 → V 다시 부르기
+  await click('꾸미기 완료');
+  await click('🚗 섬에서 타기');
+  await sleep(600);
+  let cs = await carState();
+  check('ride: garage closes and the drawn vehicle is summoned beside me on the shared chassis', !cs.garage && cs.visible && cs.parked && cs.body === 'drawn-vehicle-body' && cs.chassis === 'drawn-silhouette' && cs.wheels === 4, cs);
+  await shot('7-summoned');
+  await press('KeyE'); await sleep(300);
+  cs = await carState();
+  check('E boards the drawn vehicle', cs.driving, cs);
+  const p0 = cs;
+  await hold(['KeyW'], 1500);
+  cs = await carState();
+  const moved = Math.hypot(cs.x - p0.x, cs.z - p0.z);
+  await hold(['KeyW', 'KeyD'], 900);
+  const cs2 = await carState();
+  check('W drives and D steers with the common driving system', moved > 0.5 && cs2.heading !== cs.heading, { moved, h0: cs.heading, h1: cs2.heading });
+  await shot('8-driving');
+  await sleep(1200); // 멈출 때까지
+  await press('KeyE'); await sleep(400);
+  cs = await carState();
+  check('E gets off and the vehicle stays parked', !cs.driving && cs.parked, cs);
+  // 걸어서 떨어진 뒤 V 로 다시 부르기
+  await hold(['KeyS'], 1200);
+  const before = await carState();
+  await press('KeyV'); await sleep(400);
+  cs = await carState();
+  check('V summons the same drawn vehicle again', cs.body === 'drawn-vehicle-body' && (cs.x !== before.x || cs.z !== before.z) && cs.parked, { before: [before.x, before.z], after: [cs.x, cs.z] });
+  await openGarage();
+
   // 2) 그림 올리기: 피카츄 · 공 · 변기
-  await backToBoard();
   for (const name of ['pikachu', 'ball', 'toilet']) {
     const { root } = await send('DOM.getDocument');
     const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#garage input[type=file]' });
