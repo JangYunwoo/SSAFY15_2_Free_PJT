@@ -350,10 +350,10 @@ button, input { font-family: inherit; color: inherit; }
 .btn-pill small { font-size: 11px; opacity: .6; }
 .mapWrap { position: absolute; right: 16px; top: 14px; border-radius: 50%; background: var(--panel); padding: 6px; box-shadow: var(--shadow-md); pointer-events: auto; }
 .mapWrap canvas { display: block; border-radius: 50%; cursor: pointer; }
-.mapWrap.big { right: 50%; top: 50%; transform: translate(50%, -50%); border-radius: 28px; padding: 10px; z-index: 5; }
+.mapWrap.big { position: relative; right: auto; top: auto; border-radius: 28px; padding: 10px; z-index: 5; }
 .mapWrap.big canvas { border-radius: 20px; cursor: crosshair; touch-action: none; }
 .hud-map-column { position: absolute; top: 14px; right: 16px; width: min(248px, calc(50vw - 18px)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
-.hud-map-column.expanded { inset: 0; width: auto; }
+.hud-map-column.expanded { inset: 0; width: auto; align-items: center; justify-content: center; } /* 큰 지도: transform 없이 가운데 (0.5px 번짐 방지) */
 .hud-map-column .mapWrap:not(.big) { position: relative; top: auto; right: auto; flex-shrink: 0; }
 .quest-tracker { width: 100%; max-height: min(300px, 44vh); display: flex; flex-direction: column; overflow: hidden; background: var(--panel); color: var(--ink); border-radius: 18px; box-shadow: var(--shadow-md); padding: 10px; pointer-events: auto; }
 .quest-tracker button { font: inherit; color: inherit; cursor: pointer; border: 0; }

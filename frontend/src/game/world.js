@@ -768,7 +768,7 @@ export class World {
       }
     }
     ctx.putImageData(img, 0, 0);
-    this.minimap = c;
+    this.minimap = c; this.minimapVersion = (this.minimapVersion || 0) + 1; // 바뀌면 엔진이 선명한 미니맵을 다시 만듦
   }
 
   // 강가 시설(선착장·오리배 등) 앞의 강변도로를 건널목으로 열어 걸어서 닿을 수 있게.
@@ -790,6 +790,7 @@ export class World {
       if (px) { px.fillStyle = '#d9dce2'; px.fillRect(tx, tz, 1, 1); }
     });
     deck.frustumCulled = false; this.scene.add(deck);
+    if (px) this.minimapVersion++;
     return opened.length;
   }
 
