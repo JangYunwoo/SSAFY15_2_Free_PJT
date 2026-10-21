@@ -3,6 +3,7 @@ import { ui, useUi } from '../game/ui.js';
 import DrawCanvas from './DrawCanvas.jsx';
 import { SMALL_TEXT } from './drawGuide.js';
 import VehiclePreview from './VehiclePreview.jsx';
+import VehiclePaintEditor from './VehiclePaintEditor.jsx';
 import { cancelJob, createJob, getJob, recoverJob, retryJob, saveJob, uploadImage, JOB_LABEL } from '../api/generationApi.js';
 import { createGarageJob } from '../game/garageJob.js';
 import { chooseVehicle, myVehicles } from '../api/vehicleApi.js';
@@ -42,6 +43,7 @@ export default function GaragePanel({ engine }) {
   const [hint, setHint] = useState('');        // 빈 판·차 고르기처럼 작업과 무관한 안내
   const [small, setSmall] = useState(false);   // 그림이 권장 크기보다 작다는 경고 (막지는 않음)
   const [mine, setMine] = useState(null);
+  const [painting, setPainting] = useState(null); // 색을 바꾸는 중인 내 차 (목록 항목)
   const note = hint || jobNote;
 
   const open = !!garage;
@@ -53,6 +55,7 @@ export default function GaragePanel({ engine }) {
   useEffect(() => {
     if (!open) return undefined;
     setTab(garage.tab || 'draw');
+    setPainting(null);
     loadMine();
     garageJob.attach();
     return () => garageJob.detach();
@@ -114,6 +117,14 @@ export default function GaragePanel({ engine }) {
       await engine?.chooseMyCar?.(assetId);
       await loadMine();
     } catch (e) { setHint(e?.message || '고르지 못했어요'); }
+  }
+
+  // 색 저장이 확정됨: 목록 항목을 서버 값으로 바꾸고, 지금 타는 차면 섬에서도 바로 바꿈 (GLB 다시 안 받음)
+  function painted(vehicleAssetId, saved) {
+    const patch = (v) => (v.assetId === vehicleAssetId ? { ...v, appearance: saved.appearance, appearanceRevision: saved.revision } : v);
+    setMine((list) => list?.map(patch) ?? list);
+    setPainting((p) => (p ? patch(p) : p));
+    engine?.myCarAppearanceSaved?.(vehicleAssetId, saved.appearance);
   }
 
   const artifact = job?.artifact;
@@ -197,18 +208,30 @@ export default function GaragePanel({ engine }) {
           </div>
         )}
 
-        {tab === 'mine' && (
+        {tab === 'mine' && painting && (
+          <div className="garage-body">
+            <VehiclePaintEditor key={painting.assetId} item={painting} onSaved={painted} onClose={() => setPainting(null)} />
+          </div>
+        )}
+
+        {tab === 'mine' && !painting && (
           <div className="garage-body">
             {!mine && <p className="garage-note">불러오는 중…</p>}
             {mine?.length === 0 && <p className="garage-note">아직 만든 차가 없어요. <b>그리기</b>에서 첫 차를 만들어 보세요!</p>}
             <div className="garage-list">
               {mine?.map((v) => (
-                <button key={v.assetId} type="button" className="garage-card" onClick={() => pick(v.assetId)}>
-                  {v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" /> : <span className="garage-noimg">🚗</span>}
-                  <b>{market.carName(v.assetId) || v.vehicleTemplate?.code || '내 차'}</b>
-                  <small>{new Date(v.createdAt).toLocaleDateString()}</small>
-                  <em>이 차로 타기</em>
-                </button>
+                <div key={v.assetId} className="garage-card-wrap">
+                  <button type="button" className="garage-card" onClick={() => pick(v.assetId)}>
+                    {v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" /> : <span className="garage-noimg">🚗</span>}
+                    <b>{market.carName(v.assetId) || v.vehicleTemplate?.code || '내 차'}</b>
+                    <small>{new Date(v.createdAt).toLocaleDateString()}</small>
+                    <em>이 차로 타기</em>
+                  </button>
+                  <button type="button" className="btn garage-paint" onClick={() => setPainting(v)}>
+                    {v.appearance?.paint?.primary && <i className="paint-dot" style={{ background: v.appearance.paint.primary }} />}
+                    🎨 색 바꾸기
+                  </button>
+                </div>
               ))}
             </div>
           </div>

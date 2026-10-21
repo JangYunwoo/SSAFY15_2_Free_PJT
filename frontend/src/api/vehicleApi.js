@@ -39,3 +39,9 @@ export async function myVehicles({ size = 50, maxPages = 4 } = {}) {
 export function chooseVehicle(worldId, vehicleAssetId) {
   return call('PUT', `/me/worlds/${worldId}/active-vehicle`, { vehicleAssetId });
 }
+
+// 차체 색 저장 (무료). expectedRevision 이 서버와 다르면 409 APPEARANCE_REVISION_CONFLICT (details 에 서버의 현재 상태)
+// appearance: { schemaVersion: 1, paint: { primary: '#RRGGBB' | null } } · null = 원본 색으로 초기화
+export function saveAppearance(vehicleAssetId, expectedRevision, appearance) {
+  return call('PUT', `/me/vehicles/${vehicleAssetId}/appearance`, { expectedRevision, appearance });
+}
