@@ -6,7 +6,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { T, ZN, NX, NZ, HX, HZ } from './seoulMap.js';
-import { Merger, vcMat } from './city.js';
+import { Merger, vcMat, leafBushGeometry } from './city.js';
 import { rng } from './rng.js';
 
 const CELL = 24;          // 인스턴싱 구역 크기
@@ -25,16 +25,8 @@ function benchGeo() {
   }
   return M.geometry();
 }
-function bushGeo(seed) {
-  const M = new Merger(), r = rng(seed);
-  const cols = ['#3f9a3c', '#4fae46', '#6cc35a'];
-  M.sphere(0.32, cols[0], 0, 0.26, 0, 1.15, 0.85, 1);
-  M.sphere(0.24, cols[1], 0.26, 0.2, 0.08, 1, 0.9, 1);
-  M.sphere(0.22, cols[1], -0.24, 0.19, -0.06, 1, 0.9, 1);
-  M.sphere(0.16, cols[2], 0.05 + (r() - 0.5) * 0.1, 0.46, 0.1, 1, 0.85, 1);
-  if (r() < 0.5) for (let i = 0; i < 4; i++) { const a = r() * Math.PI * 2; M.sphere(0.045, ['#ffffff', '#ff8fa3', '#ffd166'][i % 3], Math.cos(a) * 0.3, 0.3 + r() * 0.15, Math.sin(a) * 0.3); }
-  return M.geometry();
-}
+// 덤불: 나무와 같은 비늘 잎 덩어리 (city.js leafBushGeometry)
+function bushGeo(seed) { return leafBushGeometry(seed); }
 function planterGeo(seed) {
   const M = new Merger(), r = rng(seed);
   M.box(0.7, 0.26, 0.32, '#b07a4a', 0, 0.13, 0);

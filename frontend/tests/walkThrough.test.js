@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { SeoulMap, T, EX, NX, NZ, HX, HZ } from '../src/game/seoulMap.js';
+import { SeoulMap, T, EX, NX, NZ, HX, HZ, nearLandmark } from '../src/game/seoulMap.js';
 import { groundMasks } from '../src/game/terrainSurface.js';
 import { passableAt, clearOfColliders } from '../src/game/collision.js';
 import { buildProps } from '../src/game/props.js';
@@ -66,7 +66,7 @@ test('while the island is being built, decor still takes up room (no overlapping
 
 test('same seed gives the same benches, bushes and planters as before (golden)', () => {
   const w = fakeWorld(true);
-  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: { x: 1.6, z: -1.4 } });
+  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) }); // World.spawn
   // 나무 대신 고정 규칙으로 심은 장식 충돌체 (배치 간격이 장식을 계속 보는지 확인)
   for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
     if (map.tile[map.i(tx, tz)] === T.GRASS && (tx * 31 + tz * 17) % 23 === 0) w.addCollider({ type: 'c', x: tx + 0.5 - HX, z: tz + 0.5 - HZ, r: 0.42, decor: true });
@@ -78,10 +78,11 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   const s = props.map((c) => `${c.x},${c.z},${c.r}`).join(';');
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-  // 독립문 앞 되접힘 제거로 변경된 선로·연결도로를 반영한 동일 시드 배치 기준값.
-  assert.equal(seeded, 732);
-  assert.equal(props.length, 935);
-  assert.equal((h >>> 0).toString(16), 'ee656f78');
+  // 섬을 1.5배 넓히고(WORLD_SCALE) 서울섬 은행을 여의도로 옮긴 뒤의 동일 시드 배치 기준값.
+  // 광화문 옆 협동 공사 현장(LANDMARKS 'coopsite') 광장이 생겨 그 자리의 장식이 바뀜.
+  assert.equal(seeded, 1962);
+  assert.equal(props.length, 1653);
+  assert.equal((h >>> 0).toString(16), 'f2b7c5c3');
 });
 
 // 한 줄로 7칸 이어진 강변도로 구간 { p, q } (6칸 떨어진 양 끝)

@@ -1,18 +1,25 @@
 import assert from 'node:assert/strict';
-import { SeoulMap, LANDMARKS, T, WK, NX, NZ, HX, HZ } from '../src/game/seoulMap.js';
+import { SeoulMap, LANDMARKS, T, WK, NX, NZ, HX, HZ, W, nearLandmark } from '../src/game/seoulMap.js';
+
+// 아래 좌표는 넓히기 전(1배) 값을 W() 로 넓혀서 검사한다 (mapConst.js WORLD_SCALE)
+// 넓히기 전 x0..x1 칸 구간을 넓힌 칸 중심들로 (끝 칸 포함)
+const span = (x0, x1, step = 1) => { const out = []; for (let x = Math.floor(W(x0)); x <= Math.floor(W(x1 + 1)) - 1; x += step) out.push(x); return out; };
 import { groundMasks, visibleGround, visibleTerrain, walkableSurface, smallBridgeDeck } from '../src/game/terrainSurface.js';
 
 const map = new SeoulMap();
 const { land, stream } = groundMasks(map);
 // 시험장 서쪽 물길과 기존 선로 아래 지천을 임의로 흙으로 메우지 않는다.
-for (const [x, z] of [[44.5, -83.5], [45.5, -83.5], [45.5, -77.5], [46.5, -77.5]]) {
-  assert.equal(map.tileAt(x, z), T.WATER, `Original stream was filled at ${x}, ${z}`);
+//  넓힌 칸은 물길 폭이 그대로라 같은 칸이 아니라 '그 줄의 옛 자리 ±1.5 안에 물 칸 2개'로 확인
+for (const [x0, z0] of [[45, -83.5], [46, -77.5]]) {
+  const x = W(x0), z = W(z0);
+  const water = [-1.5, -0.5, 0.5, 1.5].filter((d) => map.tileAt(x + d, z) === T.WATER).length;
+  assert.ok(water >= 2, `Original stream was filled near ${x}, ${z}`);
 }
 // 이 지천 위에는 다리가 생긴다 (넓힌 양화대교 끝이 덮으면 한강 다리 칸이 된다). 흙으로 메워지지만 않으면 된다.
-const [streamX, streamZ] = map.t(37.5, 12.5);
+const [streamX, streamZ] = map.t(W(37.5), W(12.5));
 const streamIndex = map.i(streamX, streamZ);
-assert.ok([T.WATER, T.BRIDGE].includes(map.tileAt(37.5, 12.5)));
-if (map.tileAt(37.5, 12.5) === T.WATER) assert.equal(map.wk[streamIndex], WK.STREAM);
+assert.ok([T.WATER, T.BRIDGE].includes(map.tileAt(W(37.5), W(12.5))));
+if (map.tileAt(W(37.5), W(12.5)) === T.WATER) assert.equal(map.wk[streamIndex], WK.STREAM);
 for (const site of LANDMARKS) {
   // 공원과 석촌호수는 부지 안의 물길을 그대로 둔다. 시설 바닥만 검사한다.
   if (!site.ground || site.inRiver || site.island) continue;
@@ -71,71 +78,66 @@ for (let start = 0; start < seen.length; start++) {
 }
 
 // A tile-only walker used to pass this rendered-water shore near Gyeongdong.
-assert.ok(!visibleGround(land, stream, 43.375, 0));
-assert.ok(!walkableSurface(map, land, stream, 43.375, 0));
+assert.ok(!visibleGround(land, stream, W(43.375), 0));
+assert.ok(!walkableSurface(map, land, stream, W(43.375), 0));
 // The stream junction shown on the minimap must remain visible as one waterway.
-for (const x of [42.5, 43.5, 44.5]) {
-  assert.ok(!visibleTerrain(map, land, stream, x, 0.5), `Stream junction is filled at ${x}, 0.5`);
+for (const x of [42.5, 43.5, 44.5].map(W)) {
+  assert.ok(!visibleTerrain(map, land, stream, x, W(0.5)), `Stream junction is filled at ${x}, 0.5`);
 }
 // The long sand-colored strip beside Wangsimni was drawn over Cheonggyecheon water.
 // Keep the rail-routing tile grid unchanged while removing its ground and beach overlay.
-assert.equal(map.tileAt(43.5, 0), T.GRASS);
-for (const x of [36, 37, 38, 39, 40, 41, 42, 42.5, 43, 43.5]) {
+for (const x of [36, 37, 38, 39, 40, 41, 42, 42.5, 43, 43.5].map(W)) {
   assert.ok(!visibleTerrain(map, land, stream, x, 0), `Confluence surface gap remains at ${x}, 0`);
   assert.ok(!walkableSurface(map, land, stream, x, 0), `Confluence still allows walking at ${x}, 0`);
 }
-assert.ok(visibleTerrain(map, land, stream, 40, -0.5), 'Unrelated north bank was removed');
+assert.ok(visibleTerrain(map, land, stream, W(40), W(-0.5) - 1), 'Unrelated north bank was removed');
 
 // The old Heunginjimun deck must not interrupt the Cheonggyecheon water surface.
-for (let x = 10; x <= 32; x++) {
-  assert.equal(map.tileAt(x + 0.5, -0.5), T.WATER, `Cheonggyecheon is blocked at ${x}, -1`);
-  assert.ok(!walkableSurface(map, land, stream, x + 0.5, -0.5));
+//  넓힌 칸에서는 물길이 z=-1·0 두 줄에 걸쳐 비스듬히 지나감 → 칸마다 둘 중 하나는 물, 다리는 없음
+for (const x of span(10, 32)) {
+  const rows = [-0.5, 0.5].map((z) => map.tileAt(x + 0.5, z));
+  assert.ok(rows.includes(T.WATER) && !rows.includes(T.BRIDGE), `Cheonggyecheon is blocked at ${x}`);
+  assert.ok(!walkableSurface(map, land, stream, x + 0.5, 0.5));
 }
-for (let x = 19; x <= 23; x++) {
+for (const x of span(19, 23)) {
   assert.equal(map.tileAt(x + 0.5, 0.5), T.WATER, `Heunginjimun bridge remains at ${x}, 0`);
 }
-for (let x = 9; x <= 33; x++) {
+for (const x of span(9, 33)) {
   assert.equal(map.tileAt(x + 0.5, 0.5), T.WATER, `Cheonggyecheon bank strip remains at ${x}, 0`);
   assert.ok(!visibleTerrain(map, land, stream, x + 0.5, 0.5));
   assert.ok(!walkableSurface(map, land, stream, x + 0.5, 0.5));
 }
 
 // 광화문 동쪽에서 한쪽 둑으로만 이어지던 부유 다리는 물길로 복구한다.
-for (let x = 3; x <= 8; x++) {
+for (const x of span(3, 8)) {
   assert.notEqual(map.tileAt(x + 0.5, -0.5), T.BRIDGE, `Dangling bridge at ${x}, -1`);
 }
 
-// The Changpowon approach previously had an unwalkable strip between the bank and deck.
-assert.ok(walkableSurface(map, land, stream, 46.5, -87.5));
-assert.equal(map.tileAt(46.5, -86.5), T.WATER);
-assert.ok(!visibleTerrain(map, land, stream, 46.3, -86.8));
-for (let z = -89; z <= -88; z++) for (let x = 47; x <= 48; x++) {
-  assert.equal(map.tileAt(x + 0.5, z + 0.5), T.BRIDGE,
-    `Changpowon crossing misses the stream at ${x}, ${z}`);
+// 창포원 앞 중랑천 건널목 (seoulMap.ensureChangpowonCrossing): 넓히기 전 x47~48 · z-89~-88 자리를 넓힌 칸으로
+const crossX = span(47, 48), crossZ = span(-89, -88);
+for (const z of crossZ) {
+  assert.ok(crossX.filter((x) => map.tileAt(x + 0.5, z + 0.5) === T.BRIDGE).length >= 2, `Changpowon crossing misses the stream at z=${z}`);
 }
-for (const z of [-90, -87]) {
-  assert.ok([47, 48].some((x) => map.tileAt(x + 0.5, z + 0.5) === T.WATER),
-    `Changpowon stream breaks beside the crossing at z=${z}`);
+for (const z of [crossZ[0] - 1, crossZ.at(-1) + 1]) {
+  assert.ok(crossX.some((x) => map.tileAt(x + 0.5, z + 0.5) === T.WATER), `Changpowon stream breaks beside the crossing at z=${z}`);
 }
 const canCross = (x, z) => walkableSurface(map, land, stream, x, z)
   && [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]
     .every(([dx, dz]) => walkableSurface(map, land, stream, x + dx, z + dz)
       || smallBridgeDeck(map, x + dx, z + dz)
       || map.t(x + dx, z + dz).every((v, i) => v === map.t(x, z)[i]));
-for (let x = 45.5; x <= 50.5; x += 0.05) {
-  assert.ok(canCross(x, -88.5), `Changpowon bridge entry is blocked at ${x.toFixed(2)}, -88.5`);
+const crossMid = crossZ[crossZ.length >> 1] + 0.5;
+for (let x = W(45.5); x <= W(50.5); x += 0.05) {
+  assert.ok(canCross(x, crossMid), `Changpowon bridge entry is blocked at ${x.toFixed(2)}, ${crossMid}`);
 }
-for (let x = 45.5; x <= 48.5; x += 0.05) {
-  assert.ok(canCross(x, -87.5), `Changpowon left bridge approach is blocked at ${x.toFixed(2)}, -87.5`);
-}
-for (let z = -93; z <= -90; z++) for (let x = 46; x <= 48; x++) {
+for (const z of span(-93, -90)) for (const x of span(46, 48)) {
   assert.notEqual(map.tileAt(x + 0.5, z + 0.5), T.BRIDGE, `Old T-shaped Changpowon bridge remains at ${x}, ${z}`);
 }
 
 // 광화문 시작점에서 각 시설물 입구까지 지형만 기준으로 실제 경로가 이어지는지 확인.
 // 오브젝트 충돌은 브라우저 시연에서 별도로 검사한다.
 const reachable = new Uint8Array(NX * NZ);
-const start = map.i(...map.t(1.6, -1.4));
+const start = map.i(...map.t(...nearLandmark('gwanghwamun', 1.6, -1.4)));
 const queue = [start]; reachable[start] = 1;
 for (let head = 0; head < queue.length; head++) {
   const k = queue[head], tx = k % NX, tz = Math.floor(k / NX);

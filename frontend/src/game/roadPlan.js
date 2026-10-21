@@ -4,7 +4,7 @@
 //  → 차수 제한 최소 신장 트리 → 커버리지 앵커 → 우회·막다른 길 보조 간선 → 칸 단위 A* 로 도로 타일
 //  선로 예약대(railReserve)는 포털 개구부 말고는 절대 지나가지 않음
 // ============================================================
-import { NX, NZ, HX, HZ, T, WK, ZN, EX, RC } from './mapConst.js';
+import { NX, NZ, HX, HZ, T, WK, ZN, EX, RC, W, WORLD_SCALE } from './mapConst.js';
 import { DIRS, gridPath, labelRegions } from './gridSearch.js';
 
 export { DIRS, gridPath, labelRegions };
@@ -13,13 +13,13 @@ const N = NX * NZ;
 export const HALF = [0, 0.5, 0.95];                                                  // roadClass → 반폭 (칸)
 export const ROAD_LIMITS = {
   maxAnchors: 96, maxCoverage: 48, kStart: 3, kMax: 6, maxDegree: 4, maxJunctions: 8,
-  detourRatio: 1.6, deadEndRounds: 12, maxDeadEnd: 0.15, coverRadius: 8, coverTarget: 0.95,
-  minPortals: 4, maxPortals: 8, portalGap: 14, portalReselect: 3,
+  detourRatio: 1.6, deadEndRounds: 12, maxDeadEnd: 0.15, coverRadius: W(8), coverTarget: 0.95, // 거리(칸)는 섬 넓히기 배율만큼
+  minPortals: 4, maxPortals: 8, portalGap: W(14), portalReselect: 3,
 };
 const ASTAR_W = 1.5;        // 도로 A* 휴리스틱 배수 (조금 욕심내서 빨리 찾음 · 결과는 여전히 결정적)
 const REUSE = 0.6;            // 이미 깐 도로 위는 싸게 (갈래가 모여 교차로가 생김)
 const COST = { grass: 1, sand: 4, path: 3, forest: 4, stream: 12, smallBridge: 2, hanBridge: 1 };
-export const BIG_REGION = 300;       // 이보다 작은 땅 조각(강가 자투리·선로와 해안 사이 틈)엔 앵커를 두지 않음
+export const BIG_REGION = Math.round(300 * WORLD_SCALE ** 2);       // 이보다 작은 땅 조각(강가 자투리·선로와 해안 사이 틈)엔 앵커를 두지 않음
 const TERMINAL = new Set(['door', 'station', 'edge']); // 차수 1이어도 되는 종점
 const MAJOR = new Set(['bridge', 'gu', 'edge']);       // 간선도로(ARTERIAL)로 잇는 앵커
 
@@ -29,7 +29,8 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 // ---------- 지천 다리 금지 칸: 기존 지형 계약 (scripts/check-terrain.mjs) ----------
 //  청계천 흥인지문·광화문 구간, 창포원 옛 T자 다리 자리, 면허시험장 서쪽 물길은 물로 남겨야 함
-const STREAM_KEEP = [[3, 34, -1, 1], [46, 49, -93, -89], [44, 47, -84, -83], [45, 47, -78, -77]];
+const STREAM_KEEP = [[3, 34, -1, 1], [46, 49, -93, -89], [44, 47, -84, -83], [45, 47, -78, -77]]
+  .map(([x0, x1, z0, z1]) => [Math.floor(W(x0)), Math.ceil(W(x1)), Math.floor(W(z0)), Math.ceil(W(z1))]); // 넓히기 전 좌표 → 넓힌 칸
 export function streamGuard() {
   const out = new Uint8Array(N);
   for (const [x0, x1, z0, z1] of STREAM_KEEP) {
@@ -91,8 +92,8 @@ export const staircase = (path) => {
 const pathLength = (path) => { let L = 0; for (let i = 1; i < path.length; i++) L += tx(path[i]) !== tx(path[i - 1]) && tz(path[i]) !== tz(path[i - 1]) ? Math.SQRT2 : 1; return L; };
 
 // 가까운 칸부터 (거리, z, x) 순서로 훑는 오프셋
-const RING = (() => { const out = []; const R = 16; for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (dx * dx + dz * dz <= R * R) out.push([dx, dz, Math.hypot(dx, dz)]); return out.sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]); })();
-function snapTile(x, z, ok, maxR = 16) {
+const RING = (() => { const out = []; const R = Math.ceil(W(16)); for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (dx * dx + dz * dz <= R * R) out.push([dx, dz, Math.hypot(dx, dz)]); return out.sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]); })();
+function snapTile(x, z, ok, maxR = W(16)) {
   const bx = Math.floor(x + HX), bz = Math.floor(z + HZ);
   for (const [dx, dz, d] of RING) {
     if (d > maxR) break;
@@ -182,7 +183,7 @@ export function planRoads(m, rail, { banPortals = new Set() } = {}) {
     const col = Math.floor(b.x0 + HX) + 1, ends = [], laid = new Set(b.tiles);
     for (const [z0, dir] of [[Math.floor(b.z0 + HZ), -1], [Math.floor(b.z1 + HZ) - 1, 1]]) {
       let last = -1;
-      for (let z = z0, s = 0; s < 24 && z >= 0 && z < NZ; z += dir, s++) {
+      for (let z = z0, s = 0; s < W(24) && z >= 0 && z < NZ; z += dir, s++) {
         const k = z * NX + col;
         if (m.tile[k] === T.BRIDGE && m.bkind[k] === 1) continue;
         if (!laid.has(k) || !anchorOk(k)) break;
@@ -201,7 +202,7 @@ export function planRoads(m, rail, { banPortals = new Set() } = {}) {
   for (const d of m.doors) addAnchor('door', snapTile(d.x, d.z, anchorOk), { name: d.id });
   m.guCenters.forEach(([x, z], gi) => {
     const k = snapTile(x, z, (j) => anchorOk(j) && m.gu[j] === gi);
-    if (k >= 0 && !anchors.some((b) => Math.hypot(b.x - cx(k), b.z - cz(k)) < 8)) addAnchor('gu', k, { name: `gu${gi}` }); // 구 중심은 커버리지 힌트: 가까운 앵커가 있으면 생략
+    if (k >= 0 && !anchors.some((b) => Math.hypot(b.x - cx(k), b.z - cz(k)) < W(8))) addAnchor('gu', k, { name: `gu${gi}` }); // 구 중심은 커버리지 힌트: 가까운 앵커가 있으면 생략
   });
   // 실제 육지 북·남·동·서 끝 (거주 가능 칸 중)
   const habitable = habitableMask(m);
@@ -308,7 +309,7 @@ export function planRoads(m, rail, { banPortals = new Set() } = {}) {
       cost[q] = Math.min(cost[q], REUSE);
     }
   };
-  const classOf = (a, b) => (a.types.some((t) => MAJOR.has(t)) && b.types.some((t) => MAJOR.has(t))) || (dist(a, b) >= 18 && ![a, b].some((x) => x.types.some((t) => t === 'door' || t === 'station' || t === 'cover')))
+  const classOf = (a, b) => (a.types.some((t) => MAJOR.has(t)) && b.types.some((t) => MAJOR.has(t))) || (dist(a, b) >= W(18) && ![a, b].some((x) => x.types.some((t) => t === 'door' || t === 'station' || t === 'cover')))
     ? RC.ARTERIAL : RC.LOCAL;
   const build = (ai, bi, want = classOf(anchors[ai], anchors[bi])) => {
     const a = anchors[ai], b = anchors[bi];

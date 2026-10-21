@@ -25,6 +25,7 @@ import { toonMat } from './toon.js';
 import { ITEMS } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
+import { CoopSites } from './coop.js';
 import { Others } from './others.js';
 import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
@@ -35,6 +36,8 @@ import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
 import { Car } from './car.js';
 import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance } from './myVehicle.js';
+import { KartRecorder } from './minigames/kartRecord.js';
+import { kartRaceApi } from '../api/kartRaceApi.js';
 import { CUSTOM_ITEMS } from '../data/customization.js';
 import { prefs } from './prefs.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
@@ -42,7 +45,7 @@ import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
 import { saveJob } from '../api/generationApi.js';
 import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
-import { ACTOR } from './seoulMap.js';
+import { ACTOR, WORLD_SCALE } from './seoulMap.js';
 import { buildPropertyBuildings } from './propertyBuildings.js';
 import { Housing } from './housing.js';
 import { Lottery } from './lottery.js';
@@ -134,7 +137,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const games = {};
   let mini = null, miniEntry = null;
   const getGame = (id) => {
-    if (!games[id]) { games[id] = new GAMES[id]({ onEnd: showResult, onFloat: floatText, ctx: { save: S, persist: () => save.persist(), world } }); games[id].resize(innerWidth / innerHeight); }
+    if (!games[id]) { games[id] = new GAMES[id]({ onEnd: showResult, onFloat: floatText, ctx: { save: S, persist: () => save.persist(), world, kart: kartCtx } }); games[id].resize(innerWidth / innerHeight); }
     return games[id];
   };
 
@@ -170,6 +173,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     on: {
       welcome: (m) => {
         others.welcome(m, S.name);
+        coop.resume(); // 새로고침 · 재접속: 참여 중인 공사가 있으면 다시 보여 줌
         refreshSocial();
         // "환영해요" 알림 다음에 보여 줌
         setTimeout(() => {
@@ -223,9 +227,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT', 'LOAN_FORECLOSED'].includes(m.mail.kind) && save.member && save.authenticated)
           walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
       },
+      // 🏗️ 협동 건설 퀘스트 (공사 현장)
+      coop: (m) => coop.receive(m),
       reset: () => others.clear(),
     },
   });
+  const coop = new CoopSites({ world, net, save }); // 🏗️ 협동 건설 퀘스트 (현장 · 판 · 건물 단계)
   // 📱 폰 앱 배지 (안 읽은 메시지 · 받은 친구 신청 · 안 읽은 메일) — 회원만, 서버가 정본
   let socialSeq = 0;
   function socialEvent(e) { ui.set({ socialEvent: { ...e, seq: ++socialSeq } }); }
@@ -432,8 +439,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       else if (!e.repeat && !resultOpen && mini.state !== 'choose') mini.keyDown(e.code);
     }
   }
-  const onKeyUp = (e) => { keys.delete(e.code); if (mode === 'mini') mini.keyUp(e.code); };
-  const onBlur = () => { keys.clear(); if (navigation?.automatic) stopNavigation(); };
+  const onKeyUp = (e) => { keys.delete(e.code); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(); };
+  const onBlur = () => { keys.clear(); coop.release(); if (navigation?.automatic) stopNavigation(); };
   const onWheel = (e) => { if (mode === 'world' && e.target === canvas) cam.dist = THREE.MathUtils.clamp(cam.dist + e.deltaY * 0.01 * ACTOR, 7 * ACTOR, 28); };
   const onPointerMoveWin = (e) => { if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
   const onPointerUpWin = (e) => { if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
@@ -493,6 +500,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       openShopPanel('realty', { parcelId: nearest.parcelId });
       return;
     }
+    if (nearest.kind?.startsWith('coop')) { coop.interact(nearest); return; }
     if (nearest.kind === 'dialog') { sfx.click(); openDialog(nearest); }
     if (nearest.kind === 'quest') { sfx.click(); openDialog(nearest.npcCode ? story.talk(nearest) : quest.talk()); return; }
     if (nearest.kind === 'fruit') { quest.pick(nearest); return; }
@@ -712,6 +720,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let drawnBase = null;
   let myWorldId = null, myAssetId = null; // 지금 서버에서 고른 내 차 (그린 판 차를 탈 때는 안 씀)
   let myVehicleAssetId = null; // 지금 실제로 끼운 AI 차 (기본 차·그린 판 차면 null) · 베타 분석용
+  let myVehicleDetail = null; // 그 차의 서버 상세 (카트 레이스 외형 snapshot 재료)
   async function equipMyCar(announce = false) {
     const owner = save.member && save.authenticated ? save.playerId : null, epoch = sessionVersion();
     const fresh = await market.refresh(owner ? { key: `p${owner}` } : null);
@@ -740,6 +749,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     sharedVehicle = r.drawn ? null : myAssetId;
     net.vehicleChanged(sharedVehicle);
     myVehicleAssetId = r.applied && !r.drawn ? myAssetId : null;
+    myVehicleDetail = r.applied && !r.drawn ? r.detail ?? null : null;
     try { await marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null); }
     catch (e) { toast(e.message || '거래소 작품을 복원하지 못했어요. 다시 연결해 주세요.'); }
     if (r.applied && announce) toast('내 차로 바꿨어요! V 로 불러 보세요');
@@ -804,8 +814,71 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     });
   }
 
+  // ---------- 카트 레이스: 외형 snapshot · 상세 기록 ----------
+  // 지금 장착한 차(서버 상세)를 레이스 외형 snapshot 으로 바꾸는 곳은 여기 하나. 그린 판 차·기본 차면 null → 기본 카트
+  function kartAppearance() {
+    const d = myVehicleDetail;
+    if (!d) return null;
+    return {
+      vehicleId: d.vehicleAssetId ?? null,
+      bodyColor: d.appearance?.paint?.primary ?? null,
+      secondaryColor: null, finish: null, wheelId: null,
+      parts: Array.isArray(d.activeCustomization?.parts) ? d.activeCustomization.parts : [],
+      decals: Array.isArray(d.activeCustomization?.decals) ? d.activeCustomization.decals : [],
+      modelUrl: d.appearanceKind === 'PROCEDURAL' ? null : d.glbUrl ?? null,
+    };
+  }
+  const kartCtx = {
+    appearance: kartAppearance,
+    // 경기를 끝낼 때의 회원 상태로 저장 경로를 고름 (회원: 상세 API 만 · 손님: 이번 세션만)
+    recorder: () => {
+      const owner = save.owner;
+      return new KartRecorder({
+        api: kartRaceApi, member: save.member,
+        guest: { apply: (x) => save.kartGuestResult(x) },
+        onChange: (rec) => { if (owner === save.owner) kartResultChanged(rec); },
+      });
+    },
+    onQuit: () => { /* 그만두기: DNF 저장만 (결과 화면·안내는 공통 그대로) */ },
+  };
+  let kartShown = null; // { rec, recorder, base } 지금 결과 화면의 카트 기록
+  function kartResultView(rec) {
+    const res = rec.response, out = { state: rec.state, message: rec.error?.message || '' };
+    if (rec.state === 'saved' && res) {
+      out.reward = res.reward; out.records = res.records; out.replay = res.replay;
+    } else if (rec.state === 'guest') {
+      const g = rec.guestResult;
+      out.reward = { awardedCoins: rec.localReward, totalCoins: S.coins };
+      if (g) out.records = { bestFinishTime: g.best.finishTime, bestLapTime: g.best.lapTime, newBestFinish: g.newBestFinish, newBestLap: g.newBestLap };
+    }
+    return out;
+  }
+  function kartResultChanged(rec) {
+    if (rec.state === 'saved' && rec.response?.reward) save.setCoins(rec.response.reward.totalCoins);
+    if (!kartShown || kartShown.rec !== rec) return;
+    const cur = ui.get().result;
+    if (!cur || cur.id !== 'kart') return;
+    const coins = rec.state === 'saved' ? rec.response.reward.awardedCoins : rec.state === 'guest' ? rec.localReward : 0;
+    ui.set({ result: { ...cur, coins, kart: kartResultView(rec) } });
+    if (rec.state === 'saved' && coins > 0 && !kartShown.paid) { kartShown.paid = true; sfx.coin(); }
+  }
+  function retryKartSave() { if (kartShown?.rec.state === 'failed') { sfx.click(); kartShown.recorder.retry(kartShown.rec); } }
+  async function showKartResult({ id, title, score, rows }) {
+    const rec = mini.kartRecord, recorder = mini.recorder, owner = save.owner;
+    kartShown = { rec, recorder, paid: false };
+    // 저장을 기다리지 않고 바로 보여 줌 (실패해도 같은 raceId 로 다시 시도)
+    setTimeout(() => {
+      if (owner !== save.owner || mode !== 'mini') return;
+      const coins = rec.state === 'saved' ? rec.response.reward.awardedCoins : rec.state === 'guest' ? rec.localReward : 0;
+      ui.set({ result: { id, title, rows, score, coins, kart: kartResultView(rec), online: save.member ? 'unsupported' : save.online } });
+      if (rec.state === 'guest' && coins > 0) sfx.coin();
+      if (rec.state === 'saved' && coins > 0) { kartShown.paid = true; sfx.coin(); }
+    }, 700);
+  }
+
   // ---------- 결과 · 랭킹 ----------
   async function showResult({ id, title, score, coins, rows }) {
+    if (id === 'kart' && mini?.kartRecord?.finalized) return showKartResult({ id, title, score, rows }); // 카트는 상세 기록 한 경로만
     save.persist(); // 낚시 도감 등
     const owner = save.owner;
     const r = await save.submit(id, score, coins);
@@ -1047,6 +1120,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     motion = { moving, run: running, air: airborne && !taxi.riding };
     avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil, fidget: true });
     world.update(dt, t, player.position, camera);
+    coop.update(dt, player.position);
 
     cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
     if (dressing) placeWardrobeCamera(dt, ui.get().shop.zoom);
@@ -1217,7 +1291,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   const walkGuide = createNavigator({ canWalk: navigationCanWalk, draw: drawNavigationDots, clear: clearNavigationDots });
   const mctx = mm.getContext('2d');
-  const mmv = { small: 2.2, big: 1, cx: 0, cz: 0, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
+  const mmv = { small: 2.2 * WORLD_SCALE, big: 1, // 작은 지도는 넓히기 전과 같은 넓이를 보여 줌
+    cx: 0, cz: 0, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
   const searchablePlaces = mapPlaces(world);
   let mapFocus = null; // 지도에서 보기 (퀘스트 수첩): { x, z, label } · 큰 지도를 닫으면 사라짐
   // 미니맵 원본을 8배 선명하게 키운 그림 (원본이 바뀌면 다시 만듦)
@@ -1261,7 +1336,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const v = mmView(), r = mm.getBoundingClientRect();
     const sx = (e.clientX - r.left) * (mm.width / r.width), sy = (e.clientY - r.top) * (mm.height / r.height);
     const wx = v.cx + (sx - mm.width / 2) / v.k, wz = v.cz + (sy - mm.height / 2) / v.k;
-    const next = THREE.MathUtils.clamp(v.zoom * (e.deltaY < 0 ? 1.25 : 0.8), 1, 10);
+    const next = THREE.MathUtils.clamp(v.zoom * (e.deltaY < 0 ? 1.25 : 0.8), 1, 10 * WORLD_SCALE);
     if (v.big) { mmv.big = next; const k2 = (mm.width / world.minimap.width) * next; mmv.cx = wx - (sx - mm.width / 2) / k2; mmv.cz = wz - (sy - mm.height / 2) / k2; }
     else mmv.small = next;
   };
@@ -1310,7 +1385,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const W = mm.width, H = mm.height, img = world.minimap, dpr = W / parseFloat(mm.style.width || W);
     const { k, cx, cz, zoom, big } = mmView();
     const sx = (x) => W / 2 + (x - cx) * k, sy = (z) => H / 2 + (z - cz) * k;
-    const showNames = big || zoom >= 5;
+    const showNames = big || zoom >= 5 * WORLD_SCALE;
     const css = getComputedStyle(document.body);
     mctx.fillStyle = css.getPropertyValue('--mm-sea') || '#36b2e0'; mctx.fillRect(0, 0, W, H);
     // 선명한 그림을 2배 넘게 늘려야 할 만큼 확대하면 흐리게 섞지 않고 또렷하게
@@ -1541,6 +1616,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // ---------- React가 부르는 함수들 ----------
   const api = {
+    // 🏗️ 협동 건설 퀘스트 창 버튼
+    coopReady: (on) => coop.ready(on),
+    coopLeave: () => coop.leave(),
+    coopClose: () => coop.close(),
+    coopRelease: () => coop.release(),
     startNavigation,
     startAutoWalk,
     startNavigationTo,
@@ -1563,7 +1643,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 시작 화면 · 주민 만들기
     async adoptAccount(me) {
       marketAppearance.clear();
-      quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession();
+      quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); coop.setSession(null);
       housing.reset(); ui.set({ home: null });
       await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
       ui.set({ authExpired: false, quest: null, bag: null, questLog: null, result: null, ranking: null });
@@ -1572,7 +1652,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     endSession() {
       marketAppearance.clear();
-      quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); save.guest(); housing.reset(); ui.set({ home: null });
+      quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); coop.setSession(null); save.guest(); housing.reset(); ui.set({ home: null });
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
       market.refresh(null); clearPropertyBuildings();
     },
@@ -1635,7 +1715,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     cabMove(d) { if (!cab) return; cab.sel = Math.max(0, Math.min(cab.list.length - 1, cab.sel + d)); renderCab(); },
     rideCab: (i) => rideCab(i ?? cab?.sel),
     closeSubway, rideTo,
-    retry, exitMini, quitMini, toggleMap,
+    retry, exitMini, quitMini, toggleMap, retryKartSave,
     async openRanking(gameId) {
       ui.set({ ranking: { gameId, list: null, loading: true } });
       const list = await save.ranking(gameId);
@@ -1656,6 +1736,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 차고에서 색을 저장함: 지금 타는 그 차면 바로 입힘 (GLB 다시 안 받음). 다른 주민에게는 서버가 알림
     myCarAppearanceSaved(vehicleAssetId, appearance) {
       if (!vehicleAssetId || vehicleAssetId !== myVehicleAssetId) return false;
+      if (myVehicleDetail) myVehicleDetail = { ...myVehicleDetail, appearance };
       return setMyVehicleAppearance(car, appearance);
     },
     async chooseMyCar(assetId, announce = true) {
@@ -1686,7 +1767,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ questLog: null, bag: null });
       if (mode !== 'world') { toast(`밖으로 나가면 지도에서 ${label} 자리를 볼 수 있어요`); return; }
       if (!ui.get().mapBig) toggleMap();
-      mapFocus = { x, z, label }; mmv.big = Math.max(mmv.big, 2.5); mmv.cx = x; mmv.cz = z; // 그 자리를 가운데에 크게
+      mapFocus = { x, z, label }; mmv.big = Math.max(mmv.big, 2.5 * WORLD_SCALE); mmv.cx = x; mmv.cz = z; // 그 자리를 가운데에 크게
     },
     closeBag() { ui.set({ bag: null }); },
     // 📱 폰: app = null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail' — 다른 창을 여는 앱은 폰을 닫고 그 창을 엶
@@ -2083,6 +2164,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast(`'${l.name}'이(가) 검수에서 반려됐어요${l.reviewNote ? `: ${l.reviewNote}` : ''}`); }
   });
   // 디버그·테스트용
-  window.__game = { api, world, cam, U, save, net, others, mk, tcam, stage, car, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get navigation() { return walkGuide.current; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  window.__game = { api, world, cam, U, save, net, others, mk, tcam, stage, car, renderer, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get navigation() { return walkGuide.current; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }

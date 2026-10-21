@@ -8,6 +8,7 @@ import {
   EXPRESS_ROAD_MULTIPLIER,
   MAX_MOVEMENT_STEP,
   SPRINT_MULTIPLIER,
+  TRAVEL_SCALE,
   WALK_SPEED,
   carSpeedLimit,
   isShiftHeld,
@@ -73,14 +74,14 @@ test('Car.update subdivides turbo travel so collision probes stay within the saf
   car.update(dt, 0, new Set(['KeyW', 'ShiftLeft']));
 
   const movementProbes = probes.slice(1); // first probe validates steering at the current position
-  assert.equal(movementProbes.length, movementSteps(car.v * ACTOR * dt));
+  assert.equal(movementProbes.length, movementSteps(car.v * ACTOR * TRAVEL_SCALE * dt));
   for (let i = 1; i < movementProbes.length; i++) {
     assert.ok(Math.hypot(
       movementProbes[i].x - movementProbes[i - 1].x,
       movementProbes[i].z - movementProbes[i - 1].z,
     ) <= MAX_MOVEMENT_STEP + Number.EPSILON);
   }
-  assert.ok(Math.abs(car.pos.z - car.v * ACTOR * dt) < 1e-9);
+  assert.ok(Math.abs(car.pos.z - car.v * ACTOR * TRAVEL_SCALE * dt) < 1e-9);
 });
 
 test('Car.update keeps axis sliding and stops substeps after a full collision', () => {

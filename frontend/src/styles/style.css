@@ -78,8 +78,25 @@
 .feed-bubble.hidden { display: none; }
 
 /* ---------- 카트 레이싱 ---------- */
+.kart-hud { position: absolute; inset: 0; pointer-events: none; color: #fff; font-weight: var(--weight); text-shadow: 2px 2px 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
+.kart-hud-top { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); display: flex; gap: 18px; font-size: 22px; white-space: nowrap; }
+.kart-rank { font-size: 30px; }
 .kart-map { position: absolute; left: 14px; top: 78px; border: var(--edge); border-radius: 6px; image-rendering: auto; }
-.kart-speed { position: absolute; right: 18px; bottom: 44px; color: #fff; font-size: 22px; font-weight: var(--weight); text-shadow: 2px 2px 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
+.kart-speed-box { position: absolute; right: 18px; bottom: 44px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.kart-speed { font-size: 22px; }
+.kart-gauge { width: 150px; height: 12px; border: var(--edge); border-radius: 8px; background: rgba(0, 0, 0, .35); overflow: hidden; opacity: .35; transition: opacity .15s; }
+.kart-gauge.on { opacity: 1; }
+.kart-gauge i { display: block; height: 100%; width: 0; background: #ffffff; }
+.kart-drift i.t1 { background: #5fb4ff; } .kart-drift i.t2 { background: #ffa53a; } .kart-drift i.t3 { background: #c77dff; }
+.kart-boost i { background: #ff7a2a; }
+.kart-alert { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-size: 26px; opacity: 0; transition: opacity .15s; text-align: center; max-width: calc(100vw - 32px); }
+.kart-alert.show { opacity: 1; } .kart-alert.bad { color: #ffb3a8; } .kart-alert.good { color: #c9f7a8; } .kart-alert.gold { color: #ffe066; }
+.kart-opts { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: auto; max-width: calc(100vw - 32px); }
+.kart-opts.racing button:first-child { display: none; } /* 난이도는 출발 전에만 */
+.kart-save { margin: 10px 0; text-align: center; }
+.kart-save.failed p, .kart-save.rejected p { color: #c0392b; }
+.kart-records { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+.kart-records em { color: #e67e22; font-style: normal; }
 
 /* ---------- 코인노래방 리듬게임 ---------- */
 .kara-pick { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 8px; min-width: 320px; pointer-events: auto; text-align: center; }
@@ -158,7 +175,7 @@
 .fashion-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 .fashion-flash.on { animation: snapFlash .35s ease-out; }
 @keyframes snapFlash { from { opacity: .85; } to { opacity: 0; } }
-#miniOverlay:has(.pose-cam) .kart-speed { bottom: 250px; } /* 손 미리보기 위로 */
+#miniOverlay:has(.pose-cam) .kart-speed-box { bottom: 250px; } /* 손 미리보기 위로 */
 
 /* ---------- 시작할 때 조작 고르기 ---------- */
 .ctrl-pick { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); text-align: center; pointer-events: auto; max-width: calc(100vw - 32px); }
@@ -402,6 +419,22 @@ button, input { font-family: inherit; color: inherit; }
 .navigation-hud div span { font-size: 12px; color: var(--sub); }
 .navigation-hud .btn { flex-shrink: 0; padding: 7px 10px; margin: 0; font-size: 12px; }
 @media (max-width: 1000px) { .navigation-hud { top: auto; bottom: 140px; } }
+/* 🏗️ 협동 건설 퀘스트 창 (CoopPanel.jsx) */
+.coop-panel { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; background: var(--panel); color: var(--fg); border-radius: 20px; box-shadow: var(--shadow-md); pointer-events: auto; font-family: 'Gowun Dodum', sans-serif; z-index: 3; }
+.coop-panel b { font-size: 16px; }
+.coop-panel small, .coop-panel > span { font-size: 13px; color: var(--sub); }
+.coop-row { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.coop-time { font-weight: var(--weight); font-variant-numeric: tabular-nums; }
+.coop-bar { height: 12px; border-radius: 999px; background: var(--chip); overflow: hidden; }
+.coop-bar i { display: block; height: 100%; background: var(--green); transition: width .3s; }
+.coop-players { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.coop-players.small { font-size: 12px; flex-direction: row; flex-wrap: wrap; gap: 4px 12px; }
+.coop-players li.me { font-weight: var(--weight); }
+.coop-players em { font-style: normal; color: var(--sub); }
+.coop-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.coop-actions .btn, .coop-confirm .btn { padding: 7px 14px; font-size: 13px; margin: 0; }
+.coop-confirm { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); flex-wrap: wrap; }
+@media (max-width: 1000px) { .coop-panel { top: 64px; } }
 @media (max-width: 480px) { .map-search-result small { display: none; } .map-search-bar input { font-size: 16px; } .map-pick { flex-direction: column; align-items: stretch; } .map-pick-actions .btn { flex: 1; } }
 #clock { position: absolute; left: 20px; bottom: 18px; background: var(--panel); border-radius: 26px; padding: 10px 22px 12px; box-shadow: var(--shadow-md); display: flex; flex-direction: column; }
 #clock small { font-size: 14px; font-weight: var(--weight); color: var(--sub); }

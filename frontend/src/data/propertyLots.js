@@ -1,5 +1,6 @@
 // 서버 필지에는 맵 좌표가 없다. 서울섬 외부 배치는 이 표 하나를 정본으로 쓴다.
-// +z가 건물 정면이며 rotY는 Three.js Y축 회전값이다.
+// +z가 건물 정면이며 rotY는 Three.js Y축 회전값이다. 좌표는 1.5배 넓힌 서울섬(WORLD_SCALE) 기준이다.
+
 export const PROPERTY_CLASS_LAYOUTS = Object.freeze({
   SMALL_GARAGE: Object.freeze({ label: '작은 차고', icon: '🅿️', width: 3.8, depth: 2.8, height: 2.8 }),
   WORKSHOP: Object.freeze({ label: '정비소', icon: '🔧', width: 5.0, depth: 3.4, height: 3.3 }),
@@ -7,11 +8,11 @@ export const PROPERTY_CLASS_LAYOUTS = Object.freeze({
 });
 
 export const PROPERTY_LOTS = Object.freeze([
-  Object.freeze({ parcelCode: 'JONGNO-101', name: '종로 한옥 101호', propertyClass: 'SMALL_GARAGE', x: 15, z: -5, rotY: Math.PI }),
-  Object.freeze({ parcelCode: 'JONGNO-102', name: '종로 한옥 102호', propertyClass: 'SMALL_GARAGE', x: -10, z: -39, rotY: Math.PI }),
-  Object.freeze({ parcelCode: 'JONGNO-201', name: '흥인지문뷰 201호', propertyClass: 'WORKSHOP', x: 2, z: -25, rotY: Math.PI }),
-  Object.freeze({ parcelCode: 'JONGNO-202', name: '흥인지문뷰 202호', propertyClass: 'WORKSHOP', x: -6, z: -45, rotY: -Math.PI / 2 }),
-  Object.freeze({ parcelCode: 'JONGNO-301', name: '종로 펜트하우스 301호', propertyClass: 'SHOP', x: 18.5, z: -12, rotY: -Math.PI / 2 }),
+  Object.freeze({ parcelCode: 'JONGNO-101', name: '종로 한옥 101호', propertyClass: 'SMALL_GARAGE', x: 26, z: -7, rotY: Math.PI / 2 }),
+  Object.freeze({ parcelCode: 'JONGNO-102', name: '종로 한옥 102호', propertyClass: 'SMALL_GARAGE', x: -13, z: -63, rotY: Math.PI }),
+  Object.freeze({ parcelCode: 'JONGNO-201', name: '흥인지문뷰 201호', propertyClass: 'WORKSHOP', x: 3, z: -38.5, rotY: Math.PI }),
+  Object.freeze({ parcelCode: 'JONGNO-202', name: '흥인지문뷰 202호', propertyClass: 'WORKSHOP', x: -9, z: -72.5, rotY: -Math.PI / 2 }),
+  Object.freeze({ parcelCode: 'JONGNO-301', name: '종로 펜트하우스 301호', propertyClass: 'SHOP', x: 32.75, z: -16.5, rotY: Math.PI / 2 }),
 ]);
 
 export const PROPERTY_LOT_BY_CODE = new Map(PROPERTY_LOTS.map((lot) => [lot.parcelCode, lot]));
