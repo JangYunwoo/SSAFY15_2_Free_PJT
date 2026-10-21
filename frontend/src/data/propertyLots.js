@@ -8,11 +8,11 @@ export const PROPERTY_CLASS_LAYOUTS = Object.freeze({
 });
 
 export const PROPERTY_LOTS = Object.freeze([
-  Object.freeze({ parcelCode: 'JONGNO-101', name: '종로 한옥 101호', propertyClass: 'SMALL_GARAGE', x: 21.25, z: -9.5, rotY: 0 }),
+  Object.freeze({ parcelCode: 'JONGNO-101', name: '종로 한옥 101호', propertyClass: 'SMALL_GARAGE', x: 20, z: -9.75, rotY: 0 }),
   Object.freeze({ parcelCode: 'JONGNO-102', name: '종로 한옥 102호', propertyClass: 'SMALL_GARAGE', x: -11, z: -62.5, rotY: Math.PI }),
-  Object.freeze({ parcelCode: 'JONGNO-201', name: '흥인지문뷰 201호', propertyClass: 'WORKSHOP', x: 3, z: -38.5, rotY: Math.PI }),
-  Object.freeze({ parcelCode: 'JONGNO-202', name: '흥인지문뷰 202호', propertyClass: 'WORKSHOP', x: -7.5, z: -73.5, rotY: -Math.PI / 2 }),
-  Object.freeze({ parcelCode: 'JONGNO-301', name: '종로 펜트하우스 301호', propertyClass: 'SHOP', x: 23.25, z: -17.25, rotY: -Math.PI / 2 }),
+  Object.freeze({ parcelCode: 'JONGNO-201', name: '흥인지문뷰 201호', propertyClass: 'WORKSHOP', x: 1.75, z: -38, rotY: Math.PI }),
+  Object.freeze({ parcelCode: 'JONGNO-202', name: '흥인지문뷰 202호', propertyClass: 'WORKSHOP', x: -7, z: -73.75, rotY: -Math.PI / 2 }),
+  Object.freeze({ parcelCode: 'JONGNO-301', name: '종로 펜트하우스 301호', propertyClass: 'SHOP', x: 23.25, z: -17.5, rotY: -Math.PI / 2 }),
 ]);
 
 export const PROPERTY_LOT_BY_CODE = new Map(PROPERTY_LOTS.map((lot) => [lot.parcelCode, lot]));

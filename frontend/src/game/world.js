@@ -152,6 +152,21 @@ function groundDetailMat(m) {
   return m;
 }
 
+// 가로등이 차도 칸 가장자리에서 떨어질 거리 (차 반폭 0.375 + 판정 0.12 + 여유)
+const LAMP_ROAD_CLEAR = 0.75;
+// (x, z) 에서 r 안에 시멘트 차도 칸(roadClass)의 사각형이 있는지
+function nearRoadTile(m, x, z, r) {
+  if (!m.roadClass) return false;
+  const [cx, cz] = m.t(x, z), R = Math.ceil(r) + 1;
+  for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+    const tx = cx + dx, tz = cz + dz;
+    if (!m.inb(tx, tz) || !m.roadClass[m.i(tx, tz)]) continue;
+    const x0 = tx - HX, z0 = tz - HZ;
+    if (Math.hypot(Math.max(x0 - x, x - x0 - 1, 0), Math.max(z0 - z, z - z0 - 1, 0)) < r) return true;
+  }
+  return false;
+}
+
 export class World {
   constructor() {
     this.scene = new THREE.Scene();
@@ -560,7 +575,7 @@ export class World {
     }
   }
 
-  // ---------- 가로등: 길가에 띄엄띄엄, 밤에 불이 켜짐 ----------
+  // ---------- 가로등: 길가에 띄엄띄엄, 밤에 불이 켜짐 · 차도 칸에서 LAMP_ROAD_CLEAR 넘게 떨어진 자리만 ----------
   buildLamps(wideAt) {
     const m = this.map, spots = [];
     const taken = new Set();
@@ -573,6 +588,7 @@ export class World {
       const ck = `${Math.floor(tx / 7)},${Math.floor(tz / 7)}`;
       if (taken.has(ck) || (tx * 7 + tz * 13) % 5) continue;
       const x = tx + 0.5 - HX - dir[0] * 0.3, z = tz + 0.5 - HZ - dir[1] * 0.3;
+      if (nearRoadTile(m, x, z, LAMP_ROAD_CLEAR)) continue;
       // 안내판 바로 앞에 서서 글씨를 가리지 않게
       if (this.signSpots.some((p) => Math.hypot(x - p.x, z - p.z) < (p.r ?? LAMP_SIGN_CLEAR))) continue;
       taken.add(ck);

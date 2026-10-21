@@ -32,6 +32,13 @@ test('all seeded parcels have one class-specific Jongno lot beside a road', () =
       assert.notEqual(map.zone[k], ZN.LANDMARK, `${lot.parcelCode}: overlaps landmark zone`);
       assert.equal(map.railReserve[k], 0, `${lot.parcelCode}: overlaps railway reserve`);
     }
+    // 건물 바닥(= 충돌 상자) 사각형 전체가 차도 칸에 걸치지 않음 (차가 바깥 차로에 설 수 있게)
+    const b = propertyLotBounds(lot);
+    for (let z = Math.floor(b.z0) - 1; z <= Math.ceil(b.z1); z++) for (let x = Math.floor(b.x0) - 1; x <= Math.ceil(b.x1); x++) {
+      if (!map.roadClass[map.i(...map.t(x + 0.5, z + 0.5))]) continue;
+      const gap = Math.hypot(Math.max(x - b.x1, b.x0 - (x + 1), 0), Math.max(z - b.z1, b.z0 - (z + 1), 0));
+      assert.ok(gap >= 0.1, `${lot.parcelCode}: building touches the road at ${x}, ${z}`);
+    }
     const door = propertyLotDoor(lot), doorTile = map.i(...map.t(door.x, door.z));
     assert.ok(map.roadClass[doorTile] > 0, `${lot.parcelCode}: entrance is not beside a road`);
   }
