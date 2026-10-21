@@ -4,6 +4,7 @@ import { basic, rbox, toonMat } from './toon.js';
 import { Merger, vcMat, lmat } from './city.js';
 import { LANDMARKS, GU } from './seoulMap.js';
 import { box, mat, makeSign, makeChicken } from './world.js';
+import { placeFruitModel } from './fruitModels.js';
 import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
 import { buildWorldcupStadium } from './worldcupStadium.js';
@@ -437,8 +438,18 @@ const B = {
       for (const px of [-0.9, 0.9]) for (const pz of [-0.4, 0.4]) box(0.1, 1.9, 0.1, '#6b3b1c', px, 0.95, pz, st);
       const awn = stripeTexture(a, b); awn.repeat.set(2, 1);
       box(2.1, 0.12, 1.3, toonMat({ map: awn }), 0, 1.95, 0.1, st).rotation.x = 0.18;
-      const fruit = [['#e8413a', '#ff9a2e'], ['#9b5de5', '#f2c21b'], ['#7a4a26', '#5fae3e']][i];
-      for (let j = 0; j < 6; j++) box(0.2, 0.2, 0.2, fruit[j % 2], -0.6 + (j % 3) * 0.6, 0.92, -0.15 + Math.floor(j / 3) * 0.3, st);
+      // 가판대마다 과일 세 종류, 칸마다 세 개씩 소복이 (수박은 크게 하나)
+      const kinds = [['redApple', 'peach', 'watermelon'], ['grape', 'banana', 'orange'], ['apple', 'mango', 'orange']][i];
+      // 혼자 서 있기 어려운 과일은 옆으로 넘어진 듯 눕힘 (포도는 좌우 번갈아, 망고는 원래 기운 쪽으로)
+      const lie = (kind, n) => (kind === 'grape' ? (n % 2 ? -1.45 : 1.45) : kind === 'mango' ? -1.2 : 0);
+      kinds.forEach((kind, k) => {
+        const spots = kind === 'watermelon' ? [[0, 0, 0.78]] : [[-0.13, -0.14, 0.64], [0.13, -0.14, 0.64], [0, 0.13, 0.64]];
+        spots.forEach(([x, z, sc], n) => {
+          const f = placeFruitModel(kind, sc, lie(kind, n));
+          f.position.set(-0.6 + k * 0.6 + x, 0.8, z); f.rotation.y = (k * 2 + n) * 1.3 - 0.4;
+          st.add(f);
+        });
+      });
       add(st);
     });
     col(-3.3, 3.3, -1.1, -0.1);
