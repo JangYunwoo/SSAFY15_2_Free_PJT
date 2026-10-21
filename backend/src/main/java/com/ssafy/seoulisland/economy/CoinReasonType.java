@@ -30,5 +30,7 @@ public enum CoinReasonType {
     PROPERTY_INCOME,
     /** 강원 카지노 777 게임 판돈과 당첨금 (V39). */
     CASINO_BET,
-    CASINO_PRIZE
+    CASINO_PRIZE,
+    /** 차종 · 등급 성능 모델 구매 (V41). 계정 단위 소유, 보관 칸 안 씀. */
+    VEHICLE_MODEL_PURCHASE
 }

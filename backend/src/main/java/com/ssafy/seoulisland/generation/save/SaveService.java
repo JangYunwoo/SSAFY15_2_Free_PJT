@@ -14,6 +14,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.vehiclemodel.VehicleModelService;
 import com.ssafy.seoulisland.asset.AssetFile;
 import com.ssafy.seoulisland.asset.AssetFileRepository;
 import com.ssafy.seoulisland.asset.AssetFileRole;
@@ -105,13 +106,15 @@ public class SaveService {
     private final VehicleCapacityPolicy capacity;
     private final ObjectMapper json;
     private final CustomizationStore customizations;
+    private final VehicleModelService vehicleModels;
 
     public SaveService(GenerationJobRepository jobs, GenerationArtifactRepository artifacts,
             GeneratedAssetRepository generatedAssets, OwnedAssetRepository ownedAssets,
             AssetFileRepository assetFiles, AssetTransferRepository assetTransfers,
             VehicleInstanceRepository vehicleInstances, GamePlayerRepository players,
             BusinessOperationRepository operations, CoinTransactionRepository coinTransactions,
-            VehicleCapacityPolicy capacity, ObjectMapper json, CustomizationStore customizations) {
+            VehicleCapacityPolicy capacity, ObjectMapper json, CustomizationStore customizations,
+            VehicleModelService vehicleModels) {
         this.jobs = jobs;
         this.artifacts = artifacts;
         this.generatedAssets = generatedAssets;
@@ -125,6 +128,7 @@ public class SaveService {
         this.capacity = capacity;
         this.json = json;
         this.customizations = customizations;
+        this.vehicleModels = vehicleModels;
     }
 
     @Transactional
@@ -415,8 +419,19 @@ public class SaveService {
         VehicleTemplateDetail template = null;
         if (instance != null) {
             VehicleTemplate tpl = instance.getVehicleTemplate();
+            // 성능 모델(V41): 이 차에 적힌 모델을 지금 주인이 가졌으면 그 physics 를 템플릿 값 위에 덮는다
+            //  (겉모습 · 붙임새는 그대로). 없거나 거래로 주인이 바뀌어 새 주인이 안 가졌으면 템플릿 값 그대로
+            JsonNode physics = readJson(tpl.getPhysicsConfigJson());
+            JsonNode model = null;
+            var effective = vehicleModels.effectiveModel(asset.getId(), asset.getOwnerPlayer().getId());
+            if (effective.isPresent() && physics instanceof tools.jackson.databind.node.ObjectNode base) {
+                var merged = base.deepCopy();
+                merged.setAll((tools.jackson.databind.node.ObjectNode) json.valueToTree(vehicleModels.physicsOf(effective.get())));
+                physics = merged;
+                model = json.valueToTree(vehicleModels.view(effective.get(), true));
+            }
             template = new VehicleTemplateDetail(tpl.getCode(), tpl.getVersion(),
-                    readJson(tpl.getPhysicsConfigJson()), readJson(tpl.getAttachmentConfigJson()));
+                    physics, readJson(tpl.getAttachmentConfigJson()), model);
         }
         return new ActiveVehicleDetail(
                 selection.getWorld().getId(),

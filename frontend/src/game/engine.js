@@ -38,10 +38,12 @@ import { interactionProximity } from './interactionZone.js';
 import { cabPlaces } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
-import { Car } from './car.js';
+import { Car, DEFAULT_TEMPLATE } from './car.js';
 import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWheels } from './myVehicle.js';
 import { chassisFor, mountBody } from '../vehicle/drawing3d/chassis.js';
 import { disposeModel } from '../vehicle/drawing3d/generate.js';
+import { applyVehicleModel } from '../api/vehicleModelApi.js';
+import { STARTER as STARTER_MODEL } from './vehicleModels.js';
 import { KartRecorder } from './minigames/kartRecord.js';
 import { kartRaceApi } from '../api/kartRaceApi.js';
 import { CUSTOM_ITEMS } from '../data/customization.js';
@@ -762,7 +764,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 🎨 그린 탈것 (그림 → 3D 실루엣): 몸통을 공통 섀시(chassisFor · mountBody)에 얹어 내 차로 쓴다
   //  고른 동안(drawnRide)은 서버 차를 다시 끼워도(equipMyCar) 마지막에 다시 얹는다. 서버 차를 고르면 내려놓음
   //  성능은 physics(차종 프리셋)로만 바뀌고 겉모습과 무관. 다른 주민에게는 기본 차로 보인다 (서버에 없는 몸통)
-  let drawnRide = null; // { model, physics, base: { body, tpl, wheels } }
+  let drawnRide = null; // { model, physics, modelCode, base: { body, tpl, wheels } }
+  let localModel = null; // 서버 차가 없을 때(손님 · 아직 안 고름) 이번 판 기본 차에 입힌 성능 { modelCode, physics }
   function mountDrawn() {
     const { model, physics } = drawnRide;
     drawnRide.base ??= { body: car.body, tpl: car.tpl, wheels: car.wheels.map((w) => w.visible) };
@@ -776,6 +779,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     car.setTemplate(b.tpl); car.setBody(b.body);
     car.wheels.forEach((w, i) => { w.visible = b.wheels[i] ?? true; });
     drawnRide.base = null;
+  }
+  function clearLocalModel() {
+    if (!localModel) return;
+    localModel = null;
+    if (!drawnRide && !myVehicleAssetId) car.setTemplate({ ...car.tpl, physics: { ...DEFAULT_TEMPLATE.physics } });
   }
   function dropDrawn() {
     if (!drawnRide) return;
@@ -825,7 +833,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   // 그린 탈것을 내 차로 → 차고를 닫고 내 옆에 부른다 (E 로 타기). 이전 그린 탈것의 GPU 자원은 놓음
-  function rideDrawnVehicle(model, physics = null) {
+  // perf = { modelCode, physics } (상점 목록의 보유 모델). 없으면 기본 성능
+  function rideDrawnVehicle(model, perf = null) {
+    const physics = perf?.physics ?? null;
     if (mode !== 'world') { toast('섬 밖에서는 탈 수 없어요. 밖으로 나가서 다시 해 주세요'); return false; }
     if (car.driving) { toast('차에서 내린 다음 바꿀 수 있어요'); return false; }
     if (drawnRide && drawnRide.model !== model) {
@@ -834,7 +844,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     unmountDrawn();
     model.kept = true; // 차고 화면이 닫혀도 몸통 자원을 놓지 않게 (이제 섬의 차가 주인)
-    drawnRide = { model, physics, base: null };
+    drawnRide = { model, physics, modelCode: perf?.modelCode ?? STARTER_MODEL, base: null };
     mountDrawn();
     sharedVehicle = null; net.vehicleChanged(null); myVehicleAssetId = null; myVehicleDetail = null;
     ui.set({ garage: null }); canvas.focus({ preventScroll: true });
@@ -1732,7 +1742,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 시작 화면 · 주민 만들기
     async adoptAccount(me) {
       marketAppearance.clear();
-      dropDrawn(); // 계정이 바뀌면 이전 주민의 그린 탈것을 내려놓음
+      dropDrawn(); clearLocalModel(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능을 내려놓음
       quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null);
       housing.reset(); ui.set({ home: null });
       await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
@@ -1743,7 +1753,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     endSession() {
       marketAppearance.clear();
-      dropDrawn(); // 계정이 바뀌면 이전 주민의 그린 탈것을 내려놓음
+      dropDrawn(); clearLocalModel(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능을 내려놓음
       quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); save.guest(); housing.reset(); ui.set({ home: null });
       voice.setMutedList([]);
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
@@ -1827,6 +1837,33 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     closeGarage() { ui.set({ garage: null }); canvas.focus({ preventScroll: true }); },
     refreshMyCar: () => equipMyCar(),
     rideDrawnVehicle,
+    // 지금 탈것의 성능 모델 코드 (상점의 '사용 중' 표시)
+    currentModelCode() {
+      if (drawnRide) return drawnRide.modelCode ?? STARTER_MODEL;
+      if (myVehicleAssetId) return myVehicleDetail?.vehicleTemplate?.model?.modelCode ?? STARTER_MODEL;
+      return localModel?.modelCode ?? STARTER_MODEL;
+    },
+    // 산(보유) 모델을 지금 탈것에 입힌다. 겉모습은 그대로, 성능만.
+    //  그린 탈것 → 섀시에 새 physics 로 다시 얹음 · 저장한 서버 차 → 서버가 소유 확인 후 저장(PUT) → 다시 받음
+    //  서버 차가 없으면(손님 · 아직 안 고름) 이번 판 기본 차에만
+    async applyVehicleModel(m) {
+      if (car.driving) { toast('차에서 내린 다음 바꿀 수 있어요'); return { applied: false }; }
+      if (!m?.owned) return { applied: false, reason: 'not-owned' };
+      if (drawnRide) {
+        unmountDrawn();
+        drawnRide.physics = m.physics; drawnRide.modelCode = m.modelCode;
+        mountDrawn();
+        return { applied: true, target: 'drawn' };
+      }
+      if (myVehicleAssetId) {
+        await applyVehicleModel(myVehicleAssetId, m.modelCode);
+        await equipMyCar();
+        return { applied: true, target: 'vehicle' };
+      }
+      localModel = { modelCode: m.modelCode, physics: m.physics };
+      car.setTemplate({ ...car.tpl, physics: { ...car.tpl.physics, ...m.physics } });
+      return { applied: true, target: 'local' };
+    },
     get drawnVehicle() { return drawnRide?.model ?? null; },
     // 차고에서 색을 저장함: 지금 타는 그 차면 바로 입힘 (GLB 다시 안 받음). 다른 주민에게는 서버가 알림
     myCarAppearanceSaved(vehicleAssetId, appearance) {
