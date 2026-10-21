@@ -7,6 +7,17 @@ export const BUILDING_ASSETS = {
   clinic: { file: 'urban_corner_clinic', scale: 0.34, height: 15.09, collision: [-5.5, 5.5, -3.5, 3.3] },
   cardealer: { file: 'vovol_car_showroom', scale: 0.19, height: 18.97, collision: [-12.2, 12.2, -7.2, 7.2] },
   noryangjin: { file: 'noryangjin_fish_market', scale: 0.12, height: 19.02, collision: [-25.5, 25.5, -9.25, 10.05] },
+  king_sejong: { file: 'king_sejong_statue', scale: 0.27, height: 7.42, collision: [-4.25, 4.25, -3.15, 3.15] },
+  yi_sun_sin: { file: 'yi_sun_sin_statue', scale: 0.22, height: 12.462, collision: [-3.4, 3.4, -2.9, 2.9] },
+  dongnimmun: {
+    file: 'dongnimmun_gate', scale: 0.19, height: 14.22,
+    // 아치 중앙과 앞마당은 열고 교각·전면 돌기둥·표석만 막는다.
+    collisions: [
+      [-6.1, -3.3, -2.8, 2.8], [3.3, 6.1, -2.8, 2.8],
+      [-5.7, -3.6, 4.725, 6.575], [3.6, 5.7, 4.725, 6.575],
+      [-4.55, -4.15, 6.55, 6.85],
+    ],
+  },
 };
 
 // 물길과 기존 시설 사이의 마른 땅. 부지 전체를 예약해 나무·선로가 건물을 관통하지 않게 한다.
