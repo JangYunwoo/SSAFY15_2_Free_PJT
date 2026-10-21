@@ -5,6 +5,7 @@ import { rng } from './rng.js';
 import { NX, NZ, HX, HZ, T, WK, ZN, EX, RC, geo } from './mapConst.js';
 import { planTransport } from './transportPlan.js';
 import { isRoadSpeedTile } from './roadPlan.js';
+import { CAFE_SITES } from './buildingAssets.js';
 
 export { NX, NZ, GU, HX, HZ, T, WK, ZN, EX, RC, geo };
 // 맵 배율: 맵(칸·건물·나무)은 그대로 두고 섬 위의 사람·차·카메라를 1/MAP_SCALE 로 줄여서
@@ -66,7 +67,7 @@ export const LANDMARKS = [
   // 편집샵은 성수동 카페거리(스트리트 스냅) 바로 뒤에 있어서 가려졌음 → 같은 줄 동쪽 빈 땅으로 (어린이대공원 앞)
   { id: 'boutique', gu: '성동구', x: 55.5, z: 11.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },  // 성수동 편집샵
   { id: 'salon', gu: '마포구', x: -31.8, z: 2.2, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 홍대 미용실
-  { id: 'cardealer', gu: '노원구', x: 60, z: -65, hw: 4.8, hd: 2.4, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 자동차 매장 (도봉운전면허시험장 옆 · 주민 자동차 디자인 사고팔기)
+  { id: 'cardealer', gu: '노원구', x: 60, z: -65, hw: 4.8, hd: 2.4, zone: 1, ground: 'plaza', door: [-1.615, 2.6] },   // VOVOL 자동차 매장 (기존 위치 · 모델 왼쪽 현관에 접근로 연결)
   { id: 'myhome', gu: '종로구', x: 26.0, z: -10.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 내 집 (흥인지문 북쪽 · 팔각정에 자리를 내줌)
   { id: 'bank', gu: '중구', x: 2.1, z: 1.6, hw: 3.4, hd: 2.6, zone: 1, ground: 'plaza', door: [0, 3.2] },   // 서울섬 은행 (한국은행 구 본관 모델 · 숭례문과 명동 사이 · 로또 · 대출)
   // 강남
@@ -94,6 +95,7 @@ export const LANDMARKS = [
   // 한강 위/섬
   { id: 'nodeul', gu: '용산구', x: -10.5, z: 33.5, hw: 2.4, hd: 1.0, zone: 1, island: true },
   { id: 'sebitseom', gu: '서초구', x: 10.5, z: 36.5, hw: 1.6, hd: 1.0, zone: 1, inRiver: true },
+  ...CAFE_SITES,
 ];
 
 // 숲(산이 있던 자리 → 평지 숲)

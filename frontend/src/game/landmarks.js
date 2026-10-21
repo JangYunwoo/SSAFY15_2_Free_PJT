@@ -6,6 +6,7 @@ import { LANDMARKS, GU } from './seoulMap.js';
 import { box, mat, makeSign, makeChicken } from './world.js';
 import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
+import { CAFE_BUILDERS } from './seoulBuildingModels.js';
 import { buildWorldcupStadium } from './worldcupStadium.js';
 import { buildJamsilBallpark } from './jamsilBallpark.js';
 import { buildGocheokDome } from './gocheokDome.js';
@@ -836,6 +837,7 @@ function world_ltree(tree) { tree(2.6, 1.6, 'round', 1.25); }
 // 비행기 (공항·하늘)
 // 상점·내 집 건물 (shops.js)
 Object.assign(B, SHOP_BUILDERS);
+Object.assign(B, CAFE_BUILDERS);
 
 export function makePlane(body = '#ffffff', stripe = '#2f6fd8') {
   const g = new THREE.Group();
