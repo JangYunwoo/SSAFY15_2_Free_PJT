@@ -55,13 +55,18 @@ public class CoopSites {
         }
     }
 
-    /** 판 하나의 조립 수를 현장에 더한다. 같은 판을 다시 불러도 한 번만 오른다 */
+    /**
+     * 판 하나의 조립 수를 현장에 더한다. 같은 판을 다시 불러도 한 번만 오른다.
+     *
+     * <p>현장 행을 먼저 잠그고 나서 기여 행을 넣는다. 반대로 하면 기여 행의 외래 키가 현장 행에 공유 잠금을 걸어서,
+     * 동시에 끝난 두 판이 서로의 잠금을 기다리며 교착된다 (CoopPostgresTest 가 실제로 재현함).
+     */
     @Transactional
     public Applied apply(UUID sessionId, String siteId, int delta) {
-        int inserted = db.sql("INSERT INTO site_contributions(session_id,site_id,delta) VALUES(?,?,?) ON CONFLICT (session_id) DO NOTHING")
-                .params(sessionId, siteId, delta).update();
         Map<String, Object> row = db.sql("SELECT progress,max_progress,stage FROM site_progress WHERE site_id=? FOR UPDATE")
                 .param(siteId).query().singleRow();
+        int inserted = db.sql("INSERT INTO site_contributions(session_id,site_id,delta) VALUES(?,?,?) ON CONFLICT (session_id) DO NOTHING")
+                .params(sessionId, siteId, delta).update();
         int progress = ((Number) row.get("progress")).intValue();
         int max = ((Number) row.get("max_progress")).intValue();
         int oldStage = ((Number) row.get("stage")).intValue();
