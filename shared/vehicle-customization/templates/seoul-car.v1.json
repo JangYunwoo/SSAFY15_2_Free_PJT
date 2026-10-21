@@ -1,0 +1,280 @@
+{
+  "kind": "VehicleTemplate",
+  "manifestVersion": 1,
+  "templateCode": "seoul-car",
+  "templateVersion": 1,
+  "description": "frontend/src/game/car.js makeBody() 절차형 기준 차량. 좌우 옆면 2D 템플릿과 3D decal surface 가 같은 canonical side projection 에서 나온다. 통합 리드만 수정한다. assets 의 PNG 는 tools/build-template-assets.mjs 가 이 projection 으로 만든다.",
+  "logicalSize": {
+    "width": 1024,
+    "height": 512
+  },
+  "colorSpace": "srgb",
+  "alpha": "straight",
+  "supportedSides": [
+    "left",
+    "right"
+  ],
+  "orientation": {
+    "vehicleFrame": "three.js Y-up, 오른손 좌표. 차량 전방 +z, 위 +y, 운전자 기준 왼쪽 +x, 오른쪽 -x",
+    "imageFront": "right",
+    "u": "px / width. 차량 후방(-z)에서 전방(+z)으로 증가. left·right 모두 같다",
+    "v": "py / height. 위에서 아래로 증가",
+    "rightSideMirroring": "none. 오른쪽 면을 암묵적으로 좌우 반전하지 않는다. 바깥에서 보면 left 템플릿은 거울상으로 보인다 (left 면은 +x 에서 -x 를 보므로 전방이 화면 왼쪽). 좌우 반전은 decal.flipX 로만 한다",
+    "decalAnchor": "center",
+    "decalScale": "렌더 폭 / logicalSize.width, 원본 종횡비 유지",
+    "rotation": "degree, 이미지 좌표(y 아래)에서 시계 방향 +, [-180, 180)",
+    "transformOrder": [
+      "translateToCenter",
+      "flipX",
+      "scale",
+      "rotation",
+      "opacity",
+      "zOrder"
+    ]
+  },
+  "projection": {
+    "description": "픽셀 (px, py) ↔ 차량 local 좌표. 두 면이 같은 식을 쓰고 x 만 면 법선으로 정한다",
+    "metersPerPixel": 0.00253906,
+    "zFromU": {
+      "origin": -1.3,
+      "span": 2.6
+    },
+    "yFromV": {
+      "origin": 1.3,
+      "span": -1.3
+    },
+    "sampleRule": "마스크 판정은 픽셀 중심 (px + 0.5, py + 0.5) 에서 한다. 경계 포함 여부: 사각형은 [x0, x1) × [y0, y1), 원은 d < r, 고리는 r0 <= d < r1"
+  },
+  "regions": {
+    "bodyPanel": {
+      "shape": "roundedRect",
+      "x0": 24,
+      "y0": 228,
+      "x1": 1000,
+      "y1": 394,
+      "radius": 40,
+      "meshTag": "body"
+    },
+    "wheelArches": [
+      {
+        "shape": "circle",
+        "cx": 177.2308,
+        "cy": 401.7231,
+        "radius": 126,
+        "meshTag": "protected-wheel",
+        "note": "rear wheel z=-0.85 y=0.28. body mask 에서 빠진다"
+      },
+      {
+        "shape": "circle",
+        "cx": 846.7692,
+        "cy": 401.7231,
+        "radius": 126,
+        "meshTag": "protected-wheel",
+        "note": "front wheel z=+0.85 y=0.28"
+      }
+    ],
+    "archTrims": [
+      {
+        "shape": "ring",
+        "cx": 177.2308,
+        "cy": 401.7231,
+        "r0": 126,
+        "r1": 138,
+        "color": "#34343C",
+        "meshTag": "protected-wheel"
+      },
+      {
+        "shape": "ring",
+        "cx": 846.7692,
+        "cy": 401.7231,
+        "r0": 126,
+        "r1": 138,
+        "color": "#34343C",
+        "meshTag": "protected-wheel"
+      }
+    ],
+    "lights": [
+      {
+        "shape": "rect",
+        "x0": 26,
+        "y0": 296,
+        "x1": 40,
+        "y1": 326,
+        "color": "#FF6B6B",
+        "meshTag": "protected-light",
+        "note": "후미 측면 표시등"
+      },
+      {
+        "shape": "rect",
+        "x0": 984,
+        "y0": 296,
+        "x1": 998,
+        "y1": 326,
+        "color": "#FFB347",
+        "meshTag": "protected-light",
+        "note": "전방 측면 표시등"
+      }
+    ],
+    "secondaryBand": {
+      "shape": "rect",
+      "x0": 0,
+      "y0": 358,
+      "x1": 1024,
+      "y1": 398,
+      "meshTag": "secondary",
+      "note": "car.js 흰 줄 rbox(1.52, 0.1, 2.62) @ y=0.34 의 옆면"
+    }
+  },
+  "masks": {
+    "body": "bodyPanel − wheelArches",
+    "protected": "body ∩ (archTrims ∪ lights)",
+    "secondary": "body ∩ secondaryBand − protected"
+  },
+  "composite": {
+    "description": "frontend/src/vehicle/compositor.js 하나가 편집기 preview 와 주행 CanvasTexture 를 모두 만든다. 백엔드·worker 는 합성하지 않는다",
+    "order": [
+      "bodyColor",
+      "secondary",
+      "decals",
+      "shade",
+      "reflection",
+      "protected",
+      "bodyMask"
+    ],
+    "quantize": "각 단계가 끝날 때마다 채널을 floor(v + 0.5) 로 0..255 정수에 저장한다",
+    "bodyColor": "모든 픽셀 RGB = bodyColor, A = 255",
+    "secondary": "secondary mask 픽셀 RGB = secondaryColor",
+    "decals": {
+      "selection": "decal.side 가 이 면인 것만, 배열 순서대로",
+      "inverseMapping": "dx = px+0.5-cx, dy = py+0.5-cy (cx = x*width, cy = y*height); lx = c*dx + s*dy; ly = -s*dx + c*dy; k = imageWidth/(scale*width); sx = lx*k; sy = ly*k; flipX 이면 sx = -sx; ix = sx + imageWidth/2; iy = sy + imageHeight/2",
+      "trig": "c = q(cos θ), s = q(sin θ), q(v) = Math.round(v * 1e9) / 1e9, θ = rotation*π/180. rotation 이 90 의 배수면 정확한 0/±1",
+      "sampling": "texel 중심 (i+0.5) 기준 bilinear, 이미지 밖 texel 은 투명(0). premultiplied 로 보간",
+      "tint": "stock decal 의 tint 가 secondary 면 RGB 를 secondaryColor 로 바꾼 뒤 보간 (alpha 유지)",
+      "blend": "P = Σ w·rgb·A/255 (premultiplied, 0..255), Aₛ = Σ w·A; a = Aₛ/255 × opacity; out = P × opacity + dst × (1 − a) (source-over, 바탕은 불투명)"
+    },
+    "shade": {
+      "kind": "verticalMultiply",
+      "top": 228,
+      "bottom": 394,
+      "strength": 0.12,
+      "formula": "t = clamp((py+0.5-top)/(bottom-top), 0, 1); rgb *= 1 - strength*t*t"
+    },
+    "reflection": {
+      "matte": [],
+      "glossy": [
+        {
+          "center": 252,
+          "halfWidth": 14,
+          "alpha": 0.2
+        }
+      ],
+      "metallic": [
+        {
+          "center": 252,
+          "halfWidth": 16,
+          "alpha": 0.28
+        },
+        {
+          "center": 330,
+          "halfWidth": 10,
+          "alpha": 0.12
+        }
+      ],
+      "formula": "a = alpha * max(0, 1 - |py+0.5-center|/halfWidth); rgb = rgb + (255-rgb)*a (밴드마다 차례로)"
+    },
+    "protected": "protected mask 픽셀을 그 영역 color 로 불투명하게 덮는다 (decal 이 덮을 수 없다)",
+    "bodyMask": "body mask 밖 픽셀은 RGBA 모두 0. 안은 A = 255. Canvas destination-in 과 같은 결과"
+  },
+  "assets": {
+    "bodyMask": {
+      "path": "seoul-car/v1/body-mask.png",
+      "rawRgbaSha256": "577193f56a9303ca0c4d22961a6975e272906f1be6b9b6d6bbd4d859f83b7053"
+    },
+    "secondaryMask": {
+      "path": "seoul-car/v1/secondary-mask.png",
+      "rawRgbaSha256": "e18916f8d2505752933cca5c9a2ef43f533c06749d934edb101677e49c5cb733"
+    },
+    "protectedMask": {
+      "path": "seoul-car/v1/protected-mask.png",
+      "rawRgbaSha256": "dcca1c0fdf4c2907049efaf1783b7f68c84b313f6912f046dd434b99079b2515"
+    },
+    "baseImage": {
+      "path": "seoul-car/v1/base.png",
+      "rawRgbaSha256": "be940e5770775f79a97533f7fd9dd49831b70e586cdc7a6201b465f8faac87d8",
+      "note": "편집기 바탕 그림(차 윤곽·바퀴·창). 합성 결과 raw RGBA 에는 들어가지 않는 표시용"
+    },
+    "maskEncoding": "1024x512 RGBA PNG, 마스크 안 = (255,255,255,255), 밖 = (0,0,0,0). 해시는 PNG 바이트가 아니라 decode 한 raw RGBA 의 SHA-256"
+  },
+  "surface3d": {
+    "description": "주 차체 box 좌우 옆면에 붙는 decal geometry. frontend/src/vehicle/vehicleAppearance.js 가 이 값만 읽어 만든다",
+    "sides": {
+      "left": {
+        "normal": [
+          1,
+          0,
+          0
+        ],
+        "meshTag": "decal-surface-left"
+      },
+      "right": {
+        "normal": [
+          -1,
+          0,
+          0
+        ],
+        "meshTag": "decal-surface-right"
+      }
+    },
+    "origin": "u=0,v=0 → (z=-1.3, y=1.3). 크기 2.6 m × 1.3 m",
+    "uAxis": [
+      0,
+      0,
+      1
+    ],
+    "vAxis": [
+      0,
+      -1,
+      0
+    ],
+    "sizeM": {
+      "u": 2.6,
+      "v": 1.3
+    },
+    "grid": {
+      "cellsU": 128,
+      "cellsV": 64,
+      "keepCell": "셀 안에 body mask 픽셀이 하나라도 있으면 남긴다"
+    },
+    "conform": "각 격자 점에서 법선 반대 방향으로 meshTag body·secondary mesh 에 raycast 한 첫 교점 + geometryOffset × 법선",
+    "geometryOffsetM": 0.003,
+    "threeUv": {
+      "u": "u",
+      "v": "1 - v",
+      "textureFlipY": true
+    },
+    "material": {
+      "type": "MeshToonMaterial (toon.js toonMat, color 생략 = 보정 없는 흰색)",
+      "transparent": true,
+      "alphaTest": 0.5,
+      "depthWrite": false,
+      "depthTest": true,
+      "polygonOffset": true,
+      "polygonOffsetFactor": -2,
+      "polygonOffsetUnits": -2,
+      "side": "FrontSide",
+      "textureColorSpace": "SRGBColorSpace",
+      "textureFilter": "LinearFilter, mipmap 없음"
+    },
+    "renderOrder": 2
+  },
+  "meshTags": [
+    "body",
+    "secondary",
+    "protected-glass",
+    "protected-wheel",
+    "protected-light",
+    "interior",
+    "decal-surface-left",
+    "decal-surface-right"
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seoulisland.local/schemas/vehicle-customization/customization-v1.schema.json",
+  "title": "Customization v1",
+  "description": "차량 꾸미기 정본 데이터. 수동 편집기와 사진 분석 worker 가 같은 구조를 만든다. 이 파일은 통합 리드만 수정한다. 각 언어 adapter 는 docs/api/vehicle-customization-api.md §1 의 'schema subset' 키워드만 해석한다.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "vehicleAssetId",
+    "templateCode",
+    "templateVersion",
+    "bodyColor",
+    "secondaryColor",
+    "finish",
+    "decals",
+    "source"
+  ],
+  "properties": {
+    "version": {
+      "description": "schema version. v1 문서는 항상 1. 필드가 추가되면 새 schema 파일과 새 version 을 만든다.",
+      "const": 1
+    },
+    "vehicleAssetId": {
+      "description": "owned_assets.id (UUID, 소문자 hex)",
+      "$ref": "#/$defs/uuid"
+    },
+    "templateCode": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+    },
+    "templateVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "bodyColor": { "$ref": "#/$defs/hexColor" },
+    "secondaryColor": { "$ref": "#/$defs/hexColor" },
+    "finish": {
+      "type": "string",
+      "enum": ["matte", "glossy", "metallic"]
+    },
+    "decals": {
+      "description": "배열 순서가 z-order 다. 앞 요소가 먼저(아래에) 그려진다.",
+      "type": "array",
+      "maxItems": 10,
+      "items": { "$ref": "#/$defs/decal" }
+    },
+    "source": {
+      "description": "manual: 직접 만듦 · image: 사진 분석 결과를 수정 없이 저장 · mixed: 사진 결과를 사용자가 수정함 (mixed 에서 image 로 돌아가지 않음)",
+      "type": "string",
+      "enum": ["manual", "image", "mixed"]
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "hexColor": {
+      "description": "sRGB 8bit, 대문자 #RRGGBB",
+      "type": "string",
+      "pattern": "^#[0-9A-F]{6}$"
+    },
+    "unit": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "decalRef": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "stockId"],
+          "properties": {
+            "kind": { "const": "stock" },
+            "stockId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "fileId"],
+          "properties": {
+            "kind": { "const": "upload" },
+            "fileId": { "$ref": "#/$defs/uuid" }
+          }
+        }
+      ]
+    },
+    "decal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "side", "x", "y", "scale", "rotation", "flipX", "opacity"],
+      "properties": {
+        "ref": { "$ref": "#/$defs/decalRef" },
+        "side": { "type": "string", "enum": ["left", "right"] },
+        "x": { "description": "decal 중심의 가로 위치. 템플릿 좌상단 0, 우단 1", "$ref": "#/$defs/unit" },
+        "y": { "description": "decal 중심의 세로 위치. 템플릿 상단 0, 하단 1", "$ref": "#/$defs/unit" },
+        "scale": {
+          "description": "decal 렌더 폭 / 템플릿 폭. 원본 종횡비 유지",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "rotation": {
+          "description": "degree. 이미지 좌표(y 아래)에서 시계 방향이 +. 저장 전 [-180, 180) 로 정규화",
+          "type": "number",
+          "minimum": -180,
+          "exclusiveMaximum": 180
+        },
+        "flipX": { "type": "boolean" },
+        "opacity": { "$ref": "#/$defs/unit" }
+      }
+    }
+  }
+}

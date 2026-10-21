@@ -1,0 +1,1550 @@
+{
+  "kind": "SchemaConformanceCases",
+  "schema": "../customization-v1.schema.json",
+  "description": "모든 언어의 Customization v1 validator 가 같은 결과를 내야 한다. errorPath 는 처음 실패하는 JSON Pointer 의 접두사(같거나 더 깊어도 됨).",
+  "cases": [
+    {
+      "name": "minimal valid manual",
+      "valid": true,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      }
+    },
+    {
+      "name": "no decals",
+      "valid": true,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [],
+        "source": "manual"
+      }
+    },
+    {
+      "name": "upload decal ref",
+      "valid": true,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "upload",
+              "fileId": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      }
+    },
+    {
+      "name": "image source",
+      "valid": true,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "image"
+      }
+    },
+    {
+      "name": "mixed source",
+      "valid": true,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "mixed"
+      }
+    },
+    {
+      "name": "matte finish",
+      "valid": true,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "matte",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      }
+    },
+    {
+      "name": "metallic finish",
+      "valid": true,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "metallic",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      }
+    },
+    {
+      "name": "boundary values",
+      "valid": true,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0,
+            "y": 1,
+            "scale": 1,
+            "rotation": -180,
+            "flipX": false,
+            "opacity": 0
+          }
+        ],
+        "source": "manual"
+      }
+    },
+    {
+      "name": "ten decals",
+      "valid": true,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      }
+    },
+    {
+      "name": "right side flipped",
+      "valid": true,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "right",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": true,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      }
+    },
+    {
+      "name": "unknown top-level field",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual",
+        "wheelId": "w1"
+      },
+      "errorPath": "/wheelId"
+    },
+    {
+      "name": "unknown decal field",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0,
+            "tint": "#FFFFFF"
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/tint"
+    },
+    {
+      "name": "unknown ref field",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01",
+              "url": "http://x"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/ref"
+    },
+    {
+      "name": "mixed ref kinds",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "fileId": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/ref"
+    },
+    {
+      "name": "unknown ref kind",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "url",
+              "stockId": "a"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/ref"
+    },
+    {
+      "name": "missing bodyColor",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/bodyColor"
+    },
+    {
+      "name": "missing decals",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "source": "manual"
+      },
+      "errorPath": "/decals"
+    },
+    {
+      "name": "missing decal opacity",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/opacity"
+    },
+    {
+      "name": "version 2",
+      "valid": false,
+      "data": {
+        "version": 2,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/version"
+    },
+    {
+      "name": "lowercase hex",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#c61e32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/bodyColor"
+    },
+    {
+      "name": "short hex",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#FFF",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/bodyColor"
+    },
+    {
+      "name": "color name",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "red",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/secondaryColor"
+    },
+    {
+      "name": "bad finish",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "chrome",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/finish"
+    },
+    {
+      "name": "bad source",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "auto"
+      },
+      "errorPath": "/source"
+    },
+    {
+      "name": "bad side",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "front",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/side"
+    },
+    {
+      "name": "eleven decals",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals"
+    },
+    {
+      "name": "x above 1",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 1.01,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/x"
+    },
+    {
+      "name": "y below 0",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": -0.01,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/y"
+    },
+    {
+      "name": "scale zero",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/scale"
+    },
+    {
+      "name": "scale above 1",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 1.5,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/scale"
+    },
+    {
+      "name": "opacity above 1",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.2
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/opacity"
+    },
+    {
+      "name": "rotation 180 not normalized",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 180,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/rotation"
+    },
+    {
+      "name": "rotation -190",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": -190,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/rotation"
+    },
+    {
+      "name": "x as string",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": "0.5",
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/x"
+    },
+    {
+      "name": "flipX as number",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": 0,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/flipX"
+    },
+    {
+      "name": "null bodyColor",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": null,
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/bodyColor"
+    },
+    {
+      "name": "null decals",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": null,
+        "source": "manual"
+      },
+      "errorPath": "/decals"
+    },
+    {
+      "name": "bad uuid",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "not-a-uuid",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/vehicleAssetId"
+    },
+    {
+      "name": "uppercase uuid",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3F0C2A54-8D1E-4B6A-9C2F-0A1B2C3D4E5F",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/vehicleAssetId"
+    },
+    {
+      "name": "templateVersion float",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1.5,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/templateVersion"
+    },
+    {
+      "name": "templateVersion zero",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 0,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/templateVersion"
+    },
+    {
+      "name": "bad template code",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "Seoul Car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/templateCode"
+    },
+    {
+      "name": "bad stockId",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "../etc"
+            },
+            "side": "left",
+            "x": 0.45,
+            "y": 0.52,
+            "scale": 0.3,
+            "rotation": 15,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0/ref"
+    },
+    {
+      "name": "decal is array",
+      "valid": false,
+      "data": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [
+          [
+            1,
+            2
+          ]
+        ],
+        "source": "manual"
+      },
+      "errorPath": "/decals/0"
+    },
+    {
+      "name": "root is array",
+      "valid": false,
+      "data": [
+        {
+          "version": 1,
+          "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+          "templateCode": "seoul-car",
+          "templateVersion": 1,
+          "bodyColor": "#C61E32",
+          "secondaryColor": "#111111",
+          "finish": "glossy",
+          "decals": [
+            {
+              "ref": {
+                "kind": "stock",
+                "stockId": "stripe-01"
+              },
+              "side": "left",
+              "x": 0.45,
+              "y": 0.52,
+              "scale": 0.3,
+              "rotation": 15,
+              "flipX": false,
+              "opacity": 1.0
+            }
+          ],
+          "source": "manual"
+        }
+      ]
+    },
+    {
+      "name": "root is null",
+      "valid": false,
+      "data": null,
+      "errorPath": ""
+    }
+  ]
+}

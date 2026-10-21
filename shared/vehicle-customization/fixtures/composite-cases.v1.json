@@ -1,0 +1,1529 @@
+{
+  "kind": "CompositeGoldenCases",
+  "template": "../templates/seoul-car.v1.json",
+  "description": "probes 는 build_golden_fixtures.py(Python 독립 구현)가 계산한 정확값(허용 오차 0). expectedRawRgbaSha256 은 frontend compositor 가 probe 를 모두 통과한 뒤 기록한 회귀 잠금 값 (null 이면 아직 기록 전).",
+  "pixelTolerance": 0,
+  "cases": [
+    {
+      "name": "plain-matte",
+      "note": "바탕색·보조색·명암·보호 부품·마스크",
+      "customization": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "matte",
+        "decals": [],
+        "source": "manual"
+      },
+      "probes": [
+        {
+          "side": "left",
+          "px": 500,
+          "py": 300,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 500,
+          "py": 370,
+          "rgba": [
+            15,
+            15,
+            15,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 10,
+          "py": 300,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "left",
+          "px": 177,
+          "py": 400,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "left",
+          "px": 307,
+          "py": 380,
+          "rgba": [
+            52,
+            52,
+            60,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 870,
+          "py": 290,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "left",
+          "px": 30,
+          "py": 310,
+          "rgba": [
+            255,
+            107,
+            107,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 990,
+          "py": 310,
+          "rgba": [
+            255,
+            179,
+            71,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 600,
+          "py": 240,
+          "rgba": [
+            198,
+            30,
+            50,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 2,
+          "py": 2,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "right",
+          "px": 500,
+          "py": 300,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 500,
+          "py": 370,
+          "rgba": [
+            15,
+            15,
+            15,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 10,
+          "py": 300,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "right",
+          "px": 177,
+          "py": 400,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "right",
+          "px": 307,
+          "py": 380,
+          "rgba": [
+            52,
+            52,
+            60,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 870,
+          "py": 290,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "right",
+          "px": 30,
+          "py": 310,
+          "rgba": [
+            255,
+            107,
+            107,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 990,
+          "py": 310,
+          "rgba": [
+            255,
+            179,
+            71,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 600,
+          "py": 240,
+          "rgba": [
+            198,
+            30,
+            50,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 2,
+          "py": 2,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "expectedRawRgbaSha256": {
+        "left": null,
+        "right": null
+      }
+    },
+    {
+      "name": "plain-glossy",
+      "note": "glossy 반사광 밴드",
+      "customization": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "glossy",
+        "decals": [],
+        "source": "manual"
+      },
+      "probes": [
+        {
+          "side": "left",
+          "px": 500,
+          "py": 252,
+          "rgba": [
+            208,
+            73,
+            90,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 500,
+          "py": 245,
+          "rgba": [
+            204,
+            54,
+            72,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 500,
+          "py": 300,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 500,
+          "py": 252,
+          "rgba": [
+            208,
+            73,
+            90,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 500,
+          "py": 245,
+          "rgba": [
+            204,
+            54,
+            72,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 500,
+          "py": 300,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        }
+      ],
+      "expectedRawRgbaSha256": {
+        "left": null,
+        "right": null
+      }
+    },
+    {
+      "name": "plain-metallic",
+      "note": "metallic 반사광 두 밴드",
+      "customization": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#2E6BD8",
+        "secondaryColor": "#111111",
+        "finish": "metallic",
+        "decals": [],
+        "source": "manual"
+      },
+      "probes": [
+        {
+          "side": "left",
+          "px": 500,
+          "py": 252,
+          "rgba": [
+            103,
+            147,
+            226,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 500,
+          "py": 330,
+          "rgba": [
+            68,
+            119,
+            212,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 500,
+          "py": 300,
+          "rgba": [
+            45,
+            105,
+            211,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 500,
+          "py": 252,
+          "rgba": [
+            103,
+            147,
+            226,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 500,
+          "py": 330,
+          "rgba": [
+            68,
+            119,
+            212,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 500,
+          "py": 300,
+          "rgba": [
+            45,
+            105,
+            211,
+            255
+          ]
+        }
+      ],
+      "expectedRawRgbaSha256": {
+        "left": null,
+        "right": null
+      }
+    },
+    {
+      "name": "decal-center",
+      "note": "decal 중심·side 분리 (left 에만)",
+      "customization": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "matte",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "star-01"
+            },
+            "side": "left",
+            "x": 0.5,
+            "y": 0.6,
+            "scale": 0.1,
+            "rotation": 0,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "probes": [
+        {
+          "side": "left",
+          "px": 511,
+          "py": 306,
+          "rgba": [
+            248,
+            204,
+            61,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 512,
+          "py": 307,
+          "rgba": [
+            248,
+            204,
+            61,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 470,
+          "py": 307,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 511,
+          "py": 306,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 512,
+          "py": 307,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 512,
+          "py": 260,
+          "rgba": [
+            197,
+            30,
+            50,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 470,
+          "py": 307,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        }
+      ],
+      "expectedRawRgbaSha256": {
+        "left": null,
+        "right": null
+      }
+    },
+    {
+      "name": "decal-rotated",
+      "note": "rotation 90 / 30 (tint=secondary)",
+      "customization": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#F5F5F5",
+        "finish": "matte",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.5,
+            "y": 0.6,
+            "scale": 0.2,
+            "rotation": 90,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "stripe-01"
+            },
+            "side": "left",
+            "x": 0.25,
+            "y": 0.6,
+            "scale": 0.2,
+            "rotation": 30,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "probes": [
+        {
+          "side": "left",
+          "px": 508,
+          "py": 307,
+          "rgba": [
+            238,
+            238,
+            238,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 511,
+          "py": 307,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 520,
+          "py": 307,
+          "rgba": [
+            238,
+            238,
+            238,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 512,
+          "py": 230,
+          "rgba": [
+            198,
+            30,
+            50,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 512,
+          "py": 380,
+          "rgba": [
+            220,
+            220,
+            220,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 256,
+          "py": 307,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "left",
+          "px": 310,
+          "py": 332,
+          "rgba": [
+            233,
+            233,
+            233,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 300,
+          "py": 280,
+          "rgba": [
+            196,
+            30,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 508,
+          "py": 307,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 511,
+          "py": 307,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 520,
+          "py": 307,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 512,
+          "py": 230,
+          "rgba": [
+            198,
+            30,
+            50,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 512,
+          "py": 380,
+          "rgba": [
+            220,
+            220,
+            220,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 256,
+          "py": 307,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "right",
+          "px": 310,
+          "py": 332,
+          "rgba": [
+            189,
+            29,
+            48,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 300,
+          "py": 280,
+          "rgba": [
+            196,
+            30,
+            49,
+            255
+          ]
+        }
+      ],
+      "expectedRawRgbaSha256": {
+        "left": null,
+        "right": null
+      }
+    },
+    {
+      "name": "decal-flipx",
+      "note": "flipX 는 좌우만 뒤집는다",
+      "customization": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "matte",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "bolt-01"
+            },
+            "side": "left",
+            "x": 0.3,
+            "y": 0.6,
+            "scale": 0.12,
+            "rotation": 0,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "bolt-01"
+            },
+            "side": "left",
+            "x": 0.7,
+            "y": 0.6,
+            "scale": 0.12,
+            "rotation": 0,
+            "flipX": true,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "probes": [
+        {
+          "side": "left",
+          "px": 304,
+          "py": 330,
+          "rgba": [
+            243,
+            215,
+            73,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 720,
+          "py": 330,
+          "rgba": [
+            243,
+            215,
+            73,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 330,
+          "py": 280,
+          "rgba": [
+            196,
+            30,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 700,
+          "py": 280,
+          "rgba": [
+            196,
+            30,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 737,
+          "py": 280,
+          "rgba": [
+            196,
+            30,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 304,
+          "py": 330,
+          "rgba": [
+            189,
+            29,
+            48,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 720,
+          "py": 330,
+          "rgba": [
+            189,
+            29,
+            48,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 300,
+          "py": 280,
+          "rgba": [
+            196,
+            30,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 330,
+          "py": 280,
+          "rgba": [
+            196,
+            30,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 700,
+          "py": 280,
+          "rgba": [
+            196,
+            30,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 737,
+          "py": 280,
+          "rgba": [
+            196,
+            30,
+            49,
+            255
+          ]
+        }
+      ],
+      "expectedRawRgbaSha256": {
+        "left": null,
+        "right": null
+      }
+    },
+    {
+      "name": "decal-opacity",
+      "note": "opacity 0.5",
+      "customization": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "matte",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "circle-01"
+            },
+            "side": "left",
+            "x": 0.5,
+            "y": 0.6,
+            "scale": 0.15,
+            "rotation": 0,
+            "flipX": false,
+            "opacity": 0.5
+          }
+        ],
+        "source": "manual"
+      },
+      "probes": [
+        {
+          "side": "left",
+          "px": 512,
+          "py": 307,
+          "rgba": [
+            221,
+            139,
+            149,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 512,
+          "py": 250,
+          "rgba": [
+            226,
+            143,
+            153,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 512,
+          "py": 307,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 512,
+          "py": 250,
+          "rgba": [
+            198,
+            30,
+            50,
+            255
+          ]
+        }
+      ],
+      "expectedRawRgbaSha256": {
+        "left": null,
+        "right": null
+      }
+    },
+    {
+      "name": "decal-zorder",
+      "note": "배열 뒤가 위",
+      "customization": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "matte",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "star-01"
+            },
+            "side": "left",
+            "x": 0.5,
+            "y": 0.6,
+            "scale": 0.12,
+            "rotation": 0,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "heart-01"
+            },
+            "side": "left",
+            "x": 0.5,
+            "y": 0.6,
+            "scale": 0.12,
+            "rotation": 0,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "probes": [
+        {
+          "side": "left",
+          "px": 512,
+          "py": 300,
+          "rgba": [
+            249,
+            90,
+            135,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 512,
+          "py": 270,
+          "rgba": [
+            183,
+            50,
+            89,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 512,
+          "py": 300,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 512,
+          "py": 270,
+          "rgba": [
+            196,
+            30,
+            50,
+            255
+          ]
+        }
+      ],
+      "expectedRawRgbaSha256": {
+        "left": null,
+        "right": null
+      }
+    },
+    {
+      "name": "decal-zorder-reversed",
+      "note": "순서를 바꾸면 위가 바뀐다",
+      "customization": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "matte",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "heart-01"
+            },
+            "side": "left",
+            "x": 0.5,
+            "y": 0.6,
+            "scale": 0.12,
+            "rotation": 0,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "star-01"
+            },
+            "side": "left",
+            "x": 0.5,
+            "y": 0.6,
+            "scale": 0.12,
+            "rotation": 0,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "probes": [
+        {
+          "side": "left",
+          "px": 512,
+          "py": 300,
+          "rgba": [
+            249,
+            205,
+            62,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 512,
+          "py": 270,
+          "rgba": [
+            253,
+            208,
+            63,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 512,
+          "py": 300,
+          "rgba": [
+            193,
+            29,
+            49,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 512,
+          "py": 270,
+          "rgba": [
+            196,
+            30,
+            50,
+            255
+          ]
+        }
+      ],
+      "expectedRawRgbaSha256": {
+        "left": null,
+        "right": null
+      }
+    },
+    {
+      "name": "decal-boundary",
+      "note": "경계에 걸친 decal 은 마스크 밖이 0",
+      "customization": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "matte",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "checker-01"
+            },
+            "side": "left",
+            "x": 0.02,
+            "y": 0.45,
+            "scale": 0.12,
+            "rotation": 0,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "probes": [
+        {
+          "side": "left",
+          "px": 5,
+          "py": 230,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "left",
+          "px": 30,
+          "py": 240,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "left",
+          "px": 40,
+          "py": 250,
+          "rgba": [
+            30,
+            30,
+            30,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 60,
+          "py": 220,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "left",
+          "px": 20,
+          "py": 225,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "right",
+          "px": 5,
+          "py": 230,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "right",
+          "px": 30,
+          "py": 240,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "right",
+          "px": 40,
+          "py": 250,
+          "rgba": [
+            198,
+            30,
+            50,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 60,
+          "py": 220,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "right",
+          "px": 20,
+          "py": 225,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "expectedRawRgbaSha256": {
+        "left": null,
+        "right": null
+      }
+    },
+    {
+      "name": "decal-protected",
+      "note": "보호 부품 위 decal 은 보호 색이 이긴다",
+      "customization": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "matte",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "circle-01"
+            },
+            "side": "left",
+            "x": 0.2998046875,
+            "y": 0.7421875,
+            "scale": 0.1,
+            "rotation": 0,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "probes": [
+        {
+          "side": "left",
+          "px": 307,
+          "py": 380,
+          "rgba": [
+            52,
+            52,
+            60,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 290,
+          "py": 360,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "left",
+          "px": 330,
+          "py": 360,
+          "rgba": [
+            236,
+            236,
+            236,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 307,
+          "py": 380,
+          "rgba": [
+            52,
+            52,
+            60,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 290,
+          "py": 360,
+          "rgba": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "side": "right",
+          "px": 330,
+          "py": 360,
+          "rgba": [
+            16,
+            16,
+            16,
+            255
+          ]
+        }
+      ],
+      "expectedRawRgbaSha256": {
+        "left": null,
+        "right": null
+      }
+    },
+    {
+      "name": "both-sides",
+      "note": "left·right 서로 다른 decal",
+      "customization": {
+        "version": 1,
+        "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+        "templateCode": "seoul-car",
+        "templateVersion": 1,
+        "bodyColor": "#C61E32",
+        "secondaryColor": "#111111",
+        "finish": "matte",
+        "decals": [
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "star-01"
+            },
+            "side": "left",
+            "x": 0.5,
+            "y": 0.6,
+            "scale": 0.1,
+            "rotation": 0,
+            "flipX": false,
+            "opacity": 1.0
+          },
+          {
+            "ref": {
+              "kind": "stock",
+              "stockId": "heart-01"
+            },
+            "side": "right",
+            "x": 0.5,
+            "y": 0.6,
+            "scale": 0.1,
+            "rotation": 0,
+            "flipX": false,
+            "opacity": 1.0
+          }
+        ],
+        "source": "manual"
+      },
+      "probes": [
+        {
+          "side": "left",
+          "px": 512,
+          "py": 307,
+          "rgba": [
+            248,
+            204,
+            61,
+            255
+          ]
+        },
+        {
+          "side": "left",
+          "px": 512,
+          "py": 300,
+          "rgba": [
+            249,
+            205,
+            62,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 512,
+          "py": 307,
+          "rgba": [
+            248,
+            89,
+            134,
+            255
+          ]
+        },
+        {
+          "side": "right",
+          "px": 512,
+          "py": 300,
+          "rgba": [
+            249,
+            90,
+            135,
+            255
+          ]
+        }
+      ],
+      "expectedRawRgbaSha256": {
+        "left": null,
+        "right": null
+      }
+    }
+  ]
+}

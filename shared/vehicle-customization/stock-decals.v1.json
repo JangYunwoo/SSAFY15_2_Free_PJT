@@ -1,0 +1,88 @@
+{
+  "kind": "StockDecalCatalog",
+  "catalogVersion": 1,
+  "description": "서버 allowlist 이자 편집기 목록. 통합 리드만 수정한다. PNG 는 tools/build-template-assets.mjs 가 만든다. tint=secondary 는 합성할 때 RGB 를 secondaryColor 로 바꾼다 (alpha 유지).",
+  "items": [
+    {
+      "stockId": "stripe-01",
+      "label": "레이싱 줄무늬",
+      "width": 512,
+      "height": 64,
+      "tint": "secondary",
+      "path": "stock-decals/stripe-01.png",
+      "rawRgbaSha256": "dfd7019fe582fff537c5e45778ea58071bc996524abb95628472304b4f0c5298"
+    },
+    {
+      "stockId": "stripe-02",
+      "label": "스피드 라인",
+      "width": 256,
+      "height": 128,
+      "tint": "secondary",
+      "path": "stock-decals/stripe-02.png",
+      "rawRgbaSha256": "0eccb0c0a589f0856f90183f087dc597cd909ccc99630cba8ea4ac45ba6aff7a"
+    },
+    {
+      "stockId": "star-01",
+      "label": "별",
+      "width": 128,
+      "height": 128,
+      "tint": "none",
+      "path": "stock-decals/star-01.png",
+      "rawRgbaSha256": "a7ed74efb1a04053883bfa1333813955cbaa3ae393b1f1321ea6a032e413825a"
+    },
+    {
+      "stockId": "heart-01",
+      "label": "하트",
+      "width": 128,
+      "height": 128,
+      "tint": "none",
+      "path": "stock-decals/heart-01.png",
+      "rawRgbaSha256": "3729cc3ce677b87114d4a3c82b19b5810676f08b50ca03820a4a1f414456a178"
+    },
+    {
+      "stockId": "bolt-01",
+      "label": "번개",
+      "width": 128,
+      "height": 128,
+      "tint": "none",
+      "path": "stock-decals/bolt-01.png",
+      "rawRgbaSha256": "bcac3800c3fc9a0fd8bf392bab03f0d25cfab3e561c60e60d6942d63d7fe9c5b"
+    },
+    {
+      "stockId": "flame-01",
+      "label": "불꽃",
+      "width": 256,
+      "height": 128,
+      "tint": "none",
+      "path": "stock-decals/flame-01.png",
+      "rawRgbaSha256": "c8540280d74778694d30536d5eb4b9aa9d348fb3bc72a023b4630df301e456fb"
+    },
+    {
+      "stockId": "circle-01",
+      "label": "번호판 원",
+      "width": 128,
+      "height": 128,
+      "tint": "none",
+      "path": "stock-decals/circle-01.png",
+      "rawRgbaSha256": "997b3f7211001d477dd31879354322d53abd6afd7b0b145330b00bbd57b36557"
+    },
+    {
+      "stockId": "checker-01",
+      "label": "체크 깃발",
+      "width": 256,
+      "height": 128,
+      "tint": "none",
+      "path": "stock-decals/checker-01.png",
+      "rawRgbaSha256": "b69615f3c18dd74683d090607c6fac00cb076e4e6fa6caff37ded960d91f16d9"
+    },
+    {
+      "stockId": "paw-01",
+      "label": "발바닥",
+      "width": 128,
+      "height": 128,
+      "tint": "none",
+      "path": "stock-decals/paw-01.png",
+      "rawRgbaSha256": "19994751779234bb12788213d86e311f0c37bbb6392d77dabba9e7da176f462e"
+    }
+  ]
+}

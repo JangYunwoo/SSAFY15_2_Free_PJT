@@ -1,0 +1,158 @@
+{
+  "kind": "PhotoAnalysisGoldenCases",
+  "description": "worker 사진 분석 기대 결과. bodyColor 는 sRGB → CIELAB(D65) ΔE76 <= maxDeltaE. REJECTED 는 입력 검사에서 거부(job FAILED, retryable=false)되는 경우. 생성: tools/build_photo_fixtures.py",
+  "colorTolerance": "CIELAB ΔE76",
+  "cases": [
+    {
+      "file": "photos/red-car.jpg",
+      "note": "기본 빨간 차 (JPEG)",
+      "expect": {
+        "status": "COMPLETED",
+        "bodyColor": "#C61E32",
+        "maxDeltaE": 12
+      }
+    },
+    {
+      "file": "photos/red-car.png",
+      "note": "PNG",
+      "expect": {
+        "status": "COMPLETED",
+        "bodyColor": "#C61E32",
+        "maxDeltaE": 12
+      }
+    },
+    {
+      "file": "photos/red-car.webp",
+      "note": "WebP",
+      "expect": {
+        "status": "COMPLETED",
+        "bodyColor": "#C61E32",
+        "maxDeltaE": 12
+      }
+    },
+    {
+      "file": "photos/blue-highlight-shadow.jpg",
+      "note": "반사광·그림자에 대표색이 끌려가지 않음",
+      "expect": {
+        "status": "COMPLETED",
+        "bodyColor": "#285AC8",
+        "maxDeltaE": 14,
+        "notBodyColor": [
+          "#FFFFFF",
+          "#0A0E1E"
+        ]
+      }
+    },
+    {
+      "file": "photos/green-on-orange.jpg",
+      "note": "배경이 대표색으로 뽑히지 않음",
+      "expect": {
+        "status": "COMPLETED",
+        "bodyColor": "#28964A",
+        "maxDeltaE": 14,
+        "notBodyColor": [
+          "#F57814"
+        ]
+      }
+    },
+    {
+      "file": "photos/yellow-stripe.png",
+      "note": "단순 가로 줄무늬",
+      "expect": {
+        "status": "COMPLETED",
+        "bodyColor": "#F0C81E",
+        "maxDeltaE": 14,
+        "pattern": "stripe-01",
+        "secondaryColor": "#141414",
+        "secondaryMaxDeltaE": 18
+      }
+    },
+    {
+      "file": "photos/dark.jpg",
+      "note": "어두운 사진",
+      "expect": {
+        "status": "FAILED",
+        "errorCode": "IMAGE_QUALITY_TOO_LOW",
+        "reason": "dark",
+        "retryable": false
+      }
+    },
+    {
+      "file": "photos/blurry.jpg",
+      "note": "흐린 사진",
+      "expect": {
+        "status": "FAILED",
+        "errorCode": "IMAGE_QUALITY_TOO_LOW",
+        "reason": "blur",
+        "retryable": false
+      }
+    },
+    {
+      "file": "photos/small-car.jpg",
+      "note": "차가 너무 작음",
+      "expect": {
+        "status": "FAILED",
+        "errorCode": "VEHICLE_TOO_SMALL",
+        "retryable": false
+      }
+    },
+    {
+      "file": "photos/two-cars.jpg",
+      "note": "여러 주요 전경 객체",
+      "expect": {
+        "status": "FAILED",
+        "errorCode": "MULTIPLE_VEHICLES",
+        "retryable": false
+      }
+    },
+    {
+      "file": "photos/empty.jpg",
+      "note": "차가 없음",
+      "expect": {
+        "status": "FAILED",
+        "errorCode": "NO_VEHICLE_FOUND",
+        "retryable": false
+      }
+    },
+    {
+      "file": "photos/exif-rotated.jpg",
+      "note": "EXIF orientation 6 + GPS 메타데이터",
+      "expect": {
+        "status": "COMPLETED",
+        "bodyColor": "#C61E32",
+        "maxDeltaE": 12,
+        "exifOrientationApplied": true,
+        "gpsRemoved": true
+      }
+    },
+    {
+      "file": "photos/tiny.png",
+      "note": "최소 해상도 미만",
+      "expect": {
+        "status": "REJECTED",
+        "errorCode": "UNSUPPORTED_IMAGE",
+        "reason": "too-small"
+      }
+    },
+    {
+      "file": "photos/png-named-jpg.jpg",
+      "note": "선언 MIME 과 실제 포맷 불일치",
+      "expect": {
+        "status": "REJECTED",
+        "errorCode": "UNSUPPORTED_IMAGE",
+        "reason": "mime-mismatch",
+        "declaredMime": "image/jpeg"
+      },
+      "declaredMime": "image/jpeg"
+    },
+    {
+      "file": "photos/truncated.jpg",
+      "note": "손상된 파일",
+      "expect": {
+        "status": "REJECTED",
+        "errorCode": "UNSUPPORTED_IMAGE",
+        "reason": "corrupt"
+      }
+    }
+  ]
+}
