@@ -5,6 +5,7 @@ import SubwayPanel from './SubwayPanel.jsx';
 import RankingPanel from './RankingPanel.jsx';
 import BagPanel from './BagPanel.jsx';
 import QuestLog from './QuestLog.jsx';
+import QuestTracker from './QuestTracker.jsx';
 import ShopPanel from './ShopPanel.jsx';
 import PropertyPanel from './PropertyPanel.jsx';
 import GaragePanel from './GaragePanel.jsx';
@@ -37,8 +38,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const shop = useUi((s) => s.shop);
   const ride = useUi((s) => s.ride);
   const navigation = useUi((s) => s.navigation);
-  const quest = useUi((s) => s.quest);
-  const storyQuest = useUi((s) => s.storyQuest);
   const driving = useUi((s) => s.driving);
   const speed = useUi((s) => s.speed);
   const express = useUi((s) => s.express);
@@ -58,27 +57,12 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           {server === 'offline' && <em className="offline" title={account ? "다시 로그인하면 회원 기록을 불러와요. 회원 재화를 로컬에 지급하지 않아요." : "손님 체험은 이 브라우저에 저장돼요."}>{account ? "로그인 필요" : "손님 체험"}</em>}
           <small aria-hidden="true">🎒 I</small>
         </button>
-        {quest && !inside && (
-          <button type="button" className={`pill btn-pill quest-pill${quest.status === 'READY_TO_CLAIM' ? ' ready' : ''}`} id="questP" title="퀘스트 수첩 열기 (Q)" onClick={() => engine?.openQuestLog('active')}>
-            <span aria-hidden="true">🍎</span>
-            <span className="quest-text"><b>{quest.current}/{quest.target}</b> {quest.status === 'READY_TO_CLAIM' ? '보리에게 가져가기' : quest.title}</span>
-            <i className="quest-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (quest.current / quest.target) * 100)}%` }} /></i>
-          </button>
-        )}
-        {storyQuest && !inside && (
-          <button type="button" className={`pill btn-pill quest-pill${storyQuest.status === 'READY_TO_CLAIM' ? ' ready' : ''}`} id="storyP" title="퀘스트 수첩 열기 (Q)" onClick={() => engine?.openQuestLog('active')}>
-            <span aria-hidden="true">🧭</span>
-            <span className="quest-text"><b>{storyQuest.current}/{storyQuest.target}</b> {storyQuest.next ? `${storyQuest.title} · ${storyQuest.next}` : storyQuest.title}</span>
-            <i className="quest-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (storyQuest.current / storyQuest.target) * 100)}%` }} /></i>
-          </button>
-        )}
         <ResidentsPanel />
         {!inside && <button type="button" className="pill btn-pill" title="내 차 부르기 (V)" onClick={() => engine?.callCar()}>🚗 내 차 <small>V</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="자동차를 그려서 만들기 (G)" onClick={() => engine?.openGarage()}>🎨 차 만들기 <small>G</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="택시 부르기 (T)" onClick={() => engine?.openCab()}>🚕 택시 <small>T</small></button>}
         {!inside && <button type="button" className="pill btn-pill" title="미니게임 랭킹" onClick={() => engine?.openRanking('fruit')}>🏆 랭킹</button>}
         {!inside && account && <button type="button" className="pill btn-pill" title="여럿이 벌레 잡기 게임방" onClick={() => engine?.openRooms()}>🎮 게임방</button>}
-        {!inside && <button type="button" className="pill btn-pill" title="퀘스트 수첩 (Q)" onClick={() => engine?.openQuestLog()}>📖 퀘스트 <small>Q</small></button>}
         {inside && account && !shop && ['car', 'furniture', 'top'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
         {inside && propertyActive && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
           <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeFurniture()}>🛒 가구 구매</button>
@@ -93,9 +77,12 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             title={description} onClick={() => engine?.setMarketCamera(id)}>{label}</button>)}
         </div>}
       </div>
+      <div className={`hud-map-column${mapBig ? ' expanded' : ''}`}>
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
         {mapBig && <MapSearch engine={engine} />}
         <canvas ref={mapRef} title={mapBig ? '클릭: 목적지 고르기 · 드래그: 이동 · 휠: 확대/축소 · M·Esc: 닫기' : 'M·클릭: 큰 지도 열기 · 휠: 확대/축소'} />
+      </div>
+      {!inside && !mapBig && <QuestTracker engine={engine} />}
       </div>
       <div id="clock"><small>{hud.date}</small><b><em>{hud.time}</em> <span>{hud.ampm}</span></b></div>
       {navigation && !inside && <div className="navigation-hud" aria-label="도보 길 안내">

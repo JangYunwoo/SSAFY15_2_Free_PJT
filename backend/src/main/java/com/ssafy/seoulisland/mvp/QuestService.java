@@ -45,6 +45,17 @@ public class QuestService {
 
     public record Result(int status, JsonNode body) {}
 
+    /** 실제 한국시간 오전 5시에 일일·반복 보상 횟수를 초기화한다. 섬의 빠른 시계와 별개다. */
+    public static Instant periodStart(Instant now) {
+        var shifted=now.atZone(java.time.ZoneId.of("Asia/Seoul")).minusHours(5);
+        return shifted.toLocalDate().atTime(5,0).atZone(shifted.getZone()).toInstant();
+    }
+
+    private void expireDailies(UUID p) {
+        db.sql("UPDATE quest_runs r SET status='EXPIRED' FROM quest_definitions q WHERE r.quest_definition_id=q.id AND r.player_id=? AND q.repeat_type='DAILY' AND r.status IN "+ACTIVE+" AND r.accepted_at<?")
+            .params(p,java.sql.Timestamp.from(periodStart(clock.instant()))).update();
+    }
+
     private UUID player(UUID account, boolean lock) {
         return db.sql("SELECT id FROM players WHERE account_id=?" + (lock ? " FOR UPDATE" : ""))
             .param(account).query(UUID.class).optional()
@@ -56,7 +67,50 @@ public class QuestService {
         return new Result(result.status(),result.body());
     }
 
+    private Set<String> dailySelection(Instant now) {
+        return DailyQuestRotation.select(db.sql("SELECT q.code FROM quest_definitions q JOIN content_versions v ON v.id=q.content_version_id WHERE q.repeat_type='DAILY' AND q.status='ACTIVE' AND v.status='PUBLISHED' ORDER BY q.code")
+            .query(String.class).list(),now);
+    }
+
+    private static final long DAILY_BONUS_COINS=100;
+
+    private Map<String,Object> dailyBonusView(UUID p, Instant now) {
+        var start=periodStart(now);
+        var selected=dailySelection(now);
+        var claimedCodes=new HashSet<>(db.sql("SELECT DISTINCT q.code FROM quest_runs r JOIN quest_definitions q ON q.id=r.quest_definition_id WHERE r.player_id=? AND r.status='CLAIMED' AND q.repeat_type='DAILY' AND r.accepted_at>=? AND r.accepted_at<? AND r.claimed_at>=? AND r.claimed_at<?")
+            .params(p,java.sql.Timestamp.from(start),java.sql.Timestamp.from(start.plusSeconds(86400)),java.sql.Timestamp.from(start),java.sql.Timestamp.from(start.plusSeconds(86400))).query(String.class).list());
+        int completed=(int)selected.stream().filter(claimedCodes::contains).count();
+        boolean claimed=db.sql("SELECT EXISTS(SELECT 1 FROM daily_quest_bonus_claims WHERE player_id=? AND period_start=?)")
+            .params(p,java.sql.Timestamp.from(start)).query(Boolean.class).single();
+        return Map.of("periodStart",start.toString(),"resetAt",start.plusSeconds(86400).toString(),"completed",completed,
+            "total",selected.size(),"rewardCoins",DAILY_BONUS_COINS,"claimed",claimed,"eligible",!selected.isEmpty() && completed==selected.size() && !claimed);
+    }
+
+    public Map<String,Object> dailyBonus(UUID account) { return dailyBonusView(player(account,false),clock.instant()); }
+
+    @Transactional
+    public Result claimDailyBonus(UUID account,String key) {
+        UUID p=player(account,true);
+        // 날짜를 요청 시점에 고정하고, 재전송은 기존 응답을 돌려준다.
+        Instant now=clock.instant();
+        return operation(p,"DAILY_QUEST_BONUS",key,"daily-bonus",201,op -> {
+            var state=dailyBonusView(p,now);
+            if (Boolean.TRUE.equals(state.get("claimed"))) throw new ApiProblem(409,"DAILY_BONUS_ALREADY_CLAIMED","오늘의 추가 보상을 이미 받았어요.");
+            if (!Boolean.TRUE.equals(state.get("eligible"))) throw new ApiProblem(422,"DAILY_BONUS_NOT_READY","오늘의 일일 퀘스트를 모두 완료하고 개별 보상을 먼저 받아주세요.");
+            UUID id=UUID.randomUUID();
+            db.sql("INSERT INTO daily_quest_bonus_claims(id,player_id,period_start,reward_coins,claimed_at) VALUES(?,?,?,?,?)")
+                .params(id,p,java.sql.Timestamp.from(periodStart(now)),DAILY_BONUS_COINS,java.sql.Timestamp.from(now)).update();
+            long balance=db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
+                .params(DAILY_BONUS_COINS,p).query(Long.class).single();
+            db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'QUEST_REWARD',?,?)")
+                .params(UUID.randomUUID(),p,DAILY_BONUS_COINS,balance,id,op).update();
+            return Map.of("grantedCoins",DAILY_BONUS_COINS,"coinBalance",balance,"periodStart",periodStart(now).toString());
+        });
+    }
+
     public List<Map<String,Object>> quests() {
+        Instant now=clock.instant();
+        Set<String> selected=dailySelection(now);
         Map<UUID,List<Map<String,Object>>> checkpoints=new HashMap<>();
         db.sql("SELECT quest_definition_id,code,label,position::text AS position,radius,night_only FROM quest_checkpoints ORDER BY quest_definition_id,sort_order")
             .query((rs,n) -> {
@@ -78,6 +132,9 @@ public class QuestService {
                 var q=new LinkedHashMap<String,Object>();
                 q.put("code",rs.getString("code")); q.put("title",rs.getString("title")); q.put("description",rs.getString("description"));
                 q.put("repeatType",rs.getString("repeat_type")); q.put("rewardCoins",rs.getLong("reward_coins"));
+                q.put("dailyAvailable",!"DAILY".equals(rs.getString("repeat_type")) || selected.contains(rs.getString("code")));
+                q.put("periodStart",periodStart(now).toString());
+                q.put("resetAt",periodStart(now).plus(java.time.Duration.ofDays(1)).toString());
                 q.put("objectiveConfig",json.readTree(rs.getString("config")));
                 q.put("chainCode",rs.getString("chain_code")); q.put("chainStep",rs.getObject("chain_step"));
                 q.put("prerequisiteCode",rs.getString("prerequisite_code")); q.put("dialog",json.readTree(rs.getString("dialog")));
@@ -126,8 +183,9 @@ public class QuestService {
 
     public Map<String,Object> detail(UUID account,UUID id) { return runView(run(player(account,false),id,false)); }
 
+    @Transactional
     public List<Map<String,Object>> runs(UUID account,String status) {
-        UUID p=player(account,false);
+        UUID p=player(account,true); expireDailies(p);
         if (status!=null && !Set.of("ACCEPTED","IN_PROGRESS","READY_TO_CLAIM","CLAIMED","FAILED","EXPIRED").contains(status))
             throw new ApiProblem(400,"INVALID_REQUEST","올바른 퀘스트 상태를 입력해 주세요.");
         var query=db.sql("SELECT * FROM quest_runs WHERE player_id=?" + (status==null?"":" AND status=?") + " ORDER BY accepted_at DESC,id DESC").param(p);
@@ -138,16 +196,31 @@ public class QuestService {
     @Transactional
     public Result accept(UUID account,String code,String key) {
         UUID p=player(account,true);
+        expireDailies(p);
         return operation(p,"QUEST_ACCEPT",key,"accept:"+code,201,op -> {
             var q=db.sql("SELECT q.* FROM quest_definitions q JOIN content_versions v ON v.id=q.content_version_id WHERE q.code=? AND q.status='ACTIVE' AND v.status='PUBLISHED'")
                 .param(code).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional().orElseThrow(() -> new ApiProblem(404,"QUEST_NOT_FOUND","퀘스트를 찾을 수 없습니다."));
+            if("DAILY".equals(q.get("repeat_type")) && !dailySelection(clock.instant()).contains(code))
+                throw new ApiProblem(409,"QUEST_NOT_TODAY","오늘 제공되는 일일 퀘스트가 아닙니다. 수첩에서 오늘의 퀘스트를 확인해 주세요.");
             boolean active=db.sql("SELECT EXISTS(SELECT 1 FROM quest_runs WHERE player_id=? AND quest_definition_id=? AND status IN "+ACTIVE+")")
                 .params(p,q.get("id")).query(Boolean.class).single();
             if (active) throw new ApiProblem(409,"QUEST_ALREADY_ACTIVE","이미 진행 중인 퀘스트입니다.");
             int attempt=db.sql("SELECT COALESCE(MAX(attempt_no),0)+1 FROM quest_runs WHERE player_id=? AND quest_definition_id=?")
                 .params(p,q.get("id")).query(Integer.class).single();
-            if (attempt>1 && !"UNLIMITED".equals(q.get("repeat_type")))
+            if (attempt>1 && "ONCE".equals(q.get("repeat_type")))
                 throw new ApiProblem(409,"QUEST_ALREADY_COMPLETED","이미 완료한 퀘스트입니다.");
+            JsonNode policy=json.readTree(q.get("objective_config").toString());
+            int dailyLimit="DAILY".equals(q.get("repeat_type"))?1:policy.path("dailyLimit").asInt(0);
+            if(dailyLimit>0) {
+                var start=java.sql.Timestamp.from(periodStart(clock.instant()));
+                int today=db.sql("SELECT count(*) FROM quest_runs WHERE player_id=? AND quest_definition_id=? AND (accepted_at>=? OR claimed_at>=?)")
+                    .params(p,q.get("id"),start,start).query(Integer.class).single();
+                if(today>=dailyLimit) throw new ApiProblem(409,"QUEST_DAILY_LIMIT","오늘 받을 수 있는 횟수를 모두 사용했어요. 오전 5시에 초기화됩니다.");
+            }
+            int cooldown=policy.path("cooldownSeconds").asInt(0);
+            if(cooldown>0 && db.sql("SELECT EXISTS(SELECT 1 FROM quest_runs WHERE player_id=? AND quest_definition_id=? AND claimed_at>?)")
+                .params(p,q.get("id"),java.sql.Timestamp.from(clock.instant().minusSeconds(cooldown))).query(Boolean.class).single())
+                throw new ApiProblem(409,"QUEST_COOLDOWN","완료 후 2분이 지나면 다시 받을 수 있어요.");
             if (q.get("prerequisite_quest_id")!=null) {
                 boolean cleared=db.sql("SELECT EXISTS(SELECT 1 FROM quest_runs WHERE player_id=? AND quest_definition_id=? AND status='CLAIMED')")
                     .params(p,q.get("prerequisite_quest_id")).query(Boolean.class).single();
@@ -163,8 +236,8 @@ public class QuestService {
                 : config.path("targetCount").asInt();
             if (target<1) throw new ApiProblem(409,"QUEST_NOT_AVAILABLE","지금은 받을 수 없는 퀘스트입니다.");
             UUID id=UUID.randomUUID();
-            db.sql("INSERT INTO quest_runs(id,player_id,quest_definition_id,attempt_no,status,target_count,reward_coins_snapshot,content_version_id) VALUES(?,?,?,?,'ACCEPTED',?,?,?)")
-                .params(id,p,q.get("id"),attempt,target,q.get("reward_coins"),q.get("content_version_id")).update();
+            db.sql("INSERT INTO quest_runs(id,player_id,quest_definition_id,attempt_no,status,target_count,reward_coins_snapshot,content_version_id,accepted_at) VALUES(?,?,?,?,'ACCEPTED',?,?,?,?)")
+                .params(id,p,q.get("id"),attempt,target,q.get("reward_coins"),q.get("content_version_id"),java.sql.Timestamp.from(clock.instant())).update();
             return runView(run(p,id,false));
         });
     }
@@ -174,6 +247,7 @@ public class QuestService {
     @Transactional
     public Result collect(UUID account,UUID spawnId,UUID runId,String key) {
         UUID p=player(account,true);
+        expireDailies(p);
         return operation(p,"COLLECT",key,"collect:"+spawnId+":"+runId,200,op -> {
             var r=run(p,runId,true);
             if (!Set.of("ACCEPTED","IN_PROGRESS").contains(r.get("status")))
@@ -211,6 +285,7 @@ public class QuestService {
     @Transactional
     public Result checkpoint(UUID account,UUID runId,String code,double x,double z,String key) {
         UUID p=player(account,true);
+        expireDailies(p);
         return operation(p,"QUEST_CHECKPOINT",key,"checkpoint:"+runId+":"+code+":"+x+":"+z,200,op -> {
             var r=run(p,runId,true);
             if (!Set.of("ACCEPTED","IN_PROGRESS").contains(r.get("status")))
@@ -241,6 +316,7 @@ public class QuestService {
     @Transactional
     public Result claim(UUID account,UUID runId,String key) {
         UUID p=player(account,true);
+        expireDailies(p);
         return operation(p,"QUEST_CLAIM",key,"claim:"+runId,201,op -> {
             var r=run(p,runId,true);
             if ("CLAIMED".equals(r.get("status"))) throw new ApiProblem(409,"QUEST_ALREADY_CLAIMED","이미 보상을 받은 퀘스트입니다.");
@@ -267,7 +343,7 @@ public class QuestService {
                 .params(reward,p).query(Long.class).single();
             db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'QUEST_REWARD',?,?)")
                 .params(UUID.randomUUID(),p,reward,balance,runId,op).update();
-            db.sql("UPDATE quest_runs SET status='CLAIMED',claimed_at=now() WHERE id=?").param(runId).update();
+            db.sql("UPDATE quest_runs SET status='CLAIMED',claimed_at=? WHERE id=?").params(java.sql.Timestamp.from(clock.instant()),runId).update();
             return Map.of("operationId",op,"questRunStatus","CLAIMED","consumedItems",consumed,"grantedCoins",reward,"coinBalance",balance);
         });
     }

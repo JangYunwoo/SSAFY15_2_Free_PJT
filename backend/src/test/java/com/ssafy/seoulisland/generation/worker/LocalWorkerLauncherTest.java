@@ -100,12 +100,17 @@ class LocalWorkerLauncherTest {
 
     @Test
     void runningWorkerGetsOnlyItsOwnCredentialAndHunyuanSettings(CapturedOutput output) throws Exception {
+        env.withProperty("HF_HOME", root.resolve("hf-cache").toString())
+                .withProperty("HY3DGEN_MODELS", root.resolve("models").toString())
+                .withProperty("U2NET_HOME", root.resolve("rembg").toString());
         Path dump = root.resolve("env.txt");
         var launcher = launcher(program(
                 "var e = System.getenv(); java.nio.file.Files.writeString(java.nio.file.Path.of(\""
                         + dump.toString().replace("\\", "\\\\") + "\"), "
                         + "\"ID=\" + e.get(\"WORKER_ID\") + \"\\nSECRET=\" + e.get(\"WORKER_SECRET\")"
                         + " + \"\\nPROVIDER=\" + e.get(\"GENERATION_PROVIDER\") + \"\\nREPO=\" + e.get(\"HUNYUAN_REPO\")"
+                        + " + \"\\nHF_HOME=\" + e.get(\"HF_HOME\") + \"\\nMODELS=\" + e.get(\"HY3DGEN_MODELS\")"
+                        + " + \"\\nU2NET_HOME=\" + e.get(\"U2NET_HOME\")"
                         + " + \"\\nCREDENTIALS=\" + e.containsKey(\"WORKER_CREDENTIALS\"));"
                         + " Thread.sleep(60_000);"),
                 new AtomicInteger(-1));
@@ -119,6 +124,9 @@ class LocalWorkerLauncherTest {
                 "SECRET=" + SECRET,
                 "PROVIDER=hunyuan",
                 "REPO=" + hunyuanRepo.toAbsolutePath().normalize(),
+                "HF_HOME=" + root.resolve("hf-cache"),
+                "MODELS=" + root.resolve("models"),
+                "U2NET_HOME=" + root.resolve("rembg"),
                 "CREDENTIALS=false");
         assertThat(output.getAll())
                 .contains("GPU=NVIDIA GeForce RTX 4060")

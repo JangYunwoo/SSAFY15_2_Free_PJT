@@ -1542,8 +1542,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 🎒 가방·벨 내역 (MVP 2): tab = 'items' | 'coins'
     openBag(tab = 'items') { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ bag: { tab }, questLog: null }); },
     // 📖 퀘스트 수첩 (MVP 2): tab = 'active' | 'open' | 'done'
-    openQuestLog(tab = 'active') { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ questLog: { tab }, bag: null }); },
+    openQuestLog(tab = 'active', code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ questLog: { tab, code }, bag: null }); },
     closeQuestLog() { ui.set({ questLog: null }); },
+    async refreshQuests() { await Promise.all([story.refresh(), quest.refresh()]); },
     callCar: () => callCar(),
     // 🚗 내 차 만들기 (MVP 3)
     openGarage,
@@ -1569,6 +1570,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     // 퀘스트를 주는 주민 (섬에 세워 둔 자리): { x, z, giver, place }
     questGiver(code) { const it = world.interactables.find((i) => i.kind === 'quest' && (i.questCode === code || i.questCodes?.includes(code))); return it ? { x: it.x, z: it.z, giver: it.giver, place: it.place } : null; },
+    questCollectLocations(code) {
+      return code === quest.giverIt.questCode ? quest.fruits.filter((f) => f.available && !f.it.hidden).map((f) => ({ x: f.it.x, z: f.it.z, label: '경동시장 과일 수집 장소' })) : [];
+    },
+    guideQuestLocation(x, z, name, automatic = false) {
+      if (mode !== 'world') { toast('밖으로 나가면 퀘스트 길 안내를 시작할 수 있어요'); return; }
+      const result = startNavigationTo({ x, z, name }, automatic);
+      if (result.ok) { ui.set({ questLog: null, bag: null }); toast(`${name}까지 ${automatic ? '자동이동' : '길 안내'}를 시작해요`); }
+    },
     // 큰 지도를 열고 그 자리를 가운데에 핀으로 보여 줌
     showOnMap(x, z, label) {
       ui.set({ questLog: null, bag: null });

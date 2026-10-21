@@ -18,6 +18,7 @@ const initial = {
   subway: null,             // { here, stops }
   travel: null,             // { kind: 'subway'|'cab', title, sub }
   mapBig: false,
+  storyQuests: [],          // 받은 이야기 퀘스트 전체의 간단한 진행 정보
   mapSelection: null,
   navigation: null,         // { name, steps, angle } 도보 길 안내
   mapPick: null,            // 큰 지도에서 고른 목적지 후보 { x, z, name, snapped } | { error }
