@@ -6,6 +6,7 @@ import { LANDMARKS, GU } from './seoulMap.js';
 import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
 import { roseGeometry, roseLeafGeometry } from './nature.js';
+import { giraffeGeometry } from './animalModels.js';
 import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
 import { addBuildingAsset, CAFE_BUILDERS } from './seoulBuildingModels.js';
@@ -311,9 +312,7 @@ const B = {
     col(-1.1, 1.1, -1.1, 1.1);
     // 기린 조형물
     const gx = -2.2, gz = -1.4;
-    M.box(0.5, 0.4, 0.9, '#f2b84a', gx, 1.0, gz); for (const lx of [-0.15, 0.15]) for (const lz of [-0.3, 0.3]) M.box(0.1, 0.8, 0.1, '#e09a2e', gx + lx, 0.4, gz + lz);
-    M.box(0.18, 1.1, 0.18, '#f2b84a', gx, 1.7, gz + 0.38, 0, 0.3); M.box(0.25, 0.22, 0.4, '#f2b84a', gx, 2.3, gz + 0.62);
-    for (let i = 0; i < 5; i++) M.box(0.12, 0.12, 0.02, '#a8642a', gx + 0.26, 0.9 + (i % 3) * 0.12, gz - 0.3 + i * 0.14);
+    const giraffe = add(new THREE.Mesh(giraffeGeometry(), vcMat())); giraffe.position.set(gx, 0, gz); giraffe.scale.setScalar(0.85);
     col(gx - 0.35, gx + 0.35, gz - 0.55, gz + 0.8);
     // 놀이터 회전목마
     M.cyl(0.9, 0.9, 0.15, '#e8413a', 2.1, 0.08, -1.2, 10); M.cyl(0.08, 0.08, 1.4, '#ffd23f', 2.1, 0.8, -1.2, 6); M.geom(new THREE.ConeGeometry(1.0, 0.6, 10).toNonIndexed(), '#3fb8e8', 2.1, 1.75, -1.2);

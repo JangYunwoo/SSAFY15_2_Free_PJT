@@ -4,6 +4,8 @@ import { box, makeTree } from '../world.js';
 import { rng, signTexture } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame, addFence } from './base.js';
+import { vcMat } from '../city.js';
+import { giraffeGeometry } from '../animalModels.js';
 
 const $ = (id) => document.getElementById(id);
 // 먹이 4가지 (숫자키 1~4)
@@ -49,13 +51,8 @@ function makeAnimal(id) {
     for (const z of [-0.12, 0.12]) box(0.18, 0.05, 0.12, '#f28c28', 0.05, 0.03, z, body);
     head = 1.3;
   } else if (id === 'giraffe') {
-    const c = '#f2b84a', sp = '#a8642a';
-    box(0.9, 0.5, 0.45, c, 0, 1.25, 0, body);
-    for (const [x, z] of [[-0.32, -0.15], [-0.32, 0.15], [0.32, -0.15], [0.32, 0.15]]) leg(x, z, 1.0, c, 0.12);
-    const neck = box(0.18, 1.2, 0.18, c, 0.45, 1.95, 0, body); neck.rotation.z = -0.25;
-    box(0.4, 0.22, 0.24, c, 0.7, 2.55, 0, body);
-    for (let i = 0; i < 6; i++) box(0.14, 0.14, 0.02, sp, -0.3 + (i % 3) * 0.3, 1.18 + (i >> 1 & 1) * 0.16, 0.235, body);
-    for (const z of [-0.06, 0.06]) box(0.04, 0.14, 0.04, sp, 0.6, 2.72, z, body);
+    // 둥근 3D 기린 (animalModels.js): 머리가 +z 라서 걷는 방향(+x)으로 돌림
+    const m = new THREE.Mesh(giraffeGeometry(), vcMat()); m.rotation.y = Math.PI / 2; body.add(m);
     head = 3.0;
   } else if (id === 'lion') {
     const c = '#e0a040';
