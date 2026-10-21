@@ -199,7 +199,7 @@ export function planRoads(m, rail, { banPortals = new Set() } = {}) {
   };
   // 한강 다리 양끝: 상판 끝에서 가운데 줄을 따라 진입로가 끊기지 않는 데까지 (지천·강변도로에서 멈춤)
   for (const b of m.bridgeInfo) {
-    const col = Math.floor(b.x0 + HX) + 1, ends = [], laid = new Set(b.tiles);
+    const col = Math.floor(b.x0 + HX) + 2, ends = [], laid = new Set(b.tiles); // 4차선 블록(-1..2)이 인도 안쪽 4칸에 맞는 줄
     for (const [z0, dir] of [[Math.floor(b.z0 + HZ), -1], [Math.floor(b.z1 + HZ) - 1, 1]]) {
       let last = -1;
       for (let z = z0, s = 0; s < W(24) && z >= 0 && z < NZ; z += dir, s++) {

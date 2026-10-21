@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { T, NX, NZ, HX, HZ, W } from './seoulMap.js';
+import { warpZ } from './mapConst.js';
 import { U, toonMat, soft, rbox, stylize, blobShadow } from './toon.js';
 import { rng } from './rng.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -317,13 +318,14 @@ export function buildTrees(world, map, list) {
 
 // ---------- 다리 ----------
 // 한강 다리: 물 위로 BRIDGE_H만큼 떠 있고, 양 끝은 비탈 → 수상택시가 다리 밑으로 지나감
-// 벽돌 돌다리: 크림색 돌판 상판 + 벽돌 난간 + 크림색 갓돌 + 벽돌 교각 (폭 4칸: 차도 2칸 + 양옆 인도, 모양은 하나로)
+// 벽돌 돌다리: 아스팔트 4차선 + 양옆 돌판 인도 + 벽돌 난간 + 크림색 갓돌 + 벽돌 교각 (폭 6칸, 모양은 하나로)
 // 작은 다리: 나무 판자 다리 (궁궐 근처는 빨간 난간 다리)
 export const BRIDGE_H = 1.7, BRIDGE_RAMP = 3;
 const STONE = '#f1dcbc', STONE_DK = '#e2c6a0', BRICK = '#d9946a', BRICK_DK = '#c47f57';
 const WOOD = '#c99464', WOOD_DK = '#a87448', RED = '#d8423a', RED_DK = '#a8302c';
+const ASPHALT = '#6f737c', LANE_YELLOW = '#f2c14e', LANE_WHITE = '#f4f1ea'; // 땅의 차도(textures GROUND.roadAsphalt · roadMarkings)와 같은 색
 // 빨간 다리를 놓을 궁궐·성문 근처 (중심 x, z, 반경)
-const RED_NEAR = [[0.5, -15, 12], [21, -5.5, 6], [-2.5, 6, 6]].map((p) => p.map(W)); // 넓히기 전 좌표 → W()
+const RED_NEAR = [[0.5, -15, 12], [21, -5.5, 6], [-2.5, 6, 6]].map(([x, z, r]) => [W(x), warpZ(W(x), W(z)), W(r)]); // 한강 남쪽이면 warpZ // 넓히기 전 좌표 → W()
 export function buildBridges(world, map) {
   const big = new Merger({ round: false }), deco = new Merger(), small = new Merger({ round: false });
   const isB = (tx, tz, kind) => tx >= 0 && tz >= 0 && tx < NX && tz < NZ && map.tile[tz * NX + tx] === T.BRIDGE && map.bkind[tz * NX + tx] === kind;
@@ -449,10 +451,17 @@ export function buildBridges(world, map) {
     const pl = d.x0 + 0.16, pr = d.x1 - 0.16; // 난간 가운데
     for (let i = 0; i < N; i++) {
       const za = d.z0 + i / 4, zb = za + 0.25, ha = H(za), hb = H(zb);
-      // 상판 돌판 (가로 0.5 · 세로 0.25, 줄마다 반 칸 엇갈린 색)
+      // 상판: 양옆 1칸은 돌판 인도 (가로 0.5 · 세로 0.25, 줄마다 반 칸 엇갈린 색), 가운데는 땅의 차도와 같은 아스팔트
       for (let j = 0; j < xs.length - 1; j++) {
-        soft((i + j + (i % 2 ? 1 : 0)) % 3 ? STONE : STONE_DK, c0);
+        const walk = xs[j] < d.x0 + 1 - 1e-6 || xs[j + 1] > d.x1 - 1 + 1e-6;
+        soft(walk ? ((i + j + (i % 2 ? 1 : 0)) % 3 ? STONE : STONE_DK) : ASPHALT, c0);
         quad([xs[j], ha, za], [xs[j + 1], ha, za], [xs[j + 1], hb, zb], [xs[j], hb, zb], c0);
+      }
+      // 차선: 노란 중앙선 두 줄 · 차로 사이 흰 점선 (roadMarkings 와 같은 색) · 상판 위로 살짝 띄움
+      if (d.x1 - d.x0 >= 6) {
+        const cx = (d.x0 + d.x1) / 2, up = 0.012, line = (x, w, c) => { soft(c, c1); quad([x - w, ha + up, za], [x + w, ha + up, za], [x + w, hb + up, zb], [x - w, hb + up, zb], c1); };
+        for (const o of [-0.07, 0.07]) line(cx + o, 0.035, LANE_YELLOW);
+        if (i % 4 < 2) for (const o of [-1, 1]) line(cx + o, 0.04, LANE_WHITE);
       }
       soft(BRICK_DK, c1);
       for (const x of [d.x0, d.x1]) quad([x, ha, za], [x, ha - 0.34, za], [x, hb - 0.34, zb], [x, hb, zb], c1);       // 옆면
