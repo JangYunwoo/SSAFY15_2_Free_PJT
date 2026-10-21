@@ -22,7 +22,7 @@ function makeWorld() {
     scene: new THREE.Scene(),
     interactables: [],
     tileAt: () => T.ROAD,
-    map: { expressAt: () => EX.NONE, tileAt: () => T.ROAD },
+    map: { expressAt: () => EX.NONE, tileAt: () => T.ROAD, roadSpeedAt: () => true },
     canDrive: () => true,
     clearOfColliders: () => true,
     groundY: () => 0,

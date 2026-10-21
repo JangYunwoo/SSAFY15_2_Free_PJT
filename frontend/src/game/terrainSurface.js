@@ -117,3 +117,23 @@ export function walkableSurface(map, land, stream, x, z) {
   if (x < -HX || x >= HX || z < -HZ || z >= HZ) return false;
   return visibleTerrain(map, land, stream, x, z) || map.tileAt(x, z) === T.BRIDGE;
 }
+
+// 걷기·운전 땅 판정 (World.passable 이 충돌체 검사 앞에 그대로 씀 · 테스트도 같은 규칙)
+//  vehicle 이면 강변도로(자동차 전용)도 지나감. walkRects 는 부두처럼 물 위에 깐 판
+export function surfacePassable(map, land, stream, x, z, rad, vehicle, walkRects = []) {
+  if (walkRects.some((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1)) return true;
+  if (!vehicle && map.carOnly(x, z)) return false;
+  if (!walkableSurface(map, land, stream, x, z)) return false;
+  const [tx, tz] = map.t(x, z);
+  for (const [dx, dz] of [[rad, 0], [-rad, 0], [0, rad], [0, -rad]]) {
+    const sx = x + dx, sz = z + dz;
+    const [stx, stz] = map.t(sx, sz);
+    if (!vehicle && map.carOnly(sx, sz)) return false;
+    // The center is on visible ground; don't let coastline blur reject its
+    // radius sample while that sample is still inside the same terrain tile.
+    if (!walkableSurface(map, land, stream, sx, sz)
+      && !smallBridgeDeck(map, sx, sz)
+      && (stx !== tx || stz !== tz)) return false;
+  }
+  return true;
+}

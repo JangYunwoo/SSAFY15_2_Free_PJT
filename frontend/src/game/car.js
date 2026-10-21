@@ -19,7 +19,6 @@ export const DEFAULT_TEMPLATE = {
   attachment: { seat: [0, 0.32, -0.2], wheels: [[-0.72, 0.85], [0.72, 0.85], [-0.72, -0.85], [0.72, -0.85]], wheelRadius: 0.28 },
 };
 
-const ROADS = new Set([T.ROAD, T.PATH, T.PLAZA, T.BRIDGE]);
 const BRIDGE_NEAR = 1.5; // 지천 다리 칸에서 이 거리(m) 안은 다리 건너는 길로 봄 (fits 참고)
 
 // 기본 겉모습: 지붕 없는 동글동글 오픈카 (앞이 +z) · 다른 주민 차(remoteCars.js)도 같이 씀
@@ -134,7 +133,8 @@ export class Car {
     const thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     const steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     const boost = isShiftHeld(keys);
-    const road = ROADS.has(this.world.tileAt(this.pos.x, this.pos.z));
+    // 정상 속도: 시멘트 차도(roadClass) · 광장 · 다리 · 강변도로. 황토 보행로(T.PATH)·풀밭은 비포장 속도
+    const road = this.world.map.roadSpeedAt(this.pos.x, this.pos.z);
     const express = this.world.map.expressAt(this.pos.x, this.pos.z) !== EX.NONE;
     const maxV = carSpeedLimit(P, { turbo: boost, express, road });
     if (thr > 0) this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? P.accel : 3));

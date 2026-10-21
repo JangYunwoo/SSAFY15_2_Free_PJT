@@ -1,22 +1,18 @@
 // ============================================================
 //  초록 순환열차 (지하철 2호선) — 원래 서울섬의 땅 위로 다니는 초록 열차를 그대로
-//  - 2호선 6개 역을 순서대로 잇는 선로를 길 위로 깔고 (길찾기: 길·광장은 싸고 풀밭·숲은 비쌈)
+//  - 선로·역·높이는 교통 계획(map.transport, transportPlan.js)이 정한 그대로 그림 (여기서 다시 길찾기 안 함)
+//  - 선로는 도로·보행로와 같은 땅을 쓰지 않음. 도로와 만나는 곳은 입체교차 포털로, 철도만 높이 올라감
 //  - 한강은 실제 2호선처럼 두 곳(당산철교 = 양화대교 옆, 잠실철교 = 잠실대교 옆)에서만 고가로 건넘
 //  - 역은 원래 서울섬 역처럼 초록 지붕 승강장, 열차를 타면 실제로 선로를 따라 달려감
 // ============================================================
 import * as THREE from 'three';
-import { HX, HZ, T, WK } from './seoulMap.js';
 import { box } from './world.js';
 import { toonMat, basic } from './toon.js';
 import { signTexture } from './textures.js';
 import { STATIONS } from './subwayStations.js';
-import { planRailTiles, railLine, selfCrossings } from './railPlan.js';
+import { RAIL_STEP as STEP, railSupports } from './railPlan.js';
 
 const GREEN = '#3cb44a', BED = '#fff4dc', SLEEPER = '#c99468', WOOD_DK = '#c99468';
-const STEP = 0.5;          // 선로 샘플 간격
-const HAN_H = 1.8;         // 한강 위 높이 (수상택시가 밑으로 지나갈 수 있게)
-const STREAM_H = 0.7;      // 지천 위 높이
-const RAMP = 9;            // 비탈 길이 (샘플 수)
 const CAR_GAP = 3.1;       // 열차 칸 사이
 
 // ---------- 열차 (원래 서울섬 초록 열차 그대로) ----------
@@ -122,51 +118,23 @@ export class Railway {
 }
 
 export function buildRailway(world) {
-  const m = world.map;
+  const m = world.map, plan = m.transport;
   const tileOf = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) ? m.i(tx, tz) : -1; };
-  // 1) 역 자리 (subway.js 가 고른 빈 자리)
-  const anchors = STATIONS.map((st) => world.stations.find((s) => s.id === st.id)).filter(Boolean);
-  if (anchors.length < 3) return null;
-  // 2) 칸 순서 → 3) 부드럽게
-  const tiles = planRailTiles(m, anchors);
-  if (!tiles) return null;
-  const smooth = railLine(tiles);
-  if (selfCrossings(smooth).length) console.warn('선로가 스스로 엇갈림', selfCrossings(smooth).length);
-  const curve = new THREE.CatmullRomCurve3(smooth.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
-  const L = curve.getLength(), N = Math.round(L / STEP);
-  const pts = curve.getSpacedPoints(N).slice(0, N);
-  // 5) 높이: 한강·지천 위는 고가, 양옆은 비탈
-  const kind = pts.map((p) => { const k = tileOf(p.x, p.z); if (k < 0) return 0; const t = m.tile[k]; if (t === T.WATER || t === T.BRIDGE) return m.wk[k] === WK.HAN ? 2 : 1; return 0; });
-  const H = new Float32Array(N);
-  for (let i = 0; i < N; i++) {
-    let best = 0;
-    for (let d = -RAMP; d <= RAMP; d++) {
-      const kd = kind[(i + d + N) % N]; if (!kd) continue;
-      const top = kd === 2 ? HAN_H : STREAM_H;
-      best = Math.max(best, top * THREE.MathUtils.smoothstep(1 - Math.abs(d) / (RAMP + 1), 0, 1) * (Math.abs(d) <= 1 ? 1 : 1));
-    }
-    H[i] = kind[i] ? (kind[i] === 2 ? HAN_H : STREAM_H) : best;
-  }
-  const samples = pts.map((p, i) => {
-    const q = pts[(i + 1) % N], dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1;
-    return { x: p.x, z: p.z, h: Math.max(0.06, H[i]), tx: dx / l, tz: dz / l };
-  });
-  // 6) 선로 그리기
+  // 1) 교통 계획이 정한 선로 샘플 (높이·고가 밑 비움 포함) → 2) 선로 그리기
+  const samples = plan.railSamples;
   buildTrackMeshes(world, samples);
-  // 나무·꽃 비우기 + 고가 밑 기둥 충돌
+  // 나무·꽃 비우기
   world.trackClear = samples.filter((_, i) => i % 4 === 0).map((s) => ({ x: s.x, z: s.z, r: 1.9 }));
   world.trackCells = new Set();
   for (const s of samples) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const k = tileOf(s.x + dx * 0.9, s.z + dz * 0.9); if (k >= 0) world.trackCells.add(k); }
-  // 7) 역: 선로 옆 초록 지붕 승강장
+  // 3) 역: 계획의 승강장 자리에 초록 지붕 승강장
   const stationIdx = {};
-  for (const a of anchors) {
-    let bi = 0, bd = Infinity;
-    samples.forEach((s, i) => { const d = Math.hypot(s.x - a.x, s.z - a.z) + (s.h > 0.2 ? 50 : 0); if (d < bd) { bd = d; bi = i; } });
-    stationIdx[a.id] = bi;
-    buildStation(world, a, samples[bi]);
+  for (const st of world.stations) {
+    stationIdx[st.id] = st.sample;
+    buildStation(world, st, samples[st.sample]);
   }
   const rail = new Railway(world, samples, stationIdx);
-  rail.head = stationIdx[anchors[0].id] * STEP;
+  rail.head = stationIdx[STATIONS[0].id] * STEP;
   rail.placeTrain();
   return rail;
 }
@@ -209,30 +177,23 @@ function buildTrackMeshes(world, S) {
     const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), N, 0.07, 5, true);
     const rm = new THREE.Mesh(tube, toonMat(GREEN)); rm.frustumCulled = false; scene.add(rm);
   }
-  // 고가 기둥 (원래 서울섬 다리처럼 둥근 나무 기둥) · 밤에 레일 옆 초록 불빛
-  for (let i = 0; i < N; i += 6) {
-    const s = S[i];
-    if (s.h > 0.5) for (const off of [-0.7, 0.7]) {
-      const x = s.x - s.tz * off, z = s.z + s.tx * off, hgt = s.h + 1.2;
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, hgt, 10), toonMat(WOOD_DK));
-      p.position.set(x, s.h - 0.3 - hgt / 2 + 0.3, z); scene.add(p);
-      world.bridgePiers?.push({ x0: x - 0.3, x1: x + 0.3, z0: z - 0.3, z1: z + 0.3 });
-    }
-    if (i % 12 === 0) world.glowSpots?.push([s.x - s.tz * 1.05, s.h + 0.35, s.z + s.tx * 1.05, 1.1, '#b7f0a0']);
+  // 고가 기둥 (원래 서울섬 다리처럼 둥근 나무 기둥) · 도로·강변도로 위(over)에는 세우지 않음 → 입체교차는 길 양옆에만 교각
+  const { pillars, colliders } = railSupports(S);
+  const pillarMat = toonMat(WOOD_DK);
+  for (const p of pillars) {
+    const hgt = p.h + 1.2, mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, hgt, 10), pillarMat);
+    mesh.position.set(p.x, p.h - 0.3 - hgt / 2 + 0.3, p.z); scene.add(mesh);
+    world.bridgePiers?.push({ x0: p.x - 0.3, x1: p.x + 0.3, z0: p.z - 0.3, z1: p.z + 0.3 });
   }
-  // 걸어서 고가 비탈을 뚫고 지나가지 않게
-  for (let i = 0; i < N; i += 2) { const s = S[i]; if (s.h > 0.6) world.addCollider({ type: 'c', x: s.x, z: s.z, r: 1.0 }); }
+  for (let i = 0; i < N; i += 12) { const s = S[i]; world.glowSpots?.push([s.x - s.tz * 1.05, s.h + 0.35, s.z + s.tx * 1.05, 1.1, '#b7f0a0']); }
+  // 걸어서 고가 비탈을 뚫고 지나가지 않게 (고가 밑 도로는 비워 둠)
+  for (const c of colliders) world.addCollider({ type: 'c', x: c.x, z: c.z, r: c.r });
 }
 
-// 원래 서울섬 역: 하얀 승강장 + 초록 지붕 + 나무 기둥 + 초록 역 이름판
+// 원래 서울섬 역: 하얀 승강장 + 초록 지붕 + 나무 기둥 + 초록 역 이름판 (자리·방향은 교통 계획의 승강장 값)
 function buildStation(world, st, s) {
-  const m = world.map, nx = -s.tz, nz = s.tx;
-  const okSide = (sg) => {
-    for (const d of [1.6, 2.4, 3.6]) { const x = s.x + nx * d * sg, z = s.z + nz * d * sg; if (!world.canWalk(x, z, 0.4) || m.tileAt(x, z) === T.WATER) return false; }
-    return true;
-  };
-  const side = okSide(1) ? 1 : okSide(-1) ? -1 : 1;
-  const cx = s.x + nx * 2.4 * side, cz = s.z + nz * 2.4 * side;
+  const nx = -s.tz, nz = s.tx, side = st.side;
+  const cx = st.x, cz = st.z;
   const g = new THREE.Group(); g.position.set(cx, 0, cz);
   g.rotation.y = Math.atan2(nx * side, nz * side); // 앞(+z)이 선로 반대쪽 = 걸어오는 쪽
   world.scene.add(g);
@@ -245,9 +206,6 @@ function buildStation(world, st, s) {
   sign.position.set(0, 2.7, 0); g.add(sign);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), basic({ color: '#ffe7a8' })); bulb.position.set(0, 2.05, 0.6); g.add(bulb);
   world.glowSpots?.push([cx, 2.05, cz, 2.6, '#ffb867']);
-  // 정보 갱신: 서는 곳(승강장) · 내리면 서는 곳(승강장 앞)
-  st.x = cx; st.z = cz;
-  st.exit = [cx + nx * side * 1.7, cz + nz * side * 1.7];
   world.signSpots.push({ x: cx, z: cz, r: 3.5 });
   world.interactables.push({ x: cx, z: cz, r: 2.6, label: `${st.name}역 · 초록 순환열차 타기`, kind: 'subway', station: st.id });
 }

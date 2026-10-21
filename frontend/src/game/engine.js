@@ -75,9 +75,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   await new Promise((r) => setTimeout(r, 50));
   const world = new World();
   const dayNight = new DayNight(world);
-  buildSubway(world, { entrances: false });
+  buildSubway(world); // 역·선로는 교통 계획(map.transport) 그대로 · 계획이 깨지면 SeoulMap 이 오류를 던짐
   world.railway = buildRailway(world);
-  if (!world.railway) { world.stations = []; buildSubway(world); } // 선로를 못 깔면 예전 지하철 입구로
   buildPiers(world);
   const taxi = new WaterTaxi(world);
   const stage = new MakeStage(); // 주민 만들기 무대 (섬과 따로)

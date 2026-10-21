@@ -8,7 +8,7 @@ import { buildTrees, buildBridges } from './city.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildVillagers } from './npcs.js';
 import { buildProps } from './props.js';
-import { field, softField, sample, groundMasks, visibleTerrain, walkableSurface, smallBridgeDeck, wangsimniStreamWater } from './terrainSurface.js';
+import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater, surfacePassable } from './terrainSurface.js';
 
 // ============================================================
 //  서울섬 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
@@ -773,23 +773,7 @@ export class World {
   // 차: 강변도로(자동차 전용)에도 들어갈 수 있음
   canDrive(x, z, rad = 0.12) { return this.passable(x, z, rad, true); }
   passable(x, z, rad, vehicle) {
-    const onDeck = this.walkRects.some((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1);
-    if (!onDeck) {
-      if (!vehicle && this.map.carOnly(x, z)) return false;
-      if (!walkableSurface(this.map, this.landField, this.streamField, x, z)) return false;
-      const [tx, tz] = this.map.t(x, z);
-      for (const [dx, dz] of [[rad, 0], [-rad, 0], [0, rad], [0, -rad]]) {
-        const sx = x + dx, sz = z + dz;
-        const [stx, stz] = this.map.t(sx, sz);
-        if (!vehicle && this.map.carOnly(sx, sz)) return false;
-        // The center is on visible ground; don't let coastline blur reject its
-        // radius sample while that sample is still inside the same terrain tile.
-        if (!walkableSurface(this.map, this.landField, this.streamField, sx, sz)
-          && !smallBridgeDeck(this.map, sx, sz)
-          && (stx !== tx || stz !== tz)) return false;
-      }
-    }
-    return this.clearOfColliders(x, z, rad);
+    return surfacePassable(this.map, this.landField, this.streamField, x, z, rad, vehicle, this.walkRects) && this.clearOfColliders(x, z, rad);
   }
 
   // 건물·가로등 같은 충돌체만 본다 (땅/물 판정은 canWalk)
