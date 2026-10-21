@@ -64,7 +64,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         var paths=org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults();
         var marketPaths=new org.springframework.security.web.util.matcher.OrRequestMatcher(
-            paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"),
+            paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"),
             paths.matcher("/api/v1/me/design-applications/**"), paths.matcher("/api/v1/reports"),
             paths.matcher("/api/v1/admin/design-versions/**"), paths.matcher("/api/v1/admin/players/**"));
         http

@@ -64,6 +64,7 @@ export const SHOP_INFO = {
     keeper: { name: '창구 직원 금비', tag: '#3B4A6B', look: npcLook({ shirt: '#3b4a6b', pants: '#3b3b44', hair: '#2b1d14', skin: '#ffdcbf', hairStyle: 'bob' }) },
     lines: ['어서 오세요, 서울섬 은행이에요.\n오늘은 어떤 일로 오셨어요?', '로또는 1~20 중 번호 4개를 고르면 돼요. 한 장에 100벨이에요.\n매일 밤 9시에 섬 주민 모두 같이 추첨해요!'],
   },
+  casino: { title: '크림슨 카지노', panel: null },
   home: { title: '내 집', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3', panel: null },
 };
 

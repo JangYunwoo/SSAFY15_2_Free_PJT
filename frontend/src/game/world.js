@@ -3,9 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN, drawCement } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
-import { SeoulMap, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, ACTOR } from './seoulMap.js';
+import { SeoulMap, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, ACTOR, onGangwonIsland } from './seoulMap.js';
 import { buildTrees, buildBridges } from './city.js';
 import { buildLandmarks } from './landmarks.js';
+import { buildGangwonCasino } from './gangwonCasino.js';
 import { buildVillagers } from './npcs.js';
 import { buildProps } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater, surfacePassable } from './terrainSurface.js';
@@ -178,6 +179,7 @@ export class World {
     this.buildWater();
     buildBridges(this, this.map);
     buildLandmarks(this, this.map);
+    buildGangwonCasino(this);
     this.buildRiverSpots();
     this.scatter();
     this.buildLife();
@@ -187,6 +189,7 @@ export class World {
 
   tileAt(x, z) { return this.map.tileAt(x, z); }
   placeName(x, z) {
+    if (onGangwonIsland(x, z)) return '강원 아일랜드';
     const m = this.map, [tx, tz] = m.t(x, z);
     if (!m.inb(tx, tz)) return '바다';
     const k = m.i(tx, tz);
@@ -197,6 +200,7 @@ export class World {
   }
   // 강북 / 강남 / 한강 (HUD 작은 딱지)
   areaName(x, z) {
+    if (onGangwonIsland(x, z)) return '강원 아일랜드';
     const m = this.map, [tx, tz] = m.t(x, z);
     if (!m.inb(tx, tz)) return '바다';
     const k = m.i(tx, tz);
@@ -341,6 +345,7 @@ export class World {
     tex.anisotropy = 8;
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, 132, 110), groundDetailMat(toonMat({ map: tex, alphaTest: 0.5 })));
     ground.rotation.x = -Math.PI / 2;
+    ground.position.x = NX / 2 - HX;
     this.scene.add(ground);
     this.groundMesh = ground;
 
@@ -358,7 +363,7 @@ export class World {
       }
       g.putImageData(im, 0, 0);
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, 66, 55), toonMat({ color, map: canvasTexture(cc), alphaTest: 0.5 }));
-      mesh.rotation.x = -Math.PI / 2; mesh.position.y = y;
+      mesh.rotation.x = -Math.PI / 2; mesh.position.set(NX / 2 - HX, y, 0);
       this.scene.add(mesh);
       return mesh;
     };
@@ -657,7 +662,8 @@ export class World {
     const r = this.r, m = this.map;
     const fpos = [];
     for (let i = 0; i < 40000 && fpos.length < 6000; i++) {
-      const x = (r() - 0.5) * NX, z = (r() - 0.5) * NZ;
+      // Keep the original Seoul scatter sequence; the new eastern columns are sea.
+      const x = (r() - 0.5) * (HX * 2), z = (r() - 0.5) * NZ;
       const [tx, tz] = m.t(x, z);
       if (!m.inb(tx, tz)) continue;
       const k = m.i(tx, tz);

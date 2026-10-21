@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { basic, rbox, toonMat } from './toon.js';
 import { box } from './world.js';
-import { geo, T, WK, ZN, NX, NZ, HX, HZ, GU } from './seoulMap.js';
+import { geo, T, WK, ZN, NX, NZ, HX, HZ, GU, GANGDONG_PIER_TARGET, GANGWON_ISLAND } from './seoulMap.js';
 import { plankTexture, signTexture } from './textures.js';
 import { sfx } from './sfx.js';
+import { isNortheastSeaTile } from './gangwonNav.js';
 
 // ============================================================
 //  한강 수상택시: 선착장에서 타고 → WASD로 직접 운전 → 다른 선착장에서 E로 내리기
@@ -12,7 +13,7 @@ export const PIERS = [
   { id: 'gangseo', name: '강서', gu: '강서구', lon: 126.817, lat: 37.586 },
   { id: 'ichon', name: '이촌', gu: '용산구', lon: 126.973, lat: 37.518 },
   { id: 'ttukseom', name: '뚝섬', gu: '광진구', lon: 127.067, lat: 37.529 },
-  { id: 'gangdong', name: '강동', gu: '강동구', lon: 127.122, lat: 37.552 },
+  { id: 'gangdong', name: '강동', gu: '강동구', target: GANGDONG_PIER_TARGET },
 ];
 const DOCK_LEN = 3;          // 선착장이 물 쪽으로 나간 길이 (칸)
 const BAND = 9;              // 서울 밖 물(강서 앞 한강 하류)은 강서구 물가에서 이만큼까지만 다닐 수 있음
@@ -60,8 +61,8 @@ export function buildPiers(world) {
       }
     }
   }
-  // 한강 + 한강으로 흘러드는 하천 + 강서 앞 물 띠 (다리 밑도 지나감)
-  const navK = (k) => (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE) && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || band[k] === 1);
+  // 기존 한강에서 북동쪽 바다로만 이어지는 항로. 지도 크기와 서울의 선로는 그대로 둔다.
+  const navK = (k) => (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE) && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || band[k] === 1 || isNortheastSeaTile(m, k));
   world.boatNav = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) && navK(m.i(tx, tz)); };
   // 작은 다리(하천·노들섬)는 물에 붙어 있어서 그 밑은 살짝 잠기듯 지나감. 한강 다리는 높아서 그냥 밑으로 지나감
   world.underLowBridge = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) && m.tile[m.i(tx, tz)] === T.BRIDGE && m.bkind[m.i(tx, tz)] === 2; };
@@ -70,7 +71,7 @@ export function buildPiers(world) {
   plank.map.repeat.set(1, 3);
   world.piers = [];
   for (const P of PIERS) {
-    const [cx, cz] = geo(P.lon, P.lat);
+    const [cx, cz] = P.target ?? geo(P.lon, P.lat);
     const gi = GI[P.gu];
     let best = null;
     // 가까운 물가(그 구의 땅 + 물 쪽으로 DOCK_LEN 칸이 다 배가 다니는 물)를 찾음
@@ -123,6 +124,21 @@ export function buildPiers(world) {
     world.piers.push(pier);
     world.interactables.push({ x: pier.x, z: pier.z, r: 1.4, label: `수상택시 타기 (${P.name} 선착장)`, kind: 'watertaxi', pier: P.id });
   }
+  // 새 섬은 어느 서울 구에도 속하지 않아 좌표를 명시한다.
+  const { x, z, rz } = GANGWON_ISLAND;
+  const shore = z + rz - 2.5;
+  const deckEnd = shore + 3;
+  box(1.7, 0.14, 3.7, plank, x, -0.02, (shore + deckEnd) / 2, s);
+  for (const px of [x - 0.7, x + 0.7]) for (const pz of [shore, deckEnd]) box(0.15, 0.9, 0.15, '#6b3b1c', px, -0.3, pz, s);
+  const boatAt = [x, deckEnd + 2.0];
+  const moored = makeTaxiBoat();
+  moored.position.set(x + 1.35, -0.12, deckEnd + 0.4);
+  s.add(moored);
+  const rect = { x0: x - 0.85, x1: x + 0.85, z0: shore - 0.5, z1: deckEnd };
+  world.walkRects.push(rect);
+  const pier = { id: 'gangwon', name: '강원 아일랜드', x, z: deckEnd - 0.6, dir: [0, 1], rect, moored, boatAt, land: [x, shore - 1] };
+  world.piers.push(pier);
+  world.interactables.push({ x: pier.x, z: pier.z, r: 1.4, label: '수상택시 타기 (강원 아일랜드)', kind: 'watertaxi', pier: pier.id });
 }
 
 // 운전 중인 수상택시

@@ -11,6 +11,13 @@ export { NX, NZ, GU, HX, HZ, T, WK, ZN, EX, RC, geo };
 // 맵 전체가 MAP_SCALE 배 커진 것처럼 보이게 함 (걷는 속도도 같이 줄어 이동 시간이 늘어남)
 export const MAP_SCALE = 2;
 export const ACTOR = 1 / MAP_SCALE;
+// 서울 본토 동쪽 외해. 교통 계획이 서울의 길·선로를 바꾸지 않도록 마지막에 그린다.
+export const GANGDONG_PIER_TARGET = Object.freeze([119.5, -10.5]);
+export const GANGWON_ISLAND = Object.freeze({ x: 170, z: -78, rx: 27, rz: 24 });
+export function onGangwonIsland(x, z) {
+  const { x: cx, z: cz, rx, rz } = GANGWON_ISLAND;
+  return ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1;
+}
 const GI = Object.fromEntries(GU.map((g, i) => [g.name, i]));
 
 // ---------- 하천 (경위도 폴리라인, 반폭 타일) ----------
@@ -149,6 +156,23 @@ export class SeoulMap {
     this.transport = planTransport(this);
     this.roadClass = this.transport.roadClass;
     this.railReserve = this.transport.railReserve;
+    this.paintGangwonIsland();
+  }
+
+  paintGangwonIsland() {
+    const { x, z, rx, rz } = GANGWON_ISLAND;
+    this.each(x - rx - 1, x + rx + 1, z - rz - 1, z + rz + 1, (k, cx, cz) => {
+      if (!onGangwonIsland(cx, cz) || this.tile[k] !== T.WATER || this.wk[k] !== WK.OUT) return;
+      const edge = Math.hypot((cx - x) / rx, (cz - z) / rz);
+      this.tile[k] = edge > 0.85 ? T.SAND : T.GRASS;
+      this.wk[k] = WK.NONE;
+      this.gu[k] = -1;
+      // 중앙 카지노와 남쪽 선착장 사이에는 나무·꽃을 생성하지 않는다.
+      if (Math.abs(cx - x) < 14 && cz > z - 12 && cz < z + 19) {
+        this.zone[k] = ZN.LANDMARK;
+        this.tile[k] = cz < z + 8 ? T.PLAZA : T.PATH;
+      }
+    });
   }
 
   i(tx, tz) { return tz * NX + tx; }
@@ -170,6 +194,9 @@ export class SeoulMap {
   south(k) { return this.gu[k] >= 0 && !GU[this.gu[k]].north; }
 
   decode() {
+    // ROWS contains the original 264 columns only. Every new eastern cell is
+    // sea, including its water kind, before island painting and transport.
+    this.wk.fill(WK.OUT);
     for (let tz = 0; tz < NZ; tz++) {
       const row = ROWS[tz];
       let tx = 0, num = '';
@@ -180,7 +207,7 @@ export class SeoulMap {
           const id = this.i(tx, tz);
           if (ch === '~') { this.tile[id] = T.WATER; this.wk[id] = WK.HAN; }
           else if (ch === '.') { this.tile[id] = T.WATER; this.wk[id] = WK.OUT; }
-          else { this.tile[id] = T.GRASS; this.gu[id] = ch.charCodeAt(0) - 97; }
+          else { this.tile[id] = T.GRASS; this.wk[id] = WK.NONE; this.gu[id] = ch.charCodeAt(0) - 97; }
         }
       }
     }

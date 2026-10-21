@@ -472,6 +472,25 @@ public class Island {
         broadcast(msg, null);
     }
 
+    /** 777은 로그인한 주민이 실제 카지노 입구 근처에 있을 때만 허용한다. */
+    public synchronized boolean atGangwonCasino(UUID account) {
+        return residents.values().stream().anyMatch(r -> r.joined && r.member != null
+                && account.equals(r.member.accountId()) && "world".equals(r.place)
+                && Math.hypot(r.x - 108, r.z - (-40)) <= 8);
+    }
+
+    /** 잭팟 알림은 강원 섬에 머무는 주민에게만 보낸다. */
+    public synchronized void announceGangwonJackpot(UUID account, long payout) {
+        String winner = residents.values().stream().filter(r -> r.joined && r.member != null
+                && account.equals(r.member.accountId())).map(r -> r.name).findFirst().orElse("한 주민");
+        TextMessage text = new TextMessage(mapper.writeValueAsString(Map.of(
+                "t", "casino-jackpot", "name", winner, "payout", payout)));
+        for (Resident r : List.copyOf(residents.values())) {
+            if (r.joined && ("world".equals(r.place) || "boat".equals(r.place))
+                    && Math.pow((r.x - 108) / 19.0, 2) + Math.pow((r.z + 45) / 17.0, 2) <= 1.4) send(r, text);
+        }
+    }
+
     private void broadcast(Map<String, Object> msg, Resident except) {
         TextMessage text = new TextMessage(mapper.writeValueAsString(msg));
         for (Resident r : List.copyOf(residents.values())) {

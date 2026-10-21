@@ -1,0 +1,334 @@
+// The casino exterior is a landmark; this is its separate, walkable interior scene.
+import * as THREE from 'three';
+import { Avatar } from './character.js';
+import { toonMat } from './toon.js';
+import { canvasTexture, signTexture } from './textures.js';
+import { isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
+
+export const CASINO_ROOM = Object.freeze({ halfX: 22, halfZ: 16 });
+// Deliberately leave the southeast side open for later games.
+export const CASINO_MACHINES = Object.freeze([
+  { id: 'slot-west-1', x: -16.4, z: -11, useX: -14.9, accent: '#dd4c51' },
+  { id: 'slot-west-2', x: -16.4, z: -2, useX: -14.9, accent: '#3b9d95' },
+  { id: 'slot-west-3', x: -16.4, z: 8, useX: -14.9, accent: '#467bc1' },
+  { id: 'slot-east-1', x: 16.4, z: -9, useX: 14.9, accent: '#e7a749' },
+  { id: 'slot-east-2', x: 16.4, z: 1, useX: 14.9, accent: '#9e65b1' },
+].map((machine) => ({ ...machine, label: '777 슬롯머신 플레이' })));
+export const CASINO_TABLES = Object.freeze([
+  { x: -8.5, z: -7.5, turn: -0.12, felt: '#185347' },
+  { x: 7.5, z: -0.5, turn: 0.18, felt: '#185347' },
+  { x: -8, z: 7.5, turn: 0.14, felt: '#245d68' },
+]);
+
+const _camLook = new THREE.Vector3();
+
+function box(width, height, depth, color, x, y, z, parent) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), toonMat(color));
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function carpetTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const c = canvas.getContext('2d');
+  c.fillStyle = '#c93b2c';
+  c.fillRect(0, 0, 256, 256);
+  // A repeatable warm paisley-inspired pattern, rather than a flat red tile grid.
+  for (const [cx, cy] of [[58, 58], [186, 58], [58, 186], [186, 186]]) {
+    c.save();
+    c.translate(cx, cy);
+    c.rotate(Math.PI / 5);
+    c.strokeStyle = '#e7a746';
+    c.lineWidth = 6;
+    c.beginPath();
+    c.ellipse(0, 0, 30, 15, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = '#f7c985';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.arc(-10, -2, 11, -0.8, Math.PI * 1.1);
+    c.stroke();
+    c.fillStyle = '#f7c985';
+    c.beginPath();
+    c.arc(14, 0, 4, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+  c.strokeStyle = '#f0af59';
+  c.lineWidth = 4;
+  for (const n of [0, 128]) {
+    c.beginPath();
+    c.moveTo(n + 17, 128);
+    c.bezierCurveTo(n + 39, 99, n + 80, 100, n + 108, 128);
+    c.bezierCurveTo(n + 80, 156, n + 39, 157, n + 17, 128);
+    c.stroke();
+  }
+  const texture = canvasTexture(canvas, true);
+  texture.repeat.set(10, 7);
+  return texture;
+}
+
+function column(scene, x, z) {
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.53, 5.1, 16), toonMat('#ead2a3'));
+  shaft.position.set(x, 2.55, z);
+  shaft.castShadow = true;
+  scene.add(shaft);
+  for (const y of [0.25, 4.9]) {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.69, 0.69, 0.28, 16), toonMat('#d7a751'));
+    cap.position.set(x, y, z);
+    scene.add(cap);
+  }
+}
+
+function wallSign(text, width, height, x, y, z, scene) {
+  const texture = signTexture(text, { w: 192, h: 52, bg: '#461c32', fg: '#ffe7a5', size: 28 });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), toonMat({ map: texture }));
+  mesh.position.set(x, y, z);
+  scene.add(mesh);
+  return mesh;
+}
+
+export class CasinoInterior {
+  constructor({ look }) {
+    this.kind = 'casino';
+    this.info = { title: '크림슨 카지노', panel: null };
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#f3ddbb');
+    this.scene.add(new THREE.HemisphereLight('#fff7e8', '#bf785b', 1.9));
+    this.scene.add(new THREE.AmbientLight('#fff4df', 0.75));
+    const mainLight = new THREE.DirectionalLight('#fff0cf', 1.6);
+    mainLight.position.set(-7, 14, 9);
+    this.scene.add(mainLight);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+    this.cameraYaw = 0;
+    this.cameraPitch = Math.atan2(22.2, 30);
+    this.cameraDistance = Math.hypot(22.2, 30);
+    this.colliders = [];
+    this.spots = [{ kind: 'exit', x: 0, z: CASINO_ROOM.halfZ - 0.8, r: 1.25, label: '카지노 밖으로 나가기' }];
+    this.buildRoom();
+    this.setLook(look);
+    this.yaw = Math.PI;
+  }
+
+  buildRoom() {
+    const scene = this.scene;
+    const { halfX, halfZ } = CASINO_ROOM;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(halfX * 2, halfZ * 2), toonMat({ map: carpetTexture() }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+    // Keep the central circulation area open; future games can occupy the unused bays.
+    for (const x of [-20, 20]) box(0.18, 0.06, halfZ * 2, '#e0ad5b', x, 0.04, 0, scene);
+    box(4.8, 0.04, 1.3, '#8d2931', 0, 0.04, halfZ - 1, scene);
+
+    box(halfX * 2 + 0.6, 5.4, 0.4, '#eeddbd', 0, 2.7, -halfZ - 0.22, scene);
+    for (const side of [-1, 1]) {
+      box(0.4, 5.4, halfZ * 2 + 0.4, '#eeddbd', side * (halfX + 0.2), 2.7, 0, scene);
+      box(0.15, 0.16, halfZ * 2, '#d4a452', side * (halfX - 0.02), 4.55, 0, scene);
+      box(0.15, 0.16, halfZ * 2, '#d4a452', side * (halfX - 0.02), 0.7, 0, scene);
+    }
+    for (const [x, z] of [[-19.2, -12], [-19.2, 0], [-19.2, 12], [19.2, -8], [19.2, 9]]) {
+      const side = Math.sign(x);
+      box(0.08, 2.7, 3.0, '#d9b57d', side * (halfX - 0.02), 2.5, z, scene);
+      box(0.09, 2.5, 2.75, '#fff0ce', side * (halfX - 0.01), 2.5, z, scene);
+      box(0.11, 0.13, 3.05, '#ca964d', side * (halfX - 0.01), 3.85, z, scene);
+      column(scene, x, z);
+      this.colliders.push({ x0: x - 0.55, x1: x + 0.55, z0: z - 0.55, z1: z + 0.55 });
+    }
+    box(halfX * 2, 0.18, 0.2, '#d4a452', 0, 0.12, -halfZ + 0.05, scene);
+    for (const x of [-16, -8, 8, 16]) {
+      box(0.12, 4.8, 0.12, '#d4a452', x, 2.5, -halfZ + 0.04, scene);
+      box(5.8, 0.13, 0.12, '#d4a452', x < 0 ? x + 3.9 : x - 3.9, 4.8, -halfZ + 0.05, scene);
+    }
+    wallSign('CRIMSON CASINO', 8.2, 1.8, 0, 3.55, -halfZ + 0.04, scene);
+    wallSign('777  SLOT HALL', 4.6, 0.9, 0, 1.9, -halfZ + 0.05, scene);
+
+    // Gold-edged ceiling coffers stay over the edges: the overhead game camera
+    // still has an unobstructed view of the playable floor.
+    for (const [x, z] of [[-17, -10], [-17, 8], [-8, -12], [10, -8], [18, 4]]) {
+      box(4.8, 0.11, 0.16, '#b8803e', x, 5.25, z - 2.2, scene);
+      box(4.8, 0.11, 0.16, '#b8803e', x, 5.25, z + 2.2, scene);
+      box(0.16, 0.11, 4.5, '#b8803e', x - 2.3, 5.25, z, scene);
+      box(0.16, 0.11, 4.5, '#b8803e', x + 2.3, 5.25, z, scene);
+      const light = new THREE.PointLight('#ffe7ae', 0.85, 11);
+      light.position.set(x, 4.9, z);
+      scene.add(light);
+    }
+
+    for (const [cx, z] of [[3, -2]]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.12, 8, 40), toonMat('#e5b765'));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(cx, 5.35, z);
+      scene.add(ring);
+      for (let i = 0; i < 12; i++) {
+        const angle = i * Math.PI / 6;
+        const crystal = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.11, 0.85, 6),
+          toonMat({ color: '#fff4d4', transparent: true, opacity: 0.75 }));
+        crystal.position.set(cx + Math.cos(angle) * 1.75, 4.8, z + Math.sin(angle) * 1.75);
+        scene.add(crystal);
+      }
+    }
+
+    for (const table of CASINO_TABLES) this.buildTable(table);
+    // The rear bar is scenery for now; it does not claim to offer another game.
+    box(6.8, 1.2, 1.2, '#8a4b36', 0, 0.6, -13.9, scene);
+    box(7.2, 0.16, 1.3, '#e4b66d', 0, 1.25, -13.9, scene);
+    for (const x of [-2.4, 0, 2.4]) {
+      box(0.42, 1.5, 0.42, '#d6a657', x, 2.05, -15.15, scene);
+      box(0.58, 0.18, 0.58, '#fff0ce', x, 2.9, -15.15, scene);
+    }
+    this.colliders.push({ x0: -3.7, x1: 3.7, z0: -14.8, z1: -13.1 });
+    for (const machine of CASINO_MACHINES) this.buildMachine(machine);
+  }
+
+  buildTable({ x, z, turn = 0, felt = '#185347' }) {
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+    group.rotation.y = turn;
+    this.scene.add(group);
+    const ellipse = (radius, height, y, color) => {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 32), toonMat(color));
+      mesh.scale.set(1.36, 1, 0.82);
+      mesh.position.y = y;
+      mesh.castShadow = true;
+      group.add(mesh);
+      return mesh;
+    };
+    ellipse(1.35, 0.7, 0.42, '#74513d');
+    ellipse(2.25, 0.2, 0.85, '#d6ae65');
+    ellipse(2.12, 0.055, 0.98, felt);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.07, 8, 40), toonMat('#e8bc70'));
+    rim.rotation.x = Math.PI / 2;
+    rim.scale.set(1.36, 0.82, 1);
+    rim.position.y = 1.01;
+    group.add(rim);
+    for (const [px, pz, color] of [[-0.75, -0.35, '#f1d076'], [-0.35, -0.35, '#cb5557'], [0.05, -0.35, '#f1d076'], [0.85, 0.35, '#e8e7d8']]) {
+      const chip = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.055, 12), toonMat(color));
+      chip.position.set(px, 1.04, pz);
+      group.add(chip);
+    }
+    for (const [sx, sz, turn] of [[-2.8, 0, -Math.PI / 2], [2.8, 0, Math.PI / 2], [-1.4, -1.75, 0], [1.4, -1.75, 0], [-1.4, 1.75, Math.PI], [1.4, 1.75, Math.PI]]) {
+      const chair = new THREE.Group();
+      chair.position.set(sx, 0, sz);
+      chair.rotation.y = turn;
+      group.add(chair);
+      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.17, 14), toonMat('#e9c484'));
+      seat.position.y = 0.46;
+      chair.add(seat);
+      box(0.78, 0.9, 0.18, '#2b7a75', 0, 0.93, -0.39, chair);
+      box(0.82, 0.14, 0.2, '#e9c484', 0, 1.4, -0.39, chair);
+      box(0.18, 0.44, 0.18, '#8a6647', 0, 0.22, 0, chair);
+    }
+    this.colliders.push({ x0: x - 4, x1: x + 4, z0: z - 2.8, z1: z + 2.8 });
+  }
+
+  buildMachine({ id, x, z, useX, accent, label }) {
+    const side = Math.sign(x);
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+    group.rotation.y = -side * Math.PI / 2;
+    this.scene.add(group);
+
+    box(1.45, 0.26, 1.1, '#d7aa61', 0, 0.13, 0, group);
+    box(1.36, 1.85, 1.0, '#34283d', 0, 1.17, 0, group);
+    box(1.46, 0.23, 1.07, '#f1ca76', 0, 2.2, 0, group);
+    box(1.08, 1.0, 0.06, accent, 0, 1.5, 0.54, group);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.74),
+      toonMat({ map: signTexture('7 7 7', { w: 128, h: 64, bg: accent, fg: '#fff3c1', size: 34 }), emissive: accent, emissiveIntensity: 0.55 }));
+    screen.position.set(0, 1.55, 0.586);
+    group.add(screen);
+    box(0.95, 0.15, 0.2, '#e5b663', 0, 0.72, 0.6, group);
+    for (const sx of [-0.35, 0, 0.35]) box(0.2, 0.11, 0.15, accent, sx, 0.8, 0.73, group);
+    const lamp = new THREE.PointLight('#ffe0a1', 1.1, 3.0);
+    lamp.position.set(0, 2.15, 0.45);
+    group.add(lamp);
+
+    this.colliders.push({ x0: x - 0.65, x1: x + 0.65, z0: z - 0.85, z1: z + 0.85 });
+    this.spots.push({ kind: 'slot', id, x: useX, z, r: 1.2, label });
+  }
+
+  setLook(look) {
+    const position = this.player?.position.clone() || new THREE.Vector3(0, 0, CASINO_ROOM.halfZ - 2.2);
+    const rotation = this.player?.rotation.y ?? Math.PI;
+    if (this.avatar) this.scene.remove(this.avatar.root);
+    this.avatar = new Avatar(look, { height: 1.7 });
+    this.player = this.avatar.root;
+    this.player.position.copy(position);
+    this.player.rotation.y = rotation;
+    this.scene.add(this.player);
+  }
+
+  canWalk(x, z) {
+    if (Math.abs(x) > CASINO_ROOM.halfX - 0.45 || z < -CASINO_ROOM.halfZ + 0.45 || z > CASINO_ROOM.halfZ - 0.1) return false;
+    return !this.colliders.some((c) => x > c.x0 - 0.35 && x < c.x1 + 0.35 && z > c.z0 - 0.35 && z < c.z1 + 0.35);
+  }
+
+  zoomCamera(deltaY) {
+    this.cameraDistance = THREE.MathUtils.clamp(this.cameraDistance + deltaY * 0.02, 11, 48);
+  }
+
+  rotateCamera(dx, dy) {
+    this.cameraYaw -= dx * 0.006;
+    this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch + dy * 0.004, 0.25, 1.15);
+  }
+
+  update(dt, t, keys, busy) {
+    let forward = 0, right = 0;
+    if (!busy) {
+      if (keys.has('KeyW') || keys.has('ArrowUp')) forward++;
+      if (keys.has('KeyS') || keys.has('ArrowDown')) forward--;
+      if (keys.has('KeyD') || keys.has('ArrowRight')) right++;
+      if (keys.has('KeyA') || keys.has('ArrowLeft')) right--;
+    }
+    const moving = !!(forward || right);
+    const running = moving && isShiftHeld(keys);
+    const p = this.player.position;
+    if (moving) {
+      // Match the outdoor controls: W moves away from the camera, A/D strafe across its view.
+      const sy = Math.sin(this.cameraYaw), cy = Math.cos(this.cameraYaw);
+      const moveX = -sy * forward + cy * right;
+      const moveZ = -cy * forward - sy * right;
+      const distance = walkSpeed(keys) * dt;
+      const steps = movementSteps(distance);
+      const step = distance / (Math.hypot(moveX, moveZ) * steps);
+      const dx = moveX * step, dz = moveZ * step;
+      for (let i = 0; i < steps; i++) {
+        if (this.canWalk(p.x + dx, p.z)) p.x += dx;
+        if (this.canWalk(p.x, p.z + dz)) p.z += dz;
+      }
+      this.yaw = Math.atan2(moveX, moveZ);
+    }
+    this.avatar.animate(dt, t, { moving, run: running, yaw: this.yaw });
+
+    this.camLook ||= new THREE.Vector3(p.x, 0.8, p.z);
+    this.camLook.lerp(_camLook.set(p.x, 0.8, p.z), 1 - Math.exp(-dt * 6));
+    const cp = Math.cos(this.cameraPitch);
+    this.camera.position.set(
+      this.camLook.x + Math.sin(this.cameraYaw) * cp * this.cameraDistance,
+      this.camLook.y + Math.sin(this.cameraPitch) * this.cameraDistance,
+      this.camLook.z + Math.cos(this.cameraYaw) * cp * this.cameraDistance,
+    );
+    this.camera.lookAt(this.camLook);
+
+    if (busy) return null;
+    let nearest = null, distance = Infinity;
+    for (const spot of this.spots) {
+      const d = Math.hypot(spot.x - p.x, spot.z - p.z);
+      if (d < spot.r && d < distance) { nearest = spot; distance = d; }
+    }
+    return nearest;
+  }
+
+  resize(aspect) {
+    this.camera.aspect = aspect;
+    this.camera.fov = aspect < 1 ? 57 : 42;
+    this.camera.updateProjectionMatrix();
+  }
+
+  cancelPlacing() {}
+  get saving() { return false; }
+}

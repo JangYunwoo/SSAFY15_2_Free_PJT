@@ -1,6 +1,6 @@
 package com.ssafy.seoulisland.economy;
 
-/** 코인 원장 사유. V27 {@code ck_coin_transaction_reason} 의 19개 값과 정확히 같아야 한다. */
+/** 코인 원장 사유. 최신 Flyway {@code ck_coin_transaction_reason} 값과 정확히 같아야 한다. */
 public enum CoinReasonType {
     QUEST_REWARD,
     GAME_REWARD,
@@ -27,5 +27,8 @@ public enum CoinReasonType {
     /** 대출 상환 — 이자 먼저, 그다음 원금 (V24). */
     LOAN_REPAY,
     /** 부동산 시간당 순수익 수령 (V27). 판매·압류 때 미수령분 자동 정산도 같은 사유다. */
-    PROPERTY_INCOME
+    PROPERTY_INCOME,
+    /** 강원 카지노 777 게임 판돈과 당첨금 (V29). */
+    CASINO_BET,
+    CASINO_PRIZE
 }

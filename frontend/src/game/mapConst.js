@@ -3,7 +3,9 @@
 import { NX, NZ, LONC, LATC, KX, KZ } from './seoulData.js';
 
 export { NX, NZ };
-export const HX = NX / 2, HZ = NZ / 2;
+// Seoul's decoded 264-column map keeps the same world coordinates after the
+// east-only extension. HX must not be derived from the new total width.
+export const HX = 132, HZ = NZ / 2;
 export const T = { WATER: 0, GRASS: 1, SAND: 2, PATH: 3, SOIL: 4, PLAZA: 5, BRIDGE: 6, ROAD: 7 };
 export const WK = { NONE: 0, HAN: 1, STREAM: 2, OUT: 3 }; // 물 종류
 export const ZN = { NONE: 0, LANDMARK: 1, PARK: 2, FOREST: 3 }; // 용도 구역
