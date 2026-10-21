@@ -1,0 +1,215 @@
+package com.ssafy.seoulisland.drawnvehicle;
+
+import static com.ssafy.seoulisland.support.CustomizationFixtures.key;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+
+import com.ssafy.seoulisland.support.ApiClient;
+import com.ssafy.seoulisland.support.ApiClient.Res;
+import com.ssafy.seoulisland.support.CustomizationFixtures;
+import com.ssafy.seoulisland.support.CustomizationFixtures.Player;
+import com.ssafy.seoulisland.support.PostgresInitializer;
+import com.ssafy.seoulisland.support.S3MockInitializer;
+
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 그린 탈것 저장 (V42): 실제 HTTP · 세션 · PostgreSQL · S3Mock 업로드.
+ * 지킬 것: 남의 것 404, 같은 키는 한 번만 저장, 원본 그림 보관/정리, 가진 성능 모델만, 늦은 저장이 새 편집을 덮지 않음.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+@ContextConfiguration(initializers = {PostgresInitializer.class, S3MockInitializer.class})
+class DrawnVehicleApiTest {
+    static final JsonMapper JSON = JsonMapper.builder().build();
+    static final String PATH = "/api/v1/me/drawn-vehicles";
+
+    @Value("${local.server.port}") int port;
+    @Autowired JdbcTemplate jdbc;
+
+    private CustomizationFixtures fx;
+    private ApiClient api;
+
+    private CustomizationFixtures fx() {
+        if (fx == null) { api = new ApiClient(port); fx = new CustomizationFixtures(api, jdbc); }
+        return fx;
+    }
+
+    private String drawing(Player p) { return fx().upload(p, CustomizationFixtures.png(256, 160, false), "image/png"); }
+
+    static Map<String, Object> asMap(Object node) {
+        return JSON.readValue(JSON.writeValueAsString(node), new TypeReference<Map<String, Object>>() {});
+    }
+
+    private static Map<String, Object> body(String sourceFileId, String modelCode) {
+        Map<String, Object> b = new HashMap<>();
+        b.put("name", "피카츄 탈것");
+        b.put("sourceFileId", sourceFileId);
+        b.put("mesh", asMap(DrawnVehicleRulesTest.mesh()));
+        Map<String, Object> look = asMap(DrawnVehicleRulesTest.look());
+        @SuppressWarnings("unchecked") var s = (Map<String, Object>) ((List<Object>) look.get("stickers")).get(0);
+        s.put("stockId", "star-01");
+        b.put("look", look);
+        b.put("modelCode", modelCode);
+        return b;
+    }
+
+    private Res create(Player p, Map<String, Object> body, String k) { return fx().call(p, "POST", PATH, body, k); }
+    private long count(String sql, Object... args) { return jdbc.queryForObject(sql, Long.class, args); }
+
+    @Test
+    @DisplayName("저장 → 목록 · 불러오기(메시 · 꾸미기 · 성능 · 원본 그림 주소), 원본 그림은 보관 기한이 풀린다")
+    void 저장과_불러오기() {
+        Player me = fx().newPlayer();
+        String file = drawing(me);
+        Res made = create(me, body(file, "open-common"), key());
+        assertThat(made.status()).as(made.body().toString()).isEqualTo(201);
+        String id = (String) made.body().get("id");
+        assertThat(made.body().get("revision")).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM uploaded_files WHERE id = ?::uuid AND expires_at IS NULL", file)).isEqualTo(1);
+
+        Res list = fx().get(me, PATH);
+        assertThat(list.list("items")).hasSize(1);
+        Res one = fx().get(me, PATH + "/" + id);
+        assertThat(one.status()).isEqualTo(200);
+        assertThat(one.child("mesh").get("aspect")).isEqualTo(2.0);
+        assertThat(one.child("look").get("finish")).isEqualTo("glossy");
+        assertThat((String) one.body().get("sourceUrl")).isNotBlank();
+        assertThat(((Number) ((Map<?, ?>) one.child("model").get("physics")).get("maxSpeed")).doubleValue()).isEqualTo(11.0);
+    }
+
+    @Test
+    @DisplayName("같은 Idempotency-Key 재전송은 같은 탈것 1대, 같은 키 다른 본문은 409, 같은 그림 두 번 저장은 409")
+    void 중복_요청() {
+        Player me = fx().newPlayer();
+        String file = drawing(me), k = key();
+        Res a = create(me, body(file, "open-common"), k), b = create(me, body(file, "open-common"), k);
+        assertThat(a.status()).isEqualTo(201);
+        assertThat(b.status()).isEqualTo(201);
+        assertThat(b.body().get("id")).isEqualTo(a.body().get("id"));
+        assertThat(count("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ?::uuid", me.id())).isEqualTo(1);
+        var changed = body(file, "open-common"); changed.put("name", "다른 이름");
+        assertThat(create(me, changed, k).code()).isEqualTo("IDEMPOTENCY_KEY_REUSED");
+        Res again = create(me, body(file, "open-common"), key());
+        assertThat(again.status()).isEqualTo(409);
+        assertThat(again.code()).isEqualTo("DRAWN_VEHICLE_SOURCE_USED");
+        assertThat(count("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ?::uuid", me.id())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("서버 검증: 깨진 메시 · 허용 목록 밖 스티커 400, 안 가진 성능 403, 남의 원본 그림 404, 키 없음 400, 로그인 없음 401 — 아무것도 저장 안 됨")
+    void 검증() {
+        Player me = fx().newPlayer(), other = fx().newPlayer();
+        String file = drawing(me);
+        var bad = body(file, "open-common");
+        @SuppressWarnings("unchecked") var paint = (Map<String, Object>) ((Map<String, Object>) bad.get("mesh")).get("paint");
+        paint.put("labels", List.of(0, 999));
+        Res r = create(me, bad, key());
+        assertThat(r.status()).isEqualTo(400);
+        assertThat(r.code()).isEqualTo("INVALID_DRAWN_VEHICLE");
+        var evil = body(file, "open-common");
+        @SuppressWarnings("unchecked") var st = (Map<String, Object>) ((List<Object>) ((Map<String, Object>) evil.get("look")).get("stickers")).get(0);
+        st.put("stockId", "https://evil.example/x.png");
+        assertThat(create(me, evil, key()).status()).isEqualTo(400);
+        Res notOwned = create(me, body(file, "sports-elite"), key());
+        assertThat(notOwned.status()).isEqualTo(403);
+        assertThat(notOwned.code()).isEqualTo("VEHICLE_MODEL_NOT_OWNED");
+        Res stolen = create(other, body(file, "open-common"), key());
+        assertThat(stolen.status()).isEqualTo(404);
+        assertThat(stolen.code()).isEqualTo("SOURCE_FILE_NOT_FOUND");
+        assertThat(fx().call(me, "POST", PATH, body(file, "open-common"), null).status()).isEqualTo(400);
+        assertThat(api.sendWithHeaders("POST", PATH, body(file, "open-common"), Map.of("Idempotency-Key", key())).status()).isEqualTo(401);
+        assertThat(count("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id IN (?::uuid, ?::uuid)", me.id(), other.id())).isZero();
+    }
+
+    @Test
+    @DisplayName("소유권: 남의 탈것은 읽기 · 고치기 · 고르기 · 지우기 모두 404")
+    void 소유권() {
+        Player me = fx().newPlayer(), other = fx().newPlayer();
+        String id = (String) create(me, body(drawing(me), "open-common"), key()).body().get("id");
+        assertThat(fx().get(other, PATH + "/" + id).status()).isEqualTo(404);
+        assertThat(fx().call(other, "PUT", PATH + "/" + id, Map.of("name", "내 것", "revision", 1), null).status()).isEqualTo(404);
+        assertThat(fx().call(other, "PUT", PATH + "/" + id + "/active", null, null).status()).isEqualTo(404);
+        assertThat(fx().call(other, "DELETE", PATH + "/" + id, null, null).status()).isEqualTo(404);
+        assertThat(fx().get(other, PATH).list("items")).isEmpty();
+        assertThat(fx().get(me, PATH + "/" + id).status()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("고치기: 맞는 revision 이면 꾸미기 · 성능 · 이름이 바뀌고 revision 이 오른다, 낡은 revision 은 409")
+    @SuppressWarnings("unchecked")
+    void 고치기와_충돌() {
+        Player me = fx().newPlayer();
+        jdbc.update("UPDATE players SET coin_balance = 800 WHERE id = ?::uuid", me.id());
+        assertThat(fx().call(me, "POST", "/api/v1/me/vehicle-models/sports-common/purchase", null, key()).status()).isEqualTo(201);
+        String id = (String) create(me, body(drawing(me), "open-common"), key()).body().get("id");
+        Map<String, Object> look = asMap(DrawnVehicleRulesTest.look());
+        ((Map<String, Object>) look.get("regions")).put("0", "#123456");
+        ((List<Object>) look.get("stickers")).clear();
+        Res ok = fx().call(me, "PUT", PATH + "/" + id, Map.of("look", look, "modelCode", "sports-common", "name", "번개 피카츄", "revision", 1), null);
+        assertThat(ok.status()).as(ok.body().toString()).isEqualTo(200);
+        assertThat(ok.body().get("revision")).isEqualTo(2);
+        assertThat(ok.body().get("name")).isEqualTo("번개 피카츄");
+        assertThat(((Number) ((Map<?, ?>) ok.child("model").get("physics")).get("maxSpeed")).doubleValue()).isEqualTo(12.5);
+        assertThat(((Map<?, ?>) ok.child("look").get("regions")).get("0")).isEqualTo("#123456");
+        Res stale = fx().call(me, "PUT", PATH + "/" + id, Map.of("name", "옛날 창", "revision", 1), null);
+        assertThat(stale.status()).isEqualTo(409);
+        assertThat(stale.code()).isEqualTo("DRAWN_VEHICLE_CONFLICT");
+        assertThat(stale.details().get("revision")).isEqualTo(2);
+        assertThat(fx().call(me, "PUT", PATH + "/" + id, Map.of("modelCode", "sports-elite", "revision", 2), null).status()).isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("소환 선택 · 해제, 지우면 404 · 목록에서 빠지고 선택도 풀리며 원본 그림은 정리 대상이 된다")
+    void 선택과_지우기() {
+        Player me = fx().newPlayer();
+        String file = drawing(me);
+        String id = (String) create(me, body(file, "open-common"), key()).body().get("id");
+        assertThat(fx().get(me, PATH + "/active").status()).isEqualTo(204);
+        assertThat(fx().call(me, "PUT", PATH + "/" + id + "/active", null, null).status()).isEqualTo(200);
+        Res active = fx().get(me, PATH + "/active");
+        assertThat(active.body().get("id")).isEqualTo(id);
+        assertThat(active.body().get("active")).isEqualTo(true);
+        assertThat(fx().call(me, "DELETE", PATH + "/active", null, null).status()).isEqualTo(204);
+        assertThat(fx().get(me, PATH + "/active").status()).isEqualTo(204);
+
+        assertThat(fx().call(me, "PUT", PATH + "/" + id + "/active", null, null).status()).isEqualTo(200);
+        assertThat(fx().call(me, "DELETE", PATH + "/" + id, null, null).status()).isEqualTo(204);
+        assertThat(fx().get(me, PATH + "/" + id).status()).isEqualTo(404);
+        assertThat(fx().get(me, PATH).list("items")).isEmpty();
+        assertThat(fx().get(me, PATH + "/active").status()).isEqualTo(204);
+        assertThat(count("SELECT count(*) FROM uploaded_files WHERE id = ?::uuid AND expires_at IS NOT NULL", file)).isEqualTo(1);
+        assertThat(fx().call(me, "DELETE", PATH + "/" + id, null, null).status()).isEqualTo(404);
+    }
+
+    @Test
+    @DisplayName("한 사람 20대까지: 21번째는 409 · 저장 안 됨")
+    void 한도() {
+        Player me = fx().newPlayer();
+        for (int i = 0; i < DrawnVehicleRules.MAX_PER_PLAYER; i++) {
+            UUID op = UUID.randomUUID();
+            jdbc.update("INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status) VALUES (?, ?::uuid, 'SEED', ?, ?, 'COMMITTED')",
+                    op, me.id(), "seed-" + i, "0".repeat(64));
+            jdbc.update("INSERT INTO drawn_vehicles(id, owner_player_id, name, generator_version, mesh_json, look_json, model_code, business_operation_id) VALUES (?, ?::uuid, 'seed', 1, '{}', '{}', 'open-common', ?)",
+                    UUID.randomUUID(), me.id(), op);
+        }
+        Res full = create(me, body(drawing(me), "open-common"), key());
+        assertThat(full.status()).isEqualTo(409);
+        assertThat(full.code()).isEqualTo("DRAWN_VEHICLE_LIMIT");
+        assertThat(count("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ?::uuid", me.id())).isEqualTo(DrawnVehicleRules.MAX_PER_PLAYER);
+    }
+}

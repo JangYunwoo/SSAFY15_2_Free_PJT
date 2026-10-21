@@ -1,12 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { vehicleModels } from '../api/vehicleModelApi.js';
+import { createDrawnVehicle, SAVE_ERROR } from '../api/drawnVehicleApi.js';
+import { uploadImage } from '../api/generationApi.js';
+import { newKey } from '../api/v1.js';
 import { fallbackModels, STARTER } from '../game/vehicleModels.js';
+import { canonicalLook } from '../vehicle/drawing3d/look.js';
+import { toMeshDoc } from '../vehicle/drawing3d/meshDoc.js';
 
-// 그린 탈것 다 꾸민 뒤: 성능(보유한 차종 모델) 고르고 섬에서 타기.
-// 겉모습과 성능은 따로다 — 같은 몸통에 어떤 차종 모델이든 입힐 수 있다. 목록·보유는 서버가 정한다
-export default function DrawnRideActions({ onRide }) {
+// 그린 탈것 다 꾸민 뒤: 성능(보유한 차종 모델) 고르기 · 저장(회원) · 섬에서 타기.
+// 겉모습과 성능은 따로다 — 같은 몸통에 어떤 차종 모델이든 입힐 수 있다. 목록·보유·저장 검증은 서버가 한다
+// 저장 실패 복구: 올린 원본 그림(fileId)과 저장 키를 기억해 두고, 결과를 모르는 실패(네트워크·5xx)는 같은 키로 다시 → 두 대가 생기지 않음
+export default function DrawnRideActions({ model, blob, member, onRide }) {
   const [owned, setOwned] = useState(null);
   const [code, setCode] = useState(STARTER);
+  const [name, setName] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(model.saved ?? null); // 서버 응답 { id, revision, … }
+  const [note, setNote] = useState(null);
+  const pending = useRef(null); // { key, fileId, body }
 
   useEffect(() => {
     let live = true;
@@ -17,15 +28,46 @@ export default function DrawnRideActions({ onRide }) {
   }, []);
 
   const pick = owned?.find((m) => m.modelCode === code) ?? owned?.[0] ?? null;
+
+  async function save() {
+    if (!blob) { setNote({ kind: 'error', text: '원본 그림이 없어 저장할 수 없어요. 다시 그려 주세요.' }); return; }
+    setSaving(true); setNote(null);
+    const body = { name: name.trim() || '내 그린 탈것', mesh: toMeshDoc(model), look: canonicalLook(model.look), modelCode: pick?.modelCode ?? STARTER };
+    const sameBody = pending.current && JSON.stringify(pending.current.body) === JSON.stringify(body);
+    // 내용이 바뀌었으면 새 키 (같은 키에 다른 본문은 서버가 거절). 올린 원본 그림은 그대로 다시 씀
+    if (!sameBody) pending.current = { key: newKey(), fileId: pending.current?.fileId ?? null, body };
+    const p = pending.current;
+    try {
+      if (!p.fileId) p.fileId = (await uploadImage(blob)).fileId;
+      const res = await createDrawnVehicle({ ...body, sourceFileId: p.fileId }, p.key);
+      pending.current = null;
+      model.saved = res;
+      setSaved(res);
+      setNote({ kind: 'success', text: `'${res.name}'을(를) 저장했어요. 내 차 탭에서 언제든 다시 불러 탈 수 있어요.` });
+    } catch (e) {
+      const known = e?.status >= 400 && e.status < 500;
+      if (e?.code === 'SOURCE_FILE_NOT_FOUND') p.fileId = null;      // 원본 그림부터 다시
+      if (known && e?.code !== 'SOURCE_FILE_NOT_FOUND') pending.current = null;
+      setNote({ kind: 'error', text: SAVE_ERROR[e?.code] ?? (known ? e.message : '연결이 끊겼어요. 다시 누르면 이어서 저장해요(두 대가 생기지 않아요).') });
+    } finally { setSaving(false); }
+  }
+
   return (
     <>
+      {note && <p className={`vc-notice ${note.kind} drawn-save-note`} role="status">{note.text}</p>}
       <label className="drawn-perf">
         성능
-        <select value={code} onChange={(e) => setCode(e.target.value)} disabled={!owned} aria-label="탈 때 쓸 성능 모델">
+        <select value={code} onChange={(e) => setCode(e.target.value)} disabled={!owned || !!saved} aria-label="탈 때 쓸 성능 모델">
           {(owned ?? []).map((m) => <option key={m.modelCode} value={m.modelCode}>{m.name} (속도 {m.stats.speed} · 가속 {m.stats.accel} · 조향 {m.stats.steer})</option>)}
         </select>
       </label>
-      <button type="button" className="btn green big" disabled={!owned} onClick={() => onRide(pick ? { modelCode: pick.modelCode, physics: pick.physics } : null)}>🚗 섬에서 타기</button>
+      {member && !saved && <>
+        <input className="vc-name" value={name} maxLength={30} placeholder="탈것 이름" aria-label="탈것 이름" onChange={(e) => setName(e.target.value)} />
+        <button type="button" className="btn" disabled={saving || !owned} onClick={save}>{saving ? '저장하는 중…' : '💾 저장'}</button>
+      </>}
+      {!member && <span className="vc-cap">로그인하면 저장해서 다음에도 탈 수 있어요.</span>}
+      <button type="button" className="btn green big" disabled={!owned}
+        onClick={() => onRide(pick ? { modelCode: pick.modelCode, physics: pick.physics } : null, saved?.id ?? null)}>🚗 섬에서 타기</button>
     </>
   );
 }

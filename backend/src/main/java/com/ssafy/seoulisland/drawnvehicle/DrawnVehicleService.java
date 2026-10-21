@@ -1,0 +1,281 @@
+package com.ssafy.seoulisland.drawnvehicle;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.ssafy.seoulisland.customization.CustomizationContract;
+import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.mvp.BusinessOperations;
+import com.ssafy.seoulisland.storage.ObjectStorage;
+import com.ssafy.seoulisland.vehiclemodel.VehicleModelService;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 그린 탈것 저장 · 불러오기 · 목록 · 고치기 · 지우기 · 소환 선택.
+ *
+ * <p>지킬 것
+ * <ul>
+ *   <li>남의 것은 없는 것처럼 404 (존재를 알리지 않음). 지운 것도 404.</li>
+ *   <li>만들기는 Idempotency-Key 로 한 번만 (같은 키 = 같은 응답 · 다른 본문이면 409). 플레이어 행을 먼저 잠근다.</li>
+ *   <li>원본 그림은 내 CLEAN 업로드만, 한 탈것만. 저장하면 보관 기한을 풀고, 지우면 다시 걸어 정리 작업이 지운다.</li>
+ *   <li>성능 모델은 가진 것만 (VehicleModelService). mesh · look 은 {@link DrawnVehicleRules} 로 검사.</li>
+ *   <li>고치기는 revision 이 맞을 때만 (늦게 온 저장이 새 편집을 덮지 않게) — 409 DRAWN_VEHICLE_CONFLICT.</li>
+ * </ul>
+ */
+@Service
+public class DrawnVehicleService {
+    private final JdbcClient db;
+    private final BusinessOperations operations;
+    private final JsonMapper json;
+    private final VehicleModelService models;
+    private final CustomizationContract contract;
+    private final ObjectStorage storage;
+    private final Duration previewTtl;
+
+    public DrawnVehicleService(JdbcClient db, BusinessOperations operations, JsonMapper json, VehicleModelService models,
+            CustomizationContract contract, ObjectStorage storage,
+            @Value("${app.storage.preview-url-ttl:5m}") Duration previewTtl) {
+        this.db = db;
+        this.operations = operations;
+        this.json = json;
+        this.models = models;
+        this.contract = contract;
+        this.storage = storage;
+        this.previewTtl = previewTtl;
+    }
+
+    /** 만들기 · 고치기 본문. 고치기는 name · look · modelCode 중 보낸 것만 바꾸고 revision 필수 */
+    public record Body(String name, UUID sourceFileId, JsonNode mesh, JsonNode look, String modelCode, Long revision) {}
+
+    @Transactional
+    public BusinessOperations.Result create(UUID account, String key, Body body) {
+        UUID player = lockPlayer(account);
+        String request = json.writeValueAsString(body);
+        return operations.execute(player, "DRAWN_VEHICLE_CREATE", key, request, 201, operation -> {
+            long count = db.sql("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ? AND deleted_at IS NULL")
+                    .param(player).query(Long.class).single();
+            if (count >= DrawnVehicleRules.MAX_PER_PLAYER)
+                throw new ApiProblem(409, "DRAWN_VEHICLE_LIMIT", "그린 탈것은 " + DrawnVehicleRules.MAX_PER_PLAYER + "대까지 저장할 수 있어요. 안 타는 탈것을 지워 주세요.");
+            String name = name(body.name());
+            var mesh = DrawnVehicleRules.checkMesh(body.mesh(), bytes(body.mesh()));
+            if (!mesh.ok()) throw invalid(mesh.errors());
+            var lookErrors = DrawnVehicleRules.checkLook(body.look(), mesh.regionCount(), bytes(body.look()), contract::isStock);
+            if (!lookErrors.isEmpty()) throw invalid(lookErrors);
+            var model = models.requireOwned(player, body.modelCode());
+            if (body.sourceFileId() == null) throw invalid(List.of("sourceFileId"));
+            requireSource(player, body.sourceFileId());
+            UUID id = UUID.randomUUID();
+            try {
+                db.sql("""
+                    INSERT INTO drawn_vehicles(id, owner_player_id, name, source_file_id, generator_version, mesh_json, look_json, model_code, business_operation_id)
+                    VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?)
+                    """).params(id, player, name, body.sourceFileId(), body.mesh().path("version").asInt(),
+                        json.writeValueAsString(body.mesh()), json.writeValueAsString(body.look()), model.code(), operation).update();
+            } catch (org.springframework.dao.DuplicateKeyException e) {
+                throw new ApiProblem(409, "DRAWN_VEHICLE_SOURCE_USED", "이 그림은 이미 다른 탈것으로 저장했어요.");
+            }
+            // 저장된 원본 그림은 보관 (기한 해제 · 정리 작업 대상에서 빠짐)
+            db.sql("UPDATE uploaded_files SET expires_at = NULL WHERE id = ?").param(body.sourceFileId()).update();
+            return view(player, row(player, id).orElseThrow(), true);
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> list(UUID account) {
+        UUID player = player(account);
+        UUID active = activeId(player).orElse(null);
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (Row r : rows(player)) {
+            Map<String, Object> v = new LinkedHashMap<>();
+            v.put("id", r.id());
+            v.put("name", r.name());
+            v.put("modelCode", r.modelCode());
+            v.put("modelName", models.find(r.modelCode()).map(VehicleModelService.Model::name).orElse(null));
+            v.put("colors", regionsOf(r.look()));
+            v.put("fallback", "fallback".equals(r.mesh().path("source").asString()));
+            v.put("active", r.id().equals(active));
+            v.put("revision", r.revision());
+            v.put("createdAt", r.createdAt());
+            items.add(v);
+        }
+        return Map.of("items", items, "limit", DrawnVehicleRules.MAX_PER_PLAYER);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> get(UUID account, UUID id) {
+        UUID player = player(account);
+        return view(player, row(player, id).orElseThrow(DrawnVehicleService::notFound), true);
+    }
+
+    /** 이름 · 꾸미기 · 성능 고치기. revision 이 지금 값과 같아야 한다 */
+    @Transactional
+    public Map<String, Object> update(UUID account, UUID id, Body body) {
+        UUID player = lockPlayer(account);
+        Row r = db.sql(SELECT + " AND d.id = ? FOR UPDATE OF d").params(player, id).query(this::map).optional()
+                .orElseThrow(DrawnVehicleService::notFound);
+        if (body.revision() == null || body.revision() != r.revision())
+            throw new ApiProblem(409, "DRAWN_VEHICLE_CONFLICT", "다른 곳에서 먼저 바뀌었어요. 최신 모습을 다시 불러왔어요.",
+                    Map.of("revision", r.revision()));
+        String name = body.name() == null ? r.name() : name(body.name());
+        JsonNode look = r.look();
+        if (body.look() != null) {
+            int regionCount = r.mesh().path("paint").path("regions").size();
+            var errors = DrawnVehicleRules.checkLook(body.look(), regionCount, bytes(body.look()), contract::isStock);
+            if (!errors.isEmpty()) throw invalid(errors);
+            look = body.look();
+        }
+        String modelCode = body.modelCode() == null ? r.modelCode() : models.requireOwned(player, body.modelCode()).code();
+        db.sql("""
+            UPDATE drawn_vehicles SET name = ?, look_json = CAST(? AS jsonb), model_code = ?, revision = revision + 1, updated_at = now()
+            WHERE id = ?
+            """).params(name, json.writeValueAsString(look), modelCode, id).update();
+        return view(player, row(player, id).orElseThrow(), true);
+    }
+
+    /** 지우기 (표시만). 소환 중이면 선택도 지우고, 원본 그림은 보관 기한을 다시 걸어 정리 작업이 지운다 */
+    @Transactional
+    public void delete(UUID account, UUID id) {
+        UUID player = lockPlayer(account);
+        Row r = row(player, id).orElseThrow(DrawnVehicleService::notFound);
+        db.sql("DELETE FROM player_drawn_vehicle_selections WHERE player_id = ? AND drawn_vehicle_id = ?").params(player, id).update();
+        db.sql("UPDATE drawn_vehicles SET deleted_at = now(), updated_at = now() WHERE id = ?").param(id).update();
+        if (r.sourceFileId() != null)
+            db.sql("UPDATE uploaded_files SET expires_at = now() WHERE id = ? AND purged_at IS NULL").param(r.sourceFileId()).update();
+    }
+
+    /** 소환해 탈 그린 탈것 고르기 (플레이어당 하나) */
+    @Transactional
+    public Map<String, Object> select(UUID account, UUID id) {
+        UUID player = lockPlayer(account);
+        Row r = row(player, id).orElseThrow(DrawnVehicleService::notFound);
+        db.sql("""
+            INSERT INTO player_drawn_vehicle_selections(player_id, drawn_vehicle_id) VALUES (?, ?)
+            ON CONFLICT (player_id) DO UPDATE SET drawn_vehicle_id = EXCLUDED.drawn_vehicle_id, updated_at = now()
+            """).params(player, id).update();
+        return view(player, r, true);
+    }
+
+    /** 선택 해제 (서버 차를 고르면 클라이언트가 부른다). 없으면 그대로 204 */
+    @Transactional
+    public void clearSelection(UUID account) {
+        UUID player = lockPlayer(account);
+        db.sql("DELETE FROM player_drawn_vehicle_selections WHERE player_id = ?").param(player).update();
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Map<String, Object>> active(UUID account) {
+        UUID player = player(account);
+        return activeId(player).flatMap(id -> row(player, id)).map(r -> view(player, r, true));
+    }
+
+    // ---------- 내부 ----------
+
+    record Row(UUID id, String name, UUID sourceFileId, String storageKey, JsonNode mesh, JsonNode look, String modelCode,
+            long revision, java.time.Instant createdAt, java.time.Instant updatedAt) {}
+
+    private static final String SELECT = """
+        SELECT d.id, d.name, d.source_file_id, u.storage_key, u.purged_at, d.mesh_json::text AS mesh, d.look_json::text AS look,
+               d.model_code, d.revision, d.created_at, d.updated_at
+        FROM drawn_vehicles d LEFT JOIN uploaded_files u ON u.id = d.source_file_id
+        WHERE d.owner_player_id = ? AND d.deleted_at IS NULL
+        """;
+
+    private Row map(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
+        String key = rs.getTimestamp("purged_at") == null ? rs.getString("storage_key") : null;
+        return new Row(rs.getObject("id", UUID.class), rs.getString("name"), rs.getObject("source_file_id", UUID.class), key,
+                json.readTree(rs.getString("mesh")), json.readTree(rs.getString("look")), rs.getString("model_code"),
+                rs.getLong("revision"), rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant());
+    }
+
+    private Optional<Row> row(UUID player, UUID id) {
+        return db.sql(SELECT + " AND d.id = ?").params(player, id).query(this::map).optional();
+    }
+
+    private List<Row> rows(UUID player) {
+        return db.sql(SELECT + " ORDER BY d.created_at DESC, d.id").param(player).query(this::map).list();
+    }
+
+    private Optional<UUID> activeId(UUID player) {
+        return db.sql("SELECT drawn_vehicle_id FROM player_drawn_vehicle_selections WHERE player_id = ?").param(player)
+                .query(UUID.class).optional();
+    }
+
+    private Map<String, Object> view(UUID player, Row r, boolean full) {
+        Map<String, Object> v = new LinkedHashMap<>();
+        v.put("id", r.id());
+        v.put("name", r.name());
+        v.put("revision", r.revision());
+        v.put("modelCode", r.modelCode());
+        // 성능은 모델로만: 지금도 가지고 있어야 그 모델 physics (없으면 기본 모델)
+        var model = models.find(r.modelCode()).filter(m -> models.owns(player, m.code()))
+                .orElseGet(() -> models.find(VehicleModelService.STARTER).orElseThrow());
+        v.put("model", models.view(model, true));
+        if (full) {
+            v.put("mesh", r.mesh());
+            v.put("look", r.look());
+            v.put("sourceUrl", r.storageKey() == null ? null : storage.presignDownload(r.storageKey(), previewTtl).toString());
+        }
+        v.put("active", activeId(player).map(r.id()::equals).orElse(false));
+        v.put("createdAt", r.createdAt());
+        v.put("updatedAt", r.updatedAt());
+        return v;
+    }
+
+    private List<String> regionsOf(JsonNode look) {
+        List<String> out = new ArrayList<>();
+        for (var e : look.path("regions").properties()) out.add(e.getValue().asString());
+        return out;
+    }
+
+    private void requireSource(UUID player, UUID fileId) {
+        boolean ok = db.sql("""
+            SELECT count(*) FROM uploaded_files
+            WHERE id = ? AND uploader_player_id = ? AND scan_status = 'CLEAN' AND purpose = 'GENERATION_SOURCE' AND purged_at IS NULL
+            """).params(fileId, player).query(Long.class).single() > 0;
+        if (!ok) throw new ApiProblem(404, "SOURCE_FILE_NOT_FOUND", "원본 그림을 찾을 수 없어요. 그림을 다시 올려 주세요.");
+    }
+
+    private UUID lockPlayer(UUID account) {
+        return db.sql("SELECT id FROM players WHERE account_id = ? FOR UPDATE").param(account).query(UUID.class).optional()
+                .orElseThrow(() -> new ApiProblem(401, "AUTH_REQUIRED", "플레이어를 찾을 수 없습니다."));
+    }
+
+    private UUID player(UUID account) {
+        return db.sql("SELECT id FROM players WHERE account_id = ?").param(account).query(UUID.class).optional()
+                .orElseThrow(() -> new ApiProblem(401, "AUTH_REQUIRED", "플레이어를 찾을 수 없습니다."));
+    }
+
+    private static String name(String raw) {
+        String n = raw == null ? "" : raw.strip();
+        if (n.isEmpty()) n = "내 그린 탈것";
+        if (n.codePointCount(0, n.length()) > 30 || n.chars().anyMatch(Character::isISOControl))
+            throw new ApiProblem(400, "INVALID_DRAWN_VEHICLE", "이름은 30자 이하로 써 주세요.", Map.of("errors", List.of("name")));
+        return n;
+    }
+
+    private int bytes(JsonNode node) {
+        return node == null ? 0 : json.writeValueAsString(node).getBytes(StandardCharsets.UTF_8).length;
+    }
+
+    private static ApiProblem invalid(List<String> errors) {
+        return new ApiProblem(400, "INVALID_DRAWN_VEHICLE", "저장할 수 없는 탈것 정보예요.",
+                Map.of("errors", errors.subList(0, Math.min(20, errors.size()))));
+    }
+
+    private static ApiProblem notFound() {
+        return new ApiProblem(404, "DRAWN_VEHICLE_NOT_FOUND", "탈것을 찾을 수 없어요.");
+    }
+}

@@ -8,7 +8,9 @@
 //      → 390px 모바일 폭에서 한 칸·넘침 없음
 //      → 섬에서 타기: 차고 닫힘 · 옆에 소환 · E 타기 · W 달리기 · D 조향 · E 내리기 · V 다시 부르기
 //   (--member) 새 회원으로 입장 → 성능 상점: 목록·다음 목표 · 못 사는 모델 잠김 · 구매(서버 원장 1건) · 같은 키 재전송 1번 차감
-//      · 산 성능을 그린 탈것에 입힘 · 남의 차 적용 404. 준비: 백엔드 + BACKEND_PORT 로 띄운 vite, E2E 전용 DB(--db)
+//      · 산 성능을 그린 탈것에 입힘 · 남의 차 적용 404
+//      → 저장: 그리기 · 꾸미기 · 저장(원본 그림 보관) · 타기(서버 소환 선택) · 새로고침 후 자동 복원 · V 소환 · 목록에서 지우기
+//      준비: 백엔드 + BACKEND_PORT 로 띄운 vite, E2E 전용 DB(--db)
 //   2) 그림 파일 올리기 (피카츄 · 공 · 변기 모양 PNG) → 각각 3D 미리보기
 //   3) 빈 판 → 기본 3D 실루엣 폴백 + 안내 (오류 화면 아님)
 //   4) 확장자만 .png 인 SVG 파일 → 업로드 거절 안내 (그림으로 쓰지 않음)
@@ -31,7 +33,7 @@ const MEMBER = args.includes('--member');
 const DB = opt('db', 'seoulisland_drawn_e2e');
 const PG = opt('pg-container', 'seoulisland-postgres');
 const psql = (sql) => execFileSync('docker', ['exec', PG, 'psql', '-U', 'seoulisland', '-d', DB, '-tAc', sql], { encoding: 'utf8' }).trim();
-const PORT = 9234;
+const PORT = 9234 + Math.floor(Math.random() * 500); // 실행마다 다른 포트: 이전 실행의 Chrome 과 겹치지 않게
 const CHROME = process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(existsSync);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const out = (o) => console.log(JSON.stringify(o));
@@ -74,12 +76,13 @@ const profile = mkdtempSync(join(tmpdir(), 'drawn-chrome-'));
 const chrome = spawn(CHROME, [
   `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions',
   '--window-size=1400,1000', '--force-device-scale-factor=1', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
+  '--disable-dev-shm-usage', '--renderer-process-limit=2', '--disable-features=Translate,OptimizationHints,MediaRouter',
   ...(HEADLESS ? ['--headless=new', '--enable-unsafe-swiftshader'] : []), 'about:blank',
 ], { stdio: 'ignore' });
 let ws, seq = 0;
 const pending = new Map();
 async function connect() {
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 300; i++) { // 메모리가 빠듯한 PC 에서는 Chrome 이 뜨는 데 오래 걸린다 (최대 60초)
     try {
       const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
       const page = list.find((t) => t.type === 'page');
@@ -298,8 +301,10 @@ try {
     await click('스포츠카');
     const elite = await evaluate(`(() => { const c = ${q('#garage .vm-card[data-model="sports-elite"]')}; return { status: c.querySelector('.vm-status').textContent, disabled: c.querySelector('button').disabled }; })()`);
     check('a model the player cannot afford shows the shortfall and cannot be bought', /부족/.test(elite.status) && elite.disabled, elite);
+    const buyState = await evaluate(`(() => { const b = ${q('#garage .vm-card[data-model="sports-common"] button')}; return { text: b?.textContent, disabled: b?.disabled, coins: ${q('.shop-coins b')}?.textContent }; })()`);
     await evaluate(`${q('#garage .vm-card[data-model="sports-common"] button')}.click()`);
-    await waitFor(`/보유/.test(${q('#garage .vm-card[data-model="sports-common"] .vm-status')}.textContent)`, 10000);
+    try { await waitFor(`/보유/.test(${q('#garage .vm-card[data-model="sports-common"] .vm-status')}.textContent)`, 10000); }
+    catch (e) { throw new Error(`purchase did not complete: ${JSON.stringify({ buyState, note: await evaluate(`${q('#garage .vm-shop .vc-notice')}?.textContent ?? null`) })}`); }
     const ledger = psql(`SELECT count(*) || ',' || coalesce(sum(amount),0) FROM coin_transactions WHERE player_id = '${player}' AND reason_type = 'VEHICLE_MODEL_PURCHASE'`);
     const bal = psql(`SELECT coin_balance FROM players WHERE id = '${player}'`);
     check('purchase is charged once on the server ledger', ledger === '1,-800' && bal === '1200', { ledger, bal });
@@ -321,6 +326,57 @@ try {
     const forged = await evaluate(`(async () => { const { applyVehicleModel } = await import('/src/api/vehicleModelApi.js');
       try { await applyVehicleModel(crypto.randomUUID(), 'sports-elite'); return 'ok'; } catch (e) { return e.status + ':' + e.code; } })()`);
     check('server rejects applying to a vehicle that is not mine', forged === '404:VEHICLE_NOT_FOUND', { forged });
+
+    // 1-f) 저장: 그리기 → 꾸미기 → 저장(원본 그림 업로드 · 서버 검증) → 타기 → 새로고침 → 자동으로 되살아남 → V 소환 → 목록에서 지우기
+    await click('그리기');
+    await waitFor(q('#garage .draw-board'), 10000);
+    await stroke(car);   // 상점 탭에 다녀오면 판이 새로 열린다 → 다시 그림
+    await click('3D 탈것 만들기');
+    await waitFor(q('.drawn-custom'), 20000);
+    await click('꾸미기 완료');
+    await waitFor(q('#garage input[aria-label="탈것 이름"]'), 15000);
+    await evaluate(`(() => { const i = ${q('#garage input[aria-label="탈것 이름"]')}; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'E2E 탈것'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    // 결과를 모르는 실패(느린 서버 · 끊긴 연결)면 사용자처럼 다시 누른다: 같은 키 · 같은 원본 그림으로 이어 저장 → 1대만
+    let saveTries = 0, saveNote = '';
+    for (; saveTries < 4; saveTries++) {
+      await click('💾 저장');
+      await waitFor(`!/저장하는 중/.test(${q('#garage .drawn-perf ~ button.btn')}?.textContent ?? '') && !!${q('#garage .drawn-save-note')}`, 60000, 200);
+      saveNote = await evaluate(`${q('#garage .drawn-save-note')}?.textContent ?? ''`);
+      if (/저장했어요/.test(saveNote)) break;
+      if (!/연결이 끊겼어요/.test(saveNote)) break;
+    }
+    check('save completes (retrying after an unknown failure resumes the same save)', /저장했어요/.test(saveNote), { saveTries, saveNote });
+    const row = psql(`SELECT d.name || ',' || d.model_code || ',' || (u.expires_at IS NULL) FROM drawn_vehicles d JOIN uploaded_files u ON u.id = d.source_file_id WHERE d.owner_player_id = '${player}' AND d.deleted_at IS NULL`);
+    check('save stores exactly one vehicle with its original drawing kept on the server', row === 'E2E 탈것,open-common,true', { row });
+    await shot('10-saved');
+    await click('🚗 섬에서 타기');
+    await sleep(800);
+    const selected = psql(`SELECT count(*) FROM player_drawn_vehicle_selections WHERE player_id = '${player}'`);
+    check('riding a saved vehicle remembers it on the server', selected === '1', { selected });
+
+    // 새로고침 → 같은 세션으로 다시 입장 → 저장한 그린 탈것이 내 차로 되살아남
+    await send('Page.navigate', { url: URL_ });
+    await waitFor('window.__game && window.__game.api', 60000, 250);
+    await evaluate(`(async () => { const me = await (await fetch('/api/v1/me', { credentials: 'include' })).json(); await __game.api.adoptAccount(me); await __game.api.continueGame(); })()`);
+    await waitFor(`__game.car && __game.car.body.name === 'drawn-vehicle-body'`, 40000, 250);
+    await sleep(1500);
+    await press('KeyV'); await sleep(500);
+    cs = await carState();
+    check('after reload the saved drawn vehicle is restored and can be summoned', cs.body === 'drawn-vehicle-body' && cs.visible && cs.parked, cs);
+    await shot('11-restored');
+
+    // 내 차 탭 목록 → 지우기 (확인 창은 수락)
+    await evaluate(`window.confirm = () => true`);
+    await evaluate(`__game.api.openGarage('mine')`);
+    await waitFor(q('#garage .drawn-item'), 15000);
+    const listed = await evaluate(`({ n: document.querySelectorAll('#garage .drawn-item').length, active: !!${q('#garage .drawn-item.active')} })`);
+    check('the saved vehicle is listed and marked as being ridden', listed.n === 1 && listed.active, listed);
+    await shot('12-list');
+    await evaluate(`[...document.querySelectorAll('#garage .drawn-item button')].find((b) => b.textContent === '지우기').click()`);
+    await waitFor(`document.querySelectorAll('#garage .drawn-item').length === 0`, 15000);
+    const gone = psql(`SELECT (SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = '${player}' AND deleted_at IS NULL) || ',' || (SELECT count(*) FROM player_drawn_vehicle_selections WHERE player_id = '${player}') || ',' || (SELECT count(*) FROM uploaded_files u JOIN drawn_vehicles d ON d.source_file_id = u.id WHERE d.owner_player_id = '${player}' AND u.expires_at IS NOT NULL)`);
+    cs = await carState();
+    check('delete removes it, clears the selection, schedules the drawing for cleanup and puts the old car back', gone === '0,0,1' && cs.body !== 'drawn-vehicle-body', { gone, body: cs.body });
     await click('그리기');
   }
 
@@ -370,6 +426,8 @@ try {
 } finally {
   try { ws?.close(); } catch { /* 이미 닫힘 */ }
   chrome.kill();
+  // Windows 는 부모만 죽이면 Chrome 자식이 남아 디버깅 포트를 잡는다 → 트리째 정리
+  if (process.platform === 'win32') { try { execFileSync('taskkill', ['/PID', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* 이미 끝남 */ } }
   await sleep(500);
   try { rmSync(profile, { recursive: true, force: true }); rmSync(work, { recursive: true, force: true }); } catch { /* 크롬이 아직 잡고 있을 수 있음 */ }
   const failed = results.filter((r) => !r.pass);
