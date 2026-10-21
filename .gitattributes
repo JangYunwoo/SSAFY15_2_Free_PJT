@@ -1,1 +1,30 @@
+# 줄바꿈 규칙: 저장소에는 LF 로 저장하고, 작업 폴더에서는 각자 OS 기본값으로 꺼냄 (core.autocrlf 설정과 상관없이 같게)
+* text=auto
+
+# 셸 스크립트는 어디서나 LF (Windows 에서 꺼내도 CRLF 로 바뀌면 실행이 깨짐)
 *.sh text eol=lf
+
+# Windows 배치 파일은 어디서나 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 바이너리: 줄바꿈 변환·diff 하지 않음
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.glb binary
+*.blend binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.zip binary
+*.jar binary
+*.pdf binary
+*.mp3 binary
+*.ogg binary
+*.wav binary
+*.mp4 binary
