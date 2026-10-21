@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { soft } from './toon.js';
 
 // ============================================================
@@ -76,51 +76,97 @@ export function duckBoatGeometry(body = '#fff8ec', dark = '#d8cfbf') {
 }
 
 let GIRAFFE = null;
+// 기린: 말랑한 장난감 느낌 (매끈한 굵은 다리 · 둥근 발굽 캡 · 큰 머리 · 이어진 갈기 · 크고 둥근 무늬)
 export function giraffeGeometry() {
   if (GIRAFFE) return GIRAFFE;
-  const parts = [], C = '#f6c45e', SPOT = '#b8702f', CREAM = '#fbe6c0', HOOF = '#6b4a33';
-  // 몸통 (배 쪽은 크림색)
-  const bodyM = M(0, 1.32, 0, 0.36, 0.34, 0.55);
-  piece(parts, SPH, (c, x, y) => c.copy(soft(y < 1.12 ? CREAM : C)), bodyM);
-  // 다리: 아래로 가늘어지는 기둥 + 무릎 혹 + 발굽
-  for (const [x, z] of [[-0.19, -0.32], [0.19, -0.32], [-0.19, 0.32], [0.19, 0.32]]) {
-    piece(parts, new THREE.CylinderGeometry(0.085, 0.065, 1.12, 10), C, M(x, 0.62, z));
-    piece(parts, SPH_S, C, M(x, 0.62, z, 0.09));
-    piece(parts, new THREE.CylinderGeometry(0.075, 0.085, 0.12, 10), HOOF, M(x, 0.06, z));
+  const parts = [], C = '#f4bf55', SPOT = '#a9733f', DARK = '#6e4426', SNOUT = '#cf9e68';
+  const S = new THREE.SphereGeometry(1, 32, 24), SS = new THREE.SphereGeometry(1, 16, 12);
+  // 몸통 + 목: 엉덩이에서 머리 속까지 이어진 등뼈 곡선을 따라 굵기가 바뀌는 단면을 쓸어 만든 한 덩어리
+  //  (구를 이어 붙이지 않아 목 밑동·턱 밑에 이음매가 없음) · 등은 조금 평평, 배는 조금 둥글게 처짐
+  //  단면 틀: 옆 = x, 등 쪽 = 곡선 접선 × x (몸통에선 위, 목에선 뒤) → 비틀림 없음
+  const SPINE = [[1.30, -0.62], [1.33, -0.45], [1.35, -0.1], [1.37, 0.2], [1.55, 0.42], [1.95, 0.5], [2.35, 0.57], [2.6, 0.64]];
+  const RAD = [0, 0.31, 0.36, 0.33, 0.21, 0.155, 0.125, 0.11];
+  const spine = new THREE.CatmullRomCurve3(SPINE.map(([y, z]) => new V(0, y, z)));
+  const X = new V(1, 0, 0);
+  const radAt = (t) => {
+    const f = t * (RAD.length - 1), i = Math.min(RAD.length - 2, Math.floor(f)), u = f - i;
+    if (i === 0) return RAD[1] * Math.sqrt(1 - (1 - u) ** 2);          // 엉덩이 끝은 둥글게 닫힘
+    return RAD[i] + (RAD[i + 1] - RAD[i]) * (u * u * (3 - 2 * u));
+  };
+  const bodyness = (t) => 1 - THREE.MathUtils.smoothstep(t, 0.45, 0.6); // 1 몸통 ~ 0 목
+  // 곡선 자리 t, 둘레 각도 a (π/2 = 등) → 표면 점과 바깥 방향
+  const surf = (t, a) => {
+    const c = spine.getPoint(t), T = spine.getTangent(t).normalize(), N = new V().crossVectors(T, X).normalize();
+    const r = radAt(t), b = bodyness(t), sa = Math.sin(a);
+    const up = sa > 0 ? 1 - 0.08 * b : 1 + 0.06 * b;                   // 등 평평 · 배 둥글게
+    const p = c.clone().addScaledVector(X, Math.cos(a) * r * (1 + 0.04 * b)).addScaledVector(N, sa * r * up);
+    return { p, n: X.clone().multiplyScalar(Math.cos(a)).addScaledVector(N, sa).normalize() };
+  };
+  {
+    const SEG = 64, RS = 28, pos = [], idx = [];
+    for (let i = 0; i <= SEG; i++) for (let j = 0; j <= RS; j++) { const q = surf(i / SEG, (j / RS) * Math.PI * 2).p; pos.push(q.x, q.y, q.z); }
+    for (let i = 0; i < SEG; i++) for (let j = 0; j < RS; j++) { const a = i * (RS + 1) + j, b = a + RS + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); } // 바깥을 보는 면
+    let g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    g = mergeVertices(g, 1e-5); g.computeVertexNormals();
+    piece(parts, g, C);
   }
-  // 목: 몸통 앞에서 비스듬히 위로
-  const neckA = new V(0, 1.45, 0.36), neckB = new V(0, 2.42, 0.62), mid = neckA.clone().add(neckB).multiplyScalar(0.5), len = neckA.distanceTo(neckB);
-  const neckQ = new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), neckB.clone().sub(neckA).normalize());
-  piece(parts, new THREE.CylinderGeometry(0.1, 0.16, len, 14), C, new THREE.Matrix4().compose(mid, neckQ, new V(1, 1, 1)));
-  // 머리 + 주둥이 + 귀 + 뿔 + 눈
-  piece(parts, SPH, C, M(0, 2.6, 0.72, 0.17, 0.16, 0.25, 0.15));
-  piece(parts, SPH, CREAM, M(0, 2.54, 0.92, 0.135, 0.11, 0.12));
+  // 다리: 위가 몸통에 묻힌 굵은 기둥 (관절 없음) + 아래가 둥근 발굽 캡
+  const legGeo = new THREE.CylinderGeometry(0.095, 0.085, 1.15, 16);
+  const hoofGeo = new THREE.LatheGeometry([[0, 0], [0.085, 0], [0.1, 0.02], [0.102, 0.1], [0.094, 0.14], [0, 0.14]].map(([x, y]) => new THREE.Vector2(x, y)), 16);
+  for (const [x, z] of [[-0.19, -0.3], [0.19, -0.3], [-0.19, 0.3], [0.19, 0.3]]) {
+    piece(parts, legGeo, C, M(x, 0.72, z));
+    piece(parts, hoofGeo, DARK, M(x, 0.0, z));
+  }
+  // 갈기: 목 뒤(등 쪽) 표면을 따라 겹쳐 이어지는 털 뭉치, 어깨에서 뒤통수까지
+  let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 16; i++) {
+    const t = 0.52 + (i / 15) * 0.47, q = surf(t, Math.PI / 2), T = spine.getTangent(t).normalize();
+    const k = 1 - 0.3 * (i / 15);
+    piece(parts, SS, DARK, new THREE.Matrix4().compose(q.p.addScaledVector(q.n, -0.012), new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), T), new V(0.05 * k, 0.07, (0.07 + 0.01 * Math.sin(i * 2.3)) * k)));
+  }
+  piece(parts, SS, DARK, M(0, 2.76, 0.52, 0.04, 0.06, 0.06, 0.6)); // 뒤통수까지 이어진 갈기 끝
+  // 머리: 크고 둥근 머리 + 앞으로 나온 주둥이 (조금 짙은 황토색) + 콧구멍
+  piece(parts, S, C, M(0, 2.62, 0.7, 0.2, 0.19, 0.24, 0.12));
+  piece(parts, S, SNOUT, M(0, 2.55, 0.9, 0.15, 0.125, 0.13));
   for (const sx of [-1, 1]) {
-    piece(parts, SPH_S, '#5a3a24', M(sx * 0.05, 2.55, 1.03, 0.018, 0.012, 0.01)); // 콧구멍
-    piece(parts, SPH_S, C, M(sx * 0.2, 2.72, 0.62, 0.11, 0.04, 0.05, 0, sx * 0.4, sx * 0.5)); // 귀
-    piece(parts, new THREE.CylinderGeometry(0.025, 0.03, 0.16, 8), C, M(sx * 0.07, 2.8, 0.64, 1, 1, 1, -0.2, 0, -sx * 0.15)); // 뿔
-    piece(parts, SPH_S, SPOT, M(sx * 0.082, 2.88, 0.62, 0.042));
-    piece(parts, SPH_S, '#2b1d14', M(sx * 0.12, 2.66, 0.86, 0.03, 0.04, 0.025));
-    piece(parts, SPH_S, '#ffffff', M(sx * 0.125, 2.675, 0.88, 0.011));
-    piece(parts, SPH_S, '#ffb3a0', onSurface(new V(sx * 0.13, 2.56, 0.88), new V(sx, -0.1, 0.6), 0.04, 0.025, 0.01)); // 볼터치
+    piece(parts, SS, DARK, M(sx * 0.055, 2.57, 1.025, 0.02, 0.016, 0.01));                         // 콧구멍
+    piece(parts, SS, '#2b1d14', M(sx * 0.13, 2.68, 0.84, 0.04, 0.05, 0.03));                      // 눈
+    piece(parts, SS, '#ffffff', M(sx * 0.135, 2.70, 0.865, 0.012));                               // 반사광
+    // 귀: 옆으로 뻗은 오목한 컵 (바깥 몸통 색 + 안쪽 밝은 색)
+    piece(parts, SS, C, M(sx * 0.23, 2.74, 0.6, 0.11, 0.05, 0.065, 0, sx * 0.3, sx * 0.55));
+    piece(parts, SS, '#fbe2b0', M(sx * 0.235, 2.745, 0.635, 0.075, 0.03, 0.04, 0, sx * 0.3, sx * 0.55));
+    // 뿔: 굵은 기둥 + 끝에 큰 갈색 공
+    piece(parts, new THREE.CylinderGeometry(0.035, 0.04, 0.17, 12), C, M(sx * 0.075, 2.84, 0.62, 1, 1, 1, -0.15, 0, -sx * 0.12));
+    piece(parts, SS, DARK, M(sx * 0.087, 2.94, 0.607, 0.06));
   }
-  // 무늬: 몸통 위쪽·옆과 목에 둥근 무늬를 드문드문 고르게 (표면에 납작하게 붙여 튀어나오지 않게, 몸통 색에 가까운 부드러운 갈색)
-  const PATCH = '#d98f3e', gold = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < 14; i++) {
-    const y = 0.75 - (i / 13) * 1.05, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * gold;
-    const d = new V(r * Math.cos(a), y, r * Math.sin(a));
-    if (Math.abs(d.x) < 0.25 && d.y > 0.55) continue; // 등 한가운데는 비움
-    const p = new V(d.x * 0.36, 1.32 + d.y * 0.34, d.z * 0.55), n = new V(d.x / 0.36, d.y / 0.34, d.z / 0.55).normalize();
-    piece(parts, SPH_S, PATCH, onSurface(p.addScaledVector(n, -0.004), n, 0.085, 0.075, 0.008));
-  }
-  for (let i = 0; i < 6; i++) {
-    const t = 0.15 + (i / 6) * 0.7, side = i % 2 ? 1 : -1, p = neckA.clone().lerp(neckB, t), r = 0.16 - t * 0.06;
-    const n = new V(side, 0, 0); // 목은 y-z 평면에 기울어 있어서 x 방향이 목 옆면에 수직
-    piece(parts, SPH_S, PATCH, onSurface(p.addScaledVector(n, r * 0.98), n, 0.05, 0.06, 0.008));
-  }
-  // 꼬리 + 끝 술
-  piece(parts, new THREE.CylinderGeometry(0.02, 0.025, 0.5, 6), C, M(0, 1.22, -0.58, 1, 1, 1, 0.35));
-  piece(parts, SPH_S, '#5a3a24', M(0, 0.98, -0.66, 0.05, 0.09, 0.05));
+  // 무늬: 자리·크기·모양이 제각각인 황갈색 무늬 (둥근 덩어리 2~3개를 겹쳐 테두리가 울퉁불퉁), 서로 겹치지 않게 간격을 둠
+  //  몸통·목 곡면 위 (t, a) 자리에 납작하게 붙임 · 배 아래·갈기 자리·다리는 비움
+  const spots = [];
+  const blob = (q, w, h, rot) => {
+    const qt = new THREE.Quaternion().setFromUnitVectors(new V(0, 0, 1), q.n).multiply(new THREE.Quaternion().setFromAxisAngle(new V(0, 0, 1), rot));
+    piece(parts, SS, SPOT, new THREE.Matrix4().compose(q.p, qt, new V(w, h, 0.01)));
+  };
+  const place = (count, t0, t1, ok, size0, size1) => {
+    for (let tries = 0, n = 0; tries < 500 && n < count; tries++) {
+      const t = t0 + rnd() * (t1 - t0), a = rnd() * Math.PI * 2;
+      if (!ok(t, a)) continue;
+      const size = size0 + rnd() * (size1 - size0), q = surf(t, a);
+      if (!spots.every((sp) => sp.p.distanceTo(q.p) > sp.r + size * 1.5)) continue;
+      blob(q, size * (0.85 + rnd() * 0.3), size * (0.7 + rnd() * 0.3), rnd() * Math.PI);
+      const len = spine.getLength(), r = Math.max(0.05, radAt(t));
+      for (let j = 0, extra = 1 + (rnd() < 0.6 ? 1 : 0); j < extra; j++) {
+        const ang = rnd() * Math.PI * 2, off = size * (0.45 + rnd() * 0.25);
+        blob(surf(t + (Math.cos(ang) * off) / len, a + (Math.sin(ang) * off) / r), size * (0.5 + rnd() * 0.25), size * (0.45 + rnd() * 0.2), rnd() * Math.PI);
+      }
+      spots.push({ p: q.p, r: size * 1.5 }); n++;
+    }
+  };
+  place(17, 0.1, 0.5, (t, a) => Math.sin(a) > -0.45, 0.055, 0.105);                                   // 몸통 (배 아래 비움)
+  place(9, 0.58, 0.93, (t, a) => Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) > 0.8, 0.035, 0.06); // 목 (갈기 자리 비움)
+  // 꼬리: 엉덩이에서 아래로 늘어진 굵은 꼬리 + 나뭇잎 모양 갈색 술
+  piece(parts, new THREE.CylinderGeometry(0.025, 0.035, 0.5, 10), C, M(0, 1.2, -0.62, 1, 1, 1, 0.35));
+  piece(parts, SS, DARK, M(0, 0.95, -0.71, 0.055, 0.11, 0.035, 0.35));
   GIRAFFE = mergeGeometries(parts);
   return GIRAFFE;
 }
