@@ -42,8 +42,9 @@ public class AssetTransfer {
     @JoinColumn(name = "from_player_id")
     private GamePlayer fromPlayer;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "to_player_id", nullable = false)
+    /** 시스템 매입({@link TransferType#SALE})이면 비어 있다 (V26). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "to_player_id")
     private GamePlayer toPlayer;
 
     @Enumerated(EnumType.STRING)
@@ -64,6 +65,9 @@ public class AssetTransfer {
             TransferType transferType, BusinessOperation businessOperation) {
         if (transferType == TransferType.CREATE && fromPlayer != null) {
             throw new IllegalArgumentException("최초 생성 이력에는 이전 소유자를 둘 수 없습니다.");
+        }
+        if ((transferType == TransferType.SALE) != (toPlayer == null)) {
+            throw new IllegalArgumentException("시스템 매입(SALE) 이력만 받는 사람이 비어 있습니다.");
         }
         this.asset = asset;
         this.fromPlayer = fromPlayer;

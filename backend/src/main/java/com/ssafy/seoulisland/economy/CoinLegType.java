@@ -1,7 +1,7 @@
 package com.ssafy.seoulisland.economy;
 
 /**
- * 한 업무 작업 안에서의 원장 다리(leg). V24 {@code ck_coin_transaction_leg} 와 값이 같아야 한다.
+ * 한 업무 작업 안에서의 원장 다리(leg). V26 {@code ck_coin_transaction_leg} 와 값이 같아야 한다.
  *
  * <p>{@code (business_operation_id, leg_type, player_id)} 가 유일하므로 같은 작업에서
  * 같은 역할의 원장이 두 번 생기지 않는다.
@@ -15,5 +15,7 @@ public enum CoinLegType {
     SELLER_CREDIT,
     PLATFORM_FEE,
     /** 주택담보대출금 (V24). 같은 작업의 집값 PRIMARY 와 같은 플레이어라 다리를 나눈다. */
-    LOAN_CREDIT
+    LOAN_CREDIT,
+    /** 부동산 판매 작업 안의 미수령 수익 자동 정산 (V26). 같은 작업의 판매 대금 PRIMARY 와 다리를 나눈다. */
+    INCOME_CREDIT
 }
