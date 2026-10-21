@@ -1,0 +1,118 @@
+// ============================================================
+//  그린 탈것 ↔ 저장 문서 (mesh v1 · 서버 drawn_vehicles.mesh_json)
+//  - 몸통을 다시 만들 수 있는 최소 정보: 윤곽 다각형 · 비율 · 영역 색 · 두께 영역 · 영역 번호 지도 · 몸통 마스크
+//  - 지도는 RLE: labels = [값, 개수, …], mask = [0 개수, 1 개수, 0 개수, …] (서버 DrawnVehicleRules 와 같은 모양 · 한도)
+//  - 불러오기 실패 복구: 문서가 깨졌으면 원본 그림에서 다시 만들고, 그것도 안 되면 기본 3D 실루엣 (오류로 멈추지 않음)
+// ============================================================
+import { applyLook, assemble, fallbackModel, generateVehicle, GENERATOR_VERSION } from './generate.js';
+import { validateLook } from './look.js';
+import { MAX_REGIONS } from './paintTexture.js';
+
+export const MAX_PARTS = 4, MAX_POINTS = 240, MAX_SIDE = 256;
+const HEX = /^#[0-9a-f]{6}$/;
+const r4 = (v) => Math.round(v * 1e4) / 1e4;
+
+export function encodeLabels(labels) {
+  const out = [];
+  for (let i = 0; i < labels.length;) {
+    const v = labels[i]; let n = 1;
+    while (i + n < labels.length && labels[i + n] === v) n++;
+    out.push(v, n); i += n;
+  }
+  return out;
+}
+export function decodeLabels(runs, cells) {
+  const out = new Int16Array(cells);
+  let at = 0;
+  for (let i = 0; i < runs.length; i += 2) { out.fill(runs[i], at, at + runs[i + 1]); at += runs[i + 1]; }
+  if (at !== cells) throw new Error('labels-size');
+  return out;
+}
+export function encodeMask(mask) {
+  const out = [];
+  let cur = 0, n = 0;
+  for (let i = 0; i < mask.length; i++) {
+    const v = mask[i] ? 1 : 0;
+    if (v === cur) n++; else { out.push(n); cur = v; n = 1; }
+  }
+  out.push(n);
+  return out;
+}
+export function decodeMask(runs, cells) {
+  const out = new Uint8Array(cells);
+  let at = 0;
+  runs.forEach((n, i) => { if (i % 2) out.fill(1, at, at + n); at += n; });
+  if (at !== cells) throw new Error('mask-size');
+  return out;
+}
+
+/** model → 저장 문서 */
+export function toMeshDoc(model) {
+  const p = model.paint;
+  return {
+    version: GENERATOR_VERSION,
+    aspect: r4(model.aspect),
+    source: model.fallback ? 'fallback' : 'silhouette',
+    reason: model.reason ?? null,
+    parts: model.parts.map(({ polygon }) => ({ polygon: polygon.map(([u, v]) => [r4(u), r4(v)]) })),
+    paint: {
+      width: p.width, height: p.height, edge: p.edge ?? 0,
+      regions: p.regions.map((r) => ({ id: r.id, color: r.color, soft: r.soft })),
+      labels: encodeLabels(p.labels),
+      mask: encodeMask(p.mask ?? new Uint8Array(p.width * p.height).fill(1)),
+    },
+  };
+}
+
+/** 저장 문서 검사 (서버와 같은 한도). 오류 목록 */
+export function checkMeshDoc(d) {
+  const e = [];
+  if (!d || typeof d !== 'object') return ['mesh'];
+  if (d.version !== GENERATOR_VERSION) e.push('version');
+  if (!(d.aspect > 0.05 && d.aspect <= 20)) e.push('aspect');
+  if (!Array.isArray(d.parts) || !d.parts.length || d.parts.length > MAX_PARTS) e.push('parts');
+  else d.parts.forEach((pt, i) => {
+    const poly = pt?.polygon;
+    if (!Array.isArray(poly) || poly.length < 3 || poly.length > MAX_POINTS || !poly.every((q) => Array.isArray(q) && q.length === 2 && q.every((x) => x >= 0 && x <= 1))) e.push(`parts.${i}`);
+  });
+  const p = d.paint;
+  if (!p || !(Number.isInteger(p.width) && p.width >= 2 && p.width <= MAX_SIDE && Number.isInteger(p.height) && p.height >= 2 && p.height <= MAX_SIDE)) e.push('paint.size');
+  else if (!Array.isArray(p.regions) || !p.regions.length || p.regions.length > MAX_REGIONS || !p.regions.every((r, i) => r.id === i && HEX.test(r.color) && HEX.test(r.soft))) e.push('paint.regions');
+  return e;
+}
+
+/** 저장 문서 → model (메시 · 텍스처). 문서가 깨졌으면 throw */
+export function fromMeshDoc(d) {
+  const errs = checkMeshDoc(d);
+  if (errs.length) throw Object.assign(new Error('mesh-invalid'), { errors: errs });
+  const { width: w, height: h } = d.paint, cells = w * h;
+  const paint = {
+    width: w, height: h, edge: d.paint.edge ?? 0,
+    regions: d.paint.regions.map((r) => ({ id: r.id, color: r.color, soft: r.soft })),
+    labels: decodeLabels(d.paint.labels, cells),
+    mask: decodeMask(d.paint.mask, cells),
+  };
+  for (const v of paint.labels) if (v < 0 || v >= paint.regions.length) throw new Error('labels-range');
+  return assemble({ parts: d.parts, aspect: d.aspect, paint, source: d.source === 'fallback' ? 'fallback' : 'silhouette', reason: d.reason ?? null });
+}
+
+/**
+ * 저장된 탈것 → model. 실패 복구 사다리: 문서 → 원본 그림으로 다시 만들기 → 기본 3D 실루엣.
+ * loadSource: () => Promise<ImageData 모양> (원본 그림 서명 URL 에서) · stock: 스티커 이미지. recovered 로 어떤 길을 탔는지 알림
+ */
+export async function modelFromSaved(saved, { loadSource = null, stock = undefined } = {}) {
+  let model, recovered = null;
+  try { model = fromMeshDoc(saved.mesh); }
+  catch {
+    recovered = 'regenerated';
+    try {
+      const image = loadSource ? await loadSource() : null;
+      model = image ? await generateVehicle(image) : null;
+    } catch { model = null; }
+    if (!model || model.cancelled) { model = fallbackModel('mesh-error'); recovered = 'fallback'; }
+  }
+  // 꾸미기: 저장된 look 이 이 몸통에 맞으면 그대로, 아니면(다시 만든 몸통의 영역 수가 다름) 생성 직후 모습
+  const look = saved.look && validateLook(saved.look, model.paint.regions.length).length === 0 ? saved.look : null;
+  if (look) applyLook(model, look, stock);
+  return { model, recovered, lookKept: !!look };
+}

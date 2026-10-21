@@ -43,6 +43,8 @@ import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWhee
 import { chassisFor, mountBody } from '../vehicle/drawing3d/chassis.js';
 import { disposeModel } from '../vehicle/drawing3d/generate.js';
 import { applyVehicleModel } from '../api/vehicleModelApi.js';
+import { activeDrawnVehicle, clearDrawnSelection, selectDrawnVehicle, updateDrawnVehicle } from '../api/drawnVehicleApi.js';
+import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
 import { STARTER as STARTER_MODEL } from './vehicleModels.js';
 import { KartRecorder } from './minigames/kartRecord.js';
 import { kartRaceApi } from '../api/kartRaceApi.js';
@@ -764,7 +766,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 🎨 그린 탈것 (그림 → 3D 실루엣): 몸통을 공통 섀시(chassisFor · mountBody)에 얹어 내 차로 쓴다
   //  고른 동안(drawnRide)은 서버 차를 다시 끼워도(equipMyCar) 마지막에 다시 얹는다. 서버 차를 고르면 내려놓음
   //  성능은 physics(차종 프리셋)로만 바뀌고 겉모습과 무관. 다른 주민에게는 기본 차로 보인다 (서버에 없는 몸통)
-  let drawnRide = null; // { model, physics, modelCode, base: { body, tpl, wheels } }
+  let drawnRide = null; // { model, physics, modelCode, savedId, base: { body, tpl, wheels } }
   let localModel = null; // 서버 차가 없을 때(손님 · 아직 안 고름) 이번 판 기본 차에 입힌 성능 { modelCode, physics }
   function mountDrawn() {
     const { model, physics } = drawnRide;
@@ -823,6 +825,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     myVehicleDetail = r.applied && !r.drawn ? r.detail ?? null : null;
     try { await marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null); }
     catch (e) { toast(e.message || '거래소 작품을 복원하지 못했어요. 다시 연결해 주세요.'); }
+    // 저장해 둔 그린 탈것을 소환 중이었으면(서버 선택) 다시 들어올 때 되살린다. 못 불러오면 서버 차 · 기본 차 그대로
+    if (!drawnRide && owner) {
+      try {
+        const saved = await activeDrawnVehicle();
+        if (saved && epoch === sessionVersion() && owner === (save.member && save.authenticated ? save.playerId : null) && !drawnRide) {
+          const { model, recovered } = await loadSavedModel(saved);
+          if (epoch !== sessionVersion() || drawnRide) { disposeModel(model); }
+          else {
+            model.kept = true;
+            drawnRide = { model, physics: saved.model.physics, modelCode: saved.model.modelCode, savedId: saved.id, base: null };
+            if (recovered) toast(recovered === 'fallback' ? '저장된 그린 탈것을 읽지 못해 기본 실루엣으로 불러왔어요' : '그린 탈것을 원본 그림으로 다시 만들었어요');
+          }
+        }
+      } catch { /* 그린 탈것을 못 불러와도 서버 차 · 기본 차로 탄다 */ }
+    }
     if (drawnRide) {
       mountDrawn();
       sharedVehicle = null; net.vehicleChanged(null); myVehicleAssetId = null; myVehicleDetail = null;
@@ -834,7 +851,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // 그린 탈것을 내 차로 → 차고를 닫고 내 옆에 부른다 (E 로 타기). 이전 그린 탈것의 GPU 자원은 놓음
   // perf = { modelCode, physics } (상점 목록의 보유 모델). 없으면 기본 성능
-  function rideDrawnVehicle(model, perf = null) {
+  // savedId: 서버에 저장한 그린 탈것이면 소환 선택을 서버에도 남겨 다음 입장 때 되살린다 (회원)
+  function rideDrawnVehicle(model, perf = null, savedId = null) {
     const physics = perf?.physics ?? null;
     if (mode !== 'world') { toast('섬 밖에서는 탈 수 없어요. 밖으로 나가서 다시 해 주세요'); return false; }
     if (car.driving) { toast('차에서 내린 다음 바꿀 수 있어요'); return false; }
@@ -844,7 +862,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     unmountDrawn();
     model.kept = true; // 차고 화면이 닫혀도 몸통 자원을 놓지 않게 (이제 섬의 차가 주인)
-    drawnRide = { model, physics, modelCode: perf?.modelCode ?? STARTER_MODEL, base: null };
+    drawnRide = { model, physics, modelCode: perf?.modelCode ?? STARTER_MODEL, savedId, base: null };
+    if (save.member && save.authenticated) {
+      (savedId ? selectDrawnVehicle(savedId) : clearDrawnSelection()).catch(() => toast('소환한 탈것을 서버에 기억하지 못했어요. 다음 입장 때는 다시 골라 주세요'));
+    }
     mountDrawn();
     sharedVehicle = null; net.vehicleChanged(null); myVehicleAssetId = null; myVehicleDetail = null;
     ui.set({ garage: null }); canvas.focus({ preventScroll: true });
@@ -1837,6 +1858,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     closeGarage() { ui.set({ garage: null }); canvas.focus({ preventScroll: true }); },
     refreshMyCar: () => equipMyCar(),
     rideDrawnVehicle,
+    // 지운 그린 탈것을 타고 있었으면 내려놓고 원래 차로
+    dropDrawnVehicle() { if (!car.driving) dropDrawn(); },
     // 지금 탈것의 성능 모델 코드 (상점의 '사용 중' 표시)
     currentModelCode() {
       if (drawnRide) return drawnRide.modelCode ?? STARTER_MODEL;
@@ -1850,6 +1873,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (car.driving) { toast('차에서 내린 다음 바꿀 수 있어요'); return { applied: false }; }
       if (!m?.owned) return { applied: false, reason: 'not-owned' };
       if (drawnRide) {
+        // 저장한 그린 탈것이면 서버에도 성능을 남긴다 (서버가 보유 확인 · revision 으로 늦은 저장 방지)
+        const saved = drawnRide.model.saved;
+        if (drawnRide.savedId && saved) drawnRide.model.saved = await updateDrawnVehicle(drawnRide.savedId, { modelCode: m.modelCode, revision: saved.revision });
         unmountDrawn();
         drawnRide.physics = m.physics; drawnRide.modelCode = m.modelCode;
         mountDrawn();
@@ -1876,7 +1902,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!myWorldId) throw new Error('월드를 찾지 못했어요');
       await chooseVehicle(myWorldId, assetId);
       prefs.set(CAR_DESIGN, undefined);
-      dropDrawn(); // 서버 차를 고르면 그린 탈것은 내려놓음
+      dropDrawn(); // 서버 차를 고르면 그린 탈것은 내려놓음 (서버의 소환 선택도)
+      await clearDrawnSelection().catch(() => {});
       await equipMyCar(announce);
     },
     coinsChanged(balance) { if (typeof balance === 'number') save.setCoins(balance); },

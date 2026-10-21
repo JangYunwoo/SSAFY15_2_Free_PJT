@@ -4,6 +4,7 @@ import DrawCanvas from './DrawCanvas.jsx';
 import DrawnVehicleBuild from './DrawnVehicleBuild.jsx';
 import DrawnRideActions from './DrawnRideActions.jsx';
 import VehicleModelShop from './VehicleModelShop.jsx';
+import DrawnVehicleList from './DrawnVehicleList.jsx';
 import { ACCEPT, checkImageFile, readImage, UPLOAD_ERRORS } from '../vehicle/drawing3d/imageInput.js';
 import { SMALL_TEXT } from './drawGuide.js';
 import VehiclePreview from './VehiclePreview.jsx';
@@ -49,6 +50,7 @@ const blobImage = (blob) => async () => { const r = await readImage(blob); if (!
 export default function GaragePanel({ engine }) {
   const garage = useUi((s) => s.garage);
   const coins = useUi((s) => s.player?.coins ?? 0);
+  const member = useUi((s) => !!s.account?.authenticated);
   const [tab, setTab] = useState('draw');
   const [board, setBoard] = useState(null);
   const { phase, job, note: jobNote, notice, retryable, cancelling } = useSyncExternalStore(garageJob.subscribe, garageJob.get);
@@ -96,7 +98,7 @@ export default function GaragePanel({ engine }) {
     if (phase !== 'error' || !lastAiSource) return;
     const src = lastAiSource;
     lastAiSource = null;
-    setDrawn({ id: ++drawnSeq, load: blobImage(src), reason: 'ai-failed' });
+    setDrawn({ id: ++drawnSeq, load: blobImage(src), blob: src, reason: 'ai-failed' });
   }, [phase]);
 
   // 올린 그림 미리보기 주소는 바뀌거나 창이 사라질 때 놓는다
@@ -138,11 +140,11 @@ export default function GaragePanel({ engine }) {
 
   // 그린 탈것 만들기 (브라우저에서 바로): 올린 그림이 있으면 그것, 없으면 판
   async function buildDrawn() {
-    if (upload) { const image = upload.image; setDrawn({ id: ++drawnSeq, load: async () => image }); return; }
+    if (upload) { const image = upload.image; setDrawn({ id: ++drawnSeq, load: async () => image, blob: upload.blob }); return; }
     if (!board || board.isEmpty()) { setHint('먼저 탈것을 그리거나 그림을 올려 주세요.'); return; }
     setHint(''); setSmall(false);
     const blob = await board.toBlob();
-    setDrawn({ id: ++drawnSeq, load: blobImage(blob) });
+    setDrawn({ id: ++drawnSeq, load: blobImage(blob), blob });
   }
 
   // 그린 탈것에서 돌아가기: 판(그림)은 그대로. AI 실패에서 넘어왔으면 그 작업 화면도 닫음
@@ -210,7 +212,8 @@ export default function GaragePanel({ engine }) {
         {tab === 'draw' && drawn && (
           <div className="garage-body">
             <DrawnVehicleBuild request={drawn} onBack={backFromDrawn} actions={(model) => (
-              <DrawnRideActions onRide={(perf) => { if (engine?.rideDrawnVehicle?.(model, perf)) setDrawn(null); }} />
+              <DrawnRideActions model={model} blob={drawn.blob} member={member}
+                onRide={(perf, savedId) => { if (engine?.rideDrawnVehicle?.(model, perf, savedId)) setDrawn(null); }} />
             )} />
           </div>
         )}
@@ -298,6 +301,7 @@ export default function GaragePanel({ engine }) {
 
         {tab === 'mine' && !painting && (
           <div className="garage-body">
+            {member && <DrawnVehicleList engine={engine} />}
             {!mine && <p className="garage-note">불러오는 중…</p>}
             {mine?.length === 0 && <p className="garage-note">아직 만든 차가 없어요. <b>그리기</b>에서 첫 차를 만들어 보세요!</p>}
             <div className="garage-list">

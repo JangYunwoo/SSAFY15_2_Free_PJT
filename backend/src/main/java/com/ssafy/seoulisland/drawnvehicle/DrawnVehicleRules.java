@@ -1,0 +1,170 @@
+package com.ssafy.seoulisland.drawnvehicle;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
+
+import tools.jackson.databind.JsonNode;
+
+/**
+ * 그린 탈것 저장 검증 (클라이언트 값을 믿지 않는다). 프론트 {@code vehicle/drawing3d/look.js validateLook} ·
+ * {@code meshDoc.js} 와 같은 한도. 숫자를 바꾸면 두 쪽을 같이 바꾼다.
+ *
+ * <p>mesh: 브라우저가 만든 몸통의 정의(윤곽 다각형 · 비율 · 영역 색 · 영역 번호 지도 RLE · 몸통 마스크 RLE).
+ * 서버는 이 값으로 그림을 그리지 않지만, 크기 · 개수 · 범위를 막아 저장소와 다른 사용자 화면을 지킨다.
+ */
+public final class DrawnVehicleRules {
+    private DrawnVehicleRules() {}
+
+    public static final int GENERATOR_VERSION = 1;
+    public static final int MAX_MESH_BYTES = 256 * 1024;
+    public static final int MAX_LOOK_BYTES = 16 * 1024;
+    public static final int MAX_PARTS = 4;
+    public static final int MAX_POINTS = 240;
+    public static final int MAX_TEXTURE_SIDE = 256;
+    public static final int MAX_REGIONS = 6;
+    public static final int MAX_STICKERS = 12;
+    public static final int MAX_PER_PLAYER = 20;
+    public static final Set<String> PATTERNS = Set.of("stripes", "diagonal", "dots", "checker", "zigzag");
+    public static final Set<String> FINISHES = Set.of("matte", "glossy", "metallic");
+    private static final Pattern HEX = Pattern.compile("^#[0-9a-f]{6}$");
+    private static final Pattern REASON = Pattern.compile("^[a-z-]{1,20}$");
+    private static final Set<String> MESH_KEYS = Set.of("version", "aspect", "parts", "paint", "source", "reason");
+    private static final Set<String> PAINT_KEYS = Set.of("width", "height", "regions", "edge", "labels", "mask");
+    private static final Set<String> LOOK_KEYS = Set.of("version", "regions", "edge", "pattern", "stickers", "finish");
+    private static final Set<String> STICKER_KEYS = Set.of("stockId", "u", "v", "size", "rotation", "color", "flip");
+
+    /** mesh 검사 결과: 오류 목록과 영역 수(꾸미기 검사에 씀) */
+    public record MeshCheck(List<String> errors, int regionCount) {
+        public boolean ok() { return errors.isEmpty(); }
+    }
+
+    public static MeshCheck checkMesh(JsonNode m, int rawBytes) {
+        List<String> e = new ArrayList<>();
+        if (rawBytes > MAX_MESH_BYTES) e.add("mesh.size");
+        if (m == null || !m.isObject()) return new MeshCheck(List.of("mesh"), 0);
+        unknown(m, MESH_KEYS, "mesh", e);
+        if (!m.path("version").isInt() || m.path("version").asInt() != GENERATOR_VERSION) e.add("mesh.version");
+        double aspect = m.path("aspect").isNumber() ? m.path("aspect").asDouble() : Double.NaN;
+        if (!(aspect > 0.05 && aspect <= 20)) e.add("mesh.aspect");
+        String source = m.path("source").isString() ? m.path("source").asString() : "";
+        if (!source.equals("silhouette") && !source.equals("fallback")) e.add("mesh.source");
+        JsonNode reason = m.get("reason");
+        if (reason != null && !reason.isNull() && !(reason.isString() && REASON.matcher(reason.asString()).matches())) e.add("mesh.reason");
+
+        JsonNode parts = m.path("parts");
+        if (!parts.isArray() || parts.isEmpty() || parts.size() > MAX_PARTS) e.add("mesh.parts");
+        else for (int i = 0; i < parts.size(); i++) {
+            JsonNode poly = parts.get(i).path("polygon");
+            if (!parts.get(i).isObject() || parts.get(i).size() != 1 || !poly.isArray() || poly.size() < 3 || poly.size() > MAX_POINTS) {
+                e.add("mesh.parts." + i);
+                continue;
+            }
+            for (JsonNode p : poly) {
+                if (!p.isArray() || p.size() != 2 || !unit(p.get(0)) || !unit(p.get(1))) { e.add("mesh.parts." + i + ".point"); break; }
+            }
+        }
+
+        JsonNode paint = m.path("paint");
+        int regionCount = 0;
+        if (!paint.isObject()) { e.add("mesh.paint"); return new MeshCheck(e, 0); }
+        unknown(paint, PAINT_KEYS, "mesh.paint", e);
+        int w = intIn(paint.path("width"), 2, MAX_TEXTURE_SIDE), h = intIn(paint.path("height"), 2, MAX_TEXTURE_SIDE);
+        if (w < 0 || h < 0) e.add("mesh.paint.size");
+        JsonNode regions = paint.path("regions");
+        if (!regions.isArray() || regions.isEmpty() || regions.size() > MAX_REGIONS) e.add("mesh.paint.regions");
+        else {
+            regionCount = regions.size();
+            for (int i = 0; i < regions.size(); i++) {
+                JsonNode r = regions.get(i);
+                if (!r.isObject() || r.path("id").asInt(-1) != i || !hex(r.get("color")) || !hex(r.get("soft")) || r.size() != 3) e.add("mesh.paint.regions." + i);
+            }
+        }
+        if (intIn(paint.path("edge"), 0, Math.max(0, regionCount - 1)) < 0) e.add("mesh.paint.edge");
+        long cells = w > 0 && h > 0 ? (long) w * h : -1;
+        if (cells > 0) {
+            if (!runsOk(paint.path("labels"), cells, regionCount, true)) e.add("mesh.paint.labels");
+            if (!runsOk(paint.path("mask"), cells, 2, false)) e.add("mesh.paint.mask");
+        }
+        return new MeshCheck(e, regionCount);
+    }
+
+    /**
+     * look v1 검사 (look.js validateLook 과 같은 규칙 + 모르는 키 거절).
+     * isStock = 차 꾸미기 stock decal 허용 목록 (shared/vehicle-customization/stock-decals.v1.json)
+     */
+    public static List<String> checkLook(JsonNode l, int regionCount, int rawBytes, Predicate<String> isStock) {
+        List<String> e = new ArrayList<>();
+        if (rawBytes > MAX_LOOK_BYTES) e.add("look.size");
+        if (l == null || !l.isObject()) return List.of("look");
+        unknown(l, LOOK_KEYS, "look", e);
+        if (!l.path("version").isInt() || l.path("version").asInt() != 1) e.add("look.version");
+        JsonNode regions = l.path("regions");
+        if (!regions.isObject()) e.add("look.regions");
+        else for (Map.Entry<String, JsonNode> r : regions.properties()) {
+            if (!r.getKey().matches("\\d{1,2}") || Integer.parseInt(r.getKey()) >= regionCount) e.add("look.regions." + r.getKey());
+            else if (!hex(r.getValue())) e.add("look.regions." + r.getKey() + ".color");
+        }
+        if (!nullOrHex(l.get("edge"))) e.add("look.edge");
+        JsonNode p = l.get("pattern");
+        if (p != null && !p.isNull()) {
+            if (!p.isObject() || !p.path("kind").isString() || !PATTERNS.contains(p.path("kind").asString())) e.add("look.pattern.kind");
+            else {
+                if (!hex(p.get("color"))) e.add("look.pattern.color");
+                if (intIn(p.path("region"), -1, regionCount - 1) < -1 || !p.path("region").isInt()) e.add("look.pattern.region");
+                if (!numIn(p.path("scale"), 0.5, 2)) e.add("look.pattern.scale");
+            }
+        }
+        JsonNode stickers = l.path("stickers");
+        if (!stickers.isArray() || stickers.size() > MAX_STICKERS) e.add("look.stickers");
+        else for (int i = 0; i < stickers.size(); i++) {
+            JsonNode s = stickers.get(i);
+            String at = "look.stickers." + i;
+            if (!s.isObject()) { e.add(at); continue; }
+            unknown(s, STICKER_KEYS, at, e);
+            if (!s.path("stockId").isString() || !isStock.test(s.path("stockId").asString())) e.add(at + ".stockId");
+            if (!numIn(s.path("u"), 0, 1) || !numIn(s.path("v"), 0, 1)) e.add(at + ".position");
+            if (!numIn(s.path("size"), 0.05, 0.6)) e.add(at + ".size");
+            if (!numIn(s.path("rotation"), -180, 180)) e.add(at + ".rotation");
+            if (!nullOrHex(s.get("color"))) e.add(at + ".color");
+            if (!s.path("flip").isBoolean()) e.add(at + ".flip");
+        }
+        if (!l.path("finish").isString() || !FINISHES.contains(l.path("finish").asString())) e.add("look.finish");
+        return e;
+    }
+
+    /**
+     * RLE: labels = [값, 개수, 값, 개수, …] (값 < limit) · mask = [0 개수, 1 개수, 0 개수, …] (번갈아, 첫 값 0).
+     * 개수 합 = 칸 수.
+     */
+    static boolean runsOk(JsonNode runs, long cells, int limit, boolean valued) {
+        if (!runs.isArray() || runs.isEmpty() || runs.size() > 2 * cells) return false;
+        if (valued && runs.size() % 2 != 0) return false;
+        long sum = 0;
+        for (int i = 0; i < runs.size(); i++) {
+            JsonNode n = runs.get(i);
+            if (!n.isInt()) return false;
+            int v = n.asInt();
+            if (valued && i % 2 == 0) { if (v < 0 || v >= limit) return false; continue; }
+            if (v < 0 || (valued && v == 0)) return false;
+            sum += v;
+        }
+        return sum == cells;
+    }
+
+    private static void unknown(JsonNode obj, Set<String> allowed, String at, List<String> e) {
+        for (String k : obj.propertyNames()) if (!allowed.contains(k)) e.add(at + ".unknown:" + k);
+    }
+    private static boolean unit(JsonNode n) { return n != null && n.isNumber() && n.asDouble() >= 0 && n.asDouble() <= 1; }
+    private static boolean numIn(JsonNode n, double lo, double hi) {
+        return n != null && n.isNumber() && Double.isFinite(n.asDouble()) && n.asDouble() >= lo && n.asDouble() <= hi;
+    }
+    private static int intIn(JsonNode n, int lo, int hi) {
+        return n != null && n.isInt() && n.asInt() >= lo && n.asInt() <= hi ? n.asInt() : Integer.MIN_VALUE;
+    }
+    private static boolean hex(JsonNode n) { return n != null && n.isString() && HEX.matcher(n.asString()).matches(); }
+    private static boolean nullOrHex(JsonNode n) { return n == null || n.isNull() || hex(n); }
+}

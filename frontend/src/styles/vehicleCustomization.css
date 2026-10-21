@@ -116,3 +116,10 @@
 .vm-gain { font-size: 13px; color: var(--greenDk); }
 .drawn-perf { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
 .drawn-perf select { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 999px; border: var(--edge); background: var(--panel); max-width: 260px; }
+
+/* 내 그린 탈것 목록 · 저장 */
+.drawn-card { cursor: default; }
+.drawn-swatches { display: flex; gap: 3px; }
+.drawn-swatches i { width: 18px; height: 18px; border-radius: 50%; border: var(--edge); }
+.drawn-item.active .drawn-card { border-color: var(--green); }
+.drawn-save-note { flex-basis: 100%; }
