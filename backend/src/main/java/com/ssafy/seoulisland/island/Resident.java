@@ -6,6 +6,7 @@ import java.util.Map;
 import org.springframework.web.socket.WebSocketSession;
 
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import com.ssafy.seoulisland.voice.VoiceTokenService;
 
 /** 섬에 접속한 주민 한 명 (WebSocket 접속 하나) */
 final class Resident {
@@ -61,6 +62,8 @@ final class Resident {
         p.put("look", look);
         // 로그인 회원이면 전체 닉네임 (name 은 8자로 잘림) → 폰에서 친구 신청 · 친구 찾아가기. 손님이면 null
         p.put("m", member == null ? null : member.nickname());
+        // 로그인 회원의 보이스 identity (LiveKit 토큰의 identity 와 같은 안정 id). 접속마다 바뀌는 id 와 다름. 손님이면 null
+        p.put("vk", member == null ? null : VoiceTokenService.identityOf(member));
         return p;
     }
 

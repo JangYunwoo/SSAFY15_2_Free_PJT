@@ -13,12 +13,14 @@ const STATUS_TITLE = {
   kicked: '다른 창에서 같은 주민으로 들어왔거나 섬이 꽉 찼어요. 새로고침하면 다시 들어가요',
 };
 
-// 👥 같은 섬 주민 수 · 누르면 누가 어디 있는지
-export default function ResidentsPanel() {
+// 👥 같은 섬 주민 수 · 누르면 누가 어디 있는지 · 🎙️ 보이스를 켰으면 말하는 중 표시와 개별 음소거
+export default function ResidentsPanel({ engine }) {
   const net = useUi((s) => s.net);
   const residents = useUi((s) => s.residents);
+  const voice = useUi((s) => s.voice);
   const [open, setOpen] = useState(false);
   const online = net.status === 'online';
+  const voiceOn = voice.status !== 'off';
   return (
     <>
       <button type="button" className={`pill btn-pill${online ? '' : ' muted'}`} title={STATUS_TITLE[net.status] || '같은 섬에 있는 주민'}
@@ -28,13 +30,25 @@ export default function ResidentsPanel() {
       {open && online && (
         <div id="residents" className="panel small">
           <ul>
-            {residents.map((r) => (
-              <li key={r.id} className={r.me ? 'me' : ''}>
-                <i style={{ background: r.shirt || 'var(--accent)' }} />
-                <b>{r.name}{r.me && <small> (나)</small>}</b>
-                <span>{r.where}</span>
-              </li>
-            ))}
+            {residents.map((r) => {
+              const speaking = r.me ? voice.talking : !!r.vk && voice.speaking.includes(r.vk);
+              const muted = !!r.vk && voice.muted.includes(r.vk);
+              return (
+                <li key={r.id} className={`${r.me ? 'me' : ''}${speaking ? ' speaking' : ''}`}>
+                  <i style={{ background: r.shirt || 'var(--accent)' }} />
+                  <b>{r.name}{r.me && <small> (나)</small>}{voiceOn && speaking && <em className="voice-speaking" role="img" aria-label="말하는 중" title="말하는 중">🔊</em>}</b>
+                  <span>{r.where}</span>
+                  {/* 목록 열기·닫기 버튼과 따로: 클릭이 위로 번지지 않게 */}
+                  {voiceOn && !r.me && r.vk && (
+                    <button type="button" className={`voice-mute${muted ? ' on' : ''}`} aria-pressed={muted}
+                      aria-label={muted ? `${r.name} 음소거 풀기` : `${r.name} 음소거`} title={muted ? '이 주민 소리 다시 듣기' : '이 주민 소리 끄기'}
+                      onClick={(e) => { e.stopPropagation(); engine?.voiceMute(r.vk, !muted); }}>
+                      {muted ? '🔇' : '🔈'}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
