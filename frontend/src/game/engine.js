@@ -17,7 +17,7 @@ import { U, WORLD_CURVE, basic } from './toon.js';
 import { ui, toast } from './ui.js';
 import { Save } from './save.js';
 import { buildRailway } from './railway.js';
-import { Interior, SHOP_INFO } from './interior.js';
+import { Interior, SHOP_INFO, freeArea } from './interior.js';
 import { NoryangjinInterior } from './noryangjinInterior.js';
 import { MakeStage } from './stage.js';
 import { signTexture } from './textures.js';
@@ -862,6 +862,23 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     camera.lookAt(cam.target.x, cam.target.y + 0.4 * ACTOR, cam.target.z);
   }
   function snapCamera() { cam.target.set(player.position.x, player.position.y + ACTOR, player.position.z); placeCamera(); }
+  // 👕 섬 위에서 옷장을 열면 내 주민을 정면에서 크게 (얼굴 탭이면 얼굴로) — 집 안 거울 시점과 같은 계산
+  //  옷장 창이 덮지 않는 빈 곳 가운데에 온몸(또는 머리)이 빈 곳의 65% 크기로. 드래그하면 주민 둘레를 돎
+  const wardrobeCam = { on: false, pos: new THREE.Vector3(), look: new THREE.Vector3() };
+  const _wPos = new THREE.Vector3(), _wLook = new THREE.Vector3();
+  function placeWardrobeCamera(dt, zoom) {
+    const p = player.position, a = freeArea(), face = zoom === 'face', asp = camera.aspect;
+    const size = (face ? 1.2 : 2.1) * ACTOR, focusY = (face ? 1.45 : 0.95) * ACTOR, fill = 0.65;
+    const half = Math.max(size / (fill * a.h), size / (fill * a.w * asp)) / 2; // 화면 절반 높이
+    const d = half / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), side = -a.x * half * asp; // 화면 오른쪽 = (cy, 0, -sy)
+    _wLook.set(p.x + cy * side, p.y + focusY - a.y * half, p.z - sy * side);
+    _wPos.set(_wLook.x + sy * d, _wLook.y + d * 0.12, _wLook.z + cy * d);
+    if (!wardrobeCam.on) { wardrobeCam.on = true; wardrobeCam.pos.copy(camera.position); wardrobeCam.look.set(cam.target.x, cam.target.y + 0.4 * ACTOR, cam.target.z); }
+    const k = 1 - Math.exp(-dt * 6);
+    wardrobeCam.pos.lerp(_wPos, k); wardrobeCam.look.lerp(_wLook, k);
+    camera.position.copy(wardrobeCam.pos); camera.lookAt(wardrobeCam.look);
+  }
   function resetView() { cam.yaw = 0; cam.pitch = 0.55; cam.dist = CAM_DIST; }
 
   // ---------- 마지막 위치 ----------
@@ -989,7 +1006,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 카메라는 차 뒤로 천천히 따라감 (마우스로 돌리는 동안은 그대로)
       if (!drag.on && Math.abs(c.speed) > 0.5) { let d = c.heading + Math.PI - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * 2.2)); }
       ui.set({ speed: Math.round(Math.abs(c.speed) * 9), express: c.express });
-    } else if (!dialog && !subway && !cab && !ui.get().ranking && !ui.get().mapBig && !ui.get().bag && !ui.get().questLog && !ui.get().propertyPanel && !ui.get().authExpired && !ui.get().chatOpen && !ui.get().rooms && !tour) {
+    } else if (!dialog && !subway && !cab && !ui.get().ranking && !ui.get().mapBig && !ui.get().bag && !ui.get().questLog && !ui.get().propertyPanel && !ui.get().authExpired && !ui.get().chatOpen && !ui.get().rooms && !ui.get().shop && !tour) {
       let f = 0, r = 0;
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
@@ -1035,12 +1052,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       } else player.position.y = gy;
       player.visible = true;
     }
+    const dressing = ui.get().shop?.kind === 'wardrobe';
+    if (dressing) yaw = cam.yaw; // 옷장: 카메라 쪽으로 돌아섬
     motion = { moving, run: running, air: airborne && !taxi.riding };
     avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil });
     world.update(dt, t, player.position, camera);
 
     cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
-    placeCamera();
+    if (dressing) placeWardrobeCamera(dt, ui.get().shop.zoom);
+    else { wardrobeCam.on = false; placeCamera(); }
 
     nearest = null;
     let best = Infinity;
@@ -1498,7 +1518,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       renderer.render(world.scene, camera);
     } else if (mode === 'interior' && interior) {
       const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired;
-      const mirror = shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'boutique' || shop === 'wardrobe' ? 'body' : null;
+      const mirror = shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
       insideNearest = interior.update(dt, t, keys, busy, mirror);
       ui.set({ prompt: insideNearest && !busy && !interior.placing ? insideNearest.label : null });
       if (dialog) {
@@ -1718,6 +1738,28 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (car.driving || taxi.riding) { toast('내린 다음 갈아입을 수 있어요'); return; }
       if (interior?.placing || ui.get().propertyEditing) { toast('가구 배치를 마친 다음 갈아입을 수 있어요'); return; }
       openShopPanel('wardrobe'); // 옷장은 갈아입기만 (직접 그리기는 편집샵에서)
+    },
+    // 옷장 카메라: 'face' 얼굴 · 'body' 온몸
+    wardrobeZoom(zoom) { const shop = ui.get().shop; if (shop?.kind === 'wardrobe' && shop.zoom !== zoom) ui.set({ shop: { ...shop, zoom } }); },
+    // 👕 옷장: 얼굴 · 피부톤 · 머리 · 신발/바지 색은 무료로 바로 바뀜
+    async changeBase(patch) {
+      const r = await save.changeBase(patch);
+      if (r.ok) { sfx.click(); showLook(); marketAppearance.render(); net.lookChanged(S.look); }
+      else { sfx.miss(); toast(r.message); }
+      return r;
+    },
+    outfits: () => save.outfits(),
+    async saveOutfit(name) {
+      const r = await save.saveOutfit(name);
+      if (r.ok) { sfx.gold(); toast(`'${r.outfit.name}' 코디를 저장했어요`); } else { sfx.miss(); toast(r.message); }
+      return r;
+    },
+    deleteOutfit: (id) => save.deleteOutfit(id),
+    async wearOutfit(o) {
+      const r = await save.wearOutfit(o);
+      if (r.ok) { sfx.gold(); showLook(); marketAppearance.render(); net.lookChanged(S.look); toast(r.missing?.length ? `'${o.name}' 코디를 입었어요 (이제 없는 옷 ${r.missing.length}개는 빼고)` : `'${o.name}' 코디로 갈아입었어요!`); }
+      else { sfx.miss(); toast(r.message); }
+      return r;
     },
     // 🏠 내 집: 회원은 집 고르기(내 집 들어가기·사기), 손님은 섬의 우리 집으로 바로
     openHome() {

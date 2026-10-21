@@ -1319,3 +1319,51 @@ body.dusk .phone-screen { color: #3A3150; }
 .ranking-app .rank-list { flex: 1; max-height: none; margin: 0; padding-bottom: 6px; }
 .ranking-app .rank-list li { background: #fff; box-shadow: var(--shadow-sm); }
 .ranking-app .rank-list li.me { background: #FFE7A0; }
+
+/* 👕 옷장: 오른쪽 판 (왼쪽에 내 주민이 크게) */
+#shopPanel.wardrobe { left: auto; right: 20px; top: 20px; bottom: 20px; transform: none; width: min(460px, calc(100vw - 40px)); max-height: none; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 18px; z-index: 14; }
+.wd-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 5px; border-radius: 999px; background: var(--chip); flex-shrink: 0; }
+.wd-tabs button { border: none; background: none; border-radius: 999px; padding: 9px 4px; font: inherit; font-size: 16px; color: var(--sub); cursor: pointer; }
+.wd-tabs button.on { background: var(--panel); color: var(--fg); box-shadow: var(--shadow-sm); }
+.wd-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border: 0; margin: 0; padding: 2px 2px 8px; display: flex; flex-direction: column; gap: 14px; }
+.wd-section h3 { margin: 0 0 8px; font-size: 15px; font-weight: var(--weight); color: var(--sub); }
+.wd-hint { margin: 4px 2px; font-size: 13px; color: var(--sub); }
+.wd-grid { display: grid; gap: 8px; }
+.wd-grid.faces { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.wd-card .portrait { transform: scale(1.25); transform-origin: 50% 62%; margin: 2px 0 6px; }
+.wd-grid.items { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+.wd-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border: 2px solid transparent; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); cursor: pointer; font: inherit; color: inherit; position: relative; }
+.wd-card small { font-size: 12px; color: var(--sub); text-align: center; line-height: 1.2; }
+.wd-card.on { border-color: #4f9de8; }
+.wd-card.on::after, .wd-swatches button.on::after { content: '✓'; position: absolute; right: -4px; top: -4px; width: 20px; height: 20px; border-radius: 50%; background: #4f9de8; color: #fff; font-size: 12px; display: grid; place-items: center; box-shadow: 0 0 0 2px #fff; }
+.wd-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.wd-swatches button { position: relative; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--line), var(--shadow-sm); cursor: pointer; }
+.wd-swatches button.on { box-shadow: 0 0 0 3px #4f9de8; }
+.wd-sub { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; flex-shrink: 0; }
+.wd-sub .chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; }
+.wd-sub .chip em { font-style: normal; font-size: 11px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: rgba(107,79,46,.12); display: inline-grid; place-items: center; }
+.wd-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border: 2px solid transparent; border-radius: 18px; background: #fff; box-shadow: var(--shadow-sm); }
+.wd-item.on { border-color: var(--greenDk); }
+.wd-item-art { position: relative; width: 100%; aspect-ratio: 1; border-radius: 14px; background: var(--chip); display: grid; place-items: center; font-size: 46px; }
+.wd-item-art i { position: absolute; left: 6px; bottom: 6px; display: flex; gap: 3px; }
+.wd-item-art i b { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff; }
+.wd-item > b { font-size: 13px; font-weight: var(--weight); text-align: center; }
+.wd-item .btn { margin: 0; width: 100%; padding: 6px 0; font-size: 14px; }
+.wd-item .btn.off { background: #c8462a; color: #fff; }
+.wd-outfits { display: flex; flex-direction: column; gap: 8px; }
+.wd-outfit { display: grid; grid-template-columns: 34px 1fr auto auto; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
+.wd-outfit div { min-width: 0; display: flex; flex-direction: column; }
+.wd-outfit b { font-weight: var(--weight); }
+.wd-outfit small { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wd-outfit .btn { margin: 0; padding: 6px 12px; font-size: 13px; }
+.wd-outfit-dots { display: flex; flex-direction: column; gap: 3px; align-items: center; }
+.wd-outfit-dots i { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--line); }
+.wd-foot { display: flex; gap: 8px; flex-shrink: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.wd-foot .btn { flex: 1; margin: 0; padding: 12px 0; font-size: 16px; }
+.wd-foot input { flex: 2; min-width: 0; border: var(--edge); border-radius: 14px; padding: 0 12px; font: inherit; font-size: 15px; background: #fff; -webkit-user-select: text; user-select: text; }
+@media (max-width: 760px) {
+  #shopPanel.wardrobe { left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; height: 56vh; max-height: 56vh; }
+  .wd-grid.items { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+}
+/* 옷장을 보는 동안은 장소 이름표 · 이름표 · 첫 안내를 숨겨 주민이 잘 보이게 */
+body:has(#shopPanel.wardrobe) #nameTags, body:has(#shopPanel.wardrobe) #hint { display: none; }
