@@ -698,8 +698,8 @@ button.lotto-ball:hover { opacity: 0.85; }
 
 /* ---------- 지도 위 장소 라벨 (랜드마크 꼭대기 말풍선) ---------- */
 .place-labels { position: absolute; inset: 0; }
-.plabel { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; will-change: transform; transition: opacity .2s; }
-.plabel-pill { position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; background: var(--panel); color: var(--fg); border-radius: 999px; box-shadow: var(--shadow-md); white-space: nowrap; font-size: 16px; animation: bubblePop .2s ease-out; }
+.plabel { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; will-change: transform; }
+.plabel-pill { position: relative; display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; background: var(--panel); color: var(--fg); border-radius: 999px; box-shadow: var(--shadow-md); white-space: nowrap; font-size: 16px; transform-origin: 50% calc(100% + 7px); }
 .plabel-pill::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -8px; border: 8px solid transparent; border-bottom: 0; border-top-color: var(--panel); }
 .plabel-ico { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); flex: none; }
 .plabel-ico svg { width: 17px; height: 17px; fill: var(--accentFg); }
@@ -711,12 +711,27 @@ button.lotto-ball:hover { opacity: 0.85; }
 .plabel.here .plabel-ico { background: var(--green); }
 .plabel.here .plabel-ico svg { fill: #fff; }
 .plabel-dot { width: 12px; height: 12px; margin-top: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.45), var(--shadow-sm); }
-/* 멀리 있는 곳: 이름 없이 동그란 핀만 */
-.plabel.pin .plabel-pill { padding: 4px; }
-.plabel.pin .plabel-pill b, .plabel.pin .plabel-count { display: none; }
-.plabel.pin .plabel-ico { width: 24px; height: 24px; }
-.plabel.pin .plabel-ico svg { width: 14px; height: 14px; }
-.plabel.pin .plabel-dot { width: 9px; height: 9px; margin-top: 10px; }
+.plabel.is-entering .plabel-pill { animation: placeLabelIn 280ms ease-out both; }
+.plabel.is-leaving .plabel-pill { animation: placeLabelOut 220ms ease-in both; }
+.plabel.is-entering .plabel-dot { animation: placeLabelIn 280ms ease-out both; }
+.plabel.is-leaving .plabel-dot { animation: placeLabelOut 220ms ease-in both; }
+@keyframes placeLabelIn {
+  0% { opacity: 0; transform: translateY(10px) scale(.45); }
+  60% { opacity: 1; transform: translateY(-3px) scale(1.08); }
+  80% { transform: translateY(1px) scale(.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes placeLabelOut {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  30% { opacity: 1; transform: translateY(-2px) scale(1.04); }
+  100% { opacity: 0; transform: translateY(10px) scale(.45); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plabel.is-entering .plabel-pill, .plabel.is-entering .plabel-dot { animation: placeLabelFadeIn 100ms linear both; }
+  .plabel.is-leaving .plabel-pill, .plabel.is-leaving .plabel-dot { animation: placeLabelFadeOut 100ms linear both; }
+}
+@keyframes placeLabelFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes placeLabelFadeOut { from { opacity: 1; } to { opacity: 0; } }
 @media (max-width: 760px) { .plabel-pill { font-size: 14px; gap: 6px; } .plabel-ico { width: 26px; height: 26px; } }
 
 #chatBox { position: absolute; left: 20px; bottom: 112px; width: min(380px, calc(100vw - 40px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2; }
