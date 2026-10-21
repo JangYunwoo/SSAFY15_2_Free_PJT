@@ -973,7 +973,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 #garage { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(32, 28, 40, .35); pointer-events: auto; z-index: 7; }
 .drawing-studio-backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(32, 28, 40, .35); pointer-events: auto; z-index: 20; padding: 16px; box-sizing: border-box; }
 .drawing-studio-backdrop > .panel { box-sizing: border-box; max-width: 100%; max-height: calc(100dvh - 32px); }
-.panel.garage { width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 60px); display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.panel.garage { width: min(880px, calc(var(--hud-width, 100vw) - 32px)); max-height: calc(var(--hud-height, 100vh) - 60px); display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 .garage-tabs { display: flex; gap: 8px; }
 .garage-body { display: flex; flex-direction: column; gap: 12px; }
 .garage-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
@@ -1163,6 +1163,14 @@ button.lotto-ball:hover { opacity: 0.85; }
 .drawn-preview:active { cursor: grabbing; }
 @media (max-width: 560px) {
   .garage-actions .btn.big { flex: 1 1 100%; }
+  /* 휴대폰: #hud 가 1.5배 확대라 실제 폭이 좁다 → 차고 창 여백·글자를 줄이고 제목·탭이 글자 단위로 꺾이지 않게 */
+  .panel.garage { width: calc(var(--hud-width, 100vw) - 12px); padding: 12px 10px; border-radius: var(--r-md); }
+  .panel.garage .shop-head { flex-wrap: wrap; gap: 6px; }
+  .panel.garage .shop-head h2 { font-size: 16px; white-space: nowrap; margin: 0; }
+  .panel.garage .btn { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+  .panel.garage .btn.big { font-size: 15px; padding: 9px 16px; }
+  .garage-tabs { flex-wrap: wrap; gap: 6px; }
+  .panel.garage .vc-section { padding: 8px; }
 }
 .paint-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(0, 0, 0, 0.2); display: inline-block; }
 .paint-editor { display: flex; flex-direction: column; gap: 10px; }
@@ -1428,6 +1436,8 @@ body.dusk .phone-screen { color: #3A3150; }
 }
 /* 옷장을 보는 동안은 장소 이름표 · 이름표 · 첫 안내를 숨겨 주민이 잘 보이게 */
 body:has(#shopPanel.wardrobe) #nameTags, body:has(#shopPanel.wardrobe) #hint { display: none; }
+/* 차고(내 차 만들기·꾸미기)를 여는 동안은 휴대폰 버튼이 창 아래 버튼을 가리지 않게 숨김 (닫기·Esc 로 나감) */
+body:has(#garage) #phoneBtn { display: none; }
 
 /* 탐색 UI: 기존 HUD의 150%. 확대된 레이아웃 안에서 창 크기도 제한한다. */
 #hud { --hud-scale: 1.5; --hud-width: calc(100vw / var(--hud-scale)); --hud-height: calc(100dvh / var(--hud-scale)); zoom: var(--hud-scale); }

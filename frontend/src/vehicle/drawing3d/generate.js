@@ -6,8 +6,10 @@
 //  - 결과는 꾸미기(영역 색)와 섀시(chassis.js)가 읽는 하나의 model 객체
 // ============================================================
 import { backgroundMask, downscale, extractSilhouette } from './silhouette.js';
-import { buildPaintSource, makeTexture, paintPixels, softRgb } from './paintTexture.js';
+import { buildPaintSource, makeTexture, softRgb } from './paintTexture.js';
 import { bodyMesh, FALLBACK_ASPECT, FALLBACK_PARTS } from './extrude.js';
+import { composeLook, defaultLook, edgeColor } from './look.js';
+import { applyFinish } from './finish.js';
 
 export const GENERATOR_VERSION = 1;
 export const STEPS = [
@@ -51,20 +53,33 @@ function fallbackPaint(color) {
   return { width: w, height: h, labels: new Int16Array(w * h), mask: new Uint8Array(w * h).fill(1), regions: [{ id: 0, color, soft: color }], edge: 0 };
 }
 
-/** 영역 색 기본값 = 파스텔로 고친 원래 색 */
-export const defaultColors = (paint) => Object.fromEntries(paint.regions.map((r) => [r.id, r.soft]));
-
-/** model 조립 (메시 + 텍스처). 꾸미기가 colors 를 바꾸면 repaint 로 텍스처만 다시 */
+/** model 조립 (메시 + 텍스처). 겉모습은 look(꾸미기 문서) 하나로: 꾸미기는 applyLook 으로 텍스처·재질만 바꾼다 */
 export function assemble({ parts, aspect, paint, source, reason = null }) {
-  const colors = defaultColors(paint);
-  const texture = makeTexture(paintPixels(paint, colors), paint.width, paint.height);
-  const { mesh, length, height, width } = bodyMesh(parts, aspect, texture, colors[paint.edge ?? 0]);
+  const look = defaultLook(paint);
+  const texture = makeTexture(composeLook(paint, look), paint.width, paint.height);
+  const { mesh, length, height, width } = bodyMesh(parts, aspect, texture, edgeColor(paint, look));
   // 삼각분할이 조용히 실패하면 빈 지오메트리나 NaN 이 나온다 → 폴백으로
   if (!(mesh.geometry.attributes.position?.count > 0) || ![length, height, width].every((v) => Number.isFinite(v) && v > 0.05)) {
     mesh.geometry.dispose(); texture.dispose();
     throw new Error('mesh-invalid');
   }
-  return { version: GENERATOR_VERSION, source, reason, fallback: source === 'fallback', parts, aspect, paint, colors, texture, mesh, size: { length, height, width } };
+  const model = { version: GENERATOR_VERSION, source, reason, fallback: source === 'fallback', parts, aspect, paint, look, initialLook: look, texture, mesh, size: { length, height, width } };
+  applyLook(model, look);
+  return model;
+}
+
+/**
+ * 꾸미기 적용: 옆면 텍스처를 다시 그리고 두께 면 색·재질 마감을 바꾼다 (메시·셰이더는 그대로 → 실시간)
+ * stock = 스티커 이미지 Map (stickers.js). 미리보기 · 섬의 몸통이 같은 재질을 공유하므로 둘 다 바로 바뀐다
+ */
+export function applyLook(model, look, stock) {
+  const { paint, texture, mesh } = model;
+  composeLook(paint, look, stock, texture.image.data);
+  texture.needsUpdate = true;
+  const [side, edge] = mesh.material;
+  edge.color.set(edgeColor(paint, look));
+  applyFinish(side, look.finish); applyFinish(edge, look.finish);
+  model.look = look;
 }
 
 export function fallbackModel(reason, color = DEFAULT_FALLBACK_COLOR) {

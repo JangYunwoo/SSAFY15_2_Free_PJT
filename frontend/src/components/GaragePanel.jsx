@@ -62,7 +62,7 @@ export default function GaragePanel({ engine }) {
   const open = !!garage;
 
   const loadMine = useCallback(async () => {
-    try { setMine(await myVehicles()); } catch { setMine([]); }
+    try { const list = await myVehicles(); setMine(list); return list; } catch { setMine([]); return []; }
   }, []);
 
   useEffect(() => {
@@ -155,9 +155,12 @@ export default function GaragePanel({ engine }) {
       const saved = await saveJob(jobId);
       garageJob.markSaved(saved.chargedCoins > 0 ? `${saved.chargedCoins} 벨을 내고 내 차가 됐어요!` : '내 차가 됐어요! V 로 불러서 E 로 타 보세요.');
       engine?.coinsChanged?.(saved.coinBalance);
-      await loadMine();
+      const list = await loadMine();
       await engine?.refreshMyCar?.();
       setTab('mine');
+      // AI 결과도 바로 확정으로 끝내지 않고 꾸미기(색 바꾸기)로 이어 간다
+      const made = list.find((v) => v.assetId === saved.assetId);
+      if (made) setPainting(made);
     } catch (e) {
       garageJob.saveFailed(e?.code === 'INSUFFICIENT_COIN' ? '벨이 모자라요. 미니게임으로 벨을 모아 보세요.' : (e?.message || '저장하지 못했어요'));
     }
@@ -268,7 +271,7 @@ export default function GaragePanel({ engine }) {
               </>}
               {phase === 'ready' && <>
                 <button type="button" className="btn" onClick={reset}>다시 그리기</button>
-                <button type="button" className="btn green big" onClick={keep}>저장하고 내 차로 (무료)</button>
+                <button type="button" className="btn green big" onClick={keep}>저장하고 꾸미기 (무료)</button>
               </>}
               {phase === 'saved' && <button type="button" className="btn green big" onClick={reset}>한 대 더 만들기</button>}
               {(phase === 'error' || phase === 'cancelled') && (

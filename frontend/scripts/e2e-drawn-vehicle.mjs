@@ -4,6 +4,8 @@
 //  준비: 개발 서버  npx vite --port 5173  (백엔드 없이도 됨: 손님으로 섬에 들어간다)
 //  실행: node scripts/e2e-drawn-vehicle.mjs [--url http://localhost:5173/] [--headless] [--shots <폴더>]
 //   1) 판에 마우스로 직접 그림 → "3D 탈것 만들기" → 진행 단계 → 3D 미리보기 (폴백 아님)
+//      → 꾸미기 자동 이동: 3D 몸통 눌러 영역 고르기 · 영역 색 · 무늬 · 스티커 · 재질 · 되돌리기/다시/처음 모양으로 · 완료
+//      → 390px 모바일 폭에서 한 칸·넘침 없음
 //   2) 그림 파일 올리기 (피카츄 · 공 · 변기 모양 PNG) → 각각 3D 미리보기
 //   3) 빈 판 → 기본 3D 실루엣 폴백 + 안내 (오류 화면 아님)
 //   4) 확장자만 .png 인 SVG 파일 → 업로드 거절 안내 (그림으로 쓰지 않음)
@@ -100,7 +102,7 @@ async function shot(name) {
 }
 // 실제 마우스 입력으로 판에 획 긋기 (화면 좌표)
 async function stroke(points) {
-  const box = await evaluate(`(() => { const r = ${q('.draw-board')}.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+  const box = await evaluate(`(() => { const b = ${q('.draw-board')}; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
   const at = ([u, v]) => ({ x: box.x + u * box.w, y: box.y + v * box.h });
   const p0 = at(points[0]);
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: p0.x, y: p0.y, button: 'left', buttons: 1, clickCount: 1 });
@@ -120,6 +122,26 @@ const previewState = () => evaluate(`(() => {
   let lit = 0; for (let i = 3; i < row.length; i += 4) if (row[i] > 0) lit++;
   return { ok: true, note, size, litPixels: lit };
 })()`);
+
+// 미리보기 가운데 영역 평균 색 (꾸미기가 실제로 3D 에 입혀졌는지)
+const previewColor = () => evaluate(`(() => {
+  const p = ${q('[data-testid="drawn-preview"] canvas')};
+  const c = document.createElement('canvas'); c.width = p.width; c.height = p.height;
+  const g = c.getContext('2d'); g.drawImage(p, 0, 0);
+  const d = g.getImageData(Math.floor(p.width * 0.3), Math.floor(p.height * 0.25), Math.floor(p.width * 0.4), Math.floor(p.height * 0.5)).data;
+  let r = 0, gg = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; }
+  return n ? [r / n, gg / n, b / n].map(Math.round) : [0, 0, 0];
+})()`);
+const colorDiff = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+// 실제 마우스로 미리보기의 한 점 누르기 (fx, fy = 0~1)
+async function tapPreview(fx = 0.5, fy = 0.5) {
+  const r = await evaluate(`(() => { const c = ${q('[data-testid="drawn-preview"] canvas')}; c.scrollIntoView({ block: 'center' }); const b = c.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; })()`);
+  const x = r.x + r.w * fx, y = r.y + r.h * fy;
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
+}
+const pressSel = (sel) => evaluate(`${q(sel)}.click()`);
+const isChecked = (label) => evaluate(`[...document.querySelectorAll('#garage [role=radio]')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})?.getAttribute('aria-checked') === 'true'`);
 
 const results = [];
 const check = (name, cond, extra = {}) => { results.push({ name, pass: !!cond, ...extra }); out({ name, pass: !!cond, ...extra }); };
@@ -153,6 +175,57 @@ try {
   let s = await previewState();
   check('draw→3D preview', s.ok && s.litPixels > 20 && !s.note, { ...s, sawSteps });
   await shot('1-drawn-preview');
+
+  // 1-b) 만들어지면 꾸미기로 자동 이동 → 색칠·무늬·스티커·재질 → 되돌리기·다시·초기화 → 완료
+  check('customizer opens right after generation', await evaluate(`!!${q('.drawn-custom')} && ${buttonByText('↶ 되돌리기')}?.disabled === true`));
+  await tapPreview(0.5, 0.5);                       // 몸통을 눌러 영역 고르기 (자동 회전도 멈춤)
+  await sleep(1200);
+  const c0 = await previewColor();
+  const picked = await evaluate(`${q('#garage .drawn-region.sel')}?.textContent ?? null`);
+  check('tapping the 3D body picks a paint region', !!picked, { picked });
+  await click('영역 1');                            // 가장 넓은 영역
+  await pressSel('[aria-label="색 #5F27CD"]');      // 게임 팔레트 보라
+  await sleep(400);
+  const c1 = await previewColor();
+  check('region colour changes the 3D body', colorDiff(c0, c1) > 20, { c0, c1 });
+  await click('무늬'); await click('물방울'); await sleep(300);
+  const c2 = await previewColor();
+  check('pattern changes the 3D body', colorDiff(c1, c2) > 3, { c1, c2 });
+  await click('스티커');
+  await waitFor(`[...document.querySelectorAll('#garage .vc-stock-item')].every((b) => b.querySelector('img').complete)`, 10000);
+  await pressSel('#garage .vc-stock-item[title="별"]');
+  const stickerCount = await evaluate(`${q('#garage .vc-section h3 small')}.textContent`);
+  check('sticker added', stickerCount === '1/12', { stickerCount });
+  await click('재질'); await click('메탈릭');
+  check('finish selected', await isChecked('메탈릭'));
+  await shot('4-customized');
+  await click('↶ 되돌리기');
+  check('undo restores the previous finish', await isChecked('무광'));
+  await click('↷ 다시');
+  check('redo re-applies it', await isChecked('메탈릭'));
+  await click('처음 모양으로'); await sleep(400);
+  const c3 = await previewColor();
+  check('reset returns to the generated look (and can be undone)', colorDiff(c0, c3) < 12 && await evaluate(`${buttonByText('↶ 되돌리기')}.disabled === false`), { c0, c3 });
+  await click('↶ 되돌리기'); await sleep(300);
+  await click('꾸미기 완료');
+  await waitFor(buttonByText('다시 꾸미기'), 5000);
+  check('done shows the finished vehicle with a way back to customizing', true);
+  await shot('5-done');
+
+  // 1-c) 모바일 폭: 가로 넘침 없이 한 칸 배치
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await click('다시 꾸미기');
+  await waitFor(q('.drawn-custom'), 5000); await sleep(500);
+  // 넘침 = 차고 창 안의 어떤 요소든 화면 오른쪽 밖으로 나간 픽셀 수
+  const mobile = await evaluate(`(() => {
+    const g = getComputedStyle(${q('.drawn-custom .vc-main')}).gridTemplateColumns.split(' ').length;
+    const right = Math.max(...[...document.querySelectorAll('#garage .panel.garage *')].map((e) => e.getBoundingClientRect().right));
+    return { cols: g, vw: innerWidth, panel: Math.round(${q('.panel.garage')}.getBoundingClientRect().width), overflow: Math.round(right - innerWidth) };
+  })()`);
+  check('mobile layout is one column without horizontal overflow', mobile.cols === 1 && mobile.overflow <= 0, mobile);
+  await shot('6-mobile');
+  await send('Emulation.clearDeviceMetricsOverride');
+  await sleep(300);
 
   // 2) 그림 올리기: 피카츄 · 공 · 변기
   await backToBoard();
