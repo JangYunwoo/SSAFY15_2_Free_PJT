@@ -5,6 +5,7 @@ import { Merger, vcMat, lmat } from './city.js';
 import { LANDMARKS, GU } from './seoulMap.js';
 import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
+import { roseGeometry, roseLeafGeometry } from './nature.js';
 import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
 import { addBuildingAsset, CAFE_BUILDERS } from './seoulBuildingModels.js';
@@ -459,12 +460,53 @@ const B = {
     sign('경동시장', '경동시장 (동대문구)', ['과일, 채소, 약재가 가득한 경동시장이에요.\n노란 마름모 앞에서 과일 받기를 할 수 있어요!'], 3.0, 1.4);
   },
   rosepark({ M, col, sign }) {
+    // 장미 터널: 둥근 철 아치 8개를 장미 넝쿨(잎 + 겹꽃잎 장미)이 덮고, 아래 양옆엔 장미 덤불
+    const rose = roseGeometry(), leafG = roseLeafGeometry(), V = THREE.Vector3;
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const ROSES = ['#ff8fb8', '#f772a3', '#ffa9c8', '#e8415a', '#ff8fb8', '#fff0f3'];
+    const LEAVES = ['#3f8a3c', '#4c9a44', '#367a35'];
+    const _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
+    // 장미 한 송이: 위치 p, 바깥 방향 n 쪽으로 꽃이 향함
+    const bloom = (p, n, size, color) => {
+      _q.setFromUnitVectors(new V(0, 1, 0), n.clone().normalize());
+      M.add(rose, color, _m.compose(p, _q, new V(size, size, size)));
+    };
+    // 잎 한 장: p 에서 바깥(n)으로 뻗고 끝은 살짝 아래로
+    const leaf = (p, n, size, color) => {
+      const down = n.clone().add(new V(0, -0.6, 0)).normalize(); // 바깥으로 뻗고 끝이 처짐
+      const y = down.clone().negate(), z = new V().crossVectors(down, new V(0, 1, 0)).cross(down).normalize();
+      if (z.dot(n) < 0) z.negate();
+      const x = new V().crossVectors(y, z).normalize();
+      M.add(leafG, color, _m.makeBasis(x.multiplyScalar(size * 0.75), y.multiplyScalar(size), z).setPosition(p));
+    };
+    // 넝쿨 덩어리: 가운데 짙은 공 + 둘레 잎 + 장미 몇 송이
+    const clump = (c, r, nRose) => {
+      M.sphere(r * 0.55, '#2f6e30', c.x, c.y, c.z); // 잎 사이로 비치는 짙은 속
+      for (let i = 0; i < 16; i++) {
+        const a = rnd() * Math.PI * 2, e = (rnd() - 0.35) * 1.5, n = new V(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+        leaf(c.clone().addScaledVector(n, r * 0.45), n, r * (0.7 + rnd() * 0.3), LEAVES[(rnd() * 3) | 0]);
+      }
+      for (let i = 0; i < nRose; i++) {
+        const a = rnd() * Math.PI * 2, e = 0.1 + rnd() * 0.9, n = new V(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+        bloom(c.clone().addScaledVector(n, r * 0.6), n, r * (0.5 + rnd() * 0.15), ROSES[(rnd() * ROSES.length) | 0]);
+      }
+    };
     for (let i = 0; i < 8; i++) {
       const z = -4.2 + i * 1.2;
-      for (const s of [-1, 1]) M.box(0.1, 1.9, 0.1, '#3f7a3a', s * 1.0, 0.95, z);
-      M.box(2.1, 0.12, 0.12, '#3f7a3a', 0, 1.95, z);
-      for (let j = 0; j < 7; j++) M.box(0.2, 0.2, 0.2, ['#e8415a', '#ff8fb0', '#ffffff', '#e8413a'][(i + j) % 4], -1 + (j / 6) * 2, 1.95 + Math.sin((j / 6) * Math.PI) * 0.12, z + (j % 2) * 0.1);
-      for (const s of [-1, 1]) M.box(0.25, 0.3, 0.25, ['#e8415a', '#ff8fb0'][i % 2], s * 1.2, 0.15, z + 0.5);
+      // 아치: 곧은 기둥 두 개 + 위가 둥근 반원 (짙은 녹색 철)
+      for (const sx of [-1, 1]) M.cyl(0.05, 0.06, 1.15, '#2f4a33', sx * 1.0, 0.575, z, 8);
+      const pts = [];
+      for (let j = 0; j <= 10; j++) { const a = (j / 10) * Math.PI; pts.push(new V(Math.cos(a) * 1.0, 1.15 + Math.sin(a) * 0.85, z)); }
+      for (let j = 0; j < 10; j++) {
+        const a = pts[j], b = pts[j + 1], mid = a.clone().add(b).multiplyScalar(0.5), d = b.clone().sub(a);
+        _q.setFromUnitVectors(new V(0, 1, 0), d.clone().normalize());
+        M.add(new THREE.CylinderGeometry(0.045, 0.045, d.length() + 0.02, 6), '#2f4a33', _m.compose(mid, _q, new V(1, 1, 1)));
+      }
+      // 아치를 따라 넝쿨 덩어리 (기둥 아래쪽부터 꼭대기까지)
+      for (const sx of [-1, 1]) for (const y of [0.35, 0.8]) clump(new V(sx * 1.0, y, z + (rnd() - 0.5) * 0.15), 0.22, 2);
+      for (let j = 0; j <= 10; j += 2) clump(pts[j].clone().add(new V(0, 0.02, (rnd() - 0.5) * 0.2)), 0.25, 3);
+      // 아래 양옆 장미 덤불 (아치 바깥쪽)
+      for (const sx of [-1, 1]) clump(new V(sx * 1.3, 0.22, z + 0.55), 0.24, 4);
     }
     for (let i = 0; i < 8; i++) for (const s of [-1, 1]) col(s * 1.0 - 0.12, s * 1.0 + 0.12, -4.32 + i * 1.2, -4.08 + i * 1.2);
     sign('장미터널', '중랑장미공원 (중랑구)', ['중랑천 따라 5km나 이어지는 장미 터널이에요.\n5월이면 장미 축제가 열려요.'], 1.4, 4.4);
