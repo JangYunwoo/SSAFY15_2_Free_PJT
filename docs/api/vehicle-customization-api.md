@@ -133,7 +133,8 @@ exclusiveMaximum maxItems items $ref oneOf $defs` (주석용 `$schema $id title 
 ```
 
 받을 때 서버가 기본 preset(`기본 꾸미기`: `bodyColor #FF8FA3`, `secondaryColor #FFFFFF`, `matte`, decal 없음, `manual`)을
-만들고 active 로 둔다. 받은 차를 남에게 넘겼으면 다시 받을 수 없다 (`422 INVALID_STATE_TRANSITION`, `details.reason=BASE_VEHICLE_ALREADY_GRANTED`).
+만들고 active 로 둔다. 차량 보유 한도(기본 1대 + 부동산 차고 슬롯, `VehicleCapacityPolicy`)를 넘으면 `409 VEHICLE_CAPACITY_EXCEEDED`.
+받은 차를 남에게 넘겼으면 다시 받을 수 없다 (`422 INVALID_STATE_TRANSITION`, `details.reason=BASE_VEHICLE_ALREADY_GRANTED`).
 
 ### `GET /api/v1/me/assets?type=VEHICLE` (기존, 필드 추가)
 
