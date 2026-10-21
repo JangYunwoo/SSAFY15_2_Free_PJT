@@ -144,6 +144,7 @@ def upload(
             with open_url(request, timeout) as response:  # type: ignore[attr-defined]
                 response.read()
         except urllib.error.HTTPError as error:
+            error.close()  # an HTTPError holds the response socket open
             if error.code >= 500:
                 last = StorageUnavailable(f"PUT {redact(ticket.url)} -> {error.code}")
                 if attempt < RETRY_ATTEMPTS:
