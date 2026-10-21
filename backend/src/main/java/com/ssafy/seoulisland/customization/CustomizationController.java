@@ -53,7 +53,7 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>인증·CSRF·빈도 제한은 {@code /api/v1/**} 공통 규칙을 그대로 따른다 (generation-jobs 와 같다).
  */
-@RestController
+@RestController("vehicleCustomizationController")
 public class CustomizationController {
 
     private final CustomizationService customizations;
