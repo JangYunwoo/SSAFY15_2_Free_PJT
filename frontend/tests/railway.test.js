@@ -73,3 +73,13 @@ test('eraseLoops removes a short spur but keeps a straight run', () => {
   assert.ok(out.length < spur.length);
   assert.deepEqual(out.at(-1), k(2, 3));
 });
+test('the railway in front of Dongnimmun has no hairpin turn or overlapping station spur', () => {
+  const samples = new SeoulMap().transport.railSamples;
+  const local = samples.map((s, i) => ({ s, next: samples[(i + 1) % samples.length] }))
+    .filter(({ s }) => s.x > -20 && s.x < -4 && s.z > -4 && s.z < 5);
+  assert.ok(local.length > 0);
+  for (const { s, next } of local) {
+    assert.ok(s.tx * next.tx + s.tz * next.tz > 0.5, 'rail direction must change gradually instead of doubling back');
+  }
+  assert.ok(!samples.some((s) => s.x > -14 && s.x < -5 && s.z > -1 && s.z < 2), 'remove the narrow out-and-back spur in front of the monument');
+});

@@ -26,7 +26,9 @@ export function stationSpots(m, ban = surfaceNear(m, RESERVE_R + 1)) {
     return true;
   };
   return STATIONS.map((st) => {
-    const [cx, cz] = geo(st.lon, st.lat);
+    // 시청역을 독립문 앞 선로의 서쪽 굽이에 붙인다. 광장 바로 옆에
+    // 앵커를 두면 홍대에서 온 선로가 역까지 갔다가 서쪽으로 되접힌다.
+    const [cx, cz] = st.id === 'cityhall' ? [-17, -1] : geo(st.lon, st.lat);
     for (let rad = 0; rad <= 20; rad += 0.5) {
       const n = Math.max(1, Math.round(rad * 6));
       for (let i = 0; i < n; i++) {

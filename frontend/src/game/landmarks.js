@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { basic, rbox, toonMat } from './toon.js';
 import { Merger, vcMat, lmat } from './city.js';
 import { LANDMARKS, GU } from './seoulMap.js';
-import { box, mat, makeSign, makeChicken } from './world.js';
+import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
 import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
@@ -50,6 +50,7 @@ export function buildLandmarks(world, map) {
   world.markers = [];
   const L = Object.fromEntries(LANDMARKS.map((l) => [l.id, l]));
   const tops = {};
+  const places = new Map();
   for (const l of LANDMARKS) {
     const fn = B[l.id];
     if (!fn) continue;
@@ -60,10 +61,10 @@ export function buildLandmarks(world, map) {
       col(x0, x1, z0, z1) { world.addCollider({ type: 'r', x0: l.x + Math.min(x0, x1), x1: l.x + Math.max(x0, x1), z0: l.z + Math.min(z0, z1), z1: l.z + Math.max(z0, z1) }); },
       colC(x, z, r) { world.addCollider({ type: 'c', x: l.x + x, z: l.z + z, r }); },
       sign(title, name, lines, dx, dz, ry = 0) {
-        const sg = makeSign(title); sg.position.set(dx, 0, dz); sg.rotation.y = ry; g.add(sg);
-        world.addCollider({ type: 'c', x: l.x + dx, z: l.z + dz, r: 0.35 });
-        world.signSpots.push({ x: l.x + dx, z: l.z + dz });
-        world.interactables.push({ x: l.x + dx + Math.sin(ry) * 0.6, z: l.z + dz + Math.cos(ry) * 0.6, r: 1.4, label: `${name} 안내판`, kind: 'dialog', name, lines, at: l.id });
+        // 설명은 건물 출입구에서 확인한다. 독립된 안내판·충돌체는 만들지 않는다.
+        const [ex, ez] = l.door || [dx + Math.sin(ry) * 0.6, dz + Math.cos(ry) * 0.6];
+        places.set(l.id, { name: name.replace(/ \(.+\)$/, ''), x: l.x + ex, z: l.z + ez });
+        world.interactables.push({ x: l.x + ex, z: l.z + ez, r: 1.4, label: `${title} 살펴보기`, kind: 'dialog', name, lines, at: l.id });
       },
       marker(x, y, z) { world.addMarker(l.x + x, y, l.z + z); },
       mini(game, label, x, z, rx, rz, r = 1.8) { world.interactables.push({ x: l.x + x, z: l.z + z, r, label, kind: 'minigame', game, ret: [l.x + rx, l.z + rz] }); },
@@ -74,11 +75,12 @@ export function buildLandmarks(world, map) {
     if (!M.empty) g.add(M.build(VC));
     world.scene.add(g);
     tops[l.id] = new THREE.Box3().setFromObject(g).max.y; // 장소 라벨을 건물 꼭대기 위에 띄우려고
+    if (!places.has(l.id)) places.set(l.id, { name: l.id === 'sebitseom' ? '세빛섬' : l.id, x: l.x + (l.door?.[0] || 0), z: l.z + (l.door?.[1] || 0) });
   }
   // 지도 표시용 · a: 장소 라벨 자리 (랜드마크 가운데 꼭대기, 크기)
-  world.landmarkPins = world.interactables.filter((i) => i.kind === 'dialog' && i.label.endsWith('안내판')).map((i) => {
-    const m = L[i.at];
-    return { x: i.x, z: i.z, name: i.name.replace(/ \(.+\)$/, ''), a: m && { x: m.x, z: m.z, y: Number.isFinite(tops[m.id]) ? tops[m.id] : 2, hw: m.hw, hd: m.hd } };
+  world.landmarkPins = [...places].map(([id, p]) => {
+    const m = L[id];
+    return { id, ...p, a: { x: m.x, z: m.z, y: Number.isFinite(tops[id]) ? tops[id] : 2, hw: m.hw, hd: m.hd } };
   });
   world.guLabels = GU.map((g) => ({ name: g.name, x: g.c[0], z: g.c[1] }));
 }

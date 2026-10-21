@@ -480,14 +480,11 @@ export class World {
     this.buildFountain();
     // 다리 이름표 (북단)
     for (const b of m.bridgeInfo) {
-      const sg = makeSign(b.name);
       const x = b.x0 - 0.9;
       let z = b.z0 - 1.2;
       while (m.expressAt(x, z) && z > b.z0 - 6) z -= 0.5; // 강변도로 위에 세우지 않음
       if (m.tileAt(x, z) === T.WATER || m.expressAt(x, z)) continue;
-      sg.position.set(x, 0, z); sg.scale.setScalar(0.8); s.add(sg);
-      this.addCollider({ type: 'c', x, z, r: 0.5 });
-      this.signSpots.push({ x, z });
+      this.landmarkPins?.push({ id: `bridge:${b.name}`, x, z, name: b.name, a: { x, z, y: 0.8, hw: 1, hd: 1 } });
     }
   }
 
@@ -515,11 +512,8 @@ export class World {
     // 안내판 (남쪽 강변)
     const sx = b.x1 + 1.6, sz = b.z1 + 1.6;
     if (this.canWalk(sx, sz, 0.6)) {
-      const sg = makeSign('달빛무지개분수'); sg.position.set(sx, 0, sz); sg.rotation.y = Math.PI; this.scene.add(sg);
-      this.addCollider({ type: 'c', x: sx, z: sz, r: 0.5 });
-      this.signSpots.push({ x: sx, z: sz });
       const name = '반포한강공원 달빛무지개분수 (서초구)';
-      this.interactables.push({ x: sx, z: sz - 0.7, r: 1.5, label: '달빛무지개분수 안내판', kind: 'dialog', name, tag: '#9B7FD9', lines: ['반포대교 양옆으로 물줄기가 쏟아지는 달빛무지개분수예요.\n세계에서 가장 긴 교량 분수로 기네스북에도 올랐어요.', '낮엔 하얀 물줄기지만, 노을이 지면 무지개색으로 반짝여요.\n해 질 녘에 꼭 다시 와 보세요!'] });
+      this.interactables.push({ x: sx, z: sz - 0.7, r: 1.5, label: '달빛무지개분수 살펴보기', kind: 'dialog', name, tag: '#9B7FD9', lines: ['반포대교 양옆으로 물줄기가 쏟아지는 달빛무지개분수예요.\n세계에서 가장 긴 교량 분수로 기네스북에도 올랐어요.', '낮엔 하얀 물줄기지만, 노을이 지면 무지개색으로 반짝여요.\n해 질 녘에 꼭 다시 와 보세요!'] });
       this.landmarkPins?.push({ x: sx, z: sz, name: '달빛무지개분수' });
     }
   }
