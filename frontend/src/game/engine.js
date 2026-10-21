@@ -687,11 +687,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return r;
   }
 
-  function openGarage(tab = 'draw') {
+  // fromPhone: 폰의 내 차고 — 내 차 목록만 (그리기 탭 없음)
+  function openGarage(tab = 'draw', fromPhone = false) {
     if (mode !== 'world' && mode !== 'interior') return;
     if (car.driving) { toast('차에서 내린 다음 만들 수 있어요'); return; }
     keys.clear();
-    ui.set({ garage: { tab }, bag: null, questLog: null });
+    ui.set({ garage: fromPhone ? { tab: 'mine', phone: true } : { tab }, bag: null, questLog: null });
   }
   function openCab() {
     if (cab || subway || tour || mode !== 'world') return;
@@ -1677,7 +1678,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (mode !== 'world' && mode !== 'interior') return;
       if (car.driving || taxi.riding) { toast('내린 다음 갈아입을 수 있어요'); return; }
       if (interior?.placing || ui.get().propertyEditing) { toast('가구 배치를 마친 다음 갈아입을 수 있어요'); return; }
-      openShopPanel('wardrobe');
+      openShopPanel('wardrobe'); // 옷장은 갈아입기만 (직접 그리기는 편집샵에서)
     },
     // 🏠 내 집: 회원은 집 고르기(내 집 들어가기·사기), 손님은 섬의 우리 집으로 바로
     openHome() {

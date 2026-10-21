@@ -115,12 +115,10 @@ function CarApp({ engine }) {
       <button type="button" className="phone-row" disabled={inside || driving} onClick={() => engine.fromPhone(() => engine.callCar())}>
         <span>🚗</span><b>내 차 부르기</b><small>{driving ? '이미 타고 있어요' : inside ? '밖에서 부를 수 있어요' : 'V · 내 옆에 세워 줘요'}</small>
       </button>
-      <button type="button" className="phone-row" onClick={() => engine.fromPhone(() => engine.openGarage('draw'))}>
-        <span>🎨</span><b>차 그려서 만들기</b><small>G · 그린 그림이 3D 차가 돼요</small>
-      </button>
-      <button type="button" className="phone-row" onClick={() => engine.fromPhone(() => engine.openGarage('mine'))}>
+      <button type="button" className="phone-row" onClick={() => engine.fromPhone(() => engine.openGarage('mine', true))}>
         <span>🅿️</span><b>내 차고</b><small>만든 차 중에서 골라 타요</small>
       </button>
+      <p className="phone-hint">🎨 차를 직접 그려서 만드는 건 자동차 매장에서 할 수 있어요</p>
     </div>
   );
 }
