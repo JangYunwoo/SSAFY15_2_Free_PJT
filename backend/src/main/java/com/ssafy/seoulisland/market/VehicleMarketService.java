@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.market;
 
+import com.ssafy.seoulisland.customization.CustomizationTransfer;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
@@ -37,6 +38,7 @@ public class VehicleMarketService {
     private final BusinessOperations operations;
     private final ObjectStorage storage;
     private final StorageProperties storageProperties;
+    private final CustomizationTransfer customizations;
     private final int feeBps;
 
     private static final String LISTING_SELECT="""
@@ -63,9 +65,9 @@ public class VehicleMarketService {
         """;
 
     public VehicleMarketService(JdbcClient db,BusinessOperations operations,ObjectStorage storage,StorageProperties storageProperties,
-                                @Value("${app.market.fee-bps:500}") int feeBps) {
+                                CustomizationTransfer customizations,@Value("${app.market.fee-bps:500}") int feeBps) {
         if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
-        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.feeBps=feeBps;
+        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.feeBps=feeBps;
     }
 
     private Map<String,Object> row(String sql,Object... args) {
@@ -251,6 +253,8 @@ public class VehicleMarketService {
                     UUID.randomUUID(),asset,seller,actor,op);
                 // 이전 소유자가 이 차를 타고 있었다면 내린다. 새 소유자는 차고에서 골라 탄다.
                 update("DELETE FROM player_vehicle_selections WHERE vehicle_asset_id=?",asset);
+                // 판매자의 꾸미기(preset·cache·decal 참조)는 같은 트랜잭션에서 지우고 구매자 기본 preset 을 장착한다.
+                customizations.ownershipTransferred(asset,actor);
                 log.info("vehicle_sold tradeId={} listingId={} assetId={} seller={} buyer={} price={} fee={}",trade,id,asset,seller,actor,price,fee);
                 Map<String,Object> result=new LinkedHashMap<>();
                 result.put("tradeId",trade); result.put("listingId",id); result.put("vehicleAssetId",asset);

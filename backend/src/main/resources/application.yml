@@ -176,6 +176,10 @@ app:
     # worker 처리량 x 사용자가 기다릴 수 있는 시간으로 정한다 (예: 대당 분당 1건 x 2대 x 100분 = 200).
     max-queue-depth: ${GENERATION_MAX_QUEUE_DEPTH:200}
 
+  vehicle-customization:
+    # 사진 분석 작업 timeout 회수 주기 (밀리초). QUEUED 15분·lease 120초 기준은 shared contract.v1.json 에서 읽는다
+    recovery-interval-ms: ${VEHICLE_IMAGE_RECOVERY_INTERVAL_MS:15000}
+
   rate-limit:
     # /api/v1 상태 변경 요청의 호출 빈도 상한 (행위자 = 로그인 사용자 또는 IP).
     # 계수기가 프로세스 메모리에 있어 백엔드 한 대를 전제한다.

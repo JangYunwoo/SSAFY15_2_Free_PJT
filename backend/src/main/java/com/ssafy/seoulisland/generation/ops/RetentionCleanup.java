@@ -1,14 +1,18 @@
 package com.ssafy.seoulisland.generation.ops;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.config.GenerationProperties;
+import com.ssafy.seoulisland.generation.FilePurpose;
 import com.ssafy.seoulisland.generation.UploadedFile;
 import com.ssafy.seoulisland.generation.UploadedFileRepository;
 import com.ssafy.seoulisland.storage.ObjectStorage;
@@ -25,6 +29,16 @@ import com.ssafy.seoulisland.storage.ObjectStorage;
  * 로 이어지는데, 중간 행이 사라지면 "이 차가 어떤 사진에서 나왔나"를 설명할 수 없게 된다
  * (docs/mvp.md:444). 사용자 사진 자체는 스토리지에서 사라지므로 개인정보는 남지 않는다.
  *
+ * <p>차량 꾸미기 파일(V26)도 같은 표시로 정리한다 (docs/api/vehicle-customization-api.md §8).
+ * <ul>
+ *   <li>decal derivative({@code CUSTOMIZATION_DECAL}) — 참조하는 preset 이 있는 동안 영구다. 마지막 참조가
+ *       사라지면 보존 기간(7일)이 시작되고 그 뒤 지운다. <b>참조 중인 derivative 는 지우지 않는다</b> —
+ *       지우기 직전에 행을 잠그고 참조를 다시 확인한다.</li>
+ *   <li>합성 PNG cache({@code CUSTOMIZATION_PREVIEW}) — preset version 과 맞지 않게 된 cache, preset 과 함께
+ *       연결이 끊긴 cache 는 바로 만료시킨다. 언제든 다시 만들 수 있다.</li>
+ *   <li>사진 분석 원본은 {@code GENERATION_SOURCE} 라 기존 7일 정리를 그대로 따른다. 분석 결과 후보는 남는다.</li>
+ * </ul>
+ *
  * <p>단일 인스턴스를 전제한다. 여러 대로 늘리면 이 스케줄러에 잠금이 필요하다.
  */
 @Component
@@ -37,10 +51,15 @@ public class RetentionCleanup {
 
     private final UploadedFileRepository files;
     private final ObjectStorage storage;
+    private final JdbcTemplate jdbc;
+    private final GenerationProperties generation;
 
-    public RetentionCleanup(UploadedFileRepository files, ObjectStorage storage) {
+    public RetentionCleanup(UploadedFileRepository files, ObjectStorage storage, JdbcTemplate jdbc,
+            GenerationProperties generation) {
         this.files = files;
         this.storage = storage;
+        this.jdbc = jdbc;
+        this.generation = generation;
     }
 
     @Scheduled(fixedDelayString = "${app.generation.cleanup-interval-ms:300000}")
@@ -52,11 +71,15 @@ public class RetentionCleanup {
     /** 지운 파일 수를 돌려준다. 테스트와 스케줄러가 함께 쓴다. */
     @Transactional
     public int purge(Instant now) {
+        expireCustomizationFiles(now);
         List<UploadedFile> expired = files.findByExpiresAtBeforeAndPurgedAtIsNull(now);
         int purged = 0;
         for (UploadedFile file : expired) {
             if (purged >= BATCH) {
                 break;
+            }
+            if (file.getPurpose() == FilePurpose.CUSTOMIZATION_DECAL && !stillUnreferenced(file)) {
+                continue;
             }
             try {
                 storage.delete(file.getStorageKey());
@@ -72,5 +95,56 @@ public class RetentionCleanup {
             log.info("보존 기간이 지난 임시 파일 {}개를 지웠습니다", purged);
         }
         return purged;
+    }
+
+    /**
+     * 꾸미기 파일의 만료 표시를 실제 참조 상태에 맞춘다.
+     *
+     * <p>앱 경로(preset 삭제·거래 정리)가 이미 표시하지만, FK cascade 처럼 앱을 거치지 않는 삭제가 있어
+     * 정리 전에 한 번 더 맞춘다.
+     */
+    void expireCustomizationFiles(Instant now) {
+        Timestamp nowTs = Timestamp.from(now);
+        // 1) 참조 중인 decal 은 영구.
+        jdbc.update("""
+                UPDATE uploaded_files u SET expires_at = NULL
+                 WHERE u.purpose = 'CUSTOMIZATION_DECAL' AND u.expires_at IS NOT NULL AND u.purged_at IS NULL
+                   AND EXISTS (SELECT 1 FROM vehicle_customization_decals r WHERE r.decal_file_id = u.id)
+                """);
+        // 2) 참조가 없는데 영구로 남은 decal 은 지금부터 보존 기간을 센다.
+        jdbc.update("""
+                UPDATE uploaded_files u SET expires_at = ?
+                 WHERE u.purpose = 'CUSTOMIZATION_DECAL' AND u.expires_at IS NULL AND u.purged_at IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM vehicle_customization_decals r WHERE r.decal_file_id = u.id)
+                """, Timestamp.from(now.plus(generation.retention())));
+        // 3) preset version·템플릿과 맞지 않게 된 cache 는 행을 지우고 파일을 바로 만료시킨다.
+        jdbc.update("""
+                WITH stale AS (
+                    DELETE FROM vehicle_customization_artifacts a
+                     USING vehicle_customizations c
+                     WHERE c.id = a.customization_id
+                       AND (a.customization_version <> c.version OR a.template_version <> c.template_version)
+                    RETURNING a.file_id)
+                UPDATE uploaded_files SET expires_at = ? WHERE id IN (SELECT file_id FROM stale)
+                """, nowTs);
+        // 4) 연결이 끊긴 cache 파일 (preset 이 cascade 로 사라진 경우)
+        jdbc.update("""
+                UPDATE uploaded_files u SET expires_at = ?
+                 WHERE u.purpose = 'CUSTOMIZATION_PREVIEW' AND u.expires_at IS NULL AND u.purged_at IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM vehicle_customization_artifacts a WHERE a.file_id = u.id)
+                """, nowTs);
+    }
+
+    /**
+     * 지우기 직전 확인. 행을 잠그고 참조가 없는지·아직 만료 상태인지 다시 본다. preset 이 decal 을 참조하는
+     * 트랜잭션도 같은 행을 잠그므로, 둘이 겹쳐도 "참조된 파일을 지우는" 순서는 생기지 않는다.
+     */
+    private boolean stillUnreferenced(UploadedFile file) {
+        return !jdbc.queryForList("""
+                SELECT u.id FROM uploaded_files u
+                 WHERE u.id = ? AND u.expires_at IS NOT NULL AND u.purged_at IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM vehicle_customization_decals r WHERE r.decal_file_id = u.id)
+                   FOR UPDATE OF u
+                """, file.getId()).isEmpty();
     }
 }

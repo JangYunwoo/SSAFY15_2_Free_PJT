@@ -54,6 +54,17 @@ public class VehicleInstance {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /**
+     * 외형 종류: {@code GLB}(생성 차량) · {@code PROCEDURAL}(꾸밀 수 있는 기준 차량). 읽기 전용이다.
+     * 새 행은 DB 기본값 GLB 를 받고, 기준 차량은 차량 꾸미기 서비스가 SQL 로 만든다 (V26).
+     */
+    @Column(name = "appearance_kind", nullable = false, insertable = false, updatable = false)
+    private String appearanceKind;
+
+    /** 장착 중인 preset. 쓰기는 차량 꾸미기 서비스가 한다 (읽기 전용). */
+    @Column(name = "active_customization_id", insertable = false, updatable = false)
+    private UUID activeCustomizationId;
+
     protected VehicleInstance() {
     }
 
@@ -90,4 +101,7 @@ public class VehicleInstance {
     public VehicleTemplate getVehicleTemplate() { return vehicleTemplate; }
     public String getAppearanceConfigJson() { return appearanceConfigJson; }
     public Instant getCreatedAt() { return createdAt; }
+    public String getAppearanceKind() { return appearanceKind == null ? "GLB" : appearanceKind; }
+    public UUID getActiveCustomizationId() { return activeCustomizationId; }
+    public boolean isProcedural() { return "PROCEDURAL".equals(appearanceKind); }
 }
