@@ -1,0 +1,170 @@
+// ============================================================
+//  카트 레이스 브라우저 E2E · 성능 측정 (Chrome DevTools Protocol · 추가 의존성 없음)
+//
+//  준비: 백엔드(예: 18080) + 개발 서버  BACKEND_PORT=18080 npx vite (5173 · 백엔드 CORS 허용 origin)
+//  실행: node scripts/kart-browser.mjs [e2e|perf|memory|all] [--url http://localhost:5179/] [--headless] [--repeat 20]
+//   e2e    1) 회원: 진입 → countdown 3.0초 → 3바퀴 완주 → 상세 기록 저장 → 결과 표시
+//          2) GLB 실패 → 기본 카트로 시작 → 완주
+//          3) 같은 기록 재전송 → 기록 1개 · 보상 원장 1개 · 같은 응답
+//   perf   warm-up 1 + 측정 3: 진입→첫 조작 가능 프레임 · RAF frame time (평균 FPS · 1000/p99)
+//   memory warm-up 2 + baseline 5 → repeat 경기 → terminal 5 (JS heap median · renderer.info geometry/texture)
+//  자동 운전은 개발 빌드 전용 mini.autopilot (kart.js) 에 kartAI.scriptedPlayer 를 넣어서 함
+//  결과는 JSON 한 줄씩 stdout 에. docs/performance/kart-benchmark-profile.md 에 옮겨 적음
+// ============================================================
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const args = process.argv.slice(2);
+const mode = args.find((a) => !a.startsWith('--')) || 'e2e';
+const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : def; };
+const URL_ = opt('url', 'http://localhost:5173/');
+const HEADLESS = args.includes('--headless');
+const REPEAT = Number(opt('repeat', 20));
+const PORT = 9233;
+const CHROME = process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(existsSync);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const out = (o) => console.log(JSON.stringify(o));
+
+// ---------- Chrome + CDP ----------
+const profile = mkdtempSync(join(tmpdir(), 'kart-chrome-'));
+const chrome = spawn(CHROME, [
+  `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+  '--window-size=1920,1080', '--force-device-scale-factor=1', '--js-flags=--expose-gc', '--enable-precise-memory-info',
+  '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--autoplay-policy=no-user-gesture-required',
+  ...(HEADLESS ? ['--headless=new', '--enable-unsafe-swiftshader'] : []), 'about:blank',
+], { stdio: 'ignore' });
+let ws, seq = 0;
+const pending = new Map();
+async function connect() {
+  for (let i = 0; i < 50; i++) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+      const page = list.find((t) => t.type === 'page');
+      if (page) { ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; }); break; }
+    } catch { /* 아직 안 떴음 */ }
+    await sleep(200);
+  }
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { const { res, rej } = pending.get(d.id); pending.delete(d.id); d.error ? rej(new Error(d.error.message)) : res(d.result); } };
+}
+const send = (method, params = {}) => new Promise((res, rej) => { const id = ++seq; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params })); });
+async function evaluate(expr) {
+  const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+  return r.result.value;
+}
+async function waitFor(expr, timeout = 30000, every = 100) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) { if (await evaluate(`(()=>{try{return !!(${expr})}catch{return false}})()`)) return true; await sleep(every); }
+  throw new Error(`timeout: ${expr}`);
+}
+async function open(url) { await send('Page.enable'); await send('Page.navigate', { url }); await waitFor('window.__game && window.__game.api', 60000, 250); }
+
+// ---------- 페이지 안 도우미 ----------
+const member = () => evaluate(`(async () => {
+  const id = 'kb' + crypto.randomUUID().replace(/-/g, '').slice(0, 14);
+  const post = (p, b) => fetch('/api/v1' + p, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  const s = await post('/auth/signup', { loginId: id, password: 'smoke-pass-1234', nickname: '카트' + id.slice(2, 6) });
+  const l = await post('/auth/login', { loginId: id, password: 'smoke-pass-1234' });
+  return { id, signup: s.status, login: l.status };
+})()`);
+// 카트 미니게임으로 들어가서 (외형 바꿔치기 선택) 키보드로 시작 · 자동 운전 연결
+const enterKart = (appearance = undefined) => evaluate(`(async () => {
+  const { scriptedPlayer } = await import('/src/game/minigames/kartAI.js');
+  const { rng } = await import('/src/game/rng.js');
+  const t0 = performance.now();
+  __game.enter('kart');
+  const m = __game.mini;
+  ${appearance === undefined ? '' : `m.bodyPrep = null; m.ctx.kart.appearance = () => (${JSON.stringify(appearance)});`}
+  m.autopilot = scriptedPlayer(rng(7));
+  const btn = document.querySelector('.game-intro [data-on="0"]');
+  btn ? btn.click() : m.start();
+  return { t0 };
+})()`);
+const raceDone = () => waitFor('__game.mini.state === "done"', 120000, 250);
+const lastResult = () => evaluate(`(() => { const m = __game.mini; return {
+  marks: m.perf.marks, frames: m.perf.frames.length, record: m.kartRecord && { state: m.kartRecord.state, raceId: m.kartRecord.raceId, key: m.kartRecord.key, body: m.kartRecord.body, response: m.kartRecord.response, error: m.kartRecord.error },
+  body: { source: m.bodyResult.source, reason: m.bodyResult.reason }, summary: m.kartRecord?.summary, resultShown: !!document.querySelector('#resultScreen'), saveText: document.querySelector('#kartSave')?.dataset.state || null } })()`);
+
+async function e2e() {
+  await open(URL_);
+  const who = await member(); out({ step: 'member', ...who });
+  await open(URL_); // 새 세션 쿠키로 회원 상태 읽기
+  await waitFor('__game.save.member && __game.save.authenticated', 20000);
+  // 1) 진입 → countdown → 완주 → 상세 저장 → 결과
+  await enterKart();
+  await waitFor('__game.mini.state === "countdown"', 10000, 20);
+  const cdStart = await evaluate('performance.now()');
+  await waitFor('__game.mini.state === "play"', 15000, 10);
+  const cdEnd = await evaluate('performance.now()');
+  await raceDone();
+  await waitFor('document.querySelector("#kartSave")?.dataset.state === "saved"', 20000);
+  const r1 = await lastResult();
+  const ok1 = r1.record.state === 'saved' && r1.summary.checkpointCount === 24 && !r1.summary.dnf && r1.resultShown && r1.record.response.replay === false;
+  out({ scenario: 1, pass: ok1, countdownSeconds: +((cdEnd - cdStart) / 1000).toFixed(3), finishTime: r1.summary.finishTime, rank: r1.summary.finishRank, reward: r1.record.response?.reward, body: r1.body });
+  // 3) 같은 기록 재전송 → 같은 응답 · 원장 1줄
+  const replay = await evaluate(`(async () => { const { kartRaceApi } = await import('/src/api/kartRaceApi.js'); const rec = __game.mini.kartRecord;
+    const a = await kartRaceApi.submit(rec.body, rec.key), b = await kartRaceApi.submit(rec.body, rec.key);
+    const tx = await (await fetch('/api/v1/me/coin-transactions?size=50', { credentials: 'include' })).json();
+    const wallet = await (await fetch('/api/v1/me/wallet', { credentials: 'include' })).json();
+    return { same: JSON.stringify({ ...a, replay: false }) === JSON.stringify(rec.response) && a.replay && b.replay, ledger: tx.items.filter((t) => t.reasonType === 'GAME_REWARD').length, balance: wallet.coinBalance, total: rec.response.reward.totalCoins }; })()`);
+  out({ scenario: 3, pass: replay.same && replay.ledger === 1 && replay.balance === replay.total, ...replay });
+  // 2) GLB 실패 → 기본 카트 → 완주
+  await evaluate('__game.api.retry()');
+  await sleep(300);
+  await evaluate(`(() => { const m = __game.mini; m.bodyPrep = null; m.ctx.kart.appearance = () => ({ vehicleId: 'missing', modelUrl: '/no-such-model.glb', bodyColor: '#3366ff' }); m.leave(); m.chosen = true; m.start(); })()`);
+  await raceDone();
+  const r2 = await lastResult();
+  out({ scenario: 2, pass: r2.body.source === 'fallback' && r2.body.reason !== 'not-prepared' && !r2.summary.dnf && r2.summary.checkpointCount === 24, body: r2.body, finishTime: r2.summary.finishTime });
+  return [ok1, replay.same, r2.body.source === 'fallback'];
+}
+
+// ---------- 성능 ----------
+const pct = (arr, p) => { const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]; };
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
+async function oneRace() {
+  // RAF frame time 은 페이지 안에서 직접 잼 (engine 의 0.05초 clamp 와 무관)
+  await evaluate(`(() => { window.__rafTimes = []; let last = null; const loop = (t) => { if (last != null && __game.mini?.state === 'play') __rafTimes.push(t - last); last = t; if (__game.mini?.state !== 'done') requestAnimationFrame(loop); }; requestAnimationFrame(loop); })()`);
+  const t0 = await evaluate('performance.now()');
+  await evaluate('__game.api.retry()'); // 결과 화면 닫고 같은 판 다시 (engine.retry)
+  await waitFor('__game.mini.state === "play"', 15000, 10);
+  await raceDone();
+  const r = await evaluate(`({ frames: __rafTimes, marks: __game.mini.perf.marks })`);
+  const avg = 1000 / (r.frames.reduce((a, b) => a + b, 0) / r.frames.length), low = 1000 / pct(r.frames, 99);
+  return { entryToControllable: (r.marks.controllable - r.marks.start) / 1000, startCall: t0, avgFps: avg, low1: low, frames: r.frames.length };
+}
+async function perf() {
+  await open(URL_);
+  await enterKart(); await raceDone(); // warm-up 1
+  const runs = [];
+  for (let i = 0; i < 3; i++) { await evaluate('__game.mini.autopilot ||= null'); runs.push(await oneRace()); out({ perfRun: i + 1, ...runs.at(-1) }); }
+  const entry = await (async () => { const t = []; for (const r of runs) t.push(r.entryToControllable); return median(t); })();
+  out({ perf: { entryMedianSec: entry, avgFpsMedian: median(runs.map((r) => r.avgFps)), low1Median: median(runs.map((r) => r.low1)), gl: await evaluate(`(() => { const gl = document.createElement('canvas').getContext('webgl'); const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'unknown'; })()`) } });
+}
+async function sample() {
+  const gc = await evaluate('typeof gc === "function"');
+  if (gc) await evaluate('gc()');
+  await sleep(300);
+  return evaluate(`({ heap: performance.memory?.usedJSHeapSize ?? null, geometries: __game.renderer.info.memory.geometries, textures: __game.renderer.info.memory.textures, gc: typeof gc === 'function' })`);
+}
+async function memory() {
+  await open(URL_);
+  await enterKart(); await raceDone(); await oneRace(); // warm-up 2
+  const base = []; for (let i = 0; i < 5; i++) { await oneRace(); base.push(await sample()); }
+  for (let i = 0; i < REPEAT; i++) { await oneRace(); if ((i + 1) % 5 === 0) out({ repeat: i + 1 }); }
+  const term = []; for (let i = 0; i < 5; i++) { await oneRace(); term.push(await sample()); }
+  const m = (arr, k) => median(arr.map((x) => x[k]));
+  const res = { gcAvailable: base[0].gc, baseline: { heap: m(base, 'heap'), geometries: m(base, 'geometries'), textures: m(base, 'textures') }, terminal: { heap: m(term, 'heap'), geometries: m(term, 'geometries'), textures: m(term, 'textures') }, raw: { base, term } };
+  res.heapGrowthPct = ((res.terminal.heap - res.baseline.heap) / res.baseline.heap) * 100;
+  out({ memory: res });
+}
+
+try {
+  await connect();
+  await send('Runtime.enable');
+  if (mode === 'e2e' || mode === 'all') { const r = await e2e(); if (r.includes(false)) process.exitCode = 1; }
+  if (mode === 'perf' || mode === 'all') await perf();
+  if (mode === 'memory' || mode === 'all') await memory();
+} catch (e) { console.error(`✖ ${e.message}`); process.exitCode = 1; }
+finally { try { ws?.close(); } catch { /* 닫힘 */ } chrome.kill(); await sleep(500); try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome 이 아직 잡고 있음 */ } }

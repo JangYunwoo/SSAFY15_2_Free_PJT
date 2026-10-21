@@ -78,8 +78,25 @@
 .feed-bubble.hidden { display: none; }
 
 /* ---------- 카트 레이싱 ---------- */
+.kart-hud { position: absolute; inset: 0; pointer-events: none; color: #fff; font-weight: var(--weight); text-shadow: 2px 2px 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
+.kart-hud-top { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); display: flex; gap: 18px; font-size: 22px; white-space: nowrap; }
+.kart-rank { font-size: 30px; }
 .kart-map { position: absolute; left: 14px; top: 78px; border: var(--edge); border-radius: 6px; image-rendering: auto; }
-.kart-speed { position: absolute; right: 18px; bottom: 44px; color: #fff; font-size: 22px; font-weight: var(--weight); text-shadow: 2px 2px 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
+.kart-speed-box { position: absolute; right: 18px; bottom: 44px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.kart-speed { font-size: 22px; }
+.kart-gauge { width: 150px; height: 12px; border: var(--edge); border-radius: 8px; background: rgba(0, 0, 0, .35); overflow: hidden; opacity: .35; transition: opacity .15s; }
+.kart-gauge.on { opacity: 1; }
+.kart-gauge i { display: block; height: 100%; width: 0; background: #ffffff; }
+.kart-drift i.t1 { background: #5fb4ff; } .kart-drift i.t2 { background: #ffa53a; } .kart-drift i.t3 { background: #c77dff; }
+.kart-boost i { background: #ff7a2a; }
+.kart-alert { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-size: 26px; opacity: 0; transition: opacity .15s; text-align: center; max-width: calc(100vw - 32px); }
+.kart-alert.show { opacity: 1; } .kart-alert.bad { color: #ffb3a8; } .kart-alert.good { color: #c9f7a8; } .kart-alert.gold { color: #ffe066; }
+.kart-opts { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: auto; max-width: calc(100vw - 32px); }
+.kart-opts.racing button:first-child { display: none; } /* 난이도는 출발 전에만 */
+.kart-save { margin: 10px 0; text-align: center; }
+.kart-save.failed p, .kart-save.rejected p { color: #c0392b; }
+.kart-records { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+.kart-records em { color: #e67e22; font-style: normal; }
 
 /* ---------- 코인노래방 리듬게임 ---------- */
 .kara-pick { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 8px; min-width: 320px; pointer-events: auto; text-align: center; }
@@ -158,7 +175,7 @@
 .fashion-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 .fashion-flash.on { animation: snapFlash .35s ease-out; }
 @keyframes snapFlash { from { opacity: .85; } to { opacity: 0; } }
-#miniOverlay:has(.pose-cam) .kart-speed { bottom: 250px; } /* 손 미리보기 위로 */
+#miniOverlay:has(.pose-cam) .kart-speed-box { bottom: 250px; } /* 손 미리보기 위로 */
 
 /* ---------- 시작할 때 조작 고르기 ---------- */
 .ctrl-pick { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); text-align: center; pointer-events: auto; max-width: calc(100vw - 32px); }

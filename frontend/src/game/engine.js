@@ -36,6 +36,8 @@ import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
 import { Car } from './car.js';
 import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance } from './myVehicle.js';
+import { KartRecorder } from './minigames/kartRecord.js';
+import { kartRaceApi } from '../api/kartRaceApi.js';
 import { CUSTOM_ITEMS } from '../data/customization.js';
 import { prefs } from './prefs.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
@@ -106,7 +108,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const games = {};
   let mini = null, miniEntry = null;
   const getGame = (id) => {
-    if (!games[id]) { games[id] = new GAMES[id]({ onEnd: showResult, onFloat: floatText, ctx: { save: S, persist: () => save.persist(), world } }); games[id].resize(innerWidth / innerHeight); }
+    if (!games[id]) { games[id] = new GAMES[id]({ onEnd: showResult, onFloat: floatText, ctx: { save: S, persist: () => save.persist(), world, kart: kartCtx } }); games[id].resize(innerWidth / innerHeight); }
     return games[id];
   };
 
@@ -683,6 +685,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let drawnBase = null;
   let myWorldId = null, myAssetId = null; // 지금 서버에서 고른 내 차 (그린 판 차를 탈 때는 안 씀)
   let myVehicleAssetId = null; // 지금 실제로 끼운 AI 차 (기본 차·그린 판 차면 null) · 베타 분석용
+  let myVehicleDetail = null; // 그 차의 서버 상세 (카트 레이스 외형 snapshot 재료)
   async function equipMyCar(announce = false) {
     const owner = save.member && save.authenticated ? save.playerId : null, epoch = sessionVersion();
     const fresh = await market.refresh(owner ? { key: `p${owner}` } : null);
@@ -711,6 +714,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     sharedVehicle = r.drawn ? null : myAssetId;
     net.vehicleChanged(sharedVehicle);
     myVehicleAssetId = r.applied && !r.drawn ? myAssetId : null;
+    myVehicleDetail = r.applied && !r.drawn ? r.detail ?? null : null;
     try { await marketAppearance.refresh(save.member && save.authenticated ? save.playerId : null); }
     catch (e) { toast(e.message || '거래소 작품을 복원하지 못했어요. 다시 연결해 주세요.'); }
     if (r.applied && announce) toast('내 차로 바꿨어요! V 로 불러 보세요');
@@ -775,8 +779,71 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     });
   }
 
+  // ---------- 카트 레이스: 외형 snapshot · 상세 기록 ----------
+  // 지금 장착한 차(서버 상세)를 레이스 외형 snapshot 으로 바꾸는 곳은 여기 하나. 그린 판 차·기본 차면 null → 기본 카트
+  function kartAppearance() {
+    const d = myVehicleDetail;
+    if (!d) return null;
+    return {
+      vehicleId: d.vehicleAssetId ?? null,
+      bodyColor: d.appearance?.paint?.primary ?? null,
+      secondaryColor: null, finish: null, wheelId: null,
+      parts: Array.isArray(d.activeCustomization?.parts) ? d.activeCustomization.parts : [],
+      decals: Array.isArray(d.activeCustomization?.decals) ? d.activeCustomization.decals : [],
+      modelUrl: d.appearanceKind === 'PROCEDURAL' ? null : d.glbUrl ?? null,
+    };
+  }
+  const kartCtx = {
+    appearance: kartAppearance,
+    // 경기를 끝낼 때의 회원 상태로 저장 경로를 고름 (회원: 상세 API 만 · 손님: 이번 세션만)
+    recorder: () => {
+      const owner = save.owner;
+      return new KartRecorder({
+        api: kartRaceApi, member: save.member,
+        guest: { apply: (x) => save.kartGuestResult(x) },
+        onChange: (rec) => { if (owner === save.owner) kartResultChanged(rec); },
+      });
+    },
+    onQuit: () => { /* 그만두기: DNF 저장만 (결과 화면·안내는 공통 그대로) */ },
+  };
+  let kartShown = null; // { rec, recorder, base } 지금 결과 화면의 카트 기록
+  function kartResultView(rec) {
+    const res = rec.response, out = { state: rec.state, message: rec.error?.message || '' };
+    if (rec.state === 'saved' && res) {
+      out.reward = res.reward; out.records = res.records; out.replay = res.replay;
+    } else if (rec.state === 'guest') {
+      const g = rec.guestResult;
+      out.reward = { awardedCoins: rec.localReward, totalCoins: S.coins };
+      if (g) out.records = { bestFinishTime: g.best.finishTime, bestLapTime: g.best.lapTime, newBestFinish: g.newBestFinish, newBestLap: g.newBestLap };
+    }
+    return out;
+  }
+  function kartResultChanged(rec) {
+    if (rec.state === 'saved' && rec.response?.reward) save.setCoins(rec.response.reward.totalCoins);
+    if (!kartShown || kartShown.rec !== rec) return;
+    const cur = ui.get().result;
+    if (!cur || cur.id !== 'kart') return;
+    const coins = rec.state === 'saved' ? rec.response.reward.awardedCoins : rec.state === 'guest' ? rec.localReward : 0;
+    ui.set({ result: { ...cur, coins, kart: kartResultView(rec) } });
+    if (rec.state === 'saved' && coins > 0 && !kartShown.paid) { kartShown.paid = true; sfx.coin(); }
+  }
+  function retryKartSave() { if (kartShown?.rec.state === 'failed') { sfx.click(); kartShown.recorder.retry(kartShown.rec); } }
+  async function showKartResult({ id, title, score, rows }) {
+    const rec = mini.kartRecord, recorder = mini.recorder, owner = save.owner;
+    kartShown = { rec, recorder, paid: false };
+    // 저장을 기다리지 않고 바로 보여 줌 (실패해도 같은 raceId 로 다시 시도)
+    setTimeout(() => {
+      if (owner !== save.owner || mode !== 'mini') return;
+      const coins = rec.state === 'saved' ? rec.response.reward.awardedCoins : rec.state === 'guest' ? rec.localReward : 0;
+      ui.set({ result: { id, title, rows, score, coins, kart: kartResultView(rec), online: save.member ? 'unsupported' : save.online } });
+      if (rec.state === 'guest' && coins > 0) sfx.coin();
+      if (rec.state === 'saved' && coins > 0) { kartShown.paid = true; sfx.coin(); }
+    }, 700);
+  }
+
   // ---------- 결과 · 랭킹 ----------
   async function showResult({ id, title, score, coins, rows }) {
+    if (id === 'kart' && mini?.kartRecord?.finalized) return showKartResult({ id, title, score, rows }); // 카트는 상세 기록 한 경로만
     save.persist(); // 낚시 도감 등
     const owner = save.owner;
     const r = await save.submit(id, score, coins);
@@ -1610,7 +1677,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     cabMove(d) { if (!cab) return; cab.sel = Math.max(0, Math.min(cab.list.length - 1, cab.sel + d)); renderCab(); },
     rideCab: (i) => rideCab(i ?? cab?.sel),
     closeSubway, rideTo,
-    retry, exitMini, quitMini, toggleMap,
+    retry, exitMini, quitMini, toggleMap, retryKartSave,
     async openRanking(gameId) {
       ui.set({ ranking: { gameId, list: null, loading: true } });
       const list = await save.ranking(gameId);
@@ -1631,6 +1698,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 차고에서 색을 저장함: 지금 타는 그 차면 바로 입힘 (GLB 다시 안 받음). 다른 주민에게는 서버가 알림
     myCarAppearanceSaved(vehicleAssetId, appearance) {
       if (!vehicleAssetId || vehicleAssetId !== myVehicleAssetId) return false;
+      if (myVehicleDetail) myVehicleDetail = { ...myVehicleDetail, appearance };
       return setMyVehicleAppearance(car, appearance);
     },
     async chooseMyCar(assetId, announce = true) {
@@ -2038,6 +2106,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast(`'${l.name}'이(가) 검수에서 반려됐어요${l.reviewNote ? `: ${l.reviewNote}` : ''}`); }
   });
   // 디버그·테스트용
-  window.__game = { api, world, cam, U, save, net, others, mk, tcam, stage, car, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get navigation() { return walkGuide.current; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  window.__game = { api, world, cam, U, save, net, others, mk, tcam, stage, car, renderer, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get navigation() { return walkGuide.current; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }

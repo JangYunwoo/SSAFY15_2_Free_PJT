@@ -1,0 +1,311 @@
+package com.ssafy.seoulisland.kart;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+
+import com.ssafy.seoulisland.support.PostgresInitializer;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * 실제 HTTP · 세션 · PostgreSQL 로 카트 레이스 저장 · 보상 · 재전송 · 충돌 · 최고 기록을 확인한다.
+ * 동시성은 {@link KartRacePostgresTest}.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+@ContextConfiguration(initializers = PostgresInitializer.class)
+class KartRaceApiTest {
+    @LocalServerPort int port;
+    @Autowired JdbcClient db;
+    @Autowired JsonMapper json;
+
+    final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    String cookie;
+    UUID player;
+
+    record Res(int status, JsonNode body) {
+        String code() { return body.path("code").asString(); }
+    }
+
+    @BeforeEach
+    void login() throws Exception {
+        String uid = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        Res signup = send("POST", "/api/v1/auth/signup", null, json.writeValueAsString(
+                Map.of("loginId", "k" + uid, "password", "testpassword1", "nickname", uid)), null);
+        assertThat(signup.status()).isEqualTo(201);
+        var req = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/auth/login"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(
+                        Map.of("loginId", "k" + uid, "password", "testpassword1")))).build();
+        var res = http.send(req, HttpResponse.BodyHandlers.ofString());
+        cookie = res.headers().allValues("Set-Cookie").stream().filter(v -> v.startsWith("SEOULISLAND_SESSION="))
+                .map(v -> v.substring(0, v.indexOf(';'))).findFirst().orElseThrow();
+        player = UUID.fromString(json.readTree(res.body()).path("player").path("id").asString());
+        db.sql("UPDATE players SET coin_balance = 1000 WHERE id = ?").param(player).update();
+    }
+
+    Res send(String method, String path, String key, String body, String sessionCookie) throws Exception {
+        var b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).timeout(Duration.ofSeconds(30))
+                .header("Content-Type", "application/json")
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
+        if (key != null) b.header("Idempotency-Key", key);
+        if (sessionCookie != null) b.header("Cookie", sessionCookie);
+        var res = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+        return new Res(res.statusCode(), res.body().isBlank() ? json.createObjectNode() : json.readTree(res.body()));
+    }
+
+    Res post(String key, Object body) throws Exception {
+        return send("POST", "/api/v1/kart-races", key, body instanceof String s ? s : json.writeValueAsString(body), cookie);
+    }
+
+    static Map<String, Object> race(UUID raceId, int rank, String finish, String lap) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("raceId", raceId.toString());
+        m.put("vehicleId", null);
+        m.put("difficulty", "BEGINNER");
+        m.put("inputMode", "HAND");
+        m.put("finishRank", rank);
+        m.put("finishTime", new BigDecimal(finish));
+        m.put("bestLapTime", new BigDecimal(lap));
+        m.put("completedLaps", 3);
+        m.put("checkpointCount", 24);
+        m.put("driftCount", 9);
+        m.put("boostCount", 7);
+        m.put("offroadTime", new BigDecimal("1.45"));
+        m.put("dnf", false);
+        return m;
+    }
+
+    static Map<String, Object> dnfRace(UUID raceId, int laps, int checkpoints, String lap) {
+        Map<String, Object> m = race(raceId, 1, "1", "1");
+        m.put("dnf", true);
+        m.put("finishRank", null);
+        m.put("finishTime", null);
+        m.put("completedLaps", laps);
+        m.put("checkpointCount", checkpoints);
+        m.put("bestLapTime", lap == null ? null : new BigDecimal(lap));
+        return m;
+    }
+
+    static JsonNode ok(Res r) {
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        return r.body();
+    }
+
+    long balance() {
+        return db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single();
+    }
+
+    long count(String sql) {
+        return db.sql(sql).param(player).query(Long.class).single();
+    }
+
+    long races() { return count("SELECT count(*) FROM kart_races WHERE player_id=?"); }
+
+    long ledger() {
+        return count("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='GAME_REWARD'");
+    }
+
+    static ObjectNode withoutReplay(JsonNode body) {
+        ObjectNode copy = (ObjectNode) body.deepCopy();
+        copy.remove("replay");
+        return copy;
+    }
+
+    @Test
+    void 첫_저장과_같은_키_재전송() throws Exception {
+        UUID raceId = UUID.randomUUID();
+        String key = UUID.randomUUID().toString();
+        Instant before = Instant.now();
+        Res first = post(key, race(raceId, 2, "118.42", "37.81"));
+        assertThat(first.status()).as(first.body().toString()).isEqualTo(200);
+        JsonNode b = first.body();
+        assertThat(b.path("raceId").asString()).isEqualTo(raceId.toString());
+        assertThat(b.path("replay").asBoolean()).isFalse();
+        assertThat(b.path("result").path("dnf").asBoolean()).isFalse();
+        assertThat(b.path("result").path("finishRank").asInt()).isEqualTo(2);
+        assertThat(b.path("result").path("finishTime").asDouble()).isEqualTo(118.42);
+        assertThat(b.path("result").path("bestLapTime").asDouble()).isEqualTo(37.81);
+        assertThat(b.path("result").path("completedLaps").asInt()).isEqualTo(3);
+        assertThat(b.path("result").path("checkpointCount").asInt()).isEqualTo(24);
+        assertThat(b.path("reward").path("awardedCoins").asLong()).isEqualTo(112);
+        assertThat(b.path("reward").path("totalCoins").asLong()).isEqualTo(1112);
+        assertThat(b.path("records").path("bestFinishTime").asDouble()).isEqualTo(118.42);
+        assertThat(b.path("records").path("bestLapTime").asDouble()).isEqualTo(37.81);
+        assertThat(b.path("records").path("newBestFinish").asBoolean()).isTrue();
+        assertThat(b.path("records").path("newBestLap").asBoolean()).isTrue();
+        assertThat(Instant.parse(b.path("createdAt").asString())).isAfterOrEqualTo(before.minusSeconds(5));
+        assertThat(balance()).isEqualTo(1112);
+        assertThat(races()).isEqualTo(1);
+        assertThat(ledger()).isEqualTo(1);
+
+        var tx = db.sql("""
+                SELECT t.amount, t.leg_type, t.reason_type, o.operation_type, o.status, o.request_hash = r.request_hash
+                FROM coin_transactions t JOIN business_operations o ON o.id = t.business_operation_id
+                JOIN kart_races r ON r.business_operation_id = o.id AND r.id = t.reason_id WHERE t.player_id=?
+                """).param(player).query((rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3),
+                rs.getString(4), rs.getString(5), rs.getBoolean(6)}).single();
+        assertThat(tx).containsExactly(112L, "PRIMARY", "GAME_REWARD", "KART_RACE", "COMMITTED", true);
+
+        // 같은 키 + 같은 본문 (숫자 표기만 다름) → 저장된 응답 그대로, replay 만 true
+        Res again = post(key, race(raceId, 2, "118.420", "37.810"));
+        assertThat(again.status()).isEqualTo(200);
+        assertThat(again.body().path("replay").asBoolean()).isTrue();
+        assertThat(withoutReplay(again.body())).isEqualTo(withoutReplay(b));
+        assertThat(balance()).isEqualTo(1112);
+        assertThat(races()).isEqualTo(1);
+        assertThat(ledger()).isEqualTo(1);
+
+        // 같은 raceId + 새 키 + 같은 본문 → replay
+        Res otherKey = post(UUID.randomUUID().toString(), race(raceId, 2, "118.42", "37.81"));
+        assertThat(otherKey.status()).isEqualTo(200);
+        assertThat(otherKey.body().path("replay").asBoolean()).isTrue();
+        assertThat(withoutReplay(otherKey.body())).isEqualTo(withoutReplay(b));
+
+        // 같은 키 + 다른 본문 → 409
+        Res diff = post(key, race(raceId, 1, "118.42", "37.81"));
+        assertThat(diff.status()).isEqualTo(409);
+        assertThat(diff.code()).isEqualTo("IDEMPOTENCY_CONFLICT");
+        assertThat(diff.body().path("message").asString()).isEqualTo("race identity already has a different payload");
+
+        // 같은 키 + 다른 raceId → 409
+        Res otherRace = post(key, race(UUID.randomUUID(), 2, "118.42", "37.81"));
+        assertThat(otherRace.status()).isEqualTo(409);
+        assertThat(otherRace.code()).isEqualTo("IDEMPOTENCY_CONFLICT");
+
+        // 같은 raceId + 새 키 + 다른 본문 → 409
+        Res sameRace = post(UUID.randomUUID().toString(), race(raceId, 2, "118.43", "37.81"));
+        assertThat(sameRace.status()).isEqualTo(409);
+        assertThat(sameRace.code()).isEqualTo("IDEMPOTENCY_CONFLICT");
+
+        assertThat(balance()).isEqualTo(1112);
+        assertThat(races()).isEqualTo(1);
+        assertThat(ledger()).isEqualTo(1);
+        // 처음 저장한 정본은 그대로
+        assertThat(json.readTree(db.sql("SELECT response_json::text FROM kart_races WHERE player_id=?").param(player)
+                .query(String.class).single())).isEqualTo(b);
+    }
+
+    @Test
+    void DNF는_0코인_원장_없음() throws Exception {
+        Res r = post(UUID.randomUUID().toString(), dnfRace(UUID.randomUUID(), 1, 12, "40.5"));
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        assertThat(r.body().path("reward").path("awardedCoins").asLong()).isZero();
+        assertThat(r.body().path("reward").path("totalCoins").asLong()).isEqualTo(1000);
+        assertThat(r.body().path("result").path("finishRank").isNull()).isTrue();
+        assertThat(r.body().path("result").path("finishTime").isNull()).isTrue();
+        assertThat(r.body().path("records").path("bestFinishTime").isNull()).isTrue();
+        assertThat(r.body().path("records").path("bestLapTime").isNull()).isTrue();
+        assertThat(r.body().path("records").path("newBestFinish").asBoolean()).isFalse();
+        assertThat(r.body().path("records").path("newBestLap").asBoolean()).isFalse();
+        assertThat(balance()).isEqualTo(1000);
+        assertThat(races()).isEqualTo(1);
+        assertThat(ledger()).isZero();
+        assertThat(count("SELECT count(*) FROM business_operations WHERE actor_player_id=? AND operation_type='KART_RACE' AND status='COMMITTED'"))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void 최고_기록() throws Exception {
+        JsonNode a = ok(post("a", race(UUID.randomUUID(), 3, "100", "33")));
+        assertThat(a.path("records").path("newBestFinish").asBoolean()).isTrue();
+        assertThat(a.path("records").path("newBestLap").asBoolean()).isTrue();
+
+        // 느린 완주, 더 빠른 랩
+        JsonNode slower = ok(post("b", race(UUID.randomUUID(), 3, "110", "32")));
+        assertThat(slower.path("records").path("newBestFinish").asBoolean()).isFalse();
+        assertThat(slower.path("records").path("newBestLap").asBoolean()).isTrue();
+        assertThat(slower.path("records").path("bestFinishTime").asDouble()).isEqualTo(100.0);
+        assertThat(slower.path("records").path("bestLapTime").asDouble()).isEqualTo(32.0);
+
+        // 동률은 먼저 세운 기록이 이긴다
+        JsonNode tie = ok(post("c", race(UUID.randomUUID(), 3, "100.000", "32.000")));
+        assertThat(tie.path("records").path("newBestFinish").asBoolean()).isFalse();
+        assertThat(tie.path("records").path("newBestLap").asBoolean()).isFalse();
+
+        // DNF 는 랩이 빨라도 기록에서 빠진다
+        JsonNode dnf = ok(post("d", dnfRace(UUID.randomUUID(), 2, 20, "20")));
+        assertThat(dnf.path("records").path("newBestLap").asBoolean()).isFalse();
+        assertThat(dnf.path("records").path("bestLapTime").asDouble()).isEqualTo(32.0);
+        assertThat(dnf.path("records").path("bestFinishTime").asDouble()).isEqualTo(100.0);
+
+        // 난이도 · 입력 방식과 상관없는 전체 기록
+        Map<String, Object> expert = race(UUID.randomUUID(), 1, "99.999", "31.5");
+        expert.put("difficulty", "EXPERT");
+        expert.put("inputMode", "MIXED");
+        expert.put("vehicleId", UUID.randomUUID().toString());
+        JsonNode best = ok(post("e", expert));
+        assertThat(best.path("records").path("newBestFinish").asBoolean()).isTrue();
+        assertThat(best.path("records").path("newBestLap").asBoolean()).isTrue();
+        assertThat(best.path("records").path("bestFinishTime").asDouble()).isEqualTo(99.999);
+        assertThat(races()).isEqualTo(5);
+    }
+
+    @Test
+    void 요청_오류() throws Exception {
+        UUID raceId = UUID.randomUUID();
+        Res noKey = post(null, race(raceId, 1, "90", "30"));
+        assertThat(noKey.status()).isEqualTo(400);
+        assertThat(noKey.code()).isEqualTo("INVALID_IDEMPOTENCY_KEY");
+        assertThat(post("bad key!", race(raceId, 1, "90", "30")).status()).isEqualTo(400);
+
+        Map<String, Object> bad = race(raceId, 5, "90", "30");
+        bad.put("checkpointCount", 23);
+        Res invalid = post("k1", bad);
+        assertThat(invalid.status()).isEqualTo(400);
+        assertThat(invalid.code()).isEqualTo("INVALID_RACE_RESULT");
+        assertThat(invalid.body().path("fieldErrors").findValuesAsString("field")).contains("finishRank", "checkpointCount");
+
+        Map<String, Object> badEnum = race(raceId, 1, "90", "30");
+        badEnum.put("difficulty", "HARD");
+        assertThat(post("k2", badEnum).code()).isEqualTo("INVALID_RACE_RESULT");
+
+        Map<String, Object> coins = new HashMap<>(race(raceId, 1, "90", "30"));
+        coins.put("coins", 99999);
+        Res extra = post("k3", coins);
+        assertThat(extra.status()).isEqualTo(400);
+        assertThat(extra.code()).isEqualTo("INVALID_RACE_RESULT");
+
+        Res malformed = post("k4", "{\"raceId\":");
+        assertThat(malformed.status()).isEqualTo(400);
+        assertThat(malformed.code()).isEqualTo("INVALID_RACE_RESULT");
+        Res typed = post("k5", "{\"raceId\":\"" + raceId + "\",\"finishRank\":\"first\"}");
+        assertThat(typed.code()).isEqualTo("INVALID_RACE_RESULT");
+        Res dup = post("k6", "{\"dnf\":false,\"dnf\":true}");
+        assertThat(dup.code()).isEqualTo("INVALID_RACE_RESULT");
+
+        assertThat(races()).isZero();
+        assertThat(balance()).isEqualTo(1000);
+        // 실패한 요청은 키를 쓰지 않는다 → 같은 키로 올바른 요청이 통과한다
+        assertThat(post("k1", race(raceId, 1, "90", "30")).status()).isEqualTo(200);
+    }
+
+    @Test
+    void 비회원은_401() throws Exception {
+        Res r = send("POST", "/api/v1/kart-races", "guest-key", json.writeValueAsString(race(UUID.randomUUID(), 1, "90", "30")), null);
+        assertThat(r.status()).isEqualTo(401);
+        assertThat(r.code()).isEqualTo("AUTH_REQUIRED");
+    }
+}
