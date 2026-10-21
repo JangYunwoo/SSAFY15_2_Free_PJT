@@ -62,7 +62,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <small aria-hidden="true">🎒 I</small>
         </button>
         <ResidentsPanel />
-        <button type="button" className={`pill btn-pill phone-pill${phone ? ' on' : ''}`} title="폰 열기 (P) · 퀘스트·친구·메시지·택시·내 차·옷장·카메라…" onClick={() => (phone ? engine?.closePhone() : engine?.openPhone())}>📱 폰 <small>P</small>{news > 0 && <em className="phone-badge inline">{news > 99 ? '99+' : news}</em>}</button>
         {!inside && account && <button type="button" className="pill btn-pill" title="여럿이 벌레 잡기 게임방" onClick={() => engine?.openRooms()}>🎮 게임방</button>}
         {inside && account && !shop && ['car', 'furniture', 'top'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
         {inside && propertyActive && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
@@ -115,6 +114,16 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <PropertyPanel engine={engine} inside={inside} />
       <GaragePanel engine={engine} />
       <Phone engine={engine} inside={inside} />
+      {/* 📱 오른쪽 아래 휴대폰 버튼 (P) — 열려 있으면 닫기 */}
+      <button type="button" id="phoneBtn" className={phone ? 'on' : ''} title={phone ? '폰 닫기 (P)' : '휴대폰 열기 (P)'} aria-label={phone ? '폰 닫기' : `휴대폰 열기${news ? ` · 새 소식 ${news}개` : ''}`}
+        onClick={() => (phone ? engine?.closePhone() : engine?.openPhone())}>
+        <span className="phone-mini" aria-hidden="true">
+          <i className="phone-mini-notch" />
+          {phone ? <b className="phone-mini-x">✕</b> : <span className="phone-mini-apps"><i /><i /><i /><i /></span>}
+          {!phone && news > 0 && <em className="phone-badge">{news > 99 ? '99+' : news}</em>}
+        </span>
+        <span className="phone-mini-label">{phone ? '닫기' : '휴대폰'}</span>
+      </button>
       {placing && (
         <div id="placingBar" className="pill">
           <b>{placing.name}</b> 놓을 자리를 골라요
