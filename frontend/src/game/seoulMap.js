@@ -12,6 +12,13 @@ export { NX, NZ, GU, HX, HZ, T, WK, ZN, EX, RC, geo, W, WXZ, WORLD_SCALE };
 // 맵 전체가 MAP_SCALE 배 커진 것처럼 보이게 함 (걷는 속도도 같이 줄어 이동 시간이 늘어남)
 export const MAP_SCALE = 2;
 export const ACTOR = 1 / MAP_SCALE;
+// 서울 본토 동쪽 외해. 교통 계획이 서울의 길·선로를 바꾸지 않도록 마지막에 그린다.
+export const GANGDONG_PIER_TARGET = Object.freeze(WXZ([119.5, -10.5]));
+export const GANGWON_ISLAND = Object.freeze({ x: W(170), z: W(-78), rx: W(27), rz: W(24) });
+export function onGangwonIsland(x, z) {
+  const { x: cx, z: cz, rx, rz } = GANGWON_ISLAND;
+  return ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1;
+}
 // 구 중심(c)도 넓힌 좌표로
 const GU = GU0.map((g) => ({ ...g, c: WXZ(g.c) }));
 const GI = Object.fromEntries(GU.map((g, i) => [g.name, i]));
@@ -162,6 +169,23 @@ export class SeoulMap {
     this.transport = planTransport(this);
     this.roadClass = this.transport.roadClass;
     this.railReserve = this.transport.railReserve;
+    this.paintGangwonIsland();
+  }
+
+  paintGangwonIsland() {
+    const { x, z, rx, rz } = GANGWON_ISLAND;
+    this.each(x - rx - 1, x + rx + 1, z - rz - 1, z + rz + 1, (k, cx, cz) => {
+      if (!onGangwonIsland(cx, cz) || this.tile[k] !== T.WATER || this.wk[k] !== WK.OUT) return;
+      const edge = Math.hypot((cx - x) / rx, (cz - z) / rz);
+      this.tile[k] = edge > 0.85 ? T.SAND : T.GRASS;
+      this.wk[k] = WK.NONE;
+      this.gu[k] = -1;
+      // 중앙 카지노와 남쪽 선착장 사이에는 나무·꽃을 생성하지 않는다.
+      if (Math.abs(cx - x) < 14 && cz > z - 12 && cz < z + 19) {
+        this.zone[k] = ZN.LANDMARK;
+        this.tile[k] = cz < z + 8 ? T.PLAZA : T.PATH;
+      }
+    });
   }
 
   i(tx, tz) { return tz * NX + tx; }
@@ -195,7 +219,8 @@ export class SeoulMap {
       }
     }
     for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
-      const sx = Math.min(NX0 - 1, Math.floor((tx + 0.5) / WORLD_SCALE)), sz = Math.min(NZ0 - 1, Math.floor((tz + 0.5) / WORLD_SCALE));
+      const sx = Math.floor((tx + 0.5) / WORLD_SCALE), sz = Math.min(NZ0 - 1, Math.floor((tz + 0.5) / WORLD_SCALE));
+      if (sx >= NX0) { const id = this.i(tx, tz); this.tile[id] = T.WATER; this.wk[id] = WK.OUT; continue; }
       const ch = String.fromCharCode(src[sz * NX0 + sx]), id = this.i(tx, tz);
       if (ch === '~') { this.tile[id] = T.WATER; this.wk[id] = WK.HAN; }
       else if (ch === '.') { this.tile[id] = T.WATER; this.wk[id] = WK.OUT; }

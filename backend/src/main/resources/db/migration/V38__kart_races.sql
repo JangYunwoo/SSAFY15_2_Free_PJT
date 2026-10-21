@@ -1,5 +1,5 @@
 -- ============================================================================
---  V37 카트 레이스 상세 기록 (backend/docs/kart-races.md)
+--  V38 카트 레이스 상세 기록 (backend/docs/kart-races.md)
 --
 --   - kart_races : 회원 한 명의 레이스 한 판. (player_id, race_id) 가 유일하다.
 --       보상은 기존 business_operations(KART_RACE) + coin_transactions(GAME_REWARD, PRIMARY) 로만 남긴다.
@@ -10,7 +10,7 @@
 --   - vehicle_id 는 FK 가 아닌 텍스트다. 차를 지우거나 팔아도 지난 기록은 남아야 한다.
 --
 --  검사 제약은 서버 검증(KartRaceRules)과 같은 범위를 DB 에서도 막는다.
---  번호: main 의 V29__property_economy 와 겹치지 않도록 main 의 마지막(V36) 다음 번호로 둔다.
+--  번호: 먼저 병합된 협동 건설의 V37 다음 번호로 둔다.
 -- ============================================================================
 
 CREATE TABLE kart_races (

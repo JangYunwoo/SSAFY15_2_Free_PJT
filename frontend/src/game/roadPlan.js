@@ -4,12 +4,14 @@
 //  → 차수 제한 최소 신장 트리 → 커버리지 앵커 → 우회·막다른 길 보조 간선 → 칸 단위 A* 로 도로 타일
 //  선로 예약대(railReserve)는 포털 개구부 말고는 절대 지나가지 않음
 // ============================================================
-import { NX, NZ, HX, HZ, T, WK, ZN, EX, RC, W, WORLD_SCALE } from './mapConst.js';
+import { NX, NZ, NX0, HX, HZ, T, WK, ZN, EX, RC, W, WORLD_SCALE } from './mapConst.js';
 import { DIRS, gridPath, labelRegions } from './gridSearch.js';
 
 export { DIRS, gridPath, labelRegions };
 
 const N = NX * NZ;
+// 추가된 동쪽 외해에는 도로가 없고, 강원 섬도 교통 계획 이후에 칠한다.
+const ROAD_NX = Math.round(NX0 * WORLD_SCALE);
 // 차선 1개 = 1칸(차 폭 0.75 + 여유). 동네길(LOCAL) 2차선 = 2칸, 큰길(ARTERIAL) 4차선 = 4칸
 export const LANES = [0, 2, 4];                                                       // roadClass → 차선 수
 export const HALF = [0, 0.95, 1.95];                                                  // roadClass → 반폭 (칸)
@@ -46,7 +48,9 @@ export function streamGuard() {
 // 도로를 깔 수 있는 칸의 비용 (Infinity = 금지)
 export function roadBaseCost(m, reserve, guard = streamGuard()) {
   const c = new Float32Array(N);
-  for (let k = 0; k < N; k++) {
+  c.fill(Infinity);
+  for (let z0 = 0; z0 < NZ; z0++) for (let x0 = 0; x0 < ROAD_NX; x0++) {
+    const k = z0 * NX + x0;
     const t = m.tile[k], z = m.zone[k], ex = m.express[k];
     let v;
     if (reserve[k]) v = Infinity;
@@ -329,8 +333,8 @@ export function planRoads(m, rail, { banPortals = new Set() } = {}) {
     };
     // 처음 계산: 칸 가능 여부를 한 번 표로 만들고, 2×2 는 네 칸, 4×4 는 2×2 네 개로 (16칸을 다 보지 않음)
     const base = cls === RC.LOCAL ? null : BL[RC.LOCAL];
-    for (let q = 0; q < N; q++) {
-      const x = tx(q), z = tz(q);
+    for (let z = 0; z < NZ; z++) for (let x = 0; x < ROAD_NX; x++) {
+      const q = z * NX + x;
       if (x + lo < 0 || z + lo < 0 || x + hi >= NX || z + hi >= NZ) continue;
       if (!base) {
         const a = OK[q], b = OK[q + 1], c = OK[q + NX], d = OK[q + NX + 1];
@@ -343,7 +347,10 @@ export function planRoads(m, rail, { banPortals = new Set() } = {}) {
     const costAt = (q) => { let c = 0; for (let i = 0; i < D.length; i++) { const v = costL(q + D[i]); if (v > c) c = v; } return c; };
     // 2×2 블록 비용은 표로 들고 있다가 칸 비용이 바뀔 때(도로를 깔 때·금지할 때) 그 칸을 품은 블록만 고침
     const bc = cls === RC.LOCAL ? new Float32Array(N) : null;
-    if (bc) for (let q = 0; q < N; q++) if (ok[q]) bc[q] = costAt(q);
+    if (bc) for (let z = 0; z < NZ; z++) for (let x = 0; x < ROAD_NX; x++) {
+      const q = z * NX + x;
+      if (ok[q]) bc[q] = costAt(q);
+    }
     return {
       ok, wetA: wet,
       valid: (q) => ok[q] === 1,
@@ -355,7 +362,11 @@ export function planRoads(m, rail, { banPortals = new Set() } = {}) {
     };
   };
   const OK = new Uint8Array(N), WET = new Uint8Array(N);
-  for (let q = 0; q < N; q++) { OK[q] = okL(q) ? 1 : 0; WET[q] = m.tile[q] === T.WATER ? 1 : 0; }
+  for (let z = 0; z < NZ; z++) for (let x = 0; x < ROAD_NX; x++) {
+    const q = z * NX + x;
+    OK[q] = okL(q) ? 1 : 0;
+    WET[q] = m.tile[q] === T.WATER ? 1 : 0;
+  }
   const BL = {};
   BL[RC.LOCAL] = blockOf(RC.LOCAL); BL[RC.ARTERIAL] = blockOf(RC.ARTERIAL);
   let narrowEdges = 0;

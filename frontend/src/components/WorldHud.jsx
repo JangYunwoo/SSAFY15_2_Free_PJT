@@ -9,6 +9,7 @@ import PropertyPanel from './PropertyPanel.jsx';
 import GaragePanel from './GaragePanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
 import MapSearch from './MapSearch.jsx';
+import CasinoPanel from './CasinoPanel.jsx';
 import ExitConfirm from './ExitConfirm.jsx';
 import ChatBox from './ChatBox.jsx';
 import { MARKET_CAMERAS } from '../game/marketCamera.js';
@@ -112,6 +113,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       {dialog && <Dialog engine={engine} dialog={dialog} />}
       {!inside && <CoopPanel engine={engine} />}
       <SubwayPanel engine={engine} />
+      <CasinoPanel engine={engine} />
       <BagPanel engine={engine} />
       <QuestLog engine={engine} />
       <ShopPanel engine={engine} />

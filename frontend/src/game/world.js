@@ -3,10 +3,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN, drawAsphalt } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
-import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, ACTOR, W as wide, WXZ, WORLD_SCALE, nearLandmark } from './seoulMap.js';
+import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, ACTOR, W as wide, WXZ, WORLD_SCALE, nearLandmark, onGangwonIsland } from './seoulMap.js';
 import { buildTrees, buildBridges, vcMat, treeGeometry } from './city.js';
 import { flowerGeometries, lampGeometries } from './nature.js';
 import { buildLandmarks } from './landmarks.js';
+import { buildGangwonCasino } from './gangwonCasino.js';
 import { buildVillagers } from './npcs.js';
 import { buildProps } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
@@ -179,6 +180,7 @@ export class World {
     this.buildWater();
     buildBridges(this, this.map);
     buildLandmarks(this, this.map);
+    buildGangwonCasino(this);
     this.buildRiverSpots();
     this.scatter();
     this.buildLife();
@@ -188,6 +190,7 @@ export class World {
 
   tileAt(x, z) { return this.map.tileAt(x, z); }
   placeName(x, z) {
+    if (onGangwonIsland(x, z)) return '강원 아일랜드';
     const m = this.map, [tx, tz] = m.t(x, z);
     if (!m.inb(tx, tz)) return '바다';
     const k = m.i(tx, tz);
@@ -198,6 +201,7 @@ export class World {
   }
   // 강북 / 강남 / 한강 (HUD 작은 딱지)
   areaName(x, z) {
+    if (onGangwonIsland(x, z)) return '강원 아일랜드';
     const m = this.map, [tx, tz] = m.t(x, z);
     if (!m.inb(tx, tz)) return '바다';
     const k = m.i(tx, tz);
@@ -345,6 +349,7 @@ export class World {
     tex.anisotropy = 8;
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, NX / 2, NZ / 2), groundDetailMat(toonMat({ map: tex, alphaTest: 0.5 })));
     ground.rotation.x = -Math.PI / 2;
+    ground.position.x = NX / 2 - HX;
     this.scene.add(ground);
     this.groundMesh = ground;
 
@@ -703,7 +708,7 @@ export class World {
     const r = this.r, m = this.map;
     const fpos = [];
     for (let i = 0; i < 40000 * WORLD_SCALE ** 2 && fpos.length < 6000 * WORLD_SCALE ** 2; i++) { // 넓힌 만큼 꽃도 같은 밀도로
-      const x = (r() - 0.5) * NX, z = (r() - 0.5) * NZ;
+      const x = (r() - 0.5) * (HX * 2), z = (r() - 0.5) * NZ;
       const [tx, tz] = m.t(x, z);
       if (!m.inb(tx, tz)) continue;
       const k = m.i(tx, tz);

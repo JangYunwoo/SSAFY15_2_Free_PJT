@@ -4,7 +4,7 @@
 기존 `/api/players/{id}/records`, 미니게임 공통 제출, `GameCatalog` 는 바꾸지 않았다.
 
 코드: `com.ssafy.seoulisland.kart` (`KartRaceController`, `KartRaceService`, `KartRaceRules`, `KartRaceDtos`,
-`KartRaceException`, `KartRaceExceptionHandler`). 마이그레이션: `V37__kart_races.sql`.
+`KartRaceException`, `KartRaceExceptionHandler`). 마이그레이션: `V38__kart_races.sql`.
 
 ## 요청
 
@@ -40,7 +40,7 @@
 | 완주 `dnf=false` | `finishRank` 1~4, `completedLaps`=3, `checkpointCount`=24, 0 < `finishTime` ≤ 300, 0 < `bestLapTime` ≤ `finishTime` |
 | DNF `dnf=true` | `finishRank`=null, `finishTime`=null, `completedLaps` 0~2, `laps*8 ≤ checkpointCount ≤ laps*8+8`, `bestLapTime` 은 1바퀴 이상이면 필수(0 < x ≤ 300), 0바퀴면 null |
 
-서버 물리 재현이나 부정행위 탐지는 하지 않는다. 범위와 모순만 본다. 같은 규칙을 V37 검사 제약(`ck_kart_race_*`)도 막는다.
+서버 물리 재현이나 부정행위 탐지는 하지 않는다. 범위와 모순만 본다. 같은 규칙을 V38 검사 제약(`ck_kart_race_*`)도 막는다.
 
 ## 보상 (서버 계산만)
 
@@ -93,7 +93,7 @@ null 은 `~`, 시간은 소수 셋째 자리 고정). `business_operations.reque
   `DataAccessResourceFailureException`, 수렴하지 못한 유일 제약 위반) → 503 + `Retry-After: 1`
   `{"code":"RACE_SAVE_UNAVAILABLE","message":"...","requestId":"...","retryable":true}`. 같은 키·같은 본문으로 다시 보내면 된다.
 
-## 마이그레이션 `V37__kart_races.sql`
+## 마이그레이션 `V38__kart_races.sql`
 
 `kart_races` 표 하나와 부분 인덱스 두 개. 주요 열: `player_id`(FK players), `race_id` uuid, `business_operation_id`(FK, 유일),
 `request_hash` char(64), 입력 필드 전부(`finish_time`·`best_lap_time`·`offroad_time` 은 NUMERIC(6,3)), `awarded_coins`,
@@ -106,4 +106,4 @@ null 은 `~`, 시간은 소수 셋째 자리 고정). `business_operations.reque
 - `KartRaceRulesTest` — 검증 규칙별 경계, 보상 공식, 정본 해시 (DB 없음)
 - `KartRaceExceptionHandlerTest` — 503/409 매핑
 - `KartRaceApiTest` — 실제 HTTP·세션·PostgreSQL(Testcontainers): 첫 저장·재전송·충돌·DNF·최고 기록·400·401 (`./gradlew test`)
-- `KartRacePostgresTest` (`@Tag("postgres")`) — 8스레드 동시 중복(같은 키 / 같은 raceId 다른 키), V37 적용, 검사 제약 (`./gradlew postgresTest`)
+- `KartRacePostgresTest` (`@Tag("postgres")`) — 8스레드 동시 중복(같은 키 / 같은 raceId 다른 키), V38 적용, 검사 제약 (`./gradlew postgresTest`)

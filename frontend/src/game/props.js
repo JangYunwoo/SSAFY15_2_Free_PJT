@@ -70,6 +70,8 @@ export function buildProps(world) {
   const benchTaken = new Set();
   for (let tz = 1; tz < NZ - 1; tz++) for (let tx = 1; tx < NX - 1; tx++) {
     const k = m.i(tx, tz), t = m.tile[k], zone = m.zone[k];
+    // 카지노 섬에는 서울 본토용 벤치·화분을 무작위로 놓지 않는다.
+    if (m.gu[k] < 0) continue;
     if (zone === ZN.FOREST) continue;
     const cx = tx + 0.5 - HX, cz = tz + 0.5 - HZ;
     if (t === T.GRASS && zone !== ZN.LANDMARK) {

@@ -68,7 +68,7 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   const w = fakeWorld(true);
   Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) }); // World.spawn
   // 나무 대신 고정 규칙으로 심은 장식 충돌체 (배치 간격이 장식을 계속 보는지 확인)
-  for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
+  for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < 396; tx++) {
     if (map.tile[map.i(tx, tz)] === T.GRASS && (tx * 31 + tz * 17) % 23 === 0) w.addCollider({ type: 'c', x: tx + 0.5 - HX, z: tz + 0.5 - HZ, r: 0.42, decor: true });
   }
   const seeded = w.colliders.length;

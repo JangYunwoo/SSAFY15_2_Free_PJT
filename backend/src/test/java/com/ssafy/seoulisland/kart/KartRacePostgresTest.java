@@ -30,7 +30,7 @@ import com.ssafy.seoulisland.kart.KartRaceDtos.KartRaceRequest;
 import com.ssafy.seoulisland.kart.KartRaceDtos.KartRaceResponse;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
-/** 실제 PostgreSQL 에서 동시 중복 요청 수렴 · V37 적용 · 검사 제약을 확인한다. */
+/** 실제 PostgreSQL 에서 동시 중복 요청 수렴 · V38 적용 · 검사 제약을 확인한다. */
 @Tag("postgres")
 @SpringBootTest
 @ActiveProfiles("test")
@@ -110,11 +110,11 @@ class KartRacePostgresTest {
     }
 
     @Test
-    void V37_가_적용되어_있다() {
-        assertThat(db.sql("SELECT success FROM flyway_schema_history WHERE version='37'").query(Boolean.class).single())
+    void V38_이_적용되어_있다() {
+        assertThat(db.sql("SELECT success FROM flyway_schema_history WHERE version='38'").query(Boolean.class).single())
                 .isTrue();
-        assertThat(db.sql("SELECT script FROM flyway_schema_history WHERE version='37'").query(String.class).single())
-                .isEqualTo("V37__kart_races.sql");
+        assertThat(db.sql("SELECT script FROM flyway_schema_history WHERE version='38'").query(String.class).single())
+                .isEqualTo("V38__kart_races.sql");
     }
 
     @Test
