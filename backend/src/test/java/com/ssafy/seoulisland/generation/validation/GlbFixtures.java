@@ -44,6 +44,41 @@ public final class GlbFixtures {
         return car(0.0, 4.3, 1.8, 1.45);
     }
 
+    /** 도색 마스크 계약(v3 · _SI_PAINT_0)을 선언한 기준 GLB. 위 4 정점이 차체(1), 아래 4 정점이 원래 색(0) */
+    public static byte[] paintedCar() {
+        return paintedCar("vertex-weight-v1", "SCALAR", 8, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f);
+    }
+
+    /**
+     * 도색 마스크를 선언한 GLB (망가진 마스크도 만든다).
+     *
+     * @param kind    선언할 primaryPaint.kind
+     * @param type    _SI_PAINT_0 접근자 type
+     * @param count   _SI_PAINT_0 접근자 count (POSITION 은 8)
+     * @param weights BIN 에 들어갈 값
+     */
+    public static byte[] paintedCar(String kind, String type, int count, float... weights) {
+        ByteBuffer bin = ByteBuffer.allocate(weights.length * 4).order(ByteOrder.LITTLE_ENDIAN);
+        for (float weight : weights) {
+            bin.putFloat(weight);
+        }
+        String json = """
+                {"asset":{"version":"2.0"},
+                 "scene":0,"scenes":[{"nodes":[0],"extras":{"seoulislandVehicle":{
+                    "contract":"seoulisland-vehicle-v3","wheels":"embedded",
+                    "appearance":{"version":1,"primaryPaint":{"kind":"%s","attribute":"_SI_PAINT_0"}}}}}],
+                 "nodes":[{"mesh":0}],
+                 "meshes":[{"primitives":[{"attributes":{"POSITION":0,"_SI_PAINT_0":1}}]}],
+                 "materials":[{"name":"body"}],
+                 "buffers":[{"byteLength":%d}],
+                 "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":%d}],
+                 "accessors":[{"type":"VEC3","componentType":5126,"count":8,
+                               "min":[-0.9,0.0,-2.15],"max":[0.9,1.45,2.15]},
+                              {"type":"%s","componentType":5126,"count":%d,"bufferView":0}]}
+                """.formatted(kind, weights.length * 4, weights.length * 4, type, count);
+        return glb(json, bin.array());
+    }
+
     /** 임의 JSON 으로 만든 GLB */
     public static byte[] withJson(String json) {
         return glb(json, null);

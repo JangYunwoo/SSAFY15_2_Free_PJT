@@ -2,6 +2,7 @@ package com.ssafy.seoulisland.generation.save;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.ssafy.seoulisland.asset.AssetLifecycleStatus;
@@ -37,8 +38,11 @@ public final class SaveDtos {
     }
 
     /**
-     * @param glbUrl       짧게 사는 signed URL. 저장 키는 내보내지 않는다.
-     * @param thumbnailUrl 썸네일이 없으면 null
+     * @param glbUrl               짧게 사는 signed URL. 저장 키는 내보내지 않는다.
+     * @param thumbnailUrl         썸네일이 없으면 null
+     * @param appearance           {@code {schemaVersion:1, paint:{primary}}} (차가 아니면 null)
+     * @param appearanceRevision   외형 리비전 (저장할 때 expectedRevision 으로 보낸다)
+     * @param appearanceCapability {@code {schemaVersion:1, primaryPaint}} — 서버 검사 결과에서만 나온다
      */
     public record AssetItem(
             UUID assetId,
@@ -47,7 +51,10 @@ public final class SaveDtos {
             VehicleTemplateRef vehicleTemplate,
             String glbUrl,
             String thumbnailUrl,
-            Instant createdAt) {
+            Instant createdAt,
+            Map<String, Object> appearance,
+            Long appearanceRevision,
+            Map<String, Object> appearanceCapability) {
     }
 
     public record ActiveVehicleRequest(
@@ -76,10 +83,13 @@ public final class SaveDtos {
             VehicleTemplateDetail vehicleTemplate,
             String glbUrl,
             String thumbnailUrl,
-            Instant updatedAt) {
+            Instant updatedAt,
+            Map<String, Object> appearance,
+            Long appearanceRevision,
+            Map<String, Object> appearanceCapability) {
 
         public static ActiveVehicleDetail none(UUID worldId) {
-            return new ActiveVehicleDetail(worldId, null, null, null, null, null);
+            return new ActiveVehicleDetail(worldId, null, null, null, null, null, null, null, null);
         }
     }
 

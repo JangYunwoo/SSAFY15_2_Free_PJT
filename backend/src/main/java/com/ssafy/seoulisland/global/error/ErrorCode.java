@@ -14,6 +14,10 @@ public enum ErrorCode {
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "요청 값이 올바르지 않습니다."),
     INVALID_VIEW_SET(HttpStatus.BAD_REQUEST, "FRONT 사진 1장이 필요하고 같은 방향을 두 번 넣을 수 없습니다."),
     UNSUPPORTED_FILE(HttpStatus.BAD_REQUEST, "지원하지 않는 파일입니다."),
+    /** 차 외형 값이 v1 규칙에 맞지 않는다. details.field 에 어느 값인지 담는다. (차량 색상 MVP) */
+    INVALID_APPEARANCE(HttpStatus.BAD_REQUEST, "외형 값이 올바르지 않습니다."),
+    /** 모르는 외형 schemaVersion. (차량 색상 MVP) */
+    UNSUPPORTED_APPEARANCE_SCHEMA(HttpStatus.BAD_REQUEST, "지원하지 않는 외형 형식입니다."),
 
     /* 401 — 인증 없음·만료 */
     AUTH_REQUIRED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
@@ -23,6 +27,8 @@ public enum ErrorCode {
 
     /* 404 — 대상 없음 또는 타인 리소스 숨김 */
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없습니다."),
+    /** 내 차가 아니거나(타인 차 숨김) 자동차가 아니거나 인스턴스가 없다. (차량 색상 MVP) */
+    VEHICLE_NOT_FOUND(HttpStatus.NOT_FOUND, "자동차를 찾을 수 없습니다."),
 
     /* 409 — 현재 상태 충돌 */
     ALREADY_CLAIMED(HttpStatus.CONFLICT, "이미 처리된 요청입니다."),
@@ -35,6 +41,12 @@ public enum ErrorCode {
     STALE_VERSION(HttpStatus.CONFLICT, "오래된 버전입니다. 최신 상태를 다시 받아 주세요."),
     /** worker lease 토큰·소유자 불일치 또는 만료. (문서에 없는 신규 코드 — D-22) */
     LEASE_INVALID(HttpStatus.CONFLICT, "작업 임대 정보가 올바르지 않습니다."),
+    /** 지금 쓸 수 있는(ACTIVE) 차가 아니다. (차량 색상 MVP) */
+    VEHICLE_NOT_ACTIVE(HttpStatus.CONFLICT, "지금 쓸 수 있는 자동차가 아닙니다."),
+    /** 외형 리비전이 그사이 바뀌었다. details 에 서버의 현재 외형·리비전을 담는다. (차량 색상 MVP) */
+    APPEARANCE_REVISION_CONFLICT(HttpStatus.CONFLICT, "다른 곳에서 먼저 외형을 바꿨습니다. 최신 상태를 확인해 주세요."),
+    /** 이 차 모델은 검증된 도색 마스크가 없어 색을 바꿀 수 없다. (차량 색상 MVP) */
+    APPEARANCE_NOT_SUPPORTED(HttpStatus.CONFLICT, "이 차 모델은 아직 차체 색 바꾸기를 지원하지 않습니다."),
 
     /* 422 — 업무 규칙 불충족 */
     ARTIFACT_NOT_READY(HttpStatus.UNPROCESSABLE_CONTENT, "검사를 통과한 결과가 아직 없습니다."),

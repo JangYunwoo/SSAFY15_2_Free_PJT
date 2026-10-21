@@ -1,0 +1,113 @@
+package com.ssafy.seoulisland.vehicle;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import com.ssafy.seoulisland.global.error.ApiV1Exception;
+import com.ssafy.seoulisland.global.error.ErrorCode;
+import com.ssafy.seoulisland.vehicle.VehicleAppearance.Appearance;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/** 외형 v1 규칙: 쓰기는 엄격, 읽기는 관대, 능력은 허용 목록 하나만 (fail closed). */
+class VehicleAppearanceTest {
+
+    private final JsonMapper json = JsonMapper.builder().build();
+
+    private Appearance write(String raw) {
+        return VehicleAppearance.parseWrite(json.readTree(raw), json);
+    }
+
+    private void rejected(String raw, ErrorCode code, String field) {
+        assertThatThrownBy(() -> write(raw))
+                .isInstanceOfSatisfying(ApiV1Exception.class, e -> {
+                    assertThat(e.code()).isEqualTo(code);
+                    if (field != null) {
+                        assertThat(e.details()).containsEntry("field", field);
+                    }
+                });
+    }
+
+    @Test
+    @DisplayName("색은 대문자로 정규화하고 null 은 원본 색(초기화)이다")
+    void 정규화와_초기화() {
+        assertThat(write("{\"schemaVersion\":1,\"paint\":{\"primary\":\"#5aa9e6\"}}").primary()).isEqualTo("#5AA9E6");
+        assertThat(write("{\"schemaVersion\":1,\"paint\":{\"primary\":null}}").primary()).isNull();
+        assertThat(Appearance.ORIGINAL.view()).isEqualTo(java.util.Map.of("schemaVersion", 1,
+                "paint", java.util.Collections.singletonMap("primary", null)));
+    }
+
+    @Test
+    @DisplayName("잘못된 색 · 모르는 키 · 빠진 값은 INVALID_APPEARANCE 와 필드를 돌려준다")
+    void 잘못된_값() {
+        rejected("{\"schemaVersion\":1,\"paint\":{\"primary\":\"red\"}}", ErrorCode.INVALID_APPEARANCE, "appearance.paint.primary");
+        rejected("{\"schemaVersion\":1,\"paint\":{\"primary\":\"#12345\"}}", ErrorCode.INVALID_APPEARANCE, "appearance.paint.primary");
+        rejected("{\"schemaVersion\":1,\"paint\":{\"primary\":123456}}", ErrorCode.INVALID_APPEARANCE, "appearance.paint.primary");
+        rejected("{\"schemaVersion\":1,\"paint\":{}}", ErrorCode.INVALID_APPEARANCE, "appearance.paint.primary");
+        rejected("{\"schemaVersion\":1,\"paint\":{\"primary\":null,\"secondary\":\"#000000\"}}", ErrorCode.INVALID_APPEARANCE, "appearance.paint.secondary");
+        rejected("{\"schemaVersion\":1,\"paint\":{\"primary\":null},\"wheels\":\"x\"}", ErrorCode.INVALID_APPEARANCE, "appearance.wheels");
+        rejected("{\"schemaVersion\":1}", ErrorCode.INVALID_APPEARANCE, "appearance.paint");
+        rejected("{\"paint\":{\"primary\":null}}", ErrorCode.INVALID_APPEARANCE, "appearance.schemaVersion");
+        rejected("[1]", ErrorCode.INVALID_APPEARANCE, "appearance");
+    }
+
+    @Test
+    @DisplayName("모르는 schemaVersion 은 UNSUPPORTED_APPEARANCE_SCHEMA")
+    void 모르는_스키마() {
+        rejected("{\"schemaVersion\":2,\"paint\":{\"primary\":null}}", ErrorCode.UNSUPPORTED_APPEARANCE_SCHEMA, null);
+        rejected("{\"schemaVersion\":\"1\",\"paint\":{\"primary\":null}}", ErrorCode.UNSUPPORTED_APPEARANCE_SCHEMA, null);
+    }
+
+    @Test
+    @DisplayName("2048 바이트를 넘는 외형은 거부한다")
+    void 크기_제한() {
+        String big = "{\"schemaVersion\":1,\"paint\":{\"primary\":null,\"x\":\"" + "a".repeat(2100) + "\"}}";
+        rejected(big, ErrorCode.INVALID_APPEARANCE, "appearance");
+    }
+
+    @Test
+    @DisplayName("읽기는 모르는 미래 키를 무시하고, 깨진 값은 원본 색으로 읽는다")
+    void 관대한_읽기() {
+        assertThat(VehicleAppearance.read("{}", json)).isEqualTo(Appearance.ORIGINAL);
+        assertThat(VehicleAppearance.read(null, json)).isEqualTo(Appearance.ORIGINAL);
+        assertThat(VehicleAppearance.read("not json", json)).isEqualTo(Appearance.ORIGINAL);
+        assertThat(VehicleAppearance.read("{\"schemaVersion\":1,\"paint\":{\"primary\":\"#abcdef\",\"secondary\":\"#000000\"},\"decals\":[]}", json).primary())
+                .isEqualTo("#ABCDEF");
+        assertThat(VehicleAppearance.read("{\"schemaVersion\":1,\"paint\":{\"primary\":\"blue\"}}", json)).isEqualTo(Appearance.ORIGINAL);
+        assertThat(VehicleAppearance.read("{\"schemaVersion\":9,\"paint\":{\"primary\":\"#abcdef\"}}", json)).isEqualTo(Appearance.ORIGINAL);
+    }
+
+    @Test
+    @DisplayName("능력은 정확히 vertex-weight-v1 만 지원이다 (모르는 값은 막는다)")
+    void 능력_fail_closed() {
+        assertThat(VehicleAppearance.readCapability(VehicleAppearance.SUPPORTED_CAPABILITY_JSON, json).supportsPrimaryPaint()).isTrue();
+        assertThat(VehicleAppearance.readCapability(VehicleAppearance.UNSUPPORTED_CAPABILITY_JSON, json).supportsPrimaryPaint()).isFalse();
+        for (String raw : new String[] {
+                "{\"schemaVersion\":1,\"primaryPaint\":\"vertex-weight-v2\"}",
+                "{\"schemaVersion\":1,\"primaryPaint\":\"VERTEX-WEIGHT-V1\"}",
+                "{\"schemaVersion\":2,\"primaryPaint\":\"vertex-weight-v1\"}",
+                "{\"primaryPaint\":\"vertex-weight-v1\"}",
+                "{}", "garbage", null}) {
+            assertThat(VehicleAppearance.readCapability(raw, json).supportsPrimaryPaint()).as(raw).isFalse();
+            assertThat(VehicleAppearance.readCapability(raw, json).primaryPaint()).isEqualTo("unsupported");
+        }
+    }
+
+    @Test
+    @DisplayName("저장할 때 능력은 통과한 검사 보고서의 값만 옮긴다")
+    void 검사_보고서에서_능력() {
+        assertThat(VehicleAppearance.capabilityJsonFromValidationReport(
+                "{\"passed\":true,\"appearanceCapability\":{\"schemaVersion\":1,\"primaryPaint\":\"vertex-weight-v1\"}}", json))
+                .isEqualTo(VehicleAppearance.SUPPORTED_CAPABILITY_JSON);
+        assertThat(VehicleAppearance.capabilityJsonFromValidationReport(
+                "{\"passed\":false,\"appearanceCapability\":{\"schemaVersion\":1,\"primaryPaint\":\"vertex-weight-v1\"}}", json))
+                .isEqualTo(VehicleAppearance.UNSUPPORTED_CAPABILITY_JSON);
+        assertThat(VehicleAppearance.capabilityJsonFromValidationReport("{\"passed\":true}", json))
+                .isEqualTo(VehicleAppearance.UNSUPPORTED_CAPABILITY_JSON);
+        assertThat(VehicleAppearance.capabilityJsonFromValidationReport(null, json))
+                .isEqualTo(VehicleAppearance.UNSUPPORTED_CAPABILITY_JSON);
+    }
+}

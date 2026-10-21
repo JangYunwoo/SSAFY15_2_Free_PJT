@@ -404,6 +404,64 @@ class GlbValidatorTest {
         assertThat(report.failures().toString()).contains("POSITION");
     }
 
+    // --- 차체 도색 마스크 --------------------------------------------------
+
+    @Test
+    @DisplayName("검증된 _SI_PAINT_0 마스크를 선언한 GLB 는 vertex-weight-v1 능력을 얻는다")
+    void 도색_마스크_능력() {
+        GlbValidator.Report report = validate(GlbFixtures.paintedCar());
+
+        assertThat(report.failures()).isEmpty();
+        assertThat(report.primaryPaint()).isEqualTo("vertex-weight-v1");
+        assertThat(report.checked()).contains("primaryPaint");
+    }
+
+    @Test
+    @DisplayName("마스크를 선언하지 않은 예전 GLB 는 통과하지만 unsupported 다")
+    void 예전_GLB는_unsupported() {
+        GlbValidator.Report report = validate(GlbFixtures.car());
+
+        assertThat(report.passed()).isTrue();
+        assertThat(report.primaryPaint()).isEqualTo("unsupported");
+    }
+
+    @Test
+    @DisplayName("선언했지만 망가진 마스크(범위 밖 · NaN · 타입 · 개수 · 모르는 종류)는 거부한다")
+    void 망가진_마스크는_거부() {
+        byte[][] broken = {
+                GlbFixtures.paintedCar("vertex-weight-v1", "SCALAR", 8, 1f, 1f, 1f, 1.5f, 0f, 0f, 0f, 0f),
+                GlbFixtures.paintedCar("vertex-weight-v1", "SCALAR", 8, 1f, 1f, 1f, -0.1f, 0f, 0f, 0f, 0f),
+                GlbFixtures.paintedCar("vertex-weight-v1", "SCALAR", 8, 1f, Float.NaN, 1f, 1f, 0f, 0f, 0f, 0f),
+                GlbFixtures.paintedCar("vertex-weight-v1", "VEC2", 4, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f),
+                GlbFixtures.paintedCar("vertex-weight-v1", "SCALAR", 7, 1f, 1f, 1f, 1f, 0f, 0f, 0f),
+                GlbFixtures.paintedCar("vertex-weight-v9", "SCALAR", 8, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f),
+        };
+        for (byte[] glb : broken) {
+            GlbValidator.Report report = validate(glb);
+            assertThat(report.passed()).isFalse();
+            assertThat(report.primaryPaint()).isEqualTo("unsupported");
+        }
+    }
+
+    @Test
+    @DisplayName("마스크를 선언했는데 속성이 없으면 거부한다")
+    void 선언만_있고_속성이_없으면_거부() {
+        byte[] glb = GlbFixtures.withJson("""
+                {"asset":{"version":"2.0"},
+                 "scene":0,"scenes":[{"nodes":[0],"extras":{"seoulislandVehicle":{"contract":"seoulisland-vehicle-v3",
+                    "appearance":{"version":1,"primaryPaint":{"kind":"vertex-weight-v1","attribute":"_SI_PAINT_0"}}}}}],
+                 "nodes":[{"mesh":0}],
+                 "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
+                 "accessors":[{"type":"VEC3","componentType":5126,"count":8,
+                               "min":[-0.9,0.0,-2.15],"max":[0.9,1.45,2.15]}]}
+                """);
+
+        GlbValidator.Report report = validate(glb);
+
+        assertThat(report.passed()).isFalse();
+        assertThat(report.failures().toString()).contains("_SI_PAINT_0");
+    }
+
     private static byte[] png(int width, int height) throws Exception {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
