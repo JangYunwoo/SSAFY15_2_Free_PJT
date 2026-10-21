@@ -4,6 +4,7 @@ import { GU, ROWS } from './seoulData.js';
 import { rng } from './rng.js';
 import { NX, NZ, HX, HZ, T, WK, ZN, EX, RC, geo } from './mapConst.js';
 import { planTransport } from './transportPlan.js';
+import { isRoadSpeedTile } from './roadPlan.js';
 
 export { NX, NZ, GU, HX, HZ, T, WK, ZN, EX, RC, geo };
 // 맵 배율: 맵(칸·건물·나무)은 그대로 두고 섬 위의 사람·차·카메라를 1/MAP_SCALE 로 줄여서
@@ -157,6 +158,8 @@ export class SeoulMap {
   guAt(x, z) { const [tx, tz] = this.t(x, z); return this.inb(tx, tz) ? this.gu[this.i(tx, tz)] : -1; }
   isLand(k) { return this.tile[k] !== T.WATER && this.tile[k] !== T.BRIDGE; }
   expressAt(x, z) { const [tx, tz] = this.t(x, z); return this.inb(tx, tz) ? this.express[this.i(tx, tz)] : EX.NONE; }
+  // 차 정상 속도 땅: 시멘트 차도(roadClass) · 광장 · 다리 · 강변도로 (황토 보행로는 비포장)
+  roadSpeedAt(x, z) { const [tx, tz] = this.t(x, z); return this.inb(tx, tz) && isRoadSpeedTile(this, this.i(tx, tz)); }
   // 사람이 못 들어가는 자동차 전용 칸 (건널목 제외)
   carOnly(x, z) { return this.expressAt(x, z) === EX.ROAD; }
   // 건널목 열기: (x, z) 반경 r 안의 강변도로 칸을 사람도 건널 수 있게

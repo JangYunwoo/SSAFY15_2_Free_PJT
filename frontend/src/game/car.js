@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { rbox, toonMat, basic, blobShadow } from './toon.js';
 import { T, ACTOR, EX } from './seoulMap.js';
 import { nearSmallBridge } from './terrainSurface.js';
-import { isRoadSpeedTile } from './roadPlan.js';
 import { sfx } from './sfx.js';
 import { carSpeedLimit, isShiftHeld, movementSteps } from './movementSpeed.js';
 
@@ -135,8 +134,7 @@ export class Car {
     const steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     const boost = isShiftHeld(keys);
     // 정상 속도: 시멘트 차도(roadClass) · 광장 · 다리 · 강변도로. 황토 보행로(T.PATH)·풀밭은 비포장 속도
-    const m = this.world.map, [tx, tz] = m.t(this.pos.x, this.pos.z);
-    const road = m.inb(tx, tz) && isRoadSpeedTile(m, m.i(tx, tz));
+    const road = this.world.map.roadSpeedAt(this.pos.x, this.pos.z);
     const express = this.world.map.expressAt(this.pos.x, this.pos.z) !== EX.NONE;
     const maxV = carSpeedLimit(P, { turbo: boost, express, road });
     if (thr > 0) this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? P.accel : 3));
