@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { SeoulMap, T, NX, NZ } from '../src/game/seoulMap.js';
 import { tileHash, ROAD_KINDS, edgeDistanceAtTiles } from '../src/game/roadData.js';
+import { smoothRoads } from '../src/game/roadNetwork.js';
 
 const ROADS = JSON.parse(readFileSync(new URL('../src/data/roads.json', import.meta.url), 'utf8'));
 const map = new SeoulMap();
@@ -22,11 +23,11 @@ test('roads.json entries are well formed', () => {
   }
 });
 
-// 그린 차도(중심선 ± 반폭)가 판정 칸(roadClass) 띠에서 0.5칸 넘게 벗어나지 않음
+// 그린 차도(곡선화한 중심선 ± 반폭)가 판정 칸(roadClass) 띠에서 0.5칸 넘게 벗어나지 않음
 //  판정 칸 가운데는 그린 차도에서 0.5칸 안 (e <= 0.5), 판정 칸이 아닌 땅 칸 가운데는 그린 차도 안쪽으로 0.5칸 넘게 들어가지 않음 (e > -0.5)
 //  다리 상판·물 칸은 땅 위 차도 겉면이 그리지 않으므로 뺌
 test('drawn roads stay within 0.5 tile of the judgement tiles', () => {
-  const e = edgeDistanceAtTiles(ROADS.roads);
+  const e = edgeDistanceAtTiles(smoothRoads(ROADS.roads).map((r) => ({ ...r, points: r.curve })));
   const bad = [];
   for (let k = 0; k < NX * NZ; k++) {
     const t = map.tile[k];

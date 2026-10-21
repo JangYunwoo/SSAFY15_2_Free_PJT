@@ -16,7 +16,9 @@ import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamW
 import { passableAt, clearOfColliders } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
 import { paintRoadMarkings } from './roadMarkings.js';
-import { buildRoadSurface, roadField, ROAD_THR } from './roadSurface.js';
+import { buildRoadSurface } from './roadSurface.js';
+import { smoothRoads, bakeRoadEdges } from './roadNetwork.js';
+import ROADS from '../data/roads.json';
 import { LANES } from './roadPlan.js';
 
 // ============================================================
@@ -313,7 +315,6 @@ export class World {
       sand: this.field((k) => m.tile[k] === T.SAND),
       // 황토 보행로(T.PATH)와 시멘트 차도(T.ROAD, 강변도로 제외)는 따로 그림
       path: this.field((k) => m.tile[k] === T.PATH),
-      road: roadField((k) => m.tile[k] === T.ROAD && m.express[k] === EX.NONE), // 계단 없이 곧게 펴서 그리는 차도 값 (roadSurface.js)
       plaza: this.field((k) => m.tile[k] === T.PLAZA),
       soil: this.field((k) => m.tile[k] === T.SOIL),
       express: this.field((k) => m.express[k] === EX.ROAD),
@@ -345,24 +346,33 @@ export class World {
       express: pattern(GROUND.asphalt, blobs(GROUND.asphaltDk, 0.35, 6, 4, 3)),
       cross: pattern(GROUND.asphalt, (g) => { g.fillStyle = '#f4f1ea'; for (let x = 4; x < 64; x += 16) g.fillRect(x, 0, 8, 64); }),
     };
-    const order = [['cross', 0.5], ['express', 0.5], ['road', ROAD_THR], ['soil', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];
+    const order = [['cross', 0.5], ['express', 0.5], ['soil', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const ctx = c.getContext('2d'), img = ctx.createImageData(W, H), d = img.data;
-    const roadPx = new Uint8Array(W * H); // 차선 그리기용: 아스팔트·연석 픽셀
+    // 시멘트 차도: 땅 그림에는 칠하지 않고 (밑은 그 아래 바닥 종류), roads.json 중심선으로 구운 거리장으로 위에 따로 그림
+    //  판정 길은 아니지만 차도로 칠해진 칸(랜드마크 앞마당)은 칸 네모 그대로 · 물·다리 상판·강변도로 칸은 막음
+    const t0 = performance.now();
+    const apron = [];
+    for (let k = 0; k < NX * NZ; k++) if (m.tile[k] === T.ROAD && m.express[k] === EX.NONE && !m.roadClass[k]) apron.push(k);
+    const edges = bakeRoadEdges(smoothRoads(ROADS.roads), W, H, P, { extraTiles: apron });
+    this.roadBakeMs = performance.now() - t0;
+    // 막는 픽셀: 땅 그림이 강변도로·건널목을 칠하는 곳, 땅이 안 보이는 곳(물·다리 상판) — 땅 그림과 같은 판정이라 경계가 맞물림
+    const roadPx = new Uint8Array(W * H), block = new Uint8Array(W * H); // 차선 그리기용 차도 픽셀 · 막는 픽셀
     for (let py = 0; py < H; py++) {
       const fz = (py + 0.5) / P;
       for (let px = 0; px < W; px++) {
         const fx = (px + 0.5) / P, o = (py * W + px) * 4;
-        if (!visibleTerrain(m, F.land, STREAM, fx - HX, fz - HZ)) { d[o + 3] = 0; continue; }
+        const i = py * W + px;
+        if (!visibleTerrain(m, F.land, STREAM, fx - HX, fz - HZ)) { d[o + 3] = 0; block[i] = 1; continue; }
         let pt = PT.grass, kind = 'grass';
         for (const [name, thr] of order) {
           const v = World.sample(F[name], fx, fz);
           if (v <= thr) continue;
-          // 시멘트 차도는 땅 그림에 칠하지 않고 표시만 (roadSurface.js 가 위에 매끈하게 그림) → 밑은 그 아래 바닥 종류
-          if (name === 'road') { roadPx[py * W + px] = 1; continue; }
           kind = name; pt = PT[kind];
           break;
         }
+        if (kind === 'cross' || kind === 'express') block[i] = 1;
+        else roadPx[i] = edges[i] < 0 ? 1 : 0;
         const q = ((py & 63) * 64 + (px & 63)) * 4;
         d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = KIND_ALPHA[kind];
       }
@@ -371,7 +381,7 @@ export class World {
     const rc = m.roadClass, lanesAt = (px, py) => LANES[rc[((py / P) | 0) * NX + ((px / P) | 0)]];
     const marks = new Uint8ClampedArray(W * H * 4);
     this.roadMarkCount = paintRoadMarkings(marks, W, H, P, roadPx, lanesAt, { dashLanes: false });
-    this.roadSurface = buildRoadSurface(this.scene, { roadField: F.road, marks, road: roadPx, W, H, lanesAt });
+    this.roadSurface = buildRoadSurface(this.scene, { edges, block, marks, road: roadPx, W, H, lanesAt });
     ctx.putImageData(img, 0, 0);
     const tex = canvasTexture(c);
     tex.anisotropy = 8;
