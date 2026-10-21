@@ -21,6 +21,10 @@ export const DEFAULT_TEMPLATE = {
 
 const BRIDGE_NEAR = 1.5; // 지천 다리 칸에서 이 거리(m) 안은 다리 건너는 길로 봄 (fits 참고)
 
+// 내구도(차종 성능 프리셋, OPEN 100): 벽에 대고 미끄러질 때 남는 속도. 100 이면 0.9 (기존 주행 그대로),
+// 튼튼할수록(SUV 130) 덜 잃고 약할수록(KEI 85) 더 잃는다. 막혀서 튕기는 값(−0.2)은 모든 차 같음
+export const wallSlideKeep = (durability = 100) => 1 - 0.1 * (100 / Math.max(50, Math.min(200, durability || 100)));
+
 // 기본 겉모습: 지붕 없는 동글동글 오픈카 (앞이 +z) · 다른 주민 차(remoteCars.js)도 같이 씀
 //  mesh 마다 userData.meshTag (차량 꾸미기 템플릿 seoul-car v1 manifest.meshTags): 색을 바꿀 곳과 지킬 곳을 기계적으로 구분
 //  겉모습·크기는 그대로. 꾸미기 어댑터(vehicle/vehicleAppearance.js)가 이 표시로 차체색·보조색 mesh 를 찾는다
@@ -157,8 +161,8 @@ export class Car {
     for (let i = 0; i < steps; i++) {
       const nx = this.pos.x + hx * this.v * stride * stepDt, nz = this.pos.z + hz * this.v * stride * stepDt;
       if (this.fits(nx, nz)) { this.pos.x = nx; this.pos.z = nz; }
-      else if (this.fits(nx, this.pos.z)) { this.pos.x = nx; this.v *= 0.9; }
-      else if (this.fits(this.pos.x, nz)) { this.pos.z = nz; this.v *= 0.9; }
+      else if (this.fits(nx, this.pos.z)) { this.pos.x = nx; this.v *= wallSlideKeep(P.durability); }
+      else if (this.fits(this.pos.x, nz)) { this.pos.z = nz; this.v *= wallSlideKeep(P.durability); }
       else { if (Math.abs(this.v) > 4 && t - (this.bumpT ?? -9) > 0.6) { sfx.hurt(); this.bumpT = t; } this.v *= -0.2; break; } // 벽에 대고 누르고 있어도 쿵 소리는 가끔만
     }
     this.sync(dt, t);

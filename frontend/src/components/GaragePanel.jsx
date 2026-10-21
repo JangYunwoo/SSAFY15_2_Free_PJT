@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { ui, useUi } from '../game/ui.js';
 import DrawCanvas from './DrawCanvas.jsx';
 import DrawnVehicleBuild from './DrawnVehicleBuild.jsx';
+import DrawnRideActions from './DrawnRideActions.jsx';
+import VehicleModelShop from './VehicleModelShop.jsx';
 import { ACCEPT, checkImageFile, readImage, UPLOAD_ERRORS } from '../vehicle/drawing3d/imageInput.js';
 import { SMALL_TEXT } from './drawGuide.js';
 import VehiclePreview from './VehiclePreview.jsx';
@@ -198,14 +200,17 @@ export default function GaragePanel({ engine }) {
             내 차 {mine ? `(${mine.length})` : ''}
           </button>
           <button type="button" className={`btn${tab === 'custom' ? ' green' : ''}`} onClick={() => setTab('custom')}>꾸미기</button>
+          <button type="button" className={`btn${tab === 'shop' ? ' green' : ''}`} onClick={() => setTab('shop')}>성능 상점</button>
         </div>
+
+        {tab === 'shop' && <VehicleModelShop engine={engine} coins={coins} />}
 
         {tab === 'custom' && <VehicleCustomizationPanel engine={engine} />}
 
         {tab === 'draw' && drawn && (
           <div className="garage-body">
             <DrawnVehicleBuild request={drawn} onBack={backFromDrawn} actions={(model) => (
-              <button type="button" className="btn green big" onClick={() => { if (engine?.rideDrawnVehicle?.(model)) setDrawn(null); }}>🚗 섬에서 타기</button>
+              <DrawnRideActions onRide={(perf) => { if (engine?.rideDrawnVehicle?.(model, perf)) setDrawn(null); }} />
             )} />
           </div>
         )}

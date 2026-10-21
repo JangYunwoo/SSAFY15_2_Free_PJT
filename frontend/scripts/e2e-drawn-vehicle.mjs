@@ -7,12 +7,14 @@
 //      → 꾸미기 자동 이동: 3D 몸통 눌러 영역 고르기 · 영역 색 · 무늬 · 스티커 · 재질 · 되돌리기/다시/처음 모양으로 · 완료
 //      → 390px 모바일 폭에서 한 칸·넘침 없음
 //      → 섬에서 타기: 차고 닫힘 · 옆에 소환 · E 타기 · W 달리기 · D 조향 · E 내리기 · V 다시 부르기
+//   (--member) 새 회원으로 입장 → 성능 상점: 목록·다음 목표 · 못 사는 모델 잠김 · 구매(서버 원장 1건) · 같은 키 재전송 1번 차감
+//      · 산 성능을 그린 탈것에 입힘 · 남의 차 적용 404. 준비: 백엔드 + BACKEND_PORT 로 띄운 vite, E2E 전용 DB(--db)
 //   2) 그림 파일 올리기 (피카츄 · 공 · 변기 모양 PNG) → 각각 3D 미리보기
 //   3) 빈 판 → 기본 3D 실루엣 폴백 + 안내 (오류 화면 아님)
 //   4) 확장자만 .png 인 SVG 파일 → 업로드 거절 안내 (그림으로 쓰지 않음)
 //  결과는 JSON 한 줄씩 stdout. 실패하면 종료 코드 1
 // ============================================================
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -23,6 +25,12 @@ const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 
 const URL_ = opt('url', 'http://localhost:5173/');
 const HEADLESS = args.includes('--headless');
 const SHOTS = opt('shots', null);
+// --member: 백엔드(vite BACKEND_PORT)가 떠 있을 때 회원 흐름(성능 상점 구매 · 그 성능으로 타기)까지.
+//  E2E 전용 DB 이름(--db)에만 벨을 직접 넣는다 (API 로 줄 수 없는 준비 데이터). 기본 DB 는 건드리지 않는다
+const MEMBER = args.includes('--member');
+const DB = opt('db', 'seoulisland_drawn_e2e');
+const PG = opt('pg-container', 'seoulisland-postgres');
+const psql = (sql) => execFileSync('docker', ['exec', PG, 'psql', '-U', 'seoulisland', '-d', DB, '-tAc', sql], { encoding: 'utf8' }).trim();
 const PORT = 9234;
 const CHROME = process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(existsSync);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -94,7 +102,8 @@ async function waitFor(expr, timeout = 30000, every = 100) {
 }
 const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
 const buttonByText = (text) => `[...document.querySelectorAll('#garage button')].find((b) => b.textContent.trim() === ${JSON.stringify(text)})`;
-async function click(text) { await waitFor(buttonByText(text), 10000); await evaluate(`${buttonByText(text)}.click()`); }
+// 버튼이 생기고 눌릴 수 있게(disabled 아님) 될 때까지 기다렸다가 누른다 (목록을 받아 오는 동안 잠긴 버튼 등)
+async function click(text) { await waitFor(`${buttonByText(text)} && !${buttonByText(text)}.disabled`, 15000); await evaluate(`${buttonByText(text)}.click()`); }
 async function shot(name) {
   if (!SHOTS) return;
   mkdirSync(SHOTS, { recursive: true });
@@ -166,7 +175,20 @@ try {
   await send('Page.enable');
   await send('Page.navigate', { url: URL_ });
   await waitFor('window.__game && window.__game.api', 60000, 250);
-  // 손님으로 섬에 들어감 (백엔드 없어도 됨)
+  // 손님(백엔드 없어도 됨) 또는 --member 면 새 회원으로 섬에 들어감
+  let loginId = null, player = null;
+  if (MEMBER) {
+    loginId = 'dv' + Date.now().toString(36);
+    const me = await evaluate(`(async () => {
+      const post = (p, b) => fetch('/api/v1' + p, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+      const s = await post('/auth/signup', { loginId: '${loginId}', password: 'e2e-pass-1234', nickname: '그림${loginId.slice(-4)}' });
+      const l = await post('/auth/login', { loginId: '${loginId}', password: 'e2e-pass-1234' });
+      return { signup: s.status, login: l.status, me: await l.json() };
+    })()`);
+    check('member signup + login', me.signup === 201 && me.login === 200, { signup: me.signup, login: me.login });
+    player = me.me?.player?.id;
+    await evaluate(`__game.api.adoptAccount(${JSON.stringify(me.me)})`);
+  }
   await evaluate(`(async () => { const { defaultLook } = await import('/src/game/character.js'); await __game.api.enterWorld('그림탈것', defaultLook()); })()`);
   await waitFor(`document.querySelector('#view') && !document.querySelector('#makeScreen')`, 30000, 250);
   await sleep(1500);
@@ -265,6 +287,42 @@ try {
   cs = await carState();
   check('V summons the same drawn vehicle again', cs.body === 'drawn-vehicle-body' && (cs.x !== before.x || cs.z !== before.z) && cs.parked, { before: [before.x, before.z], after: [cs.x, cs.z] });
   await openGarage();
+
+  // 1-e) (회원) 성능 상점: 목록 · 다음 목표 → 구매(차감 · 원장 1건) → 그 성능을 지금 탄 그린 탈것에 입힘 → 멱등 재시도
+  if (MEMBER) {
+    psql(`UPDATE players SET coin_balance = 2000 WHERE id = '${player}'`);
+    await click('성능 상점');
+    await waitFor(q('#garage .vm-card'), 15000);
+    const shop = await evaluate(`({ cards: document.querySelectorAll('#garage .vm-card').length, goal: ${q('#garage .vm-goal b')}?.textContent ?? null, using: ${q('#garage .vm-card.using')}?.dataset.model ?? null })`);
+    check('store lists models by class with a next-goal card', shop.cards === 4 && shop.goal === '오픈카 고급' && shop.using === 'open-common', shop);
+    await click('스포츠카');
+    const elite = await evaluate(`(() => { const c = ${q('#garage .vm-card[data-model="sports-elite"]')}; return { status: c.querySelector('.vm-status').textContent, disabled: c.querySelector('button').disabled }; })()`);
+    check('a model the player cannot afford shows the shortfall and cannot be bought', /부족/.test(elite.status) && elite.disabled, elite);
+    await evaluate(`${q('#garage .vm-card[data-model="sports-common"] button')}.click()`);
+    await waitFor(`/보유/.test(${q('#garage .vm-card[data-model="sports-common"] .vm-status')}.textContent)`, 10000);
+    const ledger = psql(`SELECT count(*) || ',' || coalesce(sum(amount),0) FROM coin_transactions WHERE player_id = '${player}' AND reason_type = 'VEHICLE_MODEL_PURCHASE'`);
+    const bal = psql(`SELECT coin_balance FROM players WHERE id = '${player}'`);
+    check('purchase is charged once on the server ledger', ledger === '1,-800' && bal === '1200', { ledger, bal });
+    await shot('9-store');
+    // 같은 키로 다시 보내도 한 번만 (앱 API 모듈 그대로 · CSRF 포함)
+    const replay = await evaluate(`(async () => { const { purchaseVehicleModel } = await import('/src/api/vehicleModelApi.js'); const k = crypto.randomUUID();
+      const a = await purchaseVehicleModel('kei-common', k); const b = await purchaseVehicleModel('kei-common', k);
+      // 저장해 둔 응답은 jsonb 라 키 순서가 바뀔 수 있다 → 키 정렬 후 비교
+      const canon = (v) => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k2) => [k2, x[k2]])) : x));
+      return { same: canon(a) === canon(b), op: a.operationId === b.operationId, bal: b.coinBalance }; })()`);
+    check('same idempotency key → same response, charged once', replay.same && replay.op && replay.bal === 400 && psql(`SELECT coin_balance FROM players WHERE id = '${player}'`) === '400', replay);
+    // 산 성능을 지금 탄 그린 탈것에 입힘 (겉모습 그대로)
+    await evaluate(`${q('#garage .vm-card[data-model="sports-common"] button')}.click()`);
+    await waitFor(`${q('#garage .vm-card[data-model="sports-common"]')}.classList.contains('using')`, 10000);
+    cs = await carState();
+    const phys = await evaluate(`({ max: __game.car.tpl.physics.maxSpeed, dur: __game.car.tpl.physics.durability })`);
+    check('the bought SPORTS preset now drives the same drawn body', cs.body === 'drawn-vehicle-body' && phys.max === 12.5 && phys.dur === 90, { ...phys, body: cs.body });
+    // 안 가진 모델은 서버가 막는다 (클라이언트 값 불신)
+    const forged = await evaluate(`(async () => { const { applyVehicleModel } = await import('/src/api/vehicleModelApi.js');
+      try { await applyVehicleModel(crypto.randomUUID(), 'sports-elite'); return 'ok'; } catch (e) { return e.status + ':' + e.code; } })()`);
+    check('server rejects applying to a vehicle that is not mine', forged === '404:VEHICLE_NOT_FOUND', { forged });
+    await click('그리기');
+  }
 
   // 2) 그림 올리기: 피카츄 · 공 · 변기
   for (const name of ['pikachu', 'ball', 'toilet']) {

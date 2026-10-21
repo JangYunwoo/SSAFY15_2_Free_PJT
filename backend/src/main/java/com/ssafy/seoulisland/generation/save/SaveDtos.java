@@ -116,7 +116,9 @@ public final class SaveDtos {
             String code,
             int version,
             JsonNode physics,
-            JsonNode attachment) {
+            JsonNode attachment,
+            /** 이 차에 적용된 성능 모델 (V41 · 없으면 null = 템플릿 그대로). physics 는 이미 이 모델 값 */
+            JsonNode model) {
     }
 
     public record WorldSummary(UUID id, String code, String name) {

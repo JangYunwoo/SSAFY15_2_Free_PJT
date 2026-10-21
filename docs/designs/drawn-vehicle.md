@@ -1,6 +1,6 @@
 # 그린 탈것 (옆모습 그림 → 3D 탈것 → 꾸미기 → 타기)
 
-2026-10-21 · 상태: 3단계 구현
+2026-10-21 · 상태: 4단계 구현
 
 피카츄·공·변기 같은 **어떤 옆모습 그림이든** 두께 있는 3D 탈것으로 만들고, 꾸민 뒤, 섬에서 바로 타는 기능.
 기존 AI 생성(Hunyuan3D, `docs/mvp3/DRAW_YOUR_CAR.md`)은 그대로 두고, **브라우저에서 바로 도는 실루엣 압출**을 기본 경로로 더한다.
@@ -166,3 +166,50 @@ CSS 는 `style.css` 의 `.drawn-*` (기존 `--chip`·`--green`·`--accent`·`--a
 
 - 다른 주민 화면에는 기본 차로 보인다(몸통이 서버에 없음 → 5단계 저장 뒤에도 공유는 범위 밖).
 - 이 단계의 그린 탈것은 이번 판(새로고침 전)까지만 내 차다. 저장·목록에서 다시 부르기는 5단계.
+
+## 4. 차종 · 등급 성능과 상점 (4단계)
+
+`docs/designs/vehicle-class-and-performance-spec.md`(2판, 확정)의 §1·§3·§5.3·§7·§9 를 구현했다. **차종은 겉모습 제한이 아니라 성능 프리셋**이다:
+산 모델은 그린 탈것 · 저장한 AI 차 · 기본 차 어디에나 입히고, 겉모습은 바뀌지 않는다.
+
+### 4.1 데이터 (`V41__vehicle_models.sql`)
+
+| 테이블 | 내용 |
+|---|---|
+| `vehicle_body_classes` | 5차종 기본 physics(§3.1 + `plaza` + **`durability`**) · 보너스 순서 · 잠금 능력치 |
+| `vehicle_grades` | 일반 800 · 고급 1,600 · 희귀 3,200 · 최상급 6,400, 예산 `[]`·`[4,2]`·`[6,4,2]`·`[9,6,3]`, 등급색 |
+| `vehicle_models` | 20개(§3.3 튜닝 · §5.4 외형). (차종, 등급) 유일 제약 없음, `starter`(open-common) 부분 유일 |
+| `player_vehicle_models` | 계정 단위 소유 PK(player, model), `business_operation_id` 유일. open-common 은 행 없이 항상 보유 |
+| `vehicle_instances.model_code` | 저장한 차의 성능 모델(NULL = open-common, 기존 차량 보존) |
+| `coin_transactions` | `VEHICLE_MODEL_PURCHASE` 사유 추가 |
+
+스펙과 다른 점 (이유)
+- 차종 기본 성능을 `vehicle_templates` 새 행이 아니라 `vehicle_body_classes.base_physics` 에 둔다. 템플릿은 아이템 정의·GLB 검사 한도에 묶여 있어 성능만 담기에 무겁다. OPEN 값은 `seoul-car` v1 과 같다(테스트로 고정).
+- **내구도**(요구사항): 차종 고정 값(OPEN 100 · KEI 85 · SEDAN 110 · SUV 130 · SPORTS 90, 등급 보너스 없음). 벽에 대고 미끄러질 때 남는 속도 `1 − 0.1 × 100/내구도`(`car.js wallSlideKeep`). 100 이면 기존과 같은 0.9.
+- 광장 배율 `plaza`(SPORTS 0.8)는 데이터에만 있다. 노면 판정(`seoulMap.surfaceAt`)은 도로 파일이라 이번 범위에서 수정하지 않았다 → 광장도 차도와 같은 속도.
+- 거래로 산 차의 성능 규칙(§7.2 "구매자가 가진 같은 차종 최고 등급")은 단순화: 차에 적힌 모델을 **지금 주인이 가졌을 때만** 그 성능, 아니면 템플릿 기본. 성능을 거래로 살 수 없다는 §8-6 은 지킨다.
+
+### 4.2 API (가격 · physics · 소유는 서버가 정함, 클라이언트는 모델 코드만)
+
+| 메서드 · 경로 | 동작 | 오류 |
+|---|---|---|
+| `GET /api/v1/vehicle-models` | 손님도 조회. `{ dailyRoutineCoins, member, coinBalance?, models[{ modelCode, bodyClass, grade, name, price, physics, stats, appearance, owned, … }] }` | — |
+| `POST /api/v1/me/vehicle-models/{code}/purchase` | 플레이어 행 잠금 → `business_operations`(`VEHICLE_MODEL_PURCHASE`) → 잔액 차감 · 원장 · 소유 한 트랜잭션. 같은 키 = 같은 응답(차감 1번) | 401 · 400 키 없음 · 404 없는/HIDDEN/RETIRED · 409 `VEHICLE_MODEL_OWNED`·`VEHICLE_MODEL_STARTER` · 422 `INSUFFICIENT_COIN` · 409 `IDEMPOTENCY_KEY_REUSED` |
+| `PUT /api/v1/me/vehicles/{id}/model` | 내 저장 차에 모델 적용(겉모습 그대로) | 404 남의/없는 차 · 403 `VEHICLE_MODEL_NOT_OWNED` |
+| `GET …/active-vehicle` (기존) | `vehicleTemplate.physics` 를 적용된 모델 값으로 덮고 `vehicleTemplate.model` 추가(필드 추가만) | — |
+
+### 4.3 화면 · 주행
+
+- 차고 **`성능 상점`** 탭(`VehicleModelShop.jsx`): 차종 탭 → 등급순 카드, 등급 배지(등급색 + 진한 남색 글자), 능력치 막대 6개(속도·가속·제동·조향·비포장·내구도, 60~170) + 지금 탈것 대비 `+n`(초록)/`−n`(주황)/`±0`, 특기 한 줄, 다음 목표 카드(§5.3 규칙 · 남은 벨 · 일과 일수), `N벨 부족` · `✓ 보유` · `사용 중`.
+- 구매는 키를 모델별로 들고 있다가 결과를 모르는 실패(네트워크·5xx)면 같은 키로 재시도 → 두 번 빠지지 않음. 4xx 는 키를 버림.
+- `지금 탈것에 입히기`: 그린 탈것이면 섀시에 새 physics 로 다시 얹고, 저장한 서버 차면 `PUT …/model` 후 다시 받고, 둘 다 없으면 이번 판 기본 차에만.
+- 그린 탈것 완료 화면의 `성능` 선택(보유 모델만) → `🚗 섬에서 타기`.
+- 서버에 못 닿으면 같은 계산식의 폴백 표(`game/vehicleModels.js`)로 둘러보기만(구매·적용 막음). 폴백 표와 V41 시드가 같은지 테스트가 SQL 을 직접 읽어 비교한다.
+
+### 4.4 검증
+
+- 백엔드 `VehicleModelRulesTest`(스펙 §3.3 physics · §5.3 능력치 · 튜닝 규칙) · `VehicleModelApiTest`(손님 목록 · 시드 20개 규칙 · OPEN=seoul-car · 구매 차감/원장 1건/멱등/키 재사용 거절 · 이미 보유/기본/잔액 부족/없음/숨김/401/키 없음 · 차에 적용 403/404 · 활성 차 physics 반영 · 주인 바뀌면 무효 · 마이그레이션 제약).
+- 프론트 `vehicleModels.test.js`: OPEN=DEFAULT_TEMPLATE, 스펙 표, **폴백 표 = V41 시드**, 다음 목표 규칙, 능력치 차이, 내구도 0.9 유지 · 실제 `Car` 벽 긁기 비교.
+- 브라우저 E2E `--member`(E2E 전용 DB, 벨만 직접 넣음): 상점 목록·다음 목표 → 못 사는 모델 `부족`·잠김 → 구매 → 서버 원장 1건 −800 → 같은 키 재전송 같은 응답·1번 차감 → 산 SPORTS 성능을 그린 탈것에 입힘(maxSpeed 12.5 · 내구도 90, 몸통 그대로) → 남의 차 적용 404.
+
+![성능 상점](drawn-vehicle/s4-store.jpg)
