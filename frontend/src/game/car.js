@@ -171,7 +171,8 @@ export class Car {
     const w = this.world, L = this.tpl.size.length / 2 * ACTOR, hx = Math.sin(this.heading), hz = Math.cos(this.heading);
     const gy = w.groundY(this.pos.x, this.pos.z), gf = w.groundY(this.pos.x + hx * L, this.pos.z + hz * L), gb = w.groundY(this.pos.x - hx * L, this.pos.z - hz * L);
     this.root.position.set(this.pos.x, gy, this.pos.z);
-    this.root.rotation.set(-Math.atan2(gf - gb, L * 2), this.heading, -this.steer * 0.04 * Math.min(1, Math.abs(this.v) / 8));
+    // 돌 때 기울기: 템플릿 lean (무게중심이 높은 그린 탈것은 더 기욺, 없으면 1 = 기존 차 그대로). 겉모습만, 주행값엔 영향 없음
+    this.root.rotation.set(-Math.atan2(gf - gb, L * 2), this.heading, -this.steer * 0.04 * (this.tpl.lean ?? 1) * Math.min(1, Math.abs(this.v) / 8));
     const r = this.tpl.attachment.wheelRadius;
     for (const wh of this.wheels) {
       wh.userData.spin.rotation.x += (this.v * dt) / r;

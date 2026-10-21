@@ -33,7 +33,8 @@ export default function DrawnVehicleBuild({ request, onBack, onModel, actions })
       setState({ step: STEPS.length, model, stage: 'customize' });
       onModel?.(model);
     })();
-    return () => { ac.abort(); if (made) disposeModel(made); };
+    // 섬에서 타는 중인 몸통(kept)은 놓지 않는다: 이제 섬의 차(engine)가 주인
+    return () => { ac.abort(); if (made && !made.kept) disposeModel(made); };
   }, [request]); // onModel 이 바뀌어도 다시 만들지 않는다
 
   const { step, model, stage } = state;
