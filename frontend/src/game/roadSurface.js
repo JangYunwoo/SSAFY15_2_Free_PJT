@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { toonMat, soft } from './toon.js';
 import { rng } from './rng.js';
 import { NX, NZ, HX, HZ } from './mapConst.js';
-import { LANE_OFFSET } from './roadNetwork.js';
+import { LANE_OFFSET, LINE_HW, YELLOW } from './roadNetwork.js';
 
 // ============================================================
 //  시멘트 차도 겉면: 땅 그림에 픽셀로 칠하지 않고, 땅 위에 따로 그리는 판 하나
@@ -16,8 +16,6 @@ import { LANE_OFFSET } from './roadNetwork.js';
 // ============================================================
 const CURB_W = 0.16;      // 연석 폭 (칸)
 const GUTTER_W = 0.06;    // 연석 안쪽 배수 홈 그늘 폭 (칸)
-const LINE_HW = 0.06;     // 흰 차선 반폭 (칸)
-const YELLOW = [0.045, 0.125]; // 노란 겹실선: 가운데에서 이 사이 (칸)
 // 텍스처 값 = 128 + 거리(칸) × 배율
 const E_SCALE = 64, C_SCALE = 40, D_SCALE = 200, LANE_STEP = 120;
 

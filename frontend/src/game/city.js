@@ -3,6 +3,7 @@ import { T, NX, NZ, HX, HZ, W } from './seoulMap.js';
 import { warpZ } from './mapConst.js';
 import { U, toonMat, soft, rbox, stylize, blobShadow } from './toon.js';
 import { rng } from './rng.js';
+import { LANE_OFFSET, LINE_HW, YELLOW, DASH, GAP } from './roadNetwork.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // 서울섬엔 쓸모없는 빌딩·주택을 채우지 않아요. 여기엔 합친 지오메트리 도우미·나무·다리만 있어요.
@@ -323,7 +324,7 @@ export function buildTrees(world, map, list) {
 export const BRIDGE_H = 1.7, BRIDGE_RAMP = 3;
 const STONE = '#f1dcbc', STONE_DK = '#e2c6a0', BRICK = '#d9946a', BRICK_DK = '#c47f57';
 const WOOD = '#c99464', WOOD_DK = '#a87448', RED = '#d8423a', RED_DK = '#a8302c';
-const ASPHALT = '#6f737c', LANE_YELLOW = '#f2c14e', LANE_WHITE = '#f4f1ea'; // 땅의 차도(textures GROUND.roadAsphalt · roadMarkings)와 같은 색
+const ASPHALT = '#6f737c', LANE_YELLOW = '#f2c14e', LANE_WHITE = '#f6f3ec'; // 땅 위 차도(roadSurface.js)와 같은 색
 // 빨간 다리를 놓을 궁궐·성문 근처 (중심 x, z, 반경)
 const RED_NEAR = [[0.5, -15, 12], [21, -5.5, 6], [-2.5, 6, 6]].map(([x, z, r]) => [W(x), warpZ(W(x), W(z)), W(r)]); // 한강 남쪽이면 warpZ // 넓히기 전 좌표 → W()
 export function buildBridges(world, map) {
@@ -457,12 +458,6 @@ export function buildBridges(world, map) {
         soft(walk ? ((i + j + (i % 2 ? 1 : 0)) % 3 ? STONE : STONE_DK) : ASPHALT, c0);
         quad([xs[j], ha, za], [xs[j + 1], ha, za], [xs[j + 1], hb, zb], [xs[j], hb, zb], c0);
       }
-      // 차선: 노란 중앙선 두 줄 · 차로 사이 흰 점선 (roadMarkings 와 같은 색) · 상판 위로 살짝 띄움
-      if (d.x1 - d.x0 >= 6) {
-        const cx = (d.x0 + d.x1) / 2, up = 0.012, line = (x, w, c) => { soft(c, c1); quad([x - w, ha + up, za], [x + w, ha + up, za], [x + w, hb + up, zb], [x - w, hb + up, zb], c1); };
-        for (const o of [-0.07, 0.07]) line(cx + o, 0.035, LANE_YELLOW);
-        if (i % 4 < 2) for (const o of [-1, 1]) line(cx + o, 0.04, LANE_WHITE);
-      }
       soft(BRICK_DK, c1);
       for (const x of [d.x0, d.x1]) quad([x, ha, za], [x, ha - 0.34, za], [x, hb - 0.34, zb], [x, hb, zb], c1);       // 옆면
       soft('#b88a63', c1); quad([d.x0, ha - 0.34, za], [d.x1, ha - 0.34, za], [d.x1, hb - 0.34, zb], [d.x0, hb - 0.34, zb], c1); // 바닥
@@ -473,6 +468,21 @@ export function buildBridges(world, map) {
         quad([pc - 0.14, ha + 0.42, za], [pc + 0.14, ha + 0.42, za], [pc + 0.14, hb + 0.42, zb], [pc - 0.14, hb + 0.42, zb], c1);
         quad([pc - 0.14, ha + 0.5, za], [pc + 0.14, ha + 0.5, za], [pc + 0.14, hb + 0.5, zb], [pc - 0.14, hb + 0.5, zb], c1);
         for (const x of [pc - 0.14, pc + 0.14]) quad([x, ha + 0.42, za], [x, ha + 0.5, za], [x, hb + 0.5, zb], [x, hb + 0.42, zb], c1);
+      }
+    }
+    // 차선: 땅 위 차도(roadSurface.js)와 같은 자리·굵기 · 노란 겹실선 + 흰 점선 (점선 위치는 세계 z 로 재서 땅 위 점선과 이어짐)
+    //  선 띠는 0.25칸 마디로 상판 곡면을 따라가고, 점선 끝은 정확한 자리에서 자름 · 상판 위로 살짝 띄움
+    if (d.x1 - d.x0 >= 6) {
+      const cx = (d.x0 + d.x1) / 2, up = 0.012;
+      const strip = (x0, x1, z0, z1, c) => {
+        soft(c, c1);
+        for (let z = z0; z < z1 - 1e-6;) { const zn = Math.min(z1, Math.floor(z * 4 + 1e-6) / 4 + 0.25), a = H(z) + up, b = H(zn) + up; quad([x0, a, z], [x1, a, z], [x1, b, zn], [x0, b, zn], c1); z = zn; }
+      };
+      for (const s of [-1, 1]) strip(cx + s * YELLOW[0], cx + s * YELLOW[1], d.z0, d.z1, LANE_YELLOW);
+      const P = DASH + GAP;
+      for (let z0 = Math.floor(d.z0 / P) * P; z0 < d.z1; z0 += P) {
+        const a = Math.max(d.z0, z0), b = Math.min(d.z1, z0 + DASH);
+        if (b > a) for (const s of [-1, 1]) strip(cx + s * LANE_OFFSET - LINE_HW, cx + s * LANE_OFFSET + LINE_HW, a, b, LANE_WHITE);
       }
     }
     // 4칸마다 네모난 벽돌 기둥 머리 + 가로등 (난간 위)

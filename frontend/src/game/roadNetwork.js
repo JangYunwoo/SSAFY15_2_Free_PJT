@@ -11,6 +11,7 @@
 import { NX, HX, HZ } from './mapConst.js';
 
 export const CURVE = { R_MAX: 6, DEV_MAX: 0.3, ARC_STEP: 0.5 };
+const SAG = 0.03; // 원호를 꺾은선으로 나눌 때 현이 안쪽으로 들어가는 최대 깊이 (칸)
 
 // 꺾은선(세계 좌표) → 모서리를 원호로 둥글린 꺾은선
 export function smoothPoints(points, { R_MAX, DEV_MAX, ARC_STEP } = CURVE) {
@@ -33,7 +34,9 @@ export function smoothPoints(points, { R_MAX, DEV_MAX, ARC_STEP } = CURVE) {
     // 원호 가운데: 꼭짓점에서 안쪽 이등분선 방향
     const side = u1[0] * u2[1] - u1[1] * u2[0] > 0 ? 1 : -1; // 왼쪽(+)으로 꺾이면 원 가운데는 진행 방향 왼쪽
     const n1 = [-u1[1] * side, u1[0] * side], ox = p1[0] + n1[0] * r, oz = p1[1] + n1[1] * r;
-    const a0 = Math.atan2(p1[1] - oz, p1[0] - ox), steps = Math.max(1, Math.ceil((turn * r) / ARC_STEP));
+    // 마디 수: 길이 ARC_STEP 마다 + 현이 원호 안쪽으로 SAG 넘게 들어가지 않게 (모서리가 DEV_MAX 보다 더 깎이지 않게)
+    const a0 = Math.atan2(p1[1] - oz, p1[0] - ox), sagSteps = r > SAG ? Math.ceil(turn / (2 * Math.acos(1 - SAG / r))) : 1;
+    const steps = Math.max(1, Math.ceil((turn * r) / ARC_STEP), sagSteps);
     out.push(p1);
     for (let s = 1; s < steps; s++) { const a = a0 + side * turn * (s / steps); out.push([ox + Math.cos(a) * r, oz + Math.sin(a) * r]); }
     out.push(p2);
@@ -45,7 +48,7 @@ export function smoothPoints(points, { R_MAX, DEV_MAX, ARC_STEP } = CURVE) {
 // roads.json 도로마다 곡선(curve)과 누적 길이(arc) 를 붙임
 export function smoothRoads(roads) {
   return roads.map((r) => {
-    const curve = smoothPoints(r.points), arc = [0];
+    const curve = smoothPoints(r.points), arc = [r.kind === 'bridge' ? curve[0][1] : 0]; // 다리(남북 직선)는 점선 위치를 세계 z 로 → 상판 점선과 맞물림
     for (let i = 1; i < curve.length; i++) arc.push(arc[i - 1] + Math.hypot(curve[i][0] - curve[i - 1][0], curve[i][1] - curve[i - 1][1]));
     return { ...r, curve, arc };
   });
@@ -54,11 +57,14 @@ export function smoothRoads(roads) {
 // 차선 모양 (칸): 점선 길이·빈 길이 · 큰길 차선 자리 (가운데에서) · 차선 종류
 export const DASH = 1.0, GAP = 0.75;
 export const LANE_OFFSET = 0.975;                // 큰길(4차선) 흰 점선: 가운데에서 이만큼 (반폭 1.95 의 절반)
+export const LINE_HW = 0.06;                     // 흰 차선 반폭
+export const YELLOW = [0.045, 0.125];            // 노란 겹실선: 가운데에서 이 사이
+// 한강 다리 상판(city.js)과 땅 위 차도가 같은 차선을 쓰도록 공유 (다리는 세계 z 로 점선 위치를 잼)
 export const LANE_CODE = { none: 0, two: 1, four: 2 };
 export const laneCode = (road) => (road.kind === 'narrow' ? LANE_CODE.none : road.lanes >= 4 ? LANE_CODE.four : LANE_CODE.two);
 const PERIOD = DASH + GAP;
 // 선을 따라 잰 길이 s → 가장 가까운 점선 경계까지 거리 (칸, 점선 안쪽 +). 경계 근처에서 직선이라 보간해도 끝이 반듯함
-const dashDist = (s) => { const p = ((s % PERIOD) + PERIOD) % PERIOD; return p < DASH ? Math.min(p, DASH - p) : -Math.min(p - DASH, PERIOD - p); };
+export const dashDist = (s) => { const p = ((s % PERIOD) + PERIOD) % PERIOD; return p < DASH ? Math.min(p, DASH - p) : -Math.min(p - DASH, PERIOD - p); };
 
 // 굽기: W×H 픽셀 (1칸 = P px) 마다 가장 가까운 차도(경계까지 거리 기준) 하나의 값을 담음
 //  e: 차도 경계까지 거리 (칸, 안쪽 음수, 차도에서 margin 칸 넘게 먼 곳은 margin)
