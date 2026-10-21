@@ -50,8 +50,9 @@ import { roomApi } from '../api/roomApi.js';
 import { RoomClient } from './roomClient.js';
 import { createRoomLobby } from './roomLobby.js';
 import { trackDriveStarted } from '../api/analyticsApi.js';
+import { WALK_SPEED, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
 
-export const WALK_SPEED = 4.2;
+export { WALK_SPEED } from './movementSpeed.js';
 const CAB_MIN_FARE = 5;
 const MARKET_LOGIN = '창작 거래소는 로그인한 주민만 둘러보고 사고팔 수 있어요';
 const CAR_DESIGN = 'car.design'; // 그려서 가진 차(거래소 디자인 버전 id)로 탈 때 · 서버 프로필 설정에 둠
@@ -906,11 +907,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
     }
     const moving = mv.lengthSq() > 0;
+    const running = moving && !autoStep && isShiftHeld(keys);
     if (moving) {
-      if (!autoStep) mv.normalize().multiplyScalar(WALK_SPEED * ACTOR * dt);
+      if (!autoStep) mv.normalize().multiplyScalar(walkSpeed(keys) * ACTOR * dt);
       const p = player.position, ox = p.x, oz = p.z;
-      if (world.canWalk(p.x + mv.x, p.z)) p.x += mv.x;
-      if (world.canWalk(p.x, p.z + mv.z)) p.z += mv.z;
+      const steps = movementSteps(mv.length()), dx = mv.x / steps, dz = mv.z / steps;
+      for (let i = 0; i < steps; i++) {
+        if (world.canWalk(p.x + dx, p.z)) p.x += dx;
+        if (world.canWalk(p.x, p.z + dz)) p.z += dz;
+      }
       if (autoStep && navigation) {
         navigation.stuckT = Math.hypot(p.x - ox, p.z - oz) < mv.length() * 0.25 ? navigation.stuckT + dt : 0;
         if (navigation.stuckT > 1.5) { stopNavigation(); toast('이동 경로가 막혀 자동 이동을 멈췄어요. 목적지를 다시 선택해 주세요'); }
@@ -918,7 +923,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (goal) { if (Math.hypot(p.x - ox, p.z - oz) < mv.length() * 0.25) { goal.t += dt; if (goal.t > 0.5) goal = null; } else goal.t = 0; }
       yaw = Math.atan2(mv.x, mv.z);
       stepT -= dt;
-      if (stepT <= 0 && !airborne) { sfx.step(); stepT = 0.32; }
+      if (stepT <= 0 && !airborne) { sfx.step(); stepT = running ? 0.14 : 0.32; }
     }
     if (!goal) marker.visible = false; else { const s = 1 + Math.sin(t * 8) * 0.15; marker.scale.set(s, 1, s); }
     if (!taxi.riding && !car.driving) {
@@ -929,8 +934,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       } else player.position.y = gy;
       player.visible = true;
     }
-    motion = { moving, run: false, air: airborne && !taxi.riding };
-    avatar.animate(dt, t, { moving, run: false, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil });
+    motion = { moving, run: running, air: airborne && !taxi.riding };
+    avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil });
     world.update(dt, t, player.position, camera);
 
     cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
