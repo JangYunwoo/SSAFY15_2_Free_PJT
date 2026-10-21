@@ -327,12 +327,42 @@ const RED_NEAR = [[0.5, -15, 12], [21, -5.5, 6], [-2.5, 6, 6]];
 export function buildBridges(world, map) {
   const big = new Merger({ round: false }), deco = new Merger(), small = new Merger({ round: false });
   const isB = (tx, tz, kind) => tx >= 0 && tz >= 0 && tx < NX && tz < NZ && map.tile[tz * NX + tx] === T.BRIDGE && map.bkind[tz * NX + tx] === kind;
+  // 칸마다 다리 구간(시작·끝 z): 세로줄마다 이어진 다리 칸을 찾고,
+  //  같은 다리(bridgeInfo 의 x 범위)에 속한 줄들은 겹치는 구간을 하나로 묶어 모든 줄이 함께 겹치는 범위를 씀
+  //  → 차도·인도 모든 줄이 같은 곡률·단차를 공유해서 한 다리로 보임 (강가가 들쭉날쭉해도)
+  //  더 길게 뻗은 줄의 끝 칸은 높이 0 (땅과 같은 높이의 진입로) → 어느 줄로 올라가도 턱이 없음
   const span0 = new Float32Array(NX * NZ), span1 = new Float32Array(NX * NZ);
-  for (let tx = 0; tx < NX; tx++) for (let tz = 0; tz < NZ; tz++) {
-    if (!isB(tx, tz, 1) || isB(tx, tz - 1, 1)) continue;
-    let e = tz; while (isB(tx, e + 1, 1)) e++;
-    for (let j = tz; j <= e; j++) { span0[j * NX + tx] = tz - HZ; span1[j * NX + tx] = e + 1 - HZ; }
+  const runsOf = (tx) => {
+    const out = [];
+    for (let tz = 0; tz < NZ; tz++) {
+      if (!isB(tx, tz, 1) || isB(tx, tz - 1, 1)) continue;
+      let e = tz; while (isB(tx, e + 1, 1)) e++;
+      out.push([tz, e + 1]);
+    }
+    return out;
+  };
+  const setRun = (tx, a, b, s0, s1) => { for (let j = a; j < b; j++) { span0[j * NX + tx] = s0 - HZ; span1[j * NX + tx] = s1 - HZ; } };
+  const grouped = new Set(), decks = [], onDeck = new Uint8Array(NX * NZ);
+  for (const b of map.bridgeInfo || []) {
+    const txL = Math.floor(b.x0 + HX), wN = Math.round(b.x1 - b.x0);
+    const cols = [];
+    for (let tx = txL; tx < txL + wN; tx++) if (tx >= 0 && tx < NX) { cols.push(tx); grouped.add(tx); }
+    // 모든 줄의 구간을 시작 순으로 놓고 겹치는 것끼리 묶음
+    const runs = cols.flatMap((tx) => runsOf(tx).map(([a, e]) => ({ tx, a, e }))).sort((p, q) => p.a - q.a);
+    let group = [], reach = -1;
+    const flush = () => {
+      const lo = Math.max(...group.map((r) => r.a)), hi = Math.min(...group.map((r) => r.e));
+      for (const r of group) { setRun(r.tx, r.a, r.e, lo, hi); for (let j = Math.max(r.a, lo); j < Math.min(r.e, hi); j++) onDeck[j * NX + r.tx] = 1; }
+      if (hi > lo) decks.push({ x0: txL - HX, x1: txL + wN - HX, z0: lo - HZ, z1: hi - HZ });
+      group = [];
+    };
+    for (const r of runs) {
+      if (group.length && r.a >= reach) flush();
+      group.push(r); reach = group.length === 1 ? r.e : Math.max(reach, r.e);
+    }
+    if (group.length) flush();
   }
+  for (let tx = 0; tx < NX; tx++) if (!grouped.has(tx)) for (const [a, e] of runsOf(tx)) setRun(tx, a, e, a, e);
   const hAt = (k, z) => BRIDGE_H * THREE.MathUtils.smoothstep(Math.min(z - span0[k], span1[k] - z), 0, Math.min(BRIDGE_RAMP, (span1[k] - span0[k]) * 0.2));
   world.groundY = (x, z) => {
     const tx = Math.floor(x + HX), tz = Math.floor(z + HZ);
@@ -368,30 +398,11 @@ export function buildBridges(world, map) {
     const k = tz * NX + tx;
     if (map.tile[k] !== T.BRIDGE) continue;
     const x = tx + 0.5 - HX, z = tz + 0.5 - HZ;
-    if (map.bkind[k] === 1) {
-      // 상판: 칸마다 돌판 4줄, 줄마다 엇갈린 이음매 + 조금씩 다른 돌 색
-      for (let q = 0; q < 4; q++) {
-        const zq = tz - HZ + (q + 0.5) / 4, h = hAt(k, zq);
-        const cuts = q % 2 ? [[-0.375, 0.25], [0, 0.5], [0.375, 0.25]] : [[-0.25, 0.5], [0.25, 0.5]];
-        cuts.forEach(([o, w], i) => big.box(w - 0.015, 0.3, 0.235, (tx + tz + q + i) % 3 ? STONE : STONE_DK, x + o, h - 0.13, zq));
-      }
-      const h = hAt(k, z);
-      for (const [nx, sx] of [[tx - 1, -1], [tx + 1, 1]]) {
-        if (isB(nx, tz, 1)) continue;
-        // 바깥쪽: 벽돌 난간 + 갓돌, 상판 옆면도 벽돌로 덮음
-        for (let q = 0; q < 2; q++) {
-          const zq = tz - HZ + 0.25 + q * 0.5, hq = hAt(k, zq);
-          big.box(0.2, 0.42, 0.5, (tz + q) % 2 ? BRICK : BRICK_DK, x + sx * 0.44, hq + 0.21, zq);
-          big.box(0.28, 0.09, 0.5, STONE, x + sx * 0.44, hq + 0.46, zq);
-          big.box(0.06, 0.34, 0.5, BRICK_DK, x + sx * 0.52, hq - 0.13, zq);
-        }
-        // 기둥 머리 (네모난 벽돌 기둥 + 갓돌) 와 가로등
-        if (tz % 4 === 0) {
-          deco.box(0.3, 0.62, 0.3, BRICK, x + sx * 0.44, h + 0.31, z);
-          deco.box(0.36, 0.1, 0.36, STONE, x + sx * 0.44, h + 0.66, z);
-          deco.sphere(0.12, '#ffe7a8', x + sx * 0.44, h + 0.82, z); world.glowSpots?.push([x + sx * 0.44, h + 0.82, z, 1.8, '#ffb867']);
-        }
-      }
+    if (map.bkind[k] === 1 && !onDeck[k]) {
+      // 다리 곡면보다 길게 뻗은 끝 칸: 땅 높이의 평평한 돌판 진입로
+      for (let q = 0; q < 4; q++) big.box(0.985, 0.3, 0.235, (tx + tz + q) % 3 ? STONE : STONE_DK, x, -0.13, tz - HZ + (q + 0.5) / 4);
+    } else if (map.bkind[k] === 1) {
+      continue; // 곡면 구간은 아래에서 다리 하나로 그림
     } else {
       // 작은 다리: 건너는 방향(물이 없는 쪽)에 수직으로 판자를 깔고, 물 쪽 가장자리에 난간
       const water = (dx, dz) => { const nx = tx + dx, nz = tz + dz; return nx >= 0 && nz >= 0 && nx < NX && nz < NZ && map.tile[nz * NX + nx] === T.WATER; };
@@ -425,6 +436,53 @@ export function buildBridges(world, map) {
     let s = Math.floor(b.z0 + HZ); while (s < NZ && !isB(tx, s, 1)) s++;
     while (isB(tx, s - 1, 1)) s--;
     if (isB(tx, s, 1)) pierSpan(tx, s, txL + 0.5 - HX, wN);
+  }
+  // 한강 다리 곡면: 다리마다 단면(상판 돌판 · 옆면 벽돌 · 바닥 · 양쪽 벽돌 난간 + 갓돌)을 z 를 따라 쓸어 한 덩어리로
+  //  높이는 걷는 높이(groundY)와 같은 식 → 모든 줄이 같은 곡률·단차
+  const pos = [], col = [], c0 = new THREE.Color(), c1 = new THREE.Color();
+  const tri = (a, b, cc, color) => { for (const v of [a, b, cc]) { pos.push(v[0], v[1], v[2]); col.push(color.r, color.g, color.b); } };
+  const quad = (a, b, cc, d, color) => { tri(a, b, cc, color); tri(a, cc, d, color); tri(a, cc, b, color); tri(a, d, cc, color); }; // 양면
+  for (const d of decks) {
+    const H = (z) => BRIDGE_H * THREE.MathUtils.smoothstep(Math.min(z - d.z0, d.z1 - z), 0, Math.min(BRIDGE_RAMP, (d.z1 - d.z0) * 0.2));
+    const N = Math.round((d.z1 - d.z0) * 4), xs = [];
+    for (let x = d.x0; x <= d.x1 + 1e-6; x += 0.5) xs.push(x);
+    const pl = d.x0 + 0.16, pr = d.x1 - 0.16; // 난간 가운데
+    for (let i = 0; i < N; i++) {
+      const za = d.z0 + i / 4, zb = za + 0.25, ha = H(za), hb = H(zb);
+      // 상판 돌판 (가로 0.5 · 세로 0.25, 줄마다 반 칸 엇갈린 색)
+      for (let j = 0; j < xs.length - 1; j++) {
+        soft((i + j + (i % 2 ? 1 : 0)) % 3 ? STONE : STONE_DK, c0);
+        quad([xs[j], ha, za], [xs[j + 1], ha, za], [xs[j + 1], hb, zb], [xs[j], hb, zb], c0);
+      }
+      soft(BRICK_DK, c1);
+      for (const x of [d.x0, d.x1]) quad([x, ha, za], [x, ha - 0.34, za], [x, hb - 0.34, zb], [x, hb, zb], c1);       // 옆면
+      soft('#b88a63', c1); quad([d.x0, ha - 0.34, za], [d.x1, ha - 0.34, za], [d.x1, hb - 0.34, zb], [d.x0, hb - 0.34, zb], c1); // 바닥
+      // 난간: 벽돌 벽 (반 칸마다 색을 번갈아 벽돌 줄) + 크림색 갓돌
+      soft(i % 2 ? BRICK : BRICK_DK, c0); soft(STONE, c1);
+      for (const pc of [pl, pr]) {
+        for (const [x0, x1] of [[pc - 0.1, pc - 0.1], [pc + 0.1, pc + 0.1]]) quad([x0, ha, za], [x1, ha + 0.42, za], [x1, hb + 0.42, zb], [x0, hb, zb], c0);
+        quad([pc - 0.14, ha + 0.42, za], [pc + 0.14, ha + 0.42, za], [pc + 0.14, hb + 0.42, zb], [pc - 0.14, hb + 0.42, zb], c1);
+        quad([pc - 0.14, ha + 0.5, za], [pc + 0.14, ha + 0.5, za], [pc + 0.14, hb + 0.5, zb], [pc - 0.14, hb + 0.5, zb], c1);
+        for (const x of [pc - 0.14, pc + 0.14]) quad([x, ha + 0.42, za], [x, ha + 0.5, za], [x, hb + 0.5, zb], [x, hb + 0.42, zb], c1);
+      }
+    }
+    // 4칸마다 네모난 벽돌 기둥 머리 + 가로등 (난간 위)
+    for (let z = Math.ceil(d.z0 + HZ) - HZ + 0.5; z < d.z1; z += 1) {
+      if ((Math.floor(z + HZ)) % 4 || H(z) < 0.3) continue;
+      const h = H(z);
+      for (const pc of [pl, pr]) {
+        deco.box(0.3, 0.62, 0.3, BRICK, pc, h + 0.31, z);
+        deco.box(0.36, 0.1, 0.36, STONE, pc, h + 0.66, z);
+        deco.sphere(0.12, '#ffe7a8', pc, h + 0.82, z); world.glowSpots?.push([pc, h + 0.82, z, 1.8, '#ffb867']);
+      }
+    }
+  }
+  if (pos.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    world.scene.add(new THREE.Mesh(g, vcMat()));
   }
   for (const M of [big, deco, small]) if (!M.empty) world.scene.add(M.build());
   void rng;
