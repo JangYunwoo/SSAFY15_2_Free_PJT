@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { DEFAULT_TEMPLATE, DEFAULT_LOOK, makeWheel } from './car.js';
+import { DEFAULT_TEMPLATE, DEFAULT_LOOK, makeBody, makeWheel } from './car.js';
 import { soft, toonMat } from './toon.js';
 import * as vehicleApi from '../api/vehicleApi.js';
 
@@ -146,9 +146,15 @@ export function templateWheels(tpl = DEFAULT_TEMPLATE) {
  *
  * 돌려주는 값: { applied, world, detail, reason }
  *   applied=false 면 기본 차 그대로다. reason 으로 왜인지 알 수 있다.
- * api · load 는 테스트에서 바꿔 끼우는 자리 (기본은 서버 API 와 GLTFLoader)
+ * api · load · procedural 은 테스트에서 바꿔 끼우는 자리 (기본은 서버 API · GLTFLoader · 꾸미기 합성기)
+ *
+ * 절차형 기준 차(appearanceKind PROCEDURAL)는 GLB 가 없다: activeCustomization JSON 을 합성해 makeBody 모양에 입힌다.
+ * 꾸미기 코드는 처음 쓸 때만 불러온다 (GLB 차만 타는 사람은 받지 않음)
  */
-export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb } = {}) {
+const loadProcedural = async (detail) => (await import('../vehicle/proceduralVehicle.js')).loadProceduralBody(detail);
+export const DEFAULT_BODY_COLOR = '#ff8fa3'; // Car 기본 색과 같음
+
+export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, procedural = loadProcedural } = {}) {
   let world = null;
   try {
     world = await api.findWorld();
@@ -160,6 +166,20 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb } =
     // 성능부터 끼운다. 바퀴 위치·충돌 크기가 바뀌므로 모양보다 먼저여야 한다
     const tpl = toTemplate(detail);
     car.setTemplate(tpl);
+
+    if (detail.appearanceKind === 'PROCEDURAL') {
+      // 바퀴는 템플릿 바퀴 (makeBody 는 차체만)
+      try {
+        car.setBody(await procedural(detail));
+        showTemplateWheels(car.wheels, 'template');
+        return { applied: true, world, detail, procedural: true };
+      } catch (e) {
+        // 꾸미기를 못 그려도 이 차는 기본 겉모습으로 탄다 (예전 GLB 몸체가 남지 않게 기본 차체로 바꿈)
+        car.setBody(makeBody(DEFAULT_BODY_COLOR));
+        showTemplateWheels(car.wheels, 'template');
+        return { applied: false, world, detail, reason: e?.code || e?.message || 'procedural-error' };
+      }
+    }
 
     if (!detail.glbUrl) return { applied: false, world, detail, reason: 'no-glb' };
     const body = await loadVehicleGlb(detail.vehicleAssetId, detail.glbUrl, load);
