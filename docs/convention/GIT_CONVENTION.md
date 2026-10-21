@@ -38,13 +38,13 @@ hotfix/* ---------+
 git fetch origin --prune
 git switch main
 git pull --ff-only origin main
-git switch -c feat/S15P31B206-47-session-auth
+git switch -c feat/session-auth
 ```
 
-브랜치 이름은 `<type>/<Jira번호>-<kebab-case-description>`을 권장합니다.
+브랜치 이름은 `<type>/<kebab-case-description>` 형식을 사용합니다.
 
-- 예: `feat/S15P31B206-48-fruit-quest`, `fix/S15P31B206-50-ranking-self-count`
-- Jira 번호가 없는 소규모 작업은 `docs/git-guide-update`처럼 설명만 사용합니다.
+- 예: `feat/fruit-quest`, `fix/ranking-self-count`, `docs/git-guide-update`
+- 관련 Jira 키는 커밋 메시지와 MR 제목·본문에 남깁니다.
 
 ## 3. 경로별 기본 소유
 
