@@ -1,12 +1,9 @@
 // 지도 위 장소 라벨 — 랜드마크 꼭대기에 뜨는 말풍선 (이름 · 근처 주민 수)
-//  - 가까운 몇 곳만 이름까지 보이고, 나머지는 작은 핀만
-//  - 화면에서 서로 겹치면 가까운 쪽만 남김
+//  - 화면에 보이는 명소는 모두 이름을 표시하고, 겹치면 위로 쌓아 배치
 //  - 다른 주민 이름표(#nameTags)와 같은 층 맨 아래에 DOM으로 그림 (글씨가 또렷하게)
 import * as THREE from 'three';
 import { U } from './toon.js';
 
-const FULL = 5;           // 이름까지 보여 줄 곳 수 (가까운 순)
-const FULL_FAR = 46;      // 이보다 멀면 이름은 숨기고 핀만
 const PIN_FAR = 80;       // 이보다 멀면 핀도 숨김
 const LIFT = 0.7;         // 꼭대기에서 이만큼 위
 const PAD = 6;            // 겹침 판정 여유 (px)
@@ -60,19 +57,25 @@ export class PlaceLabels {
     }
     near.sort((a, b) => a.d - b.d);
     const placed = this.hudBoxes();
-    let full = 0;
     for (const L of near) {
       const inside = Math.abs(me.x - L.x) < L.hw + 1 && Math.abs(me.z - L.z) < L.hd + 1;
-      const mode = (full < FULL && L.d < FULL_FAR) || inside ? 'full' : 'pin';
+      const mode = 'full';
       this.setMode(L, mode, inside);
       if (!L.w) { L.el.style.display = ''; L.w = L.el.offsetWidth; L.h = L.el.offsetHeight; }
       const box = { x0: L.sx - L.w / 2 - PAD, x1: L.sx + L.w / 2 + PAD, y0: L.sy - L.h - PAD, y1: L.sy + PAD };
-      if (box.y0 < 0 || box.x0 < 0 || box.x1 > W) { this.hide(L); continue; } // 화면 끝에 걸쳐 잘리면 안 보임
-      if (placed.some((b) => b.x0 < box.x1 && box.x0 < b.x1 && b.y0 < box.y1 && box.y0 < b.y1)) { this.hide(L); continue; }
+      if (box.x0 < 0 || box.x1 > W || box.y0 < 0) { this.hide(L); continue; }
+      let lift = 0;
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const collisions = placed.filter((b) => b.x0 < box.x1 && box.x0 < b.x1 && b.y0 < box.y1 && box.y0 < b.y1);
+        if (!collisions.length) break;
+        const shift = box.y1 - Math.min(...collisions.map((b) => b.y0)) + PAD;
+        box.y0 -= shift; box.y1 -= shift; lift += shift;
+      }
+      if (box.y0 < 0) { this.hide(L); continue; }
       placed.push(box);
-      if (mode === 'full') { full++; this.setCount(L, others ? others.countNear(L.x, L.z, L.hw + 2, L.hd + 2) : 0); }
+      this.setCount(L, others ? others.countNear(L.x, L.z, L.hw + 2, L.hd + 2) : 0);
       L.el.style.display = '';
-      L.el.style.transform = `translate(${L.sx}px, ${L.sy}px) translate(-50%, -100%)`;
+      L.el.style.transform = `translate(${L.sx}px, ${L.sy - lift}px) translate(-50%, -100%)`;
       L.el.style.opacity = L.d > PIN_FAR * 0.75 ? String(Math.max(0, 1 - (L.d - PIN_FAR * 0.75) / (PIN_FAR * 0.25))) : '';
     }
   }

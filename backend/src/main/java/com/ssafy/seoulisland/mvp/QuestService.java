@@ -112,10 +112,11 @@ public class QuestService {
         Instant now=clock.instant();
         Set<String> selected=dailySelection(now);
         Map<UUID,List<Map<String,Object>>> checkpoints=new HashMap<>();
-        db.sql("SELECT quest_definition_id,code,label,position::text AS position,radius,night_only FROM quest_checkpoints ORDER BY quest_definition_id,sort_order")
+        db.sql("SELECT quest_definition_id,code,label,landmark_id,position::text AS position,radius,night_only FROM quest_checkpoints ORDER BY quest_definition_id,sort_order")
             .query((rs,n) -> {
                 var c=new LinkedHashMap<String,Object>();
                 c.put("code",rs.getString("code")); c.put("label",rs.getString("label"));
+                c.put("landmarkId",rs.getString("landmark_id"));
                 c.put("position",json.readTree(rs.getString("position"))); c.put("radius",rs.getDouble("radius")); c.put("nightOnly",rs.getBoolean("night_only"));
                 checkpoints.computeIfAbsent(rs.getObject("quest_definition_id",UUID.class),k -> new ArrayList<>()).add(c);
                 return c;

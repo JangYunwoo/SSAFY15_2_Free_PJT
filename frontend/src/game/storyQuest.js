@@ -11,7 +11,7 @@ import { questApi } from '../api/questApi.js';
 import { createQuestMarker, questMarkerSymbol, questMarkerHeight } from './questMarker.js';
 
 // ============================================================
-//  12/12 이야기 퀘스트: 안내원 NPC에게 받기 → 명소 안내판 앞까지 찾아가기 → NPC에게 돌아가 보상
+//  이야기 퀘스트: 안내원 NPC에게 받기 → 명소 건물 입구 찾아가기 → NPC에게 돌아가 보상
 //  퀘스트 목록·대사·목표 장소·선행 조건·보상은 서버(GET /quests)의 데이터. 여기는 보여 주기와 도착 알리기만
 //  도착은 서버가 거리·밤 조건·중복을 다시 확인하고, 보상은 서버가 한 번만 지급함
 //  ui.storyQuest: HUD 진행 표시 { title, current, target, status, next }

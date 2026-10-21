@@ -78,10 +78,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   const s = props.map((c) => `${c.x},${c.z},${c.r}`).join(';');
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-  // main d385a96의 명소·노량진 부지 변경을 반영한 동일 시드 배치 기준값.
-  assert.equal(seeded, 733);
-  assert.equal(props.length, 917);
-  assert.equal((h >>> 0).toString(16), 'b7c65161');
+  // 독립문 앞 되접힘 제거로 변경된 선로·연결도로를 반영한 동일 시드 배치 기준값.
+  assert.equal(seeded, 732);
+  assert.equal(props.length, 935);
+  assert.equal((h >>> 0).toString(16), 'ee656f78');
 });
 
 // 한 줄로 7칸 이어진 강변도로 구간 { p, q } (6칸 떨어진 양 끝)

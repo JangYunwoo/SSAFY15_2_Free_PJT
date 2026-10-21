@@ -148,7 +148,11 @@ class QuestChainPostgresTest {
             assertThat(q.path("objectiveConfig").path("targetCount").asInt()).isEqualTo(q.path("checkpoints").size());
             assertThat(q.path("dialog").path("offer").size()).isPositive();
             assertThat(q.path("dialog").path("complete").size()).isPositive();
-            for (JsonNode c : q.path("checkpoints")) assertThat(c.path("position").has("z")).isTrue();
+            for (JsonNode c : q.path("checkpoints")) {
+                assertThat(c.path("position").has("z")).isTrue();
+                assertThat(c.path("landmarkId").asText()).isNotBlank();
+                assertThat(c.path("label").asText()).doesNotContain("안내판");
+            }
         }
         assertThat(quests.get("SEOUL_FIRST_2").path("prerequisiteCode").asText()).isEqualTo("SEOUL_FIRST_1");
         assertThat(quests.get("HANGANG_1").path("prerequisiteCode").asText()).isEqualTo("SEOUL_FIRST_1");
