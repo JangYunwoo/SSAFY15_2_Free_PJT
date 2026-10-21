@@ -17,6 +17,7 @@ files=[ROOT/'README.md',ROOT/'DESIGN.md',ROOT/'viewer.html',ROOT/'serve.mjs',
 files+=list((ROOT/'scripts').glob('*.py'))
 files+=[ROOT/'renders'/f'compact_hatchback_{v}.png' for v in ['hero','rear','side','lights','viewer']]
 output=ROOT/'packages'/'compact-hatchback-kit.zip'
+output.parent.mkdir(parents=True,exist_ok=True)
 with zipfile.ZipFile(output,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
     for f in files:
         assert f.is_file(),f
