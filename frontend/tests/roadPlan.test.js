@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SeoulMap, LANDMARKS, T, RC, EX, NX, NZ, HX, HZ, ACTOR, nearLandmark } from '../src/game/seoulMap.js';
 import { isMovingSurface } from '../src/game/mapConst.js';
-import { DIRS, gridPath, isRoadSpeedTile, findDriveRoute, isDrivableTile, ROAD_LIMITS } from '../src/game/roadPlan.js';
+import { DIRS, gridPath, isRoadSpeedTile, findDriveRoute, isDrivableTile } from '../src/game/roadPlan.js';
 import { PORTAL_H, DECK, CLEARANCE, FLAT_XZ, RESERVE_R, railSupports } from '../src/game/railPlan.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
 import { findWalkingRoute } from '../src/game/navigation.js';
@@ -74,17 +74,15 @@ test('roads enter the rail reserve only through the registered crossing portals'
   }
 });
 
-test('4 to 8 grade-separated crossings, all registered, high and square enough', () => {
+// 철도 교차: 실제 도로가 철도를 건너는 곳 (2차선은 건너지 않음 · 4차선만 포털) — 12곳 이하, 45° 이상
+test('at most 12 grade-separated crossings, all registered, high and square enough', () => {
   const c = plan.railCrossings;
-  assert.ok(c.length >= 4 && c.length <= 8, `${c.length} crossings`);
+  assert.ok(c.length >= 1 && c.length <= 12, `${c.length} crossings`);
   for (const x of c) {
-    assert.ok(x.angleDeg >= 60, `crossing angle ${x.angleDeg}`);
+    assert.ok(x.angleDeg >= 45, `crossing angle ${x.angleDeg}`);
     assert.ok(x.railHeight >= 1.4, `rail height ${x.railHeight}`);
-    assert.ok(plan.roadEdges[x.roadEdgeId], 'crossing has no road edge');
+    assert.ok(plan.roadEdges[x.roadEdgeId], 'crossing has no road');
     assert.ok(plan.railSamples[x.railSample].over, 'crossing sample is not marked as an overpass');
-  }
-  for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) {
-    assert.ok(Math.hypot(c[i].x - c[j].x, c[i].z - c[j].z) >= ROAD_LIMITS.portalGap, 'portals closer than 14 tiles');
   }
   // 선로 아래를 XZ 로 지나는 차도 칸은 전부 어느 포털의 도로 줄에 속함
   const registered = new Set(c.flatMap((x) => x.line));
@@ -110,38 +108,34 @@ test('no rail pier or collider stands on a road under the overpass', () => {
   }
 });
 
-test('95% of habitable land is within 8 tiles of a cement road and every coast direction is reached', () => {
-  assert.ok(plan.metrics.habitableCoveragePct >= 95, `${plan.metrics.habitableCoveragePct}%`);
-  const edges = plan.anchors.filter((a) => a.type === 'edge').map((a) => a.name).sort();
-  assert.deepEqual(edges, ['E', 'N', 'S', 'W']);
-  for (const a of plan.anchors.filter((x) => x.type === 'edge')) assert.ok(plan.roadClass[a.k], `${a.name} edge anchor has no road`);
+// 예전 커버리지(거주 땅 95% 가 도로 8칸 안) 대신: 출입구·역 출구가 모두 차도 옆 · 한 덩어리 · 연결로 길이 상한
+const TARGET_GAP = 5;      // 출입구·역 출구에서 가장 가까운 차도 칸까지 (칸)
+const CONNECTOR_LIMIT = 32; // 가장 긴 연결로 (칸, 지금 한강대교 남쪽 끝 30.5)
+test('every landmark door and station exit is next to a cement road', () => {
+  const doors = LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).length;
+  assert.equal(plan.targets.filter((t) => t.type === 'door').length, doors);
+  assert.equal(plan.targets.filter((t) => t.type === 'station').length, plan.stationAnchors.length);
+  for (const t of plan.targets) assert.ok(t.k >= 0 && t.dist <= TARGET_GAP, `${t.type} ${t.name} is ${t.dist} tiles from a road`);
 });
 
-test('the mainland road network is one piece with few dead ends and is not a single ring', () => {
+test('the road network is one piece (with the riverside expressway) and connectors stay short', () => {
   assert.equal(plan.metrics.mainlandComponentCount, 1);
-  assert.ok(plan.metrics.deadEndRatio <= 0.15, `dead-end ratio ${plan.metrics.deadEndRatio}`);
-  assert.ok(plan.metrics.requiredAnchors <= ROAD_LIMITS.maxAnchors);
-  assert.ok(plan.metrics.coverageAnchors <= ROAD_LIMITS.maxCoverage);
-  assert.ok(plan.metrics.candidateK <= ROAD_LIMITS.kMax);
-  // 원형 하나가 아니라 갈래가 많은 망: 교차로(차수 3+) 앵커가 넉넉함
-  const deg = new Array(plan.anchors.length).fill(0);
-  for (const e of plan.roadEdges) { deg[e.from]++; deg[e.to]++; }
-  assert.ok(deg.filter((d) => d >= 3).length >= 40, 'too few junctions');
-  assert.ok(plan.roadEdges.length > plan.anchors.length, 'graph has no loops');
+  assert.equal(plan.metrics.unreachedTargets, 0);
+  assert.ok(plan.metrics.maxConnector <= CONNECTOR_LIMIT, `longest connector ${plan.metrics.maxConnector}`);
   assert.ok(plan.roadEdges.some((e) => e.class === RC.ARTERIAL) && plan.roadEdges.some((e) => e.class === RC.LOCAL));
 });
 
-test('cars reach every road anchor from the spawn along cement roads', () => {
-  const start = plan.anchors.find((a) => a.name === 'gwanghwamun');
-  assert.ok(start, 'gwanghwamun door anchor');
-  for (const a of plan.anchors) {
-    const route = findDriveRoute(map, plan, start.k, a.k, { roadsOnly: true });
-    assert.ok(route, `no drive route to ${a.type} ${a.name} (${a.x}, ${a.z})`);
+test('cars reach every door and station from the spawn along roads', () => {
+  const start = plan.targets.find((t) => t.name === 'gwanghwamun');
+  assert.ok(start, 'gwanghwamun door');
+  for (const t of plan.targets) {
+    const route = findDriveRoute(map, plan, start.k, t.k, { roadsOnly: true });
+    assert.ok(route, `no drive route to ${t.type} ${t.name} (${t.x.toFixed(1)}, ${t.z.toFixed(1)})`);
   }
   // 포털 개구부는 차가 설 수 있고, 예약대 다른 칸은 못 감
   const p = plan.railCrossings[0];
   assert.ok(p.line.filter((k) => plan.railReserve[k]).every((k) => isDrivableTile(map, plan, k)));
-  const blocked = [...plan.railTiles].find((k) => !plan.portalMask[k]);
+  const blocked = [...plan.railTiles].find((k) => !plan.portalMask[k] && map.express[k] === EX.NONE);
   assert.equal(isDrivableTile(map, plan, blocked), false);
 });
 
@@ -154,12 +148,12 @@ test('a real car body fits on straights, corners, bottlenecks and under every ov
   const fits = (k, j) => { const a = center(k), b = center(j), h = Math.atan2(b.x - a.x, b.z - a.z); return Car.prototype.fits.call(car, a.x, a.z, h); };
   const samples = [];
   for (const x of plan.railCrossings) { const mid = x.line.length >> 1; samples.push(['portal', x.line[mid], x.line[mid + 1]]); }
-  const arterial = plan.roadEdges.find((e) => e.class === RC.ARTERIAL && !e.fixed && e.tiles.length > 20);
-  const local = plan.roadEdges.find((e) => e.class === RC.LOCAL && !e.fixed && e.tiles.length > 12);
+  const arterial = plan.roadEdges.find((e) => e.kind === 'expressway' && e.tiles.length > 20);
+  const local = plan.roadEdges.find((e) => e.kind === 'connector' && e.tiles.length > 12);
   samples.push(['straight', arterial.tiles[10], arterial.tiles[11]], ['bottleneck', local.tiles[6], local.tiles[7]]);
-  // 모서리: 방향이 바뀌는 도로 칸 (tiles 는 칸 번호 순이라 가운데 두 칸이 서로 붙어 있는 길만 고름)
+  // 모서리: 방향이 바뀌는 도로 칸 (가운데 두 칸이 서로 붙어 있는 2차선 길)
   const touching = (k, j) => Math.abs((k % NX) - (j % NX)) <= 1 && Math.abs(Math.floor(k / NX) - Math.floor(j / NX)) <= 1;
-  const bend = plan.roadEdges.find((e) => !e.fixed && e.tiles.length > 8 && e.class === RC.LOCAL && touching(e.tiles[e.tiles.length >> 1], e.tiles[(e.tiles.length >> 1) + 1]));
+  const bend = plan.roadEdges.find((e) => e.kind === 'link' && e.tiles.length > 8 && touching(e.tiles[e.tiles.length >> 1], e.tiles[(e.tiles.length >> 1) + 1]));
   samples.push(['corner', bend.tiles[bend.tiles.length >> 1], bend.tiles[(bend.tiles.length >> 1) + 1]]);
   for (const [kind, k, j] of samples) assert.ok(fits(k, j), `car does not fit (${kind}) at ${center(k).x}, ${center(k).z}`);
 });

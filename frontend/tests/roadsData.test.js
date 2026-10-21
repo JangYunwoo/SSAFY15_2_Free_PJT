@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { SeoulMap, SKYWAY, T, NX, NZ } from '../src/game/seoulMap.js';
+import { SeoulMap, SKYWAY, T, EX, NX, NZ } from '../src/game/seoulMap.js';
 import { ROAD_KINDS, edgeDistanceAtTiles } from '../src/game/roadData.js';
 import { smoothRoads } from '../src/game/roadNetwork.js';
 import { buildFromSource, roadsSourceHash } from '../src/game/roadSource.js';
@@ -9,14 +9,15 @@ import { buildFromSource, roadsSourceHash } from '../src/game/roadSource.js';
 const read = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 const ROADS = read('../src/data/roads.json');
 const SRC = read('../../shared/seoul-roads.src.json'), MINOR = read('../../shared/seoul-roads-minor.src.json');
-const map = new SeoulMap();
+const base = new SeoulMap(2026, { roads: null }); // roads.json 을 만드는 지도 (도로 없이 선로까지)
+const map = new SeoulMap();                          // roads.json 으로 판정 칸을 칠한 지도
 
 test('roads.json was built from the current road source (re-run node scripts/export-roads.mjs if this fails)', () => {
   assert.equal(ROADS.sourceHash, roadsSourceHash(SRC, MINOR), '원본(shared/seoul-roads*.src.json)이 바뀜 → node scripts/export-roads.mjs');
 });
 
 test('roads.json matches a fresh build on the current map (re-run node scripts/export-roads.mjs if this fails)', () => {
-  const { roads } = buildFromSource(map, SRC, { skyway: SKYWAY, minor: MINOR.lines });
+  const { roads } = buildFromSource(base, SRC, { skyway: SKYWAY, minor: MINOR.lines });
   assert.equal(JSON.stringify(roads), JSON.stringify(ROADS.roads), '지도가 바뀌어 도로망이 달라짐 → node scripts/export-roads.mjs');
 });
 
@@ -32,14 +33,13 @@ test('roads.json entries are well formed', () => {
 
 // 그린 차도(곡선화한 중심선 ± 반폭)가 판정 칸(roadClass) 띠에서 0.5칸 넘게 벗어나지 않음
 //  판정 칸 가운데는 그린 차도에서 0.5칸 안 (e <= 0.5), 판정 칸이 아닌 땅 칸 가운데는 그린 차도 안쪽으로 0.5칸 넘게 들어가지 않음 (e > -0.5)
-//  다리 상판·물 칸은 땅 위 차도 겉면이 그리지 않으므로 뺌
-//  실제 도로로 바꾸는 중: 3단계에서 판정 칸을 roads.json 에서 칠하면 다시 켬
-test('drawn roads stay within 0.5 tile of the judgement tiles', { skip: '3단계(판정 칸을 roads.json 에서 칠하기)에서 다시 켬' }, () => {
+//  다리 상판·물·강변도로 칸은 땅 위 차도 겉면이 그리지 않으므로 뺌
+test('drawn roads stay within 0.5 tile of the judgement tiles', () => {
   const e = edgeDistanceAtTiles(smoothRoads(ROADS.roads).map((r) => ({ ...r, points: r.curve })));
   const bad = [];
   for (let k = 0; k < NX * NZ; k++) {
     const t = map.tile[k];
-    if (t === T.WATER || t === T.BRIDGE) continue;
+    if (t === T.WATER || t === T.BRIDGE || map.express[k] !== EX.NONE) continue;
     if (map.roadClass[k] && !(e[k] <= 0.5)) bad.push(['road tile outside drawn road', k % NX, (k / NX) | 0, +e[k].toFixed(2)]);
     if (!map.roadClass[k] && e[k] <= -0.5) bad.push(['drawn road covers non-road tile', k % NX, (k / NX) | 0, +e[k].toFixed(2)]);
   }

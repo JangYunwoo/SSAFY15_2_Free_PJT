@@ -8,18 +8,12 @@
 //   - real: link·connector 가 실제 하위 도로(OSM secondary·tertiary)를 따라가면 true, 인공 연결로면 false
 //   - halfWidth: 차도 반폭 (칸, roadPlan.HALF) · caps: 'flat' 이면 양 끝을 반듯하게 자름 (다리)
 //  실제 서울 도로 원본(shared/seoul-roads.src.json)에서 만듦 (roadSource.js · scripts/export-roads.mjs)
+//  판정 칸(roadClass)·입체교차는 이 중심선에서 칠함 (roadPaint.js → transportPlan.js)
 // ============================================================
 import { NX, NZ, HX, HZ } from './mapConst.js';
 
 export const ROAD_KINDS = ['expressway', 'arterial', 'local', 'bridge', 'skyway', 'link', 'connector'];
-export const SIMPLIFY_EPS = 0.45; // 단순화 허용 오차 (칸): 판정 칸 띠에서 0.5칸 넘게 벗어나지 않게
-
-// 판정 칸(roadClass)이 바뀌었는지 알아보는 지문 (FNV-1a)
-export function tileHash(roadClass) {
-  let h = 0x811c9dc5;
-  for (let k = 0; k < roadClass.length; k++) { h ^= roadClass[k]; h = Math.imul(h, 0x01000193) >>> 0; }
-  return h.toString(16).padStart(8, '0');
-}
+export const SIMPLIFY_EPS = 0.45; // 단순화 기본 허용 오차 (칸)
 
 // 점 p 에서 선분 ab 까지 거리 · 반듯한 끝(flat)이면 첫 선분 앞(u<0)·끝 선분 뒤(u>1)는 Infinity
 export function capDist(px, pz, ax, az, bx, bz, cutA, cutB) {
@@ -54,20 +48,20 @@ export function simplify(pts, eps = SIMPLIFY_EPS) {
 }
 
 
-// 꺾은선 + 반폭 → 칸 가운데가 차도 안에 드는지 (판정 칸을 데이터에서 다시 칠할 때 쓰는 공식, roadPlan.rasterize 와 같음)
+// 꺾은선 + 반폭 → 칸 가운데가 차도 안에 드는지 (판정 칸을 칠하는 공식, 그린 차도 경계 edgeDistanceAtTiles 와 같음 · caps 'flat' 은 양 끝 반듯하게)
 export function rasterizeRoad(road) {
   const hw = road.halfWidth, out = [];
   const pts = road.points.map(([x, z]) => [x + HX, z + HZ]);
   const segs = pts.length === 1 ? [[pts[0], pts[0]]] : pts.slice(1).map((p, i) => [pts[i], p]);
-  const seen = new Set();
-  for (const [[ax, az], [bx, bz]] of segs) {
+  const seen = new Set(), flat = road.caps === 'flat';
+  segs.forEach(([[ax, az], [bx, bz]], i) => {
     const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - hw - 1)), x1 = Math.min(NX - 1, Math.ceil(Math.max(ax, bx) + hw));
     const z0 = Math.max(0, Math.floor(Math.min(az, bz) - hw - 1)), z1 = Math.min(NZ - 1, Math.ceil(Math.max(az, bz) + hw));
     for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
       const k = z * NX + x;
-      if (!seen.has(k) && segDist(x + 0.5, z + 0.5, ax, az, bx, bz) <= hw + 1e-9) { seen.add(k); out.push(k); }
+      if (!seen.has(k) && capDist(x + 0.5, z + 0.5, ax, az, bx, bz, flat && i === 0, flat && i === segs.length - 1) <= hw + 1e-9) { seen.add(k); out.push(k); }
     }
-  }
+  });
   return out;
 }
 
