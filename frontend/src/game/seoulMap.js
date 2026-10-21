@@ -78,7 +78,7 @@ export const LANDMARKS = [
   { id: 'gasan', gu: '금천구', x: -55, z: 62, hw: 2.4, hd: 2.4, zone: 1, ground: 'plaza', door: [0, 2.6] },
   { id: 'assembly', gu: '영등포구', x: -36, z: 22.5, hw: 3, hd: 2.4, zone: 1, ground: 'plaza', door: [0, 2.6] },
   { id: 'b63', gu: '영등포구', x: -23.5, z: 29.5, hw: 1.8, hd: 1.8, zone: 1, ground: 'plaza', door: [-2, 0] },
-  { id: 'noryangjin', gu: '동작구', x: -19, z: 38.5, hw: 2.6, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.8] },
+  { id: 'noryangjin', gu: '동작구', x: -19, z: 38.5, hw: 4, hd: 2.1, zone: 1, ground: 'plaza', door: [0, 2] },
   { id: 'snu', gu: '관악구', x: -15, z: 72, hw: 2.6, hd: 1.4, zone: 1, ground: 'plaza', door: [0, -1.6] },
   { id: 'artscenter', gu: '서초구', x: 23, z: 63, hw: 3.4, hd: 2.6, zone: 1, ground: 'plaza', door: [0, -2.8] },
   { id: 'coex', gu: '강남구', x: 50, z: 41, hw: 3.6, hd: 4.4, zone: 1, ground: 'plaza', door: [0, -4.6] }, // 봉은사와 띄우고 사이를 앞마당으로 (선로가 끼어들지 않게)

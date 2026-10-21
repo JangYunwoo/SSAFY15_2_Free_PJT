@@ -29,6 +29,7 @@ function freeArea() {
 }
 
 export const SHOP_INFO = {
+  noryangjin: { title: '노량진 수산시장', wall: '#ffffff', accent: '#3f8cb5', panel: null },
   boutique: {
     title: '성수 편집샵', floor: '#e9d6c0', wall: '#fff8ec', accent: '#7fcb98', panel: 'boutique',
     keeper: { name: '세련', tag: '#3B9E7A', look: npcLook({ type: 'cat', fur: '#3b3b44', shirt: '#ffffff', pants: '#3b3b44', accent: '#ffffff' }) },
@@ -87,10 +88,7 @@ export class Interior {
     this.colliders = [];
     this.spots = [];
     this.buildRoom();
-    // 문 앞 발판 = 나가기
-    const mat = box(1.6, 0.04, 0.8, this.info.accent, 0, 0.03, HALF_Z - 0.1, S);
-    mat.receiveShadow = false;
-    this.spots.push({ kind: 'exit', x: 0, z: HALF_Z - 0.2, r: 1.0, label: '밖으로 나가기' });
+    this.buildEntrance();
     if (this.info.keeper) this.buildKeeper();
     this[`build_${kind}`]?.(owner);
     if (kind === 'home') { this.layout = house.map((h) => ({ ...h })); this.furn = []; this.rebuildFurniture(); }
@@ -107,6 +105,14 @@ export class Interior {
     if (!enabled) { this.editBasePos = null; this.editBaseLook = null; }
     this.editMode = !!enabled;
     if (this.player) this.player.visible = !this.editMode;
+  }
+
+  buildEntrance() {
+    const S = this.scene;
+    // 문 앞 발판 = 나가기
+    const mat = box(1.6, 0.04, 0.8, this.info.accent, 0, 0.03, HALF_Z - 0.1, S);
+    mat.receiveShadow = false;
+    this.spots.push({ kind: 'exit', x: 0, z: HALF_Z - 0.2, r: 1.0, label: '밖으로 나가기' });
   }
 
   // ---------- 방 ----------
@@ -400,7 +406,7 @@ export class Interior {
 
   // ---------- 플레이어 ----------
   setLook(look) {
-    const pos = this.player ? this.player.position.clone() : new THREE.Vector3(0, 0, HALF_Z - 1.2);
+    const pos = this.player ? this.player.position.clone() : new THREE.Vector3(...(this.spawn || [0, 0, HALF_Z - 1.2]));
     const ry = this.player ? this.player.rotation.y : Math.PI;
     if (this.avatar) this.scene.remove(this.avatar.root);
     this.avatar = new Avatar(look, { height: 1.7 });
@@ -413,6 +419,12 @@ export class Interior {
     if (Math.abs(x) > HALF_X - 0.35 || z < -HALF_Z + 0.35 || z > HALF_Z - 0.05) return false;
     for (const c of [...this.colliders, ...this.furnColliders(), ...(this.marketCollider ? [this.marketCollider] : [])]) if (x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3) return false;
     return true;
+  }
+
+  movePlayer(dx, dz) {
+    const p = this.player.position;
+    if (this.canWalk(p.x + dx, p.z)) p.x += dx;
+    if (this.canWalk(p.x, p.z + dz)) p.z += dz;
   }
 
   // 매 프레임: 움직이고 가장 가까운 대상 돌려주기
@@ -438,8 +450,7 @@ export class Interior {
     } else if (moving && !this.editMode) {
       const l = Math.hypot(f, r), sp = 3.8 * dt;
       const dx = (r / l) * sp, dz = (-f / l) * sp;
-      if (this.canWalk(p.x + dx, p.z)) p.x += dx;
-      if (this.canWalk(p.x, p.z + dz)) p.z += dz;
+      this.movePlayer(dx, dz);
       this.yaw = Math.atan2(dx, dz);
     }
     if (mirror) this.yaw = 0;
@@ -474,6 +485,10 @@ export class Interior {
       const ly = p.y + focusY - a.y * half;
       wantLook = _camLook.set(lx, ly, p.z);
       wantPos = _camPos.set(lx, ly + d * 0.12, p.z + d); // 살짝 내려다봄
+    } else if (this.cameraPose) {
+      const pose = this.cameraPose(p);
+      wantPos = _camPos.set(...pose.position);
+      wantLook = _camLook.set(...pose.target);
     } else {
       const cx = p.x * 0.35;
       wantPos = _camPos.set(cx, 8.2, 9.6);
@@ -512,7 +527,7 @@ export class Interior {
 
     if (busy || (this.editMode && this.propertyId)) return null;
     let best = null, bd = Infinity;
-    for (const s of this.spots) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < s.r && d < bd) { bd = d; best = s; } }
+    for (const s of this.spots) { const d = Math.hypot(s.x - p.x, (s.y || 0) - p.y, s.z - p.z); if (d < s.r && d < bd) { bd = d; best = s; } }
     if (!best && this.kind === 'home' && !this.placing && !this.propertyId) {
       for (const fu of this.furn) {
         const d = Math.hypot(fu.h.x - p.x, fu.h.z - p.z);
