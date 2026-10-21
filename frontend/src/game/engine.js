@@ -52,6 +52,7 @@ import { RoomClient } from './roomClient.js';
 import { createRoomLobby } from './roomLobby.js';
 import { trackDriveStarted } from '../api/analyticsApi.js';
 import { WALK_SPEED, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
+import { upscaleMinimap } from './minimapUpscale.js';
 
 export { WALK_SPEED } from './movementSpeed.js';
 const CAB_MIN_FARE = 5;
@@ -1132,10 +1133,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const mmv = { small: 2.2, big: 1, cx: 0, cz: 0, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
   const searchablePlaces = mapPlaces(world);
   let mapFocus = null; // 지도에서 보기 (퀘스트 수첩): { x, z, label } · 큰 지도를 닫으면 사라짐
+  // 미니맵 원본을 8배 선명하게 키운 그림 (원본이 바뀌면 다시 만듦)
+  const MM_HI = 8;
+  let mmHi = null, mmHiVersion = -1;
+  function minimapHi() {
+    if (mmHiVersion !== world.minimapVersion) { mmHi = upscaleMinimap(world.minimap, Math.log2(MM_HI)); mmHiVersion = world.minimapVersion; }
+    return mmHi;
+  }
   function sizeMinimap() {
     const img = world.minimap, big = ui.get().mapBig;
-    const w = big ? Math.max(120, Math.min(innerWidth - 40, (innerHeight - 190) * (img.width / img.height), 900)) : (innerWidth < 760 ? 108 : 160);
-    const h = big ? w * img.height / img.width : w;
+    const even = (v) => Math.round(v / 2) * 2; // 짝수 px: 가운데 정렬해도 0.5px 에 걸쳐 번지지 않게
+    const w = even(big ? Math.max(120, Math.min(innerWidth - 40, (innerHeight - 190) * (img.width / img.height), 900)) : (innerWidth < 760 ? 108 : 160));
+    const h = big ? even(w * img.height / img.width) : w;
     const dpr = Math.min(devicePixelRatio || 1, 2);
     mm.width = Math.round(w * dpr); mm.height = Math.round(h * dpr);
     mm.style.width = `${Math.round(w)}px`; mm.style.height = `${Math.round(h)}px`;
@@ -1215,9 +1224,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const sx = (x) => W / 2 + (x - cx) * k, sy = (z) => H / 2 + (z - cz) * k;
     const showNames = big || zoom >= 5;
     const css = getComputedStyle(document.body);
-    mctx.imageSmoothingEnabled = true;
     mctx.fillStyle = css.getPropertyValue('--mm-sea') || '#36b2e0'; mctx.fillRect(0, 0, W, H);
-    mctx.drawImage(img, sx(-img.width / 2), sy(-img.height / 2), img.width * k, img.height * k);
+    // 선명한 그림을 2배 넘게 늘려야 할 만큼 확대하면 흐리게 섞지 않고 또렷하게
+    mctx.imageSmoothingEnabled = k / MM_HI < 2; mctx.imageSmoothingQuality = 'high';
+    mctx.drawImage(minimapHi(), sx(-img.width / 2), sy(-img.height / 2), img.width * k, img.height * k);
+    mctx.imageSmoothingEnabled = true;
     const navigation = walkGuide.current;
     if (navigation) {
       mctx.strokeStyle = '#007f96'; mctx.lineWidth = (big ? 4 : 3) * dpr; mctx.lineJoin = 'round';
