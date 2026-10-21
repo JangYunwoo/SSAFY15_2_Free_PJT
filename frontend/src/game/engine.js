@@ -396,7 +396,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     // 🎙️ B 를 누르는 동안 말하기 (보이스 버튼에 포커스가 있어도 됨). 막힐 이유가 있으면 voice.js 가 무시
     if (e.code === PTT_KEY) { if (!e.repeat) voice.setPushToTalk(true); if (voice.active) e.preventDefault(); return; }
-    if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape') return;
+    // The on-screen E prompt is a button too; keep its keyboard shortcut usable
+    // after it has received focus from a mouse or touch interaction.
+    if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape'
+      && !(e.target.id === 'prompt' && e.code === 'KeyE')) return;
     if ((mode === 'world' || mode === 'interior') && ui.get().casino) {
       if (e.code === 'Escape' && !ui.get().casino.busy) { ui.set({ casino: null }); casinoPending = null; }
       e.preventDefault();
@@ -2074,7 +2077,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ casino: { loading: true } });
       try {
         const rules = await casinoApi.status();
-        if (ui.get().casino) ui.set({ casino: { ...rules, reels: ['?', '?', '?'], payout: null, busy: false } });
+        if (ui.get().casino) ui.set({ casino: { ...rules, reels: ['7', '7', '7'], spinning: [false, false, false], payout: null, busy: false } });
       } catch (e) {
         if (ui.get().casino) ui.set({ casino: { error: e.message || '카지노에 연결하지 못했어요' } });
       }
@@ -2084,16 +2087,29 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const state = ui.get().casino;
       if (!state || state.busy || !Number.isFinite(state.wager)) return;
       if (!casinoPending) casinoPending = newKey();
-      ui.set({ casino: { ...state, busy: true, error: null } });
+      const startedAt = performance.now();
+      ui.set({ casino: { ...state, busy: true, spinning: [true, true, true], payout: null, error: null } });
       try {
         const result = await casinoApi.spin(casinoPending);
         casinoPending = null;
+        // Keep the reels turning even when the server responds immediately.
+        await new Promise((resolve) => setTimeout(resolve, Math.max(0, 1200 - (performance.now() - startedAt))));
+        for (let index = 0; index < 3; index++) {
+          const current = ui.get().casino;
+          if (!current) return;
+          const reels = [...current.reels], spinning = [...current.spinning];
+          reels[index] = result.reels[index];
+          spinning[index] = false;
+          ui.set({ casino: { ...current, reels, spinning } });
+          await new Promise((resolve) => setTimeout(resolve, index === 2 ? 850 : 700));
+        }
+        if (!ui.get().casino) return;
         save.setCoins(result.coinBalance);
-        ui.set({ casino: { ...ui.get().casino, busy: false, reels: result.reels, payout: result.payout } });
+        ui.set({ casino: { ...ui.get().casino, busy: false, payout: result.payout } });
         result.payout > 0 ? sfx.gold() : sfx.miss();
       } catch (e) {
         if (e.status) casinoPending = null; // 네트워크 불명확 실패면 같은 키로 재시도한다.
-        ui.set({ casino: { ...ui.get().casino, busy: false, error: e.message || '다시 눌러 결과를 확인해 주세요' } });
+        if (ui.get().casino) ui.set({ casino: { ...ui.get().casino, busy: false, spinning: [false, false, false], error: e.message || '다시 눌러 결과를 확인해 주세요' } });
       }
     },
     async loadHomes() {
