@@ -1142,3 +1142,101 @@ button.lotto-ball:hover { opacity: 0.85; }
 .market-camera button { padding: 7px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .market-camera button[aria-pressed="true"] { background: #315e7c; color: #fff; }
 .market-camera button:focus-visible { outline: 3px solid #db9b35; outline-offset: 2px; }
+
+/* ============================================================
+   📱 폰 (P) — 노란 테두리 · 크림 화면 · 동글동글 앱 아이콘
+   ============================================================ */
+.phone-pill.on { background: var(--accent); color: var(--accentFg); }
+#phone {
+  position: absolute; right: 24px; top: 50%; transform: translateY(-50%); z-index: 12;
+  width: min(340px, calc(100vw - 32px)); height: min(660px, calc(100vh - 40px));
+  padding: 10px; border-radius: 46px; background: linear-gradient(160deg, #FFD978, #F2B544);
+  box-shadow: inset 0 -6px 0 rgba(176,116,24,.35), var(--shadow-lg); pointer-events: auto;
+  animation: phone-up .28s cubic-bezier(.2,.9,.3,1.2);
+}
+@keyframes phone-up { from { transform: translateY(-40%) scale(.92); opacity: 0; } }
+.phone-screen {
+  position: relative; height: 100%; border-radius: 37px; overflow: hidden; color: #5A3F22;
+  background: radial-gradient(circle, rgba(107,79,46,.09) 1.4px, transparent 1.6px) 0 0 / 18px 18px, #FFF8E8;
+  display: flex; flex-direction: column; padding: 26px 18px 30px;
+}
+body.dusk .phone-screen { color: #3A3150; }
+.phone-notch { position: absolute; left: 50%; top: 9px; width: 70px; height: 6px; border-radius: 6px; transform: translateX(-50%); background: rgba(107,79,46,.22); }
+.phone-bar { position: absolute; left: 50%; bottom: 10px; width: 110px; height: 5px; border-radius: 5px; transform: translateX(-50%); background: rgba(107,79,46,.25); }
+.phone-close { position: absolute; right: 14px; bottom: 22px; width: 40px; height: 40px; border: none; border-radius: 50%; background: #fff; box-shadow: var(--shadow-md); font-size: 17px; cursor: pointer; z-index: 2; }
+.phone-close:focus-visible, .phone-app:focus-visible, .phone-row:focus-visible, .phone-back:focus-visible, .phone-widget button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.phone-top { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
+.phone-clock { display: flex; flex-direction: column; min-width: 0; }
+.phone-clock b { font-size: 46px; line-height: 1; font-weight: var(--weight); }
+.phone-clock b span { font-size: 17px; margin-left: 4px; }
+.phone-clock small { font-size: 13px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone-clock .phone-where { margin-top: 2px; color: var(--sub); font-size: 12px; }
+.phone-widget { flex: 0 0 112px; display: flex; flex-direction: column; background: #fff; border-radius: 20px; box-shadow: var(--shadow-sm); padding: 4px 8px; }
+.phone-widget button { display: grid; grid-template-columns: 22px 1fr; align-items: center; column-gap: 6px; border: none; background: none; padding: 6px 2px; cursor: pointer; text-align: left; }
+.phone-widget button + button { border-top: 1px solid var(--chip); }
+.phone-widget b { font-size: 17px; font-weight: var(--weight); line-height: 1.1; }
+.phone-widget small { grid-column: 2; font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone-widget .coin { grid-row: span 2; }
+.phone-widget span { grid-row: span 2; font-size: 18px; text-align: center; }
+.phone-widget .ready b, .phone-widget .ready small { color: var(--greenDk); }
+
+.phone-apps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; overflow-y: auto; padding: 2px 2px 52px; }
+.phone-app { display: flex; flex-direction: column; align-items: center; gap: 6px; border: none; background: none; padding: 0; cursor: pointer; color: inherit; font-size: 13px; }
+.phone-app b { font-weight: var(--weight); }
+.phone-icon {
+  position: relative; width: 66px; height: 66px; border-radius: 22px; display: grid; place-items: center; font-size: 32px;
+  background: linear-gradient(160deg, var(--t1), var(--t2)); box-shadow: inset 0 -5px 0 rgba(0,0,0,.14), 0 3px 8px rgba(107,79,46,.18);
+  transition: transform .12s;
+}
+.phone-app:hover .phone-icon { transform: translateY(-2px); }
+.phone-app:active .phone-icon { transform: translateY(1px) scale(.96); }
+.phone-app.off { opacity: .45; }
+.phone-badge { position: absolute; right: -4px; top: -4px; min-width: 20px; height: 20px; border-radius: 10px; background: #FF5A6E; color: #fff; font-size: 13px; font-style: normal; display: grid; place-items: center; box-shadow: 0 0 0 2px #FFF8E8; }
+.tone-blue { --t1: #9DC4FF; --t2: #5C8FEA; } .tone-sky { --t1: #9EE3F5; --t2: #4FB5DB; } .tone-pink { --t1: #FFB8CF; --t2: #EE7FA6; }
+.tone-yellow { --t1: #FFE07A; --t2: #F2B83B; } .tone-red { --t1: #FFA79A; --t2: #E8695B; } .tone-brown { --t1: #E7C39A; --t2: #C08A58; }
+.tone-coral { --t1: #FFC0A3; --t2: #F08765; } .tone-teal { --t1: #8EE0CF; --t2: #3FB5A3; } .tone-purple { --t1: #C3B3FF; --t2: #8B77E6; }
+.tone-green { --t1: #A9E4A0; --t2: #5FB86B; } .tone-gray { --t1: #DCCDB8; --t2: #A8927A; }
+
+.phone-page { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.phone-page-head { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+.phone-page-head h2 { margin: 0; font-size: 21px; font-weight: var(--weight); }
+.phone-back { width: 36px; height: 36px; border: none; border-radius: 50%; background: #fff; box-shadow: var(--shadow-sm); font-size: 24px; line-height: 1; cursor: pointer; padding-bottom: 3px; }
+.phone-page-body { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 2px 56px; }
+.phone-list { display: flex; flex-direction: column; gap: 8px; }
+.phone-row { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; column-gap: 8px; border: none; border-radius: 18px; background: #fff; box-shadow: var(--shadow-sm); padding: 11px 14px; text-align: left; cursor: pointer; font-size: 15px; }
+.phone-row > span { grid-row: span 2; font-size: 24px; text-align: center; }
+.phone-row b { font-weight: var(--weight); }
+.phone-row small { grid-column: 2; color: var(--sub); font-size: 12px; }
+.phone-row:disabled { opacity: .5; cursor: default; }
+.phone-switch { grid-row: span 2; width: 44px; height: 26px; border-radius: 13px; background: #D9CBB6; position: relative; transition: background .15s; }
+.phone-switch i { position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.phone-switch.on { background: var(--green); }
+.phone-switch.on i { left: 21px; }
+.phone-sub { margin: 10px 4px 0; font-size: 14px; font-weight: var(--weight); color: var(--sub); }
+.phone-keys { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.phone-keys div { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 6px 10px; font-size: 13px; }
+.phone-keys dt { min-width: 26px; text-align: center; background: var(--chip); border-radius: 6px; padding: 1px 5px; font-size: 12px; }
+.phone-keys dd { margin: 0; }
+.phone-empty { text-align: center; color: var(--sub); margin-top: 40px; }
+@media (max-width: 760px) {
+  #phone { right: 50%; transform: translate(50%, -50%); }
+  @keyframes phone-up { from { transform: translate(50%, -40%) scale(.92); opacity: 0; } }
+}
+
+/* 📷 사진 모드 */
+#photoMode { position: fixed; inset: 0; z-index: 14; pointer-events: none; }
+.photo-frame { position: absolute; inset: 18px; border: 2px solid rgba(255,255,255,.7); border-radius: 26px; box-shadow: 0 0 0 9999px rgba(0,0,0,.08); }
+.photo-bar { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); display: flex; align-items: center; gap: 22px; pointer-events: auto; }
+.photo-bar .btn { margin: 0; }
+.photo-shutter { width: 74px; height: 74px; border-radius: 50%; border: 6px solid #fff; background: rgba(255,255,255,.55); box-shadow: 0 0 0 3px rgba(0,0,0,.15), var(--shadow-md); cursor: pointer; transition: transform .1s; }
+.photo-shutter:active { transform: scale(.92); background: #fff; }
+.photo-shutter:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.photo-tip { color: #fff; font-size: 14px; text-shadow: 0 1px 3px rgba(0,0,0,.5); white-space: nowrap; }
+#photoMode.shot { display: grid; place-items: center; background: rgba(20,18,28,.45); pointer-events: auto; animation: flash .35s ease-out; }
+@keyframes flash { from { background: #fff; } }
+.photo-preview { margin: 0; padding: 14px; width: min(760px, calc(100vw - 32px)); }
+.photo-preview img { display: block; width: 100%; max-height: calc(100vh - 170px); object-fit: contain; border-radius: 16px; }
+.photo-preview .btn-row { justify-content: center; margin-top: 12px; }
+.photo-preview a.btn { text-decoration: none; }
+@media (max-width: 760px) { .photo-tip { display: none; } }

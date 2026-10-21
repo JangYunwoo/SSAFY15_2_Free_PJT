@@ -13,6 +13,7 @@ import ResidentsPanel from './ResidentsPanel.jsx';
 import MapSearch from './MapSearch.jsx';
 import RoomPanel from './RoomPanel.jsx';
 import { MARKET_CAMERAS } from '../game/marketCamera.js';
+import Phone from './Phone.jsx';
 
 const ARROWS = { KeyW: 'M6 15 L12 9 L18 15', KeyA: 'M15 6 L9 12 L15 18', KeyS: 'M6 9 L12 15 L18 9', KeyD: 'M9 6 L15 12 L9 18' };
 const LABEL = { KeyW: '앞으로 걷기', KeyA: '왼쪽으로 걷기', KeyS: '뒤로 걷기', KeyD: '오른쪽으로 걷기', ShiftLeft: '초고속 달리기 또는 자동차 터보' };
@@ -29,7 +30,9 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const dialog = useUi((s) => s.dialog);
   const mapBig = useUi((s) => s.mapBig);
   const touring = useUi((s) => s.touring);
-  const show = visible && !touring;
+  const photo = useUi((s) => s.photo);
+  const phone = useUi((s) => s.phone);
+  const show = visible && !touring && !photo;
   const place = useUi((s) => s.place);
   const placing = useUi((s) => s.placing);
   const marketCamera = useUi((s) => s.marketCamera);
@@ -58,10 +61,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <small aria-hidden="true">🎒 I</small>
         </button>
         <ResidentsPanel />
-        {!inside && <button type="button" className="pill btn-pill" title="내 차 부르기 (V)" onClick={() => engine?.callCar()}>🚗 내 차 <small>V</small></button>}
-        {!inside && <button type="button" className="pill btn-pill" title="자동차를 그려서 만들기 (G)" onClick={() => engine?.openGarage()}>🎨 차 만들기 <small>G</small></button>}
-        {!inside && <button type="button" className="pill btn-pill" title="택시 부르기 (T)" onClick={() => engine?.openCab()}>🚕 택시 <small>T</small></button>}
-        {!inside && <button type="button" className="pill btn-pill" title="미니게임 랭킹" onClick={() => engine?.openRanking('fruit')}>🏆 랭킹</button>}
+        <button type="button" className={`pill btn-pill phone-pill${phone ? ' on' : ''}`} title="폰 열기 (P) · 퀘스트·친구·메시지·택시·내 차·옷장·카메라…" onClick={() => (phone ? engine?.closePhone() : engine?.openPhone())}>📱 폰 <small>P</small></button>
         {!inside && account && <button type="button" className="pill btn-pill" title="여럿이 벌레 잡기 게임방" onClick={() => engine?.openRooms()}>🎮 게임방</button>}
         {inside && account && !shop && ['car', 'furniture', 'top'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
         {inside && propertyActive && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
@@ -93,7 +93,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <div id="help">
         <span><b>WASD</b> 이동 <b>Shift</b> 초고속 달리기 <b>Space</b> 점프</span>
         <span><b>클릭</b> 그곳으로 걷기 <b>드래그</b> 시점 <b>휠</b> 확대</span>
-        <span><b>E</b> 말 걸기 · 타기 <b>M</b> 지도 <b>T</b> 택시 <b>V</b> 내 차 <b>G</b> 차 만들기 <b>R</b> 시점</span>
+        <span><b>E</b> 말 걸기 · 타기 <b>P</b> 폰 <b>M</b> 지도 <b>T</b> 택시 <b>V</b> 내 차 <b>G</b> 차 만들기 <b>R</b> 시점</span>
         <span><b>Enter</b> 채팅</span>
       </div>
       <div id="pad">
@@ -119,6 +119,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <ShopPanel engine={engine} />
       <PropertyPanel engine={engine} inside={inside} />
       <GaragePanel engine={engine} />
+      <Phone engine={engine} inside={inside} />
       {placing && (
         <div id="placingBar" className="pill">
           <b>{placing.name}</b> 놓을 자리를 골라요

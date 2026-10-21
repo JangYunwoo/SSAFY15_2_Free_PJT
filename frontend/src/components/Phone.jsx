@@ -1,0 +1,148 @@
+import { useEffect, useState } from 'react';
+import { useUi, toast } from '../game/ui.js';
+import { prefs } from '../game/prefs.js';
+import { sfx, SOUND_OFF } from '../game/sfx.js';
+
+// 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
+//  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'messages' }
+//  다른 창을 여는 앱(퀘스트·택시·가방…)은 폰을 닫고 그 창을 엶 (engine.fromPhone)
+//  outside: 섬 위에서만 되는 앱 (가게·집 안에서는 안내만)
+const APPS = [
+  { id: 'quest', label: '퀘스트', icon: '📖', tone: 'blue', run: (e) => e.fromPhone(() => e.openQuestLog()) },
+  { id: 'friends', label: '친구', icon: '👥', tone: 'sky', screen: true },
+  { id: 'messages', label: '메시지', icon: '💬', tone: 'pink', screen: true },
+  { id: 'cab', label: '택시', icon: '🚕', tone: 'yellow', outside: true, run: (e) => e.fromPhone(() => e.openCab()) },
+  { id: 'car', label: '내 차', icon: '🚗', tone: 'red', screen: true },
+  { id: 'bag', label: '가방', icon: '👜', tone: 'brown', run: (e) => e.fromPhone(() => e.openBag()) },
+  { id: 'wardrobe', label: '옷장', icon: '👕', tone: 'coral', run: (e) => e.fromPhone(() => e.openWardrobe()) },
+  { id: 'camera', label: '카메라', icon: '📷', tone: 'teal', run: (e) => e.openPhoto() },
+  { id: 'ranking', label: '랭킹', icon: '🏆', tone: 'purple', run: (e) => e.fromPhone(() => e.openRanking('fruit')) },
+  { id: 'home', label: '내 집', icon: '🏠', tone: 'green', run: (e) => e.fromPhone(() => e.openHome()) },
+  { id: 'settings', label: '설정', icon: '⚙️', tone: 'gray', screen: true },
+];
+const TITLES = Object.fromEntries(APPS.map((a) => [a.id, `${a.icon} ${a.label}`]));
+
+export default function Phone({ engine, inside }) {
+  const phone = useUi((s) => s.phone);
+  useEffect(() => {
+    if (!phone || !engine) return undefined;
+    const onKey = (e) => {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.isComposing) return;
+      if (e.key === 'Escape' && phone.app) { e.preventDefault(); engine.phoneApp(null); return; } // 앱 안이면 홈 화면으로
+      if (e.key === 'Escape' || e.code === 'KeyP') { e.preventDefault(); sfx.click(); engine.closePhone(); }
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [engine, phone]);
+  if (!phone || !engine) return null;
+  return (
+    <div id="phone" role="dialog" aria-label="폰">
+      <div className="phone-screen">
+        <i className="phone-notch" aria-hidden="true" />
+        {phone.app ? <AppScreen engine={engine} app={phone.app} /> : <Home engine={engine} inside={inside} />}
+        <button type="button" className="phone-close" aria-label="폰 닫기 (P)" onClick={() => engine.closePhone()}>✕</button>
+        <i className="phone-bar" aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
+
+function Home({ engine, inside }) {
+  const hud = useUi((s) => s.hud);
+  const coins = useUi((s) => s.player?.coins ?? 0);
+  const quest = useUi((s) => s.quest);
+  const story = useUi((s) => s.storyQuest);
+  const shown = [quest, story].find((q) => q?.status === 'READY_TO_CLAIM') || story || quest;
+  const ready = [quest, story].some((q) => q?.status === 'READY_TO_CLAIM');
+  const open = (app) => {
+    if (inside && app.outside) { sfx.miss(); toast('밖으로 나가면 쓸 수 있어요'); return; }
+    if (app.screen) engine.phoneApp(app.id);
+    else { sfx.click(); app.run(engine); }
+  };
+  return (
+    <>
+      <header className="phone-top">
+        <div className="phone-clock">
+          <b>{hud.time}<span>{hud.ampm === 'AM' ? '오전' : '오후'}</span></b>
+          <small>☀️ {hud.date || '서울섬'}</small>
+          <small className="phone-where">{inside ? '실내' : `${hud.area} · ${hud.zone}`}</small>
+        </div>
+        <div className="phone-widget">
+          <button type="button" onClick={() => open(APPS.find((a) => a.id === 'bag'))}><i className="coin" /><b>{coins.toLocaleString()}</b><small>벨</small></button>
+          <button type="button" onClick={() => open(APPS[0])} className={ready ? 'ready' : ''}>
+            <span aria-hidden="true">📖</span>
+            {shown ? <><b>{shown.current}/{shown.target}</b><small>{ready ? '보상 받기' : shown.title}</small></> : <><b>-</b><small>퀘스트 없음</small></>}
+          </button>
+        </div>
+      </header>
+      <nav className="phone-apps" aria-label="앱">
+        {APPS.map((app) => (
+          <button key={app.id} type="button" className={`phone-app tone-${app.tone}${inside && app.outside ? ' off' : ''}`} onClick={() => open(app)}>
+            <span className="phone-icon" aria-hidden="true">{app.icon}{app.id === 'quest' && ready && <em className="phone-badge">!</em>}</span>
+            <b>{app.label}</b>
+          </button>
+        ))}
+      </nav>
+    </>
+  );
+}
+
+function AppScreen({ engine, app }) {
+  return (
+    <section className="phone-page">
+      <header className="phone-page-head">
+        <button type="button" className="phone-back" aria-label="홈 화면으로" onClick={() => engine.phoneApp(null)}>‹</button>
+        <h2>{TITLES[app]}</h2>
+      </header>
+      <div className="phone-page-body">
+        {app === 'car' && <CarApp engine={engine} />}
+        {app === 'settings' && <SettingsApp engine={engine} />}
+        {(app === 'friends' || app === 'messages') && <p className="phone-empty">곧 열려요!</p>}
+      </div>
+    </section>
+  );
+}
+
+function CarApp({ engine }) {
+  const inside = useUi((s) => s.mode === 'interior');
+  const driving = useUi((s) => s.driving);
+  return (
+    <div className="phone-list">
+      <button type="button" className="phone-row" disabled={inside || driving} onClick={() => engine.fromPhone(() => engine.callCar())}>
+        <span>🚗</span><b>내 차 부르기</b><small>{driving ? '이미 타고 있어요' : inside ? '밖에서 부를 수 있어요' : 'V · 내 옆에 세워 줘요'}</small>
+      </button>
+      <button type="button" className="phone-row" onClick={() => engine.fromPhone(() => engine.openGarage('draw'))}>
+        <span>🎨</span><b>차 그려서 만들기</b><small>G · 그린 그림이 3D 차가 돼요</small>
+      </button>
+      <button type="button" className="phone-row" onClick={() => engine.fromPhone(() => engine.openGarage('mine'))}>
+        <span>🅿️</span><b>내 차고</b><small>만든 차 중에서 골라 타요</small>
+      </button>
+    </div>
+  );
+}
+
+const KEYS = [['P', '폰'], ['Q', '퀘스트'], ['T', '택시'], ['V', '내 차 부르기'], ['G', '차 만들기'], ['I', '가방'], ['M', '지도'], ['R', '시점 처음대로'], ['Enter', '채팅']];
+
+function SettingsApp({ engine }) {
+  const [soundOff, setSoundOff] = useState(() => !!prefs.get(SOUND_OFF));
+  const toggleSound = () => {
+    const off = !soundOff;
+    prefs.set(SOUND_OFF, off || undefined);
+    setSoundOff(off);
+    if (!off) sfx.click();
+  };
+  return (
+    <div className="phone-list">
+      <button type="button" className="phone-row" role="switch" aria-checked={!soundOff} onClick={toggleSound}>
+        <span>{soundOff ? '🔇' : '🔊'}</span><b>효과음</b><em className={`phone-switch${soundOff ? '' : ' on'}`} aria-hidden="true"><i /></em>
+      </button>
+      <button type="button" className="phone-row" onClick={() => engine.resetView()}>
+        <span>🎥</span><b>시점 처음대로</b><small>R</small>
+      </button>
+      <h3 className="phone-sub">단축키</h3>
+      <dl className="phone-keys">
+        {KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+    </div>
+  );
+}
