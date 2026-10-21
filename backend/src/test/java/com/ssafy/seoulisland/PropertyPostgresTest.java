@@ -288,6 +288,24 @@ class PropertyPostgresTest {
         for(var i:items) assertThat(i.path("price").asLong()).isPositive();
     }
 
+    @Test void purchased_furniture_can_move_between_homes_without_reusing_the_same_stock() throws Exception {
+        User user=new User(); user.coins(10000);
+        String first=user.buy(parcel(1500),"stock-home-1",201).path("spaceId").asText();
+        String second=user.buy(parcel(1500),"stock-home-2",201).path("spaceId").asText();
+        user.call("POST","/me/customization/purchases","extra-chair",Map.of("itemId","chair_wood","count",1),200);
+        var a=user.call("GET","/spaces/"+first+"/placements",null,null,200);
+        assertThat(a.path("furnitureAllowance").path("chair_wood").asInt()).isEqualTo(3);
+        var chairs=List.of(Map.of("itemId","chair_wood","x",-1,"z",0,"rot",0),Map.of("itemId","chair_wood","x",0,"z",0,"rot",0),Map.of("itemId","chair_wood","x",1,"z",0,"rot",0));
+        user.call("PUT","/spaces/"+first+"/placements",null,Map.of("layoutVersion",0,"items",chairs),200);
+        var b=user.call("GET","/spaces/"+second+"/placements",null,null,200);
+        assertThat(b.path("furnitureAllowance").path("chair_wood").asInt()).isEqualTo(2);
+        user.call("PUT","/spaces/"+second+"/placements",null,Map.of("layoutVersion",0,"items",chairs),422);
+        user.call("PUT","/spaces/"+first+"/placements",null,Map.of("layoutVersion",1,"items",List.of()),200);
+        user.call("PUT","/spaces/"+second+"/placements",null,Map.of("layoutVersion",0,"items",chairs),200);
+        user.reconnect();
+        assertThat(user.call("GET","/spaces/"+second+"/placements",null,null,200).path("items").size()).isEqualTo(3);
+    }
+
     private JsonNode find(JsonNode list,UUID parcel) {
         for(var i:list.path("items")) if(i.path("parcelId").asText().equals(parcel.toString())) return i;
         throw new AssertionError("필지가 목록에 없음: "+parcel);

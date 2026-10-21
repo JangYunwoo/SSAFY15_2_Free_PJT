@@ -101,7 +101,9 @@ test('rejected saves restore the server layout', async () => {
   await h.enter('sp1', { x: 0, z: 0, ry: 0 });
   s.version = 4; // 다른 탭이 먼저 저장
   let restored = null;
-  await h.save([], (items, msg) => { restored = { items, msg }; });
+  const rejected = await h.save([], (items, msg) => { restored = { items, msg }; });
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.house.length, 1);
   assert.equal(restored.items.length, 1);
   assert.equal(restored.msg, 'STALE_VERSION');
   await h.save([]); // 다시 받은 버전으로는 저장됨

@@ -39,7 +39,7 @@ export default function AuthScreen({ mode, onMode, onBack, onDone }) {
       await authApi.login({ loginId: f.loginId, password: f.password });
       const me = await authApi.me();
       sfx.gold();
-      onDone(me, signup);
+      await onDone(me, signup);
     } catch (x) {
       sfx.miss();
       if (joined) { setErr({ message: `가입은 됐어요. 로그인하지 못했어요: ${x.message}` }); onMode('login'); }

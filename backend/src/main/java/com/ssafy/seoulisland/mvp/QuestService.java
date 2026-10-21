@@ -274,8 +274,8 @@ public class QuestService {
 
     public Map<String,Object> inventory(UUID account) {
         UUID p=player(account,false);
-        var items=db.sql("SELECT i.code,s.quantity,s.reserved_quantity FROM inventory_stacks s JOIN item_definitions i ON i.id=s.item_definition_id WHERE s.player_id=? ORDER BY i.code")
-            .param(p).query((rs,n) -> Map.<String,Object>of("itemCode",rs.getString("code"),"quantity",rs.getInt("quantity"),"reservedQuantity",rs.getInt("reserved_quantity"))).list();
+        var items=db.sql("SELECT i.code,s.quantity,s.reserved_quantity FROM inventory_stacks s JOIN item_definitions i ON i.id=s.item_definition_id WHERE s.player_id=? UNION ALL SELECT item_code AS code,quantity,0 AS reserved_quantity FROM customization_stock WHERE player_id=? ORDER BY code")
+            .params(p,p).query((rs,n) -> Map.<String,Object>of("itemCode",rs.getString("code"),"quantity",rs.getInt("quantity"),"reservedQuantity",rs.getInt("reserved_quantity"))).list();
         return Map.of("items",items);
     }
 
