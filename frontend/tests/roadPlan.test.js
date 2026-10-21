@@ -198,3 +198,18 @@ test('planning time scales with the east-only ocean extension (median of 20 afte
   const budget = (130 * NX / 396) * (NZ / 330); // 2·4차선 블록 검사 기준 396×330칸에서 130ms, 동쪽 외해·한강 넓히기로 늘어난 칸 수에 비례
   assert.ok(median <= budget, `median plan time ${median.toFixed(1)} ms (budget ${budget.toFixed(1)} ms)`);
 });
+
+// 도로가 지천을 메워도(한쪽 둑 다리 → 땅) 물길이 끊기지 않음: 물 덩어리 수가 도로 없는 지도와 같음
+test('cement roads never cut a stream in two', () => {
+  const pieces = (m) => {
+    const N = NX * NZ, seen = new Uint8Array(N), wet = (k) => (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE) && m.wk[k] !== 0;
+    let n = 0;
+    for (let s = 0; s < N; s++) {
+      if (seen[s] || !wet(s)) continue;
+      n++; const q = [s]; seen[s] = 1;
+      while (q.length) { const k = q.pop(); for (const d of [1, -1, NX, -NX]) { const j = k + d; if (j >= 0 && j < N && !seen[j] && wet(j)) { seen[j] = 1; q.push(j); } } }
+    }
+    return n;
+  };
+  assert.equal(pieces(map), pieces(new SeoulMap(2026, { roads: null })));
+});

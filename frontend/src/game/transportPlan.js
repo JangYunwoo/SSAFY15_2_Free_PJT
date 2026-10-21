@@ -103,6 +103,30 @@ export function planHash(plan) {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
+// 물 칸 comp 를 땅으로 메우면 그 둘레의 지천 물이 큰 조각 둘 이상으로 떨어지는지 (comp 둘레 STREAM_BOX 칸 안에서만 봄)
+const STREAM_BOX = 30, SMALL_GAP = 3; // 메우면 물길이 끊기는지 볼 범위 · 물로 되돌리는 조각 크기 (이보다 크면 도로가 끊기므로 메움)
+function splitsStream(m, comp) {
+  const inComp = new Set(comp), wet = (k) => !inComp.has(k) && (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE) && m.wk[k] !== WK.NONE;
+  const xs = comp.map((k) => k % NX), zs = comp.map((k) => (k / NX) | 0);
+  const x0 = Math.min(...xs) - STREAM_BOX, x1 = Math.max(...xs) + STREAM_BOX, z0 = Math.min(...zs) - STREAM_BOX, z1 = Math.max(...zs) + STREAM_BOX;
+  const edge = [];
+  for (const k of comp) for (const d of [1, -1, NX, -NX]) { const q = k + d; if (q >= 0 && q < N && wet(q)) edge.push(q); }
+  // 둘레 물 칸에서 퍼져 나가 서로 다른 조각이 몇 개인지: SMALL_POND 칸 넘는 조각이 둘 이상이면 끊김 (작은 끄트머리는 땅으로 정리하므로 상관없음)
+  const seen = new Set();
+  let big = 0;
+  for (const e of edge) {
+    if (seen.has(e)) continue;
+    const queue = [e]; seen.add(e);
+    for (let h = 0; h < queue.length; h++) for (const d of [1, -1, NX, -NX]) {
+      const q = queue[h] + d, x = q % NX, z = (q / NX) | 0;
+      if (q < 0 || q >= N || x < x0 || x > x1 || z < z0 || z > z1 || seen.has(q) || !wet(q)) continue;
+      seen.add(q); queue.push(q);
+    }
+    if (queue.length > SMALL_POND && ++big >= 2) return true;
+  }
+  return false;
+}
+
 export function planTransport(m, roadsData = null) {
   const t0 = performance.now();
   const phaseMs = {}; let lapT = t0;
@@ -145,11 +169,20 @@ export function planTransport(m, roadsData = null) {
   //  그 때문에 떨어져 나온 작은 물 조각(SMALL_POND 칸 이하)도 땅으로 → 물길이 그만큼 짧아지거나 좁아짐 (metrics.filledStreamTiles)
   //  메우면 옆 다리의 둑 모양이 바뀔 수 있어 더 바뀌지 않을 때까지 되풀이
   const filled = [], bridgesBefore = new Uint8Array(N), guard = streamGuard();
+  let kept = 0;
   for (let round = 0; round < 8; round++) {
     for (let k = 0; k < N; k++) bridgesBefore[k] = m.tile[k] === T.BRIDGE ? 1 : 0;
     m.pruneDeadEndBridges({ hanShore: false });
-    const lost = [];
-    for (let k = 0; k < N; k++) if (bridgesBefore[k] && m.tile[k] !== T.BRIDGE) { m.tile[k] = roadClass[k] ? T.ROAD : T.PATH; m.wk[k] = WK.NONE; m.bkind[k] = 0; lost.push(k); }
+    // 메우면 물길이 끊기는 조각(대각선 지천을 비스듬히 건너는 다리의 외톨이 칸 등)은 메우지 않고 물로 되돌림 → 그 칸은 차도에서 뺌
+    const lost = [], gone = new Uint8Array(N);
+    for (let k = 0; k < N; k++) if (bridgesBefore[k] && m.tile[k] !== T.BRIDGE) gone[k] = 1;
+    for (let k = 0; k < N; k++) {
+      if (gone[k] !== 1) continue;
+      const comp = [k]; gone[k] = 2;
+      for (let h = 0; h < comp.length; h++) for (const d of [1, -1, NX, -NX]) { const q = comp[h] + d; if (q >= 0 && q < N && gone[q] === 1) { gone[q] = 2; comp.push(q); } }
+      if (comp.length <= SMALL_GAP && splitsStream(m, comp)) { for (const q of comp) { m.tile[q] = T.WATER; m.bkind[q] = 0; roadClass[q] = RC.NONE; } kept += comp.length; continue; }
+      for (const q of comp) { m.tile[q] = roadClass[q] ? T.ROAD : T.PATH; m.wk[q] = WK.NONE; m.bkind[q] = 0; lost.push(q); }
+    }
     if (!lost.length) break;
     if (round === 7) throw new Error(`교통 계획 실패: 지천 다리 정리가 끝나지 않음 (${lost.length}칸)`);
     filled.push(...lost);
@@ -204,6 +237,7 @@ export function planTransport(m, roadsData = null) {
     mainlandComponentCount: componentCount(netMask),
     roadTileCount: roadMask.reduce((s, v) => s + v, 0),
     filledStreamTiles: filled.length,
+    keptStreamTiles: kept,
     ...roads.metrics,
     planMs: 0,
     determinismHash: '',
