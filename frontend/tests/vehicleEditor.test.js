@@ -116,3 +116,16 @@ test('draft copy survives without browser storage and with throwing storage', ()
     drafts.clear('p1', 'c2');
   } finally { delete globalThis.sessionStorage; }
 });
+
+test('active preset logic: open the active one, one active per vehicle, upsert and remove', async () => {
+  const { presetToOpen, upsertPreset, markActive, removePreset } = await import('../src/vehicle/presets.js');
+  const list = [{ customizationId: 'a', active: false, version: 1 }, { customizationId: 'b', active: true, version: 2 }];
+  assert.equal(presetToOpen(list).customizationId, 'b');
+  assert.equal(presetToOpen([{ customizationId: 'x', active: false }]).customizationId, 'x');
+  assert.equal(presetToOpen([]), null);
+  assert.deepEqual(markActive(list, 'a').map((p) => p.active), [true, false]);
+  const saved = upsertPreset(list, { customizationId: 'a', active: false, version: 2 });
+  assert.deepEqual(saved.map((p) => `${p.customizationId}${p.version}`), ['a2', 'b2']);
+  assert.deepEqual(upsertPreset(list, { customizationId: 'c', active: false, version: 1 }).map((p) => p.customizationId), ['c', 'a', 'b']);
+  assert.deepEqual(removePreset(list, 'b').map((p) => p.customizationId), ['a']);
+});

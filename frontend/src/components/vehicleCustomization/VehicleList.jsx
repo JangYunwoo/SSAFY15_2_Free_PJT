@@ -14,6 +14,7 @@ export default function VehicleList({ vehicles, selectedId, equippedId, onSelect
             {v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" /> : <span className="garage-noimg">{locked ? '🚗' : '🚙'}</span>}
             <b>{locked && '🔒 '}{market.carName(v.assetId) || (v.appearanceKind === 'PROCEDURAL' ? '기본 차' : v.vehicleTemplate?.code || '내 차')}</b>
             {v.assetId === equippedId && <em>지금 타는 차</em>}
+            {!locked && v.activeCustomizationId && <small>★ 장착한 꾸미기 있음</small>}
           </button>
         );
       })}

@@ -12,6 +12,7 @@ import { validateCustomization } from '../../vehicle/schema.js';
 import { canRedo, canUndo, drafts, editorReducer, initEditor, isDirty } from '../../vehicle/editorState.js';
 import { decodeVerified, fetchBytes, loadUploadDecals, sharedTemplate } from '../../vehicle/template.js';
 import { compositeBoth } from '../../vehicle/compositor.js';
+import { markActive, presetToOpen, removePreset, upsertPreset } from '../../vehicle/presets.js';
 import VehicleList from './VehicleList.jsx';
 import PresetBar from './PresetBar.jsx';
 import ColorPanel from './ColorPanel.jsx';
@@ -93,7 +94,7 @@ export default function VehicleCustomizationPanel({ engine }) {
     try {
       const items = await listAllCustomizations(v.assetId);
       setPresets(items);
-      const open = items.find((p) => p.active) ?? items[0];
+      const open = presetToOpen(items);
       if (open) await openPreset(open);
     } catch (e) { fail(e); }
     finally { setBusy(''); }
@@ -160,13 +161,9 @@ export default function VehicleCustomizationPanel({ engine }) {
     });
   }
 
-  function adopt(res, { replace = true } = {}) {
+  function adopt(res) {
     setMeta(res);
-    setPresets((list) => {
-      const rest = list.filter((p) => p.customizationId !== res.customizationId);
-      return replace && list.some((p) => p.customizationId === res.customizationId)
-        ? list.map((p) => (p.customizationId === res.customizationId ? res : p)) : [res, ...rest];
-    });
+    setPresets((list) => upsertPreset(list, res));
   }
 
   async function save() {
@@ -204,7 +201,7 @@ export default function VehicleCustomizationPanel({ engine }) {
       const res = await createCustomization(body, keyFor(body));
       if (meta) drafts.clear(owner, meta.customizationId);
       setNewName('');
-      adopt(res, { replace: false });
+      adopt(res);
       dispatch({ type: 'open', doc: res.data, saved: res.data });
       setNotice({ kind: 'success', text: `"${res.name}" 으로 저장했어요.` });
       cacheArtifacts(res);
@@ -227,7 +224,7 @@ export default function VehicleCustomizationPanel({ engine }) {
     setBusy('장착하는 중…');
     try {
       const r = await activateCustomization(vehicle.assetId, { customizationId: target.customizationId, version: target.version });
-      setPresets((list) => list.map((p) => ({ ...p, active: p.customizationId === r.customizationId })));
+      setPresets((list) => markActive(list, r.customizationId));
       setMeta((m) => (m && m.customizationId === r.customizationId ? { ...m, active: true } : m));
       // 섬의 내 차에 바로 반영: 다른 차를 타고 있었으면 이 차로 바꾸고, 같은 차면 다시 받아 입힌다
       if (equipped !== vehicle.assetId) { await engine?.chooseMyCar?.(vehicle.assetId); setEquipped(vehicle.assetId); }
@@ -258,7 +255,7 @@ export default function VehicleCustomizationPanel({ engine }) {
     setBusy('복제하는 중…');
     try {
       const res = await cloneCustomization(p.customizationId, { name: `${p.name} 복사본`.slice(0, PRESET_NAME_MAX) });
-      adopt(res, { replace: false });
+      adopt(res);
       await openPreset(res);
       setNotice({ kind: 'success', text: '복제했어요.' });
     } catch (e) { fail(e); }
@@ -270,9 +267,9 @@ export default function VehicleCustomizationPanel({ engine }) {
     try {
       await deleteCustomization(p.customizationId, p.version);
       drafts.clear(owner, p.customizationId);
-      const rest = presets.filter((x) => x.customizationId !== p.customizationId);
+      const rest = removePreset(presets, p.customizationId);
       setPresets(rest);
-      const next = rest.find((x) => x.active) ?? rest[0];
+      const next = presetToOpen(rest);
       if (next) await openPreset(next); else { setMeta(null); dispatch({ type: 'open', doc: null }); }
       setNotice({ kind: 'success', text: '지웠어요.' });
     } catch (e) { if (e?.code === 'VERSION_CONFLICT') setConflict(true); fail(e); }
