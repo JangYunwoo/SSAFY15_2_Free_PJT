@@ -1,0 +1,154 @@
+import * as THREE from 'three';
+import { soft } from './toon.js';
+
+// ============================================================
+//  차 외형 레이어 (차체 단일 색상 MVP · docs/designs/vehicle-customization-mvp.md)
+//  - 외형은 원본 차 위에 얹는 층: { schemaVersion: 1, paint: { primary: '#RRGGBB' | null } }
+//    null = 원본 색 (GLB COLOR_0 · 기본 차 재질 색 그대로)
+//  - 칠할 자리는 계약으로만 정함. 추측(색 · 법선 · 위치)으로 고르지 않음
+//      기본 차: mesh.userData.seoulislandPaintSlot = 'primary' 인 메시 전체 (uniform 가중치 1)
+//      생성 GLB: 장면 extras 가 primaryPaint { kind: 'vertex-weight-v1', attribute: '_SI_PAINT_0' } 를 선언하고
+//               모든 메시에 _si_paint_0 (0..1 정점 가중치) 가 있을 때만. 아니면 unsupported → 색 그대로
+//  - 셰이더에서 원본 색과 고른 색을 가중치로 섞음 (COLOR_0 · 툰 셰이딩 · 지평선 휨은 그대로)
+//  - 모델(지오메트리 · 원본 재질)은 캐시에서 같이 쓰고, 칠할 재질만 차마다 복제해서 그 차가 가짐
+//    → 한 차의 색을 바꿔도 다른 차 · 캐시 원본은 안 바뀜 · 색 바꾸기는 GLB 를 다시 받지 않음
+// ============================================================
+
+export const SCHEMA_VERSION = 1;
+export const PAINT_KIND = 'vertex-weight-v1';
+export const PAINT_ATTRIBUTE = '_SI_PAINT_0';
+const GEOMETRY_ATTRIBUTE = '_si_paint_0'; // GLTFLoader 는 모르는 속성 이름을 소문자로 바꿔 둠
+const HEX = /^#[0-9A-Fa-f]{6}$/;
+
+export const ORIGINAL = Object.freeze({ schemaVersion: SCHEMA_VERSION, paint: Object.freeze({ primary: null }) });
+
+// 서버 · 소켓에서 온 외형을 읽기 (관대하게): 모르는 키는 버리고, 이상하면 원본 색
+export function normalizeVehicleAppearance(raw) {
+  const primary = raw?.paint?.primary;
+  if (raw?.schemaVersion !== SCHEMA_VERSION || typeof primary !== 'string' || !HEX.test(primary)) return ORIGINAL;
+  return { schemaVersion: SCHEMA_VERSION, paint: { primary: primary.toUpperCase() } };
+}
+
+// 소켓의 짧은 외형 { v, r, p } → { revision, appearance } · 못 읽으면 null (적용하지 않음)
+export function readAppView(app) {
+  if (!app || app.v !== SCHEMA_VERSION || !Number.isInteger(app.r) || app.r < 0) return null;
+  if (app.p !== null && (typeof app.p !== 'string' || !HEX.test(app.p))) return null;
+  return { revision: app.r, appearance: normalizeVehicleAppearance({ schemaVersion: SCHEMA_VERSION, paint: { primary: app.p } }) };
+}
+
+// ---------- 칠할 수 있는 모델인지 ----------
+function declaredPaint(root) {
+  let declared = null;
+  root?.traverse?.((o) => { if (!declared) declared = o.userData?.seoulislandVehicle?.appearance?.primaryPaint ?? null; });
+  return declared;
+}
+
+function validMask(geometry) {
+  const mask = geometry?.attributes?.[GEOMETRY_ATTRIBUTE], position = geometry?.attributes?.position;
+  if (!mask || !position || mask.itemSize !== 1 || mask.count !== position.count) return false;
+  for (let i = 0; i < mask.count; i++) {
+    const w = mask.getX(i);
+    if (!Number.isFinite(w) || w < 0 || w > 1) return false;
+  }
+  return true;
+}
+
+// 'uniform'(기본 차 표시 메시) · 'vertex-weight-v1'(검증된 GLB 마스크) · 'unsupported'
+// 마스크가 하나라도 깨졌으면 전부 unsupported: 일부만 칠하지 않음
+export function getVehiclePaintCapability(root) {
+  if (!root?.isObject3D) return 'unsupported';
+  const meshes = [];
+  root.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  if (meshes.some((m) => m.userData?.seoulislandPaintSlot === 'primary')) return 'uniform';
+  const declared = declaredPaint(root);
+  if (!declared) return 'unsupported';
+  if (declared.kind !== PAINT_KIND || declared.attribute !== PAINT_ATTRIBUTE) return 'unsupported';
+  if (!meshes.length || !meshes.every((m) => validMask(m.geometry))) return 'unsupported';
+  return PAINT_KIND;
+}
+
+// ---------- 셰이더 ----------
+function paintMaterial(base, mode) {
+  const m = base.clone(); // Material.copy 는 onBeforeCompile 을 옮기지 않으므로 원본 것을 이어서 부름
+  const prior = base.onBeforeCompile, priorKey = base.customProgramCacheKey.call(base);
+  const uniforms = { uSiPrimary: { value: new THREE.Color(1, 1, 1) }, uSiPaintEnabled: { value: 0 } };
+  m.onBeforeCompile = (sh, renderer) => {
+    prior.call(m, sh, renderer);
+    Object.assign(sh.uniforms, uniforms);
+    const weight = mode === 'vertex' ? 'vSiPaint' : '1.0';
+    if (mode === 'vertex') {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', `#include <common>\nattribute float ${GEOMETRY_ATTRIBUTE};\nvarying float vSiPaint;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvSiPaint = ${GEOMETRY_ATTRIBUTE};`);
+    }
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform vec3 uSiPrimary;\nuniform float uSiPaintEnabled;${mode === 'vertex' ? '\nvarying float vSiPaint;' : ''}`)
+      // 원본 색(재질 색 x COLOR_0)이 정해진 직후, 빛 계산 전에 섞음 → 툰 명암은 고른 색 위에 그대로
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, uSiPrimary, clamp(${weight}, 0.0, 1.0) * uSiPaintEnabled);`);
+  };
+  // 프로그램 캐시 열쇠는 차마다가 아니라 칠하는 방식마다 하나 (색은 uniform 이라 다시 컴파일 안 함)
+  const key = `${priorKey}|paint-${mode === 'vertex' ? 'vertex-v1' : 'uniform'}`;
+  m.customProgramCacheKey = () => key;
+  m.userData = { seoulislandOwnedMaterial: true, seoulislandPaint: uniforms };
+  return m;
+}
+
+// ---------- 차 한 대 ----------
+// 인스턴스 루트 → { kind, owned(이 차가 가진 재질), appearance }. userData 에 두면 clone 때 JSON 으로 복사되므로 따로 둠
+const instances = new WeakMap();
+
+// 캐시 모델(base)에서 이 차만의 렌더 인스턴스를 만든다. 지오메트리는 같이 씀, 칠할 재질만 복제.
+// 칠할 수 없는 모델이면 재질을 복제하지 않음 (원본 그대로 보임)
+export function instantiateVehicleModel(base) {
+  const root = base.clone(true);
+  const kind = getVehiclePaintCapability(base);
+  const owned = [];
+  if (kind !== 'unsupported') {
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const mode = kind === 'uniform' ? (o.userData?.seoulislandPaintSlot === 'primary' ? 'uniform' : null) : 'vertex';
+      if (!mode) return;
+      const swap = (mat) => { const m = paintMaterial(mat, mode); owned.push(m); return m; };
+      o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+    });
+  }
+  instances.set(root, { kind, owned, appearance: ORIGINAL });
+  return root;
+}
+
+export function vehiclePaintKind(root) {
+  return instances.get(root)?.kind ?? 'unsupported';
+}
+
+// 외형 적용 (uniform 값만 바꿈 · 다시 컴파일 · 다시 다운로드 없음). 칠할 수 없는 차면 false
+const _c = new THREE.Color();
+export function applyVehicleAppearance(root, appearance) {
+  const state = instances.get(root);
+  if (!state || state.kind === 'unsupported') return false;
+  const next = normalizeVehicleAppearance(appearance);
+  const primary = next.paint.primary;
+  if (primary) soft(primary, _c); // 섬 그림체: 그린 색과 같은 파스텔 보정
+  for (const m of state.owned) {
+    const u = m.userData.seoulislandPaint;
+    u.uSiPaintEnabled.value = primary ? 1 : 0;
+    if (primary) u.uSiPrimary.value.copy(_c);
+  }
+  state.appearance = next;
+  return true;
+}
+
+export function currentVehicleAppearance(root) {
+  return instances.get(root)?.appearance ?? ORIGINAL;
+}
+
+// 이 인스턴스가 가진 재질만 놓아 줌. 지오메트리 · 캐시 원본 재질은 다른 차가 같이 쓰므로 건드리지 않음
+export function disposeVehicleAppearance(root) {
+  const state = instances.get(root);
+  if (!state) return 0;
+  const n = state.owned.length;
+  for (const m of state.owned) m.dispose();
+  state.owned = [];
+  state.kind = 'unsupported';
+  return n;
+}

@@ -26,9 +26,11 @@ export function makeBody(color) {
   const g = new THREE.Group();
   const M = (c) => toonMat(c);
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-  add(rbox(1.5, 0.5, 2.6), M(color), 0, 0.5, 0);                     // 몸통
-  add(rbox(1.38, 0.22, 0.85), M(color), 0, 0.82, 0.82);              // 보닛
-  add(rbox(1.38, 0.26, 0.62), M(color), 0, 0.84, -0.98);             // 트렁크
+  // 차체 색 자리(외형 primary paint): 몸통 · 보닛 · 트렁크만. 흰 줄 · 유리 · 등 · 좌석 · 바퀴는 원래 색 그대로 (vehicleAppearance.js)
+  const paint = (m) => { m.userData.seoulislandPaintSlot = 'primary'; return m; };
+  paint(add(rbox(1.5, 0.5, 2.6), M(color), 0, 0.5, 0));              // 몸통
+  paint(add(rbox(1.38, 0.22, 0.85), M(color), 0, 0.82, 0.82));       // 보닛
+  paint(add(rbox(1.38, 0.26, 0.62), M(color), 0, 0.84, -0.98));      // 트렁크
   add(rbox(1.52, 0.1, 2.62), M('#ffffff'), 0, 0.34, 0);              // 흰 줄
   const glass = add(rbox(1.3, 0.42, 0.07), basic({ color: '#cfeaf6', transparent: true, opacity: 0.75 }), 0, 1.08, 0.36);
   glass.rotation.x = -0.35;

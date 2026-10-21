@@ -1069,3 +1069,18 @@ button.lotto-ball:hover { opacity: 0.85; }
   .market-cover-icon { font-size: 56px; }
 }
 @media (prefers-reduced-motion: reduce) { .market-work { transition: none; } .market-work:hover { transform: none; } }
+
+/* 🎨 내 차 색 바꾸기 (차체 단일 색상 MVP) */
+.garage-card-wrap { display: flex; flex-direction: column; gap: 6px; }
+.garage-paint { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; }
+.paint-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(0, 0, 0, 0.2); display: inline-block; }
+.paint-editor { display: flex; flex-direction: column; gap: 10px; }
+.paint-swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.paint-swatch { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.12); cursor: pointer; padding: 0; }
+.paint-swatch.on { box-shadow: 0 0 0 3px var(--green); }
+.paint-swatch:disabled { cursor: not-allowed; opacity: 0.35; }
+.paint-custom { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sub); }
+.paint-custom input { width: 38px; height: 30px; border: none; background: none; padding: 0; cursor: pointer; }
+.paint-custom.off { opacity: 0.4; }
+.paint-reason { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--chip); color: var(--sub); font-size: 14px; text-align: center; }
+.paint-error { color: #d9534f; }

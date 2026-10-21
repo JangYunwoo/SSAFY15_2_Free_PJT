@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DEFAULT_TEMPLATE, DEFAULT_LOOK, makeWheel } from './car.js';
 import { soft, toonMat } from './toon.js';
 import * as vehicleApi from '../api/vehicleApi.js';
+import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, vehiclePaintKind } from './vehicleAppearance.js';
 
 // ============================================================
 //  서버에 저장된 내 차를 섬으로 가져오기 (MVP 3)
@@ -88,7 +89,7 @@ export function toonify(obj) {
 // signed URL 은 받을 때마다 서명이 달라져 브라우저 HTTP 캐시가 못 알아본다. 섬에 다시 들어오거나
 // 차를 바꿨다 돌아올 때마다 같은 GLB 를 또 받고 다시 툰 재질로 바꾸지 않게, 바뀌지 않는 자산 id 를 열쇠로 쓴다.
 // 구매한 GLB 는 내용이 바뀌지 않는다(같은 자산 = 같은 파일). 같은 순간 두 번 불러도 다운로드는 한 번(진행 중 Promise 공유).
-// 내 차는 한 대라 clone 하지 않고 같은 모델을 다시 끼운다.
+// 캐시 모델은 손대지 않는 원본이다. 섬에 끼울 때는 instantiateVehicleModel 로 칠할 재질만 복제한 인스턴스를 쓴다 (색 바꾸기는 그 인스턴스만).
 const GLB_CACHE_MAX = 4;
 const glbCache = new Map(); // vehicleAssetId -> Promise<Object3D>
 export function loadVehicleGlb(assetId, url, load = loadGlb) {
@@ -162,15 +163,23 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb } =
     car.setTemplate(tpl);
 
     if (!detail.glbUrl) return { applied: false, world, detail, reason: 'no-glb' };
-    const body = await loadVehicleGlb(detail.vehicleAssetId, detail.glbUrl, load);
+    const base = await loadVehicleGlb(detail.vehicleAssetId, detail.glbUrl, load);
+    const body = instantiateVehicleModel(base);
+    applyVehicleAppearance(body, detail.appearance);
+    disposeVehicleAppearance(car.body); // 이전 인스턴스가 가진 재질만 (캐시 원본 · 기본 차 재질은 그대로)
     car.setBody(body);
     // GLB 가 바퀴를 가졌으면 템플릿 바퀴는 숨김 (두 벌 방지), 차체만이면 템플릿 바퀴를 보임 (바퀴 없는 차 방지)
     showTemplateWheels(car.wheels, wheelPolicy(body));
-    return { applied: true, world, detail };
+    return { applied: true, world, detail, paint: vehiclePaintKind(body) };
   } catch (e) {
     // 로그인 안 함(401)·네트워크·GLB 깨짐 전부 여기로. 기본 차로 계속 탄다
     return { applied: false, world, reason: e?.code || e?.message || 'error' };
   }
+}
+
+// 저장한 외형을 지금 타는 차에 바로 입힘 (GLB 를 다시 받지 않음). 칠할 수 없는 차면 false
+export function setMyVehicleAppearance(car, appearance) {
+  return applyVehicleAppearance(car?.body, appearance);
 }
 
 // ---------- 그려서 내가 가진 차 (거래소 작품) ----------

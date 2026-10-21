@@ -52,6 +52,7 @@ import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.identity.GamePlayer;
 import com.ssafy.seoulisland.identity.GamePlayerRepository;
+import com.ssafy.seoulisland.vehicle.VehicleAppearance;
 import com.ssafy.seoulisland.vehicle.VehicleInstance;
 import com.ssafy.seoulisland.vehicle.VehicleInstanceRepository;
 
@@ -179,7 +180,9 @@ public class SaveService {
 
         generatedAssets.save(new GeneratedAsset(asset.getId(), job, artifact,
                 generationMetadata(job, artifact)));
-        vehicleInstances.save(new VehicleInstance(asset.getId(), template, "{}"));
+        // 외형 편집 능력은 서버 검사기가 이 GLB 에서 직접 확인해 둔 값만 옮긴다 (요청 중 GLB 를 다시 열지 않음).
+        vehicleInstances.save(new VehicleInstance(asset.getId(), template, "{}",
+                VehicleAppearance.capabilityJsonFromValidationReport(artifact.getValidationReportJson(), json)));
         assetTransfers.save(new AssetTransfer(asset, null, buyer, TransferType.CREATE, operation));
 
         linkPermanentFiles(asset, artifact);
@@ -312,18 +315,21 @@ public class SaveService {
         List<UUID> ids = page.stream().map(OwnedAsset::getId).toList();
         Map<UUID, Map<AssetFileRole, AssetFile>> filesByAsset = new java.util.HashMap<>();
         Map<UUID, VehicleTemplateRef> templateByAsset = new java.util.HashMap<>();
+        Map<UUID, VehicleInstance> instanceByAsset = new java.util.HashMap<>();
         if (!ids.isEmpty()) {
             for (AssetFile file : assetFiles.findWithFilesByAssetIds(ids)) {
                 filesByAsset.computeIfAbsent(file.getAsset().getId(), id -> new java.util.EnumMap<>(AssetFileRole.class))
                         .putIfAbsent(file.getFileRole(), file);
             }
             for (VehicleInstance instance : vehicleInstances.findWithTemplateByAssetIds(ids)) {
+                instanceByAsset.put(instance.getOwnedAssetId(), instance);
                 templateByAsset.put(instance.getOwnedAssetId(), new VehicleTemplateRef(
                         instance.getVehicleTemplate().getCode(), instance.getVehicleTemplate().getVersion()));
             }
         }
         List<AssetItem> items = page.stream().map(asset -> {
             Map<AssetFileRole, AssetFile> files = filesByAsset.getOrDefault(asset.getId(), Map.of());
+            VehicleInstance instance = instanceByAsset.get(asset.getId());
             return new AssetItem(
                     asset.getId(),
                     asset.getAssetType().name(),
@@ -331,7 +337,10 @@ public class SaveService {
                     templateByAsset.get(asset.getId()),
                     signed(files.get(AssetFileRole.GLB), storage, previewTtl),
                     signed(files.get(AssetFileRole.THUMBNAIL), storage, previewTtl),
-                    asset.getCreatedAt());
+                    asset.getCreatedAt(),
+                    instance == null ? null : appearanceView(instance),
+                    instance == null ? null : instance.getAppearanceRevision(),
+                    instance == null ? null : capabilityView(instance));
         }).toList();
 
         OwnedAsset last = page.isEmpty() ? null : page.get(page.size() - 1);
@@ -380,21 +389,34 @@ public class SaveService {
         // 월드 입장마다 부르는 경로라 파일·템플릿을 fetch join 으로 한 번씩만 읽는다.
         Map<AssetFileRole, AssetFile> files = assetFiles.findWithFilesByAssetIds(List.of(asset.getId())).stream()
                 .collect(java.util.stream.Collectors.toMap(AssetFile::getFileRole, file -> file, (a, b) -> a));
-        VehicleTemplateDetail template = vehicleInstances.findWithTemplateByAssetIds(List.of(asset.getId()))
-                .stream().findFirst()
-                .map(instance -> {
-                    VehicleTemplate tpl = instance.getVehicleTemplate();
-                    return new VehicleTemplateDetail(tpl.getCode(), tpl.getVersion(),
-                            readJson(tpl.getPhysicsConfigJson()), readJson(tpl.getAttachmentConfigJson()));
-                })
-                .orElse(null);
+        VehicleInstance instance = vehicleInstances.findWithTemplateByAssetIds(List.of(asset.getId()))
+                .stream().findFirst().orElse(null);
+        VehicleTemplateDetail template = null;
+        if (instance != null) {
+            VehicleTemplate tpl = instance.getVehicleTemplate();
+            template = new VehicleTemplateDetail(tpl.getCode(), tpl.getVersion(),
+                    readJson(tpl.getPhysicsConfigJson()), readJson(tpl.getAttachmentConfigJson()));
+        }
         return new ActiveVehicleDetail(
                 selection.getWorld().getId(),
                 asset.getId(),
                 template,
                 signed(files.get(AssetFileRole.GLB), storage, previewTtl),
                 signed(files.get(AssetFileRole.THUMBNAIL), storage, previewTtl),
-                selection.getUpdatedAt());
+                selection.getUpdatedAt(),
+                instance == null ? null : appearanceView(instance),
+                instance == null ? null : instance.getAppearanceRevision(),
+                instance == null ? null : capabilityView(instance));
+    }
+
+    /** 저장된 외형 (깨졌으면 원본 색으로 읽는다 — 게임 입장을 막지 않는다) */
+    private Map<String, Object> appearanceView(VehicleInstance instance) {
+        return VehicleAppearance.read(instance.getAppearanceConfigJson(), json).view();
+    }
+
+    /** 외형 편집 능력 (허용 목록 밖의 값은 unsupported) */
+    private Map<String, Object> capabilityView(VehicleInstance instance) {
+        return VehicleAppearance.readCapability(instance.getAppearanceCapabilityJson(), json).view();
     }
 
     /** 템플릿 설정은 저장된 JSON 을 그대로 통과시킨다. 서버가 모양을 정의하지 않는다. */

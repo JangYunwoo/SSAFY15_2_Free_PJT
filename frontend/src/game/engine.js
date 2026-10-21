@@ -33,7 +33,7 @@ import { onSessionExpired, invalidateSession, sessionVersion } from '../api/v1.j
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
 import { Car } from './car.js';
-import { equipMyVehicle, equipDrawnCar } from './myVehicle.js';
+import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance } from './myVehicle.js';
 import { CUSTOM_ITEMS } from '../data/customization.js';
 import { prefs } from './prefs.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
@@ -143,6 +143,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       state: (ps) => others.state(ps),
       look: (id, look) => others.look(id, look),
       vehicle: (id, v) => others.vehicle(id, v),
+      // 다른 주민 차 색만 바뀜 (모델은 그대로). 내 차는 저장 응답으로 이미 바꿨으므로 여기서는 다른 주민만
+      vehicleAppearance: (m) => others.appearance(m),
       denied: () => { sharedVehicle = null; }, // 서버가 내 차로 인정하지 않음 → 다른 주민에겐 기본 차로 보임
       chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
       emote: (id, e) => others.emote(id, e),
@@ -1525,6 +1527,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     openGarage,
     closeGarage() { ui.set({ garage: null }); canvas.focus({ preventScroll: true }); },
     refreshMyCar: () => equipMyCar(),
+    // 차고에서 색을 저장함: 지금 타는 그 차면 바로 입힘 (GLB 다시 안 받음). 다른 주민에게는 서버가 알림
+    myCarAppearanceSaved(vehicleAssetId, appearance) {
+      if (!vehicleAssetId || vehicleAssetId !== myVehicleAssetId) return false;
+      return setMyVehicleAppearance(car, appearance);
+    },
     async chooseMyCar(assetId, announce = true) {
       if (!myWorldId) { const w = await findWorld(); myWorldId = w?.id ?? null; }
       if (!myWorldId) throw new Error('월드를 찾지 못했어요');

@@ -17,6 +17,9 @@ import com.ssafy.seoulisland.generation.GenerationArtifact;
 import com.ssafy.seoulisland.generation.UploadedFile;
 import com.ssafy.seoulisland.generation.ValidationStatus;
 import com.ssafy.seoulisland.vehicle.PlayerVehicleSelectionRepository;
+import com.ssafy.seoulisland.vehicle.VehicleAppearance;
+import com.ssafy.seoulisland.vehicle.VehicleAppearance.Appearance;
+import com.ssafy.seoulisland.vehicle.VehicleInstance;
 import com.ssafy.seoulisland.vehicle.VehicleInstanceRepository;
 import com.ssafy.seoulisland.world.WorldRepository;
 
@@ -41,8 +44,16 @@ public class IslandVehicles {
      *
      * @param glbKey     모델 저장 키. 미검증·삭제된 모델이면 null (기본 차로 그림)
      * @param template   기능 템플릿 코드·버전·붙임새 (보는 쪽 크기·바퀴 자리)
+     * @param appearanceRevision 외형 리비전 (보는 쪽은 더 큰 리비전만 적용)
+     * @param primary    차체 색 {@code #RRGGBB}, 원본 색이면 null
      */
-    public record Card(UUID assetId, String glbKey, Map<String, Object> template) {
+    public record Card(UUID assetId, String glbKey, Map<String, Object> template,
+            long appearanceRevision, String primary) {
+
+        /** 같은 차의 새 외형 (모델·템플릿은 그대로 → 보는 쪽이 GLB 를 다시 받지 않는다) */
+        Card withAppearance(long revision, String primary) {
+            return new Card(assetId, glbKey, template, revision, primary);
+        }
     }
 
     private final WorldRepository worlds;
@@ -72,7 +83,15 @@ public class IslandVehicles {
                 .filter(asset -> asset.getId().equals(assetId))
                 .filter(asset -> asset.isOwnedBy(playerId)
                         && asset.getAssetType() == AssetType.VEHICLE && asset.isActive())
-                .map(asset -> new Card(asset.getId(), verifiedModelKey(asset), template(asset)));
+                .map(asset -> card(asset));
+    }
+
+    private Card card(OwnedAsset asset) {
+        VehicleInstance instance = vehicleInstances.findByOwnedAssetId(asset.getId()).orElse(null);
+        Appearance appearance = instance == null ? Appearance.ORIGINAL
+                : VehicleAppearance.read(instance.getAppearanceConfigJson(), mapper);
+        return new Card(asset.getId(), verifiedModelKey(asset), template(instance),
+                instance == null ? 0 : instance.getAppearanceRevision(), appearance.primary());
     }
 
     /** 검사를 통과한 그 결과 파일이 자산의 GLB 로 붙어 있고 지금도 받을 수 있을 때만 */
@@ -91,9 +110,9 @@ public class IslandVehicles {
                 .orElse(null);
     }
 
-    private Map<String, Object> template(OwnedAsset asset) {
+    private Map<String, Object> template(VehicleInstance instance) {
         Map<String, Object> out = new LinkedHashMap<>();
-        vehicleInstances.findByOwnedAssetId(asset.getId()).ifPresent(instance -> {
+        if (instance != null) {
             var tpl = instance.getVehicleTemplate();
             out.put("code", tpl.getCode());
             out.put("version", tpl.getVersion());
@@ -101,7 +120,7 @@ public class IslandVehicles {
             if (raw != null && !raw.isBlank()) {
                 out.put("attachment", mapper.readTree(raw));
             }
-        });
+        }
         return out;
     }
 }

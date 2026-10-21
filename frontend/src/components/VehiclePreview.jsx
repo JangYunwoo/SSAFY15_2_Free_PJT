@@ -2,16 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { loadGlb, fitBody, toonify, wheelPolicy, templateWheels } from '../game/myVehicle.js';
 import { DEFAULT_LOOK } from '../game/car.js';
+import { applyVehicleAppearance, instantiateVehicleModel, vehiclePaintKind } from '../game/vehicleAppearance.js';
 
 // ============================================================
 //  만들어진 차 돌려 보기
 //  - 섬에 들어가기 전에 "이게 내가 그린 차가 맞나"를 확인하는 창
 //  - 드래그로 돌리고, 가만히 두면 천천히 돈다
 //  - 바닥 격자를 깔아 둠: 차가 땅에 붙어 있는지(y=0) 눈으로 보임
+//  - appearance(차체 색 초안)를 주면 모델을 다시 받지 않고 색만 바로 바꿔 보여 줌 (섬에서와 같은 셰이더)
+//    onPaint(kind): 불러온 모델이 칠할 수 있는지 ('vertex-weight-v1' | 'unsupported')
 // ============================================================
-export default function VehiclePreview({ url, height = 280, fit = 'car' }) {
+export default function VehiclePreview({ url, height = 280, fit = 'car', appearance = null, onPaint = null }) {
   const hostRef = useRef(null);
+  const bodyRef = useRef(null);
+  const appearanceRef = useRef(appearance);
+  const onPaintRef = useRef(onPaint);
   const [error, setError] = useState('');
+  appearanceRef.current = appearance;
+  onPaintRef.current = onPaint;
+
+  // 색 초안이 바뀌면 uniform 만 바꿈 (모델 다시 받기 · 셰이더 다시 컴파일 없음)
+  useEffect(() => { if (bodyRef.current) applyVehicleAppearance(bodyRef.current, appearance); }, [appearance]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -53,11 +64,15 @@ export default function VehiclePreview({ url, height = 280, fit = 'car' }) {
           camera.position.set(reach * 1.5, reach, reach * 1.8); camera.lookAt(0, size.y * 0.45, 0);
         } else {
           // 섬에서 탈 때와 같은 툰 재질·파스텔 색, 같은 바퀴 정책으로 미리 보여 줌 (차체만 온 GLB 면 템플릿 바퀴를 단다)
-          pivot.add(fitBody(toonify(obj)));
+          const body = instantiateVehicleModel(fitBody(toonify(obj)));
+          applyVehicleAppearance(body, appearanceRef.current);
+          bodyRef.current = body;
+          pivot.add(body);
           if (wheelPolicy(obj) === 'template') pivot.add(templateWheels());
+          onPaintRef.current?.(vehiclePaintKind(body));
         }
       })
-      .catch(() => { if (!disposed) setError('3D 모델을 불러오지 못했어요. 생성 서버와 모델 파일을 확인해 주세요.'); });
+      .catch(() => { if (!disposed) { setError('3D 모델을 불러오지 못했어요. 생성 서버와 모델 파일을 확인해 주세요.'); onPaintRef.current?.('unsupported'); } });
 
     const onDown = (e) => { dragging = true; auto = false; lastX = e.clientX; };
     const onMove = (e) => { if (dragging) { spin += (e.clientX - lastX) * 0.01; lastX = e.clientX; } };
@@ -76,6 +91,7 @@ export default function VehiclePreview({ url, height = 280, fit = 'car' }) {
 
     return () => {
       disposed = true;
+      bodyRef.current = null;
       cancelAnimationFrame(raf);
       renderer.domElement.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);

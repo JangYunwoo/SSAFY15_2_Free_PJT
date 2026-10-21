@@ -87,26 +87,31 @@ class _Builder:
     vertices: list[np.ndarray] = field(default_factory=list)
     faces: list[np.ndarray] = field(default_factory=list)
     colors: list[np.ndarray] = field(default_factory=list)
+    paint: list[np.ndarray] = field(default_factory=list)
     parts: list[str] = field(default_factory=list)
     part_faces: list[int] = field(default_factory=list)
     count: int = 0
 
-    def add(self, vertices: np.ndarray, faces: np.ndarray, colors: np.ndarray, part: str) -> None:
+    def add(self, vertices: np.ndarray, faces: np.ndarray, colors: np.ndarray, part: str,
+            paint: float | np.ndarray = 0.0) -> None:
+        """`paint` is the primary-paint weight per vertex (see `appearance`); 0 for fixed parts."""
         self.vertices.append(np.asarray(vertices, dtype=np.float64))
         self.faces.append(np.asarray(faces, dtype=np.int64) + self.count)
         srgb = np.broadcast_to(np.asarray(colors, dtype=np.float64), (len(vertices), 3))
         self.colors.append(srgb)
+        self.paint.append(np.broadcast_to(np.asarray(paint, dtype=np.float64), (len(vertices),)))
         self.parts.append(part)
         self.part_faces.append(len(faces))
         self.count += len(vertices)
 
-    def build(self) -> tuple[trimesh.Trimesh, np.ndarray, np.ndarray]:
+    def build(self) -> tuple[trimesh.Trimesh, np.ndarray, np.ndarray, np.ndarray]:
         mesh = trimesh.Trimesh(
             vertices=np.vstack(self.vertices), faces=np.vstack(self.faces), process=False
         )
         srgb = np.clip(np.vstack(self.colors), 0.0, 1.0)
         labels = np.repeat(np.array(self.parts), self.part_faces)
-        return mesh, srgb, labels
+        paint = np.clip(np.concatenate(self.paint), 0.0, 1.0)
+        return mesh, srgb, labels, paint
 
 
 def _quad_grid(corners: np.ndarray, nu: int, nv: int, outward: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -286,8 +291,13 @@ class _Sampler:
     def _block(table: np.ndarray, r0, r1, c0, c1) -> np.ndarray:
         return table[r1, c1] - table[r0, c1] - table[r1, c0] + table[r0, c0]
 
-    def sample(self, u: np.ndarray, v: np.ndarray, du: float, dv: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Colour, inside-flag and outline-flag at drawing coords `(u, v)` in [0, 1]."""
+    def sample(self, u: np.ndarray, v: np.ndarray, du: float, dv: float) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Colour, inside-, outline- and main-colour flags at drawing coords `(u, v)` in [0, 1].
+
+        The main flag marks blocks that show the drawing's main (body) colour:
+        nothing drawn there, or a majority crayon equal to the main colour. A
+        stripe, a drawn outline or any other crayon is a deliberate marking.
+        """
         half_c = max(du * self.width / 2, 0.5)
         half_r = max(dv * self.height / 2, 0.5)
         cx, cy = u * self.width, v * self.height
@@ -299,13 +309,16 @@ class _Sampler:
         inside = self._block(self._inside, r0, r1, c0, c1) / area >= INSIDE_SHARE
         outline_px = self._block(self._outline, r0, r1, c0, c1)
         votes = np.stack([self._block(table, r0, r1, c0, c1) for table in self._crayons], axis=1)
-        colour = np.where((votes.sum(axis=1) > 0)[:, None], self.candidates[votes.argmax(axis=1)], self.main)
+        voted = votes.sum(axis=1) > 0
+        chosen = self.candidates[votes.argmax(axis=1)]
+        colour = np.where(voted[:, None], chosen, self.main)
         is_outline = (outline_px / area >= OUTLINE_SHARE) & inside
+        is_main = (~voted | np.all(chosen == self.main, axis=1) | ~inside) & ~is_outline
         if is_outline.any():
             dark = np.column_stack([self._block(t, r0, r1, c0, c1)[is_outline] for t in self._outline_rgb])
             colour[is_outline] = dark / outline_px[is_outline, None]
         colour[~inside] = self.main
-        return colour, inside, is_outline
+        return colour, inside, is_outline, is_main
 
 
 def _glassify(colour: np.ndarray, inside: np.ndarray, outline: np.ndarray, main: np.ndarray) -> np.ndarray:
@@ -330,6 +343,8 @@ class TemplateCar:
     linear_colors: np.ndarray
     #: Part name per face.
     face_parts: np.ndarray
+    #: Primary-paint weight per vertex, 0..1 (the GLB's `_SI_PAINT_0`).
+    paint_weights: np.ndarray
     proportions: Proportions
     wheel_count: int
     #: True when the drawing is painted on the sides, False for main colour only.
@@ -360,18 +375,20 @@ def build_template_car(drawing: Drawing | None, *, design: bool = True, shape: b
     half_w = p.width / 2
     front, back = p.length / 2, -p.length / 2
 
-    def paint(z: np.ndarray, y: np.ndarray, du: float, dv: float, window: np.ndarray | None = None) -> np.ndarray:
+    def paint(z: np.ndarray, y: np.ndarray, du: float, dv: float,
+              window: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+        """Colour and primary-paint weight. Glass and deliberate markings weigh 0."""
+        glass = np.zeros(len(z), dtype=bool) if window is None else window
         if sampler is None:
             colour = np.tile(main, (len(z), 1))
-            if window is not None:
-                colour[window] = _hex_srgb(GLASS)
-            return colour
+            colour[glass] = _hex_srgb(GLASS)
+            return colour, (~glass).astype(np.float64)
         u = (front - z) / p.length
         v = 1 - y / p.height
-        colour, inside, outline = sampler.sample(u, v, du, dv)
-        if window is not None and window.any():
-            colour[window] = _glassify(colour[window], inside[window], outline[window], sampler.main)
-        return colour
+        colour, inside, outline, is_main = sampler.sample(u, v, du, dv)
+        if glass.any():
+            colour[glass] = _glassify(colour[glass], inside[glass], outline[glass], sampler.main)
+        return colour, (is_main & ~glass).astype(np.float64)
 
     # Lower body: the two long sides carry the drawing.
     nu, nv = BODY_GRID
@@ -379,8 +396,8 @@ def build_template_car(drawing: Drawing | None, *, design: bool = True, shape: b
         x = sign * half_w
         corners = np.array([(x, p.clearance, front), (x, p.clearance, back), (x, p.belt, front), (x, p.belt, back)])
         vertices, faces, _ = _quad_grid(corners, nu, nv, np.array([sign, 0.0, 0.0]))
-        colour = paint(vertices[:, 2], vertices[:, 1], 1 / nu, (p.belt - p.clearance) / p.height / nv)
-        builder.add(vertices, faces, colour, "body-side")
+        colour, weight = paint(vertices[:, 2], vertices[:, 1], 1 / nu, (p.belt - p.clearance) / p.height / nv)
+        builder.add(vertices, faces, colour, "body-side", weight)
     # Bonnet, boot, nose, tail and floor: main colour (no drawing sees them).
     for corners, outward, part in (
         (((-half_w, p.belt, front), (half_w, p.belt, front), (-half_w, p.belt, back), (half_w, p.belt, back)), (0, 1, 0), "body-top"),
@@ -388,7 +405,7 @@ def build_template_car(drawing: Drawing | None, *, design: bool = True, shape: b
         (((half_w, p.clearance, back), (-half_w, p.clearance, back), (half_w, p.belt, back), (-half_w, p.belt, back)), (0, 0, -1), "body-back"),
     ):
         vertices, faces, _ = _quad_grid(np.array(corners), 8, 8, np.array(outward, dtype=float))
-        builder.add(vertices, faces, main, part)
+        builder.add(vertices, faces, main, part, 1.0)
     vertices, faces, _ = _quad_grid(
         np.array([(-half_w, p.clearance, back), (half_w, p.clearance, back), (-half_w, p.clearance, front), (half_w, p.clearance, front)]),
         4, 4, np.array([0.0, -1.0, 0.0]),
@@ -406,15 +423,15 @@ def build_template_car(drawing: Drawing | None, *, design: bool = True, shape: b
         vertices, faces, st = _quad_grid(corners, nu, nv, np.array([sign, 0.0, 0.0]))
         s, t = st[:, 0], st[:, 1]
         window = (t > 0.18) & (t < 0.88) & (s > 0.10) & (s < 0.92)
-        colour = paint(vertices[:, 2], vertices[:, 1], abs(zb1 - zb0) / p.length / nu, (p.height - p.belt) / p.height / nv, window)
-        builder.add(vertices, faces, colour, "cabin-side")
-    for corners, outward, part, colour in (
-        (((-cabin_w, p.height, zr0), (cabin_w, p.height, zr0), (-cabin_w, p.height, zr1), (cabin_w, p.height, zr1)), (0, 1, 0), "roof", main),
-        (((-cabin_w, p.belt, zb0), (cabin_w, p.belt, zb0), (-cabin_w, p.height, zr0), (cabin_w, p.height, zr0)), (0, 0.5, 1), "windshield", _hex_srgb(GLASS)),
-        (((cabin_w, p.belt, zb1), (-cabin_w, p.belt, zb1), (cabin_w, p.height, zr1), (-cabin_w, p.height, zr1)), (0, 0.5, -1), "rear-window", _hex_srgb(GLASS)),
+        colour, weight = paint(vertices[:, 2], vertices[:, 1], abs(zb1 - zb0) / p.length / nu, (p.height - p.belt) / p.height / nv, window)
+        builder.add(vertices, faces, colour, "cabin-side", weight)
+    for corners, outward, part, colour, weight in (
+        (((-cabin_w, p.height, zr0), (cabin_w, p.height, zr0), (-cabin_w, p.height, zr1), (cabin_w, p.height, zr1)), (0, 1, 0), "roof", main, 1.0),
+        (((-cabin_w, p.belt, zb0), (cabin_w, p.belt, zb0), (-cabin_w, p.height, zr0), (cabin_w, p.height, zr0)), (0, 0.5, 1), "windshield", _hex_srgb(GLASS), 0.0),
+        (((cabin_w, p.belt, zb1), (-cabin_w, p.belt, zb1), (cabin_w, p.height, zr1), (-cabin_w, p.height, zr1)), (0, 0.5, -1), "rear-window", _hex_srgb(GLASS), 0.0),
     ):
         vertices, faces, _ = _quad_grid(np.array(corners), 6, 6, np.array(outward, dtype=float))
-        builder.add(vertices, faces, colour, part)
+        builder.add(vertices, faces, colour, part, weight)
 
     # Bumpers and lights: the cues that say "front" and "back" at a glance.
     bumper_h = 0.12 * p.height
@@ -434,13 +451,14 @@ def build_template_car(drawing: Drawing | None, *, design: bool = True, shape: b
             _wheel(builder, np.array([sign * wheel_x, p.wheel_radius, float(p.z(u))]), p.wheel_radius, WHEEL_WIDTH_M, sign)
             wheel_count += 1
 
-    mesh, srgb, labels = builder.build()
+    mesh, srgb, labels, paint_weights = builder.build()
     # Wheels touch the ground: the template stands exactly on y = 0.
     mesh.apply_translation((0.0, -float(mesh.vertices[:, 1].min()), 0.0))
     return TemplateCar(
         mesh=mesh,
         linear_colors=srgb_to_linear(srgb).astype(np.float32),
         face_parts=labels,
+        paint_weights=paint_weights.astype(np.float32),
         proportions=p,
         wheel_count=wheel_count,
         design=sampler is not None,
