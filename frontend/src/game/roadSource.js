@@ -43,6 +43,9 @@ function densify(pts) {
   return out;
 }
 
+// 랜드마크·공원 부지 (공원 안 이미 깔린 다리 진입로는 뺌)
+export const siteAt = (map, k) => map.zone[k] === ZN.LANDMARK || (map.zone[k] === ZN.PARK && map.tile[k] !== T.ROAD);
+
 // 실제 도로가 지나갈 수 있는 칸인지 (없으면 그 자리에서 끊음). why: 끊은 까닭 (보고용)
 export function roadCellBlocked(map, tx, tz) {
   if (tx < 0 || tz < 0 || tx >= NX || tz >= NZ) return 'outside';
@@ -50,6 +53,7 @@ export function roadCellBlocked(map, tx, tz) {
   if (t === T.BRIDGE && map.bkind[k] === 1) return 'han-bridge';
   if (t === T.WATER && map.wk[k] !== 2) return 'water';            // 2 = 지천 (WK.STREAM)
   if (map.zone[k] === ZN.LANDMARK) return 'landmark';
+  if (map.zone[k] === ZN.PARK && t !== T.ROAD) return 'park';       // 공원 부지(서울숲·올림픽공원 등)는 이미 깔린 다리 진입로만
   if (map.express[k] !== EX.NONE) return 'express';
   if (keepAt(tx, tz)) return 'stream-keep';
   return null;
@@ -78,7 +82,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
     };
     const hw = HALF[r.lanes === 4 ? RC.ARTERIAL : RC.LOCAL];
     for (const p of dense) {
-      const [tx, tz] = tileOf(p[0], p[1]), blocked = roadCellBlocked(map, tx, tz) || (bandTiles(p[0], p[1], hw).some((k) => map.zone[k] === ZN.LANDMARK) ? 'landmark' : null);
+      const [tx, tz] = tileOf(p[0], p[1]), blocked = roadCellBlocked(map, tx, tz) || (bandTiles(p[0], p[1], hw).some((k) => siteAt(map, k)) ? 'landmark' : null);
       if (blocked) { why[blocked] = (why[blocked] || 0) + STEP; flush(); continue; }
       let lanes = r.lanes;
       if (r.grade === 'bridge') {
@@ -102,6 +106,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
     bendLowAngle(roads, railLoop, map, report);
     clipReserve(roads, railLoop, map.transport.railReserve, report);
   }
+  clipBand(roads, (k) => siteAt(map, k), report, '부지'); // 지천을 비키거나 철도에서 꺾으며 랜드마크·공원 부지에 닿은 구간
   // 한강 다리: 상판 + 양 끝 진입로 (지도에 깔린 다리 칸 중 가운데 두 줄의 끝까지, 양 끝 반듯하게)
   for (const b of map.bridgeInfo) {
     const cx = (b.x0 + b.x1) / 2, mid = b.tiles.filter((k) => Math.abs((k % NX) + 0.5 - HX - cx) < 1).map((k) => ((k / NX) | 0) - HZ);
@@ -119,7 +124,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
     const t = map.tile[k];
     if (t === T.BRIDGE && map.bkind[k] === 1) return false;
     if (t === T.WATER && !(map.wk[k] === 2 && minorMask[k])) return false;
-    if (map.zone[k] === ZN.LANDMARK) return false;
+    if (siteAt(map, k)) return false;
     if (map.express[k] === EX.ROAD) return false;   // 강변 전용 띠는 건널목(EX.CROSS)으로만
     if (railRes && railRes[k]) return false;
     if (keepAt(k % NX, (k / NX) | 0)) return false;
@@ -130,7 +135,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
   const paveOk = (k) => {
     const t = map.tile[k];
     if (t === T.WATER) return map.wk[k] === 2 && !keepAt(k % NX, (k / NX) | 0);
-    return map.zone[k] !== ZN.LANDMARK && map.express[k] !== EX.ROAD && !(railRes && railRes[k]);
+    return !siteAt(map, k) && map.express[k] !== EX.ROAD && !(railRes && railRes[k]);
   };
   const D8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
   // 다익스트라: sources 칸들(비용 0)에서 퍼져 나가 stop(k) 인 칸에 처음 닿으면 멈춤. 반환: [닿은 칸, prev] 또는 [-1]
@@ -246,10 +251,10 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
   return { roads, report };
 }
 
-// 지천을 따라 달리는 도로: 차도 띠(반폭 + 0.5)에 지천 칸이 걸리면 옆으로 비켜 물가 땅 위로 (STREAM_SHIFT 칸까지)
+// 지천을 따라 달리는 도로: 차도 띠(반폭 + STREAM_MARGIN)에 지천 칸이 걸리면 옆으로 비켜 물가 땅 위로 (STREAM_SHIFT 칸까지)
 //  옆으로 비켜도 물이 남는 곳(지천을 건너는 곳)은 그대로 → 판정에서 작은 다리
 //  비키는 양은 1칸 가는 동안 SHIFT_SLOPE 칸 넘게 바뀌지 않게 앞뒤로 퍼뜨림 (꺾이지 않고 스르르 비킴)
-export const STREAM_SHIFT = 5, SHIFT_SLOPE = 0.5;
+export const STREAM_SHIFT = 5, SHIFT_SLOPE = 0.5, STREAM_MARGIN = 0.75;
 function avoidStreams(roads, map, report) {
   const wet = (x, z) => {
     const [tx, tz] = tileOf(x, z);
@@ -258,7 +263,8 @@ function avoidStreams(roads, map, report) {
   };
   const W8 = Math.ceil(STREAM_SHIFT / SHIFT_SLOPE / STEP);
   for (const r of roads) {
-    const d = densify(r.points), n = d.length, band = r.halfWidth + 0.5, need = new Float64Array(n), nrm = [];
+    if (r.kind === 'bridge') continue;
+    const d = densify(r.points), n = d.length, band = r.halfWidth + STREAM_MARGIN, nrm = [], side = [new Float64Array(n), new Float64Array(n)];
     let any = false;
     for (let i = 0; i < n; i++) {
       const a = d[Math.max(0, i - 2)], b = d[Math.min(n - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
@@ -268,13 +274,26 @@ function avoidStreams(roads, map, report) {
         return !roadCellBlocked(map, ...tileOf(d[i][0] + nx * o, d[i][1] + nz * o));
       };
       if (dryAt(0)) continue;
-      for (let o = 0.25; o <= STREAM_SHIFT; o += 0.25) {
-        if (dryAt(o)) { need[i] = o; break; }
-        if (dryAt(-o)) { need[i] = -o; break; }
+      any = true;
+      // 양쪽으로 각각 처음 마르는 거리 (없으면 Infinity)
+      for (const [si, sg] of [[0, 1], [1, -1]]) {
+        side[si][i] = Infinity;
+        for (let o = 0.25; o <= STREAM_SHIFT; o += 0.25) if (dryAt(sg * o)) { side[si][i] = o; break; }
       }
-      if (need[i]) any = true;
     }
     if (!any) continue;
+    // 물에 걸린 구간(사이가 W8 안이면 한 구간)마다 한쪽 방향으로만: 마르는 점이 많은 쪽, 같으면 비키는 거리 합이 작은 쪽
+    //  (점마다 방향이 섞이면 좌우 비킴이 서로 지워져 덜 비킴)
+    const need = new Float64Array(n), hit = (k) => side[0][k] || side[1][k];
+    for (let i = 0; i < n;) {
+      if (!hit(i)) { i++; continue; }
+      let last = i;
+      for (let j = i; j < n && j - last <= W8; j++) if (hit(j)) last = j;
+      const score = [0, 1].map((si) => { let ok = 0, c = 0; for (let k = i; k <= last; k++) if (hit(k) && Number.isFinite(side[si][k])) { ok++; c += side[si][k]; } return [ok, c]; });
+      const si = score[0][0] !== score[1][0] ? (score[0][0] > score[1][0] ? 0 : 1) : score[0][1] <= score[1][1] ? 0 : 1;
+      for (let k = i; k <= last; k++) if (hit(k) && Number.isFinite(side[si][k])) need[k] = (si ? -1 : 1) * side[si][k];
+      i = last + 1;
+    }
     const off = new Float64Array(n);
     for (let i = 0; i < n; i++) {
       let pos = 0, neg = 0;
@@ -315,6 +334,19 @@ function clipReserve(roads, loop, reserve, report) {
     }
     flush();
     if (cut >= 1) report.railCut.push(`${r.name} 선로 옆 ${cut.toFixed(0)}칸`);
+  }
+  roads.length = 0; out.forEach((r, i) => { r.id = i; roads.push(r); });
+}
+
+// 차도 띠가 bad 칸에 닿는 구간을 잘라냄 (짧게 남은 조각은 버림)
+function clipBand(roads, bad, report, what) {
+  const out = [];
+  for (const r of roads) {
+    const dense = densify(r.points); let run = [], cut = 0;
+    const flush = () => { const p = simplify(run, 0.05); if (run.length >= 2 && len(p) >= MIN_PIECE) out.push({ ...r, points: p }); run = []; };
+    for (const p of dense) { if (bandTiles(p[0], p[1], r.halfWidth).some(bad)) { cut += STEP; flush(); } else run.push(p); }
+    flush();
+    if (cut >= 1) report.cut.push(`${r.name}: ${what} ${cut.toFixed(0)}칸`);
   }
   roads.length = 0; out.forEach((r, i) => { r.id = i; roads.push(r); });
 }
@@ -429,7 +461,7 @@ function bendLowAngle(roads, loop, map, report) {
 // 나란히 가는 도로 간격: 등급 낮은 도로가 높은 도로와 SPACING 칸 안에서 30° 안쪽으로 나란히 가는 구간은 뺌
 //  순위: 도시고속도로 > 다리 잇는 대로 4차선 구간 > 다리 잇는 대로 2차선 구간 = 간선 (간선끼리는 priority)
 //  도시고속도로끼리(갈라지고 합쳐지는 곳)는 차도가 겹치는 EX_SPACING 칸 안만, 원본 노선 목록 앞쪽을 남김
-//  같은 노선 조각끼리(원본에서 한 줄로 못 합친 양방향 차로)는 차도 띠가 겹치는 구간만 긴 조각을 남김 · 끝과 끝이 이어지는 곳은 그대로
+//  같은 노선 조각끼리(원본에서 한 줄로 못 합친 양방향 차로 · 지천 양쪽 둑 등)는 SPACING 안에서 긴 조각을 남김 · 끝과 끝이 이어지는 곳은 그대로
 export const SPACING = 8, EX_SPACING = 5;
 const rank = (r) => (r.grade === 'expressway' ? 100 : r.grade === 'bridge' ? (r.lanes === 4 ? 90 : 50) : (r.priority || 1) + 10 * 0);
 function trimParallel(roads, report) {
@@ -439,7 +471,7 @@ function trimParallel(roads, report) {
   const parallelNear = (x, z, u, r) => kept.some((o) => {
     const same = o.name === r.name;
     if (!same && (both(o, r) ? o.order > r.order : rank(o) <= rank(r))) return false;
-    const gap = same ? o.halfWidth + r.halfWidth + 0.5 : both(o, r) ? EX_SPACING : SPACING;
+    const gap = same ? SPACING : both(o, r) ? EX_SPACING : SPACING;
     for (let i = 0; i < o.points.length - 1; i++) {
       const c = o.points[i], d = o.points[i + 1];
       if (segDist(x, z, c[0], c[1], d[0], d[1]) >= gap) continue;

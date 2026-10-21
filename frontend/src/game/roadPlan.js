@@ -21,8 +21,8 @@ export const BIG_REGION = Math.round(300 * WORLD_SCALE ** 2);       // 이보다
 const tx = (k) => k % NX, tz = (k) => (k / NX) | 0;
 
 // ---------- 지천 다리 금지 칸: 기존 지형 계약 (scripts/check-terrain.mjs) ----------
-//  청계천 흥인지문·광화문 구간, 왕십리 옆 청계천·중랑천 합류부, 창포원 옛 T자 다리 자리, 면허시험장 서쪽 물길은 물로 남겨야 함
-export const STREAM_KEEP = [[3, 34, -1, 1], [35, 45, -1, 1], [46, 49, -93, -89], [44, 47, -84, -83], [45, 47, -78, -77]]
+//  청계천 흥인지문·광화문 구간, 왕십리 옆 청계천·중랑천 합류부, 성수대교 북단 옆 물길, 창포원 옛 T자 다리 자리, 면허시험장 서쪽 물길은 물로 남겨야 함
+export const STREAM_KEEP = [[3, 34, -1, 1], [35, 45, -1, 1], [37, 38, 12, 13], [46, 49, -93, -89], [44, 47, -84, -83], [45, 47, -78, -77]]
   .map(([x0, x1, z0, z1]) => [Math.floor(W(x0)), Math.ceil(W(x1)), Math.floor(W(z0)), Math.ceil(W(z1))]); // 넓히기 전 좌표 → 넓힌 칸
 export function streamGuard() {
   const out = new Uint8Array(N);

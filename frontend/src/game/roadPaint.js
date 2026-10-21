@@ -2,14 +2,14 @@
 //  판정 칸 칠하기: roads.json 중심선 → 시멘트 차도 칸(roadClass) · 입체교차 포털 (순수 데이터 — node --test 로 검사)
 //   - 그린 차도와 같은 공식(rasterizeRoad: 칸 가운데가 중심선에서 반폭 안)으로 칸을 고름 → 그림과 판정이 같은 띠
 //   - 4차선 2 (ARTERIAL) · 2차선 1 (LOCAL). 한강 다리 도로(상판 + 양 끝 진입로)도 같은 공식
-//   - 못 까는 칸(한강·바다·랜드마크 부지·강변 전용 띠·지천 보존 칸·선로 예약대)은 빼고 셈 (metrics.blockedTiles)
+//   - 못 까는 칸(한강·바다·랜드마크·공원 부지·강변 전용 띠·지천 보존 칸·선로 예약대)은 빼고 셈 (metrics.blockedTiles)
 //   - 선로와 만나는 곳마다 포털: 예약대 안 차도 칸이 개구부, 선로는 그 위로 PORTAL_H 고가
 //     도로 반폭 + 1.45 안의 선로 샘플이 평탄부 (예전 2차선 포털의 2.4 와 같은 여유, roadSource.portalPlateau)
 //   - 지천 위 차도 칸은 transportPlan 이 작은 다리로 칠하고, 한쪽 둑에만 닿는 조각은 물로 되돌림
 // ============================================================
 import { NX, NZ, HX, HZ, T, WK, ZN, EX, RC } from './mapConst.js';
 import { rasterizeRoad } from './roadData.js';
-import { railHits, portalPlateau, stationClash } from './roadSource.js';
+import { railHits, portalPlateau, stationClash, siteAt } from './roadSource.js';
 import { streamGuard } from './roadPlan.js';
 
 const N = NX * NZ;
@@ -30,7 +30,7 @@ export function paintRoads(m, rail, roads) {
   const paveOk = (k) => {
     const t = m.tile[k];
     if (t === T.WATER) return m.wk[k] === WK.STREAM && !guard[k];
-    if (m.zone[k] === ZN.LANDMARK || m.express[k] === EX.ROAD) return false;
+    if (siteAt(m, k) || m.express[k] === EX.ROAD) return false;
     return !reserve[k] || portalMask[k] === 1;
   };
   const raster = roads.map((r) => rasterizeRoad(r));
