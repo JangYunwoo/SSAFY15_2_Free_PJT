@@ -98,13 +98,16 @@ export class PlaceLabels {
   }
 
   // 화면 HUD(왼쪽 메뉴 · 작은 지도 · 시계 · 도움말)에 가려지는 자리는 비워 둠 — 0.5초마다 다시 잼
-  hudBoxes() {
+  //  잴 때 레이아웃 계산이 일어나므로 이름표 위치(style)를 쓰기 전에 measureHud() 로 먼저 잼 (쓴 뒤 읽으면 강제 레이아웃)
+  measureHud() {
     const now = performance.now();
-    if (!this.hud || now - this.hudT > 500) {
-      this.hudT = now;
-      this.hud = [...document.querySelectorAll(HUD_SEL)].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height)
-        .map((r) => ({ x0: r.left, x1: r.right, y0: r.top, y1: r.bottom }));
-    }
+    if (this.hud && now - this.hudT <= 500) return;
+    this.hudT = now;
+    this.hud = [...document.querySelectorAll(HUD_SEL)].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height)
+      .map((r) => ({ x0: r.left, x1: r.right, y0: r.top, y1: r.bottom }));
+  }
+  hudBoxes() {
+    if (!this.hud) this.measureHud();
     return [...this.hud];
   }
 
@@ -133,6 +136,7 @@ export class PlaceLabels {
   }
 
   hide(L, immediate = false, now = performance.now()) {
+    if (L.state === 'hidden' && L.el.style.display === 'none') return; // 이미 숨김: 매 프레임 같은 style·속성을 다시 쓰지 않음 (재려고 잠깐 보인 것은 다시 숨김)
     if (immediate || (L.state === 'leaving' && now >= L.hideAt)) {
       L.state = 'hidden'; L.hideAt = 0;
       L.el.style.display = 'none';
