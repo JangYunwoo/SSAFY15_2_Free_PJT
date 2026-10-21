@@ -337,7 +337,9 @@ export class KartGame extends MiniGame {
   step(dt, t) {
     this.lightsOn.forEach((l) => l.material.color.set('#5fc04a'));
     if (this.perf.marks.controllable == null) { this.perf.marks.controllable = this.clock(); this.optsEl?.classList.add('racing'); }
-    const input = this.readInput(dt);
+    let input = this.readInput(dt);
+    // 개발 빌드 전용: 브라우저 E2E·성능 측정 스크립트가 넣는 자동 운전 (scripts/kart-browser.mjs). 배포 빌드에는 없음
+    if (DEV && this.autopilot) { input = this.autopilot(this.me, this.race); this.lastSources = { keyboard: input, hand: null }; }
     // 실제 프레임 간격이 너무 길면(탭 전환·멈춤) 그 시간은 버림 — 기록이 짧아지지 않음
     const now = this.clock(), gap = this.lastFrame == null ? 0 : (now - this.lastFrame) / 1000;
     this.lastFrame = now;
