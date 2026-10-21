@@ -225,6 +225,9 @@ class LoopContractCase(unittest.TestCase):
             target_car_length_m=TARGET_LENGTH,
             fake_delay_seconds=0.02,
             include_color=False,
+            # These tests pin the generation queue's exact call sequence; the
+            # analysis queue polled first is covered by test_vehicle_image_loop.
+            photo_analysis_enabled=False,
         )
         defaults.update(overrides)
         return WorkerConfig(**defaults)

@@ -152,7 +152,15 @@ class ClaimedJob:
 
 
 class BackendClient:
-    """Stateful: remembers the lease token of the currently held job."""
+    """Stateful: remembers the lease token of the currently held job.
+
+    Subclasses for other job queues (`vehicle_image.client`) reuse the
+    transport, auth headers, backoff and failure taxonomy and only change
+    the 409 code that means "lease lost" (`LEASE_LOST_CODES`).
+    """
+
+    #: 409 error codes that mean the lease is gone (→ `LeaseLost`).
+    LEASE_LOST_CODES: frozenset[str] = frozenset({"LEASE_INVALID"})
 
     def __init__(
         self,
@@ -206,9 +214,12 @@ class BackendClient:
                 raw = response.read()
         except urllib.error.HTTPError as error:
             status = int(error.code)
-            raw = error.read()
+            try:
+                raw = error.read()
+            finally:
+                error.close()  # an HTTPError holds the response socket open
             parsed = _parse(raw)
-            if status == 409 and (parsed or {}).get("code") == "LEASE_INVALID":
+            if status == 409 and (parsed or {}).get("code") in self.LEASE_LOST_CODES:
                 raise LeaseLost(f"lease invalid for POST {path}") from error
             if status >= 500:
                 raise BackendUnavailable(f"backend returned {status} for POST {path}") from error
