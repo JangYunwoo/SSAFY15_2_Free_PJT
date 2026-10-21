@@ -6,6 +6,8 @@ import { waterTexture, signTexture, rng } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { miniHud, countdown } from '../ui.js';
 import { MiniGame } from './base.js';
+import { vcMat } from '../city.js';
+import { duckBoatGeometry } from '../animalModels.js';
 import { CamControl } from './camctl.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
 
@@ -20,18 +22,10 @@ const BOATS = [
 ];
 const RIVALS = ['뚝섬오리', '성수번개', '응봉페달', '왕십리킥', '한강꽥꽥'];
 
+// 오리배: 둥근 배 + S자 목 + 동글 머리 (animalModels.js). 머리가 -z, 가운데 좌석에 사람이 앉음
 function makeDuckBoat(c) {
   const g = new THREE.Group();
-  box(1.3, 0.5, 2.0, c.body, 0, 0.1, 0, g);
-  box(1.4, 0.18, 2.1, c.dark, 0, -0.1, 0, g);
-  box(1.0, 0.12, 0.9, '#5b3a22', 0, 0.36, 0.25, g);            // 좌석
-  box(0.5, 0.6, 0.5, c.body, 0, 0.6, -0.95, g);                 // 목
-  box(0.62, 0.55, 0.62, c.body, 0, 1.1, -1.05, g);              // 머리
-  box(0.4, 0.14, 0.3, '#f28c28', 0, 1.02, -1.45, g);            // 부리
-  for (const x of [-0.32, 0.32]) box(0.06, 0.1, 0.1, '#222222', x, 1.2, -1.2, g);
-  box(0.7, 0.35, 0.3, c.body, 0, 0.45, 1.05, g);                // 꼬리
-  for (const x of [-0.7, 0.7]) { const w = box(0.12, 0.3, 1.0, c.dark, x, 0.3, 0.1, g); w.rotation.x = -0.15; }
-  g.traverse((o) => (o.castShadow = true));
+  const m = new THREE.Mesh(duckBoatGeometry(c.body, c.dark), vcMat()); m.castShadow = true; g.add(m);
   return g;
 }
 

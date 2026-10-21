@@ -42,26 +42,13 @@ function skyLayer(kind) {
   stops.forEach((st) => gr.addColorStop(st[0], st[1]));
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
   if (kind === 'day') {
-    // 바닥이 평평한 뭉게구름: 연한 하늘빛 그늘 덩어리 위에 하얀 덩어리를 조금 위로 겹쳐 입체감
-    let a = 11; const r = () => ((a = (a * 16807) % 2147483647) / 2147483647);
-    const puffs = (x, y, k, n) => { const out = []; for (let i = 0; i < n; i++) { const t = n === 1 ? 0.5 : i / (n - 1), rad = (18 + 16 * Math.sin(t * Math.PI) + r() * 8) * k; out.push([x + (t - 0.5) * 150 * k, y - rad * 0.55, rad]); } return out; };
-    const draw = (ps, dy, col, base) => {
-      g.save(); g.beginPath(); g.rect(0, 0, w, base); g.clip(); g.fillStyle = col;
-      for (const [px, py, pr] of ps) { g.beginPath(); g.arc(px, py + dy, pr, 0, Math.PI * 2); g.fill(); }
-      g.restore();
-    };
-    [[170, 92, 1.1, 6], [500, 60, 1.35, 7], [800, 112, 1.0, 6], [960, 54, 0.7, 4], [330, 150, 0.6, 4], [660, 168, 0.55, 4]].forEach(([x, y, k, n]) => {
-      const ps = puffs(x, y, k, n);
-      draw(ps, 0, 'rgba(214,230,246,0.96)', y);                                             // 그늘 (아래쪽)
-      draw(ps.map(([px, py, pr]) => [px - pr * 0.08, py - pr * 0.16, pr * 0.9]), 0, 'rgba(255,255,255,0.98)', y - 4 * k); // 햇빛 받는 위쪽
-    });
+    // 구름은 cloudLayer 에서 따로 그려 흘러가게 함
   } else if (kind === 'dusk') {
     const sg = g.createRadialGradient(230, 110, 10, 230, 110, 210);
     sg.addColorStop(0, 'rgba(255,240,200,0.95)'); sg.addColorStop(0.25, 'rgba(255,214,160,0.55)'); sg.addColorStop(1, 'rgba(255,200,160,0)');
     g.fillStyle = sg; g.fillRect(0, 0, w, h);
     g.fillStyle = '#FFEBC0'; g.beginPath(); g.arc(230, 110, 34, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(255,175,165,0.55)';
-    [[620, 66, 170, 13], [820, 110, 120, 9], [430, 34, 110, 8], [920, 52, 90, 7]].forEach((cl) => { g.beginPath(); g.ellipse(cl[0], cl[1], cl[2], cl[3], 0, 0, Math.PI * 2); g.fill(); });
+
   } else {
     let a = 7; const r = () => ((a = (a * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(255,250,235,${0.4 + r() * 0.6})`; g.beginPath(); g.arc(r() * w, r() * h * 0.5, 1 + r() * 2.2, 0, 7); g.fill(); }
@@ -69,16 +56,54 @@ function skyLayer(kind) {
     mg.addColorStop(0, 'rgba(255,240,210,0.6)'); mg.addColorStop(1, 'rgba(255,240,210,0)');
     g.fillStyle = mg; g.fillRect(0, 0, w, h);
     g.fillStyle = '#FFF1CF'; g.beginPath(); g.arc(790, 96, 26, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(200,175,230,0.35)';
-    [[560, 70, 150, 10], [300, 120, 110, 8]].forEach((cl) => { g.beginPath(); g.ellipse(cl[0], cl[1], cl[2], cl[3], 0, 0, Math.PI * 2); g.fill(); });
+
   }
   return c;
 }
+
+// ---------- 흘러가는 구름 (하늘 그림 두 배 너비 띠, 오른쪽 끝이 왼쪽 처음과 이어짐) ----------
+const CW = SW * 2;
+function cloudLayer(kind) {
+  const c = document.createElement('canvas'); c.width = CW; c.height = SH;
+  const g = c.getContext('2d');
+  g.scale(S, S);
+  const w = CW / S;
+  g.filter = 'blur(1.2px)'; // 뭉게구름 가장자리를 부드럽게
+  // 띠 끝을 넘는 구름은 반대편에도 한 번 더 그려서 이음매 없이 반복
+  const wrap = (fn) => { for (const ox of [-w, 0, w]) fn(ox); };
+  if (kind === 'day') {
+    // 바닥이 평평한 뭉게구름: 연한 하늘빛 그늘 덩어리 위에 하얀 덩어리를 조금 위로 겹쳐 입체감
+    let a = 11; const r = () => ((a = (a * 16807) % 2147483647) / 2147483647);
+    const puffs = (x, y, k, n) => { const out = []; for (let i = 0; i < n; i++) { const t = n === 1 ? 0.5 : i / (n - 1), rad = (18 + 16 * Math.sin(t * Math.PI) + r() * 8) * k; out.push([x + (t - 0.5) * 150 * k, y - rad * 0.55, rad]); } return out; };
+    const draw = (ps, col, base) => wrap((ox) => {
+      g.save(); g.beginPath(); g.rect(-w, 0, w * 3, base); g.clip(); g.fillStyle = col;
+      for (const [px, py, pr] of ps) { g.beginPath(); g.arc(px + ox, py, pr, 0, Math.PI * 2); g.fill(); }
+      g.restore();
+    });
+    [[170, 92, 1.1, 6], [500, 60, 1.35, 7], [800, 112, 1.0, 6], [960, 54, 0.7, 4], [330, 150, 0.6, 4], [660, 168, 0.55, 4],
+      [1250, 80, 1.2, 6], [1560, 128, 0.8, 5], [1820, 58, 1.1, 6], [1420, 170, 0.5, 4], [1980, 140, 0.65, 4]].forEach(([x, y, k, n]) => {
+      const ps = puffs(x, y, k, n);
+      draw(ps, 'rgba(214,230,246,0.96)', y);                                                       // 그늘 (아래쪽)
+      draw(ps.map(([px, py, pr]) => [px - pr * 0.08, py - pr * 0.16, pr * 0.9]), 'rgba(255,255,255,0.98)', y - 4 * k); // 햇빛 받는 위쪽
+    });
+  } else {
+    // 노을: 분홍 구름 줄 · 밤: 연보라 구름 줄
+    const [col, list] = kind === 'dusk'
+      ? ['rgba(255,175,165,0.55)', [[620, 66, 170, 13], [820, 110, 120, 9], [430, 34, 110, 8], [920, 52, 90, 7], [1300, 80, 150, 11], [1650, 46, 120, 9], [1900, 104, 100, 8]]]
+      : ['rgba(200,175,230,0.35)', [[560, 70, 150, 10], [300, 120, 110, 8], [1200, 90, 140, 9], [1700, 60, 120, 8]]];
+    g.fillStyle = col;
+    for (const [x, y, rw, rh] of list) wrap((ox) => { g.beginPath(); g.ellipse(x + ox, y, rw, rh, 0, 0, Math.PI * 2); g.fill(); });
+  }
+  return c;
+}
+// 구름이 흘러가는 빠르기 (하늘 그림 픽셀/초): 한 바퀴(띠 너비)에 약 6분
+const CLOUD_SPEED = 2.8;
 
 export class DayNight {
   constructor(world) {
     this.world = world;
     this.layers = { day: skyLayer('day'), dusk: skyLayer('dusk'), night: skyLayer('night') };
+    this.clouds = { day: cloudLayer('day'), dusk: cloudLayer('dusk'), night: cloudLayer('night') };
     this.sky = document.createElement('canvas'); this.sky.width = SW; this.sky.height = SH;
     this.skyTex = new THREE.CanvasTexture(this.sky); this.skyTex.colorSpace = THREE.SRGBColorSpace;
     world.scene.background = this.skyTex;
@@ -96,14 +121,18 @@ export class DayNight {
     return o;
   }
 
-  drawSky(dusk, night) {
-    const key = `${dusk.toFixed(2)},${night.toFixed(2)}`;
+  drawSky(dusk, night, t = 0) {
+    const off = Math.floor((t * CLOUD_SPEED) % CW);
+    const key = `${dusk.toFixed(2)},${night.toFixed(2)},${off}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
     const g = this.sky.getContext('2d');
-    g.globalAlpha = 1; g.drawImage(this.layers.day, 0, 0);
-    if (dusk > 0) { g.globalAlpha = dusk; g.drawImage(this.layers.dusk, 0, 0); }
-    if (night > 0) { g.globalAlpha = night; g.drawImage(this.layers.night, 0, 0); }
+    const layer = (kind, a) => {
+      if (a <= 0) return;
+      g.globalAlpha = a; g.drawImage(this.layers[kind], 0, 0);
+      g.drawImage(this.clouds[kind], -off, 0); g.drawImage(this.clouds[kind], CW - off, 0); // 띠를 이어 붙여 끊김 없이
+    };
+    layer('day', 1); layer('dusk', dusk); layer('night', night);
     g.globalAlpha = 1;
     this.skyTex.needsUpdate = true;
   }
@@ -152,7 +181,7 @@ export class DayNight {
     U.uDusk.value = s.dusk;
     U.uNight.value = s.night;
     w.setLamps?.(Math.max(s.dusk * 0.9, s.night));
-    this.drawSky(s.dusk, s.night);
+    this.drawSky(s.dusk, s.night, t);
 
     // 빛 방향: 낮엔 해를 따라, 노을엔 원래 서울섬처럼 낮게 서쪽에서, 밤엔 달
     const day = (hour - SUNRISE) / (SUNSET - SUNRISE);

@@ -7,6 +7,7 @@ import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, ACTOR, W as wid
 import { warpZ } from './mapConst.js';
 import { buildTrees, buildBridges, vcMat, treeGeometry } from './city.js';
 import { flowerGeometries, lampGeometries } from './nature.js';
+import { duckBoatGeometry } from './animalModels.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildGangwonCasino } from './gangwonCasino.js';
 import { buildVillagers } from './npcs.js';
@@ -533,11 +534,9 @@ export class World {
       box(4.2, 0.16, 1.2, dp, 0, 0.0, 1.1, dock);
       this.duckBoats = [];
       ['#ffd166', '#fff8ec', '#ffb7c8', '#9fd8f5'].forEach((c, i) => {
-        const b = new THREE.Group(); b.position.set(-2.1 + i * 1.4, -0.12, 2.8); b.rotation.y = Math.PI; b.scale.setScalar(1.6);
-        sph(0.42, c, 0, 0, 0, b, 0.85, 0.5, 1.2);
-        sph(0.22, c, 0, 0.42, 0.42, b);
-        const bk = new THREE.Mesh(GS.cone ||= new THREE.ConeGeometry(1, 1, 12), mat('#ff9f43')); bk.scale.set(0.08, 0.18, 0.08); bk.rotation.x = Math.PI / 2; bk.position.set(0, 0.4, 0.66); b.add(bk);
-        for (const sx of [-1, 1]) sph(0.035, '#2b1d14', sx * 0.09, 0.5, 0.6, b);
+        // 오리배 (animalModels.js): 머리가 강 쪽(-z)을 봄
+        const b = new THREE.Group(); b.position.set(-2.1 + i * 1.4, -0.12, 2.8); b.scale.setScalar(0.8);
+        b.add(new THREE.Mesh(duckBoatGeometry(c, new THREE.Color(c).offsetHSL(0, 0, -0.14).getStyle()), vcMat()));
         dock.add(b); this.duckBoats.push(b);
       });
       const banner = new THREE.Mesh(rbox(2.6, 0.5, 0.08), toonMat({ map: signTexture('오리배 레이스', { w: 112, h: 22, size: 13, bg: '#ffd166' }) }));
