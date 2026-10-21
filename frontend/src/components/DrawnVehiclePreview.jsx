@@ -11,8 +11,10 @@ import { chassisFor, mountBody } from '../vehicle/drawing3d/chassis.js';
 //  - 가만히 두면 천천히 돈다. 한 번 만지면 멈춘다
 //  - model.texture 를 꾸미기가 바꾸면 다음 프레임에 그대로 보인다 (모델을 다시 만들지 않음)
 // ============================================================
-export default function DrawnVehiclePreview({ model, template = null, height = 300, label = '3D 미리보기' }) {
+export default function DrawnVehiclePreview({ model, template = null, height = 300, label = '3D 미리보기', onPick = null }) {
   const hostRef = useRef(null);
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -49,6 +51,27 @@ export default function DrawnVehiclePreview({ model, template = null, height = 3
     controls.addEventListener('start', stopAuto);
     controls.update();
 
+    // 누르기(끌지 않고 떼기) = 몸통의 한 점 고르기: 옆면이면 텍스처 좌표(u, v · v 아래로), 두께 면이면 side='edge'
+    //  꾸미기가 영역 고르기·스티커 붙이기에 쓴다. 회전 끌기와 겹치지 않게 5px 넘게 움직이면 무시
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    let down = null;
+    const onDown = (e) => { down = { x: e.clientX, y: e.clientY }; };
+    const onUp = (e) => {
+      if (!down || !onPickRef.current) return;
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      down = null;
+      if (moved > 5) return;
+      const r = renderer.domElement.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const hit = ray.intersectObject(pivot.children[0], true)[0];
+      if (!hit) return;
+      if (hit.face?.materialIndex === 1) onPickRef.current({ side: 'edge' });
+      else if (hit.uv) onPickRef.current({ side: 'face', u: hit.uv.x, v: hit.uv.y });
+    };
+    renderer.domElement.addEventListener('pointerdown', onDown);
+    renderer.domElement.addEventListener('pointerup', onUp);
+
     const resize = () => {
       const w = host.clientWidth || width;
       renderer.setSize(w, height); camera.aspect = w / height; camera.updateProjectionMatrix();
@@ -64,6 +87,8 @@ export default function DrawnVehiclePreview({ model, template = null, height = 3
       cancelAnimationFrame(raf);
       ro?.disconnect();
       controls.removeEventListener('start', stopAuto);
+      renderer.domElement.removeEventListener('pointerdown', onDown);
+      renderer.domElement.removeEventListener('pointerup', onUp);
       controls.dispose();
       // 몸통 지오메트리·텍스처는 model 이 주인이라 여기서 놓지 않는다. 미리보기가 만든 바퀴만 놓음
       pivot.children[1]?.traverse((o) => { if (o.isMesh) o.geometry?.dispose?.(); });

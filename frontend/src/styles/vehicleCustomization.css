@@ -87,3 +87,10 @@
   .vc-palette { grid-template-columns: repeat(4, 1fr); }
   .vc-actions .btn { flex: 1 1 auto; }
 }
+
+/* 그린 탈것 꾸미기 — 위 .vc-* 그대로, 영역 칩 색 점 · 붙일 스티커 표시만 */
+.drawn-custom .veh-preview { width: 100%; }
+.drawn-region { display: inline-flex; align-items: center; gap: 6px; }
+.drawn-region i { width: 16px; height: 16px; border-radius: 50%; border: var(--edge); flex: none; }
+.vc-stock-item.drawn-armed { border-color: var(--green); }
+.vc-stock-item:disabled { opacity: .5; cursor: not-allowed; }

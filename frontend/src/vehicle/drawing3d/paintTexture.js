@@ -3,7 +3,7 @@
 //  - 원본 그림을 crop 상자만큼 잘라 쓰고, 배경 칸은 가까운 전경 색으로 번지게(bleed) 채운다
 //    → 두께 면(그림에 없는 면)이 윤곽선 색으로 자연스럽게 이어진다
 //  - 서울섬 그림체: 색을 몇 가지로 모으고(k-means) 각 색을 soft() 파스텔로. 영역(region) = 모은 색 하나
-//    꾸미기(2단계)가 영역별로 색을 바꿀 수 있게 칸마다 영역 번호(labels)를 같이 돌려준다
+//    꾸미기(look.js)가 영역별로 색을 바꿀 수 있게 칸마다 영역 번호(labels)를 같이 돌려준다
 // ============================================================
 import * as THREE from 'three';
 import { soft } from '../../game/toon.js';
@@ -143,17 +143,6 @@ function bleed(assign, w, h) {
   }
   if (out[0] < 0) out.fill(0);
   return out;
-}
-
-/** 영역 번호 지도 + 영역 색 → RGBA (텍스처 원본). colors 는 영역 id → '#rrggbb' */
-export function paintPixels(src, colors) {
-  const { width: w, height: h, labels } = src, px = new Uint8ClampedArray(w * h * 4);
-  const rgb = src.regions.map((r) => { _c.set(colors[r.id] ?? r.soft); return [_c.r * 255, _c.g * 255, _c.b * 255]; });
-  for (let i = 0; i < labels.length; i++) {
-    const c = rgb[labels[i]] ?? rgb[0];
-    px[i * 4] = c[0]; px[i * 4 + 1] = c[1]; px[i * 4 + 2] = c[2]; px[i * 4 + 3] = 255;
-  }
-  return px;
 }
 
 /** RGBA → three 텍스처 (DataTexture: node 테스트에서도 만들어짐). 첫 줄 = 그림 위쪽 */

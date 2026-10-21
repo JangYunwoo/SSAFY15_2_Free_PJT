@@ -1,21 +1,23 @@
 import { useEffect, useState } from 'react';
 import DrawnVehiclePreview from './DrawnVehiclePreview.jsx';
+import DrawnVehicleCustomizer from './DrawnVehicleCustomizer.jsx';
 import { disposeModel, FALLBACK_TEXT, generateVehicle, STEPS } from '../vehicle/drawing3d/generate.js';
 
 // ============================================================
-//  그림 → 3D 탈것: 진행 단계 → 3D 미리보기
+//  그림 → 3D 탈것: 진행 단계 → (자동) 꾸미기 → 다 꾸민 모습
 //  - request = { id, load: () => Promise<ImageData 모양>, reason? } 가 바뀔 때마다 새로 만든다
-//  - 실패해도 오류 화면으로 끝내지 않는다: 기본 3D 실루엣 + 왜 그렇게 됐는지 안내
-//  - children(model) 으로 다음 단계 버튼(꾸미기 · 타 보기)을 붙인다
+//  - 실패해도 오류 화면으로 끝내지 않는다: 기본 3D 실루엣 + 왜 그렇게 됐는지 안내 → 그대로 꾸미기로
+//  - 생성 결과를 바로 확정하지 않는다: 만들어지면 꾸미기 화면으로 바로 넘어감
+//  - actions(model) 으로 다 꾸민 뒤의 다음 단계 버튼(타 보기 · 저장)을 붙인다
 // ============================================================
-export default function DrawnVehicleBuild({ request, onBack, onModel, children }) {
-  const [state, setState] = useState({ step: 0, model: null });
+export default function DrawnVehicleBuild({ request, onBack, onModel, actions }) {
+  const [state, setState] = useState({ step: 0, model: null, stage: 'build' });
 
   useEffect(() => {
     if (!request) return undefined;
     const ac = new AbortController();
     let made = null;
-    setState({ step: 0, model: null });
+    setState({ step: 0, model: null, stage: 'build' });
     (async () => {
       let image = null;
       try { image = await request.load(); } catch { image = null; }
@@ -28,13 +30,13 @@ export default function DrawnVehicleBuild({ request, onBack, onModel, children }
       if (model.cancelled || ac.signal.aborted) { if (!model.cancelled) disposeModel(model); return; }
       if (request.reason && model.fallback === false) model.notice = FALLBACK_TEXT[request.reason];
       made = model;
-      setState({ step: STEPS.length, model });
+      setState({ step: STEPS.length, model, stage: 'customize' });
       onModel?.(model);
     })();
     return () => { ac.abort(); if (made) disposeModel(made); };
   }, [request]); // onModel 이 바뀌어도 다시 만들지 않는다
 
-  const { step, model } = state;
+  const { step, model, stage } = state;
   const pct = Math.round((Math.min(step + (model ? 0 : 0.5), STEPS.length) / STEPS.length) * 100);
   const notice = model?.notice ?? (model?.fallback ? FALLBACK_TEXT[model.reason] ?? FALLBACK_TEXT.empty : null);
 
@@ -51,9 +53,19 @@ export default function DrawnVehicleBuild({ request, onBack, onModel, children }
     );
   }
 
+  if (stage === 'customize') {
+    return (
+      <div className="garage-done drawn-done">
+        {notice && <p className="drawn-notice" role="status">{notice}</p>}
+        <DrawnVehicleCustomizer key={request.id} model={model} onDone={() => setState((s) => ({ ...s, stage: 'done' }))}>
+          <button type="button" className="btn" onClick={onBack}>다시 그리기</button>
+        </DrawnVehicleCustomizer>
+      </div>
+    );
+  }
+
   return (
     <div className="garage-done drawn-done">
-      {notice && <p className="drawn-notice" role="status">{notice}</p>}
       <DrawnVehiclePreview model={model} />
       <p className="garage-size">
         길이 {model.size.length.toFixed(2)}m · 폭 {model.size.width.toFixed(2)}m · 높이 {model.size.height.toFixed(2)}m
@@ -61,7 +73,8 @@ export default function DrawnVehicleBuild({ request, onBack, onModel, children }
       </p>
       <div className="garage-actions">
         <button type="button" className="btn" onClick={onBack}>다시 그리기</button>
-        {children?.(model)}
+        <button type="button" className="btn" onClick={() => setState((s) => ({ ...s, stage: 'customize' }))}>다시 꾸미기</button>
+        {actions?.(model)}
       </div>
     </div>
   );

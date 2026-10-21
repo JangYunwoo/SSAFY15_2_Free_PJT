@@ -5,7 +5,7 @@
 //  - 크기: 기본 차 길이에 맞추되 키가 너무 크면(변기·병) 높이 상한으로 줄인다. 폭은 충돌 폭(1.5) 안
 // ============================================================
 import * as THREE from 'three';
-import { toonMat } from '../../game/toon.js';
+import { finishMat } from './finish.js';
 
 export const BODY_LENGTH = 2.6;     // 기본 차 몸통 길이 (car.js makeBody)
 // 이보다 크면 비율 그대로 줄임. 둥근 모서리(위아래 ≤0.06씩)와 섀시 띄움(0.12)을 더해도 1.36 이하:
@@ -68,7 +68,7 @@ export function extrudeBody(parts, aspect) {
  */
 export function bodyMesh(parts, aspect, texture, edgeColor = '#ffffff') {
   const built = extrudeBody(parts, aspect);
-  const mats = [toonMat({ map: texture, side: THREE.FrontSide }), toonMat({ color: edgeColor, side: THREE.FrontSide })];
+  const mats = [finishMat({ map: texture, side: THREE.FrontSide }), finishMat({ color: edgeColor, side: THREE.FrontSide })];
   const mesh = new THREE.Mesh(built.geometry, mats);
   mesh.castShadow = true;
   mesh.userData.meshTag = 'body';
