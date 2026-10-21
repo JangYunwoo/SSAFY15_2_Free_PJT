@@ -573,6 +573,16 @@ button, input { font-family: inherit; color: inherit; }
 .realty-info { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .realty-info small { opacity: 0.7; font-size: 12px; }
 .realty-sold { font-size: 13px; opacity: 0.6; }
+.realty-info small.realty-stats { opacity: 0.85; }
+.realty-info small.realty-blocker { opacity: 1; color: #B4473A; font-weight: 600; }
+.realty-row.realty-confirm { background: #FFF0B8; flex-wrap: wrap; }
+.realty-row.realty-owned { flex-wrap: wrap; }
+.realty-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.realty-sold-banner { margin: 0 0 8px; padding: 8px 12px; border-radius: 14px; background: #E3F4EA; font-size: 13px; }
+.realty-vehicles { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding: 10px 12px; border-radius: 18px; background: var(--chip); }
+.realty-vehicle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.realty-vehicle span { flex: 1; min-width: 140px; }
+.realty-vehicle select { max-width: 200px; }
 /* 서울섬 은행 로또 */
 .lotto { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
 .lotto-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; border-radius: 18px; background: var(--chip); padding: 10px 14px; box-shadow: var(--shadow-md, 0 3px 0 var(--shadow)); }

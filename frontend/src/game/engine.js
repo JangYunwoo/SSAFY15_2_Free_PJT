@@ -85,6 +85,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 벨 잔액
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
   const housing = new Housing(); // MVP 5 회원 집 (분양·입장·가구 배치는 서버 기준)
+  // 부동산 변경 결과: 서버가 알려 준 잔액을 반영하고 알림
+  const homeResult = (r, okMessage) => {
+    const balance = r.fresh?.coinBalance ?? r.coinBalance;
+    if (Number.isFinite(balance)) save.setCoins(balance);
+    if (r.ok) { if (okMessage) { sfx.coin(); toast(okMessage); } }
+    else { sfx.miss(); toast(r.message); }
+    return r;
+  };
   const lottery = new Lottery(); // 서울섬 은행 로또 (회원 · 회차와 당첨은 서버 기준)
   const loans = new Loans(); // 서울섬 은행 대출 (회원 · 이자·기한·압류는 서버 기준)
   world.finishTrees();
@@ -1573,6 +1581,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast('집을 샀어요! 들어가기를 눌러 보세요'); }
       else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
       return r;
+    },
+    // 부동산 경제: 매물 상세(서버 가격 재조회) · 수익 받기 · 팔기 · 차 세우기. 성공하면 housing 이 지갑·목록을 다시 받아 옴
+    homeDetail: (parcelId) => housing.detail(parcelId),
+    async claimHomeIncome(propertyId) {
+      const r = await housing.claim(propertyId);
+      return homeResult(r, r.claimedIncome > 0 ? `부동산 수익 ${r.claimedIncome.toLocaleString()}벨을 받았어요` : '아직 받을 수익이 없어요 (1시간마다 쌓여요)');
+    },
+    async sellHome(propertyId) {
+      const r = await housing.sell(propertyId);
+      return homeResult(r, `${(r.payout || 0).toLocaleString()}벨에 팔았어요${r.settledIncome > 0 ? ` · 남은 수익 ${r.settledIncome.toLocaleString()}벨도 받았어요` : ''}`);
+    },
+    async parkVehicle(vehicleAssetId, propertyId, rowVersion) {
+      const r = await housing.park(vehicleAssetId, propertyId, rowVersion);
+      return homeResult(r, r.changed === false ? null : propertyId ? '차를 차고에 세웠어요' : '차를 차고에서 뺐어요');
     },
     async buyHomeFurniture(itemId) {
       if (!housing.active || !save.member || !save.authenticated) {

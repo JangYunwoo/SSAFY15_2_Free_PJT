@@ -85,7 +85,7 @@ class LoanPostgresTest {
 
     UUID parcel(long price) {
         UUID id = UUID.randomUUID();
-        db.sql("INSERT INTO property_parcels(id,parcel_code,name,district,property_type,base_price,furniture_allowance,sort_order) VALUES(?,?,?,?,'STUDIO',?,CAST(? AS jsonb),1000)")
+        db.sql("INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,furniture_allowance,sort_order) VALUES(?,?,?,?,'STUDIO','SMALL_GARAGE',?,CAST(? AS jsonb),1000)")
                 .params(id, "L-" + id.toString().substring(0, 8), "대출 테스트 " + id.toString().substring(0, 4), "종로구", price, "{\"chair_wood\":1}").update();
         return id;
     }

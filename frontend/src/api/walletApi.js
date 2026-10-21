@@ -41,4 +41,5 @@ export const REASONS = {
   LOTTERY_PRIZE: '로또 당첨금',
   LOAN_DISBURSE: '은행 대출금',
   LOAN_REPAY: '대출 상환',
+  PROPERTY_INCOME: '부동산 수익',
 };

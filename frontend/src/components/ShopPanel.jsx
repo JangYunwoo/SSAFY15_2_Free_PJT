@@ -9,6 +9,7 @@ import DrawingStudio from './DrawingStudio.jsx';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ServerMarket from './ServerMarket.jsx';
 import { quickPick, verifySeed } from '../game/lottery.js';
+import { blockerText } from '../game/housing.js';
 
 // 물건 아이콘 (그림 대신 귀여운 이모지 + 색 동그라미)
 const ICON = {
@@ -206,52 +207,157 @@ function CarDealer({ engine, player, openStudio, startTab }) {
   );
 }
 
-// 서울섬 부동산 (회원): 분양 목록 · 사기 · 내 집 들어가기 — 가격과 소유는 서버가 정함
+// 서울섬 부동산 (회원): 매물 / 내 부동산 — 가격·소유·수익·판매·주차는 모두 서버가 정함
 const TYPE_NAMES = { STUDIO: '원룸', DELUXE: '투룸', PENTHOUSE: '펜트하우스' };
+const CLASS_ICONS = { SMALL_GARAGE: '🅿️', WORKSHOP: '🔧', SHOP: '🏪' };
+const BUY_BLOCKERS = { PROPERTY_LIMIT_REACHED: '부동산 5개 보유 중', INSUFFICIENT_COIN: '벨 부족' };
+const num = (n) => (Number(n) || 0).toLocaleString();
 function Realty({ engine, player }) {
-  const [state, setState] = useState({ loading: true, parcels: [], mine: [], error: null });
+  const [tab, setTab] = useState('list');
+  const [state, setState] = useState({ loading: true, parcels: [], mine: [], owned: null, error: null });
   const [busy, setBusy] = useState(false);
   const [loanFor, setLoanFor] = useState(null); // 대출로 사려고 고른 필지 (확인 단계)
+  const [confirm, setConfirm] = useState(null); // 구매 확인: 서버에서 다시 받은 매물
+  const [selling, setSelling] = useState(null); // 판매 확인 중인 propertyId
+  const [sold, setSold] = useState(null);       // 방금 판 결과
+  const [moveTo, setMoveTo] = useState({});     // vehicleAssetId → 옮길 propertyId ('' = 빼기)
+  const apply = (fresh) => setState((s) => ({ ...s, loading: false, parcels: fresh.parcels, mine: fresh.mine, owned: fresh.owned, error: null }));
   const reload = async () => {
     try { const r = await engine.loadHomes(); setState({ loading: false, ...r, error: null }); }
     catch (e) { setState((s) => ({ ...s, loading: false, error: e.message || '목록을 불러오지 못했어요' })); }
   };
   useEffect(() => { reload(); }, []);
-  const act = async (fn) => { if (busy) return; setBusy(true); try { await fn(); } finally { setBusy(false); } };
+  // 요청 중에는 모든 버튼을 잠금. 결과에 새 목록이 실려 오면 그대로 반영, 아니면 다시 받음
+  const act = async (fn) => {
+    if (busy) return null;
+    setBusy(true);
+    try {
+      const r = await fn();
+      if (r?.fresh) apply(r.fresh); else if (r) await reload();
+      return r;
+    } finally { setBusy(false); }
+  };
   const spaceOf = (parcelId) => state.mine.find((m) => m.parcelId === parcelId)?.spaceId;
   if (state.loading) return <p className="shop-empty">분양 목록을 불러오는 중이에요…</p>;
+  const owned = state.owned || {}, cap = owned.capacity, vehicles = owned.vehicles || [];
+  const nameOf = (id) => state.mine.find((m) => m.propertyId === id)?.name;
+  // 구매 확인: 서버 가격·조건을 다시 받아 보여 줌
+  const openConfirm = (parcelId) => act(async () => {
+    try { setConfirm(await engine.homeDetail(parcelId)); }
+    catch (e) { setState((s) => ({ ...s, error: e.message || '매물 정보를 불러오지 못했어요' })); }
+    return null;
+  });
+  const tabs = [['list', '매물'], ['mine', `내 부동산${state.mine.length ? ` (${state.mine.length})` : ''}`]];
   return (
     <>
-      <p className="shop-desc">집을 사면 기본 가구가 함께 들어가요. 산 집은 나만 들어가고 꾸밀 수 있어요. 벨이 모자라면 서울섬 은행 대출로 집값의 {LOAN_LTV}%까지 빌릴 수 있어요.</p>
-      {state.error && <p className="shop-empty">{state.error} <button type="button" className="btn" onClick={reload}>다시 불러오기</button></p>}
-      <div className="realty-list">
-        {state.parcels.map((x) => {
-          const space = spaceOf(x.parcelId), furniture = Object.values(x.furnitureAllowance || {}).reduce((a, b) => a + b, 0);
-          const short = x.price - player.coins, canLoan = x.status === 'AVAILABLE' && short > 0 && short <= Math.floor((x.price * LOAN_LTV) / 100);
-          if (loanFor === x.parcelId && canLoan) return (
-            <div key={x.parcelId} className="realty-row loan-confirm">
-              <span className="item-icon">🏦</span>
-              <span className="realty-info"><b>{x.name} · {short.toLocaleString()}벨 빌려서 사기</b>
-                <small>내 벨 {player.coins.toLocaleString()} + 대출 {short.toLocaleString()}. 하루 이자 1% · 14일 안에 서울섬 은행에서 갚기 · 못 갚으면 7일 뒤 이 집이 압류돼요</small></span>
-              <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor(null)}>취소</button>
-              <button type="button" className="btn green" disabled={busy} onClick={() => act(async () => { const r = await engine.buyHomeWithLoan(x.parcelId, short); setLoanFor(null); if (r.ok) await reload(); })}>빌려서 사기</button>
-            </div>
-          );
-          return (
-            <div key={x.parcelId} className={`realty-row${x.status === 'MINE' ? ' mine' : ''}`}>
-              <span className="item-icon">{x.status === 'MINE' ? '🏡' : x.status === 'SOLD' ? '🔒' : '🏠'}</span>
-              <span className="realty-info"><b>{x.name}</b><small>{x.district} · {TYPE_NAMES[x.propertyType] || x.propertyType} · 기본 가구 {furniture}개</small></span>
-              {x.status === 'MINE' && space
-                ? <button type="button" className="btn green" disabled={busy} onClick={() => act(() => engine.enterHome(space))}>들어가기</button>
-                : x.status === 'AVAILABLE'
-                  ? canLoan
-                    ? <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor(x.parcelId)}><i className="coin" />{x.price.toLocaleString()} · 대출로 사기</button>
-                    : <button type="button" className="btn green" disabled={busy || player.coins < x.price} onClick={() => act(async () => { await engine.buyHome(x.parcelId); await reload(); })}><i className="coin" />{x.price.toLocaleString()}{player.coins < x.price ? ' · 벨 부족' : ' · 사기'}</button>
-                  : <span className="realty-sold">{x.status === 'SOLD' ? '팔림' : '분양 중지'}</span>}
-            </div>
-          );
-        })}
-      </div>
+      <div className="shop-tabs">{tabs.map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} disabled={busy} onClick={() => { setTab(k); setConfirm(null); setSelling(null); }}>{t}</button>)}</div>
+      {state.error && <p className="shop-empty">{state.error} <button type="button" className="btn" disabled={busy} onClick={reload}>다시 불러오기</button></p>}
+      {tab === 'list' ? <>
+        <p className="shop-desc">차고가 있는 부동산을 사면 차를 더 가질 수 있어요 (기본 1대). 수익형 부동산은 1시간마다 순수익이 쌓여요 (최대 24시간). 벨이 모자라면 서울섬 은행 대출로 집값의 {LOAN_LTV}%까지 빌릴 수 있어요.</p>
+        {confirm && (
+          <div className="realty-row realty-confirm">
+            <span className="item-icon">{CLASS_ICONS[confirm.propertyClass] || '🏠'}</span>
+            <span className="realty-info"><b>{confirm.name} 구매 확인</b>
+              <small>서버 가격 <i className="coin" />{num(confirm.price)} · 내 벨 {num(player.coins)} · 차고 {confirm.garageSlots}칸 · 순수익 {num(confirm.netHourlyIncome)}/h</small>
+              {confirm.status !== 'AVAILABLE' && <small className="realty-blocker">{confirm.status === 'MINE' ? '이미 가진 집이에요' : '지금은 살 수 없어요'}</small>}
+              {(confirm.requirements?.blockers || []).map((b) => <small key={b} className="realty-blocker">{BUY_BLOCKERS[b] || b}</small>)}
+            </span>
+            <button type="button" className="btn" disabled={busy} onClick={() => setConfirm(null)}>취소</button>
+            <button type="button" className="btn green" disabled={busy || confirm.status !== 'AVAILABLE' || (confirm.requirements?.blockers || []).length > 0}
+              onClick={() => act(async () => { const r = await engine.buyHome(confirm.parcelId); setConfirm(null); return r; })}>사기</button>
+          </div>
+        )}
+        <div className="realty-list">
+          {state.parcels.map((x) => {
+            const space = spaceOf(x.parcelId), blockers = x.requirements?.blockers || [];
+            const short = x.price - player.coins, limit = blockers.includes('PROPERTY_LIMIT_REACHED');
+            const canLoan = x.status === 'AVAILABLE' && !limit && short > 0 && short <= Math.floor((x.price * LOAN_LTV) / 100);
+            if (loanFor === x.parcelId && canLoan) return (
+              <div key={x.parcelId} className="realty-row loan-confirm">
+                <span className="item-icon">🏦</span>
+                <span className="realty-info"><b>{x.name} · {num(short)}벨 빌려서 사기</b>
+                  <small>내 벨 {num(player.coins)} + 대출 {num(short)}. 하루 이자 1% · 14일 안에 서울섬 은행에서 갚기 · 못 갚으면 7일 뒤 이 집이 압류돼요</small></span>
+                <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor(null)}>취소</button>
+                <button type="button" className="btn green" disabled={busy} onClick={() => act(async () => { const r = await engine.buyHomeWithLoan(x.parcelId, short); setLoanFor(null); return r; })}>빌려서 사기</button>
+              </div>
+            );
+            return (
+              <div key={x.parcelId} className={`realty-row${x.status === 'MINE' ? ' mine' : ''}`}>
+                <span className="item-icon">{x.status === 'MINE' ? '🏡' : x.status === 'SOLD' ? '🔒' : CLASS_ICONS[x.propertyClass] || '🏠'}</span>
+                <span className="realty-info"><b>{x.name}</b>
+                  <small>{x.district} · {x.classDisplayName || x.propertyClass} · {TYPE_NAMES[x.propertyType] || x.propertyType}</small>
+                  <small className="realty-stats">차고 {x.garageSlots}칸 · 수입 {num(x.hourlyIncome)}/h · 유지비 {num(x.hourlyMaintenance)}/h · {x.paybackHours ? `회수 ${num(x.paybackHours)}시간` : '수익 없음'}</small>
+                  {x.status === 'AVAILABLE' && limit && <small className="realty-blocker">{BUY_BLOCKERS.PROPERTY_LIMIT_REACHED}</small>}
+                </span>
+                {x.status === 'MINE' && space
+                  ? <button type="button" className="btn green" disabled={busy} onClick={() => act(() => engine.enterHome(space))}>들어가기</button>
+                  : x.status === 'AVAILABLE'
+                    ? canLoan
+                      ? <button type="button" className="btn" disabled={busy} onClick={() => setLoanFor(x.parcelId)}><i className="coin" />{num(x.price)} · 대출로 사기</button>
+                      : <button type="button" className="btn green" disabled={busy || limit || player.coins < x.price} onClick={() => openConfirm(x.parcelId)}><i className="coin" />{num(x.price)}{limit ? ' · 한도' : player.coins < x.price ? ' · 벨 부족' : ' · 사기'}</button>
+                    : <span className="realty-sold">{x.status === 'SOLD' ? '팔림' : '분양 중지'}</span>}
+              </div>
+            );
+          })}
+        </div>
+      </> : <>
+        {cap && <p className="shop-desc">🚗 차 {num(cap.usedSlots)} / {num(cap.providedSlots)}칸 사용 중 (기본 1칸 + 차고) · 부동산 {owned.heldProperties ?? state.mine.length} / {owned.maxProperties ?? 5}개</p>}
+        {sold && <p className="realty-sold-banner">✅ {sold.name}을(를) {num(sold.payout)}벨에 팔았어요 (수수료 {num(sold.fee)}벨{sold.settledIncome > 0 ? ` · 남은 수익 ${num(sold.settledIncome)}벨 정산` : ''})</p>}
+        {!state.mine.length && <p className="shop-empty">가진 부동산이 없어요. 매물 탭에서 사 보세요.</p>}
+        <div className="realty-list">
+          {state.mine.map((m) => {
+            const q = m.sellQuote || {}, blockers = m.sellBlockers || [], confirming = selling === m.propertyId;
+            return (
+              <div key={m.propertyId} className="realty-row mine realty-owned">
+                <span className="item-icon">{CLASS_ICONS[m.propertyClass] || '🏡'}</span>
+                <span className="realty-info"><b>{m.name}{m.status === 'SUSPENDED' ? ' · 운영 중지' : ''}</b>
+                  <small>{m.classDisplayName || m.propertyClass} · 차고 {m.occupancy}/{m.garageSlots}칸 · 순수익 {num(m.netHourlyIncome)}/h</small>
+                  <small className="realty-stats">받을 수익 <i className="coin" />{num(m.claimableIncome)} · 판매가 {num(q.payout)} (수수료 {num(q.fee)})</small>
+                  {confirming && <small>판매 확인: 분양가 {num(q.currentPrice)} 기준 {num(q.gross)} − 수수료 {num(q.fee)} = <b>{num(q.payout)}벨</b>{m.claimableIncome > 0 ? ` + 남은 수익 ${num(m.claimableIncome)}벨` : ''}</small>}
+                  {blockers.map((b) => <small key={b.code} className="realty-blocker">{blockerText(b)}</small>)}
+                </span>
+                <span className="realty-actions">
+                  {m.spaceId && <button type="button" className="btn" disabled={busy} onClick={() => act(() => engine.enterHome(m.spaceId))}>들어가기</button>}
+                  <button type="button" className="btn" disabled={busy || !(m.claimableIncome > 0)} onClick={() => act(() => engine.claimHomeIncome(m.propertyId))}>수익 받기</button>
+                  {confirming
+                    ? <>
+                      <button type="button" className="btn" disabled={busy} onClick={() => setSelling(null)}>취소</button>
+                      <button type="button" className="btn green" disabled={busy || !m.canSell} onClick={() => act(async () => {
+                        const r = await engine.sellHome(m.propertyId);
+                        setSelling(null);
+                        if (r.ok) setSold({ name: m.name, payout: r.payout, fee: r.fee, settledIncome: r.settledIncome });
+                        return r;
+                      })}>판매 확정</button>
+                    </>
+                    : <button type="button" className="btn" disabled={busy || !m.canSell} onClick={() => { setSold(null); setSelling(m.propertyId); }}>팔기</button>}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        {vehicles.length > 0 && <div className="realty-vehicles">
+          <b>🚗 차량 관리</b>
+          {vehicles.map((v) => {
+            const target = moveTo[v.vehicleAssetId] ?? (v.parkedPropertyId || '');
+            const options = state.mine.filter((m) => m.status === 'ACTIVE' && (m.occupancy < m.garageSlots || m.propertyId === v.parkedPropertyId));
+            const same = (target || null) === (v.parkedPropertyId || null);
+            return (
+              <div key={v.vehicleAssetId} className="realty-vehicle">
+                <span>{v.templateCode || '내 차'} · {v.parkedPropertyId ? `${nameOf(v.parkedPropertyId) || '내 차고'}에 있음` : '미배치'}</span>
+                <select value={target} disabled={busy} onChange={(e) => setMoveTo((s) => ({ ...s, [v.vehicleAssetId]: e.target.value }))}>
+                  <option value="">미배치 (빼기)</option>
+                  {options.map((m) => <option key={m.propertyId} value={m.propertyId}>{m.name} ({m.occupancy}/{m.garageSlots})</option>)}
+                </select>
+                <button type="button" className="btn" disabled={busy || same} onClick={() => act(async () => {
+                  const r = await engine.parkVehicle(v.vehicleAssetId, target || null, v.rowVersion);
+                  setMoveTo((s) => { const n = { ...s }; delete n[v.vehicleAssetId]; return n; });
+                  return r;
+                })}>{target ? '이동' : '빼기'}</button>
+              </div>
+            );
+          })}
+        </div>}
+      </>}
     </>
   );
 }
