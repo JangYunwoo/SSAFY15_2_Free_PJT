@@ -1,8 +1,39 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findWalkingRoute, clearSegment, routeProgress, reachedDestination, nearestWalkable, routeTo, createNavigator } from '../src/game/navigation.js';
+import { findWalkingRoute, clearSegment, routeProgress, reachedDestination, nearestWalkable, routeTo, createNavigator, walkingStep, pickMapPlace } from '../src/game/navigation.js';
 
 const bounds = { width: 20, height: 20 };
+
+test('automatic walking follows bridge and building routes without cutting corners at different frame rates', () => {
+  for (const fps of [20, 60, 120]) {
+    const canWalk = (x, z) => Math.abs(z) >= 2 || Math.abs(x - 4) <= 0.6;
+    const position = { x: -4, z: -7 }, target = { x: -4, z: 7 };
+    const path = findWalkingRoute(canWalk, position, target, bounds);
+    let index = 1, frames = 0;
+    while (!reachedDestination(path, position, canWalk) && frames++ < fps * 30) {
+      const step = walkingStep(path, position, index, 5 / fps);
+      index = step.index;
+      const next = { x: position.x + step.x, z: position.z + step.z };
+      assert(clearSegment(canWalk, position, next), 'automatic steps must stay on the bridge');
+      Object.assign(position, next);
+    }
+    assert(reachedDestination(path, position, canWalk));
+  }
+});
+
+test('automatic walking stops at the last waypoint without overshooting a sharp corner', () => {
+  const path = [{ x: 0, z: 0 }, { x: 0.05, z: 0 }, { x: 0.05, z: 2 }];
+  const step = walkingStep(path, path[0], 1, 1);
+  assert.equal(step.x, 0.05); assert.equal(step.z, 0);
+  assert.deepEqual(walkingStep(path, path.at(-1), 2, 1), { x: 0, z: 0, index: 3 });
+});
+
+test('map selection picks the nearest place, ignores regional labels and misses empty areas', () => {
+  const shop = { id: 'shop', cat: '상점', x: 2, z: 1 };
+  const places = [shop, { id: 'region', cat: '지역', x: 0, z: 0 }, { id: 'far', cat: '명소', x: 8, z: 0 }];
+  assert.equal(pickMapPlace(places, { x: 0, z: 0 }, 3), shop);
+  assert.equal(pickMapPlace(places, { x: 20, z: 20 }, 3), null);
+});
 function verify(path, canWalk, target) {
   assert(path?.length >= 2);
   for (let i = 1; i < path.length; i++) assert(clearSegment(canWalk, path[i - 1], path[i]), 'every route segment must avoid obstacles');

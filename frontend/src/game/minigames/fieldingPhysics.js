@@ -10,6 +10,7 @@ export class FieldingPhysics {
     const ground = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: turf });
     ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
     this.world.addBody(ground); this.world.addBody(this.ball);
+    this.ball.addEventListener('collide', () => { this.hasBounced = true; });
   }
   launch(target, kind) {
     this.reset();
@@ -19,6 +20,7 @@ export class FieldingPhysics {
       (target.z - FIELDING_HOME_Z) / duration);
   }
   reset() {
+    this.hasBounced = false;
     this.ball.position.set(0, 1, FIELDING_HOME_Z);
     this.ball.previousPosition.copy(this.ball.position); this.ball.interpolatedPosition.copy(this.ball.position);
     this.ball.velocity.setZero(); this.ball.angularVelocity.set(12, 3, 8);

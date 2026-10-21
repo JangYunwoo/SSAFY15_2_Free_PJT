@@ -13,6 +13,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      '/furniture-test': 'http://127.0.0.1:8091',
       '/api': `http://${backendHost}:${backendPort}`,
       '/ws': { target: `ws://${backendHost}:${backendPort}`, ws: true },
     },

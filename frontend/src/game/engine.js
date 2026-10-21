@@ -27,13 +27,14 @@ import { IslandNet } from './net.js';
 import { Others } from './others.js';
 import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
-import { createNavigator, nearestWalkable, routeProgress, reachedDestination } from './navigation.js';
+import { createNavigator, nearestWalkable, routeProgress, reachedDestination, walkingStep, pickMapPlace } from './navigation.js';
 import { createTapTracker, mapTapAction, mapToWorld } from './mapPick.js';
 import { onSessionExpired, invalidateSession, sessionVersion } from '../api/v1.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
 import { Car } from './car.js';
 import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance } from './myVehicle.js';
+import { CUSTOM_ITEMS } from '../data/customization.js';
 import { prefs } from './prefs.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
 import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
@@ -49,8 +50,9 @@ import { roomApi } from '../api/roomApi.js';
 import { RoomClient } from './roomClient.js';
 import { createRoomLobby } from './roomLobby.js';
 import { trackDriveStarted } from '../api/analyticsApi.js';
+import { WALK_SPEED, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
 
-export const WALK_SPEED = 4.2;
+export { WALK_SPEED } from './movementSpeed.js';
 const CAB_MIN_FARE = 5;
 const MARKET_LOGIN = '창작 거래소는 로그인한 주민만 둘러보고 사고팔 수 있어요';
 const CAR_DESIGN = 'car.design'; // 그려서 가진 차(거래소 디자인 버전 id)로 탈 때 · 서버 프로필 설정에 둠
@@ -106,7 +108,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let gameMinutes = 7 * 60;
   let dialog = null, subway = null, cab = null, tour = null;
   let nearest = null, goal = null, stepT = 0, hint = true;
-  let navigationDots = null, navigationTick = 0;
+  let navigation = null, navigationDots = null, navigationTick = 0;
   let makeLook = { ...S.look };
   let interior = null, shopDoor = null; // 가게 안 장면 · 들어온 문
   const marketAppearance = new MarketAppearance(() => ({ car, avatar, interior, owner: save.member && save.authenticated ? save.playerId : null }));
@@ -256,7 +258,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return;
     }
     keys.add(e.code);
-    if (MOVE_KEYS.includes(e.code)) { goal = null; hideHint(); }
+    if (MOVE_KEYS.includes(e.code)) { if (navigation?.automatic) stopNavigation(); goal = null; hideHint(); }
+    if (e.code === 'Escape' && navigation?.automatic && !dialog && !ui.get().bag && !ui.get().questLog) { stopNavigation(); return; }
     if (mode === 'interior') {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (ui.get().authExpired) { if (e.code === 'Escape') ui.set({ authExpired: false }); return; } // 로그인 풀림 안내
@@ -323,7 +326,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
   }
   const onKeyUp = (e) => { keys.delete(e.code); if (mode === 'mini') mini.keyUp(e.code); };
-  const onBlur = () => keys.clear();
+  const onBlur = () => { keys.clear(); if (navigation?.automatic) stopNavigation(); };
   const onWheel = (e) => { if (mode === 'world' && e.target === canvas) cam.dist = THREE.MathUtils.clamp(cam.dist + e.deltaY * 0.01 * ACTOR, 7 * ACTOR, 28); };
   const onPointerMoveWin = (e) => { if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
   const onPointerUpWin = (e) => { if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
@@ -418,7 +421,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     keys.clear(); closeDialog(); hideHint();
     transition(() => {
       shopDoor = door;
-      interior = new Interior(door.shop, { look: S.look, owner: S.name, house: S.house, onLayout: (l) => save.saveHouse(l) });
+      interior = new Interior(door.shop, { look: S.look, owner: S.name, house: S.house, onLayout: async (l) => {
+        const r = await save.saveHouse(l);
+        if (!r.ok) toast(r.message);
+        if (r.code === 'LAYOUT_CHANGED') { ui.set({ placing: null }); return { ...r, house: S.house }; }
+        return r;
+      } });
       interior.resize(innerWidth / innerHeight);
       setMode('interior');
       marketAppearance.render();
@@ -428,6 +436,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   let leaving = false;
   async function leaveShop() {
+    if (interior?.saving) { toast('가구를 저장하는 중이에요. 잠시 기다려 주세요.'); return; }
     if (leaving) return;
     leaving = true;
     interior?.cancelPlacing();
@@ -493,6 +502,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function startPlacing(itemId) {
     if (!interior || interior.kind !== 'home') return;
+    if (interior.saving) { toast('저장 중이에요. 잠시 기다려 주세요.'); return; }
     const it = ITEMS[itemId];
     const have = housing.active ? housing.allowance(itemId) : save.owned(itemId);
     if (have - interior.placedCount(itemId) <= 0) { toast(housing.active ? '이 집에서 놓을 수 있는 개수를 다 놓았어요' : '놓을 수 있는 가구가 없어요. 가구점에서 사 오세요'); return; }
@@ -826,6 +836,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     let lo = prev, hi = hit;
     for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (wy(m) <= 0.05) hi = m; else lo = m; }
     wy(hi);
+    if (navigation?.automatic) stopNavigation();
     goal = { x: q.x, z: q.z, t: 0 };
     marker.visible = true; marker.position.set(q.x, 0.08, q.z);
   }
@@ -865,6 +876,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function updateWorld(dt, t) {
     if (trainRide) { updateTrain(dt, t); return; }
     const mv = new THREE.Vector3();
+    let autoStep = false;
     if (taxi.riding) {
       const b = taxi.update(dt, t, dialog ? new Set() : keys, cam.yaw);
       yaw = b.heading;
@@ -878,7 +890,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 카메라는 차 뒤로 천천히 따라감 (마우스로 돌리는 동안은 그대로)
       if (!drag.on && Math.abs(c.speed) > 0.5) { let d = c.heading + Math.PI - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * 2.2)); }
       ui.set({ speed: Math.round(Math.abs(c.speed) * 9), express: c.express });
-    } else if (!dialog && !subway && !cab && !ui.get().ranking && !ui.get().mapBig && !ui.get().bag && !ui.get().questLog && !ui.get().propertyPanel && !ui.get().authExpired) {
+    } else if (!dialog && !subway && !cab && !ui.get().ranking && !ui.get().mapBig && !ui.get().bag && !ui.get().questLog && !ui.get().propertyPanel && !ui.get().authExpired && !ui.get().chatOpen && !ui.get().rooms && !tour) {
       let f = 0, r = 0;
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
@@ -886,21 +898,34 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (keys.has('KeyD') || keys.has('ArrowRight')) r += 1;
       const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
       mv.set(-sy * f + cy * r, 0, -cy * f - sy * r);
+      if (!mv.lengthSq() && navigation?.automatic) {
+        const step = walkingStep(navigation.path, player.position, navigation.index, WALK_SPEED * ACTOR * dt);
+        navigation.index = step.index;
+        mv.set(step.x, 0, step.z); autoStep = true;
+      }
       if (!mv.lengthSq() && goal) {
         const gx = goal.x - player.position.x, gz = goal.z - player.position.z, gl = Math.hypot(gx, gz);
         if (gl < 0.35) goal = null; else mv.set(gx, 0, gz);
       }
     }
     const moving = mv.lengthSq() > 0;
+    const running = moving && !autoStep && isShiftHeld(keys);
     if (moving) {
-      mv.normalize().multiplyScalar(5 * ACTOR * dt);
+      if (!autoStep) mv.normalize().multiplyScalar(walkSpeed(keys) * ACTOR * dt);
       const p = player.position, ox = p.x, oz = p.z;
-      if (world.canWalk(p.x + mv.x, p.z)) p.x += mv.x;
-      if (world.canWalk(p.x, p.z + mv.z)) p.z += mv.z;
+      const steps = movementSteps(mv.length()), dx = mv.x / steps, dz = mv.z / steps;
+      for (let i = 0; i < steps; i++) {
+        if (world.canWalk(p.x + dx, p.z)) p.x += dx;
+        if (world.canWalk(p.x, p.z + dz)) p.z += dz;
+      }
+      if (autoStep && navigation) {
+        navigation.stuckT = Math.hypot(p.x - ox, p.z - oz) < mv.length() * 0.25 ? navigation.stuckT + dt : 0;
+        if (navigation.stuckT > 1.5) { stopNavigation(); toast('이동 경로가 막혀 자동 이동을 멈췄어요. 목적지를 다시 선택해 주세요'); }
+      }
       if (goal) { if (Math.hypot(p.x - ox, p.z - oz) < mv.length() * 0.25) { goal.t += dt; if (goal.t > 0.5) goal = null; } else goal.t = 0; }
       yaw = Math.atan2(mv.x, mv.z);
       stepT -= dt;
-      if (stepT <= 0 && !airborne) { sfx.step(); stepT = 0.32; }
+      if (stepT <= 0 && !airborne) { sfx.step(); stepT = running ? 0.14 : 0.32; }
     }
     if (!goal) marker.visible = false; else { const s = 1 + Math.sin(t * 8) * 0.15; marker.scale.set(s, 1, s); }
     if (!taxi.riding && !car.driving) {
@@ -911,8 +936,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       } else player.position.y = gy;
       player.visible = true;
     }
-    motion = { moving, run: false, air: airborne && !taxi.riding };
-    avatar.animate(dt, t, { moving, run: false, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil });
+    motion = { moving, run: running, air: airborne && !taxi.riding };
+    avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil });
     world.update(dt, t, player.position, camera);
 
     cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
@@ -1007,7 +1032,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     navigationDots.geometry.dispose(); navigationDots.material.dispose(); navigationDots = null;
   }
   function stopNavigation() {
-    walkGuide.stop(); ui.set({ navigation: null });
+    walkGuide.stop(); navigation = null; ui.set({ navigation: null });
   }
   function drawNavigationDots(path) {
     clearNavigationDots();
@@ -1033,11 +1058,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     noRoute: '걸어서 갈 수 있는 경로를 찾지 못했어요. 다른 곳을 선택해 주세요',
   };
   // 검색 장소와 지도에서 고른 자리가 함께 쓰는 길 안내 시작 · 실패하면 이전 안내는 그대로 둠
-  function startNavigationTo({ x, z, name, id }) {
+  function startNavigationTo({ x, z, name, id }, automatic = false) {
     if (mode !== 'world' || !player) return { ok: false, reason: 'mode' };
-    if (taxi.riding || trainRide) { toast('내린 다음 길 안내를 시작해 주세요'); return { ok: false, reason: 'riding' }; }
+    if (taxi.riding || trainRide || car.driving) { toast('내린 다음 길 안내를 시작해 주세요'); return { ok: false, reason: 'riding' }; }
     const result = walkGuide.start(player.position, { x, z, name: name || '선택한 위치', id });
     if (!result.ok) { toast(NAVIGATION_FAIL[result.reason]); return result; }
+    navigation = result.navigation;
+    Object.assign(navigation, { automatic, index: 1, stuckT: 0 });
     navigationTick = 0;
     cancelMapPick();
     if (ui.get().mapBig) toggleMap();
@@ -1051,27 +1078,32 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!place) return { ok: false, reason: 'invalid' };
     return startNavigationTo({ x: place.x, z: place.z, name: place.name, id: place.id });
   }
+  function startAutoWalk(id) {
+    const place = searchablePlaces.find((p) => p.id === id);
+    if (!place) return { ok: false, reason: 'invalid' };
+    return startNavigationTo(place, true);
+  }
   function updateNavigation(dt) {
     const navigation = walkGuide.current;
     if (!navigation) return;
-    if (taxi.riding || trainRide) { stopNavigation(); toast('탑승하여 도보 안내를 종료했어요'); return; }
+    if (taxi.riding || trainRide || car.driving) { stopNavigation(); toast('탑승하여 도보 안내를 종료했어요'); return; }
     navigationTick += dt; navigation.rerouteT += dt;
     if (navigationTick < 0.2) return;
     navigationTick = 0;
     const pos = player.position;
     if (reachedDestination(navigation.path, pos, navigationCanWalk)) {
       const name = navigation.place.name;
-      stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요! 길 안내를 종료합니다`); return;
+      stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); return;
     }
     let progress = routeProgress(navigation.path, pos);
     if (progress.offRoute > 3 && navigation.rerouteT >= 1) {
       navigation.rerouteT = 0;
       const path = walkGuide.reroute(pos);
       if (!path) { stopNavigation(); toast('현재 위치에서 이어지는 길을 찾지 못해 안내를 종료했어요'); return; }
-      progress = routeProgress(path, pos);
+      navigation.index = 1; progress = routeProgress(path, pos);
     }
     const dx = progress.next.x - pos.x, dz = progress.next.z - pos.z;
-    ui.set({ navigation: { name: navigation.place.name, steps: Math.ceil(progress.remaining), secs: Math.max(1, Math.ceil(progress.remaining / (WALK_SPEED * ACTOR))),
+    ui.set({ navigation: { name: navigation.place.name, automatic: navigation.automatic, steps: Math.ceil(progress.remaining), secs: Math.max(1, Math.ceil(progress.remaining / (WALK_SPEED * ACTOR))),
       angle: Math.round((Math.atan2(dx, -dz) + cam.yaw) * 180 / Math.PI) } });
   }
   const walkGuide = createNavigator({ canWalk: navigationCanWalk, draw: drawNavigationDots, clear: clearNavigationDots });
@@ -1090,7 +1122,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function toggleMap() {
     const big = !ui.get().mapBig;
     keys.clear(); goal = null; mmv.target = null; mmTap.cancel(); cancelMapPick();
-    ui.set({ mapBig: big });
+    ui.set({ mapBig: big, mapSelection: null });
     if (big) { mmv.cx = player?.position.x || 0; mmv.cz = player?.position.z || 0; } else mapFocus = null;
     sizeMinimap();
   }
@@ -1123,16 +1155,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 큰 지도에서 누른 자리 → 걸을 수 있는 가까운 곳으로 맞춘 목적지 후보 (확인 전에는 안내하지 않음)
   function pickMapPoint(clientX, clientY) {
     const at = mapToWorld(mmView(), mm, mm.getBoundingClientRect(), clientX, clientY);
+    const rect = mm.getBoundingClientRect();
+    const place = pickMapPlace(searchablePlaces, at, 18 * mm.width / rect.width / mmView().k);
+    if (place) { api.focusMapPlace(place.id); return; }
     const spot = nearestWalkable(navigationCanWalk, at.x, at.z);
     mmv.target = null; mapFocus = null;
     mmv.pick = { clicked: at, spot };
-    ui.set({ mapPick: spot ? { x: spot.x, z: spot.z, name: '선택한 위치', snapped: spot.snapped }
+    ui.set({ mapSelection: null, mapPick: spot ? { x: spot.x, z: spot.z, name: '선택한 위치', snapped: spot.snapped }
       : { error: '그 근처에는 걸어갈 수 있는 길이 없어요. 도로나 공원 쪽을 눌러 주세요' } });
   }
-  function confirmMapPick() {
+  function confirmMapPick(automatic = false) {
     const spot = mmv.pick?.spot;
     if (!spot) return false;
-    const result = startNavigationTo({ x: spot.x, z: spot.z, name: '선택한 위치' });
+    const result = startNavigationTo({ x: spot.x, z: spot.z, name: '선택한 위치' }, automatic);
     // 길이 이어지지 않으면 후보를 남겨 둔 채 이유를 보여 줌
     if (!result.ok && mmv.pick?.spot === spot) ui.set({ mapPick: { ...ui.get().mapPick, error: NAVIGATION_FAIL[result.reason] || '지금은 길 안내를 시작할 수 없어요' } });
     return result.ok;
@@ -1387,6 +1422,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // ---------- React가 부르는 함수들 ----------
   const api = {
     startNavigation,
+    startAutoWalk,
     startNavigationTo,
     stopNavigation,
     confirmMapPick,
@@ -1394,12 +1430,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     toggleMap,
     searchMap: (query) => searchMapPlaces(searchablePlaces, query),
     stopMapMovement() { keys.clear(); goal = null; },
-    clearMapTarget() { mmv.target = null; },
+    clearMapTarget() { mmv.target = null; ui.set({ mapSelection: null }); },
     focusMapPlace(id) {
       const place = searchablePlaces.find((p) => p.id === id);
       if (!place || !ui.get().mapBig) return;
       keys.clear(); goal = null; cancelMapPick();
       mmv.target = place; mmv.cx = place.x; mmv.cz = place.z; mmv.big = Math.max(mmv.big, 3);
+      ui.set({ mapSelection: place });
     },
     look: () => ({ ...makeLook }),
     name: () => S.name,
@@ -1408,7 +1445,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       marketAppearance.clear();
       quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); leaveRoomGame(); lobby.reset();
       housing.reset(); ui.set({ home: null });
-      await save.adoptMember(me); makeLook = { ...S.look };
+      await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
       ui.set({ authExpired: false, quest: null, bag: null, questLog: null, result: null, ranking: null });
       market.refresh(api.me()); // 내 작품 · 산 작품 표시가 회원마다 다름
     },
@@ -1418,7 +1455,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
       market.refresh(null);
     },
-    saved: () => (S.name ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
+    saved: () => (S.name && (!save.member || save.configured) ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
     resumed: () => resumed,
     titleShot: (key) => titleShot(key),
     toTitle() { quest.stop(); story.stop(); sfx.click(); transition(() => { setMode('title'); titleShot('home'); }); },
@@ -1582,8 +1619,32 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       keys.clear(); ui.set({ shop: { kind: shop, market: true } }); return true;
     },
     previewLook(patch) { interior?.setLook({ ...S.look, ...patch }); marketAppearance.render(); },
-    async buy(itemId) { const r = await save.buy(itemId); r.ok ? (sfx.coin(), toast(`${ITEMS[itemId].name}을(를) 샀어요!`)) : (sfx.miss(), toast(r.message)); return r; },
-    // 창작물 판매 (MVP 4): 올리기는 공짜 → 검수 통과 후 판매 · 작품 기록과 벨 이동은 서버 거래소 (market.js · 회원만)
+    drawingPlayer: () => ({ id: S.playerId, nickname: S.name }),
+    applyDrawingState(state) {
+      if (!save.member || !save.authenticated || state?.playerId !== save.playerId || !state.look || !Array.isArray(state.house) || !state.inventory || !Number.isFinite(state.coins) || !Number.isFinite(state.revision)) {
+        throw new Error('이 계정의 검증된 적용 결과가 필요해요. 생성 서비스 응답을 확인해 주세요.');
+      }
+      save.applyCustomization(state);
+      interior?.setLook(S.look);
+      if (interior?.kind === 'home' && !housing.active) { interior.cancelPlacing(); interior.layout = S.house.map((h) => ({ ...h })); interior.rebuildFurniture(); }
+      if (mode === 'world') rebuildPlayer();
+      net.lookChanged(S.look);
+      toast('그린 아이템을 적용했어요.');
+    },
+    async buy(itemId) { const r = await save.buy(itemId); r.ok ? (sfx.coin(), toast(`${(CUSTOM_ITEMS[itemId] || ITEMS[itemId]).name}을(를) 샀어요!`)) : (sfx.miss(), toast(r.message)); return r; },
+    async refreshCustomization() { await save.loadCustomization(); return { ok: true }; },
+    async recallFurniture(index) {
+      if (!interior || interior.kind !== 'home' || interior.saving || interior.placing) return { ok: false, message: '배치 중인 가구를 먼저 확정하거나 취소해 주세요.' };
+      const next = (housing.active ? interior.layout : S.house).filter((_, i) => i !== index);
+      interior.saving = true;
+      try {
+        const r = housing.active ? await housing.save(next, (items) => interior?.setLayout(items)) : await save.saveHouse(next);
+        if (r.ok) { interior.layout = next.map((h) => ({ ...h })); interior.rebuildFurniture(); toast('가구를 회수했어요.'); }
+        else toast(r.message);
+        return r;
+      } finally { interior.saving = false; }
+    },
+    // 창작물 판매 (MVP 4): 올리기는 공짜 → 검수 통과 후 판매 · 살 때 값은 벨로 냄(서버 /spend) · 작품 기록은 market.js (지금은 이 브라우저 저장)
     me: () => ({ key: S.playerId ? `p${S.playerId}` : `n:${S.name}`, name: S.name }),
     async marketRegister(d) {
       if (!api.canTrade(d.kind)) { toast('해당 상점 안에서 작품을 등록해 주세요.'); return { ok: false }; }
@@ -1725,7 +1786,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!net.online) { toast('서버와 연결되어 있을 때만 쓸 수 있어요'); return; }
       net.emote(e); if (e === 'wave') waveUntil = performance.now() + 2600;
     },
-    padKey(code, down) { if (down) { keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
+    padKey(code, down) { if (down) { if (navigation?.automatic && MOVE_KEYS.includes(code)) stopNavigation(); keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
     dispose() {
       marketAppearance.clear();
       quest.dispose(); story.dispose(); offExpired();

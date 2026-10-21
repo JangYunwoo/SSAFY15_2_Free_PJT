@@ -1,0 +1,85 @@
+import { useEffect, useRef, useState } from 'react';
+import DrawCanvas from './DrawCanvas.jsx';
+import VehiclePreview from './VehiclePreview.jsx';
+import FurnitureGenerationTest from './FurnitureGenerationTest.jsx';
+import { designApi, designConnected } from '../api/designApi.js';
+import { newKey } from '../api/v1.js';
+import { DRAWING_KINDS, drawingOwner, readDrawings, saveDrawing, readyDesign } from '../game/drawingDesigns.js';
+
+export default function DrawingStudio({ kind, player, engine, onClose }) {
+  const owner = drawingOwner(player), info = DRAWING_KINDS[kind];
+  const furnitureExperiment = kind === 'furniture' && import.meta.env.DEV;
+  const [board, setBoard] = useState(null), [name, setName] = useState('');
+  const [draft, setDraft] = useState(null), [job, setJob] = useState(null);
+  const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
+  const [library, setLibrary] = useState(() => readDrawings(owner));
+  const active = useRef(true), requestKey = useRef(null), applyKey = useRef(null);
+  useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  useEffect(() => {
+    if (!job?.jobId || ['SUCCEEDED', 'FAILED', 'CANCELLED', 'TIMEOUT'].includes(job.status)) return;
+    let stopped = false, timer;
+    const poll = async () => {
+      try {
+        const next = await designApi.get(job.jobId);
+        if (stopped) return;
+        setJob(next);
+        if (['SUCCEEDED', 'FAILED', 'CANCELLED', 'TIMEOUT'].includes(next.status)) {
+          setMessage(next.status === 'SUCCEEDED' ? '생성 결과가 준비됐어요.' : next.errorMessage || '생성하지 못했어요.');
+        } else timer = setTimeout(poll, 2000);
+      } catch (e) { if (!stopped) setMessage(e.message); }
+    };
+    timer = setTimeout(poll, 1000); return () => { stopped = true; clearTimeout(timer); };
+  }, [job?.jobId]);
+  const remember = (value) => { const saved = saveDrawing(owner, value); setDraft(saved); setLibrary(readDrawings(owner)); return saved; };
+  const save = async () => {
+    if (!name.trim()) throw new Error('그림 이름을 입력해 주세요.');
+    if (!board || board.isEmpty()) throw new Error('먼저 그림을 그려 주세요.');
+    const blob = await board.toBlob();
+    const art = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(blob); });
+    requestKey.current = null; applyKey.current = null; setJob(null);
+    return remember({ id: crypto.randomUUID(), kind, name, art, status: 'DRAFT' });
+  };
+  const run = async (action) => {
+    if (busy) return; setBusy(true); setMessage('');
+    try { await action(); } catch (e) { if (active.current) setMessage(e.message || '처리하지 못했어요.'); }
+    finally { if (active.current) setBusy(false); }
+  };
+  const generate = async () => {
+    if (!designConnected()) throw new Error('생성 서비스 연결 대기 중이에요. 그림 보관은 지금도 사용할 수 있어요.');
+    if (!draft) throw new Error('그림을 먼저 보관하거나 보관한 그림을 선택해 주세요.');
+    requestKey.current ||= newKey();
+    const result = await designApi.create({ kind: draft.kind, name: draft.name, image: draft.art,
+      target: { slot: DRAWING_KINDS[draft.kind].slot, characterType: player.look.type, upAxis: 'Y', forwardAxis: '+Z' } }, requestKey.current);
+    if (!active.current) return;
+    setJob(result); remember({ ...draft, jobId: result.jobId, status: result.status });
+  };
+  const apply = async () => {
+    if (!readyDesign(job)) throw new Error('검증된 3D 생성 결과가 필요해요.');
+    applyKey.current ||= newKey();
+    const state = await designApi.apply(job.jobId, applyKey.current);
+    if (!active.current || drawingOwner(engine.drawingPlayer()) !== owner) return;
+    engine.applyDrawingState(state);
+    setMessage(draft.kind === 'furniture' ? '가구가 보관함에 추가됐어요. 내 집에서 배치해 주세요.' : '게임에 적용했어요.');
+  };
+  const pick = (value) => {
+    if (busy) return; setDraft(value); setName(value.name); setJob(null); requestKey.current = null; applyKey.current = null;
+    if (value.jobId && designConnected()) run(async () => { const next = await designApi.get(value.jobId); if (active.current) setJob(next); });
+  };
+  return <div className="drawing-studio-backdrop" role="dialog" aria-modal="true" aria-label={`${info.name} 그리기 작업실`}>
+    <div className="panel garage">
+      <div className="shop-head"><h2>🎨 {info.name} 그리기</h2><button className="btn" onClick={onClose}>닫기</button></div>
+      <p>{info.hint}</p><p className="shop-desc">{furnitureExperiment ? '그림 보관 → 가구 AI 생성 테스트 → 미리보기·다운로드' : '그림 보관 → 3D 생성 → 미리보기 → 게임 적용'}</p>
+      <p role="status">{designConnected() ? '생성 서비스 연결됨' : furnitureExperiment ? '가구 생성은 아래 테스트 기능을 사용해 주세요. 보관한 그림은 이 브라우저에 저장됩니다.' : '생성 서비스 연결 대기 · 보관한 그림은 이 브라우저에만 저장됩니다.'}</p>
+      <DrawCanvas onReady={setBoard} vehicleGuide={false} label={info.name} />
+      <label className="opt">이름<input maxLength={30} value={name} onChange={(e) => setName(e.target.value)} placeholder="그림 이름" /></label>
+      <div className="btn-row"><button className="btn" disabled={busy} onClick={() => run(async () => { await save(); setMessage('그림을 보관했어요.'); })}>그림 보관</button>
+        {(!furnitureExperiment || designConnected()) && <button className="btn green" disabled={busy || !draft || !designConnected()} onClick={() => run(generate)}>선택한 그림으로 3D 생성</button>}</div>
+      {draft && <section><h3>선택한 그림: {draft.name}</h3><img src={draft.art} alt={draft.name} style={{ width: 160, background: '#fff', borderRadius: 12 }} /></section>}
+      {furnitureExperiment && <FurnitureGenerationTest key={draft?.id || 'empty'} draft={draft} />}
+      {job && <p>생성 상태: {job.status} · {job.progressPercent || 0}%</p>}
+      {readyDesign(job) && <><VehiclePreview url={job.artifact.modelUrl} fit="model" /><button className="btn green" disabled={busy} onClick={() => run(apply)}>게임에 적용</button></>}
+      <p role="alert">{message}</p>
+      <h3>보관한 그림</h3><div className="item-grid">{library.filter((value) => value.kind === kind).map((value) => <button className="item-card" key={value.id} onClick={() => pick(value)}><img src={value.art} alt="" style={{ width: 64 }} /><b>{value.name}</b><small>{value.jobId ? '생성 요청됨' : '그림 보관됨'}</small></button>)}</div>
+    </div>
+  </div>;
+}

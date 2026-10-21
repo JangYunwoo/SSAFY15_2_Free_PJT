@@ -125,21 +125,26 @@ export class Housing {
     if (this.queued) await (this.saving = this.drain().finally(() => { this.saving = null; }));
   }
   async drain() {
+    let result = { ok: true };
     while (this.queued) {
       const { items, onReset, space } = this.queued; this.queued = null;
       if (space !== this.space) continue; // 이미 나간 공간
       try {
         const r = await this.api.saveLayout(space.spaceId, space.layoutVersion, items);
         space.layoutVersion = r.layoutVersion;
+        result = { ok: true, house: r.items || items };
       } catch (e) {
-        if (!e.status) { this.queued ||= { items, onReset, space }; return; } // 연결 실패: 다음 변경·나가기 때 다시
+        if (!e.status) { this.queued ||= { items, onReset, space }; return { ok: false, message: '가구를 저장하지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.' }; } // 연결 실패: 다음 변경·나가기 때 다시
         this.queued = null;
+        result = { ok: false, code: e.code, message: e.message };
         try {
           const fresh = await this.api.placements(space.spaceId);
           space.layoutVersion = fresh.layoutVersion; space.allowance = fresh.furnitureAllowance || space.allowance;
+          result.house = fresh.items || [];
           if (space === this.space) onReset?.(fresh.items || [], e.message);
         } catch { /* 다시 불러오지 못하면 다음 저장에서 또 거절됨 */ }
       }
     }
+    return result;
   }
 }

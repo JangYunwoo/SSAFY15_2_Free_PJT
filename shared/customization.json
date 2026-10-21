@@ -1,0 +1,240 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "stripe_navy",
+      "kind": "top",
+      "name": "줄무늬 셔츠 (남색)",
+      "price": 280,
+      "style": "stripe",
+      "colors": [
+        "#4a6fa5",
+        "#ffffff"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "hoodie_yellow",
+      "kind": "top",
+      "name": "노란 후드티",
+      "price": 420,
+      "style": "hoodie",
+      "colors": [
+        "#ffd166"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "overalls_denim",
+      "kind": "top",
+      "name": "청멜빵",
+      "price": 520,
+      "style": "overalls",
+      "colors": [
+        "#ffffff",
+        "#5b84c4"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "jacket_brown",
+      "kind": "top",
+      "name": "갈색 재킷",
+      "price": 650,
+      "style": "jacket",
+      "colors": [
+        "#a8743f",
+        "#fff8ec"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "dress_pink",
+      "kind": "top",
+      "name": "분홍 원피스",
+      "price": 580,
+      "style": "dress",
+      "colors": [
+        "#ff9fb8"
+      ],
+      "slot": "top"
+    },
+    {
+      "id": "cap_red",
+      "kind": "hat",
+      "name": "빨간 모자",
+      "price": 180,
+      "style": "cap",
+      "colors": [
+        "#ff6b6b"
+      ],
+      "slot": "hat"
+    },
+    {
+      "id": "glasses_round",
+      "kind": "acc",
+      "name": "동그란 안경",
+      "price": 220,
+      "style": "glasses",
+      "colors": [
+        "#6b4f2e"
+      ],
+      "slot": "faceAcc"
+    },
+    {
+      "id": "backpack_yellow",
+      "kind": "acc",
+      "name": "노란 가방",
+      "price": 380,
+      "style": "backpack",
+      "colors": [
+        "#ffd166"
+      ],
+      "slot": "backAcc"
+    },
+    {
+      "id": "sofa_mint",
+      "kind": "furniture",
+      "name": "민트 소파",
+      "price": 980,
+      "style": "sofa",
+      "colors": [
+        "#7fcb98"
+      ],
+      "size": [
+        2.2,
+        1.0
+      ],
+      "slot": "furniture"
+    },
+    {
+      "id": "table_round",
+      "kind": "furniture",
+      "name": "동그란 탁자",
+      "price": 450,
+      "style": "table",
+      "colors": [
+        "#e9b98f"
+      ],
+      "size": [
+        1.2,
+        1.2
+      ],
+      "slot": "furniture"
+    },
+    {
+      "id": "chair_wood",
+      "kind": "furniture",
+      "name": "나무 의자",
+      "price": 300,
+      "style": "chair",
+      "colors": [
+        "#c99468"
+      ],
+      "size": [
+        0.7,
+        0.7
+      ],
+      "slot": "furniture"
+    },
+    {
+      "id": "bed_pink",
+      "kind": "furniture",
+      "name": "분홍 침대",
+      "price": 1200,
+      "style": "bed",
+      "colors": [
+        "#ff9fb8"
+      ],
+      "size": [
+        1.6,
+        2.4
+      ],
+      "slot": "furniture"
+    },
+    {
+      "id": "lamp_floor",
+      "kind": "furniture",
+      "name": "스탠드 조명",
+      "price": 380,
+      "style": "lamp",
+      "colors": [
+        "#ffe7a8"
+      ],
+      "size": [
+        0.6,
+        0.6
+      ],
+      "slot": "furniture"
+    },
+    {
+      "id": "hair_long",
+      "name": "긴 머리",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "long"
+      },
+      "price": 150,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_ponytail",
+      "name": "포니테일",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "ponytail"
+      },
+      "price": 150,
+      "kind": "hair"
+    },
+    {
+      "id": "hair_curly",
+      "name": "곱슬머리",
+      "slot": "hairItem",
+      "patch": {
+        "hairStyle": "curly"
+      },
+      "price": 150,
+      "kind": "hair"
+    },
+    {
+      "id": "face_bright",
+      "name": "반짝이는 얼굴",
+      "slot": "faceItem",
+      "patch": {
+        "cheek": "blush",
+        "brows": "round",
+        "eyes": "round",
+        "mouth": "small"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
+      "id": "face_smile",
+      "name": "웃는 얼굴",
+      "slot": "faceItem",
+      "patch": {
+        "cheek": "blush",
+        "brows": "none",
+        "eyes": "smile",
+        "mouth": "open"
+      },
+      "price": 300,
+      "kind": "face"
+    },
+    {
+      "id": "face_wink",
+      "name": "윙크 얼굴",
+      "slot": "faceItem",
+      "patch": {
+        "cheek": "blush",
+        "brows": "round",
+        "eyes": "wink",
+        "mouth": "cat"
+      },
+      "price": 300,
+      "kind": "face"
+    }
+  ]
+}

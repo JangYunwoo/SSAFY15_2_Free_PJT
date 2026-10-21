@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
 export const FIELDING_HOME_Z = 5;
-export const FIELDING_BASES = [[-5, 0], [5, 0], [0, -5]];
+// First, third, second. From the outfield camera (+Z view), +X is screen-left.
+export const FIELDING_BASES = [[5, 0], [-5, 0], [0, -5]];
 
 export function buildGocheokInterior(scene, { outfieldView = false } = {}) {
   const group = new THREE.Group(); group.name = 'gocheok-interior'; scene.add(group);

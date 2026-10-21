@@ -6,9 +6,15 @@ const forbidden = () => { throw new Error('localStorage must not be used'); };
 globalThis.localStorage = { getItem: forbidden, setItem: forbidden, removeItem: forbidden };
 const { Save } = await import('../src/game/save.js');
 const { authApi } = await import('../src/api/authApi.js');
+const { customizationApi } = await import('../src/api/customizationApi.js');
 const { profileApi } = await import('../src/api/profileApi.js');
 const { prefs } = await import('../src/game/prefs.js');
 const { walletApi } = await import('../src/api/walletApi.js');
+const { defaultLook } = await import('../src/game/character.js');
+const { ui } = await import('../src/game/ui.js');
+customizationApi.state = async () => ({ configured: true, look: defaultLook(), coins: ui.get().player?.coins || 0, inventory: {}, house: [], revision: 0 });
+customizationApi.buy = async () => { throw Object.assign(new Error('없는 아이템'), { status: 400 }); };
+customizationApi.equip = async () => ({});
 
 // 회원별 프로필을 들고 있는 가짜 서버 (PATCH 는 보낸 칸만 통째로 바꿈)
 const server = new Map();
@@ -92,6 +98,7 @@ test('a drawn shirt is worn as a tee print and taken off when another top is put
   assert.equal(server.get('C').look.print, id);
   assert.equal((await save.changeLook({ top: 'tee' }, 'wear')).ok, true);
   assert.equal(save.data.look.print, undefined);
+  await save.flush();
 });
 
 test('member taxi fare is paid on the server and a lost reply is retried with the same key', async () => {
