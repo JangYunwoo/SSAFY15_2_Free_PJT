@@ -18,10 +18,15 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * MVP 5 집·부동산 API (docs/mvp.md "MVP 5: 집·부동산").
  *
  * <pre>
- * GET  /api/v1/properties                          분양 목록 (AVAILABLE · SOLD · MINE)
+ * GET  /api/v1/properties                          매물 목록 (등급 · 슬롯 · 수입/유지비 · 회수 시간 · 상태 · 조건)
+ * GET  /api/v1/properties/{parcelId}               매물 상세 (구매 확인 전 서버 가격 재조회)
  * POST /api/v1/property-parcels/{parcelId}/purchase  Idempotency-Key, 본문 없음 → 201
  * POST /api/v1/furniture/{itemId}/purchase         Idempotency-Key, 본문 없음 → 201
- * GET  /api/v1/me/properties                       내 집
+ * GET  /api/v1/me/properties                       내 부동산 (점유 · 주차 차량 · 미수령 수익 · 판매 견적 · 차단 사유) · 내 차 · 용량
+ * GET  /api/v1/me/property-transfers               내 부동산 소유권 이력 (분양 · 시스템 매입)
+ * POST /api/v1/me/properties/{propertyId}/claim-income  Idempotency-Key, 본문 없음 → 200
+ * POST /api/v1/me/properties/{propertyId}/sell          Idempotency-Key, 본문 없음 → 200
+ * PUT  /api/v1/me/vehicles/{vehicleAssetId}/parking     { propertyId: uuid|null, expectedRowVersion } → 200
  * GET  /api/v1/me/space-presence                   들어가 있는 공간 → 200 | 204
  * POST /api/v1/spaces/{spaceId}/enter              { returnPosition: {x,z,ry} }
  * POST /api/v1/spaces/{spaceId}/exit               → { returnPosition }
@@ -35,7 +40,8 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 @RequestMapping("/api/v1")
 public class PropertyController {
     private final PropertyService properties;
-    public PropertyController(PropertyService properties) { this.properties = properties; }
+    private final PropertyEconomyService economy;
+    public PropertyController(PropertyService properties, PropertyEconomyService economy) { this.properties = properties; this.economy = economy; }
     private UUID account(Authentication auth) { return ((com.ssafy.seoulisland.identity.auth.PlayerPrincipal) auth.getPrincipal()).accountId(); }
 
     record Enter(@NotNull Map<String, Object> returnPosition) {
@@ -48,8 +54,37 @@ public class PropertyController {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
 
-    @GetMapping("/properties") Object parcels(Authentication auth) { return properties.parcels(account(auth)); }
-    @GetMapping("/me/properties") Object mine(Authentication auth) { return properties.mine(account(auth)); }
+    /** propertyId 는 필수 키다. null 이면 차고에서 뺀다. */
+    record Parking(@com.fasterxml.jackson.annotation.JsonProperty(value = "propertyId", required = true) UUID propertyId,
+                   @NotNull Long expectedRowVersion) {
+        @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
+    }
+
+    @GetMapping("/properties") Object parcels(Authentication auth) { return economy.parcels(account(auth)); }
+    @GetMapping("/properties/{parcelId}") Object parcel(Authentication auth, @PathVariable UUID parcelId) { return economy.parcel(account(auth), parcelId); }
+    @GetMapping("/me/properties") Object mine(Authentication auth) { return economy.mine(account(auth)); }
+    @GetMapping("/me/property-transfers") Object transfers(Authentication auth) { return economy.history(account(auth)); }
+
+    @PostMapping("/me/properties/{propertyId}/claim-income")
+    ResponseEntity<?> claim(Authentication auth, @PathVariable UUID propertyId, @RequestHeader("Idempotency-Key") String key,
+            @RequestBody(required = false) String body) {
+        if (body != null && !body.isBlank()) throw new ApiProblem(400, "INVALID_REQUEST", "수익 수령에는 본문을 보내지 않습니다. 금액은 서버가 정합니다.");
+        var r = economy.claim(account(auth), propertyId, key);
+        return ResponseEntity.status(r.status()).body(r.body());
+    }
+
+    @PostMapping("/me/properties/{propertyId}/sell")
+    ResponseEntity<?> sell(Authentication auth, @PathVariable UUID propertyId, @RequestHeader("Idempotency-Key") String key,
+            @RequestBody(required = false) String body) {
+        if (body != null && !body.isBlank()) throw new ApiProblem(400, "INVALID_REQUEST", "판매에는 본문을 보내지 않습니다. 가격은 서버가 정합니다.");
+        var r = economy.sell(account(auth), propertyId, key);
+        return ResponseEntity.status(r.status()).body(r.body());
+    }
+
+    @PutMapping("/me/vehicles/{vehicleAssetId}/parking")
+    Object park(Authentication auth, @PathVariable UUID vehicleAssetId, @Valid @RequestBody Parking body) {
+        return economy.park(account(auth), vehicleAssetId, body.propertyId(), body.expectedRowVersion());
+    }
 
     @PostMapping("/property-parcels/{parcelId}/purchase")
     ResponseEntity<?> purchase(Authentication auth, @PathVariable UUID parcelId, @RequestHeader("Idempotency-Key") String key,

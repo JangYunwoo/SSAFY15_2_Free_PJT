@@ -1,44 +1,30 @@
 // ============================================================
 //  초록 순환열차 선로 계획 (순수 데이터 — DOM/three 없이 동작, node --test 로 검사)
 //  역 → 다음 역을 칸 단위로 길찾기 해서 이은 뒤, 구간끼리 겹치거나 역에서 꼬인 고리를 지움
+//  선로는 기반 지형만 보고 깔고, 지상 이동면(차도·보행로·광장·다리·강변도로) 근처는 아예 못 지나감
+//  → 도로는 선로를 다 깐 뒤 예약 구역(railReserve)을 피해서 그리고, 교차는 입체교차 포털에서만
 // ============================================================
-import { NX, NZ, HX, HZ, T, WK, ZN, EX } from './seoulMap.js';
+import { NX, NZ, HX, HZ, T, WK, ZN, EX, isMovingSurface } from './mapConst.js';
+import { gridPath } from './gridSearch.js';
 
-const CROSS = { 양화대교: -3, 잠실대교: 3 }; // 한강을 건너는 곳: 그 다리에서 몇 칸 옆
+// 한강을 건너는 곳 (등록 철도 수교): 그 다리 바깥 끝에서 몇 칸 옆 [시작, 끝]. 양화는 북쪽 둑에 월드컵경기장, 잠실은 북쪽 둑이 바다로 끊기고 남쪽엔 롯데월드타워가 있어서 비스듬히 건넘
+const CROSS = { 양화대교: [-9, -3], 잠실대교: [1, 7] };
 const REUSE = 6;           // 앞 구간 선로 옆 칸은 이만큼 비싸게 (구간끼리 겹치거나 엇갈리지 않게)
 const LOOP_WINDOW = 40;    // 이 칸 수 안에서 되돌아와 붙는 짧은 고리(역에서 들어갔다 바로 나오는 꼬임)는 잘라냄
-
-// ---------- 길찾기 (A*) ----------
-function findPath(m, start, goal, cost) {
-  const N = NX * NZ, g = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
-  const heap = [];
-  const push = (k, f) => { heap.push([f, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
-  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let s = i; if (l < heap.length && heap[l][0] < heap[s][0]) s = l; if (r < heap.length && heap[r][0] < heap[s][0]) s = r; if (s === i) break; [heap[s], heap[i]] = [heap[i], heap[s]]; i = s; } } return top; };
-  const gx = goal % NX, gz = (goal / NX) | 0;
-  const h = (k) => { const dx = Math.abs(k % NX - gx), dz = Math.abs(((k / NX) | 0) - gz); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
-  g[start] = 0; push(start, h(start));
-  const D = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
-  while (heap.length) {
-    const [, k] = pop();
-    if (closed[k]) continue;
-    if (k === goal) break;
-    closed[k] = 1;
-    const x = k % NX, z = (k / NX) | 0;
-    for (const [dx, dz, len] of D) {
-      const nx = x + dx, nz = z + dz;
-      if (nx < 0 || nz < 0 || nx >= NX || nz >= NZ) continue;
-      const j = nz * NX + nx, c = cost(j);
-      if (!isFinite(c)) continue;
-      if (dx && dz && (!isFinite(cost(z * NX + nx)) || !isFinite(cost(nz * NX + x)))) continue; // 모서리 끼어 지나가지 않게
-      const ng = g[k] + c * len;
-      if (ng < g[j]) { g[j] = ng; from[j] = k; push(j, ng + h(j)); }
-    }
-  }
-  if (!isFinite(g[goal])) return null;
-  const out = [];
-  for (let k = goal; k !== -1; k = from[k]) out.push(k);
-  return out.reverse();
-}
+export const RESERVE_R = 2;      // 선로 예약대: 선로 칸에서 체비쇼프 거리 2칸
+export const RAIL_STEP = 0.5;    // 선로 샘플 간격 (1 tile = 1 world unit)
+export const RAMP_SAMPLES = 10;  // 고가 비탈 반길이 (샘플 수) = 5 tiles
+export const HAN_H = 1.8;        // 한강 위·강변 고가 높이 (수상택시·강변도로가 밑으로 지나감)
+export const STREAM_H = 0.7;     // 지천 위 높이
+export const DECK = 0.36;        // 철도 상판 두께 (윗면 h+0.04 · 아랫면 h-0.32)
+export const VEHICLE_H = 0.65;   // 실제 차 높이 (DEFAULT_LOOK.height × ACTOR = 0.643, tests/roadPlan.test.js 가 확인)
+export const PORTAL_H = Math.max(1.4, VEHICLE_H + 0.75); // 입체교차 철도 높이
+export const CLEARANCE = 0.35;   // 상판 아래와 차 사이 최소 여유
+export const FLAT_XZ = 1.9;      // 이 거리 안의 지상 이동면은 선로와 같은 땅을 쓰는 것으로 봄
+const ROOM = 3, ROOM_COST = 2;   // 선로가 지상 이동면·랜드마크에서 이만큼 떨어지도록 (비용 배수)
+const CORRIDOR_DIST = 6;         // 철교 양쪽으로 이만큼(칸)은 강변 띠(모래·자전거길·강변도로)를 건너도 됨
+const BANK_DIST = 5;             // 이 안의 강변은 한강 높이 그대로 고가 (강변도로 위를 지나감)
+const D8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]]; // E W S N SE NE SW NW
 
 // 닫힌 선 부드럽게 (Chaikin)
 function chaikin(pts, iter) {
@@ -68,37 +54,143 @@ export function eraseLoops(tiles) {
   return out;
 }
 
-// 순환 선로 칸 순서 (역 자리 = anchors). 순수 데이터라 node --test 로 검사함
-export function planRailTiles(m, anchors) {
-  const tileOf = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) ? m.i(tx, tz) : -1; };
-  const anchorTiles = new Set();
-  for (const a of anchors) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const k = tileOf(a.x + dx, a.z + dz); if (k >= 0) anchorTiles.add(k); }
-  // 한강 건너는 칸 (2호선 철교 자리)
-  const crossCols = new Set();
-  for (const b of m.bridgeInfo) if (b.name in CROSS) { const off = CROSS[b.name]; crossCols.add(Math.floor((off < 0 ? b.x0 : b.x1) + HX) + off); }
-  const used = new Uint8Array(NX * NZ);
-  const cost = (k) => {
-    const t = m.tile[k], x = k % NX;
-    if (t === T.WATER || t === T.BRIDGE) {
-      if (m.wk[k] === WK.HAN) return crossCols.has(x) && t === T.WATER ? 3 : Infinity;
-      if (m.wk[k] === WK.STREAM) return t === T.BRIDGE ? Infinity : 6;
-      return Infinity;
+// 칸 → 한강까지 거리 (8방향, limit 칸까지만)
+function hanDistance(m, limit) {
+  const n = NX * NZ, d = new Uint8Array(n).fill(255), q = [];
+  for (let k = 0; k < n; k++) if (m.wk[k] === WK.HAN) { d[k] = 0; q.push(k); }
+  for (let h = 0; h < q.length; h++) {
+    const k = q[h], x = k % NX, z = (k / NX) | 0;
+    if (d[k] >= limit) continue;
+    for (const [dx, dz] of D8) {
+      const nx = x + dx, nz = z + dz;
+      if (nx < 0 || nz < 0 || nx >= NX || nz >= NZ) continue;
+      const j = nz * NX + nx;
+      if (d[j] > d[k] + 1) { d[j] = d[k] + 1; q.push(j); }
     }
-    if (m.zone[k] === ZN.LANDMARK && !anchorTiles.has(k)) return Infinity;
-    const reuse = used[k] && !anchorTiles.has(k) ? REUSE : 1;
-    if (m.express?.[k] === EX.ROAD) return 12 * reuse; // 강변도로는 가로지르기만
-    if (t === T.PATH || t === T.ROAD) return 1 * reuse;
-    if (t === T.PLAZA) return 1.4 * reuse;
+  }
+  return d;
+}
+
+// 등록 철도 수교: 한강을 건너는 열(crossCols)과 그 양옆 강변 띠. 여기서만 선로가 강변도로·자전거길 위를 (고가로) 지나감
+export function riverCorridor(m) {
+  const cols = new Set(), spans = [];
+  for (const b of m.bridgeInfo) {
+    if (!(b.name in CROSS)) continue;
+    const [o0, o1] = CROSS[b.name], edge = Math.floor((o0 < 0 ? b.x0 : b.x1) + HX);
+    for (let o = o0; o <= o1; o++) cols.add(edge + o);
+    spans.push({ c0: edge + o0 - 1, c1: edge + o1 + 1 });
+  }
+  // 한강 다리·진입로에서 예약대 폭 안은 빼기 (다리가 선로 예약대에 들어가지 않게)
+  const nearBridge = new Uint8Array(NX * NZ);
+  for (const b of m.bridgeInfo) for (const k of b.tiles) for (let dz = -RESERVE_R - 1; dz <= RESERVE_R + 1; dz++) for (let dx = -RESERVE_R - 1; dx <= RESERVE_R + 1; dx++) {
+    const x = k % NX + dx, z = ((k / NX) | 0) + dz;
+    if (x >= 0 && z >= 0 && x < NX && z < NZ) nearBridge[z * NX + x] = 1;
+  }
+  const dHan = hanDistance(m, CORRIDOR_DIST + 1), mask = new Uint8Array(NX * NZ);
+  for (let k = 0; k < mask.length; k++) {
+    const x = k % NX;
+    if (dHan[k] > CORRIDOR_DIST || m.zone[k] === ZN.LANDMARK || m.tile[k] === T.BRIDGE || nearBridge[k]) continue;
+    for (const sp of spans) if (x >= sp.c0 && x <= sp.c1) mask[k] = 1;
+  }
+  return { cols, mask, dHan };
+}
+
+// 지상 이동면(또는 pred 칸)에서 체비쇼프 r칸 안 → 선로 금지 (등록 수교 제외)
+export function surfaceNear(m, r = RESERVE_R, pred = (k) => isMovingSurface(m, k)) {
+  const n = NX * NZ, row = new Uint8Array(n), out = new Uint8Array(n);
+  for (let z = 0; z < NZ; z++) {
+    let last = -1e9;
+    for (let x = 0; x < NX; x++) { if (pred(z * NX + x)) last = x; if (x - last <= r) row[z * NX + x] = 1; }
+    last = 1e9;
+    for (let x = NX - 1; x >= 0; x--) { if (pred(z * NX + x)) last = x; if (last - x <= r) row[z * NX + x] = 1; }
+  }
+  for (let x = 0; x < NX; x++) {
+    let last = -1e9;
+    for (let z = 0; z < NZ; z++) { if (row[z * NX + x]) last = z; if (z - last <= r) out[z * NX + x] = 1; }
+    last = 1e9;
+    for (let z = NZ - 1; z >= 0; z--) { if (row[z * NX + x]) last = z; if (last - z <= r) out[z * NX + x] = 1; }
+  }
+  return out;
+}
+
+// 선로가 놓일 수 있는 칸: 한강은 등록 수교 열의 물 위만, 지천은 물 위(작은 다리·이동면 근처 제외),
+//  랜드마크·공원 부지 금지, 지상 이동면에서 예약대 폭(near) 안은 등록 수교 띠 말고 금지
+export function railPassable(m, corridor = riverCorridor(m), near = surfaceNear(m)) {
+  const ok = new Uint8Array(NX * NZ);
+  for (let k = 0; k < ok.length; k++) {
+    const t = m.tile[k];
+    if (t === T.WATER || t === T.BRIDGE) {
+      if (m.wk[k] === WK.HAN) ok[k] = corridor.cols.has(k % NX) && t === T.WATER ? 1 : 0;
+      else if (m.wk[k] === WK.STREAM) ok[k] = t === T.WATER && !near[k] ? 1 : 0;
+      continue;
+    }
+    if (m.zone[k] === ZN.LANDMARK || m.zone[k] === ZN.PARK) continue; // 랜드마크·공원 부지는 지나가지 않음
+    if (near[k] && !corridor.mask[k]) continue;
+    ok[k] = 1;
+  }
+  return ok;
+}
+
+// 자기와 8이웃이 다 선로 가능 칸 → 직선으로 당긴 선을 둥글게 깎아도 1칸 여유가 남음
+export function railCoreMask(ok) {
+  const core = new Uint8Array(NX * NZ);
+  for (let z = 1; z < NZ - 1; z++) for (let x = 1; x < NX - 1; x++) {
+    let all = 1;
+    for (let dz = -1; dz <= 1 && all; dz++) for (let dx = -1; dx <= 1; dx++) if (!ok[(z + dz) * NX + x + dx]) { all = 0; break; }
+    core[z * NX + x] = all;
+  }
+  return core;
+}
+
+const center = (k) => [(k % NX) + 0.5, ((k / NX) | 0) + 0.5];
+function sightClear(a, b, core) {
+  const [ax, az] = center(a), [bx, bz] = center(b), steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2);
+  for (let j = 0; j <= steps; j++) {
+    const u = j / steps, k = Math.floor(az + (bz - az) * u) * NX + Math.floor(ax + (bx - ax) * u);
+    if (!core[k]) return false;
+  }
+  return true;
+}
+// 줄 당기기: A* 칸 길(8방향 꺾임)을 시야가 트인 긴 직선 꼭짓점들로. 역 칸은 꼭짓점으로 고정
+//  core 를 못 지나는 좁은 곳은 원래 칸 길을 그대로 씀
+export function straightenRail(tiles, fixedTiles, core) {
+  const n = tiles.length, s0 = Math.max(0, tiles.findIndex((k) => fixedTiles.has(k)));
+  const rot = [...tiles.slice(s0), ...tiles.slice(0, s0)];
+  const fixed = (i) => i >= n || fixedTiles.has(rot[i]);
+  const out = [];
+  for (let i = 0; i < n;) {
+    out.push(rot[i]);
+    let lim = i + 1;
+    while (!fixed(lim)) lim++;
+    let best = i + 1;
+    for (let c = i + 2; c <= lim; c++) if (sightClear(rot[i], rot[c % n], core)) best = c;
+    i = best;
+  }
+  return out;
+}
+
+// 순환 선로 칸 순서 (역 자리 = anchors). 순수 데이터라 node --test 로 검사함
+//  지상 이동면 근처(예약대 폭)는 하드 금지, 한강은 등록 수교 열에서만, 지천은 물 위로 (작은 다리 칸은 금지)
+export function planRailTiles(m, anchors, { corridor = riverCorridor(m), near = surfaceNear(m) } = {}) {
+  // 지상 이동면·랜드마크에서 ROOM 칸 안은 비싸게 → 선로 옆에 도로가 지나갈 틈과 입체교차 진입로 자리를 남김
+  const roomy = surfaceNear(m, ROOM, (k) => isMovingSurface(m, k) || m.zone[k] === ZN.LANDMARK || m.zone[k] === ZN.PARK);
+  const tileOf = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) ? m.i(tx, tz) : -1; };
+  const used = new Uint8Array(NX * NZ), ok = railPassable(m, corridor, near);
+  const cost = (k) => {
+    if (!ok[k]) return Infinity;
+    const t = m.tile[k];
+    if (t === T.WATER) return m.wk[k] === WK.HAN ? 3 : 6;
+    const reuse = (used[k] ? REUSE : 1) * (roomy[k] && !corridor.mask[k] ? ROOM_COST : 1) * (m.express[k] === EX.ROAD ? 6 : 1); // 강변도로는 짧게 건너기만
     if (t === T.SAND) return 2.2 * reuse;
     if (m.zone[k] === ZN.FOREST) return 8 * reuse;
-    return 3.5 * reuse;
+    return 1 * reuse;
   };
   // 역 → 다음 역 길찾기 (순환) · 깐 구간 옆은 다음 구간이 피해 감
   let tiles = [];
   for (let i = 0; i < anchors.length; i++) {
     const a = anchors[i], b = anchors[(i + 1) % anchors.length];
-    const seg = findPath(m, tileOf(a.x, a.z), tileOf(b.x, b.z), cost);
-    if (!seg) { console.warn('선로 길을 못 찾음', a.name, '→', b.name); return null; }
+    const seg = gridPath((k) => cost(k) < Infinity, cost, tileOf(a.x, a.z), tileOf(b.x, b.z));
+    if (!seg) throw new Error(`선로 계획 실패: ${a.name} → ${b.name} 사이에 지상 이동면을 피하는 길이 없음`);
     for (const k of seg) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const x = k % NX + dx, z = ((k / NX) | 0) + dz;
       if (m.inb(x, z)) used[m.i(x, z)] = 1;
@@ -112,20 +204,153 @@ export function planRailTiles(m, anchors) {
   return eraseLoops([...tiles.slice(h), ...tiles.slice(0, h)]);
 }
 
-// 칸 순서 → 부드러운 닫힌 선 (x, z)
-export function railLine(tiles) {
-  const raw = tiles.filter((_, i) => i % 2 === 0).map((k) => [(k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ]);
-  return chaikin(raw, 3);
+// 꼭짓점 칸 → 부드러운 닫힌 선 (x, z): 1칸 간격으로 촘촘히 한 뒤 Chaikin → 모서리만 1칸 남짓 둥글게
+export function railLine(vertexTiles) {
+  const pts = [], n = vertexTiles.length;
+  for (let i = 0; i < n; i++) {
+    const [ax, az] = center(vertexTiles[i]), [bx, bz] = center(vertexTiles[(i + 1) % n]), steps = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az)));
+    for (let j = 0; j < steps; j++) pts.push([ax + ((bx - ax) * j) / steps - HX, az + ((bz - az) * j) / steps - HZ]);
+  }
+  return chaikin(pts, 3);
 }
 
-// 닫힌 선이 스스로 엇갈리는 곳 (이웃 선분 제외)
-export function selfCrossings(pts) {
-  const n = pts.length, out = [];
-  const side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
-  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
-    if (i === 0 && j === n - 1) continue;
-    const a = pts[i], b = pts[(i + 1) % n], c = pts[j], d = pts[(j + 1) % n];
-    if (side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b)) out.push(a);
+// 꼭짓점을 잇는 8방향 칸 줄 (순환 순서) = 선로 칸 (A* 칸 길처럼 한 걸음에 한 칸)
+export function vertexTiles(vertices) {
+  const out = [], n = vertices.length;
+  for (let i = 0; i < n; i++) {
+    const a = vertices[i], b = vertices[(i + 1) % n], ax = a % NX, az = (a / NX) | 0, dx = (b % NX) - ax, dz = ((b / NX) | 0) - az;
+    const steps = Math.max(Math.abs(dx), Math.abs(dz));
+    for (let j = 0; j < steps; j++) {
+      const k = Math.round(az + (dz * j) / steps) * NX + Math.round(ax + (dx * j) / steps);
+      if (out.at(-1) !== k) out.push(k);
+    }
   }
   return out;
+}
+
+// 선로 샘플이 지나는 칸 (순환 순서, 겹치는 칸 하나로)
+export function sampleTiles(samples) {
+  const out = [];
+  for (const s of samples) {
+    const k = Math.floor(s.z + HZ) * NX + Math.floor(s.x + HX);
+    if (out.at(-1) !== k) out.push(k);
+  }
+  while (out.length > 1 && out.at(-1) === out[0]) out.pop();
+  return out;
+}
+
+// 닫힌 선이 스스로 엇갈리는 곳 (이웃 선분 제외) · 2칸 격자에 선분을 나눠 담아 가까운 것끼리만 비교
+export function selfCrossings(pts) {
+  const n = pts.length, out = [], cells = new Map();
+  const side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n];
+    for (let cz = Math.floor(Math.min(a[1], b[1]) / 2); cz <= Math.floor(Math.max(a[1], b[1]) / 2); cz++) for (let cx = Math.floor(Math.min(a[0], b[0]) / 2); cx <= Math.floor(Math.max(a[0], b[0]) / 2); cx++) {
+      const key = cx * 100003 + cz;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(i);
+    }
+  }
+  const hit = new Set();
+  for (const list of cells.values()) for (let p = 0; p < list.length; p++) for (let q = p + 1; q < list.length; q++) {
+    const i = Math.min(list[p], list[q]), j = Math.max(list[p], list[q]);
+    if (j - i < 2 || (i === 0 && j === n - 1) || hit.has(i * n + j)) continue;
+    const a = pts[i], b = pts[(i + 1) % n], c = pts[j], d = pts[(j + 1) % n];
+    if (side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b)) { hit.add(i * n + j); out.push(a); }
+  }
+  return out;
+}
+
+// 예약대: 선로 칸에서 체비쇼프 RESERVE_R 칸 안
+export function railReserveMask(tiles, r = RESERVE_R) {
+  const out = new Uint8Array(NX * NZ);
+  for (const k of tiles) {
+    const x = k % NX, z = (k / NX) | 0;
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+      const nx = x + dx, nz = z + dz;
+      if (nx >= 0 && nz >= 0 && nx < NX && nz < NZ) out[nz * NX + nx] = 1;
+    }
+  }
+  return out;
+}
+
+// 닫힌 선을 RAIL_STEP 간격으로 다시 나눔 → [{ x, z, tx, tz }] (tx, tz = 진행 방향 단위벡터)
+export function resampleLoop(pts, step = RAIL_STEP) {
+  const n = pts.length, cum = [0];
+  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  const L = cum[n], N = Math.round(L / step), out = [];
+  let seg = 0;
+  for (let s = 0; s < N; s++) {
+    const d = (s / N) * L;
+    while (cum[seg + 1] < d) seg++;
+    const a = pts[seg], b = pts[(seg + 1) % n], u = (d - cum[seg]) / (cum[seg + 1] - cum[seg] || 1);
+    out.push({ x: a[0] + (b[0] - a[0]) * u, z: a[1] + (b[1] - a[1]) * u });
+  }
+  for (let i = 0; i < N; i++) {
+    const p = out[(i - 1 + N) % N], q = out[(i + 1) % N], l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+    out[i].tx = (q.x - p.x) / l; out[i].tz = (q.z - p.z) / l;
+  }
+  return out;
+}
+
+const smooth01 = (u) => { const t = Math.min(1, Math.max(0, u)); return t * t * (3 - 2 * t); };
+
+// 높이: 한강·강변 띠·지천 위는 고가, 입체교차 포털(portalTops: 샘플 번호 → 높이)은 PORTAL_H, 양옆은 RAMP_SAMPLES 샘플 비탈
+export function railHeights(m, samples, corridor, portalTops = new Map()) {
+  const N = samples.length, top = new Float32Array(N);
+  samples.forEach((s, i) => {
+    const [tx, tz] = m.t(s.x, s.z);
+    if (!m.inb(tx, tz)) return;
+    const k = m.i(tx, tz), t = m.tile[k];
+    if ((t === T.WATER || t === T.BRIDGE) && m.wk[k] === WK.HAN) top[i] = HAN_H;
+    else if (corridor.mask[k] && corridor.dHan[k] <= BANK_DIST) top[i] = HAN_H;
+    else if (t === T.WATER || t === T.BRIDGE) top[i] = STREAM_H;
+  });
+  for (const [i, h] of portalTops) top[i] = Math.max(top[i], h);
+  const H = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    let best = 0;
+    for (let d = -RAMP_SAMPLES; d <= RAMP_SAMPLES; d++) {
+      const v = top[(i + d + N) % N];
+      if (v) best = Math.max(best, v * smooth01(1 - Math.abs(d) / (RAMP_SAMPLES + 1)));
+    }
+    H[i] = Math.max(0.06, top[i] || best);
+  }
+  return { top, H };
+}
+
+// 선로 샘플에서 FLAT_XZ 안에 있는 지상 이동면 칸들
+export function surfacesNearSample(m, s, reach = FLAT_XZ) {
+  const out = [], [tx, tz] = m.t(s.x, s.z), r = Math.ceil(reach) + 1;
+  for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+    const x = tx + dx, z = tz + dz;
+    if (!m.inb(x, z)) continue;
+    const k = m.i(x, z);
+    if (!isMovingSurface(m, k)) continue;
+    if (Math.hypot(x + 0.5 - HX - s.x, z + 0.5 - HZ - s.z) < reach) out.push(k);
+  }
+  return out;
+}
+
+// 평면 공유 칸 수: 선로 상판 아래와 지상 이동면의 수직 간격이 CLEARANCE 미만이고 XZ 거리가 FLAT_XZ 미만
+export function flatOverlapTiles(m, samples) {
+  const hit = new Set();
+  for (const s of samples) {
+    if (s.h - DECK >= CLEARANCE) continue;
+    for (const k of surfacesNearSample(m, s)) hit.add(k);
+  }
+  return [...hit].sort((a, b) => a - b);
+}
+
+// 고가 기둥·비탈 충돌 자리 (railway.js 가 그대로 씀). 지상 이동면 위(over)에는 기둥·충돌을 두지 않음 → 교각은 길 양옆에만
+export function railSupports(samples) {
+  const pillars = [], colliders = [];
+  const N = samples.length;
+  for (let i = 0; i < N; i += 6) {
+    const s = samples[i];
+    if (s.h <= 0.5 || s.over) continue;
+    for (const off of [-0.7, 0.7]) pillars.push({ x: s.x - s.tz * off, z: s.z + s.tx * off, h: s.h, i });
+  }
+  for (let i = 0; i < N; i += 2) { const s = samples[i]; if (s.h > 0.6 && !s.over) colliders.push({ x: s.x, z: s.z, r: 1.0, i }); }
+  return { pillars, colliders };
 }

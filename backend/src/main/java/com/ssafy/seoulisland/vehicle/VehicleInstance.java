@@ -51,6 +51,18 @@ public class VehicleInstance {
     @Column(name = "appearance_config_json", columnDefinition = "jsonb", nullable = false)
     private String appearanceConfigJson;
 
+    /** 외형 낙관적 동시성 리비전. 저장 API 가 compare-and-set 으로만 올린다 (V26). */
+    @Column(name = "appearance_revision", nullable = false)
+    private long appearanceRevision;
+
+    /**
+     * 이 차가 지원하는 외형 편집 {@code {schemaVersion:1, primaryPaint:'vertex-weight-v1'|'unsupported'}}.
+     * 생성 결과 검사 보고서에서만 정한다 (클라이언트 값은 받지 않는다).
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "appearance_capability_json", columnDefinition = "jsonb", nullable = false)
+    private String appearanceCapabilityJson;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -70,6 +82,11 @@ public class VehicleInstance {
 
     public VehicleInstance(UUID ownedAssetId, VehicleTemplate vehicleTemplate,
             String appearanceConfigJson) {
+        this(ownedAssetId, vehicleTemplate, appearanceConfigJson, VehicleAppearance.UNSUPPORTED_CAPABILITY_JSON);
+    }
+
+    public VehicleInstance(UUID ownedAssetId, VehicleTemplate vehicleTemplate,
+            String appearanceConfigJson, String appearanceCapabilityJson) {
         if (ownedAssetId == null) {
             throw new IllegalArgumentException("ownedAssetId 는 필수다");
         }
@@ -80,6 +97,8 @@ public class VehicleInstance {
         this.vehicleTemplate = vehicleTemplate;
         this.appearanceConfigJson = (appearanceConfigJson == null || appearanceConfigJson.isBlank())
                 ? "{}" : appearanceConfigJson;
+        this.appearanceCapabilityJson = (appearanceCapabilityJson == null || appearanceCapabilityJson.isBlank())
+                ? VehicleAppearance.UNSUPPORTED_CAPABILITY_JSON : appearanceCapabilityJson;
         this.createdAt = Instant.now();
     }
 
@@ -100,6 +119,8 @@ public class VehicleInstance {
     public OwnedAsset getOwnedAsset() { return ownedAsset; }
     public VehicleTemplate getVehicleTemplate() { return vehicleTemplate; }
     public String getAppearanceConfigJson() { return appearanceConfigJson; }
+    public long getAppearanceRevision() { return appearanceRevision; }
+    public String getAppearanceCapabilityJson() { return appearanceCapabilityJson; }
     public Instant getCreatedAt() { return createdAt; }
     public String getAppearanceKind() { return appearanceKind == null ? "GLB" : appearanceKind; }
     public UUID getActiveCustomizationId() { return activeCustomizationId; }

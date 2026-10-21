@@ -47,9 +47,23 @@ public class GlbValidator {
     }
 
     /** 검사 결과. {@code failures} 가 비어 있으면 통과. */
+    /**
+     * @param primaryPaint 검증된 차체 도색 마스크가 있으면 {@code vertex-weight-v1}, 없으면 {@code unsupported}.
+     *                     저장할 때 {@code vehicle_instances.appearance_capability_json} 으로 옮겨진다.
+     */
     public record Report(boolean passed, List<String> failures, List<String> checked,
-            Measured measured) {
+            Measured measured, String primaryPaint) {
+
+        public Report(boolean passed, List<String> failures, List<String> checked, Measured measured) {
+            this(passed, failures, checked, measured, PRIMARY_PAINT_UNSUPPORTED);
+        }
     }
+
+    /** 차체 도색 마스크 계약 (ai-worker {@code appearance.py}, docs/designs/vehicle-customization-mvp.md §2). */
+    public static final String PRIMARY_PAINT_KIND = "vertex-weight-v1";
+    public static final String PRIMARY_PAINT_UNSUPPORTED = "unsupported";
+    static final String PAINT_ATTRIBUTE = "_SI_PAINT_0";
+    private static final int FLOAT = 5126;
 
     /** 서버가 파일에서 직접 잰 값. worker 보고와 대조한다. */
     public record Measured(Integer nodeCount, Integer meshCount, Integer materialCount,
@@ -91,8 +105,89 @@ public class GlbValidator {
         checkBudget(document, measured, limits, failures, checked);
         checkTextures(document, limits, failures, checked);
         checkGeometry(measured, reported, limits, failures, checked);
+        String primaryPaint = checkPaint(document, failures, checked);
 
-        return new Report(failures.isEmpty(), List.copyOf(failures), List.copyOf(checked), measured);
+        return new Report(failures.isEmpty(), List.copyOf(failures), List.copyOf(checked), measured, primaryPaint);
+    }
+
+    // --- 7. 차체 도색 마스크 ------------------------------------------------
+
+    /**
+     * 장면 extras 가 도색 마스크를 선언했으면 바이트까지 확인한다.
+     *
+     * <p>선언이 없으면 편집할 수 없는 차(unsupported)일 뿐 실패가 아니다 (예전 차 · 원본 AI 메시).
+     * 선언했는데 종류가 모르는 값이거나, 어떤 primitive 에 속성이 없거나, SCALAR FLOAT 가 아니거나,
+     * 개수가 POSITION 과 다르거나, 값이 유한한 [0,1] 이 아니면 거부한다 — 마스크가 설명하지 않는
+     * 정점을 칠하게 되기 때문이다.
+     */
+    private String checkPaint(GlbDocument document, List<String> failures, List<String> checked) {
+        checked.add("primaryPaint");
+        JsonNode root = document.json();
+        int sceneIndex = root.path("scene").asInt(0);
+        JsonNode declared = root.path("scenes").path(sceneIndex).path("extras")
+                .path("seoulislandVehicle").path("appearance").path("primaryPaint");
+        if (!declared.isObject()) {
+            return PRIMARY_PAINT_UNSUPPORTED;
+        }
+        if (!PRIMARY_PAINT_KIND.equals(declared.path("kind").asString(""))
+                || !PAINT_ATTRIBUTE.equals(declared.path("attribute").asString(""))) {
+            failures.add("알 수 없는 도색 마스크 계약입니다: " + shorten(declared.toString()));
+            return PRIMARY_PAINT_UNSUPPORTED;
+        }
+        JsonNode accessors = root.path("accessors");
+        int primitives = 0;
+        for (JsonNode mesh : root.path("meshes")) {
+            for (JsonNode primitive : mesh.path("primitives")) {
+                primitives++;
+                String problem = paintProblem(document, accessors, primitive.path("attributes"));
+                if (problem != null) {
+                    failures.add(problem);
+                    return PRIMARY_PAINT_UNSUPPORTED;
+                }
+            }
+        }
+        if (primitives == 0) {
+            return PRIMARY_PAINT_UNSUPPORTED;
+        }
+        return PRIMARY_PAINT_KIND;
+    }
+
+    private String paintProblem(GlbDocument document, JsonNode accessors, JsonNode attributes) {
+        JsonNode paintIndex = attributes.path(PAINT_ATTRIBUTE);
+        JsonNode positionIndex = attributes.path("POSITION");
+        if (!paintIndex.isInt() || !positionIndex.isInt() || !accessors.isArray()
+                || paintIndex.asInt() < 0 || paintIndex.asInt() >= accessors.size()
+                || positionIndex.asInt() < 0 || positionIndex.asInt() >= accessors.size()) {
+            return "선언한 도색 마스크(%s)가 메시에 없습니다.".formatted(PAINT_ATTRIBUTE);
+        }
+        JsonNode accessor = accessors.get(paintIndex.asInt());
+        if (accessor.path("componentType").asInt() != FLOAT || !"SCALAR".equals(accessor.path("type").asString(""))
+                || accessor.path("normalized").asBoolean(false)) {
+            return "도색 마스크는 SCALAR FLOAT 이어야 합니다.";
+        }
+        int count = accessor.path("count").asInt(-1);
+        if (count <= 0 || count != accessors.get(positionIndex.asInt()).path("count").asInt(-2)) {
+            return "도색 마스크 개수가 정점 수와 다릅니다.";
+        }
+        JsonNode view = document.json().path("bufferViews").path(accessor.path("bufferView").asInt(-1));
+        if (!view.isObject() || document.binary() == null) {
+            return "도색 마스크 데이터를 읽을 수 없습니다.";
+        }
+        long stride = view.path("byteStride").asLong(4);
+        long start = view.path("byteOffset").asLong(0) + accessor.path("byteOffset").asLong(0);
+        long end = start + stride * (count - 1) + 4;
+        if (stride < 4 || start < 0 || end > view.path("byteOffset").asLong(0) + view.path("byteLength").asLong(0)
+                || end > document.binary().length) {
+            return "도색 마스크가 버퍼 범위를 벗어납니다.";
+        }
+        java.nio.ByteBuffer data = java.nio.ByteBuffer.wrap(document.binary()).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for (int i = 0; i < count; i++) {
+            float value = data.getFloat((int) (start + stride * i));
+            if (!Float.isFinite(value) || value < 0f || value > 1f) {
+                return "도색 마스크 값은 유한한 0~1 이어야 합니다.";
+            }
+        }
+        return null;
     }
 
     // --- 1. 크기·폴리곤 ------------------------------------------------------

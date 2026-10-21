@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeBody, makeWheel, DEFAULT_TEMPLATE } from './car.js';
 import { loadGlb, toonify, fitBody, wheelPolicy, showTemplateWheels } from './myVehicle.js';
+import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, readAppView } from './vehicleAppearance.js';
 
 // ============================================================
 //  다른 주민의 차 (멀티플레이)
@@ -8,6 +9,8 @@ import { loadGlb, toonify, fitBody, wheelPolicy, showTemplateWheels } from './my
 //  - GLB 는 차 id 하나당 한 번만 받음 (ModelCache). 주소는 보낼 때마다 새로 서명되므로 id 로 기억
 //    받은 모델은 clone 으로 나눠 씀 → 같은 차가 여러 번 들어오거나 메시지가 겹쳐도 다시 안 받음
 //  - 받는 사이에 차가 또 바뀌면 늦게 도착한 예전 모델은 버림 (token)
+//  - 외형(차체 색)은 리비전이 더 클 때만 바꿈. 늦게 온 · 같은 알림은 무시하고, 색만 바꾸지 GLB 는 다시 안 받음
+//    p:null(원본 색)도 더 새 리비전이면 똑같이 적용
 // ============================================================
 
 const MAX_SIZE = 50; // m: 이보다 크거나 크기가 없는 GLB 는 깨진 것으로 보고 기본 차로
@@ -66,23 +69,37 @@ export class RemoteCar {
     this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.root.visible = false;
     this.body = null; this.wheels = [];
     this.key = null; this.token = 0; this.modelId = null; this.disposed = false;
+    this.vehicleId = null; this.app = null; // 지금 차 id · 가진 외형 { revision, appearance }
     scene.add(this.root);
     this.setVehicle(null);
   }
 
-  // v: { id, glb, tpl } 또는 null(기본 차). 같은 차면 아무것도 안 함
+  // v: { id|vehicleAssetId, glb, tpl, app } 또는 null(기본 차). 같은 차면 모델은 그대로 두고 외형만 (리비전 규칙대로)
   setVehicle(v) {
-    const key = v?.id ? `${v.id}|${v.glb ? 'glb' : 'none'}` : 'default';
-    if (key === this.key) return;
+    const id = v?.vehicleAssetId ?? v?.id ?? null;
+    const key = id ? `${id}|${v.glb ? 'glb' : 'none'}` : 'default';
+    if (key === this.key) { if (id) this.setAppearance(id, v.app); return; }
     this.key = key;
     const token = ++this.token;
     this.modelId = null;
+    this.vehicleId = id;
+    this.app = readAppView(v?.app); // 다른 차로 바뀌면 그 차의 외형부터 새로
     this.useDefault(v?.tpl);
-    if (!v?.id || !v.glb) return;
-    this.models.get(v.id, v.glb).then((model) => {
+    if (!id || !v.glb) return;
+    this.models.get(id, v.glb).then((model) => {
       if (token !== this.token || this.disposed || !model) return; // 그사이 바뀜 · 사라짐 · 깨진 모델(기본 차 유지)
-      this.useModel(model, v.id);
+      this.useModel(model, id);
     });
+  }
+
+  // 외형 알림 { v, r, p }: 지금 이 차이고 리비전이 더 클 때만. 못 읽거나 늦은 · 같은 알림이면 false (예전 색 유지)
+  setAppearance(vehicleAssetId, app) {
+    if (!vehicleAssetId || vehicleAssetId !== this.vehicleId) return false;
+    const next = readAppView(app);
+    if (!next || (this.app && next.revision <= this.app.revision)) return false;
+    this.app = next;
+    if (this.modelId) applyVehicleAppearance(this.body, next.appearance);
+    return true;
   }
 
   useDefault(tpl) {
@@ -92,16 +109,19 @@ export class RemoteCar {
     this.wheels = wheels.map(([x, z]) => { const w = makeWheel(r); w.position.set(x, r, z); this.root.add(w); return w; });
   }
 
-  // 캐시 모델은 나눠 쓰므로 clone (지오메트리·재질 공유). 바퀴는 내 차와 같은 정책 (wheelPolicy)
+  // 캐시 모델은 나눠 쓰므로 인스턴스로 (지오메트리 공유 · 칠할 재질만 이 차 것). 바퀴는 내 차와 같은 정책 (wheelPolicy)
   useModel(model, id) {
-    this.swapBody(model.clone(true));
+    const body = instantiateVehicleModel(model);
+    if (this.app) applyVehicleAppearance(body, this.app.appearance);
+    this.swapBody(body);
     showTemplateWheels(this.wheels, wheelPolicy(model));
     this.modelId = id;
   }
 
-  // 지오메트리·재질은 dispose 하지 않음: toon.js 캐시(rbox · toonMat)와 모델 캐시가 다른 차와 같이 씀
+  // 지오메트리·공유 재질은 dispose 하지 않음: toon.js 캐시(rbox · toonMat)와 모델 캐시가 다른 차와 같이 씀
+  // 이 차 인스턴스가 복제해 가진 칠 재질만 놓아 줌
   swapBody(obj) {
-    if (this.body) this.root.remove(this.body);
+    if (this.body) { this.root.remove(this.body); disposeVehicleAppearance(this.body); }
     this.body = obj;
     this.root.add(obj);
   }
@@ -110,6 +130,7 @@ export class RemoteCar {
 
   dispose() {
     this.disposed = true; this.token++;
+    disposeVehicleAppearance(this.body);
     this.scene.remove(this.root);
   }
 }

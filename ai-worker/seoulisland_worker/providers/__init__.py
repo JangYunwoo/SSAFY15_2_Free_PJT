@@ -108,6 +108,9 @@ class GeneratedMesh:
     metadata: dict[str, Any] = field(default_factory=dict)
     vertex_colors: "np.ndarray | None" = None
     body_source: str = "model"
+    #: Primary-paint weight per vertex (`appearance.PAINT_ATTRIBUTE`). Only the
+    #: template car knows its parts, so only it sets this; None = no paint contract.
+    paint_weights: "np.ndarray | None" = None
 
 
 @runtime_checkable

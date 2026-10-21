@@ -30,6 +30,7 @@ import com.ssafy.seoulisland.customization.IdempotentOperations.Reply;
 import com.ssafy.seoulisland.customization.IdempotentOperations.Result;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
+import com.ssafy.seoulisland.vehicle.VehicleCapacityPolicy;
 
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -53,10 +54,13 @@ public class CustomizationService {
     private final CustomizationContract contract;
     private final IdempotentOperations operations;
     private final JsonMapper json;
+    private final VehicleCapacityPolicy capacity;
 
     public CustomizationService(JdbcClient db, CustomizationStore store, CustomizationValidator validator,
-            CustomizationContract contract, IdempotentOperations operations, JsonMapper json) {
+            CustomizationContract contract, IdempotentOperations operations, JsonMapper json,
+            VehicleCapacityPolicy capacity) {
         this.db = db;
+        this.capacity = capacity;
         this.store = store;
         this.validator = validator;
         this.contract = contract;
@@ -90,6 +94,16 @@ public class CustomizationService {
                 }
                 return new Reply(200, new BaseVehicleResponse((UUID) row[0], CustomizationStore.PROCEDURAL,
                         templateRef(), (UUID) row[2], false));
+            }
+
+            // 차량 보유 한도(부동산 경제 V27): 생성 차 저장과 같이 player 행을 잠근 채 센다.
+            // 마지막 한 칸에 기준 차 받기와 저장이 동시에 와도 하나만 들어간다.
+            db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(playerId).query(UUID.class).single();
+            VehicleCapacityPolicy.Capacity shortage = capacity.shortage(playerId, 1);
+            if (shortage != null) {
+                throw ApiV1Exception.detailed(ErrorCode.VEHICLE_CAPACITY_EXCEEDED,
+                        "차를 둘 자리가 없어요. 차고가 있는 부동산을 사면 늘어나요.",
+                        "usedSlots", shortage.used(), "providedSlots", shortage.provided());
             }
 
             var template = db.sql("""

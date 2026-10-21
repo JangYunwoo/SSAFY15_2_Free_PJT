@@ -3,6 +3,7 @@
 //  모든 증감은 서버 원장(item_transactions · coin_transactions)에 남음. 여기서 바꾸는 건 택시 요금뿐
 // ============================================================
 import { call } from './v1.js';
+import { CUSTOM_ITEMS } from '../data/customization.js';
 
 export const walletApi = {
   // GET /api/v1/me/inventory → { items: [{ itemCode, quantity, name? }] }
@@ -20,7 +21,7 @@ export const walletApi = {
 export const ITEMS = {
   FRUIT: { name: '과일', icon: '🍎' },
 };
-export const itemInfo = (it) => ({ name: it.name || ITEMS[it.itemCode]?.name || it.itemCode, icon: ITEMS[it.itemCode]?.icon || '📦' });
+export const itemInfo = (it) => ({ name: it.name || ITEMS[it.itemCode]?.name || CUSTOM_ITEMS[it.itemCode]?.name || it.itemCode, icon: ITEMS[it.itemCode]?.icon || '📦' });
 
 // 벨이 늘고 준 까닭 (coin_transactions.reason_type, docs/mvp.md)
 export const REASONS = {
@@ -40,4 +41,5 @@ export const REASONS = {
   LOTTERY_PRIZE: '로또 당첨금',
   LOAN_DISBURSE: '은행 대출금',
   LOAN_REPAY: '대출 상환',
+  PROPERTY_INCOME: '부동산 수익',
 };

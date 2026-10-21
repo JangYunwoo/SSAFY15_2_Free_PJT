@@ -29,6 +29,8 @@ from typing import Any
 
 import numpy as np
 
+from .appearance import PAINT_ATTRIBUTE, PRIMARY_PAINT_KIND, declared_primary_paint
+
 GLB_MAGIC = 0x46546C67  # "glTF"
 CHUNK_JSON = 0x4E4F534A
 CHUNK_BIN = 0x004E4942
@@ -83,6 +85,8 @@ class GlbReport:
     centre_z: float
     #: Every primitive carries a valid COLOR_0 (the player's design).
     vertex_colors: bool = False
+    #: "vertex-weight-v1" when the declared `_SI_PAINT_0` mask is valid, else "unsupported".
+    primary_paint: str = "unsupported"
 
     def as_metadata(self) -> dict[str, Any]:
         return {
@@ -90,6 +94,7 @@ class GlbReport:
             "glbVertexCount": self.vertex_count,
             "glbTriangleCount": self.triangle_count,
             "glbVertexColors": self.vertex_colors,
+            "glbPrimaryPaint": self.primary_paint,
         }
 
 
@@ -130,6 +135,7 @@ def inspect_glb(data: bytes | None, limit_config: dict[str, Any] | None = None) 
         centre_x=float((low[0] + high[0]) / 2.0),
         centre_z=float((low[2] + high[2]) / 2.0),
         vertex_colors=coloured,
+        primary_paint=_check_paint(tree, binary),
     )
     _check_bounds(report, limits)
     return report
@@ -329,6 +335,38 @@ def _check_colours(tree: dict[str, Any], binary: bytes, index: Any, vertex_count
         raise RejectedOutput("OUTPUT_GLB_CORRUPT", f"COLOR_0 has {len(values)} entries for {vertex_count} vertices")
     if dtype == "<f4" and not (np.isfinite(values).all() and values.min() >= 0.0 and values.max() <= 1.0):
         raise RejectedOutput("OUTPUT_GLB_CORRUPT", "COLOR_0 values must be finite and in [0, 1]")
+
+
+def _check_paint(tree: dict[str, Any], binary: bytes) -> str:
+    """Validate a declared primary-paint mask; a GLB that declares none is simply unsupported.
+
+    Declared but malformed — wrong kind or attribute, missing on a primitive,
+    not SCALAR FLOAT, wrong count, NaN or outside [0, 1] — is rejected: the game
+    would otherwise recolour vertices the mask never described.
+    """
+    declared = declared_primary_paint(tree)
+    if declared is None:
+        return "unsupported"
+    if declared.get("kind") != PRIMARY_PAINT_KIND or declared.get("attribute") != PAINT_ATTRIBUTE:
+        raise RejectedOutput("OUTPUT_GLB_CORRUPT", f"unknown primary paint contract {declared!r}")
+    meshes = _list(tree, "meshes")
+    for mesh_index in _scene_meshes(tree):
+        for primitive in (meshes[mesh_index] or {}).get("primitives") or []:
+            attributes = primitive.get("attributes") or {}
+            index = attributes.get(PAINT_ATTRIBUTE)
+            if index is None:
+                raise RejectedOutput("OUTPUT_GLB_CORRUPT", f"declared {PAINT_ATTRIBUTE} is missing on mesh {mesh_index}")
+            accessor = _accessor(tree, index)
+            if accessor.get("componentType") != FLOAT or accessor.get("type") != "SCALAR" or accessor.get("normalized"):
+                raise RejectedOutput("OUTPUT_GLB_CORRUPT", f"{PAINT_ATTRIBUTE} must be a SCALAR FLOAT")
+            vertex_count = _accessor(tree, attributes.get("POSITION")).get("count")
+            if accessor.get("count") != vertex_count:
+                raise RejectedOutput("OUTPUT_GLB_CORRUPT",
+                                     f"{PAINT_ATTRIBUTE} has {accessor.get('count')} entries for {vertex_count} vertices")
+            _, values = _accessor_array(tree, binary, index, "<f4", 1)
+            if not (np.isfinite(values).all() and values.min() >= 0.0 and values.max() <= 1.0):
+                raise RejectedOutput("OUTPUT_GLB_CORRUPT", f"{PAINT_ATTRIBUTE} values must be finite and in [0, 1]")
+    return PRIMARY_PAINT_KIND
 
 
 def _check_declared_bounds(accessor: dict[str, Any], positions: np.ndarray) -> None:

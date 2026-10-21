@@ -55,7 +55,7 @@ export const CLOTH_COLORS = ['#7bc8f6', '#ff8fa3', '#ffd166', '#7fcb98', '#c3a6f
 export function defaultLook() {
   return {
     type: 'human', gender: 'm', skin: '#ffdcbf', hair: '#6b4226', fur: '#ffffff', shirt: '#ffffff', pants: '#4a6fa5', ribbon: '#ff8fa3',
-    top: 'tee', bottom: 'pants', hat: 'none', acc: 'none', eyes: 'dot', mouth: 'small', brows: 'none', cheek: 'blush', hairStyle: 'short',
+    top: 'tee', bottom: 'pants', hat: 'none', acc: 'none', faceAcc: 'none', backAcc: 'none', hairItem: 'none', faceItem: 'none', eyes: 'dot', mouth: 'small', brows: 'none', cheek: 'blush', hairStyle: 'short',
   };
 }
 export function validLook(l) { return !!l && typeof l === 'object' && TYPES.some((t) => t.id === l.type) && typeof l.shirt === 'string'; }
@@ -400,7 +400,8 @@ export class Avatar {
       this.buildType(head, hc, look, fur, add, M);
     }
     this.buildHat(head, hc, look);
-    this.buildAcc(head, torsoG, hc, look);
+    this.buildAcc(head, torsoG, hc, { ...look, acc: look.faceAcc !== 'none' ? look.faceAcc : look.acc });
+    if (look.backAcc && look.backAcc !== 'none' && look.backAcc !== look.acc) this.buildAcc(head, torsoG, hc, { ...look, acc: look.backAcc });
     blobShadow(this.root, (human ? 4.2 : 5.2) * s);
 
     this.height = MODEL_HEIGHT * s;
@@ -715,7 +716,7 @@ export function drawPortrait(lookIn, canvas) {
       else { ctx.beginPath(); ctx.ellipse(cx + sx * r * 0.58, cy + r * 0.36, r * 0.15, r * 0.09, 0, 0, 7); ctx.fill(); }
     }
   }
-  const acc = look.acc !== 'none' ? ITEMS[look.acc] : null;
+  const acc = ITEMS[look.faceAcc !== 'none' ? look.faceAcc : look.acc];
   if (acc?.style === 'glasses') { ctx.strokeStyle = acc.colors[0]; ctx.lineWidth = r * 0.05; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(cx + sx * r * 0.34, cy + r * 0.08, r * 0.22, 0, 7); ctx.stroke(); } }
   if (acc?.style === 'sunglasses') { ctx.fillStyle = acc.colors[0]; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 0.34, cy + r * 0.08, r * 0.25, r * 0.19, 0, 0, 7); ctx.fill(); } }
 }

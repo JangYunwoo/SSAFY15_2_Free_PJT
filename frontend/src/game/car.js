@@ -3,13 +3,14 @@ import { rbox, toonMat, basic, blobShadow } from './toon.js';
 import { T, ACTOR, EX } from './seoulMap.js';
 import { nearSmallBridge } from './terrainSurface.js';
 import { sfx } from './sfx.js';
+import { carSpeedLimit, isShiftHeld, movementSteps } from './movementSpeed.js';
 
 // ============================================================
 //  내 차 (MVP 3): 섬 위를 달리는 자동차
 //  - 성능(속도·가속·핸들)·충돌 크기·운전석은 템플릿에서만 읽음
 //    지금은 DEFAULT_TEMPLATE, 서버 vehicle_templates(physics_config · attachment_config)가 생기면 setTemplate 으로 바꿈
 //  - 겉모습(this.body)은 바퀴·좌석과 따로 있어서, AI가 만든 GLB 로 갈아 끼울 수 있음 (setBody)
-//  - 조작: W·↑ 가속 · S·↓ 브레이크/후진 · A/D·←/→ 핸들 · Shift 부스터 (카트 미니게임과 같은 느낌)
+//  - 조작: W·↑ 가속 · S·↓ 브레이크/후진 · A/D·←/→ 핸들 · Shift 터보
 // ============================================================
 export const DEFAULT_TEMPLATE = {
   code: 'seoul-car', version: 'v1',
@@ -18,8 +19,6 @@ export const DEFAULT_TEMPLATE = {
   attachment: { seat: [0, 0.32, -0.2], wheels: [[-0.72, 0.85], [0.72, 0.85], [-0.72, -0.85], [0.72, -0.85]], wheelRadius: 0.28 },
 };
 
-const ROADS = new Set([T.ROAD, T.PATH, T.PLAZA, T.BRIDGE]);
-const EXPRESS_BOOST = 1.5; // 강변도로(자동차 전용)에서는 이만큼 더 빨리
 const BRIDGE_NEAR = 1.5; // 지천 다리 칸에서 이 거리(m) 안은 다리 건너는 길로 봄 (fits 참고)
 
 // 기본 겉모습: 지붕 없는 동글동글 오픈카 (앞이 +z) · 다른 주민 차(remoteCars.js)도 같이 씀
@@ -29,9 +28,12 @@ export function makeBody(color) {
   const g = new THREE.Group();
   const M = (c) => toonMat(c);
   const add = (geo, mat, x, y, z, tag) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.userData.meshTag = tag; g.add(m); return m; };
-  add(rbox(1.5, 0.5, 2.6), M(color), 0, 0.5, 0, 'body');                     // 몸통
-  add(rbox(1.38, 0.22, 0.85), M(color), 0, 0.82, 0.82, 'body');              // 보닛
-  add(rbox(1.38, 0.26, 0.62), M(color), 0, 0.84, -0.98, 'body');             // 트렁크
+  // 차체 색 자리(외형 primary paint): 몸통 · 보닛 · 트렁크만. 흰 줄 · 유리 · 등 · 좌석 · 바퀴는 원래 색 그대로 (vehicleAppearance.js)
+  // meshTag 는 차량 꾸미기 템플릿(shared/vehicle-customization/templates/seoul-car.v1.json meshTags) 의 의미 태그
+  const paint = (m) => { m.userData.seoulislandPaintSlot = 'primary'; return m; };
+  paint(add(rbox(1.5, 0.5, 2.6), M(color), 0, 0.5, 0, 'body'));              // 몸통
+  paint(add(rbox(1.38, 0.22, 0.85), M(color), 0, 0.82, 0.82, 'body'));       // 보닛
+  paint(add(rbox(1.38, 0.26, 0.62), M(color), 0, 0.84, -0.98, 'body'));      // 트렁크
   add(rbox(1.52, 0.1, 2.62), M('#ffffff'), 0, 0.34, 0, 'secondary');         // 흰 줄
   const glass = add(rbox(1.3, 0.42, 0.07), basic({ color: '#cfeaf6', transparent: true, opacity: 0.75 }), 0, 1.08, 0.36, 'protected-glass');
   glass.rotation.x = -0.35;
@@ -135,10 +137,11 @@ export class Car {
     const P = this.tpl.physics;
     const thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     const steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-    const boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    const road = ROADS.has(this.world.tileAt(this.pos.x, this.pos.z));
+    const boost = isShiftHeld(keys);
+    // 정상 속도: 시멘트 차도(roadClass) · 광장 · 다리 · 강변도로. 황토 보행로(T.PATH)·풀밭은 비포장 속도
+    const road = this.world.map.roadSpeedAt(this.pos.x, this.pos.z);
     const express = this.world.map.expressAt(this.pos.x, this.pos.z) !== EX.NONE;
-    const maxV = (boost ? P.boostSpeed : P.maxSpeed) * (express ? EXPRESS_BOOST : road ? 1 : P.offroad);
+    const maxV = carSpeedLimit(P, { turbo: boost, express, road });
     if (thr > 0) this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? P.accel : 3));
     else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * P.brake) : Math.max(-P.reverse, this.v - dt * 6);
     else { this.v *= Math.exp(-dt * (road ? P.coast : P.coast * 2.5)); if (Math.abs(this.v) < 0.05) this.v = 0; }
@@ -149,11 +152,14 @@ export class Car {
     this.steer += (steer - this.steer) * Math.min(1, dt * 10);
     // 앞으로: 막히면 미끄러지듯 한 축만, 그것도 막히면 살짝 튕김
     const hx = Math.sin(this.heading), hz = Math.cos(this.heading);
-    const nx = this.pos.x + hx * this.v * ACTOR * dt, nz = this.pos.z + hz * this.v * ACTOR * dt;
-    if (this.fits(nx, nz)) { this.pos.x = nx; this.pos.z = nz; }
-    else if (this.fits(nx, this.pos.z)) { this.pos.x = nx; this.v *= 0.9; }
-    else if (this.fits(this.pos.x, nz)) { this.pos.z = nz; this.v *= 0.9; }
-    else { if (Math.abs(this.v) > 4 && t - (this.bumpT ?? -9) > 0.6) { sfx.hurt(); this.bumpT = t; } this.v *= -0.2; } // 벽에 대고 누르고 있어도 쿵 소리는 가끔만
+    const steps = movementSteps(this.v * ACTOR * dt), stepDt = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      const nx = this.pos.x + hx * this.v * ACTOR * stepDt, nz = this.pos.z + hz * this.v * ACTOR * stepDt;
+      if (this.fits(nx, nz)) { this.pos.x = nx; this.pos.z = nz; }
+      else if (this.fits(nx, this.pos.z)) { this.pos.x = nx; this.v *= 0.9; }
+      else if (this.fits(this.pos.x, nz)) { this.pos.z = nz; this.v *= 0.9; }
+      else { if (Math.abs(this.v) > 4 && t - (this.bumpT ?? -9) > 0.6) { sfx.hurt(); this.bumpT = t; } this.v *= -0.2; break; } // 벽에 대고 누르고 있어도 쿵 소리는 가끔만
+    }
     this.sync(dt, t);
     const [sx, sy, sz] = this.tpl.attachment.seat, rx = hz, rz = -hx;
     return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, road, express };

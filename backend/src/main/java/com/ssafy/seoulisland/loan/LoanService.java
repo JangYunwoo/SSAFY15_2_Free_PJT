@@ -21,13 +21,17 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
+import com.ssafy.seoulisland.property.PropertyClock;
+import com.ssafy.seoulisland.property.PropertyEconomyService;
 import com.ssafy.seoulisland.property.PropertyService;
 
 /**
  * 서울섬 은행 대출. 규칙은 {@link LoanRules}.
  *
- * <p>잠금 순서: players 행 → (현금 대출) 담보 집 owned_assets 행 / (상환) loans 행.
- * 압류는 players 를 잡지 않고 loans 행 → property_instances → owned_assets 순서라서 서로 엇갈리지 않는다.
+ * <p>잠금 순서: players 행 → (주택담보) parcel 행 → 새 loan / (현금 대출) 담보 집 → 새 loan / (상환) loans 행.
+ * 압류도 같은 방향이다: 후보를 잠금 없이 고른 뒤 players → 담보 집(owned_assets · property_instances)
+ * → 그 집의 ACTIVE loans(id 순, SKIP LOCKED) → 세워 둔 차(id 순) → 만기 재확인. 집 한 채마다 따로 커밋한다.
+ * 사용자 판매(players → 집 → loans)와도 같은 방향이라 상환·판매·압류가 서로 교착하지 않는다.
  * 상환 중인 대출 행은 압류가 SKIP LOCKED 로 건너뛰고 다음 확인 때 다시 본다.
  *
  * <p>이자는 따로 돌리는 작업 없이, 조회·상환할 때 지난 날 수만큼 더한다 ({@link LoanRules#accrue}).
@@ -37,15 +41,19 @@ public class LoanService {
     private final JdbcClient db;
     private final BusinessOperations operations;
     private final PropertyService properties;
+    private final PropertyEconomyService economy;
+    private final PropertyClock clock;
     private final TransactionTemplate tx;
     private final Duration day;
 
-    public LoanService(JdbcClient db, BusinessOperations operations, PropertyService properties, PlatformTransactionManager txManager,
-            @Value("${app.loan.day-minutes:1440}") long dayMinutes) {
+    public LoanService(JdbcClient db, BusinessOperations operations, PropertyService properties, PropertyEconomyService economy,
+            PropertyClock clock, PlatformTransactionManager txManager, @Value("${app.loan.day-minutes:1440}") long dayMinutes) {
         if (dayMinutes < 1) throw new IllegalArgumentException("app.loan.day-minutes 는 1 이상이어야 합니다.");
         this.db = db;
         this.operations = operations;
         this.properties = properties;
+        this.economy = economy;
+        this.clock = clock;
         this.tx = new TransactionTemplate(txManager);
         this.day = Duration.ofMinutes(dayMinutes);
     }
@@ -277,33 +285,44 @@ public class LoanService {
 
     // --- 압류 ----------------------------------------------------------------
 
-    public record Foreclosed(UUID player, String propertyName, List<UUID> loans) {}
+    public record Foreclosed(UUID player, String propertyName, List<UUID> loans, List<UUID> unparkedVehicles, long settledIncome) {}
 
-    /** 압류 시각이 지난 담보 집을 하나씩 (집마다 따로 커밋). 스케줄러와 테스트가 부른다. */
+    /** 압류 시각이 지난 담보 집을 하나씩 (집마다 따로 커밋). 스케줄러와 테스트가 부른다. 후보는 잠금 없이 고른다. */
     public List<Foreclosed> forecloseDue() {
-        List<UUID> houses = db.sql("SELECT DISTINCT collateral_asset_id FROM loans WHERE status='ACTIVE' AND foreclose_at <= now()")
-                .query(UUID.class).list();
+        var houses = db.sql("SELECT DISTINCT collateral_asset_id, player_id FROM loans WHERE status='ACTIVE' AND foreclose_at <= now()")
+                .query((rs, i) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)}).list();
         var done = new ArrayList<Foreclosed>();
-        for (UUID house : houses) {
-            Foreclosed f = tx.execute(s -> foreclose(house));
+        for (UUID[] house : houses) {
+            Foreclosed f = tx.execute(s -> foreclose(house[1], house[0]));
             if (f != null) done.add(f);
         }
         return done;
     }
 
-    /** 집 한 채 압류. 그 집에 걸린 대출은 아직 기한 전인 것까지 모두 담보를 잃어 FORECLOSED 로 끝난다. */
-    private Foreclosed foreclose(UUID house) {
+    /**
+     * 집 한 채 압류. 그 집에 걸린 대출은 아직 기한 전인 것까지 모두 담보를 잃어 FORECLOSED 로 끝난다.
+     * 미수령 수익을 먼저 정산하고(양수만 원장), 세워 둔 차는 지우지 않고 주차만 푼다. 차 소유권·선택 상태는 그대로다.
+     */
+    private Foreclosed foreclose(UUID player, UUID house) {
+        db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();
+        var row = economy.lock(house);
+        if (row == null || row.released() || !player.equals(row.owner())) return null;
         long active = db.sql("SELECT count(*) FROM loans WHERE collateral_asset_id=? AND status='ACTIVE'").param(house).query(Long.class).single();
         var locked = db.sql("""
-                SELECT id, player_id, foreclose_at <= now() AS due FROM loans
-                WHERE collateral_asset_id=? AND status='ACTIVE' FOR UPDATE SKIP LOCKED
-                """).param(house).query((rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getBoolean(3)}).list();
+                SELECT id, foreclose_at <= now() AS due FROM loans
+                WHERE collateral_asset_id=? AND status='ACTIVE' ORDER BY id FOR UPDATE SKIP LOCKED
+                """).param(house).query((rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getBoolean(2)}).list();
         // 상환 중인 대출이 있으면 이번에는 건너뛰고 다음 확인 때 다시 본다
-        if (locked.isEmpty() || locked.size() != active || locked.stream().noneMatch(r -> (boolean) r[2])) return null;
-        String name = properties.release(house);
+        if (locked.isEmpty() || locked.size() != active) return null;
+        var vehicles = economy.lockParked(house);
+        // 차까지 잠근 뒤 만기를 다시 확인한다. 아직 압류 시각 전이면 아무것도 바꾸지 않는다.
+        if (locked.stream().noneMatch(r -> (boolean) r[1])) return null;
+        long income = economy.settle(player, row, clock.now(), null).amount();
+        economy.unpark(vehicles);
+        String name = properties.terminate(house);
         List<UUID> ids = locked.stream().map(r -> (UUID) r[0]).toList();
         db.sql("UPDATE loans SET status='FORECLOSED', closed_at=now() WHERE collateral_asset_id=? AND status='ACTIVE'").param(house).update();
-        return new Foreclosed((UUID) locked.get(0)[1], name, ids);
+        return new Foreclosed(player, name, ids, vehicles, income);
     }
 
     // --- 도우미 --------------------------------------------------------------

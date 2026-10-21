@@ -73,6 +73,8 @@ export class Others {
   }
   // 주민이 탈 차를 바꿈 (v: { id, glb, tpl } 또는 null = 기본 차). 모르는 주민이면 무시
   vehicle(id, v) { this.list.get(id)?.car.setVehicle(v ?? null); }
+  // 주민 차 외형만 바뀜 { residentId, vehicleAssetId, app }. 그 주민이 지금 그 차를 탈 때 · 더 새 리비전일 때만 (RemoteCar.setAppearance)
+  appearance(m) { return this.list.get(m?.residentId)?.car.setAppearance(m.vehicleAssetId, m.app) ?? false; }
   chat(id, text) { this.bubble(id, text, BUBBLE_SECS, false); }
   emote(id, e) {
     this.bubble(id, EMOTES[e] || '❗', EMOTE_SECS, true);

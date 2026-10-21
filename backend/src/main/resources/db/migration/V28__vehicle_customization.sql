@@ -1,5 +1,5 @@
 -- ============================================================================
---  V26 차량 꾸미기 + 실차 사진 분석 (Customization v1)
+--  V28 차량 꾸미기 + 실차 사진 분석 (Customization v1)
 --
 --  기준 문서: docs/api/vehicle-customization-api.md (Phase 0 동결 계약)
 --             shared/vehicle-customization/contract.v1.json

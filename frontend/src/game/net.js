@@ -5,6 +5,7 @@
 //  - 서버가 0.1초마다 움직인 주민 위치를 모아서 보내 줌 (state)
 //  - 끊기면 조금씩 기다렸다가 다시 접속 (같은 주민이 다른 창에서 들어와서 끊긴 경우는 빼고)
 //  - 내 차: 위치는 move 의 car 로, 어떤 AI 차인지는 vehicle 로 (서버가 내 차인지 확인한 뒤 모두에게 알림)
+//  - 차 색: 저장 API 가 커밋되면 서버가 vehicle-appearance { residentId, vehicleAssetId, app } 를 모두에게 보냄
 // ============================================================
 import { ui, toast } from './ui.js';
 
@@ -109,6 +110,7 @@ export class IslandNet {
       case 'state': this.on.state?.(m.ps); break;
       case 'look': this.on.look?.(m.id, m.look); break;
       case 'vehicle': this.on.vehicle?.(m.id, m.v); break;
+      case 'vehicle-appearance': this.on.vehicleAppearance?.(m); break;
       case 'denied': this.on.denied?.(m); break;
       case 'emote': this.on.emote?.(m.id, m.e); break;
       case 'lotto': this.on.lotto?.(m); break;

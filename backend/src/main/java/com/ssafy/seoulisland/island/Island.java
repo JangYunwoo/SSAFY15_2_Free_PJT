@@ -291,9 +291,10 @@ public class Island {
     }
 
     /**
-     * 보는 쪽이 그릴 차 { id, glb, tpl } (기본 차면 null).
+     * 보는 쪽이 그릴 차 { id, vehicleAssetId, glb, tpl, app } (기본 차면 null).
      * GLB 주소는 보낼 때마다 새로 서명한다 — 늦게 들어온 사람도 만료되지 않은 주소를 받음.
      * 모델이 미검증이거나 서명을 못 하면 glb=null (보는 쪽이 기본 차로 그림).
+     * {@code id} 는 예전 클라이언트용으로 남긴 같은 값이다.
      */
     private Map<String, Object> view(IslandVehicles.Card card) {
         if (card == null) {
@@ -301,6 +302,7 @@ public class Island {
         }
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("id", card.assetId().toString());
+        v.put("vehicleAssetId", card.assetId().toString());
         String url = null;
         if (card.glbKey() != null) {
             try {
@@ -311,7 +313,41 @@ public class Island {
         }
         v.put("glb", url);
         v.put("tpl", card.template());
+        v.put("app", app(card));
         return v;
+    }
+
+    /** 외형 { v: 스키마, r: 리비전, p: "#RRGGBB" | null(원본 색) } */
+    private static Map<String, Object> app(IslandVehicles.Card card) {
+        Map<String, Object> app = new LinkedHashMap<>();
+        app.put("v", 1);
+        app.put("r", card.appearanceRevision());
+        app.put("p", card.primary());
+        return app;
+    }
+
+    /**
+     * 차 외형이 저장됨 (커밋 뒤에 {@link IslandAppearanceRelay} 가 부름).
+     *
+     * <p>지금 그 차를 띄워 둔 주민마다 { t:vehicle-appearance, residentId, vehicleAssetId, app } 를 모두에게 보낸다.
+     * 이미 같거나 더 새 리비전이면 아무것도 안 한다 (늦게 온 알림 · 중복 알림 무시). 모델 주소는 보내지 않는다 —
+     * 보는 쪽은 가진 모델 그대로 색만 바꾼다.
+     */
+    public synchronized void appearanceChanged(UUID vehicleAssetId, long revision, String primary) {
+        for (Resident r : List.copyOf(residents.values())) {
+            IslandVehicles.Card card = r.vehicle;
+            if (!r.joined || card == null || !card.assetId().equals(vehicleAssetId)
+                    || revision <= card.appearanceRevision()) {
+                continue;
+            }
+            r.vehicle = card.withAppearance(revision, primary);
+            Map<String, Object> msg = new LinkedHashMap<>();
+            msg.put("t", "vehicle-appearance");
+            msg.put("residentId", r.id);
+            msg.put("vehicleAssetId", vehicleAssetId.toString());
+            msg.put("app", app(r.vehicle));
+            broadcast(msg, null);
+        }
     }
 
     /** 채팅: { t:chat, text } → 모두에게 (보낸 사람 포함) */

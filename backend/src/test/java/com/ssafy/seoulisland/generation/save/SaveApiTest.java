@@ -261,6 +261,41 @@ class SaveApiTest {
         assertThat(count("SELECT count(*) FROM generated_assets WHERE generation_job_id=?::uuid", jobId)).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("마지막 차 한 칸을 서로 다른 결과로 동시에 저장하면 하나만 성공한다")
+    void 마지막_슬롯_동시_저장() throws Exception {
+        Player buyer = newBuyer(2000);
+        String first = finishedJob(buyer, true), second = finishedJob(buyer, true);
+        java.util.concurrent.atomic.AtomicInteger turn = new java.util.concurrent.atomic.AtomicInteger();
+
+        List<Res> results = race(() -> save(buyer, turn.getAndIncrement() == 0 ? first : second, newKey()), 2);
+
+        assertThat(results.stream().map(Res::status).toList()).containsExactlyInAnyOrder(201, 409);
+        assertThat(results.stream().filter(r -> r.status() == 409).findFirst().orElseThrow().code()).isEqualTo("VEHICLE_CAPACITY_EXCEEDED");
+        assertThat(count("SELECT count(*) FROM owned_assets WHERE owner_player_id=?::uuid AND asset_type='VEHICLE'", buyer.id())).isEqualTo(1);
+        assertThat(coinBalance(buyer)).as("거절된 저장은 차감 없음").isEqualTo(1500);
+    }
+
+    @Test
+    @DisplayName("이미 한도를 넘게 가진 차는 그대로 두고 새 저장만 막는다")
+    void 초과_보유_유지() {
+        Player buyer = newBuyer(1000);
+        String garage = com.ssafy.seoulisland.support.PropertyFixtures.garage(jdbc, buyer.id()).toString();
+        save(buyer, finishedJob(buyer, true), newKey());
+        save(buyer, finishedJob(buyer, true), newKey());
+        // 차고를 잃어(압류 등) 한도 1, 보유 2
+        jdbc.update("UPDATE property_instances SET released_at=now() WHERE owned_asset_id=?::uuid", garage);
+        jdbc.update("UPDATE owned_assets SET lifecycle_status='BURNED' WHERE id=?::uuid", garage);
+
+        Res denied = save(buyer, finishedJob(buyer, true), newKey());
+
+        assertThat(denied.status()).isEqualTo(409);
+        assertThat(denied.code()).isEqualTo("VEHICLE_CAPACITY_EXCEEDED");
+        assertThat(count("SELECT count(*) FROM owned_assets WHERE owner_player_id=?::uuid AND asset_type='VEHICLE' AND lifecycle_status='ACTIVE'", buyer.id()))
+                .as("기존 차는 지우거나 멈추지 않는다").isEqualTo(2);
+        assertThat(api().send("GET", "/api/v1/me/assets?type=VEHICLE", null, buyer.session()).list("items")).hasSize(2);
+    }
+
     // --- 거부 경로 ----------------------------------------------------------
 
     @Test
@@ -354,6 +389,7 @@ class SaveApiTest {
     @DisplayName("내 차 목록은 커서로 끊어 주고, 페이지가 겹치거나 빠지지 않는다")
     void 내_차_목록_페이지() {
         Player buyer = newBuyer(5000);
+        com.ssafy.seoulisland.support.PropertyFixtures.garage(jdbc, buyer.id()); // 차 여러 대: 차고 슬롯
         List<String> saved = new java.util.ArrayList<>();
         for (int i = 0; i < 3; i++) {
             saved.add((String) save(buyer, finishedJob(buyer, true), newKey()).body().get("assetId"));
@@ -390,6 +426,7 @@ class SaveApiTest {
         Player one = newBuyer(1000);
         save(one, finishedJob(one, true), newKey());
         Player three = newBuyer(5000);
+        com.ssafy.seoulisland.support.PropertyFixtures.garage(jdbc, three.id());
         for (int i = 0; i < 3; i++) {
             save(three, finishedJob(three, true), newKey());
         }
@@ -406,6 +443,7 @@ class SaveApiTest {
     @DisplayName("같은 월드에 차를 동시에 여러 번 골라도 오류 없이 한 줄만 남는다")
     void 활성_차량_동시_선택() throws Exception {
         Player buyer = newBuyer(2000);
+        com.ssafy.seoulisland.support.PropertyFixtures.garage(jdbc, buyer.id()); // 차 여러 대: 차고 슬롯
         String firstAsset = (String) save(buyer, finishedJob(buyer, true), newKey()).body().get("assetId");
         String secondAsset = (String) save(buyer, finishedJob(buyer, true), newKey()).body().get("assetId");
         String worldId = worldId();
@@ -423,6 +461,7 @@ class SaveApiTest {
     @DisplayName("월드에 쓸 차를 고르고 바꿀 수 있다")
     void 활성_차량_선택과_변경() {
         Player buyer = newBuyer(2000);
+        com.ssafy.seoulisland.support.PropertyFixtures.garage(jdbc, buyer.id()); // 차 여러 대: 차고 슬롯
         String firstAsset = (String) save(buyer, finishedJob(buyer, true), newKey()).body().get("assetId");
         String secondAsset = (String) save(buyer, finishedJob(buyer, true), newKey()).body().get("assetId");
         String worldId = worldId();
@@ -540,9 +579,9 @@ class SaveApiTest {
                 Map.of("vehicleAssetId", assetId), player.session());
     }
 
-    private List<Integer> race(Callable<Integer> call, int threads) throws Exception {
+    private <T> List<T> race(Callable<T> call, int threads) throws Exception {
         try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
-            List<Future<Integer>> futures = pool.invokeAll(java.util.Collections.nCopies(threads, call));
+            List<Future<T>> futures = pool.invokeAll(java.util.Collections.nCopies(threads, call));
             return futures.stream().map(future -> {
                 try {
                     return future.get();

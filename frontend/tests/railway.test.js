@@ -1,33 +1,33 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SeoulMap, geo, T, WK, ZN, NX } from '../src/game/seoulMap.js';
+import { SeoulMap, T, WK, NX } from '../src/game/seoulMap.js';
 import { STATIONS } from '../src/game/subwayStations.js';
-import { eraseLoops, planRailTiles, railLine, selfCrossings } from '../src/game/railPlan.js';
+import { eraseLoops, selfCrossings, RAIL_STEP, RAMP_SAMPLES, PORTAL_H, DECK, CLEARANCE } from '../src/game/railPlan.js';
 
 const map = new SeoulMap();
-// 역 자리: 실제 위치에서 가장 가까운 걸을 수 있는 땅 칸 (subway.js 처럼)
-const anchors = STATIONS.map((st) => {
-  const [cx, cz] = geo(st.lon, st.lat);
-  for (let r = 0; r < 12; r += 0.5) for (let a = 0; a < 6.28; a += 0.2) {
-    const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, k = map.i(...map.t(x, z));
-    if (map.isLand(k) && map.zone[k] !== ZN.LANDMARK && !map.express[k]) return { ...st, x, z };
-  }
-  throw new Error(`no spot for ${st.name}`);
-});
-const tiles = planRailTiles(map, anchors);
-const line = railLine(tiles);
+const plan = map.transport;
+const tiles = [...plan.railTiles];
+const line = plan.railSamples.map((s) => [s.x, s.z]);
 
 test('the green loop line never crosses itself', () => {
-  assert.ok(tiles?.length > 100);
+  assert.ok(tiles.length > 100);
   assert.deepEqual(selfCrossings(line), []);
 });
 
-// 승강장은 선로에서 가장 가까운 점 옆에 세우므로, 꼬인 갈래를 잘라 낸 역(잠실)도 몇 칸 안이면 됨
-test('every station stays near the loop', () => {
-  for (const a of anchors) {
-    const d = Math.min(...line.map(([x, z]) => Math.hypot(x - a.x, z - a.z)));
-    assert.ok(d < 4, `${a.name} is ${d.toFixed(1)} tiles from the track`);
+// 역 순서(시청 → 왕십리 → 잠실 → 강남 → 신도림 → 홍대입구)를 지키고, 승강장은 선로 바로 옆
+test('every station stays on the loop in the real Line 2 order', () => {
+  const order = STATIONS.map((st) => plan.stationAnchors.find((a) => a.id === st.id));
+  for (const a of order) {
+    assert.ok(a, 'station missing from the plan');
+    const s = plan.railSamples[a.sample];
+    assert.ok(Math.hypot(s.x - a.x, s.z - a.z) < 4, `${a.name} is off the track`);
+    assert.ok(Math.abs(Math.hypot(a.platformX - s.x, a.platformZ - s.z) - 2.4) < 1e-6, `${a.name} platform is not beside the track`);
+    assert.ok(s.h < 0.2, `${a.name} platform sits under an elevated section`);
   }
+  const idx = order.map((a) => a.sample), n = plan.railSamples.length;
+  const forward = idx.every((v, i) => i === 0 || (v - idx[i - 1] + n) % n < n / 2);
+  const backward = idx.every((v, i) => i === 0 || (idx[i - 1] - v + n) % n < n / 2);
+  assert.ok(forward || backward, `stations out of order: ${idx.join(',')}`);
 });
 
 test('track tiles are continuous and cross the Han only on rail bridges', () => {
@@ -46,6 +46,21 @@ test('track tiles are continuous and cross the Han only on rail bridges', () => 
 test('the line does not run along the car-only riverside road', () => {
   const onRoad = tiles.filter((k) => map.express[k] === 1).length;
   assert.ok(onRoad <= 12, `${onRoad} track tiles on the expressway`);
+  // 강변도로를 건너는 칸은 한강 높이 고가 (차가 밑으로 지나감)
+  for (const s of plan.railSamples) {
+    const [x, z] = map.t(s.x, s.z);
+    if (map.express[map.i(x, z)]) assert.ok(s.h - DECK >= CLEARANCE, 'rail at grade on the expressway');
+  }
+});
+
+test('overpass ramps rise smoothly over RAMP_SAMPLES and stay level across each portal', () => {
+  const n = plan.railSamples.length, H = (i) => plan.railSamples[(i + n) % n].h;
+  for (let i = 0; i < n; i++) assert.ok(Math.abs(H(i + 1) - H(i)) <= PORTAL_H / RAMP_SAMPLES * 1.6 + 0.2, `ramp too steep at sample ${i}`);
+  for (const c of plan.railCrossings) {
+    for (let d = -c.plateau; d <= c.plateau; d++) assert.ok(H(c.railSample + d) >= PORTAL_H - 1e-6);
+    assert.ok(H(c.railSample - c.plateau - RAMP_SAMPLES - 1) < PORTAL_H, 'ramp never comes down');
+  }
+  assert.equal(RAIL_STEP, 0.5);
 });
 
 test('eraseLoops removes a short spur but keeps a straight run', () => {

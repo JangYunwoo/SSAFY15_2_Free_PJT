@@ -19,7 +19,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 import com.ssafy.seoulisland.support.S3MockInitializer;
 
 /**
- * V26 스키마가 앱 검사와 별개로 지키는 것 (MigrationAndConstraintTest 와 같은 방식 — 실제 PostgreSQL 을 직접 두드린다).
+ * V28 스키마가 앱 검사와 별개로 지키는 것 (MigrationAndConstraintTest 와 같은 방식 — 실제 PostgreSQL 을 직접 두드린다).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")

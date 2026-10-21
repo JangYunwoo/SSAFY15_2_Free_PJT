@@ -66,11 +66,69 @@ class PropertyPostgresTest {
     /** 테스트마다 자기 필지를 만든다 (시드 필지와 다른 테스트에 영향 없게). */
     UUID parcel(long price) {
         UUID id=UUID.randomUUID();
-        db.sql("INSERT INTO property_parcels(id,parcel_code,name,district,property_type,base_price,furniture_allowance,sort_order) VALUES(?,?,?,?,'STUDIO',?,CAST(? AS jsonb),1000)")
+        db.sql("INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,furniture_allowance,sort_order) VALUES(?,?,?,?,'STUDIO','SMALL_GARAGE',?,CAST(? AS jsonb),1000)")
             .params(id,"T-"+id.toString().substring(0,8),"테스트 "+id.toString().substring(0,4),"종로구",price,ALLOWANCE).update();
         return id;
     }
     long count(String sql,Object... params) { return db.sql(sql).params(params).query(Long.class).single(); }
+
+    UUID parcel(String type,String propertyClass,long price) {
+        UUID id=parcel(price);
+        db.sql("UPDATE property_parcels SET property_type=?,property_class=? WHERE id=?").params(type,propertyClass,id).update();
+        return id;
+    }
+
+    /** 구매 → 주차 → 수익 → 이동 → 판매 → 재접속. 인증 · Controller · Service · DB 를 모두 지난다. */
+    @Test void full_journey_buy_park_earn_move_sell_and_reconnect() throws Exception {
+        User u=new User(); u.coins(10_000);
+        UUID workshopParcel=parcel("DELUXE","WORKSHOP",3000), garageParcel=parcel("STUDIO","SMALL_GARAGE",1500);
+        var listed=find(u.call("GET","/properties",null,null,200),workshopParcel);
+        assertThat(listed.path("propertyClass").asText()).isEqualTo("WORKSHOP");
+        assertThat(listed.path("garageSlots").asInt()).isEqualTo(4);
+        assertThat(listed.path("netHourlyIncome").asLong()).isEqualTo(6);
+        assertThat(listed.path("paybackHours").asLong()).isEqualTo(500);
+        assertThat(u.call("GET","/properties/"+workshopParcel,null,null,200).path("price").asLong()).isEqualTo(3000);
+
+        UUID workshop=UUID.fromString(u.buy(workshopParcel,"j-buy-1",201).path("propertyId").asText());
+        UUID garage=UUID.fromString(u.buy(garageParcel,"j-buy-2",201).path("propertyId").asText());
+        UUID car=UUID.randomUUID();
+        db.sql("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES(?,'VEHICLE',?,'ACTIVE')").params(car,u.player).update();
+        db.sql("INSERT INTO vehicle_instances(owned_asset_id,vehicle_template_id) VALUES(?,(SELECT id FROM vehicle_templates LIMIT 1))").param(car).update();
+
+        var parked=u.call("PUT","/me/vehicles/"+car+"/parking",null,Map.of("propertyId",workshop,"expectedRowVersion",0),200);
+        assertThat(parked.path("rowVersion").asLong()).isEqualTo(1);
+        db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '2 hours 10 minutes' WHERE owned_asset_id=?").param(workshop).update();
+        var claimed=u.call("POST","/me/properties/"+workshop+"/claim-income","j-claim",null,200);
+        assertThat(claimed.path("claimedIncome").asLong()).isEqualTo(12);
+        assertThat(u.call("POST","/me/properties/"+workshop+"/sell","j-sell-early",null,409).path("code").asText()).isEqualTo("PROPERTY_HAS_VEHICLES");
+        var moved=u.call("PUT","/me/vehicles/"+car+"/parking",null,Map.of("propertyId",garage,"expectedRowVersion",1),200);
+        assertThat(moved.path("rowVersion").asLong()).isEqualTo(2);
+        var sold=u.call("POST","/me/properties/"+workshop+"/sell","j-sell",null,200);
+        assertThat(sold.path("payout").asLong()).isEqualTo(2550);
+        assertThat(sold.path("settledIncome").asLong()).isZero();
+        assertThat(sold.path("coinBalance").asLong()).isEqualTo(10_000-3000-1500+12+2550);
+
+        var ledger=new java.util.ArrayList<String>();
+        u.call("GET","/me/coin-transactions",null,null,200).path("items").forEach(t->ledger.add(t.path("reasonType").asText()+":"+t.path("amount").asLong()));
+        assertThat(ledger).containsExactlyInAnyOrder("PROPERTY_BUY:-3000","PROPERTY_BUY:-1500","PROPERTY_INCOME:12","PROPERTY_SELL:2550");
+        assertThat(count("SELECT count(*) FROM asset_transfers WHERE asset_id=? AND transfer_type='SALE' AND from_player_id=? AND to_player_id IS NULL",workshop,u.player)).isEqualTo(1);
+
+        u.reconnect();
+        assertThat(u.balance()).isEqualTo(8062);
+        var mine=u.call("GET","/me/properties",null,null,200);
+        assertThat(mine.path("items").size()).isEqualTo(1);
+        var home=mine.path("items").get(0);
+        assertThat(home.path("propertyId").asText()).isEqualTo(garage.toString());
+        assertThat(home.path("occupancy").asInt()).isEqualTo(1);
+        assertThat(home.path("parkedVehicles").get(0).asText()).isEqualTo(car.toString());
+        assertThat(mine.path("capacity").path("usedSlots").asLong()).isEqualTo(1);
+        assertThat(mine.path("capacity").path("providedSlots").asLong()).isEqualTo(3);
+        assertThat(mine.path("vehicles").get(0).path("rowVersion").asLong()).isEqualTo(2);
+        var history=u.call("GET","/me/property-transfers",null,null,200).path("items");
+        assertThat(history.get(0).path("transferType").asText()).isEqualTo("SALE");
+        assertThat(history.get(0).path("counterparty").asText()).isEqualTo("시스템 매입");
+        assertThat(find(u.call("GET","/properties",null,null,200),workshopParcel).path("status").asText()).isEqualTo("AVAILABLE");
+    }
 
     @Test void purchase_debits_once_and_creates_owned_property_space_and_ledger() throws Exception {
         User u=new User(); u.coins(2000); UUID parcel=parcel(1500);
@@ -286,6 +344,24 @@ class PropertyPostgresTest {
         var codes=new ArrayList<String>(); items.forEach(i->codes.add(i.path("parcelCode").asText()));
         assertThat(codes).contains("JONGNO-101","JONGNO-201","JONGNO-301");
         for(var i:items) assertThat(i.path("price").asLong()).isPositive();
+    }
+
+    @Test void purchased_furniture_can_move_between_homes_without_reusing_the_same_stock() throws Exception {
+        User user=new User(); user.coins(10000);
+        String first=user.buy(parcel(1500),"stock-home-1",201).path("spaceId").asText();
+        String second=user.buy(parcel(1500),"stock-home-2",201).path("spaceId").asText();
+        user.call("POST","/me/customization/purchases","extra-chair",Map.of("itemId","chair_wood","count",1),200);
+        var a=user.call("GET","/spaces/"+first+"/placements",null,null,200);
+        assertThat(a.path("furnitureAllowance").path("chair_wood").asInt()).isEqualTo(3);
+        var chairs=List.of(Map.of("itemId","chair_wood","x",-1,"z",0,"rot",0),Map.of("itemId","chair_wood","x",0,"z",0,"rot",0),Map.of("itemId","chair_wood","x",1,"z",0,"rot",0));
+        user.call("PUT","/spaces/"+first+"/placements",null,Map.of("layoutVersion",0,"items",chairs),200);
+        var b=user.call("GET","/spaces/"+second+"/placements",null,null,200);
+        assertThat(b.path("furnitureAllowance").path("chair_wood").asInt()).isEqualTo(2);
+        user.call("PUT","/spaces/"+second+"/placements",null,Map.of("layoutVersion",0,"items",chairs),422);
+        user.call("PUT","/spaces/"+first+"/placements",null,Map.of("layoutVersion",1,"items",List.of()),200);
+        user.call("PUT","/spaces/"+second+"/placements",null,Map.of("layoutVersion",0,"items",chairs),200);
+        user.reconnect();
+        assertThat(user.call("GET","/spaces/"+second+"/placements",null,null,200).path("items").size()).isEqualTo(3);
     }
 
     private JsonNode find(JsonNode list,UUID parcel) {

@@ -54,12 +54,14 @@ import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.identity.GamePlayer;
 import com.ssafy.seoulisland.identity.GamePlayerRepository;
+import com.ssafy.seoulisland.vehicle.VehicleAppearance;
 import com.ssafy.seoulisland.vehicle.VehicleInstance;
 import com.ssafy.seoulisland.vehicle.VehicleInstanceRepository;
 
 import com.ssafy.seoulisland.storage.ObjectStorage;
 
 import com.ssafy.seoulisland.vehicle.PlayerVehicleSelection;
+import com.ssafy.seoulisland.vehicle.VehicleCapacityPolicy;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -100,6 +102,7 @@ public class SaveService {
     private final GamePlayerRepository players;
     private final BusinessOperationRepository operations;
     private final CoinTransactionRepository coinTransactions;
+    private final VehicleCapacityPolicy capacity;
     private final ObjectMapper json;
     private final CustomizationStore customizations;
 
@@ -108,7 +111,7 @@ public class SaveService {
             AssetFileRepository assetFiles, AssetTransferRepository assetTransfers,
             VehicleInstanceRepository vehicleInstances, GamePlayerRepository players,
             BusinessOperationRepository operations, CoinTransactionRepository coinTransactions,
-            ObjectMapper json, CustomizationStore customizations) {
+            VehicleCapacityPolicy capacity, ObjectMapper json, CustomizationStore customizations) {
         this.jobs = jobs;
         this.artifacts = artifacts;
         this.generatedAssets = generatedAssets;
@@ -119,6 +122,7 @@ public class SaveService {
         this.players = players;
         this.operations = operations;
         this.coinTransactions = coinTransactions;
+        this.capacity = capacity;
         this.json = json;
         this.customizations = customizations;
     }
@@ -159,6 +163,15 @@ public class SaveService {
         // 3) 지갑 잠금
         GamePlayer buyer = players.findByIdForUpdate(playerId).orElseThrow(ApiV1Exception::notFound);
 
+        // 4) 차량 보유 한도. player 잠금 안에서 세므로 마지막 한 칸을 동시에 저장하면 하나만 성공한다.
+        //    부동산 행은 잠그지 않는다 (작업 → artifact → player 순서 유지).
+        VehicleCapacityPolicy.Capacity shortage = capacity.shortage(playerId, 1);
+        if (shortage != null) {
+            throw ApiV1Exception.detailed(ErrorCode.VEHICLE_CAPACITY_EXCEEDED,
+                    "차를 둘 자리가 없어요. 차고가 있는 부동산을 사면 늘어나요.",
+                    "usedSlots", shortage.used(), "providedSlots", shortage.provided());
+        }
+
         VehicleTemplate template = job.getVehicleTemplate();
         ItemDefinition priced = template.getTemplateItem();
         long price = priced.getBasePrice();
@@ -183,7 +196,9 @@ public class SaveService {
 
         generatedAssets.save(new GeneratedAsset(asset.getId(), job, artifact,
                 generationMetadata(job, artifact)));
-        vehicleInstances.save(new VehicleInstance(asset.getId(), template, "{}"));
+        // 외형 편집 능력은 서버 검사기가 이 GLB 에서 직접 확인해 둔 값만 옮긴다 (요청 중 GLB 를 다시 열지 않음).
+        vehicleInstances.save(new VehicleInstance(asset.getId(), template, "{}",
+                VehicleAppearance.capabilityJsonFromValidationReport(artifact.getValidationReportJson(), json)));
         assetTransfers.save(new AssetTransfer(asset, null, buyer, TransferType.CREATE, operation));
 
         linkPermanentFiles(asset, artifact);
@@ -341,6 +356,9 @@ public class SaveService {
                     signed(files.get(AssetFileRole.GLB), storage, previewTtl),
                     signed(files.get(AssetFileRole.THUMBNAIL), storage, previewTtl),
                     asset.getCreatedAt(),
+                    instance == null ? null : appearanceView(instance),
+                    instance == null ? null : instance.getAppearanceRevision(),
+                    instance == null ? null : capabilityView(instance),
                     instance == null ? CustomizationStore.GLB : instance.getAppearanceKind(),
                     procedural,
                     procedural ? instance.getActiveCustomizationId() : null);
@@ -392,24 +410,36 @@ public class SaveService {
         // 월드 입장마다 부르는 경로라 파일·템플릿을 fetch join 으로 한 번씩만 읽는다.
         Map<AssetFileRole, AssetFile> files = assetFiles.findWithFilesByAssetIds(List.of(asset.getId())).stream()
                 .collect(java.util.stream.Collectors.toMap(AssetFile::getFileRole, file -> file, (a, b) -> a));
-        Optional<VehicleInstance> found = vehicleInstances.findWithTemplateByAssetIds(List.of(asset.getId()))
-                .stream().findFirst();
-        VehicleTemplateDetail template = found
-                .map(instance -> {
-                    VehicleTemplate tpl = instance.getVehicleTemplate();
-                    return new VehicleTemplateDetail(tpl.getCode(), tpl.getVersion(),
-                            readJson(tpl.getPhysicsConfigJson()), readJson(tpl.getAttachmentConfigJson()));
-                })
-                .orElse(null);
+        VehicleInstance instance = vehicleInstances.findWithTemplateByAssetIds(List.of(asset.getId()))
+                .stream().findFirst().orElse(null);
+        VehicleTemplateDetail template = null;
+        if (instance != null) {
+            VehicleTemplate tpl = instance.getVehicleTemplate();
+            template = new VehicleTemplateDetail(tpl.getCode(), tpl.getVersion(),
+                    readJson(tpl.getPhysicsConfigJson()), readJson(tpl.getAttachmentConfigJson()));
+        }
         return new ActiveVehicleDetail(
                 selection.getWorld().getId(),
                 asset.getId(),
                 template,
                 signed(files.get(AssetFileRole.GLB), storage, previewTtl),
                 signed(files.get(AssetFileRole.THUMBNAIL), storage, previewTtl),
-                found.map(VehicleInstance::getAppearanceKind).orElse(CustomizationStore.GLB),
-                activeCustomization(asset.getOwnerPlayer().getId(), asset.getId()),
-                selection.getUpdatedAt());
+                selection.getUpdatedAt(),
+                instance == null ? null : appearanceView(instance),
+                instance == null ? null : instance.getAppearanceRevision(),
+                instance == null ? null : capabilityView(instance),
+                instance == null ? CustomizationStore.GLB : instance.getAppearanceKind(),
+                activeCustomization(asset.getOwnerPlayer().getId(), asset.getId()));
+    }
+
+    /** 저장된 외형 (깨졌으면 원본 색으로 읽는다 — 게임 입장을 막지 않는다) */
+    private Map<String, Object> appearanceView(VehicleInstance instance) {
+        return VehicleAppearance.read(instance.getAppearanceConfigJson(), json).view();
+    }
+
+    /** 외형 편집 능력 (허용 목록 밖의 값은 unsupported) */
+    private Map<String, Object> capabilityView(VehicleInstance instance) {
+        return VehicleAppearance.readCapability(instance.getAppearanceCapabilityJson(), json).view();
     }
 
     /**

@@ -17,6 +17,8 @@ import numpy as np
 from scipy.ndimage import map_coordinates, maximum_filter
 from scipy.spatial import cKDTree
 
+from .appearance import PAINT_ATTRIBUTE
+
 
 # Image-right vector, direction from the object towards the camera.
 BASES = {
@@ -131,13 +133,17 @@ def project_colors(mesh, images, fill=None):
     return colors.astype(np.float32), {"coverage": float(observed.mean()), "views": used_views}
 
 
-def export_color_glb(mesh, linear_colors, extras=None):
+def export_color_glb(mesh, linear_colors, extras=None, paint_weights=None):
     """Append float colour data, preserving the exported positions and indices.
 
     `linear_colors` may be None (uncoloured export). `extras` lands on the
     default scene, which three's GLTFLoader exposes as `scene.userData`.
     A colour array that does not match the exported vertex count raises
     instead of producing a GLB whose colours belong to other vertices.
+
+    `paint_weights` (one finite 0..1 float per vertex) is written as the
+    `_SI_PAINT_0` SCALAR FLOAT attribute (see `appearance`). Wrong length or
+    an out-of-range value raises: a half-valid paint mask must never ship.
     """
     original = mesh.export(file_type="glb")
     json_length = struct.unpack_from("<I", original, 12)[0]
@@ -148,6 +154,24 @@ def export_color_glb(mesh, linear_colors, extras=None):
     if extras:
         scene = tree.get("scene", 0)
         tree["scenes"][scene].setdefault("extras", {}).update(extras)
+    if paint_weights is not None:
+        primitives = tree["meshes"][0]["primitives"]
+        if len(tree["meshes"]) != 1 or len(primitives) != 1:
+            raise ValueError("paint export expects exactly one mesh primitive")
+        positions = tree["accessors"][primitives[0]["attributes"]["POSITION"]]["count"]
+        weights = np.asarray(paint_weights, dtype=np.float64)
+        if weights.shape != (positions,):
+            raise ValueError(f"paint weights {weights.shape} do not match {positions} exported vertices")
+        if not np.isfinite(weights).all() or weights.min() < 0.0 or weights.max() > 1.0:
+            raise ValueError("paint weights must be finite and in [0, 1]")
+        weight_bytes = weights.astype("<f4").tobytes()
+        view = len(tree["bufferViews"])
+        accessor = len(tree["accessors"])
+        tree["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(weight_bytes), "target": 34962})
+        tree["accessors"].append({"bufferView": view, "componentType": 5126, "count": positions, "type": "SCALAR",
+                                  "min": [float(weights.min())], "max": [float(weights.max())]})
+        primitives[0]["attributes"][PAINT_ATTRIBUTE] = accessor
+        binary += weight_bytes
     if linear_colors is not None:
         primitives = tree["meshes"][0]["primitives"]
         if len(tree["meshes"]) != 1 or len(primitives) != 1:

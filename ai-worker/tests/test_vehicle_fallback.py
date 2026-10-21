@@ -15,6 +15,7 @@ from PIL import Image
 
 import drawing_fixtures as fx
 from seoulisland_worker.drawing import read_drawing
+from seoulisland_worker.glb_check import inspect_glb
 from seoulisland_worker.palette import linear_to_srgb
 from seoulisland_worker.providers import GeneratedMesh
 from seoulisland_worker.vehicle_template import build_template_car
@@ -86,7 +87,13 @@ class HybridCase(LoopContractCase):
     def assert_contract(self, body: str) -> None:
         tree, _ = glb_parts(self.glb)
         extras = tree["scenes"][tree.get("scene", 0)]["extras"]["seoulislandVehicle"]
-        self.assertEqual(extras, {"contract": "seoulisland-vehicle-v2", "wheels": "embedded", "body": body})
+        expected = {"contract": "seoulisland-vehicle-v3", "wheels": "embedded", "body": body}
+        # Only the template car knows its parts, so only it declares a paint mask.
+        if body == "template":
+            expected["appearance"] = {"version": 1, "primaryPaint": {"kind": "vertex-weight-v1", "attribute": "_SI_PAINT_0"}}
+        self.assertEqual(extras, expected)
+        self.assertEqual(inspect_glb(self.glb).primary_paint, "vertex-weight-v1" if body == "template" else "unsupported")
+        self.assertEqual("_SI_PAINT_0" in tree["meshes"][0]["primitives"][0]["attributes"], body == "template")
 
     def red_share(self) -> float:
         image = self.thumbnail

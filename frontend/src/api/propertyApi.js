@@ -5,15 +5,33 @@
 import { call } from './v1.js';
 
 export const propertyApi = {
-  // GET /properties → { items: [{ parcelId, parcelCode, name, district, propertyType, price, status: AVAILABLE|SOLD|MINE|UNAVAILABLE, furnitureAllowance }] }
+  // GET /properties → { maxProperties, heldProperties, items: [{ parcelId, name, district, propertyType, propertyClass, classDisplayName,
+  //   price, garageSlots, hourlyIncome, hourlyMaintenance, netHourlyIncome, paybackHours, status: AVAILABLE|SOLD|MINE|UNAVAILABLE,
+  //   requirements: { maxProperties, heldProperties, coinBalance, blockers: [PROPERTY_LIMIT_REACHED|INSUFFICIENT_COIN] }, furnitureAllowance }] }
   parcels: () => call('GET', '/properties'),
+  // GET /properties/{id} → 위 항목 하나. 구매 확인 직전에 서버 가격을 다시 받음
+  parcel: (parcelId) => call('GET', `/properties/${encodeURIComponent(parcelId)}`),
   // POST /property-parcels/{id}/purchase + Idempotency-Key (본문 없음) → 201 { propertyId, spaceId, price, coinBalance }
   //  422 INSUFFICIENT_COIN · 409 ALREADY_OWNED | PARCEL_SOLD | PARCEL_NOT_FOR_SALE
   purchase: (parcelId, key) => call('POST', `/property-parcels/${encodeURIComponent(parcelId)}/purchase`, null, key),
   // 서버 카탈로그 가격으로 한 개 구매. 재시도 시 같은 Idempotency-Key 사용.
   purchaseFurniture: (itemId, key) => call('POST', `/furniture/${encodeURIComponent(itemId)}/purchase`, null, key),
-  // GET /me/properties → { items: [{ propertyId, parcelId, name, spaceId, layoutVersion, ... }] }
+  // GET /me/properties → { serverTime, maxProperties, heldProperties, capacity: { usedSlots, providedSlots, freeSlots },
+  //   items: [{ propertyId, parcelId, name, spaceId, layoutVersion, propertyClass, status, garageSlots, occupancy, parkedVehicles,
+  //     claimableIncome, incomeCalculatedAt, sellQuote: { currentPrice, gross, fee, payout, paybackHours }, canSell, sellBlockers: [{ code, message, details }] }],
+  //   vehicles: [{ vehicleAssetId, status, parkedPropertyId, rowVersion, templateCode }] }
   mine: () => call('GET', '/me/properties'),
+  // POST /me/properties/{id}/claim-income + Idempotency-Key → 200 { claimedIncome, wholeHours, incomeCalculatedAt, coinBalance }
+  claimIncome: (propertyId, key) => call('POST', `/me/properties/${encodeURIComponent(propertyId)}/claim-income`, null, key),
+  // POST /me/properties/{id}/sell + Idempotency-Key → 200 { payout, fee, gross, settledIncome, coinBalance }
+  //  409 PROPERTY_HAS_VEHICLES | PROPERTY_COLLATERALIZED | VEHICLE_CAPACITY_EXCEEDED | PROPERTY_ALREADY_SOLD
+  sell: (propertyId, key) => call('POST', `/me/properties/${encodeURIComponent(propertyId)}/sell`, null, key),
+  // PUT /me/vehicles/{id}/parking { propertyId: uuid|null, expectedRowVersion } → { parkedPropertyId, rowVersion, changed }
+  //  409 STALE_VEHICLE_VERSION | GARAGE_FULL
+  park: (vehicleAssetId, propertyId, expectedRowVersion) =>
+    call('PUT', `/me/vehicles/${encodeURIComponent(vehicleAssetId)}/parking`, { propertyId: propertyId ?? null, expectedRowVersion }),
+  // GET /me/property-transfers → { items: [{ transferType: CREATE|SALE, counterparty, propertyName, createdAt }] }
+  transfers: () => call('GET', '/me/property-transfers'),
   // GET /me/space-presence → { spaceId, returnPosition } | null (204)
   presence: () => call('GET', '/me/space-presence'),
   // POST /spaces/{id}/enter { returnPosition: {x,z,ry} } → { spaceId, name, layoutVersion, furnitureAllowance, items, returnPosition }

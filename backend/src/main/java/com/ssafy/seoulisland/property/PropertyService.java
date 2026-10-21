@@ -26,7 +26,10 @@ import tools.jackson.databind.json.JsonMapper;
  * players 행을 먼저 잡는 것은 {@link BusinessOperations} 의 약속이고, 같은 사람의 겹친 요청도 여기서 줄 선다.
  * 서로 다른 사람이 같은 필지를 사면 parcel 행 잠금에서 줄 서고, 늦은 쪽은 이미 팔린 것을 본다.
  * 마지막 안전장치는 "지금 누가 가진 집"(released_at IS NULL) 안에서의 parcel_id 유일 조건이다 (V24).
- * 대출을 못 갚아 압류된 집은 {@link #release} 로 풀려 같은 필지를 다시 분양한다.
+ * 판매·압류로 끝난 집은 {@link #terminate} 로 풀려 같은 필지를 다시 분양한다. 판매·압류의 정책 검사와
+ * 수익 정산·주차 해제는 {@link PropertyEconomyService} 와 대출 압류가 먼저 한다.
+ *
+ * <p>목록·내 부동산 조회는 {@link PropertyEconomyService} 가 한다.
  *
  * <p>남의 공간은 존재 여부도 알려 주지 않는다 (404).
  */
@@ -43,72 +46,16 @@ public class PropertyService {
     private final BusinessOperations operations;
     private final ItemCatalog catalog;
     private final JsonMapper json;
+    private final PropertyClock clock;
 
-    public PropertyService(JdbcClient db, BusinessOperations operations, ItemCatalog catalog, JsonMapper json) {
-        this.db = db; this.operations = operations; this.catalog = catalog; this.json = json;
+    /** 한 플레이어가 동시에 보유할 수 있는 부동산 수 (ACTIVE · SUSPENDED, 아직 풀리지 않은 것). */
+    public static final int MAX_HELD = 5;
+
+    public PropertyService(JdbcClient db, BusinessOperations operations, ItemCatalog catalog, JsonMapper json, PropertyClock clock) {
+        this.db = db; this.operations = operations; this.catalog = catalog; this.json = json; this.clock = clock;
     }
 
     public record Placement(String itemId, double x, double z, int rot) {}
-
-    // --- 조회 ----------------------------------------------------------------
-
-    @Transactional(readOnly = true)
-    public Map<String, Object> parcels(UUID account) {
-        UUID p = player(account, false);
-        var items = db.sql("""
-            SELECT pp.id, pp.parcel_code, pp.name, pp.district, pp.property_type, pp.base_price, pp.sale_status,
-                   pp.furniture_allowance::text AS allowance, oa.owner_player_id AS owner
-            FROM property_parcels pp
-            LEFT JOIN property_instances pi ON pi.parcel_id = pp.id AND pi.released_at IS NULL
-            LEFT JOIN owned_assets oa ON oa.id = pi.owned_asset_id
-            WHERE pp.sale_status <> 'DISABLED'
-            ORDER BY pp.sort_order, pp.parcel_code
-            """).query((rs, i) -> {
-                Object owner = rs.getObject("owner");
-                String status = owner == null ? ("AVAILABLE".equals(rs.getString("sale_status")) ? "AVAILABLE" : "UNAVAILABLE")
-                        : p.equals(owner) ? "MINE" : "SOLD";
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("parcelId", rs.getObject("id"));
-                m.put("parcelCode", rs.getString("parcel_code"));
-                m.put("name", rs.getString("name"));
-                m.put("district", rs.getString("district"));
-                m.put("propertyType", rs.getString("property_type"));
-                m.put("price", rs.getLong("base_price"));
-                m.put("status", status);
-                m.put("furnitureAllowance", json.readTree(rs.getString("allowance")));
-                return m;
-            }).list();
-        return Map.of("items", items);
-    }
-
-    @Transactional(readOnly = true)
-    public Map<String, Object> mine(UUID account) {
-        UUID p = player(account, false);
-        var items = db.sql("""
-            SELECT oa.id AS property_id, pp.id AS parcel_id, pp.parcel_code, pp.name, pp.district, pi.property_type,
-                   pi.purchase_price, pi.created_at, si.id AS space_id, si.layout_version
-            FROM owned_assets oa
-            JOIN property_instances pi ON pi.owned_asset_id = oa.id
-            JOIN property_parcels pp ON pp.id = pi.parcel_id
-            JOIN space_instances si ON si.property_asset_id = oa.id
-            WHERE oa.owner_player_id = ? AND oa.asset_type = 'PROPERTY' AND oa.lifecycle_status = 'ACTIVE'
-            ORDER BY pi.created_at, oa.id
-            """).param(p).query((rs, i) -> {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("propertyId", rs.getObject("property_id"));
-                m.put("parcelId", rs.getObject("parcel_id"));
-                m.put("parcelCode", rs.getString("parcel_code"));
-                m.put("name", rs.getString("name"));
-                m.put("district", rs.getString("district"));
-                m.put("propertyType", rs.getString("property_type"));
-                m.put("purchasePrice", rs.getLong("purchase_price"));
-                m.put("purchasedAt", rs.getObject("created_at", java.time.OffsetDateTime.class).toString());
-                m.put("spaceId", rs.getObject("space_id"));
-                m.put("layoutVersion", rs.getLong("layout_version"));
-                return m;
-            }).list();
-        return Map.of("items", items);
-    }
 
     // --- 구매 ----------------------------------------------------------------
 
@@ -122,6 +69,8 @@ public class PropertyService {
     /**
      * 분양 한 건 (결제·자산·소유권·공간). 호출자는 같은 트랜잭션에서 p 의 players 행을 잠그고
      * {@link BusinessOperations} 작업(op) 안에서 부른다. 주택담보대출은 대출금을 먼저 넣고 이걸 부른다.
+     * 보유 한도({@link #MAX_HELD})는 현금·담보 구매가 함께 쓰는 여기서만 검사한다.
+     * 매 구매는 새 property_instances 행이고, 수익 커서는 지금(DB 시각)에서 시작한다.
      */
     public Map<String, Object> buyParcel(UUID p, UUID parcelId, UUID op) {
         var parcel = db.sql("SELECT base_price, sale_status, property_type FROM property_parcels WHERE id=? FOR UPDATE")
@@ -138,6 +87,10 @@ public class PropertyService {
                     : new ApiProblem(409, "PARCEL_SOLD", "다른 주민이 먼저 산 집입니다.");
         if (!"AVAILABLE".equals(parcel[1]))
             throw new ApiProblem(409, "PARCEL_NOT_FOR_SALE", "지금은 팔지 않는 집입니다.");
+        long held = heldCount(p);
+        if (held >= MAX_HELD)
+            throw new ApiProblem(409, "PROPERTY_LIMIT_REACHED", "부동산은 " + MAX_HELD + "개까지 가질 수 있어요. 하나를 팔고 다시 사 주세요.",
+                    Map.of("maxProperties", MAX_HELD, "heldProperties", held));
         long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
         if (balance < price)
             throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.", Map.of("price", price, "coinBalance", balance));
@@ -147,8 +100,8 @@ public class PropertyService {
         UUID asset = UUID.randomUUID(), space = UUID.randomUUID();
         db.sql("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status,tradable) VALUES(?,'PROPERTY',?,'ACTIVE',FALSE)")
                 .params(asset, p).update();
-        db.sql("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price) VALUES(?,?,?,?)")
-                .params(asset, parcelId, parcel[2], price).update();
+        db.sql("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price,income_calculated_at) VALUES(?,?,?,?,?)")
+                .params(asset, parcelId, parcel[2], price, java.sql.Timestamp.from(clock.now())).update();
         db.sql("INSERT INTO space_instances(id,property_asset_id) VALUES(?,?)").params(space, asset).update();
         db.sql("INSERT INTO asset_transfers(id,asset_id,to_player_id,transfer_type,business_operation_id) VALUES(?,?,?,'CREATE',?)")
                 .params(UUID.randomUUID(), asset, p, op).update();
@@ -164,19 +117,29 @@ public class PropertyService {
         return body;
     }
 
+    /** 지금 보유 중인 부동산 수 (보유 한도용). SUSPENDED 도 센다. */
+    public long heldCount(UUID p) {
+        return db.sql("""
+            SELECT count(*) FROM owned_assets oa JOIN property_instances pi ON pi.owned_asset_id = oa.id AND pi.released_at IS NULL
+            WHERE oa.owner_player_id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status IN ('ACTIVE','SUSPENDED')
+            """).param(p).query(Long.class).single();
+    }
+
     /**
-     * 집 압류. 소유 자산을 BURNED 로 닫고, 필지를 다시 분양할 수 있게 풀고, 가구 배치와
-     * 그 집에 들어가 있던 기록을 지운다. 호출자(대출 압류)가 담보 대출 행을 잠근 트랜잭션 안에서 부른다.
+     * 보유 종료 공통 단계 (판매·압류). 정책 검사는 하지 않는다 — 호출자가 소유자·주차·담보·용량을 먼저 확인하고
+     * 미수령 수익을 정산한 뒤, 같은 트랜잭션에서 부동산 행을 잠근 채로 부른다.
+     * 소유 자산을 BURNED 로 닫고, 필지를 다시 분양할 수 있게 풀고, 가구 배치와 그 집에 들어가 있던 기록을 지운다.
+     * 산 가구(inventory_stacks)는 그대로 둔다.
      *
      * @return 풀린 필지 이름 (이미 풀린 집이면 null)
      */
-    public String release(UUID propertyAsset) {
+    public String terminate(UUID propertyAsset) {
         var name = db.sql("""
             SELECT pp.name FROM property_instances pi JOIN property_parcels pp ON pp.id = pi.parcel_id
             WHERE pi.owned_asset_id=? AND pi.released_at IS NULL FOR UPDATE OF pi
             """).param(propertyAsset).query(String.class).optional();
         if (name.isEmpty()) return null;
-        db.sql("UPDATE property_instances SET released_at=now() WHERE owned_asset_id=?").param(propertyAsset).update();
+        db.sql("UPDATE property_instances SET released_at=? WHERE owned_asset_id=?").params(java.sql.Timestamp.from(clock.now()), propertyAsset).update();
         db.sql("UPDATE owned_assets SET lifecycle_status='BURNED',row_version=row_version+1,updated_at=now() WHERE id=?").param(propertyAsset).update();
         db.sql("DELETE FROM player_space_presence WHERE space_id IN (SELECT id FROM space_instances WHERE property_asset_id=?)").param(propertyAsset).update();
         db.sql("DELETE FROM placed_assets WHERE space_id IN (SELECT id FROM space_instances WHERE property_asset_id=?)").param(propertyAsset).update();
@@ -392,6 +355,12 @@ public class PropertyService {
                 .list().forEach(entry -> {
                     if (entry.getKey().startsWith(FURNITURE_CODE_PREFIX))
                         purchased.put(entry.getKey().substring(FURNITURE_CODE_PREFIX.length()), entry.getValue());
+                });
+        // 꾸미기 상점과 집 안 가구 상점의 구매분을 함께 인정한다.
+        db.sql("SELECT item_code,quantity FROM customization_stock WHERE player_id=?").param(s.owner)
+                .query((rs, i) -> Map.entry(rs.getString(1), rs.getInt(2))).list().forEach(entry -> {
+                    var item = catalog.all().stream().filter(candidate -> candidate.id().equals(entry.getKey())).findFirst().orElse(null);
+                    if (item != null && item.furnitureKind()) purchased.merge(entry.getKey(), entry.getValue(), Integer::sum);
                 });
         if (purchased.isEmpty()) return allowed;
 

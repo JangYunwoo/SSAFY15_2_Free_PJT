@@ -35,6 +35,9 @@
 .catch-track { position: relative; }
 .catch-track .zone { position: absolute; left: 43%; width: 24%; top: 0; bottom: 0; background: #7fd14f; }
 .catch-track .perfect { position: absolute; left: 51%; width: 8%; top: 0; bottom: 0; background: #ffd23f; }
+.fielding-bar .catch-track .zone { left: 38%; width: 24%; background: #ffd23f; }
+.fielding-bar .catch-track .perfect { left: 46%; width: 8%; background: #7fd14f; }
+.fielding-bar > span { font-size: 12px; white-space: nowrap; }
 .power-bar .catch-track i.needle { position: absolute; top: -5px; bottom: -5px; width: 4px; height: auto; margin-left: -2px; background: #fff; border: 1px solid var(--ink); }
 .mini-time { font-size: 13px; font-weight: var(--weight); color: #8a5a35; }
 .mini-top > * { white-space: nowrap; }
@@ -361,7 +364,8 @@ button, input { font-family: inherit; color: inherit; }
 .map-search-result span { flex-shrink: 0; font-size: 11px; padding: 3px 6px; border-radius: 6px; background: #f2a73b25; }
 .map-search-result b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
 .map-search-result small { flex-shrink: 0; color: var(--sub); font-size: 11px; }
-.map-search-selected { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 4px 0; font-size: 13px; overflow-wrap: anywhere; }
+.map-search-selected { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 4px 0; font-size: 13px; overflow-wrap: anywhere; }
+.map-search-selected > div { flex: 1 1 100%; }
 .map-search-selected .btn { flex-shrink: 0; font-size: 13px; padding: 7px 10px; margin: 0; }
 .map-search-selected span { color: var(--sub); margin-left: 5px; font-size: 11px; }
 .map-pick > div:first-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -552,6 +556,11 @@ button, input { font-family: inherit; color: inherit; }
 .shop-tabs .chip { font-size: 15px; padding: 5px 14px; }
 .shop-tabs.small .chip { font-size: 13px; padding: 3px 11px; min-height: 26px; }
 .shop-desc { margin: 0; font-size: 13px; color: var(--sub); }
+.furniture-preview { min-width: 0; flex-shrink: 0; }
+.furniture-preview-canvas { height: 140px; background: #e6eee6; border-radius: 16px; overflow: hidden; touch-action: none; }
+.furniture-preview-canvas canvas { display: block; }
+#shopPanel > * { flex-shrink: 0; }
+#shopPanel fieldset { min-width: 0; }
 .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 7px; overflow-y: auto; padding: 2px 2px 6px; min-height: 120px; }
 .item-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; border: none; border-radius: 18px; background: var(--chip); padding: 10px 6px 8px; cursor: pointer; box-shadow: var(--shadow-md); font-size: 13px; text-align: center; }
 .item-card.sel { background: #FFE7A0; outline: 3px solid var(--accent); }
@@ -564,6 +573,16 @@ button, input { font-family: inherit; color: inherit; }
 .realty-info { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .realty-info small { opacity: 0.7; font-size: 12px; }
 .realty-sold { font-size: 13px; opacity: 0.6; }
+.realty-info small.realty-stats { opacity: 0.85; }
+.realty-info small.realty-blocker { opacity: 1; color: #B4473A; font-weight: 600; }
+.realty-row.realty-confirm { background: #FFF0B8; flex-wrap: wrap; }
+.realty-row.realty-owned { flex-wrap: wrap; }
+.realty-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.realty-sold-banner { margin: 0 0 8px; padding: 8px 12px; border-radius: 14px; background: #E3F4EA; font-size: 13px; }
+.realty-vehicles { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding: 10px 12px; border-radius: 18px; background: var(--chip); }
+.realty-vehicle { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.realty-vehicle span { flex: 1; min-width: 140px; }
+.realty-vehicle select { max-width: 200px; }
 /* 서울섬 은행 로또 */
 .lotto { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; }
 .lotto-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; border-radius: 18px; background: var(--chip); padding: 10px 14px; box-shadow: var(--shadow-md, 0 3px 0 var(--shadow)); }
@@ -886,6 +905,8 @@ button.lotto-ball:hover { opacity: 0.85; }
 
 /* 🎨 내 차 만들기 (MVP 3) */
 #garage { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(32, 28, 40, .35); pointer-events: auto; z-index: 7; }
+.drawing-studio-backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(32, 28, 40, .35); pointer-events: auto; z-index: 20; padding: 16px; box-sizing: border-box; }
+.drawing-studio-backdrop > .panel { box-sizing: border-box; max-width: 100%; max-height: calc(100dvh - 32px); }
 .panel.garage { width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 60px); display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 .garage-tabs { display: flex; gap: 8px; }
 .garage-body { display: flex; flex-direction: column; gap: 12px; }
@@ -1058,3 +1079,18 @@ button.lotto-ball:hover { opacity: 0.85; }
   .market-cover-icon { font-size: 56px; }
 }
 @media (prefers-reduced-motion: reduce) { .market-work { transition: none; } .market-work:hover { transform: none; } }
+
+/* 🎨 내 차 색 바꾸기 (차체 단일 색상 MVP) */
+.garage-card-wrap { display: flex; flex-direction: column; gap: 6px; }
+.garage-paint { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; }
+.paint-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(0, 0, 0, 0.2); display: inline-block; }
+.paint-editor { display: flex; flex-direction: column; gap: 10px; }
+.paint-swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.paint-swatch { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.12); cursor: pointer; padding: 0; }
+.paint-swatch.on { box-shadow: 0 0 0 3px var(--green); }
+.paint-swatch:disabled { cursor: not-allowed; opacity: 0.35; }
+.paint-custom { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sub); }
+.paint-custom input { width: 38px; height: 30px; border: none; background: none; padding: 0; cursor: pointer; }
+.paint-custom.off { opacity: 0.4; }
+.paint-reason { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--chip); color: var(--sub); font-size: 14px; text-align: center; }
+.paint-error { color: #d9534f; }
