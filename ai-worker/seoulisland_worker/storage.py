@@ -83,6 +83,7 @@ def download(
                 # is caught too, without buffering the whole thing.
                 data = response.read(max_bytes + 1)
         except urllib.error.HTTPError as error:
+            error.close()  # an HTTPError holds the response socket open
             if error.code >= 500:
                 last = StorageUnavailable(f"GET {redact(url)} -> {error.code}")
                 if attempt < RETRY_ATTEMPTS:

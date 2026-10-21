@@ -344,7 +344,7 @@ class CandidateTests(unittest.TestCase):
 class IsolationTests(unittest.TestCase):
     def test_analysis_imports_no_gpu_or_mesh_stack(self):
         code = (
-            "import sys; import seoulisland_worker.vehicle_image.pipeline; "
+            "import sys; import seoulisland_worker.vehicle_image.runner; "
             "bad = [m for m in ('torch', 'trimesh', 'hy3dgen', 'seoulisland_worker.providers.hunyuan') if m in sys.modules]; "
             "print(','.join(bad)); sys.exit(1 if bad else 0)"
         )

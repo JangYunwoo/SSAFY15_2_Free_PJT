@@ -58,6 +58,7 @@ from .config import WorkerConfig, mask_secret
 from .drawing import Drawing, EmptyDrawing, read_drawing
 from .glb_check import RejectedOutput, inspect_glb
 from .inputs import prepare_image
+from .lease import Heartbeat, JobCancelled
 from .normalize import MeshError, assert_conventions, normalize_vehicle
 from .palette import snap_colors, srgb_to_linear, stylize_colors
 from .photo_colors import export_color_glb
@@ -70,6 +71,9 @@ from .providers import (
     create_provider,
 )
 from .thumbnail import render_thumbnail
+from .vehicle_image.client import VehicleImageClient
+from .vehicle_image.contract import load_contract
+from .vehicle_image.runner import AnalysisRunner
 from .vehicle_quality import evaluate
 from .vehicle_template import build_template_car
 
@@ -86,10 +90,6 @@ STAGES = {
     "OPTIMIZING": 85,
     "VALIDATING": 95,
 }
-
-
-class JobCancelled(Exception):
-    """The backend reported `cancelRequested` on a heartbeat."""
 
 
 class JobTimeout(Exception):
@@ -172,88 +172,6 @@ class JobTrace:
         self._emit(level, f"job_{outcome}", totalMs=_ms(self._clock() - self._started), **fields)
 
 
-class Heartbeat:
-    """Keeps the lease alive while the GPU is busy.
-
-    Both the main thread (at stage boundaries) and the timer thread call
-    `beat`, serialised by a lock so the backend sees one well-ordered stream
-    of progress values. The timer repeats the *current* stage, which is how a
-    twelve-minute generation stays leased without inventing fake progress.
-    """
-
-    def __init__(self, backend: BackendClient, job_id: str, interval: float) -> None:
-        self._backend = backend
-        self._job_id = job_id
-        self._interval = max(interval, 0.01)
-        self._lock = threading.Lock()
-        self._stage = ("PREPROCESSING", STAGES["PREPROCESSING"])
-        self._stop = threading.Event()
-        self._closed = False
-        self._thread: threading.Thread | None = None
-        self.cancel_requested = threading.Event()
-        self.lease_lost = threading.Event()
-
-    def start(self) -> None:
-        self._thread = threading.Thread(
-            target=self._run, name=f"heartbeat-{self._job_id[:8]}", daemon=True
-        )
-        self._thread.start()
-
-    def stop(self) -> None:
-        """Block further heartbeats, then wind the thread down.
-
-        Taking the lock waits out any beat already in flight, and `_closed`
-        rejects every later one. Callers rely on that ordering: a heartbeat
-        arriving *after* `complete` or `fail` would be a liveness ping for a
-        job that no longer exists. Idempotent.
-        """
-        self._stop.set()
-        with self._lock:
-            self._closed = True
-        thread, self._thread = self._thread, None
-        if thread is not None:
-            thread.join(timeout=5.0)
-
-    def beat(self, status: str, percent: int | None = None) -> None:
-        """Report a stage transition synchronously and record it as current."""
-        value = STAGES[status] if percent is None else percent
-        with self._lock:
-            self._stage = (status, value)
-            self._send(status, value)
-
-    def _send(self, status: str, percent: int) -> None:
-        """Caller holds `self._lock`."""
-        if self._closed:
-            return
-        try:
-            response = self._backend.heartbeat(self._job_id, status, percent)
-        except LeaseLost:
-            self.lease_lost.set()
-            self._stop.set()
-            return
-        except (BackendUnavailable, BackendRejected) as error:
-            # The client already retried with backoff. Losing one heartbeat is
-            # survivable — the lease has slack — so keep working and try again
-            # on the next tick rather than killing a half-finished job.
-            LOGGER.warning("heartbeat failed for job %s: %s", self._job_id, error)
-            return
-        if response.get("cancelRequested"):
-            self.cancel_requested.set()
-
-    def _run(self) -> None:
-        while not self._stop.wait(self._interval):
-            with self._lock:
-                status, percent = self._stage
-                self._send(status, percent)
-
-    def check(self) -> None:
-        """Stage-boundary checkpoint: raise if the job must not continue."""
-        if self.lease_lost.is_set():
-            raise LeaseLost(f"lease lost for job {self._job_id}")
-        if self.cancel_requested.is_set():
-            raise JobCancelled(f"job {self._job_id} cancelled by user")
-
-
 class WorkerLoop:
     """Boot once, then poll forever (or for a bounded number of iterations)."""
 
@@ -263,6 +181,7 @@ class WorkerLoop:
         *,
         backend: BackendClient | None = None,
         provider: GenerationProvider | None = None,
+        analysis: AnalysisRunner | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -272,6 +191,20 @@ class WorkerLoop:
         self._sleep = sleep
         self._clock = clock
         self._stopping = threading.Event()
+        # The photo analysis queue has its own client (its own lease token and
+        # attempt) and never touches the GPU. Loading the contract here makes
+        # a missing `shared/vehicle-customization` fail at boot, not per job.
+        self._analysis = analysis
+        if self._analysis is None and config.photo_analysis_enabled:
+            self._analysis = AnalysisRunner(
+                VehicleImageClient(config, sleep=sleep),
+                load_contract(),
+                heartbeat_interval=config.heartbeat_interval_seconds,
+                timeout_seconds=config.photo_analysis_timeout_seconds,
+                http_timeout=config.http_timeout_seconds,
+                clock=clock,
+            )
+        self._analysis_rejected_logged = False
 
     # ------------------------------------------------------------------ boot
 
@@ -322,6 +255,18 @@ class WorkerLoop:
             if max_polls is not None and polls >= max_polls:
                 break
             polls += 1
+            if self._analysis is not None:
+                analysis = self._poll_analysis()
+                if analysis == "ran":
+                    backoff = self._config.poll_interval_seconds
+                    processed += 1
+                    if max_jobs is not None and processed >= max_jobs:
+                        break
+                    continue
+                if analysis == "unavailable":
+                    self._sleep(backoff)
+                    backoff = min(backoff * 2, 60.0)
+                    continue
             try:
                 job = self._backend.claim()
             except BackendUnavailable as error:
@@ -349,11 +294,39 @@ class WorkerLoop:
         LOGGER.info("worker stopped after %d job(s)", processed)
         return processed
 
+    # -------------------------------------------------------------- analysis
+
+    def _poll_analysis(self) -> str:
+        """Try the cheap photo analysis queue first: ``ran``, ``idle``, ``unavailable`` or ``rejected``.
+
+        A rejected claim (bad credentials, or a backend without the analysis
+        API yet) must not stop GLB generation, so it falls through to the
+        generation claim; it is logged once per streak, not once per poll.
+        """
+        assert self._analysis is not None
+        try:
+            job = self._analysis.client.claim()
+        except BackendUnavailable as error:
+            LOGGER.warning("analysis claim failed, backing off: %s", error)
+            return "unavailable"
+        except BackendRejected as error:
+            if not self._analysis_rejected_logged:
+                LOGGER.error("analysis claim rejected (generation continues): %s", error)
+                self._analysis_rejected_logged = True
+            return "rejected"
+        self._analysis_rejected_logged = False
+        if job is None:
+            return "idle"
+        outcome = self._analysis.run(job)
+        LOGGER.info("analysis job %s finished: %s %s", job.job_id, outcome.kind, outcome.detail)
+        return "ran"
+
     # ------------------------------------------------------------------- job
 
     def _run_job(self, job: ClaimedJob) -> _Outcome:
         heartbeat = Heartbeat(
-            self._backend, job.job_id, self._config.heartbeat_interval_seconds
+            self._backend, job.job_id, self._config.heartbeat_interval_seconds,
+            stages=STAGES, initial="PREPROCESSING",
         )
         trace = JobTrace(job, self._provider.name, self._clock)
         trace.claimed()
