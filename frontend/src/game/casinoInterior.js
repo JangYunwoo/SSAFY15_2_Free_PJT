@@ -1,23 +1,49 @@
 // The casino exterior is a landmark; this is its separate, walkable interior scene.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Avatar } from './character.js';
 import { toonMat } from './toon.js';
 import { canvasTexture, signTexture } from './textures.js';
 import { isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
 
 export const CASINO_ROOM = Object.freeze({ halfX: 22, halfZ: 16 });
-// Deliberately leave the southeast side open for later games.
-export const CASINO_MACHINES = Object.freeze([
-  { id: 'slot-west-1', x: -16.4, z: -11, useX: -14.9, accent: '#dd4c51' },
-  { id: 'slot-west-2', x: -16.4, z: -2, useX: -14.9, accent: '#3b9d95' },
-  { id: 'slot-west-3', x: -16.4, z: 8, useX: -14.9, accent: '#467bc1' },
-  { id: 'slot-east-1', x: 16.4, z: -9, useX: 14.9, accent: '#e7a749' },
-  { id: 'slot-east-2', x: 16.4, z: 1, useX: 14.9, accent: '#9e65b1' },
-].map((machine) => ({ ...machine, label: '777 슬롯머신 플레이' })));
+// Five connected three-station banks face the central aisle. The near-right
+// bay stays empty to keep the zone-wall doorway clear.
+const SLOT_SCALE = 1.15 * 1.5;
+export const CASINO_SLOT_BANKS = Object.freeze([
+  { x: -17.2, z: -8.5, turn: Math.PI / 2, scale: SLOT_SCALE },
+  { x: -9.4, z: -8.5, turn: -Math.PI / 2, scale: SLOT_SCALE },
+  { x: -17.2, z: 0, turn: Math.PI / 2, scale: SLOT_SCALE },
+  { x: -9.4, z: 0, turn: -Math.PI / 2, scale: SLOT_SCALE },
+  { x: -17.2, z: 8.5, turn: Math.PI / 2, scale: SLOT_SCALE },
+].map((bank) => Object.freeze(bank)));
+// The source GLB is 3.635 m wide and 1.302 m deep. Quarter turns swap axes.
+export const CASINO_SLOT_COLLIDERS = Object.freeze(CASINO_SLOT_BANKS.map((bank) => Object.freeze({
+  x0: bank.x - (bank.turn > 0 ? 0.59 : 0.72) * bank.scale,
+  x1: bank.x + (bank.turn > 0 ? 0.72 : 0.59) * bank.scale,
+  z0: bank.z - 1.82 * bank.scale,
+  z1: bank.z + 1.82 * bank.scale,
+})));
+// From the cabinet face, the E prompt reaches about 1.36 m (roughly 1.5 avatar widths).
+// Centers sit just outside collision padding, so adjacent stations cover the whole cabinet front.
+export const CASINO_SLOT_INTERACTION = Object.freeze({ faceOffset: 0.36, radius: 1 });
+export const CASINO_MACHINES = Object.freeze(CASINO_SLOT_BANKS.flatMap((bank, bankIndex) =>
+  [-1.1154, 0, 1.1154].map((localX, stationIndex) => ({
+    id: `slot-bank-${bankIndex + 1}-station-${stationIndex + 1}`,
+    bankIndex,
+    x: bank.x,
+    z: bank.z - Math.sin(bank.turn) * localX * bank.scale,
+    useX: bank.turn > 0
+      ? CASINO_SLOT_COLLIDERS[bankIndex].x1 + CASINO_SLOT_INTERACTION.faceOffset
+      : CASINO_SLOT_COLLIDERS[bankIndex].x0 - CASINO_SLOT_INTERACTION.faceOffset,
+    label: '777 슬롯머신 플레이',
+  }))));
+// A full-height wall divides the slot bay from the open games floor.
+// Keep one generous doorway near the entrance, so both zones remain reachable.
+export const CASINO_ZONE_WALL = Object.freeze({ x: -6.5, doorwayZ0: 8, doorwayZ1: 12 });
 export const CASINO_TABLES = Object.freeze([
-  { x: -8.5, z: -7.5, turn: -0.12, felt: '#185347' },
+  // Keep only the table on the right; the two left-side tables are removed.
   { x: 7.5, z: -0.5, turn: 0.18, felt: '#185347' },
-  { x: -8, z: 7.5, turn: 0.14, felt: '#245d68' },
 ]);
 
 const _camLook = new THREE.Vector3();
@@ -173,6 +199,7 @@ export class CasinoInterior {
       }
     }
 
+    this.buildZoneWall();
     for (const table of CASINO_TABLES) this.buildTable(table);
     // The rear bar is scenery for now; it does not claim to offer another game.
     box(6.8, 1.2, 1.2, '#8a4b36', 0, 0.6, -13.9, scene);
@@ -182,7 +209,29 @@ export class CasinoInterior {
       box(0.58, 0.18, 0.58, '#fff0ce', x, 2.9, -15.15, scene);
     }
     this.colliders.push({ x0: -3.7, x1: 3.7, z0: -14.8, z1: -13.1 });
-    for (const machine of CASINO_MACHINES) this.buildMachine(machine);
+    this.buildMachine();
+  }
+
+  buildZoneWall() {
+    const { x, doorwayZ0, doorwayZ1 } = CASINO_ZONE_WALL;
+    const addSegment = (z0, z1) => {
+      const length = z1 - z0;
+      const centerZ = (z0 + z1) / 2;
+      box(0.34, 4.9, length, '#ead8b7', x, 2.45, centerZ, this.scene);
+      box(0.43, 0.16, length, '#bd8944', x, 0.12, centerZ, this.scene);
+      box(0.43, 0.18, length, '#bd8944', x, 4.91, centerZ, this.scene);
+      this.colliders.push({ x0: x - 0.22, x1: x + 0.22, z0, z1 });
+    };
+    addSegment(-CASINO_ROOM.halfZ, doorwayZ0);
+    addSegment(doorwayZ1, CASINO_ROOM.halfZ);
+
+    // Gold-trimmed structural opening, not a low café-style divider.
+    for (const z of [doorwayZ0, doorwayZ1]) {
+      box(0.52, 4.9, 0.42, '#d0a45f', x, 2.45, z, this.scene);
+      box(0.38, 4.66, 0.27, '#fff0ce', x, 2.45, z, this.scene);
+    }
+    box(0.53, 0.52, doorwayZ1 - doorwayZ0, '#d0a45f', x, 4.65,
+      (doorwayZ0 + doorwayZ1) / 2, this.scene);
   }
 
   buildTable({ x, z, turn = 0, felt = '#185347' }) {
@@ -226,29 +275,26 @@ export class CasinoInterior {
     this.colliders.push({ x0: x - 4, x1: x + 4, z0: z - 2.8, z1: z + 2.8 });
   }
 
-  buildMachine({ id, x, z, useX, accent, label }) {
-    const side = Math.sign(x);
-    const group = new THREE.Group();
-    group.position.set(x, 0, z);
-    group.rotation.y = -side * Math.PI / 2;
-    this.scene.add(group);
+  buildMachine() {
+    new GLTFLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}models/triple_slot_machine.glb`).then(({ scene }) => {
+      for (const { x, z, turn, scale } of CASINO_SLOT_BANKS) {
+        const bank = scene.clone(true);
+        bank.position.set(x, 0, z);
+        bank.rotation.y = turn;
+        bank.scale.setScalar(scale);
+        bank.traverse((part) => {
+          if (!part.isMesh) return;
+          part.castShadow = true;
+          part.receiveShadow = true;
+        });
+        this.scene.add(bank);
+      }
+    }).catch((error) => console.error('카지노 슬롯머신 GLB를 불러오지 못했어요', error));
 
-    box(1.45, 0.26, 1.1, '#d7aa61', 0, 0.13, 0, group);
-    box(1.36, 1.85, 1.0, '#34283d', 0, 1.17, 0, group);
-    box(1.46, 0.23, 1.07, '#f1ca76', 0, 2.2, 0, group);
-    box(1.08, 1.0, 0.06, accent, 0, 1.5, 0.54, group);
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.74),
-      toonMat({ map: signTexture('7 7 7', { w: 128, h: 64, bg: accent, fg: '#fff3c1', size: 34 }), emissive: accent, emissiveIntensity: 0.55 }));
-    screen.position.set(0, 1.55, 0.586);
-    group.add(screen);
-    box(0.95, 0.15, 0.2, '#e5b663', 0, 0.72, 0.6, group);
-    for (const sx of [-0.35, 0, 0.35]) box(0.2, 0.11, 0.15, accent, sx, 0.8, 0.73, group);
-    const lamp = new THREE.PointLight('#ffe0a1', 1.1, 3.0);
-    lamp.position.set(0, 2.15, 0.45);
-    group.add(lamp);
-
-    this.colliders.push({ x0: x - 0.65, x1: x + 0.65, z0: z - 0.85, z1: z + 0.85 });
-    this.spots.push({ kind: 'slot', id, x: useX, z, r: 1.2, label });
+    this.colliders.push(...CASINO_SLOT_COLLIDERS);
+    for (const machine of CASINO_MACHINES) {
+      this.spots.push({ kind: 'slot', ...machine, x: machine.useX, r: CASINO_SLOT_INTERACTION.radius });
+    }
   }
 
   setLook(look) {
