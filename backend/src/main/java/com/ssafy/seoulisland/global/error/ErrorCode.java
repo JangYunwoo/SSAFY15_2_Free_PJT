@@ -14,6 +14,10 @@ public enum ErrorCode {
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "요청 값이 올바르지 않습니다."),
     INVALID_VIEW_SET(HttpStatus.BAD_REQUEST, "FRONT 사진 1장이 필요하고 같은 방향을 두 번 넣을 수 없습니다."),
     UNSUPPORTED_FILE(HttpStatus.BAD_REQUEST, "지원하지 않는 파일입니다."),
+    /** Customization v1 schema·크기·stock allowlist·source 전이 위반. details: path, reason (차량 꾸미기) */
+    INVALID_CUSTOMIZATION(HttpStatus.BAD_REQUEST, "꾸미기 데이터가 올바르지 않습니다."),
+    /** decal·cache 파일의 MIME·실제 포맷·해상도·checksum 불일치 (차량 꾸미기) */
+    UNSUPPORTED_IMAGE(HttpStatus.BAD_REQUEST, "쓸 수 없는 이미지입니다."),
 
     /* 401 — 인증 없음·만료 */
     AUTH_REQUIRED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
@@ -23,6 +27,8 @@ public enum ErrorCode {
 
     /* 404 — 대상 없음 또는 타인 리소스 숨김 */
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없습니다."),
+    /** 업로드 파일이 없음·남의 것·finalize(CLEAN) 전. 존재 여부를 드러내지 않으려 404 (차량 꾸미기) */
+    FILE_NOT_OWNED(HttpStatus.NOT_FOUND, "파일을 찾을 수 없습니다."),
 
     /* 409 — 현재 상태 충돌 */
     ALREADY_CLAIMED(HttpStatus.CONFLICT, "이미 처리된 요청입니다."),
@@ -35,6 +41,14 @@ public enum ErrorCode {
     STALE_VERSION(HttpStatus.CONFLICT, "오래된 버전입니다. 최신 상태를 다시 받아 주세요."),
     /** worker lease 토큰·소유자 불일치 또는 만료. (문서에 없는 신규 코드 — D-22) */
     LEASE_INVALID(HttpStatus.CONFLICT, "작업 임대 정보가 올바르지 않습니다."),
+    /* 차량 꾸미기 (docs/api/vehicle-customization-api.md §1.5) */
+    VERSION_CONFLICT(HttpStatus.CONFLICT, "다른 곳에서 먼저 바뀌었습니다. 최신 상태를 다시 받아 주세요."),
+    ACTIVE_CUSTOMIZATION(HttpStatus.CONFLICT, "장착 중인 꾸미기는 지울 수 없습니다."),
+    LAST_CUSTOMIZATION(HttpStatus.CONFLICT, "마지막 꾸미기는 지울 수 없습니다."),
+    PRESET_LIMIT(HttpStatus.CONFLICT, "차 한 대에 꾸미기는 20개까지 저장할 수 있습니다."),
+    ANALYSIS_IN_PROGRESS(HttpStatus.CONFLICT, "진행 중인 사진 분석이 있습니다."),
+    /** 사진 분석 worker 의 lease 만료·fencing token·attempt 불일치 */
+    JOB_LEASE_LOST(HttpStatus.CONFLICT, "작업 임대가 끊겼습니다."),
 
     /* 422 — 업무 규칙 불충족 */
     ARTIFACT_NOT_READY(HttpStatus.UNPROCESSABLE_CONTENT, "검사를 통과한 결과가 아직 없습니다."),

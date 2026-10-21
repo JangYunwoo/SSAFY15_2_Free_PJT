@@ -257,6 +257,12 @@ public class S3ObjectStorage implements ObjectStorage {
         return key(properties.thumbnailPrefix(), jobId, fileId, extension);
     }
 
+    @Override
+    public String customizationKey(UUID playerId, UUID fileId, String extension) {
+        // resultPrefix 아래라 requireManagedKey 의 관리 영역 검사를 그대로 통과한다.
+        return key(properties.resultPrefix() + "/customization", playerId, fileId, extension);
+    }
+
     /** {@code prefix/{ownerOrJobId}/{fileId}.{ext}} — 사용자 입력 문자열은 한 조각도 들어가지 않는다. */
     private String key(String prefix, UUID ownerId, UUID fileId, String extension) {
         Objects.requireNonNull(ownerId, "ownerId");
