@@ -8,6 +8,7 @@ import { walletApi } from '../src/api/walletApi.js';
 const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
 const controller = () => Object.assign(Object.create(FruitQuest.prototype), {
   generation: 1, owner: 'A', run: null, ready: true, busy: false, refreshFlight: null, fruits: [], publish() {},
+  giver: { x: 0, z: 0 }, marker: { sprite: { visible: false }, update(symbol) { this.symbol = symbol; } },
 });
 
 test('old owner refresh and reward responses are discarded after stop/account change', async () => {

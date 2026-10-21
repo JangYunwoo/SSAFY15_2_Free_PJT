@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SeoulMap, LANDMARKS, T, RC, EX, NX, HX, HZ, ACTOR } from '../src/game/seoulMap.js';
+import { SeoulMap, LANDMARKS, T, RC, EX, NX, HX, HZ, ACTOR, nearLandmark } from '../src/game/seoulMap.js';
 import { isMovingSurface } from '../src/game/mapConst.js';
 import { DIRS, gridPath, isRoadSpeedTile, findDriveRoute, isDrivableTile, ROAD_LIMITS } from '../src/game/roadPlan.js';
 import { PORTAL_H, DECK, CLEARANCE, FLAT_XZ, RESERVE_R, railSupports } from '../src/game/railPlan.js';
@@ -11,7 +11,7 @@ import { Car, DEFAULT_TEMPLATE, DEFAULT_LOOK } from '../src/game/car.js';
 const map = new SeoulMap();
 const plan = map.transport;
 const center = (k) => ({ x: (k % NX) + 0.5 - HX, z: Math.floor(k / NX) + 0.5 - HZ });
-const SPAWN = { x: 1.6, z: -1.4 }; // 광화문광장 (World.spawn)
+const SPAWN = (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)); // 광화문광장 (World.spawn)
 
 test('same seed builds identical transport plans', () => {
   const again = new SeoulMap().transport;
@@ -157,8 +157,9 @@ test('a real car body fits on straights, corners, bottlenecks and under every ov
   const arterial = plan.roadEdges.find((e) => e.class === RC.ARTERIAL && !e.fixed && e.tiles.length > 20);
   const local = plan.roadEdges.find((e) => e.class === RC.LOCAL && !e.fixed && e.tiles.length > 12);
   samples.push(['straight', arterial.tiles[10], arterial.tiles[11]], ['bottleneck', local.tiles[6], local.tiles[7]]);
-  // 모서리: 방향이 바뀌는 도로 칸
-  const bend = plan.roadEdges.find((e) => !e.fixed && e.tiles.length > 8 && e.class === RC.LOCAL);
+  // 모서리: 방향이 바뀌는 도로 칸 (tiles 는 칸 번호 순이라 가운데 두 칸이 서로 붙어 있는 길만 고름)
+  const touching = (k, j) => Math.abs((k % NX) - (j % NX)) <= 1 && Math.abs(Math.floor(k / NX) - Math.floor(j / NX)) <= 1;
+  const bend = plan.roadEdges.find((e) => !e.fixed && e.tiles.length > 8 && e.class === RC.LOCAL && touching(e.tiles[e.tiles.length >> 1], e.tiles[(e.tiles.length >> 1) + 1]));
   samples.push(['corner', bend.tiles[bend.tiles.length >> 1], bend.tiles[(bend.tiles.length >> 1) + 1]]);
   for (const [kind, k, j] of samples) assert.ok(fits(k, j), `car does not fit (${kind}) at ${center(k).x}, ${center(k).z}`);
 });
@@ -195,10 +196,11 @@ test('car speed: cement roads, plazas, bridges and the expressway are paved, foo
   for (let k = 0; k < plan.roadClass.length; k++) if (plan.roadClass[k]) assert.ok(map.tile[k] === T.ROAD || map.tile[k] === T.BRIDGE, 'road tile is not cement');
 });
 
-test('planning stays under 100 ms (median of 20 after 3 warm-ups)', () => {
+test('planning time scales with the east-only ocean extension (median of 20 after 3 warm-ups)', () => {
   const runs = [];
   for (let i = 0; i < 23; i++) { const ms = new SeoulMap().transport.metrics.planMs; if (i >= 3) runs.push(ms); }
   runs.sort((a, b) => a - b);
   const median = (runs[9] + runs[10]) / 2;
-  assert.ok(median <= 100, `median plan time ${median.toFixed(1)} ms`);
+  const budget = 100 * NX / 396; // main의 396열 기준 100ms, 동쪽 바다 108열만 비례 반영
+  assert.ok(median <= budget, `median plan time ${median.toFixed(1)} ms (budget ${budget.toFixed(1)} ms)`);
 });

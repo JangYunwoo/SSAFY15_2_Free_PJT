@@ -1,0 +1,151 @@
+{
+  "asset": "compact_hatchback",
+  "blender": "5.2.2 LTS",
+  "triangles": 66438,
+  "render_meshes": 23,
+  "glb_bytes": 3466296,
+  "dimensions_blender_xyz_m": [
+    2.024,
+    3.75,
+    1.588
+  ],
+  "units": "meters",
+  "origin": "center XY, ground Z=0",
+  "front_blender": "-Y",
+  "front_glb": "+Z",
+  "up_glb": "+Y",
+  "spin_axis_local": "X",
+  "steering_axis_glb": "Y",
+  "wheel_forward_spin_glb": "positive X for motion +Z",
+  "wheels": {
+    "FL": {
+      "center_blender": [
+        0.738,
+        -1.14,
+        0.292
+      ],
+      "radius_m": 0.291,
+      "spin_node": "Wheel_FL",
+      "steer_node": "Steer_FL"
+    },
+    "RL": {
+      "center_blender": [
+        0.738,
+        1.16,
+        0.292
+      ],
+      "radius_m": 0.291,
+      "spin_node": "Wheel_RL",
+      "steer_node": null
+    },
+    "FR": {
+      "center_blender": [
+        -0.738,
+        -1.14,
+        0.292
+      ],
+      "radius_m": 0.291,
+      "spin_node": "Wheel_FR",
+      "steer_node": "Steer_FR"
+    },
+    "RR": {
+      "center_blender": [
+        -0.738,
+        1.16,
+        0.292
+      ],
+      "radius_m": 0.291,
+      "spin_node": "Wheel_RR",
+      "steer_node": null
+    }
+  },
+  "lights": {
+    "Headlight_L": {
+      "node": "Light_Headlight_L",
+      "material": "MAT-Headlight_L",
+      "default_emission": 0
+    },
+    "DRL_L": {
+      "node": "Light_DRL_L",
+      "material": "MAT-DRL_L",
+      "default_emission": 0
+    },
+    "Tail_L": {
+      "node": "Light_Tail_L",
+      "material": "MAT-Tail_L",
+      "default_emission": 0
+    },
+    "Brake_L": {
+      "node": "Light_Brake_L",
+      "material": "MAT-Brake_L",
+      "default_emission": 0
+    },
+    "Indicator_Front_L": {
+      "node": "Light_Indicator_Front_L",
+      "material": "MAT-Indicator_Front_L",
+      "default_emission": 0
+    },
+    "Indicator_Rear_L": {
+      "node": "Light_Indicator_Rear_L",
+      "material": "MAT-Indicator_Rear_L",
+      "default_emission": 0
+    },
+    "Reverse_L": {
+      "node": "Light_Reverse_L",
+      "material": "MAT-Reverse_L",
+      "default_emission": 0
+    },
+    "Headlight_R": {
+      "node": "Light_Headlight_R",
+      "material": "MAT-Headlight_R",
+      "default_emission": 0
+    },
+    "DRL_R": {
+      "node": "Light_DRL_R",
+      "material": "MAT-DRL_R",
+      "default_emission": 0
+    },
+    "Tail_R": {
+      "node": "Light_Tail_R",
+      "material": "MAT-Tail_R",
+      "default_emission": 0
+    },
+    "Brake_R": {
+      "node": "Light_Brake_R",
+      "material": "MAT-Brake_R",
+      "default_emission": 0
+    },
+    "Indicator_Front_R": {
+      "node": "Light_Indicator_Front_R",
+      "material": "MAT-Indicator_Front_R",
+      "default_emission": 0
+    },
+    "Indicator_Rear_R": {
+      "node": "Light_Indicator_Rear_R",
+      "material": "MAT-Indicator_Rear_R",
+      "default_emission": 0
+    },
+    "Reverse_R": {
+      "node": "Light_Reverse_R",
+      "material": "MAT-Reverse_R",
+      "default_emission": 0
+    },
+    "Tail_Center": {
+      "node": "Light_Tail_Center",
+      "material": "MAT-Tail_Center",
+      "default_emission": 0
+    },
+    "Brake_Center": {
+      "node": "Light_Brake_Center",
+      "material": "MAT-Brake_Center",
+      "default_emission": 0
+    }
+  },
+  "branding": "none",
+  "animation_clips": [],
+  "notes": [
+    "Reference-inspired stylized geometry, not manufacturer CAD.",
+    "Rigid wheel and light nodes ready for runtime control. No baked driving or physics.",
+    "Opaque tinted windows; no playable cabin. Emissive lenses do not replace engine spotlights."
+  ]
+}

@@ -20,15 +20,19 @@ const _camPos = new THREE.Vector3(), _camLook = new THREE.Vector3();
 
 // 가게 판(#shopPanel)이 덮지 않는 화면 빈 곳: 가운데(NDC x, y)와 화면에서 차지하는 비율(w, h)
 //  style.css: 넓은 화면은 왼쪽, 760px 이하는 아래에 붙음
-function freeArea() {
+// 창이 덮지 않는 빈 곳: x·y 는 빈 곳 가운데 (화면 가운데 0, 가장자리 ±1), w·h 는 화면에 대한 비율
+//  왼쪽 창(가게) → 오른쪽 빈 곳 · 오른쪽 창(옷장) → 왼쪽 빈 곳 · 좁은 화면(아래 창) → 위쪽 빈 곳
+export function freeArea() {
   const el = document.getElementById('shopPanel');
   if (!el) return { x: 0, y: 0, w: 1, h: 1 };
   const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight;
   if (W <= 760) return { x: 0, y: 1 - r.top / H, w: 1, h: r.top / H };
+  if (r.left + r.right > W) return { x: r.left / W - 1, y: 0, w: r.left / W, h: 1 }; // 창 가운데가 화면 오른쪽 (HUD 확대와 상관없이)
   return { x: r.right / W, y: 0, w: 1 - r.right / W, h: 1 };
 }
 
 export const SHOP_INFO = {
+  noryangjin: { title: '노량진 수산시장', wall: '#ffffff', accent: '#3f8cb5', panel: null },
   boutique: {
     title: '성수 편집샵', floor: '#e9d6c0', wall: '#fff8ec', accent: '#7fcb98', panel: 'boutique',
     keeper: { name: '세련', tag: '#3B9E7A', look: npcLook({ type: 'cat', fur: '#3b3b44', shirt: '#ffffff', pants: '#3b3b44', accent: '#ffffff' }) },
@@ -88,10 +92,7 @@ export class Interior {
     this.colliders = [];
     this.spots = [];
     this.buildRoom();
-    // 문 앞 발판 = 나가기
-    const mat = box(1.6, 0.04, 0.8, this.info.accent, 0, 0.03, HALF_Z - 0.1, S);
-    mat.receiveShadow = false;
-    this.spots.push({ kind: 'exit', x: 0, z: HALF_Z - 0.2, r: 1.0, label: '밖으로 나가기' });
+    this.buildEntrance();
     if (this.info.keeper) this.buildKeeper();
     this[`build_${kind}`]?.(owner);
     if (kind === 'home') { this.layout = house.map((h) => ({ ...h })); this.furn = []; this.rebuildFurniture(); }
@@ -108,6 +109,14 @@ export class Interior {
     if (!enabled) { this.editBasePos = null; this.editBaseLook = null; }
     this.editMode = !!enabled;
     if (this.player) this.player.visible = !this.editMode;
+  }
+
+  buildEntrance() {
+    const S = this.scene;
+    // 문 앞 발판 = 나가기
+    const mat = box(1.6, 0.04, 0.8, this.info.accent, 0, 0.03, HALF_Z - 0.1, S);
+    mat.receiveShadow = false;
+    this.spots.push({ kind: 'exit', x: 0, z: HALF_Z - 0.2, r: 1.0, label: '밖으로 나가기' });
   }
 
   // ---------- 방 ----------
@@ -135,7 +144,7 @@ export class Interior {
     box(2.6, 0.95, 0.7, '#fff8ec', 0, 0.48, -2.1, S);
     box(2.7, 0.1, 0.8, this.info.accent, 0, 1.0, -2.1, S);
     this.rect(-1.35, 1.35, -2.5, -1.7);
-    this.keeper = new Avatar(k.look, { height: 1.5 });
+    this.keeper = new Avatar(k.look, { height: 1.7 }); // 내 캐릭터와 같은 키
     this.keeper.root.position.set(0, 0, -2.9);
     S.add(this.keeper.root);
     this.spots.push({ kind: 'keeper', x: 0, z: -1.25, r: 1.3, label: `${k.name}에게 말 걸기`, name: k.name, tag: k.tag, lines: this.info.lines });
@@ -401,7 +410,7 @@ export class Interior {
 
   // ---------- 플레이어 ----------
   setLook(look) {
-    const pos = this.player ? this.player.position.clone() : new THREE.Vector3(0, 0, HALF_Z - 1.2);
+    const pos = this.player ? this.player.position.clone() : new THREE.Vector3(...(this.spawn || [0, 0, HALF_Z - 1.2]));
     const ry = this.player ? this.player.rotation.y : Math.PI;
     if (this.avatar) this.scene.remove(this.avatar.root);
     this.avatar = new Avatar(look, { height: 1.7 });
@@ -414,6 +423,12 @@ export class Interior {
     if (Math.abs(x) > HALF_X - 0.35 || z < -HALF_Z + 0.35 || z > HALF_Z - 0.05) return false;
     for (const c of [...this.colliders, ...this.furnColliders(), ...(this.marketCollider ? [this.marketCollider] : [])]) if (x > c.x0 - 0.3 && x < c.x1 + 0.3 && z > c.z0 - 0.3 && z < c.z1 + 0.3) return false;
     return true;
+  }
+
+  movePlayer(dx, dz) {
+    const p = this.player.position;
+    if (this.canWalk(p.x + dx, p.z)) p.x += dx;
+    if (this.canWalk(p.x, p.z + dz)) p.z += dz;
   }
 
   // 매 프레임: 움직이고 가장 가까운 대상 돌려주기
@@ -439,12 +454,11 @@ export class Interior {
     } else if (moving && !this.editMode) {
       const l = Math.hypot(f, r), sp = 3.8 * dt;
       const dx = (r / l) * sp, dz = (-f / l) * sp;
-      if (this.canWalk(p.x + dx, p.z)) p.x += dx;
-      if (this.canWalk(p.x, p.z + dz)) p.z += dz;
+      this.movePlayer(dx, dz);
       this.yaw = Math.atan2(dx, dz);
     }
     if (mirror) this.yaw = 0;
-    this.avatar.animate(dt, t, { moving: moving && !this.editMode, yaw: this.yaw });
+    this.avatar.animate(dt, t, { moving: moving && !this.editMode, yaw: this.yaw, fidget: true });
     if (this.keeper) {
       const d = Math.hypot(p.x, p.z + 2.9);
       this.keeper.animate(dt, t, { yaw: Math.atan2(p.x, p.z + 2.9), wave: d < 3 && Math.sin(t * 0.9) > 0.6 });
@@ -475,6 +489,10 @@ export class Interior {
       const ly = p.y + focusY - a.y * half;
       wantLook = _camLook.set(lx, ly, p.z);
       wantPos = _camPos.set(lx, ly + d * 0.12, p.z + d); // 살짝 내려다봄
+    } else if (this.cameraPose) {
+      const pose = this.cameraPose(p);
+      wantPos = _camPos.set(...pose.position);
+      wantLook = _camLook.set(...pose.target);
     } else {
       const cx = p.x * 0.35;
       wantPos = _camPos.set(cx, 8.2, 9.6);
@@ -513,7 +531,7 @@ export class Interior {
 
     if (busy || (this.editMode && this.propertyId)) return null;
     let best = null, bd = Infinity;
-    for (const s of this.spots) { const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < s.r && d < bd) { bd = d; best = s; } }
+    for (const s of this.spots) { const d = Math.hypot(s.x - p.x, (s.y || 0) - p.y, s.z - p.z); if (d < s.r && d < bd) { bd = d; best = s; } }
     if (!best && this.kind === 'home' && !this.placing && !this.propertyId) {
       for (const fu of this.furn) {
         const d = Math.hypot(fu.h.x - p.x, fu.h.z - p.z);

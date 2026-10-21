@@ -1,0 +1,28 @@
+{
+  "asset": "dongnimmun_gate",
+  "blender": "5.2.2 LTS",
+  "triangles": 65916,
+  "render_meshes": 32,
+  "glb_bytes": 4607972,
+  "dimensions_blender_xyz_m": [
+    16.53,
+    17.8,
+    14.66
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-inspired miniature, approximate game proportions, not a measured replica.",
+    "Open arch and complete barrel vault; separate site, forecourt pillars, inscription and balustrade groups.",
+    "Photo-order Hangul on front; rear inscription omitted because no rear reference was supplied.",
+    "Embedded authored granite textures; no external files required by GLB."
+  ],
+  "arch_clearance_m": {
+    "width_at_ground": 6.6,
+    "spring_height": 6.8,
+    "crown_height": 10.15,
+    "depth": 4.8
+  }
+}

@@ -4,7 +4,7 @@
 //  World · Railway · Car · 미니맵은 이 결과(map.transport)를 그대로 쓰고 다시 추론하지 않음
 //  기준을 못 맞추면 예전 지도로 조용히 돌아가지 않고 원인과 metrics 를 담아 오류를 던짐
 // ============================================================
-import { NX, NZ, HX, HZ, T, ZN, EX, RC, geo, isMovingSurface } from './mapConst.js';
+import { NX, NZ, HX, HZ, T, ZN, EX, RC, geo, isMovingSurface, W, WXZ } from './mapConst.js';
 import { STATIONS } from './subwayStations.js';
 import {
   planRailTiles, railPassable, railCoreMask, straightenRail, sampleTiles, vertexTiles, railLine, resampleLoop, railReserveMask, riverCorridor, surfaceNear, railHeights, flatOverlapTiles, surfacesNearSample, selfCrossings,
@@ -26,8 +26,10 @@ export function stationSpots(m, ban = surfaceNear(m, RESERVE_R + 1)) {
     return true;
   };
   return STATIONS.map((st) => {
-    const [cx, cz] = geo(st.lon, st.lat);
-    for (let rad = 0; rad <= 20; rad += 0.5) {
+    // 시청역을 독립문 앞 선로의 서쪽 굽이에 붙인다. 광장 바로 옆에
+    // 앵커를 두면 홍대에서 온 선로가 역까지 갔다가 서쪽으로 되접힌다.
+    const [cx, cz] = st.id === 'cityhall' ? WXZ([-17, -1]) : geo(st.lon, st.lat);
+    for (let rad = 0; rad <= W(20); rad += 0.5) {
       const n = Math.max(1, Math.round(rad * 6));
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2, [tx, tz] = m.t(cx + Math.cos(a) * rad, cz + Math.sin(a) * rad);

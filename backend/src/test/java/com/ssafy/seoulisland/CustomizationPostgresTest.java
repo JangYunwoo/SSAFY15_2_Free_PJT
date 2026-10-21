@@ -49,6 +49,58 @@ class CustomizationPostgresTest {
         JsonNode buy(String id,String key,int expected) throws Exception { return call("POST","/me/customization/purchases",key,Map.of("itemId",id,"count",1),expected); }
         JsonNode equip(String slot,String item,int expected) throws Exception { return call("PUT","/me/customization/equipment",UUID.randomUUID().toString(),Map.of("slot",slot,"itemId",item),expected); }
     }
+    @Test void wardrobe_changes_base_look_for_free_and_saves_and_wears_outfits() throws Exception {
+        Browser human=new Browser(), cat=new Browser();
+        human.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f","skin","#ffdcbf"),200);
+        cat.call("PUT","/me/customization/profile",null,Map.of("type","cat","gender","m"),200);
+        db.sql("UPDATE players SET coin_balance=5000 WHERE id=?").param(human.player).update();
+        human.buy("face_smile","face",200); human.equip("faceItem","face_smile",200);
+        human.buy("hair_curly","hair",200); human.equip("hairItem","hair_curly",200);
+        long coins=human.state().path("coins").asLong();
+
+        // 얼굴 · 머리 · 색은 무료 · 얼굴 부위를 고르면 유료 얼굴 아이템을, 머리 모양을 고르면 헤어 아이템을 벗음
+        var look=human.call("PUT","/me/customization/base","face",Map.of("eyes","round","mouth","cat","skin","#d9a273"),200).path("look");
+        assertThat(look.path("eyes").asText()).isEqualTo("round");
+        assertThat(look.path("skin").asText()).isEqualTo("#d9a273");
+        assertThat(look.path("faceItem").asText("none")).isEqualTo("none");
+        assertThat(human.state().path("equipped").has("faceItem")).isFalse();
+        look=human.call("PUT","/me/customization/base","hair",Map.of("hairStyle","ponytail","hair","#f2d38a","shoe","#3b3b44","pants","#4a6fa5"),200).path("look");
+        assertThat(look.path("hairStyle").asText()).isEqualTo("ponytail");
+        assertThat(human.state().path("equipped").has("hairItem")).isFalse();
+        assertThat(human.state().path("coins").asLong()).isEqualTo(coins);
+        // 같은 키 재전송은 처음 응답 · 없는 모양 · 바꿀 수 없는 항목 · 동물 머리 모양은 거절
+        human.call("PUT","/me/customization/base","face",Map.of("eyes","round","mouth","cat","skin","#d9a273"),200);
+        human.call("PUT","/me/customization/base","bad-eyes",Map.of("eyes","laser"),400);
+        human.call("PUT","/me/customization/base","bad-key",Map.of("top","hoodie_yellow"),400);
+        human.call("PUT","/me/customization/base","bad-color",Map.of("shoe","red"),400);
+        cat.call("PUT","/me/customization/base","cat-hair",Map.of("hairStyle","bob"),422);
+        cat.call("PUT","/me/customization/base","cat-fur",Map.of("fur","#a7b0c2"),200);
+
+        // 코디: 지금 입은 옷을 저장 → 갈아입고 → 코디를 입으면 그대로 돌아옴
+        human.buy("hoodie_yellow","hoodie",200); human.equip("top","hoodie_yellow",200);
+        human.buy("cap_red","cap",200); human.equip("hat","cap_red",200);
+        var saved=human.call("POST","/me/customization/outfits",null,Map.of("name","주말 나들이"),201);
+        assertThat(saved.path("outfit").path("top").asText()).isEqualTo("hoodie_yellow");
+        assertThat(saved.path("outfit").path("shoe").asText()).isEqualTo("#3b3b44");
+        human.equip("top","none",200); human.equip("hat","none",200);
+        human.call("PUT","/me/customization/base","shoe2",Map.of("shoe","#ffffff"),200);
+        var worn=human.call("POST","/me/customization/outfits/"+saved.path("id").asText()+"/wear","wear-1",null,200);
+        assertThat(worn.path("look").path("top").asText()).isEqualTo("hoodie_yellow");
+        assertThat(worn.path("look").path("hat").asText()).isEqualTo("cap_red");
+        assertThat(worn.path("look").path("shoe").asText()).isEqualTo("#3b3b44");
+        assertThat(worn.path("missing").size()).isZero();
+        assertThat(human.call("GET","/me/customization/outfits",null,null,200).path("items").size()).isEqualTo(1);
+        // 남의 코디는 못 입고 못 지움 · 이름은 1~20자 · 10개까지
+        cat.call("POST","/me/customization/outfits/"+saved.path("id").asText()+"/wear","steal",null,404);
+        cat.call("DELETE","/me/customization/outfits/"+saved.path("id").asText(),null,null,204);
+        assertThat(human.call("GET","/me/customization/outfits",null,null,200).path("items").size()).isEqualTo(1);
+        human.call("POST","/me/customization/outfits",null,Map.of("name","   "),400);
+        for(int i=2;i<=10;i++) human.call("POST","/me/customization/outfits",null,Map.of("name","코디"+i),201);
+        assertThat(human.call("POST","/me/customization/outfits",null,Map.of("name","열한번째"),422).path("code").asText()).isEqualTo("OUTFIT_LIMIT");
+        human.call("DELETE","/me/customization/outfits/"+saved.path("id").asText(),null,null,204);
+        assertThat(human.call("GET","/me/customization/outfits",null,null,200).path("items").size()).isEqualTo(9);
+    }
+
     @Test void five_accounts_buy_equip_place_logout_and_restore_with_isolation() throws Exception {
         List<Browser> users=new ArrayList<>();
         for(int i=0;i<5;i++) {

@@ -1,17 +1,19 @@
 import { useUi } from '../game/ui.js';
 import Dialog from './Dialog.jsx';
-import CabPanel from './CabPanel.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
-import RankingPanel from './RankingPanel.jsx';
 import BagPanel from './BagPanel.jsx';
 import QuestLog from './QuestLog.jsx';
+import QuestTracker from './QuestTracker.jsx';
 import ShopPanel from './ShopPanel.jsx';
 import PropertyPanel from './PropertyPanel.jsx';
 import GaragePanel from './GaragePanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
 import MapSearch from './MapSearch.jsx';
-import RoomPanel from './RoomPanel.jsx';
 import CasinoPanel from './CasinoPanel.jsx';
+import ExitConfirm from './ExitConfirm.jsx';
+import ChatBox from './ChatBox.jsx';
+import { MARKET_CAMERAS } from '../game/marketCamera.js';
+import Phone from './Phone.jsx';
 
 const ARROWS = { KeyW: 'M6 15 L12 9 L18 15', KeyA: 'M15 6 L9 12 L15 18', KeyS: 'M6 9 L12 15 L18 9', KeyD: 'M9 6 L15 12 L9 18' };
 const LABEL = { KeyW: '앞으로 걷기', KeyA: '왼쪽으로 걷기', KeyS: '뒤로 걷기', KeyD: '오른쪽으로 걷기', ShiftLeft: '초고속 달리기 또는 자동차 터보' };
@@ -28,16 +30,18 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const dialog = useUi((s) => s.dialog);
   const mapBig = useUi((s) => s.mapBig);
   const touring = useUi((s) => s.touring);
-  const show = visible && !touring;
+  const photo = useUi((s) => s.photo);
+  const phone = useUi((s) => s.phone);
+  const news = useUi((s) => (s.social?.unread || 0) + (s.social?.requests || 0) + (s.social?.mail || 0));
+  const show = visible && !touring && !photo;
   const place = useUi((s) => s.place);
   const placing = useUi((s) => s.placing);
+  const marketCamera = useUi((s) => s.marketCamera);
   const propertyActive = useUi((s) => s.propertyActive);
   const propertyEditing = useUi((s) => s.propertyEditing);
   const shop = useUi((s) => s.shop);
   const ride = useUi((s) => s.ride);
   const navigation = useUi((s) => s.navigation);
-  const quest = useUi((s) => s.quest);
-  const storyQuest = useUi((s) => s.storyQuest);
   const driving = useUi((s) => s.driving);
   const speed = useUi((s) => s.speed);
   const express = useUi((s) => s.express);
@@ -52,44 +56,39 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   return (
     <section id="hud" className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
       <div className="hud-tl">
-        <span className="pill" id="zoneP"><span id="area">{inside ? '실내' : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
-        <button type="button" className="pill btn-pill" id="bell" title="가방·벨 내역 (I)" onClick={() => engine?.openBag()}><span className="coin" /><b>{coins.toLocaleString()}</b> 벨
-          {server === 'offline' && <em className="offline" title={account ? "다시 로그인하면 회원 기록을 불러와요. 회원 재화를 로컬에 지급하지 않아요." : "손님 체험은 이 브라우저에 저장돼요."}>{account ? "로그인 필요" : "손님 체험"}</em>}
-          <small aria-hidden="true">🎒 I</small>
-        </button>
-        {quest && !inside && (
-          <button type="button" className={`pill btn-pill quest-pill${quest.status === 'READY_TO_CLAIM' ? ' ready' : ''}`} id="questP" title="퀘스트 수첩 열기 (Q)" onClick={() => engine?.openQuestLog('active')}>
-            <span aria-hidden="true">🍎</span>
-            <span className="quest-text"><b>{quest.current}/{quest.target}</b> {quest.status === 'READY_TO_CLAIM' ? '보리에게 가져가기' : quest.title}</span>
-            <i className="quest-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (quest.current / quest.target) * 100)}%` }} /></i>
+        <div className="hud-status-row" aria-label="현재 위치와 재화">
+          <span className="pill" id="zoneP"><span id="area">{inside ? '실내' : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
+          <button type="button" className="pill btn-pill" id="bell" title="벨 내역 보기" onClick={() => engine?.openBag('coins')}><span className="coin" /><b>{coins.toLocaleString()}</b> 벨
+            {server === 'offline' && <em className="offline" title={account ? "다시 로그인하면 회원 기록을 불러와요. 회원 재화를 로컬에 지급하지 않아요." : "손님 체험은 이 브라우저에 저장돼요."}>{account ? "로그인 필요" : "손님 체험"}</em>}
           </button>
-        )}
-        {storyQuest && !inside && (
-          <button type="button" className={`pill btn-pill quest-pill${storyQuest.status === 'READY_TO_CLAIM' ? ' ready' : ''}`} id="storyP" title="퀘스트 수첩 열기 (Q)" onClick={() => engine?.openQuestLog('active')}>
-            <span aria-hidden="true">🧭</span>
-            <span className="quest-text"><b>{storyQuest.current}/{storyQuest.target}</b> {storyQuest.next ? `${storyQuest.title} · ${storyQuest.next}` : storyQuest.title}</span>
-            <i className="quest-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (storyQuest.current / storyQuest.target) * 100)}%` }} /></i>
-          </button>
-        )}
-        <ResidentsPanel />
-        {!inside && <button type="button" className="pill btn-pill" title="내 차 부르기 (V)" onClick={() => engine?.callCar()}>🚗 내 차 <small>V</small></button>}
-        {!inside && <button type="button" className="pill btn-pill" title="자동차를 그려서 만들기 (G)" onClick={() => engine?.openGarage()}>🎨 차 만들기 <small>G</small></button>}
-        {!inside && <button type="button" className="pill btn-pill" title="택시 부르기 (T)" onClick={() => engine?.openCab()}>🚕 택시 <small>T</small></button>}
-        {!inside && <button type="button" className="pill btn-pill" title="미니게임 랭킹" onClick={() => engine?.openRanking('fruit')}>🏆 랭킹</button>}
-        {!inside && account && <button type="button" className="pill btn-pill" title="여럿이 벌레 잡기 게임방" onClick={() => engine?.openRooms()}>🎮 게임방</button>}
-        {!inside && <button type="button" className="pill btn-pill" title="퀘스트 수첩 (Q)" onClick={() => engine?.openQuestLog()}>📖 퀘스트 <small>Q</small></button>}
-        {inside && account && !shop && ['car', 'furniture', 'top'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
-        {inside && propertyActive && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
-          <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeFurniture()}>🛒 가구 구매</button>
-          {propertyEditing
-            ? <><button type="button" className="pill btn-pill" onClick={() => engine?.showHomeFurnitureList()}>🛋️ 가구 목록</button><button type="button" className="pill btn-pill" onClick={() => engine?.finishHomeEdit()}>✅ 배치 완료</button></>
-            : <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
-        </>}
-        {inside && <button type="button" className="pill btn-pill" onClick={() => engine?.leaveShop()}>🚪 나가기</button>}
+        </div>
+        <details className="hud-menu">
+          <summary className="pill btn-pill hud-menu-toggle">☰ 메뉴 <span className="hud-menu-chevron" aria-hidden="true">⌄</span></summary>
+          <nav className="hud-menu-items" aria-label="섬 메뉴">
+            <button type="button" className="pill btn-pill" title="인벤토리 열기 (I)" onClick={() => engine?.openBag('items')}>🎒 인벤토리 <small>I</small></button>
+            <ResidentsPanel />
+            {inside && account && !shop && ['car', 'furniture', 'top'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
+            {inside && propertyActive && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
+              <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeFurniture()}>🛒 가구 구매</button>
+              {propertyEditing
+                ? <><button type="button" className="pill btn-pill" onClick={() => engine?.showHomeFurnitureList()}>🛋️ 가구 목록</button><button type="button" className="pill btn-pill" onClick={() => engine?.finishHomeEdit()}>✅ 배치 완료</button></>
+                : <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
+            </>}
+            {inside && <button type="button" className="pill btn-pill" onClick={() => engine?.leaveShop()}>🚪 나가기</button>}
+            {inside && marketCamera && <div className="market-camera" role="group" aria-label="수산시장 카메라">
+              <span>시점</span>
+              {MARKET_CAMERAS.map(({ id, label, description }) => <button type="button" key={id} aria-pressed={marketCamera === id}
+                title={description} onClick={() => engine?.setMarketCamera(id)}>{label}</button>)}
+            </div>}
+          </nav>
+        </details>
       </div>
+      <div className={`hud-map-column${mapBig ? ' expanded' : ''}`}>
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
         {mapBig && <MapSearch engine={engine} />}
         <canvas ref={mapRef} title={mapBig ? '클릭: 목적지 고르기 · 드래그: 이동 · 휠: 확대/축소 · M·Esc: 닫기' : 'M·클릭: 큰 지도 열기 · 휠: 확대/축소'} />
+      </div>
+      {!inside && !mapBig && <QuestTracker engine={engine} />}
       </div>
       <div id="clock"><small>{hud.date}</small><b><em>{hud.time}</em> <span>{hud.ampm}</span></b></div>
       {navigation && !inside && <div className="navigation-hud" aria-label="도보 길 안내">
@@ -97,12 +96,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <div><b>{navigation.automatic ? '자동 이동 · ' : '길 안내 · '}{navigation.name}</b><span>걸어서 약 {navigation.secs}초 · {navigation.automatic ? '이동 키 또는 Esc로 정지' : '하늘색 점선을 따라 이동하세요'}</span></div>
         <button type="button" className="btn" onClick={() => engine.stopNavigation()}>{navigation.automatic ? '자동 이동 정지' : '안내 종료'}</button>
       </div>}
-      <div id="help">
-        <span><b>WASD</b> 이동 <b>Shift</b> 초고속 달리기 <b>Space</b> 점프</span>
-        <span><b>클릭</b> 그곳으로 걷기 <b>드래그</b> 시점 <b>휠</b> 확대</span>
-        <span><b>E</b> 말 걸기 · 타기 <b>M</b> 지도 <b>T</b> 택시 <b>V</b> 내 차 <b>G</b> 차 만들기 <b>R</b> 시점</span>
-        <span><b>Enter</b> 채팅</span>
-      </div>
       <div id="pad">
         {PAD_KEYS.map((k, i) => (k ? (
           <button key={k} type="button" aria-label={LABEL[k]} {...pad(k)}>
@@ -117,16 +110,26 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <button type="button" id="prompt" onClick={() => engine?.interact()}><span className="k">E</span><span>{prompt}</span></button>
       )}
       {dialog && <Dialog engine={engine} dialog={dialog} />}
-      <CabPanel engine={engine} />
       <SubwayPanel engine={engine} />
-      <RankingPanel engine={engine} />
-      <RoomPanel engine={engine} />
       <CasinoPanel engine={engine} />
       <BagPanel engine={engine} />
       <QuestLog engine={engine} />
       <ShopPanel engine={engine} />
       <PropertyPanel engine={engine} inside={inside} />
       <GaragePanel engine={engine} />
+      <Phone engine={engine} inside={inside} />
+      {/* 📱 오른쪽 아래 휴대폰 버튼 (P) — 열려 있으면 닫기 */}
+      <button type="button" id="phoneBtn" className={phone ? 'on' : ''} title={phone ? '폰 닫기 (P)' : '휴대폰 열기 (P)'} aria-label={phone ? '폰 닫기' : `휴대폰 열기${news ? ` · 새 소식 ${news}개` : ''}`}
+        onClick={() => (phone ? engine?.closePhone() : engine?.openPhone())}>
+        <span className="phone-mini" aria-hidden="true">
+          <i className="phone-mini-notch" />
+          {phone ? <b className="phone-mini-x">✕</b> : <span className="phone-mini-apps"><i /><i /><i /><i /></span>}
+          {!phone && news > 0 && <em className="phone-badge">{news > 99 ? '99+' : news}</em>}
+        </span>
+        <span className="phone-mini-label">{phone ? '닫기' : '휴대폰'}</span>
+      </button>
+      <ExitConfirm engine={engine} />
+      {visible && engine && <ChatBox engine={engine} />}
       {placing && (
         <div id="placingBar" className="pill">
           <b>{placing.name}</b> 놓을 자리를 골라요

@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as THREE from 'three';
+import { SeoulMap, T, EX, NX, NZ, HX, HZ, nearLandmark } from '../src/game/seoulMap.js';
+import { groundMasks } from '../src/game/terrainSurface.js';
+import { passableAt, clearOfColliders } from '../src/game/collision.js';
+import { buildProps } from '../src/game/props.js';
+import { findWalkingRoute } from '../src/game/navigation.js';
+
+const map = new SeoulMap();
+const { land, stream } = groundMasks(map);
+const center = (k) => ({ x: (k % NX) + 0.5 - HX, z: ((k / NX) | 0) + 0.5 - HZ });
+
+// World 의 충돌체 격자와 같은 4칸 격자 (World.addCollider 와 같은 방식)
+function fakeWorld(placing = false) {
+  const w = { map, landField: land, streamField: stream, walkRects: [], cgrid: new Map(), colliders: [], placing };
+  w.addCollider = (c) => {
+    w.colliders.push(c);
+    const [x0, x1, z0, z1] = c.type === 'c' ? [c.x - c.r, c.x + c.r, c.z - c.r, c.z + c.r] : [c.x0, c.x1, c.z0, c.z1];
+    for (let gz = Math.floor(z0 / 4); gz <= Math.floor(z1 / 4); gz++) for (let gx = Math.floor(x0 / 4); gx <= Math.floor(x1 / 4); gx++) {
+      const key = gx * 1000 + gz;
+      if (!w.cgrid.has(key)) w.cgrid.set(key, []);
+      w.cgrid.get(key).push(c);
+    }
+  };
+  w.canWalk = (x, z, rad = 0.3) => passableAt(w, x, z, rad, false);
+  w.canDrive = (x, z, rad = 0.12) => passableAt(w, x, z, rad, true);
+  return w;
+}
+
+// 사방 1칸이 다 잔디인 칸 (땅 판정이 확실히 통과하는 자리)
+function openGrass() {
+  for (let k = 0; k < map.tile.length; k++) {
+    const tx = k % NX, tz = (k / NX) | 0;
+    if (tx < 2 || tz < 2 || tx > NX - 3 || tz > NZ - 3) continue;
+    let ok = true;
+    for (let dz = -1; dz <= 1 && ok; dz++) for (let dx = -1; dx <= 1; dx++) if (map.tile[map.i(tx + dx, tz + dz)] !== T.GRASS) { ok = false; break; }
+    if (ok) return center(k);
+  }
+  throw new Error('no open grass');
+}
+
+test('decor colliders (trees, bushes, planters, benches) let people and cars through, buildings still block', () => {
+  const p = openGrass(), w = fakeWorld();
+  assert.ok(w.canWalk(p.x, p.z) && w.canDrive(p.x, p.z));
+  w.addCollider({ type: 'c', x: p.x, z: p.z, r: 0.42, decor: true }); // 나무
+  assert.equal(w.canWalk(p.x, p.z), true);
+  assert.equal(w.canDrive(p.x, p.z), true);
+  w.addCollider({ type: 'r', x0: p.x - 0.5, x1: p.x + 0.5, z0: p.z + 0.6, z1: p.z + 1.6 }); // 건물 벽
+  assert.equal(w.canWalk(p.x, p.z + 1.1), false);
+  assert.equal(w.canDrive(p.x, p.z + 1.1), false);
+  w.addCollider({ type: 'c', x: p.x - 1.2, z: p.z, r: 0.14 }); // 가로등
+  assert.equal(w.canWalk(p.x - 1.2, p.z), false);
+});
+
+test('while the island is being built, decor still takes up room (no overlapping trees or props)', () => {
+  const cgrid = new Map([[0, [{ type: 'c', x: 1, z: 1, r: 0.42, decor: true }]]]);
+  assert.equal(clearOfColliders(cgrid, 1, 1, 0.3), true);
+  assert.equal(clearOfColliders(cgrid, 1, 1, 0.3, true), false);
+  const p = openGrass(), w = fakeWorld(true);
+  w.addCollider({ type: 'c', x: p.x, z: p.z, r: 0.42, decor: true });
+  assert.equal(w.canWalk(p.x, p.z), false);
+  w.placing = false;
+  assert.equal(w.canWalk(p.x, p.z), true);
+});
+
+test('same seed gives the same benches, bushes and planters as before (golden)', () => {
+  const w = fakeWorld(true);
+  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) }); // World.spawn
+  // 나무 대신 고정 규칙으로 심은 장식 충돌체 (배치 간격이 장식을 계속 보는지 확인)
+  for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < 396; tx++) {
+    if (map.tile[map.i(tx, tz)] === T.GRASS && (tx * 31 + tz * 17) % 23 === 0) w.addCollider({ type: 'c', x: tx + 0.5 - HX, z: tz + 0.5 - HZ, r: 0.42, decor: true });
+  }
+  const seeded = w.colliders.length;
+  buildProps(w);
+  const props = w.colliders.slice(seeded);
+  assert.ok(props.every((c) => c.decor), 'every bench/bush/planter collider is decor');
+  const s = props.map((c) => `${c.x},${c.z},${c.r}`).join(';');
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  // 섬을 1.5배 넓히고(WORLD_SCALE) 서울섬 은행을 여의도로 옮긴 뒤의 동일 시드 배치 기준값.
+  assert.equal(seeded, 1967);
+  assert.equal(props.length, 1633);
+  assert.equal((h >>> 0).toString(16), '621c3228');
+});
+
+// 한 줄로 7칸 이어진 강변도로 구간 { p, q } (6칸 떨어진 양 끝)
+function expressStretch() {
+  for (let k = 0; k < map.express.length; k++) {
+    const tx = k % NX, tz = (k / NX) | 0;
+    for (const [dx, dz] of [[1, 0], [0, 1]]) {
+      let ok = true;
+      for (let i = 0; i <= 6 && ok; i++) ok = map.inb(tx + dx * i, tz + dz * i) && map.express[map.i(tx + dx * i, tz + dz * i)] === EX.ROAD;
+      if (ok) { const p = center(k); return { p, q: { x: p.x + dx * 6, z: p.z + dz * 6 } }; }
+    }
+  }
+  throw new Error('no expressway');
+}
+
+test('people can walk on the car-only riverside expressway (it stayed blocked only while building)', () => {
+  const { p } = expressStretch();
+  assert.equal(map.carOnly(p.x, p.z), true);
+  const w = fakeWorld();
+  assert.equal(w.canWalk(p.x, p.z), true);
+  assert.equal(w.canDrive(p.x, p.z), true);
+  w.placing = true; // 섬을 짓는 동안엔 예전처럼 강변도로에 아무것도 세우지 않음
+  assert.equal(w.canWalk(p.x, p.z), false);
+  assert.equal(w.canDrive(p.x, p.z), true);
+});
+
+test('click-to-walk routes along the riverside expressway', () => {
+  const { p, q } = expressStretch(), w = fakeWorld();
+  const route = findWalkingRoute((x, z) => w.canWalk(x, z), p, q, { step: 0.5, radius: 1.3 });
+  assert.ok(route, 'walking route over the expressway');
+  assert.ok(route.some((r) => map.carOnly(r.x, r.z)), 'route uses the expressway');
+});

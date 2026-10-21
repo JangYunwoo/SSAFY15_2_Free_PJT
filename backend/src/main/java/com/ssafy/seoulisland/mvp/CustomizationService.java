@@ -17,9 +17,14 @@ public class CustomizationService {
     private final JdbcClient db;
     private final JsonMapper json;
     private final CustomizationCatalog catalog;
-    public CustomizationService(JdbcClient db, JsonMapper json, CustomizationCatalog catalog) {
-        this.db=db; this.json=json; this.catalog=catalog;
+    private final com.ssafy.seoulisland.shop.ItemCatalog shapes; // 얼굴 부위 · 머리 모양 목록 (shared/items.json)
+    public CustomizationService(JdbcClient db, JsonMapper json, CustomizationCatalog catalog, com.ssafy.seoulisland.shop.ItemCatalog shapes) {
+        this.db=db; this.json=json; this.catalog=catalog; this.shapes=shapes;
     }
+    static final int MAX_OUTFITS=10;
+    private static final java.util.regex.Pattern HEX=java.util.regex.Pattern.compile("#[0-9a-fA-F]{6}");
+    private static final Set<String> FACE=Set.of("eyes","mouth","brows","cheek"), COLORS=Set.of("skin","fur","hair","shoe","pants");
+    private static final List<String> OUTFIT_SLOTS=List.of("top","hat","faceAcc","backAcc");
     private UUID player(UUID account) {
         UUID p=db.sql("SELECT id FROM players WHERE account_id=? FOR UPDATE").param(account).query(UUID.class).optional()
             .orElseThrow(()->new ApiProblem(401,"AUTH_REQUIRED","로그인이 필요합니다."));
@@ -95,6 +100,91 @@ public class CustomizationService {
         base.put("eyes","dot");base.put("mouth","small");base.put("brows","none");base.put("cheek","blush");
         update(p,"base_look",base); return view(p);
     }
+    /**
+     * 👕 옷장에서 기본 모습을 무료로 바꾼다: 얼굴 부위(eyes · mouth · brows · cheek), 머리 모양(사람만),
+     * 색(skin · fur · hair · shoe · pants). 얼굴 부위를 바꾸면 유료 얼굴 아이템을, 머리 모양을 바꾸면 헤어 아이템을 벗는다.
+     */
+    public Object base(UUID account,Map<String,Object> patch,String key) {
+        UUID p=player(account);
+        if(patch==null || patch.isEmpty() || patch.size()>8) throw new ApiProblem(400,"INVALID_LOOK","바꿀 모습을 보내 주세요.");
+        return once(p,"CUSTOMIZATION_BASE",key,patch,operation->{
+            var base=(tools.jackson.databind.node.ObjectNode)column(p,"base_look");
+            if(base.isEmpty()) throw new ApiProblem(409,"LOOK_REQUIRED","먼저 캐릭터를 만들어 주세요.");
+            boolean human="human".equals(base.path("type").asText());
+            var equipped=(tools.jackson.databind.node.ObjectNode)column(p,"equipped");
+            boolean equipChanged=false;
+            for(var e:patch.entrySet()) {
+                String k=e.getKey(); String v=e.getValue() instanceof String s?s:null;
+                if(v==null) throw new ApiProblem(400,"INVALID_LOOK","모습 값이 올바르지 않습니다: "+k);
+                if(FACE.contains(k)) {
+                    if(!shapes.validFace(k,v)) throw new ApiProblem(400,"INVALID_LOOK","없는 얼굴 모양입니다: "+v);
+                    if(equipped.remove("faceItem")!=null) equipChanged=true;
+                } else if(k.equals("hairStyle")) {
+                    if(!human) throw new ApiProblem(422,"HUMAN_ONLY","머리 모양은 사람 캐릭터만 바꿀 수 있어요.");
+                    if(!shapes.validHairStyle(v)) throw new ApiProblem(400,"INVALID_LOOK","없는 머리 모양입니다: "+v);
+                    if(equipped.remove("hairItem")!=null) equipChanged=true;
+                } else if(COLORS.contains(k)) {
+                    if(!HEX.matcher(v).matches()) throw new ApiProblem(400,"INVALID_LOOK","색은 #RRGGBB 로 보내 주세요.");
+                    if(k.equals("skin")&&!human || k.equals("fur")&&human) throw new ApiProblem(422,"INVALID_LOOK","이 캐릭터에는 없는 색이에요.");
+                } else throw new ApiProblem(400,"INVALID_LOOK","옷장에서 바꿀 수 없는 항목입니다: "+k);
+                base.put(k,v);
+            }
+            update(p,"base_look",base);
+            if(equipChanged) update(p,"equipped",equipped);
+            return view(p);
+        });
+    }
+
+    // --- 코디 (V35 player_outfits) -------------------------------------------------
+
+    public Map<String,Object> outfits(UUID account) {
+        UUID p=player(account);
+        return Map.of("items",db.sql("SELECT id,name,outfit::text AS outfit,created_at FROM player_outfits WHERE player_id=? ORDER BY created_at,id").param(p)
+            .query((rs,i)->Map.of("id",rs.getObject("id"),"name",rs.getString("name"),"outfit",json.readTree(rs.getString("outfit")),
+                "at",rs.getTimestamp("created_at").toInstant())).list(),"limit",MAX_OUTFITS);
+    }
+    /** 지금 입은 옷(윗옷 · 모자 · 얼굴/등 액세서리 · 신발/바지 색)을 코디로 저장 */
+    public Map<String,Object> saveOutfit(UUID account,String name) {
+        UUID p=player(account);
+        String n=name==null?"":name.strip();
+        if(n.isEmpty() || n.codePointCount(0,n.length())>20) throw new ApiProblem(400,"INVALID_NAME","코디 이름은 1~20자예요.");
+        var base=column(p,"base_look"); var equipped=column(p,"equipped");
+        if(base.isEmpty()) throw new ApiProblem(409,"LOOK_REQUIRED","먼저 캐릭터를 만들어 주세요.");
+        int count=db.sql("SELECT count(*) FROM player_outfits WHERE player_id=?").param(p).query(Integer.class).single();
+        if(count>=MAX_OUTFITS) throw new ApiProblem(422,"OUTFIT_LIMIT","코디는 "+MAX_OUTFITS+"개까지 저장할 수 있어요. 안 쓰는 코디를 지워 주세요.");
+        var outfit=json.createObjectNode();
+        for(String s:OUTFIT_SLOTS) outfit.put(s,equipped.has(s)?equipped.path(s).asText():s.equals("top")?"tee":"none");
+        for(String c:List.of("shoe","pants")) if(base.has(c)) outfit.put(c,base.path(c).asText());
+        var id=db.sql("INSERT INTO player_outfits(player_id,name,outfit) VALUES(?,?,CAST(? AS jsonb)) RETURNING id").params(p,n,json.writeValueAsString(outfit)).query(UUID.class).single();
+        return Map.of("id",id,"name",n,"outfit",outfit);
+    }
+    public void deleteOutfit(UUID account,UUID id) {
+        UUID p=player(account);
+        db.sql("DELETE FROM player_outfits WHERE id=? AND player_id=?").params(id,p).update();
+    }
+    /** 코디 입기: 가진 아이템만 입고, 이제 없는 아이템은 건너뛴다 → { ...view, missing: [아이템 id] } */
+    public Object wearOutfit(UUID account,UUID id,String key) {
+        UUID p=player(account);
+        return once(p,"CUSTOMIZATION_OUTFIT",key,Map.of("outfitId",id),operation->{
+            var row=db.sql("SELECT outfit::text FROM player_outfits WHERE id=? AND player_id=?").params(id,p).query(String.class).optional()
+                .orElseThrow(()->new ApiProblem(404,"OUTFIT_NOT_FOUND","코디를 찾지 못했어요."));
+            var outfit=json.readTree(row); var stock=stock(p);
+            var equipped=(tools.jackson.databind.node.ObjectNode)column(p,"equipped");
+            var base=(tools.jackson.databind.node.ObjectNode)column(p,"base_look");
+            List<String> missing=new ArrayList<>();
+            for(String s:OUTFIT_SLOTS) {
+                String item=outfit.path(s).asText("none");
+                if(item.equals("none") || item.equals("tee") && s.equals("top")) equipped.remove(s);
+                else if(stock.containsKey(item) && s.equals(catalog.item(item).path("slot").asText())) equipped.put(s,item);
+                else missing.add(item);
+            }
+            for(String c:List.of("shoe","pants")) { String v=outfit.path(c).asText(""); if(HEX.matcher(v).matches()) base.put(c,v); }
+            update(p,"equipped",equipped); update(p,"base_look",base);
+            Map<String,Object> r=new LinkedHashMap<>(view(p)); r.put("missing",missing);
+            return r;
+        });
+    }
+
     public Object purchase(UUID account,String id,int count,String key) {
         UUID p=player(account); var item=catalog.item(id);
         if(count<1 || count>20) throw new ApiProblem(400,"INVALID_COUNT","구매 수량은 1~20개입니다.");

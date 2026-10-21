@@ -41,7 +41,7 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>서버 JSON 행이 정본이다. 서버는 렌더링하지 않고 검증·저장만 한다.
  * 버전 비교는 본문 {@code version} 하나로 통일한다 (DELETE 는 {@code ?version=}).
  */
-@Service
+@Service("vehicleCustomizationService")
 public class CustomizationService {
 
     static final String OP_BASE_VEHICLE = "BASE_VEHICLE_GRANT";

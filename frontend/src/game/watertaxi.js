@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { basic, rbox, toonMat } from './toon.js';
 import { box } from './world.js';
-import { geo, T, WK, ZN, NX, NZ, HX, HZ, GU, GANGDONG_PIER_TARGET, GANGWON_ISLAND } from './seoulMap.js';
+import { geo, T, WK, ZN, NX, NZ, HX, HZ, GU, W as wide, WORLD_SCALE, GANGDONG_PIER_TARGET, GANGWON_ISLAND } from './seoulMap.js';
 import { plankTexture, signTexture } from './textures.js';
 import { sfx } from './sfx.js';
 import { isNortheastSeaTile } from './gangwonNav.js';
@@ -16,8 +16,8 @@ export const PIERS = [
   { id: 'gangdong', name: '강동', gu: '강동구', target: GANGDONG_PIER_TARGET },
 ];
 const DOCK_LEN = 3;          // 선착장이 물 쪽으로 나간 길이 (칸)
-const BAND = 9;              // 서울 밖 물(강서 앞 한강 하류)은 강서구 물가에서 이만큼까지만 다닐 수 있음
-const MAX_V = 8.5, BOOST_V = 12.5;
+const BAND = Math.round(wide(9));              // 서울 밖 물(강서 앞 한강 하류)은 강서구 물가에서 이만큼까지만 다닐 수 있음
+const MAX_V = 8.5 * WORLD_SCALE, BOOST_V = 12.5 * WORLD_SCALE; // 섬을 넓힌 만큼 빠르게 (걸리는 시간은 그대로)
 const CLEARANCE = 1.45;     // 배(와 앉은 캐릭터)가 지나가려면 다리 상판이 이만큼은 높아야 함
 
 export function makeTaxiBoat() {
@@ -46,7 +46,7 @@ export function buildPiers(world) {
     const dist = new Int16Array(NX * NZ).fill(-1);
     for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
       const k = m.i(tx, tz);
-      if (m.wk[k] !== WK.OUT || tx - HX > -66) continue;
+      if (m.wk[k] !== WK.OUT || tx - HX > wide(-66)) continue;
       const touch = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => m.inb(tx + dx, tz + dz) && (m.gu[m.i(tx + dx, tz + dz)] === GI['강서구'] || m.wk[m.i(tx + dx, tz + dz)] === WK.HAN));
       if (touch) { dist[k] = 0; q.push(k); }
     }
@@ -57,7 +57,7 @@ export function buildPiers(world) {
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         if (!m.inb(tx + dx, tz + dz)) continue;
         const j = m.i(tx + dx, tz + dz);
-        if (dist[j] < 0 && m.wk[j] === WK.OUT && tx + dx - HX <= -66) { dist[j] = dist[k] + 1; q.push(j); }
+        if (dist[j] < 0 && m.wk[j] === WK.OUT && tx + dx - HX <= wide(-66)) { dist[j] = dist[k] + 1; q.push(j); }
       }
     }
   }
@@ -77,7 +77,7 @@ export function buildPiers(world) {
     // 가까운 물가(그 구의 땅 + 물 쪽으로 DOCK_LEN 칸이 다 배가 다니는 물)를 찾음
     for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
       const x = tx + 0.5 - HX, z = tz + 0.5 - HZ, d = Math.hypot(x - cx, z - cz);
-      if (d > 18 || (best && d >= best.d)) continue;
+      if (d > wide(18) || (best && d >= best.d)) continue;
       const k = m.i(tx, tz);
       if (m.gu[k] !== gi || m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE || m.zone[k] === ZN.LANDMARK) continue;
       if (!world.canWalk(x, z, 0.4)) continue;

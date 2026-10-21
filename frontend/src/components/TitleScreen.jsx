@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { npcLook } from '../game/character.js';
 import { sfx } from '../game/sfx.js';
 import { authApi } from '../api/authApi.js';
 import { ui, useUi, toast } from '../game/ui.js';
@@ -8,7 +7,6 @@ import AuthScreen from './AuthScreen.jsx';
 
 // 시작 화면: 제목 · 이어하기/새로 시작 → (처음이면) 냥시장의 서울섬 소개 → 주민 만들기
 //  계정(MVP 2): 로그인·회원가입 화면, 로그인한 닉네임·로그아웃 (GET /api/v1/me 로 확인)
-const MAYOR = npcLook({ type: 'cat', fur: '#f0a040', accent: '#fff4e0', shirt: '#7bc8f6', pants: '#4a6fa5' });
 const INTRO = [
   { shot: 'home', text: '어서 와요! 나는 서울섬 냥시장이에요.\n서울을 꼭 닮은 이 섬에 새 주민이 온다고 해서 기다리고 있었어요.' },
   { shot: 'seoul', text: '경복궁, 남산, 롯데타워…\n서울 25개 구의 명소를 직접 걸어 다니며 구경할 수 있어요.' },
@@ -142,10 +140,7 @@ function Intro({ engine, onBack }) {
     <section id="introScreen" className="screen">
       <button type="button" className="pill btn-pill intro-skip" onClick={() => { sfx.click(); engine.startNew(); }}>건너뛰기 <small>Esc</small></button>
       <div className="intro-box">
-        <div className="intro-speaker">
-          <Portrait look={MAYOR} size={64} />
-          <span>냥시장</span>
-        </div>
+        <span className="intro-speaker">냥시장</span>
         <button type="button" className="intro-text" onClick={next}>
           {line.slice(0, shown)}
           {done && <i className="intro-more" aria-hidden="true">{last ? '' : '▼'}</i>}

@@ -1,0 +1,20 @@
+{
+  "asset": "crimson_casino",
+  "blender": "5.2.2 LTS",
+  "triangles": 31592,
+  "render_meshes": 38,
+  "glb_bytes": 2372640,
+  "dimensions_blender_xyz_m": [
+    26.0,
+    21.0,
+    10.735
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Alpha-blended glazing, decorative interior; no playable interior or collision.",
+    "Reference-based game interpretation, not surveyed dimensions."
+  ]
+}

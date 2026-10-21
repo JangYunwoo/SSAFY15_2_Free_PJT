@@ -8,6 +8,7 @@
 - **docs/mvp.md** — MVP 1~8 로드맵 · 전체 논리 ERD · API·보안·동시성 설계
 - **docs/MVP_STATUS.md** — 현재 MVP·알파·베타 완료율 · 검증 증거 · 남은 작업 1~12
 - **docs/mvp설계방법.md** — 새 컨텍스트에서도 이전 결정을 확인하고 같은 8단계로 MVP를 설계하는 인계 가이드
+- **[인프라 학습 안내](docs/infra/README.md)** — 현재 구조 이해부터 EC2, 테스트·운영 분리, 배포·복구, 향후 서버 분리까지 단계별 학습·설계
 
 ## 실행 (로컬)
 
@@ -248,13 +249,16 @@ JSON 글자 메시지, `t`가 종류예요. 서버는 받은 위치를 모아 �
 | → 서버 | `chat` | `{ text }` 80자까지, 0.5초에 한 번 |
 | → 서버 | `emote` | `{ e }` wave·heart·laugh·wow |
 | → 서버 | `look` | 모습이 바뀜 (저장된 주민은 서버가 DB에서 다시 읽음) |
-| ← 서버 | `welcome` | `{ you, name, now, max, players: [주민], chat: [최근 채팅], vehicle }` · 주민 = `{ id, …위치, car, name, look, v }` |
+| ← 서버 | `welcome` | `{ you, name, now, max, players: [주민], chat: [최근 채팅], vehicle }` · 주민 = `{ id, …위치, car, name, look, m, v }` (`m`: 로그인 회원의 전체 닉네임, 손님이면 `null` → 폰에서 친구 신청 · 찾아가기) |
 | ← 서버 | `join` · `leave` | `{ p: 주민 }` · `{ id }` (leave 면 그 주민의 차도 지움) |
 | ← 서버 | `state` | `{ ps: [{ id, x, y, z, yaw, a, pl, car }] }` |
 | ← 서버 | `vehicle` | `{ id, v }` 주민이 탈 차가 바뀜 · `v` = `{ id, glb, tpl }` 또는 `null`(기본 차). `glb` 는 보낼 때마다 새로 서명한 주소, 검사 통과 모델이 아니면 `null`(기본 차 모양) |
 | ← 서버 | `denied` | `{ what: vehicle, reason: not-owner·login·busy·invalid }` 차 바꿈 거절 (예전 차 유지) |
 | ← 서버 | `chat` · `emote` · `look` | `{ id, name, text, at }` · `{ id, e }` · `{ id, look }` |
 | ← 서버 | `bye` | `{ reason: duplicate·full, message }` 다음 연결 끊김 |
+| ← 서버 | `friend` | `{ kind: request·accept·remove, from: { playerId, nickname } }` 📱 친구 신청·수락·끊기 (그 회원에게만, 저장이 커밋된 뒤) |
+| ← 서버 | `mail` | `{ mail: { id, kind, title, body, data, at, read } }` 📱 새 메일 (그 회원에게만, 저장이 커밋된 뒤). 목록·읽음은 REST `/api/v1/me/mail` |
+| ← 서버 | `dm` | `{ from: { playerId, nickname }, msg: { id, mine, text, at } }` 📱 1:1 메시지 (받는 회원에게만). 친구·메시지 자체는 REST `/api/v1/me/friends` · `/api/v1/me/messages/{playerId}` |
 
 30초 동안 아무 메시지가 없으면 서버가 접속을 정리해요. 브라우저는 끊기면 1·2·4…최대 15초 간격으로 다시 접속해요.
 

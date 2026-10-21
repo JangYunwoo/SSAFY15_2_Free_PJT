@@ -38,10 +38,11 @@ public class MarketService {
         JOIN players p ON p.id=l.seller_player_id
         """;
 
+    private final com.ssafy.seoulisland.mail.MailService mail;
     public MarketService(JdbcClient db,JsonMapper json,BusinessOperations operations,GlbValidator files,
-                         @Value("${app.market.fee-bps:500}") int feeBps) {
+                         com.ssafy.seoulisland.mail.MailService mail,@Value("${app.market.fee-bps:500}") int feeBps) {
         if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
-        this.db=db; this.json=json; this.operations=operations; this.files=files; this.feeBps=feeBps;
+        this.db=db; this.json=json; this.operations=operations; this.files=files; this.mail=mail; this.feeBps=feeBps;
     }
 
     private Map<String,Object> row(String sql,Object... args) {
@@ -263,10 +264,29 @@ public class MarketService {
             if(earnings>0) moveCoins(seller,earnings,sellerBalance+earnings,"MARKET_SELL",trade,op);
             if(fee>0) update("INSERT INTO platform_fee_transactions(id,trade_id,amount,business_operation_id) VALUES(?,?,?,?)",UUID.randomUUID(),trade,fee,op);
             update("INSERT INTO asset_licenses(id,trade_id,design_version_id,player_id) VALUES(?,?,?,?)",license,trade,v.get("id"),actor);
+            // 📱 판 사람 메일함
+            String buyer=db.sql("SELECT nickname FROM players WHERE id=?").param(actor).query(String.class).single(), title=String.valueOf(v.get("title"));
+            mail.send(seller,com.ssafy.seoulisland.mail.MailService.Kind.MARKET_SOLD,"작품이 팔렸어요",
+                buyer+"님이 '"+title+"'을(를) "+price+"벨에 샀어요. 수수료를 빼고 "+earnings+"벨이 들어왔어요.",
+                Map.of("title",title,"buyer",buyer,"price",price,"earnings",earnings),"market-sale:"+trade);
             return Map.of("tradeId",trade,"licenseId",license,"designVersionId",v.get("id"),"paidCoins",price,
                 "creatorEarnings",earnings,"platformFee",fee,"coinBalance",balance-price);
         });
     }
+    /** 📱 작품 검수 결과를 만든 사람 메일함에 (자동 검수 MarketAutoReview 도 같이 씀) */
+    public void reviewed(UUID creator,String title,String status,String reason,UUID versionId,Object op) {
+        String[] say=switch(status) {
+            case "APPROVED" -> new String[] {"작품이 거래소에 올라갔어요","'"+title+"' 검수가 끝나 지금부터 판매돼요."};
+            case "REJECTED" -> new String[] {"작품이 반려됐어요","'"+title+"'을(를) 올리지 못했어요."+(reason==null||reason.isBlank()?"":" 사유: "+reason)+" 고쳐서 다시 올릴 수 있어요."};
+            case "SUSPENDED" -> new String[] {"작품 판매가 멈췄어요","'"+title+"' 판매를 잠시 멈췄어요."+(reason==null||reason.isBlank()?"":" 사유: "+reason)};
+            default -> null;
+        };
+        if(say==null) return;
+        Map<String,Object> data=new java.util.LinkedHashMap<>();
+        data.put("title",title); data.put("status",status); if(reason!=null&&!reason.isBlank()) data.put("reason",reason);
+        mail.send(creator,com.ssafy.seoulisland.mail.MailService.Kind.DESIGN_REVIEWED,say[0],say[1],data,"design-review:"+versionId+":"+status+":"+(op==null?"auto":op));
+    }
+
     private void moveCoins(UUID player,long delta,long balance,String reason,UUID trade,UUID op) {
         update("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?",balance,player);
         update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) VALUES(?,?,?,?,?,?,?,?)",
@@ -407,6 +427,7 @@ public class MarketService {
             update("INSERT INTO design_moderations(id,design_version_id,moderator_player_id,previous_status,new_status,reason,report_id) VALUES(?,?,?,?,?,?,?)",
                 UUID.randomUUID(),versionId,actor,before,next,input.reason().strip(),input.reportId());
             update("UPDATE design_versions SET moderation_status=? WHERE id=?",next,versionId);
+            reviewed((UUID)v.get("creator_player_id"),String.valueOf(v.get("title")),next,input.reason().strip(),versionId,op);
             if(input.reportId()!=null) update("UPDATE content_reports SET status='RESOLVED' WHERE id=?",input.reportId());
             // ETag도 갱신해 정지/복원 중의 오래된 결제를 막는다.
             update("UPDATE market_listings SET listing_version=listing_version+1 WHERE design_version_id=? AND status='ACTIVE'",versionId);

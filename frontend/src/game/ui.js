@@ -11,12 +11,15 @@ const initial = {
   dusk: false,              // 해 질 녘~새벽: 노을 테마
   hint: true,               // 처음 "WASD로 걸어 보세요" 안내
   prompt: null,             // 가까운 상호작용 대상 이름 (E 알약)
+  marketCamera: null,       // 노량진 시장 시점: close | wide | adaptive
   dialog: null,             // { name, tag, text, ask, pick }
   toast: null,              // { msg, id }
   cab: null,                // { query, list, sel }
   subway: null,             // { here, stops }
   travel: null,             // { kind: 'subway'|'cab', title, sub }
   mapBig: false,
+  storyQuests: [],          // 받은 이야기 퀘스트 전체의 간단한 진행 정보
+  exitConfirm: false,       // 탐색 화면에서 시작 화면으로 돌아가기 전 확인
   mapSelection: null,
   navigation: null,         // { name, steps, angle } 도보 길 안내
   mapPick: null,            // 큰 지도에서 고른 목적지 후보 { x, z, name, snapped } | { error }
@@ -26,7 +29,6 @@ const initial = {
   countdown: null,          // 카운트다운 글자
   result: null,             // 결과 창 { id, title, rows, score, best, isBest, coins, ranking, myRank }
   ranking: null,            // 랭킹 창 { gameId, list, loading }
-  rooms: null,              // 게임방 창 { view: 'list'|'room', list, room, me, busy, error } (roomLobby.js)
   garage: null,             // 내 차 만들기 창 { tab: 'draw' | 'mine' }
   propertyDemo: null,       // MVP 5 서버 집·가구 상태
   propertyBusy: false,
@@ -43,6 +45,11 @@ const initial = {
   lottoDrawn: null,         // 마지막으로 알림 받은 로또 추첨 회차 (은행 창 새로 불러오기)
   casino: null,             // 강원 아일랜드 777 { wager, jackpot, reels?, payout?, busy?, error? }
   casinoAnnouncement: null, // 같은 섬 주민의 잭팟 알림
+  // 📱 폰
+  phone: null,              // { app: null | 'car' | 'settings' | 'friends' | 'mail', with?: { playerId, nickname } (친구 앱 대화) }
+  photo: null,              // 카메라 사진 모드 { shot: null | dataURL }
+  social: null,             // 회원 폰 배지 { unread(메시지), requests(받은 친구 신청), mail(안 읽은 메일) }
+  socialEvent: null,        // 마지막 친구·메시지 소식 { type: 'friend' | 'dm' | 'mail', kind?, from?, msg?, mail?, seq } (열린 폰 화면이 새로 불러옴)
 };
 
 let state = initial;

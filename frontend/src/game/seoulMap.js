@@ -1,29 +1,32 @@
 // 서울 타일맵 생성 (순수 데이터 — DOM/three 없이 동작)
 // 좌표: x = 동(+)/서(-), z = 남(+)/북(-). 1타일 = 1유닛 ≈ 147m
-import { GU, ROWS } from './seoulData.js';
+import { GU as GU0, ROWS } from './seoulData.js';
 import { rng } from './rng.js';
-import { NX, NZ, HX, HZ, T, WK, ZN, EX, RC, geo } from './mapConst.js';
+import { NX, NZ, NX0, NZ0, HX, HZ, T, WK, ZN, EX, RC, geo, W, WXZ, WORLD_SCALE } from './mapConst.js';
 import { planTransport } from './transportPlan.js';
 import { isRoadSpeedTile } from './roadPlan.js';
+import { CAFE_SITES } from './buildingAssets.js';
 
-export { NX, NZ, GU, HX, HZ, T, WK, ZN, EX, RC, geo };
+export { NX, NZ, GU, HX, HZ, T, WK, ZN, EX, RC, geo, W, WXZ, WORLD_SCALE };
 // 맵 배율: 맵(칸·건물·나무)은 그대로 두고 섬 위의 사람·차·카메라를 1/MAP_SCALE 로 줄여서
 // 맵 전체가 MAP_SCALE 배 커진 것처럼 보이게 함 (걷는 속도도 같이 줄어 이동 시간이 늘어남)
 export const MAP_SCALE = 2;
 export const ACTOR = 1 / MAP_SCALE;
 // 서울 본토 동쪽 외해. 교통 계획이 서울의 길·선로를 바꾸지 않도록 마지막에 그린다.
-export const GANGDONG_PIER_TARGET = Object.freeze([119.5, -10.5]);
-export const GANGWON_ISLAND = Object.freeze({ x: 170, z: -78, rx: 27, rz: 24 });
+export const GANGDONG_PIER_TARGET = Object.freeze(WXZ([119.5, -10.5]));
+export const GANGWON_ISLAND = Object.freeze({ x: W(170), z: W(-78), rx: W(27), rz: W(24) });
 export function onGangwonIsland(x, z) {
   const { x: cx, z: cz, rx, rz } = GANGWON_ISLAND;
   return ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1;
 }
+// 구 중심(c)도 넓힌 좌표로
+const GU = GU0.map((g) => ({ ...g, c: WXZ(g.c) }));
 const GI = Object.fromEntries(GU.map((g, i) => [g.name, i]));
 
 // ---------- 하천 (경위도 폴리라인, 반폭 타일) ----------
 const STREAMS = [
   { name: '중랑천', w: 0.9, pts: [[127.054, 37.692], [127.056, 37.678], [127.051, 37.672], [127.052, 37.665], [127.058, 37.645], [127.066, 37.625], [127.072, 37.607], [127.071, 37.592], [127.063, 37.578], [127.054, 37.566], [127.047, 37.557], [127.040, 37.548], [127.036, 37.539]] },
-  { name: '청계천', w: 0.6, xz: [[3.4, -1.4], [10, -0.8], [20, -0.2], [30, 0.1], [37, 0.4], [42.4, 0.8]] }, // 광화문광장 끝에서 시작 (랜드마크 확대에 맞춰 조금 남쪽으로)
+  { name: '청계천', w: 0.6, xz: [[3.4, -1.4], [10, -0.8], [20, -0.2], [30, 0.1], [37, 0.4], [42.4, 0.8], [43.6, 0.6]].map(WXZ) }, // 마지막 점: 넓힌 칸에서도 중랑천에 닿게 // 광화문광장 끝에서 시작 (랜드마크 확대에 맞춰 조금 남쪽으로)
   { name: '안양천', w: 0.9, pts: [[126.889, 37.432], [126.888, 37.455], [126.884, 37.478], [126.878, 37.497], [126.873, 37.515], [126.872, 37.530], [126.869, 37.545], [126.862, 37.558]] },
   { name: '탄천', w: 0.9, pts: [[127.112, 37.468], [127.103, 37.483], [127.091, 37.497], [127.078, 37.509], [127.071, 37.520], [127.068, 37.530]] },
   { name: '양재천', w: 0.6, pts: [[127.020, 37.469], [127.040, 37.476], [127.058, 37.484], [127.076, 37.493], [127.090, 37.497]] },
@@ -42,6 +45,7 @@ export const BRIDGES = [
 // 랜드마크 배치 (중심 x,z / 반폭 hw, hd) — 3D 모양은 landmarks.js
 // zone: 1 랜드마크(건물·길 금지) 2 공원(나무 OK)
 // door: 출입구(상대좌표) → 길이 이어지는 지점
+// 좌표(x, z)는 넓히기 전(1배) 값 — 맨 끝 map 에서 W() 로 넓힘. 크기(hw, hd)·door(부지 기준 상대 좌표)는 그대로
 export const LANDMARKS = [
   // 강북
   { id: 'gyeongbok', gu: '종로구', x: 0.5, z: -15, hw: 6.5, hd: 7.5, zone: 1, ground: 'plaza', door: [0, 8] },
@@ -73,9 +77,9 @@ export const LANDMARKS = [
   // 편집샵은 성수동 카페거리(스트리트 스냅) 바로 뒤에 있어서 가려졌음 → 같은 줄 동쪽 빈 땅으로 (어린이대공원 앞)
   { id: 'boutique', gu: '성동구', x: 55.5, z: 11.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },  // 성수동 편집샵
   { id: 'salon', gu: '마포구', x: -31.8, z: 2.2, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },     // 홍대 미용실
-  { id: 'cardealer', gu: '노원구', x: 60, z: -65, hw: 4.8, hd: 2.4, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 자동차 매장 (도봉운전면허시험장 옆 · 주민 자동차 디자인 사고팔기)
+  { id: 'cardealer', gu: '노원구', x: 60, z: -65, hw: 4.8, hd: 2.4, zone: 1, ground: 'plaza', door: [-1.615, 2.6] },   // VOVOL 자동차 매장 (기존 위치 · 모델 왼쪽 현관에 접근로 연결)
   { id: 'myhome', gu: '종로구', x: 26.0, z: -10.5, hw: 2.6, hd: 2.2, zone: 1, ground: 'plaza', door: [0, 2.6] },   // 내 집 (흥인지문 북쪽 · 팔각정에 자리를 내줌)
-  { id: 'bank', gu: '중구', x: 2.1, z: 1.6, hw: 3.4, hd: 2.6, zone: 1, ground: 'plaza', door: [0, 3.2] },   // 서울섬 은행 (한국은행 구 본관 모델 · 숭례문과 명동 사이 · 로또 · 대출)
+  { id: 'bank', gu: '영등포구', x: -29.2, z: 27.5, hw: 3.3, hd: 2.5, zone: 1, ground: 'plaza', door: [0, 3.0] },   // 서울섬 은행 (한국은행 구 본관 모델 · 여의도 국회의사당과 63빌딩 사이 · 로또 · 대출)
   // 강남
   { id: 'botanic', gu: '강서구', x: -84.7, z: -5.6, hw: 3, hd: 2.4, zone: 1, ground: 'plaza', door: [3.3, 0] },     // 마곡 서울식물원 (물 주기)
   { id: 'gimpo', gu: '강서구', x: -104, z: 4, hw: 7, hd: 3.5, zone: 1, ground: 'road', door: [7.5, 0] },
@@ -84,7 +88,7 @@ export const LANDMARKS = [
   { id: 'gasan', gu: '금천구', x: -55, z: 62, hw: 2.4, hd: 2.4, zone: 1, ground: 'plaza', door: [0, 2.6] },
   { id: 'assembly', gu: '영등포구', x: -36, z: 22.5, hw: 3, hd: 2.4, zone: 1, ground: 'plaza', door: [0, 2.6] },
   { id: 'b63', gu: '영등포구', x: -23.5, z: 29.5, hw: 1.8, hd: 1.8, zone: 1, ground: 'plaza', door: [-2, 0] },
-  { id: 'noryangjin', gu: '동작구', x: -19, z: 38.5, hw: 2.6, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.8] },
+  { id: 'noryangjin', gu: '동작구', x: -19, z: 38.5, hw: 4, hd: 2.1, zone: 1, ground: 'plaza', door: [0, 2] },
   { id: 'snu', gu: '관악구', x: -15, z: 72, hw: 2.6, hd: 1.4, zone: 1, ground: 'plaza', door: [0, -1.6] },
   { id: 'artscenter', gu: '서초구', x: 23, z: 63, hw: 3.4, hd: 2.6, zone: 1, ground: 'plaza', door: [0, -2.8] },
   { id: 'coex', gu: '강남구', x: 50, z: 41, hw: 3.6, hd: 4.4, zone: 1, ground: 'plaza', door: [0, -4.6] }, // 봉은사와 띄우고 사이를 앞마당으로 (선로가 끼어들지 않게)
@@ -101,7 +105,14 @@ export const LANDMARKS = [
   // 한강 위/섬
   { id: 'nodeul', gu: '용산구', x: -10.5, z: 33.5, hw: 2.4, hd: 1.0, zone: 1, island: true },
   { id: 'sebitseom', gu: '서초구', x: 10.5, z: 36.5, hw: 1.6, hd: 1.0, zone: 1, inRiver: true },
-];
+  ...CAFE_SITES,
+].map((L) => ({ ...L, x: W(L.x), z: W(L.z) }));
+// 랜드마크에 붙은 자리(NPC·과일·스폰 등): 넓히기 전 좌표를 그 랜드마크가 옮겨 간 만큼 같이 옮김
+//  부지 크기는 그대로라 그냥 1.5배로 늘리면 부지 밖으로 나가 버림
+export function nearLandmark(id, x, z) {
+  const L = LANDMARKS.find((l) => l.id === id);
+  return [x + L.x - L.x / WORLD_SCALE, z + L.z - L.z / WORLD_SCALE];
+}
 
 // 숲(산이 있던 자리 → 평지 숲)
 const FORESTS = [
@@ -117,13 +128,13 @@ export const STYLE_RECTS = [
   { style: 'office', x0: -36, x1: -24, z0: 20, z1: 31 },    // 여의도
   { style: 'office', x0: 24, x1: 60, z0: 36, z1: 52 },      // 테헤란로
   { style: 'apt', x0: 62, x1: 82, z0: 26, z1: 36 },         // 잠실
-];
+].map((r) => ({ ...r, x0: W(r.x0), x1: W(r.x1), z0: W(r.z0), z1: W(r.z1) }));
 
-const EXPRESS_MIN = 24; // 이보다 짧게 끊긴 강변도로 조각(작은 섬 둘레 등)은 만들지 않음
+const EXPRESS_MIN = Math.round(W(24)); // 이보다 짧게 끊긴 강변도로 조각(작은 섬 둘레 등)은 만들지 않음
 const HAN_WIDEN = 1;
 export const BRIDGE_W = 4; // 한강 다리 폭 (칸): 인도 1 · 차도 2 · 인도 1
 // 북악스카이웨이 길 (x, z) — 북악산 숲 속 고갯길 (팔각정은 잘 보이게 경복궁 동쪽으로 옮김)
-export const SKYWAY = [[-5.6, -23.2], [-4.2, -25.6], [-2.0, -26.2], [-0.8, -27.6], [1.0, -27.5], [5.8, -27.5], [7.2, -28.8], [9.0, -29.2], [10.6, -27.4], [12.6, -26.6], [14.6, -28.0], [16.8, -27.6]];      // 한강을 양쪽으로 이만큼(칸) 넓힘
+export const SKYWAY = [[-5.6, -23.2], [-4.2, -25.6], [-2.0, -26.2], [-0.8, -27.6], [1.0, -27.5], [5.8, -27.5], [7.2, -28.8], [9.0, -29.2], [10.6, -27.4], [12.6, -26.6], [14.6, -28.0], [16.8, -27.6]].map(WXZ);      // 한강을 양쪽으로 이만큼(칸) 넓힘
 
 export class SeoulMap {
   constructor(seed = 2026) {
@@ -151,7 +162,7 @@ export class SeoulMap {
     this.expressways();
     // 교통 계획 입력: 비섬 랜드마크 출입구 · 구 중심
     this.doors = LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).map((L) => ({ id: L.id, x: L.x + L.door[0], z: L.z + L.door[1] }));
-    this.guCenters = GU.map((g) => g.c);
+    this.guCenters = GU.map((g) => g.c); // 이미 넓힌 좌표
     // 2) 교통 계획: 역 → 선로 → 예약대 → 입체교차 → 시멘트 도로망 (transportPlan.js, 실패하면 오류를 던짐)
     this.transport = planTransport(this);
     this.roadClass = this.transport.roadClass;
@@ -194,22 +205,24 @@ export class SeoulMap {
   south(k) { return this.gu[k] >= 0 && !GU[this.gu[k]].north; }
 
   decode() {
-    // ROWS contains the original 264 columns only. Every new eastern cell is
-    // sea, including its water kind, before island painting and transport.
-    this.wk.fill(WK.OUT);
-    for (let tz = 0; tz < NZ; tz++) {
+    // 원본 래스터(NX0×NZ0)를 풀어 두고, 넓힌 칸마다 칸 중심이 떨어지는 원본 칸을 읽음 (WORLD_SCALE 배 확대)
+    const src = new Uint8Array(NX0 * NZ0);
+    for (let tz = 0; tz < NZ0; tz++) {
       const row = ROWS[tz];
       let tx = 0, num = '';
       for (const ch of row) {
         if (ch >= '0' && ch <= '9') { num += ch; continue; }
         const cnt = num ? +num : 1; num = '';
-        for (let k = 0; k < cnt; k++, tx++) {
-          const id = this.i(tx, tz);
-          if (ch === '~') { this.tile[id] = T.WATER; this.wk[id] = WK.HAN; }
-          else if (ch === '.') { this.tile[id] = T.WATER; this.wk[id] = WK.OUT; }
-          else { this.tile[id] = T.GRASS; this.wk[id] = WK.NONE; this.gu[id] = ch.charCodeAt(0) - 97; }
-        }
+        for (let k = 0; k < cnt; k++, tx++) src[tz * NX0 + tx] = ch.charCodeAt(0);
       }
+    }
+    for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
+      const sx = Math.floor((tx + 0.5) / WORLD_SCALE), sz = Math.min(NZ0 - 1, Math.floor((tz + 0.5) / WORLD_SCALE));
+      if (sx >= NX0) { const id = this.i(tx, tz); this.tile[id] = T.WATER; this.wk[id] = WK.OUT; continue; }
+      const ch = String.fromCharCode(src[sz * NX0 + sx]), id = this.i(tx, tz);
+      if (ch === '~') { this.tile[id] = T.WATER; this.wk[id] = WK.HAN; }
+      else if (ch === '.') { this.tile[id] = T.WATER; this.wk[id] = WK.OUT; }
+      else { this.tile[id] = T.GRASS; this.gu[id] = ch.charCodeAt(0) - 97; }
     }
     // 한강 타일에도 가까운 강변 구를 기억(표시용 X) — 지도는 '한강'
   }
@@ -247,10 +260,10 @@ export class SeoulMap {
         if (((x - L.x) / rx) ** 2 + ((z - L.z) / rz) ** 2 <= 1) { this.tile[k] = T.GRASS; this.wk[k] = 0; this.gu[k] = GI[guName]; }
       });
     };
-    isl('nodeul', 3.2, 1.6, '용산구');
+    isl('nodeul', W(3.2), W(1.6), '용산구');
     // 밤섬(새들의 섬, 출입 불가) · 선유도
     const [bx, bz] = geo(126.9265, 37.5395);
-    this.each(bx - 3, bx + 3, bz - 2, bz + 2, (k, x, z) => { if (((x - bx) / 2.6) ** 2 + ((z - bz) / 0.9) ** 2 <= 1 && this.wk[k] === WK.HAN) { this.tile[k] = T.GRASS; this.wk[k] = 0; this.gu[k] = GI['영등포구']; this.zone[k] = ZN.FOREST; } });
+    this.each(bx - W(3), bx + W(3), bz - W(2), bz + W(2), (k, x, z) => { if (((x - bx) / W(2.6)) ** 2 + ((z - bz) / W(0.9)) ** 2 <= 1 && this.wk[k] === WK.HAN) { this.tile[k] = T.GRASS; this.wk[k] = 0; this.gu[k] = GI['영등포구']; this.zone[k] = ZN.FOREST; } });
     this.bamseom = [bx, bz];
   }
 
@@ -280,8 +293,8 @@ export class SeoulMap {
   }
 
   paintZones() {
-    for (const [, lo, la, rad] of FORESTS) {
-      const [fx, fz] = geo(lo, la);
+    for (const [, lo, la, rad0] of FORESTS) {
+      const [fx, fz] = geo(lo, la), rad = W(rad0);
       this.each(fx - rad - 1, fx + rad + 1, fz - rad - 1, fz + rad + 1, (k, x, z) => {
         const a = Math.atan2(z - fz, x - fx);
         const R = rad * (1 + 0.18 * Math.sin(3 * a + lo) + 0.1 * Math.sin(5 * a));
@@ -333,10 +346,10 @@ export class SeoulMap {
   hanBridges() {
     for (const [name, lon, lat, offsetX = 0] of BRIDGES) {
       const [bx, bz] = geo(lon, lat);
-      const tx0 = Math.floor(bx + HX) + offsetX, tc = Math.floor(bz + HZ);
+      const tx0 = Math.floor(bx + HX) + Math.round(W(offsetX)), tc = Math.floor(bz + HZ), reach = Math.round(W(25));
       let zN = -1, zS = -1;
-      for (let tz = tc; tz >= Math.max(0, tc - 25); tz--) { const k = this.i(tx0, tz); if (this.isLand(k) && this.north(k) && this.zone[k] !== ZN.FOREST) { zN = tz; break; } }
-      for (let tz = tc; tz < Math.min(NZ, tc + 25); tz++) { const k = this.i(tx0, tz); if (this.isLand(k) && this.south(k)) { zS = tz; break; } }
+      for (let tz = tc; tz >= Math.max(0, tc - reach); tz--) { const k = this.i(tx0, tz); if (this.isLand(k) && this.north(k) && this.zone[k] !== ZN.FOREST) { zN = tz; break; } }
+      for (let tz = tc; tz < Math.min(NZ, tc + reach); tz++) { const k = this.i(tx0, tz); if (this.isLand(k) && this.south(k)) { zS = tz; break; } }
       if (zN < 0 || zS < 0) continue;
       // 폭 4칸: 인도 1 · 차도 2 · 인도 1 (차가 건널 수 있게). 가운데는 예전 2칸 다리와 같음
       const tiles = [], nTop = {}, sBot = {};
@@ -403,13 +416,13 @@ export class SeoulMap {
   // 창포원 앞 남쪽 접근로는 다른 랜드마크의 출입구 위치에 영향받지 않게 고정한다.
   ensureChangpowonCrossing() {
     // 자동 길 잇기가 만든 T자형 중복 다리는 아래의 직선 건널목으로 통일한다.
-    for (let z = -93; z <= -90; z++) for (let x = 46; x <= 48; x++) {
+    for (let z = Math.floor(W(-93)); z <= Math.ceil(W(-90)); z++) for (let x = Math.floor(W(46)); x <= Math.ceil(W(48)); x++) {
       const k = this.i(...this.t(x + 0.5, z + 0.5));
       if (this.tile[k] !== T.BRIDGE || this.bkind[k] !== 2 || this.wk[k] !== WK.STREAM) continue;
       this.tile[k] = T.WATER;
       this.bkind[k] = 0;
     }
-    for (let z = -89; z <= -88; z++) for (let x = 47; x <= 48; x++) {
+    for (let z = Math.floor(W(-89)); z <= Math.ceil(W(-88)); z++) for (let x = Math.floor(W(47)); x <= Math.ceil(W(48)); x++) {
       const k = this.i(...this.t(x + 0.5, z + 0.5));
       if (this.tile[k] !== T.WATER || this.wk[k] !== WK.STREAM) continue;
       this.tile[k] = T.BRIDGE;
@@ -464,14 +477,15 @@ export class SeoulMap {
 
   // 흥인지문 남쪽 청계천: 다리와 그 옆에 남은 길 띠를 물로 돌려 한 줄로 연결한다.
   openHeunginjimunStream() {
-    for (let z = -1; z <= 0; z++) for (let x = 17; x <= 23; x++) {
+    for (let z = -1; z <= 0; z++) for (let x = Math.floor(W(17)); x <= Math.ceil(W(23)); x++) {
       const [tx, tz] = this.t(x + 0.5, z + 0.5);
       const k = this.i(tx, tz);
       if (this.tile[k] !== T.BRIDGE || this.bkind[k] !== 2 || this.wk[k] !== WK.STREAM) continue;
       this.tile[k] = T.WATER;
       this.bkind[k] = 0;
     }
-    for (let x = 9; x <= 18; x++) {
+    // 넓힌 칸에서는 물길이 비스듬히 두 줄로 지나가서 흥인지문 동쪽까지 z=0 줄을 물로 채움 (둑 사이 풀밭 띠가 남지 않게)
+    for (let x = Math.floor(W(9)); x <= Math.ceil(W(33)); x++) {
       const [tx, tz] = this.t(x + 0.5, 0.5);
       const k = this.i(tx, tz);
       this.tile[k] = T.WATER;

@@ -23,5 +23,15 @@ public class CustomizationController {
     @PutMapping("/me/customization/profile") Object profile(Authentication a,@RequestBody Map<String,Object> look) { return service.initialize(account(a),look); }
     @PostMapping("/me/customization/purchases") Object buy(Authentication a,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody Purchase r) { return service.purchase(account(a),r.itemId(),r.count(),key); }
     @PutMapping("/me/customization/equipment") Object equip(Authentication a,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody Equip r) { return service.equip(account(a),r.slot(),r.itemId(),key); }
+    @PutMapping("/me/customization/base") Object base(Authentication a,@RequestHeader("Idempotency-Key") String key,@RequestBody Map<String,Object> patch) { return service.base(account(a),patch,key); }
+    record OutfitName(@NotBlank String name) {}
+    @GetMapping("/me/customization/outfits") Object outfits(Authentication a) { return service.outfits(account(a)); }
+    @PostMapping("/me/customization/outfits") org.springframework.http.ResponseEntity<?> saveOutfit(Authentication a,@Valid @RequestBody OutfitName r) {
+        return org.springframework.http.ResponseEntity.status(201).body(service.saveOutfit(account(a),r.name()));
+    }
+    @DeleteMapping("/me/customization/outfits/{id}") org.springframework.http.ResponseEntity<?> deleteOutfit(Authentication a,@PathVariable UUID id) {
+        service.deleteOutfit(account(a),id); return org.springframework.http.ResponseEntity.noContent().build();
+    }
+    @PostMapping("/me/customization/outfits/{id}/wear") Object wearOutfit(Authentication a,@RequestHeader("Idempotency-Key") String key,@PathVariable UUID id) { return service.wearOutfit(account(a),id,key); }
     @PutMapping("/me/customization/house") Object house(Authentication a,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody House r) { return service.house(account(a),r.items(),r.revision(),key); }
 }

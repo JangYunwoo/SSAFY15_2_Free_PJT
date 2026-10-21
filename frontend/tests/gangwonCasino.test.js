@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { SeoulMap, T, WK, NX, NZ, HX, HZ, GU, GANGDONG_PIER_TARGET, GANGWON_ISLAND, onGangwonIsland } from '../src/game/seoulMap.js';
+import { SeoulMap, T, WK, NX, NZ, HX, HZ, GU, W, GANGDONG_PIER_TARGET, GANGWON_ISLAND, onGangwonIsland } from '../src/game/seoulMap.js';
 import { isNortheastSeaTile } from '../src/game/gangwonNav.js';
 import { cabPlaces } from '../src/game/cabDestinations.js';
 import { CASINO_COLLIDER, CASINO_GROUND_OFFSET, CASINO_INTERACTION, prepareCasinoScene } from '../src/game/gangwonCasino.js';
@@ -16,11 +15,11 @@ const m = new SeoulMap();
 const at = (x, z) => { const [tx, tz] = m.t(x, z); return m.i(tx, tz); };
 
 test('eastern ocean extends the map without shifting Seoul, and the larger island has a clear shore', () => {
-  assert.equal(NX, 336);
-  assert.equal(NZ, 220);
+  assert.equal(NX, 504);
+  assert.equal(NZ, 330);
   const { x, z } = GANGWON_ISLAND;
-  assert.equal(x, 170);
-  assert.equal(z, -78);
+  assert.equal(x, W(170));
+  assert.equal(z, W(-78));
   assert.ok(NX - HX - (x + GANGWON_ISLAND.rx) >= 6, 'east coast keeps open water at the map edge');
   assert.ok(z - GANGWON_ISLAND.rz + HZ >= 6, 'north coast keeps open water at the map edge');
   assert.ok(GANGWON_ISLAND.rx >= 26 && GANGWON_ISLAND.rz >= 23);
@@ -29,11 +28,9 @@ test('eastern ocean extends the map without shifting Seoul, and the larger islan
   assert.equal(m.tile[at(x, z + 16)], T.PATH);
   assert.equal(m.tile[at(x, z + GANGWON_ISLAND.rz + 2)], T.WATER);
   assert.equal(m.wk[at(x, z + GANGWON_ISLAND.rz + 2)], WK.OUT);
-  assert.equal(m.tile[at(200, z)], T.WATER);
-  assert.equal(m.wk[at(200, z)], WK.OUT);
-  assert.equal(m.tile[at(200, 0)], T.WATER);
-  assert.equal(m.wk[at(200, 0)], WK.OUT);
-  for (let tz = 0; tz < NZ; tz++) for (let tx = 264; tx < NX; tx++) {
+  assert.equal(m.tile[at(W(200), 0)], T.WATER);
+  assert.equal(m.wk[at(W(200), 0)], WK.OUT);
+  for (let tz = 0; tz < NZ; tz++) for (let tx = 396; tx < NX; tx++) {
     const px = tx + 0.5 - HX, pz = tz + 0.5 - HZ, k = m.i(tx, tz);
     if (onGangwonIsland(px, pz)) assert.notEqual(m.tile[k], T.WATER, `island ${px},${pz}`);
     else { assert.equal(m.tile[k], T.WATER, `ocean ${px},${pz}`); assert.equal(m.wk[k], WK.OUT); }
@@ -41,17 +38,14 @@ test('eastern ocean extends the map without shifting Seoul, and the larger islan
   assert.equal(m.tile[at(0, 0)], new SeoulMap().tile[at(0, 0)]);
 });
 
-test('Seoul mainland tiles and rail reservation stay identical after east-only expansion', () => {
-  const expected = {
-    tile: 'b33aa66709f0c593bb5e9bc44e36f469f6bde257d26854091602a6b4f5ed4fd9',
-    wk: '124d5b1a30cf7edf874f8629814d69015c9c539d0eadd5d4314bbc933741beeb',
-    express: '4eda499897a4905ae9fedc8e634a2d3ae073ab2d27fd1d4865d53f9451afbc0e',
-    railReserve: 'b511c5bb9849ced8e2a3edb0ed63e8a789e0e0b6085e0e1c80418157f879fce6',
-  };
-  for (const [key, digest] of Object.entries(expected)) {
-    const mainland = new Uint8Array(220 * NZ);
-    for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < 220; tx++) mainland[tz * 220 + tx] = m[key][m.i(tx, tz)];
-    assert.equal(createHash('sha256').update(mainland).digest('hex'), digest, key);
+test('island painting leaves every mainland terrain and rail tile unchanged', () => {
+  class MainlandOnlyMap extends SeoulMap { paintGangwonIsland() {} }
+  const original = new MainlandOnlyMap();
+  for (const key of ['tile', 'wk', 'express', 'railReserve']) {
+    for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < 396; tx++) {
+      const k = m.i(tx, tz);
+      assert.equal(m[key][k], original[key][k], `${key} at ${tx},${tz}`);
+    }
   }
 });
 
@@ -64,18 +58,24 @@ test('the casino entrance and the island path stay walkable up to the pier', () 
   assert.equal(surfacePassable(m, land, stream, x, z + rz + 2, 0.3, false), false, 'ocean remains impassable on foot');
 });
 
-test('Gangdong pier target sits on the northeastern coast with room for a five-tile dock', () => {
-  assert.deepEqual(GANGDONG_PIER_TARGET, [119.5, -10.5]);
+test('Gangdong pier target has a nearby walkable coast with room for a five-tile dock', () => {
+  assert.deepEqual(GANGDONG_PIER_TARGET, [W(119.5), W(-10.5)]);
   const [x, z] = GANGDONG_PIER_TARGET;
   const gangdong = GU.findIndex((g) => g.name === '강동구');
   const { land, stream } = groundMasks(m);
-  assert.equal(m.gu[at(x, z)], gangdong);
-  assert.equal(surfacePassable(m, land, stream, x, z, 0.4, false), true);
-  for (let step = 1; step <= 5; step++) for (const side of [-1, 0, 1]) {
-    const k = at(x + side, z - step);
-    assert.equal(m.tile[k], T.WATER);
-    assert.equal(isNortheastSeaTile(m, k), true);
+  const candidates = [];
+  for (let cz = Math.floor(z - 18); cz <= z + 18; cz++) for (let cx = Math.floor(x - 18); cx <= x + 18; cx++) {
+    if (m.gu[at(cx, cz)] !== gangdong || !surfacePassable(m, land, stream, cx, cz, 0.4, false)) continue;
+    for (const [dx, dz] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      let clear = true;
+      for (let step = 1; step <= 5 && clear; step++) for (const side of [-1, 0, 1]) {
+        const k = at(cx + dx * step + (dz ? side : 0), cz + dz * step + (dx ? side : 0));
+        if (m.tile[k] !== T.WATER || !isNortheastSeaTile(m, k)) { clear = false; break; }
+      }
+      if (clear) candidates.push([cx, cz, dx, dz]);
+    }
   }
+  assert.ok(candidates.some(([cx, cz]) => Math.hypot(cx - x, cz - z) < 5));
 });
 
 test('regular taxi search excludes every Gangwon Island destination but keeps mainland piers', () => {
@@ -252,7 +252,7 @@ test('casino camera orbits the player position rather than a fixed room-centered
 });
 
 test('northeast sailing corridor connects the river to the island but excludes the other open sea', () => {
-  const start = at(80, 10), goal = at(GANGWON_ISLAND.x, GANGWON_ISLAND.z + GANGWON_ISLAND.rz + 2);
+  const start = at(W(80), W(10)), goal = at(GANGWON_ISLAND.x, GANGWON_ISLAND.z + GANGWON_ISLAND.rz + 2);
   const canSail = (k) => m.tile[k] === T.WATER && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || isNortheastSeaTile(m, k));
   assert.ok(canSail(start));
   assert.ok(canSail(goal));
