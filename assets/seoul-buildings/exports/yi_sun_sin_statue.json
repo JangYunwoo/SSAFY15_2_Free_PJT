@@ -1,0 +1,21 @@
+{
+  "asset": "yi_sun_sin_statue",
+  "blender": "5.2.2 LTS",
+  "triangles": 30418,
+  "render_meshes": 14,
+  "glb_bytes": 1101760,
+  "dimensions_blender_xyz_m": [
+    6.8,
+    5.8,
+    12.462
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Static stylized bronze monument with stone pedestal; no rig or animation.",
+    "Photo-inspired likeness and game-scale proportions, not a surveyed replica.",
+    "Korean dedication is authored mesh lettering, not a transcription of the historical inscription."
+  ]
+}

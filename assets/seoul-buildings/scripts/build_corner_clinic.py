@@ -5,8 +5,8 @@ import sys
 import importlib.util
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location("kit", ROOT / "build_assets.py")
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("kit", Path(__file__).with_name("build_assets.py"))
 k = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(k)
 k.ASSET = "urban_corner_clinic"

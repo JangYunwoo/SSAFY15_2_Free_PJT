@@ -1,11 +1,14 @@
-# White Frame Villa
+# White Frame Salon
 
-사용자가 제공한 모던 주택 사진을 참고한 반실사·미니어처 게임 건물이다.
+> 파일 경로는 `assets/seoul-buildings/` 기준이며, 실행 명령은 프로젝트 루트에서 사용한다.
+
+사용자가 제공한 모던 미용실 사진을 참고한 반실사·미니어처 게임 건물이다.
+에셋 파일명은 기존 `modern_white_villa`를 유지한다.
 동일한 사진 2장이므로 하나의 에셋으로 제작했다.
 
 ## 파일
 
-- `exports/modern_white_villa.blend`: 개별 부품, 재질, 컬렉션, 렌더 카메라·조명을 유지한 편집 원본.
+- `sources/modern_white_villa.blend`: 개별 부품, 재질, 컬렉션, 렌더 카메라·조명을 유지한 편집 원본.
 - `exports/modern_white_villa.glb`: 게임용 삼각화 메시와 PBR 재질. 외부 파일 의존성 없음.
 - `exports/modern_white_villa.json`: 실제 치수, 삼각형 수, 메시 수.
 - `renders/modern_white_villa_hero.png`: 전면 1400×1100 렌더.
@@ -33,14 +36,14 @@ GLB의 메시 이름은 `GEO-` 다음에 컬렉션 이름이 온다.
 
 실측 복원 모델이 아니며, 실내는 외부에서 보이는 장식용이다.
 작동하는 문, 플레이 가능한 실내 동선, 충돌체, LOD는 포함하지 않는다.
-실제 게임 월드에 자동 배치하지 않았다.
+게임에서는 마포구 홍대 미용실 위치에 1개 배치했으며 기존 미용실 내부 입장과 이발소 기둥을 유지한다.
 
 ## 재생성
 
-`build_modern_house.py`와 `build_assets.py`를 같은 폴더에 놓고 실행한다.
+`scripts/`에 있는 생성 스크립트를 실행한다.
 
 ```powershell
-& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --factory-startup --threads 4 --python-exit-code 1 --python build_modern_house.py
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --factory-startup --threads 4 --python-exit-code 1 --python assets/seoul-buildings/scripts/build_modern_house.py
 ```
 
 `-- --draft`를 덧붙이면 저해상도 확인 렌더만 생성한다.
