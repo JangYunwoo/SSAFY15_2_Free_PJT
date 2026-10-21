@@ -1,0 +1,388 @@
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useUi } from '../../game/ui.js';
+import { newKey } from '../../api/v1.js';
+import { uploadImage } from '../../api/generationApi.js';
+import { activeVehicle, findWorld, myVehicles } from '../../api/vehicleApi.js';
+import {
+  activateCustomization, cloneCustomization, createCustomization, createDecal, deleteCustomization, errorText, getCustomization,
+  grantBaseVehicle, listAllCustomizations, patchCustomization, syncArtifacts,
+} from '../../vehicle/customizationApi.js';
+import { canonicalize, MAX_DECALS, PRESET_NAME_MAX, TEMPLATE_CODE, TEMPLATE_VERSION } from '../../vehicle/customization.js';
+import { validateCustomization } from '../../vehicle/schema.js';
+import { canRedo, canUndo, drafts, editorReducer, initEditor, isDirty } from '../../vehicle/editorState.js';
+import { decodeVerified, fetchBytes, loadUploadDecals, sharedTemplate } from '../../vehicle/template.js';
+import { compositeBoth } from '../../vehicle/compositor.js';
+import VehicleList from './VehicleList.jsx';
+import PresetBar from './PresetBar.jsx';
+import ColorPanel from './ColorPanel.jsx';
+import DecalPanel from './DecalPanel.jsx';
+import DecalInspector from './DecalInspector.jsx';
+import PreviewCanvas from './PreviewCanvas.jsx';
+import PhotoAnalysis from './PhotoAnalysis.jsx';
+import { decalPngFromFile } from './imageFiles.js';
+import '../../styles/vehicleCustomization.css';
+
+// ============================================================
+//  🎨 차 꾸미기 (차고 "꾸미기" 탭)
+//  내 차 고르기 → 꾸미기(preset) 열기 → 색·마감·스티커 편집 → 저장 → 장착하고 섬에서 타기
+//  - 정본은 서버 Customization v1 JSON. 미리보기·주행 texture 는 같은 compositor.js 가 만든다
+//  - 저장 뒤 두 면 합성 PNG 를 cache 로 올린다 (실패해도 저장은 유효, 대신 알림으로 보여 줌)
+//  - 늦은 저장이 최신을 덮지 않게 version 을 같이 보낸다. VERSION_CONFLICT 면 최신을 다시 불러오게 함
+// ============================================================
+
+const SOURCE_LABEL = { manual: '직접 꾸밈', image: '사진 분석 결과', mixed: '사진 분석 + 직접 고침' };
+// 아직 연 꾸미기가 없으면 null ('open' 에 doc 없이 오면 닫기)
+const reducer = (s, a) => (a.type === 'open' ? (a.doc ? editorReducer(s, a) : null) : s ? editorReducer(s, a) : s);
+const ask = (text) => typeof window === 'undefined' || window.confirm(text);
+
+export default function VehicleCustomizationPanel({ engine }) {
+  const owner = useUi((s) => (s.account?.authenticated ? s.account.id : null));
+  const [vehicles, setVehicles] = useState(null);
+  const [equipped, setEquipped] = useState(null);
+  const [vehicle, setVehicle] = useState(null);
+  const [presets, setPresets] = useState([]);
+  const [meta, setMeta] = useState(null);           // 연 preset (CustomizationResponse). 저장 전 사본이면 null
+  const [editor, dispatch] = useReducer(reducer, null);
+  const [template, setTemplate] = useState(null);
+  const [uploads, setUploads] = useState(() => new Map());
+  const [side, setSide] = useState('left');
+  const [busy, setBusy] = useState('');             // 진행 중인 서버 동작 이름
+  const [uploading, setUploading] = useState(false);
+  const [notice, setNotice] = useState(null);       // { kind: error|warn|info|success, text, action? }
+  const [conflict, setConflict] = useState(false);
+  const [newName, setNewName] = useState('');
+  const grantKey = useRef(null), createKey = useRef(null), uploadMeta = useRef(new Map());
+  const uploadsRef = useRef(uploads);
+  uploadsRef.current = uploads;
+
+  const fail = useCallback((e, prefix = '') => setNotice({ kind: 'error', text: `${prefix}${errorText(e)}` }), []);
+  const dirty = editor ? isDirty(editor) : false;
+  const draftId = meta?.customizationId ?? (vehicle ? `new:${vehicle.assetId}` : null);
+
+  // ---------- 불러오기 ----------
+  useEffect(() => {
+    sharedTemplate().then(setTemplate).catch((e) => setNotice({ kind: 'error', text: `꾸미기 템플릿을 불러오지 못했어요: ${e.message}` }));
+  }, []);
+
+  const mergeUploads = (map) => { if (map.size) setUploads((m) => { const n = new Map(m); for (const [k, v] of map) n.set(k, v); return n; }); };
+
+  async function openPreset(p) {
+    setConflict(false);
+    const draft = drafts.load(owner, p.customizationId);
+    for (const f of p.decalFiles ?? []) uploadMeta.current.set(f.fileId, f);
+    try { mergeUploads(await loadUploadDecals(p.data, p.decalFiles, { have: uploadsRef.current })); }
+    catch (e) { setNotice({ kind: 'warn', text: `올린 그림 일부를 받지 못했어요: ${e.message}` }); }
+    setMeta(p);
+    dispatch({ type: 'open', doc: p.data, saved: p.data });
+    if (draft && draft.baseVersion === p.version && JSON.stringify(draft.doc) !== JSON.stringify(p.data)) {
+      setNotice({ kind: 'info', text: '이 꾸미기에 저장 안 한 편집이 있어요.', action: { label: '이어서 고치기', run: () => restoreDraft(draft, p.data) } });
+    }
+  }
+  async function restoreDraft(draft, saved) {
+    try { mergeUploads(await loadUploadDecals(draft.doc, draft.decalFiles ?? [], { have: uploadsRef.current })); }
+    catch (e) { fail(e, '저장 안 한 편집의 그림을 받지 못했어요: '); return; }
+    dispatch({ type: 'open', doc: draft.doc, saved });
+    setNotice(null);
+  }
+
+  async function selectVehicle(v) {
+    if (vehicle?.assetId !== v.assetId && dirty && !ask('저장 안 한 편집이 있어요. 다른 차로 바꿀까요? (이 탭에는 사본이 남아요)')) return;
+    setVehicle(v); setMeta(null); dispatch({ type: 'open', doc: null }); setPresets([]);
+    if (v.appearanceKind !== 'PROCEDURAL' || v.customizable === false) return;
+    setBusy('꾸미기 목록을 불러오는 중…');
+    try {
+      const items = await listAllCustomizations(v.assetId);
+      setPresets(items);
+      const open = items.find((p) => p.active) ?? items[0];
+      if (open) await openPreset(open);
+    } catch (e) { fail(e); }
+    finally { setBusy(''); }
+  }
+
+  async function loadVehicles(selectId) {
+    try {
+      const list = await myVehicles();
+      setVehicles(list);
+      try {
+        const w = await findWorld();
+        setEquipped(w ? (await activeVehicle(w.id))?.vehicleAssetId ?? null : null);
+      } catch (e) { setNotice({ kind: 'warn', text: `지금 타는 차를 확인하지 못했어요: ${errorText(e)}` }); }
+      const pick = list.find((v) => v.assetId === selectId) ?? list.find((v) => v.appearanceKind === 'PROCEDURAL');
+      if (pick) await selectVehicle(pick);
+    } catch (e) { setVehicles([]); fail(e); }
+  }
+
+  useEffect(() => { loadVehicles(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- 창을 열 때 한 번
+
+  // 저장 안 한 편집은 이 탭에 사본으로 (편의 기능 · 정본은 서버)
+  useEffect(() => {
+    if (!editor?.doc || !draftId) return;
+    if (dirty) {
+      const decalFiles = editor.doc.decals.filter((d) => d.ref.kind === 'upload').map((d) => uploadMeta.current.get(d.ref.fileId)).filter(Boolean);
+      drafts.save(owner, draftId, { doc: editor.doc, baseVersion: meta?.version ?? 0, decalFiles });
+    } else drafts.clear(owner, draftId);
+  }, [editor?.doc, dirty, draftId, owner, meta?.version]);
+
+  // ---------- 기준 차량 받기 ----------
+  async function grant() {
+    grantKey.current ??= newKey(); // 응답을 못 받고 다시 눌러도 같은 키 → 한 대만
+    setBusy('기본 차를 받는 중…');
+    try {
+      const r = await grantBaseVehicle(grantKey.current);
+      grantKey.current = null;
+      setNotice({ kind: 'success', text: r.created ? '기본 차를 받았어요! 마음껏 꾸며 보세요.' : '이미 받은 기본 차가 있어요.' });
+      await loadVehicles(r.vehicleAssetId);
+    } catch (e) { fail(e); }
+    finally { setBusy(''); }
+  }
+
+  // ---------- 저장 ----------
+  function prepared() {
+    const data = canonicalize({ ...editor.doc, vehicleAssetId: vehicle.assetId });
+    const v = validateCustomization(data);
+    if (!v.ok) { setNotice({ kind: 'error', text: `저장할 수 없어요: ${v.errors[0].path || '/'} ${v.errors[0].reason}` }); return null; }
+    return data;
+  }
+  // 같은 요청을 다시 보낼 때만 같은 키 (내용이 바뀌면 새 키: IDEMPOTENCY_KEY_REUSED 방지)
+  const keyFor = (body) => {
+    const text = JSON.stringify(body);
+    if (createKey.current?.text !== text) createKey.current = { text, key: newKey() };
+    return createKey.current.key;
+  };
+
+  function cacheArtifacts(res) {
+    let sides;
+    try { sides = compositeBoth(template, res.data, { uploads: uploadsRef.current }); }
+    catch (e) { setNotice({ kind: 'warn', text: `저장은 됐지만 미리보기 그림을 만들지 못했어요: ${e.message}` }); return; }
+    syncArtifacts({ customizationId: res.customizationId, version: res.version, sides }).then((results) => {
+      const bad = results.filter((r) => !r.ok);
+      if (bad.length) setNotice({ kind: 'warn', text: `저장은 됐지만 미리보기 그림(${bad.map((b) => (b.side === 'left' ? '왼쪽' : '오른쪽')).join('·')})을 올리지 못했어요: ${errorText(bad[0].error)}` });
+    });
+  }
+
+  function adopt(res, { replace = true } = {}) {
+    setMeta(res);
+    setPresets((list) => {
+      const rest = list.filter((p) => p.customizationId !== res.customizationId);
+      return replace && list.some((p) => p.customizationId === res.customizationId)
+        ? list.map((p) => (p.customizationId === res.customizationId ? res : p)) : [res, ...rest];
+    });
+  }
+
+  async function save() {
+    const data = prepared();
+    if (!data) return null;
+    setBusy('저장하는 중…'); setNotice(null);
+    try {
+      let res;
+      if (meta) res = await patchCustomization(meta.customizationId, { version: meta.version, data });
+      else {
+        const body = { vehicleAssetId: vehicle.assetId, data, activate: false, name: newName.trim() || undefined };
+        res = await createCustomization(body, keyFor(body));
+        drafts.clear(owner, `new:${vehicle.assetId}`);
+        setNewName('');
+      }
+      adopt(res);
+      dispatch({ type: 'saved', doc: res.data });
+      drafts.clear(owner, res.customizationId);
+      setNotice({ kind: 'success', text: '저장했어요.' });
+      cacheArtifacts(res);
+      return res;
+    } catch (e) {
+      if (e?.code === 'VERSION_CONFLICT') setConflict(true);
+      fail(e);
+      return null;
+    } finally { setBusy(''); }
+  }
+
+  async function saveAsNew() {
+    const data = prepared();
+    if (!data) return;
+    setBusy('새 꾸미기로 저장하는 중…'); setNotice(null);
+    try {
+      const body = { vehicleAssetId: vehicle.assetId, data, activate: false, name: newName.trim() || undefined };
+      const res = await createCustomization(body, keyFor(body));
+      if (meta) drafts.clear(owner, meta.customizationId);
+      setNewName('');
+      adopt(res, { replace: false });
+      dispatch({ type: 'open', doc: res.data, saved: res.data });
+      setNotice({ kind: 'success', text: `"${res.name}" 으로 저장했어요.` });
+      cacheArtifacts(res);
+    } catch (e) { fail(e); }
+    finally { setBusy(''); }
+  }
+
+  async function reloadLatest() {
+    if (!meta) return;
+    setBusy('최신 내용을 불러오는 중…');
+    try { const res = await getCustomization(meta.customizationId); adopt(res); await openPreset(res); setNotice({ kind: 'info', text: '최신 내용으로 다시 열었어요.' }); }
+    catch (e) { fail(e); }
+    finally { setBusy(''); }
+  }
+
+  // ---------- 장착 ----------
+  async function equip() {
+    let target = meta;
+    if (!target || dirty) { target = await save(); if (!target) return; }
+    setBusy('장착하는 중…');
+    try {
+      const r = await activateCustomization(vehicle.assetId, { customizationId: target.customizationId, version: target.version });
+      setPresets((list) => list.map((p) => ({ ...p, active: p.customizationId === r.customizationId })));
+      setMeta((m) => (m && m.customizationId === r.customizationId ? { ...m, active: true } : m));
+      // 섬의 내 차에 바로 반영: 다른 차를 타고 있었으면 이 차로 바꾸고, 같은 차면 다시 받아 입힌다
+      if (equipped !== vehicle.assetId) { await engine?.chooseMyCar?.(vehicle.assetId); setEquipped(vehicle.assetId); }
+      else {
+        const res = await engine?.refreshMyCar?.();
+        if (res && res.applied === false && res.reason) { setNotice({ kind: 'warn', text: `장착은 됐지만 섬의 차에 입히지 못했어요 (${res.reason}). 기본 겉모습으로 탑니다.` }); return; }
+      }
+      setNotice({ kind: 'success', text: '장착했어요! 섬에서 V 로 불러 타 보세요.' });
+    } catch (e) {
+      if (e?.code === 'VERSION_CONFLICT') setConflict(true);
+      fail(e);
+    } finally { setBusy(''); }
+  }
+
+  // ---------- preset 관리 ----------
+  async function open(p) {
+    if (p.customizationId === meta?.customizationId) return;
+    if (dirty && !ask('저장 안 한 편집이 있어요. 다른 꾸미기를 열까요? (이 탭에는 사본이 남아요)')) return;
+    await openPreset(p);
+  }
+  async function rename(p, name) {
+    setBusy('이름을 바꾸는 중…');
+    try { const res = await patchCustomization(p.customizationId, { version: p.version, name }); adopt(res); setNotice({ kind: 'success', text: '이름을 바꿨어요.' }); }
+    catch (e) { if (e?.code === 'VERSION_CONFLICT') setConflict(true); fail(e); }
+    finally { setBusy(''); }
+  }
+  async function clone(p) {
+    setBusy('복제하는 중…');
+    try {
+      const res = await cloneCustomization(p.customizationId, { name: `${p.name} 복사본`.slice(0, PRESET_NAME_MAX) });
+      adopt(res, { replace: false });
+      await openPreset(res);
+      setNotice({ kind: 'success', text: '복제했어요.' });
+    } catch (e) { fail(e); }
+    finally { setBusy(''); }
+  }
+  async function remove(p) {
+    if (!ask(`"${p.name}" 꾸미기를 지울까요?`)) return;
+    setBusy('지우는 중…');
+    try {
+      await deleteCustomization(p.customizationId, p.version);
+      drafts.clear(owner, p.customizationId);
+      const rest = presets.filter((x) => x.customizationId !== p.customizationId);
+      setPresets(rest);
+      const next = rest.find((x) => x.active) ?? rest[0];
+      if (next) await openPreset(next); else { setMeta(null); dispatch({ type: 'open', doc: null }); }
+      setNotice({ kind: 'success', text: '지웠어요.' });
+    } catch (e) { if (e?.code === 'VERSION_CONFLICT') setConflict(true); fail(e); }
+    finally { setBusy(''); }
+  }
+
+  // ---------- 사진 분석 후보 → 저장 전 사본 ----------
+  function pickCandidate(c) {
+    if (dirty && !ask('저장 안 한 편집이 있어요. 사진 결과로 바꿀까요?')) return;
+    const doc = { ...c.customization, vehicleAssetId: vehicle.assetId };
+    const v = validateCustomization(doc);
+    if (!v.ok || doc.templateCode !== TEMPLATE_CODE || doc.templateVersion !== TEMPLATE_VERSION) {
+      setNotice({ kind: 'error', text: `이 후보는 열 수 없어요 (${v.errors[0]?.path ?? 'template'})` }); return;
+    }
+    setMeta(null);
+    dispatch({ type: 'open', doc, saved: null });
+    setNotice({ kind: 'info', text: `"${c.label}" 후보를 열었어요. 고친 뒤 저장하면 새 꾸미기가 돼요.` });
+  }
+
+  // ---------- 내 그림 스티커 ----------
+  async function uploadDecal(file) {
+    setUploading(true); setNotice(null);
+    try {
+      const { blob } = await decalPngFromFile(file);
+      const up = await uploadImage(blob);
+      const der = await createDecal(up.fileId); // 서버가 다시 인코딩한 불변 사본의 fileId 만 쓸 수 있다
+      const img = Object.assign(await decodeVerified('내 그림', await fetchBytes(der.url), der.rawRgbaSha256), { tint: 'none' });
+      uploadMeta.current.set(der.fileId, der);
+      setUploads((m) => new Map(m).set(der.fileId, img));
+      dispatch({ type: 'addDecal', ref: { kind: 'upload', fileId: der.fileId }, side, scale: 0.2 });
+    } catch (e) { fail(e, '그림을 붙이지 못했어요: '); }
+    finally { setUploading(false); }
+  }
+
+  // ---------- 단축키 ----------
+  function keys(e) {
+    if (!editor || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
+    const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (mod && k === 'z' && !e.shiftKey) { dispatch({ type: 'undo' }); e.preventDefault(); e.stopPropagation(); }
+    else if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) { dispatch({ type: 'redo' }); e.preventDefault(); e.stopPropagation(); }
+    else if (k === 'delete' && editor.selected >= 0 && e.target.tagName !== 'INPUT') { dispatch({ type: 'remove', index: editor.selected }); e.preventDefault(); }
+  }
+
+  const locked = vehicle && (vehicle.appearanceKind !== 'PROCEDURAL' || vehicle.customizable === false);
+  const working = !!busy;
+  const showEditor = vehicle && !locked && editor?.doc && template;
+  const errMsg = editor?.error === 'MAX_DECALS' ? `스티커는 ${MAX_DECALS}개까지 붙일 수 있어요.` : '';
+
+  return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+    <div className="vc" onKeyDown={keys}>
+      <VehicleList vehicles={vehicles} selectedId={vehicle?.assetId} equippedId={equipped} onSelect={selectVehicle} onGrant={grant} granting={busy === '기본 차를 받는 중…'} />
+
+      {notice && (
+        <div className={`vc-notice ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>
+          <span>{notice.text}</span>
+          {notice.action && <button type="button" className="btn" onClick={notice.action.run}>{notice.action.label}</button>}
+          {conflict && meta && <button type="button" className="btn green" onClick={reloadLatest}>최신 내용 불러오기</button>}
+          <button type="button" className="btn" aria-label="알림 닫기" onClick={() => setNotice(null)}>×</button>
+        </div>
+      )}
+      {busy && <p className="garage-note" role="status">{busy}</p>}
+      {locked && <p className="garage-note">🔒 AI 로 만든 차는 아직 꾸밀 수 없어요. 기본 차를 골라 주세요.</p>}
+      {vehicle && !locked && !template && !notice && <p className="garage-note">꾸미기 도구를 준비하는 중…</p>}
+      {vehicle && !locked && template && !editor?.doc && !busy && <p className="garage-note">꾸미기를 불러오지 못했어요. 차를 다시 골라 주세요.</p>}
+
+      {showEditor && <>
+        <PresetBar presets={presets} openId={meta?.customizationId} draft={!meta} busy={working} onOpen={open} onRename={rename} onClone={clone} onDelete={remove} />
+        <div className="vc-main">
+          <div className="vc-stage">
+            <div className="vc-row vc-toolbar">
+              <div className="garage-tabs" role="tablist" aria-label="면">
+                {['left', 'right'].map((s) => (
+                  <button key={s} type="button" role="tab" aria-selected={side === s} className={`btn${side === s ? ' green' : ''}`} onClick={() => setSide(s)}>{s === 'left' ? '왼쪽 면' : '오른쪽 면'}</button>
+                ))}
+              </div>
+              <button type="button" className="btn" disabled={!canUndo(editor)} onClick={() => dispatch({ type: 'undo' })} title="Ctrl+Z">되돌리기</button>
+              <button type="button" className="btn" disabled={!canRedo(editor)} onClick={() => dispatch({ type: 'redo' })} title="Ctrl+Y">다시 하기</button>
+              <button type="button" className={`btn${editor.compare ? ' green' : ''}`} aria-pressed={editor.compare} onClick={() => dispatch({ type: 'compare' })}>전·후 비교</button>
+            </div>
+            {editor.compare && <>
+              <small className="vc-cap">고치기 전</small>
+              <PreviewCanvas template={template} doc={editor.opened} side={side} uploads={uploads} selected={-1} dispatch={dispatch} readOnly />
+              <small className="vc-cap">지금</small>
+            </>}
+            <PreviewCanvas template={template} doc={editor.doc} side={side} uploads={uploads} selected={editor.selected} dispatch={dispatch} />
+            <p className="garage-note">
+              {side === 'left' ? '왼쪽 면은 밖에서 보면 좌우가 뒤집혀 보여요. 글자가 있는 그림은 "좌우 뒤집기"로 맞춰 주세요. ' : ''}
+              출처: {SOURCE_LABEL[editor.doc.source]}{dirty ? ' · 저장 안 한 편집 있음' : ''}
+            </p>
+            <div className="vc-row">
+              <button type="button" className="btn" disabled={working} onClick={() => dispatch({ type: 'resetToOpened' })}>처음 연 상태로</button>
+              <button type="button" className="btn" disabled={working} onClick={() => dispatch({ type: 'resetToDefault' })}>기본값으로</button>
+            </div>
+          </div>
+          <div className="vc-side">
+            <ColorPanel doc={editor.doc} dispatch={dispatch} disabled={working} />
+            <DecalPanel doc={editor.doc} side={side} selected={editor.selected} dispatch={dispatch} onUpload={uploadDecal} uploading={uploading} disabled={working} />
+            {errMsg && <p className="garage-note" role="alert">{errMsg}</p>}
+            <DecalInspector doc={editor.doc} index={editor.selected} dispatch={dispatch} disabled={working} />
+            <PhotoAnalysis vehicleAssetId={vehicle.assetId} onPick={pickCandidate} disabled={working} />
+          </div>
+        </div>
+        <div className="garage-actions vc-actions">
+          <input className="vc-name" value={newName} maxLength={PRESET_NAME_MAX} placeholder="새 꾸미기 이름 (선택)" aria-label="새 꾸미기 이름" onChange={(e) => setNewName(e.target.value)} />
+          <button type="button" className="btn" disabled={working} onClick={saveAsNew}>새 꾸미기로 저장</button>
+          <button type="button" className="btn" disabled={working || (!dirty && !!meta)} onClick={save}>{meta ? '저장' : '저장하기'}</button>
+          <button type="button" className="btn green big" disabled={working} onClick={equip}>{dirty || !meta ? '저장하고 장착' : meta.active && equipped === vehicle.assetId ? '다시 입히기' : '장착하고 타기'}</button>
+        </div>
+      </>}
+    </div>
+  );
+}

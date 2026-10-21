@@ -20,13 +20,15 @@ export const isDirty = (s) => !s.saved || !same(s.doc, s.saved);
 export const canUndo = (s) => s.past.length > 0;
 export const canRedo = (s) => s.future.length > 0;
 
-// 문서 바꾸기: source 전이 → 기록(live 가 아니면) → 미래 지움
-function commit(s, next, { live = false, selected = s.selected } = {}) {
+// 문서 바꾸기: source 전이 → 기록(끌기 중이 아니면) → 미래 지움
+//  끌기(gesture) 중 변경은 기록하지 않고 gestureEnd 에 시작 전 문서를 한 번만 남긴다.
+//  gesture 없이 온 live 변경도 기록은 남긴다 (되돌릴 수 없는 편집을 만들지 않음)
+function commit(s, next, { selected = s.selected } = {}) {
   if (same(next, s.doc)) return { ...s, selected, error: null };
   const meaningful = meaningfulChange(s.doc, next);
   const doc = { ...next, source: nextSource(s.doc.source, meaningful) };
-  const past = live || s.gesture ? s.past : [...s.past, s.doc].slice(-HISTORY_MAX);
-  return { ...s, doc, past, future: live || s.gesture ? s.future : [], selected, error: null };
+  const past = s.gesture ? s.past : [...s.past, s.doc].slice(-HISTORY_MAX);
+  return { ...s, doc, past, future: s.gesture ? s.future : [], selected, error: null };
 }
 
 // mixed 는 되돌아가지 않는다: undo·redo 로 image 시절 문서를 다시 꺼내도 source 는 mixed 로 둔다
@@ -54,7 +56,7 @@ export function editorReducer(s, a) {
       if (i < 0) return s;
       const decals = s.doc.decals.slice();
       decals[i] = canonicalDecal({ ...decals[i], ...a.patch });
-      return commit(s, withDecals(s, decals), { live: !!a.live, selected: i });
+      return commit(s, withDecals(s, decals), { selected: i });
     }
     case 'gestureStart': return s.gesture ? s : { ...s, gesture: s.doc };
     case 'gestureEnd': {

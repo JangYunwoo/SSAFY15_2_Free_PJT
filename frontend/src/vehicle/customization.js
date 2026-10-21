@@ -11,6 +11,7 @@ export { MANIFEST, STOCK };
 export const TEMPLATE_CODE = MANIFEST.templateCode;
 export const TEMPLATE_VERSION = MANIFEST.templateVersion;
 export const MAX_DECALS = CONTRACT.limits.maxDecals;
+export const PRESET_NAME_MAX = CONTRACT.limits.presetNameMaxLength;
 export const FINISHES = ['matte', 'glossy', 'metallic'];
 export const SIDES = MANIFEST.supportedSides;
 
