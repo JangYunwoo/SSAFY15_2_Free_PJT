@@ -1,0 +1,56 @@
+// 서버 필지에는 맵 좌표가 없다. 서울섬 외부 배치는 이 표 하나를 정본으로 쓴다.
+// +z가 건물 정면이며 rotY는 Three.js Y축 회전값이다.
+export const PROPERTY_CLASS_LAYOUTS = Object.freeze({
+  SMALL_GARAGE: Object.freeze({ label: '작은 차고', icon: '🅿️', width: 3.8, depth: 2.8, height: 2.8 }),
+  WORKSHOP: Object.freeze({ label: '정비소', icon: '🔧', width: 5.0, depth: 3.4, height: 3.3 }),
+  SHOP: Object.freeze({ label: '상점', icon: '🏪', width: 4.7, depth: 2.9, height: 3.2 }),
+});
+
+export const PROPERTY_LOTS = Object.freeze([
+  Object.freeze({ parcelCode: 'JONGNO-101', name: '종로 한옥 101호', propertyClass: 'SMALL_GARAGE', x: 15, z: -5, rotY: Math.PI }),
+  Object.freeze({ parcelCode: 'JONGNO-102', name: '종로 한옥 102호', propertyClass: 'SMALL_GARAGE', x: -10, z: -39, rotY: Math.PI }),
+  Object.freeze({ parcelCode: 'JONGNO-201', name: '흥인지문뷰 201호', propertyClass: 'WORKSHOP', x: 2, z: -25, rotY: Math.PI }),
+  Object.freeze({ parcelCode: 'JONGNO-202', name: '흥인지문뷰 202호', propertyClass: 'WORKSHOP', x: -6, z: -45, rotY: -Math.PI / 2 }),
+  Object.freeze({ parcelCode: 'JONGNO-301', name: '종로 펜트하우스 301호', propertyClass: 'SHOP', x: 18.5, z: -12, rotY: -Math.PI / 2 }),
+]);
+
+export const PROPERTY_LOT_BY_CODE = new Map(PROPERTY_LOTS.map((lot) => [lot.parcelCode, lot]));
+
+export function propertyLotPoint(lot, localX = 0, localZ = 0) {
+  const c = Math.cos(lot.rotY), s = Math.sin(lot.rotY);
+  return { x: lot.x + localX * c + localZ * s, z: lot.z - localX * s + localZ * c };
+}
+
+export function propertyLotBounds(lot) {
+  const layout = PROPERTY_CLASS_LAYOUTS[lot.propertyClass];
+  const hw = layout.width / 2, hd = layout.depth / 2;
+  const corners = [propertyLotPoint(lot, -hw, -hd), propertyLotPoint(lot, hw, -hd), propertyLotPoint(lot, hw, hd), propertyLotPoint(lot, -hw, hd)];
+  return {
+    x0: Math.min(...corners.map((p) => p.x)), x1: Math.max(...corners.map((p) => p.x)),
+    z0: Math.min(...corners.map((p) => p.z)), z1: Math.max(...corners.map((p) => p.z)),
+  };
+}
+
+export function propertyLotDoor(lot, gap = 0.9) {
+  const layout = PROPERTY_CLASS_LAYOUTS[lot.propertyClass];
+  return propertyLotPoint(lot, 0, layout.depth / 2 + gap);
+}
+
+export function mapParcelsToLots(parcels, warn = console.warn) {
+  const mapped = [];
+  for (const parcel of parcels || []) {
+    const lot = PROPERTY_LOT_BY_CODE.get(parcel.parcelCode);
+    if (!lot) {
+      warn?.(`부동산 필지 ${parcel.parcelCode || '(코드 없음)'}의 서울섬 좌표가 없어 맵 표시를 건너뜁니다.`);
+      continue;
+    }
+    mapped.push({ lot, parcel });
+  }
+  return mapped;
+}
+
+export function propertyStatusDisplay(status, price) {
+  if (status === 'AVAILABLE') return { kind: 'available', title: '분양 중', subtitle: `${Number(price || 0).toLocaleString('ko-KR')}벨` };
+  if (status === 'MINE') return { kind: 'mine', title: '내 집', subtitle: '' };
+  return null;
+}
