@@ -14,7 +14,8 @@ export const MAP_SCALE = 2;
 export const ACTOR = 1 / MAP_SCALE;
 // 서울 본토 동쪽 외해. 교통 계획이 서울의 길·선로를 바꾸지 않도록 마지막에 그린다.
 export const GANGDONG_PIER_TARGET = Object.freeze(WXZ([119.5, -10.5]));
-export const GANGWON_ISLAND = Object.freeze({ x: W(170), z: W(-78), rx: W(27), rz: W(24) });
+// 강원 아일랜드는 출발지(강동 선착장)를 따라 한강 넓히기(RIVER_D)만큼 남쪽으로 — 항로 길이·방향은 그대로
+export const GANGWON_ISLAND = Object.freeze({ x: W(170), z: W(-78) + RIVER_D, rx: W(27), rz: W(24) });
 export function onGangwonIsland(x, z) {
   const { x: cx, z: cz, rx, rz } = GANGWON_ISLAND;
   return ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1;
