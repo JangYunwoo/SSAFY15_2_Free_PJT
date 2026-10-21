@@ -37,7 +37,7 @@ export const GROUND = {
   plaza: '#ecdabb', plazaLine: 'rgba(140,100,62,0.24)', // 보도블록: 연한 돌 바닥 + 옅은 줄눈 (예전 분홍 체크무늬는 뺌)
   road: '#d6c1a2', roadDk: '#bba383',
   asphalt: '#8b8f99', asphaltDk: '#7a7e88', // 강변도로 (자동차 전용)
-  cement: '#c9c6bd', cementDk: '#aba89f', cementSeam: 'rgba(112,108,100,0.28)', cementEdge: '#b7b3aa', // 시멘트 차도 (따뜻한 회색)
+  roadAsphalt: '#6f737c', roadAsphaltDk: '#656972', roadAsphaltLt: '#7a7e87', curb: '#dcd7cb', // 차도: 진한 아스팔트 + 밝은 연석 띠 (보행로·광장과 한눈에 구분)
   bed: '#d4a764', forest: '#56a83c',
 };
 
@@ -65,14 +65,15 @@ export function drawTile(ctx, ox, oy, type, r) {
   }
 }
 
-// 시멘트 차도 무늬 (64px = 8칸, 땅 그림 1칸 = 8px): 약한 골재 점 + 1칸마다 신축 줄눈. 흙 얼룩은 그리지 않음
-export function drawCement(g, r, base = GROUND.cement) {
+// 아스팔트 차도 무늬 (64px = 8칸): 줄눈 없이 아주 옅은 점만 (칸 격자가 보이지 않게)
+export function drawAsphalt(g, r, base = GROUND.roadAsphalt) {
   g.fillStyle = base; g.fillRect(0, 0, 64, 64);
-  g.fillStyle = GROUND.cementDk;
-  for (let i = 0; i < 70; i++) { g.globalAlpha = 0.25 + r() * 0.35; g.fillRect(Math.floor(r() * 64), Math.floor(r() * 64), 1, 1); }
+  for (let i = 0; i < 60; i++) {
+    g.globalAlpha = 0.35 + r() * 0.3;
+    g.fillStyle = r() < 0.5 ? GROUND.roadAsphaltDk : GROUND.roadAsphaltLt;
+    g.fillRect(Math.floor(r() * 64), Math.floor(r() * 64), 1, 1);
+  }
   g.globalAlpha = 1;
-  g.fillStyle = GROUND.cementSeam;
-  for (let v = 0; v < 64; v += 8) { g.fillRect(v, 0, 1, 64); g.fillRect(0, v, 64, 1); }
 }
 
 export function dirtSideTexture() {

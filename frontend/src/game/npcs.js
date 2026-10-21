@@ -53,19 +53,33 @@ export class Villager {
   }
 }
 
+// (x, z) 에서 r 안에 시멘트 차도 칸이 있는지
+function nearRoad(m, x, z, r) {
+  if (!m.roadClass) return false;
+  for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) {
+    const [tx, tz] = m.t(x + dx, z + dz);
+    if (m.inb(tx, tz) && m.roadClass[m.i(tx, tz)]) return true;
+  }
+  return false;
+}
+
 export function buildVillagers(world) {
   for (const it of world.interactables) {
     if (it.kind !== 'minigame') continue;
     const def = HOSTS[it.game];
     if (!def) continue;
-    // 입구 옆 걸을 수 있는 자리 (돌아오는 자리·입구 바로 앞은 피함)
+    // 입구 옆 걸을 수 있는 자리 (돌아오는 자리·입구 바로 앞은 피함) · 차도 위·바로 옆은 먼저 피함 (차가 걸리지 않게)
     let spot = null;
-    for (const rad of [1.7, 2.2, 2.7, 1.3, 3.2]) {
-      for (let i = 0; i < 12 && !spot; i++) {
-        const a = (i / 12) * Math.PI * 2 + 0.3, x = it.x + Math.cos(a) * rad, z = it.z + Math.sin(a) * rad;
-        if (!world.canWalk(x, z, 0.55)) continue;
-        if (it.ret && Math.hypot(x - it.ret[0], z - it.ret[1]) < 1.1) continue;
-        spot = [x, z];
+    for (const avoidRoad of [true, false]) {
+      for (const rad of [1.7, 2.2, 2.7, 1.3, 3.2]) {
+        for (let i = 0; i < 12 && !spot; i++) {
+          const a = (i / 12) * Math.PI * 2 + 0.3, x = it.x + Math.cos(a) * rad, z = it.z + Math.sin(a) * rad;
+          if (!world.canWalk(x, z, 0.55)) continue;
+          if (it.ret && Math.hypot(x - it.ret[0], z - it.ret[1]) < 1.1) continue;
+          if (avoidRoad && nearRoad(world.map, x, z, 0.6)) continue;
+          spot = [x, z];
+        }
+        if (spot) break;
       }
       if (spot) break;
     }

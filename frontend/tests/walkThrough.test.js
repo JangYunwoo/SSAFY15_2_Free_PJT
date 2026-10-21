@@ -80,9 +80,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   // 섬을 1.5배 넓히고(WORLD_SCALE) 서울섬 은행을 여의도로 옮긴 뒤의 동일 시드 배치 기준값.
   // 광화문 옆 협동 공사 현장(LANDMARKS 'coopsite') 광장이 생겨 그 자리의 장식이 바뀜.
-  assert.equal(seeded, 1962);
-  assert.equal(props.length, 1653);
-  assert.equal((h >>> 0).toString(16), 'f2b7c5c3');
+  // 차도를 2차선(2칸)·4차선(4칸)으로 넓히고 차도 옆 덤불을 드문드문하게 한 뒤의 기준값 (잔디 칸이 줄고 길가 장식이 1653 → 1378개)
+  assert.equal(seeded, 1799);
+  assert.equal(props.length, 1378);
+  assert.equal((h >>> 0).toString(16), 'cd60e55c');
 });
 
 // 한 줄로 7칸 이어진 강변도로 구간 { p, q } (6칸 떨어진 양 끝)
