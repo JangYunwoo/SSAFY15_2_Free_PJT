@@ -42,7 +42,7 @@ public class AssetTransfer {
     @JoinColumn(name = "from_player_id")
     private GamePlayer fromPlayer;
 
-    /** 시스템 매입({@link TransferType#SALE})이면 비어 있다 (V26). */
+    /** 시스템 매입({@link TransferType#SALE})이면 비어 있다 (V27). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "to_player_id")
     private GamePlayer toPlayer;

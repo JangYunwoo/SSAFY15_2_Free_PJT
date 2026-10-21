@@ -5,7 +5,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * 부동산 경제(V26) 이후 차량 보유 한도는 기본 1대다. 차를 여러 대 저장하는 기존 테스트는
+ * 부동산 경제(V27) 이후 차량 보유 한도는 기본 1대다. 차를 여러 대 저장하는 기존 테스트는
  * 이 도우미로 차고 슬롯을 가진 부동산을 먼저 준다 (구매 경로 대신 DB 로 직접 만든다).
  */
 public final class PropertyFixtures {

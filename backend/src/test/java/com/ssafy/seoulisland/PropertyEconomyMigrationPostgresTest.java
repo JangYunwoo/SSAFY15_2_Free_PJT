@@ -23,7 +23,7 @@ import org.springframework.test.context.ActiveProfiles;
 import com.ssafy.seoulisland.property.PropertyIncome;
 
 /**
- * V26 부동산 경제 마이그레이션을 V25 상태의 운영 비슷한 데이터 위에서 올린다. 별도 임시 스키마만 쓴다.
+ * V27 부동산 경제 마이그레이션을 V26 상태의 운영 비슷한 데이터 위에서 올린다. 별도 임시 스키마만 쓴다.
  * 기존 소유 부동산·차량·이전 기록 보존, 이전 유형별 null 조합 감사, NOT VALID → VALIDATE, 커서 backfill(소급 없음),
  * property_instances PK 를 대상으로 한 주차 FK 를 확인한다.
  */
@@ -42,8 +42,8 @@ class PropertyEconomyMigrationPostgresTest {
         return Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).target(target).load();
     }
 
-    /** V25 까지 쓰던 코드가 남길 수 있는 데이터. 이전 기록은 기존 코드가 쓰는 모든 유형·null 조합을 넣는다. */
-    void seedV25(Connection c) throws Exception {
+    /** V26 까지 쓰던 코드가 남길 수 있는 데이터. 이전 기록은 기존 코드가 쓰는 모든 유형·null 조합을 넣는다. */
+    void seedV26(Connection c) throws Exception {
         try (var sql = c.createStatement()) {
             sql.execute("INSERT INTO accounts(id) VALUES ('30000000-0000-0000-0000-000000000001'),('30000000-0000-0000-0000-000000000002')");
             sql.execute("INSERT INTO players(id,account_id,nickname,coin_balance) VALUES ('" + P1 + "','30000000-0000-0000-0000-000000000001','mig-owner',500),"
@@ -72,15 +72,15 @@ class PropertyEconomyMigrationPostgresTest {
         }
     }
 
-    @Test void upgrading_v25_keeps_owned_property_vehicles_and_transfers() throws Exception {
+    @Test void upgrading_v26_keeps_owned_property_vehicles_and_transfers() throws Exception {
         String schema = "propeco_" + UUID.randomUUID().toString().replace("-", "");
-        flyway(schema, "25").migrate();
+        flyway(schema, "26").migrate();
         try (Connection c = source.getConnection()) {
             String original = c.getSchema();
             try {
                 c.setSchema(schema);
-                seedV25(c);
-                // 감사: V26 전 이전 유형별 null 조합
+                seedV26(c);
+                // 감사: V27 전 이전 유형별 null 조합
                 assertThat(rows(c, "SELECT transfer_type||':'||(from_player_id IS NULL)||':'||(to_player_id IS NULL)||':'||count(*) FROM asset_transfers GROUP BY transfer_type, from_player_id IS NULL, to_player_id IS NULL ORDER BY 1"))
                         .containsExactly("ADMIN_RECOVERY:false:false:1", "ADMIN_RECOVERY:true:false:1", "CREATE:true:false:4", "GIFT:false:false:1", "PURCHASE:false:false:1");
                 List<String> tables = List.of("players", "owned_assets", "asset_transfers", "space_instances");
@@ -88,7 +88,7 @@ class PropertyEconomyMigrationPostgresTest {
                 for (String t : tables) before.put(t, rows(c, "SELECT to_jsonb(t)::text FROM " + t + " t ORDER BY 1"));
                 Instant migratedFrom = Instant.parse(rows(c, "SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')").get(0));
 
-                assertThat(flyway(schema, "26").migrate().migrationsExecuted).isEqualTo(1);
+                assertThat(flyway(schema, "27").migrate().migrationsExecuted).isEqualTo(1);
 
                 for (String t : tables) assertThat(rows(c, "SELECT to_jsonb(t)::text FROM " + t + " t ORDER BY 1")).as(t).isEqualTo(before.get(t));
                 assertThat(rows(c, "SELECT property_type||'>'||property_class FROM property_parcels ORDER BY sort_order"))
@@ -145,17 +145,17 @@ class PropertyEconomyMigrationPostgresTest {
 
     @Test void a_legacy_row_breaking_the_transfer_rules_stops_the_whole_migration() throws Exception {
         String schema = "propeco_bad_" + UUID.randomUUID().toString().replace("-", "");
-        flyway(schema, "25").migrate();
+        flyway(schema, "26").migrate();
         try (Connection c = source.getConnection()) {
             String original = c.getSchema();
             try {
                 c.setSchema(schema);
-                seedV25(c);
+                seedV26(c);
                 try (var sql = c.createStatement()) { // V1 이 막지 않던 조합: 받는 사람이 있는 SALE
                     sql.execute("INSERT INTO asset_transfers(asset_id,from_player_id,to_player_id,transfer_type) VALUES ('" + CAR1 + "','" + P1 + "','" + P2 + "','SALE')");
                 }
-                assertThatThrownBy(() -> flyway(schema, "26").migrate()).hasMessageContaining("ck_asset_transfer_parties");
-                assertThat(rows(c, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).containsExactly("25");
+                assertThatThrownBy(() -> flyway(schema, "27").migrate()).hasMessageContaining("ck_asset_transfer_parties");
+                assertThat(rows(c, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).containsExactly("26");
                 assertThat(rows(c, "SELECT coalesce(to_regclass('property_class_configs')::text,'none')")).containsExactly("none");
                 assertThat(rows(c, "SELECT is_nullable FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='asset_transfers' AND column_name='to_player_id'")).containsExactly("NO");
             } finally { c.setSchema(original); }

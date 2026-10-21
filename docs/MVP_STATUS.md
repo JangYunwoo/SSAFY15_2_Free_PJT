@@ -31,7 +31,7 @@ Beta v1 완료선은 다음 한 줄이다.
 | MVP 2 퀘스트·수입 | 92% | 회원 인증, 과일 퀘스트, 퀘스트 체인(선행 잠금·방문 목표), 인벤토리, 코인 원장, 중복 보상 방지 | 전체 경제 흐름과 게임 화면 E2E 재검증 |
 | MVP 3 AI 자동차 | 85% | 업로드, 작업 큐, Worker 계약, GLB 검사, 저장 결제, 차량 선택·주행 | 실제 Hunyuan 가중치 실행과 생성 성공률 검증 |
 | MVP 4 창작 거래소 | 80% | 등록·검수·판매·구매·수수료·사용권·외형 적용 | 실제 AI 생성 자산 승격, 운영 검수, 실제 브라우저 전체 E2E |
-| MVP 5 집·부동산 | 80% | 분양 목록·서버 가격 구매·소유권·동시 구매 차단·개인 공간 입장/퇴장·재접속 복구·서버 가구 배치(10/12). 부동산 경제: 기능 등급(작은 차고·정비소·상점)·보유 5개 한도·시스템 매입 판매·차고 주차·차량 보유 한도·서버 시간 시간당 순수익(V26) | 시세 변동·업그레이드·방문·실제 브라우저 E2E |
+| MVP 5 집·부동산 | 80% | 분양 목록·서버 가격 구매·소유권·동시 구매 차단·개인 공간 입장/퇴장·재접속 복구·서버 가구 배치(10/12). 부동산 경제: 기능 등급(작은 차고·정비소·상점)·보유 5개 한도·시스템 매입 판매·차고 주차·차량 보유 한도·서버 시간 시간당 순수익(V27) | 시세 변동·업그레이드·방문·실제 브라우저 E2E |
 | MVP 6 생활·치장 | 70% | 옷·머리·얼굴·가구 상점, 착용·배치·회원 저장 | 신규 `/api/v1` 자산·장착 구조로 통합 |
 | MVP 7 콘텐츠 확장 | 78% | 교통, 낚시, 23개 미니게임, 안내원 NPC 2명·퀘스트 체인 6개(서버 보상), 여러 생활 콘텐츠 | 미니게임 점수·보상 서버 판정, 경제 밸런스, 반복 이용 검증 |
 | MVP 8 게임·멀티플레이 | 70% | 같은 섬 위치 동기화, 채팅, 감정표현, 주민 목록, 벌레 잡기 게임방(방·준비·서버 시작·서버 점수·이탈·재접속·보상 1회) | 실제 브라우저 다인 수동 검증, 다른 미니게임 확장, 서버 재시작 시 진행 중 판 복구 |
@@ -197,7 +197,7 @@ API 호환성: 사용자 API 응답 형태는 바뀌지 않았다. worker `fail`
 
 ## 부동산 경제 MVP (2026-10-21)
 
-설계: `docs/designs/property-economy-mvp.md`. 마이그레이션 `V26__property_economy.sql`.
+설계: `docs/designs/property-economy-mvp.md`. 마이그레이션 `V27__property_economy.sql`.
 
 | 항목 | 내용 |
 |---|---|
@@ -205,7 +205,7 @@ API 호환성: 사용자 API 응답 형태는 바뀌지 않았다. worker `fail`
 | 보유 한도 | 미해제 ACTIVE·SUSPENDED 부동산 5개. 현금·담보 구매 공통 `buyParcel` 에서 player 잠금 안에 검사 → 409 `PROPERTY_LIMIT_REACHED` |
 | 차량 한도 | 기본 1 + ACTIVE 부동산 차고 슬롯. PENDING·ACTIVE·SUSPENDED 차량이 사용, BURNED 제외. 생성 저장·차량 시장 구매가 `VehicleCapacityPolicy` 사용. 기존 초과 보유는 유지, 새 획득만 409 `VEHICLE_CAPACITY_EXCEEDED` |
 | 주차 | `PUT /me/vehicles/{id}/parking` `{propertyId, expectedRowVersion}`. 같은 목표 재요청 200, 버전 불일치 409 `STALE_VEHICLE_VERSION`, 만석 409 `GARAGE_FULL`. 차량 시장 이전·압류는 주차를 풀고 `row_version` 을 올린다 |
-| 수익 | DB 시각(`PropertyClock`) 기준 완전한 1시간 × max(수입−유지비, 0), 오프라인 24시간 상한. `POST /me/properties/{id}/claim-income` (Idempotency-Key). 기존 보유분은 V26 시각부터 계산(소급 없음) |
+| 수익 | DB 시각(`PropertyClock`) 기준 완전한 1시간 × max(수입−유지비, 0), 오프라인 24시간 상한. `POST /me/properties/{id}/claim-income` (Idempotency-Key). 기존 보유분은 V27 시각부터 계산(소급 없음) |
 | 판매 | `POST /me/properties/{id}/sell` (Idempotency-Key). 분양가 × 90% − 5% 수수료 시스템 매입. 주차 차량·ACTIVE/연체 담보·판매 후 차량 한도 부족이면 409. 미수령 수익 자동 정산, `asset_transfers` SALE(받는 사람 NULL), 가구 인벤토리 보존 |
 | 조회 | `GET /properties` · `GET /properties/{parcelId}` · `GET /me/properties`(점유·주차 차량·미수령 수익·판매 견적·차단 사유·내 차·용량) · `GET /me/property-transfers`. 부동산 수와 무관한 고정 쿼리 수 |
 | UI | 부동산 가게 `매물 / 내 부동산` 탭, 구매 전 서버 가격 재조회, 수익 받기, 판매 확인(판매가·수수료·차단 사유), 차량 이동/빼기 |

@@ -1,5 +1,5 @@
 -- ============================================================================
---  V26 부동산 경제 MVP (docs/designs/property-economy-mvp.md)
+--  V27 부동산 경제 MVP (docs/designs/property-economy-mvp.md)
 --
 --   - property_class_configs : 경제 기능 등급. 차고 슬롯 · 시간당 수입/유지비 · 판매율/수수료 · 오프라인 상한.
 --       기존 property_type(STUDIO/DELUXE/PENTHOUSE)은 공간 등급으로 그대로 둔다.
@@ -11,7 +11,7 @@
 --       같은 플레이어 · 같은 작업에 함께 기록되므로 (business_operation_id, leg_type, player_id) 유일 조건을 위해 다리를 나눈다.
 --
 --  단계식: nullable 추가 → backfill → 제약 → NOT NULL. 이전 유형 제약은 NOT VALID 로 붙인 뒤 VALIDATE 한다.
---  번호: 진행 중인 차량 외형 작업과 겹치지 않게 main 의 V25 다음 V26 으로 둔다.
+--  번호: main 의 V26(차량 외형) 다음 V27 로 둔다.
 -- ============================================================================
 
 -- 1) 경제 등급 설정 ------------------------------------------------------------
