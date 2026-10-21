@@ -8,7 +8,8 @@ import { buildTrees, buildBridges } from './city.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildVillagers } from './npcs.js';
 import { buildProps } from './props.js';
-import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater, surfacePassable } from './terrainSurface.js';
+import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
+import { passableAt, clearOfColliders } from './collision.js';
 
 // ============================================================
 //  서울섬 월드: 실제 서울 모양(25개 구)의 섬 + 한강 + 다리 + 명소 + 미니게임 입구
@@ -156,6 +157,7 @@ export class World {
     this.scene.background = new THREE.Color('#bfe6f7');
     this.scene.fog = new THREE.Fog('#e2f4fb', 75, 165);
     this.r = rng(2026);
+    this.placing = true; // 섬을 짓는 동안: 장식도 자리를 막음 (finishTrees 끝에서 풂)
     this.colliders = [];
     this.cgrid = new Map();
     this.walkRects = [];
@@ -406,6 +408,7 @@ export class World {
     this.buildFlowers();
     this.buildGlows();
     this.buildLampMap();
+    this.placing = false; // 이제부터 걷기·운전은 장식을 지나감
   }
 
   addMarker(x, y, z) {
@@ -620,7 +623,7 @@ export class World {
     const plant = (x, z, kind, sc) => {
       if (blocked(x, z, 0.6)) return;
       this.treeList.push({ x, z, kind, s: sc, ry: r() * 3 });
-      this.addCollider({ type: 'c', x, z, r: 0.42 * sc });
+      this.addCollider({ type: 'c', x, z, r: 0.42 * sc, decor: true });
     };
     const isWay = (t) => t === T.ROAD || t === T.PATH;
     const wideAt = (x, z) => {
@@ -788,29 +791,14 @@ export class World {
     return opened.length;
   }
 
+  // 사람·차 모두 장식물(나무·덤불·꽃 화분·벤치)을 지나감
   canWalk(x, z, rad = 0.3) { return this.passable(x, z, rad, false); }
   // 차: 강변도로(자동차 전용)에도 들어갈 수 있음
   canDrive(x, z, rad = 0.12) { return this.passable(x, z, rad, true); }
-  passable(x, z, rad, vehicle) {
-    return surfacePassable(this.map, this.landField, this.streamField, x, z, rad, vehicle, this.walkRects) && this.clearOfColliders(x, z, rad);
-  }
+  passable(x, z, rad, vehicle) { return passableAt(this, x, z, rad, vehicle); }
 
-  // 건물·가로등 같은 충돌체만 본다 (땅/물 판정은 canWalk)
-  clearOfColliders(x, z, rad = 0.3) {
-    const seen = new Set();
-    for (const [qx, qz] of [[x - rad, z - rad], [x + rad, z - rad], [x - rad, z + rad], [x + rad, z + rad]]) {
-      const key = Math.floor(qx / 4) * 1000 + Math.floor(qz / 4);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const cell = this.cgrid.get(key);
-      if (!cell) continue;
-      for (const c of cell) {
-        if (c.type === 'c') { if (Math.hypot(x - c.x, z - c.z) < c.r + rad) return false; }
-        else if (x > c.x0 - rad && x < c.x1 + rad && z > c.z0 - rad && z < c.z1 + rad) return false;
-      }
-    }
-    return true;
-  }
+  // 건물·가로등 같은 충돌체만 본다 (땅/물 판정은 canWalk) · 장식은 섬을 짓는 동안만 막음
+  clearOfColliders(x, z, rad = 0.3) { return clearOfColliders(this.cgrid, x, z, rad, this.placing); }
 
   update(dt, t, playerPos, camera) {
     this.waterTex.offset.x = (t * 0.018) % 1;

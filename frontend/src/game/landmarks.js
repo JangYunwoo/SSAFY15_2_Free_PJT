@@ -65,7 +65,7 @@ export function buildLandmarks(world, map) {
       },
       marker(x, y, z) { world.addMarker(l.x + x, y, l.z + z); },
       mini(game, label, x, z, rx, rz, r = 1.8) { world.interactables.push({ x: l.x + x, z: l.z + z, r, label, kind: 'minigame', game, ret: [l.x + rx, l.z + rz] }); },
-      tree(x, z, kind = 'round', s = 1) { world.treeList.push({ x: l.x + x, z: l.z + z, kind, s, ry: (x * 7 + z) % 3 }); world.addCollider({ type: 'c', x: l.x + x, z: l.z + z, r: 0.4 * s }); },
+      tree(x, z, kind = 'round', s = 1) { world.treeList.push({ x: l.x + x, z: l.z + z, kind, s, ry: (x * 7 + z) % 3 }); world.addCollider({ type: 'c', x: l.x + x, z: l.z + z, r: 0.4 * s, decor: true }); },
       add(o) { g.add(o); return o; },
     };
     fn(ctx, L);
