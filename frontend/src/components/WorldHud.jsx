@@ -11,6 +11,7 @@ import GaragePanel from './GaragePanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
 import MapSearch from './MapSearch.jsx';
 import RoomPanel from './RoomPanel.jsx';
+import { MARKET_CAMERAS } from '../game/marketCamera.js';
 
 const ARROWS = { KeyW: 'M6 15 L12 9 L18 15', KeyA: 'M15 6 L9 12 L15 18', KeyS: 'M6 9 L12 15 L18 9', KeyD: 'M9 6 L15 12 L9 18' };
 const LABEL = { KeyW: '앞으로 걷기', KeyA: '왼쪽으로 걷기', KeyS: '뒤로 걷기', KeyD: '오른쪽으로 걷기', ShiftLeft: '초고속 달리기 또는 자동차 터보' };
@@ -30,6 +31,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const show = visible && !touring;
   const place = useUi((s) => s.place);
   const placing = useUi((s) => s.placing);
+  const marketCamera = useUi((s) => s.marketCamera);
   const propertyActive = useUi((s) => s.propertyActive);
   const propertyEditing = useUi((s) => s.propertyEditing);
   const shop = useUi((s) => s.shop);
@@ -85,6 +87,11 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             : <button type="button" className="pill btn-pill" onClick={() => engine?.homeEdit()}>🛋️ 가구 배치</button>}
         </>}
         {inside && <button type="button" className="pill btn-pill" onClick={() => engine?.leaveShop()}>🚪 나가기</button>}
+        {inside && marketCamera && <div className="market-camera" role="group" aria-label="수산시장 카메라">
+          <span>시점</span>
+          {MARKET_CAMERAS.map(({ id, label, description }) => <button type="button" key={id} aria-pressed={marketCamera === id}
+            title={description} onClick={() => engine?.setMarketCamera(id)}>{label}</button>)}
+        </div>}
       </div>
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
         {mapBig && <MapSearch engine={engine} />}

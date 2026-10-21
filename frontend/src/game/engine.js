@@ -231,7 +231,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const flat = m === 'mini' || m === 'interior' || m === 'make'; // 섬 밖 장면은 지평선이 안 휨
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
-    if (m !== 'interior') ui.set({ shop: null, placing: null, place: null, home: null, propertyActive: null, propertyEditing: false });
+    if (m !== 'interior') ui.set({ shop: null, placing: null, place: null, home: null, propertyActive: null, propertyEditing: false, marketCamera: null });
     if (m !== 'world' && car.driving) car.leave();
     if (m === 'make' || m === 'title') { quest.stop(); story.stop(); net.close(); ui.set({ chatOpen: false, mapBig: false }); }
     else if (S.name) net.open();
@@ -439,7 +439,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       interior.resize(innerWidth / innerHeight);
       setMode('interior');
       marketAppearance.render();
-      ui.set({ place: SHOP_INFO[door.shop].title, propertyActive: null, propertyEditing: false });
+      ui.set({ place: SHOP_INFO[door.shop].title, propertyActive: null, propertyEditing: false, marketCamera: interior.cameraMode || null });
       setTimeout(() => toast(door.shop === 'home' ? `${S.name}의 집이에요. 옷장에서 옷을 갈아입고, 🛋 가구 배치로 꾸며 보세요` : `${SHOP_INFO[door.shop].title}에 들어왔어요`), 400);
     });
   }
@@ -1580,6 +1580,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     games: () => Object.entries(GAMES).map(([id, G]) => ({ id, title: G.meta.title })),
     // 가게
     closeShop, leaveShop, startPlacing,
+    setMarketCamera(mode) {
+      if (interior?.kind === 'noryangjin' && interior.setCameraMode(mode)) {
+        ui.set({ marketCamera: mode });
+        keys.clear(); canvas.focus({ preventScroll: true });
+      }
+    },
     // 회원 집 (MVP 5)
     loadHomes: () => housing.load(),
     loadLottery: () => lottery.load(),

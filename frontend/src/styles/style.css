@@ -1094,3 +1094,8 @@ button.lotto-ball:hover { opacity: 0.85; }
 .paint-custom.off { opacity: 0.4; }
 .paint-reason { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--chip); color: var(--sub); font-size: 14px; text-align: center; }
 .paint-error { color: #d9534f; }
+.market-camera { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 8px; background: #fff9e9; border: 1px solid #e5d6b9; border-radius: 12px; color: #6b4f2e; font-size: 13px; pointer-events: auto; }
+.market-camera span { padding: 0 4px; }
+.market-camera button { padding: 7px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.market-camera button[aria-pressed="true"] { background: #315e7c; color: #fff; }
+.market-camera button:focus-visible { outline: 3px solid #db9b35; outline-offset: 2px; }

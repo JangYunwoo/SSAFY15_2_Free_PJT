@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Interior } from './interior.js';
 import { MarketNavigation, MARKET_NAVIGATION as nav } from './marketNavigation.js';
 import { signTexture } from './textures.js';
+import { MARKET_CAMERAS, marketCameraPose } from './marketCamera.js';
 
 let modelPromise;
 function loadMarket() {
@@ -29,6 +30,7 @@ export class NoryangjinInterior extends Interior {
     this.camera.far = 300;
     this.navigation = new MarketNavigation();
     this.spawn = nav.spawn;
+    this.cameraMode = 'close';
     this.loadState = 'loading';
     this.disposed = false;
 
@@ -82,7 +84,12 @@ export class NoryangjinInterior extends Interior {
   }
 
   canWalk(x, z) { return this.loadState === 'ready' && this.navigation.canWalk(x, z, this.player.position.y); }
-  cameraPose(p) { return { position: [p.x, p.y + 9, p.z + 10], target: [p.x, p.y + 0.8, p.z - 1.5] }; }
+  setCameraMode(mode) {
+    if (!MARKET_CAMERAS.some((entry) => entry.id === mode)) return false;
+    this.cameraMode = mode;
+    return true;
+  }
+  cameraPose(p) { return marketCameraPose(this.cameraMode, p, this.camera.aspect); }
   movePlayer(dx, dz) {
     if (this.loadState === 'ready') this.navigation.move(this.player.position, dx, dz);
   }

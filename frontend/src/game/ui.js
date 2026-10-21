@@ -11,6 +11,7 @@ const initial = {
   dusk: false,              // 해 질 녘~새벽: 노을 테마
   hint: true,               // 처음 "WASD로 걸어 보세요" 안내
   prompt: null,             // 가까운 상호작용 대상 이름 (E 알약)
+  marketCamera: null,       // 노량진 시장 시점: close | wide | adaptive
   dialog: null,             // { name, tag, text, ask, pick }
   toast: null,              // { msg, id }
   cab: null,                // { query, list, sel }
