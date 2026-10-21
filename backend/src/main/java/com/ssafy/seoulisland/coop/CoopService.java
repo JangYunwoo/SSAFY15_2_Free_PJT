@@ -1,0 +1,309 @@
+package com.ssafy.seoulisland.coop;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+
+import com.ssafy.seoulisland.coop.CoopSession.Left;
+import com.ssafy.seoulisland.coop.CoopSession.Out;
+import com.ssafy.seoulisland.coop.CoopSettings.Site;
+import com.ssafy.seoulisland.island.Island;
+import com.ssafy.seoulisland.island.IslandListener;
+import com.ssafy.seoulisland.mvp.ApiProblem;
+
+import tools.jackson.databind.JsonNode;
+
+/**
+ * 협동 건설 퀘스트: 현장마다 활성 판 하나, 서버 틱 · 정리 · 정산.
+ *
+ * <p>판은 메모리에만 있다. 서버가 재시작되면 진행 중인 판과 아직 못 끝낸 정산은 사라진다 (시연 범위에서 허용, TODOS.md).
+ *
+ * <p>잠금 순서 (교착 방지):
+ * <ul>
+ *   <li>Island 잠금 → 판 잠금 방향만 있다. 섬 소켓 메시지는 Island 를 잠근 채 여기로 온다.</li>
+ *   <li>판을 잠근 채로는 Island 를 부르지 않는다. 메시지는 {@link CoopSession#drain} 으로 꺼내 잠금 밖에서 보낸다.</li>
+ *   <li>참가(REST)는 Island 위치를 먼저 읽고(Island 잠금을 놓은 뒤) 이 서비스 → 판 순서로 잠근다.</li>
+ * </ul>
+ */
+@Service
+@EnableConfigurationProperties(CoopSettings.class)
+public class CoopService implements IslandListener {
+
+    private static final Logger log = LoggerFactory.getLogger(CoopService.class);
+
+    private final List<CoopSession> sessions = new CopyOnWriteArrayList<>();
+    private final Map<String, Long> recruitedAt = new ConcurrentHashMap<>();
+    private final CoopSettings settings;
+    private final Island island;
+    private final CoopRewards rewards;
+    private final CoopSites sites;
+
+    public CoopService(CoopSettings settings, Island island, CoopRewards rewards, CoopSites sites) {
+        this.settings = settings;
+        this.island = island;
+        this.rewards = rewards;
+        this.sites = sites;
+    }
+
+    static long now() {
+        return System.currentTimeMillis();
+    }
+
+    // ---------- REST ----------
+
+    public Map<String, Object> join(UUID playerId, String nickname, String siteId) {
+        Site site = settings.site(siteId);
+        if (site == null) {
+            throw new ApiProblem(404, "SITE_NOT_FOUND", "공사 현장을 찾을 수 없어요.");
+        }
+        double[] at = island.positionOf(playerId); // Island 잠금은 여기서 끝남
+        if (at == null || Math.hypot(at[0] - site.x(), at[1] - site.z()) > site.zoneRadius()) {
+            throw new ApiProblem(409, "NOT_AT_SITE", "공사 현장 가까이 가서 참여해 주세요.");
+        }
+        long now = now();
+        CoopSession session;
+        boolean created = false;
+        synchronized (this) {
+            for (CoopSession s : sessions) {
+                if (s.holds(playerId) && !s.site.id().equals(siteId)) {
+                    throw new ApiProblem(409, "ALREADY_IN_SESSION", "다른 공사에 참여 중이에요.");
+                }
+            }
+            session = active(siteId);
+            if (session == null) {
+                session = new CoopSession(site, settings, now);
+                sessions.add(session);
+                created = true;
+            }
+            session.join(playerId, nickname, true, at[0], at[1], now);
+        }
+        if (created) {
+            log.info("공사 시작 대기: {} {} ({})", site.id(), session.id, nickname);
+            recruit(site, nickname, now);
+        }
+        flush(session, now);
+        return session.view(now);
+    }
+
+    public Map<String, Object> leave(UUID playerId) {
+        CoopSession s = mine(playerId);
+        if (s == null) {
+            throw new ApiProblem(404, "NOT_IN_SESSION", "참여 중인 공사가 없어요.");
+        }
+        long now = now();
+        boolean finished = s.status() == CoopSession.Status.PLAYING;
+        s.leave(playerId, Left.VOLUNTARY, now);
+        finished = finished && s.status() == CoopSession.Status.FINISHED;
+        flush(s, now);
+        if (finished) {
+            settle(s);
+        }
+        return s.view(now);
+    }
+
+    public Map<String, Object> ready(UUID playerId, boolean ready) {
+        CoopSession s = mine(playerId);
+        if (s == null) {
+            throw new ApiProblem(404, "NOT_IN_SESSION", "참여 중인 공사가 없어요.");
+        }
+        long now = now();
+        s.setReady(playerId, ready, now);
+        flush(s, now);
+        return s.view(now);
+    }
+
+    /** 내가 참여 중인 판 (새로고침 뒤 복귀용). 없으면 null */
+    public Map<String, Object> me(UUID playerId) {
+        CoopSession s = mine(playerId);
+        return s == null ? null : s.view(now());
+    }
+
+    /** 현장 목록 + 지금 그 현장의 판 상태 (E 프롬프트 문구용) */
+    public List<Map<String, Object>> sites() {
+        long now = now();
+        List<Map<String, Object>> out = sites.list();
+        for (Map<String, Object> v : out) {
+            CoopSession s = active((String) v.get("siteId"));
+            if (s != null) {
+                Map<String, Object> view = s.view(now);
+                v.put("session", Map.of("status", view.get("status"),
+                        "players", ((List<?>) view.get("players")).size(),
+                        "maxPlayers", settings.maxPlayers(),
+                        "endsAt", view.getOrDefault("endsAt", 0L),
+                        "serverNow", now));
+            }
+        }
+        return out;
+    }
+
+    public Map<String, Object> devSetProgress(String siteId, int progress) {
+        CoopSites.Applied a = sites.set(siteId, progress);
+        Map<String, Object> msg = CoopSites.message(a);
+        island.announce(msg);
+        return msg;
+    }
+
+    // ---------- 섬 소켓 (Island 를 잠근 채로 불림) ----------
+
+    @Override
+    public void memberJoined(UUID playerId) {
+        CoopSession s = mine(playerId);
+        if (s != null) {
+            long now = now();
+            s.online(playerId, true, now);
+            flush(s, now);
+        }
+    }
+
+    @Override
+    public void memberLeft(UUID playerId) {
+        CoopSession s = mine(playerId);
+        if (s != null) {
+            long now = now();
+            s.online(playerId, false, now);
+            flush(s, now);
+        }
+    }
+
+    @Override
+    public void memberMoved(UUID playerId, double x, double z) {
+        CoopSession s = mine(playerId);
+        if (s != null) {
+            s.move(playerId, x, z);
+            flush(s, now());
+        }
+    }
+
+    @Override
+    public void memberMessage(UUID playerId, double x, double z, String type, JsonNode m) {
+        CoopSession s = mine(playerId);
+        if (s == null) {
+            return;
+        }
+        long now = now();
+        s.move(playerId, x, z);
+        switch (type) {
+            case "coop.pick" -> s.pick(playerId, m.path("id").asInt(0), now);
+            case "coop.deliver" -> s.deliver(playerId);
+            case "coop.assemble" -> s.assembleStart(playerId, m.path("slot").asInt(-1), now);
+            case "coop.assembleCancel" -> s.assembleCancel(playerId);
+            default -> { }
+        }
+        flush(s, now);
+    }
+
+    // ---------- 서버 틱 · 정리 ----------
+
+    @Scheduled(fixedRate = 100)
+    public void tick() {
+        tick(now());
+    }
+
+    void tick(long now) {
+        for (CoopSession s : sessions) {
+            boolean finished = s.tick(now);
+            flush(s, now);
+            if (finished) {
+                settle(s);
+            }
+        }
+    }
+
+    @Scheduled(fixedRate = 5_000)
+    public void sweep() {
+        sweep(now());
+    }
+
+    void sweep(long now) {
+        for (CoopSession s : sessions) {
+            CoopSession.Sweep r = s.sweep(now);
+            flush(s, now);
+            settle(s); // 끝난 판 · 지난번에 DB 오류로 못 한 지급 · 반영 다시 시도
+            if (r == CoopSession.Sweep.REMOVE) {
+                sessions.remove(s);
+                log.info("공사 판 정리: {} {} ({})", s.site.id(), s.id, s.status());
+            }
+        }
+    }
+
+    /** 판 잠금 밖에서 DB 지급 · 완공도 반영. 실패하면 PENDING 으로 남아 다음 정리 때 같은 키로 다시 시도 */
+    void settle(CoopSession s) {
+        for (CoopSession.Result r : s.unpaid()) {
+            try {
+                long balance = rewards.pay(s.id, r.playerId(), r.amount());
+                s.paid(r.playerId(), balance);
+            } catch (RuntimeException e) {
+                log.warn("협동 보상 지급 실패 (다시 시도함): session={} player={} {}", s.id, r.playerId(), e.getMessage());
+            }
+        }
+        if (s.siteApply() == CoopSession.SiteApply.PENDING) {
+            try {
+                CoopSites.Applied a = sites.apply(s.id, s.site.id(), s.delta());
+                s.siteApplied();
+                island.announce(CoopSites.message(a));
+            } catch (RuntimeException e) {
+                log.warn("완공도 반영 실패 (다시 시도함): session={} site={} {}", s.id, s.site.id(), e.getMessage());
+            }
+        }
+        flush(s, now());
+    }
+
+    int size() {
+        return sessions.size();
+    }
+
+    // ---------- 도우미 ----------
+
+    private CoopSession active(String siteId) {
+        for (CoopSession s : sessions) {
+            if (s.site.id().equals(siteId) && s.status().active()) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    private CoopSession mine(UUID playerId) {
+        for (CoopSession s : sessions) {
+            if (s.holds(playerId)) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /** 잠금 밖에서 보낸다 (판 잠금은 drain 이 끝나면 풀림) */
+    private void flush(CoopSession s, long now) {
+        List<Out> out = s.drain(now);
+        if (out.isEmpty()) {
+            return;
+        }
+        List<UUID> audience = s.audience();
+        for (Out o : out) {
+            if (o.to() != null) {
+                island.tell(o.to(), o.msg());
+            } else {
+                for (UUID id : audience) {
+                    island.tell(id, o.msg());
+                }
+            }
+        }
+    }
+
+    private void recruit(Site site, String nickname, long now) {
+        Long last = recruitedAt.get(site.id());
+        if (last != null && now - last < settings.recruitGapMs()) {
+            return;
+        }
+        recruitedAt.put(site.id(), now);
+        island.announce(Map.of("t", "coop.recruit", "siteId", site.id(), "name", site.name(), "by", nickname));
+    }
+}

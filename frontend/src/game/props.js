@@ -70,6 +70,8 @@ export function buildProps(world) {
   const benchTaken = new Set();
   for (let tz = 1; tz < NZ - 1; tz++) for (let tx = 1; tx < NX - 1; tx++) {
     const k = m.i(tx, tz), t = m.tile[k], zone = m.zone[k];
+    // 카지노 섬에는 서울 본토용 벤치·화분을 무작위로 놓지 않는다.
+    if (m.gu[k] < 0) continue;
     if (zone === ZN.FOREST) continue;
     const cx = tx + 0.5 - HX, cz = tz + 0.5 - HZ;
     if (t === T.GRASS && zone !== ZN.LANDMARK) {
@@ -81,9 +83,10 @@ export function buildProps(world) {
         const ck = `${Math.floor(tx / 9)},${Math.floor(tz / 9)}`;
         const bx = cx + dir[0] * 0.15, bz = cz + dir[1] * 0.15;
         if (!benchTaken.has(ck) && r() < 0.5 && free(bx, bz, 0.5, k)) { benchTaken.add(ck); put('bench', bx, bz, ry, 1, 0.4); continue; }
-        // 덤불: 길가를 따라 띄엄띄엄
+        // 덤불: 길가를 따라 띄엄띄엄 · 차도(2차선 이상) 옆은 더 드문드문 (길가가 어수선하지 않게, 차도는 길게 이어져 칸 수가 많음)
         const ux = cx - dir[0] * 0.2 + (r() - 0.5) * 0.4, uz = cz - dir[1] * 0.2 + (r() - 0.5) * 0.4;
-        if (r() < 0.32 && free(ux, uz, 0.3, k)) put('bush', ux, uz, r() * Math.PI * 2, 0.8 + r() * 0.45, 0.28);
+        const byRoad = m.tile[m.i(tx + dir[0], tz + dir[1])] === T.ROAD;
+        if (r() < (byRoad ? 0.12 : 0.32) && free(ux, uz, 0.3, k)) put('bush', ux, uz, r() * Math.PI * 2, 0.8 + r() * 0.45, 0.28);
         continue;
       }
       if (zone === ZN.PARK && r() < 0.035) {

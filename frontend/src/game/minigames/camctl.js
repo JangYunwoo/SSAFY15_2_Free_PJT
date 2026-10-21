@@ -13,8 +13,9 @@ const hands = new HandInput(); // 카메라는 하나만 (게임끼리 같이 �
 //  - 게임은 this.camCtl.on 일 때 this.camCtl.hands(HandInput)에서 손 위치·모양을 읽음
 // ============================================================
 export class CamControl {
-  constructor(game, { hint = '', onEvent = null } = {}) {
-    this.game = game; this.hint = hint; this.onEvent = onEvent;
+  //  live: true 인 게임(카트)만 경기 중 켜고 끄면 처음부터 다시 하지 않고 입력 장치만 바꿈. 기본은 예전처럼 restart
+  constructor(game, { hint = '', onEvent = null, live = false } = {}) {
+    this.game = game; this.hint = hint; this.onEvent = onEvent; this.live = live;
     this.key = `cam.${game.meta.id}`;
     this.on = prefs.get(this.key) === true;
     this.pending = false; this.err = null;
@@ -26,7 +27,9 @@ export class CamControl {
   // base.start()가 오버레이를 비운 뒤 부름
   mount() {
     const o = $('miniOverlay');
+    this.btn?.remove(); // live 전환으로 다시 붙일 때 예전 버튼은 뗌
     const btn = document.createElement('button'); btn.className = 'btn parade-cam-btn';
+    this.btn = btn;
     btn.textContent = this.on ? '⌨️ 키보드로 하기' : '✋ 손으로 하기';
     btn.title = this.on ? '카메라를 끄고 키보드·마우스로 해요' : '웹캠에 손을 비춰서 조종해요 (영상은 내 컴퓨터 밖으로 나가지 않아요)';
     btn.onclick = () => { sfx.click(); btn.blur(); this.set(!this.on); };
@@ -35,7 +38,7 @@ export class CamControl {
       const e = document.createElement('div'); e.className = 'parade-cam-err'; e.textContent = this.err; o.appendChild(e);
       this.err = null; setTimeout(() => e.remove(), 4000);
     }
-    if (!this.on) { hands.stop(); return; }
+    if (!this.on) { hands.stop(); hands.canvas.remove(); return; }
     o.appendChild(hands.canvas);
     hands.label = '';
     hands.onEvent = (type, h) => { if (this.on && this.game.state === 'play') this.onEvent?.(type, h); };
@@ -52,7 +55,11 @@ export class CamControl {
     });
   }
   save(on) { this.on = on; prefs.set(this.key, on); }
-  // 켜고 끄면 처음부터 다시
-  set(on) { this.save(on); this.game.restart(); }
+  // 켜고 끄면 처음부터 다시 (live 게임은 경기 중이면 입력 장치만 바꿈: 속도·드리프트·경기 상태 유지)
+  set(on) {
+    this.save(on);
+    if (this.live && (this.game.state === 'play' || this.game.state === 'countdown')) { this.game.onInputSource?.(on); this.mount(); return; }
+    this.game.restart();
+  }
   stop() { this.left = true; hands.stop(); }
 }

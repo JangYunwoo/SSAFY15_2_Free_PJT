@@ -147,6 +147,20 @@ class OpsUnitTest {
     }
 
     @Test
+    @DisplayName("보이스를 켰을 때만 LiveKit 주소·키를 요구하고 값은 메시지에 싣지 않는다")
+    void 보이스_설정() {
+        MockEnvironment env = complete();
+        assertThat(RequiredConfigValidator.problems(env)).as("꺼짐(기본)").isEmpty();
+
+        env.withProperty("app.voice.enabled", "true").withProperty("app.voice.api-secret", "real-voice-secret");
+        env.setActiveProfiles("prod");
+        assertThatThrownBy(() -> RequiredConfigValidator.validate(env))
+                .hasMessageContaining("LIVEKIT_URL(비어 있음)")
+                .hasMessageContaining("LIVEKIT_API_KEY(비어 있음)")
+                .message().doesNotContain("LIVEKIT_API_SECRET").doesNotContain("real-voice-secret");
+    }
+
+    @Test
     @DisplayName("로컬(엄격 모드 아님)에서는 빠져도 경고만 하고 기동한다")
     void 환경변수_누락_로컬() {
         MockEnvironment env = new MockEnvironment();

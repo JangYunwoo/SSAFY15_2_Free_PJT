@@ -2,7 +2,7 @@
 // 좌표: x = 동(+)/서(-), z = 남(+)/북(-). 1타일 = 1유닛 ≈ 147m
 import { GU as GU0, ROWS } from './seoulData.js';
 import { rng } from './rng.js';
-import { NX, NZ, NX0, NZ0, HX, HZ, T, WK, ZN, EX, RC, geo, W, WXZ, WORLD_SCALE } from './mapConst.js';
+import { NX, NZ, NX0, NZ0, HX, HZ, T, WK, ZN, EX, RC, geo, geoRaw, W, WXZ, WORLD_SCALE, warpZ, baseRow, RIVER_D } from './mapConst.js';
 import { planTransport } from './transportPlan.js';
 import { isRoadSpeedTile } from './roadPlan.js';
 import { CAFE_SITES } from './buildingAssets.js';
@@ -12,6 +12,14 @@ export { NX, NZ, GU, HX, HZ, T, WK, ZN, EX, RC, geo, W, WXZ, WORLD_SCALE };
 // 맵 전체가 MAP_SCALE 배 커진 것처럼 보이게 함 (걷는 속도도 같이 줄어 이동 시간이 늘어남)
 export const MAP_SCALE = 2;
 export const ACTOR = 1 / MAP_SCALE;
+// 서울 본토 동쪽 외해. 교통 계획이 서울의 길·선로를 바꾸지 않도록 마지막에 그린다.
+export const GANGDONG_PIER_TARGET = Object.freeze(WXZ([119.5, -10.5]));
+// 강원 아일랜드는 출발지(강동 선착장)를 따라 한강 넓히기(RIVER_D)만큼 남쪽으로 — 항로 길이·방향은 그대로
+export const GANGWON_ISLAND = Object.freeze({ x: W(170), z: W(-78) + RIVER_D, rx: W(27), rz: W(24) });
+export function onGangwonIsland(x, z) {
+  const { x: cx, z: cz, rx, rz } = GANGWON_ISLAND;
+  return ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1;
+}
 // 구 중심(c)도 넓힌 좌표로
 const GU = GU0.map((g) => ({ ...g, c: WXZ(g.c) }));
 const GI = Object.fromEntries(GU.map((g, i) => [g.name, i]));
@@ -31,7 +39,7 @@ const STREAMS = [
 // 서울섬엔 간격을 넉넉히 두고 꼭 필요한 다리만 (서→동): 서쪽 · 여의도 · 노들섬 · 반포(무지개분수) · 성수 · 잠실
 export const BRIDGES = [
   ['양화대교', 126.9033, 37.546], ['마포대교', 126.9345, 37.533],
-  ['한강대교', 126.9595, 37.520, 3], // 노들섬 텃밭 동쪽으로 진입 공간 확보
+  ['한강대교', 126.9595, 37.520, 4], // 노들섬 텃밭 동쪽으로 진입 공간 확보 · 6칸 다리의 서쪽 인도가 섬 동쪽 끝에 바로 붙음 (섬에 걸치면 상판이 끊김)
   ['반포대교', 126.9963, 37.515], ['성수대교', 127.0345, 37.534], ['잠실대교', 127.0925, 37.526],
 ];
 
@@ -60,6 +68,8 @@ export const LANDMARKS = [
   { id: 'hwarangdae', gu: '노원구', x: 70, z: -43, hw: 3.6, hd: 1.8, zone: 1, ground: 'path', door: [0, 2] },
   { id: 'eunpyeong_hanok', gu: '은평구', x: -22, z: -60, hw: 4, hd: 3, zone: 1, door: [0, 3.3] },
   { id: 'dongnimmun', gu: '서대문구', x: -10, z: -6, hw: 2.4, hd: 2, zone: 1, ground: 'plaza', door: [0, 2.2] },
+  // 🏗️ 협동 건설 퀘스트 공사 현장 (넓힌 좌표 -10.5, 2.25 = backend app.coop.sites 'gwanghwa-site' · 건물·자재는 coop.js 가 그림)
+  { id: 'coopsite', gu: '종로구', x: -7, z: 1.5, hw: 4.2, hd: 3.0, zone: 1, ground: 'plaza', door: [0, 3.1] },
   { id: 'myeongdong', gu: '중구', x: 8, z: 3, hw: 2.6, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.9] },      // 명동 거리 (길 안내 도우미)
   { id: 'itaewon', gu: '용산구', x: 11.5, z: 21, hw: 2.6, hd: 1.7, zone: 1, ground: 'plaza', door: [0, -2] },     // 이태원 지구촌 축제 (퍼레이드)
   { id: 'karaoke', gu: '마포구', x: -34.5, z: 6.8, hw: 1.7, hd: 1.4, zone: 1, ground: 'plaza', door: [0, 1.6] },      // 홍대 코인노래방 (리듬게임)
@@ -99,12 +109,12 @@ export const LANDMARKS = [
   { id: 'nodeul', gu: '용산구', x: -10.5, z: 33.5, hw: 2.4, hd: 1.0, zone: 1, island: true },
   { id: 'sebitseom', gu: '서초구', x: 10.5, z: 36.5, hw: 1.6, hd: 1.0, zone: 1, inRiver: true },
   ...CAFE_SITES,
-].map((L) => ({ ...L, x: W(L.x), z: W(L.z) }));
+].map((L) => ({ ...L, x0: L.x, z0: L.z, x: W(L.x), z: warpZ(W(L.x), W(L.z)) })); // 한강 남쪽은 강을 넓힌 만큼 아래로 (mapConst warpZ)
 // 랜드마크에 붙은 자리(NPC·과일·스폰 등): 넓히기 전 좌표를 그 랜드마크가 옮겨 간 만큼 같이 옮김
 //  부지 크기는 그대로라 그냥 1.5배로 늘리면 부지 밖으로 나가 버림
 export function nearLandmark(id, x, z) {
   const L = LANDMARKS.find((l) => l.id === id);
-  return [x + L.x - L.x / WORLD_SCALE, z + L.z - L.z / WORLD_SCALE];
+  return [x + L.x - L.x0, z + L.z - L.z0];
 }
 
 // 숲(산이 있던 자리 → 평지 숲)
@@ -121,11 +131,11 @@ export const STYLE_RECTS = [
   { style: 'office', x0: -36, x1: -24, z0: 20, z1: 31 },    // 여의도
   { style: 'office', x0: 24, x1: 60, z0: 36, z1: 52 },      // 테헤란로
   { style: 'apt', x0: 62, x1: 82, z0: 26, z1: 36 },         // 잠실
-].map((r) => ({ ...r, x0: W(r.x0), x1: W(r.x1), z0: W(r.z0), z1: W(r.z1) }));
+].map((r) => { const cx = W((r.x0 + r.x1) / 2); return { ...r, x0: W(r.x0), x1: W(r.x1), z0: warpZ(cx, W(r.z0)), z1: warpZ(cx, W(r.z1)) }; });
 
 const EXPRESS_MIN = Math.round(W(24)); // 이보다 짧게 끊긴 강변도로 조각(작은 섬 둘레 등)은 만들지 않음
 const HAN_WIDEN = 1;
-export const BRIDGE_W = 4; // 한강 다리 폭 (칸): 인도 1 · 차도 2 · 인도 1
+export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차선) · 인도 1
 // 북악스카이웨이 길 (x, z) — 북악산 숲 속 고갯길 (팔각정은 잘 보이게 경복궁 동쪽으로 옮김)
 export const SKYWAY = [[-5.6, -23.2], [-4.2, -25.6], [-2.0, -26.2], [-0.8, -27.6], [1.0, -27.5], [5.8, -27.5], [7.2, -28.8], [9.0, -29.2], [10.6, -27.4], [12.6, -26.6], [14.6, -28.0], [16.8, -27.6]].map(WXZ);      // 한강을 양쪽으로 이만큼(칸) 넓힘
 
@@ -153,6 +163,7 @@ export class SeoulMap {
     this.protectLandmarkGround();
     this.pruneDeadEndBridges();
     this.expressways();
+    this.nodeulFootbridge();
     // 교통 계획 입력: 비섬 랜드마크 출입구 · 구 중심
     this.doors = LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).map((L) => ({ id: L.id, x: L.x + L.door[0], z: L.z + L.door[1] }));
     this.guCenters = GU.map((g) => g.c); // 이미 넓힌 좌표
@@ -160,6 +171,38 @@ export class SeoulMap {
     this.transport = planTransport(this);
     this.roadClass = this.transport.roadClass;
     this.railReserve = this.transport.railReserve;
+    this.paintGangwonIsland();
+  }
+
+  // 노들섬 보행교: 한강을 넓혀 섬이 강 가운데로 떨어졌으므로 섬 북쪽 끝에서 북쪽 강변까지 땅 높이의 나무 다리 (2칸 폭)
+  //  강변도로와 만나는 곳은 건널목으로 열어 걸어서 섬(벌레 잡기)까지 감
+  nodeulFootbridge() {
+    const L = LANDMARKS.find((l) => l.id === 'nodeul'), tx0 = Math.floor(L.x + HX), tzc = Math.floor(L.z + HZ);
+    for (const tx of [tx0, tx0 + 1]) {
+      let tz = tzc;
+      while (tz > 0 && this.tile[this.i(tx, tz)] !== T.WATER) tz--;           // 섬 북쪽 끝
+      const run = [];
+      while (tz > 0 && this.tile[this.i(tx, tz)] === T.WATER && this.wk[this.i(tx, tz)] === WK.HAN) run.push(this.i(tx, tz--));
+      if (!run.length || run.length > W(20) || this.tile[this.i(tx, tz)] === T.WATER) continue; // 강변에 못 닿으면 놓지 않음
+      for (const k of run) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; }
+      this.openCrossing(tx + 0.5 - HX, tz + 0.5 - HZ - 2, 2.5);
+    }
+  }
+
+  paintGangwonIsland() {
+    const { x, z, rx, rz } = GANGWON_ISLAND;
+    this.each(x - rx - 1, x + rx + 1, z - rz - 1, z + rz + 1, (k, cx, cz) => {
+      if (!onGangwonIsland(cx, cz) || this.tile[k] !== T.WATER || this.wk[k] !== WK.OUT) return;
+      const edge = Math.hypot((cx - x) / rx, (cz - z) / rz);
+      this.tile[k] = edge > 0.85 ? T.SAND : T.GRASS;
+      this.wk[k] = WK.NONE;
+      this.gu[k] = -1;
+      // 중앙 카지노와 남쪽 선착장 사이에는 나무·꽃을 생성하지 않는다.
+      if (Math.abs(cx - x) < 14 && cz > z - 12 && cz < z + 19) {
+        this.zone[k] = ZN.LANDMARK;
+        this.tile[k] = cz < z + 8 ? T.PLAZA : T.PATH;
+      }
+    });
   }
 
   i(tx, tz) { return tz * NX + tx; }
@@ -193,7 +236,9 @@ export class SeoulMap {
       }
     }
     for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
-      const sx = Math.min(NX0 - 1, Math.floor((tx + 0.5) / WORLD_SCALE)), sz = Math.min(NZ0 - 1, Math.floor((tz + 0.5) / WORLD_SCALE));
+      // 한강을 넓힌 만큼: 넓힌 줄 → 넓히기 전 줄 (mapConst baseRow) → 원본 칸 · 원본 영역 동쪽은 외해
+      const sx = Math.floor((tx + 0.5) / WORLD_SCALE), sz = Math.min(NZ0 - 1, Math.floor((baseRow(tx, tz) + 0.5) / WORLD_SCALE));
+      if (sx >= NX0) { const id = this.i(tx, tz); this.tile[id] = T.WATER; this.wk[id] = WK.OUT; continue; }
       const ch = String.fromCharCode(src[sz * NX0 + sx]), id = this.i(tx, tz);
       if (ch === '~') { this.tile[id] = T.WATER; this.wk[id] = WK.HAN; }
       else if (ch === '.') { this.tile[id] = T.WATER; this.wk[id] = WK.OUT; }
@@ -320,16 +365,17 @@ export class SeoulMap {
 
   hanBridges() {
     for (const [name, lon, lat, offsetX = 0] of BRIDGES) {
-      const [bx, bz] = geo(lon, lat);
-      const tx0 = Math.floor(bx + HX) + Math.round(W(offsetX)), tc = Math.floor(bz + HZ), reach = Math.round(W(25));
+      const [bx, bz0] = geoRaw(lon, lat);
+      const tx0 = Math.floor(bx + HX) + Math.round(W(offsetX)), bz = warpZ(tx0 + 0.5 - HX, bz0); // 다리가 놓이는 열 기준으로 한강 넓히기
+      const tc = Math.floor(bz + HZ), reach = Math.round(W(25)) + RIVER_D; // 강을 넓힌 만큼 강변을 더 멀리까지 찾음
       let zN = -1, zS = -1;
       for (let tz = tc; tz >= Math.max(0, tc - reach); tz--) { const k = this.i(tx0, tz); if (this.isLand(k) && this.north(k) && this.zone[k] !== ZN.FOREST) { zN = tz; break; } }
       for (let tz = tc; tz < Math.min(NZ, tc + reach); tz++) { const k = this.i(tx0, tz); if (this.isLand(k) && this.south(k)) { zS = tz; break; } }
       if (zN < 0 || zS < 0) continue;
-      // 폭 4칸: 인도 1 · 차도 2 · 인도 1 (차가 건널 수 있게). 가운데는 예전 2칸 다리와 같음
+      // 폭 6칸: 인도 1 · 차도 4 · 인도 1 (큰길 4차선이 그대로 건너감). 가운데 두 칸은 예전 2칸 다리와 같음
       const tiles = [], nTop = {}, sBot = {};
       const lay = (k, tx, tz) => { tiles.push(k); nTop[tx] = Math.min(nTop[tx] ?? tz, tz); sBot[tx] = Math.max(sBot[tx] ?? tz, tz); };
-      for (let tx = tx0 - 1; tx < tx0 - 1 + BRIDGE_W; tx++) {
+      for (let tx = tx0 - 2; tx < tx0 - 2 + BRIDGE_W; tx++) {
         // 바깥 칸은 물가 모양이 달라서, 다리 끝에 물 틈이 남지 않게 땅에 닿을 때까지 늘림
         let n = zN, s = zS;
         while (n > 0 && zN - n < 4 && this.tile[this.i(tx, n)] === T.WATER) n--;
@@ -368,7 +414,7 @@ export class SeoulMap {
       }
       // 다리 양끝 (간선도로 앵커): 가운데 두 칸 진입로의 끝
       const nEnd = this.i(tx0, Math.max(nTop[tx0], nTop[tx0 + 1])), sEnd = this.i(tx0, Math.min(sBot[tx0], sBot[tx0 + 1]) - 1);
-      this.bridgeInfo.push({ name, x0: tx0 - 1 - HX, x1: tx0 - 1 + BRIDGE_W - HX, z0: zN + 1 - HZ, z1: zS - HZ, tiles, nEnd, sEnd });
+      this.bridgeInfo.push({ name, x0: tx0 - 2 - HX, x1: tx0 - 2 + BRIDGE_W - HX, z0: zN + 1 - HZ, z1: zS - HZ, tiles, nEnd, sEnd });
     }
   }
 

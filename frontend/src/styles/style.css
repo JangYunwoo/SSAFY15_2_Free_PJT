@@ -78,8 +78,25 @@
 .feed-bubble.hidden { display: none; }
 
 /* ---------- 카트 레이싱 ---------- */
+.kart-hud { position: absolute; inset: 0; pointer-events: none; color: #fff; font-weight: var(--weight); text-shadow: 2px 2px 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
+.kart-hud-top { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); display: flex; gap: 18px; font-size: 22px; white-space: nowrap; }
+.kart-rank { font-size: 30px; }
 .kart-map { position: absolute; left: 14px; top: 78px; border: var(--edge); border-radius: 6px; image-rendering: auto; }
-.kart-speed { position: absolute; right: 18px; bottom: 44px; color: #fff; font-size: 22px; font-weight: var(--weight); text-shadow: 2px 2px 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
+.kart-speed-box { position: absolute; right: 18px; bottom: 44px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.kart-speed { font-size: 22px; }
+.kart-gauge { width: 150px; height: 12px; border: var(--edge); border-radius: 8px; background: rgba(0, 0, 0, .35); overflow: hidden; opacity: .35; transition: opacity .15s; }
+.kart-gauge.on { opacity: 1; }
+.kart-gauge i { display: block; height: 100%; width: 0; background: #ffffff; }
+.kart-drift i.t1 { background: #5fb4ff; } .kart-drift i.t2 { background: #ffa53a; } .kart-drift i.t3 { background: #c77dff; }
+.kart-boost i { background: #ff7a2a; }
+.kart-alert { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-size: 26px; opacity: 0; transition: opacity .15s; text-align: center; max-width: calc(100vw - 32px); }
+.kart-alert.show { opacity: 1; } .kart-alert.bad { color: #ffb3a8; } .kart-alert.good { color: #c9f7a8; } .kart-alert.gold { color: #ffe066; }
+.kart-opts { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: auto; max-width: calc(100vw - 32px); }
+.kart-opts.racing button:first-child { display: none; } /* 난이도는 출발 전에만 */
+.kart-save { margin: 10px 0; text-align: center; }
+.kart-save.failed p, .kart-save.rejected p { color: #c0392b; }
+.kart-records { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+.kart-records em { color: #e67e22; font-style: normal; }
 
 /* ---------- 코인노래방 리듬게임 ---------- */
 .kara-pick { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 8px; min-width: 320px; pointer-events: auto; text-align: center; }
@@ -158,7 +175,7 @@
 .fashion-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 .fashion-flash.on { animation: snapFlash .35s ease-out; }
 @keyframes snapFlash { from { opacity: .85; } to { opacity: 0; } }
-#miniOverlay:has(.pose-cam) .kart-speed { bottom: 250px; } /* 손 미리보기 위로 */
+#miniOverlay:has(.pose-cam) .kart-speed-box { bottom: 250px; } /* 손 미리보기 위로 */
 
 /* ---------- 시작할 때 조작 고르기 ---------- */
 .ctrl-pick { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); text-align: center; pointer-events: auto; max-width: calc(100vw - 32px); }
@@ -402,6 +419,22 @@ button, input { font-family: inherit; color: inherit; }
 .navigation-hud div span { font-size: 12px; color: var(--sub); }
 .navigation-hud .btn { flex-shrink: 0; padding: 7px 10px; margin: 0; font-size: 12px; }
 @media (max-width: 1000px) { .navigation-hud { top: auto; bottom: 140px; } }
+/* 🏗️ 협동 건설 퀘스트 창 (CoopPanel.jsx) */
+.coop-panel { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; background: var(--panel); color: var(--fg); border-radius: 20px; box-shadow: var(--shadow-md); pointer-events: auto; font-family: 'Gowun Dodum', sans-serif; z-index: 3; }
+.coop-panel b { font-size: 16px; }
+.coop-panel small, .coop-panel > span { font-size: 13px; color: var(--sub); }
+.coop-row { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.coop-time { font-weight: var(--weight); font-variant-numeric: tabular-nums; }
+.coop-bar { height: 12px; border-radius: 999px; background: var(--chip); overflow: hidden; }
+.coop-bar i { display: block; height: 100%; background: var(--green); transition: width .3s; }
+.coop-players { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.coop-players.small { font-size: 12px; flex-direction: row; flex-wrap: wrap; gap: 4px 12px; }
+.coop-players li.me { font-weight: var(--weight); }
+.coop-players em { font-style: normal; color: var(--sub); }
+.coop-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.coop-actions .btn, .coop-confirm .btn { padding: 7px 14px; font-size: 13px; margin: 0; }
+.coop-confirm { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); flex-wrap: wrap; }
+@media (max-width: 1000px) { .coop-panel { top: 64px; } }
 @media (max-width: 480px) { .map-search-result small { display: none; } .map-search-bar input { font-size: 16px; } .map-pick { flex-direction: column; align-items: stretch; } .map-pick-actions .btn { flex: 1; } }
 #clock { position: absolute; left: 20px; bottom: 18px; background: var(--panel); border-radius: 26px; padding: 10px 22px 12px; box-shadow: var(--shadow-md); display: flex; flex-direction: column; }
 #clock small { font-size: 14px; font-weight: var(--weight); color: var(--sub); }
@@ -423,6 +456,16 @@ button, input { font-family: inherit; color: inherit; }
 .choice.on { background: var(--chip); }
 #dialogChoice { top: auto; bottom: calc(100% + 18px); }
 #toast { position: fixed; left: 50%; top: 78px; transform: translateX(-50%); z-index: 40; background: var(--fg); color: var(--panel); border-radius: 999px; padding: 8px 22px; font-size: 18px; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; }
+#casinoAnnouncement { position: fixed; left: 50%; top: 120px; transform: translateX(-50%); z-index: 45; padding: 12px 24px; border: 2px solid #f6d77b; border-radius: 14px; background: #411c31; color: #fff5cf; box-shadow: 0 8px 30px #2b102b80; font-size: 18px; text-align: center; pointer-events: none; }
+#casinoScrim { position: absolute; inset: 0; z-index: 20; background: #1a0b1c99; pointer-events: auto; }
+#casinoPanel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 21; width: min(500px, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow-y: auto; pointer-events: auto; display: flex; flex-direction: column; gap: 12px; border: 3px solid #b76572; background: #fff6e9; text-align: center; }
+#casinoPanel .shop-head h2 { font-size: 24px; }
+.casino-rules { margin: 0; line-height: 1.5; color: #6f5360; }
+.casino-reels { display: flex; justify-content: center; gap: 10px; padding: 16px; border-radius: 14px; background: #4b1c35; }
+.casino-reels span { display: grid; place-items: center; width: 86px; height: 100px; border-radius: 10px; background: #fff7df; color: #b81745; font-size: 64px; box-shadow: inset 0 0 0 3px #eac98c; }
+.casino-result { margin: 0; font-size: 20px; min-height: 28px; }
+.casino-error { margin: 0; color: #a8223e; }
+.casino-spin { align-self: center; min-width: 200px; }
 @media (max-width: 760px) { #zoneP { font-size: 16px; } #clock b { font-size: 30px; } #dialogText { padding: 28px 26px 22px; font-size: 18px; } }
 
 /* ---------- 미니게임 공통 ---------- */
@@ -736,6 +779,30 @@ button.lotto-ball:hover { opacity: 0.85; }
 #residents li b { font-weight: var(--weight); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #residents li b small { font-size: 12px; color: var(--sub); }
 #residents li span { grid-column: 2; font-size: 13px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#residents li { grid-template-columns: 14px 1fr auto; }
+#residents li.speaking { box-shadow: inset 0 0 0 2px var(--green); }
+#residents .voice-speaking { font-style: normal; margin-left: 6px; font-size: 13px; }
+#residents .voice-mute { grid-column: 3; grid-row: 1 / span 2; border: none; background: var(--chip); border-radius: 999px; width: 32px; height: 32px; font-size: 15px; cursor: pointer; box-shadow: var(--shadow-sm); }
+#residents .voice-mute.on { background: var(--pink); }
+#residents .voice-mute:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* 🎙️ 근접 보이스 */
+.voice-controls { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: auto; max-width: min(320px, calc(100vw - 40px)); }
+.voice-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.voice-controls .btn-pill:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.voice-controls .btn-pill.muted { opacity: .75; }
+.voice-status { font-size: 13px; color: var(--sub); }
+.voice-toggle.on .voice-status { color: var(--greenDk); }
+.voice-status.s-talking { color: #d9463b; }
+.voice-status.s-denied, .voice-status.s-nodevice, .voice-status.s-failed { color: #c0503d; }
+.voice-ptt { touch-action: none; user-select: none; }
+.voice-ptt.talking { background: var(--pink); color: #fff; }
+.voice-panel { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.voice-panel p { margin: 0; }
+.voice-error { color: #c0503d; }
+.voice-note { color: var(--sub); font-size: 12px; }
+.voice-device { display: flex; gap: 6px; align-items: center; }
+.voice-device select { font-family: inherit; font-size: 13px; max-width: 220px; border-radius: 10px; border: var(--edge); background: var(--panel); color: var(--fg); padding: 3px 6px; }
+.voice-device select:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 760px) { #chatBox { bottom: 96px; width: calc(100vw - 200px); } #chatBox.open { width: calc(100vw - 40px); } .nname { font-size: 12px; } }
 
 /* ---------- 시작 화면 (제목 · 이어하기 · 냥시장 소개) ---------- */
@@ -930,7 +997,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 #garage { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(32, 28, 40, .35); pointer-events: auto; z-index: 7; }
 .drawing-studio-backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(32, 28, 40, .35); pointer-events: auto; z-index: 20; padding: 16px; box-sizing: border-box; }
 .drawing-studio-backdrop > .panel { box-sizing: border-box; max-width: 100%; max-height: calc(100dvh - 32px); }
-.panel.garage { width: min(880px, calc(100vw - 32px)); max-height: calc(100vh - 60px); display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.panel.garage { width: min(880px, calc(var(--hud-width, 100vw) - 32px)); max-height: calc(var(--hud-height, 100vh) - 60px); display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 .garage-tabs { display: flex; gap: 8px; }
 .garage-body { display: flex; flex-direction: column; gap: 12px; }
 .garage-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
@@ -1106,6 +1173,29 @@ button.lotto-ball:hover { opacity: 0.85; }
 /* 🎨 내 차 색 바꾸기 (차체 단일 색상 MVP) */
 .garage-card-wrap { display: flex; flex-direction: column; gap: 6px; }
 .garage-paint { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; }
+
+/* ---------- 그린 탈것 (그림 → 3D 실루엣) — 차고 판 · 버튼 · 토큰 그대로 ---------- */
+.drawn-upload { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.drawn-upload img { width: 100%; max-height: 360px; object-fit: contain; background: #fff; border: var(--edge); border-radius: 18px; box-shadow: var(--shadow-md); }
+.drawn-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.drawn-steps li { padding: 4px 10px; border-radius: 999px; background: var(--chip); color: var(--sub); }
+.drawn-steps li.now { background: var(--accent); color: var(--accentFg); }
+.drawn-steps li.done { background: var(--green); color: #fff; }
+.drawn-steps li.done::before { content: '✓ '; }
+.drawn-notice { margin: 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--areaBg); color: var(--areaFg); font-size: 14px; }
+.drawn-preview { cursor: grab; }
+.drawn-preview:active { cursor: grabbing; }
+@media (max-width: 560px) {
+  .garage-actions .btn.big { flex: 1 1 100%; }
+  /* 휴대폰: #hud 가 1.5배 확대라 실제 폭이 좁다 → 차고 창 여백·글자를 줄이고 제목·탭이 글자 단위로 꺾이지 않게 */
+  .panel.garage { width: calc(var(--hud-width, 100vw) - 12px); padding: 12px 10px; border-radius: var(--r-md); }
+  .panel.garage .shop-head { flex-wrap: wrap; gap: 6px; }
+  .panel.garage .shop-head h2 { font-size: 16px; white-space: nowrap; margin: 0; }
+  .panel.garage .btn { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+  .panel.garage .btn.big { font-size: 15px; padding: 9px 16px; }
+  .garage-tabs { flex-wrap: wrap; gap: 6px; }
+  .panel.garage .vc-section { padding: 8px; }
+}
 .paint-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(0, 0, 0, 0.2); display: inline-block; }
 .paint-editor { display: flex; flex-direction: column; gap: 10px; }
 .paint-swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
@@ -1370,6 +1460,8 @@ body.dusk .phone-screen { color: #3A3150; }
 }
 /* 옷장을 보는 동안은 장소 이름표 · 이름표 · 첫 안내를 숨겨 주민이 잘 보이게 */
 body:has(#shopPanel.wardrobe) #nameTags, body:has(#shopPanel.wardrobe) #hint { display: none; }
+/* 차고(내 차 만들기·꾸미기)를 여는 동안은 휴대폰 버튼이 창 아래 버튼을 가리지 않게 숨김 (닫기·Esc 로 나감) */
+body:has(#garage) #phoneBtn { display: none; }
 
 /* 탐색 UI: 기존 HUD의 150%. 확대된 레이아웃 안에서 창 크기도 제한한다. */
 #hud { --hud-scale: 1.5; --hud-width: calc(100vw / var(--hud-scale)); --hud-height: calc(100dvh / var(--hud-scale)); zoom: var(--hud-scale); }

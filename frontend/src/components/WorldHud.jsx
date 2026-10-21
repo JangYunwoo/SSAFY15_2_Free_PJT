@@ -8,15 +8,48 @@ import ShopPanel from './ShopPanel.jsx';
 import PropertyPanel from './PropertyPanel.jsx';
 import GaragePanel from './GaragePanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
+import VoiceControls from './VoiceControls.jsx';
 import MapSearch from './MapSearch.jsx';
+import CasinoPanel from './CasinoPanel.jsx';
 import ExitConfirm from './ExitConfirm.jsx';
 import ChatBox from './ChatBox.jsx';
 import { MARKET_CAMERAS } from '../game/marketCamera.js';
 import Phone from './Phone.jsx';
+import CoopPanel from './CoopPanel.jsx';
 
 const ARROWS = { KeyW: 'M6 15 L12 9 L18 15', KeyA: 'M15 6 L9 12 L15 18', KeyS: 'M6 9 L12 15 L18 9', KeyD: 'M9 6 L15 12 L9 18' };
 const LABEL = { KeyW: '앞으로 걷기', KeyA: '왼쪽으로 걷기', KeyS: '뒤로 걷기', KeyD: '오른쪽으로 걷기', ShiftLeft: '초고속 달리기 또는 자동차 터보' };
 const PAD_KEYS = ['', 'KeyW', '', 'KeyA', 'KeyS', 'KeyD', '', 'ShiftLeft', ''];
+
+// 자주 바뀌는 값(속도 매 프레임 · 길 안내 0.2초 · 대화 글자마다)은 작은 컴포넌트가 따로 구독:
+//  WorldHud 가 구독하면 그때마다 HUD 전체(가방·폰·상점 패널…)가 다시 그려짐
+function Speedo() {
+  const driving = useUi((s) => s.driving);
+  const speed = useUi((s) => s.speed);
+  const express = useUi((s) => s.express);
+  if (!driving) return null;
+  return <div id="speedo" className="pill" aria-live="off">🚗 <b>{speed || 0}</b> km/h {express && <em className="speedo-express">강변도로</em>} <small>E 내리기 · Shift/⚡ 터보</small></div>;
+}
+
+function NavigationHud({ engine }) {
+  const navigation = useUi((s) => s.navigation);
+  if (!navigation) return null;
+  return (
+    <div className="navigation-hud" aria-label="도보 길 안내">
+      <span className="navigation-arrow" aria-hidden="true" style={{ transform: `rotate(${navigation.angle}deg)` }}>↑</span>
+      <div><b>{navigation.automatic ? '자동 이동 · ' : '길 안내 · '}{navigation.name}</b><span>걸어서 약 {navigation.secs}초 · {navigation.automatic ? '이동 키 또는 Esc로 정지' : '하늘색 점선을 따라 이동하세요'}</span></div>
+      <button type="button" className="btn" onClick={() => engine.stopNavigation()}>{navigation.automatic ? '자동 이동 정지' : '안내 종료'}</button>
+    </div>
+  );
+}
+
+function PromptOrDialog({ engine }) {
+  const prompt = useUi((s) => s.prompt);
+  const dialog = useUi((s) => s.dialog);
+  if (dialog) return <Dialog engine={engine} dialog={dialog} />;
+  if (!prompt) return null;
+  return <button type="button" id="prompt" onClick={() => engine?.interact()}><span className="k">E</span><span>{prompt}</span></button>;
+}
 
 // 원래 서울섬 화면 배치: 왼쪽 위 구역·벨, 오른쪽 위 동그란 지도, 왼쪽 아래 시계, 오른쪽 아래 조작법
 export default function WorldHud({ engine, mapRef, visible, inside }) {
@@ -25,8 +58,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const server = useUi((s) => s.server);
   const account = useUi((s) => s.account);
   const hint = useUi((s) => s.hint);
-  const prompt = useUi((s) => s.prompt);
-  const dialog = useUi((s) => s.dialog);
   const mapBig = useUi((s) => s.mapBig);
   const touring = useUi((s) => s.touring);
   const photo = useUi((s) => s.photo);
@@ -40,10 +71,6 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const propertyEditing = useUi((s) => s.propertyEditing);
   const shop = useUi((s) => s.shop);
   const ride = useUi((s) => s.ride);
-  const navigation = useUi((s) => s.navigation);
-  const driving = useUi((s) => s.driving);
-  const speed = useUi((s) => s.speed);
-  const express = useUi((s) => s.express);
 
   const pad = (code) => ({
     onPointerDown: (e) => { e.preventDefault(); engine?.padKey(code, true); },
@@ -65,7 +92,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <summary className="pill btn-pill hud-menu-toggle">☰ 메뉴 <span className="hud-menu-chevron" aria-hidden="true">⌄</span></summary>
           <nav className="hud-menu-items" aria-label="섬 메뉴">
             <button type="button" className="pill btn-pill" title="인벤토리 열기 (I)" onClick={() => engine?.openBag('items')}>🎒 인벤토리 <small>I</small></button>
-            <ResidentsPanel />
+            <ResidentsPanel engine={engine} />
             {inside && account && !shop && ['car', 'furniture', 'top'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
             {inside && propertyActive && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
               <button type="button" className="pill btn-pill" onClick={() => engine?.openHomeFurniture()}>🛒 가구 구매</button>
@@ -81,6 +108,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
             </div>}
           </nav>
         </details>
+        <VoiceControls engine={engine} />
       </div>
       <div className={`hud-map-column${mapBig ? ' expanded' : ''}`}>
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
@@ -90,11 +118,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       {!inside && !mapBig && <QuestTracker engine={engine} />}
       </div>
       <div id="clock"><small>{hud.date}</small><b><em>{hud.time}</em> <span>{hud.ampm}</span></b></div>
-      {navigation && !inside && <div className="navigation-hud" aria-label="도보 길 안내">
-        <span className="navigation-arrow" aria-hidden="true" style={{ transform: `rotate(${navigation.angle}deg)` }}>↑</span>
-        <div><b>{navigation.automatic ? '자동 이동 · ' : '길 안내 · '}{navigation.name}</b><span>걸어서 약 {navigation.secs}초 · {navigation.automatic ? '이동 키 또는 Esc로 정지' : '하늘색 점선을 따라 이동하세요'}</span></div>
-        <button type="button" className="btn" onClick={() => engine.stopNavigation()}>{navigation.automatic ? '자동 이동 정지' : '안내 종료'}</button>
-      </div>}
+      {!inside && <NavigationHud engine={engine} />}
       <div id="pad">
         {PAD_KEYS.map((k, i) => (k ? (
           <button key={k} type="button" aria-label={LABEL[k]} {...pad(k)}>
@@ -102,14 +126,13 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           </button>
         ) : <span key={i} />))}
       </div>
-      {driving && !inside && <div id="speedo" className="pill" aria-live="off">🚗 <b>{speed || 0}</b> km/h {express && <em className="speedo-express">강변도로</em>} <small>E 내리기 · Shift/⚡ 터보</small></div>}
+      {!inside && <Speedo />}
       {ride && <div id="ride" className="pill">🚃 초록 순환열차 <span>{ride.to}역 가는 중</span></div>}
       {hint && <div id="hint">WASD로 서울섬을 걸어 보세요<br />Shift/⚡를 누르면 초고속으로 달려요<br />땅을 클릭해도 그곳으로 걸어가요</div>}
-      {prompt && !dialog && (
-        <button type="button" id="prompt" onClick={() => engine?.interact()}><span className="k">E</span><span>{prompt}</span></button>
-      )}
-      {dialog && <Dialog engine={engine} dialog={dialog} />}
+      <PromptOrDialog engine={engine} />
+      {!inside && <CoopPanel engine={engine} />}
       <SubwayPanel engine={engine} />
+      <CasinoPanel engine={engine} />
       <BagPanel engine={engine} />
       <QuestLog engine={engine} />
       <ShopPanel engine={engine} />

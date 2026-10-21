@@ -51,7 +51,7 @@ export function groundMasks(map) {
 }
 
 export function visibleGround(land, stream, x, z) {
-  if (x < -HX || x >= HX || z < -HZ || z >= HZ) return false;
+  if (x < -HX || x >= NX - HX || z < -HZ || z >= NZ - HZ) return false;
   return sample(land, x + HX, z + HZ) >= 0.5 && sample(stream, x + HX, z + HZ) <= 0.4;
 }
 
@@ -100,7 +100,7 @@ export function nearSmallBridge(map, x, z, reach) {
 }
 
 export function visibleTerrain(map, land, stream, x, z) {
-  if (x < -HX || x >= HX || z < -HZ || z >= HZ) return false;
+  if (x < -HX || x >= NX - HX || z < -HZ || z >= NZ - HZ) return false;
   if (wangsimniStreamWater(x, z)) return false;
   const [tx, tz] = map.t(x, z);
   const k = map.i(tx, tz), tile = map.tile[k];
@@ -115,7 +115,7 @@ export function visibleTerrain(map, land, stream, x, z) {
 }
 
 export function walkableSurface(map, land, stream, x, z) {
-  if (x < -HX || x >= HX || z < -HZ || z >= HZ) return false;
+  if (x < -HX || x >= NX - HX || z < -HZ || z >= NZ - HZ) return false;
   return visibleTerrain(map, land, stream, x, z) || map.tileAt(x, z) === T.BRIDGE;
 }
 

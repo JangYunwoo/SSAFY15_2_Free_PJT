@@ -18,7 +18,7 @@
 | 합성기 (단 하나) | `frontend/src/vehicle/compositor.js` | Customization v1 → 1024×512 raw RGBA. 편집기 preview 와 주행 texture 가 같은 버퍼를 쓴다 |
 | 편집기 | `frontend/src/vehicle/editorState.js`, `frontend/src/components/vehicleCustomization/` | undo/redo · reset · 비교 · 초안 · 사진 결과 열기 |
 | 주행 어댑터 | `frontend/src/vehicle/vehicleAppearance.js`, `proceduralVehicle.js`, `game/myVehicle.js` | 절차형 차체에 mesh tag, body 색, 좌우 decal surface(차체에 raycast 로 붙임) |
-| 백엔드 | `backend/.../customization/`, `V26__vehicle_customization.sql` | preset 정본(JSON), 검증, 소유권, 낙관적 잠금, decal 정규화, cache, 분석 job·lease, 거래 이전 |
+| 백엔드 | `backend/.../customization/`, `V28__vehicle_customization.sql` | preset 정본(JSON), 검증, 소유권, 낙관적 잠금, decal 정규화, cache, 분석 job·lease, 거래 이전 |
 | worker | `ai-worker/seoulisland_worker/vehicle_image/` | 사진 검증 → 품질 → 전경 → 대표색·보조색·마감·줄무늬 → 후보(Customization v1) |
 
 생성 GLB 차의 생성·저장·장착·주행·거래는 그대로다 (`appearanceKind: GLB`).
@@ -74,7 +74,8 @@ SMOKE_API=http://localhost:18080 SMOKE_PHOTO=1 node scripts/smoke-vehicle-custom
 
 ## 알려진 제한
 
-- 꾸밀 수 있는 차는 기준 절차형 차 한 종(`seoul-car` v1)뿐. 생성 GLB 차는 잠김.
+- 꾸밀 수 있는 차는 기준 절차형 차 한 종(`seoul-car` v1)뿐. 생성 GLB 차는 잠김 (GLB 차의 단색 차체 도색은 별도 기능 `PUT /me/vehicles/{id}/appearance`).
+- 기준 차도 차량 보유 한도(기본 1대 + 부동산 차고)를 차지한다. 이미 생성 차가 있으면 차고가 있어야 받을 수 있다.
 - 바깥에서 보면 왼쪽 면 템플릿은 거울상이다 (계약: 두 면 모두 전방이 이미지 오른쪽). 글자는 `flipX` 로 맞춘다.
 - 주행 renderer 는 toon 재질이라 matte/glossy/metallic 차이는 2D 반사광 밴드로만 표현한다 (물리 기반 광택 아님).
 - 다른 주민 화면(`remoteCars.js`)에서는 꾸민 차가 기본 차로 보인다.

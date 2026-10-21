@@ -42,4 +42,6 @@ export const REASONS = {
   LOAN_DISBURSE: '은행 대출금',
   LOAN_REPAY: '대출 상환',
   PROPERTY_INCOME: '부동산 수익',
+  CASINO_BET: '777 판돈',
+  CASINO_PRIZE: '777 당첨금',
 };

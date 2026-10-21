@@ -68,7 +68,7 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   const w = fakeWorld(true);
   Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) }); // World.spawn
   // 나무 대신 고정 규칙으로 심은 장식 충돌체 (배치 간격이 장식을 계속 보는지 확인)
-  for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
+  for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < 396; tx++) {
     if (map.tile[map.i(tx, tz)] === T.GRASS && (tx * 31 + tz * 17) % 23 === 0) w.addCollider({ type: 'c', x: tx + 0.5 - HX, z: tz + 0.5 - HZ, r: 0.42, decor: true });
   }
   const seeded = w.colliders.length;
@@ -79,9 +79,12 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   // 섬을 1.5배 넓히고(WORLD_SCALE) 서울섬 은행을 여의도로 옮긴 뒤의 동일 시드 배치 기준값.
-  assert.equal(seeded, 1967);
-  assert.equal(props.length, 1633);
-  assert.equal((h >>> 0).toString(16), '621c3228');
+  // 광화문 옆 협동 공사 현장(LANDMARKS 'coopsite') 광장이 생겨 그 자리의 장식이 바뀜.
+  // 차도를 2차선(2칸)·4차선(4칸)으로 넓히고 차도 옆 덤불을 드문드문하게 한 뒤의 기준값 (잔디 칸이 줄고 길가 장식이 1653 → 1378개)
+  // 한강을 약 40칸으로 넓히고(남쪽 땅이 24칸 아래로) 다리를 4차선으로 넓힌 뒤 (잔디 칸·길가가 달라짐)
+  assert.equal(seeded, 1791);
+  assert.equal(props.length, 1320);
+  assert.equal((h >>> 0).toString(16), 'e6d6487f');
 });
 
 // 한 줄로 7칸 이어진 강변도로 구간 { p, q } (6칸 떨어진 양 끝)

@@ -1,7 +1,7 @@
 """Photo bytes → Customization v1 candidates, in the contract's four stages.
 
 ``ANALYZING``           decode, validate, metadata strip, resize, quality gate
-``REMOVING_BACKGROUND`` border background model → one vehicle mask
+``REMOVING_BACKGROUND`` U2Net saliency mask when given, else the border background model → one vehicle mask
 ``EXTRACTING_STYLE``    body/secondary colour, finish, stripe
 ``GENERATING``          candidates, schema-validated
 
@@ -28,10 +28,11 @@ from .contract import Contract, PhotoLimits
 from .errors import AnalysisFailure
 from .intake import RESAMPLE, WorkingPhoto, load_photo
 from .quality import QualityReport, check, measure
+from .saliency import Saliency
 from .segment import FOREGROUND_DELTA_E, find_vehicle
 from .style import SampleTooSmall, extract
 
-ANALYSIS_VERSION = "photo-analysis-v1"
+ANALYSIS_VERSION = "photo-analysis-v2"
 
 #: Below this the result is refused rather than suggested.
 MIN_CONFIDENCE = 0.35
@@ -48,11 +49,14 @@ class AnalysisResult:
     working: WorkingPhoto
 
 
-def confidence_score(*, body_share: float, separation: float, coverage: float, sharpness: float) -> float:
-    """0..1 — how much of the car is one paint, how far it is from the background,
-    how large the car is and how sharp the photo is."""
+def confidence_score(*, body_share: float, separation: float, coverage: float, sharpness: float,
+                     certainty: float | None = None) -> float:
+    """0..1 — how much of the car is one paint, how far it is from the background
+    (or, with a saliency mask, how sure the mask is), how large the car is and how
+    sharp the photo is."""
     share_term = float(np.clip(body_share / 0.4, 0.0, 1.0))
-    separation_term = float(np.clip((separation - FOREGROUND_DELTA_E) / 20.0, 0.0, 1.0))
+    separation_term = (float(np.clip(certainty, 0.0, 1.0)) if certainty is not None
+                       else float(np.clip((separation - FOREGROUND_DELTA_E) / 20.0, 0.0, 1.0)))
     coverage_term = float(np.clip((coverage - 0.06) / 0.14, 0.0, 1.0))
     return round(0.4 * share_term + 0.3 * separation_term + 0.15 * coverage_term + 0.15 * sharpness, 4)
 
@@ -66,8 +70,12 @@ def analyze(
     limits: PhotoLimits | None = None,
     expected_checksum: str | None = None,
     on_stage: Callable[[str], None] = lambda _status: None,
+    saliency: Saliency | None = None,
 ) -> AnalysisResult:
-    """Run the whole analysis or raise `AnalysisFailure` with a user/infra code."""
+    """Run the whole analysis or raise `AnalysisFailure` with a user/infra code.
+
+    `saliency` (`saliency.make_saliency`) replaces the border colour model; the
+    same bytes still give the same result (the mask is deterministic)."""
     limits = limits or contract.photo_limits
 
     on_stage("ANALYZING")
@@ -77,7 +85,7 @@ def analyze(
     check(quality)
 
     on_stage("REMOVING_BACKGROUND")
-    foreground = find_vehicle(lab, working.opaque)
+    foreground = find_vehicle(lab, working.opaque, saliency(working.rgb) if saliency else None)
 
     on_stage("EXTRACTING_STYLE")
     try:
@@ -89,6 +97,7 @@ def analyze(
         separation=style.separation,
         coverage=foreground.coverage,
         sharpness=quality.sharpness,
+        certainty=foreground.certainty,
     )
     if style.body_share < MIN_BODY_SHARE or confidence < MIN_CONFIDENCE:
         raise AnalysisFailure(

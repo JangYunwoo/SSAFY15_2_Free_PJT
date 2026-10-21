@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SeoulMap, LANDMARKS, T, RC, EX, NX, HX, HZ, ACTOR, nearLandmark } from '../src/game/seoulMap.js';
+import { SeoulMap, LANDMARKS, T, RC, EX, NX, NZ, HX, HZ, ACTOR, nearLandmark } from '../src/game/seoulMap.js';
 import { isMovingSurface } from '../src/game/mapConst.js';
 import { DIRS, gridPath, isRoadSpeedTile, findDriveRoute, isDrivableTile, ROAD_LIMITS } from '../src/game/roadPlan.js';
 import { PORTAL_H, DECK, CLEARANCE, FLAT_XZ, RESERVE_R, railSupports } from '../src/game/railPlan.js';
@@ -196,10 +196,11 @@ test('car speed: cement roads, plazas, bridges and the expressway are paved, foo
   for (let k = 0; k < plan.roadClass.length; k++) if (plan.roadClass[k]) assert.ok(map.tile[k] === T.ROAD || map.tile[k] === T.BRIDGE, 'road tile is not cement');
 });
 
-test('planning stays under 100 ms (median of 20 after 3 warm-ups)', () => {
+test('planning time scales with the east-only ocean extension (median of 20 after 3 warm-ups)', () => {
   const runs = [];
   for (let i = 0; i < 23; i++) { const ms = new SeoulMap().transport.metrics.planMs; if (i >= 3) runs.push(ms); }
   runs.sort((a, b) => a - b);
   const median = (runs[9] + runs[10]) / 2;
-  assert.ok(median <= 100, `median plan time ${median.toFixed(1)} ms`);
+  const budget = (130 * NX / 396) * (NZ / 330); // 2·4차선 블록 검사 기준 396×330칸에서 130ms, 동쪽 외해·한강 넓히기로 늘어난 칸 수에 비례
+  assert.ok(median <= budget, `median plan time ${median.toFixed(1)} ms (budget ${budget.toFixed(1)} ms)`);
 });

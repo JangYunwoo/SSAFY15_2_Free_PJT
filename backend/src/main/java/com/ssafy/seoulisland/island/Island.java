@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.core.Authentication;
@@ -67,9 +68,13 @@ public class Island {
     private final IslandVehicles vehicles;
     private final ObjectStorage storage;
     private final Duration glbUrlTtl;
+    /** 협동 퀘스트 등 (생성자 순환을 피하려고 처음 쓸 때 꺼냄) */
+    private final ObjectProvider<IslandListener> listeners;
 
     public Island(JsonMapper mapper, PlayerService players, @Value("${app.island.max-players:50}") int maxPlayers,
-            IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties) {
+            IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
+            ObjectProvider<IslandListener> listeners) {
+        this.listeners = listeners;
         this.mapper = mapper;
         this.players = players;
         this.maxPlayers = maxPlayers;
@@ -95,7 +100,15 @@ public class Island {
         Resident r = residents.remove(sessionId);
         if (r != null && r.joined) {
             broadcast(Map.of("t", "leave", "id", r.id), null);
+            if (r.member != null && !memberOnline(r.member.playerId())) {
+                UUID id = r.member.playerId();
+                listeners.forEach(l -> l.memberLeft(id));
+            }
         }
+    }
+
+    private boolean memberOnline(UUID playerId) {
+        return residents.values().stream().anyMatch(o -> o.joined && o.member != null && o.member.playerId().equals(playerId));
     }
 
     synchronized void receive(String sessionId, JsonNode m) {
@@ -118,7 +131,14 @@ public class Island {
             case "emote" -> emote(r, m);
             case "look" -> look(r, m);
             case "vehicle" -> vehicle(r, m.path("id"), true);
-            default -> { } // ping 등은 lastSeen 만
+            default -> {
+                // 협동 퀘스트 행동 { t:coop.pick | coop.deliver | coop.assemble | coop.assembleCancel } 은 회원만
+                if (type.startsWith("coop.") && r.member != null) {
+                    UUID id = r.member.playerId();
+                    listeners.forEach(l -> l.memberMessage(id, r.x, r.z, type, m));
+                }
+                // 그 밖(ping 등)은 lastSeen 만
+            }
         }
     }
 
@@ -191,6 +211,10 @@ public class Island {
         welcome.put("vehicle", view(r.vehicle));
         send(r, welcome);
         broadcast(Map.of("t", "join", "p", profile(r)), r);
+        if (r.member != null) {
+            UUID id = r.member.playerId();
+            listeners.forEach(l -> l.memberJoined(id));
+        }
         log.info("섬에 들어옴: {} ({}명)", r.name, joinedCount());
     }
 
@@ -206,6 +230,10 @@ public class Island {
         readPose(r, m);
         if (!before.equals(r.state())) {
             r.dirty = true;
+            if (r.member != null) {
+                UUID id = r.member.playerId();
+                listeners.forEach(l -> l.memberMoved(id, r.x, r.z));
+            }
         }
     }
 
@@ -467,6 +495,16 @@ public class Island {
         disconnect(r.session.getId());
     }
 
+    /** 이 회원의 지금 섬 위치 {x, z}. 섬에 없으면 null (협동 퀘스트 참가 때 현장 근처인지 확인) */
+    public synchronized double[] positionOf(UUID playerId) {
+        for (Resident r : residents.values()) {
+            if (r.joined && r.member != null && r.member.playerId().equals(playerId)) {
+                return new double[] {r.x, r.z};
+            }
+        }
+        return null;
+    }
+
     /** 지금 섬에 들어와 있는 로그인 회원 (players.id) — 폰 친구 목록의 접속 표시 */
     public synchronized Set<UUID> onlineMembers() {
         Set<UUID> ids = new java.util.HashSet<>();
@@ -497,6 +535,25 @@ public class Island {
     /** 서버가 직접 알리는 소식 (예: 로또 추첨 결과 { t:lotto, ... }). 섬에 들어와 있는 모두에게. */
     public synchronized void announce(Map<String, Object> msg) {
         broadcast(msg, null);
+    }
+
+    /** 777은 로그인한 주민이 실제 카지노 입구 근처에 있을 때만 허용한다. */
+    public synchronized boolean atGangwonCasino(UUID account) {
+        return residents.values().stream().anyMatch(r -> r.joined && r.member != null
+                && account.equals(r.member.accountId()) && "world".equals(r.place)
+                && Math.hypot(r.x - 108, r.z - (-40)) <= 8);
+    }
+
+    /** 잭팟 알림은 강원 섬에 머무는 주민에게만 보낸다. */
+    public synchronized void announceGangwonJackpot(UUID account, long payout) {
+        String winner = residents.values().stream().filter(r -> r.joined && r.member != null
+                && account.equals(r.member.accountId())).map(r -> r.name).findFirst().orElse("한 주민");
+        TextMessage text = new TextMessage(mapper.writeValueAsString(Map.of(
+                "t", "casino-jackpot", "name", winner, "payout", payout)));
+        for (Resident r : List.copyOf(residents.values())) {
+            if (r.joined && ("world".equals(r.place) || "boat".equals(r.place))
+                    && Math.pow((r.x - 108) / 19.0, 2) + Math.pow((r.z + 45) / 17.0, 2) <= 1.4) send(r, text);
+        }
     }
 
     private void broadcast(Map<String, Object> msg, Resident except) {

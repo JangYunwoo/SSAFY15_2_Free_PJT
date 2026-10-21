@@ -295,7 +295,7 @@ const B = {
       tree(x + ((i * 7) % 3) * 0.3, z + ((i * 3) % 5) * 0.2, i % 4 === 0 ? 'ginkgo' : i % 5 === 0 ? 'maple' : 'round', 0.9);
     }
     // 사슴 두 마리
-    for (const [x, z, ry] of [[1.2, 0.4, 0.8], [2.0, -0.4, -2]]) {
+    for (const [x, z, ry] of [[3.6, 0.4, 0.8], [4.3, -0.4, -2]]) { // 성수대교 진입로(부지 서쪽)를 비켜 동쪽에
       const d = new THREE.Group(); d.position.set(x, 0, z); d.rotation.y = ry;
       box(0.3, 0.3, 0.7, '#b47a45', 0, 0.62, 0, d); box(0.2, 0.32, 0.22, '#b47a45', 0, 0.9, 0.36, d); box(0.12, 0.08, 0.12, '#3a2a1c', 0, 0.92, 0.5, d);
       for (const lx of [-0.1, 0.1]) for (const lz of [-0.25, 0.25]) box(0.06, 0.48, 0.06, '#8a5a32', lx, 0.24, lz, d);

@@ -6,6 +6,7 @@
 //  - 가게 안 · 미니게임 · 열차 안에 있는 주민은 섬에서 안 보임 (주민 목록엔 나옴)
 //  - 주민의 차(서버가 확인한 AI 차 또는 기본 차)도 같은 식으로 따라감. 주인이 가게에 들어가도 세워 둔 차는 섬에 보임
 //    주민이 나가면(leave · 연결 끊김 · 다시 접속) 차도 같이 지움 → 유령 차가 남지 않음
+//  - 로그인 주민은 vk(보이스 identity = player:<uuid>)를 가짐. 접속마다 바뀌는 id 와 달리 다시 접속해도 같음
 // ============================================================
 import * as THREE from 'three';
 import { Avatar } from './character.js';
@@ -44,7 +45,7 @@ export class Others {
   }
   add(p) {
     if (this.list.has(p.id)) this.remove(p.id);
-    const r = { id: p.id, name: p.name, member: p.m || null, look: p.look, buf: [], anim: 'idle', place: 'world', waveUntil: 0, boat: null };
+    const r = { id: p.id, name: p.name, member: p.m || null, vk: p.vk || null, look: p.look, buf: [], anim: 'idle', place: 'world', waveUntil: 0, boat: null };
     r.av = this.makeAvatar(p.look);
     r.tag = this.makeTag(p.name);
     r.car = new RemoteCar(this.world.scene, this.models);
@@ -217,13 +218,20 @@ export class Others {
     if (this.me.id) rows.push({ id: this.me.id, name: this.me.name, where: me ? this.where(me.place, me.x, me.z) : '', me: true });
     for (const r of this.list.values()) {
       const p = r.av.root.position;
-      rows.push({ id: r.id, name: r.name, member: r.member, where: this.where(r.place, p.x, p.z), shirt: r.look?.shirt });
+      rows.push({ id: r.id, name: r.name, member: r.member, vk: r.vk, where: this.where(r.place, p.x, p.z), shirt: r.look?.shirt });
     }
     const key = JSON.stringify(rows);
     if (!force && key === this.listKey) return;
     this.listKey = key;
     ui.set({ residents: rows });
     ui.merge('net', { count: rows.length });
+  }
+
+  // 🎙️ 보이스 거리 판정용: 로그인 주민만 (vk = 서버가 준 안정 identity). 보간된 지금 위치 · 있는 곳
+  voiceRemotes() {
+    const out = [];
+    for (const r of this.list.values()) if (r.vk && r.buf.length) out.push({ id: r.id, vk: r.vk, x: r.av.root.position.x, z: r.av.root.position.z, place: r.place });
+    return out;
   }
 
   // 미니맵 점
