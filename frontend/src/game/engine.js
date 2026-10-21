@@ -25,6 +25,7 @@ import { toonMat } from './toon.js';
 import { ITEMS } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
+import { CoopSites } from './coop.js';
 import { Others } from './others.js';
 import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
@@ -141,6 +142,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     on: {
       welcome: (m) => {
         others.welcome(m, S.name);
+        coop.resume(); // 새로고침 · 재접속: 참여 중인 공사가 있으면 다시 보여 줌
         refreshSocial();
         // "환영해요" 알림 다음에 보여 줌
         setTimeout(() => {
@@ -194,9 +196,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT', 'LOAN_FORECLOSED'].includes(m.mail.kind) && save.member && save.authenticated)
           walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
       },
+      // 🏗️ 협동 건설 퀘스트 (공사 현장)
+      coop: (m) => coop.receive(m),
       reset: () => others.clear(),
     },
   });
+  const coop = new CoopSites({ world, net, save }); // 🏗️ 협동 건설 퀘스트 (현장 · 판 · 건물 단계)
   // 📱 폰 앱 배지 (안 읽은 메시지 · 받은 친구 신청 · 안 읽은 메일) — 회원만, 서버가 정본
   let socialSeq = 0;
   function socialEvent(e) { ui.set({ socialEvent: { ...e, seq: ++socialSeq } }); }
@@ -403,8 +408,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       else if (!e.repeat && !resultOpen && mini.state !== 'choose') mini.keyDown(e.code);
     }
   }
-  const onKeyUp = (e) => { keys.delete(e.code); if (mode === 'mini') mini.keyUp(e.code); };
-  const onBlur = () => { keys.clear(); if (navigation?.automatic) stopNavigation(); };
+  const onKeyUp = (e) => { keys.delete(e.code); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(); };
+  const onBlur = () => { keys.clear(); coop.release(); if (navigation?.automatic) stopNavigation(); };
   const onWheel = (e) => { if (mode === 'world' && e.target === canvas) cam.dist = THREE.MathUtils.clamp(cam.dist + e.deltaY * 0.01 * ACTOR, 7 * ACTOR, 28); };
   const onPointerMoveWin = (e) => { if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
   const onPointerUpWin = (e) => { if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
@@ -458,6 +463,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
       return;
     }
+    if (nearest.kind?.startsWith('coop')) { coop.interact(nearest); return; }
     if (nearest.kind === 'dialog') { sfx.click(); openDialog(nearest); }
     if (nearest.kind === 'quest') { sfx.click(); openDialog(nearest.npcCode ? story.talk(nearest) : quest.talk()); return; }
     if (nearest.kind === 'fruit') { quest.pick(nearest); return; }
@@ -1012,6 +1018,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     motion = { moving, run: running, air: airborne && !taxi.riding };
     avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil, fidget: true });
     world.update(dt, t, player.position, camera);
+    coop.update(dt, player.position);
 
     cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
     if (dressing) placeWardrobeCamera(dt, ui.get().shop.zoom);
@@ -1506,6 +1513,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // ---------- React가 부르는 함수들 ----------
   const api = {
+    // 🏗️ 협동 건설 퀘스트 창 버튼
+    coopReady: (on) => coop.ready(on),
+    coopLeave: () => coop.leave(),
+    coopClose: () => coop.close(),
+    coopRelease: () => coop.release(),
     startNavigation,
     startAutoWalk,
     startNavigationTo,
@@ -1528,7 +1540,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 시작 화면 · 주민 만들기
     async adoptAccount(me) {
       marketAppearance.clear();
-      quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession();
+      quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); coop.setSession(null);
       housing.reset(); ui.set({ home: null });
       await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
       ui.set({ authExpired: false, quest: null, bag: null, questLog: null, result: null, ranking: null });
@@ -1536,7 +1548,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     endSession() {
       marketAppearance.clear();
-      quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); save.guest(); housing.reset(); ui.set({ home: null });
+      quest.stop(); story.stop(); net.close(); others.clear(); invalidateSession(); coop.setSession(null); save.guest(); housing.reset(); ui.set({ home: null });
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
       market.refresh(null);
     },

@@ -57,6 +57,8 @@ export const LANDMARKS = [
   { id: 'hwarangdae', gu: '노원구', x: 70, z: -43, hw: 3.6, hd: 1.8, zone: 1, ground: 'path', door: [0, 2] },
   { id: 'eunpyeong_hanok', gu: '은평구', x: -22, z: -60, hw: 4, hd: 3, zone: 1, door: [0, 3.3] },
   { id: 'dongnimmun', gu: '서대문구', x: -10, z: -6, hw: 2.4, hd: 2, zone: 1, ground: 'plaza', door: [0, 2.2] },
+  // 🏗️ 협동 건설 퀘스트 공사 현장 (backend app.coop.sites 'gwanghwa-site' 와 같은 좌표 · 건물·자재는 coop.js 가 그림)
+  { id: 'coopsite', gu: '종로구', x: -7, z: 1.5, hw: 4.2, hd: 3.0, zone: 1, ground: 'plaza', door: [0, 3.1] },
   { id: 'myeongdong', gu: '중구', x: 8, z: 3, hw: 2.6, hd: 1.6, zone: 1, ground: 'plaza', door: [0, 1.9] },      // 명동 거리 (길 안내 도우미)
   { id: 'itaewon', gu: '용산구', x: 11.5, z: 21, hw: 2.6, hd: 1.7, zone: 1, ground: 'plaza', door: [0, -2] },     // 이태원 지구촌 축제 (퍼레이드)
   { id: 'karaoke', gu: '마포구', x: -34.5, z: 6.8, hw: 1.7, hd: 1.4, zone: 1, ground: 'plaza', door: [0, 1.6] },      // 홍대 코인노래방 (리듬게임)

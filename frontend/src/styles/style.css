@@ -402,6 +402,22 @@ button, input { font-family: inherit; color: inherit; }
 .navigation-hud div span { font-size: 12px; color: var(--sub); }
 .navigation-hud .btn { flex-shrink: 0; padding: 7px 10px; margin: 0; font-size: 12px; }
 @media (max-width: 1000px) { .navigation-hud { top: auto; bottom: 140px; } }
+/* 🏗️ 협동 건설 퀘스트 창 (CoopPanel.jsx) */
+.coop-panel { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 14px 18px; background: var(--panel); color: var(--fg); border-radius: 20px; box-shadow: var(--shadow-md); pointer-events: auto; font-family: 'Gowun Dodum', sans-serif; z-index: 3; }
+.coop-panel b { font-size: 16px; }
+.coop-panel small, .coop-panel > span { font-size: 13px; color: var(--sub); }
+.coop-row { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.coop-time { font-weight: var(--weight); font-variant-numeric: tabular-nums; }
+.coop-bar { height: 12px; border-radius: 999px; background: var(--chip); overflow: hidden; }
+.coop-bar i { display: block; height: 100%; background: var(--green); transition: width .3s; }
+.coop-players { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.coop-players.small { font-size: 12px; flex-direction: row; flex-wrap: wrap; gap: 4px 12px; }
+.coop-players li.me { font-weight: var(--weight); }
+.coop-players em { font-style: normal; color: var(--sub); }
+.coop-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.coop-actions .btn, .coop-confirm .btn { padding: 7px 14px; font-size: 13px; margin: 0; }
+.coop-confirm { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); flex-wrap: wrap; }
+@media (max-width: 1000px) { .coop-panel { top: 64px; } }
 @media (max-width: 480px) { .map-search-result small { display: none; } .map-search-bar input { font-size: 16px; } .map-pick { flex-direction: column; align-items: stretch; } .map-pick-actions .btn { flex: 1; } }
 #clock { position: absolute; left: 20px; bottom: 18px; background: var(--panel); border-radius: 26px; padding: 10px 22px 12px; box-shadow: var(--shadow-md); display: flex; flex-direction: column; }
 #clock small { font-size: 14px; font-weight: var(--weight); color: var(--sub); }

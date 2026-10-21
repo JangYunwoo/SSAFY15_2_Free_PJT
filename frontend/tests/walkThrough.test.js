@@ -79,9 +79,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   // 독립문 앞 되접힘 제거로 변경된 선로·연결도로를 반영한 동일 시드 배치 기준값.
-  assert.equal(seeded, 732);
-  assert.equal(props.length, 935);
-  assert.equal((h >>> 0).toString(16), 'ee656f78');
+  // 광화문 옆 협동 공사 현장(LANDMARKS 'coopsite') 광장이 생겨 그 자리의 장식이 빠짐.
+  assert.equal(seeded, 729);
+  assert.equal(props.length, 918);
+  assert.equal((h >>> 0).toString(16), '4f0ff211');
 });
 
 // 한 줄로 7칸 이어진 강변도로 구간 { p, q } (6칸 떨어진 양 끝)
