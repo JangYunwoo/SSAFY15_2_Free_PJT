@@ -155,7 +155,7 @@ export class Others {
       root.visible = show && onIsland && !!s && !far;
       if (root.visible) {
         const moving = r.anim === 'walk' || r.anim === 'run';
-        r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving });
+        r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, fidget: true });
       }
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show, s?.c, me);

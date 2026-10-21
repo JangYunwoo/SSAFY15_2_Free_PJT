@@ -1137,6 +1137,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .market-camera button { padding: 7px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .market-camera button[aria-pressed="true"] { background: #315e7c; color: #fff; }
 .market-camera button:focus-visible { outline: 3px solid #db9b35; outline-offset: 2px; }
+.plabel-leader { position: absolute; top: 100%; left: calc(50% - 1px); width: 2px; background: rgba(255,255,255,.85); box-shadow: 0 0 2px rgba(55,69,75,.5); pointer-events: none; }
 
 /* ============================================================
    📱 폰 (P) — 노란 테두리 · 크림 화면 · 동글동글 앱 아이콘
