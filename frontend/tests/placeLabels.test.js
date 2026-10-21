@@ -63,6 +63,8 @@ test('overlapping nearby labels keep both names by stacking upward', (t) => {
   labels.update(f.camera, { show: true, me: { x: 0, z: 0 } });
   assert.ok(labels.list.every(label => label.state === 'visible'));
   assert.notEqual(labels.list[0].el.style.transform, labels.list[1].el.style.transform);
+  assert.ok(parseFloat(labels.list[1].leader.style.height) > 0, 'displaced labels keep a line to the original place');
+  assert.equal(labels.list[1].leader.style.display, '');
 });
 
 test('distant labels stay hidden, departure animates before removing the bubble and pin', (t) => {

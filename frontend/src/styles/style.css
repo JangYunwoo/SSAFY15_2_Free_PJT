@@ -1157,6 +1157,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .market-camera button { padding: 7px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .market-camera button[aria-pressed="true"] { background: #315e7c; color: #fff; }
 .market-camera button:focus-visible { outline: 3px solid #db9b35; outline-offset: 2px; }
+.plabel-leader { position: absolute; top: 100%; left: calc(50% - 1px); width: 2px; background: rgba(255,255,255,.85); box-shadow: 0 0 2px rgba(55,69,75,.5); pointer-events: none; }
 
 /* 탐색 UI: 기존 HUD의 150%. 확대된 레이아웃 안에서 창 크기도 제한한다. */
 #hud { --hud-scale: 1.5; --hud-width: calc(100vw / var(--hud-scale)); --hud-height: calc(100dvh / var(--hud-scale)); zoom: var(--hud-scale); }

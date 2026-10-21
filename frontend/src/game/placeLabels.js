@@ -38,10 +38,11 @@ export class PlaceLabels {
       el.className = 'plabel';
       el.innerHTML = `<div class="plabel-pill"><i class="plabel-ico">${PIN_ICON}</i><b></b><span class="plabel-count">${PEOPLE_ICON}<em></em></span></div><i class="plabel-dot"></i>`;
       el.querySelector('b').textContent = p.name;
+      const leader = document.createElement('i'); leader.className = 'plabel-leader'; el.appendChild(leader);
       el.style.display = 'none';
       el.setAttribute('aria-hidden', 'true');
       this.root.appendChild(el);
-      this.list.push({ ...a, name: p.name, el, count: el.querySelector('em'), n: -1, here: null, w: 0, h: 0, nearby: false, state: 'hidden', hideAt: 0 });
+      this.list.push({ ...a, name: p.name, el, leader, count: el.querySelector('em'), n: -1, here: null, w: 0, h: 0, nearby: false, state: 'hidden', hideAt: 0 });
     }
   }
 
@@ -91,6 +92,8 @@ export class PlaceLabels {
       placed.push(box);
       if (L.nearby) this.show(L);
       L.el.style.transform = `translate(${L.sx}px, ${L.sy - lift}px) translate(-50%, -100%)`;
+      L.leader.style.height = `${lift}px`;
+      L.leader.style.display = lift ? '' : 'none';
     }
   }
 
