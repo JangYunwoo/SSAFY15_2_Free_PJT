@@ -37,7 +37,7 @@ export const HOSTS = {
 export class Villager {
   constructor(world, def, x, z, face) {
     this.def = def; this.x = x; this.z = z;
-    this.av = new Avatar(def.look, { height: 1.5 });
+    this.av = new Avatar(def.look, { height: 1.7 }); // 내 캐릭터와 같은 키
     this.av.root.position.set(x, 0, z);
     this.av.root.scale.setScalar(ACTOR); // 내 캐릭터와 같은 비율
     this.av.root.rotation.y = face;

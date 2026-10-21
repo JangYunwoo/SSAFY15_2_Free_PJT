@@ -704,9 +704,10 @@ export class World {
       }
     }
     // 냥시장 (고양이 시장님, 광화문광장)
-    const catAv = new Avatar(npcLook({ type: 'cat', fur: '#f0a040', accent: '#fff4e0', shirt: '#7bc8f6', pants: '#4a6fa5' }), { height: 1.45 });
-    // 시장님 띠
-    box(0.08, 0.9, 0.06, '#ffd166', 0, 0.62, 0.36, catAv.joints.body).rotation.z = 0.7;
+    const catAv = new Avatar(npcLook({ type: 'cat', fur: '#f0a040', accent: '#fff4e0', shirt: '#7bc8f6', pants: '#4a6fa5' }), { height: 1.7 }); // 내 캐릭터와 같은 키
+    // 시장님 띠 (예전 키 1.45 기준 치수를 키에 맞춰 늘림)
+    const sk = 1.7 / 1.45;
+    box(0.08 * sk, 0.9 * sk, 0.06 * sk, '#ffd166', 0, 0.62 * sk, 0.36 * sk, catAv.joints.body).rotation.z = 0.7;
     const cat = catAv.root;
     cat.scale.setScalar(ACTOR); // 주민들과 같은 비율
     cat.userData.avatar = catAv;

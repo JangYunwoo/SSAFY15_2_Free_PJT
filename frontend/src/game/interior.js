@@ -140,7 +140,7 @@ export class Interior {
     box(2.6, 0.95, 0.7, '#fff8ec', 0, 0.48, -2.1, S);
     box(2.7, 0.1, 0.8, this.info.accent, 0, 1.0, -2.1, S);
     this.rect(-1.35, 1.35, -2.5, -1.7);
-    this.keeper = new Avatar(k.look, { height: 1.5 });
+    this.keeper = new Avatar(k.look, { height: 1.7 }); // 내 캐릭터와 같은 키
     this.keeper.root.position.set(0, 0, -2.9);
     S.add(this.keeper.root);
     this.spots.push({ kind: 'keeper', x: 0, z: -1.25, r: 1.3, label: `${k.name}에게 말 걸기`, name: k.name, tag: k.tag, lines: this.info.lines });
