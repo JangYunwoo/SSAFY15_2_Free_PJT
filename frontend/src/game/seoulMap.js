@@ -6,6 +6,7 @@ import { NX, NZ, NX0, NZ0, HX, HZ, T, WK, ZN, EX, RC, geo, geoRaw, W, WXZ, WORLD
 import { planTransport } from './transportPlan.js';
 import { isRoadSpeedTile } from './roadPlan.js';
 import { CAFE_SITES } from './buildingAssets.js';
+import ROADS from '../data/roads.json' with { type: 'json' };
 
 export { NX, NZ, GU, HX, HZ, T, WK, ZN, EX, RC, geo, W, WXZ, WORLD_SCALE };
 // 맵 배율: 맵(칸·건물·나무)은 그대로 두고 섬 위의 사람·차·카메라를 1/MAP_SCALE 로 줄여서
@@ -140,7 +141,8 @@ export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차
 export const SKYWAY = [[-5.6, -23.2], [-4.2, -25.6], [-2.0, -26.2], [-0.8, -27.6], [1.0, -27.5], [5.8, -27.5], [7.2, -28.8], [9.0, -29.2], [10.6, -27.4], [12.6, -26.6], [14.6, -28.0], [16.8, -27.6]].map(WXZ);      // 한강을 양쪽으로 이만큼(칸) 넓힘
 
 export class SeoulMap {
-  constructor(seed = 2026) {
+  // roads: 시멘트 도로 중심선 (기본 src/data/roads.json). null 이면 도로 없이 선로까지만 (roads.json 을 만들 때)
+  constructor(seed = 2026, { roads = ROADS.roads } = {}) {
     this.r = rng(seed);
     const n = NX * NZ;
     this.tile = new Uint8Array(n);
@@ -167,8 +169,8 @@ export class SeoulMap {
     // 교통 계획 입력: 비섬 랜드마크 출입구 · 구 중심
     this.doors = LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).map((L) => ({ id: L.id, x: L.x + L.door[0], z: L.z + L.door[1] }));
     this.guCenters = GU.map((g) => g.c); // 이미 넓힌 좌표
-    // 2) 교통 계획: 역 → 선로 → 예약대 → 입체교차 → 시멘트 도로망 (transportPlan.js, 실패하면 오류를 던짐)
-    this.transport = planTransport(this);
+    // 2) 교통 계획: 역 → 선로 → 예약대 → 시멘트 도로(roads.json)·입체교차 (transportPlan.js, 실패하면 오류를 던짐)
+    this.transport = planTransport(this, roads);
     this.roadClass = this.transport.roadClass;
     this.railReserve = this.transport.railReserve;
     this.paintGangwonIsland();
@@ -452,7 +454,8 @@ export class SeoulMap {
   }
 
   // 양쪽 끝이 같은 둑으로 이어지는 장식성/막다른 다리 조각은 물길로 되돌린다.
-  pruneDeadEndBridges() {
+  // hanShore: 한강 다리 상판 칸도 둑으로 셈 (교통 계획이 깐 작은 다리는 false → scripts/check-terrain.mjs 와 같은 규칙)
+  pruneDeadEndBridges({ hanShore = true } = {}) {
     const seen = new Uint8Array(NX * NZ);
     for (let start = 0; start < seen.length; start++) {
       if (seen[start] || this.tile[start] !== T.BRIDGE || this.bkind[start] !== 2) continue;
@@ -468,7 +471,7 @@ export class SeoulMap {
           if (!this.inb(x, z)) continue;
           const next = this.i(x, z), t = this.tile[next];
           if (t === T.BRIDGE && this.bkind[next] === 2 && !seen[next]) { seen[next] = 1; component.push(next); }
-          else if (t !== T.WATER && !(t === T.BRIDGE && this.bkind[next] === 2)) shore.add(next);
+          else if (t !== T.WATER && !(t === T.BRIDGE && (this.bkind[next] === 2 || !hanShore))) shore.add(next);
         }
       }
       // 해안 타일이 여러 개여도 같은 둑에서 굽어 나온 조각일 수 있다.

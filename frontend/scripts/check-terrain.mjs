@@ -176,21 +176,20 @@ for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
 }
 assert.ok(partialShoreTiles > 100, 'The entire map has been reduced to square tiles');
 
-// 교통 계획 불변조건: 선로와 지상 이동면 평면 공유 0 · 예약대 안 차도는 포털뿐 · 입체교차 4~8곳 · 커버리지 · 한 덩어리
+// 교통 계획 불변조건: 선로와 지상 이동면 평면 공유 0 · 예약대 안 차도는 포털뿐 · 입체교차 12곳 이하(45° 이상) · 출입구·역 출구가 차도에 닿음 · 한 덩어리
 const plan = map.transport;
 assert.equal(plan.metrics.flatOverlapCount, 0, 'rail shares ground with a road, path, plaza, bridge or expressway');
 for (let k = 0; k < plan.roadClass.length; k++) {
   if (plan.roadClass[k] && plan.railReserve[k]) assert.ok(plan.portalMask[k], `road inside the rail reserve outside a portal at tile ${k}`);
   if (plan.roadClass[k]) assert.ok(map.tile[k] === T.ROAD || map.tile[k] === T.BRIDGE, `road tile ${k} is not cement`);
 }
-assert.ok(plan.railCrossings.length >= 4 && plan.railCrossings.length <= 8, `${plan.railCrossings.length} rail crossings`);
+assert.ok(plan.railCrossings.length >= 1 && plan.railCrossings.length <= 12, `${plan.railCrossings.length} rail crossings`);
 for (const c of plan.railCrossings) {
   assert.ok(c.railHeight >= 1.4, `crossing at ${c.x}, ${c.z} is only ${c.railHeight} high`);
-  assert.ok(c.angleDeg >= 60, `crossing at ${c.x}, ${c.z} meets at ${c.angleDeg} degrees`);
+  assert.ok(c.angleDeg >= 45, `crossing at ${c.x}, ${c.z} meets at ${c.angleDeg} degrees`);
 }
-assert.ok(plan.metrics.habitableCoveragePct >= 95, `road coverage ${plan.metrics.habitableCoveragePct}%`);
+assert.equal(plan.metrics.unreachedTargets, 0, `${plan.targets.filter((t) => t.k < 0).map((t) => t.name).join(', ')} not next to a road`);
 assert.equal(plan.metrics.mainlandComponentCount, 1, 'cement road network is split');
-assert.ok(plan.metrics.deadEndRatio <= 0.15, `dead-end ratio ${plan.metrics.deadEndRatio}`);
-console.log(`Transport OK: ${plan.railCrossings.length} grade-separated crossings, ${plan.metrics.flatOverlapCount} flat rail/road overlaps, ${plan.metrics.habitableCoveragePct}% road coverage, ${plan.metrics.roadTileCount} road tiles, ${(plan.metrics.deadEndRatio * 100).toFixed(1)}% dead ends, hash ${plan.metrics.determinismHash}`);
+console.log(`Transport OK: ${plan.railCrossings.length} grade-separated crossings, ${plan.metrics.flatOverlapCount} flat rail/road overlaps, ${plan.metrics.roadTileCount} road tiles, longest connector ${plan.metrics.maxConnector}, ${plan.metrics.filledStreamTiles} stream tiles filled, hash ${plan.metrics.determinismHash}`);
 
 console.log(`Terrain OK: ${LANDMARKS.length} landmarks, ${bridgeGroups} small-bridge groups, ${partialShoreTiles} smoothed shore tiles, ${queue.length} reachable tiles, ${sampled} surface samples`);

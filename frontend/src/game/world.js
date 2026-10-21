@@ -160,6 +160,8 @@ function groundDetailMat(m) {
 
 // 가로등이 차도 칸 가장자리에서 떨어질 거리 (차 반폭 0.375 + 판정 0.12 + 여유)
 const LAMP_ROAD_CLEAR = 0.75;
+// 나무 줄기가 차도 칸에서 떨어질 거리
+const TREE_ROAD_CLEAR = 0.5;
 // (x, z) 에서 r 안에 시멘트 차도 칸(roadClass)의 사각형이 있는지
 function nearRoadTile(m, x, z, r) {
   if (!m.roadClass) return false;
@@ -476,7 +478,8 @@ export class World {
     ];
     const gone = new Set();
     this.treeList = this.treeList.filter((t) => {
-      if (!clear.some((c) => Math.hypot(t.x - c.x, t.z - c.z) < c.r)) return true;
+      // 차도 위 나무도 치움 (랜드마크가 부지 안에 직접 심는 나무가 다리 진입로·차도에 걸릴 때: 서울숲)
+      if (!clear.some((c) => Math.hypot(t.x - c.x, t.z - c.z) < c.r) && !nearRoadTile(this.map, t.x, t.z, TREE_ROAD_CLEAR)) return true;
       gone.add(`${t.x},${t.z}`); return false;
     });
     const keep = (c) => !(c.type === 'c' && gone.has(`${c.x},${c.z}`));

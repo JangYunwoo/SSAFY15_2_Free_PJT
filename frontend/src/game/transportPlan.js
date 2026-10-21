@@ -1,19 +1,22 @@
 // ============================================================
 //  교통 계획 조립 (순수 데이터 — DOM/three 없이 동작, node --test 로 검사)
-//  기반 지형 → 역 앵커 → 선로 → 예약대 → 입체교차 포털 → 시멘트 도로 → 선로 높이
+//  기반 지형 → 역 앵커 → 선로 → 예약대 → 시멘트 도로(roads.json 에서 칠함) · 입체교차 포털 → 선로 높이
+//  roads 를 안 주면 도로 없이 선로까지만 (scripts/export-roads.mjs 가 이 지도 위에서 roads.json 을 만듦)
 //  World · Railway · Car · 미니맵은 이 결과(map.transport)를 그대로 쓰고 다시 추론하지 않음
 //  기준을 못 맞추면 예전 지도로 조용히 돌아가지 않고 원인과 metrics 를 담아 오류를 던짐
 // ============================================================
-import { NX, NZ, HX, HZ, T, ZN, EX, RC, geo, isMovingSurface, W, WXZ } from './mapConst.js';
+import { NX, NZ, HX, HZ, T, WK, ZN, EX, RC, geo, isMovingSurface, W, WXZ } from './mapConst.js';
 import { STATIONS } from './subwayStations.js';
 import {
   planRailTiles, railPassable, railCoreMask, straightenRail, sampleTiles, vertexTiles, railLine, resampleLoop, railReserveMask, riverCorridor, surfaceNear, railHeights, flatOverlapTiles, surfacesNearSample, selfCrossings,
   RESERVE_R, RAMP_SAMPLES, RAIL_STEP, PORTAL_H, DECK, CLEARANCE,
 } from './railPlan.js';
-import { planRoads, RoadPlanError, ROAD_LIMITS, roadBaseCost, labelRegions, BIG_REGION } from './roadPlan.js';
+import { roadBaseCost, labelRegions, BIG_REGION, streamGuard } from './roadPlan.js';
+import { paintRoads } from './roadPaint.js';
 
 const N = NX * NZ;
 const PLATFORM = 2.4, EXIT = 4.1; // 선로 → 승강장 가운데 · 내리는 곳 (railway.js 승강장과 같은 값)
+const SMALL_POND = 8;             // 도로가 지천을 메워 떨어져 나온 물 조각이 이 칸 수 이하면 땅으로
 const OVER_XZ = 2.2;              // 이 거리 안에 지상 이동면이 있는 샘플은 고가 밑을 비움 (기둥·충돌 없음)
 
 // 역 자리: 실제 위치에서 가장 가까운, 주변(체비쇼프 3칸)에 지상 이동면이 없는 맨땅
@@ -100,7 +103,31 @@ export function planHash(plan) {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
-export function planTransport(m) {
+// 물 칸 comp 를 땅으로 메우면 그 둘레의 지천 물이 큰 조각 둘 이상으로 떨어지는지 (comp 둘레 STREAM_BOX 칸 안에서만 봄)
+const STREAM_BOX = 30, SMALL_GAP = 3; // 메우면 물길이 끊기는지 볼 범위 · 물로 되돌리는 조각 크기 (이보다 크면 도로가 끊기므로 메움)
+function splitsStream(m, comp) {
+  const inComp = new Set(comp), wet = (k) => !inComp.has(k) && (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE) && m.wk[k] !== WK.NONE;
+  const xs = comp.map((k) => k % NX), zs = comp.map((k) => (k / NX) | 0);
+  const x0 = Math.min(...xs) - STREAM_BOX, x1 = Math.max(...xs) + STREAM_BOX, z0 = Math.min(...zs) - STREAM_BOX, z1 = Math.max(...zs) + STREAM_BOX;
+  const edge = [];
+  for (const k of comp) for (const d of [1, -1, NX, -NX]) { const q = k + d; if (q >= 0 && q < N && wet(q)) edge.push(q); }
+  // 둘레 물 칸에서 퍼져 나가 서로 다른 조각이 몇 개인지: SMALL_POND 칸 넘는 조각이 둘 이상이면 끊김 (작은 끄트머리는 땅으로 정리하므로 상관없음)
+  const seen = new Set();
+  let big = 0;
+  for (const e of edge) {
+    if (seen.has(e)) continue;
+    const queue = [e]; seen.add(e);
+    for (let h = 0; h < queue.length; h++) for (const d of [1, -1, NX, -NX]) {
+      const q = queue[h] + d, x = q % NX, z = (q / NX) | 0;
+      if (q < 0 || q >= N || x < x0 || x > x1 || z < z0 || z > z1 || seen.has(q) || !wet(q)) continue;
+      seen.add(q); queue.push(q);
+    }
+    if (queue.length > SMALL_POND && ++big >= 2) return true;
+  }
+  return false;
+}
+
+export function planTransport(m, roadsData = null) {
   const t0 = performance.now();
   const phaseMs = {}; let lapT = t0;
   const lap = (name) => { const t = performance.now(); phaseMs[name] = +(t - lapT).toFixed(1); lapT = t; };
@@ -126,17 +153,10 @@ export function planTransport(m) {
   const roadCost = roadBaseCost(m, railReserve), regions = labelRegions((k) => roadCost[k] < Infinity);
   const stations = spots.map((sp) => placeStation(m, sp, samples, base.H, railReserve, (k) => regions.label[k] >= 0 && regions.size[regions.label[k]] >= BIG_REGION));
   lap('rail');
-  // 4) 입체교차 포털 + 시멘트 도로 (A* 실패면 문제 포털을 빼고 최대 3번 다시)
-  const rail = { cost: roadCost, regions, reserve: railReserve, samples, baseTop: base.top, stations, stationSamples: stations.map((s) => s.sample), rampSamples: RAMP_SAMPLES, step: RAIL_STEP };
-  const banPortals = new Set();
-  let roads = null;
-  for (let attempt = 0; !roads; attempt++) {
-    try { roads = planRoads(m, rail, { banPortals }); }
-    catch (e) {
-      if (!(e instanceof RoadPlanError) || e.blame === undefined || attempt >= ROAD_LIMITS.portalReselect) throw e;
-      banPortals.add(e.blame);
-    }
-  }
+  // 4) 시멘트 도로 칸 + 입체교차 포털 (roads.json 중심선에서, roadPaint.js)
+  const rail = { reserve: railReserve, samples, baseTop: base.top, stations, stationSamples: stations.map((s) => s.sample), rampSamples: RAMP_SAMPLES };
+  const roads = roadsData ? paintRoads(m, rail, roadsData)
+    : { roadClass: new Uint8Array(N), portalMask: new Uint8Array(N), portals: [], edges: [], targets: [], metrics: { roadCount: 0, portalCount: 0 } };
   lap('roads');
   // 5) 지도에 칠하기: 시멘트 차도는 T.ROAD (+roadClass), 지천을 건너는 칸은 작은 다리
   const { roadClass, portalMask, portals } = roads;
@@ -145,13 +165,43 @@ export function planTransport(m) {
     if (m.tile[k] === T.WATER) { m.tile[k] = T.BRIDGE; m.bkind[k] = 2; }
     else if (m.tile[k] !== T.BRIDGE) m.tile[k] = T.ROAD;
   }
-  const bridgesBefore = new Uint8Array(N);
-  for (let k = 0; k < N; k++) bridgesBefore[k] = m.tile[k] === T.BRIDGE ? 1 : 0;
-  m.pruneDeadEndBridges();
-  // 도로 계획이 간선마다 양쪽 둑 규칙을 이미 지켰으므로 여기서 사라지는 다리가 있으면 계획 오류
-  const lost = [];
-  for (let k = 0; k < N; k++) if (bridgesBefore[k] && m.tile[k] !== T.BRIDGE) lost.push(`${k % NX + 0.5 - HX},${((k / NX) | 0) + 0.5 - HZ}`);
-  if (lost.length) throw new Error(`교통 계획 실패: 지천 다리 ${lost.length}칸이 한쪽 둑에만 닿음 (${lost.slice(0, 6).join(' ')})`);
+  // 한강 다리 진입로로 미리 깔아 둔 칸 중 다리 도로·연결로가 덮지 않는 자투리는 풀밭으로 (판정 칸이 아닌 차도 칸이 네모로 남지 않게)
+  let apronCleared = 0;
+  if (roadsData) for (const b of m.bridgeInfo) for (const k of b.tiles) if (m.tile[k] === T.ROAD && !roadClass[k] && m.express[k] === EX.NONE) { m.tile[k] = T.GRASS; apronCleared++; }
+  // 한쪽 둑에만 닿는 작은 다리(지천 끝자락을 건너거나 지천을 따라가며 물가를 덮는 도로)는 다리 대신 메워서 땅 위 차도로
+  //  그 때문에 떨어져 나온 작은 물 조각(SMALL_POND 칸 이하)도 땅으로 → 물길이 그만큼 짧아지거나 좁아짐 (metrics.filledStreamTiles)
+  //  메우면 옆 다리의 둑 모양이 바뀔 수 있어 더 바뀌지 않을 때까지 되풀이
+  const filled = [], bridgesBefore = new Uint8Array(N), guard = streamGuard();
+  let kept = 0;
+  for (let round = 0; round < 8; round++) {
+    for (let k = 0; k < N; k++) bridgesBefore[k] = m.tile[k] === T.BRIDGE ? 1 : 0;
+    m.pruneDeadEndBridges({ hanShore: false });
+    // 메우면 물길이 끊기는 조각(대각선 지천을 비스듬히 건너는 다리의 외톨이 칸 등)은 메우지 않고 물로 되돌림 → 그 칸은 차도에서 뺌
+    const lost = [], gone = new Uint8Array(N);
+    for (let k = 0; k < N; k++) if (bridgesBefore[k] && m.tile[k] !== T.BRIDGE) gone[k] = 1;
+    for (let k = 0; k < N; k++) {
+      if (gone[k] !== 1) continue;
+      const comp = [k]; gone[k] = 2;
+      for (let h = 0; h < comp.length; h++) for (const d of [1, -1, NX, -NX]) { const q = comp[h] + d; if (q >= 0 && q < N && gone[q] === 1) { gone[q] = 2; comp.push(q); } }
+      if (comp.length <= SMALL_GAP && splitsStream(m, comp)) { for (const q of comp) { m.tile[q] = T.WATER; m.bkind[q] = 0; roadClass[q] = RC.NONE; } kept += comp.length; continue; }
+      for (const q of comp) { m.tile[q] = roadClass[q] ? T.ROAD : T.PATH; m.wk[q] = WK.NONE; m.bkind[q] = 0; lost.push(q); }
+    }
+    if (!lost.length) break;
+    if (round === 7) throw new Error(`교통 계획 실패: 지천 다리 정리가 끝나지 않음 (${lost.length}칸)`);
+    filled.push(...lost);
+    const pond = new Uint8Array(N);
+    for (const f of lost) for (const d of [1, -1, NX, -NX]) {
+      const s0 = f + d;
+      if (s0 < 0 || s0 >= N || pond[s0] || m.tile[s0] !== T.WATER || m.wk[s0] !== WK.STREAM) continue;
+      const comp = [s0]; pond[s0] = 1;
+      for (let h = 0; h < comp.length && comp.length <= SMALL_POND; h++) for (const e of [1, -1, NX, -NX]) {
+        const q = comp[h] + e;
+        if (q >= 0 && q < N && !pond[q] && m.tile[q] === T.WATER && m.wk[q] === WK.STREAM) { pond[q] = 1; comp.push(q); }
+      }
+      if (comp.length <= SMALL_POND && !comp.some((q) => guard[q])) for (const q of comp) { m.tile[q] = T.GRASS; m.wk[q] = WK.NONE; filled.push(q); }
+    }
+  }
+  for (const k of filled) if (m.gu[k] < 0) { const g = [1, -1, NX, -NX].map((d) => m.gu[k + d]).find((v) => v >= 0); if (g !== undefined) m.gu[k] = g; }
   // 6) 선로 높이: 포털 평탄부는 PORTAL_H, 앞뒤 RAMP_SAMPLES 비탈
   const portalTops = new Map();
   for (const p of portals) for (let d = -p.plateau; d <= p.plateau; d++) portalTops.set((p.sample + d + samples.length) % samples.length, PORTAL_H);
@@ -165,18 +215,19 @@ export function planTransport(m) {
   if (stray >= 0) throw new Error(`교통 계획 실패: 등록되지 않은 선로·도로 교차 (${railSamples[stray].x.toFixed(1)}, ${railSamples[stray].z.toFixed(1)})`);
   const railCrossings = portals.map((p) => ({
     tile: p.tile, x: p.x, z: p.z, roadEdgeId: p.edge.id, railSample: p.sample, angleDeg: p.angleDeg, railHeight: +railSamples[p.sample].h.toFixed(3),
-    plateau: p.plateau, demand: +p.demand.toFixed(2), line: p.line,
+    plateau: p.plateau, line: p.line,
   }));
-  const roadEdges = roads.edges.map((e) => ({ id: e.id, from: e.a, to: e.b, class: e.cls, tiles: e.tiles, fixed: e.fixed || null, path: e.path || null, narrow: !!e.narrow }));
   const plan = {
-    railTiles: Int32Array.from(railTiles), railReserve, railCrossings, roadClass, roadEdges, portalMask, railSamples,
-    stationAnchors: stations, anchors: roads.anchors.map((a) => ({ id: a.id, k: a.k, x: a.x, z: a.z, type: a.type, types: a.types, name: a.name, terminal: roads.isTerminal(a) })),
-    habitable: roads.habitable,
+    railTiles: Int32Array.from(railTiles), railReserve, railCrossings, roadClass, roadEdges: roads.edges, portalMask, railSamples,
+    stationAnchors: stations, targets: roads.targets,
   };
   lap('heights');
   // 7) 측정값
   const roadMask = new Uint8Array(N);
   for (let k = 0; k < N; k++) roadMask[k] = roadClass[k] ? 1 : 0;
+  // 차도망 덩어리: 시멘트 차도 + 강변도로 띠 (다리 끝은 강변도로 건널목을 지나 이어짐)
+  const netMask = Uint8Array.from(roadMask);
+  for (let k = 0; k < N; k++) if (m.express[k] !== EX.NONE && m.tile[k] !== T.WATER) netMask[k] = 1;
   const flat = flatOverlapTiles(m, railSamples);
   plan.metrics = {
     flatOverlapCount: flat.length,
@@ -186,10 +237,11 @@ export function planTransport(m) {
     minCrossingAngle: Math.min(...railCrossings.map((c) => c.angleDeg)),
     minCrossingHeight: Math.min(...railCrossings.map((c) => c.railHeight)),
     deckClearance: +(PORTAL_H - DECK).toFixed(3),
-    habitableCoveragePct: roads.metrics.habitableCoveragePct,
-    mainlandComponentCount: componentCount(roadMask),
-    deadEndRatio: roads.metrics.deadEndRatio,
+    mainlandComponentCount: componentCount(netMask),
     roadTileCount: roadMask.reduce((s, v) => s + v, 0),
+    filledStreamTiles: filled.length,
+    apronCleared,
+    keptStreamTiles: kept,
     ...roads.metrics,
     planMs: 0,
     determinismHash: '',
