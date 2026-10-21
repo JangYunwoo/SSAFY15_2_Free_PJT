@@ -11,9 +11,11 @@ import { toonMat, basic } from './toon.js';
 import { signTexture } from './textures.js';
 import { STATIONS } from './subwayStations.js';
 import { RAIL_STEP as STEP, railSupports } from './railPlan.js';
+import { WORLD_SCALE } from './mapConst.js';
 
 const GREEN = '#3cb44a', BED = '#fff4dc', SLEEPER = '#c99468', WOOD_DK = '#c99468';
 const CAR_GAP = 3.1;       // 열차 칸 사이
+const TRAIN_V = 11 * WORLD_SCALE; // 달리는 속도 (섬을 넓힌 만큼 빠르게 · 역 사이 시간은 그대로)
 
 // ---------- 열차 (원래 서울섬 초록 열차 그대로) ----------
 function makeCar(front) {
@@ -59,7 +61,7 @@ export class Railway {
     const fwd = this.wrap(b - a), back = this.len - fwd;
     return fwd <= back ? { dir: 1, dist: fwd } : { dir: -1, dist: back };
   }
-  rideSeconds(fromId, toId) { return Math.round(5 + Math.max(5, this.route(fromId, toId).dist / 11)); }
+  rideSeconds(fromId, toId) { return Math.round(5 + Math.max(5, this.route(fromId, toId).dist / TRAIN_V)); }
 
   placeTrain() {
     for (let i = 0; i < 3; i++) {
@@ -83,7 +85,7 @@ export class Railway {
     const { dir, dist } = this.route(fromId, toId);
     const s0 = this.stationDist(fromId) + CAR_GAP * dir; // 가운데 칸이 승강장 앞에 서게
     this.dir = dir;
-    this.ride = { phase: 'arrive', t: 0, dir, s0, s1: s0 + dist * dir, dur: Math.max(5, dist / 11), to: toId, bx: player.x, bz: player.z };
+    this.ride = { phase: 'arrive', t: 0, dir, s0, s1: s0 + dist * dir, dur: Math.max(5, dist / TRAIN_V), to: toId, bx: player.x, bz: player.z };
     this.head = s0 - 24 * dir;
   }
   midCar() { return this.at(this.head - CAR_GAP * this.dir); }

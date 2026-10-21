@@ -42,7 +42,7 @@ import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
 import { saveJob } from '../api/generationApi.js';
 import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
-import { ACTOR } from './seoulMap.js';
+import { ACTOR, WORLD_SCALE } from './seoulMap.js';
 import { Housing } from './housing.js';
 import { Lottery } from './lottery.js';
 import { Loans } from './loans.js';
@@ -1182,7 +1182,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   const walkGuide = createNavigator({ canWalk: navigationCanWalk, draw: drawNavigationDots, clear: clearNavigationDots });
   const mctx = mm.getContext('2d');
-  const mmv = { small: 2.2, big: 1, cx: 0, cz: 0, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
+  const mmv = { small: 2.2 * WORLD_SCALE, big: 1, // 작은 지도는 넓히기 전과 같은 넓이를 보여 줌
+    cx: 0, cz: 0, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
   const searchablePlaces = mapPlaces(world);
   let mapFocus = null; // 지도에서 보기 (퀘스트 수첩): { x, z, label } · 큰 지도를 닫으면 사라짐
   // 미니맵 원본을 8배 선명하게 키운 그림 (원본이 바뀌면 다시 만듦)
@@ -1226,7 +1227,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const v = mmView(), r = mm.getBoundingClientRect();
     const sx = (e.clientX - r.left) * (mm.width / r.width), sy = (e.clientY - r.top) * (mm.height / r.height);
     const wx = v.cx + (sx - mm.width / 2) / v.k, wz = v.cz + (sy - mm.height / 2) / v.k;
-    const next = THREE.MathUtils.clamp(v.zoom * (e.deltaY < 0 ? 1.25 : 0.8), 1, 10);
+    const next = THREE.MathUtils.clamp(v.zoom * (e.deltaY < 0 ? 1.25 : 0.8), 1, 10 * WORLD_SCALE);
     if (v.big) { mmv.big = next; const k2 = (mm.width / world.minimap.width) * next; mmv.cx = wx - (sx - mm.width / 2) / k2; mmv.cz = wz - (sy - mm.height / 2) / k2; }
     else mmv.small = next;
   };
@@ -1275,7 +1276,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const W = mm.width, H = mm.height, img = world.minimap, dpr = W / parseFloat(mm.style.width || W);
     const { k, cx, cz, zoom, big } = mmView();
     const sx = (x) => W / 2 + (x - cx) * k, sy = (z) => H / 2 + (z - cz) * k;
-    const showNames = big || zoom >= 5;
+    const showNames = big || zoom >= 5 * WORLD_SCALE;
     const css = getComputedStyle(document.body);
     mctx.fillStyle = css.getPropertyValue('--mm-sea') || '#36b2e0'; mctx.fillRect(0, 0, W, H);
     // 선명한 그림을 2배 넘게 늘려야 할 만큼 확대하면 흐리게 섞지 않고 또렷하게
@@ -1648,7 +1649,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ questLog: null, bag: null });
       if (mode !== 'world') { toast(`밖으로 나가면 지도에서 ${label} 자리를 볼 수 있어요`); return; }
       if (!ui.get().mapBig) toggleMap();
-      mapFocus = { x, z, label }; mmv.big = Math.max(mmv.big, 2.5); mmv.cx = x; mmv.cz = z; // 그 자리를 가운데에 크게
+      mapFocus = { x, z, label }; mmv.big = Math.max(mmv.big, 2.5 * WORLD_SCALE); mmv.cx = x; mmv.cz = z; // 그 자리를 가운데에 크게
     },
     closeBag() { ui.set({ bag: null }); },
     // 📱 폰: app = null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail' — 다른 창을 여는 앱은 폰을 닫고 그 창을 엶

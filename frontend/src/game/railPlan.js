@@ -4,13 +4,14 @@
 //  선로는 기반 지형만 보고 깔고, 지상 이동면(차도·보행로·광장·다리·강변도로) 근처는 아예 못 지나감
 //  → 도로는 선로를 다 깐 뒤 예약 구역(railReserve)을 피해서 그리고, 교차는 입체교차 포털에서만
 // ============================================================
-import { NX, NZ, HX, HZ, T, WK, ZN, EX, isMovingSurface } from './mapConst.js';
+import { NX, NZ, HX, HZ, T, WK, ZN, EX, isMovingSurface, W } from './mapConst.js';
 import { gridPath } from './gridSearch.js';
 
 // 한강을 건너는 곳 (등록 철도 수교): 그 다리 바깥 끝에서 몇 칸 옆 [시작, 끝]. 양화는 북쪽 둑에 월드컵경기장, 잠실은 북쪽 둑이 바다로 끊기고 남쪽엔 롯데월드타워가 있어서 비스듬히 건넘
 const CROSS = { 양화대교: [-9, -3], 잠실대교: [1, 7] };
+for (const k in CROSS) CROSS[k] = CROSS[k].map((v) => Math.round(W(v))); // 둑의 경기장·타워까지 거리가 넓힌 만큼 멀어짐
 const REUSE = 6;           // 앞 구간 선로 옆 칸은 이만큼 비싸게 (구간끼리 겹치거나 엇갈리지 않게)
-const LOOP_WINDOW = 40;    // 이 칸 수 안에서 되돌아와 붙는 짧은 고리(역에서 들어갔다 바로 나오는 꼬임)는 잘라냄
+const LOOP_WINDOW = Math.round(W(40)); // 이 칸 수 안에서 되돌아와 붙는 짧은 고리(역에서 들어갔다 바로 나오는 꼬임)는 잘라냄
 export const RESERVE_R = 2;      // 선로 예약대: 선로 칸에서 체비쇼프 거리 2칸
 export const RAIL_STEP = 0.5;    // 선로 샘플 간격 (1 tile = 1 world unit)
 export const RAMP_SAMPLES = 10;  // 고가 비탈 반길이 (샘플 수) = 5 tiles

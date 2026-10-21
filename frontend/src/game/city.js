@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { T, NX, NZ, HX, HZ } from './seoulMap.js';
+import { T, NX, NZ, HX, HZ, W } from './seoulMap.js';
 import { U, toonMat, soft, rbox, stylize, blobShadow } from './toon.js';
 import { rng } from './rng.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -323,7 +323,7 @@ export const BRIDGE_H = 1.7, BRIDGE_RAMP = 3;
 const STONE = '#f1dcbc', STONE_DK = '#e2c6a0', BRICK = '#d9946a', BRICK_DK = '#c47f57';
 const WOOD = '#c99464', WOOD_DK = '#a87448', RED = '#d8423a', RED_DK = '#a8302c';
 // 빨간 다리를 놓을 궁궐·성문 근처 (중심 x, z, 반경)
-const RED_NEAR = [[0.5, -15, 12], [21, -5.5, 6], [-2.5, 6, 6]];
+const RED_NEAR = [[0.5, -15, 12], [21, -5.5, 6], [-2.5, 6, 6]].map((p) => p.map(W)); // 넓히기 전 좌표 → W()
 export function buildBridges(world, map) {
   const big = new Merger({ round: false }), deco = new Merger(), small = new Merger({ round: false });
   const isB = (tx, tz, kind) => tx >= 0 && tz >= 0 && tx < NX && tz < NZ && map.tile[tz * NX + tx] === T.BRIDGE && map.bkind[tz * NX + tx] === kind;
