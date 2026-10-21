@@ -10,9 +10,16 @@
 # The real Hunyuan3D-2mv path additionally needs requirements-gpu.txt.
 # HTTP is stdlib `urllib`; there is no web framework here — this is a client.
 
-numpy
-scipy          # photo_colors: map_coordinates / maximum_filter / cKDTree.
-               # The reference project only ever picked it up transitively.
-pillow         # image decode + PNG thumbnail encode. Also transitive-only in
-               # the reference; made explicit so the base set is self-contained.
+#
+# numpy / scipy / pillow are range-pinned because the photo analysis job
+# (`vehicle_image`) must give the same colours on every worker: JPEG/WebP
+# decoders, the LANCZOS kernel and float reductions are what could move a
+# result. Tested with numpy 2.4.6, scipy 1.17.1, Pillow 13.0.0 (Python 3.11).
+# The golden photo cases compare in CIELAB with the fixture's ΔE tolerance,
+# so patch-level decoder drift inside these ranges is absorbed; a major bump
+# must re-run `python -m unittest discover -s tests` before it ships.
+numpy>=1.26,<3      # 1.26 kept installable for the GPU set (requirements-gpu.txt)
+scipy>=1.13,<2     # photo_colors: map_coordinates / maximum_filter / cKDTree;
+                   # vehicle_image: ndimage labelling/morphology, cKDTree.
+pillow>=11.0,<14   # image decode + PNG thumbnail encode; analysis resize (LANCZOS).
 trimesh        # mesh container, GLB export, primitive construction.

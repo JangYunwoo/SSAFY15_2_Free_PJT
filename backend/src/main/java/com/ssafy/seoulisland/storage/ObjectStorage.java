@@ -64,4 +64,10 @@ public interface ObjectStorage {
 
     /** 결과물 썸네일 키. */
     String thumbnailKey(UUID jobId, UUID fileId, String extension);
+
+    /**
+     * 서버가 만든 차량 꾸미기 파일(decal derivative · 합성 PNG cache) 키.
+     * 결과물 영역 아래 {@code customization/{playerId}/} 로 분리한다.
+     */
+    String customizationKey(UUID playerId, UUID fileId, String extension);
 }

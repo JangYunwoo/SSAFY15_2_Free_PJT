@@ -1,0 +1,27 @@
+{
+  "kind": "ThreeScreenshotFixture",
+  "description": "기준 차량 decal 이 3D 차체에 맞게 붙는지 보는 카메라 고정값. node 테스트는 WebGL 이 없으므로 같은 pose 로 three.js Raycaster 를 픽셀마다 쏘아 '조명 없는 screenshot' 을 만든다 (맞은 mesh 의 meshTag 와 decal UV 로 texture 를 읽음). 브라우저 수동 확인도 같은 값을 쓴다.",
+  "threeVersion": "0.186.1",
+  "renderer": { "antialias": false, "outputColorSpace": "SRGBColorSpace", "toneMapping": "NoToneMapping", "pixelRatio": 1, "clearColor": "#FFFFFF" },
+  "lighting": { "ambient": { "color": "#FFFFFF", "intensity": 1.0 }, "directional": { "color": "#FFFFFF", "intensity": 0.0 }, "note": "screenshot 비교는 조명 없이 texture/material 색만 본다" },
+  "resolution": { "width": 320, "height": 180 },
+  "camera": { "type": "PerspectiveCamera", "fov": 30, "near": 0.1, "far": 50, "target": [0, 0.55, 0] },
+  "poses": [
+    { "name": "left-side", "position": [7.0, 0.6, 0.0], "expectVisibleSide": "left" },
+    { "name": "right-side", "position": [-7.0, 0.6, 0.0], "expectVisibleSide": "right" },
+    { "name": "left-45", "position": [4.95, 1.2, 4.95], "expectVisibleSide": "left" },
+    { "name": "right-45", "position": [-4.95, 1.2, 4.95], "expectVisibleSide": "right" }
+  ],
+  "tolerance": {
+    "decalCenterPx": 3,
+    "relativeSize": 0.08,
+    "rotationDeg": 4,
+    "colorMaxChannelDelta": 2,
+    "note": "원근·차체 곡률 차이는 허용. side·색·중심·상대 크기·rotation·z-order·보호 부품 무변경은 일치해야 한다"
+  },
+  "surfaceChecks": {
+    "minGapM": 0.0015,
+    "maxGapM": 0.006,
+    "note": "decal surface 각 정점과 그 아래 body/secondary mesh 사이 거리. 너무 작으면 z-fighting, 크면 떠 보임"
+  }
+}

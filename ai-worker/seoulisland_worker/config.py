@@ -135,6 +135,11 @@ class WorkerConfig:
     max_input_bytes: int = 25 * 1024 * 1024
     fake_delay_seconds: float = 0.05
 
+    #: Photo → customization analysis queue (`vehicle_image`). CPU only; each
+    #: poll tries it before the generation queue.
+    photo_analysis_enabled: bool = True
+    photo_analysis_timeout_seconds: float = 60.0
+
     @property
     def internal_base(self) -> str:
         """Root of the backend's worker-only API."""
@@ -180,6 +185,8 @@ class WorkerConfig:
             max_system_retries=_as_int("MAX_SYSTEM_RETRIES", 2),
             max_input_bytes=_as_int("MAX_INPUT_BYTES", 25 * 1024 * 1024),
             fake_delay_seconds=_as_float("FAKE_DELAY_SECONDS", 0.05),
+            photo_analysis_enabled=_as_bool("PHOTO_ANALYSIS_ENABLED", True),
+            photo_analysis_timeout_seconds=_as_float("PHOTO_ANALYSIS_TIMEOUT_SECONDS", 60.0),
         )
 
     def __repr__(self) -> str:

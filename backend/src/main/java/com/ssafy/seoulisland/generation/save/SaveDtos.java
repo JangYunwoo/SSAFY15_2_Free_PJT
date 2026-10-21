@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.ssafy.seoulisland.asset.AssetLifecycleStatus;
+import com.ssafy.seoulisland.customization.CustomizationDtos.CustomizationResponse;
 
 import jakarta.validation.constraints.NotNull;
 import tools.jackson.databind.JsonNode;
@@ -54,7 +55,10 @@ public final class SaveDtos {
             Instant createdAt,
             Map<String, Object> appearance,
             Long appearanceRevision,
-            Map<String, Object> appearanceCapability) {
+            Map<String, Object> appearanceCapability,
+            String appearanceKind,
+            boolean customizable,
+            UUID activeCustomizationId) {
     }
 
     public record ActiveVehicleRequest(
@@ -62,7 +66,12 @@ public final class SaveDtos {
             UUID vehicleAssetId) {
     }
 
-    public record ActiveVehicleResponse(UUID worldId, UUID vehicleAssetId, Instant updatedAt) {
+    /**
+     * @param appearanceKind      PROCEDURAL | GLB (차량 꾸미기 §5)
+     * @param activeCustomization 장착 preset. GLB 차는 null
+     */
+    public record ActiveVehicleResponse(UUID worldId, UUID vehicleAssetId, Instant updatedAt,
+            String appearanceKind, CustomizationResponse activeCustomization) {
     }
 
     /**
@@ -86,10 +95,12 @@ public final class SaveDtos {
             Instant updatedAt,
             Map<String, Object> appearance,
             Long appearanceRevision,
-            Map<String, Object> appearanceCapability) {
+            Map<String, Object> appearanceCapability,
+            String appearanceKind,
+            CustomizationResponse activeCustomization) {
 
         public static ActiveVehicleDetail none(UUID worldId) {
-            return new ActiveVehicleDetail(worldId, null, null, null, null, null, null, null, null);
+            return new ActiveVehicleDetail(worldId, null, null, null, null, null, null, null, null, null, null);
         }
     }
 

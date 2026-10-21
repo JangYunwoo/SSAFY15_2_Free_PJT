@@ -25,6 +25,8 @@ import com.ssafy.seoulisland.asset.OwnedAsset;
 import com.ssafy.seoulisland.asset.OwnedAssetRepository;
 import com.ssafy.seoulisland.asset.TransferType;
 import com.ssafy.seoulisland.catalog.ItemDefinition;
+import com.ssafy.seoulisland.customization.CustomizationDtos.CustomizationResponse;
+import com.ssafy.seoulisland.customization.CustomizationStore;
 import com.ssafy.seoulisland.economy.BusinessOperation;
 import com.ssafy.seoulisland.economy.BusinessOperationRepository;
 import com.ssafy.seoulisland.economy.CoinLegType;
@@ -102,13 +104,14 @@ public class SaveService {
     private final CoinTransactionRepository coinTransactions;
     private final VehicleCapacityPolicy capacity;
     private final ObjectMapper json;
+    private final CustomizationStore customizations;
 
     public SaveService(GenerationJobRepository jobs, GenerationArtifactRepository artifacts,
             GeneratedAssetRepository generatedAssets, OwnedAssetRepository ownedAssets,
             AssetFileRepository assetFiles, AssetTransferRepository assetTransfers,
             VehicleInstanceRepository vehicleInstances, GamePlayerRepository players,
             BusinessOperationRepository operations, CoinTransactionRepository coinTransactions,
-            VehicleCapacityPolicy capacity, ObjectMapper json) {
+            VehicleCapacityPolicy capacity, ObjectMapper json, CustomizationStore customizations) {
         this.jobs = jobs;
         this.artifacts = artifacts;
         this.generatedAssets = generatedAssets;
@@ -121,6 +124,7 @@ public class SaveService {
         this.coinTransactions = coinTransactions;
         this.capacity = capacity;
         this.json = json;
+        this.customizations = customizations;
     }
 
     @Transactional
@@ -342,6 +346,8 @@ public class SaveService {
         List<AssetItem> items = page.stream().map(asset -> {
             Map<AssetFileRole, AssetFile> files = filesByAsset.getOrDefault(asset.getId(), Map.of());
             VehicleInstance instance = instanceByAsset.get(asset.getId());
+            // 꾸미기 필드(차량 꾸미기 §2). 차가 아닌 자산은 GLB/false/null 로 둔다.
+            boolean procedural = instance != null && instance.isProcedural();
             return new AssetItem(
                     asset.getId(),
                     asset.getAssetType().name(),
@@ -352,7 +358,10 @@ public class SaveService {
                     asset.getCreatedAt(),
                     instance == null ? null : appearanceView(instance),
                     instance == null ? null : instance.getAppearanceRevision(),
-                    instance == null ? null : capabilityView(instance));
+                    instance == null ? null : capabilityView(instance),
+                    instance == null ? CustomizationStore.GLB : instance.getAppearanceKind(),
+                    procedural,
+                    procedural ? instance.getActiveCustomizationId() : null);
         }).toList();
 
         OwnedAsset last = page.isEmpty() ? null : page.get(page.size() - 1);
@@ -418,7 +427,9 @@ public class SaveService {
                 selection.getUpdatedAt(),
                 instance == null ? null : appearanceView(instance),
                 instance == null ? null : instance.getAppearanceRevision(),
-                instance == null ? null : capabilityView(instance));
+                instance == null ? null : capabilityView(instance),
+                instance == null ? CustomizationStore.GLB : instance.getAppearanceKind(),
+                activeCustomization(asset.getOwnerPlayer().getId(), asset.getId()));
     }
 
     /** 저장된 외형 (깨졌으면 원본 색으로 읽는다 — 게임 입장을 막지 않는다) */
@@ -429,6 +440,22 @@ public class SaveService {
     /** 외형 편집 능력 (허용 목록 밖의 값은 unsupported) */
     private Map<String, Object> capabilityView(VehicleInstance instance) {
         return VehicleAppearance.readCapability(instance.getAppearanceCapabilityJson(), json).view();
+    }
+
+    /**
+     * 장착 preset (차량 꾸미기 §5). GLB 차와 아직 장착 전인 차는 null.
+     * 새 경로는 appearance_config_json 을 읽지 않는다 — 정본은 vehicle_customizations 다.
+     */
+    @Transactional(readOnly = true)
+    public CustomizationResponse activeCustomization(UUID ownerId, UUID vehicleAssetId) {
+        return customizations.activeResponse(ownerId, vehicleAssetId);
+    }
+
+    /** 차량 외형 종류. 인스턴스가 없으면(차 아님) GLB 로 본다. */
+    @Transactional(readOnly = true)
+    public String appearanceKind(UUID vehicleAssetId) {
+        return vehicleInstances.findByOwnedAssetId(vehicleAssetId)
+                .map(VehicleInstance::getAppearanceKind).orElse(CustomizationStore.GLB);
     }
 
     /** 템플릿 설정은 저장된 JSON 을 그대로 통과시킨다. 서버가 모양을 정의하지 않는다. */

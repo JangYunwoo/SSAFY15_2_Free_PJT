@@ -13,6 +13,7 @@ import sys
 
 from .config import ConfigError, WorkerConfig
 from .loop import WorkerLoop
+from .vehicle_image.contract import ContractUnavailable
 
 
 def configure_logging() -> None:
@@ -34,7 +35,13 @@ def main() -> int:
 
     # Safe: WorkerConfig.__repr__ masks the secret.
     logger.info("starting with %s", config)
-    loop = WorkerLoop(config)
+    try:
+        loop = WorkerLoop(config)
+    except ContractUnavailable as error:
+        # PHOTO_ANALYSIS_ENABLED needs shared/vehicle-customization; refuse to
+        # start rather than claim analysis jobs the worker cannot validate.
+        logger.error("photo analysis contract unavailable: %s", error)
+        return 2
     loop.install_signal_handlers()
     try:
         loop.run()

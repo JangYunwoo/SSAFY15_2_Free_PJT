@@ -1,0 +1,86 @@
+{
+  "kind": "VehicleCustomizationContract",
+  "contractVersion": 1,
+  "description": "프런트·백엔드·worker 가 같이 읽는 한도·상태 전이·오류 코드. 통합 리드만 수정한다. 사람이 읽는 설명은 docs/api/vehicle-customization-api.md",
+  "schemaFile": "customization-v1.schema.json",
+  "templateFile": "templates/seoul-car.v1.json",
+  "stockDecalFile": "stock-decals.v1.json",
+  "schemaSubset": ["type", "properties", "required", "additionalProperties", "const", "enum", "pattern", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "maxItems", "items", "$ref", "oneOf", "$defs", "$schema", "$id", "title", "description"],
+  "limits": {
+    "maxCustomizationJsonBytes": 16384,
+    "maxDecals": 10,
+    "maxPresetsPerVehicle": 20,
+    "presetNameMaxLength": 40,
+    "presetPageDefault": 20,
+    "presetPageMax": 50,
+    "decalUpload": {
+      "mimeTypes": ["image/png", "image/jpeg"],
+      "maxBytes": 2097152,
+      "minSidePx": 16,
+      "maxSidePx": 1024,
+      "normalizedFormat": "PNG RGBA 8bit, metadata 없음, 긴 변 최대 1024px (넘으면 비율 유지 축소)"
+    },
+    "cacheArtifact": { "mimeType": "image/png", "width": 1024, "height": 512, "maxBytes": 4194304 },
+    "photoAnalysis": {
+      "mimeTypes": ["image/jpeg", "image/png", "image/webp"],
+      "maxBytes": 10485760,
+      "minSidePx": 256,
+      "maxPixels": 40000000,
+      "workingLongSidePx": 512
+    }
+  },
+  "rotation": { "unit": "degree", "range": "[-180, 180)", "normalize": "r' = ((r + 180) mod 360 + 360) mod 360 − 180" },
+  "source": {
+    "values": ["manual", "image", "mixed"],
+    "onFirstMeaningfulEdit": { "image": "mixed", "mixed": "mixed", "manual": "manual" },
+    "meaningfulEdit": "Customization v1 의 bodyColor·secondaryColor·finish·decals 중 하나라도 분석 결과와 달라지는 편집. 같은 값으로 되돌려도 mixed 는 유지"
+  },
+  "analysisJob": {
+    "states": ["QUEUED", "ANALYZING", "REMOVING_BACKGROUND", "EXTRACTING_STYLE", "GENERATING", "COMPLETED", "FAILED", "TIMEOUT", "CANCELLED"],
+    "active": ["QUEUED", "ANALYZING", "REMOVING_BACKGROUND", "EXTRACTING_STYLE", "GENERATING"],
+    "terminal": ["COMPLETED", "FAILED", "TIMEOUT", "CANCELLED"],
+    "transitions": {
+      "QUEUED": ["ANALYZING", "CANCELLED", "TIMEOUT"],
+      "ANALYZING": ["REMOVING_BACKGROUND", "FAILED", "CANCELLED", "TIMEOUT"],
+      "REMOVING_BACKGROUND": ["EXTRACTING_STYLE", "FAILED", "CANCELLED", "TIMEOUT"],
+      "EXTRACTING_STYLE": ["GENERATING", "FAILED", "CANCELLED", "TIMEOUT"],
+      "GENERATING": ["COMPLETED", "FAILED", "CANCELLED", "TIMEOUT"],
+      "COMPLETED": [],
+      "FAILED": ["QUEUED"],
+      "TIMEOUT": ["QUEUED"],
+      "CANCELLED": []
+    },
+    "retry": "FAILED 는 retryable=true 일 때만, TIMEOUT 은 항상 QUEUED 로. attempt + 1, lease 비움 (다음 claim 이 새 fencing token 발급). COMPLETED · CANCELLED 는 JOB_NOT_RETRYABLE",
+    "maxAttempts": 3,
+    "claimMovesTo": "ANALYZING",
+    "heartbeatStatuses": ["ANALYZING", "REMOVING_BACKGROUND", "EXTRACTING_STYLE", "GENERATING"],
+    "progressPercent": { "QUEUED": 0, "ANALYZING": 10, "REMOVING_BACKGROUND": 35, "EXTRACTING_STYLE": 60, "GENERATING": 85, "COMPLETED": 100 },
+    "leaseSeconds": 120,
+    "queuedTimeoutSeconds": 900,
+    "maxCandidates": 5
+  },
+  "errorCodes": {
+    "INVALID_REQUEST": { "status": 400 },
+    "INVALID_CUSTOMIZATION": { "status": 400, "details": "path, reason" },
+    "UNSUPPORTED_IMAGE": { "status": 400, "worker": "user" },
+    "RESOURCE_NOT_FOUND": { "status": 404, "note": "남의 차량·preset·파일·작업도 존재를 숨기고 404" },
+    "FILE_NOT_OWNED": { "status": 404, "note": "업로드 파일이 내 것이 아니거나 finalize 되지 않음. 존재 여부를 드러내지 않도록 404" },
+    "VERSION_CONFLICT": { "status": 409, "details": "currentVersion" },
+    "ACTIVE_CUSTOMIZATION": { "status": 409, "note": "장착 중인 preset 삭제" },
+    "LAST_CUSTOMIZATION": { "status": 409, "note": "마지막 preset 삭제" },
+    "IDEMPOTENCY_KEY_REUSED": { "status": 409 },
+    "JOB_NOT_RETRYABLE": { "status": 409 },
+    "JOB_LEASE_LOST": { "status": 409, "worker": "internal" },
+    "PRESET_LIMIT": { "status": 409 },
+    "INCOMPATIBLE_TEMPLATE": { "status": 422 },
+    "INVALID_STATE_TRANSITION": { "status": 422 },
+    "ANALYSIS_IN_PROGRESS": { "status": 409, "note": "사용자당 진행 중 분석 1개" },
+    "IMAGE_QUALITY_TOO_LOW": { "status": 422, "worker": "user", "reason": "blur | dark | overexposed" },
+    "MULTIPLE_VEHICLES": { "status": 422, "worker": "user" },
+    "VEHICLE_TOO_SMALL": { "status": 422, "worker": "user" },
+    "NO_VEHICLE_FOUND": { "status": 422, "worker": "user" },
+    "JOB_TIMEOUT": { "status": 200, "worker": "infra", "retryable": true, "note": "job.error.code 로만 나온다. 서버 lease 만료 복구와 worker 자체 deadline 둘 다 이 코드" },
+    "WORKER_INPUT_UNAVAILABLE": { "status": 200, "worker": "infra", "retryable": true },
+    "WORKER_INTERNAL": { "status": 200, "worker": "infra", "retryable": true }
+  }
+}

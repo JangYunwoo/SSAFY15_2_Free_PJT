@@ -22,22 +22,25 @@ export const DEFAULT_TEMPLATE = {
 const BRIDGE_NEAR = 1.5; // 지천 다리 칸에서 이 거리(m) 안은 다리 건너는 길로 봄 (fits 참고)
 
 // 기본 겉모습: 지붕 없는 동글동글 오픈카 (앞이 +z) · 다른 주민 차(remoteCars.js)도 같이 씀
+//  mesh 마다 userData.meshTag (차량 꾸미기 템플릿 seoul-car v1 manifest.meshTags): 색을 바꿀 곳과 지킬 곳을 기계적으로 구분
+//  겉모습·크기는 그대로. 꾸미기 어댑터(vehicle/vehicleAppearance.js)가 이 표시로 차체색·보조색 mesh 를 찾는다
 export function makeBody(color) {
   const g = new THREE.Group();
   const M = (c) => toonMat(c);
-  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  const add = (geo, mat, x, y, z, tag) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.userData.meshTag = tag; g.add(m); return m; };
   // 차체 색 자리(외형 primary paint): 몸통 · 보닛 · 트렁크만. 흰 줄 · 유리 · 등 · 좌석 · 바퀴는 원래 색 그대로 (vehicleAppearance.js)
+  // meshTag 는 차량 꾸미기 템플릿(shared/vehicle-customization/templates/seoul-car.v1.json meshTags) 의 의미 태그
   const paint = (m) => { m.userData.seoulislandPaintSlot = 'primary'; return m; };
-  paint(add(rbox(1.5, 0.5, 2.6), M(color), 0, 0.5, 0));              // 몸통
-  paint(add(rbox(1.38, 0.22, 0.85), M(color), 0, 0.82, 0.82));       // 보닛
-  paint(add(rbox(1.38, 0.26, 0.62), M(color), 0, 0.84, -0.98));      // 트렁크
-  add(rbox(1.52, 0.1, 2.62), M('#ffffff'), 0, 0.34, 0);              // 흰 줄
-  const glass = add(rbox(1.3, 0.42, 0.07), basic({ color: '#cfeaf6', transparent: true, opacity: 0.75 }), 0, 1.08, 0.36);
+  paint(add(rbox(1.5, 0.5, 2.6), M(color), 0, 0.5, 0, 'body'));              // 몸통
+  paint(add(rbox(1.38, 0.22, 0.85), M(color), 0, 0.82, 0.82, 'body'));       // 보닛
+  paint(add(rbox(1.38, 0.26, 0.62), M(color), 0, 0.84, -0.98, 'body'));      // 트렁크
+  add(rbox(1.52, 0.1, 2.62), M('#ffffff'), 0, 0.34, 0, 'secondary');         // 흰 줄
+  const glass = add(rbox(1.3, 0.42, 0.07), basic({ color: '#cfeaf6', transparent: true, opacity: 0.75 }), 0, 1.08, 0.36, 'protected-glass');
   glass.rotation.x = -0.35;
-  add(rbox(1.1, 0.42, 0.18), M('#fff3d6'), 0, 0.95, -0.55);          // 등받이
+  add(rbox(1.1, 0.42, 0.18), M('#fff3d6'), 0, 0.95, -0.55, 'interior');      // 등받이
   for (const x of [-0.5, 0.5]) {
-    add(rbox(0.3, 0.16, 0.06), basic({ color: '#fff6c8' }), x, 0.6, 1.31);   // 전조등
-    add(rbox(0.28, 0.12, 0.06), basic({ color: '#ff6b6b' }), x, 0.62, -1.31); // 후미등
+    add(rbox(0.3, 0.16, 0.06), basic({ color: '#fff6c8' }), x, 0.6, 1.31, 'protected-light');   // 전조등
+    add(rbox(0.28, 0.12, 0.06), basic({ color: '#ff6b6b' }), x, 0.62, -1.31, 'protected-light'); // 후미등
   }
   return g;
 }
@@ -45,9 +48,9 @@ export function makeBody(color) {
 export function makeWheel(r) {
   const w = new THREE.Group(), spin = new THREE.Group();
   const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.24, 18), toonMat('#2b2b33'));
-  tire.rotation.z = Math.PI / 2; spin.add(tire);
+  tire.rotation.z = Math.PI / 2; tire.userData.meshTag = 'protected-wheel'; spin.add(tire);
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.45, r * 0.45, 0.26, 12), toonMat('#e6e6e6'));
-  hub.rotation.z = Math.PI / 2; spin.add(hub);
+  hub.rotation.z = Math.PI / 2; hub.userData.meshTag = 'protected-wheel'; spin.add(hub);
   w.add(spin); w.userData.spin = spin;
   return w;
 }
