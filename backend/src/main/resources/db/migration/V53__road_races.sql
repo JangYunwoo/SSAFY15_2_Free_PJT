@@ -1,5 +1,5 @@
 -- ============================================================================
---  V49 서울섬 오픈월드 도로 레이스 (16단계, backend/docs/road-races.md)
+--  V53 서울섬 오픈월드 도로 레이스 (16단계, backend/docs/road-races.md)
 --
 --   - road_races : 회원 한 명의 도로 레이스 한 판. (player_id, race_id) 유일 → 같은 raceId 는 보상 한 번.
 --     보상은 기존 business_operations(ROAD_RACE) + coin_transactions(GAME_REWARD, PRIMARY) 로만 남긴다 (카트와 같음).
