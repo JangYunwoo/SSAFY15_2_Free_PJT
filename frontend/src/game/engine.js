@@ -1848,6 +1848,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     saved: () => (S.name && (!save.member || save.configured) ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
     resumed: () => resumed,
     titleShot: (key) => titleShot(key),
+    resizeHud() { sizeMinimap(); if (mode === 'world' && player) drawMinimap(); },
     requestExit() {
       if (mode !== 'world' || ui.get().exitConfirm) return;
       keys.clear(); goal = null; drag.on = false;

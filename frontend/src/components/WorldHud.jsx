@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import { useUi } from '../game/ui.js';
 import Dialog from './Dialog.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
@@ -53,6 +54,7 @@ function PromptOrDialog({ engine }) {
 // 원래 서울섬 화면 배치: 왼쪽 위 구역·벨, 오른쪽 위 동그란 지도, 왼쪽 아래 시계, 오른쪽 아래 조작법
 export default function WorldHud({ engine, mapRef, visible, inside }) {
   const hud = useUi((s) => s.hud);
+  const hudScale = useUi((s) => s.hudScale);
   const coins = useUi((s) => s.player?.coins ?? 0);
   const server = useUi((s) => s.server);
   const account = useUi((s) => s.account);
@@ -72,6 +74,9 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const shop = useUi((s) => s.shop);
   const ride = useUi((s) => s.ride);
 
+  // DOM 배율이 적용된 다음 캔버스의 실제 픽셀 수도 맞춘다.
+  useLayoutEffect(() => { engine?.resizeHud(); }, [engine, hudScale]);
+
   const pad = (code) => ({
     onPointerDown: (e) => { e.preventDefault(); engine?.padKey(code, true); },
     onPointerUp: () => engine?.padKey(code, false),
@@ -80,7 +85,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   });
 
   return (
-    <section id="hud" className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
+    <section id="hud" style={{ '--hud-scale': hudScale }} className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
       <div className="hud-tl">
         <div className="hud-status-row" aria-label="현재 위치와 재화">
           <span className="pill" id="zoneP"><span id="area">{inside ? '실내' : hud.area}</span><span>{inside ? place : hud.zone}</span></span>
