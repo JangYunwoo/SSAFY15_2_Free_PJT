@@ -96,6 +96,14 @@ class CropCatalogTest {
         assertThatThrownBy(() -> r.expandPrice(12)).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test void farm_tower_lots_fill_four_per_floor_from_the_bottom() throws Exception {
+        var r = real().rules();
+        assertThat(r.lotPrice()).isEqualTo(500);
+        assertThat(r.lotsPerFloor()).isEqualTo(4);
+        assertThat(new int[] {r.floorOf(1), r.floorOf(4), r.floorOf(5), r.floorOf(8), r.floorOf(9)}).containsExactly(1, 1, 2, 2, 3);
+        assertThat(new int[] {r.indexOnFloor(1), r.indexOnFloor(4), r.indexOnFloor(5), r.indexOnFloor(10)}).containsExactly(1, 4, 1, 2);
+    }
+
     @Test void empty_or_non_positive_stage_times_stop_the_server() throws Exception {
         var root = copy(); lettuce(root).set("stageSeconds", JSON.createArrayNode());
         assertInvalid(root, "LETTUCE.stageSeconds 가 비어 있어요");
@@ -140,6 +148,12 @@ class CropCatalogTest {
         assertInvalid(root, "expandStep");
         root = copy(); ((ObjectNode) root.path("farm")).put("expandPriceUnit", 0);
         assertInvalid(root, "expandPriceUnit");
+        root = copy(); ((ObjectNode) root.path("farm")).put("lotPrice", 0);
+        assertInvalid(root, "lotPrice");
+        root = copy(); ((ObjectNode) root.path("farm")).put("lotsPerFloor", 9);
+        assertInvalid(root, "lotsPerFloor");
+        root = copy(); ((ObjectNode) root.path("farm")).remove("lotsPerFloor");
+        assertInvalid(root, "lotsPerFloor");
         root = copy(); root.set("crops", JSON.createArrayNode());
         assertInvalid(root, "crops 가 비어 있어요");
     }

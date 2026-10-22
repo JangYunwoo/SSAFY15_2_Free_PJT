@@ -129,6 +129,8 @@ class FarmApiTest {
         JsonNode water(UUID farm, int slot, int expected) throws Exception { return call("POST", "/me/farms/" + farm + "/plots/" + slot + "/water", key(), null, expected); }
         JsonNode harvest(UUID farm, int slot, String key, int expected) throws Exception { return call("POST", "/me/farms/" + farm + "/plots/" + slot + "/harvest", key, null, expected); }
         int held(String item) throws Exception { return farms().path("inventory").path(item).asInt(); }
+        JsonNode claim(String key, int expected) throws Exception { return call("POST", "/me/farm-lots", key, null, expected); }
+        JsonNode floor(int floor) throws Exception { return call("GET", "/me/farm-lots?floor=" + floor, null, null, 200); }
     }
 
     static String key() { return UUID.randomUUID().toString(); }
@@ -317,5 +319,116 @@ class FarmApiTest {
         u.fails("POST", "/me/farms/" + farm + "/plots/0/water", null, 404, "FARM_NOT_OWNED");
         assertThat(db.sql("SELECT count(*) FROM farm_plots WHERE property_asset_id=? AND crop_code IS NOT NULL").param(farm).query(Long.class).single())
             .as("경제 · 소유권 기록은 지우지 않음").isEqualTo(1);
+    }
+    // --- 농장 빌딩 (V58) ------------------------------------------------------------
+
+    /** 지금 분양하면 받을 번호: 비어 있는 가장 아래 번호, 없으면 다음 번호. */
+    int nextLot() {
+        return db.sql("""
+            SELECT COALESCE((SELECT min(fl.lot_no) FROM farm_lots fl JOIN property_parcels pp ON pp.id = fl.parcel_id
+                             WHERE pp.sale_status = 'AVAILABLE'
+                               AND NOT EXISTS (SELECT 1 FROM property_instances pi WHERE pi.parcel_id = fl.parcel_id AND pi.released_at IS NULL)),
+                            (SELECT COALESCE(max(lot_no),0)+1 FROM farm_lots))
+            """).query(Integer.class).single();
+    }
+
+    long lotCount() { return db.sql("SELECT count(*) FROM farm_lots").query(Long.class).single(); }
+
+    @Test
+    void claiming_gives_the_lowest_free_lot_and_a_sold_lot_goes_to_the_next_claimer() throws Exception {
+        var a = new User();
+        var b = new User();
+        a.coins(1000);
+        b.coins(1000);
+        int expected = nextLot();
+        String k = key();
+        var got = a.claim(k, 201);
+        assertThat(got.path("farm").path("lotNo").asInt()).isEqualTo(expected);
+        assertThat(got.path("farm").path("floor").asInt()).isEqualTo((expected - 1) / 4 + 1);
+        assertThat(got.path("farm").path("plotCount").asInt()).isEqualTo(4);
+        assertThat(got.path("price").asLong()).isEqualTo(500);
+        assertThat(a.balance()).isEqualTo(500);
+        assertThat(a.claim(k, 201)).as("같은 키는 한 번만 분양").isEqualTo(got);
+        assertThat(a.balance()).isEqualTo(500);
+        UUID farm = UUID.fromString(got.path("farm").path("farmId").asString());
+        assertThat(a.farm(farm).path("lotNo").asInt()).as("/me/farms 에도 번호").isEqualTo(expected);
+
+        a.call("POST", "/me/properties/" + farm + "/sell", key(), null, 200);
+        var reused = b.claim(key(), 201);
+        assertThat(reused.path("farm").path("lotNo").asInt()).as("판 텃밭을 다시 분양").isEqualTo(expected);
+        assertThat(reused.path("farm").path("farmId").asString()).as("새 주인은 새 자산").isNotEqualTo(farm.toString());
+        assertThat(reused.path("farm").path("plots").get(0).path("cropCode").isNull()).isTrue();
+    }
+
+    @Test
+    void when_every_lot_is_taken_a_new_lot_is_built_on_the_next_floor() throws Exception {
+        int before = db.sql("SELECT COALESCE(max(lot_no),0) FROM farm_lots").query(Integer.class).single();
+        JsonNode got = null;
+        User owner = null;
+        for (int i = 0; i < 40 && (got == null || got.path("farm").path("lotNo").asInt() <= before); i++) {
+            owner = new User();
+            owner.coins(1000);
+            got = owner.claim(key(), 201);
+        }
+        int lot = got.path("farm").path("lotNo").asInt();
+        assertThat(lot).as("빈 칸이 없으면 다음 번호").isEqualTo(before + 1);
+        var parcel = db.sql("SELECT pp.parcel_code, pp.name, pp.base_price, pp.property_class FROM farm_lots fl JOIN property_parcels pp ON pp.id = fl.parcel_id WHERE fl.lot_no=?")
+            .param(lot).query((rs, i) -> List.of(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getString(4))).single();
+        int floor = (lot - 1) / 4 + 1;
+        assertThat(parcel).containsExactly("FARMTOWER-%04d".formatted(lot), "농장 빌딩 " + floor + "층 " + ((lot - 1) % 4 + 1) + "번 텃밭", 500L, "FARM");
+
+        var view = owner.floor(floor);
+        assertThat(view.path("floors").asInt()).isEqualTo(floor);
+        assertThat(view.path("lotsPerFloor").asInt()).isEqualTo(4);
+        final User me = owner;
+        assertThat(view.path("lots")).anySatisfy(l -> {
+            assertThat(l.path("lotNo").asInt()).isEqualTo(lot);
+            assertThat(l.path("mine").asBoolean()).isTrue();
+            assertThat(l.path("owner").asString()).isEqualTo(me.login.substring(0, 8));
+            assertThat(l.path("farm").path("plots")).hasSize(4);
+        });
+        var stranger = new User();
+        assertThat(stranger.floor(floor).path("lots")).anySatisfy(l -> {
+            assertThat(l.path("lotNo").asInt()).isEqualTo(lot);
+            assertThat(l.path("mine").asBoolean()).isFalse();
+        });
+        stranger.fails("GET", "/me/farm-lots?floor=0", null, 404, "FARM_FLOOR_NOT_FOUND");
+        stranger.fails("GET", "/me/farm-lots?floor=" + (floor + 1), null, 404, "FARM_FLOOR_NOT_FOUND");
+    }
+
+    @Test
+    void two_people_claiming_at_once_never_get_the_same_lot() throws Exception {
+        var a = new User();
+        var b = new User();
+        a.coins(1000);
+        b.coins(1000);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var fa = pool.submit(() -> a.claim(key(), 201));
+            var fb = pool.submit(() -> b.claim(key(), 201));
+            int la = fa.get().path("farm").path("lotNo").asInt(), lb = fb.get().path("farm").path("lotNo").asInt();
+            assertThat(la).isNotEqualTo(lb);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void a_refused_claim_builds_nothing_and_moves_no_coins() throws Exception {
+        var poor = new User();
+        poor.coins(100);
+        long lots = lotCount();
+        poor.fails("POST", "/me/farm-lots", null, 422, "INSUFFICIENT_COIN");
+        assertThat(poor.balance()).isEqualTo(100);
+        assertThat(lotCount()).as("새로 만든 칸도 함께 되돌림").isEqualTo(lots);
+
+        var rich = new User();
+        rich.coins(10_000);
+        for (int i = 0; i < 5; i++) rich.claim(key(), 201);
+        lots = lotCount();
+        rich.fails("POST", "/me/farm-lots", null, 409, "PROPERTY_LIMIT_REACHED");
+        assertThat(rich.balance()).isEqualTo(10_000 - 5 * 500);
+        assertThat(lotCount()).isEqualTo(lots);
+        assertThat(rich.farms().path("farms")).hasSize(5);
     }
 }

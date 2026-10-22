@@ -27,26 +27,26 @@ export const FARM_PIER = Object.freeze({ id: 'farm', name: '농장섬', x: FARM_
 // 마을 광장 (농부 집 · 작물 직판장 자리) — 섬 중심에서 북쪽
 export const FARM_PLAZA = Object.freeze({ x0: FARM_ISLAND.x - 7, x1: FARM_ISLAND.x + 7, z0: FARM_ISLAND.z - 14, z1: FARM_ISLAND.z - 6 });
 
-// 밭 필지 8칸 (4열 × 2줄, 한 칸 7 × 5). 부동산 필지 좌표 정본(propertyLots)이 main에 들어오면 그쪽으로 옮긴다.
-export const FARM_PLOT_W = 7, FARM_PLOT_D = 5;
-export const FARM_PLOT_SITES = Object.freeze([-14, -5, 5, 14].flatMap((dx, col) => [3, 10].map((dz, row) => Object.freeze({
-  parcelCode: `FARMISLAND-F0${row * 4 + col + 1}`,
-  x: FARM_ISLAND.x + dx, z: FARM_ISLAND.z + dz,
-}))).sort((a, b) => a.parcelCode.localeCompare(b.parcelCode)));
+// 농장 빌딩 (수직 농장): 텃밭은 빌딩 안 층마다 있다 (farmTowerLayout.js · farmTowerInterior.js).
+//  섬 가운데 남쪽, 정면(출입구)이 광장 · 선착장 쪽(−z). 둘레 마당은 나무가 나지 않는 광장 바닥.
+export const FARM_TOWER = Object.freeze({ x: FARM_ISLAND.x, z: FARM_ISLAND.z + 6, w: 12, d: 9, floorHeight: 2.6 });
+export const FARM_TOWER_YARD = Object.freeze({
+  x0: FARM_TOWER.x - FARM_TOWER.w / 2 - 2, x1: FARM_TOWER.x + FARM_TOWER.w / 2 + 2,
+  z0: FARM_TOWER.z - FARM_TOWER.d / 2 - 2.5, z1: FARM_TOWER.z + FARM_TOWER.d / 2 + 1.5,
+});
+// 출입구 E 자리(정면 벽 바로 앞)와 나왔을 때 서는 자리
+export const FARM_TOWER_DOOR = Object.freeze({ x: FARM_TOWER.x, z: FARM_TOWER.z - FARM_TOWER.d / 2 - 0.6, retZ: FARM_TOWER.z - FARM_TOWER.d / 2 - 1.6 });
 
 const inRect = (r, x, z) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1;
-const plotRect = (p) => ({ x0: p.x - FARM_PLOT_W / 2, x1: p.x + FARM_PLOT_W / 2, z0: p.z - FARM_PLOT_D / 2, z1: p.z + FARM_PLOT_D / 2 });
-const PLOT_RECTS = FARM_PLOT_SITES.map(plotRect);
-// 길: 선착장 → 광장 → 밭 사이 세로 길, 두 줄 밭 사이 가로 길
+// 길: 선착장 → 광장 → 빌딩 마당
 const PATHS = [
-  { x0: FARM_ISLAND.x - 1.5, x1: FARM_ISLAND.x + 1.5, z0: FARM_ISLAND.z - FARM_ISLAND.rz, z1: FARM_ISLAND.z + 12.5 },
-  { x0: FARM_ISLAND.x - 18.5, x1: FARM_ISLAND.x + 18.5, z0: FARM_ISLAND.z + 5.5, z1: FARM_ISLAND.z + 7.5 },
+  { x0: FARM_ISLAND.x - 1.5, x1: FARM_ISLAND.x + 1.5, z0: FARM_ISLAND.z - FARM_ISLAND.rz, z1: FARM_TOWER_YARD.z0 },
 ];
 
 export function farmIslandTile(x, z) {
   const { x: cx, z: cz, rx, rz } = FARM_ISLAND;
   if (inRect(FARM_PLAZA, x, z)) return { tile: T.PLAZA, zone: ZN.LANDMARK };
-  if (PLOT_RECTS.some((r) => inRect(r, x, z))) return { tile: T.SOIL, zone: ZN.NONE };
+  if (inRect(FARM_TOWER_YARD, x, z)) return { tile: T.PLAZA, zone: ZN.LANDMARK };
   if (PATHS.some((r) => inRect(r, x, z))) return { tile: T.PATH, zone: ZN.NONE };
   return { tile: Math.hypot((x - cx) / rx, (z - cz) / rz) > 0.85 ? T.SAND : T.GRASS, zone: ZN.NONE };
 }
@@ -62,21 +62,6 @@ export function paintFarmIsland(m) {
     m.wk[k] = WK.NONE;
     m.gu[k] = -1;
   });
-}
-
-// 필지 안 칸 배치: 4열 × 3줄(최대 12칸). 0번 줄이 밭 사이 가로 길 쪽이라 기본 4칸이 길에서 바로 닿는다.
-export const FARM_CELL_COLS = 4, FARM_CELL_ROWS = 3;
-const ROW_PATH_Z = FARM_ISLAND.z + 6.5;
-export const FARM_SITE_BY_CODE = new Map(FARM_PLOT_SITES.map((s) => [s.parcelCode, s]));
-
-/** 필지 parcelCode 의 slot 번 칸 가운데 (월드 좌표). 모르는 필지 · 칸이면 null */
-export function farmCell(parcelCode, slot) {
-  const site = FARM_SITE_BY_CODE.get(parcelCode);
-  if (!site || !(slot >= 0 && slot < FARM_CELL_COLS * FARM_CELL_ROWS)) return null;
-  const cw = FARM_PLOT_W / FARM_CELL_COLS, cd = FARM_PLOT_D / FARM_CELL_ROWS;
-  const col = slot % FARM_CELL_COLS, row = Math.floor(slot / FARM_CELL_COLS);
-  const toward = Math.sign(ROW_PATH_Z - site.z) || 1;            // 길 쪽 방향 (+z 또는 −z)
-  return { x: site.x - FARM_PLOT_W / 2 + cw * (col + 0.5), z: site.z + toward * (FARM_PLOT_D / 2 - cd * (row + 0.5)), w: cw, d: cd };
 }
 
 // 농부 보리: 광장 북쪽(선착장에서 오는 길 옆), 선착장 쪽(−z)을 바라봄

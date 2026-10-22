@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { SeoulMap, T, WK, ZN, NX, NZ, HX, HZ, W, GANGWON_ISLAND, onGangwonIsland, GANGDONG_PIER_TARGET } from '../src/game/seoulMap.js';
 import { RIVER_D } from '../src/game/mapConst.js';
 import { isNortheastSeaTile } from '../src/game/gangwonNav.js';
-import { FARM_ISLAND, FARM_PIER, FARM_PLAZA, FARM_PLOT_SITES, FARM_PLOT_W, FARM_PLOT_D, onFarmIsland, isFarmSeaTile } from '../src/game/farmIsland.js';
+import { FARM_ISLAND, FARM_PIER, FARM_PLAZA, FARM_TOWER, FARM_TOWER_YARD, FARM_TOWER_DOOR, FARMER_SPOT, onFarmIsland, isFarmSeaTile } from '../src/game/farmIsland.js';
 import { islandPierLayout } from '../src/game/islandPier.js';
 import { cabPlaces } from '../src/game/cabDestinations.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
@@ -31,35 +31,32 @@ test('every island tile is land and the shore just outside stays open sea', () =
   }
 });
 
-test('the plaza, eight soil plots and the paths between them are painted as laid out', () => {
-  assert.equal(FARM_PLOT_SITES.length, 8);
-  assert.deepEqual(FARM_PLOT_SITES.map((p) => p.parcelCode), ['01', '02', '03', '04', '05', '06', '07', '08'].map((n) => `FARMISLAND-F${n}`));
+test('the plaza, the farm tower yard and the path from the pier are painted as laid out', () => {
   const px = (FARM_PLAZA.x0 + FARM_PLAZA.x1) / 2, pz = (FARM_PLAZA.z0 + FARM_PLAZA.z1) / 2;
   assert.equal(m.tile[at(px, pz)], T.PLAZA);
   assert.equal(m.zone[at(px, pz)], ZN.LANDMARK, 'no trees grow on the plaza');
-  for (const p of FARM_PLOT_SITES) {
-    for (const [dx, dz] of [[0, 0], [-FARM_PLOT_W / 2 + 1, -FARM_PLOT_D / 2 + 1], [FARM_PLOT_W / 2 - 1, FARM_PLOT_D / 2 - 1]]) {
-      assert.equal(m.tile[at(p.x + dx, p.z + dz)], T.SOIL, `${p.parcelCode} ${dx},${dz}`);
-    }
-    // 밭은 모래 해변(가장자리 15%) 안쪽에 있어야 함
-    for (const [cx, cz] of [[p.x - FARM_PLOT_W / 2, p.z - FARM_PLOT_D / 2], [p.x + FARM_PLOT_W / 2, p.z + FARM_PLOT_D / 2], [p.x - FARM_PLOT_W / 2, p.z + FARM_PLOT_D / 2], [p.x + FARM_PLOT_W / 2, p.z - FARM_PLOT_D / 2]]) {
-      assert.ok(Math.hypot((cx - x) / rx, (cz - z) / rz) < 0.85, `${p.parcelCode} corner inside the beach`);
-    }
+  const { x0, x1, z0, z1 } = FARM_TOWER_YARD;
+  for (const [cx, cz] of [[FARM_TOWER.x, FARM_TOWER.z], [x0 + 0.5, z0 + 0.5], [x1 - 0.5, z1 - 0.5]]) {
+    assert.equal(m.tile[at(cx, cz)], T.PLAZA, `yard ${cx},${cz}`);
+    assert.equal(m.zone[at(cx, cz)], ZN.LANDMARK, 'no trees grow around the tower');
   }
-  for (let i = 0; i < FARM_PLOT_SITES.length; i++) for (let j = i + 1; j < FARM_PLOT_SITES.length; j++) {
-    const a = FARM_PLOT_SITES[i], b = FARM_PLOT_SITES[j];
-    assert.ok(Math.abs(a.x - b.x) >= FARM_PLOT_W || Math.abs(a.z - b.z) >= FARM_PLOT_D, `${a.parcelCode} and ${b.parcelCode} overlap`);
+  for (const [cx, cz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
+    assert.ok(Math.hypot((cx - x) / rx, (cz - z) / rz) < 0.85, 'the yard sits inside the sandy beach');
   }
+  assert.ok(FARM_TOWER.x - FARM_TOWER.w / 2 > x0 && FARM_TOWER.x + FARM_TOWER.w / 2 < x1, 'tower fits the yard');
+  assert.ok(FARM_TOWER.z - FARM_TOWER.d / 2 > z0 && FARM_TOWER.z + FARM_TOWER.d / 2 < z1);
+  assert.ok(FARM_PLAZA.z1 <= z0, 'the plaza stays north of the tower yard');
   assert.equal(m.tile[at(x, z - rz + 4)], T.PATH, 'path leads in from the pier');
-  assert.equal(m.tile[at(x, z + 6.5)], T.PATH, 'path runs between the plot rows');
+  for (let s = 0; s < 8; s++) assert.notEqual(m.tile[at(x + 9 + s, z + 6)], T.SOIL, 'no outdoor soil plots any more');
 });
 
-test('a player can walk from the pier landing through the plaza to every plot', () => {
+test('a player can walk from the pier landing through the plaza to the farm tower door', () => {
   const { land, stream } = groundMasks(m);
   const { land: [lx, lz] } = islandPierLayout(FARM_PIER);
   assert.equal(surfacePassable(m, land, stream, lx, lz, 0.3, false), true, 'pier landing');
-  for (let pz = lz; pz <= z + 12; pz += 1) assert.equal(surfacePassable(m, land, stream, x, pz, 0.3, false), true, `spine path at z ${pz}`);
-  for (const p of FARM_PLOT_SITES) assert.equal(surfacePassable(m, land, stream, p.x, p.z, 0.3, false), true, p.parcelCode);
+  for (let pz = lz; pz <= FARM_TOWER_DOOR.z; pz += 1) assert.equal(surfacePassable(m, land, stream, x, pz, 0.3, false), true, `spine path at z ${pz}`);
+  assert.equal(surfacePassable(m, land, stream, FARM_TOWER_DOOR.x, FARM_TOWER_DOOR.retZ, 0.3, false), true, 'standing spot outside the door');
+  assert.ok(FARM_TOWER_DOOR.z < FARM_TOWER.z - FARM_TOWER.d / 2 && FARM_TOWER_DOOR.retZ < FARM_TOWER_DOOR.z, 'door spot is in front of the north wall');
   assert.equal(surfacePassable(m, land, stream, x, z - rz - 2, 0.3, false), false, 'the sea stays impassable on foot');
 });
 
@@ -114,22 +111,9 @@ test('regular taxi search hides the farm island but keeps mainland piers', () =>
   assert.deepEqual(places.map((place) => place.name), ['서울 은행', '강동 선착장']);
 });
 
-test('plot cells sit inside their parcel, the first row faces the path, and twelve cells never overlap', async () => {
-  const { farmCell, FARMER_SPOT } = await import('../src/game/farmIsland.js');
+test('the farmer stands on the walkable plaza clear of the tower', () => {
   const { land, stream } = groundMasks(m);
-  for (const site of FARM_PLOT_SITES) {
-    const cells = Array.from({ length: 12 }, (_, s) => farmCell(site.parcelCode, s));
-    for (const c of cells) {
-      assert.ok(Math.abs(c.x - site.x) < FARM_PLOT_W / 2 && Math.abs(c.z - site.z) < FARM_PLOT_D / 2, `${site.parcelCode} cell inside`);
-      assert.equal(m.tile[at(c.x, c.z)], T.SOIL);
-    }
-    const pathZ = z + 6.5;
-    assert.ok(Math.abs(cells[0].z - pathZ) < Math.abs(cells[8].z - pathZ), `${site.parcelCode} row 0 is nearest the path`);
-    const keys = new Set(cells.map((c) => `${c.x.toFixed(2)},${c.z.toFixed(2)}`));
-    assert.equal(keys.size, 12);
-  }
-  assert.equal(farmCell('NOPE', 0), null);
-  assert.equal(farmCell(FARM_PLOT_SITES[0].parcelCode, 12), null);
   assert.equal(surfacePassable(m, land, stream, FARMER_SPOT.x, FARMER_SPOT.z, 0.3, false), true, 'farmer stands on walkable plaza');
   assert.equal(m.tile[at(FARMER_SPOT.x, FARMER_SPOT.z)], T.PLAZA);
+  assert.ok(Math.hypot(FARMER_SPOT.x - FARM_TOWER_DOOR.x, FARMER_SPOT.z - FARM_TOWER_DOOR.z) > 4, 'talking to the farmer never grabs the tower door');
 });

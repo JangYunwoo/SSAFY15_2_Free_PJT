@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUi, toast } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { farmApi } from '../api/farmApi.js';
-import { CROPS, CROP } from '../data/catalog.js';
+import { CROPS, CROP, FARM_RULES } from '../data/catalog.js';
 import { SELLABLE, plotState, clockSkew, farmSummary, earliestReady, leftText, growSeconds, durationText, josa } from '../game/farmView.js';
 
 // 🌱 폰 농장 앱 (회원만, 서버 /api/v1/me/farms · /me/farm-shop)
-//  내 텃밭: 칸 상태 · 남은 시간 · 넓히기. 심기 · 물주기 · 거두기는 농장섬에 있을 때만 (밭 앞 UX 는 농장섬 3D 밭이 맡음)
+//  내 텃밭: 칸 상태 · 남은 시간 · 넓히기 · 분양받기. 심기 · 물주기 · 거두기는 농장섬 · 농장 빌딩 안에서만 (밭 앞 UX 는 빌딩 층 3D 밭이 맡음)
 //  씨앗 가게 · 작물 팔기는 어디서나. 벨이 바뀌면 engine.coinsChanged 로 HUD 잔액을 맞춤
 
 const why = (e) => (e?.status === 401 ? '로그인하면 쓸 수 있어요' : e?.message || '잠시 뒤에 다시 해 주세요');
@@ -14,7 +14,7 @@ const TABS = [['field', '내 텃밭'], ['seeds', '씨앗 가게'], ['sell', '작
 
 export function FarmApp({ engine }) {
   const account = useUi((s) => s.account);
-  if (!account) return <FarmEmpty title="회원 전용 텃밭이에요" note="로그인하고 농장섬 텃밭을 사면 씨앗을 심고 키울 수 있어요." />;
+  if (!account) return <FarmEmpty title="회원 전용 텃밭이에요" note="로그인하고 농장 빌딩 텃밭을 분양받으면 씨앗을 심고 키울 수 있어요." />;
   return <Farm engine={engine} />;
 }
 
@@ -30,7 +30,7 @@ function FarmEmpty({ title, note, children }) {
 }
 
 function Farm({ engine }) {
-  const onIsland = useUi((s) => s.hud?.area === '농장섬');
+  const onIsland = useUi((s) => s.hud?.area === '농장섬' || !!s.place?.startsWith('농장 빌딩'));
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [tab, setTab] = useState('field');
@@ -61,14 +61,23 @@ function Farm({ engine }) {
     finally { setBusy(false); }
   };
   const setFarm = (farm) => setData((d) => ({ ...d, farms: d.farms.map((f) => (f.farmId === farm.farmId ? farm : f)) }));
-  const setItem = (code, quantity) => setData((d) => ({ ...d, inventory: { ...d.inventory, [code]: quantity } }));
+  const setItem = (code, quantity) => { // 씨앗 사기 · 작물 팔기 응답은 그 아이템 수량만 → 빌딩 밭(E 심기)에도 알림
+    setData((d) => ({ ...d, inventory: { ...d.inventory, [code]: quantity } }));
+    engine.farmChanged?.({ inventory: { ...data?.inventory, [code]: quantity } });
+  };
   const setInventory = (inventory) => inventory && setData((d) => ({ ...d, inventory }));
   const coins = (balance) => engine.coinsChanged?.(balance);
+  const claim = () => run(() => farmApi.claim(), (r) => {
+    sfx.coin(); coins(r.coinBalance); engine.farmClaimed?.(r);
+    setData((d) => ({ ...d, farms: [...d.farms, r.farm] }));
+    setPick(data.farms.length);
+    toast(`🌱 ${josa(r.farm.name, '을', '를')} 분양받았어요`);
+  });
 
   if (error && !data) return <p className="phone-empty">{error}</p>;
   if (!data) return <p className="phone-empty">불러오는 중…</p>;
   const now = Date.now() + data.skew;
-  const ctx = { data, now, busy, run, setFarm, setItem, setInventory, coins, onIsland, engine };
+  const ctx = { data, now, busy, run, setFarm, setItem, setInventory, coins, onIsland, engine, claim };
   return (
     <div className="farm-app">
       <div className="farm-tabs" role="tablist">
@@ -83,7 +92,7 @@ function Farm({ engine }) {
   );
 }
 
-function Field({ data, now, busy, run, setFarm, setInventory, coins, onIsland, engine, pick, setPick, ask, goSeeds }) {
+function Field({ data, now, busy, run, setFarm, setInventory, coins, onIsland, claim, pick, setPick, ask, goSeeds }) {
   const [planting, setPlanting] = useState(null);
   const asked = useRef(null); // 밭에서 온 심기 요청은 한 번만 연다 (심은 뒤 다시 열리지 않게)
   useEffect(() => {
@@ -93,16 +102,17 @@ function Field({ data, now, busy, run, setFarm, setInventory, coins, onIsland, e
     asked.current = ask; setPick(i); setPlanting(ask.slot);
   }, [ask, data.farms, setPick]);
   const [confirm, setConfirm] = useState(false);
+  const lotPrice = FARM_RULES.lotPrice.toLocaleString();
   if (!data.farms.length) {
     return (
-      <FarmEmpty title="아직 내 텃밭이 없어요" note="농장섬 텃밭은 부동산에서 살 수 있어요. 사면 바로 밭 4칸이 생겨요.">
-        <button type="button" className="btn" onClick={() => engine.fromPhone(() => engine.openRealty())}>부동산 열기</button>
+      <FarmEmpty title="아직 내 텃밭이 없어요" note={`농장섬 농장 빌딩에서 텃밭을 ${lotPrice}벨에 분양해요. 받으면 바로 밭 4칸이 생겨요.`}>
+        <button type="button" className="btn" disabled={busy} onClick={claim}>텃밭 분양받기 ({lotPrice}벨)</button>
       </FarmEmpty>
     );
   }
   const farm = data.farms[Math.min(pick, data.farms.length - 1)];
   const sum = farmSummary(farm);
-  const away = () => { sfx.miss(); toast('농장섬에 가면 할 수 있어요 · 강동 선착장에서 수상택시'); };
+  const away = () => { sfx.miss(); toast('농장섬 농장 빌딩에서 할 수 있어요 · 강동 선착장에서 수상택시'); };
   const tap = (plot) => {
     if (!onIsland) return away();
     const st = plotState(plot);
@@ -138,7 +148,8 @@ function Field({ data, now, busy, run, setFarm, setInventory, coins, onIsland, e
         <span>🧺 수확 <b>{sum.ripe}</b></span>
         <span>⏱ {sum.next == null ? '-' : leftText(sum.next - now)}</span>
       </div>
-      {!onIsland && <p className="phone-hint">📍 심기 · 물주기 · 거두기는 농장섬에서 할 수 있어요 (강동 선착장 수상택시)</p>}
+      {!onIsland && <p className="phone-hint">📍 심기 · 물주기 · 거두기는 농장섬 농장 빌딩에서 할 수 있어요 (강동 선착장 수상택시)</p>}
+      {farm.floor != null && <p className="phone-hint">🏢 농장 빌딩 {farm.floor}층 · {farm.lotNo}번 텃밭{farm.floor > 1 ? ` (엘리베이터로 ${farm.floor}층)` : ''}</p>}
 
       {planting != null ? (
         <div className="farm-plant">
@@ -188,6 +199,12 @@ function Field({ data, now, busy, run, setFarm, setInventory, coins, onIsland, e
           <small>{farm.plotCount}칸 → {farm.plotCount + 2}칸 (최대 {farm.maxPlots}칸)</small>
         </button>
       ))}
+      {planting == null && (
+        <button type="button" className="phone-row" disabled={busy} onClick={claim}>
+          <span aria-hidden="true">🏢</span><b>텃밭 하나 더 분양받기</b><em>{lotPrice}벨</em>
+          <small>농장 빌딩 빈 칸 중 가장 아래층 · 부동산은 모두 합쳐 5개까지</small>
+        </button>
+      )}
     </div>
   );
 }

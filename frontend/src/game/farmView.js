@@ -82,12 +82,12 @@ export function plotPrompt(plot, now) {
 
 /**
  * 농부 보리 대사 한 줄과 선택지. state: { member, loaded, farms, inventory, now }
- *  action: 'farm'(농장 앱) · 'realty'(부동산) · null
+ *  action: 'farm'(농장 앱) · 'claim'(텃밭 분양받기) · null
  */
 export function farmerLine({ member, loaded, farms = [], inventory = {}, now = Date.now() }) {
   if (!member) return { line: '텃밭 일은 로그인한 주민만 할 수 있구먼.\n로그인하고 다시 오면 밭 가꾸는 법을 알려 주지.', action: null };
   if (!loaded) return { line: '텃밭 일은 꾸준함이 제일이여.', action: 'farm' };
-  if (!farms.length) return { line: '저기 빈 텃밭 보이지? 부동산에서 살 수 있어.\n사면 바로 4칸짜리 밭이 생긴다구먼.', action: 'realty' };
+  if (!farms.length) return { line: '저 농장 빌딩에서 텃밭을 분양해 주고 있어.\n받으면 바로 4칸짜리 밭이 생긴다구먼.', action: 'claim' };
   let water = 0, ripe = 0, planted = 0, next = null;
   for (const f of farms) for (const p of f.plots) {
     if (p.cropCode) planted++;

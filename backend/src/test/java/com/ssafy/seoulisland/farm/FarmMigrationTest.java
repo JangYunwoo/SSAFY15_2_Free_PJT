@@ -79,6 +79,24 @@ class FarmMigrationTest {
     }
 
     @Test
+    void v58_numbers_the_eight_island_parcels_as_farm_tower_lots_one_to_eight() {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+            SELECT fl.lot_no, pp.parcel_code, pp.name FROM farm_lots fl JOIN property_parcels pp ON pp.id = fl.parcel_id
+            WHERE pp.parcel_code LIKE 'FARMISLAND-F%' ORDER BY fl.lot_no""");
+        assertThat(rows).extracting(r -> r.get("lot_no")).containsExactly(1, 2, 3, 4, 5, 6, 7, 8);
+        assertThat(rows).extracting(r -> r.get("parcel_code"))
+            .containsExactly("FARMISLAND-F01", "FARMISLAND-F02", "FARMISLAND-F03", "FARMISLAND-F04",
+                             "FARMISLAND-F05", "FARMISLAND-F06", "FARMISLAND-F07", "FARMISLAND-F08");
+        assertThat(rows.get(0).get("name")).isEqualTo("농장 빌딩 1층 1번 텃밭");
+        assertThat(rows.get(5).get("name")).isEqualTo("농장 빌딩 2층 2번 텃밭");
+        UUID f01 = jdbc.queryForObject("SELECT id FROM property_parcels WHERE parcel_code = 'FARMISLAND-F01'", UUID.class);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO farm_lots (lot_no, parcel_id) VALUES (9999, ?)", f01))
+            .as("한 필지는 번호 하나").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO farm_lots (lot_no, parcel_id) VALUES (0, ?)", UUID.randomUUID()))
+            .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
     void the_coin_reason_check_matches_the_enum_exactly() {
         String def = jdbc.queryForObject(
             "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_coin_transaction_reason'", String.class);
@@ -91,10 +109,11 @@ class FarmMigrationTest {
 
     @Test
     void a_farm_parcel_is_bought_through_the_unchanged_property_purchase_path() {
-        UUID parcel = jdbc.queryForObject("""
-            SELECT id FROM property_parcels pp WHERE parcel_code LIKE 'FARMISLAND-F%'
-              AND NOT EXISTS (SELECT 1 FROM property_instances pi WHERE pi.parcel_id = pp.id AND pi.released_at IS NULL)
-            ORDER BY parcel_code LIMIT 1""", UUID.class);
+        // 시드 텃밭은 FarmApiTest 의 분양받기가 먼저 가져갈 수 있어, 같은 모양의 전용 필지를 만든다
+        UUID parcel = UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,sort_order,development_stage,exterior_style,furniture_allowance)
+            VALUES(?,?,'테스트 텃밭','농장섬','STUDIO','FARM',500,4000,'BUILT','FARM','{}'::jsonb)""", parcel, "TM-" + parcel.toString().substring(0, 8));
         var result = properties.purchase(account, parcel, "farm-buy-" + UUID.randomUUID());
         assertThat(result.status()).isEqualTo(201);
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id = ?", Long.class, player)).isEqualTo(500L);

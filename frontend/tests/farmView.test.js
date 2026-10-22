@@ -72,7 +72,7 @@ test('farmer Bori picks one line from the farm state, ripe first, then water, th
   const now = Date.parse('2026-10-22T00:00:00Z');
   assert.equal(farmerLine({ member: false }).action, null);
   assert.equal(farmerLine({ member: true, loaded: false }).line, '텃밭 일은 꾸준함이 제일이여.');
-  assert.equal(farmerLine({ member: true, loaded: true, farms: [] }).action, 'realty');
+  assert.equal(farmerLine({ member: true, loaded: true, farms: [] }).action, 'claim');
   const farm = (plots) => [{ plots }];
   assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({ cropCode: 'LETTUCE', stage: 3, stages: 3, harvestable: true }), plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true })]) }).line, /다 익었어/);
   assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true }), plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true })]) }).line, /물 줘야 하는 칸이 2개/);
