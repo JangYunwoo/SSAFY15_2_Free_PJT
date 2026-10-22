@@ -15,7 +15,8 @@
       "sellPrice": 45,
       "stageSeconds": [120, 180, 240],
       "rare": null,
-      "model": "lettuce"
+      "model": "lettuce",
+      "icon": "🥬"
     },
     {
       "code": "TOMATO",
@@ -26,7 +27,8 @@
       "sellPrice": 95,
       "stageSeconds": [300, 420, 600],
       "rare": null,
-      "model": "tomato"
+      "model": "tomato",
+      "icon": "🍅"
     },
     {
       "code": "STRAWBERRY",
@@ -36,8 +38,9 @@
       "seedPrice": 60,
       "sellPrice": 150,
       "stageSeconds": [600, 900, 1200],
-      "rare": { "item": "CROP_GOLDEN_STRAWBERRY", "name": "황금딸기", "chanceBp": 1000, "sellPrice": 400 },
-      "model": "strawberry"
+      "rare": { "item": "CROP_GOLDEN_STRAWBERRY", "name": "황금딸기", "chanceBp": 1000, "sellPrice": 400, "icon": "🌟" },
+      "model": "strawberry",
+      "icon": "🍓"
     }
   ]
 }
