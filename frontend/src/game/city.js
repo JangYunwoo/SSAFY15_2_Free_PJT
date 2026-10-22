@@ -323,13 +323,14 @@ export function buildTrees(world, map, list) {
 // 벽돌 돌다리: 아스팔트 4차선 + 양옆 돌판 인도 + 벽돌 난간 + 크림색 갓돌 + 벽돌 교각 (폭 6칸, 모양은 하나로)
 // 작은 다리: 나무 판자 다리 (궁궐 근처는 빨간 난간 다리)
 export { BRIDGE_H, BRIDGE_RAMP } from './bridgePiers.js';
+const APPROACH_UP = 0.02, ABUT_INTO = 0.9; // 진입로를 땅 위로 띄우는 높이 · 교대가 상판 밑으로 들어가는 길이
 const STONE = '#f1dcbc', STONE_DK = '#e2c6a0', BRICK = '#d9946a', BRICK_DK = '#c47f57';
 const WOOD = '#c99464', WOOD_DK = '#a87448', RED = '#d8423a', RED_DK = '#a8302c';
 const ASPHALT = '#6f737c', LANE_YELLOW = '#f2c14e', LANE_WHITE = '#f6f3ec'; // 땅 위 차도(roadSurface.js)와 같은 색
 // 빨간 다리를 놓을 궁궐·성문 근처 (중심 x, z, 반경)
 const RED_NEAR = [[0.5, -15, 12], [21, -5.5, 6], [-2.5, 6, 6]].map(([x, z, r]) => [W(x), warpZ(W(x), W(z)), W(r)]); // 한강 남쪽이면 warpZ // 넓히기 전 좌표 → W()
 export function buildBridges(world, map) {
-  const big = new Merger({ round: false }), deco = new Merger(), small = new Merger({ round: false });
+  const deco = new Merger(), small = new Merger({ round: false });
   const isB = (tx, tz, kind) => tx >= 0 && tz >= 0 && tx < NX && tz < NZ && map.tile[tz * NX + tx] === T.BRIDGE && map.bkind[tz * NX + tx] === kind;
   // 상판 구간·높이는 bridgePiers.js (모든 줄이 같은 곡률·단차 · 더 길게 뻗은 줄의 끝 칸은 땅 높이 진입로)
   const { span0, span1, onDeck, decks } = bridgeDeckSpans(map);
@@ -356,11 +357,8 @@ export function buildBridges(world, map) {
     const k = tz * NX + tx;
     if (map.tile[k] !== T.BRIDGE) continue;
     const x = tx + 0.5 - HX, z = tz + 0.5 - HZ;
-    if (map.bkind[k] === 1 && !onDeck[k]) {
-      // 다리 곡면보다 길게 뻗은 끝 칸: 땅 높이의 평평한 돌판 진입로
-      for (let q = 0; q < 4; q++) big.box(0.985, 0.3, 0.235, (tx + tz + q) % 3 ? STONE : STONE_DK, x, -0.13, tz - HZ + (q + 0.5) / 4);
-    } else if (map.bkind[k] === 1) {
-      continue; // 곡면 구간은 아래에서 다리 하나로 그림
+    if (map.bkind[k] === 1) {
+      continue; // 상판 곡면·양 끝 진입로는 아래에서 다리 하나로 그림 (단면을 땅 높이로 이어 씀)
     } else if (map.roadClass?.[k]) {
       // 차도용 작은 다리 (지천을 건너는 차도): 한강 다리와 같은 톤 — 상판 위는 땅 위 차도 겉면이 그대로 이어지고(world.js 가 안 막음),
       //  그 밑에 벽돌 옆면 상판 · 물 쪽 가장자리에 벽돌 난간 + 크림색 갓돌 (판자·나무 난간은 보행 다리만)
@@ -406,12 +404,18 @@ export function buildBridges(world, map) {
   const tri = (a, b, cc, color) => { for (const v of [a, b, cc]) { pos.push(v[0], v[1], v[2]); col.push(color.r, color.g, color.b); } };
   const quad = (a, b, cc, d, color) => { tri(a, b, cc, color); tri(a, cc, d, color); tri(a, cc, b, color); tri(a, d, cc, color); }; // 양면
   for (const d of decks) {
-    const H = (z) => deckHeight(d.z0, d.z1, z);
-    const N = Math.round((d.z1 - d.z0) * 4), xs = [];
+    // 진입로: 상판 곡면 밖으로 더 뻗은 다리 칸(물가 끝) — 곡면 단면(차도·인도·난간·차선)을 땅 높이로 그대로 이어 그림
+    //  가장 멀리 뻗은 줄까지 네모나게 (땅 칸 위는 APPROACH_UP 만큼 띄워 땅과 안 겹침) · 끝은 인도 끝기둥으로 마무리
+    const tx0 = Math.floor(d.x0 + HX), tx1 = Math.floor(d.x1 + HX), tzN = Math.floor(d.z0 + HZ), tzS = Math.floor(d.z1 + HZ);
+    let aN = tzN, aS = tzS;
+    for (let tx = tx0; tx < tx1; tx++) { let a = tzN; while (isB(tx, a - 1, 1)) a--; aN = Math.min(aN, a); let e = tzS; while (isB(tx, e, 1)) e++; aS = Math.max(aS, e); }
+    const zA = aN - HZ, zB = aS - HZ;
+    const H = (z) => (z < d.z0 || z > d.z1 ? APPROACH_UP : Math.max(APPROACH_UP, deckHeight(d.z0, d.z1, z)));
+    const N = Math.round((zB - zA) * 4), xs = [];
     for (let x = d.x0; x <= d.x1 + 1e-6; x += 0.5) xs.push(x);
     const pl = d.x0 + 0.16, pr = d.x1 - 0.16; // 난간 가운데
     for (let i = 0; i < N; i++) {
-      const za = d.z0 + i / 4, zb = za + 0.25, ha = H(za), hb = H(zb);
+      const za = zA + i / 4, zb = za + 0.25, ha = H(za), hb = H(zb);
       // 상판: 양옆 1칸은 돌판 인도 (가로 0.5 · 세로 0.25, 줄마다 반 칸 엇갈린 색), 가운데는 땅의 차도와 같은 아스팔트
       for (let j = 0; j < xs.length - 1; j++) {
         const walk = xs[j] < d.x0 + 1 - 1e-6 || xs[j + 1] > d.x1 - 1 + 1e-6;
@@ -438,10 +442,10 @@ export function buildBridges(world, map) {
         soft(c, c1);
         for (let z = z0; z < z1 - 1e-6;) { const zn = Math.min(z1, Math.floor(z * 4 + 1e-6) / 4 + 0.25), a = H(z) + up, b = H(zn) + up; quad([x0, a, z], [x1, a, z], [x1, b, zn], [x0, b, zn], c1); z = zn; }
       };
-      for (const s of [-1, 1]) strip(cx + s * YELLOW[0], cx + s * YELLOW[1], d.z0, d.z1, LANE_YELLOW);
+      for (const s of [-1, 1]) strip(cx + s * YELLOW[0], cx + s * YELLOW[1], zA, zB, LANE_YELLOW);
       const P = DASH + GAP;
-      for (let z0 = Math.floor(d.z0 / P) * P; z0 < d.z1; z0 += P) {
-        const a = Math.max(d.z0, z0), b = Math.min(d.z1, z0 + DASH);
+      for (let z0 = Math.floor(zA / P) * P; z0 < zB; z0 += P) {
+        const a = Math.max(zA, z0), b = Math.min(zB, z0 + DASH);
         if (b > a) for (const s of [-1, 1]) strip(cx + s * LANE_OFFSET - LINE_HW, cx + s * LANE_OFFSET + LINE_HW, a, b, LANE_WHITE);
       }
     }
@@ -455,6 +459,19 @@ export function buildBridges(world, map) {
         deco.sphere(0.12, '#ffe7a8', pc, h + 0.82, z); world.glowSpots?.push([pc, h + 0.82, z, 1.8, '#ffb867', [pc, z]]);
       }
     }
+    // 진입로 끝: 인도·난간 끝에 끝기둥 (땅 위 차도엔 인도가 없어서 인도는 여기서 끝남) — 조금 굵은 벽돌 기둥 + 갓돌 + 등
+    for (const z of [zA + 0.18, zB - 0.18]) for (const pc of [pl, pr]) {
+      deco.box(0.4, 0.78, 0.4, BRICK_DK, pc, APPROACH_UP + 0.39, z);
+      deco.box(0.48, 0.1, 0.48, STONE, pc, APPROACH_UP + 0.83, z);
+      deco.sphere(0.13, '#ffe7a8', pc, APPROACH_UP + 1.0, z); world.glowSpots?.push([pc, APPROACH_UP + 1.0, z, 1.8, '#ffb867', [pc, z]]);
+    }
+    // 교대: 상판 끝마다 강가에서 물속까지 돌 옹벽 (상판보다 조금 넓게) → 상판 밑 틈·둑 흙 단면·떠 있는 진입로가 안 보임
+    //  상판 밑면(높이 - 0.34)이 물 높이에 닿는 곳(끝에서 ABUT_INTO 칸)까지
+    for (const [za, zb] of [[zA, d.z0 + ABUT_INTO], [d.z1 - ABUT_INTO, zB]]) {
+      const w = d.x1 - d.x0 + 0.3, cx = (d.x0 + d.x1) / 2, zc = (za + zb) / 2, len = zb - za;
+      deco.box(w, 1.15, len, STONE_DK, cx, -0.62, zc);
+      deco.box(w + 0.06, 0.1, len + 0.04, STONE, cx, -0.06, zc); // 물 위로 보이는 갓돌 띠
+    }
   }
   if (pos.length) {
     const g = new THREE.BufferGeometry();
@@ -463,6 +480,6 @@ export function buildBridges(world, map) {
     g.computeVertexNormals();
     world.scene.add(new THREE.Mesh(g, vcMat()));
   }
-  for (const M of [big, deco, small]) if (!M.empty) world.scene.add(M.build());
+  for (const M of [deco, small]) if (!M.empty) world.scene.add(M.build());
   void rng;
 }
