@@ -1,5 +1,5 @@
 -- ============================================================================
---  V58 아이템전 · 일일/주간 대회 · 시즌 (19단계, backend/docs/race-events.md)
+--  V62 아이템전 · 일일/주간 대회 · 시즌 (19단계, backend/docs/race-events.md)
 --
 --   - kart_room_results.kind 에 ITEM(아이템전) 추가. 아이템전 결과는 랭킹 보드(kart_races)에 들어가지 않는다.
 --   - race_cup_claims : 끝난 일일·주간 대회 보상 수령. (cup_key, player_id) 유일 → 한 번만.

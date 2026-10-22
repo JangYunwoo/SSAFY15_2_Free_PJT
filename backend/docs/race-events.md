@@ -1,6 +1,6 @@
 # 아이템전 · 대회 · 시즌 (19단계)
 
-코드: `racing/multi/KartRoomMatch`(아이템) · `racing/events` (`RaceCupService`, `RaceSeasonService`, `RaceEventController`). 마이그레이션 `V58__race_events_and_seasons.sql`.
+코드: `racing/multi/KartRoomMatch`(아이템) · `racing/events` (`RaceCupService`, `RaceSeasonService`, `RaceEventController`). 마이그레이션 `V62__race_events_and_seasons.sql`.
 
 ## 아이템전 (멀티 방 kind = `ITEM`)
 
