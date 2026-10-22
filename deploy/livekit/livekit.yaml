@@ -1,0 +1,15 @@
+# 🎙️ 근접 보이스 LiveKit SFU 운영 설정 (docs/voice-proximity-mvp.md "운영 배포")
+# API key/secret 은 여기 두지 않는다. compose 가 LIVEKIT_KEYS="<key>: <secret>" 환경 변수로 넣는다.
+port: 7880            # 시그널링(WebSocket). 외부에 열지 않고 nginx 가 /livekit/ 로 wss 프록시
+bind_addresses:
+  - "0.0.0.0"
+rtc:
+  tcp_port: 7881      # UDP 가 막힌 망을 위한 ICE/TCP 대체 경로 → 보안 그룹·방화벽 개방 필요
+  port_range_start: 50000
+  port_range_end: 50100   # 미디어 UDP → 보안 그룹·방화벽 개방 필요 (20명 기준 넉넉)
+  use_external_ip: true   # EC2 공인 IP 를 ICE 후보로 광고 (NAT 뒤라 필수)
+room:
+  auto_create: true
+  empty_timeout: 300
+logging:
+  level: info
