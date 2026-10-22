@@ -5,6 +5,8 @@
 import { call } from './v1.js';
 
 export const propertyApi = {
+  shop: propertyId => call('GET', `/me/properties/${encodeURIComponent(propertyId)}/shop`),
+  trade: (propertyId,itemCode,side,key) => call('POST', `/me/properties/${encodeURIComponent(propertyId)}/shop/trades`, {itemCode,side,count:1}, key),
   templates: () => call('GET', '/property-building-templates'),
   build: (propertyId, templateCode, key) => call('POST', `/me/properties/${encodeURIComponent(propertyId)}/build`, { templateCode }, key),
   invite: (spaceId) => call('POST', `/spaces/${encodeURIComponent(spaceId)}/invitations`),

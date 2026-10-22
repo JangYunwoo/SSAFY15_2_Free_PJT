@@ -22,7 +22,7 @@ const APPS = [
   { id: 'wardrobe', label: '옷장', icon: '👕', tone: 'coral', run: (e) => e.fromPhone(() => e.openWardrobe()) },
   { id: 'camera', label: '카메라', icon: '📷', tone: 'teal', run: (e) => e.openPhoto() },
   { id: 'ranking', label: '랭킹', icon: '🏆', tone: 'purple', screen: true },
-  { id: 'home', label: '내 집', icon: '🏠', tone: 'green', run: (e) => e.fromPhone(() => e.openHome()) },
+  { id: 'home', label: '내 집', icon: '🏠', tone: 'green', run: (e) => e.fromPhone(() => e.openRealty()) },
   { id: 'settings', label: '설정', icon: '⚙️', tone: 'gray', screen: true },
 ];
 const APP = Object.fromEntries(APPS.map((a) => [a.id, a]));

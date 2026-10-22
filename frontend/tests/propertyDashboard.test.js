@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { marketSeries, propertyAssets, quoteChange } from '../src/game/propertyDashboard.js';
+import { isBrowsableProperty, marketSeries, propertyAssets, quoteChange } from '../src/game/propertyDashboard.js';
+
+test('property browsing includes completed houses and shops, excluding land, garages and workshops without mutating saved assets',()=>{
+  const properties=['HOME','APARTMENT','SHOP','LAND','SMALL_GARAGE','WORKSHOP'].map(propertyClass=>({propertyClass,developmentStage:propertyClass==='LAND'?'LAND':'BUILT'}));
+  assert.deepEqual(properties.filter(isBrowsableProperty).map(p=>p.propertyClass),['HOME','APARTMENT','SHOP']);
+  assert.equal(properties.length,6);
+  assert.equal(isBrowsableProperty({propertyClass:'HOME',developmentStage:'LAND'}),false);
+  assert.equal(isBrowsableProperty(null),false);
+});
 
 test('market chart carries the last actual quote into the requested window without inventing older observations',()=>{
   const market={currentPrice:1800,asOf:'2026-10-21T12:00:00Z',history:[
@@ -14,6 +22,10 @@ test('market chart carries the last actual quote into the requested window witho
   const day=marketSeries(market,24);
   assert.equal(day[0].time,Date.parse('2026-10-20T12:00:00Z'));
   assert.deepEqual(day.map(p=>p.price),[1000,1500,1800,1800]);
+  const all=marketSeries(market,0);
+  assert.equal(all[0].time,Date.parse('2026-10-19T12:00:00Z'));
+  assert.deepEqual(all.map(p=>p.price),[1000,1500,1800,1800]);
+  assert.equal(quoteChange(all),80);
 });
 
 test('new and missing history cannot fabricate a day of changing prices',()=>{

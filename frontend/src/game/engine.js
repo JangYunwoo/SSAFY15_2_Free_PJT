@@ -691,7 +691,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       setMode('interior');
       marketAppearance.render();
       ui.set({ place: r.name, home: { name: r.name, allowance: r.furnitureAllowance || {},canEdit:r.canEdit !== false }, propertyActive: r.propertyId, propertyEditing: false });
-      setTimeout(() => toast(r.canEdit === false ? `${r.name}에 놀러 왔어요. 친구와 걷고 채팅해 보세요` : `${r.name}이에요. 가구를 배치하거나 친구를 초대해 보세요`), 400);
+      setTimeout(() => toast(r.canEdit === false ? `${r.name}에 놀러 왔어요. 공간을 둘러보세요` : `${r.name}이에요. 가구를 배치해 나만의 공간으로 꾸며 보세요`), 400);
     });
     return true;
   }
@@ -2230,7 +2230,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return homes;
     },
     openRealty() {
-      if (!save.member || !save.authenticated) { toast('부동산과 친구 방문은 로그인이 필요해요'); return; }
+      if (!save.member || !save.authenticated) { toast('부동산은 로그인이 필요해요'); return; }
       if (!['world','interior'].includes(mode)) return;
       hideHint();
       openShopPanel('realty');
@@ -2257,7 +2257,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const r = await housing.buy(parcelId);
       if (!isCurrentPropertySession(session)) return changedPropertySession();
       updatePropertyBuildings(r, session);
-      if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast('부동산을 샀어요! 내 부동산에서 건축하거나 입장해 보세요'); }
+      if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast('새 공간을 마련했어요! 부동산 소개서에서 입장해 보세요'); }
       else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
       return r;
     },
@@ -2268,6 +2268,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return detail;
     },
     homeMarket: (parcelId) => housing.market(parcelId),
+    homeShop: propertyId => housing.shop(propertyId),
+    async tradeHomeGoods(propertyId,itemCode,side) {
+      const session=propertySession();
+      return homeResult(await housing.trade(propertyId,itemCode,side),'상품 거래를 완료했어요',session);
+    },
     async claimHomeIncome(propertyId) {
       const session = propertySession();
       const r = await housing.claim(propertyId);

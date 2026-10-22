@@ -1,5 +1,11 @@
 // Dashboard calculations use server quotes only. Cash and property values are shown
 // separately because this view does not load bank debt or vehicle resale values.
+export const PROPERTY_CATEGORIES = { HOME: '주택', APARTMENT: '아파트', SHOP: '상점' };
+
+export function isBrowsableProperty(property) {
+  return property?.developmentStage !== 'LAND' && Object.hasOwn(PROPERTY_CATEGORIES, property?.propertyClass);
+}
+
 export function propertyAssets(mine, parcels) {
   const quotes = new Map(parcels.map(p => [p.parcelId, p]));
   return mine.reduce((total, p) => {

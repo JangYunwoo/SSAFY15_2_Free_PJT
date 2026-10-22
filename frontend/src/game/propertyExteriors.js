@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Merger } from './city.js';
 import { hanokHouse } from './hanokHouse.js';
 
-export const EXTERIOR_NAMES = { LAND:'빈 토지',HANOK:'한옥',COTTAGE:'정원 주택',GARAGE:'차고',WORKSHOP:'정비소',SHOP:'골목 상점' };
+export const EXTERIOR_NAMES = { LAND:'빈 토지',HANOK:'기와 주택',COTTAGE:'정원 주택',LOFT:'테라스 주택',GARAGE:'차고',WORKSHOP:'정비소',SHOP:'골목 상점',APT_301:'하늘아파트 301호',APT_302:'하늘아파트 302호',APT_501:'하늘아파트 501호',BAKERY:'연남 빵집',FLORIST:'서촌 꽃가게',BOOKSHOP:'마포 책방' };
 
 // 한옥은 서울섬의 실제 한옥 생성기를 공유한다. 나머지는 기능별 건축 외관이다.
 export function makePropertyExterior(style = 'HANOK') {
@@ -13,7 +13,41 @@ export function makePropertyExterior(style = 'HANOK') {
     for (const x of [-2.1,2.1]) for (const z of [-1.7,1.7]) m.box(.1,.55,.1,'#926b4f',x,.35,z);
     m.box(3.5,.08,.08,'#d5b78c',0,.45,-1.7);
   } else if (style === 'HANOK') hanokHouse(m,0,-.25,0,3,2);
-  else {
+  else if (style.startsWith('APT_')) {
+    // One shared apartment shell; the purchased unit is highlighted, not the whole building.
+    const unit=style.slice(4),floor=Number(unit[0]),column=Number(unit[2])-1;
+    m.box(3.5,5.5,2.4,'#e4dfcc',0,2.9,-.2);
+    m.box(3.8,.22,2.65,'#637f82',0,5.75,-.2);
+    m.box(.7,.8,.1,'#63817d',0,.5,1.05);
+    for(let level=1;level<=5;level++) for(let col=0;col<2;col++) {
+      const x=col===0?-.92:.92,y=.5+level*.87,selected=level===floor&&col===column;
+      m.box(1.24,.72,.15,selected?'#e2ae62':'#869d9a',x,y,1.06);
+      m.box(1.04,.53,.17,selected?'#ffe7a0':'#b5d5dc',x,y,1.1);
+      m.box(1.38,.08,.45,selected?'#b07868':'#a5b9b2',x,y-.43,1.19);
+      m.box(.04,.53,.2,'#f5f0df',x,y,1.16);
+    }
+    for(const x of [-2,2]) m.sphere(.32,'#739762',x,.4,1.4);
+  } else if(style==='LOFT') {
+    m.box(3.3,2.65,2.4,'#e8ded1',0,1.4,-.2);
+    m.box(3.65,.18,2.7,'#697c74',0,2.8,-.2);
+    m.box(1.4,1.3,1.45,'#f5edda',-.65,3.5,-.55);
+    m.box(1.65,.16,1.7,'#768e82',-.65,4.2,-.55);
+    m.box(2.5,1,.1,'#a9d0d9',0,1.7,1.06);
+    m.box(.65,1.15,.12,'#806349',.8,.7,1.08);
+    for(const x of [.6,1.5]) m.box(.06,.55,.08,'#6c806e',x,3.1,1.02);
+    m.box(1.6,.07,.08,'#6c806e',1.05,3.37,1.02);
+    m.sphere(.35,'#84a067',1.25,3.14,-.4);
+  } else if(['BAKERY','FLORIST','BOOKSHOP'].includes(style)) {
+    const color={BAKERY:'#ba805c',FLORIST:'#7ba48b',BOOKSHOP:'#627f9a'}[style];
+    m.box(3.4,2.05,2.5,'#f2e6ce',0,1.13,-.2);
+    m.box(3.8,.2,2.8,color,0,2.22,-.2);
+    m.box(.65,1.3,.12,color,.9,.8,1.08);
+    m.box(1.7,1.1,.12,'#bbdbe0',-.6,1,1.08);
+    for(let i=0;i<8;i++) m.box(.43,.12,.7,i%2?'#fff0d8':color,-1.5+i*.43,1.8,1.3);
+    if(style==='BAKERY') { m.sphere(.38,'#e5b96f',0,2.7,-.2); m.box(.45,.05,.16,'#fff0d8',0,2.92,.13); }
+    if(style==='FLORIST') for(const x of [-1.5,-.8,1.5]) {m.box(.3,.3,.3,'#bc8868',x,.28,1.65); m.sphere(.3,'#749e66',x,.65,1.65);m.sphere(.12,'#e5a4ad',x,.88,1.65);}
+    if(style==='BOOKSHOP') {m.box(1.1,.55,.12,'#efe5cf',0,2.7,-.2);for(let i=0;i<5;i++)m.box(.18,.4,.13,['#ad6571','#e8b866','#7c9e83'][i%3],-.4+i*.2,2.7,-.1);}
+  } else {
     const work = style === 'GARAGE' || style === 'WORKSHOP';
     m.box(3.5,1.7,2.4,work ? '#ced5d5' : '#f2e6ce',0,.95,-.2);
     if (style === 'COTTAGE') m.hanokRoof(3.95,2.85,.85,'#a65f4c',0,1.8,-.2);
