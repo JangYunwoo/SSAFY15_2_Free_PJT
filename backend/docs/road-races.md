@@ -1,7 +1,7 @@
 # 서울섬 오픈월드 도로 레이스 API (16단계)
 
 코드: `com.ssafy.seoulisland.roadrace` (`RoadRaceController`, `RoadRaceService`, `RoadRaceRules`, `RoadRaceCourses`, `RoadRaceDtos`, `RoadRaceExceptionHandler`).
-코스 정의: `shared/road-race-courses.json` (프런트 `roadRaceCourse.js` 와 같은 파일). 마이그레이션: `V53__road_races.sql`.
+코스 정의: `shared/road-race-courses.json` (프런트 `roadRaceCourse.js` 와 같은 파일). 마이그레이션: `V54__road_races.sql`.
 
 ## 코스
 
