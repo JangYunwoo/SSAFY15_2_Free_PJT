@@ -2,7 +2,7 @@
 
 코드: `com.ssafy.seoulisland.racing.multi` (`KartRoomController`, `KartRoomService`, `KartRoomMatch`, `KartRoomTrack`, `KartRoomSocket`).
 트랙 판정 데이터: `shared/kart-track-samples.json` (프런트 `scripts/export-kart-track-samples.mjs` 로 생성 · `tests/kartMulti.test.js` 가 지금 트랙 기하와 같은지 검사).
-마이그레이션: `V57__kart_room_results.sql`. 방 상태는 서버 메모리, 끝난 결과만 DB.
+마이그레이션: `V61__kart_room_results.sql`. 방 상태는 서버 메모리, 끝난 결과만 DB.
 
 ## REST (회원)
 

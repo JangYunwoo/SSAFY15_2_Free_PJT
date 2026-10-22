@@ -603,7 +603,7 @@ API: `GET/POST /api/v1/design-listings`, `DELETE /api/v1/design-listings/{id}`, 
 |---|---|
 | `backend/.../racing/multi/KartRoomMatch` (신규) | 방 정본 상태: 대기 → 카운트다운 → 경주 → 끝, 준비 · 방장 출발(2명 이상 · 모두 준비), 위치 검사(seq 역순 버림 · 받은 시각 × 최고 속도 · 벽 · 속도 값 → snap), gate · lap · 완주 시각 · 순위, 재접속 20초, 나가면 DNF, 방장 넘김, 150초 제한, 늦은 참가 = 관전 |
 | `KartRoomTrack` (신규) · `shared/kart-track-samples.json` | 프런트 트랙 중심선 점으로 서버가 같은 투영 · gate 교차 판정 |
-| `KartRoomService` · `KartRoomSocket` · `KartRoomController` (신규) · `V57__kart_room_results.sql` | REST 방 목록 · 만들기 · 참가 · 나가기, WebSocket `/ws/kart-race/{roomId}` 10Hz 상태, 친선전 배율(가진 모델만), 끝난 방 결과 저장 · 랭킹전 보상(방 · 사람 유일 → 한 번) |
+| `KartRoomService` · `KartRoomSocket` · `KartRoomController` (신규) · `V61__kart_room_results.sql` | REST 방 목록 · 만들기 · 참가 · 나가기, WebSocket `/ws/kart-race/{roomId}` 10Hz 상태, 친선전 배율(가진 모델만), 끝난 방 결과 저장 · 랭킹전 보상(방 · 사람 유일 → 한 번) |
 | `frontend/.../kartMulti.js` · `kartRoomClient.js` · `kartMultiSession.js` (신규) | 보간 버퍼(역순 상태 버림 · 큰 점프는 바로 · 짧은 외삽), 15Hz 위치 보고(seq), REST+소켓 연결 · 재접속, 대기실 DOM · 출발 칸 · snap · 다른 카트 · 서버 결과 |
 | `kart.js` · `kartTracks.js` · `kartRecord.js` · `engine.js` · `ResultScreen.jsx` | `MULTI` 모드, 서버가 경주를 시작하기 전엔 시뮬레이션 정지, 다른 트랙 방에 들어가면 그 트랙으로, 결과는 서버 순위(단일 기록 API 안 부름) |
 
