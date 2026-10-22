@@ -134,7 +134,7 @@ class NpcChatServiceTest {
         ChatReply reply = service(llm, true, 20).chat(ME, "rangi",
                 new ChatRequest("  너 게임 캐릭터야  ", List.of(new Turn("player", "안녕"), new Turn("npc", "어흥! 안녕!"))));
 
-        assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "none", "", null, 0, null));
+        assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "none", "", null, reply.seq(), null));
         List<Message> sent = llm.calls.getFirst();
         assertThat(sent.getFirst().role()).isEqualTo("system");
         assertThat(sent.getFirst().content()).contains("파란 호랑이 '랑이'", "약속하지 마", "scared").doesNotContain("주민하나");
@@ -212,7 +212,10 @@ class NpcChatServiceTest {
         assertThat(go.seq()).isPositive();
         assertThat(stage.announced).singleElement().satisfies(m -> {
             assertThat(m).containsEntry("t", "npc").containsEntry("code", "rangi").containsEntry("act", "go_to")
-                    .containsEntry("place", "gyeongbok").containsEntry("seq", go.seq()).containsEntry("by", "주민하나");
+                    .containsEntry("place", "gyeongbok").containsEntry("seq", go.seq()).containsEntry("by", "주민하나")
+                    .containsEntry("say", "가자!").containsEntry("emo", "happy")
+                    .containsEntry("from", "r-" + ME.playerId().toString().substring(0, 4));
+            assertThat(m).doesNotContainValue("경복궁 가자"); // 플레이어가 한 말은 다른 주민에게 보내지 않는다
         });
 
         ChatReply far = service(new FakeLlm(m -> reply("happy", "go_to", "jeju", "가자!")), true, 20, stage).chat(ME, "rangi", say("제주 가자"));
@@ -220,7 +223,8 @@ class NpcChatServiceTest {
         assertThat(far.action()).isEqualTo("none");
         assertThat(far.speech()).isEqualTo("가자!");
         assertThat(fly.action()).isEqualTo("none");
-        assertThat(stage.announced).hasSize(1);
+        assertThat(stage.announced).hasSize(3); // 행동이 없어도 대사는 말풍선으로 알린다
+        assertThat(stage.announced.get(1)).containsEntry("act", "none").containsEntry("say", "가자!");
     }
 
     @Test
@@ -237,7 +241,7 @@ class NpcChatServiceTest {
         ChatReply off = s.chat(ME, "rangi", say("따라와"));
         assertThat(off.action()).isEqualTo("none");
         assertThat(off.followId()).isNull();
-        assertThat(stage.announced).hasSize(1);
+        assertThat(stage.announced.getLast()).containsEntry("act", "none").containsEntry("from", null);
     }
 
     @Test
@@ -279,6 +283,23 @@ class NpcChatServiceTest {
         ChatReply r = service(new FakeLlm(m -> reply("happy", "none", "", "안녕!")), true, 20, new FakeStage(), memory)
                 .chat(ME, "rangi", say("안녕"));
         assertThat(r.speech()).isEqualTo("안녕!");
+    }
+
+    @Test
+    @DisplayName("NPC 마다 성격 · 말씨 · 예시가 따로 (랑이 반말, 몽실 사장 존댓말)")
+    void personasAreSeparate() {
+        FakeLlm llm = new FakeLlm(m -> reply("happy", "none", "", "어서 오세요!"));
+        service(llm, true, 20).chat(ME, "mongsil", say("안녕하세요"));
+        String system = llm.calls.getFirst().getFirst().content();
+        assertThat(system).contains("몽실 사장", "존댓말(해요체)", "부동산 창").doesNotContain("파란 호랑이");
+        assertThat(NpcPersonas.find("rangi").orElseThrow().systemPrompt()).contains("반말(존댓말은 쓰지 마)", "gyeongbok(경복궁)");
+        for (String code : List.of("rangi", "mongsil")) {
+            for (NpcPersonas.Example ex : NpcPersonas.find(code).orElseThrow().examples()) {
+                assertThat(NpcPersonas.ACTIONS).contains(ex.action());
+                assertThat(ex.place().isEmpty() || NpcPersonas.PLACES.containsKey(ex.place())).isTrue();
+                assertThat(NpcChatService.EMOTIONS).contains(ex.emotion());
+            }
+        }
     }
 
     @Test

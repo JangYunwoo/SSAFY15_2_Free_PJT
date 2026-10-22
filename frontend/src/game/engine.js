@@ -43,7 +43,7 @@ import { interactionProximity } from './interactionZone.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
-import { buildLlmNpc, NpcTalk, RANGI, EMOTION_ICON } from './llmNpc.js';
+import { buildLlmNpcs, NpcTalk, LLM_NPCS, EMOTION_ICON } from './llmNpc.js';
 import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn } from './npcVoice.js';
 import { npcApi } from '../api/npcApi.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
@@ -122,8 +122,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const quest = new FruitQuest(world); // MVP 2 과일 심부름 (경동시장 청과상)
   const story = new StoryQuests(world); // 12/12 안내원 이야기 퀘스트 (명소 찾아가기 체인)
   // 로컬 LLM NPC: 광화문광장 랑이 (대답은 서버가 이 PC 의 Ollama 로 만듦). 따라가기는 섬 주민 id 로 자리를 찾음 (내 id 면 내 캐릭터)
-  const rangi = buildLlmNpc(world, { whereIs: (id) => (id === net.me ? player?.position : others.list.get(id)?.av.root.position) || null });
-  const npcTalks = { [RANGI.code]: new NpcTalk(RANGI, { member: () => save.member && save.authenticated }) };
+  const llmNpcs = buildLlmNpcs(world, { whereIs: (id) => (id === net.me ? player?.position : others.list.get(id)?.av.root.position) || null });
+  const npcTalks = Object.fromEntries(LLM_NPCS.map((def) => [def.code, new NpcTalk(def, { member: () => save.member && save.authenticated })]));
   // 말로 대화 (🎤 녹음 → 글 → 대답 → 목소리). 마이크는 🎤 를 누를 때만 열림
   const npcMic = new NpcMic({ onTimeout: () => api.npcMic() }), npcSpeaker = new NpcSpeaker();
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 벨 잔액
@@ -262,7 +262,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
       emote: (id, e) => others.emote(id, e),
       // 서버가 정시 추첨을 마치면 섬 모두에게 알림 → 은행 창이 열려 있으면 새로 불러옴
-      npc: (m) => { if (m.code === RANGI.code) rangi.npc.command(m); }, // LLM NPC 행동 (누가 말을 걸었든 모두의 화면에서 같이 움직임)
+      // LLM NPC 대답 (누가 말을 걸었든): 행동은 모든 화면에서 같이, 대사는 근처 주민에게 말풍선 (말을 건 본인은 대화창으로 봄)
+      npc: (m) => {
+        const n = llmNpcs.get(m.code);
+        if (!n) return;
+        n.npc.command(m);
+        if (m.say && m.from !== net.me) others.npcSay(m.code, `${m.by ? `(${m.by}에게) ` : ''}${m.say}`, () => ({ x: n.npc.x, y: 0, z: n.npc.z }));
+      },
       lotto: (m) => {
         if (!Array.isArray(m.numbers)) return;
         sfx.coin(); toast(`🎱 서울섬 로또 ${m.roundNo}회 추첨! 당첨 번호 ${m.numbers.join(' · ')}`);
@@ -2202,12 +2208,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!d?.talk || d.thinking || !text.trim()) return;
       d.thinking = true; d.heard = text.trim(); d.lines = ['…']; d.i = 0; d.shown = 1; pushDialog();
       const r = await d.talk.say(text);
-      if (r?.seq) rangi.npc.command({ act: r.action, place: r.place, follow: r.followId, seq: r.seq }); // 섬 알림보다 먼저 올 수 있음 (seq 로 한 번만)
+      if (r?.seq) llmNpcs.get(d.talk.def.code)?.npc.command({ act: r.action, place: r.place, follow: r.followId, seq: r.seq }); // 섬 알림보다 먼저 올 수 있음 (seq 로 한 번만)
       if (dialog !== d) return;
       d.thinking = false;
       d.name = `${d.baseName} ${EMOTION_ICON[r?.emotion] || ''}`.trim();
       d.lines = [r?.speech || '…']; d.i = 0; d.shown = 0; pushDialog();
-      if (r?.speech && voiceOn()) npcSpeaker.say(d.talk.def.code, r.speechId, r.speech);
+      if (r?.speech && voiceOn()) npcSpeaker.say(d.talk.def.code, r.speechId, r.speech, d.talk.def.pitch);
     },
     // 🎤 한 번 누르면 듣기 시작, 다시 누르면(또는 8초 뒤) 글로 바꿔 npcSay
     async npcMic() {
@@ -2229,7 +2235,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       catch (e) { if (e?.code !== 'NPC_VOICE_UNAVAILABLE') console.warn('NPC 듣기 실패', e?.code || e); }
       if (dialog !== d) return;
       d.thinking = false;
-      if (!text) { d.heard = ''; d.lines = ['으음… 잘 못 들었어. 한 번 더 말해 줄래? 어흥!']; d.i = 0; d.shown = 0; pushDialog(); return; }
+      if (!text) { d.heard = ''; d.lines = [d.talk.def.missed]; d.i = 0; d.shown = 0; pushDialog(); return; }
       await api.npcSay(text);
     },
     npcVoiceToggle() { setVoiceOn(!voiceOn()); if (!voiceOn()) npcSpeaker.stop(); pushDialog(); },
@@ -2827,6 +2833,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast(`'${l.name}'이(가) 검수에서 반려됐어요${l.reviewNote ? `: ${l.reviewNote}` : ''}`); }
   });
   // 디버그·테스트용
-  window.__game = { api, world, cam, U, save, net, others, voice, mk, tcam, stage, car, roadRaces, renderer, rangi: rangi.npc, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get navigation() { return walkGuide.current; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  window.__game = { api, world, cam, U, save, net, others, voice, mk, tcam, stage, car, roadRaces, renderer, rangi: llmNpcs.get('rangi')?.npc, npcs: llmNpcs, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get navigation() { return walkGuide.current; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }

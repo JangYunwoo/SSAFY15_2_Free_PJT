@@ -62,7 +62,8 @@ export class NpcMic {
 export class NpcSpeaker {
   constructor() { this.audio = null; this.url = null; this.token = 0; }
 
-  async say(code, speechId, text) {
+  // pitch: 브라우저 목소리로 읽을 때 높낮이 (NPC 마다 다름)
+  async say(code, speechId, text, pitch = 1) {
     this.stop();
     const token = ++this.token;
     if (speechId) {
@@ -75,15 +76,15 @@ export class NpcSpeaker {
         return;
       } catch { /* 서버 목소리가 없으면 아래 브라우저 목소리로 */ }
     }
-    if (token === this.token) this.browserSay(text);
+    if (token === this.token) this.browserSay(text, pitch);
   }
 
-  // 브라우저(운영체제) 기본 한국어 목소리. 랑이는 덩치 큰 호랑이라 조금 낮게
-  browserSay(text) {
+  // 브라우저(운영체제) 기본 한국어 목소리 (랑이는 덩치 큰 호랑이라 낮게)
+  browserSay(text, pitch = 1) {
     const synth = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
     if (!synth || !text) return;
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ko-KR'; u.pitch = 0.7; u.rate = 1.05;
+    u.lang = 'ko-KR'; u.pitch = pitch; u.rate = 1.05;
     const ko = synth.getVoices().find((v) => v.lang?.startsWith('ko'));
     if (ko) u.voice = ko;
     synth.speak(u);

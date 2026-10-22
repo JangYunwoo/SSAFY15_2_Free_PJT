@@ -69,7 +69,7 @@ public class NpcChatService {
      *
      * @param place    go_to 일 때 갈 곳 id, 아니면 빈 문자열
      * @param followId follow 일 때 따라갈 섬 주민 id, 아니면 null
-     * @param seq      섬에 알린 행동 번호. 말한 사람 화면이 같은 행동을 두 번 하지 않게 쓴다 (행동이 없으면 0)
+     * @param seq      섬에 알린 번호. 말한 사람 화면이 같은 행동을 두 번 하지 않게 쓴다
      * @param speechId 이 대사를 목소리로 받을 id ({@link NpcVoiceService}). 컨트롤러가 붙인다
      */
     public record ChatReply(String npcCode, String speech, String emotion, String action, String place, String followId,
@@ -191,19 +191,20 @@ public class NpcChatService {
         if (("go_to".equals(action) && place.isEmpty()) || ("follow".equals(action) && followId == null)) {
             action = "none";
         }
-        long n = 0;
+        // 대답마다 섬에 알린다: 행동은 모든 화면이 같이 하고, 대사는 근처 주민에게 말풍선으로 보인다 (플레이어가 한 말은 보내지 않음)
+        long n = seq.incrementAndGet();
         Map<String, Object> msg = new LinkedHashMap<>();
-        if (!"none".equals(action)) {
-            n = seq.incrementAndGet();
-            msg.put("t", "npc");
-            msg.put("code", npcCode);
-            msg.put("seq", n);
-            msg.put("act", action);
-            msg.put("place", place);
-            msg.put("follow", followId);
-            msg.put("by", player);
-            stage.announce(msg);
-        }
+        msg.put("t", "npc");
+        msg.put("code", npcCode);
+        msg.put("seq", n);
+        msg.put("act", action);
+        msg.put("place", place);
+        msg.put("follow", followId);
+        msg.put("by", player);
+        msg.put("from", "follow".equals(action) ? followId : stage.residentIdOf(me.playerId()));
+        msg.put("say", said.speech());
+        msg.put("emo", said.emotion());
+        stage.announce(msg);
         return new ChatReply(npcCode, said.speech(), said.emotion(), action, place, followId, n, null);
     }
 
