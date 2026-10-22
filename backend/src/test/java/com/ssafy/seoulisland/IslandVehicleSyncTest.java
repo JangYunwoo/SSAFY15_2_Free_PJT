@@ -117,6 +117,42 @@ class IslandVehicleSyncTest {
     }
 
     @Test
+    @DisplayName("성능 모델(차종·등급)을 적용하면 B 화면의 A 차종 외형이 커밋 뒤 바로 바뀐다")
+    void 차종_외형_동기화() throws Exception {
+        Member a = memberWithVehicle();
+        Client ca = open(a.session());
+        ca.send(hello(a.assetId(), car(1, 2, 0, false)));
+        String aid = ca.await("welcome").path("you").stringValue();
+        Client cb = open(member().session());
+        cb.send(hello(null, null));
+        JsonNode before = find(cb.await("welcome").path("players"), aid);
+        assertThat(before.path("v").path("tpl").path("bodyClass").stringValue()).isEqualTo("OPEN");
+        assertThat(before.path("v").path("tpl").path("grade").stringValue()).isEqualTo("COMMON");
+
+        // 산 모델만 적용된다 (서버가 소유 확인)
+        jdbc.update("UPDATE players SET coin_balance = 100000 WHERE id = ?::uuid", a.id());
+        Res bought = api().sendWithHeaders("POST", "/api/v1/me/vehicle-models/suv-rare/purchase", null,
+                Map.of("Idempotency-Key", java.util.UUID.randomUUID().toString(), "Cookie", a.session()));
+        assertThat(bought.status()).as("구매: %s", bought.body()).isEqualTo(201);
+        Res applied = api().send("PUT", "/api/v1/me/vehicles/" + a.assetId() + "/model",
+                Map.of("modelCode", "suv-rare"), a.session());
+        assertThat(applied.status()).as("적용: %s", applied.body()).isEqualTo(200);
+
+        JsonNode v = cb.await("vehicle");
+        assertThat(v.path("id").stringValue()).isEqualTo(aid);
+        assertThat(v.path("v").path("vehicleAssetId").stringValue()).isEqualTo(a.assetId());
+        assertThat(v.path("v").path("tpl").path("bodyClass").stringValue()).isEqualTo("SUV");
+        assertThat(v.path("v").path("tpl").path("grade").stringValue()).isEqualTo("RARE");
+        assertThat(v.path("v").path("tpl").path("code").stringValue()).isEqualTo("seoul-car");
+
+        // 늦게 들어온 C 도 같은 차종으로 본다
+        Client cc = open(member().session());
+        cc.send(hello(null, null));
+        JsonNode late = find(cc.await("welcome").path("players"), aid);
+        assertThat(late.path("v").path("tpl").path("bodyClass").stringValue()).isEqualTo("SUV");
+    }
+
+    @Test
     @DisplayName("A 가 차를 몰면 B 화면에 차 위치·방향·타는 중이 따라간다")
     void 차_위치와_회전이_따라간다() throws Exception {
         Member a = memberWithVehicle();

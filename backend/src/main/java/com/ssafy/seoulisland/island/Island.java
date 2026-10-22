@@ -390,6 +390,31 @@ public class Island {
         }
     }
 
+    /**
+     * 차에 성능 모델(차종 · 등급)이 적용됨 (커밋 뒤에 {@link IslandAppearanceRelay} 가 부름).
+     *
+     * <p>그 차를 띄워 둔 주민의 카드를 DB 로 다시 확인해 { t:vehicle, id, v } 를 모두에게 보낸다.
+     * 보는 쪽은 차종 · 등급이 바뀐 것만 다시 그린다 (같은 GLB 는 모델 캐시 그대로). 지금 그 차가 아니면 아무것도 안 한다.
+     */
+    public synchronized void vehicleModelChanged(UUID vehicleAssetId) {
+        for (Resident r : List.copyOf(residents.values())) {
+            IslandVehicles.Card card = r.vehicle;
+            if (!r.joined || r.member == null || card == null || !card.assetId().equals(vehicleAssetId)) {
+                continue;
+            }
+            IslandVehicles.Card fresh = vehicles.verify(r.member.playerId(), vehicleAssetId).orElse(null);
+            if (fresh == null) {
+                continue;
+            }
+            r.vehicle = fresh;
+            Map<String, Object> msg = new LinkedHashMap<>();
+            msg.put("t", "vehicle");
+            msg.put("id", r.id);
+            msg.put("v", view(fresh));
+            broadcast(msg, null);
+        }
+    }
+
     /** 채팅: { t:chat, text } → 모두에게 (보낸 사람 포함) */
     private void chat(Resident r, JsonNode m) {
         long now = System.currentTimeMillis();

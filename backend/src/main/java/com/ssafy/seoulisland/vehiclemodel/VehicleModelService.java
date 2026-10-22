@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,11 +34,17 @@ public class VehicleModelService {
     private final JdbcClient db;
     private final BusinessOperations operations;
     private final JsonMapper json;
+    private final ApplicationEventPublisher events;
 
-    public VehicleModelService(JdbcClient db, BusinessOperations operations, JsonMapper json) {
+    /** 차에 성능 모델(차종 · 등급)이 적용됨 — 커밋 뒤 섬이 다른 주민에게 차종 외형을 다시 알린다 */
+    public record ModelApplied(UUID vehicleAssetId) {
+    }
+
+    public VehicleModelService(JdbcClient db, BusinessOperations operations, JsonMapper json, ApplicationEventPublisher events) {
         this.db = db;
         this.operations = operations;
         this.json = json;
+        this.events = events;
     }
 
     /** 모델 한 행 + 차종 · 등급 (계산 전) */
@@ -173,6 +180,7 @@ public class VehicleModelService {
         if (!owns(player, m.code())) throw new ApiProblem(403, "VEHICLE_MODEL_NOT_OWNED", "먼저 상점에서 이 모델을 사 주세요.");
         db.sql("UPDATE vehicle_instances SET model_code = ? WHERE owned_asset_id = ?")
                 .params(m.starter() ? null : m.code(), vehicleAssetId).update();
+        events.publishEvent(new ModelApplied(vehicleAssetId));
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("vehicleAssetId", vehicleAssetId);
         body.put("modelCode", m.code());

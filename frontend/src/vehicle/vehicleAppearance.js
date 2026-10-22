@@ -8,6 +8,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { makeBody } from '../game/car.js';
+import { makeChassisBody } from '../game/vehicleChassis.js';
 import { gradientMap, stylize, toonMat } from '../game/toon.js';
 
 // 차체·보조색: 색 보정 없는 3단 toon (toonMat 은 soft() 를 거치므로 직접 만든다)
@@ -109,6 +110,23 @@ export function decalSurfaceGeometry(manifest, bodyMask, side, reference = null)
   return geo;
 }
 
+// 차체색·보조색 mesh 만 색 보정 없는 재질로 (유리·바퀴·등·좌석은 그대로)
+function paintTagged(g, bodyMat, secMat) {
+  g.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.userData.meshTag === 'body') o.material = bodyMat;
+    else if (o.userData.meshTag === 'secondary') o.material = secMat;
+  });
+}
+
+/** 차종 차(KEI · SEDAN · SUV · SPORTS)에 꾸미기 색만: 차체 모양은 vehicleChassis, 재질은 이 차 것 (dispose 대상) */
+export function buildChassisColoredBody(bodyClass, grade, doc) {
+  const g = makeChassisBody(bodyClass, doc.bodyColor, { secondary: doc.secondaryColor, grade });
+  paintTagged(g, paintMaterial(doc.bodyColor), paintMaterial(doc.secondaryColor));
+  g.userData.customization = { templateCode: doc.templateCode, templateVersion: doc.templateVersion, bodyColor: doc.bodyColor, bodyClass };
+  return g;
+}
+
 /**
  * 꾸민 차체 한 벌.
  * template: loadTemplate() 결과 · doc: Customization v1 · sides: { left, right } 합성 RGBA (compositeBoth)
@@ -116,12 +134,7 @@ export function decalSurfaceGeometry(manifest, bodyMask, side, reference = null)
 export function buildCustomizedBody(template, doc, sides) {
   const { manifest } = template;
   const g = makeBody(doc.bodyColor);
-  const bodyMat = paintMaterial(doc.bodyColor), secMat = paintMaterial(doc.secondaryColor);
-  g.traverse((o) => {
-    if (!o.isMesh) return;
-    if (o.userData.meshTag === 'body') o.material = bodyMat;
-    else if (o.userData.meshTag === 'secondary') o.material = secMat;
-  });
+  paintTagged(g, paintMaterial(doc.bodyColor), paintMaterial(doc.secondaryColor));
   for (const side of manifest.supportedSides) {
     if (!sides[side]) throw new Error(`${side} 면 합성 결과가 없어요`);
     const S = manifest.surface3d.sides[side];
