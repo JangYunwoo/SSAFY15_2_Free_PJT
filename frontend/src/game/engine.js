@@ -83,6 +83,8 @@ import { stickKeys } from './joystick.js';
 
 export { WALK_SPEED } from './movementSpeed.js';
 const CAB_MIN_FARE = 5;
+const MM_FPS = 20;        // 작은 지도 다시 그리기 (초당)
+const SHADOW_EVERY = 2;   // 섬의 해 그림자 갱신 간격 (프레임)
 const MARKET_LOGIN = '창작 거래소는 로그인한 주민만 둘러보고 사고팔 수 있어요';
 const CAR_DESIGN = 'car.design'; // 그려서 가진 차(거래소 디자인 버전 id)로 탈 때 · 서버 프로필 설정에 둠
 const GUEST_NOTE = ' (손님 기록은 저장되지 않아요. 로그인하면 서버에 저장돼요)';
@@ -1439,20 +1441,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     motion = { moving: !!r.walking, run: false, air: false };
     avatar.animate(dt, t, { moving: r.walking, yaw });
     world.update(dt, t, player.position, camera);
-    cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
+    cam.target.lerp(_camGoal.set(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
     placeCamera(dt);
     player.visible = cam.fpT < 0.5;
     ui.set({ prompt: null });
     updateZone(dt);
     updateNavigation(dt);
-    drawMinimap();
+    tickMinimap(dt);
     tickClock(dt);
   }
 
   function updateWorld(dt, t) {
     if (ui.get().exitConfirm) return;
     if (trainRide) { updateTrain(dt, t); return; }
-    const mv = new THREE.Vector3();
+    const mv = _mv.set(0, 0, 0);
     let autoStep = false;
     if (taxi.riding) {
       const b = taxi.update(dt, t, dialog ? new Set() : keys, cam.yaw, dialog ? null : stick);
@@ -1525,7 +1527,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     coop.update(dt, player.position);
     farm.update(dt, player.position);
 
-    cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
+    cam.target.lerp(_camGoal.set(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
     if (dressing) { cam.fpT = 0; placeWardrobeCamera(dt, ui.get().shop.zoom); }
     else { wardrobeCam.on = false; placeCamera(dt); }
     if (cam.fpT >= 0.5) player.visible = false; // 1인칭: 내 주민은 안 그림 (이름표도 같이 숨음)
@@ -1557,7 +1559,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
     updateZone(dt);
     updateNavigation(dt);
-    drawMinimap();
+    tickMinimap(dt);
     tickClock(dt);
   }
   // 지금 있는 곳 이름 (가까운 명소 → 없으면 구 이름)
@@ -1789,10 +1791,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   mm.addEventListener('pointerup', mmUp);
   mm.addEventListener('pointercancel', mmCancel);
   // 지도 색(CSS 변수)은 낮·밤에만 바뀜: 매 프레임 getComputedStyle 로 스타일 계산을 부르지 않고 가끔만 읽음
+  // 매 프레임 새로 만들지 않고 다시 씀 (달릴 때 GC 로 끊기지 않게)
+  const _camGoal = new THREE.Vector3(), _mv = new THREE.Vector3();
+  // 작은 지도는 1/MM_FPS 초마다만 다시 그림 (큰 지도는 끌고 확대하니 매 프레임)
+  let mmT = 0;
+  function tickMinimap(dt) {
+    mmT -= dt;
+    if (mmT > 0 && !ui.get().mapBig) return;
+    mmT = 1 / MM_FPS;
+    drawMinimap();
+  }
   let mmCss = null, mmCssT = 0;
   function minimapColors() {
     const now = performance.now();
-    if (!mmCss || now - mmCssT > 500) {
+    if (!mmCss || now - mmCssT > 3000) { // getComputedStyle 은 스타일 계산을 강제하므로 드물게
       const css = getComputedStyle(document.body);
       mmCss = { sea: css.getPropertyValue('--mm-sea') || '#36b2e0', me: css.getPropertyValue('--mm-me') || '#F2A73B' };
       mmCssT = now;
@@ -1969,7 +1981,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   const timer = new THREE.Timer();
   timer.connect(document);
-  let raf = 0;
+  let raf = 0, shadowKey = NaN, shadowFrame = 0;
   function frame(ts) {
     timer.update(ts);
     const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
@@ -2013,7 +2025,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       syncOthers(dt, t, !tour);
       dayNight.update(gameMinutes / 60, t, camera.position);
       world.followSun(tour ? tour.focus : player.position);
+      // 해 그림자 패스(그림자 드리우는 것 전부를 한 번 더 그림)는 2프레임에 한 번 · 그림자 상자가 옮겨 가면 바로
+      const sk = world.sun.target.position.x * 7919 + world.sun.target.position.z; // 해 방향은 하루 동안 천천히 돌아서 빼고, 상자 자리만 봄
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = sk !== shadowKey || (shadowFrame = (shadowFrame + 1) % SHADOW_EVERY) === 0;
+      shadowKey = sk;
       renderer.render(world.scene, camera);
+      renderer.shadowMap.autoUpdate = true; // 가게 안 · 미니게임은 매 프레임 그대로
     } else if (mode === 'interior' && interior) {
       const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().elevator || !!ui.get().casino || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired || !!ui.get().chatOpen;
       const mirror = shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
