@@ -1557,3 +1557,74 @@ body:has(#garage) #phoneBtn { display: none; }
 /* 폰처럼 아주 좁으면 왼쪽 위 구역·벨과 부딪치니 지도+퀘스트 열 전체를 내림 (지도만 밀면 퀘스트 카드와 겹침) */
 @media (max-width: 560px) { #hud .hud-map-column:not(.expanded) { top: 108px; } }
 @media (prefers-reduced-motion: reduce) { .hud-menu-chevron { transition: none; } }
+.blaster-editor { position: absolute; pointer-events: auto; left: 24px; top: 90px; width: min(560px, 47vw); max-height: calc(100dvh - 160px); overflow-y: auto; text-align: left; padding: 22px; box-sizing: border-box; }
+.blaster-eyebrow { display: block; color: #3d7b9b; font-size: 12px; letter-spacing: 2px; font-weight: bold; }
+.blaster-editor h2 { margin: 7px 0; font-size: 24px; }
+.blaster-editor p, .blaster-editor small { font-size: 13px; line-height: 1.6; }
+.blaster-editor small { display: block; margin-top: 12px; color: var(--sub); }
+.blaster-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; font-size: 12px; }
+.blaster-tools button { padding: 7px 9px; border: 1px solid #c6d8de; border-radius: 10px; background: #fffaf0; color: #385062; cursor: pointer; }
+.blaster-tools button[aria-pressed="true"] { background: #284c70; color: #fff; border-color: #284c70; }
+.blaster-tools label { display: flex; align-items: center; gap: 5px; }
+.blaster-tools input[type="color"] { width: 30px; height: 29px; padding: 1px; }
+.blaster-tools input[type="range"] { width: 75px; }
+.blaster-paper { position: relative; border: 2px solid #abc6d4; border-radius: 14px; overflow: hidden; background-color: #fff; background-image: linear-gradient(#dce9ee 1px, transparent 1px), linear-gradient(90deg, #dce9ee 1px, transparent 1px); background-size: 20px 20px; }
+.blaster-paper canvas { width: 100%; height: auto; display: block; touch-action: none; cursor: crosshair; }
+.blaster-anchor { position: absolute; pointer-events: none; transform: translate(-50%, -50%); border-radius: 20px; padding: 3px 7px; font-size: 11px; color: #fff; box-shadow: 0 0 0 2px white; }
+.blaster-anchor.grip { background: #21825f; }.blaster-anchor.muzzle { background: #b76719; }
+.blaster-anchor.scope { background: #7656a1; }
+.blaster-anchor[hidden] { display: none; }
+.blaster-types { border: 1px solid #d9d1bf; border-radius: 12px; padding: 10px; display: flex; flex-wrap: wrap; gap: 15px; font-size: 13px; }
+.blaster-types legend { padding: 0 5px; font-size: 12px; }
+.blaster-editor-message { min-height: 22px; color: #346b70; }
+.blaster-editor > .btn { width: 100%; }
+.survival-upgrades { display: grid; gap: 12px; margin-top: 20px; }
+.survival-upgrades .btn { padding: 16px; }
+@media (max-width: 800px) {
+  .blaster-editor { left: 12px; right: 12px; top: auto; bottom: 55px; width: auto; max-height: 65dvh; padding: 16px; }
+  .blaster-editor h2 { font-size: 20px; }.blaster-editor header p { margin: 5px 0; }
+}
+.survival-crosshair { position: absolute; top: 50%; left: 50%; width: 28px; height: 28px; transform: translate(-50%, -50%); pointer-events: none; }
+.survival-crosshair::after { content: ''; position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #e5fbff; left: 12px; top: 12px; box-shadow: 0 0 2px #173148; }
+.survival-crosshair i { position: absolute; background: #d7faff; box-shadow: 0 0 2px #173148; border-radius: 2px; }
+.survival-crosshair i:nth-child(1), .survival-crosshair i:nth-child(2) { width: 2px; height: 7px; left: 13px; }
+.survival-crosshair i:nth-child(1) { top: 0; }.survival-crosshair i:nth-child(2) { bottom: 0; }
+.survival-crosshair i:nth-child(3), .survival-crosshair i:nth-child(4) { width: 7px; height: 2px; top: 13px; }
+.survival-crosshair i:nth-child(3) { left: 0; }.survival-crosshair i:nth-child(4) { right: 0; }
+.survival-hit-vignette { position: absolute; inset: 0; opacity: 0; pointer-events: none; box-shadow: inset 0 0 110px 20px rgba(237,66,83,.65); transition: opacity .12s; }
+.blaster-tools button[data-edit][aria-pressed="true"] { background: #284c70; color: #fff; }
+.blaster-tools button[hidden] { display: none; }
+.editing-reticle .blaster-paper { width: min(100%, 340px); margin: 0 auto; }
+.editing-reticle .blaster-paper canvas { height: auto; aspect-ratio: 1; }
+.editing-scope .blaster-anchor, .editing-scope .blaster-gun-direction { display: none; }
+.editing-reticle .blaster-paper::after { content: '+'; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); color: #56758988; pointer-events: none; }
+.survival-scope { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; pointer-events: none; }
+.survival-scope-lens { position: relative; width: min(86vw, 86vh); height: min(86vw, 86vh); box-shadow: 0 0 0 200vmax rgba(5,12,23,.96); overflow: hidden; }
+.survival-scope-lens canvas { width: 100%; height: 100%; display: block; }
+.survival-scope-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 3px; height: 3px; border-radius: 50%; background: #ffda66; box-shadow: 0 0 2px #111; }
+#miniHud:has(.survival-scope:not(.hidden)) .mini-top, #miniHud:has(.survival-scope:not(.hidden)) #quitMini { z-index: 2; }
+.survival-experience { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); width: min(560px, 68vw); padding: 8px 12px; border-radius: 12px; background: rgba(16,30,49,.9); color: #e7fff4; z-index: 3; pointer-events: none; }
+.survival-experience-caption { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 5px; font-size: 12px; }
+.survival-experience-caption b { color: #85edc7; }
+.survival-experience-track { height: 8px; background: #33485c; border-radius: 8px; overflow: hidden; }
+.survival-experience-track i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#55cba9,#98f5d0); border-radius: inherit; transition: width .15s ease-out; }
+.survival-status { position: absolute; top: 132px; left: 50%; transform: translateX(-50%); background: rgba(16,30,49,.86); color: #fff7da; border-radius: 16px; padding: 7px 14px; max-width: 90vw; text-align: center; font-size: 13px; z-index: 3; }
+.survival-threat-layer { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.survival-threat { position: absolute; transform: translate(-50%,-50%); color: #ffd05a; display: grid; justify-items: center; gap: 7px; white-space: nowrap; }
+.survival-threat.hit { color: #ff667b; }
+.survival-threat i { display: block; width: 45px; height: 26px; background: currentColor; clip-path: polygon(50% 0,100% 100%,50% 70%,0 100%); transform: rotate(var(--threat-angle)); filter: drop-shadow(0 0 5px currentColor); }
+.survival-threat b { padding: 4px 9px; background: rgba(16,24,39,.92); border-radius: 12px; font-size: 13px; }
+.survival-upgrades { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.survival-hit-vignette { z-index: 2; }
+.survival-upgrade { max-height: 80dvh; overflow-y: auto; }
+.survival-room-panel { max-height: 80dvh; overflow-y: auto; }
+.survival-room-panel input, .survival-room-panel select { padding: 10px; border-radius: 10px; max-width: 90%; margin: 6px; }
+.survival-room-panel > .btn { margin: 6px; }
+.survival-room-list { display: grid; gap: 8px; margin-top: 14px; }
+.survival-room-error { color: #ad3b55; }
+.survival-team { position: absolute; left: 14px; top: 174px; padding: 10px 12px; border-radius: 12px; color: white; background: #172a40dd; font-size: 12px; line-height: 1.8; z-index: 3; max-width: 40vw; }
+.survival-coop-action { position: absolute; left: 50%; bottom: 75px; transform: translateX(-50%); padding: 9px 16px; border-radius: 14px; background: #16283cdd; color: #ffe99a; z-index: 5; }
+.survival-coop-action:empty { display: none; }
+.survival-friend-label { position: absolute; transform: translate(-50%,-100%); color: #dbfff3; background: #172a40b9; padding: 3px 7px; border-radius: 7px; font-size: 12px; pointer-events: none; }
+.survival-lock-mouse { position: absolute; left: 50%; top: 174px; transform: translateX(-50%); pointer-events: auto; z-index: 6; }
+@media(max-width:600px) { .survival-upgrades { grid-template-columns: 1fr; } .survival-threat b { font-size: 11px; } .survival-experience { top: 85px; width: 88vw; } .survival-status { top: 143px; font-size: 11px; } .survival-team, .survival-lock-mouse { top: 190px; } }

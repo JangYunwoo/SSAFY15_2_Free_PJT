@@ -1,0 +1,66 @@
+package com.ssafy.seoulisland.survival;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import java.net.URI;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.web.socket.*;
+import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import com.ssafy.seoulisland.mvp.ApiProblem;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+class SurvivalServiceTest {
+    final JsonMapper mapper=JsonMapper.builder().build();
+    final SurvivalService service=new SurvivalService(mapper);
+    PlayerPrincipal player(){return new PlayerPrincipal(UUID.randomUUID(),UUID.randomUUID(),"테스터");}
+    ObjectNode art(){
+        ObjectNode art=mapper.createObjectNode();var pixels=art.putArray("pixels");
+        for(int i=0;i<64*40*4;i++)pixels.add(i%4==3&&i<100?255:0);
+        art.putObject("grip").put("x",.2).put("y",.5);art.putObject("muzzle").put("x",.8).put("y",.5);return art;
+    }
+    @Test void oneRoomPerPlayerAndOldLeaveCannotRemoveNewRoom(){
+        var p=player();var first=service.create(p,"첫 방",4,art(),null);UUID old=(UUID)first.get("id");
+        assertThatThrownBy(()->service.create(p,"중복 방",4,art(),null)).isInstanceOf(ApiProblem.class);
+        service.leave(p.playerId(),old);var second=service.create(p,"새 방",2,art(),null);service.leave(p.playerId(),old);
+        assertThat(service.me(p.playerId()).get("id")).isEqualTo(second.get("id"));
+    }
+    @Test void roomCapacityAndSameMemberJoinAreEnforced(){
+        var a=player();var b=player();var c=player();UUID id=(UUID)service.create(a,"두 명",2,art(),null).get("id");
+        service.join(b,id,art(),null);service.join(b,id,art(),null);
+        assertThat(service.room(id).players).hasSize(2);assertThatThrownBy(()->service.join(c,id,art(),null)).isInstanceOf(IllegalArgumentException.class);
+    }
+    @Test void expiredUnconnectedWaitingMemberDoesNotLeaveOrphanMembership(){
+        var p=player();UUID id=(UUID)service.create(p,"연결 대기",2,art(),null).get("id");
+        service.room(id).member(p.playerId()).detachedAt=System.currentTimeMillis()-31_000;service.tick();
+        assertThat(service.membership).doesNotContainKey(p.playerId());assertThat(service.rooms).doesNotContainKey(id);
+    }
+    @Test void disabledScopeMayBeBlankButEnabledScopeMustHaveInk(){
+        var a=art();var scope=a.putObject("scope").put("enabled",false);var pixels=scope.putArray("pixels");for(int i=0;i<64*40*4;i++)pixels.add(0);
+        SurvivalService.validateArt(a);scope.put("enabled",true);
+        assertThatThrownBy(()->SurvivalService.validateArt(a)).isInstanceOf(IllegalArgumentException.class);
+    }
+    @Test void malformedArtAndScopeBodyAreRejectedBeforeBroadcast(){
+        var a=art();((tools.jackson.databind.node.ArrayNode)a.get("pixels")).set(0,mapper.getNodeFactory().numberNode(4294967296L));
+        assertThatThrownBy(()->SurvivalService.validateArt(a)).isInstanceOf(IllegalArgumentException.class);
+        var invalid=art();var scope=invalid.putObject("scope").put("enabled",false);scope.set("pixels",art().get("pixels"));scope.putArray("bodyPixels").add(0);
+        assertThatThrownBy(()->SurvivalService.validateArt(invalid)).isInstanceOf(IllegalArgumentException.class);
+    }
+    WebSocketSession socket(String id,PlayerPrincipal p,UUID room) {
+        var s=mock(WebSocketSession.class);when(s.getId()).thenReturn(id);when(s.isOpen()).thenReturn(true);when(s.getUri()).thenReturn(URI.create("ws://localhost/ws/survival/"+room));
+        if(p!=null)when(s.getPrincipal()).thenReturn(UsernamePasswordAuthenticationToken.authenticated(p,null,List.of()));return s;
+    }
+    @Test void anonymousAndNonMemberCannotAttach() throws Exception {
+        var p=player();UUID room=(UUID)service.create(p,"방",4,art(),null).get("id");var handler=new SurvivalSocket(service,mapper);
+        var anon=socket("anon",null,room);handler.afterConnectionEstablished(anon);verify(anon).close(argThat(status->status.getCode()==4401));
+        var stranger=socket("other",player(),room);handler.afterConnectionEstablished(stranger);verify(stranger).close(argThat(status->status.getCode()==4403));assertThat(service.connections).isEmpty();
+    }
+    @Test void websocketUsesAuthenticatedMemberAndIgnoresPayloadIdentity() throws Exception {
+        var a=player();var b=player();UUID room=(UUID)service.create(a,"방",4,art(),null).get("id");service.join(b,room,art(),null);
+        var socket=socket("a",a,room);service.attach(room,a,socket);
+        service.receive("a",mapper.createObjectNode().put("t","ready").put("ready",true).put("playerId",b.playerId().toString()));
+        assertThat(service.room(room).member(a.playerId()).ready).isTrue();assertThat(service.room(room).member(b.playerId()).ready).isFalse();verify(socket,atLeastOnce()).sendMessage(any(TextMessage.class));
+    }
+}

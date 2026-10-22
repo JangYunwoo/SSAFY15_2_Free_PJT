@@ -16,7 +16,7 @@ export function expireSession() { invalidateSession(); expired?.(); }
 export const newKey = () => crypto.randomUUID();
 const AUTH_PATHS = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/csrf', '/me'];
 const needsCsrf = (method, path) => !['GET', 'HEAD'].includes(method)
-  && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|reports(?:\?|$)|me\/design-applications(?:\/|$)|admin\/(design-versions|players)(?:\/|$)|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/build(?:\/|$))/.test(path);
+  && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|survival(?:\/|$)|reports(?:\?|$)|me\/design-applications(?:\/|$)|admin\/(design-versions|players)(?:\/|$)|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/build(?:\/|$))/.test(path);
 
 async function request(method, path, body, key, timeout, token, options = {}) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeout);

@@ -512,12 +512,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
       const resultOpen = !!ui.get().result;
       if (e.code === 'Enter' && resultOpen) exitMini();
-      else if (e.code === 'Escape' && !resultOpen) quitMini();
+      else if (e.code === 'Escape' && !resultOpen && !e.repeat) { if (!mini.handleEscape?.()) quitMini(); }
       else if (!e.repeat && !resultOpen && mini.state !== 'choose') mini.keyDown(e.code);
     }
   }
   const onKeyUp = (e) => { if (e.code === PTT_KEY) voice.setPushToTalk(false); keys.delete(e.code); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(); };
-  const onBlur = () => { keys.clear(); coop.release(); if (navigation?.automatic) stopNavigation(); };
+  const onBlur = () => { keys.clear(); voice.setPushToTalk(false); coop.release(); if (mode === 'mini') mini?.cancelInput?.(); if (navigation?.automatic) stopNavigation(); };
   const onWheel = (e) => {
     if (e.target !== canvas) return;
     if (mode === 'world') cam.dist = THREE.MathUtils.clamp(cam.dist + e.deltaY * 0.01 * ACTOR, 7 * ACTOR, 28);
@@ -1124,6 +1124,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const onDown = (e) => {
     if (ui.get().exitConfirm) return;
     canvas.focus({ preventScroll: true });
+    if (mode === 'mini' && e.button === 2 && mini.secondaryDown) { mini.secondaryDown(e); return; }
     if (mode === 'mini' && e.button === 0) { mini.pointerDown(e, innerWidth, innerHeight); return; }
     if (mode === 'make') { Object.assign(drag, { on: true, x: e.clientX, y: e.clientY }); makeView.dragging = true; canvas.classList.add('grabbing'); return; }
     if (mode === 'interior' && interior?.editMode && e.button === 0 && !ui.get().propertyPanel) {
@@ -1998,6 +1999,23 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mapFocus = { x, z, label }; mmv.big = Math.max(mmv.big, 2.5 * WORLD_SCALE); mmv.cx = x; mmv.cz = z; // 그 자리를 가운데에 크게
     },
     closeBag() { ui.set({ bag: null }); },
+    openSurvival() {
+      if (mode !== 'world') return;
+      if (car.driving || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
+      closeDialog(); stopNavigation(); keys.clear();
+      ui.set({ bag: null, questLog: null, garage: null, ranking: null, phone: null, photo: null });
+      miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('survival');
+      transition(() => setMode('mini'));
+    },
+    openSurvivalCoop() {
+      if (mode !== 'world') return;
+      if (!save.authenticated) { toast('로그인한 뒤 협동 생존에 참가해 주세요'); return; }
+      if (car.driving || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
+      closeDialog(); stopNavigation(); keys.clear(); coop.release();
+      ui.set({ bag: null, questLog: null, garage: null, ranking: null, phone: null, photo: null });
+      miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('survivalcoop');
+      transition(() => setMode('mini'));
+    },
     // 📱 폰: app = null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail' — 다른 창을 여는 앱은 폰을 닫고 그 창을 엶
     openPhone(app = null) {
       if (mode !== 'world' && mode !== 'interior') return;
@@ -2445,6 +2463,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('contextmenu', onCtx);
       mm.removeEventListener('wheel', mmWheel); mm.removeEventListener('pointerdown', mmDown); mm.removeEventListener('pointermove', mmMove); mm.removeEventListener('pointerup', mmUp); mm.removeEventListener('pointercancel', mmCancel);
       renderer.dispose();
+      for (const game of Object.values(games)) game.dispose?.();
     },
   };
   const offExpired = onSessionExpired(() => {
