@@ -233,7 +233,7 @@ class PropertyEconomyMigrationPostgresTest {
 
     @Test void catalog_upgrade_preserves_owned_records_and_accrued_value() throws Exception {
         String schema = "catalogmig_" + UUID.randomUUID().toString().replace("-", "");
-        flyway(schema, "47").migrate();
+        flyway(schema,"49").migrate();
         try (Connection c = source.getConnection()) {
             String original = c.getSchema();
             try {
@@ -251,7 +251,7 @@ class PropertyEconomyMigrationPostgresTest {
                     before.put(table,rows(c,"SELECT to_jsonb(t)::text FROM " + table + " t ORDER BY 1"));
                 double oldValue=Double.parseDouble(rows(c,"SELECT EXTRACT(EPOCH FROM(now()-pi.income_calculated_at))*(pc.income_per_minute-pc.maintenance_per_minute)/60 FROM property_instances pi JOIN property_parcels pp ON pp.id=pi.parcel_id JOIN property_class_configs pc ON pc.property_class=pp.property_class WHERE pi.owned_asset_id='" + HOUSE + "'").get(0));
 
-                assertThat(flyway(schema,"48").migrate().migrationsExecuted).isEqualTo(1);
+                assertThat(flyway(schema,"50").migrate().migrationsExecuted).isEqualTo(1);
 
                 for (var entry : before.entrySet())
                     assertThat(rows(c,"SELECT to_jsonb(t)::text FROM " + entry.getKey() + " t ORDER BY 1")).as(entry.getKey()).isEqualTo(entry.getValue());
