@@ -59,7 +59,9 @@ public final class SaveDtos {
             String appearanceKind,
             boolean customizable,
             UUID activeCustomizationId,
-            String bodyClass) {
+            String bodyClass,
+            String grade,
+            String modelCode) {
     }
 
     public record ActiveVehicleRequest(
