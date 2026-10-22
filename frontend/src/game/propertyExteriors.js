@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Merger } from './city.js';
 import { hanokHouse } from './hanokHouse.js';
 
-export const EXTERIOR_NAMES = { LAND:'빈 토지',HANOK:'기와 주택',COTTAGE:'정원 주택',LOFT:'테라스 주택',GARAGE:'차고',WORKSHOP:'정비소',APT_301:'하늘아파트 301호',APT_302:'하늘아파트 302호',APT_501:'하늘아파트 501호',FARM_GARDEN:'작은 텃밭',FARM_RIVER:'물길 농지',FARM_FIELD:'너른 밭',FARM_ORCHARD:'과수 농지' };
+export const EXTERIOR_NAMES = { LAND:'빈 토지',HANOK:'기와 주택',COTTAGE:'정원 주택',LOFT:'테라스 주택',GARAGE:'차고',WORKSHOP:'정비소',APT_301:'하늘아파트 301호',APT_302:'하늘아파트 302호',APT_501:'하늘아파트 501호',OFFICE_601:'리프 오피스텔 601호',OFFICE_602:'리프 오피스텔 602호',FARM_GARDEN:'작은 텃밭',FARM_RIVER:'물길 농지',FARM_FIELD:'너른 밭',FARM_ORCHARD:'과수 농지' };
 
 // 한옥은 서울섬의 실제 한옥 생성기를 공유한다. 나머지는 기능별 건축 외관이다.
 export function makePropertyExterior(style = 'HANOK') {
@@ -51,6 +51,26 @@ export function makePropertyExterior(style = 'HANOK') {
       m.box(.04,.53,.2,'#f5f0df',x,y,1.16);
     }
     for(const x of [-2,2]) m.sphere(.32,'#739762',x,.4,1.4);
+  } else if(style.startsWith('OFFICE_')) {
+    const unit=style.slice(7),floor=Number(unit[0]),column=Number(unit[2])-1;
+    m.box(4.6,.14,3.6,'#c8c4b1',0,.15,0);
+    m.box(3.2,6,2.45,'#e6e2d2',-.2,3.2,-.2);
+    m.box(.65,5.8,2.5,'#83a9a5',1.1,3.2,-.2);
+    m.box(3.5,.2,2.7,'#607f79',-.2,6.25,-.2);
+    m.box(.7,.85,.15,'#6b9895',-.2,.65,1.1);
+    m.box(1.35,.12,.65,'#8da6a0',-.2,1.15,1.2);
+    for(let level=1;level<=6;level++) for(let col=0;col<2;col++) {
+      const x=-1+col*1.35,y=.6+level*.85,selected=level===floor&&col===column;
+      m.box(1.08,.68,.12,selected?'#b49a66':'#6d9391',x,y,1.06);
+      m.box(.94,.55,.14,selected?'#ffe2a0':'#b1d1d0',x,y,1.1);
+      m.box(.04,.55,.17,'#ece7d6',x,y,1.15);
+    }
+    for(const z of [-.75,.35])m.box(.08,4.8,.65,'#accdc9',1.46,3.5,z);
+    for(const x of [-1,.15,1]) {
+      m.box(.45,.18,.45,'#ac9b78',x,6.44,-.3);
+      m.sphere(.27,'#80a16b',x,6.75,-.3);
+    }
+    for(const x of [-1.8,1.85])m.sphere(.28,'#7c9b69',x,.45,1.45);
   } else if(style==='LOFT') {
     m.box(3.3,2.65,2.4,'#e8ded1',0,1.4,-.2);
     m.box(3.65,.18,2.7,'#697c74',0,2.8,-.2);

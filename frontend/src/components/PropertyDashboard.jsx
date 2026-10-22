@@ -4,6 +4,7 @@ import PropertyIntroduction from './PropertyIntroduction.jsx';
 import { blockerText } from '../game/housing.js';
 import { isBrowsableProperty, marketSeries, PROPERTY_CATEGORIES, propertyAssets, quoteChange } from '../game/propertyDashboard.js';
 import apartmentArt from '../assets/property/apartment.svg';
+import officetelArt from '../assets/property/officetel.svg';
 import farmlandArt from '../assets/property/farmland.svg';
 import homeArt from '../assets/property/home.svg';
 import coinArt from '../assets/property/coin.svg';
@@ -11,7 +12,7 @@ import keyArt from '../assets/property/key.svg';
 import '../styles/property-dashboard.css';
 
 const fmt = n => Number(n || 0).toLocaleString('ko-KR');
-const STICKERS = { farmland:farmlandArt, apartment:apartmentArt, home:homeArt, wallet:coinArt, coin:coinArt, key:keyArt };
+const STICKERS = { officetel:officetelArt, farmland:farmlandArt, apartment:apartmentArt, home:homeArt, wallet:coinArt, coin:coinArt, key:keyArt };
 
 // Hand-drawn sticker assets for spaces/actions; quiet line icons for utilities.
 export function PropertyIcon({ name, size = 24 }) {
@@ -24,7 +25,7 @@ export function PropertyIcon({ name, size = 24 }) {
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.arrow}</svg>;
 }
-const classIcon = p => p.propertyClass==='FARMLAND'?'farmland':p.propertyClass==='APARTMENT'?'apartment':'home';
+const classIcon = p => p.propertyClass==='OFFICETEL'?'officetel':p.propertyClass==='FARMLAND'?'farmland':p.propertyClass==='APARTMENT'?'apartment':'home';
 const saleBlocker = b => ['PROPERTY_HAS_VEHICLES','VEHICLE_CAPACITY_EXCEEDED'].includes(b.code) ? '현재 이 부동산은 판매할 수 없는 상태예요.' : blockerText(b);
 
 function PriceChart({ market, loading, error, onRetry, price }) {

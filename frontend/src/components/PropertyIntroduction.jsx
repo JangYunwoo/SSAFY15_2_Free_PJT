@@ -1,4 +1,5 @@
 import apartmentPostcard from '../assets/property/apartment-postcard.svg';
+import officetelPostcard from '../assets/property/officetel-postcard.svg';
 import farmlandPostcard from '../assets/property/farmland-postcard.svg';
 import homePostcard from '../assets/property/home-postcard.svg';
 import deedSeal from '../assets/property/deed-seal.svg';
@@ -22,7 +23,7 @@ export default function PropertyIntroduction({ property:p, ownerName, busy, mess
     </header>
     <div className="estate-intro-body" role="region" aria-label="부동산 소개 내용" tabIndex={0}>
       <figure className="estate-postcard">
-        <img className="estate-postcard-art" src={farmland?farmlandPostcard:p.propertyClass==='APARTMENT'?apartmentPostcard:homePostcard} alt={`${kind} 소개 일러스트`}/>
+        <img className="estate-postcard-art" src={farmland?farmlandPostcard:p.propertyClass==='OFFICETEL'?officetelPostcard:p.propertyClass==='APARTMENT'?apartmentPostcard:homePostcard} alt={`${kind} 소개 일러스트`}/>
         <figcaption><b>{kind} · {farmland?'경작 전용':'건물 포함'}</b><span>{p.district || '서울섬'}</span></figcaption>
         <img className="estate-deed-seal" src={deedSeal} alt="" aria-hidden="true"/>
         <p>이 공간에서 시작하는 나의 서울섬 생활</p>

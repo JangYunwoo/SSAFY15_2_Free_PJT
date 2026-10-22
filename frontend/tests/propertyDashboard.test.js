@@ -51,3 +51,9 @@ test('farmland is browsable without making old buildable vacant land visible',()
   assert.equal(isBrowsableProperty({propertyClass:'LAND',developmentStage:'LAND'}),false);
   assert.deepEqual(propertyAssets([{parcelId:'farm',propertyClass:'FARMLAND',purchasePrice:1200,status:'ACTIVE',netIncomePerMinute:4,claimableIncome:8}],[]),{propertyValue:1200,claimable:8,perMinute:4});
 });
+
+test('completed officetel units appear as a separate category and count toward asset income',()=>{
+  assert.equal(isBrowsableProperty({propertyClass:'OFFICETEL',developmentStage:'BUILT'}),true);
+  assert.equal(isBrowsableProperty({propertyClass:'OFFICETEL',developmentStage:'LAND'}),false);
+  assert.deepEqual(propertyAssets([{parcelId:'office',propertyClass:'OFFICETEL',purchasePrice:5200,status:'ACTIVE',netIncomePerMinute:17,claimableIncome:34}],[]),{propertyValue:5200,claimable:34,perMinute:17});
+});
