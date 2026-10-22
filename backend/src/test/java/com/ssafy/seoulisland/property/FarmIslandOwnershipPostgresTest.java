@@ -75,7 +75,7 @@ class FarmIslandOwnershipPostgresTest {
         db.sql("INSERT INTO item_definitions(code,name,item_type,base_price,stackable,tradable) VALUES('SEED_LETTUCE','상추 씨앗','RESOURCE',20,TRUE,FALSE) ON CONFLICT(code) DO NOTHING").update();
         db.sql("INSERT INTO coin_transactions(player_id,amount,balance_after,reason_type,reason_id) VALUES(?,-400,100000,'FARM_EXPAND',?)").params(p,asset).update();
         String migration;
-        try(var resource=getClass().getResourceAsStream("/db/migration/V56__farm_island_ownership.sql")) {
+        try(var resource=getClass().getResourceAsStream("/db/migration/V58__farm_island_ownership.sql")) {
             migration=new String(resource.readAllBytes(),StandardCharsets.UTF_8);
         }
         db.sql(migration).update();
