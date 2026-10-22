@@ -138,3 +138,11 @@
 .vc-step-now:focus-visible { outline: 2px dashed var(--green); outline-offset: 2px; }
 .vc-drive { display: flex; flex-direction: column; gap: 4px; }
 .vc-section h4 { margin: 0; font-size: 14px; }
+/* 12단계: 디자인 장터 */
+.vc-market { border: 2px solid var(--chip); border-radius: 14px; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; }
+.vc-market summary { cursor: pointer; font-weight: 700; }
+.vc-market-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.vc-market-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.vc-market-item small.warn { color: #b45309; }
+.vc-swatch { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.2); display: inline-block; }
+.vc-price { font: inherit; width: 7em; padding: 4px 10px; border-radius: 999px; border: 2px solid var(--chip); }

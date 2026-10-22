@@ -74,7 +74,7 @@ public class PropertyService {
      * 매 구매는 새 property_instances 행이고, 수익 커서는 지금(DB 시각)에서 시작한다.
      */
     public Map<String, Object> buyParcel(UUID p, UUID parcelId, UUID op) {
-        var parcel = db.sql("SELECT base_price, sale_status, property_type FROM property_parcels WHERE id=? AND property_class<>'SHOP' FOR UPDATE")
+        var parcel = db.sql("SELECT base_price, sale_status, property_type FROM property_parcels WHERE id=? AND property_class NOT IN ('SHOP','FARMLAND') AND parcel_code NOT LIKE 'FARMISLAND-F%' FOR UPDATE")
                 .param(parcelId).query((rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3)}).optional()
                 .orElseThrow(() -> new ApiProblem(404, "PARCEL_NOT_FOUND", "없는 집입니다."));
         long price = (long) parcel[0];
@@ -349,7 +349,7 @@ public class PropertyService {
             JOIN property_instances pi ON pi.owned_asset_id = oa.id
             JOIN property_parcels pp ON pp.id = pi.parcel_id
             WHERE si.id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status='ACTIVE'
-              AND pi.released_at IS NULL AND pp.development_stage='BUILT'
+              AND pi.released_at IS NULL AND pp.development_stage='BUILT' AND pp.property_class<>'FARM'
             """ + (lock ? (ownerOnly ? " FOR UPDATE OF si,oa" : " FOR SHARE OF si,oa") : "")).param(spaceId)
                 .query((rs, i) -> new Space(rs.getObject("id", UUID.class), rs.getObject("property_id", UUID.class), rs.getObject("owner", UUID.class), rs.getString("name"),
                         rs.getString("property_type"), rs.getLong("layout_version"), json.readTree(rs.getString("allowance")),rs.getString("exterior_style")))

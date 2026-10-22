@@ -81,6 +81,7 @@ export class FarmField {
     this.data = null;          // 서버 /me/farms 마지막 응답
     this.skew = 0;             // 서버 시각 − 내 시각
     this.loading = false;
+    this.loadGeneration = 0;
     this.lastLoad = -Infinity;
     this.wasOnIsland = false; this.wasNearFarmer = false;
     this.root = new THREE.Group(); this.root.name = 'farm-crops';
@@ -103,9 +104,10 @@ export class FarmField {
     if (!this.member || this.loading) return;
     if (!force && performance.now() - this.lastLoad < REFRESH_GAP_MS) return;
     this.loading = true; this.lastLoad = performance.now();
-    try { const r = await farmApi.mine(); if (this.member) this.apply(r); }
+    const generation = this.loadGeneration;
+    try { const r = await farmApi.mine(); if (this.member && generation === this.loadGeneration) this.apply(r); }
     catch { /* 서버 꺼짐: 마지막 모습 유지 */ }
-    finally { this.loading = false; }
+    finally { if (generation === this.loadGeneration) this.loading = false; }
   }
 
   /** 서버 응답 반영. 폰 농장 앱에서 바꾼 결과도 여기로 ({ farm } 하나 · { inventory } 만 와도 됨) */
@@ -120,6 +122,8 @@ export class FarmField {
   }
 
   reset() {
+    this.loadGeneration++;
+    this.loading = false;
     this.data = null; this.lastLoad = -Infinity;
     this.rebuild();
   }

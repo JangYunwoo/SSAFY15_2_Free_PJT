@@ -137,6 +137,21 @@ headless 창은 `document.hasFocus()` 가 false 라서 하네스에서 true 로 
 | 30m: 구독 해제 | PASS |
 | 끄기: 상태 off · audio/리스너/타이머/DOM 0 | PASS |
 
+## 운영 배포 (EC2)
+
+파일: [`deploy/livekit/`](../deploy/livekit/). LiveKit 은 백엔드와 같은 EC2 에서 host 네트워크로 돌리고, 시그널링만 nginx 의 기존 HTTPS 를 탄다.
+도메인·인증서를 새로 만들지 않는다.
+
+| 순서 | 할 일 | 비고 |
+|---|---|---|
+| 1 | `.env` 에 `VOICE_ENABLED=true` · `LIVEKIT_URL=wss://<도메인>/livekit` · `LIVEKIT_API_KEY` · `LIVEKIT_API_SECRET` | key/secret 은 `openssl rand -hex 32` 로 새로. dev 값 금지 |
+| 2 | `docker compose -f deploy/livekit/compose.yml --env-file .env up -d` | 백엔드와 같은 key/secret 을 읽는다 |
+| 3 | nginx HTTPS `server {}` 에 `include .../deploy/livekit/nginx-livekit.conf;` → `nginx -t && systemctl reload nginx` | 7880 은 외부에 열지 않는다 |
+| 4 | 보안 그룹 · `ufw` 에 **TCP 7881**, **UDP 50000-50100** 인바운드 허용 | 미디어 경로. 막히면 연결은 되는데 소리가 안 들린다 |
+| 5 | 백엔드 재시작 → 로그인한 브라우저 두 개(다른 네트워크 권장)로 🔇 보이스 → B 누르고 말하기 | |
+
+점검: `curl -s https://<도메인>/livekit/` 가 `OK` 를 주면 시그널링 경로가 산 것이다. 소리만 안 들리면 4번(UDP·TCP 7881)부터 본다.
+
 ## 남은 제한
 
 - client-side 근접 판정은 사생활 보안 경계가 아니다 (위 안내).

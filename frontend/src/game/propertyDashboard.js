@@ -1,9 +1,10 @@
 // Dashboard calculations use server quotes only. Cash and property values are shown
 // separately because this view does not load bank debt or vehicle resale values.
-export const PROPERTY_CATEGORIES = { HOME: '주택', APARTMENT: '아파트', OFFICETEL: '오피스텔', FARMLAND: '농지' };
+export const PROPERTY_CATEGORIES = { HOME: '주택', APARTMENT: '아파트', OFFICETEL: '오피스텔', FARM: '농장섬' };
 
 export function isBrowsableProperty(property) {
-  return (property?.developmentStage !== 'LAND' || property?.propertyClass === 'FARMLAND') && Object.hasOwn(PROPERTY_CATEGORIES, property?.propertyClass);
+  return property?.developmentStage !== 'LAND' && Object.hasOwn(PROPERTY_CATEGORIES, property?.propertyClass)
+    && (property.propertyClass !== 'FARM' || property.parcelCode === 'FARMISLAND');
 }
 
 export function propertyAssets(mine, parcels) {

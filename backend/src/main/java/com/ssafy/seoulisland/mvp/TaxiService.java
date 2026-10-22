@@ -38,7 +38,7 @@ public class TaxiService {
             long balance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
             if(parcelId!=null) {
                 boolean owned=db.sql("""
-                    SELECT EXISTS(SELECT 1 FROM property_instances pi JOIN owned_assets oa ON oa.id=pi.owned_asset_id JOIN property_parcels pp ON pp.id=pi.parcel_id AND pp.property_class IN ('HOME','APARTMENT','OFFICETEL','FARMLAND')
+                    SELECT EXISTS(SELECT 1 FROM property_instances pi JOIN owned_assets oa ON oa.id=pi.owned_asset_id JOIN property_parcels pp ON pp.id=pi.parcel_id AND pp.property_class IN ('HOME','APARTMENT','OFFICETEL','FARM')
                     WHERE pi.parcel_id=? AND pi.released_at IS NULL AND oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE')
                     """).params(parcelId,p).query(Boolean.class).single();
                 if(!owned) throw new ApiProblem(403,"PROPERTY_NOT_OWNED","운영 중인 내 부동산만 무료로 갈 수 있어요.");
