@@ -60,6 +60,13 @@ export async function chassisLook(detail, chassis, { templateLoader = sharedTemp
   return buildLookBody(template, doc, { uploads, grade: chassis.grade }); // 편집기 "주행 모습" 과 같은 함수
 }
 
+/** 캐시 없이 새 몸체 하나 (카트 레이스처럼 섬 차와 따로 쓰고 따로 버릴 때 — 14단계) */
+export function buildProceduralBody(detail, opts = {}) {
+  const chassis = chassisOf(detail.vehicleTemplate?.model);
+  return chassis.bodyClass !== 'OPEN' ? chassisLook(detail, chassis, opts)
+    : composeLook(detail, opts).then(({ template, doc, sides, fallback }) => marked(buildCustomizedBody(template, doc, sides), fallback));
+}
+
 const MAX = 4;
 const cache = new Map(); // key → Promise<Object3D>
 export function loadProceduralBody(detail, opts = {}) {
@@ -67,8 +74,7 @@ export function loadProceduralBody(detail, opts = {}) {
   const key = `${lookOf(detail).key}|${chassis.bodyClass}|${chassis.grade}`;
   let hit = cache.get(key);
   if (hit) { cache.delete(key); cache.set(key, hit); return hit; }
-  hit = chassis.bodyClass !== 'OPEN' ? chassisLook(detail, chassis, opts)
-    : composeLook(detail, opts).then(({ template, doc, sides, fallback }) => marked(buildCustomizedBody(template, doc, sides), fallback));
+  hit = buildProceduralBody(detail, opts);
   hit.catch(() => cache.delete(key));
   cache.set(key, hit);
   while (cache.size > MAX) cache.delete(cache.keys().next().value);
