@@ -13,7 +13,7 @@ import { buildGangwonCasino } from './gangwonCasino.js';
 import { buildFarmIsland } from './farmIslandScene.js';
 import { onFarmIsland } from './farmIsland.js';
 import { buildVillagers } from './npcs.js';
-import { buildProps } from './props.js';
+import { buildProps, PROP_ROAD_EDGE } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
 import { passableAt, clearOfColliders } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
@@ -166,8 +166,8 @@ function groundDetailMat(m) {
 const LAMP_ROAD_CLEAR = 0.75;
 // 나무 줄기가 차도 칸에서 떨어질 거리
 const TREE_ROAD_CLEAR = 0.5;
-// 그린 차도 경계에서 가로등·나무 줄기까지 (roadEdge 기준)
-const LAMP_EDGE_CLEAR = 0.5, TREE_EDGE_CLEAR = 0.45;
+// 그린 차도 경계에서 가로등·나무 줄기까지 (roadEdge 기준 · 길가 소품 공통 PROP_ROAD_EDGE)
+const LAMP_EDGE_CLEAR = PROP_ROAD_EDGE, TREE_EDGE_CLEAR = PROP_ROAD_EDGE;
 // (x, z) 에서 r 안에 시멘트 차도 칸(roadClass)의 사각형이 있는지
 function nearRoadTile(m, x, z, r) {
   if (!m.roadClass) return false;
@@ -770,7 +770,8 @@ export class World {
       const k = m.i(tx, tz);
       if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK) continue;
       if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k) || !clearOfResidences(x, z, 0.4)) continue; // 세 송이가 ±0.35 퍼짐
-      for (let j = 0; j < 3; j++) fpos.push([x + (r() - 0.5) * 0.7, z + (r() - 0.5) * 0.7]);
+      // 송이마다 그린 차도 경계(연석 포함)에서 PROP_ROAD_EDGE 넘게 떨어진 자리만 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 들어옴)
+      for (let j = 0; j < 3; j++) { const fx = x + (r() - 0.5) * 0.7, fz = z + (r() - 0.5) * 0.7; if (this.roadEdge(fx, fz) >= PROP_ROAD_EDGE) fpos.push([fx, fz]); }
     }
     // 꽃마다 난수 하나로 종류·색을 고름 (난수 개수는 예전과 같게 → 뒤에 오는 배치가 안 바뀜)
     //  30%: 하얀·연분홍 코스모스 · 70%: 빨강·노랑·분홍·크림 튤립
