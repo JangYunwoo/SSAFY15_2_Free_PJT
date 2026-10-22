@@ -1,7 +1,7 @@
 # 레이스 랭킹 · 카트 고스트 API (17단계)
 
 코드: `com.ssafy.seoulisland.racing` (`RaceBoardController`, `RaceBoardService`, `RaceBoardDtos`) · `kart/KartGhostService` (+ `KartRaceController`).
-마이그레이션: `V55__race_boards_and_ghosts.sql` (보드 부분 인덱스 2개 · `kart_ghosts`). 모두 회원 전용(세션).
+마이그레이션: `V56__race_boards_and_ghosts.sql` (보드 부분 인덱스 2개 · `kart_ghosts`). 모두 회원 전용(세션).
 
 ## 랭킹
 
