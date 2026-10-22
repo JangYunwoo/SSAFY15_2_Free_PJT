@@ -1,0 +1,20 @@
+{
+  "asset": "seodaemun_prison_interior",
+  "blender": "5.2.2 LTS",
+  "triangles": 64724,
+  "render_meshes": 57,
+  "glb_bytes": 5407784,
+  "dimensions_blender_xyz_m": [
+    13.6,
+    40.125,
+    10.33
+  ],
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-inspired interior, inferred floor plan; 28 cells, two galleries, central staircase, three wooden compartments.",
+    "31 separate door meshes retain hinge origins; no baked animation.",
+    "Visual GLB plus companion navigation and collider suggestions; engine physics not installed."
+  ]
+}

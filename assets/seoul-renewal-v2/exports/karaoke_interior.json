@@ -1,0 +1,23 @@
+{
+  "asset": "karaoke_interior",
+  "blender": "5.2.2 LTS",
+  "triangles": 2992,
+  "render_meshes": 13,
+  "glb_bytes": 184732,
+  "dimensions_blender_xyz_m": [
+    17.22,
+    16.11,
+    4.155
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Cutaway interior; collision/navigation/runtime lighting not included."
+  ],
+  "legacy_id": "karaoke",
+  "variant": "interior",
+  "reference_log": "references/search-log.json"
+}

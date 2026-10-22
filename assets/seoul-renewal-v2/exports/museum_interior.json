@@ -1,0 +1,23 @@
+{
+  "asset": "museum_interior",
+  "blender": "5.2.2 LTS",
+  "triangles": 4944,
+  "render_meshes": 10,
+  "glb_bytes": 278976,
+  "dimensions_blender_xyz_m": [
+    20.22,
+    26.11,
+    7.355
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Cutaway interior; collision/navigation/runtime lighting not included."
+  ],
+  "legacy_id": "museum",
+  "variant": "interior",
+  "reference_log": "references/search-log.json"
+}

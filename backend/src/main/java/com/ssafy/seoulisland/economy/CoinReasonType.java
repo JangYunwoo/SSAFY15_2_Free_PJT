@@ -26,11 +26,12 @@ public enum CoinReasonType {
     LOAN_DISBURSE,
     /** 대출 상환 — 이자 먼저, 그다음 원금 (V24). */
     LOAN_REPAY,
-    /** 부동산 시간당 순수익 수령 (V27). 판매·압류 때 미수령분 자동 정산도 같은 사유다. */
+    /** 부동산 분당 순수익 수령 (V27). 판매·압류 때 미수령분 자동 정산도 같은 사유다. */
     PROPERTY_INCOME,
     /** 강원 카지노 777 게임 판돈과 당첨금 (V39). */
     CASINO_BET,
     CASINO_PRIZE,
     /** 차종 · 등급 성능 모델 구매 (V41). 계정 단위 소유, 보관 칸 안 씀. */
-    VEHICLE_MODEL_PURCHASE
+    VEHICLE_MODEL_PURCHASE,
+    PROPERTY_BUILD
 }

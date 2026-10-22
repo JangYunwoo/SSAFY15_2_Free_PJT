@@ -1,0 +1,23 @@
+{
+  "asset": "nodeul_exterior",
+  "blender": "5.2.2 LTS",
+  "triangles": 2860,
+  "render_meshes": 11,
+  "glb_bytes": 155436,
+  "dimensions_blender_xyz_m": [
+    32.0,
+    18.0,
+    6.32
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Full exterior or outdoor site; interior is a separate asset."
+  ],
+  "legacy_id": "nodeul",
+  "variant": "exterior",
+  "reference_log": "references/search-log.json"
+}

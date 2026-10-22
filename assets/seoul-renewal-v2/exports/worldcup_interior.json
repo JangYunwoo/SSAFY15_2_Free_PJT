@@ -1,0 +1,23 @@
+{
+  "asset": "worldcup_interior",
+  "blender": "5.2.2 LTS",
+  "triangles": 6064,
+  "render_meshes": 9,
+  "glb_bytes": 285764,
+  "dimensions_blender_xyz_m": [
+    35.0,
+    30.0,
+    7.82
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Cutaway interior; collision/navigation/runtime lighting not included."
+  ],
+  "legacy_id": "worldcup",
+  "variant": "interior",
+  "reference_log": "references/search-log.json"
+}

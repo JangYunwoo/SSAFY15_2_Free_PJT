@@ -5,6 +5,20 @@ import { PendingActions } from '../src/game/questActions.js';
 const response = (data, status = 200) => new Response(JSON.stringify(data), { status });
 const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
 
+test('construction and invitation mutations send session CSRF tokens', async () => {
+  invalidateSession(); const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, ...options });
+    return response(url.endsWith('/auth/csrf') ? { headerName: 'X-CSRF-TOKEN', token: 'test-property-csrf' } : { ok: true });
+  };
+  for (const [method,path] of [['POST','/me/properties/property-id/build'],['POST','/spaces/space-id/invitations'],['DELETE','/spaces/space-id/invitations'],['POST','/property-visits']]) {
+    await call(method,path);
+    const sent=requests.at(-1);
+    assert.equal(sent.credentials,'include');
+    assert.equal(sent.headers['X-CSRF-TOKEN'],'test-property-csrf');
+  }
+});
+
 test('POST sends session cookies without calling the unavailable CSRF endpoint', async () => {
   invalidateSession(); const requests = [];
   globalThis.fetch = async (url, options) => {

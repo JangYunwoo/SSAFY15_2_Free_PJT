@@ -1,0 +1,23 @@
+{
+  "asset": "namsan_exterior",
+  "blender": "5.2.2 LTS",
+  "triangles": 4408,
+  "render_meshes": 17,
+  "glb_bytes": 209688,
+  "dimensions_blender_xyz_m": [
+    22.0,
+    22.0,
+    32.92
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Full exterior or outdoor site; interior is a separate asset."
+  ],
+  "legacy_id": "namsan",
+  "variant": "exterior",
+  "reference_log": "references/search-log.json"
+}

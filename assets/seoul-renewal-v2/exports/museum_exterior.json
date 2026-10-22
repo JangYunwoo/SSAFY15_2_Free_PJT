@@ -1,0 +1,23 @@
+{
+  "asset": "museum_exterior",
+  "blender": "5.2.2 LTS",
+  "triangles": 3076,
+  "render_meshes": 11,
+  "glb_bytes": 159012,
+  "dimensions_blender_xyz_m": [
+    37.0,
+    23.1,
+    8.72
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Full exterior or outdoor site; interior is a separate asset."
+  ],
+  "legacy_id": "museum",
+  "variant": "exterior",
+  "reference_log": "references/search-log.json"
+}

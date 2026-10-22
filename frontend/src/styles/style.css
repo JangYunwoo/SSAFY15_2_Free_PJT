@@ -1484,8 +1484,8 @@ body:has(#shopPanel.wardrobe) #nameTags, body:has(#shopPanel.wardrobe) #hint { d
 /* 차고(내 차 만들기·꾸미기)를 여는 동안은 휴대폰 버튼이 창 아래 버튼을 가리지 않게 숨김 (닫기·Esc 로 나감) */
 body:has(#garage) #phoneBtn { display: none; }
 
-/* 탐색 UI: 기본 150%, ESC 메뉴에서 100~200% 조절. */
-#hud { --hud-scale: 1.5; --hud-width: calc(100vw / var(--hud-scale)); --hud-height: calc(100dvh / var(--hud-scale)); zoom: var(--hud-scale); }
+/* 탐색 UI: 기존 HUD의 110%. (150%는 화면을 너무 가려서 줄임) 확대된 레이아웃 안에서 창 크기도 제한한다. */
+#hud { --hud-scale: 1.1; --hud-width: calc(100vw / var(--hud-scale)); --hud-height: calc(100dvh / var(--hud-scale)); zoom: var(--hud-scale); }
 .hud-tl { max-width: calc(100% - 40px); }
 .hud-status-row { display: flex; align-items: center; gap: 10px; max-width: 100%; }
 .hud-status-row > .pill { min-height: 44px; }
@@ -1540,7 +1540,7 @@ body:has(#garage) #phoneBtn { display: none; }
   #hud #area { padding: 3px 5px; font-size: 12px; }
   #hud #bell { padding: 6px 8px; gap: 5px; font-size: 15px; }
   #hud #bell .offline { display: none; }
-  #hud .mapWrap:not(.big) { top: 108px; right: 10px; }
+  #hud .hud-map-column:not(.expanded) { right: 10px; }
   #hud #clock { left: 10px; bottom: 12px; padding: 8px 12px; }
   #hud #clock small { font-size: 12px; }
   #hud #pad { right: 10px; bottom: 108px; width: 126px; }
@@ -1548,4 +1548,6 @@ body:has(#garage) #phoneBtn { display: none; }
   #hud .navigation-hud { top: auto; bottom: 270px; }
   .hud-menu-items { max-width: calc(var(--hud-width) - 146px); }
 }
+/* 폰처럼 아주 좁으면 왼쪽 위 구역·벨과 부딪치니 지도+퀘스트 열 전체를 내림 (지도만 밀면 퀘스트 카드와 겹침) */
+@media (max-width: 560px) { #hud .hud-map-column:not(.expanded) { top: 108px; } }
 @media (prefers-reduced-motion: reduce) { .hud-menu-chevron { transition: none; } }
