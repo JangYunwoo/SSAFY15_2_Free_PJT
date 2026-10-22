@@ -15,6 +15,7 @@ import { HALF, STREAM_KEEP, noFillMask } from './roadPlan.js';
 import { PORTAL_H, RAMP_SAMPLES } from './railPlan.js';
 import { deadEnds, terminiOf, nearOnLine, HAIRPIN_DEG, SHORT_FOUR, wavy, linkTurns, junctionClusters, endGroups, hairpins, shortFourLane } from './roadQuality.js';
 import { simplify, rasterizeRoad, segDist } from './roadData.js';
+import { RESIDENCE_LANES, RESIDENCES, residenceBounds } from '../data/residences.js';
 
 // 원본이 바뀌었는지 알아보는 지문 (FNV-1a, 원본 JSON 문자열)
 export function roadsSourceHash(...parts) {
@@ -47,7 +48,10 @@ function densify(pts) {
 }
 
 // 랜드마크·공원 부지 (공원 안 이미 깔린 다리 진입로는 뺌)
-export const siteAt = (map, k) => map.zone[k] === ZN.LANDMARK || (map.zone[k] === ZN.PARK && map.tile[k] !== T.ROAD);
+// 주거 건물 바닥 칸 (src/data/residences.js): 랜드마크 부지처럼 도로가 지나가지 않음 (단지 길이 살린 실제 도로 토막이 건물을 가로지르지 않게)
+const RESIDENCE_SITE = new Uint8Array(NX * NZ);
+for (const b of RESIDENCES) { const r = residenceBounds(b); for (let z = Math.floor(r.z0 + HZ); z < Math.ceil(r.z1 + HZ); z++) for (let x = Math.floor(r.x0 + HX); x < Math.ceil(r.x1 + HX); x++) if (x >= 0 && z >= 0 && x < NX && z < NZ) RESIDENCE_SITE[z * NX + x] = 1; }
+export const siteAt = (map, k) => map.zone[k] === ZN.LANDMARK || (map.zone[k] === ZN.PARK && map.tile[k] !== T.ROAD) || RESIDENCE_SITE[k] === 1;
 
 // 실제 도로가 지나갈 수 있는 칸인지 (없으면 그 자리에서 끊음). why: 끊은 까닭 (보고용)
 export function roadCellBlocked(map, tx, tz) {
@@ -62,7 +66,7 @@ export function roadCellBlocked(map, tx, tz) {
   return null;
 }
 
-export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
+export function buildFromSource(map, src, { skyway = null, minor = [], residenceLanes = RESIDENCE_LANES } = {}) {
   const roads = [], report = { cut: [], dropped: [], connectors: [], long: [], trimmed: [], railCut: [], bend: [], links: [], islands: [], stream: [] };
   const key = ([x, z]) => `${Math.round(x * 1000) / 1000},${Math.round(z * 1000) / 1000}`;
   const push = (r) => { r.id = roads.length; r.from = key(r.points[0]); r.to = key(r.points.at(-1)); roads.push(r); };
@@ -372,6 +376,9 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
       report.deadLog.push(`자름 ${r.name}#${r.id} (${d.why}) ${(total - len(piece)).toFixed(1)}칸 잘라냄`); r.points = piece; report.deadEnds.trimmed++;
     }
   };
+  // 주거 단지 안 길 (src/data/residences.js): 2차선 · 끝은 주거 건물 출입구 옆 종점 (roadQuality.terminiOf)
+  //  끊긴 조각 잇기·연결로를 다 찾은 뒤에 넣음 (먼저 넣으면 단지 근처에서 잘린 실제 도로 토막이 단지 길로 이어졌다 지워지며 잇는 길만 남음)
+  for (const l of residenceLanes) push({ priority: 0, kind: 'local', name: l.name, grade: 'local', lanes: 2, halfWidth: HALF[RC.LOCAL], points: l.points.map((p) => p.slice()) });
   fixDeadEnds();
   report.passes = [];
   for (let pass = 2; pass <= NODE_PASSES; pass++) {
