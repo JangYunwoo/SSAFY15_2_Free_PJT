@@ -80,7 +80,7 @@ export default function CasinoPanel({ engine }) {
         <span className="casino-jewel" aria-hidden="true" />
         <button type="button" className="casino-start" disabled={!canSpin} onClick={() => engine?.spinCasino()}
           aria-label={state.busy ? '릴이 돌아가는 중' : hasRules ? `${state.wager.toLocaleString()}벨로 슬롯 돌리기` : '슬롯 준비 중'}>
-          <span aria-hidden="true">●</span>
+          <span aria-hidden="true" />
         </button>
         <span className="casino-jewel" aria-hidden="true" />
       </div>
@@ -88,12 +88,12 @@ export default function CasinoPanel({ engine }) {
       <div className="casino-payout-slot" aria-hidden="true" />
     </div>
     <div className="casino-footer">
-      <p className="casino-result" aria-live="polite">{state.busy ? '첫째, 둘째, 셋째 릴이 차례로 멈춥니다…'
+      <p className={`casino-result${state.error ? ' is-error' : ''}`} role={state.error ? 'alert' : undefined}
+        aria-live={state.error ? undefined : 'polite'} title={state.error || undefined}>{state.error || (state.busy ? '첫째, 둘째, 셋째 릴이 차례로 멈춥니다…'
         : state.payout == null ? '777을 맞혀 보세요!'
-          : state.payout > 0 ? `잭팟! +${state.payout.toLocaleString()}벨` : '이번에는 당첨되지 않았어요'}</p>
+          : state.payout > 0 ? `잭팟! +${state.payout.toLocaleString()}벨` : '이번에는 당첨되지 않았어요')}</p>
       {hasRules && <p className="casino-rules">1회 {state.wager.toLocaleString()}벨 · 7-7-7 당첨 {state.jackpot.toLocaleString()}벨 · 보유 {coins.toLocaleString()}벨</p>}
       {state.loading && <p className="casino-rules">게임 규칙을 불러오는 중…</p>}
-      {state.error && <p role="alert" className="casino-error">{state.error}</p>}
     </div>
   </section></>;
 }
