@@ -202,7 +202,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const games = {};
   let mini = null, miniEntry = null;
   const getGame = (id) => {
-    if (!games[id]) { games[id] = new GAMES[id]({ onEnd: showResult, onFloat: floatText, ctx: { save: S, persist: () => save.persist(), world, kart: kartCtx } }); games[id].resize(innerWidth / innerHeight); }
+    if (!games[id]) { games[id] = new GAMES[id]({ onEnd: showResult, onFloat: floatText, ctx: { save: S, persist: () => save.persist(), world, kart: kartCtx, soccerMultiplayer: () => api.openSoccerMultiplayer() } }); games[id].resize(innerWidth / innerHeight); }
     return games[id];
   };
 
@@ -2346,6 +2346,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       closeDialog(); stopNavigation(); keys.clear();
       ui.set({ bag: null, questLog: null, garage: null, ranking: null, phone: null, photo: null });
       miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('survival');
+      transition(() => setMode('mini'));
+    },
+    openSoccerMultiplayer() {
+      if (mode !== 'mini' || mini?.meta.id !== 'soccer' || mini.state !== 'choose') return;
+      if (!save.authenticated) { toast('로그인한 뒤 멀티 축구에 참가해 주세요'); return; }
+      keys.clear(); removeEventListener('keydown', mini.chooseKey); mini.leave();
+      miniEntry = { ...miniEntry, game: 'soccermulti' }; mini = getGame('soccermulti');
       transition(() => setMode('mini'));
     },
     openSurvivalCoop() {
