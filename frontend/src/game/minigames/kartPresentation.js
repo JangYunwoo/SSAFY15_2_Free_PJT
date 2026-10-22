@@ -9,6 +9,14 @@ import { CAMERA, DRIFT, KART_TUNING, toKmh } from './kartConfig.js';
 
 const el = (tag, cls, parent, text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; parent?.appendChild(e); return e; };
 
+// 미니맵 맞춤: 트랙 경계 상자를 캔버스 안(여백 8px)에 같은 배율로. 초보 코스는 예전 배율(2.2)과 거의 같음
+export function fitMap(track, w, h, margin = 8) {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const p of track.pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
+  const k = Math.min((w - margin * 2) / Math.max(1, x1 - x0), (h - margin * 2) / Math.max(1, z1 - z0));
+  return { k, ox: w / 2 - ((x0 + x1) / 2) * k, oy: h / 2 - ((z0 + z1) / 2) * k };
+}
+
 export class KartHud {
   constructor(overlay, track, colors) {
     this.track = track; this.colors = colors; this.last = {};
@@ -23,15 +31,17 @@ export class KartHud {
     this.alertEl = el('div', 'kart-alert', root);
     this.alerts = []; // { text, cls, until }
     this.root = root;
+    this.mapFit = fitMap(track, this.mm.width, this.mm.height);
     this.mapBase = this.drawTrackBase();
   }
+  mapXY(p) { const f = this.mapFit; return [f.ox + p.x * f.k, f.oy + p.z * f.k]; }
   set(key, node, value, prop = 'textContent') { if (this.last[key] === value) return; this.last[key] = value; node[prop] = value; }
   // 상황 알림 (마지막 바퀴 · checkpoint 놓침 · 복구 벌점 · 새 기록 · 역주행)
   flash(text, cls = '', seconds = 1.6, now = 0) { this.alerts = this.alerts.filter((a) => a.text !== text); this.alerts.push({ text, cls, until: now + seconds }); }
   update(v, now) {
-    this.set('rank', this.rankEl, `${v.rank}위`);
-    this.set('lap', this.lapEl, `${v.lap}/${v.laps} 바퀴`);
-    this.set('time', this.timeEl, `⏱ ${Math.ceil(v.timeLeft)}초`);
+    this.set('rank', this.rankEl, v.rankText ?? `${v.rank}위`);
+    this.set('lap', this.lapEl, v.lapText ?? `${v.lap}/${v.laps} 바퀴`);
+    this.set('time', this.timeEl, v.timeText ?? `⏱ ${Math.ceil(v.timeLeft)}초`);
     this.set('speed', this.speedEl, `${Math.round(toKmh(v.speed))} km/h`);
     const driftOn = v.driftPhase === 'ENTERING' || v.driftPhase === 'SLIDING';
     this.set('driftOn', this.driftEl, driftOn ? 'kart-gauge kart-drift on' : 'kart-gauge kart-drift', 'className');
@@ -49,20 +59,20 @@ export class KartHud {
   // 트랙 선은 한 번만 그려 두고 프레임마다 카트 점만 찍음
   drawTrackBase() {
     const c = document.createElement('canvas'); c.width = this.mm.width; c.height = this.mm.height;
-    const g = c.getContext('2d'), k = 2.2, W2 = c.width, H2 = c.height;
+    const g = c.getContext('2d'), W2 = c.width, H2 = c.height;
     g.fillStyle = 'rgba(40,60,30,0.6)'; g.fillRect(0, 0, W2, H2);
     g.strokeStyle = '#d8d8d8'; g.lineWidth = 6; g.beginPath();
-    this.track.pts.forEach((p, i) => (i ? g.lineTo(W2 / 2 + p.x * k, H2 / 2 + p.z * k) : g.moveTo(W2 / 2 + p.x * k, H2 / 2 + p.z * k))); g.closePath(); g.stroke();
-    const f = this.track.finish.p; g.fillStyle = '#fff'; g.fillRect(W2 / 2 + f.x * k - 2, H2 / 2 + f.z * k - 5, 4, 10);
+    this.track.pts.forEach((p, i) => { const [x, y] = this.mapXY(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); g.stroke();
+    const [fx, fy] = this.mapXY(this.track.finish.p); g.fillStyle = '#fff'; g.fillRect(fx - 2, fy - 5, 4, 10);
     return c;
   }
   drawMap(karts) {
-    const g = this.mm.getContext('2d'), k = 2.2, W2 = this.mm.width, H2 = this.mm.height;
+    const g = this.mm.getContext('2d'), W2 = this.mm.width, H2 = this.mm.height;
     g.clearRect(0, 0, W2, H2); g.drawImage(this.mapBase, 0, 0);
     for (let i = karts.length - 1; i >= 0; i--) {
-      const c = karts[i];
+      const c = karts[i], [x, y] = this.mapXY(c.position);
       g.fillStyle = this.colors[c.id]; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath();
-      g.arc(W2 / 2 + c.position.x * k, H2 / 2 + c.position.z * k, c.isPlayer ? 5 : 3.5, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.arc(x, y, c.isPlayer ? 5 : 3.5, 0, Math.PI * 2); g.fill(); g.stroke();
     }
   }
   dispose() { this.root.remove(); }

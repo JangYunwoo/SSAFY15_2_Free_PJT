@@ -36,10 +36,11 @@ const KART_STATE = {
   failed: '기록 저장 실패 — 같은 기록으로 다시 시도할 수 있어요',
   rejected: '기록을 저장하지 못했어요',
   guest: '손님 기록이라 이번 접속에서만 남아요',
+  practice: '연습 주행은 기록·보상 없이 끝나요',
 };
 const sec = (v) => (v == null ? '-' : `${Number(v).toFixed(2)}초`);
 function KartResult({ r, engine }) {
-  const k = r.kart, settled = k.state === 'saved' || k.state === 'guest';
+  const k = r.kart, settled = k.state === 'saved' || k.state === 'guest' || k.state === 'practice';
   return (
     <section id="resultScreen" className="screen">
       <div className="panel result-panel">

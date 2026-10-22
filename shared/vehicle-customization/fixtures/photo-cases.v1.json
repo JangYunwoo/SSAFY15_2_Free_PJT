@@ -153,6 +153,26 @@
         "errorCode": "UNSUPPORTED_IMAGE",
         "reason": "corrupt"
       }
+    },
+    {
+      "file": "photos/cropped-car.jpg",
+      "note": "차가 사진 오른쪽 밖으로 잘림",
+      "expect": {
+        "status": "FAILED",
+        "errorCode": "VEHICLE_OCCLUDED",
+        "reason": "cropped",
+        "retryable": false
+      }
+    },
+    {
+      "file": "photos/blocked-car.jpg",
+      "note": "앞을 가린 기둥에 차가 둘로 나뉨",
+      "expect": {
+        "status": "FAILED",
+        "errorCode": "VEHICLE_OCCLUDED",
+        "reason": "blocked",
+        "retryable": false
+      }
     }
   ]
 }

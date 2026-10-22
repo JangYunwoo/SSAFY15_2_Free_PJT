@@ -302,6 +302,57 @@ class KartRaceApiTest {
         assertThat(post("k1", race(raceId, 1, "90", "30")).status()).isEqualTo(200);
     }
 
+    static Map<String, Object> on(Map<String, Object> m, String track, String mode) {
+        m.put("trackId", track);
+        m.put("mode", mode);
+        return m;
+    }
+
+    @Test
+    void 트랙_모드별_기록과_타임어택_보상_0() throws Exception {
+        // 초보 그랑프리 (예전 형식 · trackId/mode 없음)
+        JsonNode rookie = ok(post("r1", race(UUID.randomUUID(), 1, "100", "33")));
+        assertThat(rookie.path("reward").path("awardedCoins").asLong()).isEqualTo(170);
+        assertThat(rookie.path("result").path("trackId").asString()).isEqualTo("rookie");
+        // 스피드 그랑프리: 초보 기록과 따로 → 느려도 새 기록
+        JsonNode speed = ok(post("s1", on(race(UUID.randomUUID(), 2, "120", "39"), "speed", "GRAND_PRIX")));
+        assertThat(speed.path("records").path("newBestFinish").asBoolean()).isTrue();
+        assertThat(speed.path("records").path("bestFinishTime").asDouble()).isEqualTo(120.0);
+        assertThat(speed.path("reward").path("awardedCoins").asLong()).isEqualTo(80 + 30);
+        // 스피드 타임어택: 그랑프리 기록과도 따로 · 코인 0 · 원장 행 없음
+        long before = balance();
+        JsonNode ta = ok(post("t1", on(race(UUID.randomUUID(), 1, "130", "40"), "speed", "TIME_ATTACK")));
+        assertThat(ta.path("records").path("newBestFinish").asBoolean()).isTrue();
+        assertThat(ta.path("reward").path("awardedCoins").asLong()).isZero();
+        assertThat(ta.path("result").path("mode").asString()).isEqualTo("TIME_ATTACK");
+        assertThat(balance()).isEqualTo(before);
+        // 같은 raceId 재전송은 replay · 트랙만 바꾸면 409
+        UUID id = UUID.randomUUID();
+        ok(post("t2", on(race(id, 1, "125", "40"), "speed", "TIME_ATTACK")));
+        assertThat(ok(post("t2", on(race(id, 1, "125", "40"), "speed", "TIME_ATTACK"))).path("replay").asBoolean()).isTrue();
+        assertThat(post("t2", on(race(id, 1, "125", "40"), "technical", "TIME_ATTACK")).status()).isEqualTo(409);
+        assertThat(post(UUID.randomUUID().toString(), on(race(id, 1, "125", "40"), "technical", "TIME_ATTACK")).status()).isEqualTo(409);
+        // 타임어택 2위 · 없는 트랙 · 연습 · 최소 랩 위반은 400
+        assertThat(post("x1", on(race(UUID.randomUUID(), 2, "125", "40"), "speed", "TIME_ATTACK")).code()).isEqualTo("INVALID_RACE_RESULT");
+        assertThat(post("x2", on(race(UUID.randomUUID(), 1, "125", "40"), "moon", "GRAND_PRIX")).code()).isEqualTo("INVALID_RACE_RESULT");
+        assertThat(post("x3", on(race(UUID.randomUUID(), 1, "125", "40"), "speed", "PRACTICE")).code()).isEqualTo("INVALID_RACE_RESULT");
+        assertThat(post("x4", on(race(UUID.randomUUID(), 1, "30", "7"), "speed", "GRAND_PRIX")).code()).isEqualTo("INVALID_RACE_RESULT");
+        assertThat(count("SELECT count(*) FROM kart_races WHERE player_id=? AND track_id='speed' AND mode='TIME_ATTACK'")).isEqualTo(2);
+
+        // 내 트랙·모드별 기록 목록
+        Res records = send("GET", "/api/v1/kart-races/records", null, null, cookie);
+        assertThat(records.status()).isEqualTo(200);
+        JsonNode rows = records.body().path("records");
+        assertThat(rows.size()).isEqualTo(3);
+        assertThat(rows.get(0).path("trackId").asString()).isEqualTo("rookie");
+        assertThat(rows.get(1).path("mode").asString()).isEqualTo("GRAND_PRIX");
+        assertThat(rows.get(2).path("trackId").asString()).isEqualTo("speed");
+        assertThat(rows.get(2).path("mode").asString()).isEqualTo("TIME_ATTACK");
+        assertThat(rows.get(2).path("bestFinishTime").asDouble()).isEqualTo(125.0);
+        assertThat(rows.get(2).path("races").asInt()).isEqualTo(2);
+        assertThat(send("GET", "/api/v1/kart-races/records", null, null, null).status()).isEqualTo(401);
+    }
+
     @Test
     void 비회원은_401() throws Exception {
         Res r = send("POST", "/api/v1/kart-races", "guest-key", json.writeValueAsString(race(UUID.randomUUID(), 1, "90", "30")), null);

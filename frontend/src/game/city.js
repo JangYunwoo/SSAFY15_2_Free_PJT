@@ -503,7 +503,7 @@ export function buildBridges(world, map) {
       for (const pc of [pl, pr]) {
         deco.box(0.3, 0.62, 0.3, BRICK, pc, h + 0.31, z);
         deco.box(0.36, 0.1, 0.36, STONE, pc, h + 0.66, z);
-        deco.sphere(0.12, '#ffe7a8', pc, h + 0.82, z); world.glowSpots?.push([pc, h + 0.82, z, 1.8, '#ffb867']);
+        deco.sphere(0.12, '#ffe7a8', pc, h + 0.82, z); world.glowSpots?.push([pc, h + 0.82, z, 1.8, '#ffb867', [pc, z]]);
       }
     }
   }
