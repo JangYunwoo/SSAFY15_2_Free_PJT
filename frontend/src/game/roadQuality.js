@@ -1,6 +1,6 @@
 // ============================================================
 //  도로망 품질 판정 (순수 데이터 — node 에서 그대로 씀): roads.json 을 만들 때(roadSource)·검사 스크립트·테스트가 같은 기준을 씀
-//   - 막다른 끝: 다른 길·강변도로 띠에 닿지 않는 길 끝 (의도된 종점은 뺌: 연결로의 출입구·역·다리 끝 쪽, 한강 다리, 출입구·역 출구 옆 끝)
+//   - 막다른 끝: 다른 길에 닿지 않는 길 끝 (옛 강변도로 띠는 화면에서 지워져 길로 치지 않음) (의도된 종점은 뺌: 연결로의 출입구·역·다리 끝 쪽, 한강 다리, 출입구·역 출구 옆 끝)
 //   - 되접힌 꼭짓점: 차선을 그리는 길에서 120° 넘게 꺾이는 꼭짓점 (교차로 밖에 차선 파편이 남음)
 //   - 차선 없는 4차선 토막: 6칸(MIN_LANE_LEN) 미만이라 차선이 빠진 4차선 조각
 //   - 보행 다리에 닿는 차도 끝: 차도가 아닌 작은 다리(나무 보행교) 옆에서 끝나는 길
@@ -44,14 +44,12 @@ export const terminiOf = (map) => [...(map.doors || []).map((d) => [d.x, d.z]), 
 
 export function deadEnds(map, roads, termini = terminiOf(map)) {
   const out = [];
-  const nearExpress = (p, r) => { for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { const k = tileK(p[0] + dx, p[1] + dz); if (k >= 0 && map.express[k] !== EX.NONE) return true; } return false; };
   for (const r of roads) {
     if (r.kind === 'bridge') continue;
     for (const first of [true, false]) {
       if (r.kind === 'connector' && !first) continue; // 연결로 끝(출입구·역·다리 끝 쪽)
       const p = first ? r.points[0] : r.points.at(-1);
       if (roads.some((o) => o !== r && nearOnLine(p, o.points).d <= o.halfWidth + 0.3)) continue;
-      if (nearExpress(p, Math.ceil(r.halfWidth) + 1)) continue;
       if (termini.some((t) => dist(t, p) <= TERMINUS_R)) continue;
       out.push({ road: r, first, p, why: whyEnded(map, p, inwardDir(r.points, first)) });
     }
@@ -90,4 +88,108 @@ export function endsAtFootbridge(map, roads) {
     }
   }
   return out;
+}
+
+// ---------- 교차로 무리 (roadSource.snapNodes 와 같은 묶기) ----------
+//  도로 끝들을 묶는 거리: NODE_R 과 두 길 반폭 합 + 0.5 중 큰 값 · 무리 안 모든 끝이 서로 그 거리 안일 때만 한 무리
+//  지나가는 길: 무리 가운데에서 NODE_R 안을 몸통(양 끝 1.5칸 밖)이 지나는 길 → T자
+export const NODE_R = 3;
+export const joinR = (a, b) => Math.max(NODE_R, a.halfWidth + b.halfWidth + 0.5);
+//  이미 다른 길 몸통(양 끝 밖)에 정확히 붙은 끝(T자)은 묶지 않음 — 그 자리가 이미 교차점
+//  한강 다리(폭 6칸·끝이 반듯한 상판·진입로)는 띠가 겹치는 거리(다리 반폭 + 그 길 반폭 + 0.3) 안의 끝도 다리에 붙은 것으로 봄
+export const attachedT = (roads, r, p) => roads.some((o) => {
+  if (o === r) return false;
+  const d = nearOnLine(p, o.points).d;
+  if (o.kind === 'bridge' && r.kind !== 'bridge') return d <= o.halfWidth + r.halfWidth + 0.3;
+  return d < 0.05 && dist(p, o.points[0]) > 0.05 && dist(p, o.points.at(-1)) > 0.05;
+});
+export function endGroups(roads) {
+  const ends = [];
+  const at = (e) => (e.first ? e.r.points[0] : e.r.points.at(-1));
+  roads.forEach((r) => { for (const first of [true, false]) { const e = { r, first }; if (!attachedT(roads, r, at(e))) ends.push(e); } });
+  const pairs = [];
+  for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) { const d = dist(at(ends[i]), at(ends[j])); if (ends[i].r !== ends[j].r && d <= joinR(ends[i].r, ends[j].r)) pairs.push([d, i, j]); }
+  pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  const gid = ends.map((_, i) => i), members = new Map(ends.map((_, i) => [i, [i]]));
+  for (const [, i, j] of pairs) {
+    const gi = gid[i], gj = gid[j]; if (gi === gj) continue;
+    const A = members.get(gi), B = members.get(gj);
+    if (!A.every((a) => B.every((b) => ends[a].r !== ends[b].r && dist(at(ends[a]), at(ends[b])) <= joinR(ends[a].r, ends[b].r)))) continue;
+    for (const b of B) gid[b] = gi;
+    A.push(...B); members.delete(gj);
+  }
+  return [...members.values()].map((ix) => ix.map((i) => ({ ...ends[i], p: at(ends[i]) })));
+}
+// 무리마다: 가운데 · 지나가는 길 · 한 점에서 만나는지 · 무리 크기(끝 + 지나가는 길)
+export function junctionClusters(roads) {
+  const out = [];
+  for (const list of endGroups(roads)) {
+    const mine = new Set(list.map((e) => e.r));
+    const c = [list.reduce((a, e) => a + e.p[0], 0) / list.length, list.reduce((a, e) => a + e.p[1], 0) / list.length];
+    const through = [];
+    for (const o of roads) {
+      if (mine.has(o)) continue;
+      const n = nearOnLine(c, o.points);
+      if (n.d > NODE_R || dist(n.q, o.points[0]) < 1.5 || dist(n.q, o.points.at(-1)) < 1.5) continue;
+      through.push({ o, ...n });
+    }
+    if (list.length < 2 && !through.length) continue;
+    // 한 점: 끝들이 모두 같은 점이고, 지나가는 길이 있으면 그 점이 그 길 중심선 위
+    const node = list[0].p, spread = Math.max(...list.map((e) => dist(e.p, node)));
+    const off = Math.max(spread, ...through.map((t) => nearOnLine(node, t.o.points).d));
+    out.push({ c, node, list, through, misaligned: off > 0.05, count: list.length + through.length });
+  }
+  return out;
+}
+// 부풂: 무리 가운데 반경 R 안에서 두 길의 차도 띠가 거의 같은 방향(PARALLEL_DEG 안)으로 겹친 넓이 (칸²)
+//  (교차는 겹쳐도 방향이 달라 안 셈 · 갈라지고 합쳐지는 곳에서 띠가 나란히 겹쳐 아스팔트가 부푼 곳)
+export const BLOAT_R = 4, PARALLEL_DEG = 30, BLOAT_MAX = 1.5;
+export function bloatAt(roads, c, R = BLOAT_R) {
+  const near = roads.filter((r) => nearOnLine(c, r.points).d <= R + r.halfWidth);
+  const lim = Math.cos((PARALLEL_DEG * Math.PI) / 180), step = 0.25;
+  const core = Math.max(0, ...near.map((r) => r.halfWidth)) + 0.5; // 노드 둘레(이어지는 길의 둥근 끝이 겹치는 곳)는 뺌
+  let area = 0;
+  for (let z = c[1] - R; z <= c[1] + R; z += step) for (let x = c[0] - R; x <= c[0] + R; x += step) {
+    const rr = Math.hypot(x - c[0], z - c[1]);
+    if (rr > R || rr <= core) continue;
+    if (near.some((r) => dist([x, z], r.points[0]) <= core || dist([x, z], r.points.at(-1)) <= core)) continue; // 옆 노드 둘레도 뺌
+    const hits = [];
+    for (const r of near) {
+      const n = nearOnLine([x, z], r.points);
+      if (n.d > r.halfWidth) continue;
+      const a = r.points[n.i], b = r.points[n.i + 1], l = dist(a, b) || 1;
+      hits.push([(b[0] - a[0]) / l, (b[1] - a[1]) / l]);
+    }
+    let par = false;
+    for (let i = 0; i < hits.length && !par; i++) for (let j = i + 1; j < hits.length; j++) if (Math.abs(hits[i][0] * hits[j][0] + hits[i][1] * hits[j][1]) > lim) { par = true; break; }
+    if (par) area += step * step;
+  }
+  return area;
+}
+// 물결: 꺾임 방향이 WAVE_SPAN 칸 안에서 두 번 넘게 뒤집힘 · 잇는 길 꺾임: 120° 넘게 꺾임 · 방향이 TURN_DEG 넘게 바뀌는 곳이 MAX_TURNS 번 넘음
+export const WAVE_SPAN = 6, WAVE_MIN_DEG = 3, TURN_DEG = 20, MAX_TURNS = 3;
+const turnDeg = (a, b, c) => { const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]]; return (Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / ((Math.hypot(...u) * Math.hypot(...v)) || 1)))) * 180) / Math.PI; };
+export function wavy(roads) {
+  const out = [];
+  for (const r of roads) {
+    if (r.kind === 'bridge') continue;
+    const t = [];
+    for (let i = 1; i < r.points.length - 1; i++) {
+      const a = r.points[i - 1], b = r.points[i], c = r.points[i + 1], cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+      if (turnDeg(a, b, c) >= WAVE_MIN_DEG) t.push({ s: Math.sign(cr), p: b }); // 반올림으로 생기는 미세한 꺾임은 무시
+    }
+    for (let i = 2; i < t.length; i++) if (t[i].s !== t[i - 1].s && t[i - 1].s !== t[i - 2].s && dist(t[i].p, t[i - 2].p) < WAVE_SPAN) { out.push({ road: r, p: t[i].p }); break; }
+  }
+  return out;
+}
+export function linkTurns(roads) {
+  const sharp = [], zigzag = [];
+  for (const r of roads) {
+    if (r.kind !== 'link' && r.kind !== 'connector') continue;
+    let turns = 0, worst = null;
+    for (let i = 1; i < r.points.length - 1; i++) { const d = turnDeg(r.points[i - 1], r.points[i], r.points[i + 1]); if (d > TURN_DEG) turns++; if (d > HAIRPIN_DEG && !worst) worst = r.points[i]; }
+    if (worst) sharp.push({ road: r, p: worst });
+    if (turns > MAX_TURNS) zigzag.push({ road: r, p: r.points[r.points.length >> 1], turns });
+  }
+  return { sharp, zigzag };
 }

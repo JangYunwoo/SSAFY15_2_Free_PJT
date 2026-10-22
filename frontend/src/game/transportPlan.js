@@ -225,9 +225,8 @@ export function planTransport(m, roadsData = null) {
   // 7) 측정값
   const roadMask = new Uint8Array(N);
   for (let k = 0; k < N; k++) roadMask[k] = roadClass[k] ? 1 : 0;
-  // 차도망 덩어리: 시멘트 차도 + 강변도로 띠 (다리 끝은 강변도로 건널목을 지나 이어짐)
-  const netMask = Uint8Array.from(roadMask);
-  for (let k = 0; k < N; k++) if (m.express[k] !== EX.NONE && m.tile[k] !== T.WATER) netMask[k] = 1;
+  // 차도망 덩어리: 시멘트 차도 칸만 (옛 강변도로 띠는 화면에서 지워져 길로 치지 않음)
+  const netMask = roadMask;
   const flat = flatOverlapTiles(m, railSamples);
   plan.metrics = {
     flatOverlapCount: flat.length,

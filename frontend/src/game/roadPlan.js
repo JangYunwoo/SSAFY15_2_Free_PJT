@@ -83,8 +83,8 @@ export function isDrivableTile(m, plan, k, halfWidth = CAR_HALF) {
   }
   return true;
 }
-// 같은 8방향/대각선 규칙으로 연결성만 검사 → 칸 경로 또는 null. roadsOnly 면 시멘트 도로 칸 + 강변도로 띠만 (다리 끝은 강변도로를 지나 이어짐)
+// 같은 8방향/대각선 규칙으로 연결성만 검사 → 칸 경로 또는 null. roadsOnly 면 시멘트 도로 칸만
 export function findDriveRoute(m, plan, startK, goalK, { roadsOnly = false, halfWidth = CAR_HALF } = {}) {
-  const valid = (k) => (k === startK || k === goalK || !roadsOnly || plan.roadClass[k] > RC.NONE || m.express[k] !== EX.NONE) && isDrivableTile(m, plan, k, halfWidth);
+  const valid = (k) => (k === startK || k === goalK || !roadsOnly || plan.roadClass[k] > RC.NONE) && isDrivableTile(m, plan, k, halfWidth);
   return gridPath(valid, () => 1, startK, goalK);
 }
