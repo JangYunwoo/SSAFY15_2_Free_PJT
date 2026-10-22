@@ -1,0 +1,24 @@
+import { useUi } from '../game/ui.js';
+
+// 주거 건물 엘리베이터 버튼판: 층 버튼(위층이 위) · 지금 층 표시 · 닫기
+//  클릭 또는 숫자키(1~9)·방향키+Enter·Esc (키는 engine.js 가 받음 → 화면에 고른 층 테두리)
+export default function ElevatorPanel({ engine }) {
+  const el = useUi((s) => s.elevator);
+  if (!el) return null;
+  return (
+    <div id="elevatorPanel" className="panel" role="dialog" aria-label={`${el.name} 엘리베이터`}>
+      <h2>{el.name}</h2>
+      <p className="elevator-now">지금 <b>{el.current}층</b> · 갈 층을 눌러요</p>
+      <div className="elevator-buttons">
+        {el.floors.map((f) => (
+          <button key={f.floor} type="button" className={`elevator-btn${f.floor === el.current ? ' here' : ''}${f.floor === el.sel ? ' sel' : ''}`}
+            disabled={f.floor === el.current} aria-current={f.floor === el.current ? 'true' : undefined} onClick={() => engine.pickFloor(f.floor)}>
+            <b>{f.floor}</b><small>{f.note}</small>
+          </button>
+        ))}
+      </div>
+      <p className="elevator-keys">숫자키 · ↑↓ + Enter · Esc 닫기</p>
+      <div className="btn-row"><button type="button" className="btn" onClick={() => engine.closeElevator()}>닫기 (Esc)</button></div>
+    </div>
+  );
+}

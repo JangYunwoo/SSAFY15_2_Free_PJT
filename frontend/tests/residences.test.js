@@ -7,7 +7,7 @@ import { PROPERTY_LOTS, propertyLotBounds } from '../src/data/propertyLots.js';
 import { GU, LANDMARKS, SeoulMap, T, ZN } from '../src/game/seoulMap.js';
 import { deadEnds } from '../src/game/roadQuality.js';
 import { readFileSync } from 'node:fs';
-import { residenceClearRects, clearOfResidences, APRON_BEYOND } from '../src/data/residences.js';
+import { residenceClearRects, clearOfResidences, APRON_BEYOND, RESIDENCE_LAMPS, elevatorFloors } from '../src/data/residences.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
 
 const map = new SeoulMap();
@@ -96,5 +96,26 @@ test('clear zones cover every footprint and the entrance apron across the lane',
   const flowers = world.slice(world.indexOf('buildFlowers() {'), world.indexOf('const geo = flowerGeometries()'));
   for (const [name, src] of [['lamps', lamps], ['trees', trees], ['flowers', flowers]]) assert.match(src, /clearOfResidences\(/, `${name} ignore residences`);
   assert.match(readFileSync(new URL('../src/game/props.js', import.meta.url), 'utf8'), /clearOfResidences\(x, z, rad\)/);
+});
+
+// 단지 길 가로등: 비워 둘 자리 밖 · 차도 칸 아님 · 단지 길 가장자리에서 0.5칸 이상 · 출입구에서 1.5칸 이상 (입구를 가리지 않게)
+test('residence lane lamps stand off the road, outside clear zones and away from entrances', () => {
+  assert.ok(RESIDENCE_LAMPS.length >= 2);
+  const lane = RESIDENCE_LANES[0], hw = ROADS.roads.find((r) => r.name === lane.name).halfWidth;
+  for (const p of RESIDENCE_LAMPS) {
+    assert.ok(clearOfResidences(p.x, p.z, 0.14), `lamp ${p.x},${p.z} inside a clear zone`);
+    assert.equal(map.roadClass[at(p.x, p.z)], 0, `lamp ${p.x},${p.z} on a road tile`);
+    assert.ok(Math.abs(p.z - lane.points[0][1]) - hw >= 0.5, `lamp ${p.x},${p.z} too close to the lane`);
+    for (const b of RESIDENCES) { const d = residenceDoor(b); assert.ok(Math.hypot(p.x - d.x, p.z - d.z) >= 1.5, `lamp ${p.x},${p.z} blocks ${b.code}`); }
+  }
+});
+
+// 엘리베이터 버튼판: 꼭대기부터, 1층은 로비, 층마다 그 층 호수
+test('elevator panel lists floors top-down with the lobby and unit numbers', () => {
+  const oft = RESIDENCES.find((b) => b.type === 'officetel'), apt = RESIDENCES.find((b) => b.type === 'apartment');
+  assert.deepEqual(elevatorFloors(oft).map((f) => f.floor), [6, 5, 4, 3, 2, 1]);
+  assert.equal(elevatorFloors(oft).find((f) => f.floor === 3).note, '301·302호');
+  assert.equal(elevatorFloors(oft).at(-1).note, '로비');
+  assert.equal(elevatorFloors(apt).at(-1).note, '로비 · 101호');
 });
 

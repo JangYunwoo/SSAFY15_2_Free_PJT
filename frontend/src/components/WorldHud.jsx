@@ -2,6 +2,7 @@ import { useLayoutEffect } from 'react';
 import { useUi } from '../game/ui.js';
 import Dialog from './Dialog.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
+import ElevatorPanel from './ElevatorPanel.jsx';
 import BagPanel from './BagPanel.jsx';
 import QuestLog from './QuestLog.jsx';
 import QuestTracker from './QuestTracker.jsx';
@@ -143,6 +144,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <PromptOrDialog engine={engine} />
       {!inside && <CoopPanel engine={engine} />}
       <SubwayPanel engine={engine} />
+      <ElevatorPanel engine={engine} />
       <CasinoPanel engine={engine} />
       <BagPanel engine={engine} />
       <QuestLog engine={engine} />

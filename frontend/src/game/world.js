@@ -18,7 +18,7 @@ import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamW
 import { passableAt, clearOfColliders } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
 import { fountainJets, strayGlows, lampMapTexture } from './glowSpots.js';
-import { clearOfResidences } from '../data/residences.js';
+import { clearOfResidences, RESIDENCE_LAMPS } from '../data/residences.js';
 import { buildRoadSurface } from './roadSurface.js';
 import { smoothRoads, bakeRoads, junctions } from './roadNetwork.js';
 import ROADS from '../data/roads.json';
@@ -627,6 +627,8 @@ export class World {
       spots.push({ x, z, ry: dir[0] ? Math.PI / 2 : 0 });
       this.addCollider({ type: 'c', x, z, r: 0.14 });
     }
+    // 주거 단지 길 가로등 (src/data/residences.js · 앞마당 밖에 직접 놓은 자리)
+    for (const p of RESIDENCE_LAMPS) { spots.push({ x: p.x, z: p.z, ry: 0 }); this.addCollider({ type: 'c', x: p.x, z: p.z, r: 0.14 }); }
     // 가로등 3종 (nature.js lampGeometries): 기본은 등 하나짜리 고풍스러운 가로등,
     //  중랑 장미공원 근처는 등 셋 + 빨간 장미 넝쿨 화분, 시청 근처는 등 셋 + 깃발
     //  유리 등(glass)만 따로 그려서 밤에 불빛 색이 바뀜. 노을이 지면 주황빛이 번짐

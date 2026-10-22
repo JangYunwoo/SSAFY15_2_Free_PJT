@@ -25,6 +25,14 @@ export const RESIDENCE_LANES = Object.freeze([
   Object.freeze({ name: '송파 주거단지 길', points: Object.freeze([[114.1, 104], [133.5, 104]]) }),
 ]);
 
+// 단지 길 가로등: 비워 둘 자리(건물 바닥·출입구 앞마당) 밖, 단지 길 가장자리에서 0.6칸 (tests/residences.test.js)
+//  자동 배치(world.buildLamps)는 앞마당을 피하느라 단지 길에 하나만 남아서 직접 놓음
+export const RESIDENCE_LAMPS = Object.freeze([
+  Object.freeze({ x: 116, z: 105.6 }),   // 단독주택 1 서쪽
+  Object.freeze({ x: 121, z: 105.6 }),   // 단독주택 1·2 사이
+  Object.freeze({ x: 129.65, z: 102.4 }), // 아파트·오피스텔 사이 (길 건너 단독주택 3 앞마당 밖)
+]);
+
 export const residenceType = (b) => RESIDENCE_TYPES[b.type];
 
 export function residencePoint(b, localX = 0, localZ = 0) {
@@ -48,6 +56,16 @@ export function residenceUnits(b) {
     units.push({ parcelCode: `${b.code}-${no}`, building: b.code, floor, slot, no, name: t.unitsPerFloor * (t.floors - t.firstUnitFloor + 1) === 1 ? b.name : `${b.name} ${no}호` });
   }
   return units;
+}
+
+// 엘리베이터 버튼판 층 목록 (꼭대기부터): 1층은 로비, 층마다 그 층 호수
+export function elevatorFloors(b) {
+  const units = residenceUnits(b), out = [];
+  for (let floor = residenceType(b).floors; floor >= 1; floor--) {
+    const nos = units.filter((u) => u.floor === floor).map((u) => u.no).join('·');
+    out.push({ floor, note: floor === 1 ? (nos ? `로비 · ${nos}호` : '로비') : `${nos}호` });
+  }
+  return out;
 }
 
 export const RESIDENCE_UNITS = Object.freeze(RESIDENCES.flatMap(residenceUnits));
