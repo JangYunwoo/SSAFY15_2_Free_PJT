@@ -1,0 +1,613 @@
+{
+  "status": "PASS",
+  "checks": [
+    "66 GLBs reimported into Blender",
+    "Finite mesh coordinates",
+    "Expected triangle counts",
+    "Zero-area triangle rejection",
+    "No external textures/buffers",
+    "Matching Blender sources and previews"
+  ],
+  "not_tested": [
+    "Runtime collision and navigation",
+    "Exact surveyed dimensions",
+    "Real-time light/shadow performance on target devices"
+  ],
+  "assets": [
+    {
+      "asset": "amsa_exterior",
+      "status": "PASS",
+      "triangles": 4872,
+      "meshes": 8,
+      "bytes": 251172,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "amsa_interior",
+      "status": "PASS",
+      "triangles": 1220,
+      "meshes": 7,
+      "bytes": 58628,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "artscenter_exterior",
+      "status": "PASS",
+      "triangles": 6436,
+      "meshes": 14,
+      "bytes": 309656,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "artscenter_interior",
+      "status": "PASS",
+      "triangles": 13036,
+      "meshes": 13,
+      "bytes": 805976,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "assembly_exterior",
+      "status": "PASS",
+      "triangles": 7116,
+      "meshes": 9,
+      "bytes": 343284,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "assembly_interior",
+      "status": "PASS",
+      "triangles": 27864,
+      "meshes": 10,
+      "bytes": 1741180,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "b63_exterior",
+      "status": "PASS",
+      "triangles": 2602,
+      "meshes": 12,
+      "bytes": 137256,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "b63_interior",
+      "status": "PASS",
+      "triangles": 4448,
+      "meshes": 15,
+      "bytes": 247504,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "ballpark_exterior",
+      "status": "PASS",
+      "triangles": 8648,
+      "meshes": 15,
+      "bytes": 388308,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "ballpark_interior",
+      "status": "PASS",
+      "triangles": 5512,
+      "meshes": 11,
+      "bytes": 248524,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "botanic_exterior",
+      "status": "PASS",
+      "triangles": 15316,
+      "meshes": 15,
+      "bytes": 824820,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "botanic_interior",
+      "status": "PASS",
+      "triangles": 10112,
+      "meshes": 14,
+      "bytes": 504968,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "boutique_exterior",
+      "status": "PASS",
+      "triangles": 2012,
+      "meshes": 11,
+      "bytes": 107984,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "boutique_interior",
+      "status": "PASS",
+      "triangles": 6768,
+      "meshes": 15,
+      "bytes": 432692,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "changpowon_exterior",
+      "status": "PASS",
+      "triangles": 5588,
+      "meshes": 14,
+      "bytes": 279580,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "childrenpark_exterior",
+      "status": "PASS",
+      "triangles": 4764,
+      "meshes": 18,
+      "bytes": 226484,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "clawshop_exterior",
+      "status": "PASS",
+      "triangles": 1792,
+      "meshes": 10,
+      "bytes": 96568,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "clawshop_interior",
+      "status": "PASS",
+      "triangles": 3136,
+      "meshes": 12,
+      "bytes": 161192,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "coex_exterior",
+      "status": "PASS",
+      "triangles": 5900,
+      "meshes": 10,
+      "bytes": 304540,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "coex_interior",
+      "status": "PASS",
+      "triangles": 10364,
+      "meshes": 19,
+      "bytes": 583300,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "ddp_exterior",
+      "status": "PASS",
+      "triangles": 34878,
+      "meshes": 23,
+      "bytes": 1447708,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "ddp_interior",
+      "status": "PASS",
+      "triangles": 25396,
+      "meshes": 44,
+      "bytes": 1431852,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "furniture_exterior",
+      "status": "PASS",
+      "triangles": 1888,
+      "meshes": 10,
+      "bytes": 107368,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "furniture_interior",
+      "status": "PASS",
+      "triangles": 2716,
+      "meshes": 11,
+      "bytes": 168752,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "gangnamstn_exterior",
+      "status": "PASS",
+      "triangles": 3504,
+      "meshes": 9,
+      "bytes": 170348,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "gangnamstn_interior",
+      "status": "PASS",
+      "triangles": 1816,
+      "meshes": 11,
+      "bytes": 106424,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "gasan_exterior",
+      "status": "PASS",
+      "triangles": 2300,
+      "meshes": 11,
+      "bytes": 129380,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "gasan_interior",
+      "status": "PASS",
+      "triangles": 3632,
+      "meshes": 13,
+      "bytes": 226312,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "gimpo_exterior",
+      "status": "PASS",
+      "triangles": 3404,
+      "meshes": 10,
+      "bytes": 195244,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "gimpo_interior",
+      "status": "PASS",
+      "triangles": 12188,
+      "meshes": 16,
+      "bytes": 822576,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "gocheok_exterior",
+      "status": "PASS",
+      "triangles": 9404,
+      "meshes": 14,
+      "bytes": 400324,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "gocheok_interior",
+      "status": "PASS",
+      "triangles": 5512,
+      "meshes": 11,
+      "bytes": 248524,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "gyeongdong_exterior",
+      "status": "PASS",
+      "triangles": 10668,
+      "meshes": 16,
+      "bytes": 503344,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "gyeongdong_interior",
+      "status": "PASS",
+      "triangles": 14132,
+      "meshes": 17,
+      "bytes": 659924,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "hwarangdae_exterior",
+      "status": "PASS",
+      "triangles": 3020,
+      "meshes": 18,
+      "bytes": 166020,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "hwarangdae_interior",
+      "status": "PASS",
+      "triangles": 1796,
+      "meshes": 10,
+      "bytes": 98776,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "itaewon_exterior",
+      "status": "PASS",
+      "triangles": 4808,
+      "meshes": 12,
+      "bytes": 278948,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "itaewon_interior",
+      "status": "PASS",
+      "triangles": 4480,
+      "meshes": 12,
+      "bytes": 251440,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "karaoke_exterior",
+      "status": "PASS",
+      "triangles": 2136,
+      "meshes": 10,
+      "bytes": 117052,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "karaoke_interior",
+      "status": "PASS",
+      "triangles": 2992,
+      "meshes": 13,
+      "bytes": 184732,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "license_exterior",
+      "status": "PASS",
+      "triangles": 3256,
+      "meshes": 12,
+      "bytes": 160412,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "license_interior",
+      "status": "PASS",
+      "triangles": 5988,
+      "meshes": 12,
+      "bytes": 344272,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "lotte_exterior",
+      "status": "PASS",
+      "triangles": 30940,
+      "meshes": 12,
+      "bytes": 1735496,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "lotte_interior",
+      "status": "PASS",
+      "triangles": 2708,
+      "meshes": 12,
+      "bytes": 139472,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "mokdong_exterior",
+      "status": "PASS",
+      "triangles": 5516,
+      "meshes": 12,
+      "bytes": 296924,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "mokdong_interior",
+      "status": "PASS",
+      "triangles": 2048,
+      "meshes": 12,
+      "bytes": 129832,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "museum_exterior",
+      "status": "PASS",
+      "triangles": 3076,
+      "meshes": 11,
+      "bytes": 159012,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "museum_interior",
+      "status": "PASS",
+      "triangles": 4944,
+      "meshes": 10,
+      "bytes": 278976,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "myeongdong_exterior",
+      "status": "PASS",
+      "triangles": 14012,
+      "meshes": 18,
+      "bytes": 715032,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "myeongdong_interior",
+      "status": "PASS",
+      "triangles": 6624,
+      "meshes": 13,
+      "bytes": 339712,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "myhome_exterior",
+      "status": "PASS",
+      "triangles": 1484,
+      "meshes": 14,
+      "bytes": 92296,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "myhome_interior",
+      "status": "PASS",
+      "triangles": 3344,
+      "meshes": 23,
+      "bytes": 224284,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "namsan_exterior",
+      "status": "PASS",
+      "triangles": 4408,
+      "meshes": 17,
+      "bytes": 209688,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "namsan_interior",
+      "status": "PASS",
+      "triangles": 4004,
+      "meshes": 14,
+      "bytes": 220932,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "nodeul_exterior",
+      "status": "PASS",
+      "triangles": 2860,
+      "meshes": 11,
+      "bytes": 155436,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "nodeul_interior",
+      "status": "PASS",
+      "triangles": 13788,
+      "meshes": 10,
+      "bytes": 860956,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "olympic_exterior",
+      "status": "PASS",
+      "triangles": 4196,
+      "meshes": 20,
+      "bytes": 210128,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "rosepark_exterior",
+      "status": "PASS",
+      "triangles": 10992,
+      "meshes": 13,
+      "bytes": 492400,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "sebitseom_exterior",
+      "status": "PASS",
+      "triangles": 9200,
+      "meshes": 7,
+      "bytes": 350680,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "sebitseom_interior",
+      "status": "PASS",
+      "triangles": 5732,
+      "meshes": 12,
+      "bytes": 347188,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "seokchon_exterior",
+      "status": "PASS",
+      "triangles": 4588,
+      "meshes": 12,
+      "bytes": 216796,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "seongsu_exterior",
+      "status": "PASS",
+      "triangles": 5977,
+      "meshes": 18,
+      "bytes": 330540,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "seongsu_interior",
+      "status": "PASS",
+      "triangles": 7920,
+      "meshes": 16,
+      "bytes": 469360,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "seoulforest_exterior",
+      "status": "PASS",
+      "triangles": 4760,
+      "meshes": 14,
+      "bytes": 251852,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "worldcup_exterior",
+      "status": "PASS",
+      "triangles": 9244,
+      "meshes": 13,
+      "bytes": 433920,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    },
+    {
+      "asset": "worldcup_interior",
+      "status": "PASS",
+      "triangles": 6064,
+      "meshes": 9,
+      "bytes": 285764,
+      "zero_area_triangles": 0,
+      "external_dependencies": 0
+    }
+  ],
+  "total_triangles": 475849
+}

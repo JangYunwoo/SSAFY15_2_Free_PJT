@@ -1,0 +1,23 @@
+{
+  "asset": "assembly_exterior",
+  "blender": "5.2.2 LTS",
+  "triangles": 7116,
+  "render_meshes": 9,
+  "glb_bytes": 343284,
+  "dimensions_blender_xyz_m": [
+    32.0,
+    25.0,
+    13.155
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Full exterior or outdoor site; interior is a separate asset."
+  ],
+  "legacy_id": "assembly",
+  "variant": "exterior",
+  "reference_log": "references/search-log.json"
+}

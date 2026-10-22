@@ -1,0 +1,23 @@
+{
+  "asset": "gimpo_interior",
+  "blender": "5.2.2 LTS",
+  "triangles": 12188,
+  "render_meshes": 16,
+  "glb_bytes": 822576,
+  "dimensions_blender_xyz_m": [
+    28.22,
+    18.11,
+    5.855
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Cutaway interior; collision/navigation/runtime lighting not included."
+  ],
+  "legacy_id": "gimpo",
+  "variant": "interior",
+  "reference_log": "references/search-log.json"
+}

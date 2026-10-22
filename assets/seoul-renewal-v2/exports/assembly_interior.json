@@ -1,0 +1,23 @@
+{
+  "asset": "assembly_interior",
+  "blender": "5.2.2 LTS",
+  "triangles": 27864,
+  "render_meshes": 10,
+  "glb_bytes": 1741180,
+  "dimensions_blender_xyz_m": [
+    25.472,
+    22.11,
+    6.355
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Cutaway interior; collision/navigation/runtime lighting not included."
+  ],
+  "legacy_id": "assembly",
+  "variant": "interior",
+  "reference_log": "references/search-log.json"
+}

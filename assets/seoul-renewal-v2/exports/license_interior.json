@@ -1,0 +1,23 @@
+{
+  "asset": "license_interior",
+  "blender": "5.2.2 LTS",
+  "triangles": 5988,
+  "render_meshes": 12,
+  "glb_bytes": 344272,
+  "dimensions_blender_xyz_m": [
+    21.22,
+    16.11,
+    3.955
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Cutaway interior; collision/navigation/runtime lighting not included."
+  ],
+  "legacy_id": "license",
+  "variant": "interior",
+  "reference_log": "references/search-log.json"
+}
