@@ -1,14 +1,15 @@
 -- Individual residential/work units; world placement remains deferred.
+-- V53(농사)과 번호가 겹쳐 V54로 옮김. 아래 제약은 V53 목록을 덮어쓰므로 V53의 FARM 등급·외관도 함께 허용한다.
 ALTER TABLE property_class_configs DROP CONSTRAINT ck_property_class_code;
 ALTER TABLE property_class_configs ADD CONSTRAINT ck_property_class_code CHECK
- (property_class IN ('SMALL_GARAGE','WORKSHOP','SHOP','LAND','HOME','APARTMENT','FARMLAND','OFFICETEL'));
+ (property_class IN ('SMALL_GARAGE','WORKSHOP','SHOP','LAND','HOME','APARTMENT','FARMLAND','FARM','OFFICETEL'));
 INSERT INTO property_class_configs(property_class,display_name,garage_slots,income_per_minute,maintenance_per_minute)
  VALUES ('OFFICETEL','오피스텔',0,0,0);
 
 ALTER TABLE property_parcels DROP CONSTRAINT property_parcels_exterior_style_check;
 ALTER TABLE property_parcels ADD CONSTRAINT property_parcels_exterior_style_check CHECK
  (exterior_style IN ('LAND','HANOK','COTTAGE','GARAGE','WORKSHOP','SHOP','LOFT','APT_301','APT_302','APT_501','BAKERY','FLORIST','BOOKSHOP',
- 'FARM_GARDEN','FARM_RIVER','FARM_FIELD','FARM_ORCHARD','OFFICE_601','OFFICE_602'));
+ 'FARM_GARDEN','FARM_RIVER','FARM_FIELD','FARM_ORCHARD','FARM','OFFICE_601','OFFICE_602'));
 ALTER TABLE property_parcels DROP CONSTRAINT ck_apartment_unit;
 ALTER TABLE property_parcels ADD CONSTRAINT ck_apartment_unit CHECK
  (property_class NOT IN ('APARTMENT','OFFICETEL') OR (building_code IS NOT NULL AND unit_label IS NOT NULL));
