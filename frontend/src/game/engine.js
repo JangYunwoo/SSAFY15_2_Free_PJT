@@ -43,6 +43,7 @@ import { interactionProximity } from './interactionZone.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
+import { buildLlmNpc } from './llmNpc.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
 import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWheels, DEFAULT_BODY_COLOR } from './myVehicle.js';
 import { equipChassis } from './vehicleChassis.js';
@@ -113,6 +114,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const stage = new MakeStage(); // 주민 만들기 무대 (섬과 따로)
   const quest = new FruitQuest(world); // MVP 2 과일 심부름 (경동시장 청과상)
   const story = new StoryQuests(world); // 12/12 안내원 이야기 퀘스트 (명소 찾아가기 체인)
+  buildLlmNpc(world); // 로컬 LLM NPC 실험: 광화문광장 치이카와
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 벨 잔액
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
   // 16단계 서울섬 도로 레이스: 코스 출발점 깃발 · 판정 · 기록 저장 (roadRaceSession.js)
