@@ -1,4 +1,4 @@
--- (V56 에서 V58 로 옮김: V56__customization_snapshots 와 번호가 겹쳐 Flyway 가 기동하지 못함. main 머지 순서대로 V56 · V57 은 차량, 룰렛은 V58)
+-- V56/V57 are vehicle migrations and V58 is farm-island ownership; roulette uses V59.
 -- Multiplayer roulette. V39's 777-only casino_spins table is left untouched.
 -- Runtime transitions, random outcomes, money movement, and warning decisions
 -- are server responsibilities; this migration persists their durable state.
