@@ -45,4 +45,7 @@ export const REASONS = {
   CASINO_BET: '777 판돈',
   CASINO_PRIZE: '777 당첨금',
   PROPERTY_BUILD: '부동산 건축',
+  FARM_SEED_BUY: '씨앗을 삼',
+  FARM_CROP_SELL: '작물을 팖',
+  FARM_EXPAND: '텃밭을 넓힘',
 };

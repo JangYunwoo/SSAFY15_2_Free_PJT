@@ -1,5 +1,6 @@
 // 상점 목록: 저장소 맨 위 shared/items.json (백엔드와 같은 파일)
 import CATALOG from '../../../shared/items.json' with { type: 'json' };
+import CROP_CATALOG from '../../../shared/crops.json' with { type: 'json' };
 
 export default CATALOG;
 export const ITEMS = Object.fromEntries(CATALOG.items.map((it) => [it.id, it]));
@@ -17,3 +18,12 @@ export const ITEM_ICON = {
   glasses: '👓', sunglasses: '🕶️', backpack: '🎒', scarf: '🧣',
   sofa: '🛋️', table: '🟤', chair: '🪑', bed: '🛏️', lamp: '💡', shelf: '📚', plant: '🪴', rug: '⭕', tv: '📺', piano: '🎹', fridge: '🧊', cushion: '🟡',
 };
+
+// 텃밭 작물 · 규칙: 저장소 맨 위 shared/crops.json (백엔드 CropCatalog 와 같은 파일, 가격 기준은 서버)
+export const FARM_RULES = CROP_CATALOG.farm;
+export const CROPS = CROP_CATALOG.crops;
+export const CROP = Object.fromEntries(CROPS.map((c) => [c.code, c]));
+// 확장 가격 = expandPriceUnit × (지금 칸 수 − basePlots + expandStep) — CropCatalog.FarmRules.expandPrice 와 같은 식 (표시용)
+export const farmExpandPrice = (plots) => (plots + FARM_RULES.expandStep > FARM_RULES.maxPlots
+  ? null
+  : FARM_RULES.expandPriceUnit * (plots - FARM_RULES.basePlots + FARM_RULES.expandStep));
