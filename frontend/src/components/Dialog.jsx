@@ -36,6 +36,7 @@ function TalkInput({ engine, dialog }) {
   return (
     <div id="dialogTalk">
       {dialog.heard && <p className="heard"><b>나</b>{dialog.heard}</p>}
+      <p className="talk-note">{dialog.name.split(' ')[0]}의 대답은 근처 주민에게도 말풍선으로 보여요 (내가 한 말은 안 보여요)</p>
       <div className="chat-input pill">
         <input ref={inputRef} type="text" maxLength={80} autoComplete="off" spellCheck={false} disabled={dialog.thinking || dialog.listening}
           placeholder={dialog.listening ? '듣고 있어요… 다 말하면 🎤 를 다시 눌러 주세요' : dialog.thinking ? `${dialog.name}가 생각하는 중…` : `${dialog.name}에게 말하기 (Enter 보내기 · Esc 닫기)`}
