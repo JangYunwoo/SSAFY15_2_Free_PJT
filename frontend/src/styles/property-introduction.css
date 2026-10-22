@@ -85,11 +85,3 @@
   .estate-intro button:not(:disabled):is(:hover,:active),.estate-trade-dialog button:not(:disabled):is(:hover,:active) { transform:none; }
 }
 @keyframes estate-introduction-in { from { opacity:.3; transform:translateY(6px) scale(.99); } to { opacity:1; transform:none; } }
-.estate-shop-counter { margin-top:20px; padding-top:16px; border-top:1px dashed var(--line); }
-.estate-shop-counter h3 { margin:0; font:20px/1.3 var(--font); }
-.estate-shop-counter > p { font-size:14px; line-height:1.6; color:var(--sub); }
-.estate-goods-row { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; padding:12px 0; border-bottom:1px solid var(--line); }
-.estate-goods-row > div { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
-.estate-goods-row b { font:16px var(--font); }
-.estate-goods-row small { font-size:14px; color:var(--sub); }
-.estate-goods-row button { padding:7px 9px; min-height:44px; font-size:14px; }

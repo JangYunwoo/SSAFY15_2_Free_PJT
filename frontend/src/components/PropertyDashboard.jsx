@@ -4,14 +4,14 @@ import PropertyIntroduction from './PropertyIntroduction.jsx';
 import { blockerText } from '../game/housing.js';
 import { isBrowsableProperty, marketSeries, PROPERTY_CATEGORIES, propertyAssets, quoteChange } from '../game/propertyDashboard.js';
 import apartmentArt from '../assets/property/apartment.svg';
+import farmlandArt from '../assets/property/farmland.svg';
 import homeArt from '../assets/property/home.svg';
-import marketArt from '../assets/property/market.svg';
 import coinArt from '../assets/property/coin.svg';
 import keyArt from '../assets/property/key.svg';
 import '../styles/property-dashboard.css';
 
 const fmt = n => Number(n || 0).toLocaleString('ko-KR');
-const STICKERS = { apartment:apartmentArt, home:homeArt, market:marketArt, wallet:coinArt, coin:coinArt, key:keyArt };
+const STICKERS = { farmland:farmlandArt, apartment:apartmentArt, home:homeArt, wallet:coinArt, coin:coinArt, key:keyArt };
 
 // Hand-drawn sticker assets for spaces/actions; quiet line icons for utilities.
 export function PropertyIcon({ name, size = 24 }) {
@@ -24,7 +24,7 @@ export function PropertyIcon({ name, size = 24 }) {
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.arrow}</svg>;
 }
-const classIcon = p => p.propertyClass==='SHOP'?'market':p.propertyClass==='APARTMENT'?'apartment':'home';
+const classIcon = p => p.propertyClass==='FARMLAND'?'farmland':p.propertyClass==='APARTMENT'?'apartment':'home';
 const saleBlocker = b => ['PROPERTY_HAS_VEHICLES','VEHICLE_CAPACITY_EXCEEDED'].includes(b.code) ? '현재 이 부동산은 판매할 수 없는 상태예요.' : blockerText(b);
 
 function PriceChart({ market, loading, error, onRetry, price }) {
@@ -57,7 +57,7 @@ function Assets({player,state,onPick}) {
   return <aside className="estate-assets" aria-label="내 자산 정보">
     <div className="estate-balance"><div><PropertyIcon name="wallet" size={36}/><span>내 자산 · 보유 벨</span></div><strong>{fmt(player.coins)}<small> 벨</small></strong><span>{player.nickname}님의 자산 수첩</span></div>
     {!state.loaded?<p role="status">{state.loading?'자산 정보를 불러오는 중…':'자산을 확인하지 못했어요. 새로고침해 주세요.'}</p>:<>
-      <dl className="estate-asset-stats"><div><dt>부동산 평가액</dt><dd>{fmt(totals.propertyValue)} <small>벨</small></dd></div><div><dt>받을 수익</dt><dd>{fmt(totals.claimable)} <small>벨</small></dd></div><div><dt>분당 순수익</dt><dd>{fmt(totals.perMinute)} <small>벨</small></dd></div><div><dt>보유 부동산</dt><dd>{state.mine.length}<small> / {state.owned?.maxProperties ?? 5}개</small></dd></div></dl>
+      <dl className="estate-asset-stats"><div><dt>부동산 평가액</dt><dd>{fmt(totals.propertyValue)} <small>벨</small></dd></div><div><dt>받을 수익</dt><dd>{fmt(totals.claimable)} <small>벨</small></dd></div><div><dt>분당 순수익</dt><dd>{fmt(totals.perMinute)} <small>벨</small></dd></div><div><dt>보유 부동산</dt><dd>{state.mine.filter(p=>p.propertyClass!=='SHOP').length}<small> / {state.owned?.maxProperties ?? 5}개</small></dd></div></dl>
       <div className="estate-income-stamp"><PropertyIcon name="coin" size={30}/><span>1분마다 차곡차곡<small>최대 24분 적립</small></span></div>
       <div className="estate-owned-heading"><h3>나의 부동산</h3><span>{listed.length}개</span></div>
       <div className="estate-owned-shortlist">{listed.length?listed.map(p=><button type="button" key={p.propertyId} onClick={()=>onPick(p.parcelId)}><PropertyIcon name={classIcon(p)} size={28}/><span><b>{p.name}</b><small>{p.status==='ACTIVE'?'운영 중':'운영 중지'} · {fmt(p.claimableIncome)}벨 수익</small></span><PropertyIcon name="arrow" size={16}/></button>):<p>첫 공간을 마련해 보세요.<br/>건물을 눌러 미리 볼 수 있어요.</p>}</div>
@@ -141,9 +141,9 @@ export default function PropertyDashboard({engine,player,onClose,parcelId=null})
       <nav className="estate-sidebar" aria-label="부동산 메뉴"><span className="estate-brand" aria-label="서울섬"><PropertyIcon name="key" size={40}/></span><button type="button" aria-current="page" onClick={()=>{setFilter('ALL');setMobilePane('model');setPage(0);}}><PropertyIcon name="home" size={38}/><span>부동산</span></button><button type="button" className="estate-leave" onClick={onClose}><PropertyIcon name="close"/><span>돌아가기</span></button></nav>
       <header className="estate-header"><div><span>SEOUL ISLAND</span><h2>나의 부동산 수첩</h2></div><div className="estate-header-actions"><span>{player.nickname}님의 공간</span><button type="button" aria-label="부동산 새로고침" disabled={busy} onClick={()=>act(async()=>{await reload();return null;})}><PropertyIcon name="refresh" size={20}/></button><button type="button" aria-label="부동산 닫기" onClick={onClose}><PropertyIcon name="close" size={20}/></button></div></header>
       <main className="estate-workspace">
-        <nav className="estate-mobile-sections" aria-label="부동산 정보 보기">{[['model','3D 건물'],['market','시세'],['assets','내 자산']].map(([key,label])=><button type="button" key={key} aria-pressed={mobilePane===key} onClick={()=>setMobilePane(key)}>{label}</button>)}</nav>
+        <nav className="estate-mobile-sections" aria-label="부동산 정보 보기">{[['model','3D 미리보기'],['market','시세'],['assets','내 자산']].map(([key,label])=><button type="button" key={key} aria-pressed={mobilePane===key} onClick={()=>setMobilePane(key)}>{label}</button>)}</nav>
         {state.loading?<p className="estate-loading" role="status">나만의 공간을 찾고 있어요…</p>:<>
-          <div className="estate-top"><section className="estate-card estate-model" aria-label="선택한 부동산 3D 구조"><div className="estate-card-heading"><h3>나만의 공간, 미리 보기</h3><span className="estate-status">{property?.propertyId?'내 소유':property?.status==='AVAILABLE'?'분양 중':'선택 대기'}</span></div>{property?<><PropertyPreview style={property.exteriorStyle||'HANOK'}/><div className="estate-model-label"><div><b>{property.name}</b><span>{property.district} · {PROPERTY_CATEGORIES[property.propertyClass]}</span></div></div></>:<p>표시할 건물이 없어요. 다른 종류를 선택해 주세요.</p>}</section><PriceChart market={market} loading={marketLoading} error={marketError} onRetry={()=>setRevision(n=>n+1)} price={property?.price??property?.purchasePrice}/></div>
+          <div className="estate-top"><section className="estate-card estate-model" aria-label="선택한 부동산 3D 구조"><div className="estate-card-heading"><h3>나만의 공간, 미리 보기</h3><span className="estate-status">{property?.propertyId?'내 소유':property?.status==='AVAILABLE'?'분양 중':'선택 대기'}</span></div>{property?<><PropertyPreview style={property.exteriorStyle||'HANOK'}/><div className="estate-model-label"><div><b>{property.name}</b><span>{property.district} · {PROPERTY_CATEGORIES[property.propertyClass]}</span></div></div></>:<p>표시할 부동산이 없어요. 다른 종류를 선택해 주세요.</p>}</section><PriceChart market={market} loading={marketLoading} error={marketError} onRetry={()=>setRevision(n=>n+1)} price={property?.price??property?.purchasePrice}/></div>
           <section className="estate-picker" aria-label="부동산 목록"><div className="estate-picker-heading"><h3>부동산 둘러보기 <span>{items.length}</span></h3><div><select aria-label="부동산 종류" value={filter} onChange={e=>setFilter(e.target.value)}>{Object.entries({ALL:'전체 종류',...PROPERTY_CATEGORIES}).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>{pages>1&&<nav aria-label="부동산 페이지"><button type="button" disabled={currentPage===0} onClick={()=>setPage(currentPage-1)} aria-label="이전 부동산 페이지">‹</button><span>{currentPage+1}/{pages}</span><button type="button" disabled={currentPage+1>=pages} onClick={()=>setPage(currentPage+1)} aria-label="다음 부동산 페이지">›</button></nav>}</div></div><div ref={picker} className="estate-picker-grid">
               {shown.map(p=><div className="estate-picker-item" key={p.parcelId}>
                 <button type="button" className="estate-picker-select" aria-pressed={p.parcelId===property?.parcelId} aria-label={`${p.name} 선택`} onClick={()=>selectProperty(p.parcelId)}>
@@ -160,8 +160,8 @@ export default function PropertyDashboard({engine,player,onClose,parcelId=null})
       <Assets player={player} state={state} onPick={id=>{setFilter('ALL');selectProperty(id);}}/>
       {!operation&&(message||incomeSyncError)&&<output key={message} className="estate-notice" role="status"><PropertyIcon name="key" size={28}/>{message||'수익 갱신을 기다리고 있어요. 연결되면 다시 확인해요.'}<button type="button" aria-label="안내 닫기" onClick={()=>{setMessage('');setIncomeSyncError(false);}}>×</button></output>}
     </div>
-    {introProperty&&<PropertyModal className="estate-intro-dialog" label={`${introProperty.name} 부동산 소개`} onClose={closeOperation}><PropertyIntroduction engine={engine} property={introProperty} ownerName={introProperty.propertyId?player.nickname:introProperty.ownerName||'서울섬 분양소'} busy={busy} message={message} onClose={closeOperation}>
-      {introProperty.propertyId?<><button type="button" className="estate-intro-primary" disabled={busy||introProperty.status!=='ACTIVE'} onClick={()=>act(()=>engine.enterHome(introProperty.spaceId))}>입장하기</button><button type="button" disabled={busy||introProperty.status!=='ACTIVE'||!(introProperty.claimableIncome>0)} onClick={()=>act(async()=>{const r=await engine.claimHomeIncome(introProperty.propertyId);if(r?.ok)setMessage(r.claimedIncome>0?`${fmt(r.claimedIncome)}벨 수익을 받았어요!`:'아직 받을 수익이 없어요. 1분마다 쌓여요.');return r;})}>수익 받기 {fmt(introProperty.claimableIncome)}</button><button type="button" disabled={busy} onClick={()=>{setMessage('');setOperation({kind:'sell',property:introProperty});}}>판매 조건</button></>:<button type="button" className="estate-intro-primary" disabled={busy||introProperty.status!=='AVAILABLE'} onClick={()=>showPurchase(introProperty)}>{introProperty.status==='AVAILABLE'?'구매하기':introProperty.status==='UNAVAILABLE'?'분양 중지':'다른 주민 소유'}</button>}
+    {introProperty&&<PropertyModal className="estate-intro-dialog" label={`${introProperty.name} 부동산 소개`} onClose={closeOperation}><PropertyIntroduction property={introProperty} ownerName={introProperty.propertyId?player.nickname:introProperty.ownerName||'서울섬 분양소'} busy={busy} message={message} onClose={closeOperation}>
+      {introProperty.propertyId?<>{introProperty.propertyClass!=='FARMLAND'&&<button type="button" className="estate-intro-primary" disabled={busy||introProperty.status!=='ACTIVE'} onClick={()=>act(()=>engine.enterHome(introProperty.spaceId))}>입장하기</button>}<button type="button" disabled={busy||introProperty.status!=='ACTIVE'||!(introProperty.claimableIncome>0)} onClick={()=>act(async()=>{const r=await engine.claimHomeIncome(introProperty.propertyId);if(r?.ok)setMessage(r.claimedIncome>0?`${fmt(r.claimedIncome)}벨 수익을 받았어요!`:'아직 받을 수익이 없어요. 1분마다 쌓여요.');return r;})}>수익 받기 {fmt(introProperty.claimableIncome)}</button><button type="button" disabled={busy} onClick={()=>{setMessage('');setOperation({kind:'sell',property:introProperty});}}>판매 조건</button></>:<button type="button" className="estate-intro-primary" disabled={busy||introProperty.status!=='AVAILABLE'} onClick={()=>showPurchase(introProperty)}>{introProperty.status==='AVAILABLE'?'구매하기':introProperty.status==='UNAVAILABLE'?'분양 중지':'다른 주민 소유'}</button>}
     </PropertyIntroduction></PropertyModal>}
     {confirmProperty&&<PropertyModal className="estate-trade-dialog" label={operation.kind==='sell'?'부동산 판매 확인':'부동산 구매 확인'} onClose={closeOperation}>
       <header className="estate-trade-heading"><PropertyIcon name="key" size={44}/><div><span>{operation.kind==='sell'?'판매 전 확인해 주세요':'새 공간을 마련할까요?'}</span><h2>{confirmProperty.name}</h2></div></header>

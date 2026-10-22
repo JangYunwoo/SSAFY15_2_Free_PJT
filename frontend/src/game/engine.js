@@ -2268,11 +2268,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return detail;
     },
     homeMarket: (parcelId) => housing.market(parcelId),
-    homeShop: propertyId => housing.shop(propertyId),
-    async tradeHomeGoods(propertyId,itemCode,side) {
-      const session=propertySession();
-      return homeResult(await housing.trade(propertyId,itemCode,side),'상품 거래를 완료했어요',session);
-    },
     async claimHomeIncome(propertyId) {
       const session = propertySession();
       const r = await housing.claim(propertyId);

@@ -97,7 +97,7 @@ function buildLot(world, lot) {
       col(x0, x1, z0, z1) { addRotatedCollider(world, lot, x0, x1, z0, z1); },
     };
     addBuildingAsset(ctx, 'cafe_timber');
-    const plate = new THREE.Mesh(rbox(1.7, 0.52, 0.1), toonMat({ map: signTexture('종로 상점', { w: 150, h: 42, size: 21, bg: '#5f4634', fg: '#fff6dc' }) }));
+    const plate = new THREE.Mesh(rbox(1.7, 0.52, 0.1), toonMat({ map: signTexture('하늘아파트', { w: 150, h: 42, size: 21, bg: '#5f4634', fg: '#fff6dc' }) }));
     plate.position.set(0, 2.45, layout.depth / 2 + 0.12); group.add(plate);
   }
 

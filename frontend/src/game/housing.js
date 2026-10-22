@@ -75,10 +75,6 @@ export class Housing {
 
   // 구매 확인 직전에 서버 가격·조건을 다시 받음
   detail(parcelId) { return this.api.parcel(parcelId); }
-  shop(propertyId) { return this.api.shop(propertyId); }
-  trade(propertyId,itemCode,side) {
-    return this.idempotent(`shop:${propertyId}:${itemCode}:${side}`,key=>this.api.trade(propertyId,itemCode,side,key),'상품을 거래하지 못했어요');
-  }
   market(parcelId) { return this.api.market(parcelId); }
   templates() { return this.api.templates(); }
   build(propertyId, templateCode) {

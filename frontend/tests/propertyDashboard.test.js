@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isBrowsableProperty, marketSeries, propertyAssets, quoteChange } from '../src/game/propertyDashboard.js';
 
-test('property browsing includes completed houses and shops, excluding land, garages and workshops without mutating saved assets',()=>{
+test('property browsing includes completed homes and apartments, excluding shops, land, garages and workshops without mutating saved assets',()=>{
   const properties=['HOME','APARTMENT','SHOP','LAND','SMALL_GARAGE','WORKSHOP'].map(propertyClass=>({propertyClass,developmentStage:propertyClass==='LAND'?'LAND':'BUILT'}));
-  assert.deepEqual(properties.filter(isBrowsableProperty).map(p=>p.propertyClass),['HOME','APARTMENT','SHOP']);
+  assert.deepEqual(properties.filter(isBrowsableProperty).map(p=>p.propertyClass),['HOME','APARTMENT']);
   assert.equal(properties.length,6);
   assert.equal(isBrowsableProperty({propertyClass:'HOME',developmentStage:'LAND'}),false);
   assert.equal(isBrowsableProperty(null),false);
@@ -40,7 +40,14 @@ test('new and missing history cannot fabricate a day of changing prices',()=>{
 test('assets use current server valuation, exclude sold properties and suspended operating income',()=>{
   const result=propertyAssets([
     {parcelId:'a',status:'ACTIVE',purchasePrice:1000,claimableIncome:25,netIncomePerMinute:10},
+    {parcelId:'shop',propertyClass:'SHOP',status:'ACTIVE',purchasePrice:6500,claimableIncome:600,netIncomePerMinute:25},
     {parcelId:'b',status:'SUSPENDED',purchasePrice:500,claimableIncome:5,netIncomePerMinute:50}],
   [{parcelId:'a',price:1400},{parcelId:'b',price:600},{parcelId:'sold',price:10000}]);
   assert.deepEqual(result,{propertyValue:2000,claimable:30,perMinute:10});
+});
+
+test('farmland is browsable without making old buildable vacant land visible',()=>{
+  assert.equal(isBrowsableProperty({propertyClass:'FARMLAND',developmentStage:'LAND'}),true);
+  assert.equal(isBrowsableProperty({propertyClass:'LAND',developmentStage:'LAND'}),false);
+  assert.deepEqual(propertyAssets([{parcelId:'farm',propertyClass:'FARMLAND',purchasePrice:1200,status:'ACTIVE',netIncomePerMinute:4,claimableIncome:8}],[]),{propertyValue:1200,claimable:8,perMinute:4});
 });

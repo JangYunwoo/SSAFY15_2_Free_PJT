@@ -2,14 +2,38 @@ import * as THREE from 'three';
 import { Merger } from './city.js';
 import { hanokHouse } from './hanokHouse.js';
 
-export const EXTERIOR_NAMES = { LAND:'빈 토지',HANOK:'기와 주택',COTTAGE:'정원 주택',LOFT:'테라스 주택',GARAGE:'차고',WORKSHOP:'정비소',SHOP:'골목 상점',APT_301:'하늘아파트 301호',APT_302:'하늘아파트 302호',APT_501:'하늘아파트 501호',BAKERY:'연남 빵집',FLORIST:'서촌 꽃가게',BOOKSHOP:'마포 책방' };
+export const EXTERIOR_NAMES = { LAND:'빈 토지',HANOK:'기와 주택',COTTAGE:'정원 주택',LOFT:'테라스 주택',GARAGE:'차고',WORKSHOP:'정비소',APT_301:'하늘아파트 301호',APT_302:'하늘아파트 302호',APT_501:'하늘아파트 501호',FARM_GARDEN:'작은 텃밭',FARM_RIVER:'물길 농지',FARM_FIELD:'너른 밭',FARM_ORCHARD:'과수 농지' };
 
 // 한옥은 서울섬의 실제 한옥 생성기를 공유한다. 나머지는 기능별 건축 외관이다.
 export function makePropertyExterior(style = 'HANOK') {
   const m = new Merger();
   m.box(4.8,.12,4,'#9fb580',0,.01,0);
   m.box(1.2,.04,1.6,'#dac7a6',0,.09,1.35);
-  if (style === 'LAND') {
+  if (style.startsWith('FARM_')) {
+    const orchard=style==='FARM_ORCHARD',river=style==='FARM_RIVER',field=style==='FARM_FIELD';
+    const rows=orchard?2:field?5:3;
+    for(let row=0;row<rows;row++) {
+      const z=-1.3+row*(2.6/Math.max(rows-1,1));
+      m.box(3.6,.1,.35,'#9a7852',0,.14,z);
+      for(let column=0;column<(orchard?3:5);column++) {
+        const x=-1.45+column*(2.9/(orchard?2:4));
+        if(orchard) {
+          m.box(.12,.65,.12,'#876343',x,.48,z);
+          m.sphere(.44,'#7da164',x,1.05,z);
+          m.sphere(.09,'#ce9560',x+.27,1.09,z+.2);
+        } else {
+          m.box(.04,.21,.04,'#6e8c52',x,.3,z);
+          m.sphere(field?.12:.16,row%2?'#86aa66':'#648e5b',x-.08,.42,z);
+          m.sphere(field?.12:.16,'#99b776',x+.08,.43,z);
+        }
+      }
+    }
+    for(const x of [-2.12,2.12]) for(const z of [-1.65,0,1.65])m.box(.08,.55,.08,'#a28864',x,.35,z);
+    for(const x of [-2.12,2.12])m.box(.06,.06,3.3,'#ccb48d',x,.55,0);
+    if(river) {m.box(.3,.03,3.4,'#8ab9c2',1.88,.14,0);m.box(.08,.08,3.4,'#d2c4a0',1.65,.17,0);}
+    if(field) {m.box(.6,.45,.5,'#c6a775',1.75,.4,-1.55);m.box(.72,.06,.6,'#8c7353',1.75,.65,-1.55);}
+    if(style==='FARM_GARDEN') {m.box(.6,.42,.06,'#f5e7be',-1.8,.82,1.65);m.box(.06,.7,.06,'#98754f',-1.8,.44,1.65);}
+  } else if (style === 'LAND') {
     for (const x of [-2.1,2.1]) for (const z of [-1.7,1.7]) m.box(.1,.55,.1,'#926b4f',x,.35,z);
     m.box(3.5,.08,.08,'#d5b78c',0,.45,-1.7);
   } else if (style === 'HANOK') hanokHouse(m,0,-.25,0,3,2);
@@ -37,30 +61,18 @@ export function makePropertyExterior(style = 'HANOK') {
     for(const x of [.6,1.5]) m.box(.06,.55,.08,'#6c806e',x,3.1,1.02);
     m.box(1.6,.07,.08,'#6c806e',1.05,3.37,1.02);
     m.sphere(.35,'#84a067',1.25,3.14,-.4);
-  } else if(['BAKERY','FLORIST','BOOKSHOP'].includes(style)) {
-    const color={BAKERY:'#ba805c',FLORIST:'#7ba48b',BOOKSHOP:'#627f9a'}[style];
-    m.box(3.4,2.05,2.5,'#f2e6ce',0,1.13,-.2);
-    m.box(3.8,.2,2.8,color,0,2.22,-.2);
-    m.box(.65,1.3,.12,color,.9,.8,1.08);
-    m.box(1.7,1.1,.12,'#bbdbe0',-.6,1,1.08);
-    for(let i=0;i<8;i++) m.box(.43,.12,.7,i%2?'#fff0d8':color,-1.5+i*.43,1.8,1.3);
-    if(style==='BAKERY') { m.sphere(.38,'#e5b96f',0,2.7,-.2); m.box(.45,.05,.16,'#fff0d8',0,2.92,.13); }
-    if(style==='FLORIST') for(const x of [-1.5,-.8,1.5]) {m.box(.3,.3,.3,'#bc8868',x,.28,1.65); m.sphere(.3,'#749e66',x,.65,1.65);m.sphere(.12,'#e5a4ad',x,.88,1.65);}
-    if(style==='BOOKSHOP') {m.box(1.1,.55,.12,'#efe5cf',0,2.7,-.2);for(let i=0;i<5;i++)m.box(.18,.4,.13,['#ad6571','#e8b866','#7c9e83'][i%3],-.4+i*.2,2.7,-.1);}
   } else {
     const work = style === 'GARAGE' || style === 'WORKSHOP';
     m.box(3.5,1.7,2.4,work ? '#ced5d5' : '#f2e6ce',0,.95,-.2);
     if (style === 'COTTAGE') m.hanokRoof(3.95,2.85,.85,'#a65f4c',0,1.8,-.2);
-    else m.box(3.85,.2,2.75,style === 'SHOP' ? '#ad6571' : '#5c7985',0,1.87,-.2);
+    else m.box(3.85,.2,2.75,'#5c7985',0,1.87,-.2);
     if (work) {
       m.box(2.45,1.3,.06,'#56717d',-.15,.8,1.03);
       for (let y=.3;y<1.5;y+=.22) m.box(2.4,.035,.08,'#a0b1b6',-.15,y,1.07);
     } else {
       m.box(.7,1.25,.08,'#806349',.65,.74,1.04);
       m.box(1.15,.8,.08,'#b9dae0',-.8,1.05,1.04);
-      if (style === 'SHOP') {
-        for (let i=0;i<7;i++) m.box(.5,.12,.65,i%2 ? '#f8e8d3' : '#ad6571',-1.5+i*.5,1.5,1.3);
-      }
+
     }
     if (style === 'COTTAGE') for (const x of [-1.7,1.7]) m.sphere(.3,'#5b8f62',x,.4,1.4);
   }
