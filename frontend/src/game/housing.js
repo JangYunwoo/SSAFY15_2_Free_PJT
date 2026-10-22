@@ -75,6 +75,15 @@ export class Housing {
 
   // 구매 확인 직전에 서버 가격·조건을 다시 받음
   detail(parcelId) { return this.api.parcel(parcelId); }
+  market(parcelId) { return this.api.market(parcelId); }
+  templates() { return this.api.templates(); }
+  build(propertyId, templateCode) {
+    return this.idempotent(`build:${propertyId}:${templateCode}`, (key) => this.api.build(propertyId, templateCode, key), '건축하지 못했어요');
+  }
+  invite(spaceId) { return this.api.invite(spaceId); }
+  revokeInvites(spaceId) { return this.api.revokeInvites(spaceId); }
+  visit(code) { return this.api.visit(code.trim()); }
+  get canEdit() { return this.active && this.space.canEdit !== false; }
 
   // 성공한 변경 뒤: 지갑 · 매물 · 내 부동산 · 내 차를 함께 다시 받음. 실패해도 변경 자체는 성공이므로 null
   async refreshAll() {
@@ -87,12 +96,17 @@ export class Housing {
 
   // 멱등 키가 필요한 변경. 서버가 답하지 않은 요청만 같은 키로 다시 보냄 (두 번 지급·판매되지 않게)
   async idempotent(slot, send, fallback) {
+    const owner=this.owner;
     if (!this.pendingOps.has(slot)) this.pendingOps.set(slot, newKey());
     try {
       const r = await send(this.pendingOps.get(slot));
+      if (owner!==this.owner) return {ok:false,code:'SESSION_CHANGED',message:'로그인 상태가 바뀌었어요'};
       this.pendingOps.delete(slot);
-      return { ok: true, ...r, fresh: await this.refreshAll() };
+      const fresh=await this.refreshAll();
+      if (owner!==this.owner) return {ok:false,code:'SESSION_CHANGED',message:'로그인 상태가 바뀌었어요'};
+      return { ok: true, ...r, fresh };
     } catch (e) {
+      if (owner!==this.owner) return {ok:false,code:'SESSION_CHANGED',message:'로그인 상태가 바뀌었어요'};
       if (e.status) this.pendingOps.delete(slot);
       return failure(e, fallback);
     }
@@ -132,6 +146,7 @@ export class Housing {
   }
 
   async buyFurniture(itemId) {
+    if (this.active && !this.canEdit) return {ok:false,message:'친구 집은 구경만 할 수 있어요'};
     if (this.pendingFurniture?.itemId !== itemId)
       this.pendingFurniture = { itemId, key: newKey() };
     try {
@@ -154,7 +169,7 @@ export class Housing {
     const owner = this.owner;
     const r = await this.api.enter(spaceId, returnPosition);
     if (owner !== this.owner) throw Object.assign(new Error('로그인 상태가 바뀌었어요'), { code: 'SESSION_CHANGED' });
-    this.space = { spaceId, name: r.name, layoutVersion: r.layoutVersion, allowance: r.furnitureAllowance || {} };
+    this.space = { spaceId, name: r.name, layoutVersion: r.layoutVersion, allowance: r.furnitureAllowance || {}, canEdit: r.canEdit !== false };
     return r;
   }
 
@@ -162,8 +177,8 @@ export class Housing {
   async exit() {
     const space = this.space; if (!space) return null;
     await this.flush();
-    this.space = null;
     const r = await this.api.exit(space.spaceId);
+    if (this.space === space) this.space = null;
     return r?.returnPosition || null;
   }
 
@@ -175,6 +190,7 @@ export class Housing {
   // 배치가 바뀔 때마다. onReset(items): 서버가 거절해서 서버 배치로 되돌려야 할 때
   save(items, onReset) {
     if (!this.space) return Promise.resolve();
+    if (!this.canEdit) return Promise.resolve({ ok: false, message: '친구 집은 구경만 할 수 있어요' });
     this.queued = { items: plain(items), onReset, space: this.space };
     if (!this.saving) this.saving = this.drain().finally(() => { this.saving = null; });
     return this.saving;
@@ -183,6 +199,7 @@ export class Housing {
   async saveChecked(items) {
     const space = this.space;
     if (!space) return { ok: false, message: '집에 다시 입장해 주세요' };
+    if (!this.canEdit) return { ok: false, message: '친구 집은 구경만 할 수 있어요' };
     await this.flush();
     if (space !== this.space) return { ok: false, message: '집에 다시 입장해 주세요' };
     try {

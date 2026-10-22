@@ -73,12 +73,19 @@ export const SHOP_INFO = {
 };
 
 export class Interior {
-  constructor(kind, { look, owner = '', house = [], onLayout, propertyId = null } = {}) {
+  constructor(kind, { look, owner = '', house = [], onLayout, propertyId = null, canEdit = true, exteriorStyle = 'HANOK', propertyName = '' } = {}) {
     this.kind = kind;
     this.propertyId = propertyId;
+    this.canEdit = canEdit;
     const property = DEMO_PROPERTIES.find((entry) => entry.id === propertyId);
     this.placementLimits = propertyId && !property ? SERVER_CENTER_LIMITS : null;
     this.info = property && kind === 'home' ? { ...SHOP_INFO.home, ...property, title: property.name } : SHOP_INFO[kind];
+    if (kind === 'home' && propertyId && !property) {
+      const palette = { COTTAGE: ['#d9d4b3','#eaffed','#7fcb98'], GARAGE: ['#cbd3d8','#edf2f4','#5c8295'],
+        WORKSHOP: ['#dcc9ab','#fff4df','#b17d46'], SHOP: ['#efdbca','#fff6ed','#c67379'] }[exteriorStyle];
+      this.info = { ...this.info, title: propertyName || this.info.title,
+        ...(palette ? { floor:palette[0],wall:palette[1],accent:palette[2] } : {}) };
+    }
     this.onLayout = onLayout;
     const S = (this.scene = new THREE.Scene());
     S.background = new THREE.Color(this.info.wall === '#ffffff' ? '#ffe9f0' : '#f6e6cc');
@@ -101,6 +108,7 @@ export class Interior {
   }
 
   setEditMode(enabled) {
+    if (enabled && !this.canEdit) return;
     if (enabled && !this.editMode) {
       this.editFocus = { x: 0, z: 0 };
       this.editBasePos = this.camPos?.clone();

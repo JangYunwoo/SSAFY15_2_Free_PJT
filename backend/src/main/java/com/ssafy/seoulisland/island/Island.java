@@ -71,9 +71,11 @@ public class Island {
     /** 협동 퀘스트 등 (생성자 순환을 피하려고 처음 쓸 때 꺼냄) */
     private final ObjectProvider<IslandListener> listeners;
 
+    private final com.ssafy.seoulisland.property.PropertyVisits propertyVisits;
+
     public Island(JsonMapper mapper, PlayerService players, @Value("${app.island.max-players:50}") int maxPlayers,
             IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
-            ObjectProvider<IslandListener> listeners) {
+            ObjectProvider<IslandListener> listeners, com.ssafy.seoulisland.property.PropertyVisits propertyVisits) {
         this.listeners = listeners;
         this.mapper = mapper;
         this.players = players;
@@ -81,6 +83,7 @@ public class Island {
         this.vehicles = vehicles;
         this.storage = storage;
         this.glbUrlTtl = storageProperties.previewUrlTtl();
+        this.propertyVisits = propertyVisits;
     }
 
     // ---------- 접속 ----------
@@ -247,8 +250,17 @@ public class Island {
             r.anim = a;
         }
         String pl = text(m, "pl");
-        if (PLACE.matcher(pl).matches()) {
+        if (pl.matches("space:[0-9a-fA-F-]{36}")) {
+            long now=System.currentTimeMillis();
+            if (!pl.equals(r.checkedSpace) || now-r.spaceCheckedAt>=1000) {
+                r.checkedSpace=pl; r.spaceCheckedAt=now; r.spaceAllowed=false;
+                try { r.spaceAllowed=r.member!=null && propertyVisits.present(r.member.playerId(),java.util.UUID.fromString(pl.substring(6))); }
+                catch (IllegalArgumentException ignored) { /* 잘못된 공간은 숨김 */ }
+            }
+            r.place=r.spaceAllowed ? pl : "shop:home";
+        } else if (PLACE.matcher(pl).matches()) {
             r.place = pl;
+            r.checkedSpace="";
         }
         if (m.has("car")) {
             JsonNode c = m.path("car");
@@ -392,6 +404,15 @@ public class Island {
         msg.put("name", r.name);
         msg.put("text", text);
         msg.put("at", now);
+        if (r.place.startsWith("space:")) {
+            UUID space=UUID.fromString(r.place.substring(6));
+            if (r.member==null || !propertyVisits.present(r.member.playerId(),space)) return;
+            TextMessage message=new TextMessage(mapper.writeValueAsString(msg));
+            for (Resident to : List.copyOf(residents.values())) {
+                if (to.joined && r.place.equals(to.place) && to.member!=null && propertyVisits.present(to.member.playerId(),space)) send(to,message);
+            }
+            return; // 집 안 대화는 섬 전체 최근 채팅 기록에 남기지 않는다.
+        }
         recentChat.addLast(msg);
         while (recentChat.size() > CHAT_KEEP) {
             recentChat.removeFirst();

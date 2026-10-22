@@ -1,0 +1,31 @@
+// Dashboard calculations use server quotes only. Cash and property values are shown
+// separately because this view does not load bank debt or vehicle resale values.
+export function propertyAssets(mine, parcels) {
+  const quotes = new Map(parcels.map(p => [p.parcelId, p]));
+  return mine.reduce((total, p) => {
+    const quote = quotes.get(p.parcelId);
+    total.propertyValue += Number(quote?.price ?? p.sellQuote?.currentPrice ?? p.purchasePrice ?? 0);
+    total.claimable += Number(p.claimableIncome || 0);
+    if (p.status === 'ACTIVE') total.perMinute += Number(p.netIncomePerMinute ?? quote?.netIncomePerMinute ?? 0);
+    return total;
+  }, { propertyValue: 0, claimable: 0, perMinute: 0 });
+}
+
+export function marketSeries(market, hours = 24) {
+  const entries = (market?.history || []).map(p => ({ time: Date.parse(p.recordedAt), price: Number(p.price) }))
+    .filter(p => Number.isFinite(p.time) && Number.isFinite(p.price) && p.price > 0).sort((a,b) => a.time-b.time);
+  if (!entries.length) return [];
+  const now = Math.max(entries.at(-1).time, Date.parse(market.asOf) || entries.at(-1).time);
+  const start = Math.max(entries[0].time, hours ? now - hours * 3600000 : entries[0].time);
+  const previous = entries.filter(p => p.time <= start).at(-1);
+  const result = entries.filter(p => p.time > start);
+  if (previous) result.unshift({ ...previous, time: start });
+  const current = Number(market.currentPrice);
+  if (Number.isFinite(current) && current > 0 && (!result.length || now > result.at(-1).time)) result.push({time:now,price:current});
+  return result;
+}
+
+export function quoteChange(series) {
+  if (series.length < 2) return 0;
+  return (series.at(-1).price - series[0].price) / series[0].price * 100;
+}

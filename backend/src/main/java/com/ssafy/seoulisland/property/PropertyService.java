@@ -47,12 +47,13 @@ public class PropertyService {
     private final ItemCatalog catalog;
     private final JsonMapper json;
     private final PropertyClock clock;
+    private final PropertyVisits visits;
 
     /** 한 플레이어가 동시에 보유할 수 있는 부동산 수 (ACTIVE · SUSPENDED, 아직 풀리지 않은 것). */
     public static final int MAX_HELD = 5;
 
-    public PropertyService(JdbcClient db, BusinessOperations operations, ItemCatalog catalog, JsonMapper json, PropertyClock clock) {
-        this.db = db; this.operations = operations; this.catalog = catalog; this.json = json; this.clock = clock;
+    public PropertyService(JdbcClient db, BusinessOperations operations, ItemCatalog catalog, JsonMapper json, PropertyClock clock, PropertyVisits visits) {
+        this.db = db; this.operations = operations; this.catalog = catalog; this.json = json; this.clock = clock; this.visits = visits;
     }
 
     public record Placement(String itemId, double x, double z, int rot) {}
@@ -190,7 +191,7 @@ public class PropertyService {
     @Transactional
     public Map<String, Object> enter(UUID account, UUID spaceId, Map<String, Double> returnPosition) {
         UUID p = player(account, true);
-        Space s = ownedSpace(p, spaceId, false);
+        Space s = readableSpace(p, spaceId, true);
         String position = json.writeValueAsString(returnPosition);
         db.sql("""
             INSERT INTO player_space_presence(player_id,space_id,return_position) VALUES(?,?,CAST(? AS jsonb))
@@ -201,6 +202,8 @@ public class PropertyService {
                    row_version=row_version+1, updated_at=now() WHERE id=?
             """).params(p, p).update();
         Map<String, Object> body = layout(s);
+        body.put("canEdit", s.owner.equals(p));
+        if (!s.owner.equals(p)) body.put("furnitureAllowance", Map.of());
         body.put("returnPosition", presenceOf(p).get("returnPosition"));
         return body;
     }
@@ -209,9 +212,9 @@ public class PropertyService {
     @Transactional
     public Map<String, Object> exit(UUID account, UUID spaceId) {
         UUID p = player(account, true);
-        ownedSpace(p, spaceId, false);
         var stored = db.sql("SELECT return_position::text FROM player_space_presence WHERE player_id=? AND space_id=?")
                 .params(p, spaceId).query(String.class).optional();
+        if (stored.isEmpty()) readableSpace(p, spaceId, false);
         if (stored.isPresent()) {
             db.sql("UPDATE players SET last_position=CAST(? AS jsonb),row_version=row_version+1,updated_at=now() WHERE id=?")
                     .params(stored.get(), p).update();
@@ -230,11 +233,7 @@ public class PropertyService {
         UUID p = player(account, true);
         Map<String, Object> current = presenceOf(p);
         if (current == null) return null;
-        var still = db.sql("""
-            SELECT 1 FROM space_instances si JOIN owned_assets oa ON oa.id = si.property_asset_id
-            WHERE si.id=? AND oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE'
-            """).params(current.get("spaceId"), p).query(Integer.class).optional();
-        if (still.isEmpty()) {
+        if (!visits.allowed(p, (UUID) current.get("spaceId"))) {
             db.sql("DELETE FROM player_space_presence WHERE player_id=?").param(p).update();
             return null;
         }
@@ -255,7 +254,12 @@ public class PropertyService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> placements(UUID account, UUID spaceId) {
-        return layout(ownedSpace(player(account, false), spaceId, false));
+        UUID p = player(account, false);
+        Space s = readableSpace(p, spaceId, false);
+        var result = layout(s);
+        result.put("canEdit",s.owner.equals(p));
+        if (!s.owner.equals(p)) result.put("furnitureAllowance",Map.of());
+        return result;
     }
 
     /**
@@ -325,21 +329,34 @@ public class PropertyService {
 
     // --- 공통 ----------------------------------------------------------------
 
-    private record Space(UUID id, UUID propertyId, UUID owner, String name, String propertyType, long version, JsonNode allowance) {}
+    private record Space(UUID id, UUID propertyId, UUID owner, String name, String propertyType, long version, JsonNode allowance, String exteriorStyle) {}
+
+    private Space readableSpace(UUID p, UUID spaceId, boolean lock) {
+        return findSpace(p,spaceId,false,lock);
+    }
 
     /** 세션 플레이어가 가진 공간만 찾는다. 남의 공간이거나 없으면 똑같이 404. */
     private Space ownedSpace(UUID p, UUID spaceId, boolean lock) {
-        return db.sql("""
-            SELECT si.id, oa.id AS property_id, oa.owner_player_id AS owner, pp.name, pi.property_type, si.layout_version, pp.furniture_allowance::text AS allowance
+        return findSpace(p,spaceId,true,lock);
+    }
+
+    private Space findSpace(UUID p, UUID spaceId, boolean ownerOnly, boolean lock) {
+        // 공간/자산 잠금 뒤 권한 검사. 판매·철회와 입장이 서로 엇갈리지 않는다.
+        Space s = db.sql("""
+            SELECT si.id, oa.id AS property_id, oa.owner_player_id AS owner, pp.name, pi.property_type, si.layout_version, pp.furniture_allowance::text AS allowance, pp.exterior_style
             FROM space_instances si
             JOIN owned_assets oa ON oa.id = si.property_asset_id
             JOIN property_instances pi ON pi.owned_asset_id = oa.id
             JOIN property_parcels pp ON pp.id = pi.parcel_id
-            WHERE si.id=? AND oa.owner_player_id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status='ACTIVE'
-            """ + (lock ? " FOR UPDATE OF si" : "")).params(spaceId, p)
+            WHERE si.id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status='ACTIVE'
+              AND pi.released_at IS NULL AND pp.development_stage='BUILT'
+            """ + (lock ? (ownerOnly ? " FOR UPDATE OF si,oa" : " FOR SHARE OF si,oa") : "")).param(spaceId)
                 .query((rs, i) -> new Space(rs.getObject("id", UUID.class), rs.getObject("property_id", UUID.class), rs.getObject("owner", UUID.class), rs.getString("name"),
-                        rs.getString("property_type"), rs.getLong("layout_version"), json.readTree(rs.getString("allowance"))))
+                        rs.getString("property_type"), rs.getLong("layout_version"), json.readTree(rs.getString("allowance")),rs.getString("exterior_style")))
                 .optional().orElseThrow(() -> new ApiProblem(404, "SPACE_NOT_FOUND", "공간을 찾을 수 없습니다."));
+        if (!s.owner.equals(p) && (ownerOnly || !visits.allowed(p,spaceId)))
+            throw new ApiProblem(404,"SPACE_NOT_FOUND","공간을 찾을 수 없습니다.");
+        return s;
     }
 
     /** 기본 가구는 집마다, 구매 가구는 전체 집에서 공유한다. 다른 집의 초과 배치만 구매 수량을 사용한다. */
@@ -402,6 +419,7 @@ public class PropertyService {
         body.put("propertyId", s.propertyId);
         body.put("name", s.name);
         body.put("propertyType", s.propertyType);
+        body.put("exteriorStyle",s.exteriorStyle);
         body.put("layoutVersion", s.version);
         body.put("furnitureAllowance", effectiveAllowance(s));
         body.put("items", new ArrayList<>(items));
