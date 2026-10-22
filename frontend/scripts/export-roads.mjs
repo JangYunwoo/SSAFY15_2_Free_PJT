@@ -28,4 +28,5 @@ console.log(`잇는 길 ${links.length} (실제 하위 도로 ${links.filter((r)
 if (report.long.length) console.log(`8칸 넘는 연결로: ${report.long.join(', ')}`);
 const lost = report.connectors.filter((c) => c.len === null).map((c) => c.what);
 if (lost.length) console.log(`도로에 닿지 못함: ${lost.join(', ')}`);
+if (report.nodes) console.log(`노드 정리: ${report.nodes}`);
 if (report.stream.length) console.log(`지천 옆으로 비킴: ${report.stream.join(', ')}`);

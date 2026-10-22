@@ -98,10 +98,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 광화문 옆 협동 공사 현장(LANDMARKS 'coopsite') 광장이 생겨 그 자리의 장식이 바뀜.
   // 차도를 2차선(2칸)·4차선(4칸)으로 넓히고 차도 옆 덤불을 드문드문하게 한 뒤의 기준값 (잔디 칸이 줄고 길가 장식이 1653 → 1378개)
   // 한강을 약 40칸으로 넓히고(남쪽 땅이 24칸 아래로) 다리를 4차선으로 넓힌 뒤 (잔디 칸·길가가 달라짐)
-  // 실제 서울 도로망(roads.json)으로 판정 칸을 칠한 뒤 (차도 칸 약 12,700 → 8,200 · 잔디가 늘고 길가 장식이 1320 → 813개 · 길가 장식은 곡선 차도 경계에서 떨어진 자리만)
-  assert.equal(seeded, 1983);
-  assert.equal(props.length, 813);
-  assert.equal((h >>> 0).toString(16), '5109bc2d');
+  // 실제 서울 도로망(roads.json)으로 판정 칸을 칠한 뒤 (차도 칸 약 12,700 → 8,200 · 잔디가 늘고 길가 장식이 1320 → 852개 · 길가 장식은 곡선 차도 경계에서 떨어진 자리만)
+  assert.equal(seeded, 1976);
+  assert.equal(props.length, 852);
+  assert.equal((h >>> 0).toString(16), 'a5d28199');
 });
 
 // 한 줄로 7칸 이어진 강변도로 구간 { p, q } (6칸 떨어진 양 끝)
