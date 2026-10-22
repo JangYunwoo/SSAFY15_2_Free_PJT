@@ -1,6 +1,6 @@
 # 부동산 확장 검증 기록
 
-2026-10-22. 최신 main `04d89ee`에 미게시 부동산 작업을 통합했다. 이전 제작 시점의 통과 횟수를 이번 결과로 사용하지 않는다.
+2026-10-22. 초기 main `04d89ee`에 미게시 부동산 작업을 통합했다. 이전 제작 시점의 통과 횟수를 이번 결과로 사용하지 않는다.
 
 ## 변경 범위
 
@@ -59,3 +59,7 @@
 이번 자동 실행에서 새 수동 브라우저 QA는 수행하지 않았다. `evidence/property-*.jpg`는 이전 제작 단계의 테스트 데이터 화면이며 최신 main 통합 후의 실행 증거로 간주하지 않는다. 실제 기기 성능·두 브라우저의 최종 사용감·접근성은 리뷰어 확인이 남아 있다.
 
 관련 설계: [건축·방문](designs/property-development-visits.md), [대시보드](designs/property-dashboard-reference.md), [분 단위 운영](designs/property-minute-style.md).
+
+## 최신 main 재검증
+
+작업 중 새로 병합된 카지노 로컬 기본 설정 main 4bba135를 일반 병합했다. 프론트/에셋은 앞선 통합 검증과 동일하다. 변경 설정의 CasinoLocalConfigurationTest/CasinoErrorResponseTest 3개 및 부동산·마이그레이션·카트·협동 PostgreSQL 회귀 52개를 재실행해 모두 통과했다. 실행 명령과 이전 90개 단위/API/WebSocket 검증은 MR 본문에 구분하여 기록한다.
