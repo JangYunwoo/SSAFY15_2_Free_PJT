@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SeoulMap } from '../src/game/seoulMap.js';
-import { deadEnds, hairpins, shortFourLane, endsAtFootbridge, junctionClusters, bloatAt, BLOAT_MAX, wavy, linkTurns, MAX_TURNS } from '../src/game/roadQuality.js';
+import { deadEnds, hairpins, shortFourLane, endsAtFootbridge, junctionClusters, bloatAt, BLOAT_MAX, wavy, linkTurns, MAX_TURNS, bridgeSideJoins } from '../src/game/roadQuality.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
 
 // 도로망 품질 기준 (scripts/check-junctions.mjs 유형별 검사와 같은 판정, src/game/roadQuality.js)
@@ -50,4 +50,10 @@ test(`links and connectors never turn over 120° nor change direction more than 
   const { sharp, zigzag } = linkTurns(roads);
   assert.deepEqual(at(sharp), [], `${sharp.length} sharp links`);
   assert.deepEqual(at(zigzag), [], `${zigzag.length} zigzag links`);
+});
+
+// 한강 다리 끝: 옆구리에 붙은 길 없이 끝 노드에서 곧게 (roadSource.joinBridgeEnds)
+test('no road joins a Han bridge from the side near its ends', () => {
+  const s = bridgeSideJoins(roads);
+  assert.deepEqual(s.slice(0, 5).map((x) => `${x.bridge} ← ${x.road.name}#${x.road.id} (${x.p[0].toFixed(1)}, ${x.p[1].toFixed(1)})`), [], `${s.length} side joins`);
 });

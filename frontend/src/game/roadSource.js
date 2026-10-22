@@ -122,7 +122,8 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
     const cx = (b.x0 + b.x1) / 2, col = Math.floor(cx + HX), laid = new Set(b.tiles);
     const reach = (z, dz) => { let e = z; for (let t = z + dz; t >= 0 && t < NZ; t += dz) { const k = t * NX + col; if (!laid.has(k) || map.zone[k] === ZN.PARK) break; e = t; } return e; };
     const zN = reach(Math.floor(b.z0 + HZ), -1) - HZ, zS = reach(Math.floor(b.z1 + HZ) - 1, 1) + 1 - HZ;
-    push({ kind: 'bridge', name: b.name, grade: 'bridge', lanes: 4, halfWidth: (b.x1 - b.x0) / 2, caps: 'flat', points: [[cx, Math.min(b.z0, zN)], [cx, Math.max(b.z1, zS)]] });
+    // 차도 폭은 땅 위 4차선과 같게 (상판 인도·난간은 city.js 가 상판 폭 그대로 그림) → 진입로에서 아스팔트가 불룩해지지 않음
+    push({ kind: 'bridge', name: b.name, grade: 'bridge', lanes: 4, halfWidth: HALF[RC.ARTERIAL], caps: 'flat', points: [[cx, Math.min(b.z0, zN)], [cx, Math.max(b.z1, zS)]] });
   }
   if (skyway) push({ kind: 'skyway', name: '북악스카이웨이', grade: 'arterial', lanes: 2, halfWidth: HALF[RC.LOCAL], points: skyway.map((p) => p.slice()) });
 
@@ -397,6 +398,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   for (let i = roads.length - 1; i >= 0; i--) if ((roads[i].kind === 'link' || roads[i].kind === 'connector') && roads[i].points.some(inBlock)) { report.deadLog.push(`단지 블록 ${roads[i].name}#${roads[i].id} 뺌`); roads.splice(i, 1); }
   roads.forEach((rd, i) => { rd.id = i; });
   for (const l of residenceLanes) push({ priority: 0, kind: 'local', name: l.name, grade: 'local', lanes: 2, halfWidth: HALF[RC.LOCAL], points: l.points.map((p) => p.slice()) });
+  joinBridgeEnds(roads, map, report);
   fixDeadEnds();
   report.passes = [];
   for (let pass = 2; pass <= NODE_PASSES; pass++) {
@@ -452,6 +454,9 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
       if (next.length >= 2 && straightOk(next, r)) { r.points = next; report.smoothed++; }
     }
   }
+  // 정리하며 다리 끝에서 밀려난 끝을 한 번 더 끝 노드로 (되접힌 꼭짓점도 다시 정리)
+  joinBridgeEnds(roads, map, report);
+  removeHairpins(roads, report, railLoop);
   // 자르고 꺾은 뒤의 끝점으로 번호·이음 이름을 다시
   roads.forEach((r, i) => { r.points = r.points.map(([x, z]) => [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000]); r.id = i; r.from = key(r.points[0]); r.to = key(r.points.at(-1)); });
   return { roads, report };
@@ -494,6 +499,49 @@ function removeHairpins(roads, report, railLoop = []) {
 // 6칸(SHORT_FOUR) 미만 4차선 토막: 같은 이름·같은 차선 수 길과 끝이 맞닿으면 합치고, 아니면 2차선으로 (차선 없는 넓은 토막이 남지 않게)
 const SHORT_GAP = 1, JOIN_STRAIGHT = 8, END_SLIDE = 2;
 const dist2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+// 한강 다리 끝(다리 도로 양 끝 E)을 도로망과 끝에서 곧게 잇기
+//  - E 에서 BRIDGE_JOIN 칸 안에 끝나는 4차선 끝은 E 로 당김 (한강대로·반포대로처럼 다리 앞에서 끊겨 있던 간선이 다리로 그대로 이어짐)
+//  - 다리 도로 띠 옆 BRIDGE_SIDE 칸 안(E 근처)에 붙은 2차선 길 끝은 E 에서 짧게 이어 붙임 (옆구리 연결로 → 끝 노드)
+//    이어 붙이면 되돌아가는 모양이 되는 길은 (옮긴 토막이 부지에 안 닿으면) 끝을 E 로 옮김
+//  - 4차선이 이어진 끝은 다리 끝 연결로(예: '한강대교 북쪽 끝')가 할 일이 없어서 뺌
+export const BRIDGE_JOIN = 6, BRIDGE_SIDE = 2.5;
+function joinBridgeEnds(roads, map, report) {
+  report.bridgeJoins ||= [];
+  for (const br of roads.filter((r) => r.kind === 'bridge')) for (const [E, side] of [[br.points[0], '북'], [br.points.at(-1), '남']]) {
+    const [a, b] = [br.points[0], br.points.at(-1)];
+    let four = false;
+    for (const r of roads) {
+      if (r === br || r.kind === 'bridge') continue;
+      for (const first of [true, false]) {
+        const i = first ? 0 : r.points.length - 1, p = r.points[i], dE = dist2(p, E);
+        if (dE < 0.05 || dE > BRIDGE_JOIN) continue;
+        const onSide = segDist(p[0], p[1], a[0], a[1], b[0], b[1]) <= br.halfWidth + BRIDGE_SIDE;
+        if (!(r.lanes >= 4 || onSide)) continue;
+        if (dist2(first ? r.points.at(-1) : r.points[0], E) < 0.6) continue; // 다른 끝이 이미 E (옮기면 길이 0)
+        const nxt = r.points[first ? 1 : r.points.length - 2];
+        const back = Math.abs(Math.atan2((p[0] - E[0]) * (nxt[1] - p[1]) - (p[1] - E[1]) * (nxt[0] - p[0]), (p[0] - E[0]) * (nxt[0] - p[0]) + (p[1] - E[1]) * (nxt[1] - p[1]))) > Math.PI / 2; // E→끝→다음 이 되돌아감
+        const clear = !densify([E, nxt]).some(([x, z]) => bandTiles(x, z, r.halfWidth + 0.5).some((k) => siteAt(map, k))); // 끝을 옮긴 토막이 부지에 안 닿음
+        if (r.lanes >= 4 || (back && clear) || r.name === `연결로 (${br.name} ${side}쪽 끝)`) { // 4차선·되돌아가는 길·이 다리 끝 연결로: 끝을 E 로 옮겨 곧게
+          r.points[i] = E.slice();
+          const j = first ? 1 : r.points.length - 2;
+          if (r.points.length > 2 && dist2(r.points[j], E) < 0.6) r.points.splice(j, 1); // 옮긴 끝 바로 옆 점은 뺌 (되접힘 방지)
+        } else if (first) r.points.unshift(E.slice()); // 2차선: 원래 길은 그대로 두고 E 에서 짧게 이어 붙임 (끝을 옮기면 첫 토막이 부지 끝을 스칠 수 있음)
+        else r.points.push(E.slice());
+        if (r.lanes >= 4) four = true;
+        report.bridgeJoins.push(`${br.name} ${side}: ${r.name} ${dE.toFixed(1)}칸 → 끝 노드`);
+      }
+    }
+    // 다리 끝 연결로: 4차선이 이어졌거나, 두 끝이 다 다리 끝 근처(끝 노드에 다른 길이 이미 붙음)면 할 일이 없어서 뺌
+    const joined = roads.some((r) => r !== br && r.kind !== 'bridge' && !r.name.endsWith(`${side}쪽 끝)`) && [r.points[0], r.points.at(-1)].some((p) => dist2(p, E) < 0.05));
+    for (let k = roads.length - 1; k >= 0; k--) {
+      const c = roads[k];
+      if (c.kind !== 'connector' || c.name !== `연결로 (${br.name} ${side}쪽 끝)`) continue;
+      if (four || (joined && [c.points[0], c.points.at(-1)].every((p) => dist2(p, E) <= BRIDGE_JOIN))) { report.bridgeJoins.push(`${br.name} ${side}: 다리 끝 연결로 뺌`); roads.splice(k, 1); }
+    }
+  }
+  roads.forEach((rd, i) => { rd.id = i; });
+}
 const turnAt = (a, b, c) => { const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]]; return (Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / ((Math.hypot(...u) * Math.hypot(...v)) || 1)))) * 180) / Math.PI; };
 function mergeShortFour(roads, report) {
   let merged = 0, narrowed = 0;
