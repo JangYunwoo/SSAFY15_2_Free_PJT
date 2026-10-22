@@ -39,5 +39,8 @@ public enum CoinReasonType {
     /** 텃밭 작물 판매 (V53). */
     FARM_CROP_SELL,
     /** 텃밭 칸 늘리기 (V53). */
-    FARM_EXPAND
+    FARM_EXPAND,
+    /** 차량 디자인 사용권 구매 · 판매 대금 (V57). 차 소유권 거래(MARKET_*)와 따로. */
+    DESIGN_LICENSE_BUY,
+    DESIGN_LICENSE_SELL
 }

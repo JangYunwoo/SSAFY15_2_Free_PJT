@@ -62,6 +62,11 @@ public enum ErrorCode {
     CHASSIS_INCOMPATIBLE(HttpStatus.CONFLICT, "이 꾸미기는 이 차종에 맞지 않습니다."),
     LAST_CUSTOMIZATION(HttpStatus.CONFLICT, "마지막 꾸미기는 지울 수 없습니다."),
     PRESET_LIMIT(HttpStatus.CONFLICT, "차 한 대에 꾸미기는 20개까지 저장할 수 있습니다."),
+    /** 12단계 디자인 거래 */
+    DESIGN_NOT_SELLABLE(HttpStatus.CONFLICT, "팔 수 없는 디자인입니다."),
+    DESIGN_ALREADY_LISTED(HttpStatus.CONFLICT, "이미 팔고 있는 디자인입니다."),
+    DESIGN_NOT_FOR_SALE(HttpStatus.CONFLICT, "지금은 팔지 않는 디자인입니다."),
+    DESIGN_ALREADY_LICENSED(HttpStatus.CONFLICT, "이미 산 디자인입니다."),
     ANALYSIS_IN_PROGRESS(HttpStatus.CONFLICT, "진행 중인 사진 분석이 있습니다."),
     /** 사진 분석 worker 의 lease 만료·fencing token·attempt 불일치 */
     JOB_LEASE_LOST(HttpStatus.CONFLICT, "작업 임대가 끊겼습니다."),

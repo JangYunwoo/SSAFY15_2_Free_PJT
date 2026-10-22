@@ -289,14 +289,14 @@ class VehicleCustomizationApiTest {
     }
 
     @Test
-    @DisplayName("장착 중·마지막 preset 은 지울 수 없고 오래된 version 은 VERSION_CONFLICT (currentVersion)")
+    @DisplayName("마지막 preset 은 지울 수 없고 오래된 version 은 VERSION_CONFLICT (currentVersion)")
     void 삭제_가드와_버전() {
         Player me = fx().newPlayer();
         String vehicle = fx().baseVehicle(me);
         String defaultId = activeId(me, vehicle);
 
         Res last = fx().call(me, "DELETE", "/api/v1/customizations/" + defaultId + "?version=1", null, null);
-        assertThat(last.code()).isEqualTo("ACTIVE_CUSTOMIZATION");
+        assertThat(last.code()).isEqualTo("LAST_CUSTOMIZATION"); // 하나뿐이면 장착 중이어도 마지막 규칙이 먼저
 
         String second = (String) create(me, vehicle, data(vehicle), null, false, key()).body().get("customizationId");
         assertThat(activate(me, vehicle, second, 1).status()).isEqualTo(200);
@@ -699,6 +699,104 @@ class VehicleCustomizationApiTest {
         // 내 차 목록에 지금 차종
         assertThat(item(fx().get(me, "/api/v1/me/assets?type=VEHICLE"), vehicle)).containsEntry("bodyClass", "SPORTS")
                 .containsEntry("grade", "COMMON").containsEntry("modelCode", "sports-common"); // 8단계: 편집기 주행 모습 · 차종 바꾸기
+    }
+
+    // --- 11단계: 저장 기록 · 장착 디자인 삭제 · 재시도 -------------------------------
+
+    @Test
+    @DisplayName("저장할 때마다 바꿀 수 없는 기록: 버전 · 그때의 차종/등급/모델 · 템플릿 · 데이터 해시, 같은 키 재시도는 한 번만")
+    @SuppressWarnings("unchecked")
+    void 저장_기록() throws Exception {
+        Player me = fx().newPlayer();
+        String vehicle = fx().baseVehicle(me);
+        String k = key();
+        Res created = create(me, vehicle, data(vehicle), "기록", false, k);
+        String id = (String) created.body().get("customizationId");
+        assertThat(create(me, vehicle, data(vehicle), "기록", false, k).body().get("customizationId")).isEqualTo(id); // 같은 키 = 같은 preset
+        Map<String, Object> snap = (Map<String, Object>) created.body().get("snapshot");
+        assertThat(snap).containsEntry("version", 1).containsEntry("bodyClass", "OPEN").containsEntry("gradeCode", "COMMON")
+                .containsEntry("modelCode", "open-common").containsEntry("templateCode", "seoul-car").containsEntry("source", "manual");
+        String canonical = jdbc.queryForObject("SELECT data_json::text FROM vehicle_customization_snapshots WHERE customization_id = ?::uuid",
+                String.class, id);
+        assertThat(snap.get("dataSha256")).isEqualTo(RgbaImages.sha256(
+                new tools.jackson.databind.json.JsonMapper().writeValueAsString(new tools.jackson.databind.json.JsonMapper().readTree(canonical))
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+
+        // 차종을 바꾼 뒤 저장하면 그 버전 기록에 새 차종 · 등급
+        jdbc.update("UPDATE players SET coin_balance = 100000 WHERE id = ?::uuid", me.id());
+        fx().call(me, "POST", "/api/v1/me/vehicle-models/suv-rare/purchase", null, key());
+        assertThat(fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "suv-rare"), null).status()).isEqualTo(200);
+        Map<String, Object> changed = data(vehicle);
+        changed.put("bodyColor", "#00AA00");
+        Res patched = fx().call(me, "PATCH", "/api/v1/customizations/" + id, Map.of("version", 1, "data", changed), null);
+        assertThat((Map<String, Object>) patched.body().get("snapshot")).containsEntry("version", 2)
+                .containsEntry("bodyClass", "SUV").containsEntry("gradeCode", "RARE").containsEntry("modelCode", "suv-rare");
+        List<Object> versions = fx().get(me, "/api/v1/customizations/" + id + "/versions").list("items");
+        assertThat(versions).extracting(v -> ((Map<String, Object>) v).get("version")).containsExactly(2, 1);
+        assertThat(((Map<String, Object>) versions.get(1))).containsEntry("bodyClass", "OPEN"); // 지난 기록은 그대로
+        assertThat(fx().get(fx().newPlayer(), "/api/v1/customizations/" + id + "/versions").status()).isEqualTo(404);
+        assertThat(count("SELECT count(*) FROM vehicle_customization_snapshots WHERE customization_id = ?::uuid", id)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("사진 후보로 만든 디자인은 출처(분석 작업 · 후보 · 디자인 종류)가 기록되고, 꾸민 출처는 400")
+    @SuppressWarnings("unchecked")
+    void 사진_출처() {
+        Player me = fx().newPlayer();
+        String vehicle = fx().baseVehicle(me);
+        fx().drainImageJobs();
+        String photo = fx().upload(me, CustomizationFixtures.shared("fixtures/photos/red-car.jpg"), "image/jpeg");
+        String jobId = (String) fx().call(me, "POST", "/api/v1/vehicle-images/analyze", Map.of("fileId", photo, "vehicleAssetId", vehicle,
+                "templateCode", "seoul-car", "templateVersion", 1, "rightsConfirmed", true), key()).body().get("jobId");
+        String token = (String) fx().worker("/claim", Map.of(), null).body().get("leaseToken");
+        for (String status : List.of("REMOVING_BACKGROUND", "EXTRACTING_STYLE", "GENERATING")) {
+            fx().worker("/" + jobId + "/heartbeat", Map.of("attempt", 1, "status", status), token);
+        }
+        Map<String, Object> design = data(vehicle);
+        design.put("source", "image");
+        Map<String, Object> candidate = new LinkedHashMap<>(Map.of("candidateId", "racing", "label", "레이싱",
+                "customization", design, "metrics", Map.of("style", "racing")));
+        assertThat(fx().worker("/" + jobId + "/complete", Map.of("attempt", 1, "candidates", List.of(candidate)), token).status()).isEqualTo(200);
+
+        Map<String, Object> body = new LinkedHashMap<>(Map.of("vehicleAssetId", vehicle, "data", design, "activate", false,
+                "origin", Map.of("jobId", jobId, "candidateId", "racing")));
+        Res made = fx().call(me, "POST", "/api/v1/customizations", body, key());
+        assertThat(made.status()).as(made.body().toString()).isEqualTo(201);
+        assertThat((Map<String, Object>) ((Map<String, Object>) made.body().get("snapshot")).get("photo"))
+                .containsEntry("jobId", jobId).containsEntry("candidateId", "racing").containsEntry("style", "racing");
+
+        body.put("origin", Map.of("jobId", jobId, "candidateId", "nope"));
+        assertThat(fx().call(me, "POST", "/api/v1/customizations", body, key()).code()).isEqualTo("INVALID_REQUEST");
+        Map<String, Object> manual = data(vehicle); // source manual 에는 사진 출처를 달 수 없다
+        assertThat(fx().call(me, "POST", "/api/v1/customizations", Map.of("vehicleAssetId", vehicle, "data", manual,
+                "activate", false, "origin", Map.of("jobId", jobId, "candidateId", "racing")), key()).code()).isEqualTo("INVALID_REQUEST");
+        Player other = fx().newPlayer(); // 남의 분석 작업은 출처가 될 수 없다
+        String theirVehicle = fx().baseVehicle(other);
+        Map<String, Object> theirs = data(theirVehicle);
+        theirs.put("source", "image");
+        assertThat(fx().call(other, "POST", "/api/v1/customizations", Map.of("vehicleAssetId", theirVehicle, "data", theirs,
+                "activate", false, "origin", Map.of("jobId", jobId, "candidateId", "racing")), key()).code()).isEqualTo("INVALID_REQUEST");
+    }
+
+    @Test
+    @DisplayName("장착 중인 디자인을 지우면 안전한 기본 디자인(스티커 없음)으로 바뀌고, 지운 디자인의 기록은 남는다")
+    @SuppressWarnings("unchecked")
+    void 장착_디자인_삭제() {
+        Player me = fx().newPlayer();
+        String vehicle = fx().baseVehicle(me);
+        Map<String, Object> starry = data(vehicle);
+        starry.put("decals", List.of(stockDecal("star-01")));
+        String fancy = (String) create(me, vehicle, starry, "별", true, key()).body().get("customizationId");
+        assertThat(activeId(me, vehicle)).isEqualTo(fancy);
+        assertThat(fx().call(me, "DELETE", "/api/v1/customizations/" + fancy + "?version=1", null, null).status()).isEqualTo(204);
+        String now = activeId(me, vehicle);
+        assertThat(now).isNotEqualTo(fancy).isNotNull();
+        Res safe = fx().get(me, "/api/v1/customizations/" + now);
+        assertThat(safe.body().get("active")).isEqualTo(true);
+        assertThat((List<?>) safe.child("data").get("decals")).isEmpty();
+        assertThat(safe.list("compatibleBodyClasses")).containsExactly("OPEN", "KEI", "SEDAN", "SUV", "SPORTS");
+        assertThat(count("SELECT count(*) FROM vehicle_customization_snapshots WHERE customization_id IS NULL AND vehicle_asset_id = ?::uuid AND name = '별'",
+                vehicle)).isEqualTo(1);
     }
 
     private static Map<String, Object> withVehicle(Map<String, Object> data, String vehicle) {
