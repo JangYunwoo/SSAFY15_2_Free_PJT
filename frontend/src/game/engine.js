@@ -233,6 +233,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       state: (ps) => others.state(ps),
       look: (id, look) => others.look(id, look),
       vehicle: (id, v) => others.vehicle(id, v),
+      drawn: (id, dv) => others.drawn(id, dv),
       // 다른 주민 차 색만 바뀜 (모델은 그대로). 내 차는 저장 응답으로 이미 바꿨으므로 여기서는 다른 주민만
       vehicleAppearance: (m) => others.appearance(m),
       denied: () => { sharedVehicle = null; }, // 서버가 내 차로 인정하지 않음 → 다른 주민에겐 기본 차로 보임
@@ -914,7 +915,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // 🎨 그린 탈것 (그림 → 3D 실루엣): 몸통을 공통 섀시(chassisFor · mountBody)에 얹어 내 차로 쓴다
   //  고른 동안(drawnRide)은 서버 차를 다시 끼워도(equipMyCar) 마지막에 다시 얹는다. 서버 차를 고르면 내려놓음
-  //  성능은 physics(차종 프리셋)로만 바뀌고 겉모습과 무관. 다른 주민에게는 기본 차로 보인다 (서버에 없는 몸통)
+  //  성능은 physics(차종 프리셋)로만 바뀌고 겉모습과 무관. 저장한 탈것을 소환하면(서버 선택) 다른 주민에게도 이 몸통으로 보인다
+  //  (서버가 소환 선택을 보고 알림) · 저장 안 한 탈것은 서버에 몸통이 없어 다른 주민에게 기본 차로 보인다
   let drawnRide = null; // { model, physics, modelCode, savedId, base: { body, tpl, wheels } }
   let localModel = null; // 서버 차가 없을 때(손님 · 아직 안 고름) 이번 판 기본 차에 입힌 모델 { modelCode, physics, bodyClass, grade }
   function mountDrawn() {

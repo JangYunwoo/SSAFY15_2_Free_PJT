@@ -19,6 +19,9 @@ export async function activeDrawnVehicle() {
   return res?.id ? res : null;
 }
 
+/** 다른 주민이 소환 중인 그린 탈것 몸통 { id, revision, mesh, look } (로그인 없이 · 소환 중이 아니면 404) */
+export const sharedDrawnVehicle = (id) => call('GET', `/drawn-vehicles/${enc(id)}/shared`);
+
 export const SAVE_ERROR = {
   DRAWN_VEHICLE_LIMIT: '그린 탈것은 20대까지 저장할 수 있어요. 안 타는 탈것을 지워 주세요.',
   DRAWN_VEHICLE_SOURCE_USED: '이 그림은 이미 저장했어요.',
