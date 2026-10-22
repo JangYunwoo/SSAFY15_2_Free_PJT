@@ -49,6 +49,7 @@ public class CustomizationService {
     static final String OP_BASE_VEHICLE = "BASE_VEHICLE_GRANT";
     static final String OP_CREATE = "CUSTOMIZATION_CREATE";
     static final String OP_CLONE = "CUSTOMIZATION_CLONE";
+    static final String OP_APPLY_LICENSE = "DESIGN_LICENSE_APPLY";
 
     /**
      * 차의 장착 꾸미기(색 · 보조색 · 마감)가 바뀜: 다른 preset 장착 · 장착 중인 preset 수정 · 만들며 장착.
@@ -361,8 +362,47 @@ public class CustomizationService {
                     vehicle.templateVersion());
             UUID presetId = store.insertPreset(vehicle.id(), playerId, cloneName, validated.data());
             store.replaceDecalRefs(presetId, playerId, validated.uploadFileIds());
+            store.copyLicense(original.id(), presetId); // 산 디자인의 복사본도 다시 팔 수 없다
             return new Reply(201, store.response(store.requirePreset(playerId, presetId),
                     vehicle.activeCustomizationId()));
+        });
+    }
+
+    /**
+     * 12단계: 산 디자인(사용권)을 내 차의 새 preset 으로. 판매 기록의 JSON 을 내 차 id 로 바꿔 다시 검증하고,
+     * {@code activate} 면 지금 차종에 맞는지 본 뒤 장착한다. 만든 preset 에 사용권을 달아 다시 팔 수 없게 한다.
+     */
+    @Transactional
+    public Result applyLicense(UUID playerId, UUID licenseId, String idempotencyKey, CustomizationDtos.ApplyLicenseRequest request) {
+        if (request == null || request.vehicleAssetId() == null) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "vehicleAssetId 를 입력해 주세요.");
+        }
+        String fingerprint = licenseId + "|" + request.vehicleAssetId() + "|" + Boolean.TRUE.equals(request.activate());
+        return operations.execute(playerId, OP_APPLY_LICENSE, idempotencyKey, fingerprint, operationId -> {
+            var licensed = db.sql("""
+                    SELECT s.name, s.data_json::text AS data FROM design_licenses l
+                      JOIN vehicle_customization_snapshots s ON s.id = l.snapshot_id
+                     WHERE l.id = ? AND l.buyer_player_id = ?
+                    """).params(licenseId, playerId)
+                    .query((rs, n) -> Map.entry(rs.getString("name"), rs.getString("data"))).optional()
+                    .orElseThrow(ApiV1Exception::notFound);
+            Vehicle vehicle = store.lockVehicle(playerId, request.vehicleAssetId());
+            store.requireCustomizable(vehicle);
+            store.requireUsable(vehicle);
+            requireRoom(vehicle, store.countPresets(vehicle.id()));
+            ObjectNode data = (ObjectNode) json.readTree(licensed.getValue());
+            data.put("vehicleAssetId", vehicle.id().toString());
+            Validated validated = validator.validate(data, vehicle.id(), vehicle.templateCode(), vehicle.templateVersion());
+            UUID presetId = store.insertPreset(vehicle.id(), playerId, licensed.getKey(), validated.data());
+            store.setLicense(presetId, licenseId);
+            UUID activeId = vehicle.activeCustomizationId();
+            if (Boolean.TRUE.equals(request.activate())) {
+                chassis.require(validated.data(), chassis.bodyClassOf(vehicle.id()));
+                store.setActive(vehicle.id(), presetId);
+                activeId = presetId;
+                events.publishEvent(new CustomizationChanged(vehicle.id()));
+            }
+            return new Reply(201, store.response(store.requirePreset(playerId, presetId), activeId));
         });
     }
 

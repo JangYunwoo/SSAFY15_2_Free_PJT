@@ -25,6 +25,7 @@ import DecalPanel from './DecalPanel.jsx';
 import DecalInspector from './DecalInspector.jsx';
 import PreviewCanvas from './PreviewCanvas.jsx';
 import PhotoAnalysis from './PhotoAnalysis.jsx';
+import DesignMarket from './DesignMarket.jsx';
 import { decalPngFromFile } from './imageFiles.js';
 import '../../styles/vehicleCustomization.css';
 
@@ -257,6 +258,17 @@ export default function VehicleCustomizationPanel({ engine }) {
     try { const res = await getCustomization(meta.customizationId); adopt(res); await openPreset(res); setNotice({ kind: 'info', text: '최신 내용으로 다시 열었어요.' }); }
     catch (e) { fail(e); }
     finally { setBusy(''); }
+  }
+
+  // ---------- 12단계: 산 디자인을 이 차에 (서버가 새 preset 을 만들고 맞으면 장착까지) ----------
+  async function licenseApplied(res) {
+    const who = owner;
+    adopt(res);
+    if (res.active) setPresets((list) => markActive(list, res.customizationId));
+    await openPreset(res);
+    if (!res.active || ownerRef.current !== who) return;
+    if (equipped !== vehicle.assetId) { await engine?.chooseMyCar?.(vehicle.assetId); setEquipped(vehicle.assetId); }
+    else await engine?.refreshMyCar?.();
   }
 
   // ---------- 장착 ----------
@@ -522,6 +534,8 @@ export default function VehicleCustomizationPanel({ engine }) {
                 </div>
               )}
             {features.photo && <PhotoAnalysis vehicleAssetId={vehicle.assetId} onPick={pickCandidate} disabled={working} />}
+            <DesignMarket key={`${owner}|${vehicle.assetId}`} vehicleAssetId={vehicle.assetId} bodyClass={bodyClass} preset={meta && !dirty ? meta : null}
+              disabled={working} onApplied={licenseApplied} />
           </div>
         </div>
         <div className="garage-actions vc-actions">

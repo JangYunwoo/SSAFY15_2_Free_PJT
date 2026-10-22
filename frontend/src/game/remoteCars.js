@@ -94,6 +94,11 @@ export class RemoteCar {
   // v: { id|vehicleAssetId, glb, tpl, app } 또는 null(기본 차). 같은 차면 모델은 그대로 두고 외형만 (리비전 규칙대로)
   //  차종·등급이 바뀌면(성능 모델 적용) 다시 그린다. GLB 는 모델 캐시라 다시 받지 않는다
   setVehicle(v) {
+    // 12단계: 서버 순서 번호(seq)가 지금보다 작으면 늦게 온 예전 모습 → 버림 (번호 없는 예전 서버 메시지는 그대로 받음)
+    if (Number.isFinite(v?.seq)) {
+      if (Number.isFinite(this.seq) && v.seq < this.seq) return false;
+      this.seq = v.seq;
+    }
     const id = v?.vehicleAssetId ?? v?.id ?? null, c = chassisOf(v?.tpl), look = readLook(v?.tpl?.look);
     const key = id ? `${id}|${v.glb ? 'glb' : 'none'}|${c.bodyClass}|${c.grade}|${look?.key ?? ''}` : 'default';
     if (key === this.key) { if (id) this.setAppearance(id, v.app); return; }
@@ -136,8 +141,8 @@ export class RemoteCar {
   async useArt(bodyClass, grade, look, token) {
     try {
       const template = chassisTemplateFor(bodyClass, await this.art.template());
-      const [left, right] = await Promise.all([look.art.left, look.art.right].map(async (s) =>
-        decodeVerified('remote decal', await this.art.load(s.url), s.hash, template.size)));
+      const [left, right] = await Promise.all([look.art.left, look.art.right].map((s) =>
+        artImage(s, template.size, this.art.load)));
       if (token !== this.token || this.disposed) return false;
       this.swapBody(buildCustomizedBody(template, { ...look, decals: [] }, { left: left.data, right: right.data }, { grade }));
       return true;
@@ -179,6 +184,22 @@ export class RemoteCar {
     this.scene.remove(this.root);
   }
 }
+
+// 스티커 그림(cache PNG): 주소는 보낼 때마다 새로 서명되지만 내용 해시는 같다 → 해시로 기억해 다시 접속 · 늦게 들어옴 ·
+//  같은 디자인을 여러 차가 써도 한 번만 받는다. 실패는 기억하지 않는다 (만료된 주소였다면 다음 메시지의 새 주소로 다시)
+const ART_MAX = 32;
+const artCache = new Map(); // `${hash}|${w}x${h}` → Promise<{ data }>
+export function artImage(side, size, load) {
+  const key = `${side.hash}|${size?.width}x${size?.height}`;
+  let hit = artCache.get(key);
+  if (hit) { artCache.delete(key); artCache.set(key, hit); return hit; }
+  hit = Promise.resolve().then(() => load(side.url)).then((bytes) => decodeVerified('remote decal', bytes, side.hash, size));
+  hit.catch(() => artCache.delete(key));
+  artCache.set(key, hit);
+  while (artCache.size > ART_MAX) artCache.delete(artCache.keys().next().value);
+  return hit;
+}
+export const clearArtCache = () => artCache.clear();
 
 // 이 차만 가진 재질만 놓아 줌: GLB 인스턴스의 칠 재질 · 꾸미기 색 차의 차체색·보조색 재질 (공유 geometry · 재질은 그대로)
 function releaseBody(body) {

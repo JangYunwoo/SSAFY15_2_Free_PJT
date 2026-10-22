@@ -99,6 +99,10 @@ public final class CustomizationDtos {
     public record PatchRequest(Long version, String name, JsonNode data) {
     }
 
+    /** 12단계: 산 디자인을 내 차에 */
+    public record ApplyLicenseRequest(UUID vehicleAssetId, Boolean activate) {
+    }
+
     public record CloneRequest(String name) {
     }
 

@@ -220,6 +220,18 @@ public class CustomizationStore {
         recordSnapshot(customizationId);
     }
 
+    // --- 디자인 사용권 (12단계) ------------------------------------------------------
+
+    /** 산 디자인으로 만든 preset 표시 (다시 팔 수 없음) */
+    public void setLicense(UUID customizationId, UUID licenseId) {
+        db.sql("UPDATE vehicle_customizations SET license_id = ? WHERE id = ?").params(licenseId, customizationId).update();
+    }
+
+    public void copyLicense(UUID from, UUID to) {
+        db.sql("UPDATE vehicle_customizations SET license_id = (SELECT license_id FROM vehicle_customizations WHERE id = ?) WHERE id = ?")
+                .params(from, to).update();
+    }
+
     // --- 저장 기록 (11단계) -------------------------------------------------------
 
     /**
