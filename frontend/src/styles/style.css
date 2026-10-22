@@ -1572,6 +1572,39 @@ body:has(#garage) #phoneBtn { display: none; }
 /* 폰처럼 아주 좁으면 왼쪽 위 구역·벨과 부딪치니 지도+퀘스트 열 전체를 내림 (지도만 밀면 퀘스트 카드와 겹침) */
 @media (max-width: 560px) { #hud .hud-map-column:not(.expanded) { top: 108px; } }
 @media (prefers-reduced-motion: reduce) { .hud-menu-chevron { transition: none; } }
+
+/* 🌱 폰 농장 앱 (PhoneFarm.jsx) */
+.farm-app { display: flex; flex-direction: column; gap: 10px; }
+.farm-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--chip); border-radius: 999px; padding: 4px; }
+.farm-tabs button { border: none; background: none; border-radius: 999px; padding: 7px 4px; font: inherit; font-size: 14px; color: var(--sub); cursor: pointer; }
+.farm-tabs button.on { background: #fff; color: var(--fg); font-weight: var(--weight); box-shadow: var(--shadow-sm); }
+.farm-tabs button:focus-visible, .farm-plot:focus-visible, .farm-qty button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.farm-summary { display: flex; justify-content: space-around; background: #fff; border-radius: 18px; box-shadow: var(--shadow-sm); padding: 9px 6px; font-size: 14px; color: var(--sub); }
+.farm-summary b { color: var(--fg); font-weight: var(--weight); }
+.farm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.farm-plot { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: none; border-radius: 14px; background: #C99A6B; box-shadow: inset 0 -4px 0 rgba(0,0,0,.12); color: #fff; cursor: pointer; padding: 2px; min-width: 0; }
+.farm-plot span { font-size: 24px; line-height: 1; }
+.farm-plot small { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-shadow: 0 1px 1px rgba(0,0,0,.25); }
+.farm-plot.empty { background: #DDBB93; }
+.farm-plot.thirsty { box-shadow: inset 0 -4px 0 rgba(0,0,0,.12), 0 0 0 3px #7CC6F2; }
+.farm-plot.ripe { background: var(--greenDk); animation: farm-ripe 1.4s ease-in-out infinite; }
+.farm-plot:disabled { opacity: .7; cursor: default; }
+@keyframes farm-ripe { 50% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .farm-plot.ripe { animation: none; } }
+.phone-row em { grid-row: span 2; font-style: normal; font-size: 14px; font-weight: var(--weight); color: var(--fg); white-space: nowrap; }
+.farm-plant, .farm-confirm { display: flex; flex-direction: column; gap: 8px; }
+.farm-plant > b, .farm-confirm > b { font-weight: var(--weight); text-align: center; }
+.farm-confirm { background: #fff; border-radius: 18px; box-shadow: var(--shadow-sm); padding: 12px; text-align: center; }
+.farm-confirm small { color: var(--sub); font-size: 12px; }
+.farm-actions { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.farm-actions .btn { font-size: 14px; padding: 7px 14px; }
+.farm-qty { display: flex; gap: 6px; justify-content: center; }
+.farm-qty button { border: none; border-radius: 999px; background: var(--chip); padding: 6px 14px; font: inherit; font-size: 14px; color: var(--sub); cursor: pointer; }
+.farm-qty button.on { background: var(--green); color: #fff; font-weight: var(--weight); }
+.farm-sell { cursor: default; grid-template-columns: 34px 1fr auto; }
+.farm-sell .farm-actions { grid-column: 2 / -1; justify-content: flex-start; margin-top: 6px; }
+.farm-sell b small { grid-column: auto; }
+.farm-empty .btn { margin-top: 4px; }
 .blaster-editor { position: absolute; pointer-events: auto; left: 24px; top: 90px; width: min(560px, 47vw); max-height: calc(100dvh - 160px); overflow-y: auto; text-align: left; padding: 22px; box-sizing: border-box; }
 .blaster-eyebrow { display: block; color: #3d7b9b; font-size: 12px; letter-spacing: 2px; font-weight: bold; }
 .blaster-editor h2 { margin: 7px 0; font-size: 24px; }

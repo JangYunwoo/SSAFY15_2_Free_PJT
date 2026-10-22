@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { CROP } from '../src/data/catalog.js';
+import { FARM_ITEMS, SELLABLE, plotState, clockSkew, farmSummary, earliestReady, leftText, growSeconds, durationText, josa } from '../src/game/farmView.js';
+
+const plot = (o) => ({ slot: 0, cropCode: null, stage: 0, stages: null, needsWater: false, harvestable: false, readyAt: null, ...o });
+
+test('plot state follows the server flags for any number of stages', () => {
+  assert.equal(plotState(plot({})).kind, 'empty');
+  assert.equal(plotState(plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true })).kind, 'sprout');
+  assert.equal(plotState(plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true })).water, true);
+  assert.equal(plotState(plot({ cropCode: 'LETTUCE', stage: 1, stages: 3, readyAt: '2026-10-22T00:01:00Z' })).kind, 'growing');
+  assert.equal(plotState(plot({ cropCode: 'LETTUCE', stage: 3, stages: 3, harvestable: true })).kind, 'ripe');
+  assert.equal(plotState(plot({ cropCode: 'LETTUCE', stage: 3, stages: 3, harvestable: true })).icon, CROP.LETTUCE.icon);
+  // 단계 1개 작물: 새싹 다음 바로 수확
+  assert.equal(plotState(plot({ cropCode: 'LETTUCE', stage: 1, stages: 1, harvestable: true })).kind, 'ripe');
+  // crops.json 에서 빠진 작물은 손대지 않음
+  assert.equal(plotState(plot({ cropCode: 'POTATO', stage: 1, stages: null })).kind, 'unknown');
+});
+
+test('summary counts thirsty and ripe plots and finds the earliest timer', () => {
+  const farm = { plots: [
+    plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true }),
+    plot({ cropCode: 'LETTUCE', stage: 3, stages: 3, harvestable: true }),
+    plot({ cropCode: 'TOMATO', stage: 1, stages: 3, readyAt: '2026-10-22T00:05:00Z' }),
+    plot({ cropCode: 'TOMATO', stage: 2, stages: 3, readyAt: '2026-10-22T00:02:00Z' }),
+    plot({}),
+  ] };
+  assert.deepEqual(farmSummary(farm), { water: 1, ripe: 1, next: Date.parse('2026-10-22T00:02:00Z') });
+  assert.equal(earliestReady([farm, { plots: [] }]), Date.parse('2026-10-22T00:02:00Z'));
+  assert.equal(earliestReady([{ plots: [plot({})] }]), null);
+});
+
+test('times are shown in the player language and corrected by the server clock', () => {
+  assert.equal(leftText(65_000), '1:05');
+  assert.equal(leftText(0), '곧');
+  assert.equal(leftText(3_780_000), '1시간 3분');
+  assert.equal(clockSkew('2026-10-22T00:00:10Z', Date.parse('2026-10-22T00:00:00Z')), 10_000);
+  assert.equal(growSeconds(CROP.LETTUCE, 1), 540);
+  assert.equal(growSeconds(CROP.LETTUCE, 6), 90, '시연 배속 6 → 90초');
+  assert.equal(durationText(90), '2분');
+  assert.equal(durationText(45), '45초');
+  assert.equal(durationText(5400), '1시간 30분');
+});
+
+test('item table names seeds, crops and the rare crop with catalog prices', () => {
+  assert.equal(FARM_ITEMS.SEED_LETTUCE.name, '상추 씨앗');
+  assert.equal(FARM_ITEMS.CROP_GOLDEN_STRAWBERRY.price, 400);
+  assert.deepEqual(SELLABLE.map((s) => s.code), ['CROP_LETTUCE', 'CROP_TOMATO', 'CROP_STRAWBERRY', 'CROP_GOLDEN_STRAWBERRY']);
+});
+
+test('harvest messages pick the right Korean particle for each crop name', () => {
+  assert.equal(josa('상추', '을', '를'), '상추를');
+  assert.equal(josa('토마토', '을', '를'), '토마토를');
+  assert.equal(josa('황금딸기', '을', '를'), '황금딸기를');
+  assert.equal(josa('작물', '을', '를'), '작물을');
+  assert.equal(josa('딸기', '과', '와'), '딸기와');
+  assert.equal(josa('희귀 작물', '과', '와'), '희귀 작물과');
+});
+
+test('E prompts tell the player what pressing E will do on each plot', async () => {
+  const { plotPrompt } = await import('../src/game/farmView.js');
+  const now = Date.parse('2026-10-22T00:00:00Z');
+  assert.equal(plotPrompt(plot({ slot: 2 }), now), '🌱 씨앗 심기 (3번 칸)');
+  assert.equal(plotPrompt(plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true }), now), '💧 상추에 물 주기');
+  assert.equal(plotPrompt(plot({ cropCode: 'TOMATO', stage: 3, stages: 3, harvestable: true }), now), '🧺 토마토 거두기');
+  assert.equal(plotPrompt(plot({ cropCode: 'LETTUCE', stage: 1, stages: 3, readyAt: '2026-10-22T00:01:05Z' }), now), '상추 자라는 중 · 1:05');
+});
+
+test('farmer Bori picks one line from the farm state, ripe first, then water, then waiting', async () => {
+  const { farmerLine } = await import('../src/game/farmView.js');
+  const now = Date.parse('2026-10-22T00:00:00Z');
+  assert.equal(farmerLine({ member: false }).action, null);
+  assert.equal(farmerLine({ member: true, loaded: false }).line, '텃밭 일은 꾸준함이 제일이여.');
+  assert.equal(farmerLine({ member: true, loaded: true, farms: [] }).action, 'realty');
+  const farm = (plots) => [{ plots }];
+  assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({ cropCode: 'LETTUCE', stage: 3, stages: 3, harvestable: true }), plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true })]) }).line, /다 익었어/);
+  assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true }), plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true })]) }).line, /물 줘야 하는 칸이 2개/);
+  assert.match(farmerLine({ member: true, loaded: true, now, farms: farm([plot({ cropCode: 'LETTUCE', stage: 1, stages: 3, readyAt: '2026-10-22T00:00:30Z' })]) }).line, /0:30 남았구먼/);
+  assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({})]), inventory: {} }).line, /씨앗이 없구먼/);
+  assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({})]), inventory: { SEED_TOMATO: 2 } }).line, /빈 칸 앞에서 E/);
+});

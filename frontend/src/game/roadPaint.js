@@ -9,7 +9,7 @@
 // ============================================================
 import { NX, NZ, HX, HZ, T, WK, ZN, EX, RC } from './mapConst.js';
 import { rasterizeRoad } from './roadData.js';
-import { railHits, portalPlateau, stationClash, siteAt } from './roadSource.js';
+import { railHits, prepareRailSegments, portalPlateau, stationClash, siteAt } from './roadSource.js';
 import { streamGuard } from './roadPlan.js';
 
 const N = NX * NZ;
@@ -24,6 +24,7 @@ export function paintRoads(m, rail, roads) {
   const t0 = performance.now();
   const { reserve, samples, stationSamples } = rail;
   const n = samples.length, loop = samples.map((s) => [s.x, s.z]);
+  const railSegments = prepareRailSegments(loop);
   const guard = streamGuard();
   const roadClass = new Uint8Array(N), portalMask = new Uint8Array(N);
   // 칸을 깔 수 있는지 (선로 예약대는 포털 개구부만)
@@ -41,7 +42,7 @@ export function paintRoads(m, rail, roads) {
   const cyc = (a, b) => { const d = Math.abs(a - b) % n; return Math.min(d, n - d); };
   roads.forEach((r, ri) => {
     if (r.kind === 'bridge') return;
-    for (const h of railHits(r.points, loop)) {
+    for (const h of railHits(r.points, loop, railSegments)) {
       const rl = Math.hypot(...h.rail), t = [h.rail[0] / rl, h.rail[1] / rl];
       const sin = Math.sqrt(Math.max(0, 1 - (h.dir[0] * t[0] + h.dir[1] * t[1]) ** 2)), angle = (Math.asin(Math.min(1, sin)) * 180) / Math.PI;
       let sample = 0, best = Infinity;

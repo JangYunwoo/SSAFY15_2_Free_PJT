@@ -199,13 +199,13 @@ export class Save {
 
   // 택시 요금 → { ok } 또는 { ok:false, message }
   //  회원은 서버 원장에서 빠지고 남은 벨을 받아 옴. 응답을 못 받은 같은 요청은 같은 키로 다시 보내 두 번 빠지지 않게
-  async rideTaxi(destination, fare) {
+  async rideTaxi(destination, fare, parcelId) {
     if (!this.member) return (await this.spend(fare)) ? { ok: true } : { ok: false, message: '벨이 모자라요' };
     if (!this.authenticated) return { ok: false, message: '다시 로그인해 주세요.' };
-    const owner = this.owner, req = `${owner}:${destination}:${fare}`;
+    const owner = this.owner, req = `${owner}:${destination}:${fare}:${parcelId || ""}`;
     if (this.taxiPending?.req !== req) this.taxiPending = { req, key: newKey() };
     try {
-      const r = await walletApi.rideTaxi(destination, fare, this.taxiPending.key);
+      const r = await walletApi.rideTaxi(destination, fare, this.taxiPending.key, parcelId);
       this.taxiPending = null;
       if (owner !== this.owner) return { ok: false };
       this.setCoins(r.coinBalance);
