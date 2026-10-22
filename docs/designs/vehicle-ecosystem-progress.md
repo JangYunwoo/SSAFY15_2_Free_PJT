@@ -17,13 +17,13 @@
 | 10 | 사진을 서울섬풍 디자인으로 | 완료 (main 머지됨 b1a28c9) | 아래 §10 | [!209](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/209) · `feat/vehicle-photo-to-game-design` |
 | 11 | 미리보기·저장·장착 통합 | 완료 (main 머지됨, !222 와 함께 7642bf7) | 아래 §11 | [!218](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/218) · `feat/vehicle-design-persistence` |
 | 12 | 디자인 거래 · 멀티플레이 외형 동기화 | 완료 (main 머지됨 7642bf7) | 아래 §12 | [!222](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/222) · `feat/vehicle-market-multiplayer-sync` |
-| 13 | 차량 시스템 출시 검증 | 완료 (main 머지됨 085f74e, [!231](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/231)) | 아래 §13 · [보고서](../qa/vehicle-release-report.md) | `test/vehicle-release-gate` |
-| 14 | 기존 카트 레이스 완성도 마감 | 미착수 | — | — |
+| 13 | 차량 시스템 출시 검증 | 완료 (main 머지됨 085f74e) | 아래 §13 · [보고서](../qa/vehicle-release-report.md) | [!231](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/231) · `test/vehicle-release-gate` |
+| 14 | 기존 카트 레이스 완성도 마감 | 리뷰 대기 | 아래 §14 | `feat/kart-racing-release-closure` |
 | 15 | 카트 트랙·싱글 모드 확장 | 완료 (main 머지됨 af19700) | 아래 §15 | [!198](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/198) · `feat/kart-tracks-and-modes` |
 | 16 | 서울섬 오픈월드 도로 레이스 | 완료 (main 머지됨 4c927c0) | 아래 §16 | [!212](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/212) · `feat/open-world-road-races` |
 | 17 | 레이스 랭킹·고스트 | 완료 (main 머지됨 84d5039) | 아래 §17 | [!220](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/220) · `feat/racing-leaderboard-ghost` |
 | 18 | 실시간 멀티플레이 레이스 | 완료 (main 머지됨 f7e83f4) | 아래 §18 | [!221](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/221) · `feat/realtime-multiplayer-racing` |
-| 19 | 아이템전·대회·시즌 | 리뷰 대기 | 아래 §19 | [!229](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/229) · `feat/racing-events-and-items` |
+| 19 | 아이템전·대회·시즌 | 완료 (main 머지됨 31bd560) | 아래 §19 | [!229](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/229) · `feat/racing-events-and-items` |
 
 ## 4단계: 실제 차량 5종 외형 (2026-10-22)
 
@@ -673,3 +673,40 @@ API: `GET/POST /api/v1/design-listings`, `DELETE /api/v1/design-listings/{id}`, 
   - 산 디자인 적용 뒤 다른 주민에게 스티커가 안 보임
 - 새 검증 도구: `frontend/scripts/smoke-vehicle-release.mjs` (두 계정 실서버 여정), `frontend/scripts/vehicle-release-browser.mjs` (브라우저 E2E · 성능 · 반복 로드 · fallback · 키보드).
 - 전체: backend 709 통과 · frontend 713 중 712 (차량과 무관한 도로 계획 시간 예산 1건) · build · worker 299 · 브라우저 7/7 · 실서버 스모크 9 + 5 단계.
+
+## 14단계: 카트 레이스 외형과 출시 검증 마감 (2026-10-22)
+
+### 사용자에게 보이는 변화
+
+- 카트 레이스에서 내 차의 꾸미기가 그대로 보인다: 차체색 · 보조색 · 마감 · 스티커 · 차종 부품 · 등급 휠. 예전에는 차체색만 칠했다.
+  - 꾸민 절차형 차는 섬과 같은 몸체를 레이스용으로 새로 만들어 카트 크기에 맞춘다(섬 차 캐시는 그대로).
+  - 꾸미기가 없는 기본 카트도 보조색을 범퍼 줄 · 뒤 날개에 칠한다.
+  - 3초 안에 못 만들면 기본 카트로 시작하고, 늦게 만든 몸체는 버린다(경기 중 교체 없음).
+- 외형은 모습만이다: 모든 카트가 `KART_PHYSICS` · 같은 collider 이고, 같은 seed · 입력이면 외형과 상관없이 120Hz checksum 이 같다. 일반 순위 경기는 모두 같은 물리.
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `frontend/src/game/minigames/kartVehicle.js` | 절차형 경로(`raw.procedural` → `buildProceduralBody` → 카트 크기 + 등급 휠 `makeWheel(hubStyle)`), 실제 적용한 필드만 `applied`, 기본 카트 보조색, 늦은 몸체 · 경기 끝 몸체 `disposeCustomizedBody` |
+| `frontend/src/vehicle/proceduralVehicle.js` | `buildProceduralBody` (캐시 없이 새 몸체 — `loadProceduralBody` 도 이것을 씀) |
+| `frontend/src/game/engine.js` | `kartAppearance`: 보조색 · 마감 · 스티커(`data.decals` — 예전에는 없는 경로를 읽음) · 차종 부품 · 등급 휠 · 절차형 응답 |
+| `frontend/src/game/minigames/kart.js` | `perf.marks.ready` — 순수 로딩과 countdown 을 따로 잼 |
+| `frontend/scripts/kart-browser.mjs` | perf: 로딩 · countdown · 외형 준비 시간 따로, 연속 경기 프레임 측정 고침(2번째부터 0프레임) / 새 `looks` 모드(꾸민 외형 반복 진입 · 퇴장 메모리) |
+
+### 검증 (로컬 · Chrome 헤드리스 · Intel Iris Xe D3D11 · QA 백엔드)
+
+| 항목 | 결과 |
+|---|---|
+| `tests/kartAppearanceRelease.test.js` (5) | 3차종 · 등급에서 보조색 · 마감 · 스티커 · 부품 · 휠 적용 · 레이스 몸체를 버려도 섬 차 캐시 그대로 · 차종에 안 맞는 스티커는 적용했다고 하지 않음 · 3초 넘긴 몸체는 버림 · 기본 카트 보조색 · 외형과 상관없이 같은 checksum · 모든 카트 `KART_PHYSICS` |
+| 카트 테스트 전체 (`kartTracks` · `kartPhysics` · `kartGhost` · `kartVehicle` · 위) | 51 / 51. 트랙마다 AI 그랑프리 20경기 모두 완주 · 같은 seed · 입력 같은 checksum · SIM_HZ 120Hz 기준 · 고스트 재생 checksum |
+| 실서버 `kart-browser e2e` | 회원 완주 · countdown 2.94초 · 기록 저장 · 보상 229 / GLB 실패 → 기본 카트로 완주 / 같은 기록 다시 보내기 → 기록 1개 · 원장 1개 · 같은 응답 |
+| FPS (`perf`, 3경기 중앙값) | 평균 108fps · 1% low 59.5fps · 순수 로딩 0.0011초 · countdown 3.018초 · 외형 준비 0.214초 |
+| 메모리 (`memory`, 경기 20번) | heap 532.7 → 532.0MB · geometry 709 → 709 · texture 64 → 64 |
+| 꾸민 외형 반복 (`looks`, 20번) | 7개 필드 모두 적용 · heap −0.01% · geometry 792 → 792 · texture 59 → 59 |
+| `npm test` 전체 · build | 732 중 731 · 성공 (실패 1건은 도로 계획 시간 예산 — 13단계 보고서 P3-4) |
+
+### 알려진 제한
+
+- DNF 는 테스트로 확인했다: 프런트 `kartRace.test.js`(시간 초과 → 모두 DNF · DNF 보상 0), 백엔드 `KartRaceApiTest.DNF는_0코인_원장_없음` · `KartRaceRulesTest`(DNF 체크포인트 · 바퀴 수 · 순위/시간 거절). 브라우저로 그만두기를 따로 돌리지는 않았다.
+- GLB 차는 지금처럼 차체색만 칠한다(GLB 에는 스티커 자리 템플릿이 없음).

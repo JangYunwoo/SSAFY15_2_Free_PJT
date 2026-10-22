@@ -1152,14 +1152,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const d = myVehicleDetail;
     if (!d) return null;
     // 절차형 차는 장착 꾸미기(정본 JSON)의 차체색 · GLB 차는 칠 외형 색 — 섬 · 차고와 같은 색
-    const look = d.appearanceKind === 'PROCEDURAL' ? d.activeCustomization?.data : null;
+    //  14단계: 보조색 · 마감 · 스티커 · 차종 부품 · 등급 휠도 — 절차형 차는 active-vehicle 응답(procedural)으로 섬과 같은 몸체를 새로 만든다
+    const procedural = d.appearanceKind === 'PROCEDURAL';
+    const look = procedural ? d.activeCustomization?.data : null;
+    const model = d.vehicleTemplate?.model;
     return {
       vehicleId: d.vehicleAssetId ?? null,
       bodyColor: look?.bodyColor ?? d.appearance?.paint?.primary ?? null,
-      secondaryColor: null, finish: null, wheelId: null,
-      parts: Array.isArray(d.activeCustomization?.parts) ? d.activeCustomization.parts : [],
-      decals: Array.isArray(d.activeCustomization?.decals) ? d.activeCustomization.decals : [],
-      modelUrl: d.appearanceKind === 'PROCEDURAL' ? null : d.glbUrl ?? null,
+      secondaryColor: look?.secondaryColor ?? null,
+      finish: look?.finish ?? null,
+      wheelId: model ? `hub:${typeof model.grade === 'string' ? model.grade : model.grade?.code ?? 'COMMON'}` : null,
+      parts: Array.isArray(model?.appearance?.parts) ? model.appearance.parts : [],
+      decals: Array.isArray(look?.decals) ? look.decals : [],
+      modelUrl: procedural ? null : d.glbUrl ?? null,
+      procedural: procedural ? d : null,
     };
   }
   const kartCtx = {

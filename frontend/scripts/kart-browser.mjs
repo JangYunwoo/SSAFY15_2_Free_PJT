@@ -12,6 +12,7 @@
 //          3) 같은 기록 재전송 → 기록 1개 · 보상 원장 1개 · 같은 응답
 //   perf   warm-up 1 + 측정 3: 진입→첫 조작 가능 프레임 · RAF frame time (평균 FPS · 1000/p99)
 //   memory warm-up 2 + baseline 5 → repeat 경기 → terminal 5 (JS heap median · renderer.info geometry/texture)
+//   looks  14단계: 꾸민 외형(보조색 · 스티커 · 등급 휠) 카트를 들어갔다 나오기 repeat 번 → geometry · texture · heap 그대로
 //  자동 운전은 개발 빌드 전용 mini.autopilot (kart.js) 에 kartAI.scriptedPlayer 를 넣어서 함
 //  결과는 JSON 한 줄씩 stdout 에. docs/performance/kart-benchmark-profile.md 에 옮겨 적음
 // ============================================================
@@ -251,14 +252,17 @@ const pct = (arr, p) => { const s = [...arr].sort((a, b) => a - b); return s[Mat
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
 async function oneRace() {
   // RAF frame time 은 페이지 안에서 직접 잼 (engine 의 0.05초 clamp 와 무관)
-  await evaluate(`(() => { window.__rafTimes = []; let last = null; const loop = (t) => { if (last != null && __game.mini?.state === 'play') __rafTimes.push(t - last); last = t; if (__game.mini?.state !== 'done') requestAnimationFrame(loop); }; requestAnimationFrame(loop); })()`);
+  // 14단계: 앞 경기의 'done' 상태에서 시작해도 바로 멈추지 않게, 이번 경기의 play 를 본 뒤 done 이 되면 멈춤
+  await evaluate(`(() => { window.__rafTimes = []; let last = null, seen = false; const loop = (t) => { const st = __game.mini?.state; if (st === 'play') { seen = true; if (last != null) __rafTimes.push(t - last); } last = t; if (!(seen && st === 'done')) requestAnimationFrame(loop); }; requestAnimationFrame(loop); })()`);
   const t0 = await evaluate('performance.now()');
   await evaluate('__game.api.retry()'); // 결과 화면 닫고 같은 판 다시 (engine.retry)
   await waitFor('__game.mini.state === "play"', 15000, 10);
   await raceDone();
   const r = await evaluate(`({ frames: __rafTimes, marks: __game.mini.perf.marks })`);
   const avg = 1000 / (r.frames.reduce((a, b) => a + b, 0) / r.frames.length), low = 1000 / pct(r.frames, 99);
-  return { entryToControllable: (r.marks.controllable - r.marks.start) / 1000, startCall: t0, avgFps: avg, low1: low, frames: r.frames.length };
+  // 14단계: 순수 로딩(start → ready) · countdown(ready → 첫 조작) · 외형 준비(bodyStart → bodyReady) 를 따로
+  return { entryToControllable: (r.marks.controllable - r.marks.start) / 1000, loadingSec: (r.marks.ready - r.marks.start) / 1000, countdownSec: (r.marks.controllable - r.marks.ready) / 1000,
+    bodySec: r.marks.bodyReady != null && r.marks.bodyStart != null ? (r.marks.bodyReady - r.marks.bodyStart) / 1000 : null, startCall: t0, avgFps: avg, low1: low, frames: r.frames.length };
 }
 async function perf() {
   await open(URL_);
@@ -266,7 +270,7 @@ async function perf() {
   const runs = [];
   for (let i = 0; i < 3; i++) { await evaluate('__game.mini.autopilot ||= null'); runs.push(await oneRace()); out({ perfRun: i + 1, ...runs.at(-1) }); }
   const entry = await (async () => { const t = []; for (const r of runs) t.push(r.entryToControllable); return median(t); })();
-  out({ perf: { entryMedianSec: entry, avgFpsMedian: median(runs.map((r) => r.avgFps)), low1Median: median(runs.map((r) => r.low1)), gl: await evaluate(`(() => { const gl = document.createElement('canvas').getContext('webgl'); const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'unknown'; })()`) } });
+  out({ perf: { entryMedianSec: entry, loadingMedianSec: median(runs.map((r) => r.loadingSec)), countdownMedianSec: median(runs.map((r) => r.countdownSec)), avgFpsMedian: median(runs.map((r) => r.avgFps)), low1Median: median(runs.map((r) => r.low1)), gl: await evaluate(`(() => { const gl = document.createElement('canvas').getContext('webgl'); const d = gl.getExtension('WEBGL_debug_renderer_info'); return d ? gl.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'unknown'; })()`) } });
 }
 async function sample() {
   const gc = await evaluate('typeof gc === "function"');
@@ -286,11 +290,49 @@ async function memory() {
   out({ memory: res });
 }
 
+// ---------- 14단계: 꾸민 외형 카트를 들어갔다 나오기를 반복해도 geometry · texture · heap 이 늘지 않음 ----------
+const LOOK = {
+  vehicleId: '7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d', bodyColor: '#2266cc', secondaryColor: '#ffcc00', finish: 'metallic', wheelId: 'hub:RARE', parts: [], modelUrl: null,
+  decals: [{ ref: { kind: 'stock', stockId: 'star-01' }, side: 'left', x: 0.5, y: 0.66, scale: 0.1, rotation: 0, flipX: false, opacity: 1 }],
+  procedural: { vehicleAssetId: '7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d', appearanceKind: 'PROCEDURAL', glbUrl: null,
+    vehicleTemplate: { code: 'seoul-car', version: 1, model: { modelCode: 'suv-rare', bodyClass: 'SUV', grade: { code: 'RARE' } } },
+    activeCustomization: { customizationId: '7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d', vehicleAssetId: '7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d', templateCode: 'seoul-car', templateVersion: 1, version: 1, active: true, decalFiles: [],
+      data: { version: 1, vehicleAssetId: '7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d', templateCode: 'seoul-car', templateVersion: 1, bodyColor: '#2266CC', secondaryColor: '#FFCC00', finish: 'metallic', source: 'manual',
+        decals: [{ ref: { kind: 'stock', stockId: 'star-01' }, side: 'left', x: 0.5, y: 0.66, scale: 0.1, rotation: 0, flipX: false, opacity: 1 }] } } },
+};
+async function lookOnce() {
+  await evaluate(`(async () => {
+    __game.enter('kart');
+    const m = __game.mini;
+    m.ctx.kart.appearance = () => (${JSON.stringify(LOOK)});
+    m.bodyPrep = null; // enter 때 이미 준비했으면 이 외형으로 다시
+    const r = await m.prepareBody();
+    window.__lookSource = r.source; window.__lookApplied = r.applied;
+    __game.api.exitMini();
+  })()`);
+  await waitFor('__game.mini.bodyPrep === null', 15000, 50);
+  return evaluate('({ source: window.__lookSource, applied: window.__lookApplied })');
+}
+async function looks() {
+  await open(URL_);
+  const first = await lookOnce(); await lookOnce(); // warm-up 2 (첫 결과로 외형 확인)
+  const base = []; for (let i = 0; i < 5; i++) { await lookOnce(); base.push(await sample()); }
+  for (let i = 0; i < REPEAT; i++) { await lookOnce(); if ((i + 1) % 10 === 0) out({ lookRepeat: i + 1 }); }
+  const term = []; for (let i = 0; i < 5; i++) { await lookOnce(); term.push(await sample()); }
+  const m = (arr, k) => median(arr.map((x) => x[k]));
+  const res = { first, baseline: { heap: m(base, 'heap'), geometries: m(base, 'geometries'), textures: m(base, 'textures') }, terminal: { heap: m(term, 'heap'), geometries: m(term, 'geometries'), textures: m(term, 'textures') } };
+  res.heapGrowthPct = ((res.terminal.heap - res.baseline.heap) / res.baseline.heap) * 100;
+  res.pass = first.source === 'procedural' && res.terminal.geometries <= res.baseline.geometries + 2 && res.terminal.textures <= res.baseline.textures + 2 && res.heapGrowthPct < 5;
+  out({ looks: res });
+  return [res.pass];
+}
+
 try {
   await connect();
   await send('Runtime.enable');
   if (mode === 'e2e' || mode === 'all') { const r = await e2e(); if (r.includes(false)) process.exitCode = 1; }
   if (mode === 'tracks') { const r = await tracks(); if (r.includes(false)) process.exitCode = 1; }
+  if (mode === 'looks') { const r = await looks(); if (r.includes(false)) process.exitCode = 1; }
   if (mode === 'ghost') { const r = await ghost(); if (r.includes(false)) process.exitCode = 1; }
   if (mode === 'multi') { const r = await multi(); if (r.includes(false)) process.exitCode = 1; }
   if (mode === 'items') { const r = await multi('ITEM'); if (r.includes(false)) process.exitCode = 1; }

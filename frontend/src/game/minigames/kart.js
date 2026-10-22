@@ -251,7 +251,8 @@ export class KartGame extends MiniGame {
     this.endT = 0; this.place = 0; this.lastFrame = null; this.recoverKey = false; this.sfxPair = {};
     this.effects.reset();
     for (const p of this.padViews) { p.mat.color.set('#ffd23f'); p.flash = 0; }
-    this.perf.frames = []; this.perf.marks.controllable = null;
+    // 14단계: 순수 로딩(start → ready)과 countdown(ready → controllable)을 따로 잼
+    this.perf.frames = []; this.perf.marks.controllable = null; this.perf.marks.ready = this.clock();
     this.overlay();
     this.syncAll(1);
     this.rig.snap(this.view());
