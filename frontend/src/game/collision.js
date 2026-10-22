@@ -6,10 +6,6 @@
 // ============================================================
 import { surfacePassable } from './terrainSurface.js';
 
-// 바다 물 평면 (World.buildWater): 원점 가운데 SEA_SIZE × SEA_SIZE, 높이 SEA_Y · 무한하지 않아서 가장자리 SEA_EDGE 안쪽까지만 헤엄침
-export const SEA_SIZE = 900, SEA_Y = -0.55, SEA_EDGE = 4;
-export const inSea = (x, z, rad = 0) => Math.max(Math.abs(x), Math.abs(z)) + rad <= SEA_SIZE / 2 - SEA_EDGE;
-
 // 건물·가로등 같은 충돌체만 본다 (땅/물 판정은 surfacePassable) · withDecor 면 장식도 막음
 export function clearOfColliders(cgrid, x, z, rad = 0.3, withDecor = false) {
   const seen = new Set();
@@ -32,15 +28,4 @@ export function clearOfColliders(cgrid, x, z, rad = 0.3, withDecor = false) {
 export function passableAt(w, x, z, rad, vehicle) {
   return surfacePassable(w.map, w.landField, w.streamField, x, z, rad, vehicle || !w.placing, w.walkRects)
     && clearOfColliders(w.cgrid, x, z, rad, !!w.placing);
-}
-
-// 플레이어 이동: 땅·다리 위는 canWalk 그대로, 그 밖(한강·바다)은 물 평면 안이면 헤엄쳐 지나감 (건물·교각 같은 충돌체는 그대로 막음)
-//  NPC·동물·차·경로 안내는 여전히 canWalk/canDrive 만 씀
-export function swimmableAt(w, x, z, rad) {
-  return inSea(x, z, rad) && clearOfColliders(w.cgrid, x, z, rad, !!w.placing);
-}
-
-// 발밑이 물인지 (땅·다리·부두 판이 아님) — 헤엄칠 때 몸을 물에 담그는 데 씀
-export function onWaterAt(w, x, z) {
-  return !surfacePassable(w.map, w.landField, w.streamField, x, z, 0, true, w.walkRects);
 }
