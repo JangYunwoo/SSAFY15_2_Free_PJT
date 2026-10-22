@@ -1,0 +1,488 @@
+{
+  "kind": "PhotoDesignCandidates",
+  "version": 1,
+  "designVersion": 1,
+  "description": "worker 가 실제로 만든 후보 (사진 → 서울섬풍 디자인). 프런트 편집기 · 백엔드 complete 가 그대로 받아야 한다. 생성: tools/build_design_fixtures.py",
+  "target": {
+    "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+    "templateCode": "seoul-car",
+    "templateVersion": 1
+  },
+  "cases": [
+    {
+      "file": "photos/red-car.jpg",
+      "candidates": [
+        {
+          "candidateId": "dominant",
+          "label": "대표색",
+          "customization": {
+            "version": 1,
+            "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+            "templateCode": "seoul-car",
+            "templateVersion": 1,
+            "bodyColor": "#C72034",
+            "secondaryColor": "#161618",
+            "finish": "glossy",
+            "decals": [],
+            "source": "image"
+          },
+          "metrics": {
+            "bodyLab": [
+              43.4,
+              63.0,
+              33.1
+            ],
+            "coverage": 0.2639,
+            "confidence": 1.0,
+            "style": "analysis",
+            "bodyClass": "OPEN",
+            "bodyClassGuess": "KEI",
+            "bodyClassConfidence": 0.3,
+            "silhouetteAspect": 1.824,
+            "bodyClassReason": "low-confidence"
+          }
+        },
+        {
+          "candidateId": "toy",
+          "label": "서울 장난감",
+          "customization": {
+            "version": 1,
+            "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+            "templateCode": "seoul-car",
+            "templateVersion": 1,
+            "bodyColor": "#FF6B6B",
+            "secondaryColor": "#2B2B33",
+            "finish": "matte",
+            "decals": [
+              {
+                "ref": {
+                  "kind": "stock",
+                  "stockId": "heart-01"
+                },
+                "side": "left",
+                "x": 0.6,
+                "y": 0.62,
+                "scale": 0.09,
+                "rotation": 0,
+                "flipX": false,
+                "opacity": 1.0
+              },
+              {
+                "ref": {
+                  "kind": "stock",
+                  "stockId": "heart-01"
+                },
+                "side": "right",
+                "x": 0.6,
+                "y": 0.62,
+                "scale": 0.09,
+                "rotation": 0,
+                "flipX": false,
+                "opacity": 1.0
+              }
+            ],
+            "source": "image"
+          },
+          "metrics": {
+            "bodyLab": [
+              64.0,
+              56.4,
+              28.9
+            ],
+            "coverage": 0.2639,
+            "confidence": 0.9,
+            "style": "toy",
+            "designVersion": 1,
+            "bodyClass": "OPEN",
+            "bodyClassGuess": "KEI",
+            "bodyClassConfidence": 0.3,
+            "silhouetteAspect": 1.824,
+            "bodyClassReason": "low-confidence"
+          }
+        },
+        {
+          "candidateId": "racing",
+          "label": "레이싱",
+          "customization": {
+            "version": 1,
+            "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+            "templateCode": "seoul-car",
+            "templateVersion": 1,
+            "bodyColor": "#CE0330",
+            "secondaryColor": "#FFFFFF",
+            "finish": "glossy",
+            "decals": [
+              {
+                "ref": {
+                  "kind": "stock",
+                  "stockId": "stripe-01"
+                },
+                "side": "left",
+                "x": 0.5,
+                "y": 0.64,
+                "scale": 0.42,
+                "rotation": 0,
+                "flipX": false,
+                "opacity": 1.0
+              },
+              {
+                "ref": {
+                  "kind": "stock",
+                  "stockId": "stripe-01"
+                },
+                "side": "right",
+                "x": 0.5,
+                "y": 0.64,
+                "scale": 0.42,
+                "rotation": 0,
+                "flipX": false,
+                "opacity": 1.0
+              }
+            ],
+            "source": "image"
+          },
+          "metrics": {
+            "bodyLab": [
+              43.4,
+              68.8,
+              35.8
+            ],
+            "coverage": 0.2639,
+            "confidence": 0.85,
+            "style": "racing",
+            "designVersion": 1,
+            "bodyClass": "OPEN",
+            "bodyClassGuess": "KEI",
+            "bodyClassConfidence": 0.3,
+            "silhouetteAspect": 1.824,
+            "bodyClassReason": "low-confidence"
+          }
+        },
+        {
+          "candidateId": "future",
+          "label": "미래형",
+          "customization": {
+            "version": 1,
+            "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+            "templateCode": "seoul-car",
+            "templateVersion": 1,
+            "bodyColor": "#CA706C",
+            "secondaryColor": "#0DAEBB",
+            "finish": "metallic",
+            "decals": [
+              {
+                "ref": {
+                  "kind": "stock",
+                  "stockId": "bolt-01"
+                },
+                "side": "left",
+                "x": 0.62,
+                "y": 0.62,
+                "scale": 0.09,
+                "rotation": 0,
+                "flipX": false,
+                "opacity": 1.0
+              },
+              {
+                "ref": {
+                  "kind": "stock",
+                  "stockId": "bolt-01"
+                },
+                "side": "right",
+                "x": 0.62,
+                "y": 0.62,
+                "scale": 0.09,
+                "rotation": 0,
+                "flipX": false,
+                "opacity": 1.0
+              }
+            ],
+            "source": "image"
+          },
+          "metrics": {
+            "bodyLab": [
+              57.3,
+              35.0,
+              18.0
+            ],
+            "coverage": 0.2639,
+            "confidence": 0.8,
+            "style": "future",
+            "designVersion": 1,
+            "bodyClass": "OPEN",
+            "bodyClassGuess": "KEI",
+            "bodyClassConfidence": 0.3,
+            "silhouetteAspect": 1.824,
+            "bodyClassReason": "low-confidence"
+          }
+        }
+      ]
+    },
+    {
+      "file": "photos/yellow-stripe.png",
+      "candidates": [
+        {
+          "candidateId": "dominant",
+          "label": "대표색",
+          "customization": {
+            "version": 1,
+            "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+            "templateCode": "seoul-car",
+            "templateVersion": 1,
+            "bodyColor": "#F1C91E",
+            "secondaryColor": "#141414",
+            "finish": "glossy",
+            "decals": [],
+            "source": "image"
+          },
+          "metrics": {
+            "bodyLab": [
+              82.1,
+              -0.4,
+              79.3
+            ],
+            "coverage": 0.2638,
+            "confidence": 1.0,
+            "style": "analysis",
+            "bodyClass": "OPEN",
+            "bodyClassGuess": "KEI",
+            "bodyClassConfidence": 0.3,
+            "silhouetteAspect": 1.824,
+            "bodyClassReason": "low-confidence"
+          }
+        },
+        {
+          "candidateId": "pattern",
+          "label": "줄무늬",
+          "customization": {
+            "version": 1,
+            "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+            "templateCode": "seoul-car",
+            "templateVersion": 1,
+            "bodyColor": "#F1C91E",
+            "secondaryColor": "#141414",
+            "finish": "glossy",
+            "decals": [
+              {
+                "ref": {
+                  "kind": "stock",
+                  "stockId": "stripe-01"
+                },
+                "side": "left",
+                "x": 0.5,
+                "y": 0.5987,
+                "scale": 0.85,
+                "rotation": 0,
+                "flipX": false,
+                "opacity": 1.0
+              },
+              {
+                "ref": {
+                  "kind": "stock",
+                  "stockId": "stripe-01"
+                },
+                "side": "right",
+                "x": 0.5,
+                "y": 0.5987,
+                "scale": 0.85,
+                "rotation": 0,
+                "flipX": false,
+                "opacity": 1.0
+              }
+            ],
+            "source": "image"
+          },
+          "metrics": {
+            "bodyLab": [
+              82.1,
+              -0.4,
+              79.3
+            ],
+            "coverage": 0.2638,
+            "confidence": 1.0,
+            "style": "analysis",
+            "bodyClass": "OPEN",
+            "bodyClassGuess": "KEI",
+            "bodyClassConfidence": 0.3,
+            "silhouetteAspect": 1.824,
+            "bodyClassReason": "low-confidence"
+          }
+        },
+        {
+          "candidateId": "toy",
+          "label": "서울 장난감",
+          "customization": {
+            "version": 1,
+            "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+            "templateCode": "seoul-car",
+            "templateVersion": 1,
+            "bodyColor": "#FFB703",
+            "secondaryColor": "#2B2B33",
+            "finish": "matte",
+            "decals": [
+              {
+                "ref": {
+                  "kind": "stock",
+                  "stockId": "paw-01"
+                },
+                "side": "left",
+                "x": 0.6,
+                "y": 0.62,
+                "scale": 0.09,
+                "rotation": 0,
+                "flipX": false,
+                "opacity": 1.0
+              },
+              {
+                "ref": {
+                  "kind": "stock",
+                  "stockId": "paw-01"
+                },
+                "side": "right",
+                "x": 0.6,
+                "y": 0.62,
+                "scale": 0.09,
+                "rotation": 0,
+                "flipX": false,
+                "opacity": 1.0
+              }
+            ],
+            "source": "image"
+          },
+          "metrics": {
+            "bodyLab": [
+              79.1,
+              14.6,
+              81.4
+            ],
+            "coverage": 0.2638,
+            "confidence": 0.9,
+            "style": "toy",
+            "designVersion": 1,
+            "bodyClass": "OPEN",
+            "bodyClassGuess": "KEI",
+            "bodyClassConfidence": 0.3,
+            "silhouetteAspect": 1.824,
+            "bodyClassReason": "low-confidence"
+          }
+        },
+        {
+          "candidateId": "racing",
+          "label": "레이싱",
+          "customization": {
+            "version": 1,
+            "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+            "templateCode": "seoul-car",
+            "templateVersion": 1,
+            "bodyColor": "#F2C902",
+            "secondaryColor": "#222222",
+            "finish": "glossy",
+            "decals": [
+              {
+                "ref": {
+                  "kind": "stock",
+                  "stockId": "stripe-01"
+                },
+                "side": "left",
+                "x": 0.5,
+                "y": 0.6357,
+                "scale": 0.42,
+                "rotation": 0,
+                "flipX": false,
+                "opacity": 1.0
+              },
+              {
+                "ref": {
+                  "kind": "stock",
+                  "stockId": "stripe-01"
+                },
+                "side": "right",
+                "x": 0.5,
+                "y": 0.6357,
+                "scale": 0.42,
+                "rotation": 0,
+                "flipX": false,
+                "opacity": 1.0
+              }
+            ],
+            "source": "image"
+          },
+          "metrics": {
+            "bodyLab": [
+              82.2,
+              -0.3,
+              83.0
+            ],
+            "coverage": 0.2638,
+            "confidence": 0.85,
+            "style": "racing",
+            "designVersion": 1,
+            "bodyClass": "OPEN",
+            "bodyClassGuess": "KEI",
+            "bodyClassConfidence": 0.3,
+            "silhouetteAspect": 1.824,
+            "bodyClassReason": "low-confidence"
+          }
+        },
+        {
+          "candidateId": "future",
+          "label": "미래형",
+          "customization": {
+            "version": 1,
+            "vehicleAssetId": "3f0c2a54-8d1e-4b6a-9c2f-0a1b2c3d4e5f",
+            "templateCode": "seoul-car",
+            "templateVersion": 1,
+            "bodyColor": "#F8DA89",
+            "secondaryColor": "#34A3FE",
+            "finish": "metallic",
+            "decals": [
+              {
+                "ref": {
+                  "kind": "stock",
+                  "stockId": "bolt-01"
+                },
+                "side": "left",
+                "x": 0.62,
+                "y": 0.62,
+                "scale": 0.09,
+                "rotation": 0,
+                "flipX": false,
+                "opacity": 1.0
+              },
+              {
+                "ref": {
+                  "kind": "stock",
+                  "stockId": "bolt-01"
+                },
+                "side": "right",
+                "x": 0.62,
+                "y": 0.62,
+                "scale": 0.09,
+                "rotation": 0,
+                "flipX": false,
+                "opacity": 1.0
+              }
+            ],
+            "source": "image"
+          },
+          "metrics": {
+            "bodyLab": [
+              87.9,
+              -0.1,
+              43.6
+            ],
+            "coverage": 0.2638,
+            "confidence": 0.8,
+            "style": "future",
+            "designVersion": 1,
+            "bodyClass": "OPEN",
+            "bodyClassGuess": "KEI",
+            "bodyClassConfidence": 0.3,
+            "silhouetteAspect": 1.824,
+            "bodyClassReason": "low-confidence"
+          }
+        }
+      ]
+    }
+  ]
+}
