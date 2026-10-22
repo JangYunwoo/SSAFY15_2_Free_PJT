@@ -33,7 +33,7 @@ npm install
 npm run dev
 ```
 
-로컬 프로필에서는 `./gradlew bootRun`만 실행해도 카지노 777이 기본으로 켜집니다. 로컬에서 끄려면 `backend/.env`에 `CASINO_DEMO_ENABLED=false`를 설정하세요. 운영 프로필에서는 기본적으로 꺼져 있으며, 현재 100벨 판돈·10,000벨 당첨금은 개발 테스트용 수치입니다.
+로컬·운영 프로필 모두 카지노 777이 기본으로 켜집니다. 로컬에서 끄려면 `backend/.env`에 `CASINO_DEMO_ENABLED=false`, 운영에서 끄려면 백엔드 실행 환경에 `CASINO_ENABLED=false`를 설정하세요. 현재 100벨 판돈·10,000벨 당첨금은 임시 수치이므로 정식 공개 전에 다시 확정해야 합니다.
 
 ### AI Worker (로컬 GPU 필수)
 
