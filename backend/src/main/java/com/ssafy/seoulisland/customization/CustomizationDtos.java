@@ -69,13 +69,31 @@ public final class CustomizationDtos {
             Preview preview,
             Instant createdAt,
             Instant updatedAt,
-            List<String> compatibleBodyClasses) {
+            List<String> compatibleBodyClasses,
+            SnapshotSummary snapshot) {
+    }
+
+    /** 사진에서 만든 디자인의 출처 (11단계 저장 기록) */
+    public record PhotoOrigin(UUID jobId, String candidateId, String style) {
+    }
+
+    /**
+     * 한 버전의 저장 기록 (바꿀 수 없음). 저장 때 차의 성능 모델 · 사진 출처 · 템플릿 · 데이터 해시.
+     * 이 기능 전에 만든 preset 은 다음 저장 전까지 없음(null).
+     */
+    public record SnapshotSummary(UUID snapshotId, long version, String name, String bodyClass, String gradeCode,
+            String modelCode, String templateCode, int templateVersion, String source, String dataSha256,
+            PhotoOrigin photo, Instant createdAt) {
     }
 
     public record CustomizationPage(List<CustomizationResponse> items, String nextCursor) {
     }
 
-    public record CreateRequest(UUID vehicleAssetId, String name, JsonNode data, Boolean activate) {
+    /** origin: 사진 분석 후보를 골라 만든 경우 그 작업 · 후보 (서버가 내 작업 · 실제 후보인지 확인) */
+    public record CreateRequest(UUID vehicleAssetId, String name, JsonNode data, Boolean activate, Origin origin) {
+    }
+
+    public record Origin(UUID jobId, String candidateId) {
     }
 
     public record PatchRequest(Long version, String name, JsonNode data) {

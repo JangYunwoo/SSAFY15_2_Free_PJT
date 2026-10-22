@@ -33,6 +33,7 @@ import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.vehicle.VehicleCapacityPolicy;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -214,6 +215,9 @@ public class CustomizationService {
         canonical.put("name", request.name());
         canonical.put("data", request.data());
         canonical.put("activate", Boolean.TRUE.equals(request.activate()));
+        if (request.origin() != null) { // 같은 키로 다른 출처를 보내면 키 재사용(409)
+            canonical.put("origin", request.origin().jobId() + "|" + request.origin().candidateId());
+        }
         String fingerprint = json.writeValueAsString(canonical);
         return operations.execute(playerId, OP_CREATE, idempotencyKey, fingerprint, operationId -> {
             Vehicle vehicle = store.lockVehicle(playerId, request.vehicleAssetId());
@@ -227,6 +231,9 @@ public class CustomizationService {
 
             UUID presetId = store.insertPreset(vehicle.id(), playerId, name, validated.data());
             store.replaceDecalRefs(presetId, playerId, validated.uploadFileIds());
+            if (request.origin() != null) {
+                store.attachPhotoOrigin(presetId, 1, requirePhotoOrigin(playerId, vehicle.id(), request.origin(), validated.data()));
+            }
             UUID activeId = vehicle.activeCustomizationId();
             if (Boolean.TRUE.equals(request.activate())) {
                 chassis.require(validated.data(), chassis.bodyClassOf(vehicle.id())); // 지금 차종에 안 맞으면 409 (저장 전 롤백)
@@ -291,15 +298,51 @@ public class CustomizationService {
         Vehicle vehicle = store.requireVehicle(playerId, preset.vehicleAssetId());
         store.requireUsable(vehicle);
         requireVersion(preset, version);
-        if (preset.id().equals(vehicle.activeCustomizationId())) {
-            throw ApiV1Exception.detailed(ErrorCode.ACTIVE_CUSTOMIZATION, "장착 중인 꾸미기는 지울 수 없습니다.",
-                    "customizationId", preset.id());
-        }
         if (store.countPresets(vehicle.id()) <= 1) {
             throw ApiV1Exception.detailed(ErrorCode.LAST_CUSTOMIZATION, "마지막 꾸미기는 지울 수 없습니다.",
                     "customizationId", preset.id());
         }
+        if (preset.id().equals(vehicle.activeCustomizationId())) {
+            // 11단계: 장착 중인 디자인을 지우면 안전한 기본 디자인(스티커 없음 · 모든 차종에 맞음)을 새로 만들어 장착한 뒤 지운다
+            UUID fallback = store.insertDefaultPreset(vehicle.id(), playerId, vehicle.templateCode(), vehicle.templateVersion());
+            store.setActive(vehicle.id(), fallback);
+            events.publishEvent(new CustomizationChanged(vehicle.id()));
+        }
         store.deletePresets(List.of(preset.id()));
+    }
+
+    /** preset 의 저장 기록 (새 버전부터, 최대 50) */
+    @Transactional(readOnly = true)
+    public List<CustomizationDtos.SnapshotSummary> versions(UUID playerId, UUID customizationId) {
+        Preset preset = store.requirePreset(playerId, customizationId);
+        return store.snapshots(preset.id(), 50);
+    }
+
+    /**
+     * 사진 출처 확인: 내 분석 작업 · 끝남(COMPLETED) · 이 차 · 실제 후보 id 이고, 디자인이 사진에서 왔을 때(image | mixed)만.
+     * 아니면 400 (출처를 꾸며 넣지 못하게).
+     */
+    private CustomizationDtos.PhotoOrigin requirePhotoOrigin(UUID playerId, UUID vehicleAssetId,
+            CustomizationDtos.Origin origin, JsonNode data) {
+        if (origin.jobId() == null || origin.candidateId() == null) {
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "origin 에는 jobId · candidateId 가 필요합니다.", "field", "origin");
+        }
+        String source = data.path("source").asString("");
+        if (!"image".equals(source) && !"mixed".equals(source)) {
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "사진으로 만든 디자인만 출처를 남깁니다.", "field", "origin");
+        }
+        String candidates = db.sql("""
+                SELECT r.candidates_json::text FROM vehicle_image_jobs j JOIN vehicle_image_job_results r ON r.job_id = j.id
+                 WHERE j.id = ? AND j.requester_player_id = ? AND j.vehicle_asset_id = ? AND j.status = 'COMPLETED'
+                """).params(origin.jobId(), playerId, vehicleAssetId).query(String.class).optional()
+                .orElseThrow(() -> ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "그 사진 분석을 찾을 수 없습니다.", "field", "origin"));
+        for (JsonNode c : json.readTree(candidates)) {
+            if (origin.candidateId().equals(c.path("candidateId").asString())) {
+                return new CustomizationDtos.PhotoOrigin(origin.jobId(), origin.candidateId(),
+                        c.path("metrics").path("style").asString(null));
+            }
+        }
+        throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "그 분석에 없는 후보입니다.", "field", "origin");
     }
 
     @Transactional

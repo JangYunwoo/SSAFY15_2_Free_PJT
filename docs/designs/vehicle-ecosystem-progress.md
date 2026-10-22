@@ -14,8 +14,9 @@
 | 7 | 모든 차종 스티커·그림 | 완료 (main 머지됨 9058ede) | 아래 §7 | [!196](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/196) · `feat/vehicle-decals-by-chassis` |
 | 8 | 차량 편집기 통합 | 완료 (main 머지됨 a1fad4e) | 아래 §8 | [!199](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/199) · `feat/vehicle-editor-integration` |
 | 9 | 자동차 사진 업로드 안정화 | 완료 (main 머지됨 6bceb9d) | 아래 §9 | [!206](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/206) · `feat/vehicle-photo-pipeline-hardening` |
-| 10 | 사진을 서울섬풍 디자인으로 | 리뷰 대기 | 아래 §10 | `feat/vehicle-photo-to-game-design` |
-| 11~14 | 디자인 저장·장착 ~ 카트 마감 | 미착수 | — | — |
+| 10 | 사진을 서울섬풍 디자인으로 | 완료 (main 머지됨 b1a28c9) | 아래 §10 | [!209](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/209) · `feat/vehicle-photo-to-game-design` |
+| 11 | 미리보기·저장·장착 통합 | 리뷰 대기 | 아래 §11 | `feat/vehicle-design-persistence` |
+| 12~14 | 디자인 거래 · 멀티 동기화 ~ 카트 마감 | 미착수 | — | — |
 | 15 | 카트 트랙·싱글 모드 확장 | 완료 (main 머지됨 af19700) | 아래 §15 | [!198](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/198) · `feat/kart-tracks-and-modes` |
 | 16~19 | 오픈월드 레이스 ~ 아이템전·시즌 | 진행 중 (별도 작업) | — | — |
 
@@ -410,3 +411,44 @@ API: 접수 본문 `rightsConfirmed` 가 필수가 됐다(예전 클라이언트
 
 - 차종 후보는 윤곽 비율 규칙이라 사진 각도(옆모습이 아닌 사진)에 약하다. 그래서 확신 50% 미만은 오픈카로 둔다. 시험 사진(그린 차)은 경차 비율이지만 확신 30% 라 오픈카다.
 - 디자인 스티커 위치는 차종별로 고정 규칙(+ 맞을 때까지 한 번 이동)이다. 사진의 무늬 자리를 따라가는 것은 레이싱 줄무늬 높이뿐이다.
+
+## 11단계: 미리보기·저장·장착 통합 (2026-10-22)
+
+10단계가 main 에 머지된 뒤(b1a28c9) main 위에서 시작했다. 목록 · 이름 바꾸기 · 복제 · 장착 · draft(탭 사본)와 저장본 분리 · 미리보기 = 섬 외형(8단계)은 이미 있었고, 빈 곳을 채웠다.
+
+### 사용자에게 보이는 변화
+
+- **저장 기록(snapshot)**: 꾸미기를 저장할 때마다(만들기 · 고치기 · 이름 바꾸기 · 복제) 그 버전이 바꿀 수 없는 기록으로 남는다 — 디자인(색 · 보조색 · 마감 · 스티커) · 템플릿 버전 · 저장 때 차의 차종 · 등급 · 모델 · 사진 출처(분석 작업 · 후보 · 디자인 종류) · 데이터 해시. 꾸미기 목록에 "SUV 희귀 · 📷 · v3" 처럼 보인다. 12단계에서 판매하는 것은 이 기록(불변 판매본)이고, 꾸미기는 계속 고칠 수 있는 개인 사본이다.
+- **사진 출처**: 사진 분석 후보를 골라 저장하면 출처가 남는다(서버가 내 작업 · 끝난 분석 · 실제 후보인지 확인, 꾸민 출처는 400).
+- **장착 중인 디자인 지우기**: 예전에는 막혔다. 이제 지우면 안전한 기본 디자인(스티커 없음 · 모든 차종에 맞음)을 새로 만들어 장착하고, 섬의 차 · 다른 주민 화면도 바로 바뀐다. 마지막 하나는 여전히 지울 수 없다. 지운 디자인의 기록은 남는다.
+- **옛 데이터**: 예전 형식 · 깨진 꾸미기는 오류 대신 안전한 기본값으로 연다(알아볼 수 있는 색 · 마감만 살리고 스티커는 뺌) — 섬의 차도 같은 규칙. 편집기에서 저장하면 지금 형식이 된다.
+- 같은 요청 재시도(응답을 못 받아 다시 누름)는 같은 Idempotency-Key 라 한 번만 저장된다(만들기 · 복제, 사진 출처까지 같은 요청일 때만).
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `V55__customization_snapshots.sql` | `vehicle_customization_snapshots` (preset 이 지워지면 연결만 NULL · 기록 유지, (preset, version) 하나) |
+| `backend/.../customization/CustomizationStore.java` | 저장 · 수정 때 `recordSnapshot`(그때의 성능 모델 · 정본 JSON 해시), `attachPhotoOrigin`, 응답 `snapshot`, `snapshots` 목록 |
+| `backend/.../customization/CustomizationService.java` · `Controller` · `Dtos` | 만들기 `origin` 확인(내 작업 · COMPLETED · 이 차 · 실제 후보 · source image/mixed) · 지문에 포함, 장착 디자인 삭제 → 기본 디자인 만들어 장착 후 삭제 + 섬 재방송, `GET /customizations/{id}/versions` |
+| `backend/.../customization/CustomizationChassisGuard.java` | `modelOf` (주인이 가진 모델만, 아니면 기본 모델) |
+| `frontend/src/vehicle/presets.js` | `snapshotLabel` · `safeCustomization` |
+| `frontend/src/vehicle/proceduralVehicle.js` | 섬의 차: 옛 · 깨진 문서는 안전한 기본값(`userData.lookFallback`) — 예전에는 적용 실패 |
+| `frontend/src/components/vehicleCustomization/*` · `customizationApi.js` | 저장 기록 표시 · 장착 디자인 지우기 허용 · 지운 뒤 목록 다시 받아 기본 디자인 열기와 섬 차 다시 입히기 · 사진 출처 전송 · 옛 문서 안내 |
+
+API: 응답에 `snapshot` 추가, 만들기 본문에 선택 `origin`, 새 `GET …/versions`. 동작 변경: 장착 중인 preset 삭제가 409 → 204(기본 디자인으로 전환). 마이그레이션 V55 (main 의 V50~V54 뒤).
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| backend `VehicleCustomizationApiTest` (+3, 19건) | 저장 기록: v1 OPEN/일반/open-common · 해시 = 정본 JSON SHA-256 · 같은 키 재시도 같은 preset · 차종을 바꾼 뒤 저장한 v2 는 SUV/희귀/suv-rare · 지난 기록 불변 · 버전 목록 · 남의 것 404 · 사진 출처: 기록됨 · 없는 후보/수동 디자인/남의 작업 400 · 장착 디자인 삭제: 기본 디자인 장착 · 스티커 없음 · 모든 차종 맞음 · 지운 디자인 기록 유지 |
+| backend `삭제_가드와_버전` 수정 | 하나뿐인 장착 preset 은 `LAST_CUSTOMIZATION` (예전 `ACTIVE_CUSTOMIZATION`) |
+| `tests/vehicleDesignPersistence.test.js` (4) · `vehicleProcedural.test.js` 수정 | 기록 표시 · 옛/깨진 문서 안전한 기본값(색 · 마감만 살림) · 사진 출처는 사진 디자인만 · 재시도 같은 키 · 같은 본문 · 지운 뒤 기본 디자인 열기 · 섬 차가 옛 문서를 기본값으로 입음 |
+| backend 전체 `./gradlew test` | 618 통과 (실패 · 오류 0). main 에 들어온 V53 중복(농장 · 오피스텔) 뒤에는 팀원 수정 브랜치 `fix/migration-v53-duplicate` 를 합쳐 다시 돌림: 650 중 649 — 실패 1건 `AnalyticsApiTest`(이벤트 순서)는 단독 재실행 8/8 통과, 이번 변경과 무관 |
+| `npm test` 전체 · build · 스모크 | 658 중 657 (기존 도로 계획 시간 1건) · 성공 · 23/23 |
+
+### 알려진 제한
+
+- 이 기능 전에 만든 preset 은 다음 저장 때부터 기록이 생긴다(일괄 생성 없음).
+- 기록 목록 화면(버전 되돌리기)은 없다 — API 만 있다(12단계 판매 · 13단계 출시 검증에서 필요하면).
