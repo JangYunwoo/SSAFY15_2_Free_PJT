@@ -1011,6 +1011,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       });
     },
     onQuit: () => { /* 그만두기: DNF 저장만 (결과 화면·안내는 공통 그대로) */ },
+    // 이 트랙·모드의 내 최고 기록 (회원: 서버 · 손님: 이번 접속). 실패하면 null — 출발 화면 안내용이라 경기를 막지 않음
+    best: async (trackId, mode) => {
+      if (!save.member) { const b = save.data?.kartBests?.[`${trackId}:${mode}`]; return b ? { bestFinishTime: b.finishTime, bestLapTime: b.lapTime } : null; }
+      try { return (await kartRaceApi.records()).records.find((r) => r.trackId === trackId && r.mode === mode) ?? null; } catch { return null; }
+    },
   };
   let kartShown = null; // { rec, recorder, base } 지금 결과 화면의 카트 기록
   function kartResultView(rec) {

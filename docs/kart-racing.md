@@ -78,3 +78,15 @@ cd ../backend && ./gradlew test && ./gradlew postgresTest
 - 난이도는 출발 전 overlay 버튼(`kart.difficulty`)으로만 고른다.
 - 외형의 parts·decals·wheelId·finish·secondaryColor 는 보존만 한다.
 - 브라우저 FPS·메모리 수치는 지정 benchmark 조건(고성능 전원, 로컬 콘솔, 다른 앱 종료)을 만족하지 못한 개발 PC 참고값이다 — 성능 문서 참고.
+
+## 트랙 · 싱글 모드 (15단계)
+
+- 트랙 정의는 `shared/kart-tracks.json` 한 곳(백엔드 `KartTracks` 도 같은 파일로 기록 검증). `minigames/kartTracks.js` 가 읽어 `getTrack(id)` 로 기하를 한 번만 만든다.
+  - `rookie` 면허시험장 초보 코스 — 기존 트랙 그대로(같은 중심선·checksum).
+  - `technical` 남산 테크니컬 코스 — 좁은 길(반폭 2.6m · 벽 5.6m), 연속 헤어핀·S자.
+  - `speed` 올림픽대로 스피드 코스 — 넓은 길(반폭 3.6m · 벽 8m), 긴 직선, 부스터 4개.
+- `validateTrack()`: gate 8개 · arc 순서 · 간격, 폭 순서(아스팔트 < 연석 < 벽), 서로 다른 구간의 중심선 거리 ≥ 벽×2+2m(벽을 가로지르는 지름길 없음), 커브 반경 ≥ 2.5m,
+  패드 아스팔트 위, 출발 격자·복귀 자리 길 위, 서버 최소 랩 ≤ 길이×0.6/최고 속도.
+- 모드(`MODES`): AI 그랑프리(4대 · 순위 보상) · 타임어택(혼자 · 기록만 · 보상 0) · 연습(혼자 · 99바퀴 · 15분 · 저장 안 함). 출발 전 overlay 버튼(`kart.track`·`kart.mode`)으로 고른다.
+- 모든 트랙·모드가 같은 `KART_PHYSICS`·collider·AI 코드. checksum 은 rookie 가 아니면 트랙 id 를 섞는다.
+- 브라우저: `node scripts/kart-browser.mjs tracks --headless --url http://localhost:5420/` (손님 · 백엔드 없이 트랙 3 × 모드 3).

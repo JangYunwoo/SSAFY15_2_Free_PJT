@@ -2,7 +2,8 @@
 //  카트 레이스 브라우저 E2E · 성능 측정 (Chrome DevTools Protocol · 추가 의존성 없음)
 //
 //  준비: 백엔드(예: 18080) + 개발 서버  BACKEND_PORT=18080 npx vite (5173 · 백엔드 CORS 허용 origin)
-//  실행: node scripts/kart-browser.mjs [e2e|perf|memory|all] [--url http://localhost:5179/] [--headless] [--repeat 20]
+//  실행: node scripts/kart-browser.mjs [e2e|tracks|perf|memory|all] [--url http://localhost:5179/] [--headless] [--repeat 20]
+//   tracks 손님 · 백엔드 없이: 트랙 3 × 모드 3 (그랑프리·타임어택 완주 → 결과 · 연습 1바퀴 뒤 나가기 → 저장 없음)
 //   e2e    1) 회원: 진입 → countdown 3.0초 → 3바퀴 완주 → 상세 기록 저장 → 결과 표시
 //          2) GLB 실패 → 기본 카트로 시작 → 완주
 //          3) 같은 기록 재전송 → 기록 1개 · 보상 원장 1개 · 같은 응답
@@ -120,6 +121,38 @@ async function e2e() {
   return [ok1, replay.same, r2.body.source === 'fallback'];
 }
 
+// ---------- 15단계: 트랙 3개 × 모드 3개 (손님 · 백엔드 없이) ----------
+//  그랑프리·타임어택은 3바퀴 자동 완주 → 결과 화면(손님 기록). 연습은 1바퀴 뒤 quit → 저장 없음
+async function tracks() {
+  await open(URL_);
+  const ok = [];
+  for (const track of ['rookie', 'technical', 'speed']) for (const mode of ['GRAND_PRIX', 'TIME_ATTACK', 'PRACTICE']) {
+    await evaluate(`(async () => { const { prefs } = await import('/src/game/prefs.js'); prefs.set('kart.track', ${JSON.stringify(track)}); prefs.set('kart.mode', ${JSON.stringify(mode)}); })()`);
+    if (await evaluate('!!__game.mini && __game.mini.state === "done"')) { await evaluate('__game.api.exitMini?.()'); await sleep(400); }
+    await enterKart();
+    await waitFor('__game.mini.state === "play"', 15000, 20);
+    const ui = await evaluate(`({ track: __game.mini.race.track.id, karts: __game.mini.race.karts.length, btn: document.querySelector('#kartTrackBtn')?.textContent, mode: document.querySelector('#kartModeBtn')?.textContent, visible: __game.mini.groups.filter((g) => g.visible).length })`);
+    let res;
+    if (mode === 'PRACTICE') {
+      await waitFor('__game.mini.me.race.lap >= 1', 120000, 250);
+      await evaluate('__game.mini.quit()');
+      await sleep(300);
+      res = await evaluate(`(() => { const r = __game.mini.kartRecord; return { state: r?.state, body: r?.body, summary: r?.summary }; })()`);
+      ok.push(res.state === 'practice' && ui.karts === 1);
+    } else {
+      await raceDone();
+      await waitFor('document.querySelector("#kartSave")?.dataset.state === "guest"', 10000);
+      res = await lastResult();
+      const pass = res.record.state === 'guest' && res.summary.checkpointCount === 24 && !res.summary.dnf && res.record.body.trackId === track && res.record.body.mode === mode
+        && ui.karts === (mode === 'GRAND_PRIX' ? 4 : 1) && ui.visible === ui.karts && (mode === 'GRAND_PRIX' || res.summary.finishRank === 1);
+      ok.push(pass);
+      await evaluate('__game.api.exitMini?.()'); await sleep(400);
+    }
+    out({ track, mode, pass: ok.at(-1), ui, finishTime: res.summary?.finishTime ?? null, rank: res.summary?.finishRank ?? null, bestLap: res.summary?.bestLapTime ?? null, state: res.record?.state ?? res.state });
+  }
+  return ok;
+}
+
 // ---------- 성능 ----------
 const pct = (arr, p) => { const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]; };
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
@@ -164,6 +197,7 @@ try {
   await connect();
   await send('Runtime.enable');
   if (mode === 'e2e' || mode === 'all') { const r = await e2e(); if (r.includes(false)) process.exitCode = 1; }
+  if (mode === 'tracks') { const r = await tracks(); if (r.includes(false)) process.exitCode = 1; }
   if (mode === 'perf' || mode === 'all') await perf();
   if (mode === 'memory' || mode === 'all') await memory();
 } catch (e) { console.error(`✖ ${e.message}`); process.exitCode = 1; }
