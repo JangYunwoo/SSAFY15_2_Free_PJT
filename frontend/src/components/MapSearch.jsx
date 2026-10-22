@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useUi } from '../game/ui.js';
+import OwnedHomesMap from './OwnedHomesMap.jsx';
 
 export default function MapSearch({ engine }) {
   const [query, setQuery] = useState('');
@@ -37,6 +38,7 @@ export default function MapSearch({ engine }) {
           onChange={(event) => { setQuery(event.target.value); setActive(-1); engine.clearMapTarget(); engine.cancelMapPick(); }} />
         <button type="button" className="btn" onClick={() => engine.toggleMap()}>닫기</button>
       </div>
+      {!searching && <OwnedHomesMap engine={engine}/>}
       {!selected && !mapPick && !searching && <p className="shop-desc">지도의 장소를 누르거나 검색한 뒤 길 안내 또는 자동 이동을 선택하세요.</p>}
       {searching && <div className="map-search-results" id="map-search-results" aria-label="지도 검색 결과">
         <p role="status">{results.length ? `${results.length}곳 · 선택하면 지도에 표시해요` : '찾는 곳이 없어요. 다른 이름으로 검색해 보세요.'}</p>

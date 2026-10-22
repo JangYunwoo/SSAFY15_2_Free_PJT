@@ -35,6 +35,7 @@ import { FarmField } from './farm.js';
 import { Others } from './others.js';
 import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
+import { ownedPropertyMapPlaces, mapPlacesWithOwnedHomes, drawOwnedPropertyMapMarkers } from './ownedPropertyMap.js';
 import { createNavigator, nearestWalkable, routeProgress, reachedDestination, walkingStep, pickMapPlace } from './navigation.js';
 import { createTapTracker, mapTapAction, mapToWorld } from './mapPick.js';
 import { onSessionExpired, invalidateSession, sessionVersion, newKey } from '../api/v1.js';
@@ -127,17 +128,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   });
   const housing = new Housing(); // MVP 5 회원 집 (분양·입장·가구 배치는 서버 기준)
   let propertyRefresh = 0;
+  let ownedMapHomes=[];
+  const updateOwnedMapHomes=parcels=>{ownedMapHomes=ownedPropertyMapPlaces(parcels);ui.set({ownedMapHomes});};
   const propertySession = () => ({ owner: save.playerId, epoch: sessionVersion() });
   const isCurrentPropertySession = ({ owner, epoch }) => save.authenticated && save.playerId === owner && sessionVersion() === epoch;
   const changedPropertySession = () => ({ ok: false, code: 'SESSION_CHANGED', message: '로그인 상태가 바뀌었어요. 다시 열어 주세요.' });
-  const clearPropertyBuildings = () => { propertyRefresh++; propertyBuildings.update([]); };
+  const clearPropertyBuildings = () => { propertyRefresh++; propertyBuildings.update([]); updateOwnedMapHomes([]); };
   const refreshPropertyBuildings = async () => {
     const request = ++propertyRefresh, session = propertySession();
-    if (!save.member || !save.authenticated) { propertyBuildings.update([]); return null; }
+    if (!save.member || !save.authenticated) { propertyBuildings.update([]); updateOwnedMapHomes([]); return null; }
     try {
       const homes = await housing.load();
       if (request !== propertyRefresh || !isCurrentPropertySession(session)) return null;
-      propertyBuildings.update(homes.parcels);
+      propertyBuildings.update(homes.parcels); updateOwnedMapHomes(homes.parcels);
       return homes;
     } catch (error) {
       console.warn('부동산 건물 상태를 갱신하지 못했습니다.', error);
@@ -146,7 +149,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   const updatePropertyBuildings = (result, session) => {
     if (!isCurrentPropertySession(session)) return;
-    if (result?.fresh?.parcels) { propertyRefresh++; propertyBuildings.update(result.fresh.parcels); }
+    if (result?.fresh?.parcels) { propertyRefresh++; propertyBuildings.update(result.fresh.parcels); updateOwnedMapHomes(result.fresh.parcels); }
     else if (result?.ok) void refreshPropertyBuildings();
   };
   let homePollAt=0,homePollPending=false,homePollFailed=false;
@@ -816,7 +819,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else if (n.kind === 'fishing-guide') {
       sfx.click();
       const fishing = world.interactables.find((it) => it.kind === 'minigame' && it.game === 'fish');
-      const place = fishing && searchablePlaces.find((p) => p.cat === '미니게임' && p.x === fishing.x && p.z === fishing.z);
+      const place = fishing && currentMapPlaces().find((p) => p.cat === '미니게임' && p.x === fishing.x && p.z === fishing.z);
       if (!place) { openDialog({ ...n, lines: ['지금은 낚시 부두 안내를 준비 중이에요.\n시장 안을 먼저 둘러봐 주세요.'] }); return; }
       openDialog({ ...n, choices: ['부두까지 길 안내', '더 둘러볼게요'], onChoose: (choice) => {
         if (choice === 'yes') leaveShop(() => startNavigation(place.id));
@@ -1603,12 +1606,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return result;
   }
   function startNavigation(id) {
-    const place = searchablePlaces.find((p) => p.id === id);
+    const place = currentMapPlaces().find((p) => p.id === id);
     if (!place) return { ok: false, reason: 'invalid' };
     return startNavigationTo({ x: place.x, z: place.z, name: place.name, id: place.id });
   }
   function startAutoWalk(id) {
-    const place = searchablePlaces.find((p) => p.id === id);
+    const place = currentMapPlaces().find((p) => p.id === id);
     if (!place) return { ok: false, reason: 'invalid' };
     return startNavigationTo(place, true);
   }
@@ -1640,6 +1643,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const mmv = { small: 2.2 * WORLD_SCALE, big: 1, // 작은 지도는 넓히기 전과 같은 넓이를 보여 줌
     cx: 0, cz: 0, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
   const searchablePlaces = mapPlaces(world);
+  const currentMapPlaces=()=>mapPlacesWithOwnedHomes(searchablePlaces,ownedMapHomes);
   let mapFocus = null; // 지도에서 보기 (퀘스트 수첩): { x, z, label } · 큰 지도를 닫으면 사라짐
   // 미니맵 원본을 8배 선명하게 키운 그림 (원본이 바뀌면 다시 만듦)
   const MM_HI = 8;
@@ -1661,6 +1665,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function toggleMap() {
     const big = !ui.get().mapBig;
+    if(big) void refreshPropertyBuildings();
     keys.clear(); goal = null; mmv.target = null; mmTap.cancel(); cancelMapPick();
     ui.set({ mapBig: big, mapSelection: null });
     if (big) { mmv.cx = player?.position.x || 0; mmv.cz = player?.position.z || 0; } else mapFocus = null;
@@ -1696,7 +1701,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function pickMapPoint(clientX, clientY) {
     const at = mapToWorld(mmView(), mm, mm.getBoundingClientRect(), clientX, clientY);
     const rect = mm.getBoundingClientRect();
-    const place = pickMapPlace(searchablePlaces, at, 18 * mm.width / rect.width / mmView().k);
+    const place = pickMapPlace(currentMapPlaces(), at, 18 * mm.width / rect.width / mmView().k);
     if (place) { api.focusMapPlace(place.id); return; }
     const spot = nearestWalkable(navigationCanWalk, at.x, at.z);
     mmv.target = null; mapFocus = null;
@@ -1859,6 +1864,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         label('선택한 위치', x, y - r * 3.3, '#1a4f94');
       }
     }
+    drawOwnedPropertyMapMarkers(mctx,ownedMapHomes,{sx,sy,width:W,height:H,dpr,big,label});
     mctx.save(); mctx.translate(sx(player.position.x), sy(player.position.z)); mctx.rotate(-yaw + Math.PI);
     mctx.scale(dpr, dpr);
     mctx.fillStyle = css.me; mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 2; mctx.lineJoin = 'round';
@@ -2008,11 +2014,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     confirmMapPick,
     cancelMapPick,
     toggleMap,
-    searchMap: (query) => searchMapPlaces(searchablePlaces, query),
+    searchMap: (query) => searchMapPlaces(currentMapPlaces(), query),
     stopMapMovement() { keys.clear(); goal = null; },
     clearMapTarget() { mmv.target = null; ui.set({ mapSelection: null }); },
     focusMapPlace(id) {
-      const place = searchablePlaces.find((p) => p.id === id);
+      const place = currentMapPlaces().find((p) => p.id === id);
       if (!place || !ui.get().mapBig) return;
       keys.clear(); goal = null; cancelMapPick();
       mmv.target = place; mmv.cx = place.x; mmv.cz = place.z; mmv.big = Math.max(mmv.big, 3);
@@ -2025,7 +2031,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       marketAppearance.clear();
       dropDrawn(); clearLocalModel(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능을 내려놓음
       quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset();
-      housing.reset(); ui.set({ home: null });
+      housing.reset(); clearPropertyBuildings(); ui.set({ home: null });
       await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
       voice.setMutedList(prefs.get(VOICE_MUTED));
       ui.set({ authExpired: false, quest: null, bag: null, questLog: null, result: null, ranking: null });
@@ -2366,7 +2372,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const request = ++propertyRefresh, session = propertySession();
       const homes = await housing.load();
       if (!isCurrentPropertySession(session)) throw Object.assign(new Error('로그인 상태가 바뀌었어요. 다시 열어 주세요.'), { code: 'SESSION_CHANGED' });
-      if (request === propertyRefresh) propertyBuildings.update(homes.parcels);
+      if (request === propertyRefresh) { propertyBuildings.update(homes.parcels); updateOwnedMapHomes(homes.parcels); }
       return homes;
     },
     openRealty() {

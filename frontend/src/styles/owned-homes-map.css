@@ -1,0 +1,13 @@
+.map-owned-homes { margin:8px 0; padding:10px 12px; border:1px solid #80ad8a; border-radius:14px; background:var(--panel); color:var(--fg); }
+.map-owned-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.map-owned-heading b { color:#277653; font:18px/1.3 var(--font); }
+.map-owned-heading b > span { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:50%; color:#fff9e9; background:#277653; }
+.map-owned-heading > span { color:var(--sub); font-size:14px; }
+.map-owned-list { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.map-owned-list button { display:flex; align-items:center; gap:8px; min-height:44px; padding:6px 10px; border:1px solid var(--line); border-radius:9px; background:var(--chip); color:var(--fg); cursor:pointer; font:16px/1.2 var(--font); }
+.map-owned-list small { font:14px/1.2 var(--font); color:#277653; }
+.map-owned-list button:disabled { cursor:default; color:var(--sub); background:var(--panel); }
+.map-owned-list button:disabled small { color:var(--sub); }
+.map-owned-list button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+.map-owned-list button:not(:disabled):hover { border-color:#277653; background:color-mix(in srgb,var(--green) 20%,var(--panel)); }
+@media(max-width:600px) { .map-owned-heading { align-items:flex-start; flex-direction:column; gap:4px; } }
