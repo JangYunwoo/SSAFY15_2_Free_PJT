@@ -15,7 +15,7 @@ import { onFarmIsland } from './farmIsland.js';
 import { buildVillagers } from './npcs.js';
 import { buildProps } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
-import { passableAt, clearOfColliders } from './collision.js';
+import { passableAt, swimmableAt, onWaterAt, clearOfColliders, SEA_SIZE, SEA_Y } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
 import { fountainJets, strayGlows, lampMapTexture } from './glowSpots.js';
 import { clearOfResidences, RESIDENCE_LAMPS } from '../data/residences.js';
@@ -474,8 +474,8 @@ export class World {
     const tex = waterTexture();
     tex.repeat.set(160, 160);
     this.waterTex = tex;
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 90, 90), toonMat({ map: tex }));
-    water.rotation.x = -Math.PI / 2; water.position.y = -0.55;
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(SEA_SIZE, SEA_SIZE, 90, 90), toonMat({ map: tex }));
+    water.rotation.x = -Math.PI / 2; water.position.y = SEA_Y;
     this.scene.add(water);
     this.water = water;
   }
@@ -912,6 +912,9 @@ export class World {
   // 사람·차 모두 강변도로(자동차 전용)와 장식물(나무·덤불·꽃 화분·벤치)을 지나감
   canWalk(x, z, rad = 0.3) { return this.passable(x, z, rad, false); }
   canDrive(x, z, rad = 0.12) { return this.passable(x, z, rad, true); }
+  // 플레이어만: 땅이 아니면 물 평면 안 한강·바다를 헤엄침
+  canMove(x, z, rad = 0.3) { return this.canWalk(x, z, rad) || swimmableAt(this, x, z, rad); }
+  swimming(x, z) { return onWaterAt(this, x, z); }
   passable(x, z, rad, vehicle) { return passableAt(this, x, z, rad, vehicle); }
 
   // 건물·가로등 같은 충돌체만 본다 (땅/물 판정은 canWalk) · 장식은 섬을 짓는 동안만 막음

@@ -1,3 +1,4 @@
+-- V56/V57 are vehicle migrations and V58 is farm-island ownership; roulette uses V59.
 -- Multiplayer roulette. V39's 777-only casino_spins table is left untouched.
 -- Runtime transitions, random outcomes, money movement, and warning decisions
 -- are server responsibilities; this migration persists their durable state.
