@@ -107,4 +107,22 @@ class PropertyCatalogPostgresTest {
         db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '2 minutes 1 second' WHERE owned_asset_id=?").param(id).update();
         assertThat(economy.claim(a,id,"minute-claim").body().get("claimedIncome").asLong()).isEqualTo(20);
     }
+    @Test void officetelUnitsHaveSeparateOwnersInteriorsRatesAndSale() {
+        UUID a=account(),b=account();
+        var first=properties.purchase(a,parcel("GANGNAM-OFFICE-601"),"office-buy");
+        UUID one=UUID.fromString(first.body().get("propertyId").asText());
+        assertThat(properties.purchase(a,parcel("GANGNAM-OFFICE-601"),"office-buy").body().get("propertyId").asText()).isEqualTo(one.toString());
+        UUID two=buy(b,"GANGNAM-OFFICE-602");
+        assertThat(one).isNotEqualTo(two);
+        assertThat(db.sql("SELECT count(DISTINCT id) FROM space_instances WHERE property_asset_id IN (?,?)").params(one,two).query(Long.class).single()).isEqualTo(2);
+        assertThat(economy.parcel(a,parcel("GANGNAM-OFFICE-601"))).containsEntry("propertyClass","OFFICETEL").containsEntry("unitLabel","601호").containsEntry("buildingCode","GANGNAM-LEAF").containsEntry("price",5200L).containsEntry("netIncomePerMinute",17L);
+        assertThat(economy.parcel(b,parcel("GANGNAM-OFFICE-602"))).containsEntry("price",6800L).containsEntry("netIncomePerMinute",24L);
+        UUID space=UUID.fromString(first.body().get("spaceId").asText());
+        assertThat(properties.enter(a,space,java.util.Map.of("x",0.0,"z",0.0,"ry",0.0))).containsEntry("spaceId",space);
+        assertThatThrownBy(()->properties.enter(b,space,java.util.Map.of("x",0.0,"z",0.0,"ry",0.0))).isInstanceOf(ApiProblem.class);
+        db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '2 minutes 1 second' WHERE owned_asset_id=?").param(one).update();
+        assertThat(economy.claim(a,one,"office-income").body().get("claimedIncome").asLong()).isEqualTo(34);
+        assertThat(economy.mine(a).get("items").toString()).contains("propertyClass=OFFICETEL","unitLabel=601호");
+        assertThat(economy.sell(a,one,"office-sale").body().get("payout").asLong()).isEqualTo(4420);
+    }
 }
