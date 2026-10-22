@@ -24,7 +24,7 @@ public class PropertyDevelopment {
         return db.sql("""
             SELECT t.*, c.display_name,c.garage_slots,c.income_per_minute,c.maintenance_per_minute
             FROM property_building_templates t JOIN property_class_configs c ON c.property_class=t.property_class
-            ORDER BY t.build_cost,t.code
+            WHERE t.property_class<>'SHOP' ORDER BY t.build_cost,t.code
             """).query((rs,i) -> Map.<String,Object>of("code",rs.getString("code"),"name",rs.getString("name"),
                 "propertyClass",rs.getString("property_class"),"exteriorStyle",rs.getString("exterior_style"),
                 "buildCost",rs.getLong("build_cost"),"garageSlots",rs.getInt("garage_slots"),
@@ -43,12 +43,12 @@ public class PropertyDevelopment {
                 FOR UPDATE OF oa,pi,pp
                 """).params(property,p).query(UUID.class).optional()
                 .orElseThrow(() -> new ApiProblem(404,"PROPERTY_NOT_FOUND","내 부동산을 찾을 수 없어요."));
-            if (!db.sql("SELECT development_stage='LAND' FROM property_parcels WHERE id=?").param(parcel).query(Boolean.class).single())
-                throw new ApiProblem(409,"ALREADY_BUILT","이미 건물이 있어요. 다시 불러와 주세요.");
+            if (!db.sql("SELECT development_stage='LAND' AND property_class='LAND' FROM property_parcels WHERE id=?").param(parcel).query(Boolean.class).single())
+                throw new ApiProblem(409,"ALREADY_BUILT","건축용 빈 토지에서만 건물을 지을 수 있어요.");
             // 담보 가치를 대출 중에 바꾸지 않는다.
             if (db.sql("SELECT EXISTS(SELECT 1 FROM loans WHERE collateral_asset_id=? AND status='ACTIVE')").param(property).query(Boolean.class).single())
                 throw new ApiProblem(409,"PROPERTY_COLLATERALIZED","담보 대출을 먼저 갚고 건축해 주세요.");
-            var t=db.sql("SELECT * FROM property_building_templates WHERE code=?").param(template).query((rs,i) ->
+            var t=db.sql("SELECT * FROM property_building_templates WHERE code=? AND property_class<>'SHOP'").param(template).query((rs,i) ->
                 new Object[]{rs.getLong("build_cost"),rs.getString("property_class"),rs.getString("exterior_style"),rs.getString("furniture_allowance"),rs.getString("name")})
                 .optional().orElseThrow(() -> new ApiProblem(404,"TEMPLATE_NOT_FOUND","없는 건축 설계예요."));
             long cost=(long)t[0];
