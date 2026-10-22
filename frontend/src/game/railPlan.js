@@ -114,6 +114,10 @@ export function surfaceNear(m, r = RESERVE_R, pred = (k) => isMovingSurface(m, k
   return out;
 }
 
+// 랜드마크·공원 부지: 선로·역이 서지 않음 · 예약대가 부지에 걸치는 칸은 transportPlan 이 뺌 (도로는 원래 부지를 안 지나감)
+//  부지 둘레를 더 띄우면(1~2칸) 시청→왕십리 사이 경복궁·광화문·숭례문·남산 틈이 막혀 선로가 남산 남쪽으로 돌다 꼬임
+export const isSite = (m, k) => m.zone[k] === ZN.LANDMARK || m.zone[k] === ZN.PARK;
+
 // 선로가 놓일 수 있는 칸: 한강은 등록 수교 열의 물 위만, 지천은 물 위(작은 다리·이동면 근처 제외),
 //  랜드마크·공원 부지 금지, 지상 이동면에서 예약대 폭(near) 안은 등록 수교 띠 말고 금지
 export function railPassable(m, corridor = riverCorridor(m), near = surfaceNear(m)) {
@@ -125,7 +129,7 @@ export function railPassable(m, corridor = riverCorridor(m), near = surfaceNear(
       else if (m.wk[k] === WK.STREAM) ok[k] = t === T.WATER && !near[k] ? 1 : 0;
       continue;
     }
-    if (m.zone[k] === ZN.LANDMARK || m.zone[k] === ZN.PARK) continue; // 랜드마크·공원 부지는 지나가지 않음
+    if (isSite(m, k)) continue; // 랜드마크·공원 부지는 지나가지 않음
     if (near[k] && !corridor.mask[k]) continue;
     ok[k] = 1;
   }

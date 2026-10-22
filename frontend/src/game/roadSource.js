@@ -51,6 +51,7 @@ function densify(pts) {
 // 주거 건물 바닥 칸 (주택은 앞마당까지, src/data/residences.js): 랜드마크 부지처럼 도로가 지나가지 않음 (단지 길이 살린 실제 도로 토막이 건물을 가로지르지 않게)
 const RESIDENCE_SITE = new Uint8Array(NX * NZ);
 for (const b of RESIDENCES) { const r = residenceLotBounds(b); for (let z = Math.floor(r.z0 + HZ); z < Math.ceil(r.z1 + HZ); z++) for (let x = Math.floor(r.x0 + HX); x < Math.ceil(r.x1 + HX); x++) if (x >= 0 && z >= 0 && x < NX && z < NZ) RESIDENCE_SITE[z * NX + x] = 1; }
+const RESIDENCE_BLOCK_PAD = 2; // 단지 블록: 건물·앞마당 둘레 이만큼 (칸)
 export const siteAt = (map, k) => map.zone[k] === ZN.LANDMARK || (map.zone[k] === ZN.PARK && map.tile[k] !== T.ROAD) || RESIDENCE_SITE[k] === 1;
 
 // 실제 도로가 지나갈 수 있는 칸인지 (없으면 그 자리에서 끊음). why: 끊은 까닭 (보고용)
@@ -131,10 +132,11 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   const N = NX * NZ, minorMask = new Uint8Array(N);
   for (const line of minor) for (const k of rasterizeRoad({ halfWidth: 0.6, points: line.map(([lo, la]) => geo(lo, la)) })) minorMask[k] = 1;
   const railRes = map.transport?.railReserve || map.railReserve;
+  let crossStream = false; // 출입구 연결로를 낼 때만: 지천을 짧은 다리로 건너도 됨 (실제 하위 도로가 없어도)
   const walk = (k) => {
     const t = map.tile[k];
     if (t === T.BRIDGE && map.bkind[k] === 1) return false;
-    if (t === T.WATER && !(map.wk[k] === 2 && minorMask[k])) return false;
+    if (t === T.WATER && !(map.wk[k] === 2 && (minorMask[k] || crossStream))) return false;
     if (siteAt(map, k)) return false;
     if (map.express[k] === EX.ROAD) return false;   // 강변 전용 띠는 건널목(EX.CROSS)으로만
     if (railRes && railRes[k]) return false;
@@ -290,15 +292,27 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
     for (const s of starts) {
       const [tx, tz] = tileOf(s.x, s.z), src = [];
       // 출입구 앞 칸이 부지·선로에 끼어 있으면 조금 더 둘러서 출발 칸을 찾음 (가까운 반경부터)
+      //  출입구 칸에서 걸어서 닿는 칸만 (물·부지 너머 길을 '이미 닿음'으로 치지 않게 — 서울숲 출입구와 성수대교 진입로 사이 중랑천)
+      const door = s.what.startsWith('출입구'), ring = new Map(); // 출입구: 칸 → 출입구 칸에서 체비쇼프 거리 (걸어서 닿는 칸만)
+      if (door) {
+        const q = [tz * NX + tx]; ring.set(q[0], 0);
+        for (let h = 0; h < q.length; h++) for (const [ex, ez] of D8) {
+          const X = (q[h] % NX) + ex, Z = ((q[h] / NX) | 0) + ez, r = Math.max(Math.abs(X - tx), Math.abs(Z - tz)), j = Z * NX + X;
+          if (X < 0 || Z < 0 || X >= NX || Z >= NZ || r > 4 || ring.has(j) || !(walk(j) || onRoad[j])) continue;
+          ring.set(j, r); q.push(j);
+        }
+      }
       for (let r = 2; r <= 4 && !src.length; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
         const X = tx + dx, Z = tz + dz; if (X < 0 || Z < 0 || X >= NX || Z >= NZ) continue;
-        const j = Z * NX + X; if (walk(j) || onRoad[j]) src.push(j);
+        const j = Z * NX + X; if ((walk(j) || onRoad[j]) && (!door || ring.has(j))) src.push(j);
       }
-      const hit = (k) => onRoad[k] === 1 && !(s.bridgeEnd && (map.express[k] === EX.CROSS || deck[k]));
+      const hit = (k) => onRoad[k] === 1 && !((s.bridgeEnd || door) && deck[k]) && !(s.bridgeEnd && map.express[k] === EX.CROSS); // 출입구도 한강 다리 상판 옆구리엔 안 붙임 (정리 때 지워짐)
       if (src.some(hit)) { report.connectors.push({ what: s.what, len: 0 }); continue; }
+      crossStream = door;
       const [end, prev] = src.length ? search(src, hit, 160) : [-1];
-      if (end < 0) { report.connectors.push({ what: s.what, len: null }); continue; }
+      if (end < 0) { crossStream = false; report.connectors.push({ what: s.what, len: null }); continue; }
       const { pts: raw, real, L } = toPath(end, prev), pts = owner[end] >= 0 ? snapEnd(raw, true, [owner[end]]) : raw; // 닿은 도로에만 · 출입구·역·다리 끝 쪽은 그대로
+      crossStream = false;
       report.connectors.push({ what: s.what, len: +L.toFixed(1), real: real >= 0.6 });
       if (L > CONNECTOR_MAX) report.long.push(`${s.what} ${L.toFixed(1)}칸 (${real >= 0.6 ? '실제 하위 도로' : '인공'})`);
       if (pts.length >= 2) {
@@ -378,6 +392,10 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   };
   // 주거 단지 안 길 (src/data/residences.js): 2차선 · 끝은 주거 건물 출입구 옆 종점 (roadQuality.terminiOf)
   //  끊긴 조각 잇기·연결로를 다 찾은 뒤에 넣음 (먼저 넣으면 단지 근처에서 잘린 실제 도로 토막이 단지 길로 이어졌다 지워지며 잇는 길만 남음)
+  // 단지 블록(건물·앞마당 + RESIDENCE_BLOCK_PAD) 안엔 단지 길만: 그 안을 지나는 잇는 길·연결로는 뺌 (단지 길에 붙어 집 뒤를 도는 고리가 생김) → 남는 꼬리는 fixDeadEnds 가 정리
+  const blocks = RESIDENCES.map(residenceLotBounds), inBlock = ([x, z]) => blocks.some((r) => x > r.x0 - RESIDENCE_BLOCK_PAD && x < r.x1 + RESIDENCE_BLOCK_PAD && z > r.z0 - RESIDENCE_BLOCK_PAD && z < r.z1 + RESIDENCE_BLOCK_PAD);
+  for (let i = roads.length - 1; i >= 0; i--) if ((roads[i].kind === 'link' || roads[i].kind === 'connector') && roads[i].points.some(inBlock)) { report.deadLog.push(`단지 블록 ${roads[i].name}#${roads[i].id} 뺌`); roads.splice(i, 1); }
+  roads.forEach((rd, i) => { rd.id = i; });
   for (const l of residenceLanes) push({ priority: 0, kind: 'local', name: l.name, grade: 'local', lanes: 2, halfWidth: HALF[RC.LOCAL], points: l.points.map((p) => p.slice()) });
   fixDeadEnds();
   report.passes = [];

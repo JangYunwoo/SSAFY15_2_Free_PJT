@@ -8,7 +8,7 @@
 import { NX, NZ, HX, HZ, T, WK, ZN, EX, RC, geo, isMovingSurface, W, WXZ } from './mapConst.js';
 import { STATIONS } from './subwayStations.js';
 import {
-  planRailTiles, railPassable, railCoreMask, straightenRail, sampleTiles, vertexTiles, railLine, resampleLoop, railReserveMask, riverCorridor, surfaceNear, railHeights, flatOverlapTiles, surfacesNearSample, selfCrossings,
+  planRailTiles, railPassable, railCoreMask, straightenRail, sampleTiles, vertexTiles, railLine, resampleLoop, railReserveMask, riverCorridor, surfaceNear, railHeights, flatOverlapTiles, surfacesNearSample, selfCrossings, isSite,
   RESERVE_R, RAMP_SAMPLES, RAIL_STEP, PORTAL_H, DECK, CLEARANCE,
 } from './railPlan.js';
 import { roadBaseCost, labelRegions, BIG_REGION, streamGuard, noFillMask } from './roadPlan.js';
@@ -143,12 +143,13 @@ export function planTransport(m, roadsData = null) {
   const vertices = straightenRail(pathTiles, new Set(spots.map((sp) => m.i(...m.t(sp.x, sp.z)))), core);
   const line = railLine(vertices);
   const twists = selfCrossings(line).length;
-  if (twists) throw new Error(`교통 계획 실패: 선로가 스스로 ${twists}번 엇갈림 (${selfCrossings(line).map(([x, z]) => `${(x - HX).toFixed(1)}, ${(z - HZ).toFixed(1)}`).join(' · ')})`);
+  if (twists) throw new Error(`교통 계획 실패: 선로가 스스로 ${twists}번 엇갈림 (${selfCrossings(line).map(([x, z]) => `${x.toFixed(1)}, ${z.toFixed(1)}`).join(' · ')})`);
   const samples = resampleLoop(line, RAIL_STEP);
   const railTiles = vertexTiles(vertices);
   const offTrack = [...railTiles, ...sampleTiles(samples)].find((k) => !passable[k]);
   if (offTrack !== undefined) throw new Error(`교통 계획 실패: 다듬은 선로가 금지 칸을 지남 (${offTrack % NX + 0.5 - HX}, ${((offTrack / NX) | 0) + 0.5 - HZ})`);
   const railReserve = railReserveMask(railTiles, RESERVE_R);
+  for (let k = 0; k < N; k++) if (railReserve[k] && isSite(m, k)) railReserve[k] = 0; // 부지 칸은 예약대에서 뺌 (도로는 원래 부지를 안 지나감)
   const base = railHeights(m, samples, corridor);
   const roadCost = roadBaseCost(m, railReserve), regions = labelRegions((k) => roadCost[k] < Infinity);
   const stations = spots.map((sp) => placeStation(m, sp, samples, base.H, railReserve, (k) => regions.label[k] >= 0 && regions.size[regions.label[k]] >= BIG_REGION));
