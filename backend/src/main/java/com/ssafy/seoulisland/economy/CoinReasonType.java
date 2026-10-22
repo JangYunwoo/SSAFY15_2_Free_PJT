@@ -33,5 +33,11 @@ public enum CoinReasonType {
     CASINO_PRIZE,
     /** 차종 · 등급 성능 모델 구매 (V41). 계정 단위 소유, 보관 칸 안 씀. */
     VEHICLE_MODEL_PURCHASE,
-    PROPERTY_BUILD
+    PROPERTY_BUILD,
+    /** 텃밭 씨앗 구매 (V46). */
+    FARM_SEED_BUY,
+    /** 텃밭 작물 판매 (V46). */
+    FARM_CROP_SELL,
+    /** 텃밭 칸 늘리기 (V46). */
+    FARM_EXPAND
 }
