@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,10 +45,12 @@ public class DrawnVehicleService {
     private final CustomizationContract contract;
     private final ObjectStorage storage;
     private final Duration previewTtl;
+    private final ApplicationEventPublisher events;
 
     public DrawnVehicleService(JdbcClient db, BusinessOperations operations, JsonMapper json, VehicleModelService models,
             CustomizationContract contract, ObjectStorage storage,
-            @Value("${app.storage.preview-url-ttl:5m}") Duration previewTtl) {
+            @Value("${app.storage.preview-url-ttl:5m}") Duration previewTtl, ApplicationEventPublisher events) {
+        this.events = events;
         this.db = db;
         this.operations = operations;
         this.json = json;
@@ -59,6 +62,12 @@ public class DrawnVehicleService {
 
     /** 만들기 · 고치기 본문. 고치기는 name · look · modelCode 중 보낸 것만 바꾸고 revision 필수 */
     public record Body(String name, UUID sourceFileId, JsonNode mesh, JsonNode look, String modelCode, Long revision) {}
+
+    /** 다른 주민에게 보여 줄 소환 중인 그린 탈것 (id · 꾸미기 revision). 보는 쪽은 revision 이 바뀌면 다시 받는다 */
+    public record Shared(UUID id, long revision) {}
+
+    /** 이 플레이어의 소환 선택 · 소환 중인 탈것의 꾸미기가 바뀔 수 있음 (커밋 뒤 섬이 다시 확인해 알린다) */
+    public record SelectionChanged(UUID playerId) {}
 
     @Transactional
     public BusinessOperations.Result create(UUID account, String key, Body body) {
@@ -142,6 +151,7 @@ public class DrawnVehicleService {
             UPDATE drawn_vehicles SET name = ?, look_json = CAST(? AS jsonb), model_code = ?, revision = revision + 1, updated_at = now()
             WHERE id = ?
             """).params(name, json.writeValueAsString(look), modelCode, id).update();
+        events.publishEvent(new SelectionChanged(player));
         return view(player, row(player, id).orElseThrow(), true);
     }
 
@@ -154,6 +164,7 @@ public class DrawnVehicleService {
         db.sql("UPDATE drawn_vehicles SET deleted_at = now(), updated_at = now() WHERE id = ?").param(id).update();
         if (r.sourceFileId() != null)
             db.sql("UPDATE uploaded_files SET expires_at = now() WHERE id = ? AND purged_at IS NULL").param(r.sourceFileId()).update();
+        events.publishEvent(new SelectionChanged(player));
     }
 
     /** 소환해 탈 그린 탈것 고르기 (플레이어당 하나) */
@@ -165,6 +176,7 @@ public class DrawnVehicleService {
             INSERT INTO player_drawn_vehicle_selections(player_id, drawn_vehicle_id) VALUES (?, ?)
             ON CONFLICT (player_id) DO UPDATE SET drawn_vehicle_id = EXCLUDED.drawn_vehicle_id, updated_at = now()
             """).params(player, id).update();
+        events.publishEvent(new SelectionChanged(player));
         return view(player, r, true);
     }
 
@@ -173,12 +185,43 @@ public class DrawnVehicleService {
     public void clearSelection(UUID account) {
         UUID player = lockPlayer(account);
         db.sql("DELETE FROM player_drawn_vehicle_selections WHERE player_id = ?").param(player).update();
+        events.publishEvent(new SelectionChanged(player));
     }
 
     @Transactional(readOnly = true)
     public Optional<Map<String, Object>> active(UUID account) {
         UUID player = player(account);
         return activeId(player).flatMap(id -> row(player, id)).map(r -> view(player, r, true));
+    }
+
+    /** 섬: 이 플레이어가 지금 소환 중인 그린 탈것 (지운 것 · 선택 없음이면 빈 값) */
+    @Transactional(readOnly = true)
+    public Optional<Shared> shared(UUID player) {
+        return db.sql("""
+            SELECT d.id, d.revision FROM player_drawn_vehicle_selections s
+            JOIN drawn_vehicles d ON d.id = s.drawn_vehicle_id AND d.owner_player_id = s.player_id
+            WHERE s.player_id = ? AND d.deleted_at IS NULL
+            """).param(player).query((rs, i) -> new Shared(rs.getObject("id", UUID.class), rs.getLong("revision"))).optional();
+    }
+
+    /**
+     * 다른 주민 화면에 그릴 몸통 { id, revision, mesh, look }. 주인이 지금 소환 중인 것만 (섬에서 이미 모두에게 보이는 모습).
+     * 이름 · 원본 그림 · 주인 · 성능은 보내지 않는다. 소환 중이 아니면 없는 것처럼 404
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> sharedBody(UUID id) {
+        return db.sql("""
+            SELECT d.id, d.revision, d.mesh_json::text AS mesh, d.look_json::text AS look FROM drawn_vehicles d
+            JOIN player_drawn_vehicle_selections s ON s.drawn_vehicle_id = d.id AND s.player_id = d.owner_player_id
+            WHERE d.id = ? AND d.deleted_at IS NULL
+            """).param(id).query((rs, i) -> {
+                Map<String, Object> v = new LinkedHashMap<>();
+                v.put("id", rs.getObject("id", UUID.class));
+                v.put("revision", rs.getLong("revision"));
+                v.put("mesh", json.readTree(rs.getString("mesh")));
+                v.put("look", json.readTree(rs.getString("look")));
+                return v;
+            }).optional().orElseThrow(DrawnVehicleService::notFound);
     }
 
     // ---------- 내부 ----------

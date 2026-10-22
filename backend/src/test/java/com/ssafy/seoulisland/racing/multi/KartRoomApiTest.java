@@ -102,6 +102,20 @@ class KartRoomApiTest {
     }
 
     @Test
+    void 아이템전은_보상_없이_결과만_기록전_랭킹과_분리() throws Exception {
+        Who a = join(), b = join();
+        long races = db.sql("SELECT count(*) FROM kart_races WHERE player_id IN (?, ?)").params(a.id(), b.id()).query(Long.class).single();
+        UUID id = UUID.fromString(send("POST", "/api/v1/kart-rooms", Map.of("kind", "ITEM", "track", "rookie"), a.cookie()).body().path("id").asString());
+        send("POST", "/api/v1/kart-rooms/" + id + "/join", Map.of(), b.cookie());
+        race(id, a, b);
+        service.settle(service.room(id));
+        assertThat(coins(a)).isEqualTo(500);
+        assertThat(db.sql("SELECT count(*) FROM kart_room_results WHERE room_id=? AND kind='ITEM'").param(id).query(Long.class).single()).isEqualTo(2);
+        // 기록전 랭킹(kart_races)은 그대로
+        assertThat(db.sql("SELECT count(*) FROM kart_races WHERE player_id IN (?, ?)").params(a.id(), b.id()).query(Long.class).single()).isEqualTo(races);
+    }
+
+    @Test
     void 친선전은_가진_모델_성능_배율_보상_없음_잘못된_요청은_400() throws Exception {
         Who a = join(), b = join();
         assertThat(send("POST", "/api/v1/kart-rooms", Map.of("kind", "DRAG", "track", "rookie"), a.cookie()).status()).isEqualTo(400);

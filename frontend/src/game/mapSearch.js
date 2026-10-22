@@ -8,7 +8,7 @@ export function mapPlaces(world) {
       id: `${cat}:${name}:${x}:${z}`, cat, name, x, z, aliases: PLACE_ALIASES[name] || [], ...extra,
     });
   };
-  for (const p of world.landmarkPins || []) add('명소', p.name, p.x, p.z, p.id?.startsWith('property-') ? {parcelCode:p.id.slice(9)} : {});
+  for (const p of world.landmarkPins || []) add('명소', p.name, p.x, p.z, p.id?.startsWith('property-') ? {parcelCode:p.id.slice(9)} : p.id?.startsWith('residence-') ? {buildingCode:p.id.slice(10)} : {});
   for (const p of world.interactables || []) {
     if (p.kind === 'minigame') add('미니게임', p.title || p.label, p.x, p.z);
     if (p.kind === 'shop') add('상점', p.label.replace(/ 들어가기$/, ''), p.x, p.z);

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { pokerApi } from '../api/pokerApi.js';
+import { pokerSeatView } from '../game/pokerSeatView.js';
 import '../styles/poker.css';
 
 const STREETS = { preflop: '프리플롭', flop: '플롭', turn: '턴', river: '리버' };
 const SUITS = ['♣', '♦', '♥', '♠'];
-function Card({ value, back = false }) {
+function Card({ value, back = false, best = false }) {
   const rank = value == null ? '' : ['2','3','4','5','6','7','8','9','10','J','Q','K','A'][value % 13];
   const suit = value == null ? '' : SUITS[Math.floor(value / 13)];
-  return <span className={`poker-card${back ? ' back' : ''}${suit === '♦' || suit === '♥' ? ' red' : ''}${value == null && !back ? ' empty' : ''}`} aria-label={back ? '비공개 카드' : value == null ? '공유 카드 대기' : `${suit} ${rank}`}>
+  return <span className={`poker-card${back ? ' back' : ''}${suit === '♦' || suit === '♥' ? ' red' : ''}${value == null && !back ? ' empty' : ''}${best && !back && value != null ? ' best' : ''}`} aria-label={back ? '비공개 카드' : value == null ? '공유 카드 대기' : `${suit} ${rank}${best ? ' · 현재 최선의 조합' : ''}`}>
     {back ? <span>✦</span> : <><b>{rank}</b><span>{suit}</span></>}
   </span>;
 }
@@ -16,6 +17,10 @@ export default function PokerPanel({ engine }) {
   const [room, setRoom] = useState(null), [rooms, setRooms] = useState([]);
   const [name, setName] = useState(''), [amount, setAmount] = useState('40');
   const [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [error, setError] = useState('');
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpButton = useRef(null), helpClose = useRef(null);
+  const closeHelp = () => { setHelpOpen(false); helpButton.current?.focus(); };
+  useEffect(() => { if (helpOpen) helpClose.current?.focus(); }, [helpOpen]);
   const flight = useRef(false), pollFlight = useRef(false), active = useRef(true), current = useRef(null), generation = useRef(0), pollError = useRef(false);
   const accept = (value) => {
     if (!active.current) return;
@@ -53,14 +58,21 @@ export default function PokerPanel({ engine }) {
   };
   const act = (kind) => perform(() => pokerApi.action(room.id, room.revision, kind, kind === 'raise' ? Number(amount) : undefined));
   const actions = room?.actions;
+  const myHand = room?.myHand, mine = room?.players.find(p => p.id === room.me);
+  const bestCards = new Set(myHand?.complete ? myHand.cards : []);
+  const funded = room?.players.filter(p => !p.left && p.chips > 0).length || 0;
+  const soloFinished = room?.solo && room.phase !== 'playing' && (mine?.chips === 0 || funded < 2);
+  const opponent = room?.players.find(p => p.id === room.turn);
+  const roundAwards = new Map((room?.phase === 'showdown' ? room.awards : []).map(a => [a.id, a]));
+  const winners = [...roundAwards.values()].filter(a => a.winner);
   const raiseTarget = Number(amount), validRaise = Number.isSafeInteger(raiseTarget) && raiseTarget <= actions?.max && (raiseTarget >= actions?.min || raiseTarget === actions?.max);
-  return <><div id="casinoScrim" aria-hidden="true" /><section className="poker-panel" role="dialog" aria-modal="true" aria-label="강원 아일랜드 멀티 포커">
-    <header className="poker-header"><div><small>GANGWON ISLAND · CARD ROOM</small><h2>텍사스 홀덤 <span>2–6 PLAYERS</span></h2></div>
-      <button type="button" className="poker-close" onClick={() => engine?.closeCasino()} aria-label="포커 창 닫기">×</button></header>
+  return <><div id="casinoScrim" aria-hidden="true" /><section className="poker-panel" role="dialog" aria-modal="true" aria-label="강원 아일랜드 포커" onKeyDown={e => { if (helpOpen && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeHelp(); } }}>
+    <header className="poker-header"><div><small>GANGWON ISLAND · CARD ROOM</small><h2>텍사스 홀덤 <span>{room?.solo ? 'SINGLE · AI' : 'SINGLE / 2–6 PLAYERS'}</span></h2></div>
+      <div className="poker-header-buttons"><button ref={helpButton} type="button" className="poker-help-toggle" aria-expanded={helpOpen} aria-controls="pokerHelp" onClick={() => setHelpOpen(open => !open)}>？ 도움말</button><button type="button" className="poker-close" onClick={() => engine?.closeCasino()} aria-label="포커 창 닫기">×</button></div></header>
     <p className="poker-note">게임용 칩 1,000개로 시작해요 · 벨과 별도 · 방을 나가면 칩은 초기화돼요</p>
     {error && <p className="poker-error" role="alert">{error}</p>}
     {!room ? <div className="poker-lobby">
-      <div className="poker-intro"><div className="poker-emblem">♠</div><h3>친구와 한 테이블에서</h3><p>내 카드 2장과 공유 카드 5장으로<br />가장 강한 5장 조합을 만들어 보세요.</p><small>블라인드 10 / 20 · 차례당 30초</small></div>
+      <div className="poker-intro"><div className="poker-emblem">♠</div><h3>혼자서도, 친구와도</h3><p>내 카드 2장과 공유 카드 5장으로<br />가장 강한 5장 조합을 만들어 보세요.</p><button type="button" className="primary poker-solo-start" disabled={busy || loading} onClick={() => perform(() => pokerApi.create('', true))}>혼자 플레이</button><small>나 + AI 2명 · 바로 시작<br />블라인드 10 / 20 · 차례당 30초</small></div>
       <div className="poker-room-list"><h3>열린 테이블</h3><form onSubmit={e => { e.preventDefault(); perform(() => pokerApi.create(name)); }}>
         <input aria-label="포커 방 이름" placeholder="테이블 이름" maxLength={30} value={name} onChange={e => setName(e.target.value)} />
         <button disabled={busy || loading}>방 만들기</button></form>
@@ -69,19 +81,34 @@ export default function PokerPanel({ engine }) {
         {rooms.map(r => <div className="poker-room" key={r.id}><div><b>{r.name}</b><small>{r.count} / 6명 · {r.phase === 'playing' ? '게임 중' : '참가 가능'}</small></div><button disabled={busy || r.phase === 'playing' || r.count >= 6} onClick={() => perform(() => pokerApi.join(r.id))}>참가</button></div>)}
       </div>
     </div> : <>
+      <div className="poker-game-content">
       <div className="poker-table-heading"><b>{room.name}</b><span>HAND {room.hand || '—'} · {room.phase === 'waiting' ? '대기실' : room.phase === 'showdown' ? '판 종료' : STREETS[room.street]}</span></div>
       <div className="poker-felt">
         <div className="poker-pot"><small>TABLE POT</small><strong>{room.pot.toLocaleString()} <span>칩</span></strong></div>
-        <div className="poker-board">{Array.from({ length: 5 }, (_, i) => <Card key={i} value={room.board[i]} />)}</div>
-        <p className="poker-message" aria-live="polite">{room.message}</p>
-        {room.phase === 'playing' && <div className={`poker-turn${actions.own ? ' mine' : ''}`} role="status">{actions.own ? '내 차례' : `${room.players.find(p => p.id === room.turn)?.name || ''}님의 차례`} · {room.seconds}초</div>}
-        {room.phase === 'showdown' && <div className="poker-awards">{room.awards.map(a => <p key={a.id}><strong>{a.name} +{a.amount.toLocaleString()}</strong><span>{a.hand}</span></p>)}</div>}
+        <div className="poker-board">{Array.from({ length: 5 }, (_, i) => <Card key={i} value={room.board[i]} best={bestCards.has(room.board[i])} />)}</div>
+        {myHand && <div className={`poker-current-hand${mine?.folded ? ' folded' : ''}`} role="status" aria-live="polite">
+          <small>{mine?.folded ? '폴드한 내 패 · 참고용' : '현재 내 패'}</small>
+          <strong>{myHand.name}<span> · {myHand.detail}</span></strong>
+          <span className="poker-hand-hint">{myHand.complete ? '공유 카드 + 내 카드 중 최선의 5장 · 금색 테두리' : '공유 카드가 나오기 전 시작 패예요'}</span>
+        </div>}
+        <div className="poker-round-status">
+        {winners.length > 0 ? <div className="poker-winner-banner" role="status"><span aria-hidden="true">♛</span><div><small>{winners.length === 1 ? '이번 판 승자' : '이번 판 승리 결과'}</small><strong>{winners.map(a => `${a.name}${a.id === room.me ? ' (나)' : ''}`).join(' · ')}</strong></div></div> : <p className="poker-message" aria-live="polite">{room.message}</p>}
+        {room.phase === 'playing' && <div className={`poker-turn${actions.own ? ' mine' : ''}`} role="status">{actions.own ? '내 차례' : opponent?.bot ? `${opponent.name} 생각 중…` : `${opponent?.name || ''}님의 차례`} · {room.seconds}초</div>}
+        {room.phase === 'showdown' && <div className="poker-awards">{room.awards.map(a => <p key={a.id} className={a.winner ? 'won' : 'returned'}><strong>{a.winner ? '♛ ' : ''}{a.name} {a.winner ? `+${a.prize.toLocaleString()}칩` : a.winner === false ? `${a.refund.toLocaleString()}칩 반환` : `+${a.amount.toLocaleString()}칩`}</strong><span>{a.winner ? a.pots.join(' · ') : a.winner === false ? '미콜 베팅 반환' : a.hand}</span>{a.winner && <span>{a.hand}{a.refund > 0 ? ` · 미콜 ${a.refund.toLocaleString()}칩 별도 반환` : ''}</span>}</p>)}</div>}
+        </div>
       </div>
-      <div className="poker-seats">{room.players.map(p => <div key={p.id} className={`poker-seat${p.id === room.turn ? ' acting' : ''}${p.folded || p.left ? ' folded' : ''}${p.id === room.me ? ' me' : ''}`}>
-        <div className="poker-seat-name"><b>{p.name}{p.id === room.me ? ' (나)' : ''}</b>{p.dealer && <span title="딜러">D</span>}</div>
-        <div className="poker-hole">{Array.from({ length: p.cardCount }, (_, i) => <Card key={i} value={p.cards[i]} back={p.cards[i] == null} />)}</div>
-        <strong>{p.chips.toLocaleString()} <small>칩</small></strong><small>{p.left ? '퇴장' : p.folded && p.inHand ? '폴드' : p.chips === 0 && p.inHand ? '올인' : p.bet ? `베팅 ${p.bet}` : p.chips === 0 ? '칩 소진' : '대기'}</small>
-      </div>)}</div>
+      <div className="poker-seats">{room.players.map(p => { const award = roundAwards.get(p.id), seat = pokerSeatView(p, room); return <div key={p.id} className={`poker-seat${p.id === room.turn ? ' acting' : ''}${p.folded || p.left ? ' folded' : ''}${p.id === room.me ? ' me' : ''}${award?.winner ? ' winner' : ''}`}>
+        {award?.winner && <div className="poker-winner-badge">♛ {award.pots.some(pot => pot.includes('공동')) ? '공동 승리' : '승리'}</div>}
+        <div className="poker-seat-name"><b>{p.name}{p.id === room.me ? ' (나)' : ''}</b>{p.bot && <em className="poker-ai-badge">AI</em>}{p.dealer && <span title="딜러">D</span>}</div>
+        {seat.showCards && p.cards.length > 0 ? <div className="poker-hole">{p.cards.map((card, i) => <Card key={i} value={card} best={p.id === room.me && bestCards.has(card)} />)}</div> : <div className={`poker-hidden-hand${seat.thinking ? ' thinking' : ''}`}><span aria-hidden="true">{seat.thinking ? '•••' : '♠'}</span><small>{seat.thinking ? p.bot ? '생각 중' : '선택 중' : p.folded ? '이번 판 포기' : '패 비공개'}</small></div>}
+        <div className="poker-seat-result">
+        {!p.showdownHand && <div className={`poker-seat-action ${seat.kind}`} title="최근 행동" aria-label={`${p.name} 최근 행동 ${seat.label}`}>{seat.label}</div>}
+        {p.showdownHand && <div className="poker-showdown-hand"><b>{p.showdownHand.name}</b><span>{p.showdownHand.detail}</span></div>}
+        {award?.winner && <div className="poker-seat-prize">+{award.prize.toLocaleString()}칩</div>}
+        </div>
+        <strong>{p.chips.toLocaleString()} <small>칩</small></strong><small className="poker-seat-bet">{p.bet > 0 ? `이번 라운드 베팅 ${p.bet.toLocaleString()}` : '\u00a0'}</small>
+      </div>; })}</div>
+      </div>
       <div className="poker-actions">
         {room.phase === 'playing' ? <>
           <button disabled={busy || !actions.own} onClick={() => act('fold')}>폴드</button>
@@ -89,11 +116,11 @@ export default function PokerPanel({ engine }) {
           <label>총 베팅<input type="number" aria-label="레이즈 후 이번 라운드 총 베팅 칩" min={Math.min(actions.min, actions.max)} max={actions.max} step="1" disabled={busy || !actions.canRaise} value={amount} onChange={e => setAmount(e.target.value)} /></label>
           <button disabled={busy || !actions.canRaise || !validRaise} onClick={() => act('raise')}>레이즈</button>
           <button className="allin" disabled={busy || !actions.allin} onClick={() => act('allin')}>올인</button>
-        </> : <><p>{room.host === room.me ? '두 명 이상 참가하면 다음 판을 시작할 수 있어요.' : '방장이 게임을 시작할 때까지 기다려 주세요.'}</p>{room.host === room.me && <button className="primary" disabled={busy || room.players.filter(p => !p.left && p.chips > 0).length < 2} onClick={() => act('start')}>{room.hand ? '다음 판 시작' : '게임 시작'}</button>}</>}
+        </> : <><p>{soloFinished ? mine?.chips > 0 ? 'AI의 칩을 모두 획득했어요! 새로운 게임에 도전해 보세요.' : '칩을 모두 사용했어요. 새 게임으로 다시 도전해 보세요.' : room.solo ? '준비되면 AI와 다음 판을 시작해 보세요.' : room.host === room.me ? '두 명 이상 참가하면 다음 판을 시작할 수 있어요.' : '방장이 게임을 시작할 때까지 기다려 주세요.'}</p>{soloFinished ? <button className="primary" disabled={busy} onClick={() => perform(async () => { await pokerApi.leave(room.id); return pokerApi.create('', true); })}>새 싱글 게임</button> : room.host === room.me && <button className="primary" disabled={busy || funded < 2} onClick={() => act('start')}>{room.hand ? '다음 판 시작' : '게임 시작'}</button>}</>}
         <button className="poker-leave" disabled={busy} onClick={() => perform(() => pokerApi.leave(room.id), true)}>방 나가기</button>
       </div>
       <p className="poker-note">창을 닫아도 판은 진행돼요 · 시간 초과 시 체크 또는 폴드 · 접속이 2분 끊기면 자동 퇴장</p>
     </>}
-    <details className="poker-help"><summary>게임 방법 · 족보</summary><p>체크: 추가 베팅 없이 넘기기 · 콜: 현재 베팅 맞추기 · 레이즈: 총 베팅 올리기 · 폴드: 이번 판 포기 · 올인: 남은 칩 전부 베팅</p><p>높은 순서: 스트레이트 플러시 → 포카드 → 풀 하우스 → 플러시 → 스트레이트 → 트리플 → 투 페어 → 원 페어 → 하이 카드</p><p>동점은 팟을 나누며, 올인 금액이 다르면 사이드 팟을 계산해요. 서버 재시작 시 방과 칩은 초기화돼요.</p></details>
+    {helpOpen && <aside id="pokerHelp" className="poker-help-drawer" aria-label="포커 게임 방법과 족보"><header><h3>게임 방법 · 족보</h3><button ref={helpClose} type="button" onClick={closeHelp} aria-label="도움말 닫기">×</button></header><div className="poker-help-body"><h4>게임 방법</h4><p>내 카드 2장과 공유 카드 5장 중 가장 강한 5장을 사용해요.</p><dl><dt>체크</dt><dd>추가 베팅 없이 넘기기</dd><dt>콜</dt><dd>현재 베팅에 맞추기</dd><dt>레이즈</dt><dd>이번 라운드 총 베팅액 올리기</dd><dt>폴드</dt><dd>이번 판 포기</dd><dt>올인</dt><dd>남은 칩 전부 베팅하기</dd></dl><h4>족보 · 높은 순서</h4><ol><li>스트레이트 플러시</li><li>포카드</li><li>풀 하우스</li><li>플러시</li><li>스트레이트</li><li>트리플</li><li>투 페어</li><li>원 페어</li><li>하이 카드</li></ol><p>같은 족보는 조합의 숫자와 나머지 카드(키커)를 비교해요. 최선의 5장이 같으면 팟을 나눠요.</p><p>올인 금액이 다르면 사이드 팟을 계산해요. 도움말을 열어도 게임과 턴 제한은 계속 진행돼요.</p><p>게임용 칩은 벨과 별도이며 서버 재시작 시 방과 칩은 초기화돼요.</p></div></aside>}
   </section></>;
 }

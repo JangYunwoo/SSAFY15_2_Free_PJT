@@ -40,7 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class KartRoomService {
     private static final Logger log = LoggerFactory.getLogger(KartRoomService.class);
-    static final Set<String> KINDS = Set.of("RANKED", "FRIENDLY");
+    static final Set<String> KINDS = Set.of("RANKED", "FRIENDLY", "ITEM"); // ITEM = 19단계 아이템전 (같은 성능 · 보상 없음 · 랭킹 보드와 분리)
     static final long[] RANK_COINS = {100, 60, 40, 20};
     public static final String OPERATION_TYPE = "KART_ROOM";
 
@@ -169,6 +169,7 @@ public class KartRoomService {
                 case "ready" -> c.room.ready(c.player, m.path("ready").asBoolean(false));
                 case "start" -> c.room.start(c.player, now);
                 case "leave" -> leave(c.player, c.room.id);
+                case "item" -> c.room.useItem(c.player, now);
                 default -> { }
             }
         } catch (IllegalArgumentException ex) {

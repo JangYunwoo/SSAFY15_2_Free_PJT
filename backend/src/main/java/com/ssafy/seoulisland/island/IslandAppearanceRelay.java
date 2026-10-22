@@ -5,6 +5,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.ssafy.seoulisland.customization.CustomizationService.CustomizationChanged;
+import com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService.SelectionChanged;
 import com.ssafy.seoulisland.vehicle.VehicleAppearanceService.AppearanceChanged;
 import com.ssafy.seoulisland.vehiclemodel.VehicleModelService.ModelApplied;
 
@@ -37,5 +38,11 @@ class IslandAppearanceRelay {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onCustomizationChanged(CustomizationChanged event) {
         island.vehicleModelChanged(event.vehicleAssetId());
+    }
+
+    /** 그린 탈것 소환 · 해제 · 꾸미기 · 지우기도 커밋 뒤에만: 섬이 DB 로 다시 확인해 모두에게 알린다 */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void onDrawnVehicleChanged(SelectionChanged event) {
+        island.drawnChanged(event.playerId());
     }
 }

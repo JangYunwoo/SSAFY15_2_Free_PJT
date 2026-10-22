@@ -11,11 +11,11 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 public class PokerController {
     private final PokerService service;
     public PokerController(PokerService service){this.service=service;}
-    public record Create(String name){}
+    public record Create(String name,Boolean solo){}
     public record Action(long revision,String kind,Integer amount){}
     @GetMapping("/rooms") public Object rooms(@CurrentPlayer PlayerPrincipal me){return service.list(me);}
     @GetMapping("/me") public ResponseEntity<?> me(@CurrentPlayer PlayerPrincipal me){var r=service.me(me);return r==null?ResponseEntity.noContent().build():ResponseEntity.ok(r);}
-    @PostMapping("/rooms") public Object create(@CurrentPlayer PlayerPrincipal me,@RequestBody Create body){return service.create(me,body.name());}
+    @PostMapping("/rooms") public Object create(@CurrentPlayer PlayerPrincipal me,@RequestBody Create body){return service.create(me,body.name(),Boolean.TRUE.equals(body.solo()));}
     @PostMapping("/rooms/{id}/join") public Object join(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id){return service.join(me,id);}
     @GetMapping("/rooms/{id}") public Object state(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id){return service.state(me,id);}
     @PostMapping("/rooms/{id}/actions") public Object action(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id,@RequestBody Action body){return service.action(me,id,body.revision(),body.kind(),body.amount());}

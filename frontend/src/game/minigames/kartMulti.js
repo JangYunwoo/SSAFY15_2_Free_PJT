@@ -13,7 +13,7 @@ export const MULTI = Object.freeze({
   minPlayers: 2, maxPlayers: 4, updateHz: 15, interpDelay: 0.1, extrapolate: 0.15, snapDistance: 6,
   reconnectSeconds: 20, countdown: 3, duration: 150,
 });
-export const ROOM_KINDS = Object.freeze({ RANKED: '랭킹전 (같은 성능)', FRIENDLY: '친선전 (내 차 성능)' });
+export const ROOM_KINDS = Object.freeze({ RANKED: '랭킹전 (같은 성능)', FRIENDLY: '친선전 (내 차 성능)', ITEM: '아이템전 (같은 성능 · 랭킹 제외)' });
 
 // 친선전 성능 배율: 차 성능 모델의 최고 속도 / 기본 차(11) → 0.9~1.15 (서버 KartRoomRules.friendlyFactor 와 같은 식)
 export function friendlyFactor(physics) {

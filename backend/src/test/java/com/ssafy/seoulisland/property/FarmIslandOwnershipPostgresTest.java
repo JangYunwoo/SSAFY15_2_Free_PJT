@@ -107,6 +107,12 @@ class FarmIslandOwnershipPostgresTest {
         try(var resource=getClass().getResourceAsStream("/db/migration/V58__farm_island_ownership.sql")) {
             migration=new String(resource.readAllBytes(),StandardCharsets.UTF_8);
         }
+        // 이미 끝까지 마이그레이션된 DB 에서 V58 의 데이터 변환만 다시 돌린다: 외관 스타일 제약 재생성은 V58 시점 목록이라
+        // 뒤 마이그레이션이 추가한 외관(V63 송파 주거 세대 APT_SONGPA·OFFICE_SONGPA 등)을 가진 행 때문에 실패하므로 뺀다
+        int from=migration.indexOf("ALTER TABLE property_parcels DROP CONSTRAINT property_parcels_exterior_style_check;");
+        int to=migration.indexOf("ALTER TABLE property_parcels DROP CONSTRAINT ck_property_development;");
+        assertThat(from).isPositive().isLessThan(to);
+        migration=migration.substring(0,from)+migration.substring(to);
         db.sql(migration).update();
         long expected=100000+price+earned+420;
         assertThat(db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single()).isEqualTo(expected);

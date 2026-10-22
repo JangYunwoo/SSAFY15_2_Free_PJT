@@ -13,9 +13,9 @@ import { buildGangwonCasino } from './gangwonCasino.js';
 import { buildFarmIsland } from './farmIslandScene.js';
 import { onFarmIsland } from './farmIsland.js';
 import { buildVillagers } from './npcs.js';
-import { buildProps } from './props.js';
+import { buildProps, PROP_ROAD_EDGE } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
-import { passableAt, swimmableAt, onWaterAt, clearOfColliders, SEA_SIZE, SEA_Y } from './collision.js';
+import { passableAt, clearOfColliders } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
 import { fountainJets, strayGlows, lampMapTexture } from './glowSpots.js';
 import { clearOfResidences, RESIDENCE_LAMPS } from '../data/residences.js';
@@ -166,8 +166,8 @@ function groundDetailMat(m) {
 const LAMP_ROAD_CLEAR = 0.75;
 // 나무 줄기가 차도 칸에서 떨어질 거리
 const TREE_ROAD_CLEAR = 0.5;
-// 그린 차도 경계에서 가로등·나무 줄기까지 (roadEdge 기준)
-const LAMP_EDGE_CLEAR = 0.5, TREE_EDGE_CLEAR = 0.45;
+// 그린 차도 경계에서 가로등·나무 줄기까지 (roadEdge 기준 · 길가 소품 공통 PROP_ROAD_EDGE)
+const LAMP_EDGE_CLEAR = PROP_ROAD_EDGE, TREE_EDGE_CLEAR = PROP_ROAD_EDGE;
 // (x, z) 에서 r 안에 시멘트 차도 칸(roadClass)의 사각형이 있는지
 function nearRoadTile(m, x, z, r) {
   if (!m.roadClass) return false;
@@ -474,8 +474,8 @@ export class World {
     const tex = waterTexture();
     tex.repeat.set(160, 160);
     this.waterTex = tex;
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(SEA_SIZE, SEA_SIZE, 90, 90), toonMat({ map: tex }));
-    water.rotation.x = -Math.PI / 2; water.position.y = SEA_Y;
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 90, 90), toonMat({ map: tex }));
+    water.rotation.x = -Math.PI / 2; water.position.y = -0.55;
     this.scene.add(water);
     this.water = water;
   }
@@ -770,7 +770,8 @@ export class World {
       const k = m.i(tx, tz);
       if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK) continue;
       if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k) || !clearOfResidences(x, z, 0.4)) continue; // 세 송이가 ±0.35 퍼짐
-      for (let j = 0; j < 3; j++) fpos.push([x + (r() - 0.5) * 0.7, z + (r() - 0.5) * 0.7]);
+      // 송이마다 그린 차도 경계(연석 포함)에서 PROP_ROAD_EDGE 넘게 떨어진 자리만 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 들어옴)
+      for (let j = 0; j < 3; j++) { const fx = x + (r() - 0.5) * 0.7, fz = z + (r() - 0.5) * 0.7; if (this.roadEdge(fx, fz) >= PROP_ROAD_EDGE) fpos.push([fx, fz]); }
     }
     // 꽃마다 난수 하나로 종류·색을 고름 (난수 개수는 예전과 같게 → 뒤에 오는 배치가 안 바뀜)
     //  30%: 하얀·연분홍 코스모스 · 70%: 빨강·노랑·분홍·크림 튤립
@@ -912,9 +913,6 @@ export class World {
   // 사람·차 모두 강변도로(자동차 전용)와 장식물(나무·덤불·꽃 화분·벤치)을 지나감
   canWalk(x, z, rad = 0.3) { return this.passable(x, z, rad, false); }
   canDrive(x, z, rad = 0.12) { return this.passable(x, z, rad, true); }
-  // 플레이어만: 땅이 아니면 물 평면 안 한강·바다를 헤엄침
-  canMove(x, z, rad = 0.3) { return this.canWalk(x, z, rad) || swimmableAt(this, x, z, rad); }
-  swimming(x, z) { return onWaterAt(this, x, z); }
   passable(x, z, rad, vehicle) { return passableAt(this, x, z, rad, vehicle); }
 
   // 건물·가로등 같은 충돌체만 본다 (땅/물 판정은 canWalk) · 장식은 섬을 짓는 동안만 막음
