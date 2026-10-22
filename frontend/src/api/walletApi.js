@@ -14,7 +14,7 @@ export const walletApi = {
   coinTransactions: (cursor, size = 20) => call('GET', `/me/coin-transactions?size=${size}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`),
   // POST /api/v1/taxi-rides { destination, fare } + Idempotency-Key → 201 { operationId, destination, fare, coinBalance }
   //  벨이 모자라면 422 INSUFFICIENT_COIN { details: { fare, coinBalance } }
-  rideTaxi: (destination, fare, key) => call('POST', '/taxi-rides', { destination, fare }, key),
+  rideTaxi: (destination, fare, key, parcelId) => call('POST', '/taxi-rides', { destination, fare, ...(parcelId ? {parcelId} : {}) }, key),
 };
 
 // 아이템 코드 → 보여 줄 이름·그림 (서버가 name 을 주면 그걸 씀)
