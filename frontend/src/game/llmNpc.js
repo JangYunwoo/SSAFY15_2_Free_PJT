@@ -19,18 +19,18 @@ import { NpcWalker } from './npcWalker.js';
 export const RANGI = {
   code: 'rangi', name: '랑이', tag: '#3F6FD8', offset: [2.4, 1.2], pitch: 0.7,
   look: { ...npcLook({ type: 'cat', fur: '#5b84e0', shirt: '#5b84e0', pants: '#5b84e0', shoe: '#3f63bd', accent: '#dfe8ff' }), eyes: 'round', mouth: 'open', cheek: 'none' },
-  lines: ['어흥! …놀랐지? 나는 광화문 지킴이 랑이야!', '궁금한 게 있으면 아래 칸에 써서 말 걸어 줘. 어흥!'],
-  fallback: ['어흥… 지금은 졸려서 말이 잘 안 나와.\n조금 있다 다시 말 걸어 줘!', '으음… 방금 뭐라고 했어? 낮잠 자느라 못 들었어. 어흥!'],
-  guest: '로그인한 주민이랑만 길게 이야기할 수 있어. 어흥!',
-  busy: '너무 빨리 말하면 어지러워… 잠깐만 쉬었다 하자. 어흥!',
-  missed: '으음… 잘 못 들었어. 한 번 더 말해 줄래? 어흥!',
+  lines: ['…어, 손님이구나. 나는 이 광장 지킴이 랑이야.', '할 말 있으면 아래 칸에 적어 줘. 들어 줄게.'],
+  fallback: ['…미안, 방금 깜빡 졸았어.\n조금 있다 다시 말 걸어 줄래?', '응? 바람 소리 때문에 잘 못 들었어. 다시 말해 줄래?'],
+  guest: '아직 주민 등록을 안 했구나. 등록하고 오면 천천히 얘기하자.',
+  busy: '잠깐, 너무 빨라. 숨 좀 돌리고 하자.',
+  missed: '바람 소리 때문에 잘 못 들었어. 한 번만 더 말해 줄래?',
 };
 export const MONGSIL = {
   code: 'mongsil', name: '몽실 사장', tag: '#B0875A', offset: [-2.4, 1.2], pitch: 1.15,
   look: { ...npcLook({ type: 'sheep', fur: '#ffffff', shirt: '#c9a27a', pants: '#6b5a4e', shoe: '#5a4636', accent: '#ffffff' }), faceAcc: 'glasses_round', eyes: 'smile' },
   lines: ['어서 오세요, 광화문 복덕방 몽실이에요.', '집 이야기든 동네 이야기든 아래 칸에 편하게 물어보세요. 좋지요~'],
   fallback: ['아이고, 손님 잠깐만요. 장부 정리 중이라… 조금 있다 다시 오세요.', '보리차 끓이느라 못 들었네요. 다시 한번 말씀해 주시겠어요?'],
-  guest: '로그인한 손님하고만 길게 상담해 드려요. 시작 화면에서 로그인하고 오세요.',
+  guest: '주민 등록부터 하고 오세요. 그래야 집 상담을 제대로 해 드릴 수 있어요.',
   busy: '손님, 천천히 말씀하세요. 몽실이 귀가 따라가질 못해요.',
   missed: '어이쿠, 잘 못 들었어요. 한 번만 더 말씀해 주시겠어요?',
 };
@@ -115,13 +115,14 @@ export class NpcTalk {
   }
 
   // 말 한 마디 → { speech, emotion, action, place, followId, seq } (실패해도 고정 대사로 대답을 돌려줌)
-  async say(text) {
+  // clock: 섬 시계 "HH:mm"
+  async say(text, clock) {
     const message = text.trim().slice(0, 80);
     if (!message || this.busy) return null;
     if (!this.member()) return { speech: this.def.guest, emotion: 'sad' };
     this.busy = true;
     try {
-      const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY));
+      const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY), clock);
       this.history.push({ who: 'player', text: message }, { who: 'npc', text: r.speech });
       this.history = this.history.slice(-HISTORY);
       return r;

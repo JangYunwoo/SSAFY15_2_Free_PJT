@@ -5,7 +5,7 @@ MeloTTS 를 못 불러오면 /tts 는 503 을 주고 브라우저가 Windows 기
 
     .venv\\Scripts\\python server.py          (기본 127.0.0.1:8790)
 
-환경 변수: NPC_VOICE_PORT · NPC_STT_MODEL(기본 small) · NPC_TTS_SPEED(기본 1.05)
+환경 변수: NPC_VOICE_PORT · NPC_VOICE_HOST · NPC_STT_MODEL(기본 small) · NPC_TTS_SPEED(기본 1.2)
 """
 from __future__ import annotations
 
@@ -24,8 +24,9 @@ log = logging.getLogger("npc-voice")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 PORT = int(os.environ.get("NPC_VOICE_PORT", "8790"))
+HOST = os.environ.get("NPC_VOICE_HOST", "127.0.0.1")  # Docker 안에서는 0.0.0.0 (밖으로는 127.0.0.1 에만 연다)
 STT_MODEL = os.environ.get("NPC_STT_MODEL", "small")
-TTS_SPEED = float(os.environ.get("NPC_TTS_SPEED", "1.05"))
+TTS_SPEED = float(os.environ.get("NPC_TTS_SPEED", "1.2"))
 MAX_AUDIO_BYTES = 2 * 1024 * 1024  # 10초 남짓 opus 는 100KB 안팎
 MAX_TTS_CHARS = 160                # NpcChatService.MAX_SPEECH 와 같음
 # 게임 속 이름을 미리 알려 줘야 '랑이'를 '강의'로 잘못 듣지 않음
@@ -104,4 +105,4 @@ def tts(body: Speak):
 if __name__ == "__main__":
     load_stt()
     load_tts()
-    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
+    uvicorn.run(app, host=HOST, port=PORT, log_level="warning")
