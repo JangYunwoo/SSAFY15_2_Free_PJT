@@ -119,3 +119,37 @@ test('elevator panel lists floors top-down with the lobby and unit numbers', () 
   assert.equal(elevatorFloors(apt).at(-1).note, '로비 · 101호');
 });
 
+
+// ---------- 서버 연동 (V60 마이그레이션) ----------
+const V60 = readFileSync(new URL('../../backend/src/main/resources/db/migration/V60__songpa_residences.sql', import.meta.url), 'utf8');
+const seeded = [...V60.matchAll(/\('50000000-[^']+','([A-Z0-9-]+)',[\s\S]*?'(\{[^']*\})','(\[[^']*\])'\)/g)].map((m) => ({ code: m[1], allowance: JSON.parse(m[2]), starter: JSON.parse(m[3]) }));
+
+test('every residence unit has a server parcel in V60 with the same code', () => {
+  assert.equal(seeded.length, 18);
+  assert.deepEqual(seeded.map((s) => s.code).sort(), RESIDENCE_UNITS.map((u) => u.parcelCode).sort());
+});
+
+// 기본 가구: 프런트 배치 규칙(방 안·옷장·출입구·서로 안 겹침)과 필지 기본 가구 개수 안 (서버 검사는 PropertyPostgresTest)
+test('starter furniture fits the room rules and the parcel furniture allowance', async () => {
+  const { layoutError } = await import('../src/game/placementRules.js');
+  for (const s of seeded) {
+    assert.equal(layoutError(s.starter), null, s.code);
+    const used = {}; for (const it of s.starter) used[it.itemId] = (used[it.itemId] || 0) + 1;
+    for (const [id, n] of Object.entries(used)) assert.ok(n <= (s.allowance[id] || 0), `${s.code}: ${id} ${n} > ${s.allowance[id]}`);
+  }
+});
+
+// 세대 상태 → 문 앞 안내: 내 집 · 남의 집(주인 이름) · 분양 중(가격) · 모름(모델하우스)
+test('unit door labels follow the server status', async () => {
+  const { residenceStates, unitDoorLabel } = await import('../src/game/residenceBuildings.js');
+  const u = RESIDENCE_UNITS.find((x) => x.parcelCode === 'SONGPA-OFT1-301');
+  const st = residenceStates(
+    [{ parcelId: 'p1', parcelCode: 'SONGPA-OFT1-301', status: 'SOLD', ownerName: '에이', price: 5200 }, { parcelId: 'x', parcelCode: 'JONGNO-101', status: 'AVAILABLE' }],
+    [{ parcelId: 'p1', spaceId: 's1' }]);
+  assert.deepEqual([...st.keys()], ['SONGPA-OFT1-301']);
+  assert.equal(st.get('SONGPA-OFT1-301').spaceId, 's1');
+  assert.equal(unitDoorLabel(u, { status: 'SOLD', ownerName: '에이' }), '301호 · 에이님의 집');
+  assert.equal(unitDoorLabel(u, { status: 'MINE' }), '301호 · 내 집 들어가기');
+  assert.equal(unitDoorLabel(u, { status: 'AVAILABLE', price: 5200 }), '301호 · 분양 중 5,200벨');
+  assert.equal(unitDoorLabel(u, null), '301호 · 모델하우스 둘러보기');
+});

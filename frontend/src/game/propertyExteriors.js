@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Merger } from './city.js';
 import { hanokHouse } from './hanokHouse.js';
 
-export const EXTERIOR_NAMES = { LAND:'빈 토지',HANOK:'기와 주택',COTTAGE:'정원 주택',LOFT:'테라스 주택',GARAGE:'차고',WORKSHOP:'정비소',APT_301:'하늘아파트 301호',APT_302:'하늘아파트 302호',APT_501:'하늘아파트 501호',OFFICE_601:'리프 오피스텔 601호',OFFICE_602:'리프 오피스텔 602호',FARM_GARDEN:'작은 텃밭',FARM_RIVER:'물길 농지',FARM_FIELD:'너른 밭',FARM_ORCHARD:'과수 농지' };
+export const EXTERIOR_NAMES = { LAND:'빈 토지',HANOK:'기와 주택',COTTAGE:'정원 주택',LOFT:'테라스 주택',GARAGE:'차고',WORKSHOP:'정비소',APT_301:'하늘아파트 301호',APT_302:'하늘아파트 302호',APT_501:'하늘아파트 501호',OFFICE_601:'리프 오피스텔 601호',OFFICE_602:'리프 오피스텔 602호',APT_SONGPA:'송파 햇살아파트',OFFICE_SONGPA:'송파 별빛오피스텔',FARM_GARDEN:'작은 텃밭',FARM_RIVER:'물길 농지',FARM_FIELD:'너른 밭',FARM_ORCHARD:'과수 농지' };
 
 // 한옥은 서울섬의 실제 한옥 생성기를 공유한다. 나머지는 기능별 건축 외관이다.
 export function makePropertyExterior(style = 'HANOK') {
