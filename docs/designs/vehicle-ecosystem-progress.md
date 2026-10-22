@@ -494,8 +494,8 @@ API: 응답에 `snapshot` 추가, 만들기 본문에 선택 `origin`, 새 `GET 
 | backend `VehicleCustomizationApiTest` (+3, 19건) | 저장 기록: v1 OPEN/일반/open-common · 해시 = 정본 JSON SHA-256 · 같은 키 재시도 같은 preset · 차종을 바꾼 뒤 저장한 v2 는 SUV/희귀/suv-rare · 지난 기록 불변 · 버전 목록 · 남의 것 404 · 사진 출처: 기록됨 · 없는 후보/수동 디자인/남의 작업 400 · 장착 디자인 삭제: 기본 디자인 장착 · 스티커 없음 · 모든 차종 맞음 · 지운 디자인 기록 유지 |
 | backend `삭제_가드와_버전` 수정 | 하나뿐인 장착 preset 은 `LAST_CUSTOMIZATION` (예전 `ACTIVE_CUSTOMIZATION`) |
 | `tests/vehicleDesignPersistence.test.js` (4) · `vehicleProcedural.test.js` 수정 | 기록 표시 · 옛/깨진 문서 안전한 기본값(색 · 마감만 살림) · 사진 출처는 사진 디자인만 · 재시도 같은 키 · 같은 본문 · 지운 뒤 기본 디자인 열기 · 섬 차가 옛 문서를 기본값으로 입음 |
-| backend 전체 `./gradlew test` | 아래 MR 본문 (최신 main · V56 기준) |
-| `npm test` 전체 · build · 스모크 | 658 중 657 (기존 도로 계획 시간 1건) · 성공 · 23/23 |
+| backend 전체 `./gradlew test` (최신 main · V56) | 677 통과 (실패 · 오류 0) |
+| `npm test` 전체 (최신 main) · build · 스모크 | 704 / 704 통과 · 성공 · 23/23 |
 
 ### 알려진 제한
 
