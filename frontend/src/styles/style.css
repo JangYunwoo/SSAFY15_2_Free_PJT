@@ -735,6 +735,15 @@ button.lotto-ball:hover { opacity: 0.85; }
 #speedo { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); padding: 6px 16px; font-size: 16px; font-variant-numeric: tabular-nums; }
 #speedo b { font-size: 22px; font-weight: var(--weight); color: var(--accent); min-width: 2.2em; text-align: right; display: inline-block; }
 #speedo small { font-size: 12px; color: var(--sub); }
+/* 16단계 도로 레이스 */
+.road-race-hud { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; padding: 8px 16px; border-radius: 14px; background: rgba(20, 28, 40, 0.72); color: #fff; font-size: 15px; font-variant-numeric: tabular-nums; pointer-events: none; max-width: calc(100vw - 32px); }
+.road-race-cd { flex-basis: 100%; text-align: center; font-size: 44px; font-weight: 800; color: #ffd23f; }
+.road-race-warn { flex-basis: 100%; text-align: center; color: #9fe1ff; font-weight: 700; }
+.road-race-warn.bad { color: #ff9b9b; }
+.road-race-result { position: absolute; left: 50%; top: 120px; transform: translateX(-50%); padding: 14px 18px; min-width: 260px; max-width: calc(100vw - 32px); pointer-events: auto; }
+.road-race-result h3 { margin: 0 0 6px; }
+.road-race-result p { margin: 4px 0; }
+.road-race-result .sub { font-size: 13px; opacity: 0.75; }
 #ride { position: absolute; left: 50%; top: 126px; transform: translateX(-50%); padding: 6px 10px 6px 16px; font-size: 17px; }
 #ride span { background: #3CB44A; color: #fff; border-radius: 999px; padding: 2px 12px; font-size: 15px; }
 

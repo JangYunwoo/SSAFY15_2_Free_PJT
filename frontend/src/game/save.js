@@ -178,6 +178,17 @@ export class Save {
     return { newBestFinish, newBestLap, best: { ...best } };
   }
 
+  // 손님 도로 레이스: 서버 없이 이번 접속에서만 보상·코스별 최고 기록 (회원은 서버가 기준)
+  roadRaceGuestResult({ courseId, reward, time }) {
+    if (this.member) return null;
+    const d = this.data, all = d.roadRaceBests || (d.roadRaceBests = {});
+    const prev = all[courseId] ?? null, newBest = time != null && (prev == null || time < prev);
+    if (newBest) all[courseId] = time;
+    d.coins += reward;
+    this.publish();
+    return { best: all[courseId] ?? null, newBest };
+  }
+
   async spend(amount) {
     if (this.member) { toast(LIMITED); return false; }
     const d = this.data;
