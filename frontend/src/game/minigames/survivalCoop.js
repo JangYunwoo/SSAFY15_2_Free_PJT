@@ -7,8 +7,8 @@ import { SurvivalClient } from './survivalClient.js';
 import { buildDrawnBlaster, validateBlaster } from './drawnBlaster.js';
 import { attachDrawnScope } from './drawnScope.js';
 import { survivalClock } from './survivalView.js';
+import { rewardButton } from './survivalRewards.js';
 
-const LABEL = { power: '⚡ 공격력 +22%', burst: '🔥 연사 수 +1회', pellets: '💠 동시 탄환 +1발', haste: '⏩ 공격 속도 +15%', speed: '👟 이동 속도 +12%', heal: '❤️ 최대 체력·회복' };
 const STATE = { alive: '전투 중', down: '기절 · 구조 대기', upgrading: '강화 선택 중 · 무적' };
 const node = (tag, text, cls) => { const el = document.createElement(tag); if (text) el.textContent = text; if (cls) el.className = cls; return el; };
 
@@ -87,12 +87,16 @@ export class SurvivalCoopGame extends SurvivalGame {
     this.me = me; this.state = room.phase === 'countdown' ? 'countdown' : room.phase === 'finished' ? this.state : 'play';
     this.model = { player: { x: me.x, z: me.z }, enemies: room.enemies || [], bullets: room.bullets || [], kills: me.kills, xp: me.xp, needXp: me.needXp, hp: me.hp, maxHp: me.maxHp, elapsed: room.elapsed, level: me.level, weapon: { damage: 1.5 }, damage: me.damage, burstCount: me.burstCount, pellets: me.pellets, fireRate: me.fireRate, dashCooldown: me.dashCooldown };
     this.hearts = me.hp; this.maxHearts = me.maxHp; this.score = me.kills * 10;
+    Object.assign(this.model,{pierce:me.pierce||0,ricochet:me.ricochet||0,blast:me.blast||0,bossKills:room.bossKills||0,nextBossAt:room.enemies.some((e)=>e.type==='boss')?Infinity:room.elapsed+(room.nextBossIn??180)});
     miniHud({ maxHearts: me.maxHp });
     if (room.phase === 'countdown') countdown(Math.max(1, Math.ceil(room.countdown))); else countdown(null);
     for (const event of room.events || []) {
       if (event.type === 'shot') { this.flashTime = .06; sfx.note(220, .04, 'triangle', .035); }
       if (event.type === 'hurt') { this.damageUntil = this.model.elapsed + .25; sfx.hurt(); }
       if (['hurt', 'threat'].includes(event.type) && event.source) this.addThreat(event.source, event.type === 'hurt');
+      if(event.type==='blast')this.addBlast(event);
+      if(event.type==='bossStart')toast('보스 출현! 공격 예고를 피하고 약점이 열리면 공격하세요.');
+      if(event.type==='bossDefeated')toast('보스 격파! 각자 특수 탄환을 선택할 수 있어요.');
     }
     if (me.state !== 'alive') { this.firing = false; this.rescuing = false; this.setScoped(false); }
     if (me.state === 'upgrading') this.personalUpgrade();
@@ -106,14 +110,17 @@ export class SurvivalCoopGame extends SurvivalGame {
     document.getElementById('miniOverlay').append(this.teamLabel, this.actionLabel);
   }
   personalUpgrade() {
-    const key = `${this.me.level}:${this.me.pending}`;
-    if (this.upgradeKey === key) { if (this.upgradeClock) this.upgradeClock.textContent = `${Math.max(0, this.me.upgradeMs / 1000).toFixed(1)}초 후 자동 선택`; return; }
+    const key = `${this.me.choices.map((c) => c.id).join(':')}:${this.me.pending}`;
+    if (this.upgradeKey === key) { if (this.upgradeClock) this.upgradeClock.textContent = `${Math.max(0, this.me.upgradeMs / 1000).toFixed(1)}초 후 최고 등급 자동 선택`; return; }
     this.upgradeKey = key; this.localMenu = false; this.releaseLook(); this.firing = false;
     const panel = node('section', '', 'panel game-intro survival-upgrade');
-    panel.append(node('h2', `Lv.${this.me.level} · 내 강화 선택`), node('p', '내 캐릭터만 멈추고 무적이 돼요. 동료의 전투는 계속돼요.'));
-    this.upgradeClock = node('p', `${(this.me.upgradeMs / 1000).toFixed(1)}초 후 자동 선택`); panel.append(this.upgradeClock);
+    const bossReward=this.me.choices[0]?.source==='boss';
+    panel.append(node('h2', bossReward?'보스 격파! 총을 진화시키세요':`Lv.${this.me.choices[0]?.level || this.me.level} 보상 · 내 강화 선택`), node('p', '내 캐릭터만 멈추고 무적이 돼요. 동료의 전투는 계속돼요.'), node('p', bossReward?'관통 · 도탄 · 폭발 / 다시 선택하면 효과가 강화돼요':'일반 · 희귀 · 전설 / 5레벨마다 희귀 이상 보장', 'survival-reward-help'));
+    this.upgradeClock = node('p', `${(this.me.upgradeMs / 1000).toFixed(1)}초 후 최고 등급 자동 선택`); panel.append(this.upgradeClock);
     const choices = node('div', '', 'survival-upgrades');
-    for (const id of this.me.choices) { const button = node('button', LABEL[id] || id, 'btn'); button.onclick = () => { this.client.send({ t: 'upgrade', kind: id }); choices.querySelectorAll('button').forEach((b) => b.disabled = true); }; choices.append(button); }
+    for (const card of this.me.choices) choices.append(rewardButton(card, this.me, () => {
+      this.client.send({ t: 'upgrade', rewardId: card.id }); choices.querySelectorAll('button').forEach((b) => b.disabled = true);
+    }));
     panel.append(choices); document.getElementById('miniOverlay').replaceChildren(panel);
   }
   requestLook() {
@@ -157,7 +164,7 @@ export class SurvivalCoopGame extends SurvivalGame {
   renderSurvivalStatus() {
     if (!this.statusLabel || !this.model) return;
     const me = this.me;
-    this.statusLabel.textContent = this.snapshot ? `생존 ${survivalClock(this.model.elapsed)} · 위험도 ${this.snapshot.stage} · ${me?.burstCount || 1}연사 × ${me?.pellets || 1}발${this.connection !== 'online' ? ' · 재접속 중 (캐릭터는 맵에 남아요)' : ''}` : '';
+    this.statusLabel.textContent = this.snapshot ? `생존 ${survivalClock(this.model.elapsed)} · 위험도 ${this.snapshot.stage} · ${me?.burstCount || 1}연사 × ${me?.pellets || 1}발 · 관통 ${me?.pierce||0} / 도탄 ${me?.ricochet||0} / 폭발 ${me?.blast||0}${this.model.enemies.some((e)=>e.type==='boss')?'':` · 다음 보스 ${survivalClock(Math.ceil(this.snapshot.nextBossIn??180))}`}${this.connection !== 'online' ? ' · 재접속 중 (캐릭터는 맵에 남아요)' : ''}` : '';
   }
   paintTeam() {
     if (!this.teamLabel || !this.snapshot) return;
@@ -195,6 +202,6 @@ export class SurvivalCoopGame extends SurvivalGame {
   disposeFriend(friend) { friend.scope?.dispose(); friend.weapon?.dispose(); friend.shield.geometry.dispose(); friend.shield.material.dispose(); friend.avatar.dispose(); friend.avatar.root.removeFromParent(); friend.label.remove(); }
   clearFriends() { for (const friend of this.friends?.values() || []) this.disposeFriend(friend); this.friends?.clear(); }
   resultTitle() { return '모두 기절했어요 · 협동 생존 기록'; }
-  resultRows() { return [['생존 시간', survivalClock(this.snapshot?.elapsed || 0)], ['내 레벨', `Lv.${this.me?.level || 1}`], ['내 경험치', String(Math.round(this.me?.xp || 0))], ['내 처치', String(this.me?.kills || 0)], ['도달 위험도', String(this.snapshot?.stage || 1)]]; }
+  resultRows() { return [['생존 시간', survivalClock(this.snapshot?.elapsed || 0)], ['팀 보스 격파', `${this.snapshot?.bossKills || 0}회`], ['내 레벨', `Lv.${this.me?.level || 1}`], ['내 경험치', String(Math.round(this.me?.xp || 0))], ['내 처치', String(this.me?.kills || 0)], ['도달 위험도', String(this.snapshot?.stage || 1)], ['특수 탄환', `관통 Lv.${this.me?.pierce || 0} / 도탄 Lv.${this.me?.ricochet || 0} / 폭발 Lv.${this.me?.blast || 0}`]]; }
   leave() { this.lobbyEpoch = (this.lobbyEpoch || 0) + 1; this.stopInput(); void this.client?.leave().catch(() => {}); this.client = null; this.clearFriends(); this.snapshot = null; this.upgradeKey = null; this.localMenu = false; super.leave(); }
 }

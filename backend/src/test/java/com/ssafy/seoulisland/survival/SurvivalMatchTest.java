@@ -46,15 +46,18 @@ class SurvivalMatchTest {
     @Test void personalUpgradeIsInvulnerableAndReconnectDoesNotExtendDeadline() {
         SurvivalMatch r=playing(a,b);r.member(a).xp=66;r.award(mob(r,1,a,b),a,5_000);
         long deadline=r.member(a).upgradeUntil;assertThat(deadline).isEqualTo(13_000);
+        r.member(a).offers=List.of(new SurvivalRewards.Card("common","power","common",2),new SurvivalRewards.Card("rare","power","rare",2));
         r.hurt(r.member(a),0,0,6_000);assertThat(r.member(a).hp).isEqualTo(5);
         r.detach(a,a.toString(),6_000);r.attach(a,"new",7_000);assertThat(r.member(a).upgradeUntil).isEqualTo(deadline);
-        r.tick(deadline);assertThat(r.member(a).damage).isEqualTo(1.22);assertThat(r.member(a).pending).isZero();assertThat(r.member(a).upgradeUntil).isZero();
+        r.tick(deadline);assertThat(r.member(a).damage).isEqualTo(1.32);assertThat(r.member(a).pending).isZero();assertThat(r.member(a).upgradeUntil).isZero();
     }
     @Test void additionalLevelsShareOriginalEightSecondWindow() {
         SurvivalMatch r=playing(a,b);r.member(a).xp=70;r.award(mob(r,1,a),a,5_000);
         r.member(a).xp=167;r.award(mob(r,1,a),a,6_000);
-        assertThat(r.member(a).pending).isEqualTo(2);r.choose(a,"burst",7_000);
+        r.member(a).offers=List.of(new SurvivalRewards.Card("burst-offer","burst","common",2));
+        assertThat(r.member(a).pending).isEqualTo(2);r.choose(a,"burst-offer",7_000);
         assertThat(r.member(a).burst).isEqualTo(2);assertThat(r.member(a).upgradeUntil).isEqualTo(13_000);
+        r.member(a).offers=List.of(new SurvivalRewards.Card("power-offer","power","common",3));
         r.tick(13_000);assertThat(r.member(a).pending).isZero();assertThat(r.member(a).damage).isEqualTo(1.22);
     }
     @Test void revivalRequiresThreeContinuousSecondsAndDamageInterruptsIt() {

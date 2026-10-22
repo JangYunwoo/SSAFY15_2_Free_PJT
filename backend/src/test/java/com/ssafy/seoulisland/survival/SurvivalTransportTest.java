@@ -72,6 +72,13 @@ class SurvivalTransportTest {
             assertThat(av.path("phase").asText()).isEqualTo("playing");assertThat(bv.path("phase").asText()).isEqualTo("playing");
             for(JsonNode p:av.path("players"))assertThat(p.path("xp").asDouble()).isEqualTo(6);
             assertThat(av.path("players")).isEqualTo(bv.path("players"));assertThat(av.path("enemies")).isEqualTo(bv.path("enemies"));
+            synchronized(r){var p=r.member(a.playerId());p.level=10;p.pending=1;p.rewardLevels.add(10);r.openUpgrade(p,System.currentTimeMillis());}
+            service.tick();av=ia.take(mapper).path("room");bv=ib.take(mapper).path("room");
+            JsonNode own=null;
+            for(JsonNode p:av.path("players"))if(p.path("id").asText().equals(a.playerId().toString()))own=p;
+            assertThat(own).isNotNull();assertThat(own.path("choices").size()).isEqualTo(3);
+            for(JsonNode card:own.path("choices")){assertThat(card.path("id").asText()).isNotBlank();assertThat(card.path("kind").asText()).isNotBlank();assertThat(card.path("rarity").asText()).isIn("common","rare","legendary");assertThat(card.path("level").asInt()).isEqualTo(10);}
+            for(JsonNode p:bv.path("players"))assertThat(p.path("choices").size()).isZero();
         } finally {if(sa!=null)sa.abort();if(sb!=null)sb.abort();tomcat.stop();tomcat.destroy();spring.close();}
     }
 }
