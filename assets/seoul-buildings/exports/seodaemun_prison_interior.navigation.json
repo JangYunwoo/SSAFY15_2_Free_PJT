@@ -1,0 +1,4379 @@
+{
+  "coordinate_system": "GLB Y-up, meters",
+  "spawn": [
+    0,
+    0,
+    18.4
+  ],
+  "exit": [
+    0,
+    0,
+    -18.0
+  ],
+  "floor_heights": [
+    0,
+    3.6
+  ],
+  "corridor_clear_width": 5.0,
+  "gallery_width": 1.3,
+  "stairs": {
+    "start": [
+      0,
+      0,
+      -7.1
+    ],
+    "end": [
+      0,
+      3.6,
+      -14.35
+    ],
+    "width": 1.6,
+    "steps": 24,
+    "rise": 0.15,
+    "going": 0.3
+  },
+  "rooms": [
+    {
+      "id": "1L01",
+      "floor": 0,
+      "center": [
+        -4.4,
+        0.0,
+        12
+      ],
+      "door_center": [
+        -2.52,
+        0.0,
+        12
+      ],
+      "initially_open": true
+    },
+    {
+      "id": "1L02",
+      "floor": 0,
+      "center": [
+        -4.4,
+        0.0,
+        8
+      ],
+      "door_center": [
+        -2.52,
+        0.0,
+        8
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "1L03",
+      "floor": 0,
+      "center": [
+        -4.4,
+        0.0,
+        4
+      ],
+      "door_center": [
+        -2.52,
+        0.0,
+        4
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "1L04",
+      "floor": 0,
+      "center": [
+        -4.4,
+        0.0,
+        0
+      ],
+      "door_center": [
+        -2.52,
+        0.0,
+        0
+      ],
+      "initially_open": true
+    },
+    {
+      "id": "1L05",
+      "floor": 0,
+      "center": [
+        -4.4,
+        0.0,
+        -4
+      ],
+      "door_center": [
+        -2.52,
+        0.0,
+        -4
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "1L06",
+      "floor": 0,
+      "center": [
+        -4.4,
+        0.0,
+        -8
+      ],
+      "door_center": [
+        -2.52,
+        0.0,
+        -8
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "1L07",
+      "floor": 0,
+      "center": [
+        -4.4,
+        0.0,
+        -12
+      ],
+      "door_center": [
+        -2.52,
+        0.0,
+        -12
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "1R01",
+      "floor": 0,
+      "center": [
+        4.4,
+        0.0,
+        12
+      ],
+      "door_center": [
+        2.52,
+        0.0,
+        12
+      ],
+      "initially_open": true
+    },
+    {
+      "id": "1R02",
+      "floor": 0,
+      "center": [
+        4.4,
+        0.0,
+        8
+      ],
+      "door_center": [
+        2.52,
+        0.0,
+        8
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "1R03",
+      "floor": 0,
+      "center": [
+        4.4,
+        0.0,
+        4
+      ],
+      "door_center": [
+        2.52,
+        0.0,
+        4
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "1R04",
+      "floor": 0,
+      "center": [
+        4.4,
+        0.0,
+        0
+      ],
+      "door_center": [
+        2.52,
+        0.0,
+        0
+      ],
+      "initially_open": true
+    },
+    {
+      "id": "1R05",
+      "floor": 0,
+      "center": [
+        4.4,
+        0.0,
+        -4
+      ],
+      "door_center": [
+        2.52,
+        0.0,
+        -4
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "1R06",
+      "floor": 0,
+      "center": [
+        4.4,
+        0.0,
+        -8
+      ],
+      "door_center": [
+        2.52,
+        0.0,
+        -8
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "1R07",
+      "floor": 0,
+      "center": [
+        4.4,
+        0.0,
+        -12
+      ],
+      "door_center": [
+        2.52,
+        0.0,
+        -12
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "2L01",
+      "floor": 1,
+      "center": [
+        -4.4,
+        3.6,
+        12
+      ],
+      "door_center": [
+        -2.52,
+        3.6,
+        12
+      ],
+      "initially_open": true
+    },
+    {
+      "id": "2L02",
+      "floor": 1,
+      "center": [
+        -4.4,
+        3.6,
+        8
+      ],
+      "door_center": [
+        -2.52,
+        3.6,
+        8
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "2L03",
+      "floor": 1,
+      "center": [
+        -4.4,
+        3.6,
+        4
+      ],
+      "door_center": [
+        -2.52,
+        3.6,
+        4
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "2L04",
+      "floor": 1,
+      "center": [
+        -4.4,
+        3.6,
+        0
+      ],
+      "door_center": [
+        -2.52,
+        3.6,
+        0
+      ],
+      "initially_open": true
+    },
+    {
+      "id": "2L05",
+      "floor": 1,
+      "center": [
+        -4.4,
+        3.6,
+        -4
+      ],
+      "door_center": [
+        -2.52,
+        3.6,
+        -4
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "2L06",
+      "floor": 1,
+      "center": [
+        -4.4,
+        3.6,
+        -8
+      ],
+      "door_center": [
+        -2.52,
+        3.6,
+        -8
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "2L07",
+      "floor": 1,
+      "center": [
+        -4.4,
+        3.6,
+        -12
+      ],
+      "door_center": [
+        -2.52,
+        3.6,
+        -12
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "2R01",
+      "floor": 1,
+      "center": [
+        4.4,
+        3.6,
+        12
+      ],
+      "door_center": [
+        2.52,
+        3.6,
+        12
+      ],
+      "initially_open": true
+    },
+    {
+      "id": "2R02",
+      "floor": 1,
+      "center": [
+        4.4,
+        3.6,
+        8
+      ],
+      "door_center": [
+        2.52,
+        3.6,
+        8
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "2R03",
+      "floor": 1,
+      "center": [
+        4.4,
+        3.6,
+        4
+      ],
+      "door_center": [
+        2.52,
+        3.6,
+        4
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "2R04",
+      "floor": 1,
+      "center": [
+        4.4,
+        3.6,
+        0
+      ],
+      "door_center": [
+        2.52,
+        3.6,
+        0
+      ],
+      "initially_open": true
+    },
+    {
+      "id": "2R05",
+      "floor": 1,
+      "center": [
+        4.4,
+        3.6,
+        -4
+      ],
+      "door_center": [
+        2.52,
+        3.6,
+        -4
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "2R06",
+      "floor": 1,
+      "center": [
+        4.4,
+        3.6,
+        -8
+      ],
+      "door_center": [
+        2.52,
+        3.6,
+        -8
+      ],
+      "initially_open": false
+    },
+    {
+      "id": "2R07",
+      "floor": 1,
+      "center": [
+        4.4,
+        3.6,
+        -12
+      ],
+      "door_center": [
+        2.52,
+        3.6,
+        -12
+      ],
+      "initially_open": false
+    }
+  ],
+  "doors": [
+    {
+      "id": "DOOR_CELL_1L01",
+      "hinge": [
+        -2.52,
+        0.0,
+        12.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": 1.3962634015954636,
+      "initial_angle": 1.3962634015954636,
+      "kind": "cell",
+      "room": "1L01"
+    },
+    {
+      "id": "DOOR_CELL_1L02",
+      "hinge": [
+        -2.52,
+        0.0,
+        8.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": 1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "1L02"
+    },
+    {
+      "id": "DOOR_CELL_1L03",
+      "hinge": [
+        -2.52,
+        0.0,
+        4.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": 1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "1L03"
+    },
+    {
+      "id": "DOOR_CELL_1L04",
+      "hinge": [
+        -2.52,
+        0.0,
+        0.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": 1.3962634015954636,
+      "initial_angle": 1.3962634015954636,
+      "kind": "cell",
+      "room": "1L04"
+    },
+    {
+      "id": "DOOR_CELL_1L05",
+      "hinge": [
+        -2.52,
+        0.0,
+        -3.4
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": 1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "1L05"
+    },
+    {
+      "id": "DOOR_CELL_1L06",
+      "hinge": [
+        -2.52,
+        0.0,
+        -7.4
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": 1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "1L06"
+    },
+    {
+      "id": "DOOR_CELL_1L07",
+      "hinge": [
+        -2.52,
+        0.0,
+        -11.4
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": 1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "1L07"
+    },
+    {
+      "id": "DOOR_CELL_1R01",
+      "hinge": [
+        2.52,
+        0.0,
+        12.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3962634015954636,
+      "initial_angle": -1.3962634015954636,
+      "kind": "cell",
+      "room": "1R01"
+    },
+    {
+      "id": "DOOR_CELL_1R02",
+      "hinge": [
+        2.52,
+        0.0,
+        8.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "1R02"
+    },
+    {
+      "id": "DOOR_CELL_1R03",
+      "hinge": [
+        2.52,
+        0.0,
+        4.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "1R03"
+    },
+    {
+      "id": "DOOR_CELL_1R04",
+      "hinge": [
+        2.52,
+        0.0,
+        0.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3962634015954636,
+      "initial_angle": -1.3962634015954636,
+      "kind": "cell",
+      "room": "1R04"
+    },
+    {
+      "id": "DOOR_CELL_1R05",
+      "hinge": [
+        2.52,
+        0.0,
+        -3.4
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "1R05"
+    },
+    {
+      "id": "DOOR_CELL_1R06",
+      "hinge": [
+        2.52,
+        0.0,
+        -7.4
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "1R06"
+    },
+    {
+      "id": "DOOR_CELL_1R07",
+      "hinge": [
+        2.52,
+        0.0,
+        -11.4
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "1R07"
+    },
+    {
+      "id": "DOOR_CELL_2L01",
+      "hinge": [
+        -2.52,
+        3.6,
+        12.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": 1.3962634015954636,
+      "initial_angle": 1.3962634015954636,
+      "kind": "cell",
+      "room": "2L01"
+    },
+    {
+      "id": "DOOR_CELL_2L02",
+      "hinge": [
+        -2.52,
+        3.6,
+        8.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": 1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "2L02"
+    },
+    {
+      "id": "DOOR_CELL_2L03",
+      "hinge": [
+        -2.52,
+        3.6,
+        4.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": 1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "2L03"
+    },
+    {
+      "id": "DOOR_CELL_2L04",
+      "hinge": [
+        -2.52,
+        3.6,
+        0.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": 1.3962634015954636,
+      "initial_angle": 1.3962634015954636,
+      "kind": "cell",
+      "room": "2L04"
+    },
+    {
+      "id": "DOOR_CELL_2L05",
+      "hinge": [
+        -2.52,
+        3.6,
+        -3.4
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": 1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "2L05"
+    },
+    {
+      "id": "DOOR_CELL_2L06",
+      "hinge": [
+        -2.52,
+        3.6,
+        -7.4
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": 1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "2L06"
+    },
+    {
+      "id": "DOOR_CELL_2L07",
+      "hinge": [
+        -2.52,
+        3.6,
+        -11.4
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": 1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "2L07"
+    },
+    {
+      "id": "DOOR_CELL_2R01",
+      "hinge": [
+        2.52,
+        3.6,
+        12.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3962634015954636,
+      "initial_angle": -1.3962634015954636,
+      "kind": "cell",
+      "room": "2R01"
+    },
+    {
+      "id": "DOOR_CELL_2R02",
+      "hinge": [
+        2.52,
+        3.6,
+        8.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "2R02"
+    },
+    {
+      "id": "DOOR_CELL_2R03",
+      "hinge": [
+        2.52,
+        3.6,
+        4.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "2R03"
+    },
+    {
+      "id": "DOOR_CELL_2R04",
+      "hinge": [
+        2.52,
+        3.6,
+        0.6
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3962634015954636,
+      "initial_angle": -1.3962634015954636,
+      "kind": "cell",
+      "room": "2R04"
+    },
+    {
+      "id": "DOOR_CELL_2R05",
+      "hinge": [
+        2.52,
+        3.6,
+        -3.4
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "2R05"
+    },
+    {
+      "id": "DOOR_CELL_2R06",
+      "hinge": [
+        2.52,
+        3.6,
+        -7.4
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "2R06"
+    },
+    {
+      "id": "DOOR_CELL_2R07",
+      "hinge": [
+        2.52,
+        3.6,
+        -11.4
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3962634015954636,
+      "initial_angle": 0,
+      "kind": "cell",
+      "room": "2R07"
+    },
+    {
+      "id": "DOOR_EXHIBIT_1",
+      "hinge": [
+        -5.640000000000001,
+        0.14,
+        18.09
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3264502315156905,
+      "initial_angle": 0,
+      "kind": "exhibit",
+      "room": null
+    },
+    {
+      "id": "DOOR_EXHIBIT_2",
+      "hinge": [
+        -4.680000000000001,
+        0.14,
+        18.09
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3264502315156905,
+      "initial_angle": 0,
+      "kind": "exhibit",
+      "room": null
+    },
+    {
+      "id": "DOOR_EXHIBIT_3",
+      "hinge": [
+        -3.72,
+        0.14,
+        18.09
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "closed_angle": 0,
+      "open_angle": -1.3264502315156905,
+      "initial_angle": -1.3264502315156905,
+      "kind": "exhibit",
+      "room": null
+    }
+  ],
+  "static_box_colliders": [
+    {
+      "name": "ground-floor",
+      "center": [
+        0,
+        -0.16,
+        0
+      ],
+      "size": [
+        13.4,
+        0.32,
+        40
+      ]
+    },
+    {
+      "name": "upper-cell-floor",
+      "center": [
+        -4.5,
+        3.42,
+        0
+      ],
+      "size": [
+        4.3,
+        0.2,
+        28
+      ]
+    },
+    {
+      "name": "upper-cell-floor",
+      "center": [
+        4.5,
+        3.42,
+        0
+      ],
+      "size": [
+        4.3,
+        0.2,
+        28
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        1.7,
+        13.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        1.7,
+        10.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        -2.64,
+        2.9,
+        12
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        -4.56,
+        1.7,
+        14
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        1.7,
+        9.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        1.7,
+        6.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        -2.64,
+        2.9,
+        8
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        -4.56,
+        1.7,
+        10
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        1.7,
+        5.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        1.7,
+        2.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        -2.64,
+        2.9,
+        4
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        -4.56,
+        1.7,
+        6
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        1.7,
+        1.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        1.7,
+        -1.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        -2.64,
+        2.9,
+        0
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        -4.56,
+        1.7,
+        2
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        1.7,
+        -2.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        1.7,
+        -5.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        -2.64,
+        2.9,
+        -4
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        -4.56,
+        1.7,
+        -2
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        1.7,
+        -6.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        1.7,
+        -9.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        -2.64,
+        2.9,
+        -8
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        -4.56,
+        1.7,
+        -6
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        1.7,
+        -10.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        1.7,
+        -13.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        -2.64,
+        2.9,
+        -12
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        -4.56,
+        1.7,
+        -10
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "last-cell-partition",
+      "center": [
+        -4.56,
+        1.7,
+        -14
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        1.7,
+        13.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        1.7,
+        10.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        2.64,
+        2.9,
+        12
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        4.56,
+        1.7,
+        14
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        1.7,
+        9.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        1.7,
+        6.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        2.64,
+        2.9,
+        8
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        4.56,
+        1.7,
+        10
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        1.7,
+        5.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        1.7,
+        2.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        2.64,
+        2.9,
+        4
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        4.56,
+        1.7,
+        6
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        1.7,
+        1.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        1.7,
+        -1.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        2.64,
+        2.9,
+        0
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        4.56,
+        1.7,
+        2
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        1.7,
+        -2.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        1.7,
+        -5.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        2.64,
+        2.9,
+        -4
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        4.56,
+        1.7,
+        -2
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        1.7,
+        -6.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        1.7,
+        -9.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        2.64,
+        2.9,
+        -8
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        4.56,
+        1.7,
+        -6
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        1.7,
+        -10.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        1.7,
+        -13.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        2.64,
+        2.9,
+        -12
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        4.56,
+        1.7,
+        -10
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "last-cell-partition",
+      "center": [
+        4.56,
+        1.7,
+        -14
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        5.3,
+        13.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        5.3,
+        10.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        -2.64,
+        6.5,
+        12
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        -4.56,
+        5.3,
+        14
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        5.3,
+        9.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        5.3,
+        6.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        -2.64,
+        6.5,
+        8
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        -4.56,
+        5.3,
+        10
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        5.3,
+        5.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        5.3,
+        2.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        -2.64,
+        6.5,
+        4
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        -4.56,
+        5.3,
+        6
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        5.3,
+        1.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        5.3,
+        -1.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        -2.64,
+        6.5,
+        0
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        -4.56,
+        5.3,
+        2
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        5.3,
+        -2.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        5.3,
+        -5.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        -2.64,
+        6.5,
+        -4
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        -4.56,
+        5.3,
+        -2
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        5.3,
+        -6.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        5.3,
+        -9.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        -2.64,
+        6.5,
+        -8
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        -4.56,
+        5.3,
+        -6
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        5.3,
+        -10.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        -2.64,
+        5.3,
+        -13.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        -2.64,
+        6.5,
+        -12
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        -4.56,
+        5.3,
+        -10
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "last-cell-partition",
+      "center": [
+        -4.56,
+        5.3,
+        -14
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        5.3,
+        13.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        5.3,
+        10.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        2.64,
+        6.5,
+        12
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        4.56,
+        5.3,
+        14
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        5.3,
+        9.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        5.3,
+        6.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        2.64,
+        6.5,
+        8
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        4.56,
+        5.3,
+        10
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        5.3,
+        5.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        5.3,
+        2.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        2.64,
+        6.5,
+        4
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        4.56,
+        5.3,
+        6
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        5.3,
+        1.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        5.3,
+        -1.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        2.64,
+        6.5,
+        0
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        4.56,
+        5.3,
+        2
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        5.3,
+        -2.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        5.3,
+        -5.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        2.64,
+        6.5,
+        -4
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        4.56,
+        5.3,
+        -2
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        5.3,
+        -6.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        5.3,
+        -9.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        2.64,
+        6.5,
+        -8
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        4.56,
+        5.3,
+        -6
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        5.3,
+        -10.65
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "corridor-wall",
+      "center": [
+        2.64,
+        5.3,
+        -13.35
+      ],
+      "size": [
+        0.28,
+        3.4,
+        1.3
+      ]
+    },
+    {
+      "name": "door-lintel",
+      "center": [
+        2.64,
+        6.5,
+        -12
+      ],
+      "size": [
+        0.28,
+        1.0,
+        1.4
+      ]
+    },
+    {
+      "name": "cell-partition",
+      "center": [
+        4.56,
+        5.3,
+        -10
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "last-cell-partition",
+      "center": [
+        4.56,
+        5.3,
+        -14
+      ],
+      "size": [
+        3.8,
+        3.4,
+        0.18
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        1.02,
+        12
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        3.13,
+        12
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        2.45,
+        13.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        2.45,
+        10.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        1.02,
+        8
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        3.13,
+        8
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        2.45,
+        9.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        2.45,
+        6.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        1.02,
+        4
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        3.13,
+        4
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        2.45,
+        5.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        2.45,
+        2.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        1.02,
+        0
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        3.13,
+        0
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        2.45,
+        1.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        2.45,
+        -1.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        1.02,
+        -4
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        3.13,
+        -4
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        2.45,
+        -2.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        2.45,
+        -5.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        1.02,
+        -8
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        3.13,
+        -8
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        2.45,
+        -6.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        2.45,
+        -9.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        1.02,
+        -12
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        3.13,
+        -12
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        2.45,
+        -10.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        2.45,
+        -13.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        4.62,
+        12
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        6.73,
+        12
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        6.050000000000001,
+        13.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        6.050000000000001,
+        10.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        4.62,
+        8
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        6.73,
+        8
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        6.050000000000001,
+        9.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        6.050000000000001,
+        6.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        4.62,
+        4
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        6.73,
+        4
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        6.050000000000001,
+        5.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        6.050000000000001,
+        2.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        4.62,
+        0
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        6.73,
+        0
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        6.050000000000001,
+        1.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        6.050000000000001,
+        -1.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        4.62,
+        -4
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        6.73,
+        -4
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        6.050000000000001,
+        -2.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        6.050000000000001,
+        -5.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        4.62,
+        -8
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        6.73,
+        -8
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        6.050000000000001,
+        -6.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        6.050000000000001,
+        -9.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        4.62,
+        -12
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        -6.55,
+        6.73,
+        -12
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        6.050000000000001,
+        -10.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        -6.55,
+        6.050000000000001,
+        -13.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "lobby-side-wall",
+      "center": [
+        -6.55,
+        3.5,
+        17
+      ],
+      "size": [
+        0.24,
+        7,
+        6
+      ]
+    },
+    {
+      "name": "stair-end-side-wall",
+      "center": [
+        -6.55,
+        3.5,
+        -17
+      ],
+      "size": [
+        0.24,
+        7,
+        6
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        1.02,
+        12
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        3.13,
+        12
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        2.45,
+        13.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        2.45,
+        10.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        1.02,
+        8
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        3.13,
+        8
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        2.45,
+        9.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        2.45,
+        6.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        1.02,
+        4
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        3.13,
+        4
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        2.45,
+        5.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        2.45,
+        2.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        1.02,
+        0
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        3.13,
+        0
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        2.45,
+        1.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        2.45,
+        -1.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        1.02,
+        -4
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        3.13,
+        -4
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        2.45,
+        -2.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        2.45,
+        -5.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        1.02,
+        -8
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        3.13,
+        -8
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        2.45,
+        -6.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        2.45,
+        -9.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        1.02,
+        -12
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        3.13,
+        -12
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        2.45,
+        -10.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        2.45,
+        -13.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        4.62,
+        12
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        6.73,
+        12
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        6.050000000000001,
+        13.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        6.050000000000001,
+        10.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        4.62,
+        8
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        6.73,
+        8
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        6.050000000000001,
+        9.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        6.050000000000001,
+        6.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        4.62,
+        4
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        6.73,
+        4
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        6.050000000000001,
+        5.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        6.050000000000001,
+        2.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        4.62,
+        0
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        6.73,
+        0
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        6.050000000000001,
+        1.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        6.050000000000001,
+        -1.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        4.62,
+        -4
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        6.73,
+        -4
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        6.050000000000001,
+        -2.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        6.050000000000001,
+        -5.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        4.62,
+        -8
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        6.73,
+        -8
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        6.050000000000001,
+        -6.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        6.050000000000001,
+        -9.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        4.62,
+        -12
+      ],
+      "size": [
+        0.24,
+        2.04,
+        4
+      ]
+    },
+    {
+      "name": "outer-wall-band",
+      "center": [
+        6.55,
+        6.73,
+        -12
+      ],
+      "size": [
+        0.24,
+        0.54,
+        4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        6.050000000000001,
+        -10.7
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "outer-window-pier",
+      "center": [
+        6.55,
+        6.050000000000001,
+        -13.3
+      ],
+      "size": [
+        0.24,
+        0.82,
+        1.4
+      ]
+    },
+    {
+      "name": "lobby-side-wall",
+      "center": [
+        6.55,
+        3.5,
+        17
+      ],
+      "size": [
+        0.24,
+        7,
+        6
+      ]
+    },
+    {
+      "name": "stair-end-side-wall",
+      "center": [
+        6.55,
+        3.5,
+        -17
+      ],
+      "size": [
+        0.24,
+        7,
+        6
+      ]
+    },
+    {
+      "name": "rear-wall",
+      "center": [
+        -4.2,
+        3.5,
+        -20
+      ],
+      "size": [
+        5,
+        7,
+        0.25
+      ]
+    },
+    {
+      "name": "rear-wall",
+      "center": [
+        4.2,
+        3.5,
+        -20
+      ],
+      "size": [
+        5,
+        7,
+        0.25
+      ]
+    },
+    {
+      "name": "upper-gallery",
+      "center": [
+        -1.85,
+        3.49,
+        0
+      ],
+      "size": [
+        1.3,
+        0.22,
+        28
+      ]
+    },
+    {
+      "name": "upper-gallery",
+      "center": [
+        1.85,
+        3.49,
+        0
+      ],
+      "size": [
+        1.3,
+        0.22,
+        28
+      ]
+    },
+    {
+      "name": "upper-crosswalk",
+      "center": [
+        0,
+        3.49,
+        14.8
+      ],
+      "size": [
+        5,
+        0.22,
+        1.6
+      ]
+    },
+    {
+      "name": "upper-crosswalk",
+      "center": [
+        0,
+        3.49,
+        -15.1
+      ],
+      "size": [
+        5,
+        0.22,
+        1.6
+      ]
+    },
+    {
+      "name": "gallery-edge",
+      "center": [
+        -1.18,
+        4.13,
+        0.0
+      ],
+      "size": [
+        0.1,
+        1.06,
+        28
+      ]
+    },
+    {
+      "name": "gallery-edge",
+      "center": [
+        1.18,
+        4.13,
+        0.0
+      ],
+      "size": [
+        0.1,
+        1.06,
+        28
+      ]
+    },
+    {
+      "name": "front-crosswalk",
+      "center": [
+        0.0,
+        4.13,
+        15.58
+      ],
+      "size": [
+        4.9,
+        1.06,
+        0.1
+      ]
+    },
+    {
+      "name": "front-void-edge",
+      "center": [
+        0.0,
+        4.13,
+        14.0
+      ],
+      "size": [
+        2.36,
+        1.06,
+        0.1
+      ]
+    },
+    {
+      "name": "rear-crosswalk",
+      "center": [
+        0.0,
+        4.13,
+        -15.88
+      ],
+      "size": [
+        4.9,
+        1.06,
+        0.1
+      ]
+    },
+    {
+      "name": "rear-void-left",
+      "center": [
+        -1.01,
+        4.13,
+        -14.3
+      ],
+      "size": [
+        0.33999999999999997,
+        1.06,
+        0.1
+      ]
+    },
+    {
+      "name": "rear-void-right",
+      "center": [
+        1.01,
+        4.13,
+        -14.3
+      ],
+      "size": [
+        0.33999999999999997,
+        1.06,
+        0.1
+      ]
+    },
+    {
+      "name": "wooden-exhibit-base",
+      "center": [
+        -4.25,
+        0.12,
+        17.5
+      ],
+      "size": [
+        3.1,
+        0.24,
+        1.15
+      ]
+    },
+    {
+      "name": "wooden-exhibit-back",
+      "center": [
+        -4.25,
+        1.28,
+        16.98
+      ],
+      "size": [
+        3.1,
+        2.32,
+        0.12
+      ]
+    },
+    {
+      "name": "compartment-divider",
+      "center": [
+        -5.7,
+        1.3,
+        17.5
+      ],
+      "size": [
+        0.12,
+        2.4,
+        1.08
+      ]
+    },
+    {
+      "name": "compartment-divider",
+      "center": [
+        -4.74,
+        1.3,
+        17.5
+      ],
+      "size": [
+        0.12,
+        2.4,
+        1.08
+      ]
+    },
+    {
+      "name": "compartment-divider",
+      "center": [
+        -3.7800000000000002,
+        1.3,
+        17.5
+      ],
+      "size": [
+        0.12,
+        2.4,
+        1.08
+      ]
+    },
+    {
+      "name": "compartment-divider",
+      "center": [
+        -2.8200000000000003,
+        1.3,
+        17.5
+      ],
+      "size": [
+        0.12,
+        2.4,
+        1.08
+      ]
+    }
+  ],
+  "ground_waypoints": [
+    [
+      0,
+      0,
+      18.4
+    ],
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      1.65,
+      0,
+      -6.5
+    ],
+    [
+      1.65,
+      0,
+      -16.8
+    ],
+    [
+      0,
+      0,
+      -18
+    ]
+  ],
+  "upper_waypoints": [
+    [
+      0,
+      3.6,
+      -15.1
+    ],
+    [
+      -1.85,
+      3.6,
+      -15.1
+    ],
+    [
+      -1.85,
+      3.6,
+      14.8
+    ],
+    [
+      1.85,
+      3.6,
+      14.8
+    ],
+    [
+      1.85,
+      3.6,
+      -15.1
+    ]
+  ],
+  "notes": [
+    "Suggested colliders and height-aware paths, not an engine-ready baked navmesh.",
+    "Use a stair ramp or step-climbing controller; door leaves require dynamic colliders."
+  ]
+}

@@ -6,6 +6,7 @@ import { NX, NZ, NX0, NZ0, HX, HZ, T, WK, ZN, EX, RC, geo, geoRaw, W, WXZ, WORLD
 import { planTransport } from './transportPlan.js';
 import { isRoadSpeedTile } from './roadPlan.js';
 import { CAFE_SITES } from './buildingAssets.js';
+import { paintFarmIsland } from './farmIsland.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
 
 export { NX, NZ, GU, HX, HZ, T, WK, ZN, EX, RC, geo, W, WXZ, WORLD_SCALE };
@@ -174,6 +175,7 @@ export class SeoulMap {
     this.roadClass = this.transport.roadClass;
     this.railReserve = this.transport.railReserve;
     this.paintGangwonIsland();
+    paintFarmIsland(this);
   }
 
   // 노들섬 보행교: 한강을 넓혀 섬이 강 가운데로 떨어졌으므로 섬 북쪽 끝에서 북쪽 강변까지 땅 높이의 나무 다리 (2칸 폭)

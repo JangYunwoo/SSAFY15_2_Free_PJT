@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { marketSeries, propertyAssets, quoteChange } from '../src/game/propertyDashboard.js';
+
+test('market chart carries the last actual quote into the requested window without inventing older observations',()=>{
+  const market={currentPrice:1800,asOf:'2026-10-21T12:00:00Z',history:[
+    {price:1000,recordedAt:'2026-10-19T12:00:00Z'},
+    {price:1500,recordedAt:'2026-10-21T10:30:00Z'},
+    {price:1800,recordedAt:'2026-10-21T11:30:00Z'}]};
+  const hour=marketSeries(market,1);
+  assert.equal(hour[0].time,Date.parse('2026-10-21T11:00:00Z'));
+  assert.deepEqual(hour.map(p=>p.price),[1500,1800,1800]);
+  assert.equal(quoteChange(hour),20);
+  const day=marketSeries(market,24);
+  assert.equal(day[0].time,Date.parse('2026-10-20T12:00:00Z'));
+  assert.deepEqual(day.map(p=>p.price),[1000,1500,1800,1800]);
+});
+
+test('new and missing history cannot fabricate a day of changing prices',()=>{
+  assert.deepEqual(marketSeries(null),[]);
+  const series=marketSeries({currentPrice:1200,asOf:'2026-10-21T12:01:00Z',history:[{price:1200,recordedAt:'2026-10-21T12:00:00Z'}]},24);
+  assert.equal(series.length,2);
+  assert.equal(series[0].time,Date.parse('2026-10-21T12:00:00Z'));
+  assert.deepEqual(series.map(p=>p.price),[1200,1200]);
+  assert.equal(quoteChange(series),0);
+});
+
+test('assets use current server valuation, exclude sold properties and suspended operating income',()=>{
+  const result=propertyAssets([
+    {parcelId:'a',status:'ACTIVE',purchasePrice:1000,claimableIncome:25,netIncomePerMinute:10},
+    {parcelId:'b',status:'SUSPENDED',purchasePrice:500,claimableIncome:5,netIncomePerMinute:50}],
+  [{parcelId:'a',price:1400},{parcelId:'b',price:600},{parcelId:'sold',price:10000}]);
+  assert.deepEqual(result,{propertyValue:2000,claimable:30,perMinute:10});
+});

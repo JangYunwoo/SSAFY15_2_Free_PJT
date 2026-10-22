@@ -22,7 +22,7 @@ import com.ssafy.seoulisland.vehicle.VehicleCapacityPolicy;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 부동산 경제: 매물·내 부동산 조회, 시간당 순수익 수령, 시스템 매입 판매, 차량 주차 (docs/designs/property-economy-mvp.md).
+ * 부동산 경제: 매물·내 부동산 조회, 분당 순수익 수령, 시스템 매입 판매, 차량 주차 (docs/designs/property-economy-mvp.md).
  *
  * <p>잠금 순서 (경로마다 고정):
  * <ul>
@@ -55,13 +55,14 @@ public class PropertyEconomyService {
     // --- 조회 ----------------------------------------------------------------
 
     private static final String PARCEL_SELECT = """
-        SELECT pp.id, pp.parcel_code, pp.name, pp.district, pp.property_type, pp.property_class, pp.base_price, pp.sale_status,
-               pp.furniture_allowance::text AS allowance, c.display_name, c.garage_slots, c.hourly_income, c.hourly_maintenance,
-               c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_hours, oa.owner_player_id AS owner
+        SELECT pp.id, pp.parcel_code, pp.name, pp.district, pp.property_type, pp.property_class, pp.base_price, pp.sale_status, pp.development_stage, pp.exterior_style,
+               pp.furniture_allowance::text AS allowance, c.display_name, c.garage_slots, c.income_per_minute, c.maintenance_per_minute,
+               c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes, oa.owner_player_id AS owner, owner_player.nickname AS owner_name
         FROM property_parcels pp
         JOIN property_class_configs c ON c.property_class = pp.property_class
         LEFT JOIN property_instances pi ON pi.parcel_id = pp.id AND pi.released_at IS NULL
         LEFT JOIN owned_assets oa ON oa.id = pi.owned_asset_id
+        LEFT JOIN players owner_player ON owner_player.id = oa.owner_player_id
         """;
 
     /** 매물 목록. 필지·등급·보유자를 한 쿼리로, 내 잔액·보유 수를 한 쿼리로 읽는다. */
@@ -89,6 +90,22 @@ public class PropertyEconomyService {
 
     private record Buyer(long held, long coins) {}
 
+    /** Actual quote changes, including the starting quote. No backfilled market fluctuations. */
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public Map<String, Object> market(UUID account, UUID parcelId) {
+        var parcel = parcel(account, parcelId);
+        var history = db.sql("""
+            SELECT price, recorded_at FROM (
+                SELECT id, price, recorded_at FROM property_price_history WHERE parcel_id = ?
+                ORDER BY recorded_at DESC, id DESC LIMIT 120
+            ) recent ORDER BY recorded_at, id
+            """).param(parcelId).query((rs, i) -> Map.<String, Object>of(
+                "price", rs.getLong("price"), "recordedAt", rs.getTimestamp("recorded_at").toInstant())).list();
+        return Map.of("parcelId", parcelId, "currentPrice", parcel.get("price"),
+                "pricingModel", "SYSTEM_QUOTE", "asOf", clock.now(), "history", history,
+                "ownerName", parcel.get("ownerName"));
+    }
+
     private Buyer buyer(UUID p) {
         return db.sql("""
             SELECT (SELECT count(*) FROM owned_assets oa JOIN property_instances pi ON pi.owned_asset_id = oa.id AND pi.released_at IS NULL
@@ -103,7 +120,7 @@ public class PropertyEconomyService {
         String status = owner == null ? ("AVAILABLE".equals(rs.getString("sale_status")) ? "AVAILABLE" : "UNAVAILABLE")
                 : p.equals(owner) ? "MINE" : "SOLD";
         long price = rs.getLong("base_price");
-        long income = rs.getLong("hourly_income"), maintenance = rs.getLong("hourly_maintenance");
+        long income = rs.getLong("income_per_minute"), maintenance = rs.getLong("maintenance_per_minute");
         long net = PropertyIncome.net(income, maintenance);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("parcelId", rs.getObject("id"));
@@ -112,15 +129,18 @@ public class PropertyEconomyService {
         m.put("district", rs.getString("district"));
         m.put("propertyType", rs.getString("property_type"));
         m.put("propertyClass", rs.getString("property_class"));
+        m.put("developmentStage",rs.getString("development_stage"));
+        m.put("exteriorStyle",rs.getString("exterior_style"));
         m.put("classDisplayName", rs.getString("display_name"));
         m.put("price", price);
         m.put("garageSlots", rs.getInt("garage_slots"));
-        m.put("hourlyIncome", income);
-        m.put("hourlyMaintenance", maintenance);
-        m.put("netHourlyIncome", net);
-        m.put("paybackHours", PropertyIncome.payback(price, net));
-        m.put("offlineCapHours", rs.getInt("offline_cap_hours"));
+        m.put("incomePerMinute", income);
+        m.put("maintenancePerMinute", maintenance);
+        m.put("netIncomePerMinute", net);
+        m.put("paybackMinutes", PropertyIncome.payback(price, net));
+        m.put("offlineCapMinutes", rs.getInt("offline_cap_minutes"));
         m.put("status", status);
+        m.put("ownerName", owner == null ? "서울섬 분양소" : rs.getString("owner_name"));
         List<String> blockers = new ArrayList<>();
         if ("AVAILABLE".equals(status)) {
             if (buyer.held >= PropertyService.MAX_HELD) blockers.add("PROPERTY_LIMIT_REACHED");
@@ -147,8 +167,8 @@ public class PropertyEconomyService {
         var cap = capacity.of(p);
         var rows = db.sql("""
             SELECT oa.id AS property_id, oa.lifecycle_status, pp.id AS parcel_id, pp.parcel_code, pp.name, pp.district,
-                   pi.property_type, pp.property_class, pp.base_price, pi.purchase_price, pi.created_at, pi.income_calculated_at,
-                   c.display_name, c.garage_slots, c.hourly_income, c.hourly_maintenance, c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_hours,
+                   pi.property_type, pp.property_class, pp.base_price, pi.purchase_price, pi.created_at, pi.income_calculated_at, pp.development_stage, pp.exterior_style,
+                   c.display_name, c.garage_slots, c.income_per_minute, c.maintenance_per_minute, c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes,
                    si.id AS space_id, si.layout_version,
                    COALESCE(l.active, 0) AS active_loans, COALESCE(l.overdue, 0) AS overdue_loans
             FROM owned_assets oa
@@ -164,7 +184,7 @@ public class PropertyEconomyService {
             """).params(p, p).query((rs, i) -> {
                 Map<String, Object> m = new LinkedHashMap<>();
                 boolean active = "ACTIVE".equals(rs.getString("lifecycle_status"));
-                long income = rs.getLong("hourly_income"), maintenance = rs.getLong("hourly_maintenance");
+                long income = rs.getLong("income_per_minute"), maintenance = rs.getLong("maintenance_per_minute");
                 long price = rs.getLong("base_price");
                 Instant cursor = rs.getObject("income_calculated_at", OffsetDateTime.class).toInstant();
                 int slots = rs.getInt("garage_slots");
@@ -175,6 +195,8 @@ public class PropertyEconomyService {
                 m.put("district", rs.getString("district"));
                 m.put("propertyType", rs.getString("property_type"));
                 m.put("propertyClass", rs.getString("property_class"));
+                m.put("developmentStage",rs.getString("development_stage"));
+                m.put("exteriorStyle",rs.getString("exterior_style"));
                 m.put("classDisplayName", rs.getString("display_name"));
                 m.put("status", rs.getString("lifecycle_status"));
                 m.put("purchasePrice", rs.getLong("purchase_price"));
@@ -183,19 +205,19 @@ public class PropertyEconomyService {
                 m.put("layoutVersion", rs.getLong("layout_version"));
                 m.put("garageSlots", slots);
                 m.put("effectiveGarageSlots", active ? slots : 0);
-                m.put("hourlyIncome", income);
-                m.put("hourlyMaintenance", maintenance);
-                m.put("netHourlyIncome", PropertyIncome.net(income, maintenance));
-                m.put("offlineCapHours", rs.getInt("offline_cap_hours"));
+                m.put("incomePerMinute", income);
+                m.put("maintenancePerMinute", maintenance);
+                m.put("netIncomePerMinute", PropertyIncome.net(income, maintenance));
+                m.put("offlineCapMinutes", rs.getInt("offline_cap_minutes"));
                 m.put("incomeCalculatedAt", cursor.toString());
-                m.put("claimableIncome", PropertyIncome.claimable(cursor, now, income, maintenance, rs.getInt("offline_cap_hours"), active));
+                m.put("claimableIncome", PropertyIncome.claimable(cursor, now, income, maintenance, rs.getInt("offline_cap_minutes"), active));
                 var q = PropertyIncome.quote(price, rs.getInt("sell_rate_bp"), rs.getInt("sell_fee_bp"), PropertyIncome.net(income, maintenance));
                 Map<String, Object> quote = new LinkedHashMap<>();
                 quote.put("currentPrice", q.currentPrice());
                 quote.put("gross", q.gross());
                 quote.put("fee", q.fee());
                 quote.put("payout", q.payout());
-                quote.put("paybackHours", q.paybackHours());
+                quote.put("paybackMinutes", q.paybackMinutes());
                 m.put("sellQuote", quote);
                 m.put("_activeLoans", rs.getLong("active_loans"));
                 m.put("_overdueLoans", rs.getLong("overdue_loans"));
@@ -323,7 +345,7 @@ public class PropertyEconomyService {
             body.put("operationId", op);
             body.put("propertyId", propertyId);
             body.put("claimedIncome", s.amount());
-            body.put("wholeHours", s.wholeHours());
+            body.put("wholeMinutes", s.wholeMinutes());
             body.put("incomeCalculatedAt", s.cursor().toString());
             body.put("coinBalance", balance(p));
             return body;
@@ -332,7 +354,7 @@ public class PropertyEconomyService {
 
     /** 잠긴 부동산 한 채. */
     public record Held(UUID asset, UUID owner, String lifecycle, boolean released, String name, long basePrice, int slots,
-            long income, long maintenance, int sellRateBp, int sellFeeBp, int capHours, Instant cursor) {
+            long income, long maintenance, int sellRateBp, int sellFeeBp, int capMinutes, Instant cursor) {
         boolean active() { return "ACTIVE".equals(lifecycle); }
         int effectiveSlots() { return active() ? slots : 0; }
     }
@@ -341,7 +363,7 @@ public class PropertyEconomyService {
     public Held lock(UUID asset) {
         return db.sql("""
             SELECT oa.id, oa.owner_player_id, oa.lifecycle_status, pi.released_at IS NOT NULL AS released, pp.name, pp.base_price,
-                   c.garage_slots, c.hourly_income, c.hourly_maintenance, c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_hours,
+                   c.garage_slots, c.income_per_minute, c.maintenance_per_minute, c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes,
                    pi.income_calculated_at
             FROM owned_assets oa
             JOIN property_instances pi ON pi.owned_asset_id = oa.id
@@ -351,8 +373,8 @@ public class PropertyEconomyService {
             FOR UPDATE OF oa, pi
             """).param(asset).query((rs, i) -> new Held(rs.getObject("id", UUID.class), rs.getObject("owner_player_id", UUID.class),
                 rs.getString("lifecycle_status"), rs.getBoolean("released"), rs.getString("name"), rs.getLong("base_price"),
-                rs.getInt("garage_slots"), rs.getLong("hourly_income"), rs.getLong("hourly_maintenance"), rs.getInt("sell_rate_bp"),
-                rs.getInt("sell_fee_bp"), rs.getInt("offline_cap_hours"),
+                rs.getInt("garage_slots"), rs.getLong("income_per_minute"), rs.getLong("maintenance_per_minute"), rs.getInt("sell_rate_bp"),
+                rs.getInt("sell_fee_bp"), rs.getInt("offline_cap_minutes"),
                 rs.getObject("income_calculated_at", OffsetDateTime.class).toInstant())).optional().orElse(null);
     }
 
@@ -372,7 +394,7 @@ public class PropertyEconomyService {
      * @param op 원장에 남길 업무 작업 (압류처럼 작업이 없으면 null)
      */
     public PropertyIncome.Settlement settle(UUID p, Held row, Instant now, UUID op) {
-        var s = PropertyIncome.settle(row.cursor, now, row.income, row.maintenance, row.capHours, row.active());
+        var s = PropertyIncome.settle(row.cursor, now, row.income, row.maintenance, row.capMinutes, row.active());
         if (!s.moves()) return s;
         if (s.amount() > 0) {
             long after = PropertyIncome.add(balance(p), s.amount());

@@ -23,7 +23,7 @@ import org.springframework.test.context.ActiveProfiles;
 import com.ssafy.seoulisland.property.PropertyIncome;
 
 /**
- * V27 부동산 경제 마이그레이션을 V26 상태의 운영 비슷한 데이터 위에서 올린다. 별도 임시 스키마만 쓴다.
+ * V29 부동산 경제 마이그레이션을 V28 상태의 운영 비슷한 데이터 위에서 올린다. 별도 임시 스키마만 쓴다.
  * 기존 소유 부동산·차량·이전 기록 보존, 이전 유형별 null 조합 감사, NOT VALID → VALIDATE, 커서 backfill(소급 없음),
  * property_instances PK 를 대상으로 한 주차 FK 를 확인한다.
  */
@@ -39,7 +39,11 @@ class PropertyEconomyMigrationPostgresTest {
     static final String CAR1 = "30000000-0000-0000-0000-000000000031", CAR2 = "30000000-0000-0000-0000-000000000032";
 
     Flyway flyway(String schema, String target) {
-        return Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema).target(target).load();
+        // V40 creates a pg_temp function: each schema replay needs a new session,
+        // rather than inheriting temporary objects from the application pool.
+        var postgres = com.ssafy.seoulisland.support.PostgresInitializer.container();
+        return Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .schemas(schema).defaultSchema(schema).target(target).load();
     }
 
     /** V26 까지 쓰던 코드가 남길 수 있는 데이터. 이전 기록은 기존 코드가 쓰는 모든 유형·null 조합을 넣는다. */
@@ -74,7 +78,7 @@ class PropertyEconomyMigrationPostgresTest {
 
     @Test void upgrading_v26_keeps_owned_property_vehicles_and_transfers() throws Exception {
         String schema = "propeco_" + UUID.randomUUID().toString().replace("-", "");
-        flyway(schema, "26").migrate();
+        flyway(schema, "28").migrate();
         try (Connection c = source.getConnection()) {
             String original = c.getSchema();
             try {
@@ -88,7 +92,7 @@ class PropertyEconomyMigrationPostgresTest {
                 for (String t : tables) before.put(t, rows(c, "SELECT to_jsonb(t)::text FROM " + t + " t ORDER BY 1"));
                 Instant migratedFrom = Instant.parse(rows(c, "SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')").get(0));
 
-                assertThat(flyway(schema, "27").migrate().migrationsExecuted).isEqualTo(1);
+                assertThat(flyway(schema, "29").migrate().migrationsExecuted).isEqualTo(1);
 
                 for (String t : tables) assertThat(rows(c, "SELECT to_jsonb(t)::text FROM " + t + " t ORDER BY 1")).as(t).isEqualTo(before.get(t));
                 assertThat(rows(c, "SELECT property_type||'>'||property_class FROM property_parcels ORDER BY sort_order"))
@@ -145,7 +149,7 @@ class PropertyEconomyMigrationPostgresTest {
 
     @Test void a_legacy_row_breaking_the_transfer_rules_stops_the_whole_migration() throws Exception {
         String schema = "propeco_bad_" + UUID.randomUUID().toString().replace("-", "");
-        flyway(schema, "26").migrate();
+        flyway(schema, "28").migrate();
         try (Connection c = source.getConnection()) {
             String original = c.getSchema();
             try {
@@ -154,8 +158,8 @@ class PropertyEconomyMigrationPostgresTest {
                 try (var sql = c.createStatement()) { // V1 이 막지 않던 조합: 받는 사람이 있는 SALE
                     sql.execute("INSERT INTO asset_transfers(asset_id,from_player_id,to_player_id,transfer_type) VALUES ('" + CAR1 + "','" + P1 + "','" + P2 + "','SALE')");
                 }
-                assertThatThrownBy(() -> flyway(schema, "27").migrate()).hasMessageContaining("ck_asset_transfer_parties");
-                assertThat(rows(c, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).containsExactly("26");
+                assertThatThrownBy(() -> flyway(schema, "29").migrate()).hasMessageContaining("ck_asset_transfer_parties");
+                assertThat(rows(c, "SELECT max(version::int)::text FROM flyway_schema_history WHERE success")).containsExactly("28");
                 assertThat(rows(c, "SELECT coalesce(to_regclass('property_class_configs')::text,'none')")).containsExactly("none");
                 assertThat(rows(c, "SELECT is_nullable FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='asset_transfers' AND column_name='to_player_id'")).containsExactly("NO");
             } finally { c.setSchema(original); }
@@ -164,6 +168,67 @@ class PropertyEconomyMigrationPostgresTest {
 
     void drop(String schema) throws Exception {
         try (Connection c = source.getConnection(); var sql = c.createStatement()) { sql.execute("DROP SCHEMA " + schema + " CASCADE"); }
+    }
+
+    @Test void minute_upgrade_preserves_accrued_value_fractional_progress_and_wallet() throws Exception {
+        String schema = "propminute_" + UUID.randomUUID().toString().replace("-", "");
+        flyway(schema, "44").migrate();
+        try (Connection c = source.getConnection()) {
+            String original = c.getSchema();
+            try {
+                c.setSchema(schema);
+                seedV26(c);
+                try (var sql = c.createStatement()) {
+                    sql.execute("UPDATE property_instances SET income_calculated_at=clock_timestamp()-interval '90 minutes' WHERE owned_asset_id='" + HOUSE + "'");
+                    sql.execute("UPDATE property_instances SET released_at=NULL,income_calculated_at=clock_timestamp()-interval '30 hours' WHERE owned_asset_id='" + OLD_HOUSE + "'");
+                }
+                var balances = rows(c, "SELECT id||':'||coin_balance FROM players ORDER BY id");
+                var ledger = rows(c, "SELECT to_jsonb(t)::text FROM coin_transactions t ORDER BY 1");
+                var assets = rows(c, "SELECT to_jsonb(t)::text FROM owned_assets t ORDER BY 1");
+
+                assertThat(flyway(schema, "45").migrate().migrationsExecuted).isEqualTo(1);
+
+                assertThat(rows(c, "SELECT id||':'||coin_balance FROM players ORDER BY id")).isEqualTo(balances);
+                assertThat(rows(c, "SELECT to_jsonb(t)::text FROM coin_transactions t ORDER BY 1")).isEqualTo(ledger);
+                assertThat(rows(c, "SELECT to_jsonb(t)::text FROM owned_assets t ORDER BY 1")).isEqualTo(assets);
+                assertThat(rows(c, "SELECT income_per_minute||':'||maintenance_per_minute||':'||offline_cap_minutes FROM property_class_configs WHERE property_class='WORKSHOP'"))
+                        .containsExactly("12:6:24");
+                try (var sql = c.createStatement(); var rs = sql.executeQuery("SELECT income_calculated_at,clock_timestamp() FROM property_instances WHERE owned_asset_id='" + HOUSE + "'")) {
+                    rs.next();
+                    Instant cursor = rs.getTimestamp(1).toInstant(), now = rs.getTimestamp(2).toInstant();
+                    assertThat(java.time.Duration.between(cursor, now).toMillis()).isBetween(89_000L, 93_000L);
+                    var settlement = PropertyIncome.settle(cursor, now, 12, 6, 24, true);
+                    assertThat(settlement.wholeMinutes()).isEqualTo(1);
+                    assertThat(settlement.amount()).as("old 1.5 hours remains one payout, never 24 retroactive payouts").isEqualTo(6);
+                    assertThat(java.time.Duration.between(settlement.cursor(), now).toMillis()).isBetween(29_000L, 33_000L);
+                }
+                assertThat(Double.parseDouble(rows(c, "SELECT EXTRACT(EPOCH FROM(clock_timestamp()-income_calculated_at))::text FROM property_instances WHERE owned_asset_id='" + OLD_HOUSE + "'").get(0)))
+                        .as("30 old hours are capped to 24 new minutes").isBetween(1440.0, 1444.0);
+            } finally { c.setSchema(original); }
+        } finally { drop(schema); }
+    }
+
+    @Test void development_upgrade_preserves_casino_and_vehicle_ledger_reasons() throws Exception {
+        String schema = "propdev_" + UUID.randomUUID().toString().replace("-", "");
+        flyway(schema, "42").migrate();
+        try (Connection c = source.getConnection()) {
+            String original = c.getSchema();
+            try {
+                c.setSchema(schema);
+                seedV26(c);
+                try (var sql = c.createStatement()) {
+                    for (String reason : List.of("CASINO_BET", "CASINO_PRIZE", "VEHICLE_MODEL_PURCHASE")) {
+                        sql.execute("INSERT INTO coin_transactions(player_id,amount,balance_after,reason_type) VALUES ('" + P1 + "',1,500,'" + reason + "')");
+                    }
+                }
+                var before = rows(c, "SELECT to_jsonb(t)::text FROM coin_transactions t ORDER BY 1");
+                assertThat(flyway(schema, "43").migrate().migrationsExecuted).isEqualTo(1);
+                assertThat(rows(c, "SELECT to_jsonb(t)::text FROM coin_transactions t ORDER BY 1")).isEqualTo(before);
+                try (var sql = c.createStatement()) {
+                    sql.execute("INSERT INTO coin_transactions(player_id,amount,balance_after,reason_type) VALUES ('" + P1 + "',-1,499,'PROPERTY_BUILD')");
+                }
+            } finally { c.setSchema(original); }
+        } finally { drop(schema); }
     }
 
     private List<String> rows(Connection c, String query) throws Exception {

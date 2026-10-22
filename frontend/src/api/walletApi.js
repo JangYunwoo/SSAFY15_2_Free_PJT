@@ -44,4 +44,5 @@ export const REASONS = {
   PROPERTY_INCOME: '부동산 수익',
   CASINO_BET: '777 판돈',
   CASINO_PRIZE: '777 당첨금',
+  PROPERTY_BUILD: '부동산 건축',
 };

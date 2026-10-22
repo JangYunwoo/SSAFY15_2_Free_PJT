@@ -4,6 +4,7 @@
 //  - React는 useUi(선택 함수)로 필요한 값만 구독 (useSyncExternalStore)
 // ============================================================
 import { useSyncExternalStore } from 'react';
+import { loadHudScale, normalizeHudScale, saveHudScale } from './hudScale.js';
 
 const initial = {
   mode: 'loading',          // loading | title(시작 화면) | make(주민 만들기) | world | interior | mini
@@ -20,6 +21,7 @@ const initial = {
   mapBig: false,
   storyQuests: [],          // 받은 이야기 퀘스트 전체의 간단한 진행 정보
   exitConfirm: false,       // 탐색 화면에서 시작 화면으로 돌아가기 전 확인
+  hudScale: loadHudScale(), // 이 브라우저의 탐색 UI 크기 (기본 150%)
   mapSelection: null,
   navigation: null,         // { name, steps, angle } 도보 길 안내
   mapPick: null,            // 큰 지도에서 고른 목적지 후보 { x, z, name, snapped } | { error }
@@ -68,6 +70,11 @@ function shallowEqual(a, b) {
 
 export const ui = {
   get: () => state,
+  setHudScale(value) {
+    const hudScale = normalizeHudScale(value);
+    ui.set({ hudScale });
+    saveHudScale(hudScale);
+  },
   // patch의 각 칸이 객체면 얕게 비교해서 바뀐 것만 반영
   set(patch) {
     let changed = false;

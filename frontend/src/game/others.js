@@ -144,25 +144,28 @@ export class Others {
   }
 
   // show: 섬 화면일 때만 true · me: 내 위치(내 말풍선용)
-  update(dt, t, camera, { show, me, meVisible = true }) {
+  update(dt, t, camera, { show, me, meVisible = true, space = null, scene = this.world.scene }) {
     const now = performance.now();
     this.layer?.classList.toggle('hidden', !show);
     camera.updateMatrixWorld();
     for (const r of this.list.values()) {
       const s = this.sample(r, now), root = r.av.root;
-      const onIsland = SEEN_ON_ISLAND.has(r.place);
+      if (root.parent !== scene) scene.add(root);
+      root.scale.setScalar(space ? 1 : ACTOR);
+      const onIsland = space ? r.place === `space:${space}` : SEEN_ON_ISLAND.has(r.place);
       if (s) root.position.set(s.x, s.y, s.z);
       const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
       root.visible = show && onIsland && !!s && !far;
+      r.av.setRiderHidden(!!s?.c?.d);   // 차를 타고 가는 중(car.d)이면 차만 보이게 · 내리면(d=false · car=null) 바로 다시
       if (root.visible) {
         const moving = r.anim === 'walk' || r.anim === 'run';
         r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, fidget: true });
       }
       this.boatFor(r, root.visible && r.place === 'boat', s);
-      this.carFor(r, show, s?.c, me);
-      this.placeTag(r.tag, root.position, camera, root.visible, now, me);
+      this.carFor(r, show && !space, s?.c, me);
+      this.placeTag(r.tag, root.position, camera, root.visible, now, me, !!space);
     }
-    if (this.me.tag) this.placeTag(this.me.tag, me, camera, show && meVisible, now, me);
+    if (this.me.tag) this.placeTag(this.me.tag, me, camera, show && meVisible, now, me, !!space);
     this.listT -= dt;
     if (this.listT <= 0) { this.listT = 0.5; this.publish(false, me); }
   }
@@ -194,16 +197,16 @@ export class Others {
     return n;
   }
 
-  placeTag(tag, pos, camera, visible, now, me) {
+  placeTag(tag, pos, camera, visible, now, me, inside = false) {
     const talking = now < tag.until;
     const d = me && pos ? Math.hypot(pos.x - me.x, pos.z - me.z) : 0;
     const showName = visible && tag.label.isConnected && d < NAME_FAR;
     const showBubble = visible && talking && d < BUBBLE_FAR;
     if (!showName && !showBubble) { tag.el.style.display = 'none'; return; }
     // 휘는 지평선 셰이더와 같은 계산 (toon.js: mvPosition.y -= z² · uCurve)
-    v3.set(pos.x, pos.y + 2.0 * ACTOR, pos.z).applyMatrix4(camera.matrixWorldInverse);
+    v3.set(pos.x, pos.y + 2.0 * (inside ? 1 : ACTOR), pos.z).applyMatrix4(camera.matrixWorldInverse);
     if (v3.z > -0.5) { tag.el.style.display = 'none'; return; }
-    v3.y -= v3.z * v3.z * U.uCurve.value;
+    if (!inside) v3.y -= v3.z * v3.z * U.uCurve.value;
     v3.applyMatrix4(camera.projectionMatrix);
     tag.el.style.display = '';
     tag.el.style.transform = `translate(${(v3.x * 0.5 + 0.5) * innerWidth}px, ${(-v3.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -100%)`;

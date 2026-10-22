@@ -1,0 +1,23 @@
+{
+  "asset": "artscenter_exterior",
+  "blender": "5.2.2 LTS",
+  "triangles": 6436,
+  "render_meshes": 14,
+  "glb_bytes": 309656,
+  "dimensions_blender_xyz_m": [
+    30.0,
+    25.0,
+    9.72
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Full exterior or outdoor site; interior is a separate asset."
+  ],
+  "legacy_id": "artscenter",
+  "variant": "exterior",
+  "reference_log": "references/search-log.json"
+}

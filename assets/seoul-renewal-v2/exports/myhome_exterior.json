@@ -1,0 +1,23 @@
+{
+  "asset": "myhome_exterior",
+  "blender": "5.2.2 LTS",
+  "triangles": 1484,
+  "render_meshes": 14,
+  "glb_bytes": 92296,
+  "dimensions_blender_xyz_m": [
+    22.0,
+    21.0,
+    5.47
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Full exterior or outdoor site; interior is a separate asset."
+  ],
+  "legacy_id": "myhome",
+  "variant": "exterior",
+  "reference_log": "references/search-log.json"
+}

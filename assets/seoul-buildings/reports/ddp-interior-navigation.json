@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "ground_floor_samples": 44,
+  "mezzanine_floor_samples": 88,
+  "stair_treads_checked": 56,
+  "minimum_stair_head_clearance_m": 2,
+  "scope": "Static raycasts on imported GLB; runtime physics/navmesh not installed."
+}

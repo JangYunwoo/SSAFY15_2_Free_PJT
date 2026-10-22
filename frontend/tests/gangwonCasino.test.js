@@ -5,9 +5,10 @@ import * as THREE from 'three';
 import { SeoulMap, T, WK, NX, NZ, HX, HZ, GU, W, WXZ, GANGDONG_PIER_TARGET, GANGWON_ISLAND, onGangwonIsland } from '../src/game/seoulMap.js';
 import { NZ_BASE, RIVER_D } from '../src/game/mapConst.js';
 import { isNortheastSeaTile } from '../src/game/gangwonNav.js';
+import { onFarmIsland } from '../src/game/farmIsland.js';
 import { cabPlaces } from '../src/game/cabDestinations.js';
 import { CASINO_COLLIDER, CASINO_GROUND_OFFSET, CASINO_INTERACTION, prepareCasinoScene } from '../src/game/gangwonCasino.js';
-import { CASINO_MACHINES, CASINO_ROOM, CASINO_TABLES, CasinoInterior } from '../src/game/casinoInterior.js';
+import { CASINO_MACHINES, CASINO_ROOM, CASINO_SLOT_BANKS, CASINO_SLOT_COLLIDERS, CASINO_SLOT_INTERACTION, CASINO_TABLES, CASINO_ZONE_WALL, CasinoInterior } from '../src/game/casinoInterior.js';
 import { SPRINT_MULTIPLIER, WALK_SPEED } from '../src/game/movementSpeed.js';
 import { interactionProximity } from '../src/game/interactionZone.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
@@ -36,6 +37,7 @@ test('eastern ocean extends the map without shifting Seoul, and the larger islan
   for (let tz = 0; tz < NZ; tz++) for (let tx = 396; tx < NX; tx++) {
     const px = tx + 0.5 - HX, pz = tz + 0.5 - HZ, k = m.i(tx, tz);
     if (onGangwonIsland(px, pz)) assert.notEqual(m.tile[k], T.WATER, `island ${px},${pz}`);
+    else if (onFarmIsland(px, pz)) continue; // 농장섬은 tests/farmIsland.test.js 에서 검사
     else { assert.equal(m.tile[k], T.WATER, `ocean ${px},${pz}`); assert.equal(m.wk[k], WK.OUT); }
   }
   assert.equal(m.tile[at(0, 0)], new SeoulMap().tile[at(0, 0)]);
@@ -150,25 +152,86 @@ test('casino exterior enters a spacious hall with an asymmetric layout and room 
   assert.equal(CASINO_INTERACTION.kind, 'shop');
   assert.equal(CASINO_INTERACTION.shop, 'casino');
   assert.ok(CASINO_ROOM.halfX >= 20 && CASINO_ROOM.halfZ >= 15);
-  assert.equal(CASINO_TABLES.length, 3);
-  assert.equal(CASINO_MACHINES.length, 5);
-  assert.equal(new Set(CASINO_MACHINES.map((machine) => machine.id)).size, 5);
+  assert.equal(CASINO_TABLES.length, 1, 'the two left-side tables are removed');
+  assert.equal(CASINO_SLOT_BANKS.length, 5, 'five three-station banks are visible');
+  assert.equal(CASINO_MACHINES.length, 15, 'each visible station is playable');
+  assert.equal(new Set(CASINO_MACHINES.map((machine) => machine.id)).size, 15);
+  assert.ok(CASINO_MACHINES.every((machine) => machine.x < 0));
+  assert.deepEqual(CASINO_SLOT_BANKS.map(({ x, z }) => [x, z]), [
+    [-17.2, -8.5], [-9.4, -8.5], [-17.2, 0], [-9.4, 0], [-17.2, 8.5],
+  ], 'three left banks and two right banks leave the near-right doorway bay open');
+  assert.ok(CASINO_SLOT_BANKS.every((bank) => bank.scale === 1.15 * 1.5));
+  assert.deepEqual(CASINO_SLOT_BANKS.map((bank) => bank.turn), [
+    Math.PI / 2, -Math.PI / 2, Math.PI / 2, -Math.PI / 2, Math.PI / 2,
+  ], 'each row faces the central aisle');
+  for (const [index, bank] of CASINO_SLOT_BANKS.entries()) {
+    assert.deepEqual(CASINO_SLOT_COLLIDERS[index], {
+      x0: bank.x - (bank.turn > 0 ? 0.59 : 0.72) * bank.scale,
+      x1: bank.x + (bank.turn > 0 ? 0.72 : 0.59) * bank.scale,
+      z0: bank.z - 1.82 * bank.scale,
+      z1: bank.z + 1.82 * bank.scale,
+    });
+  }
   assert.equal(CASINO_TABLES.some((table) => table.x > 0 && table.z > 3), false, 'southeast table bay stays open');
   assert.equal(CASINO_MACHINES.some((machine) => machine.x > 0 && machine.z > 3), false, 'southeast machine bay stays open');
   const walk = CasinoInterior.prototype.canWalk;
+  const room = { colliders: [...CASINO_SLOT_COLLIDERS] };
   for (const machine of CASINO_MACHINES) {
     assert.ok(Math.abs(machine.x) < CASINO_ROOM.halfX);
     assert.ok(Math.abs(machine.z) < CASINO_ROOM.halfZ);
-    assert.ok(Math.abs(machine.useX) < Math.abs(machine.x), `${machine.id} can be used from the central aisle`);
-    const room = { colliders: [{ x0: machine.x - 0.65, x1: machine.x + 0.65, z0: machine.z - 0.85, z1: machine.z + 0.85 }] };
+    const bank = CASINO_SLOT_BANKS[machine.bankIndex];
+    const collider = CASINO_SLOT_COLLIDERS[machine.bankIndex];
+    assert.equal(machine.useX, bank.turn > 0
+      ? collider.x1 + CASINO_SLOT_INTERACTION.faceOffset
+      : collider.x0 - CASINO_SLOT_INTERACTION.faceOffset);
     assert.equal(walk.call(room, machine.useX, machine.z), true, `${machine.id} interaction position is walkable`);
     assert.equal(walk.call(room, machine.x, machine.z), false, `${machine.id} cabinet blocks walking`);
   }
   for (const table of CASINO_TABLES) {
-    assert.ok(Math.abs(table.x) + 4 < Math.abs(CASINO_MACHINES[0].useX), 'table leaves a lane to the slots');
+    assert.ok(table.x - 4 > CASINO_ZONE_WALL.x, 'table stays beyond the slot zone wall');
     assert.ok(Math.abs(table.x) - 4 > 2.45, 'central aisle remains open');
   }
   assert.equal(walk.call({ colliders: [] }, 0, CASINO_ROOM.halfZ + 1), false);
+});
+
+test('all five slot banks have a short continuous interaction reach along their fronts', () => {
+  assert.ok(Math.abs(CASINO_SLOT_INTERACTION.faceOffset + CASINO_SLOT_INTERACTION.radius - 1.36) < 1e-9);
+  assert.ok(CASINO_SLOT_INTERACTION.faceOffset > 0.35, 'E target stays outside player collision padding');
+  for (const bank of CASINO_SLOT_BANKS) {
+    const stations = CASINO_MACHINES.filter((machine) => machine.bankIndex === CASINO_SLOT_BANKS.indexOf(bank));
+    const sorted = stations.map((machine) => machine.z).sort((a, b) => a - b);
+    assert.ok(sorted[1] - sorted[0] < CASINO_SLOT_INTERACTION.radius * 2, 'no dead gap between adjacent stations');
+    assert.ok(sorted[2] - sorted[1] < CASINO_SLOT_INTERACTION.radius * 2, 'no dead gap between adjacent stations');
+    for (const station of stations) {
+      assert.ok(Math.abs(station.useX - station.x) > CASINO_SLOT_INTERACTION.radius,
+        'the E target is in front of the cabinet, not its center');
+    }
+  }
+});
+
+test('full-height casino zone wall blocks crossing except through its doorway', () => {
+  const room = { scene: new THREE.Scene(), colliders: [] };
+  CasinoInterior.prototype.buildZoneWall.call(room);
+  assert.equal(room.colliders.length, 2);
+  assert.equal(CasinoInterior.prototype.canWalk.call(room, CASINO_ZONE_WALL.x, 0), false);
+  assert.equal(CasinoInterior.prototype.canWalk.call(room, CASINO_ZONE_WALL.x, 10), true);
+  assert.equal(CasinoInterior.prototype.canWalk.call(room, CASINO_ZONE_WALL.x, 14), false);
+  assert.equal(room.scene.children.length > 6, true, 'the wall has full-height sections and door trim');
+});
+
+test('the casino slot GLB contains one connected bank with separately named controls', () => {
+  const glb = readFileSync(new URL('../public/models/triple_slot_machine.glb', import.meta.url));
+  assert.equal(glb.toString('ascii', 0, 4), 'glTF');
+  assert.equal(glb.readUInt32LE(4), 2);
+  assert.equal(glb.readUInt32LE(8), glb.length);
+  const asset = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
+  const names = asset.nodes.map((node) => node.name ?? '');
+  const count = (prefix) => names.filter((name) => name.startsWith(prefix)).length;
+  assert.equal(count('TripleSlotMachine'), 1);
+  assert.equal(count('Station_'), 3);
+  assert.equal(count('Reel_'), 9);
+  assert.equal(count('StartButton_'), 3);
+  assert.equal(count('Lever_'), 3);
 });
 
 test('Shift sprints inside the casino without crossing a narrow collision barrier', () => {

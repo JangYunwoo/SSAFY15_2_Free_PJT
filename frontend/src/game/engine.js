@@ -129,6 +129,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (result?.fresh?.parcels) { propertyRefresh++; propertyBuildings.update(result.fresh.parcels); }
     else if (result?.ok) void refreshPropertyBuildings();
   };
+  let homePollAt=0,homePollPending=false,homePollFailed=false;
+  function pollHome() {
+    const space=housing.space, room=interior, now=performance.now();
+    if (!space || !room || homePollPending || now<homePollAt || room.editMode || room.placementSaving || room.saving || leaving) return;
+    homePollAt=now+3000; homePollPending=true;
+    housing.api.placements(space.spaceId).then(r => {
+      if (housing.space!==space || interior!==room) return;
+      homePollFailed=false;
+      if (r.layoutVersion!==space.layoutVersion) { room.setLayout(r.items || []); space.layoutVersion=r.layoutVersion; }
+    }).catch(e => {
+      if (housing.space!==space || interior!==room) return;
+      if (e.status===404) { toast('초대가 끝났거나 더 이상 이용할 수 없는 공간이에요. 섬으로 돌아가요'); leaveShop(); }
+      else if (!homePollFailed) { homePollFailed=true; toast('집 정보를 갱신하지 못했어요. 연결되면 다시 확인할게요'); }
+    }).finally(() => { homePollPending=false; });
+  }
   // 부동산 변경 결과: 서버가 알려 준 잔액을 반영하고 알림
   const homeResult = (r, okMessage, session) => {
     if (!isCurrentPropertySession(session)) return changedPropertySession();
@@ -142,8 +157,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const lottery = new Lottery(); // 서울섬 은행 로또 (회원 · 회차와 당첨은 서버 기준)
   const loans = new Loans(); // 서울섬 은행 대출 (회원 · 이자·기한·압류는 서버 기준)
   world.finishTrees();
-  // 강가 시설 앞 강변도로는 건널목으로 (선착장·오리배·퀘스트 장소에 걸어서 닿게)
-  world.openRiverCrossings([...world.interactables, ...world.piers.map((p) => ({ x: p.land?.[0], z: p.land?.[1] })), world.spawn]);
   const resumed = await save.resume();
   void refreshPropertyBuildings();
   market.refresh(save.member && save.authenticated ? { key: `p${S.playerId}` } : null);
@@ -283,6 +296,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } catch { /* 배지는 다음에 다시 */ }
   }
   function myPlace() {
+    if (mode === 'interior' && housing.active) return `space:${housing.space.spaceId}`;
     if (mode === 'interior') return `shop:${interior?.kind || shopDoor?.shop || 'home'}`;
     if (mode === 'mini') return `mini:${miniEntry?.game || 'game'}`;
     if (trainRide) return 'train';
@@ -291,6 +305,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return 'world';
   }
   function myPose() {
+    if (mode === 'interior' && housing.active && interior?.player) {
+      const p = interior.player.position;
+      const parked=car.root.visible && car.parked ? {x:car.pos.x,z:car.pos.z,h:car.heading,d:false} : null;
+      return { x:p.x,y:p.y,z:p.z,yaw:interior.yaw,a:keys.size && !ui.get().shop && !ui.get().chatOpen ? 'walk' : 'idle',pl:myPlace(),car:parked };
+    }
     const p = player.position;
     const a = taxi.riding || car.driving ? 'sit' : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
     const c = car.root.visible && (car.parked || car.driving) ? { x: car.pos.x, z: car.pos.z, h: car.heading, d: car.driving } : null;
@@ -298,6 +317,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   // 주민 목록에 보여 줄 "어디 있는지"
   function where(place, x, z) {
+    if (place?.startsWith('space:')) return '🏡 주민 부동산 방문 중';
     if (place === 'train') return '🚃 순환열차 타는 중';
     if (place === 'boat') return '🚤 수상택시 타는 중';
     if (place === 'tour') return '🔭 팔각정 망원경 보는 중';
@@ -396,7 +416,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     // 🎙️ B 를 누르는 동안 말하기 (보이스 버튼에 포커스가 있어도 됨). 막힐 이유가 있으면 voice.js 가 무시
     if (e.code === PTT_KEY) { if (!e.repeat) voice.setPushToTalk(true); if (voice.active) e.preventDefault(); return; }
-    if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape') return;
+    // The on-screen E prompt is a button too; keep its keyboard shortcut usable
+    // after it has received focus from a mouse or touch interaction.
+    if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape'
+      && !(e.target.id === 'prompt' && e.code === 'KeyE')) return;
     if ((mode === 'world' || mode === 'interior') && ui.get().casino) {
       if (e.code === 'Escape' && !ui.get().casino.busy) { ui.set({ casino: null }); casinoPending = null; }
       e.preventDefault();
@@ -626,7 +649,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 회원 집: 서버가 기억한 들어가기 전 섬 위치로 (못 받으면 문 앞)
     let back = null;
     if (housing.active) {
-      back = await housing.exit().catch(() => { toast('나가는 기록을 저장하지 못했어요. 다음에 들어올 때 다시 맞춰요'); return null; });
+      try { back = await housing.exit(); }
+      catch { leaving = false; toast('나가는 기록을 저장하지 못했어요. 연결을 확인한 뒤 다시 나가 주세요'); return; }
       ui.set({ home: null });
     }
     transition(() => {
@@ -651,14 +675,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     keys.clear(); closeDialog();
     transition(async () => {
       const room = new Interior('home', { look: S.look, owner: S.name, house: r.items || [], propertyId: r.propertyId,
+        canEdit:r.canEdit !== false,exteriorStyle:r.exteriorStyle,propertyName:r.name,
         onLayout: (items) => housing.saveChecked(items) });
       room.resize(innerWidth / innerHeight);
       await warmUp(room.scene, room.camera);
       interior = room;
       setMode('interior');
       marketAppearance.render();
-      ui.set({ place: SHOP_INFO.home.title, home: { name: r.name, allowance: r.furnitureAllowance || {} }, propertyActive: r.propertyId, propertyEditing: false });
-      setTimeout(() => toast(`${r.name}이에요. 🛋 가구 배치로 꾸미면 서버에 저장돼요`), 400);
+      ui.set({ place: r.name, home: { name: r.name, allowance: r.furnitureAllowance || {},canEdit:r.canEdit !== false }, propertyActive: r.propertyId, propertyEditing: false });
+      setTimeout(() => toast(r.canEdit === false ? `${r.name}에 놀러 왔어요. 친구와 걷고 채팅해 보세요` : `${r.name}이에요. 가구를 배치하거나 친구를 초대해 보세요`), 400);
     });
     return true;
   }
@@ -700,6 +725,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function startPlacing(itemId) {
     if (!interior || interior.kind !== 'home') return;
+    if (housing.active && !housing.canEdit) { toast('친구 집은 구경만 할 수 있어요'); return; }
     if (interior.saving) { toast('저장 중이에요. 잠시 기다려 주세요.'); return; }
     const it = ITEMS[itemId];
     const have = housing.active ? housing.allowance(itemId) : save.owned(itemId);
@@ -1203,7 +1229,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       player.position.set(c.x, c.y, c.z);
       // 카메라는 차 뒤로 천천히 따라감 (마우스로 돌리는 동안은 그대로)
       if (!drag.on && Math.abs(c.speed) > 0.5) { let d = c.heading + Math.PI - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * 2.2)); }
-      ui.set({ speed: Math.round(Math.abs(c.speed) * 9), express: c.express });
+      ui.set({ speed: Math.round(Math.abs(c.speed) * 9) });
     } else if (!dialog && !subway && !cab && !ui.get().ranking && !ui.get().mapBig && !ui.get().bag && !ui.get().questLog && !ui.get().propertyPanel && !ui.get().casino && !ui.get().authExpired && !ui.get().chatOpen && !ui.get().shop && !tour) {
       let f = 0, r = 0;
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
@@ -1702,6 +1728,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function frame(ts) {
     timer.update(ts);
     const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
+    // 차에 탄 동안 내 캐릭터는 숨기고 차만 보이게. 매 프레임 car.driving 에 맞추므로 어떤 길로 내려도(내리기·모드 변경·로그아웃) 바로 다시 보임
+    avatar?.setRiderHidden(mode === 'world' && car.driving);
     if (mode === 'title') {
       // 소개 장면이 바뀌면 그쪽으로 천천히 날아가며, 늘 조금씩 돌아봄
       const k = 1 - Math.exp(-dt * 1.1);
@@ -1742,7 +1770,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       world.followSun(tour ? tour.focus : player.position);
       renderer.render(world.scene, camera);
     } else if (mode === 'interior' && interior) {
-      const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().casino || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired;
+      const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().casino || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired || !!ui.get().chatOpen;
       const mirror = shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
       insideNearest = interior.update(dt, t, keys, busy, mirror);
       ui.set({ prompt: insideNearest && !busy && !interior.placing ? insideNearest.label : null });
@@ -1751,6 +1779,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (dialog.shown < line.length) { const before = Math.floor(dialog.shown); dialog.shown = Math.min(line.length, dialog.shown + dt * 40); if (Math.floor(dialog.shown) !== before) { if (before % 3 === 0) sfx.talk(); pushDialog(); } }
       }
       tickClock(dt);
+      if (housing.active) {
+        const p=interior.player.position;
+        placeLabels.update(camera,{show:false,me:player.position,others});
+        others.update(dt,t,interior.camera,{show:true,me:p,meVisible:interior.player.visible,space:housing.space.spaceId,scene:interior.scene});
+        pollHome();
+      }
       renderer.render(interior.scene, interior.camera);
     } else if (mode === 'mini') {
       mini.update(dt, t, keys);
@@ -1758,7 +1792,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       dayNight.applyMini(mini, gameMinutes / 60);
       renderer.render(mini.scene, mini.camera);
     }
-    if (mode !== 'world' && player) syncOthers(dt, t, false);
+    if (mode !== 'world' && !(mode === 'interior' && housing.active) && player) syncOthers(dt, t, false);
     raf = requestAnimationFrame(frame);
   }
 
@@ -1823,6 +1857,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     saved: () => (S.name && (!save.member || save.configured) ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
     resumed: () => resumed,
     titleShot: (key) => titleShot(key),
+    resizeHud() { sizeMinimap(); if (mode === 'world' && player) drawMinimap(); },
     requestExit() {
       if (mode !== 'world' || ui.get().exitConfirm) return;
       keys.clear(); goal = null; drag.on = false;
@@ -2081,7 +2116,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ casino: { loading: true } });
       try {
         const rules = await casinoApi.status();
-        if (ui.get().casino) ui.set({ casino: { ...rules, reels: ['?', '?', '?'], payout: null, busy: false } });
+        if (ui.get().casino) ui.set({ casino: { ...rules, reels: ['7', '7', '7'], spinning: [false, false, false], payout: null, busy: false } });
       } catch (e) {
         if (ui.get().casino) ui.set({ casino: { error: e.message || '카지노에 연결하지 못했어요' } });
       }
@@ -2091,16 +2126,29 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const state = ui.get().casino;
       if (!state || state.busy || !Number.isFinite(state.wager)) return;
       if (!casinoPending) casinoPending = newKey();
-      ui.set({ casino: { ...state, busy: true, error: null } });
+      const startedAt = performance.now();
+      ui.set({ casino: { ...state, busy: true, spinning: [true, true, true], payout: null, error: null } });
       try {
         const result = await casinoApi.spin(casinoPending);
         casinoPending = null;
+        // Keep the reels turning even when the server responds immediately.
+        await new Promise((resolve) => setTimeout(resolve, Math.max(0, 1200 - (performance.now() - startedAt))));
+        for (let index = 0; index < 3; index++) {
+          const current = ui.get().casino;
+          if (!current) return;
+          const reels = [...current.reels], spinning = [...current.spinning];
+          reels[index] = result.reels[index];
+          spinning[index] = false;
+          ui.set({ casino: { ...current, reels, spinning } });
+          await new Promise((resolve) => setTimeout(resolve, index === 2 ? 850 : 700));
+        }
+        if (!ui.get().casino) return;
         save.setCoins(result.coinBalance);
-        ui.set({ casino: { ...ui.get().casino, busy: false, reels: result.reels, payout: result.payout } });
+        ui.set({ casino: { ...ui.get().casino, busy: false, payout: result.payout } });
         result.payout > 0 ? sfx.gold() : sfx.miss();
       } catch (e) {
         if (e.status) casinoPending = null; // 네트워크 불명확 실패면 같은 키로 재시도한다.
-        ui.set({ casino: { ...ui.get().casino, busy: false, error: e.message || '다시 눌러 결과를 확인해 주세요' } });
+        if (ui.get().casino) ui.set({ casino: { ...ui.get().casino, busy: false, spinning: [false, false, false], error: e.message || '다시 눌러 결과를 확인해 주세요' } });
       }
     },
     async loadHomes() {
@@ -2109,6 +2157,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!isCurrentPropertySession(session)) throw Object.assign(new Error('로그인 상태가 바뀌었어요. 다시 열어 주세요.'), { code: 'SESSION_CHANGED' });
       if (request === propertyRefresh) propertyBuildings.update(homes.parcels);
       return homes;
+    },
+    openRealty() {
+      if (!save.member || !save.authenticated) { toast('부동산과 친구 방문은 로그인이 필요해요'); return; }
+      if (!['world','interior'].includes(mode)) return;
+      hideHint();
+      openShopPanel('realty');
+    },
+    homeTemplates: () => housing.templates(),
+    async buildHome(propertyId,templateCode) { const session=propertySession(); return homeResult(await housing.build(propertyId,templateCode),'건물이 완성됐어요. 차고와 수익 정보도 갱신했어요',session); },
+    inviteHome: (spaceId) => housing.invite(spaceId),
+    revokeHomeInvites: (spaceId) => housing.revokeInvites(spaceId),
+    async visitHome(code) {
+      const r=await housing.visit(code);
+      ui.set({shop:null});
+      return enterHome(r.spaceId);
     },
     loadLottery: () => lottery.load(),
     async buyLottery(roundNo, numbers) {
@@ -2123,7 +2186,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const r = await housing.buy(parcelId);
       if (!isCurrentPropertySession(session)) return changedPropertySession();
       updatePropertyBuildings(r, session);
-      if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast('집을 샀어요! 들어가기를 눌러 보세요'); }
+      if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast('부동산을 샀어요! 내 부동산에서 건축하거나 입장해 보세요'); }
       else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
       return r;
     },
@@ -2133,10 +2196,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!isCurrentPropertySession(session)) throw Object.assign(new Error('로그인 상태가 바뀌었어요. 다시 열어 주세요.'), { code: 'SESSION_CHANGED' });
       return detail;
     },
+    homeMarket: (parcelId) => housing.market(parcelId),
     async claimHomeIncome(propertyId) {
       const session = propertySession();
       const r = await housing.claim(propertyId);
-      return homeResult(r, r.claimedIncome > 0 ? `부동산 수익 ${r.claimedIncome.toLocaleString()}벨을 받았어요` : '아직 받을 수익이 없어요 (1시간마다 쌓여요)', session);
+      return homeResult(r, r.claimedIncome > 0 ? `부동산 수익 ${r.claimedIncome.toLocaleString()}벨을 받았어요` : '아직 받을 수익이 없어요 (1분마다 쌓여요)', session);
     },
     async sellHome(propertyId) {
       const session = propertySession();
@@ -2332,6 +2396,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     placeHere() { if (interior?.placing) placeHere(); },
     cancelPlacing() { interior?.cancelPlacing(); ui.set({ placing: null }); },
     homeEdit() {
+      if (housing.active && !housing.canEdit) { toast('친구 집은 구경만 할 수 있어요'); return; }
       if (!housing.active) { openShopPanel('homeEdit'); return; }
       if (interior?.placing) return;
       interior?.setEditMode(true);
@@ -2339,7 +2404,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       openShopPanel('homeEdit');
     },
     openHomeFurniture() {
-      if (!housing.active || interior?.placing) return;
+      if (!housing.canEdit || interior?.placing) return;
       openShopPanel('homeFurniture');
     },
     showHomeFurnitureList() { if (interior?.editMode) openShopPanel('homeEdit'); },

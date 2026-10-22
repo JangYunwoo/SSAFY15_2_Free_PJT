@@ -30,7 +30,7 @@ Decision: 모든 질문의 권장안 자동 선택
 3. 기존 구매 강화
 4. 서버 권위 판매
 5. 차량 총 보유 한도와 부동산별 주차
-6. 서버 시간 기반 시간당 순수익 수령
+6. 서버 시간 기반 분당 순수익 수령
 7. 저장·재접속 복원·거래 내역
 
 제외: 시세 변동, 업그레이드, 이벤트, 지도 마커, 인테리어 확장, 정비 할인, 플레이어 간 부동산 거래.
@@ -54,8 +54,8 @@ Approach A: 기존 코어 수직 확장.
 3. 기존 초과 차량은 유지. 추가 획득만 차단.
 4. 차량 삭제 절대 금지.
 5. 판매 전 주차 차량·활성 담보·판매 후 용량 검사. 미수령 수익은 판매 트랜잭션에서 자동 정산.
-6. 수익은 DB 시간과 완전한 1시간 단위 순수익만 사용.
-7. 오프라인 누적 상한 24시간.
+6. 수익은 DB 시간과 완전한 1분 단위 순수익만 사용.
+7. 오프라인 누적 상한 24분.
 8. 적자 부동산 지급액 0. 잔액 음수·강제 몰수 없음.
 
 여기서 보유 한도에 포함되는 부동산은 `released_at IS NULL`이며 asset lifecycle이 `ACTIVE` 또는 `SUSPENDED`인 자산이다. `SUSPENDED`는 슬롯·수익을 제공하지 않지만 한도 우회 수단이 되지 않는다.
@@ -69,15 +69,15 @@ Approach A: 기존 코어 수직 확장.
 | `property_class` | PK: `SMALL_GARAGE`, `WORKSHOP`, `SHOP` |
 | `display_name` | UI 이름 |
 | `garage_slots` | 0..100 |
-| `hourly_income` | bigint, 0..1,000,000,000 |
-| `hourly_maintenance` | bigint, 0..1,000,000,000 |
+| `income_per_minute` | bigint, 0..1,000,000,000 |
+| `maintenance_per_minute` | bigint, 0..1,000,000,000 |
 | `sell_rate_bp` | 0..10000, 기본 9000 |
 | `sell_fee_bp` | 0..10000, 기본 500 |
-| `offline_cap_hours` | 1..24, 기본 24 |
+| `offline_cap_minutes` | 1..24, 기본 24 |
 
 초기값:
 
-| class | slots | gross/h | maintenance/h | net/h |
+| class | slots | gross/min | maintenance/min | net/min |
 |---|---:|---:|---:|---:|
 | `SMALL_GARAGE` | 2 | 0 | 0 | 0 |
 | `WORKSHOP` | 4 | 12 | 6 | 6 |
@@ -139,19 +139,19 @@ Approach A: 기존 코어 수직 확장.
 
 ```text
 elapsedSeconds = max(0, dbNow - incomeCalculatedAt)
-wholeHours = min(floor(elapsedSeconds / 3600), offlineCapHours)
-netPerHour = max(hourlyIncome - hourlyMaintenance, 0)
-claimable = multiplyExact(wholeHours, netPerHour)
+wholeMinutes = min(floor(elapsedSeconds / 60), offlineCapMinutes)
+netPerMinute = max(incomePerMinute - maintenancePerMinute, 0)
+claimable = multiplyExact(wholeMinutes, netPerMinute)
 ```
 
 - 트랜잭션당 DB 시간을 한 번 읽는 `PropertyClock` 사용. 운영 구현은 DB `CURRENT_TIMESTAMP`; 테스트 구현은 가변 고정 시계.
 - 부동산 suspend·reactivate 전환 시 수익 커서를 `dbNow`로 재설정해 중지 기간 수익을 지급하지 않는다.
 - claim·판매 자동 정산·압류 자동 정산 모두 asset lifecycle이 `ACTIVE`가 아니면 수익 0으로 처리.
-- `wholeHours == 0`: 원장 없음, 커서 이동 없음, 0 응답.
-- cap 미만: 커서를 `wholeHours`만큼 전진. 잔여 분 보존.
-- cap 도달/초과: 24시간분만 지급, 커서를 `dbNow`로 이동. 초과 시간 폐기.
+- `wholeMinutes == 0`: 원장 없음, 커서 이동 없음, 0 응답.
+- cap 미만: 커서를 `wholeMinutes`만큼 전진. 잔여 초 보존.
+- cap 도달/초과: 24분만 지급, 커서를 `dbNow`로 이동. 초과 시간 폐기.
 - `claimable > 0`이면 지급·`PROPERTY_INCOME` 원장·커서 갱신을 한 트랜잭션 처리.
-- 경과한 완전한 시간이 있지만 `claimable == 0`이면 wallet과 `coin_transactions`를 건드리지 않고 커서만 같은 트랜잭션에서 전진. `amount <> 0` 제약 유지.
+- 경과한 완전한 분이 있지만 `claimable == 0`이면 wallet과 `coin_transactions`를 건드리지 않고 커서만 같은 트랜잭션에서 전진. `amount <> 0` 제약 유지.
 - 같은 멱등 키는 같은 응답. 다른 키 동시 요청도 한 번만 지급.
 - `floor(income*t)-floor(maintenance*t)` 금지. 짧은 간격 반복 수령 exploit 방지.
 
@@ -163,7 +163,7 @@ v1 `currentPrice = base_price`.
 gross = floor(currentPrice * sellRateBp / 10000)
 fee = floor(currentPrice * sellFeeBp / 10000)
 payout = max(gross - fee, 0)
-paybackHours = netPerHour == 0 ? null : ceil(currentPrice / netPerHour)
+paybackMinutes = netPerMinute == 0 ? null : ceil(currentPrice / netPerMinute)
 ```
 
 차단 조건:
@@ -202,7 +202,7 @@ paybackHours = netPerHour == 0 ? null : ceil(currentPrice / netPerHour)
 
 Query:
 
-- `GET /api/v1/properties`: `propertyClass`, slots, gross, maintenance, net, `paybackHours`, 상태, 조건.
+- `GET /api/v1/properties`: `propertyClass`, slots, gross, maintenance, net, `paybackMinutes`, 상태, 조건.
 - `GET /api/v1/properties/{parcelId}`: 상세.
 - `GET /api/v1/me/properties`: 점유, 주차 차량, 미수령 수익, 커서, 판매 견적, `canSell`, blockers.
 
@@ -248,7 +248,7 @@ Mutation:
 `ShopPanel.Realty` + `Housing` + `propertyApi` 확장.
 
 - 탭: 매물 / 내 부동산.
-- 매물 카드: 지역, 유형, 가격, 슬롯, gross/h, maintenance/h, 회수 시간, 상태, 조건.
+- 매물 카드: 지역, 유형, 가격, 슬롯, gross/min, maintenance/min, 회수 시간, 상태, 조건.
 - 상세: 서버 가격 재조회, 잔액 부족, 구매 확인.
 - 내 부동산: 점유, 미수령 수익, 판매 견적, blockers.
 - 차량 관리: 현재 차고, 미배치, 다른 차고, 이동/빼기.
@@ -295,10 +295,10 @@ PostgreSQL 통합:
 - 차량 마켓 이전 후 parking NULL, 구 소유자 차고 점유 해제.
 - 마지막 슬롯 동시 차량 획득 1개 성공.
 - A→B/B→A 이동 deadlock 없음. 같은 목표 PUT 200. stale version 409.
-- 59분 0, 60분 1시간, 24시간 cap, 반복 수령 반올림 exploit 없음.
+- 59초 0, 60초 1분, 24분 cap, 반복 수령 반올림 exploit 없음.
 - 순수익 0인 부동산은 경과 시간 커서만 전진하고 wallet·원장 미변경.
 - payout 0 판매는 성공하되 wallet·`PROPERTY_SELL` 원장 미변경.
-- 테스트 시계로 36초×100회와 1시간×1회 결과 동일 검증. 실제 sleep 금지.
+- 테스트 시계로 1초×60회와 1분×1회 결과 동일 검증. 실제 sleep 금지.
 - 기존 수익 커서 backfill 후 소급 지급 없음.
 - 압류 후 차량·선택 상태 보존, parking만 해제.
 - PENDING/ACTIVE/SUSPENDED는 용량 예약, BURNED만 제외하는 규칙.
@@ -307,7 +307,7 @@ PostgreSQL 통합:
 - `EndToEndFlowTest` 또는 같은 기존 API 통합 테스트에 구매→주차→수익→이동→판매 전체 여정 추가. 실제 인증·Controller·Service·DB를 통과하며 wallet/ledger/transfer/복원 상태 검증.
 - frontend Node 테스트에 재시도 중 동일 멱등 키, stale version 복구, blocker 문구, 성공 후 4개 데이터 소스 재조회 검증.
 - 내 부동산 5개·주차 차량 다수 fixture에서 조회 횟수가 부동산 수에 비례하지 않음과 인덱스 사용 가능성 검증.
-- 판매→테스트 시계 24시간 이동→재구매→즉시 claim 0. 새 instance와 새 cursor 검증.
+- 판매→테스트 시계 24분 이동→재구매→즉시 claim 0. 새 instance와 새 cursor 검증.
 - repay vs sell vs foreclose 경쟁에서 deadlock·이중 종료·이중 원장 없음.
 - market/foreclosure unpark가 차량 row version을 증가시키고 stale client를 409 처리.
 - migration fixture에서 모든 기존 transfer type/null 조합을 검사하고 `NOT VALID`→`VALIDATE` 성공.
@@ -329,7 +329,7 @@ PostgreSQL 통합:
 Claude Code 독립 검토 결과도 Approach A 권장. 핵심 경고 반영:
 
 - 기존 차량 grandfather와 모든 획득 경로 검사.
-- gross/maintenance 개별 floor 대신 완전한 시간 단위 net 계산.
+- gross/maintenance 개별 floor 대신 완전한 분 단위 net 계산.
 - 기존 property type 보존과 별도 capability config.
 - nullable 주차 FK, 시장 이전·압류 정리.
 - 판매/주차·판매/수익·마지막 슬롯 경쟁 테스트.
@@ -397,11 +397,11 @@ Lane B: D는 API 계약 확정 뒤 별도 worktree 병렬 가능.
 
 기존 시드와 현재 기능 매핑 기준. `property_type`은 가격 서열, `property_class`는 기능이므로 슬롯 수가 가격과 단조 증가할 필요 없음.
 
-| 기존 tier | class | price | slots | net/h | passive payback | 250벨 레이스 기준 |
+| 기존 tier | class | price | slots | net/min | passive payback | 250벨 레이스 기준 |
 |---|---|---:|---:|---:|---:|---:|
 | STUDIO | SMALL_GARAGE | 1,500 | 2 | 0 | — | 6승 |
-| DELUXE | WORKSHOP | 3,000 | 4 | 6 | 500h, 약 20.8일 | 12승 |
-| PENTHOUSE | SHOP | 8,000 | 1 | 25 | 320h, 약 13.3일 | 32승 |
+| DELUXE | WORKSHOP | 3,000 | 4 | 6 | 500분, 8시간 20분 | 12승 |
+| PENTHOUSE | SHOP | 8,000 | 1 | 25 | 320분, 5시간 20분 | 32승 |
 
 - 250벨은 MVP 밸런스 목표값. 실제 레이스 보상 config를 구현 전 확인하고 차이가 크면 가격 또는 수익 시드만 조정.
 - 매핑은 현재 3개 시드용이다. 향후 parcel별 class를 독립 지정한다.
@@ -419,3 +419,8 @@ Lane B: D는 API 계약 확정 뒤 별도 worktree 병렬 가능.
 **VERDICT:** ENG CLEARED. 구현 가능.
 
 NO UNRESOLVED DECISIONS
+
+
+## V45 운영 속도 변경 (2026-10-22)
+
+위 수익·회수 기간·API·설정 표는 현재 분 단위 계약이다. V29 원본 마이그레이션은 수정하지 않으며 V45에서 열 이름과 커서 진행을 전환한다. 기존 미수령 금액을 보존하는 전환 규칙과 게임 UI 방향은 [property-minute-style.md](property-minute-style.md)를 따른다. 프론트엔드와 백엔드를 함께 반영한다. 회수 기간은 적립 한도에 도달하기 전에 수익을 계속 수령하는 경우이며, 한도를 넘겨 방치하면 길어진다.

@@ -1,0 +1,23 @@
+{
+  "asset": "myhome_interior",
+  "blender": "5.2.2 LTS",
+  "triangles": 3344,
+  "render_meshes": 23,
+  "glb_bytes": 224284,
+  "dimensions_blender_xyz_m": [
+    15.22,
+    14.11,
+    3.95
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Cutaway interior; collision/navigation/runtime lighting not included."
+  ],
+  "legacy_id": "myhome",
+  "variant": "interior",
+  "reference_log": "references/search-log.json"
+}

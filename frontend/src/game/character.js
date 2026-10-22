@@ -787,6 +787,18 @@ export class Avatar {
   refreshAll() {}
   dispose() { this.root.parent?.remove(this.root); }
 
+  // 차에 탄 동안 캐릭터 몸 전체(얼굴·머리·옷·소품)를 감춤. root 는 그대로 둔다: 이름표·말풍선·근처 주민 수·미니맵이 root.visible 을 본다
+  //  감추기 전 보이던 자식만 기억했다가 그대로 되돌림 (원래 숨어 있던 것은 계속 숨김). 같은 값으로 여러 번 불러도 됨
+  setRiderHidden(hidden) {
+    hidden = !!hidden;
+    if (hidden === !!this.riderHidden) return;
+    this.riderHidden = hidden;
+    for (const c of this.root.children) {
+      if (hidden) { c.userData.shownBeforeRide = c.visible; c.visible = false; }
+      else if ('shownBeforeRide' in c.userData) { c.visible = c.userData.shownBeforeRide; delete c.userData.shownBeforeRide; }
+    }
+  }
+
   // state: { moving, run, air, wave, yaw, armsUp, clap, fidget }
   //  fidget: 서 있을 때 가끔 귀여운 포즈를 섞음 (팔을 직접 덮어쓰는 미니게임에서는 넘기지 않음)
   animate(dt, t, st = {}) {

@@ -39,6 +39,30 @@
       "standalone": true
     },
     {
+      "file": "ddp.glb",
+      "status": "PASS",
+      "bytes": 1447708,
+      "triangles_after_import": 34878,
+      "meshes": 23,
+      "embedded_images": 1,
+      "materials": 13,
+      "zero_area_triangles": 0,
+      "geometry_finite": true,
+      "standalone": true
+    },
+    {
+      "file": "ddp_interior.glb",
+      "status": "PASS",
+      "bytes": 1431852,
+      "triangles_after_import": 25396,
+      "meshes": 44,
+      "embedded_images": 0,
+      "materials": 14,
+      "zero_area_triangles": 0,
+      "geometry_finite": true,
+      "standalone": true
+    },
+    {
       "file": "dongnimmun_gate.glb",
       "status": "PASS",
       "bytes": 4607972,
@@ -94,6 +118,30 @@
       "meshes": 223,
       "embedded_images": 0,
       "materials": 24,
+      "zero_area_triangles": 0,
+      "geometry_finite": true,
+      "standalone": true
+    },
+    {
+      "file": "seodaemun_prison.glb",
+      "status": "PASS",
+      "bytes": 2165272,
+      "triangles_after_import": 24756,
+      "meshes": 26,
+      "embedded_images": 2,
+      "materials": 16,
+      "zero_area_triangles": 0,
+      "geometry_finite": true,
+      "standalone": true
+    },
+    {
+      "file": "seodaemun_prison_interior.glb",
+      "status": "PASS",
+      "bytes": 5407784,
+      "triangles_after_import": 64724,
+      "meshes": 57,
+      "embedded_images": 3,
+      "materials": 12,
       "zero_area_triangles": 0,
       "geometry_finite": true,
       "standalone": true

@@ -1,0 +1,22 @@
+{
+  "asset": "seodaemun_prison",
+  "blender": "5.2.2 LTS",
+  "triangles": 24756,
+  "render_meshes": 26,
+  "glb_bytes": 2165272,
+  "dimensions_blender_xyz_m": [
+    38.0,
+    25.0,
+    17.958
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-inspired main history hall exterior, not the entire prison complex or a measured reconstruction.",
+    "Opaque recessed glazing; no playable interior, physics collision or game placement.",
+    "Rear and side elevations are inferred. Separate BUILDING, ENTRANCE, SIGNAGE, FLAGS, SITE and SITE_DETAILS groups.",
+    "Two authored embedded textures: running-bond masonry and Taegeukgi."
+  ]
+}

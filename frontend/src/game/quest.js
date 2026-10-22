@@ -21,7 +21,7 @@ import { nearLandmark } from './seoulMap.js';
 const GIVER = {
   name: '청과상 보리', tag: '#E0703A',
   look: npcLook({ shirt: '#ff9f43', pants: '#6b4a33', hair: '#3b2416', skin: '#f2c29b', hairStyle: 'short' }),
-  ...(([x, z]) => ({ x, z }))(nearLandmark('gyeongdong', 39.5, -9.5)), // 서버 npc_definitions FRUIT_GUIDE 와 같은 자리 (V43: 실제 도로망에서 4차선 위가 되어 출입구 동쪽 풀밭으로)
+  ...(([x, z]) => ({ x, z }))(nearLandmark('gyeongdong', 39.5, -9.5)), // 서버 npc_definitions FRUIT_GUIDE 와 같은 자리 (V46: 실제 도로망에서 4차선 위가 되어 출입구 동쪽 풀밭으로)
 };
 const MARKET = nearLandmark('gyeongdong', 37.5, -13.5); // 경동시장 가운데 (주인이 바라보는 쪽)
 const COLLECTING = ['ACCEPTED', 'IN_PROGRESS'];

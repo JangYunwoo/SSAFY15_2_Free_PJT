@@ -1,0 +1,23 @@
+{
+  "asset": "mokdong_interior",
+  "blender": "5.2.2 LTS",
+  "triangles": 2048,
+  "render_meshes": 12,
+  "glb_bytes": 129832,
+  "dimensions_blender_xyz_m": [
+    16.22,
+    13.11,
+    3.755
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Cutaway interior; collision/navigation/runtime lighting not included."
+  ],
+  "legacy_id": "mokdong",
+  "variant": "interior",
+  "reference_log": "references/search-log.json"
+}
