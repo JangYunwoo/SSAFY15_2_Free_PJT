@@ -237,6 +237,7 @@ export class KartGame extends MiniGame {
     this.stepper = new FixedStep(SIM_HZ);
     this.inputs = new InputModeTracker();
     this.record = startRecord({ vehicleId: this.bodyResult.snapshot?.vehicleId ?? null, difficulty: this.difficulty, trackId: setup.track.id, mode: setup.mode.id });
+    this.ctx?.kart?.recorder?.()?.start(this.record); // 회원: 서버에 출발 기록 (결과 저장·보상은 출발 기록이 있는 판만)
     // 타임어택은 늘 입력 trace 를 남김 (완주하면 고스트로 올림) · 그 밖은 개발 빌드에서만
     this.trace = DEV || setup.mode.id === 'TIME_ATTACK' ? createTrace(this.race) : null;
     this.ghostFinish = null; this.ghostRun = null; this.ghostGroup.visible = false; this.ghostInfo = null;
