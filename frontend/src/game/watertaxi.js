@@ -7,6 +7,7 @@ import { sfx } from './sfx.js';
 import { isNortheastSeaTile, boatWater } from './gangwonNav.js';
 import { FARM_PIER, isFarmSeaTile } from './farmIsland.js';
 import { islandPierLayout } from './islandPier.js';
+import { sailStep } from './boatSail.js';
 
 // ============================================================
 //  수상택시: 선착장에서 타고 → WASD로 지도 안 한강·바다 어디든 직접 운전 → 다른 선착장에서 E로 내리기
@@ -183,12 +184,6 @@ export class WaterTaxi {
     for (const w of this.wake) w.m.visible = false;
     return [pier.x - pier.dir[0] * 0.3, pier.z - pier.dir[1] * 0.3];
   }
-  // 지도 안 물이면 어디든: 다리·교각·선착장은 막지 않고 그냥 통과 (낮은 다리 밑은 update 에서 잠기듯 지나감)
-  canSail(x, z) {
-    const w = this.world;
-    for (const [ox, oz] of [[0, 0], [0.42, 0], [-0.42, 0], [0, 0.42], [0, -0.42]]) if (!w.boatNav(x + ox, z + oz)) return false;
-    return true;
-  }
   // 배가 지나가기엔 낮은 다리 밑 (작은 다리 · 한강 다리 끝 비탈)
   underLow(x, z) {
     const w = this.world, gy = w.groundY(x, z);
@@ -223,11 +218,10 @@ export class WaterTaxi {
       this.v += ((boost ? BOOST_V : MAX_V) * align * power - this.v) * Math.min(1, dt * 1.3);
     } else this.v *= Math.exp(-dt * 0.9);
     const hx = Math.sin(this.heading), hz = Math.cos(this.heading);
-    const nx = this.pos.x + hx * this.v * dt, nz = this.pos.z + hz * this.v * dt;
-    if (this.canSail(nx, nz)) { this.pos.x = nx; this.pos.z = nz; }
-    else if (this.canSail(nx, this.pos.z)) { this.pos.x = nx; this.v *= 0.85; }
-    else if (this.canSail(this.pos.x, nz)) { this.pos.z = nz; this.v *= 0.85; }
-    else { if (this.v > 3) sfx.hurt(); this.v *= -0.25; this.goal = null; } // 막히면 탭 목적지도 그만둠
+    const st = { x: this.pos.x, z: this.pos.z, heading: this.heading, v: this.v }, prev = this.v;
+    const { bump } = sailStep(this.world.boatNav, this.world.bridgePiers, st, dt);
+    this.pos.x = st.x; this.pos.z = st.z; this.v = st.v;
+    if (st.v < 0 && prev >= 0) { if (bump) sfx.hurt(); this.goal = null; } // 막히면 탭 목적지도 그만둠
     // 작은 다리 밑을 지날 때는 살짝 잠기듯 낮춰서 아래로 지나가는 것처럼 보이게
     const under = this.underLow(this.pos.x, this.pos.z) || this.underLow(this.pos.x + hx * 0.8, this.pos.z + hz * 0.8);
     this.sink += ((under ? 1 : 0) - this.sink) * Math.min(1, dt * 8);
