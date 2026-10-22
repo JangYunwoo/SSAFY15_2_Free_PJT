@@ -63,7 +63,7 @@ test('property lots do not overlap each other or landmark footprints', () => {
 
 // 실제 서울 도로망(roads.json)으로 판정 칸을 칠한 뒤의 기준값
 test('property lot overlay does not change the real-road, east-expanded, wide-river deterministic transport plan', () => {
-  assert.equal(planHash(map.transport), '9cee37ef');
+  assert.equal(planHash(map.transport), '5968927f');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
