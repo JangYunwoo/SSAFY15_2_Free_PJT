@@ -17,7 +17,8 @@
 
 ## 실행
 
-1. Ollama 를 켜 두세요 (`ollama list` 에 `qwen3:8b`).
+1. Ollama 를 켜 두세요 (`ollama list` 에 `qwen3:8b`). 말로 대화하려면 npc-voice 도 켜 두세요 (기본 `http://127.0.0.1:8790`, 바꾸려면 `NPC_RELAY_VOICE`).
+   작업은 기본 3개를 동시에 받아요 (`NPC_RELAY_WORKERS`) — 목소리를 만드는 동안에도 대답이 밀리지 않게.
 2. 프로젝트 루트 `.env` 에 EC2 주소를 넣어요. `WORKER_CREDENTIALS` 는 EC2 와 같은 값이어야 해요.
 
    ```
@@ -35,5 +36,6 @@
 ## 서버 쪽
 
 - `prod` 프로필은 기본이 `NPC_MODE=relay` 예요 (`application-prod.properties`). 로컬 개발은 기본 `direct` (서버가 같은 PC 의 Ollama 를 직접 부름).
-- 말로 걸기(🎤, npc-voice)는 아직 릴레이를 거치지 않아요. EC2 에서는 🎤 를 눌러도 "잘 못 들었어" 로 대답하고, 글 대화와 브라우저 목소리는 돼요.
+- 말로 걸기(🎤 녹음 → 글)와 NPC 목소리(대사 → wav)도 릴레이를 거쳐요 (작업 `kind` = `chat` · `stt` · `tts`).
+  이 PC 에 npc-voice 가 꺼져 있으면 🎤 는 "잘 못 들었어", 목소리는 브라우저 기본 목소리로 대신해요.
 - 줄과 작업은 서버 메모리에 있어요 (백엔드 한 대 전제).

@@ -49,6 +49,25 @@ class NpcRelayTest {
     }
 
     @Test
+    @DisplayName("목소리 작업(stt · tts)도 같은 줄로: 작업 내용이 그대로 가고 릴레이의 결과가 돌아온다")
+    void voiceJobs() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim(Duration.ZERO);
+        CompletableFuture<java.util.Map<String, Object>> heard = CompletableFuture.supplyAsync(
+                () -> r.voice("stt", java.util.Map.of("audio", "AAAA", "contentType", "audio/webm"), Duration.ofSeconds(5)));
+        NpcRelay.Job job = r.claim(Duration.ofSeconds(5)).orElseThrow();
+        assertThat(r.payload(job)).containsEntry("kind", "stt").containsEntry("audio", "AAAA").doesNotContainKey("model");
+        r.finish(job.id(), java.util.Map.of("text", "안녕 랑이야"));
+        assertThat(heard.get(5, TimeUnit.SECONDS)).containsEntry("text", "안녕 랑이야");
+
+        CompletableFuture<String> asked = CompletableFuture.supplyAsync(() -> r.complete(ASK));
+        NpcRelay.Job chat = r.claim(Duration.ofSeconds(5)).orElseThrow();
+        assertThat(r.payload(chat)).containsEntry("kind", "chat").containsKey("model");
+        r.finish(chat.id(), "{}");
+        assertThat(asked.get(5, TimeUnit.SECONDS)).isEqualTo("{}");
+    }
+
+    @Test
     @DisplayName("릴레이가 실패를 알리거나 시간 안에 못 답하면 실패, 끝난 작업은 다음 claim 에서 건너뛴다")
     void failAndTimeout() throws Exception {
         NpcRelay r = relay(Duration.ofMillis(300));
