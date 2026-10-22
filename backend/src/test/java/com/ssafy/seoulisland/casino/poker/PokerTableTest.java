@@ -1,0 +1,95 @@
+package com.ssafy.seoulisland.casino.poker;
+
+import static org.assertj.core.api.Assertions.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+
+class PokerTableTest {
+    long now=1000;
+    PokerTable table(int n){PokerTable t=new PokerTable("테스트",new Random(42),now);for(int i=0;i<n;i++)t.join(UUID.randomUUID(),"주민"+i,now);return t;}
+    void start(PokerTable t){t.start(t.host,t.revision,now);}
+    void act(PokerTable t,String kind,Integer amount){t.act(t.seats.get(t.turn).id,t.revision,kind,amount,++now);}
+    int total(PokerTable t){return t.seats.stream().mapToInt(p->p.chips+(t.phase.equals("playing")?p.total:0)).sum();}
+    @SuppressWarnings("unchecked") List<Map<String,Object>> players(PokerTable t,UUID viewer){return (List<Map<String,Object>>)t.view(viewer,now).get("players");}
+    @Test void headsUpBlindsAndTurnRotateAndPrivateCardsNeverLeak(){
+        PokerTable t=table(2);start(t);
+        assertThat(t.dealer).isZero();assertThat(t.turn).isZero();assertThat(t.seats.get(0).bet).isEqualTo(10);assertThat(t.seats.get(1).bet).isEqualTo(20);
+        var view=players(t,t.host);assertThat((List<?>)view.get(0).get("cards")).hasSize(2);assertThat((List<?>)view.get(1).get("cards")).isEmpty();
+        act(t,"call",null);act(t,"check",null);assertThat(t.street).isEqualTo("flop");assertThat(t.turn).isEqualTo(1);assertThat(t.board).hasSize(3);
+        act(t,"fold",null);assertThat(t.phase).isEqualTo("showdown");assertThat(total(t)).isEqualTo(2000);
+        assertThat((List<?>)players(t,t.host).get(1).get("cards")).isEmpty();
+        start(t);assertThat(t.dealer).isEqualTo(1);assertThat(t.turn).isEqualTo(1);assertThat(total(t)).isEqualTo(2000);
+    }
+    @Test void multiplayerDealerBlindsAndFirstActorFollowHoldemOrder(){
+        PokerTable t=table(4);start(t);assertThat(t.seats.get(1).bet).isEqualTo(10);assertThat(t.seats.get(2).bet).isEqualTo(20);assertThat(t.turn).isEqualTo(3);
+        act(t,"call",null);act(t,"call",null);act(t,"call",null);assertThat(t.turn).isEqualTo(2);act(t,"check",null);assertThat(t.street).isEqualTo("flop");assertThat(t.turn).isEqualTo(1);
+    }
+    @Test void staleDuplicateOutOfTurnAndUnderMinimumBetAreRejectedWithoutChipChanges(){
+        PokerTable t=table(3);start(t);UUID actor=t.seats.get(t.turn).id;long rev=t.revision;
+        assertThatThrownBy(()->t.act(t.seats.get(1).id,rev,"fold",null,now)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(()->t.act(actor,rev,"raise",25,now)).isInstanceOf(IllegalArgumentException.class);assertThat(total(t)).isEqualTo(3000);
+        act(t,"raise",60);assertThat(t.currentBet).isEqualTo(60);assertThat(t.minRaise).isEqualTo(40);
+        assertThatThrownBy(()->t.act(actor,rev,"raise",60,now)).isInstanceOf(IllegalArgumentException.class);assertThat(total(t)).isEqualTo(3000);
+    }
+    @Test void shortAllinDoesNotReopenRaiseButCumulativeFullRaiseDoes(){
+        PokerTable t=table(4);t.seats.get(2).chips=30;start(t);
+        act(t,"call",null);act(t,"call",null);act(t,"call",null); // BB short all-in from 20 to 30
+        act(t,"allin",null);assertThat(t.currentBet).isEqualTo(30);assertThat(t.canRaise(t.seats.get(t.turn))).isFalse();
+        assertThatThrownBy(()->act(t,"raise",60)).isInstanceOf(IllegalArgumentException.class);
+        PokerTable u=table(5);u.seats.get(4).chips=30;u.seats.get(0).chips=40;start(u);
+        act(u,"call",null);act(u,"allin",null);act(u,"allin",null);act(u,"call",null);act(u,"call",null);
+        assertThat(u.currentBet).isEqualTo(40);assertThat(u.canRaise(u.seats.get(u.turn))).isTrue();
+    }
+    @Test void allinsRunBoardAndPayMainAndSidePotsOnlyToEligiblePlayers(){
+        PokerTable t=table(3);t.seats.get(0).chips=100;t.seats.get(1).chips=200;t.seats.get(2).chips=300;start(t);
+        // Predetermine a non-paired board and strength: AA > KK > QQ.
+        t.seats.get(0).cards.clear();t.seats.get(0).cards.addAll(PokerHandTest.cards("Ac Ad"));
+        t.seats.get(1).cards.clear();t.seats.get(1).cards.addAll(PokerHandTest.cards("Kc Kd"));
+        t.seats.get(2).cards.clear();t.seats.get(2).cards.addAll(PokerHandTest.cards("Qc Qd"));
+        t.deck.clear();t.deck.addAll(PokerHandTest.cards("9h 7s 6h 8s 2h 3d 4c 5s"));
+        act(t,"allin",null);act(t,"allin",null);act(t,"call",null);
+        assertThat(t.phase).isEqualTo("showdown");assertThat(t.board).hasSize(5);
+        assertThat(t.seats.get(0).chips).isEqualTo(300);assertThat(t.seats.get(1).chips).isEqualTo(200);assertThat(t.seats.get(2).chips).isEqualTo(100);assertThat(total(t)).isEqualTo(600);
+        assertThat((List<?>)players(t,t.host).get(1).get("cards")).hasSize(2);
+    }
+    @Test void equalHandsSplitPotsAndOddChipGoesLeftOfDealer(){
+        PokerTable t=table(3);start(t);t.board.addAll(PokerHandTest.cards("Tc Jc Qc Kc Ac"));
+        for(var p:t.seats){p.total=21;p.chips=979;p.bet=21;}t.seats.get(0).folded=true;
+        t.finish(true);assertThat(t.seats.get(1).chips).isEqualTo(1011);assertThat(t.seats.get(2).chips).isEqualTo(1010);assertThat(total(t)).isEqualTo(3000);
+    }
+    @Test void uncalledAllinExcessIsReturnedToItsOwner(){
+        PokerTable t=table(2);t.seats.get(1).chips=100;start(t);act(t,"allin",null);act(t,"call",null);
+        assertThat(t.phase).isEqualTo("showdown");assertThat(total(t)).isEqualTo(1100);assertThat(t.seats.get(0).chips).isGreaterThanOrEqualTo(900);
+    }
+    @Test void timeoutsCheckWhenFreeAndFoldWhenFacingBetAndLeavingTransfersHost(){
+        PokerTable t=table(2);start(t);t.tick(t.deadline);assertThat(t.phase).isEqualTo("showdown");assertThat(t.seats.get(0).folded).isTrue();
+        start(t);act(t,"call",null);t.tick(t.deadline);assertThat(t.street).isEqualTo("flop");assertThat(t.seats.get(0).folded).isFalse();
+        UUID old=t.host;t.leave(old,++now);assertThat(t.host).isNotEqualTo(old);assertThat(t.phase).isEqualTo("showdown");assertThat(total(t)).isEqualTo(2000);
+    }
+    @Test void leavingOutsideTurnDoesNotSkipCurrentPlayerAndCannotJoinDuringHand(){
+        PokerTable t=table(4);start(t);UUID actor=t.seats.get(t.turn).id;
+        t.leave(t.seats.get(0).id,++now);assertThat(t.seats.get(t.turn).id).isEqualTo(actor);
+        assertThatThrownBy(()->t.join(UUID.randomUUID(),"새 주민",now)).isInstanceOf(IllegalArgumentException.class);
+        while(t.phase.equals("playing"))act(t,"fold",null);assertThat(total(t)).isEqualTo(4000);
+    }
+    @Test void departedDealerDoesNotResetRotationWhenANewPlayerJoins(){
+        PokerTable t=table(4);start(t);while(t.phase.equals("playing"))act(t,"fold",null);
+        start(t);assertThat(t.dealer).isEqualTo(1);while(t.phase.equals("playing"))act(t,"fold",null);
+        UUID expected=t.seats.get(2).id;t.leave(t.seats.get(1).id,++now);t.join(UUID.randomUUID(),"새 친구",++now);start(t);
+        assertThat(t.seats.get(t.dealer).id).isEqualTo(expected);
+    }
+    @Test void randomizedLegalHandsConserveChipsAndNeverStall(){
+        Random random=new Random(88);
+        for(int sample=0;sample<100;sample++){
+            PokerTable t=table(2+sample%5);start(t);int expected=t.seats.size()*1000,actions=0;
+            while(t.phase.equals("playing")){
+                var p=t.seats.get(t.turn);int choice=random.nextInt(5);
+                if(choice==0)act(t,"fold",null);
+                else if(choice==1&&t.canRaise(p)&&p.chips+p.bet>t.currentBet)act(t,"allin",null);
+                else act(t,p.bet<t.currentBet?"call":"check",null);
+                assertThat(total(t)).isEqualTo(expected);assertThat(++actions).isLessThan(100);
+            }
+            assertThat(t.seats).allMatch(p->p.chips>=0);assertThat(total(t)).isEqualTo(expected);
+        }
+    }
+}

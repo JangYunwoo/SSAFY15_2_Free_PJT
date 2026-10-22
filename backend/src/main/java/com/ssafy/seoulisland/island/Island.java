@@ -618,6 +618,12 @@ public class Island {
                 && Math.hypot(r.x - 108, r.z - (-40)) <= 8);
     }
 
+    /** Poker uses the separate casino interior and play chips, not the bell wallet. */
+    public synchronized boolean atPokerCasino(UUID account) {
+        return residents.values().stream().anyMatch(r -> r.joined && r.member != null
+                && account.equals(r.member.accountId()) && "shop:casino".equals(r.place));
+    }
+
     /** 잭팟 알림은 강원 섬에 머무는 주민에게만 보낸다. */
     public synchronized void announceGangwonJackpot(UUID account, long payout) {
         String winner = residents.values().stream().filter(r -> r.joined && r.member != null
