@@ -10,9 +10,11 @@ header strong{font-size:21px}header small{display:block;color:#66786b;font-size:
 .workspace{display:grid;grid-template-columns:minmax(0,1fr) 330px;height:calc(100vh - 80px)}
 main{position:relative;min-width:0}#canvas{width:100%;height:100%;display:block}
 .title{position:absolute;top:24px;left:32px;pointer-events:none}.title h1{font-size:30px;font-weight:500;margin:0}.title p{margin:5px 0;color:#52685c}
+.interior-mode .title{background:#f7f6efeb;padding:10px 16px;border-radius:5px;top:16px;left:24px}
 .tools{position:absolute;left:24px;bottom:24px;display:flex;gap:8px;align-items:center}
 button,a.download{font:inherit;background:#f7f6ef;border:1px solid #bbc6ba;color:#213b32;padding:9px 15px;border-radius:5px;cursor:pointer;text-decoration:none}
 button:hover,a.download:hover{background:#d9e5d6}button:focus-visible,a:focus-visible{outline:3px solid #3d8b65;outline-offset:3px}
+.interior-tools{position:absolute;left:24px;bottom:78px;display:flex;gap:6px;flex-wrap:wrap}.interior-tools[hidden]{display:none}.interior-tools button{padding:7px 11px;font-size:12px}
 .tools span{font-size:12px;color:#52685c;margin-left:10px}aside{padding:24px;background:#f7f6ef;border-left:1px solid #c8cec4;overflow:auto}
 .asset{width:100%;text-align:left;display:flex;gap:12px;align-items:center;margin:0 0 9px;padding:12px}
 .asset.active{background:#214e3b;color:#fff;border-color:#214e3b}.asset .num{font-size:23px;opacity:.55}.asset small{display:block;font-size:11px;opacity:.75}
@@ -25,11 +27,12 @@ label{display:block;margin:11px 0}input{accent-color:#24583c;margin-right:7px}.d
 <script type="importmap">
 {"imports":{"three":"/vendor/build/three.module.js","three/addons/":"/vendor/examples/jsm/"}}
 </script>
-<header><div><strong>서울섬 건축 컬렉션</strong><small>SEOUL ISLAND / BUILDING ASSETS</small></div><span>Blender · 14 models</span></header>
+<header><div><strong>서울섬 건축 컬렉션</strong><small>SEOUL ISLAND / BUILDING ASSETS</small></div><span>Blender · 18 models</span></header>
 <div class="workspace">
 <main><canvas id="canvas"></canvas>
   <div class="title"><h1 id="name">Curve DT</h1><p id="subtitle">곡선과 벽돌, 코너 유리창이 있는 2층 매장</p></div>
   <div class="tools"><button id="reset">시점 초기화</button><button id="rotate" aria-pressed="false">자동 회전</button><span>드래그 회전 · 휠 확대 · 우클릭 이동</span></div>
+  <div class="interior-tools" id="interiorTools" hidden><button data-interior-view="overview">전체 단면</button><button data-interior-view="corridor">1층 복도</button><button data-interior-view="upper">2층 보행로</button><button data-interior-view="exhibit">목재 전시물</button><button id="doorToggle">문 모두 열기</button></div>
   <div class="loading" id="loading">모델을 불러오는 중…</div>
 </main>
 <aside>
@@ -42,7 +45,7 @@ label{display:block;margin:11px 0}input{accent-color:#24583c;margin-right:7px}.d
     <label><input type="checkbox" id="brand" checked>브랜드 표시</label>
     <div class="downloads"><a class="download" id="glb" download>GLB 받기</a><a class="download" id="blend" download>Blender 원본</a></div>
     <p><a id="renderLink" target="_blank">고해상도 렌더 보기 ↗</a></p>
-    <p class="note">1 단위 = 1m. 미니어처 건축 에셋입니다. 수산시장 내부는 반투명 수조와 난간이 있는 별도 맵입니다. 모던 주택·코너 상가·AEKI·VOVOL·카지노는 반투명 유리와 장식용 실내를 포함합니다. 다른 건물은 불투명 유리 재질입니다. 사진 기반의 게임용 해석형 모델입니다.</p>
+    <p class="note">1 단위 = 1m. 미니어처 건축 에셋입니다. 수산시장·서대문형무소·DDP 내부는 별도 맵입니다. DDP 내부는 반투명 창과 발광 조명을 포함합니다. 모던 주택·코너 상가·AEKI·VOVOL·카지노는 반투명 유리와 장식용 실내를 포함합니다. 사진 기반의 게임용 해석형 모델입니다.</p>
     <p id="error" role="alert"></p>
   </div>
 </aside>
@@ -66,7 +69,11 @@ const items=[
  ['noryangjin_market_interior','노량진 수산시장 내부','판매대 12곳과 수조, 보라색 간판, 복층 통로와 계단'],
  ['yi_sun_sin_statue','충무공 이순신 동상','장검과 갑옷, 높은 석조 받침대와 거북선 장식'],
  ['king_sejong_statue','세종대왕 동상','펼친 손과 책, 왕의 예복과 청동 의자'],
- ['dongnimmun_gate','독립문','석조 아치 통로, 상단 돌난간과 앞쪽 돌기둥 두 개']
+ ['dongnimmun_gate','독립문','석조 아치 통로, 상단 돌난간과 앞쪽 돌기둥 두 개'],
+ ['seodaemun_prison','서대문형무소 역사관','붉은 벽돌, 삼각 박공과 아치창이 있는 정면 건물'],
+ ['ddp','DDP · 동대문디자인플라자','은색 곡면 외피, 옥상 정원과 굽은 진입로'],
+ ['seodaemun_prison_interior','서대문형무소 내부','감방 28실, 복층 보행로와 계단, 분리된 문 31개'],
+ ['ddp_interior','DDP 내부','지그재그 조명 로비, 대형 전시홀과 곡선 계단 아트리움']
 ];
 const $=id=>document.getElementById(id), canvas=$('canvas');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
@@ -87,14 +94,23 @@ const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;cont
 controls.minDistance=10;controls.maxDistance=130;controls.autoRotateSpeed=.7;
 let model,request=0,bounds,center=new THREE.Vector3(),current=items[0][0];
 const loader=new GLTFLoader();
+let interiorView='overview',doorData=[],allDoorsOpen=false;
+const interiorLights=new THREE.Group();scene.add(interiorLights);
+for(const z of [16,10,4,-2,-8,-14]){const light=new THREE.PointLight(0xffd9a7,35,15,2);light.position.set(0,6.15,z);interiorLights.add(light);}
+interiorLights.visible=false;
+const ddpLights=new THREE.Group();scene.add(ddpLights);
+for(const [x,y,z,power] of [[-15,8,-8,100],[-5,8,9,100],[-15,7,-8,130],[-4,7,-8,130],[14,12,0,180],[14,7,-10,90]]){
+ const light=new THREE.PointLight(0xf2f7ff,power,30,2);light.position.set(x,y,z);ddpLights.add(light);
+}ddpLights.visible=false;
+const isInterior=()=>['seodaemun_prison_interior','ddp_interior'].includes(current);
 function dispose(group){group.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const m of [o.material].flat()){for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose();}}});}
 function reset(){
  if(!bounds)return;bounds.getCenter(center);const size=bounds.getSize(new THREE.Vector3());
  let fit=Math.max(size.x,size.z,size.y)*1.62;
  controls.target.set(center.x,Math.max(2,size.y*.28),center.z);
  const isStatue=current.endsWith('_statue')||current==='dongnimmun_gate';
- const direction=new THREE.Vector3(isStatue?.25:['urban_corner_clinic','noryangjin_fish_market'].includes(current)?-.66:.66,isStatue?.24:current==='noryangjin_market_interior'?1.05:.64,1).normalize();
- if(['urban_corner_clinic','aeki_furniture_store','vovol_car_showroom','crimson_casino','noryangjin_fish_market','noryangjin_market_interior','yi_sun_sin_statue','king_sejong_statue','dongnimmun_gate'].includes(current)){
+ const direction=new THREE.Vector3((isStatue||current==='seodaemun_prison')?.25:['urban_corner_clinic','noryangjin_fish_market'].includes(current)?-.66:.66,(isStatue||current==='seodaemun_prison')?.24:['noryangjin_market_interior','seodaemun_prison_interior','ddp_interior'].includes(current)?1.05:.64,1).normalize();
+ if(['urban_corner_clinic','aeki_furniture_store','vovol_car_showroom','crimson_casino','noryangjin_fish_market','noryangjin_market_interior','yi_sun_sin_statue','king_sejong_statue','dongnimmun_gate','seodaemun_prison','ddp','seodaemun_prison_interior','ddp_interior'].includes(current)){
   controls.target.copy(center);
   const right=new THREE.Vector3().crossVectors(camera.up,direction).normalize();
   const up=new THREE.Vector3().crossVectors(direction,right).normalize();
@@ -116,6 +132,7 @@ function visibility(){
   if(o.name.startsWith('GEO-SITE'))visible&&=$('site').checked;
   if(o.name.startsWith('GEO-DT_PROPS'))visible&&=$('props').checked;
   if(o.name.includes('BRANDING')||o.name.endsWith('-logo'))visible&&=$('brand').checked;
+  if(isInterior()&&interiorView==='overview'&&/^GEO-(ROOF|OUTER_WALLS|SKYLIGHTS|TRUSSES|CEILING_LIGHTS|HALL_LIGHTS|CEILING_FIXTURES|OUTER_SIGNAGE)-/.test(o.name))visible=false;
   o.visible=visible;
  });
 }
@@ -124,11 +141,26 @@ async function load(i){
  $('loading').hidden=false;$('error').textContent='';
  document.querySelectorAll('.asset').forEach((b,j)=>{b.classList.toggle('active',i===j);b.setAttribute('aria-pressed',String(i===j));});
  try{
-  const [gltf,info]=await Promise.all([loader.loadAsync('/exports/'+id+'.glb'),fetch('/exports/'+id+'.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json();})]);
+  const [gltf,info,navigation]=await Promise.all([loader.loadAsync('/exports/'+id+'.glb'),fetch('/exports/'+id+'.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json();}),id==='seodaemun_prison_interior'?fetch('/exports/'+id+'.navigation.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json();}):Promise.resolve(null)]);
   if(token!==request){dispose(gltf.scene);return;}
   if(model){scene.remove(model);dispose(model);}
   model=gltf.scene;model.traverse(o=>{if(o.isMesh){o.castShadow=![o.material].flat().some(m=>m.transparent);o.receiveShadow=true;}});scene.add(model);
+  interiorView='overview';doorData=navigation?.doors||[];allDoorsOpen=false;$('doorToggle').textContent='문 모두 열기';
+  $('interiorTools').hidden=!isInterior();interiorLights.visible=id==='seodaemun_prison_interior';ddpLights.visible=id==='ddp_interior';
+  $('doorToggle').hidden=id!=='seodaemun_prison_interior';
+  const viewLabels=id==='ddp_interior'?['전체 단면','로비','계단 아트리움','전시홀']:['전체 단면','1층 복도','2층 보행로','목재 전시물'];
+  document.querySelectorAll('[data-interior-view]').forEach((b,j)=>{b.textContent=viewLabels[j];b.setAttribute('aria-pressed',String(j===0));});
+  canvas.parentElement.classList.toggle('interior-mode',isInterior());
+  controls.minDistance=isInterior()?.25:10;
+  controls.maxPolarAngle=Math.PI*.485;
+  camera.fov=38;camera.updateProjectionMatrix();
+  controls.maxDistance=id.startsWith('ddp')?300:130;
   bounds=new THREE.Box3().setFromObject(model);reset();visibility();
+  const shadowExtent=id==='ddp'?70:30;
+  Object.assign(sun.shadow.camera,{left:-shadowExtent,right:shadowExtent,top:shadowExtent,bottom:-shadowExtent,far:id==='ddp'?240:100});
+  sun.position.set(id==='ddp'?-45:-15,id==='ddp'?90:30,id==='ddp'?60:20);
+  sun.shadow.normalBias=id==='ddp'?.10:.025;
+  sun.shadow.camera.updateProjectionMatrix();
   $('name').textContent=title;$('subtitle').textContent=desc;
   $('tris').textContent=info.triangles.toLocaleString();$('size').textContent=(info.glb_bytes/1048576).toFixed(2)+' MB';
   $('dims').textContent=info.dimensions_blender_xyz_m.map(v=>v.toFixed(1)).join(' × ')+' m';
@@ -140,9 +172,21 @@ async function load(i){
 items.forEach((item,i)=>{const b=document.createElement('button');b.className='asset';
  b.innerHTML='<span class="num">'+String(i+1).padStart(2,'0')+'</span><span>'+item[1]+'<small>'+item[2]+'</small></span>';
  b.addEventListener('click',()=>load(i));$('assets').appendChild(b);});
-$('reset').onclick=reset;$('rotate').onclick=()=>{controls.autoRotate=!controls.autoRotate;$('rotate').setAttribute('aria-pressed',String(controls.autoRotate));$('rotate').textContent=controls.autoRotate?'회전 멈춤':'자동 회전';};
+function setInteriorView(mode){
+ interiorView=mode;
+ camera.fov=current==='ddp_interior'&&mode!=='overview'?72:38;camera.updateProjectionMatrix();
+ controls.maxPolarAngle=mode==='overview'?Math.PI*.485:Math.PI-.05;
+ if(mode==='overview'){reset();}else{
+ const views=current==='ddp_interior'?{corridor:[[-17,2.05,14],[-1,4.1,1.5]],upper:[[20.6,11.8,-13.3],[13,4,3]],exhibit:[[2,1.75,-3],[-15,3,-11]]}:{corridor:[[.12,1.7,13.65],[0,3.25,-9]],upper:[[0,5.25,14.9],[0,5.65,-12]],exhibit:[[-1.9,1.9,21],[-4.25,1.28,17.5]]};
+ camera.position.set(...views[mode][0]);controls.target.set(...views[mode][1]);controls.update();
+ }visibility();
+ document.querySelectorAll('[data-interior-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.interiorView===mode)));
+}
+document.querySelectorAll('[data-interior-view]').forEach(b=>b.onclick=()=>setInteriorView(b.dataset.interiorView));
+$('doorToggle').onclick=()=>{allDoorsOpen=!allDoorsOpen;for(const d of doorData){const leaf=model.getObjectByName(d.id);if(leaf)leaf.quaternion.setFromAxisAngle(new THREE.Vector3(0,1,0),allDoorsOpen?d.open_angle:d.closed_angle);}$('doorToggle').textContent=allDoorsOpen?'문 모두 닫기':'문 모두 열기';};
+$('reset').onclick=()=>{if(isInterior())setInteriorView('overview');else reset();};$('rotate').onclick=()=>{controls.autoRotate=!controls.autoRotate;$('rotate').setAttribute('aria-pressed',String(controls.autoRotate));$('rotate').textContent=controls.autoRotate?'회전 멈춤':'자동 회전';};
 for(const id of ['site','props','brand'])$(id).addEventListener('change',visibility);
-new ResizeObserver(()=>{const r=canvas.parentElement.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();if(['urban_corner_clinic','aeki_furniture_store','vovol_car_showroom','crimson_casino','noryangjin_fish_market','noryangjin_market_interior','yi_sun_sin_statue','king_sejong_statue','dongnimmun_gate'].includes(current))reset();}).observe(canvas.parentElement);
+new ResizeObserver(()=>{const r=canvas.parentElement.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();if(isInterior())setInteriorView(interiorView);else if(['urban_corner_clinic','aeki_furniture_store','vovol_car_showroom','crimson_casino','noryangjin_fish_market','noryangjin_market_interior','yi_sun_sin_statue','king_sejong_statue','dongnimmun_gate','seodaemun_prison','ddp'].includes(current))reset();}).observe(canvas.parentElement);
 renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
 const requestedAsset=new URLSearchParams(location.search).get('asset');
 load(Math.max(0,items.findIndex(item=>item[0]===requestedAsset)));

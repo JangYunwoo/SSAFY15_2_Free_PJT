@@ -1,6 +1,6 @@
 # 서울섬 건물 에셋
 
-스타벅스 DT 3종, 한국은행 구 본관, 모던 미용실, 도심 코너 상가, AEKI 가구 매장, VOVOL 자동차 전시장, 카지노, 노량진 수산시장 외관·내부 맵, 광화문광장 동상 2종, 독립문으로 구성한 게임용 에셋 총 14종.
+스타벅스 DT 3종, 한국은행 구 본관, 모던 미용실, 도심 코너 상가, AEKI 가구 매장, VOVOL 자동차 전시장, 카지노, 노량진 수산시장 외관·내부 맵, 광화문광장 동상 2종, 독립문, 서대문형무소 역사관, DDP, 서대문형무소 내부, DDP 내부 맵으로 구성한 게임용 에셋 총 18종.
 사용자가 선택한 **깔끔한 반실사·미니어처** 스타일로 Blender 5.2.2 LTS에서 제작했다.
 
 | 에셋 | 특징 | 게임 모델 | Blender 원본 |
@@ -19,6 +19,10 @@
 | 충무공 이순신 동상 | 투구·갑옷과 장검, 높은 석조 받침대, 거북선과 북 | [GLB](exports/yi_sun_sin_statue.glb) | [BLEND](sources/yi_sun_sin_statue.blend) |
 | 세종대왕 동상 | 앉은 자세, 펼친 손과 책, 청동 의자와 예복 | [GLB](exports/king_sejong_statue.glb) | [BLEND](sources/king_sejong_statue.blend) |
 | 독립문 | 석조 아치 통로, 상단 돌난간, 앞쪽 돌기둥 2개와 보도 | [GLB](exports/dongnimmun_gate.glb) | [BLEND](sources/dongnimmun_gate.blend) |
+| 서대문형무소 역사관 | 붉은 벽돌, 중앙 박공, 아치창, 현관 계단과 깃대 | [GLB](exports/seodaemun_prison.glb) | [BLEND](sources/seodaemun_prison.blend) |
+| DDP | 은색 곡면 외피, 옥상 정원, 곡선 유리 하부와 진입로 | [GLB](exports/ddp.glb) | [BLEND](sources/ddp.blend) |
+| 서대문형무소 내부 | 감방 28실, 복층 복도, 경첩 문 31개, 목재 독방 전시물 | [GLB](exports/seodaemun_prison_interior.glb) | [BLEND](sources/seodaemun_prison_interior.blend) |
+| DDP 내부 | 지그재그 조명 로비, 전시홀, 곡선 난간과 목재 계단 아트리움 | [GLB](exports/ddp_interior.glb) | [BLEND](sources/ddp_interior.blend) |
 
 ## 파일 구성
 
@@ -27,8 +31,8 @@ seoul-buildings/
 ├─ README.md          # 에셋 목록과 사용법
 ├─ viewer.html        # 전체 모델 3D 뷰어
 ├─ serve.mjs          # 로컬 뷰어 실행
-├─ exports/           # 게임용 GLB 14종, 모델 정보와 내부 맵 동선 JSON
-├─ sources/           # 편집 가능한 Blender 원본 14종
+├─ exports/           # 게임용 GLB 18종, 모델 정보와 내부 맵 동선 JSON
+├─ sources/           # 편집 가능한 Blender 원본 18종
 ├─ renders/           # 모델 렌더와 브라우저 검수 이미지
 ├─ references/        # 제작 참고 원본 이미지
 ├─ scripts/           # 생성·마무리·검증 스크립트
@@ -48,7 +52,7 @@ seoul-buildings/
 
 세부 설명: [미용실](docs/VILLA_README.md), [병원](docs/CLINIC_README.md),
 [AEKI](docs/AEKI_README.md), [VOVOL](docs/VOVOL_README.md), [카지노](docs/CASINO_README.md).
-[독립문](docs/DONGNIMMUN_README.md).
+[독립문](docs/DONGNIMMUN_README.md), [서대문형무소 역사관](docs/SEODAEMUN_README.md), [DDP](docs/DDP_README.md), [서대문형무소 내부](docs/PRISON_INTERIOR_README.md).
 [제작 기준](docs/DESIGN.md)과 [검수 기록](docs/QA.md)도 함께 보관한다.
 
 ## 바로 보기
@@ -123,6 +127,7 @@ VOVOL 전시장은 `scripts/build_vovol_showroom.py`를 지정한다. 주·야�
 카지노는 `scripts/build_casino.py`를 지정한다. 구성과 발광 설정은 [CASINO_README.md](docs/CASINO_README.md)를 참고한다.
 노량진 수산시장은 `scripts/build_noryangjin_market.py`를 지정한다. 구성은 [MARKET_README.md](docs/MARKET_README.md)를 참고한다.
 수산시장 내부는 `scripts/build_market_interior.py`를 지정한다. 충돌·복층 처리와 스폰 정보는 [MARKET_INTERIOR_README.md](docs/MARKET_INTERIOR_README.md)를 참고한다.
+DDP 내부는 `scripts/build_ddp_interior.py`를 지정한다. 공간 구성·발광·동선 정보는 [DDP_INTERIOR_README.md](docs/DDP_INTERIOR_README.md)를 참고한다.
 광화문광장 동상은 `scripts/build_gwanghwamun_statues.py -- yi_sun_sin_statue` 또는 `-- king_sejong_statue`를 사용한다. [동상 사용 안내](docs/GWANGHWAMUN_STATUES_README.md)를 참고한다.
 각 `exports/*.json`에는 실제 삼각형 수, 파일 크기, 치수가 기록된다.
 `reports/validation.json`에는 내보낸 GLB를 Blender로 다시 불러와 검사한 결과가 기록된다.

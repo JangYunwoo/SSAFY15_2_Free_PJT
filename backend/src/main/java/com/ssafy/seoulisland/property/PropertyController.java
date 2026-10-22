@@ -41,7 +41,11 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 public class PropertyController {
     private final PropertyService properties;
     private final PropertyEconomyService economy;
-    public PropertyController(PropertyService properties, PropertyEconomyService economy) { this.properties = properties; this.economy = economy; }
+    private final PropertyDevelopment development;
+    private final PropertyVisits visits;
+    public PropertyController(PropertyService properties, PropertyEconomyService economy, PropertyDevelopment development, PropertyVisits visits) {
+        this.properties = properties; this.economy = economy; this.development = development; this.visits = visits;
+    }
     private UUID account(Authentication auth) { return ((com.ssafy.seoulisland.identity.auth.PlayerPrincipal) auth.getPrincipal()).accountId(); }
 
     record Enter(@NotNull Map<String, Object> returnPosition) {
@@ -60,8 +64,30 @@ public class PropertyController {
         @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key, Object value) { throw new IllegalArgumentException("알 수 없는 필드: " + key); }
     }
 
+    record Build(@NotNull @Size(max=24) String templateCode) {
+        @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key,Object value) { throw new IllegalArgumentException("알 수 없는 필드: "+key); }
+    }
+    record Visit(@NotNull @Size(max=32) String code) {
+        @com.fasterxml.jackson.annotation.JsonAnySetter public void unknown(String key,Object value) { throw new IllegalArgumentException("알 수 없는 필드: "+key); }
+    }
+    @GetMapping("/property-building-templates") Object templates() { return Map.of("items",development.templates()); }
+    @PostMapping("/me/properties/{propertyId}/build")
+    ResponseEntity<?> build(Authentication auth,@PathVariable UUID propertyId,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody Build body) {
+        var r=development.build(account(auth),propertyId,body.templateCode(),key);
+        return ResponseEntity.status(r.status()).body(r.body());
+    }
+    @PostMapping("/spaces/{spaceId}/invitations")
+    Object invite(Authentication auth,@PathVariable UUID spaceId,@RequestBody(required=false) String body) {
+        if (body!=null && !body.isBlank()) throw new ApiProblem(400,"INVALID_REQUEST","초대 발급에는 본문을 보내지 않습니다.");
+        return visits.invite(account(auth),spaceId);
+    }
+    @DeleteMapping("/spaces/{spaceId}/invitations")
+    ResponseEntity<?> revoke(Authentication auth,@PathVariable UUID spaceId) { visits.revoke(account(auth),spaceId); return ResponseEntity.noContent().build(); }
+    @PostMapping("/property-visits") Object visit(Authentication auth,@Valid @RequestBody Visit body) { return visits.redeem(account(auth),body.code()); }
+
     @GetMapping("/properties") Object parcels(Authentication auth) { return economy.parcels(account(auth)); }
     @GetMapping("/properties/{parcelId}") Object parcel(Authentication auth, @PathVariable UUID parcelId) { return economy.parcel(account(auth), parcelId); }
+    @GetMapping("/properties/{parcelId}/market") Object market(Authentication auth, @PathVariable UUID parcelId) { return economy.market(account(auth), parcelId); }
     @GetMapping("/me/properties") Object mine(Authentication auth) { return economy.mine(account(auth)); }
     @GetMapping("/me/property-transfers") Object transfers(Authentication auth) { return economy.history(account(auth)); }
 

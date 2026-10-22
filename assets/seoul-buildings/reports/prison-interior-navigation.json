@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "route_floor_samples": 88,
+  "door_pivots": 31,
+  "rooms": 28,
+  "scope": "Static route raycasts; engine physics and moving doors require integration."
+}

@@ -1,0 +1,27 @@
+{
+  "asset": "ddp_exterior",
+  "blender": "5.2.2 LTS",
+  "triangles": 34878,
+  "render_meshes": 23,
+  "glb_bytes": 1447708,
+  "dimensions_blender_xyz_m": [
+    94.0,
+    76.0,
+    14.711
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-inspired miniature exterior, not an exact architectural survey or complete interior.",
+    "Continuous asymmetric crescent shell, recessed glazing, green rooftop islands and curved approaches.",
+    "Separate SHELL, GLAZING, ROOF_GARDENS, ROOF_PATHS, ENTRANCES, RAMPS, SITE and SITE_DETAILS groups.",
+    "Authored embedded aluminium panel texture; no source-photo pixels or watermarks.",
+    "No physics colliders, navigation mesh, playable interior or game placement."
+  ],
+  "legacy_id": "ddp",
+  "variant": "exterior",
+  "provenance": "Previously authored photo rebuild; reviewed against Google references and included unchanged.",
+  "source_original": "assets/seoul-buildings/ddp"
+}

@@ -1,0 +1,993 @@
+{
+  "version": 2,
+  "style": "clean semi-realistic miniature",
+  "source_date": "2026-10-21",
+  "assets": [
+    {
+      "id": "coex",
+      "title": "코엑스 · 별마당도서관",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%BD%94%EC%97%91%EC%8A%A4%20%EC%99%B8%EA%B4%80%20%EB%B3%84%EB%A7%88%EB%8B%B9%EB%8F%84%EC%84%9C%EA%B4%80%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "둥근 유리 입면과 수평 전시관, 입구 캐노피를 가진 코엑스 동문 재해석.",
+      "interiorDescription": "둥근 목재 서가 2개와 독서 테이블, 복층 갤러리와 접근 계단.",
+      "legacy_half_extent_xz": [
+        3.6,
+        4.4
+      ],
+      "runtime_replaced": false,
+      "recommended_uniform_scale": 0.23226,
+      "variants": {
+        "exterior": {
+          "glb": "exports/coex_exterior.glb",
+          "blend": "sources/coex_exterior.blend",
+          "preview": "renders/coex_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/coex_interior.glb",
+          "blend": "sources/coex_interior.blend",
+          "preview": "renders/coex_interior.png"
+        }
+      },
+      "provenance": "new_photo_rebuild"
+    },
+    {
+      "id": "artscenter",
+      "title": "예술의전당",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%98%88%EC%88%A0%EC%9D%98%EC%A0%84%EB%8B%B9%20%EC%98%A4%ED%8E%98%EB%9D%BC%ED%95%98%EC%9A%B0%EC%8A%A4%20%EC%99%B8%EA%B4%80%20%EB%A1%9C%EB%B9%84",
+      "exteriorDescription": "넓은 처마와 원형 열주, 갓 모양의 지붕을 살린 공연 시설.",
+      "interiorDescription": "목재 무대와 붉은 객석, 매표 카운터가 있는 공연장·로비 축약 공간.",
+      "legacy_half_extent_xz": [
+        3.4,
+        2.6
+      ],
+      "runtime_replaced": false,
+      "recommended_uniform_scale": 0.208,
+      "variants": {
+        "exterior": {
+          "glb": "exports/artscenter_exterior.glb",
+          "blend": "sources/artscenter_exterior.blend",
+          "preview": "renders/artscenter_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/artscenter_interior.glb",
+          "blend": "sources/artscenter_interior.blend",
+          "preview": "renders/artscenter_interior.png"
+        }
+      },
+      "provenance": "new_photo_rebuild"
+    },
+    {
+      "id": "gimpo",
+      "title": "김포공항",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EA%B9%80%ED%8F%AC%EA%B3%B5%ED%95%AD%20%EC%B2%AD%EC%82%AC%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80%20%EC%B6%9C%EA%B5%AD%EC%9E%A5",
+      "exteriorDescription": "길게 펼쳐진 유리 청사와 들린 지붕, 차로와 승하차 캐노피.",
+      "interiorDescription": "8개 체크인 카운터, 안내 표지와 대기 좌석, 대기줄 구획.",
+      "legacy_half_extent_xz": [
+        7,
+        3.5
+      ],
+      "runtime_replaced": false,
+      "recommended_uniform_scale": 0.31818,
+      "variants": {
+        "exterior": {
+          "glb": "exports/gimpo_exterior.glb",
+          "blend": "sources/gimpo_exterior.blend",
+          "preview": "renders/gimpo_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/gimpo_interior.glb",
+          "blend": "sources/gimpo_interior.blend",
+          "preview": "renders/gimpo_interior.png"
+        }
+      },
+      "provenance": "new_photo_rebuild"
+    },
+    {
+      "id": "botanic",
+      "title": "서울식물원",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%84%9C%EC%9A%B8%EC%8B%9D%EB%AC%BC%EC%9B%90%20%EC%98%A8%EC%8B%A4%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "오목한 접시 모양 지붕과 방사형 구조를 가진 식물원 온실.",
+      "interiorDescription": "온실 골조 아래 연못과 식재 구역, 순환 보행로를 배치한 컷어웨이.",
+      "legacy_half_extent_xz": [
+        3,
+        2.4
+      ],
+      "runtime_replaced": false,
+      "recommended_uniform_scale": 0.2,
+      "variants": {
+        "exterior": {
+          "glb": "exports/botanic_exterior.glb",
+          "blend": "sources/botanic_exterior.blend",
+          "preview": "renders/botanic_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/botanic_interior.glb",
+          "blend": "sources/botanic_interior.blend",
+          "preview": "renders/botanic_interior.png"
+        }
+      },
+      "provenance": "new_photo_rebuild"
+    },
+    {
+      "id": "seongsu",
+      "title": "성수 창고 카페",
+      "category": "상점·거리·주택",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%84%B1%EC%88%98%EB%8F%99%20%EB%8C%80%EB%A6%BC%EC%B0%BD%EA%B3%A0%20%EC%B9%B4%ED%8E%98%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "붉은 벽돌과 박공지붕, 큰 철제 창을 갖춘 성수동 공장형 카페.",
+      "interiorDescription": "노출 철골 트러스와 긴 테이블, 커피 바와 실내 나무.",
+      "legacy_half_extent_xz": [
+        3,
+        1.8
+      ],
+      "runtime_replaced": false,
+      "recommended_uniform_scale": 0.18,
+      "variants": {
+        "exterior": {
+          "glb": "exports/seongsu_exterior.glb",
+          "blend": "sources/seongsu_exterior.blend",
+          "preview": "renders/seongsu_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/seongsu_interior.glb",
+          "blend": "sources/seongsu_interior.blend",
+          "preview": "renders/seongsu_interior.png"
+        }
+      },
+      "provenance": "new_photo_rebuild"
+    },
+    {
+      "id": "myeongdong",
+      "title": "명동 쇼핑거리",
+      "category": "상점·거리·주택",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EB%AA%85%EB%8F%99%20%EC%87%BC%ED%95%91%EA%B1%B0%EB%A6%AC%20%EC%83%81%EC%A0%90%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "높이가 다른 상점군과 돌출 간판, 중앙 보행 거리를 조합한 블록.",
+      "interiorDescription": "진열 선반과 화장품 매대, 계산대를 가진 소매점.",
+      "legacy_half_extent_xz": [
+        2.6,
+        1.6
+      ],
+      "runtime_replaced": false,
+      "recommended_uniform_scale": 0.13333,
+      "variants": {
+        "exterior": {
+          "glb": "exports/myeongdong_exterior.glb",
+          "blend": "sources/myeongdong_exterior.blend",
+          "preview": "renders/myeongdong_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/myeongdong_interior.glb",
+          "blend": "sources/myeongdong_interior.blend",
+          "preview": "renders/myeongdong_interior.png"
+        }
+      },
+      "provenance": "new_photo_rebuild"
+    },
+    {
+      "id": "boutique",
+      "title": "성수 편집숍",
+      "category": "상점·거리·주택",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%84%B1%EC%88%98%EB%8F%99%20%ED%8E%B8%EC%A7%91%EC%83%B5%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80%20%EC%98%B7%EA%B1%B8%EC%9D%B4",
+      "exteriorDescription": "큰 쇼윈도와 밝은 입면으로 구성한 2층 의류 편집숍.",
+      "interiorDescription": "의류 행거와 접은 옷 진열대, 계산대와 피팅룸 커튼.",
+      "legacy_half_extent_xz": [
+        2.6,
+        2.2
+      ],
+      "runtime_replaced": false,
+      "recommended_uniform_scale": 0.27368,
+      "variants": {
+        "exterior": {
+          "glb": "exports/boutique_exterior.glb",
+          "blend": "sources/boutique_exterior.blend",
+          "preview": "renders/boutique_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/boutique_interior.glb",
+          "blend": "sources/boutique_interior.blend",
+          "preview": "renders/boutique_interior.png"
+        }
+      },
+      "provenance": "new_photo_rebuild"
+    },
+    {
+      "id": "myhome",
+      "title": "중정 주택",
+      "category": "상점·거리·주택",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%ED%95%9C%EA%B5%AD%20%EC%A4%91%EC%A0%95%20%EB%8B%A8%EB%8F%85%EC%A3%BC%ED%83%9D%20%EC%99%B8%EA%B4%80%20%EA%B1%B0%EC%8B%A4%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "세 동이 중정을 감싸는 주택과 목재 데크, 중앙 나무.",
+      "interiorDescription": "소파가 있는 거실과 주방·식탁, 유리 너머의 작은 중정.",
+      "legacy_half_extent_xz": [
+        2.6,
+        2.2
+      ],
+      "runtime_replaced": false,
+      "recommended_uniform_scale": 0.20952,
+      "variants": {
+        "exterior": {
+          "glb": "exports/myhome_exterior.glb",
+          "blend": "sources/myhome_exterior.blend",
+          "preview": "renders/myhome_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/myhome_interior.glb",
+          "blend": "sources/myhome_interior.blend",
+          "preview": "renders/myhome_interior.png"
+        }
+      },
+      "provenance": "new_photo_rebuild"
+    },
+    {
+      "id": "seoulforest",
+      "title": "서울숲",
+      "category": "공원·야외 시설",
+      "interior": false,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%84%9C%EC%9A%B8%EC%88%B2%20%EA%B3%B5%EC%9B%90%20%EC%97%B0%EB%AA%BB%20%EC%82%B0%EC%B1%85%EB%A1%9C%20%EB%B0%A9%EB%AC%B8%EC%9E%90%EC%84%BC%ED%84%B0",
+      "exteriorDescription": "나무길과 연못, 목재 보행교, 휴식 벤치를 배치한 공원.",
+      "interiorDescription": "야외 시설로, 별도 실내 모델이 없습니다.",
+      "legacy_half_extent_xz": [
+        5,
+        3.5
+      ],
+      "runtime_replaced": false,
+      "recommended_uniform_scale": 0.30435,
+      "variants": {
+        "exterior": {
+          "glb": "exports/seoulforest_exterior.glb",
+          "blend": "sources/seoulforest_exterior.blend",
+          "preview": "renders/seoulforest_exterior.png"
+        }
+      },
+      "provenance": "new_photo_rebuild"
+    },
+    {
+      "id": "childrenpark",
+      "title": "어린이대공원",
+      "category": "공원·야외 시설",
+      "interior": false,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%84%9C%EC%9A%B8%20%EC%96%B4%EB%A6%B0%EC%9D%B4%EB%8C%80%EA%B3%B5%EC%9B%90%20%EC%A0%95%EB%AC%B8%20%EB%86%80%EC%9D%B4%ED%84%B0%20%ED%9A%8C%EC%A0%84%EB%AA%A9%EB%A7%88",
+      "exteriorDescription": "회전목마와 놀이시설, 출입구와 교차 산책로로 구성한 공원.",
+      "interiorDescription": "야외 시설로, 별도 실내 모델이 없습니다.",
+      "legacy_half_extent_xz": [
+        4,
+        3.5
+      ],
+      "runtime_replaced": false,
+      "recommended_uniform_scale": 0.28571,
+      "variants": {
+        "exterior": {
+          "glb": "exports/childrenpark_exterior.glb",
+          "blend": "sources/childrenpark_exterior.blend",
+          "preview": "renders/childrenpark_exterior.png"
+        }
+      },
+      "provenance": "new_photo_rebuild"
+    },
+    {
+      "id": "rosepark",
+      "title": "중랑 장미공원",
+      "category": "공원·야외 시설",
+      "interior": false,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%A4%91%EB%9E%91%20%EC%9E%A5%EB%AF%B8%EA%B3%B5%EC%9B%90%20%EC%9E%A5%EB%AF%B8%ED%84%B0%EB%84%90%20%EC%A0%95%EC%9B%90",
+      "exteriorDescription": "반복되는 아치와 장미 덩굴, 긴 꽃밭 산책로.",
+      "interiorDescription": "야외 시설로, 별도 실내 모델이 없습니다.",
+      "legacy_half_extent_xz": [
+        1.8,
+        5
+      ],
+      "runtime_replaced": false,
+      "recommended_uniform_scale": 0.2,
+      "variants": {
+        "exterior": {
+          "glb": "exports/rosepark_exterior.glb",
+          "blend": "sources/rosepark_exterior.blend",
+          "preview": "renders/rosepark_exterior.png"
+        }
+      },
+      "provenance": "new_photo_rebuild"
+    },
+    {
+      "id": "olympic",
+      "title": "올림픽공원 평화의문",
+      "category": "공원·야외 시설",
+      "interior": false,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%98%AC%EB%A6%BC%ED%94%BD%EA%B3%B5%EC%9B%90%20%ED%8F%89%ED%99%94%EC%9D%98%EB%AC%B8%20%EA%B4%91%EC%9E%A5",
+      "exteriorDescription": "날개형 지붕과 높은 기둥, 열린 광장과 깃대를 갖춘 평화의문.",
+      "interiorDescription": "야외 시설로, 별도 실내 모델이 없습니다.",
+      "legacy_half_extent_xz": [
+        6.5,
+        5
+      ],
+      "runtime_replaced": false,
+      "recommended_uniform_scale": 0.35714,
+      "variants": {
+        "exterior": {
+          "glb": "exports/olympic_exterior.glb",
+          "blend": "sources/olympic_exterior.blend",
+          "preview": "renders/olympic_exterior.png"
+        }
+      },
+      "provenance": "new_photo_rebuild",
+      "extra_outside_requested_categories": true
+    },
+    {
+      "id": "ddp",
+      "title": "동대문디자인플라자",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=DDP%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80%20%EA%B3%84%EB%8B%A8",
+      "exteriorDescription": "연속된 비대칭 은색 곡면과 잔디 지붕, 곡선 진입로.",
+      "interiorDescription": "로비·전시홀·조형 계단으로 연결된 내부. 이전 사진 기반 리뉴얼 원본을 재검토하여 수록.",
+      "legacy_half_extent_xz": [
+        3.2,
+        2.3
+      ],
+      "runtime_replaced": false,
+      "provenance": "previous_photo_rebuild_reviewed_and_reused",
+      "variants": {
+        "exterior": {
+          "glb": "exports/ddp_exterior.glb",
+          "blend": "sources/ddp_exterior.blend",
+          "preview": "renders/ddp_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/ddp_interior.glb",
+          "blend": "sources/ddp_interior.blend",
+          "preview": "renders/ddp_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.06053
+    },
+    {
+      "id": "namsan",
+      "title": "남산서울타워",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EB%82%A8%EC%82%B0%20%EC%84%9C%EC%9A%B8%ED%83%80%EC%9B%8C%20%EC%99%B8%EA%B4%80%20%EC%A0%84%EB%A7%9D%EB%8C%80%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "가느다란 흰 샤프트와 원형 전망 포드, 빨간색·흰색 안테나.",
+      "interiorDescription": "반원형 파노라마 창, 관람 망원경과 승강기 코어.",
+      "legacy_half_extent_xz": [
+        6.5,
+        6
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/namsan_exterior.glb",
+          "blend": "sources/namsan_exterior.blend",
+          "preview": "renders/namsan_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/namsan_interior.glb",
+          "blend": "sources/namsan_interior.blend",
+          "preview": "renders/namsan_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.54545
+    },
+    {
+      "id": "museum",
+      "title": "국립중앙박물관",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EA%B5%AD%EB%A6%BD%EC%A4%91%EC%95%99%EB%B0%95%EB%AC%BC%EA%B4%80%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80%20%EB%A1%9C%EB%B9%84",
+      "exteriorDescription": "긴 석재 전시동과 가운데 열린 통과 공간, 앞마당 반사 연못.",
+      "interiorDescription": "중앙 석탑을 가진 긴 복층 전시 통로와 유물 진열.",
+      "legacy_half_extent_xz": [
+        4,
+        2.4
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/museum_exterior.glb",
+          "blend": "sources/museum_exterior.blend",
+          "preview": "renders/museum_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/museum_interior.glb",
+          "blend": "sources/museum_interior.blend",
+          "preview": "renders/museum_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.20779
+    },
+    {
+      "id": "worldcup",
+      "title": "서울월드컵경기장",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%84%9C%EC%9A%B8%EC%9B%94%EB%93%9C%EC%BB%B5%EA%B2%BD%EA%B8%B0%EC%9E%A5%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80%20%EA%B4%80%EC%A4%91%EC%84%9D",
+      "exteriorDescription": "기둥과 케이블이 받치는 개방형 막 지붕, 내부 축구장.",
+      "interiorDescription": "지붕을 제거한 관중석·축구 필드 컷어웨이.",
+      "legacy_half_extent_xz": [
+        4.8,
+        4
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/worldcup_exterior.glb",
+          "blend": "sources/worldcup_exterior.blend",
+          "preview": "renders/worldcup_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/worldcup_interior.glb",
+          "blend": "sources/worldcup_interior.blend",
+          "preview": "renders/worldcup_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.26667
+    },
+    {
+      "id": "mokdong",
+      "title": "목동 주거 단지",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EB%AA%A9%EB%8F%99%20%EC%95%84%ED%8C%8C%ED%8A%B8%20%EB%8B%A8%EC%A7%80%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80%20%EA%B1%B0%EC%8B%A4",
+      "exteriorDescription": "높이가 다른 밝은 아파트 3동, 반복 창과 단지 산책로.",
+      "interiorDescription": "넓은 창, 거실 소파와 주방·식탁을 갖춘 주거 공간.",
+      "legacy_half_extent_xz": [
+        3,
+        2
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/mokdong_exterior.glb",
+          "blend": "sources/mokdong_exterior.blend",
+          "preview": "renders/mokdong_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/mokdong_interior.glb",
+          "blend": "sources/mokdong_interior.blend",
+          "preview": "renders/mokdong_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.17391
+    },
+    {
+      "id": "gocheok",
+      "title": "고척스카이돔",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EA%B3%A0%EC%B2%99%EC%8A%A4%EC%B9%B4%EC%9D%B4%EB%8F%94%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "타원형 폐쇄 돔과 둘레 기둥, 입구 표지.",
+      "interiorDescription": "돔을 제거한 야구 필드와 계단형 관중석.",
+      "legacy_half_extent_xz": [
+        3.2,
+        3.2
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/gocheok_exterior.glb",
+          "blend": "sources/gocheok_exterior.blend",
+          "preview": "renders/gocheok_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/gocheok_interior.glb",
+          "blend": "sources/gocheok_interior.blend",
+          "preview": "renders/gocheok_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.18286
+    },
+    {
+      "id": "gasan",
+      "title": "G밸리 가산디지털단지",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EA%B0%80%EC%82%B0%EB%94%94%EC%A7%80%ED%84%B8%EB%8B%A8%EC%A7%80%20%EC%A7%80%EC%8B%9D%EC%82%B0%EC%97%85%EC%84%BC%ED%84%B0%20%EC%99%B8%EA%B4%80%20%EB%A1%9C%EB%B9%84",
+      "exteriorDescription": "유리 커튼월 업무 타워 2동과 저층 포디움.",
+      "interiorDescription": "안내 데스크·대기 좌석·기둥으로 구성한 업무 로비.",
+      "legacy_half_extent_xz": [
+        2.4,
+        2.4
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/gasan_exterior.glb",
+          "blend": "sources/gasan_exterior.blend",
+          "preview": "renders/gasan_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/gasan_interior.glb",
+          "blend": "sources/gasan_interior.blend",
+          "preview": "renders/gasan_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.2087
+    },
+    {
+      "id": "assembly",
+      "title": "국회의사당",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EA%B5%AD%ED%9A%8C%EC%9D%98%EC%82%AC%EB%8B%B9%20%EC%99%B8%EA%B4%80%20%EB%B3%B8%ED%9A%8C%EC%9D%98%EC%9E%A5%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "청록색 돔, 전면 열주와 넓은 계단.",
+      "interiorDescription": "반원형 좌석과 의장석을 갖춘 회의 공간.",
+      "legacy_half_extent_xz": [
+        3,
+        2.4
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/assembly_exterior.glb",
+          "blend": "sources/assembly_exterior.blend",
+          "preview": "renders/assembly_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/assembly_interior.glb",
+          "blend": "sources/assembly_interior.blend",
+          "preview": "renders/assembly_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.1875
+    },
+    {
+      "id": "b63",
+      "title": "63빌딩",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=63%EB%B9%8C%EB%94%A9%20%EC%99%B8%EA%B4%80%20%EC%A0%84%EB%A7%9D%EB%8C%80%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "금색 반사 입면과 촘촘한 수평 띠의 직사각 타워.",
+      "interiorDescription": "유리 파노라마 창과 관람 망원경, 갤러리 패널.",
+      "legacy_half_extent_xz": [
+        1.8,
+        1.8
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/b63_exterior.glb",
+          "blend": "sources/b63_exterior.blend",
+          "preview": "renders/b63_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/b63_interior.glb",
+          "blend": "sources/b63_interior.blend",
+          "preview": "renders/b63_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.15652
+    },
+    {
+      "id": "gangnamstn",
+      "title": "강남역",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EA%B0%95%EB%82%A8%EC%97%AD%20%EC%B6%9C%EC%9E%85%EA%B5%AC%20%EC%97%AD%EC%82%AC%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "아치 캐노피, 계단 입구와 출구 표지.",
+      "interiorDescription": "스크린도어·개찰구·기둥과 점자 유도선.",
+      "legacy_half_extent_xz": [
+        1.6,
+        1.6
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/gangnamstn_exterior.glb",
+          "blend": "sources/gangnamstn_exterior.blend",
+          "preview": "renders/gangnamstn_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/gangnamstn_interior.glb",
+          "blend": "sources/gangnamstn_interior.blend",
+          "preview": "renders/gangnamstn_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.18824
+    },
+    {
+      "id": "ballpark",
+      "title": "잠실야구장",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%9E%A0%EC%8B%A4%EC%95%BC%EA%B5%AC%EC%9E%A5%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80%20%EA%B4%80%EC%A4%91%EC%84%9D",
+      "exteriorDescription": "열린 타원 관중석과 야구 다이아몬드, 전광판.",
+      "interiorDescription": "지붕 띠를 제거해 야구 필드와 관중석을 확인하는 컷어웨이.",
+      "legacy_half_extent_xz": [
+        2.5,
+        2.9
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/ballpark_exterior.glb",
+          "blend": "sources/ballpark_exterior.blend",
+          "preview": "renders/ballpark_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/ballpark_interior.glb",
+          "blend": "sources/ballpark_interior.blend",
+          "preview": "renders/ballpark_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.14286
+    },
+    {
+      "id": "lotte",
+      "title": "롯데월드타워",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EB%A1%AF%EB%8D%B0%EC%9B%94%EB%93%9C%ED%83%80%EC%9B%8C%20%EC%99%B8%EA%B4%80%20%EC%A0%84%EB%A7%9D%EB%8C%80%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "위로 좁아지는 은빛 곡면 타워와 수직 리브.",
+      "interiorDescription": "파노라마 창과 유리 바닥 구역, 전망 망원경.",
+      "legacy_half_extent_xz": [
+        2.2,
+        2.2
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/lotte_exterior.glb",
+          "blend": "sources/lotte_exterior.blend",
+          "preview": "renders/lotte_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/lotte_interior.glb",
+          "blend": "sources/lotte_interior.blend",
+          "preview": "renders/lotte_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.1913
+    },
+    {
+      "id": "sebitseom",
+      "title": "세빛섬",
+      "category": "현대 건축·대형 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%84%B8%EB%B9%9B%EC%84%AC%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "물 위의 타원 파빌리온 3개와 연결 보행교.",
+      "interiorDescription": "수변을 바라보는 긴 창과 카페 테이블, 서비스 카운터.",
+      "legacy_half_extent_xz": [
+        1.6,
+        1
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/sebitseom_exterior.glb",
+          "blend": "sources/sebitseom_exterior.blend",
+          "preview": "renders/sebitseom_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/sebitseom_interior.glb",
+          "blend": "sources/sebitseom_interior.blend",
+          "preview": "renders/sebitseom_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.09091
+    },
+    {
+      "id": "gyeongdong",
+      "title": "경동시장",
+      "category": "상점·거리·주택",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EA%B2%BD%EB%8F%99%EC%8B%9C%EC%9E%A5%20%EC%9E%85%EA%B5%AC%20%EB%82%B4%EB%B6%80%20%EC%83%81%EC%A0%90",
+      "exteriorDescription": "시장 입구와 붉은 차양을 단 양쪽 상점군.",
+      "interiorDescription": "양쪽 약재·곡물 매대와 중앙 통로.",
+      "legacy_half_extent_xz": [
+        3.4,
+        2
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/gyeongdong_exterior.glb",
+          "blend": "sources/gyeongdong_exterior.blend",
+          "preview": "renders/gyeongdong_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/gyeongdong_interior.glb",
+          "blend": "sources/gyeongdong_interior.blend",
+          "preview": "renders/gyeongdong_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.17391
+    },
+    {
+      "id": "itaewon",
+      "title": "이태원 거리",
+      "category": "상점·거리·주택",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%9D%B4%ED%83%9C%EC%9B%90%20%EA%B1%B0%EB%A6%AC%20%EC%88%A0%EC%A7%91%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "벽돌 입면, 야외 테이블과 연결 전구의 펍.",
+      "interiorDescription": "목재 바와 병 진열, 바 스툴·테이블.",
+      "legacy_half_extent_xz": [
+        2.6,
+        1.7
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/itaewon_exterior.glb",
+          "blend": "sources/itaewon_exterior.blend",
+          "preview": "renders/itaewon_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/itaewon_interior.glb",
+          "blend": "sources/itaewon_interior.blend",
+          "preview": "renders/itaewon_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.18889
+    },
+    {
+      "id": "karaoke",
+      "title": "홍대 코인노래방",
+      "category": "상점·거리·주택",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%ED%99%8D%EB%8C%80%20%EC%BD%94%EC%9D%B8%EB%85%B8%EB%9E%98%EB%B0%A9%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "푸른 간판과 큰 입구를 가진 도심 상점.",
+      "interiorDescription": "4개 노래방 구역, 화면·소파·테이블·마이크.",
+      "legacy_half_extent_xz": [
+        1.7,
+        1.4
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/karaoke_exterior.glb",
+          "blend": "sources/karaoke_exterior.blend",
+          "preview": "renders/karaoke_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/karaoke_interior.glb",
+          "blend": "sources/karaoke_interior.blend",
+          "preview": "renders/karaoke_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.15455
+    },
+    {
+      "id": "clawshop",
+      "title": "홍대 인형뽑기 가게",
+      "category": "상점·거리·주택",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%ED%99%8D%EB%8C%80%20%EC%9D%B8%ED%98%95%EB%BD%91%EA%B8%B0%20%EA%B0%80%EA%B2%8C%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "분홍 간판과 발광 입구, 넓은 쇼윈도.",
+      "interiorDescription": "6개 뽑기 기계와 조작 패널, 인형 진열.",
+      "legacy_half_extent_xz": [
+        1.2,
+        1.2
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/clawshop_exterior.glb",
+          "blend": "sources/clawshop_exterior.blend",
+          "preview": "renders/clawshop_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/clawshop_interior.glb",
+          "blend": "sources/clawshop_interior.blend",
+          "preview": "renders/clawshop_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.10909
+    },
+    {
+      "id": "furniture",
+      "title": "논현 가구 쇼룸 · AEKI",
+      "category": "상점·거리·주택",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EB%85%BC%ED%98%84%20%EA%B0%80%EA%B5%AC%EA%B1%B0%EB%A6%AC%20%EA%B0%80%EA%B5%AC%EC%A0%90%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80",
+      "exteriorDescription": "논현 가구거리 사진을 참고한 유리 쇼룸. AEKI 가상 매장명 사용.",
+      "interiorDescription": "소파 세트와 식탁, 진열 선반을 배치한 쇼룸.",
+      "legacy_half_extent_xz": [
+        2.6,
+        2.2
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/furniture_exterior.glb",
+          "blend": "sources/furniture_exterior.blend",
+          "preview": "renders/furniture_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/furniture_interior.glb",
+          "blend": "sources/furniture_interior.blend",
+          "preview": "renders/furniture_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.23636
+    },
+    {
+      "id": "changpowon",
+      "title": "서울창포원",
+      "category": "공원·야외 시설",
+      "interior": false,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%84%9C%EC%9A%B8%EC%B0%BD%ED%8F%AC%EC%9B%90%20%EA%B3%B5%EC%9B%90%20%EC%97%B0%EB%AA%BB%20%EC%82%B0%EC%B1%85%EB%A1%9C",
+      "exteriorDescription": "습지 연못과 꺾인 목재 산책로, 붓꽃 군락.",
+      "interiorDescription": "야외 시설이며 별도 실내 모델이 없습니다.",
+      "legacy_half_extent_xz": [
+        3.5,
+        3
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/changpowon_exterior.glb",
+          "blend": "sources/changpowon_exterior.blend",
+          "preview": "renders/changpowon_exterior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.25
+    },
+    {
+      "id": "hwarangdae",
+      "title": "화랑대 철도공원",
+      "category": "공원·야외 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%ED%99%94%EB%9E%91%EB%8C%80%20%EC%B2%A0%EB%8F%84%EA%B3%B5%EC%9B%90%20%EC%97%AD%EC%82%AC%20%EB%82%B4%EB%B6%80%20%EA%B8%B0%EC%B0%A8",
+      "exteriorDescription": "레일과 전시 객차, 작은 역사와 나무.",
+      "interiorDescription": "마주 보는 긴 좌석과 손잡이 봉을 가진 전시 객차 내부.",
+      "legacy_half_extent_xz": [
+        3.6,
+        1.8
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/hwarangdae_exterior.glb",
+          "blend": "sources/hwarangdae_exterior.blend",
+          "preview": "renders/hwarangdae_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/hwarangdae_interior.glb",
+          "blend": "sources/hwarangdae_interior.blend",
+          "preview": "renders/hwarangdae_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.18947
+    },
+    {
+      "id": "seokchon",
+      "title": "석촌호수",
+      "category": "공원·야외 시설",
+      "interior": false,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%84%9D%EC%B4%8C%ED%98%B8%EC%88%98%20%EC%82%B0%EC%B1%85%EB%A1%9C%20%EC%88%98%EB%B3%80%20%EA%B3%B5%EC%9B%90",
+      "exteriorDescription": "타원형 호수와 순환 산책로, 벚나무와 수변 계단.",
+      "interiorDescription": "야외 시설이며 별도 실내 모델이 없습니다.",
+      "legacy_half_extent_xz": [
+        3.6,
+        2.3
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/seokchon_exterior.glb",
+          "blend": "sources/seokchon_exterior.blend",
+          "preview": "renders/seokchon_exterior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.19167
+    },
+    {
+      "id": "amsa",
+      "title": "암사동 유적",
+      "category": "공원·야외 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EC%95%94%EC%82%AC%EB%8F%99%20%EC%9C%A0%EC%A0%81%20%EC%9B%80%EC%A7%91%20%EB%82%B4%EB%B6%80%20%EC%99%B8%EA%B4%80",
+      "exteriorDescription": "짚 지붕 움집 3개와 연결 길.",
+      "interiorDescription": "목재 골조, 화덕 돌과 토기를 가진 움집 컷어웨이.",
+      "legacy_half_extent_xz": [
+        3.2,
+        2.4
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/amsa_exterior.glb",
+          "blend": "sources/amsa_exterior.blend",
+          "preview": "renders/amsa_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/amsa_interior.glb",
+          "blend": "sources/amsa_interior.blend",
+          "preview": "renders/amsa_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.21818
+    },
+    {
+      "id": "nodeul",
+      "title": "노들섬",
+      "category": "공원·야외 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EB%85%B8%EB%93%A4%EC%84%AC%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80%20%EB%9D%BC%EC%9D%B4%EB%B8%8C%ED%95%98%EC%9A%B0%EC%8A%A4",
+      "exteriorDescription": "낮은 문화시설 군집과 잔디 마당, 진입 계단.",
+      "interiorDescription": "무대와 LED 벽, 스피커·객석·상부 조명 트러스.",
+      "legacy_half_extent_xz": [
+        2.4,
+        1
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/nodeul_exterior.glb",
+          "blend": "sources/nodeul_exterior.blend",
+          "preview": "renders/nodeul_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/nodeul_interior.glb",
+          "blend": "sources/nodeul_interior.blend",
+          "preview": "renders/nodeul_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.11111
+    },
+    {
+      "id": "license",
+      "title": "도봉운전면허시험장",
+      "category": "공원·야외 시설",
+      "interior": true,
+      "reference": "https://www.google.com/search?tbm=isch&q=%EB%8F%84%EB%B4%89%EC%9A%B4%EC%A0%84%EB%A9%B4%ED%97%88%EC%8B%9C%ED%97%98%EC%9E%A5%20%EC%99%B8%EA%B4%80%20%EB%82%B4%EB%B6%80%20%EA%B8%B0%EB%8A%A5%EC%8B%9C%ED%97%98%EC%9E%A5",
+      "exteriorDescription": "시험 코스와 차선, 교차로·콘, 행정동.",
+      "interiorDescription": "번호가 있는 민원 창구와 대기 좌석.",
+      "legacy_half_extent_xz": [
+        4.6,
+        3.4
+      ],
+      "runtime_replaced": false,
+      "provenance": "new_photo_rebuild",
+      "variants": {
+        "exterior": {
+          "glb": "exports/license_exterior.glb",
+          "blend": "sources/license_exterior.blend",
+          "preview": "renders/license_exterior.png"
+        },
+        "interior": {
+          "glb": "exports/license_interior.glb",
+          "blend": "sources/license_interior.blend",
+          "preview": "renders/license_interior.png"
+        }
+      },
+      "recommended_uniform_scale": 0.25185
+    }
+  ],
+  "locations": 36,
+  "requested_inventory_locations": 35,
+  "new_models": 64,
+  "reused_previous_models": 2,
+  "exteriors": 36,
+  "interiors": 30,
+  "total_models": 66
+}

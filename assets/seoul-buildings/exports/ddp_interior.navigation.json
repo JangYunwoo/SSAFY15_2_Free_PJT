@@ -1,0 +1,165 @@
+{
+  "coordinate_system": "GLB Y-up, meters",
+  "spawn": [
+    -3,
+    0,
+    15.5
+  ],
+  "zones": [
+    {
+      "id": "lobby",
+      "bounds_xz": [
+        -22,
+        5,
+        0,
+        16.5
+      ]
+    },
+    {
+      "id": "hall",
+      "bounds_xz": [
+        -22,
+        5,
+        -16.5,
+        0
+      ]
+    },
+    {
+      "id": "atrium",
+      "bounds_xz": [
+        5.5,
+        22.5,
+        -16.5,
+        16.5
+      ]
+    }
+  ],
+  "floor_heights": [
+    0,
+    4.2,
+    8.4
+  ],
+  "ground_waypoints": [
+    [
+      -3,
+      0,
+      15.5
+    ],
+    [
+      -8,
+      0,
+      8
+    ],
+    [
+      -8,
+      0,
+      -5
+    ],
+    [
+      -8,
+      0,
+      8
+    ],
+    [
+      9.5,
+      0,
+      9.4
+    ]
+  ],
+  "mezzanine_waypoints": [
+    [
+      -21,
+      4.2,
+      1.9
+    ],
+    [
+      -16,
+      4.2,
+      1.85
+    ],
+    [
+      -10,
+      4.2,
+      1.6
+    ],
+    [
+      -3,
+      4.2,
+      1.85
+    ],
+    [
+      3,
+      4.2,
+      2
+    ],
+    [
+      7.3,
+      4.2,
+      0.8
+    ],
+    [
+      7.5,
+      4.2,
+      -2
+    ],
+    [
+      7.5,
+      4.2,
+      -7
+    ],
+    [
+      9.5,
+      4.2,
+      -7
+    ]
+  ],
+  "stairs": [
+    {
+      "start": [
+        9.5,
+        0,
+        9
+      ],
+      "end": [
+        9.5,
+        4.2,
+        -7
+      ],
+      "steps": 28,
+      "rise": 0.15,
+      "going": 0.5714285714285714,
+      "width": 2.5
+    },
+    {
+      "start": [
+        18.5,
+        4.2,
+        -7
+      ],
+      "end": [
+        18.5,
+        8.4,
+        9
+      ],
+      "steps": 28,
+      "rise": 0.15,
+      "going": 0.5714285714285714,
+      "width": 2.5
+    }
+  ],
+  "collision_groups": [
+    "FLOORS",
+    "PARTITIONS",
+    "OUTER_WALLS",
+    "MEZZANINE",
+    "LOBBY_PIERS",
+    "STAIRS",
+    "STAIR_PARAPETS",
+    "UPPER_GALLERY"
+  ],
+  "notes": [
+    "Inferred connected layout based on three photos; not a surveyed DDP plan.",
+    "Use static mesh colliders for architecture and ramp colliders for stairs; bake navigation in the target engine.",
+    "GLB light strips are emissive surfaces. Engine lights and bloom must be configured separately."
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "asset": "namsan_interior",
+  "blender": "5.2.2 LTS",
+  "triangles": 4004,
+  "render_meshes": 14,
+  "glb_bytes": 220932,
+  "dimensions_blender_xyz_m": [
+    19.0,
+    17.0,
+    4.91
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Cutaway interior; collision/navigation/runtime lighting not included."
+  ],
+  "legacy_id": "namsan",
+  "variant": "interior",
+  "reference_log": "references/search-log.json"
+}

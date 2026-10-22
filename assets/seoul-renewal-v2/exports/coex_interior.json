@@ -1,0 +1,23 @@
+{
+  "asset": "coex_interior",
+  "blender": "5.2.2 LTS",
+  "triangles": 10364,
+  "render_meshes": 19,
+  "glb_bytes": 583300,
+  "dimensions_blender_xyz_m": [
+    24.22,
+    19.11,
+    9.975
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Cutaway interior; collision/navigation/runtime lighting not included."
+  ],
+  "legacy_id": "coex",
+  "variant": "interior",
+  "reference_log": "references/search-log.json"
+}

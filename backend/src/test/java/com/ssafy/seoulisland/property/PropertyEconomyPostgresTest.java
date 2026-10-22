@@ -205,6 +205,27 @@ class PropertyEconomyPostgresTest {
 
     // --- 보유 한도 -------------------------------------------------------------
 
+    @Test void market_records_only_real_price_changes_and_exposes_public_owner_name() throws Exception {
+        User u = new User(); u.coins(10_000);
+        UUID id = parcel("SHOP", 1500);
+        String route = "/properties/" + id + "/market";
+        var initial = u.call("GET", route, null, null, 200);
+        assertThat(initial.path("ownerName").asText()).isEqualTo("서울섬 분양소");
+        assertThat(initial.path("history").size()).isEqualTo(1);
+        assertThat(initial.path("history").get(0).path("price").asLong()).isEqualTo(1500);
+        db.sql("UPDATE property_parcels SET name=name, base_price=base_price WHERE id=?").param(id).update();
+        assertThat(u.call("GET", route, null, null, 200).path("history").size()).isEqualTo(1);
+        db.sql("UPDATE property_parcels SET base_price=1800 WHERE id=?").param(id).update();
+        var changed = u.call("GET", route, null, null, 200);
+        assertThat(changed.path("currentPrice").asLong()).isEqualTo(1800);
+        assertThat(changed.path("history").size()).isEqualTo(2);
+        assertThat(changed.path("history").get(1).path("price").asLong()).isEqualTo(1800);
+        u.own(id);
+        String nickname = db.sql("SELECT nickname FROM players WHERE id=?").param(u.player).query(String.class).single();
+        assertThat(u.call("GET", route, null, null, 200).path("ownerName").asText()).isEqualTo(nickname);
+        assertThat(u.call("GET", "/properties/"+UUID.randomUUID()+"/market", null, null, 404).path("code").asText()).isEqualTo("PARCEL_NOT_FOUND");
+    }
+
     @Test void sixth_property_is_refused_even_with_a_mortgage_and_leaves_nothing_behind() throws Exception {
         User u = new User(); u.coins(100_000);
         for (int i = 0; i < 4; i++) u.own(parcel("SMALL_GARAGE", 100));
@@ -326,7 +347,7 @@ class PropertyEconomyPostgresTest {
         User u = new User(); u.coins(10_000);
         clock.set(Instant.parse("2026-01-01T00:00:00Z"));
         UUID shop = u.own(parcel("SHOP", 8000));
-        clock.plusSeconds(3 * 3600 + 600);
+        clock.plusSeconds(3 * 60 + 10);
         var sold = u.sell(shop, key(), 200);
         assertThat(sold.path("settledIncome").asLong()).isEqualTo(75);
         assertThat(sold.path("payout").asLong()).isEqualTo(7200 - 400);
@@ -369,7 +390,8 @@ class PropertyEconomyPostgresTest {
     }
 
     @Test void sale_races_with_parking_and_with_claiming() throws Exception {
-        User u = new User(); u.coins(10_000);
+        // 주차가 먼저 성공하면 차고 판매는 거절된다. 어느 순서에서도 다음 상점 구매 자금을 보장한다.
+        User u = new User(); u.coins(20_000);
         clock.set(Instant.parse("2026-02-01T00:00:00Z"));
         UUID garage = u.own(parcel("WORKSHOP", 3000));
         UUID car = vehicle(u.player, "ACTIVE");
@@ -381,7 +403,7 @@ class PropertyEconomyPostgresTest {
         assertParkingInvariant();
 
         UUID shop = u.own(parcel("SHOP", 8000));
-        clock.plusSeconds(2 * 3600);
+        clock.plusSeconds(2 * 60);
         long before = income(u.player);
         var claimVsSell = race(List.<Callable<Integer>>of(
                 () -> u.send("POST", "/me/properties/" + shop + "/claim-income", key(), null).statusCode(),
@@ -457,26 +479,26 @@ class PropertyEconomyPostgresTest {
 
     // --- 수익 ----------------------------------------------------------------
 
-    @Test void income_pays_whole_hours_only_up_to_the_cap() throws Exception {
+    @Test void income_pays_whole_minutes_only_up_to_the_cap() throws Exception {
         User u = new User(); u.coins(10_000);
         clock.set(Instant.parse("2026-03-01T00:00:00Z"));
-        UUID shop = u.own(parcel("SHOP", 8000)); // 순 25/h
+        UUID shop = u.own(parcel("SHOP", 8000)); // 순 25/분
         Instant start = cursor(shop);
         assertThat(start).isEqualTo(clock.now());
 
-        clock.plusSeconds(59 * 60);
+        clock.plusSeconds(59);
         var none = u.claim(shop, key(), 200);
         assertThat(none.path("claimedIncome").asLong()).isZero();
         assertThat(cursor(shop)).isEqualTo(start);
         assertThat(income(u.player)).isZero();
 
-        clock.plusSeconds(60);
-        var hour = u.claim(shop, "hour", 200);
-        assertThat(hour.path("claimedIncome").asLong()).isEqualTo(25);
-        assertThat(u.claim(shop, "hour", 200)).isEqualTo(hour);
-        assertThat(cursor(shop)).isEqualTo(start.plusSeconds(3600));
+        clock.plusSeconds(1);
+        var minute = u.claim(shop, "minute", 200);
+        assertThat(minute.path("claimedIncome").asLong()).isEqualTo(25);
+        assertThat(u.claim(shop, "minute", 200)).isEqualTo(minute);
+        assertThat(cursor(shop)).isEqualTo(start.plusSeconds(60));
 
-        clock.plusSeconds(30 * 3600 + 1234);
+        clock.plusSeconds(30 * 60 + 20);
         assertThat(item(u.mine(), shop).path("claimableIncome").asLong()).isEqualTo(600);
         var capped = u.claim(shop, key(), 200);
         assertThat(capped.path("claimedIncome").asLong()).isEqualTo(24 * 25);
@@ -489,19 +511,19 @@ class PropertyEconomyPostgresTest {
     @Test void full_income_mails_the_owner_once_per_cursor() throws Exception {
         User u = new User(); u.coins(10_000);
         clock.set(Instant.parse("2026-03-03T00:00:00Z"));
-        UUID shop = u.own(parcel("SHOP", 8000)); // 순 25/h · 24시간까지 쌓임
+        UUID shop = u.own(parcel("SHOP", 8000)); // 순 25/분 · 24분까지 쌓임
         String sql = "SELECT count(*) FROM player_mail WHERE player_id=? AND kind='PROPERTY_INCOME_FULL' AND data->>'propertyId'=?";
-        clock.plusSeconds(23 * 3600);
+        clock.plusSeconds(23 * 60);
         incomeMail.check();
         assertThat(count(sql, u.player, shop.toString())).as("아직 덜 참").isZero();
-        clock.plusSeconds(3600);
+        clock.plusSeconds(60);
         incomeMail.check();
         incomeMail.check();
         assertThat(count(sql, u.player, shop.toString())).as("가득 차면 한 번만").isEqualTo(1);
         assertThat(db.sql("SELECT data->>'amount' FROM player_mail WHERE player_id=? AND kind='PROPERTY_INCOME_FULL'").param(u.player).query(String.class).single()).isEqualTo("600");
         // 받은 뒤 다시 가득 차면 또 옴
         u.claim(shop, key(), 200);
-        clock.plusSeconds(24 * 3600);
+        clock.plusSeconds(24 * 60);
         incomeMail.check();
         assertThat(count(sql, u.player, shop.toString())).isEqualTo(2);
     }
@@ -511,11 +533,11 @@ class PropertyEconomyPostgresTest {
         clock.set(Instant.parse("2026-03-05T00:00:00Z"));
         UUID garage = u.own(parcel("SMALL_GARAGE", 1000));
         long ledger = count("SELECT count(*) FROM coin_transactions WHERE player_id=?", u.player), balance = u.balance();
-        clock.plusSeconds(3 * 3600 + 5);
+        clock.plusSeconds(3 * 60 + 5);
         var r = u.claim(garage, key(), 200);
         assertThat(r.path("claimedIncome").asLong()).isZero();
-        assertThat(r.path("wholeHours").asLong()).isEqualTo(3);
-        assertThat(cursor(garage)).isEqualTo(Instant.parse("2026-03-05T03:00:00Z"));
+        assertThat(r.path("wholeMinutes").asLong()).isEqualTo(3);
+        assertThat(cursor(garage)).isEqualTo(Instant.parse("2026-03-05T00:03:00Z"));
         assertThat(u.balance()).isEqualTo(balance);
         assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?", u.player)).isEqualTo(ledger);
     }
@@ -525,15 +547,15 @@ class PropertyEconomyPostgresTest {
         clock.set(Instant.parse("2026-04-01T00:00:00Z"));
         UUID many = u.own(parcel("WORKSHOP", 3000)), once = u.own(parcel("WORKSHOP", 3000));
         long fromMany = 0;
-        for (int i = 0; i < 100; i++) {
-            clock.plusSeconds(36);
+        for (int i = 0; i < 60; i++) {
+            clock.plusSeconds(1);
             fromMany += u.claim(many, key(), 200).path("claimedIncome").asLong();
         }
         long fromOnce = u.claim(once, key(), 200).path("claimedIncome").asLong();
         assertThat(fromMany).isEqualTo(fromOnce).isEqualTo(6);
         assertThat(cursor(many)).isEqualTo(cursor(once));
 
-        clock.plusSeconds(5 * 3600);
+        clock.plusSeconds(5 * 60);
         var paid = race(List.<Callable<Long>>of(
                 () -> u.claim(many, "p1", 200).path("claimedIncome").asLong(),
                 () -> u.claim(many, "p2", 200).path("claimedIncome").asLong(),
@@ -546,20 +568,20 @@ class PropertyEconomyPostgresTest {
         User u = new User(); u.coins(10_000);
         clock.set(Instant.parse("2026-05-01T00:00:00Z"));
         UUID shop = u.own(parcel("SHOP", 8000));
-        clock.plusSeconds(2 * 3600);
-        economy.suspend(shop); // 그때까지 2시간은 정산
+        clock.plusSeconds(2 * 60);
+        economy.suspend(shop); // 그때까지 2분은 정산
         assertThat(income(u.player)).isEqualTo(50);
-        clock.plusSeconds(5 * 3600);
+        clock.plusSeconds(5 * 60);
         assertThat(u.claim(shop, key(), 200).path("claimedIncome").asLong()).isZero();
         assertThat(item(u.mine(), shop).path("claimableIncome").asLong()).isZero();
         economy.reactivate(shop);
         assertThat(cursor(shop)).isEqualTo(clock.now());
-        clock.plusSeconds(3600);
+        clock.plusSeconds(60);
         assertThat(u.claim(shop, key(), 200).path("claimedIncome").asLong()).as("중지 기간 수익 없음").isEqualTo(25);
 
-        clock.plusSeconds(4 * 3600);
+        clock.plusSeconds(4 * 60);
         economy.suspend(shop);
-        clock.plusSeconds(4 * 3600);
+        clock.plusSeconds(4 * 60);
         var sold = u.sell(shop, key(), 200);
         assertThat(sold.path("settledIncome").asLong()).isZero();
         assertThat(income(u.player)).isEqualTo(50 + 25 + 100);
@@ -571,7 +593,7 @@ class PropertyEconomyPostgresTest {
         UUID p = parcel("SHOP", 8000);
         UUID first = u.own(p);
         u.sell(first, key(), 200);
-        clock.plusSeconds(24 * 3600);
+        clock.plusSeconds(24 * 60);
         UUID second = u.own(p);
         assertThat(second).isNotEqualTo(first);
         assertThat(count("SELECT count(*) FROM property_instances WHERE parcel_id=?", p)).isEqualTo(2);
@@ -596,7 +618,7 @@ class PropertyEconomyPostgresTest {
         u.park(a, house, 0, 200); u.park(b, house, 0, 200);
         UUID world = db.sql("SELECT id FROM worlds WHERE code='seoul-island'").query(UUID.class).single();
         db.sql("INSERT INTO player_vehicle_selections(player_id,world_id,vehicle_asset_id) VALUES(?,?,?)").params(u.player, world, a).update();
-        clock.plusSeconds(3 * 3600);
+        clock.plusSeconds(3 * 60);
         dueForForeclosure(house);
 
         var done = loans.forecloseDue().stream().filter(f -> f.player().equals(u.player)).toList();

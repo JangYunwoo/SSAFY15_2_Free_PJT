@@ -1,0 +1,23 @@
+{
+  "asset": "karaoke_exterior",
+  "blender": "5.2.2 LTS",
+  "triangles": 2136,
+  "render_meshes": 10,
+  "glb_bytes": 117052,
+  "dimensions_blender_xyz_m": [
+    22.0,
+    18.0,
+    7.32
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Full exterior or outdoor site; interior is a separate asset."
+  ],
+  "legacy_id": "karaoke",
+  "variant": "exterior",
+  "reference_log": "references/search-log.json"
+}

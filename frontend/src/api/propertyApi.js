@@ -5,12 +5,18 @@
 import { call } from './v1.js';
 
 export const propertyApi = {
+  templates: () => call('GET', '/property-building-templates'),
+  build: (propertyId, templateCode, key) => call('POST', `/me/properties/${encodeURIComponent(propertyId)}/build`, { templateCode }, key),
+  invite: (spaceId) => call('POST', `/spaces/${encodeURIComponent(spaceId)}/invitations`),
+  revokeInvites: (spaceId) => call('DELETE', `/spaces/${encodeURIComponent(spaceId)}/invitations`),
+  visit: (code) => call('POST', '/property-visits', { code }),
   // GET /properties → { maxProperties, heldProperties, items: [{ parcelId, name, district, propertyType, propertyClass, classDisplayName,
-  //   price, garageSlots, hourlyIncome, hourlyMaintenance, netHourlyIncome, paybackHours, status: AVAILABLE|SOLD|MINE|UNAVAILABLE,
+  //   price, garageSlots, incomePerMinute, maintenancePerMinute, netIncomePerMinute, paybackMinutes, status: AVAILABLE|SOLD|MINE|UNAVAILABLE,
   //   requirements: { maxProperties, heldProperties, coinBalance, blockers: [PROPERTY_LIMIT_REACHED|INSUFFICIENT_COIN] }, furnitureAllowance }] }
   parcels: () => call('GET', '/properties'),
   // GET /properties/{id} → 위 항목 하나. 구매 확인 직전에 서버 가격을 다시 받음
   parcel: (parcelId) => call('GET', `/properties/${encodeURIComponent(parcelId)}`),
+  market: (parcelId) => call('GET', `/properties/${encodeURIComponent(parcelId)}/market`),
   // POST /property-parcels/{id}/purchase + Idempotency-Key (본문 없음) → 201 { propertyId, spaceId, price, coinBalance }
   //  422 INSUFFICIENT_COIN · 409 ALREADY_OWNED | PARCEL_SOLD | PARCEL_NOT_FOR_SALE
   purchase: (parcelId, key) => call('POST', `/property-parcels/${encodeURIComponent(parcelId)}/purchase`, null, key),
@@ -18,10 +24,10 @@ export const propertyApi = {
   purchaseFurniture: (itemId, key) => call('POST', `/furniture/${encodeURIComponent(itemId)}/purchase`, null, key),
   // GET /me/properties → { serverTime, maxProperties, heldProperties, capacity: { usedSlots, providedSlots, freeSlots },
   //   items: [{ propertyId, parcelId, name, spaceId, layoutVersion, propertyClass, status, garageSlots, occupancy, parkedVehicles,
-  //     claimableIncome, incomeCalculatedAt, sellQuote: { currentPrice, gross, fee, payout, paybackHours }, canSell, sellBlockers: [{ code, message, details }] }],
+  //     claimableIncome, incomeCalculatedAt, sellQuote: { currentPrice, gross, fee, payout, paybackMinutes }, canSell, sellBlockers: [{ code, message, details }] }],
   //   vehicles: [{ vehicleAssetId, status, parkedPropertyId, rowVersion, templateCode }] }
   mine: () => call('GET', '/me/properties'),
-  // POST /me/properties/{id}/claim-income + Idempotency-Key → 200 { claimedIncome, wholeHours, incomeCalculatedAt, coinBalance }
+  // POST /me/properties/{id}/claim-income + Idempotency-Key → 200 { claimedIncome, wholeMinutes, incomeCalculatedAt, coinBalance }
   claimIncome: (propertyId, key) => call('POST', `/me/properties/${encodeURIComponent(propertyId)}/claim-income`, null, key),
   // POST /me/properties/{id}/sell + Idempotency-Key → 200 { payout, fee, gross, settledIncome, coinBalance }
   //  409 PROPERTY_HAS_VEHICLES | PROPERTY_COLLATERALIZED | VEHICLE_CAPACITY_EXCEEDED | PROPERTY_ALREADY_SOLD

@@ -1504,14 +1504,35 @@ body:has(#garage) #phoneBtn { display: none; }
 #hud .navigation-hud { top: 82px; max-width: calc(var(--hud-width) - 40px); }
 #hud #residents { max-width: calc(var(--hud-width) - 40px); }
 #hud #chatBox { max-width: calc(var(--hud-width) - 40px); }
-.exit-confirm { width: min(440px, calc(var(--hud-width) - 32px)); max-height: calc(var(--hud-height) - 32px); overflow-y: auto; border: 2px solid var(--chip); color: var(--fg); text-align: center; pointer-events: auto; }
+.exit-confirm { --hud-scale: 1.5; --hud-width: calc(100vw / var(--hud-scale)); --hud-height: calc(100dvh / var(--hud-scale)); zoom: var(--hud-scale); width: min(440px, calc(var(--hud-width) - 32px)); max-height: calc(var(--hud-height) - 32px); overflow-y: auto; border: 2px solid var(--chip); color: var(--fg); text-align: center; pointer-events: auto; }
 .exit-confirm::backdrop { background: #23362d88; }
-.exit-confirm-icon { font-size: 36px; }
-.exit-confirm h2 { margin: 12px 0; font-size: 24px; line-height: 1.35; }
-.exit-confirm p { margin: 0 0 24px; color: var(--sub); font-size: 16px; line-height: 1.6; }
+.exit-confirm-icon { font-size: 24px; }
+.exit-confirm h2 { margin: 8px 0; font-size: 22px; line-height: 1.35; }
+.exit-confirm p { margin: 0 0 16px; color: var(--sub); font-size: 14px; line-height: 1.5; }
 .exit-confirm-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
 .exit-confirm-actions .btn { min-height: 44px; }
 .exit-confirm kbd { margin-left: 6px; font: inherit; font-size: 14px; }
+.hud-scale-setting { margin-bottom: 20px; padding: 12px 16px 10px; border: 1px solid #d9d9c5; border-radius: 20px; background: var(--chip); }
+.hud-scale-heading { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; min-height: 44px; }
+.hud-scale-heading label { text-align: left; font-size: 16px; font-weight: var(--weight); }
+.hud-scale-value { display: flex; flex-direction: column; gap: 2px; }
+.hud-scale-value output { color: #38745b; font-size: 24px; font-weight: var(--weight); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hud-scale-value span { color: var(--sub); font-size: 14px; }
+.hud-scale-reset { justify-self: end; display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; color: var(--sub); background: transparent; cursor: pointer; }
+.hud-scale-reset:hover { background: var(--panel); color: var(--fg); }
+.hud-scale-control { position: relative; height: 44px; margin-top: 6px; }
+.hud-scale-control input { position: relative; z-index: 1; display: block; appearance: none; -webkit-appearance: none; width: 100%; height: 36px; margin: 4px 0; border: 0; border-radius: 999px; background: linear-gradient(to right, #71a88a 0 var(--scale-fill), #d8dbc9 var(--scale-fill) 100%); cursor: pointer; touch-action: pan-y; }
+.hud-scale-control input::-webkit-slider-thumb { appearance: none; width: 40px; height: 40px; border: 3px solid var(--panel); border-radius: 50%; background: #fffdf5; box-shadow: 0 2px 6px #33432f30; }
+.hud-scale-control input::-moz-range-thumb { width: 34px; height: 34px; border: 3px solid var(--panel); border-radius: 50%; background: #fffdf5; box-shadow: 0 2px 6px #33432f30; }
+.hud-scale-ticks { position: absolute; z-index: 2; inset: 4px 20px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+.hud-scale-ticks i { width: 5px; height: 5px; border-radius: 50%; background: #526b5680; }
+.hud-scale-stops { display: flex; justify-content: space-between; gap: 2px; }
+.hud-scale-stops button { flex: 1; min-width: 0; min-height: 36px; padding: 2px; border: none; border-radius: 10px; background: transparent; color: var(--sub); font: inherit; font-size: 14px; cursor: pointer; }
+.hud-scale-stops button[aria-pressed="true"] { background: var(--panel); color: #38745b; font-weight: var(--weight); }
+.hud-scale-stops button:hover { background: var(--panel); }
+.hud-scale-setting #hud-scale-help { margin: 8px 0 0; font-size: 14px; }
+.hud-scale-setting :is(input, button):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 1100px) { #hud #help { display: none; } }
 @media (max-width: 760px) {
   .hud-tl { left: 10px; top: 12px; max-width: calc(100% - 20px); }
   .hud-status-row { gap: 6px; }
