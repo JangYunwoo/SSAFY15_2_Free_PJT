@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 회원 택시 요금. 목적지와 요금은 섬 지도를 가진 프론트가 정하고, 서버는 범위·잔액만 확인해 원장에 남긴다.
+ * 일반 목적지는 섬 지도를 가진 프론트가 요금을 정한다. 내 부동산 목적지는 서버 소유권 확인 후 무료다.
  * 잠금 순서는 QuestService 와 같이 players 행을 먼저 잡는다.
  */
 @Service
@@ -25,12 +25,25 @@ public class TaxiService {
 
     @Transactional
     public BusinessOperations.Result ride(UUID account,String destination,long fare,String key) {
-        if (fare<MIN_FARE || fare>MAX_FARE)
+        return ride(account,destination,fare,key,null);
+    }
+
+    @Transactional
+    public BusinessOperations.Result ride(UUID account,String destination,long fare,String key,UUID parcelId) {
+        if (parcelId==null ? fare<MIN_FARE || fare>MAX_FARE : fare!=0)
             throw new ApiProblem(400,"INVALID_FARE","택시 요금은 "+MIN_FARE+"~"+MAX_FARE+"벨입니다.");
         UUID p=db.sql("SELECT id FROM players WHERE account_id=? FOR UPDATE").param(account).query(UUID.class).optional()
             .orElseThrow(() -> new ApiProblem(401,"AUTH_REQUIRED","플레이어를 찾을 수 없습니다."));
-        return operations.execute(p,"TAXI_RIDE",key,"taxi:"+fare+":"+destination,201,op -> {
+        return operations.execute(p,"TAXI_RIDE",key,"taxi:"+fare+":"+destination+(parcelId==null?"":":"+parcelId),201,op -> {
             long balance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
+            if(parcelId!=null) {
+                boolean owned=db.sql("""
+                    SELECT EXISTS(SELECT 1 FROM property_instances pi JOIN owned_assets oa ON oa.id=pi.owned_asset_id
+                    WHERE pi.parcel_id=? AND pi.released_at IS NULL AND oa.owner_player_id=? AND oa.lifecycle_status='ACTIVE')
+                    """).params(parcelId,p).query(Boolean.class).single();
+                if(!owned) throw new ApiProblem(403,"PROPERTY_NOT_OWNED","운영 중인 내 부동산만 무료로 갈 수 있어요.");
+                return Map.of("operationId",op,"destination",destination,"parcelId",parcelId,"fare",0,"coinBalance",balance);
+            }
             if (balance<fare)
                 throw new ApiProblem(422,"INSUFFICIENT_COIN","택시비가 모자랍니다.",Map.of("fare",fare,"coinBalance",balance));
             long after=db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")

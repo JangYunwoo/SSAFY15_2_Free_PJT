@@ -15,14 +15,15 @@ export function CabApp({ engine }) {
   };
   return (
     <div className="cab-app">
-      <p className="phone-hint">어디로 갈까요? · 걸어서 10초 거리마다 10벨</p>
+      <p className="phone-hint">어디로 갈까요? · 내 부동산 앞까지 무료</p>
+      {cab.propertyError&&<p role="status">{cab.propertyError}</p>}
       <input id="cabSearch" ref={inputRef} type="text" placeholder="목적지 검색 (예: 남산, 롯데, 강남역)" autoComplete="off" spellCheck={false}
         aria-label="택시 목적지 검색" value={cab.query} onChange={(e) => engine.cabQuery(e.target.value)} onKeyDown={onKey} />
       <div className="cab-list" ref={listRef}>
         {cab.list.length ? cab.list.map((d, i) => (
-          <button key={`${d.cat}-${d.name}`} type="button" className={`cab-row${i === cab.sel ? ' sel' : ''}`} disabled={d.near || d.poor} onClick={() => engine.rideCab(i)}>
+          <button key={`${d.cat}-${d.parcelId||d.name}`} type="button" className={`cab-row${i === cab.sel ? ' sel' : ''}`} disabled={d.near || d.poor || d.unplaced} onClick={() => engine.rideCab(i)}>
             <em className={`cat-${d.cat}`}>{d.cat}</em><b>{d.name}</b>
-            <span>{d.near ? '바로 근처' : d.poor ? '벨 모자람' : `${d.secs}초`}</span><i className="coin" /><strong>{d.fare}</strong>
+            <span>{d.unplaced?'위치 등록 전':d.near ? '바로 근처' : d.poor ? '벨 모자람' : `${d.secs}초`}</span>{!d.free&&<i className="coin" />}<strong>{d.free?'무료':d.fare}</strong>
           </button>
         )) : <p className="cab-empty">찾는 곳이 없어요</p>}
       </div>
