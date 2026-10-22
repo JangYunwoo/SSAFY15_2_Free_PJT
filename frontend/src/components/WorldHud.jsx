@@ -11,6 +11,7 @@ import GaragePanel from './GaragePanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
 import VoiceControls from './VoiceControls.jsx';
 import MapSearch from './MapSearch.jsx';
+import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL } from '../data/mapAttribution.js';
 import CasinoPanel from './CasinoPanel.jsx';
 import ExitConfirm from './ExitConfirm.jsx';
 import ChatBox from './ChatBox.jsx';
@@ -123,6 +124,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
         {mapBig && <MapSearch engine={engine} />}
         <canvas ref={mapRef} title={mapBig ? '클릭: 목적지 고르기 · 드래그: 이동 · 휠: 확대/축소 · M·Esc: 닫기' : 'M·클릭: 큰 지도 열기 · 휠: 확대/축소'} />
+        {mapBig && <a className="map-attrib" href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">도로 {OSM_ATTRIBUTION} · {OSM_LICENSE}</a>}
       </div>
       {!inside && !mapBig && <QuestTracker engine={engine} />}
       </div>

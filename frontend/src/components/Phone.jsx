@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useUi, toast } from '../game/ui.js';
 import { prefs } from '../game/prefs.js';
+import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL, ROAD_EXTRACT_DATE } from '../data/mapAttribution.js';
 import { sfx, SOUND_OFF } from '../game/sfx.js';
 import { FriendsApp } from './PhoneSocial.jsx';
 import { MailApp } from './PhoneMail.jsx';
@@ -154,6 +155,11 @@ function SettingsApp({ engine }) {
       <dl className="phone-keys">
         {KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
+      <h3 className="phone-sub">지도 데이터</h3>
+      <p className="phone-credit">
+        도로망: <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">{OSM_ATTRIBUTION}</a> · {OSM_LICENSE}
+        <br /><small>BBBike 서울 추출본 {ROAD_EXTRACT_DATE} 을 서울섬 모양에 맞게 고쳐 씀</small>
+      </p>
     </div>
   );
 }

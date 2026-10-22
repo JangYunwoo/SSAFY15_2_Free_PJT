@@ -12,6 +12,8 @@ import { rng } from './rng.js';
 const CELL = 24;          // 인스턴싱 구역 크기
 const CLEAR_SIGN = 2.2;   // 안내판·입구 앞은 비움
 const CLEAR_SPAWN = 5;
+const ROAD_GAP = 0.1;      // 길가 소품이 그린 차도 경계에서 반지름보다 더 떨어질 거리
+const BACK = [0, 0.2, 0.4]; // 길가 소품이 차도에 걸리면 길에서 멀어지는 쪽으로 물러나 보는 거리
 
 // ---------- 모양 (원점 = 바닥 가운데, +z 가 앞) ----------
 function benchGeo() {
@@ -62,7 +64,11 @@ export function buildProps(world) {
     const cell = world.cgrid.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) || [];
     return cell.some((c) => (c.type === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r + rad : x > c.x0 - rad && x < c.x1 + rad && z > c.z0 - rad && z < c.z1 + rad));
   };
-  const free = (x, z, rad, k) => !world.trackCells?.has(k) && world.canWalk(x, z, rad) && !blocked(x, z, rad);
+  // 그린 차도(곡선) 경계에서 rad + ROAD_GAP 넘게 떨어진 자리만 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 들어올 수 있음)
+  const offRoad = (x, z, rad) => (world.roadEdge ? world.roadEdge(x, z) >= rad + ROAD_GAP : true);
+  const free = (x, z, rad, k) => !world.trackCells?.has(k) && world.canWalk(x, z, rad) && !blocked(x, z, rad) && offRoad(x, z, rad);
+  // 길가 자리: 길 쪽으로 붙인 자리부터 길에서 멀어지는 쪽으로 BACK 칸씩 물러나며 처음 빈 자리
+  const roadside = (x, z, dir, rad, k) => { for (const b of BACK) { const px = x - dir[0] * b, pz = z - dir[1] * b; if (free(px, pz, rad, k)) return [px, pz]; } return null; };
 
   // kind → [{x, z, ry, s}]
   const spots = { bench: [], bush: [], planter: [] };
@@ -81,12 +87,13 @@ export function buildProps(world) {
         const ry = Math.atan2(dir[0], dir[1]); // 앞(+z)이 길 쪽
         // 벤치: 길을 바라보게, 9칸 구역마다 하나쯤
         const ck = `${Math.floor(tx / 9)},${Math.floor(tz / 9)}`;
-        const bx = cx + dir[0] * 0.15, bz = cz + dir[1] * 0.15;
-        if (!benchTaken.has(ck) && r() < 0.5 && free(bx, bz, 0.5, k)) { benchTaken.add(ck); put('bench', bx, bz, ry, 1, 0.4); continue; }
+        const bench = !benchTaken.has(ck) && r() < 0.5 && roadside(cx + dir[0] * 0.15, cz + dir[1] * 0.15, dir, 0.5, k);
+        if (bench) { benchTaken.add(ck); put('bench', bench[0], bench[1], ry, 1, 0.4); continue; }
         // 덤불: 길가를 따라 띄엄띄엄 · 차도(2차선 이상) 옆은 더 드문드문 (길가가 어수선하지 않게, 차도는 길게 이어져 칸 수가 많음)
         const ux = cx - dir[0] * 0.2 + (r() - 0.5) * 0.4, uz = cz - dir[1] * 0.2 + (r() - 0.5) * 0.4;
         const byRoad = m.tile[m.i(tx + dir[0], tz + dir[1])] === T.ROAD;
-        if (r() < (byRoad ? 0.12 : 0.32) && free(ux, uz, 0.3, k)) put('bush', ux, uz, r() * Math.PI * 2, 0.8 + r() * 0.45, 0.28);
+        const bush = r() < (byRoad ? 0.12 : 0.32) && roadside(ux, uz, dir, 0.3, k);
+        if (bush) put('bush', bush[0], bush[1], r() * Math.PI * 2, 0.8 + r() * 0.45, 0.28);
         continue;
       }
       if (zone === ZN.PARK && r() < 0.035) {
