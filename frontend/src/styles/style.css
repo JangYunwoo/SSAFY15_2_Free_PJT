@@ -475,6 +475,10 @@ button, input { font-family: inherit; color: inherit; }
 .choice.on::before { content: ''; position: absolute; left: 12px; top: 50%; margin-top: -5px; border: 5px solid transparent; border-left: 8px solid var(--accent); }
 .choice.on { background: var(--chip); }
 #dialogChoice { top: auto; bottom: calc(100% + 18px); }
+#dialogTalk { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+#dialogTalk .heard { margin: 0 0 0 20px; font-size: 15px; opacity: .8; }
+#dialogTalk .heard b { margin-right: 8px; }
+#dialogTalk .chat-input { display: flex; align-items: center; }
 #toast { position: fixed; left: 50%; top: 78px; transform: translateX(-50%); z-index: 40; background: var(--fg); color: var(--panel); border-radius: 999px; padding: 8px 22px; font-size: 18px; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; }
 #casinoAnnouncement { position: fixed; left: 50%; top: 120px; transform: translateX(-50%); z-index: 45; padding: 12px 24px; border: 2px solid #f6d77b; border-radius: 14px; background: #411c31; color: #fff5cf; box-shadow: 0 8px 30px #2b102b80; font-size: 18px; text-align: center; pointer-events: none; }
 #casinoScrim { position: absolute; inset: 0; z-index: 20; background: #160815bd; pointer-events: auto; }
