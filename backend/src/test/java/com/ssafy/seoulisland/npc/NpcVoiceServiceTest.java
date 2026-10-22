@@ -32,6 +32,7 @@ class NpcVoiceServiceTest {
         String heard = "같이 경복궁 가자";
         boolean tts = true, down = false;
         final List<String> spoken = new ArrayList<>();
+        final List<String> voices = new ArrayList<>();
 
         FakeVoice() {
             super(new NpcVoiceProperties(null, null), JSON);
@@ -46,11 +47,12 @@ class NpcVoiceServiceTest {
         }
 
         @Override
-        byte[] speak(String text) {
+        byte[] speak(String text, double speed, double pitch) {
             if (down) {
                 throw new NpcVoiceException("연결 실패", null);
             }
             spoken.add(text);
+            voices.add(speed + "/" + pitch);
             return tts ? new byte[] {'R', 'I', 'F', 'F'} : null;
         }
     }
@@ -101,22 +103,41 @@ class NpcVoiceServiceTest {
     @Test
     @DisplayName("말하기: 그 회원이 받은 대사 id 만 · 10분 지나면 404 · TTS 가 없거나 꺼지면 503")
     void speakOnlyOwnRecentLines() {
-        String id = service.remember(ME, "좋아, 경복궁 가자!");
-        assertThat(service.speak(ME, id)).startsWith((byte) 'R');
+        String id = service.remember(ME, "rangi", "좋아, 경복궁 가자!");
+        assertThat(service.speak(ME, id, null)).startsWith((byte) 'R');
         assertThat(voice.spoken).containsExactly("좋아, 경복궁 가자!");
 
-        assertThatThrownBy(() -> service.speak(OTHER, id)).extracting("code").isEqualTo("SPEECH_NOT_FOUND");
-        assertThatThrownBy(() -> service.speak(ME, UUID.randomUUID().toString())).extracting("code").isEqualTo("SPEECH_NOT_FOUND");
+        assertThatThrownBy(() -> service.speak(OTHER, id, null)).extracting("code").isEqualTo("SPEECH_NOT_FOUND");
+        assertThatThrownBy(() -> service.speak(ME, UUID.randomUUID().toString(), null)).extracting("code").isEqualTo("SPEECH_NOT_FOUND");
 
         voice.tts = false;
-        assertThatThrownBy(() -> service.speak(ME, id)).extracting("code").isEqualTo("NPC_VOICE_UNAVAILABLE");
+        assertThatThrownBy(() -> service.speak(ME, id, null)).extracting("code").isEqualTo("NPC_VOICE_UNAVAILABLE");
         voice.tts = true;
         voice.down = true;
-        assertThatThrownBy(() -> service.speak(ME, id)).extracting("code").isEqualTo("NPC_VOICE_UNAVAILABLE");
+        assertThatThrownBy(() -> service.speak(ME, id, null)).extracting("code").isEqualTo("NPC_VOICE_UNAVAILABLE");
 
         voice.down = false;
         clock.now = clock.now.plus(Duration.ofMinutes(11));
-        assertThatThrownBy(() -> service.speak(ME, id)).extracting("code").isEqualTo("SPEECH_NOT_FOUND");
+        assertThatThrownBy(() -> service.speak(ME, id, null)).extracting("code").isEqualTo("SPEECH_NOT_FOUND");
+    }
+
+    @Test
+    @DisplayName("문장마다 나눠 목소리를 만들고(짧은 조각은 합침), NPC 마다 목소리 높이가 다르다")
+    void sentencesAndVoices() {
+        assertThat(NpcVoiceService.sentences("어? 처음 보는 얼굴이네. 나는 랑이, 이 광장 지킴이야. 너는 어디서 왔어?"))
+                .containsExactly("어? 처음 보는 얼굴이네.", "나는 랑이, 이 광장 지킴이야.", "너는 어디서 왔어?");
+        assertThat(NpcVoiceService.sentences("응.")).containsExactly("응.");
+        assertThat(NpcVoiceService.sentences("좋아, 가자! 응.")).containsExactly("좋아, 가자! 응.");
+
+        String id = service.remember(ME, "rangi", "어? 처음 보는 얼굴이네. 너는 어디서 왔어?");
+        service.speak(ME, id, 0);
+        service.speak(ME, id, 1);
+        assertThatThrownBy(() -> service.speak(ME, id, 2)).extracting("code").isEqualTo("SPEECH_PART_NOT_FOUND");
+        assertThat(voice.spoken).containsExactly("어? 처음 보는 얼굴이네.", "너는 어디서 왔어?");
+
+        String m = service.remember(ME, "mongsil", "어서 오세요, 손님.");
+        service.speak(ME, m, 0);
+        assertThat(voice.voices).containsExactly("1.2/0.88", "1.2/0.88", "1.05/1.06");
     }
 
     @Test
@@ -124,10 +145,10 @@ class NpcVoiceServiceTest {
     void keepsOnlyRecentLines() {
         List<String> ids = new ArrayList<>();
         for (int i = 0; i < 7; i++) {
-            ids.add(service.remember(ME, "대사" + i));
+            ids.add(service.remember(ME, "rangi", "대사" + i));
         }
-        assertThatThrownBy(() -> service.speak(ME, ids.get(0))).extracting("code").isEqualTo("SPEECH_NOT_FOUND");
-        service.speak(ME, ids.get(6));
+        assertThatThrownBy(() -> service.speak(ME, ids.get(0), null)).extracting("code").isEqualTo("SPEECH_NOT_FOUND");
+        service.speak(ME, ids.get(6), null);
         assertThat(voice.spoken).containsExactly("대사6");
     }
 }

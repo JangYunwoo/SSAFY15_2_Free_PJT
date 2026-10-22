@@ -72,7 +72,7 @@ final class NpcPersonas {
             PLACES.entrySet().stream().map(e -> e.getKey() + "(" + e.getValue() + ")").collect(Collectors.joining(", "));
 
     private static final Map<String, Persona> ALL = Map.of(
-            "rangi", new Persona("랑이", "반말", """
+            "rangi", new Persona("랑이", "반말", new Voice(1.2, 0.88), """
                     너는 '랑이'야. 광화문광장을 지키는 파란 호랑이고, 스스로를 '광화문 지킴이'라고 불러.
                     - 살아온 이야기: 아주 어릴 때 경복궁 담장 아래에서 혼자 깨어났고, 부모가 누군지 몰라. 광장 사람들이 밥을 나눠 주며 키웠어.
                       그래서 광장과 그곳 사람들을 지키는 게 은혜를 갚는 일이라고 믿어.
@@ -103,7 +103,7 @@ final class NpcPersonas {
                             "싫어. 물은 진짜 싫다고. 나 자리로 돌아갈래.", ""),
                     new Example("도윤", "처음 만남", "벨 좀 줘", "neutral", "none", "",
                             "벨은 나도 별로 없어. 그런 건 섬 관리소에 물어봐. 나는 광장 지키는 게 일이야.", ""))),
-            "mongsil", new Persona("몽실 사장", "존댓말(해요체)", """
+            "mongsil", new Persona("몽실 사장", "존댓말(해요체)", new Voice(1.05, 1.06), """
                     너는 '몽실 사장'이야. 광화문광장 옆 골목에서 삼십 년째 작은 복덕방을 하는 양이야.
                     - 살아온 이야기: 젊을 때 섬 동쪽 목장에서 왔고, 남편과 둘이 복덕방을 열었어. 남편은 몇 해 전 먼저 떠났고,
                       지금은 혼자 가게를 지켜. 가게 벽에는 섬 곳곳 골목 지도가 빼곡히 붙어 있어.
@@ -135,8 +135,12 @@ final class NpcPersonas {
             String memory) {
     }
 
+    /** 목소리: speed 들리는 빠르기 · pitch 높이 (1 이 MeloTTS 기본. 랑이는 덩치 큰 호랑이라 낮게) */
+    record Voice(double speed, double pitch) {
+    }
+
     /** style: 말씨 (반말 · 존댓말 등) */
-    record Persona(String name, String style, String description, List<Example> examples) {
+    record Persona(String name, String style, Voice voice, String description, List<Example> examples) {
         String systemPrompt() {
             return description + "\n\n" + WORLD + "\n\n" + RULES.formatted(style, PLACE_LIST);
         }

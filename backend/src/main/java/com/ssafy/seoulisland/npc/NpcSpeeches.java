@@ -22,7 +22,7 @@ class NpcSpeeches {
     static final int KEEP = 5;
     static final Duration TTL = Duration.ofMinutes(10);
 
-    record Speech(String id, String text, Instant at) {
+    record Speech(String id, String npcCode, String text, Instant at) {
     }
 
     private final Map<UUID, Deque<Speech>> byPlayer = new ConcurrentHashMap<>();
@@ -36,8 +36,8 @@ class NpcSpeeches {
         this.clock = clock;
     }
 
-    String put(UUID playerId, String text) {
-        Speech s = new Speech(UUID.randomUUID().toString(), text, clock.instant());
+    String put(UUID playerId, String npcCode, String text) {
+        Speech s = new Speech(UUID.randomUUID().toString(), npcCode, text, clock.instant());
         Deque<Speech> q = byPlayer.computeIfAbsent(playerId, k -> new ArrayDeque<>());
         synchronized (q) {
             q.addLast(s);
@@ -48,15 +48,15 @@ class NpcSpeeches {
         return s.id();
     }
 
-    /** 이 회원이 받은 대사면 글, 아니거나 오래됐으면 null */
-    String get(UUID playerId, String id) {
+    /** 이 회원이 받은 대사, 아니거나 오래됐으면 null */
+    Speech get(UUID playerId, String id) {
         Deque<Speech> q = byPlayer.get(playerId);
         if (q == null) {
             return null;
         }
         Instant cutoff = clock.instant().minus(TTL);
         synchronized (q) {
-            return q.stream().filter(s -> s.id().equals(id) && s.at().isAfter(cutoff)).map(Speech::text).findFirst().orElse(null);
+            return q.stream().filter(s -> s.id().equals(id) && s.at().isAfter(cutoff)).findFirst().orElse(null);
         }
     }
 

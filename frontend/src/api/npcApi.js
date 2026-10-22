@@ -20,6 +20,6 @@ export const npcApi = {
     return call('POST', `${npc(code)}/listen`, form, undefined, 30000);
   },
 
-  // GET /api/v1/npcs/{code}/speech/{speechId} → audio/wav (방금 받은 대사만). TTS 가 없으면 503
-  speech: (code, speechId) => call('GET', `${npc(code)}/speech/${encodeURIComponent(speechId)}`, null, undefined, 30000, { responseType: 'blob' }),
+  // GET /api/v1/npcs/{code}/speech/{speechId}?part=n → audio/wav (방금 받은 대사의 n 번째 문장). 없는 문장 404 SPEECH_PART_NOT_FOUND · TTS 가 없으면 503
+  speech: (code, speechId, part) => call('GET', `${npc(code)}/speech/${encodeURIComponent(speechId)}?part=${part}`, null, undefined, 30000, { responseType: 'blob' }),
 };

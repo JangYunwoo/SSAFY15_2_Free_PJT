@@ -59,24 +59,56 @@ export class NpcMic {
 }
 
 // NPC 목소리 재생기: 한 번에 한 대사만 (새 대사가 오면 앞 대사는 멈춤)
+//  문장 단위로 받아 첫 문장을 바로 틀고, 트는 동안 다음 문장을 미리 받음 (part 가 404 면 다 읽음)
 export class NpcSpeaker {
-  constructor() { this.audio = null; this.url = null; this.token = 0; }
+  constructor() { this.audio = null; this.url = null; this.token = 0; this.done = null; }
 
   // pitch: 브라우저 목소리로 읽을 때 높낮이 (NPC 마다 다름)
   async say(code, speechId, text, pitch = 1) {
     this.stop();
     const token = ++this.token;
     if (speechId) {
+      let played = 0;
       try {
-        const blob = await npcApi.speech(code, speechId);
-        if (token !== this.token) return;
-        this.url = URL.createObjectURL(blob);
-        this.audio = new Audio(this.url);
-        await this.audio.play();
-        return;
-      } catch { /* 서버 목소리가 없으면 아래 브라우저 목소리로 */ }
+        let next = this.part(code, speechId, 0);
+        for (let i = 0; ; i++) {
+          const blob = await next;
+          if (token !== this.token || !blob) return played ? undefined : this.fallback(token, text, pitch, blob);
+          next = this.part(code, speechId, i + 1);
+          next.catch(() => {}); // 먼저 받아 두는 중에 멈춰도 오류를 남기지 않음
+          await this.play(blob, token);
+          played++;
+          if (token !== this.token) return;
+        }
+      } catch { if (played) return; /* 서버 목소리가 없으면 아래 브라우저 목소리로 */ }
     }
     if (token === this.token) this.browserSay(text, pitch);
+  }
+
+  // part 번째 문장 목소리 (없는 문장이면 null = 다 읽음)
+  part(code, speechId, i) {
+    return npcApi.speech(code, speechId, i).catch((e) => { if (e?.code === 'SPEECH_PART_NOT_FOUND') return null; throw e; });
+  }
+
+  // 첫 문장부터 없으면(이상한 경우) 브라우저 목소리로
+  fallback(token, text, pitch, blob) { if (token === this.token && blob === null) this.browserSay(text, pitch); }
+
+  // 한 문장 재생, 끝나거나 멈추면 돌아옴
+  play(blob, token) {
+    return new Promise((resolve) => {
+      if (token !== this.token) { resolve(); return; }
+      this.release();
+      this.url = URL.createObjectURL(blob);
+      this.audio = new Audio(this.url);
+      this.done = resolve;
+      this.audio.onended = this.audio.onerror = () => { this.done = null; resolve(); };
+      this.audio.play().catch(() => { this.done = null; resolve(); });
+    });
+  }
+
+  release() {
+    if (this.audio) { this.audio.onended = this.audio.onerror = null; this.audio.pause(); this.audio = null; }
+    if (this.url) { URL.revokeObjectURL(this.url); this.url = null; }
   }
 
   // 브라우저(운영체제) 기본 한국어 목소리 (랑이는 덩치 큰 호랑이라 낮게)
@@ -92,8 +124,8 @@ export class NpcSpeaker {
 
   stop() {
     this.token++;
-    if (this.audio) { this.audio.pause(); this.audio = null; }
-    if (this.url) { URL.revokeObjectURL(this.url); this.url = null; }
+    this.release();
+    this.done?.(); this.done = null;
     if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
   }
 }

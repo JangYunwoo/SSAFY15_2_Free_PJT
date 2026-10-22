@@ -86,19 +86,25 @@ async def stt(request: Request):
 
 class Speak(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TTS_CHARS)
+    speed: float = Field(default=TTS_SPEED, ge=0.5, le=2.0)  # 들리는 빠르기
+    pitch: float = Field(default=1.0, ge=0.7, le=1.4)        # 목소리 높이 (NPC 마다 다르게: 랑이 낮게 · 몽실 사장 조금 높게)
 
 
 @app.post("/tts")
 def tts(body: Speak):
-    """랑이 대사 → audio/wav"""
+    """NPC 대사 → audio/wav.
+
+    목소리는 하나(MeloTTS KR)라서 NPC 마다 높이를 바꾼다: speed/pitch 로 만든 뒤 wav 의 재생 속도(표본 수)를 pitch 배로 적는다.
+    그러면 높이와 빠르기가 같이 pitch 배가 되어, 들리는 빠르기는 speed 그대로 · 높이만 pitch 배가 된다 (계산 비용 없음).
+    """
     if _tts is None:
         raise HTTPException(503, "TTS 없음")
     import soundfile as sf
 
     with _lock:
-        audio = _tts.tts_to_file(body.text, _tts_speaker, None, speed=TTS_SPEED, quiet=True)
+        audio = _tts.tts_to_file(body.text, _tts_speaker, None, speed=body.speed / body.pitch, quiet=True)
     buf = io.BytesIO()
-    sf.write(buf, audio, _tts.hps.data.sampling_rate, format="WAV", subtype="PCM_16")
+    sf.write(buf, audio, int(_tts.hps.data.sampling_rate * body.pitch), format="WAV", subtype="PCM_16")
     return Response(buf.getvalue(), media_type="audio/wav")
 
 
