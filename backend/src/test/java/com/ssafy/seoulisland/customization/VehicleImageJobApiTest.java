@@ -521,6 +521,38 @@ class VehicleImageJobApiTest {
         assertThat(kept.toInstant()).isAfter(now.plus(java.time.Duration.ofDays(6)));
     }
 
+    // --- 10단계: 사진 → 서울섬풍 디자인 ----------------------------------------
+
+    @Test
+    @DisplayName("worker 가 만든 디자인 후보(shared fixture: 대표색 + 서울 장난감 · 레이싱 · 미래형)를 그대로 받고, 고르기 전에는 꾸미기가 그대로")
+    @SuppressWarnings("unchecked")
+    void 디자인_후보_수락() throws Exception {
+        Setup s = setup();
+        int before = presets(s.vehicle());
+        String jobId = queued(s);
+        String token = claimToken(jobId);
+        tools.jackson.databind.JsonNode fixture = new tools.jackson.databind.json.JsonMapper().readTree(
+                CustomizationFixtures.shared("fixtures/photo-design-candidates.v1.json"));
+        List<Map<String, Object>> candidates = new ArrayList<>();
+        for (tools.jackson.databind.JsonNode c : fixture.path("cases").get(1).path("candidates")) {
+            Map<String, Object> item = new tools.jackson.databind.json.JsonMapper().convertValue(c, Map.class);
+            ((Map<String, Object>) item.get("customization")).put("vehicleAssetId", s.vehicle()); // 이 작업의 차
+            candidates.add(item);
+        }
+        for (String status : List.of("REMOVING_BACKGROUND", "EXTRACTING_STYLE", "GENERATING")) {
+            heartbeat(jobId, token, 1, status, null);
+        }
+        Res done = complete(jobId, token, 1, candidates);
+        assertThat(done.status()).as(done.body().toString()).isEqualTo(200);
+        Res job = fx().get(s.player(), "/api/v1/vehicle-images/jobs/" + jobId);
+        List<Object> got = job.list("candidates");
+        assertThat(got).extracting(c -> ((Map<String, Object>) c).get("candidateId"))
+                .containsExactly("dominant", "pattern", "toy", "racing", "future");
+        Map<String, Object> racing = (Map<String, Object>) got.get(3);
+        assertThat((Map<String, Object>) racing.get("metrics")).containsEntry("style", "racing").containsKey("bodyClass");
+        assertThat(presets(s.vehicle())).as("고르기 전에는 서버 정본이 바뀌지 않음").isEqualTo(before);
+    }
+
     @Autowired
     private com.ssafy.seoulisland.storage.ObjectStorage storage;
 

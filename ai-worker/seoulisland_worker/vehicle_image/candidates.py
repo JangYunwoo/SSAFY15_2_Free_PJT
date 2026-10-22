@@ -5,22 +5,24 @@ Every candidate is a complete Customization v1 document (``version 1``,
 is validated against `customization-v1.schema.json` before it can leave the
 worker. Order and ids are fixed:
 
-``dominant`` 대표색     the measured body colour as is (the M3 result).
+``dominant`` 대표색     the measured body colour as is (the colour analysis;
+                        always present — the fallback when designs fail).
 ``pattern``  줄무늬     dominant + the detected stripe as `stripe-01`
-                        (left and right); only when a stripe was found, and
-                        the only candidate that carries a decal.
-``vivid``    선명하게   chroma × `VIVID_CHROMA_GAIN` (+`VIVID_CHROMA_ADD`),
-                        lightness and hue kept, pulled back into sRGB gamut.
-``palette``  게임 팔레트 body and secondary snapped to the nearest island
-                        palette colour (`palette.PALETTE_HEX`, CIELAB ΔE76)
-                        when it is within `palette.SNAP_DELTA_E`, otherwise
-                        clamped to the island's soft range
-                        (`palette.clamp_hsl`) — the same rule as GLB colours —
-                        and, for chromatic colours, only to a palette colour
-                        within `SNAP_MAX_HUE_DEG` of its hue, so a dark red
-                        car is never "snapped" to brown.
-``simple``   단순하게   posterised: L to 10s, chroma to 20s, hue to 30°,
-                        contrast secondary, matte.
+                        (left and right); only when a stripe was found.
+``toy`` · ``racing`` · ``future``  the three Seoul Island designs (stage 10,
+                        `design.designs`): island-palette / vivid / pearly
+                        colours with stock stickers fitted to the chassis
+                        hinted by the silhouette. The palette snap below
+                        (`_island_hex`) is the toy design's colour rule: the
+                        nearest island palette colour within
+                        `palette.SNAP_DELTA_E` (chromatic colours only to a
+                        palette colour within `SNAP_MAX_HUE_DEG` of their hue,
+                        so a dark red car is never "snapped" to brown),
+                        otherwise clamped to the island's soft range.
+
+Every candidate's ``metrics`` also carries ``style`` (``analysis`` or the
+design id) and the chassis hint (``bodyClass``, ``bodyClassGuess``,
+``bodyClassConfidence``, ``bodyClassReason`` when the default was used).
 
 `metrics.bodyLab` is the Lab of the colour actually written (after hex
 rounding), so the backend can show the same number the editor will.
@@ -36,13 +38,12 @@ from typing import Any
 import numpy as np
 
 from ..palette import DEFAULT_CONFIG, PALETTE_HEX, PALETTE_LAB, SNAP_DELTA_E, clamp_hsl
-from .color import hex_to_lab, lab_hex, with_lch
+from .color import hex_to_lab, lab_hex
 from .contract import Contract
 from .schema import SubsetValidator
+from .design import DESIGN_VERSION, ChassisHint, designs
 from .style import Style
 
-VIVID_CHROMA_GAIN = 1.3
-VIVID_CHROMA_ADD = 4.0
 STRIPE_STOCK_ID = "stripe-01"
 
 #: `templates/seoul-car.v1.json` ``regions.bodyPanel`` — where a stripe may sit.
@@ -106,20 +107,6 @@ def _island_hex(lab: np.ndarray) -> tuple[str, float | None]:
     return "#" + "".join(f"{min(255, max(0, math.floor(c * 255 + 0.5))):02X}" for c in srgb), None
 
 
-def _contrast_secondary(body_lab: np.ndarray) -> str:
-    return "#FFFFFF" if float(body_lab[0]) < 60.0 else "#222222"
-
-
-def _posterise(lab: np.ndarray) -> np.ndarray:
-    lightness = float(lab[0])
-    chroma = float(math.hypot(lab[1], lab[2]))
-    hue = math.degrees(math.atan2(lab[2], lab[1])) % 360.0
-    stepped_l = min(100.0, max(0.0, math.floor(lightness / 10.0 + 0.5) * 10.0))
-    stepped_c = math.floor(chroma / 20.0 + 0.5) * 20.0
-    stepped_h = (math.floor(hue / 30.0 + 0.5) * 30.0) % 360.0
-    return with_lch(lab, lightness=stepped_l, chroma_value=stepped_c, hue_deg=stepped_h)
-
-
 def stripe_decals(style: Style, contract: Contract) -> list[dict[str, Any]]:
     """Place `stripe-01` on both template sides where the photo's stripe is."""
     if style.stripe is None:
@@ -158,9 +145,16 @@ def stripe_decals(style: Style, contract: Contract) -> list[dict[str, Any]]:
 
 
 def build_candidates(
-    style: Style, target: JobTarget, contract: Contract, *, coverage: float, confidence: float
+    style: Style, target: JobTarget, contract: Contract, *, coverage: float, confidence: float,
+    hint: ChassisHint | None = None,
 ) -> list[dict[str, Any]]:
-    """All candidates, validated; raises `CandidateInvalid` on any contract breach."""
+    """All candidates, validated; raises `CandidateInvalid` on any contract breach.
+
+    Stage 10: the colour analysis (`dominant`, `pattern`) comes first and is
+    always there; then the three Seoul Island designs (`design.designs`). If
+    making the designs fails for any reason the colour analysis alone is
+    returned, and `dominant.metrics.designFallback` says so.
+    """
     body_hex = lab_hex(style.body_lab)
     secondary_hex = lab_hex(style.secondary_lab)
 
@@ -177,8 +171,10 @@ def build_candidates(
             "source": "image",
         }
 
+    hint = hint or ChassisHint("OPEN", "OPEN", 0.0, "no-silhouette", 0.0, 0.0)
+
     def candidate(candidate_id: str, label: str, body: str, secondary: str, finish: str,
-                  decals: list[dict[str, Any]], factor: float) -> dict[str, Any]:
+                  decals: list[dict[str, Any]], factor: float, extra: dict[str, Any] | None = None) -> dict[str, Any]:
         return {
             "candidateId": candidate_id,
             "label": label,
@@ -187,27 +183,27 @@ def build_candidates(
                 "bodyLab": _lab_metric(body),
                 "coverage": _round(coverage),
                 "confidence": _round(max(0.0, min(1.0, confidence * factor)), 2),
+                **(extra or {}),
             },
         }
 
-    out = [candidate("dominant", "대표색", body_hex, secondary_hex, style.finish, [], 1.0)]
-
+    # 기존 색상 분석 결과 (디자인을 못 만들어도 늘 남는 대체 후보)
+    out = [candidate("dominant", "대표색", body_hex, secondary_hex, style.finish, [], 1.0,
+                     {"style": "analysis", **hint.metrics()})]
     decals = stripe_decals(style, contract)
     if decals:
-        out.append(candidate("pattern", "줄무늬", body_hex, secondary_hex, style.finish, decals, 1.0))
+        out.append(candidate("pattern", "줄무늬", body_hex, secondary_hex, style.finish, decals, 1.0,
+                             {"style": "analysis", **hint.metrics()}))
 
-    body_c = float(math.hypot(style.body_lab[1], style.body_lab[2]))
-    vivid_lab = with_lch(style.body_lab, chroma_value=body_c * VIVID_CHROMA_GAIN + VIVID_CHROMA_ADD)
-    out.append(candidate("vivid", "선명하게", lab_hex(vivid_lab), secondary_hex, style.finish, [], 0.9))
-
-    palette_body, snap_distance = _island_hex(style.body_lab)
-    palette_secondary, _ = _island_hex(style.secondary_lab)
-    out.append(candidate("palette", "게임 팔레트", palette_body, palette_secondary, style.finish, [],
-                         max(0.5, 1.0 - snap_distance / 100.0) if snap_distance is not None else 0.7))
-
-    simple_lab = _posterise(style.body_lab)
-    out.append(candidate("simple", "단순하게", lab_hex(simple_lab), _contrast_secondary(simple_lab),
-                         "matte", [], 0.8))
+    # 서울섬풍 디자인 3종 (차종 템플릿 위 · 색과 단순 무늬만 · 기본 스티커만)
+    try:
+        made = [candidate(d.design_id, d.label, d.body, d.secondary, d.finish, d.decals, d.factor,
+                          {"style": d.design_id, "designVersion": DESIGN_VERSION, **hint.metrics()})
+                for d in designs(style, hint, contract.stock_decals, _island_hex)]
+        validate_candidates(out + made, target, contract)
+        out += made
+    except Exception as error:  # noqa: BLE001 — any design failure falls back to the colour analysis
+        out[0]["metrics"]["designFallback"] = type(error).__name__
 
     validate_candidates(out, target, contract)
     return out

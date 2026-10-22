@@ -360,7 +360,14 @@ export default function VehicleCustomizationPanel({ engine }) {
     }
     setMeta(null);
     dispatch({ type: 'open', doc, saved: null });
-    setNotice({ kind: 'info', text: `"${c.label}" 후보를 열었어요. 고친 뒤 저장하면 새 꾸미기가 돼요.` });
+    // 사진이 가리키는 차종(확신할 때만)을 가지고 있고 지금 차종과 다르면 바꿀지 묻는다 — 성능은 산 모델 그대로, 강제하지 않음
+    const hinted = !c.metrics?.bodyClassReason && c.metrics?.bodyClass;
+    const target = hinted && hinted !== bodyClass ? ownedByClass.find((m) => m.bodyClass === hinted) : null;
+    setNotice({
+      kind: 'info',
+      text: `"${c.label}" 후보를 열었어요. 고친 뒤 저장하면 새 꾸미기가 돼요.${target ? ` 사진 속 차는 ${target.bodyClassName ?? hinted} 같아요.` : ''}`,
+      action: target ? { label: `${target.name}(으)로 바꾸기`, run: () => switchChassis(target) } : undefined,
+    });
   }
 
   // ---------- 내 그림 스티커 ----------
