@@ -1125,6 +1125,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       });
     },
     onQuit: () => { /* 그만두기: DNF 저장만 (결과 화면·안내는 공통 그대로) */ },
+    member: () => save.member && save.authenticated, // 18단계 멀티 레이스 (회원)
+    modelCode: () => api.currentModelCode(),
     // 17단계 고스트 (회원 · 타임어택): 내 최고 기록 고스트 → 없으면 이 트랙 1위 고스트. 없거나 실패하면 null
     ghost: async (trackId) => {
       if (!save.member) return null;

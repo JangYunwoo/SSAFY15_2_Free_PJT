@@ -45,6 +45,8 @@ export const MODES = Object.freeze({
   GRAND_PRIX: Object.freeze({ id: 'GRAND_PRIX', label: 'AI 그랑프리', kartCount: 4, ai: true, saved: true, reward: true }),
   TIME_ATTACK: Object.freeze({ id: 'TIME_ATTACK', label: '타임어택', kartCount: 1, ai: false, saved: true, reward: false }),
   PRACTICE: Object.freeze({ id: 'PRACTICE', label: '연습', kartCount: 1, ai: false, saved: false, reward: false, laps: 99, duration: 900 }),
+  // 18단계 실시간 멀티: 내 카트만 내 화면에서 달리고 판정·순위·보상은 서버(방). 다른 사람은 받은 위치로 그림
+  MULTI: Object.freeze({ id: 'MULTI', label: '멀티 레이스', kartCount: 1, ai: false, saved: false, reward: false, multi: true }),
 });
 export const MODE_IDS = Object.freeze(Object.keys(MODES));
 export const DEFAULT_MODE = 'GRAND_PRIX';

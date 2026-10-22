@@ -38,11 +38,12 @@ const KART_STATE = {
   rejected: '기록을 저장하지 못했어요',
   guest: '손님 기록이라 이번 접속에서만 남아요',
   practice: '연습 주행은 기록·보상 없이 끝나요',
+  multi: '멀티 레이스 결과는 서버가 정해요 (랭킹전 보상은 서버가 한 번만 지급)',
 };
 const sec = (v) => (v == null ? '-' : `${Number(v).toFixed(2)}초`);
 
 function KartResult({ r, engine }) {
-  const k = r.kart, settled = k.state === 'saved' || k.state === 'guest' || k.state === 'practice';
+  const k = r.kart, settled = k.state === 'saved' || k.state === 'guest' || k.state === 'practice' || k.state === 'multi';
   return (
     <section id="resultScreen" className="screen">
       <div className="panel result-panel">
