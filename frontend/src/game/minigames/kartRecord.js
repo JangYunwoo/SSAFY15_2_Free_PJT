@@ -1,4 +1,5 @@
 import { DEFAULT_MODE, DEFAULT_TRACK_ID, MODES, modeReward } from './kartTracks.js';
+import { randomId } from '../../lib/secureCrypto.js';
 
 // ============================================================
 //  카트 경기 결과 저장 (한 경기 = raceId 하나 · 한 번만 finalize)
@@ -8,7 +9,7 @@ import { DEFAULT_MODE, DEFAULT_TRACK_ID, MODES, modeReward } from './kartTracks.
 //  - 연습 모드는 저장하지 않음 (기록·보상 없음)
 // ============================================================
 
-const uuid = () => globalThis.crypto.randomUUID();
+const uuid = () => randomId();
 export const REQUEST_FIELDS = ['raceId', 'vehicleId', 'trackId', 'mode', 'difficulty', 'inputMode', 'finishRank', 'finishTime', 'bestLapTime', 'completedLaps', 'checkpointCount', 'driftCount', 'boostCount', 'offroadTime', 'dnf'];
 
 // 경기 시작 때: raceId 와 Idempotency-Key 를 같이 만들어 끝까지 씀
