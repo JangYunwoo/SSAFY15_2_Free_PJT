@@ -78,11 +78,12 @@ function fakeServer() {
   };
 }
 
-test('request body carries exactly the 13 contract fields and no client createdAt/reward', () => {
+test('request body carries exactly the 15 contract fields (13 + trackId·mode) and no client createdAt/reward', () => {
   const rec = startRecord({ vehicleId: 'v1', difficulty: 'NORMAL' });
   const body = requestBody(rec, summary, 'MIXED');
   assert.deepEqual(Object.keys(body), REQUEST_FIELDS);
-  assert.equal(REQUEST_FIELDS.length, 13);
+  assert.equal(REQUEST_FIELDS.length, 15);
+  assert.equal(body.trackId, 'rookie'); assert.equal(body.mode, 'GRAND_PRIX'); // 예전 경기와 같은 기본값
   for (const f of ['createdAt', 'rewardEligible', 'coins']) assert.ok(!(f in body));
   const dnf = requestBody(rec, { ...summary, dnf: true, finishRank: 2, finishTime: 99, completedLaps: 0, bestLapTime: 30, checkpointCount: 5 }, 'KEYBOARD');
   assert.equal(dnf.finishRank, null); assert.equal(dnf.finishTime, null); assert.equal(dnf.bestLapTime, null);

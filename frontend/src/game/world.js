@@ -17,6 +17,7 @@ import { buildProps } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
 import { passableAt, clearOfColliders } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
+import { fountainJets, strayGlows, lampMapTexture } from './glowSpots.js';
 import { buildRoadSurface } from './roadSurface.js';
 import { smoothRoads, bakeRoads, junctions } from './roadNetwork.js';
 import ROADS from '../data/roads.json';
@@ -198,7 +199,7 @@ export class World {
     this.markers = [];
     this.signSpots = [];
     this.villagers = [];
-    this.glowSpots = []; // [x, y, z, 크기, 색] 노을에 켜지는 불빛
+    this.glowSpots = []; // [x, y, z, 크기, 색, 실물 자리 [x, z]] 노을에 켜지는 불빛 (glowSpots.js)
     this.map = new SeoulMap();
     this.occ = new Uint8Array(NX * NZ); // 건물 칸 (서울섬엔 없음)
     this.spawn = new THREE.Vector3(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', 1.6, -1.4))); // 광화문광장
@@ -584,21 +585,16 @@ export class World {
   buildFountain() {
     const b = this.map.bridgeInfo.find((x) => x.name === '반포대교');
     if (!b) return;
-    const RAINBOW = ['#ff8fa3', '#ffc86b', '#ffe07a', '#9ee0a8', '#8fd3ff', '#b8a6ff'];
-    const cx = (b.x0 + b.x1) / 2, half = (b.x1 - b.x0) / 2;
-    const z0 = b.z0 + 3.5, z1 = b.z1 - 3.5, n = Math.max(4, Math.floor((z1 - z0) / 1.6));
     this.fountain = [];
-    let ci = 0;
-    for (const side of [-1, 1]) for (let k = 0; k <= n; k++) {
-      const z = z0 + ((z1 - z0) * k) / n, x0 = cx + side * (half + 0.05);
-      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x0, 1.45, z), new THREE.Vector3(cx + side * (half + 2.2), 3.0, z + 0.5), new THREE.Vector3(cx + side * (half + 3.8), -0.4, z + 1.1));
-      const col = RAINBOW[ci++ % RAINBOW.length];
+    // 물줄기를 놓은 뒤 그 자리에서 빛 (강 위일 때만 · glowSpots.js fountainJets)
+    for (const j of fountainJets(this.map, b)) {
+      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(...j.start), new THREE.Vector3(...j.ctrl), new THREE.Vector3(...j.end));
       const m = basic({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false });
       m.defines = { NO_GRADE: '' };
       const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.08, 5, false), m);
       this.scene.add(tube);
-      this.fountain.push({ m, col: new THREE.Color(col), ph: k * 0.7 + side });
-      this.glowSpots.push([cx + side * (half + 2.2), 2.4, z + 0.5, 2.4, col]);
+      this.fountain.push({ m, col: new THREE.Color(j.col), ph: j.k * 0.7 + j.side });
+      if (j.glow) this.glowSpots.push(j.glow);
     }
     // 안내판 (남쪽 강변)
     const sx = b.x1 + 1.6, sz = b.z1 + 1.6;
@@ -650,12 +646,15 @@ export class World {
       }
       for (const p of list) for (const [lx, ly] of L[kind].lights) {
         const c = Math.cos(p.ry || 0), sn = Math.sin(p.ry || 0);
-        this.glowSpots.push([p.x + lx * c, ly, p.z - lx * sn, kind === 'basic' ? 3.0 : 2.6, '#ffb867']);
+        this.glowSpots.push([p.x + lx * c, ly, p.z - lx * sn, kind === 'basic' ? 3.0 : 2.6, '#ffb867', [p.x, p.z]]);
       }
     }
   }
   // 불빛 번짐 (원래 서울섬 glow 스프라이트를 한꺼번에 그리는 점들로)
   buildGlows() {
+    // 실물 없이 빛만 남은 자리는 그리지 않음 (빛 번짐·빛 고임 둘 다 · tests/glowSpots.test.js)
+    const stray = strayGlows(this.glowSpots);
+    if (stray.length) { console.warn(`실물 없는 불빛 ${stray.length}개를 뺌`, stray.slice(0, 5)); this.glowSpots = this.glowSpots.filter((s) => !stray.includes(s)); }
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.3, 'rgba(255,255,255,0.5)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
@@ -694,9 +693,7 @@ export class World {
       rg.addColorStop(0, `rgba(${rgb},${a})`); rg.addColorStop(0.45, `rgba(${rgb},${a * 0.45})`); rg.addColorStop(1, `rgba(${rgb},0)`);
       g.fillStyle = rg; g.fillRect(px - R, pz - R, R * 2, R * 2);
     }
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
-    U.uLampMap.value = tex;
+    U.uLampMap.value = lampMapTexture(c); // 캔버스 위쪽이 북쪽 그대로 (뒤집으면 빛이 남북으로 뒤바뀐 풀밭에 깔림)
     U.uLampBox.value.set(-HX, -HZ, NX, NZ);
     // 섬을 그릴 때만 빛 고임을 켜고, 미니게임·가게 안·주민 만들기 화면에선 끔
     this.scene.onBeforeRender = () => { U.uLampOn.value = this.lampLevel || 0; };

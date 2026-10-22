@@ -2,6 +2,7 @@ package com.ssafy.seoulisland.kart;
 
 import java.util.List;
 
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -12,6 +13,7 @@ import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.kart.KartRaceDtos.FieldError;
 import com.ssafy.seoulisland.kart.KartRaceDtos.KartRaceResponse;
+import com.ssafy.seoulisland.kart.KartRaceDtos.TrackRecords;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
@@ -50,6 +52,12 @@ public class KartRaceController {
             @RequestBody(required = false) String body) {
         KartRaceService.requireKey(key);
         return races.submit(me.playerId(), key, KartRaceRules.parse(read(body)));
+    }
+
+    /** 내 트랙·모드별 최고 기록·최고 랩 (결과 화면 · 트랙 고르기 화면). */
+    @GetMapping("/kart-races/records")
+    TrackRecords records(@CurrentPlayer PlayerPrincipal me) {
+        return races.records(me.playerId());
     }
 
     private JsonNode read(String body) {

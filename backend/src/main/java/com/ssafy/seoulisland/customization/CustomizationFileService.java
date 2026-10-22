@@ -80,6 +80,48 @@ public class CustomizationFileService {
                         "파일을 찾을 수 없습니다.", "fileId", fileId));
     }
 
+    /**
+     * 분석할 자동차 사진 원본에서 EXIF · GPS · XMP · 글 메타데이터를 걷어낸다 (방향만 남김, 픽셀은 다시 압축하지 않음).
+     *
+     * <p>새 저장 키에 쓰고 파일 행이 그 키 · 크기 · checksum 을 가리키게 한다. 커밋되면 옛 객체를 지우고,
+     * 롤백되면 새 객체를 지운다 — 어느 쪽이든 DB 와 저장소가 같은 바이트를 가리킨다 (worker 는 그 checksum 으로 검사).
+     * 걷어낼 것이 없으면 그대로.
+     */
+    public SourceFile stripPhotoMetadata(UUID playerId, SourceFile source, long maxBytes) {
+        byte[] body = download(source, maxBytes);
+        PhotoMetadataStripper.Stripped stripped = PhotoMetadataStripper.strip(body, source.mimeType());
+        if (!stripped.changed()) {
+            return source;
+        }
+        String extension = switch (source.mimeType()) {
+            case "image/png" -> "png";
+            case "image/webp" -> "webp";
+            default -> "jpg";
+        };
+        String key = storage.sourceKey(playerId, UUID.randomUUID(), extension);
+        storage.write(key, stripped.bytes(), source.mimeType());
+        String checksum = RgbaImages.sha256(stripped.bytes());
+        db.sql("UPDATE uploaded_files SET storage_key = ?, size_bytes = ?, checksum = ? WHERE id = ?")
+                .params(key, stripped.bytes().length, checksum, source.id()).update();
+        String old = source.storageKey();
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCompletion(int status) {
+                            String gone = status == STATUS_COMMITTED ? old : key;
+                            try {
+                                storage.delete(gone);
+                            } catch (RuntimeException e) {
+                                // 남은 객체는 고아일 뿐 (가리키는 행이 없음). 다음 정리에서 다룰 필요 없음
+                            }
+                        }
+                    });
+        }
+        return new SourceFile(source.id(), key, source.mimeType(), stripped.bytes().length, checksum,
+                source.widthPx(), source.heightPx());
+    }
+
     // --- decal derivative ---------------------------------------------------
 
     /** @return derivative 와 새로 만들었는지 */

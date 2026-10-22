@@ -374,8 +374,158 @@ class VehicleImageJobApiTest {
 
     private Res analyze(Player me, String file, String vehicle, String code, int version, String k) {
         return fx().call(me, "POST", "/api/v1/vehicle-images/analyze", Map.of("fileId", file, "vehicleAssetId", vehicle,
-                "templateCode", code, "templateVersion", version), k);
+                "templateCode", code, "templateVersion", version, "rightsConfirmed", true), k);
     }
+
+    // --- 9단계: 사진 업로드 안정화 ---------------------------------------------
+
+    @Test
+    @DisplayName("올릴 권리 확인이 없으면 400, 있으면 접수되고 확인 시각이 남는다")
+    void 권리_확인() {
+        Setup s = setup();
+        fx().drainImageJobs();
+        Res missing = fx().call(s.player(), "POST", "/api/v1/vehicle-images/analyze", Map.of("fileId", s.photo(),
+                "vehicleAssetId", s.vehicle(), "templateCode", "seoul-car", "templateVersion", 1), key());
+        assertThat(missing.status()).isEqualTo(400);
+        assertThat(missing.code()).isEqualTo("INVALID_REQUEST");
+        assertThat(missing.child("details")).containsEntry("field", "rightsConfirmed");
+        Res refused = fx().call(s.player(), "POST", "/api/v1/vehicle-images/analyze", Map.of("fileId", s.photo(),
+                "vehicleAssetId", s.vehicle(), "templateCode", "seoul-car", "templateVersion", 1, "rightsConfirmed", false), key());
+        assertThat(refused.status()).isEqualTo(400);
+        String jobId = queued(s);
+        assertThat(jdbc.queryForObject("SELECT rights_confirmed_at IS NOT NULL FROM vehicle_image_jobs WHERE id = ?::uuid",
+                Boolean.class, jobId)).isTrue();
+    }
+
+    @Test
+    @DisplayName("보관 원본에서 EXIF · GPS · 카메라 정보를 지우고 방향만 남긴다 — 새 객체 · checksum 으로, worker 는 그 checksum 을 받는다")
+    void 원본_메타데이터_제거() throws Exception {
+        Setup s = setup();
+        fx().drainImageJobs();
+        byte[] original = CustomizationFixtures.shared("fixtures/photos/exif-rotated.jpg");
+        assertThat(new String(original, java.nio.charset.StandardCharsets.ISO_8859_1)).contains("FixtureCam");
+        String photo = fx().upload(s.player(), original, "image/jpeg");
+        String oldKey = jdbc.queryForObject("SELECT storage_key FROM uploaded_files WHERE id = ?::uuid", String.class, photo);
+        Res res = analyze(s.player(), photo, s.vehicle(), "seoul-car", 1, key());
+        assertThat(res.status()).as(res.body().toString()).isEqualTo(202);
+        String jobId = (String) res.body().get("jobId");
+
+        Map<String, Object> row = jdbc.queryForMap("SELECT storage_key, checksum, size_bytes FROM uploaded_files WHERE id = ?::uuid", photo);
+        assertThat(row.get("storage_key")).isNotEqualTo(oldKey);
+        byte[] stored = storage.read((String) row.get("storage_key"), 20_000_000);
+        String text = new String(stored, java.nio.charset.StandardCharsets.ISO_8859_1);
+        assertThat(text).doesNotContain("FixtureCam");
+        assertThat(stored.length).isLessThan(original.length).isEqualTo(((Number) row.get("size_bytes")).intValue());
+        assertThat(RgbaImages.sha256(stored)).isEqualTo(row.get("checksum"));
+        // GPS IFD 포인터(0x8825) 없음 · 방향 6 그대로 · 픽셀은 다시 압축하지 않아 같은 그림
+        int app1 = text.indexOf("Exif\0\0");
+        assertThat(app1).isPositive();
+        assertThat(PhotoMetadataStripper.orientation(stored, app1 + 6, stored.length)).isEqualTo(6);
+        // 남은 EXIF 는 방향 태그 하나뿐인 최소 TIFF 그대로 (GPS IFD · 제조사 · 시각 없음)
+        byte[] tiff = PhotoMetadataStripper.minimalTiff(6);
+        assertThat(java.util.Arrays.copyOfRange(stored, app1 + 6, app1 + 6 + tiff.length)).isEqualTo(tiff);
+        assertThat(((stored[app1 - 2] & 0xFF) << 8) | (stored[app1 - 1] & 0xFF)).isEqualTo(2 + 6 + tiff.length);
+        java.awt.image.BufferedImage a = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(original));
+        java.awt.image.BufferedImage b = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(stored));
+        assertThat(RgbaImages.sha256(RgbaImages.rawRgba(b))).isEqualTo(RgbaImages.sha256(RgbaImages.rawRgba(a)));
+        assertThat(jdbc.queryForObject("SELECT source_metadata_stripped FROM vehicle_image_jobs WHERE id = ?::uuid",
+                Boolean.class, jobId)).isTrue();
+        // 옛 객체는 커밋 뒤 지워짐
+        assertThat(storage.head(oldKey)).isEmpty();
+        // worker 는 새 checksum 으로 받는다
+        Res claim = fx().worker("/claim", Map.of(), null);
+        assertThat(claim.body().get("jobId")).isEqualTo(jobId);
+        assertThat(String.valueOf(claim.body())).contains((String) row.get("checksum"));
+    }
+
+    @Test
+    @DisplayName("해상도가 계약보다 작은 사진은 접수 단계에서 too-small 로 거절한다 (worker 까지 보내지 않음)")
+    void 접수_해상도() {
+        Setup s = setup();
+        fx().drainImageJobs();
+        String tiny = fx().upload(s.player(), CustomizationFixtures.shared("fixtures/photos/tiny.png"), "image/png");
+        Res res = analyze(s.player(), tiny, s.vehicle(), "seoul-car", 1, key());
+        assertThat(res.status()).isEqualTo(400);
+        assertThat(res.code()).isEqualTo("UNSUPPORTED_IMAGE");
+        assertThat(res.child("details")).containsEntry("reason", "too-small").containsEntry("minSidePx", 256);
+        assertThat(count("SELECT count(*) FROM vehicle_image_jobs WHERE requester_player_id = ?::uuid", s.player().id())).isZero();
+    }
+
+    @Test
+    @DisplayName("새로고침 복구: 가장 최근 분석을 돌려주고, 없으면 204. 남의 것은 안 보인다")
+    void 최근_분석() {
+        Setup s = setup();
+        fx().drainImageJobs();
+        assertThat(fx().get(s.player(), "/api/v1/vehicle-images/jobs/latest").status()).isEqualTo(204);
+        String jobId = queued(s);
+        Res latest = fx().get(s.player(), "/api/v1/vehicle-images/jobs/latest");
+        assertThat(latest.body()).containsEntry("jobId", jobId).containsEntry("status", "QUEUED").containsEntry("vehicleAssetId", s.vehicle());
+        assertThat(fx().get(fx().newPlayer(), "/api/v1/vehicle-images/jobs/latest").status()).isEqualTo(204);
+    }
+
+    @Test
+    @DisplayName("실패 · 시간 초과 · 취소 뒤에도 꾸미기 preset 과 장착 꾸미기는 그대로")
+    void 실패해도_꾸미기_그대로() {
+        Setup s = setup();
+        String active = jdbc.queryForObject("SELECT active_customization_id::text FROM vehicle_instances WHERE owned_asset_id = ?::uuid",
+                String.class, s.vehicle());
+        int before = presets(s.vehicle());
+        String failed = queued(s);
+        fail(failed, claimToken(failed), 1, "MULTIPLE_VEHICLES", false, null);
+        String timedOut = queued(s);
+        fail(timedOut, claimToken(timedOut), 1, "JOB_TIMEOUT", true, "deadline");
+        String cancelled = queued(s);
+        cancel(s.player(), cancelled);
+        String occluded = queued(s);
+        Res o = fail(occluded, claimToken(occluded), 1, "VEHICLE_OCCLUDED", false, "cropped");
+        assertThat(o.body()).containsEntry("status", "FAILED").containsEntry("retryable", false); // 새 user 코드도 받음
+        assertThat(presets(s.vehicle())).isEqualTo(before);
+        assertThat(jdbc.queryForObject("SELECT active_customization_id::text FROM vehicle_instances WHERE owned_asset_id = ?::uuid",
+                String.class, s.vehicle())).isEqualTo(active);
+    }
+
+    @Test
+    @DisplayName("끝난 분석의 원본은 지울 수 있고(진행 중이면 409), 지운 뒤에는 재시도가 source-deleted 로 막힌다. 결과 후보는 남는다")
+    @SuppressWarnings("unchecked")
+    void 원본_지우기() {
+        Setup s = setup();
+        String jobId = queued(s);
+        assertThat(fx().call(s.player(), "DELETE", "/api/v1/vehicle-images/jobs/" + jobId + "/source", null, null).code())
+                .isEqualTo("INVALID_STATE_TRANSITION");
+        String token = claimToken(jobId);
+        fail(jobId, token, 1, "JOB_TIMEOUT", true, "deadline"); // 재시도할 수 있는 상태
+        Res deleted = fx().call(s.player(), "DELETE", "/api/v1/vehicle-images/jobs/" + jobId + "/source", null, null);
+        assertThat(deleted.status()).isEqualTo(204);
+        assertThat(jdbc.queryForObject("SELECT purged_at IS NOT NULL FROM uploaded_files WHERE id = ?::uuid", Boolean.class, s.photo())).isTrue();
+        Res retry = retry(s.player(), jobId);
+        assertThat(retry.code()).isEqualTo("JOB_NOT_RETRYABLE");
+        assertThat(retry.child("details")).containsEntry("reason", "source-deleted");
+        assertThat(fx().call(fx().newPlayer(), "DELETE", "/api/v1/vehicle-images/jobs/" + jobId + "/source", null, null).status())
+                .isEqualTo(404);
+    }
+
+    @Test
+    @DisplayName("보존 정리: 끝나서 다시 쓸 일이 없는 분석 원본은 1시간 뒤 만료, 재시도할 수 있는 실패의 원본은 그대로")
+    void 끝난_원본_일찍_정리() {
+        Setup s = setup();
+        String done = queued(s);
+        fail(done, claimToken(done), 1, "MULTIPLE_VEHICLES", false, null);
+        Setup t = setup();
+        String retryable = queued(t);
+        fail(retryable, claimToken(retryable), 1, "JOB_TIMEOUT", true, "deadline");
+        java.time.Instant now = java.time.Instant.now();
+        cleanup.expireCustomizationFiles(now);
+        java.sql.Timestamp early = jdbc.queryForObject("SELECT expires_at FROM uploaded_files WHERE id = ?::uuid", java.sql.Timestamp.class, s.photo());
+        java.sql.Timestamp kept = jdbc.queryForObject("SELECT expires_at FROM uploaded_files WHERE id = ?::uuid", java.sql.Timestamp.class, t.photo());
+        assertThat(early.toInstant()).isBefore(now.plus(java.time.Duration.ofHours(2)));
+        assertThat(kept.toInstant()).isAfter(now.plus(java.time.Duration.ofDays(6)));
+    }
+
+    @Autowired
+    private com.ssafy.seoulisland.storage.ObjectStorage storage;
+
+    @Autowired
+    private com.ssafy.seoulisland.generation.ops.RetentionCleanup cleanup;
 
     private Res retry(Player me, String jobId) {
         return fx().call(me, "POST", "/api/v1/vehicle-images/jobs/" + jobId + "/retry", null, null);

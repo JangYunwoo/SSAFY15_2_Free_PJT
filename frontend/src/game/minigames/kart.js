@@ -9,8 +9,10 @@ import { prefs } from '../prefs.js';
 import { MiniGame } from './base.js';
 import { CamControl } from './camctl.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
-import { RACE, SIM_HZ, DEFAULT_DIFFICULTY, DIFFICULTIES, DEFAULT_SENSITIVITY, STEER_SENSITIVITY, MAX_FRAME_DELTA, raceReward, steerCurve } from './kartConfig.js';
-import { defaultTrack, createRace, stepRace, standings, kartSummary, raceTimeLeft, FixedStep, InputModeTracker, createTrace, recordInput, checksum, CHECKSUM_EVERY } from './kartRace.js';
+import { RACE, SIM_HZ, DEFAULT_DIFFICULTY, DIFFICULTIES, DEFAULT_SENSITIVITY, STEER_SENSITIVITY, MAX_FRAME_DELTA, steerCurve } from './kartConfig.js';
+import { project } from './kartTrack.js';
+import { DEFAULT_MODE, DEFAULT_TRACK_ID, MODES, TRACK_DEFS, TRACK_TIERS, getTrack, modeReward, raceSetup, trackBounds, trackDef } from './kartTracks.js';
+import { createRace, stepRace, standings, kartSummary, raceTimeLeft, FixedStep, InputModeTracker, createTrace, recordInput, checksum, CHECKSUM_EVERY } from './kartRace.js';
 import { createRoster, decide } from './kartAI.js';
 import { speedOf } from './kartPhysics.js';
 import { buildRaceBody, disposeRaceBody, makeKart } from './kartVehicle.js';
@@ -24,14 +26,13 @@ import { KartHud, CameraRig, KartEffects } from './kartPresentation.js';
 //  - 결과는 kartRecord 로 한 번만 finalize (finish · timeout · quit)
 // ============================================================
 
-const W = 6; // 도로 폭 (kartConfig.TRACK_SHAPE.halfRoad × 2)
 const KARTS = [
   { name: '나', body: '#e8413a' }, { name: '노원번개', body: '#3f7fe0' },
   { name: '상계드리프트', body: '#5fc04a' }, { name: '마들초보', body: '#ffd23f' },
 ];
 const DIFF_LABEL = { BEGINNER: '초보', NORMAL: '보통', EXPERT: '고수' };
 const SENS_LABEL = { low: '낮음', normal: '보통', high: '높음' };
-const DIFF_KEY = 'kart.difficulty', SENS_KEY = 'kart.steer', SHAKE_KEY = 'kart.shake';
+const DIFF_KEY = 'kart.difficulty', SENS_KEY = 'kart.steer', SHAKE_KEY = 'kart.shake', TRACK_KEY = 'kart.track', MODE_KEY = 'kart.mode';
 // 손 핸들 (라디안): 이보다 덜 기울이면 직진 / 이만큼 기울이면 끝까지 / 이보다 더 꺾으면 드리프트
 const HAND_DEAD = 0.14, HAND_FULL = 0.85, HAND_DRIFT = 0.95;
 const DEV = !!import.meta.env?.DEV;
@@ -46,77 +47,16 @@ export class KartGame extends MiniGame {
   build() {
     this.handSteer = 0;
     this.camCtl = new CamControl(this, { hint: '✊✊ 두 손으로 핸들을 잡듯이 → 돌리면 방향, 쥐고 있으면 가속, 두 손을 활짝 펴면 브레이크, 크게 꺾으면 드리프트!', live: true });
-    this.track = defaultTrack();
     this.clock = this.ctx?.clock || (() => performance.now());
-    const s = this.scene, pts = this.track.pts, tan = this.track.tan, N = this.track.N;
+    const s = this.scene;
     s.fog = new THREE.Fog('#a8dcf5', 50, 110);
     this.lights({ pos: [-10, 30, 14], size: 45, intensity: 1.9 });
     this.sun.shadow.mapSize.set(2048, 2048);
-    const grass = new THREE.Mesh(new THREE.PlaneGeometry(140, 110), toonMat({ color: '#6cbb48' }));
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(240, 180), toonMat({ color: '#6cbb48' }));
     grass.rotation.x = -Math.PI / 2; grass.receiveShadow = true; s.add(grass);
-    // 도로·흰 선·연석 (띠 메시) — kartTrack 샘플 그대로
-    const ribbon = (off0, off1, y, color, every = 0) => {
-      const pos = [], col = [], c1 = new THREE.Color(color), c2 = new THREE.Color('#ffffff');
-      for (let i = 0; i <= N; i++) {
-        const p = pts[i % N], t = tan[i % N], nx = -t.z, nz = t.x;
-        pos.push(p.x + nx * off0, y, p.z + nz * off0, p.x + nx * off1, y, p.z + nz * off1);
-        const c = every && Math.floor(i / every) % 2 ? c2 : c1;
-        col.push(c.r, c.g, c.b, c.r, c.g, c.b);
-      }
-      const idx = [];
-      for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      g.setIndex(idx); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, toonMat({ vertexColors: true, side: THREE.DoubleSide }));
-      m.receiveShadow = true; s.add(m); return m;
-    };
-    ribbon(-W / 2 - 0.6, W / 2 + 0.6, 0.015, '#e8413a', 4);   // 연석 (빨강/흰색)
-    ribbon(-W / 2, W / 2, 0.03, '#5d6066');                    // 아스팔트
-    ribbon(-W / 2 + 0.25, -W / 2 + 0.4, 0.04, '#ffffff');       // 가장자리 흰 선
-    ribbon(W / 2 - 0.4, W / 2 - 0.25, 0.04, '#ffffff');
-    ribbon(-0.08, 0.08, 0.04, '#ffd23f', 6);                    // 가운데 노란 점선
-    // 출발선 (체크무늬)
-    const p0 = pts[0], t0 = tan[0], ang = Math.atan2(t0.x, t0.z);
-    for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) {
-      const c = box(W / 12, 0.02, 0.4, (i + j) % 2 ? '#222' : '#fff', 0, 0, 0, s);
-      const off = -W / 2 + (i + 0.5) * (W / 12);
-      c.position.set(p0.x - t0.z * off + t0.x * (j * 0.4), 0.05, p0.z + t0.x * off + t0.z * (j * 0.4)); c.rotation.y = ang; c.castShadow = false;
-    }
-    // 출발 게이트 + 신호등
-    const gate = new THREE.Group(); gate.position.set(p0.x, 0, p0.z); gate.rotation.y = ang;
-    for (const x of [-W / 2 - 1, W / 2 + 1]) box(0.3, 4, 0.3, '#3a3f46', x, 2, 0, gate);
-    const banner = new THREE.Mesh(rbox(W + 2.3, 0.8, 0.1), toonMat({ map: signTexture('도봉운전면허시험장 카트대회', { w: 200, h: 24, size: 13, bg: '#1f4f9a', fg: '#ffffff' }) }));
-    banner.position.set(0, 3.6, 0); gate.add(banner);
-    this.lightsOn = [];
-    for (let i = 0; i < 3; i++) { const l = box(0.45, 0.45, 0.12, '#330000', -0.6 + i * 0.6, 2.9, 0.08, gate); l.material = new THREE.MeshBasicMaterial({ color: '#330000' }); this.lightsOn.push(l); }
-    s.add(gate);
-    // 라바콘 (바깥쪽 굽은 곳)
-    const r = rng(9);
-    for (let i = 0; i < N; i += 8) {
-      const p = pts[i], t = tan[i], t2 = tan[(i + 10) % N];
-      const turn = t.x * t2.z - t.z * t2.x;
-      if (Math.abs(turn) < 0.05) continue;
-      const side = turn > 0 ? -1 : 1, off = (W / 2 + 1.4) * side;
-      const cone = new THREE.Group(); cone.position.set(p.x - t.z * off, 0, p.z + t.x * off);
-      const cm = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 6), toonMat({ color: '#f28c28' })); cm.position.y = 0.3; cm.castShadow = true; cone.add(cm);
-      box(0.4, 0.04, 0.4, '#f28c28', 0, 0.02, 0, cone); box(0.3, 0.08, 0.3, '#ffffff', 0, 0.3, 0, cone);
-      s.add(cone);
-    }
-    // 부스터 (노란 화살표) — 패드마다 재질 하나: 내 cooldown 동안 어둡게
-    this.padViews = this.track.pads.map((pad) => {
-      const p = pad.p, t = tan[pad.index], g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: '#ffd23f' });
-      g.position.set(p.x, 0.05, p.z); g.rotation.y = Math.atan2(t.x, t.z);
-      for (let k = 0; k < 3; k++) { box(1.4, 0.03, 0.3, mat, 0, 0, -0.6 + k * 0.6, g); box(0.3, 0.031, 0.5, mat, -0.5, 0, -0.75 + k * 0.6, g).rotation.y = 0.6; box(0.3, 0.031, 0.5, mat, 0.5, 0, -0.75 + k * 0.6, g).rotation.y = -0.6; }
-      s.add(g); return { g, mat, flash: 0 };
-    });
-    for (let i = 0; i < 40; i++) {
-      const a = (i / 40) * Math.PI * 2, x = Math.cos(a) * (44 + r() * 8), z = Math.sin(a) * (32 + r() * 6);
-      const t = makeTree(r, r() < 0.5 ? 'pine' : 'round'); t.position.set(x, 0, z); t.scale.setScalar(1.4); s.add(t);
-    }
-    box(10, 4, 5, '#e8e4dc', -15, 2, 0, s); box(10.4, 0.3, 5.4, '#2f7fd8', -15, 4.1, 0, s);
-    const bs = new THREE.Mesh(rbox(6, 1, 0.1), toonMat({ map: signTexture('운전면허시험장', { w: 128, h: 22, size: 14, bg: '#ffffff', fg: '#1f4f9a' }) }));
-    bs.position.set(-15, 3, 2.55); s.add(bs);
+    // 트랙 배경은 트랙마다 한 번만 만들어 두고 보이기만 바꿈 (다시 만들지 않음 → 반복 진입에도 자원 수 일정)
+    this.trackScenes = new Map();
+    this.useTrack(this.trackId);
     // 카트 4대 (보이는 것만 · 물리는 코어). 플레이어 몸체는 경기마다 외형 snapshot 으로 바꿔 끼움
     this.groups = KARTS.map((k, i) => {
       const g = new THREE.Group(); s.add(g);
@@ -144,6 +84,100 @@ export class KartGame extends MiniGame {
     document.addEventListener('visibilitychange', this.onVisibility);
   }
 
+  // 트랙 배경 (도로 띠 · 출발선 · 게이트 · 라바콘 · 부스터 · 나무 · 건물). 트랙 정의마다 한 번만
+  buildTrackScene(track) {
+    const g = new THREE.Group(), pts = track.pts, tan = track.tan, N = track.N, sh = track.shape, W = sh.halfRoad * 2;
+    const ribbon = (off0, off1, y, color, every = 0) => {
+      const pos = [], col = [], c1 = new THREE.Color(color), c2 = new THREE.Color('#ffffff');
+      for (let i = 0; i <= N; i++) {
+        const p = pts[i % N], t = tan[i % N], nx = -t.z, nz = t.x;
+        pos.push(p.x + nx * off0, y, p.z + nz * off0, p.x + nx * off1, y, p.z + nz * off1);
+        const c = every && Math.floor(i / every) % 2 ? c2 : c1;
+        col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+      }
+      const idx = [];
+      for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, toonMat({ vertexColors: true, side: THREE.DoubleSide }));
+      m.receiveShadow = true; g.add(m); return m;
+    };
+    const tier = track.def?.tier || 'BEGINNER';
+    const asphalt = { BEGINNER: '#5d6066', TECHNICAL: '#56545e', SPEED: '#4f5359' }[tier] || '#5d6066';
+    ribbon(-W / 2 - sh.curb, W / 2 + sh.curb, 0.015, tier === 'TECHNICAL' ? '#3f7fe0' : '#e8413a', 4); // 연석
+    ribbon(-W / 2, W / 2, 0.03, asphalt);
+    ribbon(-W / 2 + 0.25, -W / 2 + 0.4, 0.04, '#ffffff');
+    ribbon(W / 2 - 0.4, W / 2 - 0.25, 0.04, '#ffffff');
+    ribbon(-0.08, 0.08, 0.04, '#ffd23f', 6);
+    // 출발선 (체크무늬)
+    const p0 = pts[0], t0 = tan[0], ang = Math.atan2(t0.x, t0.z);
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) {
+      const c = box(W / 12, 0.02, 0.4, (i + j) % 2 ? '#222' : '#fff', 0, 0, 0, g);
+      const off = -W / 2 + (i + 0.5) * (W / 12);
+      c.position.set(p0.x - t0.z * off + t0.x * (j * 0.4), 0.05, p0.z + t0.x * off + t0.z * (j * 0.4)); c.rotation.y = ang; c.castShadow = false;
+    }
+    // 출발 게이트 + 신호등
+    const gate = new THREE.Group(); gate.position.set(p0.x, 0, p0.z); gate.rotation.y = ang;
+    for (const x of [-W / 2 - 1, W / 2 + 1]) box(0.3, 4, 0.3, '#3a3f46', x, 2, 0, gate);
+    const title = track.id === 'rookie' ? '도봉운전면허시험장 카트대회' : track.def?.name || '카트대회';
+    const banner = new THREE.Mesh(rbox(W + 2.3, 0.8, 0.1), toonMat({ map: signTexture(title, { w: 200, h: 24, size: 13, bg: '#1f4f9a', fg: '#ffffff' }) }));
+    banner.position.set(0, 3.6, 0); gate.add(banner);
+    const lightsOn = [];
+    for (let i = 0; i < 3; i++) { const l = box(0.45, 0.45, 0.12, '#330000', -0.6 + i * 0.6, 2.9, 0.08, gate); l.material = new THREE.MeshBasicMaterial({ color: '#330000' }); lightsOn.push(l); }
+    g.add(gate);
+    // 라바콘 (바깥쪽 굽은 곳)
+    const r = rng(9);
+    for (let i = 0; i < N; i += 8) {
+      const p = pts[i], t = tan[i], t2 = tan[(i + 10) % N];
+      const turn = t.x * t2.z - t.z * t2.x;
+      if (Math.abs(turn) < 0.05) continue;
+      const side = turn > 0 ? -1 : 1, off = (W / 2 + 1.4) * side;
+      const cone = new THREE.Group(); cone.position.set(p.x - t.z * off, 0, p.z + t.x * off);
+      const cm = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 6), toonMat({ color: '#f28c28' })); cm.position.y = 0.3; cm.castShadow = true; cone.add(cm);
+      box(0.4, 0.04, 0.4, '#f28c28', 0, 0.02, 0, cone); box(0.3, 0.08, 0.3, '#ffffff', 0, 0.3, 0, cone);
+      g.add(cone);
+    }
+    // 부스터 (노란 화살표) — 패드마다 재질 하나: 내 cooldown 동안 어둡게
+    const padViews = track.pads.map((pad) => {
+      const p = pad.p, t = tan[pad.index], pg = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: '#ffd23f' });
+      pg.position.set(p.x, 0.05, p.z); pg.rotation.y = Math.atan2(t.x, t.z);
+      for (let k = 0; k < 3; k++) { box(1.4, 0.03, 0.3, mat, 0, 0, -0.6 + k * 0.6, pg); box(0.3, 0.031, 0.5, mat, -0.5, 0, -0.75 + k * 0.6, pg).rotation.y = 0.6; box(0.3, 0.031, 0.5, mat, 0.5, 0, -0.75 + k * 0.6, pg).rotation.y = -0.6; }
+      g.add(pg); return { g: pg, mat, flash: 0 };
+    });
+    // 나무: 트랙을 둘러싼 타원 (도로·벽 안에는 두지 않음)
+    const b = trackBounds(track), cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, rx = (b.x1 - b.x0) / 2 + 13, rz = (b.z1 - b.z0) / 2 + 15;
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * Math.PI * 2, x = cx + Math.cos(a) * (rx + r() * 8), z = cz + Math.sin(a) * (rz + r() * 6);
+      if (project(track, { x, z }, null).dist < sh.wall + 2) continue;
+      const t = makeTree(r, r() < 0.5 ? 'pine' : 'round'); t.position.set(x, 0, z); t.scale.setScalar(1.4); g.add(t);
+    }
+    // 시험장 건물: 초보 코스는 기존 자리, 나머지는 안쪽에서 도로와 가장 먼 곳
+    let hx = -15, hz = 0;
+    if (track.id !== 'rookie') {
+      let best = -1;
+      for (let x = b.x0; x <= b.x1; x += 2) for (let z = b.z0; z <= b.z1; z += 2) { const d = project(track, { x, z }, null).dist; if (d > best) { best = d; hx = x; hz = z; } }
+      if (best < sh.wall + 6) hx = null;
+    }
+    if (hx != null) {
+      box(10, 4, 5, '#e8e4dc', hx, 2, hz, g); box(10.4, 0.3, 5.4, '#2f7fd8', hx, 4.1, hz, g);
+      const bs = new THREE.Mesh(rbox(6, 1, 0.1), toonMat({ map: signTexture(track.id === 'rookie' ? '운전면허시험장' : TRACK_TIERS[tier] + ' 코스', { w: 128, h: 22, size: 14, bg: '#ffffff', fg: '#1f4f9a' }) }));
+      bs.position.set(hx, 3, hz + 2.55); g.add(bs);
+    }
+    return { group: g, lightsOn, padViews };
+  }
+
+  // 트랙 바꾸기: 배경은 캐시에서 꺼내 보이기만 바꿈. 물리·AI 는 reset 에서 새 트랙으로 경기를 만듦
+  useTrack(id) {
+    if (this.track?.id === id && this.trackScenes.has(id)) return;
+    this.track = getTrack(id);
+    for (const v of this.trackScenes.values()) v.group.visible = false;
+    if (!this.trackScenes.has(id)) { const v = this.buildTrackScene(this.track); this.scene.add(v.group); this.trackScenes.set(id, v); }
+    const view = this.trackScenes.get(id);
+    view.group.visible = true;
+    this.lightsOn = view.lightsOn; this.padViews = view.padViews;
+  }
+
   onAvatar() {
     const g = this.groups[0];
     for (const c of [...g.children]) if (c.userData.rider) g.remove(c);
@@ -155,6 +189,8 @@ export class KartGame extends MiniGame {
   }
 
   get difficulty() { const d = prefs.get(DIFF_KEY); return DIFFICULTIES[d] ? d : DEFAULT_DIFFICULTY; }
+  get trackId() { const t = prefs.get(TRACK_KEY); return trackDef(t) ? t : DEFAULT_TRACK_ID; }
+  get modeId() { const m = prefs.get(MODE_KEY); return MODES[m] ? m : DEFAULT_MODE; }
   get sensitivity() { const v = prefs.get(SENS_KEY); return STEER_SENSITIVITY[v] ? v : DEFAULT_SENSITIVITY; }
   get shakeOn() { return prefs.get(SHAKE_KEY) !== false; }
 
@@ -183,12 +219,16 @@ export class KartGame extends MiniGame {
   reset() {
     const seed = (this.ctx?.seed?.() ?? (crypto.getRandomValues(new Uint32Array(1))[0] >>> 0)) || 1;
     this.seed = seed;
-    this.race = createRace({ seed, hz: SIM_HZ });
+    this.useTrack(this.trackId);
+    // 트랙·모드 → 경기 설정. 모든 모드·트랙이 같은 물리·collider (AI 는 그랑프리만)
+    const setup = this.setup = raceSetup(this.trackId, this.modeId);
+    this.race = createRace({ seed, hz: SIM_HZ, track: setup.track, kartCount: setup.kartCount, laps: setup.laps, duration: setup.duration });
     this.me = this.race.karts[0];
-    this.ais = createRoster({ difficulty: this.difficulty, rng: seededRng(seed) });
+    this.ais = setup.mode.ai ? createRoster({ difficulty: this.difficulty, rng: seededRng(seed) }) : [];
+    this.groups.forEach((g, i) => { g.visible = i < setup.kartCount; });
     this.stepper = new FixedStep(SIM_HZ);
     this.inputs = new InputModeTracker();
-    this.record = startRecord({ vehicleId: this.bodyResult.snapshot?.vehicleId ?? null, difficulty: this.difficulty });
+    this.record = startRecord({ vehicleId: this.bodyResult.snapshot?.vehicleId ?? null, difficulty: this.difficulty, trackId: setup.track.id, mode: setup.mode.id });
     this.trace = DEV ? createTrace(this.race) : null;
     this.renderPrev = this.race.karts.map((k) => ({ x: k.position.x, z: k.position.z, h: k.heading }));
     this.endT = 0; this.place = 0; this.lastFrame = null; this.recoverKey = false; this.sfxPair = {};
@@ -207,11 +247,23 @@ export class KartGame extends MiniGame {
     const opts = document.createElement('div'); opts.className = 'kart-opts';
     const btn = (label, fn) => { const b = document.createElement('button'); b.className = 'btn small'; b.textContent = label; b.onclick = () => { sfx.click(); b.blur(); fn(b); }; opts.appendChild(b); return b; };
     // 난이도는 출발 전에만 바꿈 (바꾸면 같은 화면에서 다시 출발)
-    this.diffBtn = btn(`난이도 ${DIFF_LABEL[this.difficulty]}`, () => {
-      if (this.state !== 'countdown') return;
-      const order = Object.keys(DIFFICULTIES), next = order[(order.indexOf(this.difficulty) + 1) % order.length];
-      prefs.set(DIFF_KEY, next); this.restart();
-    });
+    // 트랙·모드·난이도는 출발 전에만 바꿈 (바꾸면 같은 화면에서 다시 출발)
+    const cycle = (key, list, cur) => { if (this.state !== 'countdown') return; prefs.set(key, list[(list.indexOf(cur) + 1) % list.length]); this.restart(); };
+    const def = this.setup.def, mode = this.setup.mode;
+    this.trackBtn = btn(`트랙 ${def.name} (${TRACK_TIERS[def.tier]})`, () => cycle(TRACK_KEY, TRACK_DEFS.map((t) => t.id), this.trackId));
+    this.modeBtn = btn(`모드 ${mode.label}`, () => cycle(MODE_KEY, Object.keys(MODES), this.modeId));
+    if (mode.ai) this.diffBtn = btn(`난이도 ${DIFF_LABEL[this.difficulty]}`, () => cycle(DIFF_KEY, Object.keys(DIFFICULTIES), this.difficulty));
+    for (const b of [this.trackBtn, this.modeBtn, mode.ai ? this.diffBtn : null]) b?.classList.add('pre');
+    this.trackBtn.id = 'kartTrackBtn'; this.modeBtn.id = 'kartModeBtn';
+    // 이 트랙·모드의 내 최고 기록 (연습은 기록 없음)
+    if (mode.saved && this.ctx?.kart?.best) {
+      const best = document.createElement('span'); best.className = 'kart-best'; opts.appendChild(best);
+      const race = this.race;
+      this.ctx.kart.best(def.id, mode.id).then((b) => {
+        if (this.race !== race || !b) return;
+        best.textContent = `내 기록 ${b.bestFinishTime != null ? `${b.bestFinishTime.toFixed(2)}초` : '-'} · 랩 ${b.bestLapTime != null ? `${b.bestLapTime.toFixed(2)}초` : '-'}`;
+      });
+    }
     btn(`핸들 감도 ${SENS_LABEL[this.sensitivity]}`, (b) => { const order = Object.keys(STEER_SENSITIVITY), next = order[(order.indexOf(this.sensitivity) + 1) % order.length]; prefs.set(SENS_KEY, next); b.textContent = `핸들 감도 ${SENS_LABEL[next]}`; });
     btn(`화면 흔들림 ${this.shakeOn ? '켬' : '끔'}`, (b) => { prefs.set(SHAKE_KEY, !this.shakeOn); b.textContent = `화면 흔들림 ${this.shakeOn ? '켬' : '끔'}`; });
     o.appendChild(opts); this.optsEl = opts;
@@ -316,7 +368,13 @@ export class KartGame extends MiniGame {
 
   hudView() {
     const k = this.me;
-    return { rank: k.race.finished ? k.race.rank : standings(this.race).indexOf(k) + 1, lap: Math.min(this.race.laps, k.race.lap + 1), laps: this.race.laps, timeLeft: raceTimeLeft(this.race),
+    const mode = this.setup.mode, lap = Math.min(this.race.laps, k.race.lap + 1), best = k.race.bestLap;
+    // 혼자 달리는 모드: 순위 대신 모드 이름 · 연습은 남은 시간 대신 지난 시간과 베스트 랩
+    const solo = mode.kartCount === 1, practice = mode.id === 'PRACTICE';
+    return { rank: k.race.finished ? k.race.rank : standings(this.race).indexOf(k) + 1, lap, laps: this.race.laps, timeLeft: raceTimeLeft(this.race),
+      rankText: solo ? mode.label : null,
+      lapText: practice ? `${lap}바퀴째` : null,
+      timeText: practice ? `⏱ ${(this.race.activeTicks * this.race.dt).toFixed(0)}초${best != null ? ` · 베스트 ${best.toFixed(2)}` : ''}` : null,
       speed: speedOf(k), driftPhase: k.drift.phase, charge: k.drift.charge, boost: k.boost.remaining, reverse: k.race.reverseWarning };
   }
 
@@ -379,13 +437,17 @@ export class KartGame extends MiniGame {
     if (this.state === 'done') return;
     const rec = this.finalizeRecord(), s = rec.summary;
     this.place = s.dnf ? s.place : s.finishRank;
-    this.score = raceReward(rec.body);
-    this.meta = { ...this.meta, resultTitle: s.dnf ? '시간 초과!' : this.place === 1 ? '1등! 합격입니다!' : `${this.place}등으로 골인!` };
+    this.score = modeReward(rec.body.mode, rec.body);
+    const mode = this.setup.mode;
+    const title = s.dnf ? '시간 초과!' : mode.kartCount === 1 ? `${mode.label} 완주! ${s.finishTime.toFixed(2)}초` : this.place === 1 ? '1등! 합격입니다!' : `${this.place}등으로 골인!`;
+    this.meta = { ...this.meta, resultTitle: title };
     super.finish();
   }
   coins() { return this.score; }
   resultRows() {
-    const s = this.record.summary, rows = [['순위', `${this.place}위 / 4대${s.dnf ? ' (미완주)' : ''}`]];
+    const s = this.record.summary, mode = this.setup.mode, rows = [['트랙 · 모드', `${this.setup.def.name} · ${mode.label}`]];
+    if (mode.kartCount > 1) rows.push(['순위', `${this.place}위 / ${mode.kartCount}대${s.dnf ? ' (미완주)' : ''}`]);
+    else if (s.dnf) rows.push(['결과', '미완주']);
     if (!s.dnf) rows.push(['기록', `${s.finishTime.toFixed(2)}초${s.penalty ? ` (벌점 +${s.penalty}초 포함)` : ''}`]);
     rows.push(['완주 바퀴', `${s.completedLaps}/${this.race.laps}`]);
     if (s.bestLapTime != null) rows.push(['베스트 랩', `${s.bestLapTime.toFixed(2)}초`]);

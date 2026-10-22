@@ -92,7 +92,8 @@
 .kart-alert { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-size: 26px; opacity: 0; transition: opacity .15s; text-align: center; max-width: calc(100vw - 32px); }
 .kart-alert.show { opacity: 1; } .kart-alert.bad { color: #ffb3a8; } .kart-alert.good { color: #c9f7a8; } .kart-alert.gold { color: #ffe066; }
 .kart-opts { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: auto; max-width: calc(100vw - 32px); }
-.kart-opts.racing button:first-child { display: none; } /* 난이도는 출발 전에만 */
+.kart-opts.racing .pre { display: none; } /* 트랙·모드·난이도는 출발 전에만 */
+.kart-opts .kart-best { align-self: center; padding: 4px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 13px; font-weight: 700; }
 .kart-save { margin: 10px 0; text-align: center; }
 .kart-save.failed p, .kart-save.rejected p { color: #c0392b; }
 .kart-records { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
