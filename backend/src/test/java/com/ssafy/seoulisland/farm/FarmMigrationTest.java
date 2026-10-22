@@ -49,12 +49,12 @@ class FarmMigrationTest {
         account = UUID.randomUUID();
         jdbc.update("INSERT INTO accounts (id, role, status) VALUES (?, 'USER', 'ACTIVE')", account);
         player = UUID.randomUUID();
-        jdbc.update("INSERT INTO players (id, account_id, nickname, coin_balance) VALUES (?, ?, ?, 1000)",
+        jdbc.update("INSERT INTO players (id, account_id, nickname, coin_balance) VALUES (?, ?, ?, 20000)",
                 player, account, "f" + player.toString().substring(0, 8));
     }
 
     @Test
-    void eight_farm_island_parcels_are_built_farm_class_with_price_history() {
+    void historic_plot_rows_stay_disabled_and_only_the_whole_island_is_for_sale() {
         List<Map<String, Object>> rows = jdbc.queryForList("""
             SELECT parcel_code, district, property_class, exterior_style, development_stage, base_price, sale_status,
                    (SELECT count(*) FROM property_price_history h WHERE h.parcel_id = pp.id) AS history
@@ -68,11 +68,11 @@ class FarmMigrationTest {
             assertThat(r.get("exterior_style")).isEqualTo("FARM");
             assertThat(r.get("development_stage")).isEqualTo("BUILT");
             assertThat(r.get("base_price")).isEqualTo(500L);
-            assertThat(r.get("sale_status")).isEqualTo("AVAILABLE");
+            assertThat(r.get("sale_status")).isEqualTo("DISABLED");
             assertThat((Long) r.get("history")).as("V44 트리거가 시세 이력을 남김").isGreaterThanOrEqualTo(1);
         }
         Map<String, Object> config = jdbc.queryForMap("SELECT * FROM property_class_configs WHERE property_class = 'FARM'");
-        assertThat(config.get("display_name")).isEqualTo("텃밭");
+        assertThat(config.get("display_name")).isEqualTo("농장섬");
         assertThat(config.get("income_per_minute")).isEqualTo(0L);
         assertThat(config.get("maintenance_per_minute")).isEqualTo(0L);
         assertThat(config.get("garage_slots")).isEqualTo(0);
@@ -92,12 +92,12 @@ class FarmMigrationTest {
     @Test
     void a_farm_parcel_is_bought_through_the_unchanged_property_purchase_path() {
         UUID parcel = jdbc.queryForObject("""
-            SELECT id FROM property_parcels pp WHERE parcel_code LIKE 'FARMISLAND-F%'
+            SELECT id FROM property_parcels pp WHERE parcel_code = 'FARMISLAND'
               AND NOT EXISTS (SELECT 1 FROM property_instances pi WHERE pi.parcel_id = pp.id AND pi.released_at IS NULL)
             ORDER BY parcel_code LIMIT 1""", UUID.class);
         var result = properties.purchase(account, parcel, "farm-buy-" + UUID.randomUUID());
         assertThat(result.status()).isEqualTo(201);
-        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id = ?", Long.class, player)).isEqualTo(500L);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id = ?", Long.class, player)).isEqualTo(8000L);
         assertThat(jdbc.queryForObject(
             "SELECT reason_type FROM coin_transactions WHERE player_id = ? ORDER BY created_at DESC LIMIT 1", String.class, player))
             .isEqualTo("PROPERTY_BUY");
@@ -105,7 +105,7 @@ class FarmMigrationTest {
         var mine = (List<Map<String, Object>>) economy.mine(account).get("items");
         assertThat(mine).anySatisfy(p -> {
             assertThat(p.get("propertyClass")).isEqualTo("FARM");
-            assertThat(p.get("exteriorStyle")).isEqualTo("FARM");
+            assertThat(p.get("exteriorStyle")).isEqualTo("FARM_ISLAND");
         });
     }
 

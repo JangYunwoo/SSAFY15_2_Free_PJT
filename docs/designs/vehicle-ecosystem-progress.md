@@ -14,8 +14,10 @@
 | 7 | 모든 차종 스티커·그림 | 완료 (main 머지됨 9058ede) | 아래 §7 | [!196](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/196) · `feat/vehicle-decals-by-chassis` |
 | 8 | 차량 편집기 통합 | 완료 (main 머지됨 a1fad4e) | 아래 §8 | [!199](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/199) · `feat/vehicle-editor-integration` |
 | 9 | 자동차 사진 업로드 안정화 | 완료 (main 머지됨 6bceb9d) | 아래 §9 | [!206](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/206) · `feat/vehicle-photo-pipeline-hardening` |
-| 10 | 사진을 서울섬풍 디자인으로 | 리뷰 대기 | 아래 §10 | `feat/vehicle-photo-to-game-design` |
-| 11~14 | 디자인 저장·장착 ~ 카트 마감 | 미착수 | — | — |
+| 10 | 사진을 서울섬풍 디자인으로 | 완료 (main 머지됨 b1a28c9) | 아래 §10 | [!209](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/209) · `feat/vehicle-photo-to-game-design` |
+| 11 | 미리보기·저장·장착 통합 | 머지 대기 (자동 머지 설정) | 아래 §11 | [!218](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/218) · `feat/vehicle-design-persistence` |
+| 12 | 디자인 거래 · 멀티플레이 외형 동기화 | 리뷰 대기 | 아래 §12 | `feat/vehicle-market-multiplayer-sync` |
+| 13~14 | 출시 검증 ~ 카트 마감 | 미착수 | — | — |
 | 15 | 카트 트랙·싱글 모드 확장 | 완료 (main 머지됨 af19700) | 아래 §15 | [!198](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/198) · `feat/kart-tracks-and-modes` |
 | 16 | 서울섬 오픈월드 도로 레이스 | 완료 (main 머지됨 4c927c0) | 아래 §16 | [!212](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/212) · `feat/open-world-road-races` |
 | 17 | 레이스 랭킹·고스트 | 리뷰 대기 | 아래 §17 | [!220](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/220) · `feat/racing-leaderboard-ghost` |
@@ -462,6 +464,91 @@ API: 접수 본문 `rightsConfirmed` 가 필수가 됐다(예전 클라이언트
 - 서버는 물리를 재현하지 않는다: 체크포인트 수 · 순서 · 구간 최소 시간 · 제한 시간 · 벌점 모순만 본다. 회원 저장 흐름의 브라우저 확인은 로컬 백엔드를 띄울 수 없어 SpringBootTest 로 대신했다.
 - 코스는 출발→결승 한 방향이고 다른 주민과 함께 달리지는 않는다(18단계).
 
+## 11단계: 미리보기·저장·장착 통합 (2026-10-22)
+
+10단계가 main 에 머지된 뒤(b1a28c9) main 위에서 시작했다. 목록 · 이름 바꾸기 · 복제 · 장착 · draft(탭 사본)와 저장본 분리 · 미리보기 = 섬 외형(8단계)은 이미 있었고, 빈 곳을 채웠다.
+
+### 사용자에게 보이는 변화
+
+- **저장 기록(snapshot)**: 꾸미기를 저장할 때마다(만들기 · 고치기 · 이름 바꾸기 · 복제) 그 버전이 바꿀 수 없는 기록으로 남는다 — 디자인(색 · 보조색 · 마감 · 스티커) · 템플릿 버전 · 저장 때 차의 차종 · 등급 · 모델 · 사진 출처(분석 작업 · 후보 · 디자인 종류) · 데이터 해시. 꾸미기 목록에 "SUV 희귀 · 📷 · v3" 처럼 보인다. 12단계에서 판매하는 것은 이 기록(불변 판매본)이고, 꾸미기는 계속 고칠 수 있는 개인 사본이다.
+- **사진 출처**: 사진 분석 후보를 골라 저장하면 출처가 남는다(서버가 내 작업 · 끝난 분석 · 실제 후보인지 확인, 꾸민 출처는 400).
+- **장착 중인 디자인 지우기**: 예전에는 막혔다. 이제 지우면 안전한 기본 디자인(스티커 없음 · 모든 차종에 맞음)을 새로 만들어 장착하고, 섬의 차 · 다른 주민 화면도 바로 바뀐다. 마지막 하나는 여전히 지울 수 없다. 지운 디자인의 기록은 남는다.
+- **옛 데이터**: 예전 형식 · 깨진 꾸미기는 오류 대신 안전한 기본값으로 연다(알아볼 수 있는 색 · 마감만 살리고 스티커는 뺌) — 섬의 차도 같은 규칙. 편집기에서 저장하면 지금 형식이 된다.
+- 같은 요청 재시도(응답을 못 받아 다시 누름)는 같은 Idempotency-Key 라 한 번만 저장된다(만들기 · 복제, 사진 출처까지 같은 요청일 때만).
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `V56__customization_snapshots.sql` | `vehicle_customization_snapshots` (preset 이 지워지면 연결만 NULL · 기록 유지, (preset, version) 하나) |
+| `backend/.../customization/CustomizationStore.java` | 저장 · 수정 때 `recordSnapshot`(그때의 성능 모델 · 정본 JSON 해시), `attachPhotoOrigin`, 응답 `snapshot`, `snapshots` 목록 |
+| `backend/.../customization/CustomizationService.java` · `Controller` · `Dtos` | 만들기 `origin` 확인(내 작업 · COMPLETED · 이 차 · 실제 후보 · source image/mixed) · 지문에 포함, 장착 디자인 삭제 → 기본 디자인 만들어 장착 후 삭제 + 섬 재방송, `GET /customizations/{id}/versions` |
+| `backend/.../customization/CustomizationChassisGuard.java` | `modelOf` (주인이 가진 모델만, 아니면 기본 모델) |
+| `frontend/src/vehicle/presets.js` | `snapshotLabel` · `safeCustomization` |
+| `frontend/src/vehicle/proceduralVehicle.js` | 섬의 차: 옛 · 깨진 문서는 안전한 기본값(`userData.lookFallback`) — 예전에는 적용 실패 |
+| `frontend/src/components/vehicleCustomization/*` · `customizationApi.js` | 저장 기록 표시 · 장착 디자인 지우기 허용 · 지운 뒤 목록 다시 받아 기본 디자인 열기와 섬 차 다시 입히기 · 사진 출처 전송 · 옛 문서 안내 |
+
+API: 응답에 `snapshot` 추가, 만들기 본문에 선택 `origin`, 새 `GET …/versions`. 동작 변경: 장착 중인 preset 삭제가 409 → 204(기본 디자인으로 전환). 마이그레이션 V56 (main 의 V54 도로 레이스 · V55 오피스텔 뒤).
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| backend `VehicleCustomizationApiTest` (+3, 19건) | 저장 기록: v1 OPEN/일반/open-common · 해시 = 정본 JSON SHA-256 · 같은 키 재시도 같은 preset · 차종을 바꾼 뒤 저장한 v2 는 SUV/희귀/suv-rare · 지난 기록 불변 · 버전 목록 · 남의 것 404 · 사진 출처: 기록됨 · 없는 후보/수동 디자인/남의 작업 400 · 장착 디자인 삭제: 기본 디자인 장착 · 스티커 없음 · 모든 차종 맞음 · 지운 디자인 기록 유지 |
+| backend `삭제_가드와_버전` 수정 | 하나뿐인 장착 preset 은 `LAST_CUSTOMIZATION` (예전 `ACTIVE_CUSTOMIZATION`) |
+| `tests/vehicleDesignPersistence.test.js` (4) · `vehicleProcedural.test.js` 수정 | 기록 표시 · 옛/깨진 문서 안전한 기본값(색 · 마감만 살림) · 사진 출처는 사진 디자인만 · 재시도 같은 키 · 같은 본문 · 지운 뒤 기본 디자인 열기 · 섬 차가 옛 문서를 기본값으로 입음 |
+| backend 전체 `./gradlew test` (최신 main · V56) | 677 통과 (실패 · 오류 0) |
+| `npm test` 전체 (최신 main) · build · 스모크 | 704 / 704 통과 · 성공 · 23/23 |
+
+### 알려진 제한
+
+- 이 기능 전에 만든 preset 은 다음 저장 때부터 기록이 생긴다(일괄 생성 없음).
+- 기록 목록 화면(버전 되돌리기)은 없다 — API 만 있다(12단계 판매 · 13단계 출시 검증에서 필요하면).
+
+## 12단계: 디자인 거래 · 멀티플레이 외형 동기화 (2026-10-22)
+
+11단계 브랜치(저장 기록 snapshot) 위에서 시작했다. 차 소유권 거래(`VehicleMarketService`)와 GLB 캐시 · 색 리비전 · 섬 카드 `tpl.look` 은 이미 있었고, 디자인 사용권 거래와 원격 외형의 빈 곳을 채웠다.
+
+### 사용자에게 보이는 변화
+
+- **디자인 장터** (꾸미기 화면 아래 🛍️, 탭: 사기 · 산 디자인 · 팔기). 차는 그대로 두고 디자인만 사고판다.
+  - 팔기: 지금 연 꾸미기의 **지금 버전(바꿀 수 없는 저장 기록)** 을 1~1,000,000벨에 올린다. 판 사람도 디자인을 그대로 가지고, 여러 사람에게 팔 수 있다. 판 뒤에 원본을 고쳐도 산 사람 디자인은 산 때 그대로.
+  - 사기: 사기 전에 **맞는 차종**(스티커가 창 · 바퀴 · 범퍼에 가리지 않는 차종)과 저장 때 차종 · 등급이 보인다. 같은 디자인은 한 번만 살 수 있고(두 번 결제 없음), 내 디자인은 살 수 없다.
+  - 산 디자인: 판매가 멈춰도 남는다(영구 사용권). "내 차에 입히기" → 내 차의 새 꾸미기로 만들고 차종이 맞으면 바로 장착 · 섬의 차도 바로 바뀜. 맞지 않으면 꾸미기로만 받는다.
+  - 다시 팔기 금지: 산 디자인과 그 복사본, 산 디자인과 똑같은 디자인은 팔 수 없다. 직접 올린 스티커가 있는 디자인도 아직 팔 수 없다(그 파일은 판 사람 것).
+  - 성능은 사고팔지 않는다: 디자인은 색 · 마감 · 스티커뿐이라 순위 레이스 성능에 영향이 없다.
+- **다른 주민의 차 모습**: 늦게 온 예전 모습 메시지는 버리고(서버 순서 번호 `seq`), 다시 접속 · 늦게 들어옴 · 주소 재서명 때 스티커 그림을 다시 받지 않는다(내용 해시로 기억). 만료된 주소로 실패하면 기억하지 않고 다음 메시지의 새 주소로 다시 받는다. GLB 는 예전처럼 차 id 로 한 번만.
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `V57__design_market.sql` | `design_listings` (저장 기록 하나 · 기록당 판매 중 하나), `design_licenses` ((기록, 구매자) 유일 · 대금 = 판매자 몫 + 수수료 · 자기 구매 금지), `vehicle_customizations.license_id`, 코인 사유 `DESIGN_LICENSE_BUY/SELL` |
+| `backend/.../customization/DesignMarketService.java` · `DesignMarketController.java` | 목록 · 올리기(Idempotency-Key, 산 디자인 · 업로드 스티커 · 같은 해시 거절) · 멈추기(판 사람만) · 사기(구매자 · 판매자 UUID 순 잠금 → 멱등 → 판매 글 잠금 → 사용권 · 구매자 차감 · 판매자 입금 한 트랜잭션, 수수료 `app.market.fee-bps`) · 내 사용권 |
+| `backend/.../customization/CustomizationService.java` · `Store` · `Dtos` | `applyLicense` (기록 JSON 을 내 차 id 로 바꿔 다시 검증 · 맞으면 장착 + 섬 재방송), 복제가 사용권 표시를 따라감 |
+| `backend/.../global/error/ErrorCode.java` · `shared/vehicle-customization/contract.v1.json` | `DESIGN_NOT_SELLABLE` · `DESIGN_ALREADY_LISTED` · `DESIGN_NOT_FOR_SALE` · `DESIGN_ALREADY_LICENSED` (409) |
+| `backend/.../island/Island.java` | 차 모습에 `seq` (보낼 때마다 커짐 · 시계 기준이라 서버 재시작에도 줄지 않음) |
+| `frontend/src/game/remoteCars.js` | 더 작은 `seq` 버림 · `artImage` 해시 캐시(LRU 32, 실패는 기억 안 함) |
+| `frontend/src/vehicle/designMarket.js` · `components/vehicleCustomization/DesignMarket.jsx` · 패널 | API · 같은 동작 같은 키(`keyRing`) · 맞는 차종 · 오류 문구, 계정 · 차가 바뀌면 key 로 새로 그림 |
+
+API: `GET/POST /api/v1/design-listings`, `DELETE /api/v1/design-listings/{id}`, `POST /api/v1/design-listings/{id}/purchase`, `GET /api/v1/me/design-licenses`, `POST /api/v1/design-licenses/{id}/apply`. 섬 차 모습에 `seq` 추가(없는 예전 메시지도 그대로 받음). 마이그레이션 V57.
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| backend `DesignMarketApiTest` (3) | 팔기 → 맞는 차종 보임 → 사기(코인 1000→800, 판매자 +190, 수수료 10, 원장 2줄, 차 소유권 그대로) · 같은 키 재시도 같은 응답 · 다른 키 `DESIGN_ALREADY_LICENSED` · 두 번째 구매자 · 원본 수정 뒤에도 산 디자인 그대로 · 남이 멈추기 `NOT_OWNER` · 멈춘 뒤 새 구매 `DESIGN_NOT_FOR_SALE` · 사용권 남음 · 내 차에 입히기(내 차 id · 장착) · 다시 팔기와 복사본 팔기 `DESIGN_NOT_SELLABLE` · 남의 사용권 404 / 거절: 중복 올리기 · 자기 구매 · 코인 부족(아무것도 안 남음) · 가격 0 · 업로드 스티커 / **동시 구매 8건(다른 키) → 201 하나 · 사용권 하나 · 차감 한 번** |
+| backend `FarmMigrationTest` | 코인 사유 enum = DB 제약 (V57 포함) |
+| `tests/vehicleMarketSync.test.js` (5) | 같은 동작 같은 키(응답 없음 · 5xx 유지, 성공 · 4xx 새 키) · 맞는 차종 · 오류 문구 · 요청 본문(가격 · 대상 차만) · 스티커 그림 해시 캐시(재서명 주소 다시 안 받음 · 만료 주소 실패 뒤 새 주소로) · 원격 차 늦은 `seq` 버림 · 재접속 같은 모습 같은 차체 · 그림 두 장 한 번만 · `seq` 없는 예전 메시지 |
+| `npm test` 전체 · build · 스모크 | 709 / 709 통과 · 성공 · 23/23 |
+| backend 전체 `./gradlew test` | 680 통과 (실패 · 오류 0) |
+
+### 알려진 제한
+
+- 직접 올린 스티커(upload)가 있는 디자인은 팔 수 없다(파일 소유 · 검수 정책이 정해지면 열 수 있음). 사진 디자인은 기본 스티커만 써서 팔 수 있다.
+- 판매 가격 바꾸기는 없다 — 멈추고 다시 올린다. 판매 알림 메일은 보내지 않는다.
+- 산 디자인과 "똑같은" 디자인 다시 팔기는 해시로 막지만, 색을 조금 바꾼 디자인은 새 디자인으로 본다.
+
 ## 17단계: 레이스 랭킹과 고스트 (2026-10-22)
 
 ### 사용자에게 보이는 변화
@@ -477,7 +564,7 @@ API: 접수 본문 `rightsConfirmed` 가 필수가 됐다(예전 클라이언트
 | `backend/.../racing/RaceBoardService` · `RaceBoardController` (신규) | `GET /api/v1/race-boards/kart` · `/road`: 플레이어당 최고 기록 1줄(시간 → 서버 시각 → raceId), `RANK()` 동점, scope all/friends(수락된 친구끼리)/me(전체 순위), 페이지(size ≤ 50), 도로 STANDARD = COMMON 등급만 |
 | `backend/.../kart/KartGhostService` (신규) · `KartRaceController` | `PUT /api/v1/kart-races/{raceId}/ghost`(내 타임어택 완주 기록만 · `finishTick/hz` 와 기록 시간 차 = 벌점 2초 정수배 · 입력 범위·순서 · 같은 내용 replay / 다른 내용 409), `GET /api/v1/kart-ghosts?track&from=me|top` |
 | `backend/.../roadrace/RoadRaceService` | 도로 레이스 기록의 성능 모델은 실제로 가진 모델(또는 기본 차)만 — 랭킹에 거짓 등급을 적지 못하게 |
-| `V56__race_boards_and_ghosts.sql` | 보드 부분 인덱스 2개 · `kart_ghosts`(카트 기록 FK · checksum · finish tick · 입력 JSON) |
+| `V60__race_boards_and_ghosts.sql` | 보드 부분 인덱스 2개 · `kart_ghosts`(카트 기록 FK · checksum · finish tick · 입력 JSON) |
 | `frontend/src/game/minigames/kartGhost.js` (신규) | `ghostBody`(trace → 서버 형식) · `quantize`(입력 소수 넷째 자리 — 녹화와 재생이 같은 값) · `GhostRunner`(따로 만든 혼자 경기를 tick 마다 같이 진행) · `verifyGhost`(버전 · 완주 tick · checksum) |
 | `kart.js` · `engine.js` · `api/raceBoardApi.js` · `RaceBoard.jsx` · `ResultScreen.jsx` · `RoadRaceHud.jsx` | 타임어택은 늘 입력 trace 기록 · 고스트 불러와 미리 검증 후 반투명 카트로 동기 표시 · 새 최고 기록이면 고스트 업로드 · 랭킹 컴포넌트 |
 
@@ -491,7 +578,7 @@ API: 접수 본문 `rightsConfirmed` 가 필수가 됐다(예전 클라이언트
 | backend `RoadRaceApiTest`(+가지지 않은 모델 400) · `KartRaceApiTest` · 전체 `./gradlew test` | 통과 (아래 V53 중복 파일 하나를 로컬에서만 빼고) |
 | 브라우저 스모크 | 임시 Vite(5420) + `node scripts/kart-browser.mjs ghost --headless`: 테크니컬 타임어택 완주 → 고스트 본문(입력 7123개 · finishTick 8214), 같은 트랙 다시 → 미리 검증 통과 · 고스트 tick = 내 tick · 충돌 0, 버전 999 고스트 → 숨김 = 3/3. 회원 랭킹 화면은 로컬 백엔드를 띄울 수 없어 SpringBootTest 로 대신 |
 
-**마이그레이션 번호:** 작업 중 origin/main 에 V53 이 둘(farm · officetel) 있어 통합 테스트를 한때 로컬에서만 officetel 을 빼고 돌렸다. main 이 officetel 을 V55 로 옮긴 뒤 merge 하고 이 단계 마이그레이션을 V56 으로 바꿔 통합 테스트(RaceBoardApiTest · RoadRaceApiTest · KartRaceApiTest · KartTrackRulesTest)를 다시 돌려 통과했다. 프런트는 704 / 704.
+**마이그레이션 번호:** 작업 중 origin/main 에 V53 이 둘(farm · officetel) 있어 통합 테스트를 한때 로컬에서만 officetel 을 빼고 돌렸다. main 이 officetel 을 V55 로 옮긴 뒤 merge 하고 이 단계 마이그레이션을 V60 으로(main 이 V56~V59 를 먼저 씀) 바꿔 통합 테스트(RaceBoardApiTest · RoadRaceApiTest · KartRaceApiTest · KartTrackRulesTest)를 다시 돌려 통과했다. 프런트는 704 / 704.
 
 ### 알려진 제한
 
@@ -516,7 +603,7 @@ API: 접수 본문 `rightsConfirmed` 가 필수가 됐다(예전 클라이언트
 |---|---|
 | `backend/.../racing/multi/KartRoomMatch` (신규) | 방 정본 상태: 대기 → 카운트다운 → 경주 → 끝, 준비 · 방장 출발(2명 이상 · 모두 준비), 위치 검사(seq 역순 버림 · 받은 시각 × 최고 속도 · 벽 · 속도 값 → snap), gate · lap · 완주 시각 · 순위, 재접속 20초, 나가면 DNF, 방장 넘김, 150초 제한, 늦은 참가 = 관전 |
 | `KartRoomTrack` (신규) · `shared/kart-track-samples.json` | 프런트 트랙 중심선 점으로 서버가 같은 투영 · gate 교차 판정 |
-| `KartRoomService` · `KartRoomSocket` · `KartRoomController` (신규) · `V57__kart_room_results.sql` | REST 방 목록 · 만들기 · 참가 · 나가기, WebSocket `/ws/kart-race/{roomId}` 10Hz 상태, 친선전 배율(가진 모델만), 끝난 방 결과 저장 · 랭킹전 보상(방 · 사람 유일 → 한 번) |
+| `KartRoomService` · `KartRoomSocket` · `KartRoomController` (신규) · `V61__kart_room_results.sql` | REST 방 목록 · 만들기 · 참가 · 나가기, WebSocket `/ws/kart-race/{roomId}` 10Hz 상태, 친선전 배율(가진 모델만), 끝난 방 결과 저장 · 랭킹전 보상(방 · 사람 유일 → 한 번) |
 | `frontend/.../kartMulti.js` · `kartRoomClient.js` · `kartMultiSession.js` (신규) | 보간 버퍼(역순 상태 버림 · 큰 점프는 바로 · 짧은 외삽), 15Hz 위치 보고(seq), REST+소켓 연결 · 재접속, 대기실 DOM · 출발 칸 · snap · 다른 카트 · 서버 결과 |
 | `kart.js` · `kartTracks.js` · `kartRecord.js` · `engine.js` · `ResultScreen.jsx` | `MULTI` 모드, 서버가 경주를 시작하기 전엔 시뮬레이션 정지, 다른 트랙 방에 들어가면 그 트랙으로, 결과는 서버 순위(단일 기록 API 안 부름) |
 

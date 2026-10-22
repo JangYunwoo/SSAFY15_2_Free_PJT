@@ -12,6 +12,18 @@ const m = new SeoulMap();
 const at = (x, z) => { const [tx, tz] = m.t(x, z); return m.i(tx, tz); };
 const { x, z, rx, rz } = FARM_ISLAND;
 
+test('whole-island ownership reuses the existing eight fields without adding land', async () => {
+  const { farmCell, FARM_ISLAND_PARCEL_CODE } = await import('../src/game/farmIsland.js');
+  assert.equal(FARM_ISLAND_PARCEL_CODE, 'FARMISLAND');
+  const cells = Array.from({length:12},(_,slot)=>farmCell(FARM_ISLAND_PARCEL_CODE,slot));
+  assert.equal(new Set(cells.map(c=>`${c.x},${c.z}`)).size,12);
+  for (const cell of cells) {
+    assert.equal(m.tile[at(cell.x,cell.z)],T.SOIL);
+    assert.ok(FARM_PLOT_SITES.some(site=>Math.abs(cell.x-site.x)<FARM_PLOT_W/2 && Math.abs(cell.z-site.z)<FARM_PLOT_D/2));
+  }
+  for (const invalid of [-1,12,0.5,NaN]) assert.equal(farmCell(FARM_ISLAND_PARCEL_CODE,invalid),null);
+});
+
 test('farm island sits in the southeast open sea, clear of Gangwon Island and the map edge', () => {
   assert.deepEqual({ x, z, rx, rz }, { x: 255, z: 60, rx: 30, rz: 27 });
   assert.ok(NX - HX - (x + rx) >= 6, 'east coast keeps open water at the map edge');

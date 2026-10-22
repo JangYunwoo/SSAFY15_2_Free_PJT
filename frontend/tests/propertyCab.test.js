@@ -7,7 +7,7 @@ test('only active owned homes and apartment units get free property destinations
     {parcelId:'mine',parcelCode:'JONGNO-301',name:'301호',status:'ACTIVE',propertyClass:'APARTMENT'},
     {parcelId:'pending',parcelCode:'NEW-HOME',name:'새 주택',status:'ACTIVE',propertyClass:'HOME'},
     {parcelId:'shop',status:'ACTIVE',propertyClass:'SHOP'},
-    {parcelId:'farm',parcelCode:'NODEUL-FARM',name:'내 텃밭',status:'ACTIVE',propertyClass:'FARMLAND'},
+    {parcelId:'farm',parcelCode:'FARMISLAND',name:'농장섬',status:'ACTIVE',propertyClass:'FARM'},
     {parcelId:'office',parcelCode:'GANGNAM-OFFICE-601',name:'내 오피스텔',status:'ACTIVE',propertyClass:'OFFICETEL'},
     {parcelId:'suspended',status:'SUSPENDED',propertyClass:'SHOP'},
     {parcelId:'garage',status:'ACTIVE',propertyClass:'SMALL_GARAGE'},
@@ -21,9 +21,18 @@ test('only active owned homes and apartment units get free property destinations
   assert.equal(result[1].unplaced,true);
   assert.equal(result[1].x,null,'unplaced listings must not invent a world entrance');
   assert.equal(result[2].free,true);
-  assert.equal(result[2].unplaced,true);
+  assert.equal(result[2].unplaced,false);
+  assert.ok(Number.isFinite(result[2].x)&&Number.isFinite(result[2].z),'owned island uses its existing pier landing');
   assert.equal(result[3].free,true);
   assert.equal(result[3].unplaced,true);
+});
+
+test('retired individual plots and farmland cannot be free owner destinations',()=>{
+  assert.deepEqual(propertyCabPlaces([
+    {propertyClass:'FARMLAND',parcelCode:'NODEUL-FARM',status:'ACTIVE'},
+    {propertyClass:'FARM',parcelCode:'FARMISLAND-F01',status:'ACTIVE'},
+    {propertyClass:'FARM',parcelCode:'FARMISLAND',status:'SUSPENDED'},
+  ]),[]);
 });
 
 test('a purchased building is never duplicated as a paid landmark destination',()=>{

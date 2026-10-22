@@ -35,9 +35,11 @@ export async function listAllCustomizations(vehicleAssetId, { maxPages = 5 } = {
   }
   return items;
 }
-export function createCustomization({ vehicleAssetId, name, data, activate = false }, key = newKey()) {
+// origin: 사진 분석 후보에서 만든 디자인이면 { jobId, candidateId } — 서버가 확인하고 저장 기록에 사진 출처로 남긴다 (11단계)
+export function createCustomization({ vehicleAssetId, name, data, activate = false, origin = null }, key = newKey()) {
   const body = { vehicleAssetId, data, activate };
   if (name) body.name = name;
+  if (origin && data?.source !== 'manual') body.origin = { jobId: origin.jobId, candidateId: origin.candidateId };
   return call('POST', '/customizations', body, key);
 }
 export const getCustomization = (id) => call('GET', `/customizations/${enc(id)}`);
