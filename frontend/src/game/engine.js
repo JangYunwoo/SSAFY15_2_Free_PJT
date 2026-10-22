@@ -14,6 +14,7 @@ import { GAMES } from './minigames/index.js';
 import { sfx } from './sfx.js';
 import { Tour } from './tour.js';
 import { U, WORLD_CURVE, basic } from './toon.js';
+import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast } from './ui.js';
 import { Save } from './save.js';
 import { buildRailway } from './railway.js';
@@ -495,6 +496,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'Enter' && !e.repeat && !dialog) { e.preventDefault(); openChat(); }
       else if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat) interact();
       if (e.code === 'KeyR' && !e.repeat && !dialog) { resetView(); toast('시점을 처음대로 돌렸어요'); }
+      if (e.code === 'KeyF' && !e.repeat && !dialog) toggleFirstPerson();
       if (e.code === 'KeyM' && !e.repeat) toggleMap();
       if (e.code === 'KeyT' && !e.repeat && !dialog) openCab();
       if (e.code === 'KeyI' && !e.repeat && !dialog) api.openBag();
@@ -521,7 +523,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const onBlur = () => { keys.clear(); voice.setPushToTalk(false); coop.release(); if (mode === 'mini') mini?.cancelInput?.(); if (navigation?.automatic) stopNavigation(); };
   const onWheel = (e) => {
     if (e.target !== canvas) return;
-    if (mode === 'world') cam.dist = THREE.MathUtils.clamp(cam.dist + e.deltaY * 0.01 * ACTOR, 7 * ACTOR, 28);
+    if (mode === 'world') {
+      const on = fpOn(); // 탈것에선 1인칭을 켜 둔 채라도 휠은 3인칭 확대·축소
+      const v = wheelView({ fp: on, dist: cam.dist, push: cam.push }, e.deltaY, { min: 7 * ACTOR, max: 28, step: 0.01 * ACTOR });
+      cam.dist = v.dist; cam.push = v.push;
+      if (v.fp !== on) setFirstPerson(v.fp);
+    }
     else if (mode === 'interior' && interior?.kind === 'casino') interior.zoomCamera(e.deltaY);
   };
   const onPointerMoveWin = (e) => { if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
@@ -1092,11 +1099,38 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // ---------- 카메라 (원래 서울섬: 뒤 위에서 내려다봄) ----------
   const CAM_DIST = 14 * ACTOR;
-  const cam = { yaw: 0, pitch: 0.55, dist: CAM_DIST, target: new THREE.Vector3() };
-  function placeCamera() {
+  //  fp: 1인칭을 켰는지 · look: 1인칭 위아래 · fpT: 3인칭(0)↔1인칭(1) 넘어가는 정도 · push: 휠을 끝까지 당긴 뒤 더 굴린 양
+  const cam = { yaw: 0, pitch: 0.55, dist: CAM_DIST, target: new THREE.Vector3(), fp: false, look: FP_LOOK.start, fpT: 0, push: 0 };
+  // 1인칭은 걸을 때만 (탈것·옷장에선 3인칭으로 비켜 줌)
+  const fpOn = () => cam.fp && !car.driving && !taxi.riding && !trainRide && !tour && ui.get().shop?.kind !== 'wardrobe';
+  const _fpPos = new THREE.Vector3(), _fpLook = new THREE.Vector3();
+  function placeCamera(dt = Infinity) {
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, cam.target.z + Math.cos(cam.yaw) * cp * cam.dist);
-    camera.lookAt(cam.target.x, cam.target.y + 0.4 * ACTOR, cam.target.z);
+    _fpLook.set(cam.target.x, cam.target.y + 0.4 * ACTOR, cam.target.z);
+    const want = fpOn() ? 1 : 0;
+    cam.fpT += (want - cam.fpT) * (1 - Math.exp(-dt * 9));
+    if (Math.abs(want - cam.fpT) < 0.01) cam.fpT = want;
+    if (cam.fpT > 0) {
+      const k = cam.fpT * cam.fpT * (3 - 2 * cam.fpT), e = fpEye(player.position, cam.yaw, cam.look, ACTOR);
+      camera.position.lerp(_fpPos.set(e.x, e.y, e.z), k);
+      _fpLook.lerp(_fpPos.set(e.lx, e.ly, e.lz), k);
+    }
+    camera.lookAt(_fpLook);
+    const near = cam.fpT > 0.5 ? 0.03 : 0.1; // 눈앞 담장·나무가 잘리지 않게
+    if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
+    if (mode === 'world' && !tour) U.uCurve.value = WORLD_CURVE * (1 - (1 - FP_CURVE) * cam.fpT);
+  }
+  function setFirstPerson(on) {
+    cam.fp = on; cam.push = 0;
+    if (on) { cam.look = FP_LOOK.start; cam.dist = 7 * ACTOR; }
+    ui.set({ firstPerson: on });
+  }
+  function toggleFirstPerson() {
+    if (mode !== 'world') return;
+    if (!cam.fp && (car.driving || taxi.riding || trainRide)) { toast('걸을 때만 1인칭으로 볼 수 있어요'); return; }
+    setFirstPerson(!cam.fp);
+    toast(cam.fp ? '1인칭 시점 · F 나 휠로 돌아가요' : '3인칭 시점');
   }
   function snapCamera() { cam.target.set(player.position.x, player.position.y + ACTOR, player.position.z); placeCamera(); }
   // 👕 섬 위에서 옷장을 열면 내 주민을 정면에서 크게 (얼굴 탭이면 얼굴로) — 집 안 거울 시점과 같은 계산
@@ -1116,7 +1150,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     wardrobeCam.pos.lerp(_wPos, k); wardrobeCam.look.lerp(_wLook, k);
     camera.position.copy(wardrobeCam.pos); camera.lookAt(wardrobeCam.look);
   }
-  function resetView() { cam.yaw = 0; cam.pitch = 0.55; cam.dist = CAM_DIST; }
+  function resetView() { cam.yaw = 0; cam.pitch = 0.55; cam.dist = CAM_DIST; setFirstPerson(false); }
 
   // ---------- 마지막 위치 ----------
   // 섬 위를 걷는 동안 2초마다 기억 (열차·수상택시·투어·점프 중에는 안 함) · 창을 닫을 때도 한 번
@@ -1164,7 +1198,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode === 'interior' && interior?.kind === 'casino') interior.rotateCamera(e.clientX - drag.x, e.clientY - drag.y);
     else {
       cam.yaw -= (e.clientX - drag.x) * 0.006;
-      cam.pitch = THREE.MathUtils.clamp(cam.pitch + (e.clientY - drag.y) * 0.004, 0.25, 1.15);
+      if (fpOn()) cam.look = fpLook(cam.look, e.clientY - drag.y);
+      else cam.pitch = THREE.MathUtils.clamp(cam.pitch + (e.clientY - drag.y) * 0.004, 0.25, 1.15);
     }
     drag.x = e.clientX; drag.y = e.clientY;
   };
@@ -1223,7 +1258,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     avatar.animate(dt, t, { moving: r.walking, yaw });
     world.update(dt, t, player.position, camera);
     cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
-    placeCamera();
+    placeCamera(dt);
+    player.visible = cam.fpT < 0.5;
     ui.set({ prompt: null });
     updateZone(dt);
     updateNavigation(dt);
@@ -1245,6 +1281,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const busy = dialog || subway || cab || ui.get().ranking || ui.get().mapBig || ui.get().bag || ui.get().questLog || ui.get().propertyPanel || ui.get().authExpired;
       const c = car.update(dt, t, busy ? new Set() : keys);
       yaw = c.heading;
+      player.visible = true; // 1인칭으로 걷다 탔으면 다시 보이게
       player.position.set(c.x, c.y, c.z);
       // 카메라는 차 뒤로 천천히 따라감 (마우스로 돌리는 동안은 그대로)
       if (!drag.on && Math.abs(c.speed) > 0.5) { let d = c.heading + Math.PI - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-dt * 2.2)); }
@@ -1297,14 +1334,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     const dressing = ui.get().shop?.kind === 'wardrobe';
     if (dressing) yaw = cam.yaw; // 옷장: 카메라 쪽으로 돌아섬
+    else if (fpOn()) yaw = fpBodyYaw(cam.yaw); // 1인칭: 몸은 늘 보는 쪽 (옆걸음도 앞을 본 채)
     motion = { moving, run: running, air: airborne && !taxi.riding };
     avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil, fidget: true });
     world.update(dt, t, player.position, camera);
     coop.update(dt, player.position);
 
     cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
-    if (dressing) placeWardrobeCamera(dt, ui.get().shop.zoom);
-    else { wardrobeCam.on = false; placeCamera(); }
+    if (dressing) { cam.fpT = 0; placeWardrobeCamera(dt, ui.get().shop.zoom); }
+    else { wardrobeCam.on = false; placeCamera(dt); }
+    if (cam.fpT >= 0.5) player.visible = false; // 1인칭: 내 주민은 안 그림 (이름표도 같이 숨음)
 
     nearest = null;
     let best = Infinity;
@@ -1477,6 +1516,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let mapFocus = null; // 지도에서 보기 (퀘스트 수첩): { x, z, label } · 큰 지도를 닫으면 사라짐
   // 미니맵 원본을 8배 선명하게 키운 그림 (원본이 바뀌면 다시 만듦)
   const MM_HI = 8;
+  const MAP_ROAD_MIN = 1.2; // 지도에서 차도 선의 가장 얇은 두께 (CSS px)
   let mmHi = null, mmHiVersion = -1;
   function minimapHi() {
     if (mmHiVersion !== world.minimapVersion) { mmHi = upscaleMinimap(world.minimap, Math.log2(MM_HI)); mmHiVersion = world.minimapVersion; }
@@ -1589,6 +1629,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.drawImage(hi, (x0 - dx) * fx, (y0 - dy) * fy, (x1 - x0) * fx, (y1 - y0) * fy, x0, y0, x1 - x0, y1 - y0);
     }
     mctx.imageSmoothingEnabled = true;
+    // 시멘트 차도: roads.json 곡선 중심선을 선으로 (아주 작게 보일 때도 MAP_ROAD_MIN px 는 보이게)
+    if (world.mapRoads) {
+      mctx.save(); mctx.setTransform(k, 0, 0, k, W / 2 - cx * k, H / 2 - cz * k); mctx.lineJoin = 'round';
+      for (const r of world.mapRoads) { mctx.strokeStyle = r.color; mctx.lineCap = r.cap; mctx.lineWidth = Math.max(r.width, (MAP_ROAD_MIN * dpr) / k); mctx.stroke(r.path); }
+      mctx.restore();
+    }
     const navigation = walkGuide.current;
     if (navigation) {
       mctx.strokeStyle = '#007f96'; mctx.lineWidth = (big ? 4 : 3) * dpr; mctx.lineJoin = 'round';
@@ -2129,6 +2175,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     retakePhoto() { if (ui.get().photo) ui.set({ photo: { shot: null } }); },
     closePhoto() { ui.set({ photo: null }); canvas.focus({ preventScroll: true }); },
     resetView() { resetView(); toast('시점을 처음대로 돌렸어요'); },
+    toggleFirstPerson() { toggleFirstPerson(); },
     games: () => Object.entries(GAMES).map(([id, G]) => ({ id, title: G.meta.title })),
     // 가게
     closeShop, leaveShop, startPlacing,

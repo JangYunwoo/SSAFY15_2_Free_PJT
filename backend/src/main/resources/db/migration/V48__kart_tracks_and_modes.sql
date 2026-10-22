@@ -1,5 +1,5 @@
 -- ============================================================================
---  V47 카트 트랙 · 싱글 모드 (15단계, backend/docs/kart-races.md)
+--  V48 카트 트랙 · 싱글 모드 (15단계, backend/docs/kart-races.md)
 --
 --   - kart_races.track_id : shared/kart-tracks.json 의 트랙 id. 예전 기록은 모두 초보 코스(rookie).
 --   - kart_races.mode     : GRAND_PRIX(AI 3대와 순위 경쟁) · TIME_ATTACK(혼자, 기록만). 연습은 저장하지 않는다.

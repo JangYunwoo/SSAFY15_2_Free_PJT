@@ -10,6 +10,7 @@ import { defaultCustomization, MANIFEST } from './customization.js';
 import { fetchBytes, loadUploadDecals, sharedTemplate } from './template.js';
 import { compositeBoth } from './compositor.js';
 import { buildChassisColoredBody, buildCustomizedBody } from './vehicleAppearance.js';
+import { buildLookBody } from './lookBody.js';
 import { chassisOf } from '../game/vehicleChassis.js';
 import { chassisTemplateFor } from './chassisSides.js';
 import { decalFit, fitMessage } from './decalFit.js';
@@ -58,7 +59,7 @@ export async function chassisLook(detail, chassis, { templateLoader = sharedTemp
   }
   const template = chassisTemplateFor(chassis.bodyClass, await templateLoader());
   const uploads = await loadUploadDecals(doc, decalFiles, { loadBytes });
-  return buildCustomizedBody(template, doc, compositeBoth(template, doc, { uploads }), { grade: chassis.grade });
+  return buildLookBody(template, doc, { uploads, grade: chassis.grade }); // 편집기 "주행 모습" 과 같은 함수
 }
 
 const MAX = 4;

@@ -697,7 +697,8 @@ class VehicleCustomizationApiTest {
         Map<String, Object> left = (Map<String, Object>) fx().get(me, "/api/v1/customizations/" + defaultId).child("preview").get("left");
         assertThat(left).containsEntry("bodyClass", "SPORTS");
         // 내 차 목록에 지금 차종
-        assertThat(item(fx().get(me, "/api/v1/me/assets?type=VEHICLE"), vehicle)).containsEntry("bodyClass", "SPORTS");
+        assertThat(item(fx().get(me, "/api/v1/me/assets?type=VEHICLE"), vehicle)).containsEntry("bodyClass", "SPORTS")
+                .containsEntry("grade", "COMMON").containsEntry("modelCode", "sports-common"); // 8단계: 편집기 주행 모습 · 차종 바꾸기
     }
 
     private static Map<String, Object> withVehicle(Map<String, Object> data, String vehicle) {

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { CHASSIS, makeChassisModel } from '../game/vehicleChassis.js';
 import { DEFAULT_BODY_COLOR } from '../game/myVehicle.js';
+import { disposeCustomizedBody } from '../vehicle/vehicleAppearance.js';
 
 // ============================================================
 //  상점 · 차고의 차종 차 미리보기 (섬과 같은 makeChassisBody · 같은 툰 재질)
@@ -13,9 +14,12 @@ const REACH = Math.max(...Object.values(CHASSIS).map((c) => Math.max(c.look.leng
 
 function release(obj) {
   obj.traverse((o) => { if (o.isMesh && !o.geometry?.userData?.shared) o.geometry?.dispose?.(); });
+  // 꾸민 차(편집기 주행 모습)는 그 차가 가진 칠 · 스티커 texture 재질만 놓음 (공유 캐시는 그대로)
+  if (obj.userData?.lookBody) disposeCustomizedBody(obj.userData.lookBody);
 }
 
-export default function ChassisPreview({ bodyClass = 'OPEN', grade = 'COMMON', color = DEFAULT_BODY_COLOR, height = 180 }) {
+// model 을 주면 그 차를 그대로 보여 준다 (편집기 "주행 모습" — lookBody.buildLookModel). 받은 model 은 이 미리보기가 정리한다
+export default function ChassisPreview({ bodyClass = 'OPEN', grade = 'COMMON', color = DEFAULT_BODY_COLOR, height = 180, model = null, label = null }) {
   const hostRef = useRef(null);
   const stageRef = useRef(null); // { pivot, car }
 
@@ -54,9 +58,9 @@ export default function ChassisPreview({ bodyClass = 'OPEN', grade = 'COMMON', c
     const stage = stageRef.current;
     if (!stage) return;
     if (stage.car) { stage.pivot.remove(stage.car); release(stage.car); }
-    stage.car = makeChassisModel(bodyClass, color, { grade });
+    stage.car = model ?? makeChassisModel(bodyClass, color, { grade });
     stage.pivot.add(stage.car);
-  }, [bodyClass, grade, color, height]);
+  }, [bodyClass, grade, color, height, model]);
 
-  return <div className="vm-preview" ref={hostRef} style={{ height }} role="img" aria-label={`${bodyClass} ${grade} 차 미리보기`} />;
+  return <div className="vm-preview" ref={hostRef} style={{ height }} role="img" aria-label={label ?? `${bodyClass} ${grade} 차 미리보기`} />;
 }

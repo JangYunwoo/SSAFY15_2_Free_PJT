@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { smoothPoints, smoothRoads, bakeRoads, junctions, CURVE, DASH, GAP, LANE_CODE, LANE_OFFSET } from '../src/game/roadNetwork.js';
+import { smoothPoints, smoothRoads, bakeRoads, junctions, laneStops, CURVE, DASH, GAP, LANE_CODE, LANE_OFFSET, STOP_PAD, MIN_LANE_LEN } from '../src/game/roadNetwork.js';
 import { NX, NZ, HX, HZ } from '../src/game/mapConst.js';
 import { segDist } from '../src/game/roadData.js';
 
@@ -58,4 +58,34 @@ test('three roads meeting at one point make a junction', () => {
   ]);
   const j = junctions(R);
   assert.ok(j.some(([x, z]) => x === 0 && z === 0));
+});
+
+// 교차로에 닿는 끝은 정지선(가장 넓은 반폭 + STOP_PAD) 앞에서 차선이 끝나고, 연결로·짧은 조각은 차선이 없음
+test('lanes stop before a junction and skip connectors and short pieces', () => {
+  const P = 4, W = NX * P, H = NZ * P, z = 0.5;
+  const R = smoothRoads([
+    { id: 0, from: 'c', to: 'a', kind: 'arterial', lanes: 4, halfWidth: 1.95, points: [[0, z], [20, z]] },
+    { id: 1, from: 'c', to: 'b', kind: 'local', lanes: 2, halfWidth: 0.95, points: [[0, z], [-20, z]] },
+    { id: 2, from: 'c', to: 'd', kind: 'local', lanes: 2, halfWidth: 0.95, points: [[0, z], [0, z + 20]] },
+    { id: 3, from: 'e', to: 'f', kind: 'connector', lanes: 2, halfWidth: 0.95, points: [[40, z], [40, z + 12]] },
+    { id: 4, from: 'g', to: 'h', kind: 'local', lanes: 2, halfWidth: 0.95, points: [[60, z], [60 + MIN_LANE_LEN - 1, z]] },
+  ]);
+  const stops = laneStops(R);
+  for (const i of [0, 1, 2]) assert.equal(stops[i][0], 1.95 + STOP_PAD, `road ${i} stops at the junction`);
+  assert.deepEqual(stops[0].slice(1), [0], 'dead end keeps its lanes');
+  const b = bakeRoads(R, W, H, P), px = (x, zz) => Math.floor((zz + HZ) * P) * W + Math.floor((x + HX) * P);
+  assert.equal(b.lane[px(1.5, z)], LANE_CODE.none, 'no lanes inside the stop line');
+  assert.equal(b.lane[px(5, z)], LANE_CODE.four, 'lanes after the stop line');
+  assert.equal(b.lane[px(40, z + 6)], LANE_CODE.none, 'connector has no lanes');
+  assert.equal(b.lane[px(62, z)], LANE_CODE.none, 'short piece has no lanes');
+  // 점선은 정지선에서 시작: 정지선 바로 뒤가 점선 칠한 부분
+  assert.ok(b.dash[px(1.95 + STOP_PAD + DASH / 2, z + 1)] > 0, 'first dash starts at the stop line');
+});
+
+test('two roads crossing in the middle make a junction', () => {
+  const R = smoothRoads([
+    { id: 0, from: 'a', to: 'b', kind: 'arterial', lanes: 4, halfWidth: 1.95, points: [[-10, 0], [10, 0]] },
+    { id: 1, from: 'c', to: 'd', kind: 'arterial', lanes: 4, halfWidth: 1.95, points: [[0, -10], [0, 10]] },
+  ]);
+  assert.ok(junctions(R).some(([x, z]) => Math.abs(x) < 1e-6 && Math.abs(z) < 1e-6));
 });

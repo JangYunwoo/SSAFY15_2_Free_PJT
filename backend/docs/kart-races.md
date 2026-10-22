@@ -108,17 +108,17 @@ null 은 `~`, 시간은 소수 셋째 자리 고정). `business_operations.reque
 - `KartRaceApiTest` — 실제 HTTP·세션·PostgreSQL(Testcontainers): 첫 저장·재전송·충돌·DNF·최고 기록·400·401 (`./gradlew test`)
 - `KartRacePostgresTest` (`@Tag("postgres")`) — 8스레드 동시 중복(같은 키 / 같은 raceId 다른 키), V38 적용, 검사 제약 (`./gradlew postgresTest`)
 
-## 15단계: 트랙 · 싱글 모드 (`V47__kart_tracks_and_modes.sql`)
+## 15단계: 트랙 · 싱글 모드 (`V48__kart_tracks_and_modes.sql`)
 
 - 요청에 `trackId`(`rookie|technical|speed`, `shared/kart-tracks.json`)와 `mode`(`GRAND_PRIX|TIME_ATTACK`)가 더해져 15개 필드다.
   둘 다 빠지거나 null 이면 예전과 같은 초보 코스(rookie) 그랑프리다. 연습(`PRACTICE`)은 저장 대상이 아니라 400 이다.
 - 바퀴 수 · 바퀴당 체크포인트 · 최소 랩 시간은 트랙 규칙(`KartTracks`, 프런트와 같은 JSON). 최소 랩보다 짧은 `bestLapTime`,
   `laps × 최소 랩` 보다 짧은 `finishTime` 은 400 이다 (트랙 길이 × 0.6 / 최고 속도 21m/s 이하로 잡아 정상 주행은 거절하지 않음).
 - 타임어택: 혼자 달리므로 완주 순위는 1만 허용, 보상 0 (기록만). 그랑프리만 순위 보상.
-- 최고 기록(`records`)은 (플레이어, 트랙, 모드)마다 따로 계산한다. 예전 기록은 V47 기본값으로 모두 rookie 그랑프리다.
+- 최고 기록(`records`)은 (플레이어, 트랙, 모드)마다 따로 계산한다. 예전 기록은 V48 기본값으로 모두 rookie 그랑프리다.
 - 정본 해시: rookie 그랑프리는 예전 `kart-race-v1|...` 문자열 그대로(배포 전후 재전송 호환), 그 밖은 `kart-race-v2|<v1 필드>|trackId|mode`.
-- 응답 `result` 에 `trackId`·`mode` 가 더해진다(V47 전에 저장된 응답의 재전송이면 null).
+- 응답 `result` 에 `trackId`·`mode` 가 더해진다(V48 전에 저장된 응답의 재전송이면 null).
 - `GET /api/v1/kart-races/records` (회원) → `{ "records": [{ "trackId", "mode", "bestFinishTime", "bestLapTime", "races", "finishes" }] }`
   기록이 있는 트랙·모드만, 트랙 정의 순서 → 모드 순서.
-- V47: `track_id`·`mode` 열(기본값 rookie·GRAND_PRIX), 형식·모드·타임어택 순위 검사, 보상 검사 교체(타임어택 0), 최고 기록 부분 인덱스를 트랙·모드 포함으로 다시 만듦.
+- V48: `track_id`·`mode` 열(기본값 rookie·GRAND_PRIX), 형식·모드·타임어택 순위 검사, 보상 검사 교체(타임어택 0), 최고 기록 부분 인덱스를 트랙·모드 포함으로 다시 만듦.
 - 테스트: `KartTrackRulesTest`(DB 없음), `KartRaceApiTest.트랙_모드별_기록과_타임어택_보상_0`.

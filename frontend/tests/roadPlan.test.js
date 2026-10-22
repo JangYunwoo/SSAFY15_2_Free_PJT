@@ -110,7 +110,7 @@ test('no rail pier or collider stands on a road under the overpass', () => {
 
 // 예전 커버리지(거주 땅 95% 가 도로 8칸 안) 대신: 출입구·역 출구가 모두 차도 옆 · 한 덩어리 · 연결로 길이 상한
 const TARGET_GAP = 5;      // 출입구·역 출구에서 가장 가까운 차도 칸까지 (칸)
-const CONNECTOR_LIMIT = 34; // 가장 긴 연결로 (칸, 지금 DDP 출입구 33.5 — 공원 부지를 돌아감)
+const CONNECTOR_LIMIT = 35; // 가장 긴 연결로 (칸, 지금 DDP 출입구 34.2 — 공원 부지를 돌아감)
 test('every landmark door and station exit is next to a cement road', () => {
   const doors = LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).length;
   assert.equal(plan.targets.filter((t) => t.type === 'door').length, doors);

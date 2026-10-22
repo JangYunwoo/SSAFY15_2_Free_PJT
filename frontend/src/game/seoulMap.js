@@ -563,9 +563,9 @@ export class SeoulMap {
     // 지천 하구처럼 한쪽 둑에만 닿는 다리는 다시 물로 (그 칸은 강변도로에서도 뺌)
     this.pruneDeadEndBridges();
     for (let k = 0; k < n; k++) if (this.tile[k] === T.WATER) this.express[k] = EX.NONE;
-    // 한강 다리 진입로 = 건널목 (다리로 걸어서 건너갈 수 있게)
+    // 한강 다리 진입로 = 건널목 (다리로 걸어서 건너갈 수 있게) · 다리 폭(인도 포함 6칸)에 딱 맞게
     for (const b of this.bridgeInfo) {
-      for (let tx = Math.floor(b.x0 + HX) - 1; tx <= Math.floor(b.x1 + HX); tx++) {
+      for (let tx = Math.floor(b.x0 + HX); tx < Math.floor(b.x1 + HX); tx++) {
         for (let tz = Math.floor(b.z0 + HZ) - 6; tz <= Math.floor(b.z1 + HZ) + 6; tz++) {
           if (this.inb(tx, tz) && this.express[this.i(tx, tz)] === EX.ROAD) this.express[this.i(tx, tz)] = EX.CROSS;
         }

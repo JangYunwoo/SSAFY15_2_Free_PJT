@@ -63,7 +63,7 @@ public final class KartRaceDtos {
     public record TrackRecords(java.util.List<TrackRecord> records) {
     }
 
-    /** trackId·mode 는 V47 전에 저장된 응답(response_json) 재전송이면 null 이다 → 초보 코스 그랑프리. */
+    /** trackId·mode 는 V48 전에 저장된 응답(response_json) 재전송이면 null 이다 → 초보 코스 그랑프리. */
     public record RaceResult(boolean dnf, Integer finishRank, Double finishTime, Double bestLapTime,
             int completedLaps, int checkpointCount, String trackId, Mode mode) {
     }
