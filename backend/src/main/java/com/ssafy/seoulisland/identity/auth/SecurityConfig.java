@@ -64,7 +64,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         var paths=org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults();
         var marketPaths=new org.springframework.security.web.util.matcher.OrRequestMatcher(
-            paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"), paths.matcher("/api/v1/survival/**"),
+            paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"), paths.matcher("/api/v1/survival/**"), paths.matcher("/api/v1/soccer/**"),
             paths.matcher("/api/v1/me/design-applications/**"), paths.matcher("/api/v1/reports"),
             paths.matcher("/api/v1/admin/design-versions/**"), paths.matcher("/api/v1/admin/players/**"), paths.matcher("/api/v1/admin/race-seasons/**"),
             paths.matcher("/api/v1/property-visits"),
@@ -91,7 +91,7 @@ public class SecurityConfig {
                         // 2. AI worker 전용 구간. 사용자 세션이 아니라 service identity 로 인증한다.
                         //    4단계에서 들어오는 worker 전용 필터가 이 경로의 인증을 직접 소유하므로
                         //    세션 기준으로는 열어 둔다 (docs/erd-api-design.md:653).
-                        .requestMatchers("/internal/v1/**").permitAll()
+                        .requestMatchers("/internal/v1/**", "/api/internal/v1/**").permitAll()
                         // 3. 나머지 v1 은 전부 로그인 필요
                         .requestMatchers("/api/v1/**").authenticated()
                         // 4. v1 이 아닌 레거시 데모 API 와 멀티플레이 WebSocket 은 그대로 열어 둔다

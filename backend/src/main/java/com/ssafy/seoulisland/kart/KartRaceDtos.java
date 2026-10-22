@@ -83,6 +83,13 @@ public final class KartRaceDtos {
         }
     }
 
+    /** 출발 {@code POST /api/v1/kart-races/start} — raceId 는 클라이언트가 만든 그 판의 id (결과 저장 때 같은 값) */
+    public record StartRequest(UUID raceId, String trackId, Mode mode) {
+    }
+
+    public record StartResponse(UUID raceId, String startedAt) {
+    }
+
     public record FieldError(String field, String reason) {
     }
 

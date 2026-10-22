@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { npcApi } from '../src/api/npcApi.js';
+import { NpcSpeaker } from '../src/game/npcVoice.js';
+
+// 재생은 바로 끝나는 가짜 Audio, 브라우저 목소리는 읽은 글만 모아 둠
+const log = [];
+globalThis.Audio = class { constructor(url) { this.url = url; } play() { log.push(`play ${this.url}`); setTimeout(() => this.onended?.(), 1); return Promise.resolve(); } pause() {} };
+globalThis.URL.createObjectURL = (b) => b.name;
+globalThis.URL.revokeObjectURL = () => {};
+globalThis.speechSynthesis = { getVoices: () => [], speak: (u) => log.push(`browser ${u.text}`), cancel: () => {} };
+globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+const notFound = () => Object.assign(new Error('없음'), { code: 'SPEECH_PART_NOT_FOUND' });
+
+test('plays sentence by sentence and asks for the next one while the current one plays', async () => {
+  log.length = 0;
+  const asked = [];
+  npcApi.speech = async (code, id, part) => { asked.push(part); if (part > 1) throw notFound(); return { name: `${id}#${part}` }; };
+  await new NpcSpeaker().say('rangi', 's1', '어? 처음 보네. 어디서 왔어?', 0.7);
+  assert.deepEqual(log, ['play s1#0', 'play s1#1']);
+  assert.deepEqual(asked, [0, 1, 2]);
+});
+
+test('no server voice (503) → browser Korean voice reads the whole line', async () => {
+  log.length = 0;
+  npcApi.speech = async () => { throw Object.assign(new Error('꺼짐'), { code: 'NPC_VOICE_UNAVAILABLE' }); };
+  await new NpcSpeaker().say('rangi', 's2', '안녕.', 0.7);
+  assert.deepEqual(log, ['browser 안녕.']);
+});
+
+test('a new line stops the old one (only the newest line is spoken)', async () => {
+  log.length = 0;
+  npcApi.speech = (code, id, part) => new Promise((resolve, reject) => setTimeout(() => (part > 0 ? reject(notFound()) : resolve({ name: `${id}#${part}` })), 5));
+  const speaker = new NpcSpeaker();
+  const first = speaker.say('rangi', 'old', '예전 대사.', 1);
+  await speaker.say('rangi', 'new', '새 대사.', 1);
+  await first;
+  assert.deepEqual(log, ['play new#0']);
+});

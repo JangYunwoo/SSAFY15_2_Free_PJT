@@ -36,7 +36,8 @@ export const HOSTS = {
 };
 
 export class Villager {
-  constructor(world, def, x, z, face) {
+  // solid: 제자리에 부딪힘 판정을 둠 (걸어 다니는 NPC 는 끔 — 자기 길찾기가 막히지 않게)
+  constructor(world, def, x, z, face, { solid = true } = {}) {
     this.def = def; this.x = x; this.z = z;
     this.av = new Avatar(def.look, { height: 1.7 }); // 내 캐릭터와 같은 키
     this.av.root.position.set(x, 0, z);
@@ -44,7 +45,7 @@ export class Villager {
     this.av.root.rotation.y = face;
     this.face = face; this.ph = Math.random() * 6;
     world.scene.add(this.av.root);
-    world.addCollider({ type: 'c', x, z, r: 0.45 * ACTOR });
+    if (solid) world.addCollider({ type: 'c', x, z, r: 0.45 * ACTOR });
   }
   update(dt, t, p) {
     const near = p && Math.hypot(p.x - this.x, p.z - this.z) < 6;

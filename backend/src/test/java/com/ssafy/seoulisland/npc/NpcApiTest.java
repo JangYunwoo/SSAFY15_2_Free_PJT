@@ -23,7 +23,9 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.npc.enabled=true",
         "app.npc.ollama-url=http://127.0.0.1:9",
-        "app.npc.timeout=2s"})
+        "app.npc.timeout=2s",
+        "app.npc-voice.url=http://127.0.0.1:9",
+        "app.npc-voice.timeout=2s"})
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
 class NpcApiTest {
@@ -54,5 +56,14 @@ class NpcApiTest {
         Res down = api.send("POST", "/api/v1/npcs/rangi/chat", say("안녕"), cookie);
         assertThat(down.status()).isEqualTo(503);
         assertThat(down.code()).isEqualTo("NPC_UNAVAILABLE");
+    }
+
+    @Test
+    @DisplayName("목소리: 받은 적 없는 대사 id 는 404 (아무 글이나 랑이 목소리로 읽게 할 수 없음)")
+    void 모르는_대사_목소리_거부() {
+        ApiClient api = new ApiClient(port);
+        String cookie = api.newSession();
+        assertThat(api.send("GET", "/api/v1/npcs/rangi/speech/" + java.util.UUID.randomUUID(), null, cookie).code())
+                .isEqualTo("SPEECH_NOT_FOUND");
     }
 }

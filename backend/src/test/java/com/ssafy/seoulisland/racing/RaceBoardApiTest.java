@@ -23,6 +23,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
 import com.ssafy.seoulisland.support.PostgresInitializer;
+import com.ssafy.seoulisland.support.KartTickets;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -72,6 +73,7 @@ class RaceBoardApiTest {
         m.put("difficulty", "NORMAL"); m.put("inputMode", "KEYBOARD"); m.put("finishRank", 1);
         m.put("finishTime", new BigDecimal(finish)); m.put("bestLapTime", new BigDecimal(lap)); m.put("completedLaps", 3);
         m.put("checkpointCount", 24); m.put("driftCount", 1); m.put("boostCount", 1); m.put("offroadTime", 0); m.put("dnf", false);
+        KartTickets.issue(db, w.id(), id, track, mode);
         Res r = send("POST", "/api/v1/kart-races", UUID.randomUUID().toString(), m, w.cookie());
         assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
         return id;

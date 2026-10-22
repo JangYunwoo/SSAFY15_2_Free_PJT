@@ -6,6 +6,7 @@
 // ============================================================
 import { call, newKey } from './v1.js';
 import { nextPollDelay } from './pollPolicy.js';
+import { sha256Hex } from '../lib/secureCrypto.js';
 
 export { nextPollDelay };
 
@@ -20,10 +21,7 @@ export const JOB_LABEL = {
 const DONE = new Set(['SUCCEEDED', 'FAILED', 'TIMEOUT', 'CANCELLED']);
 export const isDone = (status) => DONE.has(status);
 
-export async function sha256(buf) {
-  const hash = await crypto.subtle.digest('SHA-256', buf);
-  return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
+export const sha256 = sha256Hex; // IP 로 접속한 http 에서도 됨 (secureCrypto)
 
 /**
  * 그림 한 장을 올리고 fileId 를 받는다.

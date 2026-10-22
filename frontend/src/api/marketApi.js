@@ -1,5 +1,6 @@
 import { call, sessionVersion, V1Error } from './v1.js';
 import { PendingActions } from '../game/questActions.js';
+import { sha256Hex } from '../lib/secureCrypto.js';
 
 export const MARKET_CATEGORIES = { car: 'VEHICLE', furniture: 'FURNITURE', top: 'ACCESSORY' };
 export const MODERATION_LABELS = { DRAFT: '초안', PENDING_REVIEW: '검수 중', APPROVED: '승인', REJECTED: '반려', SUSPENDED: '사용 정지' };
@@ -66,8 +67,8 @@ export class MarketSession {
   async register({ title, description = '', templateId, file, preview }, { submit = true } = {}) {
     if (!file || file.size === 0 || file.size > 10485760) throw new Error('10MiB 이하의 GLB 파일을 골라 주세요.');
     const bytes = await file.arrayBuffer(); this.assertCurrent();
-    const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
-    const previewDigest = preview ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', await preview.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('') : null;
+    const digest = await sha256Hex(bytes);
+    const previewDigest = preview ? await sha256Hex(await preview.arrayBuffer()) : null;
     this.assertCurrent();
     const group = JSON.stringify([title, description, templateId, digest, previewDigest]);
     // 전체 과정이 끝날 때까지 성공한 단계의 키도 보존한다. 업로드/제출 실패 후 재시도 시 초안을 중복 생성하지 않는다.

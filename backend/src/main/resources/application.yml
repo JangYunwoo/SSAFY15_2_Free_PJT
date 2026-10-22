@@ -244,11 +244,20 @@ app:
   npc:
     # 로컬 LLM NPC (docs/designs/local-llm-npc-architecture.md). Ollama 가 꺼져 있으면 대화 API 만 503, 프런트는 고정 대사
     enabled: ${NPC_ENABLED:true}
+    # direct: 이 서버 PC 의 Ollama 를 직접 부름 (로컬 개발) · relay: GPU PC 의 npc-relay/relay.py 가 질문을 가져가 답함 (EC2)
+    mode: ${NPC_MODE:direct}
     ollama-url: ${NPC_OLLAMA_URL:http://127.0.0.1:11434}
     model: ${NPC_MODEL:qwen3:8b}
     timeout: ${NPC_TIMEOUT:30s}
     chat-limit: ${NPC_CHAT_LIMIT:20}
     chat-window: ${NPC_CHAT_WINDOW:1m}
+    # 서버가 뜨면 모델을 미리 GPU 에 올려 둠 (안 하면 첫 대답이 1분쯤 걸림). keep-alive 동안 VRAM 을 계속 씀
+    warmup: ${NPC_WARMUP:true}
+    keep-alive: ${NPC_KEEP_ALIVE:24h}
+  npc-voice:
+    # NPC 와 말로 대화 (npc-voice/server.py: faster-whisper · MeloTTS). 꺼져 있으면 말로 걸기만 503, 목소리는 브라우저 기본 목소리
+    url: ${NPC_VOICE_URL:http://127.0.0.1:8790}
+    timeout: ${NPC_VOICE_TIMEOUT:20s}
 
   analytics:
     # 베타 분석 이벤트 (생성 -> 저장 -> 운전 퍼널). 문제가 생기면 기능은 두고 기록만 끈다.

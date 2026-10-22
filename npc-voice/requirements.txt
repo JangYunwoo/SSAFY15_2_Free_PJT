@@ -1,0 +1,6 @@
+# 듣기 (필수): 녹음 → 글
+faster-whisper==1.2.1
+fastapi==0.159.1
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32
+soundfile==0.14.0

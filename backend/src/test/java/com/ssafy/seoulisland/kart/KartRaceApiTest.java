@@ -24,6 +24,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
 import com.ssafy.seoulisland.support.PostgresInitializer;
+import com.ssafy.seoulisland.support.KartTickets;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -77,6 +78,10 @@ class KartRaceApiTest {
     }
 
     Res post(String key, Object body) throws Exception {
+        if (body instanceof Map<?, ?> m && m.get("raceId") instanceof String id) { // 출발 티켓 (서버가 출발을 기록한 판만 결과를 받음)
+            try { KartTickets.issue(db, player, UUID.fromString(id), (String) m.get("trackId"), (String) m.get("mode")); }
+            catch (IllegalArgumentException ignored) { /* 형식이 틀린 raceId 검사용 본문 */ }
+        }
         return send("POST", "/api/v1/kart-races", key, body instanceof String s ? s : json.writeValueAsString(body), cookie);
     }
 
@@ -358,5 +363,72 @@ class KartRaceApiTest {
         Res r = send("POST", "/api/v1/kart-races", "guest-key", json.writeValueAsString(race(UUID.randomUUID(), 1, "90", "30")), null);
         assertThat(r.status()).isEqualTo(401);
         assertThat(r.code()).isEqualTo("AUTH_REQUIRED");
+    }
+
+    // ---- 출발 티켓: 콘솔에서 결과만 만들어 보내 벨을 받는 것 막기 ----
+
+    Res raw(String key, Object body) throws Exception {
+        return send("POST", "/api/v1/kart-races", key, json.writeValueAsString(body), cookie);
+    }
+
+    Res start(UUID raceId, String track, String mode) throws Exception {
+        return send("POST", "/api/v1/kart-races/start", null,
+                json.writeValueAsString(Map.of("raceId", raceId.toString(), "trackId", track, "mode", mode)), cookie);
+    }
+
+    @Test
+    void forgedResultWithoutStartIsRejectedAndPaysNothing() throws Exception {
+        long before = balance();
+        Res r = raw(UUID.randomUUID().toString(), race(UUID.randomUUID(), 1, "90", "30"));
+        assertThat(r.status()).isEqualTo(409);
+        assertThat(r.code()).isEqualTo("RACE_NOT_STARTED");
+        assertThat(balance()).isEqualTo(before);
+        assertThat(races()).isZero();
+        assertThat(ledger()).isZero();
+    }
+
+    @Test
+    void resultFasterThanServerClockIsRejected() throws Exception {
+        UUID id = UUID.randomUUID();
+        ok(start(id, "rookie", "GRAND_PRIX"));
+        long before = balance();
+        Res r = raw(UUID.randomUUID().toString(), race(id, 1, "90", "30")); // 방금 출발했는데 90초 완주
+        assertThat(r.status()).isEqualTo(409);
+        assertThat(r.code()).isEqualTo("RACE_TOO_FAST");
+        assertThat(balance()).isEqualTo(before);
+        assertThat(races()).isZero();
+    }
+
+    @Test
+    void startedRaceIsPaidOnceAndTicketCannotBeReused() throws Exception {
+        UUID id = UUID.randomUUID();
+        ok(start(id, "rookie", "GRAND_PRIX"));
+        ok(start(id, "rookie", "GRAND_PRIX")); // 같은 판 재시도는 그대로
+        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '2 minutes' WHERE race_id=?").param(id).update();
+        long before = balance();
+        ok(raw("k-" + id, race(id, 1, "90", "30")));
+        assertThat(balance()).isGreaterThan(before);
+        long after = balance();
+        // 다른 키로 같은 판을 다른 결과로 다시 → 409 · 벨 그대로
+        assertThat(raw("k2-" + id, race(id, 1, "80", "25")).status()).isEqualTo(409);
+        assertThat(balance()).isEqualTo(after);
+    }
+
+    @Test
+    void startingAgainVoidsPreviousUnusedTicket() throws Exception {
+        UUID first = UUID.randomUUID(), second = UUID.randomUUID();
+        ok(start(first, "rookie", "GRAND_PRIX"));
+        ok(start(second, "rookie", "GRAND_PRIX"));
+        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '2 minutes' WHERE player_id=?").param(player).update();
+        assertThat(raw(UUID.randomUUID().toString(), race(first, 1, "90", "30")).code()).isEqualTo("RACE_NOT_STARTED");
+        ok(raw(UUID.randomUUID().toString(), race(second, 1, "90", "30")));
+    }
+
+    @Test
+    void ticketMustMatchTrackAndMode() throws Exception {
+        UUID id = UUID.randomUUID();
+        ok(start(id, "rookie", "TIME_ATTACK"));
+        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '2 minutes' WHERE race_id=?").param(id).update();
+        assertThat(raw(UUID.randomUUID().toString(), race(id, 1, "90", "30")).code()).isEqualTo("RACE_NOT_STARTED"); // 그랑프리로 보냄
     }
 }
