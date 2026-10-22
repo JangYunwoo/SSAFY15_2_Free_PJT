@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import com.ssafy.seoulisland.customization.CustomizationService.CustomizationChanged;
 import com.ssafy.seoulisland.vehicle.VehicleAppearanceService.AppearanceChanged;
 import com.ssafy.seoulisland.vehiclemodel.VehicleModelService.ModelApplied;
 
@@ -29,6 +30,12 @@ class IslandAppearanceRelay {
     /** 성능 모델(차종 · 등급) 적용도 커밋 뒤에만: 롤백된 차종이 다른 주민 화면에 남지 않게 */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onModelApplied(ModelApplied event) {
+        island.vehicleModelChanged(event.vehicleAssetId());
+    }
+
+    /** 장착 꾸미기(차체색 · 보조색 · 마감) 변경도 커밋 뒤에만: 카드를 DB 로 다시 확인해 보낸다 */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void onCustomizationChanged(CustomizationChanged event) {
         island.vehicleModelChanged(event.vehicleAssetId());
     }
 }

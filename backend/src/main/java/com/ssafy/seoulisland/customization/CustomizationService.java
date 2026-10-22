@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +49,13 @@ public class CustomizationService {
     static final String OP_CREATE = "CUSTOMIZATION_CREATE";
     static final String OP_CLONE = "CUSTOMIZATION_CLONE";
 
+    /**
+     * 차의 장착 꾸미기(색 · 보조색 · 마감)가 바뀜: 다른 preset 장착 · 장착 중인 preset 수정 · 만들며 장착.
+     * 섬이 커밋 뒤에 그 차 카드를 다시 확인해 보낸다 (다른 주민 화면의 차체색).
+     */
+    public record CustomizationChanged(UUID vehicleAssetId) {
+    }
+
     private final JdbcClient db;
     private final CustomizationStore store;
     private final CustomizationValidator validator;
@@ -55,11 +63,13 @@ public class CustomizationService {
     private final IdempotentOperations operations;
     private final JsonMapper json;
     private final VehicleCapacityPolicy capacity;
+    private final ApplicationEventPublisher events;
 
     public CustomizationService(JdbcClient db, CustomizationStore store, CustomizationValidator validator,
             CustomizationContract contract, IdempotentOperations operations, JsonMapper json,
-            VehicleCapacityPolicy capacity) {
+            VehicleCapacityPolicy capacity, ApplicationEventPublisher events) {
         this.db = db;
+        this.events = events;
         this.capacity = capacity;
         this.store = store;
         this.validator = validator;
@@ -219,6 +229,7 @@ public class CustomizationService {
             if (Boolean.TRUE.equals(request.activate())) {
                 store.setActive(vehicle.id(), presetId);
                 activeId = presetId;
+                events.publishEvent(new CustomizationChanged(vehicle.id()));
             }
             return new Reply(201, store.response(store.requirePreset(playerId, presetId), activeId));
         });
@@ -258,6 +269,9 @@ public class CustomizationService {
             store.replaceDecalRefs(preset.id(), playerId, validated.uploadFileIds());
         }
         store.updatePreset(preset.id(), name, data);
+        if (request.data() != null && preset.id().equals(vehicle.activeCustomizationId())) {
+            events.publishEvent(new CustomizationChanged(vehicle.id()));
+        }
         return store.response(store.requirePreset(playerId, preset.id()), vehicle.activeCustomizationId());
     }
 
@@ -324,6 +338,7 @@ public class CustomizationService {
                     "templateCode", preset.templateCode(), "templateVersion", preset.templateVersion());
         }
         store.setActive(vehicle.id(), preset.id());
+        events.publishEvent(new CustomizationChanged(vehicle.id()));
         return new ActivateResponse(vehicle.id(), preset.id(), preset.version(), Instant.now());
     }
 

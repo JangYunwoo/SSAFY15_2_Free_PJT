@@ -153,6 +153,44 @@ class IslandVehicleSyncTest {
     }
 
     @Test
+    @DisplayName("절차형 차의 장착 꾸미기 색(차체·보조·마감)이 B 에게 보이고, 장착 preset 을 고치면 커밋 뒤 바뀐다")
+    @SuppressWarnings("unchecked")
+    void 꾸미기_색_동기화() throws Exception {
+        Member a = memberWithBaseVehicle();
+        Client ca = open(a.session());
+        ca.send(hello(a.assetId(), car(3, 4, 0, false)));
+        String aid = ca.await("welcome").path("you").stringValue();
+        Client cb = open(member().session());
+        cb.send(hello(null, null));
+        JsonNode look = find(cb.await("welcome").path("players"), aid).path("v").path("tpl").path("look");
+        assertThat(look.path("b").stringValue()).isEqualTo("#FF8FA3");
+        assertThat(look.path("s").stringValue()).isEqualTo("#FFFFFF");
+        assertThat(look.path("f").stringValue()).isEqualTo("matte");
+        assertThat(look.has("decals")).as("스티커 · 업로드 파일은 보내지 않음").isFalse();
+
+        // 장착 중인 preset 의 색을 고친다 → B 가 새 색을 받는다
+        String presetId = jdbc.queryForObject(
+                "SELECT active_customization_id::text FROM vehicle_instances WHERE owned_asset_id = ?::uuid",
+                String.class, a.assetId());
+        Res got = api().send("GET", "/api/v1/customizations/" + presetId, null, a.session());
+        Map<String, Object> data = new LinkedHashMap<>((Map<String, Object>) got.body().get("data"));
+        data.put("bodyColor", "#123456");
+        data.put("secondaryColor", "#ABCDEF");
+        data.put("finish", "glossy");
+        Res patched = api().send("PATCH", "/api/v1/customizations/" + presetId,
+                Map.of("version", ((Number) got.body().get("version")).longValue(), "data", data), a.session());
+        assertThat(patched.status()).as("수정: %s", patched.body()).isEqualTo(200);
+
+        JsonNode v = cb.await("vehicle");
+        assertThat(v.path("id").stringValue()).isEqualTo(aid);
+        JsonNode next = v.path("v").path("tpl").path("look");
+        assertThat(next.path("b").stringValue()).isEqualTo("#123456");
+        assertThat(next.path("s").stringValue()).isEqualTo("#ABCDEF");
+        assertThat(next.path("f").stringValue()).isEqualTo("glossy");
+        assertThat(next.path("k").stringValue()).isNotEqualTo(look.path("k").stringValue());
+    }
+
+    @Test
     @DisplayName("A 가 차를 몰면 B 화면에 차 위치·방향·타는 중이 따라간다")
     void 차_위치와_회전이_따라간다() throws Exception {
         Member a = memberWithVehicle();
@@ -409,6 +447,20 @@ class IslandVehicleSyncTest {
         Res chosen = api().send("PUT", "/api/v1/me/worlds/" + worldId + "/active-vehicle",
                 Map.of("vehicleAssetId", assetId), m.session());
         assertThat(chosen.status()).isEqualTo(200);
+        return new Member(m.session(), m.id(), assetId);
+    }
+
+    /** 무료 절차형 기준 차를 받아 서울섬 활성 차로 */
+    private Member memberWithBaseVehicle() {
+        Member m = member();
+        Res base = api().sendWithHeaders("POST", "/api/v1/me/base-vehicle", null,
+                Map.of("Idempotency-Key", java.util.UUID.randomUUID().toString(), "Cookie", m.session()));
+        assertThat(base.status()).as("기준 차: %s", base.body()).isIn(200, 201);
+        String assetId = (String) base.body().get("vehicleAssetId");
+        String worldId = jdbc.queryForObject("SELECT id::text FROM worlds WHERE code='seoul-island'", String.class);
+        Res chosen = api().send("PUT", "/api/v1/me/worlds/" + worldId + "/active-vehicle",
+                Map.of("vehicleAssetId", assetId), m.session());
+        assertThat(chosen.status()).as("활성: %s", chosen.body()).isEqualTo(200);
         return new Member(m.session(), m.id(), assetId);
     }
 
