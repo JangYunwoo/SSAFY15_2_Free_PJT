@@ -132,11 +132,12 @@ function CarApp({ engine }) {
   );
 }
 
-const KEYS = [['WASD', '이동'], ['Shift', '초고속 달리기'], ['Space', '점프'], ['E', '말 걸기 · 타기'], ['클릭', '그곳으로 걷기'], ['드래그', '시점 돌리기'], ['휠', '확대 · 축소'],
+const KEYS = [['WASD', '이동'], ['Shift', '초고속 달리기'], ['Space', '점프'], ['E', '말 걸기 · 타기'], ['클릭', '그곳으로 걷기'], ['드래그', '시점 돌리기'], ['휠', '확대 · 축소 (끝까지 당기면 1인칭)'], ['F', '1인칭 · 3인칭'],
   ['P', '폰'], ['Q', '퀘스트'], ['T', '택시'], ['V', '내 차 부르기'], ['G', '차 만들기'], ['I', '가방'], ['M', '지도'], ['R', '시점 처음대로'], ['Enter', '채팅'], ['Esc', '나가기']];
 
 function SettingsApp({ engine }) {
   const [soundOff, setSoundOff] = useState(() => !!prefs.get(SOUND_OFF));
+  const firstPerson = useUi((s) => s.firstPerson);
   const toggleSound = () => {
     const off = !soundOff;
     prefs.set(SOUND_OFF, off || undefined);
@@ -147,6 +148,9 @@ function SettingsApp({ engine }) {
     <div className="phone-list">
       <button type="button" className="phone-row" role="switch" aria-checked={!soundOff} onClick={toggleSound}>
         <span>{soundOff ? '🔇' : '🔊'}</span><b>효과음</b><em className={`phone-switch${soundOff ? '' : ' on'}`} aria-hidden="true"><i /></em>
+      </button>
+      <button type="button" className="phone-row" role="switch" aria-checked={!!firstPerson} onClick={() => engine.toggleFirstPerson()}>
+        <span>👁️</span><b>1인칭 시점</b><em className={`phone-switch${firstPerson ? ' on' : ''}`} aria-hidden="true"><i /></em><small>F · 휠 끝까지 당기기</small>
       </button>
       <button type="button" className="phone-row" onClick={() => engine.resetView()}>
         <span>🎥</span><b>시점 처음대로</b><small>R</small>
