@@ -36,7 +36,7 @@ export default function RaceBoard({ board }) {
           {data.rows.length === 0 && <li className="sub">아직 기록이 없어요</li>}
           {data.rows.map((r) => (
             <li key={r.raceId} className={r.me ? 'me' : ''}>
-              <b>{r.rank}</b><span>{r.nickname}{r.ghost ? ' 👻' : ''}</span><span>{r.time.toFixed(2)}초</span><small>{r.vehicle}</small>
+              <b>{r.rank}</b><span>{r.badge ? `${r.badge} ` : ''}{r.nickname}{r.ghost ? ' 👻' : ''}</span><span>{r.time.toFixed(2)}초</span><small>{r.vehicle}</small>
             </li>
           ))}
         </ol>

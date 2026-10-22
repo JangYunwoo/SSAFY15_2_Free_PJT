@@ -2116,6 +2116,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 🚗 내 차 만들기 (MVP 3)
     openGarage,
     closeRoadRaceResult() { ui.set({ roadRaceResult: null }); },
+    setCoins(balance) { save.setCoins(balance); }, // 19단계 대회 보상 뒤 서버 잔액
     closeGarage() { ui.set({ garage: null }); canvas.focus({ preventScroll: true }); },
     refreshMyCar: () => equipMyCar(),
     rideDrawnVehicle,
