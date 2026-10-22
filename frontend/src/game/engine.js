@@ -44,6 +44,8 @@ import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
 import { buildLlmNpc, NpcTalk, RANGI, EMOTION_ICON } from './llmNpc.js';
+import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn } from './npcVoice.js';
+import { npcApi } from '../api/npcApi.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
 import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWheels, DEFAULT_BODY_COLOR } from './myVehicle.js';
 import { equipChassis } from './vehicleChassis.js';
@@ -122,6 +124,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 로컬 LLM NPC: 광화문광장 랑이 (대답은 서버가 이 PC 의 Ollama 로 만듦). 따라가기는 섬 주민 id 로 자리를 찾음 (내 id 면 내 캐릭터)
   const rangi = buildLlmNpc(world, { whereIs: (id) => (id === net.me ? player?.position : others.list.get(id)?.av.root.position) || null });
   const npcTalks = { [RANGI.code]: new NpcTalk(RANGI, { member: () => save.member && save.authenticated }) };
+  // 말로 대화 (🎤 녹음 → 글 → 대답 → 목소리). 마이크는 🎤 를 누를 때만 열림
+  const npcMic = new NpcMic({ onTimeout: () => api.npcMic() }), npcSpeaker = new NpcSpeaker();
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 벨 잔액
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
   // 16단계 서울섬 도로 레이스: 코스 출발점 깃발 · 판정 · 기록 저장 (roadRaceSession.js)
@@ -599,14 +603,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const line = dialog.lines[dialog.i];
     const last = dialog.i === dialog.lines.length - 1 && dialog.shown >= line.length;
     ui.set({ dialog: { name: dialog.name, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choice?.choices,
-      talk: !!dialog.talk && (last || dialog.thinking), thinking: !!dialog.thinking, heard: dialog.heard || '' } });
+      talk: !!dialog.talk && (last || dialog.thinking), thinking: !!dialog.thinking, heard: dialog.heard || '',
+      listening: !!dialog.listening, mic: !!dialog.talk && micSupported() && save.member && save.authenticated, voice: voiceOn() } });
   }
   function openDialog(it) {
     dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after, talk: npcTalks[it.llm] || null };
     dialog.baseName = dialog.name;
     pushDialog();
   }
-  function closeDialog() { dialog = null; ui.set({ dialog: null }); }
+  function closeDialog() { dialog = null; ui.set({ dialog: null }); npcMic.cancel(); npcSpeaker.stop(); }
   function choose(c) {
     const it = dialog?.choice;
     closeDialog();
@@ -2202,7 +2207,32 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       d.thinking = false;
       d.name = `${d.baseName} ${EMOTION_ICON[r?.emotion] || ''}`.trim();
       d.lines = [r?.speech || '…']; d.i = 0; d.shown = 0; pushDialog();
+      if (r?.speech && voiceOn()) npcSpeaker.say(d.talk.def.code, r.speechId, r.speech);
     },
+    // 🎤 한 번 누르면 듣기 시작, 다시 누르면(또는 8초 뒤) 글로 바꿔 npcSay
+    async npcMic() {
+      const d = dialog;
+      if (!d?.talk || d.thinking) return;
+      if (!npcMic.recording) {
+        npcSpeaker.stop();
+        try { await npcMic.start(); } catch { toast('마이크를 쓸 수 없어요. 브라우저의 마이크 권한을 확인해 주세요'); return; }
+        if (dialog !== d) { npcMic.cancel(); return; }
+        d.listening = true; pushDialog();
+        return;
+      }
+      const blob = await npcMic.stop();
+      d.listening = false;
+      if (dialog !== d || !blob) return;
+      d.thinking = true; d.heard = '🎤 …'; d.lines = ['…']; d.i = 0; d.shown = 1; pushDialog();
+      let text = '';
+      try { text = (await npcApi.listen(d.talk.def.code, blob)).text?.trim() || ''; }
+      catch (e) { if (e?.code !== 'NPC_VOICE_UNAVAILABLE') console.warn('NPC 듣기 실패', e?.code || e); }
+      if (dialog !== d) return;
+      d.thinking = false;
+      if (!text) { d.heard = ''; d.lines = ['으음… 잘 못 들었어. 한 번 더 말해 줄래? 어흥!']; d.i = 0; d.shown = 0; pushDialog(); return; }
+      await api.npcSay(text);
+    },
+    npcVoiceToggle() { setVoiceOn(!voiceOn()); if (!voiceOn()) npcSpeaker.stop(); pushDialog(); },
     pickChoice(i) { if (dialog) { dialog.pick = i; pushDialog(); } },
     openCab, closeCab,
     cabQuery(q) { if (!cab) return; cab.query = q; cab.sel = 0; renderCab(); },

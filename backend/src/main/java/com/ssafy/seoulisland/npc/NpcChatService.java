@@ -70,9 +70,13 @@ public class NpcChatService {
      * @param place    go_to 일 때 갈 곳 id, 아니면 빈 문자열
      * @param followId follow 일 때 따라갈 섬 주민 id, 아니면 null
      * @param seq      섬에 알린 행동 번호. 말한 사람 화면이 같은 행동을 두 번 하지 않게 쓴다 (행동이 없으면 0)
+     * @param speechId 이 대사를 목소리로 받을 id ({@link NpcVoiceService}). 컨트롤러가 붙인다
      */
     public record ChatReply(String npcCode, String speech, String emotion, String action, String place, String followId,
-            long seq) {
+            long seq, String speechId) {
+        ChatReply withSpeechId(String id) {
+            return new ChatReply(npcCode, speech, emotion, action, place, followId, seq, id);
+        }
     }
 
     /** 모델이 낸 그대로의 대답 (검사 전 행동). memory 는 다음에 기억할 사실 (없으면 빈 문자열) */
@@ -200,7 +204,7 @@ public class NpcChatService {
             msg.put("by", player);
             stage.announce(msg);
         }
-        return new ChatReply(npcCode, said.speech(), said.emotion(), action, place, followId, n);
+        return new ChatReply(npcCode, said.speech(), said.emotion(), action, place, followId, n, null);
     }
 
     /** 모델이 내는 것과 같은 모양 · 같은 칸 순서의 대답 JSON (예시 · 지난 대화용) */

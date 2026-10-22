@@ -4,9 +4,21 @@
 // ============================================================
 import { call } from './v1.js';
 
+const npc = (code) => `/npcs/${encodeURIComponent(code)}`;
+
 export const npcApi = {
-  // POST /api/v1/npcs/{code}/chat → 200 { npcCode, speech, emotion }
+  // POST /api/v1/npcs/{code}/chat → 200 { npcCode, speech, emotion, action, place, followId, seq, speechId }
   //  Ollama 가 꺼져 있으면 503 NPC_UNAVAILABLE · 너무 잦으면 429 RATE_LIMITED
   //  모델을 처음 GPU 에 올릴 때는 오래 걸려서 넉넉히 기다림
-  chat: (code, message, history) => call('POST', `/npcs/${encodeURIComponent(code)}/chat`, { message, history }, undefined, 60000),
+  chat: (code, message, history) => call('POST', `${npc(code)}/chat`, { message, history }, undefined, 60000),
+
+  // POST /api/v1/npcs/{code}/listen (multipart audio) → 200 { text }. 목소리 서비스가 꺼져 있으면 503 NPC_VOICE_UNAVAILABLE
+  listen: (code, blob) => {
+    const form = new FormData();
+    form.append('audio', blob, 'speech.webm');
+    return call('POST', `${npc(code)}/listen`, form, undefined, 30000);
+  },
+
+  // GET /api/v1/npcs/{code}/speech/{speechId} → audio/wav (방금 받은 대사만). TTS 가 없으면 503
+  speech: (code, speechId) => call('GET', `${npc(code)}/speech/${encodeURIComponent(speechId)}`, null, undefined, 30000, { responseType: 'blob' }),
 };
