@@ -2,6 +2,8 @@
 // +z가 건물 정면이며 rotY는 Three.js Y축 회전값이다. 좌표는 1.5배 넓힌 서울섬(WORLD_SCALE) 기준이다.
 // 실제 서울 도로망(roads.json)으로 바꾸면서 정면이 차도 칸에 닿도록 다시 놓음 (tests/propertyLots.test.js)
 
+import { RESIDENCE_UNIT_BY_CODE } from './residences.js';
+
 export const PROPERTY_CLASS_LAYOUTS = Object.freeze({
   SMALL_GARAGE: Object.freeze({ label: '작은 차고', icon: '🅿️', width: 3.8, depth: 2.8, height: 2.8 }),
   WORKSHOP: Object.freeze({ label: '정비소', icon: '🔧', width: 5.0, depth: 3.4, height: 3.3 }),
@@ -42,6 +44,7 @@ export function mapParcelsToLots(parcels, warn = console.warn) {
   const mapped = [];
   for (const parcel of parcels || []) {
     const lot = PROPERTY_LOT_BY_CODE.get(parcel.parcelCode);
+    if (!lot && RESIDENCE_UNIT_BY_CODE.has(parcel.parcelCode)) continue; // 주거 건물 세대: 자리는 residences.js (residenceBuildings 가 표시)
     if (!lot) {
       warn?.(`부동산 필지 ${parcel.parcelCode || '(코드 없음)'}의 서울섬 좌표가 없어 맵 표시를 건너뜁니다.`);
       continue;

@@ -67,10 +67,11 @@ function Assets({player,state,onPick}) {
   </aside>;
 }
 
-export default function PropertyDashboard({engine,player,onClose,parcelId=null}) {
+// details: 주거 세대 문 앞 [분양 안내 보기]처럼 그 매물 상세(구매하기)를 바로 열기
+export default function PropertyDashboard({engine,player,onClose,parcelId=null,details=false}) {
   const [filter,setFilter]=useState('ALL'),[selectedId,setSelectedId]=useState(parcelId);
   const [state,setState]=useState({loading:true,loaded:false,parcels:[],mine:[],owned:null});
-  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[operation,setOperation]=useState(null);
+  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[operation,setOperation]=useState(parcelId&&details?{kind:'details',parcelId}:null);
   const [market,setMarket]=useState(null),[marketLoading,setMarketLoading]=useState(false),[marketError,setMarketError]=useState(''),[revision,setRevision]=useState(0);
   const [page,setPage]=useState(0),[pageSize,setPageSize]=useState(10),[mobilePane,setMobilePane]=useState('model');
   const [incomeSyncError,setIncomeSyncError]=useState(false);

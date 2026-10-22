@@ -81,7 +81,8 @@ class PropertyPostgresTest {
     @Test void new_build_and_invitation_writes_require_csrf() throws Exception {
         User u=new User();
         String token=u.token; u.token=null;
-        try {            u.call("POST","/me/properties/"+UUID.randomUUID()+"/build","no-csrf",Map.of("templateCode","SHOP"),403);
+        try {
+            u.call("POST","/me/properties/"+UUID.randomUUID()+"/build","no-csrf",Map.of("templateCode","SHOP"),403);
             u.call("POST","/spaces/"+UUID.randomUUID()+"/invitations",null,null,403);
             u.call("DELETE","/spaces/"+UUID.randomUUID()+"/invitations",null,null,403);
             u.call("POST","/property-visits",null,Map.of("code","x".repeat(32)),403);
@@ -503,6 +504,57 @@ class PropertyPostgresTest {
         var codes=new ArrayList<String>(); items.forEach(i->codes.add(i.path("parcelCode").asText()));
         assertThat(codes).contains("JONGNO-101","JONGNO-201","JONGNO-301");
         for(var i:items) assertThat(i.path("price").asLong()).isPositive();
+    }
+
+    // V63 송파 주거 세대: 18개 필지 (주택 3 · 아파트 5 · 오피스텔 10) · 건물·호수 · 기본 가구 배치
+    @Test void songpa_residence_units_are_seeded_with_buildings_and_starter_layouts() throws Exception {
+        var items=new User().call("GET","/properties",null,null,200).path("items");
+        var songpa=new ArrayList<JsonNode>(); items.forEach(i->{ if(i.path("parcelCode").asText().startsWith("SONGPA-")) songpa.add(i); });
+        assertThat(songpa).hasSize(18);
+        assertThat(songpa.stream().filter(i->i.path("propertyClass").asText().equals("HOME")).count()).isEqualTo(3);
+        assertThat(songpa.stream().filter(i->i.path("buildingCode").asText().equals("SONGPA-APT1")).count()).isEqualTo(5);
+        assertThat(songpa.stream().filter(i->i.path("buildingCode").asText().equals("SONGPA-OFT1")).count()).isEqualTo(10);
+        for(var i:songpa){
+            assertThat(i.path("starterLayout").isArray()).as(i.path("parcelCode").asText()).isTrue();
+            assertThat(i.path("starterLayout").size()).isGreaterThanOrEqualTo(5);
+            assertThat(i.path("netIncomePerMinute").asLong()).isPositive();
+        }
+        assertThat(songpa.stream().filter(i->i.path("parcelCode").asText().equals("SONGPA-OFT1-302")).findFirst().orElseThrow().path("unitLabel").asText()).isEqualTo("302호");
+    }
+
+    /** 송파 세대 하나를 복사한 테스트 필지 (시드 필지를 사지 않게) */
+    UUID songpaCopy(String code) {
+        UUID id=UUID.randomUUID();
+        db.sql("""
+            INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,sort_order,development_stage,exterior_style,
+              income_per_minute,maintenance_per_minute,building_code,unit_label,furniture_allowance,starter_layout)
+            SELECT ?,?,name,district,property_type,property_class,base_price,1000,development_stage,exterior_style,income_per_minute,maintenance_per_minute,
+              'T-'||substr(?,1,8),unit_label,furniture_allowance,starter_layout FROM property_parcels WHERE parcel_code=?
+            """).params(id,"T-"+id.toString().substring(0,8),id.toString(),code).update();
+        return id;
+    }
+
+    // 처음 구매(새 소유)하면 기본 가구가 놓이고, 판매 뒤 다른 주민이 다시 사도 새 공간에 다시 놓임 (판매가 배치를 지움)
+    @Test void buying_a_residence_unit_places_starter_furniture_and_resale_starts_fresh() throws Exception {
+        UUID unit=songpaCopy("SONGPA-OFT1-301");
+        int starter=db.sql("SELECT jsonb_array_length(starter_layout) FROM property_parcels WHERE id=?").param(unit).query(Integer.class).single();
+        User a=new User(); a.coins(20000);
+        var bought=a.buy(unit,"songpa-a",201);
+        String space=bought.path("spaceId").asText();
+        var layout=a.call("GET","/spaces/"+space+"/placements",null,null,200);
+        assertThat(layout.path("items").size()).isEqualTo(starter);
+        // 기본 가구 그대로 다시 저장해도 배치 규칙·개수를 통과 (서버 검사와 같은 규칙으로 놓였음)
+        var again0=new ArrayList<Map<String,Object>>();
+        layout.path("items").forEach(i->again0.add(Map.of("itemId",i.path("itemId").asText(),"x",i.path("x").asDouble(),"z",i.path("z").asDouble(),"rot",i.path("rot").asInt())));
+        a.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",layout.path("layoutVersion").asLong(),"items",again0),200);
+        User b=new User();
+        b.call("GET","/spaces/"+space+"/placements",null,null,404);
+        b.coins(20000);
+        b.buy(unit,"songpa-b",409);
+        a.call("POST","/me/properties/"+bought.path("propertyId").asText()+"/sell","songpa-sell",null,200);
+        var again=b.buy(unit,"songpa-b2",201);
+        assertThat(again.path("spaceId").asText()).isNotEqualTo(space);
+        assertThat(b.call("GET","/spaces/"+again.path("spaceId").asText()+"/placements",null,null,200).path("items").size()).isEqualTo(starter);
     }
 
     @Test void purchased_furniture_can_move_between_homes_without_reusing_the_same_stock() throws Exception {

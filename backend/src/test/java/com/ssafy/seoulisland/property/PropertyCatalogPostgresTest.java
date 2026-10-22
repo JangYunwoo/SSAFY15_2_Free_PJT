@@ -32,7 +32,8 @@ class PropertyCatalogPostgresTest {
     UUID parcel(String code) {return db.sql("SELECT id FROM property_parcels WHERE parcel_code=?").param(code).query(UUID.class).single();}
     UUID buy(UUID a,String code) {return UUID.fromString(properties.purchase(a,parcel(code),UUID.randomUUID().toString()).body().get("propertyId").asText());}
     @Test void sixHousingListingsHaveIndependentRatesAndSharedApartmentUnits() {
-        var rows=db.sql("SELECT property_class,exterior_style,base_price,income_per_minute-maintenance_per_minute AS net FROM property_parcels WHERE property_class IN ('HOME','APARTMENT')")
+        // V50 카탈로그 매물 6개 (V63 송파 주거 세대 SONGPA-* 는 단지 안에서 같은 외관을 함께 쓰므로 뺌 · PropertyPostgresTest 에서 따로 검사)
+        var rows=db.sql("SELECT property_class,exterior_style,base_price,income_per_minute-maintenance_per_minute AS net FROM property_parcels WHERE property_class IN ('HOME','APARTMENT') AND parcel_code NOT LIKE 'SONGPA-%'")
             .query((r,n)->java.util.List.of(r.getString(1),r.getString(2),r.getLong(3),r.getLong(4))).list();
         assertThat(rows).hasSize(6);
         assertThat(rows.stream().map(r->r.get(1)).distinct()).hasSize(6);

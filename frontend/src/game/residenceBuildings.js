@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Merger, vcMat } from './city.js';
 import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
-import { RESIDENCES, residenceType, residencePoint, residenceBounds, residenceDoor, residenceUnits } from '../data/residences.js';
+import { RESIDENCES, RESIDENCE_UNIT_BY_CODE, residenceType, residencePoint, residenceBounds, residenceDoor, residenceUnits } from '../data/residences.js';
 
 const BASE = 0.14;          // 바닥판 두께 (층은 이 위부터)
 const GLASS = '#bfe3f2';    // 창 (Merger.pane: 밤에 불이 켜짐)
@@ -159,9 +159,29 @@ export function residenceModel(b, houseIndex = 0) {
   return { group, lamp };
 }
 
+// 세대 상태 (서버 매물 목록 + 내 부동산): parcelCode → { parcelId, status: AVAILABLE|SOLD|MINE|UNAVAILABLE, ownerName, price, spaceId, starterLayout }
+//  로그인 전이거나 아직 못 받았으면 비어 있음 (문 앞에서 모델하우스 둘러보기만)
+export function residenceStates(parcels = [], mine = []) {
+  const spaceOf = new Map(mine.map((m) => [m.parcelId, m.spaceId]));
+  const out = new Map();
+  for (const p of parcels) {
+    if (!RESIDENCE_UNIT_BY_CODE.has(p.parcelCode)) continue;
+    out.set(p.parcelCode, { parcelId: p.parcelId, status: p.status, ownerName: p.ownerName, price: p.price, spaceId: spaceOf.get(p.parcelId) || null, starterLayout: p.starterLayout || [] });
+  }
+  return out;
+}
+// 문 앞 안내 글: 내 집 · 남의 집 · 분양 중 (가격) · 모름
+export function unitDoorLabel(unit, st) {
+  if (st?.status === 'MINE') return `${unit.no}호 · 내 집 들어가기`;
+  if (st?.status === 'SOLD') return `${unit.no}호 · ${st.ownerName}님의 집`;
+  if (st?.status === 'AVAILABLE') return `${unit.no}호 · 분양 중 ${st.price.toLocaleString()}벨`;
+  return `${unit.no}호 · 모델하우스 둘러보기`;
+}
+
 export function buildResidences(world) {
   let houseIndex = 0;
   const out = [];
+  let states = new Map();
   for (const b of RESIDENCES) {
     const t = residenceType(b), { group, lamp } = residenceModel(b, b.type === 'house' ? houseIndex++ : 0);
     group.name = `residence-${b.code}`;
@@ -178,7 +198,19 @@ export function buildResidences(world) {
     const back = residenceDoor(b, 1.5);
     world.interactables.push({ x: door.x, z: door.z, r: 1.5, label: `${b.name} 들어가기`, kind: 'residence', code: b.code, ret: [back.x, back.z], retYaw: b.rotY, units: units.length }); // retYaw: 나오면 건물 반대쪽(길 쪽)을 봄
     world.landmarkPins?.push({ id: `residence-${b.code}`, name: `${t.icon} ${b.name}`, x: door.x, z: door.z, a: { x: b.x, z: b.z, y: height + 1, hw: (r.x1 - r.x0) / 2, hd: (r.z1 - r.z0) / 2 } });
-    out.push({ b, group });
+    out.push({ b, group, door: world.interactables.at(-1), units });
   }
-  return out;
+  return {
+    entries: out,
+    state: (code) => states.get(code) || null,
+    // 서버 상태가 바뀌면 (로그인·구매·판매) 주택 문 앞 안내 글도 바꿈
+    update(parcels, mine) {
+      states = residenceStates(parcels, mine);
+      for (const e of out) if (e.units.length === 1) {
+        const st = states.get(e.units[0].parcelCode);
+        e.door.label = st?.status === 'MINE' ? `${e.b.name} · 내 집 들어가기` : st?.status === 'SOLD' ? `${e.b.name} · ${st.ownerName}님의 집`
+          : st?.status === 'AVAILABLE' ? `${e.b.name} · 분양 중 ${st.price.toLocaleString()}벨` : `${e.b.name} 들어가기`;
+      }
+    },
+  };
 }

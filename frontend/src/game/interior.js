@@ -85,6 +85,7 @@ export class Interior {
     if (kind === 'home' && propertyId && !property) {
       const palette = { COTTAGE: ['#d9d4b3','#eaffed','#7fcb98'], GARAGE: ['#cbd3d8','#edf2f4','#5c8295'],
         HOUSE: ['#e9c99a','#fff8ec','#c8664f'], APARTMENT: ['#e3d6c2','#fbf7ef','#7aa0b8'], OFFICETEL: ['#d6dbe2','#f4f6fa','#6f6aa8'],
+        APT_SONGPA: ['#e3d6c2','#fbf7ef','#7aa0b8'], OFFICE_SONGPA: ['#d6dbe2','#f4f6fa','#6f6aa8'],
         WORKSHOP: ['#dcc9ab','#fff4df','#b17d46'], SHOP: ['#efdbca','#fff6ed','#c67379'] }[exteriorStyle];
       this.info = { ...this.info, title: propertyName || this.info.title,
         ...(palette ? { floor:palette[0],wall:palette[1],accent:palette[2] } : {}) };
