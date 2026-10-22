@@ -214,6 +214,7 @@ export class KartGame extends MiniGame {
     const close = () => { this.editor?.dispose(); this.editor = null; this.restart(); };
     this.editor = new CircuitEditor(document.getElementById('miniOverlay'), {
       hasSaved: !!loadSavedCircuit(),
+      hands: this.camCtl.hands, handOn: this.camCtl.on, // 손 조작으로 하던 중이면 손 그리기로 열기
       onUse: ({ def }, stroke) => {
         saveCircuit(stroke, def.name);
         setCustomTrack(def);

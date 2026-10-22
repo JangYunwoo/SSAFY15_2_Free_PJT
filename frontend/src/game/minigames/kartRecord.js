@@ -64,7 +64,7 @@ export class KartRecorder {
 
   // 경기 시작 때 (회원 · 저장하는 모드만): 서버에 출발을 남김. 결과는 이 출발 기록이 있어야 저장·보상됨
   start(rec) {
-    if (!this.member || !this.api?.start || (MODES[rec.mode] && !MODES[rec.mode].saved)) return null;
+    if (!this.member || !this.api?.start || isCustomTrack(rec.trackId) || (MODES[rec.mode] && !MODES[rec.mode].saved)) return null; // 내 서킷은 서버가 모르는 트랙
     rec.started = this.api.start({ raceId: rec.raceId, trackId: rec.trackId ?? DEFAULT_TRACK_ID, mode: rec.mode ?? DEFAULT_MODE }).catch(() => null);
     return rec.started;
   }

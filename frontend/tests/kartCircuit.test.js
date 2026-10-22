@@ -126,6 +126,13 @@ test('custom track registry: selectable, only grand prix / practice, never saved
       assert.equal(rec.state, 'custom'); assert.equal(rec.localReward, 0);
     }
     assert.equal(calls, 0); assert.equal(guest, 0);
+    // 회원 출발 티켓도 받지 않음 (서버가 모르는 트랙) · 기본 코스는 받음
+    let starts = 0;
+    const startApi = { start: async () => { starts++; return {}; }, submit: async () => ({}) };
+    assert.equal(new KartRecorder({ api: startApi, member: true }).start(startRecord({ difficulty: 'NORMAL', trackId: CUSTOM_TRACK_ID, mode: 'GRAND_PRIX' })), null);
+    assert.equal(starts, 0);
+    new KartRecorder({ api: startApi, member: true }).start(startRecord({ difficulty: 'NORMAL', trackId: 'rookie', mode: 'GRAND_PRIX' }));
+    assert.equal(starts, 1);
   } finally { setCustomTrack(null); }
 });
 
