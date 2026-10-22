@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  PROPERTY_CLASS_LAYOUTS, PROPERTY_LOTS, mapParcelsToLots,
+  PROPERTY_CLASS_LAYOUTS, PROPERTY_LOTS, PROPERTY_SCALE, mapParcelsToLots,
   propertyLotBounds, propertyLotDoor, propertyLotPoint, propertyStatusDisplay,
 } from '../src/data/propertyLots.js';
 import { GU, LANDMARKS, SeoulMap, T, ZN } from '../src/game/seoulMap.js';
@@ -11,9 +11,9 @@ const map = new SeoulMap();
 const jongno = GU.findIndex((gu) => gu.name === '종로구');
 
 function footprint(lot) {
-  const layout = PROPERTY_CLASS_LAYOUTS[lot.propertyClass], points = [];
-  for (let z = -layout.depth / 2; z <= layout.depth / 2 + 0.001; z += 0.4)
-    for (let x = -layout.width / 2; x <= layout.width / 2 + 0.001; x += 0.4) points.push(propertyLotPoint(lot, x, z));
+  const layout = PROPERTY_CLASS_LAYOUTS[lot.propertyClass], w = layout.width * PROPERTY_SCALE, d = layout.depth * PROPERTY_SCALE, points = [];
+  for (let z = -d / 2; z <= d / 2 + 0.001; z += 0.4)
+    for (let x = -w / 2; x <= w / 2 + 0.001; x += 0.4) points.push(propertyLotPoint(lot, x, z));
   return points;
 }
 
@@ -61,9 +61,9 @@ test('property lots do not overlap each other or landmark footprints', () => {
   }
 });
 
-// 실제 서울 도로망(roads.json)으로 판정 칸을 칠한 뒤의 기준값
+// 실제 서울 도로망(roads.json)으로 판정 칸을 칠한 뒤의 기준값 · 랜드마크 실제 자리·크기(landmarkSites.js)와 부지를 피하는 선로 예약대로 다시 잼
 test('property lot overlay does not change the real-road, east-expanded, wide-river deterministic transport plan', () => {
-  assert.equal(planHash(map.transport), '5968927f');
+  assert.equal(planHash(map.transport), '2771c862');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
@@ -91,11 +91,11 @@ test('lot transforms keep the building footprint and road-facing entrance aligne
   assert.ok(Math.abs(local.z - (-6)) < 1e-9);
 
   const bounds = propertyLotBounds(lot);
-  const layout = PROPERTY_CLASS_LAYOUTS.SMALL_GARAGE;
-  assert.ok(Math.abs((bounds.x1 - bounds.x0) - layout.depth) < 1e-9);
-  assert.ok(Math.abs((bounds.z1 - bounds.z0) - layout.width) < 1e-9);
+  const layout = PROPERTY_CLASS_LAYOUTS.SMALL_GARAGE, w = layout.width * PROPERTY_SCALE, d = layout.depth * PROPERTY_SCALE;
+  assert.ok(Math.abs((bounds.x1 - bounds.x0) - d) < 1e-9);
+  assert.ok(Math.abs((bounds.z1 - bounds.z0) - w) < 1e-9);
   const door = propertyLotDoor(lot, 1);
-  assert.ok(Math.abs(door.x - (lot.x + layout.depth / 2 + 1)) < 1e-9);
+  assert.ok(Math.abs(door.x - (lot.x + d / 2 + 1)) < 1e-9);
   assert.ok(Math.abs(door.z - lot.z) < 1e-9);
 });
 
