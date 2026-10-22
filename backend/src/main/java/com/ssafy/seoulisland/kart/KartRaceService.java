@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.kart;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -28,6 +29,9 @@ import com.ssafy.seoulisland.kart.KartRaceDtos.Mode;
 import com.ssafy.seoulisland.kart.KartRaceDtos.TrackRecord;
 import com.ssafy.seoulisland.kart.KartRaceDtos.TrackRecords;
 import com.ssafy.seoulisland.kart.KartRaceDtos.RaceResult;
+import com.ssafy.seoulisland.kart.KartRaceDtos.StartRequest;
+import com.ssafy.seoulisland.kart.KartRaceDtos.StartResponse;
+import com.ssafy.seoulisland.kart.KartRaceDtos.FieldError;
 import com.ssafy.seoulisland.kart.KartRaceDtos.Records;
 import com.ssafy.seoulisland.kart.KartRaceDtos.Reward;
 
@@ -47,6 +51,10 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class KartRaceService {
     public static final String OPERATION_TYPE = "KART_RACE";
+    /** 서버·브라우저 시계와 출발 신호 사이 오차로 봐 주는 시간 (완주 시간이 지난 서버 시간보다 이만큼까지 길어도 됨) */
+    static final BigDecimal CLOCK_SLACK = new BigDecimal("1.5");
+    /** 출발 티켓 유효 시간 (메뉴에서 오래 머물러도 됨 · 경기 최대 300초) */
+    static final long TICKET_TTL_SECONDS = 30 * 60;
     private static final Pattern KEY = Pattern.compile("^[A-Za-z0-9_.:-]{1,100}$");
 
     private final JdbcClient db;
@@ -61,6 +69,56 @@ public class KartRaceService {
 
     public static void requireKey(String key) {
         if (key == null || !KEY.matcher(key).matches()) throw KartRaceException.invalidKey();
+    }
+
+    /**
+     * 출발: 이 판(raceId)의 출발 시각을 서버가 기록한다. 결과는 이 티켓이 있는 판만 받는다.
+     * 새로 출발하면 그 플레이어의 아직 안 쓴 티켓은 지운다 (여러 판을 열어 두고 결과만 찍어 보내지 못하게).
+     * 같은 raceId 로 다시 부르면(재시도) 처음 출발 시각 그대로.
+     */
+    public StartResponse start(UUID playerId, StartRequest req) {
+        List<FieldError> errors = new ArrayList<>();
+        if (req == null || req.raceId() == null) errors.add(new FieldError("raceId", "필요합니다."));
+        if (req == null || req.trackId() == null || KartTracks.get(req.trackId()) == null) errors.add(new FieldError("trackId", "없는 트랙입니다."));
+        if (req == null || req.mode() == null) errors.add(new FieldError("mode", "필요합니다."));
+        if (!errors.isEmpty()) throw KartRaceException.invalid(errors);
+        return tx.execute(status -> {
+            db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(playerId).query(UUID.class).optional()
+                    .orElseThrow(() -> ApiV1Exception.of(ErrorCode.AUTH_REQUIRED));
+            Optional<Ticket> mine = ticket(req.raceId(), false);
+            if (mine.isPresent()) {
+                Ticket t = mine.get();
+                if (!t.player().equals(playerId) || !t.track().equals(req.trackId()) || !t.mode().equals(req.mode().name()))
+                    throw KartRaceException.conflict();
+                return new StartResponse(req.raceId(), t.startedAt().toInstant().toString());
+            }
+            db.sql("DELETE FROM kart_race_tickets WHERE player_id=? AND used_at IS NULL").param(playerId).update();
+            OffsetDateTime at = Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
+            db.sql("INSERT INTO kart_race_tickets(race_id, player_id, track_id, mode, started_at) VALUES (?, ?, ?, ?, ?)")
+                    .params(req.raceId(), playerId, req.trackId(), req.mode().name(), at).update();
+            return new StartResponse(req.raceId(), at.toInstant().toString());
+        });
+    }
+
+    private record Ticket(UUID player, String track, String mode, OffsetDateTime startedAt, OffsetDateTime usedAt) {
+    }
+
+    private Optional<Ticket> ticket(UUID raceId, boolean lock) {
+        return db.sql("SELECT player_id, track_id, mode, started_at, used_at FROM kart_race_tickets WHERE race_id=?" + (lock ? " FOR UPDATE" : ""))
+                .param(raceId).query((rs, i) -> new Ticket(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                        rs.getObject(4, OffsetDateTime.class), rs.getObject(5, OffsetDateTime.class))).optional();
+    }
+
+    /** 결과를 받아도 되는 판인지: 내 티켓 · 같은 트랙/모드 · 안 씀 · 유효 시간 안 · 완주 시간 ≤ 지난 서버 시간. 통과하면 티켓을 씀 */
+    private void useTicket(UUID playerId, KartRaceRequest req, Instant now) {
+        Ticket t = ticket(req.raceId(), true).orElseThrow(KartRaceException::notStarted);
+        if (!t.player().equals(playerId) || t.usedAt() != null || !t.track().equals(req.trackId()) || !t.mode().equals(req.mode().name()))
+            throw KartRaceException.notStarted();
+        BigDecimal elapsed = BigDecimal.valueOf(Duration.between(t.startedAt().toInstant(), now).toMillis()).movePointLeft(3);
+        if (elapsed.compareTo(BigDecimal.valueOf(TICKET_TTL_SECONDS)) > 0) throw KartRaceException.expired();
+        if (!req.dnf() && req.finishTime() != null && req.finishTime().compareTo(elapsed.add(CLOCK_SLACK)) > 0)
+            throw KartRaceException.tooFast();
+        db.sql("UPDATE kart_race_tickets SET used_at=? WHERE race_id=?").params(now.atOffset(ZoneOffset.UTC), req.raceId()).update();
     }
 
     public KartRaceResponse submit(UUID playerId, String key, KartRaceRequest req) {
@@ -85,6 +143,7 @@ public class KartRaceService {
 
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS); // timestamptz 정밀도와 맞춘다
         OffsetDateTime at = now.atOffset(ZoneOffset.UTC);
+        useTicket(playerId, req, now); // 서버가 출발을 기록한 판만 (콘솔에서 만든 결과로 벨 받기 막기)
         UUID operationId = UUID.randomUUID();
         UUID rowId = UUID.randomUUID();
         db.sql("""

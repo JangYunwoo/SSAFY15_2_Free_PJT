@@ -62,8 +62,17 @@ export class KartRecorder {
     return rec;
   }
 
+  // 경기 시작 때 (회원 · 저장하는 모드만): 서버에 출발을 남김. 결과는 이 출발 기록이 있어야 저장·보상됨
+  start(rec) {
+    if (!this.member || !this.api?.start || (MODES[rec.mode] && !MODES[rec.mode].saved)) return null;
+    rec.started = this.api.start({ raceId: rec.raceId, trackId: rec.trackId ?? DEFAULT_TRACK_ID, mode: rec.mode ?? DEFAULT_MODE }).catch(() => null);
+    return rec.started;
+  }
+
   async send(rec) {
     try {
+      // 출발 기록이 아직 안 끝났으면 기다림 · 못 남겼으면(네트워크) 지금 한 번 더 (늦게 남기면 서버가 시간이 안 맞는다고 거절할 수 있음)
+      if (rec.started && !(await rec.started) && this.api?.start) await this.api.start({ raceId: rec.raceId, trackId: rec.trackId ?? DEFAULT_TRACK_ID, mode: rec.mode ?? DEFAULT_MODE }).catch(() => null);
       const res = await this.api.submit(rec.body, rec.key);
       rec.state = 'saved'; rec.response = res; rec.error = null;
     } catch (e) {
