@@ -311,7 +311,7 @@ export class CasinoInterior {
       box(0.18, 0.44, 0.18, '#8a6647', 0, 0.22, 0, chair);
     }
     this.colliders.push({ x0: x - 4, x1: x + 4, z0: z - 2.8, z1: z + 2.8 });
-    this.spots.push({ kind: 'poker', x, z: z + 3.5, r: 1.6, label: '멀티 포커 테이블 · 2~6명' });
+    this.spots.push({ kind: 'poker', x, z: z + 3.5, r: 1.6, label: '포커 테이블 · 혼자 / 2~6명' });
     const label = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .6), toonMat({ map: signTexture('TEXAS HOLD’EM', { w: 256, h: 64, bg: '#185347', fg: '#ffe7a5', size: 25 }) }));
     label.rotation.x = -Math.PI / 2; label.position.set(0, 1.018, 0); group.add(label);
   }
