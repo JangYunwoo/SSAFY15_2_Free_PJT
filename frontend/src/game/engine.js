@@ -1778,6 +1778,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const label = (txt, x, y, col) => { mctx.font = font(12); mctx.lineWidth = 3 * dpr; mctx.strokeStyle = 'rgba(255,250,234,0.95)'; mctx.strokeText(txt, x, y); mctx.fillStyle = col; mctx.fillText(txt, x, y); };
     mctx.textAlign = 'center';
     for (const l of world.landmarkPins) {
+      if(ownedMapHomes.some(home=>home.placed&&l.id===`property-${home.parcelCode}`)) continue;
       const x = sx(l.x), y = sy(l.z);
       if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
       mctx.fillStyle = '#ff8fa3'; mctx.beginPath(); mctx.arc(x, y, 2.6 * dpr, 0, 7); mctx.fill();
@@ -1819,7 +1820,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.strokeStyle = '#e14e57'; mctx.fillStyle = 'rgba(225,78,87,0.18)'; mctx.lineWidth = 3 * dpr;
       mctx.beginPath(); mctx.arc(x, y, 13 * dpr, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
       mctx.fillStyle = '#e14e57'; mctx.beginPath(); mctx.arc(x, y, 4 * dpr, 0, Math.PI * 2); mctx.fill();
-      if (big) label(mapTarget.name, x, y - 21 * dpr, '#b32a36');
+      if (big&&!ownedMapHomes.some(home=>home.id===mapTarget.id)) label(mapTarget.name, x, y - 21 * dpr, '#b32a36');
     }
     // 이야기 퀘스트의 남은 목표 장소 (초록 마름모 · 밤 전용은 보라)
     for (const g of story.targets()) {
