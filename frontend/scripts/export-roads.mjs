@@ -26,6 +26,7 @@ console.log(`도로 칸 ${st.tiles} (4차선 ${st.four}) / 육지 ${st.land} = $
 const links = roads.filter((r) => r.kind === 'link'), conns = roads.filter((r) => r.kind === 'connector');
 console.log(`잇는 길 ${links.length} (실제 하위 도로 ${links.filter((r) => r.real).length}) · 연결로 ${conns.length} (실제 하위 도로 ${conns.filter((r) => r.real).length})`);
 if (report.long.length) console.log(`8칸 넘는 연결로: ${report.long.join(', ')}`);
+if (report.bridgeJoins?.length) console.log(`한강 다리 끝 잇기: ${report.bridgeJoins.join(' · ')}`);
 const lost = report.connectors.filter((c) => c.len === null).map((c) => c.what);
 if (lost.length) console.log(`도로에 닿지 못함: ${lost.join(', ')}`);
 if (report.nodes) console.log(`노드 정리: ${report.nodes} · 막다른 끝 ${JSON.stringify(report.deadEnds)} · 되접힌 꼭짓점 ${report.hairpins}개 뺌`);

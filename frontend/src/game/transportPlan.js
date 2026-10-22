@@ -207,7 +207,8 @@ export function planTransport(m, roadsData = null) {
   const portalTops = new Map();
   for (const p of portals) for (let d = -p.plateau; d <= p.plateau; d++) portalTops.set((p.sample + d + samples.length) % samples.length, PORTAL_H);
   const { H } = railHeights(m, samples, corridor, portalTops);
-  const railSamples = samples.map((s, i) => ({ x: s.x, z: s.z, tx: s.tx, tz: s.tz, h: H[i], over: surfacesNearSample(m, s, OVER_XZ).length > 0 }));
+  const hanAt = (s) => { const [tx, tz] = m.t(s.x, s.z); return m.inb(tx, tz) && m.tile[m.i(tx, tz)] === T.WATER && m.wk[m.i(tx, tz)] === WK.HAN; };
+  const railSamples = samples.map((s, i) => ({ x: s.x, z: s.z, tx: s.tx, tz: s.tz, h: H[i], over: surfacesNearSample(m, s, OVER_XZ).length > 0, han: hanAt(s) })); // han: 한강 물 위 (교각 간격 규칙)
   // 고가 밑에 지상 이동면이 있으면 그 자리는 등록된 교차(한강 수교·포털)여야 함
   const registered = new Uint8Array(samples.length);
   base.top.forEach((v, i) => { if (v) for (let d = -RAMP_SAMPLES; d <= RAMP_SAMPLES; d++) registered[(i + d + samples.length) % samples.length] = 1; });

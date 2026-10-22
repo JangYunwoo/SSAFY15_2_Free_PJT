@@ -6,6 +6,7 @@
 // ============================================================
 import { NX, NZ, HX, HZ, T, WK, ZN, EX, isMovingSurface, W } from './mapConst.js';
 import { gridPath } from './gridSearch.js';
+import { PIER_PITCH, PIER_ROWS_MAX, PIER_R, PIER_BANK_GAP } from './bridgePiers.js';
 
 // 한강을 건너는 곳 (등록 철도 수교): 그 다리 바깥 끝에서 몇 칸 옆 [시작, 끝]. 양화는 북쪽 둑에 월드컵경기장, 잠실은 북쪽 둑이 바다로 끊기고 남쪽엔 롯데월드타워가 있어서 비스듬히 건넘
 const CROSS = { 양화대교: [-9, -3], 잠실대교: [1, 7] };
@@ -348,13 +349,42 @@ export function flatOverlapTiles(m, samples) {
 }
 
 // 고가 기둥·비탈 충돌 자리 (railway.js 가 그대로 씀). 지상 이동면 위(over)에는 기둥·충돌을 두지 않음 → 교각은 길 양옆에만
-export function railSupports(samples) {
+// 고가 기둥: 땅·지천 위는 3칸마다 선로 양옆 한 쌍 · 한강 물 위는 한강 다리 교각과 같은 규칙 (bridgePiers.js)
+//  물 위 구간마다 강가에서 PIER_BANK_GAP 칸 넘게 · 기둥끼리 빈 물 PIER_CLEAR 칸 이상, 굵은 기둥 하나 (han: true)
+//  pierRows(bridgePierRows): 옆(RAIL_ALIGN_X 칸 안)에 한강 다리가 있으면 그 다리 교각 줄과 같은 z 에 세움 → 수상택시 물길이 한 줄로 이어짐
+const RAIL_ALIGN_X = 20;
+export function railSupports(samples, pierRows = []) {
   const pillars = [], colliders = [];
   const N = samples.length;
   for (let i = 0; i < N; i += 6) {
     const s = samples[i];
-    if (s.h <= 0.5 || s.over) continue;
+    if (s.h <= 0.5 || s.over || s.han) continue;
     for (const off of [-0.7, 0.7]) pillars.push({ x: s.x - s.tz * off, z: s.z + s.tx * off, h: s.h, i });
+  }
+  // 한강 물 위 구간 (닫힌 선이라 처음·끝이 이어질 수 있음 → 물 아닌 샘플에서 시작해 한 바퀴)
+  const start = samples.findIndex((s) => !s.han);
+  if (start >= 0) for (let n = 0; n < N;) {
+    const a = (start + n) % N;
+    if (!samples[a].han) { n++; continue; }
+    let len = 0; while (len < N && samples[(a + len) % N].han) len++;
+    n += len;
+    const run = Array.from({ length: len }, (_, j) => (a + j) % N), mid = samples[run[len >> 1]];
+    const near = pierRows.find((b) => Math.abs((b.x0 + b.x1) / 2 - mid.x) < RAIL_ALIGN_X && b.water && mid.z > b.water[0] - 4 && mid.z < b.water[1] + 4);
+    let picks;
+    if (near) { // 다리 교각 줄마다 z 가 가장 가까운 샘플 (1.5칸 안에 있을 때만)
+      picks = [];
+      for (const z of near.rows) {
+        const i = run.reduce((best, j) => (Math.abs(samples[j].z - z) < Math.abs(samples[best].z - z) ? j : best), run[0]);
+        if (Math.abs(samples[i].z - z) < 1.5) picks.push(i);
+      }
+    }
+    else { const rows = Math.max(1, Math.min(PIER_ROWS_MAX, Math.floor((len * RAIL_STEP) / PIER_PITCH) - 1)); picks = Array.from({ length: rows }, (_, r) => run[Math.round(((r + 1) * len) / (rows + 1))]); }
+    for (const i of picks) {
+      const s = samples[i], k = run.indexOf(i);
+      if (s.h <= 0.5 || s.over || Math.min(k, len - 1 - k) * RAIL_STEP < PIER_BANK_GAP + PIER_R) continue; // 강가에 붙으면 세우지 않음
+      if (pillars.some((p) => p.han && Math.hypot(p.x - s.x, p.z - s.z) < PIER_PITCH)) continue;    // 앞 구간 기둥과 너무 가까움
+      pillars.push({ x: s.x, z: s.z, h: s.h, i, han: true, r: PIER_R });
+    }
   }
   for (let i = 0; i < N; i += 2) { const s = samples[i]; if (s.h > 0.6 && !s.over) colliders.push({ x: s.x, z: s.z, r: 1.0, i }); }
   return { pillars, colliders };

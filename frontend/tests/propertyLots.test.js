@@ -62,8 +62,9 @@ test('property lots do not overlap each other or landmark footprints', () => {
 });
 
 // 실제 서울 도로망(roads.json)으로 판정 칸을 칠한 뒤의 기준값 · 랜드마크 실제 자리·크기(landmarkSites.js)와 부지를 피하는 선로 예약대로 다시 잼
+//  · 한강 다리 도로를 땅 위 4차선 폭으로 줄이고 다리 끝을 끝 노드로 이음 (roadSource.joinBridgeEnds)
 test('property lot overlay does not change the real-road, east-expanded, wide-river deterministic transport plan', () => {
-  assert.equal(planHash(map.transport), '2771c862');
+  assert.equal(planHash(map.transport), '86cdfe0b');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
