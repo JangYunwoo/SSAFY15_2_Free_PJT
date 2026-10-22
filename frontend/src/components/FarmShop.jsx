@@ -113,7 +113,7 @@ function Lots({ data, setData, busy, run, coins, engine }) {
       })}
       <button type="button" className="phone-row" onClick={() => { sfx.click(); engine.openRealty?.(); }}>
         <span aria-hidden="true">🏠</span><b>{data.farms.length ? '텃밭 하나 더 분양받기' : '텃밭 분양받기'}</b><em>부동산</em>
-        <small>부동산 창의 '농장 빌딩 텃밭 분양'에서 받아요 · 부동산은 모두 합쳐 5개까지</small>
+        <small>서울섬 동대문구 부동산 건물 안 복덕방 너구리에게서 받아요 · 부동산은 모두 합쳐 5개까지</small>
       </button>
     </div>
   );

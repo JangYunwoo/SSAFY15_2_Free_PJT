@@ -10,7 +10,7 @@ import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx
 import ServerMarket from './ServerMarket.jsx';
 import Wardrobe from './Wardrobe.jsx';
 import { quickPick, verifySeed } from '../game/lottery.js';
-import PropertyDashboard from './PropertyDashboard.jsx';
+import RealtyShop from './RealtyShop.jsx';
 import FarmShop from './FarmShop.jsx';
 
 // 물건 아이콘 (그림 대신 귀여운 이모지 + 색 동그라미)
@@ -445,9 +445,9 @@ export default function ShopPanel({ engine }) {
   if (!shop || !player || !engine) return null;
   if (shop.kind === 'wardrobe') return <Wardrobe engine={engine} player={player} />;
   const close = () => engine.closeShop();
-  const P = { boutique: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeFurniture: HomeFurniture, homeEdit: HomeEdit, cardealer: CarDealer, realty: PropertyDashboard, bank: Bank }[shop.kind];
+  const P = { boutique: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeFurniture: HomeFurniture, homeEdit: HomeEdit, cardealer: CarDealer, bank: Bank }[shop.kind];
   if (shop.kind === 'farmshop' || shop.kind === 'farmseed') return <FarmShop engine={engine} player={player} kind={shop.kind} pick={shop.pick} onClose={close} />; // 농장섬 농장 상점 · 칸 앞 씨앗 고르기
-  if (shop.kind === 'realty') return <PropertyDashboard key={`${player.id || player.nickname}:${shop.parcelId || ''}`} engine={engine} player={player} parcelId={shop.parcelId} details={!!shop.details} onClose={close} />;
+  if (shop.kind === 'realty') return <RealtyShop key={`${player.id || player.nickname}:${shop.parcelId || ''}`} engine={engine} player={player} parcelId={shop.parcelId} startTab={shop.tab} onClose={close} />; // 부동산 건물 안 · 매물 앞에서 여는 가게 창
   return (
     <>
       <div id="shopPanel" className={`panel shop-${shop.kind}`} role="dialog" aria-label={TITLES[shop.kind]} style={drawing || studio ? { display: 'none' } : undefined} onKeyDownCapture={(e) => { if (e.key === 'Escape' && !e.target.closest('dialog[open]')) { e.preventDefault(); e.stopPropagation(); close(); } }}>

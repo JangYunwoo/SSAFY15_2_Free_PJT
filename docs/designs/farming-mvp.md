@@ -272,11 +272,13 @@ Approach B. 아래가 1차 구현 범위다.
   - `farm_lots(lot_no, parcel_id)`. 층 = `(번호 − 1) / lotsPerFloor + 1`, 자리 = `(번호 − 1) % lotsPerFloor + 1`(`shared/crops.json` `farm.lotsPerFloor` = 16).
   - 농장섬 전체 매물(`FARMISLAND`)은 새로 팔지 않는다(`DISABLED`). 이미 산 주민은 소유 · 수익 · 판매가 그대로이고, 그 밭은 빌딩 1번 자리에 보인다.
   - V58에서 환불로 끝난 섬 텃밭 8개(`FARMISLAND-F01~F08`) · 농지 4종은 쓰지 않는다. FARM 등급 이름은 '텃밭'.
-- **분양받기** `POST /api/v1/me/farm-lots`(멱등키) — 부동산 창의 **[농장 빌딩 텃밭 분양]** 카드에서 부른다.
+- **분양받기** `POST /api/v1/me/farm-lots`(멱등키) — **서울섬 부동산 건물**(내 집 북쪽, `realtyOffice.js`) 안 복덕방 너구리에게 말 걸면 열리는
+  가게 창(`components/RealtyShop.jsx`)의 **[🌱 텃밭 분양]** 탭에서 부른다. 같은 창에서 집 · 아파트 · 오피스텔 매물 · 내 부동산(수익 받기 · 들어가기 · 팔기)도 한다.
+  농부 보리 · 농장 상점의 '부동산' 버튼은 건물 밖이면 길 안내를 띄운다.
   - 주인이 없는 가장 아래 번호를 준다. 그 번호의 필지가 판매 중지(섬 매물 · 운영자 중지)면 같은 번호에 새 필지를 끼운다.
   - 빈 번호가 없으면 다음 번호로 FARM 필지(`FARMTOWER-%04d`, `farm.lotPrice` = 500벨)를 만든다.
   - 결제 · 보유 한도(부동산 5개) · 소유권은 기존 `PropertyService.buyParcel`이 맡는다. 번호 고르기 · 만들기는 `pg_advisory_xact_lock(hashtext('farm_lots'))`로 한 줄로 세운다.
-  - 빌딩 텃밭은 부동산 매물 목록에 한 칸씩 나오지 않는다. 산 텃밭은 '나의 부동산'에 보이고 거기서 판다(무료 택시는 빌딩 출입구 앞).
+  - 빌딩 텃밭은 매물 목록에 한 칸씩 나오지 않는다. 산 텃밭은 '내 부동산'에 보이고 거기서 판다(무료 택시는 빌딩 출입구 앞).
 - **층 보기** `GET /api/v1/me/farm-lots?floor=N`: 층 수 · 그 층의 주인 있는 텃밭(번호 · 주인 닉네임 · 내 것인지 · 칸 상태). `/me/farms`에는 `lotNo` · `floor`가 붙는다.
 - **농장 빌딩 층 = 야외 테라스**(`farmTowerInterior.js`, 배치 `farmTowerLayout.js`)
   - 텃밭 16개(4 × 4, 각 4 × 3 = 최대 12칸) · 사이 흙길 · 가로등 · 북쪽 엘리베이터 건물(주거 건물 버튼판 재사용).

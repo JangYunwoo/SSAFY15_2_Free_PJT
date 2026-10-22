@@ -224,7 +224,7 @@ export class FarmField {
     if (!action) { this.hooks.talk(base); return; }
     this.hooks.talk({
       ...base,
-      choices: [action === 'realty' ? '부동산 열기' : '폰으로 내 텃밭 보기', '괜찮아요'],
+      choices: [action === 'realty' ? '부동산 가는 길' : '폰으로 내 텃밭 보기', '괜찮아요'],
       onChoose: (c) => {
         if (c !== 'yes') { toast('또 놀러 오라구먼!'); return; }
         if (action === 'realty') this.hooks.openRealty(); else this.hooks.openFarmApp();

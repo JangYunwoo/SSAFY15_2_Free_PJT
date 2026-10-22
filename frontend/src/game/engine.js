@@ -628,7 +628,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'shop') {
       if (nearest.shop === 'home' && save.member && save.authenticated) {
         shopDoor = nearest;
-        openShopPanel('realty');
+        openShopPanel('realty', { tab: 'mine' }); // 내 집 문: 가진 집 고르기 (사기는 서울섬 부동산 건물)
       } else {
         sfx.open();
         enterShop(nearest);
@@ -2418,7 +2418,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (car.driving || taxi.riding) { toast('내린 다음 집에 갈 수 있어요'); return; }
       const door = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'home');
       if (!door) return;
-      if (save.member && save.authenticated) { shopDoor = door; openShopPanel('realty'); }
+      if (save.member && save.authenticated) { shopDoor = door; openShopPanel('realty', { tab: 'mine' }); }
       else { sfx.open(); enterShop(door); }
     },
     // 📷 카메라: HUD 를 숨기고 지금 화면을 그대로 찍음
@@ -2510,14 +2510,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         const r = await farmApi.claim();
         save.setCoins(r.coinBalance); sfx.coin();
         farm.apply(r); farm.hooks.claimed?.(r);
-        return { ok: true, farm: r.farm, message: `${r.farm.name}을 분양받았어요! 농장섬 농장 빌딩 엘리베이터로 ${r.farm.floor}층에 가 보세요` };
-      } catch (e) { sfx.miss(); return { ok: false, message: e?.message || '텃밭을 분양받지 못했어요. 다시 시도해 주세요.' }; }
+        const message = `${r.farm.name}을 분양받았어요! 농장섬 농장 빌딩 엘리베이터로 ${r.farm.floor}층에 가 보세요`;
+        toast(message);
+        return { ok: true, farm: r.farm, message };
+      } catch (e) { sfx.miss(); const message = e?.message || '텃밭을 분양받지 못했어요. 다시 시도해 주세요.'; toast(message); return { ok: false, message }; }
     },
+    // 부동산 창은 서울섬 부동산 건물 안(복덕방 너구리)에서 연다. 밖이면 건물로 길 안내
     openRealty() {
       if (!save.member || !save.authenticated) { toast('부동산은 로그인이 필요해요'); return; }
-      if (!['world','interior'].includes(mode)) return;
-      hideHint();
-      openShopPanel('realty');
+      if (mode === 'interior' && interior?.kind === 'realty') { hideHint(); openShopPanel('realty'); return; }
+      const door = world.shopDoors?.realty;
+      toast('부동산은 동대문구 "서울섬 부동산" 건물 안에서 이용해요');
+      if (mode === 'world' && door) startNavigationTo({ x: door.x, z: door.z, name: '서울섬 부동산', id: 'shop-realty' });
     },
     homeTemplates: () => housing.templates(),
     async buildHome(propertyId,templateCode) { const session=propertySession(); return homeResult(await housing.build(propertyId,templateCode),'건물이 완성됐어요. 차고와 수익 정보도 갱신했어요',session); },
