@@ -101,12 +101,12 @@ test('lot transforms keep the building footprint and road-facing entrance aligne
 
 test('seed lots expose three visually distinct classes and preserve parcel response order', () => {
   assert.deepEqual(Object.fromEntries(Object.entries(PROPERTY_CLASS_LAYOUTS).map(([key, value]) => [key, [value.label, value.icon]])), {
-    SMALL_GARAGE: ['작은 차고', '🅿️'], WORKSHOP: ['정비소', '🔧'], SHOP: ['상점', '🏪'],
+    SMALL_GARAGE: ['작은 차고', '🅿️'], WORKSHOP: ['정비소', '🔧'], APARTMENT: ['아파트', '🏢'],
   });
   assert.equal(new Set(Object.values(PROPERTY_CLASS_LAYOUTS).map(({ width, depth, height }) => `${width}:${depth}:${height}`)).size, 3);
   assert.deepEqual(
     PROPERTY_LOTS.reduce((counts, lot) => ({ ...counts, [lot.propertyClass]: (counts[lot.propertyClass] || 0) + 1 }), {}),
-    { SMALL_GARAGE: 2, WORKSHOP: 2, SHOP: 1 },
+    { SMALL_GARAGE: 2, WORKSHOP: 2, APARTMENT: 1 },
   );
   const reversed = PROPERTY_LOTS.toReversed().map((lot, index) => ({ parcelCode: lot.parcelCode, parcelId: `p${index}` }));
   assert.deepEqual(mapParcelsToLots(reversed).map(({ parcel }) => parcel.parcelId), ['p0', 'p1', 'p2', 'p3', 'p4']);
