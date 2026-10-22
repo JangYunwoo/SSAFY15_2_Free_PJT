@@ -13,10 +13,24 @@ export const TRACK_DATA_VERSION = DATA.version;
 export const DEFAULT_TRACK_ID = DATA.defaultTrack;
 export const TRACK_TIERS = Object.freeze({ BEGINNER: '초보', TECHNICAL: '테크니컬', SPEED: '스피드' });
 
+const cache = new Map();
 const freezeDef = (t) => Object.freeze({ ...t, ctrl: Object.freeze(t.ctrl.map((p) => Object.freeze([...p]))), pads: Object.freeze([...t.pads]) });
 export const TRACK_DEFS = Object.freeze(DATA.tracks.map(freezeDef));
 export const TRACK_IDS = Object.freeze(TRACK_DEFS.map((t) => t.id));
-export const trackDef = (id) => TRACK_DEFS.find((t) => t.id === id) || null;
+
+// 내가 그린 서킷 (kartCircuit.js 가 만든 정의 하나). 서버 카탈로그에 없으므로 기록·보상·고스트·멀티 대상이 아님
+export const CUSTOM_TRACK_ID = 'custom';
+export const isCustomTrack = (id) => id === CUSTOM_TRACK_ID;
+let customDef = null;
+export function setCustomTrack(def) {
+  customDef = def ? freezeDef({ ...def, id: CUSTOM_TRACK_ID }) : null;
+  cache.delete(CUSTOM_TRACK_ID);
+  return customDef;
+}
+export const customTrackDef = () => customDef;
+export const trackDef = (id) => (isCustomTrack(id) ? customDef : TRACK_DEFS.find((t) => t.id === id) || null);
+// 트랙 선택 순서: 기본 코스 + (있으면) 내 서킷
+export const selectableTrackIds = () => (customDef ? [...TRACK_IDS, CUSTOM_TRACK_ID] : [...TRACK_IDS]);
 
 // 정의 → kartTrack 이 쓰는 shape (TRACK_SHAPE 와 같은 모양)
 export function trackShape(def) {
@@ -26,16 +40,18 @@ export function trackShape(def) {
   });
 }
 
-const cache = new Map();
-// 트랙 기하는 정의마다 한 번만 만든다 (불변 · 경기끼리 공유)
+// 정의 → 트랙 기하 (캐시 없이 새로 만듦)
+export function buildTrackFromDef(def) {
+  const t = buildTrack(trackShape(def), { ctrl: def.ctrl, startNear: { x: def.startNear[0], z: def.startNear[1] }, id: def.id, arcDivisions: def.arcDivisions ?? null });
+  t.def = def;
+  return t;
+}
+
+// 트랙 기하는 정의마다 한 번만 만든다 (불변 · 경기끼리 공유). 내 서킷은 바꿀 때 캐시를 비움
 export function getTrack(id = DEFAULT_TRACK_ID) {
   const def = trackDef(id);
   if (!def) throw new Error(`unknown kart track ${id}`);
-  if (!cache.has(id)) {
-    const t = buildTrack(trackShape(def), { ctrl: def.ctrl, startNear: { x: def.startNear[0], z: def.startNear[1] }, id });
-    t.def = def;
-    cache.set(id, t);
-  }
+  if (!cache.has(id)) cache.set(id, buildTrackFromDef(def));
   return cache.get(id);
 }
 
@@ -50,18 +66,23 @@ export const MODES = Object.freeze({
 });
 export const MODE_IDS = Object.freeze(Object.keys(MODES));
 export const DEFAULT_MODE = 'GRAND_PRIX';
+// 내 서킷에서 고를 수 있는 모드: 타임어택(서버 기록·고스트)과 멀티(서버 방)는 서버가 아는 코스만
+export const CUSTOM_MODE_IDS = Object.freeze(['GRAND_PRIX', 'PRACTICE']);
+export const modesFor = (trackId) => (isCustomTrack(trackId) ? CUSTOM_MODE_IDS : MODE_IDS);
 
 // 이 트랙·모드의 경기 설정 (createRace 에 그대로 넘김)
 export function raceSetup(trackId = DEFAULT_TRACK_ID, modeId = DEFAULT_MODE) {
-  const mode = MODES[modeId];
+  let mode = MODES[modeId];
   if (!mode) throw new Error(`unknown kart mode ${modeId}`);
+  if (!modesFor(trackId).includes(modeId)) throw new Error(`kart mode ${modeId} is not available on ${trackId}`);
+  if (isCustomTrack(trackId)) mode = Object.freeze({ ...mode, saved: false, reward: false }); // 내 서킷: 달리기만 · 기록·보상 없음
   const track = getTrack(trackId), def = track.def;
   return { track, def, mode, kartCount: mode.kartCount, laps: mode.laps ?? def.laps, duration: mode.duration ?? def.duration };
 }
 
-// 보상: 그랑프리만 순위 보상 (서버 KartRaceRules.reward 와 같은 공식). 타임어택·연습은 0
-export function modeReward(modeId, { dnf, finishRank, finishTime }) {
-  if (!MODES[modeId]?.reward || dnf || !finishRank) return 0;
+// 보상: 그랑프리만 순위 보상 (서버 KartRaceRules.reward 와 같은 공식). 타임어택·연습·내 서킷은 0
+export function modeReward(modeId, { dnf, finishRank, finishTime, trackId = null }) {
+  if (!MODES[modeId]?.reward || isCustomTrack(trackId) || dnf || !finishRank) return 0;
   return RACE.rewardByRank[finishRank - 1] + Math.ceil(Math.max(0, RACE.duration - finishTime));
 }
 
