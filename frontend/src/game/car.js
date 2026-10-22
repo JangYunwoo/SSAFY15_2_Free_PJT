@@ -49,12 +49,27 @@ export function makeBody(color) {
   return g;
 }
 
-export function makeWheel(r) {
+// hub: 등급 휠 { color, shape: 'disc'|'spoke'|'star' } (vehicleChassis.hubStyle). 없으면 예전 바퀴 그대로
+const hubGeo = new Map();
+const cachedGeo = (key, make) => { let g = hubGeo.get(key); if (!g) { g = make(); g.userData.shared = true; hubGeo.set(key, g); } return g; };
+export function makeWheel(r, hub = null) {
   const w = new THREE.Group(), spin = new THREE.Group();
-  const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.24, 18), toonMat('#2b2b33'));
+  const tire = new THREE.Mesh(hub ? cachedGeo(`tire${r}`, () => new THREE.CylinderGeometry(r, r, 0.24, 18)) : new THREE.CylinderGeometry(r, r, 0.24, 18), toonMat('#2b2b33'));
   tire.rotation.z = Math.PI / 2; tire.userData.meshTag = 'protected-wheel'; spin.add(tire);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.45, r * 0.45, 0.26, 12), toonMat('#e6e6e6'));
-  hub.rotation.z = Math.PI / 2; hub.userData.meshTag = 'protected-wheel'; spin.add(hub);
+  const add = (geo, color) => { const m = new THREE.Mesh(geo, toonMat(color)); m.userData.meshTag = 'protected-wheel'; spin.add(m); return m; };
+  if (!hub || hub.shape === 'disc') {
+    const disc = hub ? cachedGeo(`disc${r}`, () => new THREE.CylinderGeometry(r * 0.45, r * 0.45, 0.26, 12)) : new THREE.CylinderGeometry(r * 0.45, r * 0.45, 0.26, 12);
+    add(disc, hub?.color ?? '#e6e6e6').rotation.z = Math.PI / 2;
+  } else {
+    // 5살 · 별: 가운데 작은 원판 + 바퀴 면(YZ) 위로 뻗은 살 5개 (별은 굵고 짧게)
+    const star = hub.shape === 'star';
+    add(cachedGeo(`cap${r}`, () => new THREE.CylinderGeometry(r * 0.2, r * 0.2, 0.27, 10)), hub.color).rotation.z = Math.PI / 2;
+    const len = r * (star ? 0.5 : 0.62), geo = cachedGeo(`${hub.shape}${r}`, () => new THREE.BoxGeometry(0.26, len, r * (star ? 0.22 : 0.12)));
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2, s = add(geo, hub.color);
+      s.rotation.x = a; s.position.set(0, Math.cos(a) * len / 2, Math.sin(a) * len / 2);
+    }
+  }
   w.add(spin); w.userData.spin = spin;
   return w;
 }
@@ -89,7 +104,7 @@ export class Car {
     this.tpl = tpl;
     for (const w of this.wheels) this.root.remove(w);
     const a = tpl.attachment, r = a.wheelRadius;
-    this.wheels = a.wheels.map(([x, z]) => { const w = makeWheel(r); w.position.set(x, r, z); w.userData.front = z > 0; this.root.add(w); return w; });
+    this.wheels = a.wheels.map(([x, z]) => { const w = makeWheel(r, a.hub); w.position.set(x, r, z); w.userData.front = z > 0; this.root.add(w); return w; });
   }
   // 겉모습 바꾸기 (AI 생성 GLB 의 scene). 앞이 +z, 바닥이 y=0 이어야 함
   setBody(obj) { this.root.remove(this.body); this.body = obj; this.root.add(obj); }
@@ -142,9 +157,11 @@ export class Car {
     const thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     const steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     const boost = isShiftHeld(keys);
-    // 정상 속도: 시멘트 차도(roadClass) · 광장 · 다리. 황토 보행로(T.PATH)·풀밭은 비포장 속도
-    const road = this.world.map.roadSpeedAt(this.pos.x, this.pos.z);
-    const maxV = carSpeedLimit(P, { turbo: boost, road });
+    // 노면: 시멘트 차도(roadClass)·다리 = 정상, 광장 = 차종 plaza 배율, 황토 보행로(T.PATH)·풀밭 = 비포장 배율
+    const m = this.world.map;
+    const surface = m.surfaceAt ? m.surfaceAt(this.pos.x, this.pos.z) : (m.roadSpeedAt(this.pos.x, this.pos.z) ? 'road' : 'offroad');
+    const road = surface !== 'offroad';
+    const maxV = carSpeedLimit(P, { turbo: boost, surface });
     if (thr > 0) this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? P.accel : 3));
     else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * P.brake) : Math.max(-P.reverse, this.v - dt * 6);
     else { this.v *= Math.exp(-dt * (road ? P.coast : P.coast * 2.5)); if (Math.abs(this.v) < 0.05) this.v = 0; }
@@ -166,7 +183,7 @@ export class Car {
     }
     this.sync(dt, t);
     const [sx, sy, sz] = this.tpl.attachment.seat, rx = hz, rz = -hx;
-    return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, road };
+    return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, road, surface };
   }
 
   // 모양 맞추기: 땅 높이 · 비탈이면 앞뒤로 기울기 · 바퀴 굴리기 · 앞바퀴 꺾기

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { makeBody, makeWheel, DEFAULT_TEMPLATE } from './car.js';
+import { makeWheel, DEFAULT_TEMPLATE } from './car.js';
+import { chassisOf, chassisTemplate, hubStyle, makeChassisBody } from './vehicleChassis.js';
 import { loadGlb, toonify, fitBody, wheelPolicy, showTemplateWheels } from './myVehicle.js';
 import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, readAppView } from './vehicleAppearance.js';
 
@@ -11,6 +12,7 @@ import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleMod
 //  - 받는 사이에 차가 또 바뀌면 늦게 도착한 예전 모델은 버림 (token)
 //  - 외형(차체 색)은 리비전이 더 클 때만 바꿈. 늦게 온 · 같은 알림은 무시하고, 색만 바꾸지 GLB 는 다시 안 받음
 //    p:null(원본 색)도 더 새 리비전이면 똑같이 적용
+//  - 차종: 서버 카드 tpl.bodyClass · tpl.grade (서버가 인정한 성능 모델). GLB 가 없거나 못 받으면 그 차종 절차형 차로
 // ============================================================
 
 const MAX_SIZE = 50; // m: 이보다 크거나 크기가 없는 GLB 는 깨진 것으로 보고 기본 차로
@@ -75,15 +77,17 @@ export class RemoteCar {
   }
 
   // v: { id|vehicleAssetId, glb, tpl, app } 또는 null(기본 차). 같은 차면 모델은 그대로 두고 외형만 (리비전 규칙대로)
+  //  차종·등급이 바뀌면(성능 모델 적용) 다시 그린다. GLB 는 모델 캐시라 다시 받지 않는다
   setVehicle(v) {
-    const id = v?.vehicleAssetId ?? v?.id ?? null;
-    const key = id ? `${id}|${v.glb ? 'glb' : 'none'}` : 'default';
+    const id = v?.vehicleAssetId ?? v?.id ?? null, c = chassisOf(v?.tpl);
+    const key = id ? `${id}|${v.glb ? 'glb' : 'none'}|${c.bodyClass}|${c.grade}` : 'default';
     if (key === this.key) { if (id) this.setAppearance(id, v.app); return; }
     this.key = key;
     const token = ++this.token;
     this.modelId = null;
     this.vehicleId = id;
     this.app = readAppView(v?.app); // 다른 차로 바뀌면 그 차의 외형부터 새로
+    this.tpl = v?.tpl ?? null;
     this.useDefault(v?.tpl);
     if (!id || !v.glb) return;
     this.models.get(id, v.glb).then((model) => {
@@ -102,18 +106,27 @@ export class RemoteCar {
     return true;
   }
 
+  // 차종 절차형 차 (기본 차 · 기준 차 · GLB 를 아직 못 받았거나 못 받는 차). 바퀴도 차종 자리
   useDefault(tpl) {
-    this.swapBody(makeBody(OTHER_COLOR));
+    const { bodyClass, grade } = chassisOf(tpl);
+    this.swapBody(makeChassisBody(bodyClass, OTHER_COLOR, { grade }));
+    const a = chassisTemplate(bodyClass, DEFAULT_TEMPLATE, grade).attachment;
+    this.setWheels(a.wheels, a.wheelRadius, a.hub);
+  }
+
+  setWheels(wheels, r, hub) {
     for (const w of this.wheels) this.root.remove(w);
-    const { wheels, r } = wheelSpec(tpl);
-    this.wheels = wheels.map(([x, z]) => { const w = makeWheel(r); w.position.set(x, r, z); this.root.add(w); return w; });
+    this.wheels = wheels.map(([x, z]) => { const w = makeWheel(r, hub); w.position.set(x, r, z); this.root.add(w); return w; });
   }
 
   // 캐시 모델은 나눠 쓰므로 인스턴스로 (지오메트리 공유 · 칠할 재질만 이 차 것). 바퀴는 내 차와 같은 정책 (wheelPolicy)
+  //  GLB 차의 바퀴 자리는 서버 템플릿(붙임새) 그대로 · 휠 색만 등급
   useModel(model, id) {
     const body = instantiateVehicleModel(model);
     if (this.app) applyVehicleAppearance(body, this.app.appearance);
     this.swapBody(body);
+    const { wheels, r } = wheelSpec(this.tpl), c = chassisOf(this.tpl);
+    this.setWheels(wheels, r, this.tpl?.bodyClass ? hubStyle(c.grade) : null);
     showTemplateWheels(this.wheels, wheelPolicy(model));
     this.modelId = id;
   }

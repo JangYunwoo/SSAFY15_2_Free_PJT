@@ -21,6 +21,7 @@ import com.ssafy.seoulisland.vehicle.VehicleAppearance;
 import com.ssafy.seoulisland.vehicle.VehicleAppearance.Appearance;
 import com.ssafy.seoulisland.vehicle.VehicleInstance;
 import com.ssafy.seoulisland.vehicle.VehicleInstanceRepository;
+import com.ssafy.seoulisland.vehiclemodel.VehicleModelService;
 import com.ssafy.seoulisland.world.WorldRepository;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -33,6 +34,9 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>모델 파일은 검사를 통과했고(artifact PASSED) 스캔이 깨끗하고 아직 지워지지 않은 것만 내보낸다.
  * 그렇지 않으면 차는 인정하되 {@code glbKey} 를 비워서, 보는 쪽이 기본 차 모양으로 그린다.
+ *
+ * <p>차종 외형(tpl.bodyClass · tpl.grade)은 이 차에 적힌 성능 모델을 지금 주인이 가졌을 때만 그 모델 값,
+ * 아니면 OPEN · COMMON 이다 (활성 차량 응답과 같은 {@link VehicleModelService#effectiveModel} 규칙).
  */
 @Service
 public class IslandVehicles {
@@ -43,7 +47,7 @@ public class IslandVehicles {
      * 확인된 차 한 대.
      *
      * @param glbKey     모델 저장 키. 미검증·삭제된 모델이면 null (기본 차로 그림)
-     * @param template   기능 템플릿 코드·버전·붙임새 (보는 쪽 크기·바퀴 자리)
+     * @param template   기능 템플릿 코드·버전·붙임새 · 차종 bodyClass · 등급 grade (보는 쪽 차체·바퀴 자리)
      * @param appearanceRevision 외형 리비전 (보는 쪽은 더 큰 리비전만 적용)
      * @param primary    차체 색 {@code #RRGGBB}, 원본 색이면 null
      */
@@ -62,16 +66,18 @@ public class IslandVehicles {
     private final AssetFileRepository assetFiles;
     private final VehicleInstanceRepository vehicleInstances;
     private final JsonMapper mapper;
+    private final VehicleModelService models;
 
     public IslandVehicles(WorldRepository worlds, PlayerVehicleSelectionRepository selections,
             GeneratedAssetRepository generatedAssets, AssetFileRepository assetFiles,
-            VehicleInstanceRepository vehicleInstances, JsonMapper mapper) {
+            VehicleInstanceRepository vehicleInstances, JsonMapper mapper, VehicleModelService models) {
         this.worlds = worlds;
         this.selections = selections;
         this.generatedAssets = generatedAssets;
         this.assetFiles = assetFiles;
         this.vehicleInstances = vehicleInstances;
         this.mapper = mapper;
+        this.models = models;
     }
 
     /** playerId 가 서울섬에서 지금 고른 차가 assetId 이고 탈 수 있으면 그 차, 아니면 빈 값 */
@@ -90,7 +96,11 @@ public class IslandVehicles {
         VehicleInstance instance = vehicleInstances.findByOwnedAssetId(asset.getId()).orElse(null);
         Appearance appearance = instance == null ? Appearance.ORIGINAL
                 : VehicleAppearance.read(instance.getAppearanceConfigJson(), mapper);
-        return new Card(asset.getId(), verifiedModelKey(asset), template(instance),
+        Map<String, Object> template = template(instance);
+        var model = models.effectiveModel(asset.getId(), asset.getOwnerPlayer().getId());
+        template.put("bodyClass", model.map(VehicleModelService.Model::bodyClass).orElse("OPEN"));
+        template.put("grade", model.map(VehicleModelService.Model::gradeCode).orElse("COMMON"));
+        return new Card(asset.getId(), verifiedModelKey(asset), template,
                 instance == null ? 0 : instance.getAppearanceRevision(), appearance.primary());
     }
 

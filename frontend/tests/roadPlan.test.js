@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SeoulMap, LANDMARKS, T, RC, EX, NX, NZ, HX, HZ, ACTOR, nearLandmark } from '../src/game/seoulMap.js';
 import { isMovingSurface } from '../src/game/mapConst.js';
-import { DIRS, gridPath, isRoadSpeedTile, findDriveRoute, isDrivableTile } from '../src/game/roadPlan.js';
+import { DIRS, gridPath, isRoadSpeedTile, surfaceKind, findDriveRoute, isDrivableTile } from '../src/game/roadPlan.js';
 import { PORTAL_H, DECK, CLEARANCE, FLAT_XZ, RESERVE_R, railSupports } from '../src/game/railPlan.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
 import { findWalkingRoute } from '../src/game/navigation.js';
@@ -188,6 +188,17 @@ test('car speed: cement roads, plazas, bridges and the expressway are paved, foo
   assert.equal(isRoadSpeedTile(map, road), true);
   // 차도는 전부 T.ROAD(또는 다리) — 황토 보행로와 섞이지 않음
   for (let k = 0; k < plan.roadClass.length; k++) if (plan.roadClass[k]) assert.ok(map.tile[k] === T.ROAD || map.tile[k] === T.BRIDGE, 'road tile is not cement');
+});
+
+test('car surface: plazas are their own surface, the rest matches the paved/unpaved split', () => {
+  let plazas = 0;
+  for (let k = 0; k < plan.roadClass.length; k++) {
+    const s = surfaceKind(map, k);
+    assert.equal(s !== 'offroad', isRoadSpeedTile(map, k));
+    if (s === 'plaza') { plazas++; assert.equal(map.tile[k], T.PLAZA); assert.ok(!plan.roadClass[k]); }
+    if (plan.roadClass[k]) assert.equal(s, 'road');
+  }
+  assert.ok(plazas > 0, 'the island has plazas');
 });
 
 test('planning time scales with the east-only ocean extension (median of 20 after 3 warm-ups)', () => {

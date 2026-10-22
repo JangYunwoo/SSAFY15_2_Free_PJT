@@ -62,6 +62,11 @@ export function isRoadSpeedTile(m, k) {
   const t = m.tile[k];
   return (m.roadClass?.[k] ?? 0) > RC.NONE || t === T.PLAZA || t === T.BRIDGE || m.express[k] !== EX.NONE;
 }
+// 차 노면 3종 (성능 스펙 §4): 'road' 차도·다리·강변도로 · 'plaza' 차도가 아닌 광장 · 'offroad' 그 밖. road + plaza = isRoadSpeedTile
+export function surfaceKind(m, k) {
+  if (!isRoadSpeedTile(m, k)) return 'offroad';
+  return m.tile[k] === T.PLAZA && !((m.roadClass?.[k] ?? 0) > RC.NONE) && m.express[k] === EX.NONE ? 'plaza' : 'road';
+}
 // 차가 칸 k 에 반폭 halfWidth 로 설 수 있는지: 물·랜드마크·선로 예약(포털 개구부·강변도로 띠 제외)을 반폭+0.25 안에서 검사
 export function isDrivableTile(m, plan, k, halfWidth = CAR_HALF) {
   const r = halfWidth + 0.25, x0 = tx(k), z0 = tz(k), R = Math.ceil(r);

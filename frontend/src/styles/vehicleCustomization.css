@@ -99,6 +99,8 @@
 .vm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .vm-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r-md); background: var(--chip); border: 2.5px solid transparent; }
 .vm-card.using { border-color: var(--green); }
+.vm-card.peek:not(.using) { border-color: var(--line, #d8d2c4); }
+.vm-preview { width: 100%; border-radius: var(--r-md); background: var(--chip); overflow: hidden; }
 .vm-card header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .vm-card header b { flex: 1 1 auto; font-size: 15px; }
 /* 등급 배지: 등급색 바탕 + 진한 남색 글자 (대비 4.5:1 이상) */

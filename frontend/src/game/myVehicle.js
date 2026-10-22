@@ -4,6 +4,7 @@ import { DEFAULT_TEMPLATE, DEFAULT_LOOK, makeBody, makeWheel } from './car.js';
 import { soft, toonMat } from './toon.js';
 import * as vehicleApi from '../api/vehicleApi.js';
 import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, vehiclePaintKind } from './vehicleAppearance.js';
+import { chassisOf, chassisTemplate, equipChassis, hubStyle, makeChassisBody } from './vehicleChassis.js';
 
 // ============================================================
 //  서버에 저장된 내 차를 섬으로 가져오기 (MVP 3)
@@ -165,25 +166,37 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
     if (!detail) return { applied: false, world, reason: 'not-chosen' };
 
     // 성능부터 끼운다. 바퀴 위치·충돌 크기가 바뀌므로 모양보다 먼저여야 한다
+    // 차종(성능 모델의 bodyClass · grade): 서버가 이 차에 인정한 모델만 온다 (없으면 OPEN 일반)
+    const chassis = chassisOf(detail.vehicleTemplate?.model);
     const tpl = toTemplate(detail);
-    car.setTemplate(tpl);
 
     if (detail.appearanceKind === 'PROCEDURAL') {
-      // 바퀴는 템플릿 바퀴 (makeBody 는 차체만)
+      // 시스템 기준 차: 차종 차체 + 차종 템플릿(크기·바퀴·좌석) + 서버 성능. 바퀴는 템플릿 바퀴 (차체만 그림)
+      car.setTemplate(chassisTemplate(chassis.bodyClass, tpl, chassis.grade));
       try {
         car.setBody(await procedural(detail));
         showTemplateWheels(car.wheels, 'template');
-        return { applied: true, world, detail, procedural: true };
+        return { applied: true, world, detail, procedural: true, chassis };
       } catch (e) {
-        // 꾸미기를 못 그려도 이 차는 기본 겉모습으로 탄다 (예전 GLB 몸체가 남지 않게 기본 차체로 바꿈)
-        car.setBody(makeBody(DEFAULT_BODY_COLOR));
+        // 꾸미기를 못 그려도 이 차는 같은 차종 기본 겉모습으로 탄다 (예전 GLB 몸체가 남지 않게 차체를 바꿈)
+        car.setBody(makeChassisBody(chassis.bodyClass, DEFAULT_BODY_COLOR, { grade: chassis.grade }));
         showTemplateWheels(car.wheels, 'template');
-        return { applied: false, world, detail, reason: e?.code || e?.message || 'procedural-error' };
+        return { applied: false, world, detail, chassis, reason: e?.code || e?.message || 'procedural-error' };
       }
     }
 
-    if (!detail.glbUrl) return { applied: false, world, detail, reason: 'no-glb' };
-    const base = await loadVehicleGlb(detail.vehicleAssetId, detail.glbUrl, load);
+    // GLB 차(AI 생성)는 고유 겉모습 그대로 · 바퀴 자리는 GLB 템플릿, 휠 색만 등급
+    if (detail.vehicleTemplate?.model) tpl.attachment = { ...tpl.attachment, hub: hubStyle(chassis.grade) };
+    car.setTemplate(tpl);
+    // GLB 를 못 받으면(주소 없음 · 네트워크 · 깨진 파일) 같은 차종의 절차형 차로 탄다. 성능은 그대로
+    const fallback = (reason) => {
+      equipChassis(car, { bodyClass: chassis.bodyClass, grade: chassis.grade, color: DEFAULT_BODY_COLOR });
+      return { applied: false, world, detail, chassis, fallback: true, reason };
+    };
+    if (!detail.glbUrl) return fallback('no-glb');
+    let base;
+    try { base = await loadVehicleGlb(detail.vehicleAssetId, detail.glbUrl, load); }
+    catch (e) { return fallback(e?.code || e?.message || 'glb-error'); }
     const body = instantiateVehicleModel(base);
     applyVehicleAppearance(body, detail.appearance);
     disposeVehicleAppearance(car.body); // 이전 인스턴스가 가진 재질만 (캐시 원본 · 기본 차 재질은 그대로)
@@ -192,7 +205,7 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
     showTemplateWheels(car.wheels, wheelPolicy(body));
     return { applied: true, world, detail, paint: vehiclePaintKind(body) };
   } catch (e) {
-    // 로그인 안 함(401)·네트워크·GLB 깨짐 전부 여기로. 기본 차로 계속 탄다
+    // 로그인 안 함(401)·네트워크 전부 여기로. 지금 차 그대로 계속 탄다
     return { applied: false, world, reason: e?.code || e?.message || 'error' };
   }
 }

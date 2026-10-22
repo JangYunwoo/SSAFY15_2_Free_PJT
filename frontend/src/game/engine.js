@@ -39,7 +39,8 @@ import { cabPlaces } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
-import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWheels } from './myVehicle.js';
+import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWheels, DEFAULT_BODY_COLOR } from './myVehicle.js';
+import { equipChassis } from './vehicleChassis.js';
 import { chassisFor, mountBody } from '../vehicle/drawing3d/chassis.js';
 import { disposeModel } from '../vehicle/drawing3d/generate.js';
 import { applyVehicleModel } from '../api/vehicleModelApi.js';
@@ -808,7 +809,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   //  고른 동안(drawnRide)은 서버 차를 다시 끼워도(equipMyCar) 마지막에 다시 얹는다. 서버 차를 고르면 내려놓음
   //  성능은 physics(차종 프리셋)로만 바뀌고 겉모습과 무관. 다른 주민에게는 기본 차로 보인다 (서버에 없는 몸통)
   let drawnRide = null; // { model, physics, modelCode, savedId, base: { body, tpl, wheels } }
-  let localModel = null; // 서버 차가 없을 때(손님 · 아직 안 고름) 이번 판 기본 차에 입힌 성능 { modelCode, physics }
+  let localModel = null; // 서버 차가 없을 때(손님 · 아직 안 고름) 이번 판 기본 차에 입힌 모델 { modelCode, physics, bodyClass, grade }
   function mountDrawn() {
     const { model, physics } = drawnRide;
     drawnRide.base ??= { body: car.body, tpl: car.tpl, wheels: car.wheels.map((w) => w.visible) };
@@ -823,10 +824,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     car.wheels.forEach((w, i) => { w.visible = b.wheels[i] ?? true; });
     drawnRide.base = null;
   }
+  // 시스템 기본 차(서버 차 없음 · 손님): 이번 판 모델의 차종 차체 + 성능 (없으면 OPEN 기본).
+  //  거래소 그림 작품을 입혔으면(drawnBase) 그 겉모습은 그대로 두고 성능만. 차체를 바꿨으면 true
+  function useLocalChassis() {
+    const physics = { ...(localModel?.physics ?? DEFAULT_TEMPLATE.physics) };
+    if (drawnBase) { car.setTemplate({ ...car.tpl, physics }); return false; }
+    equipChassis(car, { bodyClass: localModel?.bodyClass, grade: localModel?.grade, color: DEFAULT_BODY_COLOR, physics });
+    return true;
+  }
   function clearLocalModel() {
     if (!localModel) return;
     localModel = null;
-    if (!drawnRide && !myVehicleAssetId) car.setTemplate({ ...car.tpl, physics: { ...DEFAULT_TEMPLATE.physics } });
+    if (!drawnRide && !myVehicleAssetId) useLocalChassis();
   }
   function dropDrawn() {
     if (!drawnRide) return;
@@ -857,6 +866,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (epoch !== sessionVersion() || owner !== (save.member && save.authenticated ? save.playerId : null)) return { applied: false };
     if (!r) {
       r = await equipMyVehicle(car);
+      // 서버에 고른 차가 없으면 시스템 기본 차 (이전 계정 차 겉모습 · 성능이 남지 않게)
+      if (!r.applied && (r.reason === 'no-world' || r.reason === 'not-chosen') && epoch === sessionVersion()) useLocalChassis();
       if (r.world) myWorldId = r.world.id;
       myAssetId = r.detail?.vehicleAssetId ?? null;
     }
@@ -1935,7 +1946,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (myVehicleAssetId) return myVehicleDetail?.vehicleTemplate?.model?.modelCode ?? STARTER_MODEL;
       return localModel?.modelCode ?? STARTER_MODEL;
     },
-    // 산(보유) 모델을 지금 탈것에 입힌다. 겉모습은 그대로, 성능만.
+    // 산(보유) 모델을 지금 탈것에 입힌다. 시스템 차(기본 차 · 기준 차)는 차종 차체도, 그린 탈것 · AI 차는 성능만.
     //  그린 탈것 → 섀시에 새 physics 로 다시 얹음 · 저장한 서버 차 → 서버가 소유 확인 후 저장(PUT) → 다시 받음
     //  서버 차가 없으면(손님 · 아직 안 고름) 이번 판 기본 차에만
     async applyVehicleModel(m) {
@@ -1952,12 +1963,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       }
       if (myVehicleAssetId) {
         await applyVehicleModel(myVehicleAssetId, m.modelCode);
-        await equipMyCar();
-        return { applied: true, target: 'vehicle' };
+        const r = await equipMyCar();
+        // 시스템 기준 차(PROCEDURAL)면 차종 차체로 바뀜 · AI GLB 차는 겉모습 그대로
+        return { applied: true, target: 'vehicle', chassis: !!(r?.procedural || r?.fallback) };
       }
-      localModel = { modelCode: m.modelCode, physics: m.physics };
-      car.setTemplate({ ...car.tpl, physics: { ...car.tpl.physics, ...m.physics } });
-      return { applied: true, target: 'local' };
+      localModel = { modelCode: m.modelCode, physics: m.physics, bodyClass: m.bodyClass, grade: m.grade?.code };
+      return { applied: true, target: 'local', chassis: useLocalChassis() };
     },
     get drawnVehicle() { return drawnRide?.model ?? null; },
     // 차고에서 색을 저장함: 지금 타는 그 차면 바로 입힘 (GLB 다시 안 받음). 다른 주민에게는 서버가 알림
