@@ -35,6 +35,8 @@
 
 ## 서버 쪽
 
+- EC2 nginx 가 `/internal/v1/npc-llm/` 를 백엔드로 넘겨야 해요 (블록은 [README 배포](../README.md#배포)). 안 넘기면 릴레이 로그에 `claim 응답 코드 405` 가 반복돼요.
+- 릴레이의 `WORKER_CREDENTIALS` 가 EC2 백엔드의 `WORKER_CREDENTIALS` 안에 있어야 해요. 다르면 401 로 릴레이가 꺼져요.
 - `prod` 프로필은 기본이 `NPC_MODE=relay` 예요 (`application-prod.properties`). 로컬 개발은 기본 `direct` (서버가 같은 PC 의 Ollama 를 직접 부름).
 - 말로 걸기(🎤 녹음 → 글)와 NPC 목소리(대사 → wav)도 릴레이를 거쳐요 (작업 `kind` = `chat` · `stt` · `tts`).
   이 PC 에 npc-voice 가 꺼져 있으면 🎤 는 "잘 못 들었어", 목소리는 브라우저 기본 목소리로 대신해요.
