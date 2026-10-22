@@ -540,6 +540,14 @@ function joinBridgeEnds(roads, map, report) {
       if (four || (joined && [c.points[0], c.points.at(-1)].every((p) => dist2(p, E) <= BRIDGE_JOIN))) { report.bridgeJoins.push(`${br.name} ${side}: 다리 끝 연결로 뺌`); roads.splice(k, 1); }
     }
   }
+  // 같은 노드로 당겨진 두 길이 겹치면 (예: 고산자로가 동부간선도로 첫 토막과 같아짐) 다른 길 위에 통째로 놓인 길은 뺌
+  const onRoad = (p, o) => o.points.some((q, j) => j < o.points.length - 1 && segDist(p[0], p[1], q[0], q[1], o.points[j + 1][0], o.points[j + 1][1]) < 0.05);
+  for (let k = roads.length - 1; k >= 0; k--) {
+    const r = roads[k];
+    if (r.kind === 'bridge' || !r.points.some((p) => roads.some((br) => br.kind === 'bridge' && [br.points[0], br.points.at(-1)].some((e) => dist2(e, p) < 0.05)))) continue;
+    const cover = roads.find((o) => o !== r && o.lanes >= r.lanes && densify(r.points).every((p) => onRoad(p, o)));
+    if (cover) { report.bridgeJoins.push(`${r.name}: ${cover.name} 위에 겹쳐서 뺌`); roads.splice(k, 1); }
+  }
   roads.forEach((rd, i) => { rd.id = i; });
 }
 const turnAt = (a, b, c) => { const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]]; return (Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / ((Math.hypot(...u) * Math.hypot(...v)) || 1)))) * 180) / Math.PI; };
