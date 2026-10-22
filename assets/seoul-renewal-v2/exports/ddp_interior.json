@@ -1,0 +1,25 @@
+{
+  "asset": "ddp_interior",
+  "blender": "5.2.2 LTS",
+  "triangles": 25396,
+  "render_meshes": 44,
+  "glb_bytes": 1431852,
+  "dimensions_blender_xyz_m": [
+    46.1,
+    34.0,
+    13.75
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Connected lobby, exhibition hall and two-flight sculptural stair atrium.",
+    "Photo-inspired game interpretation; inferred layout and dimensions.",
+    "Separate emission groups; no baked navmesh or engine physics."
+  ],
+  "legacy_id": "ddp",
+  "variant": "interior",
+  "provenance": "Previously authored photo rebuild; reviewed against Google references and included unchanged.",
+  "source_original": "assets/seoul-buildings/ddp_interior"
+}

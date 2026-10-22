@@ -1,0 +1,23 @@
+{
+  "asset": "seongsu_interior",
+  "blender": "5.2.2 LTS",
+  "triangles": 7920,
+  "render_meshes": 16,
+  "glb_bytes": 469360,
+  "dimensions_blender_xyz_m": [
+    16.22,
+    18.11,
+    7.401
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Cutaway interior; collision/navigation/runtime lighting not included."
+  ],
+  "legacy_id": "seongsu",
+  "variant": "interior",
+  "reference_log": "references/search-log.json"
+}

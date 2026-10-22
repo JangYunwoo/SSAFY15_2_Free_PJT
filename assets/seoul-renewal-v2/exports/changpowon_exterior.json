@@ -1,0 +1,23 @@
+{
+  "asset": "changpowon_exterior",
+  "blender": "5.2.2 LTS",
+  "triangles": 5588,
+  "render_meshes": 14,
+  "glb_bytes": 279580,
+  "dimensions_blender_xyz_m": [
+    28.0,
+    24.0,
+    4.797
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Full exterior or outdoor site; interior is a separate asset."
+  ],
+  "legacy_id": "changpowon",
+  "variant": "exterior",
+  "reference_log": "references/search-log.json"
+}

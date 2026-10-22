@@ -1,0 +1,23 @@
+{
+  "asset": "amsa_exterior",
+  "blender": "5.2.2 LTS",
+  "triangles": 4872,
+  "render_meshes": 8,
+  "glb_bytes": 251172,
+  "dimensions_blender_xyz_m": [
+    27.0,
+    22.0,
+    5.336
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Full exterior or outdoor site; interior is a separate asset."
+  ],
+  "legacy_id": "amsa",
+  "variant": "exterior",
+  "reference_log": "references/search-log.json"
+}

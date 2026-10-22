@@ -1,0 +1,23 @@
+{
+  "asset": "rosepark_exterior",
+  "blender": "5.2.2 LTS",
+  "triangles": 10992,
+  "render_meshes": 13,
+  "glb_bytes": 492400,
+  "dimensions_blender_xyz_m": [
+    18.0,
+    32.0,
+    4.25
+  ],
+  "origin": "building center XY, road surface z=0",
+  "front_blender": "-Y",
+  "glb_up": "+Y",
+  "glb_front": "+Z",
+  "notes": [
+    "Photo-informed game interpretation, not surveyed architecture.",
+    "Full exterior or outdoor site; interior is a separate asset."
+  ],
+  "legacy_id": "rosepark",
+  "variant": "exterior",
+  "reference_log": "references/search-log.json"
+}
