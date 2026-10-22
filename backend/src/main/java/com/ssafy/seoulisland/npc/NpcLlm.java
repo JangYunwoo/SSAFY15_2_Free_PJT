@@ -16,6 +16,10 @@ interface NpcLlm {
      */
     String complete(List<Message> messages);
 
+    /** 모델을 미리 메모리에 올려 둔다 (첫 대답이 늦지 않게). 기본은 아무것도 안 함 */
+    default void warmUp() {
+    }
+
     final class NpcLlmException extends RuntimeException {
         NpcLlmException(String message, Throwable cause) {
             super(message, cause);

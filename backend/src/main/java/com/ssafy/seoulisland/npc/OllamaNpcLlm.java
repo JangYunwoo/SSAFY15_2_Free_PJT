@@ -30,6 +30,9 @@ class OllamaNpcLlm implements NpcLlm {
                     "emotion", Map.of("type", "string", "enum", NpcChatService.EMOTIONS)),
             "required", List.of("speech", "emotion"));
 
+    /** 대화 · 예열 공통 생성 옵션 (num_ctx 가 다르면 Ollama 가 모델을 다시 올린다) */
+    static final Map<String, Object> OPTIONS = Map.of("temperature", 0.7, "num_predict", 160, "num_ctx", 2048);
+
     private final NpcProperties props;
     private final JsonMapper json;
     private final HttpClient http;
@@ -46,12 +49,29 @@ class OllamaNpcLlm implements NpcLlm {
                 "model", props.model(),
                 "stream", false,
                 "think", false,
-                "keep_alive", "30m",
+                "keep_alive", props.keepAlive(),
                 "format", FORMAT,
-                "options", Map.of("temperature", 0.7, "num_predict", 160, "num_ctx", 2048),
+                "options", OPTIONS,
                 "messages", messages);
-        HttpRequest req = HttpRequest.newBuilder(URI.create(props.ollamaUrl() + "/api/chat"))
-                .timeout(props.timeout())
+        JsonNode content = json.readTree(post("/api/chat", body, props.timeout())).path("message").path("content");
+        if (!content.isString()) {
+            throw new NpcLlmException("Ollama 응답에 message.content 가 없음", null);
+        }
+        return content.asString();
+    }
+
+    /** 모델만 GPU 에 올려 둔다 (프롬프트 없는 generate). 처음 올릴 때 수십 초 걸리므로 넉넉히 기다린다 */
+    @Override
+    public void warmUp() {
+        // 대화와 같은 num_ctx 로 올려야 첫 대화에서 모델을 다시 올리지 않는다
+        post("/api/generate", Map.of("model", props.model(), "keep_alive", props.keepAlive(), "options", OPTIONS), WARMUP_TIMEOUT);
+    }
+
+    static final Duration WARMUP_TIMEOUT = Duration.ofMinutes(3);
+
+    private String post(String path, Map<String, Object> body, Duration timeout) {
+        HttpRequest req = HttpRequest.newBuilder(URI.create(props.ollamaUrl() + path))
+                .timeout(timeout)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8))
                 .build();
@@ -60,11 +80,7 @@ class OllamaNpcLlm implements NpcLlm {
             if (res.statusCode() != 200) {
                 throw new NpcLlmException("Ollama 응답 코드 " + res.statusCode(), null);
             }
-            JsonNode content = json.readTree(res.body()).path("message").path("content");
-            if (!content.isString()) {
-                throw new NpcLlmException("Ollama 응답에 message.content 가 없음", null);
-            }
-            return content.asString();
+            return res.body();
         } catch (IOException e) {
             throw new NpcLlmException("Ollama 연결 실패: " + e.getClass().getSimpleName(), e);
         } catch (InterruptedException e) {
