@@ -49,7 +49,8 @@ public final class CustomizationDtos {
     public record DecalFile(UUID fileId, String url, Instant urlExpiresAt, int width, int height, String rawRgbaSha256) {
     }
 
-    public record PreviewSide(String url, String rawRgbaSha256) {
+    /** bodyClass: 어느 차종 옆면 마스크로 합성한 cache 인가 (로드맵 7단계) */
+    public record PreviewSide(String url, String rawRgbaSha256, String bodyClass) {
     }
 
     public record Preview(PreviewSide left, PreviewSide right) {
@@ -67,7 +68,8 @@ public final class CustomizationDtos {
             List<DecalFile> decalFiles,
             Preview preview,
             Instant createdAt,
-            Instant updatedAt) {
+            Instant updatedAt,
+            List<String> compatibleBodyClasses) {
     }
 
     public record CustomizationPage(List<CustomizationResponse> items, String nextCursor) {
@@ -88,7 +90,8 @@ public final class CustomizationDtos {
     public record ActivateResponse(UUID vehicleAssetId, UUID customizationId, long version, Instant updatedAt) {
     }
 
-    public record ArtifactRequest(Long version, UUID fileId, String rawRgbaSha256) {
+    /** bodyClass 가 없으면 OPEN (예전 클라이언트) */
+    public record ArtifactRequest(Long version, UUID fileId, String rawRgbaSha256, String bodyClass) {
     }
 
     public record ArtifactResponse(String side, String rawRgbaSha256, String url) {

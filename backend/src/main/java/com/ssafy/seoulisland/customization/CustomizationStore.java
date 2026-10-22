@@ -77,9 +77,12 @@ public class CustomizationStore {
     private final StorageProperties storageProperties;
     private final GenerationProperties generation;
     private final CustomizationContract contract;
+    private final CustomizationChassisGuard chassis;
 
     public CustomizationStore(JdbcClient db, JsonMapper json, ObjectStorage storage,
-            StorageProperties storageProperties, GenerationProperties generation, CustomizationContract contract) {
+            StorageProperties storageProperties, GenerationProperties generation, CustomizationContract contract,
+            CustomizationChassisGuard chassis) {
+        this.chassis = chassis;
         this.db = db;
         this.json = json;
         this.storage = storage;
@@ -194,12 +197,12 @@ public class CustomizationStore {
         db.sql("""
                 INSERT INTO vehicle_customizations
                     (id, vehicle_asset_id, owner_player_id, name, template_code, template_version, data_json, source,
-                     version, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, 1, ?, ?)
+                     version, created_at, updated_at, compatible_body_classes)
+                VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, 1, ?, ?, ?)
                 """).params(id, vehicleAssetId, ownerId, name,
                         data.path("templateCode").asString(), data.path("templateVersion").asInt(),
                         json.writeValueAsString(data), data.path("source").asString(),
-                        utc(now), utc(now)).update();
+                        utc(now), utc(now), chassis.compatibleColumn(data)).update();
         return id;
     }
 
@@ -208,11 +211,11 @@ public class CustomizationStore {
         db.sql("""
                 UPDATE vehicle_customizations
                    SET name = ?, data_json = CAST(? AS jsonb), source = ?, template_code = ?, template_version = ?,
-                       version = version + 1, updated_at = ?
+                       version = version + 1, updated_at = ?, compatible_body_classes = ?
                  WHERE id = ?
                 """).params(name, json.writeValueAsString(data), data.path("source").asString(),
                         data.path("templateCode").asString(), data.path("templateVersion").asInt(),
-                        utc(Instant.now()), customizationId).update();
+                        utc(Instant.now()), chassis.compatibleColumn(data), customizationId).update();
     }
 
     /** 기본 preset: 분홍 차체 · 흰 보조색 · matte · decal 없음 · manual. */
@@ -340,7 +343,7 @@ public class CustomizationStore {
         presets.forEach(p -> byId.put(p.id(), p));
         db.sql("""
                 SELECT a.customization_id, a.side, a.customization_version, a.template_version, a.raw_rgba_sha256,
-                       u.storage_key
+                       a.body_class, u.storage_key
                   FROM vehicle_customization_artifacts a JOIN uploaded_files u ON u.id = a.file_id
                  WHERE u.purged_at IS NULL AND a.customization_id IN (""" + in + ")")
                 .params(ids.toArray())
@@ -351,7 +354,19 @@ public class CustomizationStore {
                             && rs.getInt("template_version") == owner.templateVersion()) {
                         previews.computeIfAbsent(owner.id(), k -> new HashMap<>()).put(rs.getString("side"),
                                 new PreviewSide(storage.presignDownload(rs.getString("storage_key"), ttl).toString(),
-                                        rs.getString("raw_rgba_sha256")));
+                                        rs.getString("raw_rgba_sha256"), rs.getString("body_class")));
+                    }
+                    return null;
+                }).list();
+
+        // 맞는 차종: 저장할 때 계산해 둔 열. 이 기능 전 행(NULL)은 지금 계산
+        Map<UUID, List<String>> compatible = new HashMap<>();
+        db.sql("SELECT id, compatible_body_classes FROM vehicle_customizations WHERE id IN (" + in + ")")
+                .params(ids.toArray())
+                .query((rs, n) -> {
+                    String v = rs.getString("compatible_body_classes");
+                    if (v != null) {
+                        compatible.put(rs.getObject("id", UUID.class), v.isEmpty() ? List.of() : List.of(v.split(",")));
                     }
                     return null;
                 }).list();
@@ -373,7 +388,8 @@ public class CustomizationStore {
                     preset.id().equals(activeCustomizationId),
                     Collections.unmodifiableList(ordered),
                     new Preview(sides.get("left"), sides.get("right")),
-                    preset.createdAt(), preset.updatedAt()));
+                    preset.createdAt(), preset.updatedAt(),
+                    compatible.computeIfAbsent(preset.id(), k -> chassis.compatible(preset.data()))));
         }
         return out;
     }

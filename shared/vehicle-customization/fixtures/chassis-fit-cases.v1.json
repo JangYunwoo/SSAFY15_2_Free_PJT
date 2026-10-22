@@ -1,0 +1,1771 @@
+{
+  "kind": "ChassisFitCases",
+  "version": 1,
+  "description": "프런트 decalFit 결과 (node frontend/scripts/build-chassis-sides.mjs). 백엔드 ChassisFit 이 같은 답을 내야 한다",
+  "cases": [
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.08,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": 0,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.0625
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.0625
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.08,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.328125
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.33984375
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.96484375
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.31640625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.08,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.25
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.26953125
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.40234375
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.4375
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.20703125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.08,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.3359375
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "bumper",
+          "ratio": 0.32421875
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.21484375
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.390625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.08,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.125
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.0625
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.0859375
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.21875
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.08,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 30,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.046875
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.015625
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.05859375
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.00390625
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.12109375
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.2,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.2,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.359375
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.390625
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.921875
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.15625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.2,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.26171875
+        },
+        "KEI": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.5078125
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.4453125
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.4609375
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.1640625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.2,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.01171875
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.2,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": -90,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.2,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.00390625
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.01171875
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.35,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0
+        },
+        "SEDAN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.6875
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.35,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.33984375
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.0859375
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.96484375
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.03515625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.35,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.57421875
+        },
+        "KEI": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.71484375
+        },
+        "SEDAN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.71484375
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.88671875
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.4453125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.35,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 145,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "KEI": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "SEDAN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "SPORTS": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.35,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.875
+        },
+        "KEI": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.625
+        },
+        "SEDAN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.99609375
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.75
+        },
+        "SPORTS": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.86328125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.35,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.234375
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.28125
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.38671875
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.171875
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.44140625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.5,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0
+        },
+        "SEDAN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.6875
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.5,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.359375
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.13671875
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.921875
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.0234375
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.5,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": 0,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.625
+        },
+        "KEI": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.8125
+        },
+        "SEDAN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.75
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "SPORTS": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.5078125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.5,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "KEI": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "SEDAN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "SPORTS": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.5,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.6875
+        },
+        "KEI": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.9375
+        },
+        "SEDAN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.9375
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.625
+        },
+        "SPORTS": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.5,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.26171875
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.4453125
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.4453125
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.22265625
+        },
+        "SPORTS": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.58203125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.65,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.47265625
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.65,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 30,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.33984375
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.0859375
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.96484375
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.65,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.57421875
+        },
+        "KEI": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.71484375
+        },
+        "SEDAN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.73046875
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.88671875
+        },
+        "SPORTS": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.53125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.65,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "KEI": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.99609375
+        },
+        "SEDAN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "SPORTS": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.65,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.875
+        },
+        "KEI": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.625
+        },
+        "SEDAN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.99609375
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.75
+        },
+        "SPORTS": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.65,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.21875
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.2578125
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.34375
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.17578125
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.47265625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.8,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": -90,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.0625
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.125
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.8,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.39453125
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.359375
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.921875
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.8,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.26171875
+        },
+        "KEI": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.5078125
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.46875
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.4609375
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.23046875
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.8,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.00390625
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.8,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.8,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 145,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.03515625
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.0625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.95,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.95,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.17578125
+        },
+        "SUV": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.7265625
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.95,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.21875
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.20703125
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.375
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.33984375
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.1796875
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.95,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.57421875
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.00390625
+        },
+        "SEDAN": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.5625
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.22265625
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.46484375
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.95,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": 0,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.125
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.0625
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.1484375
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.0859375
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.95,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "OPEN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.0390625
+        },
+        "KEI": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.0234375
+        },
+        "SEDAN": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.04296875
+        },
+        "SUV": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "SPORTS": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.02734375
+        }
+      }
+    }
+  ]
+}

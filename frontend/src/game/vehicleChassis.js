@@ -133,6 +133,9 @@ const PARTS = {
   },
 };
 
+// 옆면 꾸미기 템플릿(vehicle/chassisSides.js)이 같은 조각 목록에서 차체 · 창 · 보조색 영역을 만든다
+export const CHASSIS_PARTS = PARTS;
+
 // 등 모양 (스펙 §3.4 최소 크기: 전조등 0.24×0.12 · 후미등 0.22×0.10)
 const LIGHT_GEO = {
   square: { head: () => rbox(0.30, 0.16, 0.06), tail: () => rbox(0.28, 0.12, 0.06) },

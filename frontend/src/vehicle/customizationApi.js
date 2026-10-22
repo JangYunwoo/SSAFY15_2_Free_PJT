@@ -53,8 +53,8 @@ export const deleteCustomization = (id, version) => call('DELETE', `/customizati
 export const cloneCustomization = (id, { name } = {}, key = newKey()) => call('POST', `/customizations/${enc(id)}/clone`, name ? { name } : {}, key);
 export const activateCustomization = (vehicleAssetId, { customizationId, version }) =>
   call('PUT', `/vehicles/${enc(vehicleAssetId)}/active-customization`, { customizationId, version });
-export const putArtifact = (customizationId, side, { version, fileId, rawRgbaSha256 }) =>
-  call('PUT', `/customizations/${enc(customizationId)}/artifacts/${enc(side)}`, { version, fileId, rawRgbaSha256 }, undefined, 15000);
+export const putArtifact = (customizationId, side, { version, fileId, rawRgbaSha256, bodyClass = 'OPEN' }) =>
+  call('PUT', `/customizations/${enc(customizationId)}/artifacts/${enc(side)}`, { version, fileId, rawRgbaSha256, bodyClass }, undefined, 15000);
 
 // ---------- 사용자 decal ----------
 export const createDecal = (fileId) => call('POST', '/customization-decals', { fileId }, undefined, 15000);
@@ -129,14 +129,15 @@ export function watchAnalysisJob(jobId, onTick, { maxErrors = 5, get = getAnalys
  * 두 면 합성 결과를 PNG 로 올리고 preset version 에 연결한다.
  * 정본은 JSON 이라 실패해도 저장은 유효하다. 대신 실패를 숨기지 않고 { side, error } 로 돌려준다.
  */
-export async function syncArtifacts({ customizationId, version, sides, width = 1024, height = 512 }, { upload = uploadImage, put = putArtifact } = {}) {
+// bodyClass: 어느 차종 옆면 마스크로 합성했는가 (다른 주민에게는 지금 차종과 같은 cache 만 간다)
+export async function syncArtifacts({ customizationId, version, sides, width = 1024, height = 512, bodyClass = 'OPEN' }, { upload = uploadImage, put = putArtifact } = {}) {
   const results = [];
   for (const [side, rgba] of Object.entries(sides)) {
     try {
       const rawRgbaSha256 = await sha256Hex(rgba);
       const png = await encodePng({ width, height, data: rgba });
       const file = await upload(new Blob([png], { type: 'image/png' }));
-      const res = await put(customizationId, side, { version, fileId: file.fileId, rawRgbaSha256 });
+      const res = await put(customizationId, side, { version, fileId: file.fileId, rawRgbaSha256, bodyClass });
       results.push({ side, ok: true, rawRgbaSha256, url: res?.url ?? null });
     } catch (error) {
       results.push({ side, ok: false, error });
@@ -153,6 +154,7 @@ const ERROR_TEXT = {
   PRESET_LIMIT: `꾸미기는 차 한 대에 ${CONTRACT.limits.maxPresetsPerVehicle}개까지 만들 수 있어요.`,
   INVALID_CUSTOMIZATION: '꾸미기 값이 올바르지 않아요.',
   INCOMPATIBLE_TEMPLATE: '이 차는 꾸밀 수 없어요.',
+  CHASSIS_INCOMPATIBLE: '이 꾸미기는 지금 차종에 맞지 않아요.',
   RESOURCE_NOT_FOUND: '찾을 수 없어요. 목록을 새로 고쳐 주세요.',
   FILE_NOT_OWNED: '올린 그림을 찾지 못했어요. 다시 올려 주세요.',
   UNSUPPORTED_IMAGE: '이 그림은 쓸 수 없어요. PNG·JPG 로 다시 올려 주세요.',
@@ -164,5 +166,6 @@ const ERROR_TEXT = {
 export function errorText(e) {
   if (!e) return '';
   if (e.code === 'INVALID_CUSTOMIZATION' && e.details?.path !== undefined) return `${ERROR_TEXT.INVALID_CUSTOMIZATION} (${e.details.path || '/'}: ${e.details.reason ?? ''})`;
+  if (e.code === 'CHASSIS_INCOMPATIBLE' && e.message) return e.message; // 서버가 이유까지 적어 줌 ("경차에는 스티커 2번이 창문에 가려져요.")
   return ERROR_TEXT[e.code] || e.message || '문제가 생겼어요. 잠시 뒤에 다시 해 주세요.';
 }

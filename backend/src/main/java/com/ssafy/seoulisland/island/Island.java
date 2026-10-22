@@ -352,9 +352,37 @@ public class Island {
             }
         }
         v.put("glb", url);
-        v.put("tpl", card.template());
+        v.put("tpl", withArtifacts(card));
         v.put("app", app(card));
         return v;
+    }
+
+    /**
+     * tpl.look.art = { l: { u, h }, r: { u, h } } — 장착 꾸미기를 지금 차종으로 합성한 검증된 cache PNG 의 짧은 서명 주소 · raw RGBA 해시.
+     * 원본 업로드 주소 · 저장 키는 보내지 않는다. 카드의 tpl 은 그대로 두고 보낼 때마다 새로 서명한 사본에 넣는다.
+     */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> withArtifacts(IslandVehicles.Card card) {
+        Map<String, Object> tpl = card.template();
+        if (card.artifacts() == null || card.artifacts().isEmpty() || !(tpl.get("look") instanceof Map)) {
+            return tpl;
+        }
+        Map<String, Object> art = new LinkedHashMap<>();
+        try {
+            for (var e : card.artifacts().entrySet()) {
+                art.put("left".equals(e.getKey()) ? "l" : "r", Map.of(
+                        "u", storage.presignDownload(e.getValue().storageKey(), glbUrlTtl).toString(),
+                        "h", e.getValue().rawRgbaSha256()));
+            }
+        } catch (RuntimeException e) {
+            log.debug("꾸미기 cache 주소 서명 실패 ({}): {}", card.assetId(), e.getMessage());
+            return tpl; // 색만
+        }
+        Map<String, Object> look = new LinkedHashMap<>((Map<String, Object>) tpl.get("look"));
+        look.put("art", art);
+        Map<String, Object> copy = new LinkedHashMap<>(tpl);
+        copy.put("look", look);
+        return copy;
     }
 
     /** 외형 { v: 스키마, r: 리비전, p: "#RRGGBB" | null(원본 색) } */

@@ -3,14 +3,19 @@ import { makeWheel, DEFAULT_TEMPLATE } from './car.js';
 import { chassisOf, chassisTemplate, hubStyle, makeChassisBody } from './vehicleChassis.js';
 import { loadGlb, toonify, fitBody, wheelPolicy, showTemplateWheels } from './myVehicle.js';
 import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, readAppView } from './vehicleAppearance.js';
-import { buildChassisColoredBody, disposeCustomizedBody } from '../vehicle/vehicleAppearance.js';
+import { buildChassisColoredBody, buildCustomizedBody, disposeCustomizedBody } from '../vehicle/vehicleAppearance.js';
+import { decodeVerified, fetchBytes, sharedTemplate } from '../vehicle/template.js';
+import { chassisTemplateFor } from '../vehicle/chassisSides.js';
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const FINISHES = new Set(['matte', 'glossy', 'metallic']);
 // 섬 카드 tpl.look { b, s, f, k } (절차형 차의 장착 꾸미기 색) → { bodyColor, secondaryColor, finish, key } · 이상하면 null (기본색)
 export function readLook(look) {
   if (!look || !HEX.test(look.b) || !HEX.test(look.s)) return null;
-  return { bodyColor: look.b, secondaryColor: look.s, finish: FINISHES.has(look.f) ? look.f : 'matte', key: String(look.k ?? `${look.b}${look.s}${look.f}`) };
+  const side = (a) => (a && typeof a.u === 'string' && /^[0-9a-f]{64}$/.test(a.h) ? { url: a.u, hash: a.h } : null);
+  const l = side(look.art?.l), r = side(look.art?.r);
+  return { bodyColor: look.b, secondaryColor: look.s, finish: FINISHES.has(look.f) ? look.f : 'matte', key: String(look.k ?? `${look.b}${look.s}${look.f}`),
+    art: l && r ? { left: l, right: r } : null };
 }
 
 // ============================================================
@@ -75,8 +80,9 @@ function wheelSpec(tpl) {
 }
 
 export class RemoteCar {
-  constructor(scene, models) {
-    this.scene = scene; this.models = models;
+  // art: 스티커 그림(cache PNG) 받기 · 템플릿 — 테스트에서 바꿔 끼움
+  constructor(scene, models, art = { load: fetchBytes, template: sharedTemplate }) {
+    this.scene = scene; this.models = models; this.art = art;
     this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.root.visible = false;
     this.body = null; this.wheels = [];
     this.key = null; this.token = 0; this.modelId = null; this.disposed = false;
@@ -122,6 +128,22 @@ export class RemoteCar {
     this.swapBody(look ? buildChassisColoredBody(bodyClass, grade, look) : makeChassisBody(bodyClass, OTHER_COLOR, { grade }));
     const a = chassisTemplate(bodyClass, DEFAULT_TEMPLATE, grade).attachment;
     this.setWheels(a.wheels, a.wheelRadius, a.hub);
+    if (look?.art) this.artReady = this.useArt(bodyClass, grade, look, this.token);
+  }
+
+  // 스티커: 서버가 확인해 다시 저장한 합성 cache PNG(그 차종으로 합성) 두 면을 받아 해시를 확인하고 차체 옆면에 붙인다.
+  //  원본 업로드는 받지 않는다. 늦게 온 결과(그사이 차 · 꾸미기 바뀜)는 버리고, 실패하면 색만 남긴다
+  async useArt(bodyClass, grade, look, token) {
+    try {
+      const template = chassisTemplateFor(bodyClass, await this.art.template());
+      const [left, right] = await Promise.all([look.art.left, look.art.right].map(async (s) =>
+        decodeVerified('remote decal', await this.art.load(s.url), s.hash, template.size)));
+      if (token !== this.token || this.disposed) return false;
+      this.swapBody(buildCustomizedBody(template, { ...look, decals: [] }, { left: left.data, right: right.data }, { grade }));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   setWheels(wheels, r, hub) {

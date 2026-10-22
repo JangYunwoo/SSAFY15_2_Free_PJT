@@ -56,7 +56,7 @@ test('PATCH / DELETE / active PUT carry the version in the body or ?version=', a
   assert.deepEqual(reqs[1].body, { version: 4, name: '새 이름' });
   assert.equal(reqs[2].body, undefined);
   assert.deepEqual(reqs[3].body, { customizationId: 'c-1', version: 5 });
-  assert.deepEqual(reqs[4].body, { version: 5, fileId: 'f-9', rawRgbaSha256: 'ab' });
+  assert.deepEqual(reqs[4].body, { version: 5, fileId: 'f-9', rawRgbaSha256: 'ab', bodyClass: 'OPEN' }); // 7단계: 합성한 차종
   assert.deepEqual(reqs[5].body, { fileId: 'f-2' });
   for (const r of reqs.slice(0, 2)) assert.equal(r.headers['Idempotency-Key'], undefined);
   assert.throws(() => api.patchCustomization('c-1', { data: doc }), TypeError);

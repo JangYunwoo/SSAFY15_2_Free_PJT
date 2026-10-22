@@ -3,8 +3,7 @@
 //  active-vehicle 응답의 activeCustomization(JSON 정본) → 검사 → 템플릿·upload decal 받기(해시 확인) → 합성 → 3D 차체
 //  - 같은 preset·version 은 한 번만 만든다 (GLB 캐시와 같은 생각: signed URL 은 매번 달라도 id+version 은 같음)
 //  - 실패는 기억하지 않는다 (다음 장착 때 다시)
-//  - 차종(성능 모델 bodyClass · grade)이 OPEN 이 아니면 그 차종 차체에 차체색·보조색만 입힌다
-//    (옆면 스티커 템플릿은 아직 seoul-car 뿐 · 차종별 스티커는 다음 단계)
+//  - 차종(성능 모델 bodyClass · grade)이 OPEN 이 아니면 그 차종 차체 + 그 차종 옆면 템플릿으로 스티커 (chassisSides.js)
 // ============================================================
 import { validateCustomization } from './schema.js';
 import { defaultCustomization, MANIFEST } from './customization.js';
@@ -12,6 +11,8 @@ import { fetchBytes, loadUploadDecals, sharedTemplate } from './template.js';
 import { compositeBoth } from './compositor.js';
 import { buildChassisColoredBody, buildCustomizedBody } from './vehicleAppearance.js';
 import { chassisOf } from '../game/vehicleChassis.js';
+import { chassisTemplateFor } from './chassisSides.js';
+import { decalFit, fitMessage } from './decalFit.js';
 
 const fail = (code, message) => Object.assign(new Error(message), { code });
 
@@ -41,10 +42,23 @@ export async function composeLook(detail, { templateLoader = sharedTemplate, loa
   return { template, doc, sides: compositeBoth(template, doc, { uploads }) };
 }
 
-/** 차종 차(OPEN 아님): 스티커 합성 없이 JSON 검사만 하고 색을 입힌다 */
-export async function chassisLook(detail, chassis) {
-  const { doc } = checkedLook(detail);
-  return buildChassisColoredBody(chassis.bodyClass, chassis.grade, doc);
+/**
+ * 차종 차(OPEN 아님): 그 차종 옆면 템플릿으로 스티커까지 합성해 그 차체에 붙인다.
+ * 스티커가 없으면 색만. 스티커가 이 차종에 맞지 않으면(창·바퀴·범퍼에 가림) 스티커 없이 색만 입히고 이유를 남긴다
+ * (서버가 비호환 장착을 막지만, 그 전에 저장된 꾸미기 · 차종 변경 경합에서도 엉뚱한 자리에 그리지 않게)
+ */
+export async function chassisLook(detail, chassis, { templateLoader = sharedTemplate, loadBytes = fetchBytes } = {}) {
+  const { doc, decalFiles } = checkedLook(detail);
+  if (!doc.decals.length) return buildChassisColoredBody(chassis.bodyClass, chassis.grade, doc);
+  const fit = decalFit(doc, chassis.bodyClass, decalFiles);
+  if (!fit.ok) {
+    const g = buildChassisColoredBody(chassis.bodyClass, chassis.grade, doc);
+    g.userData.decalBlocked = { bodyClass: chassis.bodyClass, problems: fit.problems, message: fitMessage(chassis.bodyClass, fit) };
+    return g;
+  }
+  const template = chassisTemplateFor(chassis.bodyClass, await templateLoader());
+  const uploads = await loadUploadDecals(doc, decalFiles, { loadBytes });
+  return buildCustomizedBody(template, doc, compositeBoth(template, doc, { uploads }), { grade: chassis.grade });
 }
 
 const MAX = 4;
@@ -54,7 +68,7 @@ export function loadProceduralBody(detail, opts = {}) {
   const key = `${lookOf(detail).key}|${chassis.bodyClass}|${chassis.grade}`;
   let hit = cache.get(key);
   if (hit) { cache.delete(key); cache.set(key, hit); return hit; }
-  hit = chassis.bodyClass !== 'OPEN' ? chassisLook(detail, chassis)
+  hit = chassis.bodyClass !== 'OPEN' ? chassisLook(detail, chassis, opts)
     : composeLook(detail, opts).then(({ template, doc, sides }) => buildCustomizedBody(template, doc, sides));
   hit.catch(() => cache.delete(key));
   cache.set(key, hit);

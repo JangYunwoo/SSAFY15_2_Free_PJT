@@ -73,6 +73,7 @@
     "JOB_LEASE_LOST": { "status": 409, "worker": "internal" },
     "PRESET_LIMIT": { "status": 409 },
     "INCOMPATIBLE_TEMPLATE": { "status": 422 },
+    "CHASSIS_INCOMPATIBLE": { "status": 409, "details": "bodyClass, decalIndex, side, reason, visibleRatio, problems", "note": "templates/chassis-sides.v1.json fit 규칙. 장착 · 장착 preset 수정 · 차종 모델 적용" },
     "INVALID_STATE_TRANSITION": { "status": 422 },
     "ANALYSIS_IN_PROGRESS": { "status": 409, "note": "사용자당 진행 중 분석 1개" },
     "IMAGE_QUALITY_TOO_LOW": { "status": 422, "worker": "user", "reason": "blur | dark | overexposed" },
