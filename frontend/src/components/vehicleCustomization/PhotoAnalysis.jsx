@@ -7,6 +7,7 @@ import {
 } from '../../vehicle/customizationApi.js';
 import { TEMPLATE_CODE, TEMPLATE_VERSION } from '../../vehicle/customization.js';
 import { checkPhoto } from './imageFiles.js';
+import { STYLE_NOTE, chassisHintText, splitCandidates } from '../../vehicle/photoDesign.js';
 
 // ============================================================
 //  📷 실차 사진으로 꾸미기 초깃값 만들기
@@ -133,19 +134,30 @@ export default function PhotoAnalysis({ vehicleAssetId, onPick, disabled }) {
   );
 }
 
-// 분석 후보: 대표색 등. 고르면 편집기에 저장 전 사본으로 열린다 (source image)
+// 분석 후보 (10단계: 서울섬풍 디자인 3종을 먼저, 사진 색 그대로는 아래에).
+// 고르면 편집기에 저장 전 사본으로 열린다 (source image) — 저장하기 전에는 서버 정본이 바뀌지 않음
 export function CandidatePicker({ candidates, onPick, onAgain }) {
   if (!candidates.length) return <p className="garage-note">후보를 만들지 못했어요. <button type="button" className="btn" onClick={onAgain}>다른 사진</button></p>;
+  const { designs: designsMade, analysis } = splitCandidates(candidates);
+  const card = (c) => (
+    <button key={c.candidateId} type="button" className="vc-candidate" onClick={() => onPick(c)}>
+      <span className="vc-cand-swatch" style={{ background: `linear-gradient(135deg, ${c.customization.bodyColor} 62%, ${c.customization.secondaryColor} 62%)` }} />
+      <b>{c.label}</b>
+      {STYLE_NOTE[c.metrics?.style] && <small>{STYLE_NOTE[c.metrics.style]}</small>}
+      {c.metrics?.confidence != null && <small>확신 {Math.round(c.metrics.confidence * 100)}%</small>}
+      <em>이걸로 꾸미기</em>
+    </button>
+  );
+  const hint = chassisHintText(candidates[0]?.metrics);
   return (
-    <div className="vc-candidates">
-      {candidates.map((c) => (
-        <button key={c.candidateId} type="button" className="vc-candidate" onClick={() => onPick(c)}>
-          <span className="vc-cand-swatch" style={{ background: `linear-gradient(135deg, ${c.customization.bodyColor} 62%, ${c.customization.secondaryColor} 62%)` }} />
-          <b>{c.label}</b>
-          {c.metrics?.confidence != null && <small>확신 {Math.round(c.metrics.confidence * 100)}%</small>}
-          <em>이걸로 꾸미기</em>
-        </button>
-      ))}
+    <div className="vc-candidates-wrap">
+      {hint && <p className="garage-note">{hint}</p>}
+      {designsMade.length > 0 && <div className="vc-candidates" aria-label="서울섬풍 디자인">{designsMade.map(card)}</div>}
+      {candidates[0]?.metrics?.designFallback && <p className="garage-note">디자인을 만들지 못해 사진 색 그대로의 결과만 보여 드려요.</p>}
+      {analysis.length > 0 && <>
+        <small className="vc-cap">사진 색 그대로</small>
+        <div className="vc-candidates" aria-label="사진 색 그대로">{analysis.map(card)}</div>
+      </>}
       <button type="button" className="btn" onClick={onAgain}>다른 사진</button>
     </div>
   );

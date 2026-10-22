@@ -74,7 +74,7 @@ public class PropertyService {
      * 매 구매는 새 property_instances 행이고, 수익 커서는 지금(DB 시각)에서 시작한다.
      */
     public Map<String, Object> buyParcel(UUID p, UUID parcelId, UUID op) {
-        var parcel = db.sql("SELECT base_price, sale_status, property_type FROM property_parcels WHERE id=? FOR UPDATE")
+        var parcel = db.sql("SELECT base_price, sale_status, property_type FROM property_parcels WHERE id=? AND property_class<>'SHOP' FOR UPDATE")
                 .param(parcelId).query((rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3)}).optional()
                 .orElseThrow(() -> new ApiProblem(404, "PARCEL_NOT_FOUND", "없는 집입니다."));
         long price = (long) parcel[0];
@@ -121,7 +121,7 @@ public class PropertyService {
     /** 지금 보유 중인 부동산 수 (보유 한도용). SUSPENDED 도 센다. */
     public long heldCount(UUID p) {
         return db.sql("""
-            SELECT count(*) FROM owned_assets oa JOIN property_instances pi ON pi.owned_asset_id = oa.id AND pi.released_at IS NULL
+            SELECT count(*) FROM owned_assets oa JOIN property_instances pi ON pi.owned_asset_id = oa.id AND pi.released_at IS NULL JOIN property_parcels pp ON pp.id=pi.parcel_id AND pp.property_class<>'SHOP'
             WHERE oa.owner_player_id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status IN ('ACTIVE','SUSPENDED')
             """).param(p).query(Long.class).single();
     }

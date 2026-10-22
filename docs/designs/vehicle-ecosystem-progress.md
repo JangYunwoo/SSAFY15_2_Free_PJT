@@ -13,8 +13,9 @@
 | 6 | 모든 차종 색상·재질 | 완료 (main 머지됨 09fb59e) | 아래 §6 | [!195](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/195) · `feat/vehicle-materials-by-chassis` |
 | 7 | 모든 차종 스티커·그림 | 완료 (main 머지됨 9058ede) | 아래 §7 | [!196](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/196) · `feat/vehicle-decals-by-chassis` |
 | 8 | 차량 편집기 통합 | 완료 (main 머지됨 a1fad4e) | 아래 §8 | [!199](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/199) · `feat/vehicle-editor-integration` |
-| 9 | 자동차 사진 업로드 안정화 | 리뷰 대기 | 아래 §9 | `feat/vehicle-photo-pipeline-hardening` |
-| 10~14 | 사진→서울섬풍 디자인 ~ 카트 마감 | 미착수 | — | — |
+| 9 | 자동차 사진 업로드 안정화 | 완료 (main 머지됨 6bceb9d) | 아래 §9 | [!206](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/206) · `feat/vehicle-photo-pipeline-hardening` |
+| 10 | 사진을 서울섬풍 디자인으로 | 리뷰 대기 | 아래 §10 | `feat/vehicle-photo-to-game-design` |
+| 11~14 | 디자인 저장·장착 ~ 카트 마감 | 미착수 | — | — |
 | 15 | 카트 트랙·싱글 모드 확장 | 완료 (main 머지됨 af19700) | 아래 §15 | [!198](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/198) · `feat/kart-tracks-and-modes` |
 | 16~19 | 오픈월드 레이스 ~ 아이템전·시즌 | 진행 중 (별도 작업) | — | — |
 
@@ -368,3 +369,44 @@ API: 접수 본문 `rightsConfirmed` 가 필수가 됐다(예전 클라이언트
 - 로고 · 번호판 · 얼굴: 후보는 색 · 마감 · 기본 스티커(stock)만 담고 사진 픽셀을 디자인에 옮기지 않는다(worker · 서버가 upload 스티커를 거절). 사진 안에서 번호판 등을 찾아 지우는 검출은 없다 — 원본은 끝나면 1시간 안에 지워진다.
 - 가림 판정은 규칙 기반이다(사람 · 기둥이 차와 같은 색이면 못 잡을 수 있음). 사진에 따라 "여러 대" · "차를 찾지 못함" 으로 나올 수 있다.
 - 3D 생성(`generationApi.watchJob`)의 상태 감시도 같은 계정 전환 판정을 쓰는지는 이번 범위 밖이라 확인만 필요 (13단계 출시 검증 항목).
+
+## 10단계: 사진을 서울섬풍 차량 디자인으로 변환 (2026-10-22)
+
+9단계가 main 에 머지된 뒤(6bceb9d) main 위에서 시작했다.
+
+### 사용자에게 보이는 변화
+
+- 자동차 사진을 분석하면 **서울섬풍 디자인 3종**이 먼저 나온다: **서울 장난감**(섬 팔레트 색 · 무광 · 발바닥/하트 스티커) · **레이싱**(더 선명한 차체 · 대비 보조색 · 유광 · 보조색 레이스 줄무늬, 사진에 줄무늬가 있으면 그 높이) · **미래형**(밝고 옅은 펄 차체 · 반대 색상 네온 보조색 · 메탈릭 · 번개). 아래에 "사진 색 그대로"(기존 색상 분석: 대표색 · 줄무늬)가 남는다.
+- 실제 차를 복제하지 않는다: 모양은 섬 차종 템플릿 5종 중 하나, 사진에서는 색 · 단순 무늬 · 차종 후보만 가져온다. 스티커는 기본(stock) 스티커만이라 로고 · 번호판 · 글자 · 얼굴은 들어가지 않는다. 성능(차종 모델)은 바꾸지 않는다.
+- **차종 후보**: 윤곽 비율(길이/높이 · 지붕 길이)로 "사진 속 차는 SUV 같아요 (확신 82%)" 를 보여 주고, 스티커는 그 차종의 창 · 바퀴 · 범퍼를 피해 붙인다. 확신이 낮으면(50% 미만) 기본 차종(오픈카) 기준으로 만들고 이유를 말한다.
+- 후보를 고르면 편집기에 **저장 전 사본**으로 열린다(서버 정본은 저장해야 바뀜). 사진 속 차종의 모델을 가지고 있으면 "○○(으)로 바꾸기" 를 제안한다(강제하지 않음).
+- 디자인을 만들다 실패하면 사진 색 그대로 후보만 보여 주고 그렇다고 알려 준다.
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `ai-worker/.../vehicle_image/design.py` (신규) | `chassis_hint`(윤곽 → 차종 · 신뢰도 · 낮으면 OPEN + `low-confidence`), 7단계 맞음 판정의 Python 이식(`visible_ratio`, 같은 `chassis-sides.v1.json`), `designs`(3종 · 스티커는 맞을 때까지 위아래로 한 번 옮기고 안 되면 뺌), `DESIGN_VERSION` |
+| `ai-worker/.../vehicle_image/candidates.py` · `pipeline.py` | 후보 = 대표색(+줄무늬) + 디자인 3종 (최대 5, 계약 그대로). `metrics.style` · 차종 후보 · `designVersion`. 디자인 실패 시 대표색만 + `designFallback`. 예전 선명하게 · 게임 팔레트 · 단순하게 후보는 디자인으로 합침 |
+| `shared/vehicle-customization/fixtures/photo-design-candidates.v1.json` · `tools/build_design_fixtures.py` (신규) | worker 가 실제로 만든 후보 — worker(같은지) · 프런트(편집기가 여는지) · 백엔드(complete 가 받는지) 공통 정답 |
+| `frontend/src/vehicle/photoDesign.js` (신규) · `PhotoAnalysis.jsx` | 디자인 / 사진 색 그대로 나눠 보이기, 차종 후보 문구, 실패 대체 안내 |
+| `frontend/src/components/vehicleCustomization/VehicleCustomizationPanel.jsx` | 후보를 열 때 사진 속 차종으로 바꾸기 제안(가진 모델만) |
+
+백엔드 · DB · API 변경 없음 (후보 형식 · 계약은 그대로: 추가 정보는 `metrics` 안).
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| worker `test_vehicle_image_design.py` (8) | **Python 판정 = 프런트가 만든 210 사례(보이는 비율까지 같음)** · 윤곽 비율로 차종 · 확신 낮으면 OPEN + 이유 · 빈 윤곽 · 모든 디자인 스티커가 그 차종에서 보임 · 5차종 어느 것으로 맞춰도 3종 모두 스티커 자리를 찾음 · shared fixture = 지금 출력 · 같은 사진 같은 결과 · 디자인 실패 → 대표색만 + `designFallback` · 성능 · 사진 픽셀을 담지 않음 |
+| worker `test_vehicle_image_pipeline.py` (갱신) | 후보 순서 · 라벨 · 디자인 3종 특성(팔레트/무광 · 선명/유광/줄무늬 · 밝음/옅음/메탈릭) · 정답 사진 사례는 색 분석 후보 기준 |
+| worker 전체 | 299 통과 |
+| `tests/vehiclePhotoDesign.test.js` (3) | 사진마다 디자인 3종 + 대표색 · 모두 Customization v1 · stock 스티커만 · 편집기에서 열고 고치고 되돌리기(source → mixed) · 힌트 차종에 맞음 · 그 차종 템플릿으로 합성 · 차종 후보 문구 |
+| backend `VehicleImageJobApiTest` (+1 `디자인_후보_수락`, 16건) | worker 실제 후보 5개를 complete 가 받음 · 순서 · metrics 유지 · 고르기 전 꾸미기 그대로 |
+| backend 전체 `./gradlew test` | 615 통과 (실패 · 오류 0) |
+| `npm test` 전체 · build · 스모크 | 653 중 652 (기존 도로 계획 시간 1건) · 성공 · 23/23 |
+
+### 알려진 제한
+
+- 차종 후보는 윤곽 비율 규칙이라 사진 각도(옆모습이 아닌 사진)에 약하다. 그래서 확신 50% 미만은 오픈카로 둔다. 시험 사진(그린 차)은 경차 비율이지만 확신 30% 라 오픈카다.
+- 디자인 스티커 위치는 차종별로 고정 규칙(+ 맞을 때까지 한 번 이동)이다. 사진의 무늬 자리를 따라가는 것은 레이싱 줄무늬 높이뿐이다.

@@ -23,6 +23,7 @@ from typing import Any, Callable
 import numpy as np
 
 from .candidates import JobTarget, build_candidates
+from .design import chassis_hint
 from .color import srgb8_to_lab
 from .contract import Contract, PhotoLimits
 from .errors import AnalysisFailure
@@ -106,7 +107,9 @@ def analyze(
         )
 
     on_stage("GENERATING")
-    candidates = build_candidates(style, target, contract, coverage=foreground.coverage, confidence=confidence)
+    # 차종 후보는 윤곽 비율에서만 (사진 속 차를 복제하지 않고 섬 차종 템플릿 중 하나로)
+    hint = chassis_hint(foreground.mask)
+    candidates = build_candidates(style, target, contract, coverage=foreground.coverage, confidence=confidence, hint=hint)
     analysis = {
         "version": ANALYSIS_VERSION,
         "input": working.metadata,
