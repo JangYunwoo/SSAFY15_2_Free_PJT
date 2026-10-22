@@ -3,7 +3,7 @@
 2026-10-21 · 서울섬 자동차 콘텐츠 13단계 중 **3단계** 산출물 · 상태: 확정 (개정 2판)
 
 > 구현(2026-10-21): 데이터·API·상점·주행 연결은 `V41__vehicle_models.sql` · `vehiclemodel/*` · `frontend/src/game/vehicleModels.js` · `VehicleModelShop.jsx`.
-> 스펙과 달라진 점(차종 기본값 테이블 · 내구도 추가 · 광장 배율 미적용 · 거래 차 성능 단순화)은 [`drawn-vehicle.md` §4.1](drawn-vehicle.md) 에 있다.
+> 스펙과 달라진 점(차종 기본값 테이블 · 내구도 추가 · 거래 차 성능 단순화)은 [`drawn-vehicle.md` §4.1](drawn-vehicle.md) 에 있다.
 
 2단계 [`vehicle-visual-style-spec.md`](vehicle-visual-style-spec.md)에서 정한 차종 5개(`OPEN`·`KEI`·`SEDAN`·`SUV`·`SPORTS`)에
 **등급 4단계·주행 성능·가격·성장 시간**을 숫자로 못 박는다. 5단계 주행 구현자는 §3·§4 표를 그대로 코드에 넣는다.

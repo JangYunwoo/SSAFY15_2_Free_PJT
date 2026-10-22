@@ -157,9 +157,11 @@ export class Car {
     const thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     const steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     const boost = isShiftHeld(keys);
-    // 정상 속도: 시멘트 차도(roadClass) · 광장 · 다리. 황토 보행로(T.PATH)·풀밭은 비포장 속도
-    const road = this.world.map.roadSpeedAt(this.pos.x, this.pos.z);
-    const maxV = carSpeedLimit(P, { turbo: boost, road });
+    // 노면: 시멘트 차도(roadClass)·다리 = 정상, 광장 = 차종 plaza 배율, 황토 보행로(T.PATH)·풀밭 = 비포장 배율
+    const m = this.world.map;
+    const surface = m.surfaceAt ? m.surfaceAt(this.pos.x, this.pos.z) : (m.roadSpeedAt(this.pos.x, this.pos.z) ? 'road' : 'offroad');
+    const road = surface !== 'offroad';
+    const maxV = carSpeedLimit(P, { turbo: boost, surface });
     if (thr > 0) this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? P.accel : 3));
     else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * P.brake) : Math.max(-P.reverse, this.v - dt * 6);
     else { this.v *= Math.exp(-dt * (road ? P.coast : P.coast * 2.5)); if (Math.abs(this.v) < 0.05) this.v = 0; }
@@ -181,7 +183,7 @@ export class Car {
     }
     this.sync(dt, t);
     const [sx, sy, sz] = this.tpl.attachment.seat, rx = hz, rz = -hx;
-    return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, road };
+    return { x: this.pos.x + (rx * sx + hx * sz) * ACTOR, y: this.root.position.y + sy * ACTOR, z: this.pos.z + (rz * sx + hz * sz) * ACTOR, heading: this.heading, speed: this.v, road, surface };
   }
 
   // 모양 맞추기: 땅 높이 · 비탈이면 앞뒤로 기울기 · 바퀴 굴리기 · 앞바퀴 꺾기
