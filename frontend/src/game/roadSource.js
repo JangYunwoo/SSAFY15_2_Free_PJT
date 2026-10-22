@@ -26,6 +26,7 @@ export const SRC_SIMPLIFY = 1.5;   // 실제 도로 단순화 (칸)
 export const BRIDGE_NEAR = 30;     // 다리 잇는 대로가 4차선인 구간 (다리 끝에서, 칸)
 export const MIN_PIECE = 4;        // 이보다 짧게 잘린 조각은 버림 (칸)
 export const CONNECTOR_MAX = 8;    // 연결로 길이 기준 (넘으면 보고)
+export const SNAP_R = 3, SNAP_END = 1.5, SNAP_SKIP = 2.5; // 잇는 길·연결로 끝을 도로 중심선에 붙이는 거리 · 도로 끝점으로 붙이는 거리 · 붙인 끝에서 건너뛸 수 있는 점 거리
 const STEP = 0.25;
 
 // 지천 보존 칸 (roadPlan.streamGuard 와 같은 칸)
@@ -168,6 +169,41 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
     const pts = simplify(tiles.map((k) => [(k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ]), real >= 0.6 ? 0.7 : 0.45);
     return { pts, real, L: len(pts) };
   };
+  // a → b 곧은 선이 지나갈 수 있는 칸(또는 이미 깐 도로 칸)만 지나는지
+  const clearLine = (a, b) => {
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP);
+    for (let j = 0; j <= n; j++) {
+      const [tx, tz] = tileOf(a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n);
+      if (tx < 0 || tz < 0 || tx >= NX || tz >= NZ) return false;
+      const k = tz * NX + tx;
+      if (!walk(k) && !paveOk(k)) return false;
+    }
+    return true;
+  };
+  // 잇는 길·연결로 끝(칸 가운데)을 닿는 도로 중심선 위로: SNAP_R 안의 가장 가까운 점, 그 도로 끝에서 SNAP_END 안이면 끝점 그대로
+  //  (칸 가운데 끝점이 이어 붙는 도로 중심선과 어긋나 계단처럼 꺾이고 중앙선이 끊겨 보이지 않게 · 끝점이 같으면 같은 이음으로 봄)
+  const snapEnd = (pts, first, ids) => {
+    const i = first ? 0 : pts.length - 1, p = pts[i];
+    let best = null;
+    for (const id of ids) {
+      const r = roads[id];
+      if (!r || r.kind === 'bridge') continue;
+      for (let j = 0; j < r.points.length - 1; j++) {
+        const a = r.points[j], b = r.points[j + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+        const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)), q = [a[0] + dx * u, a[1] + dz * u], d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (d <= SNAP_R && (!best || d < best.d)) best = { d, q, r };
+      }
+    }
+    if (!best) return pts;
+    let q = best.q;
+    for (const e of [best.r.points[0], best.r.points.at(-1)]) if (Math.hypot(e[0] - q[0], e[1] - q[1]) <= SNAP_END) q = e.slice();
+    if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.05) return pts;
+    // 원래 끝(닿은 칸 가운데)은 두고 중심선 위 점을 하나 더 이음 → 닿은 칸은 그대로 덮고 끝은 중심선에서 만남
+    //  그 사이 점은 건너뛰어도 지나갈 수 있는 칸만 지나면 뺌 (칸 가운데로 옆걸음했다가 돌아오는 꺾임이 남지 않게)
+    let out = first ? [q, ...pts] : [...pts, q].reverse();
+    while (out.length > 2 && Math.hypot(out[1][0] - q[0], out[1][1] - q[1]) <= SNAP_SKIP && clearLine(out[0], out[2])) out.splice(1, 1);
+    return first ? out : out.reverse();
+  };
   // 도로 덩어리: 그린 도로 칸 + 강변 전용 띠(건널목 포함) — 띠는 다리 끝·강변을 잇는 큰길로 봄
   const components = () => {
     const on = new Int32Array(N).fill(-1), owner = new Int32Array(N).fill(-1);
@@ -197,7 +233,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
       if (groups[gi].tiles.length === Math.max(...groups.map((g) => g.tiles.length))) continue; // 가장 큰 덩어리
       const [end, prev] = search(groups[gi].tiles, (k) => comp[k] >= 0 && comp[k] !== gi, 70);
       if (end >= 0) {
-        const { pts, real, L } = toPath(end, prev);
+        const { pts: raw, real, L } = toPath(end, prev), pts = snapEnd(snapEnd(raw, true, groups[comp[end]].roads), false, groups[gi].roads); // 닿은 덩어리 · 출발 덩어리의 도로에만 // 닿은 덩어리 · 출발 덩어리의 도로에만
         if (pts.length >= 2) {
           push({ kind: 'link', name: real >= 0.6 ? '실제 하위 도로' : '인공 연결로', grade: 'link', real: real >= 0.6, lanes: 2, halfWidth: HALF[RC.LOCAL], points: pts });
           report.links.push(`${[...groups[gi].roads].map((i) => roads[i]?.name).filter(Boolean).slice(0, 2).join('·') || '조각'} → ${real >= 0.6 ? '실제 하위 도로' : '인공 연결로'} ${L.toFixed(1)}칸 (실제 ${Math.round(real * 100)}%)`);
@@ -215,8 +251,8 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
   }
 
   // ---------- 연결로: 출입구·역 출구·다리 끝마다 가장 가까운 도로까지 (실제 하위 도로가 있으면 그 길로) ----------
-  const onRoad = new Uint8Array(N), deck = new Uint8Array(N); // deck: 한강 다리 상판 (다리 끝 연결로의 도착으로 치지 않음)
-  for (const rd of roads) for (const k of rasterizeRoad(rd)) { onRoad[k] = 1; if (rd.kind === 'bridge') deck[k] = 1; }
+  const onRoad = new Uint8Array(N), deck = new Uint8Array(N), owner = new Int32Array(N).fill(-1); // deck: 한강 다리 상판 (다리 끝 연결로의 도착으로 치지 않음)
+  roads.forEach((rd, i) => { for (const k of rasterizeRoad(rd)) { onRoad[k] = 1; owner[k] = i; if (rd.kind === 'bridge') deck[k] = 1; } });
   for (let k = 0; k < N; k++) if (map.express[k] === EX.CROSS) onRoad[k] = 1;
   const starts = [];
   for (const d of map.doors || []) starts.push({ what: `출입구 ${d.id}`, x: d.x, z: d.z });
@@ -239,12 +275,12 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
     if (src.some(hit)) { report.connectors.push({ what: s.what, len: 0 }); continue; }
     const [end, prev] = src.length ? search(src, hit, 160) : [-1];
     if (end < 0) { report.connectors.push({ what: s.what, len: null }); continue; }
-    const { pts, real, L } = toPath(end, prev);
+    const { pts: raw, real, L } = toPath(end, prev), pts = owner[end] >= 0 ? snapEnd(raw, true, [owner[end]]) : raw; // 닿은 도로에만 · 출입구·역·다리 끝 쪽은 그대로
     report.connectors.push({ what: s.what, len: +L.toFixed(1), real: real >= 0.6 });
     if (L > CONNECTOR_MAX) report.long.push(`${s.what} ${L.toFixed(1)}칸 (${real >= 0.6 ? '실제 하위 도로' : '인공'})`);
     if (pts.length >= 2) {
       push({ kind: 'connector', name: `연결로 (${s.what})`, grade: 'connector', real: real >= 0.6, lanes: 2, halfWidth: HALF[RC.LOCAL], points: pts });
-      for (const k of rasterizeRoad(roads.at(-1))) onRoad[k] = 1;
+      for (const k of rasterizeRoad(roads.at(-1))) { onRoad[k] = 1; if (owner[k] < 0) owner[k] = roads.length - 1; }
     }
   }
   // 자르고 꺾은 뒤의 끝점으로 번호·이음 이름을 다시
