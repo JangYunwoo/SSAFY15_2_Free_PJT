@@ -1721,6 +1721,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function frame(ts) {
     timer.update(ts);
     const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
+    // 차에 탄 동안 내 캐릭터는 숨기고 차만 보이게. 매 프레임 car.driving 에 맞추므로 어떤 길로 내려도(내리기·모드 변경·로그아웃) 바로 다시 보임
+    avatar?.setRiderHidden(mode === 'world' && car.driving);
     if (mode === 'title') {
       // 소개 장면이 바뀌면 그쪽으로 천천히 날아가며, 늘 조금씩 돌아봄
       const k = 1 - Math.exp(-dt * 1.1);
