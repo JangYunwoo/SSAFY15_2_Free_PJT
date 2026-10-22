@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { SeoulMap, T, WK, NX, NZ, HX, HZ, GU, W, WXZ, GANGDONG_PIER_TARGET, GANGWON_ISLAND, onGangwonIsland } from '../src/game/seoulMap.js';
 import { NZ_BASE, RIVER_D } from '../src/game/mapConst.js';
 import { isNortheastSeaTile } from '../src/game/gangwonNav.js';
+import { onFarmIsland } from '../src/game/farmIsland.js';
 import { cabPlaces } from '../src/game/cabDestinations.js';
 import { CASINO_COLLIDER, CASINO_GROUND_OFFSET, CASINO_INTERACTION, prepareCasinoScene } from '../src/game/gangwonCasino.js';
 import { CASINO_MACHINES, CASINO_ROOM, CASINO_SLOT_BANKS, CASINO_SLOT_COLLIDERS, CASINO_SLOT_INTERACTION, CASINO_TABLES, CASINO_ZONE_WALL, CasinoInterior } from '../src/game/casinoInterior.js';
@@ -36,6 +37,7 @@ test('eastern ocean extends the map without shifting Seoul, and the larger islan
   for (let tz = 0; tz < NZ; tz++) for (let tx = 396; tx < NX; tx++) {
     const px = tx + 0.5 - HX, pz = tz + 0.5 - HZ, k = m.i(tx, tz);
     if (onGangwonIsland(px, pz)) assert.notEqual(m.tile[k], T.WATER, `island ${px},${pz}`);
+    else if (onFarmIsland(px, pz)) continue; // 농장섬은 tests/farmIsland.test.js 에서 검사
     else { assert.equal(m.tile[k], T.WATER, `ocean ${px},${pz}`); assert.equal(m.wk[k], WK.OUT); }
   }
   assert.equal(m.tile[at(0, 0)], new SeoulMap().tile[at(0, 0)]);
