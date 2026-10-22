@@ -187,7 +187,6 @@ function buildTrackMeshes(world, S) {
     mesh.position.set(p.x, p.h - 0.3 - hgt / 2 + 0.3, p.z); scene.add(mesh);
     world.bridgePiers?.push({ x0: p.x - 0.3, x1: p.x + 0.3, z0: p.z - 0.3, z1: p.z + 0.3 });
   }
-  for (let i = 0; i < N; i += 12) { const s = S[i]; world.glowSpots?.push([s.x - s.tz * 1.05, s.h + 0.35, s.z + s.tx * 1.05, 1.1, '#b7f0a0']); }
   // 걸어서 고가 비탈을 뚫고 지나가지 않게 (고가 밑 도로는 비워 둠)
   for (const c of colliders) world.addCollider({ type: 'c', x: c.x, z: c.z, r: c.r });
 }
@@ -207,7 +206,7 @@ function buildStation(world, st, s) {
   const sign = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 0.08), [wood, wood, wood, wood, toonMat({ map: tex }), toonMat({ map: tex })]);
   sign.position.set(0, 2.7, 0); g.add(sign);
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), basic({ color: '#ffe7a8' })); bulb.position.set(0, 2.05, 0.6); g.add(bulb);
-  world.glowSpots?.push([cx, 2.05, cz, 2.6, '#ffb867']);
+  world.glowSpots?.push([cx, 2.05, cz, 2.6, '#ffb867', [cx, cz]]);
   world.signSpots.push({ x: cx, z: cz, r: 3.5 });
   world.interactables.push({ x: cx, z: cz, r: 2.6, label: `${st.name}역 · 초록 순환열차 타기`, kind: 'subway', station: st.id });
 }
