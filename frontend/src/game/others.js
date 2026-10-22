@@ -6,6 +6,7 @@
 //  - 가게 안 · 미니게임 · 열차 안에 있는 주민은 섬에서 안 보임 (주민 목록엔 나옴)
 //  - 주민의 차(서버가 확인한 AI 차 또는 기본 차)도 같은 식으로 따라감. 주인이 가게에 들어가도 세워 둔 차는 섬에 보임
 //    주민이 나가면(leave · 연결 끊김 · 다시 접속) 차도 같이 지움 → 유령 차가 남지 않음
+//  - 주민이 그린 탈것을 소환 중이면(dv) 그 몸통으로 그림 (RemoteCar.setDrawn)
 //  - 로그인 주민은 vk(보이스 identity = player:<uuid>)를 가짐. 접속마다 바뀌는 id 와 달리 다시 접속해도 같음
 // ============================================================
 import * as THREE from 'three';
@@ -50,6 +51,7 @@ export class Others {
     r.tag = this.makeTag(p.name);
     r.car = new RemoteCar(this.world.scene, this.models);
     r.car.setVehicle(p.v ?? null);
+    r.car.setDrawn(p.dv ?? null);
     this.list.set(p.id, r);
     this.push(r, p);
     this.publish(true);
@@ -74,6 +76,8 @@ export class Others {
   }
   // 주민이 탈 차를 바꿈 (v: { id, glb, tpl } 또는 null = 기본 차). 모르는 주민이면 무시
   vehicle(id, v) { this.list.get(id)?.car.setVehicle(v ?? null); }
+  // 주민이 그린 탈것을 소환 · 내림 · 꾸밈 (dv: { id, r } 또는 null). 모르는 주민이면 무시
+  drawn(id, dv) { this.list.get(id)?.car.setDrawn(dv ?? null); }
   // 주민 차 외형만 바뀜 { residentId, vehicleAssetId, app }. 그 주민이 지금 그 차를 탈 때 · 더 새 리비전일 때만 (RemoteCar.setAppearance)
   appearance(m) { return this.list.get(m?.residentId)?.car.setAppearance(m.vehicleAssetId, m.app) ?? false; }
   chat(id, text) { this.bubble(id, text, BUBBLE_SECS, false); }

@@ -39,6 +39,8 @@ final class Resident {
     /** 서버가 확인한 내 AI 차. null 이면 기본 차 */
     IslandVehicles.Card vehicle;
     long lastVehicle;
+    /** 서버 DB 의 소환 선택으로 확인한 그린 탈것. null 이면 없음 (있으면 보는 쪽은 AI 차 · 기본 차 대신 이것을 그림) */
+    com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService.Shared drawn;
     /** 섬에 세워 두었거나 타고 있는 차 자리. carOn=false 면 차가 안 보임 */
     boolean carOn;
     double carX;

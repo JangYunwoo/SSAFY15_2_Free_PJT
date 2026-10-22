@@ -459,8 +459,10 @@ button, input { font-family: inherit; color: inherit; }
 #clock b { font-size: 38px; line-height: 1.08; font-weight: var(--weight); }
 #clock em { font-style: normal; }
 #clock b span { font-size: 17px; }
-#pad { position: absolute; right: 24px; bottom: 150px; width: 156px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; pointer-events: auto; }
-#pad button { height: 48px; border: none; border-radius: 14px; background: var(--panel); color: var(--fg); box-shadow: var(--shadow-md); cursor: pointer; display: flex; align-items: center; justify-content: center; touch-action: none; }
+#pad { position: absolute; right: 24px; bottom: 150px; width: 156px; height: 156px; pointer-events: auto; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#pad .joystick { position: absolute; inset: 0; border-radius: 50%; background: color-mix(in srgb, var(--panel) 72%, transparent); box-shadow: var(--shadow-md); touch-action: none; }
+#pad .joystick-knob { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: var(--accent); box-shadow: var(--shadow-md); pointer-events: none; }
+#pad .pad-boost { position: absolute; left: -62px; top: calc(50% - 27px); width: 54px; height: 54px; border: none; border-radius: 50%; background: var(--panel); color: var(--fg); box-shadow: var(--shadow-md); cursor: pointer; display: flex; align-items: center; justify-content: center; touch-action: none; font-size: 20px; }
 @media (hover: hover) and (pointer: fine) { #pad { display: none; } }
 #hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--panel); border-radius: 24px; padding: 18px 28px; font-size: 20px; box-shadow: var(--shadow-lg); text-align: center; line-height: 1.6; }
 #prompt { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); pointer-events: auto; font-size: 18px; font-weight: var(--weight); background: var(--panel); border: none; border-radius: 999px; padding: 6px 20px 6px 8px; min-height: 46px; display: inline-flex; align-items: center; gap: 8px; box-shadow: var(--shadow-md); cursor: pointer; white-space: nowrap; max-width: calc(100vw - 32px); }
@@ -1593,7 +1595,8 @@ body:has(#garage) #phoneBtn { display: none; }
   #hud .hud-map-column:not(.expanded) { right: 10px; }
   #hud #clock { left: 10px; bottom: 12px; padding: 8px 12px; }
   #hud #clock small { font-size: 12px; }
-  #hud #pad { right: 10px; bottom: 108px; width: 126px; }
+  #hud #pad { right: 14px; bottom: 145px; width: 120px; height: 120px; } /* 휴대폰·E 버튼 위로 */
+  #hud #pad .joystick-knob { width: 50px; height: 50px; margin: -25px 0 0 -25px; }
   #hud #prompt { bottom: 90px; font-size: 16px; white-space: normal; }
   #hud .navigation-hud { top: auto; bottom: 270px; }
   .hud-menu-items { max-width: calc(var(--hud-width) - 146px); }

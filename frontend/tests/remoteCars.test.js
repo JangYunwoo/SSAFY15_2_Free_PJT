@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { ModelCache, RemoteCar, lerpCar, usableModel } from '../src/game/remoteCars.js';
+import { DrawnCache, ModelCache, RemoteCar, lerpCar, usableModel } from '../src/game/remoteCars.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const carMesh = () => new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.45, 4.3));
@@ -92,4 +92,57 @@ test('car poses interpolate with the short way round and snap on teleports', () 
   const far = { x: 100, z: 0, h: 0, d: false };
   assert.equal(lerpCar({ x: 0, z: 0, h: 0 }, far, 0.5), far);
   assert.equal(lerpCar({ x: 0, z: 0, h: 0 }, null, 0.5), null, 'car put away → no car');
+});
+
+// 그린 탈것: 가짜 몸통 (layout 은 윤곽이 없으면 기본 차 배치로)
+const drawnModel = () => ({ mesh: carMesh(), parts: [], aspect: 2 });
+function fakeDrawn(results) {
+  const calls = [], disposed = [];
+  const cache = new DrawnCache(
+    (id) => { calls.push(id); const r = results[id]; return r instanceof Error ? Promise.reject(r) : Promise.resolve({ id }); },
+    async ({ id }) => results[id](),
+    (m) => disposed.push(m));
+  return { cache, calls, disposed };
+}
+
+test('a resident riding a saved drawn vehicle shows that body, fetched once per id@revision', async () => {
+  const { cache, calls } = fakeDrawn({ d1: drawnModel });
+  const a = new RemoteCar(new THREE.Scene(), new ModelCache(), undefined, cache);
+  const b = new RemoteCar(new THREE.Scene(), new ModelCache(), undefined, cache);
+  const before = a.body;
+  a.setDrawn({ id: 'd1', r: 0 }); b.setDrawn({ id: 'd1', r: 0 }); a.setDrawn({ id: 'd1', r: 0 });
+  await tick(); await tick(); await tick();
+  assert.equal(calls.length, 1);
+  assert.notEqual(a.body, before);
+  assert.equal(a.body.name, 'drawn-vehicle-body');
+  assert.ok(a.wheels.length && a.wheels.every((w) => w.visible));
+});
+
+test('vehicle cards that arrive while a drawn vehicle is shown are kept for when it is put away', async () => {
+  const { cache } = fakeDrawn({ d1: drawnModel });
+  const { load } = fakeLoader({ glb: carMesh });
+  const car = new RemoteCar(new THREE.Scene(), new ModelCache(load), undefined, cache);
+  car.setDrawn({ id: 'd1', r: 0 });
+  await tick(); await tick(); await tick();
+  car.setVehicle({ id: 'car-1', glb: 'glb', tpl: { code: 'seoul-car' } });
+  assert.equal(car.body.name, 'drawn-vehicle-body', 'still the drawn body');
+  car.setDrawn(null);
+  await tick(); await tick();
+  assert.equal(car.modelId, 'car-1', 'back to the AI car card');
+});
+
+test('a drawn vehicle that cannot be fetched falls back to the normal car, and unused bodies are freed past the limit', async () => {
+  const results = { gone: new Error('404') };
+  for (let i = 0; i < 18; i++) results[`d${i}`] = drawnModel;
+  const { cache, disposed } = fakeDrawn(results);
+  const car = new RemoteCar(new THREE.Scene(), new ModelCache(), undefined, cache);
+  const base = car.body;
+  car.setDrawn({ id: 'gone', r: 0 });
+  await tick(); await tick(); await tick();
+  assert.equal(car.drawn, null);
+  assert.notEqual(car.body?.name, 'drawn-vehicle-body');
+  assert.ok(base);
+  for (let i = 0; i < 18; i++) { car.setDrawn({ id: `d${i}`, r: 0 }); await tick(); await tick(); await tick(); }
+  assert.ok(disposed.length >= 1, 'old unused drawn bodies release GPU resources');
+  car.dispose();
 });

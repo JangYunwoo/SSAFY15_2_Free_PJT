@@ -66,7 +66,7 @@ export const retryJob = (jobId) => call('POST', `/generation-jobs/${jobId}/retry
 export const saveJob = (jobId, key = jobId) => call('POST', `/generation-jobs/${jobId}/save`, undefined, key, 15000);
 
 /** 끝날 때까지 지켜본다. 일시적인 네트워크·서버 오류는 몇 번까지 참고 다시 묻는다. */
-export function watchJob(jobId, onTick, { maxErrors = 5 } = {}) {
+export function watchJob(jobId, onTick, { maxErrors = 5, get = getJob, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   let stopped = false;
   const promise = (async () => {
     let last = null, same = 0, errors = 0;
@@ -74,11 +74,12 @@ export function watchJob(jobId, onTick, { maxErrors = 5 } = {}) {
       if (stopped) return null;
       let job = null, retryAfterSeconds;
       try {
-        job = await getJob(jobId);
+        job = await get(jobId);
         errors = 0;
       } catch (e) {
         // 404·401 처럼 다시 물어도 안 바뀌는 오류는 바로 넘긴다
-        const transient = e?.status === 0 || e?.status === 429 || e?.status >= 500;
+        //  계정이 바뀐 것(SESSION_CHANGED, status 0)도 일시적이 아니다: 이전 계정의 생성 진행을 새 화면에 섞지 않게 바로 멈춘다
+        const transient = e?.code !== 'SESSION_CHANGED' && (e?.status === 0 || e?.status === 429 || e?.status >= 500);
         if (!transient || ++errors > maxErrors) throw e;
         retryAfterSeconds = Number(e?.details?.retryAfterSeconds) || 2 * errors;
       }
@@ -90,7 +91,7 @@ export function watchJob(jobId, onTick, { maxErrors = 5 } = {}) {
         last = key;
       }
       const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-      await new Promise((r) => setTimeout(r, nextPollDelay(job?.status, same, { hidden, retryAfterSeconds })));
+      await wait(nextPollDelay(job?.status, same, { hidden, retryAfterSeconds }));
     }
   })();
   return { promise, stop() { stopped = true; } };

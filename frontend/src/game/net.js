@@ -5,6 +5,7 @@
 //  - 서버가 0.1초마다 움직인 주민 위치를 모아서 보내 줌 (state)
 //  - 끊기면 조금씩 기다렸다가 다시 접속 (같은 주민이 다른 창에서 들어와서 끊긴 경우는 빼고)
 //  - 내 차: 위치는 move 의 car 로, 어떤 AI 차인지는 vehicle 로 (서버가 내 차인지 확인한 뒤 모두에게 알림)
+//  - 그린 탈것: 소환 선택 API 가 커밋되면 서버가 drawn { id, dv: { id, r } | null } 을 모두에게 보냄 (보낼 것 없음)
 //  - 차 색: 저장 API 가 커밋되면 서버가 vehicle-appearance { residentId, vehicleAssetId, app } 를 모두에게 보냄
 //  - 협동 건설 퀘스트: coop.* 를 보내고 받음 (coop.js)
 // ============================================================
@@ -111,6 +112,7 @@ export class IslandNet {
       case 'state': this.on.state?.(m.ps); break;
       case 'look': this.on.look?.(m.id, m.look); break;
       case 'vehicle': this.on.vehicle?.(m.id, m.v); break;
+      case 'drawn': this.on.drawn?.(m.id, m.dv); break; // 그린 탈것 소환 · 내림 · 꾸밈 (서버가 소환 선택으로 확인)
       case 'vehicle-appearance': this.on.vehicleAppearance?.(m); break;
       case 'denied': this.on.denied?.(m); break;
       case 'emote': this.on.emote?.(m.id, m.e); break;

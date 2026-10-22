@@ -1,5 +1,6 @@
 -- ============================================================================
---  V62 아이템전 · 일일/주간 대회 · 시즌 (19단계, backend/docs/race-events.md)
+--  V64 아이템전 · 일일/주간 대회 · 시즌 (19단계, backend/docs/race-events.md)
+--  (V62 에서 V64 로 옮김: main 에 V63__songpa_residences 가 먼저 들어가 V62 는 이미 V63 을 적용한 DB 에서 거부됨 — flyway outOfOrder 꺼짐)
 --
 --   - kart_room_results.kind 에 ITEM(아이템전) 추가. 아이템전 결과는 랭킹 보드(kart_races)에 들어가지 않는다.
 --   - race_cup_claims : 끝난 일일·주간 대회 보상 수령. (cup_key, player_id) 유일 → 한 번만.

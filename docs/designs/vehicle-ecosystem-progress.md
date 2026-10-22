@@ -15,9 +15,10 @@
 | 8 | 차량 편집기 통합 | 완료 (main 머지됨 a1fad4e) | 아래 §8 | [!199](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/199) · `feat/vehicle-editor-integration` |
 | 9 | 자동차 사진 업로드 안정화 | 완료 (main 머지됨 6bceb9d) | 아래 §9 | [!206](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/206) · `feat/vehicle-photo-pipeline-hardening` |
 | 10 | 사진을 서울섬풍 디자인으로 | 완료 (main 머지됨 b1a28c9) | 아래 §10 | [!209](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/209) · `feat/vehicle-photo-to-game-design` |
-| 11 | 미리보기·저장·장착 통합 | 머지 대기 (자동 머지 설정) | 아래 §11 | [!218](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/218) · `feat/vehicle-design-persistence` |
-| 12 | 디자인 거래 · 멀티플레이 외형 동기화 | 리뷰 대기 | 아래 §12 | `feat/vehicle-market-multiplayer-sync` |
-| 13~14 | 출시 검증 ~ 카트 마감 | 미착수 | — | — |
+| 11 | 미리보기·저장·장착 통합 | 완료 (main 머지됨, !222 와 함께 7642bf7) | 아래 §11 | [!218](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/218) · `feat/vehicle-design-persistence` |
+| 12 | 디자인 거래 · 멀티플레이 외형 동기화 | 완료 (main 머지됨 7642bf7) | 아래 §12 | [!222](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/222) · `feat/vehicle-market-multiplayer-sync` |
+| 13 | 차량 시스템 출시 검증 | 완료 (main 머지됨 085f74e, [!231](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/231)) | 아래 §13 · [보고서](../qa/vehicle-release-report.md) | `test/vehicle-release-gate` |
+| 14 | 기존 카트 레이스 완성도 마감 | 미착수 | — | — |
 | 15 | 카트 트랙·싱글 모드 확장 | 완료 (main 머지됨 af19700) | 아래 §15 | [!198](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/198) · `feat/kart-tracks-and-modes` |
 | 16 | 서울섬 오픈월드 도로 레이스 | 완료 (main 머지됨 4c927c0) | 아래 §16 | [!212](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/212) · `feat/open-world-road-races` |
 | 17 | 레이스 랭킹·고스트 | 완료 (main 머지됨 84d5039) | 아래 §17 | [!220](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/220) · `feat/racing-leaderboard-ghost` |
@@ -640,7 +641,7 @@ API: `GET/POST /api/v1/design-listings`, `DELETE /api/v1/design-listings/{id}`, 
 | `KartRoomMatch` · `KartRoomService` | `ITEM` 방: 상자 4곳(20·45·70·90%) · 한 바퀴 한 번, seed 난수 `ITEM_ODDS` 1/3 씩(사람 정보 안 받음), `useItem` → 서버 이벤트(boost · shield · hit · blocked · miss · got), 남의 아이템은 `?`, 보상 0 |
 | `racing/events/RaceCupService` (신규) | 날짜로 정하는 일일 · 주간 대회(서울 시간 · 트랙 순환), 타임어택 기록 순위, 끝난 뒤 14일 안 보상 한 번(players 잠금 + `race_cup_claims` 유일 · 동시 요청 수렴) |
 | `racing/events/RaceSeasonService` · `RaceEventController` (신규) | 시즌 만들기 · 켜기(하나만) · 끝내기(최종 순위 보존 + 상위 N 배지), 현재 시즌 · 결과 · 내 배지, 운영자 확인(accounts.role) · CSRF 경로 추가 |
-| `V62__race_events_and_seasons.sql` | `kart_room_results.kind` 에 ITEM, `race_cup_claims`, `race_seasons`(켜짐 하나 부분 유일), `race_season_results`, `player_race_badges` |
+| `V64__race_events_and_seasons.sql` | `kart_room_results.kind` 에 ITEM, `race_cup_claims`, `race_seasons`(켜짐 하나 부분 유일), `race_season_results`, `player_race_badges` |
 | `RaceBoardService` · `RaceBoardDtos` | 랭킹 줄에 최근 배지 이모지 |
 | `frontend/.../kartItems.js` (신규) · `kartMultiSession.js` · `kartRoomClient.js` · `kart.js` | 이벤트를 내 카트에만 적용(부스터 · 맞음 감속·회전), 이벤트 id 로 한 번씩, Q 로 사용, HUD 아이템 칸, 대기실 버튼 |
 | `RaceEvents.jsx` · `api/raceEventApi.js` · `RaceBoard.jsx` · `ResultScreen.jsx` · `engine.js` · `api/v1.js` | 대회 · 시즌 줄 · 보상 받기, 배지 표시, 운영자 시즌 경로 CSRF |
@@ -660,3 +661,15 @@ API: `GET/POST /api/v1/design-listings`, `DELETE /api/v1/design-listings/{id}`, 
 - 아이템전 상자는 보이는 3D 상자가 없다(HUD · 미니맵 없이 트랙 자리 규칙만). 다음 작업으로 상자 모형을 붙이면 된다.
 - 대회 보상 수령은 결과 화면에서만 열린다(대회 전용 화면 없음).
 - 시즌 운영 화면은 없고 API 로만 한다. 꾸미기 보상은 배지(랭킹 표시)뿐이고 카트 외형 꾸미기 아이템과는 연결하지 않았다(꾸미기 영역은 다른 작업 범위).
+
+## 13단계: 차량 시스템 출시 검증 (2026-10-22)
+
+전체 결과 · 수치 · 스크린샷 · 결함 표는 [`docs/qa/vehicle-release-report.md`](../qa/vehicle-release-report.md).
+
+- 필수 여정 9개 PASS (QA 전용 실서버 · 일회용 DB · 두 계정 · 브라우저). 검증 10항목 PASS, 실제 GPU 절대 FPS 는 BLOCKED.
+- 수정한 P0 · P1:
+  - main Flyway V56 중복 (!226)
+  - AI 차 생성 진행 확인이 계정 전환 뒤에도 계속됨
+  - 산 디자인 적용 뒤 다른 주민에게 스티커가 안 보임
+- 새 검증 도구: `frontend/scripts/smoke-vehicle-release.mjs` (두 계정 실서버 여정), `frontend/scripts/vehicle-release-browser.mjs` (브라우저 E2E · 성능 · 반복 로드 · fallback · 키보드).
+- 전체: backend 709 통과 · frontend 713 중 712 (차량과 무관한 도로 계획 시간 예산 1건) · build · worker 299 · 브라우저 7/7 · 실서버 스모크 9 + 5 단계.
