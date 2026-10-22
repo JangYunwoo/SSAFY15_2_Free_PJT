@@ -121,15 +121,19 @@ log('cache PNG 두 면 연결 (서버가 raw RGBA 해시 확인)');
 step = 'clone/delete/activate';
 const copy = await api.cloneCustomization(preset.customizationId, { name: '스모크 복사본' });
 ok(copy.version === 1 && !copy.active, 'clone 은 새 preset');
-await expectError(api.deleteCustomization(preset.customizationId, preset.version), 'ACTIVE_CUSTOMIZATION', 409);
 const act = await api.activateCustomization(assetId, { customizationId: copy.customizationId, version: copy.version });
 ok(act.customizationId === copy.customizationId, 'active 변경');
-await api.activateCustomization(assetId, { customizationId: preset.customizationId, version: preset.version });
+// 11단계: 장착 중인 preset 을 지우면 안전한 기본 preset 을 만들어 장착한다 (예전에는 ACTIVE_CUSTOMIZATION 거부)
 await api.deleteCustomization(copy.customizationId, copy.version);
-await expectError(api.deleteCustomization(preset.customizationId, preset.version), 'ACTIVE_CUSTOMIZATION', 409);
+const afterDelete = await api.listAllCustomizations(assetId);
+const safe = afterDelete.find((p) => p.active);
+ok(safe && safe.customizationId !== copy.customizationId && safe.data.decals.length === 0, '장착 preset 삭제 → 스티커 없는 기본 preset 장착');
+await api.activateCustomization(assetId, { customizationId: preset.customizationId, version: preset.version });
+await api.deleteCustomization(safe.customizationId, safe.version);
+await expectError(api.deleteCustomization(preset.customizationId, preset.version), 'LAST_CUSTOMIZATION', 409);
 const world = await vehicleApi.findWorld();
 await vehicleApi.chooseVehicle(world.id, assetId);
-log('clone · active 전환 · active 삭제 거부 · 차량 장착');
+log('clone · active 전환 · 장착 preset 삭제 → 기본 preset · 마지막 하나 삭제 거부 · 차량 장착');
 
 // ---------- 7) 재접속(세션 새로) → 주행 어댑터 ----------
 step = 'reconnect + drive';

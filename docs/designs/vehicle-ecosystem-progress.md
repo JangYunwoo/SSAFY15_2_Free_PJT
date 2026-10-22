@@ -15,9 +15,10 @@
 | 8 | 차량 편집기 통합 | 완료 (main 머지됨 a1fad4e) | 아래 §8 | [!199](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/199) · `feat/vehicle-editor-integration` |
 | 9 | 자동차 사진 업로드 안정화 | 완료 (main 머지됨 6bceb9d) | 아래 §9 | [!206](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/206) · `feat/vehicle-photo-pipeline-hardening` |
 | 10 | 사진을 서울섬풍 디자인으로 | 완료 (main 머지됨 b1a28c9) | 아래 §10 | [!209](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/209) · `feat/vehicle-photo-to-game-design` |
-| 11 | 미리보기·저장·장착 통합 | 머지 대기 (자동 머지 설정) | 아래 §11 | [!218](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/218) · `feat/vehicle-design-persistence` |
-| 12 | 디자인 거래 · 멀티플레이 외형 동기화 | 리뷰 대기 | 아래 §12 | `feat/vehicle-market-multiplayer-sync` |
-| 13~14 | 출시 검증 ~ 카트 마감 | 미착수 | — | — |
+| 11 | 미리보기·저장·장착 통합 | 완료 (main 머지됨, !222 와 함께 7642bf7) | 아래 §11 | [!218](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/218) · `feat/vehicle-design-persistence` |
+| 12 | 디자인 거래 · 멀티플레이 외형 동기화 | 완료 (main 머지됨 7642bf7) | 아래 §12 | [!222](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/222) · `feat/vehicle-market-multiplayer-sync` |
+| 13 | 차량 시스템 출시 검증 | 리뷰 대기 | 아래 §13 · [보고서](../qa/vehicle-release-report.md) | `test/vehicle-release-gate` |
+| 14 | 기존 카트 레이스 완성도 마감 | 미착수 | — | — |
 | 15 | 카트 트랙·싱글 모드 확장 | 완료 (main 머지됨 af19700) | 아래 §15 | [!198](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/198) · `feat/kart-tracks-and-modes` |
 | 16 | 서울섬 오픈월드 도로 레이스 | 완료 (main 머지됨 4c927c0) | 아래 §16 | [!212](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/212) · `feat/open-world-road-races` |
 | 17 | 레이스 랭킹·고스트 | 리뷰 대기 | 아래 §17 | [!220](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/220) · `feat/racing-leaderboard-ghost` |
@@ -623,3 +624,15 @@ API: `GET/POST /api/v1/design-listings`, `DELETE /api/v1/design-listings/{id}`, 
 - 서버는 물리를 다시 돌리지 않고 "갈 수 있는 거리 · 트랙 안 · 속도 값" 만 본다. 그 안에서의 조작(예: 부스터 없이 부스터 속도)은 막지 못한다.
 - 방은 서버 한 대의 메모리에 있다(서버를 여러 대로 늘리면 방 공유가 필요).
 - 대기실은 카트 화면 아래 버튼 줄이라 방 이름을 정하거나 인원을 바꾸는 화면은 없다(기본 4명).
+
+## 13단계: 차량 시스템 출시 검증 (2026-10-22)
+
+전체 결과 · 수치 · 스크린샷 · 결함 표는 [`docs/qa/vehicle-release-report.md`](../qa/vehicle-release-report.md).
+
+- 필수 여정 9개 PASS (QA 전용 실서버 · 일회용 DB · 두 계정 · 브라우저). 검증 10항목 PASS, 실제 GPU 절대 FPS 는 BLOCKED.
+- 수정한 P0 · P1:
+  - main Flyway V56 중복 (!226)
+  - AI 차 생성 진행 확인이 계정 전환 뒤에도 계속됨
+  - 산 디자인 적용 뒤 다른 주민에게 스티커가 안 보임
+- 새 검증 도구: `frontend/scripts/smoke-vehicle-release.mjs` (두 계정 실서버 여정), `frontend/scripts/vehicle-release-browser.mjs` (브라우저 E2E · 성능 · 반복 로드 · fallback · 키보드).
+- 전체: backend 709 통과 · frontend 713 중 712 (차량과 무관한 도로 계획 시간 예산 1건) · build · worker 299 · 브라우저 7/7 · 실서버 스모크 9 + 5 단계.

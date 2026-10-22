@@ -266,7 +266,9 @@ export default function VehicleCustomizationPanel({ engine }) {
     adopt(res);
     if (res.active) setPresets((list) => markActive(list, res.customizationId));
     await openPreset(res);
-    if (!res.active || ownerRef.current !== who) return;
+    if (ownerRef.current !== who) return;
+    cacheArtifacts(res); // 13단계 P2-1: 산 디자인도 저장할 때처럼 합성 그림을 올려 다른 주민 화면에 스티커가 보이게
+    if (!res.active) return;
     if (equipped !== vehicle.assetId) { await engine?.chooseMyCar?.(vehicle.assetId); setEquipped(vehicle.assetId); }
     else await engine?.refreshMyCar?.();
   }
