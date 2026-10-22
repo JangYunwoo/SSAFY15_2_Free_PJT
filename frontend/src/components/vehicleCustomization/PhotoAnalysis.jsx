@@ -120,7 +120,7 @@ export default function PhotoAnalysis({ vehicleAssetId, onPick, disabled }) {
         </div>
       )}
       {job?.status === 'COMPLETED' && (
-        <CandidatePicker candidates={job.candidates ?? []} onPick={onPick} onAgain={pick} />
+        <CandidatePicker candidates={job.candidates ?? []} onPick={(c) => onPick({ ...c, jobId: job.jobId })} onAgain={pick} />
       )}
       {done && (
         <div className="vc-row">

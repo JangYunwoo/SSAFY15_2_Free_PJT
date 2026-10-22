@@ -62,6 +62,8 @@ public class Island {
     private final Map<String, Resident> residents = new LinkedHashMap<>(); // WebSocket 세션 id → 주민
     private final Deque<Map<String, Object>> recentChat = new ArrayDeque<>();
     private final AtomicLong seq = new AtomicLong();
+    /** 차 모습 순서 번호 (12단계): 보낼 때마다 커지고, 서버를 다시 켜도 시계 기준이라 줄지 않는다. 보는 쪽은 더 작은 번호를 버린다 */
+    private final AtomicLong lookSeq = new AtomicLong();
     private final JsonMapper mapper;
     private final PlayerService players;
     private final int maxPlayers;
@@ -354,6 +356,7 @@ public class Island {
         v.put("glb", url);
         v.put("tpl", withArtifacts(card));
         v.put("app", app(card));
+        v.put("seq", lookSeq.updateAndGet(last -> Math.max(last + 1, System.currentTimeMillis())));
         return v;
     }
 
