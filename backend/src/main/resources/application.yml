@@ -244,6 +244,8 @@ app:
   npc:
     # 로컬 LLM NPC (docs/designs/local-llm-npc-architecture.md). Ollama 가 꺼져 있으면 대화 API 만 503, 프런트는 고정 대사
     enabled: ${NPC_ENABLED:true}
+    # direct: 이 서버 PC 의 Ollama 를 직접 부름 (로컬 개발) · relay: GPU PC 의 npc-relay/relay.py 가 질문을 가져가 답함 (EC2)
+    mode: ${NPC_MODE:direct}
     ollama-url: ${NPC_OLLAMA_URL:http://127.0.0.1:11434}
     model: ${NPC_MODEL:qwen3:8b}
     timeout: ${NPC_TIMEOUT:30s}
