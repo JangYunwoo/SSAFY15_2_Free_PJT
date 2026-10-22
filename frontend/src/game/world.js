@@ -18,6 +18,7 @@ import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamW
 import { passableAt, clearOfColliders } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
 import { fountainJets, strayGlows, lampMapTexture } from './glowSpots.js';
+import { clearOfResidences } from '../data/residences.js';
 import { buildRoadSurface } from './roadSurface.js';
 import { smoothRoads, bakeRoads, junctions } from './roadNetwork.js';
 import ROADS from '../data/roads.json';
@@ -619,6 +620,7 @@ export class World {
       if (taken.has(ck) || (tx * 7 + tz * 13) % 5) continue;
       const x = tx + 0.5 - HX - dir[0] * 0.3, z = tz + 0.5 - HZ - dir[1] * 0.3;
       if (nearRoadTile(m, x, z, LAMP_ROAD_CLEAR) || this.roadEdge(x, z) < LAMP_EDGE_CLEAR) continue;
+      if (!clearOfResidences(x, z, 0.3)) continue; // 주거 건물 바닥·출입구 앞 (src/data/residences.js)
       // 안내판 바로 앞에 서서 글씨를 가리지 않게
       if (this.signSpots.some((p) => Math.hypot(x - p.x, z - p.z) < (p.r ?? LAMP_SIGN_CLEAR))) continue;
       taken.add(ck);
@@ -721,7 +723,7 @@ export class World {
       return cell.some((c) => (c.type === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r + rad : x > c.x0 - rad && x < c.x1 + rad && z > c.z0 - rad && z < c.z1 + rad));
     };
     const plant = (x, z, kind, sc) => {
-      if (blocked(x, z, 0.6)) return;
+      if (blocked(x, z, 0.6) || !clearOfResidences(x, z, 0.5)) return; // 주거 건물 바닥·출입구 앞도 비움
       this.treeList.push({ x, z, kind, s: sc, ry: r() * 3 });
       this.addCollider({ type: 'c', x, z, r: 0.42 * sc, decor: true });
     };
@@ -765,13 +767,14 @@ export class World {
       if (!m.inb(tx, tz)) continue;
       const k = m.i(tx, tz);
       if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK) continue;
-      if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k)) continue;
+      if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k) || !clearOfResidences(x, z, 0.4)) continue; // 세 송이가 ±0.35 퍼짐
       for (let j = 0; j < 3; j++) fpos.push([x + (r() - 0.5) * 0.7, z + (r() - 0.5) * 0.7]);
     }
     // 꽃마다 난수 하나로 종류·색을 고름 (난수 개수는 예전과 같게 → 뒤에 오는 배치가 안 바뀜)
     //  30%: 하얀·연분홍 코스모스 · 70%: 빨강·노랑·분홍·크림 튤립
     const TULIP = ['#ff5b4c', '#ffcf3a', '#ff9db6', '#fff1cf'].map((c) => soft(c));
     const COSMOS = ['#ffffff', '#ffe0ea'].map((c) => soft(c));
+    this.flowerSpots = fpos; // 꽃 자리 (점검용 · tests/residences.test.js 와 같은 규칙을 화면에서 확인)
     const geo = flowerGeometries(), pick = fpos.map(() => r());
     // 섬 전체 꽃(수만 송이 · 수백만 삼각형)을 매 프레임 다 그리지 않게 FLOWER_CELL 구역으로 나눠 가까운 구역만 그림
     //  (나무처럼 휘는 지평선 때문에 자동 컬링 대신 거리로 · update 의 treeMeshes 에서 켜고 끔)

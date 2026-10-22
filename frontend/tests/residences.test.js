@@ -6,6 +6,8 @@ import {
 import { PROPERTY_LOTS, propertyLotBounds } from '../src/data/propertyLots.js';
 import { GU, LANDMARKS, SeoulMap, T, ZN } from '../src/game/seoulMap.js';
 import { deadEnds } from '../src/game/roadQuality.js';
+import { readFileSync } from 'node:fs';
+import { residenceClearRects, clearOfResidences, APRON_BEYOND } from '../src/data/residences.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
 
 const map = new SeoulMap();
@@ -80,3 +82,19 @@ test('the residence lane is part of the road network and ends at a residence ent
   // 건물 바닥으로는 어떤 도로도 지나가지 않음 (판정 칸 없음)
   for (const b of RESIDENCES) for (const p of footprint(b)) assert.equal(map.roadClass[at(p.x, p.z)], 0, `${b.code}: road through the building`);
 });
+
+// 비워 둘 자리: 건물 바닥 전체 + 출입구 앞마당(출입구 너머 단지 길 건너편까지) · 가로등·나무·꽃·벤치가 이 자리를 피함
+test('clear zones cover every footprint and the entrance apron across the lane', () => {
+  for (const b of RESIDENCES) {
+    for (const p of footprint(b)) assert.ok(!clearOfResidences(p.x, p.z, 0, residenceClearRects(b)), `${b.code}: footprint point outside its clear zone`);
+    for (const g of [0, 0.9, 0.9 + APRON_BEYOND - 0.05]) { const p = residenceDoor(b, g); assert.ok(!clearOfResidences(p.x, p.z), `${b.code}: apron ${g}`); }
+  }
+  // 섬을 지을 때 가로등·나무·꽃, 벤치·덤불을 놓는 곳이 모두 이 자리를 확인함 (World 는 브라우저에서만 만들어져 node 에선 코드로 확인)
+  const world = readFileSync(new URL('../src/game/world.js', import.meta.url), 'utf8');
+  const lamps = world.slice(world.indexOf('buildLamps(wideAt) {'), world.indexOf('buildGlows() {'));
+  const trees = world.slice(world.indexOf('const plant = (x, z, kind, sc) => {'), world.indexOf('const isWay = (t)'));
+  const flowers = world.slice(world.indexOf('buildFlowers() {'), world.indexOf('const geo = flowerGeometries()'));
+  for (const [name, src] of [['lamps', lamps], ['trees', trees], ['flowers', flowers]]) assert.match(src, /clearOfResidences\(/, `${name} ignore residences`);
+  assert.match(readFileSync(new URL('../src/game/props.js', import.meta.url), 'utf8'), /clearOfResidences\(x, z, rad\)/);
+});
+

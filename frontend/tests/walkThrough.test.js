@@ -8,6 +8,7 @@ import { buildProps } from '../src/game/props.js';
 import { findWalkingRoute } from '../src/game/navigation.js';
 import { smoothRoads, bakeRoads } from '../src/game/roadNetwork.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
+import { RESIDENCE_CLEAR, clearOfResidences } from '../src/data/residences.js';
 
 const map = new SeoulMap();
 const { land, stream } = groundMasks(map);
@@ -98,10 +99,21 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 광화문 옆 협동 공사 현장(LANDMARKS 'coopsite') 광장이 생겨 그 자리의 장식이 바뀜.
   // 차도를 2차선(2칸)·4차선(4칸)으로 넓히고 차도 옆 덤불을 드문드문하게 한 뒤의 기준값 (잔디 칸이 줄고 길가 장식이 1653 → 1378개)
   // 한강을 약 40칸으로 넓히고(남쪽 땅이 24칸 아래로) 다리를 4차선으로 넓힌 뒤 (잔디 칸·길가가 달라짐)
-  // 실제 서울 도로망(roads.json)으로 판정 칸을 칠한 뒤 (차도 칸 약 12,700 → 7,500 · 잔디가 늘고 길가 장식이 1320 → 748개 · 길가 장식은 곡선 차도 경계에서 떨어진 자리만)
+  // 실제 서울 도로망(roads.json)으로 판정 칸을 칠한 뒤 (차도 칸 약 12,700 → 7,500 · 잔디가 늘어 길가 장식이 1320개에서 줄어듦 · 길가 장식은 곡선 차도 경계에서 떨어진 자리만)
+  // 송파 주거 단지(src/data/residences.js): 단지 길이 생기고 건물 바닥·출입구 앞마당의 장식을 비움
   assert.equal(seeded, 2013);
-  assert.equal(props.length, 748);
-  assert.equal((h >>> 0).toString(16), 'a68c5ac0');
+  assert.equal(props.length, 754);
+  assert.equal((h >>> 0).toString(16), '28cbd705');
+});
+
+// 벤치·덤불·화분이 주거 건물 바닥과 출입구 앞마당(단지 길 건너편까지)에 놓이지 않음
+test('benches, bushes and planters keep off residence footprints and entrance aprons', () => {
+  const w = fakeWorld(true);
+  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) });
+  buildProps(w);
+  assert.ok(RESIDENCE_CLEAR.length >= 10);
+  const inside = w.colliders.filter((c) => c.decor && !clearOfResidences(c.x, c.z, c.r));
+  assert.deepEqual(inside.map((c) => `${c.x.toFixed(1)},${c.z.toFixed(1)}`), []);
 });
 
 // 한 줄로 7칸 이어진 강변도로 구간 { p, q } (6칸 떨어진 양 끝)

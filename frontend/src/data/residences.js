@@ -3,11 +3,12 @@
 //  건물 좌표는 propertyLots.js 처럼 프런트가 정본 (서버엔 좌표 없음) · +z 가 건물 정면, rotY 는 Three.js Y축 회전
 //  배치 규칙(풀밭·차도에서 띄움·출입구가 차도에 닿음·건물 간격)은 tests/residences.test.js
 
-// 종류: 바닥 크기(w × d)·층 수·층당 세대 수·세대가 시작하는 층(그 아래는 로비)·외관 스타일
+// 종류: 바닥 크기(w × d)·층 수·층당 세대 수·세대가 시작하는 층(그 아래는 로비)·층 높이·외관 스타일
+//  층 높이는 주민 키(1.7)보다 문·층이 높아 보이게 (주택은 벽 높이)
 export const RESIDENCE_TYPES = Object.freeze({
-  house: Object.freeze({ label: '단독주택', icon: '🏡', w: 3.0, d: 2.8, floors: 1, unitsPerFloor: 1, firstUnitFloor: 1, floorHeight: 2.6, style: 'HOUSE' }),
-  apartment: Object.freeze({ label: '아파트', icon: '🏢', w: 4.6, d: 3.4, floors: 5, unitsPerFloor: 1, firstUnitFloor: 1, floorHeight: 1.5, style: 'APARTMENT' }),
-  officetel: Object.freeze({ label: '오피스텔', icon: '🏙️', w: 3.4, d: 3.4, floors: 6, unitsPerFloor: 2, firstUnitFloor: 2, floorHeight: 1.6, style: 'OFFICETEL' }),
+  house: Object.freeze({ label: '단독주택', icon: '🏡', w: 3.0, d: 2.8, floors: 1, unitsPerFloor: 1, firstUnitFloor: 1, floorHeight: 2.4, style: 'HOUSE' }),
+  apartment: Object.freeze({ label: '아파트', icon: '🏢', w: 4.6, d: 3.4, floors: 5, unitsPerFloor: 1, firstUnitFloor: 1, floorHeight: 1.9, style: 'APARTMENT' }),
+  officetel: Object.freeze({ label: '오피스텔', icon: '🏙️', w: 3.4, d: 3.4, floors: 6, unitsPerFloor: 2, firstUnitFloor: 2, floorHeight: 1.8, style: 'OFFICETEL' }),
 });
 
 // 건물: 코드(세대 필지 코드의 앞부분)·이름·종류·자리 (송파구 남쪽 단지 길 양옆, 위치 시험용)
@@ -52,3 +53,18 @@ export function residenceUnits(b) {
 export const RESIDENCE_UNITS = Object.freeze(RESIDENCES.flatMap(residenceUnits));
 export const RESIDENCE_UNIT_BY_CODE = new Map(RESIDENCE_UNITS.map((u) => [u.parcelCode, u]));
 export const RESIDENCE_BY_CODE = new Map(RESIDENCES.map((b) => [b.code, b]));
+
+// 비워 둘 자리: 건물 바닥(CLEAR_PAD 만큼 넓게) + 출입구 앞마당(정면에서 출입구 너머 APRON_BEYOND 까지, 폭 APRON_W)
+//  가로등·나무·꽃·벤치·덤불이 이 안에 놓이지 않음 · (world.buildLamps·scatter·buildFlowers, props.buildProps)
+export const CLEAR_PAD = 0.4, APRON_W = 1.8, APRON_BEYOND = 2.2; // 앞마당은 단지 길 건너편까지 (출입구 맞은편 가로등·벤치가 입구를 가리지 않게)
+const rectOf = (pts) => ({ x0: Math.min(...pts.map((p) => p.x)), x1: Math.max(...pts.map((p) => p.x)), z0: Math.min(...pts.map((p) => p.z)), z1: Math.max(...pts.map((p) => p.z)) });
+export function residenceClearRects(b) {
+  const { d } = residenceType(b), r = residenceBounds(b), front = d / 2, reach = front + 0.9 + APRON_BEYOND;
+  return [
+    { x0: r.x0 - CLEAR_PAD, x1: r.x1 + CLEAR_PAD, z0: r.z0 - CLEAR_PAD, z1: r.z1 + CLEAR_PAD },
+    rectOf([[-APRON_W / 2, front], [APRON_W / 2, front], [APRON_W / 2, reach], [-APRON_W / 2, reach]].map(([x, z]) => residencePoint(b, x, z))),
+  ];
+}
+export const RESIDENCE_CLEAR = Object.freeze(RESIDENCES.flatMap(residenceClearRects));
+// (x, z) 가 비워 둘 자리에서 pad 넘게 떨어져 있는지
+export const clearOfResidences = (x, z, pad = 0, rects = RESIDENCE_CLEAR) => !rects.some((r) => x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad);
