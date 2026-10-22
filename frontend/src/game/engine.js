@@ -77,9 +77,11 @@ import { VoiceChat } from './voice.js';
 import { PTT_KEY } from './voiceRules.js';
 import { WALK_SPEED, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
 import { upscaleMinimap } from './minimapUpscale.js';
+import { SEA_Y } from './collision.js';
 
 export { WALK_SPEED } from './movementSpeed.js';
 const CAB_MIN_FARE = 5;
+const SWIM_Y = SEA_Y - 0.35 * ACTOR; // 한강·바다에서 헤엄칠 때 몸이 물에 반쯤 잠기는 높이
 const MARKET_LOGIN = '창작 거래소는 로그인한 주민만 둘러보고 사고팔 수 있어요';
 const CAR_DESIGN = 'car.design'; // 그려서 가진 차(거래소 디자인 버전 id)로 탈 때 · 서버 프로필 설정에 둠
 const GUEST_NOTE = ' (손님 기록은 저장되지 않아요. 로그인하면 서버에 저장돼요)';
@@ -1270,9 +1272,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     save.savePosition(p.x, p.z, yaw);
   }
   addEventListener('pagehide', () => { rememberPos(0, true); save.flush(true); }); // 아직 못 보낸 저장도 서버로
-  // 이어하기: 마지막 위치에서 시작. 저장된 자리가 섬 밖·물·건물 안이면 광화문광장
+  // 이어하기: 마지막 위치에서 시작 (헤엄치던 한강·바다도 그대로). 저장된 자리가 물 평면 밖·건물 안이면 광화문광장
   function placeAtLastPos() {
-    const p = save.lastPosition(), ok = !!p && world.canWalk(p.x, p.z, 0.4);
+    const p = save.lastPosition(), ok = !!p && world.canMove(p.x, p.z, 0.4);
     const x = ok ? p.x : world.spawn.x, z = ok ? p.z : world.spawn.z;
     player.position.set(x, world.groundY(x, z), z);
     yaw = ok ? p.ry || 0 : 0; player.rotation.y = yaw;
@@ -1418,8 +1420,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const p = player.position, ox = p.x, oz = p.z;
       const steps = movementSteps(mv.length()), dx = mv.x / steps, dz = mv.z / steps;
       for (let i = 0; i < steps; i++) {
-        if (world.canWalk(p.x + dx, p.z)) p.x += dx;
-        if (world.canWalk(p.x, p.z + dz)) p.z += dz;
+        if (world.canMove(p.x + dx, p.z)) p.x += dx; // 땅이 아니면 한강·바다를 헤엄침 (물 평면 가장자리까지)
+        if (world.canMove(p.x, p.z + dz)) p.z += dz;
       }
       if (autoStep && navigation) {
         navigation.stuckT = Math.hypot(p.x - ox, p.z - oz) < mv.length() * 0.25 ? navigation.stuckT + dt : 0;
@@ -1428,11 +1430,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (goal) { if (Math.hypot(p.x - ox, p.z - oz) < mv.length() * 0.25) { goal.t += dt; if (goal.t > 0.5) goal = null; } else goal.t = 0; }
       yaw = Math.atan2(mv.x, mv.z);
       stepT -= dt;
-      if (stepT <= 0 && !airborne) { sfx.step(); stepT = running ? 0.14 : 0.32; }
+      if (stepT <= 0 && !airborne && !world.swimming(p.x, p.z)) { sfx.step(); stepT = running ? 0.14 : 0.32; }
     }
     if (!goal) marker.visible = false; else { const s = 1 + Math.sin(t * 8) * 0.15; marker.scale.set(s, 1, s); }
     if (!taxi.riding && !car.driving) {
-      const gy = world.groundY(player.position.x, player.position.z);
+      const gy = world.swimming(player.position.x, player.position.z) ? SWIM_Y : world.groundY(player.position.x, player.position.z);
       if (airborne) {
         vy -= 26 * ACTOR * dt; player.position.y += vy * dt;
         if (player.position.y <= gy) { player.position.y = gy; vy = 0; airborne = false; sfx.step(); }
