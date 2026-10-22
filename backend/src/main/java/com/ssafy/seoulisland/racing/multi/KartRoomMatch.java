@@ -19,6 +19,7 @@ import java.util.UUID;
  * <li>checkpoint · lap · 순위 · 완주 시각은 서버가 서버 시계로 정함. 제한 시간이 지나면 남은 사람은 DNF</li>
  * <li>연결이 끊긴 사람은 재접속 시간(20초) 동안 자리를 지킴. 지나면 DNF. 경주 중 나가면 DNF, 호스트가 나가도 경주는 계속</li>
  * <li>경주가 시작된 뒤 들어온 사람은 관전자(카트 없음)</li>
+ * <li>코스는 카트 트랙(순환 · 바퀴)이나 서울섬 도로 코스(출발 → 결승 한 방향 · 같이 달리기 방) — {@link RoomCourse}</li>
  * </ul>
  */
 final class KartRoomMatch {
@@ -29,7 +30,7 @@ final class KartRoomMatch {
     final String name, kind, trackId;
     final int capacity;
     final long created;
-    final KartRoomTrack track;
+    final RoomCourse track;
     final Map<UUID, Racer> players = new LinkedHashMap<>();
     final List<UUID> finishOrder = new ArrayList<>();
     // 19단계 아이템전: 상자는 트랙 길이의 20·45·70·90% 자리. 아이템은 방마다 seed 난수로 셋 중 하나를 같은 확률로
@@ -68,7 +69,7 @@ final class KartRoomMatch {
 
         boolean active() { return !spectator && !left && !dnf && !finished; }
 
-        double maxSpeed() { return Math.max(SPEED_CAP, BOOST_TOP * factor); }
+        double maxSpeed(RoomCourse c) { return c.loop() ? Math.max(SPEED_CAP, BOOST_TOP * factor) : c.speedCap(); }
     }
 
     KartRoomMatch(String name, String kind, String trackId, int capacity, long now) {
@@ -77,15 +78,20 @@ final class KartRoomMatch {
 
     KartRoomMatch(String name, String kind, String trackId, int capacity, long now, Random random) {
         this.name = name; this.kind = kind; this.trackId = trackId; this.capacity = capacity; this.created = now;
-        this.track = KartRoomTrack.get(trackId); this.random = random;
+        this.track = RoomCourse.get(trackId); this.random = random;
     }
+
+    /** 서울섬 도로 코스 방(같이 달리기)인지 */
+    boolean road() { return !track.loop(); }
+
+    KartRoomTrack kart() { return (KartRoomTrack) track; }
 
     boolean items() { return "ITEM".equals(kind); }
 
     /** 아이템 하나 뽑기: ITEM_ODDS 만 씀 (뽑는 사람의 등급 · 결제 · 순위와 무관). */
     String roll() { return ITEMS[random.nextInt(ITEMS.length)]; }
 
-    int boxIndex(int b) { return (int) Math.round(BOX_AT[b] * track.n) % track.n; }
+    int boxIndex(int b) { return (int) Math.round(BOX_AT[b] * track.n()) % track.n(); }
 
     private void event(Map<String, Object> e, long now) {
         Map<String, Object> out = new LinkedHashMap<>(e); out.put("id", ++eventSeq); out.put("at", now);
@@ -151,6 +157,7 @@ final class KartRoomMatch {
             r.slot = slot++;
             double[] p = track.gridPose(r.slot);
             r.x = p[0]; r.z = p[1]; r.h = p[2]; r.v = 0; r.lastAt = startAt; r.index = (int) track.project(r.x, r.z, -1)[0];
+            r.started = road(); // 도로: 출발점에서 바로 출발 (카트는 결승선을 한 번 지나야 출발)
         }
         rosterVersion++;
     }
@@ -163,9 +170,9 @@ final class KartRoomMatch {
         r.lastSeq = seq;
         if (!Double.isFinite(x) || !Double.isFinite(z) || !Double.isFinite(h)) return snap(r);
         double dt = Math.max(0, (now - Math.max(r.lastAt, startAt)) / 1000.0);
-        double moved = Math.hypot(x - r.x, z - r.z), allowed = r.maxSpeed() * (dt + LATENCY_S) + SLACK_M;
+        double moved = Math.hypot(x - r.x, z - r.z), allowed = r.maxSpeed(track) * (dt + LATENCY_S) + SLACK_M;
         double[] pr = track.project(x, z, r.index);
-        if (moved > allowed || pr[1] > track.wall + WALL_MARGIN || Math.abs(v) > r.maxSpeed() + 0.5) return snap(r);
+        if (moved > allowed || pr[1] > track.offTrack() || Math.abs(v) > r.maxSpeed(track) + 0.5) return snap(r);
         double px = r.x, pz = r.z;
         r.x = x; r.z = z; r.h = h; r.v = v; r.lastAt = now; r.index = (int) pr[0];
         judge(r, px, pz, now);
@@ -176,7 +183,7 @@ final class KartRoomMatch {
     // 상자 자리 근처(±3 샘플 · 중심선 3.5m 안)를 지나면 아이템 하나. 같은 상자는 한 바퀴에 한 번
     private void pickBox(Racer r, long now) {
         for (int b = 0; b < BOX_AT.length; b++) {
-            int di = Math.abs(track.wrap(r.index - boxIndex(b) + track.n / 2) - track.n / 2);
+            int di = Math.abs(kart().wrap(r.index - boxIndex(b) + track.n() / 2) - track.n() / 2);
             if (di > 3 || track.project(r.x, r.z, r.index)[1] > 3.5) continue;
             if (Objects.equals(r.boxTaken.get(b), r.lap)) continue;
             r.boxTaken.put(b, r.lap); r.item = roll();
@@ -210,28 +217,39 @@ final class KartRoomMatch {
     }
 
     private void judge(Racer r, double px, double pz, long now) {
+        int[] gates = track.gates();
+        if (road()) { // 체크포인트를 순서대로 · 마지막 체크포인트가 결승
+            if (r.nextGate < gates.length && track.crossing(gates[r.nextGate], px, pz, r.x, r.z, r.index) > 0) {
+                r.nextGate++; r.checkpoints++; r.lastGateAt = now;
+                if (r.nextGate == gates.length) finish(r, now);
+            }
+            return;
+        }
         int fin = track.crossing(0, px, pz, r.x, r.z, r.index);
         if (!r.started) {
             if (fin > 0) { r.started = true; r.lastGateAt = now; }
             return;
         }
-        if (r.nextGate < track.gates.length) {
-            if (track.crossing(track.gates[r.nextGate], px, pz, r.x, r.z, r.index) > 0) { r.nextGate++; r.checkpoints++; r.lastGateAt = now; }
+        if (r.nextGate < gates.length) {
+            if (track.crossing(gates[r.nextGate], px, pz, r.x, r.z, r.index) > 0) { r.nextGate++; r.checkpoints++; r.lastGateAt = now; }
             return;
         }
         if (fin > 0) {
             r.lap++; r.nextGate = 0; r.lastGateAt = now;
-            if (r.lap >= track.laps) {
-                r.finished = true; r.finishTime = Math.round((now - startAt)) / 1000.0;
-                finishOrder.add(r.id); r.rank = finishOrder.size();
-            }
+            if (r.lap >= track.laps()) finish(r, now);
         }
+    }
+
+    private void finish(Racer r, long now) {
+        r.finished = true; r.finishTime = Math.round((now - startAt)) / 1000.0;
+        finishOrder.add(r.id); r.rank = finishOrder.size();
     }
 
     double progress(Racer r) {
         if (r.finished) return 1e9 - r.rank;
         if (!r.started) return -1 + (r.index < 0 ? 0 : 0.5);
-        return r.lap * (track.gates.length + 1) + r.nextGate;
+        if (road()) return r.nextGate + Math.max(0, r.index) / (track.n() + 1.0); // 같은 체크포인트 사이에서는 코스를 더 간 사람이 앞
+        return r.lap * (track.gates().length + 1) + r.nextGate;
     }
 
     synchronized void leave(UUID id, long now) {
@@ -251,7 +269,7 @@ final class KartRoomMatch {
         if ("racing".equals(phase)) {
             for (Racer r : players.values())
                 if (r.active() && r.socket == null && r.detachedAt > 0 && now - r.detachedAt > RECONNECT_MS) r.dnf = true;
-            if (now - startAt >= DURATION_MS) for (Racer r : players.values()) if (r.active()) r.dnf = true;
+            if (now - startAt >= track.durationMs()) for (Racer r : players.values()) if (r.active()) r.dnf = true;
             endIfDone(now);
             rank();
         }
@@ -271,7 +289,7 @@ final class KartRoomMatch {
     }
 
     synchronized Map<String, Object> summary() {
-        return Map.of("id", id, "name", name, "kind", kind, "track", trackId, "players", racers().size(), "capacity", capacity, "phase", phase);
+        return Map.of("id", id, "name", name, "kind", kind, "track", trackId, "game", road() ? "ROAD" : "KART", "players", racers().size(), "capacity", capacity, "phase", phase);
     }
 
     synchronized Map<String, Object> view(UUID me, long now) {
@@ -288,7 +306,7 @@ final class KartRoomMatch {
             ps.add(p);
         }
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("id", id); out.put("name", name); out.put("kind", kind); out.put("track", trackId); out.put("capacity", capacity);
+        out.put("id", id); out.put("name", name); out.put("kind", kind); out.put("track", trackId); out.put("game", road() ? "ROAD" : "KART"); out.put("capacity", capacity);
         out.put("phase", phase); out.put("host", host); out.put("me", me); out.put("rosterVersion", rosterVersion);
         out.put("serverTime", now); out.put("startAt", startAt);
         out.put("countdown", "countdown".equals(phase) ? Math.max(0, startAt - now) / 1000.0 : 0);

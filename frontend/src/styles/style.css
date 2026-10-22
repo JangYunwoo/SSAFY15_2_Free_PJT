@@ -775,6 +775,18 @@ button.lotto-ball:hover { opacity: 0.85; }
 .road-race-result h3 { margin: 0 0 6px; }
 .road-race-result p { margin: 4px 0; }
 .road-race-result .sub { font-size: 13px; opacity: 0.75; }
+/* 같이 달리기 방 (도로 레이스) */
+.road-room-open { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); pointer-events: auto; }
+.road-room { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); padding: 14px 18px; width: min(420px, calc(100vw - 32px)); pointer-events: auto; display: grid; gap: 6px; }
+.road-room h3 { margin: 0; }
+.road-room p, .road-room small { margin: 0; }
+.road-room .sub { font-size: 13px; opacity: 0.75; }
+.road-room-error { color: #c0392b; font-size: 14px; }
+.road-room-list, .road-room-players { margin: 0; padding: 0 0 0 18px; display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
+.road-room-list { list-style: none; padding: 0; max-height: 180px; overflow-y: auto; }
+.road-room-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.road-room-players li[data-me] { font-weight: 700; }
+.road-room-hud { top: 64px; }
 /* 17단계 레이스 랭킹 */
 .race-board { margin-top: 8px; display: grid; gap: 6px; }
 .race-board-tabs, .race-board-foot { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: center; }

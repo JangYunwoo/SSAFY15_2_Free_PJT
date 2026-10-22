@@ -76,12 +76,15 @@ public class Island {
 
     private final com.ssafy.seoulisland.property.PropertyVisits propertyVisits;
     private final DrawnVehicleService drawnVehicles;
+    // 도로 레이스 방(같이 달리기): 장소 race:{방} 은 그 방 참가자만 쓸 수 있다 → 같은 방 사람끼리만 서로 보임
+    private final ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms;
 
     public Island(JsonMapper mapper, PlayerService players, @Value("${app.island.max-players:50}") int maxPlayers,
             IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
             ObjectProvider<IslandListener> listeners, com.ssafy.seoulisland.property.PropertyVisits propertyVisits,
-            DrawnVehicleService drawnVehicles) {
+            DrawnVehicleService drawnVehicles, ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms) {
         this.drawnVehicles = drawnVehicles;
+        this.raceRooms = raceRooms;
         this.listeners = listeners;
         this.mapper = mapper;
         this.players = players;
@@ -265,6 +268,14 @@ public class Island {
                 catch (IllegalArgumentException ignored) { /* 잘못된 공간은 숨김 */ }
             }
             r.place=r.spaceAllowed ? pl : "shop:home";
+        } else if (pl.matches("race:[0-9a-fA-F-]{36}")) {
+            // 같이 달리기 방: 참가자만 (아니면 섬 그대로 — 남의 레이스 공간에 숨어들 수 없음)
+            boolean ok = false;
+            var rooms = raceRooms.getIfAvailable();
+            try { ok = r.member != null && rooms != null && rooms.inRoom(r.member.playerId(), java.util.UUID.fromString(pl.substring(5))); }
+            catch (IllegalArgumentException ignored) { /* 잘못된 방 */ }
+            r.place = ok ? pl : "world";
+            r.checkedSpace = "";
         } else if (PLACE.matcher(pl).matches()) {
             r.place = pl;
             r.checkedSpace="";
@@ -506,6 +517,11 @@ public class Island {
         msg.put("name", r.name);
         msg.put("text", text);
         msg.put("at", now);
+        if (r.place.startsWith("race:")) { // 같이 달리기 방: 같은 방 사람에게만
+            TextMessage message=new TextMessage(mapper.writeValueAsString(msg));
+            for (Resident to : List.copyOf(residents.values())) if (to.joined && r.place.equals(to.place)) send(to,message);
+            return;
+        }
         if (r.place.startsWith("space:")) {
             UUID space=UUID.fromString(r.place.substring(6));
             if (r.member==null || !propertyVisits.present(r.member.playerId(),space)) return;

@@ -20,6 +20,7 @@ import { MARKET_CAMERAS } from '../game/marketCamera.js';
 import Phone from './Phone.jsx';
 import CoopPanel from './CoopPanel.jsx';
 import RoadRaceHud from './RoadRaceHud.jsx';
+import RoadRoomPanel from './RoadRoomPanel.jsx';
 import { stickFrom } from '../game/joystick.js';
 
 // 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 달리기/터보/배 가속
@@ -158,6 +159,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       </div>
       {!inside && <Speedo />}
       {!inside && <RoadRaceHud engine={engine} />}
+      {!inside && <RoadRoomPanel engine={engine} />}
       {ride && <div id="ride" className="pill">🚃 초록 순환열차 <span>{ride.to}역 가는 중</span></div>}
       {hint && <div id="hint">WASD로 서울섬을 걸어 보세요<br />Shift/⚡를 누르면 초고속으로 달려요<br />땅을 클릭해도 그곳으로 걸어가요</div>}
       <PromptOrDialog engine={engine} />

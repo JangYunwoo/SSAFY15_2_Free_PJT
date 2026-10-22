@@ -113,14 +113,20 @@ export class RoadRaces {
   // 섬을 떠나거나(모드 변경) 택시·지도 이동처럼 끝나야 할 때
   abort(reason = 'abandon') { if (this.state) this.finish(this.state.judge.abort(reason)); }
 
+  // 다음 체크포인트 고리 (혼자 레이스 · 같이 달리기 방이 같이 씀). next 가 null 이면 숨김
+  showCheckpoint(course, next) {
+    if (!course || next == null || next >= course.checkpoints.length) { this.cpRing.visible = this.cpPost.visible = false; return; }
+    const cps = course.checkpoints, c = cps[next];
+    this.cpRing.visible = this.cpPost.visible = true;
+    this.cpRing.position.set(c.x, 0.25, c.z); this.cpPost.position.set(c.x, 2, c.z);
+    this.cpRing.material.color.set(next === cps.length - 1 ? '#ffd23f' : '#5fd3ff');
+  }
+
   publish() {
     const s = this.state;
-    if (!s) { this.cpRing.visible = this.cpPost.visible = false; this.d.ui.set({ roadRace: null }); return; }
-    const j = s.judge, cps = s.course.checkpoints, next = cps[Math.min(j.next, cps.length - 1)];
-    this.cpRing.visible = this.cpPost.visible = true;
-    this.cpRing.position.set(next.x, 0.25, next.z); this.cpPost.position.set(next.x, 2, next.z);
-    const last = j.next === cps.length - 1;
-    this.cpRing.material.color.set(last ? '#ffd23f' : '#5fd3ff');
+    if (!s) { this.showCheckpoint(null); this.d.ui.set({ roadRace: null }); return; }
+    const j = s.judge, cps = s.course.checkpoints;
+    this.showCheckpoint(s.course, Math.min(j.next, cps.length - 1));
     this.d.ui.set({ roadRace: { name: s.course.def.name, phase: s.phase, countdown: Math.ceil(Math.max(0, s.cd)), cp: j.next, cps: cps.length,
       time: j.time, left: j.timeLeft, warn: s.warn, off: j.offCourse } });
   }
