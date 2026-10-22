@@ -1,5 +1,5 @@
 -- Individual residential/work units; world placement remains deferred.
--- V53(농사)과 번호가 겹쳐 V54로 옮김. 아래 제약은 V53 목록을 덮어쓰므로 V53의 FARM 등급·외관도 함께 허용한다.
+-- V53(농사) · V54(도로 레이스)와 번호가 겹쳐 V55로 옮김. 아래 제약은 V53 목록을 덮어쓰므로 V53의 FARM 등급·외관도 함께 허용한다.
 ALTER TABLE property_class_configs DROP CONSTRAINT ck_property_class_code;
 ALTER TABLE property_class_configs ADD CONSTRAINT ck_property_class_code CHECK
  (property_class IN ('SMALL_GARAGE','WORKSHOP','SHOP','LAND','HOME','APARTMENT','FARMLAND','FARM','OFFICETEL'));
