@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "rules": {
+    "checkpointRadius": 3.5,
+    "corridor": 7,
+    "offCourseSeconds": 6,
+    "returnPenalty": 3,
+    "maxWorldSpeed": 45,
+    "countdown": 3
+  },
+  "courses": [
+    {
+      "id": "cityhall",
+      "name": "시청 간선 코스",
+      "area": "시청·종로",
+      "theme": "arterial",
+      "favored": "SPORTS",
+      "turbo": true,
+      "anchors": [
+        [
+          51.5,
+          -48.5
+        ],
+        [
+          -48.5,
+          -9.5
+        ],
+        [
+          -27.5,
+          23.5
+        ]
+      ],
+      "checkpoints": 8,
+      "timeLimit": 60,
+      "reward": 60,
+      "segments": [
+        26,
+        25,
+        26,
+        25,
+        25,
+        26,
+        25,
+        24.719
+      ]
+    },
+    {
+      "id": "gangnam",
+      "name": "강남 도심 코스",
+      "area": "강남",
+      "theme": "mixed",
+      "favored": "SEDAN",
+      "turbo": false,
+      "anchors": [
+        [
+          86.5,
+          100.5
+        ],
+        [
+          20.5,
+          88.5
+        ],
+        [
+          69.5,
+          79.5
+        ]
+      ],
+      "checkpoints": 6,
+      "timeLimit": 60,
+      "reward": 60,
+      "segments": [
+        22,
+        21,
+        21,
+        22,
+        21,
+        20.505
+      ]
+    },
+    {
+      "id": "hongdae",
+      "name": "홍대 골목 코스",
+      "area": "홍대",
+      "theme": "narrow",
+      "favored": "KEI",
+      "turbo": true,
+      "anchors": [
+        [
+          -36.5,
+          13.5
+        ],
+        [
+          -43.5,
+          -16.5
+        ],
+        [
+          -52.5,
+          -7.5
+        ]
+      ],
+      "checkpoints": 6,
+      "timeLimit": 45,
+      "reward": 50,
+      "segments": [
+        16,
+        15,
+        16,
+        15,
+        16,
+        14.657
+      ]
+    },
+    {
+      "id": "riverside",
+      "name": "한강 강변 코스",
+      "area": "강변",
+      "theme": "offroad",
+      "favored": "SUV",
+      "turbo": true,
+      "anchors": [
+        [
+          79.5,
+          76.5
+        ],
+        [
+          -77.5,
+          49.5
+        ]
+      ],
+      "checkpoints": 8,
+      "timeLimit": 70,
+      "reward": 70,
+      "segments": [
+        23,
+        23,
+        23,
+        22,
+        23,
+        23,
+        22,
+        22.647
+      ]
+    }
+  ]
+}

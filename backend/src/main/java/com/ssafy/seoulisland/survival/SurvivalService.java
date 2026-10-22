@@ -49,7 +49,7 @@ public class SurvivalService {
             case"input"->{Long last=inputAt.put(socket,now);if(last!=null&&now-last<10)return;c.room.input(c.player,num(m,"x"),num(m,"z"),num(m,"yaw"),num(m,"pitch"),m.path("fire").asBoolean(false),m.path("dash").asBoolean(false),m.path("revive").asBoolean(false),now);}
             case"ready"->c.room.ready(c.player,m.path("ready").asBoolean(false));
             case"start"->c.room.start(c.player,now);
-            case"upgrade"->c.room.choose(c.player,m.path("kind").asText(),now);
+            case"upgrade"->c.room.choose(c.player,m.path("rewardId").asText(),now);
             case"leave"->leave(c.player,c.room.id);
             case"roster"->send(c.socket,Map.of("t","roster","room",c.room.view(c.player,now,true)));
             default->{}
