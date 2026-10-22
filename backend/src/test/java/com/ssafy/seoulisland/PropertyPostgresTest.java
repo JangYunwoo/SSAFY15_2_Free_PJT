@@ -78,6 +78,165 @@ class PropertyPostgresTest {
         return id;
     }
 
+    @Test void new_build_and_invitation_writes_require_csrf() throws Exception {
+        User u=new User();
+        String token=u.token; u.token=null;
+        try {            u.call("POST","/me/properties/"+UUID.randomUUID()+"/build","no-csrf",Map.of("templateCode","SHOP"),403);
+            u.call("POST","/spaces/"+UUID.randomUUID()+"/invitations",null,null,403);
+            u.call("DELETE","/spaces/"+UUID.randomUUID()+"/invitations",null,null,403);
+            u.call("POST","/property-visits",null,Map.of("code","x".repeat(32)),403);
+            u.call("GET","/property-building-templates",null,null,200);
+        } finally {u.token=token;}
+    }
+
+    @Test void land_build_is_atomic_idempotent_and_opens_income_and_capacity() throws Exception {
+        User u=new User(); u.coins(10_000);
+        UUID land=parcel(700);
+        db.sql("UPDATE property_parcels SET development_stage='LAND',exterior_style='LAND',property_class='LAND',furniture_allowance='{}'::jsonb WHERE id=?").param(land).update();
+        var purchase=u.buy(land,"land-buy",201);
+        String property=purchase.path("propertyId").asText(),space=purchase.path("spaceId").asText();
+        var before=find(u.call("GET","/properties",null,null,200),land);
+        assertThat(before.path("garageSlots").asInt()).isZero();
+        assertThat(before.path("developmentStage").asText()).isEqualTo("LAND");
+        u.call("POST","/spaces/"+space+"/enter",null,Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0)),404);
+        u.call("POST","/spaces/"+space+"/invitations",null,null,404);
+        // 오래 보유한 토지여도 완공 시점부터 수익이 시작한다.
+        db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '48 hours' WHERE owned_asset_id=?").param(UUID.fromString(property)).update();
+        var built=u.call("POST","/me/properties/"+property+"/build","build-one",Map.of("templateCode","WORKSHOP"),200);
+        assertThat(built.path("coinBalance").asLong()).isEqualTo(6300);
+        assertThat(u.call("POST","/me/properties/"+property+"/build","build-one",Map.of("templateCode","WORKSHOP"),200)).isEqualTo(built);
+        u.call("POST","/me/properties/"+property+"/build","build-two",Map.of("templateCode","SHOP"),409);
+        assertThat(u.balance()).isEqualTo(6300);
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='PROPERTY_BUILD'",u.player)).isEqualTo(1);
+        var after=find(u.call("GET","/properties",null,null,200),land);
+        assertThat(after.path("developmentStage").asText()).isEqualTo("BUILT");
+        assertThat(after.path("exteriorStyle").asText()).isEqualTo("WORKSHOP");
+        assertThat(after.path("name").asText()).endsWith("정비소");
+        assertThat(after.path("price").asLong()).isEqualTo(3700);
+        assertThat(after.path("garageSlots").asInt()).isEqualTo(4);
+        var mine=u.call("GET","/me/properties",null,null,200);
+        assertThat(mine.path("capacity").path("providedSlots").asInt()).isEqualTo(5);
+        assertThat(mine.path("items").get(0).path("claimableIncome").asLong()).isZero();
+        assertThat(u.call("POST","/spaces/"+space+"/enter",null,Map.of("returnPosition",Map.of("x",1,"z",2,"ry",0)),200).path("canEdit").asBoolean()).isTrue();
+    }
+
+    @Test void failed_build_preserves_land_and_money_and_other_owners_cannot_build() throws Exception {
+        User u=new User(),other=new User(); u.coins(800); other.coins(10_000);
+        UUID land=parcel(700);
+        db.sql("UPDATE property_parcels SET development_stage='LAND',exterior_style='LAND',property_class='LAND' WHERE id=?").param(land).update();
+        String id=u.buy(land,"poor-land",201).path("propertyId").asText();
+        other.call("POST","/me/properties/"+id+"/build","other-build",Map.of("templateCode","SHOP"),404);
+        u.call("POST","/me/properties/"+id+"/build","bad-template",Map.of("templateCode","UNKNOWN"),404);
+        u.call("POST","/me/properties/"+id+"/build","poor-build",Map.of("templateCode","COTTAGE"),422);
+        u.call("POST","/me/properties/"+id+"/build","tampered-build",Map.of("templateCode","COTTAGE","price",0),400);
+        assertThat(u.balance()).isEqualTo(100);
+        assertThat(db.sql("SELECT development_stage FROM property_parcels WHERE id=?").param(land).query(String.class).single()).isEqualTo("LAND");
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='PROPERTY_BUILD'",u.player)).isZero();
+    }
+
+    @Test void invitations_allow_read_only_visits_and_revoke_expiry_and_sale_close_access() throws Exception {
+        User owner=new User(),friend=new User(),stranger=new User(); owner.coins(5000);
+        var home=owner.buy(parcel(1500),"visit-home",201);
+        String space=home.path("spaceId").asText(),property=home.path("propertyId").asText();
+        var position=Map.of("returnPosition",Map.of("x",3,"z",4,"ry",0));
+        friend.call("POST","/spaces/"+space+"/enter",null,position,404);
+        friend.call("POST","/spaces/"+space+"/invitations",null,null,404);
+        var invite=owner.call("POST","/spaces/"+space+"/invitations",null,null,200);
+        String code=invite.path("code").asText();
+        assertThat(code).hasSize(32);
+        assertThat(count("SELECT count(*) FROM space_invitations WHERE code_hash=?",code)).isZero();
+        friend.call("POST","/property-visits",null,Map.of("code",code),200);
+        var entry=friend.call("POST","/spaces/"+space+"/enter",null,position,200);
+        assertThat(entry.path("canEdit").asBoolean()).isFalse();
+        assertThat(entry.path("furnitureAllowance").size()).isZero();
+        friend.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",0,"items",List.of()),404);
+        stranger.call("GET","/spaces/"+space+"/placements",null,null,404);
+        stranger.call("POST","/property-visits",null,Map.of("code","bad-code"),404);
+        owner.call("DELETE","/spaces/"+space+"/invitations",null,null,204);
+        friend.call("GET","/spaces/"+space+"/placements",null,null,404);
+        friend.call("POST","/property-visits",null,Map.of("code",code),404);
+        // 철회된 방문자도 돌아갈 수 있다.
+        assertThat(friend.call("POST","/spaces/"+space+"/exit",null,null,200).path("returnPosition").path("x").asInt()).isEqualTo(3);
+        var next=owner.call("POST","/spaces/"+space+"/invitations",null,null,200);
+        db.sql("UPDATE space_invitations SET expires_at=now()-interval '1 second' WHERE id=?").param(UUID.fromString(next.path("invitationId").asText())).update();
+        friend.call("POST","/property-visits",null,Map.of("code",next.path("code").asText()),404);
+        next=owner.call("POST","/spaces/"+space+"/invitations",null,null,200);
+        friend.call("POST","/property-visits",null,Map.of("code",next.path("code").asText()),200);
+        friend.call("POST","/spaces/"+space+"/enter",null,position,200);
+        owner.call("POST","/me/properties/"+property+"/sell","sell-visited-home",null,200);
+        friend.call("GET","/spaces/"+space+"/placements",null,null,404);
+        friend.call("GET","/me/space-presence",null,null,204);
+    }
+
+    @Test void simultaneous_builds_charge_once() throws Exception {
+        User u=new User(); u.coins(10_000);
+        UUID land=parcel(700);
+        db.sql("UPDATE property_parcels SET development_stage='LAND',exterior_style='LAND',property_class='LAND' WHERE id=?").param(land).update();
+        String id=u.buy(land,"race-land",201).path("propertyId").asText();
+        var pool=Executors.newFixedThreadPool(2);
+        try {
+            var start=new CountDownLatch(1);
+            var a=pool.submit(() -> { start.await(); return u.send("POST","/me/properties/"+id+"/build","build-a",Map.of("templateCode","GARAGE")).statusCode(); });
+            var b=pool.submit(() -> { start.await(); return u.send("POST","/me/properties/"+id+"/build","build-b",Map.of("templateCode","GARAGE")).statusCode(); });
+            start.countDown();
+            assertThat(List.of(a.get(30,TimeUnit.SECONDS),b.get(30,TimeUnit.SECONDS))).containsExactlyInAnyOrder(200,409);
+            assertThat(u.balance()).isEqualTo(7800);
+        } finally { pool.shutdownNow(); }
+    }
+
+    class HomeSocket implements WebSocket.Listener, AutoCloseable {
+        final BlockingQueue<JsonNode> inbox=new LinkedBlockingQueue<>();
+        final StringBuilder partial=new StringBuilder();
+        WebSocket socket;
+        HomeSocket(User user) throws Exception {
+            socket=user.http.newWebSocketBuilder().buildAsync(URI.create("ws://localhost:"+port+"/ws/island"),this).get(10,TimeUnit.SECONDS);
+            send(Map.of("t","hello","name","방문 테스트","x",0,"z",0));
+            await("welcome");
+        }
+        public void onOpen(WebSocket socket) { socket.request(1); }
+        public CompletionStage<?> onText(WebSocket socket,CharSequence text,boolean last) {
+            partial.append(text);
+            if(last) { inbox.add(json.readTree(partial.toString())); partial.setLength(0); }
+            socket.request(1); return null;
+        }
+        void send(Object message) { socket.sendText(json.writeValueAsString(message),true).join(); }
+        JsonNode await(String type) throws Exception {
+            long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(8);
+            while(System.nanoTime()<until) {
+                var m=inbox.poll(200,TimeUnit.MILLISECONDS);
+                if(m!=null && type.equals(m.path("t").asText())) return m;
+            }
+            throw new AssertionError("missing socket event: "+type);
+        }
+        public void close() { socket.abort(); }
+    }
+
+    @Test void home_socket_uses_authorized_space_and_keeps_home_chat_out_of_world() throws Exception {
+        User owner=new User(),friend=new User(),outsider=new User(); owner.coins(5000);
+        String space=owner.buy(parcel(1500),"socket-home",201).path("spaceId").asText();
+        var invite=owner.call("POST","/spaces/"+space+"/invitations",null,null,200);
+        friend.call("POST","/property-visits",null,Map.of("code",invite.path("code").asText()),200);
+        var position=Map.of("returnPosition",Map.of("x",0,"z",0,"ry",0));
+        owner.call("POST","/spaces/"+space+"/enter",null,position,200);
+        friend.call("POST","/spaces/"+space+"/enter",null,position,200);
+        try(var a=new HomeSocket(owner);var b=new HomeSocket(friend);var c=new HomeSocket(outsider)) {
+            var move=Map.of("t","move","pl","space:"+space,"x",1,"z",1,"y",0,"a","idle","yaw",0);
+            b.send(move);
+            // ACK 대신 실제 서버 state에서 승인된 공간을 확인한다.
+            JsonNode state=a.await("state");
+            assertThat(state.path("ps").toString()).contains("space:"+space);
+            a.send(move);
+            b.await("state");
+            c.send(move); // 입장/초대 없는 세션이 같은 id를 보내도 공간을 위조할 수 없다.
+            assertThat(a.await("state").path("ps").toString()).contains("shop:home");
+            c.inbox.clear();
+            a.send(Map.of("t","chat","text","우리 집에서만 보이는 대화"));
+            assertThat(b.await("chat").path("text").asText()).isEqualTo("우리 집에서만 보이는 대화");
+            Thread.sleep(300);
+            assertThat(c.inbox.stream().anyMatch(m -> "chat".equals(m.path("t").asText()))).isFalse();
+        }
+    }
+
     /** 구매 → 주차 → 수익 → 이동 → 판매 → 재접속. 인증 · Controller · Service · DB 를 모두 지난다. */
     @Test void full_journey_buy_park_earn_move_sell_and_reconnect() throws Exception {
         User u=new User(); u.coins(10_000);
@@ -85,8 +244,8 @@ class PropertyPostgresTest {
         var listed=find(u.call("GET","/properties",null,null,200),workshopParcel);
         assertThat(listed.path("propertyClass").asText()).isEqualTo("WORKSHOP");
         assertThat(listed.path("garageSlots").asInt()).isEqualTo(4);
-        assertThat(listed.path("netHourlyIncome").asLong()).isEqualTo(6);
-        assertThat(listed.path("paybackHours").asLong()).isEqualTo(500);
+        assertThat(listed.path("netIncomePerMinute").asLong()).isEqualTo(6);
+        assertThat(listed.path("paybackMinutes").asLong()).isEqualTo(500);
         assertThat(u.call("GET","/properties/"+workshopParcel,null,null,200).path("price").asLong()).isEqualTo(3000);
 
         UUID workshop=UUID.fromString(u.buy(workshopParcel,"j-buy-1",201).path("propertyId").asText());
@@ -97,7 +256,7 @@ class PropertyPostgresTest {
 
         var parked=u.call("PUT","/me/vehicles/"+car+"/parking",null,Map.of("propertyId",workshop,"expectedRowVersion",0),200);
         assertThat(parked.path("rowVersion").asLong()).isEqualTo(1);
-        db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '2 hours 10 minutes' WHERE owned_asset_id=?").param(workshop).update();
+        db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '2 minutes 10 seconds' WHERE owned_asset_id=?").param(workshop).update();
         var claimed=u.call("POST","/me/properties/"+workshop+"/claim-income","j-claim",null,200);
         assertThat(claimed.path("claimedIncome").asLong()).isEqualTo(12);
         assertThat(u.call("POST","/me/properties/"+workshop+"/sell","j-sell-early",null,409).path("code").asText()).isEqualTo("PROPERTY_HAS_VEHICLES");

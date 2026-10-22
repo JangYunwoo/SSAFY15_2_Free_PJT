@@ -14,6 +14,7 @@ import { buildWorldcupStadium } from './worldcupStadium.js';
 import { buildJamsilBallpark } from './jamsilBallpark.js';
 import { buildGocheokDome } from './gocheokDome.js';
 import { createBaseball } from './minigames/baseball.js';
+import { hanokHouse } from './hanokHouse.js';
 
 const RED = '#a8322d', DAN = '#3d8a6e', GIWA = '#4a4f58', STONE = '#c9c1b2', STONE2 = '#b3ab9b', WHITE = '#f1ece2';
 let VC; // 공용 정점색 재질
@@ -27,16 +28,6 @@ function pavilion(M, w, d, h, x, z, y = 0, roofH = 0.8, walls = true) {
   M.box(w + 0.14, 0.16, d + 0.14, DAN, x, y + h - 0.08, z);
   M.box(w + 0.02, 0.06, d + 0.02, '#c8473a', x, y + h - 0.19, z);
   M.hanokRoof(w + 0.8, d + 0.8, roofH, GIWA, x, y + h, z);
-}
-
-function hanokHouse(M, x, z, ry = 0, w = 2.2, d = 1.4) {
-  const rot = (lx, lz) => [x + lx * Math.cos(ry) + lz * Math.sin(ry), z - lx * Math.sin(ry) + lz * Math.cos(ry)];
-  M.box(w + 0.2, 0.25, d + 0.2, STONE2, x, 0.125, z, ry);
-  M.box(w, 0.75, d, '#f1ead9', x, 0.62, z, ry);
-  for (const s of [-1, 1]) { const [px, pz] = rot(s * w / 2, d / 2); M.box(0.12, 0.8, 0.12, '#7a4a26', px, 0.65, pz); }
-  const [dx, dz] = rot(0, d / 2 + 0.01); M.box(0.7, 0.55, 0.04, '#c9a46a', dx, 0.55, dz, ry);
-  M.box(w + 0.1, 0.08, d + 0.1, '#7a4a26', x, 1.02, z, ry);
-  M.hanokRoof(w + 0.7, d + 0.7, 0.65, GIWA, x, 1.04, z, ry);
 }
 
 function stoneGate(M, w, d, h, x, z, gap = 1.1) {
