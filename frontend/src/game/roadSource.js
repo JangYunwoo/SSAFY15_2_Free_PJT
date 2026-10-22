@@ -880,12 +880,20 @@ function intersect(a, b, c, d) {
 // 도로 꺾은선과 철도 고리가 만나는 곳들 (도로 위 거리 s, 점, 철도 방향)
 export function railHits(points, loop) {
   const hits = []; let s0 = 0;
+  // The same rail edges are tested against every road segment. Prepare their
+  // length and bounds once per call; distant edges cannot intersect the road.
+  const segments = [];
+  for (let j = 0; j < loop.length; j++) {
+    const c = loop[j], d = loop[(j + 1) % loop.length];
+    if (Math.hypot(d[0] - c[0], d[1] - c[1]) > 3) continue;
+    segments.push({ c, d, x0: Math.min(c[0], d[0]), x1: Math.max(c[0], d[0]), z0: Math.min(c[1], d[1]), z1: Math.max(c[1], d[1]) });
+  }
   for (let i = 0; i < points.length - 1; i++) {
     const a = points[i], b = points[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    for (let j = 0; j < loop.length; j++) {
-      const c = loop[j], d = loop[(j + 1) % loop.length];
-      if (Math.hypot(d[0] - c[0], d[1] - c[1]) > 3) continue;
-      const h = intersect(a, b, c, d);
+    const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), z0 = Math.min(a[1], b[1]), z1 = Math.max(a[1], b[1]);
+    for (const segment of segments) {
+      if (segment.x1 < x0 || segment.x0 > x1 || segment.z1 < z0 || segment.z0 > z1) continue;
+      const h = intersect(a, b, segment.c, segment.d);
       if (h) hits.push({ s: s0 + h.t * L, p: h.p, rail: h.rail, dir: [(b[0] - a[0]) / L, (b[1] - a[1]) / L] });
     }
     s0 += L;
