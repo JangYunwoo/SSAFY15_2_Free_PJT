@@ -367,6 +367,9 @@ button, input { font-family: inherit; color: inherit; }
 .mapWrap canvas { display: block; border-radius: 50%; cursor: pointer; }
 .mapWrap.big { position: relative; right: auto; top: auto; border-radius: 28px; padding: 10px; z-index: 5; }
 .mapWrap.big canvas { border-radius: 20px; cursor: crosshair; touch-action: none; }
+/* 지도 데이터 출처 (OpenStreetMap ODbL): 큰 지도 오른쪽 아래 구석 */
+.mapWrap.big .map-attrib { position: absolute; right: 20px; bottom: 16px; padding: 2px 8px; border-radius: 8px; background: rgba(255, 250, 234, 0.85); color: #6b4f2e; font-size: 11px; text-decoration: none; }
+.mapWrap.big .map-attrib:hover { text-decoration: underline; }
 .hud-map-column { position: absolute; top: 14px; right: 16px; width: min(248px, calc(50vw - 18px)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
 .hud-map-column.expanded { inset: 0; width: auto; align-items: center; justify-content: center; } /* 큰 지도: transform 없이 가운데 (0.5px 번짐 방지) */
 .hud-map-column .mapWrap:not(.big) { position: relative; top: auto; right: auto; flex-shrink: 0; }
@@ -1328,6 +1331,8 @@ body.dusk .phone-screen { color: #3A3150; }
 .phone-keys div { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 6px 10px; font-size: 13px; }
 .phone-keys dt { min-width: 26px; text-align: center; background: var(--chip); border-radius: 6px; padding: 1px 5px; font-size: 12px; }
 .phone-keys dd { margin: 0; }
+.phone-credit { margin: 0; background: #fff; border-radius: 12px; padding: 8px 10px; font-size: 13px; line-height: 1.5; color: var(--ink, #3a2c1c); }
+.phone-credit small { color: var(--sub); font-size: 12px; }
 .phone-empty { text-align: center; color: var(--sub); margin-top: 40px; }
 @media (max-width: 760px) {
   #phone { right: 50%; bottom: 120px; transform: translateX(50%); width: min(300px, calc(var(--hud-width, 100vw) - 32px)); height: min(600px, calc(var(--hud-height, 100vh) - 136px)); animation: phone-up-m .28s cubic-bezier(.2,.9,.3,1.2); }

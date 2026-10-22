@@ -1432,6 +1432,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let mapFocus = null; // 지도에서 보기 (퀘스트 수첩): { x, z, label } · 큰 지도를 닫으면 사라짐
   // 미니맵 원본을 8배 선명하게 키운 그림 (원본이 바뀌면 다시 만듦)
   const MM_HI = 8;
+  const MAP_ROAD_MIN = 1.2; // 지도에서 차도 선의 가장 얇은 두께 (CSS px)
   let mmHi = null, mmHiVersion = -1;
   function minimapHi() {
     if (mmHiVersion !== world.minimapVersion) { mmHi = upscaleMinimap(world.minimap, Math.log2(MM_HI)); mmHiVersion = world.minimapVersion; }
@@ -1544,6 +1545,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.drawImage(hi, (x0 - dx) * fx, (y0 - dy) * fy, (x1 - x0) * fx, (y1 - y0) * fy, x0, y0, x1 - x0, y1 - y0);
     }
     mctx.imageSmoothingEnabled = true;
+    // 시멘트 차도: roads.json 곡선 중심선을 선으로 (아주 작게 보일 때도 MAP_ROAD_MIN px 는 보이게)
+    if (world.mapRoads) {
+      mctx.save(); mctx.setTransform(k, 0, 0, k, W / 2 - cx * k, H / 2 - cz * k); mctx.lineJoin = 'round';
+      for (const r of world.mapRoads) { mctx.strokeStyle = r.color; mctx.lineCap = r.cap; mctx.lineWidth = Math.max(r.width, (MAP_ROAD_MIN * dpr) / k); mctx.stroke(r.path); }
+      mctx.restore();
+    }
     const navigation = walkGuide.current;
     if (navigation) {
       mctx.strokeStyle = '#007f96'; mctx.lineWidth = (big ? 4 : 3) * dpr; mctx.lineJoin = 'round';

@@ -18,3 +18,12 @@ test('real road source stays within the route budget and is well formed', () => 
     for (const line of r.lines) for (const [lo, la] of line) assert.ok(lo > 126.7 && lo < 127.3 && la > 37.4 && la < 37.75, r.name);
   }
 });
+
+// 큰 지도·설정 화면에 띄우는 출처: roads.json 의 source 가 OSM·ODbL·추출 날짜를 담고 있어야 함
+test('map attribution comes from roads.json with OpenStreetMap, ODbL and the extract date', async () => {
+  const { OSM_ATTRIBUTION, ROAD_SOURCE, ROAD_EXTRACT_DATE } = await import('../src/data/mapAttribution.js');
+  assert.equal(OSM_ATTRIBUTION, '© OpenStreetMap contributors');
+  assert.match(ROAD_SOURCE, /OpenStreetMap/);
+  assert.match(ROAD_SOURCE, /ODbL/);
+  assert.match(ROAD_EXTRACT_DATE, /^\d{4}-\d{2}-\d{2}$/);
+});

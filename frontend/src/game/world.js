@@ -357,6 +357,7 @@ export class World {
     // 차도 텍스처는 1칸 RQ px (거리값은 선형이라 땅 그림보다 낮은 해상도로도 경계·차선이 정확)
     const RQ = 4, RW = NX * RQ, RH = NZ * RQ, curves = smoothRoads(ROADS.roads);
     const baked = bakeRoads(curves, RW, RH, RQ, { extraTiles: apron });
+    this.roadCurves = curves; // 미니맵이 차도를 곡선 그대로 선으로 그림
     this.roadBakeMs = performance.now() - t0;
     // 그린 차도 경계까지 거리 (칸 · 차도 안쪽은 음수 · 0.6 넘게 떨어지면 0.6): 소품·가로등·나무가 곡선 차도를 침범하지 않게
     //  판정 칸(roadClass)은 칸 네모라 곡선 차도가 칸 밖으로 최대 0.5칸 나옴 → 길가 자리는 이 값으로 거름
@@ -878,7 +879,9 @@ export class World {
       const t = m.tile[k];
       const x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ;
       const dry = t === T.BRIDGE || visibleTerrain(m, this.landField, this.streamField, x, z);
-      let cc = dry ? (col[t] || col[T.GRASS]) : (m.wk[k] === WK.OUT ? sea : river);
+      // 시멘트 차도 칸(판정)은 풀색으로 두고 차도는 곡선 중심선을 선으로 위에 그림 (엔진 drawMinimap · mapRoads) — 칸 네모로 각지지 않게
+      //  판정 밖 차도 칸(랜드마크 앞마당)은 칸 그대로 아스팔트
+      let cc = dry ? (t === T.ROAD && m.roadClass[k] ? col[T.GRASS] : col[t] || col[T.GRASS]) : (m.wk[k] === WK.OUT ? sea : river);
       if (dry && t === T.GRASS && m.zone[k] === ZN.FOREST) cc = forest;
       if (dry && m.zone[k] === ZN.LANDMARK && t !== T.BRIDGE) cc = lm;
       if (dry && m.express[k]) cc = m.express[k] === EX.CROSS ? cross : asphalt;
@@ -893,6 +896,12 @@ export class World {
       }
     }
     ctx.putImageData(img, 0, 0);
+    // 지도용 차도 선: 세계 좌표 Path2D (반폭 × 2 를 선 두께로) · 4차선은 진하게, 2차선은 옅게
+    this.mapRoads = (this.roadCurves || []).map((r) => {
+      const path = new Path2D();
+      r.curve.forEach(([x, z], i) => (i ? path.lineTo(x, z) : path.moveTo(x, z)));
+      return { path, width: r.halfWidth * 2, color: r.kind === 'bridge' ? '#9a9ea8' : r.lanes >= 4 ? '#6f737c' : '#8b8f99', cap: r.caps === 'flat' ? 'butt' : 'round' };
+    });
     this.minimap = c; this.minimapVersion = (this.minimapVersion || 0) + 1; // 바뀌면 엔진이 선명한 미니맵을 다시 만듦
   }
 
