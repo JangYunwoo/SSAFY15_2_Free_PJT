@@ -1,0 +1,73 @@
+package com.ssafy.seoulisland.npc;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+/**
+ * NPC 가 방금 한 대사를 잠깐 기억해 두고 id 로만 목소리를 만들게 한다.
+ * 아무 글이나 랑이 목소리로 읽게 할 수 없도록, 목소리 API 는 이 id 만 받는다 (회원마다 최근 5개 · 10분).
+ */
+@Component
+class NpcSpeeches {
+
+    static final int KEEP = 5;
+    static final Duration TTL = Duration.ofMinutes(10);
+
+    record Speech(String id, String text, Instant at) {
+    }
+
+    private final Map<UUID, Deque<Speech>> byPlayer = new ConcurrentHashMap<>();
+    private final Clock clock;
+
+    NpcSpeeches() {
+        this(Clock.systemUTC());
+    }
+
+    NpcSpeeches(Clock clock) {
+        this.clock = clock;
+    }
+
+    String put(UUID playerId, String text) {
+        Speech s = new Speech(UUID.randomUUID().toString(), text, clock.instant());
+        Deque<Speech> q = byPlayer.computeIfAbsent(playerId, k -> new ArrayDeque<>());
+        synchronized (q) {
+            q.addLast(s);
+            while (q.size() > KEEP) {
+                q.removeFirst();
+            }
+        }
+        return s.id();
+    }
+
+    /** 이 회원이 받은 대사면 글, 아니거나 오래됐으면 null */
+    String get(UUID playerId, String id) {
+        Deque<Speech> q = byPlayer.get(playerId);
+        if (q == null) {
+            return null;
+        }
+        Instant cutoff = clock.instant().minus(TTL);
+        synchronized (q) {
+            return q.stream().filter(s -> s.id().equals(id) && s.at().isAfter(cutoff)).map(Speech::text).findFirst().orElse(null);
+        }
+    }
+
+    @Scheduled(fixedDelay = 60_000)
+    void sweep() {
+        Instant cutoff = clock.instant().minus(TTL);
+        byPlayer.values().forEach(q -> {
+            synchronized (q) {
+                q.removeIf(s -> s.at().isBefore(cutoff));
+            }
+        });
+        byPlayer.entrySet().removeIf(e -> e.getValue().isEmpty());
+    }
+}

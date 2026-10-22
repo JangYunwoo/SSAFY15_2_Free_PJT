@@ -134,7 +134,7 @@ class NpcChatServiceTest {
         ChatReply reply = service(llm, true, 20).chat(ME, "rangi",
                 new ChatRequest("  너 게임 캐릭터야  ", List.of(new Turn("player", "안녕"), new Turn("npc", "어흥! 안녕!"))));
 
-        assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "none", "", null, 0));
+        assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "none", "", null, 0, null));
         List<Message> sent = llm.calls.getFirst();
         assertThat(sent.getFirst().role()).isEqualTo("system");
         assertThat(sent.getFirst().content()).contains("파란 호랑이 '랑이'", "약속하지 마", "scared").doesNotContain("주민하나");

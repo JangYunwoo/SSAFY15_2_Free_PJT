@@ -490,6 +490,11 @@ button, input { font-family: inherit; color: inherit; }
 #dialogTalk .heard { margin: 0 0 0 20px; font-size: 15px; opacity: .8; }
 #dialogTalk .heard b { margin-right: 8px; }
 #dialogTalk .chat-input { display: flex; align-items: center; }
+#dialogTalk .talk-icon { flex: none; width: 36px; height: 36px; border: none; border-radius: 50%; background: var(--chip); font-size: 18px; cursor: pointer; }
+#dialogTalk .talk-icon.on { background: #ff6b6b; animation: talkPulse 1s ease-in-out infinite; }
+#dialogTalk .talk-icon:disabled { opacity: .5; cursor: default; }
+@keyframes talkPulse { 50% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { #dialogTalk .talk-icon.on { animation: none; } }
 #toast { position: fixed; left: 50%; top: 78px; transform: translateX(-50%); z-index: 40; background: var(--fg); color: var(--panel); border-radius: 999px; padding: 8px 22px; font-size: 18px; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; }
 #casinoAnnouncement { position: fixed; left: 50%; top: 120px; transform: translateX(-50%); z-index: 45; padding: 12px 24px; border: 2px solid #f6d77b; border-radius: 14px; background: #411c31; color: #fff5cf; box-shadow: 0 8px 30px #2b102b80; font-size: 18px; text-align: center; pointer-events: none; }
 #casinoScrim { position: absolute; inset: 0; z-index: 20; background: #160815bd; pointer-events: auto; }
