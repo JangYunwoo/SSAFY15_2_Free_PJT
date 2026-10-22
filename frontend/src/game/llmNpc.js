@@ -1,30 +1,83 @@
+import * as THREE from 'three';
 import { npcLook } from './character.js';
 import { Villager } from './npcs.js';
+import { npcApi } from '../api/npcApi.js';
 
 // ============================================================
-//  🤖 로컬 LLM NPC (1단계 실험): 광화문광장 시작 지점 옆에 서 있는 치이카와
-//  - persona: 다음 단계에서 이 PC 의 Ollama(qwen3)에 넘길 성격 설명
-//  - lines: LLM 이 꺼져 있거나 아직 연결 전일 때 보여 줄 고정 대사
+//  🤖 로컬 LLM NPC: 광화문광장 시작 지점 옆에 엎드려 있을 법한 파란 호랑이 랑이
+//  - 말을 걸면 대화창 아래 입력칸이 열림 → 서버(POST /api/v1/npcs/rangi/chat)가 이 PC 의 Ollama 로 대답을 만듦
+//  - 성격 설명은 서버(NpcPersonas)에만 있음. 여기는 생김새 · 자리 · 고정 대사 · 최근 대화 몇 줄만
+//  - 손님이거나 Ollama 가 꺼져 있으면 고정 대사로 대답 (게임은 그대로)
 // ============================================================
-export const CHIIKAWA = {
-  code: 'chiikawa', name: '치이카와', tag: '#F29BB2',
-  look: npcLook({ type: 'bear', fur: '#ffffff', shirt: '#ffffff', pants: '#ffffff', accent: '#ffd6e0' }),
-  persona: [
-    '너는 서울섬 광화문광장에 사는 작고 하얀 곰 "치이카와"야.',
-    '겁이 많고 잘 울지만 마음이 착하고, 친구를 위해 용기를 내.',
-    '짧은 한국어 문장 1~2개로 대답하고, 놀라면 "히잉…", 기쁘면 "와아!"를 섞어.',
-    '돈·아이템·퀘스트를 줄 수 있다고 약속하지 마.',
-  ].join('\n'),
-  lines: ['와아! 안녕… 나는 치이카와야.', '아직 말을 잘 못 하겠어… 히잉.\n조금만 기다려 주면 이야기할 수 있을 거야!'],
+export const RANGI = {
+  code: 'rangi', name: '랑이', tag: '#3F6FD8',
+  look: { ...npcLook({ type: 'cat', fur: '#5b84e0', shirt: '#5b84e0', pants: '#5b84e0', shoe: '#3f63bd', accent: '#dfe8ff' }), eyes: 'round', mouth: 'open', cheek: 'none' },
+  lines: ['어흥! …놀랐지? 나는 광화문 지킴이 랑이야!', '궁금한 게 있으면 아래 칸에 써서 말 걸어 줘. 어흥!'],
+  fallback: ['어흥… 지금은 졸려서 말이 잘 안 나와.\n조금 있다 다시 말 걸어 줘!', '으음… 방금 뭐라고 했어? 낮잠 자느라 못 들었어. 어흥!'],
 };
+
+// 대답과 함께 이름표 옆에 보여 줄 감정
+export const EMOTION_ICON = { happy: '😆', surprised: '😲', scared: '😨', angry: '😤', sad: '😢', neutral: '' };
+const HISTORY = 6; // 서버에 같이 보내는 최근 대화 줄 수 (서버도 6줄까지만 씀)
+
+// 고양이 몸에 호랑이 줄무늬 · 노란 눈 테 · 송곳니를 덧붙임 (Avatar.add 는 캐릭터 비율 단위)
+function tigerize(av) {
+  const stripe = new THREE.SphereGeometry(1, 12, 8), fang = new THREE.ConeGeometry(1, 1, 8);
+  const head = av.joints.head, hc = av.hc, dark = '#1f2a4d';
+  // 이마 줄무늬 3개 + 양 볼 줄무늬
+  for (const [x, y, rz] of [[0, 4.3, 0], [-1.4, 4.0, 0.35], [1.4, 4.0, -0.35]]) av.add(head, stripe, dark, x, hc + y - 0.6, 3.1, 0.28, 1.0, 0.3).rotation.z = rz;
+  for (const sx of [-1, 1]) for (const dy of [0.5, -0.5]) av.add(head, stripe, dark, sx * 4.6, hc + dy, 1.4, 0.3, 0.22, 1.1).rotation.y = sx * 0.5;
+  // 동그란 눈 뒤 노란 테
+  for (const sx of [-1, 1]) av.add(head, stripe, '#ffc94a', sx * 1.7, hc + 0.35, 4.3, 1.35, 1.5, 0.4);
+  // 벌린 입 위 송곳니
+  for (const sx of [-1, 1]) av.add(head, fang, '#ffffff', sx * 0.5, hc - 1.2, 4.75, 0.3, 0.75, 0.3).rotation.x = Math.PI;
+  // 꼬리 줄무늬 고리 + 진한 꼬리 끝
+  if (av.tail) {
+    for (const [y, z, r] of [[1.6, -1.6, 0.85], [2.9, -1.95, 0.8], [4.2, -2.3, 0.75], [5.4, -1.85, 0.68]]) av.add(av.tail, stripe, dark, 0, y, z, r * 0.78, 0.22, r * 0.78);
+    av.add(av.tail, stripe, dark, 0, 6.6, -1.4, 0.55);
+  }
+  // 뒤통수 줄무늬 (머리 둘레를 따라)
+  for (const a of [2.6, 3.14, 3.68]) av.add(head, stripe, dark, Math.sin(a) * 4.95, hc + 2.2, Math.cos(a) * 4.7, 0.3, 1.1, 0.3).rotation.y = a;
+}
 
 // 시작 지점(world.spawn) 옆에 세우고 말 걸기 자리를 만듦
 export function buildLlmNpc(world) {
   const x = world.spawn.x + 2.4, z = world.spawn.z + 1.2;
   const face = Math.atan2(world.spawn.x - x, world.spawn.z - z);
-  const villager = new Villager(world, CHIIKAWA, x, z, face);
+  const villager = new Villager(world, RANGI, x, z, face);
+  tigerize(villager.av);
   world.villagers.push(villager);
-  const it = { x, z, r: 1.8, label: `${CHIIKAWA.name}에게 말 걸기`, kind: 'dialog', name: CHIIKAWA.name, tag: CHIIKAWA.tag, lines: CHIIKAWA.lines, npcCode: CHIIKAWA.code };
+  const it = { x, z, r: 1.8, label: `${RANGI.name}에게 말 걸기`, kind: 'dialog', name: RANGI.name, tag: RANGI.tag, lines: RANGI.lines, llm: RANGI.code };
   world.interactables.push(it);
   return { villager, it };
+}
+
+// 한 NPC 와 나누는 대화: 최근 몇 줄을 들고 있다가 서버에 같이 보냄
+export class NpcTalk {
+  constructor(def, { member }) {
+    this.def = def; this.member = member;
+    this.history = []; // { who: 'player' | 'npc', text }
+    this.busy = false;
+    this.miss = 0;
+  }
+
+  // 말 한 마디 → { speech, emotion } (실패해도 고정 대사로 대답을 돌려줌)
+  async say(text) {
+    const message = text.trim().slice(0, 80);
+    if (!message || this.busy) return null;
+    if (!this.member()) return { speech: '로그인한 주민이랑만 길게 이야기할 수 있어. 어흥!', emotion: 'sad' };
+    this.busy = true;
+    try {
+      const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY));
+      this.history.push({ who: 'player', text: message }, { who: 'npc', text: r.speech });
+      this.history = this.history.slice(-HISTORY);
+      return { speech: r.speech, emotion: r.emotion };
+    } catch (e) {
+      if (e?.code === 'RATE_LIMITED') return { speech: '너무 빨리 말하면 어지러워… 잠깐만 쉬었다 하자. 어흥!', emotion: 'sad' };
+      if (e?.code !== 'NPC_UNAVAILABLE' && e?.code !== 'NPC_DISABLED') console.warn('NPC 대화 실패', e?.code || e);
+      return { speech: this.def.fallback[this.miss++ % this.def.fallback.length], emotion: 'neutral' };
+    } finally {
+      this.busy = false;
+    }
+  }
 }

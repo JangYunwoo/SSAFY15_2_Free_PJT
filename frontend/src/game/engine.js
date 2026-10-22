@@ -43,7 +43,7 @@ import { interactionProximity } from './interactionZone.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
-import { buildLlmNpc } from './llmNpc.js';
+import { buildLlmNpc, NpcTalk, RANGI, EMOTION_ICON } from './llmNpc.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
 import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWheels, DEFAULT_BODY_COLOR } from './myVehicle.js';
 import { equipChassis } from './vehicleChassis.js';
@@ -118,7 +118,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const stage = new MakeStage(); // 주민 만들기 무대 (섬과 따로)
   const quest = new FruitQuest(world); // MVP 2 과일 심부름 (경동시장 청과상)
   const story = new StoryQuests(world); // 12/12 안내원 이야기 퀘스트 (명소 찾아가기 체인)
-  buildLlmNpc(world); // 로컬 LLM NPC 실험: 광화문광장 치이카와
+  buildLlmNpc(world); // 로컬 LLM NPC: 광화문광장 랑이 (대답은 서버가 이 PC 의 Ollama 로 만듦)
+  const npcTalks = { [RANGI.code]: new NpcTalk(RANGI, { member: () => save.member && save.authenticated }) };
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 벨 잔액
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
   // 16단계 서울섬 도로 레이스: 코스 출발점 깃발 · 판정 · 기록 저장 (roadRaceSession.js)
@@ -586,10 +587,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function pushDialog() {
     if (!dialog) { ui.set({ dialog: null }); return; }
     const line = dialog.lines[dialog.i];
-    ui.set({ dialog: { name: dialog.name, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && dialog.i === dialog.lines.length - 1 && dialog.shown >= line.length, pick: dialog.pick, choices: dialog.choice?.choices } });
+    const last = dialog.i === dialog.lines.length - 1 && dialog.shown >= line.length;
+    ui.set({ dialog: { name: dialog.name, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choice?.choices,
+      talk: !!dialog.talk && (last || dialog.thinking), thinking: !!dialog.thinking, heard: dialog.heard || '' } });
   }
   function openDialog(it) {
-    dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after };
+    dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after, talk: npcTalks[it.llm] || null };
+    dialog.baseName = dialog.name;
     pushDialog();
   }
   function closeDialog() { dialog = null; ui.set({ dialog: null }); }
@@ -606,6 +610,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const line = dialog.lines[dialog.i];
       if (dialog.shown < line.length) { dialog.shown = line.length; pushDialog(); return; }
       if (dialog.choice && dialog.i === dialog.lines.length - 1) { choose(dialog.pick ? 'no' : 'yes'); return; }
+      if (dialog.talk && dialog.i === dialog.lines.length - 1) return; // LLM NPC: 마지막 줄에서 입력칸을 기다림 (Esc 로 닫기)
       dialog.i++; dialog.shown = 0;
       if (dialog.i >= dialog.lines.length) { const after = dialog.after; closeDialog(); after?.(); } else pushDialog();
       sfx.click();
@@ -2171,7 +2176,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       transition(() => { setMode('world'); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); });
       equipMyCar();
     },
-    interact, choose,
+    interact, choose, closeDialog,
+    // LLM NPC 에게 말하기: 대답이 올 때까지 "…" → 대답을 한 글자씩 · 이름표 옆에 감정
+    async npcSay(text) {
+      const d = dialog;
+      if (!d?.talk || d.thinking || !text.trim()) return;
+      d.thinking = true; d.heard = text.trim(); d.lines = ['…']; d.i = 0; d.shown = 1; pushDialog();
+      const r = await d.talk.say(text);
+      if (dialog !== d) return;
+      d.thinking = false;
+      d.name = `${d.baseName} ${EMOTION_ICON[r?.emotion] || ''}`.trim();
+      d.lines = [r?.speech || '…']; d.i = 0; d.shown = 0; pushDialog();
+    },
     pickChoice(i) { if (dialog) { dialog.pick = i; pushDialog(); } },
     openCab, closeCab,
     cabQuery(q) { if (!cab) return; cab.query = q; cab.sel = 0; renderCab(); },

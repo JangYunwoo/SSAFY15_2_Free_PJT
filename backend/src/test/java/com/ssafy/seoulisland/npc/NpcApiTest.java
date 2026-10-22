@@ -1,0 +1,58 @@
+package com.ssafy.seoulisland.npc;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+
+import com.ssafy.seoulisland.support.ApiClient;
+import com.ssafy.seoulisland.support.ApiClient.Res;
+import com.ssafy.seoulisland.support.PostgresInitializer;
+
+/**
+ * LLM NPC 대화 API 를 실제 서블릿 · 보안 필터 · 세션으로 확인한다.
+ * Ollama 는 아무도 듣지 않는 주소로 두어, 꺼져 있을 때 게임이 아니라 이 API 만 503 이 되는지 본다.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "app.npc.enabled=true",
+        "app.npc.ollama-url=http://127.0.0.1:9",
+        "app.npc.timeout=2s"})
+@ActiveProfiles("test")
+@ContextConfiguration(initializers = PostgresInitializer.class)
+class NpcApiTest {
+
+    @LocalServerPort
+    int port;
+
+    static Map<String, Object> say(String message) {
+        return Map.of("message", message, "history", List.of());
+    }
+
+    @Test
+    @DisplayName("손님은 401 AUTH_REQUIRED")
+    void 손님_거부() {
+        Res res = new ApiClient(port).send("POST", "/api/v1/npcs/rangi/chat", say("안녕"), null);
+        assertThat(res.status()).isEqualTo(401);
+        assertThat(res.code()).isEqualTo("AUTH_REQUIRED");
+    }
+
+    @Test
+    @DisplayName("회원: 모르는 NPC 404 · 빈 말 400 · Ollama 가 꺼져 있으면 503 NPC_UNAVAILABLE")
+    void 회원_검사와_LLM_꺼짐() {
+        ApiClient api = new ApiClient(port);
+        String cookie = api.newSession();
+
+        assertThat(api.send("POST", "/api/v1/npcs/nobody/chat", say("안녕"), cookie).code()).isEqualTo("NPC_NOT_FOUND");
+        assertThat(api.send("POST", "/api/v1/npcs/rangi/chat", say(" "), cookie).code()).isEqualTo("INVALID_MESSAGE");
+        Res down = api.send("POST", "/api/v1/npcs/rangi/chat", say("안녕"), cookie);
+        assertThat(down.status()).isEqualTo(503);
+        assertThat(down.code()).isEqualTo("NPC_UNAVAILABLE");
+    }
+}

@@ -141,3 +141,18 @@ AI 봇 소수   → NPC 응답시간·오류·행동 검증 확인
 - 잘못된 행동은 게임 서버가 거절한다.
 - LLM이 꺼져도 게임 서버와 일반 콘텐츠는 계속 동작한다.
 - 게임과 NPC를 함께 실행했을 때 응답시간과 프레임 저하를 기록한다.
+
+## 9. 구현 현황 (2026-10-22)
+
+첫 NPC는 데일리 안내원 대신 시작 지점 옆 **랑이**(파란 호랑이)로 실험한다. 지금은 말만 하고 게임 상태는 바꾸지 않는다.
+
+| 위치 | 내용 |
+|---|---|
+| `frontend/src/game/llmNpc.js` | 랑이 생김새 · 광화문광장 자리 · 고정 대사 · 최근 대화 6줄 |
+| `frontend/src/components/Dialog.jsx` | LLM NPC 대화창 입력칸 (Enter 보내기 · Esc 닫기) |
+| `backend/.../npc/` | `POST /api/v1/npcs/{code}/chat` → Ollama `/api/chat` (`think:false`, JSON schema 강제) |
+
+- 성격 설명은 서버 `NpcPersonas` 에만 둔다. 응답은 `speech` 1~160자 · 정해진 `emotion` 만 통과한다.
+- 로그인 회원만 호출하고 회원별 분당 20회로 제한한다. Ollama 가 꺼져 있으면 `503 NPC_UNAVAILABLE`, 프런트는 고정 대사를 보여 준다.
+- 설정: `NPC_ENABLED`(기본 true) · `NPC_OLLAMA_URL`(기본 `http://127.0.0.1:11434`) · `NPC_MODEL`(기본 `qwen3:8b`) · `NPC_TIMEOUT`(기본 30s).
+- RTX 4060 측정: 모델을 처음 올릴 때 약 58초, 이후 대답 0.6~1.3초(약 47 tok/s). Hunyuan Worker 와 동시 실행 시 VRAM 은 아직 측정하지 않았다.
