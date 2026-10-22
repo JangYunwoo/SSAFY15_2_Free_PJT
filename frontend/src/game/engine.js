@@ -27,6 +27,7 @@ import { ITEMS } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
 import { CoopSites } from './coop.js';
+import { FarmField } from './farm.js';
 import { Others } from './others.js';
 import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
@@ -270,6 +271,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
   });
   const coop = new CoopSites({ world, net, save }); // 🏗️ 협동 건설 퀘스트 (현장 · 판 · 건물 단계)
+  // 🌱 농장섬 밭 · 농부 보리 (내 텃밭 작물 모형 · 칸 앞 E)
+  const farm = new FarmField({ world, save, hooks: {
+    talk: (d) => { sfx.click(); openDialog(d); },
+    openFarmApp: (extra) => { api.openPhone('farm'); if (extra && ui.get().phone) ui.set({ phone: { app: 'farm', ...extra } }); },
+    openRealty: () => api.openRealty(),
+  } });
   // 🎙️ 근접 보이스 (로그인 주민 · "보이스 켜기" 전에는 SDK · 마이크 · 서버 연결 모두 안 함). 자원은 voice.js 가 소유
   const VOICE_MUTED = 'voiceMuted'; // 개별 음소거한 주민 identity 목록 (회원 settings 에 저장)
   const voice = new VoiceChat({
@@ -581,6 +588,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       openShopPanel('realty', { parcelId: nearest.parcelId });
       return;
     }
+    if (nearest.kind?.startsWith('farm')) { farm.interact(nearest); return; }
     if (nearest.kind?.startsWith('coop')) { coop.interact(nearest); return; }
     if (nearest.kind === 'dialog') { sfx.click(); openDialog(nearest); }
     if (nearest.kind === 'casino') { api.openCasino(); return; }
@@ -1282,6 +1290,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil, fidget: true });
     world.update(dt, t, player.position, camera);
     coop.update(dt, player.position);
+    farm.update(dt, player.position);
 
     cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
     if (dressing) placeWardrobeCamera(dt, ui.get().shop.zoom);
@@ -1803,6 +1812,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const api = {
     // 🏗️ 협동 건설 퀘스트 창 버튼
     coopReady: (on) => coop.ready(on),
+    farmChanged: (r) => farm.apply(r), // 폰 농장 앱에서 바꾼 결과를 농장섬 밭 모형에도
     coopLeave: () => coop.leave(),
     coopClose: () => coop.close(),
     coopRelease: () => coop.release(),
@@ -1829,7 +1839,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async adoptAccount(me) {
       marketAppearance.clear();
       dropDrawn(); clearLocalModel(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능을 내려놓음
-      quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null);
+      quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset();
       housing.reset(); ui.set({ home: null });
       await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
       voice.setMutedList(prefs.get(VOICE_MUTED));
@@ -1840,7 +1850,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     endSession() {
       marketAppearance.clear();
       dropDrawn(); clearLocalModel(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능을 내려놓음
-      quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); save.guest(); housing.reset(); ui.set({ home: null });
+      quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset(); save.guest(); housing.reset(); ui.set({ home: null });
       voice.setMutedList([]);
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
       market.refresh(null); clearPropertyBuildings();

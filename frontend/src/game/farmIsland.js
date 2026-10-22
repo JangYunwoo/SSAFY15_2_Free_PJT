@@ -62,3 +62,21 @@ export function paintFarmIsland(m) {
     m.gu[k] = -1;
   });
 }
+
+// 필지 안 칸 배치: 4열 × 3줄(최대 12칸). 0번 줄이 밭 사이 가로 길 쪽이라 기본 4칸이 길에서 바로 닿는다.
+export const FARM_CELL_COLS = 4, FARM_CELL_ROWS = 3;
+const ROW_PATH_Z = FARM_ISLAND.z + 6.5;
+export const FARM_SITE_BY_CODE = new Map(FARM_PLOT_SITES.map((s) => [s.parcelCode, s]));
+
+/** 필지 parcelCode 의 slot 번 칸 가운데 (월드 좌표). 모르는 필지 · 칸이면 null */
+export function farmCell(parcelCode, slot) {
+  const site = FARM_SITE_BY_CODE.get(parcelCode);
+  if (!site || !(slot >= 0 && slot < FARM_CELL_COLS * FARM_CELL_ROWS)) return null;
+  const cw = FARM_PLOT_W / FARM_CELL_COLS, cd = FARM_PLOT_D / FARM_CELL_ROWS;
+  const col = slot % FARM_CELL_COLS, row = Math.floor(slot / FARM_CELL_COLS);
+  const toward = Math.sign(ROW_PATH_Z - site.z) || 1;            // 길 쪽 방향 (+z 또는 −z)
+  return { x: site.x - FARM_PLOT_W / 2 + cw * (col + 0.5), z: site.z + toward * (FARM_PLOT_D / 2 - cd * (row + 0.5)), w: cw, d: cd };
+}
+
+// 농부 보리: 광장 북쪽(선착장에서 오는 길 옆), 선착장 쪽(−z)을 바라봄
+export const FARMER_SPOT = Object.freeze({ x: FARM_ISLAND.x + 3, z: FARM_PLAZA.z0 + 2, face: Math.PI });

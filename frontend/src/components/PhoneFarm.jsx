@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useUi, toast } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { farmApi } from '../api/farmApi.js';
@@ -35,13 +35,14 @@ function Farm({ engine }) {
   const [error, setError] = useState(null);
   const [tab, setTab] = useState('field');
   const [pick, setPick] = useState(0);
+  const ask = useUi((s) => s.phone?.plant); // 농장섬 밭 칸 앞 E: { farmId, slot }
   const [busy, setBusy] = useState(false);
   const [, setTick] = useState(0);
 
   const load = useCallback(async () => {
-    try { const r = await farmApi.mine(); setData({ ...r, skew: clockSkew(r.serverTime) }); setError(null); }
+    try { const r = await farmApi.mine(); setData({ ...r, skew: clockSkew(r.serverTime) }); setError(null); engine.farmChanged?.(r); }
     catch (e) { setError(why(e)); }
-  }, []);
+  }, [engine]);
   useEffect(() => { load(); }, [load]);
   // 남은 시간 표시는 1초마다, 서버 다시 부르기는 가장 이른 다음 단계 때 한 번만
   useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 1000); return () => clearInterval(t); }, []);
@@ -55,7 +56,7 @@ function Farm({ engine }) {
   const run = async (fn, done) => {
     if (busy) return;
     setBusy(true);
-    try { done(await fn()); }
+    try { const r = await fn(); if (r?.farm || r?.inventory) engine.farmChanged?.(r); done(r); }
     catch (e) { sfx.miss(); toast(why(e)); if (e?.status === 404 || e?.status === 409) load(); }
     finally { setBusy(false); }
   };
@@ -75,15 +76,22 @@ function Farm({ engine }) {
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => { sfx.click(); setTab(id); }}>{label}</button>
         ))}
       </div>
-      {tab === 'field' && <Field {...ctx} pick={pick} setPick={setPick} goSeeds={() => setTab('seeds')} />}
+      {tab === 'field' && <Field {...ctx} pick={pick} setPick={setPick} ask={ask} goSeeds={() => setTab('seeds')} />}
       {tab === 'seeds' && <Seeds {...ctx} />}
       {tab === 'sell' && <Sell {...ctx} />}
     </div>
   );
 }
 
-function Field({ data, now, busy, run, setFarm, setInventory, coins, onIsland, engine, pick, setPick, goSeeds }) {
+function Field({ data, now, busy, run, setFarm, setInventory, coins, onIsland, engine, pick, setPick, ask, goSeeds }) {
   const [planting, setPlanting] = useState(null);
+  const asked = useRef(null); // 밭에서 온 심기 요청은 한 번만 연다 (심은 뒤 다시 열리지 않게)
+  useEffect(() => {
+    if (!ask || asked.current === ask) return;
+    const i = data.farms.findIndex((f) => f.farmId === ask.farmId);
+    if (i < 0) return;
+    asked.current = ask; setPick(i); setPlanting(ask.slot);
+  }, [ask, data.farms, setPick]);
   const [confirm, setConfirm] = useState(false);
   if (!data.farms.length) {
     return (

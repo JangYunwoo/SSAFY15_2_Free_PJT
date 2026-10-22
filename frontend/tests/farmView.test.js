@@ -57,3 +57,26 @@ test('harvest messages pick the right Korean particle for each crop name', () =>
   assert.equal(josa('딸기', '과', '와'), '딸기와');
   assert.equal(josa('희귀 작물', '과', '와'), '희귀 작물과');
 });
+
+test('E prompts tell the player what pressing E will do on each plot', async () => {
+  const { plotPrompt } = await import('../src/game/farmView.js');
+  const now = Date.parse('2026-10-22T00:00:00Z');
+  assert.equal(plotPrompt(plot({ slot: 2 }), now), '🌱 씨앗 심기 (3번 칸)');
+  assert.equal(plotPrompt(plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true }), now), '💧 상추에 물 주기');
+  assert.equal(plotPrompt(plot({ cropCode: 'TOMATO', stage: 3, stages: 3, harvestable: true }), now), '🧺 토마토 거두기');
+  assert.equal(plotPrompt(plot({ cropCode: 'LETTUCE', stage: 1, stages: 3, readyAt: '2026-10-22T00:01:05Z' }), now), '상추 자라는 중 · 1:05');
+});
+
+test('farmer Bori picks one line from the farm state, ripe first, then water, then waiting', async () => {
+  const { farmerLine } = await import('../src/game/farmView.js');
+  const now = Date.parse('2026-10-22T00:00:00Z');
+  assert.equal(farmerLine({ member: false }).action, null);
+  assert.equal(farmerLine({ member: true, loaded: false }).line, '텃밭 일은 꾸준함이 제일이여.');
+  assert.equal(farmerLine({ member: true, loaded: true, farms: [] }).action, 'realty');
+  const farm = (plots) => [{ plots }];
+  assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({ cropCode: 'LETTUCE', stage: 3, stages: 3, harvestable: true }), plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true })]) }).line, /다 익었어/);
+  assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true }), plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true })]) }).line, /물 줘야 하는 칸이 2개/);
+  assert.match(farmerLine({ member: true, loaded: true, now, farms: farm([plot({ cropCode: 'LETTUCE', stage: 1, stages: 3, readyAt: '2026-10-22T00:00:30Z' })]) }).line, /0:30 남았구먼/);
+  assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({})]), inventory: {} }).line, /씨앗이 없구먼/);
+  assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({})]), inventory: { SEED_TOMATO: 2 } }).line, /빈 칸 앞에서 E/);
+});

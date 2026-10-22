@@ -68,3 +68,36 @@ export function josa(word, withFinal, withoutFinal) {
   const final = c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
   return word + (final ? withFinal : withoutFinal);
 }
+
+/** 밭 칸 앞 E 알약 문구 */
+export function plotPrompt(plot, now) {
+  const st = plotState(plot);
+  const n = `${plot.slot + 1}번 칸`;
+  if (st.kind === 'empty') return `🌱 씨앗 심기 (${n})`;
+  if (st.kind === 'unknown') return `${n} · 알 수 없는 작물`;
+  if (plot.harvestable) return `🧺 ${st.crop.name} 거두기`;
+  if (plot.needsWater) return `💧 ${st.crop.name}에 물 주기`;
+  return `${st.crop.name} 자라는 중 · ${plot.readyAt ? leftText(Date.parse(plot.readyAt) - now) : ''}`;
+}
+
+/**
+ * 농부 보리 대사 한 줄과 선택지. state: { member, loaded, farms, inventory, now }
+ *  action: 'farm'(농장 앱) · 'realty'(부동산) · null
+ */
+export function farmerLine({ member, loaded, farms = [], inventory = {}, now = Date.now() }) {
+  if (!member) return { line: '텃밭 일은 로그인한 주민만 할 수 있구먼.\n로그인하고 다시 오면 밭 가꾸는 법을 알려 주지.', action: null };
+  if (!loaded) return { line: '텃밭 일은 꾸준함이 제일이여.', action: 'farm' };
+  if (!farms.length) return { line: '저기 빈 텃밭 보이지? 부동산에서 살 수 있어.\n사면 바로 4칸짜리 밭이 생긴다구먼.', action: 'realty' };
+  let water = 0, ripe = 0, planted = 0, next = null;
+  for (const f of farms) for (const p of f.plots) {
+    if (p.cropCode) planted++;
+    if (p.harvestable) ripe++; else if (p.needsWater) water++;
+    if (p.readyAt) { const t = Date.parse(p.readyAt); if (next == null || t < next) next = t; }
+  }
+  if (ripe) return { line: `다 익었어! 얼른 거둬.\n수확할 칸이 ${ripe}개 있구먼.`, action: 'farm' };
+  if (water) return { line: `물 줘야 하는 칸이 ${water}개 있구먼.\n칸 앞에서 E를 누르면 물을 줄 수 있어.`, action: 'farm' };
+  if (planted && next != null) return { line: `다음 단계까지 ${leftText(next - now)} 남았구먼.\n조금만 기다려 봐.`, action: 'farm' };
+  const seeds = CROPS.reduce((n, c) => n + (inventory[c.seedItem] || 0), 0);
+  if (!seeds) return { line: '씨앗이 없구먼.\n폰 농장 앱 씨앗 가게에서 살 수 있어.', action: 'farm' };
+  return { line: '씨앗을 심어 볼까?\n빈 칸 앞에서 E를 누르면 돼.', action: 'farm' };
+}
