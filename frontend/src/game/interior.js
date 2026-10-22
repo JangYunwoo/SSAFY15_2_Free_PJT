@@ -70,6 +70,8 @@ export const SHOP_INFO = {
   },
   casino: { title: '크림슨 카지노', panel: null },
   home: { title: '내 집', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3', panel: null },
+  // 주거 건물 로비·층 복도 (residenceInterior.js) — 제목은 건물·층으로 바꿈
+  residence: { title: '로비', floor: '#e6ddcf', wall: '#fbf7ef', accent: '#7aa0b8', panel: null },
 };
 
 export class Interior {
@@ -82,6 +84,7 @@ export class Interior {
     this.info = property && kind === 'home' ? { ...SHOP_INFO.home, ...property, title: property.name } : SHOP_INFO[kind];
     if (kind === 'home' && propertyId && !property) {
       const palette = { COTTAGE: ['#d9d4b3','#eaffed','#7fcb98'], GARAGE: ['#cbd3d8','#edf2f4','#5c8295'],
+        HOUSE: ['#e9c99a','#fff8ec','#c8664f'], APARTMENT: ['#e3d6c2','#fbf7ef','#7aa0b8'], OFFICETEL: ['#d6dbe2','#f4f6fa','#6f6aa8'],
         WORKSHOP: ['#dcc9ab','#fff4df','#b17d46'], SHOP: ['#efdbca','#fff6ed','#c67379'] }[exteriorStyle];
       this.info = { ...this.info, title: propertyName || this.info.title,
         ...(palette ? { floor:palette[0],wall:palette[1],accent:palette[2] } : {}) };
@@ -122,7 +125,7 @@ export class Interior {
   buildEntrance() {
     const S = this.scene;
     // 문 앞 발판 = 나가기
-    const mat = box(1.6, 0.04, 0.8, this.info.accent, 0, 0.03, HALF_Z - 0.1, S);
+    const mat = (this.exitMat = box(1.6, 0.04, 0.8, this.info.accent, 0, 0.03, HALF_Z - 0.1, S));
     mat.receiveShadow = false;
     this.spots.push({ kind: 'exit', x: 0, z: HALF_Z - 0.2, r: 1.0, label: '밖으로 나가기' });
   }

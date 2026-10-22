@@ -6,6 +6,7 @@
 //   - 보행 다리에 닿는 차도 끝: 차도가 아닌 작은 다리(나무 보행교) 옆에서 끝나는 길
 // ============================================================
 import { NX, NZ, HX, HZ, T, EX, ZN, WK } from './mapConst.js';
+import { RESIDENCES, residenceDoor } from '../data/residences.js';
 
 export const TERMINUS_R = 3;       // 출입구·역 출구에서 이 안의 끝은 의도된 종점
 export const HAIRPIN_DEG = 120;
@@ -40,7 +41,8 @@ function whyEnded(map, p, inward) {
 const inwardDir = (pts, first) => { const a = first ? pts[0] : pts.at(-1), b = first ? pts[1] : pts.at(-2), l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
 
 // 의도된 종점 자리: 랜드마크 출입구 · 역 출구
-export const terminiOf = (map) => [...(map.doors || []).map((d) => [d.x, d.z]), ...(map.transport?.stationAnchors || []).map((s) => [s.exitX, s.exitZ])];
+// 의도된 종점: 랜드마크 출입구 · 역 출구 · 주거 건물 출입구 (src/data/residences.js)
+export const terminiOf = (map) => [...(map.doors || []).map((d) => [d.x, d.z]), ...(map.transport?.stationAnchors || []).map((s) => [s.exitX, s.exitZ]), ...RESIDENCES.map((b) => { const p = residenceDoor(b); return [p.x, p.z]; })];
 
 export function deadEnds(map, roads, termini = terminiOf(map)) {
   const out = [];
