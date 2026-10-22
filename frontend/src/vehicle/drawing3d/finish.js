@@ -23,7 +23,11 @@ const rampOf = (finish) => (RAMPS[finish] ??= ramp(FINISH_STYLE[finish].ramp));
 
 /** toonMat 에 가장자리 빛(uniform)을 단다. 기존 지평선·노을 패치(stylize)는 그대로 거친 뒤 덧붙임 */
 export function finishMat(params) {
-  const m = toonMat(params);
+  return withRim(toonMat(params));
+}
+
+/** 이미 만든 툰 재질에 가장자리 빛 uniform 을 단다 (꾸민 차 칠 재질도 같은 마감을 쓴다) */
+export function withRim(m) {
   const base = m.onBeforeCompile;
   const uniforms = { uRim: { value: 0 }, uRimColor: { value: new THREE.Color('#ffffff') } };
   m.onBeforeCompile = (sh, r) => {

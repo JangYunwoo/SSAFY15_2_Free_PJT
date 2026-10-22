@@ -8,9 +8,10 @@
 | 1 | 현황 분석 | 완료 | `vehicle-visual-style-spec.md` §0 · §9 (근거 코드 목록) | main 머지됨 |
 | 2 | 차량 미술·형태 기준 | 완료 | `docs/designs/vehicle-visual-style-spec.md` (치수표 §4.2) | main 머지됨 |
 | 3 | 차종·등급·성능·가격·상점 | 완료 | `V41__vehicle_models.sql` · `backend/.../vehiclemodel` · `frontend/src/game/vehicleModels.js` · `VehicleModelShop.jsx` · `VehicleModelApiTest` | main 머지됨 |
-| 4 | 실제 차량 5종 외형 | 리뷰 대기 (main 미머지) | 아래 §4 | [!192](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/192) · `feat/vehicle-chassis-visuals` |
-| 5 | 실제 주행 성능 검증·튜닝 | 리뷰 대기 (4단계 위에 쌓음, !192 다음에 머지) | 아래 §5 | [!193](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/193) · `feat/vehicle-driving-tuning` |
-| 6~19 | 색상·재질 ~ 아이템전·시즌 | 미착수 | — | — |
+| 4 | 실제 차량 5종 외형 | 완료 (main 머지됨, !193 에 포함 834bef8) | 아래 §4 | [!192](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/192) · `feat/vehicle-chassis-visuals` |
+| 5 | 실제 주행 성능 검증·튜닝 | 완료 (main 머지됨 834bef8) | 아래 §5 | [!193](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/193) · `feat/vehicle-driving-tuning` |
+| 6 | 모든 차종 색상·재질 | 리뷰 대기 | 아래 §6 | `feat/vehicle-materials-by-chassis` |
+| 7~19 | 스티커 ~ 아이템전·시즌 | 미착수 | — | — |
 
 ## 4단계: 실제 차량 5종 외형 (2026-10-22)
 
@@ -127,3 +128,45 @@ DB 마이그레이션 · 새 API 없음. 섬 카드 `tpl` 에 필드 추가만(�
 
 - OPEN 은 우세 코스가 없는 기본 차다. 대신 혼합 코스에서 꼴찌가 되지 않는 것을 고정했다(일반 등급은 KEI 가 가장 느림).
 - 골목 코스는 운전자가 커브 반경에 맞춰 감속하는 이상적 조작이다. 실제 사람 조작 차이는 13단계 출시 검증에서 본다.
+
+## 6단계: 모든 차종 색상·재질 (2026-10-22)
+
+4 · 5단계가 main 에 머지된 뒤(834bef8) main 위로 옮겼다.
+
+### 사용자에게 보이는 변화
+
+- 꾸미기의 차체색 · 보조색 · 마감(무광 · 유광 · 메탈릭)이 5차종 모두에 같은 규칙으로 입혀진다. 유리 · 바퀴 · 휠아치 · 등 · 좌석은 바뀌지 않는다.
+- 마감은 그린 탈것과 같은 툰 차이(명암 단계 + 가장자리 빛)로 보인다. 금속 반사 · PBR 은 쓰지 않는다.
+- **다른 주민 화면**에서도 절차형 차가 주인이 장착한 색 · 보조색 · 마감으로 보인다(예전: 모두 하늘색 `#8fc7ff`). 주인이 다른 꾸미기를 장착하거나 장착 중인 꾸미기를 고치면 커밋 뒤 바로 바뀐다.
+- **카트 레이스**도 절차형 차면 장착 꾸미기의 차체색을 쓴다(예전: GLB 칠 색만 읽어 절차형 차는 기본 카트색).
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `frontend/src/vehicle/vehicleAppearance.js` | `paintMaterial(hex, finish)`: 색 보정 없는 툰 + 마감(명암 단계 · 가장자리 빛). `buildChassisColoredBody` · `buildCustomizedBody` 가 마감을 입힘. `disposeCustomizedBody` 는 칠 재질마다 한 번만 정리 |
+| `frontend/src/vehicle/drawing3d/finish.js` | `withRim(material)` 분리(그린 탈것 `finishMat` 은 그대로 이것을 씀) |
+| `frontend/src/game/remoteCars.js` | `readLook(tpl.look)` → 차종 차에 주인 색 (`buildChassisColoredBody`). 다시 그리는 열쇠에 `look.k`(preset id@version). 바꿀 때 이 차가 가진 칠 재질만 정리(`releaseBody`) |
+| `frontend/src/game/engine.js` | 카트 외형 snapshot: 절차형 차는 `activeCustomization.data.bodyColor` |
+| `backend/.../island/IslandVehicles.java` | 절차형 차 카드 `tpl.look = { b, s, f, k }`(장착 preset 의 차체색 · 보조색 · 마감 · id@version). 스티커 · 업로드 파일은 보내지 않음. 못 읽으면 생략(보는 쪽 기본색) |
+| `backend/.../customization/CustomizationService.java` | `CustomizationChanged` 이벤트: 장착 · 장착 preset 데이터 수정 · 만들며 장착 |
+| `backend/.../island/IslandAppearanceRelay.java` | 커밋 뒤 `CustomizationChanged` → 그 차 카드를 DB 로 다시 확인해 `{t:vehicle}` 방송(차종 적용과 같은 경로) |
+
+DB 마이그레이션 · 새 API 없음. 섬 카드 `tpl` 에 `look` 필드 추가만(예전 클라이언트는 무시).
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| `tests/vehicleMaterials.test.js` (7) | 5차종 색 영역(body · secondary 각 1개 이상, 지정 색) · 모든 mesh 가 스펙 §5.3 태그 · 보호 영역 색 불변(2등급 × 2색 · 마감), 신규 4차종 보호 재질은 공유 객체 · 같은 색 두 대도 칠 재질 분리, 한 대 정리가 다른 차 · 공유 재질을 건드리지 않음 · 마감 = MeshToonMaterial(금속 · 거칠기 · 환경맵 없음), 세 마감의 명암 단계가 다름 · 야간: 5차종 모두 앞 2 · 뒤 2 등이 빛을 받지 않는 재질, 앞뒤 색 다름 · 원격: 카드 색 표시, 같은 look 은 다시 안 그림, 바뀌면 새로 그리고 예전 칠 재질 정리, 이상한 look 은 기본색 · 재접속: 저장된 정본(id@version)에서 같은 차종 · 색 · 마감, 같은 정본은 캐시 재사용 |
+| backend `IslandVehicleSyncTest` (+1 `꾸미기_색_동기화`, 8건) · `IslandSocketTest` (6건) | 통과. 실제 로그인 두 계정: A 기준 차 → B 가 기본 색 look 받음 → A 가 장착 preset 수정(PATCH) → B 가 커밋 뒤 새 색 · 마감 받음 |
+| `npm test` 전체 (4~6단계) | 560 중 559 통과. 실패 1건은 기존 `roadPlan.test.js` 도로 계획 시간 측정(벽시계) |
+| `npm run build` | 성공 |
+| 스모크 (브라우저) | 임시 Vite(5391) + `scripts/e2e-drawn-vehicle.mjs --headless` 23/23 |
+| 실서버 꾸미기 스모크 (`smoke-vehicle-customization.mjs`) | 미실행: 로컬 백엔드는 GPU worker · `.env` 가 있어야 뜬다(`scripts/dev.sh`). 대신 위 백엔드 통합 테스트(실제 HTTP · WebSocket)로 확인 |
+
+### 알려진 제한
+
+- 카트는 아직 차체색만 쓴다(보조색 · 마감 · 스티커 · 휠은 14단계).
+- 원격 차는 스티커 없이 색만 보인다(검증된 합성 snapshot 전달은 7 · 12단계).
+- OPEN(기존 `makeBody`)의 유리 · 좌석 재질은 예전처럼 차마다 만든다(색은 바뀌지 않음, 공유는 신규 4차종만).

@@ -3,6 +3,15 @@ import { makeWheel, DEFAULT_TEMPLATE } from './car.js';
 import { chassisOf, chassisTemplate, hubStyle, makeChassisBody } from './vehicleChassis.js';
 import { loadGlb, toonify, fitBody, wheelPolicy, showTemplateWheels } from './myVehicle.js';
 import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, readAppView } from './vehicleAppearance.js';
+import { buildChassisColoredBody, disposeCustomizedBody } from '../vehicle/vehicleAppearance.js';
+
+const HEX = /^#[0-9A-Fa-f]{6}$/;
+const FINISHES = new Set(['matte', 'glossy', 'metallic']);
+// 섬 카드 tpl.look { b, s, f, k } (절차형 차의 장착 꾸미기 색) → { bodyColor, secondaryColor, finish, key } · 이상하면 null (기본색)
+export function readLook(look) {
+  if (!look || !HEX.test(look.b) || !HEX.test(look.s)) return null;
+  return { bodyColor: look.b, secondaryColor: look.s, finish: FINISHES.has(look.f) ? look.f : 'matte', key: String(look.k ?? `${look.b}${look.s}${look.f}`) };
+}
 
 // ============================================================
 //  다른 주민의 차 (멀티플레이)
@@ -79,8 +88,8 @@ export class RemoteCar {
   // v: { id|vehicleAssetId, glb, tpl, app } 또는 null(기본 차). 같은 차면 모델은 그대로 두고 외형만 (리비전 규칙대로)
   //  차종·등급이 바뀌면(성능 모델 적용) 다시 그린다. GLB 는 모델 캐시라 다시 받지 않는다
   setVehicle(v) {
-    const id = v?.vehicleAssetId ?? v?.id ?? null, c = chassisOf(v?.tpl);
-    const key = id ? `${id}|${v.glb ? 'glb' : 'none'}|${c.bodyClass}|${c.grade}` : 'default';
+    const id = v?.vehicleAssetId ?? v?.id ?? null, c = chassisOf(v?.tpl), look = readLook(v?.tpl?.look);
+    const key = id ? `${id}|${v.glb ? 'glb' : 'none'}|${c.bodyClass}|${c.grade}|${look?.key ?? ''}` : 'default';
     if (key === this.key) { if (id) this.setAppearance(id, v.app); return; }
     this.key = key;
     const token = ++this.token;
@@ -107,9 +116,10 @@ export class RemoteCar {
   }
 
   // 차종 절차형 차 (기본 차 · 기준 차 · GLB 를 아직 못 받았거나 못 받는 차). 바퀴도 차종 자리
+  //  주인이 장착한 꾸미기 색(tpl.look)이 있으면 그 차체색·보조색·마감 (주인 화면 · 차고와 같은 색), 없으면 다른 주민 기본색
   useDefault(tpl) {
-    const { bodyClass, grade } = chassisOf(tpl);
-    this.swapBody(makeChassisBody(bodyClass, OTHER_COLOR, { grade }));
+    const { bodyClass, grade } = chassisOf(tpl), look = readLook(tpl?.look);
+    this.swapBody(look ? buildChassisColoredBody(bodyClass, grade, look) : makeChassisBody(bodyClass, OTHER_COLOR, { grade }));
     const a = chassisTemplate(bodyClass, DEFAULT_TEMPLATE, grade).attachment;
     this.setWheels(a.wheels, a.wheelRadius, a.hub);
   }
@@ -134,7 +144,7 @@ export class RemoteCar {
   // 지오메트리·공유 재질은 dispose 하지 않음: toon.js 캐시(rbox · toonMat)와 모델 캐시가 다른 차와 같이 씀
   // 이 차 인스턴스가 복제해 가진 칠 재질만 놓아 줌
   swapBody(obj) {
-    if (this.body) { this.root.remove(this.body); disposeVehicleAppearance(this.body); }
+    if (this.body) { this.root.remove(this.body); releaseBody(this.body); }
     this.body = obj;
     this.root.add(obj);
   }
@@ -143,7 +153,14 @@ export class RemoteCar {
 
   dispose() {
     this.disposed = true; this.token++;
-    disposeVehicleAppearance(this.body);
+    releaseBody(this.body);
     this.scene.remove(this.root);
   }
+}
+
+// 이 차만 가진 재질만 놓아 줌: GLB 인스턴스의 칠 재질 · 꾸미기 색 차의 차체색·보조색 재질 (공유 geometry · 재질은 그대로)
+function releaseBody(body) {
+  if (!body) return;
+  disposeVehicleAppearance(body);
+  if (body.userData?.customization) disposeCustomizedBody(body);
 }

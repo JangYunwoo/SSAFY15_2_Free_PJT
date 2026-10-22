@@ -10,10 +10,15 @@ import * as THREE from 'three';
 import { makeBody } from '../game/car.js';
 import { makeChassisBody } from '../game/vehicleChassis.js';
 import { gradientMap, stylize, toonMat } from '../game/toon.js';
+import { applyFinish, withRim } from './drawing3d/finish.js';
 
 // 차체·보조색: 색 보정 없는 3단 toon (toonMat 은 soft() 를 거치므로 직접 만든다)
-export function paintMaterial(hex) {
-  return stylize(new THREE.MeshToonMaterial({ gradientMap: gradientMap(), color: new THREE.Color(hex) }));
+//  마감(finish)은 그린 탈것과 같은 툰 차이: 명암 단계(gradientMap) · 가장자리 빛만 (PBR 반사 없음)
+export function paintMaterial(hex, finish = 'matte') {
+  const m = withRim(stylize(new THREE.MeshToonMaterial({ gradientMap: gradientMap(), color: new THREE.Color(hex) })));
+  applyFinish(m, finish);
+  m.userData.seoulislandOwnedPaint = true; // 이 차 것 (dispose 대상) — 공유 toonMat 캐시와 구분
+  return m;
 }
 
 /** 합성 RGBA → three texture (manifest surface3d.material 설정 그대로) */
@@ -119,11 +124,16 @@ function paintTagged(g, bodyMat, secMat) {
   });
 }
 
-/** 차종 차(KEI · SEDAN · SUV · SPORTS)에 꾸미기 색만: 차체 모양은 vehicleChassis, 재질은 이 차 것 (dispose 대상) */
+/**
+ * 차종 차에 꾸미기 색만 (스티커 없이): 차체 모양은 vehicleChassis, 차체색·보조색 재질은 이 차 것 (dispose 대상).
+ * 유리 · 바퀴 · 등 · 좌석 · 트림은 공유 재질 그대로 (보호 영역). OPEN 이면 기존 makeBody 모양.
+ * doc: { bodyColor, secondaryColor, finish } — Customization v1 이나 섬 카드 look 어느 쪽이든
+ */
 export function buildChassisColoredBody(bodyClass, grade, doc) {
   const g = makeChassisBody(bodyClass, doc.bodyColor, { secondary: doc.secondaryColor, grade });
-  paintTagged(g, paintMaterial(doc.bodyColor), paintMaterial(doc.secondaryColor));
-  g.userData.customization = { templateCode: doc.templateCode, templateVersion: doc.templateVersion, bodyColor: doc.bodyColor, bodyClass };
+  paintTagged(g, paintMaterial(doc.bodyColor, doc.finish), paintMaterial(doc.secondaryColor, doc.finish));
+  g.userData.customization = { templateCode: doc.templateCode, templateVersion: doc.templateVersion, bodyColor: doc.bodyColor,
+    secondaryColor: doc.secondaryColor, finish: doc.finish ?? 'matte', bodyClass };
   return g;
 }
 
@@ -134,7 +144,7 @@ export function buildChassisColoredBody(bodyClass, grade, doc) {
 export function buildCustomizedBody(template, doc, sides) {
   const { manifest } = template;
   const g = makeBody(doc.bodyColor);
-  paintTagged(g, paintMaterial(doc.bodyColor), paintMaterial(doc.secondaryColor));
+  paintTagged(g, paintMaterial(doc.bodyColor, doc.finish), paintMaterial(doc.secondaryColor, doc.finish));
   for (const side of manifest.supportedSides) {
     if (!sides[side]) throw new Error(`${side} 면 합성 결과가 없어요`);
     const S = manifest.surface3d.sides[side];
@@ -144,15 +154,18 @@ export function buildCustomizedBody(template, doc, sides) {
     mesh.castShadow = false;
     g.add(mesh);
   }
-  g.userData.customization = { templateCode: doc.templateCode, templateVersion: doc.templateVersion, bodyColor: doc.bodyColor };
+  g.userData.customization = { templateCode: doc.templateCode, templateVersion: doc.templateVersion, bodyColor: doc.bodyColor,
+    secondaryColor: doc.secondaryColor, finish: doc.finish ?? 'matte' };
   return g;
 }
 
 /** texture·재질 정리 (geometry 는 공유라 두고 감) */
 export function disposeCustomizedBody(g) {
+  const owned = new Set(); // 차체 mesh 여럿이 칠 재질 하나를 같이 쓰므로 재질마다 한 번만
   g.traverse((o) => {
     if (!o.isMesh) return;
-    if (/^decal-surface-/.test(o.userData.meshTag)) { o.material.map?.dispose(); o.material.dispose(); }
-    else if (o.userData.meshTag === 'body' || o.userData.meshTag === 'secondary') o.material.dispose();
+    if (/^decal-surface-/.test(o.userData.meshTag)) { o.material.map?.dispose(); owned.add(o.material); }
+    else if (o.userData.meshTag === 'body' || o.userData.meshTag === 'secondary') owned.add(o.material);
   });
+  for (const m of owned) m.dispose();
 }

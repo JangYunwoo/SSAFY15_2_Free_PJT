@@ -988,9 +988,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function kartAppearance() {
     const d = myVehicleDetail;
     if (!d) return null;
+    // 절차형 차는 장착 꾸미기(정본 JSON)의 차체색 · GLB 차는 칠 외형 색 — 섬 · 차고와 같은 색
+    const look = d.appearanceKind === 'PROCEDURAL' ? d.activeCustomization?.data : null;
     return {
       vehicleId: d.vehicleAssetId ?? null,
-      bodyColor: d.appearance?.paint?.primary ?? null,
+      bodyColor: look?.bodyColor ?? d.appearance?.paint?.primary ?? null,
       secondaryColor: null, finish: null, wheelId: null,
       parts: Array.isArray(d.activeCustomization?.parts) ? d.activeCustomization.parts : [],
       decals: Array.isArray(d.activeCustomization?.decals) ? d.activeCustomization.decals : [],

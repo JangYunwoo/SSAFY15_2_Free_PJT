@@ -12,6 +12,7 @@ import com.ssafy.seoulisland.asset.AssetFileRepository;
 import com.ssafy.seoulisland.asset.AssetFileRole;
 import com.ssafy.seoulisland.asset.AssetType;
 import com.ssafy.seoulisland.asset.OwnedAsset;
+import com.ssafy.seoulisland.customization.CustomizationStore;
 import com.ssafy.seoulisland.generation.GeneratedAssetRepository;
 import com.ssafy.seoulisland.generation.GenerationArtifact;
 import com.ssafy.seoulisland.generation.UploadedFile;
@@ -67,10 +68,13 @@ public class IslandVehicles {
     private final VehicleInstanceRepository vehicleInstances;
     private final JsonMapper mapper;
     private final VehicleModelService models;
+    private final CustomizationStore customizations;
 
     public IslandVehicles(WorldRepository worlds, PlayerVehicleSelectionRepository selections,
             GeneratedAssetRepository generatedAssets, AssetFileRepository assetFiles,
-            VehicleInstanceRepository vehicleInstances, JsonMapper mapper, VehicleModelService models) {
+            VehicleInstanceRepository vehicleInstances, JsonMapper mapper, VehicleModelService models,
+            CustomizationStore customizations) {
+        this.customizations = customizations;
         this.worlds = worlds;
         this.selections = selections;
         this.generatedAssets = generatedAssets;
@@ -100,8 +104,46 @@ public class IslandVehicles {
         var model = models.effectiveModel(asset.getId(), asset.getOwnerPlayer().getId());
         template.put("bodyClass", model.map(VehicleModelService.Model::bodyClass).orElse("OPEN"));
         template.put("grade", model.map(VehicleModelService.Model::gradeCode).orElse("COMMON"));
+        Map<String, Object> look = look(instance, asset.getOwnerPlayer().getId());
+        if (look != null) {
+            template.put("look", look);
+        }
         return new Card(asset.getId(), verifiedModelKey(asset), template,
                 instance == null ? 0 : instance.getAppearanceRevision(), appearance.primary());
+    }
+
+    /**
+     * 절차형 차의 장착 꾸미기 색 { b: 차체색, s: 보조색, f: 마감, k: "preset id@version" }. GLB 차 · 꾸미기 없음이면 null.
+     * 색은 저장할 때 검증된 값이지만 여기서도 {@code #RRGGBB} · 아는 마감만 보낸다 (스티커 · 업로드 파일은 보내지 않음).
+     */
+    private Map<String, Object> look(VehicleInstance instance, UUID ownerId) {
+        if (instance == null || !instance.isProcedural() || instance.getActiveCustomizationId() == null) {
+            return null;
+        }
+        try {
+            var preset = customizations.requirePreset(ownerId, instance.getActiveCustomizationId());
+            var data = preset.data();
+            String body = hex(data.path("bodyColor").asString(null));
+            String secondary = hex(data.path("secondaryColor").asString(null));
+            String finish = data.path("finish").asString("matte");
+            if (body == null || secondary == null) {
+                return null;
+            }
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("b", body);
+            out.put("s", secondary);
+            out.put("f", FINISHES.contains(finish) ? finish : "matte");
+            out.put("k", preset.id() + "@" + preset.version());
+            return out;
+        } catch (RuntimeException e) {
+            return null; // 꾸미기를 못 읽으면 보는 쪽 기본색 (차 자체는 인정)
+        }
+    }
+
+    private static final java.util.Set<String> FINISHES = java.util.Set.of("matte", "glossy", "metallic");
+
+    private static String hex(String v) {
+        return v != null && v.matches("#[0-9A-Fa-f]{6}") ? v.toUpperCase() : null;
     }
 
     /** 검사를 통과한 그 결과 파일이 자산의 GLB 로 붙어 있고 지금도 받을 수 있을 때만 */
