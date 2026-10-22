@@ -11,8 +11,9 @@
 | 4 | 실제 차량 5종 외형 | 완료 (main 머지됨, !193 에 포함 834bef8) | 아래 §4 | [!192](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/192) · `feat/vehicle-chassis-visuals` |
 | 5 | 실제 주행 성능 검증·튜닝 | 완료 (main 머지됨 834bef8) | 아래 §5 | [!193](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/193) · `feat/vehicle-driving-tuning` |
 | 6 | 모든 차종 색상·재질 | 완료 (main 머지됨 09fb59e) | 아래 §6 | [!195](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/195) · `feat/vehicle-materials-by-chassis` |
-| 7 | 모든 차종 스티커·그림 | 리뷰 대기 | 아래 §7 | `feat/vehicle-decals-by-chassis` |
-| 8~14 | 편집기 통합 ~ 카트 마감 | 미착수 | — | — |
+| 7 | 모든 차종 스티커·그림 | 완료 (main 머지됨 9058ede) | 아래 §7 | [!196](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/196) · `feat/vehicle-decals-by-chassis` |
+| 8 | 차량 편집기 통합 | 리뷰 대기 | 아래 §8 | `feat/vehicle-editor-integration` |
+| 9~14 | 사진 업로드 안정화 ~ 카트 마감 | 미착수 | — | — |
 | 15~19 | 카트 트랙 ~ 아이템전·시즌 | 진행 중 (별도 작업) | — | — |
 
 ## 4단계: 실제 차량 5종 외형 (2026-10-22)
@@ -231,3 +232,51 @@ API 호환: 응답에 필드 추가만(`compatibleBodyClasses`, `preview.*.bodyC
 - 차종을 바꾸면 그 차종으로 합성한 cache 가 새로 올라오기 전까지 다른 주민에게는 색만 보인다(편집기에서 저장하면 지금 차종으로 올라감). 주행 중 자동 재합성 · 업로드는 8 · 11단계(편집기 통합 · 저장 흐름)에서.
 - 편집기는 아직 차종을 고르는 단계가 없다(지금 차종으로만 미리 봄) — 8단계.
 - 스포츠카 뒤 스포일러 옆면도 차체 패널로 잡혀 있어 아주 작은 스티커는 그 위에도 붙을 수 있다.
+
+## 8단계: 차량 편집기 통합 (2026-10-22)
+
+7단계가 main 에 머지된 뒤(9058ede) main 위에서 시작했다.
+
+### 사용자에게 보이는 변화
+
+- 꾸미기 탭 맨 위에 **단계 표시**: 차 고르기 → 꾸미기 → 비교하기 → 저장하기 → 장착하기. 끝난 단계는 ✓, 지금 단계는 강조되고 단계가 바뀌면 "지금: …" 제목으로 키보드 포커스가 옮겨진다(`aria-current="step"`).
+- **초보 / 고급 모드** (계정마다 기억, 처음엔 초보). 초보: 색 · 마감 · 스티커 붙이기 · 끌어 옮기기 · 선택 스티커 지우기 · 저장 · 장착만. 고급: 위치 · 크기 · 회전 · 뒤집기 · 투명도 · 순서(z-order) 세부 조정 + 사진으로 만들기.
+- **🚗 주행 모습**: 섬에서 타는 차와 같은 함수로 만든 3D 차(차종 차체 · 등급 휠 · 스티커)를 바로 보여 준다. 지금 차종에 안 맞는 꾸미기면 섬에서처럼 색만 보인다고 알려 준다.
+- **차종 바꾸기**(가진 성능 모델이 둘 이상일 때): 새 차종에 맞는 스티커는 그대로 두고, 창 · 바퀴 · 범퍼에 가리는 스티커만 이유와 함께 물어본 뒤 뺀다(되돌리기로 살릴 수 있음). 장착 중인 꾸미기면 먼저 맞게 저장한 뒤 차종을 바꾸고, 그 차종으로 합성한 cache 를 다시 올린다(다른 주민 화면의 스티커).
+- 자동 저장은 이 탭의 사본(draft)만 바꾸고, 서버 정본은 저장 버튼으로만 바뀐다(기존 규칙 유지). 저장 실패 · 버전 충돌이면 편집 중 사본과 마지막 서버 상태를 그대로 둔다.
+- **계정이 바뀌면** 이전 계정의 차 · 꾸미기 · 알림 · 올린 그림 · 모드를 모두 비우고 새 계정 것으로 다시 읽는다. 바뀌기 전에 보낸 요청의 늦은 응답(목록 · 열기 · 저장 · 장착 · 차종 바꾸기)은 화면에 섞지 않는다.
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `frontend/src/vehicle/editorFlow.js` (신규) | 단계 계산 `flowStep`, 모드 `MODE_FEATURES` · `loadMode`/`saveMode`(저장소 실패 시 초보), 차종 바꾸기 `keepCompatible`, 늦은 응답 막기 `requestGuard` |
+| `frontend/src/vehicle/lookBody.js` (신규) | `buildLookBody` · `buildLookModel`: 섬 차(`proceduralVehicle`)와 편집기 주행 모습이 같이 쓰는 3D 생성 |
+| `frontend/src/vehicle/editorState.js` | `keepDecals` 동작 (되돌리기 기록에 남음) |
+| `frontend/src/vehicle/proceduralVehicle.js` | 차종 차 생성을 `buildLookBody` 로 |
+| `frontend/src/components/vehicleCustomization/VehicleCustomizationPanel.jsx` | 단계 표시 · 모드 · 주행 모습 · 차종 바꾸기 · 계정 전환 초기화와 늦은 응답 무시 · 단계 포커스 |
+| `frontend/src/components/vehicleCustomization/DrivingLook.jsx` (신규) · `ChassisPreview.jsx` | 편집 멈춘 뒤 0.3 초에 한 번 다시 만들어 회전 미리보기. 꾸민 차가 가진 칠 · texture 재질만 정리 |
+| `frontend/src/styles/vehicleCustomization.css` | 단계 · 모드 · 주행 모습 |
+| `backend/.../generation/save/SaveService.java` · `SaveDtos.java` | 내 차 목록에 `grade` · `modelCode` (주행 모습 등급 휠 · 차종 바꾸기) |
+
+DB · 새 API 없음(목록 응답 필드 추가만).
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| `tests/vehicleEditorFlow.test.js` (7) | 단계 순서 · 초보가 3번(색 · 스티커 · 저장하고 장착)에 모든 단계 완료 · 모드 기능 표 · 계정별 모드 기억 · 저장소 예외에도 초보 · 차종 바꾸기: 맞으면 그대로 / SPORTS 는 창에 가리는 스티커만 빠짐 · 빼기 되돌리기/다시 · 5차종 모두 되돌리기 · 다시 하기 · 처음 상태로 · 비교가 미리보기 픽셀(합성 해시)까지 따라감 · 늦은 응답 무시 · **5차종 모두 편집기 주행 모습 = 섬 차**(양면 스티커 texture 해시 · 차체 칠 색 · 바퀴 4개) |
+| backend `VehicleCustomizationApiTest` (목록 `grade` · `modelCode` 추가 검사) · 전체 `./gradlew test` | 통과 |
+| `npm test` 전체 | 610 / 610 통과 |
+| `npm run build` | 성공 |
+| 스모크 (브라우저) | 임시 Vite(5391) + `scripts/e2e-drawn-vehicle.mjs --headless` 23/23 |
+
+### "신규 사용자 3분" 기준
+
+- 초보 모드 기본값에서 새 사용자가 할 일: 기본 차 받기(1) → 색 고르기(1) → 스티커 고르기(1) → "저장하고 장착"(1) = **4번 누르기**(단계 표시가 다음 할 일을 보여 줌). 위 테스트가 상태 전이로 같은 흐름을 고정한다.
+- **실측(사람 · 실서버)은 미실행**: 회원 흐름 브라우저 확인에는 로컬 백엔드가 필요하고, 백엔드는 DB · 오브젝트 저장소 자격 증명(`.env`)이 있어야 뜬다. 13단계 출시 검증에서 두 계정 브라우저 E2E 와 함께 잰다.
+
+### 알려진 제한
+
+- 차종 바꾸기 버튼은 가진 모델 중 차종마다 가장 높은 등급 하나만 보여 준다(등급 고르기는 성능 상점에서).
+- 주행 모습은 회전 미리보기 하나다(섬 조명 · 밤 효과는 섬에서 확인).

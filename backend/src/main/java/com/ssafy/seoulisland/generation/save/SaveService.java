@@ -352,6 +352,9 @@ public class SaveService {
             VehicleInstance instance = instanceByAsset.get(asset.getId());
             // 꾸미기 필드(차량 꾸미기 §2). 차가 아닌 자산은 GLB/false/null 로 둔다.
             boolean procedural = instance != null && instance.isProcedural();
+            // 지금 성능 모델 (주인이 가진 것만 · 없으면 기본 OPEN 일반) — 편집기가 그 차종 옆면 · 등급 휠로 보여 준다
+            var model = instance == null ? java.util.Optional.<VehicleModelService.Model>empty()
+                    : vehicleModels.effectiveModel(asset.getId(), asset.getOwnerPlayer().getId());
             return new AssetItem(
                     asset.getId(),
                     asset.getAssetType().name(),
@@ -366,9 +369,9 @@ public class SaveService {
                     instance == null ? CustomizationStore.GLB : instance.getAppearanceKind(),
                     procedural,
                     procedural ? instance.getActiveCustomizationId() : null,
-                    // 지금 차종 (주인이 가진 모델만 · 꾸미기 편집기가 그 차종 옆면 템플릿을 고른다)
-                    instance == null ? null : vehicleModels.effectiveModel(asset.getId(), asset.getOwnerPlayer().getId())
-                            .map(VehicleModelService.Model::bodyClass).orElse("OPEN"));
+                    instance == null ? null : model.map(VehicleModelService.Model::bodyClass).orElse("OPEN"),
+                    instance == null ? null : model.map(VehicleModelService.Model::gradeCode).orElse("COMMON"),
+                    instance == null ? null : model.map(VehicleModelService.Model::code).orElse(VehicleModelService.STARTER));
         }).toList();
 
         OwnedAsset last = page.isEmpty() ? null : page.get(page.size() - 1);

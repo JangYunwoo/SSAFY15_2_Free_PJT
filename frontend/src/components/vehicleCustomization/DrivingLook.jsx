@@ -1,0 +1,29 @@
+import { useEffect, useState } from 'react';
+import ChassisPreview from '../ChassisPreview.jsx';
+import { buildLookModel } from '../../vehicle/lookBody.js';
+
+// ============================================================
+//  편집기 "주행 모습": 섬에서 타는 차와 같은 함수(lookBody.buildLookBody)로 만든 3D 차
+//  - 합성은 두 면 1024×512 를 JS 로 칠하므로 편집이 멈춘 뒤(0.3 초) 한 번만 다시 만든다
+//  - 지금 차종에 안 맞는 꾸미기는 섬에서처럼 색만 보인다 (스티커 없이)
+// ============================================================
+export default function DrivingLook({ template, doc, uploads, grade = 'COMMON', fits = true }) {
+  const [model, setModel] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        setModel(buildLookModel(template, fits ? doc : { ...doc, decals: [] }, { uploads, grade }));
+        setError('');
+      } catch (e) { setError(e.message); }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [template, doc, uploads, grade, fits]);
+  return (
+    <div className="vc-drive">
+      {model && <ChassisPreview model={model} height={200} label="섬에서 보일 내 차" />}
+      {error && <p className="garage-note" role="alert">주행 모습을 만들지 못했어요: {error}</p>}
+      {!fits && <small className="garage-note">지금 차종에 안 맞는 스티커가 있어 섬에서는 색만 보여요.</small>}
+    </div>
+  );
+}

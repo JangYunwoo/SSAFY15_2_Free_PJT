@@ -88,6 +88,8 @@ export function editorReducer(s, a) {
       const decals = s.doc.decals.filter((_, k) => k !== i);
       return commit(s, withDecals(s, decals), { selected: decals.length ? Math.min(i, decals.length - 1) : -1 });
     }
+    // 차종 바꾸기: 새 차종에 안 맞는 스티커를 뺀 목록으로 (되돌리기 기록에 남음 · editorFlow.keepCompatible)
+    case 'keepDecals': return commit(s, withDecals(s, a.decals), { selected: -1 });
     case 'select': return { ...s, selected: clampIndex(s, a.index) };
     case 'undo': {
       if (!s.past.length) return s;
