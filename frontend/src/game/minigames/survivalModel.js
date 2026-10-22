@@ -1,4 +1,6 @@
 import { Vehicle, Vector3, SeekBehavior } from 'yuka';
+import { rollRewards, rollBossRewards, applyReward } from './survivalRewards.js';
+import { BOSS_RULES, makeBoss, stepBoss, specialDamage, blastRadius, blastPower } from './survivalBoss.js';
 
 export const ARENA_HALF = 13;
 export const COVER = [{ x: -4, z: 3, r: 1.05 }, { x: 4, z: -3, r: 1.05 }, { x: -5, z: -5, r: 1.05 }, { x: 5, z: 5, r: 1.05 }];
@@ -66,6 +68,9 @@ export class SurvivalModel {
     this.elapsed = 0; this.spawnAt = 0.8; this.fireAt = 0; this.invincible = 0; this.dashLeft = 0; this.dashCooldown = 0;
     this.hp = 5; this.maxHp = 5; this.kills = 0; this.level = 1; this.upgradeDue = false; this.damage = 1; this.speed = 1;
     this.burstCount = 1; this.pellets = 1; this.fireRate = 1; this.burstRemaining = 0; this.burstAt = 0; this.nextLevelKills = 6;
+    this.rewardChoices = null;
+    this.rewardQueue = []; this.pierce = 0; this.ricochet = 0; this.blast = 0;
+    this.nextBossAt = BOSS_RULES.interval; this.bossRound = 0; this.bossKills = 0;
   }
   spawn(type) {
     let angle = this.random() * Math.PI * 2; const edge = ARENA_HALF - 0.5;
@@ -104,29 +109,65 @@ export class SurvivalModel {
     const pitch = Math.atan2((aim.y ?? 0.95) - start.y, Math.hypot(aim.x - origin.x, aim.z - origin.z));
     for (let n = 0; n < this.pellets; n++) {
       const spread = (n - (this.pellets - 1) / 2) * 0.075;
-      this.bullets.push({ id: this.nextId++, x: origin.x, y: start.y, z: origin.z, vx: Math.sin(yaw + spread) * Math.cos(pitch) * 24, vy: Math.sin(pitch) * 24, vz: Math.cos(yaw + spread) * Math.cos(pitch) * 24, life: 1.8, enemy: false, damage: this.weapon.damage * this.damage });
+      this.bullets.push({ id: this.nextId++, x: origin.x, y: start.y, z: origin.z, vx: Math.sin(yaw + spread) * Math.cos(pitch) * 24, vy: Math.sin(pitch) * 24, vz: Math.cos(yaw + spread) * Math.cos(pitch) * 24, life: 1.8, enemy: false, damage: this.weapon.damage * this.damage * specialDamage(this), pierceLeft: Math.min(4, this.pierce), bouncesLeft: Math.min(3, this.ricochet), ricochet: this.ricochet, blast: this.blast });
     }
     this.events.push({ type: 'shot' });
   }
-  upgrade(kind) {
-    if (!this.upgradeDue || !this.upgradeChoices().some((c) => c.id === kind)) return false;
-    if (kind === 'power') this.damage *= 1.22;
-    if (kind === 'speed') this.speed = Math.min(1.7, this.speed + 0.12);
-    if (kind === 'heal') { this.maxHp = Math.min(10, this.maxHp + 1); this.hp = Math.min(this.maxHp, this.hp + 2); }
-    if (kind === 'burst') this.burstCount++;
-    if (kind === 'pellets') this.pellets++;
-    if (kind === 'haste') this.fireRate = Math.min(2.5, this.fireRate * 1.15);
-    this.upgradeDue = false; return true;
+  upgrade(id) {
+    if (!this.upgradeDue) return false;
+    const card = this.upgradeChoices().find((c) => c.id === id);
+    if (!card || !applyReward(this, card)) return false;
+    this.rewardChoices = this.rewardQueue.shift() || null; this.upgradeDue = !!this.rewardChoices; return true;
   }
   upgradeChoices() {
-    return [
-      { id: 'power', label: '⚡ 공격력 +22%' },
-      ...(this.burstCount < 5 ? [{ id: 'burst', label: `🔥 연사 수 ${this.burstCount} → ${this.burstCount + 1}회` }] : []),
-      ...(this.pellets < 5 ? [{ id: 'pellets', label: `💠 동시 탄환 ${this.pellets} → ${this.pellets + 1}발` }] : []),
-      ...(this.fireRate < 2.5 ? [{ id: 'haste', label: '⏩ 공격 속도 +15%' }] : []),
-      ...(this.speed < 1.7 ? [{ id: 'speed', label: '👟 이동 속도 +12%' }] : []),
-      { id: 'heal', label: this.maxHp < 10 ? '❤️ 최대 체력 +1 · 2칸 회복' : '❤️ 체력 2칸 회복' },
-    ];
+    if (!this.upgradeDue) return [];
+    return this.rewardChoices ??= rollRewards(this, this.level, this.random);
+  }
+  queueReward(cards) {
+    if (this.upgradeDue) this.rewardQueue.push(cards);
+    else { this.upgradeDue = true; this.rewardChoices = cards; this.cancelFire(); }
+  }
+  startBoss() {
+    this.enemies = []; this.bullets = this.bullets.filter((b) => !b.enemy);
+    // 가장 먼 경기장 가장자리에서 등장해 플레이어와 겹치지 않는다.
+    const positions = [[0,-10],[10,0],[0,10],[-10,0]].sort((a,b) => Math.hypot(b[0]-this.player.x,b[1]-this.player.z)-Math.hypot(a[0]-this.player.x,a[1]-this.player.z));
+    const [x,z] = positions[0]; this.enemies.push(makeBoss(this.nextId++, ++this.bossRound, 1, this.elapsed, x, z));
+    this.nextBossAt = Infinity; this.spawnAt = this.elapsed + 3; this.events.push({type:'bossStart'});
+  }
+  damageEnemy(enemy, amount) {
+    if (enemy.hp <= 0) return;
+    enemy.hp -= amount * (enemy.type === 'boss' ? enemy.phase === 'recover' ? BOSS_RULES.weakness : BOSS_RULES.armor : 1);
+    if (enemy.hp > 0) return;
+    this.kills++; this.events.push({type:'kill',x:enemy.x,z:enemy.z});
+    if (enemy.type === 'boss') {
+      this.bossKills++; this.nextBossAt = this.elapsed + BOSS_RULES.interval;
+      for (const b of this.bullets) if (b.enemy) b.life = 0;
+      this.queueReward(rollBossRewards(this)); this.events.push({type:'bossDefeated'});
+    }
+  }
+  playerBullet(bullet, dt) {
+    bullet.hitIds ??= new Set(); let left = dt;
+    for (let n=0;n<8&&left>1e-6&&bullet.life>0;n++) {
+      const from = {x:bullet.x,y:bullet.y??.95,z:bullet.z}, to = {x:from.x+bullet.vx*left,y:from.y+(bullet.vy||0)*left,z:from.z+bullet.vz*left};
+      const collision = traceProjectile(from,to,this.enemies.filter((e)=>e.hp>0&&!bullet.hitIds.has(e.id)));
+      if (!collision) { Object.assign(bullet,to); break; }
+      const hit=collision.target;bullet.x=from.x+(to.x-from.x)*collision.t;bullet.y=from.y+(to.y-from.y)*collision.t;bullet.z=from.z+(to.z-from.z)*collision.t;
+      if (!('hp' in hit)) {bullet.life=0;break;}
+      bullet.hitIds.add(hit.id); this.damageEnemy(hit,bullet.damage);
+      if (bullet.blast>0) {
+        const radius=blastRadius(bullet.blast), center={x:hit.x,y:hit.y??.65,z:hit.z};
+        for (const e of this.enemies) if(e!==hit&&e.hp>0&&Math.hypot(e.x-hit.x,e.z-hit.z)<=radius&&!COVER.some((c)=>segmentCover(center,{x:e.x,y:e.y??.65,z:e.z},c)!==null)) this.damageEnemy(e,bullet.damage*blastPower(bullet.blast));
+        this.events.push({type:'blast',source:{x:hit.x,z:hit.z},radius});
+      }
+      left*=1-collision.t;
+      if (bullet.pierceLeft>0) {bullet.pierceLeft--;continue;}
+      if (bullet.bouncesLeft>0) {
+        const center={x:hit.x,y:hit.y??.65,z:hit.z};
+        const next=this.enemies.filter((e)=>e.hp>0&&!bullet.hitIds.has(e.id)&&Math.hypot(e.x-hit.x,e.z-hit.z)<=6&&!COVER.some((c)=>segmentCover(center,{x:e.x,y:e.y??.65,z:e.z},c)!==null)).sort((a,b)=>Math.hypot(a.x-hit.x,a.z-hit.z)-Math.hypot(b.x-hit.x,b.z-hit.z))[0];
+        if (next) { const dx=next.x-bullet.x,dy=(next.y??.65)-bullet.y,dz=next.z-bullet.z,d=Math.max(.001,Math.hypot(dx,dy,dz));bullet.vx=dx/d*24;bullet.vy=dy/d*24;bullet.vz=dz/d*24;bullet.damage*=Math.min(.95,.65+.05*bullet.ricochet);bullet.bouncesLeft--;continue; }
+      }
+      bullet.life=0;
+    }
   }
   tick(dt, input = {}) {
     this.events = [];
@@ -139,11 +180,22 @@ export class SurvivalModel {
     this.dashLeft = Math.max(0, this.dashLeft - dt);
     this.target.set(this.player.x, 0, this.player.z);
     const difficulty = survivalDifficulty(this.elapsed);
-    if (this.spawning && this.elapsed >= this.spawnAt && this.enemies.length < difficulty.maxEnemies) {
+    if (this.spawning && this.elapsed >= this.nextBossAt && !this.enemies.some((e)=>e.type==='boss'&&e.hp>0)) this.startBoss();
+    const bossActive = this.enemies.some((e)=>e.type==='boss'&&e.hp>0);
+    if (this.spawning && this.elapsed >= this.spawnAt && this.enemies.length < (bossActive ? 9 : difficulty.maxEnemies)) {
       const roll = this.random(); this.spawn(this.elapsed > 25 && roll > 0.7 ? 'shooter' : this.elapsed > 12 && roll < 0.3 ? 'runner' : 'chaser');
-      this.spawnAt = this.elapsed + difficulty.spawnInterval;
+      this.spawnAt = this.elapsed + (bossActive ? 3 : difficulty.spawnInterval);
     }
     for (const enemy of this.enemies) {
+      if (enemy.type === 'boss') {
+        for (const action of stepBoss(enemy,dt,this.elapsed,this.player)) {
+          if(action.type==='move') { const steps=Math.max(1,Math.ceil(Math.hypot(action.x,action.z)/.12));for(let i=0;i<steps;i++)this.move(enemy,action.x/steps,action.z/steps); }
+          if(action.type==='quake'&&Math.hypot(this.player.x-action.x,this.player.z-action.z)<=action.radius+this.player.r)this.hurt({x:action.x,z:action.z});
+          if(action.type==='nova') for(let i=0;i<16;i++){const a=i/16*Math.PI*2;this.bullets.push({id:this.nextId++,enemy:true,x:enemy.x,y:.95,z:enemy.z,vx:Math.sin(a)*7,vy:0,vz:Math.cos(a)*7,life:4,source:{x:enemy.x,z:enemy.z}});}
+        }
+        if(Math.hypot(enemy.x-this.player.x,enemy.z-this.player.z)<enemy.r+this.player.r)this.hurt(enemy);
+        continue;
+      }
       const ox = enemy.x, oz = enemy.z, distance = Math.hypot(ox - this.player.x, oz - this.player.z);
       if (enemy.type !== 'shooter' || distance > 6) {
         enemy.ai.update(dt); this.move(enemy, enemy.ai.position.x - ox, enemy.ai.position.z - oz);
@@ -157,6 +209,8 @@ export class SurvivalModel {
       }
     }
     for (const bullet of this.bullets) {
+      if(bullet.life<=0)continue;
+      if(!bullet.enemy){this.playerBullet(bullet,dt);bullet.life-=dt;continue;}
       if (bullet.enemy && !bullet.warned) {
         const from = { x: bullet.x, y: bullet.y ?? 0.95, z: bullet.z };
         const horizon = Math.min(0.9, bullet.life);
@@ -171,15 +225,11 @@ export class SurvivalModel {
       if (hit) {
         bullet.life = 0;
         if (hit === this.player) this.hurt(bullet.source || bullet);
-        else if ('hp' in hit) {
-          hit.hp -= bullet.damage;
-          if (hit.hp <= 0) { this.kills++; this.events.push({ type: 'kill', x: hit.x, z: hit.z }); }
-        }
       }
       bullet.x = bx; bullet.y = by; bullet.z = bz; bullet.life -= dt;
     }
     this.bullets = this.bullets.filter((b) => b.life > 0);
     this.enemies = this.enemies.filter((e) => e.hp > 0);
-    if (this.kills >= this.nextLevelKills) { this.level++; this.nextLevelKills += 6 + (this.level - 1) * 2; this.upgradeDue = true; this.cancelFire(); }
+    if (this.kills >= this.nextLevelKills) { this.level++; this.nextLevelKills += 6 + (this.level - 1) * 2; this.queueReward(rollRewards(this, this.level, this.random)); }
   }
 }

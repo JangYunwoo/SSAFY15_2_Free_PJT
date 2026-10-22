@@ -7,6 +7,7 @@ import { ART_W, ART_H, SCOPE_W, SCOPE_H, scopeDimensions, validateBlaster, valid
 import { SurvivalGame } from '../src/game/minigames/survival.js';
 import { defaultScopeBody, buildScopeBody, attachDrawnScope, combineScopeDrawing, scopeProfile, scopeZoomPixels } from '../src/game/minigames/drawnScope.js';
 import { Raycaster, Vector3 } from 'three';
+import { applyReward, availableRewards } from '../src/game/minigames/survivalRewards.js';
 
 const art = () => {
   const pixels = Array(ART_W * ART_H * 4).fill(0);
@@ -201,12 +202,13 @@ test('Yuka enemies pursue the player and contact damage has invulnerability', ()
   sim.dashLeft = 0.1; sim.invincible = 0; sim.hurt(); assert.equal(sim.hp, 4);
 });
 test('saved spread mode still starts with a single bullet, level-up pauses simulation and upgrades apply once', () => {
-  const sim = new SurvivalModel({ spawning: false, weapon: 'spread' });
+  const sim = new SurvivalModel({ spawning: false, weapon: 'spread', random: () => 0 });
   sim.shoot({ x: 0, z: 0 }, { x: 0, z: 8 }); sim.shoot({ x: 0, z: 0 }, { x: 0, z: 8 });
   assert.equal(sim.bullets.length, 1); assert.equal(sim.burstCount, 1); assert.equal(sim.pellets, 1);
   sim.kills = 6; sim.tick(0.05); assert.ok(sim.upgradeDue);
   const elapsed = sim.elapsed; sim.tick(0.05); assert.equal(sim.elapsed, elapsed);
-  assert.equal(sim.upgrade('power'), true); assert.ok(sim.damage > 1); assert.equal(sim.upgrade('power'), false);
+  const card = sim.upgradeChoices().find((c) => c.kind === 'power');
+  assert.equal(sim.upgrade(card.id), true); assert.ok(sim.damage > 1); assert.equal(sim.upgrade(card.id), false);
   sim.hp = 0; sim.tick(0.05); assert.equal(sim.elapsed, elapsed);
 });
 
@@ -222,7 +224,7 @@ test('survival has no time cutoff beyond three minutes and stops when health is 
 
 test('restarting a survival run resets upgrades, health, elapsed time and direction markers', () => {
   const game = Object.create(SurvivalGame.prototype), old = new SurvivalModel({ spawning: false });
-  for (const kind of ['burst', 'pellets', 'power', 'heal']) { old.upgradeDue = true; old.upgrade(kind); }
+  for (const kind of ['burst', 'pellets', 'power', 'heal']) applyReward(old, { kind, rarity: 'common' });
   old.elapsed = 250; old.hp = 1;
   Object.assign(game, { model: old, hearts: 1, maxHearts: 6, threatMarkers: [{ until: 999 }], player: { position: { set() {} } }, camera: { updateProjectionMatrix() {} }, clearCombat() {}, mountViewWeapon() {}, showFirstPersonHud() {}, pose() {} });
   game.reset();
@@ -245,18 +247,18 @@ test('difficulty increases enemy health and pressure while spawn count and speed
 
 test('burst upgrades fire staggered rounds after release, multi-shot adds bullets and upgrade limits apply', () => {
   const sim = new SurvivalModel({ spawning: false });
-  for (const kind of ['burst', 'pellets', 'haste']) { sim.upgradeDue = true; assert.equal(sim.upgrade(kind), true); }
+  for (const kind of ['burst', 'pellets', 'haste']) assert.equal(applyReward(sim, { kind, rarity: 'common' }), true);
   const origin = { x: 0, y: 1.2, z: 0 }, aim = { x: 0, y: 1.2, z: -10 };
   sim.shoot(origin, aim); assert.equal(sim.bullets.length, 2);
   sim.shoot(origin, aim, false); assert.equal(sim.bullets.length, 2);
   sim.tick(0.05); sim.shoot(origin, aim, false); assert.equal(sim.bullets.length, 2);
   sim.tick(0.05); sim.shoot(origin, aim, false); assert.equal(sim.bullets.length, 4);
   assert.equal(sim.burstRemaining, 0); assert.ok(sim.fireRate > 1);
-  for (let i = 0; i < 10; i++) { sim.upgradeDue = true; sim.upgrade('burst'); sim.upgradeDue = true; sim.upgrade('pellets'); }
+  for (let i = 0; i < 10; i++) { applyReward(sim, { kind: 'burst', rarity: 'common' }); applyReward(sim, { kind: 'pellets', rarity: 'common' }); }
   assert.equal(sim.burstCount, 5); assert.equal(sim.pellets, 5);
   sim.upgradeDue = true; assert.equal(sim.upgrade('burst'), false);
-  assert.ok(!sim.upgradeChoices().some((c) => c.id === 'burst' || c.id === 'pellets'));
-  sim.upgrade('power'); sim.fireAt = 0; sim.shoot(origin, aim); sim.cancelFire(); assert.equal(sim.burstRemaining, 0);
+  assert.ok(!availableRewards(sim).some((kind) => kind === 'burst' || kind === 'pellets'));
+  sim.upgradeDue = false; applyReward(sim, { kind: 'power', rarity: 'common' }); sim.fireAt = 0; sim.shoot(origin, aim); sim.cancelFire(); assert.equal(sim.burstRemaining, 0);
 });
 
 test('incoming projectiles warn before impact and damage keeps the original attack direction', () => {

@@ -63,4 +63,11 @@ class SurvivalServiceTest {
         service.receive("a",mapper.createObjectNode().put("t","ready").put("ready",true).put("playerId",b.playerId().toString()));
         assertThat(service.room(room).member(a.playerId()).ready).isTrue();assertThat(service.room(room).member(b.playerId()).ready).isFalse();verify(socket,atLeastOnce()).sendMessage(any(TextMessage.class));
     }
+    @Test void clientCannotForgeRarityEvenWhenItKnowsAnIssuedCardId(){
+        var a=player();UUID id=(UUID)service.create(a,"방",2,art(),null).get("id");service.attach(id,a,socket("a",a,id));
+        var p=service.room(id).member(a.playerId());p.pending=1;p.upgradeUntil=System.currentTimeMillis()+8_000;
+        p.offers=List.of(new SurvivalRewards.Card("issued","power","common",2));
+        service.receive("a",mapper.createObjectNode().put("t","upgrade").put("rewardId","issued").put("rarity","legendary").put("kind","power"));
+        assertThat(p.damage).isEqualTo(1.22);assertThat(p.pending).isZero();
+    }
 }
