@@ -1,0 +1,14 @@
+# 🎙️ 근접 보이스 LiveKit SFU (운영 EC2 용). 실행: docker compose -f deploy/livekit/compose.yml --env-file .env up -d
+# 미디어 UDP 는 docker NAT 를 거치면 끊기기 쉬워 host 네트워크를 쓴다.
+services:
+  livekit:
+    image: livekit/livekit-server:v1.9.1
+    container_name: seoulisland-livekit
+    restart: unless-stopped
+    network_mode: host
+    command: ["--config", "/etc/livekit.yaml"]
+    environment:
+      # 백엔드의 LIVEKIT_API_KEY / LIVEKIT_API_SECRET 과 같은 값이어야 토큰이 통과한다
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?.env 에 LIVEKIT_API_KEY 를 설정하세요}: ${LIVEKIT_API_SECRET:?.env 에 LIVEKIT_API_SECRET 을 설정하세요}"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro

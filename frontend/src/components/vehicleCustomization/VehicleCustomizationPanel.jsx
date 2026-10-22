@@ -7,14 +7,14 @@ import {
   activateCustomization, cloneCustomization, createCustomization, createDecal, deleteCustomization, errorText, getCustomization,
   grantBaseVehicle, listAllCustomizations, patchCustomization, syncArtifacts,
 } from '../../vehicle/customizationApi.js';
-import { canonicalize, MAX_DECALS, PRESET_NAME_MAX, TEMPLATE_CODE, TEMPLATE_VERSION } from '../../vehicle/customization.js';
+import { canonicalize, defaultCustomization, MAX_DECALS, PRESET_NAME_MAX, TEMPLATE_CODE, TEMPLATE_VERSION } from '../../vehicle/customization.js';
 import { validateCustomization } from '../../vehicle/schema.js';
 import { canRedo, canUndo, drafts, editorReducer, initEditor, isDirty } from '../../vehicle/editorState.js';
 import { decodeVerified, fetchBytes, loadUploadDecals, sharedTemplate } from '../../vehicle/template.js';
 import { compositeBoth } from '../../vehicle/compositor.js';
 import { chassisTemplateFor } from '../../vehicle/chassisSides.js';
 import { decalFit, fitMessage } from '../../vehicle/decalFit.js';
-import { markActive, presetToOpen, removePreset, upsertPreset } from '../../vehicle/presets.js';
+import { markActive, presetToOpen, removePreset, safeCustomization, upsertPreset } from '../../vehicle/presets.js';
 import { STEPS, MODES, MODE_FEATURES, flowStep, keepCompatible, loadMode, requestGuard, saveMode } from '../../vehicle/editorFlow.js';
 import { applyVehicleModel, vehicleModels } from '../../api/vehicleModelApi.js';
 import DrivingLook from './DrivingLook.jsx';
@@ -25,6 +25,7 @@ import DecalPanel from './DecalPanel.jsx';
 import DecalInspector from './DecalInspector.jsx';
 import PreviewCanvas from './PreviewCanvas.jsx';
 import PhotoAnalysis from './PhotoAnalysis.jsx';
+import DesignMarket from './DesignMarket.jsx';
 import { decalPngFromFile } from './imageFiles.js';
 import '../../styles/vehicleCustomization.css';
 
@@ -61,6 +62,7 @@ export default function VehicleCustomizationPanel({ engine }) {
   const [models, setModels] = useState([]);         // 차종 바꾸기: 성능 상점 목록 (owned 표시)
   const [showDrive, setShowDrive] = useState(false); // 3D "주행 모습" 미리보기
   const grantKey = useRef(null), createKey = useRef(null), uploadMeta = useRef(new Map());
+  const origin = useRef(null); // 사진 후보에서 연 저장 전 사본의 출처 { jobId, candidateId } (11단계 저장 기록)
   const guard = useRef(requestGuard()); // 계정 전환 · 차 바꾸기 뒤 늦게 온 응답은 버린다
   const stepHeading = useRef(null);
   const ownerRef = useRef(owner);
@@ -88,7 +90,11 @@ export default function VehicleCustomizationPanel({ engine }) {
     catch (e) { if (guard.current.current(g)) setNotice({ kind: 'warn', text: `올린 그림 일부를 받지 못했어요: ${e.message}` }); }
     if (!guard.current.current(g)) return; // 그사이 계정 · 차가 바뀜
     setMeta(p);
-    dispatch({ type: 'open', doc: p.data, saved: p.data });
+    origin.current = null;
+    // 11단계: 옛 · 깨진 문서는 안전한 기본값으로 연다 (알아볼 수 있는 색 · 마감만 살림). 저장하면 지금 계약의 문서가 된다
+    const safe = safeCustomization(p.data, validateCustomization, defaultCustomization(p.vehicleAssetId));
+    dispatch({ type: 'open', doc: safe.doc, saved: safe.fallback ? null : p.data });
+    if (safe.fallback) setNotice({ kind: 'warn', text: '예전 형식의 꾸미기라 기본값으로 다시 열었어요. 저장하면 지금 형식으로 바뀌어요.' });
     if (draft && draft.baseVersion === p.version && JSON.stringify(draft.doc) !== JSON.stringify(p.data)) {
       setNotice({ kind: 'info', text: '이 꾸미기에 저장 안 한 편집이 있어요.', action: { label: '이어서 고치기', run: () => restoreDraft(draft, p.data) } });
     }
@@ -206,7 +212,7 @@ export default function VehicleCustomizationPanel({ engine }) {
       let res;
       if (meta) res = await patchCustomization(meta.customizationId, { version: meta.version, data });
       else {
-        const body = { vehicleAssetId: vehicle.assetId, data, activate: false, name: newName.trim() || undefined };
+        const body = { vehicleAssetId: vehicle.assetId, data, activate: false, name: newName.trim() || undefined, origin: origin.current };
         res = await createCustomization(body, keyFor(body));
         if (ownerRef.current !== who) return null;
         drafts.clear(owner, `new:${vehicle.assetId}`);
@@ -234,7 +240,7 @@ export default function VehicleCustomizationPanel({ engine }) {
     if (!data) return;
     setBusy('새 꾸미기로 저장하는 중…'); setNotice(null);
     try {
-      const body = { vehicleAssetId: vehicle.assetId, data, activate: false, name: newName.trim() || undefined };
+      const body = { vehicleAssetId: vehicle.assetId, data, activate: false, name: newName.trim() || undefined, origin: origin.current };
       const res = await createCustomization(body, keyFor(body));
       if (meta) drafts.clear(owner, meta.customizationId);
       setNewName('');
@@ -252,6 +258,17 @@ export default function VehicleCustomizationPanel({ engine }) {
     try { const res = await getCustomization(meta.customizationId); adopt(res); await openPreset(res); setNotice({ kind: 'info', text: '최신 내용으로 다시 열었어요.' }); }
     catch (e) { fail(e); }
     finally { setBusy(''); }
+  }
+
+  // ---------- 12단계: 산 디자인을 이 차에 (서버가 새 preset 을 만들고 맞으면 장착까지) ----------
+  async function licenseApplied(res) {
+    const who = owner;
+    adopt(res);
+    if (res.active) setPresets((list) => markActive(list, res.customizationId));
+    await openPreset(res);
+    if (!res.active || ownerRef.current !== who) return;
+    if (equipped !== vehicle.assetId) { await engine?.chooseMyCar?.(vehicle.assetId); setEquipped(vehicle.assetId); }
+    else await engine?.refreshMyCar?.();
   }
 
   // ---------- 장착 ----------
@@ -341,11 +358,13 @@ export default function VehicleCustomizationPanel({ engine }) {
     try {
       await deleteCustomization(p.customizationId, p.version);
       drafts.clear(owner, p.customizationId);
-      const rest = removePreset(presets, p.customizationId);
+      // 장착 중이던 디자인이면 서버가 안전한 기본 디자인을 만들어 장착했다 → 목록을 다시 받아 그것을 연다 (섬의 내 차도 다시 입힘)
+      const rest = p.active ? await listAllCustomizations(vehicle.assetId) : removePreset(presets, p.customizationId);
       setPresets(rest);
       const next = presetToOpen(rest);
       if (next) await openPreset(next); else { setMeta(null); dispatch({ type: 'open', doc: null }); }
-      setNotice({ kind: 'success', text: '지웠어요.' });
+      if (p.active && equipped === vehicle.assetId) await engine?.refreshMyCar?.();
+      setNotice({ kind: 'success', text: p.active ? '지웠어요. 장착 중이던 디자인이라 기본 꾸미기로 바꿨어요.' : '지웠어요.' });
     } catch (e) { if (e?.code === 'VERSION_CONFLICT') setConflict(true); fail(e); }
     finally { setBusy(''); }
   }
@@ -360,6 +379,7 @@ export default function VehicleCustomizationPanel({ engine }) {
     }
     setMeta(null);
     dispatch({ type: 'open', doc, saved: null });
+    origin.current = c.jobId ? { jobId: c.jobId, candidateId: c.candidateId } : null; // 저장할 때 사진 출처로 남김
     // 사진이 가리키는 차종(확신할 때만)을 가지고 있고 지금 차종과 다르면 바꿀지 묻는다 — 성능은 산 모델 그대로, 강제하지 않음
     const hinted = !c.metrics?.bodyClassReason && c.metrics?.bodyClass;
     const target = hinted && hinted !== bodyClass ? ownedByClass.find((m) => m.bodyClass === hinted) : null;
@@ -514,6 +534,8 @@ export default function VehicleCustomizationPanel({ engine }) {
                 </div>
               )}
             {features.photo && <PhotoAnalysis vehicleAssetId={vehicle.assetId} onPick={pickCandidate} disabled={working} />}
+            <DesignMarket key={`${owner}|${vehicle.assetId}`} vehicleAssetId={vehicle.assetId} bodyClass={bodyClass} preset={meta && !dirty ? meta : null}
+              disabled={working} onApplied={licenseApplied} />
           </div>
         </div>
         <div className="garage-actions vc-actions">

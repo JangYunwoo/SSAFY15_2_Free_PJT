@@ -70,12 +70,18 @@ test('upload decals are fetched from decalFiles and checked by raw RGBA hash; a 
   assert.ok(car.wheels.every((w) => w.visible));
 });
 
-test('broken customization JSON or an unknown template version never crashes the game', async () => {
+test('broken customization JSON or an unknown template version is read with safe defaults (11단계) and never crashes the game', async () => {
   const car = fakeCar();
-  const r = await equipMyVehicle(car, { api: api(await detailWith({ ...defaultCustomization(VEHICLE), bodyColor: 'red' }, { id: 'b1e0c9d8-0000-4000-8000-000000000004' })), procedural: real() });
-  assert.equal(r.applied, false); assert.equal(r.reason, 'INVALID_CUSTOMIZATION');
-  const v2 = await equipMyVehicle(fakeCar(), { api: api(await detailWith({ ...defaultCustomization(VEHICLE), templateVersion: 2 }, { id: 'b1e0c9d8-0000-4000-8000-000000000005' })), procedural: real() });
-  assert.equal(v2.reason, 'INCOMPATIBLE_TEMPLATE');
+  const r = await equipMyVehicle(car, { api: api(await detailWith({ ...defaultCustomization(VEHICLE), bodyColor: 'red', secondaryColor: '#123456' }, { id: 'b1e0c9d8-0000-4000-8000-000000000004' })), procedural: real() });
+  assert.equal(r.applied, true);
+  assert.equal(car.body.userData.lookFallback, 'invalid');
+  assert.equal(car.body.userData.customization.bodyColor, defaultCustomization(VEHICLE).bodyColor); // 알아볼 수 없는 색은 기본값
+  assert.equal(car.body.userData.customization.secondaryColor, '#123456'); // 알아볼 수 있는 색은 살림
+  const v2car = fakeCar();
+  const v2 = await equipMyVehicle(v2car, { api: api(await detailWith({ ...defaultCustomization(VEHICLE), templateVersion: 2, bodyColor: '#00AA44' }, { id: 'b1e0c9d8-0000-4000-8000-000000000005' })), procedural: real() });
+  assert.equal(v2.applied, true);
+  assert.equal(v2car.body.userData.lookFallback, 'template');
+  assert.equal(v2car.body.userData.customization.bodyColor, '#00AA44');
   const thrown = await equipMyVehicle(fakeCar(), { api: api(await detailWith(null)), procedural: async () => { throw new Error('webgl lost'); } });
   assert.equal(thrown.applied, false); assert.equal(thrown.reason, 'webgl lost');
 });

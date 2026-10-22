@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CONTRACT } from '../../vehicle/schema.js';
+import { snapshotLabel } from '../../vehicle/presets.js';
 
 const MAX_NAME = CONTRACT.limits.presetNameMaxLength;
 
@@ -14,6 +15,7 @@ export default function PresetBar({ presets, openId, draft, busy, onOpen, onRena
           <button key={p.customizationId} type="button" role="tab" aria-selected={p.customizationId === openId}
             className={`vc-chip${p.customizationId === openId ? ' sel' : ''}`} onClick={() => onOpen(p)} disabled={busy}>
             {p.active && <span title="장착 중">★ </span>}{p.name}
+            {snapshotLabel(p.snapshot) && <small className="vc-chip-note"> {snapshotLabel(p.snapshot)}</small>}
           </button>
         ))}
         {draft && <span className="vc-chip sel draft">새 꾸미기 (저장 전)</span>}
@@ -22,7 +24,7 @@ export default function PresetBar({ presets, openId, draft, busy, onOpen, onRena
         <div className="vc-preset-actions">
           <button type="button" className="btn" disabled={busy} onClick={() => setRenaming({ id: current.customizationId, name: current.name })}>이름 바꾸기</button>
           <button type="button" className="btn" disabled={busy} onClick={() => onClone(current)}>복제</button>
-          <button type="button" className="btn" disabled={busy || current.active} title={current.active ? '장착 중인 꾸미기는 지울 수 없어요' : ''} onClick={() => onDelete(current)}>지우기</button>
+          <button type="button" className="btn" disabled={busy || presets.length <= 1} title={presets.length <= 1 ? '마지막 꾸미기는 지울 수 없어요' : current.active ? '지우면 기본 꾸미기로 바뀌어요' : ''} onClick={() => onDelete(current)}>지우기</button>
         </div>
       )}
       {renaming && (

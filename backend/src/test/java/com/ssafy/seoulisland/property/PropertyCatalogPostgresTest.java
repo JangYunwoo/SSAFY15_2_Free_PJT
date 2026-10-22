@@ -83,25 +83,25 @@ class PropertyCatalogPostgresTest {
         assertThat(db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single()).isEqualTo(106500+earned);
         assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE reason_id=?").param(asset).query(Long.class).single()).isEqualTo(earned>0?2:1);
     }
-    @Test void farmlandPurchaseIncomeSaleWithoutOpeningAHouse() {
-        UUID a=account();
-        var fields=db.sql("SELECT base_price,income_per_minute-maintenance_per_minute FROM property_parcels WHERE property_class='FARMLAND'")
-            .query((r,n)->java.util.List.of(r.getLong(1),r.getLong(2))).list();
-        assertThat(fields).hasSize(4);
-        assertThat(fields.stream().map(r->r.get(0)).distinct()).hasSize(4);
-        assertThat(fields.stream().map(r->r.get(1)).distinct()).hasSize(4);
-        assertThat(economy.parcel(a,parcel("NODEUL-FARM"))).containsEntry("areaM2",24).containsEntry("developmentStage","LAND").containsEntry("netIncomePerMinute",4L);
-        UUID id=buy(a,"NODEUL-FARM");
+    @Test void farmIslandPurchaseIncomeSaleWithoutOpeningAHouse() {
+        UUID a=account(),other=account();
+        assertThat(economy.parcels(a).toString()).doesNotContain("propertyClass=FARMLAND","FARMISLAND-F01");
+        assertThatThrownBy(()->buy(a,"NODEUL-FARM")).isInstanceOf(ApiProblem.class);
+        assertThatThrownBy(()->buy(a,"FARMISLAND-F01")).isInstanceOf(ApiProblem.class);
+        assertThat(economy.parcel(a,parcel("FARMISLAND"))).containsEntry("areaM2",280).containsEntry("developmentStage","BUILT").containsEntry("netIncomePerMinute",48L);
+        UUID id=buy(a,"FARMISLAND");
+        assertThatThrownBy(()->buy(other,"FARMISLAND")).isInstanceOf(ApiProblem.class);
         UUID space=db.sql("SELECT id FROM space_instances WHERE property_asset_id=?").param(id).query(UUID.class).single();
-        assertThat(economy.mine(a).get("items").toString()).contains("propertyClass=FARMLAND","areaM2=24");
+        assertThat(economy.mine(a).get("items").toString()).contains("propertyClass=FARM","parcelCode=FARMISLAND");
         assertThatThrownBy(()->properties.enter(a,space,java.util.Map.of("x",0.0,"z",0.0,"ry",0.0))).isInstanceOf(ApiProblem.class);
         assertThatThrownBy(()->development.build(a,id,"COTTAGE","farm-build")).isInstanceOf(ApiProblem.class);
         db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '2 minutes 1 second' WHERE owned_asset_id=?").param(id).update();
-        assertThat(economy.claim(a,id,"farm-claim").body().get("claimedIncome").asLong()).isEqualTo(8);
-        assertThat(economy.claim(a,id,"farm-claim").body().get("claimedIncome").asLong()).isEqualTo(8);
+        assertThat(economy.claim(a,id,"farm-claim").body().get("claimedIncome").asLong()).isEqualTo(96);
+        assertThat(economy.claim(a,id,"farm-claim").body().get("claimedIncome").asLong()).isEqualTo(96);
         var sold=economy.sell(a,id,"farm-sale");
-        assertThat(sold.body().get("payout").asLong()).isEqualTo(1020);
+        assertThat(sold.body().get("payout").asLong()).isEqualTo(10200);
         assertThat(economy.sell(a,id,"farm-sale").body().get("coinBalance").asLong()).isEqualTo(sold.body().get("coinBalance").asLong());
+        assertThat(buy(other,"FARMISLAND")).isNotEqualTo(id);
     }
     @Test void listingRatesDriveActualMinuteClaims() {
         UUID a=account(),id=buy(a,"BUKCHON-HOME");

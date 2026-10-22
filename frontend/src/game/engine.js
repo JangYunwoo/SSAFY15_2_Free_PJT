@@ -56,6 +56,7 @@ import { KartRecorder } from './minigames/kartRecord.js';
 import { kartRaceApi } from '../api/kartRaceApi.js';
 import { RoadRaces } from './roadRaceSession.js';
 import { roadRaceApi } from '../api/roadRaceApi.js';
+import { raceBoardApi } from '../api/raceBoardApi.js';
 import { CUSTOM_ITEMS } from '../data/customization.js';
 import { prefs } from './prefs.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
@@ -77,9 +78,11 @@ import { VoiceChat } from './voice.js';
 import { PTT_KEY } from './voiceRules.js';
 import { WALK_SPEED, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
 import { upscaleMinimap } from './minimapUpscale.js';
+import { SEA_Y } from './collision.js';
 
 export { WALK_SPEED } from './movementSpeed.js';
 const CAB_MIN_FARE = 5;
+const SWIM_Y = SEA_Y - 0.35 * ACTOR; // 한강·바다에서 헤엄칠 때 몸이 물에 반쯤 잠기는 높이
 const MARKET_LOGIN = '창작 거래소는 로그인한 주민만 둘러보고 사고팔 수 있어요';
 const CAR_DESIGN = 'car.design'; // 그려서 가진 차(거래소 디자인 버전 id)로 탈 때 · 서버 프로필 설정에 둠
 const GUEST_NOTE = ' (손님 기록은 저장되지 않아요. 로그인하면 서버에 저장돼요)';
@@ -1166,6 +1169,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       });
     },
     onQuit: () => { /* 그만두기: DNF 저장만 (결과 화면·안내는 공통 그대로) */ },
+    member: () => save.member && save.authenticated, // 18단계 멀티 레이스 (회원)
+    modelCode: () => api.currentModelCode(),
+    // 17단계 고스트 (회원 · 타임어택): 내 최고 기록 고스트 → 없으면 이 트랙 1위 고스트. 없거나 실패하면 null
+    ghost: async (trackId) => {
+      if (!save.member) return null;
+      for (const from of ['me', 'top']) { try { return await raceBoardApi.ghost(trackId, from); } catch { /* 다음 */ } }
+      return null;
+    },
     // 이 트랙·모드의 내 최고 기록 (회원: 서버 · 손님: 이번 접속). 실패하면 null — 출발 화면 안내용이라 경기를 막지 않음
     best: async (trackId, mode) => {
       if (!save.member) { const b = save.data?.kartBests?.[`${trackId}:${mode}`]; return b ? { bestFinishTime: b.finishTime, bestLapTime: b.lapTime } : null; }
@@ -1177,6 +1188,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const res = rec.response, out = { state: rec.state, message: rec.error?.message || '' };
     if (rec.state === 'saved' && res) {
       out.reward = res.reward; out.records = res.records; out.replay = res.replay;
+      if (rec.body?.trackId) out.board = { kind: 'kart', track: rec.body.trackId, mode: rec.body.mode }; // 17단계 랭킹
     } else if (rec.state === 'guest') {
       const g = rec.guestResult;
       out.reward = { awardedCoins: rec.localReward, totalCoins: S.coins };
@@ -1186,6 +1198,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function kartResultChanged(rec) {
     if (rec.state === 'saved' && rec.response?.reward) save.setCoins(rec.response.reward.totalCoins);
+    // 타임어택 새 최고 기록이면 그 판의 입력 trace 를 고스트로 한 번 올림 (실패해도 기록·보상과 무관)
+    if (rec.state === 'saved' && rec.ghost && rec.response?.records?.newBestFinish && !rec.ghostSent) {
+      rec.ghostSent = true;
+      raceBoardApi.saveGhost(rec.raceId, rec.ghost).then(() => { rec.ghostSaved = true; }).catch(() => { rec.ghostSaved = false; });
+    }
     if (!kartShown || kartShown.rec !== rec) return;
     const cur = ui.get().result;
     if (!cur || cur.id !== 'kart') return;
@@ -1312,9 +1329,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     save.savePosition(p.x, p.z, yaw);
   }
   addEventListener('pagehide', () => { rememberPos(0, true); save.flush(true); }); // 아직 못 보낸 저장도 서버로
-  // 이어하기: 마지막 위치에서 시작. 저장된 자리가 섬 밖·물·건물 안이면 광화문광장
+  // 이어하기: 마지막 위치에서 시작 (헤엄치던 한강·바다도 그대로). 저장된 자리가 물 평면 밖·건물 안이면 광화문광장
   function placeAtLastPos() {
-    const p = save.lastPosition(), ok = !!p && world.canWalk(p.x, p.z, 0.4);
+    const p = save.lastPosition(), ok = !!p && world.canMove(p.x, p.z, 0.4);
     const x = ok ? p.x : world.spawn.x, z = ok ? p.z : world.spawn.z;
     player.position.set(x, world.groundY(x, z), z);
     yaw = ok ? p.ry || 0 : 0; player.rotation.y = yaw;
@@ -1460,8 +1477,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const p = player.position, ox = p.x, oz = p.z;
       const steps = movementSteps(mv.length()), dx = mv.x / steps, dz = mv.z / steps;
       for (let i = 0; i < steps; i++) {
-        if (world.canWalk(p.x + dx, p.z)) p.x += dx;
-        if (world.canWalk(p.x, p.z + dz)) p.z += dz;
+        if (world.canMove(p.x + dx, p.z)) p.x += dx; // 땅이 아니면 한강·바다를 헤엄침 (물 평면 가장자리까지)
+        if (world.canMove(p.x, p.z + dz)) p.z += dz;
       }
       if (autoStep && navigation) {
         navigation.stuckT = Math.hypot(p.x - ox, p.z - oz) < mv.length() * 0.25 ? navigation.stuckT + dt : 0;
@@ -1470,11 +1487,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (goal) { if (Math.hypot(p.x - ox, p.z - oz) < mv.length() * 0.25) { goal.t += dt; if (goal.t > 0.5) goal = null; } else goal.t = 0; }
       yaw = Math.atan2(mv.x, mv.z);
       stepT -= dt;
-      if (stepT <= 0 && !airborne) { sfx.step(); stepT = running ? 0.14 : 0.32; }
+      if (stepT <= 0 && !airborne && !world.swimming(p.x, p.z)) { sfx.step(); stepT = running ? 0.14 : 0.32; }
     }
     if (!goal) marker.visible = false; else { const s = 1 + Math.sin(t * 8) * 0.15; marker.scale.set(s, 1, s); }
     if (!taxi.riding && !car.driving) {
-      const gy = world.groundY(player.position.x, player.position.z);
+      const gy = world.swimming(player.position.x, player.position.z) ? SWIM_Y : world.groundY(player.position.x, player.position.z);
       if (airborne) {
         vy -= 26 * ACTOR * dt; player.position.y += vy * dt;
         if (player.position.y <= gy) { player.position.y = gy; vy = 0; airborne = false; sfx.step(); }
@@ -2422,7 +2439,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const r = await housing.buy(parcelId);
       if (!isCurrentPropertySession(session)) return changedPropertySession();
       updatePropertyBuildings(r, session);
-      if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast('새 공간을 마련했어요! 부동산 소개서에서 입장해 보세요'); }
+      if (r.ok) { save.setCoins(r.coinBalance); farm.reset(); farm.refresh(true); sfx.coin(); toast('새 공간을 마련했어요! 부동산 소개서에서 이용해 보세요'); }
       else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
       return r;
     },
@@ -2441,6 +2458,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async sellHome(propertyId) {
       const session = propertySession();
       const r = await housing.sell(propertyId);
+      if (isCurrentPropertySession(session) && r.ok) { farm.reset(); farm.refresh(true); }
       return homeResult(r, `${(r.payout || 0).toLocaleString()}벨에 팔았어요${r.settledIncome > 0 ? ` · 남은 수익 ${r.settledIncome.toLocaleString()}벨도 받았어요` : ''}`, session);
     },
     async parkVehicle(vehicleAssetId, propertyId, rowVersion) {
@@ -2470,7 +2488,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const r = await loans.mortgage(parcelId, loanAmount);
       if (!isCurrentPropertySession(session)) return changedPropertySession();
       updatePropertyBuildings(r, session);
-      if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast(`${loanAmount.toLocaleString()}벨을 빌려 집을 샀어요! 14일 안에 서울섬 은행에서 갚아요`); }
+      if (r.ok) { save.setCoins(r.coinBalance); farm.reset(); farm.refresh(true); sfx.coin(); toast(`${loanAmount.toLocaleString()}벨을 빌려 부동산을 샀어요! 14일 안에 서울섬 은행에서 갚아요`); }
       else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
       return r;
     },

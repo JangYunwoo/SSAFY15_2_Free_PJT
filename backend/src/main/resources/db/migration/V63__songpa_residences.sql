@@ -4,7 +4,8 @@
 --   - 단독주택 3채(HOME) · 송파 햇살아파트 101~501호(APARTMENT) · 송파 별빛오피스텔 201~602호(OFFICETEL) = 18개 필지
 --     세대 하나 = 필지 하나 = 회원이 사서 들어가는 집 하나 (구매·입장·가구·초대·수익·판매·대출은 기존 부동산 규칙 그대로)
 --     건물 묶음은 V50 의 building_code · unit_label · 지도 좌표는 프런트(residences.js)가 정본
---   - 외관 스타일 APT_SONGPA · OFFICE_SONGPA 추가: V55 목록을 그대로 두고 두 값만 더함 (기존 행은 모두 새 목록 안)
+--   - 외관 스타일 APT_SONGPA · OFFICE_SONGPA 추가: 마지막으로 이 제약을 만든 V58(농장섬 소유) 목록을 그대로 두고 두 값만 더함
+--     (기존 행은 모두 새 목록 안 · 이 제약을 다시 만드는 마이그레이션이 새로 생기면 merge 전에 목록을 대조할 것)
 --   - starter_layout: 처음 구매(새 소유)할 때 PropertyService 가 놓아 주는 기본 가구 배치. 기존 필지는 NULL (동작 그대로)
 --   - 기존 행은 고치거나 지우지 않음 · 새 UUID 50000000-…-0901~0918 · 시세 이력은 V44 트리거가 남김
 --  번호: V56~V62 는 main 과 다른 브랜치가 사용 중이라 V63 (원격 브랜치 전체 확인 · merge 직전에 다시 확인)
@@ -15,7 +16,7 @@ ALTER TABLE property_parcels ADD COLUMN starter_layout JSONB CHECK (starter_layo
 ALTER TABLE property_parcels DROP CONSTRAINT property_parcels_exterior_style_check;
 ALTER TABLE property_parcels ADD CONSTRAINT property_parcels_exterior_style_check CHECK
  (exterior_style IN ('LAND','HANOK','COTTAGE','GARAGE','WORKSHOP','SHOP','LOFT','APT_301','APT_302','APT_501','BAKERY','FLORIST','BOOKSHOP',
- 'FARM_GARDEN','FARM_RIVER','FARM_FIELD','FARM_ORCHARD','FARM','OFFICE_601','OFFICE_602',
+ 'FARM_GARDEN','FARM_RIVER','FARM_FIELD','FARM_ORCHARD','FARM','FARM_ISLAND','OFFICE_601','OFFICE_602',
  'APT_SONGPA','OFFICE_SONGPA'));
 
 INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,sort_order,development_stage,exterior_style,

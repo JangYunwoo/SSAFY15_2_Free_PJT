@@ -1,12 +1,30 @@
 import * as THREE from 'three';
 import { Merger } from './city.js';
 import { hanokHouse } from './hanokHouse.js';
+import { FARM_ISLAND, FARM_PIER, FARM_PLOT_SITES } from './farmIsland.js';
 
-export const EXTERIOR_NAMES = { LAND:'빈 토지',HANOK:'기와 주택',COTTAGE:'정원 주택',LOFT:'테라스 주택',GARAGE:'차고',WORKSHOP:'정비소',APT_301:'하늘아파트 301호',APT_302:'하늘아파트 302호',APT_501:'하늘아파트 501호',OFFICE_601:'리프 오피스텔 601호',OFFICE_602:'리프 오피스텔 602호',APT_SONGPA:'송파 햇살아파트',OFFICE_SONGPA:'송파 별빛오피스텔',FARM_GARDEN:'작은 텃밭',FARM_RIVER:'물길 농지',FARM_FIELD:'너른 밭',FARM_ORCHARD:'과수 농지' };
+export const EXTERIOR_NAMES = { FARM_ISLAND:'농장섬 전체',LAND:'빈 토지',HANOK:'기와 주택',COTTAGE:'정원 주택',LOFT:'테라스 주택',GARAGE:'차고',WORKSHOP:'정비소',APT_301:'하늘아파트 301호',APT_302:'하늘아파트 302호',APT_501:'하늘아파트 501호',OFFICE_601:'리프 오피스텔 601호',OFFICE_602:'리프 오피스텔 602호',APT_SONGPA:'송파 햇살아파트',OFFICE_SONGPA:'송파 별빛오피스텔',FARM_GARDEN:'작은 텃밭',FARM_RIVER:'물길 농지',FARM_FIELD:'너른 밭',FARM_ORCHARD:'과수 농지' };
 
 // 한옥은 서울섬의 실제 한옥 생성기를 공유한다. 나머지는 기능별 건축 외관이다.
 export function makePropertyExterior(style = 'HANOK') {
   const m = new Merger();
+  if (style === 'FARM_ISLAND') {
+    // 같은 섬 데이터로 선착장과 기존 8개 밭을 축소 표시한다.
+    const scale = .075;
+    m.box(5.8,.07,5.4,'#9bc9ca',0,-.16,0);
+    m.sphere(1,'#d9c99c',0,-.1,0,FARM_ISLAND.rx*scale,.18,FARM_ISLAND.rz*scale);
+    m.sphere(1,'#a5bb7b',0,0,0,FARM_ISLAND.rx*scale*.9,.16,FARM_ISLAND.rz*scale*.9);
+    m.box(.2,.08,.6,'#b18f66',0,.08,(FARM_PIER.shore-FARM_ISLAND.z)*scale-.2);
+    m.box(.18,.03,3.7,'#dfcda4',0,.17,-.1);
+    m.box(2.8,.03,.15,'#dfcda4',0,.17,.49);
+    m.box(.9,.03,.55,'#e4d6b2',0,.17,-.75);
+    for (const site of FARM_PLOT_SITES) {
+      const x=(site.x-FARM_ISLAND.x)*scale,z=(site.z-FARM_ISLAND.z)*scale;
+      m.box(.5,.04,.34,'#977451',x,.18,z);
+      for (const dx of [-.15,0,.15]) m.box(.07,.07,.25,'#78a266',x+dx,.22,z);
+    }
+    return m.build(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));
+  }
   m.box(4.8,.12,4,'#9fb580',0,.01,0);
   m.box(1.2,.04,1.6,'#dac7a6',0,.09,1.35);
   if (style.startsWith('FARM_')) {

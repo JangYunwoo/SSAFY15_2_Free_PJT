@@ -3,6 +3,8 @@
 //
 //  준비: 백엔드(예: 18080) + 개발 서버  BACKEND_PORT=18080 npx vite (5173 · 백엔드 CORS 허용 origin)
 //  실행: node scripts/kart-browser.mjs [e2e|tracks|perf|memory|all] [--url http://localhost:5179/] [--headless] [--repeat 20]
+//   multi  백엔드 없이 · 페이지 안 가짜 방: 대기실 → 준비·출발 → 카운트다운 잠금 → 위치 보고·보간·snap → 서버 결과
+//   ghost  손님 · 백엔드 없이: 타임어택 완주 → 그 판 고스트로 다시 달림 · 다른 버전 고스트는 숨김
 //   tracks 손님 · 백엔드 없이: 트랙 3 × 모드 3 (그랑프리·타임어택 완주 → 결과 · 연습 1바퀴 뒤 나가기 → 저장 없음)
 //   e2e    1) 회원: 진입 → countdown 3.0초 → 3바퀴 완주 → 상세 기록 저장 → 결과 표시
 //          2) GLB 실패 → 기본 카트로 시작 → 완주
@@ -153,6 +155,83 @@ async function tracks() {
   return ok;
 }
 
+// ---------- 17단계: 타임어택 고스트 (손님 · 백엔드 없이 · 서버 응답 자리에 방금 판의 고스트를 넣음) ----------
+async function ghost() {
+  await open(URL_);
+  await evaluate(`(async () => { const { prefs } = await import('/src/game/prefs.js'); prefs.set('kart.track', 'technical'); prefs.set('kart.mode', 'TIME_ATTACK'); })()`);
+  await enterKart();
+  await raceDone();
+  const first = await evaluate(`(() => { const r = __game.mini.kartRecord; return { ghost: r.ghost, time: r.summary.finishTime }; })()`);
+  const okBody = !!first.ghost && first.ghost.inputs.length > 0 && /^[0-9a-f]{8}$/.test(first.ghost.checksum);
+  out({ scenario: 'ghost-body', pass: okBody, inputs: first.ghost?.inputs.length, finishTick: first.ghost?.finishTick, time: first.time });
+  // 같은 트랙 다시: 고스트를 불러와 미리 돌려 보고(checksum) 같이 달림
+  await evaluate(`(() => { const m = __game.mini; const g = ${JSON.stringify({ ...(first.ghost || {}), nickname: '나', mine: true, finishTime: first.time })}; m.ctx.kart.ghost = async () => g; })()`);
+  await evaluate('__game.api.retry()');
+  await waitFor('__game.mini.state === "play"', 15000, 20);
+  await sleep(3000);
+  const mid = await evaluate(`(() => { const m = __game.mini; return { run: !!m.ghostRun, visible: m.ghostGroup.visible, info: m.ghostInfo, gTick: m.ghostRun?.race.tick, tick: m.race.tick, gx: m.ghostGroup.position.x, px: m.groups[0].position.x, hits: m.race.events.filter((e) => e.type === 'kartHit').length }; })()`);
+  out({ scenario: 'ghost-replay', pass: mid.run && mid.visible && Math.abs(mid.gTick - mid.tick) <= 1 && mid.hits === 0, ...mid });
+  await raceDone();
+  // 버전이 다른 고스트는 보이지 않음
+  await evaluate(`(() => { const m = __game.mini; const g = ${JSON.stringify({ ...(first.ghost || {}), simVersion: 999, nickname: '옛 버전', mine: false, finishTime: first.time })}; m.ctx.kart.ghost = async () => g; })()`);
+  await evaluate('__game.api.retry()');
+  await waitFor('__game.mini.state === "play"', 15000, 20);
+  await sleep(1500);
+  const old = await evaluate(`({ run: !!__game.mini.ghostRun, visible: __game.mini.ghostGroup.visible, info: __game.mini.ghostInfo })`);
+  out({ scenario: 'ghost-version', pass: !old.run && !old.visible && old.info?.skipped === 'version', ...old });
+  return [okBody, mid.run && mid.visible, !old.run];
+}
+
+// ---------- 18단계: 멀티 레이스 화면 흐름 (백엔드 없이 · 페이지 안 가짜 방이 서버 메시지를 흉내) ----------
+//  대기실(방 만들기 버튼) → 가짜 방 waiting → 준비 · 출발 → countdown(입력 잠금) → racing(위치 보고 · 다른 카트 보간 · snap) → finished(서버 순위 결과)
+async function multi() {
+  await open(URL_);
+  await evaluate(`(async () => { const { prefs } = await import('/src/game/prefs.js'); prefs.set('kart.track', 'rookie'); prefs.set('kart.mode', 'MULTI'); })()`);
+  await evaluate(`(async () => {
+    const { getTrack } = await import('/src/game/minigames/kartTracks.js');
+    const tr = getTrack('rookie');
+    window.__fakeRoom = { sent: [], phase: 'waiting', bIdx: 0 };
+    const F = window.__fakeRoom;
+    const view = () => ({ id: 'room1', name: '스모크 방', kind: 'RANKED', track: 'rookie', capacity: 4, phase: F.phase, host: 'me', me: 'me', serverTime: Date.now(), countdown: F.phase === 'countdown' ? 1 : 0, elapsed: F.elapsed || 0,
+      players: [{ id: 'me', nickname: '나', slot: 0, spectator: false, ready: F.ready || false, connected: true, x: 0, z: 0, h: 0, v: 0, lap: 0, rank: F.myRank || 1, finished: !!F.myFinished, finishTime: F.myFinished ? 40 : 0, dnf: false, factor: 1 },
+        { id: 'b', nickname: '친구', slot: 1, spectator: false, ready: true, connected: true, x: tr.pts[F.bIdx].x, z: tr.pts[F.bIdx].z, h: Math.atan2(tr.tan[F.bIdx].x, tr.tan[F.bIdx].z), v: 12, lap: 0, rank: 2, finished: false, finishTime: 0, dnf: F.phase === 'finished', factor: 1 }] });
+    __game.enter('kart');
+    __game.mini.ctx.kart.member = () => true;
+    __game.mini.ctx.kart.multiClientFactory = (cbs) => { F.cbs = cbs; return {
+      mine: async () => null, list: async () => [], close() {}, leave: async () => {},
+      create: async () => { F.created = true; cbs.onRoom(view()); }, join: async () => {},
+      ready: (on) => { F.ready = on; cbs.onRoom(view()); }, start: () => { F.phase = 'countdown'; cbs.onRoom(view()); setTimeout(() => { F.phase = 'racing'; F.t0 = Date.now(); }, 1000); },
+      position: (m) => { F.sent.push(m); }, connect() {} }; };
+    F.timer = setInterval(() => { if (!F.cbs || !F.created) return; if (F.phase === 'racing') { F.bIdx = (F.bIdx + 2) % tr.N; F.elapsed = (Date.now() - F.t0) / 1000; } F.cbs.onRoom(view()); }, 100);
+  })()`);
+  await enterKart();
+  await waitFor('__game.mini.state === "play"', 15000, 20);
+  await waitFor('document.querySelector("#kartMulti button")', 10000);
+  const lobby = await evaluate(`[...document.querySelectorAll('#kartMulti button')].map((b) => b.textContent)`);
+  await evaluate(`[...document.querySelectorAll('#kartMulti button')].find((b) => b.textContent.includes('랭킹전')).click()`);
+  await waitFor(`[...document.querySelectorAll('#kartMulti button')].some((b) => b.textContent === '준비')`, 5000);
+  await evaluate(`[...document.querySelectorAll('#kartMulti button')].find((b) => b.textContent === '준비').click()`);
+  await waitFor(`[...document.querySelectorAll('#kartMulti button')].some((b) => b.textContent === '출발')`, 5000);
+  const p0 = await evaluate('({ x: __game.mini.me.position.x, z: __game.mini.me.position.z })');
+  await evaluate(`[...document.querySelectorAll('#kartMulti button')].find((b) => b.textContent === '출발').click()`);
+  await waitFor('__game.mini.multi.phase === "countdown"', 5000, 20);
+  await sleep(500);
+  const p1 = await evaluate('({ x: __game.mini.me.position.x, z: __game.mini.me.position.z, sent: __fakeRoom.sent.length })');
+  await waitFor('__game.mini.multi.racing', 5000, 20);
+  await sleep(2500);
+  const run = await evaluate(`({ sent: __fakeRoom.sent.length, lastSeq: __fakeRoom.sent.at(-1)?.seq, moved: Math.hypot(__game.mini.me.position.x - ${p0.x}, __game.mini.me.position.z - ${p0.z}), remote: __game.mini.groups[1].visible, rx: __game.mini.groups[1].position.x, hud: document.querySelector('.kart-rank')?.textContent })`);
+  // snap: 서버가 되돌리라고 함
+  await evaluate(`__fakeRoom.cbs.onSnap({ t: 'snap', x: ${p0.x}, z: ${p0.z}, h: 0 })`);
+  const snapped = await evaluate(`Math.hypot(__game.mini.me.position.x - ${p0.x}, __game.mini.me.position.z - ${p0.z}) < 2`);
+  await evaluate(`(() => { __fakeRoom.myFinished = true; __fakeRoom.phase = 'finished'; })()`);
+  await waitFor('__game.mini.state === "done"', 8000, 50);
+  const result = await evaluate(`({ rows: __game.mini.resultRows(), title: __game.mini.meta.resultTitle, state: __game.mini.kartRecord?.state })`);
+  await evaluate('clearInterval(__fakeRoom.timer)');
+  const pass = lobby.some((t) => t.includes('랭킹전')) && Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.01 && p1.sent === 0 && run.sent >= 20 && run.moved > 3 && run.remote && snapped && result.state === 'multi' && result.rows.length === 3;
+  out({ scenario: 'multi', pass, lobby, countdownLocked: Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.01, run, snapped, result });
+  return [pass];
+}
+
 // ---------- 성능 ----------
 const pct = (arr, p) => { const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]; };
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
@@ -198,6 +277,8 @@ try {
   await send('Runtime.enable');
   if (mode === 'e2e' || mode === 'all') { const r = await e2e(); if (r.includes(false)) process.exitCode = 1; }
   if (mode === 'tracks') { const r = await tracks(); if (r.includes(false)) process.exitCode = 1; }
+  if (mode === 'ghost') { const r = await ghost(); if (r.includes(false)) process.exitCode = 1; }
+  if (mode === 'multi') { const r = await multi(); if (r.includes(false)) process.exitCode = 1; }
   if (mode === 'perf' || mode === 'all') await perf();
   if (mode === 'memory' || mode === 'all') await memory();
 } catch (e) { console.error(`✖ ${e.message}`); process.exitCode = 1; }

@@ -758,6 +758,18 @@ button.lotto-ball:hover { opacity: 0.85; }
 .road-race-result h3 { margin: 0 0 6px; }
 .road-race-result p { margin: 4px 0; }
 .road-race-result .sub { font-size: 13px; opacity: 0.75; }
+/* 17단계 레이스 랭킹 */
+.race-board { margin-top: 8px; display: grid; gap: 6px; }
+.race-board-tabs, .race-board-foot { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: center; }
+.race-board-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.race-board-rows li { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 6px; align-items: baseline; padding: 2px 6px; border-radius: 6px; }
+.race-board-rows li small { grid-column: 2 / 4; font-size: 11px; opacity: 0.7; }
+.race-board-rows li.me { background: rgba(255, 210, 63, 0.25); }
+/* 18단계 멀티 레이스 대기실 */
+.kart-multi { flex-basis: 100%; display: grid; gap: 4px; padding: 8px 10px; border-radius: 12px; background: rgba(20, 28, 40, 0.7); color: #fff; font-size: 13px; max-width: 520px; }
+.kart-multi-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.kart-multi-title { font-weight: 800; }
+.kart-multi-error { color: #ffb4b4; font-weight: 700; }
 #ride { position: absolute; left: 50%; top: 126px; transform: translateX(-50%); padding: 6px 10px 6px 16px; font-size: 17px; }
 #ride span { background: #3CB44A; color: #fff; border-radius: 999px; padding: 2px 12px; font-size: 15px; }
 
