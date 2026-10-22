@@ -5,6 +5,8 @@ import { NX, HX, HZ, T, WK, ZN, W, RIVER_D } from './mapConst.js';
 
 // 중심 (255, 60), 반경 30 × 27 — 강원 아일랜드(255, −93) 남쪽, 지도 동쪽 끝까지 6칸 이상 바다를 남김
 export const FARM_ISLAND = Object.freeze({ x: W(170), z: W(24) + RIVER_D, rx: W(20), rz: W(18) });
+// 거래되는 부동산은 섬 한 개. 아래 8개 밭은 월드상의 경작 구역일 뿐 개별 매물이 아니다.
+export const FARM_ISLAND_PARCEL_CODE = 'FARMISLAND';
 
 export function onFarmIsland(x, z) {
   const { x: cx, z: cz, rx, rz } = FARM_ISLAND;
@@ -71,6 +73,12 @@ export const FARM_SITE_BY_CODE = new Map(FARM_PLOT_SITES.map((s) => [s.parcelCod
 
 /** 필지 parcelCode 의 slot 번 칸 가운데 (월드 좌표). 모르는 필지 · 칸이면 null */
 export function farmCell(parcelCode, slot) {
+  if (!Number.isInteger(slot) || slot < 0 || slot >= FARM_CELL_COLS * FARM_CELL_ROWS) return null;
+  if (parcelCode === FARM_ISLAND_PARCEL_CODE) {
+    // 기존 섬의 밭만 사용한다. 확장한 칸도 8구역 안에 배치한다.
+    const site = FARM_PLOT_SITES[slot % FARM_PLOT_SITES.length];
+    return farmCell(site.parcelCode, Math.floor(slot / FARM_PLOT_SITES.length));
+  }
   const site = FARM_SITE_BY_CODE.get(parcelCode);
   if (!site || !(slot >= 0 && slot < FARM_CELL_COLS * FARM_CELL_ROWS)) return null;
   const cw = FARM_PLOT_W / FARM_CELL_COLS, cd = FARM_PLOT_D / FARM_CELL_ROWS;

@@ -14,7 +14,7 @@ const TABS = [['field', '내 텃밭'], ['seeds', '씨앗 가게'], ['sell', '작
 
 export function FarmApp({ engine }) {
   const account = useUi((s) => s.account);
-  if (!account) return <FarmEmpty title="회원 전용 텃밭이에요" note="로그인하고 농장섬 텃밭을 사면 씨앗을 심고 키울 수 있어요." />;
+  if (!account) return <FarmEmpty title="회원 전용 텃밭이에요" note="로그인하고 농장섬을 사면 씨앗을 심고 키울 수 있어요." />;
   return <Farm engine={engine} />;
 }
 
@@ -95,7 +95,7 @@ function Field({ data, now, busy, run, setFarm, setInventory, coins, onIsland, e
   const [confirm, setConfirm] = useState(false);
   if (!data.farms.length) {
     return (
-      <FarmEmpty title="아직 내 텃밭이 없어요" note="농장섬 텃밭은 부동산에서 살 수 있어요. 사면 바로 밭 4칸이 생겨요.">
+      <FarmEmpty title="아직 내 텃밭이 없어요" note="부동산에서 기존 농장섬 전체를 살 수 있어요. 섬을 소유하면 농사 칸 4칸부터 이용해요.">
         <button type="button" className="btn" onClick={() => engine.fromPhone(() => engine.openRealty())}>부동산 열기</button>
       </FarmEmpty>
     );
