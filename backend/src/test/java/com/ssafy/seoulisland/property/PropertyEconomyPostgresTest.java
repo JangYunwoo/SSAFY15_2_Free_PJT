@@ -147,12 +147,12 @@ class PropertyEconomyPostgresTest {
 
     static String key() { return UUID.randomUUID().toString(); }
 
-    static final Map<String, String> TYPE = Map.of("SMALL_GARAGE", "STUDIO", "WORKSHOP", "DELUXE", "SHOP", "PENTHOUSE");
+    static final Map<String, String> TYPE = Map.of("SMALL_GARAGE", "STUDIO", "WORKSHOP", "DELUXE", "APARTMENT", "PENTHOUSE");
 
     UUID parcel(String propertyClass, long price) {
         UUID id = UUID.randomUUID();
-        db.sql("INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,furniture_allowance,sort_order) VALUES(?,?,?,?,?,?,?,'{}'::jsonb,3000)")
-                .params(id, "E-" + id.toString().substring(0, 8), "경제 " + id.toString().substring(0, 4), "종로구", TYPE.get(propertyClass), propertyClass, price).update();
+        db.sql("INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,building_code,unit_label,income_per_minute,maintenance_per_minute,furniture_allowance,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?,?,'{}'::jsonb,3000)")
+                .params(id, "E-" + id.toString().substring(0, 8), "경제 " + id.toString().substring(0, 4), "종로구", TYPE.get(propertyClass), propertyClass, price, propertyClass.equals("APARTMENT") ? id.toString() : null, propertyClass.equals("APARTMENT") ? "101호" : null, propertyClass.equals("APARTMENT") ? 40L : null, propertyClass.equals("APARTMENT") ? 15L : null).update();
         return id;
     }
 
@@ -207,7 +207,7 @@ class PropertyEconomyPostgresTest {
 
     @Test void market_records_only_real_price_changes_and_exposes_public_owner_name() throws Exception {
         User u = new User(); u.coins(10_000);
-        UUID id = parcel("SHOP", 1500);
+        UUID id = parcel("APARTMENT", 1500);
         String route = "/properties/" + id + "/market";
         var initial = u.call("GET", route, null, null, 200);
         assertThat(initial.path("ownerName").asText()).isEqualTo("서울섬 분양소");
@@ -346,7 +346,7 @@ class PropertyEconomyPostgresTest {
     @Test void sale_settles_unclaimed_income_and_zero_payout_sale_touches_no_wallet() throws Exception {
         User u = new User(); u.coins(10_000);
         clock.set(Instant.parse("2026-01-01T00:00:00Z"));
-        UUID shop = u.own(parcel("SHOP", 8000));
+        UUID shop = u.own(parcel("APARTMENT", 8000));
         clock.plusSeconds(3 * 60 + 10);
         var sold = u.sell(shop, key(), 200);
         assertThat(sold.path("settledIncome").asLong()).isEqualTo(75);
@@ -402,7 +402,7 @@ class PropertyEconomyPostgresTest {
         assertThat(parkVsSell.stream().filter(s -> s == 200).count()).isEqualTo(1);
         assertParkingInvariant();
 
-        UUID shop = u.own(parcel("SHOP", 8000));
+        UUID shop = u.own(parcel("APARTMENT", 8000));
         clock.plusSeconds(2 * 60);
         long before = income(u.player);
         var claimVsSell = race(List.<Callable<Integer>>of(
@@ -417,7 +417,7 @@ class PropertyEconomyPostgresTest {
 
     @Test void parking_is_idempotent_versioned_and_bounded_by_garage_slots() throws Exception {
         User u = new User(); u.coins(10_000);
-        UUID shop = u.own(parcel("SHOP", 8000)); // 1 칸
+        UUID shop = u.own(parcel("APARTMENT", 8000)); // 1 칸
         UUID a = vehicle(u.player, "ACTIVE"), b = vehicle(u.player, "ACTIVE");
         var parked = u.park(a, shop, 0, 200);
         assertThat(parked.path("rowVersion").asLong()).isEqualTo(1);
@@ -482,7 +482,7 @@ class PropertyEconomyPostgresTest {
     @Test void income_pays_whole_minutes_only_up_to_the_cap() throws Exception {
         User u = new User(); u.coins(10_000);
         clock.set(Instant.parse("2026-03-01T00:00:00Z"));
-        UUID shop = u.own(parcel("SHOP", 8000)); // 순 25/분
+        UUID shop = u.own(parcel("APARTMENT", 8000)); // 순 25/분
         Instant start = cursor(shop);
         assertThat(start).isEqualTo(clock.now());
 
@@ -511,7 +511,7 @@ class PropertyEconomyPostgresTest {
     @Test void full_income_mails_the_owner_once_per_cursor() throws Exception {
         User u = new User(); u.coins(10_000);
         clock.set(Instant.parse("2026-03-03T00:00:00Z"));
-        UUID shop = u.own(parcel("SHOP", 8000)); // 순 25/분 · 24분까지 쌓임
+        UUID shop = u.own(parcel("APARTMENT", 8000)); // 순 25/분 · 24분까지 쌓임
         String sql = "SELECT count(*) FROM player_mail WHERE player_id=? AND kind='PROPERTY_INCOME_FULL' AND data->>'propertyId'=?";
         clock.plusSeconds(23 * 60);
         incomeMail.check();
@@ -567,7 +567,7 @@ class PropertyEconomyPostgresTest {
     @Test void suspended_time_earns_nothing_and_suspended_sale_settles_zero() throws Exception {
         User u = new User(); u.coins(10_000);
         clock.set(Instant.parse("2026-05-01T00:00:00Z"));
-        UUID shop = u.own(parcel("SHOP", 8000));
+        UUID shop = u.own(parcel("APARTMENT", 8000));
         clock.plusSeconds(2 * 60);
         economy.suspend(shop); // 그때까지 2분은 정산
         assertThat(income(u.player)).isEqualTo(50);
@@ -590,7 +590,7 @@ class PropertyEconomyPostgresTest {
     @Test void resale_then_rebuy_starts_a_new_instance_with_a_fresh_cursor() throws Exception {
         User u = new User(); u.coins(20_000);
         clock.set(Instant.parse("2026-06-01T00:00:00Z"));
-        UUID p = parcel("SHOP", 8000);
+        UUID p = parcel("APARTMENT", 8000);
         UUID first = u.own(p);
         u.sell(first, key(), 200);
         clock.plusSeconds(24 * 60);
