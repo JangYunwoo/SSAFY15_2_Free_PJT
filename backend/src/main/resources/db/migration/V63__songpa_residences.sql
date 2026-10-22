@@ -1,5 +1,5 @@
 -- ============================================================================
---  V60 송파 주거 단지 세대 (frontend src/data/residences.js 의 세대 코드와 같음 · tests/residences.test.js 가 대조)
+--  V63 송파 주거 단지 세대 (frontend src/data/residences.js 의 세대 코드와 같음 · tests/residences.test.js 가 대조)
 --
 --   - 단독주택 3채(HOME) · 송파 햇살아파트 101~501호(APARTMENT) · 송파 별빛오피스텔 201~602호(OFFICETEL) = 18개 필지
 --     세대 하나 = 필지 하나 = 회원이 사서 들어가는 집 하나 (구매·입장·가구·초대·수익·판매·대출은 기존 부동산 규칙 그대로)
@@ -7,7 +7,7 @@
 --   - 외관 스타일 APT_SONGPA · OFFICE_SONGPA 추가: V55 목록을 그대로 두고 두 값만 더함 (기존 행은 모두 새 목록 안)
 --   - starter_layout: 처음 구매(새 소유)할 때 PropertyService 가 놓아 주는 기본 가구 배치. 기존 필지는 NULL (동작 그대로)
 --   - 기존 행은 고치거나 지우지 않음 · 새 UUID 50000000-…-0901~0918 · 시세 이력은 V44 트리거가 남김
---  번호: V56·V57 은 main 에서, V58·V59 는 main 과 fix/unique-roulette-migration 에서 쓰여 V60 (원격 브랜치 전체 확인)
+--  번호: V56~V62 는 main 과 다른 브랜치가 사용 중이라 V63 (원격 브랜치 전체 확인 · merge 직전에 다시 확인)
 -- ============================================================================
 
 ALTER TABLE property_parcels ADD COLUMN starter_layout JSONB CHECK (starter_layout IS NULL OR jsonb_typeof(starter_layout)='array');

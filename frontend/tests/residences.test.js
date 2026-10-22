@@ -120,11 +120,11 @@ test('elevator panel lists floors top-down with the lobby and unit numbers', () 
 });
 
 
-// ---------- 서버 연동 (V60 마이그레이션) ----------
-const V60 = readFileSync(new URL('../../backend/src/main/resources/db/migration/V60__songpa_residences.sql', import.meta.url), 'utf8');
-const seeded = [...V60.matchAll(/\('50000000-[^']+','([A-Z0-9-]+)',[\s\S]*?'(\{[^']*\})','(\[[^']*\])'\)/g)].map((m) => ({ code: m[1], allowance: JSON.parse(m[2]), starter: JSON.parse(m[3]) }));
+// ---------- 서버 연동 (V63 마이그레이션) ----------
+const V63 = readFileSync(new URL('../../backend/src/main/resources/db/migration/V63__songpa_residences.sql', import.meta.url), 'utf8');
+const seeded = [...V63.matchAll(/\('50000000-[^']+','([A-Z0-9-]+)',[\s\S]*?'(\{[^']*\})','(\[[^']*\])'\)/g)].map((m) => ({ code: m[1], allowance: JSON.parse(m[2]), starter: JSON.parse(m[3]) }));
 
-test('every residence unit has a server parcel in V60 with the same code', () => {
+test('every residence unit has a server parcel in V63 with the same code', () => {
   assert.equal(seeded.length, 18);
   assert.deepEqual(seeded.map((s) => s.code).sort(), RESIDENCE_UNITS.map((u) => u.parcelCode).sort());
 });

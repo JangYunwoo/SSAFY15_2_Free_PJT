@@ -506,7 +506,7 @@ class PropertyPostgresTest {
         for(var i:items) assertThat(i.path("price").asLong()).isPositive();
     }
 
-    // V60 송파 주거 세대: 18개 필지 (주택 3 · 아파트 5 · 오피스텔 10) · 건물·호수 · 기본 가구 배치
+    // V63 송파 주거 세대: 18개 필지 (주택 3 · 아파트 5 · 오피스텔 10) · 건물·호수 · 기본 가구 배치
     @Test void songpa_residence_units_are_seeded_with_buildings_and_starter_layouts() throws Exception {
         var items=new User().call("GET","/properties",null,null,200).path("items");
         var songpa=new ArrayList<JsonNode>(); items.forEach(i->{ if(i.path("parcelCode").asText().startsWith("SONGPA-")) songpa.add(i); });
