@@ -28,7 +28,7 @@ class OllamaNpcLlm implements NpcLlm {
     static final Map<String, Object> FORMAT = Map.of(
             "type", "object",
             "properties", properties(),
-            "required", List.of("emotion", "action", "place", "speech"));
+            "required", List.of("emotion", "action", "place", "speech", "memory"));
 
     /** 감정 · 행동을 먼저 고르고 그에 맞는 대사를 쓰게 칸 순서를 고정한다 (Ollama 는 이 순서대로 만든다) */
     private static Map<String, Object> properties() {
@@ -39,6 +39,7 @@ class OllamaNpcLlm implements NpcLlm {
         p.put("action", Map.of("type", "string", "enum", NpcPersonas.ACTIONS));
         p.put("place", Map.of("type", "string", "enum", places));
         p.put("speech", Map.of("type", "string"));
+        p.put("memory", Map.of("type", "string"));
         return p;
     }
 
