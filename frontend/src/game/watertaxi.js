@@ -5,6 +5,8 @@ import { geo, T, WK, ZN, NX, NZ, HX, HZ, GU, W as wide, WORLD_SCALE, GANGDONG_PI
 import { plankTexture, signTexture } from './textures.js';
 import { sfx } from './sfx.js';
 import { isNortheastSeaTile } from './gangwonNav.js';
+import { FARM_PIER, isFarmSeaTile } from './farmIsland.js';
+import { islandPierLayout } from './islandPier.js';
 
 // ============================================================
 //  한강 수상택시: 선착장에서 타고 → WASD로 직접 운전 → 다른 선착장에서 E로 내리기
@@ -61,8 +63,8 @@ export function buildPiers(world) {
       }
     }
   }
-  // 기존 한강에서 북동쪽 바다로만 이어지는 항로. 지도 크기와 서울의 선로는 그대로 둔다.
-  const navK = (k) => (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE) && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || band[k] === 1 || isNortheastSeaTile(m, k));
+  // 기존 한강에서 북동쪽 바다로만 이어지는 항로 + 농장섬 둘레 바다. 지도 크기와 서울의 선로는 그대로 둔다.
+  const navK = (k) => (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE) && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || band[k] === 1 || isNortheastSeaTile(m, k) || isFarmSeaTile(m, k));
   world.boatNav = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) && navK(m.i(tx, tz)); };
   // 작은 다리(하천·노들섬)는 물에 붙어 있어서 그 밑은 살짝 잠기듯 지나감. 한강 다리는 높아서 그냥 밑으로 지나감
   world.underLowBridge = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) && m.tile[m.i(tx, tz)] === T.BRIDGE && m.bkind[m.i(tx, tz)] === 2; };
@@ -126,19 +128,23 @@ export function buildPiers(world) {
   }
   // 새 섬은 어느 서울 구에도 속하지 않아 좌표를 명시한다.
   const { x, z, rz } = GANGWON_ISLAND;
-  const shore = z + rz - 2.5;
-  const deckEnd = shore + 3;
+  buildIslandPier(world, plank, { id: 'gangwon', name: '강원 아일랜드', x, shore: z + rz - 2.5, dir: 1 });
+  buildIslandPier(world, plank, FARM_PIER);
+}
+
+function buildIslandPier(world, plank, P) {
+  const s = world.scene, { x, shore, dir } = P;
+  const { deckEnd, rect, boatAt, stand, land } = islandPierLayout(P);
   box(1.7, 0.14, 3.7, plank, x, -0.02, (shore + deckEnd) / 2, s);
   for (const px of [x - 0.7, x + 0.7]) for (const pz of [shore, deckEnd]) box(0.15, 0.9, 0.15, '#6b3b1c', px, -0.3, pz, s);
-  const boatAt = [x, deckEnd + 2.0];
   const moored = makeTaxiBoat();
-  moored.position.set(x + 1.35, -0.12, deckEnd + 0.4);
+  moored.position.set(x + 1.35, -0.12, deckEnd + 0.4 * dir);
+  moored.rotation.y = Math.atan2(0, dir);
   s.add(moored);
-  const rect = { x0: x - 0.85, x1: x + 0.85, z0: shore - 0.5, z1: deckEnd };
   world.walkRects.push(rect);
-  const pier = { id: 'gangwon', name: '강원 아일랜드', x, z: deckEnd - 0.6, dir: [0, 1], rect, moored, boatAt, land: [x, shore - 1] };
+  const pier = { id: P.id, name: P.name, x: stand[0], z: stand[1], dir: [0, dir], rect, moored, boatAt, land };
   world.piers.push(pier);
-  world.interactables.push({ x: pier.x, z: pier.z, r: 1.4, label: '수상택시 타기 (강원 아일랜드)', kind: 'watertaxi', pier: pier.id });
+  world.interactables.push({ x: pier.x, z: pier.z, r: 1.4, label: `수상택시 타기 (${P.name})`, kind: 'watertaxi', pier: pier.id });
 }
 
 // 운전 중인 수상택시

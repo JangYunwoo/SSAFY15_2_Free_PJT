@@ -10,6 +10,8 @@ import { flowerGeometries, lampGeometries } from './nature.js';
 import { duckBoatGeometry } from './animalModels.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildGangwonCasino } from './gangwonCasino.js';
+import { buildFarmIsland } from './farmIslandScene.js';
+import { onFarmIsland } from './farmIsland.js';
 import { buildVillagers } from './npcs.js';
 import { buildProps } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
@@ -205,6 +207,7 @@ export class World {
     buildBridges(this, this.map);
     buildLandmarks(this, this.map);
     buildGangwonCasino(this);
+    buildFarmIsland(this);
     this.buildRiverSpots();
     this.scatter();
     this.buildLife();
@@ -215,6 +218,7 @@ export class World {
   tileAt(x, z) { return this.map.tileAt(x, z); }
   placeName(x, z) {
     if (onGangwonIsland(x, z)) return '강원 아일랜드';
+    if (onFarmIsland(x, z)) return '농장섬';
     const m = this.map, [tx, tz] = m.t(x, z);
     if (!m.inb(tx, tz)) return '바다';
     const k = m.i(tx, tz);
@@ -226,6 +230,7 @@ export class World {
   // 강북 / 강남 / 한강 (HUD 작은 딱지)
   areaName(x, z) {
     if (onGangwonIsland(x, z)) return '강원 아일랜드';
+    if (onFarmIsland(x, z)) return '농장섬';
     const m = this.map, [tx, tz] = m.t(x, z);
     if (!m.inb(tx, tz)) return '바다';
     const k = m.i(tx, tz);
