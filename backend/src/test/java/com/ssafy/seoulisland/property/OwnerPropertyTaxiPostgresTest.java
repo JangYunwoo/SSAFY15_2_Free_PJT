@@ -47,4 +47,11 @@ class OwnerPropertyTaxiPostgresTest {
         assertThatThrownBy(()->taxi.ride(account(),"남산",0,"fake")).isInstanceOf(ApiProblem.class);
     }
 
+    @Test void activeOfficetelOwnerCanTravelFreeAndOtherPlayersCannot() {
+        UUID a=account();buy(a,"GANGNAM-OFFICE-601");
+        var result=taxi.ride(a,"내 오피스텔",0,"office-free",parcel("GANGNAM-OFFICE-601"));
+        assertThat(result.body().get("fare").asLong()).isZero();
+        assertThat(result.body().get("coinBalance").asLong()).isEqualTo(94800);
+        assertThatThrownBy(()->taxi.ride(account(),"다른 호실",0,"office-other",parcel("GANGNAM-OFFICE-601"))).isInstanceOf(ApiProblem.class);
+    }
 }

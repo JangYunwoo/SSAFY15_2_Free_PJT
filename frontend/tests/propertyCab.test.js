@@ -8,10 +8,11 @@ test('only active owned homes and apartment units get free property destinations
     {parcelId:'pending',parcelCode:'NEW-HOME',name:'새 주택',status:'ACTIVE',propertyClass:'HOME'},
     {parcelId:'shop',status:'ACTIVE',propertyClass:'SHOP'},
     {parcelId:'farm',parcelCode:'NODEUL-FARM',name:'내 텃밭',status:'ACTIVE',propertyClass:'FARMLAND'},
+    {parcelId:'office',parcelCode:'GANGNAM-OFFICE-601',name:'내 오피스텔',status:'ACTIVE',propertyClass:'OFFICETEL'},
     {parcelId:'suspended',status:'SUSPENDED',propertyClass:'SHOP'},
     {parcelId:'garage',status:'ACTIVE',propertyClass:'SMALL_GARAGE'},
   ]);
-  assert.equal(result.length,3);
+  assert.equal(result.length,4);
   assert.equal(result[0].free,true);
   assert.equal(result[0].parcelId,'mine');
   assert.equal(result[0].unplaced,false);
@@ -21,6 +22,8 @@ test('only active owned homes and apartment units get free property destinations
   assert.equal(result[1].x,null,'unplaced listings must not invent a world entrance');
   assert.equal(result[2].free,true);
   assert.equal(result[2].unplaced,true);
+  assert.equal(result[3].free,true);
+  assert.equal(result[3].unplaced,true);
 });
 
 test('a purchased building is never duplicated as a paid landmark destination',()=>{
