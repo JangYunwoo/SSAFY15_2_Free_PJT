@@ -15,10 +15,11 @@
 | 8 | 차량 편집기 통합 | 완료 (main 머지됨 a1fad4e) | 아래 §8 | [!199](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/199) · `feat/vehicle-editor-integration` |
 | 9 | 자동차 사진 업로드 안정화 | 완료 (main 머지됨 6bceb9d) | 아래 §9 | [!206](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/206) · `feat/vehicle-photo-pipeline-hardening` |
 | 10 | 사진을 서울섬풍 디자인으로 | 완료 (main 머지됨 b1a28c9) | 아래 §10 | [!209](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/209) · `feat/vehicle-photo-to-game-design` |
-| 11 | 미리보기·저장·장착 통합 | 리뷰 대기 | 아래 §11 | `feat/vehicle-design-persistence` |
+| 11 | 미리보기·저장·장착 통합 | 리뷰 대기 | 아래 §11 | [!218](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/218) · `feat/vehicle-design-persistence` |
 | 12~14 | 디자인 거래 · 멀티 동기화 ~ 카트 마감 | 미착수 | — | — |
 | 15 | 카트 트랙·싱글 모드 확장 | 완료 (main 머지됨 af19700) | 아래 §15 | [!198](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/198) · `feat/kart-tracks-and-modes` |
-| 16~19 | 오픈월드 레이스 ~ 아이템전·시즌 | 진행 중 (별도 작업) | — | — |
+| 16 | 서울섬 오픈월드 도로 레이스 | 완료 (main 머지됨) | 아래 §16 | [!212](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/212) · `feat/open-world-road-races` |
+| 17~19 | 랭킹·고스트 ~ 아이템전·시즌 | 진행 중 (별도 작업) | — | — |
 
 ## 4단계: 실제 차량 5종 외형 (2026-10-22)
 
@@ -412,6 +413,54 @@ API: 접수 본문 `rightsConfirmed` 가 필수가 됐다(예전 클라이언트
 - 차종 후보는 윤곽 비율 규칙이라 사진 각도(옆모습이 아닌 사진)에 약하다. 그래서 확신 50% 미만은 오픈카로 둔다. 시험 사진(그린 차)은 경차 비율이지만 확신 30% 라 오픈카다.
 - 디자인 스티커 위치는 차종별로 고정 규칙(+ 맞을 때까지 한 번 이동)이다. 사진의 무늬 자리를 따라가는 것은 레이싱 줄무늬 높이뿐이다.
 
+## 16단계: 서울섬 오픈월드 도로 레이스 (2026-10-22)
+
+### 사용자에게 보이는 변화
+
+- 섬 네 곳에 체크무늬 깃발과 노란 출발 고리가 생겼다. 차를 탄 채 고리에 들어가면 `🏁 ○○ 코스 시작 (E)` → 3초 카운트다운(그동안 출발 잠금) → 하늘색 고리(다음 체크포인트, 결승은 노란색)를 순서대로 지난다.
+- 코스: 시청 간선(스포츠카 유리 · 직선 간선) · 강남 도심(세단 유리 · 차도와 비포장이 섞임 · **터보 금지**) · 홍대 골목(경차 유리 · 급커브) · 한강 강변(SUV 유리 · 풀밭·모래 90%). 출발할 때 어떤 차종이 유리한지 알려 준다.
+- 화면 위 HUD: 체크포인트 n/N · 시간 · 남은 시간 · 경고(순서 위반 · 코스 이탈 · 복귀 벌점). 끝나면 결과 카드(기록 · 보상 벨 · 코스 최고 기록 · `🚗 벨로 새 차 사기` = 차고 성능 상점).
+- 보상: 완주 = 코스 기본 + 빨리 들어온 만큼(기본의 절반까지). 미완주 0. 기본 차(오픈카)로 네 코스 모두 완주할 수 있다.
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `shared/road-race-courses.json` (신규) | 코스 정의(앵커 · 테마 · 우세 차종 · 터보 · 체크포인트 · 제한 시간 · 보상 · 구간 길이) + 규칙(체크포인트 반경 3.5 · 코스 폭 7 · 이탈 6초 · 벌점 3초 · 최고 속도 45u/s) |
+| `frontend/src/game/roadRaceCourse.js` (신규) | 기존 지도 칸을 `gridPath` 로 이어 경로 생성(도로 재생성 없음 · 다리 제외 · 차가 설 수 있는 칸만), 중심선 · 체크포인트 · 출발 자리, `predictTime`(Car.update 와 같은 규칙의 1차원 랩 시뮬레이션: 노면 상한 · 가속 · 제동 · 커브 반경×조향) |
+| `frontend/src/game/roadRace.js` (신규) | `RoadRaceJudge`: 순서형 체크포인트, 순서 위반 경고, 순간이동 무효, 코스 밖에서는 진행 위치 고정(밖으로 돌아 앞 구간에 붙는 지름길 차단), 이탈 복귀·벌점, 제한 시간, 보상 공식 |
+| `frontend/src/game/roadRaceSession.js` (신규) · `engine.js` · `RoadRaceHud.jsx` · `save.js` · `api/roadRaceApi.js` | 깃발 · 고리 · 시작 안내(E) · 카운트다운 입력 잠금 · 터보 금지 코스에서 Shift 제거 · 차에서 내림/섬 떠남 = 미완주 · 회원 저장(같은 raceId·key 재시도) · 손님 이번 접속 보상 |
+| `backend/.../roadrace/*` (신규) · `V54__road_races.sql` | `POST /api/v1/road-races`(멱등 · `(player_id, race_id)` 유일 → 같은 raceId 보상 한 번 · 체크포인트 수 · 순서 · **구간 길이/최고 속도보다 빠른 구간 거절** · 제한 시간 · 벌점 모순), `GET /api/v1/road-races/records`. 형식은 `backend/docs/road-races.md` |
+
+### 코스별 예측 시간 (초, 일반 등급, `predictTime`)
+
+| 코스 | 오픈카 | 경차 | 세단 | SUV | 스포츠카 |
+|---|---|---|---|---|---|
+| 시청 간선 (터보) | 9.02 | 8.75 | 8.97 | 9.83 | **8.50** |
+| 강남 도심 (터보 금지) | 18.73 | 18.88 | **17.98** | 18.25 | 18.15 |
+| 홍대 골목 | 8.00 | **6.57** | 8.28 | 8.78 | 8.45 |
+| 한강 강변 | 12.05 | 11.50 | 11.75 | **8.83** | 14.43 |
+
+테스트는 4등급 모두에서 같은 차종이 1위인지 검사한다. 최상급 차도 다른 차종이 유리한 코스에서는 이기지 못한다.
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| `tests/roadRace.test.js` (7) | 지도 칸만 · 다리/물 없음 · 같은 경로 재현, 체크포인트·결승·서버 구간 길이 = 지도 계산, 코스별 우세 차종(4등급), **기본 차가 실제 지도(땅·물가·선로 기둥 충돌)에서 네 코스 완주**(제한 시간 안 · 구간 최소 시간 위반 없음), 순서 위반, 순간이동 무효, 이탈 복귀·벌점, 시간 제한, 보상·요청 필드 |
+| `npm test` 전체 | 661 중 660 통과. 실패 1건은 기존 `roadPlan.test.js` 도로 계획 시간 측정(벽시계) |
+| `npm run build` | 성공 |
+| backend `RoadRaceRulesTest`(7) · `RoadRaceApiTest`(3: 보상·replay·409·미완주·기록 · 순간이동 400·키 없음·401 · 같은 raceId 동시 8건 → 저장·원장 1건) | 통과. `./gradlew test` 전체도 통과(main 의 V49~V53 을 merge 하기 전) |
+| main merge 뒤 SpringBootTest | **미검증** — origin/main 에 `V53__farm.sql` 과 `V53__officetel_catalog.sql` 이 함께 있어 Flyway 가 "version 53 중복" 으로 컨텍스트를 못 띄움(이 단계와 무관, main 에서 정리 필요) |
+| 브라우저 스모크 | 임시 Vite(5420) + `node scripts/smoke-road-race.mjs --headless` (손님): 깃발 4개, 코스마다 E 시작 · 카운트다운 중 W 무시 · 자동 운전(실제 keydown/keyup)으로 완주 · 결과 카드 · 벨 지급, 경기 중 좌표 이동 → "순간이동 감지 — 기록 무효" = 11/11 |
+
+### 알려진 제한
+
+- 우세 차종은 예측 주행(벽 없는 1차원 시뮬레이션) 기준이다. 실제 섬에는 강변 가로등 같은 작은 충돌체가 있어 사람 조작 차이가 크다(강변 실제 완주 20~40초).
+- 강남 도심의 세단 우세 폭은 0.7~4% 로 작다(세단은 고르게 무난한 차라 터보 금지 혼합 코스에서만 앞선다).
+- 서버는 물리를 재현하지 않는다: 체크포인트 수 · 순서 · 구간 최소 시간 · 제한 시간 · 벌점 모순만 본다. 회원 저장 흐름의 브라우저 확인은 로컬 백엔드를 띄울 수 없어 SpringBootTest 로 대신했다.
+- 코스는 출발→결승 한 방향이고 다른 주민과 함께 달리지는 않는다(18단계).
+
 ## 11단계: 미리보기·저장·장착 통합 (2026-10-22)
 
 10단계가 main 에 머지된 뒤(b1a28c9) main 위에서 시작했다. 목록 · 이름 바꾸기 · 복제 · 장착 · draft(탭 사본)와 저장본 분리 · 미리보기 = 섬 외형(8단계)은 이미 있었고, 빈 곳을 채웠다.
@@ -428,7 +477,7 @@ API: 접수 본문 `rightsConfirmed` 가 필수가 됐다(예전 클라이언트
 
 | 파일 | 내용 |
 |---|---|
-| `V55__customization_snapshots.sql` | `vehicle_customization_snapshots` (preset 이 지워지면 연결만 NULL · 기록 유지, (preset, version) 하나) |
+| `V56__customization_snapshots.sql` | `vehicle_customization_snapshots` (preset 이 지워지면 연결만 NULL · 기록 유지, (preset, version) 하나) |
 | `backend/.../customization/CustomizationStore.java` | 저장 · 수정 때 `recordSnapshot`(그때의 성능 모델 · 정본 JSON 해시), `attachPhotoOrigin`, 응답 `snapshot`, `snapshots` 목록 |
 | `backend/.../customization/CustomizationService.java` · `Controller` · `Dtos` | 만들기 `origin` 확인(내 작업 · COMPLETED · 이 차 · 실제 후보 · source image/mixed) · 지문에 포함, 장착 디자인 삭제 → 기본 디자인 만들어 장착 후 삭제 + 섬 재방송, `GET /customizations/{id}/versions` |
 | `backend/.../customization/CustomizationChassisGuard.java` | `modelOf` (주인이 가진 모델만, 아니면 기본 모델) |
@@ -436,7 +485,7 @@ API: 접수 본문 `rightsConfirmed` 가 필수가 됐다(예전 클라이언트
 | `frontend/src/vehicle/proceduralVehicle.js` | 섬의 차: 옛 · 깨진 문서는 안전한 기본값(`userData.lookFallback`) — 예전에는 적용 실패 |
 | `frontend/src/components/vehicleCustomization/*` · `customizationApi.js` | 저장 기록 표시 · 장착 디자인 지우기 허용 · 지운 뒤 목록 다시 받아 기본 디자인 열기와 섬 차 다시 입히기 · 사진 출처 전송 · 옛 문서 안내 |
 
-API: 응답에 `snapshot` 추가, 만들기 본문에 선택 `origin`, 새 `GET …/versions`. 동작 변경: 장착 중인 preset 삭제가 409 → 204(기본 디자인으로 전환). 마이그레이션 V55 (main 의 V50~V54 뒤).
+API: 응답에 `snapshot` 추가, 만들기 본문에 선택 `origin`, 새 `GET …/versions`. 동작 변경: 장착 중인 preset 삭제가 409 → 204(기본 디자인으로 전환). 마이그레이션 V56 (main 의 V54 도로 레이스 · V55 오피스텔 뒤).
 
 ### 검증
 
@@ -445,7 +494,7 @@ API: 응답에 `snapshot` 추가, 만들기 본문에 선택 `origin`, 새 `GET 
 | backend `VehicleCustomizationApiTest` (+3, 19건) | 저장 기록: v1 OPEN/일반/open-common · 해시 = 정본 JSON SHA-256 · 같은 키 재시도 같은 preset · 차종을 바꾼 뒤 저장한 v2 는 SUV/희귀/suv-rare · 지난 기록 불변 · 버전 목록 · 남의 것 404 · 사진 출처: 기록됨 · 없는 후보/수동 디자인/남의 작업 400 · 장착 디자인 삭제: 기본 디자인 장착 · 스티커 없음 · 모든 차종 맞음 · 지운 디자인 기록 유지 |
 | backend `삭제_가드와_버전` 수정 | 하나뿐인 장착 preset 은 `LAST_CUSTOMIZATION` (예전 `ACTIVE_CUSTOMIZATION`) |
 | `tests/vehicleDesignPersistence.test.js` (4) · `vehicleProcedural.test.js` 수정 | 기록 표시 · 옛/깨진 문서 안전한 기본값(색 · 마감만 살림) · 사진 출처는 사진 디자인만 · 재시도 같은 키 · 같은 본문 · 지운 뒤 기본 디자인 열기 · 섬 차가 옛 문서를 기본값으로 입음 |
-| backend 전체 `./gradlew test` | 618 통과 (실패 · 오류 0). main 에 들어온 V53 중복(농장 · 오피스텔) 뒤에는 팀원 수정 브랜치 `fix/migration-v53-duplicate` 를 합쳐 다시 돌림: 650 중 649 — 실패 1건 `AnalyticsApiTest`(이벤트 순서)는 단독 재실행 8/8 통과, 이번 변경과 무관 |
+| backend 전체 `./gradlew test` | 아래 MR 본문 (최신 main · V56 기준) |
 | `npm test` 전체 · build · 스모크 | 658 중 657 (기존 도로 계획 시간 1건) · 성공 · 23/23 |
 
 ### 알려진 제한
