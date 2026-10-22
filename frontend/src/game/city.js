@@ -406,6 +406,17 @@ export function buildBridges(world, map) {
       for (let q = 0; q < 4; q++) big.box(0.985, 0.3, 0.235, (tx + tz + q) % 3 ? STONE : STONE_DK, x, -0.13, tz - HZ + (q + 0.5) / 4);
     } else if (map.bkind[k] === 1) {
       continue; // 곡면 구간은 아래에서 다리 하나로 그림
+    } else if (map.roadClass?.[k]) {
+      // 차도용 작은 다리 (지천을 건너는 차도): 한강 다리와 같은 톤 — 상판 위는 땅 위 차도 겉면이 그대로 이어지고(world.js 가 안 막음),
+      //  그 밑에 벽돌 옆면 상판 · 물 쪽 가장자리에 벽돌 난간 + 크림색 갓돌 (판자·나무 난간은 보행 다리만)
+      const water = (dx, dz) => { const nx = tx + dx, nz = tz + dz; return nx >= 0 && nz >= 0 && nx < NX && nz < NZ && map.tile[nz * NX + nx] === T.WATER; };
+      small.box(1, 0.32, 1, BRICK_DK, x, -0.175, z);
+      for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        if (!water(dx, dz)) continue;
+        const ex = x + dx * 0.43, ez = z + dz * 0.43, along = dz !== 0;
+        small.box(along ? 1 : 0.16, 0.4, along ? 0.16 : 1, (tx + tz) % 2 ? BRICK : BRICK_DK, ex, 0.2, ez);
+        small.box(along ? 1.02 : 0.22, 0.08, along ? 0.22 : 1.02, STONE, ex, 0.44, ez);
+      }
     } else {
       // 작은 다리: 건너는 방향(물이 없는 쪽)에 수직으로 판자를 깔고, 물 쪽 가장자리에 난간
       const water = (dx, dz) => { const nx = tx + dx, nz = tz + dz; return nx >= 0 && nz >= 0 && nx < NX && nz < NZ && map.tile[nz * NX + nx] === T.WATER; };

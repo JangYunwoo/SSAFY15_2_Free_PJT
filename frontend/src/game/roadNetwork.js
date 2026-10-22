@@ -65,6 +65,7 @@ export const LANE_CODE = { none: 0, two: 1, four: 2 };
 export const laneCode = (road) => (road.kind === 'narrow' ? LANE_CODE.none : road.lanes >= 4 ? LANE_CODE.four : LANE_CODE.two);
 const PERIOD = DASH + GAP;
 export const MIN_LANE_LEN = 6;  // 이보다 짧은 조각·연결로에는 차선(중앙선·점선)을 안 그림
+export const MIN_LANE_RUN = 3;  // 양 끝 정지선 사이가 이보다 짧으면 차선을 안 그림 (교차로 사이 짧은 차선 파편)
 export const STOP_PAD = 0.4;    // 교차로에 닿는 끝: 노드에서 (만나는 길 중 가장 넓은 반폭 + STOP_PAD) 앞에서 차선을 끝냄 (정지선 자리)
 // 도로마다 양 끝의 정지선 거리 [처음, 끝] (0 = 끊지 않음: 막다른 끝 · 곧게 이어지는 끝)
 //  교차로에 닿는 끝: 앵커에 셋 이상 · 둘이 35° 넘게 꺾여 만남 · 끝이 다른 길 옆구리(그 길 반폭 안)에 붙음
@@ -106,17 +107,34 @@ export const dashDist = (s) => { const p = ((s % PERIOD) + PERIOD) % PERIOD; ret
 //  extraTiles: 판정 길(roadClass)은 아니지만 차도로 칠해진 칸 (랜드마크 앞마당 등) → 칸 네모 그대로 차도, 차선 없음
 export function bakeRoads(roads, W, H, P, { margin = 0.6, extraTiles = [], piece = 2 } = {}) {
   const N = W * H, e = new Float32Array(N).fill(margin), c = new Float32Array(N), dash = new Float32Array(N), lane = new Uint8Array(N), id = new Int32Array(N).fill(-1);
-  const stops = laneStops(roads);
+  const stops = laneStops(roads), circles = junctions(roads);
   roads.forEach((road, ri) => {
     const hw = road.halfWidth, pts = road.curve.map(([x, z]) => [(x + HX) * P, (z + HZ) * P]), flat = road.caps === 'flat';
     const a0 = road.arc[0], total = road.arc[road.arc.length - 1] - a0, [stopA, stopB] = stops[ri];
-    const last = pts.length - 2, R = (hw + margin) * P, code = road.kind === 'connector' || total < MIN_LANE_LEN ? LANE_CODE.none : laneCode(road);
+    const last = pts.length - 2, R = (hw + margin) * P, code = road.kind === 'connector' || total < MIN_LANE_LEN || total - stopA - stopB < MIN_LANE_RUN ? LANE_CODE.none : laneCode(road);
     // 점선은 정지선(처음 끝)에서 새로 시작 · 끝 정지선 앞에 반 칸 미만으로 남는 점선 조각은 지움 (다리는 상판과 맞추려고 세계 z 그대로)
     const phase = road.kind === 'bridge' ? 0 : a0 + stopA, usable = total - stopB;
+    // 몸통이 교차로 원(T자·X자)을 지나는 구간 [s0, s1]: 그 구간은 차선 없음, 걸친 점선은 통째로 지움
+    const cuts = [];
+    if (road.kind !== 'bridge') {
+      let inside = false, sIn = 0, sLast = 0;
+      for (let i = 0; i < road.curve.length - 1; i++) {
+        const [ax, az] = road.curve[i], [bx, bz] = road.curve[i + 1], l = road.arc[i + 1] - road.arc[i], n = Math.max(1, Math.ceil(l / 0.25));
+        for (let j = 0; j <= n; j++) {
+          const x = ax + ((bx - ax) * j) / n, z = az + ((bz - az) * j) / n, s = road.arc[i] + (l * j) / n;
+          const hit = circles.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) <= r);
+          if (hit && !inside) { inside = true; sIn = s; } else if (!hit && inside) { inside = false; cuts.push([sIn, sLast]); }
+          if (hit) sLast = s;
+        }
+      }
+      if (inside) cuts.push([sIn, road.arc[road.arc.length - 1]]);
+    }
+    const cutAt = (s) => cuts.some(([p, q]) => s >= p && s <= q);
     const dashAt = (s) => {
       const d = dashDist(s - phase);
       if (d <= 0 || road.kind === 'bridge') return d;
       const start = stopA + Math.floor((s - phase) / PERIOD) * PERIOD;
+      if (cuts.some(([p, q]) => a0 + start <= q && a0 + start + DASH >= p)) return -GAP / 2; // 교차로 원에 걸친 점선은 통째로
       return usable - start < DASH / 2 ? -GAP / 2 : d;
     };
     for (let i = 0; i <= last; i++) {
@@ -140,7 +158,7 @@ export function bakeRoads(roads, W, H, P, { margin = 0.6, extraTiles = [], piece
           c[k] = len ? (dx * qz - dz * qx) / len / P : 0;
           const s = s0 + u * sl, rel = s - a0;
           dash[k] = dashAt(s);
-          lane[k] = rel < stopA || total - rel < stopB ? LANE_CODE.none : code; // 정지선 안(교차로 쪽)은 차선 없음
+          lane[k] = rel < stopA || total - rel < stopB || cutAt(s) ? LANE_CODE.none : code; // 정지선 안(교차로 쪽)·교차로 원 구간은 차선 없음
           id[k] = ri;
         }
       }

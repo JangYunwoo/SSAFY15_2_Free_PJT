@@ -367,12 +367,14 @@ export class World {
     };
     // 막는 픽셀: 땅 그림이 강변도로·건널목을 칠하는 곳, 땅이 안 보이는 곳(물·다리 상판) — 땅 그림과 같은 판정이라 경계가 맞물림
     const block = new Uint8Array(W * H);
+    const roadDeck = (fx, fz) => { const tx = Math.floor(fx), tz = Math.floor(fz); if (tx < 0 || tz < 0 || tx >= NX || tz >= NZ) return false; const k = tz * NX + tx; return m.tile[k] === T.BRIDGE && m.bkind[k] === 2 && m.roadClass[k] > 0; };
     for (let py = 0; py < H; py++) {
       const fz = (py + 0.5) / P;
       for (let px = 0; px < W; px++) {
         const fx = (px + 0.5) / P, o = (py * W + px) * 4;
         const i = py * W + px;
-        if (!visibleTerrain(m, F.land, STREAM, fx - HX, fz - HZ)) { d[o + 3] = 0; block[i] = 1; continue; }
+        // 땅이 안 보이는 곳(물·다리 상판)은 차도 겉면도 막음 — 차도용 작은 다리(지천을 건너는 차도 칸)는 차도가 그대로 이어지게 안 막음 (상판은 city.js)
+        if (!visibleTerrain(m, F.land, STREAM, fx - HX, fz - HZ)) { d[o + 3] = 0; if (!roadDeck(fx, fz)) block[i] = 1; continue; }
         let pt = PT.grass, kind = 'grass';
         for (const [name, thr] of order) {
           const v = World.sample(F[name], fx, fz);

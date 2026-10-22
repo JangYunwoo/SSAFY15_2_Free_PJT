@@ -13,6 +13,7 @@
 import { NX, NZ, HX, HZ, T, ZN, EX, RC, geo, W } from './mapConst.js';
 import { HALF, STREAM_KEEP } from './roadPlan.js';
 import { PORTAL_H, RAMP_SAMPLES } from './railPlan.js';
+import { deadEnds, terminiOf, nearOnLine, HAIRPIN_DEG, SHORT_FOUR } from './roadQuality.js';
 import { simplify, rasterizeRoad, segDist } from './roadData.js';
 
 // 원본이 바뀌었는지 알아보는 지문 (FNV-1a, 원본 JSON 문자열)
@@ -110,9 +111,12 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
   clipBand(roads, (k) => siteAt(map, k), report, '부지'); // 지천을 비키거나 철도에서 꺾으며 랜드마크·공원 부지에 닿은 구간
   trimParallel(roads, report, { sameOnly: true });          // 철도·부지에서 잘리며 새로 생긴 같은 노선 토막끼리 겹침
   // 한강 다리: 상판 + 양 끝 진입로 (지도에 깔린 다리 칸 중 가운데 두 줄의 끝까지, 양 끝 반듯하게)
+  //  진입로는 공원 부지(서울숲 등) 앞에서 멈춤 (공원 안으로 뻗으면 막다른 넓은 길이 남음)
   for (const b of map.bridgeInfo) {
-    const cx = (b.x0 + b.x1) / 2, mid = b.tiles.filter((k) => Math.abs((k % NX) + 0.5 - HX - cx) < 1).map((k) => ((k / NX) | 0) - HZ);
-    push({ kind: 'bridge', name: b.name, grade: 'bridge', lanes: 4, halfWidth: (b.x1 - b.x0) / 2, caps: 'flat', points: [[cx, Math.min(b.z0, ...mid)], [cx, Math.max(b.z1, ...mid.map((z) => z + 1))]] });
+    const cx = (b.x0 + b.x1) / 2, col = Math.floor(cx + HX), laid = new Set(b.tiles);
+    const reach = (z, dz) => { let e = z; for (let t = z + dz; t >= 0 && t < NZ; t += dz) { const k = t * NX + col; if (!laid.has(k) || map.zone[k] === ZN.PARK) break; e = t; } return e; };
+    const zN = reach(Math.floor(b.z0 + HZ), -1) - HZ, zS = reach(Math.floor(b.z1 + HZ) - 1, 1) + 1 - HZ;
+    push({ kind: 'bridge', name: b.name, grade: 'bridge', lanes: 4, halfWidth: (b.x1 - b.x0) / 2, caps: 'flat', points: [[cx, Math.min(b.z0, zN)], [cx, Math.max(b.z1, zS)]] });
   }
   if (skyway) push({ kind: 'skyway', name: '북악스카이웨이', grade: 'arterial', lanes: 2, halfWidth: HALF[RC.LOCAL], points: skyway.map((p) => p.slice()) });
 
@@ -284,9 +288,95 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
     }
   }
   snapNodes(roads, map, report);
+  // ---------- 막다른 끝 ----------
+  //  바다·한강 앞: 마지막 교차로(다른 길이 붙거나 엇갈리는 곳 · 출입구·역 연결로가 붙은 곳)까지 잘라냄
+  //  그 밖: DEAD_LINK 칸 안의 다른 길·강변 띠까지 잇고, 못 이으면 DEAD_SHORT 칸 미만 토막은 지우고 긴 길은 마지막 교차로까지 자름
+  //  출입구·역 출구 옆 끝(의도된 종점)은 그대로 (roadQuality.deadEnds)
+  const termini = terminiOf(map);
+  report.deadEnds = { linked: 0, trimmed: 0, removed: 0 }; report.deadLog = [];
+  for (let round = 0; round < 200; round++) {
+    const dead = deadEnds(map, roads, termini);
+    if (!dead.length) break;
+    const d = dead[0], r = d.road;
+    if (d.why !== 'sea') {
+      // 다른 길(자기 빼고)·강변 띠까지 길 찾기
+      const mask = new Uint8Array(N);
+      roads.forEach((o) => { if (o !== r) for (const k of rasterizeRoad(o)) mask[k] = 1; });
+      for (let k = 0; k < N; k++) if (map.express[k] !== EX.NONE && map.tile[k] !== T.WATER) mask[k] = 1;
+      const [tx, tz] = tileOf(d.p[0], d.p[1]), src = [];
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const X = tx + dx, Z = tz + dz; if (X >= 0 && Z >= 0 && X < NX && Z < NZ && walk(Z * NX + X)) src.push(Z * NX + X); }
+      const [end, prev] = src.length ? search(src, (k) => mask[k] === 1, DEAD_LINK * 1.6) : [-1];
+      if (end >= 0) {
+        const { pts: raw, real, L } = toPath(end, prev);
+        if (L <= DEAD_LINK) {
+          const hitRoads = roads.map((o, i) => i).filter((i) => roads[i] !== r && nearOnLine(raw[0], roads[i].points).d <= roads[i].halfWidth + 1);
+          const pts = snapEnd([...raw.slice(0, -1), d.p.slice()], true, hitRoads);
+          push({ kind: 'link', name: real >= 0.6 ? '실제 하위 도로' : '인공 연결로', grade: 'link', real: real >= 0.6, lanes: 2, halfWidth: HALF[RC.LOCAL], points: pts });
+          report.deadEnds.linked++; report.deadLog.push(`잇기 ${r.name}#${r.id} (${d.why}) ${L.toFixed(1)}칸`); continue;
+        }
+      }
+      if (len(r.points) < DEAD_SHORT) { roads.splice(roads.indexOf(r), 1); report.deadEnds.removed++; report.deadLog.push(`지움 ${r.name}#${r.id} (${d.why}) ${len(r.points).toFixed(1)}칸`); continue; }
+    }
+    // 마지막 교차로까지 자르기
+    const cuts = [];
+    for (const o of roads) {
+      if (o === r) continue;
+      for (const q of [o.points[0], o.points.at(-1)]) { const n = nearOnLine(q, r.points); if (n.d <= r.halfWidth + 0.3) cuts.push(n.s); }
+      for (let i = 0; i < r.points.length - 1; i++) for (let j = 0; j < o.points.length - 1; j++) { const h = intersect(r.points[i], r.points[i + 1], o.points[j], o.points[j + 1]); if (h) cuts.push(nearOnLine(h.p, r.points).s); }
+    }
+    const total = len(r.points), keep = d.first ? cuts.filter((c) => c > 0.5) : cuts.filter((c) => c < total - 0.5);
+    if (!keep.length) { roads.splice(roads.indexOf(r), 1); report.deadEnds.removed++; report.deadLog.push(`지움(교차로 없음) ${r.name}#${r.id} (${d.why}) ${total.toFixed(1)}칸`); continue; }
+    const cut = d.first ? Math.min(...keep) : Math.max(...keep), piece = d.first ? slicePath(r.points, cut, total) : slicePath(r.points, 0, cut);
+    if (len(piece) < 1) { roads.splice(roads.indexOf(r), 1); report.deadEnds.removed++; continue; }
+    report.deadLog.push(`자름 ${r.name}#${r.id} (${d.why}) ${(total - len(piece)).toFixed(1)}칸 잘라냄`); r.points = piece; report.deadEnds.trimmed++;
+  }
+  removeHairpins(roads, report);
+  mergeShortFour(roads, report);
   // 자르고 꺾은 뒤의 끝점으로 번호·이음 이름을 다시
   roads.forEach((r, i) => { r.points = r.points.map(([x, z]) => [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000]); r.id = i; r.from = key(r.points[0]); r.to = key(r.points.at(-1)); });
   return { roads, report };
+}
+
+export const DEAD_LINK = 16, DEAD_SHORT = 8; // 막다른 끝: 이 길이 안에서 다른 길로 잇기 · 못 이으면 이보다 짧은 토막은 지움
+
+// 되접힌 꼭짓점(HAIRPIN_DEG 넘게 꺾임) 빼기: 그 꼭짓점을 건너뛰어 앞뒤를 바로 이음 (교차로 밖 차선 파편 · 노란 V자가 남지 않게)
+function removeHairpins(roads, report) {
+  const lim = Math.cos((HAIRPIN_DEG * Math.PI) / 180);
+  let n = 0;
+  for (const r of roads) {
+    if (r.kind === 'bridge') continue;
+    for (let again = true; again;) {
+      again = false;
+      for (let j = 1; j < r.points.length - 1; j++) {
+        const a = r.points[j - 1], b = r.points[j], c = r.points[j + 1], u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]];
+        if ((u[0] * v[0] + u[1] * v[1]) / ((Math.hypot(...u) * Math.hypot(...v)) || 1) < lim) { r.points.splice(j, 1); n++; again = true; break; }
+      }
+    }
+  }
+  report.hairpins = n;
+}
+
+// 6칸(SHORT_FOUR) 미만 4차선 토막: 같은 이름·같은 차선 수 길과 끝이 맞닿으면 합치고, 아니면 2차선으로 (차선 없는 넓은 토막이 남지 않게)
+function mergeShortFour(roads, report) {
+  let merged = 0, narrowed = 0;
+  for (let again = true; again;) {
+    again = false;
+    for (const r of roads) {
+      if (r.kind === 'bridge' || r.lanes < 4 || len(r.points) >= SHORT_FOUR) continue;
+      const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.05;
+      const o = roads.find((x) => x !== r && x.kind !== 'bridge' && x.name === r.name && x.lanes === r.lanes && [x.points[0], x.points.at(-1)].some((e) => near(e, r.points[0]) || near(e, r.points.at(-1))));
+      if (o) {
+        const rp = r.points;
+        if (near(o.points.at(-1), rp[0])) o.points = [...o.points, ...rp.slice(1)];
+        else if (near(o.points.at(-1), rp.at(-1))) o.points = [...o.points, ...rp.slice(0, -1).reverse()];
+        else if (near(o.points[0], rp.at(-1))) o.points = [...rp.slice(0, -1), ...o.points];
+        else o.points = [...rp.slice(1).reverse(), ...o.points];
+        roads.splice(roads.indexOf(r), 1); merged++; again = true; break;
+      }
+      r.lanes = 2; r.halfWidth = HALF[RC.LOCAL]; if (r.kind === 'expressway' || r.kind === 'arterial') r.kind = 'local'; narrowed++;
+    }
+  }
+  report.shortFour = { merged, narrowed };
 }
 
 // ---------- 노드 정리: 도로 끝을 교차점 하나로 ----------
@@ -294,7 +384,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [] } = {}) {
 //  (큰길은 그대로 두고 작은 길 끝을 옮김) → 각 끝을 노드로 옮기고 노드 NODE_CLEAR 칸 안 꼭짓점은 빼서 V자 꺾임이 없게
 //  옮긴 구간이 부지·물·강변 전용 띠에 닿으면 그 끝은 그대로 · 노드에서 거의 같은 방향(OVERLAP_DEG 안)으로 겹쳐 나가는 낮은 등급 길은
 //  겹친 앞부분을 잘라 상대 길 옆구리에 붙임 (끝이 한 점에서 안 만나 거리장 합집합이 부풀고, 교차로로 안 잡혀 차선이 안 끊기던 곳)
-export const NODE_R = 3, NODE_CLEAR = 2.5, OVERLAP_DEG = 20;
+export const NODE_R = 3, NODE_CLEAR = 2.5, OVERLAP_DEG = 20, TURN_MAX = 100;
 const nodeRank = (r) => (r.kind === 'bridge' ? 300 : r.grade === 'expressway' ? 200 : r.lanes >= 4 ? 150 : r.kind === 'link' ? 40 : r.kind === 'connector' ? 20 : 100);
 function snapNodes(roads, map, report) {
   const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -308,6 +398,9 @@ function snapNodes(roads, map, report) {
     let j = 1; while (j < pts.length - 1 && d2(pts[j], node) < NODE_CLEAR) j++;
     const next = [node, ...pts.slice(j)];
     if (len(next) < 1) return false;
+    // 끝을 옮긴 뒤 첫 구간이 원래 길 방향에서 TURN_MAX 넘게 꺾이면 (노드가 길 뒤쪽) 옮기지 않음 → 되접힘 방지
+    const o = [pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]], nv = [next[1][0] - next[0][0], next[1][1] - next[0][1]];
+    if ((o[0] * nv[0] + o[1] * nv[1]) / ((Math.hypot(...o) * Math.hypot(...nv)) || 1) < Math.cos((TURN_MAX * Math.PI) / 180)) return false;
     if (r.kind !== 'bridge' && !okBand(next.slice(0, 2), r.halfWidth, express)) return false;
     r.points = first ? next : next.reverse();
     return true;
@@ -316,13 +409,22 @@ function snapNodes(roads, map, report) {
   const ends = [];
   roads.forEach((r) => { ends.push({ r, first: true }); ends.push({ r, first: false }); });
   const at = (e) => (e.first ? e.r.points[0] : e.r.points.at(-1));
-  const par = ends.map((_, i) => i), find = (i) => (par[i] === i ? i : (par[i] = find(par[i])));
   // 묶는 거리: NODE_R 과 두 길 반폭 합 + 0.5 중 큰 값 (반폭 3칸인 한강 다리 끝에 붙는 4차선 끝도 잡히게)
+  //  무리 안의 모든 끝이 서로 묶는 거리 안일 때만 한 노드 (사슬처럼 이어 멀리 떨어진 끝까지 한 노드가 되면 길이 되접힘)
   const joinR = (a, b) => Math.max(NODE_R, a.r.halfWidth + b.r.halfWidth + 0.5);
-  for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) if (ends[i].r !== ends[j].r && d2(at(ends[i]), at(ends[j])) <= joinR(ends[i], ends[j])) par[find(i)] = find(j);
-  const groups = new Map();
-  ends.forEach((e, i) => { const g = find(i); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(e); });
-  for (const list of groups.values()) {
+  const pairs = [];
+  for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) { const d = d2(at(ends[i]), at(ends[j])); if (ends[i].r !== ends[j].r && d <= joinR(ends[i], ends[j])) pairs.push([d, i, j]); }
+  pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  const gid = ends.map((_, i) => i), members = new Map(ends.map((_, i) => [i, [i]]));
+  for (const [, i, j] of pairs) {
+    const gi = gid[i], gj = gid[j]; if (gi === gj) continue;
+    const A = members.get(gi), B = members.get(gj);
+    if (!A.every((a) => B.every((b) => ends[a].r !== ends[b].r && d2(at(ends[a]), at(ends[b])) <= joinR(ends[a], ends[b])))) continue;
+    for (const b of B) gid[b] = gi;
+    A.push(...B); members.delete(gj);
+  }
+  const groups = [...members.values()].map((ix) => ix.map((i) => ends[i]));
+  for (const list of groups) {
     const mine = new Set(list.map((e) => e.r));
     const c = [list.reduce((a, e) => a + at(e)[0], 0) / list.length, list.reduce((a, e) => a + at(e)[1], 0) / list.length];
     // 지나가는 길 (끝이 아닌 몸통이 NODE_R 안) → T자: 그 중심선 위
@@ -366,6 +468,11 @@ function snapNodes(roads, map, report) {
       merged++;
       break;
     }
+  }
+  // 양 끝이 같은 길(그 길 반폭 안)에 붙은 잇는 길·연결로는 그 길로 돌아오는 고리라 뺌 (다리 끝 연결로가 다리로 돌아오던 것)
+  for (const a of roads) {
+    if ((a.kind !== 'link' && a.kind !== 'connector') || drop.has(a)) continue;
+    if (roads.some((o) => o !== a && !drop.has(o) && [a.points[0], a.points.at(-1)].every((p) => nearOn(p, o).d <= o.halfWidth + 0.3))) drop.add(a);
   }
   for (let i = roads.length - 1; i >= 0; i--) if (drop.has(roads[i]) || len(roads[i].points) < 0.5) roads.splice(i, 1);
   report.nodes = `끝 ${snapped}개를 노드로 옮김 (막힌 칸이라 그대로 ${kept}) · 겹쳐 들어오는 길 ${merged}개 정리 · ${drop.size}개 뺌`;
