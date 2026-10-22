@@ -45,7 +45,11 @@ class NpcRelayApiTest {
     final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
 
     HttpResponse<String> internal(String path, Object body, boolean auth) throws Exception {
-        HttpRequest.Builder req = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/internal/v1/npc-llm" + path))
+        return internal("/api/internal/v1/npc-llm", path, body, auth);
+    }
+
+    HttpResponse<String> internal(String base, String path, Object body, boolean auth) throws Exception {
+        HttpRequest.Builder req = HttpRequest.newBuilder(URI.create("http://localhost:" + port + base + path))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body == null ? Map.of() : body)));
         if (auth) {
@@ -55,9 +59,13 @@ class NpcRelayApiTest {
     }
 
     @Test
-    @DisplayName("worker 자격 없이 claim 하면 401")
+    @DisplayName("worker 자격 없이 claim 하면 401 (운영 nginx 가 넘기는 /api 쪽 · 원래 /internal 쪽 모두)")
     void needsWorkerCredentials() throws Exception {
         assertThat(internal("/claim", null, false).statusCode()).isEqualTo(401);
+        assertThat(internal("/internal/v1/npc-llm", "/claim", null, false).statusCode()).isEqualTo(401);
+        // 사용자 세션 쿠키만으로는 못 들어온다 (worker 자격만 통과)
+        ApiClient api = new ApiClient(port);
+        assertThat(api.send("POST", "/api/internal/v1/npc-llm/claim", Map.of(), api.newSession()).status()).isEqualTo(401);
     }
 
     @Test

@@ -2,7 +2,7 @@
 
     python npc-relay/relay.py                      (프로젝트 루트 .env 를 읽음)
 
-게임 서버가 NPC_MODE=relay 로 떠 있으면, 이 스크립트가 /internal/v1/npc-llm/claim 으로 작업을 길게 기다렸다가 가져가
+게임 서버가 NPC_MODE=relay 로 떠 있으면, 이 스크립트가 /api/internal/v1/npc-llm/claim 으로 작업을 길게 기다렸다가 가져가
   chat → 로컬 Ollama(/api/chat) · stt → 로컬 npc-voice(/stt, 녹음 → 글) · tts → 로컬 npc-voice(/tts, 대사 → 목소리)
 로 처리하고 돌려준다. 3D 차량 worker 와 같은 자격 증명(WORKER_CREDENTIALS)을 쓰고, 이 PC 의 Ollama · npc-voice 는
 인터넷에 열지 않는다. 작업 줄을 여러 개(기본 3) 동시에 받아 목소리를 만드는 동안에도 대답이 밀리지 않게 한다.
@@ -73,7 +73,8 @@ class Relay:
             raise SystemExit("NPC_RELAY_SERVER 와 WORKER_CREDENTIALS(id:secret) 를 .env 나 환경 변수에 넣어 주세요")
         worker_id, secret = creds.split(":", 1)
         self.auth = {"X-Worker-Id": worker_id, "X-Worker-Secret": secret}
-        self.base = f"{self.server}/internal/v1/npc-llm"
+        # 운영 nginx 는 /api/ 만 백엔드로 넘기므로 /api 쪽으로 붙는다 (/internal/v1/npc-llm 도 같은 API)
+        self.base = f"{self.server}/api/internal/v1/npc-llm"
         self.ollama = env.get("NPC_RELAY_OLLAMA", "http://127.0.0.1:11434").rstrip("/")
         self.voice = env.get("NPC_RELAY_VOICE", "http://127.0.0.1:8790").rstrip("/")
         self.workers = max(1, int(env.get("NPC_RELAY_WORKERS", "3")))

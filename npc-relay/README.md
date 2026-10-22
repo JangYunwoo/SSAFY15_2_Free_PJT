@@ -5,7 +5,7 @@
 
 ```text
 플레이어 → EC2 게임 서버 (NPC_MODE=relay) ── 질문을 줄에 세움
-                     ▲  /internal/v1/npc-llm/claim (길게 기다림)
+                     ▲  /api/internal/v1/npc-llm/claim (길게 기다림)
                      │
 이 PC: relay.py ─────┘ → 로컬 Ollama(qwen3) 로 답 → /complete 로 돌려줌
 ```
@@ -35,7 +35,8 @@
 
 ## 서버 쪽
 
-- EC2 nginx 가 `/internal/v1/npc-llm/` 를 백엔드로 넘겨야 해요 (블록은 [README 배포](../README.md#배포)). 안 넘기면 릴레이 로그에 `claim 응답 코드 405` 가 반복돼요.
+- 릴레이는 `/api/internal/v1/npc-llm/` 로 붙어요. 운영 nginx 가 이미 `/api/` 를 백엔드로 넘기므로 nginx 는 고칠 필요가 없어요.
+  (같은 API 가 `/internal/v1/npc-llm/` 에도 있지만 운영 nginx 는 이 경로를 안 넘겨 405 가 나요.)
 - 릴레이의 `WORKER_CREDENTIALS` 가 EC2 백엔드의 `WORKER_CREDENTIALS` 안에 있어야 해요. 다르면 401 로 릴레이가 꺼져요.
 - `prod` 프로필은 기본이 `NPC_MODE=relay` 예요 (`application-prod.properties`). 로컬 개발은 기본 `direct` (서버가 같은 PC 의 Ollama 를 직접 부름).
 - 말로 걸기(🎤 녹음 → 글)와 NPC 목소리(대사 → wav)도 릴레이를 거쳐요 (작업 `kind` = `chat` · `stt` · `tts`).

@@ -22,10 +22,13 @@ import org.springframework.web.bind.annotation.RestController;
  * POST /internal/v1/npc-llm/{jobId}/fail     { error }   -> 200 | 404
  * </pre>
  *
+ * <p>같은 API 가 {@code /api/internal/v1/npc-llm/**} 에도 있다. 운영 nginx 는 {@code /api/} 만 백엔드로 넘기므로
+ * 릴레이는 이쪽으로 붙는다 (nginx 설정을 따로 고치지 않아도 됨).
+ *
  * <p>relay 모드가 아니면 404. 플레이어 말 · 대답은 로그에 남기지 않는다.
  */
 @RestController
-@RequestMapping("/internal/v1/npc-llm")
+@RequestMapping({"/internal/v1/npc-llm", "/api/internal/v1/npc-llm"})
 public class NpcRelayController {
 
     /** 릴레이 한 번의 긴 기다림 (그동안 질문이 오면 바로 돌려준다) */
