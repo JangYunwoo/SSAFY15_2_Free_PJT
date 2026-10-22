@@ -119,6 +119,10 @@
 .kart-draw-card span { padding: 3px 10px; border-radius: 10px; background: var(--chip); font-size: 13px; }
 .kart-draw .btn-row { justify-content: center; flex-wrap: wrap; gap: 6px; }
 .kart-draw .btn:disabled { opacity: .45; cursor: default; }
+.kart-draw-cam:empty { display: none; }
+.kart-draw-cam { display: flex; justify-content: center; margin-top: 8px; }
+.kart-draw-cam .pose-cam { position: static; width: 176px; height: 132px; }
+.kart-draw.hand .kart-draw-canvas { cursor: default; }
 .kart-save { margin: 10px 0; text-align: center; }
 .kart-save.failed p, .kart-save.rejected p { color: #c0392b; }
 .kart-records { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
