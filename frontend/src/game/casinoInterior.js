@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Avatar } from './character.js';
-import { toonMat } from './toon.js';
+import { rbox, toonMat } from './toon.js';
 import { canvasTexture, signTexture } from './textures.js';
 import { isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
 
@@ -45,6 +45,8 @@ export const CASINO_TABLES = Object.freeze([
   // Keep only the table on the right; the two left-side tables are removed.
   { x: 7.5, z: -0.5, turn: 0.18, felt: '#185347' },
 ]);
+// In front of the middle slot bank, facing players entering from +Z.
+export const CASINO_SLOT_GUIDE = Object.freeze({ x: -9.4, z: 4.55, useZ: 5.4, radius: 1.4 });
 
 const _camLook = new THREE.Vector3();
 
@@ -116,6 +118,26 @@ function wallSign(text, width, height, x, y, z, scene) {
   mesh.position.set(x, y, z);
   scene.add(mesh);
   return mesh;
+}
+
+function standingSign(text) {
+  // Match the Seoul map's two wooden posts and rounded cream board.
+  const sign = new THREE.Group();
+  const postGeometry = new THREE.CylinderGeometry(0.06, 0.06, 1.1, 8);
+  const postMaterial = toonMat('#c99468');
+  for (const x of [-0.6, 0.6]) {
+    const post = new THREE.Mesh(postGeometry, postMaterial);
+    post.position.set(x, 0.55, 0);
+    post.castShadow = true;
+    sign.add(post);
+  }
+  const wood = toonMat('#e9b98f');
+  const face = toonMat({ map: signTexture(text, { w: 128, h: 64, size: 18 }) });
+  const board = new THREE.Mesh(rbox(1.6, 0.8, 0.12), [wood, wood, wood, wood, face, wood]);
+  board.position.set(0, 1.2, 0.04);
+  board.castShadow = true;
+  sign.add(board);
+  return sign;
 }
 
 export class CasinoInterior {
@@ -210,6 +232,22 @@ export class CasinoInterior {
     }
     this.colliders.push({ x0: -3.7, x1: 3.7, z0: -14.8, z1: -13.1 });
     this.buildMachine();
+    this.buildSlotGuide();
+  }
+
+  buildSlotGuide() {
+    const { x, z, useZ, radius } = CASINO_SLOT_GUIDE;
+    const sign = standingSign('777 슬롯\nE 이용 안내');
+    sign.position.set(x, 0, z);
+    this.scene.add(sign);
+    this.colliders.push({ x0: x - 0.8, x1: x + 0.8, z0: z - 0.12, z1: z + 0.12 });
+    this.spots.push({ kind: 'dialog', x, z: useZ, r: radius, label: '777 슬롯 이용 안내 읽기',
+      name: '777 슬롯 이용 안내', tag: '#9f3c3b',
+      lines: [
+        '슬롯머신 앞에서 E를 눌러 게임창을 열고, 빨간 버튼을 누르면 숫자 세 개가 차례로 멈춰요.',
+        '숫자 세 개가 모두 7이면 잭팟이에요.\n한 판의 비용과 당첨금은 게임창 아래에서 확인해 주세요.',
+      ],
+    });
   }
 
   buildZoneWall() {
