@@ -13,6 +13,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.customization.ChassisFit;
+import com.ssafy.seoulisland.customization.CustomizationChassisGuard;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 
@@ -35,13 +37,16 @@ public class VehicleModelService {
     private final BusinessOperations operations;
     private final JsonMapper json;
     private final ApplicationEventPublisher events;
+    private final CustomizationChassisGuard chassis;
 
     /** 차에 성능 모델(차종 · 등급)이 적용됨 — 커밋 뒤 섬이 다른 주민에게 차종 외형을 다시 알린다 */
     public record ModelApplied(UUID vehicleAssetId) {
     }
 
-    public VehicleModelService(JdbcClient db, BusinessOperations operations, JsonMapper json, ApplicationEventPublisher events) {
+    public VehicleModelService(JdbcClient db, BusinessOperations operations, JsonMapper json, ApplicationEventPublisher events,
+            CustomizationChassisGuard chassis) {
         this.db = db;
+        this.chassis = chassis;
         this.operations = operations;
         this.json = json;
         this.events = events;
@@ -178,6 +183,18 @@ public class VehicleModelService {
         Model m = find(code == null ? STARTER : code)
                 .orElseThrow(() -> new ApiProblem(404, "VEHICLE_MODEL_NOT_FOUND", "없는 모델이에요."));
         if (!owns(player, m.code())) throw new ApiProblem(403, "VEHICLE_MODEL_NOT_OWNED", "먼저 상점에서 이 모델을 사 주세요.");
+        // 절차형 차의 장착 꾸미기 스티커가 새 차종 옆면에 맞아야 한다 (창 · 바퀴 · 범퍼에 가리면 409 + 이유)
+        db.sql("""
+            SELECT c.data_json::text FROM vehicle_instances vi JOIN vehicle_customizations c ON c.id = vi.active_customization_id
+            WHERE vi.owned_asset_id = ? AND vi.appearance_kind = 'PROCEDURAL'
+            """).param(vehicleAssetId).query(String.class).optional().ifPresent(text -> {
+                ChassisFit.Fit fit = chassis.check(json.readTree(text), m.bodyClass());
+                if (!fit.ok()) {
+                    ChassisFit.Problem p = fit.problems().get(0);
+                    throw new ApiProblem(409, "CHASSIS_INCOMPATIBLE", CustomizationChassisGuard.message(fit),
+                            Map.of("bodyClass", fit.bodyClass(), "decalIndex", p.index(), "side", p.side(), "reason", p.reason()));
+                }
+            });
         db.sql("UPDATE vehicle_instances SET model_code = ? WHERE owned_asset_id = ?")
                 .params(m.starter() ? null : m.code(), vehicleAssetId).update();
         events.publishEvent(new ModelApplied(vehicleAssetId));

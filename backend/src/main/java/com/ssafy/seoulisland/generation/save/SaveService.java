@@ -365,7 +365,10 @@ public class SaveService {
                     instance == null ? null : capabilityView(instance),
                     instance == null ? CustomizationStore.GLB : instance.getAppearanceKind(),
                     procedural,
-                    procedural ? instance.getActiveCustomizationId() : null);
+                    procedural ? instance.getActiveCustomizationId() : null,
+                    // 지금 차종 (주인이 가진 모델만 · 꾸미기 편집기가 그 차종 옆면 템플릿을 고른다)
+                    instance == null ? null : vehicleModels.effectiveModel(asset.getId(), asset.getOwnerPlayer().getId())
+                            .map(VehicleModelService.Model::bodyClass).orElse("OPEN"));
         }).toList();
 
         OwnedAsset last = page.isEmpty() ? null : page.get(page.size() - 1);

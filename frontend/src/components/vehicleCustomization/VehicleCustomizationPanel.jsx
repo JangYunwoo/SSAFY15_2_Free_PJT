@@ -12,6 +12,8 @@ import { validateCustomization } from '../../vehicle/schema.js';
 import { canRedo, canUndo, drafts, editorReducer, initEditor, isDirty } from '../../vehicle/editorState.js';
 import { decodeVerified, fetchBytes, loadUploadDecals, sharedTemplate } from '../../vehicle/template.js';
 import { compositeBoth } from '../../vehicle/compositor.js';
+import { chassisTemplateFor } from '../../vehicle/chassisSides.js';
+import { decalFit, fitMessage } from '../../vehicle/decalFit.js';
 import { markActive, presetToOpen, removePreset, upsertPreset } from '../../vehicle/presets.js';
 import VehicleList from './VehicleList.jsx';
 import PresetBar from './PresetBar.jsx';
@@ -153,9 +155,11 @@ export default function VehicleCustomizationPanel({ engine }) {
 
   function cacheArtifacts(res) {
     let sides;
-    try { sides = compositeBoth(template, res.data, { uploads: uploadsRef.current }); }
+    // 지금 차종 옆면으로 합성 (다른 주민에게는 차종이 같은 cache 만 간다). 차종에 안 맞는 꾸미기는 cache 를 만들지 않음
+    if (!decalFit(res.data, bodyClass, uploadsRef.current).ok) return;
+    try { sides = compositeBoth(chassisTpl, res.data, { uploads: uploadsRef.current }); }
     catch (e) { setNotice({ kind: 'warn', text: `저장은 됐지만 미리보기 그림을 만들지 못했어요: ${e.message}` }); return; }
-    syncArtifacts({ customizationId: res.customizationId, version: res.version, sides }).then((results) => {
+    syncArtifacts({ customizationId: res.customizationId, version: res.version, sides, bodyClass }).then((results) => {
       const bad = results.filter((r) => !r.ok);
       if (bad.length) setNotice({ kind: 'warn', text: `저장은 됐지만 미리보기 그림(${bad.map((b) => (b.side === 'left' ? '왼쪽' : '오른쪽')).join('·')})을 올리지 못했어요: ${errorText(bad[0].error)}` });
     });
@@ -315,6 +319,10 @@ export default function VehicleCustomizationPanel({ engine }) {
 
   const locked = vehicle && (vehicle.appearanceKind !== 'PROCEDURAL' || vehicle.customizable === false);
   const working = !!busy;
+  // 고른 차의 지금 차종 옆면 템플릿 (미리보기 · cache 합성 · 맞음 판정이 모두 같은 것)
+  const bodyClass = vehicle?.bodyClass ?? 'OPEN';
+  const chassisTpl = template ? chassisTemplateFor(bodyClass, template) : null;
+  const fit = editor?.doc ? decalFit(editor.doc, bodyClass, uploads) : null;
   const showEditor = vehicle && !locked && editor?.doc && template;
   const errMsg = editor?.error === 'MAX_DECALS' ? `스티커는 ${MAX_DECALS}개까지 붙일 수 있어요.` : '';
 
@@ -352,10 +360,15 @@ export default function VehicleCustomizationPanel({ engine }) {
             </div>
             {editor.compare && <>
               <small className="vc-cap">고치기 전</small>
-              <PreviewCanvas template={template} doc={editor.opened} side={side} uploads={uploads} selected={-1} dispatch={dispatch} readOnly />
+              <PreviewCanvas template={chassisTpl} doc={editor.opened} side={side} uploads={uploads} selected={-1} dispatch={dispatch} readOnly />
               <small className="vc-cap">지금</small>
             </>}
-            <PreviewCanvas template={template} doc={editor.doc} side={side} uploads={uploads} selected={editor.selected} dispatch={dispatch} />
+            <PreviewCanvas template={chassisTpl} doc={editor.doc} side={side} uploads={uploads} selected={editor.selected} dispatch={dispatch} />
+            {fit && !fit.ok && (
+              <p className="garage-note vc-fit" role="alert">
+                ⚠️ {fitMessage(bodyClass, fit)}. 이대로는 장착할 수 없어요 — 스티커를 옮기거나 줄여 주세요.
+              </p>
+            )}
             <p className="garage-note">
               {side === 'left' ? '왼쪽 면은 밖에서 보면 좌우가 뒤집혀 보여요. 글자가 있는 그림은 "좌우 뒤집기"로 맞춰 주세요. ' : ''}
               출처: {SOURCE_LABEL[editor.doc.source]}{dirty ? ' · 저장 안 한 편집 있음' : ''}
@@ -377,7 +390,7 @@ export default function VehicleCustomizationPanel({ engine }) {
           <input className="vc-name" value={newName} maxLength={PRESET_NAME_MAX} placeholder="새 꾸미기 이름 (선택)" aria-label="새 꾸미기 이름" onChange={(e) => setNewName(e.target.value)} />
           <button type="button" className="btn" disabled={working} onClick={saveAsNew}>새 꾸미기로 저장</button>
           <button type="button" className="btn" disabled={working || (!dirty && !!meta)} onClick={save}>{meta ? '저장' : '저장하기'}</button>
-          <button type="button" className="btn green big" disabled={working} onClick={equip}>{dirty || !meta ? '저장하고 장착' : meta.active && equipped === vehicle.assetId ? '다시 입히기' : '장착하고 타기'}</button>
+          <button type="button" className="btn green big" disabled={working || (fit && !fit.ok)} title={fit && !fit.ok ? fitMessage(bodyClass, fit) : undefined} onClick={equip}>{dirty || !meta ? '저장하고 장착' : meta.active && equipped === vehicle.assetId ? '다시 입히기' : '장착하고 타기'}</button>
         </div>
       </>}
     </div>

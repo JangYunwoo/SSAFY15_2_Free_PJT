@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,12 +54,19 @@ public class IslandVehicles {
      * @param primary    차체 색 {@code #RRGGBB}, 원본 색이면 null
      */
     public record Card(UUID assetId, String glbKey, Map<String, Object> template,
-            long appearanceRevision, String primary) {
+            long appearanceRevision, String primary, Map<String, Artifact> artifacts) {
 
         /** 같은 차의 새 외형 (모델·템플릿은 그대로 → 보는 쪽이 GLB 를 다시 받지 않는다) */
         Card withAppearance(long revision, String primary) {
-            return new Card(assetId, glbKey, template, revision, primary);
+            return new Card(assetId, glbKey, template, revision, primary, artifacts);
         }
+    }
+
+    /**
+     * 장착 꾸미기의 합성 cache PNG 한 면 (서버가 크기 · 형식 · raw RGBA 해시를 확인하고 다시 저장한 파일).
+     * 원본 업로드가 아니다. 저장 키는 섬이 보낼 때 짧은 서명 주소로 바꾼다 (키 자체는 보내지 않음).
+     */
+    public record Artifact(String storageKey, String rawRgbaSha256) {
     }
 
     private final WorldRepository worlds;
@@ -69,12 +77,14 @@ public class IslandVehicles {
     private final JsonMapper mapper;
     private final VehicleModelService models;
     private final CustomizationStore customizations;
+    private final JdbcClient db;
 
     public IslandVehicles(WorldRepository worlds, PlayerVehicleSelectionRepository selections,
             GeneratedAssetRepository generatedAssets, AssetFileRepository assetFiles,
             VehicleInstanceRepository vehicleInstances, JsonMapper mapper, VehicleModelService models,
-            CustomizationStore customizations) {
+            CustomizationStore customizations, JdbcClient db) {
         this.customizations = customizations;
+        this.db = db;
         this.worlds = worlds;
         this.selections = selections;
         this.generatedAssets = generatedAssets;
@@ -105,11 +115,37 @@ public class IslandVehicles {
         template.put("bodyClass", model.map(VehicleModelService.Model::bodyClass).orElse("OPEN"));
         template.put("grade", model.map(VehicleModelService.Model::gradeCode).orElse("COMMON"));
         Map<String, Object> look = look(instance, asset.getOwnerPlayer().getId());
+        Map<String, Artifact> artifacts = Map.of();
         if (look != null) {
             template.put("look", look);
+            artifacts = artifacts(instance.getActiveCustomizationId(), (String) template.get("bodyClass"));
+            if (!artifacts.isEmpty()) { // 스티커 그림이 생기면 보는 쪽이 다시 그리도록 열쇠에 해시를 붙임
+                look.put("k", look.get("k") + "#" + artifacts.get("left").rawRgbaSha256().substring(0, 12)
+                        + artifacts.get("right").rawRgbaSha256().substring(0, 12));
+            }
         }
         return new Card(asset.getId(), verifiedModelKey(asset), template,
-                instance == null ? 0 : instance.getAppearanceRevision(), appearance.primary());
+                instance == null ? 0 : instance.getAppearanceRevision(), appearance.primary(), artifacts);
+    }
+
+    /**
+     * 장착 preset 의 지금 version · 지금 차종으로 합성된 cache 만 (스티커가 그려진 옆면).
+     * 다른 차종 · 옛 version 의 cache 는 엉뚱한 자리에 그려지므로 보내지 않는다 (보는 쪽은 색만).
+     */
+    private Map<String, Artifact> artifacts(UUID customizationId, String bodyClass) {
+        Map<String, Artifact> out = new LinkedHashMap<>();
+        db.sql("""
+                SELECT a.side, a.raw_rgba_sha256, u.storage_key
+                  FROM vehicle_customization_artifacts a
+                  JOIN vehicle_customizations c ON c.id = a.customization_id
+                  JOIN uploaded_files u ON u.id = a.file_id
+                 WHERE a.customization_id = ? AND a.customization_version = c.version AND a.body_class = ?
+                   AND u.purged_at IS NULL
+                """).params(customizationId, bodyClass)
+                .query((rs, n) -> out.put(rs.getString("side"),
+                        new Artifact(rs.getString("storage_key"), rs.getString("raw_rgba_sha256"))))
+                .list();
+        return out.size() == 2 ? Map.copyOf(out) : Map.of(); // 두 면이 다 있을 때만
     }
 
     /**

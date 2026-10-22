@@ -10,8 +10,10 @@
 | 3 | 차종·등급·성능·가격·상점 | 완료 | `V41__vehicle_models.sql` · `backend/.../vehiclemodel` · `frontend/src/game/vehicleModels.js` · `VehicleModelShop.jsx` · `VehicleModelApiTest` | main 머지됨 |
 | 4 | 실제 차량 5종 외형 | 완료 (main 머지됨, !193 에 포함 834bef8) | 아래 §4 | [!192](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/192) · `feat/vehicle-chassis-visuals` |
 | 5 | 실제 주행 성능 검증·튜닝 | 완료 (main 머지됨 834bef8) | 아래 §5 | [!193](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/193) · `feat/vehicle-driving-tuning` |
-| 6 | 모든 차종 색상·재질 | 리뷰 대기 | 아래 §6 | [!195](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/195) · `feat/vehicle-materials-by-chassis` |
-| 7~19 | 스티커 ~ 아이템전·시즌 | 미착수 | — | — |
+| 6 | 모든 차종 색상·재질 | 완료 (main 머지됨 09fb59e) | 아래 §6 | [!195](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/195) · `feat/vehicle-materials-by-chassis` |
+| 7 | 모든 차종 스티커·그림 | 리뷰 대기 | 아래 §7 | `feat/vehicle-decals-by-chassis` |
+| 8~14 | 편집기 통합 ~ 카트 마감 | 미착수 | — | — |
+| 15~19 | 카트 트랙 ~ 아이템전·시즌 | 진행 중 (별도 작업) | — | — |
 
 ## 4단계: 실제 차량 5종 외형 (2026-10-22)
 
@@ -170,3 +172,62 @@ DB 마이그레이션 · 새 API 없음. 섬 카드 `tpl` 에 `look` 필드 추�
 - 카트는 아직 차체색만 쓴다(보조색 · 마감 · 스티커 · 휠은 14단계).
 - 원격 차는 스티커 없이 색만 보인다(검증된 합성 snapshot 전달은 7 · 12단계).
 - OPEN(기존 `makeBody`)의 유리 · 좌석 재질은 예전처럼 차마다 만든다(색은 바뀌지 않음, 공유는 신규 4차종만).
+
+## 7단계: 모든 차종 스티커·그림 (2026-10-22)
+
+6단계가 main 에 머지된 뒤(09fb59e) main 위에서 시작했다.
+
+### 사용자에게 보이는 변화
+
+- 경차 · 세단 · SUV · 스포츠카에도 스티커와 내가 올린 그림이 붙는다. 같은 꾸미기는 어느 차종에서든 **같은 실제 자리 · 같은 크기**에 그려진다(모든 차종이 seoul-car 와 같은 1024×512 옆면 캔버스 · 같은 1 px = 0.00254 m 투영, 이미지 오른쪽 = 차 앞).
+- 창문 · 바퀴(아치) · 앞뒤 범퍼에는 스티커가 그려지지 않는다(보호 마스크). 바퀴 아치 테두리는 덮을 수 없다.
+- 꾸미기 편집기는 고른 차의 **지금 차종** 옆면으로 미리 보여 주고, 스티커가 그 차종에서 절반 넘게 가리면 "경차에는 스티커 2번이 창문에 가려져요" 처럼 이유를 보여 주며 장착 버튼을 막는다.
+- 서버도 같은 판정으로 막는다: 안 맞는 꾸미기 장착 · 장착 중인 꾸미기를 안 맞게 고치기 · 장착 꾸미기와 안 맞는 차종 모델 적용 → `409 CHASSIS_INCOMPATIBLE` + 이유(차종 · 몇 번 스티커 · 창/바퀴/범퍼/차체 밖).
+- **다른 주민 화면**에도 스티커가 보인다. 원본 업로드 주소가 아니라 서버가 크기 · 형식 · raw RGBA 해시를 확인하고 다시 저장한 합성 cache PNG(그 차종으로 합성한 것)의 짧은 서명 주소만 보내고, 받는 쪽은 해시를 다시 확인한다.
+
+![같은 스티커 두 장(불꽃 · 별, 오른쪽 면)을 경차 · 세단 · SUV · 스포츠카에 — 별은 앞바퀴 아치에서 잘린다](vehicle-chassis/s7-decals-by-chassis.png)
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `frontend/src/vehicle/chassisSides.js` (신규) | 차종 조각 목록(`vehicleChassis.CHASSIS_PARTS`)에서 옆면 영역(차체 패널 · 창 · 바퀴 아치/테두리 · 범퍼 · 보조색 띠)을 만들고 마스크 3장 + 편집기 바탕 그림을 그림. `chassisTemplateFor(cls, base)` 는 `loadTemplate()` 결과와 같은 꼴(합성기 · 미리보기 · 3D 면이 그대로 씀). OPEN 은 기존 seoul-car 템플릿 그대로 |
+| `shared/vehicle-customization/templates/chassis-sides.v1.json` (신규, 생성물) | 차종별 영역 + 마스크 raw RGBA SHA-256 + 맞음 규칙. `node frontend/scripts/build-chassis-sides.mjs [--check]` |
+| `shared/vehicle-customization/fixtures/chassis-fit-cases.v1.json` (신규, 생성물) | 프런트 판정 사례 42 스티커 × 5 차종 — 백엔드가 같은 답인지 검사 |
+| `frontend/src/vehicle/decalFit.js` (신규) | 맞음 판정: 스티커 사각형 16×16 점을 정변환해 보이는 비율 ≥ 0.5. 이유 = 가장 많이 가린 것(창 → 차체 밖 → 바퀴 → 범퍼 → 등 순서로 분류) |
+| `frontend/src/vehicle/vehicleAppearance.js` | 3D 스티커 면을 그 차종 차체에 raycast(차종별 캐시), `buildCustomizedBody` 가 차종 차체 사용 |
+| `frontend/src/vehicle/proceduralVehicle.js` | 장착 차가 신규 차종이면 그 차종 템플릿으로 합성해 붙임. 안 맞으면 색만 + `userData.decalBlocked`(이유) |
+| `frontend/src/game/remoteCars.js` | `tpl.look.art` 의 cache PNG 두 면을 받아 해시 확인 → 차종 차체에 붙임. 늦은 결과 · 해시 불일치는 버리고 색만 |
+| `frontend/src/components/vehicleCustomization/VehicleCustomizationPanel.jsx` · `customizationApi.js` | 편집기 미리보기 · cache 합성을 지금 차종 템플릿으로, cache 에 `bodyClass` 기록, 안 맞으면 이유 표시 + 장착 막기, `CHASSIS_INCOMPATIBLE` 문구 |
+| `backend/.../customization/ChassisFit.java` (신규) | 같은 JSON · 같은 식의 판정 (렌더링 없음) |
+| `backend/.../customization/CustomizationChassisGuard.java` (신규) | 스티커 크기(stock 목록 · `customization_decal_files`), 차의 지금 차종(주인이 가진 모델만), `409 CHASSIS_INCOMPATIBLE` |
+| `backend/.../customization/CustomizationService.java` · `CustomizationStore.java` · `CustomizationFileService.java` | 장착 · 만들며 장착 · 장착 preset 수정에서 검사, 저장 때 `compatible_body_classes` 기록 · 응답 `compatibleBodyClasses`, cache 에 `body_class`, cache 가 붙으면 섬에 다시 알림 |
+| `backend/.../vehiclemodel/VehicleModelService.java` | 모델 적용 전 장착 꾸미기가 새 차종에 맞는지 |
+| `backend/.../island/IslandVehicles.java` · `Island.java` | 카드에 지금 version · 지금 차종으로 합성된 cache 두 면(저장 키는 카드 안에만), 보낼 때 서명 주소 · 해시로 `tpl.look.art` |
+| `backend/.../generation/save/SaveService.java` · `SaveDtos.java` | 내 차 목록 항목에 `bodyClass` (편집기가 차종 템플릿을 고름) |
+| `V46__customization_chassis_fit.sql` | `vehicle_customizations.compatible_body_classes` (NULL = 이전 행, 읽을 때 계산), `vehicle_customization_artifacts.body_class` (기존 행 OPEN). 추가만, 기존 데이터 보존 |
+| `shared/vehicle-customization/contract.v1.json` | 오류 코드 `CHASSIS_INCOMPATIBLE` (409) |
+
+API 호환: 응답에 필드 추가만(`compatibleBodyClasses`, `preview.*.bodyClass`, 목록 `bodyClass`), cache PUT 의 `bodyClass` 는 선택(없으면 OPEN). 새 오류 코드 하나.
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| `tests/vehicleDecalsByChassis.test.js` (7) | shared JSON · fit 사례 = 코드 결과(마스크 golden 해시) · 마스크 불변식(보호 ⊂ 차체, 보조 ∩ 보호 = ∅, 창 · 아치 · 범퍼 위 차체 픽셀 0) · 5차종 × 2면 이미지 오른쪽 = 차 앞(2D 픽셀 · 3D 면 u→+z, 면 방향 ±x) · z-order 바꾸면 해시 다름, 같은 입력 같은 해시, cache 로 보내는 해시 = 합성 해시 · 차종 정보 · 판정(아래 차체 = 5차종 모두, 창 · 바퀴 · 범퍼 막힘과 이유, 크기 모름, 10개 제한) · 장착 차 차종 차체에 스티커 면 2장 / 안 맞으면 색만 + 이유 · 원격 cache PNG 해시 확인, 불일치 → 색만, 늦은 결과 버림 |
+| `tests/vehicleApi.test.js` 1건 수정 | cache PUT 본문에 `bodyClass` (의도한 계약 추가) |
+| backend `ChassisFitTest` (2) | 프런트가 만든 210 사례에서 맞음 · 이유 · 비율이 모두 같음 · 경계(크기 모름, 빈 꾸미기, 모르는 차종, 문구) |
+| backend `VehicleCustomizationApiTest` (+1 `차종_스티커_호환`, 16건) | 맞는 차종 저장 · 응답, 오픈카 장착 → 스포츠카 모델 적용 409(차종 그대로) → 스티커 없는 꾸미기로 바꾼 뒤 적용 → 높은 별 장착 409(details: SPORTS · 0번 · outside) · 만들며 장착 409(아무것도 안 생김) · 장착 preset 안 맞게 수정 409(version 그대로) · 장착 안 한 preset 은 수정 가능 · cache `bodyClass` 기록 / 모르는 차종 400 · 목록 `bodyClass` |
+| backend `IslandVehicleSyncTest` (8, 꾸미기 동기화 확장) | 두 계정: 장착 preset 의 두 면 cache 가 붙으면 B 가 `tpl.look.art` 서명 주소 · 해시를 받음, 저장 키는 안 보냄 |
+| backend 전체 `./gradlew test` | 통과 (exit 0) |
+| worker 전체 (`python -m unittest discover -s tests`, 임시 venv) | 291 통과 (계약 파일에 오류 코드 추가만) |
+| `npm test` 전체 | 603 중 602 통과 (실패 1건은 기존 도로 계획 시간 측정) |
+| `npm run build` | 성공 |
+| 스모크 (브라우저) | 임시 Vite(5391) + `scripts/e2e-drawn-vehicle.mjs --headless` 23/23 |
+
+### 알려진 제한
+
+- 판정 기준(보이는 비율 0.5)은 스티커 **사각형** 기준이다. 투명한 여백이 많은 그림은 실제보다 덜 보이는 것으로 계산될 수 있다.
+- 차종을 바꾸면 그 차종으로 합성한 cache 가 새로 올라오기 전까지 다른 주민에게는 색만 보인다(편집기에서 저장하면 지금 차종으로 올라감). 주행 중 자동 재합성 · 업로드는 8 · 11단계(편집기 통합 · 저장 흐름)에서.
+- 편집기는 아직 차종을 고르는 단계가 없다(지금 차종으로만 미리 봄) — 8단계.
+- 스포츠카 뒤 스포일러 옆면도 차체 패널로 잡혀 있어 아주 작은 스티커는 그 위에도 붙을 수 있다.

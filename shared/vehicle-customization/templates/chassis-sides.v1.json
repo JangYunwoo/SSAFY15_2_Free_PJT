@@ -1,0 +1,727 @@
+{
+  "kind": "ChassisSides",
+  "version": 1,
+  "description": "차종별 옆면 꾸미기 영역. 캔버스·projection 은 seoul-car v1 과 같다. frontend/src/vehicle/chassisSides.js 가 만들고 (node scripts/build-chassis-sides.mjs), 백엔드는 호환 판정에 쓴다. 손으로 고치지 않는다",
+  "canvas": {
+    "width": 1024,
+    "height": 512,
+    "imageFront": "right",
+    "metersPerPixel": 0.00253906
+  },
+  "fit": {
+    "samples": 16,
+    "minVisible": 0.5,
+    "rule": "스티커 사각형을 16×16 칸 중심점으로 나눠 forward 변환한 점이 visible 인 비율 ≥ minVisible 이면 그 차종에 맞는다. 점 분류 순서: 창(window) → body 패널 밖(outside) → 아치/아치 테두리(wheel) → 범퍼(bumper) → 등(light) → visible"
+  },
+  "classes": {
+    "OPEN": {
+      "templateCode": "seoul-car",
+      "regions": {
+        "bodyPanels": [
+          {
+            "shape": "roundedRect",
+            "x0": 24,
+            "y0": 228,
+            "x1": 1000,
+            "y1": 394,
+            "radius": 40,
+            "meshTag": "body"
+          }
+        ],
+        "windows": [],
+        "wheelArches": [
+          {
+            "shape": "circle",
+            "cx": 177.2308,
+            "cy": 401.7231,
+            "radius": 126,
+            "meshTag": "protected-wheel",
+            "note": "rear wheel z=-0.85 y=0.28. body mask 에서 빠진다"
+          },
+          {
+            "shape": "circle",
+            "cx": 846.7692,
+            "cy": 401.7231,
+            "radius": 126,
+            "meshTag": "protected-wheel",
+            "note": "front wheel z=+0.85 y=0.28"
+          }
+        ],
+        "archTrims": [
+          {
+            "shape": "ring",
+            "cx": 177.2308,
+            "cy": 401.7231,
+            "r0": 126,
+            "r1": 138,
+            "color": "#34343C",
+            "meshTag": "protected-wheel"
+          },
+          {
+            "shape": "ring",
+            "cx": 846.7692,
+            "cy": 401.7231,
+            "r0": 126,
+            "r1": 138,
+            "color": "#34343C",
+            "meshTag": "protected-wheel"
+          }
+        ],
+        "lights": [
+          {
+            "shape": "rect",
+            "x0": 26,
+            "y0": 296,
+            "x1": 40,
+            "y1": 326,
+            "color": "#FF6B6B",
+            "meshTag": "protected-light",
+            "note": "후미 측면 표시등"
+          },
+          {
+            "shape": "rect",
+            "x0": 984,
+            "y0": 296,
+            "x1": 998,
+            "y1": 326,
+            "color": "#FFB347",
+            "meshTag": "protected-light",
+            "note": "전방 측면 표시등"
+          }
+        ],
+        "bumpers": [],
+        "secondaryBands": [
+          {
+            "shape": "rect",
+            "x0": 0,
+            "y0": 358,
+            "x1": 1024,
+            "y1": 398,
+            "meshTag": "secondary",
+            "note": "car.js 흰 줄 rbox(1.52, 0.1, 2.62) @ y=0.34 의 옆면"
+          }
+        ],
+        "shade": {
+          "top": 228,
+          "bottom": 394
+        }
+      }
+    },
+    "KEI": {
+      "templateCode": "seoul-kei",
+      "regions": {
+        "bodyPanels": [
+          {
+            "shape": "rect",
+            "x0": 70.89,
+            "y0": 189.05,
+            "x1": 953.11,
+            "y1": 425.35,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 66.95,
+            "y0": 374.15,
+            "x1": 957.05,
+            "y1": 413.54,
+            "meshTag": "secondary"
+          },
+          {
+            "shape": "rect",
+            "x0": 819.2,
+            "y0": 47.26,
+            "x1": 850.71,
+            "y1": 189.05,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 445.05,
+            "y0": 47.26,
+            "x1": 484.43,
+            "y1": 189.05,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 110.28,
+            "y0": 47.26,
+            "x1": 141.78,
+            "y1": 189.05,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 94.52,
+            "y0": -7.88,
+            "x1": 866.46,
+            "y1": 47.26,
+            "meshTag": "secondary"
+          }
+        ],
+        "windows": [
+          {
+            "shape": "rect",
+            "x0": 114.22,
+            "y0": 47.26,
+            "x1": 846.77,
+            "y1": 189.05,
+            "meshTag": "protected-glass"
+          }
+        ],
+        "wheelArches": [
+          {
+            "shape": "circle",
+            "cx": 803.45,
+            "cy": 409.6,
+            "radius": 118.15,
+            "meshTag": "protected-wheel"
+          },
+          {
+            "shape": "circle",
+            "cx": 220.55,
+            "cy": 409.6,
+            "radius": 118.15,
+            "meshTag": "protected-wheel"
+          }
+        ],
+        "archTrims": [
+          {
+            "shape": "ring",
+            "cx": 803.45,
+            "cy": 409.6,
+            "r0": 118.15,
+            "r1": 129.97,
+            "color": "#34343C",
+            "meshTag": "protected-wheel"
+          },
+          {
+            "shape": "ring",
+            "cx": 220.55,
+            "cy": 409.6,
+            "r0": 118.15,
+            "r1": 129.97,
+            "color": "#34343C",
+            "meshTag": "protected-wheel"
+          }
+        ],
+        "lights": [],
+        "bumpers": [
+          {
+            "shape": "rect",
+            "x0": 66.95,
+            "y0": -7.88,
+            "x1": 90.58,
+            "y1": 425.35,
+            "meshTag": "protected-bumper",
+            "note": "뒤 범퍼"
+          },
+          {
+            "shape": "rect",
+            "x0": 933.42,
+            "y0": -7.88,
+            "x1": 957.05,
+            "y1": 425.35,
+            "meshTag": "protected-bumper",
+            "note": "앞 범퍼"
+          }
+        ],
+        "secondaryBands": [
+          {
+            "shape": "rect",
+            "x0": 66.95,
+            "y0": 374.15,
+            "x1": 957.05,
+            "y1": 413.54,
+            "meshTag": "secondary"
+          },
+          {
+            "shape": "rect",
+            "x0": 94.52,
+            "y0": -7.88,
+            "x1": 866.46,
+            "y1": 47.26,
+            "meshTag": "secondary"
+          }
+        ],
+        "shade": {
+          "top": 189.05,
+          "bottom": 425.35
+        }
+      },
+      "rawRgbaSha256": {
+        "body": "29fc07716d18de9775da22e7487b1850dfe8ed350218d79c1e3066e7fe36046c",
+        "secondary": "ad6c7d7fd22973a89eda23f7353885bd4b4d92945314bc17033cf32cf322d59a",
+        "protected": "3ce1c51c629c4f8caab35ea3f11e5ab38b6ceeef55fca26311495a3bd9fe1aa6",
+        "base": "848fbc664f4c570262dc676477258c6f0575318f8693726e17198e3878271e52"
+      }
+    },
+    "SEDAN": {
+      "templateCode": "seoul-sedan",
+      "regions": {
+        "bodyPanels": [
+          {
+            "shape": "rect",
+            "x0": -3.94,
+            "y0": 204.8,
+            "x1": 1027.94,
+            "y1": 425.35,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": -7.88,
+            "y0": 374.15,
+            "x1": 1031.88,
+            "y1": 413.54,
+            "meshTag": "secondary"
+          },
+          {
+            "shape": "rect",
+            "x0": 720.74,
+            "y0": 189.05,
+            "x1": 1027.94,
+            "y1": 212.68,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 0,
+            "y0": 189.05,
+            "x1": 236.31,
+            "y1": 212.68,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 685.29,
+            "y0": 86.65,
+            "x1": 716.8,
+            "y1": 204.8,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 460.8,
+            "y0": 86.65,
+            "x1": 500.18,
+            "y1": 204.8,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 244.18,
+            "y0": 86.65,
+            "x1": 275.69,
+            "y1": 204.8,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 267.82,
+            "y0": 47.26,
+            "x1": 677.42,
+            "y1": 86.65,
+            "meshTag": "body"
+          }
+        ],
+        "windows": [
+          {
+            "shape": "rect",
+            "x0": 248.12,
+            "y0": 86.65,
+            "x1": 712.86,
+            "y1": 204.8,
+            "meshTag": "protected-glass"
+          }
+        ],
+        "wheelArches": [
+          {
+            "shape": "circle",
+            "cx": 858.58,
+            "cy": 401.72,
+            "radius": 126.03,
+            "meshTag": "protected-wheel"
+          },
+          {
+            "shape": "circle",
+            "cx": 165.42,
+            "cy": 401.72,
+            "radius": 126.03,
+            "meshTag": "protected-wheel"
+          }
+        ],
+        "archTrims": [
+          {
+            "shape": "ring",
+            "cx": 858.58,
+            "cy": 401.72,
+            "r0": 126.03,
+            "r1": 137.85,
+            "color": "#34343C",
+            "meshTag": "protected-wheel"
+          },
+          {
+            "shape": "ring",
+            "cx": 165.42,
+            "cy": 401.72,
+            "r0": 126.03,
+            "r1": 137.85,
+            "color": "#34343C",
+            "meshTag": "protected-wheel"
+          }
+        ],
+        "lights": [],
+        "bumpers": [
+          {
+            "shape": "rect",
+            "x0": -7.88,
+            "y0": 47.26,
+            "x1": 15.75,
+            "y1": 425.35,
+            "meshTag": "protected-bumper",
+            "note": "뒤 범퍼"
+          },
+          {
+            "shape": "rect",
+            "x0": 1008.25,
+            "y0": 47.26,
+            "x1": 1031.88,
+            "y1": 425.35,
+            "meshTag": "protected-bumper",
+            "note": "앞 범퍼"
+          }
+        ],
+        "secondaryBands": [
+          {
+            "shape": "rect",
+            "x0": -7.88,
+            "y0": 374.15,
+            "x1": 1031.88,
+            "y1": 413.54,
+            "meshTag": "secondary"
+          }
+        ],
+        "shade": {
+          "top": 204.8,
+          "bottom": 425.35
+        }
+      },
+      "rawRgbaSha256": {
+        "body": "e40376964ff7a4206dfeebf2b6d8892469d3d22b1dc950f8a488513985504462",
+        "secondary": "054bbbec65b79545b7b593cdff4153e5858a4b3c91d5b63559c7ea192af6b2b6",
+        "protected": "8a09edd88e68d4a69c6a156f160ed84097820d908c676f1191a1e7105eba0a5b",
+        "base": "0fffc3aba39cf38a1b42be85acda16fae0ceafcfe2adf05d48bb018b85bac8a4"
+      }
+    },
+    "SUV": {
+      "templateCode": "seoul-suv",
+      "regions": {
+        "bodyPanels": [
+          {
+            "shape": "rect",
+            "x0": 3.94,
+            "y0": 149.66,
+            "x1": 1020.06,
+            "y1": 385.97,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 0,
+            "y0": 291.45,
+            "x1": 1024,
+            "y1": 322.95,
+            "meshTag": "secondary"
+          },
+          {
+            "shape": "rect",
+            "x0": 783.75,
+            "y0": 39.38,
+            "x1": 815.26,
+            "y1": 149.66,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 413.54,
+            "y0": 39.38,
+            "x1": 452.92,
+            "y1": 149.66,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 78.77,
+            "y0": 39.38,
+            "x1": 110.28,
+            "y1": 149.66,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 66.95,
+            "y0": -3.94,
+            "x1": 823.14,
+            "y1": 43.32,
+            "meshTag": "body"
+          }
+        ],
+        "windows": [
+          {
+            "shape": "rect",
+            "x0": 82.71,
+            "y0": 39.38,
+            "x1": 807.38,
+            "y1": 149.66,
+            "meshTag": "protected-glass"
+          }
+        ],
+        "wheelArches": [
+          {
+            "shape": "circle",
+            "cx": 850.71,
+            "cy": 385.97,
+            "radius": 141.78,
+            "meshTag": "protected-wheel"
+          },
+          {
+            "shape": "circle",
+            "cx": 173.29,
+            "cy": 385.97,
+            "radius": 141.78,
+            "meshTag": "protected-wheel"
+          }
+        ],
+        "archTrims": [
+          {
+            "shape": "ring",
+            "cx": 850.71,
+            "cy": 385.97,
+            "r0": 141.78,
+            "r1": 153.6,
+            "color": "#34343C",
+            "meshTag": "protected-wheel"
+          },
+          {
+            "shape": "ring",
+            "cx": 173.29,
+            "cy": 385.97,
+            "r0": 141.78,
+            "r1": 153.6,
+            "color": "#34343C",
+            "meshTag": "protected-wheel"
+          }
+        ],
+        "lights": [],
+        "bumpers": [
+          {
+            "shape": "rect",
+            "x0": 0,
+            "y0": -3.94,
+            "x1": 23.63,
+            "y1": 385.97,
+            "meshTag": "protected-bumper",
+            "note": "뒤 범퍼"
+          },
+          {
+            "shape": "rect",
+            "x0": 1000.37,
+            "y0": -3.94,
+            "x1": 1024,
+            "y1": 385.97,
+            "meshTag": "protected-bumper",
+            "note": "앞 범퍼"
+          }
+        ],
+        "secondaryBands": [
+          {
+            "shape": "rect",
+            "x0": 0,
+            "y0": 291.45,
+            "x1": 1024,
+            "y1": 322.95,
+            "meshTag": "secondary"
+          }
+        ],
+        "shade": {
+          "top": 149.66,
+          "bottom": 385.97
+        }
+      },
+      "rawRgbaSha256": {
+        "body": "21fb0d2d6b0ab7b9589384b3f76e8d45d2b0f74e64774195b0f51f7a9cfd39fd",
+        "secondary": "a03d99267f4993d202db090f9f5af0bad03c28729a39bb17d5b42cbd108a0d32",
+        "protected": "6183cd771f21534038740248e2f86aa56c8908bb61c8a3165cd6241f2e790129",
+        "base": "d7ea712f313f20cfa495737f00dbe9810394de4a4b2d1c98206896817f232687"
+      }
+    },
+    "SPORTS": {
+      "templateCode": "seoul-sports",
+      "regions": {
+        "bodyPanels": [
+          {
+            "shape": "rect",
+            "x0": -3.94,
+            "y0": 252.06,
+            "x1": 634.09,
+            "y1": 448.98,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 594.71,
+            "y0": 307.2,
+            "x1": 1027.94,
+            "y1": 448.98,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 582.89,
+            "y0": 238.47,
+            "x1": 1024,
+            "y1": 324.73,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": -7.88,
+            "y0": 409.6,
+            "x1": 1031.88,
+            "y1": 441.11,
+            "meshTag": "secondary"
+          },
+          {
+            "shape": "rect",
+            "x0": 563.2,
+            "y0": 149.66,
+            "x1": 594.71,
+            "y1": 252.06,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 192.98,
+            "y0": 149.66,
+            "x1": 224.49,
+            "y1": 252.06,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": 220.55,
+            "y0": 118.15,
+            "x1": 551.38,
+            "y1": 149.66,
+            "meshTag": "body"
+          },
+          {
+            "shape": "rect",
+            "x0": -3.94,
+            "y0": 163.45,
+            "x1": 98.46,
+            "y1": 183.14,
+            "meshTag": "secondary"
+          }
+        ],
+        "windows": [
+          {
+            "shape": "rect",
+            "x0": 200.86,
+            "y0": 149.66,
+            "x1": 586.83,
+            "y1": 252.06,
+            "meshTag": "protected-glass"
+          }
+        ],
+        "wheelArches": [
+          {
+            "shape": "circle",
+            "cx": 866.46,
+            "cy": 401.72,
+            "radius": 126.03,
+            "meshTag": "protected-wheel"
+          },
+          {
+            "shape": "circle",
+            "cx": 181.17,
+            "cy": 401.72,
+            "radius": 126.03,
+            "meshTag": "protected-wheel"
+          }
+        ],
+        "archTrims": [
+          {
+            "shape": "ring",
+            "cx": 866.46,
+            "cy": 401.72,
+            "r0": 126.03,
+            "r1": 137.85,
+            "color": "#34343C",
+            "meshTag": "protected-wheel"
+          },
+          {
+            "shape": "ring",
+            "cx": 181.17,
+            "cy": 401.72,
+            "r0": 126.03,
+            "r1": 137.85,
+            "color": "#34343C",
+            "meshTag": "protected-wheel"
+          }
+        ],
+        "lights": [],
+        "bumpers": [
+          {
+            "shape": "rect",
+            "x0": -7.88,
+            "y0": 118.15,
+            "x1": 15.75,
+            "y1": 448.98,
+            "meshTag": "protected-bumper",
+            "note": "뒤 범퍼"
+          },
+          {
+            "shape": "rect",
+            "x0": 1008.25,
+            "y0": 118.15,
+            "x1": 1031.88,
+            "y1": 448.98,
+            "meshTag": "protected-bumper",
+            "note": "앞 범퍼"
+          }
+        ],
+        "secondaryBands": [
+          {
+            "shape": "rect",
+            "x0": -7.88,
+            "y0": 409.6,
+            "x1": 1031.88,
+            "y1": 441.11,
+            "meshTag": "secondary"
+          },
+          {
+            "shape": "rect",
+            "x0": -3.94,
+            "y0": 163.45,
+            "x1": 98.46,
+            "y1": 183.14,
+            "meshTag": "secondary"
+          }
+        ],
+        "shade": {
+          "top": 252.06,
+          "bottom": 448.98
+        }
+      },
+      "rawRgbaSha256": {
+        "body": "dcd9d7a25df33bddc59491a42d5a21cd5f0bcef475b8c28bbd172efb4b4d8a05",
+        "secondary": "556d1702b80e3df56b1da7f4f11e17655bd7706a2461c5386dd630e324a3cd74",
+        "protected": "2346122b1c9eb979cc05e7c07d6d2f7ccb881d69bd55f4a27d5d9291e22517a0",
+        "base": "6f7e56c121f7ea17f7fe8cc86262a83bb223a963296fbcdabbc382332d68b8d5"
+      }
+    }
+  }
+}

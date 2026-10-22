@@ -188,6 +188,33 @@ class IslandVehicleSyncTest {
         assertThat(next.path("s").stringValue()).isEqualTo("#ABCDEF");
         assertThat(next.path("f").stringValue()).isEqualTo("glossy");
         assertThat(next.path("k").stringValue()).isNotEqualTo(look.path("k").stringValue());
+        assertThat(next.has("art")).as("스티커 그림(cache)이 아직 없으면 색만").isFalse();
+
+        // 장착 preset 의 두 면 cache PNG(지금 차종 OPEN 으로 합성)가 붙으면 B 가 서명 주소 · 해시를 받는다 (원본 업로드 · 저장 키 아님)
+        long version = ((Number) patched.body().get("version")).longValue();
+        byte[] mask = com.ssafy.seoulisland.support.CustomizationFixtures.shared("templates/seoul-car/v1/body-mask.png");
+        String hash = "577193f56a9303ca0c4d22961a6975e272906f1be6b9b6d6bbd4d859f83b7053";
+        for (String side : List.of("left", "right")) {
+            String file = upload(a, mask);
+            Res put = api().send("PUT", "/api/v1/customizations/" + presetId + "/artifacts/" + side,
+                    Map.of("version", version, "fileId", file, "rawRgbaSha256", hash, "bodyClass", "OPEN"), a.session());
+            assertThat(put.status()).as("cache: %s", put.body()).isEqualTo(200);
+        }
+        JsonNode withArt = null;
+        for (int i = 0; i < 3 && (withArt == null || !withArt.has("art")); i++) {
+            withArt = cb.await("vehicle").path("v").path("tpl").path("look");
+        }
+        assertThat(withArt.path("art").path("l").path("h").stringValue()).isEqualTo(hash);
+        assertThat(withArt.path("art").path("r").path("u").stringValue()).startsWith("http");
+        String sourceKey = jdbc.queryForObject("SELECT storage_key FROM uploaded_files u JOIN vehicle_customization_artifacts a"
+                + " ON a.file_id = u.id WHERE a.customization_id = ?::uuid AND a.side = 'left'", String.class, presetId);
+        assertThat(withArt.toString()).as("저장 키는 보내지 않음").doesNotContain("\"" + sourceKey + "\"");
+    }
+
+    /** presign → PUT → finalize (CustomizationFixtures 와 같은 경로) */
+    private String upload(Member m, byte[] body) {
+        return new com.ssafy.seoulisland.support.CustomizationFixtures(api(), jdbc)
+                .upload(new com.ssafy.seoulisland.support.CustomizationFixtures.Player(m.session(), m.id()), body, "image/png");
     }
 
     @Test

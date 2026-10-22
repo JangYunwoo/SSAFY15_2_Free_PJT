@@ -58,6 +58,8 @@ const surfaceCache = new Map();
  * bodyMask: 1024×512 RGBA (template.masks.body) · reference: raycast 할 차체 (기본 makeBody)
  */
 export function decalSurfaceGeometry(manifest, bodyMask, side, reference = null) {
+  // 차종 템플릿(manifest.bodyClass)은 그 차종 차체에 붙이고 템플릿 코드별로 캐시한다 (차체 모양은 차종마다 하나)
+  const chassis = manifest.bodyClass && manifest.bodyClass !== 'OPEN' ? manifest.bodyClass : null;
   const key = `${manifest.templateCode}@${manifest.templateVersion}:${side}`;
   if (!reference && surfaceCache.has(key)) return surfaceCache.get(key);
   const S = manifest.surface3d, { width: W, height: H } = manifest.logicalSize;
@@ -65,7 +67,7 @@ export function decalSurfaceGeometry(manifest, bodyMask, side, reference = null)
   const n = new THREE.Vector3(...S.sides[side].normal);
   const uAxis = new THREE.Vector3(...S.uAxis), vAxis = new THREE.Vector3(...S.vAxis);
   const P = manifest.projection, origin = new THREE.Vector3(0, P.yFromV.origin, P.zFromU.origin);
-  const ref = reference ?? makeBody('#ffffff');
+  const ref = reference ?? (chassis ? makeChassisBody(chassis, '#ffffff') : makeBody('#ffffff'));
   ref.updateMatrixWorld(true);
   const targets = conformTargets(ref);
 
@@ -141,9 +143,11 @@ export function buildChassisColoredBody(bodyClass, grade, doc) {
  * 꾸민 차체 한 벌.
  * template: loadTemplate() 결과 · doc: Customization v1 · sides: { left, right } 합성 RGBA (compositeBoth)
  */
-export function buildCustomizedBody(template, doc, sides) {
+export function buildCustomizedBody(template, doc, sides, { grade = 'COMMON' } = {}) {
   const { manifest } = template;
-  const g = makeBody(doc.bodyColor);
+  // 차종 템플릿이면 그 차종 차체 (스티커 면은 그 차체에 raycast 해 둔 캐시) · 아니면 기존 seoul-car makeBody
+  const g = manifest.bodyClass && manifest.bodyClass !== 'OPEN'
+    ? makeChassisBody(manifest.bodyClass, doc.bodyColor, { secondary: doc.secondaryColor, grade }) : makeBody(doc.bodyColor);
   paintTagged(g, paintMaterial(doc.bodyColor, doc.finish), paintMaterial(doc.secondaryColor, doc.finish));
   for (const side of manifest.supportedSides) {
     if (!sides[side]) throw new Error(`${side} 면 합성 결과가 없어요`);
@@ -155,7 +159,7 @@ export function buildCustomizedBody(template, doc, sides) {
     g.add(mesh);
   }
   g.userData.customization = { templateCode: doc.templateCode, templateVersion: doc.templateVersion, bodyColor: doc.bodyColor,
-    secondaryColor: doc.secondaryColor, finish: doc.finish ?? 'matte' };
+    secondaryColor: doc.secondaryColor, finish: doc.finish ?? 'matte', bodyClass: manifest.bodyClass ?? 'OPEN', decals: doc.decals.length };
   return g;
 }
 

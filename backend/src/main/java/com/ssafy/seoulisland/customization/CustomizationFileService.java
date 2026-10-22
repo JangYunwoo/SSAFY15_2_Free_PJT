@@ -43,10 +43,13 @@ public class CustomizationFileService {
     private final ObjectStorage storage;
     private final StorageProperties storageProperties;
     private final GenerationProperties generation;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public CustomizationFileService(JdbcClient db, CustomizationStore store, CustomizationContract contract,
-            ObjectStorage storage, StorageProperties storageProperties, GenerationProperties generation) {
+            ObjectStorage storage, StorageProperties storageProperties, GenerationProperties generation,
+            org.springframework.context.ApplicationEventPublisher events) {
         this.db = db;
+        this.events = events;
         this.store = store;
         this.contract = contract;
         this.storage = storage;
@@ -174,6 +177,11 @@ public class CustomizationFileService {
         if (request == null || request.version() == null || request.fileId() == null || request.rawRgbaSha256() == null) {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "version · fileId · rawRgbaSha256 을 입력해 주세요.");
         }
+        String bodyClass = request.bodyClass() == null ? "OPEN" : request.bodyClass();
+        if (!ChassisFit.CLASSES.contains(bodyClass)) {
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "bodyClass 는 OPEN · KEI · SEDAN · SUV · SPORTS 입니다.",
+                    "field", "bodyClass");
+        }
         String claimed = request.rawRgbaSha256().trim().toLowerCase(Locale.ROOT);
         if (!claimed.matches("[0-9a-f]{64}")) {
             throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "rawRgbaSha256 은 SHA-256 hex 입니다.",
@@ -228,10 +236,15 @@ public class CustomizationFileService {
         insertServerFile(fileId, playerId, "CUSTOMIZATION_PREVIEW", key, body, width, height, null);
         db.sql("""
                 INSERT INTO vehicle_customization_artifacts (customization_id, side, template_version,
-                                                             customization_version, raw_rgba_sha256, file_id)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """).params(preset.id(), side, preset.templateVersion(), preset.version(), actual, fileId).update();
+                                                             customization_version, raw_rgba_sha256, file_id, body_class)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """).params(preset.id(), side, preset.templateVersion(), preset.version(), actual, fileId, bodyClass)
+                .update();
         storage.write(key, body, "image/png");
+        if (preset.id().equals(vehicle.activeCustomizationId())) {
+            // 장착 꾸미기의 스티커 그림이 생김 → 커밋 뒤 섬이 이 차 카드를 다시 보낸다 (다른 주민 화면의 스티커)
+            events.publishEvent(new CustomizationService.CustomizationChanged(vehicle.id()));
+        }
         return new ArtifactResponse(side, actual,
                 storage.presignDownload(key, storageProperties.previewUrlTtl()).toString());
     }

@@ -626,6 +626,86 @@ class VehicleCustomizationApiTest {
         assertThat(fx().get(me, "/api/v1/customizations/" + preset).child("preview").get("left")).isNull();
     }
 
+    // --- 차종 스티커 (로드맵 7단계) ---------------------------------------------
+
+    @Test
+    @DisplayName("꾸미기는 맞는 차종을 저장하고, 지금 차종에 안 맞는 장착 · 장착 preset 수정 · 차종 적용은 이유와 함께 409")
+    @SuppressWarnings("unchecked")
+    void 차종_스티커_호환() {
+        Player me = fx().newPlayer();
+        String vehicle = fx().baseVehicle(me);
+        String defaultId = activeId(me, vehicle);
+        jdbc.update("UPDATE players SET coin_balance = 100000 WHERE id = ?::uuid", me.id());
+        Res bought = fx().call(me, "POST", "/api/v1/me/vehicle-models/sports-common/purchase", null, key());
+        assertThat(bought.status()).as(bought.body().toString()).isEqualTo(201);
+
+        // 뒤쪽 높은 자리(오픈카 · 경차 · 세단 · SUV 차체 안, 스포츠카는 낮은 뒤 창에 가림)
+        Map<String, Object> high = data(vehicle);
+        Map<String, Object> star = stockDecal("star-01");
+        star.putAll(Map.of("x", 0.3, "y", 0.47, "scale", 0.08, "rotation", 0));
+        high.put("decals", List.of(star));
+        Res created = create(me, vehicle, high, "높은 별", false, key());
+        assertThat(created.status()).as(created.body().toString()).isEqualTo(201);
+        String highId = (String) created.body().get("customizationId");
+        assertThat(created.list("compatibleBodyClasses")).containsExactly("OPEN", "KEI", "SEDAN", "SUV");
+        assertThat(jdbc.queryForObject("SELECT compatible_body_classes FROM vehicle_customizations WHERE id = ?::uuid",
+                String.class, highId)).isEqualTo("OPEN,KEI,SEDAN,SUV");
+        assertThat(fx().get(me, "/api/v1/customizations/" + defaultId).list("compatibleBodyClasses"))
+                .containsExactly("OPEN", "KEI", "SEDAN", "SUV", "SPORTS");
+
+        // 오픈카에는 장착 가능 → 스포츠카 모델 적용은 막힘 (차종 그대로)
+        assertThat(activate(me, vehicle, highId, 1).status()).isEqualTo(200);
+        Res blocked = fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "sports-common"), null);
+        assertThat(blocked.status()).as(blocked.body().toString()).isEqualTo(409);
+        assertThat(blocked.code()).isEqualTo("CHASSIS_INCOMPATIBLE");
+        assertThat(String.valueOf(blocked.body().get("message"))).contains("스포츠카").contains("1번");
+        assertThat(jdbc.queryForObject("SELECT model_code FROM vehicle_instances WHERE owned_asset_id = ?::uuid",
+                String.class, vehicle)).isNull();
+
+        // 스티커 없는 기본 꾸미기로 바꾸면 스포츠카 적용 가능 → 이제 높은 별 장착은 막힘 (이유 · 차종 · 몇 번)
+        assertThat(activate(me, vehicle, defaultId, 1).status()).isEqualTo(200);
+        assertThat(fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "sports-common"), null)
+                .status()).isEqualTo(200);
+        Res refused = activate(me, vehicle, highId, 1);
+        assertThat(refused.status()).isEqualTo(409);
+        assertThat(refused.code()).isEqualTo("CHASSIS_INCOMPATIBLE");
+        Map<String, Object> details = (Map<String, Object>) refused.body().get("details");
+        assertThat(details).containsEntry("bodyClass", "SPORTS").containsEntry("decalIndex", 0).containsEntry("reason", "window");
+        assertThat(String.valueOf(refused.body().get("message"))).isEqualTo("스포츠카에는 스티커 1번이 창문에 가려져요.");
+        assertThat(activeId(me, vehicle)).isEqualTo(defaultId);
+
+        // 만들며 장착도 막히고 아무것도 생기지 않음 · 장착 preset 을 안 맞게 고쳐도 막히고 version 그대로
+        int before = count("SELECT count(*) FROM vehicle_customizations WHERE vehicle_asset_id = ?::uuid", vehicle);
+        assertThat(create(me, vehicle, high, "또 높은 별", true, key()).code()).isEqualTo("CHASSIS_INCOMPATIBLE");
+        assertThat(count("SELECT count(*) FROM vehicle_customizations WHERE vehicle_asset_id = ?::uuid", vehicle)).isEqualTo(before);
+        Res patch = fx().call(me, "PATCH", "/api/v1/customizations/" + defaultId, Map.of("version", 1, "data", withVehicle(high, vehicle)), null);
+        assertThat(patch.code()).isEqualTo("CHASSIS_INCOMPATIBLE");
+        assertThat(fx().get(me, "/api/v1/customizations/" + defaultId).body().get("version")).isEqualTo(1);
+        // 장착 안 한 preset 은 자유롭게 고칠 수 있다 (편집 중)
+        assertThat(fx().call(me, "PATCH", "/api/v1/customizations/" + highId, Map.of("version", 1, "name", "그대로"), null).status())
+                .isEqualTo(200);
+
+        // cache PNG 는 어느 차종으로 합성했는지 기록 (모르는 차종 400)
+        byte[] mask = CustomizationFixtures.shared("templates/seoul-car/v1/body-mask.png");
+        String hash = "577193f56a9303ca0c4d22961a6975e272906f1be6b9b6d6bbd4d859f83b7053";
+        String file = fx().upload(me, mask, "image/png");
+        assertThat(fx().call(me, "PUT", "/api/v1/customizations/" + defaultId + "/artifacts/left",
+                Map.of("version", 1, "fileId", file, "rawRgbaSha256", hash, "bodyClass", "TRUCK"), null).code())
+                .isEqualTo("INVALID_REQUEST");
+        assertThat(fx().call(me, "PUT", "/api/v1/customizations/" + defaultId + "/artifacts/left",
+                Map.of("version", 1, "fileId", file, "rawRgbaSha256", hash, "bodyClass", "SPORTS"), null).status()).isEqualTo(200);
+        Map<String, Object> left = (Map<String, Object>) fx().get(me, "/api/v1/customizations/" + defaultId).child("preview").get("left");
+        assertThat(left).containsEntry("bodyClass", "SPORTS");
+        // 내 차 목록에 지금 차종
+        assertThat(item(fx().get(me, "/api/v1/me/assets?type=VEHICLE"), vehicle)).containsEntry("bodyClass", "SPORTS");
+    }
+
+    private static Map<String, Object> withVehicle(Map<String, Object> data, String vehicle) {
+        Map<String, Object> copy = new LinkedHashMap<>(data);
+        copy.put("vehicleAssetId", vehicle);
+        return copy;
+    }
+
     // --- 도움 -----------------------------------------------------------------
 
     @Autowired
