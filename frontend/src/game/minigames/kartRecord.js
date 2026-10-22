@@ -1,4 +1,4 @@
-import { DEFAULT_MODE, DEFAULT_TRACK_ID, MODES, modeReward } from './kartTracks.js';
+import { DEFAULT_MODE, DEFAULT_TRACK_ID, MODES, isCustomTrack, modeReward } from './kartTracks.js';
 import { randomId } from '../../lib/secureCrypto.js';
 
 // ============================================================
@@ -6,7 +6,7 @@ import { randomId } from '../../lib/secureCrypto.js';
 //  - 회원: 상세 API 하나만 (일반 미니게임 submit 은 부르지 않음 → 보상 이중 지급 없음)
 //    성공하면 서버 result·reward·records 가 기준. 실패해도 결과 화면은 바로 띄우고 같은 raceId·key·body 로 재시도
 //  - 손님: 서버를 부르지 않음. 같은 보상 공식으로 이번 브라우저 세션의 결과·최고 기록·벨만 한 번 갱신
-//  - 연습 모드는 저장하지 않음 (기록·보상 없음)
+//  - 연습 모드 · 내가 그린 서킷은 저장하지 않음 (기록·보상 없음)
 // ============================================================
 
 const uuid = () => randomId();
@@ -43,6 +43,10 @@ export class KartRecorder {
     rec.finalized = true; rec.summary = summary; rec.inputMode = inputMode;
     rec.body = requestBody(rec, summary, inputMode);
     rec.localReward = modeReward(rec.body.mode, rec.body);
+    if (isCustomTrack(rec.body.trackId)) { // 내가 그린 서킷: 서버 카탈로그에 없으므로 기록·보상 없이 끝
+      rec.state = 'custom'; this.onChange?.(rec);
+      return rec;
+    }
     if (MODES[rec.body.mode] && !MODES[rec.body.mode].saved) { // 연습 · 멀티(서버 방이 기록·보상): 상세 기록 API 도 손님 기록도 건드리지 않음
       rec.state = MODES[rec.body.mode].multi ? 'multi' : 'practice'; this.onChange?.(rec);
       return rec;
