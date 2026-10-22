@@ -80,6 +80,7 @@
     "MULTIPLE_VEHICLES": { "status": 422, "worker": "user" },
     "VEHICLE_TOO_SMALL": { "status": 422, "worker": "user" },
     "NO_VEHICLE_FOUND": { "status": 422, "worker": "user" },
+    "VEHICLE_OCCLUDED": { "status": 422, "worker": "user", "reason": "cropped | blocked", "note": "차가 사진 밖으로 잘림 · 앞을 무언가 가려 차가 둘로 나뉨" },
     "JOB_TIMEOUT": { "status": 200, "worker": "infra", "retryable": true, "note": "job.error.code 로만 나온다. 서버 lease 만료 복구와 worker 자체 deadline 둘 다 이 코드" },
     "WORKER_INPUT_UNAVAILABLE": { "status": 200, "worker": "infra", "retryable": true },
     "WORKER_INTERNAL": { "status": 200, "worker": "infra", "retryable": true }

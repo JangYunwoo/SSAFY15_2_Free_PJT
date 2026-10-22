@@ -170,9 +170,9 @@ if (PHOTO) {
   const photo = await readFile(new URL('fixtures/photos/red-car.jpg', SHARED));
   const file = await uploadImage(new Blob([photo], { type: 'image/jpeg' }));
   const akey = randomUUID();
-  const accepted = await api.analyzeImage({ fileId: file.fileId, vehicleAssetId: assetId, templateCode: 'seoul-car', templateVersion: 1 }, akey);
+  const accepted = await api.analyzeImage({ fileId: file.fileId, vehicleAssetId: assetId, templateCode: 'seoul-car', templateVersion: 1, rightsConfirmed: true }, akey);
   ok(accepted.status === 'QUEUED' && accepted.attempt === 1, '202 QUEUED');
-  const replay = await api.analyzeImage({ fileId: file.fileId, vehicleAssetId: assetId, templateCode: 'seoul-car', templateVersion: 1 }, akey);
+  const replay = await api.analyzeImage({ fileId: file.fileId, vehicleAssetId: assetId, templateCode: 'seoul-car', templateVersion: 1, rightsConfirmed: true }, akey);
   ok(replay.jobId === accepted.jobId, '같은 키는 같은 작업');
   const seen = new Set();
   const { promise } = api.watchAnalysisJob(accepted.jobId, (j) => seen.add(j.status));

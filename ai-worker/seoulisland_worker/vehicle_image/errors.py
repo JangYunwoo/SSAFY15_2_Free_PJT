@@ -24,6 +24,7 @@ MAX_MESSAGE_CHARS = 500
 
 USER_CODES = frozenset({
     "UNSUPPORTED_IMAGE", "IMAGE_QUALITY_TOO_LOW", "MULTIPLE_VEHICLES", "VEHICLE_TOO_SMALL", "NO_VEHICLE_FOUND",
+    "VEHICLE_OCCLUDED",
 })
 INFRA_CODES = frozenset({"JOB_TIMEOUT", "WORKER_INPUT_UNAVAILABLE", "WORKER_INTERNAL"})
 
@@ -44,6 +45,9 @@ _MESSAGES: dict[tuple[str, str | None], str] = {
     ("MULTIPLE_VEHICLES", None): "사진에 차가 여러 대 있어요. 차 한 대만 나오게 찍어 주세요.",
     ("VEHICLE_TOO_SMALL", None): "차가 너무 작게 나왔어요. 차가 사진을 가득 채우도록 가까이에서 찍어 주세요.",
     ("NO_VEHICLE_FOUND", None): "사진에서 차를 찾지 못했어요. 배경이 단순한 곳에서 차 옆모습을 찍어 주세요.",
+    ("VEHICLE_OCCLUDED", None): "차의 일부가 가려졌어요. 차 전체가 보이게 다시 찍어 주세요.",
+    ("VEHICLE_OCCLUDED", "cropped"): "차가 사진 밖으로 잘렸어요. 앞뒤 범퍼까지 다 나오게 찍어 주세요.",
+    ("VEHICLE_OCCLUDED", "blocked"): "차 앞을 무언가 가리고 있어요. 가리는 것 없이 찍어 주세요.",
     ("JOB_TIMEOUT", None): "분석이 너무 오래 걸렸어요. 잠시 뒤 다시 시도해 주세요.",
     ("WORKER_INPUT_UNAVAILABLE", None): "사진을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.",
     ("WORKER_INTERNAL", None): "분석 중 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.",

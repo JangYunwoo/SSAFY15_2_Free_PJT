@@ -12,9 +12,10 @@
 | 5 | 실제 주행 성능 검증·튜닝 | 완료 (main 머지됨 834bef8) | 아래 §5 | [!193](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/193) · `feat/vehicle-driving-tuning` |
 | 6 | 모든 차종 색상·재질 | 완료 (main 머지됨 09fb59e) | 아래 §6 | [!195](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/195) · `feat/vehicle-materials-by-chassis` |
 | 7 | 모든 차종 스티커·그림 | 완료 (main 머지됨 9058ede) | 아래 §7 | [!196](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/196) · `feat/vehicle-decals-by-chassis` |
-| 8 | 차량 편집기 통합 | 리뷰 대기 | 아래 §8 | `feat/vehicle-editor-integration` |
-| 9~14 | 사진 업로드 안정화 ~ 카트 마감 | 미착수 | — | — |
-| 15 | 카트 트랙·싱글 모드 확장 | 리뷰 대기 | 아래 §15 | [!198](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/198) · `feat/kart-tracks-and-modes` |
+| 8 | 차량 편집기 통합 | 완료 (main 머지됨 a1fad4e) | 아래 §8 | [!199](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/199) · `feat/vehicle-editor-integration` |
+| 9 | 자동차 사진 업로드 안정화 | 리뷰 대기 | 아래 §9 | `feat/vehicle-photo-pipeline-hardening` |
+| 10~14 | 사진→서울섬풍 디자인 ~ 카트 마감 | 미착수 | — | — |
+| 15 | 카트 트랙·싱글 모드 확장 | 완료 (main 머지됨 af19700) | 아래 §15 | [!198](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/198) · `feat/kart-tracks-and-modes` |
 | 16~19 | 오픈월드 레이스 ~ 아이템전·시즌 | 진행 중 (별도 작업) | — | — |
 
 ## 4단계: 실제 차량 5종 외형 (2026-10-22)
@@ -318,3 +319,52 @@ DB · 새 API 없음(목록 응답 필드 추가만).
 - 트랙 배경은 같은 소품(라바콘·나무·시험장 건물)을 재배치한 것이고 트랙별 고유 장식은 없다.
 - 타임어택은 보상이 없다(혼자 늘 1위라 순위 보상 파밍 방지). 고스트·랭킹은 17단계.
 - 서버는 여전히 물리를 재현하지 않는다. 범위·모순 + 트랙별 최소 랩만 본다(17단계에서 체크포인트 구간 검증 추가 예정).
+
+## 9단계: 자동차 사진 업로드 안정화 (2026-10-22)
+
+시작 전 점검(프런트 · 백엔드 · worker): 형식 제한 · worker 품질/여러 대/너무 작음 판정 · worker 작업 사본의 EXIF 제거 · 재시도/시간 초과 · 실패가 꾸미기를 바꾸지 않음은 이미 있었다. 아래 빈 곳만 채웠다.
+
+### 사용자에게 보이는 변화
+
+- **올릴 권리 확인**: "내가 찍었거나 올려도 되는 사진이에요" 를 체크해야 사진을 올릴 수 있고, 서버도 확인값이 없으면 접수하지 않는다(확인 시각 기록).
+- **올리기 전 검사**: 형식(JPG · PNG · WebP) · 파일 이름 확장자 · 10MB · 짧은 변 256px · 1600만 화소를 브라우저에서 먼저 보고 바로 알려 준다. 서버도 접수할 때 해상도 · 화소를 다시 본다(예전에는 worker 까지 가서야 실패).
+- **사진 정보 지우기**: 서버에 보관되는 원본에서도 EXIF · GPS(위치) · 카메라 정보 · XMP · 글 메타데이터를 지운다. 사진이 누워 보이지 않도록 방향 정보만 남긴다. 픽셀은 다시 압축하지 않는다.
+- **가림 · 잘림 오류**: "차가 사진 밖으로 잘렸어요"(cropped) · "차 앞을 무언가 가리고 있어요"(blocked) 를 따로 알려 준다. 여러 대 · 흐림 · 어두움 · 밝음 · 너무 작음 · 배경 구분 실패도 원인별 문구.
+- **새로고침 · 재접속 복구**: 사진 분석 칸을 열면 서버의 가장 최근 분석(하루 안)을 다시 찾아 진행 중이면 이어서 보고, 끝났으면 결과 · 실패 이유를 보여 준다(예전: 같은 페이지에서만 기억).
+- **원본 지우기**: 끝난 분석의 "올린 사진 지우기" 로 원본을 바로 지운다(후보는 남음, 지운 뒤 재시도는 막힘). 안 지워도 다시 쓸 일이 없으면 1시간 뒤 정리된다(예전 7일).
+- 실패 · 시간 초과 · 취소 화면에 "지금 꾸미기와 타는 차는 그대로예요" 를 보여 준다.
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `backend/.../customization/PhotoMetadataStripper.java` (신규) | JPEG(APP1 Exif/XMP · APP3~13 · APP15 · COM 제거, 방향만 든 최소 EXIF) · PNG(eXIf/tEXt/zTXt/iTXt/tIME) · WebP(EXIF/XMP 청크, VP8X 플래그 · RIFF 크기) — 바이트만 걷어냄 |
+| `backend/.../customization/CustomizationFileService.java` | `stripPhotoMetadata`: 새 저장 키에 쓰고 파일 행(키 · 크기 · checksum) 갱신, 커밋 뒤 옛 객체 · 롤백 시 새 객체 삭제 |
+| `backend/.../customization/VehicleImageJobService.java` · `Controller` · `Dtos` | 접수: `rightsConfirmed` 필수 · 해상도/화소 검사(`too-small` · `too-many-pixels`) · 원본 정리. `GET /jobs/latest`(새로고침 복구, 없으면 204) · `DELETE /jobs/{id}/source`(끝난 분석만, 다른 기능이 같은 업로드를 쓰면 그 보존 규칙) · 재시도는 원본이 지워졌으면 `JOB_NOT_RETRYABLE`(`source-deleted`) |
+| `backend/.../generation/ops/RetentionCleanup.java` | 다시 쓸 일 없는 분석 원본(진행 중 · 재시도 가능 실패/시간 초과가 없고, 3D 생성 입력 · 내 그림 스티커 원본 · 그린 탈것이 쓰지 않음)은 1시간 뒤 만료 |
+| `V49__vehicle_image_consent.sql` | `vehicle_image_jobs.rights_confirmed_at` · `source_metadata_stripped` (추가만) |
+| `ai-worker/.../vehicle_image/segment.py` · `errors.py` | `VEHICLE_OCCLUDED`: cropped = 한쪽 옆 테두리에만 있는 색이 높이의 25% 넘게 이어짐(배경은 테두리를 둘러쌈) 또는 차 윤곽이 옆 끝에 30% 넘게 닿음 · blocked = 높이가 겹치고 틈이 좁은 두 덩어리가 각각은 차 비율이 아니고 합치면 차 한 대 비율(진짜 두 대는 합쳐서 훨씬 넓음) |
+| `shared/vehicle-customization/contract.v1.json` · `tools/build_photo_fixtures.py` · `fixtures/photos/cropped-car.jpg` · `blocked-car.jpg` | 오류 코드 추가, 새 정답 사례 2개 (기존 사진 바이트 불변) |
+| `frontend/src/components/vehicleCustomization/PhotoAnalysis.jsx` · `imageFiles.js` | 권리 체크 · 올리기 전 검사(`photoProblem`) · 서버 최근 분석 복구 · 사진 지우기 · 계정 전환 오류는 조용히 버림 |
+| `frontend/src/vehicle/customizationApi.js` | 새 API · 원인별 문구 · **버그 수정**: 상태 감시가 계정 전환(`SESSION_CHANGED`, status 0)을 일시적 네트워크 오류로 보고 계속 묻던 것 → 바로 멈춤 |
+
+API: 접수 본문 `rightsConfirmed` 가 필수가 됐다(예전 클라이언트는 400 — 같은 MR 의 프런트 · 스모크 스크립트가 보냄). 새 엔드포인트 2개, 새 오류 코드 1개, 마이그레이션 V49.
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| backend `VehicleImageJobApiTest` (+7) | 권리 확인 400 / 기록 · 원본 메타데이터 제거(새 객체 · checksum · 방향 6 · 최소 EXIF · 같은 픽셀 · 옛 객체 삭제 · worker 가 새 checksum 받음) · 접수 단계 해상도 거절 · 최근 분석 / 204 / 남의 것 안 보임 · 실패 · 시간 초과 · 취소 · 가림 실패 뒤 꾸미기 · 장착 그대로 · 원본 지우기(진행 중 409 · 지운 뒤 재시도 source-deleted · 남의 것 404) · 끝난 원본 1시간 / 재시도 가능 원본 그대로 |
+| backend `PhotoMetadataStripperTest` (3) | JPEG · PNG(tEXt) · 패스스루 · 두 번 걷어도 같음 · 같은 픽셀 |
+| backend 전체 `./gradlew test` (15단계 머지 뒤 main 위) | 614 통과 (실패 · 오류 0) |
+| worker 전체 (임시 venv) | 291 통과 — 새 정답 사례 cropped-car · blocked-car 포함, 기존 two-cars 는 그대로 MULTIPLE_VEHICLES |
+| `tests/vehiclePhotoPipeline.test.js` (4) | 올리기 전 검사 표 · 원인별 문구(계약의 user 코드 전부 문구 있음) · 권리 확인 · 최근 분석(204 = 없음) · 원본 지우기 경로 · 계정 전환 시 감시가 멈추고 늦은 진행률을 적용하지 않음 |
+| `npm test` 전체 | 642 중 641 (기존 도로 계획 시간 측정 1건) |
+| `npm run build` · 스모크 (`e2e-drawn-vehicle.mjs --headless`) | 성공 · 23/23 |
+| 실서버 사진 스모크 (`SMOKE_PHOTO=1 smoke-vehicle-customization.mjs`) | 미실행 (로컬 백엔드 자격 증명 필요) — 스크립트는 `rightsConfirmed` 를 보내도록 고침 |
+
+### 알려진 제한
+
+- 로고 · 번호판 · 얼굴: 후보는 색 · 마감 · 기본 스티커(stock)만 담고 사진 픽셀을 디자인에 옮기지 않는다(worker · 서버가 upload 스티커를 거절). 사진 안에서 번호판 등을 찾아 지우는 검출은 없다 — 원본은 끝나면 1시간 안에 지워진다.
+- 가림 판정은 규칙 기반이다(사람 · 기둥이 차와 같은 색이면 못 잡을 수 있음). 사진에 따라 "여러 대" · "차를 찾지 못함" 으로 나올 수 있다.
+- 3D 생성(`generationApi.watchJob`)의 상태 감시도 같은 계정 전환 판정을 쓰는지는 이번 범위 밖이라 확인만 필요 (13단계 출시 검증 항목).

@@ -33,7 +33,7 @@ test('base-vehicle grant, create, clone and analyze send an Idempotency-Key', as
   assert.equal(reqs[1].headers['Idempotency-Key'], 'key-1');
   assert.deepEqual(reqs[1].body, { vehicleAssetId: VEHICLE, data: doc, activate: true, name: '빨간 줄무늬' });
   assert.deepEqual(reqs[2].body, { name: '복사본' });
-  assert.deepEqual(reqs[3].body, { fileId: 'f-1', vehicleAssetId: VEHICLE, templateCode: 'seoul-car', templateVersion: 1 });
+  assert.deepEqual(reqs[3].body, { fileId: 'f-1', vehicleAssetId: VEHICLE, templateCode: 'seoul-car', templateVersion: 1, rightsConfirmed: false }); // 9단계: 권리 확인 (없으면 false → 서버 400)
   assert.notEqual(reqs[0].headers['Idempotency-Key'], reqs[2].headers['Idempotency-Key']);
 });
 

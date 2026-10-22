@@ -29,6 +29,8 @@ import tools.jackson.databind.JsonNode;
  * GET  /api/v1/vehicle-images/jobs/{jobId}        -> 200 상태·후보
  * POST /api/v1/vehicle-images/jobs/{jobId}/retry  -> 202 재접수
  * POST /api/v1/vehicle-images/jobs/{jobId}/cancel -> 200 취소
+ * GET  /api/v1/vehicle-images/jobs/latest         -> 200 가장 최근 분석 (하루 안) · 204 없음  (9단계: 새로고침 복구)
+ * DELETE /api/v1/vehicle-images/jobs/{jobId}/source -> 204 원본 사진 지우기 (끝난 분석만)
  * </pre>
  */
 @RestController
@@ -64,5 +66,18 @@ public class VehicleImageJobController {
     @PostMapping("/jobs/{jobId}/cancel")
     public JobCancelled cancel(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID jobId) {
         return jobs.cancel(me.playerId(), jobId);
+    }
+
+    /** 새로고침 복구: 내 가장 최근 분석 (하루 안). 없으면 204 */
+    @GetMapping("/jobs/latest")
+    public ResponseEntity<JobResponse> latest(@CurrentPlayer PlayerPrincipal me) {
+        return jobs.latest(me.playerId()).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** 끝난 분석의 원본 사진 지우기 (결과 후보는 남음). 진행 중이면 409 */
+    @org.springframework.web.bind.annotation.DeleteMapping("/jobs/{jobId}/source")
+    public ResponseEntity<Void> deleteSource(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID jobId) {
+        jobs.deleteSource(me.playerId(), jobId);
+        return ResponseEntity.noContent().build();
     }
 }
