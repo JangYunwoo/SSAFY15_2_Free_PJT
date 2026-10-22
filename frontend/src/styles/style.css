@@ -772,6 +772,9 @@ button.lotto-ball:hover { opacity: 0.85; }
 .kart-multi-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .kart-multi-title { font-weight: 800; }
 .kart-multi-error { color: #ffb4b4; font-weight: 700; }
+/* 19단계 대회 · 시즌 */
+.race-events { margin-top: 8px; display: grid; gap: 4px; font-size: 13px; }
+.race-event { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 #ride { position: absolute; left: 50%; top: 126px; transform: translateX(-50%); padding: 6px 10px 6px 16px; font-size: 17px; }
 #ride span { background: #3CB44A; color: #fff; border-radius: 999px; padding: 2px 12px; font-size: 15px; }
 

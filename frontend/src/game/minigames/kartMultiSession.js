@@ -2,6 +2,7 @@ import { gridPoses, project } from './kartTrack.js';
 import { MULTI, ROOM_KINDS, InterpBuffer, Reporter } from './kartMulti.js';
 import { KartRoomClient } from './kartRoomClient.js';
 import { TRACK_DEFS } from './kartTracks.js';
+import { ITEM_LABEL } from './kartItems.js';
 
 // ============================================================
 //  카트 미니게임 안의 멀티 레이스 진행 (18단계 · kart.js 연결부)
@@ -46,8 +47,12 @@ export class KartMultiSession {
 
   onRoom(room) {
     const before = this.room?.phase;
+    if (this.room?.id !== room.id) this.lastEvent = Math.max(0, ...(room.events ?? []).map((e) => e.id)); // 새 방: 지난 이벤트는 건너뜀
     this.room = room;
     if (this.game.race && room.track !== this.game.race.track.id) { this.game.switchTrack?.(room.track); return; }
+    // 19단계 아이템전: 새 서버 이벤트만 한 번씩 (id 오름차순)
+    const names = Object.fromEntries(room.players.map((p) => [p.id, p.nickname]));
+    for (const e of room.events ?? []) if (e.id > (this.lastEvent ?? 0)) { this.lastEvent = e.id; this.game.multiItem?.(e, room.me, names); }
     this.clockSkew = room.serverTime - Date.now();
     const st = room.serverTime / 1000;
     for (const p of room.players) {
@@ -62,6 +67,8 @@ export class KartMultiSession {
   onSnap(m) { this.game.multiSnap?.(m); this.snaps = (this.snaps || 0) + 1; }
 
   // kart.js step 에서 프레임마다 (달리는 중일 때만 보고)
+  useItem() { if (this.racing && this.room?.kind === 'ITEM' && this.me?.item) this.client.useItem(); }
+
   report(dt, kart) { if (!this.racing || this.me?.finished) return; const msg = this.reporter.tick(dt, kart); if (msg) this.client.position(msg); }
 
   // 다른 카트 자세 (서버 시각 − 100ms)
@@ -83,7 +90,7 @@ export class KartMultiSession {
     if (!r) return null;
     const left = Math.max(0, MULTI.duration - (r.elapsed || 0));
     return { phase: r.phase, rank: me?.rank || 1, lap: Math.min(3, (me?.lap ?? 0) + 1), timeLeft: left, countdown: r.countdown,
-      rankText: `${me?.spectator ? '관전' : `${me?.rank || '-'}위`} / ${r.players.filter((p) => !p.spectator).length}명` };
+      rankText: `${me?.spectator ? '관전' : `${me?.rank || '-'}위`} / ${r.players.filter((p) => !p.spectator).length}명${r.kind === 'ITEM' ? ` · ${me?.item ? `${ITEM_LABEL[me.item] ?? me.item} (Q)` : '아이템 없음'}${me?.shield ? ' · 🛡️' : ''}` : ''}` };
   }
 
   results() {
@@ -104,7 +111,7 @@ export class KartMultiSession {
     if (!r) {
       if (!this.deps.member()) return;
       const row = document.createElement('div'); row.className = 'kart-multi-row';
-      row.append(btn('랭킹전 방 만들기', () => this.create('RANKED'), 'green'), btn('친선전 방 만들기', () => this.create('FRIENDLY')), btn('새로고침', () => this.refresh()));
+      row.append(btn('랭킹전 방 만들기', () => this.create('RANKED'), 'green'), btn('친선전 방 만들기', () => this.create('FRIENDLY')), btn('아이템전 방 만들기', () => this.create('ITEM')), btn('새로고침', () => this.refresh()));
       el.appendChild(row);
       for (const it of this.list) {
         const row2 = document.createElement('div'); row2.className = 'kart-multi-row';

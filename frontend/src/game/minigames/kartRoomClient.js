@@ -56,6 +56,7 @@ export class KartRoomClient {
   send(message) { if (this.want && this.current() && this.socket?.readyState === 1) this.socket.send(JSON.stringify(message)); }
   ready(on) { this.send({ t: 'ready', ready: !!on }); }
   start() { this.send({ t: 'start' }); }
+  useItem() { this.send({ t: 'item' }); } // 19단계 아이템전: 효과는 서버 이벤트로 돌아옴
   position(msg) { this.send(msg); }
   close() { this.want = false; this.seq++; this.timers.clearTimeout?.(this.retryTimer); const s = this.socket; this.socket = null; if (s) { s.onclose = null; s.close(); } }
   async leave() {

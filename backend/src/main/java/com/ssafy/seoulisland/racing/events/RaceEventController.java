@@ -1,0 +1,61 @@
+package com.ssafy.seoulisland.racing.events;
+
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
+import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+
+/**
+ * 19단계 대회 · 시즌 (회원).
+ * <pre>
+ * GET  /api/v1/race-cups                     열린 일일·주간 대회 + 지난 대회(보상 받기)
+ * POST /api/v1/race-cups/{key}/claim         끝난 대회 보상 (한 번)
+ * GET  /api/v1/race-seasons/current          켜진 시즌 · 상위 10 · 내 순위
+ * GET  /api/v1/race-seasons/{id}/results     끝난 시즌 최종 순위 (보존)
+ * GET  /api/v1/me/race-badges                내 시즌 배지
+ * POST /api/v1/admin/race-seasons            시즌 만들기 (운영자)
+ * POST /api/v1/admin/race-seasons/{id}/activate · /end
+ * </pre>
+ */
+@RestController
+public class RaceEventController {
+    private final RaceCupService cups;
+    private final RaceSeasonService seasons;
+
+    public RaceEventController(RaceCupService cups, RaceSeasonService seasons) {
+        this.cups = cups;
+        this.seasons = seasons;
+    }
+
+    @GetMapping("/api/v1/race-cups")
+    Map<String, Object> cups(@CurrentPlayer PlayerPrincipal me) { return cups.current(me.playerId()); }
+
+    @PostMapping("/api/v1/race-cups/{key}/claim")
+    Map<String, Object> claim(@CurrentPlayer PlayerPrincipal me, @PathVariable String key) { return cups.claim(me.playerId(), key); }
+
+    @GetMapping("/api/v1/race-seasons/current")
+    Map<String, Object> current(@CurrentPlayer PlayerPrincipal me) { return seasons.current(me.playerId()); }
+
+    @GetMapping("/api/v1/race-seasons/{id}/results")
+    Map<String, Object> results(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) { return seasons.results(me.playerId(), id); }
+
+    @GetMapping("/api/v1/me/race-badges")
+    Map<String, Object> badges(@CurrentPlayer PlayerPrincipal me) { return Map.of("badges", seasons.badges(me.playerId())); }
+
+    @PostMapping("/api/v1/admin/race-seasons")
+    Map<String, Object> create(@CurrentPlayer PlayerPrincipal me, @RequestBody RaceSeasonService.CreateSeason body) { return seasons.create(me.accountId(), body); }
+
+    @PostMapping("/api/v1/admin/race-seasons/{id}/activate")
+    Map<String, Object> activate(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) { return seasons.activate(me.accountId(), id); }
+
+    @PostMapping("/api/v1/admin/race-seasons/{id}/end")
+    Map<String, Object> end(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) { return seasons.end(me.accountId(), id); }
+
+}

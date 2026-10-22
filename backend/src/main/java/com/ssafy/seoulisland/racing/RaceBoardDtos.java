@@ -12,8 +12,9 @@ public final class RaceBoardDtos {
     public record Board(String kind, String key, String mode, String rule, String scope) {
     }
 
+    /** badge = 시즌 꾸미기 배지 이모지(19단계, 가장 최근 것 · 없으면 null). 성능과 무관 */
     public record Row(int rank, String nickname, double time, Double bestLap, String vehicle, boolean me, boolean ghost,
-            UUID raceId) {
+            UUID raceId, String badge) {
     }
 
     public record Page(Board board, int page, int size, long total, List<Row> rows, Row mine) {

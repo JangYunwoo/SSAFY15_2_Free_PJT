@@ -17,13 +17,13 @@
 | 10 | 사진을 서울섬풍 디자인으로 | 완료 (main 머지됨 b1a28c9) | 아래 §10 | [!209](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/209) · `feat/vehicle-photo-to-game-design` |
 | 11 | 미리보기·저장·장착 통합 | 완료 (main 머지됨, !222 와 함께 7642bf7) | 아래 §11 | [!218](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/218) · `feat/vehicle-design-persistence` |
 | 12 | 디자인 거래 · 멀티플레이 외형 동기화 | 완료 (main 머지됨 7642bf7) | 아래 §12 | [!222](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/222) · `feat/vehicle-market-multiplayer-sync` |
-| 13 | 차량 시스템 출시 검증 | 리뷰 대기 | 아래 §13 · [보고서](../qa/vehicle-release-report.md) | `test/vehicle-release-gate` |
+| 13 | 차량 시스템 출시 검증 | 완료 (main 머지됨 085f74e, [!231](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/231)) | 아래 §13 · [보고서](../qa/vehicle-release-report.md) | `test/vehicle-release-gate` |
 | 14 | 기존 카트 레이스 완성도 마감 | 미착수 | — | — |
 | 15 | 카트 트랙·싱글 모드 확장 | 완료 (main 머지됨 af19700) | 아래 §15 | [!198](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/198) · `feat/kart-tracks-and-modes` |
 | 16 | 서울섬 오픈월드 도로 레이스 | 완료 (main 머지됨 4c927c0) | 아래 §16 | [!212](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/212) · `feat/open-world-road-races` |
-| 17 | 레이스 랭킹·고스트 | 리뷰 대기 | 아래 §17 | [!220](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/220) · `feat/racing-leaderboard-ghost` |
-| 18 | 실시간 멀티플레이 레이스 | 리뷰 대기 (!220 다음에 머지) | 아래 §18 | [!221](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/221) · `feat/realtime-multiplayer-racing` |
-| 19 | 아이템전·대회·시즌 | 진행 중 (별도 작업) | — | — |
+| 17 | 레이스 랭킹·고스트 | 완료 (main 머지됨 84d5039) | 아래 §17 | [!220](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/220) · `feat/racing-leaderboard-ghost` |
+| 18 | 실시간 멀티플레이 레이스 | 완료 (main 머지됨 f7e83f4) | 아래 §18 | [!221](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/221) · `feat/realtime-multiplayer-racing` |
+| 19 | 아이템전·대회·시즌 | 리뷰 대기 | 아래 §19 | [!229](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/229) · `feat/racing-events-and-items` |
 
 ## 4단계: 실제 차량 5종 외형 (2026-10-22)
 
@@ -589,7 +589,7 @@ API: `GET/POST /api/v1/design-listings`, `DELETE /api/v1/design-listings/{id}`, 
 
 ## 18단계: 실시간 멀티플레이 레이스 (2026-10-22)
 
-17단계 MR(!220)이 아직 main 에 없어 `feat/racing-leaderboard-ghost` 위에 쌓았다(!220 먼저 머지).
+17단계(!220) 위에 쌓아 !220 → !221 순서로 머지했다.
 
 ### 사용자에게 보이는 변화
 
@@ -624,6 +624,43 @@ API: `GET/POST /api/v1/design-listings`, `DELETE /api/v1/design-listings/{id}`, 
 - 서버는 물리를 다시 돌리지 않고 "갈 수 있는 거리 · 트랙 안 · 속도 값" 만 본다. 그 안에서의 조작(예: 부스터 없이 부스터 속도)은 막지 못한다.
 - 방은 서버 한 대의 메모리에 있다(서버를 여러 대로 늘리면 방 공유가 필요).
 - 대기실은 카트 화면 아래 버튼 줄이라 방 이름을 정하거나 인원을 바꾸는 화면은 없다(기본 4명).
+
+## 19단계: 아이템전 · 대회 · 시즌 (2026-10-22)
+
+### 사용자에게 보이는 변화
+
+- 멀티 대기실에 `아이템전 방 만들기` 가 생겼다(모두 같은 성능 · 보상 없음 · 랭킹 제외). 트랙의 상자 자리를 지나면 🚀 부스터 · 🛡️ 방패 · 🎯 미사일 중 하나가 생기고 HUD 에 `🎯 미사일 (Q)` 처럼 보인다. Q 로 쓰면 서버가 효과를 정한다(미사일 = 바로 앞 순위 한 명이 1.2초 느려지고 빙글, 방패는 한 번 막음).
+- 카트 결과 화면(회원)에 대회 · 시즌 줄이 붙는다: `🏁 오늘의 대회`(그날 트랙 타임어택) · `🏆 이번 주 대회` · 내 순위 · 남은 시간, 끝난 대회는 `보상 받기`(1위 300 · 2~3위 150 · 4~10위 80 · 참가 20벨, 한 번만), 켜진 시즌 이름 · 트랙 · 상위 N 배지.
+- 시즌 상위 기록자는 배지(예: 🍁 가을 레이서)를 받고 랭킹 줄 닉네임 앞에 보인다. 성능은 바뀌지 않는다.
+- 운영자는 시즌을 만들고 켜고 끌 수 있다(API · 화면 없음).
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `KartRoomMatch` · `KartRoomService` | `ITEM` 방: 상자 4곳(20·45·70·90%) · 한 바퀴 한 번, seed 난수 `ITEM_ODDS` 1/3 씩(사람 정보 안 받음), `useItem` → 서버 이벤트(boost · shield · hit · blocked · miss · got), 남의 아이템은 `?`, 보상 0 |
+| `racing/events/RaceCupService` (신규) | 날짜로 정하는 일일 · 주간 대회(서울 시간 · 트랙 순환), 타임어택 기록 순위, 끝난 뒤 14일 안 보상 한 번(players 잠금 + `race_cup_claims` 유일 · 동시 요청 수렴) |
+| `racing/events/RaceSeasonService` · `RaceEventController` (신규) | 시즌 만들기 · 켜기(하나만) · 끝내기(최종 순위 보존 + 상위 N 배지), 현재 시즌 · 결과 · 내 배지, 운영자 확인(accounts.role) · CSRF 경로 추가 |
+| `V64__race_events_and_seasons.sql` | `kart_room_results.kind` 에 ITEM, `race_cup_claims`, `race_seasons`(켜짐 하나 부분 유일), `race_season_results`, `player_race_badges` |
+| `RaceBoardService` · `RaceBoardDtos` | 랭킹 줄에 최근 배지 이모지 |
+| `frontend/.../kartItems.js` (신규) · `kartMultiSession.js` · `kartRoomClient.js` · `kart.js` | 이벤트를 내 카트에만 적용(부스터 · 맞음 감속·회전), 이벤트 id 로 한 번씩, Q 로 사용, HUD 아이템 칸, 대기실 버튼 |
+| `RaceEvents.jsx` · `api/raceEventApi.js` · `RaceBoard.jsx` · `ResultScreen.jsx` · `engine.js` · `api/v1.js` | 대회 · 시즌 줄 · 보상 받기, 배지 표시, 운영자 시즌 경로 CSRF |
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| `tests/kartItems.test.js` (2) | 효과는 서버 이벤트로만(부스터 · 맞음 · 내가 쏜 건 나에게 영향 없음 · 방패), 클라이언트에 난수 없음, 이벤트 한 번씩 · 들어오기 전 이벤트 건너뜀, 아이템 없거나 기록전 방이면 사용 안 보냄 |
+| `npm test` 전체 | 713 중 712 통과. 실패 1건은 기존 `roadPlan.test.js` 도로 계획 시간 측정(벽시계, 단독 실행 통과) · `npm run build` 성공 |
+| backend `KartRoomItemTest`(4) · `KartRoomApiTest`(+아이템전 0코인 · 기록전 기록 그대로) · `RaceEventApiTest`(2) | 통과 |
+| backend 전체 `./gradlew test` | 통과 |
+| 브라우저 스모크 | 임시 Vite(5420) + `node scripts/kart-browser.mjs items --headless`(페이지 안 가짜 방): 대기실에 아이템전 버튼 → 아이템 받음 HUD "🎯 미사일 (Q)" → Q 사용 1회 전송 → 맞음 이벤트로 12.8 → 2.0 m/s · SPIN = 통과. 같은 방식 `multi` 통과. 회귀로 `tracks` 9/9 · `ghost` 3/3 다시 통과. 대회 · 시즌 화면은 로컬 백엔드를 띄울 수 없어 SpringBootTest 로 대신 |
+
+### 알려진 제한
+
+- 아이템전 상자는 보이는 3D 상자가 없다(HUD · 미니맵 없이 트랙 자리 규칙만). 다음 작업으로 상자 모형을 붙이면 된다.
+- 대회 보상 수령은 결과 화면에서만 열린다(대회 전용 화면 없음).
+- 시즌 운영 화면은 없고 API 로만 한다. 꾸미기 보상은 배지(랭킹 표시)뿐이고 카트 외형 꾸미기 아이템과는 연결하지 않았다(꾸미기 영역은 다른 작업 범위).
 
 ## 13단계: 차량 시스템 출시 검증 (2026-10-22)
 
