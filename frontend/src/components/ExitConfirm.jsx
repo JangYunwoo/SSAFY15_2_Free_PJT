@@ -3,11 +3,14 @@ import { createPortal } from 'react-dom';
 import { ui, useUi } from '../game/ui.js';
 import { DEFAULT_HUD_SCALE, HUD_SCALE_STEPS } from '../game/hudScale.js';
 
-const SCALE_LABELS = ['작게', '보통', '크게', '아주 크게', '최대'];
+const SCALE_LABELS = ['작게', '보통', '조금 크게', '크게', '아주 크게', '최대'];
 
 export default function ExitConfirm({ engine }) {
   const open = useUi((s) => s.exitConfirm);
   const scale = useUi((s) => s.hudScale);
+  // 단계 간격이 고르지 않아(110%) 슬라이더는 배율 대신 단계 번호로 움직인다.
+  const stepIndex = HUD_SCALE_STEPS.indexOf(scale);
+  const lastIndex = HUD_SCALE_STEPS.length - 1;
   const dialogRef = useRef(null);
   const cancelRef = useRef(null);
 
@@ -32,18 +35,18 @@ export default function ExitConfirm({ engine }) {
           <label id="hud-scale-label" htmlFor="hud-scale-slider">UI 크기</label>
           <div className="hud-scale-value">
             <output htmlFor="hud-scale-slider">{Math.round(scale * 100)}%</output>
-            <span>{SCALE_LABELS[HUD_SCALE_STEPS.indexOf(scale)]}{scale === DEFAULT_HUD_SCALE ? ' · 기본' : ''}</span>
+            <span>{SCALE_LABELS[stepIndex]}{scale === DEFAULT_HUD_SCALE ? ' · 기본' : ''}</span>
           </div>
-          <button type="button" className="hud-scale-reset" aria-label="UI 크기를 기본 150%로 초기화" title="기본 150%로 초기화"
+          <button type="button" className="hud-scale-reset" aria-label={`UI 크기를 기본 ${Math.round(DEFAULT_HUD_SCALE * 100)}%로 초기화`} title={`기본 ${Math.round(DEFAULT_HUD_SCALE * 100)}%로 초기화`}
             onClick={() => ui.setHudScale(DEFAULT_HUD_SCALE)}>
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
         </div>
-        <div className="hud-scale-control" style={{ '--scale-fill': `${(scale - 1) * 100}%` }}>
+        <div className="hud-scale-control" style={{ '--scale-fill': `${(stepIndex / lastIndex) * 100}%` }}>
           <div className="hud-scale-ticks" aria-hidden="true">{HUD_SCALE_STEPS.map((step) => <i key={step} style={{ visibility: scale === step ? 'hidden' : undefined }} />)}</div>
-          <input id="hud-scale-slider" type="range" min="1" max="2" step="0.25" value={scale}
-            aria-valuetext={`${Math.round(scale * 100)}퍼센트, ${SCALE_LABELS[HUD_SCALE_STEPS.indexOf(scale)]}`}
-            aria-describedby="hud-scale-help" onChange={(event) => ui.setHudScale(event.currentTarget.valueAsNumber)} />
+          <input id="hud-scale-slider" type="range" min="0" max={lastIndex} step="1" value={stepIndex}
+            aria-valuetext={`${Math.round(scale * 100)}퍼센트, ${SCALE_LABELS[stepIndex]}`}
+            aria-describedby="hud-scale-help" onChange={(event) => ui.setHudScale(HUD_SCALE_STEPS[event.currentTarget.valueAsNumber])} />
         </div>
         <div className="hud-scale-stops" aria-label="UI 크기 단계">
           {HUD_SCALE_STEPS.map((step) => <button key={step} type="button" aria-pressed={scale === step}

@@ -11,13 +11,14 @@ export function onFarmIsland(x, z) {
   return ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1;
 }
 
-// 배가 섬을 한 바퀴 돌 수 있는 바다 띠 (섬 둘레 SEA_MARGIN 칸). 북쪽 끝이 강원 항로(z ≤ W(15)+RIVER_D)와 겹쳐 이어진다.
+// 배가 다니는 농장섬 바다: 서울섬 동쪽 해안(강원 항로와 같은 x ≥ W(75))부터 섬 둘레 SEA_MARGIN 칸까지.
+//  서울 해안에서 섬으로 곧장 건너갈 수 있고, 북쪽 끝이 강원 항로(z ≤ W(15)+RIVER_D)와 겹쳐 이어진다.
 const SEA_MARGIN = 12;
 export function isFarmSeaTile(m, k) {
   if (m.wk[k] !== WK.OUT) return false;
   const x = k % NX - HX, z = Math.floor(k / NX) - HZ;
   const { x: cx, z: cz, rx, rz } = FARM_ISLAND;
-  return ((x - cx) / (rx + SEA_MARGIN)) ** 2 + ((z - cz) / (rz + SEA_MARGIN)) ** 2 <= 1;
+  return x >= W(75) && x <= cx + rx + SEA_MARGIN && z >= cz - rz - SEA_MARGIN && z <= cz + rz + SEA_MARGIN;
 }
 
 // 선착장: 북쪽 해안 가운데에서 바다(−z) 쪽으로
