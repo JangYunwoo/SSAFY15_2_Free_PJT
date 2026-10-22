@@ -5,6 +5,7 @@
 // ============================================================
 import { lotteryApi } from '../api/lotteryApi.js';
 import { newKey } from '../api/v1.js';
+import { sha256Hex } from '../lib/secureCrypto.js';
 
 export class Lottery {
   constructor(api = lotteryApi) {
@@ -43,7 +44,7 @@ export function quickPick(n = 4, max = 20) {
 
 // 브라우저에서 seed 로 당첨 번호 다시 계산 (서버 LotteryRules.winningNumbers 와 같은 방법)
 export async function verifySeed(seed, n = 4, max = 20) {
-  const enc = new TextEncoder(), hex = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const enc = new TextEncoder(), hex = (s) => sha256Hex(enc.encode(s));
   const set = new Set();
   for (let i = 0; set.size < n; i++) set.add((parseInt((await hex(`${seed}:${i}`)).slice(0, 8), 16) % max) + 1);
   return { hash: await hex(seed), numbers: [...set].sort((a, b) => a - b) };

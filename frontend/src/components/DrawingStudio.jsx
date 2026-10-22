@@ -5,6 +5,7 @@ import FurnitureGenerationTest from './FurnitureGenerationTest.jsx';
 import { designApi, designConnected } from '../api/designApi.js';
 import { newKey } from '../api/v1.js';
 import { DRAWING_KINDS, drawingOwner, readDrawings, saveDrawing, readyDesign } from '../game/drawingDesigns.js';
+import { randomId } from '../lib/secureCrypto.js';
 
 export default function DrawingStudio({ kind, player, engine, onClose }) {
   const owner = drawingOwner(player), info = DRAWING_KINDS[kind];
@@ -37,7 +38,7 @@ export default function DrawingStudio({ kind, player, engine, onClose }) {
     const blob = await board.toBlob();
     const art = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(blob); });
     requestKey.current = null; applyKey.current = null; setJob(null);
-    return remember({ id: crypto.randomUUID(), kind, name, art, status: 'DRAFT' });
+    return remember({ id: randomId(), kind, name, art, status: 'DRAFT' });
   };
   const run = async (action) => {
     if (busy) return; setBusy(true); setMessage('');
