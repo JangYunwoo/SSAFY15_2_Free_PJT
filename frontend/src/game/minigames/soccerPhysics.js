@@ -1,7 +1,8 @@
 import * as CANNON from 'cannon-es';
+import rules from '../../../../shared/soccer-multiplayer.json' with { type: 'json' };
 
-export const BALL_RADIUS = 0.22;
-export const PITCH = { halfLength: 11, halfWidth: 7, goalHalfWidth: 1.7, goalDepth: 1.2, goalHeight: 1.3 };
+export const BALL_RADIUS = rules.ballRadius;
+export const PITCH = Object.freeze(rules.pitch);
 
 // A separate physics world for this minigame; the island keeps its own movement rules.
 export class SoccerPhysics {

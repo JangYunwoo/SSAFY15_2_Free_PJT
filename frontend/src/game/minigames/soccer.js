@@ -466,4 +466,10 @@ export class SoccerGame extends MiniGame {
     return rows;
   }
   start() { this.meta = this.constructor.meta; this.goalT = 0; super.start(); }
+  showIntro() {
+    super.showIntro();
+    const buttons = document.querySelector('#miniOverlay .gi-ctrl + .btn-row');
+    const solo = buttons?.querySelector('[data-on="0"]');if (solo) solo.firstChild.textContent = '혼자 플레이';
+    if (buttons && this.ctx.soccerMultiplayer) { const multi = document.createElement('button');multi.type = 'button';multi.className = 'btn big';multi.textContent = '함께 플레이 · 2~6명';multi.onclick = () => this.ctx.soccerMultiplayer();buttons.append(multi); }
+  }
 }
