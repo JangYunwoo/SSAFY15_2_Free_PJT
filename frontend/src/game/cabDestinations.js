@@ -3,7 +3,7 @@ import { onFarmIsland } from './farmIsland.js';
 import { PROPERTY_LOT_BY_CODE, propertyLotDoor } from '../data/propertyLots.js';
 
 export function propertyCabPlaces(properties) {
-  return (properties || []).filter(p=>p.status==='ACTIVE'&&['HOME','APARTMENT','SHOP'].includes(p.propertyClass)).map(p=>{
+  return (properties || []).filter(p=>p.status==='ACTIVE'&&['HOME','APARTMENT','FARMLAND'].includes(p.propertyClass)).map(p=>{
     const lot=PROPERTY_LOT_BY_CODE.get(p.parcelCode),door=lot?propertyLotDoor(lot):null;
     return {cat:'내 부동산',name:p.name,parcelId:p.parcelId,parcelCode:p.parcelCode,free:true,unplaced:!door,x:door?.x??null,z:door?.z??null};
   });

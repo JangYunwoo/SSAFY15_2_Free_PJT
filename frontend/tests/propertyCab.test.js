@@ -2,14 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { propertyCabPlaces, cabPlacesForProperties } from '../src/game/cabDestinations.js';
 
-test('only active owned homes, apartment units and shops get free property destinations',()=>{
+test('only active owned homes and apartment units get free property destinations',()=>{
   const result=propertyCabPlaces([
     {parcelId:'mine',parcelCode:'JONGNO-301',name:'301호',status:'ACTIVE',propertyClass:'APARTMENT'},
     {parcelId:'pending',parcelCode:'NEW-HOME',name:'새 주택',status:'ACTIVE',propertyClass:'HOME'},
+    {parcelId:'shop',status:'ACTIVE',propertyClass:'SHOP'},
+    {parcelId:'farm',parcelCode:'NODEUL-FARM',name:'내 텃밭',status:'ACTIVE',propertyClass:'FARMLAND'},
     {parcelId:'suspended',status:'SUSPENDED',propertyClass:'SHOP'},
     {parcelId:'garage',status:'ACTIVE',propertyClass:'SMALL_GARAGE'},
   ]);
-  assert.equal(result.length,2);
+  assert.equal(result.length,3);
   assert.equal(result[0].free,true);
   assert.equal(result[0].parcelId,'mine');
   assert.equal(result[0].unplaced,false);
@@ -17,6 +19,8 @@ test('only active owned homes, apartment units and shops get free property desti
   assert.equal(result[1].free,true);
   assert.equal(result[1].unplaced,true);
   assert.equal(result[1].x,null,'unplaced listings must not invent a world entrance');
+  assert.equal(result[2].free,true);
+  assert.equal(result[2].unplaced,true);
 });
 
 test('a purchased building is never duplicated as a paid landmark destination',()=>{

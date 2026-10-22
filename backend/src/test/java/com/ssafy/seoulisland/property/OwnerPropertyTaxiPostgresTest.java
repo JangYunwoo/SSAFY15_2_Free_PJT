@@ -32,16 +32,16 @@ class OwnerPropertyTaxiPostgresTest {
     UUID parcel(String code) {return db.sql("SELECT id FROM property_parcels WHERE parcel_code=?").param(code).query(UUID.class).single();}
     UUID buy(UUID a,String code) {return UUID.fromString(properties.purchase(a,parcel(code),UUID.randomUUID().toString()).body().get("propertyId").asText());}
     @Test void ownedTaxiIsFreeIdempotentAndDoesNotWriteZeroLedger() {
-        UUID a=account();buy(a,"JONGNO-301");
+        UUID a=account();buy(a,"GARDEN-HOME");
         String key=UUID.randomUUID().toString();
-        var first=taxi.ride(a,"종로 하늘아파트 301호",0,key,parcel("JONGNO-301"));
+        var first=taxi.ride(a,"종로 하늘아파트 301호",0,key,parcel("GARDEN-HOME"));
         assertThat(first.body().get("fare").asLong()).isZero();
-        assertThat(first.body().get("coinBalance").asLong()).isEqualTo(92000);
-        var replay=taxi.ride(a,"종로 하늘아파트 301호",0,key,parcel("JONGNO-301")).body();
+        assertThat(first.body().get("coinBalance").asLong()).isEqualTo(97500);
+        var replay=taxi.ride(a,"종로 하늘아파트 301호",0,key,parcel("GARDEN-HOME")).body();
         assertThat(replay.get("operationId").asText()).isEqualTo(first.body().get("operationId").asText());
-        assertThat(replay.get("coinBalance").asLong()).isEqualTo(92000);
+        assertThat(replay.get("coinBalance").asLong()).isEqualTo(97500);
         assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE reason_type='TAXI_FARE' AND player_id=(SELECT id FROM players WHERE account_id=?)").param(a).query(Long.class).single()).isZero();
-        assertThatThrownBy(()->taxi.ride(a,"다른 집",0,"not-owned",parcel("GARDEN-HOME"))).isInstanceOf(ApiProblem.class);
+        assertThatThrownBy(()->taxi.ride(account(),"다른 집",0,"not-owned",parcel("GARDEN-HOME"))).isInstanceOf(ApiProblem.class);
     }
     @Test void arbitraryZeroFareIsRejected() {
         assertThatThrownBy(()->taxi.ride(account(),"남산",0,"fake")).isInstanceOf(ApiProblem.class);
