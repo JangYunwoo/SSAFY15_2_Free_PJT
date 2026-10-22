@@ -286,18 +286,7 @@ JSON 글자 메시지, `t`가 종류예요. 서버는 받은 위치를 모아 �
   ```
 
   > 앞의 `/storage` 를 떼고 넘기므로 서명을 검사하지 않는 s3mock 에서만 맞아요. 진짜 S3·MinIO 로 바꾸면 스토리지 전용 서브도메인을 쓰세요
-- LLM NPC(랑이 · 몽실 사장)는 운영에서 GPU PC 의 [npc-relay](npc-relay/README.md) 가 `/internal/v1/npc-llm/` 로 질문을 가져가 답해요. nginx 가 이 경로를 백엔드로 넘기지 않으면 릴레이가 405 를 받고, 게임에서는 NPC 가 503 → "깜빡 졸았어" 같은 고정 대사로만 대답해요 (2026-10-22 운영에서 실제로 남). 같은 server 블록에 넣어 주세요
-
-  ```nginx
-  location /internal/v1/npc-llm/ {
-      proxy_pass http://127.0.0.1:8080;    # 백엔드 (경로 그대로 넘김)
-      proxy_set_header Host $host;
-      proxy_read_timeout 60s;              # 릴레이가 질문을 20초 동안 길게 기다림
-      client_max_body_size 16m;            # 녹음 · 목소리 (base64)
-  }
-  ```
-
-  > 밖에 열려도 `WORKER_CREDENTIALS` 의 worker 비밀값이 맞아야만 통과해요. 범위는 `npc-llm` 으로만 좁혀 두세요
+- LLM NPC(랑이 · 몽실 사장)는 운영에서 GPU PC 의 [npc-relay](npc-relay/README.md) 가 `/api/internal/v1/npc-llm/` 로 질문을 가져가 답해요. nginx 가 이미 넘기는 `/api/` 아래라서 nginx 를 따로 고칠 필요가 없어요 (`/internal/` 은 운영 nginx 가 안 넘겨서 405 → NPC 가 "깜빡 졸았어" 고정 대사만 하던 문제, 2026-10-22). 인증은 worker 자격(`WORKER_CREDENTIALS`)만 통과해요
 - 섬 상태는 서버 메모리에 있어서 백엔드는 **한 대**로 띄워야 해요 (여러 대면 서로 다른 섬이 됨)
 
 > 레거시 `/api` 데모는 아직 비밀번호 없이 이름으로만 구분해요. 새 기능은 전부 세션 로그인을 쓰는 `/api/v1` 에 만들고, 프론트 전환이 끝나면 레거시 경로를 걷어내요.
