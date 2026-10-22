@@ -1,4 +1,5 @@
 import { useUi } from '../game/ui.js';
+import RaceBoard from './RaceBoard.jsx';
 
 // 서울섬 도로 레이스 (16단계): 경기 중 HUD + 끝난 뒤 결과 카드
 const REASON = { finish: '완주', timeout: '시간 초과', teleport: '순간이동 감지 — 기록 무효', leftCar: '차에서 내림', leftWorld: '섬을 떠남', abandon: '포기' };
@@ -26,6 +27,7 @@ export default function RoadRaceHud({ engine }) {
           {res.reward != null && <p className="earn"><i className="coin" /> +<b>{res.reward}</b>벨 {res.state === 'saved' ? <small>(서버가 한 번만 지급)</small> : null}</p>}
           {res.best != null && <p>코스 최고 기록 <b>{sec(res.best)}</b>{res.newBest ? <em> 새 기록!</em> : null}</p>}
           <p className="sub">{SAVE[res.state]}</p>
+          {res.state === 'saved' && <RaceBoard board={{ kind: 'road', course: res.courseId }} />}
           <div className="btn-row">
             <button type="button" className="btn small" onClick={() => engine.openGarage?.('shop')}>🚗 벨로 새 차 사기</button>
             <button type="button" className="btn small green" onClick={() => engine.closeRoadRaceResult?.()}>닫기</button>

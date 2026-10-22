@@ -70,6 +70,7 @@ public class RoadRaceService {
                 .query(Long.class).optional().orElseThrow(() -> ApiV1Exception.of(ErrorCode.AUTH_REQUIRED));
         Optional<RoadRaceResponse> existing = findExisting(playerId, key, req.raceId(), hash);
         if (existing.isPresent()) return existing.get();
+        requireOwnedModel(playerId, req.vehicleModelCode());
 
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         OffsetDateTime at = now.atOffset(ZoneOffset.UTC);
@@ -138,6 +139,15 @@ public class RoadRaceService {
     private RoadRaceResponse replayOrConflict(Stored s, UUID raceId, String hash) {
         if (!hash.equals(s.hash()) || s.body() == null || !raceId.equals(s.raceId())) throw KartRaceException.conflict();
         return json.readValue(s.body(), RoadRaceResponse.class).asReplay();
+    }
+
+    /** 17단계 랭킹 공정성: 기록에 적은 성능 모델은 실제로 가진 모델이어야 한다 (없으면 기본 차 open-common). */
+    private void requireOwnedModel(UUID playerId, String modelCode) {
+        if (modelCode == null) return;
+        Boolean starter = db.sql("SELECT starter FROM vehicle_models WHERE model_code=?").param(modelCode).query(Boolean.class).optional().orElse(null);
+        boolean owned = starter != null && (starter || db.sql("SELECT EXISTS (SELECT 1 FROM player_vehicle_models WHERE player_id=? AND model_code=?)")
+                .params(playerId, modelCode).query(Boolean.class).single());
+        if (!owned) throw KartRaceException.invalid(List.of(new com.ssafy.seoulisland.kart.KartRaceDtos.FieldError("vehicleModelCode", "가지고 있지 않은 성능 모델입니다.")));
     }
 
     private record Stored(String hash, UUID raceId, String body) {

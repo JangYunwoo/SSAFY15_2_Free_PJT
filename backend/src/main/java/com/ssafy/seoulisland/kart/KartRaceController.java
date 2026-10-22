@@ -1,9 +1,13 @@
 package com.ssafy.seoulisland.kart;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,6 +18,9 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.kart.KartRaceDtos.FieldError;
 import com.ssafy.seoulisland.kart.KartRaceDtos.KartRaceResponse;
 import com.ssafy.seoulisland.kart.KartRaceDtos.TrackRecords;
+import com.ssafy.seoulisland.racing.RaceBoardDtos.Ghost;
+import com.ssafy.seoulisland.racing.RaceBoardDtos.GhostRequest;
+import com.ssafy.seoulisland.racing.RaceBoardDtos.GhostSaved;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
@@ -37,10 +44,12 @@ import tools.jackson.databind.json.JsonMapper;
 @RequestMapping("/api/v1")
 public class KartRaceController {
     private final KartRaceService races;
+    private final KartGhostService ghosts;
     private final ObjectReader reader;
 
-    public KartRaceController(KartRaceService races, JsonMapper json) {
+    public KartRaceController(KartRaceService races, KartGhostService ghosts, JsonMapper json) {
         this.races = races;
+        this.ghosts = ghosts;
         this.reader = json.readerFor(JsonNode.class)
                 .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
                 .with(StreamReadFeature.STRICT_DUPLICATE_DETECTION);
@@ -58,6 +67,18 @@ public class KartRaceController {
     @GetMapping("/kart-races/records")
     TrackRecords records(@CurrentPlayer PlayerPrincipal me) {
         return races.records(me.playerId());
+    }
+
+    /** 17단계: 내 타임어택 완주 한 판의 입력 trace 를 고스트로 저장 (같은 판 같은 내용 재전송은 replay, 다르면 409). */
+    @PutMapping("/kart-races/{raceId}/ghost")
+    GhostSaved saveGhost(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID raceId, @RequestBody GhostRequest body) {
+        return ghosts.save(me.playerId(), raceId, body);
+    }
+
+    /** from=me 내 최고 기록 고스트 · from=top 이 트랙 타임어택 1위 고스트. 없으면 404. */
+    @GetMapping("/kart-ghosts")
+    Ghost ghost(@CurrentPlayer PlayerPrincipal me, @RequestParam String track, @RequestParam(defaultValue = "me") String from) {
+        return ghosts.find(me.playerId(), track, from);
     }
 
     private JsonNode read(String body) {
