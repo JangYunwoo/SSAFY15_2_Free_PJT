@@ -9,6 +9,7 @@ final class PokerTable {
     final UUID id=UUID.randomUUID();
     final String name;
     final Random random;
+    final boolean solo;
     final List<Seat> seats=new ArrayList<>();
     final List<Integer> board=new ArrayList<>(), deck=new ArrayList<>();
     final Set<UUID> pending=new HashSet<>();
@@ -21,11 +22,16 @@ final class PokerTable {
     static final class Seat {
         final UUID id; final String name;
         int chips=STACK,bet,total,lastActBet=-1;
-        boolean folded,inHand,left;
+        boolean folded,inHand,left,bot;
+        String lastAction="";
+        int actionAmount;
+        boolean automatic;
         final List<Integer> cards=new ArrayList<>();
         Seat(UUID id,String name){this.id=id;this.name=name;}
     }
-    PokerTable(String name,Random random,long now){this.name=name;this.random=random;lastActivity=now;}
+    PokerTable(String name,Random random,long now){this(name,random,now,false);}
+    PokerTable(String name,Random random,long now,boolean solo){this.name=name;this.random=random;this.solo=solo;lastActivity=now;}
+    void addBot(String name,long now){require(solo&&phase.equals("waiting")&&seats.size()<6,"AI를 추가할 수 없어요");Seat bot=new Seat(UUID.randomUUID(),name);bot.bot=true;seats.add(bot);touch(now);}
     static void require(boolean value,String message){if(!value)throw new IllegalArgumentException(message);}
     Seat member(UUID id){return seats.stream().filter(p->p.id.equals(id)&&!p.left).findFirst().orElseThrow(()->new IllegalArgumentException("먼저 게임방에 참가해 주세요"));}
     void touch(long now){revision++;lastActivity=now;}
@@ -42,17 +48,20 @@ final class PokerTable {
     }
     void start(UUID who,long expected,long now){
         member(who);version(expected);require(who.equals(host),"방장만 시작할 수 있어요");require(!phase.equals("playing"),"이미 진행 중이에요");
+        require(!solo||member(who).chips>0,"칩을 모두 사용했어요. 새 싱글 게임을 시작해 주세요");
         require(seats.stream().filter(p->!p.left&&p.chips>0).count()>=2,"칩을 가진 플레이어가 두 명 이상 필요해요");
         // Remove departed seats only between hands; preserve the dealer's place in the rotation.
         compact();
         require(seats.stream().filter(p->p.chips>0).count()>=2,"칩을 가진 플레이어가 두 명 이상 필요해요");
         board.clear();deck.clear();awards.clear();pending.clear();revealed=false;
         for(int c=0;c<52;c++)deck.add(c);Collections.shuffle(deck,random);
-        for(Seat p:seats){p.inHand=p.chips>0;p.folded=!p.inHand;p.bet=0;p.total=0;p.lastActBet=-1;p.cards.clear();}
+        for(Seat p:seats){p.inHand=p.chips>0;p.folded=!p.inHand;p.bet=0;p.total=0;p.lastActBet=-1;p.cards.clear();p.lastAction="";p.actionAmount=0;p.automatic=false;}
         dealer=next(dealer,p->p.inHand);int count=(int)seats.stream().filter(p->p.inHand).count();
         for(int round=0;round<2;round++){int at=dealer;for(int n=0;n<count;n++){at=next(at,p->p.inHand);seats.get(at).cards.add(draw());}}
         int sb=count==2?dealer:next(dealer,p->p.inHand),bb=next(sb,p->p.inHand);
         pay(seats.get(sb),SMALL);pay(seats.get(bb),BIG);currentBet=BIG;minRaise=BIG;
+        seats.get(sb).lastAction="smallblind";seats.get(sb).actionAmount=seats.get(sb).bet;
+        seats.get(bb).lastAction="bigblind";seats.get(bb).actionAmount=seats.get(bb).bet;
         phase="playing";street="preflop";hand++;message="새 판이 시작됐어요 · 블라인드 10 / 20";
         for(Seat p:seats)if(actionable(p))pending.add(p.id);
         turn=bb;advance(now);touch(now);
@@ -67,7 +76,7 @@ final class PokerTable {
     void act(UUID who,long expected,String action,Integer amount,long now){
         Seat p=member(who);version(expected);require(phase.equals("playing")&&turn>=0&&seats.get(turn)==p,"지금은 내 차례가 아니에요");
         require(now<deadline,"제한 시간이 지났어요");
-        int call=Math.max(0,currentBet-p.bet);
+        int call=Math.max(0,currentBet-p.bet),beforeBet=p.bet;
         switch(action==null?"":action){
             case "fold" -> p.folded=true;
             case "check" -> require(call==0,"콜하거나 폴드해 주세요");
@@ -86,6 +95,7 @@ final class PokerTable {
             default -> throw new IllegalArgumentException("지원하지 않는 행동이에요");
         }
         p.lastActBet=currentBet;pending.remove(p.id);
+        p.lastAction=action;p.actionAmount=action.equals("raise")||action.equals("allin")?p.bet:p.bet-beforeBet;p.automatic=false;
         message=p.name+" · "+switch(action){case "fold"->"폴드";case "check"->"체크";case "call"->"콜";case "raise"->"레이즈 "+p.bet;default->"올인";};
         advance(now);touch(now);
     }
@@ -111,37 +121,59 @@ final class PokerTable {
         List<Seat> live=seats.stream().filter(this::live).toList();
         Map<UUID,Long> scores=new HashMap<>();if(showdown)for(Seat p:live){List<Integer> cards=new ArrayList<>(board);cards.addAll(p.cards);scores.put(p.id,PokerHand.best(cards));}
         SortedSet<Integer> levels=new TreeSet<>();for(Seat p:seats)if(p.total>0)levels.add(p.total);
-        int previous=0;Map<UUID,Integer> payouts=new LinkedHashMap<>();
+        int previous=0,potNumber=0;Map<UUID,Integer> payouts=new LinkedHashMap<>(),prizes=new HashMap<>(),refunds=new HashMap<>();
+        Map<UUID,List<String>> wonPots=new HashMap<>();
         for(int level:levels){
-            int pot=(level-previous)*(int)seats.stream().filter(p->p.total>=level).count();previous=level;
+            int contributors=(int)seats.stream().filter(p->p.total>=level).count();
+            int pot=(level-previous)*contributors;previous=level;
             List<Seat> eligible=live.stream().filter(p->p.total>=level).toList();
+            boolean contested=contributors>1&&!eligible.isEmpty();String potName="";
+            if(contested){potNumber++;potName=potNumber==1?"메인 팟":"사이드 팟 "+(potNumber-1);}
             // Uncalled excess, including after a player leaves, goes back to its contributor.
             if(eligible.isEmpty())eligible=seats.stream().filter(p->p.total>=level).toList();
             long best=showdown?eligible.stream().mapToLong(p->scores.getOrDefault(p.id,-1L)).max().orElse(0):0;
             List<Seat> winners=new ArrayList<>(showdown?eligible.stream().filter(p->scores.getOrDefault(p.id,-1L)==best).toList():eligible);
             winners.sort(Comparator.comparingInt(p->Math.floorMod(seats.indexOf(p)-dealer-1,seats.size())));
-            for(int i=0;i<winners.size();i++){Seat p=winners.get(i);int prize=pot/winners.size()+(i<pot%winners.size()?1:0);p.chips+=prize;payouts.merge(p.id,prize,Integer::sum);}
+            for(int i=0;i<winners.size();i++){
+                Seat p=winners.get(i);int prize=pot/winners.size()+(i<pot%winners.size()?1:0);p.chips+=prize;payouts.merge(p.id,prize,Integer::sum);
+                if(contested){prizes.merge(p.id,prize,Integer::sum);wonPots.computeIfAbsent(p.id,k->new ArrayList<>()).add(!showdown?"폴드 승리":potName+(winners.size()>1?" 공동 승리":" 승리"));}
+                else refunds.merge(p.id,prize,Integer::sum);
+            }
         }
-        for(Seat p:seats)if(payouts.containsKey(p.id))awards.add(Map.of("id",p.id,"name",p.name,"amount",payouts.get(p.id),"hand",showdown&&scores.containsKey(p.id)?PokerHand.name(scores.get(p.id)):"폴드 승리 / 미콜 칩 반환"));
+        for(Seat p:seats)if(payouts.containsKey(p.id))awards.add(Map.of("id",p.id,"name",p.name,"amount",payouts.get(p.id),
+            "hand",showdown&&scores.containsKey(p.id)?PokerHand.name(scores.get(p.id)):prizes.containsKey(p.id)?"폴드 승리":"미콜 칩 반환",
+            "winner",prizes.getOrDefault(p.id,0)>0,"prize",prizes.getOrDefault(p.id,0),"refund",refunds.getOrDefault(p.id,0),"pots",List.copyOf(wonPots.getOrDefault(p.id,List.of()))));
         // Names are supplied by the server; React renders them as text.
         message=showdown?"쇼다운 · 승자가 칩을 가져갑니다":"모두 폴드 · 남은 플레이어가 승리했어요";
         phase="showdown";turn=-1;deadline=0;pending.clear();
     }
     void leave(UUID id,long now){
         Seat p=member(id);p.left=true;
-        if(phase.equals("playing")&&p.inHand){p.folded=true;pending.remove(id);int old=turn;if(old>=0&&seats.get(old)==p||seats.stream().filter(this::live).count()<=1)advance(now);}
-        if(id.equals(host))host=seats.stream().filter(q->!q.left).map(q->q.id).findFirst().orElse(null);touch(now);
+        if(phase.equals("playing")&&p.inHand){p.folded=true;p.lastAction="fold";p.actionAmount=0;pending.remove(id);int old=turn;if(old>=0&&seats.get(old)==p||seats.stream().filter(this::live).count()<=1)advance(now);}
+        if(id.equals(host))host=seats.stream().filter(q->!q.left&&!q.bot).map(q->q.id).findFirst().orElse(null);touch(now);
     }
-    void tick(long now){if(phase.equals("playing")&&turn>=0&&now>=deadline){Seat p=seats.get(turn);if(p.bet<currentBet)p.folded=true;p.lastActBet=currentBet;pending.remove(p.id);message=p.name+" · 시간 초과 "+(p.folded?"폴드":"체크");advance(now);touch(now);}}
-    Map<String,Object> summary(){return Map.of("id",id,"name",name,"count",seats.stream().filter(p->!p.left).count(),"capacity",6,"phase",phase);}
+    void tick(long now){
+        if(!phase.equals("playing")||turn<0)return;
+        Seat p=seats.get(turn);
+        if(now>=deadline){if(p.bet<currentBet)p.folded=true;p.lastActBet=currentBet;pending.remove(p.id);p.lastAction=p.folded?"fold":"check";p.actionAmount=0;p.automatic=true;message=p.name+" · 시간 초과 "+(p.folded?"폴드":"체크");advance(now);touch(now);return;}
+        if(p.bot&&now>=deadline-TURN_MS+1200){
+            var choice=PokerBot.choose(List.copyOf(p.cards),List.copyOf(board),p.chips,p.bet,currentBet,minRaise,canRaise(p),seats.stream().mapToInt(q->q.total).sum(),random);
+            act(p.id,revision,choice.kind(),choice.amount(),now);
+        }
+    }
+    Map<String,Object> summary(){return Map.of("id",id,"name",name,"count",seats.stream().filter(p->!p.left).count(),"capacity",6,"phase",phase,"solo",solo);}
     Map<String,Object> view(UUID who,long now){
         Seat me=member(who);Map<String,Object> result=new LinkedHashMap<>(summary());
         result.put("host",host);result.put("me",who);result.put("revision",revision);result.put("hand",hand);result.put("street",street);
         result.put("board",List.copyOf(board));result.put("pot",phase.equals("playing")?seats.stream().mapToInt(p->p.total).sum():0);
+        result.put("myHand",PokerHand.describe(board,me.cards));
         result.put("turn",turn<0?null:seats.get(turn).id);result.put("seconds",Math.max(0,(deadline-now+999)/1000));
         result.put("message",message);result.put("awards",List.copyOf(awards));
-        result.put("players",seats.stream().map(p->{Map<String,Object> row=new LinkedHashMap<>();row.put("id",p.id);row.put("name",p.name);row.put("chips",p.chips);row.put("bet",p.bet);row.put("folded",p.folded);row.put("left",p.left);row.put("inHand",p.inHand);row.put("dealer",seats.indexOf(p)==dealer);
-            boolean reveal=p.id.equals(who)||(phase.equals("showdown")&&revealed&&!p.folded);row.put("cards",reveal?List.copyOf(p.cards):List.of());row.put("cardCount",p.cards.size());return row;}).toList());
+        result.put("players",seats.stream().map(p->{Map<String,Object> row=new LinkedHashMap<>();row.put("id",p.id);row.put("name",p.name);row.put("bot",p.bot);row.put("chips",p.chips);row.put("bet",p.bet);row.put("folded",p.folded);row.put("left",p.left);row.put("inHand",p.inHand);row.put("dealer",seats.indexOf(p)==dealer);
+            row.put("lastAction",p.lastAction);row.put("actionAmount",p.actionAmount);row.put("automatic",p.automatic);
+            boolean open=phase.equals("showdown")&&revealed&&live(p);
+            boolean reveal=p.id.equals(who)||open;row.put("cards",reveal?List.copyOf(p.cards):List.of());row.put("cardCount",p.cards.size());
+            row.put("showdownHand",open?PokerHand.describe(board,p.cards):null);return row;}).toList());
         boolean own=phase.equals("playing")&&turn>=0&&seats.get(turn)==me;
         int call=Math.max(0,currentBet-me.bet);result.put("actions",Map.of("own",own,"call",Math.min(call,me.chips),"check",call==0,"canRaise",own&&canRaise(me)&&me.chips+me.bet>currentBet,"allin",own&&(me.chips+me.bet<=currentBet||canRaise(me)),"min",currentBet+minRaise,"max",me.chips+me.bet));
         return result;
