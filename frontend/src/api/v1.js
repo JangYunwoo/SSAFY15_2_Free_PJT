@@ -1,4 +1,5 @@
 import { ApiError } from './client.js';
+import { randomId } from '../lib/secureCrypto.js';
 
 const BASE = `${import.meta.env?.VITE_API_BASE || ''}/api/v1`;
 export class V1Error extends ApiError {
@@ -13,7 +14,7 @@ export const sessionVersion = () => epoch;
 const authChannel = typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('seoul-island-auth') : null;
 if (authChannel) authChannel.onmessage = () => expireSession();
 export function expireSession() { invalidateSession(); expired?.(); }
-export const newKey = () => crypto.randomUUID();
+export const newKey = () => randomId(); // IP 로 접속한 http 에서도 됨 (secureCrypto)
 const AUTH_PATHS = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/csrf', '/me'];
 const needsCsrf = (method, path) => !['GET', 'HEAD'].includes(method)
   && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|survival(?:\/|$)|reports(?:\?|$)|me\/design-applications(?:\/|$)|admin\/(design-versions|players|race-seasons)(?:\/|$)|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/build(?:\/|$))/.test(path);

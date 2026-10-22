@@ -120,6 +120,10 @@ test('no roadside prop stands within half a tile of the drawn road edge', () => 
   assert.match(src, /const LAMP_EDGE_CLEAR = PROP_ROAD_EDGE, TREE_EDGE_CLEAR = PROP_ROAD_EDGE;/);
   const flowers = src.slice(src.indexOf('buildFlowers() {'), src.indexOf('const geo = flowerGeometries()'));
   assert.match(flowers, /this\.roadEdge\(fx, fz\) >= PROP_ROAD_EDGE/);
+  // 미니게임 안내 주민(npcs.js)도 그린 차도 경계 기준으로 먼저 자리를 찾음 (못 찾을 때만 판정 칸 기준 → 아무 데나)
+  const npcs = readFileSync(new URL('../src/game/npcs.js', import.meta.url), 'utf8');
+  assert.match(npcs, /for \(const edge of \[PROP_ROAD_EDGE \+ 0\.3, PROP_ROAD_EDGE, -Infinity, null\]\)/);
+  assert.match(npcs, /world\.roadEdge\(x, z\) >= edge/);
 });
 
 // 벤치·덤불·화분이 주거 건물 바닥과 출입구 앞마당(단지 길 건너편까지)에 놓이지 않음

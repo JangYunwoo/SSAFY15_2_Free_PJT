@@ -10,6 +10,9 @@ public class KartRaceException extends RuntimeException {
     public static final String INVALID_RACE_RESULT = "INVALID_RACE_RESULT";
     public static final String IDEMPOTENCY_CONFLICT = "IDEMPOTENCY_CONFLICT";
     public static final String INVALID_IDEMPOTENCY_KEY = "INVALID_IDEMPOTENCY_KEY";
+    public static final String RACE_NOT_STARTED = "RACE_NOT_STARTED";
+    public static final String RACE_TOO_FAST = "RACE_TOO_FAST";
+    public static final String RACE_EXPIRED = "RACE_EXPIRED";
 
     private final int status;
     private final String code;
@@ -28,6 +31,20 @@ public class KartRaceException extends RuntimeException {
 
     public static KartRaceException conflict() {
         return new KartRaceException(409, IDEMPOTENCY_CONFLICT, "race identity already has a different payload", null);
+    }
+
+    /** 서버가 출발을 기록하지 않은 판 (남의 판 · 다른 트랙/모드 · 이미 쓴 티켓 포함) */
+    public static KartRaceException notStarted() {
+        return new KartRaceException(409, RACE_NOT_STARTED, "출발 기록이 없는 경기라 결과를 저장할 수 없어요.", null);
+    }
+
+    /** 출발 뒤 지난 서버 시간보다 완주 시간이 길다 = 실제로 달리지 않은 결과 */
+    public static KartRaceException tooFast() {
+        return new KartRaceException(409, RACE_TOO_FAST, "경기 시간이 맞지 않아 결과를 저장할 수 없어요.", null);
+    }
+
+    public static KartRaceException expired() {
+        return new KartRaceException(409, RACE_EXPIRED, "출발한 지 너무 오래된 경기예요. 다시 달려 주세요.", null);
     }
 
     public static KartRaceException invalidKey() {

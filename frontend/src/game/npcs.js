@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Avatar, npcLook } from './character.js';
 import { ACTOR } from './seoulMap.js';
+import { PROP_ROAD_EDGE } from './props.js';
 
 // ============================================================
 //  서울섬 주민: 미니게임마다 놀이를 준비해 둔 주민이 입구 옆에 서 있어요
@@ -35,7 +36,8 @@ export const HOSTS = {
 };
 
 export class Villager {
-  constructor(world, def, x, z, face) {
+  // solid: 제자리에 부딪힘 판정을 둠 (걸어 다니는 NPC 는 끔 — 자기 길찾기가 막히지 않게)
+  constructor(world, def, x, z, face, { solid = true } = {}) {
     this.def = def; this.x = x; this.z = z;
     this.av = new Avatar(def.look, { height: 1.7 }); // 내 캐릭터와 같은 키
     this.av.root.position.set(x, 0, z);
@@ -43,7 +45,7 @@ export class Villager {
     this.av.root.rotation.y = face;
     this.face = face; this.ph = Math.random() * 6;
     world.scene.add(this.av.root);
-    world.addCollider({ type: 'c', x, z, r: 0.45 * ACTOR });
+    if (solid) world.addCollider({ type: 'c', x, z, r: 0.45 * ACTOR });
   }
   update(dt, t, p) {
     const near = p && Math.hypot(p.x - this.x, p.z - this.z) < 6;
@@ -70,13 +72,15 @@ export function buildVillagers(world) {
     if (!def) continue;
     // 입구 옆 걸을 수 있는 자리 (돌아오는 자리·입구 바로 앞은 피함) · 차도 위·바로 옆은 먼저 피함 (차가 걸리지 않게)
     let spot = null;
-    for (const avoidRoad of [true, false]) {
+    // 그린 차도 경계에서 몸 반지름만큼 더 → 0.5칸(길가 소품과 같은 PROP_ROAD_EDGE) → 판정 칸만 → 아무 데나 순서로 자리를 찾음
+    const roadOk = (x, z, edge) => edge === null || (!nearRoad(world.map, x, z, 0.6) && (!world.roadEdge || world.roadEdge(x, z) >= edge));
+    for (const edge of [PROP_ROAD_EDGE + 0.3, PROP_ROAD_EDGE, -Infinity, null]) {
       for (const rad of [1.7, 2.2, 2.7, 1.3, 3.2]) {
         for (let i = 0; i < 12 && !spot; i++) {
           const a = (i / 12) * Math.PI * 2 + 0.3, x = it.x + Math.cos(a) * rad, z = it.z + Math.sin(a) * rad;
           if (!world.canWalk(x, z, 0.55)) continue;
           if (it.ret && Math.hypot(x - it.ret[0], z - it.ret[1]) < 1.1) continue;
-          if (avoidRoad && nearRoad(world.map, x, z, 0.6)) continue;
+          if (!roadOk(x, z, edge)) continue;
           spot = [x, z];
         }
         if (spot) break;

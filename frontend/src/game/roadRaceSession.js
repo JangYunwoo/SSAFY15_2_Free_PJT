@@ -3,6 +3,7 @@ import { basic } from './toon.js';
 import { buildCourse, COURSE_DEFS, ROAD_RACE_RULES, predictTime } from './roadRaceCourse.js';
 import { RoadRaceJudge, roadRaceReward } from './roadRace.js';
 import { fallbackModels } from './vehicleModels.js';
+import { randomId } from '../lib/secureCrypto.js';
 
 // ============================================================
 //  서울섬 도로 레이스 진행 (16단계 · engine 연결부)
@@ -13,7 +14,7 @@ import { fallbackModels } from './vehicleModels.js';
 // ============================================================
 
 const START_RADIUS = 4;
-const uuid = () => globalThis.crypto.randomUUID();
+const uuid = () => randomId();
 const CLASS_NAME = { OPEN: '오픈카', KEI: '경차', SEDAN: '세단', SUV: 'SUV', SPORTS: '스포츠카' };
 
 // 코스마다 차종별 예상 시간(일반 등급) → 출발 안내 "이 코스는 ○○ 이 유리해요"

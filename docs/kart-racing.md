@@ -90,3 +90,16 @@ cd ../backend && ./gradlew test && ./gradlew postgresTest
 - 모드(`MODES`): AI 그랑프리(4대 · 순위 보상) · 타임어택(혼자 · 기록만 · 보상 0) · 연습(혼자 · 99바퀴 · 15분 · 저장 안 함). 출발 전 overlay 버튼(`kart.track`·`kart.mode`)으로 고른다.
 - 모든 트랙·모드가 같은 `KART_PHYSICS`·collider·AI 코드. checksum 은 rookie 가 아니면 트랙 id 를 섞는다.
 - 브라우저: `node scripts/kart-browser.mjs tracks --headless --url http://localhost:5420/` (손님 · 백엔드 없이 트랙 3 × 모드 3).
+
+## 내가 그린 서킷
+
+출발 전(카운트다운) overlay 의 `✏️ 서킷 그리기` 로 연다. 여는 동안 카운트다운은 멈추고, 닫거나 고르면 같은 화면에서 다시 출발한다.
+
+- **판정(`minigames/kartCircuit.js`, 순수 로직).** 한 붓으로 그린 선 → 같은 간격으로 다시 찍고 → 끝 25% 안에서 시작점과 가장 가까운 곳에서 자름(시작점을 지나친 꼬리는 버림) → 닫힌 선의 이웃하지 않은 선분끼리 교차하면 `crossed`(꼬임). 그 밖에 `short` · `open`(시작점으로 안 돌아옴) · `flat`(면적이 너무 작음).
+- **생성.** 둘레를 260m(기존 세 코스의 가운데)에 맞추되 140×100m(배경 잔디 안) 를 넘지 않게 키우고, 1:2:1 다듬기 → 6m 간격 제어점 → centripetal Catmull-Rom. 폭은 초보 코스(반폭 3m · 연석 0.6m)에 벽 6m. 그린 방향이 달리는 방향.
+- **검증.** 기존 `validateTrack()` 을 그대로 통과해야 한다. 걸리면 1.2·1.4·1.6배로 키우고 더 다듬어 다시 시도하고, 끝내 실패하면 `tooClose`(도로끼리 가까움) · `tooSharp`(뾰족한 코너) 와 걸린 자리를 돌려준다(편집기가 빨간 원으로 표시).
+- **f1 프로젝트에서 가져온 것.** 레이아웃 = 닫힌 중심선 + 폭(`TrackLayout`), 출발선 = 가장 긴 직선 가운데, 제어점 수에 맞춘 `arcLengthDivisions`(기존 코스는 three 기본값 그대로라 checksum 불변), ±3 샘플 접선 변화를 5칸 평균한 곡률로 코너·직선 분류(`classifyCorners`), 서킷 카드(길이 · 코너 수 · 가장 긴 직선 · 난이도 1~5 입문/중급/고급 · 성격 태그, `circuitInfo`), 메뉴 서킷 맵처럼 코너 번호를 붙인 미리보기.
+- **부스터 · 시간.** 18m 넘는 직선의 40% 지점에 긴 직선부터 최대 3개(출발선 ±15m 제외). 제한 시간은 평균 13m/s × 3바퀴 × 2.2배, 150~300초.
+- **모드 · 기록.** 트랙 id `custom`. 서버 카탈로그(`shared/kart-tracks.json`)에 없으므로 AI 그랑프리 · 연습만 고를 수 있고(`modesFor`), 기록 API · 손님 기록 · 보상 · 고스트 · 멀티 대상이 아니다(`KartRecorder` state `custom`, `modeReward` 0).
+- **저장.** 이 브라우저 `localStorage`(`seoulisland.kart.circuit.v1`)에 그린 선만 0~1 로 줄여 저장하고, 들어올 때 같은 선으로 다시 만들고 다시 검증한다(같은 선 → 같은 서킷). 다시 그리면 이전 서킷의 배경 geometry · 재질을 반납한다.
+- **검증 방법.** `npm test`(`tests/kartCircuit.test.js`: 꼬임 · 열린 선 · 가까운 도로 거절, 타원 · 사각형 · 물결 · L자 서킷에서 AI 3대 5경기 완주) · 브라우저 `node scripts/kart-browser.mjs circuit --headless --url http://localhost:5173/ [--shots <dir>]`.

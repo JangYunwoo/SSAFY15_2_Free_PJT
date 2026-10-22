@@ -156,3 +156,6 @@ AI 봇 소수   → NPC 응답시간·오류·행동 검증 확인
 - 로그인 회원만 호출하고 회원별 분당 20회로 제한한다. Ollama 가 꺼져 있으면 `503 NPC_UNAVAILABLE`, 프런트는 고정 대사를 보여 준다.
 - 설정: `NPC_ENABLED`(기본 true) · `NPC_OLLAMA_URL`(기본 `http://127.0.0.1:11434`) · `NPC_MODEL`(기본 `qwen3:8b`) · `NPC_TIMEOUT`(기본 30s).
 - RTX 4060 측정: 모델을 처음 올릴 때 약 58초, 이후 대답 0.6~1.3초(약 47 tok/s). Hunyuan Worker 와 동시 실행 시 VRAM 은 아직 측정하지 않았다.
+- 서버 기동 시 예열(`NPC_WARMUP`)로 첫 대답도 약 1.3초. 모델은 `NPC_KEEP_ALIVE`(기본 24h) 동안 VRAM 5.3GB 를 쓴다.
+- 말투: 성격 설명만 주면 24문장 중 surprised 15 · '어흥' 22 였다. 말투 예시 6쌍 · 감정 기준 · Qwen3 권장 샘플링(top_p 0.8 · top_k 20) · 감정 먼저 고르는 칸 순서로 surprised 0 · '어흥' 15, sad · scared · angry 가 상황에 맞게 나온다. 한자 · 소문자 영어 낱말이 섞이면 한 번 다시 묻는다.
+- 행동(3단계): 모델이 `action`(none · wave · follow · go_to · go_home)과 `place`(경복궁 · 숭례문 · 명동 · 독립문)를 고른다. 서버는 정해진 장소만, follow 는 말 건 회원이 섬에 있을 때만 허용하고 `{ t:"npc", code, seq, act, place, follow, by }` 를 섬 WebSocket 으로 모두에게 알린다. 모든 화면이 `npcWalker.js` 로 같은 길찾기를 해서 같이 움직인다 (서버는 NPC 자리를 저장하지 않는다). 명소에서 30초 머물고, 따라가기는 60초 뒤 제자리로 돌아온다. 행동 20문장 평가 17/20 (틀린 3번도 화내며 집에 가기 같은 무해한 선택).
