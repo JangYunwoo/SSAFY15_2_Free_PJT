@@ -13,7 +13,8 @@
 | 6 | 모든 차종 색상·재질 | 완료 (main 머지됨 09fb59e) | 아래 §6 | [!195](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/195) · `feat/vehicle-materials-by-chassis` |
 | 7 | 모든 차종 스티커·그림 | 리뷰 대기 | 아래 §7 | `feat/vehicle-decals-by-chassis` |
 | 8~14 | 편집기 통합 ~ 카트 마감 | 미착수 | — | — |
-| 15~19 | 카트 트랙 ~ 아이템전·시즌 | 진행 중 (별도 작업) | — | — |
+| 15 | 카트 트랙·싱글 모드 확장 | 리뷰 대기 | 아래 §15 | [!198](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/198) · `feat/kart-tracks-and-modes` |
+| 16~19 | 오픈월드 레이스 ~ 아이템전·시즌 | 진행 중 (별도 작업) | — | — |
 
 ## 4단계: 실제 차량 5종 외형 (2026-10-22)
 
@@ -231,3 +232,40 @@ API 호환: 응답에 필드 추가만(`compatibleBodyClasses`, `preview.*.bodyC
 - 차종을 바꾸면 그 차종으로 합성한 cache 가 새로 올라오기 전까지 다른 주민에게는 색만 보인다(편집기에서 저장하면 지금 차종으로 올라감). 주행 중 자동 재합성 · 업로드는 8 · 11단계(편집기 통합 · 저장 흐름)에서.
 - 편집기는 아직 차종을 고르는 단계가 없다(지금 차종으로만 미리 봄) — 8단계.
 - 스포츠카 뒤 스포일러 옆면도 차체 패널로 잡혀 있어 아주 작은 스티커는 그 위에도 붙을 수 있다.
+
+## 15단계: 카트 트랙과 싱글 레이스 모드 확장 (2026-10-22)
+
+### 사용자에게 보이는 변화
+
+- 카트 출발 전 화면에 `트랙` · `모드` 버튼이 생겼다. 트랙은 면허시험장 초보 코스(기존 그대로) · 남산 테크니컬(좁은 길 · 연속 헤어핀) · 올림픽대로 스피드(넓은 길 · 긴 직선 · 부스터 4개).
+- 모드: AI 그랑프리(AI 3대 · 순위 보상) · 타임어택(혼자 · 기록만, 코인 0) · 연습(혼자 · 99바퀴 · 기록·보상 없음, 지난 시간·베스트 랩 표시).
+- 결과 화면과 출발 화면의 최고 기록은 트랙·모드마다 따로다(회원: 서버 · 손님: 이번 접속). 미니맵은 트랙 크기에 맞춰 그린다.
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `shared/kart-tracks.json` (신규) | 트랙 정의(중심선 제어점 · 출발 위치 · 폭 · 벽 · 패드 · 바퀴 · 체크포인트 · 제한 시간 · 서버 최소 랩). 프런트·백엔드 공용 |
+| `frontend/src/game/minigames/kartTracks.js` (신규) | 정의 → `getTrack(id)`(한 번만 기하 생성) · `validateTrack`(gate 8개·간격, 폭 순서, 다른 구간 중심선 ≥ 벽×2+2m = 벽 너머 지름길 없음, 커브 반경 ≥ 2.5m, 패드·출발 격자·복귀 자리 길 위, 최소 랩 ≤ 길이×0.6/최고속도) · `MODES` · `raceSetup` · `modeReward` |
+| `kartTrack.js` · `kartRace.js` | `buildTrack(shape, def)` · 바퀴당 gate 수·바퀴 수를 트랙에서. checksum 은 초보 코스면 예전과 같음 |
+| `kart.js` · `kartPresentation.js` | 트랙 배경 트랙별 캐시(보이기만 전환), 트랙·모드 버튼, 혼자 모드 HUD, 미니맵 맞춤(`fitMap`) |
+| `kartRecord.js` · `save.js` · `engine.js` · `ResultScreen.jsx` | 요청에 `trackId`·`mode`(15필드), 연습은 저장 안 함(`practice` 상태), 손님 기록 트랙·모드별, 출발 화면 내 기록 |
+| `backend/.../kart/KartTracks.java` (신규) · `KartRaceRules` · `KartRaceService` · `KartRaceController` | 트랙·모드 검증(없으면 rookie 그랑프리), 트랙별 최소 랩·완주 시간 거절, 타임어택 1위만 · 보상 0, 트랙·모드별 최고 기록, `GET /api/v1/kart-races/records`. 해시: rookie 그랑프리는 예전 v1 그대로 |
+| `V47__kart_tracks_and_modes.sql` | `track_id`·`mode` 열(기본값 = 예전 기록 보존), 검사 제약, 보상 제약 교체, 최고 기록 인덱스에 트랙·모드 |
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| `tests/kartTracks.test.js` (14) | 데이터 공용·초보 코스 = 기존 기하·checksum, 3트랙 검증 통과 · 지름길/좁은 길/과한 최소 랩 거절, 트랙마다 합법 3바퀴 = 24 checkpoint · best lap ≥ 서버 최소, 트랙마다 순간이동·중간 gate 지름길·역주행·결승 지름길 무효, 복귀 자리 길 위, **트랙마다 고정 seed 20경기 AI 3대 전원 완주(같은 KART_PHYSICS · 정지·벽 탈출 0)**, 모드 설정·보상, 연습 미저장, 미니맵 |
+| `npm test` 전체 | 615 / 615 통과 (main rebase 후) |
+| `npm run build` | 성공 |
+| backend `KartTrackRulesTest`(8) · `KartRaceApiTest`(+1 트랙·모드 기록·타임어택 0·409·400·records) · 기존 kart 테스트 | 통과 |
+| backend `./gradlew test` 전체 | 601 중 600 통과. 실패 1건 `AnalyticsApiTest`(이벤트 순서 flake, 카트와 무관 · 단독 재실행 통과) |
+| 브라우저 스모크 | 임시 Vite 5420 + `node scripts/kart-browser.mjs tracks --headless`: 트랙 3 × 모드 3 = 9/9 통과(손님 · 그랑프리 4대/타임어택 1대 완주 24 checkpoint · 연습 1바퀴 뒤 나가기 → 저장 없음). 회원 저장 흐름은 로컬 백엔드를 띄울 수 없어 SpringBootTest(`KartRaceApiTest`)로 대신 |
+
+### 알려진 제한
+
+- 트랙 배경은 같은 소품(라바콘·나무·시험장 건물)을 재배치한 것이고 트랙별 고유 장식은 없다.
+- 타임어택은 보상이 없다(혼자 늘 1위라 순위 보상 파밍 방지). 고스트·랭킹은 17단계.
+- 서버는 여전히 물리를 재현하지 않는다. 범위·모순 + 트랙별 최소 랩만 본다(17단계에서 체크포인트 구간 검증 추가 예정).
