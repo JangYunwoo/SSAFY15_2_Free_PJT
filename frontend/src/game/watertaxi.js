@@ -4,12 +4,12 @@ import { box } from './world.js';
 import { geo, T, WK, ZN, NX, NZ, HX, HZ, GU, W as wide, WORLD_SCALE, GANGDONG_PIER_TARGET, GANGWON_ISLAND } from './seoulMap.js';
 import { plankTexture, signTexture } from './textures.js';
 import { sfx } from './sfx.js';
-import { isNortheastSeaTile } from './gangwonNav.js';
+import { isNortheastSeaTile, boatWater } from './gangwonNav.js';
 import { FARM_PIER, isFarmSeaTile } from './farmIsland.js';
 import { islandPierLayout } from './islandPier.js';
 
 // ============================================================
-//  한강 수상택시: 선착장에서 타고 → WASD로 직접 운전 → 다른 선착장에서 E로 내리기
+//  수상택시: 선착장에서 타고 → WASD로 지도 안 한강·바다 어디든 직접 운전 → 다른 선착장에서 E로 내리기
 // ============================================================
 export const PIERS = [
   { id: 'gangseo', name: '강서', gu: '강서구', lon: 126.817, lat: 37.586 },
@@ -63,9 +63,9 @@ export function buildPiers(world) {
       }
     }
   }
-  // 기존 한강에서 북동쪽 바다로만 이어지는 항로 + 농장섬 둘레 바다. 지도 크기와 서울의 선로는 그대로 둔다.
-  const navK = (k) => (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE) && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || band[k] === 1 || isNortheastSeaTile(m, k) || isFarmSeaTile(m, k));
-  world.boatNav = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) && navK(m.i(tx, tz)); };
+  // 선착장 자리: 기존 항로(한강 + 북동쪽 바다 + 농장섬 둘레 바다) 물가에서만 찾음 → 선착장 위치는 그대로
+  const routeK = (k) => (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE) && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || band[k] === 1 || isNortheastSeaTile(m, k) || isFarmSeaTile(m, k));
+  world.boatNav = (x, z) => boatWater(m, x, z);
   // 작은 다리(하천·노들섬)는 물에 붙어 있어서 그 밑은 살짝 잠기듯 지나감. 한강 다리는 높아서 그냥 밑으로 지나감
   world.underLowBridge = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) && m.tile[m.i(tx, tz)] === T.BRIDGE && m.bkind[m.i(tx, tz)] === 2; };
 
@@ -88,7 +88,7 @@ export function buildPiers(world) {
         // 데크·배 자리(앞으로 DOCK_LEN+2칸, 양옆 1칸)는 진짜 물이어야 하고, 다리에서 2칸 이상 떨어져야 함
         for (let i = 1; i <= DOCK_LEN + 2 && ok; i++) for (const side of [-1, 0, 1]) {
           const ax = tx + dx * i + (dz ? side : 0), az = tz + dz * i + (dx ? side : 0);
-          if (!m.inb(ax, az) || !navK(m.i(ax, az)) || m.tile[m.i(ax, az)] !== T.WATER) { ok = false; break; }
+          if (!m.inb(ax, az) || !routeK(m.i(ax, az)) || m.tile[m.i(ax, az)] !== T.WATER) { ok = false; break; }
           for (let bz = -2; bz <= 2 && ok; bz++) for (let bx = -2; bx <= 2; bx++) if (m.inb(ax + bx, az + bz) && m.tile[m.i(ax + bx, az + bz)] === T.BRIDGE) { ok = false; break; }
         }
         if (ok) { best = { d, x, z, dx, dz }; break; }

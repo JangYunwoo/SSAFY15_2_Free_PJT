@@ -624,7 +624,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'watertaxi') {
       const pier = world.piers.find((p) => p.id === nearest.pier);
       sfx.open(); taxi.board(pier); airborne = false; vy = 0;
-      toast('수상택시 출발! WASD 운전 · Shift 가속 · 선착장 앞에서 E 내리기');
+      toast('수상택시 출발! WASD 운전 · Shift 가속 · 지도 안 한강·바다 어디든 · 선착장 앞에서 E 내리기');
     }
     if (nearest.kind === 'car') {
       car.enter(); airborne = false; vy = 0; sfx.open();
