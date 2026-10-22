@@ -197,20 +197,22 @@ API 호환성: 사용자 API 응답 형태는 바뀌지 않았다. worker `fail`
 
 ## 부동산 경제 MVP (2026-10-21)
 
-설계: `docs/designs/property-economy-mvp.md`. 마이그레이션 `V27__property_economy.sql`.
+설계: `docs/designs/property-economy-mvp.md`. 마이그레이션 `V29__property_economy.sql`.
+
+2026-10-22 확장: V43~V45에서 토지 건축·초대 방문·실제 분양가 기록·분당 수익을 추가했다. 부동산 수첩에서 매물/보유/차량/방문을 연결하고, 기존 `/kart-races`·월드 매물·계정 전환 보호를 유지한다. 프론트/백엔드를 함께 반영해야 한다. [검증 기록](property-verification.md)에 자동 검증 결과와 수동 QA 미실행을 구분했다.
 
 | 항목 | 내용 |
 |---|---|
-| 기능 등급 | `property_class_configs` (작은 차고 2칸 · 정비소 4칸 순 6/h · 상점 1칸 순 25/h). 기존 `property_type`(원룸·투룸·펜트하우스)은 공간 등급으로 유지, STUDIO→SMALL_GARAGE · DELUXE→WORKSHOP · PENTHOUSE→SHOP backfill |
+| 기능 등급 | `property_class_configs` (작은 차고 2칸 · 정비소 4칸 순 6/분 · 상점 1칸 순 25/분). 기존 `property_type`(원룸·투룸·펜트하우스)은 공간 등급으로 유지, STUDIO→SMALL_GARAGE · DELUXE→WORKSHOP · PENTHOUSE→SHOP backfill |
 | 보유 한도 | 미해제 ACTIVE·SUSPENDED 부동산 5개. 현금·담보 구매 공통 `buyParcel` 에서 player 잠금 안에 검사 → 409 `PROPERTY_LIMIT_REACHED` |
 | 차량 한도 | 기본 1 + ACTIVE 부동산 차고 슬롯. PENDING·ACTIVE·SUSPENDED 차량이 사용, BURNED 제외. 생성 저장·차량 시장 구매가 `VehicleCapacityPolicy` 사용. 기존 초과 보유는 유지, 새 획득만 409 `VEHICLE_CAPACITY_EXCEEDED` |
 | 주차 | `PUT /me/vehicles/{id}/parking` `{propertyId, expectedRowVersion}`. 같은 목표 재요청 200, 버전 불일치 409 `STALE_VEHICLE_VERSION`, 만석 409 `GARAGE_FULL`. 차량 시장 이전·압류는 주차를 풀고 `row_version` 을 올린다 |
-| 수익 | DB 시각(`PropertyClock`) 기준 완전한 1시간 × max(수입−유지비, 0), 오프라인 24시간 상한. `POST /me/properties/{id}/claim-income` (Idempotency-Key). 기존 보유분은 V27 시각부터 계산(소급 없음) |
+| 수익 | DB 시각(`PropertyClock`) 기준 완전한 1분 × max(수입−유지비, 0), 오프라인 24분 상한. `POST /me/properties/{id}/claim-income` (Idempotency-Key). 기존 보유분은 V29 시각부터 계산(소급 없음), V45에서 기존 진행 보존 후 분 단위 전환 |
 | 판매 | `POST /me/properties/{id}/sell` (Idempotency-Key). 분양가 × 90% − 5% 수수료 시스템 매입. 주차 차량·ACTIVE/연체 담보·판매 후 차량 한도 부족이면 409. 미수령 수익 자동 정산, `asset_transfers` SALE(받는 사람 NULL), 가구 인벤토리 보존 |
 | 조회 | `GET /properties` · `GET /properties/{parcelId}` · `GET /me/properties`(점유·주차 차량·미수령 수익·판매 견적·차단 사유·내 차·용량) · `GET /me/property-transfers`. 부동산 수와 무관한 고정 쿼리 수 |
-| UI | 부동산 가게 `매물 / 내 부동산` 탭, 구매 전 서버 가격 재조회, 수익 받기, 판매 확인(판매가·수수료·차단 사유), 차량 이동/빼기 |
+| UI | 부동산 수첩 `매물 / 내 부동산 / 차량 관리 / 친구 방문` 탭, 구매 전 서버 가격 재조회, 수익 받기, 판매 확인(판매가·수수료·차단 사유), 차량 이동/빼기 |
 
-검증: `PropertyEconomyPostgresTest`(보유 한도·동시 5번째·담보 6번째, 판매 멱등·동시, 판매 vs 주차/수익, 차단 사유, 자동 정산, payout 0, 주차 멱등·버전·만석·교차 이동, 용량 규칙, 59분/60분/24시간 cap, 순수익 0, 36초×100, 중지·재개, 재구매 새 커서, 압류 주차 해제, 상환·판매·압류 경쟁, 고정 쿼리 수, 인덱스), `PropertyEconomyMigrationPostgresTest`(V25 데이터 보존·감사·VALIDATE·소급 없음·FK), `PropertyPostgresTest` 전체 여정, `SaveApiTest`·`VehicleMarketApiTest` 용량·주차 이전, `PropertyIncomeTest`, 프론트 `propertyEconomy.test.js`.
+검증: `PropertyEconomyPostgresTest`(보유 한도·동시 5번째·담보 6번째, 판매 멱등·동시, 판매 vs 주차/수익, 차단 사유, 자동 정산, payout 0, 주차 멱등·버전·만석·교차 이동, 용량 규칙, 59초/60초/24분 cap, 순수익 0, 1초×60, 중지·재개, 재구매 새 커서, 압류 주차 해제, 상환·판매·압류 경쟁, 고정 쿼리 수, 인덱스), `PropertyEconomyMigrationPostgresTest`(V28 데이터 보존·감사·VALIDATE·소급 없음·FK), `PropertyPostgresTest` 전체 여정, `SaveApiTest`·`VehicleMarketApiTest` 용량·주차 이전, `PropertyIncomeTest`, 프론트 `propertyEconomy.test.js`.
 
 남은 일(phase 2): 시세 변동·업그레이드·이벤트·지도 마커·정비 할인·플레이어 간 거래·차량 보상 대기열 UI·상위 레이스 잠금·운영 중지/재개 관리자 API.
 
