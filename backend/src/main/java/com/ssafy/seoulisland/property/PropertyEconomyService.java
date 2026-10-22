@@ -56,7 +56,7 @@ public class PropertyEconomyService {
 
     private static final String PARCEL_SELECT = """
         SELECT pp.id, pp.parcel_code, pp.name, pp.district, pp.property_type, pp.property_class, pp.base_price, pp.sale_status, pp.development_stage, pp.exterior_style, pp.building_code, pp.unit_label, pp.description, pp.area_m2, pp.soil_type, pp.water_supply,
-               pp.furniture_allowance::text AS allowance, c.display_name, c.garage_slots, COALESCE(pp.income_per_minute,c.income_per_minute) AS income_per_minute, COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute) AS maintenance_per_minute,
+               pp.furniture_allowance::text AS allowance, pp.starter_layout::text AS starter, c.display_name, c.garage_slots, COALESCE(pp.income_per_minute,c.income_per_minute) AS income_per_minute, COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute) AS maintenance_per_minute,
                c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes, oa.owner_player_id AS owner, owner_player.nickname AS owner_name
         FROM property_parcels pp
         JOIN property_class_configs c ON c.property_class = pp.property_class
@@ -70,7 +70,8 @@ public class PropertyEconomyService {
     public Map<String, Object> parcels(UUID account) {
         UUID p = player(account, false);
         Buyer buyer = buyer(p);
-        var items = db.sql(PARCEL_SELECT + " WHERE pp.sale_status <> 'DISABLED' AND pp.property_class <> 'SHOP' ORDER BY pp.sort_order, pp.parcel_code")
+        // 농장 빌딩 텃밭(FARMTOWER-*)은 한 칸씩 팔지 않고 [텃밭 분양받기](FarmService.claim)로만 준다
+        var items = db.sql(PARCEL_SELECT + " WHERE pp.sale_status <> 'DISABLED' AND pp.property_class NOT IN ('SHOP','FARMLAND') AND pp.parcel_code NOT LIKE 'FARMISLAND-F%' AND pp.parcel_code NOT LIKE 'FARMTOWER-%' ORDER BY pp.sort_order, pp.parcel_code")
                 .query((rs, i) -> parcelView(rs, p, buyer)).list();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("maxProperties", PropertyService.MAX_HELD);
@@ -84,7 +85,7 @@ public class PropertyEconomyService {
     public Map<String, Object> parcel(UUID account, UUID parcelId) {
         UUID p = player(account, false);
         Buyer buyer = buyer(p);
-        return db.sql(PARCEL_SELECT + " WHERE pp.id = ? AND pp.property_class <> 'SHOP'").param(parcelId).query((rs, i) -> parcelView(rs, p, buyer)).optional()
+        return db.sql(PARCEL_SELECT + " WHERE pp.id = ? AND pp.property_class NOT IN ('SHOP','FARMLAND') AND pp.parcel_code NOT LIKE 'FARMISLAND-F%'").param(parcelId).query((rs, i) -> parcelView(rs, p, buyer)).optional()
                 .orElseThrow(() -> new ApiProblem(404, "PARCEL_NOT_FOUND", "없는 집입니다."));
     }
 
@@ -159,6 +160,8 @@ public class PropertyEconomyService {
         req.put("blockers", blockers);
         m.put("requirements", req);
         m.put("furnitureAllowance", json.readTree(rs.getString("allowance")));
+        String starter = rs.getString("starter"); // 기본 가구 (모델하우스 둘러보기 · 처음 구매하면 놓임)
+        m.put("starterLayout", starter == null ? null : json.readTree(starter));
         return m;
     }
 
@@ -185,7 +188,7 @@ public class PropertyEconomyService {
             LEFT JOIN (SELECT collateral_asset_id, count(*) AS active, count(*) FILTER (WHERE due_at < now()) AS overdue
                        FROM loans WHERE player_id = ? AND status = 'ACTIVE' GROUP BY collateral_asset_id) l
                    ON l.collateral_asset_id = oa.id
-            WHERE pp.property_class <> 'SHOP' AND oa.owner_player_id = ? AND oa.asset_type = 'PROPERTY' AND oa.lifecycle_status IN ('ACTIVE','SUSPENDED')
+            WHERE pp.property_class NOT IN ('SHOP','FARMLAND') AND pp.parcel_code NOT LIKE 'FARMISLAND-F%' AND oa.owner_player_id = ? AND oa.asset_type = 'PROPERTY' AND oa.lifecycle_status IN ('ACTIVE','SUSPENDED')
             ORDER BY pi.created_at, oa.id
             """).params(p, p).query((rs, i) -> {
                 Map<String, Object> m = new LinkedHashMap<>();

@@ -1,9 +1,20 @@
 // Dashboard calculations use server quotes only. Cash and property values are shown
 // separately because this view does not load bank debt or vehicle resale values.
-export const PROPERTY_CATEGORIES = { HOME: '주택', APARTMENT: '아파트', OFFICETEL: '오피스텔', FARMLAND: '농지' };
+export const PROPERTY_CATEGORIES = { HOME: '주택', APARTMENT: '아파트', OFFICETEL: '오피스텔', FARM: '텃밭' };
+
+// 텃밭(FARM): 농장 빌딩 텃밭(FARMTOWER-*)과 예전에 산 농장섬 전체(FARMISLAND, V65 부터 새로 팔지 않음).
+//  빈 텃밭은 한 칸씩 팔지 않고 목록에 [텃밭 분양받기] 카드 하나로 보여 준다 (농사 담당 · docs/designs/farming-mvp.md §5-1)
+export const FARM_LOT_CLAIM_ID = 'farm-lot-claim';
+export const isFarmTowerLot = (p) => p?.propertyClass === 'FARM' && (p.claim || String(p.parcelCode || '').startsWith('FARMTOWER-'));
+export function farmLotClaimCard(price) {
+  return { parcelId: FARM_LOT_CLAIM_ID, claim: true, name: '농장 빌딩 텃밭 분양', district: '농장섬', propertyClass: 'FARM', developmentStage: 'BUILT',
+    exteriorStyle: 'FARM', status: 'AVAILABLE', price, incomePerMinute: 0, maintenancePerMinute: 0, netIncomePerMinute: 0,
+    description: '농장섬 농장 빌딩의 텃밭 한 칸을 분양받아요. 빈 자리 중 가장 아래층부터 드리고, 다 차면 위층이 새로 생겨요. 받으면 바로 밭 4칸이 생기고 12칸까지 넓힐 수 있어요.' };
+}
 
 export function isBrowsableProperty(property) {
-  return (property?.developmentStage !== 'LAND' || property?.propertyClass === 'FARMLAND') && Object.hasOwn(PROPERTY_CATEGORIES, property?.propertyClass);
+  return property?.developmentStage !== 'LAND' && Object.hasOwn(PROPERTY_CATEGORIES, property?.propertyClass)
+    && (property.propertyClass !== 'FARM' || property.parcelCode === 'FARMISLAND' || isFarmTowerLot(property));
 }
 
 export function propertyAssets(mine, parcels) {

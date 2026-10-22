@@ -5,6 +5,8 @@ import { NX, HX, HZ, T, WK, ZN, W, RIVER_D } from './mapConst.js';
 
 // 중심 (255, 60), 반경 30 × 27 — 강원 아일랜드(255, −93) 남쪽, 지도 동쪽 끝까지 6칸 이상 바다를 남김
 export const FARM_ISLAND = Object.freeze({ x: W(170), z: W(24) + RIVER_D, rx: W(20), rz: W(18) });
+// 거래되는 부동산은 섬 한 개. 아래 8개 밭은 월드상의 경작 구역일 뿐 개별 매물이 아니다.
+export const FARM_ISLAND_PARCEL_CODE = 'FARMISLAND';
 
 export function onFarmIsland(x, z) {
   const { x: cx, z: cz, rx, rz } = FARM_ISLAND;

@@ -447,7 +447,7 @@ export default function ShopPanel({ engine }) {
   const close = () => engine.closeShop();
   const P = { boutique: Clothes, clinic: Clinic, salon: Salon, furniture: Furniture, homeFurniture: HomeFurniture, homeEdit: HomeEdit, cardealer: CarDealer, realty: PropertyDashboard, bank: Bank }[shop.kind];
   if (shop.kind === 'farmshop' || shop.kind === 'farmseed') return <FarmShop engine={engine} player={player} kind={shop.kind} pick={shop.pick} onClose={close} />; // 농장섬 농장 상점 · 칸 앞 씨앗 고르기
-  if (shop.kind === 'realty') return <PropertyDashboard key={`${player.id || player.nickname}:${shop.parcelId || ''}`} engine={engine} player={player} parcelId={shop.parcelId} onClose={close} />;
+  if (shop.kind === 'realty') return <PropertyDashboard key={`${player.id || player.nickname}:${shop.parcelId || ''}`} engine={engine} player={player} parcelId={shop.parcelId} details={!!shop.details} onClose={close} />;
   return (
     <>
       <div id="shopPanel" className={`panel shop-${shop.kind}`} role="dialog" aria-label={TITLES[shop.kind]} style={drawing || studio ? { display: 'none' } : undefined} onKeyDownCapture={(e) => { if (e.key === 'Escape' && !e.target.closest('dialog[open]')) { e.preventDefault(); e.stopPropagation(); close(); } }}>

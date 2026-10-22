@@ -104,6 +104,26 @@ public class CustomizationChassisGuard {
                 + REASON_TEXT.getOrDefault(p.reason(), "가려져요") + more + ".";
     }
 
+    /** 저장 기록에 남기는 성능 모델 (차종 · 등급 · 모델 코드) */
+    public record ModelRef(String modelCode, String bodyClass, String gradeCode) {
+    }
+
+    /** 차의 지금 성능 모델: 차에 적힌 모델을 지금 주인이 가졌을 때만, 아니면 기본 모델(starter) */
+    public ModelRef modelOf(UUID vehicleAssetId) {
+        return db.sql("""
+                SELECT m.model_code, m.body_class, m.grade_code
+                  FROM vehicle_instances vi
+                  JOIN owned_assets a ON a.id = vi.owned_asset_id
+                  JOIN vehicle_models m ON m.model_code = vi.model_code
+                 WHERE vi.owned_asset_id = ?
+                   AND (m.starter OR EXISTS (SELECT 1 FROM player_vehicle_models p
+                                              WHERE p.player_id = a.owner_player_id AND p.model_code = vi.model_code))
+                """).param(vehicleAssetId)
+                .query((rs, n) -> new ModelRef(rs.getString(1), rs.getString(2), rs.getString(3))).optional()
+                .orElseGet(() -> db.sql("SELECT model_code, body_class, grade_code FROM vehicle_models WHERE starter LIMIT 1")
+                        .query((rs, n) -> new ModelRef(rs.getString(1), rs.getString(2), rs.getString(3))).single());
+    }
+
     /** 차의 지금 차종: 차에 적힌 모델을 지금 주인이 가졌을 때만 그 모델 차종, 아니면 OPEN */
     public String bodyClassOf(UUID vehicleAssetId) {
         return db.sql("""

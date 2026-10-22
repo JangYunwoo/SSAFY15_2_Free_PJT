@@ -197,6 +197,28 @@ class DrawnVehicleApiTest {
     }
 
     @Test
+    @DisplayName("다른 주민 화면용 몸통: 주인이 소환 중일 때만 손님에게도 메시 · 꾸미기만 (이름 · 원본 그림 없음), 해제 · 지우면 404")
+    void 공유_몸통() {
+        Player me = fx().newPlayer();
+        String id = (String) create(me, body(drawing(me), "open-common"), key()).body().get("id");
+        String shared = "/api/v1/drawn-vehicles/" + id + "/shared";
+        assertThat(api.send("GET", shared, null, null).status()).isEqualTo(404);
+
+        assertThat(fx().call(me, "PUT", PATH + "/" + id + "/active", null, null).status()).isEqualTo(200);
+        Res guest = api.send("GET", shared, null, null);
+        assertThat(guest.status()).as(guest.body().toString()).isEqualTo(200);
+        assertThat(guest.body()).containsOnlyKeys("id", "revision", "mesh", "look");
+        assertThat(guest.body().get("id")).isEqualTo(id);
+
+        assertThat(fx().call(me, "DELETE", PATH + "/active", null, null).status()).isEqualTo(204);
+        assertThat(api.send("GET", shared, null, null).status()).isEqualTo(404);
+        assertThat(fx().call(me, "PUT", PATH + "/" + id + "/active", null, null).status()).isEqualTo(200);
+        assertThat(fx().call(me, "DELETE", PATH + "/" + id, null, null).status()).isEqualTo(204);
+        assertThat(api.send("GET", shared, null, null).status()).isEqualTo(404);
+        assertThat(api.send("GET", "/api/v1/drawn-vehicles/" + UUID.randomUUID() + "/shared", null, null).status()).isEqualTo(404);
+    }
+
+    @Test
     @DisplayName("한 사람 20대까지: 21번째는 409 · 저장 안 됨")
     void 한도() {
         Player me = fx().newPlayer();

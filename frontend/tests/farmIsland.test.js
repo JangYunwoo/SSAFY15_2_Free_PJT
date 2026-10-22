@@ -12,6 +12,12 @@ const m = new SeoulMap();
 const at = (x, z) => { const [tx, tz] = m.t(x, z); return m.i(tx, tz); };
 const { x, z, rx, rz } = FARM_ISLAND;
 
+test('the legacy whole-island parcel code stays known for owners who bought it before V65', async () => {
+  // V65 부터 섬 전체는 새로 팔지 않고, 이미 산 주민의 밭은 농장 빌딩 1번 자리에 보인다 (밭 8구역은 섬에서 사라짐)
+  const { FARM_ISLAND_PARCEL_CODE } = await import('../src/game/farmIsland.js');
+  assert.equal(FARM_ISLAND_PARCEL_CODE, 'FARMISLAND');
+});
+
 test('farm island sits in the southeast open sea, clear of Gangwon Island and the map edge', () => {
   assert.deepEqual({ x, z, rx, rz }, { x: 255, z: 60, rx: 30, rz: 27 });
   assert.ok(NX - HX - (x + rx) >= 6, 'east coast keeps open water at the map edge');

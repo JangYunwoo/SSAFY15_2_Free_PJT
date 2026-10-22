@@ -1,5 +1,5 @@
 // ============================================================
-//  🌾 농장 상점 (농장섬 광장 서쪽) — 텃밭 분양 · 넓히기 · 씨앗 사기 · 작물 팔기
+//  🌾 농장 상점 (농장섬 광장 서쪽) — 텃밭 넓히기 · 씨앗 사기 · 작물 팔기 (분양은 부동산 창)
 //  다른 가게와 같은 흐름: 문 앞 E → 가게 안(Interior) → 주인에게 말 걸기 → 창(components/FarmShop.jsx, ui.shop.kind 'farmshop')
 //  겉모습은 farmIslandScene.js(buildFarmShop), 서버는 /api/v1/me/farm-lots · /me/farms · /me/farm-shop
 // ============================================================
@@ -13,7 +13,7 @@ const HX = HOME_HALF.x, HZ = HOME_HALF.z;
 SHOP_INFO.farmshop ||= {
   title: '농장 상점', floor: '#e6cfa6', wall: '#fff6e4', accent: '#6E9E3A', panel: 'farmshop',
   keeper: { name: '상점 주인 도토리', tag: '#A0703F', look: npcLook({ type: 'squirrel', fur: '#c98a4b', shirt: '#6E9E3A', pants: '#8a5a32', accent: '#f6e2c4' }) },
-  lines: ['어서 와요, 농장 상점이에요!\n씨앗도 팔고, 거둔 작물도 사 드려요.', '텃밭 분양이랑 넓히기도 여기서 해요.\n분양받은 텃밭은 옆 농장 빌딩에 있어요.'],
+  lines: ['어서 와요, 농장 상점이에요!\n씨앗도 팔고, 거둔 작물도 사 드려요.', '텃밭 넓히기도 여기서 해요.\n텃밭 분양은 부동산에서 받고, 밭은 옆 농장 빌딩에 있어요.'],
 };
 
 const PACKS = ['#9ad65a', '#e8413a', '#ff4d6a', '#ffd23f', '#7cc6f2', '#c3a6ff'];

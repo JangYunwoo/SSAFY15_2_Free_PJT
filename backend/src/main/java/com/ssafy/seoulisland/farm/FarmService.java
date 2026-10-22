@@ -75,7 +75,7 @@ public class FarmService {
     // --- 농장 빌딩 -------------------------------------------------------------
 
     /**
-     * 텃밭 분양받기 (V58 farm_lots). 비어 있는 가장 아래 번호를 주고, 다 찼으면 다음 번호 · 새 FARM 필지를 만든다
+     * 텃밭 분양받기 (V65 farm_lots, 부동산 창의 [텃밭 분양받기]). 비어 있는 가장 아래 번호를 주고, 다 찼으면 다음 번호 · 새 FARM 필지를 만든다
      * (층당 lotsPerFloor 개 — 넘치면 위층이 생긴다). 결제 · 보유 한도 · 소유권은 부동산 분양 한 건(buyParcel)이 그대로 맡는다.
      * 번호 고르기 · 만들기는 전역 advisory lock 으로 한 줄로 세운다 (같은 번호를 두 사람이 만들지 않게).
      * 잠금 순서: players → advisory(farm_lots) → property_parcels.
@@ -86,25 +86,24 @@ public class FarmService {
         return operations.execute(p, "FARM_CLAIM", key, "claim", 201, op -> {
             db.sql("SELECT pg_advisory_xact_lock(hashtext('farm_lots'))").query((rs, i) -> 1).single();
             var rules = catalog.rules();
+            // 주인이 없는 가장 아래 번호. 그 필지가 판매 중지(V58 섬 매물 · 운영자 중지)면 같은 번호에 새 필지를 끼운다
             var free = db.sql("""
-                SELECT fl.lot_no, fl.parcel_id FROM farm_lots fl JOIN property_parcels pp ON pp.id = fl.parcel_id
-                WHERE pp.sale_status = 'AVAILABLE'
-                  AND NOT EXISTS (SELECT 1 FROM property_instances pi WHERE pi.parcel_id = fl.parcel_id AND pi.released_at IS NULL)
+                SELECT fl.lot_no, fl.parcel_id, pp.sale_status FROM farm_lots fl JOIN property_parcels pp ON pp.id = fl.parcel_id
+                WHERE NOT EXISTS (SELECT 1 FROM property_instances pi WHERE pi.parcel_id = fl.parcel_id AND pi.released_at IS NULL)
                 ORDER BY fl.lot_no LIMIT 1
-                """).query((rs, i) -> Map.entry(rs.getInt(1), rs.getObject(2, UUID.class))).optional();
+                """).query((rs, i) -> new Object[] {rs.getInt(1), rs.getObject(2, UUID.class), rs.getString(3)}).optional();
             int lotNo;
             UUID parcelId;
-            if (free.isPresent()) {
-                lotNo = free.get().getKey();
-                parcelId = free.get().getValue();
+            if (free.isPresent() && "AVAILABLE".equals(free.get()[2])) {
+                lotNo = (int) free.get()[0];
+                parcelId = (UUID) free.get()[1];
+            } else if (free.isPresent()) {
+                lotNo = (int) free.get()[0];
+                parcelId = newLotParcel(lotNo);
+                db.sql("UPDATE farm_lots SET parcel_id=? WHERE lot_no=?").params(parcelId, lotNo).update();
             } else {
                 lotNo = db.sql("SELECT COALESCE(max(lot_no),0)+1 FROM farm_lots").query(Integer.class).single();
-                parcelId = UUID.randomUUID();
-                db.sql("""
-                    INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,sort_order,
-                                                 development_stage,exterior_style,furniture_allowance)
-                    VALUES(?,?,?,'농장섬','STUDIO','FARM',?,?,'BUILT','FARM','{}'::jsonb)
-                    """).params(parcelId, "FARMTOWER-%04d".formatted(lotNo), lotName(lotNo), rules.lotPrice(), 20 + lotNo).update();
+                parcelId = newLotParcel(lotNo);
                 db.sql("INSERT INTO farm_lots(lot_no,parcel_id) VALUES(?,?)").params(lotNo, parcelId).update();
             }
             Map<String, Object> bought = properties.buyParcel(p, parcelId, op);
@@ -153,6 +152,19 @@ public class FarmService {
         body.put("lotPrice", rules.lotPrice());
         body.put("lots", lots);
         return body;
+    }
+
+    /** 텃밭 번호 하나에 쓸 새 FARM 필지 (분양가 farm.lotPrice, 부동산 목록에는 안 나오고 분양받기로만 산다). */
+    private UUID newLotParcel(int lotNo) {
+        UUID id = UUID.randomUUID();
+        String code = "FARMTOWER-%04d".formatted(lotNo);
+        int taken = db.sql("SELECT count(*) FROM property_parcels WHERE parcel_code LIKE ?").param(code + "%").query(Integer.class).single();
+        db.sql("""
+            INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,sort_order,
+                                         development_stage,exterior_style,furniture_allowance)
+            VALUES(?,?,?,'농장섬','STUDIO','FARM',?,?,'BUILT','FARM','{}'::jsonb)
+            """).params(id, taken == 0 ? code : code + "-" + (taken + 1), lotName(lotNo), catalog.rules().lotPrice(), 20 + lotNo).update();
+        return id;
     }
 
     /** 빌딩 층 수: 가장 큰 텃밭 번호가 있는 층 (텃밭이 하나도 없어도 1층). */

@@ -17,6 +17,7 @@ test('appearance snapshot keeps the contract shape and separates applied from pr
   assert.deepEqual(s.parts, [{ id: 'spoiler' }]);
   assert.deepEqual(normalizeAppearance(null), { vehicleId: null, bodyColor: null, secondaryColor: null, finish: null, wheelId: null, parts: [], decals: [], modelUrl: null });
   assert.ok(!APPLIED_FIELDS.some((f) => PRESERVED_FIELDS.includes(f)));
+  assert.deepEqual([...APPLIED_FIELDS, ...PRESERVED_FIELDS].sort(), Object.keys(s).sort(), '14단계: 모든 필드를 어느 경로에선가 적용');
 });
 
 test('no data or no model starts with the procedural kart immediately', async () => {

@@ -117,6 +117,39 @@ class IslandVehicleSyncTest {
     }
 
     @Test
+    @DisplayName("A 가 저장한 그린 탈것을 소환하면 B 에게 dv 로 보이고, 늦게 들어와도 보이고, 내리면 null 이 된다")
+    void 그린_탈것_공유() throws Exception {
+        Member a = member();
+        java.util.UUID op = java.util.UUID.randomUUID(), drawn = java.util.UUID.randomUUID();
+        jdbc.update("INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status) VALUES (?, ?::uuid, 'SEED', ?, ?, 'COMMITTED')",
+                op, a.id(), "seed-" + op, "0".repeat(64));
+        jdbc.update("INSERT INTO drawn_vehicles(id, owner_player_id, name, generator_version, mesh_json, look_json, model_code, business_operation_id) VALUES (?, ?::uuid, 'seed', 1, '{}', '{}', 'open-common', ?)",
+                drawn, a.id(), op);
+        Client ca = open(a.session());
+        ca.send(hello(null, car(3, 4, 0, true)));
+        String aid = ca.await("welcome").path("you").stringValue();
+        Client cb = open(member().session());
+        cb.send(hello(null, null));
+        assertThat(find(cb.await("welcome").path("players"), aid).path("dv").isNull()).isTrue();
+
+        Res selected = api().send("PUT", "/api/v1/me/drawn-vehicles/" + drawn + "/active", null, a.session());
+        assertThat(selected.status()).as("소환: %s", selected.body()).isEqualTo(200);
+        JsonNode shown = cb.await("drawn");
+        assertThat(shown.path("id").stringValue()).isEqualTo(aid);
+        assertThat(shown.path("dv").path("id").stringValue()).isEqualTo(drawn.toString());
+        assertThat(shown.path("dv").path("r").asLong()).isEqualTo(jdbc.queryForObject("SELECT revision FROM drawn_vehicles WHERE id = ?", Long.class, drawn));
+
+        Client late = open(member().session());
+        late.send(hello(null, null));
+        assertThat(find(late.await("welcome").path("players"), aid).path("dv").path("id").stringValue()).isEqualTo(drawn.toString());
+
+        assertThat(api().send("DELETE", "/api/v1/me/drawn-vehicles/active", null, a.session()).status()).isEqualTo(204);
+        JsonNode gone = cb.await("drawn");
+        assertThat(gone.path("id").stringValue()).isEqualTo(aid);
+        assertThat(gone.path("dv").isNull()).isTrue();
+    }
+
+    @Test
     @DisplayName("성능 모델(차종·등급)을 적용하면 B 화면의 A 차종 외형이 커밋 뒤 바로 바뀐다")
     void 차종_외형_동기화() throws Exception {
         Member a = memberWithVehicle();

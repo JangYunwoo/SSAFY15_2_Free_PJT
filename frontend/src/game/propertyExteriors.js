@@ -1,12 +1,40 @@
 import * as THREE from 'three';
 import { Merger } from './city.js';
 import { hanokHouse } from './hanokHouse.js';
+import { FARM_ISLAND, FARM_PIER, FARM_TOWER } from './farmIsland.js';
 
-export const EXTERIOR_NAMES = { LAND:'빈 토지',HANOK:'기와 주택',COTTAGE:'정원 주택',LOFT:'테라스 주택',GARAGE:'차고',WORKSHOP:'정비소',APT_301:'하늘아파트 301호',APT_302:'하늘아파트 302호',APT_501:'하늘아파트 501호',OFFICE_601:'리프 오피스텔 601호',OFFICE_602:'리프 오피스텔 602호',FARM_GARDEN:'작은 텃밭',FARM_RIVER:'물길 농지',FARM_FIELD:'너른 밭',FARM_ORCHARD:'과수 농지' };
+export const EXTERIOR_NAMES = { FARM:'농장 빌딩 텃밭',FARM_ISLAND:'농장섬 전체',LAND:'빈 토지',HANOK:'기와 주택',COTTAGE:'정원 주택',LOFT:'테라스 주택',GARAGE:'차고',WORKSHOP:'정비소',APT_301:'하늘아파트 301호',APT_302:'하늘아파트 302호',APT_501:'하늘아파트 501호',OFFICE_601:'리프 오피스텔 601호',OFFICE_602:'리프 오피스텔 602호',APT_SONGPA:'송파 햇살아파트',OFFICE_SONGPA:'송파 별빛오피스텔',FARM_GARDEN:'작은 텃밭',FARM_RIVER:'물길 농지',FARM_FIELD:'너른 밭',FARM_ORCHARD:'과수 농지' };
 
 // 한옥은 서울섬의 실제 한옥 생성기를 공유한다. 나머지는 기능별 건축 외관이다.
 export function makePropertyExterior(style = 'HANOK') {
   const m = new Merger();
+  if (style === 'FARM_ISLAND') {
+    // 같은 섬 데이터로 선착장과 농장 빌딩을 축소 표시한다 (섬 밭 8구역은 V65 에서 농장 빌딩으로 옮김).
+    const scale = .075;
+    m.box(5.8,.07,5.4,'#9bc9ca',0,-.16,0);
+    m.sphere(1,'#d9c99c',0,-.1,0,FARM_ISLAND.rx*scale,.18,FARM_ISLAND.rz*scale);
+    m.sphere(1,'#a5bb7b',0,0,0,FARM_ISLAND.rx*scale*.9,.16,FARM_ISLAND.rz*scale*.9);
+    m.box(.2,.08,.6,'#b18f66',0,.08,(FARM_PIER.shore-FARM_ISLAND.z)*scale-.2);
+    m.box(.18,.03,3.7,'#dfcda4',0,.17,-.1);
+    m.box(2.8,.03,.15,'#dfcda4',0,.17,.49);
+    m.box(.9,.03,.55,'#e4d6b2',0,.17,-.75);
+    const tx=(FARM_TOWER.x-FARM_ISLAND.x)*scale,tz=(FARM_TOWER.z-FARM_ISLAND.z)*scale;
+    m.box(FARM_TOWER.w*scale,.5,FARM_TOWER.d*scale,'#f4efe2',tx,.42,tz);
+    m.box(FARM_TOWER.w*scale+.04,.05,FARM_TOWER.d*scale+.04,'#6e9e3a',tx,.68,tz);
+    return m.build(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));
+  }
+  if (style === 'FARM') {
+    // 농장 빌딩 텃밭: 층을 쌓은 빌딩 + 꼭대기 테라스의 4 × 4 텃밭 (층마다 텃밭 16개)
+    m.box(4.8,.12,4,'#9fb580',0,.01,0);
+    for (let f=0;f<3;f++) { m.box(3.4,.8,2.8,'#f4efe2',0,.5+f*.85,0); m.box(3.46,.08,2.86,'#6e9e3a',0,.92+f*.85,0); }
+    for (let r=0;r<4;r++) for (let c=0;c<4;c++) {
+      const x=-1.2+c*.8,z=-.95+r*.63,mine=r===1&&c===2;
+      m.box(.62,.06,.46,mine?'#8a5a32':'#a5774c',x,2.99,z);
+      m.box(.08,.12,.08,mine?'#ffd23f':'#78a266',x,3.07,z);
+    }
+    m.box(.9,.6,.5,'#f4efe2',0,3.25,-1.2);
+    return m.build(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));
+  }
   m.box(4.8,.12,4,'#9fb580',0,.01,0);
   m.box(1.2,.04,1.6,'#dac7a6',0,.09,1.35);
   if (style.startsWith('FARM_')) {

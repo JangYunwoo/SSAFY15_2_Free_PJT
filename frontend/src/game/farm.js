@@ -1,7 +1,7 @@
 // ============================================================
 //  🌱 농장섬 텃밭 · 농부 보리 (docs/designs/farming-mvp.md §5)
 //  - 텃밭은 농장 빌딩 층(야외 테라스, farmTowerInterior.js)에 있다. 여기는 내 텃밭 데이터(서버 /me/farms) · 칸 E · 농부
-//  - 분양 · 넓히기 · 씨앗 · 작물 팔기는 농장섬 농장 상점(farmShop.js · FarmShop.jsx), 폰 농장 앱은 보기만
+//  - 텃밭 분양은 부동산 창, 넓히기 · 씨앗 · 작물 팔기는 농장섬 농장 상점(farmShop.js · FarmShop.jsx), 폰 농장 앱은 보기만
 //  - 작물 모형 plotModel: 빈 흙 · 새싹 · 자라는 중 · 다 자람(작물별), 물 필요 💧 · 수확 ✨
 //  - 칸 앞 E: 심기(씨앗이 한 종류면 바로, 여러 종류면 폰 농장 앱에서 고르기) · 물주기 · 거두기
 //  - 다시 부르기: 섬에 들어올 때 · 농부 근처에 올 때(10초에 한 번까지) · 가장 이른 다음 단계 시각에 한 번 · 폰에서 바꿨을 때
@@ -104,12 +104,13 @@ export function animateMarkers(markers, t) {
 }
 
 export class FarmField {
-  // hooks: { talk(dialog), openFarmApp(), pickSeed({ farmId, slot }), enterTower(door), arrived(), changed(), claimed(r) } — 엔진 쪽 창 · 장면
+  // hooks: { talk(dialog), openFarmApp(), openRealty(), pickSeed({ farmId, slot }), enterTower(door), arrived(), changed(), claimed(r) } — 엔진 쪽 창 · 장면
   constructor({ world, save, hooks }) {
     this.world = world; this.save = save; this.hooks = hooks;
     this.data = null;          // 서버 /me/farms 마지막 응답
     this.skew = 0;             // 서버 시각 − 내 시각
     this.loading = false;
+    this.loadGeneration = 0;
     this.lastLoad = -Infinity;
     this.wasOnIsland = false; this.wasNearFarmer = false;
     this.farmer = new Villager(world, FARMER, FARMER_SPOT.x, FARMER_SPOT.z, FARMER_SPOT.face);
@@ -132,9 +133,10 @@ export class FarmField {
     if (!this.member || this.loading) return;
     if (!force && performance.now() - this.lastLoad < REFRESH_GAP_MS) return;
     this.loading = true; this.lastLoad = performance.now();
-    try { const r = await farmApi.mine(); if (this.member) this.apply(r); }
+    const generation = this.loadGeneration;
+    try { const r = await farmApi.mine(); if (this.member && generation === this.loadGeneration) this.apply(r); }
     catch { /* 서버 꺼짐: 마지막 모습 유지 */ }
-    finally { this.loading = false; }
+    finally { if (generation === this.loadGeneration) this.loading = false; }
   }
 
   /** 서버 응답 반영. 폰 농장 앱에서 바꾼 결과도 여기로 ({ farm } 하나 · { inventory } 만 와도 됨, 처음 보는 farm 은 더함) */
@@ -152,6 +154,8 @@ export class FarmField {
   }
 
   reset() {
+    this.loadGeneration++;
+    this.loading = false;
     this.data = null; this.lastLoad = -Infinity;
     this.hooks.changed?.();
   }
@@ -220,10 +224,10 @@ export class FarmField {
     if (!action) { this.hooks.talk(base); return; }
     this.hooks.talk({
       ...base,
-      choices: ['폰으로 내 텃밭 보기', '괜찮아요'],
+      choices: [action === 'realty' ? '부동산 열기' : '폰으로 내 텃밭 보기', '괜찮아요'],
       onChoose: (c) => {
         if (c !== 'yes') { toast('또 놀러 오라구먼!'); return; }
-        this.hooks.openFarmApp();
+        if (action === 'realty') this.hooks.openRealty(); else this.hooks.openFarmApp();
       },
     });
     if (!this.data) this.refresh(true);

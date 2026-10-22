@@ -6,7 +6,8 @@
 //  - 차종(성능 모델 bodyClass · grade)이 OPEN 이 아니면 그 차종 차체 + 그 차종 옆면 템플릿으로 스티커 (chassisSides.js)
 // ============================================================
 import { validateCustomization } from './schema.js';
-import { defaultCustomization, MANIFEST } from './customization.js';
+import { defaultCustomization } from './customization.js';
+import { safeCustomization } from './presets.js';
 import { fetchBytes, loadUploadDecals, sharedTemplate } from './template.js';
 import { compositeBoth } from './compositor.js';
 import { buildChassisColoredBody, buildCustomizedBody } from './vehicleAppearance.js';
@@ -15,7 +16,6 @@ import { chassisOf } from '../game/vehicleChassis.js';
 import { chassisTemplateFor } from './chassisSides.js';
 import { decalFit, fitMessage } from './decalFit.js';
 
-const fail = (code, message) => Object.assign(new Error(message), { code });
 
 /** active-vehicle 응답에서 그릴 Customization v1 과 캐시 열쇠 */
 export function lookOf(detail) {
@@ -24,23 +24,21 @@ export function lookOf(detail) {
   return { key: `${c.customizationId}@${c.version}`, doc: c.data, decalFiles: c.decalFiles ?? [] };
 }
 
-// 꾸미기 JSON 검사 (스키마 · 이 화면이 아는 템플릿 버전) → { doc, decalFiles }
+// 꾸미기 JSON 검사 (스키마 · 이 화면이 아는 템플릿 버전) → { doc, decalFiles, fallback }
+//  11단계: 옛 · 깨진 문서는 오류로 끝내지 않고 안전한 기본값으로 읽는다 (알아볼 수 있는 색 · 마감만 살리고 스티커는 뺌)
 function checkedLook(detail) {
   const { doc, decalFiles } = lookOf(detail);
-  const v = validateCustomization(doc);
-  if (!v.ok) throw fail('INVALID_CUSTOMIZATION', `꾸미기 값이 올바르지 않아요 (${v.errors[0].path || '/'} ${v.errors[0].reason})`);
-  if (doc.templateCode !== MANIFEST.templateCode || doc.templateVersion !== MANIFEST.templateVersion) {
-    throw fail('INCOMPATIBLE_TEMPLATE', `템플릿 ${doc.templateCode} v${doc.templateVersion} 은 이 화면이 모르는 버전이에요`);
-  }
-  return { doc, decalFiles };
+  const safe = safeCustomization(doc, validateCustomization, defaultCustomization(detail.vehicleAssetId));
+  return { doc: safe.doc, decalFiles: safe.fallback ? [] : decalFiles, fallback: safe.fallback ? safe.reason : null };
 }
+const marked = (body, fallback) => { if (fallback) body.userData.lookFallback = fallback; return body; };
 
 /** JSON → { template, doc, sides } (합성까지) */
 export async function composeLook(detail, { templateLoader = sharedTemplate, loadBytes = fetchBytes } = {}) {
-  const { doc, decalFiles } = checkedLook(detail);
+  const { doc, decalFiles, fallback } = checkedLook(detail);
   const template = await templateLoader();
   const uploads = await loadUploadDecals(doc, decalFiles, { loadBytes });
-  return { template, doc, sides: compositeBoth(template, doc, { uploads }) };
+  return { template, doc, sides: compositeBoth(template, doc, { uploads }), fallback };
 }
 
 /**
@@ -49,8 +47,8 @@ export async function composeLook(detail, { templateLoader = sharedTemplate, loa
  * (서버가 비호환 장착을 막지만, 그 전에 저장된 꾸미기 · 차종 변경 경합에서도 엉뚱한 자리에 그리지 않게)
  */
 export async function chassisLook(detail, chassis, { templateLoader = sharedTemplate, loadBytes = fetchBytes } = {}) {
-  const { doc, decalFiles } = checkedLook(detail);
-  if (!doc.decals.length) return buildChassisColoredBody(chassis.bodyClass, chassis.grade, doc);
+  const { doc, decalFiles, fallback } = checkedLook(detail);
+  if (!doc.decals.length) return marked(buildChassisColoredBody(chassis.bodyClass, chassis.grade, doc), fallback);
   const fit = decalFit(doc, chassis.bodyClass, decalFiles);
   if (!fit.ok) {
     const g = buildChassisColoredBody(chassis.bodyClass, chassis.grade, doc);
@@ -62,6 +60,13 @@ export async function chassisLook(detail, chassis, { templateLoader = sharedTemp
   return buildLookBody(template, doc, { uploads, grade: chassis.grade }); // 편집기 "주행 모습" 과 같은 함수
 }
 
+/** 캐시 없이 새 몸체 하나 (카트 레이스처럼 섬 차와 따로 쓰고 따로 버릴 때 — 14단계) */
+export function buildProceduralBody(detail, opts = {}) {
+  const chassis = chassisOf(detail.vehicleTemplate?.model);
+  return chassis.bodyClass !== 'OPEN' ? chassisLook(detail, chassis, opts)
+    : composeLook(detail, opts).then(({ template, doc, sides, fallback }) => marked(buildCustomizedBody(template, doc, sides), fallback));
+}
+
 const MAX = 4;
 const cache = new Map(); // key → Promise<Object3D>
 export function loadProceduralBody(detail, opts = {}) {
@@ -69,8 +74,7 @@ export function loadProceduralBody(detail, opts = {}) {
   const key = `${lookOf(detail).key}|${chassis.bodyClass}|${chassis.grade}`;
   let hit = cache.get(key);
   if (hit) { cache.delete(key); cache.set(key, hit); return hit; }
-  hit = chassis.bodyClass !== 'OPEN' ? chassisLook(detail, chassis, opts)
-    : composeLook(detail, opts).then(({ template, doc, sides }) => buildCustomizedBody(template, doc, sides));
+  hit = buildProceduralBody(detail, opts);
   hit.catch(() => cache.delete(key));
   cache.set(key, hit);
   while (cache.size > MAX) cache.delete(cache.keys().next().value);

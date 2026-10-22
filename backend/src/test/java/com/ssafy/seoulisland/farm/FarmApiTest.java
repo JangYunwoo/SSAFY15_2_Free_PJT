@@ -322,12 +322,11 @@ class FarmApiTest {
     }
     // --- 농장 빌딩 (V58) ------------------------------------------------------------
 
-    /** 지금 분양하면 받을 번호: 비어 있는 가장 아래 번호, 없으면 다음 번호. */
+    /** 지금 분양하면 받을 번호: 주인이 없는 가장 아래 번호, 없으면 다음 번호. */
     int nextLot() {
         return db.sql("""
-            SELECT COALESCE((SELECT min(fl.lot_no) FROM farm_lots fl JOIN property_parcels pp ON pp.id = fl.parcel_id
-                             WHERE pp.sale_status = 'AVAILABLE'
-                               AND NOT EXISTS (SELECT 1 FROM property_instances pi WHERE pi.parcel_id = fl.parcel_id AND pi.released_at IS NULL)),
+            SELECT COALESCE((SELECT min(fl.lot_no) FROM farm_lots fl
+                             WHERE NOT EXISTS (SELECT 1 FROM property_instances pi WHERE pi.parcel_id = fl.parcel_id AND pi.released_at IS NULL)),
                             (SELECT COALESCE(max(lot_no),0)+1 FROM farm_lots))
             """).query(Integer.class).single();
     }
@@ -394,6 +393,30 @@ class FarmApiTest {
         });
         stranger.fails("GET", "/me/farm-lots?floor=0", null, 404, "FARM_FLOOR_NOT_FOUND");
         stranger.fails("GET", "/me/farm-lots?floor=" + (floor + 1), null, 404, "FARM_FLOOR_NOT_FOUND");
+    }
+
+    @Test
+    void a_lot_whose_parcel_was_retired_is_handed_out_again_on_a_fresh_parcel() throws Exception {
+        var a = new User();
+        a.coins(1000);
+        var got = a.claim(key(), 201);
+        int lot = got.path("farm").path("lotNo").asInt();
+        UUID farm = UUID.fromString(got.path("farm").path("farmId").asString());
+        UUID old = db.sql("SELECT parcel_id FROM farm_lots WHERE lot_no=?").param(lot).query(UUID.class).single();
+        a.call("POST", "/me/properties/" + farm + "/sell", key(), null, 200);
+        db.sql("UPDATE property_parcels SET sale_status='DISABLED' WHERE id=?").param(old).update(); // 운영자 중지 · V58 섬 매물과 같은 상태
+        JsonNode again = null;
+        for (int i = 0; i < 40 && (again == null || again.path("farm").path("lotNo").asInt() != lot); i++) {
+            var b = new User();
+            b.coins(1000);
+            again = b.claim(key(), 201);
+            assertThat(again.path("farm").path("lotNo").asInt()).as("가장 아래 빈 번호부터").isLessThanOrEqualTo(lot);
+        }
+        UUID now = db.sql("SELECT parcel_id FROM farm_lots WHERE lot_no=?").param(lot).query(UUID.class).single();
+        assertThat(now).as("같은 번호에 새 필지").isNotEqualTo(old);
+        assertThat(db.sql("SELECT parcel_code FROM property_parcels WHERE id=?").param(now).query(String.class).single())
+            .startsWith("FARMTOWER-%04d".formatted(lot)).isNotEqualTo(db.sql("SELECT parcel_code FROM property_parcels WHERE id=?").param(old).query(String.class).single());
+        assertThat(a.call("GET", "/properties", null, null, 200).toString()).as("빌딩 텃밭은 부동산 목록에 한 칸씩 나오지 않음").doesNotContain("FARMTOWER-");
     }
 
     @Test

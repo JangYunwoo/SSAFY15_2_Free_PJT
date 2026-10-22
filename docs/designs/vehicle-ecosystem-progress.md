@@ -14,11 +14,16 @@
 | 7 | 모든 차종 스티커·그림 | 완료 (main 머지됨 9058ede) | 아래 §7 | [!196](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/196) · `feat/vehicle-decals-by-chassis` |
 | 8 | 차량 편집기 통합 | 완료 (main 머지됨 a1fad4e) | 아래 §8 | [!199](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/199) · `feat/vehicle-editor-integration` |
 | 9 | 자동차 사진 업로드 안정화 | 완료 (main 머지됨 6bceb9d) | 아래 §9 | [!206](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/206) · `feat/vehicle-photo-pipeline-hardening` |
-| 10 | 사진을 서울섬풍 디자인으로 | 리뷰 대기 | 아래 §10 | `feat/vehicle-photo-to-game-design` |
-| 11~14 | 디자인 저장·장착 ~ 카트 마감 | 미착수 | — | — |
+| 10 | 사진을 서울섬풍 디자인으로 | 완료 (main 머지됨 b1a28c9) | 아래 §10 | [!209](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/209) · `feat/vehicle-photo-to-game-design` |
+| 11 | 미리보기·저장·장착 통합 | 완료 (main 머지됨, !222 와 함께 7642bf7) | 아래 §11 | [!218](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/218) · `feat/vehicle-design-persistence` |
+| 12 | 디자인 거래 · 멀티플레이 외형 동기화 | 완료 (main 머지됨 7642bf7) | 아래 §12 | [!222](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/222) · `feat/vehicle-market-multiplayer-sync` |
+| 13 | 차량 시스템 출시 검증 | 완료 (main 머지됨 085f74e) | 아래 §13 · [보고서](../qa/vehicle-release-report.md) | [!231](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/231) · `test/vehicle-release-gate` |
+| 14 | 기존 카트 레이스 완성도 마감 | 리뷰 대기 | 아래 §14 | `feat/kart-racing-release-closure` |
 | 15 | 카트 트랙·싱글 모드 확장 | 완료 (main 머지됨 af19700) | 아래 §15 | [!198](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/198) · `feat/kart-tracks-and-modes` |
-| 16 | 서울섬 오픈월드 도로 레이스 | 리뷰 대기 | 아래 §16 | [!212](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/212) · `feat/open-world-road-races` |
-| 17~19 | 랭킹·고스트 ~ 아이템전·시즌 | 진행 중 (별도 작업) | — | — |
+| 16 | 서울섬 오픈월드 도로 레이스 | 완료 (main 머지됨 4c927c0) | 아래 §16 | [!212](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/212) · `feat/open-world-road-races` |
+| 17 | 레이스 랭킹·고스트 | 완료 (main 머지됨 84d5039) | 아래 §17 | [!220](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/220) · `feat/racing-leaderboard-ghost` |
+| 18 | 실시간 멀티플레이 레이스 | 완료 (main 머지됨 f7e83f4) | 아래 §18 | [!221](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/221) · `feat/realtime-multiplayer-racing` |
+| 19 | 아이템전·대회·시즌 | 완료 (main 머지됨 31bd560) | 아래 §19 | [!229](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/229) · `feat/racing-events-and-items` |
 
 ## 4단계: 실제 차량 5종 외형 (2026-10-22)
 
@@ -459,3 +464,249 @@ API: 접수 본문 `rightsConfirmed` 가 필수가 됐다(예전 클라이언트
 - 강남 도심의 세단 우세 폭은 0.7~4% 로 작다(세단은 고르게 무난한 차라 터보 금지 혼합 코스에서만 앞선다).
 - 서버는 물리를 재현하지 않는다: 체크포인트 수 · 순서 · 구간 최소 시간 · 제한 시간 · 벌점 모순만 본다. 회원 저장 흐름의 브라우저 확인은 로컬 백엔드를 띄울 수 없어 SpringBootTest 로 대신했다.
 - 코스는 출발→결승 한 방향이고 다른 주민과 함께 달리지는 않는다(18단계).
+
+## 11단계: 미리보기·저장·장착 통합 (2026-10-22)
+
+10단계가 main 에 머지된 뒤(b1a28c9) main 위에서 시작했다. 목록 · 이름 바꾸기 · 복제 · 장착 · draft(탭 사본)와 저장본 분리 · 미리보기 = 섬 외형(8단계)은 이미 있었고, 빈 곳을 채웠다.
+
+### 사용자에게 보이는 변화
+
+- **저장 기록(snapshot)**: 꾸미기를 저장할 때마다(만들기 · 고치기 · 이름 바꾸기 · 복제) 그 버전이 바꿀 수 없는 기록으로 남는다 — 디자인(색 · 보조색 · 마감 · 스티커) · 템플릿 버전 · 저장 때 차의 차종 · 등급 · 모델 · 사진 출처(분석 작업 · 후보 · 디자인 종류) · 데이터 해시. 꾸미기 목록에 "SUV 희귀 · 📷 · v3" 처럼 보인다. 12단계에서 판매하는 것은 이 기록(불변 판매본)이고, 꾸미기는 계속 고칠 수 있는 개인 사본이다.
+- **사진 출처**: 사진 분석 후보를 골라 저장하면 출처가 남는다(서버가 내 작업 · 끝난 분석 · 실제 후보인지 확인, 꾸민 출처는 400).
+- **장착 중인 디자인 지우기**: 예전에는 막혔다. 이제 지우면 안전한 기본 디자인(스티커 없음 · 모든 차종에 맞음)을 새로 만들어 장착하고, 섬의 차 · 다른 주민 화면도 바로 바뀐다. 마지막 하나는 여전히 지울 수 없다. 지운 디자인의 기록은 남는다.
+- **옛 데이터**: 예전 형식 · 깨진 꾸미기는 오류 대신 안전한 기본값으로 연다(알아볼 수 있는 색 · 마감만 살리고 스티커는 뺌) — 섬의 차도 같은 규칙. 편집기에서 저장하면 지금 형식이 된다.
+- 같은 요청 재시도(응답을 못 받아 다시 누름)는 같은 Idempotency-Key 라 한 번만 저장된다(만들기 · 복제, 사진 출처까지 같은 요청일 때만).
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `V56__customization_snapshots.sql` | `vehicle_customization_snapshots` (preset 이 지워지면 연결만 NULL · 기록 유지, (preset, version) 하나) |
+| `backend/.../customization/CustomizationStore.java` | 저장 · 수정 때 `recordSnapshot`(그때의 성능 모델 · 정본 JSON 해시), `attachPhotoOrigin`, 응답 `snapshot`, `snapshots` 목록 |
+| `backend/.../customization/CustomizationService.java` · `Controller` · `Dtos` | 만들기 `origin` 확인(내 작업 · COMPLETED · 이 차 · 실제 후보 · source image/mixed) · 지문에 포함, 장착 디자인 삭제 → 기본 디자인 만들어 장착 후 삭제 + 섬 재방송, `GET /customizations/{id}/versions` |
+| `backend/.../customization/CustomizationChassisGuard.java` | `modelOf` (주인이 가진 모델만, 아니면 기본 모델) |
+| `frontend/src/vehicle/presets.js` | `snapshotLabel` · `safeCustomization` |
+| `frontend/src/vehicle/proceduralVehicle.js` | 섬의 차: 옛 · 깨진 문서는 안전한 기본값(`userData.lookFallback`) — 예전에는 적용 실패 |
+| `frontend/src/components/vehicleCustomization/*` · `customizationApi.js` | 저장 기록 표시 · 장착 디자인 지우기 허용 · 지운 뒤 목록 다시 받아 기본 디자인 열기와 섬 차 다시 입히기 · 사진 출처 전송 · 옛 문서 안내 |
+
+API: 응답에 `snapshot` 추가, 만들기 본문에 선택 `origin`, 새 `GET …/versions`. 동작 변경: 장착 중인 preset 삭제가 409 → 204(기본 디자인으로 전환). 마이그레이션 V56 (main 의 V54 도로 레이스 · V55 오피스텔 뒤).
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| backend `VehicleCustomizationApiTest` (+3, 19건) | 저장 기록: v1 OPEN/일반/open-common · 해시 = 정본 JSON SHA-256 · 같은 키 재시도 같은 preset · 차종을 바꾼 뒤 저장한 v2 는 SUV/희귀/suv-rare · 지난 기록 불변 · 버전 목록 · 남의 것 404 · 사진 출처: 기록됨 · 없는 후보/수동 디자인/남의 작업 400 · 장착 디자인 삭제: 기본 디자인 장착 · 스티커 없음 · 모든 차종 맞음 · 지운 디자인 기록 유지 |
+| backend `삭제_가드와_버전` 수정 | 하나뿐인 장착 preset 은 `LAST_CUSTOMIZATION` (예전 `ACTIVE_CUSTOMIZATION`) |
+| `tests/vehicleDesignPersistence.test.js` (4) · `vehicleProcedural.test.js` 수정 | 기록 표시 · 옛/깨진 문서 안전한 기본값(색 · 마감만 살림) · 사진 출처는 사진 디자인만 · 재시도 같은 키 · 같은 본문 · 지운 뒤 기본 디자인 열기 · 섬 차가 옛 문서를 기본값으로 입음 |
+| backend 전체 `./gradlew test` (최신 main · V56) | 677 통과 (실패 · 오류 0) |
+| `npm test` 전체 (최신 main) · build · 스모크 | 704 / 704 통과 · 성공 · 23/23 |
+
+### 알려진 제한
+
+- 이 기능 전에 만든 preset 은 다음 저장 때부터 기록이 생긴다(일괄 생성 없음).
+- 기록 목록 화면(버전 되돌리기)은 없다 — API 만 있다(12단계 판매 · 13단계 출시 검증에서 필요하면).
+
+## 12단계: 디자인 거래 · 멀티플레이 외형 동기화 (2026-10-22)
+
+11단계 브랜치(저장 기록 snapshot) 위에서 시작했다. 차 소유권 거래(`VehicleMarketService`)와 GLB 캐시 · 색 리비전 · 섬 카드 `tpl.look` 은 이미 있었고, 디자인 사용권 거래와 원격 외형의 빈 곳을 채웠다.
+
+### 사용자에게 보이는 변화
+
+- **디자인 장터** (꾸미기 화면 아래 🛍️, 탭: 사기 · 산 디자인 · 팔기). 차는 그대로 두고 디자인만 사고판다.
+  - 팔기: 지금 연 꾸미기의 **지금 버전(바꿀 수 없는 저장 기록)** 을 1~1,000,000벨에 올린다. 판 사람도 디자인을 그대로 가지고, 여러 사람에게 팔 수 있다. 판 뒤에 원본을 고쳐도 산 사람 디자인은 산 때 그대로.
+  - 사기: 사기 전에 **맞는 차종**(스티커가 창 · 바퀴 · 범퍼에 가리지 않는 차종)과 저장 때 차종 · 등급이 보인다. 같은 디자인은 한 번만 살 수 있고(두 번 결제 없음), 내 디자인은 살 수 없다.
+  - 산 디자인: 판매가 멈춰도 남는다(영구 사용권). "내 차에 입히기" → 내 차의 새 꾸미기로 만들고 차종이 맞으면 바로 장착 · 섬의 차도 바로 바뀜. 맞지 않으면 꾸미기로만 받는다.
+  - 다시 팔기 금지: 산 디자인과 그 복사본, 산 디자인과 똑같은 디자인은 팔 수 없다. 직접 올린 스티커가 있는 디자인도 아직 팔 수 없다(그 파일은 판 사람 것).
+  - 성능은 사고팔지 않는다: 디자인은 색 · 마감 · 스티커뿐이라 순위 레이스 성능에 영향이 없다.
+- **다른 주민의 차 모습**: 늦게 온 예전 모습 메시지는 버리고(서버 순서 번호 `seq`), 다시 접속 · 늦게 들어옴 · 주소 재서명 때 스티커 그림을 다시 받지 않는다(내용 해시로 기억). 만료된 주소로 실패하면 기억하지 않고 다음 메시지의 새 주소로 다시 받는다. GLB 는 예전처럼 차 id 로 한 번만.
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `V57__design_market.sql` | `design_listings` (저장 기록 하나 · 기록당 판매 중 하나), `design_licenses` ((기록, 구매자) 유일 · 대금 = 판매자 몫 + 수수료 · 자기 구매 금지), `vehicle_customizations.license_id`, 코인 사유 `DESIGN_LICENSE_BUY/SELL` |
+| `backend/.../customization/DesignMarketService.java` · `DesignMarketController.java` | 목록 · 올리기(Idempotency-Key, 산 디자인 · 업로드 스티커 · 같은 해시 거절) · 멈추기(판 사람만) · 사기(구매자 · 판매자 UUID 순 잠금 → 멱등 → 판매 글 잠금 → 사용권 · 구매자 차감 · 판매자 입금 한 트랜잭션, 수수료 `app.market.fee-bps`) · 내 사용권 |
+| `backend/.../customization/CustomizationService.java` · `Store` · `Dtos` | `applyLicense` (기록 JSON 을 내 차 id 로 바꿔 다시 검증 · 맞으면 장착 + 섬 재방송), 복제가 사용권 표시를 따라감 |
+| `backend/.../global/error/ErrorCode.java` · `shared/vehicle-customization/contract.v1.json` | `DESIGN_NOT_SELLABLE` · `DESIGN_ALREADY_LISTED` · `DESIGN_NOT_FOR_SALE` · `DESIGN_ALREADY_LICENSED` (409) |
+| `backend/.../island/Island.java` | 차 모습에 `seq` (보낼 때마다 커짐 · 시계 기준이라 서버 재시작에도 줄지 않음) |
+| `frontend/src/game/remoteCars.js` | 더 작은 `seq` 버림 · `artImage` 해시 캐시(LRU 32, 실패는 기억 안 함) |
+| `frontend/src/vehicle/designMarket.js` · `components/vehicleCustomization/DesignMarket.jsx` · 패널 | API · 같은 동작 같은 키(`keyRing`) · 맞는 차종 · 오류 문구, 계정 · 차가 바뀌면 key 로 새로 그림 |
+
+API: `GET/POST /api/v1/design-listings`, `DELETE /api/v1/design-listings/{id}`, `POST /api/v1/design-listings/{id}/purchase`, `GET /api/v1/me/design-licenses`, `POST /api/v1/design-licenses/{id}/apply`. 섬 차 모습에 `seq` 추가(없는 예전 메시지도 그대로 받음). 마이그레이션 V57.
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| backend `DesignMarketApiTest` (3) | 팔기 → 맞는 차종 보임 → 사기(코인 1000→800, 판매자 +190, 수수료 10, 원장 2줄, 차 소유권 그대로) · 같은 키 재시도 같은 응답 · 다른 키 `DESIGN_ALREADY_LICENSED` · 두 번째 구매자 · 원본 수정 뒤에도 산 디자인 그대로 · 남이 멈추기 `NOT_OWNER` · 멈춘 뒤 새 구매 `DESIGN_NOT_FOR_SALE` · 사용권 남음 · 내 차에 입히기(내 차 id · 장착) · 다시 팔기와 복사본 팔기 `DESIGN_NOT_SELLABLE` · 남의 사용권 404 / 거절: 중복 올리기 · 자기 구매 · 코인 부족(아무것도 안 남음) · 가격 0 · 업로드 스티커 / **동시 구매 8건(다른 키) → 201 하나 · 사용권 하나 · 차감 한 번** |
+| backend `FarmMigrationTest` | 코인 사유 enum = DB 제약 (V57 포함) |
+| `tests/vehicleMarketSync.test.js` (5) | 같은 동작 같은 키(응답 없음 · 5xx 유지, 성공 · 4xx 새 키) · 맞는 차종 · 오류 문구 · 요청 본문(가격 · 대상 차만) · 스티커 그림 해시 캐시(재서명 주소 다시 안 받음 · 만료 주소 실패 뒤 새 주소로) · 원격 차 늦은 `seq` 버림 · 재접속 같은 모습 같은 차체 · 그림 두 장 한 번만 · `seq` 없는 예전 메시지 |
+| `npm test` 전체 · build · 스모크 | 709 / 709 통과 · 성공 · 23/23 |
+| backend 전체 `./gradlew test` | 680 통과 (실패 · 오류 0) |
+
+### 알려진 제한
+
+- 직접 올린 스티커(upload)가 있는 디자인은 팔 수 없다(파일 소유 · 검수 정책이 정해지면 열 수 있음). 사진 디자인은 기본 스티커만 써서 팔 수 있다.
+- 판매 가격 바꾸기는 없다 — 멈추고 다시 올린다. 판매 알림 메일은 보내지 않는다.
+- 산 디자인과 "똑같은" 디자인 다시 팔기는 해시로 막지만, 색을 조금 바꾼 디자인은 새 디자인으로 본다.
+
+## 17단계: 레이스 랭킹과 고스트 (2026-10-22)
+
+### 사용자에게 보이는 변화
+
+- 카트 결과 화면(회원 · 저장 완료)과 도로 레이스 결과 카드에 랭킹이 붙는다: `전체 / 친구 / 나` 탭, 5줄씩 `이전 · 다음`, 내 줄은 노랗게, 동점은 같은 순위. 줄에는 순위 · 닉네임 · 기록 · 차량 이름만 보이고, 고스트가 있는 기록은 👻.
+- 카트 랭킹은 트랙 × 모드(그랑프리 · 타임어택)마다, 도로 레이스 랭킹은 코스 × 규칙(`일반 등급` = 일반 등급 차만 · `모든 등급`)마다 따로다. 비싼 등급 차는 일반 랭킹에 오르지 않는다.
+- 타임어택에서 새 최고 기록을 세우면 그 판이 고스트로 저장된다. 다음 타임어택부터 내 최고 기록(없으면 1위)의 반투명 하늘색 카트가 같이 달린다(부딪히지 않음). 시뮬레이션 버전이 바뀌었거나 다시 돌린 결과가 맞지 않는 고스트는 보이지 않는다.
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `backend/.../racing/RaceBoardService` · `RaceBoardController` (신규) | `GET /api/v1/race-boards/kart` · `/road`: 플레이어당 최고 기록 1줄(시간 → 서버 시각 → raceId), `RANK()` 동점, scope all/friends(수락된 친구끼리)/me(전체 순위), 페이지(size ≤ 50), 도로 STANDARD = COMMON 등급만 |
+| `backend/.../kart/KartGhostService` (신규) · `KartRaceController` | `PUT /api/v1/kart-races/{raceId}/ghost`(내 타임어택 완주 기록만 · `finishTick/hz` 와 기록 시간 차 = 벌점 2초 정수배 · 입력 범위·순서 · 같은 내용 replay / 다른 내용 409), `GET /api/v1/kart-ghosts?track&from=me|top` |
+| `backend/.../roadrace/RoadRaceService` | 도로 레이스 기록의 성능 모델은 실제로 가진 모델(또는 기본 차)만 — 랭킹에 거짓 등급을 적지 못하게 |
+| `V60__race_boards_and_ghosts.sql` | 보드 부분 인덱스 2개 · `kart_ghosts`(카트 기록 FK · checksum · finish tick · 입력 JSON) |
+| `frontend/src/game/minigames/kartGhost.js` (신규) | `ghostBody`(trace → 서버 형식) · `quantize`(입력 소수 넷째 자리 — 녹화와 재생이 같은 값) · `GhostRunner`(따로 만든 혼자 경기를 tick 마다 같이 진행) · `verifyGhost`(버전 · 완주 tick · checksum) |
+| `kart.js` · `engine.js` · `api/raceBoardApi.js` · `RaceBoard.jsx` · `ResultScreen.jsx` · `RoadRaceHud.jsx` | 타임어택은 늘 입력 trace 기록 · 고스트 불러와 미리 검증 후 반투명 카트로 동기 표시 · 새 최고 기록이면 고스트 업로드 · 랭킹 컴포넌트 |
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| `tests/kartGhost.test.js` (4) | 서버 형식(6칸 · 오름차순 · 버전·seed) · 벌점 식, 트랙 3개 모두 고스트 재생 = 같은 완주 tick · checksum, 다른 버전 · 입력 하나 조작 · 틀린 checksum → 안 보임, 고스트와 같이 달려도 플레이어 경기 checksum 동일 · 충돌 0 |
+| `npm test` 전체 | 684 / 684 통과 · `npm run build` 성공 |
+| backend `RaceBoardApiTest` (3) | 전체/친구/나 · 동점 같은 순위 · 기록 갱신 줄 1개 · 페이지 · 모드별 분리 · 400/401 · 고스트 저장·replay·409·벌점 맞춤·불일치 400·그랑프리 400·남의 기록 404·조회·보드 👻 · 도로 STANDARD/OPEN |
+| backend `RoadRaceApiTest`(+가지지 않은 모델 400) · `KartRaceApiTest` · 전체 `./gradlew test` | 통과 (아래 V53 중복 파일 하나를 로컬에서만 빼고) |
+| 브라우저 스모크 | 임시 Vite(5420) + `node scripts/kart-browser.mjs ghost --headless`: 테크니컬 타임어택 완주 → 고스트 본문(입력 7123개 · finishTick 8214), 같은 트랙 다시 → 미리 검증 통과 · 고스트 tick = 내 tick · 충돌 0, 버전 999 고스트 → 숨김 = 3/3. 회원 랭킹 화면은 로컬 백엔드를 띄울 수 없어 SpringBootTest 로 대신 |
+
+**마이그레이션 번호:** 작업 중 origin/main 에 V53 이 둘(farm · officetel) 있어 통합 테스트를 한때 로컬에서만 officetel 을 빼고 돌렸다. main 이 officetel 을 V55 로 옮긴 뒤 merge 하고 이 단계 마이그레이션을 V60 으로(main 이 V56~V59 를 먼저 씀) 바꿔 통합 테스트(RaceBoardApiTest · RoadRaceApiTest · KartRaceApiTest · KartTrackRulesTest)를 다시 돌려 통과했다. 프런트는 704 / 704.
+
+### 알려진 제한
+
+- 랭킹 · 고스트는 회원 전용이다(손님은 이번 접속 최고 기록만).
+- 고스트는 타임어택만(그랑프리는 AI 와 부딪힌 결과라 혼자 재생하면 달라짐).
+- 서버는 고스트 물리를 다시 돌리지 않는다. 재생하는 쪽이 checksum 으로 거른다. 랭킹 기록 자체의 이상치 거절은 카트 트랙별 최소 랩(15단계) · 도로 레이스 구간 최소 시간(16단계) 그대로다.
+
+## 18단계: 실시간 멀티플레이 레이스 (2026-10-22)
+
+17단계(!220) 위에 쌓아 !220 → !221 순서로 머지했다.
+
+### 사용자에게 보이는 변화
+
+- 카트 `모드` 버튼에 `멀티 레이스` 가 생겼다(회원). 화면 아래 대기실에서 `랭킹전 방 만들기`(모두 같은 성능 · 보상) · `친선전 방 만들기`(내 차 성능 모델 배율 0.9~1.15 · 보상 없음) · 열린 방 목록에서 `참가`(이미 시작한 방은 `관전`).
+- 방에서는 참가자 · 방장 👑 · 준비 상태 · 연결 상태가 보이고, 모두 `준비` 하면 방장이 `출발`. 3초 카운트다운 동안은 움직일 수 없다.
+- 달리는 동안 다른 사람 카트가 부드럽게 따라 보이고(100ms 보간), HUD 순위는 서버가 정한다. 서버가 위치를 받아들이지 않으면 "위치가 서버와 어긋나 되돌렸어요" 와 함께 마지막 인정 자리로 돌아간다.
+- 끝나면 서버 결과(순위 · 기록 · DNF)를 보여 준다. 랭킹전 완주 순위 보상(100 · 60 · 40 · 20벨)은 서버가 한 번만 준다. 잠깐 끊겨도 20초 안에 다시 붙으면 이어 달린다.
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `backend/.../racing/multi/KartRoomMatch` (신규) | 방 정본 상태: 대기 → 카운트다운 → 경주 → 끝, 준비 · 방장 출발(2명 이상 · 모두 준비), 위치 검사(seq 역순 버림 · 받은 시각 × 최고 속도 · 벽 · 속도 값 → snap), gate · lap · 완주 시각 · 순위, 재접속 20초, 나가면 DNF, 방장 넘김, 150초 제한, 늦은 참가 = 관전 |
+| `KartRoomTrack` (신규) · `shared/kart-track-samples.json` | 프런트 트랙 중심선 점으로 서버가 같은 투영 · gate 교차 판정 |
+| `KartRoomService` · `KartRoomSocket` · `KartRoomController` (신규) · `V61__kart_room_results.sql` | REST 방 목록 · 만들기 · 참가 · 나가기, WebSocket `/ws/kart-race/{roomId}` 10Hz 상태, 친선전 배율(가진 모델만), 끝난 방 결과 저장 · 랭킹전 보상(방 · 사람 유일 → 한 번) |
+| `frontend/.../kartMulti.js` · `kartRoomClient.js` · `kartMultiSession.js` (신규) | 보간 버퍼(역순 상태 버림 · 큰 점프는 바로 · 짧은 외삽), 15Hz 위치 보고(seq), REST+소켓 연결 · 재접속, 대기실 DOM · 출발 칸 · snap · 다른 카트 · 서버 결과 |
+| `kart.js` · `kartTracks.js` · `kartRecord.js` · `engine.js` · `ResultScreen.jsx` | `MULTI` 모드, 서버가 경주를 시작하기 전엔 시뮬레이션 정지, 다른 트랙 방에 들어가면 그 트랙으로, 결과는 서버 순위(단일 기록 API 안 부름) |
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| `tests/kartMulti.test.js` (7) | 서버용 트랙 점 = 지금 기하, 랭킹전 같은 성능 · 친선전 배율, 보간(중간 · 역순 버림 · snap · 외삽 상한), 15Hz · seq, 소켓 클라이언트(snap · denied · 지난 소켓 무시 · 재접속 · 시간 지나면 중단 · 4009), 세션(경주 전 보고 없음 · 보고 · 보간 · snap · 트랙 전환 · 서버 결과), 멀티 결과는 단일 기록 API 안 부름 |
+| `npm test` 전체 | 711 / 711 · `npm run build` 성공 |
+| backend `KartRoomMatchTest`(5) · `KartRoomTransportTest`(1, 실제 Tomcat WebSocket 2개) · `KartRoomApiTest`(2, HTTP · PostgreSQL) | 통과 |
+| backend 전체 `./gradlew test` | 통과 |
+| 브라우저 스모크 | 임시 Vite(5420) + `node scripts/kart-browser.mjs multi --headless`: 서버 대신 페이지 안 가짜 방으로 대기실 버튼 → 방 만들기 → 준비 → 출발 → 카운트다운 중 움직임 0 · 보고 0 → 경주 중 보고 35개(seq 1~35) · 20m 이동 · 다른 카트 표시 · HUD "1위 / 2명" → snap 으로 되돌림 → 서버 결과(1위 40.00초 · 2위 DNF) = 통과. **실제 서버와 두 브라우저로 같이 달리기는 로컬 백엔드를 띄울 수 없어 미실행**(서버 쪽은 Transport · Api 테스트로 대신) |
+
+### 알려진 제한
+
+- 카트끼리 부딪히지 않는다(서로 다른 화면의 물리라 서버가 충돌을 정할 수 없음 — 비충돌 레이스).
+- 서버는 물리를 다시 돌리지 않고 "갈 수 있는 거리 · 트랙 안 · 속도 값" 만 본다. 그 안에서의 조작(예: 부스터 없이 부스터 속도)은 막지 못한다.
+- 방은 서버 한 대의 메모리에 있다(서버를 여러 대로 늘리면 방 공유가 필요).
+- 대기실은 카트 화면 아래 버튼 줄이라 방 이름을 정하거나 인원을 바꾸는 화면은 없다(기본 4명).
+
+## 19단계: 아이템전 · 대회 · 시즌 (2026-10-22)
+
+### 사용자에게 보이는 변화
+
+- 멀티 대기실에 `아이템전 방 만들기` 가 생겼다(모두 같은 성능 · 보상 없음 · 랭킹 제외). 트랙의 상자 자리를 지나면 🚀 부스터 · 🛡️ 방패 · 🎯 미사일 중 하나가 생기고 HUD 에 `🎯 미사일 (Q)` 처럼 보인다. Q 로 쓰면 서버가 효과를 정한다(미사일 = 바로 앞 순위 한 명이 1.2초 느려지고 빙글, 방패는 한 번 막음).
+- 카트 결과 화면(회원)에 대회 · 시즌 줄이 붙는다: `🏁 오늘의 대회`(그날 트랙 타임어택) · `🏆 이번 주 대회` · 내 순위 · 남은 시간, 끝난 대회는 `보상 받기`(1위 300 · 2~3위 150 · 4~10위 80 · 참가 20벨, 한 번만), 켜진 시즌 이름 · 트랙 · 상위 N 배지.
+- 시즌 상위 기록자는 배지(예: 🍁 가을 레이서)를 받고 랭킹 줄 닉네임 앞에 보인다. 성능은 바뀌지 않는다.
+- 운영자는 시즌을 만들고 켜고 끌 수 있다(API · 화면 없음).
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `KartRoomMatch` · `KartRoomService` | `ITEM` 방: 상자 4곳(20·45·70·90%) · 한 바퀴 한 번, seed 난수 `ITEM_ODDS` 1/3 씩(사람 정보 안 받음), `useItem` → 서버 이벤트(boost · shield · hit · blocked · miss · got), 남의 아이템은 `?`, 보상 0 |
+| `racing/events/RaceCupService` (신규) | 날짜로 정하는 일일 · 주간 대회(서울 시간 · 트랙 순환), 타임어택 기록 순위, 끝난 뒤 14일 안 보상 한 번(players 잠금 + `race_cup_claims` 유일 · 동시 요청 수렴) |
+| `racing/events/RaceSeasonService` · `RaceEventController` (신규) | 시즌 만들기 · 켜기(하나만) · 끝내기(최종 순위 보존 + 상위 N 배지), 현재 시즌 · 결과 · 내 배지, 운영자 확인(accounts.role) · CSRF 경로 추가 |
+| `V64__race_events_and_seasons.sql` | `kart_room_results.kind` 에 ITEM, `race_cup_claims`, `race_seasons`(켜짐 하나 부분 유일), `race_season_results`, `player_race_badges` |
+| `RaceBoardService` · `RaceBoardDtos` | 랭킹 줄에 최근 배지 이모지 |
+| `frontend/.../kartItems.js` (신규) · `kartMultiSession.js` · `kartRoomClient.js` · `kart.js` | 이벤트를 내 카트에만 적용(부스터 · 맞음 감속·회전), 이벤트 id 로 한 번씩, Q 로 사용, HUD 아이템 칸, 대기실 버튼 |
+| `RaceEvents.jsx` · `api/raceEventApi.js` · `RaceBoard.jsx` · `ResultScreen.jsx` · `engine.js` · `api/v1.js` | 대회 · 시즌 줄 · 보상 받기, 배지 표시, 운영자 시즌 경로 CSRF |
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| `tests/kartItems.test.js` (2) | 효과는 서버 이벤트로만(부스터 · 맞음 · 내가 쏜 건 나에게 영향 없음 · 방패), 클라이언트에 난수 없음, 이벤트 한 번씩 · 들어오기 전 이벤트 건너뜀, 아이템 없거나 기록전 방이면 사용 안 보냄 |
+| `npm test` 전체 | 713 중 712 통과. 실패 1건은 기존 `roadPlan.test.js` 도로 계획 시간 측정(벽시계, 단독 실행 통과) · `npm run build` 성공 |
+| backend `KartRoomItemTest`(4) · `KartRoomApiTest`(+아이템전 0코인 · 기록전 기록 그대로) · `RaceEventApiTest`(2) | 통과 |
+| backend 전체 `./gradlew test` | 통과 |
+| 브라우저 스모크 | 임시 Vite(5420) + `node scripts/kart-browser.mjs items --headless`(페이지 안 가짜 방): 대기실에 아이템전 버튼 → 아이템 받음 HUD "🎯 미사일 (Q)" → Q 사용 1회 전송 → 맞음 이벤트로 12.8 → 2.0 m/s · SPIN = 통과. 같은 방식 `multi` 통과. 회귀로 `tracks` 9/9 · `ghost` 3/3 다시 통과. 대회 · 시즌 화면은 로컬 백엔드를 띄울 수 없어 SpringBootTest 로 대신 |
+
+### 알려진 제한
+
+- 아이템전 상자는 보이는 3D 상자가 없다(HUD · 미니맵 없이 트랙 자리 규칙만). 다음 작업으로 상자 모형을 붙이면 된다.
+- 대회 보상 수령은 결과 화면에서만 열린다(대회 전용 화면 없음).
+- 시즌 운영 화면은 없고 API 로만 한다. 꾸미기 보상은 배지(랭킹 표시)뿐이고 카트 외형 꾸미기 아이템과는 연결하지 않았다(꾸미기 영역은 다른 작업 범위).
+
+## 13단계: 차량 시스템 출시 검증 (2026-10-22)
+
+전체 결과 · 수치 · 스크린샷 · 결함 표는 [`docs/qa/vehicle-release-report.md`](../qa/vehicle-release-report.md).
+
+- 필수 여정 9개 PASS (QA 전용 실서버 · 일회용 DB · 두 계정 · 브라우저). 검증 10항목 PASS, 실제 GPU 절대 FPS 는 BLOCKED.
+- 수정한 P0 · P1:
+  - main Flyway V56 중복 (!226)
+  - AI 차 생성 진행 확인이 계정 전환 뒤에도 계속됨
+  - 산 디자인 적용 뒤 다른 주민에게 스티커가 안 보임
+- 새 검증 도구: `frontend/scripts/smoke-vehicle-release.mjs` (두 계정 실서버 여정), `frontend/scripts/vehicle-release-browser.mjs` (브라우저 E2E · 성능 · 반복 로드 · fallback · 키보드).
+- 전체: backend 709 통과 · frontend 713 중 712 (차량과 무관한 도로 계획 시간 예산 1건) · build · worker 299 · 브라우저 7/7 · 실서버 스모크 9 + 5 단계.
+
+## 14단계: 카트 레이스 외형과 출시 검증 마감 (2026-10-22)
+
+### 사용자에게 보이는 변화
+
+- 카트 레이스에서 내 차의 꾸미기가 그대로 보인다: 차체색 · 보조색 · 마감 · 스티커 · 차종 부품 · 등급 휠. 예전에는 차체색만 칠했다.
+  - 꾸민 절차형 차는 섬과 같은 몸체를 레이스용으로 새로 만들어 카트 크기에 맞춘다(섬 차 캐시는 그대로).
+  - 꾸미기가 없는 기본 카트도 보조색을 범퍼 줄 · 뒤 날개에 칠한다.
+  - 3초 안에 못 만들면 기본 카트로 시작하고, 늦게 만든 몸체는 버린다(경기 중 교체 없음).
+- 외형은 모습만이다: 모든 카트가 `KART_PHYSICS` · 같은 collider 이고, 같은 seed · 입력이면 외형과 상관없이 120Hz checksum 이 같다. 일반 순위 경기는 모두 같은 물리.
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `frontend/src/game/minigames/kartVehicle.js` | 절차형 경로(`raw.procedural` → `buildProceduralBody` → 카트 크기 + 등급 휠 `makeWheel(hubStyle)`), 실제 적용한 필드만 `applied`, 기본 카트 보조색, 늦은 몸체 · 경기 끝 몸체 `disposeCustomizedBody` |
+| `frontend/src/vehicle/proceduralVehicle.js` | `buildProceduralBody` (캐시 없이 새 몸체 — `loadProceduralBody` 도 이것을 씀) |
+| `frontend/src/game/engine.js` | `kartAppearance`: 보조색 · 마감 · 스티커(`data.decals` — 예전에는 없는 경로를 읽음) · 차종 부품 · 등급 휠 · 절차형 응답 |
+| `frontend/src/game/minigames/kart.js` | `perf.marks.ready` — 순수 로딩과 countdown 을 따로 잼 |
+| `frontend/scripts/kart-browser.mjs` | perf: 로딩 · countdown · 외형 준비 시간 따로, 연속 경기 프레임 측정 고침(2번째부터 0프레임) / 새 `looks` 모드(꾸민 외형 반복 진입 · 퇴장 메모리) |
+
+### 검증 (로컬 · Chrome 헤드리스 · Intel Iris Xe D3D11 · QA 백엔드)
+
+| 항목 | 결과 |
+|---|---|
+| `tests/kartAppearanceRelease.test.js` (5) | 3차종 · 등급에서 보조색 · 마감 · 스티커 · 부품 · 휠 적용 · 레이스 몸체를 버려도 섬 차 캐시 그대로 · 차종에 안 맞는 스티커는 적용했다고 하지 않음 · 3초 넘긴 몸체는 버림 · 기본 카트 보조색 · 외형과 상관없이 같은 checksum · 모든 카트 `KART_PHYSICS` |
+| 카트 테스트 전체 (`kartTracks` · `kartPhysics` · `kartGhost` · `kartVehicle` · 위) | 51 / 51. 트랙마다 AI 그랑프리 20경기 모두 완주 · 같은 seed · 입력 같은 checksum · SIM_HZ 120Hz 기준 · 고스트 재생 checksum |
+| 실서버 `kart-browser e2e` | 회원 완주 · countdown 2.94초 · 기록 저장 · 보상 229 / GLB 실패 → 기본 카트로 완주 / 같은 기록 다시 보내기 → 기록 1개 · 원장 1개 · 같은 응답 |
+| FPS (`perf`, 3경기 중앙값) | 평균 108fps · 1% low 59.5fps · 순수 로딩 0.0011초 · countdown 3.018초 · 외형 준비 0.214초 |
+| 메모리 (`memory`, 경기 20번) | heap 532.7 → 532.0MB · geometry 709 → 709 · texture 64 → 64 |
+| 꾸민 외형 반복 (`looks`, 20번) | 7개 필드 모두 적용 · heap −0.01% · geometry 792 → 792 · texture 59 → 59 |
+| `npm test` 전체 · build | 732 중 731 · 성공 (실패 1건은 도로 계획 시간 예산 — 13단계 보고서 P3-4) |
+
+### 알려진 제한
+
+- DNF 는 테스트로 확인했다: 프런트 `kartRace.test.js`(시간 초과 → 모두 DNF · DNF 보상 0), 백엔드 `KartRaceApiTest.DNF는_0코인_원장_없음` · `KartRaceRulesTest`(DNF 체크포인트 · 바퀴 수 · 순위/시간 거절). 브라우저로 그만두기를 따로 돌리지는 않았다.
+- GLB 차는 지금처럼 차체색만 칠한다(GLB 에는 스티커 자리 템플릿이 없음).

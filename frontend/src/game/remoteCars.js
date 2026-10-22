@@ -6,6 +6,10 @@ import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleMod
 import { buildChassisColoredBody, buildCustomizedBody, disposeCustomizedBody } from '../vehicle/vehicleAppearance.js';
 import { decodeVerified, fetchBytes, sharedTemplate } from '../vehicle/template.js';
 import { chassisTemplateFor } from '../vehicle/chassisSides.js';
+import { chassisFor, mountBody } from '../vehicle/drawing3d/chassis.js';
+import { disposeModel } from '../vehicle/drawing3d/generate.js';
+import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
+import { sharedDrawnVehicle } from '../api/drawnVehicleApi.js';
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const FINISHES = new Set(['matte', 'glossy', 'metallic']);
@@ -27,6 +31,8 @@ export function readLook(look) {
 //  - 외형(차체 색)은 리비전이 더 클 때만 바꿈. 늦게 온 · 같은 알림은 무시하고, 색만 바꾸지 GLB 는 다시 안 받음
 //    p:null(원본 색)도 더 새 리비전이면 똑같이 적용
 //  - 차종: 서버 카드 tpl.bodyClass · tpl.grade (서버가 인정한 성능 모델). GLB 가 없거나 못 받으면 그 차종 절차형 차로
+//  - 그린 탈것: 서버가 소환 선택으로 확인한 dv { id, r } 가 있으면 AI 차 · 기본 차 대신 그 몸통 (DrawnCache 로 id@r 당 한 번만 받음)
+//    받는 동안 · 못 받으면 원래 차 그대로. dv 가 없어지면 마지막으로 받은 차 카드로 돌아감
 // ============================================================
 
 const MAX_SIZE = 50; // m: 이보다 크거나 크기가 없는 GLB 는 깨진 것으로 보고 기본 차로
@@ -71,6 +77,40 @@ export class ModelCache {
   }
 }
 
+// 다른 주민의 그린 탈것 몸통: `${id}@${revision}` 당 한 번만 받아 만든 model 을 나눠 씀 (mountBody 가 Mesh 를 clone)
+//  쓰는 차가 없어진 몸통은 개수가 넘칠 때 GPU 자원까지 놓아 줌. 실패는 기억하지 않음 (다음 알림 · 다시 접속 때 다시)
+const DRAWN_MAX = 16;
+export class DrawnCache {
+  // load(id) → Promise<{ mesh, look }> · build(saved) → Promise<model> (테스트에서 바꿔 끼움)
+  constructor(load = sharedDrawnVehicle, build = async (saved) => (await loadSavedModel(saved)).model, dispose = disposeModel) {
+    this.load = load; this.build = build; this.dispose = dispose; this.map = new Map();
+  }
+  acquire(id, revision) {
+    const key = `${id}@${revision}`;
+    let e = this.map.get(key);
+    if (!e) {
+      e = { users: 0, model: null };
+      e.promise = Promise.resolve().then(() => this.load(id)).then((saved) => this.build(saved))
+        .then((model) => { e.model = model; return model; })
+        .catch(() => { if (this.map.get(key) === e) this.map.delete(key); return null; });
+      this.map.set(key, e);
+    }
+    e.users++;
+    return { key, promise: e.promise };
+  }
+  release(key) {
+    const e = this.map.get(key);
+    if (!e) return;
+    e.users = Math.max(0, e.users - 1);
+    if (this.map.size <= DRAWN_MAX) return;
+    for (const [k, x] of this.map) {
+      if (this.map.size <= DRAWN_MAX) break;
+      if (x.users === 0 && x.model) { this.map.delete(k); this.dispose(x.model); }
+    }
+  }
+}
+const sharedDrawnCache = new DrawnCache();
+
 // 템플릿 바퀴 자리: 서버 attachment 가 이상하면 기본 차 바퀴
 function wheelSpec(tpl) {
   const a = tpl?.attachment, D = DEFAULT_TEMPLATE.attachment;
@@ -81,8 +121,9 @@ function wheelSpec(tpl) {
 
 export class RemoteCar {
   // art: 스티커 그림(cache PNG) 받기 · 템플릿 — 테스트에서 바꿔 끼움
-  constructor(scene, models, art = { load: fetchBytes, template: sharedTemplate }) {
-    this.scene = scene; this.models = models; this.art = art;
+  constructor(scene, models, art = { load: fetchBytes, template: sharedTemplate }, drawnModels = sharedDrawnCache) {
+    this.scene = scene; this.models = models; this.art = art; this.drawnModels = drawnModels;
+    this.drawn = null; this.lastV = null; // 지금 그린 탈것 { key } · 그린 탈것을 내리면 돌아갈 마지막 차 카드
     this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.root.visible = false;
     this.body = null; this.wheels = [];
     this.key = null; this.token = 0; this.modelId = null; this.disposed = false;
@@ -94,6 +135,17 @@ export class RemoteCar {
   // v: { id|vehicleAssetId, glb, tpl, app } 또는 null(기본 차). 같은 차면 모델은 그대로 두고 외형만 (리비전 규칙대로)
   //  차종·등급이 바뀌면(성능 모델 적용) 다시 그린다. GLB 는 모델 캐시라 다시 받지 않는다
   setVehicle(v) {
+    // 12단계: 서버 순서 번호(seq)가 지금보다 작으면 늦게 온 예전 모습 → 버림 (번호 없는 예전 서버 메시지는 그대로 받음)
+    if (Number.isFinite(v?.seq)) {
+      if (Number.isFinite(this.seq) && v.seq < this.seq) return false;
+      this.seq = v.seq;
+    }
+    this.lastV = v ?? null;
+    if (this.drawn) return; // 그린 탈것을 띄운 동안은 기억만 (내리면 이 카드로)
+    this.render(v);
+  }
+
+  render(v) {
     const id = v?.vehicleAssetId ?? v?.id ?? null, c = chassisOf(v?.tpl), look = readLook(v?.tpl?.look);
     const key = id ? `${id}|${v.glb ? 'glb' : 'none'}|${c.bodyClass}|${c.grade}|${look?.key ?? ''}` : 'default';
     if (key === this.key) { if (id) this.setAppearance(id, v.app); return; }
@@ -109,6 +161,32 @@ export class RemoteCar {
       if (token !== this.token || this.disposed || !model) return; // 그사이 바뀜 · 사라짐 · 깨진 모델(기본 차 유지)
       this.useModel(model, id);
     });
+  }
+
+  // 그린 탈것 dv { id, r } 또는 null(내림). 같은 id · revision 이면 그대로. 받는 동안 · 못 받으면 원래 차
+  setDrawn(dv) {
+    const want = typeof dv?.id === 'string' && Number.isFinite(dv?.r) ? dv : null;
+    if ((want ? `${want.id}@${want.r}` : null) === (this.drawn?.key ?? null)) return;
+    if (this.drawn) this.drawnModels.release(this.drawn.key);
+    this.drawn = null;
+    if (!want) { this.key = null; this.render(this.lastV); return; }
+    const token = ++this.token, got = this.drawnModels.acquire(want.id, want.r);
+    this.drawn = { key: got.key };
+    got.promise.then((model) => {
+      if (token !== this.token || this.disposed) return;
+      if (model) { this.useDrawn(model); return; }
+      // 못 받음(주인이 그새 내림 · 네트워크): 원래 차로
+      this.drawnModels.release(got.key); this.drawn = null; this.key = null; this.render(this.lastV);
+    });
+  }
+
+  // 주인 화면과 같은 공통 섀시 (바퀴 자리 · 띄움 · 무게중심), 몸통 Mesh 는 캐시 model 과 공유
+  useDrawn(model) {
+    const tpl = chassisFor(model);
+    this.modelId = null;
+    this.swapBody(mountBody(model, tpl));
+    this.setWheels(tpl.attachment.wheels, tpl.attachment.wheelRadius);
+    showTemplateWheels(this.wheels, 'template');
   }
 
   // 외형 알림 { v, r, p }: 지금 이 차이고 리비전이 더 클 때만. 못 읽거나 늦은 · 같은 알림이면 false (예전 색 유지)
@@ -136,8 +214,8 @@ export class RemoteCar {
   async useArt(bodyClass, grade, look, token) {
     try {
       const template = chassisTemplateFor(bodyClass, await this.art.template());
-      const [left, right] = await Promise.all([look.art.left, look.art.right].map(async (s) =>
-        decodeVerified('remote decal', await this.art.load(s.url), s.hash, template.size)));
+      const [left, right] = await Promise.all([look.art.left, look.art.right].map((s) =>
+        artImage(s, template.size, this.art.load)));
       if (token !== this.token || this.disposed) return false;
       this.swapBody(buildCustomizedBody(template, { ...look, decals: [] }, { left: left.data, right: right.data }, { grade }));
       return true;
@@ -175,10 +253,27 @@ export class RemoteCar {
 
   dispose() {
     this.disposed = true; this.token++;
+    if (this.drawn) { this.drawnModels.release(this.drawn.key); this.drawn = null; }
     releaseBody(this.body);
     this.scene.remove(this.root);
   }
 }
+
+// 스티커 그림(cache PNG): 주소는 보낼 때마다 새로 서명되지만 내용 해시는 같다 → 해시로 기억해 다시 접속 · 늦게 들어옴 ·
+//  같은 디자인을 여러 차가 써도 한 번만 받는다. 실패는 기억하지 않는다 (만료된 주소였다면 다음 메시지의 새 주소로 다시)
+const ART_MAX = 32;
+const artCache = new Map(); // `${hash}|${w}x${h}` → Promise<{ data }>
+export function artImage(side, size, load) {
+  const key = `${side.hash}|${size?.width}x${size?.height}`;
+  let hit = artCache.get(key);
+  if (hit) { artCache.delete(key); artCache.set(key, hit); return hit; }
+  hit = Promise.resolve().then(() => load(side.url)).then((bytes) => decodeVerified('remote decal', bytes, side.hash, size));
+  hit.catch(() => artCache.delete(key));
+  artCache.set(key, hit);
+  while (artCache.size > ART_MAX) artCache.delete(artCache.keys().next().value);
+  return hit;
+}
+export const clearArtCache = () => artCache.clear();
 
 // 이 차만 가진 재질만 놓아 줌: GLB 인스턴스의 칠 재질 · 꾸미기 색 차의 차체색·보조색 재질 (공유 geometry · 재질은 그대로)
 function releaseBody(body) {

@@ -51,15 +51,52 @@ class PokerTableTest {
         assertThat(t.phase).isEqualTo("showdown");assertThat(t.board).hasSize(5);
         assertThat(t.seats.get(0).chips).isEqualTo(300);assertThat(t.seats.get(1).chips).isEqualTo(200);assertThat(t.seats.get(2).chips).isEqualTo(100);assertThat(total(t)).isEqualTo(600);
         assertThat((List<?>)players(t,t.host).get(1).get("cards")).hasSize(2);
+        assertThat(t.awards).hasSize(2).allMatch(a->Boolean.TRUE.equals(a.get("winner")));
+        assertThat(t.awards.get(0).get("pots").toString()).contains("메인 팟 승리");
+        assertThat(t.awards.get(1).get("pots").toString()).contains("사이드 팟 1 승리");
+        var shown=players(t,t.host);
+        for(int i=0;i<3;i++){var hand=(PokerHand.Description)shown.get(i).get("showdownHand");assertThat(hand.name()).isEqualTo("원 페어");assertThat(hand.detail()).isEqualTo(new String[]{"A","K","Q"}[i]);}
     }
     @Test void equalHandsSplitPotsAndOddChipGoesLeftOfDealer(){
         PokerTable t=table(3);start(t);t.board.addAll(PokerHandTest.cards("Tc Jc Qc Kc Ac"));
         for(var p:t.seats){p.total=21;p.chips=979;p.bet=21;}t.seats.get(0).folded=true;
         t.finish(true);assertThat(t.seats.get(1).chips).isEqualTo(1011);assertThat(t.seats.get(2).chips).isEqualTo(1010);assertThat(total(t)).isEqualTo(3000);
+        assertThat(t.awards).hasSize(2).allMatch(a->Boolean.TRUE.equals(a.get("winner"))&&a.get("pots").toString().contains("공동 승리"));
+        assertThat(players(t,t.host).get(0).get("showdownHand")).isNull();
     }
     @Test void uncalledAllinExcessIsReturnedToItsOwner(){
-        PokerTable t=table(2);t.seats.get(1).chips=100;start(t);act(t,"allin",null);act(t,"call",null);
+        PokerTable t=table(2);t.seats.get(1).chips=100;start(t);
+        t.seats.get(0).cards.clear();t.seats.get(0).cards.addAll(PokerHandTest.cards("Qc Qd"));
+        t.seats.get(1).cards.clear();t.seats.get(1).cards.addAll(PokerHandTest.cards("Ac Ad"));
+        t.deck.clear();t.deck.addAll(PokerHandTest.cards("9h 7s 6h 8s 2h 3d 4c 5s"));
+        act(t,"allin",null);act(t,"call",null);
         assertThat(t.phase).isEqualTo("showdown");assertThat(total(t)).isEqualTo(1100);assertThat(t.seats.get(0).chips).isGreaterThanOrEqualTo(900);
+        var refunded=t.awards.stream().filter(a->a.get("id").equals(t.seats.get(0).id)).findFirst().orElseThrow();
+        assertThat(refunded.get("winner")).isEqualTo(false);assertThat(refunded.get("prize")).isEqualTo(0);assertThat(refunded.get("refund")).isEqualTo(900);
+        var winner=t.awards.stream().filter(a->a.get("id").equals(t.seats.get(1).id)).findFirst().orElseThrow();assertThat(winner.get("winner")).isEqualTo(true);assertThat(winner.get("prize")).isEqualTo(200);
+    }
+    @Test void showdownDescriptionsDoNotLeakBeforeRevealOrAfterNextHandStarts(){
+        PokerTable t=table(2);start(t);
+        assertThat(players(t,t.host)).allMatch(p->p.get("showdownHand")==null);
+        act(t,"fold",null);assertThat(t.awards).hasSize(1);assertThat(t.awards.getFirst().get("winner")).isEqualTo(true);
+        assertThat(t.awards.getFirst().get("pots").toString()).contains("폴드 승리");
+        assertThat(players(t,t.host)).allMatch(p->p.get("showdownHand")==null);
+        start(t);assertThat(t.awards).isEmpty();assertThat(players(t,t.host)).allMatch(p->p.get("showdownHand")==null);
+    }
+    @Test void publicActionsKeepPaidAmountAndSurviveAStreetChangeUntilTheNextAction(){
+        PokerTable t=table(3);start(t);UUID first=t.seats.get(0).id;
+        act(t,"call",null);var called=players(t,t.host).get(0);
+        assertThat(called.get("lastAction")).isEqualTo("call");assertThat(called.get("actionAmount")).isEqualTo(20);assertThat(called.get("automatic")).isEqualTo(false);
+        act(t,"fold",null);act(t,"check",null);assertThat(t.street).isEqualTo("flop");assertThat(t.member(first).lastAction).isEqualTo("call");
+        act(t,"check",null);act(t,"raise",40);assertThat(t.member(first).lastAction).isEqualTo("raise");assertThat(t.member(first).actionAmount).isEqualTo(40);
+        act(t,"fold",null);start(t);assertThat(t.seats).noneMatch(p->Set.of("call","fold","raise").contains(p.lastAction));
+    }
+    @Test void automaticFoldIsPublicButDoesNotRevealTheFoldedCards(){
+        PokerTable t=table(2);start(t);UUID actor=t.seats.get(t.turn).id;t.tick(t.deadline);
+        var other=t.seats.stream().filter(p->!p.id.equals(actor)).findFirst().orElseThrow();
+        var folded=players(t,other.id).stream().filter(p->p.get("id").equals(actor)).findFirst().orElseThrow();
+        assertThat(folded.get("lastAction")).isEqualTo("fold");assertThat(folded.get("automatic")).isEqualTo(true);
+        assertThat((List<?>)folded.get("cards")).isEmpty();assertThat(folded.get("showdownHand")).isNull();
     }
     @Test void timeoutsCheckWhenFreeAndFoldWhenFacingBetAndLeavingTransfersHost(){
         PokerTable t=table(2);start(t);t.tick(t.deadline);assertThat(t.phase).isEqualTo("showdown");assertThat(t.seats.get(0).folded).isTrue();

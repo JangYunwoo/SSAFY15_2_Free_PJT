@@ -5,15 +5,15 @@ import { CROPS } from '../data/catalog.js';
 import { SELLABLE, plotState, clockSkew, farmSummary, earliestReady, leftText } from '../game/farmView.js';
 
 // 🌱 폰 농장 앱 — 보기 전용 (회원만, 서버 /api/v1/me/farms)
-//  내 텃밭 칸 상태 · 남은 시간 · 가진 씨앗 · 작물. 분양 · 넓히기 · 씨앗 사기 · 작물 팔기는 농장섬 농장 상점(FarmShop.jsx),
+//  내 텃밭 칸 상태 · 남은 시간 · 가진 씨앗 · 작물. 분양은 부동산, 넓히기 · 씨앗 사기 · 작물 팔기는 농장섬 농장 상점(FarmShop.jsx),
 //  심기 · 물주기 · 거두기는 농장 빌딩 층 칸 앞 E
 
 const why = (e) => (e?.status === 401 ? '로그인하면 쓸 수 있어요' : e?.message || '잠시 뒤에 다시 해 주세요');
-const SHOP_HINT = '분양 · 넓히기 · 씨앗 · 작물 팔기는 농장섬 광장 옆 농장 상점에서 해요 (강동 선착장 수상택시)';
+const SHOP_HINT = '넓히기 · 씨앗 · 작물 팔기는 농장섬 광장 옆 농장 상점에서 해요 (강동 선착장 수상택시)';
 
 export function FarmApp({ engine }) {
   const account = useUi((s) => s.account);
-  if (!account) return <FarmEmpty title="회원 전용 텃밭이에요" note="로그인하고 농장섬 농장 상점에서 텃밭을 분양받으면 씨앗을 심고 키울 수 있어요." />;
+  if (!account) return <FarmEmpty title="회원 전용 텃밭이에요" note="로그인하고 부동산에서 텃밭을 분양받으면 씨앗을 심고 키울 수 있어요." />;
   return <Farm engine={engine} />;
 }
 
@@ -49,7 +49,7 @@ function Farm({ engine }) {
 
   if (error && !data) return <p className="phone-empty">{error}</p>;
   if (!data) return <p className="phone-empty">불러오는 중…</p>;
-  if (!data.farms.length) return <FarmEmpty title="아직 내 텃밭이 없어요" note="농장섬 광장 옆 농장 상점에서 텃밭을 분양받을 수 있어요. 받으면 농장 빌딩에 밭 4칸이 생겨요." />;
+  if (!data.farms.length) return <FarmEmpty title="아직 내 텃밭이 없어요" note="부동산에서 '농장 빌딩 텃밭 분양'을 받을 수 있어요. 받으면 농장섬 농장 빌딩에 밭 4칸이 생겨요." />;
   const now = Date.now() + data.skew;
   const farm = data.farms[Math.min(pick, data.farms.length - 1)];
   const sum = farmSummary(farm);

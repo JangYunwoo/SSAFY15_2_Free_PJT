@@ -32,7 +32,8 @@ class PropertyCatalogPostgresTest {
     UUID parcel(String code) {return db.sql("SELECT id FROM property_parcels WHERE parcel_code=?").param(code).query(UUID.class).single();}
     UUID buy(UUID a,String code) {return UUID.fromString(properties.purchase(a,parcel(code),UUID.randomUUID().toString()).body().get("propertyId").asText());}
     @Test void sixHousingListingsHaveIndependentRatesAndSharedApartmentUnits() {
-        var rows=db.sql("SELECT property_class,exterior_style,base_price,income_per_minute-maintenance_per_minute AS net FROM property_parcels WHERE property_class IN ('HOME','APARTMENT')")
+        // V50 카탈로그 매물 6개 (V63 송파 주거 세대 SONGPA-* 는 단지 안에서 같은 외관을 함께 쓰므로 뺌 · PropertyPostgresTest 에서 따로 검사)
+        var rows=db.sql("SELECT property_class,exterior_style,base_price,income_per_minute-maintenance_per_minute AS net FROM property_parcels WHERE property_class IN ('HOME','APARTMENT') AND parcel_code NOT LIKE 'SONGPA-%'")
             .query((r,n)->java.util.List.of(r.getString(1),r.getString(2),r.getLong(3),r.getLong(4))).list();
         assertThat(rows).hasSize(6);
         assertThat(rows.stream().map(r->r.get(1)).distinct()).hasSize(6);
@@ -82,25 +83,30 @@ class PropertyCatalogPostgresTest {
         assertThat(db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single()).isEqualTo(106500+earned);
         assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE reason_id=?").param(asset).query(Long.class).single()).isEqualTo(earned>0?2:1);
     }
-    @Test void farmlandPurchaseIncomeSaleWithoutOpeningAHouse() {
-        UUID a=account();
-        var fields=db.sql("SELECT base_price,income_per_minute-maintenance_per_minute FROM property_parcels WHERE property_class='FARMLAND'")
-            .query((r,n)->java.util.List.of(r.getLong(1),r.getLong(2))).list();
-        assertThat(fields).hasSize(4);
-        assertThat(fields.stream().map(r->r.get(0)).distinct()).hasSize(4);
-        assertThat(fields.stream().map(r->r.get(1)).distinct()).hasSize(4);
-        assertThat(economy.parcel(a,parcel("NODEUL-FARM"))).containsEntry("areaM2",24).containsEntry("developmentStage","LAND").containsEntry("netIncomePerMinute",4L);
-        UUID id=buy(a,"NODEUL-FARM");
+    @Test void farmIslandPurchaseIncomeSaleWithoutOpeningAHouse() {
+        UUID a=account(),other=account();
+        assertThat(economy.parcels(a).toString()).doesNotContain("propertyClass=FARMLAND","FARMISLAND-F01");
+        assertThatThrownBy(()->buy(a,"NODEUL-FARM")).isInstanceOf(ApiProblem.class);
+        assertThatThrownBy(()->buy(a,"FARMISLAND-F01")).isInstanceOf(ApiProblem.class);
+        assertThatThrownBy(()->buy(a,"FARMISLAND")).as("V65: 섬 전체는 새로 팔지 않음").isInstanceOf(ApiProblem.class);
+        // 이미 산 주민의 흐름을 보려고 이 테스트 동안만 다시 연다
+        db.sql("UPDATE property_parcels SET sale_status='AVAILABLE' WHERE parcel_code='FARMISLAND'").update();
+        try {
+        assertThat(economy.parcel(a,parcel("FARMISLAND"))).containsEntry("areaM2",280).containsEntry("developmentStage","BUILT").containsEntry("netIncomePerMinute",48L);
+        UUID id=buy(a,"FARMISLAND");
+        assertThatThrownBy(()->buy(other,"FARMISLAND")).isInstanceOf(ApiProblem.class);
         UUID space=db.sql("SELECT id FROM space_instances WHERE property_asset_id=?").param(id).query(UUID.class).single();
-        assertThat(economy.mine(a).get("items").toString()).contains("propertyClass=FARMLAND","areaM2=24");
+        assertThat(economy.mine(a).get("items").toString()).contains("propertyClass=FARM","parcelCode=FARMISLAND");
         assertThatThrownBy(()->properties.enter(a,space,java.util.Map.of("x",0.0,"z",0.0,"ry",0.0))).isInstanceOf(ApiProblem.class);
         assertThatThrownBy(()->development.build(a,id,"COTTAGE","farm-build")).isInstanceOf(ApiProblem.class);
         db.sql("UPDATE property_instances SET income_calculated_at=now()-interval '2 minutes 1 second' WHERE owned_asset_id=?").param(id).update();
-        assertThat(economy.claim(a,id,"farm-claim").body().get("claimedIncome").asLong()).isEqualTo(8);
-        assertThat(economy.claim(a,id,"farm-claim").body().get("claimedIncome").asLong()).isEqualTo(8);
+        assertThat(economy.claim(a,id,"farm-claim").body().get("claimedIncome").asLong()).isEqualTo(96);
+        assertThat(economy.claim(a,id,"farm-claim").body().get("claimedIncome").asLong()).isEqualTo(96);
         var sold=economy.sell(a,id,"farm-sale");
-        assertThat(sold.body().get("payout").asLong()).isEqualTo(1020);
+        assertThat(sold.body().get("payout").asLong()).isEqualTo(10200);
         assertThat(economy.sell(a,id,"farm-sale").body().get("coinBalance").asLong()).isEqualTo(sold.body().get("coinBalance").asLong());
+        assertThat(buy(other,"FARMISLAND")).isNotEqualTo(id);
+        } finally { db.sql("UPDATE property_parcels SET sale_status='DISABLED' WHERE parcel_code='FARMISLAND'").update(); }
     }
     @Test void listingRatesDriveActualMinuteClaims() {
         UUID a=account(),id=buy(a,"BUKCHON-HOME");

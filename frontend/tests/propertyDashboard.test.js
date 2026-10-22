@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isBrowsableProperty, marketSeries, propertyAssets, quoteChange } from '../src/game/propertyDashboard.js';
+import { isBrowsableProperty, marketSeries, propertyAssets, quoteChange, farmLotClaimCard, isFarmTowerLot, PROPERTY_CATEGORIES } from '../src/game/propertyDashboard.js';
 
 test('property browsing includes completed homes and apartments, excluding shops, land, garages and workshops without mutating saved assets',()=>{
   const properties=['HOME','APARTMENT','SHOP','LAND','SMALL_GARAGE','WORKSHOP'].map(propertyClass=>({propertyClass,developmentStage:propertyClass==='LAND'?'LAND':'BUILT'}));
@@ -46,14 +46,28 @@ test('assets use current server valuation, exclude sold properties and suspended
   assert.deepEqual(result,{propertyValue:2000,claimable:30,perMinute:10});
 });
 
-test('farmland is browsable without making old buildable vacant land visible',()=>{
-  assert.equal(isBrowsableProperty({propertyClass:'FARMLAND',developmentStage:'LAND'}),true);
+test('only the whole farm island is browsable and retired farmland stays hidden',()=>{
+  assert.equal(isBrowsableProperty({propertyClass:'FARMLAND',developmentStage:'LAND'}),false);
+  assert.equal(isBrowsableProperty({propertyClass:'FARM',parcelCode:'FARMISLAND',developmentStage:'BUILT'}),true);
+  assert.equal(isBrowsableProperty({propertyClass:'FARM',parcelCode:'FARMISLAND-F01',developmentStage:'BUILT'}),false);
+  assert.equal(isBrowsableProperty({propertyClass:'FARM',parcelCode:'FARMTOWER-0003',developmentStage:'BUILT'}),true,'owned farm tower lots show under my property');
+  assert.equal(isBrowsableProperty(farmLotClaimCard(500)),true,'the claim card is listed');
   assert.equal(isBrowsableProperty({propertyClass:'LAND',developmentStage:'LAND'}),false);
-  assert.deepEqual(propertyAssets([{parcelId:'farm',propertyClass:'FARMLAND',purchasePrice:1200,status:'ACTIVE',netIncomePerMinute:4,claimableIncome:8}],[]),{propertyValue:1200,claimable:8,perMinute:4});
+  assert.deepEqual(propertyAssets([{parcelId:'farm',propertyClass:'FARM',purchasePrice:1200,status:'ACTIVE',netIncomePerMinute:4,claimableIncome:8}],[]),{propertyValue:1200,claimable:8,perMinute:4});
 });
 
 test('completed officetel units appear as a separate category and count toward asset income',()=>{
   assert.equal(isBrowsableProperty({propertyClass:'OFFICETEL',developmentStage:'BUILT'}),true);
   assert.equal(isBrowsableProperty({propertyClass:'OFFICETEL',developmentStage:'LAND'}),false);
   assert.deepEqual(propertyAssets([{parcelId:'office',propertyClass:'OFFICETEL',purchasePrice:5200,status:'ACTIVE',netIncomePerMinute:17,claimableIncome:34}],[]),{propertyValue:5200,claimable:34,perMinute:17});
+});
+
+test('the farm lot claim card is one listing priced from the crop catalog, not a parcel', () => {
+  const card = farmLotClaimCard(500);
+  assert.equal(card.claim, true);
+  assert.equal(card.price, 500);
+  assert.equal(card.status, 'AVAILABLE');
+  assert.equal(PROPERTY_CATEGORIES[card.propertyClass], '텃밭');
+  assert.equal(isFarmTowerLot(card), true);
+  assert.equal(isFarmTowerLot({propertyClass:'FARM',parcelCode:'FARMISLAND'}), false, 'the legacy whole island is not a tower lot');
 });

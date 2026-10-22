@@ -42,8 +42,8 @@ export class KartRecorder {
     rec.finalized = true; rec.summary = summary; rec.inputMode = inputMode;
     rec.body = requestBody(rec, summary, inputMode);
     rec.localReward = modeReward(rec.body.mode, rec.body);
-    if (MODES[rec.body.mode] && !MODES[rec.body.mode].saved) { // 연습: 서버도 손님 기록도 건드리지 않음
-      rec.state = 'practice'; this.onChange?.(rec);
+    if (MODES[rec.body.mode] && !MODES[rec.body.mode].saved) { // 연습 · 멀티(서버 방이 기록·보상): 상세 기록 API 도 손님 기록도 건드리지 않음
+      rec.state = MODES[rec.body.mode].multi ? 'multi' : 'practice'; this.onChange?.(rec);
       return rec;
     }
     if (!this.member) {

@@ -18,6 +18,9 @@ import { speedOf } from './kartPhysics.js';
 import { buildRaceBody, disposeRaceBody, makeKart } from './kartVehicle.js';
 import { startRecord, KartRecorder } from './kartRecord.js';
 import { KartHud, CameraRig, KartEffects } from './kartPresentation.js';
+import { GhostRunner, verifyGhost, ghostBody, quantize } from './kartGhost.js';
+import { KartMultiSession, placeKart } from './kartMultiSession.js';
+import { applyItemEvent, ITEM_KEY } from './kartItems.js';
 
 // ============================================================
 //  운전면허시험장 카트 레이싱: 3바퀴, 4대 — orchestration adapter
@@ -69,6 +72,11 @@ export class KartGame extends MiniGame {
     });
     this.bodyResult = { body: makeKart(KARTS[0].body), source: 'fallback', reason: 'not-prepared', snapshot: null, applied: [] };
     this.groups[0].add(this.bodyResult.body);
+    // 17단계 고스트: 반투명 카트 (재질은 복제해서 다른 카트 색·투명도에 영향 없음)
+    this.ghostGroup = new THREE.Group(); this.ghostGroup.visible = false; s.add(this.ghostGroup);
+    const gk = makeKart('#9fd3ff');
+    gk.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.4; m.material.depthWrite = false; m.castShadow = false; } });
+    this.ghostGroup.add(gk);
     this.effects = new KartEffects(s, KARTS.length);
     this.groups.forEach((g, i) => this.effects.attachFlame(i, g));
     this.rig = new CameraRig(this.camera, this.baseFov);
@@ -229,12 +237,22 @@ export class KartGame extends MiniGame {
     this.stepper = new FixedStep(SIM_HZ);
     this.inputs = new InputModeTracker();
     this.record = startRecord({ vehicleId: this.bodyResult.snapshot?.vehicleId ?? null, difficulty: this.difficulty, trackId: setup.track.id, mode: setup.mode.id });
-    this.trace = DEV ? createTrace(this.race) : null;
+    // 타임어택은 늘 입력 trace 를 남김 (완주하면 고스트로 올림) · 그 밖은 개발 빌드에서만
+    this.trace = DEV || setup.mode.id === 'TIME_ATTACK' ? createTrace(this.race) : null;
+    this.ghostFinish = null; this.ghostRun = null; this.ghostGroup.visible = false; this.ghostInfo = null;
+    if (setup.mode.id === 'TIME_ATTACK') this.loadGhost(setup);
+    // 18단계 멀티: 대기실 · 서버 방 연결. 다른 모드로 바꾸면 연결을 닫음
+    if (setup.mode.multi) {
+      this.multi ||= new KartMultiSession(this, { member: () => this.ctx?.kart?.member?.() ?? false, modelCode: () => this.ctx?.kart?.modelCode?.() ?? null, clientFactory: DEV ? this.ctx?.kart?.multiClientFactory : null }); // 개발 빌드: 브라우저 스모크가 서버 대신 넣는 가짜 방
+      this.multi.reset();
+      if (this.multi.me) this.multiPlace(this.multi.me);
+    } else if (this.multi) { this.multi.leave(); this.multi.dispose(); this.multi = null; }
     this.renderPrev = this.race.karts.map((k) => ({ x: k.position.x, z: k.position.z, h: k.heading }));
     this.endT = 0; this.place = 0; this.lastFrame = null; this.recoverKey = false; this.sfxPair = {};
     this.effects.reset();
     for (const p of this.padViews) { p.mat.color.set('#ffd23f'); p.flash = 0; }
-    this.perf.frames = []; this.perf.marks.controllable = null;
+    // 14단계: 순수 로딩(start → ready)과 countdown(ready → controllable)을 따로 잼
+    this.perf.frames = []; this.perf.marks.controllable = null; this.perf.marks.ready = this.clock();
     this.overlay();
     this.syncAll(1);
     this.rig.snap(this.view());
@@ -267,12 +285,20 @@ export class KartGame extends MiniGame {
     btn(`핸들 감도 ${SENS_LABEL[this.sensitivity]}`, (b) => { const order = Object.keys(STEER_SENSITIVITY), next = order[(order.indexOf(this.sensitivity) + 1) % order.length]; prefs.set(SENS_KEY, next); b.textContent = `핸들 감도 ${SENS_LABEL[next]}`; });
     btn(`화면 흔들림 ${this.shakeOn ? '켬' : '끔'}`, (b) => { prefs.set(SHAKE_KEY, !this.shakeOn); b.textContent = `화면 흔들림 ${this.shakeOn ? '켬' : '끔'}`; });
     o.appendChild(opts); this.optsEl = opts;
+    this.multi?.mount(opts);
   }
 
   // CamControl(live) 이 경기 중 켜고 끌 때: 입력 장치만 바뀜. 속도·드리프트·경기 상태는 그대로
   onInputSource(on) { this.handSteer = 0; if (!on) this.handState = null; }
 
-  keyDown(code) { if (code === 'KeyR') this.recoverKey = true; }
+  keyDown(code) { if (code === 'KeyR') this.recoverKey = true; if (code === ITEM_KEY) this.multi?.useItem(); }
+
+  // 19단계 아이템전: 서버 이벤트를 내 카트에 (부스터 · 맞음 · 방패 …)
+  multiItem(e, me, names) {
+    if (!this.race) return;
+    const text = applyItemEvent(this.me, e, me, names);
+    if (text) { this.hud?.flash(text, e.type === 'hit' && e.target === me ? 'bad' : 'good', 1.6, this.clock() / 1000); if (e.type === 'hit' && e.target === me) sfx.hurt(); }
+  }
 
   // 키보드 + 손 → 실제로 차에 넣을 입력. 누가 어떤 동작에 기여했는지 inputMode 에 기록
   readInput(dt) {
@@ -314,14 +340,32 @@ export class KartGame extends MiniGame {
   // 한 fixed step: 플레이어 입력 + AI intent → 코어
   tick(input) {
     const race = this.race;
+    if (this.setup.mode.id === 'TIME_ATTACK') input = quantize(input); // 고스트 형식(소수 넷째 자리)과 같은 값으로 달려야 다시 돌릴 때 똑같음
+    this.ghostRun?.step();
     race.karts.forEach((k, i) => { const p = this.renderPrev[i]; p.x = k.position.x; p.z = k.position.z; p.h = k.heading; });
     const inputs = [input];
     for (let i = 1; i < race.karts.length; i++) inputs[i] = decide(this.ais[i - 1], race.karts[i], race, this.me);
     if (!this.me.race.finished) { this.inputs.record('keyboard', this.lastSources.keyboard); this.inputs.record('hand', this.lastSources.hand); }
     if (this.trace) recordInput(this.trace, race.tick + 1, input);
     const evs = stepRace(race, inputs);
+    if (this.trace && !this.ghostFinish && this.me.race.finished) this.ghostFinish = { finishTick: race.tick, checksum: checksum(race) };
     if (this.trace && race.tick % CHECKSUM_EVERY === 0) this.trace.checksums.periodic.push(checksum(race));
     for (const e of evs) this.onRaceEvent(e);
+  }
+
+  // 고스트 불러오기: 내 최고 기록 → 없으면 1위. 버전·checksum 이 맞을 때만 (경기 시작 전 미리 끝까지 돌려 봄)
+  loadGhost(setup) {
+    const race = this.race, load = this.ctx?.kart?.ghost;
+    if (!load) return;
+    load(setup.track.id).then((g) => {
+      if (!g || this.race !== race) return;
+      const check = verifyGhost(g, setup);
+      if (!check.ok) { this.ghostInfo = { skipped: check.reason }; return; }
+      this.ghostRun = new GhostRunner(g, setup); this.ghostInfo = { nickname: g.nickname, mine: g.mine, time: g.finishTime };
+      for (let i = 0; i < race.tick; i++) this.ghostRun.step(); // 늦게 왔으면 같은 tick 까지 따라잡음
+      this.ghostGroup.visible = true;
+      this.hud?.flash(`고스트: ${g.mine ? '내 최고 기록' : g.nickname} ${g.finishTime.toFixed(2)}초`, 'good', 2.5, this.clock() / 1000);
+    }).catch(() => {});
   }
 
   onRaceEvent(e) {
@@ -354,6 +398,8 @@ export class KartGame extends MiniGame {
   // 코어 상태 → Three.js (렌더 프레임 사이 보간)
   syncAll(alpha, t = 0) {
     const ks = this.race.karts;
+    if (this.multi) this.multi.remotePoses().slice(0, this.groups.length - 1).forEach((p, i) => { const g = this.groups[i + 1]; g.visible = true; g.position.set(p.x, 0, p.z); g.rotation.set(0, p.h, 0); });
+    if (this.ghostRun) { const gk = this.ghostRun.kart; this.ghostGroup.position.set(gk.position.x, 0, gk.position.z); this.ghostGroup.rotation.set(0, gk.heading, 0); }
     for (let i = 0; i < ks.length; i++) {
       const k = ks[i], g = this.groups[i], p = this.renderPrev[i];
       const x = p.x + (k.position.x - p.x) * alpha, z = p.z + (k.position.z - p.z) * alpha;
@@ -368,6 +414,9 @@ export class KartGame extends MiniGame {
 
   hudView() {
     const k = this.me;
+    const mh = this.multi?.hud();
+    if (mh) return { rank: mh.rank, lap: mh.lap, laps: this.race.laps, timeLeft: mh.timeLeft, rankText: mh.rankText, lapText: null, timeText: mh.phase === 'countdown' ? `출발 ${Math.ceil(mh.countdown)}…` : mh.phase === 'waiting' ? '대기 중' : null,
+      speed: speedOf(k), driftPhase: k.drift.phase, charge: k.drift.charge, boost: k.boost.remaining, reverse: k.race.reverseWarning };
     const mode = this.setup.mode, lap = Math.min(this.race.laps, k.race.lap + 1), best = k.race.bestLap;
     // 혼자 달리는 모드: 순위 대신 모드 이름 · 연습은 남은 시간 대신 지난 시간과 베스트 랩
     const solo = mode.kartCount === 1, practice = mode.id === 'PRACTICE';
@@ -392,8 +441,33 @@ export class KartGame extends MiniGame {
 
   followSun() { const g = this.groups[0].position; this.sun.position.set(g.x - 10, 30, g.z + 14); this.sun.target.position.copy(g); this.sun.target.updateMatrixWorld(); }
 
+  // 멀티: 들어간 방의 트랙이 지금 트랙과 다르면 그 트랙으로 다시 준비 (방 연결은 그대로)
+  switchTrack(id) {
+    if (!trackDef(id) || this.race?.track.id === id) return;
+    prefs.set(TRACK_KEY, id); this.restart();
+  }
+
+  // 멀티: 서버가 정한 내 출발 칸 · snap 자리로 옮김
+  multiPlace(me) {
+    if (!me || me.spectator || !this.race || !this.multi) return;
+    placeKart(this.race, this.me, this.multi.startPose(this.race.track));
+    this.renderPrev?.forEach((p, i) => { const k = this.race.karts[i]; if (k) { p.x = k.position.x; p.z = k.position.z; p.h = k.heading; } });
+  }
+  multiSnap(m) {
+    if (!this.race) return;
+    placeKart(this.race, this.me, { x: m.x, z: m.z, heading: m.h });
+    this.hud?.flash('위치가 서버와 어긋나 되돌렸어요', 'bad', 1.2, this.clock() / 1000);
+  }
+
   step(dt, t) {
     this.lightsOn.forEach((l) => l.material.color.set('#5fc04a'));
+    // 멀티: 서버가 경주를 시작하기 전(대기 · 카운트다운) · 관전 중에는 내 카트를 움직이지 않음
+    if (this.multi && !this.multi.racing) {
+      this.lastFrame = this.clock();
+      this.syncAll(1, t); this.hud?.update(this.hudView(), this.clock() / 1000); this.hud?.drawMap(this.race.karts); this.rig.update(dt, this.view(), { shake: false }); this.followSun();
+      if (this.multi.done && this.multi.me) this.finish();
+      return;
+    }
     if (this.perf.marks.controllable == null) { this.perf.marks.controllable = this.clock(); this.optsEl?.classList.add('racing'); }
     let input = this.readInput(dt);
     // 개발 빌드 전용: 브라우저 E2E·성능 측정 스크립트가 넣는 자동 운전 (scripts/kart-browser.mjs). 배포 빌드에는 없음
@@ -404,6 +478,7 @@ export class KartGame extends MiniGame {
     if (gap > MAX_FRAME_DELTA) { this.stepper.acc = 0; this.mark('pause'); this.mark('resume'); }
     else this.stepper.advance(dt, () => this.tick(input), (m) => this.mark(m));
     if (this.race.tick > 0) this.perf.frames.push(dt * 1000);
+    this.multi?.report(dt, this.me);
     this.syncAll(this.stepper.alpha, t);
     this.effects.update(dt, this.race.karts, this.groups);
     for (const [i, p] of this.padViews.entries()) {
@@ -415,7 +490,8 @@ export class KartGame extends MiniGame {
     this.rig.update(dt, this.view(), { shake: this.shakeOn });
     this.followSun();
     this.time = raceTimeLeft(this.race); // 제한 시간 = 완료된 tick 의 active time 기준
-    if (this.endT > 0) { this.endT -= dt; if (this.endT <= 0) this.finish(); }
+    if (this.multi) { if (this.multi.done) this.finish(); } // 멀티는 서버가 끝을 정함
+    else if (this.endT > 0) { this.endT -= dt; if (this.endT <= 0) this.finish(); }
     else if (this.race.phase === 'done' && !this.me.race.finished) this.finish();
   }
   update(dt, t, keys) { this.keysRef = keys; super.update(dt, t, keys); }
@@ -428,6 +504,8 @@ export class KartGame extends MiniGame {
     if (this.trace) this.trace.checksums.final = checksum(this.race);
     const summary = kartSummary(this.race, this.me);
     const recorder = this.ctx?.kart?.recorder?.() ?? new KartRecorder({ api: null, member: false });
+    // 타임어택 완주: 서버 기록이 저장된 뒤 engine 이 이 고스트를 올림 (새 최고 기록일 때)
+    if (this.setup.mode.id === 'TIME_ATTACK' && this.trace && this.ghostFinish && !summary.dnf) this.record.ghost = ghostBody(this.trace, this.ghostFinish);
     recorder.finalize(this.record, summary, this.inputs.mode);
     this.recorder = recorder;
     return this.record;
@@ -436,6 +514,13 @@ export class KartGame extends MiniGame {
   finish() {
     if (this.state === 'done') return;
     const rec = this.finalizeRecord(), s = rec.summary;
+    if (this.multi) { // 서버 결과
+      const me = this.multi.me;
+      this.place = me?.rank ?? 0; this.score = 0;
+      this.meta = { ...this.meta, resultTitle: me?.finished ? `${me.rank}등! ${me.finishTime.toFixed(2)}초` : me?.spectator ? '관전 끝' : '미완주' };
+      super.finish();
+      return;
+    }
     this.place = s.dnf ? s.place : s.finishRank;
     this.score = modeReward(rec.body.mode, rec.body);
     const mode = this.setup.mode;
@@ -445,6 +530,7 @@ export class KartGame extends MiniGame {
   }
   coins() { return this.score; }
   resultRows() {
+    if (this.multi) return [['방', this.multi.room?.name ?? '-'], ...this.multi.results()];
     const s = this.record.summary, mode = this.setup.mode, rows = [['트랙 · 모드', `${this.setup.def.name} · ${mode.label}`]];
     if (mode.kartCount > 1) rows.push(['순위', `${this.place}위 / ${mode.kartCount}대${s.dnf ? ' (미완주)' : ''}`]);
     else if (s.dnf) rows.push(['결과', '미완주']);
@@ -468,6 +554,7 @@ export class KartGame extends MiniGame {
   }
   leave() {
     super.leave();
+    if (this.multi) { this.multi.leave(); this.multi.dispose(); this.multi = null; } // 카트를 나가면 방에서도 나감
     disposeRaceBody(this.bodyResult);
     this.bodyResult = { body: makeKart(KARTS[0].body), source: 'fallback', reason: 'left', snapshot: null, applied: [] };
     this.groups[0].add(this.bodyResult.body);

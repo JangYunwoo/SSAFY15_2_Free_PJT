@@ -49,12 +49,12 @@ class FarmMigrationTest {
         account = UUID.randomUUID();
         jdbc.update("INSERT INTO accounts (id, role, status) VALUES (?, 'USER', 'ACTIVE')", account);
         player = UUID.randomUUID();
-        jdbc.update("INSERT INTO players (id, account_id, nickname, coin_balance) VALUES (?, ?, ?, 1000)",
+        jdbc.update("INSERT INTO players (id, account_id, nickname, coin_balance) VALUES (?, ?, ?, 20000)",
                 player, account, "f" + player.toString().substring(0, 8));
     }
 
     @Test
-    void eight_farm_island_parcels_are_built_farm_class_with_price_history() {
+    void historic_plot_rows_stay_disabled_and_the_farm_class_is_called_a_garden_plot() {
         List<Map<String, Object>> rows = jdbc.queryForList("""
             SELECT parcel_code, district, property_class, exterior_style, development_stage, base_price, sale_status,
                    (SELECT count(*) FROM property_price_history h WHERE h.parcel_id = pp.id) AS history
@@ -68,30 +68,31 @@ class FarmMigrationTest {
             assertThat(r.get("exterior_style")).isEqualTo("FARM");
             assertThat(r.get("development_stage")).isEqualTo("BUILT");
             assertThat(r.get("base_price")).isEqualTo(500L);
-            assertThat(r.get("sale_status")).isEqualTo("AVAILABLE");
+            assertThat(r.get("sale_status")).isEqualTo("DISABLED");
             assertThat((Long) r.get("history")).as("V44 트리거가 시세 이력을 남김").isGreaterThanOrEqualTo(1);
         }
         Map<String, Object> config = jdbc.queryForMap("SELECT * FROM property_class_configs WHERE property_class = 'FARM'");
-        assertThat(config.get("display_name")).isEqualTo("텃밭");
+        assertThat(config.get("display_name")).as("V65: 농장 빌딩 텃밭").isEqualTo("텃밭");
         assertThat(config.get("income_per_minute")).isEqualTo(0L);
         assertThat(config.get("maintenance_per_minute")).isEqualTo(0L);
         assertThat(config.get("garage_slots")).isEqualTo(0);
     }
 
     @Test
-    void v58_numbers_the_eight_island_parcels_as_first_floor_lots_one_to_eight() {
-        List<Map<String, Object>> rows = jdbc.queryForList("""
-            SELECT fl.lot_no, pp.parcel_code, pp.name FROM farm_lots fl JOIN property_parcels pp ON pp.id = fl.parcel_id
-            WHERE pp.parcel_code LIKE 'FARMISLAND-F%' ORDER BY fl.lot_no""");
-        assertThat(rows).extracting(r -> r.get("lot_no")).containsExactly(1, 2, 3, 4, 5, 6, 7, 8);
-        assertThat(rows).extracting(r -> r.get("parcel_code"))
-            .containsExactly("FARMISLAND-F01", "FARMISLAND-F02", "FARMISLAND-F03", "FARMISLAND-F04",
-                             "FARMISLAND-F05", "FARMISLAND-F06", "FARMISLAND-F07", "FARMISLAND-F08");
-        assertThat(rows.get(0).get("name")).isEqualTo("농장 빌딩 1층 1번 텃밭");
-        assertThat(rows.get(5).get("name")).isEqualTo("농장 빌딩 1층 6번 텃밭");
+    void v65_starts_the_farm_tower_without_the_retired_island_plots_and_stops_selling_the_whole_island() {
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM farm_lots fl JOIN property_parcels pp ON pp.id = fl.parcel_id WHERE pp.parcel_code LIKE 'FARMISLAND-F%'""", Long.class))
+            .as("V58 에서 환불로 끝난 섬 텃밭 8개는 빌딩 번호를 받지 않음").isZero();
+        assertThat(jdbc.queryForObject("SELECT sale_status FROM property_parcels WHERE parcel_code = 'FARMISLAND'", String.class))
+            .as("농장섬 전체 매매는 새로 팔지 않음").isEqualTo("DISABLED");
         UUID f01 = jdbc.queryForObject("SELECT id FROM property_parcels WHERE parcel_code = 'FARMISLAND-F01'", UUID.class);
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO farm_lots (lot_no, parcel_id) VALUES (9999, ?)", f01))
-            .as("한 필지는 번호 하나").isInstanceOf(DataIntegrityViolationException.class);
+        jdbc.update("INSERT INTO farm_lots (lot_no, parcel_id) VALUES (9998, ?)", f01);
+        try {
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO farm_lots (lot_no, parcel_id) VALUES (9999, ?)", f01))
+                .as("한 필지는 번호 하나").isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            jdbc.update("DELETE FROM farm_lots WHERE lot_no = 9998");
+        }
         assertThatThrownBy(() -> jdbc.update("INSERT INTO farm_lots (lot_no, parcel_id) VALUES (0, ?)", UUID.randomUUID()))
             .isInstanceOf(DataIntegrityViolationException.class);
     }
@@ -116,7 +117,7 @@ class FarmMigrationTest {
             VALUES(?,?,'테스트 텃밭','농장섬','STUDIO','FARM',500,4000,'BUILT','FARM','{}'::jsonb)""", parcel, "TM-" + parcel.toString().substring(0, 8));
         var result = properties.purchase(account, parcel, "farm-buy-" + UUID.randomUUID());
         assertThat(result.status()).isEqualTo(201);
-        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id = ?", Long.class, player)).isEqualTo(500L);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id = ?", Long.class, player)).isEqualTo(19500L);
         assertThat(jdbc.queryForObject(
             "SELECT reason_type FROM coin_transactions WHERE player_id = ? ORDER BY created_at DESC LIMIT 1", String.class, player))
             .isEqualTo("PROPERTY_BUY");

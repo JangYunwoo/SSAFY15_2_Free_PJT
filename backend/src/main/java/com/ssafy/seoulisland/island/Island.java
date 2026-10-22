@@ -27,6 +27,7 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 
+import com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService;
 import com.ssafy.seoulisland.global.error.ApiException;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.player.PlayerDtos.PlayerResponse;
@@ -62,6 +63,8 @@ public class Island {
     private final Map<String, Resident> residents = new LinkedHashMap<>(); // WebSocket 세션 id → 주민
     private final Deque<Map<String, Object>> recentChat = new ArrayDeque<>();
     private final AtomicLong seq = new AtomicLong();
+    /** 차 모습 순서 번호 (12단계): 보낼 때마다 커지고, 서버를 다시 켜도 시계 기준이라 줄지 않는다. 보는 쪽은 더 작은 번호를 버린다 */
+    private final AtomicLong lookSeq = new AtomicLong();
     private final JsonMapper mapper;
     private final PlayerService players;
     private final int maxPlayers;
@@ -72,10 +75,13 @@ public class Island {
     private final ObjectProvider<IslandListener> listeners;
 
     private final com.ssafy.seoulisland.property.PropertyVisits propertyVisits;
+    private final DrawnVehicleService drawnVehicles;
 
     public Island(JsonMapper mapper, PlayerService players, @Value("${app.island.max-players:50}") int maxPlayers,
             IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
-            ObjectProvider<IslandListener> listeners, com.ssafy.seoulisland.property.PropertyVisits propertyVisits) {
+            ObjectProvider<IslandListener> listeners, com.ssafy.seoulisland.property.PropertyVisits propertyVisits,
+            DrawnVehicleService drawnVehicles) {
+        this.drawnVehicles = drawnVehicles;
         this.listeners = listeners;
         this.mapper = mapper;
         this.players = players;
@@ -194,6 +200,7 @@ public class Island {
         if (m.has("vehicle")) {
             vehicle(r, m.path("vehicle"), false); // 다시 접속: 타던 차 그대로 (들어오기 전이라 따로 알리지 않음)
         }
+        r.drawn = sharedDrawn(r); // 소환 중인 그린 탈것은 보낸 값이 아니라 DB 의 소환 선택 기준
         r.joined = true;
         r.dirty = false;
 
@@ -323,11 +330,52 @@ public class Island {
         send(r, Map.of("t", "denied", "what", "vehicle", "reason", reason));
     }
 
-    /** 다른 사람에게 보여 줄 모습 + 차 */
+    /** 다른 사람에게 보여 줄 모습 + 차 + 그린 탈것 */
     private Map<String, Object> profile(Resident r) {
         Map<String, Object> p = r.profile();
         p.put("v", view(r.vehicle));
+        p.put("dv", drawnView(r.drawn));
         return p;
+    }
+
+    /** 그린 탈것 { id, r: 꾸미기 revision } (없으면 null). 몸통은 보는 쪽이 GET /drawn-vehicles/{id}/shared 로 받는다 (섬 메시지는 작게) */
+    private static Map<String, Object> drawnView(DrawnVehicleService.Shared d) {
+        return d == null ? null : Map.of("id", d.id().toString(), "r", d.revision());
+    }
+
+    private DrawnVehicleService.Shared sharedDrawn(Resident r) {
+        if (r.member == null) {
+            return null;
+        }
+        try {
+            return drawnVehicles.shared(r.member.playerId()).orElse(null);
+        } catch (RuntimeException e) {
+            log.debug("그린 탈것 확인 실패 ({}): {}", r.name, e.getMessage());
+            return null; // 못 읽으면 다른 주민에겐 AI 차 · 기본 차로 보임
+        }
+    }
+
+    /**
+     * 그린 탈것 소환 · 해제 · 꾸미기 · 지우기가 저장됨 (커밋 뒤에 {@link IslandAppearanceRelay} 가 부름).
+     *
+     * <p>그 회원의 소환 선택을 DB 로 다시 확인해, 바뀌었으면 { t:drawn, id, dv } 를 모두에게 보낸다 (같으면 아무것도 안 함).
+     */
+    public synchronized void drawnChanged(UUID playerId) {
+        for (Resident r : List.copyOf(residents.values())) {
+            if (!r.joined || r.member == null || !r.member.playerId().equals(playerId)) {
+                continue;
+            }
+            DrawnVehicleService.Shared fresh = sharedDrawn(r);
+            if (Objects.equals(fresh, r.drawn)) {
+                continue;
+            }
+            r.drawn = fresh;
+            Map<String, Object> msg = new LinkedHashMap<>();
+            msg.put("t", "drawn");
+            msg.put("id", r.id);
+            msg.put("dv", drawnView(fresh));
+            broadcast(msg, null);
+        }
     }
 
     /**
@@ -354,6 +402,7 @@ public class Island {
         v.put("glb", url);
         v.put("tpl", withArtifacts(card));
         v.put("app", app(card));
+        v.put("seq", lookSeq.updateAndGet(last -> Math.max(last + 1, System.currentTimeMillis())));
         return v;
     }
 
