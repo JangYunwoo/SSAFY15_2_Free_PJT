@@ -118,7 +118,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const stage = new MakeStage(); // 주민 만들기 무대 (섬과 따로)
   const quest = new FruitQuest(world); // MVP 2 과일 심부름 (경동시장 청과상)
   const story = new StoryQuests(world); // 12/12 안내원 이야기 퀘스트 (명소 찾아가기 체인)
-  buildLlmNpc(world); // 로컬 LLM NPC: 광화문광장 랑이 (대답은 서버가 이 PC 의 Ollama 로 만듦)
+  // 로컬 LLM NPC: 광화문광장 랑이 (대답은 서버가 이 PC 의 Ollama 로 만듦). 따라가기는 섬 주민 id 로 자리를 찾음 (내 id 면 내 캐릭터)
+  const rangi = buildLlmNpc(world, { whereIs: (id) => (id === net.me ? player?.position : others.list.get(id)?.av.root.position) || null });
   const npcTalks = { [RANGI.code]: new NpcTalk(RANGI, { member: () => save.member && save.authenticated }) };
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 벨 잔액
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
@@ -251,6 +252,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
       emote: (id, e) => others.emote(id, e),
       // 서버가 정시 추첨을 마치면 섬 모두에게 알림 → 은행 창이 열려 있으면 새로 불러옴
+      npc: (m) => { if (m.code === RANGI.code) rangi.npc.command(m); }, // LLM NPC 행동 (누가 말을 걸었든 모두의 화면에서 같이 움직임)
       lotto: (m) => {
         if (!Array.isArray(m.numbers)) return;
         sfx.coin(); toast(`🎱 서울섬 로또 ${m.roundNo}회 추첨! 당첨 번호 ${m.numbers.join(' · ')}`);
@@ -2183,6 +2185,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!d?.talk || d.thinking || !text.trim()) return;
       d.thinking = true; d.heard = text.trim(); d.lines = ['…']; d.i = 0; d.shown = 1; pushDialog();
       const r = await d.talk.say(text);
+      if (r?.seq) rangi.npc.command({ act: r.action, place: r.place, follow: r.followId, seq: r.seq }); // 섬 알림보다 먼저 올 수 있음 (seq 로 한 번만)
       if (dialog !== d) return;
       d.thinking = false;
       d.name = `${d.baseName} ${EMOTION_ICON[r?.emotion] || ''}`.trim();
@@ -2781,6 +2784,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast(`'${l.name}'이(가) 검수에서 반려됐어요${l.reviewNote ? `: ${l.reviewNote}` : ''}`); }
   });
   // 디버그·테스트용
-  window.__game = { api, world, cam, U, save, net, others, voice, mk, tcam, stage, car, roadRaces, renderer, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get navigation() { return walkGuide.current; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  window.__game = { api, world, cam, U, save, net, others, voice, mk, tcam, stage, car, roadRaces, renderer, rangi: rangi.npc, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get navigation() { return walkGuide.current; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }

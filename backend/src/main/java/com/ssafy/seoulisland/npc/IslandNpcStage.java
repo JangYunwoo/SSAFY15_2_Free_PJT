@@ -1,0 +1,29 @@
+package com.ssafy.seoulisland.npc;
+
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.stereotype.Component;
+
+import com.ssafy.seoulisland.island.Island;
+
+/** 섬 WebSocket 으로 NPC 행동을 알린다 ({@code { t:"npc", ... }}) */
+@Component
+class IslandNpcStage implements NpcStage {
+
+    private final Island island;
+
+    IslandNpcStage(Island island) {
+        this.island = island;
+    }
+
+    @Override
+    public void announce(Map<String, Object> msg) {
+        island.announce(msg);
+    }
+
+    @Override
+    public String residentIdOf(UUID playerId) {
+        return island.residentIdOf(playerId);
+    }
+}

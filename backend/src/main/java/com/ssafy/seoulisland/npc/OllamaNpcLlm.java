@@ -7,6 +7,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,19 +28,23 @@ class OllamaNpcLlm implements NpcLlm {
     static final Map<String, Object> FORMAT = Map.of(
             "type", "object",
             "properties", properties(),
-            "required", List.of("emotion", "speech"));
+            "required", List.of("emotion", "action", "place", "speech"));
 
-    /** 감정을 먼저 고르고 그 기분으로 대사를 쓰게 칸 순서를 고정한다 (Ollama 는 이 순서대로 만든다) */
+    /** 감정 · 행동을 먼저 고르고 그에 맞는 대사를 쓰게 칸 순서를 고정한다 (Ollama 는 이 순서대로 만든다) */
     private static Map<String, Object> properties() {
+        List<String> places = new ArrayList<>(List.of(""));
+        places.addAll(NpcPersonas.PLACES.keySet());
         Map<String, Object> p = new LinkedHashMap<>();
         p.put("emotion", Map.of("type", "string", "enum", NpcChatService.EMOTIONS));
+        p.put("action", Map.of("type", "string", "enum", NpcPersonas.ACTIONS));
+        p.put("place", Map.of("type", "string", "enum", places));
         p.put("speech", Map.of("type", "string"));
         return p;
     }
 
-    /** 대화 · 예열 공통 생성 옵션 (num_ctx 가 다르면 Ollama 가 모델을 다시 올린다) */
+    /** 대화 · 예열 공통 생성 옵션 (num_ctx 가 다르면 Ollama 가 모델을 다시 올린다). 성격 · 예시 · 기억 · 최근 대화가 들어가게 4096 */
     //  temperature · top_p · top_k 는 Qwen3 가 권하는 non-thinking 값
-    static final Map<String, Object> OPTIONS = Map.of("temperature", 0.7, "top_p", 0.8, "top_k", 20, "num_predict", 160, "num_ctx", 2048);
+    static final Map<String, Object> OPTIONS = Map.of("temperature", 0.7, "top_p", 0.8, "top_k", 20, "num_predict", 200, "num_ctx", 4096);
 
     private final NpcProperties props;
     private final JsonMapper json;

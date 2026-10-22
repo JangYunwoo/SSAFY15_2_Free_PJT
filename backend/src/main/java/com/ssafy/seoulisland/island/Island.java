@@ -628,6 +628,16 @@ public class Island {
         return null;
     }
 
+    /** 이 회원의 섬 주민 id (브라우저가 다른 주민을 구분하는 id). 섬에 없으면 null — LLM NPC 가 따라갈 대상 */
+    public synchronized String residentIdOf(UUID playerId) {
+        for (Resident r : residents.values()) {
+            if (r.joined && r.member != null && r.member.playerId().equals(playerId)) {
+                return r.id;
+            }
+        }
+        return null;
+    }
+
     /** 지금 섬에 들어와 있는 로그인 회원 (players.id) — 폰 친구 목록의 접속 표시 */
     public synchronized Set<UUID> onlineMembers() {
         Set<UUID> ids = new java.util.HashSet<>();

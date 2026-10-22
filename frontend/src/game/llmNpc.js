@@ -2,12 +2,17 @@ import * as THREE from 'three';
 import { npcLook } from './character.js';
 import { Villager } from './npcs.js';
 import { npcApi } from '../api/npcApi.js';
+import { routeTo } from './navigation.js';
+import { WALK_SPEED } from './movementSpeed.js';
+import { ACTOR } from './seoulMap.js';
+import { NpcWalker } from './npcWalker.js';
 
 // ============================================================
 //  🤖 로컬 LLM NPC: 광화문광장 시작 지점 옆에 엎드려 있을 법한 파란 호랑이 랑이
 //  - 말을 걸면 대화창 아래 입력칸이 열림 → 서버(POST /api/v1/npcs/rangi/chat)가 이 PC 의 Ollama 로 대답을 만듦
 //  - 성격 설명은 서버(NpcPersonas)에만 있음. 여기는 생김새 · 자리 · 고정 대사 · 최근 대화 몇 줄만
 //  - 손님이거나 Ollama 가 꺼져 있으면 고정 대사로 대답 (게임은 그대로)
+//  - 대답에 행동(손 흔들기 · 명소로 걸어가기 · 따라가기 · 집으로)이 있으면 서버가 섬의 모두에게 알리고 npcWalker 가 걷게 함
 // ============================================================
 export const RANGI = {
   code: 'rangi', name: '랑이', tag: '#3F6FD8',
@@ -40,16 +45,43 @@ function tigerize(av) {
   for (const a of [2.6, 3.14, 3.68]) av.add(head, stripe, dark, Math.sin(a) * 4.95, hc + 2.2, Math.cos(a) * 4.7, 0.3, 1.1, 0.3).rotation.y = a;
 }
 
-// 시작 지점(world.spawn) 옆에 세우고 말 걸기 자리를 만듦
-export function buildLlmNpc(world) {
+// 걸어 다니는 LLM NPC: 자리는 npcWalker 가 정하고, 말 걸기 자리도 같이 따라감
+class WalkingNpc extends Villager {
+  constructor(world, def, x, z, face, { whereIs }) {
+    super(world, def, x, z, face, { solid: false });
+    this.walker = new NpcWalker({
+      home: { x, z }, speed: WALK_SPEED * ACTOR * 0.9, canWalk: (px, pz) => world.canWalk(px, pz), route: routeTo,
+      placeSpot: (id) => world.interactables.find((i) => i.at === id) || null, whereIs,
+    });
+    this.it = null;
+  }
+
+  command(m) { return this.walker.command(m); }
+
+  update(dt, t, p) {
+    const w = this.walker;
+    w.update(dt);
+    this.x = w.x; this.z = w.z;
+    this.av.root.position.set(w.x, 0, w.z);
+    if (this.it) { this.it.x = w.x; this.it.z = w.z; }
+    const near = p && Math.hypot(p.x - w.x, p.z - w.z) < 6;
+    const yaw = w.heading ?? (near ? Math.atan2(p.x - w.x, p.z - w.z) : w.mode === 'home' ? this.face : this.av.root.rotation.y);
+    const close = p && Math.hypot(p.x - w.x, p.z - w.z) < 3;
+    this.av.animate(dt, t + this.ph, { yaw, moving: w.moving, wave: w.waving || (!w.moving && close && Math.sin(t * 0.9 + this.ph) > 0.55), fidget: !w.moving });
+  }
+}
+
+// 시작 지점(world.spawn) 옆에 세우고 말 걸기 자리를 만듦. whereIs(섬 주민 id) → 그 주민 자리 (따라가기)
+export function buildLlmNpc(world, { whereIs = () => null } = {}) {
   const x = world.spawn.x + 2.4, z = world.spawn.z + 1.2;
   const face = Math.atan2(world.spawn.x - x, world.spawn.z - z);
-  const villager = new Villager(world, RANGI, x, z, face);
-  tigerize(villager.av);
-  world.villagers.push(villager);
+  const npc = new WalkingNpc(world, RANGI, x, z, face, { whereIs });
+  tigerize(npc.av);
+  world.villagers.push(npc);
   const it = { x, z, r: 1.8, label: `${RANGI.name}에게 말 걸기`, kind: 'dialog', name: RANGI.name, tag: RANGI.tag, lines: RANGI.lines, llm: RANGI.code };
   world.interactables.push(it);
-  return { villager, it };
+  npc.it = it;
+  return { npc, it };
 }
 
 // 한 NPC 와 나누는 대화: 최근 몇 줄을 들고 있다가 서버에 같이 보냄
@@ -61,7 +93,7 @@ export class NpcTalk {
     this.miss = 0;
   }
 
-  // 말 한 마디 → { speech, emotion } (실패해도 고정 대사로 대답을 돌려줌)
+  // 말 한 마디 → { speech, emotion, action, place, followId, seq } (실패해도 고정 대사로 대답을 돌려줌)
   async say(text) {
     const message = text.trim().slice(0, 80);
     if (!message || this.busy) return null;
@@ -71,7 +103,7 @@ export class NpcTalk {
       const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY));
       this.history.push({ who: 'player', text: message }, { who: 'npc', text: r.speech });
       this.history = this.history.slice(-HISTORY);
-      return { speech: r.speech, emotion: r.emotion };
+      return r;
     } catch (e) {
       if (e?.code === 'RATE_LIMITED') return { speech: '너무 빨리 말하면 어지러워… 잠깐만 쉬었다 하자. 어흥!', emotion: 'sad' };
       if (e?.code !== 'NPC_UNAVAILABLE' && e?.code !== 'NPC_DISABLED') console.warn('NPC 대화 실패', e?.code || e);
