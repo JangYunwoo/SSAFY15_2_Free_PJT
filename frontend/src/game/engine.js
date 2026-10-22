@@ -2393,7 +2393,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const r = await housing.buy(parcelId);
       if (!isCurrentPropertySession(session)) return changedPropertySession();
       updatePropertyBuildings(r, session);
-      if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast('새 공간을 마련했어요! 부동산 소개서에서 입장해 보세요'); }
+      if (r.ok) { save.setCoins(r.coinBalance); farm.reset(); farm.refresh(true); sfx.coin(); toast('새 공간을 마련했어요! 부동산 소개서에서 이용해 보세요'); }
       else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
       return r;
     },
@@ -2412,6 +2412,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async sellHome(propertyId) {
       const session = propertySession();
       const r = await housing.sell(propertyId);
+      if (isCurrentPropertySession(session) && r.ok) { farm.reset(); farm.refresh(true); }
       return homeResult(r, `${(r.payout || 0).toLocaleString()}벨에 팔았어요${r.settledIncome > 0 ? ` · 남은 수익 ${r.settledIncome.toLocaleString()}벨도 받았어요` : ''}`, session);
     },
     async parkVehicle(vehicleAssetId, propertyId, rowVersion) {
@@ -2441,7 +2442,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const r = await loans.mortgage(parcelId, loanAmount);
       if (!isCurrentPropertySession(session)) return changedPropertySession();
       updatePropertyBuildings(r, session);
-      if (r.ok) { save.setCoins(r.coinBalance); sfx.coin(); toast(`${loanAmount.toLocaleString()}벨을 빌려 집을 샀어요! 14일 안에 서울섬 은행에서 갚아요`); }
+      if (r.ok) { save.setCoins(r.coinBalance); farm.reset(); farm.refresh(true); sfx.coin(); toast(`${loanAmount.toLocaleString()}벨을 빌려 부동산을 샀어요! 14일 안에 서울섬 은행에서 갚아요`); }
       else { if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance); sfx.miss(); toast(r.message); }
       return r;
     },

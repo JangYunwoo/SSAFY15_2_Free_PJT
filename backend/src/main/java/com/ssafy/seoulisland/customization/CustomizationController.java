@@ -115,6 +115,12 @@ public class CustomizationController {
         return customizations.patch(me.playerId(), customizationId, request);
     }
 
+    /** 11단계: 저장 기록 (버전마다 바꿀 수 없는 snapshot, 새 버전부터) */
+    @GetMapping("/api/v1/customizations/{customizationId}/versions")
+    public java.util.Map<String, Object> versions(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID customizationId) {
+        return java.util.Map.of("items", customizations.versions(me.playerId(), customizationId));
+    }
+
     @DeleteMapping("/api/v1/customizations/{customizationId}")
     public ResponseEntity<Void> delete(
             @CurrentPlayer PlayerPrincipal me,

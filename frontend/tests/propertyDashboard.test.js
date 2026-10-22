@@ -46,10 +46,12 @@ test('assets use current server valuation, exclude sold properties and suspended
   assert.deepEqual(result,{propertyValue:2000,claimable:30,perMinute:10});
 });
 
-test('farmland is browsable without making old buildable vacant land visible',()=>{
-  assert.equal(isBrowsableProperty({propertyClass:'FARMLAND',developmentStage:'LAND'}),true);
+test('only the whole farm island is browsable and retired farmland stays hidden',()=>{
+  assert.equal(isBrowsableProperty({propertyClass:'FARMLAND',developmentStage:'LAND'}),false);
+  assert.equal(isBrowsableProperty({propertyClass:'FARM',parcelCode:'FARMISLAND',developmentStage:'BUILT'}),true);
+  assert.equal(isBrowsableProperty({propertyClass:'FARM',parcelCode:'FARMISLAND-F01',developmentStage:'BUILT'}),false);
   assert.equal(isBrowsableProperty({propertyClass:'LAND',developmentStage:'LAND'}),false);
-  assert.deepEqual(propertyAssets([{parcelId:'farm',propertyClass:'FARMLAND',purchasePrice:1200,status:'ACTIVE',netIncomePerMinute:4,claimableIncome:8}],[]),{propertyValue:1200,claimable:8,perMinute:4});
+  assert.deepEqual(propertyAssets([{parcelId:'farm',propertyClass:'FARM',purchasePrice:1200,status:'ACTIVE',netIncomePerMinute:4,claimableIncome:8}],[]),{propertyValue:1200,claimable:8,perMinute:4});
 });
 
 test('completed officetel units appear as a separate category and count toward asset income',()=>{

@@ -203,6 +203,7 @@ public class CustomizationStore {
                         data.path("templateCode").asString(), data.path("templateVersion").asInt(),
                         json.writeValueAsString(data), data.path("source").asString(),
                         utc(now), utc(now), chassis.compatibleColumn(data)).update();
+        recordSnapshot(id);
         return id;
     }
 
@@ -216,6 +217,81 @@ public class CustomizationStore {
                 """).params(name, json.writeValueAsString(data), data.path("source").asString(),
                         data.path("templateCode").asString(), data.path("templateVersion").asInt(),
                         utc(Instant.now()), chassis.compatibleColumn(data), customizationId).update();
+        recordSnapshot(customizationId);
+    }
+
+    // --- 디자인 사용권 (12단계) ------------------------------------------------------
+
+    /** 산 디자인으로 만든 preset 표시 (다시 팔 수 없음) */
+    public void setLicense(UUID customizationId, UUID licenseId) {
+        db.sql("UPDATE vehicle_customizations SET license_id = ? WHERE id = ?").params(licenseId, customizationId).update();
+    }
+
+    public void copyLicense(UUID from, UUID to) {
+        db.sql("UPDATE vehicle_customizations SET license_id = (SELECT license_id FROM vehicle_customizations WHERE id = ?) WHERE id = ?")
+                .params(from, to).update();
+    }
+
+    // --- 저장 기록 (11단계) -------------------------------------------------------
+
+    /**
+     * preset 의 지금 버전을 바꿀 수 없는 기록으로 남긴다 (같은 버전이면 한 번만). 저장 때 차의 성능 모델도 함께.
+     * 데이터 해시는 정본 JSON 문자열의 SHA-256 — 같은 디자인이면 같은 값.
+     */
+    public void recordSnapshot(UUID customizationId) {
+        db.sql("""
+                SELECT c.id, c.vehicle_asset_id, c.owner_player_id, c.version, c.name, c.template_code, c.template_version,
+                       c.data_json::text AS data_json, c.source
+                  FROM vehicle_customizations c WHERE c.id = ?
+                """).param(customizationId).query((rs, n) -> {
+                    UUID vehicle = rs.getObject("vehicle_asset_id", UUID.class);
+                    String data = json.writeValueAsString(json.readTree(rs.getString("data_json")));
+                    CustomizationChassisGuard.ModelRef model = chassis.modelOf(vehicle);
+                    db.sql("""
+                            INSERT INTO vehicle_customization_snapshots (customization_id, vehicle_asset_id, owner_player_id,
+                                version, name, template_code, template_version, data_json, data_sha256, source,
+                                body_class, grade_code, model_code)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?)
+                            ON CONFLICT (customization_id, version) WHERE customization_id IS NOT NULL DO NOTHING
+                            """).params(customizationId, vehicle, rs.getObject("owner_player_id", UUID.class),
+                                    rs.getLong("version"), rs.getString("name"), rs.getString("template_code"),
+                                    rs.getInt("template_version"), data,
+                                    RgbaImages.sha256(data.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                                    rs.getString("source"), model.bodyClass(), model.gradeCode(), model.modelCode())
+                            .update();
+                    return null;
+                }).list();
+    }
+
+    /** 방금 만든 버전의 기록에 사진 출처를 단다 (같은 트랜잭션 안에서만 — 커밋된 기록은 고치지 않는다) */
+    public void attachPhotoOrigin(UUID customizationId, long version, CustomizationDtos.PhotoOrigin origin) {
+        db.sql("""
+                UPDATE vehicle_customization_snapshots SET photo_job_id = ?, photo_candidate_id = ?, photo_style = ?
+                 WHERE customization_id = ? AND version = ? AND photo_job_id IS NULL
+                """).params(origin.jobId(), origin.candidateId(), origin.style(), customizationId, version).update();
+    }
+
+    /** preset 하나의 저장 기록 (새 버전부터) */
+    public List<CustomizationDtos.SnapshotSummary> snapshots(UUID customizationId, int limit) {
+        return db.sql(SNAPSHOT_SELECT + " WHERE s.customization_id = ? ORDER BY s.version DESC LIMIT ?")
+                .params(customizationId, limit).query(CustomizationStore::snapshot).list();
+    }
+
+    private static final String SNAPSHOT_SELECT = """
+            SELECT s.id, s.customization_id, s.version, s.name, s.body_class, s.grade_code, s.model_code, s.template_code,
+                   s.template_version, s.source, s.data_sha256, s.photo_job_id, s.photo_candidate_id, s.photo_style, s.created_at
+              FROM vehicle_customization_snapshots s
+            """;
+
+    private static CustomizationDtos.SnapshotSummary snapshot(ResultSet rs, int row) throws SQLException {
+        UUID job = rs.getObject("photo_job_id", UUID.class);
+        return new CustomizationDtos.SnapshotSummary(rs.getObject("id", UUID.class), rs.getLong("version"),
+                rs.getString("name"), rs.getString("body_class"), rs.getString("grade_code"), rs.getString("model_code"),
+                rs.getString("template_code"), rs.getInt("template_version"), rs.getString("source"),
+                rs.getString("data_sha256"),
+                job == null ? null : new CustomizationDtos.PhotoOrigin(job, rs.getString("photo_candidate_id"),
+                        rs.getString("photo_style")),
+                instant(rs, "created_at"));
     }
 
     /** 기본 preset: 분홍 차체 · 흰 보조색 · matte · decal 없음 · manual. */
@@ -371,6 +447,13 @@ public class CustomizationStore {
                     return null;
                 }).list();
 
+        // 지금 버전의 저장 기록 (이 기능 전 preset 은 다음 저장 전까지 없음)
+        Map<UUID, CustomizationDtos.SnapshotSummary> latest = new HashMap<>();
+        db.sql(SNAPSHOT_SELECT + " JOIN vehicle_customizations c ON c.id = s.customization_id AND c.version = s.version"
+                        + " WHERE s.customization_id IN (" + in + ")")
+                .params(ids.toArray())
+                .query((rs, n) -> latest.put(rs.getObject("customization_id", UUID.class), snapshot(rs, n))).list();
+
         List<CustomizationResponse> out = new ArrayList<>();
         for (Preset preset : presets) {
             Map<UUID, DecalFile> files = decalsByPreset.getOrDefault(preset.id(), Map.of());
@@ -389,7 +472,8 @@ public class CustomizationStore {
                     Collections.unmodifiableList(ordered),
                     new Preview(sides.get("left"), sides.get("right")),
                     preset.createdAt(), preset.updatedAt(),
-                    compatible.computeIfAbsent(preset.id(), k -> chassis.compatible(preset.data()))));
+                    compatible.computeIfAbsent(preset.id(), k -> chassis.compatible(preset.data())),
+                    latest.get(preset.id())));
         }
         return out;
     }
