@@ -15,7 +15,7 @@ import { HALF, STREAM_KEEP, noFillMask } from './roadPlan.js';
 import { PORTAL_H, RAMP_SAMPLES } from './railPlan.js';
 import { deadEnds, terminiOf, nearOnLine, HAIRPIN_DEG, SHORT_FOUR, wavy, linkTurns, junctionClusters, endGroups, hairpins, shortFourLane } from './roadQuality.js';
 import { simplify, rasterizeRoad, segDist } from './roadData.js';
-import { RESIDENCE_LANES, RESIDENCES, residenceBounds } from '../data/residences.js';
+import { RESIDENCE_LANES, RESIDENCES, residenceLotBounds } from '../data/residences.js';
 
 // 원본이 바뀌었는지 알아보는 지문 (FNV-1a, 원본 JSON 문자열)
 export function roadsSourceHash(...parts) {
@@ -48,9 +48,9 @@ function densify(pts) {
 }
 
 // 랜드마크·공원 부지 (공원 안 이미 깔린 다리 진입로는 뺌)
-// 주거 건물 바닥 칸 (src/data/residences.js): 랜드마크 부지처럼 도로가 지나가지 않음 (단지 길이 살린 실제 도로 토막이 건물을 가로지르지 않게)
+// 주거 건물 바닥 칸 (주택은 앞마당까지, src/data/residences.js): 랜드마크 부지처럼 도로가 지나가지 않음 (단지 길이 살린 실제 도로 토막이 건물을 가로지르지 않게)
 const RESIDENCE_SITE = new Uint8Array(NX * NZ);
-for (const b of RESIDENCES) { const r = residenceBounds(b); for (let z = Math.floor(r.z0 + HZ); z < Math.ceil(r.z1 + HZ); z++) for (let x = Math.floor(r.x0 + HX); x < Math.ceil(r.x1 + HX); x++) if (x >= 0 && z >= 0 && x < NX && z < NZ) RESIDENCE_SITE[z * NX + x] = 1; }
+for (const b of RESIDENCES) { const r = residenceLotBounds(b); for (let z = Math.floor(r.z0 + HZ); z < Math.ceil(r.z1 + HZ); z++) for (let x = Math.floor(r.x0 + HX); x < Math.ceil(r.x1 + HX); x++) if (x >= 0 && z >= 0 && x < NX && z < NZ) RESIDENCE_SITE[z * NX + x] = 1; }
 export const siteAt = (map, k) => map.zone[k] === ZN.LANDMARK || (map.zone[k] === ZN.PARK && map.tile[k] !== T.ROAD) || RESIDENCE_SITE[k] === 1;
 
 // 실제 도로가 지나갈 수 있는 칸인지 (없으면 그 자리에서 끊음). why: 끊은 까닭 (보고용)

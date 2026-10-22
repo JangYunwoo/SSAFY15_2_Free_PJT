@@ -6,7 +6,7 @@ import { NX, NZ, NX0, NZ0, HX, HZ, T, WK, ZN, EX, RC, geo, geoRaw, W, WXZ, WORLD
 import { planTransport } from './transportPlan.js';
 import { isRoadSpeedTile, surfaceKind } from './roadPlan.js';
 import { CAFE_SITES } from './buildingAssets.js';
-import { LANDMARK_SITES } from '../data/landmarkSites.js';
+import { LANDMARK_SITES, BUILDING_SCALE } from '../data/landmarkSites.js';
 import { paintFarmIsland } from './farmIsland.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
 
@@ -116,8 +116,8 @@ export const LANDMARKS = [
 // 랜드마크에 붙은 자리(NPC·과일·스폰 등): 넓히기 전 좌표를 그 랜드마크가 옮겨 간 만큼 같이 옮김
 //  부지 크기는 그대로라 그냥 1.5배로 늘리면 부지 밖으로 나가 버림
 export function nearLandmark(id, x, z) {
-  const L = LANDMARKS.find((l) => l.id === id);
-  return [x + L.x - L.x0, z + L.z - L.z0];
+  const L = LANDMARKS.find((l) => l.id === id), s = L.scale || 1; // 랜드마크가 커진 만큼 붙은 자리도 가운데에서 멀어짐
+  return [L.x + (x - L.x0) * s, L.z + (z - L.z0) * s];
 }
 
 // 숲(산이 있던 자리 → 평지 숲)
@@ -144,6 +144,14 @@ export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차
 {
   const bridgeEastEdge = (name) => { const [bn, lon, lat, offsetX = 0] = BRIDGES.find((b) => b[0] === name); const [bx] = geoRaw(lon, lat); return Math.floor(bx + HX) + Math.round(W(offsetX)) - 2 + BRIDGE_W - HX; };
   const moved = new Map();
+  // 크기 배율: 부지 반폭·출입구 오프셋 (3D 모델·충돌체는 landmarks.js 가 같은 배율로)
+  //  반폭은 0.5칸 단위(부지가 칸을 꽉 채움) · 출입구는 부지 끝에서 바깥으로 떨어진 거리를 그대로 (그 칸이 길과 이어짐)
+  const half = (v) => Math.max(0.5, Math.round(v * 2) / 2);
+  for (const L of LANDMARKS) {
+    const sc = LANDMARK_SITES[L.id]?.scale ?? BUILDING_SCALE, hw = half(L.hw * sc), hd = half(L.hd * sc);
+    if (L.door) L.door = L.door.map((v, i) => { const h = i ? L.hd : L.hw, nh = i ? hd : hw; return Math.abs(v) >= h ? Math.sign(v) * (nh + Math.abs(v) - h) : v * sc; });
+    L.scale = sc; L.hw = hw; L.hd = hd;
+  }
   const place = (L) => {
     const s = LANDMARK_SITES[L.id];
     if (!s || s.anchor) return null;
@@ -154,6 +162,7 @@ export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차
   for (const L of LANDMARKS) { const p = place(L); if (p) moved.set(L.id, p); }
   for (const L of LANDMARKS) {
     const s = LANDMARK_SITES[L.id];
+    if (s?.southOf) { const A = LANDMARKS.find((a) => a.id === s.southOf), [ax, az] = moved.get(A.id); moved.set(L.id, [ax + (s.dx || 0), az + A.hd + (s.gap ?? 1) + L.hd]); }
     if (s?.anchor) { const A = LANDMARKS.find((a) => a.id === s.anchor), [ax, az] = moved.get(A.id); moved.set(L.id, [ax + (L.x - A.x) + (s.dx || 0), az + (L.z - A.z) + (s.dz || 0)]); }
   }
   // 부지 서쪽·북쪽 끝을 칸 경계에 맞춤 (끝이 칸 중간이면 그 칸까지 부지로 칠해져 바로 밖의 출입구가 부지 안에 들어감)
@@ -333,9 +342,10 @@ export class SeoulMap {
     }
     // 석촌호수
     const L = LANDMARKS.find((l) => l.id === 'seokchon');
-    this.each(L.x - 4, L.x + 4, L.z - 3, L.z + 3, (k, x, z) => {
-      const dx = (x - L.x) / 3.4, dz = (z - L.z) / 1.9;
-      if (dx * dx + dz * dz <= 1 && Math.abs(x - L.x) > 0.6) { this.tile[k] = T.WATER; this.wk[k] = WK.STREAM; }
+    const ls = L.scale || 1; // 랜드마크 크기 배율만큼 호수도
+    this.each(L.x - 4 * ls, L.x + 4 * ls, L.z - 3 * ls, L.z + 3 * ls, (k, x, z) => {
+      const dx = (x - L.x) / (3.4 * ls), dz = (z - L.z) / (1.9 * ls);
+      if (dx * dx + dz * dz <= 1 && Math.abs(x - L.x) > 0.6 * ls) { this.tile[k] = T.WATER; this.wk[k] = WK.STREAM; }
     });
     void r;
   }

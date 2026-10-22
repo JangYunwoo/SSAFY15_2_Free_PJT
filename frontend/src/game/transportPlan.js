@@ -143,7 +143,7 @@ export function planTransport(m, roadsData = null) {
   const vertices = straightenRail(pathTiles, new Set(spots.map((sp) => m.i(...m.t(sp.x, sp.z)))), core);
   const line = railLine(vertices);
   const twists = selfCrossings(line).length;
-  if (twists) throw new Error(`교통 계획 실패: 선로가 스스로 ${twists}번 엇갈림`);
+  if (twists) throw new Error(`교통 계획 실패: 선로가 스스로 ${twists}번 엇갈림 (${selfCrossings(line).map(([x, z]) => `${(x - HX).toFixed(1)}, ${(z - HZ).toFixed(1)}`).join(' · ')})`);
   const samples = resampleLoop(line, RAIL_STEP);
   const railTiles = vertexTiles(vertices);
   const offTrack = [...railTiles, ...sampleTiles(samples)].find((k) => !passable[k]);

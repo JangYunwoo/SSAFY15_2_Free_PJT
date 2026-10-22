@@ -3,7 +3,7 @@ import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
 import { addBuildingAsset } from './seoulBuildingModels.js';
 import {
-  PROPERTY_CLASS_LAYOUTS, PROPERTY_LOTS, mapParcelsToLots,
+  PROPERTY_CLASS_LAYOUTS, PROPERTY_LOTS, PROPERTY_SCALE, mapParcelsToLots,
   propertyLotBounds, propertyLotDoor, propertyLotPoint, propertyStatusDisplay,
 } from '../data/propertyLots.js';
 
@@ -40,7 +40,9 @@ function workshop(group) {
   mesh(group, 0.32, 0.8, 0.32, '#596b66', -1.9, 3.18, -0.85);
 }
 
+// x0~z1 은 모델 단위 (그룹이 PROPERTY_SCALE 배로 커지므로 충돌체도 같은 배율)
 function addRotatedCollider(world, lot, x0, x1, z0, z1) {
+  const s = PROPERTY_SCALE; x0 *= s; x1 *= s; z0 *= s; z1 *= s;
   const points = [propertyLotPoint(lot, x0, z0), propertyLotPoint(lot, x1, z0), propertyLotPoint(lot, x1, z1), propertyLotPoint(lot, x0, z1)];
   world.addCollider({
     type: 'r',
@@ -82,7 +84,7 @@ function buildLot(world, lot) {
   const group = new THREE.Group();
   group.name = `property-${lot.parcelCode}`;
   group.position.set(lot.x, world.groundY?.(lot.x, lot.z) || 0, lot.z);
-  group.rotation.y = lot.rotY;
+  group.rotation.y = lot.rotY; group.scale.setScalar(PROPERTY_SCALE);
   const status = new THREE.Group(); status.name = 'property-status'; group.add(status);
 
   if (lot.propertyClass === 'SMALL_GARAGE') {
@@ -108,7 +110,7 @@ function buildLot(world, lot) {
   world.signSpots.push({ x: lot.x, z: lot.z, r: Math.hypot((bounds.x1 - bounds.x0) / 2, (bounds.z1 - bounds.z0) / 2) + 0.7 });
   world.landmarkPins.push({
     id: `property-${lot.parcelCode}`, name: `${layout.icon} ${lot.name}`, x: door.x, z: door.z,
-    a: { x: lot.x, z: lot.z, y: layout.height + 1.1, hw: (bounds.x1 - bounds.x0) / 2, hd: (bounds.z1 - bounds.z0) / 2 },
+    a: { x: lot.x, z: lot.z, y: layout.height * PROPERTY_SCALE + 1.1, hw: (bounds.x1 - bounds.x0) / 2, hd: (bounds.z1 - bounds.z0) / 2 },
   });
   world.scene.add(group);
   return { lot, layout, group, status, interaction, statusKey: null };

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  PROPERTY_CLASS_LAYOUTS, PROPERTY_LOTS, mapParcelsToLots,
+  PROPERTY_CLASS_LAYOUTS, PROPERTY_LOTS, PROPERTY_SCALE, mapParcelsToLots,
   propertyLotBounds, propertyLotDoor, propertyLotPoint, propertyStatusDisplay,
 } from '../src/data/propertyLots.js';
 import { GU, LANDMARKS, SeoulMap, T, ZN } from '../src/game/seoulMap.js';
@@ -11,9 +11,9 @@ const map = new SeoulMap();
 const jongno = GU.findIndex((gu) => gu.name === '종로구');
 
 function footprint(lot) {
-  const layout = PROPERTY_CLASS_LAYOUTS[lot.propertyClass], points = [];
-  for (let z = -layout.depth / 2; z <= layout.depth / 2 + 0.001; z += 0.4)
-    for (let x = -layout.width / 2; x <= layout.width / 2 + 0.001; x += 0.4) points.push(propertyLotPoint(lot, x, z));
+  const layout = PROPERTY_CLASS_LAYOUTS[lot.propertyClass], w = layout.width * PROPERTY_SCALE, d = layout.depth * PROPERTY_SCALE, points = [];
+  for (let z = -d / 2; z <= d / 2 + 0.001; z += 0.4)
+    for (let x = -w / 2; x <= w / 2 + 0.001; x += 0.4) points.push(propertyLotPoint(lot, x, z));
   return points;
 }
 
@@ -91,11 +91,11 @@ test('lot transforms keep the building footprint and road-facing entrance aligne
   assert.ok(Math.abs(local.z - (-6)) < 1e-9);
 
   const bounds = propertyLotBounds(lot);
-  const layout = PROPERTY_CLASS_LAYOUTS.SMALL_GARAGE;
-  assert.ok(Math.abs((bounds.x1 - bounds.x0) - layout.depth) < 1e-9);
-  assert.ok(Math.abs((bounds.z1 - bounds.z0) - layout.width) < 1e-9);
+  const layout = PROPERTY_CLASS_LAYOUTS.SMALL_GARAGE, w = layout.width * PROPERTY_SCALE, d = layout.depth * PROPERTY_SCALE;
+  assert.ok(Math.abs((bounds.x1 - bounds.x0) - d) < 1e-9);
+  assert.ok(Math.abs((bounds.z1 - bounds.z0) - w) < 1e-9);
   const door = propertyLotDoor(lot, 1);
-  assert.ok(Math.abs(door.x - (lot.x + layout.depth / 2 + 1)) < 1e-9);
+  assert.ok(Math.abs(door.x - (lot.x + d / 2 + 1)) < 1e-9);
   assert.ok(Math.abs(door.z - lot.z) < 1e-9);
 });
 
