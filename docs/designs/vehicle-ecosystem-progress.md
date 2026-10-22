@@ -8,7 +8,7 @@
 | 1 | 현황 분석 | 완료 | `vehicle-visual-style-spec.md` §0 · §9 (근거 코드 목록) | main 머지됨 |
 | 2 | 차량 미술·형태 기준 | 완료 | `docs/designs/vehicle-visual-style-spec.md` (치수표 §4.2) | main 머지됨 |
 | 3 | 차종·등급·성능·가격·상점 | 완료 | `V41__vehicle_models.sql` · `backend/.../vehiclemodel` · `frontend/src/game/vehicleModels.js` · `VehicleModelShop.jsx` · `VehicleModelApiTest` | main 머지됨 |
-| 4 | 실제 차량 5종 외형 | 리뷰 대기 | 아래 §4 | 브랜치 `feat/vehicle-chassis-visuals` |
+| 4 | 실제 차량 5종 외형 | 리뷰 대기 (main 미머지) | 아래 §4 | [!192](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/192) · `feat/vehicle-chassis-visuals` |
 | 5~19 | 주행 튜닝 ~ 아이템전·시즌 | 미착수 | — | — |
 
 ## 4단계: 실제 차량 5종 외형 (2026-10-22)
