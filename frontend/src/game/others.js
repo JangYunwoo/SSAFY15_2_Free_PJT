@@ -16,6 +16,7 @@ import { ACTOR } from './seoulMap.js';
 import { U } from './toon.js';
 import { ui } from './ui.js';
 import { ModelCache, RemoteCar, lerpCar } from './remoteCars.js';
+import { isRace, sameRaceSpace } from './raceSpace.js';
 
 const DELAY = 150;          // ms: 이만큼 지난 위치를 보여 줌
 const SNAP = 12;            // 한 번에 이만큼 넘게 움직이면 순간이동(택시·지하철)으로 보고 바로 옮김
@@ -156,7 +157,7 @@ export class Others {
       const s = this.sample(r, now), root = r.av.root;
       if (root.parent !== scene) scene.add(root);
       root.scale.setScalar(space ? 1 : ACTOR);
-      const onIsland = space ? r.place === `space:${space}` : SEEN_ON_ISLAND.has(r.place);
+      const onIsland = space ? r.place === `space:${space}` : sameRaceSpace(me?.place, r.place) ?? SEEN_ON_ISLAND.has(r.place);
       if (s) root.position.set(s.x, s.y, s.z);
       const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
       root.visible = show && onIsland && !!s && !far;
@@ -166,7 +167,7 @@ export class Others {
         r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, fidget: true });
       }
       this.boatFor(r, root.visible && r.place === 'boat', s);
-      this.carFor(r, show && !space, s?.c, me);
+      this.carFor(r, show && !space && (sameRaceSpace(me?.place, r.place) ?? !isRace(r.place)), s?.c, me);
       this.placeTag(r.tag, root.position, camera, root.visible, now, me, !!space);
     }
     if (this.me.tag) this.placeTag(this.me.tag, me, camera, show && meVisible, now, me, !!space);

@@ -41,3 +41,13 @@ POST /api/v1/kart-rooms/{id}/leave      → { ok }
 ## 테스트
 
 `KartRoomMatchTest`(판정 · snap · 역순 · 관전 · 재접속 · DNF · 시간 제한 · 방장) · `KartRoomTransportTest`(실제 Tomcat WebSocket 2개: 준비 · 방장 아님 거절 · 출발 · 위치 · snap · 역순 무시 · 같은 상태) · `KartRoomApiTest`(REST · 랭킹전 보상 한 번 · 친선전 0 · 안 가진 모델 400 · 409).
+
+## 서울섬 도로 레이스 "같이 달리기" 방
+
+카트 방과 같은 REST · 소켓 · 정산을 쓴다. `track` 에 도로 코스 id(`cityhall` · `gangnam` · `hongdae` · `riverside`)를 넣으면 도로 코스 방이다.
+
+- 코스 기하: `shared/road-race-samples.json` (프런트 `scripts/export-road-race-samples.mjs` 가 지도 길찾기로 만든 중심선 · 체크포인트 · 출발점). 서버 `RoadRoomCourse` 가 읽고, `tests/roadRoom.test.js` 가 지금 지도와 같은지 검사한다.
+- 판정: 출발점 뒤 2열 출발 칸 → 체크포인트 선(코스 폭 7)을 순서대로 진행 방향으로 지나야 인정 · 마지막 체크포인트 = 결승. 코스 폭 2배(14) 넘게 벗어나거나 최고 속도(45)로 갈 수 없는 거리면 snap. 제한 시간 = 코스 시간 + 30초.
+- 종류: `RANKED`(모두 표준 성능 — 프런트가 기본 차 물리로 달림 · 완주 순위 보상 100/60/40/20 한 번) · `FRIENDLY`(내 차 성능 · 보상 없음). `ITEM` 은 카트 트랙만(400).
+- 응답에 `game: "ROAD" | "KART"`. 목록은 `GET /api/v1/kart-rooms?track={id}` 로 코스별.
+- 레이스 공간: 출발부터 내 섬 장소를 `race:{방 id}` 로 보낸다. 섬 서버는 그 방 참가자만 이 장소를 쓰게 하고(아니면 `world`), 같은 장소 사람끼리만 채팅이 간다. 프런트(`raceSpace.js` · `others.js`)는 같은 방 사람과 그 차만 그리고, 섬에 있는 사람은 레이스 중인 사람을 그리지 않는다.

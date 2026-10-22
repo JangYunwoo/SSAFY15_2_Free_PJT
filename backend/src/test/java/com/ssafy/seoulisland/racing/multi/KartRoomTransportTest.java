@@ -130,17 +130,17 @@ class KartRoomTransportTest {
             JsonNode state = ia.next(mapper, "state");
             assertThat(state.path("room").path("phase").asString()).isEqualTo("racing");
             KartRoomMatch.Racer ra = r.players.get(a.playerId());
-            int j = r.track.wrap(ra.index + 3);
+            int j = r.kart().wrap(ra.index + 3);
             // 정상 한 걸음 → 받음 · 순간이동 → snap · 같은 seq 다시 → 무시
-            sa.sendText(mapper.writeValueAsString(Map.of("t", "pos", "seq", 1, "x", r.track.x[j], "z", r.track.z[j], "h", 0, "v", 8)), true).join();
+            sa.sendText(mapper.writeValueAsString(Map.of("t", "pos", "seq", 1, "x", r.kart().x[j], "z", r.kart().z[j], "h", 0, "v", 8)), true).join();
             waitUntil(() -> ra.lastSeq == 1);
-            assertThat(ra.x).isEqualTo(r.track.x[j]);
+            assertThat(ra.x).isEqualTo(r.kart().x[j]);
             sa.sendText(mapper.writeValueAsString(Map.of("t", "pos", "seq", 2, "x", ra.x + 300, "z", ra.z, "h", 0, "v", 8)), true).join();
             JsonNode snap = ia.next(mapper, "snap");
-            assertThat(snap.path("x").asDouble()).isEqualTo(r.track.x[j]);
-            sa.sendText(mapper.writeValueAsString(Map.of("t", "pos", "seq", 1, "x", r.track.x[r.track.wrap(j + 1)], "z", r.track.z[r.track.wrap(j + 1)], "h", 0, "v", 8)), true).join();
+            assertThat(snap.path("x").asDouble()).isEqualTo(r.kart().x[j]);
+            sa.sendText(mapper.writeValueAsString(Map.of("t", "pos", "seq", 1, "x", r.kart().x[r.kart().wrap(j + 1)], "z", r.kart().z[r.kart().wrap(j + 1)], "h", 0, "v", 8)), true).join();
             Thread.sleep(200);
-            assertThat(ra.x).isEqualTo(r.track.x[j]);
+            assertThat(ra.x).isEqualTo(r.kart().x[j]);
             // 두 사람 화면이 같은 순위·위치를 받음 (쌓여 있던 지난 상태는 버리고 새로 보낸 것끼리)
             ia.messages.clear(); ib.messages.clear();
             service.tick();

@@ -36,6 +36,8 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>랭킹전(RANKED): 모든 카트 같은 성능 · 끝나면 완주 순위 보상(한 방 한 사람 한 번 = kart_room_results 유일).
  * 친선전(FRIENDLY): 내가 가진 차 성능 모델의 최고 속도 배율(0.9~1.15) · 보상 없음(기록만).
+ * 서울섬 도로 코스 방(같이 달리기): 같은 방 · 소켓 · 정산. 순위전은 모두 표준 성능(프런트가 표준 차 물리로 달림) · 친선전은 내 차 그대로.
+ * 레이스 중에는 섬 장소가 race:{방} 이라 같은 방 사람끼리만 보인다(Island).
  */
 @Service
 public class KartRoomService {
@@ -67,7 +69,18 @@ public class KartRoomService {
     }
 
     public List<Map<String, Object>> list() {
-        return rooms.values().stream().filter(r -> !"finished".equals(r.phase)).map(KartRoomMatch::summary).toList();
+        return list(null);
+    }
+
+    /** track 이 있으면 그 트랙 · 코스 방만 */
+    public List<Map<String, Object>> list(String track) {
+        return rooms.values().stream().filter(r -> !"finished".equals(r.phase) && (track == null || track.equals(r.trackId)))
+                .map(KartRoomMatch::summary).toList();
+    }
+
+    /** 이 방에 참가 중인지 (섬 장소 race:{방} 확인용) */
+    public boolean inRoom(UUID player, UUID room) {
+        return room.equals(membership.get(player));
     }
 
     public Map<String, Object> me(UUID player) {
@@ -83,6 +96,7 @@ public class KartRoomService {
     /** 친선전 성능 배율: 가진 모델(또는 기본 차)의 최고 속도 / 11 → 0.9~1.15. 랭킹전은 1. */
     double factor(UUID player, String kind, String modelCode) {
         if (!"FRIENDLY".equals(kind) || modelCode == null) return 1;
+        // (도로 코스 방은 호출하지 않음: 친선전도 프런트가 내 차 물리 그대로 달리고, 서버 속도 상한은 코스 공통)
         BigDecimal top = db.sql("""
                 SELECT (bc.base_physics->>'maxSpeed')::numeric * (1 + COALESCE((vm.tuning_config->>'speed')::numeric, 0) / 100)
                 FROM vehicle_models vm JOIN vehicle_body_classes bc ON bc.code = vm.body_class
@@ -96,15 +110,18 @@ public class KartRoomService {
     public synchronized Map<String, Object> create(PlayerPrincipal me, String name, String kind, String track, Integer capacity, String modelCode) {
         requireFree(me.playerId());
         KartRoomMatch.require(KINDS.contains(kind), "랭킹전 또는 친선전이어야 해요");
-        KartRoomMatch.require(KartRoomTrack.get(track) != null, "없는 트랙이에요");
+        RoomCourse course = RoomCourse.get(track);
+        KartRoomMatch.require(course != null, "없는 트랙이에요");
+        boolean road = !course.loop();
+        KartRoomMatch.require(!road || !"ITEM".equals(kind), "아이템전은 카트 트랙에서만 해요");
         int count = capacity == null ? 4 : capacity;
         KartRoomMatch.require(count >= 2 && count <= 4, "방은 2~4명이에요");
         if (rooms.size() >= 40) throw new ApiProblem(503, "KART_ROOM_BUSY", "방이 많아요. 잠시 뒤 다시 시도해 주세요");
-        String title = name == null || name.isBlank() ? me.nickname() + "의 카트 레이스" : name.strip();
+        String title = name == null || name.isBlank() ? me.nickname() + (road ? "의 도로 레이스" : "의 카트 레이스") : name.strip();
         KartRoomMatch.require(title.length() <= 30, "방 이름은 30자까지예요");
         long now = System.currentTimeMillis();
         KartRoomMatch r = new KartRoomMatch(title, kind, track, count, now);
-        r.join(me.playerId(), me.nickname(), factor(me.playerId(), kind, modelCode), now);
+        r.join(me.playerId(), me.nickname(), road ? 1 : factor(me.playerId(), kind, modelCode), now);
         rooms.put(r.id, r);
         membership.put(me.playerId(), r.id);
         return r.view(me.playerId(), now);
@@ -116,7 +133,7 @@ public class KartRoomService {
         requireFree(me.playerId());
         KartRoomMatch r = room(id);
         long now = System.currentTimeMillis();
-        r.join(me.playerId(), me.nickname(), factor(me.playerId(), r.kind, modelCode), now);
+        r.join(me.playerId(), me.nickname(), r.road() ? 1 : factor(me.playerId(), r.kind, modelCode), now);
         membership.put(me.playerId(), id);
         return r.view(me.playerId(), now);
     }
