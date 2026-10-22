@@ -29,7 +29,7 @@ class NpcChatServiceTest {
     static final PlayerPrincipal ME = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민하나");
 
     /** 받은 메시지를 모아 두고 정해 둔 답을 돌려주는 가짜 LLM */
-    static final class FakeLlm implements NpcLlm {
+    static class FakeLlm implements NpcLlm {
         final List<List<Message>> calls = new ArrayList<>();
         final Function<List<Message>, String> answer;
 
@@ -45,7 +45,7 @@ class NpcChatServiceTest {
     }
 
     static NpcChatService service(NpcLlm llm, boolean enabled, int limit) {
-        return new NpcChatService(new NpcProperties(enabled, null, null, null, limit, Duration.ofMinutes(1)), llm, JSON);
+        return new NpcChatService(new NpcProperties(enabled, null, null, null, limit, Duration.ofMinutes(1), null, true), llm, JSON);
     }
 
     static ChatRequest say(String text) {
@@ -115,6 +115,27 @@ class NpcChatServiceTest {
         assertThat(s.parse("rangi", "{\"speech\":\"안녕\",\"emotion\":\"evil\"}").emotion()).isEqualTo("neutral");
         assertThat(s.parse("rangi", "{\"speech\":\"" + "가".repeat(300) + "\",\"emotion\":\"happy\"}").speech())
                 .hasSize(NpcChatService.MAX_SPEECH).endsWith("…");
+    }
+
+    @Test
+    @DisplayName("예열은 모델을 한 번 올리고, Ollama 가 꺼져 있어도 예외를 밖으로 던지지 않는다")
+    void warmupNeverThrows() {
+        NpcProperties props = new NpcProperties(true, null, null, null, 20, null, null, true);
+        int[] warmed = {0};
+        new NpcWarmup(props, new FakeLlm(m -> "{}") {
+            @Override
+            public void warmUp() {
+                warmed[0]++;
+            }
+        }).run();
+        new NpcWarmup(props, new FakeLlm(m -> "{}") {
+            @Override
+            public void warmUp() {
+                throw new NpcLlmException("연결 실패", null);
+            }
+        }).run();
+        assertThat(warmed[0]).isEqualTo(1);
+        assertThat(props.keepAlive()).isEqualTo("24h");
     }
 
     @Test

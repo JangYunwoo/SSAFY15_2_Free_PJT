@@ -14,12 +14,14 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param ollamaUrl   Ollama 주소 ({@code NPC_OLLAMA_URL}). 로컬 인터페이스만 쓰고 인터넷에 공개하지 않는다
  * @param model       Ollama 모델 이름 ({@code NPC_MODEL})
  * @param timeout     한 번 대답을 기다리는 최대 시간. 모델을 처음 GPU 에 올릴 때는 더 걸릴 수 있다
+ * @param keepAlive   마지막 대화 뒤 모델을 GPU 에 올려 두는 시간 (Ollama keep_alive, 예: 24h · 30m)
+ * @param warmup      서버가 뜨면 모델을 미리 GPU 에 올려 첫 대답도 바로 나오게 할지 ({@code NPC_WARMUP})
  * @param chatLimit   한 회원이 {@code chatWindow} 안에 보낼 수 있는 말 수
  * @param chatWindow  말 수를 세는 창
  */
 @ConfigurationProperties(prefix = "app.npc")
 public record NpcProperties(Boolean enabled, String ollamaUrl, String model, Duration timeout,
-        Integer chatLimit, Duration chatWindow) {
+        Integer chatLimit, Duration chatWindow, String keepAlive, Boolean warmup) {
 
     public NpcProperties {
         enabled = enabled != null && enabled;
@@ -28,6 +30,8 @@ public record NpcProperties(Boolean enabled, String ollamaUrl, String model, Dur
         timeout = timeout == null ? Duration.ofSeconds(30) : timeout;
         chatLimit = chatLimit == null ? 20 : chatLimit;
         chatWindow = chatWindow == null ? Duration.ofMinutes(1) : chatWindow;
+        keepAlive = keepAlive == null || keepAlive.isBlank() ? "24h" : keepAlive.strip();
+        warmup = warmup != null && warmup;
         if (!ollamaUrl.matches("^https?://\\S+$")) {
             throw new IllegalArgumentException("app.npc.ollama-url(NPC_OLLAMA_URL) 은 http:// 또는 https:// 주소여야 합니다");
         }
