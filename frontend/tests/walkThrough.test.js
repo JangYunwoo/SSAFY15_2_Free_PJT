@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { SeoulMap, T, EX, NX, NZ, HX, HZ, nearLandmark } from '../src/game/seoulMap.js';
 import { groundMasks } from '../src/game/terrainSurface.js';
 import { passableAt, clearOfColliders } from '../src/game/collision.js';
-import { buildProps } from '../src/game/props.js';
+import { buildProps, PROP_ROAD_EDGE } from '../src/game/props.js';
+import { readFileSync } from 'node:fs';
 import { findWalkingRoute } from '../src/game/navigation.js';
 import { smoothRoads, bakeRoads } from '../src/game/roadNetwork.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
@@ -101,9 +102,24 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 한강을 약 40칸으로 넓히고(남쪽 땅이 24칸 아래로) 다리를 4차선으로 넓힌 뒤 (잔디 칸·길가가 달라짐)
   // 실제 서울 도로망(roads.json)으로 판정 칸을 칠한 뒤 (차도 칸 약 12,700 → 7,500 · 잔디가 늘어 길가 장식이 1320개에서 줄어듦 · 길가 장식은 곡선 차도 경계에서 떨어진 자리만)
   // 송파 주거 단지(src/data/residences.js): 단지 길이 생기고 건물 바닥·출입구 앞마당의 장식을 비움
+  // 모든 길가 소품을 그린 차도 경계에서 0.5칸(PROP_ROAD_EDGE) 넘게 띄움: 차도 가까이(경계 0.4~0.5칸) 놓이던 덤불이 빠짐 (754 → 706개)
   assert.equal(seeded, 2013);
-  assert.equal(props.length, 754);
-  assert.equal((h >>> 0).toString(16), '28cbd705');
+  assert.equal(props.length, 706);
+  assert.equal((h >>> 0).toString(16), 'b12c9486');
+});
+
+// 길가 소품 자리는 그린 차도 경계(roads.json 곡선 · 연석 바깥선)에서 PROP_ROAD_EDGE(0.5칸) 넘게 떨어짐 (다리·교차로·송파 단지 길 포함)
+test('no roadside prop stands within half a tile of the drawn road edge', () => {
+  const w = fakeWorld(true);
+  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) });
+  buildProps(w);
+  const near = w.colliders.filter((c) => c.decor && roadEdge(c.x, c.z) < PROP_ROAD_EDGE);
+  assert.deepEqual(near.map((c) => `${c.x.toFixed(1)},${c.z.toFixed(1)}`), []);
+  // 나무·가로등·꽃은 World(브라우저)에서 놓임 → 같은 기준(PROP_ROAD_EDGE)으로 거르는지 코드로 확인
+  const src = readFileSync(new URL('../src/game/world.js', import.meta.url), 'utf8');
+  assert.match(src, /const LAMP_EDGE_CLEAR = PROP_ROAD_EDGE, TREE_EDGE_CLEAR = PROP_ROAD_EDGE;/);
+  const flowers = src.slice(src.indexOf('buildFlowers() {'), src.indexOf('const geo = flowerGeometries()'));
+  assert.match(flowers, /this\.roadEdge\(fx, fz\) >= PROP_ROAD_EDGE/);
 });
 
 // 벤치·덤불·화분이 주거 건물 바닥과 출입구 앞마당(단지 길 건너편까지)에 놓이지 않음

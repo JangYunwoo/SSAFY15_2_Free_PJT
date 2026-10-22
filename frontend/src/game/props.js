@@ -14,6 +14,9 @@ const CELL = 24;          // 인스턴싱 구역 크기
 const CLEAR_SIGN = 2.2;   // 안내판·입구 앞은 비움
 const CLEAR_SPAWN = 5;
 const ROAD_GAP = 0.1;      // 길가 소품이 그린 차도 경계에서 반지름보다 더 떨어질 거리
+// 모든 길가 소품(벤치·덤불·화분·나무·가로등·꽃)의 자리가 그린 차도 경계(연석 바깥선, World.roadEdge 0)에서 떨어질 최소 거리 (칸)
+//  판정 칸(roadClass)은 칸 네모라 곡선 차도가 칸 밖으로 나옴 → 자리는 항상 그린 경계로 거름 (tests/walkThrough.test.js)
+export const PROP_ROAD_EDGE = 0.5;
 const BACK = [0, 0.2, 0.4]; // 길가 소품이 차도에 걸리면 길에서 멀어지는 쪽으로 물러나 보는 거리
 
 // ---------- 모양 (원점 = 바닥 가운데, +z 가 앞) ----------
@@ -66,7 +69,7 @@ export function buildProps(world) {
     return cell.some((c) => (c.type === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r + rad : x > c.x0 - rad && x < c.x1 + rad && z > c.z0 - rad && z < c.z1 + rad));
   };
   // 그린 차도(곡선) 경계에서 rad + ROAD_GAP 넘게 떨어진 자리만 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 들어올 수 있음)
-  const offRoad = (x, z, rad) => (world.roadEdge ? world.roadEdge(x, z) >= rad + ROAD_GAP : true);
+  const offRoad = (x, z, rad) => (world.roadEdge ? world.roadEdge(x, z) >= Math.max(rad + ROAD_GAP, PROP_ROAD_EDGE) : true);
   const free = (x, z, rad, k) => !world.trackCells?.has(k) && world.canWalk(x, z, rad) && !blocked(x, z, rad) && offRoad(x, z, rad);
   // 길가 자리: 길 쪽으로 붙인 자리부터 길에서 멀어지는 쪽으로 BACK 칸씩 물러나며 처음 빈 자리
   const roadside = (x, z, dir, rad, k) => { for (const b of BACK) { const px = x - dir[0] * b, pz = z - dir[1] * b; if (free(px, pz, rad, k)) return [px, pz]; } return null; };
