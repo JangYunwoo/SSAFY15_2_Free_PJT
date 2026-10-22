@@ -74,8 +74,8 @@ public class PropertyService {
      * 매 구매는 새 property_instances 행이고, 수익 커서는 지금(DB 시각)에서 시작한다.
      */
     public Map<String, Object> buyParcel(UUID p, UUID parcelId, UUID op) {
-        var parcel = db.sql("SELECT base_price, sale_status, property_type FROM property_parcels WHERE id=? AND property_class NOT IN ('SHOP','FARMLAND') AND parcel_code NOT LIKE 'FARMISLAND-F%' FOR UPDATE")
-                .param(parcelId).query((rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3)}).optional()
+        var parcel = db.sql("SELECT base_price, sale_status, property_type, starter_layout::text, furniture_allowance::text FROM property_parcels WHERE id=? AND property_class NOT IN ('SHOP','FARMLAND') AND parcel_code NOT LIKE 'FARMISLAND-F%' FOR UPDATE")
+                .param(parcelId).query((rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)}).optional()
                 .orElseThrow(() -> new ApiProblem(404, "PARCEL_NOT_FOUND", "없는 집입니다."));
         long price = (long) parcel[0];
         var owner = db.sql("""
@@ -104,6 +104,7 @@ public class PropertyService {
         db.sql("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price,income_calculated_at) VALUES(?,?,?,?,?)")
                 .params(asset, parcelId, parcel[2], price, java.sql.Timestamp.from(clock.now())).update();
         db.sql("INSERT INTO space_instances(id,property_asset_id) VALUES(?,?)").params(space, asset).update();
+        placeStarter(space, (String) parcel[3], (String) parcel[4]);
         db.sql("INSERT INTO asset_transfers(id,asset_id,to_player_id,transfer_type,business_operation_id) VALUES(?,?,?,'CREATE',?)")
                 .params(UUID.randomUUID(), asset, p, op).update();
         db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'PROPERTY_BUY',?,?)")
@@ -116,6 +117,25 @@ public class PropertyService {
         body.put("price", price);
         body.put("coinBalance", after);
         return body;
+    }
+
+    /**
+     * 새 소유의 기본 가구 (property_parcels.starter_layout, 송파 주거 세대 등). 구매할 때마다 새 공간이므로
+     * 판매·압류 뒤 다시 사면 다시 놓인다 (terminate 가 그 집 배치를 지움). 배치 규칙·필지 기본 가구 개수는 saveLayout 과 같게 검사한다.
+     */
+    private void placeStarter(UUID space, String starterJson, String allowanceJson) {
+        if (starterJson == null) return;
+        List<Placement> items = new ArrayList<>();
+        for (JsonNode n : json.readTree(starterJson))
+            items.add(new Placement(n.path("itemId").asString(null), n.path("x").asDouble(), n.path("z").asDouble(), n.path("rot").asInt(0)));
+        Map<String, Integer> allowance = new LinkedHashMap<>();
+        json.readTree(allowanceJson).properties().forEach(entry -> allowance.put(entry.getKey(), entry.getValue().asInt(0)));
+        validate(items, allowance);
+        for (int i = 0; i < items.size(); i++) {
+            Placement it = items.get(i);
+            db.sql("INSERT INTO placed_assets(id,space_id,item_code,position_x,position_z,rotation_quarter,sort_order) VALUES(?,?,?,?,?,?,?)")
+                    .params(UUID.randomUUID(), space, it.itemId(), round(it.x()), round(it.z()), it.rot(), i).update();
+        }
     }
 
     /** 지금 보유 중인 부동산 수 (보유 한도용). SUSPENDED 도 센다. */

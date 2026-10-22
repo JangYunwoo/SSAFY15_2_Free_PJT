@@ -78,11 +78,12 @@ public class RaceBoardService {
         String ranked = "WITH best AS (" + bestSql.formatted(friendFilter) + "), ranked AS ("
                 + " SELECT b.*, RANK() OVER (ORDER BY b.t) AS rnk, ROW_NUMBER() OVER (ORDER BY b.t, b.created_at, b.race_id) AS pos FROM best b) ";
         String select = ranked + "SELECT k.rnk, p.nickname, k.t, k.lap, k.vehicle, k.player_id = :me AS me, " + ghostSql
-                + " AS ghost, k.race_id FROM ranked k JOIN players p ON p.id = k.player_id ";
+                + " AS ghost, k.race_id, (SELECT bd.emoji FROM player_race_badges bd WHERE bd.player_id = k.player_id ORDER BY bd.granted_at DESC LIMIT 1) AS badge"
+                + " FROM ranked k JOIN players p ON p.id = k.player_id ";
         String where = "me".equals(b.scope()) ? "WHERE k.player_id = :me " : "";
         var rowMapper = (org.springframework.jdbc.core.RowMapper<Row>) (rs, i) -> new Row(rs.getInt(1), rs.getString(2),
                 rs.getBigDecimal(3).doubleValue(), dbl(rs.getBigDecimal(4)), rs.getString(5), rs.getBoolean(6), rs.getBoolean(7),
-                rs.getObject(8, UUID.class));
+                rs.getObject(8, UUID.class), rs.getString(9));
         List<Row> rows = db.sql(select + where + "ORDER BY k.pos LIMIT :size OFFSET :offset")
                 .param("key", b.key()).param("mode", b.mode() == null ? "" : b.mode()).param("me", me)
                 .param("size", size).param("offset", (long) page * size).query(rowMapper).list();

@@ -1,6 +1,7 @@
 import { useUi } from '../game/ui.js';
 import RankingList from './RankingList.jsx';
 import RaceBoard from './RaceBoard.jsx';
+import RaceEvents from './RaceEvents.jsx';
 
 // 미니게임 결과: 점수 · 최고 기록 · 받은 벨 · 이 게임 랭킹
 export default function ResultScreen({ engine }) {
@@ -63,6 +64,7 @@ function KartResult({ r, engine }) {
             </div>
           )}
           {k.board && k.state === 'saved' && <RaceBoard board={k.board} />}
+          {k.board && k.state === 'saved' && <RaceEvents onCoins={(c) => engine.setCoins?.(c)} />}
           {k.state === 'failed' && <button type="button" className="btn green" id="kartSaveRetry" onClick={() => engine.retryKartSave()}>다시 시도</button>}
         </div>
         <div className="btn-row">

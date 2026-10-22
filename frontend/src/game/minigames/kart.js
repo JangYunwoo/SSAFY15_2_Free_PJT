@@ -20,6 +20,7 @@ import { startRecord, KartRecorder } from './kartRecord.js';
 import { KartHud, CameraRig, KartEffects } from './kartPresentation.js';
 import { GhostRunner, verifyGhost, ghostBody, quantize } from './kartGhost.js';
 import { KartMultiSession, placeKart } from './kartMultiSession.js';
+import { applyItemEvent, ITEM_KEY } from './kartItems.js';
 
 // ============================================================
 //  운전면허시험장 카트 레이싱: 3바퀴, 4대 — orchestration adapter
@@ -290,7 +291,14 @@ export class KartGame extends MiniGame {
   // CamControl(live) 이 경기 중 켜고 끌 때: 입력 장치만 바뀜. 속도·드리프트·경기 상태는 그대로
   onInputSource(on) { this.handSteer = 0; if (!on) this.handState = null; }
 
-  keyDown(code) { if (code === 'KeyR') this.recoverKey = true; }
+  keyDown(code) { if (code === 'KeyR') this.recoverKey = true; if (code === ITEM_KEY) this.multi?.useItem(); }
+
+  // 19단계 아이템전: 서버 이벤트를 내 카트에 (부스터 · 맞음 · 방패 …)
+  multiItem(e, me, names) {
+    if (!this.race) return;
+    const text = applyItemEvent(this.me, e, me, names);
+    if (text) { this.hud?.flash(text, e.type === 'hit' && e.target === me ? 'bad' : 'good', 1.6, this.clock() / 1000); if (e.type === 'hit' && e.target === me) sfx.hurt(); }
+  }
 
   // 키보드 + 손 → 실제로 차에 넣을 입력. 누가 어떤 동작에 기여했는지 inputMode 에 기록
   readInput(dt) {

@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import Dialog from './Dialog.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
@@ -20,10 +20,32 @@ import { MARKET_CAMERAS } from '../game/marketCamera.js';
 import Phone from './Phone.jsx';
 import CoopPanel from './CoopPanel.jsx';
 import RoadRaceHud from './RoadRaceHud.jsx';
+import { stickFrom } from '../game/joystick.js';
 
-const ARROWS = { KeyW: 'M6 15 L12 9 L18 15', KeyA: 'M15 6 L9 12 L15 18', KeyS: 'M6 9 L12 15 L18 9', KeyD: 'M9 6 L15 12 L9 18' };
-const LABEL = { KeyW: '앞으로 걷기', KeyA: '왼쪽으로 걷기', KeyS: '뒤로 걷기', KeyD: '오른쪽으로 걷기', ShiftLeft: '초고속 달리기 또는 자동차 터보' };
-const PAD_KEYS = ['', 'KeyW', '', 'KeyA', 'KeyS', 'KeyD', '', 'ShiftLeft', ''];
+// 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 달리기/터보/배 가속
+function Joystick({ engine }) {
+  const base = useRef(null), id = useRef(null);
+  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const move = (e) => {
+    const r = base.current.getBoundingClientRect(), R = r.width / 2;
+    const dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R), len = Math.hypot(dx, dy), k = len > R ? R / len : 1;
+    setKnob({ x: dx * k, y: dy * k });
+    const s = stickFrom(dx, dy, R);
+    engine?.padStick(s.x, s.y);
+  };
+  const end = (e) => {
+    if (e.pointerId !== id.current) return;
+    id.current = null; setKnob({ x: 0, y: 0 }); engine?.padStick(null);
+  };
+  return (
+    <div ref={base} className="joystick" role="application" aria-label="이동 조이스틱 (끌어서 걷기·운전)"
+      onPointerDown={(e) => { e.preventDefault(); if (id.current != null) return; id.current = e.pointerId; e.currentTarget.setPointerCapture?.(e.pointerId); move(e); }}
+      onPointerMove={(e) => { if (e.pointerId === id.current) move(e); }}
+      onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
+      <span className="joystick-knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
+    </div>
+  );
+}
 
 // 자주 바뀌는 값(속도 매 프레임 · 길 안내 0.2초 · 대화 글자마다)은 작은 컴포넌트가 따로 구독:
 //  WorldHud 가 구독하면 그때마다 HUD 전체(가방·폰·상점 패널…)가 다시 그려짐
@@ -131,11 +153,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <div id="clock"><small>{hud.date}</small><b><em>{hud.time}</em> <span>{hud.ampm}</span></b></div>
       {!inside && <NavigationHud engine={engine} />}
       <div id="pad">
-        {PAD_KEYS.map((k, i) => (k ? (
-          <button key={k} type="button" aria-label={LABEL[k]} {...pad(k)}>
-            {k === 'ShiftLeft' ? <b aria-hidden="true">⚡</b> : <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={ARROWS[k]} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>}
-          </button>
-        ) : <span key={i} />))}
+        <Joystick engine={engine} />
+        <button type="button" className="pad-boost" aria-label="초고속 달리기 · 자동차 터보 · 배 가속" {...pad('ShiftLeft')}><b aria-hidden="true">⚡</b></button>
       </div>
       {!inside && <Speedo />}
       {!inside && <RoadRaceHud engine={engine} />}

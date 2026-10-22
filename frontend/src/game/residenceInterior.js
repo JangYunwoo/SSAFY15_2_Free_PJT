@@ -10,7 +10,8 @@ import { Interior, HOME_HALF } from './interior.js';
 import { box } from './world.js';
 import { toonMat } from './toon.js';
 import { signTexture } from './textures.js';
-import { residenceType, residenceUnits } from '../data/residences.js';
+import { residenceType, residenceUnits, elevatorFloors } from '../data/residences.js';
+import { unitDoorLabel } from './residenceBuildings.js';
 
 const HX = HOME_HALF.x, HZ = HOME_HALF.z;
 const ACCENT = { apartment: '#7aa0b8', officetel: '#6f6aa8' };
@@ -19,10 +20,11 @@ const ACCENT = { apartment: '#7aa0b8', officetel: '#6f6aa8' };
 export const unitDoorXs = (n) => (n <= 0 ? [] : n === 1 ? [0] : Array.from({ length: n }, (_, i) => -2.3 + (4.6 * i) / (n - 1)));
 
 export class ResidenceInterior extends Interior {
-  constructor({ look, building, floor }) {
+  constructor({ look, building, floor, stateOf = () => null }) {
     super('residence', { look });
     const t = residenceType(building), accent = ACCENT[building.type] || '#7aa0b8', S = this.scene;
     this.residence = { code: building.code, floor };
+    this.stateOf = stateOf;
     this.units = residenceUnits(building).filter((u) => u.floor === floor);
     // 뒷벽 간판: 1층은 건물 이름, 위층은 n층
     this.signMesh.material = toonMat({ map: signTexture(floor === 1 ? building.name : `${floor}층`, { w: 200, h: 40, size: 22, bg: '#fff6dc', fg: '#4f6f86' }) });
@@ -35,12 +37,18 @@ export class ResidenceInterior extends Interior {
       const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.3), toonMat({ map: signTexture(`${u.no}호`, { w: 90, h: 30, size: 18, bg: '#ffffff', fg: '#3b3b44' }) }));
       plate.position.set(x, 2.3, dz + 0.08); S.add(plate);
       box(1.0, 0.03, 0.6, '#d7c3a5', x, 0.02, -HZ + 0.45, S);
-      this.spots.push({ kind: 'unitDoor', unit: u, x, z: -HZ + 0.7, r: 1.0, label: `${u.no}호 들어가기` });
+      this.spots.push({ kind: 'unitDoor', unit: u, x, z: -HZ + 0.7, r: 1.0, label: unitDoorLabel(u, stateOf(u.parcelCode)) });
     });
     this.elevator(S, HX + 0.18, 0, -Math.PI / 2, accent);
     this.spots.push({ kind: 'elevator', x: HX - 0.9, z: 0, r: 1.1, label: floor === 1 ? '엘리베이터 타기' : '엘리베이터 타기 (1층으로 나가기)' });
     if (floor === 1) {
-      // 로비: 왼쪽 우편함 · 소파·화분
+      // 로비: 왼쪽 우편함 · 층별 안내판 · 입구 러그 · 소파·화분
+      const dir = elevatorFloors(building).filter((f) => f.floor > 1 || f.note !== '로비').map((f) => `${f.floor}층  ${f.note}`).join('\n');
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.7), toonMat({ map: signTexture(`층별 안내\n${dir}`, { w: 150, h: 170, size: 13, bg: '#fff6dc', fg: '#4f6f86' }) }));
+      board.position.set(-HX - 0.15 + 0.06, 1.55, 1.9); board.rotation.y = Math.PI / 2; S.add(board);
+      box(1.62, 1.82, 0.06, accent, -HX - 0.13, 1.55, 1.9, S).rotation.y = Math.PI / 2;
+      box(2.2, 0.025, 1.3, '#e8c9a0', 0, 0.015, HZ - 1.3, S);
+      box(1.9, 0.03, 1.0, accent, 0, 0.02, HZ - 1.3, S);
       for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) box(0.08, 0.28, 0.36, c % 2 ? '#c9d6de' : '#dfe7ec', -HX - 0.15, 1.1 + r * 0.32, -0.8 + c * 0.4, S);
       box(1.6, 0.45, 0.7, accent, -2.6, 0.25, 1.4, S); box(1.6, 0.5, 0.18, accent, -2.6, 0.6, 1.72, S);
       box(0.4, 0.4, 0.4, '#c98a5b', 2.9, 0.2, -2.6, S); box(0.55, 0.6, 0.55, '#5b8f62', 2.9, 0.7, -2.6, S);
@@ -54,6 +62,9 @@ export class ResidenceInterior extends Interior {
     this.floorLabel = `${floor}층${floor === 1 ? ' 로비' : ''}`;
     this.floors = t.floors;
   }
+
+  // 세대 상태가 바뀌면 (구매·판매·로그인) 세대 문 앞 안내 글을 다시 씀
+  refreshLabels() { for (const s of this.spots) if (s.kind === 'unitDoor') s.label = unitDoorLabel(s.unit, this.stateOf(s.unit.parcelCode)); }
 
   // 엘리베이터 문 (벽에 붙임): 문틀 + 두 짝 + 층 표시판 + 호출 버튼 · ry 로 벽 방향
   elevator(S, x, z, ry, accent) {

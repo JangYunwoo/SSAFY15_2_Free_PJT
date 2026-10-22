@@ -29,4 +29,18 @@ class PokerServiceTest {
         service.action(a,t.id,t.revision,"start",null);service.seen.put(a.playerId(),0L);service.tick();assertThat(t.host).isEqualTo(b.playerId());assertThat(t.phase).isEqualTo("showdown");
         service.seen.put(b.playerId(),0L);service.tick();assertThat(service.rooms).isEmpty();assertThat(service.membership).isEmpty();
     }
+    @Test void soloRoomHasTwoBotsIsPrivateAndCleansUpWhenHumanLeaves(){
+        var a=player();var b=player();when(island.atPokerCasino(any())).thenReturn(true);
+        service.create(a,"",true);UUID id=service.membership.get(a.playerId());var t=service.rooms.get(id);
+        assertThat(t.solo).isTrue();assertThat(t.phase).isEqualTo("playing");assertThat(t.seats).hasSize(3);assertThat(t.seats.stream().filter(p->p.bot).count()).isEqualTo(2);
+        assertThat(service.list(b).toString()).doesNotContain(id.toString());
+        assertThatThrownBy(()->service.join(b,id)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("싱글 플레이");
+        service.tick();assertThat(t.seats).noneMatch(p->p.left); // bots are not treated as disconnected humans
+        service.create(a,"재시도",true);assertThat(service.rooms).hasSize(1);
+        service.leave(a,id);assertThat(service.rooms).isEmpty();assertThat(service.membership).isEmpty();assertThat(service.seen).isEmpty();
+    }
+    @Test void abandonedSoloRoomDoesNotSurviveWithOnlyBots(){
+        var a=player();when(island.atPokerCasino(a.accountId())).thenReturn(true);service.create(a,"",true);service.seen.put(a.playerId(),0L);service.tick();
+        assertThat(service.rooms).isEmpty();assertThat(service.membership).isEmpty();assertThat(service.seen).isEmpty();
+    }
 }

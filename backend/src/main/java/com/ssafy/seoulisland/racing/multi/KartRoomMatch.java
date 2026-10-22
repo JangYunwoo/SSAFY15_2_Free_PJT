@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Random;
 import java.util.UUID;
 
 /**
@@ -31,6 +32,15 @@ final class KartRoomMatch {
     final KartRoomTrack track;
     final Map<UUID, Racer> players = new LinkedHashMap<>();
     final List<UUID> finishOrder = new ArrayList<>();
+    // 19단계 아이템전: 상자는 트랙 길이의 20·45·70·90% 자리. 아이템은 방마다 seed 난수로 셋 중 하나를 같은 확률로
+    //  (등급 · 결제 · 순위 · 차 성능은 확률에 들어가지 않음 — ITEM_ODDS 가 정본, 테스트가 고정)
+    static final String[] ITEMS = {"BOOST", "SHIELD", "MISSILE"};
+    static final double[] ITEM_ODDS = {1 / 3.0, 1 / 3.0, 1 / 3.0};
+    static final double[] BOX_AT = {0.2, 0.45, 0.7, 0.9};
+    static final long SHIELD_MS = 4000, HIT_MS = 1200;
+    final Random random;
+    final List<Map<String, Object>> events = new ArrayList<>();
+    int eventSeq;
     UUID host;
     String phase = "waiting";
     long startAt, finishedAt;
@@ -48,7 +58,9 @@ final class KartRoomMatch {
         int slot, lastSeq, index = -1, lap, nextGate, checkpoints, rank, snaps;
         boolean started;
         double x, z, h, v, finishTime;
-        long lastGateAt;
+        long lastGateAt, shieldUntil;
+        String item;
+        final Map<Integer, Integer> boxTaken = new LinkedHashMap<>(); // 상자 번호 → 마지막으로 먹은 바퀴
 
         Racer(UUID id, String nickname, double factor, boolean spectator, long now) {
             this.id = id; this.nickname = nickname; this.factor = factor; this.spectator = spectator; detachedAt = now;
@@ -60,8 +72,24 @@ final class KartRoomMatch {
     }
 
     KartRoomMatch(String name, String kind, String trackId, int capacity, long now) {
+        this(name, kind, trackId, capacity, now, new Random());
+    }
+
+    KartRoomMatch(String name, String kind, String trackId, int capacity, long now, Random random) {
         this.name = name; this.kind = kind; this.trackId = trackId; this.capacity = capacity; this.created = now;
-        this.track = KartRoomTrack.get(trackId);
+        this.track = KartRoomTrack.get(trackId); this.random = random;
+    }
+
+    boolean items() { return "ITEM".equals(kind); }
+
+    /** 아이템 하나 뽑기: ITEM_ODDS 만 씀 (뽑는 사람의 등급 · 결제 · 순위와 무관). */
+    String roll() { return ITEMS[random.nextInt(ITEMS.length)]; }
+
+    int boxIndex(int b) { return (int) Math.round(BOX_AT[b] * track.n) % track.n; }
+
+    private void event(Map<String, Object> e, long now) {
+        Map<String, Object> out = new LinkedHashMap<>(e); out.put("id", ++eventSeq); out.put("at", now);
+        events.add(out); if (events.size() > 20) events.remove(0);
     }
 
     static void require(boolean ok, String message) {
@@ -141,7 +169,39 @@ final class KartRoomMatch {
         double px = r.x, pz = r.z;
         r.x = x; r.z = z; r.h = h; r.v = v; r.lastAt = now; r.index = (int) pr[0];
         judge(r, px, pz, now);
+        if (items() && r.item == null && !r.finished) pickBox(r, now);
         return null;
+    }
+
+    // 상자 자리 근처(±3 샘플 · 중심선 3.5m 안)를 지나면 아이템 하나. 같은 상자는 한 바퀴에 한 번
+    private void pickBox(Racer r, long now) {
+        for (int b = 0; b < BOX_AT.length; b++) {
+            int di = Math.abs(track.wrap(r.index - boxIndex(b) + track.n / 2) - track.n / 2);
+            if (di > 3 || track.project(r.x, r.z, r.index)[1] > 3.5) continue;
+            if (Objects.equals(r.boxTaken.get(b), r.lap)) continue;
+            r.boxTaken.put(b, r.lap); r.item = roll();
+            event(Map.of("type", "got", "who", r.id, "item", r.item), now);
+            return;
+        }
+    }
+
+    /** 아이템 쓰기 (서버 이벤트로만 효과). 부스터 = 내 가속 · 방패 = 4초 막기 · 미사일 = 바로 앞 순위 한 명 1.2초 느려짐 */
+    synchronized void useItem(UUID id, long now) {
+        require(items(), "아이템전이 아니에요");
+        require("racing".equals(phase), "경주 중에만 쓸 수 있어요");
+        Racer r = member(id);
+        require(r.active() && r.item != null, "가진 아이템이 없어요");
+        String item = r.item; r.item = null;
+        switch (item) {
+            case "BOOST" -> event(Map.of("type", "boost", "who", r.id, "seconds", 1.2), now);
+            case "SHIELD" -> { r.shieldUntil = now + SHIELD_MS; event(Map.of("type", "shield", "who", r.id, "seconds", SHIELD_MS / 1000.0), now); }
+            default -> {
+                Racer target = players.values().stream().filter(p -> p.active() && p.rank == r.rank - 1).findFirst().orElse(null);
+                if (target == null) event(Map.of("type", "miss", "who", r.id), now);
+                else if (target.shieldUntil > now) { target.shieldUntil = 0; event(Map.of("type", "blocked", "who", r.id, "target", target.id), now); }
+                else event(Map.of("type", "hit", "who", r.id, "target", target.id, "seconds", HIT_MS / 1000.0), now);
+            }
+        }
     }
 
     private Map<String, Object> snap(Racer r) {
@@ -224,6 +284,7 @@ final class KartRoomMatch {
             p.put("x", r.x); p.put("z", r.z); p.put("h", r.h); p.put("v", r.v);
             p.put("lap", r.lap); p.put("checkpoints", r.checkpoints); p.put("rank", r.rank);
             p.put("finished", r.finished); p.put("finishTime", r.finishTime); p.put("dnf", r.dnf);
+            if (items()) { p.put("item", r.id.equals(me) ? r.item : (r.item == null ? null : "?")); p.put("shield", r.shieldUntil > now); }
             ps.add(p);
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -233,6 +294,7 @@ final class KartRoomMatch {
         out.put("countdown", "countdown".equals(phase) ? Math.max(0, startAt - now) / 1000.0 : 0);
         out.put("elapsed", "racing".equals(phase) || "finished".equals(phase) ? Math.max(0, (("finished".equals(phase) ? finishedAt : now) - startAt)) / 1000.0 : 0);
         out.put("players", ps);
+        if (items()) { out.put("events", List.copyOf(events)); List<Integer> boxes = new ArrayList<>(); for (int b = 0; b < BOX_AT.length; b++) boxes.add(boxIndex(b)); out.put("boxes", boxes); }
         return out;
     }
 }
