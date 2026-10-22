@@ -35,7 +35,7 @@ class NpcVoiceServiceTest {
         final List<String> voices = new ArrayList<>();
 
         FakeVoice() {
-            super(new NpcVoiceProperties(null, null), JSON);
+            super(new NpcVoiceProperties(null, null), JSON, null);
         }
 
         @Override

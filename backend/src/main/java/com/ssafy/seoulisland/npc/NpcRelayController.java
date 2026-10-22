@@ -15,8 +15,10 @@ import org.springframework.web.bind.annotation.RestController;
  * NPC 릴레이 전용 내부 API. 인증은 3D worker 와 같은 {@code WorkerAuthFilter}(X-Worker-Id · X-Worker-Secret)가 맡는다.
  *
  * <pre>
- * POST /internal/v1/npc-llm/claim           -> 200 { jobId, model, keepAlive, format, options, messages } | 204 (20초 동안 없음)
- * POST /internal/v1/npc-llm/{jobId}/complete { content } -> 200 | 404 (이미 끝났거나 시간 초과)
+ * POST /internal/v1/npc-llm/claim           -> 200 { jobId, kind, ... } | 204 (20초 동안 없음)
+ *        kind=chat { model, keepAlive, format, options, messages } · stt { audio(base64), contentType } · tts { text, speed, pitch }
+ * POST /internal/v1/npc-llm/{jobId}/complete chat { content } · stt { text } · tts { audio(base64) } | { unavailable: true }
+ *                                            -> 200 | 404 (이미 끝났거나 시간 초과)
  * POST /internal/v1/npc-llm/{jobId}/fail     { error }   -> 200 | 404
  * </pre>
  *
@@ -35,9 +37,6 @@ public class NpcRelayController {
         this.relay = relay;
     }
 
-    record Done(String content) {
-    }
-
     record Failed(String error) {
     }
 
@@ -51,9 +50,9 @@ public class NpcRelayController {
     }
 
     @PostMapping("/{jobId}/complete")
-    public ResponseEntity<Void> complete(@PathVariable String jobId, @RequestBody Done body) {
+    public ResponseEntity<Void> complete(@PathVariable String jobId, @RequestBody Map<String, Object> body) {
         NpcRelay r = relay.getIfAvailable();
-        return r != null && r.finish(jobId, body.content()) ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
+        return r != null && r.finish(jobId, body) ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
     }
 
     @PostMapping("/{jobId}/fail")
