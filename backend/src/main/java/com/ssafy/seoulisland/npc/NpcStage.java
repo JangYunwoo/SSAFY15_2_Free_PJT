@@ -14,4 +14,7 @@ interface NpcStage {
 
     /** 이 회원의 섬 주민 id (브라우저가 다른 주민을 구분하는 id). 섬에 없으면 null */
     String residentIdOf(UUID playerId);
+
+    /** 지금 섬에 들어와 있는 주민 수 (NPC 가 "광장이 북적이네" 처럼 느끼게) */
+    int population();
 }

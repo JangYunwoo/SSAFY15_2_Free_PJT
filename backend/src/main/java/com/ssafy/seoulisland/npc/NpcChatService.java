@@ -61,7 +61,11 @@ public class NpcChatService {
     public record Turn(String who, String text) {
     }
 
-    public record ChatRequest(String message, List<Turn> history) {
+    /** clock: 브라우저의 섬 시계 "HH:mm" (없거나 모양이 틀리면 서울 실제 시각) */
+    public record ChatRequest(String message, List<Turn> history, String clock) {
+        public ChatRequest(String message, List<Turn> history) {
+            this(message, history, null);
+        }
     }
 
     /**
@@ -91,6 +95,7 @@ public class NpcChatService {
 
     private final NpcStage stage;
     private final NpcMemoryStore memories;
+    private final NpcScene scene = new NpcScene();
     private final AtomicLong seq = new AtomicLong();
 
     @Autowired
@@ -142,7 +147,8 @@ public class NpcChatService {
                     : new Message("user", NpcPersonas.userLine(player, cut)));
         }
         NpcMemoryStore.Memory memory = memories.load(me.playerId(), npcCode);
-        messages.add(new Message("user", NpcPersonas.userLine(player, context(memory), message)));
+        String now = scene.describe(npcCode, req.clock(), stage.population(), clock.instant());
+        messages.add(new Message("user", now + " " + NpcPersonas.userLine(player, context(memory), message)));
 
         // 형식이 틀리거나 한자 · 영어 낱말이 섞이면 한 번만 다시 묻는다. 연결 실패는 다시 묻지 않는다 (대기 시간이 두 배가 됨)
         for (int attempt = 1; ; attempt++) {
@@ -205,6 +211,7 @@ public class NpcChatService {
         msg.put("say", said.speech());
         msg.put("emo", said.emotion());
         stage.announce(msg);
+        scene.record(npcCode, action, place, clock.instant());
         return new ChatReply(npcCode, said.speech(), said.emotion(), action, place, followId, n, null);
     }
 

@@ -59,8 +59,24 @@ services:
     entrypoint: ["sh", "-c", "curl -sS -f -X PUT \"http://objectstorage:9090/$${STORAGE_BUCKET}\" >/dev/null && echo \"버킷 준비 완료: $${STORAGE_BUCKET}\""]
     restart: "no"
 
+  # LLM NPC 목소리 (선택, npc-voice/README.md): docker compose --profile npc up -d npc-voice
+  # 녹음 → 글(faster-whisper) · 대사 → 목소리(MeloTTS 한국어). 모델은 처음 켤 때 받아 볼륨에 둔다
+  npc-voice:
+    build: ./npc-voice
+    container_name: seoulisland-npc-voice
+    profiles: ["npc"]
+    restart: unless-stopped
+    environment:
+      NPC_TTS_SPEED: "1.2"
+    ports:
+      - "127.0.0.1:8790:8790"
+    volumes:
+      - npc-voice-cache:/root/.cache
+
 volumes:
   postgres-data:
     name: seoulisland-postgres-data
   objectstorage-data:
     name: seoulisland-objectstorage-data
+  npc-voice-cache:
+    name: seoulisland-npc-voice-cache

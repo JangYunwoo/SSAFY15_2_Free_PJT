@@ -61,6 +61,11 @@ class NpcChatServiceTest {
         public String residentIdOf(UUID playerId) {
             return online ? "r-" + playerId.toString().substring(0, 4) : null;
         }
+
+        @Override
+        public int population() {
+            return 3;
+        }
     }
 
     static NpcChatService service(NpcLlm llm, boolean enabled, int limit) {
@@ -137,13 +142,14 @@ class NpcChatServiceTest {
         assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "none", "", null, reply.seq(), null));
         List<Message> sent = llm.calls.getFirst();
         assertThat(sent.getFirst().role()).isEqualTo("system");
-        assertThat(sent.getFirst().content()).contains("파란 호랑이 '랑이'", "약속하지 마", "scared").doesNotContain("주민하나");
+        assertThat(sent.getFirst().content()).contains("너는 '랑이'야", "파란 호랑이", "약속하지 마", "scared").doesNotContain("주민하나");
         int examples = 2 * NpcPersonas.find("rangi").orElseThrow().examples().size();
         assertThat(sent).hasSize(1 + examples + 2 + 1);
         assertThat(sent.get(2).content()).startsWith("{\"emotion\":"); // 모델과 같은 칸 순서
         assertThat(sent.subList(1 + examples, sent.size()).stream().map(Message::role)).containsExactly("user", "assistant", "user");
         assertThat(sent.get(1 + examples).content()).isEqualTo("(말 건 주민: 주민하나) 안녕");
-        assertThat(sent.getLast().content()).isEqualTo("(말 건 주민: 주민하나 · 처음 만남) 너 게임 캐릭터야");
+        assertThat(sent.getLast().content()).endsWith("(말 건 주민: 주민하나 · 처음 만남) 너 게임 캐릭터야")
+                .startsWith("(지금 세상: ").contains("섬에 주민 3명");
     }
 
     @Test
@@ -255,20 +261,20 @@ class NpcChatServiceTest {
 
         s.chat(ME, "rangi", say("안녕"));
         s.chat(ME, "rangi", say("나 내일 시험 있어"));
-        assertThat(llm.calls.get(1).getLast().content()).startsWith("(말 건 주민: 주민하나 · 처음 만남 · 지금 이야기 중)");
+        assertThat(llm.calls.get(1).getLast().content()).contains("(말 건 주민: 주민하나 · 처음 만남 · 지금 이야기 중)");
         assertThat(memory.load(ME.playerId(), "rangi").facts()).containsExactly("내일 시험이 있다고 했음");
         assertThat(memory.load(ME.playerId(), "rangi").talks()).isEqualTo(1);
 
         memory.now = memory.now.plus(Duration.ofDays(2)); // 이틀 뒤 다시 옴
         s.chat(ME, "rangi", say("안녕"));
         assertThat(llm.calls.getLast().getLast().content())
-                .isEqualTo("(말 건 주민: 주민하나 · 2번째 만남 · 마지막 대화 2일 전 · 네 기억: 내일 시험이 있다고 했음) 안녕");
+                .endsWith("(말 건 주민: 주민하나 · 2번째 만남 · 마지막 대화 2일 전 · 네 기억: 내일 시험이 있다고 했음) 안녕");
         assertThat(memory.load(ME.playerId(), "rangi").talks()).isEqualTo(2);
 
         // 다른 회원에게는 이 기억이 보이지 않는다
         PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
         s.chat(other, "rangi", say("안녕"));
-        assertThat(llm.calls.getLast().getLast().content()).isEqualTo("(말 건 주민: 주민둘 · 처음 만남) 안녕");
+        assertThat(llm.calls.getLast().getLast().content()).endsWith("(말 건 주민: 주민둘 · 처음 만남) 안녕");
     }
 
     @Test
@@ -292,7 +298,7 @@ class NpcChatServiceTest {
         service(llm, true, 20).chat(ME, "mongsil", say("안녕하세요"));
         String system = llm.calls.getFirst().getFirst().content();
         assertThat(system).contains("몽실 사장", "존댓말(해요체)", "부동산 창").doesNotContain("파란 호랑이");
-        assertThat(NpcPersonas.find("rangi").orElseThrow().systemPrompt()).contains("반말(존댓말은 쓰지 마)", "gyeongbok(경복궁)");
+        assertThat(NpcPersonas.find("rangi").orElseThrow().systemPrompt()).contains("반말로", "gyeongbok(경복궁)", "서울섬 이야기", "로그인 → 주민 등록");
         for (String code : List.of("rangi", "mongsil")) {
             for (NpcPersonas.Example ex : NpcPersonas.find(code).orElseThrow().examples()) {
                 assertThat(NpcPersonas.ACTIONS).contains(ex.action());
@@ -300,6 +306,29 @@ class NpcChatServiceTest {
                 assertThat(NpcChatService.EMOTIONS).contains(ex.emotion());
             }
         }
+    }
+
+    @Test
+    @DisplayName("지금 세상: 섬 시계 · 날짜 · 주민 수 · 지금 있는 곳 · 오늘 한 일(누구와인지는 빼고)을 말 앞에 붙인다")
+    void sceneAwareness() {
+        FakeMemory memory = new FakeMemory(); // 2026-10-22T03:00Z = 서울 낮 12시, 목요일
+        FakeLlm llm = new FakeLlm(m -> m.getLast().content().contains("명동") ? reply("happy", "go_to", "myeongdong", "가자")
+                : reply("happy", "none", "", "응"));
+        NpcChatService s = service(llm, true, 20, new FakeStage(), memory);
+
+        s.chat(ME, "rangi", new ChatRequest("안녕", List.of(), "19:40"));
+        assertThat(llm.calls.getLast().getLast().content())
+                .startsWith("(지금 세상: 저녁 7시 무렵 · 10월 22일 목요일 · 섬에 주민 3명 · 너는 지금 네 자리에 있음)");
+
+        s.chat(ME, "rangi", new ChatRequest("명동 가자", List.of(), "아무거나"));
+        s.chat(ME, "rangi", new ChatRequest("여기 어디야?", List.of(), null));
+        String now = llm.calls.getLast().getLast().content();
+        assertThat(now).contains("한낮 12시 무렵", "너는 지금 명동 앞에 있음", "오늘 있었던 일: 조금 전 누군가와 명동에 다녀왔음")
+                .doesNotContain("주민하나와");
+
+        memory.now = memory.now.plus(Duration.ofMinutes(5)); // 명소에서 돌아온 뒤
+        s.chat(ME, "rangi", say("안녕"));
+        assertThat(llm.calls.getLast().getLast().content()).contains("너는 지금 네 자리에 있음", "조금 전 누군가와 명동에 다녀왔음");
     }
 
     @Test

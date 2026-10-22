@@ -1,0 +1,120 @@
+package com.ssafy.seoulisland.npc;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
+
+/**
+ * NPC 가 지금 보고 느끼는 세상: 섬 시간 · 오늘 날짜 · 섬에 있는 주민 수 · 지금 있는 곳 · 오늘 한 일.
+ * 말마다 사용자 말 앞에 붙여 NPC 가 "살아 있는" 것처럼 말하게 한다 (system 은 그대로라 앞부분 캐시가 산다).
+ *
+ * <p>오늘 한 일은 NPC 마다 최근 3개를 서버 메모리에 둔다. 누구와 했는지는 남기지 않는다 (다른 주민에게 말할 수 있으므로).
+ */
+final class NpcScene {
+
+    static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    static final Pattern CLOCK = Pattern.compile("^([01]?\\d|2[0-3]):([0-5]\\d)$");
+    static final int KEEP = 3;
+    /** 명소에 가서 머무는 시간 (npcWalker.js 의 걷기 + STAY_SECONDS 30초) */
+    static final Duration AWAY = Duration.ofSeconds(45);
+    private static final String[] WEEK = {"월", "화", "수", "목", "금", "토", "일"};
+
+    record Event(Instant at, String text, String place) {
+    }
+
+    private final Map<String, Deque<Event>> events = new ConcurrentHashMap<>();
+
+    /** NPC 가 한 행동을 오늘 한 일로 남긴다 (손 흔들기 · 행동 없음은 남기지 않음) */
+    void record(String npcCode, String action, String place, Instant now) {
+        String text = switch (action) {
+            case "go_to" -> "누군가와 " + NpcPersonas.PLACES.getOrDefault(place, place) + "에 다녀왔음";
+            case "follow" -> "누군가를 따라 잠깐 산책했음";
+            case "go_home" -> "자리로 돌아왔음";
+            default -> null;
+        };
+        if (text == null) {
+            return;
+        }
+        Deque<Event> q = events.computeIfAbsent(npcCode, k -> new ArrayDeque<>());
+        synchronized (q) {
+            q.addLast(new Event(now, text, "go_to".equals(action) ? place : null));
+            while (q.size() > KEEP) {
+                q.removeFirst();
+            }
+        }
+    }
+
+    /**
+     * (지금 세상: 저녁 7시 무렵 · 10월 22일 목요일 · 섬에 주민 12명 · 너는 지금 광화문광장 네 자리 · 오늘 있었던 일: 조금 전 …)
+     *
+     * @param clock      섬 시간 "HH:mm" (브라우저의 게임 시계). 모양이 틀리면 서울 실제 시각을 쓴다
+     * @param population 섬에 들어와 있는 주민 수 (모르면 음수)
+     */
+    String describe(String npcCode, String clock, int population, Instant now) {
+        ZonedDateTime today = now.atZone(SEOUL);
+        int hour = today.getHour();
+        var m = clock == null ? null : CLOCK.matcher(clock.strip());
+        if (m != null && m.matches()) {
+            hour = Integer.parseInt(m.group(1));
+        }
+        List<String> parts = new ArrayList<>();
+        parts.add(partOfDay(hour) + " " + (hour % 12 == 0 ? 12 : hour % 12) + "시 무렵");
+        parts.add(today.getMonthValue() + "월 " + today.getDayOfMonth() + "일 " + WEEK[today.getDayOfWeek().getValue() - 1] + "요일");
+        if (population >= 0) {
+            parts.add(population <= 1 ? "섬이 한산함" : "섬에 주민 " + population + "명");
+        }
+        List<Event> recent;
+        Deque<Event> q = events.get(npcCode);
+        if (q == null) {
+            recent = List.of();
+        } else {
+            synchronized (q) {
+                recent = List.copyOf(q);
+            }
+        }
+        Event last = recent.isEmpty() ? null : recent.getLast();
+        boolean away = last != null && last.place() != null && last.at().isAfter(now.minus(AWAY));
+        parts.add(away ? "너는 지금 " + NpcPersonas.PLACES.getOrDefault(last.place(), last.place()) + " 앞에 있음" : "너는 지금 네 자리에 있음");
+        List<String> done = recent.stream().filter(e -> e.at().atZone(SEOUL).toLocalDate().equals(today.toLocalDate()))
+                .map(e -> ago(e.at(), now) + " " + e.text()).toList();
+        if (!done.isEmpty()) {
+            parts.add("오늘 있었던 일: " + String.join(" / ", done));
+        }
+        return "(지금 세상: " + String.join(" · ", parts) + ")";
+    }
+
+    static String partOfDay(int hour) {
+        if (hour < 5) {
+            return "깊은 밤";
+        }
+        if (hour < 8) {
+            return "이른 아침";
+        }
+        if (hour < 11) {
+            return "아침";
+        }
+        if (hour < 14) {
+            return "한낮";
+        }
+        if (hour < 17) {
+            return "오후";
+        }
+        if (hour < 20) {
+            return "저녁";
+        }
+        return "밤";
+    }
+
+    private static String ago(Instant at, Instant now) {
+        long minutes = Duration.between(at, now).toMinutes();
+        return minutes < 60 ? "조금 전" : (minutes / 60) + "시간 전";
+    }
+}
