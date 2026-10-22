@@ -162,6 +162,8 @@ function groundDetailMat(m) {
 const LAMP_ROAD_CLEAR = 0.75;
 // 나무 줄기가 차도 칸에서 떨어질 거리
 const TREE_ROAD_CLEAR = 0.5;
+// 그린 차도 경계에서 가로등·나무 줄기까지 (roadEdge 기준)
+const LAMP_EDGE_CLEAR = 0.5, TREE_EDGE_CLEAR = 0.45;
 // (x, z) 에서 r 안에 시멘트 차도 칸(roadClass)의 사각형이 있는지
 function nearRoadTile(m, x, z, r) {
   if (!m.roadClass) return false;
@@ -356,6 +358,12 @@ export class World {
     const RQ = 4, RW = NX * RQ, RH = NZ * RQ, curves = smoothRoads(ROADS.roads);
     const baked = bakeRoads(curves, RW, RH, RQ, { extraTiles: apron });
     this.roadBakeMs = performance.now() - t0;
+    // 그린 차도 경계까지 거리 (칸 · 차도 안쪽은 음수 · 0.6 넘게 떨어지면 0.6): 소품·가로등·나무가 곡선 차도를 침범하지 않게
+    //  판정 칸(roadClass)은 칸 네모라 곡선 차도가 칸 밖으로 최대 0.5칸 나옴 → 길가 자리는 이 값으로 거름
+    this.roadEdge = (x, z) => {
+      const px = Math.floor((x + HX) * RQ), py = Math.floor((z + HZ) * RQ);
+      return px < 0 || py < 0 || px >= RW || py >= RH ? 0.6 : baked.e[py * RW + px];
+    };
     // 막는 픽셀: 땅 그림이 강변도로·건널목을 칠하는 곳, 땅이 안 보이는 곳(물·다리 상판) — 땅 그림과 같은 판정이라 경계가 맞물림
     const block = new Uint8Array(W * H);
     for (let py = 0; py < H; py++) {
@@ -479,7 +487,7 @@ export class World {
     const gone = new Set();
     this.treeList = this.treeList.filter((t) => {
       // 차도 위 나무도 치움 (랜드마크가 부지 안에 직접 심는 나무가 다리 진입로·차도에 걸릴 때: 서울숲)
-      if (!clear.some((c) => Math.hypot(t.x - c.x, t.z - c.z) < c.r) && !nearRoadTile(this.map, t.x, t.z, TREE_ROAD_CLEAR)) return true;
+      if (!clear.some((c) => Math.hypot(t.x - c.x, t.z - c.z) < c.r) && !nearRoadTile(this.map, t.x, t.z, TREE_ROAD_CLEAR) && this.roadEdge(t.x, t.z) >= TREE_EDGE_CLEAR) return true;
       gone.add(`${t.x},${t.z}`); return false;
     });
     const keep = (c) => !(c.type === 'c' && gone.has(`${c.x},${c.z}`));
@@ -611,7 +619,7 @@ export class World {
       const ck = `${Math.floor(tx / 7)},${Math.floor(tz / 7)}`;
       if (taken.has(ck) || (tx * 7 + tz * 13) % 5) continue;
       const x = tx + 0.5 - HX - dir[0] * 0.3, z = tz + 0.5 - HZ - dir[1] * 0.3;
-      if (nearRoadTile(m, x, z, LAMP_ROAD_CLEAR)) continue;
+      if (nearRoadTile(m, x, z, LAMP_ROAD_CLEAR) || this.roadEdge(x, z) < LAMP_EDGE_CLEAR) continue;
       // 안내판 바로 앞에 서서 글씨를 가리지 않게
       if (this.signSpots.some((p) => Math.hypot(x - p.x, z - p.z) < (p.r ?? LAMP_SIGN_CLEAR))) continue;
       taken.add(ck);
