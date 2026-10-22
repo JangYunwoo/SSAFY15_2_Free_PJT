@@ -14,7 +14,7 @@ export const walletApi = {
   coinTransactions: (cursor, size = 20) => call('GET', `/me/coin-transactions?size=${size}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`),
   // POST /api/v1/taxi-rides { destination, fare } + Idempotency-Key → 201 { operationId, destination, fare, coinBalance }
   //  벨이 모자라면 422 INSUFFICIENT_COIN { details: { fare, coinBalance } }
-  rideTaxi: (destination, fare, key) => call('POST', '/taxi-rides', { destination, fare }, key),
+  rideTaxi: (destination, fare, key, parcelId) => call('POST', '/taxi-rides', { destination, fare, ...(parcelId ? {parcelId} : {}) }, key),
 };
 
 // 아이템 코드 → 보여 줄 이름·그림 (서버가 name 을 주면 그걸 씀)
@@ -45,4 +45,7 @@ export const REASONS = {
   CASINO_BET: '777 판돈',
   CASINO_PRIZE: '777 당첨금',
   PROPERTY_BUILD: '부동산 건축',
+  FARM_SEED_BUY: '씨앗을 삼',
+  FARM_CROP_SELL: '작물을 팖',
+  FARM_EXPAND: '텃밭을 넓힘',
 };

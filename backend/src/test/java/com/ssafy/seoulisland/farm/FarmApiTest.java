@@ -1,0 +1,321 @@
+package com.ssafy.seoulisland.farm;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.CookieManager;
+import java.net.CookiePolicy;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.random.RandomGenerator;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+import com.ssafy.seoulisland.property.DbPropertyClock;
+import com.ssafy.seoulisland.property.PropertyClock;
+import com.ssafy.seoulisland.support.PostgresInitializer;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 텃밭 API 를 실제 HTTP 세션 · PostgreSQL 에서 확인한다 (docs/designs/farming-mvp.md §4 · §7).
+ * 성장 시간은 가변 고정 시계로 옮기고, 희귀 판정은 고정 난수로 강제한다. 실제로 기다리지 않는다.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles({"test", "local"}) // local: 세션 쿠키를 http 로도 보낸다 (PropertyEconomyPostgresTest 와 같음)
+@ContextConfiguration(initializers = PostgresInitializer.class)
+@Import(FarmApiTest.Config.class)
+class FarmApiTest {
+    static final String PASSWORD = "TestPassword123!";
+
+    /** 가변 고정 시계. 정해 두지 않으면 DB 시각. */
+    static class TestClock implements PropertyClock {
+        final PropertyClock db;
+        volatile Instant fixed;
+        TestClock(PropertyClock db) { this.db = db; }
+        @Override public Instant now() { return fixed != null ? fixed : db.now(); }
+    }
+
+    /** 다음 nextInt 결과를 정해 둘 수 있는 난수 (기본은 희귀 안 나옴). */
+    static class TestRandom implements RandomGenerator {
+        volatile int next = 9_999;
+        @Override public long nextLong() { return next; }
+        @Override public int nextInt(int bound) { return next; }
+    }
+
+    /** 커밋 뒤 받은 수확 이벤트. */
+    static class Harvests {
+        final List<FarmHarvested> got = new CopyOnWriteArrayList<>();
+        @TransactionalEventListener void on(FarmHarvested e) { got.add(e); }
+    }
+
+    @TestConfiguration
+    static class Config {
+        @Bean @Primary TestClock farmTestClock(JdbcClient db) { return new TestClock(new DbPropertyClock(db)); }
+        @Bean @Primary TestRandom farmTestRandom() { return new TestRandom(); }
+        @Bean Harvests harvests() { return new Harvests(); }
+    }
+
+    @LocalServerPort int port;
+    @Autowired JsonMapper json;
+    @Autowired JdbcClient db;
+    @Autowired TestClock clock;
+    @Autowired TestRandom random;
+    @Autowired Harvests harvests;
+
+    @AfterEach void reset() { clock.fixed = null; random.next = 9_999; }
+
+    class User {
+        final HttpClient http = HttpClient.newBuilder().cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build();
+        final String login = "f" + UUID.randomUUID().toString().replace("-", "").substring(0, 18);
+        String token; UUID player;
+        User() throws Exception {
+            csrf();
+            call("POST", "/auth/signup", null, Map.of("loginId", login, "password", PASSWORD, "nickname", login.substring(0, 8)), 201);
+            csrf();
+            player = UUID.fromString(call("POST", "/auth/login", null, Map.of("loginId", login, "password", PASSWORD), 200).path("player").path("id").asString());
+            csrf();
+        }
+        void csrf() throws Exception { token = call("GET", "/auth/csrf", null, null, 200).path("token").asString(); }
+        HttpResponse<String> send(String method, String path, String key, Object body) throws Exception {
+            var b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1" + path)).timeout(java.time.Duration.ofSeconds(30));
+            if (token != null) b.header("X-CSRF-TOKEN", token);
+            if (key != null) b.header("Idempotency-Key", key);
+            if (body != null) b.header("Content-Type", "application/json");
+            var pub = body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body instanceof String s ? s : json.writeValueAsString(body));
+            return http.send(b.method(method, pub).build(), HttpResponse.BodyHandlers.ofString());
+        }
+        JsonNode call(String method, String path, String key, Object body, int expected) throws Exception {
+            var res = send(method, path, key, body);
+            assertThat(res.statusCode()).as("%s %s: %s", method, path, res.body()).isEqualTo(expected);
+            return res.body().isBlank() ? json.createObjectNode() : json.readTree(res.body());
+        }
+        /** 기대한 상태 코드와 에러 코드. */
+        void fails(String method, String path, Object body, int status, String code) throws Exception {
+            assertThat(call(method, path, key(), body, status).path("code").asString()).isEqualTo(code);
+        }
+        void coins(long c) { db.sql("UPDATE players SET coin_balance=? WHERE id=?").params(c, player).update(); }
+        long balance() { return db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single(); }
+        UUID buyFarm() throws Exception {
+            return UUID.fromString(call("POST", "/property-parcels/" + farmParcel() + "/purchase", key(), null, 201).path("propertyId").asString());
+        }
+        JsonNode farms() throws Exception { return call("GET", "/me/farms", null, null, 200); }
+        JsonNode farm(UUID id) throws Exception {
+            for (JsonNode f : farms().path("farms")) if (f.path("farmId").asString().equals(id.toString())) return f;
+            return null;
+        }
+        JsonNode plot(UUID farm, int slot) throws Exception { return farm(farm).path("plots").get(slot); }
+        JsonNode seeds(String crop, int qty, int expected) throws Exception { return call("POST", "/me/farm-shop/seeds", key(), Map.of("cropCode", crop, "quantity", qty), expected); }
+        JsonNode plant(UUID farm, int slot, String crop, int expected) throws Exception { return call("POST", "/me/farms/" + farm + "/plots/" + slot + "/plant", key(), Map.of("cropCode", crop), expected); }
+        JsonNode water(UUID farm, int slot, int expected) throws Exception { return call("POST", "/me/farms/" + farm + "/plots/" + slot + "/water", key(), null, expected); }
+        JsonNode harvest(UUID farm, int slot, String key, int expected) throws Exception { return call("POST", "/me/farms/" + farm + "/plots/" + slot + "/harvest", key, null, expected); }
+        int held(String item) throws Exception { return farms().path("inventory").path(item).asInt(); }
+    }
+
+    static String key() { return UUID.randomUUID().toString(); }
+
+    /** 이 테스트만 쓰는 농지 필지 (시드 농장섬 필지 8개를 다른 테스트와 다투지 않게). */
+    UUID farmParcel() {
+        UUID id = UUID.randomUUID();
+        db.sql("""
+            INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,sort_order,development_stage,exterior_style,furniture_allowance)
+            VALUES(?,?,?,'농장섬','STUDIO','FARM',500,4000,'BUILT','FARM','{}'::jsonb)
+            """).params(id, "T-" + id.toString().substring(0, 8), "테스트 텃밭 " + id.toString().substring(0, 4)).update();
+        return id;
+    }
+
+    /** 칸 하나를 물 → 시간 → 물 … 로 다 키운다. */
+    void grow(User u, UUID farm, int slot, int... stageSeconds) throws Exception {
+        for (int s : stageSeconds) {
+            u.water(farm, slot, 200);
+            clock.fixed = clock.fixed.plusSeconds(s);
+        }
+    }
+
+    long ledger(UUID player) {
+        return db.sql("SELECT COALESCE(sum(amount),0) FROM coin_transactions WHERE player_id=? AND reason_type LIKE 'FARM_%'").param(player).query(Long.class).single();
+    }
+
+    @Test
+    void the_whole_lettuce_loop_from_buying_land_to_selling_the_harvest() throws Exception {
+        var u = new User();
+        u.coins(1000);
+        UUID farm = u.buyFarm();
+        assertThat(u.balance()).isEqualTo(500);
+
+        var before = u.farm(farm);
+        assertThat(before.path("plotCount").asInt()).as("텃밭 행이 없어도 기본 4칸").isEqualTo(4);
+        assertThat(before.path("expandPrice").asLong()).isEqualTo(400);
+        assertThat(before.path("plots").get(0).path("cropCode").isNull()).isTrue();
+        assertThat(db.sql("SELECT count(*) FROM farm_instances WHERE owned_asset_id=?").param(farm).query(Long.class).single())
+            .as("조회만으로는 아무것도 쓰지 않음").isZero();
+
+        var bought = u.seeds("LETTUCE", 2, 200);
+        assertThat(bought.path("price").asLong()).isEqualTo(40);
+        assertThat(bought.path("coinBalance").asLong()).isEqualTo(460);
+        assertThat(u.held("SEED_LETTUCE")).isEqualTo(2);
+
+        clock.fixed = Instant.parse("2026-10-22T03:00:00Z");
+        u.plant(farm, 0, "LETTUCE", 200);
+        assertThat(u.held("SEED_LETTUCE")).isEqualTo(1);
+        assertThat(u.plot(farm, 0).path("needsWater").asBoolean()).isTrue();
+
+        u.water(farm, 0, 200);
+        var growing = u.plot(farm, 0);
+        assertThat(growing.path("needsWater").asBoolean()).isFalse();
+        assertThat(growing.path("readyAt").asString()).isEqualTo("2026-10-22T03:02:00Z");
+        clock.fixed = clock.fixed.plusSeconds(120);
+        assertThat(u.plot(farm, 0).path("stage").asInt()).isEqualTo(1);
+        grow(u, farm, 0, 180, 240);
+        var ripe = u.plot(farm, 0);
+        assertThat(ripe.path("stage").asInt()).isEqualTo(3);
+        assertThat(ripe.path("harvestable").asBoolean()).isTrue();
+
+        var got = u.harvest(farm, 0, key(), 200);
+        assertThat(got.path("rare").asBoolean()).isFalse();
+        assertThat(got.path("harvested").get(0).path("itemCode").asString()).isEqualTo("CROP_LETTUCE");
+        assertThat(u.plot(farm, 0).path("cropCode").isNull()).as("수확하면 빈 칸").isTrue();
+        assertThat(u.held("CROP_LETTUCE")).isEqualTo(1);
+
+        var sold = u.call("POST", "/me/farm-shop/crops/sell", key(), Map.of("itemCode", "CROP_LETTUCE", "quantity", 1), 200);
+        assertThat(sold.path("amount").asLong()).isEqualTo(45);
+        assertThat(u.balance()).isEqualTo(505);
+        assertThat(ledger(u.player)).as("농사 원장 합계 == 씨앗 −40 + 판매 +45").isEqualTo(5);
+        assertThat(db.sql("SELECT count(*) FROM item_transactions t JOIN item_definitions d ON d.id=t.item_definition_id WHERE t.player_id=? AND d.code LIKE '%LETTUCE'")
+            .param(u.player).query(Long.class).single()).as("씨앗 +2 · 심기 −1 · 수확 +1 · 판매 −1").isEqualTo(4);
+        assertThat(harvests.got).anySatisfy(e -> {
+            assertThat(e.farmId()).isEqualTo(farm);
+            assertThat(e.cropCode()).isEqualTo("LETTUCE");
+            assertThat(e.rare()).isFalse();
+        });
+    }
+
+    @Test
+    void a_retried_request_moves_seeds_and_crops_only_once_and_a_reused_key_is_refused() throws Exception {
+        var u = new User();
+        u.coins(1000);
+        UUID farm = u.buyFarm();
+        u.seeds("LETTUCE", 1, 200);
+        String plantKey = key();
+        var first = u.call("POST", "/me/farms/" + farm + "/plots/0/plant", plantKey, Map.of("cropCode", "LETTUCE"), 200);
+        var again = u.call("POST", "/me/farms/" + farm + "/plots/0/plant", plantKey, Map.of("cropCode", "LETTUCE"), 200);
+        assertThat(again).isEqualTo(first);
+        assertThat(u.held("SEED_LETTUCE")).as("더블클릭해도 씨앗 한 개만").isZero();
+        assertThat(u.call("POST", "/me/farms/" + farm + "/plots/1/plant", plantKey, Map.of("cropCode", "LETTUCE"), 409).path("code").asString())
+            .isEqualTo("IDEMPOTENCY_KEY_REUSED");
+    }
+
+    @Test
+    void a_forced_rare_strawberry_is_granted_once_even_when_the_harvest_is_retried() throws Exception {
+        var u = new User();
+        u.coins(1000);
+        UUID farm = u.buyFarm();
+        u.seeds("STRAWBERRY", 1, 200);
+        clock.fixed = Instant.parse("2026-10-22T05:00:00Z");
+        u.plant(farm, 2, "STRAWBERRY", 200);
+        grow(u, farm, 2, 600, 900, 1200);
+        random.next = 0; // 0 < 1000bp → 희귀
+        String k = key();
+        var got = u.harvest(farm, 2, k, 200);
+        assertThat(got.path("rare").asBoolean()).isTrue();
+        assertThat(got.path("harvested")).hasSize(2);
+        random.next = 9_999;
+        assertThat(u.harvest(farm, 2, k, 200)).as("같은 키는 저장된 결과 그대로, 다시 굴리지 않음").isEqualTo(got);
+        assertThat(u.held("CROP_GOLDEN_STRAWBERRY")).isEqualTo(1);
+        assertThat(u.held("CROP_STRAWBERRY")).isEqualTo(1);
+        var sold = u.call("POST", "/me/farm-shop/crops/sell", key(), Map.of("itemCode", "CROP_GOLDEN_STRAWBERRY", "quantity", 1), 200);
+        assertThat(sold.path("amount").asLong()).isEqualTo(400);
+    }
+
+    @Test
+    void every_row_of_the_error_table() throws Exception {
+        var u = new User();
+        var other = new User();
+        u.coins(1000);
+        other.coins(1000);
+        UUID farm = u.buyFarm();
+        UUID theirs = other.buyFarm();
+        String p0 = "/me/farms/" + farm + "/plots/0";
+
+        u.fails("POST", "/me/farms/" + theirs + "/plots/0/water", null, 404, "FARM_NOT_OWNED");
+        u.fails("POST", "/me/farms/" + UUID.randomUUID() + "/expand", null, 404, "FARM_NOT_OWNED");
+        u.fails("POST", "/me/farms/" + farm + "/plots/4/water", null, 404, "FARM_PLOT_NOT_FOUND");
+        u.fails("POST", "/me/farms/" + farm + "/plots/-1/water", null, 404, "FARM_PLOT_NOT_FOUND");
+        u.fails("POST", p0 + "/plant", Map.of("cropCode", "POTATO"), 400, "UNKNOWN_CROP");
+        u.fails("POST", p0 + "/plant", Map.of("cropCode", "LETTUCE"), 422, "INSUFFICIENT_ITEM");
+        u.fails("POST", p0 + "/water", null, 409, "FARM_WATER_NOT_NEEDED");
+        u.fails("POST", p0 + "/harvest", null, 409, "FARM_NOT_HARVESTABLE");
+        u.seeds("LETTUCE", 2, 200);
+        u.plant(farm, 0, "LETTUCE", 200);
+        u.fails("POST", p0 + "/plant", Map.of("cropCode", "LETTUCE"), 409, "FARM_PLOT_OCCUPIED");
+        u.fails("POST", p0 + "/harvest", null, 409, "FARM_NOT_HARVESTABLE");
+        u.water(farm, 0, 200);
+        u.fails("POST", p0 + "/water", null, 409, "FARM_WATER_NOT_NEEDED");
+
+        u.fails("POST", "/me/farm-shop/seeds", Map.of("cropCode", "LETTUCE", "quantity", 0), 400, "INVALID_QUANTITY");
+        u.fails("POST", "/me/farm-shop/seeds", Map.of("cropCode", "LETTUCE", "quantity", 100), 400, "INVALID_QUANTITY");
+        u.fails("POST", "/me/farm-shop/seeds", Map.of("cropCode", "POTATO", "quantity", 1), 400, "UNKNOWN_CROP");
+        u.fails("POST", "/me/farm-shop/crops/sell", Map.of("itemCode", "SEED_LETTUCE", "quantity", 1), 400, "FARM_ITEM_NOT_SELLABLE");
+        u.fails("POST", "/me/farm-shop/crops/sell", Map.of("itemCode", "CROP_LETTUCE", "quantity", 1), 422, "INSUFFICIENT_ITEM");
+        u.fails("POST", "/me/farm-shop/seeds", Map.of("cropCode", "LETTUCE", "quantity", 1, "extra", true), 400, "INVALID_REQUEST");
+        u.coins(10);
+        u.fails("POST", "/me/farm-shop/seeds", Map.of("cropCode", "STRAWBERRY", "quantity", 1), 422, "INSUFFICIENT_COIN");
+        assertThat(u.balance()).as("실패한 요청은 벨을 움직이지 않음").isEqualTo(10);
+        assertThat(u.send("POST", "/me/farms/" + farm + "/expand", null, null).statusCode()).as("멱등키 필수").isEqualTo(400);
+    }
+
+    @Test
+    void expanding_costs_400_800_1200_1600_and_stops_at_twelve_plots() throws Exception {
+        var u = new User();
+        u.coins(10_000);
+        UUID farm = u.buyFarm();
+        long[] prices = {400, 800, 1200, 1600};
+        for (int i = 0; i < prices.length; i++) {
+            var r = u.call("POST", "/me/farms/" + farm + "/expand", key(), null, 200);
+            assertThat(r.path("price").asLong()).isEqualTo(prices[i]);
+            assertThat(r.path("farm").path("plotCount").asInt()).isEqualTo(6 + 2 * i);
+        }
+        assertThat(u.balance()).isEqualTo(10_000 - 500 - 4000);
+        var full = u.farm(farm);
+        assertThat(full.path("plots")).hasSize(12);
+        assertThat(full.path("expandPrice").isNull()).isTrue();
+        u.fails("POST", "/me/farms/" + farm + "/expand", null, 409, "FARM_MAX_PLOTS");
+        assertThat(db.sql("SELECT count(*) FROM farm_plots WHERE property_asset_id=?").param(farm).query(Long.class).single()).isEqualTo(12);
+        // 넓힌 칸에도 심을 수 있다
+        u.seeds("LETTUCE", 1, 200);
+        u.plant(farm, 11, "LETTUCE", 200);
+    }
+
+    @Test
+    void a_sold_farm_disappears_from_my_farms_and_its_rows_stay_behind() throws Exception {
+        var u = new User();
+        u.coins(1000);
+        UUID farm = u.buyFarm();
+        u.seeds("LETTUCE", 1, 200);
+        u.plant(farm, 0, "LETTUCE", 200);
+        u.call("POST", "/me/properties/" + farm + "/sell", key(), null, 200);
+        assertThat(u.farm(farm)).as("판 농지는 목록에서 빠짐").isNull();
+        u.fails("POST", "/me/farms/" + farm + "/plots/0/water", null, 404, "FARM_NOT_OWNED");
+        assertThat(db.sql("SELECT count(*) FROM farm_plots WHERE property_asset_id=? AND crop_code IS NOT NULL").param(farm).query(Long.class).single())
+            .as("경제 · 소유권 기록은 지우지 않음").isEqualTo(1);
+    }
+}

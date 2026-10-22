@@ -113,3 +113,23 @@ test('regular taxi search hides the farm island but keeps mainland piers', () =>
   });
   assert.deepEqual(places.map((place) => place.name), ['서울 은행', '강동 선착장']);
 });
+
+test('plot cells sit inside their parcel, the first row faces the path, and twelve cells never overlap', async () => {
+  const { farmCell, FARMER_SPOT } = await import('../src/game/farmIsland.js');
+  const { land, stream } = groundMasks(m);
+  for (const site of FARM_PLOT_SITES) {
+    const cells = Array.from({ length: 12 }, (_, s) => farmCell(site.parcelCode, s));
+    for (const c of cells) {
+      assert.ok(Math.abs(c.x - site.x) < FARM_PLOT_W / 2 && Math.abs(c.z - site.z) < FARM_PLOT_D / 2, `${site.parcelCode} cell inside`);
+      assert.equal(m.tile[at(c.x, c.z)], T.SOIL);
+    }
+    const pathZ = z + 6.5;
+    assert.ok(Math.abs(cells[0].z - pathZ) < Math.abs(cells[8].z - pathZ), `${site.parcelCode} row 0 is nearest the path`);
+    const keys = new Set(cells.map((c) => `${c.x.toFixed(2)},${c.z.toFixed(2)}`));
+    assert.equal(keys.size, 12);
+  }
+  assert.equal(farmCell('NOPE', 0), null);
+  assert.equal(farmCell(FARM_PLOT_SITES[0].parcelCode, 12), null);
+  assert.equal(surfacePassable(m, land, stream, FARMER_SPOT.x, FARMER_SPOT.z, 0.3, false), true, 'farmer stands on walkable plaza');
+  assert.equal(m.tile[at(FARMER_SPOT.x, FARMER_SPOT.z)], T.PLAZA);
+});

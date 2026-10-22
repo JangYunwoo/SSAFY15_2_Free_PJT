@@ -28,6 +28,7 @@ import { ITEMS } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
 import { CoopSites } from './coop.js';
+import { FarmField } from './farm.js';
 import { Others } from './others.js';
 import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
@@ -36,7 +37,7 @@ import { createTapTracker, mapTapAction, mapToWorld } from './mapPick.js';
 import { onSessionExpired, invalidateSession, sessionVersion, newKey } from '../api/v1.js';
 import { casinoApi } from '../api/casinoApi.js';
 import { interactionProximity } from './interactionZone.js';
-import { cabPlaces } from './cabDestinations.js';
+import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
@@ -272,6 +273,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
   });
   const coop = new CoopSites({ world, net, save }); // 🏗️ 협동 건설 퀘스트 (현장 · 판 · 건물 단계)
+  // 🌱 농장섬 밭 · 농부 보리 (내 텃밭 작물 모형 · 칸 앞 E)
+  const farm = new FarmField({ world, save, hooks: {
+    talk: (d) => { sfx.click(); openDialog(d); },
+    openFarmApp: (extra) => { api.openPhone('farm'); if (extra && ui.get().phone) ui.set({ phone: { app: 'farm', ...extra } }); },
+    openRealty: () => api.openRealty(),
+  } });
   // 🎙️ 근접 보이스 (로그인 주민 · "보이스 켜기" 전에는 SDK · 마이크 · 서버 연결 모두 안 함). 자원은 voice.js 가 소유
   const VOICE_MUTED = 'voiceMuted'; // 개별 음소거한 주민 identity 목록 (회원 settings 에 저장)
   const voice = new VoiceChat({
@@ -589,6 +596,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       openShopPanel('realty', { parcelId: nearest.parcelId });
       return;
     }
+    if (nearest.kind?.startsWith('farm')) { farm.interact(nearest); return; }
     if (nearest.kind?.startsWith('coop')) { coop.interact(nearest); return; }
     if (nearest.kind === 'dialog') { sfx.click(); openDialog(nearest); }
     if (nearest.kind === 'casino') { api.openCasino(); return; }
@@ -792,10 +800,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const q = norm(cab.query), p = player.position;
     cab.list = cab.all
       .filter((d) => !q || norm(d.name).includes(q) || d.cat.includes(q))
-      .map((d) => { const dist = Math.hypot(d.x - p.x, d.z - p.z); return { ...d, dist, fare: cabFare(dist), secs: Math.round(dist / (WALK_SPEED * ACTOR)), near: dist < 6, poor: cabFare(dist) > S.coins }; })
-      .sort((a, b) => a.dist - b.dist);
+      .map((d) => { const dist = d.unplaced?Infinity:Math.hypot(d.x - p.x, d.z - p.z),fare=d.free?0:cabFare(dist); return { ...d, dist, fare, secs: Math.round(dist / (WALK_SPEED * ACTOR)), near: !d.unplaced&&dist < 6, poor: fare > S.coins }; })
+      .sort((a, b) => Number(!!b.free)-Number(!!a.free) || a.dist - b.dist);
     cab.sel = Math.min(cab.sel, Math.max(0, cab.list.length - 1));
-    ui.set({ cab: { query: cab.query, list: cab.list, sel: cab.sel } });
+    ui.set({ cab: { query: cab.query, list: cab.list, sel: cab.sel, propertyError:cab.propertyError } });
   }
   // 🚗 내 차 부르기 (MVP 3): 내 옆 빈자리에 세움
   function callCar() {
@@ -948,7 +956,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (subway || tour || mode !== 'world') return false;
     if (taxi.riding) { toast('수상택시에서 내린 다음 택시를 부를 수 있어요'); return false; }
     if (car.driving) { toast('차에서 내린 다음 택시를 부를 수 있어요'); return false; }
-    cab = { all: cabPlaces(world), list: [], sel: 0, query: '' };
+    cab = { all: cabPlaces(world).filter(d=>!d.parcelCode), list: [], sel: 0, query: '' };
+    if(save.member&&save.authenticated) {
+      const opened=cab,session=propertySession();
+      housing.load().then(fresh=>{if(cab===opened&&isCurrentPropertySession(session)){
+        cab.all=cabPlacesForProperties(world,fresh);renderCab();}})
+        .catch(()=>{if(cab===opened){cab.propertyError='내 부동산을 불러오지 못했어요. 택시 앱을 다시 열어 주세요.';renderCab();}});
+    }
     renderCab();
     return true;
   }
@@ -969,10 +983,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   async function rideCab(i) {
     const d = cab?.list[i];
     if (!d) return;
+    if (d.unplaced) { toast('아직 위치가 등록되지 않은 부동산이에요'); return; }
     if (d.near) { toast('바로 근처예요. 걸어가 봐요!'); return; }
     if (d.fare > S.coins) { sfx.miss(); toast(`벨이 ${d.fare - S.coins}개 모자라요`); return; }
     closeCab(); ui.set({ phone: null }); canvas.focus({ preventScroll: true });
-    const paid = await save.rideTaxi(d.name, d.fare);
+    const paid = await save.rideTaxi(d.name, d.fare, d.parcelId);
     if (!paid.ok) { sfx.miss(); if (paid.message) toast(paid.message); return; }
     sfx.coin();
     let spot = [d.x, d.z];
@@ -982,11 +997,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (ok) break;
     }
     transition(() => {
-      ui.set({ travel: { kind: 'cab', title: `🚕 ${d.name}(으)로 가는 중…`, sub: `요금 ${d.fare}벨을 냈어요` } });
+      ui.set({ travel: { kind: 'cab', title: `🚕 ${d.name}(으)로 가는 중…`, sub: d.free?'내 부동산으로 무료 이동해요':`요금 ${d.fare}벨을 냈어요` } });
       player.position.set(spot[0], 0, spot[1]); airborne = false; vy = 0; goal = null;
       gameMinutes = (gameMinutes + Math.max(10, Math.round(d.dist / WALK_SPEED / 30) * 10)) % (24 * 60);
       snapCamera();
-      setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`🚕 ${d.name}에 도착했어요! (-${d.fare}벨)`); }), 1500);
+      setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`🚕 ${d.name}에 도착했어요! (${d.free?'무료':`-${d.fare}벨`})`); }), 1500);
     });
   }
 
@@ -1339,6 +1354,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil, fidget: true });
     world.update(dt, t, player.position, camera);
     coop.update(dt, player.position);
+    farm.update(dt, player.position);
 
     cam.target.lerp(new THREE.Vector3(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
     if (dressing) { cam.fpT = 0; placeWardrobeCamera(dt, ui.get().shop.zoom); }
@@ -1870,6 +1886,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const api = {
     // 🏗️ 협동 건설 퀘스트 창 버튼
     coopReady: (on) => coop.ready(on),
+    farmChanged: (r) => farm.apply(r), // 폰 농장 앱에서 바꾼 결과를 농장섬 밭 모형에도
     coopLeave: () => coop.leave(),
     coopClose: () => coop.close(),
     coopRelease: () => coop.release(),
@@ -1896,7 +1913,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async adoptAccount(me) {
       marketAppearance.clear();
       dropDrawn(); clearLocalModel(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능을 내려놓음
-      quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null);
+      quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset();
       housing.reset(); ui.set({ home: null });
       await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
       voice.setMutedList(prefs.get(VOICE_MUTED));
@@ -1907,7 +1924,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     endSession() {
       marketAppearance.clear();
       dropDrawn(); clearLocalModel(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능을 내려놓음
-      quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); save.guest(); housing.reset(); ui.set({ home: null });
+      quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset(); save.guest(); housing.reset(); ui.set({ home: null });
       voice.setMutedList([]);
       makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
       market.refresh(null); clearPropertyBuildings();
