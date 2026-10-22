@@ -1,0 +1,71 @@
+// 랜드마크 실제 위치: 대표 지점 경위도 → geo() 로 섬 좌표 (seoulMap.js LANDMARKS 가 이 표로 자리를 잡음)
+//  - 실제 장소: lon·lat (대표 지점) · 겹침·물가·지도 끝을 피하는 개별 보정은 dx·dz (칸) 에만
+//  - 게임 전용(실제 장소 없음): 이름에 동네가 있으면 그 동네 경위도, 없으면 anchor 랜드마크 옆 (지금 상대 위치 유지)
+//  - westOfBridge: 그 한강 다리 진입로 동쪽 가장자리에서 gap 칸 띄워 부지 서쪽 끝을 맞춤 (서울숲 → 성수대교 북단 동쪽)
+//  크기·모양·출입구는 seoulMap.js LANDMARKS 그대로 · 크기 배율은 다음 단계
+export const LANDMARK_SITES = Object.freeze({
+  // 강북 도심
+  gyeongbok: { name: '경복궁 근정전', lon: 126.9770, lat: 37.5796 },
+  bugak: { name: '북악 팔각정', lon: 126.9817, lat: 37.6010, dz: -1 },
+  gwanghwamun: { name: '광화문광장', lon: 126.9769, lat: 37.5725, dz: 3.6, fixed: true }, // 경복궁 정문(남쪽 끝) 바로 남쪽으로 (실제처럼 궁 앞에 이어짐)
+  heunginjimun: { name: '흥인지문', lon: 127.0098, lat: 37.5711, dx: -2, dz: -3 },
+  ddp: { name: 'DDP', lon: 127.0096, lat: 37.5664 },
+  sungnyemun: { name: '숭례문', lon: 126.9752, lat: 37.5600, dx: 3.5 },
+  namsan: { name: 'N서울타워', lon: 126.9882, lat: 37.5512 },
+  museum: { name: '국립중앙박물관', lon: 126.9804, lat: 37.5240 },
+  dongnimmun: { name: '독립문', lon: 126.9597, lat: 37.5726, dx: -0.5, dz: 3.5 },
+  myeongdong: { name: '명동', lon: 126.9857, lat: 37.5636, dz: 2 },
+  itaewon: { name: '이태원', lon: 126.9946, lat: 37.5345, dx: 0.5 },
+  // 성동·광진
+  seoulforest: { name: '서울숲', lon: 127.0374, lat: 37.5444, westOfBridge: '성수대교', gap: 1, dx: 0.5 },
+  seongsu: { name: '성수동 카페거리', lon: 127.0560, lat: 37.5440 },
+  childrenpark: { name: '어린이대공원', lon: 127.0817, lat: 37.5480 },
+  // 강북 북부
+  gyeongdong: { name: '경동시장', lon: 127.0390, lat: 37.5800 },
+  rosepark: { name: '중랑 장미공원', lon: 127.0710, lat: 37.6055, dx: 4, dz: -2.5 },
+  korea_univ: { name: '고려대', lon: 127.0262, lat: 37.5896 },
+  april19: { name: '4·19민주묘지', lon: 127.0003, lat: 37.6474 },
+  changpowon: { name: '서울창포원', lon: 127.0475, lat: 37.6890, dx: -0.5, dz: 1 },
+  hwarangdae: { name: '화랑대 철도공원', lon: 127.0855, lat: 37.6197 },
+  eunpyeong_hanok: { name: '은평한옥마을', lon: 126.9333, lat: 37.6390 },
+  license: { name: '도봉운전면허시험장', lon: 127.0472, lat: 37.6675, dx: -7.5, dz: 5 },
+  // 마포·서부
+  karaoke: { name: '홍대 코인노래방', lon: 126.9237, lat: 37.5563, dx: -3, dz: 2.5 },
+  worldcup: { name: '서울월드컵경기장', lon: 126.8972, lat: 37.5683 },
+  botanic: { name: '서울식물원', lon: 126.8345, lat: 37.5695 },
+  gimpo: { name: '김포공항 국내선', lon: 126.8027, lat: 37.5584, dx: -0.5 },
+  mokdong: { name: '목동', lon: 126.8746, lat: 37.5263, dx: 1, dz: -1.5 },
+  gocheok: { name: '고척스카이돔', lon: 126.8671, lat: 37.4982, dx: -1.5, dz: -0.5 },
+  gasan: { name: '가산디지털단지', lon: 126.8826, lat: 37.4812, dx: 3.5, dz: -2.5 },
+  assembly: { name: '국회의사당', lon: 126.9140, lat: 37.5318 },
+  b63: { name: '63빌딩', lon: 126.9402, lat: 37.5199, dx: -1.5 },
+  noryangjin: { name: '노량진수산시장', lon: 126.9369, lat: 37.5131, dx: -3.5, dz: 4 },
+  snu: { name: '서울대 정문', lon: 126.9512, lat: 37.4660 },
+  // 강남·서초·송파·강동
+  artscenter: { name: '예술의전당', lon: 127.0137, lat: 37.4787, dz: 0.5 },
+  coex: { name: '코엑스', lon: 127.0590, lat: 37.5115 },
+  bongeunsa: { name: '봉은사', lon: 127.0573, lat: 37.5150, dx: -4, dz: -4 },
+  gangnamstn: { name: '강남역', lon: 127.0276, lat: 37.4979 },
+  ballpark: { name: '잠실야구장', lon: 127.0719, lat: 37.5122 },
+  lotte: { name: '롯데월드타워', lon: 127.1025, lat: 37.5125, dx: 3, dz: -2 },
+  seokchon: { name: '석촌호수', lon: 127.1040, lat: 37.5095, dz: 1 },
+  olympic: { name: '올림픽공원', lon: 127.1214, lat: 37.5207 },
+  amsa: { name: '암사동 유적', lon: 127.1302, lat: 37.5602 },
+  // 한강 위
+  nodeul: { name: '노들섬', lon: 126.9585, lat: 37.5176 },
+  sebitseom: { name: '세빛섬', lon: 126.9954, lat: 37.5115 },
+  // 게임 전용 · 이름에 동네가 있는 곳: 그 동네
+  clinic: { name: '압구정 로데오 (압구정 성형외과)', lon: 127.0400, lat: 37.5270, dx: 2.5, dz: 4 },
+  boutique: { name: '성수동 (성수 편집샵)', lon: 127.0600, lat: 37.5445, dx: 2.5 },
+  salon: { name: '홍대 (홍대 헤어살롱)', lon: 126.9245, lat: 37.5530, dx: 2, dz: 0.5 },
+  clawshop: { name: '홍대 (홍대 인형뽑기)', lon: 126.9215, lat: 37.5552, dx: -1.5, dz: -3.5 },
+  furniture: { name: '학동 가구거리 (논현 가구점)', lon: 127.0300, lat: 37.5160, dx: -2, dz: 1.5 },
+  cafe_curve: { name: '성수 (스타벅스 커브 DT)', lon: 127.0560, lat: 37.5475, dx: 0.5, dz: -3.5 },
+  cafe_timber: { name: '은평 (스타벅스 팀버 DT)', lon: 126.9333, lat: 37.6355, dx: 5, dz: 3.5 },
+  cafe_garden: { name: '마곡 (스타벅스 가든 DT)', lon: 126.8345, lat: 37.5660, dz: 2 },
+  // 게임 전용 · 이름에 동네가 없는 곳: 가까운 랜드마크 옆 (지금 상대 위치)
+  coopsite: { name: '협동 공사 현장', anchor: 'gwanghwamun', dx: -2.5, dz: 0.5 },
+  myhome: { name: '내 집', anchor: 'heunginjimun' },
+  bank: { name: '서울섬 은행', anchor: 'b63' },
+  cardealer: { name: '부릉부릉 자동차 매장', anchor: 'license', dx: -3.5, dz: 3.5 },
+});

@@ -6,6 +6,7 @@ import { NX, NZ, NX0, NZ0, HX, HZ, T, WK, ZN, EX, RC, geo, geoRaw, W, WXZ, WORLD
 import { planTransport } from './transportPlan.js';
 import { isRoadSpeedTile, surfaceKind } from './roadPlan.js';
 import { CAFE_SITES } from './buildingAssets.js';
+import { LANDMARK_SITES } from '../data/landmarkSites.js';
 import { paintFarmIsland } from './farmIsland.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
 
@@ -138,6 +139,27 @@ export const STYLE_RECTS = [
 const EXPRESS_MIN = Math.round(W(24)); // 이보다 짧게 끊긴 강변도로 조각(작은 섬 둘레 등)은 만들지 않음
 const HAN_WIDEN = 1;
 export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차선) · 인도 1
+// 실제 위치로 옮김 (src/data/landmarkSites.js): 경위도 → geo · 다리 동쪽 규칙 · 개별 보정 dx·dz · 게임 전용은 anchor 옆
+//  x0·z0(넓히기 전 좌표)는 그대로 → nearLandmark 로 붙인 자리(NPC·과일·스폰)도 랜드마크가 옮겨 간 만큼 같이 옮겨짐
+{
+  const bridgeEastEdge = (name) => { const [bn, lon, lat, offsetX = 0] = BRIDGES.find((b) => b[0] === name); const [bx] = geoRaw(lon, lat); return Math.floor(bx + HX) + Math.round(W(offsetX)) - 2 + BRIDGE_W - HX; };
+  const moved = new Map();
+  const place = (L) => {
+    const s = LANDMARK_SITES[L.id];
+    if (!s || s.anchor) return null;
+    let [x, z] = geo(s.lon, s.lat);
+    if (s.westOfBridge) x = bridgeEastEdge(s.westOfBridge) + (s.gap ?? 1) + L.hw;
+    return [x + (s.dx || 0), z + (s.dz || 0)];
+  };
+  for (const L of LANDMARKS) { const p = place(L); if (p) moved.set(L.id, p); }
+  for (const L of LANDMARKS) {
+    const s = LANDMARK_SITES[L.id];
+    if (s?.anchor) { const A = LANDMARKS.find((a) => a.id === s.anchor), [ax, az] = moved.get(A.id); moved.set(L.id, [ax + (L.x - A.x) + (s.dx || 0), az + (L.z - A.z) + (s.dz || 0)]); }
+  }
+  // 부지 서쪽·북쪽 끝을 칸 경계에 맞춤 (끝이 칸 중간이면 그 칸까지 부지로 칠해져 바로 밖의 출입구가 부지 안에 들어감)
+  const snap = (c, h) => Math.round(c - h) + h;
+  for (const L of LANDMARKS) { const p = moved.get(L.id); if (p) { L.x = L.island || L.inRiver ? p[0] : snap(p[0], L.hw); L.z = L.island || L.inRiver ? p[1] : snap(p[1], L.hd); } }
+}
 // 북악스카이웨이 길 (x, z) — 북악산 숲 속 고갯길 (팔각정은 잘 보이게 경복궁 동쪽으로 옮김)
 export const SKYWAY = [[-5.6, -23.2], [-4.2, -25.6], [-2.0, -26.2], [-0.8, -27.6], [1.0, -27.5], [5.8, -27.5], [7.2, -28.8], [9.0, -29.2], [10.6, -27.4], [12.6, -26.6], [14.6, -28.0], [16.8, -27.6]].map(WXZ);      // 한강을 양쪽으로 이만큼(칸) 넓힘
 
