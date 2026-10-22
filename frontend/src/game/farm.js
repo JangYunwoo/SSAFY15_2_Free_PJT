@@ -1,6 +1,7 @@
 // ============================================================
 //  🌱 농장섬 텃밭 · 농부 보리 (docs/designs/farming-mvp.md §5)
-//  - 텃밭은 농장 빌딩 안 층마다 있다 (farmTowerInterior.js). 여기는 내 텃밭 데이터(서버 /me/farms) · 칸 E · 분양받기 · 농부
+//  - 텃밭은 농장 빌딩 층(야외 테라스, farmTowerInterior.js)에 있다. 여기는 내 텃밭 데이터(서버 /me/farms) · 칸 E · 농부
+//  - 분양 · 넓히기 · 씨앗 · 작물 팔기는 농장섬 농장 상점(farmShop.js · FarmShop.jsx), 폰 농장 앱은 보기만
 //  - 작물 모형 plotModel: 빈 흙 · 새싹 · 자라는 중 · 다 자람(작물별), 물 필요 💧 · 수확 ✨
 //  - 칸 앞 E: 심기(씨앗이 한 종류면 바로, 여러 종류면 폰 농장 앱에서 고르기) · 물주기 · 거두기
 //  - 다시 부르기: 섬에 들어올 때 · 농부 근처에 올 때(10초에 한 번까지) · 가장 이른 다음 단계 시각에 한 번 · 폰에서 바꿨을 때
@@ -13,14 +14,13 @@ import { sfx } from './sfx.js';
 import { Villager } from './npcs.js';
 import { npcLook } from './character.js';
 import { farmApi } from '../api/farmApi.js';
-import { CROP, CROPS, FARM_RULES } from '../data/catalog.js';
+import { CROP, CROPS } from '../data/catalog.js';
 import { onFarmIsland, FARMER_SPOT, FARM_TOWER_DOOR } from './farmIsland.js';
 import { plotState, farmerLine, clockSkew, earliestReady, leftText, josa } from './farmView.js';
 
 const REFRESH_GAP_MS = 10_000;     // 섬 진입 · 농부 근처 다시 부르기 간격
 const NEAR_FARMER = 5;
 const CROP_SCALE = 1.6;          // 작물 모형 크기 (실내 카메라에서도 잘 보이게 — 칸보다 살짝 커도 됨, 흙두둑은 칸 크기)
-export const PLOT_REACH = 0.9;   // 칸 간격 0.7 ~ 0.8 이라 이웃 칸과 겹쳐도 가까운 쪽이 잡힘
 
 export const FARMER = {
   name: '농부 보리', tag: '#6E9E3A',
@@ -75,35 +75,36 @@ function ripe(g, code) {
 }
 
 /**
- * 칸 하나의 모형: 흙두둑 + 작물 + 물방울/반짝이. cell: { x, z, w, d } (그 장면 좌표)
+ * 칸 하나의 모형: 흙두둑 + 작물 + 물방울/반짝이. cell: { x, z, w, d, y? } (그 장면 좌표) · scale: 작물 크기
  *  → { group, markers: [{ mesh, kind: 'drop'|'spark', x, z }] } — 마커는 animateMarkers 로 움직임
  */
-export function plotModel(plot, cell) {
-  const g = new THREE.Group(); g.position.set(cell.x, 0, cell.z);
+export function plotModel(plot, cell, scale = CROP_SCALE) {
+  const g = new THREE.Group(); g.position.set(cell.x, cell.y || 0, cell.z);
   part(G.mound, M.soil(), 0, 0.03, 0, cell.w * 0.82, 1, cell.d * 0.82, g);
   const markers = [];
   if (!plot) return { group: g, markers };
   const st = plotState(plot);
-  const c = new THREE.Group(); c.scale.setScalar(CROP_SCALE); g.add(c);
+  const c = new THREE.Group(); c.scale.setScalar(scale); g.add(c);
   if (st.kind === 'sprout') sprout(c, 1);
   else if (st.kind === 'growing') { const h = 1 + (plot.stage / Math.max(1, plot.stages)) * 1.6; sprout(c, h); part(G.stem, M.dark(), 0, 0.1 * h, 0, 1, 0.2 * h, 1, c); }
   else if (st.kind === 'ripe') ripe(c, plot.cropCode);
   else if (st.kind === 'unknown') sprout(c, 0.7);
-  if (st.water) markers.push({ mesh: part(G.drop, M.water(), 0, 0.8, 0, 1.4, 1.8, 1.4, g), kind: 'drop', x: cell.x, z: cell.z });
-  if (st.kind === 'ripe') markers.push({ mesh: part(G.spark, M.gold(), 0, 0.9, 0, 1.4, 1.4, 1.4, g), kind: 'spark', x: cell.x, z: cell.z });
+  const k = scale / CROP_SCALE; // 물방울 · 반짝이도 작물 크기에 맞춰 (높이는 animateMarkers 가 mk.y0 기준으로 흔듦)
+  if (st.water) markers.push({ mesh: part(G.drop, M.water(), 0, 0.8 * k, 0, 1.4 * k, 1.8 * k, 1.4 * k, g), kind: 'drop', x: cell.x, z: cell.z, y0: 0.8 * k });
+  if (st.kind === 'ripe') markers.push({ mesh: part(G.spark, M.gold(), 0, 0.9 * k, 0, 1.4 * k, 1.4 * k, 1.4 * k, g), kind: 'spark', x: cell.x, z: cell.z, y0: 0.9 * k });
   return { group: g, markers };
 }
 
 /** 물방울은 위아래로, 반짝이는 돌면서 */
 export function animateMarkers(markers, t) {
   for (const mk of markers) {
-    if (mk.kind === 'drop') mk.mesh.position.y = 0.8 + Math.sin(t * 3 + mk.x) * 0.07;
-    else { mk.mesh.rotation.y = t * 2; mk.mesh.position.y = 0.9 + Math.sin(t * 2.4 + mk.z) * 0.06; }
+    if (mk.kind === 'drop') mk.mesh.position.y = mk.y0 + Math.sin(t * 3 + mk.x) * 0.07;
+    else { mk.mesh.rotation.y = t * 2; mk.mesh.position.y = mk.y0 + Math.sin(t * 2.4 + mk.z) * 0.06; }
   }
 }
 
 export class FarmField {
-  // hooks: { talk(dialog), openFarmApp(extra), enterTower(door), arrived(), changed(), claimed(r), coins(balance) } — 엔진 쪽 창 · 장면
+  // hooks: { talk(dialog), openFarmApp(), pickSeed({ farmId, slot }), enterTower(door), arrived(), changed(), claimed(r) } — 엔진 쪽 창 · 장면
   constructor({ world, save, hooks }) {
     this.world = world; this.save = save; this.hooks = hooks;
     this.data = null;          // 서버 /me/farms 마지막 응답
@@ -193,8 +194,8 @@ export class FarmField {
 
   plant(farm, plot) {
     const have = CROPS.filter((c) => (this.data.inventory?.[c.seedItem] || 0) > 0);
-    if (!have.length) { sfx.miss(); toast('씨앗이 없어요 · 폰 농장 앱 씨앗 가게에서 살 수 있어요'); this.refresh(true); return; }
-    if (have.length > 1) { sfx.click(); this.hooks.openFarmApp({ plant: { farmId: farm.farmId, slot: plot.slot } }); return; }
+    if (!have.length) { sfx.miss(); toast('씨앗이 없어요 · 농장섬 광장 옆 농장 상점에서 살 수 있어요'); this.refresh(true); return; }
+    if (have.length > 1) { sfx.click(); this.hooks.pickSeed({ farmId: farm.farmId, slot: plot.slot }); return; }
     const crop = have[0];
     this.act(() => farmApi.plant(farm.farmId, plot.slot, crop.code), () => { sfx.click(); toast(`${crop.icon} ${josa(crop.name, '을', '를')} 심었어요 · 이제 물을 주세요`); });
   }
@@ -203,15 +204,6 @@ export class FarmField {
     const crop = CROP[plot.cropCode];
     if (r.rare) { sfx.gold(); toast(`${crop?.icon || ''} ${josa(crop?.name || '작물', '과', '와')} ${crop?.rare?.icon || ''} ${josa(crop?.rare?.name || '희귀 작물', '을', '를')} 거뒀어요!`); }
     else { sfx.coin(); toast(`${crop?.icon || ''} ${josa(crop?.name || '작물', '을', '를')} 거뒀어요!`); }
-  }
-
-  /** 텃밭 분양받기 (빈 칸 중 가장 아래, 다 찼으면 위층에 새 칸) */
-  claim() {
-    this.act(() => farmApi.claim(), (r) => {
-      sfx.coin(); this.hooks.coins?.(r.coinBalance); this.hooks.claimed?.(r);
-      toast(`🌱 ${josa(r.farm.name, '을', '를')} 분양받았어요 · 엘리베이터로 ${r.farm.floor}층에 가 보세요`);
-      this.refresh(true);
-    });
   }
 
   async act(call, done) {
@@ -228,10 +220,10 @@ export class FarmField {
     if (!action) { this.hooks.talk(base); return; }
     this.hooks.talk({
       ...base,
-      choices: [action === 'claim' ? `텃밭 분양받기 (${FARM_RULES.lotPrice.toLocaleString()}벨)` : '농장 앱 열기', '괜찮아요'],
+      choices: ['폰으로 내 텃밭 보기', '괜찮아요'],
       onChoose: (c) => {
         if (c !== 'yes') { toast('또 놀러 오라구먼!'); return; }
-        if (action === 'claim') this.claim(); else this.hooks.openFarmApp();
+        this.hooks.openFarmApp();
       },
     });
     if (!this.data) this.refresh(true);

@@ -37,6 +37,11 @@ export const FARM_TOWER_YARD = Object.freeze({
 // 출입구 E 자리(정면 벽 바로 앞)와 나왔을 때 서는 자리
 export const FARM_TOWER_DOOR = Object.freeze({ x: FARM_TOWER.x, z: FARM_TOWER.z - FARM_TOWER.d / 2 - 0.6, retZ: FARM_TOWER.z - FARM_TOWER.d / 2 - 1.6 });
 
+// 농장 상점 (분양 · 넓히기 · 씨앗 · 작물 팔기): 광장 서쪽, 정면(출입구)이 광장 쪽(+x)
+export const FARM_SHOP = Object.freeze({ x: FARM_PLAZA.x0 - 6, z: (FARM_PLAZA.z0 + FARM_PLAZA.z1) / 2, w: 6, d: 5, h: 3 });
+export const FARM_SHOP_YARD = Object.freeze({ x0: FARM_SHOP.x - FARM_SHOP.w / 2 - 1.5, x1: FARM_PLAZA.x0, z0: FARM_SHOP.z - FARM_SHOP.d / 2 - 1.5, z1: FARM_SHOP.z + FARM_SHOP.d / 2 + 1.5 });
+export const FARM_SHOP_DOOR = Object.freeze({ x: FARM_SHOP.x + FARM_SHOP.w / 2 + 0.7, z: FARM_SHOP.z, retX: FARM_SHOP.x + FARM_SHOP.w / 2 + 1.9 });
+
 const inRect = (r, x, z) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1;
 // 길: 선착장 → 광장 → 빌딩 마당
 const PATHS = [
@@ -46,7 +51,7 @@ const PATHS = [
 export function farmIslandTile(x, z) {
   const { x: cx, z: cz, rx, rz } = FARM_ISLAND;
   if (inRect(FARM_PLAZA, x, z)) return { tile: T.PLAZA, zone: ZN.LANDMARK };
-  if (inRect(FARM_TOWER_YARD, x, z)) return { tile: T.PLAZA, zone: ZN.LANDMARK };
+  if (inRect(FARM_TOWER_YARD, x, z) || inRect(FARM_SHOP_YARD, x, z)) return { tile: T.PLAZA, zone: ZN.LANDMARK };
   if (PATHS.some((r) => inRect(r, x, z))) return { tile: T.PATH, zone: ZN.NONE };
   return { tile: Math.hypot((x - cx) / rx, (z - cz) / rz) > 0.85 ? T.SAND : T.GRASS, zone: ZN.NONE };
 }

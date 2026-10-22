@@ -1619,6 +1619,10 @@ body:has(#garage) #phoneBtn { display: none; }
 .farm-sell .farm-actions { grid-column: 2 / -1; justify-content: flex-start; margin-top: 6px; }
 .farm-sell b small { grid-column: auto; }
 .farm-empty .btn { margin-top: 4px; }
+.farm-lot { display: flex; flex-direction: column; gap: 6px; }
+.farm-lot-head { cursor: default; }
+.farm-pick-title { font-weight: var(--weight); text-align: center; }
+.farm-readonly .farm-plot { cursor: default; }
 .blaster-editor { position: absolute; pointer-events: auto; left: 24px; top: 90px; width: min(560px, 47vw); max-height: calc(100dvh - 160px); overflow-y: auto; text-align: left; padding: 22px; box-sizing: border-box; }
 .blaster-eyebrow { display: block; color: #3d7b9b; font-size: 12px; letter-spacing: 2px; font-weight: bold; }
 .blaster-editor h2 { margin: 7px 0; font-size: 24px; }

@@ -82,12 +82,12 @@ export function plotPrompt(plot, now) {
 
 /**
  * 농부 보리 대사 한 줄과 선택지. state: { member, loaded, farms, inventory, now }
- *  action: 'farm'(농장 앱) · 'claim'(텃밭 분양받기) · null
+ *  action: 'farm'(폰 농장 앱으로 내 텃밭 보기) · null — 분양 · 씨앗은 농장 상점에서
  */
 export function farmerLine({ member, loaded, farms = [], inventory = {}, now = Date.now() }) {
   if (!member) return { line: '텃밭 일은 로그인한 주민만 할 수 있구먼.\n로그인하고 다시 오면 밭 가꾸는 법을 알려 주지.', action: null };
   if (!loaded) return { line: '텃밭 일은 꾸준함이 제일이여.', action: 'farm' };
-  if (!farms.length) return { line: '저 농장 빌딩에서 텃밭을 분양해 주고 있어.\n받으면 바로 4칸짜리 밭이 생긴다구먼.', action: 'claim' };
+  if (!farms.length) return { line: '광장 옆 농장 상점에서 텃밭을 분양해 주고 있어.\n받으면 저 농장 빌딩에 4칸짜리 밭이 생긴다구먼.', action: null };
   let water = 0, ripe = 0, planted = 0, next = null;
   for (const f of farms) for (const p of f.plots) {
     if (p.cropCode) planted++;
@@ -98,6 +98,6 @@ export function farmerLine({ member, loaded, farms = [], inventory = {}, now = D
   if (water) return { line: `물 줘야 하는 칸이 ${water}개 있구먼.\n칸 앞에서 E를 누르면 물을 줄 수 있어.`, action: 'farm' };
   if (planted && next != null) return { line: `다음 단계까지 ${leftText(next - now)} 남았구먼.\n조금만 기다려 봐.`, action: 'farm' };
   const seeds = CROPS.reduce((n, c) => n + (inventory[c.seedItem] || 0), 0);
-  if (!seeds) return { line: '씨앗이 없구먼.\n폰 농장 앱 씨앗 가게에서 살 수 있어.', action: 'farm' };
+  if (!seeds) return { line: '씨앗이 없구먼.\n광장 옆 농장 상점에서 살 수 있어.', action: null };
   return { line: '씨앗을 심어 볼까?\n빈 칸 앞에서 E를 누르면 돼.', action: 'farm' };
 }

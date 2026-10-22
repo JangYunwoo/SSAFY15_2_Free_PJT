@@ -344,7 +344,7 @@ class FarmApiTest {
         String k = key();
         var got = a.claim(k, 201);
         assertThat(got.path("farm").path("lotNo").asInt()).isEqualTo(expected);
-        assertThat(got.path("farm").path("floor").asInt()).isEqualTo((expected - 1) / 4 + 1);
+        assertThat(got.path("farm").path("floor").asInt()).isEqualTo((expected - 1) / 16 + 1);
         assertThat(got.path("farm").path("plotCount").asInt()).isEqualTo(4);
         assertThat(got.path("price").asLong()).isEqualTo(500);
         assertThat(a.balance()).isEqualTo(500);
@@ -374,12 +374,12 @@ class FarmApiTest {
         assertThat(lot).as("빈 칸이 없으면 다음 번호").isEqualTo(before + 1);
         var parcel = db.sql("SELECT pp.parcel_code, pp.name, pp.base_price, pp.property_class FROM farm_lots fl JOIN property_parcels pp ON pp.id = fl.parcel_id WHERE fl.lot_no=?")
             .param(lot).query((rs, i) -> List.of(rs.getString(1), rs.getString(2), rs.getLong(3), rs.getString(4))).single();
-        int floor = (lot - 1) / 4 + 1;
-        assertThat(parcel).containsExactly("FARMTOWER-%04d".formatted(lot), "농장 빌딩 " + floor + "층 " + ((lot - 1) % 4 + 1) + "번 텃밭", 500L, "FARM");
+        int floor = (lot - 1) / 16 + 1;
+        assertThat(parcel).containsExactly("FARMTOWER-%04d".formatted(lot), "농장 빌딩 " + floor + "층 " + ((lot - 1) % 16 + 1) + "번 텃밭", 500L, "FARM");
 
         var view = owner.floor(floor);
         assertThat(view.path("floors").asInt()).isEqualTo(floor);
-        assertThat(view.path("lotsPerFloor").asInt()).isEqualTo(4);
+        assertThat(view.path("lotsPerFloor").asInt()).isEqualTo(16);
         final User me = owner;
         assertThat(view.path("lots")).anySatisfy(l -> {
             assertThat(l.path("lotNo").asInt()).isEqualTo(lot);

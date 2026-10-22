@@ -83,7 +83,7 @@ public class CropCatalog {
         check(rules.expandStep() >= 1 && (rules.maxPlots() - rules.basePlots()) % rules.expandStep() == 0, "farm.expandStep 으로 maxPlots 에 딱 닿아야 해요");
         check(rules.expandPriceUnit() > 0, "farm.expandPriceUnit 은 0 보다 커야 해요");
         check(rules.lotPrice() > 0, "farm.lotPrice 는 0 보다 커야 해요");
-        check(rules.lotsPerFloor() >= 1 && rules.lotsPerFloor() <= 8, "farm.lotsPerFloor 는 1 ~ 8 이어야 해요");
+        check(rules.lotsPerFloor() >= 1 && rules.lotsPerFloor() <= 16, "farm.lotsPerFloor 는 1 ~ 16 이어야 해요");
 
         check(root.path("crops").isArray() && !root.path("crops").isEmpty(), "crops 가 비어 있어요");
         for (JsonNode n : root.path("crops")) {

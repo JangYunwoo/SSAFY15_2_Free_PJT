@@ -79,7 +79,7 @@ class FarmMigrationTest {
     }
 
     @Test
-    void v58_numbers_the_eight_island_parcels_as_farm_tower_lots_one_to_eight() {
+    void v58_numbers_the_eight_island_parcels_as_first_floor_lots_one_to_eight() {
         List<Map<String, Object>> rows = jdbc.queryForList("""
             SELECT fl.lot_no, pp.parcel_code, pp.name FROM farm_lots fl JOIN property_parcels pp ON pp.id = fl.parcel_id
             WHERE pp.parcel_code LIKE 'FARMISLAND-F%' ORDER BY fl.lot_no""");
@@ -88,7 +88,7 @@ class FarmMigrationTest {
             .containsExactly("FARMISLAND-F01", "FARMISLAND-F02", "FARMISLAND-F03", "FARMISLAND-F04",
                              "FARMISLAND-F05", "FARMISLAND-F06", "FARMISLAND-F07", "FARMISLAND-F08");
         assertThat(rows.get(0).get("name")).isEqualTo("농장 빌딩 1층 1번 텃밭");
-        assertThat(rows.get(5).get("name")).isEqualTo("농장 빌딩 2층 2번 텃밭");
+        assertThat(rows.get(5).get("name")).isEqualTo("농장 빌딩 1층 6번 텃밭");
         UUID f01 = jdbc.queryForObject("SELECT id FROM property_parcels WHERE parcel_code = 'FARMISLAND-F01'", UUID.class);
         assertThatThrownBy(() -> jdbc.update("INSERT INTO farm_lots (lot_no, parcel_id) VALUES (9999, ?)", f01))
             .as("한 필지는 번호 하나").isInstanceOf(DataIntegrityViolationException.class);

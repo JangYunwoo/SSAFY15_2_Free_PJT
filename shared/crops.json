@@ -5,7 +5,7 @@
     "expandStep": 2,
     "expandPriceUnit": 200,
     "lotPrice": 500,
-    "lotsPerFloor": 4
+    "lotsPerFloor": 16
   },
   "crops": [
     {

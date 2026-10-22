@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { SeoulMap, T, WK, ZN, NX, NZ, HX, HZ, W, GANGWON_ISLAND, onGangwonIsland, GANGDONG_PIER_TARGET } from '../src/game/seoulMap.js';
 import { RIVER_D } from '../src/game/mapConst.js';
 import { isNortheastSeaTile } from '../src/game/gangwonNav.js';
-import { FARM_ISLAND, FARM_PIER, FARM_PLAZA, FARM_TOWER, FARM_TOWER_YARD, FARM_TOWER_DOOR, FARMER_SPOT, onFarmIsland, isFarmSeaTile } from '../src/game/farmIsland.js';
+import { FARM_ISLAND, FARM_PIER, FARM_PLAZA, FARM_TOWER, FARM_TOWER_YARD, FARM_TOWER_DOOR, FARM_SHOP, FARM_SHOP_YARD, FARM_SHOP_DOOR, FARMER_SPOT, onFarmIsland, isFarmSeaTile } from '../src/game/farmIsland.js';
 import { islandPierLayout } from '../src/game/islandPier.js';
 import { cabPlaces } from '../src/game/cabDestinations.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
@@ -111,9 +111,23 @@ test('regular taxi search hides the farm island but keeps mainland piers', () =>
   assert.deepEqual(places.map((place) => place.name), ['서울 은행', '강동 선착장']);
 });
 
+test('the farm shop sits west of the plaza with its door facing the plaza', () => {
+  const { land, stream } = groundMasks(m);
+  const { x0, x1, z0, z1 } = FARM_SHOP_YARD;
+  for (const [cx, cz] of [[FARM_SHOP.x, FARM_SHOP.z], [x0 + 0.5, z0 + 0.5], [x1 - 0.5, z1 - 0.5]]) {
+    assert.equal(m.tile[at(cx, cz)], T.PLAZA, `shop yard ${cx},${cz}`);
+    assert.equal(m.zone[at(cx, cz)], ZN.LANDMARK, 'no trees grow around the shop');
+  }
+  for (const [cx, cz] of [[x0, z0], [x0, z1]]) assert.ok(Math.hypot((cx - x) / rx, (cz - z) / rz) < 0.85, 'the shop yard sits inside the beach');
+  assert.ok(FARM_SHOP.x + FARM_SHOP.w / 2 < FARM_PLAZA.x0 && FARM_SHOP_DOOR.x > FARM_SHOP.x + FARM_SHOP.w / 2, 'door on the plaza-facing (east) wall');
+  assert.ok(FARM_SHOP.z + FARM_SHOP.d / 2 < FARM_TOWER_YARD.z0, 'the shop stays north of the tower yard');
+  for (const [px, pz] of [[FARM_SHOP_DOOR.x, FARM_SHOP_DOOR.z], [FARM_SHOP_DOOR.retX, FARM_SHOP_DOOR.z]]) assert.equal(surfacePassable(m, land, stream, px, pz, 0.3, false), true, 'door spots are walkable');
+});
+
 test('the farmer stands on the walkable plaza clear of the tower', () => {
   const { land, stream } = groundMasks(m);
   assert.equal(surfacePassable(m, land, stream, FARMER_SPOT.x, FARMER_SPOT.z, 0.3, false), true, 'farmer stands on walkable plaza');
   assert.equal(m.tile[at(FARMER_SPOT.x, FARMER_SPOT.z)], T.PLAZA);
   assert.ok(Math.hypot(FARMER_SPOT.x - FARM_TOWER_DOOR.x, FARMER_SPOT.z - FARM_TOWER_DOOR.z) > 4, 'talking to the farmer never grabs the tower door');
+  assert.ok(Math.hypot(FARMER_SPOT.x - FARM_SHOP_DOOR.x, FARMER_SPOT.z - FARM_SHOP_DOOR.z) > 4, 'or the shop door');
 });
