@@ -17,7 +17,9 @@ public final class VehicleImageJobDtos {
 
     // --- 사용자 ---------------------------------------------------------------
 
-    public record AnalyzeRequest(UUID fileId, UUID vehicleAssetId, String templateCode, Integer templateVersion) {
+    /** rightsConfirmed: 사용자가 이 사진을 올릴 권리가 있다고 확인함 (true 여야 접수) */
+    public record AnalyzeRequest(UUID fileId, UUID vehicleAssetId, String templateCode, Integer templateVersion,
+            Boolean rightsConfirmed) {
     }
 
     public record JobAccepted(UUID jobId, String status, int attempt) {

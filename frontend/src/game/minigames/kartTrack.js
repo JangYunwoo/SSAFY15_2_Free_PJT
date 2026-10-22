@@ -16,12 +16,13 @@ const GATE_WINDOW = 30; // gate 교차 때 카트의 추적 샘플이 gate 에�
 
 const wrap = (i, n) => ((i % n) + n) % n;
 
-export function buildTrack(shape = TRACK_SHAPE) {
+// def: 트랙 정의(kartTracks.js · shared/kart-tracks.json)의 중심선 제어점·출발 위치. 없으면 기존 초보 코스
+export function buildTrack(shape = TRACK_SHAPE, { ctrl = CTRL, startNear = START_NEAR, id = 'rookie' } = {}) {
   const N = shape.samples;
-  const curve = new CatmullRomCurve3(CTRL.map(([x, z]) => new Vector3(x, 0, z)), true, 'centripetal');
+  const curve = new CatmullRomCurve3(ctrl.map(([x, z]) => new Vector3(x, 0, z)), true, 'centripetal');
   const raw = curve.getSpacedPoints(N).slice(0, N).map((p) => ({ x: p.x, z: p.z }));
   let k0 = 0;
-  raw.forEach((p, i) => { if (Math.hypot(p.x - START_NEAR.x, p.z - START_NEAR.z) < Math.hypot(raw[k0].x - START_NEAR.x, raw[k0].z - START_NEAR.z)) k0 = i; });
+  raw.forEach((p, i) => { if (Math.hypot(p.x - startNear.x, p.z - startNear.z) < Math.hypot(raw[k0].x - startNear.x, raw[k0].z - startNear.z)) k0 = i; });
   const pts = raw.slice(k0).concat(raw.slice(0, k0));
   const tan = pts.map((p, i) => {
     const a = pts[wrap(i + 1, N)], b = pts[wrap(i - 1, N)], dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz);
@@ -33,7 +34,7 @@ export function buildTrack(shape = TRACK_SHAPE) {
   const len = s[N];
   // 샘플마다 접선 방향 변화 (부호 있음, rad) — 곡률 = dTheta / 간격
   const dTheta = tan.map((t, i) => { const u = tan[wrap(i + 1, N)]; return Math.atan2(t.x * u.z - t.z * u.x, t.x * u.x + t.z * u.z); });
-  const track = { N, pts, tan, nrm, s, len, dTheta, shape };
+  const track = { id, N, pts, tan, nrm, s, len, dTheta, shape };
   // 순서형 gate: finish(0번) + non-finish 8개를 고르게. gate 선분은 벽에서 벽까지
   const gateAt = (index, id) => {
     const p = pts[index], n = nrm[index], w = shape.wall;

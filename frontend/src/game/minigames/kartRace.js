@@ -10,13 +10,13 @@ import { createKart, stepKart, resolveWall, speedOf, NO_INPUT, PHASE } from './k
 //  - 결정론: 같은 seed + 같은 입력 trace → 같은 checksum (개발·테스트 계약 · 사용자 replay 기능 아님)
 // ============================================================
 
-const GATES_PER_LAP = TRACK_SHAPE.checkpoints; // 8
-const UNITS_PER_LAP = GATES_PER_LAP + 1;        // progress 한 바퀴 = 9
+// 한 바퀴의 non-finish gate 수는 트랙마다 (지금 트랙은 모두 8). progress 한 바퀴 = gate 수 + 1
+const gatesPerLap = (track) => track.gates.length;
 
 let sharedTrack = null;
 export const defaultTrack = () => (sharedTrack ||= buildTrack());
 
-export function createRace({ seed = 1, hz = SIM_HZ, track = defaultTrack(), kartCount = 4, playerIds = [0], countdown = 0, duration = RACE.duration, laps = TRACK_SHAPE.laps, collisions = true, cfg = KART_PHYSICS, gridOrder = null } = {}) {
+export function createRace({ seed = 1, hz = SIM_HZ, track = defaultTrack(), kartCount = 4, playerIds = [0], countdown = 0, duration = RACE.duration, laps = track.shape.laps ?? TRACK_SHAPE.laps, collisions = true, cfg = KART_PHYSICS, gridOrder = null } = {}) {
   const poses = gridPoses(track, kartCount);
   const order = gridOrder || poses.map((_, i) => i); // order[slot] = kart id
   const karts = order.map((id, slot) => createKart({ id, isPlayer: playerIds.includes(id), pose: poses[slot], padCount: track.pads.length, cfg }))
@@ -46,13 +46,13 @@ export function progressOf(race, k) {
   if (!track.finish) return 0; // gate 없는 시험용 길
   if (!r.started) { // 출발선 뒤: -1 이상 0 미만 (출발선에 가까울수록 큼)
     const behind = ((L - k.s) % L + L) % L;
-    return -Math.min(0.9999, behind / (L - track.gateS[GATES_PER_LAP]));
+    return -Math.min(0.9999, behind / (L - track.gateS[gatesPerLap(track)]));
   }
   const acc = r.nextCheckpoint, a = track.gateS[acc], b = track.gateS[acc + 1];
   let rel = k.s - a;
   if (rel < -L / 2) rel += L; else if (rel > L / 2) rel -= L;
   const frac = Math.min(0.9999, Math.max(0, rel / (b - a)));
-  return r.lap * UNITS_PER_LAP + acc + frac;
+  return r.lap * (gatesPerLap(track) + 1) + acc + frac;
 }
 
 function emit(race, ev) {
@@ -71,7 +71,7 @@ function judgeGates(race, k) {
     if (fin > 0) { r.started = true; r.lapStart = activeTime(race); r.lastGateTick = race.tick; emit(race, { type: 'start', kart: k.id }); }
     return;
   }
-  if (r.nextCheckpoint < GATES_PER_LAP) {
+  if (r.nextCheckpoint < gatesPerLap(track)) {
     const g = track.gates[r.nextCheckpoint];
     if (gateCrossing(g, prev, cur, k.trackIndex, N) > 0) {
       r.lastSafeCheckpoint = r.nextCheckpoint; r.nextCheckpoint++; r.checkpointCount++; r.lastGateTick = race.tick;
@@ -277,6 +277,7 @@ export function checksum(race) {
   let h = 0x811c9dc5;
   const mix = (n) => { const s = String(n); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } h ^= 44; h = Math.imul(h, 0x01000193) >>> 0; };
   mix(race.version); mix(race.seed); mix(race.hz); mix(race.tick); mix(race.activeTicks);
+  if (race.track.id && race.track.id !== 'rookie') mix(race.track.id); // 기존 초보 코스 checksum 은 그대로
   for (const k of race.karts) {
     mix(k.id); mix(q(k.position.x)); mix(q(k.position.z)); mix(q(k.velocity.x)); mix(q(k.velocity.z)); mix(q(k.heading)); mix(q(k.steer));
     mix(k.drift.phase); mix(q(k.drift.charge)); mix(q(k.boost.remaining)); mix(k.race.lap); mix(k.race.nextCheckpoint); mix(k.race.checkpointCount); mix(k.recovery.count);
@@ -286,7 +287,7 @@ export function checksum(race) {
 
 // 입력 trace: 바뀐 입력만 tick 과 함께 · pause/resume marker
 export function createTrace(race) {
-  return { version: race.version, seed: race.seed, hz: race.hz, inputs: [], markers: [], checksums: { initial: checksum(race), periodic: [], final: null } };
+  return { version: race.version, seed: race.seed, hz: race.hz, track: race.track.id ?? null, inputs: [], markers: [], checksums: { initial: checksum(race), periodic: [], final: null } };
 }
 const sameInput = (a, b) => !!a && !!b && a.throttle === b.throttle && a.brake === b.brake && a.steer === b.steer && !!a.drift === !!b.drift && !!a.recover === !!b.recover;
 export function recordInput(trace, tick, input) {
