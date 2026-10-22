@@ -231,6 +231,38 @@ class PropertyEconomyMigrationPostgresTest {
         } finally { drop(schema); }
     }
 
+    @Test void catalog_upgrade_preserves_owned_records_and_accrued_value() throws Exception {
+        String schema = "catalogmig_" + UUID.randomUUID().toString().replace("-", "");
+        flyway(schema, "47").migrate();
+        try (Connection c = source.getConnection()) {
+            String original = c.getSchema();
+            try {
+                c.setSchema(schema);
+                seedV26(c);
+                try (var sql = c.createStatement()) {
+                    sql.execute("UPDATE property_instances SET parcel_id=(SELECT id FROM property_parcels WHERE parcel_code='JONGNO-301'),property_type='PENTHOUSE',income_calculated_at=now()-interval '10 minutes' WHERE owned_asset_id='" + HOUSE + "'");
+                    sql.execute("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES ('30000000-0000-0000-0000-000000000099','PROPERTY','" + P1 + "','ACTIVE')");
+                    sql.execute("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price,income_calculated_at) SELECT '30000000-0000-0000-0000-000000000099',id,'STUDIO',2500,now()-interval '1 day' FROM property_parcels WHERE parcel_code='GARDEN-HOME'");
+                    sql.execute("INSERT INTO space_instances(id,property_asset_id) VALUES(gen_random_uuid(),'30000000-0000-0000-0000-000000000099')");
+                    sql.execute("INSERT INTO coin_transactions(player_id,amount,balance_after,reason_type) VALUES ('" + P1 + "',500,500,'MIGRATION_OPENING_BALANCE')");
+                }
+                Map<String,List<String>> before = new HashMap<>();
+                for (String table : List.of("players","owned_assets","space_instances","coin_transactions","asset_transfers"))
+                    before.put(table,rows(c,"SELECT to_jsonb(t)::text FROM " + table + " t ORDER BY 1"));
+                double oldValue=Double.parseDouble(rows(c,"SELECT EXTRACT(EPOCH FROM(now()-pi.income_calculated_at))*(pc.income_per_minute-pc.maintenance_per_minute)/60 FROM property_instances pi JOIN property_parcels pp ON pp.id=pi.parcel_id JOIN property_class_configs pc ON pc.property_class=pp.property_class WHERE pi.owned_asset_id='" + HOUSE + "'").get(0));
+
+                assertThat(flyway(schema,"48").migrate().migrationsExecuted).isEqualTo(1);
+
+                for (var entry : before.entrySet())
+                    assertThat(rows(c,"SELECT to_jsonb(t)::text FROM " + entry.getKey() + " t ORDER BY 1")).as(entry.getKey()).isEqualTo(entry.getValue());
+                double newValue=Double.parseDouble(rows(c,"SELECT EXTRACT(EPOCH FROM(now()-income_calculated_at))*28/60 FROM property_instances WHERE owned_asset_id='" + HOUSE + "'").get(0));
+                assertThat(newValue).as("accrued monetary progress survives the 25-to-28 rate cutover").isBetween(oldValue,oldValue+3);
+                assertThat(Double.parseDouble(rows(c,"SELECT EXTRACT(EPOCH FROM(now()-income_calculated_at)) FROM property_instances WHERE owned_asset_id='30000000-0000-0000-0000-000000000099'").get(0)))
+                        .as("a previously zero-income home receives no retroactive payout").isBetween(0.0,5.0);
+            } finally { c.setSchema(original); }
+        } finally { drop(schema); }
+    }
+
     private List<String> rows(Connection c, String query) throws Exception {
         List<String> result = new ArrayList<>();
         try (var s = c.createStatement(); var rs = s.executeQuery(query)) { while (rs.next()) result.add(rs.getString(1)); }

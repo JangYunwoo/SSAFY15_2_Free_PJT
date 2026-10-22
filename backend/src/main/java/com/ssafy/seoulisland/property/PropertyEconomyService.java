@@ -55,8 +55,8 @@ public class PropertyEconomyService {
     // --- 조회 ----------------------------------------------------------------
 
     private static final String PARCEL_SELECT = """
-        SELECT pp.id, pp.parcel_code, pp.name, pp.district, pp.property_type, pp.property_class, pp.base_price, pp.sale_status, pp.development_stage, pp.exterior_style,
-               pp.furniture_allowance::text AS allowance, c.display_name, c.garage_slots, c.income_per_minute, c.maintenance_per_minute,
+        SELECT pp.id, pp.parcel_code, pp.name, pp.district, pp.property_type, pp.property_class, pp.base_price, pp.sale_status, pp.development_stage, pp.exterior_style, pp.building_code, pp.unit_label, pp.description,
+               pp.furniture_allowance::text AS allowance, c.display_name, c.garage_slots, COALESCE(pp.income_per_minute,c.income_per_minute) AS income_per_minute, COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute) AS maintenance_per_minute,
                c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes, oa.owner_player_id AS owner, owner_player.nickname AS owner_name
         FROM property_parcels pp
         JOIN property_class_configs c ON c.property_class = pp.property_class
@@ -131,6 +131,9 @@ public class PropertyEconomyService {
         m.put("propertyClass", rs.getString("property_class"));
         m.put("developmentStage",rs.getString("development_stage"));
         m.put("exteriorStyle",rs.getString("exterior_style"));
+        m.put("buildingCode",rs.getString("building_code"));
+        m.put("unitLabel",rs.getString("unit_label"));
+        m.put("description",rs.getString("description"));
         m.put("classDisplayName", rs.getString("display_name"));
         m.put("price", price);
         m.put("garageSlots", rs.getInt("garage_slots"));
@@ -167,8 +170,8 @@ public class PropertyEconomyService {
         var cap = capacity.of(p);
         var rows = db.sql("""
             SELECT oa.id AS property_id, oa.lifecycle_status, pp.id AS parcel_id, pp.parcel_code, pp.name, pp.district,
-                   pi.property_type, pp.property_class, pp.base_price, pi.purchase_price, pi.created_at, pi.income_calculated_at, pp.development_stage, pp.exterior_style,
-                   c.display_name, c.garage_slots, c.income_per_minute, c.maintenance_per_minute, c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes,
+                   pi.property_type, pp.property_class, pp.base_price, pi.purchase_price, pi.created_at, pi.income_calculated_at, pp.development_stage, pp.exterior_style, pp.building_code, pp.unit_label, pp.description,
+                   c.display_name, c.garage_slots, COALESCE(pp.income_per_minute,c.income_per_minute) AS income_per_minute, COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute) AS maintenance_per_minute, c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes,
                    si.id AS space_id, si.layout_version,
                    COALESCE(l.active, 0) AS active_loans, COALESCE(l.overdue, 0) AS overdue_loans
             FROM owned_assets oa
@@ -197,6 +200,9 @@ public class PropertyEconomyService {
                 m.put("propertyClass", rs.getString("property_class"));
                 m.put("developmentStage",rs.getString("development_stage"));
                 m.put("exteriorStyle",rs.getString("exterior_style"));
+        m.put("buildingCode",rs.getString("building_code"));
+        m.put("unitLabel",rs.getString("unit_label"));
+        m.put("description",rs.getString("description"));
                 m.put("classDisplayName", rs.getString("display_name"));
                 m.put("status", rs.getString("lifecycle_status"));
                 m.put("purchasePrice", rs.getLong("purchase_price"));
@@ -363,7 +369,7 @@ public class PropertyEconomyService {
     public Held lock(UUID asset) {
         return db.sql("""
             SELECT oa.id, oa.owner_player_id, oa.lifecycle_status, pi.released_at IS NOT NULL AS released, pp.name, pp.base_price,
-                   c.garage_slots, c.income_per_minute, c.maintenance_per_minute, c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes,
+                   c.garage_slots, COALESCE(pp.income_per_minute,c.income_per_minute) AS income_per_minute, COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute) AS maintenance_per_minute, c.sell_rate_bp, c.sell_fee_bp, c.offline_cap_minutes,
                    pi.income_calculated_at
             FROM owned_assets oa
             JOIN property_instances pi ON pi.owned_asset_id = oa.id
