@@ -18,6 +18,7 @@ import { speedOf } from './kartPhysics.js';
 import { buildRaceBody, disposeRaceBody, makeKart } from './kartVehicle.js';
 import { startRecord, KartRecorder } from './kartRecord.js';
 import { KartHud, CameraRig, KartEffects } from './kartPresentation.js';
+import { GhostRunner, verifyGhost, ghostBody, quantize } from './kartGhost.js';
 
 // ============================================================
 //  운전면허시험장 카트 레이싱: 3바퀴, 4대 — orchestration adapter
@@ -69,6 +70,11 @@ export class KartGame extends MiniGame {
     });
     this.bodyResult = { body: makeKart(KARTS[0].body), source: 'fallback', reason: 'not-prepared', snapshot: null, applied: [] };
     this.groups[0].add(this.bodyResult.body);
+    // 17단계 고스트: 반투명 카트 (재질은 복제해서 다른 카트 색·투명도에 영향 없음)
+    this.ghostGroup = new THREE.Group(); this.ghostGroup.visible = false; s.add(this.ghostGroup);
+    const gk = makeKart('#9fd3ff');
+    gk.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.4; m.material.depthWrite = false; m.castShadow = false; } });
+    this.ghostGroup.add(gk);
     this.effects = new KartEffects(s, KARTS.length);
     this.groups.forEach((g, i) => this.effects.attachFlame(i, g));
     this.rig = new CameraRig(this.camera, this.baseFov);
@@ -229,7 +235,10 @@ export class KartGame extends MiniGame {
     this.stepper = new FixedStep(SIM_HZ);
     this.inputs = new InputModeTracker();
     this.record = startRecord({ vehicleId: this.bodyResult.snapshot?.vehicleId ?? null, difficulty: this.difficulty, trackId: setup.track.id, mode: setup.mode.id });
-    this.trace = DEV ? createTrace(this.race) : null;
+    // 타임어택은 늘 입력 trace 를 남김 (완주하면 고스트로 올림) · 그 밖은 개발 빌드에서만
+    this.trace = DEV || setup.mode.id === 'TIME_ATTACK' ? createTrace(this.race) : null;
+    this.ghostFinish = null; this.ghostRun = null; this.ghostGroup.visible = false; this.ghostInfo = null;
+    if (setup.mode.id === 'TIME_ATTACK') this.loadGhost(setup);
     this.renderPrev = this.race.karts.map((k) => ({ x: k.position.x, z: k.position.z, h: k.heading }));
     this.endT = 0; this.place = 0; this.lastFrame = null; this.recoverKey = false; this.sfxPair = {};
     this.effects.reset();
@@ -314,14 +323,32 @@ export class KartGame extends MiniGame {
   // 한 fixed step: 플레이어 입력 + AI intent → 코어
   tick(input) {
     const race = this.race;
+    if (this.setup.mode.id === 'TIME_ATTACK') input = quantize(input); // 고스트 형식(소수 넷째 자리)과 같은 값으로 달려야 다시 돌릴 때 똑같음
+    this.ghostRun?.step();
     race.karts.forEach((k, i) => { const p = this.renderPrev[i]; p.x = k.position.x; p.z = k.position.z; p.h = k.heading; });
     const inputs = [input];
     for (let i = 1; i < race.karts.length; i++) inputs[i] = decide(this.ais[i - 1], race.karts[i], race, this.me);
     if (!this.me.race.finished) { this.inputs.record('keyboard', this.lastSources.keyboard); this.inputs.record('hand', this.lastSources.hand); }
     if (this.trace) recordInput(this.trace, race.tick + 1, input);
     const evs = stepRace(race, inputs);
+    if (this.trace && !this.ghostFinish && this.me.race.finished) this.ghostFinish = { finishTick: race.tick, checksum: checksum(race) };
     if (this.trace && race.tick % CHECKSUM_EVERY === 0) this.trace.checksums.periodic.push(checksum(race));
     for (const e of evs) this.onRaceEvent(e);
+  }
+
+  // 고스트 불러오기: 내 최고 기록 → 없으면 1위. 버전·checksum 이 맞을 때만 (경기 시작 전 미리 끝까지 돌려 봄)
+  loadGhost(setup) {
+    const race = this.race, load = this.ctx?.kart?.ghost;
+    if (!load) return;
+    load(setup.track.id).then((g) => {
+      if (!g || this.race !== race) return;
+      const check = verifyGhost(g, setup);
+      if (!check.ok) { this.ghostInfo = { skipped: check.reason }; return; }
+      this.ghostRun = new GhostRunner(g, setup); this.ghostInfo = { nickname: g.nickname, mine: g.mine, time: g.finishTime };
+      for (let i = 0; i < race.tick; i++) this.ghostRun.step(); // 늦게 왔으면 같은 tick 까지 따라잡음
+      this.ghostGroup.visible = true;
+      this.hud?.flash(`고스트: ${g.mine ? '내 최고 기록' : g.nickname} ${g.finishTime.toFixed(2)}초`, 'good', 2.5, this.clock() / 1000);
+    }).catch(() => {});
   }
 
   onRaceEvent(e) {
@@ -354,6 +381,7 @@ export class KartGame extends MiniGame {
   // 코어 상태 → Three.js (렌더 프레임 사이 보간)
   syncAll(alpha, t = 0) {
     const ks = this.race.karts;
+    if (this.ghostRun) { const gk = this.ghostRun.kart; this.ghostGroup.position.set(gk.position.x, 0, gk.position.z); this.ghostGroup.rotation.set(0, gk.heading, 0); }
     for (let i = 0; i < ks.length; i++) {
       const k = ks[i], g = this.groups[i], p = this.renderPrev[i];
       const x = p.x + (k.position.x - p.x) * alpha, z = p.z + (k.position.z - p.z) * alpha;
@@ -428,6 +456,8 @@ export class KartGame extends MiniGame {
     if (this.trace) this.trace.checksums.final = checksum(this.race);
     const summary = kartSummary(this.race, this.me);
     const recorder = this.ctx?.kart?.recorder?.() ?? new KartRecorder({ api: null, member: false });
+    // 타임어택 완주: 서버 기록이 저장된 뒤 engine 이 이 고스트를 올림 (새 최고 기록일 때)
+    if (this.setup.mode.id === 'TIME_ATTACK' && this.trace && this.ghostFinish && !summary.dnf) this.record.ghost = ghostBody(this.trace, this.ghostFinish);
     recorder.finalize(this.record, summary, this.inputs.mode);
     this.recorder = recorder;
     return this.record;

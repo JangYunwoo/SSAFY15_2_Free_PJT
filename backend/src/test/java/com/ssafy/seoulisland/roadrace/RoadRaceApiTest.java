@@ -80,6 +80,7 @@ class RoadRaceApiTest {
     static Map<String, Object> race(UUID id, String course, long step) {
         Map<String, Object> m = RoadRaceRulesTest.finished(course);
         m.put("raceId", id.toString());
+        m.put("vehicleModelCode", "open-common"); // 손님도 가진 기본 차
         RoadRaceCourses.Course c = RoadRaceCourses.get(course);
         List<BigDecimal> splits = new ArrayList<>();
         for (int i = 1; i <= c.checkpoints(); i++) splits.add(BigDecimal.valueOf(i * step));
@@ -140,6 +141,12 @@ class RoadRaceApiTest {
         assertThat(r.code()).isEqualTo("INVALID_RACE_RESULT");
         assertThat(post(null, race(UUID.randomUUID(), "hongdae", 2)).code()).isEqualTo("INVALID_IDEMPOTENCY_KEY");
         assertThat(send("POST", "/api/v1/road-races", "g1", json.writeValueAsString(race(UUID.randomUUID(), "hongdae", 2)), null).status()).isEqualTo(401);
+        // 가지고 있지 않은 성능 모델(경차 일반)로 낸 기록은 거절 (랭킹 공정성)
+        Map<String, Object> notOwned = race(UUID.randomUUID(), "hongdae", 2);
+        notOwned.put("vehicleModelCode", "kei-common");
+        Res no = post("t2", notOwned);
+        assertThat(no.status()).isEqualTo(400);
+        assertThat(no.body().path("fieldErrors").get(0).path("field").asString()).isEqualTo("vehicleModelCode");
         assertThat(balance()).isEqualTo(1000);
     }
 

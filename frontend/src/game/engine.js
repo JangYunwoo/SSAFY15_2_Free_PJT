@@ -56,6 +56,7 @@ import { KartRecorder } from './minigames/kartRecord.js';
 import { kartRaceApi } from '../api/kartRaceApi.js';
 import { RoadRaces } from './roadRaceSession.js';
 import { roadRaceApi } from '../api/roadRaceApi.js';
+import { raceBoardApi } from '../api/raceBoardApi.js';
 import { CUSTOM_ITEMS } from '../data/customization.js';
 import { prefs } from './prefs.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
@@ -1126,6 +1127,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       });
     },
     onQuit: () => { /* 그만두기: DNF 저장만 (결과 화면·안내는 공통 그대로) */ },
+    // 17단계 고스트 (회원 · 타임어택): 내 최고 기록 고스트 → 없으면 이 트랙 1위 고스트. 없거나 실패하면 null
+    ghost: async (trackId) => {
+      if (!save.member) return null;
+      for (const from of ['me', 'top']) { try { return await raceBoardApi.ghost(trackId, from); } catch { /* 다음 */ } }
+      return null;
+    },
     // 이 트랙·모드의 내 최고 기록 (회원: 서버 · 손님: 이번 접속). 실패하면 null — 출발 화면 안내용이라 경기를 막지 않음
     best: async (trackId, mode) => {
       if (!save.member) { const b = save.data?.kartBests?.[`${trackId}:${mode}`]; return b ? { bestFinishTime: b.finishTime, bestLapTime: b.lapTime } : null; }
@@ -1137,6 +1144,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const res = rec.response, out = { state: rec.state, message: rec.error?.message || '' };
     if (rec.state === 'saved' && res) {
       out.reward = res.reward; out.records = res.records; out.replay = res.replay;
+      if (rec.body?.trackId) out.board = { kind: 'kart', track: rec.body.trackId, mode: rec.body.mode }; // 17단계 랭킹
     } else if (rec.state === 'guest') {
       const g = rec.guestResult;
       out.reward = { awardedCoins: rec.localReward, totalCoins: S.coins };
@@ -1146,6 +1154,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function kartResultChanged(rec) {
     if (rec.state === 'saved' && rec.response?.reward) save.setCoins(rec.response.reward.totalCoins);
+    // 타임어택 새 최고 기록이면 그 판의 입력 trace 를 고스트로 한 번 올림 (실패해도 기록·보상과 무관)
+    if (rec.state === 'saved' && rec.ghost && rec.response?.records?.newBestFinish && !rec.ghostSent) {
+      rec.ghostSent = true;
+      raceBoardApi.saveGhost(rec.raceId, rec.ghost).then(() => { rec.ghostSaved = true; }).catch(() => { rec.ghostSaved = false; });
+    }
     if (!kartShown || kartShown.rec !== rec) return;
     const cur = ui.get().result;
     if (!cur || cur.id !== 'kart') return;
