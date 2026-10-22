@@ -1,0 +1,43 @@
+{
+  "farm": {
+    "basePlots": 4,
+    "maxPlots": 12,
+    "expandStep": 2,
+    "expandPriceUnit": 200
+  },
+  "crops": [
+    {
+      "code": "LETTUCE",
+      "name": "상추",
+      "seedItem": "SEED_LETTUCE",
+      "cropItem": "CROP_LETTUCE",
+      "seedPrice": 20,
+      "sellPrice": 45,
+      "stageSeconds": [120, 180, 240],
+      "rare": null,
+      "model": "lettuce"
+    },
+    {
+      "code": "TOMATO",
+      "name": "토마토",
+      "seedItem": "SEED_TOMATO",
+      "cropItem": "CROP_TOMATO",
+      "seedPrice": 40,
+      "sellPrice": 95,
+      "stageSeconds": [300, 420, 600],
+      "rare": null,
+      "model": "tomato"
+    },
+    {
+      "code": "STRAWBERRY",
+      "name": "딸기",
+      "seedItem": "SEED_STRAWBERRY",
+      "cropItem": "CROP_STRAWBERRY",
+      "seedPrice": 60,
+      "sellPrice": 150,
+      "stageSeconds": [600, 900, 1200],
+      "rare": { "item": "CROP_GOLDEN_STRAWBERRY", "name": "황금딸기", "chanceBp": 1000, "sellPrice": 400 },
+      "model": "strawberry"
+    }
+  ]
+}

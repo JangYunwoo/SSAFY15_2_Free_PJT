@@ -1,0 +1,146 @@
+package com.ssafy.seoulisland.farm;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import org.junit.jupiter.api.Test;
+
+import com.ssafy.seoulisland.farm.CropCatalog.ItemRole;
+import com.ssafy.seoulisland.mvp.ApiProblem;
+
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/** shared/crops.json 읽기와 시작 검증 (DB 없이). */
+class CropCatalogTest {
+    static final JsonMapper JSON = JsonMapper.builder().build();
+
+    static CropCatalog real() throws Exception { return new CropCatalog(JSON); }
+
+    /** 실제 파일을 복사해 한 군데만 망가뜨린다. */
+    static ObjectNode copy() throws Exception {
+        try (var in = CropCatalogTest.class.getClassLoader().getResourceAsStream("crops.json")) {
+            return (ObjectNode) JSON.readTree(in);
+        }
+    }
+
+    static ObjectNode lettuce(ObjectNode root) { return (ObjectNode) root.path("crops").get(0); }
+
+    static void assertInvalid(ObjectNode root, String messagePart) {
+        assertThatThrownBy(() -> new CropCatalog(root)).isInstanceOf(IllegalStateException.class).hasMessageContaining(messagePart);
+    }
+
+    @Test void the_shared_file_loads_three_crops_with_production_timings() throws Exception {
+        var c = real();
+        assertThat(c.all()).extracting(CropCatalog.Crop::code).containsExactly("LETTUCE", "TOMATO", "STRAWBERRY");
+        var lettuce = c.crop("LETTUCE");
+        assertThat(lettuce.stages()).containsExactly(120, 180, 240);
+        assertThat(lettuce.seedPrice()).isEqualTo(20);
+        assertThat(lettuce.sellPrice()).isEqualTo(45);
+        assertThat(lettuce.rare()).isNull();
+        assertThat(c.crop("STRAWBERRY").rare().chanceBp()).isEqualTo(1000);
+        // 시연 배속 6이면 상추 성장 합계 90초 (설계: 3분 시연 예산)
+        assertThat(lettuce.stageSeconds().stream().mapToLong(s -> FarmGrowth.duration(s, 6)).sum()).isEqualTo(90);
+    }
+
+    @Test void stages_returns_a_fresh_array_so_callers_cannot_change_the_catalog() throws Exception {
+        var lettuce = real().crop("LETTUCE");
+        lettuce.stages()[0] = 1;
+        assertThat(lettuce.stages()[0]).isEqualTo(120);
+    }
+
+    @Test void unknown_crop_is_a_400() throws Exception {
+        var c = real();
+        for (String code : new String[] {"POTATO", null, "lettuce"}) {
+            assertThatThrownBy(() -> c.crop(code)).isInstanceOf(ApiProblem.class)
+                .satisfies(e -> assertThat(((ApiProblem) e).code()).isEqualTo("UNKNOWN_CROP"));
+        }
+    }
+
+    @Test void only_crops_and_rare_crops_are_sellable_at_catalog_prices() throws Exception {
+        var c = real();
+        assertThat(c.sellPrice("CROP_LETTUCE")).isEqualTo(45);
+        assertThat(c.sellPrice("CROP_GOLDEN_STRAWBERRY")).isEqualTo(400);
+        for (String code : new String[] {"SEED_LETTUCE", "FRUIT", "", null}) {
+            assertThatThrownBy(() -> c.sellPrice(code)).isInstanceOf(ApiProblem.class)
+                .satisfies(e -> {
+                    assertThat(((ApiProblem) e).status()).isEqualTo(400);
+                    assertThat(((ApiProblem) e).code()).isEqualTo("FARM_ITEM_NOT_SELLABLE");
+                });
+        }
+    }
+
+    @Test void item_definitions_cover_every_seed_crop_and_rare_item_once() throws Exception {
+        var defs = real().itemDefinitions();
+        assertThat(defs).hasSize(7);
+        assertThat(defs).extracting(CropCatalog.ItemDef::code).doesNotHaveDuplicates()
+            .contains("SEED_LETTUCE", "CROP_LETTUCE", "SEED_TOMATO", "CROP_TOMATO", "SEED_STRAWBERRY", "CROP_STRAWBERRY", "CROP_GOLDEN_STRAWBERRY");
+        var seed = real().itemDefinition("SEED_LETTUCE");
+        assertThat(seed.name()).isEqualTo("상추 씨앗");
+        assertThat(seed.role()).isEqualTo(ItemRole.SEED);
+        assertThat(seed.basePrice()).isEqualTo(20);
+        assertThat(real().itemDefinition("CROP_GOLDEN_STRAWBERRY").role()).isEqualTo(ItemRole.RARE);
+        assertThat(real().itemDefinition("CROP_GOLDEN_STRAWBERRY").cropCode()).isEqualTo("STRAWBERRY");
+    }
+
+    @Test void expansion_costs_400_800_1200_1600_and_stops_at_twelve_plots() throws Exception {
+        var r = real().rules();
+        assertThat(r.basePlots()).isEqualTo(4);
+        assertThat(r.expandPrice(4)).isEqualTo(400);
+        assertThat(r.expandPrice(6)).isEqualTo(800);
+        assertThat(r.expandPrice(8)).isEqualTo(1200);
+        assertThat(r.expandPrice(10)).isEqualTo(1600);
+        assertThat(r.canExpand(10)).isTrue();
+        assertThat(r.canExpand(12)).isFalse();
+        assertThatThrownBy(() -> r.expandPrice(12)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test void empty_or_non_positive_stage_times_stop_the_server() throws Exception {
+        var root = copy(); lettuce(root).set("stageSeconds", JSON.createArrayNode());
+        assertInvalid(root, "LETTUCE.stageSeconds 가 비어 있어요");
+        root = copy(); ((ArrayNode) lettuce(root).path("stageSeconds")).set(1, 0);
+        assertInvalid(root, "0 보다 큰 정수");
+        root = copy(); ((ArrayNode) lettuce(root).path("stageSeconds")).set(1, 1.5);
+        assertInvalid(root, "0 보다 큰 정수");
+    }
+
+    @Test void rare_chance_outside_zero_to_ten_thousand_stops_the_server() throws Exception {
+        var root = copy();
+        ((ObjectNode) root.path("crops").get(2).path("rare")).put("chanceBp", 10_001);
+        assertInvalid(root, "chanceBp");
+        root = copy();
+        ((ObjectNode) root.path("crops").get(2).path("rare")).put("chanceBp", -1);
+        assertInvalid(root, "chanceBp");
+    }
+
+    @Test void duplicate_crop_or_item_codes_stop_the_server() throws Exception {
+        var root = copy(); ((ObjectNode) root.path("crops").get(1)).put("code", "LETTUCE");
+        assertInvalid(root, "작물 코드가 겹쳐요");
+        root = copy(); ((ObjectNode) root.path("crops").get(1)).put("cropItem", "CROP_LETTUCE");
+        assertInvalid(root, "아이템 코드가 겹쳐요: CROP_LETTUCE");
+        root = copy(); ((ObjectNode) root.path("crops").get(1)).put("seedItem", "CROP_TOMATO");
+        assertInvalid(root, "아이템 코드가 겹쳐요: CROP_TOMATO");
+    }
+
+    @Test void bad_prices_codes_and_farm_rules_stop_the_server() throws Exception {
+        var root = copy(); lettuce(root).put("seedPrice", 0);
+        assertInvalid(root, "seedPrice");
+        root = copy(); lettuce(root).put("sellPrice", -1);
+        assertInvalid(root, "sellPrice");
+        root = copy(); lettuce(root).put("code", "lettuce");
+        assertInvalid(root, "작물 코드 형식");
+        root = copy(); lettuce(root).put("seedItem", "SEED LETTUCE");
+        assertInvalid(root, "아이템 코드 형식");
+        root = copy(); lettuce(root).remove("name");
+        assertInvalid(root, "name");
+        root = copy(); ((ObjectNode) root.path("farm")).put("maxPlots", 14);
+        assertInvalid(root, "maxPlots");
+        root = copy(); ((ObjectNode) root.path("farm")).put("expandStep", 3);
+        assertInvalid(root, "expandStep");
+        root = copy(); ((ObjectNode) root.path("farm")).put("expandPriceUnit", 0);
+        assertInvalid(root, "expandPriceUnit");
+        root = copy(); root.set("crops", JSON.createArrayNode());
+        assertInvalid(root, "crops 가 비어 있어요");
+    }
+}
