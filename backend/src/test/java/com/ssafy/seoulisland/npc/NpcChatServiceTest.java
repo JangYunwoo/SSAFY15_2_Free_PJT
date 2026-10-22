@@ -3,7 +3,9 @@ package com.ssafy.seoulisland.npc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -65,8 +67,56 @@ class NpcChatServiceTest {
         return service(llm, enabled, limit, new FakeStage());
     }
 
+    /** 메모리에 두는 기억 저장소 (NpcMemories 와 같은 규칙: 같은 사실은 한 번 · 최근 5개) */
+    static final class FakeMemory implements NpcMemoryStore {
+        final Map<String, Memory> rows = new java.util.HashMap<>();
+        Instant now = Instant.parse("2026-10-22T03:00:00Z");
+        boolean broken = false;
+
+        @Override
+        public Memory load(UUID playerId, String npcCode) {
+            return rows.getOrDefault(playerId + npcCode, Memory.NONE);
+        }
+
+        @Override
+        public void remember(UUID playerId, String npcCode, String fact) {
+            if (broken) {
+                throw new IllegalStateException("DB 꺼짐");
+            }
+            Memory m = load(playerId, npcCode);
+            List<String> facts = new ArrayList<>(m.facts());
+            if (!fact.isEmpty() && !facts.contains(fact)) {
+                facts.add(fact);
+            }
+            boolean same = m.lastTalkedAt() != null && m.lastTalkedAt().isAfter(now.minus(SAME_MEETING));
+            rows.put(playerId + npcCode, new Memory(List.copyOf(facts.subList(Math.max(0, facts.size() - MAX_FACTS), facts.size())),
+                    same ? m.talks() : m.talks() + 1, now));
+        }
+    }
+
     static NpcChatService service(NpcLlm llm, boolean enabled, int limit, NpcStage stage) {
-        return new NpcChatService(new NpcProperties(enabled, null, null, null, limit, Duration.ofMinutes(1), null, true), llm, JSON, stage);
+        return service(llm, enabled, limit, stage, new FakeMemory());
+    }
+
+    static NpcChatService service(NpcLlm llm, boolean enabled, int limit, NpcStage stage, FakeMemory memory) {
+        Clock clock = new Clock() {
+            @Override
+            public java.time.ZoneId getZone() {
+                return java.time.ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(java.time.ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                return memory.now;
+            }
+        };
+        return new NpcChatService(new NpcProperties(enabled, null, null, null, limit, Duration.ofMinutes(1), null, true), llm, JSON,
+                stage, memory, clock);
     }
 
     static String reply(String emotion, String action, String place, String speech) {
@@ -93,7 +143,7 @@ class NpcChatServiceTest {
         assertThat(sent.get(2).content()).startsWith("{\"emotion\":"); // 모델과 같은 칸 순서
         assertThat(sent.subList(1 + examples, sent.size()).stream().map(Message::role)).containsExactly("user", "assistant", "user");
         assertThat(sent.get(1 + examples).content()).isEqualTo("(말 건 주민: 주민하나) 안녕");
-        assertThat(sent.getLast().content()).isEqualTo("(말 건 주민: 주민하나) 너 게임 캐릭터야");
+        assertThat(sent.getLast().content()).isEqualTo("(말 건 주민: 주민하나 · 처음 만남) 너 게임 캐릭터야");
     }
 
     @Test
@@ -188,6 +238,47 @@ class NpcChatServiceTest {
         assertThat(off.action()).isEqualTo("none");
         assertThat(off.followId()).isNull();
         assertThat(stage.announced).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("기억: 모델이 고른 사실을 저장하고, 다음 만남에 몇 번째 · 며칠 만 · 기억을 이번 말 앞에 붙인다")
+    void remembersFactsAcrossMeetings() {
+        FakeMemory memory = new FakeMemory();
+        FakeLlm llm = new FakeLlm(m -> m.getLast().content().contains("시험")
+                ? "{\"emotion\":\"sad\",\"action\":\"none\",\"place\":\"\",\"speech\":\"힘내!\",\"memory\":\"내일 시험이 있다고 했음\"}"
+                : "{\"emotion\":\"happy\",\"action\":\"none\",\"place\":\"\",\"speech\":\"안녕!\",\"memory\":\"\"}");
+        NpcChatService s = service(llm, true, 20, new FakeStage(), memory);
+
+        s.chat(ME, "rangi", say("안녕"));
+        s.chat(ME, "rangi", say("나 내일 시험 있어"));
+        assertThat(llm.calls.get(1).getLast().content()).startsWith("(말 건 주민: 주민하나 · 처음 만남 · 지금 이야기 중)");
+        assertThat(memory.load(ME.playerId(), "rangi").facts()).containsExactly("내일 시험이 있다고 했음");
+        assertThat(memory.load(ME.playerId(), "rangi").talks()).isEqualTo(1);
+
+        memory.now = memory.now.plus(Duration.ofDays(2)); // 이틀 뒤 다시 옴
+        s.chat(ME, "rangi", say("안녕"));
+        assertThat(llm.calls.getLast().getLast().content())
+                .isEqualTo("(말 건 주민: 주민하나 · 2번째 만남 · 마지막 대화 2일 전 · 네 기억: 내일 시험이 있다고 했음) 안녕");
+        assertThat(memory.load(ME.playerId(), "rangi").talks()).isEqualTo(2);
+
+        // 다른 회원에게는 이 기억이 보이지 않는다
+        PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
+        s.chat(other, "rangi", say("안녕"));
+        assertThat(llm.calls.getLast().getLast().content()).isEqualTo("(말 건 주민: 주민둘 · 처음 만남) 안녕");
+    }
+
+    @Test
+    @DisplayName("기억할 사실이 너무 길거나 다른 글자가 섞이면 버리고, 저장이 실패해도 대답은 준다")
+    void dropsBadFactsAndSurvivesStoreFailure() {
+        assertThat(NpcChatService.fact("가".repeat(41))).isEmpty();
+        assertThat(NpcChatService.fact("시험 ok 했음")).isEmpty();
+        assertThat(NpcChatService.fact("  고양이를\n키운다고 했음 ")).isEqualTo("고양이를 키운다고 했음");
+
+        FakeMemory memory = new FakeMemory();
+        memory.broken = true;
+        ChatReply r = service(new FakeLlm(m -> reply("happy", "none", "", "안녕!")), true, 20, new FakeStage(), memory)
+                .chat(ME, "rangi", say("안녕"));
+        assertThat(r.speech()).isEqualTo("안녕!");
     }
 
     @Test
