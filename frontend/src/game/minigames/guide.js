@@ -92,6 +92,13 @@ export class GuideGame extends MiniGame {
     cv.width = img.width * k; cv.height = img.height * k;
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, cv.width, cv.height);
     const sx = (x) => (x + img.width / 2) * k, sy = (z) => (z + img.height / 2) * k;
+    // 차도는 미니맵 그림에 칸으로 칠하지 않고 곡선 중심선을 선으로 (월드 mapRoads, 엔진 큰 지도와 같은 선)
+    const roads = this.ctx.world.mapRoads || [];
+    if (roads.length) {
+      g.save(); g.setTransform(k, 0, 0, k, sx(0), sy(0)); g.lineJoin = 'round';
+      for (const r of roads) { g.strokeStyle = r.color; g.lineCap = r.cap; g.lineWidth = Math.max(r.width, 1 / k); g.stroke(r.path); }
+      g.restore();
+    }
     g.font = '13px Jua'; g.textAlign = 'center';
     for (const n of ['북', '동', '남', '서']) { const [x, y] = { 북: [cv.width / 2, 16], 동: [cv.width - 12, cv.height / 2], 남: [cv.width / 2, cv.height - 6], 서: [12, cv.height / 2] }[n]; g.lineWidth = 3; g.strokeStyle = '#fff'; g.strokeText(n, x, y); g.fillStyle = '#3a2410'; g.fillText(n, x, y); }
     const ox = sx(ORIGIN[0]), oy = sy(ORIGIN[1]);

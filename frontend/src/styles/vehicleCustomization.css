@@ -99,6 +99,8 @@
 .vm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .vm-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r-md); background: var(--chip); border: 2.5px solid transparent; }
 .vm-card.using { border-color: var(--green); }
+.vm-card.peek:not(.using) { border-color: var(--line, #d8d2c4); }
+.vm-preview { width: 100%; border-radius: var(--r-md); background: var(--chip); overflow: hidden; }
 .vm-card header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .vm-card header b { flex: 1 1 auto; font-size: 15px; }
 /* 등급 배지: 등급색 바탕 + 진한 남색 글자 (대비 4.5:1 이상) */
@@ -123,3 +125,16 @@
 .drawn-swatches i { width: 18px; height: 18px; border-radius: 50%; border: var(--edge); }
 .drawn-item.active .drawn-card { border-color: var(--green); }
 .drawn-save-note { flex-basis: 100%; }
+
+/* 8단계: 꾸미기 단계 표시 · 모드 · 주행 모습 */
+.vc-steps { display: flex; flex-direction: column; gap: 6px; }
+.vc-steps ol { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.vc-steps li { display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--chip); font-size: 13px; color: var(--sub); }
+.vc-steps li span { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #fff; font-size: 11px; }
+.vc-steps li.done { color: var(--green); }
+.vc-steps li.now { color: inherit; font-weight: var(--weight); outline: 2.5px solid var(--green); }
+.vc-step-now { margin: 0; font-size: 15px; }
+.vc-step-now:focus { outline: none; }
+.vc-step-now:focus-visible { outline: 2px dashed var(--green); outline-offset: 2px; }
+.vc-drive { display: flex; flex-direction: column; gap: 4px; }
+.vc-section h4 { margin: 0; font-size: 14px; }

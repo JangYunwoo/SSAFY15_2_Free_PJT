@@ -33,7 +33,7 @@ test('base-vehicle grant, create, clone and analyze send an Idempotency-Key', as
   assert.equal(reqs[1].headers['Idempotency-Key'], 'key-1');
   assert.deepEqual(reqs[1].body, { vehicleAssetId: VEHICLE, data: doc, activate: true, name: '빨간 줄무늬' });
   assert.deepEqual(reqs[2].body, { name: '복사본' });
-  assert.deepEqual(reqs[3].body, { fileId: 'f-1', vehicleAssetId: VEHICLE, templateCode: 'seoul-car', templateVersion: 1 });
+  assert.deepEqual(reqs[3].body, { fileId: 'f-1', vehicleAssetId: VEHICLE, templateCode: 'seoul-car', templateVersion: 1, rightsConfirmed: false }); // 9단계: 권리 확인 (없으면 false → 서버 400)
   assert.notEqual(reqs[0].headers['Idempotency-Key'], reqs[2].headers['Idempotency-Key']);
 });
 
@@ -56,7 +56,7 @@ test('PATCH / DELETE / active PUT carry the version in the body or ?version=', a
   assert.deepEqual(reqs[1].body, { version: 4, name: '새 이름' });
   assert.equal(reqs[2].body, undefined);
   assert.deepEqual(reqs[3].body, { customizationId: 'c-1', version: 5 });
-  assert.deepEqual(reqs[4].body, { version: 5, fileId: 'f-9', rawRgbaSha256: 'ab' });
+  assert.deepEqual(reqs[4].body, { version: 5, fileId: 'f-9', rawRgbaSha256: 'ab', bodyClass: 'OPEN' }); // 7단계: 합성한 차종
   assert.deepEqual(reqs[5].body, { fileId: 'f-2' });
   for (const r of reqs.slice(0, 2)) assert.equal(r.headers['Idempotency-Key'], undefined);
   assert.throws(() => api.patchCustomization('c-1', { data: doc }), TypeError);

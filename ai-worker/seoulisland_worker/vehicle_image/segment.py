@@ -56,6 +56,22 @@ MORPH_ITERATIONS = 2
 NOISE_SHARE = 0.004
 MULTIPLE_RATIO = 0.35
 MULTIPLE_MIN_SHARE = 0.02
+#: Occlusion (`VEHICLE_OCCLUDED`). A car whose silhouette touches the left or
+#: right frame edge over this share of its height was cut off by the frame.
+CROPPED_EDGE_SHARE = 0.30
+CROPPED_EDGE_MARGIN_PX = 4
+#: A vertical run of colours found on one side edge and on no other edge, at
+#: least this share of the frame height long, is an object cut by the frame.
+CROPPED_RUN_SHARE = 0.25
+#: Two big blobs are one car split by something in front of it (a pole, a
+#: person) — not two cars — when they sit side by side at the same height
+#: with a narrow gap, each half is too short to be a car on its own, and
+#: together they have one car's proportions. Two real cars side by side are
+#: each car-shaped and together far wider than one car.
+SPLIT_MIN_VERTICAL_OVERLAP = 0.70
+SPLIT_MAX_GAP_SHARE = 0.12
+SPLIT_MAX_HALF_ASPECT = 1.8
+SPLIT_MAX_JOINED_ASPECT = 4.0
 MIN_VEHICLE_SHARE = 0.06
 MIN_VEHICLE_SPAN = 0.35
 SALIENCY_THRESHOLD = 0.5
@@ -119,6 +135,53 @@ def background_distance(lab: np.ndarray, opaque: np.ndarray) -> tuple[np.ndarray
     return distance, int(len(palette))
 
 
+def _cropped_side(lab: np.ndarray, opaque: np.ndarray) -> str | None:
+    """'left' / 'right' when an object runs off that side of the frame.
+
+    The background palette is taken from the whole border, so a car cut by the
+    frame would otherwise be swallowed into "background". Real background wraps
+    around the photo and shows up on several edges; a cut-off car shows a long
+    vertical run of colours on ONE side edge that appear on no other edge.
+    """
+    height, _ = opaque.shape
+    b = BORDER_PX
+    strips = {"left": (lab[:, :b], opaque[:, :b]), "right": (lab[:, -b:], opaque[:, -b:])}
+    top, bottom = lab[:b].reshape(-1, 3)[opaque[:b].ravel()], lab[-b:].reshape(-1, 3)[opaque[-b:].ravel()]
+    for side, (strip, strip_opaque) in strips.items():
+        other_side = strips["right" if side == "left" else "left"]
+        others = np.concatenate([top, bottom, other_side[0].reshape(-1, 3)[other_side[1].ravel()]])
+        if others.size == 0:
+            continue
+        rows = strip.mean(axis=1)
+        distance, _ = cKDTree(np.unique(np.round(others), axis=0)).query(rows)
+        unique = (distance > FOREGROUND_DELTA_E) & strip_opaque.all(axis=1)
+        run = longest = 0
+        for flag in unique:
+            run = run + 1 if flag else 0
+            longest = max(longest, run)
+        if longest >= CROPPED_RUN_SHARE * height:
+            return side
+    return None
+
+
+def _bbox(mask: np.ndarray) -> tuple[int, int, int, int]:
+    rows = np.flatnonzero(mask.any(axis=1))
+    cols = np.flatnonzero(mask.any(axis=0))
+    return int(rows[0]), int(rows[-1]) + 1, int(cols[0]), int(cols[-1]) + 1
+
+
+def _split_by_obstacle(labels: np.ndarray, first: int, second: int, width: int) -> bool:
+    """True when blobs `first` and `second` are the two halves of one car."""
+    a0, a1, ac0, ac1 = _bbox(labels == first)
+    b0, b1, bc0, bc1 = _bbox(labels == second)
+    overlap = max(0, min(a1, b1) - max(a0, b0)) / max(1, min(a1 - a0, b1 - b0))
+    gap = max(0, max(ac0, bc0) - min(ac1, bc1)) / width
+    half_aspect = max((ac1 - ac0) / max(1, a1 - a0), (bc1 - bc0) / max(1, b1 - b0))
+    joined = (max(ac1, bc1) - min(ac0, bc0)) / max(1, max(a1, b1) - min(a0, b0))
+    return (overlap >= SPLIT_MIN_VERTICAL_OVERLAP and gap <= SPLIT_MAX_GAP_SHARE
+            and half_aspect < SPLIT_MAX_HALF_ASPECT and joined <= SPLIT_MAX_JOINED_ASPECT)
+
+
 def _solidity(mask: np.ndarray) -> float:
     """Mask area over its convex hull area (1 for a convex blob)."""
     rows, cols = np.nonzero(mask)
@@ -140,6 +203,12 @@ def find_vehicle(lab: np.ndarray, opaque: np.ndarray, saliency: np.ndarray | Non
     """
     height, width = opaque.shape
     total = float(height * width)
+    cut = _cropped_side(lab, opaque)
+    if cut is not None:
+        raise AnalysisFailure(
+            "VEHICLE_OCCLUDED", "cropped",
+            f"an object runs off the {cut} edge of the frame (colours seen on no other edge)",
+        )
     distance, palette_size = background_distance(lab, opaque)
 
     if saliency is not None:
@@ -175,9 +244,29 @@ def find_vehicle(lab: np.ndarray, opaque: np.ndarray, saliency: np.ndarray | Non
             f"the foreground touches {touches} frame edges; the background could not be separated",
         )
 
+    # Cropped by the frame: the car runs off the left or right edge over a
+    # large part of its height (a side photo that cut the bumper off).
+    # The morphological opening erodes blobs that touch the border by a few
+    # pixels, so "at the edge" allows that margin and measures the outermost
+    # mask column.
+    margin = CROPPED_EDGE_MARGIN_PX
+    for edge_col in ((col0,) if col0 <= margin else ()) + ((col1 - 1,) if col1 >= width - margin else ()):
+        edge_rows = int(mask[:, edge_col].sum())
+        if edge_rows / max(1, row1 - row0) >= CROPPED_EDGE_SHARE:
+            raise AnalysisFailure(
+                "VEHICLE_OCCLUDED", "cropped",
+                f"the vehicle runs off the {'left' if edge_col == 0 else 'right'} edge over "
+                f"{edge_rows / max(1, row1 - row0):.2f} of its height",
+            )
+
     coverage = areas[main] / total
     second_ratio = areas[kept[1]] / areas[main] if len(kept) > 1 else 0.0
     if len(kept) > 1 and second_ratio >= MULTIPLE_RATIO and areas[kept[1]] / total >= MULTIPLE_MIN_SHARE:
+        if _split_by_obstacle(labels, kept[0] + 1, kept[1] + 1, width):
+            raise AnalysisFailure(
+                "VEHICLE_OCCLUDED", "blocked",
+                "one car-shaped outline is split in two by something in front of it",
+            )
         raise AnalysisFailure(
             "MULTIPLE_VEHICLES", "multiple-foreground",
             f"second foreground object is {second_ratio:.2f}x the largest",

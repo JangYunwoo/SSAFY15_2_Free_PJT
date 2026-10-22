@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useUi, toast } from '../game/ui.js';
 import { prefs } from '../game/prefs.js';
+import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL, ROAD_EXTRACT_DATE } from '../data/mapAttribution.js';
 import { sfx, SOUND_OFF } from '../game/sfx.js';
 import { FriendsApp } from './PhoneSocial.jsx';
 import { MailApp } from './PhoneMail.jsx';
@@ -134,11 +135,12 @@ function CarApp({ engine }) {
   );
 }
 
-const KEYS = [['WASD', '이동'], ['Shift', '초고속 달리기'], ['Space', '점프'], ['E', '말 걸기 · 타기'], ['클릭', '그곳으로 걷기'], ['드래그', '시점 돌리기'], ['휠', '확대 · 축소'],
+const KEYS = [['WASD', '이동'], ['Shift', '초고속 달리기'], ['Space', '점프'], ['E', '말 걸기 · 타기'], ['클릭', '그곳으로 걷기'], ['드래그', '시점 돌리기'], ['휠', '확대 · 축소 (끝까지 당기면 1인칭)'], ['F', '1인칭 · 3인칭'],
   ['P', '폰'], ['Q', '퀘스트'], ['T', '택시'], ['V', '내 차 부르기'], ['G', '차 만들기'], ['I', '가방'], ['M', '지도'], ['R', '시점 처음대로'], ['Enter', '채팅'], ['Esc', '나가기']];
 
 function SettingsApp({ engine }) {
   const [soundOff, setSoundOff] = useState(() => !!prefs.get(SOUND_OFF));
+  const firstPerson = useUi((s) => s.firstPerson);
   const toggleSound = () => {
     const off = !soundOff;
     prefs.set(SOUND_OFF, off || undefined);
@@ -150,6 +152,9 @@ function SettingsApp({ engine }) {
       <button type="button" className="phone-row" role="switch" aria-checked={!soundOff} onClick={toggleSound}>
         <span>{soundOff ? '🔇' : '🔊'}</span><b>효과음</b><em className={`phone-switch${soundOff ? '' : ' on'}`} aria-hidden="true"><i /></em>
       </button>
+      <button type="button" className="phone-row" role="switch" aria-checked={!!firstPerson} onClick={() => engine.toggleFirstPerson()}>
+        <span>👁️</span><b>1인칭 시점</b><em className={`phone-switch${firstPerson ? ' on' : ''}`} aria-hidden="true"><i /></em><small>F · 휠 끝까지 당기기</small>
+      </button>
       <button type="button" className="phone-row" onClick={() => engine.resetView()}>
         <span>🎥</span><b>시점 처음대로</b><small>R</small>
       </button>
@@ -157,6 +162,11 @@ function SettingsApp({ engine }) {
       <dl className="phone-keys">
         {KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
+      <h3 className="phone-sub">지도 데이터</h3>
+      <p className="phone-credit">
+        도로망: <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">{OSM_ATTRIBUTION}</a> · {OSM_LICENSE}
+        <br /><small>BBBike 서울 추출본 {ROAD_EXTRACT_DATE} 을 서울섬 모양에 맞게 고쳐 씀</small>
+      </p>
     </div>
   );
 }

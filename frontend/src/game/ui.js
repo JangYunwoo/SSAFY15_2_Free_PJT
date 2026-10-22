@@ -21,7 +21,7 @@ const initial = {
   mapBig: false,
   storyQuests: [],          // 받은 이야기 퀘스트 전체의 간단한 진행 정보
   exitConfirm: false,       // 탐색 화면에서 시작 화면으로 돌아가기 전 확인
-  hudScale: loadHudScale(), // 이 브라우저의 탐색 UI 크기 (기본 150%)
+  hudScale: loadHudScale(), // 이 브라우저의 탐색 UI 크기 (기본 110%)
   mapSelection: null,
   navigation: null,         // { name, steps, angle } 도보 길 안내
   mapPick: null,            // 큰 지도에서 고른 목적지 후보 { x, z, name, snapped } | { error }

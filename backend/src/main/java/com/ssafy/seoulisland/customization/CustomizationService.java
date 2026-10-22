@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +49,13 @@ public class CustomizationService {
     static final String OP_CREATE = "CUSTOMIZATION_CREATE";
     static final String OP_CLONE = "CUSTOMIZATION_CLONE";
 
+    /**
+     * 차의 장착 꾸미기(색 · 보조색 · 마감)가 바뀜: 다른 preset 장착 · 장착 중인 preset 수정 · 만들며 장착.
+     * 섬이 커밋 뒤에 그 차 카드를 다시 확인해 보낸다 (다른 주민 화면의 차체색).
+     */
+    public record CustomizationChanged(UUID vehicleAssetId) {
+    }
+
     private final JdbcClient db;
     private final CustomizationStore store;
     private final CustomizationValidator validator;
@@ -55,11 +63,15 @@ public class CustomizationService {
     private final IdempotentOperations operations;
     private final JsonMapper json;
     private final VehicleCapacityPolicy capacity;
+    private final ApplicationEventPublisher events;
+    private final CustomizationChassisGuard chassis;
 
     public CustomizationService(JdbcClient db, CustomizationStore store, CustomizationValidator validator,
             CustomizationContract contract, IdempotentOperations operations, JsonMapper json,
-            VehicleCapacityPolicy capacity) {
+            VehicleCapacityPolicy capacity, ApplicationEventPublisher events, CustomizationChassisGuard chassis) {
         this.db = db;
+        this.chassis = chassis;
+        this.events = events;
         this.capacity = capacity;
         this.store = store;
         this.validator = validator;
@@ -217,8 +229,10 @@ public class CustomizationService {
             store.replaceDecalRefs(presetId, playerId, validated.uploadFileIds());
             UUID activeId = vehicle.activeCustomizationId();
             if (Boolean.TRUE.equals(request.activate())) {
+                chassis.require(validated.data(), chassis.bodyClassOf(vehicle.id())); // 지금 차종에 안 맞으면 409 (저장 전 롤백)
                 store.setActive(vehicle.id(), presetId);
                 activeId = presetId;
+                events.publishEvent(new CustomizationChanged(vehicle.id()));
             }
             return new Reply(201, store.response(store.requirePreset(playerId, presetId), activeId));
         });
@@ -256,8 +270,15 @@ public class CustomizationService {
             }
             data = validated.data();
             store.replaceDecalRefs(preset.id(), playerId, validated.uploadFileIds());
+            if (preset.id().equals(vehicle.activeCustomizationId())) {
+                // 장착 중인 꾸미기를 고치면 지금 차종에 맞아야 한다 (안 맞으면 저장하지 않음)
+                chassis.require(data, chassis.bodyClassOf(vehicle.id()));
+            }
         }
         store.updatePreset(preset.id(), name, data);
+        if (request.data() != null && preset.id().equals(vehicle.activeCustomizationId())) {
+            events.publishEvent(new CustomizationChanged(vehicle.id()));
+        }
         return store.response(store.requirePreset(playerId, preset.id()), vehicle.activeCustomizationId());
     }
 
@@ -323,7 +344,9 @@ public class CustomizationService {
             throw ApiV1Exception.detailed(ErrorCode.INCOMPATIBLE_TEMPLATE, "이 차의 템플릿과 맞지 않습니다.",
                     "templateCode", preset.templateCode(), "templateVersion", preset.templateVersion());
         }
+        chassis.require(preset.data(), chassis.bodyClassOf(vehicle.id()));
         store.setActive(vehicle.id(), preset.id());
+        events.publishEvent(new CustomizationChanged(vehicle.id()));
         return new ActivateResponse(vehicle.id(), preset.id(), preset.version(), Instant.now());
     }
 

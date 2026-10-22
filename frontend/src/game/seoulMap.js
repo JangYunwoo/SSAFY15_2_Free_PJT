@@ -4,7 +4,7 @@ import { GU as GU0, ROWS } from './seoulData.js';
 import { rng } from './rng.js';
 import { NX, NZ, NX0, NZ0, HX, HZ, T, WK, ZN, EX, RC, geo, geoRaw, W, WXZ, WORLD_SCALE, warpZ, baseRow, RIVER_D } from './mapConst.js';
 import { planTransport } from './transportPlan.js';
-import { isRoadSpeedTile } from './roadPlan.js';
+import { isRoadSpeedTile, surfaceKind } from './roadPlan.js';
 import { CAFE_SITES } from './buildingAssets.js';
 import { paintFarmIsland } from './farmIsland.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
@@ -218,6 +218,8 @@ export class SeoulMap {
   expressAt(x, z) { const [tx, tz] = this.t(x, z); return this.inb(tx, tz) ? this.express[this.i(tx, tz)] : EX.NONE; }
   // 차 정상 속도 땅: 시멘트 차도(roadClass) · 광장 · 다리 · 강변도로 (황토 보행로는 비포장)
   roadSpeedAt(x, z) { const [tx, tz] = this.t(x, z); return this.inb(tx, tz) && isRoadSpeedTile(this, this.i(tx, tz)); }
+  // 차 노면 'road' | 'plaza' | 'offroad' (차종별 광장·비포장 배율). roadSpeedAt 과 같은 판정에서 광장만 나눔
+  surfaceAt(x, z) { const [tx, tz] = this.t(x, z); return this.inb(tx, tz) ? surfaceKind(this, this.i(tx, tz)) : 'offroad'; }
   // 사람이 못 들어가는 자동차 전용 칸 (건널목 제외)
   carOnly(x, z) { return this.expressAt(x, z) === EX.ROAD; }
   // 건널목 열기: (x, z) 반경 r 안의 강변도로 칸을 사람도 건널 수 있게
@@ -561,9 +563,9 @@ export class SeoulMap {
     // 지천 하구처럼 한쪽 둑에만 닿는 다리는 다시 물로 (그 칸은 강변도로에서도 뺌)
     this.pruneDeadEndBridges();
     for (let k = 0; k < n; k++) if (this.tile[k] === T.WATER) this.express[k] = EX.NONE;
-    // 한강 다리 진입로 = 건널목 (다리로 걸어서 건너갈 수 있게)
+    // 한강 다리 진입로 = 건널목 (다리로 걸어서 건너갈 수 있게) · 다리 폭(인도 포함 6칸)에 딱 맞게
     for (const b of this.bridgeInfo) {
-      for (let tx = Math.floor(b.x0 + HX) - 1; tx <= Math.floor(b.x1 + HX); tx++) {
+      for (let tx = Math.floor(b.x0 + HX); tx < Math.floor(b.x1 + HX); tx++) {
         for (let tz = Math.floor(b.z0 + HZ) - 6; tz <= Math.floor(b.z1 + HZ) + 6; tz++) {
           if (this.inb(tx, tz) && this.express[this.i(tx, tz)] === EX.ROAD) this.express[this.i(tx, tz)] = EX.CROSS;
         }

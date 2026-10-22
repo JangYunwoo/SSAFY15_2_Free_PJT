@@ -92,7 +92,8 @@
 .kart-alert { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-size: 26px; opacity: 0; transition: opacity .15s; text-align: center; max-width: calc(100vw - 32px); }
 .kart-alert.show { opacity: 1; } .kart-alert.bad { color: #ffb3a8; } .kart-alert.good { color: #c9f7a8; } .kart-alert.gold { color: #ffe066; }
 .kart-opts { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: auto; max-width: calc(100vw - 32px); }
-.kart-opts.racing button:first-child { display: none; } /* 난이도는 출발 전에만 */
+.kart-opts.racing .pre { display: none; } /* 트랙·모드·난이도는 출발 전에만 */
+.kart-opts .kart-best { align-self: center; padding: 4px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 13px; font-weight: 700; }
 .kart-save { margin: 10px 0; text-align: center; }
 .kart-save.failed p, .kart-save.rejected p { color: #c0392b; }
 .kart-records { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
@@ -367,6 +368,9 @@ button, input { font-family: inherit; color: inherit; }
 .mapWrap canvas { display: block; border-radius: 50%; cursor: pointer; }
 .mapWrap.big { position: relative; right: auto; top: auto; border-radius: 28px; padding: 10px; z-index: 5; }
 .mapWrap.big canvas { border-radius: 20px; cursor: crosshair; touch-action: none; }
+/* 지도 데이터 출처 (OpenStreetMap ODbL): 큰 지도 오른쪽 아래 구석 */
+.mapWrap.big .map-attrib { position: absolute; right: 20px; bottom: 16px; padding: 2px 8px; border-radius: 8px; background: rgba(255, 250, 234, 0.85); color: #6b4f2e; font-size: 11px; text-decoration: none; }
+.mapWrap.big .map-attrib:hover { text-decoration: underline; }
 .hud-map-column { position: absolute; top: 14px; right: 16px; width: min(248px, calc(50vw - 18px)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
 .hud-map-column.expanded { inset: 0; width: auto; align-items: center; justify-content: center; } /* 큰 지도: transform 없이 가운데 (0.5px 번짐 방지) */
 .hud-map-column .mapWrap:not(.big) { position: relative; top: auto; right: auto; flex-shrink: 0; }
@@ -459,7 +463,10 @@ button, input { font-family: inherit; color: inherit; }
 #casinoAnnouncement { position: fixed; left: 50%; top: 120px; transform: translateX(-50%); z-index: 45; padding: 12px 24px; border: 2px solid #f6d77b; border-radius: 14px; background: #411c31; color: #fff5cf; box-shadow: 0 8px 30px #2b102b80; font-size: 18px; text-align: center; pointer-events: none; }
 #casinoScrim { position: absolute; inset: 0; z-index: 20; background: #160815bd; pointer-events: auto; }
 #casinoPanel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.72); z-index: 21; width: min(570px, calc(var(--hud-width, 100vw) * 1.2 - 24px)); max-height: calc(var(--hud-height, 100vh) * 1.3); overflow-y: auto; pointer-events: auto; padding: 21px 26px 18px; border: 5px solid #d7963a; border-radius: 28px; background: linear-gradient(120deg, #690d1c, #ad1b29 46%, #710e20); box-shadow: 0 0 0 5px #6b2c19, 0 22px 70px #18050bc9, inset 0 0 35px #2d071980; color: #fff3d5; text-align: center; }
-.casino-close { position: absolute; top: 8px; right: 12px; z-index: 2; width: 38px; height: 38px; border: 2px solid #f1c36b; border-radius: 50%; background: #5c1420; color: #fff2d0; font-size: 29px; line-height: 1; cursor: pointer; }
+.casino-close { position: absolute; top: 8px; right: 12px; z-index: 2; width: 38px; height: 38px; padding: 0; border: 2px solid #f1c36b; border-radius: 50%; background: #5c1420; color: #fff2d0; font-size: 0; cursor: pointer; }
+.casino-close::before, .casino-close::after { content: ''; position: absolute; top: 50%; left: 50%; width: 24px; height: 2px; border-radius: 2px; background: currentColor; }
+.casino-close::before { transform: translate(-50%, -50%) rotate(45deg); }
+.casino-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
 .casino-close:disabled { opacity: .45; cursor: default; }
 .casino-marquee { display: flex; justify-content: center; align-items: center; gap: 12px; height: 48px; margin: -10px 34px 2px; border: 4px solid #f2c169; border-radius: 50% 50% 24% 24%; background: linear-gradient(#a61a25, #6f101f); color: #ffe4a0; box-shadow: inset 0 3px #ffebb1, 0 5px 0 #6a341d; }
 .casino-marquee span { color: #ffeeb0; font-size: 14px; letter-spacing: 5px; text-shadow: 0 0 7px #ffe287; }
@@ -476,17 +483,20 @@ button, input { font-family: inherit; color: inherit; }
 .casino-payline { position: absolute; left: 0; right: 0; top: 50%; z-index: 1; height: 2px; background: #efbc5eaf; pointer-events: none; box-shadow: 0 1px #fff8cb; }
 .casino-controls { display: flex; justify-content: space-evenly; align-items: center; margin: 14px 5px 0; padding: 10px; border: 3px solid #edbb63; border-radius: 12px; background: linear-gradient(#fff0c6, #b8793c); }
 .casino-jewel { width: 26px; height: 26px; border: 4px solid #c58b3e; border-radius: 50%; background: radial-gradient(circle at 30% 25%, #e6ffff, #17c7cc 48%, #036d7d); box-shadow: 0 2px 4px #4d3a31; }
-.casino-start { display: grid; place-items: center; width: 74px; height: 66px; margin: -14px 0; border: 6px solid #ad6729; border-radius: 50%; background: radial-gradient(circle at 35% 22%, #ff9290, #e3323c 47%, #a00b21 77%); box-shadow: 0 6px 0 #6d351e, inset 0 2px 3px #ffc2a4; color: #fff5d8; cursor: pointer; }
-.casino-start span { font-size: 18px; opacity: .6; }
+.casino-start { position: relative; display: grid; place-items: center; width: 88px; height: 64px; margin: -12px 0 -8px; padding: 0; border: 0; border-radius: 50%; background: linear-gradient(155deg, #fff0bc 8%, #e6b55f 42%, #b57933 75%, #8a4c24); box-shadow: 0 6px 0 #6d351e, inset 0 2px 3px #fff6d9; cursor: pointer; }
+.casino-start::before { content: ''; position: absolute; inset: 6px 8px 8px; border-radius: 50%; background: #71352b; box-shadow: inset 0 2px 3px #3b1718; }
+.casino-start span { position: relative; top: -4px; width: 62px; height: 47px; border-radius: 50% 50% 37% 37% / 55% 55% 42% 42%; background: linear-gradient(#d86361 4%, #b83c48 52%, #821d30 100%); box-shadow: inset 0 -9px 0 #71182b, inset 3px 1px 5px #ef8b7d, inset -4px 0 6px #792032, 0 3px 1px #451b1b; }
+.casino-start span::before { content: ''; position: absolute; inset: 2px 3px auto; height: 29px; border-radius: 50%; background: radial-gradient(ellipse at 36% 24%, #f39a89, #df6b66 38%, #ab2d3e 100%); box-shadow: 0 2px 0 #a53742; }
 .casino-start:hover:not(:disabled) { filter: brightness(1.15); }
 .casino-start:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #6d351e; }
+.casino-start:focus-visible { outline: 3px solid #fff4c8; outline-offset: 4px; }
 .casino-start:disabled { opacity: .65; cursor: default; }
 .casino-start-label { margin-top: 11px; color: #ffdda0; font-size: 15px; }
 .casino-payout-slot { width: 116px; height: 21px; margin: 12px auto 0; border: 5px solid #d59b46; border-radius: 7px; background: #3b121b; box-shadow: inset 0 4px 5px #17070d; }
 .casino-footer { padding: 12px 4px 0; }
-.casino-result { margin: 0 0 5px; min-height: 29px; color: #fff2ce; font-size: 18px; font-weight: 800; }
+.casino-result { margin: 0 0 5px; min-height: 29px; overflow: hidden; color: #fff2ce; font-size: 18px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.casino-result.is-error { color: #fff0b5; }
 .casino-rules { margin: 5px 0 0; color: #ffdbad; font-size: 13px; line-height: 1.5; }
-.casino-error { margin: 8px 0 0; color: #fff; background: #71101f; border-radius: 8px; padding: 6px; }
 @media (max-width: 520px) { #casinoPanel { padding: 16px 11px 13px; } .casino-brand { font-size: 20px; } .casino-cabinet { padding: 10px; } .casino-reel-frame { gap: 4px; padding: 7px; } .casino-reel { height: 116px; } .casino-reel-face { font-size: 40px; } .casino-marquee span { display: none; } }
 @media (max-width: 760px) { #zoneP { font-size: 16px; } #clock b { font-size: 30px; } #dialogText { padding: 28px 26px 22px; font-size: 18px; } }
 
@@ -1349,6 +1359,8 @@ body.dusk .phone-screen { color: #3A3150; }
 .phone-keys div { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 6px 10px; font-size: 13px; }
 .phone-keys dt { min-width: 26px; text-align: center; background: var(--chip); border-radius: 6px; padding: 1px 5px; font-size: 12px; }
 .phone-keys dd { margin: 0; }
+.phone-credit { margin: 0; background: #fff; border-radius: 12px; padding: 8px 10px; font-size: 13px; line-height: 1.5; color: var(--ink, #3a2c1c); }
+.phone-credit small { color: var(--sub); font-size: 12px; }
 .phone-empty { text-align: center; color: var(--sub); margin-top: 40px; }
 @media (max-width: 760px) {
   #phone { right: 50%; bottom: 120px; transform: translateX(50%); width: min(300px, calc(var(--hud-width, 100vw) - 32px)); height: min(600px, calc(var(--hud-height, 100vh) - 136px)); animation: phone-up-m .28s cubic-bezier(.2,.9,.3,1.2); }
@@ -1584,3 +1596,74 @@ body:has(#garage) #phoneBtn { display: none; }
 .farm-sell .farm-actions { grid-column: 2 / -1; justify-content: flex-start; margin-top: 6px; }
 .farm-sell b small { grid-column: auto; }
 .farm-empty .btn { margin-top: 4px; }
+.blaster-editor { position: absolute; pointer-events: auto; left: 24px; top: 90px; width: min(560px, 47vw); max-height: calc(100dvh - 160px); overflow-y: auto; text-align: left; padding: 22px; box-sizing: border-box; }
+.blaster-eyebrow { display: block; color: #3d7b9b; font-size: 12px; letter-spacing: 2px; font-weight: bold; }
+.blaster-editor h2 { margin: 7px 0; font-size: 24px; }
+.blaster-editor p, .blaster-editor small { font-size: 13px; line-height: 1.6; }
+.blaster-editor small { display: block; margin-top: 12px; color: var(--sub); }
+.blaster-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; font-size: 12px; }
+.blaster-tools button { padding: 7px 9px; border: 1px solid #c6d8de; border-radius: 10px; background: #fffaf0; color: #385062; cursor: pointer; }
+.blaster-tools button[aria-pressed="true"] { background: #284c70; color: #fff; border-color: #284c70; }
+.blaster-tools label { display: flex; align-items: center; gap: 5px; }
+.blaster-tools input[type="color"] { width: 30px; height: 29px; padding: 1px; }
+.blaster-tools input[type="range"] { width: 75px; }
+.blaster-paper { position: relative; border: 2px solid #abc6d4; border-radius: 14px; overflow: hidden; background-color: #fff; background-image: linear-gradient(#dce9ee 1px, transparent 1px), linear-gradient(90deg, #dce9ee 1px, transparent 1px); background-size: 20px 20px; }
+.blaster-paper canvas { width: 100%; height: auto; display: block; touch-action: none; cursor: crosshair; }
+.blaster-anchor { position: absolute; pointer-events: none; transform: translate(-50%, -50%); border-radius: 20px; padding: 3px 7px; font-size: 11px; color: #fff; box-shadow: 0 0 0 2px white; }
+.blaster-anchor.grip { background: #21825f; }.blaster-anchor.muzzle { background: #b76719; }
+.blaster-anchor.scope { background: #7656a1; }
+.blaster-anchor[hidden] { display: none; }
+.blaster-types { border: 1px solid #d9d1bf; border-radius: 12px; padding: 10px; display: flex; flex-wrap: wrap; gap: 15px; font-size: 13px; }
+.blaster-types legend { padding: 0 5px; font-size: 12px; }
+.blaster-editor-message { min-height: 22px; color: #346b70; }
+.blaster-editor > .btn { width: 100%; }
+.survival-upgrades { display: grid; gap: 12px; margin-top: 20px; }
+.survival-upgrades .btn { padding: 16px; }
+@media (max-width: 800px) {
+  .blaster-editor { left: 12px; right: 12px; top: auto; bottom: 55px; width: auto; max-height: 65dvh; padding: 16px; }
+  .blaster-editor h2 { font-size: 20px; }.blaster-editor header p { margin: 5px 0; }
+}
+.survival-crosshair { position: absolute; top: 50%; left: 50%; width: 28px; height: 28px; transform: translate(-50%, -50%); pointer-events: none; }
+.survival-crosshair::after { content: ''; position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #e5fbff; left: 12px; top: 12px; box-shadow: 0 0 2px #173148; }
+.survival-crosshair i { position: absolute; background: #d7faff; box-shadow: 0 0 2px #173148; border-radius: 2px; }
+.survival-crosshair i:nth-child(1), .survival-crosshair i:nth-child(2) { width: 2px; height: 7px; left: 13px; }
+.survival-crosshair i:nth-child(1) { top: 0; }.survival-crosshair i:nth-child(2) { bottom: 0; }
+.survival-crosshair i:nth-child(3), .survival-crosshair i:nth-child(4) { width: 7px; height: 2px; top: 13px; }
+.survival-crosshair i:nth-child(3) { left: 0; }.survival-crosshair i:nth-child(4) { right: 0; }
+.survival-hit-vignette { position: absolute; inset: 0; opacity: 0; pointer-events: none; box-shadow: inset 0 0 110px 20px rgba(237,66,83,.65); transition: opacity .12s; }
+.blaster-tools button[data-edit][aria-pressed="true"] { background: #284c70; color: #fff; }
+.blaster-tools button[hidden] { display: none; }
+.editing-reticle .blaster-paper { width: min(100%, 340px); margin: 0 auto; }
+.editing-reticle .blaster-paper canvas { height: auto; aspect-ratio: 1; }
+.editing-scope .blaster-anchor, .editing-scope .blaster-gun-direction { display: none; }
+.editing-reticle .blaster-paper::after { content: '+'; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); color: #56758988; pointer-events: none; }
+.survival-scope { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; pointer-events: none; }
+.survival-scope-lens { position: relative; width: min(86vw, 86vh); height: min(86vw, 86vh); box-shadow: 0 0 0 200vmax rgba(5,12,23,.96); overflow: hidden; }
+.survival-scope-lens canvas { width: 100%; height: 100%; display: block; }
+.survival-scope-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 3px; height: 3px; border-radius: 50%; background: #ffda66; box-shadow: 0 0 2px #111; }
+#miniHud:has(.survival-scope:not(.hidden)) .mini-top, #miniHud:has(.survival-scope:not(.hidden)) #quitMini { z-index: 2; }
+.survival-experience { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); width: min(560px, 68vw); padding: 8px 12px; border-radius: 12px; background: rgba(16,30,49,.9); color: #e7fff4; z-index: 3; pointer-events: none; }
+.survival-experience-caption { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 5px; font-size: 12px; }
+.survival-experience-caption b { color: #85edc7; }
+.survival-experience-track { height: 8px; background: #33485c; border-radius: 8px; overflow: hidden; }
+.survival-experience-track i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#55cba9,#98f5d0); border-radius: inherit; transition: width .15s ease-out; }
+.survival-status { position: absolute; top: 132px; left: 50%; transform: translateX(-50%); background: rgba(16,30,49,.86); color: #fff7da; border-radius: 16px; padding: 7px 14px; max-width: 90vw; text-align: center; font-size: 13px; z-index: 3; }
+.survival-threat-layer { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.survival-threat { position: absolute; transform: translate(-50%,-50%); color: #ffd05a; display: grid; justify-items: center; gap: 7px; white-space: nowrap; }
+.survival-threat.hit { color: #ff667b; }
+.survival-threat i { display: block; width: 45px; height: 26px; background: currentColor; clip-path: polygon(50% 0,100% 100%,50% 70%,0 100%); transform: rotate(var(--threat-angle)); filter: drop-shadow(0 0 5px currentColor); }
+.survival-threat b { padding: 4px 9px; background: rgba(16,24,39,.92); border-radius: 12px; font-size: 13px; }
+.survival-upgrades { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.survival-hit-vignette { z-index: 2; }
+.survival-upgrade { max-height: 80dvh; overflow-y: auto; }
+.survival-room-panel { max-height: 80dvh; overflow-y: auto; }
+.survival-room-panel input, .survival-room-panel select { padding: 10px; border-radius: 10px; max-width: 90%; margin: 6px; }
+.survival-room-panel > .btn { margin: 6px; }
+.survival-room-list { display: grid; gap: 8px; margin-top: 14px; }
+.survival-room-error { color: #ad3b55; }
+.survival-team { position: absolute; left: 14px; top: 174px; padding: 10px 12px; border-radius: 12px; color: white; background: #172a40dd; font-size: 12px; line-height: 1.8; z-index: 3; max-width: 40vw; }
+.survival-coop-action { position: absolute; left: 50%; bottom: 75px; transform: translateX(-50%); padding: 9px 16px; border-radius: 14px; background: #16283cdd; color: #ffe99a; z-index: 5; }
+.survival-coop-action:empty { display: none; }
+.survival-friend-label { position: absolute; transform: translate(-50%,-100%); color: #dbfff3; background: #172a40b9; padding: 3px 7px; border-radius: 7px; font-size: 12px; pointer-events: none; }
+.survival-lock-mouse { position: absolute; left: 50%; top: 174px; transform: translateX(-50%); pointer-events: auto; z-index: 6; }
+@media(max-width:600px) { .survival-upgrades { grid-template-columns: 1fr; } .survival-threat b { font-size: 11px; } .survival-experience { top: 85px; width: 88vw; } .survival-status { top: 143px; font-size: 11px; } .survival-team, .survival-lock-mouse { top: 190px; } }

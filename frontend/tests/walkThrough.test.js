@@ -6,14 +6,21 @@ import { groundMasks } from '../src/game/terrainSurface.js';
 import { passableAt, clearOfColliders } from '../src/game/collision.js';
 import { buildProps } from '../src/game/props.js';
 import { findWalkingRoute } from '../src/game/navigation.js';
+import { smoothRoads, bakeRoads } from '../src/game/roadNetwork.js';
+import ROADS from '../src/data/roads.json' with { type: 'json' };
 
 const map = new SeoulMap();
 const { land, stream } = groundMasks(map);
 const center = (k) => ({ x: (k % NX) + 0.5 - HX, z: ((k / NX) | 0) + 0.5 - HZ });
+// World.roadEdge 와 같은 그린 차도 경계 거리 (1칸 4px 거리장, 랜드마크 앞마당 칸 포함)
+const RQ = 4, apron = [];
+for (let k = 0; k < NX * NZ; k++) if (map.tile[k] === T.ROAD && map.express[k] === EX.NONE && !map.roadClass[k]) apron.push(k);
+const baked = bakeRoads(smoothRoads(ROADS.roads), NX * RQ, NZ * RQ, RQ, { extraTiles: apron });
+const roadEdge = (x, z) => { const px = Math.floor((x + HX) * RQ), py = Math.floor((z + HZ) * RQ); return px < 0 || py < 0 || px >= NX * RQ || py >= NZ * RQ ? 0.6 : baked.e[py * NX * RQ + px]; };
 
 // World 의 충돌체 격자와 같은 4칸 격자 (World.addCollider 와 같은 방식)
 function fakeWorld(placing = false) {
-  const w = { map, landField: land, streamField: stream, walkRects: [], cgrid: new Map(), colliders: [], placing };
+  const w = { map, landField: land, streamField: stream, walkRects: [], cgrid: new Map(), colliders: [], placing, roadEdge };
   w.addCollider = (c) => {
     w.colliders.push(c);
     const [x0, x1, z0, z1] = c.type === 'c' ? [c.x - c.r, c.x + c.r, c.z - c.r, c.z + c.r] : [c.x0, c.x1, c.z0, c.z1];
@@ -64,6 +71,15 @@ test('while the island is being built, decor still takes up room (no overlapping
   assert.equal(w.canWalk(p.x, p.z), true);
 });
 
+// 길가 벤치·덤불·화분이 곡선으로 그린 차도 안으로 들어가지 않음 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 나올 수 있음)
+test('roadside benches, bushes and planters stay off the drawn road', () => {
+  const w = fakeWorld(true);
+  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) });
+  buildProps(w);
+  const into = w.colliders.filter((c) => c.type === 'c' && roadEdge(c.x, c.z) < c.r);
+  assert.deepEqual(into.slice(0, 5).map((c) => `${c.x.toFixed(1)},${c.z.toFixed(1)}`), [], `${into.length} props stick into the road`);
+});
+
 test('same seed gives the same benches, bushes and planters as before (golden)', () => {
   const w = fakeWorld(true);
   Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) }); // World.spawn
@@ -82,10 +98,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 광화문 옆 협동 공사 현장(LANDMARKS 'coopsite') 광장이 생겨 그 자리의 장식이 바뀜.
   // 차도를 2차선(2칸)·4차선(4칸)으로 넓히고 차도 옆 덤불을 드문드문하게 한 뒤의 기준값 (잔디 칸이 줄고 길가 장식이 1653 → 1378개)
   // 한강을 약 40칸으로 넓히고(남쪽 땅이 24칸 아래로) 다리를 4차선으로 넓힌 뒤 (잔디 칸·길가가 달라짐)
-  // 실제 서울 도로망(roads.json)으로 판정 칸을 칠한 뒤 (차도 칸 약 12,700 → 8,200 · 잔디가 늘고 길가 장식이 1320 → 869개)
-  assert.equal(seeded, 1985);
-  assert.equal(props.length, 869);
-  assert.equal((h >>> 0).toString(16), 'dfec3d1f');
+  // 실제 서울 도로망(roads.json)으로 판정 칸을 칠한 뒤 (차도 칸 약 12,700 → 7,500 · 잔디가 늘고 길가 장식이 1320 → 750개 · 길가 장식은 곡선 차도 경계에서 떨어진 자리만)
+  assert.equal(seeded, 2014);
+  assert.equal(props.length, 750);
+  assert.equal((h >>> 0).toString(16), 'b410452e');
 });
 
 // 한 줄로 7칸 이어진 강변도로 구간 { p, q } (6칸 떨어진 양 끝)

@@ -156,6 +156,7 @@ export class Others {
       if (s) root.position.set(s.x, s.y, s.z);
       const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
       root.visible = show && onIsland && !!s && !far;
+      r.av.setRiderHidden(!!s?.c?.d);   // 차를 타고 가는 중(car.d)이면 차만 보이게 · 내리면(d=false · car=null) 바로 다시
       if (root.visible) {
         const moving = r.anim === 'walk' || r.anim === 'run';
         r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, fidget: true });

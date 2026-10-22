@@ -11,7 +11,7 @@ import {
   planRailTiles, railPassable, railCoreMask, straightenRail, sampleTiles, vertexTiles, railLine, resampleLoop, railReserveMask, riverCorridor, surfaceNear, railHeights, flatOverlapTiles, surfacesNearSample, selfCrossings,
   RESERVE_R, RAMP_SAMPLES, RAIL_STEP, PORTAL_H, DECK, CLEARANCE,
 } from './railPlan.js';
-import { roadBaseCost, labelRegions, BIG_REGION, streamGuard } from './roadPlan.js';
+import { roadBaseCost, labelRegions, BIG_REGION, streamGuard, noFillMask } from './roadPlan.js';
 import { paintRoads } from './roadPaint.js';
 
 const N = NX * NZ;
@@ -171,19 +171,19 @@ export function planTransport(m, roadsData = null) {
   // 한쪽 둑에만 닿는 작은 다리(지천 끝자락을 건너거나 지천을 따라가며 물가를 덮는 도로)는 다리 대신 메워서 땅 위 차도로
   //  그 때문에 떨어져 나온 작은 물 조각(SMALL_POND 칸 이하)도 땅으로 → 물길이 그만큼 짧아지거나 좁아짐 (metrics.filledStreamTiles)
   //  메우면 옆 다리의 둑 모양이 바뀔 수 있어 더 바뀌지 않을 때까지 되풀이
-  const filled = [], bridgesBefore = new Uint8Array(N), guard = streamGuard();
+  const filled = [], bridgesBefore = new Uint8Array(N), guard = streamGuard(), noFill = noFillMask();
   let kept = 0;
   for (let round = 0; round < 8; round++) {
     for (let k = 0; k < N; k++) bridgesBefore[k] = m.tile[k] === T.BRIDGE ? 1 : 0;
     m.pruneDeadEndBridges({ hanShore: false });
-    // 메우면 물길이 끊기는 조각(대각선 지천을 비스듬히 건너는 다리의 외톨이 칸 등)은 메우지 않고 물로 되돌림 → 그 칸은 차도에서 뺌
+    // 메우면 안 되는 물길 칸(NO_FILL) · 메우면 물길이 끊기는 조각(대각선 지천을 비스듬히 건너는 다리의 외톨이 칸 등)은 메우지 않고 물로 되돌림 → 그 칸은 차도에서 뺌
     const lost = [], gone = new Uint8Array(N);
     for (let k = 0; k < N; k++) if (bridgesBefore[k] && m.tile[k] !== T.BRIDGE) gone[k] = 1;
     for (let k = 0; k < N; k++) {
       if (gone[k] !== 1) continue;
       const comp = [k]; gone[k] = 2;
       for (let h = 0; h < comp.length; h++) for (const d of [1, -1, NX, -NX]) { const q = comp[h] + d; if (q >= 0 && q < N && gone[q] === 1) { gone[q] = 2; comp.push(q); } }
-      if (comp.length <= SMALL_GAP && splitsStream(m, comp)) { for (const q of comp) { m.tile[q] = T.WATER; m.bkind[q] = 0; roadClass[q] = RC.NONE; } kept += comp.length; continue; }
+      if (comp.some((q) => noFill[q]) || (comp.length <= SMALL_GAP && splitsStream(m, comp))) { for (const q of comp) { m.tile[q] = T.WATER; m.bkind[q] = 0; roadClass[q] = RC.NONE; } kept += comp.length; continue; }
       for (const q of comp) { m.tile[q] = roadClass[q] ? T.ROAD : T.PATH; m.wk[q] = WK.NONE; m.bkind[q] = 0; lost.push(q); }
     }
     if (!lost.length) break;
@@ -225,9 +225,8 @@ export function planTransport(m, roadsData = null) {
   // 7) 측정값
   const roadMask = new Uint8Array(N);
   for (let k = 0; k < N; k++) roadMask[k] = roadClass[k] ? 1 : 0;
-  // 차도망 덩어리: 시멘트 차도 + 강변도로 띠 (다리 끝은 강변도로 건널목을 지나 이어짐)
-  const netMask = Uint8Array.from(roadMask);
-  for (let k = 0; k < N; k++) if (m.express[k] !== EX.NONE && m.tile[k] !== T.WATER) netMask[k] = 1;
+  // 차도망 덩어리: 시멘트 차도 칸만 (옛 강변도로 띠는 화면에서 지워져 길로 치지 않음)
+  const netMask = roadMask;
   const flat = flatOverlapTiles(m, railSamples);
   plan.metrics = {
     flatOverlapCount: flat.length,

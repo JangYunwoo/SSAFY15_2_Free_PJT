@@ -8,7 +8,7 @@ import { isNortheastSeaTile } from '../src/game/gangwonNav.js';
 import { onFarmIsland } from '../src/game/farmIsland.js';
 import { cabPlaces } from '../src/game/cabDestinations.js';
 import { CASINO_COLLIDER, CASINO_GROUND_OFFSET, CASINO_INTERACTION, prepareCasinoScene } from '../src/game/gangwonCasino.js';
-import { CASINO_MACHINES, CASINO_ROOM, CASINO_SLOT_BANKS, CASINO_SLOT_COLLIDERS, CASINO_SLOT_INTERACTION, CASINO_TABLES, CASINO_ZONE_WALL, CasinoInterior } from '../src/game/casinoInterior.js';
+import { CASINO_MACHINES, CASINO_ROOM, CASINO_SLOT_BANKS, CASINO_SLOT_COLLIDERS, CASINO_SLOT_GUIDE, CASINO_SLOT_INTERACTION, CASINO_TABLES, CASINO_ZONE_WALL, CasinoInterior } from '../src/game/casinoInterior.js';
 import { SPRINT_MULTIPLIER, WALK_SPEED } from '../src/game/movementSpeed.js';
 import { interactionProximity } from '../src/game/interactionZone.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
@@ -206,6 +206,21 @@ test('all five slot banks have a short continuous interaction reach along their 
       assert.ok(Math.abs(station.useX - station.x) > CASINO_SLOT_INTERACTION.radius,
         'the E target is in front of the cabinet, not its center');
     }
+  }
+});
+
+test('the slot guide stands ahead of the middle bank without blocking a machine or its E position', () => {
+  const { x, z, useZ, radius } = CASINO_SLOT_GUIDE;
+  const nearBank = CASINO_SLOT_COLLIDERS[3];
+  const signCollider = { x0: x - 0.8, x1: x + 0.8, z0: z - 0.12, z1: z + 0.12 };
+  const walk = CasinoInterior.prototype.canWalk;
+  const room = { colliders: [...CASINO_SLOT_COLLIDERS, signCollider] };
+  assert.ok(z > nearBank.z1 + 0.7, 'guide is ahead of the machine rather than inside it');
+  assert.equal(walk.call(room, x, z), false, 'players cannot walk through the standing board');
+  assert.equal(walk.call(room, x, useZ), true, 'the guide can be read from its front');
+  assert.ok(useZ - z < radius, 'the sign is within E range from the approach point');
+  for (const machine of CASINO_MACHINES) {
+    assert.equal(walk.call(room, machine.useX, machine.z), true, `${machine.id} remains usable`);
   }
 });
 

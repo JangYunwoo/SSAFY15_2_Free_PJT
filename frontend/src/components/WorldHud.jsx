@@ -11,6 +11,7 @@ import GaragePanel from './GaragePanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
 import VoiceControls from './VoiceControls.jsx';
 import MapSearch from './MapSearch.jsx';
+import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL } from '../data/mapAttribution.js';
 import CasinoPanel from './CasinoPanel.jsx';
 import ExitConfirm from './ExitConfirm.jsx';
 import ChatBox from './ChatBox.jsx';
@@ -98,6 +99,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
           <nav className="hud-menu-items" aria-label="섬 메뉴">
             <button type="button" className="pill btn-pill" title="인벤토리 열기 (I)" onClick={() => engine?.openBag('items')}>🎒 인벤토리 <small>I</small></button>
             <ResidentsPanel engine={engine} />
+            {!inside && <button type="button" className="pill btn-pill" onClick={() => engine?.openSurvival()}>🎯 그림 총 서바이벌 <small>테스트</small></button>}
+            {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openSurvivalCoop()}>👥 그림 총 협동 생존 <small>2~4인</small></button>}
             {!inside && account && <button type="button" className="pill btn-pill" onClick={() => engine?.openRealty()}>🏘️ 부동산·친구 방문</button>}
             {inside && account && !shop && ['car', 'furniture', 'top'].some((kind) => engine?.canTrade(kind)) && <button type="button" className="pill btn-pill" onClick={() => engine?.openMarket()}>🛍️ 이 상점의 주민 작품</button>}
             {inside && propertyActive && home?.canEdit !== false && !placing && (!shop || ['homeEdit', 'homeFurniture'].includes(shop.kind)) && <>
@@ -121,6 +124,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <div className={`mapWrap${mapBig ? ' big' : ''}`}>
         {mapBig && <MapSearch engine={engine} />}
         <canvas ref={mapRef} title={mapBig ? '클릭: 목적지 고르기 · 드래그: 이동 · 휠: 확대/축소 · M·Esc: 닫기' : 'M·클릭: 큰 지도 열기 · 휠: 확대/축소'} />
+        {mapBig && <a className="map-attrib" href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">도로 {OSM_ATTRIBUTION} · {OSM_LICENSE}</a>}
       </div>
       {!inside && !mapBig && <QuestTracker engine={engine} />}
       </div>

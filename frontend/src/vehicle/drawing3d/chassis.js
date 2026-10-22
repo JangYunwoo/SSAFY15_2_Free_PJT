@@ -11,7 +11,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { DEFAULT_TEMPLATE } from '../../game/car.js';
-import { bodySize } from './extrude.js';
+import { fitBody } from './extrude.js';
 
 export const CHASSIS_CODE = 'drawn-silhouette';
 export const COLLIDER_WIDTH = 1.5;           // 모든 차 같은 폭 (vehicle-visual-style-spec §4)
@@ -70,7 +70,7 @@ export function layout(model) {
   try {
     const parts = model?.parts;
     if (!Array.isArray(parts) || !parts.length) return fallback;
-    const { length: L, height: H } = bodySize(model.aspect);
+    const { length: L, height: H } = fitBody(parts, model.aspect);   // 몸통과 같은 크기 (자동 확대 포함)
     const bevel = Math.max(0, ((model.size?.height ?? H) - H) / 2);
     const z = (u) => (0.5 - u) * L, y = (v) => (1 - v) * H + bevel;   // 그림 좌표 → 몸통 좌표 (앞 +z)
     const com = centroid(parts);

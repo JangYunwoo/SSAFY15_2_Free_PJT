@@ -53,16 +53,21 @@ export const deleteCustomization = (id, version) => call('DELETE', `/customizati
 export const cloneCustomization = (id, { name } = {}, key = newKey()) => call('POST', `/customizations/${enc(id)}/clone`, name ? { name } : {}, key);
 export const activateCustomization = (vehicleAssetId, { customizationId, version }) =>
   call('PUT', `/vehicles/${enc(vehicleAssetId)}/active-customization`, { customizationId, version });
-export const putArtifact = (customizationId, side, { version, fileId, rawRgbaSha256 }) =>
-  call('PUT', `/customizations/${enc(customizationId)}/artifacts/${enc(side)}`, { version, fileId, rawRgbaSha256 }, undefined, 15000);
+export const putArtifact = (customizationId, side, { version, fileId, rawRgbaSha256, bodyClass = 'OPEN' }) =>
+  call('PUT', `/customizations/${enc(customizationId)}/artifacts/${enc(side)}`, { version, fileId, rawRgbaSha256, bodyClass }, undefined, 15000);
 
 // ---------- 사용자 decal ----------
 export const createDecal = (fileId) => call('POST', '/customization-decals', { fileId }, undefined, 15000);
 
 // ---------- 사진 분석 ----------
-export const analyzeImage = ({ fileId, vehicleAssetId, templateCode, templateVersion }, key = newKey()) =>
-  call('POST', '/vehicle-images/analyze', { fileId, vehicleAssetId, templateCode, templateVersion }, key);
+// rightsConfirmed: 사용자가 이 사진을 올릴 권리가 있다고 확인함 (서버가 true 일 때만 접수)
+export const analyzeImage = ({ fileId, vehicleAssetId, templateCode, templateVersion, rightsConfirmed = false }, key = newKey()) =>
+  call('POST', '/vehicle-images/analyze', { fileId, vehicleAssetId, templateCode, templateVersion, rightsConfirmed }, key);
 export const getAnalysisJob = (jobId) => call('GET', `/vehicle-images/jobs/${enc(jobId)}`);
+/** 새로고침 · 재접속 복구: 내 가장 최근 분석 (하루 안) · 없으면 null */
+export const latestAnalysisJob = () => call('GET', '/vehicle-images/jobs/latest').then((r) => r ?? null);
+/** 끝난 분석의 원본 사진 지우기 (후보는 남음) */
+export const deleteAnalysisSource = (jobId) => call('DELETE', `/vehicle-images/jobs/${enc(jobId)}/source`);
 export const retryAnalysis = (jobId) => call('POST', `/vehicle-images/jobs/${enc(jobId)}/retry`);
 export const cancelAnalysis = (jobId) => call('POST', `/vehicle-images/jobs/${enc(jobId)}/cancel`);
 
@@ -81,17 +86,28 @@ export const ANALYSIS_ERROR = {
   MULTIPLE_VEHICLES: '사진에 차가 여러 대 있어요. 한 대만 나오게 찍어 주세요.',
   VEHICLE_TOO_SMALL: '차가 너무 작게 나왔어요. 더 가까이에서 찍어 주세요.',
   NO_VEHICLE_FOUND: '사진에서 차를 찾지 못했어요. 차 옆모습이 잘 보이게 찍어 주세요.',
+  VEHICLE_OCCLUDED: '차의 일부가 가려졌어요. 차 전체가 보이게 다시 찍어 주세요.',
   UNSUPPORTED_IMAGE: '이 사진 형식은 쓸 수 없어요. JPG·PNG·WebP 로 올려 주세요.',
   JOB_TIMEOUT: '분석이 너무 오래 걸려 멈췄어요. 다시 시도해 주세요.',
   WORKER_INPUT_UNAVAILABLE: '올린 사진을 읽지 못했어요. 다시 시도해 주세요.',
   WORKER_INTERNAL: '분석 중 문제가 생겼어요. 다시 시도해 주세요.',
 };
 const QUALITY_REASON = { blur: '사진이 흐려요.', dark: '사진이 너무 어두워요.', overexposed: '사진이 너무 밝아요.' };
+// 같은 code 안에서 원인이 다르면 고칠 방법도 다르다 (worker reason)
+const REASON_TEXT = {
+  VEHICLE_OCCLUDED: { cropped: '차가 사진 밖으로 잘렸어요. 앞뒤 범퍼까지 다 나오게 찍어 주세요.', blocked: '차 앞을 무언가 가리고 있어요. 가리는 것 없이 찍어 주세요.' },
+  UNSUPPORTED_IMAGE: {
+    'too-small': '사진이 너무 작아요. 짧은 변이 256px 이상인 사진을 올려 주세요.', 'too-many-pixels': '사진 해상도가 너무 커요. 줄여서 올려 주세요.',
+    'too-large': '사진 파일이 너무 커요. 10MB 이하로 올려 주세요.', 'mime-mismatch': '파일 형식이 이름과 달라요. 사진을 다시 올려 주세요.', corrupt: '사진 파일이 손상됐어요. 다시 올려 주세요.',
+  },
+  NO_VEHICLE_FOUND: { 'foreground-unclear': '차와 배경을 구분하지 못했어요. 배경이 단순한 곳에서 차 옆모습을 찍어 주세요.' },
+};
 export function analysisErrorText(job) {
   if (job?.status === 'TIMEOUT') return ANALYSIS_ERROR.JOB_TIMEOUT;
   const e = job?.error;
   if (!e) return job?.status === 'CANCELLED' ? '분석을 그만뒀어요.' : '분석하지 못했어요.';
   if (e.code === 'IMAGE_QUALITY_TOO_LOW' && QUALITY_REASON[e.reason]) return `${QUALITY_REASON[e.reason]} ${ANALYSIS_ERROR.IMAGE_QUALITY_TOO_LOW}`;
+  if (REASON_TEXT[e.code]?.[e.reason]) return REASON_TEXT[e.code][e.reason];
   return ANALYSIS_ERROR[e.code] || e.message || '분석하지 못했어요.';
 }
 export const canRetryAnalysis = (job) => job?.status === 'TIMEOUT' || (job?.status === 'FAILED' && job.retryable === true && (job.attempt ?? 1) < CONTRACT.analysisJob.maxAttempts);
@@ -106,7 +122,8 @@ export function watchAnalysisJob(jobId, onTick, { maxErrors = 5, get = getAnalys
       let job = null, retryAfterSeconds;
       try { job = await get(jobId); errors = 0; }
       catch (e) {
-        const transient = e?.status === 0 || e?.status === 429 || e?.status >= 500;
+        // 계정이 바뀐 것(SESSION_CHANGED, status 0)은 일시적 오류가 아니다: 바로 멈춰야 이전 계정의 진행 상황을 새 화면에 섞지 않는다
+        const transient = e?.code !== 'SESSION_CHANGED' && (e?.status === 0 || e?.status === 429 || e?.status >= 500);
         if (!transient || ++errors > maxErrors) throw e;
         retryAfterSeconds = Number(e?.details?.retryAfterSeconds) || 2 * errors;
       }
@@ -129,14 +146,15 @@ export function watchAnalysisJob(jobId, onTick, { maxErrors = 5, get = getAnalys
  * 두 면 합성 결과를 PNG 로 올리고 preset version 에 연결한다.
  * 정본은 JSON 이라 실패해도 저장은 유효하다. 대신 실패를 숨기지 않고 { side, error } 로 돌려준다.
  */
-export async function syncArtifacts({ customizationId, version, sides, width = 1024, height = 512 }, { upload = uploadImage, put = putArtifact } = {}) {
+// bodyClass: 어느 차종 옆면 마스크로 합성했는가 (다른 주민에게는 지금 차종과 같은 cache 만 간다)
+export async function syncArtifacts({ customizationId, version, sides, width = 1024, height = 512, bodyClass = 'OPEN' }, { upload = uploadImage, put = putArtifact } = {}) {
   const results = [];
   for (const [side, rgba] of Object.entries(sides)) {
     try {
       const rawRgbaSha256 = await sha256Hex(rgba);
       const png = await encodePng({ width, height, data: rgba });
       const file = await upload(new Blob([png], { type: 'image/png' }));
-      const res = await put(customizationId, side, { version, fileId: file.fileId, rawRgbaSha256 });
+      const res = await put(customizationId, side, { version, fileId: file.fileId, rawRgbaSha256, bodyClass });
       results.push({ side, ok: true, rawRgbaSha256, url: res?.url ?? null });
     } catch (error) {
       results.push({ side, ok: false, error });
@@ -153,6 +171,7 @@ const ERROR_TEXT = {
   PRESET_LIMIT: `꾸미기는 차 한 대에 ${CONTRACT.limits.maxPresetsPerVehicle}개까지 만들 수 있어요.`,
   INVALID_CUSTOMIZATION: '꾸미기 값이 올바르지 않아요.',
   INCOMPATIBLE_TEMPLATE: '이 차는 꾸밀 수 없어요.',
+  CHASSIS_INCOMPATIBLE: '이 꾸미기는 지금 차종에 맞지 않아요.',
   RESOURCE_NOT_FOUND: '찾을 수 없어요. 목록을 새로 고쳐 주세요.',
   FILE_NOT_OWNED: '올린 그림을 찾지 못했어요. 다시 올려 주세요.',
   UNSUPPORTED_IMAGE: '이 그림은 쓸 수 없어요. PNG·JPG 로 다시 올려 주세요.',
@@ -164,5 +183,6 @@ const ERROR_TEXT = {
 export function errorText(e) {
   if (!e) return '';
   if (e.code === 'INVALID_CUSTOMIZATION' && e.details?.path !== undefined) return `${ERROR_TEXT.INVALID_CUSTOMIZATION} (${e.details.path || '/'}: ${e.details.reason ?? ''})`;
+  if (e.code === 'CHASSIS_INCOMPATIBLE' && e.message) return e.message; // 서버가 이유까지 적어 줌 ("경차에는 스티커 2번이 창문에 가려져요.")
   return ERROR_TEXT[e.code] || e.message || '문제가 생겼어요. 잠시 뒤에 다시 해 주세요.';
 }

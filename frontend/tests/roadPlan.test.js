@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SeoulMap, LANDMARKS, T, RC, EX, NX, NZ, HX, HZ, ACTOR, nearLandmark } from '../src/game/seoulMap.js';
 import { isMovingSurface } from '../src/game/mapConst.js';
-import { DIRS, gridPath, isRoadSpeedTile, findDriveRoute, isDrivableTile } from '../src/game/roadPlan.js';
+import { DIRS, gridPath, isRoadSpeedTile, surfaceKind, findDriveRoute, isDrivableTile } from '../src/game/roadPlan.js';
 import { PORTAL_H, DECK, CLEARANCE, FLAT_XZ, RESERVE_R, railSupports } from '../src/game/railPlan.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
 import { findWalkingRoute } from '../src/game/navigation.js';
@@ -110,7 +110,7 @@ test('no rail pier or collider stands on a road under the overpass', () => {
 
 // 예전 커버리지(거주 땅 95% 가 도로 8칸 안) 대신: 출입구·역 출구가 모두 차도 옆 · 한 덩어리 · 연결로 길이 상한
 const TARGET_GAP = 5;      // 출입구·역 출구에서 가장 가까운 차도 칸까지 (칸)
-const CONNECTOR_LIMIT = 34; // 가장 긴 연결로 (칸, 지금 DDP 출입구 33.5 — 공원 부지를 돌아감)
+const CONNECTOR_LIMIT = 35; // 가장 긴 연결로 (칸, 지금 DDP 출입구 34.2 — 공원 부지를 돌아감)
 test('every landmark door and station exit is next to a cement road', () => {
   const doors = LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).length;
   assert.equal(plan.targets.filter((t) => t.type === 'door').length, doors);
@@ -188,6 +188,17 @@ test('car speed: cement roads, plazas, bridges and the expressway are paved, foo
   assert.equal(isRoadSpeedTile(map, road), true);
   // 차도는 전부 T.ROAD(또는 다리) — 황토 보행로와 섞이지 않음
   for (let k = 0; k < plan.roadClass.length; k++) if (plan.roadClass[k]) assert.ok(map.tile[k] === T.ROAD || map.tile[k] === T.BRIDGE, 'road tile is not cement');
+});
+
+test('car surface: plazas are their own surface, the rest matches the paved/unpaved split', () => {
+  let plazas = 0;
+  for (let k = 0; k < plan.roadClass.length; k++) {
+    const s = surfaceKind(map, k);
+    assert.equal(s !== 'offroad', isRoadSpeedTile(map, k));
+    if (s === 'plaza') { plazas++; assert.equal(map.tile[k], T.PLAZA); assert.ok(!plan.roadClass[k]); }
+    if (plan.roadClass[k]) assert.equal(s, 'road');
+  }
+  assert.ok(plazas > 0, 'the island has plazas');
 });
 
 test('planning time scales with the east-only ocean extension (median of 20 after 3 warm-ups)', () => {

@@ -3,6 +3,8 @@
 //  - 모델 좌표: 앞 +z (그림 왼쪽), 위 +y, 바닥 y=0, 좌우 가운데 x=0 (car.setBody 규약과 같음)
 //  - 옆 두 면(캡)에 그림 텍스처, 두께 면(그림에 없는 면)은 그림 가장자리 색 한 가지로 채운다
 //  - 크기: 기본 차 길이에 맞추되 키가 너무 크면(변기·병) 높이 상한으로 줄인다. 폭은 충돌 폭(1.5) 안
+//  - 자동 확대(fitBody): 높이 상한에 막혀 짧아진 몸통(공·피카츄·동물)은 앞뒤·두께를 늘린다.
+//    높이는 고가 상한 때문에 못 키우므로 남는 축으로만, 늘림 상한 안에서. 이미 긴 몸통(자동차)은 그대로
 // ============================================================
 import * as THREE from 'three';
 import { finishMat } from './finish.js';
@@ -14,6 +16,12 @@ export const BODY_MAX_HEIGHT = 1.12;
 export const BODY_DEPTH = 0.72;     // 압출 깊이 (둥근 모서리 두께는 따로 더해짐)
 export const BEVEL = 0.22;          // 좌우로 볼록하게 더하는 두께 → 전체 폭 ≈ 0.72 + 0.44 = 1.16
 const CURVE_SEGMENTS = 1;           // 윤곽은 이미 다각형 · 곡선 분할 필요 없음
+export const MIN_LENGTH = 1.9;      // 보이는 길이가 이보다 짧으면 앞뒤로 늘린다 (기본 차 2.6 의 약 3/4)
+export const STRETCH = [1, 1.8];    // 앞뒤 늘림 배율 범위: 줄이지 않고, 그림 비율이 너무 무너지지 않게 1.8 까지
+const STRETCH_EASE = 0.6;           // 모자란 길이를 다 채우지 않고 (부족비)^0.6 만큼: 짧을수록 더 늘리되 완만하게
+export const DEPTH_FOLLOW = 0.6;    // 앞뒤로 늘린 만큼의 60% 를 두께에도
+export const MAX_DEPTH = 0.96;      // 두께 상한 → 최대 폭 0.96 + 0.44 = 1.40 < 충돌 폭 1.5
+const REF_FILL = 0.75;              // 상자 대비 칠한 비율 기준 (보통 자동차 옆모습). 더 성기면(피카츄 귀·꼬리) 작게 보이므로 더 늘림
 
 /** 실루엣 crop 비율 → 몸통 크기 { length, height } (m) */
 export function bodySize(aspect) {
@@ -21,6 +29,32 @@ export function bodySize(aspect) {
   let length = BODY_LENGTH, height = length / a;
   if (height > BODY_MAX_HEIGHT) { height = BODY_MAX_HEIGHT; length = height * a; }
   return { length, height };
+}
+
+/** 윤곽 다각형들이 crop 상자(0~1)에서 차지하는 넓이 비율 (좌표가 깨졌으면 NaN) */
+export function fillRatio(parts) {
+  let a = 0;
+  for (const { polygon: p } of parts ?? []) {
+    let s = 0;
+    for (let i = 0; i < p.length; i++) { const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length]; s += x0 * y1 - x1 * y0; }
+    a += Math.abs(s) / 2;
+  }
+  return a;
+}
+
+/**
+ * 윤곽에 맞춘 몸통 크기 { length, height, depth, stretch } (m)
+ *  bodySize 로 상자에 맞춘 뒤, 높이 상한 때문에 짧아진 몸통만 앞뒤로 늘린다 (높이는 그대로 · 1.36 상한 유지)
+ *  보이는 길이 = 길이 × √(칠한 비율 / 기준), 늘림 = (MIN_LENGTH / 보이는 길이)^0.6 → STRETCH 범위 · 기본 차 길이 이내
+ *  crop 이 이미 전경 상자라 그림 여백은 크기에 영향이 없다. 값이 이상하면(NaN·빈 윤곽) 늘리지 않음
+ */
+export function fitBody(parts, aspect) {
+  const { length, height } = bodySize(aspect);
+  const fill = fillRatio(parts);
+  const seen = length * Math.sqrt(Number.isFinite(fill) && fill > 0 ? Math.min(1, fill / REF_FILL) : 1);
+  const want = (MIN_LENGTH / seen) ** STRETCH_EASE;
+  const stretch = Number.isFinite(want) ? Math.min(STRETCH[1], BODY_LENGTH / length, Math.max(STRETCH[0], want)) : 1;
+  return { length: length * stretch, height, depth: Math.min(MAX_DEPTH, BODY_DEPTH * (1 + (stretch - 1) * DEPTH_FOLLOW)), stretch };
 }
 
 /** parts([{ polygon:[[u,v]] }], u·v 0~1) → THREE.Shape[] (모양 좌표: x = u·L, y = (1−v)·H) */
@@ -39,19 +73,19 @@ function uvGenerator(length, height) {
 
 /**
  * 몸통 지오메트리. 반환 { geometry, length, height, width }
- * aspect = crop 가로/세로 (그림 비율 그대로)
+ * aspect = crop 가로/세로 (그림 비율 · 짧은 몸통은 fitBody 가 앞뒤로 늘림)
  */
 export function extrudeBody(parts, aspect) {
-  const { length, height } = bodySize(aspect);
+  const { length, height, depth } = fitBody(parts, aspect);
   const shapes = toShapes(parts, length, height);
   const bevelSize = Math.min(0.06, 0.04 * Math.min(length, height));
   const geometry = new THREE.ExtrudeGeometry(shapes, {
-    depth: BODY_DEPTH, curveSegments: CURVE_SEGMENTS,
+    depth, curveSegments: CURVE_SEGMENTS,
     bevelEnabled: true, bevelThickness: BEVEL, bevelSize, bevelSegments: 3,
     UVGenerator: uvGenerator(length, height),
   });
   // 모양 좌표 → 모델 좌표: 가운데로 옮기고 Y축으로 90° (모양 x → 모델 −z 이므로 그림 왼쪽 = 앞 +z)
-  geometry.translate(-length / 2, 0, -BODY_DEPTH / 2);
+  geometry.translate(-length / 2, 0, -depth / 2);
   geometry.rotateY(Math.PI / 2);
   geometry.computeBoundingBox();
   const bb = geometry.boundingBox;

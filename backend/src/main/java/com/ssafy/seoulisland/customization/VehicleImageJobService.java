@@ -62,10 +62,13 @@ public class VehicleImageJobService {
     private final CustomizationContract contract;
     private final IdempotentOperations operations;
     private final JsonMapper json;
+    private final com.ssafy.seoulisland.storage.ObjectStorage storage;
 
     public VehicleImageJobService(JdbcClient db, CustomizationStore store, CustomizationFileService files,
-            CustomizationContract contract, IdempotentOperations operations, JsonMapper json) {
+            CustomizationContract contract, IdempotentOperations operations, JsonMapper json,
+            com.ssafy.seoulisland.storage.ObjectStorage storage) {
         this.db = db;
+        this.storage = storage;
         this.store = store;
         this.files = files;
         this.contract = contract;
@@ -84,8 +87,13 @@ public class VehicleImageJobService {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST,
                     "fileId · vehicleAssetId · templateCode · templateVersion 을 입력해 주세요.");
         }
+        if (!Boolean.TRUE.equals(request.rightsConfirmed())) {
+            // 남의 사진 · 저작물을 함부로 올리지 않도록: 사용자가 올릴 권리를 확인해야 접수한다 (기록은 job 에)
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "사진을 올릴 권리가 있는지 확인해 주세요.",
+                    "field", "rightsConfirmed");
+        }
         String fingerprint = request.fileId() + "|" + request.vehicleAssetId() + "|" + request.templateCode()
-                + "|" + request.templateVersion();
+                + "|" + request.templateVersion() + "|rights";
         return operations.execute(playerId, OP_ANALYZE, idempotencyKey, fingerprint, operationId -> {
             SourceFile source = files.requireCleanUpload(playerId, request.fileId(), false);
             var limits = contract.photoAnalysisLimits();
@@ -97,7 +105,22 @@ public class VehicleImageJobService {
             }
             if (source.sizeBytes() > limits.path("maxBytes").asLong()) {
                 throw ApiV1Exception.detailed(ErrorCode.UNSUPPORTED_IMAGE, "사진이 너무 큽니다.",
-                        "maxBytes", limits.path("maxBytes").asLong());
+                        "maxBytes", limits.path("maxBytes").asLong(), "reason", "too-large");
+            }
+            // 해상도 · 픽셀 수도 접수할 때 본다 (예전에는 worker 까지 가서야 실패했다). 값은 finalize 가 실제 이미지에서 잰 것
+            int minSide = limits.path("minSidePx").asInt();
+            long maxPixels = limits.path("maxPixels").asLong();
+            if (source.widthPx() == null || source.heightPx() == null) {
+                throw ApiV1Exception.detailed(ErrorCode.UNSUPPORTED_IMAGE, "사진 크기를 알 수 없습니다.", "reason", "unknown-size");
+            }
+            if (Math.min(source.widthPx(), source.heightPx()) < minSide) {
+                throw ApiV1Exception.detailed(ErrorCode.UNSUPPORTED_IMAGE,
+                        "사진이 너무 작습니다. 짧은 변이 " + minSide + "px 이상이어야 합니다.",
+                        "reason", "too-small", "minSidePx", minSide, "width", source.widthPx(), "height", source.heightPx());
+            }
+            if ((long) source.widthPx() * source.heightPx() > maxPixels) {
+                throw ApiV1Exception.detailed(ErrorCode.UNSUPPORTED_IMAGE, "사진 화소가 너무 많습니다.",
+                        "reason", "too-many-pixels", "maxPixels", maxPixels);
             }
             Vehicle vehicle = store.requireVehicle(playerId, request.vehicleAssetId());
             store.requireCustomizable(vehicle);
@@ -108,16 +131,18 @@ public class VehicleImageJobService {
                         "templateCode", request.templateCode(), "templateVersion", request.templateVersion());
             }
             requireNoActiveJob(playerId);
+            // 보관하는 원본에서도 EXIF · GPS · XMP 를 걷어낸다 (방향만 남김). 새 키에 쓰고 커밋 뒤 옛 객체를 지운다
+            source = files.stripPhotoMetadata(playerId, source, limits.path("maxBytes").asLong());
 
             UUID jobId = UUID.randomUUID();
             Instant now = Instant.now();
             db.sql("""
                     INSERT INTO vehicle_image_jobs (id, requester_player_id, vehicle_asset_id, source_file_id,
                         template_code, template_version, status, progress_percent, attempt, request_operation_id,
-                        created_at, queued_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, 'QUEUED', 0, 1, ?, ?, ?, ?)
+                        created_at, queued_at, updated_at, rights_confirmed_at, source_metadata_stripped)
+                    VALUES (?, ?, ?, ?, ?, ?, 'QUEUED', 0, 1, ?, ?, ?, ?, ?, TRUE)
                     """).params(jobId, playerId, vehicle.id(), source.id(), vehicle.templateCode(),
-                            vehicle.templateVersion(), operationId, utc(now), utc(now), utc(now)).update();
+                            vehicle.templateVersion(), operationId, utc(now), utc(now), utc(now), utc(now)).update();
             outbox(operationId, jobId, 1);
             return new Reply(202, new JobAccepted(jobId, "QUEUED", 1));
         });
@@ -150,6 +175,11 @@ public class VehicleImageJobService {
             throw ApiV1Exception.detailed(ErrorCode.JOB_NOT_RETRYABLE, "다시 시도할 수 없는 분석입니다.",
                     "jobId", jobId, "status", job.status(), "attempt", job.attempt(),
                     "maxAttempts", contract.maxAttempts());
+        }
+        if (!sourceAvailable(job.sourceFileId())) {
+            // 원본을 지웠거나 보존 기간이 지나 정리됨: 다시 분석할 사진이 없다 (worker 까지 보내 모호하게 실패시키지 않음)
+            throw ApiV1Exception.detailed(ErrorCode.JOB_NOT_RETRYABLE, "원본 사진이 지워져 다시 시도할 수 없습니다. 사진을 새로 올려 주세요.",
+                    "jobId", jobId, "reason", "source-deleted");
         }
         requireNoActiveJob(playerId);
         Instant now = Instant.now();
@@ -188,6 +218,56 @@ public class VehicleImageJobService {
                  WHERE id = ?
                 """).params(running ? utc(now) : null, utc(now), utc(now), jobId).update();
         return new JobCancelled(jobId, "CANCELLED");
+    }
+
+    /**
+     * 새로고침 · 재접속 복구: 내 가장 최근 분석 (하루 안). 진행 중이면 이어서 지켜보고, 끝났으면 결과를 다시 보여 준다.
+     * 없으면 빈 값.
+     */
+    @Transactional(readOnly = true)
+    public Optional<JobResponse> latest(UUID playerId) {
+        return db.sql(JOB_SELECT + " WHERE requester_player_id = ? AND created_at > now() - interval '1 day'"
+                        + " ORDER BY created_at DESC, id DESC LIMIT 1")
+                .param(playerId).query(VehicleImageJobService::job).optional()
+                .map(job -> get(playerId, job.id()));
+    }
+
+    /**
+     * 내가 올린 원본 사진 지우기 (분석이 끝난 뒤). 저장소 객체를 바로 지우고 파일 행에 정리 표시.
+     * 분석 결과 후보는 남는다 (사진 픽셀이 들어 있지 않음). 진행 중이면 409 — 먼저 취소.
+     * 같은 사진을 다른 기능(3D 생성 입력 · 내 그림 스티커 원본 · 그린 탈것)이 쓰면 그 기능의 보존 규칙을 따르므로 지우지 않는다.
+     */
+    @Transactional
+    public void deleteSource(UUID playerId, UUID jobId) {
+        Job job = findOwned(playerId, jobId, true);
+        if (!TERMINAL.contains(job.status())) {
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_STATE_TRANSITION, "분석 중에는 사진을 지울 수 없습니다. 먼저 취소해 주세요.",
+                    "jobId", jobId, "status", job.status());
+        }
+        db.sql("UPDATE vehicle_image_jobs SET retryable = FALSE, updated_at = now() WHERE id = ?").param(jobId).update();
+        if (sharedElsewhere(job.sourceFileId())) {
+            return;
+        }
+        db.sql("SELECT storage_key FROM uploaded_files WHERE id = ? AND purged_at IS NULL FOR UPDATE")
+                .param(job.sourceFileId()).query(String.class).optional().ifPresent(key -> {
+                    storage.delete(key);
+                    db.sql("UPDATE uploaded_files SET purged_at = now(), expires_at = now() WHERE id = ?")
+                            .param(job.sourceFileId()).update();
+                });
+    }
+
+    private boolean sourceAvailable(UUID fileId) {
+        return db.sql("SELECT count(*) FROM uploaded_files WHERE id = ? AND purged_at IS NULL"
+                + " AND (expires_at IS NULL OR expires_at > now())").param(fileId).query(Long.class).single() > 0;
+    }
+
+    /** 사진 분석 말고 다른 기능이 그 업로드를 쓰는가 */
+    private boolean sharedElsewhere(UUID fileId) {
+        return db.sql("""
+                SELECT (SELECT count(*) FROM generation_job_inputs WHERE uploaded_file_id = ?)
+                     + (SELECT count(*) FROM customization_decal_files WHERE source_file_id = ?)
+                     + (SELECT count(*) FROM drawn_vehicles WHERE source_file_id = ?)
+                """).params(fileId, fileId, fileId).query(Long.class).single() > 0;
     }
 
     // --- 도움 ----------------------------------------------------------------

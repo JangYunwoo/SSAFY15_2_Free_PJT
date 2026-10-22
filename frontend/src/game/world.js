@@ -17,6 +17,7 @@ import { buildProps } from './props.js';
 import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamWater } from './terrainSurface.js';
 import { passableAt, clearOfColliders } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
+import { fountainJets, strayGlows, lampMapTexture } from './glowSpots.js';
 import { buildRoadSurface } from './roadSurface.js';
 import { smoothRoads, bakeRoads, junctions } from './roadNetwork.js';
 import ROADS from '../data/roads.json';
@@ -164,6 +165,8 @@ function groundDetailMat(m) {
 const LAMP_ROAD_CLEAR = 0.75;
 // 나무 줄기가 차도 칸에서 떨어질 거리
 const TREE_ROAD_CLEAR = 0.5;
+// 그린 차도 경계에서 가로등·나무 줄기까지 (roadEdge 기준)
+const LAMP_EDGE_CLEAR = 0.5, TREE_EDGE_CLEAR = 0.45;
 // (x, z) 에서 r 안에 시멘트 차도 칸(roadClass)의 사각형이 있는지
 function nearRoadTile(m, x, z, r) {
   if (!m.roadClass) return false;
@@ -196,7 +199,7 @@ export class World {
     this.markers = [];
     this.signSpots = [];
     this.villagers = [];
-    this.glowSpots = []; // [x, y, z, 크기, 색] 노을에 켜지는 불빛
+    this.glowSpots = []; // [x, y, z, 크기, 색, 실물 자리 [x, z]] 노을에 켜지는 불빛 (glowSpots.js)
     this.map = new SeoulMap();
     this.occ = new Uint8Array(NX * NZ); // 건물 칸 (서울섬엔 없음)
     this.spawn = new THREE.Vector3(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', 1.6, -1.4))); // 광화문광장
@@ -355,16 +358,25 @@ export class World {
     // 차도 텍스처는 1칸 RQ px (거리값은 선형이라 땅 그림보다 낮은 해상도로도 경계·차선이 정확)
     const RQ = 4, RW = NX * RQ, RH = NZ * RQ, curves = smoothRoads(ROADS.roads);
     const baked = bakeRoads(curves, RW, RH, RQ, { extraTiles: apron });
+    this.roadCurves = curves; // 미니맵이 차도를 곡선 그대로 선으로 그림
     this.roadBakeMs = performance.now() - t0;
+    // 그린 차도 경계까지 거리 (칸 · 차도 안쪽은 음수 · 0.6 넘게 떨어지면 0.6): 소품·가로등·나무가 곡선 차도를 침범하지 않게
+    //  판정 칸(roadClass)은 칸 네모라 곡선 차도가 칸 밖으로 최대 0.5칸 나옴 → 길가 자리는 이 값으로 거름
+    this.roadEdge = (x, z) => {
+      const px = Math.floor((x + HX) * RQ), py = Math.floor((z + HZ) * RQ);
+      return px < 0 || py < 0 || px >= RW || py >= RH ? 0.6 : baked.e[py * RW + px];
+    };
     // 막는 픽셀: 땅이 안 보이는 곳(물·다리 상판) — 땅 그림과 같은 판정이라 경계가 맞물림
     //  예전 강변도로 띠(m.express)는 칸 데이터로만 남고 땅에는 그리지 않음 (아래 바닥 그대로)
     const block = new Uint8Array(W * H);
+    const roadDeck = (fx, fz) => { const tx = Math.floor(fx), tz = Math.floor(fz); if (tx < 0 || tz < 0 || tx >= NX || tz >= NZ) return false; const k = tz * NX + tx; return m.tile[k] === T.BRIDGE && m.bkind[k] === 2 && m.roadClass[k] > 0; };
     for (let py = 0; py < H; py++) {
       const fz = (py + 0.5) / P;
       for (let px = 0; px < W; px++) {
         const fx = (px + 0.5) / P, o = (py * W + px) * 4;
         const i = py * W + px;
-        if (!visibleTerrain(m, F.land, STREAM, fx - HX, fz - HZ)) { d[o + 3] = 0; block[i] = 1; continue; }
+        // 땅이 안 보이는 곳(물·다리 상판)은 차도 겉면도 막음 — 차도용 작은 다리(지천을 건너는 차도 칸)는 차도가 그대로 이어지게 안 막음 (상판은 city.js)
+        if (!visibleTerrain(m, F.land, STREAM, fx - HX, fz - HZ)) { d[o + 3] = 0; if (!roadDeck(fx, fz)) block[i] = 1; continue; }
         let pt = PT.grass, kind = 'grass';
         for (const [name, thr] of order) {
           const v = World.sample(F[name], fx, fz);
@@ -479,7 +491,7 @@ export class World {
     const gone = new Set();
     this.treeList = this.treeList.filter((t) => {
       // 차도 위 나무도 치움 (랜드마크가 부지 안에 직접 심는 나무가 다리 진입로·차도에 걸릴 때: 서울숲)
-      if (!clear.some((c) => Math.hypot(t.x - c.x, t.z - c.z) < c.r) && !nearRoadTile(this.map, t.x, t.z, TREE_ROAD_CLEAR)) return true;
+      if (!clear.some((c) => Math.hypot(t.x - c.x, t.z - c.z) < c.r) && !nearRoadTile(this.map, t.x, t.z, TREE_ROAD_CLEAR) && this.roadEdge(t.x, t.z) >= TREE_EDGE_CLEAR) return true;
       gone.add(`${t.x},${t.z}`); return false;
     });
     const keep = (c) => !(c.type === 'c' && gone.has(`${c.x},${c.z}`));
@@ -573,21 +585,16 @@ export class World {
   buildFountain() {
     const b = this.map.bridgeInfo.find((x) => x.name === '반포대교');
     if (!b) return;
-    const RAINBOW = ['#ff8fa3', '#ffc86b', '#ffe07a', '#9ee0a8', '#8fd3ff', '#b8a6ff'];
-    const cx = (b.x0 + b.x1) / 2, half = (b.x1 - b.x0) / 2;
-    const z0 = b.z0 + 3.5, z1 = b.z1 - 3.5, n = Math.max(4, Math.floor((z1 - z0) / 1.6));
     this.fountain = [];
-    let ci = 0;
-    for (const side of [-1, 1]) for (let k = 0; k <= n; k++) {
-      const z = z0 + ((z1 - z0) * k) / n, x0 = cx + side * (half + 0.05);
-      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x0, 1.45, z), new THREE.Vector3(cx + side * (half + 2.2), 3.0, z + 0.5), new THREE.Vector3(cx + side * (half + 3.8), -0.4, z + 1.1));
-      const col = RAINBOW[ci++ % RAINBOW.length];
+    // 물줄기를 놓은 뒤 그 자리에서 빛 (강 위일 때만 · glowSpots.js fountainJets)
+    for (const j of fountainJets(this.map, b)) {
+      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(...j.start), new THREE.Vector3(...j.ctrl), new THREE.Vector3(...j.end));
       const m = basic({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false });
       m.defines = { NO_GRADE: '' };
       const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.08, 5, false), m);
       this.scene.add(tube);
-      this.fountain.push({ m, col: new THREE.Color(col), ph: k * 0.7 + side });
-      this.glowSpots.push([cx + side * (half + 2.2), 2.4, z + 0.5, 2.4, col]);
+      this.fountain.push({ m, col: new THREE.Color(j.col), ph: j.k * 0.7 + j.side });
+      if (j.glow) this.glowSpots.push(j.glow);
     }
     // 안내판 (남쪽 강변)
     const sx = b.x1 + 1.6, sz = b.z1 + 1.6;
@@ -611,7 +618,7 @@ export class World {
       const ck = `${Math.floor(tx / 7)},${Math.floor(tz / 7)}`;
       if (taken.has(ck) || (tx * 7 + tz * 13) % 5) continue;
       const x = tx + 0.5 - HX - dir[0] * 0.3, z = tz + 0.5 - HZ - dir[1] * 0.3;
-      if (nearRoadTile(m, x, z, LAMP_ROAD_CLEAR)) continue;
+      if (nearRoadTile(m, x, z, LAMP_ROAD_CLEAR) || this.roadEdge(x, z) < LAMP_EDGE_CLEAR) continue;
       // 안내판 바로 앞에 서서 글씨를 가리지 않게
       if (this.signSpots.some((p) => Math.hypot(x - p.x, z - p.z) < (p.r ?? LAMP_SIGN_CLEAR))) continue;
       taken.add(ck);
@@ -639,12 +646,15 @@ export class World {
       }
       for (const p of list) for (const [lx, ly] of L[kind].lights) {
         const c = Math.cos(p.ry || 0), sn = Math.sin(p.ry || 0);
-        this.glowSpots.push([p.x + lx * c, ly, p.z - lx * sn, kind === 'basic' ? 3.0 : 2.6, '#ffb867']);
+        this.glowSpots.push([p.x + lx * c, ly, p.z - lx * sn, kind === 'basic' ? 3.0 : 2.6, '#ffb867', [p.x, p.z]]);
       }
     }
   }
   // 불빛 번짐 (원래 서울섬 glow 스프라이트를 한꺼번에 그리는 점들로)
   buildGlows() {
+    // 실물 없이 빛만 남은 자리는 그리지 않음 (빛 번짐·빛 고임 둘 다 · tests/glowSpots.test.js)
+    const stray = strayGlows(this.glowSpots);
+    if (stray.length) { console.warn(`실물 없는 불빛 ${stray.length}개를 뺌`, stray.slice(0, 5)); this.glowSpots = this.glowSpots.filter((s) => !stray.includes(s)); }
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
     rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.3, 'rgba(255,255,255,0.5)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
@@ -683,9 +693,7 @@ export class World {
       rg.addColorStop(0, `rgba(${rgb},${a})`); rg.addColorStop(0.45, `rgba(${rgb},${a * 0.45})`); rg.addColorStop(1, `rgba(${rgb},0)`);
       g.fillStyle = rg; g.fillRect(px - R, pz - R, R * 2, R * 2);
     }
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
-    U.uLampMap.value = tex;
+    U.uLampMap.value = lampMapTexture(c); // 캔버스 위쪽이 북쪽 그대로 (뒤집으면 빛이 남북으로 뒤바뀐 풀밭에 깔림)
     U.uLampBox.value.set(-HX, -HZ, NX, NZ);
     // 섬을 그릴 때만 빛 고임을 켜고, 미니게임·가게 안·주민 만들기 화면에선 끔
     this.scene.onBeforeRender = () => { U.uLampOn.value = this.lampLevel || 0; };
@@ -870,7 +878,9 @@ export class World {
       const t = m.tile[k];
       const x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ;
       const dry = t === T.BRIDGE || visibleTerrain(m, this.landField, this.streamField, x, z);
-      let cc = dry ? (col[t] || col[T.GRASS]) : (m.wk[k] === WK.OUT ? sea : river);
+      // 시멘트 차도 칸(판정)은 풀색으로 두고 차도는 곡선 중심선을 선으로 위에 그림 (엔진 drawMinimap · mapRoads) — 칸 네모로 각지지 않게
+      //  판정 밖 차도 칸(랜드마크 앞마당)은 칸 그대로 아스팔트
+      let cc = dry ? (t === T.ROAD && m.roadClass[k] ? col[T.GRASS] : col[t] || col[T.GRASS]) : (m.wk[k] === WK.OUT ? sea : river);
       if (dry && t === T.GRASS && m.zone[k] === ZN.FOREST) cc = forest;
       if (dry && m.zone[k] === ZN.LANDMARK && t !== T.BRIDGE) cc = lm;
       if (dry && m.express[k] && t === T.ROAD && !m.roadClass[k]) cc = col[T.GRASS]; // 예전 강변도로 띠는 그리지 않음
@@ -885,6 +895,12 @@ export class World {
       }
     }
     ctx.putImageData(img, 0, 0);
+    // 지도용 차도 선: 세계 좌표 Path2D (반폭 × 2 를 선 두께로) · 4차선은 진하게, 2차선은 옅게
+    this.mapRoads = (this.roadCurves || []).map((r) => {
+      const path = new Path2D();
+      r.curve.forEach(([x, z], i) => (i ? path.lineTo(x, z) : path.moveTo(x, z)));
+      return { path, width: r.halfWidth * 2, color: r.kind === 'bridge' ? '#9a9ea8' : r.lanes >= 4 ? '#6f737c' : '#8b8f99', cap: r.caps === 'flat' ? 'butt' : 'round' };
+    });
     this.minimap = c; this.minimapVersion = (this.minimapVersion || 0) + 1; // 바뀌면 엔진이 선명한 미니맵을 다시 만듦
   }
 

@@ -84,6 +84,16 @@ test('a water taxi can sail from the river to the farm pier through the northeas
   assert.equal(seen[goal], 1, 'a boat can reach the farm dock');
 });
 
+test('the sea between Seoul east coast and the farm island stays open all the way across', () => {
+  // 섬 가운데 줄(z)에서 서울섬 동쪽 해안 바로 앞 바다부터 섬 서쪽 해안까지 막힌 칸이 없어야 함
+  let px = W(75);
+  while (m.wk[at(px, z)] !== WK.OUT) px += 1;
+  for (; px < x - rx; px += 1) {
+    const k = at(px, z);
+    if (m.tile[k] === T.WATER) assert.equal(isFarmSeaTile(m, k) || isNortheastSeaTile(m, k), true, `sea ${px},${z}`);
+  }
+});
+
 test('island pier layout keeps the Gangwon dock exactly where it was', () => {
   const shore = GANGWON_ISLAND.z + GANGWON_ISLAND.rz - 2.5, deckEnd = shore + 3;
   assert.deepEqual(islandPierLayout({ x: GANGWON_ISLAND.x, shore, dir: 1 }), {

@@ -45,12 +45,12 @@ public class PropertyIncomeMail {
         Instant now = clock.now();
         record Full(UUID property, UUID owner, String name, Instant cursor, long income, long maintenance, int cap) {}
         var full = db.sql("""
-            SELECT oa.id, oa.owner_player_id, pp.name, pi.income_calculated_at, c.income_per_minute, c.maintenance_per_minute, c.offline_cap_minutes
+            SELECT oa.id, oa.owner_player_id, pp.name, pi.income_calculated_at, COALESCE(pp.income_per_minute,c.income_per_minute), COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute), c.offline_cap_minutes
             FROM owned_assets oa
             JOIN property_instances pi ON pi.owned_asset_id = oa.id AND pi.released_at IS NULL
             JOIN property_parcels pp ON pp.id = pi.parcel_id
             JOIN property_class_configs c ON c.property_class = pp.property_class
-            WHERE oa.asset_type = 'PROPERTY' AND oa.lifecycle_status = 'ACTIVE' AND c.income_per_minute > c.maintenance_per_minute
+            WHERE pp.property_class <> 'SHOP' AND oa.asset_type = 'PROPERTY' AND oa.lifecycle_status = 'ACTIVE' AND COALESCE(pp.income_per_minute,c.income_per_minute) > COALESCE(pp.maintenance_per_minute,c.maintenance_per_minute)
               AND pi.income_calculated_at + make_interval(mins => c.offline_cap_minutes) <= ?
             """).param(java.sql.Timestamp.from(now)).query((rs, i) -> new Full(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
                 rs.getObject(4, OffsetDateTime.class).toInstant(), rs.getLong(5), rs.getLong(6), rs.getInt(7))).list();

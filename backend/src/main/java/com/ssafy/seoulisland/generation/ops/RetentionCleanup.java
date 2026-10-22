@@ -103,7 +103,7 @@ public class RetentionCleanup {
      * <p>앱 경로(preset 삭제·거래 정리)가 이미 표시하지만, FK cascade 처럼 앱을 거치지 않는 삭제가 있어
      * 정리 전에 한 번 더 맞춘다.
      */
-    void expireCustomizationFiles(Instant now) {
+    public void expireCustomizationFiles(Instant now) {
         Timestamp nowTs = Timestamp.from(now);
         // 1) 참조 중인 decal 은 영구.
         jdbc.update("""
@@ -133,7 +133,25 @@ public class RetentionCleanup {
                  WHERE u.purpose = 'CUSTOMIZATION_PREVIEW' AND u.expires_at IS NULL AND u.purged_at IS NULL
                    AND NOT EXISTS (SELECT 1 FROM vehicle_customization_artifacts a WHERE a.file_id = u.id)
                 """, nowTs);
+        // 5) 9단계: 자동차 사진 분석이 끝나 다시 쓸 일이 없는 원본은 7일을 기다리지 않고 1시간 뒤 정리한다.
+        //    다시 쓸 일 = 진행 중 · 재시도할 수 있는 실패/시간 초과(시도 3번 전). 다른 기능(3D 생성 입력 ·
+        //    내 그림 스티커 원본 · 그린 탈것)이 같은 업로드를 쓰면 그 기능의 보존 규칙을 따른다.
+        jdbc.update("""
+                UPDATE uploaded_files u SET expires_at = ?
+                 WHERE u.purged_at IS NULL AND u.expires_at > ?
+                   AND EXISTS (SELECT 1 FROM vehicle_image_jobs j WHERE j.source_file_id = u.id)
+                   AND NOT EXISTS (SELECT 1 FROM vehicle_image_jobs j WHERE j.source_file_id = u.id
+                        AND (j.status IN ('QUEUED', 'ANALYZING', 'REMOVING_BACKGROUND', 'EXTRACTING_STYLE', 'GENERATING')
+                             OR (j.status = 'TIMEOUT' AND j.attempt < 3)
+                             OR (j.status = 'FAILED' AND j.retryable AND j.attempt < 3)))
+                   AND NOT EXISTS (SELECT 1 FROM generation_job_inputs g WHERE g.uploaded_file_id = u.id)
+                   AND NOT EXISTS (SELECT 1 FROM customization_decal_files d WHERE d.source_file_id = u.id)
+                   AND NOT EXISTS (SELECT 1 FROM drawn_vehicles v WHERE v.source_file_id = u.id)
+                """, Timestamp.from(now.plus(PHOTO_GRACE)), Timestamp.from(now.plus(PHOTO_GRACE)));
     }
+
+    /** 끝난 사진 분석 원본을 남겨 두는 시간 (결과 화면에서 다시 보거나 바로 지울 수 있게) */
+    static final java.time.Duration PHOTO_GRACE = java.time.Duration.ofHours(1);
 
     /**
      * 지우기 직전 확인. 행을 잠그고 참조가 없는지·아직 만료 상태인지 다시 본다. preset 이 decal 을 참조하는

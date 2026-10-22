@@ -65,13 +65,14 @@ test('my car shows exactly one set of wheels for every kind of GLB', async () =>
   }
 });
 
-test('a GLB that fails to load leaves the default car, wheels included', async () => {
+test('a GLB that fails to load falls back to the default (OPEN) procedural car, wheels included', async () => {
   const car = fakeCar();
   const body = car.body;
   const r = await equipMyVehicle(car, { api: api({ glbUrl: 'x.glb' }), load: () => Promise.reject(new Error('404')) });
   assert.equal(r.applied, false);
   assert.equal(r.reason, '404');
-  assert.equal(car.body, body);
+  assert.notEqual(car.body, body, 'no stale body from before');
+  assert.equal(car.body.userData.chassis.bodyClass, 'OPEN');
   assert.ok(car.wheels.every((w) => w.visible));
   const none = await equipMyVehicle(fakeCar(), { api: api({ glbUrl: null }) });
   assert.deepEqual([none.applied, none.reason], [false, 'no-glb']);

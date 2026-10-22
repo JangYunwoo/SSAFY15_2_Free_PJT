@@ -1,5 +1,5 @@
 -- ============================================================================
---  V46 농사 (docs/designs/farming-mvp.md)
+--  V53 농사 (docs/designs/farming-mvp.md)
 --
 --   - 농장섬 필지 8개: 경제 등급 property_class 'FARM' · 외관 exterior_style 'FARM' · 처음부터 BUILT 로 판다.
 --       property_type 은 V43 빈 토지 매물처럼 기존 값(STUDIO)을 쓴다. 농지 여부는 property_class 로 구분한다.
@@ -10,32 +10,35 @@
 --   - coin_transactions 사유: V43 목록 그대로 + FARM_SEED_BUY · FARM_CROP_SELL · FARM_EXPAND (CoinReasonType 과 같아야 함)
 --   - 씨앗 · 작물 item_definitions 는 따로 넣지 않는다. 처음 지급할 때 shared/crops.json 기준으로 넣는다.
 --
---  번호: main 의 V45(분당 수익) 다음. 팀 채널에서 V46 선점.
+--  농지 매매(V52 FARMLAND, 분당 수익)는 부동산 담당 기능이고, 이 FARM 등급은 작물 키우기(텃밭 칸 · 씨앗 · 수확) 전용이다.
+--  번호: 처음 V46 으로 잡았으나 main 의 V46~V52 와 겹쳐 V53 으로 옮김 (공유 DB 에 V46__farm 이 적용된 적 없음).
 -- ============================================================================
 
 -- 1) 경제 등급 FARM: 시간 수익 · 유지비 없음 (수입은 작물 판매로 들어온다) ----------------
 ALTER TABLE property_class_configs DROP CONSTRAINT ck_property_class_code;
 ALTER TABLE property_class_configs ADD CONSTRAINT ck_property_class_code
-    CHECK (property_class IN ('SMALL_GARAGE', 'WORKSHOP', 'SHOP', 'LAND', 'HOME', 'FARM'));
+    CHECK (property_class IN ('SMALL_GARAGE', 'WORKSHOP', 'SHOP', 'LAND', 'HOME', 'APARTMENT', 'FARMLAND', 'FARM'));
 INSERT INTO property_class_configs (property_class, display_name, garage_slots, income_per_minute, maintenance_per_minute)
 VALUES ('FARM', '텃밭', 0, 0, 0);
 
--- 2) 외관 FARM: V43 에서 이름 없이 만든 CHECK 를 이름 붙여 다시 건다 ---------------------
+-- 2) 외관 FARM: V52 목록 그대로 + FARM. 이름은 V50 · V52 와 같은 property_parcels_exterior_style_check 로 둔다 ----
+--    ck_property_development(V52)의 BUILT 조건 "exterior_style NOT LIKE 'FARM_%'" 은 'FARM'(밑줄 뒤 글자 없음)을 막지 않는다.
 ALTER TABLE property_parcels DROP CONSTRAINT property_parcels_exterior_style_check;
-ALTER TABLE property_parcels ADD CONSTRAINT ck_property_parcel_exterior_style
-    CHECK (exterior_style IN ('LAND', 'HANOK', 'COTTAGE', 'GARAGE', 'WORKSHOP', 'SHOP', 'FARM'));
+ALTER TABLE property_parcels ADD CONSTRAINT property_parcels_exterior_style_check CHECK
+ (exterior_style IN ('LAND','HANOK','COTTAGE','GARAGE','WORKSHOP','SHOP','LOFT','APT_301','APT_302','APT_501','BAKERY','FLORIST','BOOKSHOP',
+ 'FARM_GARDEN','FARM_RIVER','FARM_FIELD','FARM_ORCHARD','FARM'));
 
 -- 3) 농장섬 필지 (시세 이력은 V44 트리거가 남긴다) ---------------------------------------
 INSERT INTO property_parcels (id, parcel_code, name, district, property_type, property_class, base_price, sort_order,
                               development_stage, exterior_style, furniture_allowance) VALUES
- ('50000000-0000-0000-0000-000000000501', 'FARMISLAND-F01', '농장섬 1번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 21, 'BUILT', 'FARM', '{}'),
- ('50000000-0000-0000-0000-000000000502', 'FARMISLAND-F02', '농장섬 2번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 22, 'BUILT', 'FARM', '{}'),
- ('50000000-0000-0000-0000-000000000503', 'FARMISLAND-F03', '농장섬 3번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 23, 'BUILT', 'FARM', '{}'),
- ('50000000-0000-0000-0000-000000000504', 'FARMISLAND-F04', '농장섬 4번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 24, 'BUILT', 'FARM', '{}'),
- ('50000000-0000-0000-0000-000000000505', 'FARMISLAND-F05', '농장섬 5번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 25, 'BUILT', 'FARM', '{}'),
- ('50000000-0000-0000-0000-000000000506', 'FARMISLAND-F06', '농장섬 6번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 26, 'BUILT', 'FARM', '{}'),
- ('50000000-0000-0000-0000-000000000507', 'FARMISLAND-F07', '농장섬 7번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 27, 'BUILT', 'FARM', '{}'),
- ('50000000-0000-0000-0000-000000000508', 'FARMISLAND-F08', '농장섬 8번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 28, 'BUILT', 'FARM', '{}');
+ ('50000000-0000-0000-0000-000000000801', 'FARMISLAND-F01', '농장섬 1번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 21, 'BUILT', 'FARM', '{}'),
+ ('50000000-0000-0000-0000-000000000802', 'FARMISLAND-F02', '농장섬 2번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 22, 'BUILT', 'FARM', '{}'),
+ ('50000000-0000-0000-0000-000000000803', 'FARMISLAND-F03', '농장섬 3번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 23, 'BUILT', 'FARM', '{}'),
+ ('50000000-0000-0000-0000-000000000804', 'FARMISLAND-F04', '농장섬 4번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 24, 'BUILT', 'FARM', '{}'),
+ ('50000000-0000-0000-0000-000000000805', 'FARMISLAND-F05', '농장섬 5번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 25, 'BUILT', 'FARM', '{}'),
+ ('50000000-0000-0000-0000-000000000806', 'FARMISLAND-F06', '농장섬 6번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 26, 'BUILT', 'FARM', '{}'),
+ ('50000000-0000-0000-0000-000000000807', 'FARMISLAND-F07', '농장섬 7번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 27, 'BUILT', 'FARM', '{}'),
+ ('50000000-0000-0000-0000-000000000808', 'FARMISLAND-F08', '농장섬 8번 텃밭', '농장섬', 'STUDIO', 'FARM', 500, 28, 'BUILT', 'FARM', '{}');
 
 -- 4) 텃밭 상태 ----------------------------------------------------------------------
 --  plot_count 상한 12 는 shared/crops.json farm.maxPlots 와 CropCatalog.MAX_PLOTS_LIMIT 가 같이 지킨다.

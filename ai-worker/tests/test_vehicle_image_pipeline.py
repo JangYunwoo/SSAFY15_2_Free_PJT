@@ -71,10 +71,11 @@ class GoldenPhotoCaseTests(unittest.TestCase):
                         self.assertGreater(de(got, forbidden), expect["maxDeltaE"], f"{got} ~ {forbidden}")
                     if "pattern" in expect:
                         decal_ids = {decal["ref"]["stockId"] for item in result.candidates
+                                     if item["metrics"]["style"] == "analysis"
                                      for decal in item["customization"]["decals"]}
                         self.assertEqual(decal_ids, {expect["pattern"]})
                     if "secondaryColor" in expect:
-                        pattern = next(item for item in result.candidates if item["customization"]["decals"])
+                        pattern = next(item for item in result.candidates if item["candidateId"] == "pattern")
                         self.assertLessEqual(
                             de(pattern["customization"]["secondaryColor"], expect["secondaryColor"]),
                             expect["secondaryMaxDeltaE"],
@@ -249,8 +250,8 @@ class ColourTests(unittest.TestCase):
         for file in ("photos/red-car.jpg", "photos/blue-highlight-shadow.jpg", "photos/green-on-orange.jpg"):
             with self.subTest(file):
                 result = run(photo_bytes(file))
-                self.assertEqual([item["customization"]["decals"] for item in result.candidates],
-                                 [[]] * len(result.candidates))
+                analysis = [item for item in result.candidates if item["metrics"]["style"] == "analysis"]
+                self.assertEqual([item["customization"]["decals"] for item in analysis], [[]] * len(analysis))
                 self.assertEqual(result.analysis["style"]["pattern"], "none")
 
 
@@ -261,9 +262,10 @@ class CandidateTests(unittest.TestCase):
 
     def test_candidate_ids_labels_and_order(self):
         self.assertEqual([item["candidateId"] for item in self.plain.candidates],
-                         ["dominant", "vivid", "palette", "simple"])
+                         ["dominant", "toy", "racing", "future"])
         self.assertEqual([item["candidateId"] for item in self.stripe.candidates],
-                         ["dominant", "pattern", "vivid", "palette", "simple"])
+                         ["dominant", "pattern", "toy", "racing", "future"])
+        self.assertEqual([item["label"] for item in self.plain.candidates[1:]], ["서울 장난감", "레이싱", "미래형"])
         self.assertEqual(self.plain.candidates[0]["label"], "대표색")
         for item in self.stripe.candidates:
             self.assertTrue(any("가" <= char <= "힣" for char in item["label"]), item["label"])
@@ -278,13 +280,14 @@ class CandidateTests(unittest.TestCase):
                 self.assertEqual(document["source"], "image")
                 self.assertEqual(document["vehicleAssetId"], VEHICLE_ASSET_ID)
                 self.assertEqual((document["templateCode"], document["templateVersion"]), ("seoul-car", 1))
-                self.assertEqual(set(item["metrics"]), {"bodyLab", "coverage", "confidence"})
+                self.assertTrue({"bodyLab", "coverage", "confidence", "style", "bodyClass", "bodyClassConfidence"} <= set(item["metrics"]))
                 self.assertLessEqual(delta_e(np.array(item["metrics"]["bodyLab"]), hex_to_lab(document["bodyColor"])), 0.1)
                 self.assertTrue(0 < item["metrics"]["coverage"] <= 1)
                 self.assertTrue(0 <= item["metrics"]["confidence"] <= 1)
 
     def test_the_stripe_is_one_stock_decal_on_one_candidate(self):
-        with_decals = [item for item in self.stripe.candidates if item["customization"]["decals"]]
+        with_decals = [item for item in self.stripe.candidates
+                       if item["customization"]["decals"] and item["metrics"]["style"] == "analysis"]
         self.assertEqual([item["candidateId"] for item in with_decals], ["pattern"])
         decals = with_decals[0]["customization"]["decals"]
         self.assertEqual({decal["side"] for decal in decals}, {"left", "right"})
@@ -301,16 +304,29 @@ class CandidateTests(unittest.TestCase):
             self.assertGreaterEqual(decal["y"] * 512 - half_h, panel["y0"] - 1e-6)
             self.assertLessEqual(decal["y"] * 512 + half_h, panel["y1"] + 1e-6)
 
-    def test_vivid_palette_and_simple_variants(self):
-        by_id = {item["candidateId"]: item["customization"] for item in self.plain.candidates}
-        lab = {key: hex_to_lab(value["bodyColor"]) for key, value in by_id.items()}
+    def test_seoul_island_designs(self):
+        by_id = {item["candidateId"]: item for item in self.plain.candidates}
+        doc = {key: value["customization"] for key, value in by_id.items()}
+        lab = {key: hex_to_lab(value["bodyColor"]) for key, value in doc.items()}
         chroma = {key: float(np.hypot(value[1], value[2])) for key, value in lab.items()}
-        self.assertGreater(chroma["vivid"], chroma["dominant"])
-        self.assertLess(abs(lab["vivid"][0] - lab["dominant"][0]), 3.0)
         from seoulisland_worker.palette import PALETTE_HEX
-        self.assertIn(by_id["palette"]["bodyColor"].lower(), PALETTE_HEX)
-        self.assertIn(by_id["palette"]["secondaryColor"].lower(), PALETTE_HEX)
-        self.assertEqual(by_id["simple"]["finish"], "matte")
+        # 서울 장난감: 섬 팔레트 · 무광 · 귀여운 스티커
+        self.assertEqual(doc["toy"]["finish"], "matte")
+        self.assertTrue(doc["toy"]["bodyColor"].lower() in PALETTE_HEX or chroma["toy"] <= chroma["dominant"] + 1)
+        self.assertTrue({d["ref"]["stockId"] for d in doc["toy"]["decals"]} <= {"paw-01", "heart-01"})
+        # 레이싱: 더 선명 · 유광 · 레이스 줄무늬 (보조색으로 칠해짐)
+        self.assertEqual(doc["racing"]["finish"], "glossy")
+        self.assertGreater(chroma["racing"], chroma["dominant"])
+        self.assertEqual({d["ref"]["stockId"] for d in doc["racing"]["decals"]}, {"stripe-01"})
+        # 미래형: 밝고 옅은 차체 · 메탈릭 · 번개
+        self.assertEqual(doc["future"]["finish"], "metallic")
+        self.assertGreater(lab["future"][0], lab["dominant"][0])
+        self.assertLess(chroma["future"], chroma["dominant"])
+        for key in ("toy", "racing", "future"):
+            self.assertEqual(by_id[key]["metrics"]["style"], key)
+            self.assertEqual(by_id[key]["metrics"]["designVersion"], 1)
+            self.assertTrue(all(d["ref"]["kind"] == "stock" for d in doc[key]["decals"]), "only stock stickers")
+            self.assertEqual({d["side"] for d in doc[key]["decals"]}, {"left", "right"})
 
     def test_runs_are_deterministic(self):
         for file, mime in (("photos/yellow-stripe.png", "image/png"), ("photos/blue-highlight-shadow.jpg", "image/jpeg")):

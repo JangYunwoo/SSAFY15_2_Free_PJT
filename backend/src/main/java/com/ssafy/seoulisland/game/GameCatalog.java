@@ -6,7 +6,7 @@ import java.util.Map;
 import com.ssafy.seoulisland.global.error.ApiException;
 
 /**
- * 서울섬 미니게임 23종 (프론트 src/game/minigames/index.js 의 id와 같아야 함)
+ * 서울섬 미니게임 목록 (프론트 src/game/minigames/index.js 의 id와 같아야 함)
  * maxCoins: 한 판에 받을 수 있는 벨 상한 (잘못된 요청으로 벨이 부풀지 않게)
  */
 public final class GameCatalog {
@@ -40,6 +40,8 @@ public final class GameCatalog {
         add("factory", "가산 로봇 공장");
         add("garden", "서울식물원 물 주기");
         add("stairs", "63빌딩 무한의 계단");
+        GAMES.put("survival", new Game("survival", "그림 총 서바이벌", 0));
+        GAMES.put("survivalcoop", new Game("survivalcoop", "그림 총 협동 생존", 0));
     }
 
     private static void add(String id, String title) {

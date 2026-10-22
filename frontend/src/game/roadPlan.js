@@ -21,9 +21,16 @@ export const BIG_REGION = Math.round(300 * WORLD_SCALE ** 2);       // 이보다
 const tx = (k) => k % NX, tz = (k) => (k / NX) | 0;
 
 // ---------- 지천 다리 금지 칸: 기존 지형 계약 (scripts/check-terrain.mjs) ----------
-//  청계천 흥인지문·광화문 구간, 왕십리 옆 청계천·중랑천 합류부, 성수대교 북단 옆 물길, 창포원 옛 T자 다리 자리, 면허시험장 서쪽 물길은 물로 남겨야 함
-export const STREAM_KEEP = [[3, 34, -1, 1], [35, 45, -1, 1], [37, 38, 12, 13], [46, 49, -93, -89], [44, 47, -84, -83], [45, 47, -78, -77]]
-  .map(([x0, x1, z0, z1]) => [Math.floor(W(x0)), Math.ceil(W(x1)), Math.floor(W(z0)), Math.ceil(W(z1))]); // 넓히기 전 좌표 → 넓힌 칸
+//  청계천 흥인지문·광화문 구간, 왕십리 옆 청계천·중랑천 합류부, 창포원 옛 T자 다리 자리, 면허시험장 서쪽 물길은 물로 남겨야 함
+const wideBox = ([x0, x1, z0, z1]) => [Math.floor(W(x0)), Math.ceil(W(x1)), Math.floor(W(z0)), Math.ceil(W(z1))]; // 넓히기 전 좌표 → 넓힌 칸
+export const STREAM_KEEP = [[3, 34, -1, 1], [35, 45, -1, 1], [46, 49, -93, -89], [44, 47, -84, -83], [45, 47, -78, -77]].map(wideBox);
+// 메우면 안 되는 물길 칸 (물이거나 다리면 됨): 성수대교 북단 옆 물길 — 차도는 작은 다리로 건넘, 한쪽 둑 다리가 돼도 땅으로 메우지 않음
+export const NO_FILL = [[37, 38, 12, 13]].map(wideBox);
+export function noFillMask() {
+  const out = new Uint8Array(N);
+  for (const [x0, x1, z0, z1] of NO_FILL) for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) out[(z + HZ) * NX + (x + HX)] = 1;
+  return out;
+}
 export function streamGuard() {
   const out = new Uint8Array(N);
   for (const [x0, x1, z0, z1] of STREAM_KEEP) {
@@ -62,6 +69,11 @@ export function isRoadSpeedTile(m, k) {
   const t = m.tile[k];
   return (m.roadClass?.[k] ?? 0) > RC.NONE || t === T.PLAZA || t === T.BRIDGE || m.express[k] !== EX.NONE;
 }
+// 차 노면 3종 (성능 스펙 §4): 'road' 차도·다리·강변도로 · 'plaza' 차도가 아닌 광장 · 'offroad' 그 밖. road + plaza = isRoadSpeedTile
+export function surfaceKind(m, k) {
+  if (!isRoadSpeedTile(m, k)) return 'offroad';
+  return m.tile[k] === T.PLAZA && !((m.roadClass?.[k] ?? 0) > RC.NONE) && m.express[k] === EX.NONE ? 'plaza' : 'road';
+}
 // 차가 칸 k 에 반폭 halfWidth 로 설 수 있는지: 물·랜드마크·선로 예약(포털 개구부·강변도로 띠 제외)을 반폭+0.25 안에서 검사
 export function isDrivableTile(m, plan, k, halfWidth = CAR_HALF) {
   const r = halfWidth + 0.25, x0 = tx(k), z0 = tz(k), R = Math.ceil(r);
@@ -76,8 +88,8 @@ export function isDrivableTile(m, plan, k, halfWidth = CAR_HALF) {
   }
   return true;
 }
-// 같은 8방향/대각선 규칙으로 연결성만 검사 → 칸 경로 또는 null. roadsOnly 면 시멘트 도로 칸 + 강변도로 띠만 (다리 끝은 강변도로를 지나 이어짐)
+// 같은 8방향/대각선 규칙으로 연결성만 검사 → 칸 경로 또는 null. roadsOnly 면 시멘트 도로 칸만
 export function findDriveRoute(m, plan, startK, goalK, { roadsOnly = false, halfWidth = CAR_HALF } = {}) {
-  const valid = (k) => (k === startK || k === goalK || !roadsOnly || plan.roadClass[k] > RC.NONE || m.express[k] !== EX.NONE) && isDrivableTile(m, plan, k, halfWidth);
+  const valid = (k) => (k === startK || k === goalK || !roadsOnly || plan.roadClass[k] > RC.NONE) && isDrivableTile(m, plan, k, halfWidth);
   return gridPath(valid, () => 1, startK, goalK);
 }

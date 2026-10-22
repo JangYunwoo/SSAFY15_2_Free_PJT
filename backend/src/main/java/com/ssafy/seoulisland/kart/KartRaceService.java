@@ -5,6 +5,9 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -21,6 +24,9 @@ import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.kart.KartRaceDtos.KartRaceRequest;
 import com.ssafy.seoulisland.kart.KartRaceDtos.KartRaceResponse;
+import com.ssafy.seoulisland.kart.KartRaceDtos.Mode;
+import com.ssafy.seoulisland.kart.KartRaceDtos.TrackRecord;
+import com.ssafy.seoulisland.kart.KartRaceDtos.TrackRecords;
 import com.ssafy.seoulisland.kart.KartRaceDtos.RaceResult;
 import com.ssafy.seoulisland.kart.KartRaceDtos.Records;
 import com.ssafy.seoulisland.kart.KartRaceDtos.Reward;
@@ -86,23 +92,24 @@ public class KartRaceService {
                 VALUES (?, ?, ?, ?, ?, 'STARTED', ?)
                 """).params(operationId, playerId, OPERATION_TYPE, key, hash, at).update();
 
-        // 최고 기록: (시간, 서버 시각, raceId) 가 가장 작은 판. 아직 넣지 않은 이 판보다 작거나 같은 판이 없으면 새 기록.
+        // 최고 기록 (트랙·모드마다): (시간, 서버 시각, raceId) 가 가장 작은 판. 아직 넣지 않은 이 판보다 작거나 같은 판이 없으면 새 기록.
+        String track = req.trackId(), mode = req.mode().name();
         boolean newBestFinish = !req.dnf() && !db.sql("""
-                SELECT EXISTS (SELECT 1 FROM kart_races WHERE player_id=? AND NOT dnf
+                SELECT EXISTS (SELECT 1 FROM kart_races WHERE player_id=? AND track_id=? AND mode=? AND NOT dnf
                   AND (finish_time, created_at, race_id) <= (?, ?, ?))
-                """).params(playerId, req.finishTime(), at, req.raceId()).query(Boolean.class).single();
+                """).params(playerId, track, mode, req.finishTime(), at, req.raceId()).query(Boolean.class).single();
         boolean newBestLap = !req.dnf() && req.bestLapTime() != null && !db.sql("""
-                SELECT EXISTS (SELECT 1 FROM kart_races WHERE player_id=? AND NOT dnf AND best_lap_time IS NOT NULL
-                  AND (best_lap_time, created_at, race_id) <= (?, ?, ?))
-                """).params(playerId, req.bestLapTime(), at, req.raceId()).query(Boolean.class).single();
+                SELECT EXISTS (SELECT 1 FROM kart_races WHERE player_id=? AND track_id=? AND mode=? AND NOT dnf
+                  AND best_lap_time IS NOT NULL AND (best_lap_time, created_at, race_id) <= (?, ?, ?))
+                """).params(playerId, track, mode, req.bestLapTime(), at, req.raceId()).query(Boolean.class).single();
         BigDecimal bestFinish = newBestFinish ? req.finishTime()
-                : db.sql("SELECT MIN(finish_time) FROM kart_races WHERE player_id=? AND NOT dnf")
-                        .param(playerId).query(BigDecimal.class).optional().orElse(null);
+                : db.sql("SELECT MIN(finish_time) FROM kart_races WHERE player_id=? AND track_id=? AND mode=? AND NOT dnf")
+                        .params(playerId, track, mode).query(BigDecimal.class).optional().orElse(null);
         BigDecimal bestLap = newBestLap ? req.bestLapTime()
-                : db.sql("SELECT MIN(best_lap_time) FROM kart_races WHERE player_id=? AND NOT dnf")
-                        .param(playerId).query(BigDecimal.class).optional().orElse(null);
+                : db.sql("SELECT MIN(best_lap_time) FROM kart_races WHERE player_id=? AND track_id=? AND mode=? AND NOT dnf")
+                        .params(playerId, track, mode).query(BigDecimal.class).optional().orElse(null);
 
-        long reward = KartRaceRules.reward(req.dnf(), req.finishRank(), req.finishTime());
+        long reward = KartRaceRules.reward(req.mode(), req.dnf(), req.finishRank(), req.finishTime());
         long total = balance;
         if (reward > 0) {
             total = db.sql("""
@@ -113,7 +120,7 @@ public class KartRaceService {
 
         KartRaceResponse response = new KartRaceResponse(req.raceId(), false,
                 new RaceResult(req.dnf(), req.finishRank(), dbl(req.finishTime()), dbl(req.bestLapTime()),
-                        req.completedLaps(), req.checkpointCount()),
+                        req.completedLaps(), req.checkpointCount(), track, req.mode()),
                 new Reward(reward, total),
                 new Records(dbl(bestFinish), dbl(bestLap), newBestFinish, newBestLap),
                 now.toString());
@@ -122,12 +129,13 @@ public class KartRaceService {
         db.sql("""
                 INSERT INTO kart_races(id, player_id, race_id, business_operation_id, request_hash, vehicle_id,
                   difficulty, input_mode, dnf, finish_rank, finish_time, best_lap_time, completed_laps,
-                  checkpoint_count, drift_count, boost_count, offroad_time, awarded_coins, response_json, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?)
+                  checkpoint_count, drift_count, boost_count, offroad_time, awarded_coins, response_json, created_at,
+                  track_id, mode)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?)
                 """).params(rowId, playerId, req.raceId(), operationId, hash, req.vehicleId(),
                 req.difficulty().name(), req.inputMode().name(), req.dnf(), req.finishRank(), req.finishTime(),
                 req.bestLapTime(), req.completedLaps(), req.checkpointCount(), req.driftCount(), req.boostCount(),
-                req.offroadTime(), reward, body, at).update();
+                req.offroadTime(), reward, body, at, track, mode).update();
         if (reward > 0) {
             db.sql("""
                     INSERT INTO coin_transactions(id, player_id, amount, balance_after, reason_type, reason_id,
@@ -169,6 +177,20 @@ public class KartRaceService {
     }
 
     private record Stored(String hash, UUID raceId, String body) {
+    }
+
+    /** 내 트랙·모드별 최고 기록 (기록이 있는 조합만 · 트랙 정의 순서 → 모드 순서). */
+    public TrackRecords records(UUID playerId) {
+        List<TrackRecord> rows = db.sql("""
+                SELECT track_id, mode, MIN(finish_time) FILTER (WHERE NOT dnf) AS best_finish,
+                  MIN(best_lap_time) FILTER (WHERE NOT dnf) AS best_lap, COUNT(*) AS races, COUNT(*) FILTER (WHERE NOT dnf) AS finishes
+                FROM kart_races WHERE player_id=? GROUP BY track_id, mode
+                """).param(playerId).query((rs, i) -> new TrackRecord(rs.getString(1), Mode.valueOf(rs.getString(2)),
+                dbl(rs.getBigDecimal(3)), dbl(rs.getBigDecimal(4)), rs.getInt(5), rs.getInt(6))).list();
+        List<String> order = new ArrayList<>(KartTracks.all().keySet());
+        return new TrackRecords(rows.stream()
+                .sorted(Comparator.comparingInt((TrackRecord r) -> order.indexOf(r.trackId())).thenComparing(TrackRecord::mode))
+                .toList());
     }
 
     private static Double dbl(BigDecimal d) {

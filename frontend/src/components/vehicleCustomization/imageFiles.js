@@ -45,9 +45,34 @@ export async function decalPngFromFile(file) {
   throw err('그림이 너무 커요. 더 단순한 그림을 골라 주세요.');
 }
 
-/** 사진 분석에 올릴 파일 검사 (형식·크기). 해상도는 서버·worker 가 본다 */
-export function checkPhoto(file) {
-  if (!PHOTO.mimeTypes.includes(file.type)) throw err('JPG·PNG·WebP 사진만 분석할 수 있어요.');
-  if (file.size > PHOTO.maxBytes) throw err(`사진이 너무 커요. ${Math.round(PHOTO.maxBytes / 1048576)}MB 이하로 올려 주세요.`);
+const EXTENSIONS = { 'image/jpeg': ['jpg', 'jpeg'], 'image/png': ['png'], 'image/webp': ['webp'] };
+// 서버 업로드 finalize 의 화소 상한 (application.yml app.generation.max-image-pixels) — 계약 maxPixels 보다 작아 이 값이 먼저 막는다
+export const UPLOAD_MAX_PIXELS = 16_000_000;
+
+/**
+ * 사진 분석에 올릴 파일의 문제 (없으면 null) — 올리기 전에 형식 · 확장자 · 파일 크기 · 해상도 · 화소 수를 본다.
+ * 서버(접수) · worker 도 같은 계약 값으로 다시 본다. { type, name, size, width?, height? }
+ */
+export function photoProblem({ type, name = '', size, width, height }) {
+  if (!PHOTO.mimeTypes.includes(type)) return { reason: 'unsupported-format', text: 'JPG·PNG·WebP 사진만 분석할 수 있어요.' };
+  const ext = (name.match(/\.([a-z0-9]+)$/i)?.[1] ?? '').toLowerCase();
+  if (ext && !EXTENSIONS[type].includes(ext)) return { reason: 'mime-mismatch', text: `파일 이름(.${ext})과 실제 형식이 달라요. 사진을 다시 저장해 올려 주세요.` };
+  if (size > PHOTO.maxBytes) return { reason: 'too-large', text: `사진이 너무 커요. ${Math.round(PHOTO.maxBytes / 1048576)}MB 이하로 올려 주세요.` };
+  if (width != null && height != null) {
+    if (Math.min(width, height) < PHOTO.minSidePx) return { reason: 'too-small', text: `사진이 너무 작아요. 짧은 변이 ${PHOTO.minSidePx}px 이상이어야 해요 (지금 ${width}×${height}).` };
+    if (width * height > Math.min(PHOTO.maxPixels, UPLOAD_MAX_PIXELS)) return { reason: 'too-many-pixels', text: '사진 해상도가 너무 커요. 1600만 화소 이하로 줄여서 올려 주세요.' };
+  }
+  return null;
+}
+
+/** 사진 분석에 올릴 파일 검사 (형식 · 확장자 · 크기 · 해상도). 그림을 읽어 실제 가로 · 세로를 잰다 */
+export async function checkPhoto(file) {
+  const first = photoProblem({ type: file.type, name: file.name, size: file.size });
+  if (first) throw err(first.text);
+  const bmp = await bitmapOf(file);
+  const width = bmp.width ?? bmp.naturalWidth, height = bmp.height ?? bmp.naturalHeight;
+  bmp.close?.();
+  const second = photoProblem({ type: file.type, name: file.name, size: file.size, width, height });
+  if (second) throw err(second.text);
   return file;
 }

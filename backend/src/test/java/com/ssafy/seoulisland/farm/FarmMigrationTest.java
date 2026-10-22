@@ -28,7 +28,7 @@ import com.ssafy.seoulisland.property.PropertyService;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /**
- * V46 농사 마이그레이션: 농장섬 필지 · 텃밭 테이블 제약 · 원장 사유.
+ * V53 농사 마이그레이션: 농장섬 필지 · 텃밭 테이블 제약 · 원장 사유.
  * 부동산 코드를 고치지 않고도 FARM 필지를 기존 구매 경로로 살 수 있는지도 본다.
  */
 @SpringBootTest

@@ -58,7 +58,10 @@ public final class SaveDtos {
             Map<String, Object> appearanceCapability,
             String appearanceKind,
             boolean customizable,
-            UUID activeCustomizationId) {
+            UUID activeCustomizationId,
+            String bodyClass,
+            String grade,
+            String modelCode) {
     }
 
     public record ActiveVehicleRequest(

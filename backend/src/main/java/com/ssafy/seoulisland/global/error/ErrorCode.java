@@ -58,6 +58,8 @@ public enum ErrorCode {
     /* 차량 꾸미기 (docs/api/vehicle-customization-api.md §1.5) */
     VERSION_CONFLICT(HttpStatus.CONFLICT, "다른 곳에서 먼저 바뀌었습니다. 최신 상태를 다시 받아 주세요."),
     ACTIVE_CUSTOMIZATION(HttpStatus.CONFLICT, "장착 중인 꾸미기는 지울 수 없습니다."),
+    /** 꾸미기 스티커가 차의 차종 옆면에 맞지 않음 (창 · 바퀴 · 범퍼에 가림) — details: bodyClass · decalIndex · reason */
+    CHASSIS_INCOMPATIBLE(HttpStatus.CONFLICT, "이 꾸미기는 이 차종에 맞지 않습니다."),
     LAST_CUSTOMIZATION(HttpStatus.CONFLICT, "마지막 꾸미기는 지울 수 없습니다."),
     PRESET_LIMIT(HttpStatus.CONFLICT, "차 한 대에 꾸미기는 20개까지 저장할 수 있습니다."),
     ANALYSIS_IN_PROGRESS(HttpStatus.CONFLICT, "진행 중인 사진 분석이 있습니다."),

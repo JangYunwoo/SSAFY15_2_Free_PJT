@@ -43,10 +43,13 @@ public class CustomizationFileService {
     private final ObjectStorage storage;
     private final StorageProperties storageProperties;
     private final GenerationProperties generation;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public CustomizationFileService(JdbcClient db, CustomizationStore store, CustomizationContract contract,
-            ObjectStorage storage, StorageProperties storageProperties, GenerationProperties generation) {
+            ObjectStorage storage, StorageProperties storageProperties, GenerationProperties generation,
+            org.springframework.context.ApplicationEventPublisher events) {
         this.db = db;
+        this.events = events;
         this.store = store;
         this.contract = contract;
         this.storage = storage;
@@ -75,6 +78,48 @@ public class CustomizationFileService {
                 .optional()
                 .orElseThrow(() -> ApiV1Exception.detailed(ErrorCode.FILE_NOT_OWNED,
                         "파일을 찾을 수 없습니다.", "fileId", fileId));
+    }
+
+    /**
+     * 분석할 자동차 사진 원본에서 EXIF · GPS · XMP · 글 메타데이터를 걷어낸다 (방향만 남김, 픽셀은 다시 압축하지 않음).
+     *
+     * <p>새 저장 키에 쓰고 파일 행이 그 키 · 크기 · checksum 을 가리키게 한다. 커밋되면 옛 객체를 지우고,
+     * 롤백되면 새 객체를 지운다 — 어느 쪽이든 DB 와 저장소가 같은 바이트를 가리킨다 (worker 는 그 checksum 으로 검사).
+     * 걷어낼 것이 없으면 그대로.
+     */
+    public SourceFile stripPhotoMetadata(UUID playerId, SourceFile source, long maxBytes) {
+        byte[] body = download(source, maxBytes);
+        PhotoMetadataStripper.Stripped stripped = PhotoMetadataStripper.strip(body, source.mimeType());
+        if (!stripped.changed()) {
+            return source;
+        }
+        String extension = switch (source.mimeType()) {
+            case "image/png" -> "png";
+            case "image/webp" -> "webp";
+            default -> "jpg";
+        };
+        String key = storage.sourceKey(playerId, UUID.randomUUID(), extension);
+        storage.write(key, stripped.bytes(), source.mimeType());
+        String checksum = RgbaImages.sha256(stripped.bytes());
+        db.sql("UPDATE uploaded_files SET storage_key = ?, size_bytes = ?, checksum = ? WHERE id = ?")
+                .params(key, stripped.bytes().length, checksum, source.id()).update();
+        String old = source.storageKey();
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCompletion(int status) {
+                            String gone = status == STATUS_COMMITTED ? old : key;
+                            try {
+                                storage.delete(gone);
+                            } catch (RuntimeException e) {
+                                // 남은 객체는 고아일 뿐 (가리키는 행이 없음). 다음 정리에서 다룰 필요 없음
+                            }
+                        }
+                    });
+        }
+        return new SourceFile(source.id(), key, source.mimeType(), stripped.bytes().length, checksum,
+                source.widthPx(), source.heightPx());
     }
 
     // --- decal derivative ---------------------------------------------------
@@ -174,6 +219,11 @@ public class CustomizationFileService {
         if (request == null || request.version() == null || request.fileId() == null || request.rawRgbaSha256() == null) {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "version · fileId · rawRgbaSha256 을 입력해 주세요.");
         }
+        String bodyClass = request.bodyClass() == null ? "OPEN" : request.bodyClass();
+        if (!ChassisFit.CLASSES.contains(bodyClass)) {
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "bodyClass 는 OPEN · KEI · SEDAN · SUV · SPORTS 입니다.",
+                    "field", "bodyClass");
+        }
         String claimed = request.rawRgbaSha256().trim().toLowerCase(Locale.ROOT);
         if (!claimed.matches("[0-9a-f]{64}")) {
             throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "rawRgbaSha256 은 SHA-256 hex 입니다.",
@@ -228,10 +278,15 @@ public class CustomizationFileService {
         insertServerFile(fileId, playerId, "CUSTOMIZATION_PREVIEW", key, body, width, height, null);
         db.sql("""
                 INSERT INTO vehicle_customization_artifacts (customization_id, side, template_version,
-                                                             customization_version, raw_rgba_sha256, file_id)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """).params(preset.id(), side, preset.templateVersion(), preset.version(), actual, fileId).update();
+                                                             customization_version, raw_rgba_sha256, file_id, body_class)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """).params(preset.id(), side, preset.templateVersion(), preset.version(), actual, fileId, bodyClass)
+                .update();
         storage.write(key, body, "image/png");
+        if (preset.id().equals(vehicle.activeCustomizationId())) {
+            // 장착 꾸미기의 스티커 그림이 생김 → 커밋 뒤 섬이 이 차 카드를 다시 보낸다 (다른 주민 화면의 스티커)
+            events.publishEvent(new CustomizationService.CustomizationChanged(vehicle.id()));
+        }
         return new ArtifactResponse(side, actual,
                 storage.presignDownload(key, storageProperties.previewUrlTtl()).toString());
     }
