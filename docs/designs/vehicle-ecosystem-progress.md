@@ -21,7 +21,8 @@
 | 15 | 카트 트랙·싱글 모드 확장 | 완료 (main 머지됨 af19700) | 아래 §15 | [!198](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/198) · `feat/kart-tracks-and-modes` |
 | 16 | 서울섬 오픈월드 도로 레이스 | 완료 (main 머지됨 4c927c0) | 아래 §16 | [!212](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/212) · `feat/open-world-road-races` |
 | 17 | 레이스 랭킹·고스트 | 리뷰 대기 | 아래 §17 | [!220](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/220) · `feat/racing-leaderboard-ghost` |
-| 18~19 | 실시간 멀티 레이스 ~ 아이템전·시즌 | 진행 중 (별도 작업) | — | — |
+| 18 | 실시간 멀티플레이 레이스 | 리뷰 대기 (!220 다음에 머지) | 아래 §18 | [!221](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/221) · `feat/realtime-multiplayer-racing` |
+| 19 | 아이템전·대회·시즌 | 진행 중 (별도 작업) | — | — |
 
 ## 4단계: 실제 차량 5종 외형 (2026-10-22)
 
@@ -584,3 +585,41 @@ API: `GET/POST /api/v1/design-listings`, `DELETE /api/v1/design-listings/{id}`, 
 - 랭킹 · 고스트는 회원 전용이다(손님은 이번 접속 최고 기록만).
 - 고스트는 타임어택만(그랑프리는 AI 와 부딪힌 결과라 혼자 재생하면 달라짐).
 - 서버는 고스트 물리를 다시 돌리지 않는다. 재생하는 쪽이 checksum 으로 거른다. 랭킹 기록 자체의 이상치 거절은 카트 트랙별 최소 랩(15단계) · 도로 레이스 구간 최소 시간(16단계) 그대로다.
+
+## 18단계: 실시간 멀티플레이 레이스 (2026-10-22)
+
+17단계 MR(!220)이 아직 main 에 없어 `feat/racing-leaderboard-ghost` 위에 쌓았다(!220 먼저 머지).
+
+### 사용자에게 보이는 변화
+
+- 카트 `모드` 버튼에 `멀티 레이스` 가 생겼다(회원). 화면 아래 대기실에서 `랭킹전 방 만들기`(모두 같은 성능 · 보상) · `친선전 방 만들기`(내 차 성능 모델 배율 0.9~1.15 · 보상 없음) · 열린 방 목록에서 `참가`(이미 시작한 방은 `관전`).
+- 방에서는 참가자 · 방장 👑 · 준비 상태 · 연결 상태가 보이고, 모두 `준비` 하면 방장이 `출발`. 3초 카운트다운 동안은 움직일 수 없다.
+- 달리는 동안 다른 사람 카트가 부드럽게 따라 보이고(100ms 보간), HUD 순위는 서버가 정한다. 서버가 위치를 받아들이지 않으면 "위치가 서버와 어긋나 되돌렸어요" 와 함께 마지막 인정 자리로 돌아간다.
+- 끝나면 서버 결과(순위 · 기록 · DNF)를 보여 준다. 랭킹전 완주 순위 보상(100 · 60 · 40 · 20벨)은 서버가 한 번만 준다. 잠깐 끊겨도 20초 안에 다시 붙으면 이어 달린다.
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `backend/.../racing/multi/KartRoomMatch` (신규) | 방 정본 상태: 대기 → 카운트다운 → 경주 → 끝, 준비 · 방장 출발(2명 이상 · 모두 준비), 위치 검사(seq 역순 버림 · 받은 시각 × 최고 속도 · 벽 · 속도 값 → snap), gate · lap · 완주 시각 · 순위, 재접속 20초, 나가면 DNF, 방장 넘김, 150초 제한, 늦은 참가 = 관전 |
+| `KartRoomTrack` (신규) · `shared/kart-track-samples.json` | 프런트 트랙 중심선 점으로 서버가 같은 투영 · gate 교차 판정 |
+| `KartRoomService` · `KartRoomSocket` · `KartRoomController` (신규) · `V61__kart_room_results.sql` | REST 방 목록 · 만들기 · 참가 · 나가기, WebSocket `/ws/kart-race/{roomId}` 10Hz 상태, 친선전 배율(가진 모델만), 끝난 방 결과 저장 · 랭킹전 보상(방 · 사람 유일 → 한 번) |
+| `frontend/.../kartMulti.js` · `kartRoomClient.js` · `kartMultiSession.js` (신규) | 보간 버퍼(역순 상태 버림 · 큰 점프는 바로 · 짧은 외삽), 15Hz 위치 보고(seq), REST+소켓 연결 · 재접속, 대기실 DOM · 출발 칸 · snap · 다른 카트 · 서버 결과 |
+| `kart.js` · `kartTracks.js` · `kartRecord.js` · `engine.js` · `ResultScreen.jsx` | `MULTI` 모드, 서버가 경주를 시작하기 전엔 시뮬레이션 정지, 다른 트랙 방에 들어가면 그 트랙으로, 결과는 서버 순위(단일 기록 API 안 부름) |
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| `tests/kartMulti.test.js` (7) | 서버용 트랙 점 = 지금 기하, 랭킹전 같은 성능 · 친선전 배율, 보간(중간 · 역순 버림 · snap · 외삽 상한), 15Hz · seq, 소켓 클라이언트(snap · denied · 지난 소켓 무시 · 재접속 · 시간 지나면 중단 · 4009), 세션(경주 전 보고 없음 · 보고 · 보간 · snap · 트랙 전환 · 서버 결과), 멀티 결과는 단일 기록 API 안 부름 |
+| `npm test` 전체 | 711 / 711 · `npm run build` 성공 |
+| backend `KartRoomMatchTest`(5) · `KartRoomTransportTest`(1, 실제 Tomcat WebSocket 2개) · `KartRoomApiTest`(2, HTTP · PostgreSQL) | 통과 |
+| backend 전체 `./gradlew test` | 통과 |
+| 브라우저 스모크 | 임시 Vite(5420) + `node scripts/kart-browser.mjs multi --headless`: 서버 대신 페이지 안 가짜 방으로 대기실 버튼 → 방 만들기 → 준비 → 출발 → 카운트다운 중 움직임 0 · 보고 0 → 경주 중 보고 35개(seq 1~35) · 20m 이동 · 다른 카트 표시 · HUD "1위 / 2명" → snap 으로 되돌림 → 서버 결과(1위 40.00초 · 2위 DNF) = 통과. **실제 서버와 두 브라우저로 같이 달리기는 로컬 백엔드를 띄울 수 없어 미실행**(서버 쪽은 Transport · Api 테스트로 대신) |
+
+### 알려진 제한
+
+- 카트끼리 부딪히지 않는다(서로 다른 화면의 물리라 서버가 충돌을 정할 수 없음 — 비충돌 레이스).
+- 서버는 물리를 다시 돌리지 않고 "갈 수 있는 거리 · 트랙 안 · 속도 값" 만 본다. 그 안에서의 조작(예: 부스터 없이 부스터 속도)은 막지 못한다.
+- 방은 서버 한 대의 메모리에 있다(서버를 여러 대로 늘리면 방 공유가 필요).
+- 대기실은 카트 화면 아래 버튼 줄이라 방 이름을 정하거나 인원을 바꾸는 화면은 없다(기본 4명).
