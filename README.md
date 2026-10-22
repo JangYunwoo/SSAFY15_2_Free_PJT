@@ -33,6 +33,8 @@ npm install
 npm run dev
 ```
 
+로컬 프로필에서는 `./gradlew bootRun`만 실행해도 카지노 777이 기본으로 켜집니다. 로컬에서 끄려면 `backend/.env`에 `CASINO_DEMO_ENABLED=false`를 설정하세요. 운영 프로필에서는 기본적으로 꺼져 있으며, 현재 100벨 판돈·10,000벨 당첨금은 개발 테스트용 수치입니다.
+
 ### AI Worker (로컬 GPU 필수)
 
 알파테스트에서는 **로컬 서버를 켜면 차량 3D 생성이 반드시 내 PC 의 NVIDIA GPU 에서 돌아야 해요.** 그래서 local 프로필로 백엔드를 켜면(`./gradlew bootRun` 이든 IntelliJ 실행 버튼이든) AI Worker(그림 → 3D 차, Hunyuan3D-2mv)를 같이 켜고, 백엔드를 끄면 같이 꺼요. 끄는 스위치는 없어요. Docker 와 백엔드를 한 번에: `./scripts/dev.sh`.
