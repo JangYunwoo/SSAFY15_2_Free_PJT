@@ -48,11 +48,12 @@ class NpcVoice {
         return text.isString() ? text.asString() : "";
     }
 
-    /** 대사 → wav. 목소리 서비스에 TTS 가 없으면(503) null → 브라우저 목소리로 대신 */
-    byte[] speak(String text) {
+    /** 대사 → wav (speed 빠르기 · pitch 높이). 목소리 서비스에 TTS 가 없으면(503) null → 브라우저 목소리로 대신 */
+    byte[] speak(String text, double speed, double pitch) {
         HttpResponse<byte[]> res = send(HttpRequest.newBuilder(URI.create(props.url() + "/tts"))
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("text", text)), StandardCharsets.UTF_8)),
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("text", text, "speed", speed, "pitch", pitch)),
+                        StandardCharsets.UTF_8)),
                 HttpResponse.BodyHandlers.ofByteArray());
         return res.statusCode() == 503 ? null : res.body();
     }
