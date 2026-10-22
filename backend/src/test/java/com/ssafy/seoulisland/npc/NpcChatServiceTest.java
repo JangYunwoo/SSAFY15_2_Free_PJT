@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -44,8 +45,32 @@ class NpcChatServiceTest {
         }
     }
 
+    /** 알린 행동을 모아 두는 가짜 섬. online 이면 말 건 회원이 섬에 있다 */
+    static final class FakeStage implements NpcStage {
+        final List<Map<String, Object>> announced = new ArrayList<>();
+        boolean online = true;
+
+        @Override
+        public void announce(Map<String, Object> msg) {
+            announced.add(msg);
+        }
+
+        @Override
+        public String residentIdOf(UUID playerId) {
+            return online ? "r-" + playerId.toString().substring(0, 4) : null;
+        }
+    }
+
     static NpcChatService service(NpcLlm llm, boolean enabled, int limit) {
-        return new NpcChatService(new NpcProperties(enabled, null, null, null, limit, Duration.ofMinutes(1), null, true), llm, JSON);
+        return service(llm, enabled, limit, new FakeStage());
+    }
+
+    static NpcChatService service(NpcLlm llm, boolean enabled, int limit, NpcStage stage) {
+        return new NpcChatService(new NpcProperties(enabled, null, null, null, limit, Duration.ofMinutes(1), null, true), llm, JSON, stage);
+    }
+
+    static String reply(String emotion, String action, String place, String speech) {
+        return "{\"emotion\":\"" + emotion + "\",\"action\":\"" + action + "\",\"place\":\"" + place + "\",\"speech\":\"" + speech + "\"}";
     }
 
     static ChatRequest say(String text) {
@@ -59,7 +84,7 @@ class NpcChatServiceTest {
         ChatReply reply = service(llm, true, 20).chat(ME, "rangi",
                 new ChatRequest("  너 게임 캐릭터야  ", List.of(new Turn("player", "안녕"), new Turn("npc", "어흥! 안녕!"))));
 
-        assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised"));
+        assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "none", "", null, 0));
         List<Message> sent = llm.calls.getFirst();
         assertThat(sent.getFirst().role()).isEqualTo("system");
         assertThat(sent.getFirst().content()).contains("파란 호랑이 '랑이'", "약속하지 마", "scared").doesNotContain("주민하나");
@@ -125,6 +150,44 @@ class NpcChatServiceTest {
         FakeLlm always = new FakeLlm(m -> "{\"emotion\":\"happy\",\"speech\":\"你好 랑이야\"}");
         assertThatThrownBy(() -> service(always, true, 20).chat(ME, "rangi", say("안녕"))).extracting("code").isEqualTo("NPC_UNAVAILABLE");
         assertThat(always.calls).hasSize(NpcChatService.MAX_ATTEMPTS);
+    }
+
+    @Test
+    @DisplayName("go_to 는 정해진 장소만 섬에 알리고, 모르는 장소 · 모르는 행동은 none 으로 바꾼다")
+    void goToOnlyKnownPlaces() {
+        FakeStage stage = new FakeStage();
+        ChatReply go = service(new FakeLlm(m -> reply("happy", "go_to", "gyeongbok", "가자!")), true, 20, stage).chat(ME, "rangi", say("경복궁 가자"));
+        assertThat(go.action()).isEqualTo("go_to");
+        assertThat(go.place()).isEqualTo("gyeongbok");
+        assertThat(go.seq()).isPositive();
+        assertThat(stage.announced).singleElement().satisfies(m -> {
+            assertThat(m).containsEntry("t", "npc").containsEntry("code", "rangi").containsEntry("act", "go_to")
+                    .containsEntry("place", "gyeongbok").containsEntry("seq", go.seq()).containsEntry("by", "주민하나");
+        });
+
+        ChatReply far = service(new FakeLlm(m -> reply("happy", "go_to", "jeju", "가자!")), true, 20, stage).chat(ME, "rangi", say("제주 가자"));
+        ChatReply fly = service(new FakeLlm(m -> reply("happy", "fly", "", "날자!")), true, 20, stage).chat(ME, "rangi", say("날아"));
+        assertThat(far.action()).isEqualTo("none");
+        assertThat(far.speech()).isEqualTo("가자!");
+        assertThat(fly.action()).isEqualTo("none");
+        assertThat(stage.announced).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("follow 는 말 건 회원이 섬에 있을 때만 그 주민 id 로 알린다")
+    void followOnlyWhenOnline() {
+        FakeStage stage = new FakeStage();
+        NpcChatService s = service(new FakeLlm(m -> reply("neutral", "follow", "", "따라갈게!")), true, 20, stage);
+        ChatReply on = s.chat(ME, "rangi", say("따라와"));
+        assertThat(on.action()).isEqualTo("follow");
+        assertThat(on.followId()).isEqualTo("r-" + ME.playerId().toString().substring(0, 4));
+        assertThat(stage.announced.getFirst()).containsEntry("follow", on.followId());
+
+        stage.online = false;
+        ChatReply off = s.chat(ME, "rangi", say("따라와"));
+        assertThat(off.action()).isEqualTo("none");
+        assertThat(off.followId()).isNull();
+        assertThat(stage.announced).hasSize(1);
     }
 
     @Test
