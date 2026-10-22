@@ -145,7 +145,8 @@ class VehicleCustomizationRetentionTest {
         String photo = fx().upload(me, CustomizationFixtures.shared("fixtures/photos/red-car.png"), "image/png");
         fx().drainImageJobs();
         String jobId = (String) fx().call(me, "POST", "/api/v1/vehicle-images/analyze", Map.of("fileId", photo,
-                "vehicleAssetId", vehicle, "templateCode", "seoul-car", "templateVersion", 1), key()).body().get("jobId");
+                "vehicleAssetId", vehicle, "templateCode", "seoul-car", "templateVersion", 1, "rightsConfirmed", true), key())
+                .body().get("jobId");
         String token = (String) fx().worker("/claim", Map.of(), null).body().get("leaseToken");
         for (String status : List.of("REMOVING_BACKGROUND", "EXTRACTING_STYLE", "GENERATING")) {
             fx().worker("/" + jobId + "/heartbeat", Map.of("attempt", 1, "status", status), token);

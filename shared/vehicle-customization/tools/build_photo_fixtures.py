@@ -148,6 +148,13 @@ def main() -> None:
          "선언 MIME 과 실제 포맷 불일치", declaredMime="image/jpeg")
     (OUT / "truncated.jpg").write_bytes((OUT / "red-car.jpg").read_bytes()[:4000])
     case("truncated.jpg", {"status": "REJECTED", "errorCode": "UNSUPPORTED_IMAGE", "reason": "corrupt"}, "손상된 파일")
+    # 9단계: 가림 · 잘림
+    case(save("cropped-car.jpg", scene(RED, length=700, x0=520, seed=14), "JPEG", quality=92),
+         {"status": "FAILED", "errorCode": "VEHICLE_OCCLUDED", "reason": "cropped", "retryable": False}, "차가 사진 오른쪽 밖으로 잘림")
+    blocked = scene(BLUE, seed=15)
+    blocked.paste(noise(background(960, 640), 4, 16).crop((440, 0, 520, 640)), (440, 0))  # 차 가운데를 배경 같은 기둥이 가림
+    case(save("blocked-car.jpg", blocked, "JPEG", quality=92),
+         {"status": "FAILED", "errorCode": "VEHICLE_OCCLUDED", "reason": "blocked", "retryable": False}, "앞을 가린 기둥에 차가 둘로 나뉨")
     doc = {
         "kind": "PhotoAnalysisGoldenCases",
         "description": "worker 사진 분석 기대 결과. bodyColor 는 sRGB → CIELAB(D65) ΔE76 <= maxDeltaE. REJECTED 는 입력 검사에서 거부(job FAILED, retryable=false)되는 경우. 생성: tools/build_photo_fixtures.py",
