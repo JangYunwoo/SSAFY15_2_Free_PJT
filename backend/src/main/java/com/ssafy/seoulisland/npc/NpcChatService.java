@@ -4,10 +4,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +43,9 @@ public class NpcChatService {
     static final int MAX_MESSAGE = 80;
     static final int MAX_SPEECH = 160;
     static final int MAX_HISTORY = 6;
+    static final int MAX_ATTEMPTS = 2;
+    /** 한자 · 일본 글자 · 소문자 영어 낱말 (qwen3 가 가끔 "어 ton 뭐 했어?" 처럼 섞는다). KTX · K-팝 같은 대문자는 둔다 */
+    static final Pattern FOREIGN = Pattern.compile("[\\u4E00-\\u9FFF\\u3040-\\u30FF]|\\b[a-z]{2,}\\b");
 
     private final NpcProperties props;
     private final NpcLlm llm;
@@ -86,8 +91,13 @@ public class NpcChatService {
                     Map.of("retryAfterSeconds", retryAfter));
         }
 
+        String player = clean(me.nickname());
         List<Message> messages = new ArrayList<>();
-        messages.add(new Message("system", persona.systemPrompt() + "\n\n지금 말을 건 주민 이름: " + clean(me.nickname())));
+        messages.add(new Message("system", persona.systemPrompt()));
+        for (NpcPersonas.Example ex : persona.examples()) {
+            messages.add(new Message("user", NpcPersonas.userLine(ex.player(), ex.says())));
+            messages.add(new Message("assistant", replyJson(ex.emotion(), ex.speech())));
+        }
         List<Turn> history = req.history() == null ? List.of() : req.history();
         for (Turn t : history.subList(Math.max(0, history.size() - MAX_HISTORY), history.size())) {
             String text = t == null ? "" : clean(t.text());
@@ -96,19 +106,44 @@ public class NpcChatService {
             }
             String cut = text.substring(0, Math.min(text.length(), MAX_SPEECH));
             messages.add("npc".equals(t.who())
-                    ? new Message("assistant", json.writeValueAsString(Map.of("speech", cut, "emotion", "neutral")))
-                    : new Message("user", cut));
+                    ? new Message("assistant", replyJson("neutral", cut))
+                    : new Message("user", NpcPersonas.userLine(player, cut)));
         }
-        messages.add(new Message("user", message));
+        messages.add(new Message("user", NpcPersonas.userLine(player, message)));
 
-        String raw;
-        try {
-            raw = llm.complete(messages);
-        } catch (NpcLlmException e) {
-            log.warn("NPC LLM 호출 실패 npc={} model={}: {}", npcCode, props.model(), e.getMessage());
-            throw unavailable();
+        // 형식이 틀리거나 한자 · 영어 낱말이 섞이면 한 번만 다시 묻는다. 연결 실패는 다시 묻지 않는다 (대기 시간이 두 배가 됨)
+        for (int attempt = 1; ; attempt++) {
+            String raw;
+            try {
+                raw = llm.complete(messages);
+            } catch (NpcLlmException e) {
+                log.warn("NPC LLM 호출 실패 npc={} model={}: {}", npcCode, props.model(), e.getMessage());
+                throw unavailable();
+            }
+            try {
+                ChatReply reply = parse(npcCode, raw);
+                if (!FOREIGN.matcher(reply.speech()).find()) {
+                    return reply;
+                }
+                log.warn("NPC LLM 대사에 다른 글자가 섞임 npc={} attempt={}", npcCode, attempt);
+            } catch (ApiProblem e) {
+                if (attempt >= MAX_ATTEMPTS) {
+                    throw e;
+                }
+                continue;
+            }
+            if (attempt >= MAX_ATTEMPTS) {
+                throw unavailable();
+            }
         }
-        return parse(npcCode, raw);
+    }
+
+    /** 모델이 내는 것과 같은 모양 · 같은 칸 순서의 대답 JSON (예시 · 지난 대화용) */
+    private String replyJson(String emotion, String speech) {
+        Map<String, String> m = new LinkedHashMap<>();
+        m.put("emotion", emotion);
+        m.put("speech", speech);
+        return json.writeValueAsString(m);
     }
 
     /** 모델 응답 검사: JSON 객체 · speech 1~160자 · 정해진 감정만 (모르는 감정은 neutral) */

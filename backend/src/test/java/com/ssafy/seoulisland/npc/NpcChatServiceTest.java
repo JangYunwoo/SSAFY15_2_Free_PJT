@@ -53,7 +53,7 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("랑이 성격과 규칙을 system 으로, 최근 대화와 이번 말을 차례로 보낸다")
+    @DisplayName("랑이 성격과 규칙을 system 으로, 말투 예시 · 최근 대화 · 이번 말(이름 붙여서)을 차례로 보낸다")
     void sendsPersonaHistoryAndMessage() {
         FakeLlm llm = new FakeLlm(m -> "{\"speech\":\"어흥! 나 진짜 여기 살아!\",\"emotion\":\"surprised\"}");
         ChatReply reply = service(llm, true, 20).chat(ME, "rangi",
@@ -62,9 +62,13 @@ class NpcChatServiceTest {
         assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised"));
         List<Message> sent = llm.calls.getFirst();
         assertThat(sent.getFirst().role()).isEqualTo("system");
-        assertThat(sent.getFirst().content()).contains("파란 호랑이 '랑이'", "약속하지 마", "주민하나");
-        assertThat(sent.stream().map(Message::role)).containsExactly("system", "user", "assistant", "user");
-        assertThat(sent.getLast().content()).isEqualTo("너 게임 캐릭터야");
+        assertThat(sent.getFirst().content()).contains("파란 호랑이 '랑이'", "약속하지 마", "scared").doesNotContain("주민하나");
+        int examples = 2 * NpcPersonas.find("rangi").orElseThrow().examples().size();
+        assertThat(sent).hasSize(1 + examples + 2 + 1);
+        assertThat(sent.get(2).content()).startsWith("{\"emotion\":"); // 모델과 같은 칸 순서
+        assertThat(sent.subList(1 + examples, sent.size()).stream().map(Message::role)).containsExactly("user", "assistant", "user");
+        assertThat(sent.get(1 + examples).content()).isEqualTo("(말 건 주민: 주민하나) 안녕");
+        assertThat(sent.getLast().content()).isEqualTo("(말 건 주민: 주민하나) 너 게임 캐릭터야");
     }
 
     @Test
@@ -78,8 +82,9 @@ class NpcChatServiceTest {
         service(llm, true, 20).chat(ME, "rangi", new ChatRequest("또", history));
 
         List<Message> sent = llm.calls.getFirst();
-        assertThat(sent).hasSize(1 + 6 + 1);
-        assertThat(sent.get(1).content()).isEqualTo("말4");
+        int examples = 2 * NpcPersonas.find("rangi").orElseThrow().examples().size();
+        assertThat(sent).hasSize(1 + examples + 6 + 1);
+        assertThat(sent.get(1 + examples).content()).endsWith("말4");
     }
 
     @Test
@@ -106,6 +111,20 @@ class NpcChatServiceTest {
                 .extracting("code").isEqualTo("NPC_UNAVAILABLE");
         assertThatThrownBy(() -> service(new FakeLlm(m -> "{\"emotion\":\"happy\"}"), true, 20).chat(ME, "rangi", say("안녕")))
                 .extracting("code").isEqualTo("NPC_UNAVAILABLE");
+    }
+
+    @Test
+    @DisplayName("한자나 소문자 영어 낱말이 섞이면 한 번 다시 묻고, 또 섞이면 503")
+    void retriesForeignText() {
+        String[] answers = {"{\"emotion\":\"happy\",\"speech\":\"어 ton 뭐 했어?\"}", "{\"emotion\":\"happy\",\"speech\":\"KTX 타고 왔어!\"}"};
+        int[] n = {0};
+        FakeLlm once = new FakeLlm(m -> answers[Math.min(1, n[0]++)]);
+        assertThat(service(once, true, 20).chat(ME, "rangi", say("안녕")).speech()).isEqualTo("KTX 타고 왔어!");
+        assertThat(once.calls).hasSize(2);
+
+        FakeLlm always = new FakeLlm(m -> "{\"emotion\":\"happy\",\"speech\":\"你好 랑이야\"}");
+        assertThatThrownBy(() -> service(always, true, 20).chat(ME, "rangi", say("안녕"))).extracting("code").isEqualTo("NPC_UNAVAILABLE");
+        assertThat(always.calls).hasSize(NpcChatService.MAX_ATTEMPTS);
     }
 
     @Test
