@@ -17,8 +17,9 @@
 | 10 | 사진을 서울섬풍 디자인으로 | 리뷰 대기 | 아래 §10 | `feat/vehicle-photo-to-game-design` |
 | 11~14 | 디자인 저장·장착 ~ 카트 마감 | 미착수 | — | — |
 | 15 | 카트 트랙·싱글 모드 확장 | 완료 (main 머지됨 af19700) | 아래 §15 | [!198](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/198) · `feat/kart-tracks-and-modes` |
-| 16 | 서울섬 오픈월드 도로 레이스 | 리뷰 대기 | 아래 §16 | [!212](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/212) · `feat/open-world-road-races` |
-| 17~19 | 랭킹·고스트 ~ 아이템전·시즌 | 진행 중 (별도 작업) | — | — |
+| 16 | 서울섬 오픈월드 도로 레이스 | 완료 (main 머지됨 4c927c0) | 아래 §16 | [!212](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/212) · `feat/open-world-road-races` |
+| 17 | 레이스 랭킹·고스트 | 리뷰 대기 | 아래 §17 | [!220](https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/220) · `feat/racing-leaderboard-ghost` |
+| 18~19 | 실시간 멀티 레이스 ~ 아이템전·시즌 | 진행 중 (별도 작업) | — | — |
 
 ## 4단계: 실제 차량 5종 외형 (2026-10-22)
 
@@ -459,3 +460,40 @@ API: 접수 본문 `rightsConfirmed` 가 필수가 됐다(예전 클라이언트
 - 강남 도심의 세단 우세 폭은 0.7~4% 로 작다(세단은 고르게 무난한 차라 터보 금지 혼합 코스에서만 앞선다).
 - 서버는 물리를 재현하지 않는다: 체크포인트 수 · 순서 · 구간 최소 시간 · 제한 시간 · 벌점 모순만 본다. 회원 저장 흐름의 브라우저 확인은 로컬 백엔드를 띄울 수 없어 SpringBootTest 로 대신했다.
 - 코스는 출발→결승 한 방향이고 다른 주민과 함께 달리지는 않는다(18단계).
+
+## 17단계: 레이스 랭킹과 고스트 (2026-10-22)
+
+### 사용자에게 보이는 변화
+
+- 카트 결과 화면(회원 · 저장 완료)과 도로 레이스 결과 카드에 랭킹이 붙는다: `전체 / 친구 / 나` 탭, 5줄씩 `이전 · 다음`, 내 줄은 노랗게, 동점은 같은 순위. 줄에는 순위 · 닉네임 · 기록 · 차량 이름만 보이고, 고스트가 있는 기록은 👻.
+- 카트 랭킹은 트랙 × 모드(그랑프리 · 타임어택)마다, 도로 레이스 랭킹은 코스 × 규칙(`일반 등급` = 일반 등급 차만 · `모든 등급`)마다 따로다. 비싼 등급 차는 일반 랭킹에 오르지 않는다.
+- 타임어택에서 새 최고 기록을 세우면 그 판이 고스트로 저장된다. 다음 타임어택부터 내 최고 기록(없으면 1위)의 반투명 하늘색 카트가 같이 달린다(부딪히지 않음). 시뮬레이션 버전이 바뀌었거나 다시 돌린 결과가 맞지 않는 고스트는 보이지 않는다.
+
+### 구현
+
+| 파일 | 내용 |
+|---|---|
+| `backend/.../racing/RaceBoardService` · `RaceBoardController` (신규) | `GET /api/v1/race-boards/kart` · `/road`: 플레이어당 최고 기록 1줄(시간 → 서버 시각 → raceId), `RANK()` 동점, scope all/friends(수락된 친구끼리)/me(전체 순위), 페이지(size ≤ 50), 도로 STANDARD = COMMON 등급만 |
+| `backend/.../kart/KartGhostService` (신규) · `KartRaceController` | `PUT /api/v1/kart-races/{raceId}/ghost`(내 타임어택 완주 기록만 · `finishTick/hz` 와 기록 시간 차 = 벌점 2초 정수배 · 입력 범위·순서 · 같은 내용 replay / 다른 내용 409), `GET /api/v1/kart-ghosts?track&from=me|top` |
+| `backend/.../roadrace/RoadRaceService` | 도로 레이스 기록의 성능 모델은 실제로 가진 모델(또는 기본 차)만 — 랭킹에 거짓 등급을 적지 못하게 |
+| `V56__race_boards_and_ghosts.sql` | 보드 부분 인덱스 2개 · `kart_ghosts`(카트 기록 FK · checksum · finish tick · 입력 JSON) |
+| `frontend/src/game/minigames/kartGhost.js` (신규) | `ghostBody`(trace → 서버 형식) · `quantize`(입력 소수 넷째 자리 — 녹화와 재생이 같은 값) · `GhostRunner`(따로 만든 혼자 경기를 tick 마다 같이 진행) · `verifyGhost`(버전 · 완주 tick · checksum) |
+| `kart.js` · `engine.js` · `api/raceBoardApi.js` · `RaceBoard.jsx` · `ResultScreen.jsx` · `RoadRaceHud.jsx` | 타임어택은 늘 입력 trace 기록 · 고스트 불러와 미리 검증 후 반투명 카트로 동기 표시 · 새 최고 기록이면 고스트 업로드 · 랭킹 컴포넌트 |
+
+### 검증
+
+| 항목 | 결과 |
+|---|---|
+| `tests/kartGhost.test.js` (4) | 서버 형식(6칸 · 오름차순 · 버전·seed) · 벌점 식, 트랙 3개 모두 고스트 재생 = 같은 완주 tick · checksum, 다른 버전 · 입력 하나 조작 · 틀린 checksum → 안 보임, 고스트와 같이 달려도 플레이어 경기 checksum 동일 · 충돌 0 |
+| `npm test` 전체 | 684 / 684 통과 · `npm run build` 성공 |
+| backend `RaceBoardApiTest` (3) | 전체/친구/나 · 동점 같은 순위 · 기록 갱신 줄 1개 · 페이지 · 모드별 분리 · 400/401 · 고스트 저장·replay·409·벌점 맞춤·불일치 400·그랑프리 400·남의 기록 404·조회·보드 👻 · 도로 STANDARD/OPEN |
+| backend `RoadRaceApiTest`(+가지지 않은 모델 400) · `KartRaceApiTest` · 전체 `./gradlew test` | 통과 (아래 V53 중복 파일 하나를 로컬에서만 빼고) |
+| 브라우저 스모크 | 임시 Vite(5420) + `node scripts/kart-browser.mjs ghost --headless`: 테크니컬 타임어택 완주 → 고스트 본문(입력 7123개 · finishTick 8214), 같은 트랙 다시 → 미리 검증 통과 · 고스트 tick = 내 tick · 충돌 0, 버전 999 고스트 → 숨김 = 3/3. 회원 랭킹 화면은 로컬 백엔드를 띄울 수 없어 SpringBootTest 로 대신 |
+
+**마이그레이션 번호:** 작업 중 origin/main 에 V53 이 둘(farm · officetel) 있어 통합 테스트를 한때 로컬에서만 officetel 을 빼고 돌렸다. main 이 officetel 을 V55 로 옮긴 뒤 merge 하고 이 단계 마이그레이션을 V56 으로 바꿔 통합 테스트(RaceBoardApiTest · RoadRaceApiTest · KartRaceApiTest · KartTrackRulesTest)를 다시 돌려 통과했다. 프런트는 704 / 704.
+
+### 알려진 제한
+
+- 랭킹 · 고스트는 회원 전용이다(손님은 이번 접속 최고 기록만).
+- 고스트는 타임어택만(그랑프리는 AI 와 부딪힌 결과라 혼자 재생하면 달라짐).
+- 서버는 고스트 물리를 다시 돌리지 않는다. 재생하는 쪽이 checksum 으로 거른다. 랭킹 기록 자체의 이상치 거절은 카트 트랙별 최소 랩(15단계) · 도로 레이스 구간 최소 시간(16단계) 그대로다.
