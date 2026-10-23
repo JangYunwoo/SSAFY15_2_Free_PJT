@@ -449,9 +449,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     U.stR.value = m === 'interior' ? 1 : ACTOR; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
-    // 건물 안 카메라: 캐릭터 뒤에서 시작, 1인칭은 이어받음 (섬 → 건물, 로비 → 복도) · 섬으로 나오면 섬 1인칭 그대로
+    // 1인칭은 오가며 이어짐: 섬 → 건물, 로비 → 복도, 건물 → 섬 (ui.firstPerson = 지금 보고 있는 곳의 1인칭)
+    //  건물 안 카메라는 캐릭터 뒤에서 시작 · 섬 카메라 각도·거리는 들어가기 전 그대로
     if (m === 'interior') interior?.view?.start({ fp: !!ui.get().firstPerson });
-    else if (m === 'world') ui.set({ firstPerson: cam.fp });
+    else if (m === 'world' && !!ui.get().firstPerson !== cam.fp) setFirstPerson(!!ui.get().firstPerson);
     if (m !== 'interior') ui.set({ shop: null, placing: null, place: null, home: null, propertyActive: null, propertyEditing: false, marketCamera: null });
     if (m !== 'world') roadRaces.abort('leftWorld'); // 레이스 중 섬을 떠나면 미완주
     if (m !== 'world' && roadRoom.inRoom) roadRoom.leave('섬을 떠나서 같이 달리기를 포기했어요');
