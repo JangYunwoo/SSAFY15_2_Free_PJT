@@ -13,7 +13,8 @@ export const npcApi = {
   //  Ollama 가 꺼져 있으면 503 NPC_UNAVAILABLE · 너무 잦으면 429 RATE_LIMITED
   //  모델을 처음 GPU 에 올릴 때는 오래 걸려서 넉넉히 기다림
   // NPC 마다 이 탭에서 첫 대화 한 번만 센다 (말 걸 때마다 보내지 않음)
-  chat: (code, message, history, clock) => gaOnSuccess(call('POST', `${npc(code)}/chat`, { message, history, clock }, undefined, 60000),
+  //  trip: NPC 가 같이 가자고 제안(action offer)한 뒤 고른 방법 { place, mode: 'walk' | 'ride' } → action go_to | ride
+  chat: (code, message, history, clock, trip) => gaOnSuccess(call('POST', `${npc(code)}/chat`, trip ? { message, history, clock, trip } : { message, history, clock }, undefined, 60000),
     () => gaEvent('npc_interaction', { npc_code: code }, `npc_interaction:${code}`)),
 
   // POST /api/v1/npcs/{code}/listen (multipart audio) → 200 { text }. 목소리 서비스가 꺼져 있으면 503 NPC_VOICE_UNAVAILABLE

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NpcWalker, STAY_SECONDS, STAY_MAX_SECONDS, FOLLOW_SECONDS, WAVE_SECONDS } from '../src/game/npcWalker.js';
+import { NpcWalker, STAY_SECONDS, STAY_MAX_SECONDS, RIDE_MAX_SECONDS, FOLLOW_SECONDS, WAVE_SECONDS } from '../src/game/npcWalker.js';
 
 // 열린 평지 (x 가 5~6 사이는 벽, z 가 3 이상이면 벽 사이로 지나갈 수 있음) · 길찾기는 벽 옆으로 돌아가는 꺾인 길
 const canWalk = (x, z) => !(x > 5 && x < 6 && z < 3);
@@ -97,4 +97,28 @@ test('go_to with a companion: stays at the place while they are near, goes home 
   w2.command({ act: 'go_to', place: 'gyeongbok', seq: 1, from: 'r-me' });
   run(w2, 5 + STAY_MAX_SECONDS + 10);
   assert.notEqual(w2.mode, 'stay', 'does not wait forever');
+});
+
+test('ride: rides in the car of the driver (hidden, moves with them), gets out at the place when the car gets near', () => {
+  let driver = { x: 1, z: 1 };
+  const w = walker({ whereIs: (id) => (id === 'r-me' ? driver : null) });
+  assert.equal(w.command({ act: 'ride', place: 'gyeongbok', seq: 1, from: 'r-me' }), true);
+  assert.equal(w.riding, true);
+  run(w, 1);
+  assert.deepEqual([w.x, w.z], [1, 1], 'sits in the car');
+  driver = { x: 0, z: -3 }; // 경복궁(0,-8)에서 5 안
+  run(w, 0.2);
+  assert.equal(w.riding, false);
+  assert.equal(w.mode, 'stay');
+  assert.deepEqual([w.x, w.z], [0, -8], 'gets out in front of the place');
+});
+
+test('ride: driver left the island or took too long → back home', () => {
+  let driver = { x: 30, z: 30 };
+  const w = walker({ whereIs: () => driver });
+  w.command({ act: 'ride', place: 'gyeongbok', seq: 1, from: 'r-me' });
+  run(w, RIDE_MAX_SECONDS + 1);
+  assert.equal(w.mode, 'home');
+  assert.deepEqual([w.x, w.z], [0, 0]);
+  assert.equal(walker().command({ act: 'ride', place: 'gyeongbok', seq: 1 }), false, 'needs a driver');
 });

@@ -10,4 +10,9 @@ public interface IslandEntryGate {
 
     /** 들어오면 안 되면 사용자에게 보여 줄 문장, 괜찮으면 null. playerId 는 손님이면 null */
     String refusal(UUID playerId);
+
+    /** 내보낼 때 bye 의 reason (브라우저가 화면을 고름): maintenance · banned */
+    default String reason() {
+        return "maintenance";
+    }
 }

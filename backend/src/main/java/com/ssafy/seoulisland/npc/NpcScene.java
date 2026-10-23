@@ -36,6 +36,7 @@ final class NpcScene {
     void record(String npcCode, String action, String place, Instant now) {
         String text = switch (action) {
             case "go_to" -> "누군가와 " + NpcPersonas.PLACES.getOrDefault(place, place) + "에 다녀왔음";
+            case "ride" -> "누군가의 차를 타고 " + NpcPersonas.PLACES.getOrDefault(place, place) + "에 다녀왔음";
             case "follow" -> "누군가를 따라 잠깐 산책했음";
             case "go_home" -> "자리로 돌아왔음";
             default -> null;
@@ -45,7 +46,7 @@ final class NpcScene {
         }
         Deque<Event> q = events.computeIfAbsent(npcCode, k -> new ArrayDeque<>());
         synchronized (q) {
-            q.addLast(new Event(now, text, "go_to".equals(action) ? place : null));
+            q.addLast(new Event(now, text, "go_to".equals(action) || "ride".equals(action) ? place : null));
             while (q.size() > KEEP) {
                 q.removeFirst();
             }

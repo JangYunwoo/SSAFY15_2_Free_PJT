@@ -193,7 +193,10 @@ public class SocialService {
             DELETE FROM friendships
             WHERE LEAST(requester_id, addressee_id) = LEAST(:a, :b) AND GREATEST(requester_id, addressee_id) = GREATEST(:a, :b)
             """).param("a", me).param("b", them).update();
-        if (n > 0) tell(them, "remove", me, nickname(me));
+        if (n > 0) {
+            tell(them, "remove", me, nickname(me));
+            events.publishEvent(new com.ssafy.seoulisland.island.IslandFriendRemoved(me, them)); // 같이 타던 중이면 내림
+        }
     }
 
     // --- 메시지 ---------------------------------------------------------------

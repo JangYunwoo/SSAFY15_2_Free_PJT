@@ -50,9 +50,13 @@ public class AuthService {
      * 응답 시간 차이로 "이 아이디는 있다" 를 알아내지 못하게 한다.
      */
     private final String decoyHash;
+    /** 이용 정지 확인 (관리자 제재). 없으면 확인하지 않음 */
+    private final org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.identity.LoginRestriction> restrictions;
 
     public AuthService(AccountRepository accounts, AuthIdentityRepository identities,
-            GamePlayerRepository players, PasswordEncoder passwordEncoder, org.springframework.jdbc.core.simple.JdbcClient db) {
+            GamePlayerRepository players, PasswordEncoder passwordEncoder, org.springframework.jdbc.core.simple.JdbcClient db,
+            org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.identity.LoginRestriction> restrictions) {
+        this.restrictions = restrictions;
         this.db=db;
         this.accounts = accounts;
         this.identities = identities;
@@ -115,6 +119,8 @@ public class AuthService {
             throw invalidCredentials();
         }
         GamePlayer player = players.findByAccountId(account.getId()).orElseThrow(this::invalidCredentials);
+        // 비밀번호가 맞을 때만 정지 사실을 알려 준다 (아이디 존재 여부를 흘리지 않게)
+        restrictions.orderedStream().forEach(r -> r.check(player.getId()));
 
         identity.markLoggedIn(Instant.now());
         return new PlayerPrincipal(account.getId(), player.getId(), player.getNickname());

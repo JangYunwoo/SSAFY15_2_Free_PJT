@@ -156,6 +156,38 @@ class NpcChatServiceTest {
     }
 
     @Test
+    @DisplayName("같이 가기는 제안(offer) → 고른 방법(trip): 걸어서면 go_to, 내 차 타고면 ride (그 주민이 섬에 있어야), 행동 번호는 재배포에도 계속 커진다")
+    void tripChoice() {
+        FakeLlm llm = new FakeLlm(m -> reply("happy", "go_to", "namsan", "좋아, 남산 같이 갈래?"));
+        NpcChatService s = service(llm, true, 20);
+        ChatReply offer = s.chat(ME, "rangi", say("남산 가자"));
+        assertThat(offer.action()).isEqualTo("offer");
+        assertThat(offer.place()).isEqualTo("namsan");
+        assertThat(offer.seq()).isGreaterThan(1_700_000_000_000L); // 0 부터 세면 재배포 뒤 열려 있던 화면이 새 행동을 무시했다
+
+        FakeLlm ok = new FakeLlm(m -> reply("happy", "none", "", "좋아, 출발하자!"));
+        NpcChatService walk = service(ok, true, 20);
+        ChatReply go = walk.chat(ME, "rangi", new ChatRequest("좋아, 걸어서 같이 가자", List.of(), null, new NpcChatService.Trip("namsan", "walk")));
+        assertThat(go.action()).isEqualTo("go_to");
+        assertThat(go.place()).isEqualTo("namsan");
+        ChatReply ride = walk.chat(ME, "rangi", new ChatRequest("내 차 타고 같이 가자", List.of(), null, new NpcChatService.Trip("namsan", "ride")));
+        assertThat(ride.action()).isEqualTo("ride");
+        assertThat(ride.followId()).isNotNull();
+        // 고른 뒤 모델이 다시 go_to 를 골라도 '없는 곳' 재질문을 하지 않는다 ("내 차 타고 같이 가자"엔 명소 이름이 없을 수 있음)
+        FakeLlm again = new FakeLlm(m -> reply("happy", "go_to", "namsan", "좋아, 옆자리 탈게!"));
+        ChatReply rideAgain = service(again, true, 20).chat(ME, "rangi", new ChatRequest("내 차 타고 같이 가자", List.of(), null, new NpcChatService.Trip("namsan", "ride")));
+        assertThat(rideAgain.action()).isEqualTo("ride");
+        assertThat(again.calls).hasSize(1);
+        ChatReply nowhere = walk.chat(ME, "rangi", new ChatRequest("가자", List.of(), null, new NpcChatService.Trip("busan", "walk")));
+        assertThat(nowhere.action()).isEqualTo("none"); // 지도에 없는 곳은 무시
+
+        FakeStage away = new FakeStage();
+        away.online = false;
+        ChatReply noCar = service(ok, true, 20, away).chat(ME, "rangi", new ChatRequest("내 차 타고 가자", List.of(), null, new NpcChatService.Trip("namsan", "ride")));
+        assertThat(noCar.action()).isEqualTo("none"); // 섬에 없는 주민 차엔 못 탄다
+    }
+
+    @Test
     @DisplayName("대화 마무리(end)는 그대로 섬에 알리고, 갈 수 있는 곳은 지도에 있는 근처 명소들")
     void endAndPlaces() {
         NpcChatService s = service(new FakeLlm(m -> reply("happy", "end", "", "그래, 다음에 또 이야기하자!")), true, 20);
@@ -305,7 +337,9 @@ class NpcChatServiceTest {
     @DisplayName("go_to 는 정해진 장소만 섬에 알리고, 모르는 장소 · 모르는 행동은 none 으로 바꾼다")
     void goToOnlyKnownPlaces() {
         FakeStage stage = new FakeStage();
-        ChatReply go = service(new FakeLlm(m -> reply("happy", "go_to", "gyeongbok", "가자!")), true, 20, stage).chat(ME, "rangi", say("경복궁 가자"));
+        // 고른 방법(trip)이 있어야 실제로 걷는다 (없으면 offer 제안만 — tripChoice)
+        ChatReply go = service(new FakeLlm(m -> reply("happy", "go_to", "gyeongbok", "가자!")), true, 20, stage)
+                .chat(ME, "rangi", new ChatRequest("경복궁 가자", List.of(), null, new NpcChatService.Trip("gyeongbok", "walk")));
         assertThat(go.action()).isEqualTo("go_to");
         assertThat(go.place()).isEqualTo("gyeongbok");
         assertThat(go.seq()).isPositive();
@@ -420,7 +454,7 @@ class NpcChatServiceTest {
         assertThat(llm.calls.getLast().getLast().content())
                 .startsWith("(지금 세상: 저녁 7시 무렵 · 10월 22일 목요일 · 섬에 주민 3명 · 너는 지금 네 자리에 있음)");
 
-        s.chat(ME, "rangi", new ChatRequest("명동 가자", List.of(), "아무거나"));
+        s.chat(ME, "rangi", new ChatRequest("명동 가자", List.of(), "아무거나", new NpcChatService.Trip("myeongdong", "walk")));
         s.chat(ME, "rangi", new ChatRequest("여기 어디야?", List.of(), null));
         String now = llm.calls.getLast().getLast().content();
         assertThat(now).contains("한낮 12시 무렵", "너는 지금 명동 앞에 있음", "오늘 있었던 일: 조금 전 누군가와 명동에 다녀왔음")

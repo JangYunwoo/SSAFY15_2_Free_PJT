@@ -62,7 +62,11 @@ public class VoiceTokenService {
 
     /** LiveKit 참가자 identity. 섬 WebSocket profile 의 {@code vk} 와 같은 값 */
     public static String identityOf(PlayerPrincipal me) {
-        return "player:" + me.playerId();
+        return identityOf(me.playerId());
+    }
+
+    public static String identityOf(java.util.UUID playerId) {
+        return "player:" + playerId;
     }
 
     public VoiceToken issue(PlayerPrincipal me) {
