@@ -23,7 +23,7 @@ export function roomLimits({ halfX, halfZ, wallH }, o = FOLLOW) {
   const maxDist = clamp(Math.max(halfX, halfZ) * 0.9 + 2.5, o.minDist + 1, 24);
   return {
     minDist: o.minDist, maxDist,
-    startDist: o.minDist + (maxDist - o.minDist) * 0.55,
+    startDist: o.minDist + (maxDist - o.minDist) * 0.75,
     minPitch: o.minPitch, maxPitch: o.maxPitch,
     box: { x0: -halfX - o.margin, x1: halfX + o.margin, y0: o.floor, y1: wallH + o.above, z0: -halfZ - o.margin, z1: halfZ + o.front },
   };

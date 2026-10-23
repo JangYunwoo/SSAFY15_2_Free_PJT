@@ -13,10 +13,12 @@ import { makeFurniture, ghostOf } from './furniture.js';
 import { ITEMS } from '../data/catalog.js';
 import { layoutError } from './placementRules.js';
 import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePlacement, movePlacement, placementError } from './propertyDemo.js';
+import { InteriorView } from './interiorCamera.js';
+import { moveDir } from './followCamera.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게
 const HALF_X = 4.6, HALF_Z = 3.6;
-const _camPos = new THREE.Vector3(), _camLook = new THREE.Vector3();
+const _camPos = new THREE.Vector3(), _camLook = new THREE.Vector3(), _fPos = new THREE.Vector3(), _fLook = new THREE.Vector3();
 
 // 가게 판(#shopPanel)이 덮지 않는 화면 빈 곳: 가운데(NDC x, y)와 화면에서 차지하는 비율(w, h)
 //  style.css: 넓은 화면은 왼쪽, 760px 이하는 아래에 붙음
@@ -109,7 +111,11 @@ export class Interior {
     if (kind === 'home') { this.layout = house.map((h) => ({ ...h })); this.furn = []; this.rebuildFurniture(); }
     this.setLook(look);
     this.yaw = Math.PI;
+    // 따라가기 카메라 (cameraPose 로 따로 잡는 실내 = 노량진은 아직 그대로)
+    this.view = this.cameraPose ? null : new InteriorView(this);
   }
+  // 따라가기 카메라가 알아야 할 방 크기 (반폭·벽 높이) — 앞(+z)은 열려 있음
+  cameraRoom() { return { halfX: HALF_X, halfZ: HALF_Z, wallH: 3.4 }; }
 
   setEditMode(enabled) {
     if (enabled && !this.canEdit) return;
@@ -445,16 +451,21 @@ export class Interior {
 
   // 매 프레임: 움직이고 가장 가까운 대상 돌려주기
   //  mirror: 거울 보며 고르는 중 ('face' 성형외과·미용실 / 'body' 옷) → 카메라 쪽으로 돌아서고 카메라가 다가감
-  update(dt, t, keys, busy, mirror = null) {
+  //  stick: 모바일 조이스틱 { x: 오른쪽, y: 앞 } (키를 안 누를 때만)
+  update(dt, t, keys, busy, mirror = null, stick = null) {
     if (this.drum) this.drum.rotation.y = t * 0.9;
-    let f = 0, r = 0;
+    let f = 0, r = 0, push = 1;
     if (!busy && !this.saving) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) r -= 1;
       if (keys.has('KeyD') || keys.has('ArrowRight')) r += 1;
+      if (!f && !r && stick) { f = stick.y; r = stick.x; push = Math.max(0.35, Math.min(1, Math.hypot(f, r))); }
     }
     const moving = !!(f || r), p = this.player.position;
+    // 카메라: 꾸미기(위에서) > 거울 > 따로 잡은 시점(cameraPose) > 따라가기
+    const camMode = this.editMode && this.kind === 'home' ? 'edit' : mirror ? 'mirror' : this.view ? 'follow' : 'fixed';
+    if (camMode !== this.camMode) { this.camMode = camMode; this.camSwitchT = this.camPos ? 2 : 0; }
     if (moving && this.editMode && this.propertyId && this.placing) {
       const step = 3.8 * dt / Math.hypot(f, r);
       Object.assign(this.placing, movePlacement(this.placing.it.id, this.placing.x, this.placing.z,
@@ -464,11 +475,13 @@ export class Interior {
       this.editFocus.x = THREE.MathUtils.clamp(this.editFocus.x + r * step, -HALF_X, HALF_X);
       this.editFocus.z = THREE.MathUtils.clamp(this.editFocus.z - f * step, -HALF_Z, HALF_Z);
     } else if (moving && !this.editMode) {
-      const l = Math.hypot(f, r), sp = 3.8 * dt;
-      const dx = (r / l) * sp, dz = (-f / l) * sp;
+      // 따라가기: W = 카메라 앞 (월드와 같음) · 고정 시점: W = 방 안쪽(-z)
+      const m = moveDir(camMode === 'follow' ? this.view.yaw : 0, f, r), l = Math.hypot(m.x, m.z), sp = 3.8 * dt * push;
+      const dx = (m.x / l) * sp, dz = (m.z / l) * sp;
       this.movePlayer(dx, dz);
       this.yaw = Math.atan2(dx, dz);
     }
+    if (camMode === 'follow' && this.view.bodyYaw() !== null) this.yaw = this.view.bodyYaw(); // 1인칭: 몸은 늘 보는 쪽
     if (mirror) this.yaw = 0;
     this.avatar.animate(dt, t, { moving: moving && !this.editMode, yaw: this.yaw, fidget: true });
     if (this.keeper) {
@@ -486,6 +499,7 @@ export class Interior {
     // 카메라: 방 앞 위에서, 플레이어를 살짝 따라감
     //  거울 보기: 앞에서 가까이. 판이 덮지 않는 빈 곳 가운데에 얼굴(또는 온몸)이 빈 곳의 65% 크기로 오게
     let wantPos, wantLook;
+    this.view?.update(dt, p, _fPos, _fLook, camMode === 'follow');
     if (this.editMode && this.kind === 'home') {
       const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
       const height = Math.max(9, (HALF_Z * 2 + 0.5) / (2 * Math.tan(halfFov)),
@@ -505,12 +519,19 @@ export class Interior {
       const pose = this.cameraPose(p);
       wantPos = _camPos.set(...pose.position);
       wantLook = _camLook.set(...pose.target);
+    } else if (camMode === 'follow') {
+      wantPos = _fPos; wantLook = _fLook;
     } else {
       const cx = p.x * 0.35;
       wantPos = _camPos.set(cx, 8.2, 9.6);
       wantLook = _camLook.set(cx, 0.6, -0.3);
     }
-    const k = this.camPos ? 1 - Math.exp(-dt * 5) : 1;
+    // 따라가기는 상태를 그대로 따라감 (드래그가 밀리지 않게) · 시점이 바뀐 직후만 부드럽게 넘어가다 거의 닿으면 붙음
+    if (this.camSwitchT) {
+      this.camSwitchT = Math.max(0, this.camSwitchT - dt);
+      if (camMode === 'follow' && this.camPos.distanceToSquared(wantPos) < 0.0025) this.camSwitchT = 0;
+    }
+    const k = !this.camPos ? 1 : camMode === 'follow' && !this.camSwitchT ? 1 : 1 - Math.exp(-dt * 5);
     this.camPos ||= new THREE.Vector3(); this.camLook ||= new THREE.Vector3();
     const topDown = this.editMode && this.kind === 'home';
     if (topDown) {
@@ -540,6 +561,11 @@ export class Interior {
     }
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
+    // 1인칭: 내 주민은 안 그림 · 눈앞 가구가 잘리지 않게 near 를 당김
+    const fpSeen = camMode === 'follow' && this.view.fpT >= 0.5;
+    this.player.visible = !this.editMode && !fpSeen;
+    const near = fpSeen ? 0.03 : 0.1;
+    if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
 
     if (busy || (this.editMode && this.propertyId)) return null;
     let best = null, bd = Infinity;

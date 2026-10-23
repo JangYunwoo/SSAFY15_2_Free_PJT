@@ -593,6 +593,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (v.fp !== on) setFirstPerson(v.fp);
     }
     else if (mode === 'interior' && interior?.kind === 'casino') interior.zoomCamera(e.deltaY);
+    else if (mode === 'interior' && interior?.view) interior.view.wheel(e.deltaY);
   };
   const onPointerMoveWin = (e) => { if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
   const onPointerUpWin = (e) => { if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
@@ -1390,7 +1391,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (selected) { sfx.click(); interior.pickUp(selected); ui.set({ placing: { name: selected.it.name, from: true } }); }
       return;
     }
-    if (mode !== 'world' && !(mode === 'interior' && interior?.kind === 'casino')) return;
+    if (mode !== 'world' && !(mode === 'interior' && (interior?.kind === 'casino' || interior?.view))) return;
     Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
     try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
     canvas.classList.add('grabbing');
@@ -1400,6 +1401,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!drag.on) return;
     if (mode === 'make') { makeView.spin += (e.clientX - drag.x) * 0.012; drag.x = e.clientX; return; }
     if (mode === 'interior' && interior?.kind === 'casino') interior.rotateCamera(e.clientX - drag.x, e.clientY - drag.y);
+    else if (mode === 'interior') interior?.view?.drag(e.clientX - drag.x, e.clientY - drag.y);
     else {
       cam.yaw -= (e.clientX - drag.x) * 0.006;
       if (fpOn()) cam.look = fpLook(cam.look, e.clientY - drag.y);
@@ -2065,7 +2067,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (mode === 'interior' && interior) {
       const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().elevator || !!ui.get().casino || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired || !!ui.get().chatOpen;
       const mirror = shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
-      insideNearest = interior.update(dt, t, keys, busy, mirror);
+      insideNearest = interior.update(dt, t, keys, busy, mirror, stick);
       ui.set({ prompt: insideNearest && !busy && !interior.placing ? insideNearest.label : null });
       if (dialog) {
         const line = dialog.lines[dialog.i];
