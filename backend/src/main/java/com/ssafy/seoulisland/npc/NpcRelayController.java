@@ -47,7 +47,7 @@ public class NpcRelayController {
     record Failed(String error) {
     }
 
-    record Claim(List<String> kinds, Long minAgeMs) {
+    record Claim(List<String> kinds, Long minAgeMs, NpcRelay.Health status) {
     }
 
     @PostMapping("/claim")
@@ -59,7 +59,7 @@ public class NpcRelayController {
         }
         List<String> kinds = body == null ? null : body.kinds();
         Duration minAge = Duration.ofMillis(body == null || body.minAgeMs() == null ? 0 : Math.clamp(body.minAgeMs(), 0, 10_000));
-        return r.claim(relayId, kinds, minAge, CLAIM_WAIT).map(job -> ResponseEntity.ok(r.payload(job)))
+        return r.claim(relayId, kinds, minAge, CLAIM_WAIT, body == null ? null : body.status()).map(job -> ResponseEntity.ok(r.payload(job)))
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 

@@ -26,6 +26,11 @@
   NPC_RELAY_EMBED_WORKERS  말 벡터(embed)를 동시에 몇 개 받을지 (기본 1, 0 이면 안 받음)
   NPC_RELAY_BACKUP         true 면 보조 PC (다른 PC 가 NPC_RELAY_BACKUP_DELAY_MS 안에 안 가져간 작업만, 기본 500)
   NPC_RELAY_NAME           서버 로그에 보일 이 PC 이름 (기본 컴퓨터 이름)
+  NPC_RELAY_SLOTS          이 PC 가 감당하는 동시 대화 수 (부하 테스트로 정함, tools/npc-load-test.py · 기본 4, 데스크탑 RTX 4060 은 8)
+  NPC_RELAY_VOICE_SLOTS    서버 목소리를 붙일 동시 대화 수 (CPU 목소리는 2, 넘으면 브라우저 목소리)
+
+claim 할 때마다 이 PC 상태(GPU · 메모리 · 자리 · 최근 처리 시간 · 메모리 부족)를 같이 보낸다 → 서버가 자리 수를 정하고
+버거우면(느림 · 메모리 부족) 이 PC 에 새 대화를 안 준다. 관리자 화면 GET /api/v1/admin/npc/relays 에서 보인다.
 """
 from __future__ import annotations
 
@@ -36,6 +41,7 @@ import os
 import pathlib
 import re
 import socket
+import subprocess
 import tempfile
 import threading
 import time
@@ -56,7 +62,7 @@ GPU_BUSY = pathlib.Path(tempfile.gettempdir()) / "seoulisland-gpu-busy"  # ai-wo
 GPU_BUSY_STALE = 60    # ai-worker 는 10초마다 갱신한다. 이보다 오래됐으면 꺼진 worker 가 남긴 것
 GPU_WAIT_SECONDS = 2
 KEYS = ("NPC_RELAY_SERVER", "WORKER_CREDENTIALS", "NPC_RELAY_OLLAMA", "NPC_RELAY_VOICE", "NPC_RELAY_CHAT_WORKERS",
-        "NPC_RELAY_VOICE_WORKERS", "NPC_RELAY_EMBED_WORKERS", "NPC_RELAY_BACKUP", "NPC_RELAY_BACKUP_DELAY_MS", "NPC_RELAY_NAME")
+        "NPC_RELAY_VOICE_WORKERS", "NPC_RELAY_EMBED_WORKERS", "NPC_RELAY_SLOTS", "NPC_RELAY_VOICE_SLOTS", "NPC_RELAY_BACKUP", "NPC_RELAY_BACKUP_DELAY_MS", "NPC_RELAY_NAME")
 
 
 def load_env() -> dict[str, str]:
@@ -78,7 +84,7 @@ def request(url: str, data: bytes, headers: dict[str, str], timeout: float) -> t
         with urllib.request.urlopen(req, timeout=timeout) as res:
             return res.status, res.read()
     except urllib.error.HTTPError as e:
-        return e.code, b""
+        return e.code, e.read() or b""  # 오류 본문도 돌려준다 (Ollama 메모리 부족은 500 + {"error": "...out of memory..."})
 
 
 def post(url: str, body: dict | None, headers: dict[str, str], timeout: float) -> tuple[int, dict | None]:
@@ -125,6 +131,12 @@ class Relay:
         self.relay_id = f"{name}-{uuid.uuid4().hex[:4]}"
         self.headers = {**self.auth, "X-Relay-Id": self.relay_id}
         self.ready: dict[str, tuple[float, list[str]]] = {}  # lane → (확인한 때, 할 수 있는 kinds)
+        self.slots = max(0, int(env.get("NPC_RELAY_SLOTS", "4")))
+        self.voice_slots = max(0, int(env.get("NPC_RELAY_VOICE_SLOTS", "2")))
+        self.took: dict[str, float] = {}  # 작업 종류 → 최근 처리 시간 (지수 평균, 초)
+        self.took_at: dict[str, float] = {}  # 작업 종류 → 마지막으로 처리한 때
+        self.oom_at = 0.0
+        self.gpu: tuple[float, dict] = (0.0, {})
         self.lock = threading.Lock()
         self.yielding = False  # 3D 에 GPU 를 양보하는 중 (로그를 바뀔 때만 남기려고)
         log.info("NPC 릴레이 시작: 이름=%s 서버=%s worker=%s*** ollama=%s voice=%s 대답 %d · 목소리 %d · 말 벡터 %d%s",
@@ -132,15 +144,15 @@ class Relay:
                  f" · 보조(+{self.min_age_ms}ms)" if backup else "")
 
     # ---------- 작업 ----------
-    def chat(self, job: dict) -> dict:
+    def chat(self, job: dict) -> dict:  # noqa: C901
         """서버가 준 그대로 Ollama /api/chat 을 부른다 (생각 모드 끔 · JSON 모양 강제)"""
         body = {"model": job["model"], "stream": False, "think": False, "keep_alive": job.get("keepAlive", "24h"),
                 "options": job["options"], "messages": job["messages"]}
         if job.get("format"):  # 형식을 강제하지 못하는 모델(Kanana)은 서버가 format 을 안 보낸다
             body["format"] = job["format"]
         status, res = post(f"{self.ollama}/api/chat", body, {}, ANSWER_TIMEOUT)
-        if status != 200 or not res:
-            raise RuntimeError(f"Ollama 응답 코드 {status}")
+        if status != 200 or not res or "message" not in res:
+            raise RuntimeError(f"Ollama 응답 코드 {status}: {(res or {}).get('error', '')}")
         return {"content": res["message"]["content"]}
 
     def embed(self, job: dict) -> dict:
@@ -166,6 +178,42 @@ class Relay:
         if status != 200:
             raise RuntimeError(f"npc-voice /tts 응답 코드 {status}")
         return {"audio": base64.b64encode(raw).decode("ascii")}
+
+    # ---------- 상태 (서버에 claim 때마다) ----------
+    def gpu_info(self) -> dict:
+        """nvidia-smi 로 GPU 이름 · 메모리 (30초마다). 못 읽으면 빈 값"""
+        with self.lock:
+            if time.time() - self.gpu[0] < CHECK_SECONDS:
+                return self.gpu[1]
+            info = {}
+            try:
+                out = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,memory.used", "--format=csv,noheader,nounits"],
+                                     capture_output=True, text=True, timeout=5).stdout.strip().splitlines()[0]
+                name, total, used = (x.strip() for x in out.split(","))
+                info = {"gpu": name, "vramTotalMb": int(float(total)), "vramUsedMb": int(float(used))}
+            except Exception:  # noqa: BLE001 — GPU 정보가 없어도 대답은 한다
+                pass
+            self.gpu = (time.time(), info)
+            return info
+
+    def status(self) -> dict:
+        s = dict(self.gpu_info())
+        s["slots"] = self.slots
+        s["voiceSlots"] = self.voice_slots
+        # 1분 넘게 일이 없었으면 예전 느린 값은 안 보낸다 (안 그러면 '느림'으로 새 대화를 못 받아서 영영 안 풀림)
+        fresh = lambda k: k in self.took and time.time() - self.took_at.get(k, 0) < 60  # noqa: E731
+        if fresh("chat"):
+            s["chatMs"] = int(self.took["chat"] * 1000)
+        if fresh("tts"):
+            s["voiceMs"] = int(self.took["tts"] * 1000)
+        s["oom"] = time.time() - self.oom_at < 60
+        return s
+
+    def record(self, kind: str, seconds: float) -> None:
+        with self.lock:
+            before = self.took.get(kind)
+            self.took[kind] = seconds if before is None else before * 0.7 + seconds * 0.3
+            self.took_at[kind] = time.time()
 
     # ---------- 할 수 있는 일 ----------
     def kinds(self, lane: str) -> list[str]:
@@ -209,7 +257,8 @@ class Relay:
                 time.sleep(GPU_WAIT_SECONDS)
                 continue
             try:
-                status, job = post(f"{self.base}/claim", {"kinds": kinds, "minAgeMs": self.min_age_ms}, self.headers, CLAIM_TIMEOUT)
+                status, job = post(f"{self.base}/claim", {"kinds": kinds, "minAgeMs": self.min_age_ms, "status": self.status()},
+                                   self.headers, CLAIM_TIMEOUT)
             except (urllib.error.URLError, TimeoutError, OSError) as e:
                 log.warning("[%s] 게임 서버에 연결 못 함 (%s), %d초 뒤 다시", tag, type(e).__name__, RETRY_SECONDS)
                 time.sleep(RETRY_SECONDS)
@@ -239,9 +288,12 @@ class Relay:
             try:
                 result = handlers[kind](job)
                 post(f"{self.base}/{job['jobId']}/complete", result, self.headers, 30)
+                self.record(kind, time.time() - started)
                 log.info("[%s] %s 보냄 (%.1fs)", tag, kind, time.time() - started)  # 대사 · 녹음 내용은 남기지 않음
             except Exception as e:  # noqa: BLE001 — 실패를 알려야 서버가 다른 PC 에 맡기거나 고정 대사 · 브라우저 목소리로 대신한다
                 log.warning("[%s] %s 실패: %s", tag, kind, e)
+                if "memory" in str(e).lower() or "cuda" in str(e).lower():
+                    self.oom_at = time.time()  # GPU 메모리 부족 → 1분 동안 서버가 이 PC 에 새 대화를 안 준다
                 with self.lock:
                     self.ready.pop(lane, None)  # 꺼졌을 수 있으니 다음 claim 전에 다시 본다
                 try:

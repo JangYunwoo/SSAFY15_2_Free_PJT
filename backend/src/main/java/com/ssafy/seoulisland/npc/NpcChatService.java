@@ -105,6 +105,7 @@ public class NpcChatService {
 
     private final NpcStage stage;
     private final NpcMemoryStore memories;
+    private final NpcSeats seats;
     private final NpcScene scene = new NpcScene();
     /**
      * 행동 번호. 화면은 같은 행동을 두 번 하지 않으려고 본 번호보다 작거나 같은 행동은 무시한다 (npcWalker).
@@ -124,6 +125,7 @@ public class NpcChatService {
         this.stage = stage;
         this.memories = memories;
         this.clock = clock;
+        this.seats = new NpcSeats(clock);
     }
 
     public ChatReply chat(PlayerPrincipal me, String npcCode, ChatRequest req) {
@@ -141,6 +143,7 @@ public class NpcChatService {
             throw new ApiProblem(429, "RATE_LIMITED", "말을 너무 빨리 걸고 있어요. 잠시 뒤에 다시 해 주세요.",
                     Map.of("retryAfterSeconds", retryAfter));
         }
+        admit(me);
 
         String player = clean(me.nickname());
         List<Message> messages = new ArrayList<>();
@@ -189,6 +192,9 @@ public class NpcChatService {
                 if (!FOREIGN.matcher(said.speech()).find()) {
                     said = trip(polish(said, message, player), req.trip());
                     ChatReply reply = act(me, npcCode, player, said);
+                    if ("end".equals(reply.action())) {
+                        seats.release(me.playerId()); // 대화를 맺으면 자리를 다음 사람에게
+                    }
                     try {
                         // 질문(?로 끝남)엔 기억을 남기지 않는다: 플레이어 이야기가 아니라 NPC 자기 이야기("경복궁에서 발견됐다고 했음")를 적었다
                         memories.remember(me.playerId(), npcCode, message.strip().endsWith("?") ? "" : fact(said.memory()));
@@ -208,6 +214,44 @@ public class NpcChatService {
                 throw unavailable();
             }
         }
+    }
+
+    /**
+     * 대화 자리 받기 (GPU 가 감당하는 만큼만). 붙어 있는 GPU 가 없거나 모두 버거우면 NPC_RESTING (NPC 는 미리 쓴 대사로 쉰다),
+     * 자리가 꽉 찼으면 NPC_BUSY 와 줄 순서 · 예상 대기 (이미 앉은 사람은 끝까지 대화한다)
+     */
+    private void admit(PlayerPrincipal me) {
+        int capacity = llm.capacity();
+        if (capacity <= 0) {
+            throw new ApiProblem(503, "NPC_RESTING", "NPC 가 잠깐 쉬는 중이에요.");
+        }
+        var line = seats.admit(me.playerId(), capacity);
+        if (line.isPresent()) {
+            throw new ApiProblem(429, "NPC_BUSY", "NPC 가 다른 주민과 이야기 중이에요.",
+                    Map.of("position", line.getAsInt(), "etaSeconds", line.getAsInt() * NpcSeats.TURN_SECONDS));
+        }
+    }
+
+    /** 대화창을 닫음 → 자리를 비운다 */
+    public void leave(PlayerPrincipal me) {
+        seats.release(me.playerId());
+    }
+
+    /** 이번 대답에 서버 목소리를 붙여도 되나: 대화 중인 사람이 목소리 자리 안이고 목소리가 밀리지 않을 때 (목소리가 병목) */
+    public boolean voiceOk() {
+        return !llm.voiceSlow() && seats.used() <= llm.voiceCapacity();
+    }
+
+    /** 관리자 화면: 자리 · 쓰는 중 · 줄 */
+    public Map<String, Object> seatStatus() {
+        int capacity = llm.capacity();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("capacity", capacity == Integer.MAX_VALUE ? null : capacity);
+        int voice = llm.voiceCapacity();
+        m.put("voiceCapacity", voice == Integer.MAX_VALUE ? null : voice);
+        m.put("used", seats.used());
+        m.put("waiting", seats.waiting());
+        return m;
     }
 
     /** 지도에 없는 곳으로 가려 할 때 다시 물으며 덧붙이는 말 */

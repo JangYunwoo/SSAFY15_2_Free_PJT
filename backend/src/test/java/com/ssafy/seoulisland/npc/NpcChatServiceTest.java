@@ -155,6 +155,42 @@ class NpcChatServiceTest {
         assertThat(llm.calls).hasSize(2);
     }
 
+    /** 자리 수를 정해 주는 가짜 모델 */
+    static FakeLlm seated(int capacity, int voice) {
+        return new FakeLlm(m -> reply("happy", "none", "", "응.")) {
+            @Override
+            public int capacity() {
+                return capacity;
+            }
+
+            @Override
+            public int voiceCapacity() {
+                return voice;
+            }
+        };
+    }
+
+    @Test
+    @DisplayName("자리가 꽉 차면 NPC_BUSY(줄 순서) · GPU 가 다 쉬면 NPC_RESTING · 대화를 맺거나 창을 닫으면 자리를 넘긴다 · 목소리는 목소리 자리 안에서만")
+    void seatsLimitConversations() {
+        NpcChatService s = service(seated(1, 1), true, 20);
+        PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
+        s.chat(ME, "rangi", say("안녕"));
+        assertThat(s.voiceOk()).isTrue();
+        assertThatThrownBy(() -> s.chat(other, "rangi", say("안녕")))
+                .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.code()).isEqualTo("NPC_BUSY"));
+        s.leave(ME);
+        assertThat(s.chat(other, "rangi", say("안녕")).speech()).isEqualTo("응.");
+
+        assertThatThrownBy(() -> service(seated(0, 0), true, 20).chat(ME, "rangi", say("안녕")))
+                .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.code()).isEqualTo("NPC_RESTING"));
+
+        NpcChatService two = service(seated(5, 1), true, 20);
+        two.chat(ME, "rangi", say("안녕"));
+        two.chat(other, "rangi", say("안녕"));
+        assertThat(two.voiceOk()).as("목소리 자리 1 < 대화 2 → 브라우저 목소리").isFalse();
+    }
+
     @Test
     @DisplayName("같이 가기는 제안(offer) → 고른 방법(trip): 걸어서면 go_to, 내 차 타고면 ride (그 주민이 섬에 있어야), 행동 번호는 재배포에도 계속 커진다")
     void tripChoice() {
