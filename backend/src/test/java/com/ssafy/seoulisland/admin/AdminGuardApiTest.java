@@ -42,7 +42,13 @@ class AdminGuardApiTest {
             new String[] {"GET", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000"},
             new String[] {"POST", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000/identity"},
             new String[] {"POST", "/api/v1/admin/players/00000000-0000-0000-0000-000000000000/coin-adjustments"},
-            new String[] {"GET", "/api/v1/admin/audit"});
+            new String[] {"GET", "/api/v1/admin/audit"},
+            new String[] {"GET", "/api/v1/admin/announcements"},
+            new String[] {"POST", "/api/v1/admin/announcements"},
+            new String[] {"POST", "/api/v1/admin/announcements/00000000-0000-0000-0000-000000000000/cancel"},
+            new String[] {"GET", "/api/v1/admin/maintenance"},
+            new String[] {"POST", "/api/v1/admin/maintenance"},
+            new String[] {"POST", "/api/v1/admin/maintenance/00000000-0000-0000-0000-000000000000/end"});
 
     @Value("${local.server.port}")
     int port;

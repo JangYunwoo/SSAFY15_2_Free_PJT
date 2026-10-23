@@ -75,13 +75,15 @@ public class Island implements IslandPositions {
     // 도로 레이스 방(같이 달리기): 장소 race:{방} 은 그 방 참가자만 쓸 수 있다 → 같은 방 사람끼리만 서로 보임
     private final ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms;
     private final ObjectProvider<IslandActivity> activity;
+    private final ObjectProvider<IslandEntryGate> entryGate;
 
     public Island(JsonMapper mapper, @Value("${app.island.max-players:50}") int maxPlayers,
             IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
             ObjectProvider<IslandListener> listeners, com.ssafy.seoulisland.property.PropertyVisits propertyVisits,
             DrawnVehicleService drawnVehicles, ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms,
-            ObjectProvider<IslandActivity> activity) {
+            ObjectProvider<IslandActivity> activity, ObjectProvider<IslandEntryGate> entryGate) {
         this.activity = activity;
+        this.entryGate = entryGate;
         this.drawnVehicles = drawnVehicles;
         this.raceRooms = raceRooms;
         this.listeners = listeners;
@@ -180,6 +182,12 @@ public class Island implements IslandPositions {
                 r.name = "손님";
             }
             r.look = guestLook(m.path("look"));
+        }
+        IslandEntryGate gate = entryGate.getIfAvailable();
+        String refusal = gate == null ? null : gate.refusal(r.member == null ? null : r.member.playerId());
+        if (refusal != null) {
+            kick(r, "maintenance", refusal); // 점검 중 (관리자는 통과)
+            return;
         }
         if (joinedCount() >= maxPlayers) {
             kick(r, "full", "서울섬이 꽉 찼어요 (최대 " + maxPlayers + "명). 잠시 후 다시 들어와 주세요");
@@ -601,6 +609,18 @@ public class Island implements IslandPositions {
                 close(r, CloseStatus.SESSION_NOT_RELIABLE);
             }
         }
+    }
+
+    /** 점검 시작: keep(관리자) 이 아닌 모두를 안내 후 내보낸다. 내보낸 수 */
+    public synchronized int kickUnless(java.util.Set<UUID> keep, String reason, String message) {
+        int n = 0;
+        for (Resident r : List.copyOf(residents.values())) {
+            if (r.joined && (r.member == null || !keep.contains(r.member.playerId()))) {
+                kick(r, reason, message);
+                n++;
+            }
+        }
+        return n;
     }
 
     public synchronized int joinedCount() {

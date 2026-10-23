@@ -32,6 +32,7 @@ async function request(method, path, body, key, timeout, token, options = {}) {
     let data = null;
     try { data = text ? JSON.parse(text) : null; }
     catch { if (res.ok) throw new V1Error(0, 'INVALID_RESPONSE', '서버가 올바른 응답을 보내지 않았어요. 다시 연결해 주세요.'); }
+    if (res.status === 503 && data?.code === 'MAINTENANCE') globalThis.dispatchEvent?.(new Event('seoulisland:maintenance'));
     if (!res.ok) throw new V1Error(res.status, data?.code || (res.status >= 500 ? 'NETWORK' : 'ERROR'), data?.message || `서버 오류 (${res.status})`, data?.details);
     return options.withHeaders ? { data, etag: res.headers.get('ETag') } : data;
   } catch (e) {
