@@ -8,6 +8,7 @@
 //   ghost  손님 · 백엔드 없이: 타임어택 완주 → 그 판 고스트로 다시 달림 · 다른 버전 고스트는 숨김
 //   circuit 손님 · 백엔드 없이: 출발 전 ✏️ 서킷 그리기 → 꼬인 선은 거절 · 타원은 서킷 완성 → 그 서킷으로 3바퀴 완주 → 저장 없음 (--shots <dir> 면 화면 저장)
 //   circuit-hand 손님 · 카메라 없이: 공용 HandInput 에 가짜 손 랜드마크를 흘려 ✋ 손으로 그리기 → 검지로 한 바퀴 → 자동 마무리 → 서킷 완성
+//   dev    손님 · 백엔드 없이: ?kart=speed:TIME_ATTACK&skipcd 로 바로 경기 → F2 패널 · ] gate 순간이동 · L 마지막 바퀴 → 완주해도 기록 없음(debug)
 //   tracks 손님 · 백엔드 없이: 트랙 3 × 모드 3 (그랑프리·타임어택 완주 → 결과 · 연습 1바퀴 뒤 나가기 → 저장 없음)
 //   e2e    1) 회원: 진입 → 출발 전 대기(자동 출발) → countdown 3.0초 → 3바퀴 완주 → 상세 기록 저장 → 결과 표시
 //          2) GLB 실패 → 기본 카트로 시작 → 완주
@@ -228,6 +229,31 @@ async function circuitHand() {
   return [pass];
 }
 
+// ---------- 개발 도구 (kartDebug.js): URL 설정 · 패널 · 순간이동 · 바퀴 점프 → 기록 없음 ----------
+async function dev() {
+  const base = URL_.replace(/[?#].*$/, '');
+  await open(`${base}?kart=speed:TIME_ATTACK&skipcd`);
+  await evaluate('__game.enter("kart")');
+  await waitFor('__game.mini.state === "play"', 15000, 20); // 소개 · 대기 · 카운트다운 없이
+  const setup = await evaluate(`({ track: __game.mini.race.track.id, mode: __game.mini.setup.mode.id })`);
+  await evaluate('__game.mini.keyDown("F2")');
+  await sleep(400);
+  const panel = await evaluate('document.querySelector(".kart-dev:not([hidden])")?.textContent || ""');
+  const C = await evaluate('__game.mini.race.track.gates.length');
+  for (let i = 0; i < C; i++) await evaluate('__game.mini.keyDown("BracketRight")');
+  await evaluate('__game.mini.keyDown("KeyL")');
+  const warped = await evaluate(`({ next: __game.mini.me.race.nextCheckpoint, lap: __game.mini.me.race.lap, debug: __game.mini.record.debug })`);
+  await shot('dev-panel');
+  await evaluate('__game.mini.keyDown("KeyO")'); // 자동 주행으로 finish 를 지남
+  await raceDone();
+  await sleep(1200);
+  const res = await lastResult();
+  const pass = setup.track === 'speed' && setup.mode === 'TIME_ATTACK' && /checksum/.test(panel) && warped.next === C && warped.lap === 2 && warped.debug
+    && res.record.state === 'debug' && !res.summary.dnf && res.saveText === 'debug';
+  out({ dev: { pass, setup, warped, panel: panel.split(String.fromCharCode(10))[0], state: res.record.state, finishTime: res.summary.finishTime } });
+  return [pass];
+}
+
 // ---------- 15단계: 트랙 3개 × 모드 3개 (손님 · 백엔드 없이) ----------
 //  그랑프리·타임어택은 3바퀴 자동 완주 → 결과 화면(손님 기록). 연습은 1바퀴 뒤 quit → 저장 없음
 async function tracks() {
@@ -434,6 +460,7 @@ try {
   await connect();
   await send('Runtime.enable');
   if (mode === 'e2e' || mode === 'all') { const r = await e2e(); if (r.includes(false)) process.exitCode = 1; }
+  if (mode === 'dev') { const r = await dev(); if (r.includes(false)) process.exitCode = 1; }
   if (mode === 'tracks') { const r = await tracks(); if (r.includes(false)) process.exitCode = 1; }
   if (mode === 'circuit') { const r = await circuit(); if (r.includes(false)) process.exitCode = 1; }
   if (mode === 'circuit-hand') { const r = await circuitHand(); if (r.includes(false)) process.exitCode = 1; }
