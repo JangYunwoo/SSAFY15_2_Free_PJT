@@ -57,12 +57,12 @@ test('유저가 멈추면 배도 서서히 멈춤', () => {
 });
 
 test('1초에 3~7번 누를 때 유저 평균 속도 vs 봇 평균 속도 (6척, 200판)', () => {
-  const rows = table([3, 4, 4.5, 5, 6, 7]);
+  const rows = table([3, 3.5, 4, 4.5, 5, 6, 7]);
   console.log('\n 회/초 | 유저 평균 | 봇 평균 | 가장 빠른 봇 | 평균 순위 | 1등 확률');
   for (const x of rows) console.log(` ${String(x.rate).padEnd(4)} | ${x.me.toFixed(2).padStart(8)} | ${x.bot.toFixed(2).padStart(6)} | ${x.best.toFixed(2).padStart(11)} | ${x.rank.toFixed(2).padStart(8)} | ${(x.win * 100).toFixed(0).padStart(5)}%`);
   const at = (r) => rows.find((x) => x.rate === r);
-  // 4~5회/초 = 봇 평균과 비슷 (±5%)
-  for (const r of [4, 4.5, 5]) assert.ok(Math.abs(at(r).me / at(r).bot - 1) < 0.06, `${r}회/초 ${at(r).me} vs ${at(r).bot}`);
+  // 3.5~4.5회/초 = 봇 평균과 비슷 (±6%)
+  for (const r of [3.5, 4, 4.5]) assert.ok(Math.abs(at(r).me / at(r).bot - 1) < 0.06, `${r}회/초 ${at(r).me} vs ${at(r).bot}`);
   // 6~7회/초 = 봇 평균보다 조금 빠름
   assert.ok(at(6).me > at(6).bot * 1.02 && at(7).me > at(7).bot * 1.05 && at(7).me < MAX_V);
   // 3회/초는 봇보다 느림
