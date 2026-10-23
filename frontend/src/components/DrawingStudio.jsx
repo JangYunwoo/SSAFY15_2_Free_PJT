@@ -9,13 +9,20 @@ import { randomId } from '../lib/secureCrypto.js';
 
 export default function DrawingStudio({ kind, player, engine, onClose }) {
   const owner = drawingOwner(player), info = DRAWING_KINDS[kind];
+  const keptWhere = player?.member ? '보관한 그림은 내 계정에 저장됩니다.' : '손님이 보관한 그림은 이번 접속에서만 남아요.';
   const furnitureExperiment = kind === 'furniture' && import.meta.env.DEV;
   const [board, setBoard] = useState(null), [name, setName] = useState('');
   const [draft, setDraft] = useState(null), [job, setJob] = useState(null);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
-  const [library, setLibrary] = useState(() => readDrawings(owner));
+  const [library, setLibrary] = useState([]);
   const active = useRef(true), requestKey = useRef(null), applyKey = useRef(null);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
+  // 보관한 그림: 회원은 서버에서 읽어 옴 (손님은 이번 판 메모리)
+  useEffect(() => {
+    let stopped = false;
+    readDrawings(player).then((list) => { if (!stopped) setLibrary(list); }).catch((e) => { if (!stopped) setMessage(e.message || '보관한 그림을 불러오지 못했어요.'); });
+    return () => { stopped = true; };
+  }, [owner]);
   useEffect(() => {
     if (!job?.jobId || ['SUCCEEDED', 'FAILED', 'CANCELLED', 'TIMEOUT'].includes(job.status)) return;
     let stopped = false, timer;
@@ -31,7 +38,12 @@ export default function DrawingStudio({ kind, player, engine, onClose }) {
     };
     timer = setTimeout(poll, 1000); return () => { stopped = true; clearTimeout(timer); };
   }, [job?.jobId]);
-  const remember = (value) => { const saved = saveDrawing(owner, value); setDraft(saved); setLibrary(readDrawings(owner)); return saved; };
+  const remember = async (value) => {
+    const saved = await saveDrawing(player, value);
+    if (!active.current) return saved;
+    setDraft(saved); setLibrary((list) => [saved, ...list.filter((d) => d.id !== saved.id)].slice(0, 20));
+    return saved;
+  };
   const save = async () => {
     if (!name.trim()) throw new Error('그림 이름을 입력해 주세요.');
     if (!board || board.isEmpty()) throw new Error('먼저 그림을 그려 주세요.');
@@ -52,7 +64,7 @@ export default function DrawingStudio({ kind, player, engine, onClose }) {
     const result = await designApi.create({ kind: draft.kind, name: draft.name, image: draft.art,
       target: { slot: DRAWING_KINDS[draft.kind].slot, characterType: player.look.type, upAxis: 'Y', forwardAxis: '+Z' } }, requestKey.current);
     if (!active.current) return;
-    setJob(result); remember({ ...draft, jobId: result.jobId, status: result.status });
+    setJob(result); await remember({ ...draft, jobId: result.jobId, status: result.status });
   };
   const apply = async () => {
     if (!readyDesign(job)) throw new Error('검증된 3D 생성 결과가 필요해요.');
@@ -70,7 +82,7 @@ export default function DrawingStudio({ kind, player, engine, onClose }) {
     <div className="panel garage">
       <div className="shop-head"><h2>🎨 {info.name} 그리기</h2><button className="btn" onClick={onClose}>닫기</button></div>
       <p>{info.hint}</p><p className="shop-desc">{furnitureExperiment ? '그림 보관 → 가구 AI 생성 테스트 → 미리보기·다운로드' : '그림 보관 → 3D 생성 → 미리보기 → 게임 적용'}</p>
-      <p role="status">{designConnected() ? '생성 서비스 연결됨' : furnitureExperiment ? '가구 생성은 아래 테스트 기능을 사용해 주세요. 보관한 그림은 이 브라우저에 저장됩니다.' : '생성 서비스 연결 대기 · 보관한 그림은 이 브라우저에만 저장됩니다.'}</p>
+      <p role="status">{designConnected() ? '생성 서비스 연결됨' : furnitureExperiment ? `가구 생성은 아래 테스트 기능을 사용해 주세요. ${keptWhere}` : `생성 서비스 연결 대기 · ${keptWhere}`}</p>
       <DrawCanvas onReady={setBoard} vehicleGuide={false} label={info.name} />
       <label className="opt">이름<input maxLength={30} value={name} onChange={(e) => setName(e.target.value)} placeholder="그림 이름" /></label>
       <div className="btn-row"><button className="btn" disabled={busy} onClick={() => run(async () => { await save(); setMessage('그림을 보관했어요.'); })}>그림 보관</button>

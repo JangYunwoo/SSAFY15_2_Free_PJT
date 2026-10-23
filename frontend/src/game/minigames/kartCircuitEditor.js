@@ -2,6 +2,7 @@ import { buildCircuit, cornerRuns, normalizeStroke } from './kartCircuit.js';
 import { fitMap } from './kartPresentation.js';
 import { HandPen } from './handPen.js';
 import { sfx } from '../sfx.js';
+import { creations } from '../creations.js';
 
 // ============================================================
 //  서킷 그리기 창 (DOM) — 한 붓으로 한 바퀴 그리면 kartCircuit 이 꼬임 검사 → 서킷 생성
@@ -9,25 +10,21 @@ import { sfx } from '../sfx.js';
 //  - 실패하면 이유와 걸린 자리를 빨간 원으로 표시
 //  - ✋ 손으로 그리기: 웹캠 검지 끝이 펜 (handPen.js). 검지만 펴면 그리고, 손을 펴면 멈춤.
 //    한 바퀴 돌아 시작점 근처로 오면 손을 떼지 않아도 자동으로 마무리
-//  - 저장은 이 브라우저(localStorage)에만: 그린 선(0~1 정규화)만 남기고 불러올 때 다시 만들고 다시 검증
+//  - 저장은 회원이면 서버, 손님이면 이번 판 메모리: 그린 선(0~1 정규화)만 남기고 불러올 때 다시 만들고 다시 검증
 // ============================================================
 
-const STORE_KEY = 'seoulisland.kart.circuit.v1';
 const W = 520, H = 360, MIN_MOVE = 2;
 const CLOSE_RATIO = 0.12; // analyzeStroke 의 closeTol 과 같은 비율 (그린 선 대각선 기준)
 
-export function loadSavedCircuit() {
-  try {
-    const v = JSON.parse(localStorage.getItem(STORE_KEY));
-    return v && Array.isArray(v.stroke) && v.stroke.length > 2 ? v : null;
-  } catch { return null; }
+// 내 서킷 보관: 회원은 서버(player_creations kind=kart-circuit), 손님은 이번 판 메모리에만 (creations.js)
+const KIND = 'kart-circuit', SLOT = 'default';
+export async function loadSavedCircuit(player) {
+  const [it] = await creations.list(player, KIND);
+  const v = it && { name: it.name, stroke: it.data?.stroke };
+  return v && Array.isArray(v.stroke) && v.stroke.length > 2 ? v : null;
 }
-export function saveCircuit(stroke, name) {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({ name, stroke })); } catch { /* 저장이 막혀도 이번 접속에서는 달릴 수 있음 */ }
-}
-export function clearSavedCircuit() {
-  try { localStorage.removeItem(STORE_KEY); } catch { /* 무시 */ }
-}
+export function saveCircuit(player, stroke, name) { return creations.put(player, KIND, SLOT, String(name || '').slice(0, 30), { stroke }); }
+export function clearSavedCircuit(player) { return creations.remove(player, KIND, SLOT); }
 
 const el = (tag, cls, parent, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; parent?.appendChild(n); return n; };
 
