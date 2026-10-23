@@ -27,6 +27,14 @@ test('four Seoul Island courses (시청·강남·홍대·강변) are built from 
   assert.ok(courses.cityhall.surface.road > 0.85 && courses.hongdae.surface.road > 0.5);
 });
 
+test('only a course marked bridges crosses the Han; the same anchors without it have no route', () => {
+  const def = { id: 'bridge-check', theme: 'arterial', bridges: true, anchors: [[-8.5, 40], [-8.5, 100]], checkpoints: 2, timeLimit: 60 };
+  const c = buildCourse(map, def);
+  assert.ok(c.tiles.some((k) => map.tile[k] === T.BRIDGE), 'crosses the bridge');
+  for (const k of c.tiles) assert.notEqual(map.tile[k], T.WATER);
+  assert.throws(() => buildCourse(map, { ...def, id: 'bridge-check-off', bridges: false }), /no route/);
+});
+
 test('start, ordered checkpoints and finish come from the data file; the server copy of segment lengths matches the map', () => {
   for (const def of DATA.courses) {
     const c = courses[def.id];
