@@ -469,8 +469,8 @@ export class Interior {
       if (!f && !r && stick) { f = stick.y; r = stick.x; push = Math.max(0.35, Math.min(1, Math.hypot(f, r))); }
     }
     const moving = !!(f || r), p = this.player.position;
-    // 카메라: 꾸미기(위에서) > 거울 > 따로 잡은 시점(cameraPose) > 따라가기
-    const camMode = this.editMode && this.kind === 'home' ? 'edit' : mirror ? 'mirror' : this.view ? 'follow' : 'fixed';
+    // 카메라: 꾸미기(위에서) > 거울 > 따로 잡은 시점(cameraPose) · C 방 전체 보기 > 따라가기
+    const camMode = this.editMode && this.kind === 'home' ? 'edit' : mirror ? 'mirror' : this.view && !this.view.overview ? 'follow' : 'fixed';
     if (camMode !== this.camMode) { this.camMode = camMode; this.camSwitchT = this.camPos ? 2 : 0; }
     if (moving && this.editMode && this.propertyId && this.placing) {
       const step = 3.8 * dt / Math.hypot(f, r);
@@ -567,11 +567,11 @@ export class Interior {
     }
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
-    // 1인칭: 내 주민은 안 그림 · 눈앞 가구가 잘리지 않게 near 를 당김
-    const fpSeen = camMode === 'follow' && this.view.fpT >= 0.5;
+    // 1인칭: 내 주민은 안 그림 · 눈앞 가구가 잘리지 않게 near 를 당김 · 좁은 방이 답답하지 않게 시야를 넓힘
+    const fpT = camMode === 'follow' ? this.view.fpT : 0, fpSeen = fpT >= 0.5;
     this.player.visible = !this.editMode && !fpSeen;
-    const near = fpSeen ? 0.03 : 0.1;
-    if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
+    const near = fpSeen ? 0.03 : 0.1, fov = this.baseFov() + 16 * fpT * fpT * (3 - 2 * fpT);
+    if (this.camera.near !== near || this.camera.fov !== fov) { this.camera.near = near; this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     this.view?.see(dt, this.camPos, p, camMode !== 'edit' && camMode !== 'mirror');
 
     if (busy || (this.editMode && this.propertyId)) return null;
@@ -586,7 +586,8 @@ export class Interior {
     return best;
   }
 
-  resize(aspect) { this.camera.aspect = aspect; this.camera.fov = aspect < 1 ? 58 : 40; this.camera.updateProjectionMatrix(); }
+  baseFov() { return this.camera.aspect < 1 ? 58 : 40; }
+  resize(aspect) { this.camera.aspect = aspect; this.camera.fov = this.baseFov(); this.camera.updateProjectionMatrix(); }
   dispose() { this.scene.traverse((o) => { if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose?.(); }); }
 }
 

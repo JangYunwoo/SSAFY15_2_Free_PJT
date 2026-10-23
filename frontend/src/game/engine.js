@@ -439,6 +439,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     U.stR.value = m === 'interior' ? 1 : ACTOR; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
+    // 건물 안 카메라: 캐릭터 뒤에서 시작, 1인칭은 이어받음 (섬 → 건물, 로비 → 복도) · 섬으로 나오면 섬 1인칭 그대로
+    if (m === 'interior') interior?.view?.start({ fp: !!ui.get().firstPerson });
+    else if (m === 'world') ui.set({ firstPerson: cam.fp });
     if (m !== 'interior') ui.set({ shop: null, placing: null, place: null, home: null, propertyActive: null, propertyEditing: false, marketCamera: null });
     if (m !== 'world') roadRaces.abort('leftWorld'); // 레이스 중 섬을 떠나면 미완주
     if (m !== 'world' && roadRoom.inRoom) roadRoom.leave('섬을 떠나서 같이 달리기를 포기했어요');
@@ -522,6 +525,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (e.code === 'Escape' || e.code === 'Digit2') { choose('no'); return; }
         if (e.code === 'Digit1') { choose('yes'); return; }
       }
+      if (e.code === 'KeyF' && !e.repeat && !dialog) { toggleFirstPerson(); return; }
+      if (e.code === 'KeyC' && !e.repeat && !dialog) { toggleRoomView(); return; }
       if (e.code === 'Enter' && !e.repeat && !dialog) { e.preventDefault(); openChat(); return; }
       if ((e.code === 'KeyE' || e.code === 'Enter' || e.code === 'Space') && !e.repeat) { if (dialog) interact(); else interactInside(); }
       if (e.code === 'Escape' && dialog) closeDialog();
@@ -594,7 +599,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (v.fp !== on) setFirstPerson(v.fp);
     }
     else if (mode === 'interior' && interior?.kind === 'casino') interior.zoomCamera(e.deltaY);
-    else if (mode === 'interior' && interior?.view) interior.view.wheel(e.deltaY);
+    else if (mode === 'interior' && interior?.view && interior.view.wheel(e.deltaY)) ui.set({ firstPerson: interior.view.fp });
   };
   const onPointerMoveWin = (e) => { if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
   const onPointerUpWin = (e) => { if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
@@ -1333,10 +1338,22 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ firstPerson: on });
   }
   function toggleFirstPerson() {
+    if (mode === 'interior' && interior?.view) {
+      interior.view.setFirstPerson(!interior.view.fp); ui.set({ firstPerson: interior.view.fp });
+      toast(interior.view.fp ? '1인칭 시점 · F 나 휠로 돌아가요' : '3인칭 시점');
+      return;
+    }
     if (mode !== 'world') return;
     if (!cam.fp && (car.driving || taxi.riding || trainRide)) { toast('걸을 때만 1인칭으로 볼 수 있어요'); return; }
     setFirstPerson(!cam.fp);
     toast(cam.fp ? '1인칭 시점 · F 나 휠로 돌아가요' : '3인칭 시점');
+  }
+  // 건물 안 C: 방 전체 보기 ↔ 따라가기
+  function toggleRoomView() {
+    const v = interior?.view;
+    if (mode !== 'interior' || !v) return;
+    v.overview = !v.overview;
+    toast(v.overview ? '방 전체 보기 · C 로 따라가기' : '따라가기 시점 · 드래그로 돌리고 휠로 당겨요');
   }
   function snapCamera() { cam.target.set(player.position.x, player.position.y + ACTOR, player.position.z); placeCamera(); }
   // 👕 섬 위에서 옷장을 열면 내 주민을 정면에서 크게 (얼굴 탭이면 얼굴로) — 집 안 거울 시점과 같은 계산
