@@ -54,12 +54,13 @@ class VehicleModelApiTest {
     }
 
     @Test
-    @DisplayName("손님도 20개 모델을 본다: 가격은 등급 값, physics · 능력치는 서버 계산, 보유는 기본 모델만")
+    @DisplayName("손님도 23개 모델(슈퍼카 3종 포함)을 본다: 가격은 등급 값, physics · 능력치는 서버 계산, 보유는 기본 모델만")
     void 손님_목록() {
         fx();
         Res res = api.send("GET", "/api/v1/vehicle-models", null, null);
         assertThat(res.status()).isEqualTo(200);
-        assertThat(res.list("models")).hasSize(20);
+        assertThat(res.list("models")).hasSize(23);
+        assertThat(((Map<?, ?>) model(res, "super-rosso-v12").get("appearance")).get("realModel")).isEqualTo("rosso-v12");
         assertThat(res.body().get("member")).isEqualTo(false);
         assertThat(res.body().get("dailyRoutineCoins")).isEqualTo(640);
         Map<String, Object> starter = model(res, "open-common");
@@ -74,7 +75,7 @@ class VehicleModelApiTest {
     }
 
     @Test
-    @DisplayName("시드 20개 모델이 모두 튜닝 규칙(잠금 0 · 각 10 이하 · 예산 · 터보 25 이하)을 지킨다")
+    @DisplayName("시드 23개 모델이 모두 튜닝 규칙(잠금 0 · 각 10 이하 · 예산 · 터보 25 이하)을 지킨다")
     void 시드_규칙() {
         fx();
         for (Map<String, Object> m : jdbc.queryForList("SELECT model_code, body_class, grade_code FROM vehicle_models")) {

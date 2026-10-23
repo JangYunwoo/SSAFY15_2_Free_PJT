@@ -19,7 +19,7 @@ function release(obj) {
 }
 
 // model 을 주면 그 차를 그대로 보여 준다 (편집기 "주행 모습" — lookBody.buildLookModel). 받은 model 은 이 미리보기가 정리한다
-export default function ChassisPreview({ bodyClass = 'OPEN', grade = 'COMMON', color = DEFAULT_BODY_COLOR, height = 180, model = null, label = null }) {
+export default function ChassisPreview({ bodyClass = 'OPEN', grade = 'COMMON', realModel = null, color = DEFAULT_BODY_COLOR, height = 180, model = null, label = null }) {
   const hostRef = useRef(null);
   const stageRef = useRef(null); // { pivot, car }
 
@@ -58,9 +58,9 @@ export default function ChassisPreview({ bodyClass = 'OPEN', grade = 'COMMON', c
     const stage = stageRef.current;
     if (!stage) return;
     if (stage.car) { stage.pivot.remove(stage.car); release(stage.car); }
-    stage.car = model ?? makeChassisModel(bodyClass, color, { grade });
+    stage.car = model ?? makeChassisModel(bodyClass, color, { grade, realModel });
     stage.pivot.add(stage.car);
-  }, [bodyClass, grade, color, height, model]);
+  }, [bodyClass, grade, realModel, color, height, model]);
 
   return <div className="vm-preview" ref={hostRef} style={{ height }} role="img" aria-label={label ?? `${bodyClass} ${grade} 차 미리보기`} />;
 }

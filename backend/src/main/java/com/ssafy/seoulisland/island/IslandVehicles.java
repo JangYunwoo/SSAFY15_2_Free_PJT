@@ -114,6 +114,9 @@ public class IslandVehicles {
         var model = models.effectiveModel(asset.getId(), asset.getOwnerPlayer().getId());
         template.put("bodyClass", model.map(VehicleModelService.Model::bodyClass).orElse("OPEN"));
         template.put("grade", model.map(VehicleModelService.Model::gradeCode).orElse("COMMON"));
+        // 실제 차 모델 차체(슈퍼카): 보는 쪽도 같은 GLB 차체로 그리도록 열쇠만 (없으면 차종 기본 차체)
+        model.map(m -> m.appearance() == null ? null : m.appearance().get("realModel"))
+                .ifPresent(real -> template.put("realModel", real));
         Map<String, Object> look = look(instance, asset.getOwnerPlayer().getId());
         Map<String, Artifact> artifacts = Map.of();
         if (look != null) {
