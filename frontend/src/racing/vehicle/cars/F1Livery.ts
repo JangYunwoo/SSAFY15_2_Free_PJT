@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { DrawnArt } from './DrawnArt';
 
 /**
  * Team liveries for the shared F1 body. The body has no UVs, so everything is
@@ -50,6 +51,8 @@ export interface Livery {
   /** Helmet design colours: stripe, top. */
   helmetStripe: number;
   helmetTop: number;
+  /** 레이싱 리그 6b: 그린 차 옆면 그림 — 사이드포드 · 엔진 커버 옆에 (메인 스폰서 자리). */
+  art?: DrawnArt | null;
 }
 
 const LIVERIES: Record<string, Livery> = {
@@ -125,6 +128,20 @@ export function liveryFor(carId: string, color: number, accent: number): Livery 
     }
   );
 }
+
+/**
+ * 레이싱 리그 6b: 그린 차(또는 황금 리버리) 색으로 만든 F1 리버리. 팀 리버리 대신 쓴다.
+ * 바탕 = 그린 차 바탕색, 아래쪽 · 핀 = 장식색, 옆면 그림이 있으면 사이드포드에.
+ */
+export function drawnF1Livery(color: number, accent: number, art: DrawnArt | null): Livery {
+  return {
+    primary: color, secondary: accent, accent, helmet: accent, numbers: [7, 8], name: 'SEOUL',
+    sponsors: ['SEOUL', 'ISLAND', 'LEAGUE'], inks: [contrast(color), contrast(color), contrast(accent)],
+    lower: { mode: 'secondary', a: 0.36, pin: true }, noseTip: accent, flap: color, endplate: accent, rim: accent,
+    helmetStripe: color, helmetTop: 0xffffff, metal: color === 0xf2c14e ? 0.55 : undefined, art,
+  };
+}
+const contrast = (c: number): number => (((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11 > 150 ? 0x141518 : 0xffffff);
 
 /** Invented tyre maker (wing endplates, sidewalls). */
 export const TYRE_BRAND = 'TRAXA';
@@ -214,6 +231,23 @@ function text(g: CanvasRenderingContext2D, pl: Plane, s: string, a: number, b: n
 }
 
 /** Thin racing stripe / chevron accents. */
+/**
+ * 그린 옆모습을 사이드포드 상자(z −1.25 ~ 1.2, y 0.22 ~ 0.86) 안에 비율대로. 그림 왼쪽 = 차 앞(−z):
+ * 거울 평면(오른쪽 옆)에서는 그림을 좌우로 뒤집어 앞이 늘 차 앞에 오게.
+ */
+function artOn(g: CanvasRenderingContext2D, pl: Plane, image: HTMLCanvasElement, aspect: number): void {
+  const z0 = -1.25, z1 = 1.2, y0 = 0.22, y1 = 0.86;
+  let w = z1 - z0, h = w / aspect;
+  if (h > y1 - y0) { h = y1 - y0; w = h * aspect; }
+  const zf = (z0 + z1) / 2 - w / 2, yb = y0 + (y1 - y0 - h) / 2;
+  const [xa, ya] = px(pl, zf, yb + h), [xb, yb2] = px(pl, zf + w, yb);
+  g.save();
+  g.imageSmoothingEnabled = true;
+  if (xa > xb) { g.translate(xa, ya); g.scale(-1, 1); g.drawImage(image, 0, 0, xa - xb, yb2 - ya); }
+  else g.drawImage(image, xa, ya, xb - xa, yb2 - ya);
+  g.restore();
+}
+
 function bar(g: CanvasRenderingContext2D, pl: Plane, a0: number, b0: number, a1: number, b1: number, color: number): void {
   const [x0, y0] = px(pl, a0, b0);
   const [x1, y1] = px(pl, a1, b1);
@@ -236,7 +270,7 @@ const decalCache = new Map<string, Decals>();
 
 /** Sponsor and team decals, drawn once per team. */
 function decalsFor(l: Livery): Decals {
-  const key = `${l.name}|${l.sponsors.join()}`;
+  const key = `${l.name}|${l.sponsors.join()}|${l.art?.key ?? ''}`;
   const hit = decalCache.get(key);
   if (hit) return hit;
   const [inkPod, inkBody, inkWing] = l.inks;
@@ -248,10 +282,15 @@ function decalsFor(l: Livery): Decals {
   let g = side.getContext('2d')!;
   for (const [i, mirror] of [[0, false], [1, true]] as const) {
     const pl: Plane = { x: 0, y: i * 512, w: 2048, h: 512, a0: Z0, a1: Z1, b0: 0, b1: YH, mirror };
-    // Sidepod: main sponsor, small sponsor below it, team name on the engine cover.
-    text(g, pl, l.sponsors[0], -0.28, 0.47, 0.1, 0.8, { ink: inkPod });
-    text(g, pl, l.sponsors[1], -0.2, 0.345, 0.045, 0.42, { ink: inkPod, spacing: 0.12 });
-    text(g, pl, l.name, 0.62, 0.5, 0.06, 0.62, { ink: inkBody, weight: '800', spacing: 0.1 });
+    if (l.art?.image) {
+      // 6b: 그린 옆모습을 사이드포드 ~ 엔진 커버 옆에 (스폰서 자리 대신)
+      artOn(g, pl, l.art.image, l.art.aspect);
+    } else {
+      // Sidepod: main sponsor, small sponsor below it, team name on the engine cover.
+      text(g, pl, l.sponsors[0], -0.28, 0.47, 0.1, 0.8, { ink: inkPod });
+      text(g, pl, l.sponsors[1], -0.2, 0.345, 0.045, 0.42, { ink: inkPod, spacing: 0.12 });
+      text(g, pl, l.name, 0.62, 0.5, 0.06, 0.62, { ink: inkBody, weight: '800', spacing: 0.1 });
+    }
     // Nose and cockpit sides.
     text(g, pl, l.sponsors[1], -2.08, 0.4, 0.055, 0.5, { ink: inkBody });
     text(g, pl, l.sponsors[2], -1.12, 0.52, 0.04, 0.3, { ink: inkBody, spacing: 0.1 });

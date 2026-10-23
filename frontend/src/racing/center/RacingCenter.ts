@@ -10,6 +10,7 @@ import { loadSeedPool } from '../world/tracks/random';
 import { racingLeagueApi } from '../../api/racingLeagueApi.js';
 import { randomId } from '../../lib/secureCrypto.js';
 import { liveryFromLook, regionAreas, type Livery } from '../vehicle/cars/Livery';
+import { drawnArtFromSaved } from '../vehicle/cars/DrawnArt';
 import { racingRoomApi } from '../../api/racingRoomApi.js';
 import type { RoomClient, RoomView } from '../net/RoomClient';
 
@@ -433,7 +434,10 @@ export class RacingCenter {
       try {
         const { getDrawnVehicle } = await import('../../api/drawnVehicleApi.js');
         const v = (await getDrawnVehicle(id)) as { id: string; name?: string; mesh?: { aspect?: number; parts?: { polygon: [number, number][] }[]; paint?: { labels?: number[] } }; look?: Parameters<typeof liveryFromLook>[0] };
-        s.drawn = { id: v.id, name: v.name || '내 그림 차', livery: liveryFromLook(v.look, regionAreas(v.mesh?.paint?.labels)), shape: shapeOfMesh(v.mesh) };
+        // 6b: 색 · 무늬 + 옆면 그림(실루엣)을 티어 틀 옆면에
+        const livery = liveryFromLook(v.look, regionAreas(v.mesh?.paint?.labels));
+        const art = drawnArtFromSaved(v as Parameters<typeof drawnArtFromSaved>[0]);
+        s.drawn = { id: v.id, name: v.name || '내 그림 차', livery: livery && art ? { ...livery, art } : livery, shape: shapeOfMesh(v.mesh) };
       } catch {
         return;
       }

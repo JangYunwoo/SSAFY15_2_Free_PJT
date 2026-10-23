@@ -11,3 +11,8 @@ are used; the in-game name is invented.
   examples (`examples/models/gltf/ferrari.glb`), licensed CC-BY 4.0
   (https://creativecommons.org/licenses/by/4.0/). Prepared by
   `assets/vehicles/sources/threejs/prep-ferrari.mjs`.
+- `f1.glb` (레이싱 리그 F1 · 다이아 승급 보상) — "F1 2026 concept (polygon model)" by Qvist_designs
+  (https://sketchfab.com/3d-models/f1-2026-concept-polygon-model-ea3bde709b1e4dc9b0ec8557d106ed42),
+  licensed CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Made from the racing copy
+  `public/racing/models/f1-2026.glb` by `assets/vehicles/sources/f1/prep-f1.mjs` (far LOD dropped,
+  simplified); width and height stretched to the island car proportions.

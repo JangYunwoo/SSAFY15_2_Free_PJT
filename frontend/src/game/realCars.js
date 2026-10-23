@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 // ============================================================
 //  실제 차 모델 차체 (상점 슈퍼카 하나 · 출처 public/models/vehicles/CREDITS.md)
-//  - 열쇠(realModel): 성능 모델 appearance.realModel (서버 super-italia) · 없으면 차종 기본(CLASS_DEFAULT)
+//  - 열쇠(realModel): 성능 모델 appearance.realModel (서버 super-italia · racing-f1) · 없으면 차종 기본(CLASS_DEFAULT)
 //  - GLB 는 scripts/build-real-car.mjs 가 만든다: 메시 이름 = 칠할 자리(body · secondary · trim · glass · light-head · light-tail)
 //    장면 extras.seoulislandVehicle.chassis 에 차체 크기 · 바퀴 자리 · 반지름 (템플릿 바퀴가 휠하우스에 맞게)
 //  - 섬에 들어가기 전에 한 번 받아 둔다(preloadRealCars). 그 뒤로 makeChassisBody 가 동기로 복제해 쓴다
@@ -14,6 +14,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // 열쇠 → GLB · 차종 (옆면 꾸미기 템플릿 · 서버 chassis-sides.v2.json 이 이 차종으로 묶는다)
 export const REAL_CAR_MODELS = {
   italia: { file: 'models/vehicles/italia.glb', bodyClass: 'SPORTS' },
+  // 레이싱 리그 다이아 승급 보상 F1 (서버 racing-f1 · 상점에 없음). 레이싱 F1 GLB 를 섬 차 크기로 (build-real-car f1)
+  f1: { file: 'models/vehicles/f1.glb', bodyClass: 'SPORTS' },
 };
 // 차종 기본 차체 (성능 모델에 realModel 이 없을 때). 차는 기본 카트(OPEN · 절차형 카트) + 슈퍼카 하나뿐:
 //  은퇴한 차종(KEI · SEDAN · SUV · SPORTS)의 남은 차 · 모르는 열쇠도 슈퍼카 차체로 보인다
