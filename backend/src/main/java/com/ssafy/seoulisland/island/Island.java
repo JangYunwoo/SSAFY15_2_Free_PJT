@@ -42,7 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 메시지 모양은 README 의 "멀티플레이" 참고.
  */
 @Component
-public class Island implements IslandPositions {
+public class Island implements IslandPositions, com.ssafy.seoulisland.identity.PlayerDisconnector {
 
     private static final Logger log = LoggerFactory.getLogger(Island.class);
 
@@ -74,11 +74,28 @@ public class Island implements IslandPositions {
     private final DrawnVehicleService drawnVehicles;
     // 도로 레이스 방(같이 달리기): 장소 race:{방} 은 그 방 참가자만 쓸 수 있다 → 같은 방 사람끼리만 서로 보임
     private final ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms;
+    private final ObjectProvider<IslandActivity> activity;
+    private final ObjectProvider<IslandEntryGate> entryGate;
+    private final ObjectProvider<IslandChatGate> chatGates;
+    /** 친구 차 같이 타기 (동승) */
+    private final IslandRides rides;
 
     public Island(JsonMapper mapper, @Value("${app.island.max-players:50}") int maxPlayers,
             IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
             ObjectProvider<IslandListener> listeners, com.ssafy.seoulisland.property.PropertyVisits propertyVisits,
-            DrawnVehicleService drawnVehicles, ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms) {
+            DrawnVehicleService drawnVehicles, ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms,
+            ObjectProvider<IslandActivity> activity, ObjectProvider<IslandEntryGate> entryGate,
+            ObjectProvider<IslandChatGate> chatGates, FriendCheck friendCheck) {
+        this.rides = new IslandRides(friendCheck, new IslandRides.Out() {
+            @Override public void send(Resident to, Map<String, Object> msg) { Island.this.send(to, msg); }
+            @Override public void broadcast(Map<String, Object> msg) { Island.this.broadcast(msg, null); }
+            @Override public Resident byId(String id) { return residents.values().stream().filter(o -> o.id.equals(id)).findFirst().orElse(null); }
+            @Override public List<Resident> all() { return List.copyOf(residents.values()); }
+            @Override public void moved(Resident r) { memberMoved(r); }
+        });
+        this.activity = activity;
+        this.chatGates = chatGates;
+        this.entryGate = entryGate;
         this.drawnVehicles = drawnVehicles;
         this.raceRooms = raceRooms;
         this.listeners = listeners;
@@ -106,6 +123,8 @@ public class Island implements IslandPositions {
     synchronized void disconnect(String sessionId) {
         Resident r = residents.remove(sessionId);
         if (r != null && r.joined) {
+            rides.gone(r); // 같이 타던 중이면 내림 · 기다리던 요청 정리
+            activity.ifAvailable(a -> a.ended(sessionId, r.endReason));
             broadcast(Map.of("t", "leave", "id", r.id), null);
             if (r.member != null && !memberOnline(r.member.playerId())) {
                 UUID id = r.member.playerId();
@@ -138,6 +157,10 @@ public class Island implements IslandPositions {
             case "emote" -> emote(r, m);
             case "look" -> look(r, m);
             case "vehicle" -> vehicle(r, m.path("id"), true);
+            case "ride.ask" -> rides.ask(r, m);
+            case "ride.cancel" -> rides.cancel(r);
+            case "ride.answer" -> rides.answer(r, m);
+            case "ride.leave" -> rides.leave(r);
             default -> {
                 // 협동 퀘스트 행동 { t:coop.pick | coop.deliver | coop.assemble | coop.assembleCancel } 은 회원만
                 if (type.startsWith("coop.") && r.member != null) {
@@ -167,12 +190,23 @@ public class Island implements IslandPositions {
             r.name = clean(r.member.nickname() == null ? "" : r.member.nickname(), 8);
             r.look = guestLook(m.path("look"));
         }
+        if (r.member == null) {
+            r.guestKey = guestKey(text(m, "gk"));
+        }
         if (r.name.isEmpty()) {
             r.name = clean(text(m, "name"), 8);
             if (r.name.isEmpty()) {
                 r.name = "손님";
             }
             r.look = guestLook(m.path("look"));
+        }
+        // 점검 중(관리자는 통과) · 이용 정지
+        for (IslandEntryGate gate : entryGate.orderedStream().toList()) {
+            String refusal = gate.refusal(r.member == null ? null : r.member.playerId());
+            if (refusal != null) {
+                kick(r, gate.reason(), refusal);
+                return;
+            }
         }
         if (joinedCount() >= maxPlayers) {
             kick(r, "full", "서울섬이 꽉 찼어요 (최대 " + maxPlayers + "명). 잠시 후 다시 들어와 주세요");
@@ -216,6 +250,7 @@ public class Island implements IslandPositions {
             UUID id = r.member.playerId();
             listeners.forEach(l -> l.memberJoined(id));
         }
+        activity.ifAvailable(a -> a.started(r.session.getId(), r.member == null ? null : r.member.playerId(), r.guestKey, r.place));
         log.info("섬에 들어옴: {} ({}명)", r.name, joinedCount());
     }
 
@@ -228,13 +263,26 @@ public class Island implements IslandPositions {
      */
     private void move(Resident r, JsonNode m) {
         Map<String, Object> before = r.state();
+        String beforePlace = r.place;
         readPose(r, m);
+        if (r.seatOf != null) { // 동승 중: 자리는 운전자 차 자리 (보낸 x, z 는 안 믿음)
+            r.x = r.seatOf.carX;
+            r.z = r.seatOf.carZ;
+        }
+        if (!beforePlace.equals(r.place)) {
+            activity.ifAvailable(a -> a.moved(r.session.getId(), r.place));
+        }
         if (!before.equals(r.state())) {
             r.dirty = true;
-            if (r.member != null) {
-                UUID id = r.member.playerId();
-                listeners.forEach(l -> l.memberMoved(id, r.x, r.z));
-            }
+            memberMoved(r);
+        }
+        rides.moved(r); // 운전자면 동승자도 따라옴 · 내렸거나 섬을 떠났으면 같이 타기 끝
+    }
+
+    private void memberMoved(Resident r) {
+        if (r.member != null) {
+            UUID id = r.member.playerId();
+            listeners.forEach(l -> l.memberMoved(id, r.x, r.z));
         }
     }
 
@@ -295,6 +343,10 @@ public class Island implements IslandPositions {
         }
         UUID current = r.vehicle == null ? null : r.vehicle.assetId();
         if (Objects.equals(wanted, current)) {
+            return;
+        }
+        if (r.rider != null || r.seatOf != null) {
+            deny(r, "busy"); // 같이 타는 동안은 차를 못 바꿈 (동승자가 탄 차 모양이 갑자기 바뀌지 않게)
             return;
         }
         IslandVehicles.Card card = null;
@@ -499,6 +551,20 @@ public class Island implements IslandPositions {
             return;
         }
         r.lastChat = now;
+        // 손님은 신고할 수 없으니 채팅도 못 한다 (docs/designs/admin-console.md §4) · 채팅 금지 제재
+        String refusal = r.member == null ? "로그인하면 채팅할 수 있어요" : null;
+        if (refusal == null) {
+            for (IslandChatGate gate : chatGates.orderedStream().toList()) {
+                refusal = gate.chatRefusal(r.member.playerId());
+                if (refusal != null) {
+                    break;
+                }
+            }
+        }
+        if (refusal != null) {
+            send(r, Map.of("t", "muted", "message", refusal));
+            return;
+        }
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("t", "chat");
         msg.put("id", r.id);
@@ -553,6 +619,7 @@ public class Island implements IslandPositions {
      */
     @Scheduled(fixedRate = 100)
     public synchronized void tick() {
+        rides.tick(System.currentTimeMillis());
         Map<Resident, String> moved = new LinkedHashMap<>();
         for (Resident r : residents.values()) {
             if (r.joined && r.dirty) {
@@ -585,9 +652,35 @@ public class Island implements IslandPositions {
         long now = System.currentTimeMillis();
         for (Resident r : List.copyOf(residents.values())) {
             if (now - r.lastSeen > TIMEOUT_MS) {
+                r.endReason = "TIMEOUT";
                 close(r, CloseStatus.SESSION_NOT_RELIABLE);
             }
         }
+    }
+
+    /** 이용 정지: 이 회원의 섬 접속을 모두 안내 후 끊는다 */
+    @Override
+    public synchronized int disconnect(UUID playerId, String reason, String message) {
+        int n = 0;
+        for (Resident r : List.copyOf(residents.values())) {
+            if (r.member != null && r.member.playerId().equals(playerId)) {
+                kick(r, reason, message);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** 점검 시작: keep(관리자) 이 아닌 모두를 안내 후 내보낸다. 내보낸 수 */
+    public synchronized int kickUnless(java.util.Set<UUID> keep, String reason, String message) {
+        int n = 0;
+        for (Resident r : List.copyOf(residents.values())) {
+            if (r.joined && (r.member == null || !keep.contains(r.member.playerId()))) {
+                kick(r, reason, message);
+                n++;
+            }
+        }
+        return n;
     }
 
     public synchronized int joinedCount() {
@@ -601,6 +694,7 @@ public class Island implements IslandPositions {
     // ---------- 보내기 ----------
 
     private void kick(Resident r, String reason, String message) {
+        r.endReason = "KICK";
         send(r, Map.of("t", "bye", "reason", reason, "message", message));
         close(r, new CloseStatus(4000, reason));
     }
@@ -644,6 +738,11 @@ public class Island implements IslandPositions {
             }
         }
         return null;
+    }
+
+    /** 친구가 끊김 (커밋 뒤): 둘이 같이 타고 있으면 내림 */
+    public synchronized void friendRemoved(UUID a, UUID b) {
+        rides.friendRemoved(a, b);
     }
 
     /** 지금 섬에 들어와 있는 로그인 회원 (players.id) — 폰 친구 목록의 접속 표시 */
@@ -761,6 +860,18 @@ public class Island implements IslandPositions {
     }
 
     /** 오프라인 손님의 모습: 짧은 글자 · 숫자 · 참거짓 값만 받음 */
+    /** 손님 통계 키: UUID 모양만 받는다 (아니면 null) */
+    private static UUID guestKey(String raw) {
+        if (raw == null || raw.length() != 36) {
+            return null;
+        }
+        try {
+            return UUID.fromString(raw);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     private static Map<String, Object> guestLook(JsonNode node) {
         Map<String, Object> look = new LinkedHashMap<>();
         if (!node.isObject()) {

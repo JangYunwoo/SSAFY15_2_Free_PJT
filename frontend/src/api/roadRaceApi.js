@@ -5,9 +5,12 @@
 //  같은 raceId·key·본문 재전송은 같은 응답(replay=true) · 다른 본문이면 409
 // ============================================================
 import { call } from './v1.js';
+import { gaEvent, gaOnSuccess } from '../lib/ga.js';
 
 export const roadRaceApi = {
-  start: (body) => call('POST', '/road-races/start', body, null, 8000),
-  submit: (body, key) => call('POST', '/road-races', body, key, 8000),
+  start: (body) => gaOnSuccess(call('POST', '/road-races/start', body, null, 8000),
+    () => gaEvent('race_start', { race_type: 'road', course_id: body?.courseId }, `race_start:${body?.raceId}`)),
+  submit: (body, key) => gaOnSuccess(call('POST', '/road-races', body, key, 8000),
+    () => gaEvent('race_complete', { race_type: 'road', course_id: body?.courseId }, `race_complete:${body?.raceId}`)),
   records: () => call('GET', '/road-races/records', null, null, 8000),
 };

@@ -20,5 +20,10 @@ export default defineConfig({
     // 상점 목록(../shared/items.json)을 백엔드와 같이 씀
     fs: { allow: ['..'] },
   },
-  build: { target: 'es2022', chunkSizeWarningLimit: 1500 },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 1500,
+    // 관리자 콘솔은 게임과 따로 묶는다 (/admin/ · three.js 를 안 불러옴)
+    rollupOptions: { input: { main: 'index.html', admin: 'admin/index.html' } },
+  },
 });

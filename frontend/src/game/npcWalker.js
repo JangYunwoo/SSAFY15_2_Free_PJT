@@ -7,6 +7,10 @@ import { walkingStep, clearSegment } from './navigation.js';
 //  모든 화면이 같은 행동을 같은 길찾기로 따라 하므로 서버에 자리를 보내지 않음 (조금 어긋나도 곧 같은 곳에 멈춤)
 // ============================================================
 export const STAY_SECONDS = 30;    // 명소에 도착한 뒤 머무는 시간
+export const STAY_MAX_SECONDS = 180; // 같이 온 주민이 옆에 있으면 이만큼까지 더 머묾 (거기서 이어서 이야기하게)
+const STAY_NEAR = 6;               // 같이 온 주민이 이 안에 있으면 머묾
+export const RIDE_MAX_SECONDS = 300; // 차에 같이 탄 뒤 이 안에 목적지 근처에 안 가면 제자리로
+const RIDE_ARRIVE = 8;             // 차가 목적지에서 이만큼 안에 들어오면 내림
 export const FOLLOW_SECONDS = 60;  // 따라가는 시간
 export const WAVE_SECONDS = 2.5;
 const FOLLOW_GAP = 1.4;            // 따라갈 때 이만큼 떨어져 멈춤
@@ -30,17 +34,26 @@ export class NpcWalker {
   }
 
   get moving() { return !!this.path; }
+  get riding() { return this.mode === 'ride'; }
   get waving() { return this.clock < this.waveUntil; }
 
   // 서버가 알린 행동. 말한 사람 화면은 HTTP 대답과 섬 알림을 둘 다 받으므로 seq 로 한 번만 함
-  command({ act, place, follow, seq }) {
+  // from: 행동을 부탁한 주민 (go_to 로 같이 간 사람 — 그 사람이 옆에 있으면 도착한 곳에서 더 머묾)
+  command({ act, place, follow, seq, from }) {
     if (seq) { if (seq <= this.seq) return false; this.seq = seq; }
-    if (act === 'wave') { this.waveUntil = this.clock + WAVE_SECONDS; return true; }
+    if (act === 'wave' || act === 'end') { this.waveUntil = this.clock + WAVE_SECONDS; return true; }
     if (act === 'go_home') { this.goHome(); return true; }
     if (act === 'go_to') {
       const spot = this.placeSpot(place);
       if (!spot || !this.walkTo(spot)) return false;
-      this.mode = 'goto';
+      this.mode = 'goto'; this.companionId = from || null;
+      return true;
+    }
+    if (act === 'ride') {
+      const spot = this.placeSpot(place);
+      if (!spot || !from) return false;
+      this.mode = 'ride'; this.companionId = from; this.rideTo = { x: spot.x, z: spot.z };
+      this.path = null; this.until = this.clock + RIDE_MAX_SECONDS;
       return true;
     }
     if (act === 'follow') {
@@ -70,8 +83,13 @@ export class NpcWalker {
 
   update(dt) {
     this.clock += dt;
+    if (this.mode === 'ride') { this.ride(); this.heading = null; return; }
     if (this.mode === 'follow') this.follow();
-    else if (this.mode === 'stay' && this.clock >= this.until) this.goHome();
+    else if (this.mode === 'stay' && this.clock >= this.until) {
+      const c = this.companionId && this.whereIs(this.companionId);
+      if (c && dist(this, c) <= STAY_NEAR && this.clock < this.arrivedAt + STAY_MAX_SECONDS) this.until = this.clock + 5;
+      else this.goHome();
+    }
     this.heading = null;
     if (!this.path) return;
     const step = walkingStep(this.path, this, this.index, this.speed * dt);
@@ -93,9 +111,20 @@ export class NpcWalker {
     }
   }
 
+  // 차 안: 같이 탄 주민 자리에 붙어 다니다가 목적지 근처면 그 명소 앞에 내려 머묾 (그 사람이 섬을 떠났거나 너무 오래면 제자리로)
+  ride() {
+    const c = this.companionId && this.whereIs(this.companionId);
+    if (!c || this.clock >= this.until) { this.mode = 'home'; this.x = this.home.x; this.z = this.home.z; return; }
+    this.x = c.x; this.z = c.z;
+    if (dist(c, this.rideTo) <= RIDE_ARRIVE) {
+      this.x = this.rideTo.x; this.z = this.rideTo.z;
+      this.mode = 'stay'; this.until = this.clock + STAY_SECONDS; this.arrivedAt = this.clock;
+    }
+  }
+
   arrive() {
     this.path = null;
-    if (this.mode === 'goto') { this.mode = 'stay'; this.until = this.clock + STAY_SECONDS; }
+    if (this.mode === 'goto') { this.mode = 'stay'; this.until = this.clock + STAY_SECONDS; this.arrivedAt = this.clock; }
     else if (this.mode === 'return') this.mode = 'home';
   }
 }

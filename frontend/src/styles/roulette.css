@@ -20,6 +20,9 @@
 .roulette-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
 .roulette-header small { color: #e9bc6b; font-size: 11px; font-weight: 900; letter-spacing: .25em; }
 .roulette-header h2 { margin: 2px 0 0; font-size: clamp(22px, 3vw, 32px); }
+.roulette-header-actions { display: flex; align-items: center; gap: 10px; }
+.roulette-leave-room { padding: 8px 11px; border: 1px solid #e8c982; border-radius: 9px; background: #4a1220; color: #f9d88d; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.roulette-leave-room:disabled { opacity: .5; cursor: default; }
 .roulette-close { position: relative; width: 43px; height: 43px; flex: none; padding: 0; border: 2px solid #e8c982; border-radius: 50%; background: #4a1220; color: #f9d88d; font-size: 0; cursor: pointer; }
 .roulette-close::before, .roulette-close::after { content: ''; position: absolute; left: 50%; top: 50%; width: 25px; height: 2px; border-radius: 1px; background: currentColor; }
 .roulette-close::before { transform: translate(-50%, -50%) rotate(45deg); }
@@ -45,7 +48,9 @@
 .roulette-seats { display: grid; gap: 7px; margin-bottom: 14px; }
 .roulette-seat { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; padding: 8px 10px; border-radius: 8px; background: #411523ae; border: 1px solid #ba814e; min-height: 40px; }
 .roulette-seat > span { display: grid; place-items: center; flex: none; width: 23px; height: 23px; border-radius: 50%; background: #b47937; color: #310c16; font-size: 12px; font-weight: 900; }
-.roulette-seat strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roulette-seat-name { display: flex; flex: 1; align-items: center; gap: 5px; min-width: 0; }
+.roulette-seat-name strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roulette-seat-name em { flex: none; }
 .roulette-seat em, .roulette-seat small { font-size: 11px; font-style: normal; color: #f7d489; white-space: nowrap; }
 .roulette-seat .roulette-seat-wager { color: #fff3bb; font-variant-numeric: tabular-nums; }
 .roulette-help { margin: 7px 0; color: #f5dcb0; font-size: 12px; line-height: 1.45; }
@@ -60,6 +65,30 @@
 .roulette-actions button { padding: 11px 18px; border: 2px solid #f1d38b; border-radius: 10px; background: #e7ba65; color: #481424; font: inherit; font-weight: 900; cursor: pointer; }
 .roulette-actions button:hover:not(:disabled) { background: #ffe0a0; }
 .roulette-actions button:disabled { opacity: .48; cursor: default; }
+.roulette-lobby-panel { width: min(860px, calc(var(--hud-width, 100vw) - 24px)); }
+.roulette-lobby-grid { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(300px, 1.2fr); gap: 20px; }
+.roulette-create-room, .roulette-room-browser { min-width: 0; padding: 17px; border: 1px solid #bb8457; border-radius: 13px; background: #411523b8; }
+.roulette-create-room { display: flex; flex-direction: column; gap: 8px; }
+.roulette-create-room h3, .roulette-room-browser h3 { margin: 0 0 4px; color: #f7d489; font-size: 17px; }
+.roulette-create-room label, .roulette-room-browser label { color: #f5dcb0; font-size: 12px; font-weight: 800; }
+.roulette-create-room input:not([type="checkbox"]), .roulette-room-browser > input, .roulette-join-password input {
+  width: 100%; min-width: 0; padding: 10px 11px; border: 2px solid #e6bb74; border-radius: 8px;
+  background: #fff4df; color: #471321; font: inherit; font-size: 13px;
+}
+.roulette-create-room .roulette-room-private-option { display: flex; align-items: center; justify-content: flex-end; gap: 6px; cursor: pointer; }
+.roulette-room-private-option input { width: 16px; height: 16px; margin: 0; accent-color: #e7ba65; cursor: pointer; }
+.roulette-create-room button, .roulette-room-row button { padding: 10px 14px; border: 2px solid #f1d38b; border-radius: 9px; background: #e7ba65; color: #481424; font: inherit; font-size: 13px; font-weight: 900; cursor: pointer; white-space: nowrap; }
+.roulette-create-room button:disabled, .roulette-room-row button:disabled { opacity: .5; cursor: default; }
+.roulette-create-room p { margin: 2px 0 0; color: #e5c4a8; font-size: 11px; line-height: 1.45; }
+.roulette-room-browser > input { margin: 6px 0 12px; }
+.roulette-room-list { max-height: min(430px, 47vh); overflow: auto; display: grid; gap: 8px; }
+.roulette-room-row { display: flex; align-items: center; gap: 8px; padding: 9px; border: 1px solid #9f664f; border-radius: 9px; background: #622337; }
+.roulette-room-details { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.roulette-room-details strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.roulette-room-details small { color: #efcda5; font-size: 11px; }
+.roulette-join-password { display: flex; align-items: center; gap: 5px; width: min(190px, 48%); }
+.roulette-join-password input { padding: 8px; }
+.roulette-empty-rooms { margin: 0; padding: 16px 8px; color: #e4c2aa; text-align: center; font-size: 13px; }
 @media (max-width: 700px) {
   .roulette-panel { padding: 14px; }
   .roulette-main { grid-template-columns: 1fr; gap: 12px; }
@@ -67,4 +96,8 @@
   .roulette-info { max-width: 500px; width: 100%; margin: auto; }
   .roulette-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .roulette-seat { gap: 5px; padding: 5px; }
+  .roulette-lobby-grid { grid-template-columns: 1fr; gap: 10px; }
+  .roulette-room-list { max-height: 32vh; }
+  .roulette-header-actions { gap: 5px; }
+  .roulette-leave-room { padding: 7px; }
 }

@@ -15,6 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.ssafy.seoulisland.admin.AdminAuditLog;
+import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.kart.KartTracks;
@@ -36,18 +38,20 @@ public class RaceSeasonService {
     private final JdbcClient db;
     private final JsonMapper json;
     private final TransactionTemplate tx;
+    private final AdminGuard admins;
+    private final AdminAuditLog audit;
 
-    public RaceSeasonService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager) {
+    public RaceSeasonService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager, AdminGuard admins,
+            AdminAuditLog audit) {
         this.db = db;
         this.json = json;
         this.tx = new TransactionTemplate(txManager);
+        this.admins = admins;
+        this.audit = audit;
     }
 
-    static final String ADMIN_SQL = "SELECT EXISTS(SELECT 1 FROM accounts WHERE id = ? AND role = 'ADMIN' AND status = 'ACTIVE')";
-
     void requireAdmin(UUID accountId) {
-        if (!Boolean.TRUE.equals(db.sql(ADMIN_SQL).param(accountId).query(Boolean.class).single()))
-            throw ApiV1Exception.of(ErrorCode.NOT_OWNER, "관리자 권한이 필요합니다.");
+        admins.require(accountId);
     }
 
     public record CreateSeason(String code, String name, List<String> tracks, String badgeCode, String badgeLabel, String badgeEmoji, Integer rewardTop) {
@@ -62,8 +66,11 @@ public class RaceSeasonService {
         if (!ok) throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST);
         UUID id = UUID.randomUUID();
         try {
-            db.sql("INSERT INTO race_seasons(id, code, name, tracks, badge_code, badge_label, badge_emoji, reward_top) VALUES (?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?)")
-                    .params(id, c.code(), c.name().strip(), json.writeValueAsString(c.tracks()), c.badgeCode(), c.badgeLabel(), c.badgeEmoji(), c.rewardTop() == null ? 10 : c.rewardTop()).update();
+            tx.executeWithoutResult(status -> {
+                db.sql("INSERT INTO race_seasons(id, code, name, tracks, badge_code, badge_label, badge_emoji, reward_top) VALUES (?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?)")
+                        .params(id, c.code(), c.name().strip(), json.writeValueAsString(c.tracks()), c.badgeCode(), c.badgeLabel(), c.badgeEmoji(), c.rewardTop() == null ? 10 : c.rewardTop()).update();
+                audit.recordForAccount(accountId, "RACE_SEASON_CREATE", "RACE_SEASON", id, "레이스 시즌 만들기: " + c.code(), Map.of("code", c.code()));
+            });
         } catch (DuplicateKeyException e) {
             throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "같은 코드의 시즌이 있어요.");
         }
@@ -73,8 +80,11 @@ public class RaceSeasonService {
     public Map<String, Object> activate(UUID accountId, UUID id) {
         requireAdmin(accountId);
         try {
-            int n = db.sql("UPDATE race_seasons SET status='ACTIVE', started_at=COALESCE(started_at, now()) WHERE id=? AND status='SCHEDULED'").param(id).update();
-            if (n == 0) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "예정된 시즌만 켤 수 있어요.");
+            tx.executeWithoutResult(status -> {
+                int n = db.sql("UPDATE race_seasons SET status='ACTIVE', started_at=COALESCE(started_at, now()) WHERE id=? AND status='SCHEDULED'").param(id).update();
+                if (n == 0) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "예정된 시즌만 켤 수 있어요.");
+                audit.recordForAccount(accountId, "RACE_SEASON_ACTIVATE", "RACE_SEASON", id, "레이스 시즌 켜기", Map.of());
+            });
         } catch (DuplicateKeyException e) {
             throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "이미 켜진 시즌이 있어요. 먼저 끝내 주세요.");
         }
@@ -99,6 +109,7 @@ public class RaceSeasonService {
                             .params(r[0], s[3], id, s[4], s[5]).update();
             }
             db.sql("UPDATE race_seasons SET status='ENDED', ended_at=? WHERE id=?").params(now, id).update();
+            audit.recordForAccount(accountId, "RACE_SEASON_END", "RACE_SEASON", id, "레이스 시즌 끝내기", Map.of("ranked", rows.size()));
             return null;
         });
         return season(id);

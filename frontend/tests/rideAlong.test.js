@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { RideAlong, deniedText, dropSpot, friendCarNear } from '../src/game/rideAlong.js';
+import { ui } from '../src/game/ui.js';
+
+const driving = (id, member, x, z, extra = {}) => ({ id, name: member, member, place: 'world', car: { x, z, h: 0, d: true }, hasRider: false, ...extra });
+
+test('친구가 운전 중이고 조수석이 빈 차만, 4m 안에서 가장 가까운 것', () => {
+  const me = { x: 0, z: 0 };
+  const friends = new Set(['철수', '영희']);
+  const list = [
+    driving('r1', '철수', 3, 0),
+    driving('r2', '영희', 1, 0),
+    driving('r3', '모르는사람', 0.5, 0),           // 친구 아님
+    driving('r4', '철수', 0.2, 0, { hasRider: true }), // 조수석 참
+    driving('r5', '영희', 0.3, 0, { place: 'race:x' }), // 레이스 중
+    { ...driving('r6', '철수', 0.1, 0), car: { x: 0.1, z: 0, h: 0, d: false } }, // 세워 둔 차
+  ];
+  assert.equal(friendCarNear(list, me, friends)?.id, 'r2');
+  assert.equal(friendCarNear([driving('r7', '철수', 5, 0)], me, friends), null); // 4m 밖
+  assert.equal(friendCarNear([{ ...driving('g', null, 1, 0) }], me, new Set([null])), null); // 손님(member 없음)
+});
+
+test('내릴 자리는 오른쪽 → 왼쪽 → 뒤 → 앞, 모두 막히면 차 자리', () => {
+  const c = { x: 10, z: 20, h: 0 };
+  const right = dropSpot(c, () => true);
+  assert.ok(right[0] < 10 && Math.abs(right[1] - 20) < 1e-9); // 앞이 +z 일 때 오른쪽은 -x
+  const left = dropSpot(c, (x) => x > 10);
+  assert.ok(left[0] > 10);
+  const back = dropSpot(c, (x, z) => z < 20);
+  assert.ok(back[1] < 20);
+  assert.deepEqual(dropSpot(c, () => false), [10, 20]);
+});
+
+test('거절 사유는 사람이 읽는 말로, 모르는 사유는 기본 문구', () => {
+  assert.equal(deniedText('declined', '철수'), '철수님이 이번에는 거절했어요');
+  assert.equal(deniedText('not-friend'), '친구끼리만 같이 탈 수 있어요');
+  assert.equal(deniedText('???'), deniedText('busy'));
+});
+
+test('요청 → 탑승 → 내림 상태와 보내는 메시지', () => {
+  const sent = [];
+  const ride = new RideAlong({ net: { send: (m) => sent.push(m) } });
+  const nameOf = (id) => ({ d1: '철수', me: '나' }[id]);
+
+  ride.ask({ id: 'd1', name: '철수' });
+  ride.ask({ id: 'd1', name: '철수' }); // 기다리는 동안 또 보내지 않음
+  assert.deepEqual(sent, [{ t: 'ride.ask', to: 'd1' }]);
+  assert.equal(ui.get().carRide.asking, '철수');
+
+  assert.equal(ride.receive({ t: 'ride', driver: 'd1', rider: 'me' }, 'me', nameOf), 'on');
+  assert.ok(ride.riding);
+  assert.equal(ride.asking, null);
+  assert.equal(ui.get().carRide.driverName, '철수');
+
+  ride.leave(); // 타자마자(0.5초 안) E 연타는 무시
+  assert.equal(sent.length, 1);
+  ride.boardedAt -= 1000;
+  ride.leave();
+  assert.deepEqual(sent.at(-1), { t: 'ride.leave' });
+
+  assert.equal(ride.receive({ t: 'ride', driver: 'd1', rider: null }, 'me', nameOf), 'off');
+  assert.ok(!ride.riding);
+  assert.equal(ui.get().carRide, null);
+});
+
+test('운전자: 요청 카드 → 수락 · 만료된 요청은 닫힘 · 동승자 표시', () => {
+  const sent = [];
+  const ride = new RideAlong({ net: { send: (m) => sent.push(m) } });
+  const nameOf = (id) => ({ r1: '영희' }[id]);
+
+  ride.receive({ t: 'ride.req', req: 'q1', from: 'r1', name: '영희', ttl: 15 }, 'me', nameOf);
+  assert.equal(ui.get().carRide.req.name, '영희');
+  ride.receive({ t: 'ride.req.gone', req: 'q1' }, 'me', nameOf);
+  assert.equal(ui.get().carRide, null);
+
+  ride.receive({ t: 'ride.req', req: 'q2', from: 'r1', name: '영희', ttl: 15 }, 'me', nameOf);
+  ride.answer(true);
+  assert.deepEqual(sent.at(-1), { t: 'ride.answer', req: 'q2', ok: true });
+  assert.equal(ride.receive({ t: 'ride', driver: 'me', rider: 'r1' }, 'me', nameOf), null);
+  assert.equal(ui.get().carRide.riderName, '영희');
+
+  ride.receive({ t: 'ride.req', req: 'q3', from: 'r1', name: '영희', ttl: 15 }, 'me', nameOf);
+  ride.tick(performance.now() + 20_000);
+  assert.equal(ride.req, null);
+});

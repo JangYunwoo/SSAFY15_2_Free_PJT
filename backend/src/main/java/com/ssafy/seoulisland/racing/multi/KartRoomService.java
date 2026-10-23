@@ -41,7 +41,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 레이스 중에는 섬 장소가 race:{방} 이라 같은 방 사람끼리만 보인다(Island).
  */
 @Service
-public class KartRoomService {
+public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDisconnector {
     private static final Logger log = LoggerFactory.getLogger(KartRoomService.class);
     static final Set<String> KINDS = Set.of("RANKED", "FRIENDLY", "ITEM"); // ITEM = 19단계 아이템전 (같은 성능 · 보상 없음 · 랭킹 보드와 분리)
     static final long[] RANK_COINS = {100, 60, 40, 20};
@@ -282,4 +282,18 @@ public class KartRoomService {
     static void close(WebSocketSession socket, int code, String message) {
         try { socket.close(new CloseStatus(code, message)); } catch (Exception ignored) { }
     }
+    /** 이용 정지: 이 회원의 연결을 모두 끊는다 */
+    @Override
+    public int disconnect(UUID playerId, String reason, String message) {
+        int n = 0;
+        for (Connection c : List.copyOf(connections.values())) {
+            if (c.player().equals(playerId)) {
+                connections.remove(c.socket().getId());
+                close(c.socket(), 4403, "banned"); // 닫는 이유는 123바이트 제한이라 짧게
+                n++;
+            }
+        }
+        return n;
+    }
+
 }

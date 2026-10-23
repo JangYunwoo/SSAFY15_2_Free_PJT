@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { equipMyVehicle, DEFAULT_BODY_COLOR } from '../src/game/myVehicle.js';
 import { DEFAULT_TEMPLATE } from '../src/game/car.js';
 import { toonMat } from '../src/game/toon.js';
-import { CHASSIS } from '../src/game/vehicleChassis.js';
+import { CHASSIS, chassisTemplate } from '../src/game/vehicleChassis.js';
 import { loadProceduralBody } from '../src/vehicle/proceduralVehicle.js';
 import { defaultCustomization } from '../src/vehicle/customization.js';
 import { ModelCache, RemoteCar } from '../src/game/remoteCars.js';
@@ -53,14 +53,15 @@ test('a system (PROCEDURAL) vehicle with an SUV model gets the SUV body, wheels,
   assert.ok(car.wheels.every((w) => w.visible));
 });
 
-test('without a model the system vehicle stays the OPEN starter with its decal surfaces', async () => {
+test('without a model the system vehicle stays the OPEN starter kart: colour only, no decal surfaces', async () => {
   const car = fakeCar();
   const r = await equipMyVehicle(car, { api: api(proceduralDetail(undefined)), procedural: real });
   assert.equal(r.applied, true);
   assert.equal(car.tpl.bodyClass, 'OPEN');
-  assert.deepEqual(car.tpl.attachment.wheels, DEFAULT_TEMPLATE.attachment.wheels);
+  assert.deepEqual(car.tpl.attachment.wheels, chassisTemplate('OPEN').attachment.wheels);
+  assert.equal(car.body.userData.chassis?.kart, true);
   let decals = 0; car.body.traverse((o) => { if (/^decal-surface-/.test(o.userData.meshTag ?? '')) decals++; });
-  assert.equal(decals, 2);
+  assert.equal(decals, 0, 'stickers need the shop supercar');
 });
 
 test('the procedural cache keeps one body per look AND chassis: switching class never reuses the old shape', async () => {

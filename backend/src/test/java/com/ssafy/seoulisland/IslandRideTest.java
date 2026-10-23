@@ -1,0 +1,322 @@
+package com.ssafy.seoulisland;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketHttpHeaders;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.client.standard.StandardWebSocketClient;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+
+import com.ssafy.seoulisland.support.ApiClient;
+import com.ssafy.seoulisland.support.PostgresInitializer;
+import com.ssafy.seoulisland.support.S3MockInitializer;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 친구 차 같이 타기 (/ws/island ride.*, docs/designs/car-ride-along.md 1단계).
+ *
+ * <p>실제 로그인 세션으로 섬에 들어가, 운전 중인 친구 차에 타기 → 따라가기 → 내리기와 막히는 경우를 본다.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+@ContextConfiguration(initializers = {PostgresInitializer.class, S3MockInitializer.class})
+class IslandRideTest {
+
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    JsonMapper mapper;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    private ApiClient api;
+    private final List<Client> clients = new ArrayList<>();
+
+    private ApiClient api() {
+        if (api == null) {
+            api = new ApiClient(port);
+        }
+        return api;
+    }
+
+    @AfterEach
+    void closeAll() throws Exception {
+        for (Client c : clients) {
+            if (c.session.isOpen()) {
+                c.session.close();
+            }
+        }
+    }
+
+    // --- 테스트 -------------------------------------------------------------
+
+    @Test
+    @DisplayName("친구 차에 타면 모두에게 알리고, 동승자 위치는 보낸 값이 아니라 운전자 차 자리로 보인다")
+    void 타기_따라가기() throws Exception {
+        Ride r = ride();
+        Client watcher = join(member(), 0, 0, null);
+
+        // 동승자가 엉뚱한 자리를 보내도 무시
+        r.rider.send(move(500, 500, null));
+        r.driver.send(move(30, 31, car(30, 31, 0.5, true)));
+        JsonNode seen = awaitState(watcher, r.riderId, p -> p.path("x").asDouble() == 30);
+        assertThat(seen.path("z").asDouble()).isEqualTo(31);
+        assertThat(seen.path("on").stringValue()).isEqualTo(r.driverId);
+    }
+
+    @Test
+    @DisplayName("늦게 들어온 사람도 누가 누구 차에 탔는지(on) 안다")
+    void 늦게_들어와도_보인다() throws Exception {
+        Ride r = ride();
+        Client late = open(member().session());
+        late.send(hello(0, 0, null));
+        JsonNode p = find(late.await("welcome").path("players"), r.riderId);
+        assertThat(p.path("on").stringValue()).isEqualTo(r.driverId);
+    }
+
+    @Test
+    @DisplayName("동승자가 ride.leave 하면 내리고, 운전자가 차에서 내리면 동승자도 내린다")
+    void 내리기() throws Exception {
+        Ride r = ride();
+        r.rider.send(Map.of("t", "ride.leave"));
+        JsonNode end = r.driver.await("ride");
+        assertThat(end.path("rider").isNull()).isTrue();
+
+        Ride again = ride();
+        again.driver.send(move(10, 10, car(10, 10, 0, false)));
+        assertThat(again.rider.await("ride").path("rider").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("동승자가 나가면(접속 끊김) 조수석이 비고, 운전자가 나가도 같이 타기가 끝난다")
+    void 접속_끊김() throws Exception {
+        Ride r = ride();
+        r.rider.session.close();
+        assertThat(r.driver.await("ride").path("rider").isNull()).isTrue();
+
+        Ride again = ride();
+        again.driver.session.close();
+        assertThat(again.rider.await("ride").path("rider").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("친구를 끊으면(커밋 뒤) 바로 내린다")
+    void 친구_끊기() throws Exception {
+        Ride r = ride();
+        var res = api().send("DELETE", "/api/v1/me/friends/" + r.driverMember.id(), null, r.riderMember.session());
+        assertThat(res.status()).isBetween(200, 204);
+        assertThat(r.driver.await("ride").path("rider").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("친구가 아니면 not-friend, 멀면 far, 손님이면 guest, 걷는 사람에게는 no-car")
+    void 막히는_경우() throws Exception {
+        Member d = member();
+        Client driver = join(d, 10, 10, car(10, 10, 0, true));
+        String driverId = driver.you;
+
+        Client stranger = join(member(), 11, 10, null);
+        stranger.send(ask(driverId));
+        assertThat(stranger.await("ride.denied").path("reason").stringValue()).isEqualTo("not-friend");
+
+        Member far = member();
+        befriend(d, far);
+        Client farC = join(far, 40, 10, null);
+        farC.send(ask(driverId));
+        assertThat(farC.await("ride.denied").path("reason").stringValue()).isEqualTo("far");
+
+        Client guest = open(null);
+        guest.send(hello(11, 10, null));
+        guest.await("welcome");
+        guest.send(ask(driverId));
+        assertThat(guest.await("ride.denied").path("reason").stringValue()).isEqualTo("guest");
+
+        Member walker = member();
+        Member asker = member();
+        befriend(walker, asker);
+        Client w = join(walker, 0, 0, null);
+        Client a = join(asker, 1, 0, null);
+        a.send(ask(w.you));
+        assertThat(a.await("ride.denied").path("reason").stringValue()).isEqualTo("no-car");
+    }
+
+    @Test
+    @DisplayName("거절하면 declined, 조수석이 차 있으면 full, 수락 전 취소하면 운전자 팝업이 닫힌다")
+    void 거절_자리없음_취소() throws Exception {
+        Member d = member(), b = member(), c = member();
+        befriend(d, b);
+        befriend(d, c);
+        Client driver = join(d, 10, 10, car(10, 10, 0, true));
+        Client cb = join(b, 11, 10, null);
+        Client cc = join(c, 9, 10, null);
+
+        cb.send(ask(driver.you));
+        String req = driver.await("ride.req").path("req").stringValue();
+        driver.send(Map.of("t", "ride.answer", "req", req, "ok", false));
+        assertThat(cb.await("ride.denied").path("reason").stringValue()).isEqualTo("declined");
+
+        cc.send(ask(driver.you));
+        String req2 = driver.await("ride.req").path("req").stringValue();
+        cc.send(Map.of("t", "ride.cancel"));
+        assertThat(driver.await("ride.req.gone").path("req").stringValue()).isEqualTo(req2);
+
+        Thread.sleep(3_100); // 같은 상대에게 다시 보내려면 3초
+        cc.send(ask(driver.you));
+        driver.send(Map.of("t", "ride.answer", "req", driver.await("ride.req").path("req").stringValue(), "ok", true));
+        driver.await("ride");
+
+        cb.send(ask(driver.you));
+        assertThat(cb.await("ride.denied").path("reason").stringValue()).isEqualTo("full");
+    }
+
+    @Test
+    @DisplayName("동승자를 태운 채로는 차를 바꿀 수 없다")
+    void 타는_동안_차_바꾸기_막기() throws Exception {
+        Ride r = ride();
+        r.driver.send(Map.of("t", "vehicle", "id", java.util.UUID.randomUUID().toString()));
+        JsonNode denied = r.driver.await("denied");
+        assertThat(denied.path("reason").stringValue()).isEqualTo("busy");
+    }
+
+    // --- 준비 ---------------------------------------------------------------
+
+    private record Member(String session, String id) {
+    }
+
+    private record Ride(Member driverMember, Member riderMember, Client driver, Client rider, String driverId, String riderId) {
+    }
+
+    /** 친구 둘: 운전자는 (10,10) 에서 운전 중, 동승자는 옆에서 타기 요청 → 수락 */
+    private Ride ride() throws Exception {
+        Member d = member(), b = member();
+        befriend(d, b);
+        Client driver = join(d, 10, 10, car(10, 10, 0, true));
+        Client rider = join(b, 12, 10, null);
+        rider.send(ask(driver.you));
+        JsonNode req = driver.await("ride.req");
+        assertThat(req.path("from").stringValue()).isEqualTo(rider.you);
+        driver.send(Map.of("t", "ride.answer", "req", req.path("req").stringValue(), "ok", true));
+        JsonNode on = rider.await("ride");
+        assertThat(on.path("driver").stringValue()).isEqualTo(driver.you);
+        assertThat(on.path("rider").stringValue()).isEqualTo(rider.you);
+        driver.await("ride"); // 운전자도 같은 알림을 받음 (뒤 테스트가 끝 알림을 기다릴 때 헷갈리지 않게 비움)
+        return new Ride(d, b, driver, rider, driver.you, rider.you);
+    }
+
+    private void befriend(Member a, Member b) {
+        jdbc.update("INSERT INTO friendships(requester_id, addressee_id, status, accepted_at) VALUES (?::uuid, ?::uuid, 'ACCEPTED', now())", a.id(), b.id());
+    }
+
+    private Member member() {
+        String session = api().newSession();
+        String id = (String) api().send("GET", "/api/v1/me", null, session).child("player").get("id");
+        return new Member(session, id);
+    }
+
+    private Client join(Member m, double x, double z, Map<String, Object> car) throws Exception {
+        Client c = open(m.session());
+        c.send(hello(x, z, car));
+        c.you = c.await("welcome").path("you").stringValue();
+        return c;
+    }
+
+    class Client extends TextWebSocketHandler {
+        final BlockingQueue<JsonNode> inbox = new LinkedBlockingQueue<>();
+        WebSocketSession session;
+        String you;
+
+        void send(Map<String, Object> msg) throws Exception {
+            session.sendMessage(new TextMessage(mapper.writeValueAsString(msg)));
+        }
+
+        JsonNode await(String type) throws Exception {
+            long until = System.currentTimeMillis() + 5_000;
+            while (System.currentTimeMillis() < until) {
+                JsonNode m = inbox.poll(100, TimeUnit.MILLISECONDS);
+                if (m != null && type.equals(m.path("t").stringValue())) {
+                    return m;
+                }
+            }
+            throw new AssertionError(type + " 메시지가 오지 않았어요");
+        }
+
+        @Override
+        protected void handleTextMessage(WebSocketSession s, TextMessage message) {
+            inbox.add(mapper.readTree(message.getPayload()));
+        }
+    }
+
+    private Client open(String cookie) throws Exception {
+        Client c = new Client();
+        WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
+        if (cookie != null) {
+            headers.add("Cookie", cookie);
+        }
+        c.session = new StandardWebSocketClient()
+                .execute(c, headers, URI.create("ws://localhost:" + port + "/ws/island")).get(5, TimeUnit.SECONDS);
+        clients.add(c);
+        return c;
+    }
+
+    private static Map<String, Object> hello(double x, double z, Map<String, Object> car) {
+        Map<String, Object> m = new LinkedHashMap<>(Map.of("t", "hello", "name", "주민",
+                "look", Map.of("type", "cat"), "x", x, "z", z, "pl", "world"));
+        m.put("car", car);
+        return m;
+    }
+
+    private static Map<String, Object> move(double x, double z, Map<String, Object> car) {
+        Map<String, Object> m = new LinkedHashMap<>(Map.of("t", "move", "x", x, "y", 0, "z", z, "yaw", 0, "a", "sit", "pl", "world"));
+        m.put("car", car);
+        return m;
+    }
+
+    private static Map<String, Object> ask(String to) {
+        return Map.of("t", "ride.ask", "to", to);
+    }
+
+    private static Map<String, Object> car(double x, double z, double h, boolean driving) {
+        return Map.of("x", x, "z", z, "h", h, "d", driving);
+    }
+
+    private static JsonNode find(JsonNode players, String id) {
+        for (JsonNode p : players) {
+            if (p.path("id").stringValue().equals(id)) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    private static JsonNode awaitState(Client c, String id, java.util.function.Predicate<JsonNode> ok) throws Exception {
+        while (true) {
+            JsonNode p = find(c.await("state").path("ps"), id);
+            if (p != null && ok.test(p)) {
+                return p;
+            }
+        }
+    }
+}

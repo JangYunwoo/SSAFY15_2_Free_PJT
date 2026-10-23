@@ -63,9 +63,18 @@ public class NpcChatService {
     }
 
     /** clock: 브라우저의 섬 시계 "HH:mm" (없거나 모양이 틀리면 서울 실제 시각) */
-    public record ChatRequest(String message, List<Turn> history, String clock) {
+    /** 같이 가기 고르기: place 명소 id · mode walk(걸어서) | ride(내 차 타고) */
+    public record Trip(String place, String mode) {
+    }
+
+    /** trip: NPC 가 같이 가자고 제안(offer)한 뒤 플레이어가 고른 방법 (없으면 보통 대화) */
+    public record ChatRequest(String message, List<Turn> history, String clock, Trip trip) {
+        public ChatRequest(String message, List<Turn> history, String clock) {
+            this(message, history, clock, null);
+        }
+
         public ChatRequest(String message, List<Turn> history) {
-            this(message, history, null);
+            this(message, history, null, null);
         }
     }
 
@@ -97,7 +106,11 @@ public class NpcChatService {
     private final NpcStage stage;
     private final NpcMemoryStore memories;
     private final NpcScene scene = new NpcScene();
-    private final AtomicLong seq = new AtomicLong();
+    /**
+     * 행동 번호. 화면은 같은 행동을 두 번 하지 않으려고 본 번호보다 작거나 같은 행동은 무시한다 (npcWalker).
+     * 0 부터 세면 재배포 뒤 번호가 다시 1 부터라 열려 있던 화면이 새 행동을 모두 무시했다 (김싸피가 안 걸어가던 원인) → 시각에서 시작
+     */
+    private final AtomicLong seq = new AtomicLong(System.currentTimeMillis());
 
     @Autowired
     public NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories) {
@@ -151,7 +164,8 @@ public class NpcChatService {
                     : new Message("user", NpcPersonas.userLine(player, cut)));
         }
         NpcMemoryStore.Memory memory = memories.load(me.playerId(), npcCode);
-        String now = scene.describe(npcCode, req.clock(), stage.population(), clock.instant());
+        boolean full = GREETING.matcher(message).find() || SCENE_ASK.matcher(message).find();
+        String now = scene.describe(npcCode, req.clock(), stage.population(), clock.instant(), full);
         messages.add(new Message("user", now + " " + NpcPersonas.userLine(player, context(memory, message), message)));
 
         // 형식이 틀리거나 한자 · 영어 낱말이 섞이면 한 번만 다시 묻는다. 연결 실패는 다시 묻지 않는다 (대기 시간이 두 배가 됨)
@@ -165,11 +179,19 @@ public class NpcChatService {
             }
             try {
                 Said said = parse(npcCode, raw);
+                if ("go_to".equals(said.action()) && placeIn(message) == null && req.trip() == null && attempt < MAX_ATTEMPTS) {
+                    // 지도에 없는 곳(광장시장 등)으로 가자는 말에 따라나서려 하면 한 번 더 묻는다 ("흥인지문 쪽에서 만나자"처럼 가는 척하던 문제)
+                    messages = new ArrayList<>(messages);
+                    messages.add(new Message("assistant", raw));
+                    messages.add(new Message("user", NOWHERE));
+                    continue;
+                }
                 if (!FOREIGN.matcher(said.speech()).find()) {
-                    said = polish(said, message, player);
+                    said = trip(polish(said, message, player), req.trip());
                     ChatReply reply = act(me, npcCode, player, said);
                     try {
-                        memories.remember(me.playerId(), npcCode, fact(said.memory()));
+                        // 질문(?로 끝남)엔 기억을 남기지 않는다: 플레이어 이야기가 아니라 NPC 자기 이야기("경복궁에서 발견됐다고 했음")를 적었다
+                        memories.remember(me.playerId(), npcCode, message.strip().endsWith("?") ? "" : fact(said.memory()));
                     } catch (RuntimeException e) {
                         log.warn("NPC 기억 저장 실패 npc={}: {}", npcCode, e.getMessage()); // 대답은 그대로 준다
                     }
@@ -188,10 +210,15 @@ public class NpcChatService {
         }
     }
 
+    /** 지도에 없는 곳으로 가려 할 때 다시 물으며 덧붙이는 말 */
+    static final String NOWHERE = "(알림: 그곳은 이 섬에 없는 곳이야. 그런 곳은 못 봤다고 짧게 말하고, 갈 수 있는 다른 곳을 권해. action 은 none 으로.)";
+
     /** 대답 한 번에 남기는 문장 수 (짧은 조각은 앞뒤 문장에 붙여 센다) */
     static final int MAX_SENTENCES = 2;
     /** 같이 가자 · 따라와 같은 부탁 (이게 없으면 follow · go_to 를 하지 않는다) */
-    static final Pattern MOVE_ASK = Pattern.compile("가자|갈래|가 볼래|가볼래|가 봐|가보자|따라|같이 가|데려|안내|걷자|구경");
+    static final Pattern MOVE_ASK = Pattern.compile("가자|갈래|갈까|가\\s?볼|가\\s?보|가\\s?봐|가고\\s?싶|가요|가실|가\\s?줘|놀러|따라|데려|안내|걷자|구경|앞장");
+    /** 같이 간다는 대답 ("내가 앞장설게" · "따라와" · "같이 가자") — 이렇게 말하고 행동을 안 고른 걸 go_to 로 고친다 */
+    static final Pattern GO_SPEECH = Pattern.compile("앞장|따라와|따라 와|같이 가|가자|가 보자|가보자|출발|안내할게");
 
     /**
      * 모델 대답 다듬기. qwen3 8B 가 규칙 · 예시로도 못 고친 버릇을 코드로 막는다 (김싸피 진단 80개 기준):
@@ -199,6 +226,7 @@ public class NpcChatService {
      *   <li>인사가 아닌데 "어, 지민이야."로 시작 (7번) → 그 머리를 뗀다</li>
      *   <li>3문장 이상 (44번, 셋째 문장은 대개 엉뚱한 이야기나 되묻기) → 앞 {@value #MAX_SENTENCES}문장만</li>
      *   <li>부탁하지 않았는데 따라가거나 걸어감 (5번, "지루하다" → 경복궁) → none</li>
+     *   <li>"네는?" → "너는?"</li>
      * </ul>
      */
     static Said polish(Said said, String message, String player) {
@@ -210,6 +238,7 @@ public class NpcChatService {
                 speech = rest;
             }
         }
+        speech = speech.replaceAll("(^|\\s)네는", "$1너는"); // qwen3 가 자주 틀리는 맞춤법 ("네는?")
         List<String> parts = NpcVoiceService.sentences(speech);
         if (parts.size() > MAX_SENTENCES) {
             speech = String.join(" ", parts.subList(0, MAX_SENTENCES));
@@ -219,7 +248,46 @@ public class NpcChatService {
             action = "none";
             place = "";
         }
+        if (("none".equals(action) || "wave".equals(action)) && MOVE_ASK.matcher(message).find()
+                && placeIn(message) != null && GO_SPEECH.matcher(speech).find()) {
+            action = "go_to"; // "남산 갈까?" → "좋아, 내가 앞장설게."라고 하고 행동을 안 고르던 것 (말과 몸이 따로 놀았다)
+        }
+        if ("go_to".equals(action)) {
+            // 플레이어가 말한 곳으로만 간다: "광장시장 가자"에 독립문으로 걸어가던 것 · 말은 흥인지문인데 다른 곳을 고르던 것을 막는다
+            String asked = placeIn(message);
+            place = asked == null ? "" : asked;
+            action = asked == null ? "none" : "go_to";
+        }
         return new Said(speech, said.emotion(), action, place, said.memory());
+    }
+
+    /**
+     * 같이 가기는 두 번에 나눈다: 모델이 go_to 를 고르면 바로 걷지 않고 제안(offer)만 → 화면이 [걸어서 · 내 차 타고 · 다른 얘기]를 보여 주고,
+     * 플레이어가 고른 방법(trip)이 오면 그 명소로 go_to(걸어서) · ride(차에 같이 탐)를 한다
+     */
+    static Said trip(Said said, Trip trip) {
+        if (trip != null && trip.place() != null && NpcPersonas.PLACES.containsKey(trip.place())) {
+            return new Said(said.speech(), said.emotion(), "ride".equals(trip.mode()) ? "ride" : "go_to", trip.place(), said.memory());
+        }
+        if ("go_to".equals(said.action())) {
+            return new Said(said.speech(), said.emotion(), "offer", said.place(), said.memory());
+        }
+        return said;
+    }
+
+    /** 말에 나온 명소 id (부르는 말이 가장 긴 것부터 — "동대문디자인플라자"가 "동대문"보다 먼저). 없으면 null */
+    static String placeIn(String message) {
+        String best = null;
+        int longest = 0;
+        for (var e : NpcPersonas.PLACE_WORDS.entrySet()) {
+            for (String word : e.getValue()) {
+                if (message.contains(word) && word.length() > longest) {
+                    best = e.getKey();
+                    longest = word.length();
+                }
+            }
+        }
+        return best;
     }
 
     /**
@@ -228,12 +296,14 @@ public class NpcChatService {
      */
     ChatReply act(PlayerPrincipal me, String npcCode, String player, Said said) {
         String action = said.action(), place = "", followId = null;
-        if ("go_to".equals(action) && NpcPersonas.PLACES.containsKey(said.place())) {
+        if (("go_to".equals(action) || "offer".equals(action) || "ride".equals(action)) && NpcPersonas.PLACES.containsKey(said.place())) {
             place = said.place();
-        } else if ("follow".equals(action)) {
-            followId = stage.residentIdOf(me.playerId());
         }
-        if (("go_to".equals(action) && place.isEmpty()) || ("follow".equals(action) && followId == null)) {
+        if ("follow".equals(action) || "ride".equals(action)) {
+            followId = stage.residentIdOf(me.playerId()); // 차에 같이 타려면 그 주민이 지금 섬에 있어야 한다
+        }
+        if ((List.of("go_to", "offer", "ride").contains(action) && place.isEmpty())
+                || (("follow".equals(action) || "ride".equals(action)) && followId == null)) {
             action = "none";
         }
         // 대답마다 섬에 알린다: 행동은 모든 화면이 같이 하고, 대사는 근처 주민에게 말풍선으로 보인다 (플레이어가 한 말은 보내지 않음)
@@ -246,7 +316,7 @@ public class NpcChatService {
         msg.put("place", place);
         msg.put("follow", followId);
         msg.put("by", player);
-        msg.put("from", "follow".equals(action) ? followId : stage.residentIdOf(me.playerId()));
+        msg.put("from", "follow".equals(action) || "ride".equals(action) ? followId : stage.residentIdOf(me.playerId()));
         msg.put("say", said.speech());
         msg.put("emo", said.emotion());
         stage.announce(msg);
@@ -283,6 +353,10 @@ public class NpcChatService {
         return (m.talks() + 1) + "번째 만남 · 마지막 대화 " + ago + facts;
     }
 
+    /** 시간 · 오늘 · 주변 사람을 묻는 말 (이때만 지금 세상을 다 준다, {@link NpcScene#describe}) */
+    static final Pattern SCENE_ASK = Pattern.compile(
+            "날씨|비 와|비가|비 올|비와|눈 와|더워|더운|추워|추운|몇 시|시간|오늘|지금|아침|점심|저녁|밤|낮|요즘|사람|주민|한산|붐비|뭐 했|뭐했|뭐 해|뭐해|어디야|어디 있");
+
     /** 인사 (오랜만에 만나 기억을 꺼내기 좋은 때) */
     static final Pattern GREETING = Pattern.compile("안녕|반가|오랜만|잘 지냈|나 왔|하이|ㅎㅇ|hi|hello", Pattern.CASE_INSENSITIVE);
     /** 기억 낱말 끝의 조사 · 어미 (앞 두 글자를 비교하기 전에 뗀다) */
@@ -318,13 +392,17 @@ public class NpcChatService {
      * 기억이 아니라 대화 자체를 적은 것 ("날씨를 말했음" · "랑이에 대해 물어봤음" · "2일 전에 대화했음"). 평가에서 42번 중 5번 나와
      * 규칙만으로는 못 막아서 버린다. 상대의 자기 이야기("시험을 망쳤다고 했음")는 '~다고 했음'이라 걸리지 않는다
      */
-    static final Pattern SMALL_TALK = Pattern.compile("물어|물었|대화했|대화를 했|말했음|이야기했음|이야기를 했음|얘기했음|인사|날씨");
+    static final Pattern SMALL_TALK = Pattern.compile(
+            "물어|물었|대화했|대화를 했|말했음|이야기했음|이야기를 했음|얘기했음|인사|날씨|배고프|배가 고프|졸리|졸려|심심|고맙|고마워|덕분");
 
     /** 모델 응답 검사: JSON 객체 · speech 1~160자 · 정해진 감정 · 행동만 (모르는 감정은 neutral, 모르는 행동은 none) */
     Said parse(String npcCode, String raw) {
         JsonNode node;
         try {
-            node = json.readTree(raw == null ? "" : raw);
+            // 형식을 강제하지 않는 모델은 JSON 뒤에 특수 토큰(<|eot_id|>)을 붙이기도 해서 첫 { ~ 마지막 } 만 읽는다
+            String r = raw == null ? "" : raw;
+            int a = r.indexOf('{'), b = r.lastIndexOf('}');
+            node = json.readTree(a >= 0 && b > a ? r.substring(a, b + 1) : r);
         } catch (JacksonException e) {
             log.warn("NPC LLM 응답이 JSON 이 아님 npc={}", npcCode);
             throw unavailable();

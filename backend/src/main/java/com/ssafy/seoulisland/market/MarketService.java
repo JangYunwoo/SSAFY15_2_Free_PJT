@@ -1,5 +1,7 @@
 package com.ssafy.seoulisland.market;
 
+import com.ssafy.seoulisland.admin.AdminAuditLog;
+import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
@@ -39,10 +41,13 @@ public class MarketService {
         """;
 
     private final com.ssafy.seoulisland.mail.MailService mail;
+    private final AdminGuard admins;
+    private final AdminAuditLog audit;
     public MarketService(JdbcClient db,JsonMapper json,BusinessOperations operations,GlbValidator files,
-                         com.ssafy.seoulisland.mail.MailService mail,@Value("${app.market.fee-bps:500}") int feeBps) {
+                         com.ssafy.seoulisland.mail.MailService mail,AdminGuard admins,AdminAuditLog audit,
+                         @Value("${app.market.fee-bps:500}") int feeBps) {
         if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
-        this.db=db; this.json=json; this.operations=operations; this.files=files; this.mail=mail; this.feeBps=feeBps;
+        this.db=db; this.json=json; this.operations=operations; this.files=files; this.mail=mail; this.admins=admins; this.audit=audit; this.feeBps=feeBps;
     }
 
     private Map<String,Object> row(String sql,Object... args) {
@@ -57,7 +62,7 @@ public class MarketService {
             .param(account).query(UUID.class).optional().orElseThrow(()->new ApiProblem(401,"AUTH_REQUIRED","플레이어를 찾을 수 없습니다."));
     }
     private void admin(UUID account) {
-        if (!exists("SELECT EXISTS(SELECT 1 FROM accounts WHERE id=? AND role='ADMIN' AND status='ACTIVE')",account))
+        if (!admins.isActiveAdmin(account))
             throw new ApiProblem(403,"ADMIN_REQUIRED","관리자 권한이 필요합니다.");
     }
     private Map<String,Object> view(Map<String,Object> raw) {
@@ -328,7 +333,7 @@ public class MarketService {
         UUID actor=player(account,false); var v=version(versionId,false);
         boolean listed="APPROVED".equals(v.get("moderation_status"))
             && exists("SELECT EXISTS(SELECT 1 FROM market_listings WHERE design_version_id=? AND status='ACTIVE')",versionId);
-        boolean isAdmin=exists("SELECT EXISTS(SELECT 1 FROM accounts WHERE id=? AND role='ADMIN' AND status='ACTIVE')",account);
+        boolean isAdmin=admins.isActiveAdmin(account);
         if(!listed && !actor.equals(v.get("creator_player_id")) && !isAdmin
                 && !exists("SELECT EXISTS(SELECT 1 FROM asset_licenses WHERE player_id=? AND design_version_id=?)",actor,versionId))
             throw new ApiProblem(404,"NOT_FOUND","미리보기를 찾을 수 없습니다.");
@@ -339,7 +344,7 @@ public class MarketService {
 
     public byte[] artifact(UUID account,UUID versionId) {
         UUID actor=player(account,false); var v=version(versionId,false);
-        boolean isAdmin=exists("SELECT EXISTS(SELECT 1 FROM accounts WHERE id=? AND role='ADMIN' AND status='ACTIVE')",account);
+        boolean isAdmin=admins.isActiveAdmin(account);
         if(!actor.equals(v.get("creator_player_id")) && !isAdmin) {
             if(!exists("SELECT EXISTS(SELECT 1 FROM asset_licenses WHERE player_id=? AND design_version_id=?)",actor,versionId))
                 throw new ApiProblem(403,"LICENSE_REQUIRED","사용권이 필요합니다.");
@@ -387,6 +392,7 @@ public class MarketService {
         return operations.execute(actor,"MARKET_PROVISION",key,owner+":"+templateId,201,op->{
             row("SELECT id FROM players WHERE id=?",owner); row("SELECT id FROM design_templates WHERE id=? AND enabled=true",templateId);
             UUID id=UUID.randomUUID(); update("INSERT INTO design_targets(id,player_id,template_id) VALUES(?,?,?)",id,owner,templateId);
+            audit.record(actor,"DESIGN_TARGET_PROVISION","PLAYER",owner,"디자인 대상 지급: "+templateId,Map.of("templateId",templateId,"targetId",id));
             return Map.of("id",id,"playerId",owner,"templateId",templateId);
         });
     }
@@ -429,6 +435,7 @@ public class MarketService {
             update("UPDATE design_versions SET moderation_status=? WHERE id=?",next,versionId);
             reviewed((UUID)v.get("creator_player_id"),String.valueOf(v.get("title")),next,input.reason().strip(),versionId,op);
             if(input.reportId()!=null) update("UPDATE content_reports SET status='RESOLVED' WHERE id=?",input.reportId());
+            audit.record(actor,"DESIGN_MODERATE","DESIGN_VERSION",versionId,input.reason().strip(),Map.of("from",before,"to",next));
             // ETag도 갱신해 정지/복원 중의 오래된 결제를 막는다.
             update("UPDATE market_listings SET listing_version=listing_version+1 WHERE design_version_id=? AND status='ACTIVE'",versionId);
             return view(version(versionId,false));

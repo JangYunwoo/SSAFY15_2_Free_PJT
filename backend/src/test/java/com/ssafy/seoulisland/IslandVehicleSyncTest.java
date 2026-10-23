@@ -164,25 +164,25 @@ class IslandVehicleSyncTest {
 
         // 산 모델만 적용된다 (서버가 소유 확인)
         jdbc.update("UPDATE players SET coin_balance = 100000 WHERE id = ?::uuid", a.id());
-        Res bought = api().sendWithHeaders("POST", "/api/v1/me/vehicle-models/suv-rare/purchase", null,
+        Res bought = api().sendWithHeaders("POST", "/api/v1/me/vehicle-models/super-italia/purchase", null,
                 Map.of("Idempotency-Key", java.util.UUID.randomUUID().toString(), "Cookie", a.session()));
         assertThat(bought.status()).as("구매: %s", bought.body()).isEqualTo(201);
         Res applied = api().send("PUT", "/api/v1/me/vehicles/" + a.assetId() + "/model",
-                Map.of("modelCode", "suv-rare"), a.session());
+                Map.of("modelCode", "super-italia"), a.session());
         assertThat(applied.status()).as("적용: %s", applied.body()).isEqualTo(200);
 
         JsonNode v = cb.await("vehicle");
         assertThat(v.path("id").stringValue()).isEqualTo(aid);
         assertThat(v.path("v").path("vehicleAssetId").stringValue()).isEqualTo(a.assetId());
-        assertThat(v.path("v").path("tpl").path("bodyClass").stringValue()).isEqualTo("SUV");
-        assertThat(v.path("v").path("tpl").path("grade").stringValue()).isEqualTo("RARE");
+        assertThat(v.path("v").path("tpl").path("bodyClass").stringValue()).isEqualTo("SPORTS");
+        assertThat(v.path("v").path("tpl").path("grade").stringValue()).isEqualTo("ELITE");
         assertThat(v.path("v").path("tpl").path("code").stringValue()).isEqualTo("seoul-car");
 
         // 늦게 들어온 C 도 같은 차종으로 본다
         Client cc = open(member().session());
         cc.send(hello(null, null));
         JsonNode late = find(cc.await("welcome").path("players"), aid);
-        assertThat(late.path("v").path("tpl").path("bodyClass").stringValue()).isEqualTo("SUV");
+        assertThat(late.path("v").path("tpl").path("bodyClass").stringValue()).isEqualTo("SPORTS");
     }
 
     @Test

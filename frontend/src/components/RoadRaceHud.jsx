@@ -16,6 +16,7 @@ export default function RoadRaceHud({ engine }) {
           <b>🏁 {r.name}</b>
           <span>체크포인트 {r.cp}/{r.cps}</span>
           <span>⏱ {r.time.toFixed(1)}초 · 남은 {Math.ceil(r.left)}초</span>
+          {r.remain != null && <span className="road-race-next">{r.last ? '🏁 결승까지' : `➜ ${r.cp + 1}번까지`} <b>{r.remain}m</b> · 바닥 화살표를 따라 차도로</span>}
           {r.phase === 'countdown' && <div className="road-race-cd">{r.countdown || '출발!'}</div>}
           {r.warn && <div className={`road-race-warn${r.off ? ' bad' : ''}`}>{r.warn}</div>}
         </div>

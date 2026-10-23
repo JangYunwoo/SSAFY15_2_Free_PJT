@@ -1,0 +1,39 @@
+import { useUi } from '../game/ui.js';
+
+// 🚗 친구 차 같이 타기 (game/rideAlong.js)
+//  운전자: 타고 싶다는 요청 카드(Y 수락 · N 거절, 15초) · 조수석에 탄 친구 + 내려 주기
+//  동승자: 누구 차에 타고 있는지 + 내리기 · 요청 보낸 사람: 기다리는 중 + 취소
+export default function CarRidePanel({ engine }) {
+  const v = useUi((s) => s.carRide);
+  const ride = engine?.ride;
+  if (!v || !ride) return null;
+  return (
+    <div className="car-ride" id="carRide">
+      {v.req && (
+        <div className="car-ride-req panel" role="alertdialog" aria-label={`${v.req.name}님의 동승 요청`} key={v.req.req}>
+          <b>🚗 {v.req.name}님이 타고 싶어 해요</b>
+          <div className="btn-row">
+            <button type="button" className="btn small green" onClick={() => ride.answer(true)}>수락 (Y)</button>
+            <button type="button" className="btn small" onClick={() => ride.answer(false)}>거절 (N)</button>
+          </div>
+          <i className="car-ride-timer" style={{ animationDuration: `${v.req.ttl || 15}s` }} aria-hidden="true" />
+        </div>
+      )}
+      {v.driver && (
+        <div className="pill car-ride-pill">🚗 {v.driverName}님 차에 타는 중
+          <button type="button" className="btn small" onClick={() => ride.leave()}>내리기 (E)</button>
+        </div>
+      )}
+      {v.rider && (
+        <div className="pill car-ride-pill">👥 {v.riderName}님이 같이 타고 있어요
+          <button type="button" className="btn small" onClick={() => ride.leave()}>내려 주기</button>
+        </div>
+      )}
+      {v.asking && !v.driver && (
+        <div className="pill car-ride-pill">🙋 {v.asking}님에게 물어보는 중…
+          <button type="button" className="btn small" onClick={() => ride.cancel()}>취소</button>
+        </div>
+      )}
+    </div>
+  );
+}
