@@ -305,7 +305,7 @@ public class DesignMarketService {
         return RgbaImages.sha256(b.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    /** V75 전에 올린 판매 글은 지문이 비어 있다 → 판매 등록 때 채운다 (한 번 채우면 다시 할 일 없음) */
+    /** 디자인 지문 마이그레이션 전에 올린 판매 글은 지문이 비어 있다 → 판매 등록 때 채운다 (한 번 채우면 다시 할 일 없음) */
     private void fillLegacyFingerprints() {
         db.sql("""
                 SELECT l.id, s.data_json::text AS data FROM design_listings l
