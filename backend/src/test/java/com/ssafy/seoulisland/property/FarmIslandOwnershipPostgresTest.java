@@ -39,7 +39,7 @@ class FarmIslandOwnershipPostgresTest {
     UUID parcel(String code) {
         return db.sql("SELECT id FROM property_parcels WHERE parcel_code=?").param(code).query(UUID.class).single();
     }
-    // V65 부터 농장섬 전체는 새로 팔지 않는다. 이미 산 주민의 흐름(농사 · 무료 택시 · 판매)을 보려고 이 테스트 동안만 다시 연다
+    // V68 부터 농장섬 전체는 새로 팔지 않는다. 이미 산 주민의 흐름(농사 · 무료 택시 · 판매)을 보려고 이 테스트 동안만 다시 연다
     @org.junit.jupiter.api.BeforeEach void reopenLegacyIslandSale() { db.sql("UPDATE property_parcels SET sale_status='AVAILABLE' WHERE parcel_code='FARMISLAND'").update(); }
     @org.junit.jupiter.api.AfterEach void closeLegacyIslandSale() { db.sql("UPDATE property_parcels SET sale_status='DISABLED' WHERE parcel_code='FARMISLAND'").update(); }
     UUID buy(UUID a) {

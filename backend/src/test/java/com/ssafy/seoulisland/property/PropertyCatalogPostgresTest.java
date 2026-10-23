@@ -23,7 +23,7 @@ class PropertyCatalogPostgresTest {
     @Autowired PropertyEconomyService economy;
     @Autowired PropertyService properties;
     @Autowired PropertyDevelopment development;
-    // V65 부터 지도에 건물이 없는 카탈로그 매물(정원 · 북촌 · 한남 주택, 하늘아파트 302 · 501호, 강남 리프 오피스텔)은 새로 팔지 않는다.
+    // V68 부터 지도에 건물이 없는 카탈로그 매물(정원 · 북촌 · 한남 주택, 하늘아파트 302 · 501호, 강남 리프 오피스텔)은 새로 팔지 않는다.
     //  이미 산 주민이 쓰는 그 매물의 가격 · 수익 · 판매 규칙을 그대로 검사하려고 테스트 트랜잭션 안에서만 다시 연다 (끝나면 되돌아감)
     static final String UNPLACED = "('GARDEN-HOME','BUKCHON-HOME','HANNAM-HOME','JONGNO-302','JONGNO-501','GANGNAM-OFFICE-601','GANGNAM-OFFICE-602')";
     @org.junit.jupiter.api.BeforeEach void reopenUnplacedCatalogForThisTest() { db.sql("UPDATE property_parcels SET sale_status='AVAILABLE' WHERE parcel_code IN " + UNPLACED).update(); }
@@ -92,7 +92,7 @@ class PropertyCatalogPostgresTest {
         assertThat(economy.parcels(a).toString()).doesNotContain("propertyClass=FARMLAND","FARMISLAND-F01");
         assertThatThrownBy(()->buy(a,"NODEUL-FARM")).isInstanceOf(ApiProblem.class);
         assertThatThrownBy(()->buy(a,"FARMISLAND-F01")).isInstanceOf(ApiProblem.class);
-        assertThatThrownBy(()->buy(a,"FARMISLAND")).as("V65: 섬 전체는 새로 팔지 않음").isInstanceOf(ApiProblem.class);
+        assertThatThrownBy(()->buy(a,"FARMISLAND")).as("V68: 섬 전체는 새로 팔지 않음").isInstanceOf(ApiProblem.class);
         // 이미 산 주민의 흐름을 보려고 이 테스트 동안만 다시 연다
         db.sql("UPDATE property_parcels SET sale_status='AVAILABLE' WHERE parcel_code='FARMISLAND'").update();
         try {

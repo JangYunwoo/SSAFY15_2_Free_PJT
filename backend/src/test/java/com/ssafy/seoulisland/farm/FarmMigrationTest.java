@@ -72,14 +72,14 @@ class FarmMigrationTest {
             assertThat((Long) r.get("history")).as("V44 트리거가 시세 이력을 남김").isGreaterThanOrEqualTo(1);
         }
         Map<String, Object> config = jdbc.queryForMap("SELECT * FROM property_class_configs WHERE property_class = 'FARM'");
-        assertThat(config.get("display_name")).as("V65: 농장 빌딩 텃밭").isEqualTo("텃밭");
+        assertThat(config.get("display_name")).as("V68: 농장 빌딩 텃밭").isEqualTo("텃밭");
         assertThat(config.get("income_per_minute")).isEqualTo(0L);
         assertThat(config.get("maintenance_per_minute")).isEqualTo(0L);
         assertThat(config.get("garage_slots")).isEqualTo(0);
     }
 
     @Test
-    void v65_starts_the_farm_tower_without_the_retired_island_plots_and_stops_selling_the_whole_island() {
+    void v68_starts_the_farm_tower_without_the_retired_island_plots_and_stops_selling_the_whole_island() {
         assertThat(jdbc.queryForObject("""
             SELECT count(*) FROM farm_lots fl JOIN property_parcels pp ON pp.id = fl.parcel_id WHERE pp.parcel_code LIKE 'FARMISLAND-F%'""", Long.class))
             .as("V58 에서 환불로 끝난 섬 텃밭 8개는 빌딩 번호를 받지 않음").isZero();
@@ -98,7 +98,7 @@ class FarmMigrationTest {
     }
 
     @Test
-    void v65_stops_selling_housing_that_has_no_building_on_the_map() {
+    void v68_stops_selling_housing_that_has_no_building_on_the_map() {
         List<Map<String, Object>> rows = jdbc.queryForList("""
             SELECT parcel_code, sale_status FROM property_parcels WHERE property_class IN ('HOME','APARTMENT','OFFICETEL') ORDER BY parcel_code""");
         Map<String, String> status = new java.util.TreeMap<>();

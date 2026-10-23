@@ -4,7 +4,7 @@ import { RESIDENCE_UNIT_BY_CODE } from '../data/residences.js';
 // separately because this view does not load bank debt or vehicle resale values.
 export const PROPERTY_CATEGORIES = { HOME: '주택', APARTMENT: '아파트', OFFICETEL: '오피스텔', FARM: '텃밭' };
 
-// 텃밭(FARM): 농장 빌딩 텃밭(FARMTOWER-*)과 예전에 산 농장섬 전체(FARMISLAND, V65 부터 새로 팔지 않음).
+// 텃밭(FARM): 농장 빌딩 텃밭(FARMTOWER-*)과 예전에 산 농장섬 전체(FARMISLAND, V68 부터 새로 팔지 않음).
 //  빈 텃밭은 한 칸씩 팔지 않고 부동산 창의 [텃밭 분양] 탭에서 분양받는다 (RealtyShop.jsx · docs/designs/farming-mvp.md §5-1)
 export const isFarmTowerLot = (p) => p?.propertyClass === 'FARM' && String(p.parcelCode || '').startsWith('FARMTOWER-');
 

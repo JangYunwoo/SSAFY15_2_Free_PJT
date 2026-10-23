@@ -9,7 +9,7 @@ export const EXTERIOR_NAMES = { FARM:'농장 빌딩 텃밭',FARM_ISLAND:'농장�
 export function makePropertyExterior(style = 'HANOK') {
   const m = new Merger();
   if (style === 'FARM_ISLAND') {
-    // 같은 섬 데이터로 선착장과 농장 빌딩을 축소 표시한다 (섬 밭 8구역은 V65 에서 농장 빌딩으로 옮김).
+    // 같은 섬 데이터로 선착장과 농장 빌딩을 축소 표시한다 (섬 밭 8구역은 V68 에서 농장 빌딩으로 옮김).
     const scale = .075;
     m.box(5.8,.07,5.4,'#9bc9ca',0,-.16,0);
     m.sphere(1,'#d9c99c',0,-.1,0,FARM_ISLAND.rx*scale,.18,FARM_ISLAND.rz*scale);
