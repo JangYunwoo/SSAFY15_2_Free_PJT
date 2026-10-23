@@ -265,7 +265,9 @@ class NpcRelay implements NpcLlm {
         if ("chat".equals(job.kind())) {
             m.put("model", props.model());
             m.put("keepAlive", props.keepAlive());
-            m.put("format", OllamaNpcLlm.FORMAT);
+            if (OllamaNpcLlm.structured(props.model())) {
+                m.put("format", OllamaNpcLlm.FORMAT);
+            }
             m.put("options", OllamaNpcLlm.OPTIONS);
         }
         m.putAll(job.body());

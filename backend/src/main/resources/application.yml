@@ -255,7 +255,7 @@ app:
     # direct: 이 서버 PC 의 Ollama 를 직접 부름 (로컬 개발) · relay: GPU PC 의 npc-relay/relay.py 가 질문을 가져가 답함 (EC2)
     mode: ${NPC_MODE:direct}
     ollama-url: ${NPC_OLLAMA_URL:http://127.0.0.1:11434}
-    model: ${NPC_MODEL:qwen3:8b}
+    model: ${NPC_MODEL:hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M}
     timeout: ${NPC_TIMEOUT:30s}
     chat-limit: ${NPC_CHAT_LIMIT:20}
     chat-window: ${NPC_CHAT_WINDOW:1m}

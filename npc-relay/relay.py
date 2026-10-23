@@ -135,7 +135,9 @@ class Relay:
     def chat(self, job: dict) -> dict:
         """서버가 준 그대로 Ollama /api/chat 을 부른다 (생각 모드 끔 · JSON 모양 강제)"""
         body = {"model": job["model"], "stream": False, "think": False, "keep_alive": job.get("keepAlive", "24h"),
-                "format": job["format"], "options": job["options"], "messages": job["messages"]}
+                "options": job["options"], "messages": job["messages"]}
+        if job.get("format"):  # 형식을 강제하지 못하는 모델(Kanana)은 서버가 format 을 안 보낸다
+            body["format"] = job["format"]
         status, res = post(f"{self.ollama}/api/chat", body, {}, ANSWER_TIMEOUT)
         if status != 200 or not res:
             raise RuntimeError(f"Ollama 응답 코드 {status}")

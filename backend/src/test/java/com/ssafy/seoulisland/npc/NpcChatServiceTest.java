@@ -137,6 +137,13 @@ class NpcChatServiceTest {
     }
 
     @Test
+    @DisplayName("JSON 뒤에 특수 토큰이 붙어도(형식을 강제하지 않는 모델) 대답을 읽는다")
+    void parsesJsonWithTrailingToken() {
+        NpcChatService s = service(new FakeLlm(m -> "{\"emotion\":\"happy\",\"action\":\"none\",\"place\":\"\",\"speech\":\"응, 좋아.\",\"memory\":\"\"}<|eot_id|>"), true, 20);
+        assertThat(s.chat(ME, "rangi", say("같이 놀자")).speech()).isEqualTo("응, 좋아.");
+    }
+
+    @Test
     @DisplayName("질문(?로 끝남)에는 기억을 남기지 않는다 (NPC 자기 이야기를 플레이어 기억으로 적던 문제)")
     void noMemoryOnQuestions() {
         FakeMemory memory = new FakeMemory();
