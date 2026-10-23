@@ -18,7 +18,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 import com.ssafy.seoulisland.support.S3MockInitializer;
 
 /**
- * 내가 만든 것 보관함(V68) 확인. 그림 초안 · 총 그림 · 카트 서킷을 브라우저 대신 {@code /api/v1/me/creations} 에 저장한다.
+ * 내가 만든 것 보관함(V69) 확인. 그림 초안 · 총 그림 · 카트 서킷을 브라우저 대신 {@code /api/v1/me/creations} 에 저장한다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")

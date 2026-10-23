@@ -17,7 +17,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 내가 만든 것(그림 초안 · 서바이벌 총 그림 · 카트 서킷) 보관 (V68 player_creations).
+ * 내가 만든 것(그림 초안 · 서바이벌 총 그림 · 카트 서킷) 보관 (V69 player_creations).
  *
  * <p>칸(slot) 단위로 통째로 교체한다. 종류마다 보관 개수가 정해져 있고, 넘치면 가장 오래 고친 것부터 지운다
  * (예전 브라우저 보관함이 최근 20개만 남기던 것과 같다). 같은 플레이어의 저장은 {@code players} 행 잠금으로 줄 세운다.
