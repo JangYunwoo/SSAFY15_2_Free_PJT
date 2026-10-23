@@ -138,9 +138,14 @@ export class IslandNet {
         break;
       }
       case 'bye':
-        this.kicked = m.reason === 'duplicate' || m.reason === 'full';
-        toast(m.message);
+        this.kicked = m.reason === 'duplicate' || m.reason === 'full' || m.reason === 'maintenance';
+        if (m.reason === 'maintenance') globalThis.dispatchEvent?.(new Event('seoulisland:maintenance'));
+        else toast(m.message);
         break;
+      // 📢 운영 공지 · 배너 · 점검 (관리자 콘솔)
+      case 'announce': toast(`📢 ${m.title}${m.body ? ` · ${m.body}` : ''}`); break;
+      case 'banner': ui.set({ banner: m.banner?.cancelled ? null : m.banner }); break;
+      case 'maintenance': ui.set({ maintenance: m.maintenance?.active ? m.maintenance : null }); break;
       default:
         // 🏗️ 협동 건설 퀘스트: 판 상황판 coop · 거부 coop.denied · 보상 coop.reward · 완공도 coop.site · 모집 coop.recruit
         if (typeof m.t === 'string' && m.t.startsWith('coop')) this.on.coop?.(m);
