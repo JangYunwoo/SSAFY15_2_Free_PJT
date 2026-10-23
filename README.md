@@ -39,6 +39,8 @@ npm run dev
 
 알파테스트에서는 **로컬 서버를 켜면 차량 3D 생성이 반드시 내 PC 의 NVIDIA GPU 에서 돌아야 해요.** 그래서 local 프로필로 백엔드를 켜면(`./gradlew bootRun` 이든 IntelliJ 실행 버튼이든) AI Worker(그림 → 3D 차, Hunyuan3D-2mv)를 같이 켜고, 백엔드를 끄면 같이 꺼요. 끄는 스위치는 없어요. Docker 와 백엔드를 한 번에: `./scripts/dev.sh`.
 
+`.env` 에 `NPC_RELAY_SERVER=https://<배포 서버>` 가 있으면 [NPC 릴레이](npc-relay/README.md)도 같이 켜져서, 로컬 서버가 켜져 있는 동안 **배포 서버의 랑이 · 몽실 사장도 이 PC 의 Ollama · npc-voice 로 대답해요.** 이쪽은 선택이라 못 떠도 로컬 서버는 그대로 돌아요.
+
 서버는 웹 서버를 열기 전에 아래를 모두 확인하고, **하나라도 안 되면 fake(박스 차)로 대신하지 않고 한국어 오류와 해결 방법을 출력한 뒤 기동을 멈춰요.**
 
 | 확인 | 준비 방법 |

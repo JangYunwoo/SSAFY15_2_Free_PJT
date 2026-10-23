@@ -25,7 +25,9 @@
    NPC_RELAY_SERVER=https://<EC2 게임 서버 주소>
    ```
 
-3. 켜기:
+3. 켜기: **로컬 서버를 켜면 같이 켜져요** (`./gradlew bootRun` · IntelliJ, local 프로필 — `LocalNpcRelayLauncher`). 서버를 끄면 같이 꺼져요.
+   `NPC_RELAY_SERVER` 가 비어 있으면 안 켜고, 릴레이가 멈춰도(401 등) 로컬 서버는 그대로 돌아요. Python 이 다른 곳이면 `.env` 에 `NPC_RELAY_PYTHON`.
+   서버 없이 릴레이만 켜려면:
 
    ```bash
    py -3.11 npc-relay/relay.py      # macOS/Linux: python3 npc-relay/relay.py
