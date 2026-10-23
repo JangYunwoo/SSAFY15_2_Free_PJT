@@ -13,6 +13,6 @@ export function buildSubway(world) {
     const a = plan.stationAnchors.find((s) => s.id === st.id);
     if (!a) throw new Error(`${st.name}역이 교통 계획에 없음`);
     // x, z = 승강장 가운데 · exit = 내리면 서는 곳(선로 반대쪽, 도로가 닿는 출구)
-    return { ...st, x: a.platformX, z: a.platformZ, exit: [a.exitX, a.exitZ], side: a.side, sample: a.sample };
+    return { ...st, x: a.platformX, z: a.platformZ, h: a.platformH || 0, exit: [a.exitX, a.exitZ], side: a.side, sample: a.sample };
   });
 }

@@ -66,7 +66,7 @@ test('driving the water taxi at the piers slides past them without overlapping o
     const edges = [r.water[0], ...r.rows, r.water[1]], targets = [...r.rows, ...edges.slice(1).map((z, i) => (edges[i] + z) / 2)];
     for (const zT of targets) for (const dz of [-0.6, 0, 0.6]) for (const dir of [1, -1]) for (const tilt of [0, 0.25, -0.25]) {
       const start = { x: dir > 0 ? r.x0 - 8 : r.x1 + 8, z: zT + dz, heading: Math.atan2(dir, 0) + tilt, v: V };
-      if (!nav(start.x, start.z)) continue;
+      if (!nav(start.x, start.z) || pierHit(piers, start.x, start.z, start.heading)) continue; // 출발 자리가 옆 트램 철교 기둥이면 뺌
       const crossed = (b) => (dir > 0 ? b.x > r.x1 + 1 : b.x < r.x0 - 1);
       if (!crossed(drive(start, [], false))) continue; // 기둥이 없어도 강가에 막히는 길은 뺌
       const b = drive(start, piers, true);
