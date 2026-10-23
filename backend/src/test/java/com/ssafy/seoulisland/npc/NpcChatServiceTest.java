@@ -173,6 +173,11 @@ class NpcChatServiceTest {
         ChatReply ride = walk.chat(ME, "rangi", new ChatRequest("내 차 타고 같이 가자", List.of(), null, new NpcChatService.Trip("namsan", "ride")));
         assertThat(ride.action()).isEqualTo("ride");
         assertThat(ride.followId()).isNotNull();
+        // 고른 뒤 모델이 다시 go_to 를 골라도 '없는 곳' 재질문을 하지 않는다 ("내 차 타고 같이 가자"엔 명소 이름이 없을 수 있음)
+        FakeLlm again = new FakeLlm(m -> reply("happy", "go_to", "namsan", "좋아, 옆자리 탈게!"));
+        ChatReply rideAgain = service(again, true, 20).chat(ME, "rangi", new ChatRequest("내 차 타고 같이 가자", List.of(), null, new NpcChatService.Trip("namsan", "ride")));
+        assertThat(rideAgain.action()).isEqualTo("ride");
+        assertThat(again.calls).hasSize(1);
         ChatReply nowhere = walk.chat(ME, "rangi", new ChatRequest("가자", List.of(), null, new NpcChatService.Trip("busan", "walk")));
         assertThat(nowhere.action()).isEqualTo("none"); // 지도에 없는 곳은 무시
 

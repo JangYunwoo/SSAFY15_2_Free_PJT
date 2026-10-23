@@ -179,7 +179,7 @@ public class NpcChatService {
             }
             try {
                 Said said = parse(npcCode, raw);
-                if ("go_to".equals(said.action()) && placeIn(message) == null && attempt < MAX_ATTEMPTS) {
+                if ("go_to".equals(said.action()) && placeIn(message) == null && req.trip() == null && attempt < MAX_ATTEMPTS) {
                     // 지도에 없는 곳(광장시장 등)으로 가자는 말에 따라나서려 하면 한 번 더 묻는다 ("흥인지문 쪽에서 만나자"처럼 가는 척하던 문제)
                     messages = new ArrayList<>(messages);
                     messages.add(new Message("assistant", raw));

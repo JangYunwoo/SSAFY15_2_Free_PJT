@@ -2446,8 +2446,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const d = dialog;
       if (!d?.talk || d.thinking || !d.trip) return;
       const place = d.trip.place;
-      if (how === 'walk') api.npcSay('좋아, 걸어서 같이 가자', { place, mode: 'walk' });
-      else if (how === 'ride') api.npcSay('내 차 타고 같이 가자', { place, mode: 'ride' });
+      const name = (world.interactables.find((i) => i.at === place)?.name || '').replace(/ \(.+\)$/, ''); // 어디로 가는지 말에 넣어야 엉뚱한 곳을 말하지 않음
+      const to = name ? `${name}까지 ` : '';
+      if (how === 'walk') api.npcSay(`좋아, ${to}걸어서 같이 가자`, { place, mode: 'walk' });
+      else if (how === 'ride') api.npcSay(`내 차 타고 ${to}같이 가자`, { place, mode: 'ride' });
       else api.npcSay('아니, 다른 얘기 하자');
     },
     // 🎤 한 번 누르면 듣기 시작, 다시 누르면(또는 8초 뒤) 글로 바꿔 npcSay
