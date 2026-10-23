@@ -40,6 +40,7 @@ function signboard(add, text, { w = 3.0, h = 0.6, bg = '#fff6dc', fg = '#6b4f2e'
 }
 
 // Blender 외관에서도 기존 가게 내부와 돌아올 위치를 연결한다.
+//  dx·dz 는 배율 전 값 (l.door 는 이미 배율이 곱해져 있어 넘기면 두 번 커짐) · 모델 현관 바로 앞에 둬야 입구에 서서 잡힘
 function registerDoor(world, l, shop, label, dx, dz) {
   const s = l.scale || 1; // 랜드마크 크기 배율 (landmarkSites.js)
   const it = { x: l.x + dx * s, z: l.z + dz * s, r: 1.5, label, kind: 'shop', shop, ret: [l.x + dx * s, l.z + dz * s + 0.8] };
@@ -104,7 +105,7 @@ function stripeTex(a, b) {
 export const SHOP_BUILDERS = {
   noryangjin(ctx) {
     addBuildingAsset(ctx, 'noryangjin');
-    registerDoor(ctx.world, ctx.l, 'noryangjin', '노량진 수산시장 들어가기', ...ctx.l.door);
+    registerDoor(ctx.world, ctx.l, 'noryangjin', '노량진 수산시장 들어가기', 0, 1.67); // 가운데(C) 출입구 앞 광장
     ctx.sign('노량진수산시장', '노량진수산시장 (동작구)', ['활어 판매장과 2층 전망 통로를 둘러보세요.\n입구의 낚시 안내소에서 한강 낚시 부두도 안내해 드려요.'], -3.5, 2);
   },
   // ── 성동구: 성수동 편집샵 (빨간 벽돌 창고 카페 느낌) ──
@@ -123,7 +124,7 @@ export const SHOP_BUILDERS = {
   clinic(ctx) {
     const { sign, world, l } = ctx;
     addBuildingAsset(ctx, 'clinic');
-    registerDoor(world, l, 'clinic', '성형외과 들어가기', -0.37, 2.6);
+    registerDoor(world, l, 'clinic', '성형외과 들어가기', -0.37, 1.63); // 모델 현관 앞 돌계단
     sign('뷰티 성형외과', '뷰티 성형외과 (강남구)', ['강남의 성형외과예요.\n여기서만 파는 눈·코·입으로 새 얼굴이 될 수 있어요.'], -2.9, D / 2 + 0.9);
   },
   // ── 마포구: 모던 외관의 홍대 미용실 · 빙글빙글 이발소 기둥 ──
@@ -159,7 +160,7 @@ export const SHOP_BUILDERS = {
   cardealer(ctx) {
     const { sign, world, l } = ctx;
     addBuildingAsset(ctx, 'cardealer');
-    registerDoor(world, l, 'cardealer', '자동차 매장 들어가기', ...l.door);
+    registerDoor(world, l, 'cardealer', '자동차 매장 들어가기', -1.615, 1.93); // 모델 왼쪽 로비 계단 앞
     sign('자동차 매장', '부릉부릉 자동차 매장 (노원구)', ['운전면허시험장 옆 VOVOL 전시장이에요.\n주민들이 직접 그린 자동차 디자인을 사고팔 수 있어요.'], -3.6, D / 2 + 0.9);
   },
   // ── 종로구: 흥인지문 옆 내 집 (분홍 지붕 · 굴뚝 · 우체통) ──
