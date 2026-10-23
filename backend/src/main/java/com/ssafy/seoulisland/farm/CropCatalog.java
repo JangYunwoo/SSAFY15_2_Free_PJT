@@ -38,8 +38,16 @@ public class CropCatalog {
         public int[] stages() { return stageSeconds.stream().mapToInt(Integer::intValue).toArray(); }
     }
 
-    /** 확장 가격 = expandPriceUnit × (지금 칸 수 − basePlots + expandStep) — 4칸 기준 400 · 800 · 1200 · 1600. */
-    public record FarmRules(int basePlots, int maxPlots, int expandStep, long expandPriceUnit) {
+    /**
+     * 확장 가격 = expandPriceUnit × (지금 칸 수 − basePlots + expandStep) — 4칸 기준 400 · 800 · 1200 · 1600.
+     * lotPrice: 농장 빌딩 텃밭 분양가 · lotsPerFloor: 빌딩 한 층의 텃밭 수 (프론트 층 배치와 같은 값)
+     */
+    public record FarmRules(int basePlots, int maxPlots, int expandStep, long expandPriceUnit, long lotPrice, int lotsPerFloor) {
+        /** 텃밭 번호(1부터) → 층(1부터) */
+        public int floorOf(int lotNo) { return (lotNo - 1) / lotsPerFloor + 1; }
+        /** 텃밭 번호 → 그 층에서 몇 번째(1부터) */
+        public int indexOnFloor(int lotNo) { return (lotNo - 1) % lotsPerFloor + 1; }
+
         public boolean canExpand(int plots) { return plots + expandStep <= maxPlots; }
 
         public long expandPrice(int plots) {
@@ -68,11 +76,14 @@ public class CropCatalog {
 
     CropCatalog(JsonNode root) {
         JsonNode f = root.path("farm");
-        rules = new FarmRules(f.path("basePlots").asInt(0), f.path("maxPlots").asInt(0), f.path("expandStep").asInt(0), f.path("expandPriceUnit").asLong(0));
+        rules = new FarmRules(f.path("basePlots").asInt(0), f.path("maxPlots").asInt(0), f.path("expandStep").asInt(0), f.path("expandPriceUnit").asLong(0),
+                f.path("lotPrice").asLong(0), f.path("lotsPerFloor").asInt(0));
         check(rules.basePlots() >= 1, "farm.basePlots 는 1 이상이어야 해요");
         check(rules.maxPlots() >= rules.basePlots() && rules.maxPlots() <= MAX_PLOTS_LIMIT, "farm.maxPlots 는 basePlots ~ " + MAX_PLOTS_LIMIT + " 사이여야 해요");
         check(rules.expandStep() >= 1 && (rules.maxPlots() - rules.basePlots()) % rules.expandStep() == 0, "farm.expandStep 으로 maxPlots 에 딱 닿아야 해요");
         check(rules.expandPriceUnit() > 0, "farm.expandPriceUnit 은 0 보다 커야 해요");
+        check(rules.lotPrice() > 0, "farm.lotPrice 는 0 보다 커야 해요");
+        check(rules.lotsPerFloor() >= 1 && rules.lotsPerFloor() <= 16, "farm.lotsPerFloor 는 1 ~ 16 이어야 해요");
 
         check(root.path("crops").isArray() && !root.path("crops").isEmpty(), "crops 가 비어 있어요");
         for (JsonNode n : root.path("crops")) {

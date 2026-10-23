@@ -26,4 +26,9 @@ class IslandNpcStage implements NpcStage {
     public String residentIdOf(UUID playerId) {
         return island.residentIdOf(playerId);
     }
+
+    @Override
+    public int population() {
+        return island.joinedCount();
+    }
 }

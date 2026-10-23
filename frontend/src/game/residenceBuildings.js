@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Merger, vcMat } from './city.js';
 import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
-import { RESIDENCES, RESIDENCE_UNIT_BY_CODE, residenceType, residencePoint, residenceBounds, residenceDoor, residenceUnits } from '../data/residences.js';
+import { RESIDENCES, RESIDENCE_UNIT_BY_CODE, RESIDENCE_SCALE, residenceType, residencePoint, residenceBounds, residenceDoor, residenceUnits } from '../data/residences.js';
 
 const BASE = 0.14;          // 바닥판 두께 (층은 이 위부터)
 const GLASS = '#bfe3f2';    // 창 (Merger.pane: 밤에 불이 켜짐)
@@ -69,9 +69,20 @@ function houseDetail(m, q, w, d, H, look) {
   }
 }
 
+// 앞마당 (모델 단위, 정면 앞 yard 깊이): 잔디 + 낮은 나무 울타리(양옆·앞) + 대문 자리는 비움 + 디딤돌 길
+function houseYard(m, q, w, d, yard) {
+  const z0 = d / 2, z1 = d / 2 + yard, gate = [-0.25, 1.35]; // 대문: 집 문(x 0.6) 앞
+  flat(q, w + 0.1, 0.04, yard, '#9fcf83', 0, 0.02, (z0 + z1) / 2);
+  const fence = (x0, x1, z) => { for (let x = x0; x <= x1 + 1e-6; x += 0.42) flat(q, 0.08, 0.42, 0.08, '#f4efe4', x, 0.21, z); flat(q, x1 - x0, 0.06, 0.05, '#e6dcc8', (x0 + x1) / 2, 0.32, z); };
+  const side = (x) => { for (let z = z0 + 0.2; z <= z1 + 1e-6; z += 0.42) flat(q, 0.08, 0.42, 0.08, '#f4efe4', x, 0.21, z); flat(q, 0.05, 0.06, z1 - z0 - 0.1, '#e6dcc8', x, 0.32, (z0 + z1) / 2 + 0.05); };
+  fence(-w / 2, gate[0], z1); fence(gate[1], w / 2, z1); side(-w / 2); side(w / 2);
+  for (const t of [0.25, 0.55, 0.85]) flat(q, 0.5, 0.05, 0.32, '#e8dcc4', 0.6, 0.04, z0 + yard * t);
+  for (const [x, c] of [[-1.1, '#e98aa0'], [-0.6, '#ffd166'], [1.15, '#b8a2e0']]) m.sphere(0.13, c, x, 0.14, z0 + yard * 0.45); // 마당 꽃
+}
+
 // ---------- 아파트 (4.6 × 3.4, 5층 × 1.9) ----------
 function apartment(m, q, t) {
-  const { w, d, floors, floorHeight: F } = t, wd = d - 0.4, front = wd / 2 - 0.1, H = floors * F, top = BASE + H;
+  const { mw: w, md: d, floors, floorHeight: F } = t, wd = d - 0.4, front = wd / 2 - 0.1, H = floors * F, top = BASE + H;
   m.box(w + 0.2, BASE, d + 0.1, '#d6ccbb', 0, BASE / 2, 0);
   m.box(w - 0.2, H, wd, '#f6eee2', 0, BASE + H / 2, -0.1);
   for (let f = 1; f < floors; f++) flat(q, w - 0.1, 0.1, wd + 0.1, '#d9c6a8', 0, BASE + f * F, -0.1); // 층 띠
@@ -99,21 +110,22 @@ function apartment(m, q, t) {
   for (const x of [-1.6, -1.0, -0.4]) m.sphere(0.22, '#5b8f62', x, top + 0.5, 0.4);
 }
 
-// ---------- 오피스텔 (3.4 × 3.4, 1층 로비 + 2~6층, 층 1.8) — 아파트보다 날씬·현대적 (유리 + 세로 핀) ----------
+// ---------- 오피스텔 (4.2 × 3.4, 1층 로비 + 2~6층, 층 1.8) — 아파트보다 현대적 (유리 + 세로 핀) ----------
 function officetel(m, q, t) {
-  const { w, d, floors, floorHeight: F } = t, wd = d - 0.4, front = wd / 2 - 0.1, H = floors * F, top = BASE + H;
+  const { mw: w, md: d, floors, floorHeight: F } = t, wd = d - 0.4, front = wd / 2 - 0.1, H = floors * F, top = BASE + H;
+  const half = (w - 0.3) / 2, winX = half / 2, winW = half - 0.5; // 세대 창 두 칸 · 세로 핀은 벽 끝과 가운데
   m.box(w + 0.2, BASE, d + 0.1, '#cfd3d6', 0, BASE / 2, 0);
   m.box(w - 0.3, H, wd, '#e3e8ee', 0, BASE + H / 2, -0.1);
   for (let f = 1; f < floors; f++) flat(q, w - 0.2, 0.08, wd + 0.08, '#8f9db0', 0, BASE + f * F, -0.1); // 층 띠
   for (let f = 1; f < floors; f++) { // 2~6층: 앞에 세대 창 두 칸 (층당 2세대) · 옆·뒤 창
     const y = BASE + f * F;
-    for (const x of [-0.72, 0.72]) q.pane(1.05, 1.15, 0.06, '#a7d3ef', x, y + F * 0.52, front + 0.02);
+    for (const x of [-winX, winX]) q.pane(winW, 1.15, 0.06, '#a7d3ef', x, y + F * 0.52, front + 0.02);
     for (const s of [-1, 1]) q.pane(0.06, 1.0, 1.0, '#a7d3ef', s * ((w - 0.3) / 2 + 0.02), y + F * 0.52, -0.2);
     q.pane(1.4, 1.0, 0.06, '#a7d3ef', 0, y + F * 0.52, -0.1 - wd / 2 - 0.02);
   }
-  for (const x of [-1.45, 0, 1.45]) flat(q, 0.1, H - F + 0.2, 0.14, '#6f6aa8', x, BASE + F + (H - F) / 2, front + 0.08); // 세로 핀
+  for (const x of [-(half - 0.1), 0, half - 0.1]) flat(q, 0.1, H - F + 0.2, 0.14, '#6f6aa8', x, BASE + F + (H - F) / 2, front + 0.08); // 세로 핀
   // 1층 로비: 통유리 + 회전문 느낌 기둥 + 얇은 차양 + 등
-  q.pane(2.4, 1.5, 0.07, '#9fd0ec', 0, BASE + 0.82, front + 0.03);
+  q.pane(w - 1.0, 1.5, 0.07, '#9fd0ec', 0, BASE + 0.82, front + 0.03);
   flat(q, 0.12, 1.6, 0.12, '#4e4a7a', 0, BASE + 0.82, front + 0.08);
   flat(q, 2.9, 0.08, 1.1, '#4e4a7a', 0, BASE + 1.78, front + 0.5);
   m.sphere(0.08, '#ffe7a8', 0.9, BASE + 1.66, front + 0.75);
@@ -138,25 +150,26 @@ export function residenceModel(b, houseIndex = 0) {
   let lamp, sign;
   if (b.type === 'house') {
     const look = HOUSE_LOOKS[houseIndex % HOUSE_LOOKS.length], H = t.floorHeight;
-    group.add(new THREE.Mesh(shared('house:body', (m, q) => houseBody(m, q, t.w, t.d, H)), mat));
-    group.add(new THREE.Mesh(shared(`house:${look.roof}:${look.roofCol}`, (m, q) => houseDetail(m, q, t.w, t.d, H, look)), mat));
-    const front = (t.d - 0.3) / 2 - 0.05;
+    group.add(new THREE.Mesh(shared('house:body', (m, q) => { houseBody(m, q, t.mw, t.md, H); houseYard(m, q, t.mw, t.md, t.yard / RESIDENCE_SCALE); }), mat));
+    group.add(new THREE.Mesh(shared(`house:${look.roof}:${look.roofCol}`, (m, q) => houseDetail(m, q, t.mw, t.md, H, look)), mat));
+    const front = (t.md - 0.3) / 2 - 0.05;
     lamp = [0.1, BASE + 1.6, front + 0.1];
     sign = nameSign(group, b.name.replace('송파 ', ''), BASE + 2.2, front + 0.06, '#fff6dc', look.trim, 1.5);
     sign.position.x = -0.55;
   } else if (b.type === 'apartment') {
     group.add(new THREE.Mesh(shared('apartment', (m, q) => apartment(m, q, t)), mat));
-    const front = (t.d - 0.4) / 2 - 0.1;
+    const front = (t.md - 0.4) / 2 - 0.1;
     lamp = [0, BASE + 1.72, front + 0.75];
     nameSign(group, b.name, BASE + 2.15, front + 1.04, '#fff6dc', '#4f6f86', 2.2);
   } else {
     group.add(new THREE.Mesh(shared('officetel', (m, q) => officetel(m, q, t)), mat));
-    const front = (t.d - 0.4) / 2 - 0.1;
+    const front = (t.md - 0.4) / 2 - 0.1;
     lamp = [0.9, BASE + 1.66, front + 0.75];
     nameSign(group, b.name, BASE + 2.05, front + 1.06, '#3f3b66', '#ffffff', 2.4);
   }
   for (const o of group.children) o.castShadow = o.receiveShadow = true;
-  return { group, lamp };
+  group.scale.setScalar(RESIDENCE_SCALE); // 모델 단위 → 섬 위 크기 (랜드마크와 같은 배율)
+  return { group, lamp: lamp.map((v) => v * RESIDENCE_SCALE) };
 }
 
 // 세대 상태 (서버 매물 목록 + 내 부동산): parcelCode → { parcelId, status: AVAILABLE|SOLD|MINE|UNAVAILABLE, ownerName, price, spaceId, starterLayout }
@@ -193,7 +206,7 @@ export function buildResidences(world) {
     // 출입구 등: 실물(등 구슬) 자리에서만 노을 빛 (glowSpots.js)
     const lp = residencePoint(b, lamp[0], lamp[2]);
     world.glowSpots.push([lp.x, lamp[1], lp.z, 1.6, LAMP_LIT, [lp.x, lp.z]]);
-    const door = residenceDoor(b), units = residenceUnits(b), height = BASE + t.floors * t.floorHeight;
+    const door = residenceDoor(b), units = residenceUnits(b), height = (BASE + t.floors * t.floorHeight) * RESIDENCE_SCALE;
     // 문 앞 E: 주택은 바로 집 안, 아파트·오피스텔은 1층 로비 (engine.enterResidence) · 나오면 ret(출입구 앞)으로
     const back = residenceDoor(b, 1.5);
     world.interactables.push({ x: door.x, z: door.z, r: 1.5, label: `${b.name} 들어가기`, kind: 'residence', code: b.code, ret: [back.x, back.z], retYaw: b.rotY, units: units.length }); // retYaw: 나오면 건물 반대쪽(길 쪽)을 봄

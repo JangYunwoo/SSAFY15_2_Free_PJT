@@ -1,8 +1,12 @@
 // 서버 필지에는 맵 좌표가 없다. 서울섬 외부 배치는 이 표 하나를 정본으로 쓴다.
 // +z가 건물 정면이며 rotY는 Three.js Y축 회전값이다. 좌표는 1.5배 넓힌 서울섬(WORLD_SCALE) 기준이다.
-// 실제 서울 도로망(roads.json)으로 바꾸면서 정면이 차도 칸에 닿도록 다시 놓음 (tests/propertyLots.test.js)
+// 실제 서울 도로망(roads.json)으로 바꾸면서 정면이 차도 칸에 닿도록 다시 놓음 · 건물 배율(PROPERTY_SCALE)로 커진 뒤 다시 맞춤 (tests/propertyLots.test.js)
 
 import { RESIDENCE_UNIT_BY_CODE } from './residences.js';
+import { BUILDING_SCALE } from './landmarkSites.js';
+
+// 크기: width·depth·height 는 모델 단위, 섬 위에선 랜드마크와 같은 배율(PROPERTY_SCALE)로 키움 (바닥·출입구·충돌체 모두)
+export const PROPERTY_SCALE = BUILDING_SCALE;
 
 export const PROPERTY_CLASS_LAYOUTS = Object.freeze({
   SMALL_GARAGE: Object.freeze({ label: '작은 차고', icon: '🅿️', width: 3.8, depth: 2.8, height: 2.8 }),
@@ -11,11 +15,11 @@ export const PROPERTY_CLASS_LAYOUTS = Object.freeze({
 });
 
 export const PROPERTY_LOTS = Object.freeze([
-  Object.freeze({ parcelCode: 'JONGNO-101', name: '종로 한옥 101호', propertyClass: 'SMALL_GARAGE', x: 17.5, z: -7.25, rotY: Math.PI }),
-  Object.freeze({ parcelCode: 'JONGNO-102', name: '종로 한옥 102호', propertyClass: 'SMALL_GARAGE', x: -3, z: -55.25, rotY: 0 }),
-  Object.freeze({ parcelCode: 'JONGNO-201', name: '흥인지문뷰 201호', propertyClass: 'WORKSHOP', x: 1.75, z: -38, rotY: Math.PI }),
-  Object.freeze({ parcelCode: 'JONGNO-202', name: '흥인지문뷰 202호', propertyClass: 'WORKSHOP', x: 5, z: -57.5, rotY: 0 }),
-  Object.freeze({ parcelCode: 'JONGNO-301', name: '종로 하늘아파트 301호', propertyClass: 'APARTMENT', x: 19, z: -13.25, rotY: 0 }),
+  Object.freeze({ parcelCode: 'JONGNO-101', name: '종로 한옥 101호', propertyClass: 'SMALL_GARAGE', x: 18, z: -6.75, rotY: Math.PI }),
+  Object.freeze({ parcelCode: 'JONGNO-102', name: '종로 한옥 102호', propertyClass: 'SMALL_GARAGE', x: -1, z: -57, rotY: 0 }),
+  Object.freeze({ parcelCode: 'JONGNO-201', name: '흥인지문뷰 201호', propertyClass: 'WORKSHOP', x: 2.5, z: -37.25, rotY: Math.PI }),
+  Object.freeze({ parcelCode: 'JONGNO-202', name: '흥인지문뷰 202호', propertyClass: 'WORKSHOP', x: 6.25, z: -58.25, rotY: 0 }),
+  Object.freeze({ parcelCode: 'JONGNO-301', name: '종로 하늘아파트 301호', propertyClass: 'APARTMENT', x: 19.25, z: -13.5, rotY: 0 }),
 ]);
 
 export const PROPERTY_LOT_BY_CODE = new Map(PROPERTY_LOTS.map((lot) => [lot.parcelCode, lot]));
@@ -27,7 +31,7 @@ export function propertyLotPoint(lot, localX = 0, localZ = 0) {
 
 export function propertyLotBounds(lot) {
   const layout = PROPERTY_CLASS_LAYOUTS[lot.propertyClass];
-  const hw = layout.width / 2, hd = layout.depth / 2;
+  const hw = layout.width * PROPERTY_SCALE / 2, hd = layout.depth * PROPERTY_SCALE / 2;
   const corners = [propertyLotPoint(lot, -hw, -hd), propertyLotPoint(lot, hw, -hd), propertyLotPoint(lot, hw, hd), propertyLotPoint(lot, -hw, hd)];
   return {
     x0: Math.min(...corners.map((p) => p.x)), x1: Math.max(...corners.map((p) => p.x)),
@@ -37,7 +41,7 @@ export function propertyLotBounds(lot) {
 
 export function propertyLotDoor(lot, gap = 0.9) {
   const layout = PROPERTY_CLASS_LAYOUTS[lot.propertyClass];
-  return propertyLotPoint(lot, 0, layout.depth / 2 + gap);
+  return propertyLotPoint(lot, 0, layout.depth * PROPERTY_SCALE / 2 + gap);
 }
 
 export function mapParcelsToLots(parcels, warn = console.warn) {

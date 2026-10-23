@@ -41,7 +41,8 @@ function signboard(add, text, { w = 3.0, h = 0.6, bg = '#fff6dc', fg = '#6b4f2e'
 
 // Blender 외관에서도 기존 가게 내부와 돌아올 위치를 연결한다.
 function registerDoor(world, l, shop, label, dx, dz) {
-  const it = { x: l.x + dx, z: l.z + dz, r: 1.5, label, kind: 'shop', shop, ret: [l.x + dx, l.z + dz + 0.8] };
+  const s = l.scale || 1; // 랜드마크 크기 배율 (landmarkSites.js)
+  const it = { x: l.x + dx * s, z: l.z + dz * s, r: 1.5, label, kind: 'shop', shop, ret: [l.x + dx * s, l.z + dz * s + 0.8] };
   world.interactables.push(it);
   world.shopDoors ||= {};
   world.shopDoors[shop] = it;
@@ -81,7 +82,8 @@ function building(ctx, o) {
   }
   col(-W / 2 - 0.15, W / 2 + 0.15, -D / 2 - 0.15, D / 2 + 0.15);
   // 문 앞에서 E → 가게 안
-  const it = { x: l.x, z: l.z + D / 2 + 0.9, r: 1.5, label: o.label, kind: 'shop', shop: o.shop, ret: [l.x, l.z + D / 2 + 1.7] };
+  const s = l.scale || 1;
+  const it = { x: l.x, z: l.z + (D / 2 + 0.9) * s, r: 1.5, label: o.label, kind: 'shop', shop: o.shop, ret: [l.x, l.z + (D / 2 + 0.9) * s + 0.8] };
   world.interactables.push(it);
   world.shopDoors = world.shopDoors || {};
   world.shopDoors[o.shop] = it;
@@ -180,7 +182,8 @@ export const SHOP_BUILDERS = {
     const k = BANK_SCALE, hw = 15.4 * k, back = 8.9 * k, face = 8.6 * k, porch = 11 * k;
     col(-hw, hw, -back, face);
     // 문 앞에서 E → 은행 안 (모델에 문 동작은 없어서 현관 앞 자리로 둠)
-    const it = { x: l.x, z: l.z + porch + 0.7, r: 1.5, label: '서울섬 은행 들어가기', kind: 'shop', shop: 'bank', ret: [l.x, l.z + porch + 1.5] };
+    const s = l.scale || 1;
+    const it = { x: l.x, z: l.z + (porch + 0.7) * s, r: 1.5, label: '서울섬 은행 들어가기', kind: 'shop', shop: 'bank', ret: [l.x, l.z + (porch + 0.7) * s + 0.8] };
     world.interactables.push(it);
     world.shopDoors = world.shopDoors || {};
     world.shopDoors.bank = it;

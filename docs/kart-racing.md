@@ -103,3 +103,12 @@ cd ../backend && ./gradlew test && ./gradlew postgresTest
 - **모드 · 기록.** 트랙 id `custom`. 서버 카탈로그(`shared/kart-tracks.json`)에 없으므로 AI 그랑프리 · 연습만 고를 수 있고(`modesFor`), 기록 API · 손님 기록 · 보상 · 고스트 · 멀티 대상이 아니다(`KartRecorder` state `custom`, `modeReward` 0).
 - **저장.** 이 브라우저 `localStorage`(`seoulisland.kart.circuit.v1`)에 그린 선만 0~1 로 줄여 저장하고, 들어올 때 같은 선으로 다시 만들고 다시 검증한다(같은 선 → 같은 서킷). 다시 그리면 이전 서킷의 배경 geometry · 재질을 반납한다.
 - **검증 방법.** `npm test`(`tests/kartCircuit.test.js`: 꼬임 · 열린 선 · 가까운 도로 거절, 타원 · 사각형 · 물결 · L자 서킷에서 AI 3대 5경기 완주) · 브라우저 `node scripts/kart-browser.mjs circuit --headless --url http://localhost:5173/ [--shots <dir>]`.
+
+### 손으로 그리기
+
+- 그리기 창의 `✋ 손으로 그리기`(손 조작으로 하던 중이면 처음부터 손 모드로 열림). 공용 `HandInput` 카메라를 쓰고, 이 창이 켠 카메라만 닫을 때 끈다.
+- `minigames/handPen.js`(순수 로직): **검지만 펴면 펜을 내리고**, 손을 펴거나 주먹을 쥐면 펜을 올린다. 3번 연속 같은 모양일 때만 바꿔서 한 프레임 튐에 선이 끊기지 않는다. 손을 0.35초 넘게 놓치면 선을 끝낸다.
+- 카메라 가운데 상자(x 0.18~0.82, y 0.15~0.80)를 그림판 전체로 늘리고 셀카처럼 좌우 반전. 검지 끝은 지수 평활(0.5)로 떨림을 줄인다.
+- 시작점에서 충분히 멀어졌다가(closeTol×2.5) 다시 가까워지면(×0.6) 손을 떼지 않아도 자동으로 한 바퀴를 끝낸다. 이후 판정 · 생성은 마우스와 같다.
+- 검증: `tests/handPen.test.js`(모양 판정 · 좌표 · 튐 무시 · 손 놓침 · 허공 타원 → 서킷), 브라우저 `node scripts/kart-browser.mjs circuit-hand --headless`(카메라 대신 가짜 랜드마크).
+- 내 서킷 경기는 회원이어도 서버 출발 티켓을 받지 않는다(서버가 모르는 트랙).

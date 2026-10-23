@@ -27,6 +27,13 @@ test('only active owned homes and apartment units get free property destinations
   assert.equal(result[3].unplaced,true);
 });
 
+test('an owned farm tower lot rides free to the tower door',()=>{
+  const [lot]=propertyCabPlaces([{parcelId:'lot',parcelCode:'FARMTOWER-0007',name:'농장 빌딩 1층 7번 텃밭',status:'ACTIVE',propertyClass:'FARM'}]);
+  assert.equal(lot.free,true);
+  assert.equal(lot.unplaced,false);
+  assert.ok(Number.isFinite(lot.x)&&Number.isFinite(lot.z));
+});
+
 test('retired individual plots and farmland cannot be free owner destinations',()=>{
   assert.deepEqual(propertyCabPlaces([
     {propertyClass:'FARMLAND',parcelCode:'NODEUL-FARM',status:'ACTIVE'},

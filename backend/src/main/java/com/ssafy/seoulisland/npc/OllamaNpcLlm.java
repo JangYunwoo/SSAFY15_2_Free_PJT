@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import tools.jackson.databind.JsonNode;
@@ -21,14 +22,16 @@ import tools.jackson.databind.json.JsonMapper;
  * Ollama {@code POST /api/chat} 호출. 생각 모드는 끄고({@code think:false}) 응답 모양은 JSON schema 로 강제한다.
  * 플레이어가 쓴 말은 로그에 남기지 않는다.
  */
+/** 기본(direct): 서버와 같은 PC 의 Ollama 를 직접 부른다. EC2 처럼 GPU 가 없는 서버는 relay 모드({@link NpcRelay})를 쓴다 */
 @Component
+@ConditionalOnProperty(name = "app.npc.mode", havingValue = "direct", matchIfMissing = true)
 class OllamaNpcLlm implements NpcLlm {
 
     /** 모델이 반드시 지켜야 하는 응답 모양 (서버가 한 번 더 검사한다) */
     static final Map<String, Object> FORMAT = Map.of(
             "type", "object",
             "properties", properties(),
-            "required", List.of("emotion", "action", "place", "speech"));
+            "required", List.of("emotion", "action", "place", "speech", "memory"));
 
     /** 감정 · 행동을 먼저 고르고 그에 맞는 대사를 쓰게 칸 순서를 고정한다 (Ollama 는 이 순서대로 만든다) */
     private static Map<String, Object> properties() {
@@ -39,6 +42,7 @@ class OllamaNpcLlm implements NpcLlm {
         p.put("action", Map.of("type", "string", "enum", NpcPersonas.ACTIONS));
         p.put("place", Map.of("type", "string", "enum", places));
         p.put("speech", Map.of("type", "string"));
+        p.put("memory", Map.of("type", "string"));
         return p;
     }
 

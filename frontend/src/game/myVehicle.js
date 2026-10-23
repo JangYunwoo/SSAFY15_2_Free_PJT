@@ -5,6 +5,7 @@ import { soft, toonMat } from './toon.js';
 import * as vehicleApi from '../api/vehicleApi.js';
 import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, vehiclePaintKind } from './vehicleAppearance.js';
 import { chassisOf, chassisTemplate, equipChassis, hubStyle, makeChassisBody } from './vehicleChassis.js';
+import { loadProceduralBody } from '../vehicle/proceduralVehicle.js';
 
 // ============================================================
 //  서버에 저장된 내 차를 섬으로 가져오기 (MVP 3)
@@ -151,9 +152,10 @@ export function templateWheels(tpl = DEFAULT_TEMPLATE) {
  * api · load · procedural 은 테스트에서 바꿔 끼우는 자리 (기본은 서버 API · GLTFLoader · 꾸미기 합성기)
  *
  * 절차형 기준 차(appearanceKind PROCEDURAL)는 GLB 가 없다: activeCustomization JSON 을 합성해 makeBody 모양에 입힌다.
- * 꾸미기 코드는 처음 쓸 때만 불러온다 (GLB 차만 타는 사람은 받지 않음)
+ * 꾸미기 코드는 처음부터 같이 싣는다: 카트(kartVehicle)가 이미 정적으로 불러 따로 떼어지지 않고,
+ * 동적 import 로 두면 재배포 뒤 예전 화면이 지워진 청크를 찾다 꾸민 차를 못 입힌다
  */
-const loadProcedural = async (detail) => (await import('../vehicle/proceduralVehicle.js')).loadProceduralBody(detail);
+const loadProcedural = (detail) => loadProceduralBody(detail);
 export const DEFAULT_BODY_COLOR = '#ff8fa3'; // Car 기본 색과 같음
 
 export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, procedural = loadProcedural } = {}) {

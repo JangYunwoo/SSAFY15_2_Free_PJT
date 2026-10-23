@@ -1,0 +1,3 @@
+__pycache__/
+# 백엔드가 같이 띄운 릴레이 PID (LocalNpcRelayLauncher)
+.relay.pid
