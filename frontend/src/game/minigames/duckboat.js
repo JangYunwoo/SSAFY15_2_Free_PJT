@@ -10,11 +10,11 @@ import { vcMat } from '../city.js';
 import { duckBoatGeometry } from '../animalModels.js';
 import { CamControl } from './camctl.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
+import { MAX_V, DRAG, pedalTarget, tapRate, approach, aiTarget } from './duckboatPedal.js';
 
 const $ = (id) => document.getElementById(id);
 const L = 220;               // 결승선까지 거리 (-z 방향)
 const HW = 7;                // 물길 반폭
-const MAX_V = 9.5;
 const BOATS = [
   { name: '노랑', body: '#ffd23f', dark: '#e0a91e' }, { name: '하양', body: '#f6f3ea', dark: '#cfc8b8' },
   { name: '분홍', body: '#ff9ec4', dark: '#e0709a' }, { name: '하늘', body: '#7fc8f0', dark: '#4f98c8' },
@@ -121,8 +121,8 @@ export class DuckBoatGame extends MiniGame {
     if (this.state === 'setup') { const m = /^Digit([2-6])$/.exec(code); if (m) this.begin(+m[1]); if (code === 'Enter' || code === 'Space') this.begin(this.n || 6); return; }
     if (this.state !== 'play' || this.me.done) return;
     if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') {
-      // 연타할수록 빨라짐. 너무 같은 박자로만 눌러도 OK — 단, 누를 때마다 조금씩
-      this.me.v = Math.min(MAX_V, this.me.v + 0.85);
+      // 누른 시각만 모아 둠 → step() 에서 최근 1초 연타 빠르기로 목표 속도를 정함 (꾹 누르기는 engine 이 repeat 로 걸러 줌)
+      this.me.taps.push(this.elapsed);
       this.me.pedal = 0.25;
       if (Math.random() < 0.3) sfx.step();
     }
@@ -174,7 +174,7 @@ export class DuckBoatGame extends MiniGame {
     this.boats.forEach((b, i) => {
       b.g.visible = i < n;
       if (i >= n) return;
-      b.x = lanes[order[i]]; b.z = 2; b.v = 0; b.steer = 0; b.done = false; b.rank = 0; b.finishT = 0; b.bump = 0; b.boost = 0; b.pedal = 0;
+      b.x = lanes[order[i]]; b.z = 2; b.v = 0; b.steer = 0; b.done = false; b.rank = 0; b.finishT = 0; b.bump = 0; b.boost = 0; b.pedal = 0; b.taps = [];
       b.g.position.set(b.x, 0, b.z); b.g.rotation.set(0, 0, 0);
       if (!b.user) { b.skill = 6.2 + Math.random() * 1.4 + (i === 1 ? 0.4 : 0); b.wob = Math.random() * 6; b.aim = b.x; }
     });
@@ -204,7 +204,7 @@ export class DuckBoatGame extends MiniGame {
       }
     }
     this.layout(this.n);
-    this.finished = 0; this.endT = 0; this.myRank = 0;
+    this.finished = 0; this.endT = 0; this.myRank = 0; this.elapsed = 0;
   }
 
   cam(snap = 0) {
@@ -238,10 +238,12 @@ export class DuckBoatGame extends MiniGame {
       sp.m.position.x += sp.vx * dt; sp.m.position.y += sp.vy * dt; sp.m.position.z += sp.vz * dt - this.me.v * dt * 0.3;
       if (sp.t > 0.6 || sp.m.position.y < -0.1) { this.scene.remove(sp.m); sp.m.geometry.dispose(); this.splashes.splice(i, 1); }
     }
+    this.elapsed += dt;
     for (const b of this.racers) {
       if (!b.user) this.aiStep(b, dt, t);
+      else if (!b.done) b.v = approach(b.v, pedalTarget(tapRate(b.taps, this.elapsed)), dt);
       // 물의 저항
-      const drag = b.done ? 1.6 : 0.75;
+      const drag = b.done ? 1.6 : DRAG;
       b.v *= Math.exp(-drag * dt);
       if (b.boost > 0) { b.boost -= dt; b.v = Math.min(MAX_V + 2.5, b.v + 9 * dt); }
       if (b.bump > 0) b.bump -= dt;
@@ -297,11 +299,8 @@ export class DuckBoatGame extends MiniGame {
   aiStep(b, dt, t) {
     if (b.done) { b.steer = 0; return; }
     // 실력 + 흔들림 + 고무줄(너무 앞서면 살짝 늦추고, 뒤처지면 힘냄)
-    const gap = b.z - this.me.z; // +면 AI가 뒤
-    let target = b.skill + Math.sin(t * 0.7 + b.wob) * 0.6;
-    if (gap < -12) target *= 0.9; else if (gap > 10) target *= 1.12;
-    if (this.time < this.duration * 0.25) target *= 1.03; // 막판 스퍼트
-    if (b.v < target) b.v = Math.min(target, b.v + 7 * dt);
+    const target = aiTarget(b.skill, b.wob, t, b.z - this.me.z, this.time < this.duration * 0.25); // 마지막 25% 시간은 막판 스퍼트
+    b.v = approach(b.v, target, dt);
     // 앞의 부표 피하기, 물살은 노리기
     let aim = b.aim;
     for (const it of this.items) {
