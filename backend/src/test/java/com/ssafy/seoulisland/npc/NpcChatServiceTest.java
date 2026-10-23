@@ -132,6 +132,30 @@ class NpcChatServiceTest {
         return new ChatRequest(text, List.of());
     }
 
+    static NpcChatService.Said said(String speech, String action, String place) {
+        return new NpcChatService.Said(speech, "neutral", action, place, "");
+    }
+
+    @Test
+    @DisplayName("다듬기: 인사가 아니면 '어, 지민이야.' 머리를 떼고, 2문장까지만, 부탁 없이는 따라가거나 걸어가지 않는다")
+    void polishesReply() {
+        assertThat(NpcChatService.polish(said("어, 지민이야. 광장에 사람이 좀 많아.", "none", ""), "광장에 볼 거 있어?", "지민").speech())
+                .isEqualTo("광장에 사람이 좀 많아.");
+        assertThat(NpcChatService.polish(said("지민이구나! 오랜만이야.", "none", ""), "안녕", "지민").speech())
+                .isEqualTo("지민이구나! 오랜만이야."); // 인사면 그대로
+        assertThat(NpcChatService.polish(said("어, 지민이야.", "none", ""), "뭐해", "지민").speech()).isEqualTo("어, 지민이야."); // 다 지워지면 그대로
+        assertThat(NpcChatService.polish(said("아직 안 먹었어. 이따 몽실 사장네 가려고. 너는 어디 가?", "none", ""), "밥 먹었어?", "지민").speech())
+                .isEqualTo("아직 안 먹었어. 이따 몽실 사장네 가려고.");
+        assertThat(NpcChatService.polish(said("뭐? 어디! 아무것도 없잖아.", "none", ""), "귀신이다", "지민").speech())
+                .isEqualTo("뭐? 어디! 아무것도 없잖아."); // 짧은 조각은 붙여서 센다
+        NpcChatService.Said walk = NpcChatService.polish(said("같이 경복궁 가자.", "go_to", "gyeongbok"), "지루하다", "지민");
+        assertThat(walk.action()).isEqualTo("none");
+        assertThat(walk.place()).isEmpty();
+        assertThat(NpcChatService.polish(said("좋아, 따라와.", "go_to", "gyeongbok"), "경복궁 가 볼래?", "지민").action()).isEqualTo("go_to");
+        assertThat(NpcChatService.polish(said("알았어.", "follow", ""), "나 따라와 봐", "지민").action()).isEqualTo("follow");
+        assertThat(NpcChatService.polish(said("나 자리로 갈게.", "go_home", ""), "바보", "지민").action()).isEqualTo("go_home");
+    }
+
     @org.junit.jupiter.api.Test
     @org.junit.jupiter.api.DisplayName("기억은 인사하거나 그 이야기를 꺼냈을 때만 넘긴다 (상관없는 말에 기억을 끌어오지 않게)")
     void onlyRelatedMemories() {

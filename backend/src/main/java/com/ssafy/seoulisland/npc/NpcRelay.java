@@ -54,6 +54,8 @@ class NpcRelay implements NpcLlm {
     static final Duration ONLINE = Duration.ofSeconds(30);
     /** 한꺼번에 기다릴 수 있는 질문 수 */
     static final int QUEUE_MAX = 32;
+    /** 말 벡터는 대답보다 먼저 만드므로 짧게 기다린다 (넘으면 모범 대답 없이 대답) */
+    static final Duration EMBED_TIMEOUT = Duration.ofSeconds(3);
     /** 실패한 작업을 다른 PC 에 다시 맡기는 횟수 */
     static final int RETRY_MAX = 1;
     static final Set<String> ALL_KINDS = Set.of("chat", "stt", "tts");
@@ -103,6 +105,27 @@ class NpcRelay implements NpcLlm {
     public String complete(List<Message> messages) {
         Object content = submit("chat", Map.of("messages", List.copyOf(messages)), props.timeout()).get("content");
         return content instanceof String s ? s : "";
+    }
+
+    /** 말 벡터 작업 (embed: { text, model } → { vector }). 하는 릴레이가 없거나 실패하면 빈 값 → 모범 대답 없이 대답 */
+    @Override
+    public Optional<float[]> embed(String text) {
+        if (!online("embed", null)) {
+            return Optional.empty();
+        }
+        try {
+            Object v = submit("embed", Map.of("text", text, "model", NpcExamples.EMBED_MODEL), EMBED_TIMEOUT).get("vector");
+            if (!(v instanceof List<?> list) || list.isEmpty() || !list.stream().allMatch(Number.class::isInstance)) {
+                return Optional.empty();
+            }
+            float[] out = new float[list.size()];
+            for (int i = 0; i < out.length; i++) {
+                out[i] = ((Number) list.get(i)).floatValue();
+            }
+            return Optional.of(out);
+        } catch (NpcLlmException e) {
+            return Optional.empty();
+        }
     }
 
     /** 목소리 작업 (stt: { audio(base64), contentType } → { text } · tts: { text, speed, pitch } → { audio(base64) } | { unavailable }) */
