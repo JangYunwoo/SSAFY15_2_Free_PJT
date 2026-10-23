@@ -56,6 +56,8 @@ class WalkingNpc extends Villager {
     const w = this.walker;
     w.update(dt);
     this.x = w.x; this.z = w.z;
+    this.av.root.visible = !w.riding; // 차에 같이 타고 있으면 안 보임
+    if (this.it) this.it.hidden = w.riding;
     this.av.root.position.set(w.x, 0, w.z);
     if (this.it) { this.it.x = w.x; this.it.z = w.z; }
     const near = p && Math.hypot(p.x - w.x, p.z - w.z) < 6;
@@ -92,13 +94,14 @@ export class NpcTalk {
 
   // 말 한 마디 → { speech, emotion, action, place, followId, seq } (실패해도 고정 대사로 대답을 돌려줌)
   // clock: 섬 시계 "HH:mm"
-  async say(text, clock) {
+  // trip: 같이 가기 고르기 { place, mode: walk | ride } (NPC 가 제안한 뒤 버튼으로 고른 것)
+  async say(text, clock, trip) {
     const message = text.trim().slice(0, 80);
     if (!message || this.busy) return null;
     if (!this.member()) return { speech: this.def.guest, emotion: 'sad' };
     this.busy = true;
     try {
-      const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY), clock);
+      const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY), clock, trip);
       this.history.push({ who: 'player', text: message }, { who: 'npc', text: r.speech });
       this.history = this.history.slice(-HISTORY);
       return r;
