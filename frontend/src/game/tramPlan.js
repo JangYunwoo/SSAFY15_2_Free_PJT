@@ -2,15 +2,16 @@
 //  2호선 트램 경로 (순수 데이터 — DOM/three 없이 동작, node --test 로 검사)
 //  실제 2호선 본선(shared/seoul-line2.src.json, OSM)을 남북으로 조금 넓혀(tramGeo) 섬 땅 위 트램 전용 궤도로:
 //   - 잔디 궤도: 실제 경로를 크게 둥글린 선 · 도로와 구간을 같이 쓰지 않음 — 도로와 나란히 가면 도로 띠 밖으로 비키고, 가로지를 때만 평면으로 건넘 (건널목)
-//       부지·주거 단지·한강 물에서도 옆으로 비킴 · 개천은 낮은 상판으로 건넘
+//       부지·주거 단지·한강 물에서도 옆으로 비킴
+//   - 높이: 도로·길·광장을 만나면 고가로 넘어감 (PORTAL_H, 예전 초록 순환열차처럼 · 차와 평면으로 만나지 않음) · 개천 위 STREAM_H
 //   - 한강 트램 다리: 당산철교·잠실철교 (한강 물 + 강가 BANK 칸은 다리 높이, 그 밖 RAMP 칸 비탈) · 한강 도로 다리와 BRIDGE_GAP 칸 띄움
 //   - 정류장: 실제 역에서 가장 가까운 땅 높이 궤도 옆 승강장
-//   - 교차로: 트램이 차도를 건너는 곳 (나중에 신호등이 쓰는 자리 · tramJunctionAt · addLevelCrossings)
-//  트램은 차·주민과 부딪히지 않음 (충돌체 없음) · 예약대·포털 없음 (도로와 평면으로 만남)
+//   - 교차로: 트램이 차도를 평면으로 건너는 곳 (지금은 모두 고가라 비어 있음 · 신호등용 tramJunctionAt · addLevelCrossings)
+//  예약대·포털 없음 · 고가 밑 도로에는 기둥·충돌체 없음
 // ============================================================
-import { geo, NX, NZ, HX, HZ, T, WK, ZN } from './mapConst.js';
+import { geo, NX, NZ, HX, HZ, T, WK, ZN, isMovingSurface } from './mapConst.js';
 import { rasterizeRoad } from './roadData.js';
-import { selfCrossings, surfacesNearSample } from './railPlan.js';
+import { selfCrossings, surfacesNearSample, PORTAL_H, STREAM_H } from './railPlan.js';
 import { BRIDGE_H, PIER_R, PIER_BANK_GAP } from './bridgePiers.js';
 import { RESIDENCES, residenceLotBounds } from '../data/residences.js';
 
@@ -20,13 +21,15 @@ export const RAIL_GAUGE = 0.34;    // 궤도 한 줄의 레일 두 가닥 사이
 const ROAD_CLEAR = 1.6;                 // 도로와 나란히 갈 때 도로 가장자리에서 궤도 중심선까지 (궤도 바닥 반폭 1.15 + 여유)
 const ROAD_CROSS = 0.9;                // 도로와 이만큼(라디안, 약 50°) 넘게 엇갈리면 건너는 곳 (비키지 않음)
 const BRIDGE_GAP = 3, TRAM_HALF = 1.2; // 한강 도로 다리 상판과 트램 다리 사이 · 트램 다리 반폭
-const BANK = 10, RAMP = 10, MIN_RAMP = 5; // 한강 물 앞뒤로 다리 높이 유지 · 비탈 · 차도 앞이라 줄인 비탈의 최소 (샘플 수)
+const BANK = 10, RAMP = 10, FILL = 24;  // 한강 물 앞뒤로 다리 높이 유지 · 비탈 반길이 · 고가 사이 이을 골짜기 길이 (샘플 수)
 const EASE = 24;                       // 비탈 밖 땅 위에서 트램 다리 자리(한강 도로 다리 옆으로 비킨 만큼)로 천천히 옮겨 가는 길이 (샘플 수)
 const STOP_R = 14;                     // 정류장: 실제 역에서 이 안의 경로 옆
 const STOP_OFF = 1.6;                  // 궤도 중심선 → 승강장 가운데 (궤도 바닥 반폭 1.15 + 승강장 반폭 0.4 + 틈)
+export const STAIR_RUN = 1.4;          // 고가 승강장 계단: 높이 1 당 바깥으로 나가는 길이
 const STOP_BEND = 0.35;                // 정류장 자리: 앞뒤 3칸 사이 방향이 이보다 덜 꺾인 곳 (라디안, 약 20°)
 const CURVE_STEP = 3;                  // 모서리를 둥글게 할 때 점 간격 (클수록 굽이가 완만 · 땅을 넓게 씀)
 const FAIR = 6, FAIR_ITER = 10;         // 마지막 다듬기: 앞뒤 샘플 수 · 되풀이 횟수
+const KINK = 3, KINK_ITER = 4;          // 잔잔한 꺾임 펴기: 앞뒤 샘플 수 · 되풀이 횟수
 const FALLBACK = 100;                  // 비킬 자리 고를 때 도로 띠만 봐준 자리의 벌점
 const GRASS_PUSH = 9;                  // 잔디 궤도가 부지·물·도로 띠에서 옆으로 비키는 최대 거리 (칸, 코엑스처럼 큰 부지도 돌아가게)
 
@@ -211,6 +214,25 @@ export function planTram(m, roads, src, stops, detours = []) {
     }
     smooth = next;
   }
+  // 잔잔한 꺾임 펴기: 앞뒤 KINK 샘플 평균 (비켜 놓은 자리를 크게 바꾸지 않을 만큼 짧게 · 지그재그 레일이 남지 않게)
+  for (let it = 0; it < KINK_ITER; it++) {
+    const M = smooth.length;
+    smooth = smooth.map((p, i) => {
+      let sx = 0, sz = 0;
+      for (let d = -KINK; d <= KINK; d++) { const q = smooth[(i + d + M) % M]; sx += q[0]; sz += q[1]; }
+      return [sx / (2 * KINK + 1), sz / (2 * KINK + 1), p[2]];
+    });
+  }
+  // 한강 위 트램 다리가 한강 도로 다리 쪽으로 붙었으면 다리 구간을 통째로 동쪽으로 (점마다 옮기면 계단이 생김) · 앞뒤 EASE 샘플에서 줄여 이음
+  { const M = smooth.length, wet = smooth.map((p) => hanAt(p[0], p[1]));
+    const s0 = wet.findIndex((w) => !w);
+    if (s0 >= 0) for (let n = 0; n < M;) {
+      const a = (s0 + n) % M; if (!wet[a]) { n++; continue; }
+      let L = 0; while (L < M && wet[(a + L) % M]) L++; n += L;
+      let need = 0;
+      for (let k = 0; k < L; k++) { const p = smooth[(a + k) % M]; for (const b of m.bridgeInfo) if (p[1] > b.z0 - 2 && p[1] < b.z1 + 2 && p[0] > b.x1 - 1 && p[0] < b.x1 + BRIDGE_GAP + TRAM_HALF) need = Math.max(need, b.x1 + BRIDGE_GAP + TRAM_HALF - p[0]); }
+      if (need) for (let k = -EASE; k < L + EASE; k++) { const u = k < 0 ? 1 + k / EASE : k >= L ? 1 - (k - L + 1) / EASE : 1; smooth[(a + k + M) % M][0] += need * u * u * (3 - 2 * u); }
+    } }
   smooth = cutLoops(resample(smooth, TRAM_STEP));
   const N = smooth.length;
   const roadMask = new Uint8Array(NX * NZ); for (const r of roads) for (const k of rasterizeRoad(r)) roadMask[k] = 1;
@@ -218,19 +240,31 @@ export function planTram(m, roads, src, stops, detours = []) {
     const a = smooth[(i - 1 + N) % N], b = smooth[(i + 1) % N], L = len(a, b) || 1;
     return { x: p[0], z: p[1], tx: (b[0] - a[0]) / L, tz: (b[1] - a[1]) / L, kind: p[2], h: 0, han: hanAt(p[0], p[1]) };
   });
-  // 5) 높이: 트램 다리는 한강 물 앞뒤 BANK 샘플까지 BRIDGE_H, 그 밖 RAMP 샘플 비탈
-  const core = samples.map((s) => s.han);
-  for (let i = 0; i < N; i++) if (samples[i].han) for (let d = -BANK; d <= BANK; d++) core[(i + d + N) % N] = true;
-  // 비탈이 차도를 어중간한 높이로 덮지 않게: 다리 끝에서 바깥으로 차도 칸(레일 자리 포함)이 나오기 전까지만 비탈 (짧아도 MIN_RAMP 샘플)
-  const onRoadMask = (s) => [0, TRACK_OFFSET + RAIL_GAUGE, -TRACK_OFFSET - RAIL_GAUGE].some((o) => roadMask[tileOf(s.x + s.tz * o, s.z - s.tx * o)]);
-  const rampLen = (edge, dir) => { let c = 0; while (c <= RAMP && !onRoadMask(samples[(edge + dir * (c + 1) + N) % N])) c++; return Math.max(MIN_RAMP, Math.min(RAMP, c - 1)); };
+  // 5) 높이 (예전 초록 순환열차처럼): 한강 물 앞뒤 BANK 샘플은 BRIDGE_H · 도로·길·광장(궤도 바닥 ±1.1 이 닿는 곳)은 PORTAL_H 로 넘어감 · 개천 위 STREAM_H
+  //  그 밖은 앞뒤 RAMP 샘플 비탈 (가까운 높은 곳에서 부드럽게 내려옴)
+  const surface = (x, z) => { const k = tileOf(x, z); return k >= 0 && (roadMask[k] || isMovingSurface(m, k)); };
+  const top = samples.map((s) => {
+    if (s.han) return BRIDGE_H;
+    const nx = -s.tz, nz = s.tx;
+    if ([0, 0.55, -0.55, 1.1, -1.1].some((o) => surface(s.x + nx * o, s.z + nz * o))) return PORTAL_H;
+    return stream(s.x, s.z) ? STREAM_H : 0;
+  });
+  for (let i = 0; i < N; i++) if (samples[i].han) for (let d = -BANK; d <= BANK; d++) top[(i + d + N) % N] = Math.max(top[(i + d + N) % N], BRIDGE_H);
   for (let i = 0; i < N; i++) {
-    if (samples[i].kind !== 'bridge') continue;
-    let best = Infinity, dir = 0;
-    for (let d = 0; d <= RAMP + 1 && best === Infinity; d++) { if (core[(i + d) % N]) { best = d; dir = -1; } else if (core[(i - d + N) % N]) { best = d; dir = 1; } }
-    const R = best === Infinity || !best ? RAMP : rampLen((i - dir * best + N) % N, dir);
-    const u = best === Infinity ? 0 : Math.max(0, 1 - best / (R + 1));
-    samples[i].h = core[i] ? BRIDGE_H : BRIDGE_H * u * u * (3 - 2 * u);
+    let h = 0;
+    for (let d = -RAMP; d <= RAMP; d++) { const v = top[(i + d + N) % N]; if (v) { const u = 1 - Math.abs(d) / (RAMP + 1); h = Math.max(h, v * u * u * (3 - 2 * u)); } }
+    samples[i].h = h;
+  }
+  // 고가와 고가 사이 짧은 골짜기(FILL 샘플 이하)는 고가로 이음 (도로가 촘촘한 곳에서 오르내리지 않게)
+  const high = (i) => samples[(i + N) % N].h >= PORTAL_H - 0.01;
+  const h0 = samples.findIndex((_, i) => high(i));
+  if (h0 >= 0) for (let n = 0; n < N;) {
+    const a = (h0 + n) % N; n++;
+    if (!high(a) || high(a + 1)) continue;
+    let L = 1; while (L <= FILL && !high(a + L)) L++;
+    if (L > FILL || L === 1) continue;
+    const ha = samples[a].h, hb = samples[(a + L) % N].h;
+    for (let k = 1; k < L; k++) samples[(a + k) % N].h = ha + (hb - ha) * (k / L);
   }
   for (const s of samples) s.over = s.h > 0.5 && surfacesNearSample(m, s, 2.2).length > 0; // 다리 밑 길(강변도로 등)에는 기둥 없음
   // 한강 위 교각을 세워도 되는 자리: 둘레 PIER_BANK_GAP + PIER_R 안이 모두 물 (강가가 비스듬해도 강가에 붙지 않게 · railSupports 가 봄)
@@ -240,16 +274,21 @@ export function planTram(m, roads, src, stops, detours = []) {
   const free = (x, z) => { const k = tileOf(x, z); return k >= 0 && !roadMask[k] && !site(k) && m.tile[k] !== T.WATER && m.tile[k] !== T.BRIDGE && !inLot(x, z); };
   const stopAnchors = stops.map((st) => {
     const [cx, cz] = tramGeo(st.lon, st.lat);
-    const order = samples.map((s, i) => [Math.hypot(s.x - cx, s.z - cz), i]).filter(([d, i]) => d <= STOP_R && samples[i].h < 0.1).sort((p, q) => p[0] - q[0]);
+    // 승강장 앞뒤 4칸이 같은 높이인 곳: 땅 높이(고가 비탈 옆 말고)부터 · 없으면 고가 위 (고가 승강장, 도로가 촘촘한 시청 등)
+    const level = (i, lo, hi) => [-8, -4, 0, 4, 8].every((k) => { const h = samples[(i + k + N) % N].h; return h >= lo && h < hi; });
+    const near = samples.map((s, i) => [Math.hypot(s.x - cx, s.z - cz), i]).filter(([d]) => d <= STOP_R).sort((p, q) => p[0] - q[0]);
+    const order = [...near.filter(([, i]) => level(i, 0, 0.1)), ...near.filter(([, i]) => level(i, PORTAL_H - 0.01, PORTAL_H + 0.01)), ...near.filter(([, i]) => samples[i].h < 0.1)]; // 마지막: 샘플만 땅 높이
     for (const [, i] of order) {
       const s = samples[i], nx = -s.tz, nz = s.tx, off = STOP_OFF;
       const a = samples[(i - 6 + N) % N], b = samples[(i + 6) % N];
       if (a.tx * b.tx + a.tz * b.tz < Math.cos(STOP_BEND)) continue; // 굽은 곳 말고 곧은 곳에 (승강장이 선로에 걸치지 않게)
       for (const side of [1, -1]) {
         const px = s.x + nx * off * side, pz = s.z + nz * off * side;
-        if (![-2, -1, 0, 1, 2].every((t) => free(px + s.tx * t, pz + s.tz * t) && free(px + s.tx * t + nx * side * 0.4, pz + s.tz * t + nz * side * 0.4))) continue;
+        const ok = s.h < 0.1 ? free : (x, z) => { const k = tileOf(x, z); return k >= 0 && !site(k) && m.tile[k] !== T.WATER && !inLot(x, z); }; // 고가 승강장 밑은 길이어도 됨
+        if (![-2, -1, 0, 1, 2].every((t) => ok(px + s.tx * t, pz + s.tz * t) && ok(px + s.tx * t + nx * side * 0.4, pz + s.tz * t + nz * side * 0.4))) continue;
         if (![-2, 0, 2].every((t) => { for (let d = -14; d <= 14; d++) { const q = samples[(i + d + N) % N]; if (Math.hypot(q.x - px - s.tx * t, q.z - pz - s.tz * t) < off - 0.05) return false; } return true; })) continue; // 승강장이 옆 선로에 걸치지 않음
-        return { ...st, x: cx, z: cz, sample: i, side, platformX: px, platformZ: pz, exitX: px + nx * side * 0.7, exitZ: pz + nz * side * 0.7 };
+        const ph = s.h < 0.1 ? 0 : s.h, out = 0.7 + ph * STAIR_RUN; // 고가 승강장은 바깥쪽 계단 끝이 출구
+        return { ...st, x: cx, z: cz, sample: i, side, platformX: px, platformZ: pz, platformH: ph, exitX: px + nx * side * out, exitZ: pz + nz * side * out };
       }
     }
     throw new Error(`트램 계획 실패: ${st.name} 정류장 승강장 자리가 없음`);
@@ -292,9 +331,9 @@ export function tramJunctionAt(plan, head, trainLen, margin = 1.5) {
 }
 
 // 레이스 중 트램 멈춤 판정 (railway.js Railway.update 가 씀): 지금 앞·뒤가 코스 밖인데 look 칸 앞이 코스 위면 멈춤
-//  at(d) = 거리 d 의 궤도 위 자리 · onCourse(x, z) = 코스 위인지 · 코스 위에 있으면 빠져나가게 그대로 감
+//  at(d) = 거리 d 의 궤도 위 자리 {x, z, h} · onCourse(x, z, h) = 코스 위인지 (높이로 고가는 뺄 수 있음) · 코스 위에 있으면 빠져나가게 그대로 감
 export function tramHeldByRace(at, head, dir, trainLen, onCourse, step, look = 8) {
-  const on = (d) => { const p = at(d); return onCourse(p.x, p.z); };
+  const on = (d) => { const p = at(d); return onCourse(p.x, p.z, p.h ?? 0); };
   if (on(head) || on(head - trainLen * dir)) return false;
   for (let k = 0; k <= look; k += 0.5) if (on(head + (k + step) * dir)) return true;
   return false;

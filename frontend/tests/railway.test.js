@@ -3,13 +3,13 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { SeoulMap, LANDMARKS, T, WK, ZN } from '../src/game/seoulMap.js';
 import { STATIONS } from '../src/game/subwayStations.js';
-import { selfCrossings } from '../src/game/railPlan.js';
+import { selfCrossings, DECK, CLEARANCE, PORTAL_H } from '../src/game/railPlan.js';
 import { TRAM_STEP, TRACK_OFFSET, RAIL_GAUGE, tramJunctionAt, tramHeldByRace, tramGeo } from '../src/game/tramPlan.js';
 import { segDist } from '../src/game/roadData.js';
 import { RESIDENCES, residenceLotBounds } from '../src/data/residences.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
 
-// 2호선 트램: 실제 2호선 본선 순환선(shared/seoul-line2.src.json, 남북으로 조금 넓힘 tramGeo)을 땅 위 전용 궤도로 · 잔디 궤도 / 한강 트램 다리 두 곳 · 정류장 7
+// 2호선 초록 순환열차: 실제 2호선 본선 순환선(shared/seoul-line2.src.json, 남북으로 조금 넓힘 tramGeo)을 땅 위 전용 선로로 · 도로는 고가로 넘고 한강은 다리 두 곳 · 정류장 7
 const map = new SeoulMap(), plan = map.transport, S = plan.railSamples;
 const SRC = JSON.parse(readFileSync(new URL('../../shared/seoul-line2.src.json', import.meta.url), 'utf8'));
 const realLen = (() => { const p = SRC.line.map(([lon, lat]) => tramGeo(lon, lat)); let L = 0; for (let i = 0; i < p.length; i++) L += Math.hypot(p[(i + 1) % p.length][0] - p[i][0], p[(i + 1) % p.length][1] - p[i][1]); return L; })();
@@ -27,17 +27,18 @@ test('the tram follows the real Line 2 main loop: closed, never crossing itself,
   for (const k of ['grass', 'bridge']) assert.ok(S.some((s) => s.kind === k), `no ${k} section`);
 });
 
-// 트램 전용 궤도: 도로와 구간을 같이 쓰지 않고 가로지를 때만 차도 칸 위 (건널목 하나가 8칸 안)
-test('the tram runs on its own track and meets roads only where it crosses them', () => {
+// 전용 궤도: 도로와 구간을 같이 쓰지 않고 · 도로를 만나면 고가로 넘어감 (차도 칸 위에 땅 높이로 있는 곳 없음 · 고가 밑 차가 지날 만큼 높음)
+test('the tram runs on its own track and rises over every road it meets', () => {
   assert.ok(S.every((s) => s.kind === 'grass' || s.kind === 'bridge'));
-  let run = 0, crossings = 0;
-  for (let i = 0; i <= S.length; i++) {
-    const s = S[i % S.length], on = i < S.length && s.h <= 0.1 && plan.roadClass[tileAt(s.x, s.z)] > 0;
-    if (on) { run++; continue; }
-    if (run) { crossings++; assert.ok(run * TRAM_STEP <= 8, `tram runs ${run * TRAM_STEP} tiles on a road near ${S[i - 1].x.toFixed(1)}, ${S[i - 1].z.toFixed(1)}`); }
-    run = 0;
+  let overpasses = 0, prev = false;
+  for (const s of S) {
+    if (plan.roadClass[tileAt(s.x, s.z)]) assert.ok(s.h - DECK >= CLEARANCE, `tram at ${s.h.toFixed(2)} over a road at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
+    const high = !s.han && s.h >= PORTAL_H - 0.01;
+    if (high && !prev) overpasses++;
+    prev = high;
   }
-  assert.ok(crossings >= 5, `${crossings} level crossings`);
+  assert.ok(overpasses >= 5, `${overpasses} overpasses`);
+  assert.deepEqual(plan.tram.junctions, [], 'no level crossing with cars');
 });
 
 test('grass tracks and the platforms stay off landmark sites, parks and residences', () => {
@@ -50,7 +51,7 @@ test('grass tracks and the platforms stay off landmark sites, parks and residenc
   assert.ok(bad.length <= 12, `${bad.length} track points on sites: ${bad.slice(0, 6).join(' ')}`);
   for (const a of plan.stationAnchors) {
     const k = tileAt(a.platformX, a.platformZ);
-    assert.ok(map.zone[k] !== ZN.LANDMARK && map.tile[k] !== T.WATER && !plan.roadClass[k], `${a.name} platform is not on the curb`);
+    assert.ok(map.zone[k] !== ZN.LANDMARK && map.tile[k] !== T.WATER && (a.platformH > 0 || !plan.roadClass[k]), `${a.name} platform is not beside the track`); // 고가 승강장 밑은 길이어도 됨
   }
 });
 
@@ -66,13 +67,13 @@ test('the Han is crossed only on two straight tram bridges, high enough for the 
   assert.equal(runs, 2);
 });
 
-test('the seven stops sit beside the line, at grade, in the real Line 2 loop order', () => {
+test('the seven stops sit beside the line, level with it, in the real Line 2 loop order', () => {
   assert.deepEqual(STATIONS.map((s) => s.name), ['시청', '홍대입구', '신도림', '사당', '강남', '잠실', '왕십리']);
   const order = STATIONS.map((st) => plan.stationAnchors.find((a) => a.id === st.id));
   for (const a of order) {
     assert.ok(a, 'stop missing from the plan');
     const s = S[a.sample], [rx, rz] = tramGeo(a.lon, a.lat);
-    assert.ok(s.h < 0.1, `${a.name} stop on a bridge ramp`);
+    assert.ok(Math.abs(s.h - a.platformH) < 0.1 && (a.platformH === 0 || a.platformH >= PORTAL_H - 0.01), `${a.name} stop on a ramp`); // 땅 높이 또는 고가 승강장
     assert.ok(Math.hypot(s.x - rx, s.z - rz) <= 14, `${a.name} is too far from the real station`);
     const off = Math.hypot(a.platformX - s.x, a.platformZ - s.z);
     assert.ok(off > TRACK_OFFSET + 0.4 && off < 3, `${a.name} platform is not beside the tracks (${off.toFixed(2)})`);
@@ -81,17 +82,15 @@ test('the seven stops sit beside the line, at grade, in the real Line 2 loop ord
   assert.ok(idx.every((v, i) => i === 0 || (v - idx[i - 1] + n) % n < n / 2), `stops out of order: ${idx.join(',')}`);
 });
 
-// 신호등용: 교차로 목록(경로 거리 순)과 트램이 막고 있는 교차로
-test('junctions on the line are listed in route order and the tram reports which one it is blocking', () => {
-  const J = plan.tram.junctions;
-  assert.ok(J.length >= 5, `${J.length} junctions`);
-  for (let i = 1; i < J.length; i++) assert.ok(J[i].s >= J[i - 1].s);
-  const j = J[2];
-  assert.ok(tramJunctionAt(plan.tram, j.s + 2, 9).includes(j), 'a tram over the junction blocks it');
-  assert.ok(!tramJunctionAt(plan.tram, j.s - 20, 9).includes(j), 'a tram far before the junction does not');
+// 신호등용 (평면 교차가 생기면): 교차로 목록에서 트램이 지금 막고 있는 곳 · 경로 거리는 닫힌 선 길이로 감음
+test('tramJunctionAt reports the junctions the tram is covering', () => {
+  const p = { samples: new Array(200), junctions: [{ s: 20 }, { s: 60 }, { s: 99 }] };
+  assert.deepEqual(tramJunctionAt(p, 22, 9).map((j) => j.s), [20]);
+  assert.deepEqual(tramJunctionAt(p, 40, 9), []);
+  assert.deepEqual(tramJunctionAt(p, 1, 9).map((j) => j.s), [99], 'wraps around the loop');
 });
 
-// 레이스 중에는 코스에 들어가기 전에 멈춤 · 레이스가 없으면 그대로 달림 (차·주민과는 부딪히지 않음 → 충돌체 없음)
+// 레이스 중에는 땅 높이로 코스에 들어가기 전에 멈춤 · 레이스가 없으면 그대로 달림
 test('the tram holds before entering an active race course and runs on once it is clear', () => {
   const at = (d) => ({ x: d, z: 0 }); // 곧은 선로 위 거리 d
   const course = (x0, x1) => (x) => x >= x0 && x <= x1;
