@@ -49,7 +49,7 @@ function Farm({ engine }) {
 
   if (error && !data) return <p className="phone-empty">{error}</p>;
   if (!data) return <p className="phone-empty">불러오는 중…</p>;
-  if (!data.farms.length) return <FarmEmpty title="아직 내 텃밭이 없어요" note="서울섬 동대문구 부동산 건물에서 텃밭을 분양받을 수 있어요. 받으면 농장섬 농장 빌딩에 밭 4칸이 생겨요." />;
+  if (!data.farms.length) return <FarmEmpty title="아직 내 텃밭이 없어요" note="서울섬 성북구 부동산 건물에서 텃밭을 분양받을 수 있어요. 받으면 농장섬 농장 빌딩에 밭 4칸이 생겨요." />;
   const now = Date.now() + data.skew;
   const farm = data.farms[Math.min(pick, data.farms.length - 1)];
   const sum = farmSummary(farm);

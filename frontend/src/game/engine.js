@@ -2595,7 +2595,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!save.member || !save.authenticated) { toast('부동산은 로그인이 필요해요'); return; }
       if (mode === 'interior' && interior?.kind === 'realty') { hideHint(); openShopPanel('realty'); return; }
       const door = world.shopDoors?.realty;
-      toast('부동산은 동대문구 "서울섬 부동산" 건물 안에서 이용해요');
+      toast('부동산은 성북구 "서울섬 부동산" 건물 안에서 이용해요');
       if (mode === 'world' && door) startNavigationTo({ x: door.x, z: door.z, name: '서울섬 부동산', id: 'shop-realty' });
     },
     homeTemplates: () => housing.templates(),
