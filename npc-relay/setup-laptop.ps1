@@ -184,6 +184,8 @@ $startPs1 = Join-Path $env:USERPROFILE "start-npc-relay.ps1"
 $voiceBlock = if ($docker) {
 @"
 Write-Host "목소리(npc-voice) 켜는 중... (처음엔 이미지 빌드로 10분 넘게 걸릴 수 있어요)"
+# compose.yml 은 postgres 때문에 DB_PASSWORD 를 요구한다. npc-voice 만 켜므로 실제 비밀번호는 필요 없다
+if (-not `$env:DB_PASSWORD) { `$env:DB_PASSWORD = "unused-npc-voice-only" }
 docker compose -f "$RepoDir\compose.yml" --profile npc up -d npc-voice
 "@
 } else { 'Write-Host "목소리(npc-voice)는 이 노트북이 맡지 않아요 (Docker 없음)."' }
