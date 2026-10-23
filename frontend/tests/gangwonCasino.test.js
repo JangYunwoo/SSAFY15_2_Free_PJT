@@ -408,7 +408,7 @@ test('the casino slot GLB contains one connected bank with separately named cont
 function casinoRoom({ position = new THREE.Vector3(), cameraYaw = 0, canWalk = () => true, animate = () => {} } = {}) {
   const proto = CasinoInterior.prototype;
   const room = {
-    player: { position, visible: true }, avatar: { animate }, camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(),
+    player: { position, visible: true }, avatar: { animate, setFirstPerson() {} }, camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(),
     spots: [], canWalk, yaw: Math.PI, cameraRoom: proto.cameraRoom, cameraWalls: proto.cameraWalls, baseFov: proto.baseFov,
   };
   room.view = new InteriorView(room);

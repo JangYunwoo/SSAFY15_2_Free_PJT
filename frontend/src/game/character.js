@@ -310,6 +310,8 @@ function faceAt(g, x, y, draw, k = 1) {
 }
 // 눈·눈썹 자리: 모양별 좌표(옛 얼굴 기준)를 서로 더 넓게 · 조금 아래로 · 크게 옮겨 그림
 const EYE = { spread: 1.18, drop: -0.3, k: 1.3 };
+// 사람 주민의 그려진 눈 높이 (m, 키 1.7 기준 · 콩알 눈 가운데) → 1인칭 눈높이 FP_EYE 가 이 값을 따라야 함 (tests/firstPerson.test.js)
+export const EYE_HEIGHT = (() => { const P = PROP.human; return (P.head + (P.hc - 0.45 + EYE.drop) * P.headK) * (1.7 / P.headTop); })();
 
 const LASH = '#24150e', TAU = Math.PI * 2, PI = Math.PI;
 function drawFace(g, look, closed) {
@@ -682,6 +684,9 @@ export class Avatar {
     this.fidget = { t: 3 + Math.random() * 4, pose: 0, w: 0 }; // 서 있을 때 가끔 섞는 포즈
     this.phase = 0; this.idleT = 0; this.blinkT = 2 + Math.random() * 3;
   }
+
+  // 1인칭: 머리(머리카락·모자·얼굴 장식 포함)만 숨김 → 내려다보면 내 몸·손·신발이 보임
+  setFirstPerson(on) { this.joints.head.visible = !on; }
 
   // 윗옷 모양 (몸 관절 기준, 칸 단위)
   buildTop(body, top, c1, c2) {

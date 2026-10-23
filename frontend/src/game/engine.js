@@ -479,7 +479,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function syncOthers(dt, t, show) {
     const p = player.position;
     if (show) placeLabels.measureHud(); // DOM 읽기를 이름표 쓰기보다 먼저
-    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace() }, meVisible: player.visible });
+    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace() }, meVisible: player.visible && cam.fpT < 0.5 });
     placeLabels.update(camera, { show, me: p, others });
   }
   function openChat() {
@@ -1703,7 +1703,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     world.update(dt, t, player.position, camera);
     cam.target.lerp(_camGoal.set(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
     placeCamera(dt);
-    player.visible = cam.fpT < 0.5;
+    player.visible = cam.fpT < 0.5; avatar.setFirstPerson(false); // 걷다 1인칭으로 숨긴 머리를 되돌림
     ui.set({ prompt: null });
     updateZone(dt);
     updateNavigation(dt);
@@ -1799,7 +1799,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     cam.target.lerp(_camGoal.set(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
     if (dressing) { cam.fpT = 0; placeWardrobeCamera(dt, ui.get().shop.zoom); }
     else { wardrobeCam.on = false; placeCamera(dt); }
-    if (cam.fpT >= 0.5) player.visible = false; // 1인칭: 내 주민은 안 그림 (이름표도 같이 숨음)
+    avatar.setFirstPerson(cam.fpT >= 0.5); // 1인칭: 머리만 숨기고 몸·손은 보임 (이름표는 syncOthers 에서 숨김)
 
     nearest = null;
     let best = Infinity;
@@ -2357,7 +2357,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (housing.active) {
         const p=interior.player.position;
         placeLabels.update(camera,{show:false,me:player.position,others});
-        others.update(dt,t,interior.camera,{show:true,me:p,meVisible:interior.player.visible,space:housing.space.spaceId,scene:interior.scene});
+        others.update(dt,t,interior.camera,{show:true,me:p,meVisible:interior.player.visible&&!interior.fpSeen,space:housing.space.spaceId,scene:interior.scene});
         pollHome();
       }
       renderer.render(interior.scene, interior.camera);
