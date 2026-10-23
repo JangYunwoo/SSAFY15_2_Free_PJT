@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isBrowsableProperty, marketSeries, propertyAssets, quoteChange, isFarmTowerLot, PROPERTY_CATEGORIES } from '../src/game/propertyDashboard.js';
+import { isBrowsableProperty, marketSeries, propertyAssets, quoteChange, isFarmTowerLot, isOnMapProperty, PROPERTY_CATEGORIES } from '../src/game/propertyDashboard.js';
 
 test('property browsing includes completed homes and apartments, excluding shops, land, garages and workshops without mutating saved assets',()=>{
   const properties=['HOME','APARTMENT','SHOP','LAND','SMALL_GARAGE','WORKSHOP'].map(propertyClass=>({propertyClass,developmentStage:propertyClass==='LAND'?'LAND':'BUILT'}));
@@ -66,4 +66,9 @@ test('farm tower lots are the FARM class shown as 텃밭, the legacy whole islan
   assert.equal(isFarmTowerLot({propertyClass:'FARM',parcelCode:'FARMTOWER-0012'}), true);
   assert.equal(isFarmTowerLot({propertyClass:'FARM',parcelCode:'FARMISLAND'}), false);
   assert.equal(isFarmTowerLot({propertyClass:'HOME',parcelCode:'FARMTOWER-0001'}), false);
+});
+
+test('only listings with a real building on the map are offered', () => {
+  for (const code of ['SONGPA-APT1-101', 'SONGPA-OFT1-602', 'SONGPA-H3-101', 'JONGNO-301']) assert.equal(isOnMapProperty({ parcelCode: code }), true, code);
+  for (const code of ['GARDEN-HOME', 'BUKCHON-HOME', 'HANNAM-HOME', 'JONGNO-302', 'JONGNO-501', 'GANGNAM-OFFICE-601', 'GANGNAM-OFFICE-602']) assert.equal(isOnMapProperty({ parcelCode: code }), false, code);
 });

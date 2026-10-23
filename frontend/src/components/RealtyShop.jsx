@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { blockerText } from '../game/housing.js';
-import { isBrowsableProperty, isFarmTowerLot, PROPERTY_CATEGORIES } from '../game/propertyDashboard.js';
+import { isBrowsableProperty, isFarmTowerLot, isOnMapProperty, PROPERTY_CATEGORIES } from '../game/propertyDashboard.js';
 import { FARM_RULES } from '../data/catalog.js';
 
 // 🏘️ 서울섬 부동산 창 — 다른 가게와 같은 가게 창 (부동산 건물 안 복덕방 너구리에게 말 걸면 열림, ui.shop.kind 'realty')
@@ -57,7 +57,8 @@ export default function RealtyShop({ engine, player, parcelId, startTab, onClose
     return null;
   });
 
-  const listings = state.parcels.filter((p) => isBrowsableProperty(p) && p.propertyClass !== 'FARM' && (filter === 'ALL' || p.propertyClass === filter));
+  // 매물은 지도에 건물이 있는 것만 (송파 주거 단지 세대 · 종로 하늘아파트 301호 …)
+  const listings = state.parcels.filter((p) => isBrowsableProperty(p) && isOnMapProperty(p) && p.propertyClass !== 'FARM' && (filter === 'ALL' || p.propertyClass === filter));
   const mine = state.mine.filter((m) => m.propertyClass !== 'SHOP');
   const myLots = mine.filter(isFarmTowerLot);
   const owned = state.owned || {};
