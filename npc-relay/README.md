@@ -18,7 +18,8 @@
 ## 실행
 
 1. Ollama 를 켜 두세요 (`ollama list` 에 `qwen3:8b`). 말로 대화하려면 npc-voice 도 켜 두세요 (기본 `http://127.0.0.1:8790`, 바꾸려면 `NPC_RELAY_VOICE`).
-   작업은 기본 3개를 동시에 받아요 (`NPC_RELAY_WORKERS`) — 목소리를 만드는 동안에도 대답이 밀리지 않게.
+   대답 1개 · 목소리 1개를 동시에 받아요 (`NPC_RELAY_CHAT_WORKERS` · `NPC_RELAY_VOICE_WORKERS`). Ollama 나 npc-voice 가
+   꺼져 있으면 그 일은 안 가져가요 (30초마다 다시 확인).
 2. 프로젝트 루트 `.env` 에 EC2 주소를 넣어요. `WORKER_CREDENTIALS` 는 EC2 와 같은 값이어야 해요.
 
    ```
@@ -34,6 +35,32 @@
    ```
 
    `NPC 릴레이 시작` 이 나오고, EC2 로그에 `NPC 릴레이 연결됨` 이 찍히면 돼요.
+
+## 여러 PC 로 (보험 · 나눠 일하기)
+
+데스크탑 말고 노트북(RTX 4050 · 4060 · 4070 …)에서도 릴레이를 켜면 **같은 줄에서 같이 일해요.**
+
+- 한 대가 꺼져도 다른 PC 가 대답해요. 모든 PC 가 꺼졌을 때만 NPC 가 고정 대사를 해요.
+- 대답은 PC 마다 한 번에 하나만 가져가요. 한 PC 가 대답을 만드는 중이면 다음 질문은 놀고 있는 PC 가 받아요.
+- 할 수 있는 일만 가져가요. npc-voice 가 없는 노트북은 대답만 하고, 목소리는 npc-voice 가 있는 PC 가 만들어요.
+- 어떤 PC 가 실패하면(Ollama 오류 · 모델 없음 등) 서버가 그 작업을 다른 PC 에 한 번 더 맡겨요.
+- PC 가 일을 가져간 **도중에** 꺼지면 그 한 건은 시간 초과(30초) 뒤 고정 대사가 돼요. 다음 질문부터는 다른 PC 가 받아요.
+
+노트북에서 켜는 법:
+
+1. Ollama 설치 → `ollama pull qwen3:8b` (서버가 정한 모델 이름이 PC 에 있어야 해요)
+2. 프로젝트를 받고 루트 `.env` 에 데스크탑과 같은 두 줄:
+   ```
+   NPC_RELAY_SERVER=https://<배포 서버 주소>
+   WORKER_CREDENTIALS=local-gpu:<데스크탑 .env 와 같은 비밀값>
+   ```
+3. 데스크탑보다 느린 PC 는 보조로: `.env` 에 `NPC_RELAY_BACKUP=true` (다른 PC 가 0.5초 안에 안 가져간 작업만 맡아요 →
+   빠른 PC 가 놀고 있으면 그쪽이 먼저 받아요. 바꾸려면 `NPC_RELAY_BACKUP_DELAY_MS`)
+4. `py -3.11 npc-relay/relay.py` (또는 그 PC 에서 로컬 서버를 켜면 같이 켜져요)
+
+붙이기 전에 속도부터 재 보세요: `ollama run qwen3:8b --verbose "안녕"` 의 `eval rate` 가 데스크탑(RTX 4060)보다 많이
+낮으면 보조로 두는 게 좋아요. 6GB GPU(RTX 4050 노트북)는 `qwen3:8b` 가 GPU 에 다 안 들어가 꽤 느릴 수 있어요.
+서버 로그에는 `NPC 릴레이 연결됨: <PC 이름>-xxxx kinds=[chat, stt, tts]` 처럼 PC 마다 한 줄씩 찍혀요 (`NPC_RELAY_NAME` 으로 이름 지정).
 
 ## 서버 쪽
 
