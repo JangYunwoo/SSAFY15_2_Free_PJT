@@ -16,6 +16,7 @@ import { bridgePierRows } from './bridgePiers.js';
 import { WORLD_SCALE } from './mapConst.js';
 
 const GREEN = '#3cb44a', BED = '#fff4dc', SLEEPER = '#c99468', WOOD_DK = '#c99468';
+const RAIL_FENCE_H = 0.6; // 이보다 높은 고가 구간에 난간
 const CAR_GAP = 3.1;       // 열차 칸 사이
 const TRAM_V = 11 * WORLD_SCALE;    // 달리는 속도
 const COURSE_R = 2.5, LOOK = 8, AT_GRADE = 0.35; // 레이스 코스에서 이 안이면 코스 위 · 이만큼(칸) 앞을 보고 멈춤 · 이보다 낮으면 땅 높이
@@ -194,6 +195,21 @@ function buildTrackMeshes(world, S) {
     const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), N, 0.07, 5, true);
     const rm = new THREE.Mesh(tube, toonMat(GREEN)); rm.frustumCulled = false; scene.add(rm);
   }
+  // 고가 난간: 높이 RAIL_FENCE_H 넘는 구간 양옆에 낮은 나무 난간 (도로를 넘는 고가가 둑이 아니라 다리로 보이게)
+  const fence = [], fidx = [];
+  for (const side of [-1, 1]) {
+    let prev = -1;
+    for (let i = 0; i <= N; i++) {
+      const s = S[i % N];
+      if (s.h <= RAIL_FENCE_H) { prev = -1; continue; }
+      const nx = -s.tz * side * 1.06, nz = s.tx * side * 1.06, v = fence.length / 3;
+      fence.push(s.x + nx, s.h + 0.04, s.z + nz, s.x + nx, s.h + 0.34, s.z + nz);
+      if (prev >= 0) fidx.push(prev, v, prev + 1, prev + 1, v, v + 1);
+      prev = v;
+    }
+  }
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fence, 3)); fg.setIndex(fidx); fg.computeVertexNormals();
+  const fenceMesh = new THREE.Mesh(fg, toonMat({ color: '#e9b98f', side: THREE.DoubleSide })); fenceMesh.frustumCulled = false; scene.add(fenceMesh);
   // 고가 기둥 (원래 서울섬 다리처럼 둥근 나무 기둥) · 도로·강변도로 위(over)에는 세우지 않음 → 입체교차는 길 양옆에만 교각
   //  한강 물 위(han)는 한강 다리 교각과 같은 규칙·모양: 굵은 기둥 하나 + 물에 닿는 받침 + 선로 폭 머리 보 (bridgePiers.js)
   const { pillars, colliders } = railSupports(S, bridgePierRows(world.map)); // 한강 다리 교각 줄과 같은 z

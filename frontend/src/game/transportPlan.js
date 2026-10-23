@@ -6,7 +6,7 @@
 //  World · Railway · Car · 미니맵은 이 결과(map.transport)를 그대로 쓰고 다시 추론하지 않음
 //  기준을 못 맞추면 예전 지도로 조용히 돌아가지 않고 원인과 metrics 를 담아 오류를 던짐
 // ============================================================
-import { NX, NZ, T, WK, EX, RC, isMovingSurface } from './mapConst.js';
+import { NX, NZ, HX, HZ, T, WK, EX, RC, isMovingSurface } from './mapConst.js';
 import { STATIONS } from './subwayStations.js';
 import { TRAM_DETOURS } from '../data/tramStops.js';
 import { RAMP_SAMPLES, surfacesNearSample } from './railPlan.js';
@@ -73,6 +73,19 @@ function splitsStream(m, comp) {
   return false;
 }
 
+// 고가 기둥 자리 (x, z): 물·다리 칸이 아니고, 둘레 3×3 칸 중 길·광장 칸 가운데가 PILLAR_GAP 안(체비쇼프)에 없으면 세울 수 있음
+const PILLAR_GAP = 0.8;
+function pillarFree(m, x, z) {
+  const [tx, tz] = m.t(x, z);
+  if (!m.inb(tx, tz) || m.tile[m.i(tx, tz)] === T.WATER || m.tile[m.i(tx, tz)] === T.BRIDGE) return false; // 물·다리 위엔 가는 기둥 안 세움
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    if (!m.inb(tx + dx, tz + dz) || !isMovingSurface(m, m.i(tx + dx, tz + dz))) continue;
+    const cx = tx + dx + 0.5 - HX, cz = tz + dz + 0.5 - HZ;
+    if (Math.max(Math.abs(cx - x), Math.abs(cz - z)) <= PILLAR_GAP) return false;
+  }
+  return true;
+}
+
 export function planTransport(m, roadsData = null, tramRoads = roadsData) {
   const t0 = performance.now();
   const phaseMs = {}; let lapT = t0;
@@ -134,6 +147,8 @@ export function planTransport(m, roadsData = null, tramRoads = roadsData) {
   // 3) 트램 샘플 그대로 (높이·한강 위는 tramPlan 이 정함) · 다리 밑 길(기둥 안 세움)은 차도를 칠한 뒤 다시 셈
   if (roadsData && tram) tramHeights(m, samples, (k) => isMovingSurface(m, k)); // 연결로까지 칠한 실제 차도·길 위도 고가로
   for (const s of samples) s.over = s.h > 0.5 && surfacesNearSample(m, s, 2.2).length > 0;
+  // 고가 기둥: 다리 밑 길 근처라도 기둥 자리(선로 옆 ±0.7)가 길 칸에서 0.8칸 넘게 떨어지면 세움 (도로 옆 고가가 둑처럼 안 보이게)
+  for (const s of samples) if (s.over) s.pillarClear = [-0.7, 0.7].map((off) => pillarFree(m, s.x - s.tz * off, s.z + s.tx * off));
   if (tram) addLevelCrossings(tram, (x, z) => m.i(...m.t(x, z)), (k) => roadClass[k] > 0);
   const railSamples = samples, railTiles = [...new Set(samples.map((s) => m.i(...m.t(s.x, s.z))))];
   const plan = {

@@ -358,8 +358,8 @@ export function railSupports(samples, pierRows = []) {
   const N = samples.length;
   for (let i = 0; i < N; i += 6) {
     const s = samples[i];
-    if (s.h <= 0.5 || s.over || s.han) continue;
-    for (const off of [-0.7, 0.7]) pillars.push({ x: s.x - s.tz * off, z: s.z + s.tx * off, h: s.h, i });
+    if (s.h <= 0.5 || s.han || (s.over && !s.pillarClear)) continue;
+    for (const [j, off] of [[0, -0.7], [1, 0.7]]) if (!s.pillarClear || s.pillarClear[j]) pillars.push({ x: s.x - s.tz * off, z: s.z + s.tx * off, h: s.h, i }); // pillarClear: 기둥 자리마다 밑에 길이 없는지 (있으면 그 기둥만 뺌)
   }
   // 한강 물 위 구간 (닫힌 선이라 처음·끝이 이어질 수 있음 → 물 아닌 샘플에서 시작해 한 바퀴)
   const start = samples.findIndex((s) => !s.han);

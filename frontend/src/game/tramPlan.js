@@ -342,6 +342,18 @@ export function addLevelCrossings(plan, tileOf, paved) {
   plan.metrics.junctions = J.length;
 }
 
+// 선로 둘레 비우기 (가로등·벤치·덤불 등 길가 소품): 선로 중심선에서 r 칸 안인지 · 3칸 묶음으로 가까운 샘플만 봄
+export const TRACK_PROP_CLEAR = 2.4; // 선로 바닥 반폭 1.1 + 소품 여유
+export function trackNear(samples) {
+  const B = 3, grid = new Map(), key = (i, j) => i * 100003 + j;
+  for (const s of samples) { const k = key(Math.floor(s.x / B), Math.floor(s.z / B)); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s); }
+  return (x, z, r = TRACK_PROP_CLEAR) => {
+    const i0 = Math.floor(x / B), j0 = Math.floor(z / B), n = Math.ceil(r / B);
+    for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) for (const s of grid.get(key(i, j)) || []) if (Math.hypot(s.x - x, s.z - z) < r) return true;
+    return false;
+  };
+}
+
 // 신호등용: 트램 맨 앞이 경로 거리 head 에 있고 길이 trainLen 일 때 막고 있는 교차로 (경로 거리는 닫힌 선 길이로 감음)
 export function tramJunctionAt(plan, head, trainLen, margin = 1.5) {
   const L = plan.samples.length * TRAM_STEP, wrap = (d) => ((d % L) + L) % L;
