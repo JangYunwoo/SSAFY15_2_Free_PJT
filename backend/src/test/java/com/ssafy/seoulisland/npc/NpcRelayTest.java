@@ -181,6 +181,31 @@ class NpcRelayTest {
     }
 
     @Test
+    @DisplayName("자리 = 붙어 있는 대답 PC 들의 자리 합. 느리거나 · GPU 메모리가 모자라거나 · 메모리 부족이 나면 그 PC 는 0, 하나도 없으면 0")
+    void capacityFromRelays() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        assertThat(r.capacity()).isZero();
+        r.claim("desk", CHAT, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4060", 8188, 6500, 8, 2, 1300, 2200, false));
+        r.claim("laptop", CHAT, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4050", 6141, 5000, 3, 0, 2500, null, false));
+        assertThat(r.capacity()).isEqualTo(11);
+        r.claim("laptop", CHAT, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4050", 6141, 5900, 3, 0, 2500, null, false));
+        assertThat(r.capacity()).as("메모리 241MB 남음 → 0").isEqualTo(8);
+        r.claim("desk", CHAT, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4060", 8188, 6500, 8, 2, 5200, 2200, false));
+        assertThat(r.capacity()).as("대답 5.2초 → 0").isZero();
+        r.claim("desk", CHAT, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4060", 8188, 6500, 8, 2, 1300, 2200, true));
+        assertThat(r.capacity()).as("메모리 부족").isZero();
+        r.claim("old", CHAT, Duration.ZERO, Duration.ZERO); // 상태를 안 보내는 예전 릴레이
+        assertThat(r.capacity()).isEqualTo(NpcRelay.DEFAULT_SLOTS);
+
+        r.claim("desk", VOICE, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4060", 8188, 6500, 8, 2, 1300, 2200, false));
+        assertThat(r.voiceCapacity()).isEqualTo(2);
+        assertThat(r.voiceSlow()).isFalse();
+        r.claim("desk", VOICE, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4060", 8188, 6500, 8, 2, 1300, 4100, false));
+        assertThat(r.voiceSlow()).isTrue();
+        assertThat(r.relayList()).extracting(m -> m.get("name")).contains("desk", "laptop", "old");
+    }
+
+    @Test
     @DisplayName("말 벡터: embed 를 하는 PC 가 만들어 주고, 그런 PC 가 없으면 기다리지 않고 빈 값 (모범 대답 없이 대답)")
     void embedViaRelay() throws Exception {
         NpcRelay r = relay(Duration.ofSeconds(10));

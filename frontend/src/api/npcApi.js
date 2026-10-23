@@ -17,6 +17,9 @@ export const npcApi = {
   chat: (code, message, history, clock, trip) => gaOnSuccess(call('POST', `${npc(code)}/chat`, trip ? { message, history, clock, trip } : { message, history, clock }, undefined, 60000),
     () => gaEvent('npc_interaction', { npc_code: code }, `npc_interaction:${code}`)),
 
+  // DELETE /api/v1/npcs/{code}/seat → 204. 대화창을 닫으면 대화 자리를 다음 사람에게 (안 불러도 1분 뒤 비워짐)
+  leave: (code) => call('DELETE', `${npc(code)}/seat`, null, undefined, 5000),
+
   // POST /api/v1/npcs/{code}/listen (multipart audio) → 200 { text }. 목소리 서비스가 꺼져 있으면 503 NPC_VOICE_UNAVAILABLE
   listen: (code, blob) => {
     const form = new FormData();

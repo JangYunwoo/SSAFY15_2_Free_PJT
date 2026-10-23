@@ -22,6 +22,21 @@ interface NpcLlm {
         return Optional.empty();
     }
 
+    /** 지금 동시에 대화를 받을 수 있는 자리 수 ({@link NpcSeats}). 기본은 제한 없음 (이 서버가 직접 부르는 로컬 Ollama) */
+    default int capacity() {
+        return Integer.MAX_VALUE;
+    }
+
+    /** 서버 목소리를 붙여 줄 수 있는 동시 대화 수 (넘으면 브라우저 목소리). 기본은 제한 없음 */
+    default int voiceCapacity() {
+        return Integer.MAX_VALUE;
+    }
+
+    /** 목소리가 밀리고 있나 (그러면 새 대화는 브라우저 목소리로) */
+    default boolean voiceSlow() {
+        return false;
+    }
+
     /** 모델을 미리 메모리에 올려 둔다 (첫 대답이 늦지 않게). 기본은 아무것도 안 함 */
     default void warmUp() {
     }

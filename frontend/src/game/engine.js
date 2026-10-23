@@ -736,7 +736,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     dialog.baseName = dialog.name;
     pushDialog();
   }
-  function closeDialog() { dialog = null; ui.set({ dialog: null }); npcMic.cancel(); npcSpeaker.stop(); }
+  function closeDialog() {
+    const code = dialog?.talk && save.member ? dialog.talk.def.code : null;
+    dialog = null; ui.set({ dialog: null }); npcMic.cancel(); npcSpeaker.stop();
+    if (code) npcApi.leave(code).catch(() => {}); // 대화 자리를 다음 사람에게
+  }
   function choose(c) {
     const it = dialog?.choice;
     closeDialog();
