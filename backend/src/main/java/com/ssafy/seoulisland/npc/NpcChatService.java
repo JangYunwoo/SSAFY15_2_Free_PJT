@@ -63,9 +63,18 @@ public class NpcChatService {
     }
 
     /** clock: 브라우저의 섬 시계 "HH:mm" (없거나 모양이 틀리면 서울 실제 시각) */
-    public record ChatRequest(String message, List<Turn> history, String clock) {
+    /** 같이 가기 고르기: place 명소 id · mode walk(걸어서) | ride(내 차 타고) */
+    public record Trip(String place, String mode) {
+    }
+
+    /** trip: NPC 가 같이 가자고 제안(offer)한 뒤 플레이어가 고른 방법 (없으면 보통 대화) */
+    public record ChatRequest(String message, List<Turn> history, String clock, Trip trip) {
+        public ChatRequest(String message, List<Turn> history, String clock) {
+            this(message, history, clock, null);
+        }
+
         public ChatRequest(String message, List<Turn> history) {
-            this(message, history, null);
+            this(message, history, null, null);
         }
     }
 
@@ -97,7 +106,11 @@ public class NpcChatService {
     private final NpcStage stage;
     private final NpcMemoryStore memories;
     private final NpcScene scene = new NpcScene();
-    private final AtomicLong seq = new AtomicLong();
+    /**
+     * 행동 번호. 화면은 같은 행동을 두 번 하지 않으려고 본 번호보다 작거나 같은 행동은 무시한다 (npcWalker).
+     * 0 부터 세면 재배포 뒤 번호가 다시 1 부터라 열려 있던 화면이 새 행동을 모두 무시했다 (김싸피가 안 걸어가던 원인) → 시각에서 시작
+     */
+    private final AtomicLong seq = new AtomicLong(System.currentTimeMillis());
 
     @Autowired
     public NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories) {
@@ -174,7 +187,7 @@ public class NpcChatService {
                     continue;
                 }
                 if (!FOREIGN.matcher(said.speech()).find()) {
-                    said = polish(said, message, player);
+                    said = trip(polish(said, message, player), req.trip());
                     ChatReply reply = act(me, npcCode, player, said);
                     try {
                         // 질문(?로 끝남)엔 기억을 남기지 않는다: 플레이어 이야기가 아니라 NPC 자기 이야기("경복궁에서 발견됐다고 했음")를 적었다
@@ -248,6 +261,20 @@ public class NpcChatService {
         return new Said(speech, said.emotion(), action, place, said.memory());
     }
 
+    /**
+     * 같이 가기는 두 번에 나눈다: 모델이 go_to 를 고르면 바로 걷지 않고 제안(offer)만 → 화면이 [걸어서 · 내 차 타고 · 다른 얘기]를 보여 주고,
+     * 플레이어가 고른 방법(trip)이 오면 그 명소로 go_to(걸어서) · ride(차에 같이 탐)를 한다
+     */
+    static Said trip(Said said, Trip trip) {
+        if (trip != null && trip.place() != null && NpcPersonas.PLACES.containsKey(trip.place())) {
+            return new Said(said.speech(), said.emotion(), "ride".equals(trip.mode()) ? "ride" : "go_to", trip.place(), said.memory());
+        }
+        if ("go_to".equals(said.action())) {
+            return new Said(said.speech(), said.emotion(), "offer", said.place(), said.memory());
+        }
+        return said;
+    }
+
     /** 말에 나온 명소 id (부르는 말이 가장 긴 것부터 — "동대문디자인플라자"가 "동대문"보다 먼저). 없으면 null */
     static String placeIn(String message) {
         String best = null;
@@ -269,12 +296,14 @@ public class NpcChatService {
      */
     ChatReply act(PlayerPrincipal me, String npcCode, String player, Said said) {
         String action = said.action(), place = "", followId = null;
-        if ("go_to".equals(action) && NpcPersonas.PLACES.containsKey(said.place())) {
+        if (("go_to".equals(action) || "offer".equals(action) || "ride".equals(action)) && NpcPersonas.PLACES.containsKey(said.place())) {
             place = said.place();
-        } else if ("follow".equals(action)) {
-            followId = stage.residentIdOf(me.playerId());
         }
-        if (("go_to".equals(action) && place.isEmpty()) || ("follow".equals(action) && followId == null)) {
+        if ("follow".equals(action) || "ride".equals(action)) {
+            followId = stage.residentIdOf(me.playerId()); // 차에 같이 타려면 그 주민이 지금 섬에 있어야 한다
+        }
+        if ((List.of("go_to", "offer", "ride").contains(action) && place.isEmpty())
+                || (("follow".equals(action) || "ride".equals(action)) && followId == null)) {
             action = "none";
         }
         // 대답마다 섬에 알린다: 행동은 모든 화면이 같이 하고, 대사는 근처 주민에게 말풍선으로 보인다 (플레이어가 한 말은 보내지 않음)
@@ -287,7 +316,7 @@ public class NpcChatService {
         msg.put("place", place);
         msg.put("follow", followId);
         msg.put("by", player);
-        msg.put("from", "follow".equals(action) ? followId : stage.residentIdOf(me.playerId()));
+        msg.put("from", "follow".equals(action) || "ride".equals(action) ? followId : stage.residentIdOf(me.playerId()));
         msg.put("say", said.speech());
         msg.put("emo", said.emotion());
         stage.announce(msg);

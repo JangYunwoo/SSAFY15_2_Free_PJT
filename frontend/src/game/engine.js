@@ -680,6 +680,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   addEventListener('pointerup', onPointerUpWin);
 
   // ---------- 대화 (원래 서울섬 말풍선) ----------
+  // NPC 가 내 차에 같이 탐: 그 명소까지 길 안내를 켜고 알림 (차에 타 있으면 길 안내는 내린 뒤에)
+  function rideWithMe(place) {
+    const spot = world.interactables.find((i) => i.at === place);
+    if (!spot) return;
+    const name = (spot.name || '목적지').replace(/ \(.+\)$/, '');
+    toast(`김싸피가 내 차에 탔어요! ${name}까지 운전해 주세요 (V 로 차 부르기)`);
+    if (!car.driving) startNavigationTo({ x: spot.x, z: spot.z, name, id: place });
+  }
+
   const END_LINGER_MS = 1200; // NPC 가 대화를 맺은 뒤 대화창을 닫기까지
 
   // 대사를 한 글자씩: revealTo 가 있으면 거기까지만(목소리를 기다리는 중 · 목소리에 맞춰), rate 는 초당 글자 수. quiet 면 타자 소리 없이
@@ -696,7 +705,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!dialog) { ui.set({ dialog: null }); return; }
     const line = dialog.lines[dialog.i];
     const last = dialog.i === dialog.lines.length - 1 && dialog.shown >= line.length;
-    ui.set({ dialog: { name: dialog.name, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choice?.choices,
+    ui.set({ dialog: { name: dialog.name, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choice?.choices, trip: !!dialog.trip && !dialog.thinking,
       talk: !!dialog.talk && (last || dialog.thinking), thinking: !!dialog.thinking, heard: dialog.heard || '',
       listening: !!dialog.listening, mic: !!dialog.talk && micSupported() && save.member && save.authenticated, voice: voiceOn() } });
   }
@@ -2399,17 +2408,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     interact, choose, closeDialog,
     // LLM NPC 에게 말하기: 대답이 올 때까지 "…" → 대답을 한 글자씩 (목소리가 켜져 있으면 목소리에 맞춰) · 이름표 옆에 감정
-    async npcSay(text) {
+    async npcSay(text, trip) {
       const d = dialog;
       if (!d?.talk || d.thinking || !text.trim()) return;
+      d.trip = null;
       d.thinking = true; d.heard = text.trim(); d.lines = ['…']; d.i = 0; d.shown = 1;
       d.revealTo = undefined; d.rate = undefined; d.quiet = false; npcSpeaker.stop(); pushDialog();
-      const r = await d.talk.say(text, `${String(Math.floor(gameMinutes / 60)).padStart(2, '0')}:${String(Math.floor(gameMinutes % 60)).padStart(2, '0')}`);
+      const r = await d.talk.say(text, `${String(Math.floor(gameMinutes / 60)).padStart(2, '0')}:${String(Math.floor(gameMinutes % 60)).padStart(2, '0')}`, trip);
       if (r?.seq) llmNpcs.get(d.talk.def.code)?.npc.command({ act: r.action, place: r.place, follow: r.followId, seq: r.seq, from: net.me }); // 섬 알림보다 먼저 올 수 있음 (seq 로 한 번만)
       if (dialog !== d) return;
       d.thinking = false;
       d.name = `${d.baseName} ${EMOTION_ICON[r?.emotion] || ''}`.trim();
       d.lines = [r?.speech || '…']; d.i = 0; d.shown = 0;
+      // 같이 가자는 제안: [걸어서 · 내 차 타고 · 다른 얘기] 고르기 (고르기 전엔 안 걷는다)
+      if (r?.action === 'offer' && r.place) d.trip = { place: r.place };
+      if (r?.action === 'ride') rideWithMe(r.place);
       if (r?.speech && voiceOn()) {
         // 글자를 목소리와 같이: 첫 문장 목소리가 나올 때까지 붙잡았다가, 문장마다 그 목소리 길이만큼에 걸쳐 드러낸다 (타자 소리 없이)
         d.revealTo = 0; d.quiet = true; pushDialog();
@@ -2427,6 +2440,15 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         // 마무리 인사: 글자가 다 나오고 잠깐 뒤 대화창을 닫는다 (목소리를 켰으면 목소리가 끝난 뒤)
         if (r?.action === 'end') setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, (r.speech.length / 40) * 1000 + END_LINGER_MS + 1000);
       }
+    },
+    // 같이 가기 고르기: walk 걸어서 같이 · ride 내 차 타고 · talk 다른 얘기 (고른 말을 NPC 에게 보내고 대답에 맞춰 움직임)
+    npcTrip(how) {
+      const d = dialog;
+      if (!d?.talk || d.thinking || !d.trip) return;
+      const place = d.trip.place;
+      if (how === 'walk') api.npcSay('좋아, 걸어서 같이 가자', { place, mode: 'walk' });
+      else if (how === 'ride') api.npcSay('내 차 타고 같이 가자', { place, mode: 'ride' });
+      else api.npcSay('아니, 다른 얘기 하자');
     },
     // 🎤 한 번 누르면 듣기 시작, 다시 누르면(또는 8초 뒤) 글로 바꿔 npcSay
     async npcMic() {

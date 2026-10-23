@@ -16,6 +16,13 @@ export default function Dialog({ engine, dialog }) {
           ))}
         </div>
       )}
+      {dialog.trip && (
+        <div id="dialogChoice" className="trip-choice">
+          <button type="button" className="choice" onClick={() => engine.npcTrip('walk')}>🚶 걸어서 같이 가기</button>
+          <button type="button" className="choice" onClick={() => engine.npcTrip('ride')}>🚗 내 차 타고 가기</button>
+          <button type="button" className="choice" onClick={() => engine.npcTrip('talk')}>💬 다른 얘기 하기</button>
+        </div>
+      )}
       {dialog.talk && <TalkInput engine={engine} dialog={dialog} />}
     </div>
   );
