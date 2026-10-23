@@ -132,9 +132,9 @@ foreach ($q in @("오늘 뭐 추천해?", "근처에 공원 있어?", "레이스
 $avg = [math]::Round(($times | Measure-Object -Average).Average, 2)
 $proc = (& $ollama ps | Select-String $Model | Out-String).Trim()
 Write-Host "  평균 $avg 초  ($proc)"
-if ($avg -le 2.5) { $verdict = "fast"; Ok "빠름 → 평소에도 켜 두면 좋아요 (데스크탑과 함께 손님을 나눠 받음)" }
-elseif ($avg -le 4.5) { $verdict = "ok"; Warn "보통 → 켜 두면 이 노트북이 받은 손님만 조금 느려요. 데스크탑이 꺼졌을 때 비상용으로 추천" }
-else { $verdict = "slow"; Warn "느림 → 비상용으로만 쓰세요. 데스크탑이 켜져 있을 땐 끄는 게 나아요" }
+if ($avg -le 2.5) { $verdict = "fast"; Ok "빠름 → 데스크탑과 함께 손님을 나눠 받아요" }
+elseif ($avg -le 4.5) { $verdict = "ok"; Warn "보통 → 보조로 붙여요 (NPC_RELAY_BACKUP). 빠른 PC 가 바쁠 때만 받아요" }
+else { $verdict = "slow"; Warn "느림 → 보조로 붙여요 (NPC_RELAY_BACKUP). 빠른 PC 가 다 바쁘거나 꺼졌을 때만 받아요" }
 
 if ($BenchOnly) {
     & $ollama stop $Model | Out-Null
@@ -172,7 +172,8 @@ if (-not $secret) {
 @(
     "NPC_RELAY_SERVER=$Server"
     "WORKER_CREDENTIALS=$Name`:$secret"
-    "NPC_RELAY_WORKERS=" + $(if ($verdict -eq "fast") { "3" } else { "2" })
+    "NPC_RELAY_NAME=$Name"
+    "NPC_RELAY_BACKUP=" + $(if ($verdict -eq "fast") { "false" } else { "true" })
 ) | Set-Content -Encoding ASCII $EnvFile
 icacls $EnvFile /inheritance:r /grant:r "$(whoami):F" | Out-Null
 Ok "저장: $EnvFile (이 계정만 읽을 수 있음)"
@@ -210,7 +211,6 @@ $sh.Arguments = "-NoExit -ExecutionPolicy Bypass -File `"$startPs1`""
 $sh.WorkingDirectory = $RepoDir
 $sh.Save()
 Ok "바탕화면에 'NPC 릴레이 켜기' 를 만들었어요"
-if ($verdict -eq "slow") { & $ollama stop $Model | Out-Null }
 
 # ---------------------------------------------------------------- 마무리
 Write-Host ""
