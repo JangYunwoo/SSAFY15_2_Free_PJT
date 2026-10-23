@@ -164,3 +164,21 @@ test('a clean run finishes with splits = checkpoints, reward formula matches the
   const p = projectCourse(c, along(c, 30), c.checkpoints[0].index);
   assert.ok(Math.abs(p.s - 30) < 2);
 });
+
+test('guide path: dashes follow the course centerline (roads) from the car to the next checkpoint, then a short preview', async () => {
+  const { guidePath, pointAt } = await import('../src/game/roadRaceCourse.js');
+  const c = courses.cityhall, cps = c.checkpoints;
+  const g = guidePath(c, c.start, 0);
+  assert.ok(Math.abs(g.remain - cps[0].s) < 1.01, `remain ${g.remain}`);
+  const before = g.dashes.filter((d) => !d.beyond), after = g.dashes.filter((d) => d.beyond);
+  assert.ok(before.length >= Math.floor(cps[0].s / 2) - 1 && after.length > 0);
+  // 모든 점은 코스 중심선 위 (= 차도 위) · 앞으로만 진행
+  for (const d of g.dashes) assert.ok(projectCourse(c, d, null).dist < 1e-6);
+  for (let i = 1; i < g.dashes.length; i++) assert.ok(g.dashes[i].s > g.dashes[i - 1].s);
+  // 이번 구간 안에서만 위치를 찾음: 체크포인트 3을 지나 4로 가는 중이면 앞 구간에 붙지 않음
+  const mid = pointAt(c, (cps[2].s + cps[3].s) / 2), g3 = guidePath(c, mid, 3);
+  assert.ok(Math.abs(g3.remain - (cps[3].s - (cps[2].s + cps[3].s) / 2)) < 0.5);
+  // 결승 구간은 미리 보기 없음 · 끝났으면 null
+  assert.equal(guidePath(c, pointAt(c, cps.at(-2).s + 1), cps.length - 1).dashes.some((d) => d.beyond), false);
+  assert.equal(guidePath(c, c.start, cps.length), null);
+});

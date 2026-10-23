@@ -159,3 +159,28 @@ export function projectCourse(course, pos, hint = null, back = 12, ahead = 30) {
   }
   return best;
 }
+
+// 길이 s 자리의 점 · 진행 방향 (points 는 s 오름차순 → 이진 탐색)
+export function pointAt(course, s) {
+  const P = course.points, n = P.length;
+  if (s <= 0) return { x: P[0].x, z: P[0].z, heading: course.start.heading };
+  let lo = 0, hi = n - 1;
+  if (s >= P[hi].s) lo = hi - 1;
+  else while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].s <= s) lo = m; else hi = m; }
+  const a = P[lo], b = P[lo + 1], L = b.s - a.s || 1e-9, u = Math.max(0, Math.min(1, (s - a.s) / L));
+  return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, heading: Math.atan2(b.x - a.x, b.z - a.z) };
+}
+
+// 길 안내 점선: 지금 위치 → 다음 체크포인트까지 코스 중심선(= 차도)을 따라 찍는 점들 + 그 뒤 조금(다음 다음 방향 미리 보기)
+//  위치는 '지난 체크포인트 ~ 다음 체크포인트' 구간 안에서만 찾음 → 코스가 가까이 지나가도 엉뚱한 구간에 붙지 않음
+//  flow(0~1) 만큼 점을 앞으로 밀면 점선이 흐르는 것처럼 보임
+export function guidePath(course, pos, next, { spacing = 2, after = 24, flow = 0, look = 7 } = {}) {
+  const cps = course.checkpoints;
+  if (next == null || next >= cps.length) return null;
+  const c = cps[next], lo = next > 0 ? cps[next - 1].index : 0;
+  const pr = projectCourse(course, pos, lo, 0, Math.max(1, c.index - lo));
+  const s0 = Math.min(pr.s, c.s), end = Math.min(course.length, c.s + (next < cps.length - 1 ? after : 0));
+  const dashes = [];
+  for (let s = (Math.floor(s0 / spacing) + 1 + flow) * spacing; s < end; s += spacing) dashes.push({ ...pointAt(course, s), s, beyond: s > c.s });
+  return { s: s0, remain: Math.max(0, c.s - s0), dist: pr.dist, dashes, look: pointAt(course, Math.min(c.s, s0 + look)), checkpoint: c };
+}
