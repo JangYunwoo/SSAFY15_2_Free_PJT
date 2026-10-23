@@ -5,7 +5,7 @@ import { Merger, vcMat, lmat } from './city.js';
 import { LANDMARKS, GU, T } from './seoulMap.js';
 import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
-import { buildRoseGarden } from './roseGarden.js';
+import { buildRoseGarden, buildRoseTunnel } from './roseGarden.js';
 import { giraffeGeometry } from './animalModels.js';
 import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
@@ -462,6 +462,7 @@ const B = {
   // ── 중랑구: 중랑 장미공원 ── 대칭 정원 (분수 · 돌길 · 장미 화단 · 벤치 · 서쪽 장미 아치 입구) · roseGarden.js
   rosepark(ctx) {
     buildRoseGarden(ctx);
+    buildRoseTunnel(ctx.world, ctx.map.roseTunnel); // 중랑천 동쪽 동부간선도로를 따라 + 서쪽 출입구로 T자 (roseTunnelPlan.js)
     ctx.sign('중랑장미공원', '중랑장미공원 (중랑구)', ['중랑천 따라 장미 터널이 5km나 이어지는 중랑장미공원이에요.\n5월이면 장미 축제가 열려요.', '가운데 분수에서 사방으로 돌길이 뻗어 있어요.\n벤치에 앉아 장미 향기를 맡아 보세요!'], -9, 0);
   },
   korea_univ({ M, col, sign }) {

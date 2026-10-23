@@ -4,6 +4,7 @@
 //   2) 잘라내기: 바다·한강 위, 강변 전용 띠(올림픽대로·강변북로) 위, 지천 보존 칸에서는 끊음 · 랜드마크 부지는 차도 띠가 닿으면 끊음 → 짧은 조각은 버림
 //      지천을 따라 달리는 구간은 옆 땅으로 비킴 (avoidStreams), 건너는 곳은 그대로 (판정에서 작은 다리)
 //   3) 차선: 도시고속도로 4차선 · 다리 잇는 대로는 다리 끝에서 BRIDGE_NEAR 칸까지 4차선, 그 뒤는 2차선 · 간선 2차선
+//      중랑 장미터널 옆 동부간선도로(src/data/roseTunnel.js narrow 상자)는 2차선 (편도 1차선)
 //   4) 한강 다리 상판은 지도에 이미 있는 다리(bridgeInfo) 그대로
 //   5) 철도: 2호선 순환열차가 도로 위로 고가로 넘어가서 도로는 그대로 (자르지 않음)
 //   6) 끊긴 조각 잇기·연결로(출입구·역 출구·다리 끝): 실제 하위 도로(secondary·tertiary)를 따라가는 길을 우선, 없으면 인공 연결로
@@ -15,6 +16,7 @@ import { PORTAL_H, RAMP_SAMPLES } from './railPlan.js';
 import { deadEnds, terminiOf, nearOnLine, HAIRPIN_DEG, SHORT_FOUR, wavy, linkTurns, junctionClusters, endGroups, hairpins, shortFourLane } from './roadQuality.js';
 import { simplify, rasterizeRoad, segDist } from './roadData.js';
 import { RESIDENCE_LANES, RESIDENCES, residenceLotBounds } from '../data/residences.js';
+import { ROSE_TUNNEL } from '../data/roseTunnel.js';
 
 // 원본이 바뀌었는지 알아보는 지문 (FNV-1a, 원본 JSON 문자열)
 export function roadsSourceHash(...parts) {
@@ -96,6 +98,8 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
         || (band.some((k) => map.tile[k] === T.WATER && keepAt(k % NX, (k / NX) | 0)) ? 'stream-keep' : null); // 차도 띠가 지천 보존 물길에 닿음 (작은 다리도 못 놓아 끊김)
       if (blocked) { why[blocked] = (why[blocked] || 0) + STEP; flush(); continue; }
       let lanes = r.lanes;
+      const nb = ROSE_TUNNEL.narrow;
+      if (r.name === ROSE_TUNNEL.road && p[0] >= nb.x[0] && p[0] <= nb.x[1] && p[1] >= nb.z[0] && p[1] <= nb.z[1]) lanes = 2; // 장미터널 옆은 편도 1차선
       if (r.grade === 'bridge') {
         const ends = bridgeEnds[r.bridge] || [];
         lanes = ends.some(([ex, ez]) => Math.hypot(p[0] - ex, p[1] - ez) < BRIDGE_NEAR) ? 4 : 2;

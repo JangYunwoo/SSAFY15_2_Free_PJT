@@ -56,7 +56,7 @@ test('instanced roses, hedges and stones stay within the triangle budget', () =>
   assert.ok(s.total < 600000, `${s.total} triangles`);
 });
 
-// 자리: 18×18칸 정사각형 · 화랑대 철도공원 남쪽 · 도로·선로·물·강변도로·다른 부지와 겹치지 않음 · 서쪽 출입구 앞까지 연결로
+// 자리: 18×18칸 정사각형 · 화랑대 철도공원 남쪽 · 도로·선로·물·강변도로·다른 부지와 겹치지 않음 · 출입구는 서쪽
 test('the rose garden site is a large square south of Hwarangdae, clear of roads, rails, water and other sites', () => {
   const map = new SeoulMap(), site = LANDMARKS.find((l) => l.id === 'rosepark'), hwa = LANDMARKS.find((l) => l.id === 'hwarangdae');
   assert.deepEqual([site.hw, site.hd, site.scale], [GARDEN.half, GARDEN.half, 1]);
@@ -71,8 +71,5 @@ test('the rose garden site is a large square south of Hwarangdae, clear of roads
     const gap = Math.max(Math.abs(o.x - site.x) - o.hw - site.hw, Math.abs(o.z - site.z) - o.hd - site.hd);
     assert.ok(gap >= 3, `${o.id} is ${gap} tiles from the garden`);
   }
-  const door = [site.x + site.door[0], site.z + site.door[1]];
-  assert.ok(site.door[0] < -site.hw, 'entrance on the west side (toward the Jungnangcheon bank road)');
-  const conn = ROADS.roads.find((r) => r.name === '연결로 (출입구 rosepark)');
-  assert.ok(conn && Math.hypot(conn.points.at(-1)[0] - door[0], conn.points.at(-1)[1] - door[1]) < 5, 'connector road reaches the entrance');
+  assert.ok(site.door[0] < -site.hw, 'entrance on the west side (장미터널 T자 가지로 들어옴 · tests/roseTunnel.test.js)');
 });

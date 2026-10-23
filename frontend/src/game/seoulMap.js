@@ -9,6 +9,7 @@ import { CAFE_SITES } from './buildingAssets.js';
 import { LANDMARK_SITES, BUILDING_SCALE } from '../data/landmarkSites.js';
 import { paintFarmIsland } from './farmIsland.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
+import { roseTunnelPlan, onRoseTunnel } from './roseTunnelPlan.js';
 
 export { NX, NZ, GU, HX, HZ, T, WK, ZN, EX, RC, geo, W, WXZ, WORLD_SCALE };
 // 맵 배율: 맵(칸·건물·나무)은 그대로 두고 섬 위의 사람·차·카메라를 1/MAP_SCALE 로 줄여서
@@ -201,12 +202,13 @@ export class SeoulMap {
     this.expressways();
     this.nodeulFootbridge();
     // 교통 계획 입력: 비섬 랜드마크 출입구 (물 위 세빛섬은 보행 다리 끝 강둑, landmarks.js) · 구 중심
-    this.doors = LANDMARKS.filter((L) => !L.island && L.door).map((L) => ({ id: L.id, x: L.x + L.door[0], z: L.z + L.door[1] }));
+    this.doors = LANDMARKS.filter((L) => !L.island && L.door && !LANDMARK_SITES[L.id]?.footOnly).map((L) => ({ id: L.id, x: L.x + L.door[0], z: L.z + L.door[1] }));
     this.guCenters = GU.map((g) => g.c); // 이미 넓힌 좌표
     // 2) 교통 계획: 역 → 선로 → 예약대 → 시멘트 도로(roads.json)·입체교차 (transportPlan.js, 실패하면 오류를 던짐)
     this.transport = planTransport(this, roads, tramRoads);
     this.roadClass = this.transport.roadClass;
     this.railReserve = this.transport.railReserve;
+    if (roads) this.paintRoseTunnel(roads);
     this.paintGangwonIsland();
     paintFarmIsland(this);
   }
@@ -224,6 +226,17 @@ export class SeoulMap {
       for (const k of run) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; }
       this.openCrossing(tx + 0.5 - HX, tz + 0.5 - HZ - 2, 2.5);
     }
+  }
+
+  // 중랑 장미터널 (roseTunnelPlan.js): 도로가 정해진 뒤 터널 자리 잔디 칸을 랜드마크 구역으로 → 나무·꽃·길가 소품·가로등이 안 들어옴
+  //  도로를 만들 때(roads = null)는 칠하지 않음 (터널 자리가 도로를 따라 정해지므로)
+  paintRoseTunnel(roads) {
+    const L = LANDMARKS.find((l) => l.id === 'rosepark');
+    const plan = (this.roseTunnel = roseTunnelPlan(roads, LANDMARKS.filter((l) => !l.inRiver && !l.island), [L.x + L.door[0], L.z + L.door[1]]));
+    const xs = [...plan.spine, ...plan.spur].map((p) => p.x), zs = [...plan.spine, ...plan.spur].map((p) => p.z);
+    this.each(Math.min(...xs) - 2, Math.max(...xs) + 2, Math.min(...zs) - 2, Math.max(...zs) + 2, (k, x, z) => {
+      if (this.tile[k] === T.GRASS && !this.roadClass[k] && this.zone[k] === ZN.NONE && onRoseTunnel(plan, x, z)) this.zone[k] = ZN.LANDMARK;
+    });
   }
 
   paintGangwonIsland() {

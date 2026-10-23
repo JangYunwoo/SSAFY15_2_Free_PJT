@@ -3,6 +3,7 @@
 //  - 게임 전용(실제 장소 없음): 이름에 동네가 있으면 그 동네 경위도, 없으면 anchor 랜드마크 옆 (지금 상대 위치 유지)
 //  - southOf: 그 랜드마크 남쪽 끝에서 gap 칸 띄워 바로 남쪽 (광화문광장 → 경복궁 정문 앞, 정문 출입구가 그 틈에)
 //  - westOfBridge: 그 한강 다리 진입로 동쪽 가장자리에서 gap 칸 띄워 부지 서쪽 끝을 맞춤 (서울숲 → 성수대교 북단 동쪽)
+//  footOnly: 출입구에 차도 연결로를 내지 않음 (걸어서 들어오는 길이 따로 있음 · 중랑 장미공원 = 장미터널)
 //  door: 출입구를 다른 면으로 옮김 (배율 전 단위, seoulMap.js LANDMARKS 의 door 대신) — 옮긴 자리에서 가까운 길이 그쪽에 있을 때
 //  size: [반폭, 반깊이] 부지 크기를 직접 (배율과 따로, 3D 모델은 scale 그대로) — 넓게 트인 광장처럼 모양만 바꿀 때
 //  scale: 크기 배율 (부지·출입구·3D 모델·충돌체를 같이 키움) · 기본 BUILDING_SCALE(건물형)
@@ -28,7 +29,7 @@ export const LANDMARK_SITES = Object.freeze({
   childrenpark: { name: '어린이대공원', lon: 127.0817, lat: 37.5480, scale: 1.1 },
   // 강북 북부
   gyeongdong: { name: '경동시장', lon: 127.0390, lat: 37.5800, dx: -0.5, dz: 1 },
-  rosepark: { name: '중랑 장미공원', lon: 127.0710, lat: 37.6055, scale: 1.0, size: [9, 9], door: [-2, 0], dx: 26.5, dz: -0.7 }, // 18×18칸 대칭 정원 (roseGarden.js) · 화랑대 철도공원 남쪽 · 중랑천 둑길(서쪽)로 장미 아치 입구
+  rosepark: { name: '중랑 장미공원', lon: 127.0710, lat: 37.6055, scale: 1.0, size: [9, 9], door: [-2, 0], footOnly: true, dx: 26.5, dz: -0.7 }, // 18×18칸 대칭 정원 (roseGarden.js) · 화랑대 철도공원 남쪽 · 서쪽 장미 아치 입구는 장미터널 T자 가지로 이어짐 (차도 연결로 없음)
   korea_univ: { name: '고려대', lon: 127.0262, lat: 37.5896 },
   april19: { name: '4·19민주묘지', lon: 127.0003, lat: 37.6474 },
   changpowon: { name: '서울창포원', lon: 127.0475, lat: 37.6890, dx: -2.5, dz: 2.5 },

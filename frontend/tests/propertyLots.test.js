@@ -70,7 +70,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 명동을 2호선 철길 남쪽으로
   //  · 세빛섬 보행 다리 끝 출입구 연결로 (반포대로 끝 → 강둑)
   //  · 중랑 장미공원을 화랑대 철도공원 남쪽 큰 정원으로 · 화랑대를 북쪽으로 (옛 장미 터널에 끊겼던 동부간선도로가 이어짐)
-  assert.equal(planHash(map.transport), '336feaee');
+  //  · 장미터널 옆 동부간선도로를 편도 1차선으로 · 장미공원 출입구는 터널로 (차도 연결로 없음)
+  assert.equal(planHash(map.transport), '70f04d35');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
