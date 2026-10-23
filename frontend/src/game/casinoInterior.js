@@ -5,6 +5,8 @@ import { Avatar } from './character.js';
 import { rbox, toonMat } from './toon.js';
 import { canvasTexture, signTexture } from './textures.js';
 import { isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
+import { InteriorView } from './interiorCamera.js';
+import { moveDir } from './followCamera.js';
 
 export const CASINO_ROOM = Object.freeze({ halfX: 22, halfZ: 16 });
 // Five connected three-station banks face the central aisle. The near-right
@@ -48,7 +50,9 @@ export const CASINO_TABLES = Object.freeze([
 // In front of the middle slot bank, facing players entering from +Z.
 export const CASINO_SLOT_GUIDE = Object.freeze({ x: -9.4, z: 4.55, useZ: 5.4, radius: 1.4 });
 
-const _camLook = new THREE.Vector3();
+const _fPos = new THREE.Vector3(), _fLook = new THREE.Vector3(), _oPos = new THREE.Vector3(), _oLook = new THREE.Vector3();
+// C 홀 전체 보기: 입구 쪽 높은 곳에서 홀 전체를 내려다봄
+const OVERVIEW = { position: [0, 30, 31], target: [0, 0, -1.5] };
 
 function box(width, height, depth, color, x, y, z, parent) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), toonMat(color));
@@ -152,14 +156,26 @@ export class CasinoInterior {
     mainLight.position.set(-7, 14, 9);
     this.scene.add(mainLight);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-    this.cameraYaw = 0;
-    this.cameraPitch = Math.atan2(22.2, 30);
-    this.cameraDistance = Math.hypot(22.2, 30);
     this.colliders = [];
     this.spots = [{ kind: 'exit', x: 0, z: CASINO_ROOM.halfZ - 0.8, r: 1.25, label: '카지노 밖으로 나가기' }];
     this.buildRoom();
     this.setLook(look);
     this.yaw = Math.PI;
+    // 다른 건물 안과 같은 따라가기 카메라 (드래그 · 휠 · F 1인칭 · C 홀 전체 보기)
+    this.view = new InteriorView(this);
+  }
+
+  // 따라가기 카메라가 알아야 할 홀 크기 · 천장이 없고 앞(입구)이 열려 있어 높이·앞으로 넉넉히 (예전 카메라는 22m 위 · 30m 앞)
+  cameraRoom() { return { halfX: CASINO_ROOM.halfX, halfZ: CASINO_ROOM.halfZ, wallH: 5.4, above: 10, front: 14 }; }
+  // 잘라 낼 벽: 뒷벽 · 양옆 벽 (앞은 열려 있음) + 슬롯 구역 칸막이 (카메라와 캐릭터가 서로 다른 쪽이면)
+  cameraWalls() {
+    const { halfX, halfZ } = CASINO_ROOM, { x } = CASINO_ZONE_WALL;
+    return [
+      { id: 'back', axis: 'z', at: -halfZ, out: -1, slab: [-halfZ - 0.75, -halfZ + 0.12] },
+      { id: 'left', axis: 'x', at: -halfX, out: -1, slab: [-halfX - 0.75, -halfX + 0.12] },
+      { id: 'right', axis: 'x', at: halfX, out: 1, slab: [halfX - 0.12, halfX + 0.75] },
+      { id: 'zone', axis: 'x', at: x, inner: true, slab: [x - 0.35, x + 0.35] },
+    ];
   }
 
   buildRoom() {
@@ -354,32 +370,26 @@ export class CasinoInterior {
     return !this.colliders.some((c) => x > c.x0 - 0.35 && x < c.x1 + 0.35 && z > c.z0 - 0.35 && z < c.z1 + 0.35);
   }
 
-  zoomCamera(deltaY) {
-    this.cameraDistance = THREE.MathUtils.clamp(this.cameraDistance + deltaY * 0.02, 11, 48);
-  }
-
-  rotateCamera(dx, dy) {
-    this.cameraYaw -= dx * 0.006;
-    this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch + dy * 0.004, 0.25, 1.15);
-  }
-
-  update(dt, t, keys, busy) {
-    let forward = 0, right = 0;
+  //  stick: 모바일 조이스틱 { x: 오른쪽, y: 앞 } (키를 안 누를 때만)
+  update(dt, t, keys, busy, mirror = null, stick = null) {
+    const view = this.view, follow = !view.overview;
+    if (!view.started) view.start();
+    let forward = 0, right = 0, push = 1;
     if (!busy) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) forward++;
       if (keys.has('KeyS') || keys.has('ArrowDown')) forward--;
       if (keys.has('KeyD') || keys.has('ArrowRight')) right++;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) right--;
+      if (!forward && !right && stick) { forward = stick.y; right = stick.x; push = Math.max(0.35, Math.min(1, Math.hypot(forward, right))); }
     }
     const moving = !!(forward || right);
     const running = moving && isShiftHeld(keys);
     const p = this.player.position;
     if (moving) {
       // Match the outdoor controls: W moves away from the camera, A/D strafe across its view.
-      const sy = Math.sin(this.cameraYaw), cy = Math.cos(this.cameraYaw);
-      const moveX = -sy * forward + cy * right;
-      const moveZ = -cy * forward - sy * right;
-      const distance = walkSpeed(keys) * dt;
+      // 홀 전체 보기는 카메라가 입구 쪽에서 보므로 yaw 0 기준
+      const { x: moveX, z: moveZ } = moveDir(follow ? view.yaw : 0, forward, right);
+      const distance = walkSpeed(keys) * dt * push;
       const steps = movementSteps(distance);
       const step = distance / (Math.hypot(moveX, moveZ) * steps);
       const dx = moveX * step, dz = moveZ * step;
@@ -389,17 +399,28 @@ export class CasinoInterior {
       }
       this.yaw = Math.atan2(moveX, moveZ);
     }
+    if (follow && view.bodyYaw() !== null) this.yaw = view.bodyYaw(); // 1인칭: 몸은 늘 보는 쪽
     this.avatar.animate(dt, t, { moving, run: running, yaw: this.yaw });
 
-    this.camLook ||= new THREE.Vector3(p.x, 0.8, p.z);
-    this.camLook.lerp(_camLook.set(p.x, 0.8, p.z), 1 - Math.exp(-dt * 6));
-    const cp = Math.cos(this.cameraPitch);
-    this.camera.position.set(
-      this.camLook.x + Math.sin(this.cameraYaw) * cp * this.cameraDistance,
-      this.camLook.y + Math.sin(this.cameraPitch) * this.cameraDistance,
-      this.camLook.z + Math.cos(this.cameraYaw) * cp * this.cameraDistance,
-    );
+    // 카메라: 따라가기는 그대로 붙어 가고, C 로 바꾼 직후만 부드럽게 넘어감 (interior.js 와 같은 방식)
+    view.update(dt, p, _fPos, _fLook, follow);
+    const wantPos = follow ? _fPos : _oPos.set(...OVERVIEW.position), wantLook = follow ? _fLook : _oLook.set(...OVERVIEW.target);
+    if (follow !== this.followCam) { this.followCam = follow; this.camSwitchT = this.camPos ? 2 : 0; }
+    if (this.camSwitchT) {
+      this.camSwitchT = Math.max(0, this.camSwitchT - dt);
+      if (follow && this.camPos.distanceToSquared(wantPos) < 0.0025) this.camSwitchT = 0;
+    }
+    const k = !this.camPos ? 1 : follow && !this.camSwitchT ? 1 : 1 - Math.exp(-dt * 5);
+    this.camPos ||= new THREE.Vector3(); this.camLook ||= new THREE.Vector3();
+    this.camPos.lerp(wantPos, k); this.camLook.lerp(wantLook, k);
+    this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
+    // 1인칭: 내 주민은 안 그림 · near 를 당기고 시야를 넓힘
+    const fpT = follow ? view.fpT : 0, fpSeen = fpT >= 0.5;
+    this.player.visible = !fpSeen;
+    const near = fpSeen ? 0.03 : 0.1, fov = this.baseFov() + 16 * fpT * fpT * (3 - 2 * fpT);
+    if (this.camera.near !== near || this.camera.fov !== fov) { this.camera.near = near; this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+    view.see(dt, this.camPos, p, true);
 
     if (busy) return null;
     let nearest = null, distance = Infinity;
@@ -410,9 +431,10 @@ export class CasinoInterior {
     return nearest;
   }
 
+  baseFov() { return this.camera.aspect < 1 ? 57 : 42; }
   resize(aspect) {
     this.camera.aspect = aspect;
-    this.camera.fov = aspect < 1 ? 57 : 42;
+    this.camera.fov = this.baseFov();
     this.camera.updateProjectionMatrix();
   }
 

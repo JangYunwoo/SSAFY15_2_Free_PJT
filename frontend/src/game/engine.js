@@ -450,9 +450,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     U.stR.value = m === 'interior' ? 1 : ACTOR; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
-    // 건물 안 카메라: 캐릭터 뒤에서 시작, 1인칭은 이어받음 (섬 → 건물, 로비 → 복도) · 섬으로 나오면 섬 1인칭 그대로
+    // 1인칭은 오가며 이어짐: 섬 → 건물, 로비 → 복도, 건물 → 섬 (ui.firstPerson = 지금 보고 있는 곳의 1인칭)
+    //  건물 안 카메라는 캐릭터 뒤에서 시작 · 섬 카메라 각도·거리는 들어가기 전 그대로
     if (m === 'interior') interior?.view?.start({ fp: !!ui.get().firstPerson });
-    else if (m === 'world') ui.set({ firstPerson: cam.fp });
+    else if (m === 'world' && !!ui.get().firstPerson !== cam.fp) setFirstPerson(!!ui.get().firstPerson);
     if (m !== 'interior') ui.set({ shop: null, placing: null, place: null, home: null, propertyActive: null, propertyEditing: false, marketCamera: null });
     if (m !== 'world') roadRaces.abort('leftWorld'); // 레이스 중 섬을 떠나면 미완주
     if (m !== 'world' && roadRoom.inRoom) roadRoom.leave('섬을 떠나서 같이 달리기를 포기했어요');
@@ -609,7 +610,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       cam.dist = v.dist; cam.push = v.push;
       if (v.fp !== on) setFirstPerson(v.fp);
     }
-    else if (mode === 'interior' && interior?.kind === 'casino') interior.zoomCamera(e.deltaY);
     else if (mode === 'interior' && interior?.view && interior.view.wheel(e.deltaY)) ui.set({ firstPerson: interior.view.fp });
   };
   const onPointerMoveWin = (e) => { if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
@@ -1464,7 +1464,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (selected) { sfx.click(); interior.pickUp(selected); ui.set({ placing: { name: selected.it.name, from: true } }); }
       return;
     }
-    if (mode !== 'world' && !(mode === 'interior' && (interior?.kind === 'casino' || interior?.view))) return;
+    if (mode !== 'world' && !(mode === 'interior' && interior?.view)) return;
     Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
     try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
     canvas.classList.add('grabbing');
@@ -1473,8 +1473,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const onMove = (e) => {
     if (!drag.on) return;
     if (mode === 'make') { makeView.spin += (e.clientX - drag.x) * 0.012; drag.x = e.clientX; return; }
-    if (mode === 'interior' && interior?.kind === 'casino') interior.rotateCamera(e.clientX - drag.x, e.clientY - drag.y);
-    else if (mode === 'interior') interior?.view?.drag(e.clientX - drag.x, e.clientY - drag.y);
+    if (mode === 'interior') interior?.view?.drag(e.clientX - drag.x, e.clientY - drag.y);
     else {
       cam.yaw -= (e.clientX - drag.x) * 0.006;
       if (fpOn()) cam.look = fpLook(cam.look, e.clientY - drag.y);
