@@ -1,15 +1,15 @@
 // 트램(2호선 본선 순환선) 정류장: 이름·실제 역 위치(경위도, shared/seoul-line2.src.json 의 OSM 역 노드)·근처 · 역 이동 메뉴 그림 자리
 //  순서는 실제 2호선 순환(외선) 방향 = 트램 경로(src/game/tramPlan.js) 방향 · 정류장을 늘리려면 여기 한 줄만 (예: 건대입구 127.0703, 37.5404)
 //  승강장은 tramPlan 이 실제 역(at 이 있으면 그 섬 좌표 [x, z])에서 가장 가까운 선로 옆에 놓음 · prefer [dx, dz]: 승강장을 붙일 쪽
-//  menu: 역 이동 창(SubwayPanel)의 순환선 그림에서 자리 [왼쪽 %, 위 %]
+//  menu: 역 이동 창(SubwayPanel)의 순환선 그림에서 자리 [왼쪽 %, 위 %] · look: 'canopy' 면 골판 처마가 달린 간이역 (없으면 시계·의자 기본 역, tramLook.makeStop)
 export const TRAM_STOPS = Object.freeze([
   Object.freeze({ id: 'cityhall', name: '시청', lon: 126.973964, lat: 37.563091, at: [-9.5, 4], prefer: [0, 1], near: '덕수궁·광화문', menu: [50, 22] }), // 광화문광장 앞을 비우고 남서쪽 새 선로 옆 · 승강장은 남쪽(협동 공사 현장 쪽)
   Object.freeze({ id: 'hongdae', name: '홍대입구', lon: 126.923464, lat: 37.556676, near: '홍대 거리·연남동', menu: [18, 22] }),
-  Object.freeze({ id: 'sindorim', name: '신도림', lon: 126.891191, lat: 37.508951, near: '구로·영등포', menu: [18, 78] }),
+  Object.freeze({ id: 'sindorim', name: '신도림', lon: 126.891191, lat: 37.508951, near: '구로·영등포', menu: [18, 78], look: 'canopy' }),
   Object.freeze({ id: 'sadang', name: '사당', lon: 126.982546, lat: 37.476478, near: '사당역 사거리·관악산 입구', menu: [38, 78] }),
   Object.freeze({ id: 'gangnam', name: '강남', lon: 127.027608, lat: 37.4979, near: '강남대로·테헤란로', menu: [62, 78] }),
   Object.freeze({ id: 'jamsil', name: '잠실', lon: 127.101667, lat: 37.513691, near: '롯데월드타워·석촌호수', menu: [82, 78] }),
-  Object.freeze({ id: 'wangsimni', name: '왕십리', lon: 127.037136, lat: 37.561222, near: '성동구청·서울숲', menu: [82, 22] }),
+  Object.freeze({ id: 'wangsimni', name: '왕십리', lon: 127.037136, lat: 37.561222, near: '성동구청·서울숲', menu: [82, 22], look: 'canopy' }),
 ]);
 
 // 실제 경로 대신 지나는 길 (섬 좌표 [x, z], tramGeo 로 남북을 넓힌 뒤 기준 · 순환 방향 순서)
