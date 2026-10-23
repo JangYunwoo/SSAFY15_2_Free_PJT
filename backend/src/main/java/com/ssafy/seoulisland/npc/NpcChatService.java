@@ -166,6 +166,13 @@ public class NpcChatService {
             }
             try {
                 Said said = parse(npcCode, raw);
+                if ("go_to".equals(said.action()) && placeIn(message) == null && attempt < MAX_ATTEMPTS) {
+                    // 지도에 없는 곳(광장시장 등)으로 가자는 말에 따라나서려 하면 한 번 더 묻는다 ("흥인지문 쪽에서 만나자"처럼 가는 척하던 문제)
+                    messages = new ArrayList<>(messages);
+                    messages.add(new Message("assistant", raw));
+                    messages.add(new Message("user", NOWHERE));
+                    continue;
+                }
                 if (!FOREIGN.matcher(said.speech()).find()) {
                     said = polish(said, message, player);
                     ChatReply reply = act(me, npcCode, player, said);
@@ -189,6 +196,9 @@ public class NpcChatService {
             }
         }
     }
+
+    /** 지도에 없는 곳으로 가려 할 때 다시 물으며 덧붙이는 말 */
+    static final String NOWHERE = "(알림: 그곳은 이 섬에 없는 곳이야. 그런 곳은 못 봤다고 짧게 말하고, 갈 수 있는 다른 곳을 권해. action 은 none 으로.)";
 
     /** 대답 한 번에 남기는 문장 수 (짧은 조각은 앞뒤 문장에 붙여 센다) */
     static final int MAX_SENTENCES = 2;
@@ -223,7 +233,28 @@ public class NpcChatService {
             action = "none";
             place = "";
         }
+        if ("go_to".equals(action)) {
+            // 플레이어가 말한 곳으로만 간다: "광장시장 가자"에 독립문으로 걸어가던 것 · 말은 흥인지문인데 다른 곳을 고르던 것을 막는다
+            String asked = placeIn(message);
+            place = asked == null ? "" : asked;
+            action = asked == null ? "none" : "go_to";
+        }
         return new Said(speech, said.emotion(), action, place, said.memory());
+    }
+
+    /** 말에 나온 명소 id (부르는 말이 가장 긴 것부터 — "동대문디자인플라자"가 "동대문"보다 먼저). 없으면 null */
+    static String placeIn(String message) {
+        String best = null;
+        int longest = 0;
+        for (var e : NpcPersonas.PLACE_WORDS.entrySet()) {
+            for (String word : e.getValue()) {
+                if (message.contains(word) && word.length() > longest) {
+                    best = e.getKey();
+                    longest = word.length();
+                }
+            }
+        }
+        return best;
     }
 
     /**

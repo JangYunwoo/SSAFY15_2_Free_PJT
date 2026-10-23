@@ -144,6 +144,29 @@ class NpcChatServiceTest {
     }
 
     @Test
+    @DisplayName("지도에 없는 곳으로 따라나서려 하면 '없는 곳'이라고 알려 주고 한 번 더 묻는다")
+    void nowhereRetries() {
+        FakeLlm llm = new FakeLlm(m -> m.getLast().content().equals(NpcChatService.NOWHERE)
+                ? reply("neutral", "none", "", "광장시장은 이 섬에선 못 봤어. 남산은 어때?")
+                : reply("happy", "go_to", "dongnimmun", "좋아, 흥인지문 쪽에서 만나자!"));
+        ChatReply r = service(llm, true, 20).chat(ME, "rangi", say("광장시장 같이 가자"));
+        assertThat(r.speech()).isEqualTo("광장시장은 이 섬에선 못 봤어. 남산은 어때?");
+        assertThat(r.action()).isEqualTo("none");
+        assertThat(llm.calls).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("대화 마무리(end)는 그대로 섬에 알리고, 갈 수 있는 곳은 지도에 있는 근처 명소들")
+    void endAndPlaces() {
+        NpcChatService s = service(new FakeLlm(m -> reply("happy", "end", "", "그래, 다음에 또 이야기하자!")), true, 20);
+        assertThat(s.chat(ME, "rangi", say("나 이제 갈게")).action()).isEqualTo("end");
+        assertThat(NpcPersonas.PLACES).containsKeys("gyeongbok", "namsan", "museum", "heunginjimun", "ddp", "itaewon", "seoulforest")
+                .doesNotContainKey("gwangjang_market");
+        NpcChatService walk = service(new FakeLlm(m -> reply("happy", "go_to", "namsan", "좋아, 내가 앞장설게.")), true, 20);
+        assertThat(walk.chat(ME, "rangi", say("남산 같이 가자")).place()).isEqualTo("namsan");
+    }
+
+    @Test
     @DisplayName("질문(?로 끝남)에는 기억을 남기지 않는다 (NPC 자기 이야기를 플레이어 기억으로 적던 문제)")
     void noMemoryOnQuestions() {
         FakeMemory memory = new FakeMemory();
@@ -167,6 +190,11 @@ class NpcChatServiceTest {
                 .isEqualTo("아직 안 먹었어. 이따 몽실 사장네 가려고.");
         assertThat(NpcChatService.polish(said("뭐? 어디! 아무것도 없잖아.", "none", ""), "귀신이다", "지민").speech())
                 .isEqualTo("뭐? 어디! 아무것도 없잖아."); // 짧은 조각은 붙여서 센다
+        // 플레이어가 말한 곳으로만 (지도에 없는 곳을 말하면 안 걸어감 · 모델이 다른 곳을 골라도 말한 곳으로)
+        assertThat(NpcChatService.polish(said("흥인지문 쪽에서 만나자!", "go_to", "dongnimmun"), "광장시장 같이 가자", "지민").action()).isEqualTo("none");
+        assertThat(NpcChatService.polish(said("좋아, 가자.", "go_to", "dongnimmun"), "동대문 같이 가자", "지민").place()).isEqualTo("heunginjimun");
+        assertThat(NpcChatService.polish(said("좋아.", "go_to", "heunginjimun"), "동대문디자인플라자 가 볼래?", "지민").place()).isEqualTo("ddp");
+        assertThat(NpcChatService.polish(said("좋아.", "go_to", "museum"), "박물관 구경 가자", "지민").place()).isEqualTo("museum");
         NpcChatService.Said walk = NpcChatService.polish(said("같이 경복궁 가자.", "go_to", "gyeongbok"), "지루하다", "지민");
         assertThat(walk.action()).isEqualTo("none");
         assertThat(walk.place()).isEmpty();
@@ -377,7 +405,7 @@ class NpcChatServiceTest {
     @DisplayName("지금 세상: 섬 시계 · 날짜 · 주민 수 · 지금 있는 곳 · 오늘 한 일(누구와인지는 빼고)을 말 앞에 붙인다")
     void sceneAwareness() {
         FakeMemory memory = new FakeMemory(); // 2026-10-22T03:00Z = 서울 낮 12시, 목요일
-        FakeLlm llm = new FakeLlm(m -> m.getLast().content().contains("명동") ? reply("happy", "go_to", "myeongdong", "가자")
+        FakeLlm llm = new FakeLlm(m -> m.getLast().content().endsWith("명동 가자") ? reply("happy", "go_to", "myeongdong", "가자")
                 : reply("happy", "none", "", "응"));
         NpcChatService s = service(llm, true, 20, new FakeStage(), memory);
 
