@@ -371,7 +371,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         ui.merge('social', { mail: (ui.get().social?.mail || 0) + 1 });
         socialEvent({ ...m, type: 'mail' });
         // 판매 · 당첨금 · 압류 정산은 벨이 바뀜 → 잔액 다시
-        if (['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT', 'LOAN_FORECLOSED'].includes(m.mail.kind) && save.member && save.authenticated)
+        const coinMail = ['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT', 'LOAN_FORECLOSED'].includes(m.mail.kind)
+          || (m.mail.kind === 'ADMIN_NOTICE' && m.mail.data?.type === 'COIN');
+        if (coinMail && save.member && save.authenticated)
           walletApi.wallet().then((w) => save.setCoins(w?.coinBalance)).catch(() => {});
       },
       // 🏗️ 협동 건설 퀘스트 (공사 현장)
