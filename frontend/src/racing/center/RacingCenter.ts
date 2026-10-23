@@ -10,6 +10,8 @@ import { loadSeedPool } from '../world/tracks/random';
 import { racingLeagueApi } from '../../api/racingLeagueApi.js';
 import { randomId } from '../../lib/secureCrypto.js';
 import { liveryFromLook, regionAreas, type Livery } from '../vehicle/cars/Livery';
+import { racingRoomApi } from '../../api/racingRoomApi.js';
+import type { RoomClient, RoomView } from '../net/RoomClient';
 
 /**
  * 레이싱 센터: 섬에서 들어오는 레이싱 리그 전용 화면 (1단계).
@@ -22,6 +24,8 @@ import { liveryFromLook, regionAreas, type Livery } from '../vehicle/cars/Livery
  * 기록(4a): 회원의 AI 레이스는 출발 티켓 → 결과(구간 시각 · 순위)를 서버에 낸다. 연습 · 풀 밖 랜덤 시드는 기록하지 않는다.
  * 랭크(4b): 랭크전은 내 랭크 티어 차로, 맵 · 3랩 · AI 7대는 서버가 정한다(티켓을 먼저 받고 그 맵을 불러옴). 순위 · RP 는 서버 응답으로 보여 준다.
  * 랭킹 화면: 티어 RP 순위 · 맵 최고 랩 (전체 · 친구 · 나).
+ * 멀티(5단계, 회원): 방 목록 · 방 만들기(랭크방 = 내 티어 · 맵은 서버, 친선방 = 티어 · 맵 · 랩 · AI 채우기) · 코드로 참가 → 대기실 →
+ * 방장 출발 → 모두 불러오면 서버 시계로 초록불 → 결과는 서버 판정(순위 · RP).
  */
 export interface RaceSelection {
   mode: 'practice' | 'race' | 'ranked';
@@ -71,7 +75,10 @@ interface RankingRow { rank: number; nickname: string; rp: number; series?: stri
 interface MapRow { rank: number; nickname: string; bestLap: number; bestFinish: number | null; me: boolean }
 type Scope = 'all' | 'friends' | 'me';
 
-type Screen = 'home' | 'mode' | 'car' | 'map' | 'settings' | 'loading' | 'race' | 'result' | 'garage' | 'ranking';
+type Screen = 'home' | 'mode' | 'car' | 'map' | 'settings' | 'loading' | 'race' | 'result' | 'garage' | 'ranking' | 'multi' | 'lobby';
+
+/** 방 만들기 고른 것. */
+interface RoomDraft { kind: 'RANKED' | 'FRIENDLY'; capacity: number; laps: number; aiFill: boolean; map: 'server' | 'pick' }
 
 /** 차고에서 고른 그린 차: 색 · 무늬와 옆모습 수치 (추천 분배). */
 export interface DrawnPick {
@@ -83,12 +90,14 @@ export interface DrawnPick {
 interface DrawnItem { id: string; name: string; colors: string[] }
 
 /** 뒤로(Esc) 한 단계: 로딩 · 레이스는 직접 처리. */
-const BACK: Partial<Record<Screen, Screen>> = { mode: 'home', car: 'mode', map: 'car', settings: 'map', result: 'home', garage: 'home', ranking: 'home' };
+const BACK: Partial<Record<Screen, Screen>> = { mode: 'home', car: 'mode', map: 'car', settings: 'map', result: 'home', garage: 'home', ranking: 'home', multi: 'home' };
+const CAPACITY_OPTIONS = [2, 4, 6, 8];
 /** 고를 수 있는 실제 서킷 (서울 코스는 3b). */
 const AI_OPTIONS = [3, 5, 7, 9];
 const LAP_OPTIONS = [1, 3, 5];
 const SCREEN_TITLES: Record<Screen, string> = {
   home: '레이싱 센터', garage: '차고', mode: '모드', car: '차', map: '맵', settings: '설정', loading: '불러오는 중', race: '', result: '결과', ranking: '랭킹',
+  multi: '멀티', lobby: '대기실',
 };
 const EVENT_TEXT: Record<string, string> = {
   promotion_started: '🔥 RP 1000 — 승급전 시작!',
@@ -123,6 +132,15 @@ export class RacingCenter {
   private profile: ProfileView | null = null;
   private ranking: { tier: TierId; scope: Scope; mapId: string; rows: RankingRow[] | null; maps: MapRow[] | null; mineRow: RankingRow | null; error: string } =
     { tier: 'silver', scope: 'all', mapId: '', rows: null, maps: null, mineRow: null, error: '' };
+  /** 멀티: 방 목록 · 만들기 고른 것. */
+  private multi: { tier: TierId; rooms: RoomView[] | null; error: string; draft: RoomDraft } =
+    { tier: 'silver', rooms: null, error: '', draft: { kind: 'FRIENDLY', capacity: 4, laps: 3, aiFill: true, map: 'server' } };
+  /** 지금 방 연결. */
+  private room: RoomClient | null = null;
+  /** 이번 판이 멀티 판인지 (불러오기를 시작한 방). */
+  private netRace = false;
+  /** RP 가 바뀐 랭크방 (홈 RP 를 한 번 새로). */
+  private rankedRoomSeen: string | null = null;
 
   constructor(
     private readonly container: HTMLElement,
@@ -192,6 +210,7 @@ export class RacingCenter {
     if (this.closed) return;
     this.closed = true;
     this.loadToken++;
+    void this.leaveRoom(true);
     this.endSession();
     window.removeEventListener('keydown', this.onKeyDown);
     this.root.remove();
@@ -207,7 +226,7 @@ export class RacingCenter {
           ${this.profileLine()}
           <div class="rc-grid">
             ${card('go-mode', '🏁 혼자 하기', '랭크전 · AI 레이스 · 연습')}
-            ${card('', '👥 멀티', '준비 중', 'disabled')}
+            ${this.member() ? card('go-multi', '👥 멀티', '방 만들기 · 코드로 참가 · 랭크방') : card('', '👥 멀티', '로그인하면 할 수 있어요', 'disabled')}
             ${card('go-garage', '🔧 차고', `스탯 200 · 외형 — ${findTier(s.tier).name} ${this.statLine()}`)}
             ${this.member() ? card('go-ranking', '🏆 랭킹', '티어 RP 순위 · 맵 최고 랩') : card('', '🏆 랭킹', '로그인하면 볼 수 있어요', 'disabled')}
           </div>`;
@@ -250,12 +269,17 @@ export class RacingCenter {
         return this.garageBody();
       case 'ranking':
         return this.rankingBody();
+      case 'multi':
+        return this.multiBody();
+      case 'lobby':
+        return this.lobbyBody();
       default:
         return '';
     }
   }
 
   private resultBody(): string {
+    if (this.netRace) return this.netResultBody();
     if (this.selection.mode === 'ranked') return this.rankedResultBody();
     const r = this.result;
     const head = !r ? '<p class="rc-lead">기록 없음</p>'
@@ -277,6 +301,23 @@ export class RacingCenter {
     else if (act === 'go-mode') this.show('mode');
     else if (act === 'go-garage') this.openGarage();
     else if (act === 'go-ranking') this.openRanking();
+    else if (act === 'go-multi') void this.openMulti();
+    else if (act === 'mtier') { this.multi.tier = value as TierId; void this.loadRooms(); }
+    else if (act === 'mrefresh') void this.loadRooms();
+    else if (act === 'mkind') { this.multi.draft.kind = value as RoomDraft['kind']; if (value === 'RANKED' && this.multi.draft.capacity < 4) this.multi.draft.capacity = 4; this.show('multi'); }
+    else if (act === 'mcap') { this.multi.draft.capacity = Number(value); this.show('multi'); }
+    else if (act === 'mlaps') { this.multi.draft.laps = Number(value); this.show('multi'); }
+    else if (act === 'mai') { this.multi.draft.aiFill = !this.multi.draft.aiFill; this.show('multi'); }
+    else if (act === 'mmap') { this.multi.draft.map = value as RoomDraft['map']; this.show('multi'); }
+    else if (act === 'mcreate') void this.enterRoom(() => racingRoomApi.create(this.createBody()));
+    else if (act === 'mjoin') void this.enterRoom(() => racingRoomApi.join(value, this.carBody((this.multi.rooms?.find((r) => r.id === value)?.tier ?? null) as TierId | null)));
+    else if (act === 'mcode') {
+      const code = (this.root.querySelector<HTMLInputElement>('.rc-code')?.value ?? '').trim();
+      if (code) void this.enterRoom(() => racingRoomApi.joinByCode(code, this.carBody(null)));
+    }
+    else if (act === 'lready') this.room?.ready(!this.myRoomPlayer()?.ready);
+    else if (act === 'lstart') this.room?.start();
+    else if (act === 'lleave') void this.leaveRoom();
     else if (act === 'rtier') { this.ranking.tier = value as TierId; this.ranking.mapId = ''; void this.loadRanking(); }
     else if (act === 'rscope') { this.ranking.scope = value as Scope; void this.loadRanking(); }
     else if (act === 'rmap') { this.ranking.mapId = value; void this.loadRanking(); }
@@ -319,6 +360,7 @@ export class RacingCenter {
 
   private back(): void {
     if (this.screen === 'home') { this.close(); this.opts.onExit(); return; }
+    if (this.screen === 'lobby' || (this.screen === 'result' && this.netRace)) { void this.leaveRoom(); return; }
     if (this.screen === 'loading') { this.loadToken++; this.endSession(); this.show('settings'); return; }
     if (this.screen === 'result') { this.endSession(); this.show('home'); return; }
     if (this.screen === 'settings' && this.selection.mode === 'ranked') { this.show('car'); return; }
@@ -672,6 +714,243 @@ export class RacingCenter {
     this.session?.dispose();
     this.session = null;
   }
+
+  // --- 멀티 (5단계) ------------------------------------------------------------
+
+  /** 멀티 화면: 참가 중인 대기 방이 있으면 그 대기실로. */
+  private async openMulti(): Promise<void> {
+    this.multi.tier = this.profile?.tier ?? this.selection.tier;
+    this.multi.error = '';
+    this.show('multi');
+    try {
+      const mine = (await racingRoomApi.mine()) as RoomView | null;
+      if (mine?.id && mine.phase === 'waiting' && !this.closed) { await this.connectRoom(mine); return; }
+    } catch {
+      /* 없음 */
+    }
+    await this.loadRooms();
+  }
+
+  private async loadRooms(): Promise<void> {
+    const m = this.multi;
+    m.rooms = null;
+    if (this.screen === 'multi') this.show('multi');
+    const want = m.tier;
+    try {
+      const res = (await racingRoomApi.list(m.tier)) as { items: RoomView[] };
+      if (want !== m.tier) return;
+      m.rooms = res.items;
+    } catch (e) {
+      m.rooms = [];
+      m.error = errorMessage(e) || '방 목록을 불러오지 못했어요.';
+    }
+    if (!this.closed && this.screen === 'multi') this.show('multi');
+  }
+
+  /** 방 티어의 차 · 스탯 (참가할 때 잠김). 같은 티어면 고른 차 · 그린 차, 아니면 그 티어 첫 차 기본 색. */
+  private carBody(tier: TierId | null): { carId: string; carKey: string; stats: Stats } {
+    const s = this.selection;
+    const t = tier ?? s.tier;
+    const same = t === s.tier;
+    const carKey = same ? carKeyOf(s.drawn) : 'default';
+    return {
+      carId: same ? s.carId : tierCars(t)[0].id,
+      carKey,
+      stats: loadBuild(t, carKey)?.stats ?? recommendStats(same ? s.drawn?.shape ?? null : null).stats,
+    };
+  }
+
+  private createBody(): Record<string, unknown> {
+    const d = this.multi.draft;
+    const ranked = d.kind === 'RANKED';
+    const tier = ranked ? this.profile?.tier ?? this.selection.tier : this.multi.tier;
+    const s = this.selection;
+    const mapId = !ranked && d.map === 'pick' && s.tier === tier ? (s.map === 'daily' ? dailyTrackId(tier) : s.map === 'track' ? s.trackId : undefined) : undefined;
+    return { kind: d.kind, tier, capacity: d.capacity, laps: d.laps, aiFill: !ranked && d.aiFill, mapId, ...this.carBody(tier) };
+  }
+
+  private async enterRoom(request: () => Promise<unknown>): Promise<void> {
+    this.multi.error = '';
+    try {
+      const room = (await request()) as RoomView;
+      if (this.closed) { racingRoomApi.leave(room.id).catch(() => {}); return; }
+      await this.connectRoom(room);
+    } catch (e) {
+      this.multi.error = errorMessage(e) || '방에 들어가지 못했어요.';
+      if (this.screen === 'multi') this.show('multi');
+    }
+  }
+
+  private async connectRoom(room: RoomView): Promise<void> {
+    const { RoomClient } = await import('../net/RoomClient');
+    if (this.closed) return;
+    this.room?.close();
+    const client = (this.room = new RoomClient(room));
+    this.netRace = false;
+    client.onRoom = (r) => this.onRoomUpdate(client, r);
+    client.onError = (message) => {
+      if (client !== this.room) return;
+      this.multi.error = message;
+      if (this.screen === 'lobby') this.show('lobby');
+    };
+    this.show('lobby');
+  }
+
+  private onRoomUpdate(client: RoomClient, r: RoomView): void {
+    if (client !== this.room || this.closed) return;
+    if (r.phase === 'loading' && !this.netRace) { void this.startNetRace(client); return; }
+    if (r.results && r.kind === 'RANKED' && this.rankedRoomSeen !== r.id) { this.rankedRoomSeen = r.id; void this.loadProfile(); }
+    if (this.screen === 'lobby' || (this.screen === 'result' && this.netRace)) this.show(this.screen);
+  }
+
+  private myRoomPlayer() {
+    const r = this.room?.room;
+    return r?.players.find((p) => p.id === r.me);
+  }
+
+  /** 방을 나감 (소켓 + REST). quiet = 센터를 닫는 중 (화면 안 바꿈). */
+  private async leaveRoom(quiet = false): Promise<void> {
+    const client = this.room;
+    this.room = null;
+    if (this.netRace) { this.netRace = false; this.loadToken++; this.endSession(); }
+    if (client) {
+      client.close();
+      racingRoomApi.leave(client.room.id).catch(() => {});
+    }
+    if (!quiet && !this.closed) await this.openMulti();
+  }
+
+  private multiBody(): string {
+    const m = this.multi;
+    const d = m.draft;
+    const ranked = d.kind === 'RANKED';
+    const rankTier = this.profile?.tier;
+    const list = m.rooms === null ? '<p class="rc-loading">방 목록을 불러오는 중…</p>'
+      : m.rooms.length ? `<div class="rc-grid">${m.rooms.map((r) => card(`mjoin:${r.id}`, `${r.kind === 'RANKED' ? '🎖️' : '🤝'} ${esc(r.name)}`,
+          `${mapName(r.tier as TierId, r.mapId)} · ${r.laps}랩 · ${r.players as unknown as number}/${r.capacity}명${r.aiFill ? ' · 빈자리 AI' : ''}`,
+          r.kind === 'RANKED' && r.tier !== rankTier ? 'disabled' : '')).join('')}</div>`
+      : '<p class="rc-note">이 티어에 열린 방이 없어요. 방을 만들어 보세요.</p>';
+    const s = this.selection;
+    const pickNote = s.tier === m.tier && s.map !== 'random' ? `📍 고른 맵 (${mapName(m.tier, s.map === 'daily' ? dailyTrackId(m.tier) : s.trackId)})` : '📍 고른 맵 (맵 화면에서 이 티어 실제 맵 · 오늘의 서킷을 고르면)';
+    return `${m.error ? `<p class="rc-note rc-record">${esc(m.error)}</p>` : ''}
+      <h2>코드로 참가</h2><div class="rc-chips"><input class="rc-code" maxlength="6" autocapitalize="characters" placeholder="방 코드" aria-label="방 코드"><button type="button" class="rc-chip" data-act="mcode">참가</button></div>
+      <h2>방 목록</h2><div class="rc-chips">${TIERS.map((t) => chip(`mtier:${t.id}`, `<i class="rc-swatch" style="background:${t.color}"></i>${t.name}`, t.id === m.tier)).join('')}<button type="button" class="rc-chip" data-act="mrefresh">↻ 새로 고침</button></div>
+      ${list}
+      <h2>방 만들기</h2><div class="rc-chips">${chip('mkind:FRIENDLY', '🤝 친선방', !ranked, '누구나 · 맵 · 랩 · AI 채우기')}${chip('mkind:RANKED', '🎖️ 랭크방', ranked, '같은 티어만 · AI 없음 · 4명 이상 · RP')}</div>
+      <p class="rc-note">${ranked ? `랭크방: ${rankTier ? findTier(rankTier).name : '내 티어'} · 맵은 서버가 · 3랩 · 사람 4명 이상 모여야 출발 · 순위로 RP` : `친선방: ${findTier(m.tier).name} (방 목록에서 고른 티어) · 기록은 남고 RP 는 없어요`}</p>
+      <h2>정원</h2><div class="rc-chips">${CAPACITY_OPTIONS.filter((n) => !ranked || n >= 4).map((n) => chip(`mcap:${n}`, `${n}명`, n === d.capacity)).join('')}</div>
+      ${ranked ? '' : `<h2>랩 · 맵</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`mlaps:${n}`, `${n}랩`, n === d.laps)).join('')}${chip('mai', '🤖 빈자리 AI', d.aiFill)}</div>
+        <div class="rc-chips">${chip('mmap:server', '🎲 서버가 고름', d.map === 'server')}${chip('mmap:pick', pickNote, d.map === 'pick')}</div>`}
+      <p class="rc-note">내 차: ${findTier(ranked ? rankTier ?? s.tier : m.tier).name} 차 · 스탯은 참가할 때 잠겨요 (차고에서 미리 바꾸기).</p>
+      <button type="button" class="rc-start" data-act="mcreate">방 만들기 ▶</button>`;
+  }
+
+  private lobbyBody(): string {
+    const r = this.room?.room;
+    if (!r) return '<p class="rc-loading">방에 연결하는 중…</p>';
+    const me = this.myRoomPlayer();
+    const host = r.host === r.me;
+    const humans = r.players.filter((p) => !p.ai);
+    const canStart = humans.length >= r.minPlayers && humans.every((p) => p.ready || p.id === r.host);
+    const rows = r.players.map((p) => `<li class="${p.id === r.me ? 'me' : ''}"><b>${p.slot + 1}</b> ${p.ai ? '🤖 ' : ''}${esc(p.nickname)}${p.id === r.host ? ' 👑' : ''}
+      <span>${p.ai ? 'AI' : p.id === r.host ? '방장' : p.ready ? '✅ 준비' : '대기'}${p.connected ? '' : ' · 연결 끊김'}</span></li>`).join('');
+    const hint = humans.length < r.minPlayers ? `${r.minPlayers}명 이상 모여야 출발해요. 코드를 친구에게 알려 주세요.`
+      : host ? (canStart ? '모두 준비됐어요.' : '모두 준비하면 출발할 수 있어요.') : '방장이 출발시키면 시작해요.';
+    return `${this.multi.error ? `<p class="rc-note rc-record">${esc(this.multi.error)}</p>` : ''}
+      <p class="rc-lead">${r.kind === 'RANKED' ? '🎖️ 랭크방' : '🤝 친선방'} · ${esc(r.name)}</p>
+      <div class="rc-rank"><strong>코드 ${esc(r.code)}</strong><span>${findTier(r.tier as TierId).name} · ${mapName(r.tier as TierId, r.mapId)} · ${r.laps}랩 · ${humans.length}/${r.capacity}명${r.aiFill ? ' · 빈자리 AI' : ''}</span></div>
+      <ol class="rc-standings">${rows}</ol>
+      <p class="rc-note">${hint}</p>
+      <div class="rc-actions">${host ? `<button type="button" class="rc-start" data-act="lstart"${canStart ? '' : ' disabled'}>출발 ▶</button>` : `<button type="button" class="rc-start" data-act="lready">${me?.ready ? '준비 취소' : '준비'}</button>`}
+      <button type="button" class="rc-secondary" data-act="lleave">나가기</button></div>`;
+  }
+
+  /** 방장이 출발 → 서버 loading: 맵 · 차를 불러오고 loaded, 초록불은 서버 시계 (NetRace). */
+  private async startNetRace(client: RoomClient): Promise<void> {
+    const r = client.room;
+    const me = r.players.find((p) => p.id === r.me);
+    if (!me) return;
+    this.netRace = true;
+    this.endSession();
+    this.result = null;
+    this.finished = false;
+    this.record = null;
+    this.show('loading');
+    const token = ++this.loadToken;
+    const tier = r.tier as TierId;
+    const cars = tierCars(tier);
+    const host = r.host === r.me;
+    const grid = [...r.players].sort((a, b) => a.slot - b.slot).map((p) => ({
+      name: p.nickname,
+      carId: p.carId ?? cars[p.slot % cars.length].id,
+      stats: (p.stats as Stats | null) ?? null,
+      driver: (p.id === r.me ? 'me' : p.ai && host ? 'ai' : 'remote') as 'me' | 'ai' | 'remote',
+    }));
+    const owned = new Set(grid.flatMap((g, slot) => (g.driver === 'remote' ? [] : [slot])));
+    const s = this.selection;
+    try {
+      const [{ RacingSession }, { NetRace }] = await Promise.all([import('../core/RacingSession'), import('../net/NetRace')]);
+      if (token !== this.loadToken || client !== this.room) return;
+      const session = await RacingSession.create(this.container, {
+        trackId: r.mapId,
+        carId: me.carId ?? cars[0].id,
+        tier,
+        stats: (me.stats as Stats | null) ?? null,
+        livery: me.carKey !== 'default' && me.carKey === carKeyOf(s.drawn) ? s.drawn?.livery ?? null : null,
+        laps: r.laps,
+        grid,
+        net: new NetRace(client, owned),
+        quality: s.quality,
+        onExit: () => { if (session === this.session) void this.leaveRoom(); },
+        onFinish: (res) => { if (session === this.session) { this.result = res; this.finished = true; this.show('result'); } },
+      });
+      if (token !== this.loadToken || client !== this.room) { session.dispose(); return; }
+      session.root.classList.add('in-center');
+      this.session = session;
+      await session.prepare();
+      if (token !== this.loadToken || client !== this.room) return;
+      client.loaded();
+      session.start();
+      this.show('race');
+    } catch (err) {
+      if (token !== this.loadToken) return;
+      console.error(err);
+      this.endSession();
+      this.root.querySelector('.rc-body')!.innerHTML = `<p class="rc-loading error">레이싱을 시작하지 못했어요: ${esc(err instanceof Error ? err.message : String(err))}</p>`;
+    }
+  }
+
+  /** 멀티 결과: 서버 결과(순위 · 완주 시간 · RP)가 오면 그것, 그 전에는 서버 진행 순위 + 기다리는 중. */
+  private netResultBody(): string {
+    const r = this.room?.room;
+    const results = r?.results;
+    const fmt = (t: number | null) => (t === null ? '미완주' : formatTime(t));
+    const actions = '<div class="rc-actions"><button type="button" class="rc-secondary" data-act="lleave">나가기</button></div>';
+    if (!r || !results) {
+      const live = r ? [...r.players].sort((a, b) => a.rank - b.rank)
+        .map((p) => `<li class="${p.id === r.me ? 'me' : ''}"><b>${p.rank}</b> ${esc(p.nickname)}<span>${p.finished ? fmt(p.finishTime) : p.dnf ? '미완주' : `${p.lap}랩`}</span></li>`).join('') : '';
+      return `<p class="rc-place">완주!</p><p class="rc-lead">다른 차가 들어오는 중… 순위는 서버가 정해요.</p>
+        ${live ? `<ol class="rc-standings">${live}</ol>` : ''}${actions}`;
+    }
+    const mine = results.find((x) => x.key === r.me);
+    const c = mine?.rankChange;
+    const rows = [...results].sort((a, b) => a.rank - b.rank)
+      .map((x) => `<li class="${x.key === r.me ? 'me' : ''}"><b>${x.rank}</b> ${esc(x.nickname)}<span>${fmt(x.finishTime)}</span></li>`).join('');
+    const rp = c ? `<p class="rc-lead">${findTier(c.tierBefore as TierId).name} ${c.rpBefore} → <strong>${findTier(c.tier as TierId).name} ${c.rp} RP</strong> (${c.delta > 0 ? '+' : ''}${c.delta})</p>
+      ${c.event ? `<p class="rc-note rc-record">${EVENT_TEXT[c.event] ?? c.event}</p>` : ''}` : '';
+    return `<p class="rc-place">${mine ? `${mine.rank}위${mine.dnf ? ' (미완주)' : ''}` : '경기 끝'}</p>${rp}
+      <ol class="rc-standings">${rows}</ol>
+      <p class="rc-note">순위 · 완주 시간은 서버가 위치 보고로 판정했어요.${r.kind === 'RANKED' ? '' : ' 친선방은 RP 가 없어요.'}</p>${actions}`;
+  }
+}
+
+/** 맵 id → 이름 (실제 맵 목록 · 랜덤 · 오늘의 서킷). */
+function mapName(tier: TierId, mapId: string): string {
+  const t = tierTracks(tier).find((x) => x.id === mapId);
+  if (t) return esc(t.name);
+  if (mapId.startsWith('random-')) return `🎲 랜덤 ${esc(mapId.split('-').pop() ?? '')}`;
+  if (mapId.startsWith('daily-')) return '📅 오늘의 서킷';
+  return esc(mapId);
 }
 
 /** 한 바퀴 구간 수 (RaceManager · 맵 기준 기록 refs · 시드 풀과 같음). */

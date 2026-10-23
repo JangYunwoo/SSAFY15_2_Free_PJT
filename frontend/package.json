@@ -16,7 +16,9 @@
     "racing:balance": "node scripts/racing-balance.mjs",
     "racing:pool": "node scripts/racing-pool.mjs",
     "racing:seoul": "node scripts/racing-seoul.mjs",
-    "racing:tracks": "node scripts/racing-tracks.mjs"
+    "racing:tracks": "node scripts/racing-tracks.mjs",
+    "racing:net": "node scripts/racing-net-trace.mjs --check",
+    "racing:net-trace": "node scripts/racing-net-trace.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

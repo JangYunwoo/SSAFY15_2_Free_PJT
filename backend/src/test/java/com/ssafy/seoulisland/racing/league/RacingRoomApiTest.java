@@ -1,0 +1,262 @@
+package com.ssafy.seoulisland.racing.league;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.WebSocket;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+
+import com.ssafy.seoulisland.racing.league.RacingLeagueData.Ref;
+import com.ssafy.seoulisland.support.PostgresInitializer;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** 레이싱 리그 5단계 멀티 방 (실제 HTTP · WebSocket · PostgreSQL): 만들기 · 코드로 참가 · 랭크방 티어 제한 · 차 검사 · 정산 RP 한 번 · 소켓 위치 판정. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+@ContextConfiguration(initializers = PostgresInitializer.class)
+class RacingRoomApiTest {
+    @LocalServerPort int port;
+    @Autowired JdbcClient db;
+    @Autowired JsonMapper json;
+    @Autowired RacingRoomService rooms;
+    final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+
+    record Who(UUID id, String cookie, String csrfHeader, String csrfToken, String nickname) {}
+    record Res(int status, JsonNode body) {}
+
+    static final Map<String, Integer> BALANCED = Map.of("topSpeed", 40, "acceleration", 40, "cornering", 40, "braking", 40, "control", 40);
+
+    Res send(String method, String path, Object body, Who who) throws Exception {
+        var b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).timeout(Duration.ofSeconds(30)).header("Content-Type", "application/json")
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
+        if (who != null) {
+            b.header("Cookie", who.cookie());
+            if (who.csrfHeader() != null) b.header(who.csrfHeader(), who.csrfToken());
+        }
+        var res = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+        return new Res(res.statusCode(), res.body().isBlank() ? json.createObjectNode() : json.readTree(res.body()));
+    }
+
+    Who join() throws Exception {
+        String uid = "r" + UUID.randomUUID().toString().replace("-", "").substring(0, 7);
+        send("POST", "/api/v1/auth/signup", Map.of("loginId", "k" + uid, "password", "testpassword1", "nickname", uid), null);
+        var res = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/auth/login")).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("loginId", "k" + uid, "password", "testpassword1")))).build(), HttpResponse.BodyHandlers.ofString());
+        String cookie = res.headers().allValues("Set-Cookie").stream().filter(v -> v.startsWith("SEOULISLAND_SESSION=")).map(v -> v.substring(0, v.indexOf(';'))).findFirst().orElseThrow();
+        UUID id = UUID.fromString(json.readTree(res.body()).path("player").path("id").asString());
+        var csrf = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/auth/csrf")).header("Cookie", cookie).GET().build(), HttpResponse.BodyHandlers.ofString());
+        JsonNode c = json.readTree(csrf.body());
+        return new Who(id, cookie, c.path("headerName").asString(), c.path("token").asString(), uid);
+    }
+
+    void setProfile(Who w, String tier, int rp) {
+        db.sql("""
+                INSERT INTO racing_profiles(player_id, tier, rp, peak_tier, ranked_games, updated_at) VALUES (?, ?, ?, ?, 1, now())
+                ON CONFLICT (player_id) DO UPDATE SET tier=EXCLUDED.tier, rp=EXCLUDED.rp, series=NULL, series_games=0, series_wins=0
+                """).params(w.id(), tier, rp, tier).update();
+    }
+
+    int rp(Who w) {
+        return db.sql("SELECT rp FROM racing_profiles WHERE player_id=?").param(w.id()).query(Integer.class).single();
+    }
+
+    Map<String, Object> car(String carId) {
+        return Map.of("carId", carId, "carKey", "default", "stats", BALANCED);
+    }
+
+    /** 구간 시작점을 이어 기준 구간 × pace 로 laps 랩 (20Hz). [t, slot, x, z, vx, vz] */
+    static List<double[]> drive(Ref ref, int slot, long start, double pace, int laps) {
+        List<double[]> out = new ArrayList<>();
+        double[] from = ref.checkpoints().get(0);
+        long t = start;
+        out.add(new double[] { t + 1, slot, from[0], from[1], 0, 0 });
+        for (int s = 0; s < laps * ref.sectors(); s++) {
+            double[] to = ref.checkpoints().get((s + 1) % ref.sectors());
+            double dur = ref.sectorMin().get(s % ref.sectors()).doubleValue() * pace;
+            int steps = (int) Math.ceil(dur / 0.05);
+            for (int k = 1; k <= steps; k++) {
+                double f = (double) k / steps;
+                out.add(new double[] { t + Math.round(dur * 1000 * f), slot, from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f,
+                        (to[0] - from[0]) / dur, (to[1] - from[1]) / dur });
+            }
+            t += Math.round(dur * 1000);
+            from = to;
+        }
+        return out;
+    }
+
+    @Test
+    void rankedRoomTierLockFinishAndRpOnce() throws Exception {
+        List<Who> ws = new ArrayList<>();
+        for (int i = 0; i < 4; i++) { Who w = join(); setProfile(w, "silver", 500); ws.add(w); }
+        Who gold = join();
+        setProfile(gold, "gold", 300);
+
+        Res created = send("POST", "/api/v1/racing/rooms", Map.of("kind", "RANKED", "capacity", 6, "carId", "kart-red", "carKey", "default", "stats", BALANCED), ws.get(0));
+        assertThat(created.status()).as(created.body().toString()).isEqualTo(200);
+        assertThat(created.body().path("tier").asString()).isEqualTo("silver");
+        assertThat(created.body().path("laps").asInt()).isEqualTo(3);
+        UUID roomId = UUID.fromString(created.body().path("id").asString());
+        String code = created.body().path("code").asString();
+        assertThat(code).hasSize(6);
+        assertThat(send("GET", "/api/v1/racing/rooms?tier=silver", null, ws.get(1)).body().path("items").toString()).contains(code);
+
+        // 다른 티어 차 · 스탯 합계 오류 · 다른 티어 사람은 못 들어옴
+        assertThat(send("POST", "/api/v1/racing/rooms/join", Map.of("code", code, "carId", "f1-ferrari", "carKey", "default", "stats", BALANCED), ws.get(1)).status()).isEqualTo(400);
+        assertThat(send("POST", "/api/v1/racing/rooms/join", Map.of("code", code, "carId", "kart-red", "carKey", "default",
+                "stats", Map.of("topSpeed", 60, "acceleration", 60, "cornering", 40, "braking", 40, "control", 40)), ws.get(1)).status()).isEqualTo(400);
+        Res wrongTier = send("POST", "/api/v1/racing/rooms/" + roomId + "/join", car("kart-red"), gold);
+        assertThat(wrongTier.status()).isEqualTo(409);
+        assertThat(wrongTier.body().path("code").asString()).isEqualTo("RACING_ROOM_CONFLICT");
+        assertThat(send("POST", "/api/v1/racing/rooms/join", Map.of("code", "ZZZZZZ", "carId", "kart-red", "carKey", "default", "stats", BALANCED), ws.get(1)).status()).isEqualTo(404);
+
+        for (int i = 1; i < 4; i++) {
+            Map<String, Object> body = new java.util.HashMap<>(car("kart-blue"));
+            body.put("code", code.toLowerCase());
+            Res r = send("POST", "/api/v1/racing/rooms/join", body, ws.get(i));
+            assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        }
+        // 나갔다 다시 (대기 중) · 다른 방은 못 만듦
+        assertThat(send("POST", "/api/v1/racing/rooms", Map.of("kind", "FRIENDLY", "tier", "silver", "carId", "kart-red", "carKey", "default", "stats", BALANCED), ws.get(3)).status()).isEqualTo(409);
+        assertThat(send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, ws.get(3)).status()).isEqualTo(200);
+        assertThat(send("GET", "/api/v1/racing/rooms/me", null, ws.get(3)).status()).isEqualTo(204);
+        assertThat(send("POST", "/api/v1/racing/rooms/" + roomId + "/join", car("kart-red"), ws.get(3)).status()).isEqualTo(200);
+        assertThat(send("GET", "/api/v1/racing/rooms/me", null, ws.get(3)).body().path("players").size()).isEqualTo(4);
+
+        // 경주: 서버 시계 대신 정해 둔 시각으로 위치 보고 (DB 정산은 진짜)
+        RacingRoomMatch m = rooms.room(roomId);
+        long now = System.currentTimeMillis();
+        synchronized (m) {
+            for (var p : m.players.values()) { p.detachedAt = 0; p.socket = "test"; }
+            for (int i = 1; i < 4; i++) m.ready(ws.get(i).id(), true);
+            m.start(ws.get(0).id(), now);
+            for (Who w : ws) m.loaded(w.id(), now);
+            m.tick(m.startAt);
+        }
+        assertThat(m.phase).isEqualTo("racing");
+        double[] pace = { 1.2, 1.05, 1.1, 1.3 };
+        List<double[]> all = new ArrayList<>();
+        for (int i = 0; i < 4; i++) all.addAll(drive(m.ref, m.players.get(ws.get(i).id()).slot, m.startAt, pace[i], 3));
+        all.sort(Comparator.comparingDouble(a -> a[0]));
+        int[] seq = new int[8];
+        for (double[] r : all) {
+            int slot = (int) r[1];
+            UUID who = m.grid().get(slot).id;
+            assertThat(m.position(who, slot, ++seq[slot], new double[] { r[2], 0, r[3] }, new double[] { 0, 0, 0, 1 }, new double[] { r[4], 0, r[5] }, 0, (long) r[0])).isNull();
+            m.tick((long) r[0]);
+        }
+        assertThat(m.phase).isEqualTo("finished");
+        rooms.settle(m);
+        long until = System.currentTimeMillis() + 10_000;
+        while (m.results.size() < 4 && System.currentTimeMillis() < until) Thread.sleep(50);
+        assertThat(m.results).hasSize(4);
+
+        // 4명 방 순위 1..4 → RP (RacingRank.apply 인원 4)
+        int[] expectRank = { 3, 1, 2, 4 };
+        for (int i = 0; i < 4; i++) {
+            Who w = ws.get(i);
+            int delta = RacingRank.rpDelta("silver", expectRank[i], 4);
+            assertThat(rp(w)).as("player " + i).isEqualTo(500 + delta);
+            var row = db.sql("SELECT finish_rank, mode, room_id, ai_count, dnf FROM racing_results WHERE player_id=?").param(w.id())
+                    .query((rs, k) -> new Object[] { rs.getInt(1), rs.getString(2), rs.getObject(3, UUID.class), rs.getInt(4), rs.getBoolean(5) }).single();
+            assertThat(row[0]).isEqualTo(expectRank[i]);
+            assertThat(row[1]).isEqualTo("room_ranked");
+            assertThat(row[2]).isEqualTo(roomId);
+            assertThat(row[3]).isEqualTo(3);
+            assertThat(row[4]).isEqualTo(false);
+        }
+        assertThat(rp(ws.get(1))).isGreaterThan(500);
+        assertThat(rp(ws.get(3))).isLessThan(500);
+
+        // 정산을 다시 돌려도 RP · 기록은 한 번
+        synchronized (m) { m.settled = false; }
+        rooms.settle(m);
+        assertThat(rp(ws.get(1))).isEqualTo(500 + RacingRank.rpDelta("silver", 1, 4));
+        assertThat(db.sql("SELECT COUNT(*) FROM racing_results WHERE room_id=?").param(roomId).query(Integer.class).single()).isEqualTo(4);
+        // 맵 최고 랩 랭킹에도 방 기록이 오름
+        Res board = send("GET", "/api/v1/racing/rankings/maps?tier=silver&mapId=" + m.mapId + "&scope=me", null, ws.get(1));
+        assertThat(board.body().path("mine").path("bestLap").isNumber()).isTrue();
+    }
+
+    static final class Inbox implements WebSocket.Listener {
+        final BlockingQueue<String> messages = new LinkedBlockingQueue<>();
+        final StringBuilder partial = new StringBuilder();
+        @Override public void onOpen(WebSocket socket) { socket.request(1); }
+        @Override public CompletionStage<?> onText(WebSocket socket, CharSequence text, boolean last) {
+            partial.append(text);
+            if (last) { messages.add(partial.toString()); partial.setLength(0); }
+            socket.request(1);
+            return null;
+        }
+        JsonNode next(JsonMapper mapper, String type, long seconds, java.util.function.Predicate<JsonNode> ok) throws Exception {
+            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+            while (System.nanoTime() < until) {
+                String text = messages.poll(200, TimeUnit.MILLISECONDS);
+                if (text == null) continue;
+                JsonNode m = mapper.readTree(text);
+                if (m.path("t").asString().equals(type) && ok.test(m)) return m;
+            }
+            throw new AssertionError("no " + type);
+        }
+    }
+
+    @Test
+    void friendlyRoomOverWebSocketWithAiSnapAndStates() throws Exception {
+        Who host = join();
+        Res bad = send("POST", "/api/v1/racing/rooms", Map.of("kind", "FRIENDLY", "tier", "gold", "mapId", "random-gold-1", "carId", "sedan-red", "carKey", "default", "stats", BALANCED), host);
+        assertThat(bad.status()).isEqualTo(400); // 시드 풀 밖 맵
+        Res created = send("POST", "/api/v1/racing/rooms", Map.of("kind", "FRIENDLY", "tier", "gold", "capacity", 3, "laps", 1, "aiFill", true,
+                "carId", "sedan-red", "carKey", "default", "stats", BALANCED), host);
+        assertThat(created.status()).as(created.body().toString()).isEqualTo(200);
+        UUID roomId = UUID.fromString(created.body().path("id").asString());
+
+        Inbox inbox = new Inbox();
+        WebSocket ws = http.newWebSocketBuilder().header("Cookie", host.cookie())
+                .buildAsync(URI.create("ws://localhost:" + port + "/ws/racing/" + roomId), inbox).get(10, TimeUnit.SECONDS);
+        JsonNode welcome = inbox.next(json, "welcome", 5, m -> true);
+        assertThat(welcome.path("room").path("kind").asString()).isEqualTo("FRIENDLY");
+        ws.sendText("{\"t\":\"start\"}", true).get();
+        JsonNode loading = inbox.next(json, "room", 5, m -> "loading".equals(m.path("room").path("phase").asString()));
+        assertThat(loading.path("room").path("players").size()).isEqualTo(3); // 나 + AI 2
+        ws.sendText("{\"t\":\"loaded\"}", true).get();
+        inbox.next(json, "room", 10, m -> "racing".equals(m.path("room").path("phase").asString()));
+
+        Ref ref = rooms.room(roomId).ref;
+        double[] cp = ref.checkpoints().get(0);
+        ws.sendText(json.writeValueAsString(Map.of("t", "pos", "slot", 0, "seq", 1, "p", List.of(cp[0], 0.5, cp[1]), "q", List.of(0, 0, 0, 1), "v", List.of(0, 0, 0), "s", 0)), true).get();
+        ws.sendText(json.writeValueAsString(Map.of("t", "pos", "slot", 1, "seq", 1, "p", List.of(cp[0] + 3, 0.5, cp[1]), "q", List.of(0, 0, 0, 1), "v", List.of(0, 0, 0), "s", 0)), true).get();
+        JsonNode states = inbox.next(json, "s", 5, m -> m.path("cars").size() == 2);
+        assertThat(states.path("cars").get(0).size()).isEqualTo(13);
+        // 순간이동 → snap (마지막 자리)
+        ws.sendText(json.writeValueAsString(Map.of("t", "pos", "slot", 0, "seq", 2, "p", List.of(cp[0] + 800, 0.5, cp[1]), "q", List.of(0, 0, 0, 1), "v", List.of(0, 0, 0), "s", 0)), true).get();
+        JsonNode snap = inbox.next(json, "snap", 5, m -> true);
+        assertThat(snap.path("p").get(0).asDouble()).isEqualTo(cp[0]);
+
+        ws.sendText("{\"t\":\"leave\"}", true).get();
+        long until = System.currentTimeMillis() + 5000;
+        while (rooms.membership.containsKey(host.id()) && System.currentTimeMillis() < until) Thread.sleep(50);
+        assertThat(rooms.membership).doesNotContainKey(host.id());
+    }
+}

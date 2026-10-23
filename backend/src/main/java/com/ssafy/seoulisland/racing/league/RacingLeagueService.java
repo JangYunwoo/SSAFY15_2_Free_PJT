@@ -73,8 +73,8 @@ public class RacingLeagueService {
     static final int MAX_AI = 9;
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final Pattern KEY = Pattern.compile("^[A-Za-z0-9_.:-]{1,100}$");
-    private static final Pattern CAR_ID = Pattern.compile("^[a-z0-9-]{1,40}$");
-    private static final Pattern CAR_KEY = Pattern.compile("^(default|drawn:[A-Za-z0-9-]{1,57})$");
+    static final Pattern CAR_ID = Pattern.compile("^[a-z0-9-]{1,40}$");
+    static final Pattern CAR_KEY = Pattern.compile("^(default|drawn:[A-Za-z0-9-]{1,57})$");
     private static final TypeReference<LinkedHashMap<String, Integer>> STATS_TYPE = new TypeReference<>() {
     };
 
@@ -176,7 +176,7 @@ public class RacingLeagueService {
     }
 
     /** 랭크전 맵: realMapShare 확률로 티어 실제 맵, 아니면 티어 시드 풀 (서버가 고름 · 클라이언트는 못 고름). */
-    private String pickRankedMap(String tier) {
+    String pickRankedMap(String tier) {
         List<String> real = RacingLeagueData.realMaps(tier);
         if (!real.isEmpty() && random.nextDouble() < RacingRank.REAL_MAP_SHARE) return real.get(random.nextInt(real.size()));
         List<Long> pool = RacingLeagueData.poolSeeds(tier);
@@ -387,7 +387,7 @@ public class RacingLeagueService {
                 .list());
     }
 
-    /** 티어 × 차 분배 하나를 저장 (있으면 바꿈). 랭크전 방 잠금은 5단계. */
+    /** 티어 × 차 분배 하나를 저장 (있으면 바꿈). 멀티 방은 참가할 때 분배를 복사해 잠그므로 여기서 바꿔도 그 판에는 안 들어감 (5단계). */
     public CarBuild saveBuild(UUID playerId, CarBuild body) {
         List<FieldError> errors = new ArrayList<>();
         if (body == null) throw RacingLeagueException.invalid(List.of(new FieldError("body", "요청 본문이 필요합니다.")));
@@ -425,7 +425,7 @@ public class RacingLeagueService {
         if (sum != rule.total()) errors.add(new FieldError("stats", "합계가 " + rule.total() + " 이어야 합니다 (지금 " + sum + ")."));
     }
 
-    private static Map<String, Integer> canonicalStats(Map<String, Integer> stats) {
+    static Map<String, Integer> canonicalStats(Map<String, Integer> stats) {
         Map<String, Integer> out = new LinkedHashMap<>();
         for (String id : RacingLeagueData.stats().ids()) out.put(id, stats.get(id));
         return out;
