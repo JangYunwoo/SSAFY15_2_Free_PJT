@@ -73,7 +73,7 @@ class RaceBoardApiTest {
         m.put("difficulty", "NORMAL"); m.put("inputMode", "KEYBOARD"); m.put("finishRank", 1);
         m.put("finishTime", new BigDecimal(finish)); m.put("bestLapTime", new BigDecimal(lap)); m.put("completedLaps", 3);
         m.put("checkpointCount", 24); m.put("driftCount", 1); m.put("boostCount", 1); m.put("offroadTime", 0); m.put("dnf", false);
-        KartTickets.issue(db, w.id(), id, track, mode);
+        KartTickets.issue(db, w.id(), id, track, mode, finish);
         Res r = send("POST", "/api/v1/kart-races", UUID.randomUUID().toString(), m, w.cookie());
         assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
         return id;
@@ -204,6 +204,7 @@ class RaceBoardApiTest {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("raceId", UUID.randomUUID().toString()); m.put("courseId", "hongdae"); m.put("vehicleModelCode", model);
         m.put("finished", true); m.put("finishTime", splits.get(5)); m.put("splits", splits); m.put("returns", 0); m.put("offCourseTime", 0);
+        KartTickets.issueRoad(db, w.id(), UUID.fromString((String) m.get("raceId")), "hongdae", splits.get(5));
         Res r = send("POST", "/api/v1/road-races", UUID.randomUUID().toString(), m, w.cookie());
         assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
     }

@@ -400,12 +400,20 @@ final class CoopSession {
     // ---------- 정산 표시 ----------
 
     synchronized void paid(UUID playerId, long coinBalance) {
+        Result r = results.stream().filter(x -> x.playerId().equals(playerId)).findFirst().orElseThrow();
+        paid(playerId, r.amount(), coinBalance);
+    }
+
+    /** granted = 실제로 준 코인 (하루 게임 보상 한도로 계산값보다 적을 수 있음). 결과 화면 · 알림 모두 이 값을 보여 준다 */
+    synchronized void paid(UUID playerId, int granted, long coinBalance) {
         if (pay.get(playerId) != Pay.PENDING) {
             return;
         }
         pay.put(playerId, Pay.PAID);
-        Result r = results.stream().filter(x -> x.playerId().equals(playerId)).findFirst().orElseThrow();
-        outbox.add(new Out(playerId, Map.of("t", "coop.reward", "amount", r.amount(), "coinBalance", coinBalance)));
+        results = results.stream()
+                .map(x -> x.playerId().equals(playerId) ? new Result(x.playerId(), x.nickname(), x.score(), x.left(), granted) : x)
+                .toList();
+        outbox.add(new Out(playerId, Map.of("t", "coop.reward", "amount", granted, "coinBalance", coinBalance)));
         dirty = true;
     }
 

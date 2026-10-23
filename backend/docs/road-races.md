@@ -1,7 +1,7 @@
 # 서울섬 오픈월드 도로 레이스 API (16단계)
 
 코드: `com.ssafy.seoulisland.roadrace` (`RoadRaceController`, `RoadRaceService`, `RoadRaceRules`, `RoadRaceCourses`, `RoadRaceDtos`, `RoadRaceExceptionHandler`).
-코스 정의: `shared/road-race-courses.json` (프런트 `roadRaceCourse.js` 와 같은 파일). 마이그레이션: `V54__road_races.sql`.
+코스 정의: `shared/road-race-courses.json` (프런트 `roadRaceCourse.js` 와 같은 파일). 마이그레이션: `V54__road_races.sql` · `V20261023023817__road_race_tickets_reward_cap.sql`(출발 티켓 · 하루 보상 한도).
 
 ## 코스
 
@@ -15,6 +15,11 @@
 경로는 지도에 이미 있는 칸을 길찾기로 이은 것이다(새 도로 없음 · 다리 제외). 서버는 지도 계산을 하지 않고 JSON 의
 `segments`(체크포인트 사이 길이, 프런트 테스트가 지도와 일치를 검사)만 쓴다.
 
+## `POST /api/v1/road-races/start` (회원 · 출발 티켓)
+
+`{ "raceId":"uuid", "courseId":"hongdae" }` → 200 `{ raceId, startedAt }`. 프런트는 3초 카운트다운을 시작할 때 부른다.
+같은 raceId 재호출은 처음 시각 그대로 · 남의 raceId 나 다른 코스면 409. 새로 출발하면 그 플레이어의 안 쓴 티켓은 지운다.
+
 ## `POST /api/v1/road-races` (회원 · `Idempotency-Key` 필수)
 
 ```json
@@ -27,10 +32,15 @@
   제한 시간 초과, `returns × 3초 > finishTime`, 미완주인데 기록 시간.
 - 보상: 완주 = 기본 + min(기본/2, ceil(max(0, 제한×0.75 − 기록))). 미완주 0. 서버만 계산.
 - 멱등: 카트와 같다. 같은 플레이어 + 같은 키 또는 같은 raceId + 같은 본문 → 저장된 응답 `replay=true`, 다른 본문 → 409. `(player_id, race_id)` 유일 → 같은 raceId 보상 한 번.
+- 출발 티켓(409): 티켓이 없거나 · 남의 것 · 다른 코스 · 이미 씀 → `RACE_NOT_STARTED`, 30분 지남 → `RACE_EXPIRED`.
+  완주면 달린 시간 = `finishTime − returns × 3` 이 `지난 서버 시간 + 1.5초` 보다 길면 `RACE_TOO_FAST`,
+  `지난 서버 시간 − 카운트다운 3초 − 여유 20초` 보다 짧으면 `RACE_TOO_SLOW`. 같은 키·본문 재전송은 티켓 검사 전에 replay 로 돌려준다.
+- 하루 게임 보상 한도(`app.game-reward.daily-cap`, 기본 3000 · 한국시간 오전 5시 초기화): 카트·도로·랭킹전 방·협동 공사의 GAME_REWARD 합계.
+  넘는 만큼은 주지 않고 `awardedCoins` 는 실제로 준 금액(0 일 수 있음)이다.
 - 응답: `{ raceId, replay, result{courseId, finished, finishTime, checkpointCount, returns}, reward{awardedCoins,totalCoins}, records{bestTime,newBest}, createdAt }`.
 
 `GET /api/v1/road-races/records` → `{ records: [{ courseId, bestTime, races, finishes }] }`.
 
 ## 테스트
 
-`RoadRaceRulesTest`(DB 없음) · `RoadRaceApiTest`(HTTP·세션·PostgreSQL: 보상·재전송·409·미완주·기록·순간이동 400·401·같은 raceId 동시 8건 → 저장·원장 1건).
+`RoadRaceRulesTest`(DB 없음) · `RoadRaceApiTest`(HTTP·세션·PostgreSQL: 보상·재전송·409·미완주·기록·순간이동 400·401·같은 raceId 동시 8건 → 저장·원장 1건 · 출발 티켓 없음/너무 빠름/너무 늦음/복귀 벌점 · 하루 한도).

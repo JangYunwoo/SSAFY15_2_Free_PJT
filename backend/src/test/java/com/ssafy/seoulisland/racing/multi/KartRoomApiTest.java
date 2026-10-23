@@ -102,6 +102,40 @@ class KartRoomApiTest {
     }
 
     @Test
+    void 랭킹전에서_상대가_나가_혼자_완주하면_보상_없음() throws Exception {
+        Who a = join(), b = join();
+        UUID id = UUID.fromString(send("POST", "/api/v1/kart-rooms", Map.of("kind", "RANKED", "track", "rookie", "capacity", 2), a.cookie()).body().path("id").asString());
+        assertThat(send("POST", "/api/v1/kart-rooms/" + id + "/join", Map.of(), b.cookie()).status()).isEqualTo(200);
+        KartRoomMatch m = service.room(id);
+        long now = System.currentTimeMillis();
+        m.attach(a.id(), "xa", now); m.attach(b.id(), "xb", now);
+        m.ready(a.id(), true); m.ready(b.id(), true); m.start(a.id(), now);
+        m.tick(m.startAt);
+        m.leave(b.id(), m.startAt + 10); // 출발하자마자 b 가 나감 (부계정 · 짠 상대)
+        long ta = new KartRoomMatchTest().drive(m, a.id(), 3, 15, m.startAt, new int[] {0}, -1.4);
+        m.tick(ta);
+        assertThat(m.phase).isEqualTo("finished");
+        service.settle(m);
+        assertThat(coins(a)).isEqualTo(500);
+        assertThat(coins(b)).isEqualTo(500);
+        assertThat(db.sql("SELECT count(*) FROM kart_room_results WHERE room_id=?").param(id).query(Long.class).single()).isEqualTo(2); // 기록은 남김
+        assertThat(db.sql("SELECT sum(awarded_coins) FROM kart_room_results WHERE room_id=?").param(id).query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void 랭킹전_보상도_하루_게임_보상_한도_안에서만() throws Exception {
+        Who a = join(), b = join();
+        db.sql("INSERT INTO coin_transactions(player_id, amount, balance_after, reason_type) VALUES (?, 2970, 500, 'GAME_REWARD')").param(a.id()).update();
+        UUID id = UUID.fromString(send("POST", "/api/v1/kart-rooms", Map.of("kind", "RANKED", "track", "rookie", "capacity", 2), a.cookie()).body().path("id").asString());
+        send("POST", "/api/v1/kart-rooms/" + id + "/join", Map.of(), b.cookie());
+        race(id, a, b);
+        service.settle(service.room(id));
+        assertThat(coins(a)).isEqualTo(530); // 1등 100 → 남은 30
+        assertThat(coins(b)).isEqualTo(560);
+        assertThat(db.sql("SELECT awarded_coins FROM kart_room_results WHERE room_id=? AND player_id=?").params(id, a.id()).query(Long.class).single()).isEqualTo(30);
+    }
+
+    @Test
     void 아이템전은_보상_없이_결과만_기록전_랭킹과_분리() throws Exception {
         Who a = join(), b = join();
         long races = db.sql("SELECT count(*) FROM kart_races WHERE player_id IN (?, ?)").params(a.id(), b.id()).query(Long.class).single();
