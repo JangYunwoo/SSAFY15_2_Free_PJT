@@ -11,3 +11,10 @@ export const TRAM_STOPS = Object.freeze([
   Object.freeze({ id: 'jamsil', name: '잠실', lon: 127.101667, lat: 37.513691, near: '롯데월드타워·석촌호수', menu: [82, 78] }),
   Object.freeze({ id: 'wangsimni', name: '왕십리', lon: 127.037136, lat: 37.561222, near: '성동구청·서울숲', menu: [82, 22] }),
 ]);
+
+// 실제 경로 대신 지나는 길 (섬 좌표 [x, z], tramGeo 로 남북을 넓힌 뒤 기준 · 순환 방향 순서)
+//  첫 점·끝 점에서 가장 가까운 실제 경로 점 사이를 이 점들로 바꿈 → tramPlan 이 도로에 붙이거나 잔디 궤도로 깔고 둥글게 다듬음
+//  gangnam: 서초에서 강남역 빌딩 위(북쪽)를 스치지 않고 빌딩과 예술의전당 사이 큰길(남부순환로)로 → 잠실까지 곧게 (삼성·종합운동장 쪽으로 올라가지 않음)
+export const TRAM_DETOURS = Object.freeze([
+  Object.freeze({ id: 'gangnam', via: [[26, 113], [32, 114.5], [45, 113.6], [52, 112.3], [62, 110.4], [78, 105], [92, 99], [99, 92], [103, 84.5]] }),
+]);

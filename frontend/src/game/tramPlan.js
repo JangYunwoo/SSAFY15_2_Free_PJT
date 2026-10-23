@@ -165,14 +165,20 @@ export function tramGeo(lon, lat) {
   return [x, z < c ? c + (z - c) * (1 + north / (c - zNorth)) : c + (z - c) * (1 + south / (zSouth - c))];
 }
 
-export function planTram(m, roads, src, stops) {
+export function planTram(m, roads, src, stops, detours = []) {
   const tileOf = (x, z) => { const tx = Math.floor(x + HX), tz = Math.floor(z + HZ); return tx < 0 || tz < 0 || tx >= NX || tz >= NZ ? -1 : tz * NX + tx; };
   const hanAt = (x, z) => { const k = tileOf(x, z); return k >= 0 && (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE) && m.wk[k] === WK.HAN; };
   const usable = roads.filter((r) => !['bridge', 'skyway'].includes(r.kind) && r.grade !== 'expressway' && !r.name.includes('출입구'));
   const express = roads.filter((r) => r.grade === 'expressway');
   const G = roadGraph(usable), expG = roadGraph(express);
   // 1) 실제 경로 0.5칸 샘플 + 구간 종류
-  const real = resample(src.line.map(([lon, lat]) => { const [x, z] = tramGeo(lon, lat); return [x, z, 'real']; }), TRAM_STEP);
+  let base = src.line.map(([lon, lat]) => { const [x, z] = tramGeo(lon, lat); return [x, z, 'real']; });
+  for (const d of detours) { // 실제 경로 대신 지나는 길: 첫 점·끝 점에서 가장 가까운 실제 점 사이를 바꿈
+    const near = (p) => base.reduce((b, q, i) => (len(q, p) < len(base[b], p) ? i : b), 0), a = near(d.via[0]), e = near(d.via.at(-1));
+    const via = d.via.map(([x, z]) => [x, z, 'real']);
+    base = a <= e ? [...base.slice(0, a), ...via, ...base.slice(e + 1)] : [...via, ...base.slice(e + 1, a)];
+  }
+  const real = resample(base, TRAM_STEP);
   const n = real.length;
   const cls = real.map(([x, z]) => {
     if (hanAt(x, z)) return 'han';

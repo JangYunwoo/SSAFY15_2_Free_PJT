@@ -8,6 +8,7 @@
 // ============================================================
 import { NX, NZ, T, WK, EX, RC } from './mapConst.js';
 import { STATIONS } from './subwayStations.js';
+import { TRAM_DETOURS } from '../data/tramStops.js';
 import { RAMP_SAMPLES, surfacesNearSample } from './railPlan.js';
 import { planTram, addLevelCrossings } from './tramPlan.js';
 import LINE2_SRC from '../../../shared/seoul-line2.src.json' with { type: 'json' };
@@ -77,7 +78,7 @@ export function planTransport(m, roadsData = null) {
   const phaseMs = {}; let lapT = t0;
   const lap = (name) => { const t = performance.now(); phaseMs[name] = +(t - lapT).toFixed(1); lapT = t; };
   // 1) 2호선 트램 경로 (roads.json 을 따라 깜 · 도로가 없으면 트램도 없음)
-  const tram = roadsData ? planTram(m, roadsData, LINE2_SRC, STATIONS) : null;
+  const tram = roadsData ? planTram(m, roadsData, LINE2_SRC, STATIONS, TRAM_DETOURS) : null;
   const samples = tram ? tram.samples : [], stations = tram ? tram.stops : [];
   const railReserve = new Uint8Array(N); // 트램은 도로·주민을 막지 않음 (예약대 없음)
   lap('rail');
