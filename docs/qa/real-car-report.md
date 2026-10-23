@@ -39,3 +39,9 @@
    - 스크린샷: `screenshots/real-car-04-wrap-editor.png` (편집기: 박스 윤곽 · 큰 바퀴) · `screenshots/real-car-05-wrap-island.png` (섬: 실버 GT)
 
 그 밖에 기능 문제는 찾지 못했다. → 2단계에서 실제 차 차체로 옆면 영역을 다시 만든다.
+
+## 테스트
+
+- `cd frontend && npm test` → 854 통과 · 0 실패
+- `cd frontend && npx vite build` → 성공
+- 백엔드: 이번 변경 없음 (스크립트 · 문서만)
