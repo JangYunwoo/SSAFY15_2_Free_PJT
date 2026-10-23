@@ -37,3 +37,4 @@ pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px
 .plus { color: var(--good); }
 .minus { color: var(--bad); }
 @media (max-width: 760px) { .admin { flex-direction: column; } nav { width: auto; flex-direction: row; flex-wrap: wrap; } nav a { margin-top: 0; } .split { grid-template-columns: 1fr; } }
+a.button { display: block; text-align: center; padding: 8px 10px; border-radius: 6px; background: #fc6d26; color: #fff; text-decoration: none; font-weight: 600; }

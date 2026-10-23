@@ -91,6 +91,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/vehicle-models").permitAll()
                         // 점검 · 공지 배너 (로그인 화면에서도 보여야 함)
                         .requestMatchers(HttpMethod.GET, "/api/v1/status").permitAll()
+                        // 관리자 GitLab 로그인 (로그인 전에 부름)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/auth/**").permitAll()
                         // 다른 주민이 소환 중인 그린 탈것 몸통: 손님도 섬에서 그 차 모습을 같이 본다 (읽기 전용)
                         .requestMatchers(HttpMethod.GET, "/api/v1/drawn-vehicles/*/shared").permitAll()
                         // 2. AI worker 전용 구간. 사용자 세션이 아니라 service identity 로 인증한다.
