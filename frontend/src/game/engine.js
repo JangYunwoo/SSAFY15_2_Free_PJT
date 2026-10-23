@@ -834,7 +834,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (member && !st) { sfx.miss(); toast('세대 정보를 불러오는 중이에요. 잠시 뒤 다시 와 주세요'); void refreshPropertyBuildings(); return; }
     const price = st?.status === 'AVAILABLE' ? `분양 중 · ${st.price.toLocaleString()}벨` : '분양 준비 중';
-    openDialog({ name: unit.name, tag: '#7aa0b8', lines: [`${price}\n기본 가구가 놓인 모델하우스를 둘러볼 수 있어요.`],
+    openDialog({ name: unit.name, tag: '#7aa0b8', lines: [`${price}\n가구를 들인 모델하우스를 둘러볼 수 있어요. 사면 빈 집으로 입주해요.`],
       choices: member && st?.status === 'AVAILABLE' ? ['분양 안내 보기', '모델하우스 둘러보기'] : ['모델하우스 둘러보기', '그만 볼게요'],
       onChoose: (c) => {
         if (member && st?.status === 'AVAILABLE') { if (c === 'yes') openShopPanel('realty', { parcelId: st.parcelId, details: true }); else showModelHouse(unit, st); }
