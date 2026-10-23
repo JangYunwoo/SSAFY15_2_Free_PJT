@@ -43,6 +43,10 @@ export class KartRecorder {
     rec.finalized = true; rec.summary = summary; rec.inputMode = inputMode;
     rec.body = requestBody(rec, summary, inputMode);
     rec.localReward = modeReward(rec.body.mode, rec.body);
+    if (rec.debug) { // 개발 도구(순간이동 · 바퀴 점프 · AI 멈춤 · 자동 주행)를 쓴 판: 어디에도 기록 · 보상 없음
+      rec.state = 'debug'; this.onChange?.(rec);
+      return rec;
+    }
     if (isCustomTrack(rec.body.trackId)) { // 내가 그린 서킷: 서버 카탈로그에 없으므로 기록·보상 없이 끝
       rec.state = 'custom'; this.onChange?.(rec);
       return rec;

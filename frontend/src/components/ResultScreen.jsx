@@ -41,11 +41,12 @@ const KART_STATE = {
   practice: '연습 주행은 기록·보상 없이 끝나요',
   custom: '내가 그린 서킷은 기록·보상 없이 달리기만 해요',
   multi: '멀티 레이스 결과는 서버가 정해요 (랭킹전 보상은 서버가 한 번만 지급)',
+  debug: '개발 도구를 쓴 판이라 기록·보상 없이 끝나요',
 };
 const sec = (v) => (v == null ? '-' : `${Number(v).toFixed(2)}초`);
 
 function KartResult({ r, engine }) {
-  const k = r.kart, settled = k.state === 'saved' || k.state === 'guest' || k.state === 'practice' || k.state === 'custom' || k.state === 'multi';
+  const k = r.kart, settled = k.state === 'saved' || k.state === 'guest' || k.state === 'practice' || k.state === 'custom' || k.state === 'multi' || k.state === 'debug';
   return (
     <section id="resultScreen" className="screen">
       <div className="panel result-panel">
