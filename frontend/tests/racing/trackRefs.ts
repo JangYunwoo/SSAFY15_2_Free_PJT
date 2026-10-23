@@ -30,7 +30,8 @@ const body = { sectors: SECTORS, tiers };
 const table = { ...body, checksum: hashString(JSON.stringify(body)) };
 const file = `${TRACKS_DIR}/refs.json`;
 if (process.env.CHECK) {
-  const same = readFileSync(file, 'utf8') === `${JSON.stringify(table)}\n`;
+  // 내용 비교 (줄바꿈 CRLF 변환과 상관없게)
+  const same = JSON.stringify(JSON.parse(readFileSync(file, 'utf8'))) === JSON.stringify(table);
   console.log(JSON.stringify({ checksum: table.checksum, same }));
   if (!same) process.exit(1);
 } else {
