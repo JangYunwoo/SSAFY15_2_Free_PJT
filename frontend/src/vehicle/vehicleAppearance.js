@@ -60,9 +60,10 @@ const surfaceCache = new Map();
  */
 export function decalSurfaceGeometry(manifest, bodyMask, side, reference = null, realModel = null) {
   // 차종 템플릿(manifest.bodyClass)은 그 차종 차체에 붙이고 템플릿 코드별로 캐시한다 (차체 모양은 차종마다 하나)
-  const chassis = manifest.bodyClass && manifest.bodyClass !== 'OPEN' ? manifest.bodyClass : null;
-  // 실제 차 모델 차체(차종 기본 · 슈퍼카)는 모델마다 모양이 달라 열쇠에 모델을 붙인다
-  const key = `${manifest.templateCode}@${manifest.templateVersion}:${side}:${(chassis && realModelKey(chassis, realModel)) ?? 'box'}`;
+  //  실제 차 모델 차체(차종 기본 · 슈퍼카)는 모델마다 모양이 달라 열쇠에 모델을 붙인다. OPEN 도 실제 차 모델이 있으면 그 차체에
+  const cls = manifest.bodyClass ?? 'OPEN', real = realModelKey(cls, realModel);
+  const chassis = cls !== 'OPEN' || real ? cls : null;
+  const key = `${manifest.templateCode}@${manifest.templateVersion}:${side}:${real ?? 'box'}`;
   if (!reference && surfaceCache.has(key)) return surfaceCache.get(key);
   const S = manifest.surface3d, { width: W, height: H } = manifest.logicalSize;
   const { cellsU, cellsV } = S.grid, cw = W / cellsU, ch = H / cellsV;
@@ -148,8 +149,8 @@ export function buildChassisColoredBody(bodyClass, grade, doc, realModel = null)
 export function buildCustomizedBody(template, doc, sides, { grade = 'COMMON', realModel = null } = {}) {
   const { manifest } = template;
   // 차종 템플릿이면 그 차종 차체 (스티커 면은 그 차체에 raycast 해 둔 캐시) · 아니면 기존 seoul-car makeBody
-  const g = manifest.bodyClass && manifest.bodyClass !== 'OPEN'
-    ? makeChassisBody(manifest.bodyClass, doc.bodyColor, { secondary: doc.secondaryColor, grade, realModel }) : makeBody(doc.bodyColor);
+  //  OPEN 도 makeChassisBody: 실제 차 모델을 받아 뒀으면 그 차체, 아니면 makeBody 그대로
+  const g = makeChassisBody(manifest.bodyClass ?? 'OPEN', doc.bodyColor, { secondary: doc.secondaryColor, grade, realModel });
   paintTagged(g, paintMaterial(doc.bodyColor, doc.finish), paintMaterial(doc.secondaryColor, doc.finish));
   for (const side of manifest.supportedSides) {
     if (!sides[side]) throw new Error(`${side} 면 합성 결과가 없어요`);

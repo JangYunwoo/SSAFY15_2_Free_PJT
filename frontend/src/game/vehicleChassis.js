@@ -170,12 +170,12 @@ export const DEFAULT_SECONDARY = '#ffffff'; // makeBody 흰 줄과 같음
  */
 export function makeChassisBody(bodyClass, color, { secondary = DEFAULT_SECONDARY, grade = 'COMMON', realModel = null } = {}) {
   const cls = chassisClass(bodyClass);
-  if (cls === 'OPEN') return Object.assign(makeBody(color), { userData: { chassis: { bodyClass: cls, grade: chassisGrade(grade) } } });
   const def = PARTS[cls], style = GRADE_STYLE[chassisGrade(grade)];
   const mats = { body: toonMat(color), sec: toonMat(secondary), glass: toonMat('#cfeaf6'), trim: toonMat('#34343c'), grade: toonMat(GRADES[chassisGrade(grade)].color) };
   // 실제 차 모델이 있는 차종: 그 모델의 차체 조각에 같은 재질 · 같은 meshTag (등 · 장식 띠는 모델 것 그대로)
   const real = realChassisBody(cls, { ...mats, head: lamps().head, tail: lamps().tail }, realModel);
   if (real) { real.userData.chassis = { bodyClass: cls, grade: chassisGrade(grade), real: true, realModel: realModelKey(cls, realModel) }; return real; }
+  if (cls === 'OPEN') return Object.assign(makeBody(color), { userData: { chassis: { bodyClass: cls, grade: chassisGrade(grade) } } });
   const TAG = { body: 'body', sec: 'secondary', glass: 'protected-glass', trim: 'protected-wheel', grade: 'protected-wheel' };
   const g = new THREE.Group();
   const add = (geo, mat, tag, x, y, z) => {
