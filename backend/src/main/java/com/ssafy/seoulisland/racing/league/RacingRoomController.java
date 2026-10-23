@@ -1,0 +1,71 @@
+package com.ssafy.seoulisland.racing.league;
+
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
+import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+
+/**
+ * 레이싱 리그 멀티 방 (5단계, 회원 · CSRF). 진행은 WebSocket /ws/racing/{roomId}.
+ *
+ * <pre>
+ * GET  /api/v1/racing/rooms?tier=        대기 중인 방 목록
+ * GET  /api/v1/racing/rooms/me           참가 중인 방 (없으면 204)
+ * POST /api/v1/racing/rooms              { kind: RANKED|FRIENDLY, name?, tier?(친선), mapId?(친선), laps?(친선), capacity, aiFill?, carId, carKey, stats }
+ *                                        랭크방 티어 = 내 랭크 티어 · 맵 · 3랩은 서버
+ * POST /api/v1/racing/rooms/{id}/join    { carId, carKey, stats } — 랭크방은 같은 티어만 (409 RACING_ROOM_CONFLICT)
+ * POST /api/v1/racing/rooms/join         { code, carId, carKey, stats } — 방 코드로
+ * POST /api/v1/racing/rooms/{id}/leave
+ * </pre>
+ */
+@RestController
+@RequestMapping("/api/v1/racing/rooms")
+public class RacingRoomController {
+    private final RacingRoomService service;
+
+    public RacingRoomController(RacingRoomService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    Object rooms(@RequestParam(required = false) String tier) {
+        return Map.of("items", service.list(tier));
+    }
+
+    @GetMapping("/me")
+    ResponseEntity<?> me(@CurrentPlayer PlayerPrincipal me) {
+        Object r = service.me(me.playerId());
+        return r == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(r);
+    }
+
+    @PostMapping
+    Object create(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) Map<String, Object> body) {
+        return service.create(me, body);
+    }
+
+    @PostMapping("/join")
+    Object joinByCode(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) Map<String, Object> body) {
+        return service.joinByCode(me, body == null ? null : String.valueOf(body.get("code")), body);
+    }
+
+    @PostMapping("/{id}/join")
+    Object join(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id, @RequestBody(required = false) Map<String, Object> body) {
+        return service.join(me, id, body);
+    }
+
+    @PostMapping("/{id}/leave")
+    Object leave(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        service.leave(me.playerId(), id);
+        return Map.of("ok", true);
+    }
+}

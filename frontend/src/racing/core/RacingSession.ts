@@ -37,6 +37,7 @@ import { findTrack } from '../world/tracks';
 import { GameLoop } from './GameLoop';
 import { cornerHoldShare, findTier, tierForBody, type Tier, type TierAssist, type TierId } from '../tiers';
 import { DriftBoost } from '../vehicle/DriftBoost';
+import type { NetRace } from '../net/NetRace';
 
 /**
  * 레이싱 리그 화면 한 판: F1 레포 `core/Game.ts` 를 서울섬용으로 줄인 것.
@@ -67,6 +68,18 @@ export interface RacingSessionOptions {
   onExit?: () => void;
   /** 내 차가 결승선을 지났을 때 한 번 (레이싱 센터 결과 화면). */
   onFinish?: (result: RaceResult) => void;
+  /** 멀티 방 (5단계): 출발 자리 순서대로 차 (`ai` · `laps` 대신). 내 자리 하나 · 이 브라우저가 운전하는 AI · 다른 사람(서버 위치로 보간). */
+  grid?: GridSlot[];
+  /** 멀티 방 연결 (위치 보내기 · 다른 차 보간 · 출발 신호 · snap). */
+  net?: NetRace;
+}
+
+/** 멀티 방 출발 자리 하나. */
+export interface GridSlot {
+  name: string;
+  carId: string;
+  stats?: Stats | null;
+  driver: 'me' | 'ai' | 'remote';
 }
 
 /** 한 판 결과 (레이싱 센터 결과 화면 · 나중에 기록 서버). */
@@ -195,9 +208,10 @@ export class RacingSession {
     this.lapTimer = new LapTimer(track.getCenterline().length, track.spawnIndex, `racing:best:${car.id}:${opts.trackId}`);
 
     // --- player + opponents ---------------------------------------------
-    const opponents = Math.max(0, Math.min(19, Math.round(opts.ai ?? 0)));
+    const grid = opts.grid;
+    const opponents = grid ? grid.length - 1 : Math.max(0, Math.min(19, Math.round(opts.ai ?? 0)));
     const total = opponents + 1;
-    const playerSlot = Math.floor(total / 2);
+    const playerSlot = grid ? grid.findIndex((g) => g.driver === 'me') : Math.floor(total / 2);
     const playerPose = opponents > 0 ? track.gridPose(playerSlot) : track.getSpawnPose();
     this.player = new Vehicle(physics, car.physics, car.createVisual(undefined, 0), playerPose, car.gearbox);
     this.scene.add(this.player.object3D);
@@ -217,24 +231,27 @@ export class RacingSession {
       let k = 0;
       for (let slot = 0; slot < total; slot++) {
         if (slot === playerSlot) {
-          racers.push(racer('YOU', this.player, null, true, colorOf(car)));
+          racers.push(racer(grid ? grid[slot].name : 'YOU', this.player, null, true, colorOf(car)));
           continue;
         }
-        const def = rivals[k++];
+        const g = grid?.[slot];
+        const def = g ? customCar(findCar(g.carId), g.stats ?? null) : rivals[k++];
         const v = new Vehicle(physics, def.physics, def.createVisual(undefined, def.id === car.id ? 1 : 0), track.gridPose(slot), def.gearbox);
         this.scene.add(v.object3D);
         this.vehicles.push(v);
         this.carOf.set(v, def);
         const r = Math.sin(slot * 12.9898) * 43758.5453;
         const rand = r - Math.floor(r);
-        const ai = new AIDriver(v, this.lineFor(def, linePath), track, {
+        const ai = g && g.driver === 'remote' ? null : new AIDriver(v, this.lineFor(def, linePath), track, {
           pace: 0.97 - (slot / total) * 0.07 + (rand - 0.5) * 0.04,
           lane: (rand - 0.5) * 2.4,
           aggression: rand,
         });
-        racers.push(racer(def.cls === 'formula' ? def.spec.brand.slice(0, 3).toUpperCase() : def.spec.model, v, ai, false, colorOf(def)));
+        const name = g ? g.name : def.cls === 'formula' ? def.spec.brand.slice(0, 3).toUpperCase() : def.spec.model;
+        racers.push(racer(name, v, ai, false, colorOf(def)));
       }
       this.race = new RaceManager(track, racers, Math.max(1, Math.round(opts.laps ?? 3)));
+      opts.net?.attach({ race: this.race, physics, racers, snap: (slot, p, q) => this.snapTo(slot, p, q) });
     }
 
     const probe = new THREE.Vector3();
@@ -403,6 +420,7 @@ export class RacingSession {
     if (this.disposed) return;
     this.disposed = true;
     this.loop.stop();
+    this.opts.net?.dispose();
     window.removeEventListener('keydown', this.onKeyDown);
     this.resizeObserver.disconnect();
     this.unwatchDrive();
@@ -459,9 +477,24 @@ export class RacingSession {
     if (me) this.race!.resync(me);
   }
 
+  /** 서버가 받지 않은 위치(멀티 snap): 그 차를 마지막으로 받은 자리로. */
+  private snapTo(slot: number, p: [number, number, number], q: [number, number, number, number]): void {
+    const r = this.race?.racers[slot];
+    if (!r) return;
+    r.vehicle.teleport({ position: new THREE.Vector3(p[0], p[1], p[2]), quaternion: new THREE.Quaternion(q[0], q[1], q[2], q[3]) });
+    r.ai?.resetState();
+    this.race!.resync(r);
+    if (r.isPlayer) {
+      this.player.render(1);
+      this.followCamera.snap(this.player.object3D);
+      this.drift?.reset();
+    }
+  }
+
   private fixedUpdate(dt: number): void {
     this.perf.beginSection();
     const { input, actions } = this.input.poll();
+    this.opts.net?.beforeStep(dt);
     if (actions.includes('reset')) this.resetPlayer();
     if (actions.includes('overtake')) {
       const ers = this.player.ers;
@@ -478,6 +511,7 @@ export class RacingSession {
     }
     this.physics.step();
     for (const v of this.vehicles) v.snapshot();
+    this.opts.net?.afterStep(dt);
     if (this.race) {
       this.recoverAI(dt);
       this.race.update(dt);

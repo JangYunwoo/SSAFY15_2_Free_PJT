@@ -37,17 +37,25 @@ public final class RacingLeagueData {
     private static final Pattern RANDOM = Pattern.compile("^random-(silver|gold|platinum|diamond)-(\\d{1,9})$");
     private static final Pattern DAILY = Pattern.compile("^daily-(silver|gold|platinum|diamond)-(\\d{4}-\\d{2}-\\d{2})$");
 
-    /** 맵 기준 기록: 티어 기본 차(스탯 40씩) 이상 랩타임 · 구간마다 이상 시간. */
-    public record Ref(String mapId, BigDecimal refLap, List<BigDecimal> sectorMin) {
+    /** 맵 기준 기록: 티어 기본 차(스탯 40씩) 이상 랩타임 · 구간마다 이상 시간 · 구간 시작점 [x, z] (0번 = 출발선 근처, 멀티 방 판정 5단계). */
+    public record Ref(String mapId, BigDecimal refLap, List<BigDecimal> sectorMin, List<double[]> checkpoints) {
         public int sectors() {
             return sectorMin.size();
         }
     }
 
-    public record TierRule(String id, int laps, BigDecimal minLapFactor, BigDecimal minSectorFactor) {
+    /** topSpeedKmh = 티어 목표 최고속도 (멀티 방 속도 상한의 바탕). */
+    public record TierRule(String id, int laps, BigDecimal minLapFactor, BigDecimal minSectorFactor, double topSpeedKmh) {
     }
 
-    public record StatRule(List<String> ids, int min, int max, int total) {
+    /** base · slope · weight: 배율 = 1 + (스탯 - base) × slope × weight (티어 tierWeights 가 덮어씀). */
+    public record StatRule(List<String> ids, int min, int max, int total, int base, double slope, Map<String, Double> weight,
+            Map<String, Map<String, Double>> tierWeight) {
+        /** 이 티어에서 스탯 하나의 배율. */
+        public double multiplier(String tier, String stat, int value) {
+            Double w = tierWeight.getOrDefault(tier, Map.of()).get(stat);
+            return 1 + (value - base) * slope * (w != null ? w : weight.getOrDefault(stat, 1.0));
+        }
     }
 
     private static final Map<String, TierRule> TIER_RULES;
@@ -64,7 +72,7 @@ public final class RacingLeagueData {
         for (JsonNode t : tiers.path("tiers")) {
             JsonNode rec = t.path("record");
             rules.put(t.path("id").asString(), new TierRule(t.path("id").asString(), t.path("laps").asInt(),
-                    rec.path("minLapFactor").decimalValue(), rec.path("minSectorFactor").decimalValue()));
+                    rec.path("minLapFactor").decimalValue(), rec.path("minSectorFactor").decimalValue(), t.path("topSpeedKmh").asDouble()));
         }
         if (!rules.keySet().containsAll(TIERS)) throw new IllegalStateException("racing-tiers.json: missing tier");
         for (TierRule r : rules.values())
@@ -74,8 +82,19 @@ public final class RacingLeagueData {
 
         JsonNode stats = read("racing-stats.json");
         List<String> ids = new ArrayList<>();
-        for (JsonNode s : stats.path("stats")) ids.add(s.path("id").asString());
-        STATS = new StatRule(List.copyOf(ids), stats.path("min").asInt(), stats.path("max").asInt(), stats.path("total").asInt());
+        Map<String, Double> weight = new HashMap<>();
+        for (JsonNode s : stats.path("stats")) {
+            ids.add(s.path("id").asString());
+            weight.put(s.path("id").asString(), s.path("weight").asDouble(1));
+        }
+        Map<String, Map<String, Double>> tierWeight = new HashMap<>();
+        for (var e : stats.path("tierWeights").properties()) {
+            Map<String, Double> w = new HashMap<>();
+            for (var x : e.getValue().properties()) w.put(x.getKey(), x.getValue().asDouble());
+            tierWeight.put(e.getKey(), Map.copyOf(w));
+        }
+        STATS = new StatRule(List.copyOf(ids), stats.path("min").asInt(), stats.path("max").asInt(), stats.path("total").asInt(),
+                stats.path("base").asInt(40), stats.path("slope").asDouble(0.004), Map.copyOf(weight), Map.copyOf(tierWeight));
 
         JsonNode maps = read("racing-tracks/maps.json").path("tiers");
         JsonNode refs = read("racing-tracks/refs.json").path("tiers");
@@ -112,9 +131,11 @@ public final class RacingLeagueData {
     private static Ref ref(String mapId, JsonNode r) {
         List<BigDecimal> sectors = new ArrayList<>();
         for (JsonNode x : r.path("sectorMin")) sectors.add(x.decimalValue());
+        List<double[]> points = new ArrayList<>();
+        for (JsonNode p : r.path("checkpoints")) points.add(new double[] { p.path(0).asDouble(), p.path(1).asDouble() });
         BigDecimal lap = r.path("refLap").decimalValue();
-        if (lap.signum() <= 0 || sectors.isEmpty()) throw new IllegalStateException("bad reference: " + mapId);
-        return new Ref(mapId, lap, List.copyOf(sectors));
+        if (lap.signum() <= 0 || sectors.isEmpty() || points.size() != sectors.size()) throw new IllegalStateException("bad reference: " + mapId);
+        return new Ref(mapId, lap, List.copyOf(sectors), List.copyOf(points));
     }
 
     private static JsonNode read(String path) {
@@ -149,7 +170,7 @@ public final class RacingLeagueData {
             if (!date.equals(todayKst.toString()) && !date.equals(todayKst.minusDays(1).toString())) return null;
             List<Long> seeds = POOL_ORDER.get(tier);
             Ref r = POOL.get(tier).get(seeds.get(dailyPoolIndex(date, tier, seeds.size())));
-            return new Ref(mapId, r.refLap(), r.sectorMin());
+            return new Ref(mapId, r.refLap(), r.sectorMin(), r.checkpoints());
         }
         return null;
     }

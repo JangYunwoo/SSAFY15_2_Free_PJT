@@ -65,3 +65,7 @@
 .racing-center .rc-rank { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; padding: 10px 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); }
 .racing-center .rc-rank .rc-bar { flex: 1 1 120px; min-width: 120px; }
 .racing-center .rc-rank span { font-size: 12px; color: #9fb0c0; }
+
+/* 멀티 (5단계): 방 코드 입력 */
+.racing-center .rc-code { width: 140px; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; letter-spacing: 0.15em; text-transform: uppercase; }
+.racing-center .rc-start[disabled] { opacity: 0.45; cursor: not-allowed; }
