@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_V, DRAG, pedalTarget, tapRate, tapKick, approach, aiTarget, botSkill } from '../src/game/minigames/duckboatPedal.js';
+import { RULES, L, HW, MAX_V, DRAG, pedalTarget, tapRate, tapKick, approach, aiTarget, botSkill, botMisses, itemLayout } from '../src/game/minigames/duckboatPedal.js';
+import shared from '../../shared/duckboat-race.json' with { type: 'json' };
 import { rng } from '../src/game/rng.js';
 
-const L = 220, DT = 1 / 60;
+const DT = 1 / 60;
 
 // 부표·물살·충돌 없이 곧은 물길 레이스 — duckboat.js step() 과 같은 순서 (목표까지 가속 → 저항)
 // 유저는 1초에 rate 번, 간격을 ±jitter 만큼 흔들어 누름 (사람 손처럼 불규칙)
@@ -67,4 +68,29 @@ test('1초에 2~7번 누를 때 유저 평균 속도 vs 봇 평균 속도 (6척,
   assert.ok(at(6).me > at(6).bot * 1.02 && at(7).me > at(7).bot * 1.05 && at(7).me < MAX_V);
   // 1초 2번은 봇보다 느려서 뒤, 4번부터는 거의 1등
   assert.ok(at(2).me < at(2).bot && at(2).rank > 4 && at(4).rank < 1.3);
+});
+
+test('규칙은 shared/duckboat-race.json 한 곳 (멀티 서버와 같은 숫자)', () => {
+  assert.equal(RULES, shared);
+  assert.equal(L, 220); assert.equal(HW, 7);
+  assert.ok(Math.abs(MAX_V - shared.maxSpeed * shared.speed * shared.userPower) < 1e-9);
+  assert.ok(shared.maxTapsPerSecond >= 10, '사람이 낼 수 있는 연타(7~8번)는 서버가 버리지 않게');
+});
+
+test('부표 배치: 같은 시드면 똑같고, 다른 시드면 달라짐 · 모두 물길 안', () => {
+  const a = itemLayout(1234), b = itemLayout(1234), c = itemLayout(99);
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a, c);
+  for (const it of a) {
+    assert.ok(Math.abs(it.x) <= HW - RULES.items.xMargin + 1e-9 && it.z < 0 && it.z > -L);
+    assert.ok(['buoy', 'boost'].includes(it.kind) && (it.kind === 'boost') === (it.look === 'boost'));
+  }
+  const share = a.filter((it) => it.kind === 'buoy').length / a.length;
+  assert.ok(a.length > 20 && share > 0.4 && share < 0.85, `장애물 ${a.length}개 중 ${share}`);
+});
+
+test('봇이 못 피하는 부표는 다섯 개 중 하나쯤', () => {
+  let miss = 0, n = 0;
+  for (const it of itemLayout(7)) for (let i = 1; i < 6; i++) { n++; if (botMisses(it.z, i)) miss++; }
+  assert.ok(miss / n > 0.1 && miss / n < 0.3, `${miss}/${n}`);
 });
