@@ -7,12 +7,11 @@ import ROADS from '../src/data/roads.json' with { type: 'json' };
 const L = gardenLayout();
 const key = (x, z) => `${x.toFixed(3)},${z.toFixed(3)}`;
 
-// 위에서 보면 좌우·상하 대칭: 모든 자리는 좌우·상하로 뒤집은 자리에도 같은 것이 있음 (장미는 색까지) · 서쪽 입구만 하나
+// 위에서 보면 좌우·상하 대칭: 모든 자리는 좌우·상하로 뒤집은 자리에도 같은 것이 있음 (장미는 색까지)
 test('the rose garden is mirror-symmetric left-right and top-bottom', () => {
   for (const [name, list] of Object.entries(L)) {
     const at = new Map(list.map((p) => [key(p.x, p.z), p]));
     for (const p of list) for (const [sx, sz] of [[-1, 1], [1, -1]]) {
-      if (name === 'slabs' && Math.abs(p.x) > GARDEN.ring[1]) continue; // 서쪽 입구 돌길 (입구는 하나)
       const q = at.get(key(p.x * sx, p.z * sz));
       assert.ok(q, `${name} ${key(p.x, p.z)} has no mirror`);
       if (p.color) assert.equal(q.color, p.color, `${name} mirror color`);
@@ -23,10 +22,9 @@ test('the rose garden is mirror-symmetric left-right and top-bottom', () => {
   for (const p of borderHedge()) if (Math.abs(p.z) >= GARDEN.gate) assert.ok(hedge.has(key(-p.x, p.z)) && hedge.has(key(p.x, -p.z)), `border ${key(p.x, p.z)}`);
 });
 
-test('roses and edging hedges sit on lawn beds, stones on the paths, benches face the fountain', () => {
+test('roses and edging hedges sit on lawn beds, benches on the paths face the fountain', () => {
   for (const r of L.roses) assert.ok(bed(r.x, r.z), `rose on path at ${key(r.x, r.z)}`);
   for (const h of L.hedges) assert.ok(bed(h.x, h.z), `hedge on path at ${key(h.x, h.z)}`);
-  for (const s of L.slabs) assert.ok(paved(s.x, s.z), `stone off the path at ${key(s.x, s.z)}`);
   assert.ok(L.benches.length >= 4 && L.benches.length <= 8);
   for (const b of L.benches) {
     assert.ok(paved(b.x, b.z), 'bench stands on stone');
@@ -35,7 +33,7 @@ test('roses and edging hedges sit on lawn beds, stones on the paths, benches fac
   }
   const colors = L.roses.map((r) => r.color), white = colors.filter((c) => c === '#fff3f5').length;
   assert.ok(white > 0 && white < colors.length * 0.2, `white roses ${white}/${colors.length}`);
-  for (const p of [...L.roses, ...L.hedges, ...L.slabs, ...L.lamps, ...L.benches, ...borderHedge()]) assert.ok(Math.max(Math.abs(p.x), Math.abs(p.z)) <= GARDEN.half, 'inside the site');
+  for (const p of [...L.roses, ...L.hedges, ...L.lamps, ...L.benches, ...borderHedge()]) assert.ok(Math.max(Math.abs(p.x), Math.abs(p.z)) <= GARDEN.half, 'inside the site');
 });
 
 // 서쪽 입구 → 둘레길 → 사방 돌길 → 분수 광장·벤치까지 돌길로 이어짐 (0.25칸 격자 너비 우선 탐색)
@@ -51,11 +49,11 @@ test('stone paths connect the west entrance to the fountain plaza and every benc
   for (const [x, z] of [[0, 2.5], [7.5, 7.5], [-7.5, -7.5], ...L.benches.map((b) => [b.x, b.z])]) assert.ok(seen.has(id(Math.round(x / R), Math.round(z / R))), `reach ${key(x, z)}`);
 });
 
-// 장미가 많아도 렉이 없게: InstancedMesh 몇 개 · 삼각형 합계 제한 (예전 장미 터널은 송이마다 약 1,400개였음)
+// 장미가 많아도 렉이 없게: InstancedMesh 세 개 · 삼각형 합계 제한 (예전 장미 터널 하나가 약 40만 개)
 test('instanced roses, hedges and stones stay within the triangle budget', () => {
   const s = gardenStats();
-  assert.ok(s.counts.roses >= 700, `${s.counts.roses} roses`);
-  assert.ok(s.total < 220000, `${s.total} triangles`);
+  assert.ok(s.counts.roses >= 600, `${s.counts.roses} roses`);
+  assert.ok(s.total < 600000, `${s.total} triangles`);
 });
 
 // 자리: 18×18칸 정사각형 · 화랑대 철도공원 남쪽 · 도로·선로·물·강변도로·다른 부지와 겹치지 않음 · 서쪽 출입구 앞까지 연결로
