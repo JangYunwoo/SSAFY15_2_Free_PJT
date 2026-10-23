@@ -163,14 +163,15 @@ export function buildRailway(world) {
 // 띠 하나를 경로를 따라 쓸어 만든 평면 (offset: 중심선에서 옆으로 · width · y(s): 높이 · keep(s): 이 샘플을 그릴지)
 function strip(S, offset, width, y, keep) {
   const pos = [], idx = [], N = S.length;
-  let prev = -1;
+  let prev = -1, was = false;
   for (let i = 0; i <= N; i++) {
-    const s = S[i % N];
-    if (!keep(s)) { prev = -1; continue; }
+    const s = S[i % N], k = keep(s);
+    // 샘플 i-1 → i 칸은 i-1 이 그릴 샘플이면 그림 (종류가 바뀌는 곳에서 띠가 한 칸 끊기지 않게)
+    if (!k && !was) { prev = -1; continue; }
     const nx = s.tz, nz = -s.tx, a = offset - width / 2, b = offset + width / 2, h = y(s), v = pos.length / 3;
     pos.push(s.x + nx * a, h, s.z + nz * a, s.x + nx * b, h, s.z + nz * b);
-    if (prev >= 0) idx.push(prev, v, prev + 1, prev + 1, v, v + 1);
-    prev = v;
+    if (prev >= 0 && was) idx.push(prev, v, prev + 1, prev + 1, v, v + 1);
+    prev = k ? v : -1; was = k;
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
