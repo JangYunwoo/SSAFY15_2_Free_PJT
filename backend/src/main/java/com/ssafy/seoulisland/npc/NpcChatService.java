@@ -170,7 +170,8 @@ public class NpcChatService {
                     said = polish(said, message, player);
                     ChatReply reply = act(me, npcCode, player, said);
                     try {
-                        memories.remember(me.playerId(), npcCode, fact(said.memory()));
+                        // 질문(?로 끝남)엔 기억을 남기지 않는다: 플레이어 이야기가 아니라 NPC 자기 이야기("경복궁에서 발견됐다고 했음")를 적었다
+                        memories.remember(me.playerId(), npcCode, message.strip().endsWith("?") ? "" : fact(said.memory()));
                     } catch (RuntimeException e) {
                         log.warn("NPC 기억 저장 실패 npc={}: {}", npcCode, e.getMessage()); // 대답은 그대로 준다
                     }
@@ -200,6 +201,7 @@ public class NpcChatService {
      *   <li>인사가 아닌데 "어, 지민이야."로 시작 (7번) → 그 머리를 뗀다</li>
      *   <li>3문장 이상 (44번, 셋째 문장은 대개 엉뚱한 이야기나 되묻기) → 앞 {@value #MAX_SENTENCES}문장만</li>
      *   <li>부탁하지 않았는데 따라가거나 걸어감 (5번, "지루하다" → 경복궁) → none</li>
+     *   <li>"네는?" → "너는?"</li>
      * </ul>
      */
     static Said polish(Said said, String message, String player) {
@@ -211,6 +213,7 @@ public class NpcChatService {
                 speech = rest;
             }
         }
+        speech = speech.replaceAll("(^|\\s)네는", "$1너는"); // qwen3 가 자주 틀리는 맞춤법 ("네는?")
         List<String> parts = NpcVoiceService.sentences(speech);
         if (parts.size() > MAX_SENTENCES) {
             speech = String.join(" ", parts.subList(0, MAX_SENTENCES));

@@ -137,6 +137,18 @@ class NpcChatServiceTest {
     }
 
     @Test
+    @DisplayName("질문(?로 끝남)에는 기억을 남기지 않는다 (NPC 자기 이야기를 플레이어 기억으로 적던 문제)")
+    void noMemoryOnQuestions() {
+        FakeMemory memory = new FakeMemory();
+        FakeLlm llm = new FakeLlm(m -> "{\"emotion\":\"neutral\",\"action\":\"none\",\"place\":\"\",\"speech\":\"어릴 때부터 여기 있었어.\",\"memory\":\"경복궁에서 발견됐다고 했음\"}");
+        NpcChatService s = service(llm, true, 20, new FakeStage(), memory);
+        s.chat(ME, "rangi", say("언제부터 여기 있었어?"));
+        assertThat(memory.load(ME.playerId(), "rangi").facts()).isEmpty();
+        s.chat(ME, "rangi", say("나 경복궁 근처로 이사 왔어"));
+        assertThat(memory.load(ME.playerId(), "rangi").facts()).containsExactly("경복궁에서 발견됐다고 했음");
+    }
+
+    @Test
     @DisplayName("다듬기: 인사가 아니면 '어, 지민이야.' 머리를 떼고, 2문장까지만, 부탁 없이는 따라가거나 걸어가지 않는다")
     void polishesReply() {
         assertThat(NpcChatService.polish(said("어, 지민이야. 광장에 사람이 좀 많아.", "none", ""), "광장에 볼 거 있어?", "지민").speech())
@@ -154,6 +166,7 @@ class NpcChatServiceTest {
         assertThat(NpcChatService.polish(said("좋아, 따라와.", "go_to", "gyeongbok"), "경복궁 가 볼래?", "지민").action()).isEqualTo("go_to");
         assertThat(NpcChatService.polish(said("알았어.", "follow", ""), "나 따라와 봐", "지민").action()).isEqualTo("follow");
         assertThat(NpcChatService.polish(said("나 자리로 갈게.", "go_home", ""), "바보", "지민").action()).isEqualTo("go_home");
+        assertThat(NpcChatService.polish(said("아침은 먹었어. 네는?", "none", ""), "밥 먹었어?", "지민").speech()).isEqualTo("아침은 먹었어. 너는?");
     }
 
     @org.junit.jupiter.api.Test
