@@ -17,7 +17,7 @@ export function expireSession() { invalidateSession(); expired?.(); }
 export const newKey = () => randomId(); // IP 로 접속한 http 에서도 됨 (secureCrypto)
 const AUTH_PATHS = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/csrf', '/me'];
 const needsCsrf = (method, path) => !['GET', 'HEAD'].includes(method)
-  && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|survival(?:\/|$)|soccer(?:\/|$)|reports(?:\?|$)|me\/design-applications(?:\/|$)|admin\/(design-versions|players|race-seasons)(?:\/|$)|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/build(?:\/|$))/.test(path);
+  && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|survival(?:\/|$)|soccer(?:\/|$)|reports(?:\?|$)|me\/design-applications(?:\/|$)|admin\/|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/build(?:\/|$))/.test(path);
 
 async function request(method, path, body, key, timeout, token, options = {}) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeout);
@@ -32,6 +32,7 @@ async function request(method, path, body, key, timeout, token, options = {}) {
     let data = null;
     try { data = text ? JSON.parse(text) : null; }
     catch { if (res.ok) throw new V1Error(0, 'INVALID_RESPONSE', '서버가 올바른 응답을 보내지 않았어요. 다시 연결해 주세요.'); }
+    if (res.status === 503 && data?.code === 'MAINTENANCE') globalThis.dispatchEvent?.(new Event('seoulisland:maintenance'));
     if (!res.ok) throw new V1Error(res.status, data?.code || (res.status >= 500 ? 'NETWORK' : 'ERROR'), data?.message || `서버 오류 (${res.status})`, data?.details);
     return options.withHeaders ? { data, etag: res.headers.get('ETag') } : data;
   } catch (e) {

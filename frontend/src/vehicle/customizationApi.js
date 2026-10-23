@@ -55,8 +55,8 @@ export const deleteCustomization = (id, version) => call('DELETE', `/customizati
 export const cloneCustomization = (id, { name } = {}, key = newKey()) => call('POST', `/customizations/${enc(id)}/clone`, name ? { name } : {}, key);
 export const activateCustomization = (vehicleAssetId, { customizationId, version }) =>
   call('PUT', `/vehicles/${enc(vehicleAssetId)}/active-customization`, { customizationId, version });
-export const putArtifact = (customizationId, side, { version, fileId, rawRgbaSha256, bodyClass = 'OPEN' }) =>
-  call('PUT', `/customizations/${enc(customizationId)}/artifacts/${enc(side)}`, { version, fileId, rawRgbaSha256, bodyClass }, undefined, 15000);
+export const putArtifact = (customizationId, side, { version, fileId, rawRgbaSha256, bodyClass = 'OPEN', realModel = null }) =>
+  call('PUT', `/customizations/${enc(customizationId)}/artifacts/${enc(side)}`, { version, fileId, rawRgbaSha256, bodyClass, ...(realModel ? { realModel } : {}) }, undefined, 15000);
 
 // ---------- 사용자 decal ----------
 export const createDecal = (fileId) => call('POST', '/customization-decals', { fileId }, undefined, 15000);
@@ -148,15 +148,16 @@ export function watchAnalysisJob(jobId, onTick, { maxErrors = 5, get = getAnalys
  * 두 면 합성 결과를 PNG 로 올리고 preset version 에 연결한다.
  * 정본은 JSON 이라 실패해도 저장은 유효하다. 대신 실패를 숨기지 않고 { side, error } 로 돌려준다.
  */
-// bodyClass: 어느 차종 옆면 마스크로 합성했는가 (다른 주민에게는 지금 차종과 같은 cache 만 간다)
-export async function syncArtifacts({ customizationId, version, sides, width = 1024, height = 512, bodyClass = 'OPEN' }, { upload = uploadImage, put = putArtifact } = {}) {
+// bodyClass · realModel: 어느 차종 · 실제 차 모델 옆면 마스크로 합성했는가 (realModel null = 박스 영역)
+//  다른 주민에게는 지금 차종 · 모델과 같은 cache 만 간다
+export async function syncArtifacts({ customizationId, version, sides, width = 1024, height = 512, bodyClass = 'OPEN', realModel = null }, { upload = uploadImage, put = putArtifact } = {}) {
   const results = [];
   for (const [side, rgba] of Object.entries(sides)) {
     try {
       const rawRgbaSha256 = await sha256Hex(rgba);
       const png = await encodePng({ width, height, data: rgba });
       const file = await upload(new Blob([png], { type: 'image/png' }));
-      const res = await put(customizationId, side, { version, fileId: file.fileId, rawRgbaSha256, bodyClass });
+      const res = await put(customizationId, side, { version, fileId: file.fileId, rawRgbaSha256, bodyClass, realModel });
       results.push({ side, ok: true, rawRgbaSha256, url: res?.url ?? null });
     } catch (error) {
       results.push({ side, ok: false, error });

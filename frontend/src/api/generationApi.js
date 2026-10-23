@@ -7,6 +7,7 @@
 import { call, newKey } from './v1.js';
 import { nextPollDelay } from './pollPolicy.js';
 import { sha256Hex } from '../lib/secureCrypto.js';
+import { gaEvent, gaOnSuccess } from '../lib/ga.js';
 
 export { nextPollDelay };
 
@@ -51,7 +52,8 @@ export async function uploadImage(blob, onStep) {
 // 생성 작업 접수. 지금은 정면 그림 한 장만 보낸다 (서버가 FRONT 1장을 요구함)
 // 코인이 빠지는 요청이라 키가 필요하다. 같은 키로 다시 보내면 한 번만 빠진다
 export function createJob(fileId, key = newKey()) {
-  return call('POST', '/generation-jobs', { inputs: [{ fileId, viewRole: 'FRONT' }] }, key);
+  return gaOnSuccess(call('POST', '/generation-jobs', { inputs: [{ fileId, viewRole: 'FRONT' }] }, key),
+    (r) => gaEvent('car_generation_start', {}, `car_generation_start:${r?.jobId || key}`));
 }
 
 export const getJob = (jobId) => call('GET', `/generation-jobs/${jobId}`);
@@ -83,7 +85,11 @@ export function watchJob(jobId, onTick, { maxErrors = 5, get = getJob, wait = (m
       }
       if (job) {
         onTick?.(job);
-        if (isDone(job.status)) return job;
+        if (isDone(job.status)) {
+          if (job.status === 'SUCCEEDED') gaEvent('car_generation_success', {}, `car_generation_end:${jobId}`);
+          else gaEvent('car_generation_fail', { result: job.status.toLowerCase() }, `car_generation_end:${jobId}`);
+          return job;
+        }
         const key = `${job.status}:${job.progressPercent ?? ''}`;
         same = key === last ? same + 1 : 0;
         last = key;

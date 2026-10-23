@@ -1,0 +1,931 @@
+{
+  "kind": "ChassisFitCases",
+  "version": 2,
+  "description": "프런트 decalFit 결과 · 실제 차 모델별 (node frontend/scripts/build-chassis-sides.mjs). 백엔드 ChassisFit · worker 가 같은 답을 내야 한다",
+  "cases": [
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.08,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": 0,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.08,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.08,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.1796875
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.08,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.81640625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.08,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.40625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.08,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 30,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.15234375
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.2,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.2,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.2,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.30078125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.2,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.6484375
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.2,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": -90,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.14453125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.2,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.18359375
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.35,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.35,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.35,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.4140625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.35,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 145,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.97265625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.35,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.984375
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.35,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.640625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.5,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.5,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.5,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": 0,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.2578125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.5,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.58984375
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.5,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.9453125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.5,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.68359375
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.65,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.65,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 30,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.65,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.19140625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.65,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.5703125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.65,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.67578125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.65,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.41015625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.8,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": -90,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.8,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.8,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.0390625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.8,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.09765625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.8,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.04296875
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.8,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 145,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.140625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.95,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.95,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.95,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.01171875
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.95,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.95,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": 0,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.4453125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.95,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.296875
+        }
+      }
+    }
+  ]
+}

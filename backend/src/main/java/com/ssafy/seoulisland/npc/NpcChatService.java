@@ -166,6 +166,13 @@ public class NpcChatService {
             }
             try {
                 Said said = parse(npcCode, raw);
+                if ("go_to".equals(said.action()) && placeIn(message) == null && attempt < MAX_ATTEMPTS) {
+                    // 지도에 없는 곳(광장시장 등)으로 가자는 말에 따라나서려 하면 한 번 더 묻는다 ("흥인지문 쪽에서 만나자"처럼 가는 척하던 문제)
+                    messages = new ArrayList<>(messages);
+                    messages.add(new Message("assistant", raw));
+                    messages.add(new Message("user", NOWHERE));
+                    continue;
+                }
                 if (!FOREIGN.matcher(said.speech()).find()) {
                     said = polish(said, message, player);
                     ChatReply reply = act(me, npcCode, player, said);
@@ -190,10 +197,15 @@ public class NpcChatService {
         }
     }
 
+    /** 지도에 없는 곳으로 가려 할 때 다시 물으며 덧붙이는 말 */
+    static final String NOWHERE = "(알림: 그곳은 이 섬에 없는 곳이야. 그런 곳은 못 봤다고 짧게 말하고, 갈 수 있는 다른 곳을 권해. action 은 none 으로.)";
+
     /** 대답 한 번에 남기는 문장 수 (짧은 조각은 앞뒤 문장에 붙여 센다) */
     static final int MAX_SENTENCES = 2;
     /** 같이 가자 · 따라와 같은 부탁 (이게 없으면 follow · go_to 를 하지 않는다) */
-    static final Pattern MOVE_ASK = Pattern.compile("가자|갈래|가 볼래|가볼래|가 봐|가보자|따라|같이 가|데려|안내|걷자|구경");
+    static final Pattern MOVE_ASK = Pattern.compile("가자|갈래|갈까|가\\s?볼|가\\s?보|가\\s?봐|가고\\s?싶|가요|가실|가\\s?줘|놀러|따라|데려|안내|걷자|구경|앞장");
+    /** 같이 간다는 대답 ("내가 앞장설게" · "따라와" · "같이 가자") — 이렇게 말하고 행동을 안 고른 걸 go_to 로 고친다 */
+    static final Pattern GO_SPEECH = Pattern.compile("앞장|따라와|따라 와|같이 가|가자|가 보자|가보자|출발|안내할게");
 
     /**
      * 모델 대답 다듬기. qwen3 8B 가 규칙 · 예시로도 못 고친 버릇을 코드로 막는다 (김싸피 진단 80개 기준):
@@ -223,7 +235,32 @@ public class NpcChatService {
             action = "none";
             place = "";
         }
+        if (("none".equals(action) || "wave".equals(action)) && MOVE_ASK.matcher(message).find()
+                && placeIn(message) != null && GO_SPEECH.matcher(speech).find()) {
+            action = "go_to"; // "남산 갈까?" → "좋아, 내가 앞장설게."라고 하고 행동을 안 고르던 것 (말과 몸이 따로 놀았다)
+        }
+        if ("go_to".equals(action)) {
+            // 플레이어가 말한 곳으로만 간다: "광장시장 가자"에 독립문으로 걸어가던 것 · 말은 흥인지문인데 다른 곳을 고르던 것을 막는다
+            String asked = placeIn(message);
+            place = asked == null ? "" : asked;
+            action = asked == null ? "none" : "go_to";
+        }
         return new Said(speech, said.emotion(), action, place, said.memory());
+    }
+
+    /** 말에 나온 명소 id (부르는 말이 가장 긴 것부터 — "동대문디자인플라자"가 "동대문"보다 먼저). 없으면 null */
+    static String placeIn(String message) {
+        String best = null;
+        int longest = 0;
+        for (var e : NpcPersonas.PLACE_WORDS.entrySet()) {
+            for (String word : e.getValue()) {
+                if (message.contains(word) && word.length() > longest) {
+                    best = e.getKey();
+                    longest = word.length();
+                }
+            }
+        }
+        return best;
     }
 
     /**

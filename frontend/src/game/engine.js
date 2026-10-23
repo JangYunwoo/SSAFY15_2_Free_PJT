@@ -680,6 +680,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   addEventListener('pointerup', onPointerUpWin);
 
   // ---------- 대화 (원래 서울섬 말풍선) ----------
+  const END_LINGER_MS = 1200; // NPC 가 대화를 맺은 뒤 대화창을 닫기까지
+
   // 대사를 한 글자씩: revealTo 가 있으면 거기까지만(목소리를 기다리는 중 · 목소리에 맞춰), rate 는 초당 글자 수. quiet 면 타자 소리 없이
   function typeDialog(dt) {
     const line = dialog.lines[dialog.i];
@@ -2403,7 +2405,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       d.thinking = true; d.heard = text.trim(); d.lines = ['…']; d.i = 0; d.shown = 1;
       d.revealTo = undefined; d.rate = undefined; d.quiet = false; npcSpeaker.stop(); pushDialog();
       const r = await d.talk.say(text, `${String(Math.floor(gameMinutes / 60)).padStart(2, '0')}:${String(Math.floor(gameMinutes % 60)).padStart(2, '0')}`);
-      if (r?.seq) llmNpcs.get(d.talk.def.code)?.npc.command({ act: r.action, place: r.place, follow: r.followId, seq: r.seq }); // 섬 알림보다 먼저 올 수 있음 (seq 로 한 번만)
+      if (r?.seq) llmNpcs.get(d.talk.def.code)?.npc.command({ act: r.action, place: r.place, follow: r.followId, seq: r.seq, from: net.me }); // 섬 알림보다 먼저 올 수 있음 (seq 로 한 번만)
       if (dialog !== d) return;
       d.thinking = false;
       d.name = `${d.baseName} ${EMOTION_ICON[r?.emotion] || ''}`.trim();
@@ -2412,14 +2414,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         // 글자를 목소리와 같이: 첫 문장 목소리가 나올 때까지 붙잡았다가, 문장마다 그 목소리 길이만큼에 걸쳐 드러낸다 (타자 소리 없이)
         d.revealTo = 0; d.quiet = true; pushDialog();
         setTimeout(() => { if (dialog === d && d.revealTo === 0) d.revealTo = undefined; }, VOICE_WAIT_MS); // 목소리가 늦으면 글자 먼저
-        npcSpeaker.say(d.talk.def.code, r.speechId, r.speech, d.talk.def.pitch, {
+        const spoken = npcSpeaker.say(d.talk.def.code, r.speechId, r.speech, d.talk.def.pitch, {
           reveal: (to, seconds) => {
             if (dialog !== d || d.revealTo === undefined) return;
             d.rate = Math.max(8, (to - Math.floor(d.shown)) / Math.max(0.3, seconds));
             d.revealTo = to;
           },
         });
-      } else pushDialog();
+        if (r.action === 'end') spoken.then(() => setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, END_LINGER_MS));
+      } else {
+        pushDialog();
+        // 마무리 인사: 글자가 다 나오고 잠깐 뒤 대화창을 닫는다 (목소리를 켰으면 목소리가 끝난 뒤)
+        if (r?.action === 'end') setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, (r.speech.length / 40) * 1000 + END_LINGER_MS + 1000);
+      }
     },
     // 🎤 한 번 누르면 듣기 시작, 다시 누르면(또는 8초 뒤) 글로 바꿔 npcSay
     async npcMic() {

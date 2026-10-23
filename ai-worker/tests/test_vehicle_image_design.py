@@ -41,10 +41,25 @@ class FitParityTests(unittest.TestCase):
             decal = case["decal"]
             item = stock[decal["ref"]["stockId"]]
             for cls, want in case["expect"].items():
-                ratio = design.visible_ratio(decal, (int(item["width"]), int(item["height"])), cls)
+                regions = design._sides()["classes"][cls]["regions"]  # v1 = 차종 박스 영역
+                ratio = design._visible(decal, (int(item["width"]), int(item["height"])), regions)
                 self.assertEqual(ratio, want["ratio"], (cls, decal))
                 checked += 1
         self.assertEqual(checked, 210)
+
+    def test_same_answers_on_every_real_car_model(self):
+        """The real car model cases (fixtures/chassis-fit-cases.v2.json, 'runs' regions from the body GLBs)."""
+        cases = json.loads((shared_dir() / "fixtures" / "chassis-fit-cases.v2.json").read_text(encoding="utf-8"))["cases"]
+        stock, models = contract().stock_decals, design._sides()["models"]
+        checked = 0
+        for case in cases:
+            decal = case["decal"]
+            item = stock[decal["ref"]["stockId"]]
+            for model, want in case["expect"].items():
+                ratio = design._visible(decal, (int(item["width"]), int(item["height"])), models[model]["regions"])
+                self.assertEqual(ratio, want["ratio"], (model, decal))
+                checked += 1
+        self.assertEqual(checked, 42 * len(models))
 
 
 class ChassisHintTests(unittest.TestCase):

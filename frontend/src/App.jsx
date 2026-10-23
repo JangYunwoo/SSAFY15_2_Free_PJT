@@ -9,6 +9,7 @@ import ResultScreen from './components/ResultScreen.jsx';
 import Overlays from './components/Overlays.jsx';
 import SessionExpired from './components/SessionExpired.jsx';
 import PhotoMode from './components/PhotoMode.jsx';
+import ServerStatus from './components/ServerStatus.jsx';
 
 // 화면 구성: 캔버스(three.js) 위에 React로 그린 HUD·창들을 겹쳐 놓음
 export default function App() {
@@ -46,6 +47,7 @@ export default function App() {
       {engine && <ResultScreen engine={engine} />}
       {engine && <SessionExpired engine={engine} />}
       <Overlays />
+      <ServerStatus />
       <div id="floaters" ref={floatRef} />
     </>
   );

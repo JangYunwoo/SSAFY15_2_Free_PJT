@@ -639,17 +639,17 @@ class VehicleCustomizationApiTest {
         Res bought = fx().call(me, "POST", "/api/v1/me/vehicle-models/super-italia/purchase", null, key());
         assertThat(bought.status()).as(bought.body().toString()).isEqualTo(201);
 
-        // 뒤쪽 높은 자리(오픈카 · 경차 · 세단 · SUV 차체 안, 스포츠카는 낮은 뒤 창에 가림)
+        // 높은 자리: 기본 카트(OPEN · seoul-car 박스)에는 맞고, 낮은 슈퍼카 차체(은퇴 차종도 같은 차체) 밖으로 나감
         Map<String, Object> high = data(vehicle);
         Map<String, Object> star = stockDecal("star-01");
-        star.putAll(Map.of("x", 0.3, "y", 0.47, "scale", 0.08, "rotation", 0));
+        star.putAll(Map.of("x", 0.3, "y", 0.46, "scale", 0.08, "rotation", 0));
         high.put("decals", List.of(star));
         Res created = create(me, vehicle, high, "높은 별", false, key());
         assertThat(created.status()).as(created.body().toString()).isEqualTo(201);
         String highId = (String) created.body().get("customizationId");
-        assertThat(created.list("compatibleBodyClasses")).containsExactly("OPEN", "KEI", "SEDAN", "SUV");
+        assertThat(created.list("compatibleBodyClasses")).containsExactly("OPEN");
         assertThat(jdbc.queryForObject("SELECT compatible_body_classes FROM vehicle_customizations WHERE id = ?::uuid",
-                String.class, highId)).isEqualTo("OPEN,KEI,SEDAN,SUV");
+                String.class, highId)).isEqualTo("OPEN");
         assertThat(fx().get(me, "/api/v1/customizations/" + defaultId).list("compatibleBodyClasses"))
                 .containsExactly("OPEN", "KEI", "SEDAN", "SUV", "SPORTS");
 
@@ -670,8 +670,9 @@ class VehicleCustomizationApiTest {
         assertThat(refused.status()).isEqualTo(409);
         assertThat(refused.code()).isEqualTo("CHASSIS_INCOMPATIBLE");
         Map<String, Object> details = (Map<String, Object>) refused.body().get("details");
-        assertThat(details).containsEntry("bodyClass", "SPORTS").containsEntry("decalIndex", 0).containsEntry("reason", "window");
-        assertThat(String.valueOf(refused.body().get("message"))).isEqualTo("스포츠카에는 스티커 1번이 창문에 가려져요.");
+        assertThat(details).containsEntry("bodyClass", "SPORTS").containsEntry("realModel", "italia")
+                .containsEntry("decalIndex", 0).containsEntry("reason", "outside");
+        assertThat(String.valueOf(refused.body().get("message"))).isEqualTo("스포츠카에는 스티커 1번이 차체 밖으로 나가요.");
         assertThat(activeId(me, vehicle)).isEqualTo(defaultId);
 
         // 만들며 장착도 막히고 아무것도 생기지 않음 · 장착 preset 을 안 맞게 고쳐도 막히고 version 그대로
@@ -696,6 +697,17 @@ class VehicleCustomizationApiTest {
                 Map.of("version", 1, "fileId", file, "rawRgbaSha256", hash, "bodyClass", "SPORTS"), null).status()).isEqualTo(200);
         Map<String, Object> left = (Map<String, Object>) fx().get(me, "/api/v1/customizations/" + defaultId).child("preview").get("left");
         assertThat(left).containsEntry("bodyClass", "SPORTS");
+        // 실제 차 모델 옆면으로 합성한 cache 는 그 모델 열쇠도 (모르는 열쇠 · 다른 차종 모델 400)
+        for (String bad : List.of("no-such-car", "silver-gt")) {
+            assertThat(fx().call(me, "PUT", "/api/v1/customizations/" + defaultId + "/artifacts/left",
+                    Map.of("version", 1, "fileId", fx().upload(me, mask, "image/png"), "rawRgbaSha256", hash, "bodyClass", "SPORTS",
+                            "realModel", bad), null).code()).as(bad).isEqualTo("INVALID_REQUEST");
+        }
+        assertThat(fx().call(me, "PUT", "/api/v1/customizations/" + defaultId + "/artifacts/left",
+                Map.of("version", 1, "fileId", fx().upload(me, mask, "image/png"), "rawRgbaSha256", hash, "bodyClass", "SPORTS",
+                        "realModel", "italia"), null).status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT real_model FROM vehicle_customization_artifacts WHERE customization_id = ?::uuid AND side = 'left'",
+                String.class, defaultId)).isEqualTo("italia");
         // 내 차 목록에 지금 차종
         assertThat(item(fx().get(me, "/api/v1/me/assets?type=VEHICLE"), vehicle)).containsEntry("bodyClass", "SPORTS")
                 .containsEntry("grade", "ELITE").containsEntry("modelCode", "super-italia"); // 8단계: 편집기 주행 모습 · 차종 바꾸기

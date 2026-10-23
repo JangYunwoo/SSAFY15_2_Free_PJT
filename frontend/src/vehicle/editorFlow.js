@@ -52,8 +52,8 @@ function safeLocal() { try { return typeof localStorage !== 'undefined' ? localS
  * 차종을 바꿀 때: 새 차종에 맞는 스티커는 그대로, 안 맞는 스티커만 뺀 문서.
  * 반환 { doc, removed: [{ index, reason, text }] } — removed 가 비면 그대로 바꿀 수 있음
  */
-export function keepCompatible(doc, bodyClass, sizes) {
-  const fit = decalFit(doc, bodyClass, sizes);
+export function keepCompatible(doc, bodyClass, sizes, realModel = null) {
+  const fit = decalFit(doc, bodyClass, sizes, realModel);
   if (fit.ok) return { doc, removed: [] };
   const bad = new Set(fit.problems.map((p) => p.index));
   return { doc: { ...doc, decals: doc.decals.filter((_, i) => !bad.has(i)) }, removed: fit.problems };

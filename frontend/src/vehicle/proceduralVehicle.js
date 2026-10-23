@@ -34,10 +34,11 @@ function checkedLook(detail) {
 }
 const marked = (body, fallback) => { if (fallback) body.userData.lookFallback = fallback; return body; };
 
-/** JSON → { template, doc, sides } (합성까지) */
-export async function composeLook(detail, { templateLoader = sharedTemplate, loadBytes = fetchBytes } = {}) {
+/** JSON → { template, doc, sides } (합성까지). chassis 를 주면 그 차의 옆면 템플릿 (OPEN 실제 차 모델) */
+export async function composeLook(detail, { templateLoader = sharedTemplate, loadBytes = fetchBytes, chassis = null } = {}) {
   const { doc, decalFiles, fallback } = checkedLook(detail);
-  const template = await templateLoader();
+  const base = await templateLoader();
+  const template = chassis ? chassisTemplateFor(chassis.bodyClass, base, chassis.realModel) : base;
   const uploads = await loadUploadDecals(doc, decalFiles, { loadBytes });
   return { template, doc, sides: compositeBoth(template, doc, { uploads }), fallback };
 }
@@ -50,13 +51,13 @@ export async function composeLook(detail, { templateLoader = sharedTemplate, loa
 export async function chassisLook(detail, chassis, { templateLoader = sharedTemplate, loadBytes = fetchBytes } = {}) {
   const { doc, decalFiles, fallback } = checkedLook(detail);
   if (!doc.decals.length) return marked(buildChassisColoredBody(chassis.bodyClass, chassis.grade, doc, chassis.realModel), fallback);
-  const fit = decalFit(doc, chassis.bodyClass, decalFiles);
+  const fit = decalFit(doc, chassis.bodyClass, decalFiles, chassis.realModel);
   if (!fit.ok) {
     const g = buildChassisColoredBody(chassis.bodyClass, chassis.grade, doc, chassis.realModel);
     g.userData.decalBlocked = { bodyClass: chassis.bodyClass, problems: fit.problems, message: fitMessage(chassis.bodyClass, fit) };
     return g;
   }
-  const template = chassisTemplateFor(chassis.bodyClass, await templateLoader());
+  const template = chassisTemplateFor(chassis.bodyClass, await templateLoader(), chassis.realModel);
   const uploads = await loadUploadDecals(doc, decalFiles, { loadBytes });
   return buildLookBody(template, doc, { uploads, grade: chassis.grade, realModel: chassis.realModel }); // 편집기 "주행 모습" 과 같은 함수
 }

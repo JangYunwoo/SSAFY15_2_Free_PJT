@@ -1782,3 +1782,9 @@ body:has(#garage) #phoneBtn { display: none; }
 .survival-friend-label { position: absolute; transform: translate(-50%,-100%); color: #dbfff3; background: #172a40b9; padding: 3px 7px; border-radius: 7px; font-size: 12px; pointer-events: none; }
 .survival-lock-mouse { position: absolute; left: 50%; top: 174px; transform: translateX(-50%); pointer-events: auto; z-index: 6; }
 @media(max-width:600px) { .survival-upgrades { grid-template-columns: 1fr; } .survival-threat b { font-size: 11px; } .survival-experience { top: 85px; width: 88vw; } .survival-status { top: 143px; font-size: 11px; } .survival-team, .survival-lock-mouse { top: 190px; } }
+
+/* 📢 운영 공지 띠 · 🛠️ 점검 화면 (ServerStatus.jsx) */
+#noticeBanner { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 70; max-width: min(92vw, 720px); padding: 6px 16px; background: var(--panel); border: var(--edge); box-shadow: var(--shadow-md); font-size: 15px; text-align: center; pointer-events: none; }
+#maintenancePanel { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(20, 24, 32, .72); }
+#maintenancePanel .panel { max-width: min(90vw, 440px); text-align: center; }
+#maintenancePanel .hint { opacity: .75; font-size: 14px; }
