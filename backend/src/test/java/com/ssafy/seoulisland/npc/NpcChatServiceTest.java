@@ -133,7 +133,7 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("랑이 성격과 규칙을 system 으로, 말투 예시 · 최근 대화 · 이번 말(이름 붙여서)을 차례로 보낸다")
+    @DisplayName("김싸피 성격과 규칙을 system 으로, 말투 예시 · 최근 대화 · 이번 말(이름 붙여서)을 차례로 보낸다")
     void sendsPersonaHistoryAndMessage() {
         FakeLlm llm = new FakeLlm(m -> "{\"speech\":\"어흥! 나 진짜 여기 살아!\",\"emotion\":\"surprised\"}");
         ChatReply reply = service(llm, true, 20).chat(ME, "rangi",
@@ -142,7 +142,7 @@ class NpcChatServiceTest {
         assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "none", "", null, reply.seq(), null));
         List<Message> sent = llm.calls.getFirst();
         assertThat(sent.getFirst().role()).isEqualTo("system");
-        assertThat(sent.getFirst().content()).contains("너는 '랑이'야", "파란 호랑이", "약속하지 마", "scared").doesNotContain("주민하나");
+        assertThat(sent.getFirst().content()).contains("너는 '김싸피'야", "파란 셔츠의 스무 살 청년", "약속하지 마", "scared").doesNotContain("주민하나");
         int examples = 2 * NpcPersonas.find("rangi").orElseThrow().examples().size();
         assertThat(sent).hasSize(1 + examples + 2 + 1);
         assertThat(sent.get(2).content()).startsWith("{\"emotion\":"); // 모델과 같은 칸 순서
@@ -292,12 +292,12 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("NPC 마다 성격 · 말씨 · 예시가 따로 (랑이 반말, 몽실 사장 존댓말)")
+    @DisplayName("NPC 마다 성격 · 말씨 · 예시가 따로 (김싸피 반말, 몽실 사장 존댓말)")
     void personasAreSeparate() {
         FakeLlm llm = new FakeLlm(m -> reply("happy", "none", "", "어서 오세요!"));
         service(llm, true, 20).chat(ME, "mongsil", say("안녕하세요"));
         String system = llm.calls.getFirst().getFirst().content();
-        assertThat(system).contains("몽실 사장", "존댓말(해요체)", "부동산 창").doesNotContain("파란 호랑이");
+        assertThat(system).contains("몽실 사장", "존댓말(해요체)", "부동산 창").doesNotContain("파란 셔츠의 스무 살 청년");
         assertThat(NpcPersonas.find("rangi").orElseThrow().systemPrompt()).contains("반말로", "gyeongbok(경복궁)", "서울섬 이야기", "로그인 → 주민 등록");
         for (String code : List.of("rangi", "mongsil")) {
             for (NpcPersonas.Example ex : NpcPersonas.find(code).orElseThrow().examples()) {
