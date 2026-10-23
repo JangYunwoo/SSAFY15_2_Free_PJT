@@ -163,12 +163,17 @@ class IslandSocketTest {
 
     @Test
     void 채팅은_모두에게_가고_다듬어지며_새로_온_주민도_최근_채팅을_본다() throws Exception {
-        Client a = guest("자차");
+        // 채팅은 회원만 (손님은 신고할 수 없어 채팅도 막는다, docs/designs/admin-console.md §4)
+        ApiClient api = new ApiClient(port);
+        String cookie = api.newSession();
+        String nickname = String.valueOf(api.send("GET", "/api/v1/me", null, cookie).child("player").get("nickname"));
+        Client a = new Client().open(cookie);
+        a.send(Map.of("t", "hello", "look", Map.of()));
         a.await("welcome");
         a.send(Map.of("t", "chat", "text", "  안녕\n  서울섬!  "));
         JsonNode chat = a.await("chat");
         assertThat(chat.path("text").stringValue()).isEqualTo("안녕 서울섬!");
-        assertThat(chat.path("name").stringValue()).isEqualTo("자차");
+        assertThat(chat.path("name").stringValue()).isEqualTo(nickname);
 
         Client b = guest("카타");
         JsonNode welcome = b.await("welcome");

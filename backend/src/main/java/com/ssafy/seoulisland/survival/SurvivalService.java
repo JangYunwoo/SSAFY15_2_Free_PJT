@@ -12,7 +12,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Service
-public class SurvivalService {
+public class SurvivalService implements com.ssafy.seoulisland.identity.PlayerDisconnector {
     record Connection(UUID player,SurvivalMatch room,WebSocketSession socket) {}
     final Map<UUID,SurvivalMatch> rooms=new ConcurrentHashMap<>();
     final Map<UUID,UUID> membership=new ConcurrentHashMap<>();
@@ -88,4 +88,18 @@ public class SurvivalService {
     }
     static int pixels(JsonNode p,int count){SurvivalMatch.require(p.isArray()&&p.size()==count,"그림 데이터가 올바르지 않아요");int ink=0;for(int i=0;i<count;i++){JsonNode v=p.get(i);SurvivalMatch.require(v.isIntegralNumber()&&v.canConvertToInt()&&v.asInt()>=0&&v.asInt()<=255,"그림 색이 올바르지 않아요");if(i%4==3&&v.asInt()>64)ink++;}return ink;}
     static void point(JsonNode p){SurvivalMatch.require(p.isObject()&&p.path("x").isNumber()&&p.path("y").isNumber(),"그림 위치를 찍어주세요");double x=p.path("x").asDouble(),y=p.path("y").asDouble();SurvivalMatch.require(Double.isFinite(x)&&Double.isFinite(y)&&x>=0&&x<=1&&y>=0&&y<=1,"그림 위치가 올바르지 않아요");}
+    /** 이용 정지: 이 회원의 연결을 모두 끊는다 */
+    @Override
+    public int disconnect(UUID playerId, String reason, String message) {
+        int n = 0;
+        for (Connection c : List.copyOf(connections.values())) {
+            if (c.player().equals(playerId)) {
+                connections.remove(c.socket().getId());
+                close(c.socket(), 4403, "banned"); // 닫는 이유는 123바이트 제한이라 짧게
+                n++;
+            }
+        }
+        return n;
+    }
+
 }
