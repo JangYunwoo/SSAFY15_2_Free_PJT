@@ -24,14 +24,16 @@ export class DuckBoatMultiGame extends DuckBoatGame {
     hint: 'Space · W · ↑ 연타 = 페달 · A/D · ←/→ = 방향 — 최대 6명, 빈자리는 봇이 달려요',
   };
 
-  build() { super.build(); this.labels = node('div', '', 'duck-names'); this.riders = new Map(); }
+  // 손(웹캠)도 혼자 하기와 같은 규칙: 첨벙 = 페달(tap), 두 손 위치 = 방향. 경기 중에 바꿔도 다시 시작하지 않음 (live)
+  build() { super.build(); this.camCtl.live = true; this.labels = node('div', '', 'duck-names'); this.riders = new Map(); }
+  onInputSource() { this.lastDir = null; }
 
   start() { void this.openLobby(); }
   async openLobby() {
     const epoch = this.epoch = (this.epoch || 0) + 1;
     this.state = 'lobby'; this.snapshot = null; this.busy = false; this.error = ''; this.status = 'off'; this.signature = ''; this.raceSeed = null;
     this.meta = this.constructor.meta; this.n = RULES.maxBoats; this.humans = 1; this.myIndex = 0; this.setRiders(null);
-    this.reset(); countdown(null);
+    this.reset(); countdown(null); this.camCtl.stop();
     this.setupHud(); miniHud({ title: this.meta.title, showTimer: false, maxHearts: 0, score: 0, combo: '', hint: this.meta.hint });
     if (this.client) { await this.client.leave().catch(() => {}); if (epoch !== this.epoch) return; }
     this.client = new DuckboatClient({
@@ -68,7 +70,7 @@ export class DuckBoatMultiGame extends DuckBoatGame {
         if (people.length < 2) panel.append(node('p', '혼자 출발하면 봇이랑만 달리고 보상은 없어요.', 'duck-note'));
       }
       const leave = node('button', '방 나가기', 'btn'); leave.onclick = () => void this.leaveRoom(); panel.append(leave);
-      panel.append(node('p', this.status === 'online' ? '1~3등은 코인을 받아요 (사람이 2명 이상일 때).' : '서버에 연결하는 중… 끊기면 다시 붙어요.', 'duck-note'));
+      panel.append(node('p', this.status === 'online' ? '1~3등은 코인을 받아요 (사람이 2명 이상일 때). 손(웹캠)으로 하려면 출발한 뒤 오른쪽 위 버튼.' : '서버에 연결하는 중… 끊기면 다시 붙어요.', 'duck-note'));
     }
     if (this.error) { const e = node('p', this.error, 'duck-error'); e.setAttribute('role', 'alert'); panel.append(e); const again = node('button', '다시 찾기', 'btn'); again.onclick = () => void this.openLobby(); panel.append(again); }
     document.getElementById('miniOverlay').replaceChildren(panel);
@@ -108,6 +110,7 @@ export class DuckBoatMultiGame extends DuckBoatGame {
     this.reset();
     this.setRiders(room);
     const overlay = document.getElementById('miniOverlay'); overlay.replaceChildren(this.labels);
+    this.camCtl.mount(); // 오른쪽 위 '손으로 하기 / 키보드로 하기' 버튼 (켜져 있으면 카메라도)
     miniHud({ title: this.meta.title, showTimer: true, maxHearts: 0, hint: this.meta.hint });
     this.lastDir = 0; this.steerAt = 0; this.goal = null;
   }

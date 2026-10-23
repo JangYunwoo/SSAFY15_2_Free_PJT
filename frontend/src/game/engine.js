@@ -42,7 +42,7 @@ import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { ownedPropertyMapPlaces, mapPlacesWithOwnedHomes, drawOwnedPropertyMapMarkers } from './ownedPropertyMap.js';
 import { createNavigator, nearestWalkable, routeProgress, reachedDestination, walkingStep, pickMapPlace } from './navigation.js';
 import { createTapTracker, mapTapAction, mapToWorld } from './mapPick.js';
-import { onSessionExpired, invalidateSession, sessionVersion, newKey } from '../api/v1.js';
+import { call, onSessionExpired, invalidateSession, sessionVersion, newKey } from '../api/v1.js';
 import { casinoApi } from '../api/casinoApi.js';
 import { rouletteApi } from '../api/rouletteApi.js';
 import { interactionProximity } from './interactionZone.js';
@@ -180,6 +180,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else if (result?.ok) void refreshPropertyBuildings();
   };
   let homePollAt=0,homePollPending=false,homePollFailed=false;
+  // 오리배 선착장 현수막: 가까이 온 회원에게만 10초마다 같이 하기 대기 인원 (가장 사람 많은 대기 방)
+  let duckPollAt = 0, duckPollPending = false;
+  function pollDuckDock() {
+    const sign = world.duckSign, now = performance.now();
+    if (!sign || duckPollPending || now < duckPollAt) return;
+    duckPollAt = now + 10000;
+    if (!save.authenticated || Math.hypot(player.position.x - sign.x, player.position.z - sign.z) > 45) return;
+    duckPollPending = true;
+    call('GET', '/duckboat/rooms').then((r) => world.setDuckboatWaiting(Math.max(0, ...(r?.items || []).map((i) => i.count)))).catch(() => {}).finally(() => { duckPollPending = false; });
+  }
   function pollHome() {
     const space=housing.space, room=interior, now=performance.now();
     if (!space || !room || homePollPending || now<homePollAt || room.editMode || room.placementSaving || room.saving || leaving) return;
@@ -1715,6 +1725,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     motion = { moving, run: running, air: airborne && !taxi.riding };
     avatar.animate(dt, t, { moving, run: running, air: airborne && !taxi.riding, yaw, wave: !moving && performance.now() < waveUntil, fidget: true });
     world.update(dt, t, player.position, camera);
+    pollDuckDock();
     coop.update(dt, player.position);
     farm.update(dt, player.position);
 
