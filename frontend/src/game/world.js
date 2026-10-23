@@ -19,6 +19,7 @@ import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamW
 import { passableAt, clearOfColliders } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
 import { fountainJets, strayGlows, lampMapTexture } from './glowSpots.js';
+import { BanpoFountain } from './banpoFountain.js';
 import { clearOfResidences, RESIDENCE_LAMPS } from '../data/residences.js';
 import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 import { buildRoadSurface } from './roadSurface.js';
@@ -599,17 +600,10 @@ export class World {
   buildFountain() {
     const b = this.map.bridgeInfo.find((x) => x.name === '반포대교');
     if (!b) return;
-    this.fountain = [];
-    // 물줄기를 놓은 뒤 그 자리에서 빛 (강 위일 때만 · glowSpots.js fountainJets)
-    for (const j of fountainJets(this.map, b)) {
-      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(...j.start), new THREE.Vector3(...j.ctrl), new THREE.Vector3(...j.end));
-      const m = basic({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false });
-      m.defines = { NO_GRADE: '' };
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.08, 5, false), m);
-      this.scene.add(tube);
-      this.fountain.push({ m, col: new THREE.Color(j.col), ph: j.k * 0.7 + j.side });
-      if (j.glow) this.glowSpots.push(j.glow);
-    }
+    // 물줄기: 흐르는 물결·물방울·물보라 (banpoFountain.js) · 빛은 강 위일 때만 (glowSpots.js fountainJets)
+    const jets = fountainJets(this.map, b);
+    this.fountain = new BanpoFountain(this.scene, jets);
+    for (const j of jets) if (j.glow) this.glowSpots.push(j.glow);
     // 안내판 (남쪽 강변)
     const sx = b.x1 + 1.6, sz = b.z1 + 1.6;
     if (this.canWalk(sx, sz, 0.6)) {
@@ -953,10 +947,7 @@ export class World {
     for (const tex of this.spinners || []) tex.offset.y = (tex.offset.y - dt * 0.6) % 1; // 미용실 기둥
     for (const tick of this.landmarkTicks || []) tick(dt, t, playerPos); // 랜드마크 움직임 (장미공원 분수)
     for (const mk of this.markers) { mk.position.y = mk.userData.y + Math.sin(t * 3) * 0.15; mk.rotation.y = t * 2; }
-    if (this.fountain) {
-      const k = THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9);
-      for (const f of this.fountain) { f.m.color.setRGB(1, 1, 1).lerp(f.col, k); f.m.opacity = (0.62 + 0.25 * Math.sin(t * 3 + f.ph)) * (0.85 + 0.15 * k); }
-    }
+    this.fountain?.update(t, THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9)); // 노을이 지면 무지개색
     // 세빛섬 밤 불빛 (landmarks.js): 분수와 같이 노을이 지면 켜지고 무지개색이 천천히 돌아감
     if (this.sebitLights) {
       const k = THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9);
