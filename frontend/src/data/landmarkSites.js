@@ -28,11 +28,11 @@ export const LANDMARK_SITES = Object.freeze({
   childrenpark: { name: '어린이대공원', lon: 127.0817, lat: 37.5480, scale: 1.1 },
   // 강북 북부
   gyeongdong: { name: '경동시장', lon: 127.0390, lat: 37.5800, dx: -0.5, dz: 1 },
-  rosepark: { name: '중랑 장미공원', lon: 127.0710, lat: 37.6055, dx: 4.5, dz: -5 },
+  rosepark: { name: '중랑 장미공원', lon: 127.0710, lat: 37.6055, scale: 1.0, size: [9, 9], door: [-2, 0], dx: 26.5, dz: -0.7 }, // 18×18칸 대칭 정원 (roseGarden.js) · 화랑대 철도공원 남쪽 · 중랑천 둑길(서쪽)로 장미 아치 입구
   korea_univ: { name: '고려대', lon: 127.0262, lat: 37.5896 },
   april19: { name: '4·19민주묘지', lon: 127.0003, lat: 37.6474 },
   changpowon: { name: '서울창포원', lon: 127.0475, lat: 37.6890, dx: -2.5, dz: 2.5 },
-  hwarangdae: { name: '화랑대 철도공원', lon: 127.0855, lat: 37.6197 },
+  hwarangdae: { name: '화랑대 철도공원', lon: 127.0855, lat: 37.6197, dz: -3 }, // 남쪽에 장미공원 자리를 내주려고 북쪽으로
   eunpyeong_hanok: { name: '은평한옥마을', lon: 126.9333, lat: 37.6390 },
   license: { name: '도봉운전면허시험장', lon: 127.0472, lat: 37.6675, dx: -10 },
   // 마포·서부

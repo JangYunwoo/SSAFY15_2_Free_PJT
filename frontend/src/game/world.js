@@ -643,11 +643,14 @@ export class World {
     }
     // 주거 단지 길 가로등 (src/data/residences.js · 앞마당 밖에 직접 놓은 자리)
     for (const p of RESIDENCE_LAMPS) { spots.push({ x: p.x, z: p.z, ry: 0 }); this.addCollider({ type: 'c', x: p.x, z: p.z, r: 0.14 }); }
+    // 중랑 장미공원 돌길 교차점 가로등 (roseGarden.js 가 정한 자리·모양 · 부지 안이라 위 길가 규칙엔 안 걸림)
+    for (const p of this.gardenLamps || []) { spots.push(p); this.addCollider({ type: 'c', x: p.x, z: p.z, r: 0.14 }); }
     // 가로등 3종 (nature.js lampGeometries): 기본은 등 하나짜리 고풍스러운 가로등,
     //  중랑 장미공원 근처는 등 셋 + 빨간 장미 넝쿨 화분, 시청 근처는 등 셋 + 깃발
     //  유리 등(glass)만 따로 그려서 밤에 불빛 색이 바뀜. 노을이 지면 주황빛이 번짐
     const near = (p, cx, cz, rad) => Math.hypot(p.x - cx, p.z - cz) < rad;
-    const kindOf = (p) => (near(p, wide(60.5), wide(-34), wide(13)) ? 'rose' : near(p, wide(-17), wide(-1), wide(16)) ? 'hall' : 'basic');
+    const rose = LANDMARKS.find((l) => l.id === 'rosepark');
+    const kindOf = (p) => p.kind || (near(p, rose.x, rose.z, rose.hw + wide(6)) ? 'rose' : near(p, wide(-17), wide(-1), wide(16)) ? 'hall' : 'basic');
     const L = lampGeometries();
     this.lampBulb = basic({ color: '#ffe7a8' });
     const dummy = new THREE.Object3D();
@@ -948,6 +951,7 @@ export class World {
     }
     this.railway?.update(dt);
     for (const tex of this.spinners || []) tex.offset.y = (tex.offset.y - dt * 0.6) % 1; // 미용실 기둥
+    for (const tick of this.landmarkTicks || []) tick(dt, t, playerPos); // 랜드마크 움직임 (장미공원 분수)
     for (const mk of this.markers) { mk.position.y = mk.userData.y + Math.sin(t * 3) * 0.15; mk.rotation.y = t * 2; }
     if (this.fountain) {
       const k = THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9);
