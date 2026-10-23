@@ -33,6 +33,8 @@ import { ProceduralTrack, type Surface } from '../world/Track';
 import type { TrackLayout } from '../world/TrackLayout';
 import { findTrack } from '../world/tracks';
 import { GameLoop } from './GameLoop';
+import { cornerHoldShare, findTier, tierForBody, type Tier, type TierAssist, type TierId } from '../tiers';
+import { DriftBoost } from '../vehicle/DriftBoost';
 
 /**
  * 레이싱 리그 화면 한 판: F1 레포 `core/Game.ts` 를 서울섬용으로 줄인 것.
@@ -46,6 +48,10 @@ export interface RacingSessionOptions {
   /** 서킷 id (`world/tracks`), 예: 'monza'. */
   trackId: string;
   carId?: string;
+  /** 레이싱 리그 티어 (없으면 차체로). 주행 보조 · 드리프트 부스트를 정한다. */
+  tier?: TierId;
+  /** 티어 보조 대신 (다이아처럼 고를 수 있는 티어). */
+  assist?: TierAssist;
   /** AI 상대 수 (0 = 혼자 연습). */
   ai?: number;
   laps?: number;
@@ -80,8 +86,12 @@ const SURFACES: Record<Surface, { grip: number; drag: number }> = {
   gravel: { grip: 0.4, drag: 6.5 },
 };
 
-/** 0b 기본 주행 보조: F1 레포 '초보' 난이도 값 (티어별 보조는 2a). */
-const ASSISTS = { abs: true, steerPriority: 0.85, tractionControl: 1, stability: 1 };
+/** 휴대폰 손 조작(브레이크 없음)은 코너 보조를 이 이상으로 (F1 레포 HAND_CORNER_ASSIST). */
+const HAND_CORNER_HOLD = 0.9;
+/** 코너 보조가 앞을 보는 시간 (s): 페달 반응만큼. */
+const ASSIST_LOOKAHEAD = 0.5;
+/** 드리프트 중 스핀 방지를 이만큼만 (미끄러지게). */
+const DRIFT_STABILITY = 0.25;
 
 /** Racing assets live under public/racing/ (models, audio, hdri). */
 const assetBase = (): string => `${import.meta.env.BASE_URL}racing/`;
@@ -100,6 +110,14 @@ export class RacingSession {
   readonly lapTimer: LapTimer;
   readonly racingLine: RacingLine;
   readonly loop: GameLoop;
+  readonly tier: Tier;
+  readonly assist: TierAssist;
+  /** 실버 드리프트 부스트 (다른 티어는 null). */
+  readonly drift: DriftBoost | null;
+  private readonly cornerHold: number;
+  private assistIndex = -1;
+  private readonly assisted: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
+  private readonly driftGauge: HTMLDivElement | null = null;
 
   private readonly hud: HUD;
   private readonly minimap: Minimap;
@@ -121,6 +139,8 @@ export class RacingSession {
   private disposed = false;
   private finishReported = false;
   private readonly _camDir = new THREE.Vector3();
+  private readonly _fwd = new THREE.Vector3();
+  private readonly _quat = new THREE.Quaternion();
   private _minimapCars: { position: THREE.Vector3; color: number; isPlayer: boolean }[] | null = null;
 
   private constructor(
@@ -171,10 +191,14 @@ export class RacingSession {
     this.player = new Vehicle(physics, car.physics, car.createVisual(undefined, 0), playerPose, car.gearbox);
     this.scene.add(this.player.object3D);
     this.vehicles.push(this.player);
+    const tierDef = (this.tier = opts.tier ? findTier(opts.tier) : tierForBody(car.spec.body));
+    const assist = (this.assist = opts.assist ?? tierDef.assist);
     const ph = this.player.physics;
-    ph.steerPriority = ASSISTS.steerPriority;
-    ph.tractionControl = ASSISTS.tractionControl;
-    ph.stability = ASSISTS.stability;
+    ph.steerPriority = assist.corner;
+    ph.tractionControl = assist.traction;
+    ph.stability = assist.stability;
+    this.cornerHold = Math.max(cornerHoldShare(assist.corner), car.spec.tune?.cornerAssist ?? 0);
+    this.drift = tierDef.drift ? new DriftBoost() : null;
 
     if (opponents > 0) {
       const rivals = opponentsFor(car, opponents).sort((a, b) => b.stats.pi - a.stats.pi);
@@ -197,7 +221,7 @@ export class RacingSession {
           lane: (rand - 0.5) * 2.4,
           aggression: rand,
         });
-        racers.push(racer(def.spec.brand.slice(0, 3).toUpperCase(), v, ai, false, colorOf(def)));
+        racers.push(racer(def.cls === 'formula' ? def.spec.brand.slice(0, 3).toUpperCase() : def.spec.model, v, ai, false, colorOf(def)));
       }
       this.race = new RaceManager(track, racers, Math.max(1, Math.round(opts.laps ?? 3)));
     }
@@ -255,8 +279,15 @@ export class RacingSession {
     this.hud = new HUD(track.name, credits.filter(Boolean).join(' · '), root);
     this.minimap = new Minimap(track.getCenterline(), root);
     this.unwatchDrive = driveSettings.watch((s) => {
-      this.player.physics.brakeAssist = s.brakeAssist || ASSISTS.abs;
+      this.player.physics.brakeAssist = s.brakeAssist || this.assist.abs;
     });
+
+    if (this.drift) {
+      const el = (this.driftGauge = document.createElement('div'));
+      el.className = 'racing-drift';
+      el.innerHTML = '<span>드리프트</span><i><b></b></i>';
+      root.append(el);
+    }
 
     this.audio = new AudioSystem();
     this.audio.onReady((ctx, master, assets) => {
@@ -408,6 +439,7 @@ export class RacingSession {
     this.followCamera.snap(this.player.object3D);
     this.flippedTime = 0;
     this.outTime = 0;
+    this.drift?.reset();
     const me = this.race?.player;
     if (me) this.race!.resync(me);
   }
@@ -422,7 +454,10 @@ export class RacingSession {
       else this.hud.toast(ers.overtakeLeft ? '오버테이크 모드: 앞차와 1초 이내일 때' : '오버테이크 모드는 한 바퀴에 한 번');
     }
     const frozen = this.race?.frozen ?? false;
-    this.player.fixedUpdate(frozen ? HOLD : input, dt);
+    const playerInput = frozen ? HOLD : this.assistInput(input);
+    if (this.drift) this.player.physics.stability = playerInput.handbrake > 0.5 ? this.assist.stability * DRIFT_STABILITY : this.assist.stability;
+    this.player.fixedUpdate(playerInput, dt);
+    if (this.drift && !frozen) this.driftStep(playerInput, dt);
     if (this.race) {
       for (const r of this.race.racers) if (r.ai) r.vehicle.fixedUpdate(frozen ? HOLD : r.ai.update(dt, this.vehicles), dt);
     }
@@ -448,6 +483,41 @@ export class RacingSession {
     if (!frozen) this.lapTimer.update(this.track.nearestIndex(this.player.position), dt);
     if (this.lapTimer.event) this.lapEvent = this.lapTimer.event;
     this.perf.endPhysics();
+  }
+
+  /**
+   * 코너 보조 (F1 레포 Game.ts 와 같음): 바로 앞 레이싱 라인 속도 한계 × 보조 비율을 넘으면
+   * 액셀을 떼고 브레이크. 직선(한계 = 최고속도)은 그대로.
+   */
+  private assistInput(input: VehicleInput): VehicleInput {
+    const hold = this.input.activeSource === 'hand' ? Math.max(this.cornerHold, HAND_CORNER_HOLD) : this.cornerHold;
+    if (hold <= 0) return input;
+    const line = this.racingLine;
+    const speed = this.player.physics.forwardSpeed;
+    this.assistIndex = line.nearestFrom(this.player.object3D.position, this.assistIndex);
+    const limit = line.limitAhead(this.assistIndex, Math.max(speed, 0) * ASSIST_LOOKAHEAD);
+    const over = limit < this.player.physics.config.maxSpeed ? speed - limit * hold : 0;
+    if (over <= 0) return input;
+    Object.assign(this.assisted, input);
+    this.assisted.throttle = 0;
+    this.assisted.brake = Math.max(input.brake, Math.min(over / 4, 1));
+    return this.assisted;
+  }
+
+  /** 드리프트 게이지 · 부스트: 미끄러짐 각도는 차 머리 방향과 진행 방향 사이. */
+  private driftStep(input: VehicleInput, dt: number): void {
+    const body = this.player.physics.body;
+    const lv = body.linvel();
+    const q = body.rotation();
+    const fwd = this._fwd.set(0, 0, -1).applyQuaternion(this._quat.set(q.x, q.y, q.z, q.w));
+    const speed = Math.hypot(lv.x, lv.z);
+    const along = (lv.x * fwd.x + lv.z * fwd.z) / Math.max(speed, 1e-3);
+    const slip = speed > 1 ? Math.acos(Math.min(Math.max(along, -1), 1)) : 0;
+    const accel = this.drift!.update(dt, slip, speed, input.handbrake);
+    if (accel > 0) {
+      const m = body.mass() * accel * dt;
+      body.applyImpulse({ x: fwd.x * m, y: 0, z: fwd.z * m }, true);
+    }
   }
 
   /** AI cars that are flipped, off the world or stuck go back on track. */
@@ -485,6 +555,11 @@ export class RacingSession {
     this.racingLine.update(this.player.object3D.position, this.player.physics.forwardSpeed);
     this.hud.updateLaps(this.lapTimer, this.lapEvent);
     this.lapEvent = null;
+    if (this.drift && this.driftGauge) {
+      this.driftGauge.style.setProperty('--gauge', String(this.drift.boosting ? 1 : this.drift.gauge));
+      this.driftGauge.classList.toggle('full', this.drift.gauge >= 1);
+      this.driftGauge.classList.toggle('boost', this.drift.boosting);
+    }
     if (this.race) this.hud.updateRace(this.race);
     const gearbox = this.player.gearbox;
     this.hud.update(this.perf.snapshot, {

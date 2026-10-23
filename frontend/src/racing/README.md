@@ -11,5 +11,6 @@
   - 개발용 진입: `?racing=monza` (`&ai=5&laps=3&car=f1-ferrari&quality=low|mid|high&touch=1`) — `main.jsx` 가 섬 대신 `dev.ts` 를 lazy import.
   - 에셋: `public/racing/` (F1 GLB CC-BY · 엔진 소리 CC0 · HDRI CC0, `public/racing/CREDITS.md`).
 - 1단계: `center/RacingCenter.ts` — 섬(도봉운전면허시험장 "레이싱 센터")에서 들어오는 전체 화면 메뉴(홈 → 모드 → 차 → 맵 → 설정 → 로딩 → 레이스 → 결과). 섬 엔진은 `mode = 'racing'` 동안 렌더 · HUD · 키를 멈춘다. 스모크 `scripts/racing-center-browser.mjs`(왕복 10번 메모리 · 겹침).
+- 2a: 티어 차체 4종 — `../../../shared/racing-tiers.json` · `tiers.ts`, `BODY` 의 `kart` · `sports`(+ 원래 있던 `sedan` · `f1`), 카트 외형 `vehicle/cars/KartVisual.ts`, 실버 드리프트 부스트 `vehicle/DriftBoost.ts`, 세션 옵션 `tier` · `assist`. 스모크 `npm run racing:handling`(티어 최고속도 · 0-100 · 횡 g · 드리프트), `CAR=kart-red npm run racing:smoke`.
 - 서킷 데이터: `world/tracks/data/Monza.csv`(TUMFTM racetrack-database, LGPL-3.0), `Monza_mintime.json`(F1 레포에서 계산).
 - 스모크: `npm run racing:smoke` — 화면 없이 F1 차 + AI 3대 몬차 3랩 완주. `-- --f1 <F1 레포>` 로 원본과 같은 레이스를 돌려 결과를 비교한다.

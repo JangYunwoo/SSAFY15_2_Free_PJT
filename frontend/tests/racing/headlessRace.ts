@@ -22,7 +22,7 @@ layout.minTimeLine = (JSON.parse(readFileSync(`${DATA_DIR}/Monza_mintime.json`, 
 
 const physics = await PhysicsWorld.create(dt);
 const track = new ProceduralTrack(physics, layout, { treesPerKm: 0 });
-const car = findCar('f1-ferrari');
+const car = findCar(process.env.CAR ?? 'f1-ferrari');
 const path = racingLineFor(track);
 const line = new RacingLine(path, car.physics, { heights: track.heightsFor(path) });
 const racers: Racer[] = [];

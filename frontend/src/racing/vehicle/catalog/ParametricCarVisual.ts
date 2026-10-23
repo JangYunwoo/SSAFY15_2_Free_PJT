@@ -32,6 +32,7 @@ const STYLES: Partial<Record<BodyType, BodyStyle>> = {
   wagon: { rideHeight: 0.13, nose: 0.44, belt: 0.6, cowl: 0.25, rake: 1.6, roof: 0.78, rear: 'hatch', cabinWidth: 0.87, frontOverhang: 0.5, wing: 'none', race: false },
   coupe: { rideHeight: 0.12, nose: 0.42, belt: 0.58, cowl: 0.36, rake: 1.9, roof: 0.3, rear: 'fast', cabinWidth: 0.84, frontOverhang: 0.48, wing: 'lip', race: false },
   roadster: { rideHeight: 0.12, nose: 0.44, belt: 0.62, cowl: 0.42, rake: 1.6, roof: 0, rear: 'open', cabinWidth: 0.82, frontOverhang: 0.5, wing: 'none', race: false },
+  sports: { rideHeight: 0.1, nose: 0.38, belt: 0.57, cowl: 0.74, rake: 2.1, roof: 0.26, rear: 'engine', cabinWidth: 0.8, frontOverhang: 0.48, wing: 'lip', race: false },
   mid: { rideHeight: 0.11, nose: 0.36, belt: 0.56, cowl: 0.82, rake: 2.1, roof: 0.24, rear: 'engine', cabinWidth: 0.8, frontOverhang: 0.48, wing: 'ducktail', race: false },
   gt3: { rideHeight: 0.07, nose: 0.36, belt: 0.56, cowl: 0.45, rake: 2.0, roof: 0.28, rear: 'fast', cabinWidth: 0.78, frontOverhang: 0.5, wing: 'gt', race: true },
   // Front-engine GT (the AMG GT safety / practice car): long bonnet, cabin set back, fastback; bonnet and

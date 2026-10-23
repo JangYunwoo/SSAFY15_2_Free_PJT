@@ -46,11 +46,15 @@ interface BodyTemplate {
 const ROAD: BodyTemplate = { mu: 1.02, downforce: 0.04, wheelRadius: 0.33, halfY: 0.3, wheelY: -0.15, rest: 0.45, springPerKg: 18.5, damperPerKg: 1.85, grip: [0.85, 0.9], steer: [0.6, 0.12, 42] };
 
 const BODY: Record<BodyType, BodyTemplate> = {
+  // 레이싱 리그 실버: 서스펜션 없는 카트에 가깝게 — 낮은 무게중심, 짧은 스트로크, 빠른 조향(저속 큰 각).
+  kart: { mu: 1.25, downforce: 0, wheelRadius: 0.14, halfY: 0.12, wheelY: -0.02, rest: 0.12, springPerKg: 60, damperPerKg: 4, grip: [0.9, 0.9], steer: [0.6, 0.22, 26], cgHeight: 0.22, antiRollPerKg: [30, 25] },
   hatch: ROAD,
   sedan: { ...ROAD, wheelRadius: 0.34 },
   wagon: { ...ROAD, wheelRadius: 0.35 },
   coupe: { ...ROAD, mu: 1.12, downforce: 0.08, wheelRadius: 0.34, halfY: 0.28, wheelY: -0.13, rest: 0.4, springPerKg: 21, steer: [0.58, 0.105, 48] },
   roadster: { ...ROAD, mu: 1.08, downforce: 0.03, wheelRadius: 0.31, halfY: 0.27, wheelY: -0.12, rest: 0.4, springPerKg: 20, steer: [0.6, 0.11, 46] },
+  // 레이싱 리그 플래티넘: 미드십 스포츠카 — 고성능 타이어 · 약간의 다운포스.
+  sports: { ...ROAD, mu: 1.2, downforce: 0.18, wheelRadius: 0.34, halfY: 0.26, wheelY: -0.12, rest: 0.37, springPerKg: 24, damperPerKg: 2.1, steer: [0.56, 0.095, 52], cgHeight: 0.42 },
   mid: { ...ROAD, mu: 1.18, downforce: 0.14, wheelRadius: 0.34, halfY: 0.27, wheelY: -0.12, rest: 0.38, springPerKg: 23, steer: [0.56, 0.1, 50] },
   gt3: { mu: 1.45, downforce: 0.95, wheelRadius: 0.35, halfY: 0.26, wheelY: -0.12, rest: 0.38, springPerKg: 26, damperPerKg: 2.2, grip: [0.88, 0.92], steer: [0.55, 0.085, 55] },
   supercar: { mu: 1.28, downforce: 0.35, wheelRadius: 0.355, halfY: 0.25, wheelY: -0.11, rest: 0.36, springPerKg: 26, damperPerKg: 2.2, grip: [0.88, 0.92], steer: [0.54, 0.085, 58] },
@@ -72,7 +76,8 @@ function openWheelScale(spec: CarSpec): number {
 /** Where the engine sits: positive = towards the rear (center of mass offset, m). */
 function comShift(spec: CarSpec): number {
   if (spec.cls === 'formula' || spec.body === 'lmp') return 0.15;
-  if (spec.body === 'mid' || spec.body === 'supercar') return 0.18;
+  if (spec.body === 'kart') return 0.12; // engine behind the seat
+  if (spec.body === 'mid' || spec.body === 'supercar' || spec.body === 'sports') return 0.18;
   if (spec.brand === 'Porsche' && spec.body !== 'gt3') return 0.22; // rear engine
   if (spec.drive === 'FWD') return -0.12;
   return 0.05;
@@ -166,7 +171,8 @@ export function buildPhysics(spec: CarSpec): VehicleConfig {
     brakeForce: mass * G * 4,
     // Single-seaters run strong forward bias; road cars a little less.
     brakeBias: formula ? 0.56 : 0.6,
-    handbrakeForce: mass * 6,
+    // Kart: the handbrake is for drifting (rear lets go, little braking).
+    handbrakeForce: mass * (spec.body === 'kart' ? 1.2 : 6),
     maxSpeed: spec.limited ? vTop : vTop * 1.04,
     maxReverseSpeed: 12,
     dragCoefficient: drag,
@@ -182,7 +188,7 @@ export function buildPhysics(spec: CarSpec): VehicleConfig {
     tyreWear: tr?.tyreWear ?? 1,
     braking: tr?.braking ?? 1,
     mechGrip: tr?.grip ?? 1,
-    handbrakeGripFactor: 0.3,
+    handbrakeGripFactor: spec.body === 'kart' ? 0.75 : 0.3,
     maxSteerLowSpeed: t.steer[0],
     maxSteerHighSpeed: t.steer[1],
     steerFadeSpeed: t.steer[2],
@@ -204,7 +210,7 @@ const REVS: Record<EngineType, [idle: number, redline: number]> = {
   electric: [0, 16000],
 };
 
-const GEARS: Record<CarClass, number> = { street: 7, sports: 7, gt: 6, hyper: 7, formula: 8 };
+const GEARS: Record<CarClass, number> = { kart: 1, street: 6, sports: 7, gt: 6, hyper: 7, formula: 8 };
 
 export function buildGearbox(spec: CarSpec): GearboxConfig {
   const [idleRpm, redlineRpm] = REVS[spec.engine];

@@ -283,3 +283,13 @@
 }
 .racing-root .tc-row input[type='range'] { flex: 1; min-width: 90px; max-width: 220px; accent-color: #e10600; }
 
+/* 실버 드리프트 부스트 게이지 (아래 가운데, 속도계 위) */
+.racing-root .racing-drift {
+  position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); z-index: 6; pointer-events: none;
+  display: flex; align-items: center; gap: 8px; font: 700 12px system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000;
+}
+.racing-root .racing-drift i { display: block; width: 160px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+.racing-root .racing-drift b { display: block; height: 100%; width: calc(var(--gauge, 0) * 100%); background: #ffd23f; }
+.racing-root .racing-drift.full b { background: #4cd9ff; }
+.racing-root .racing-drift.boost b { background: #ff7b2e; }
+.racing-root .racing-drift.full span::after { content: ' — 놓으면 부스트!'; }
