@@ -43,7 +43,7 @@ export const SHOP_INFO = {
   clinic: {
     title: '뷰티 성형외과', floor: '#fff0f4', wall: '#ffffff', accent: '#ff8fa3', panel: 'clinic',
     keeper: { name: '닥터 하트', tag: '#E0628A', look: npcLook({ shirt: '#ffffff', pants: '#7bc8f6', hair: '#3b2416', skin: '#ffdcbf', hairStyle: 'bob' }) },
-    lines: ['뷰티 성형외과에 오신 걸 환영해요.\n마음에 드는 얼굴을 골라 보세요.', '회원은 얼굴 세트를 한 번 구매하면\n다시 적용할 때는 무료예요.'],
+    lines: ['뷰티 성형외과에 오신 걸 환영해요.\n눈·코·입을 하나씩 골라 보세요.', '여기서만 파는 눈·코·입이에요.\n한 번 사면 옷장에서 언제든 바꿔 낄 수 있어요.'],
   },
   salon: {
     title: '홍대 헤어살롱', floor: '#f2ecff', wall: '#fff8ec', accent: '#c3a6ff', panel: 'salon',

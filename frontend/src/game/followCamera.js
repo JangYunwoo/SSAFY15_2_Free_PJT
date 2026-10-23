@@ -18,14 +18,14 @@ export const FOLLOW = {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // 방 반폭·벽 높이 → 거리 범위·처음 거리·카메라 허용 상자
-//  front: +z 쪽이 열려 있으면 (문 쪽, 기본 Interior) 그만큼 더 나가도 됨
-export function roomLimits({ halfX, halfZ, wallH }, o = FOLLOW) {
+//  front: +z 쪽(문 쪽)은 벽이 없어 더 나가도 되는 거리 · above: 벽 위로 올라가도 되는 높이 (넓은 홀은 둘 다 크게)
+export function roomLimits({ halfX, halfZ, wallH, above = FOLLOW.above, front = FOLLOW.front }, o = FOLLOW) {
   const maxDist = clamp(Math.max(halfX, halfZ) * 0.9 + 2.5, o.minDist + 1, 24);
   return {
     minDist: o.minDist, maxDist,
     startDist: o.minDist + (maxDist - o.minDist) * 0.75,
     minPitch: o.minPitch, maxPitch: o.maxPitch,
-    box: { x0: -halfX - o.margin, x1: halfX + o.margin, y0: o.floor, y1: wallH + o.above, z0: -halfZ - o.margin, z1: halfZ + o.front },
+    box: { x0: -halfX - o.margin, x1: halfX + o.margin, y0: o.floor, y1: wallH + above, z0: -halfZ - o.margin, z1: halfZ + front },
   };
 }
 
@@ -66,6 +66,9 @@ export function dragOrbit({ yaw, pitch }, dx, dy, lim) {
   return { yaw: yaw - dx * 0.006, pitch: clamp(pitch + dy * 0.004, lim.minPitch, lim.maxPitch) };
 }
 
-// 벽 평면 밖으로 나간 카메라 → 잘라 낼(반투명) 벽. walls: [{ id, axis: 'x'|'z', at, out: ±1 }]
-//  at = 벽 안쪽 면 좌표, out = 방 밖 방향 (예: 뒷벽 z = -3.8, out -1)
-export const cutWalls = (cam, walls) => walls.filter((w) => (cam[w.axis] - w.at) * w.out > 0).map((w) => w.id);
+// 잘라 낼(반투명) 벽. walls: [{ id, axis: 'x'|'z', at, out: ±1 } | { id, axis, at, inner: true }]
+//  바깥 벽: 카메라가 벽 평면 밖으로 나가면 (at = 안쪽 면, out = 방 밖 방향, 예: 뒷벽 z = -3.8, out -1)
+//  방 안 칸막이(inner): 카메라와 캐릭터가 벽의 서로 다른 쪽에 있으면
+export const cutWalls = (cam, walls, player = null) => walls.filter((w) => (w.inner
+  ? player && (cam[w.axis] - w.at) * (player[w.axis] - w.at) < 0
+  : (cam[w.axis] - w.at) * w.out > 0)).map((w) => w.id);

@@ -11,17 +11,17 @@ import { DEFAULT_TEMPLATE, makeWheel } from '../game/car.js';
 import { chassisTemplate } from '../game/vehicleChassis.js';
 
 /** template: chassisTemplateFor(bodyClass, base) · doc: Customization v1 · uploads: Map(fileId → 이미지) */
-export function buildLookBody(template, doc, { uploads, grade = 'COMMON' } = {}) {
+export function buildLookBody(template, doc, { uploads, grade = 'COMMON', realModel = null } = {}) {
   const cls = template.manifest.bodyClass ?? 'OPEN';
-  if (cls !== 'OPEN' && !doc.decals.length) return buildChassisColoredBody(cls, grade, doc);
-  return buildCustomizedBody(template, doc, compositeBoth(template, doc, { uploads }), { grade });
+  if (cls !== 'OPEN' && !doc.decals.length) return buildChassisColoredBody(cls, grade, doc, realModel);
+  return buildCustomizedBody(template, doc, compositeBoth(template, doc, { uploads }), { grade, realModel });
 }
 
 /** 미리보기용: 차체 + 템플릿 바퀴 (섬에서 Car.setTemplate 이 다는 것과 같은 자리 · 크기 · 등급 휠) */
 export function buildLookModel(template, doc, opts = {}) {
   const cls = template.manifest.bodyClass ?? 'OPEN', grade = opts.grade ?? 'COMMON';
   const body = buildLookBody(template, doc, opts);
-  const a = chassisTemplate(cls, DEFAULT_TEMPLATE, grade).attachment;
+  const a = chassisTemplate(cls, DEFAULT_TEMPLATE, grade, opts.realModel).attachment;
   const model = new THREE.Group();
   model.add(body);
   for (const [x, z] of a.wheels) { const w = makeWheel(a.wheelRadius, a.hub); w.position.set(x, a.wheelRadius, z); model.add(w); }

@@ -54,6 +54,7 @@ import { npcApi } from '../api/npcApi.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
 import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWheels, DEFAULT_BODY_COLOR } from './myVehicle.js';
 import { equipChassis } from './vehicleChassis.js';
+import { preloadRealCars } from './realCars.js';
 import { chassisFor, mountBody } from '../vehicle/drawing3d/chassis.js';
 import { disposeModel } from '../vehicle/drawing3d/generate.js';
 import { applyVehicleModel } from '../api/vehicleModelApi.js';
@@ -112,6 +113,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 400);
 
+  const realCars = preloadRealCars(); // 실제 차 모델 차체(스포츠카): 글꼴 기다리는 동안 같이 받음 · 차를 만들기 전에 끝냄
   await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
   await document.fonts.load('20px Jua').catch(() => {});
   await new Promise((r) => setTimeout(r, 50));
@@ -127,12 +129,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const stage = new MakeStage(); // 주민 만들기 무대 (섬과 따로)
   const quest = new FruitQuest(world); // MVP 2 과일 심부름 (경동시장 청과상)
   const story = new StoryQuests(world); // 12/12 안내원 이야기 퀘스트 (명소 찾아가기 체인)
-  // 로컬 LLM NPC: 광화문광장 랑이 (대답은 서버가 이 PC 의 Ollama 로 만듦). 따라가기는 섬 주민 id 로 자리를 찾음 (내 id 면 내 캐릭터)
+  // 로컬 LLM NPC: 광화문광장 김싸피 (대답은 서버가 이 PC 의 Ollama 로 만듦). 따라가기는 섬 주민 id 로 자리를 찾음 (내 id 면 내 캐릭터)
   const llmNpcs = buildLlmNpcs(world, { whereIs: (id) => (id === net.me ? player?.position : others.list.get(id)?.av.root.position) || null });
   const npcTalks = Object.fromEntries(LLM_NPCS.map((def) => [def.code, new NpcTalk(def, { member: () => save.member && save.authenticated })]));
   // 말로 대화 (🎤 녹음 → 글 → 대답 → 목소리). 마이크는 🎤 를 누를 때만 열림
   const npcMic = new NpcMic({ onTimeout: () => api.npcMic() }), npcSpeaker = new NpcSpeaker();
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 벨 잔액
+  await realCars;
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
   // 16단계 서울섬 도로 레이스: 코스 출발점 깃발 · 판정 · 기록 저장 (roadRaceSession.js)
   const roadRaces = new RoadRaces({
@@ -453,9 +456,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     U.stR.value = m === 'interior' ? 1 : ACTOR; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
-    // 건물 안 카메라: 캐릭터 뒤에서 시작, 1인칭은 이어받음 (섬 → 건물, 로비 → 복도) · 섬으로 나오면 섬 1인칭 그대로
+    // 1인칭은 오가며 이어짐: 섬 → 건물, 로비 → 복도, 건물 → 섬 (ui.firstPerson = 지금 보고 있는 곳의 1인칭)
+    //  건물 안 카메라는 캐릭터 뒤에서 시작 · 섬 카메라 각도·거리는 들어가기 전 그대로
     if (m === 'interior') interior?.view?.start({ fp: !!ui.get().firstPerson });
-    else if (m === 'world') ui.set({ firstPerson: cam.fp });
+    else if (m === 'world' && !!ui.get().firstPerson !== cam.fp) setFirstPerson(!!ui.get().firstPerson);
     if (m !== 'interior') ui.set({ shop: null, placing: null, place: null, home: null, propertyActive: null, propertyEditing: false, marketCamera: null });
     if (m !== 'world') roadRaces.abort('leftWorld'); // 레이스 중 섬을 떠나면 미완주
     if (m !== 'world' && roadRoom.inRoom) roadRoom.leave('섬을 떠나서 같이 달리기를 포기했어요');
@@ -612,7 +616,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       cam.dist = v.dist; cam.push = v.push;
       if (v.fp !== on) setFirstPerson(v.fp);
     }
-    else if (mode === 'interior' && interior?.kind === 'casino') interior.zoomCamera(e.deltaY);
     else if (mode === 'interior' && interior?.view && interior.view.wheel(e.deltaY)) ui.set({ firstPerson: interior.view.fp });
   };
   const onPointerMoveWin = (e) => { if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
@@ -1078,7 +1081,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function useLocalChassis() {
     const physics = { ...(localModel?.physics ?? DEFAULT_TEMPLATE.physics) };
     if (drawnBase) { car.setTemplate({ ...car.tpl, physics }); return false; }
-    equipChassis(car, { bodyClass: localModel?.bodyClass, grade: localModel?.grade, color: DEFAULT_BODY_COLOR, physics });
+    equipChassis(car, { bodyClass: localModel?.bodyClass, grade: localModel?.grade, realModel: localModel?.realModel, color: DEFAULT_BODY_COLOR, physics });
     return true;
   }
   function clearLocalModel() {
@@ -1467,7 +1470,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (selected) { sfx.click(); interior.pickUp(selected); ui.set({ placing: { name: selected.it.name, from: true } }); }
       return;
     }
-    if (mode !== 'world' && !(mode === 'interior' && (interior?.kind === 'casino' || interior?.view))) return;
+    if (mode !== 'world' && !(mode === 'interior' && interior?.view)) return;
     Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
     try { canvas.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
     canvas.classList.add('grabbing');
@@ -1476,8 +1479,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const onMove = (e) => {
     if (!drag.on) return;
     if (mode === 'make') { makeView.spin += (e.clientX - drag.x) * 0.012; drag.x = e.clientX; return; }
-    if (mode === 'interior' && interior?.kind === 'casino') interior.rotateCamera(e.clientX - drag.x, e.clientY - drag.y);
-    else if (mode === 'interior') interior?.view?.drag(e.clientX - drag.x, e.clientY - drag.y);
+    if (mode === 'interior') interior?.view?.drag(e.clientX - drag.x, e.clientY - drag.y);
     else {
       cam.yaw -= (e.clientX - drag.x) * 0.006;
       if (fpOn()) cam.look = fpLook(cam.look, e.clientY - drag.y);
@@ -2426,7 +2428,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         // 시스템 기준 차(PROCEDURAL)면 차종 차체로 바뀜 · AI GLB 차는 겉모습 그대로
         return { applied: true, target: 'vehicle', chassis: !!(r?.procedural || r?.fallback) };
       }
-      localModel = { modelCode: m.modelCode, physics: m.physics, bodyClass: m.bodyClass, grade: m.grade?.code };
+      localModel = { modelCode: m.modelCode, physics: m.physics, bodyClass: m.bodyClass, grade: m.grade?.code, realModel: m.appearance?.realModel ?? null };
       return { applied: true, target: 'local', chassis: useLocalChassis() };
     },
     get drawnVehicle() { return drawnRide?.model ?? null; },

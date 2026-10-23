@@ -124,6 +124,29 @@ test('MiniGame opt-in countdown switches to play exactly at 3.0s; other games ke
   assert.equal(other.played, undefined, 'default games do not step on the transition frame');
 });
 
+test('MiniGame opt-in lobby waits for go(); launch runs once per start and only on go', () => {
+  class G extends MiniGame {
+    static meta = { id: 'k', countdown: 3.0, duration: 150, lobby: true };
+    build() {} reset() {} idle() {} setupHud() {} renderHud() {}
+    launch() { this.launches = (this.launches || 0) + 1; }
+    step(dt) { this.played = (this.played || 0) + dt; }
+  }
+  const g = new G({}); g.chosen = true;
+  globalThis.document ??= { getElementById: () => ({ innerHTML: '' }) };
+  g.start();
+  assert.equal(g.state, 'lobby');
+  for (let i = 0; i < 200; i++) g.update(0.05, 0); // 10초를 기다려도 출발하지 않음
+  assert.equal(g.state, 'lobby'); assert.equal(g.launches, undefined); assert.equal(g.played, undefined);
+  g.start(); g.start(); // lobby 에서 옵션을 바꿔 다시 준비해도 launch 없음
+  assert.equal(g.launches, undefined);
+  assert.equal(g.go(), true); assert.equal(g.launches, 1); assert.equal(g.state, 'countdown');
+  assert.equal(g.go(), false, 'go only works from the lobby'); assert.equal(g.launches, 1);
+  for (let i = 0; i < 61; i++) g.update(0.05, 0);
+  assert.equal(g.state, 'play');
+  g.start(); assert.equal(g.state, 'lobby', 'retry goes back to the lobby');
+  g.go({ skipCountdown: true }); assert.equal(g.state, 'play'); assert.equal(g.launches, 2);
+});
+
 test('R recovers once per press to the last checkpoint with a 2 second penalty', () => {
   const race = createRace({ seed: 1, kartCount: 1 });
   const k = race.karts[0];

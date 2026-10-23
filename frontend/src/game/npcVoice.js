@@ -111,7 +111,7 @@ export class NpcSpeaker {
     if (this.url) { URL.revokeObjectURL(this.url); this.url = null; }
   }
 
-  // 브라우저(운영체제) 기본 한국어 목소리 (랑이는 덩치 큰 호랑이라 낮게)
+  // 브라우저(운영체제) 기본 한국어 목소리 (김싸피는 덩치 큰 청년이라 낮게)
   browserSay(text, pitch = 1) {
     const synth = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
     if (!synth || !text) return;

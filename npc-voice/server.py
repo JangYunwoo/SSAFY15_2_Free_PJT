@@ -1,4 +1,4 @@
-"""랑이 목소리 서비스 (로컬 전용): 플레이어 말 → 글(faster-whisper) · 랑이 대사 → 목소리(MeloTTS 한국어).
+"""김싸피 목소리 서비스 (로컬 전용): 플레이어 말 → 글(faster-whisper) · 김싸피 대사 → 목소리(MeloTTS 한국어).
 
 Spring 백엔드만 부른다 (127.0.0.1 에만 열림). GPU 는 Qwen3(Ollama) · Hunyuan 이 쓰므로 둘 다 CPU 에서 돈다.
 MeloTTS 를 못 불러오면 /tts 는 503 을 주고 브라우저가 Windows 기본 한국어 목소리로 대신 읽는다.
@@ -29,8 +29,8 @@ STT_MODEL = os.environ.get("NPC_STT_MODEL", "small")
 TTS_SPEED = float(os.environ.get("NPC_TTS_SPEED", "1.2"))
 MAX_AUDIO_BYTES = 2 * 1024 * 1024  # 10초 남짓 opus 는 100KB 안팎
 MAX_TTS_CHARS = 160                # NpcChatService.MAX_SPEECH 와 같음
-# 게임 속 이름을 미리 알려 줘야 '랑이'를 '강의'로 잘못 듣지 않음
-HINT = "랑이야, 안녕! 서울섬 광화문광장에서 경복궁, 숭례문, 명동, 독립문 가자."
+# 게임 속 이름을 미리 알려 줘야 '싸피'를 '사피'로 잘못 듣지 않음
+HINT = "김싸피, 싸피야 안녕! 서울섬 광화문광장에서 경복궁, 숭례문, 명동, 독립문 가자."
 
 app = FastAPI(title="npc-voice")
 _stt = None
@@ -87,7 +87,7 @@ async def stt(request: Request):
 class Speak(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TTS_CHARS)
     speed: float = Field(default=TTS_SPEED, ge=0.5, le=2.0)  # 들리는 빠르기
-    pitch: float = Field(default=1.0, ge=0.7, le=1.4)        # 목소리 높이 (NPC 마다 다르게: 랑이 낮게 · 몽실 사장 조금 높게)
+    pitch: float = Field(default=1.0, ge=0.7, le=1.4)        # 목소리 높이 (NPC 마다 다르게: 김싸피 조금 낮게 · 몽실 사장 조금 높게)
 
 
 @app.post("/tts")

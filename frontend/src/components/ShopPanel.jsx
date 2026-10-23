@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useUi } from '../game/ui.js';
-import CATALOG, { ITEMS, itemsOf, isFree, SERVICES, FACES, HAIR_STYLES, ITEM_ICON as ICON } from '../data/catalog.js';
+import CATALOG, { ITEMS, itemsOf, isFree, SERVICES, HAIR_STYLES, ITEM_ICON as ICON } from '../data/catalog.js';
 import { normalizeLook } from '../game/character.js';
 import { MarketBuy, MyWorks, Earnings } from './MarketTabs.jsx';
 import CreatorStudio from './CreatorStudio.jsx';
 import CustomizationShop from './CustomizationShop.jsx';
+import { CLINIC_PARTS, clinicItem, customItems } from '../data/customization.js';
 import DrawingStudio from './DrawingStudio.jsx';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ServerMarket from './ServerMarket.jsx';
@@ -108,24 +109,29 @@ function Clothes({ engine, player, wardrobe, openStudio, startTab }) {
   );
 }
 
-// 성형외과: 눈·입·눈썹·볼
-const PART_NAME = { eyes: '눈', mouth: '입', brows: '눈썹', cheek: '볼' };
+// 성형외과(손님): 성형외과에서만 파는 눈·코·입 · 부위마다 따로 값 (기본 눈·입은 옷장에서 무료)
 function Clinic({ engine, player }) {
   const look = normalizeLook(player.look);
-  const [draft, setDraft] = useState({ eyes: look.eyes, mouth: look.mouth, brows: look.brows, cheek: look.cheek });
-  const changed = Object.keys(draft).some((k) => draft[k] !== look[k]);
-  const price = changed ? SERVICES.face.price : 0;
+  const now = () => Object.fromEntries(CLINIC_PARTS.map(([, k]) => [k, look[k]]));
+  const [draft, setDraft] = useState(now);
+  const price = CLINIC_PARTS.reduce((sum, [, k]) => sum + (draft[k] !== look[k] ? clinicItem(k, draft[k])?.price || 0 : 0), 0);
+  const changed = CLINIC_PARTS.some(([, k]) => draft[k] !== look[k]);
   const set = (k, v) => { const d = { ...draft, [k]: v }; setDraft(d); engine.previewLook(d); };
   return (
     <>
-      <p className="shop-desc">거울을 보며 골라요. 마음에 들면 결정! (한 번에 {SERVICES.face.price}벨)</p>
-      {Object.entries(FACES).map(([part, opts]) => (
-        <div className="opt" key={part}><span>{PART_NAME[part]}</span>
-          <div className="chips">{opts.map((o) => <button key={o.id} type="button" className={`chip${draft[part] === o.id ? ' on' : ''}`} onClick={() => set(part, o.id)}>{o.name}</button>)}</div>
+      <p className="shop-desc">거울을 보며 눈·코·입을 따로 골라요. 기본 눈·입은 옷장에서 무료로 바꿀 수 있어요.</p>
+      {CLINIC_PARTS.map(([slot, k, label]) => (
+        <div className="opt" key={slot}><span>{label}</span>
+          <div className="chips">
+            {k === 'nose' && <button type="button" className={`chip${draft.nose === 'base' ? ' on' : ''}`} onClick={() => set('nose', 'base')}>기본 코</button>}
+            {customItems('face').filter((it) => it.slot === slot).map((it) => (
+              <button key={it.id} type="button" className={`chip${draft[k] === it.patch[k] ? ' on' : ''}`} onClick={() => set(k, it.patch[k])}>{it.name} · {it.price}벨</button>
+            ))}
+          </div>
         </div>
       ))}
       <div className="shop-foot">
-        <button type="button" className="btn" onClick={() => { const d = { eyes: look.eyes, mouth: look.mouth, brows: look.brows, cheek: look.cheek }; setDraft(d); engine.previewLook(d); }}>처음대로</button>
+        <button type="button" className="btn" onClick={() => { const d = now(); setDraft(d); engine.previewLook(d); }}>처음대로</button>
         <button type="button" className="btn big green" disabled={!changed || player.coins < price} onClick={() => engine.changeLook(draft, 'clinic')}>
           {!changed ? '바뀐 게 없어요' : player.coins < price ? '벨이 모자라요' : `이 얼굴로 결정 · ${price}벨`}
         </button>
