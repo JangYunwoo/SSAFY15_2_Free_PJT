@@ -15,6 +15,7 @@ import { buildJamsilBallpark } from './jamsilBallpark.js';
 import { buildGocheokDome } from './gocheokDome.js';
 import { createBaseball } from './minigames/baseball.js';
 import { hanokHouse } from './hanokHouse.js';
+import { floatingBoatBlocks } from './bridgePiers.js';
 
 const RED = '#a8322d', DAN = '#3d8a6e', GIWA = '#4a4f58', STONE = '#c9c1b2', STONE2 = '#b3ab9b', WHITE = '#f1ece2';
 let VC; // 공용 정점색 재질
@@ -858,13 +859,43 @@ const B = {
     sign('노들섬 텃밭', '노들섬 (용산구)', ['한강대교 가운데 있는 섬, 노들섬이에요.\n텃밭에 벌레가 생겼대요! 노란 마름모에서 잡아 줘요.'], 0.9, 0.6);
     void l; void map;
   },
-  sebitseom({ M, add, l }) {
+  // ── 서초구: 세빛섬 (반포대교 남단 서쪽 강가에 떠 있는 섬) ── 칸은 물 그대로 · 떠 있는 판 위를 걸음 (walkRects) · 보행 다리는 남쪽(+z) 강둑으로
+  //  배는 섬·보행 다리에 부딪힘 (world.bridgePiers 에 둥근 범위로) · 출입구(l.door)는 보행 다리 끝 강둑
+  sebitseom({ M, colC, sign, world, l, s }) {
+    const hw = l.hw / s, hd = l.hd / s, bx = l.door[0] / s, bz1 = l.door[1] / s - 0.45, bw = 0.5; // 판 반폭·반깊이 · 보행 다리 가운데 x · 끝(강둑 앞) · 반폭 (배율 전)
+    // 떠 있는 판: 물에 잠긴 회색 부교 + 밝은 상판 (윗면이 걷는 높이 0)
+    M.box(hw * 2, 0.5, hd * 2, '#8d99a6', 0, -0.3, 0);
+    M.box(hw * 2 - 0.08, 0.14, hd * 2 - 0.08, '#e9edf1', 0, -0.07, 0);
+    // 세 섬의 유리 건물 (북쪽 반에 · 앞마당은 비움)
     const g = new THREE.SphereGeometry(1, 8, 4).toNonIndexed();
-    M.box(3.2, 0.12, 2.0, '#d6d8dc', 0, -0.15, 0);
-    M.geom(g, '#9fd0e8', -0.8, 0.3, 0, 0.3, 0.9, 0.9, 0.8);
-    M.geom(g, '#b8e3f2', 0.6, 0.25, 0.3, -0.4, 0.7, 0.75, 0.6);
-    M.geom(g, '#cfeef8', 0.9, 0.2, -0.5, 0.8, 0.5, 0.5, 0.45);
-    void add; void l;
+    for (const [x, z, r, h, c] of [[-0.95, -0.3, 0.62, 0.8, '#9fd0e8'], [0.15, -0.38, 0.5, 0.65, '#b8e3f2'], [1.05, -0.35, 0.4, 0.5, '#cfeef8']]) {
+      M.geom(g, c, x, 0, z, 0.3, r, h, r * 0.9);
+      M.cyl(r * 1.02, r * 1.05, 0.08, '#d6d8dc', x, 0.04, z, 8);
+      colC(x, z, r + 0.05);
+    }
+    // 난간 (보행 다리 쪽 가운데는 비움)
+    const rail = (x0, z0, x1, z1) => {
+      const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 0.45));
+      M.box(Math.abs(x1 - x0) || 0.05, 0.05, Math.abs(z1 - z0) || 0.05, '#ffffff', (x0 + x1) / 2, 0.32, (z0 + z1) / 2);
+      for (let k = 0; k <= n; k++) M.box(0.05, 0.32, 0.05, '#ffffff', x0 + ((x1 - x0) * k) / n, 0.16, z0 + ((z1 - z0) * k) / n);
+    };
+    const ex = hw - 0.04, ez = hd - 0.04;
+    rail(-ex, -ez, ex, -ez); rail(-ex, -ez, -ex, ez); rail(ex, -ez, ex, ez);
+    rail(-ex, ez, bx - bw, ez); if (bx + bw < ex) rail(bx + bw, ez, ex, ez);
+    // 보행 다리: 섬 남쪽 끝 → 강둑 (나무 상판 + 난간 + 물속 기둥)
+    const bl = bz1 - hd, bc = (hd + bz1) / 2;
+    M.box(bw * 2, 0.1, bl, '#c98a50', bx, -0.05, bc);
+    for (const x of [bx - bw, bx + bw]) {
+      M.box(0.05, 0.05, bl, '#ffffff', x, 0.32, bc);
+      for (let z = hd; z <= bz1 + 0.01; z += bl / 2) { M.box(0.05, 0.32, 0.05, '#ffffff', x, 0.16, z); M.cyl(0.06, 0.06, 0.6, '#8d99a6', x, -0.35, z, 6); }
+    }
+    // 걷는 판 (판·보행 다리 · 물 칸이라 걷기 범위로 열어 줌)
+    world.walkRects.push({ x0: l.x - l.hw + 0.1, x1: l.x + l.hw - 0.1, z0: l.z - l.hd + 0.1, z1: l.z + l.hd });
+    world.walkRects.push({ x0: l.x + (bx - bw) * s + 0.1, x1: l.x + (bx + bw) * s - 0.1, z0: l.z + l.hd - 0.2, z1: l.z + bz1 * s + 0.6 });
+    // 배 충돌: 섬 판·보행 다리를 둥근 범위로 덮음 (교각과 같은 판정 · boatSail.pierHit)
+    world.bridgePiers?.push(...floatingBoatBlocks(l, { x: l.x + bx * s, z0: l.z + l.hd, z1: l.z + bz1 * s, hw: bw * s }));
+    world.signSpots?.push({ x: l.x + l.door[0], z: l.z + l.door[1], r: 1.6 }); // 강둑 출입구 앞 나무·소품 비움
+    sign('세빛섬', '세빛섬 (서초구)', ['반포대교 남쪽 끝 옆 한강 위에 떠 있는 인공섬, 세빛섬이에요.', '짧은 다리를 건너 섬으로 들어가 봐요.\n해가 지면 반포대교 무지개분수와 함께 반짝여요!'], bx, hd);
   },
 };
 

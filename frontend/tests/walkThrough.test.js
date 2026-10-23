@@ -109,9 +109,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 2호선 선로 중심선에서 2.4칸(TRACK_PROP_CLEAR) 안엔 길가 소품을 놓지 않음 · 광진구 S자 구간을 펴며 선로가 옮겨감: 길가 장식 768 → 734개
   // 협동 공사 현장을 시청 남쪽에서 중랑구 빈 땅으로 옮김: 잔디 칸 1964 → 1963 · 길가 장식 734 → 736개
   // 명동을 2호선 철길 남쪽으로 (광화문 둘레를 비움): 잔디 칸 1963 → 1961 · 길가 장식 736 → 740개
+  // 세빛섬을 반포대교 남단 서쪽 강가로 옮기고 보행 다리 끝 출입구 연결로(반포대로 끝 → 강둑)를 냄: 길가 장식 740 → 745개
   assert.equal(seeded, 1961);
-  assert.equal(props.length, 740);
-  assert.equal((h >>> 0).toString(16), '7ce40f1b');
+  assert.equal(props.length, 745);
+  assert.equal((h >>> 0).toString(16), 'ef006086');
 });
 
 // 길가 소품 자리는 그린 차도 경계(roads.json 곡선 · 연석 바깥선)에서 PROP_ROAD_EDGE(0.5칸) 넘게 떨어짐 (다리·교차로·송파 단지 길 포함)

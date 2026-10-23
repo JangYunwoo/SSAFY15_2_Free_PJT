@@ -59,7 +59,7 @@ export const LANDMARK_SITES = Object.freeze({
   amsa: { name: '암사동 유적', lon: 127.1302, lat: 37.5602, dz: 1 },
   // 한강 위
   nodeul: { name: '노들섬', lon: 126.9585, lat: 37.5176, scale: 1.0 },
-  sebitseom: { name: '세빛섬', lon: 126.9954, lat: 37.5115 },
+  sebitseom: { name: '세빛섬', lon: 126.9954, lat: 37.5115, door: [4 / 3, 2.5], dx: -9, dz: 16.75 }, // 반포대교 남단 바로 서쪽 강가 물 위 (강둑에서 1~3칸 · 분수 물줄기 서쪽 · 교각과 빈 물 11칸) · 출입구는 보행 다리 끝 강둑 (반포대로 옆)
   // 게임 전용 · 이름에 동네가 있는 곳: 그 동네
   clinic: { name: '압구정 로데오 (압구정 성형외과)', lon: 127.0400, lat: 37.5270, dx: 4, dz: 5.5 },
   boutique: { name: '성수동 (성수 편집샵)', lon: 127.0600, lat: 37.5445, dx: 5, dz: 7 },
