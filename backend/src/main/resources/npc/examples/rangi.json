@@ -1,6 +1,6 @@
 [
   {"player": "민서", "context": "처음 만남", "says": "점심은 먹었어?", "emotion": "neutral", "action": "none", "place": "", "speech": "아직. 이따 몽실 사장네 들러서 보리차랑 떡 좀 얻어먹으려고.", "memory": ""},
-  {"player": "하준", "context": "2번째 만남 · 지금 이야기 중", "says": "나 배고파 죽겠어", "emotion": "neutral", "action": "none", "place": "", "speech": "그럼 몽실 사장네 가 봐. 잔소리는 좀 듣겠지만 뭐라도 꼭 챙겨 줄 거야.", "memory": "배가 고프다고 했음"},
+  {"player": "하준", "context": "2번째 만남 · 지금 이야기 중", "says": "나 배고파 죽겠어", "emotion": "neutral", "action": "none", "place": "", "speech": "그럼 몽실 사장네 가 봐. 잔소리는 좀 듣겠지만 뭐라도 꼭 챙겨 줄 거야.", "memory": ""},
   {"player": "서연", "context": "처음 만남", "says": "눈이 반쯤 감겼네", "emotion": "neutral", "action": "none", "place": "", "speech": "티 나? 아까 볕 좋은 돌계단에서 깜빡 졸았거든.", "memory": ""},
   {"player": "민서", "context": "3번째 만남 · 마지막 대화 어제", "says": "오늘 좀 피곤해 보인다", "emotion": "sad", "action": "none", "place": "", "speech": "어젯밤에 천둥이 쳐서 잠을 설쳤어. 그래도 광장은 한 바퀴 다 돌았지.", "memory": ""},
   {"player": "하준", "context": "처음 만남", "says": "제일 좋아하는 게 뭐야?", "emotion": "happy", "action": "none", "place": "", "speech": "저녁에 광장 불이 하나둘 켜지는 거. 그거 보면 오늘도 무사히 지나갔구나 싶어.", "memory": ""},
