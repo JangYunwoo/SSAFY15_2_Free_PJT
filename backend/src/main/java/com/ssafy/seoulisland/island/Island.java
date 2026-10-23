@@ -42,7 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 메시지 모양은 README 의 "멀티플레이" 참고.
  */
 @Component
-public class Island implements IslandPositions {
+public class Island implements IslandPositions, com.ssafy.seoulisland.identity.PlayerDisconnector {
 
     private static final Logger log = LoggerFactory.getLogger(Island.class);
 
@@ -76,6 +76,7 @@ public class Island implements IslandPositions {
     private final ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms;
     private final ObjectProvider<IslandActivity> activity;
     private final ObjectProvider<IslandEntryGate> entryGate;
+    private final ObjectProvider<IslandChatGate> chatGates;
     /** 친구 차 같이 타기 (동승) */
     private final IslandRides rides;
 
@@ -83,7 +84,8 @@ public class Island implements IslandPositions {
             IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
             ObjectProvider<IslandListener> listeners, com.ssafy.seoulisland.property.PropertyVisits propertyVisits,
             DrawnVehicleService drawnVehicles, ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms,
-            ObjectProvider<IslandActivity> activity, ObjectProvider<IslandEntryGate> entryGate, FriendCheck friendCheck) {
+            ObjectProvider<IslandActivity> activity, ObjectProvider<IslandEntryGate> entryGate,
+            ObjectProvider<IslandChatGate> chatGates, FriendCheck friendCheck) {
         this.rides = new IslandRides(friendCheck, new IslandRides.Out() {
             @Override public void send(Resident to, Map<String, Object> msg) { Island.this.send(to, msg); }
             @Override public void broadcast(Map<String, Object> msg) { Island.this.broadcast(msg, null); }
@@ -92,6 +94,7 @@ public class Island implements IslandPositions {
             @Override public void moved(Resident r) { memberMoved(r); }
         });
         this.activity = activity;
+        this.chatGates = chatGates;
         this.entryGate = entryGate;
         this.drawnVehicles = drawnVehicles;
         this.raceRooms = raceRooms;
@@ -197,11 +200,13 @@ public class Island implements IslandPositions {
             }
             r.look = guestLook(m.path("look"));
         }
-        IslandEntryGate gate = entryGate.getIfAvailable();
-        String refusal = gate == null ? null : gate.refusal(r.member == null ? null : r.member.playerId());
-        if (refusal != null) {
-            kick(r, "maintenance", refusal); // 점검 중 (관리자는 통과)
-            return;
+        // 점검 중(관리자는 통과) · 이용 정지
+        for (IslandEntryGate gate : entryGate.orderedStream().toList()) {
+            String refusal = gate.refusal(r.member == null ? null : r.member.playerId());
+            if (refusal != null) {
+                kick(r, gate.reason(), refusal);
+                return;
+            }
         }
         if (joinedCount() >= maxPlayers) {
             kick(r, "full", "서울섬이 꽉 찼어요 (최대 " + maxPlayers + "명). 잠시 후 다시 들어와 주세요");
@@ -546,6 +551,20 @@ public class Island implements IslandPositions {
             return;
         }
         r.lastChat = now;
+        // 손님은 신고할 수 없으니 채팅도 못 한다 (docs/designs/admin-console.md §4) · 채팅 금지 제재
+        String refusal = r.member == null ? "로그인하면 채팅할 수 있어요" : null;
+        if (refusal == null) {
+            for (IslandChatGate gate : chatGates.orderedStream().toList()) {
+                refusal = gate.chatRefusal(r.member.playerId());
+                if (refusal != null) {
+                    break;
+                }
+            }
+        }
+        if (refusal != null) {
+            send(r, Map.of("t", "muted", "message", refusal));
+            return;
+        }
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("t", "chat");
         msg.put("id", r.id);
@@ -637,6 +656,19 @@ public class Island implements IslandPositions {
                 close(r, CloseStatus.SESSION_NOT_RELIABLE);
             }
         }
+    }
+
+    /** 이용 정지: 이 회원의 섬 접속을 모두 안내 후 끊는다 */
+    @Override
+    public synchronized int disconnect(UUID playerId, String reason, String message) {
+        int n = 0;
+        for (Resident r : List.copyOf(residents.values())) {
+            if (r.member != null && r.member.playerId().equals(playerId)) {
+                kick(r, reason, message);
+                n++;
+            }
+        }
+        return n;
     }
 
     /** 점검 시작: keep(관리자) 이 아닌 모두를 안내 후 내보낸다. 내보낸 수 */

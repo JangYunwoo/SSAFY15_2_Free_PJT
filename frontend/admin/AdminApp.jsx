@@ -148,6 +148,7 @@ function PlayerDetail({ id }) {
         <dt>잔액</dt><dd><b>{bell(p.coinBalance)}</b></dd>
       </dl>
       <CoinForm playerId={id} balance={p.coinBalance} onDone={load} />
+      <Sanctions playerId={id} />
       <h3>최근 벨 내역</h3>
       <table>
         <tbody>
@@ -198,6 +199,62 @@ function CoinForm({ playerId, balance, onDone }) {
         <button type="submit" disabled={!valid || busy}>{busy ? '처리 중…' : '적용'}</button>
       </div>
       {msg && <p className="muted">{msg}</p>}
+    </form>
+  );
+}
+
+const DURATIONS = [['60', '1시간'], ['1440', '1일'], ['10080', '7일'], ['43200', '30일'], ['', '영구']];
+const SANCTION_LABEL = { WARNING: '경고', CHAT_MUTE: '채팅 금지', GAME_BAN: '이용 정지' };
+
+function Sanctions({ playerId }) {
+  const [list, setList] = useState([]);
+  const [type, setType] = useState('CHAT_MUTE');
+  const [minutes, setMinutes] = useState('60');
+  const [reason, setReason] = useState('');
+  const [publicReason, setPublicReason] = useState('');
+  const [msg, setMsg] = useState('');
+  const load = useCallback(() => {
+    call('GET', `/admin/players/${playerId}/sanctions`).then((r) => setList(r.sanctions)).catch((e) => setMsg(why(e)));
+  }, [playerId]);
+  useEffect(load, [load]);
+  const submit = (e) => {
+    e.preventDefault();
+    if (!reason.trim()) return;
+    const span = type === 'WARNING' ? '' : ` (${DURATIONS.find(([v]) => v === minutes)?.[1]})`;
+    if (!window.confirm(`${SANCTION_LABEL[type]}${span} 할까요?${type === 'GAME_BAN' ? ' 바로 접속이 끊겨요.' : ''}`)) return;
+    call('POST', `/admin/players/${playerId}/sanctions`, { type, durationMinutes: type === 'WARNING' || !minutes ? null : Number(minutes), reason, publicReason: publicReason || null })
+      .then(() => { setMsg('적용했어요'); setReason(''); setPublicReason(''); load(); })
+      .catch((err) => setMsg(why(err)));
+  };
+  const revoke = (s) => {
+    const why_ = window.prompt('해제 사유', '');
+    if (!why_) return;
+    call('POST', `/admin/sanctions/${s.id}/revoke`, { reason: why_ }).then(load).catch((err) => setMsg(why(err)));
+  };
+  return (
+    <form className="card inner" onSubmit={submit}>
+      <h3>제재</h3>
+      <div className="row">
+        <select value={type} onChange={(e) => setType(e.target.value)}>{Object.entries(SANCTION_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+        {type !== 'WARNING' && <select value={minutes} onChange={(e) => setMinutes(e.target.value)}>{DURATIONS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}</select>}
+        <input placeholder="사유 (기록용, 필수)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+      </div>
+      <div className="row">
+        <input placeholder="유저에게 보일 사유 (선택)" value={publicReason} onChange={(e) => setPublicReason(e.target.value)} maxLength={200} />
+        <button type="submit" disabled={!reason.trim()}>적용</button>
+      </div>
+      {msg && <p className="muted">{msg}</p>}
+      <table>
+        <tbody>
+          {list.map((s) => (
+            <tr key={s.id}>
+              <td>{SANCTION_LABEL[s.type]}</td><td>{when(s.startsAt)} ~ {s.endsAt ? when(s.endsAt) : s.type === 'WARNING' ? '' : '영구'}</td>
+              <td>{s.reason}<br /><small>{s.issuedBy}</small></td>
+              <td>{s.revokedAt ? `해제 (${s.revokedBy})` : s.active ? <button type="button" className="ghost" onClick={() => revoke(s)}>해제</button> : '끝남'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </form>
   );
 }

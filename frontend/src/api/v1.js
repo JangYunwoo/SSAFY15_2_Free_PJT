@@ -69,6 +69,7 @@ export async function call(method, path, body, key, timeout = 5000, options = {}
       if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
       if (attempt === 0 && needsCsrf(method, path) && e.status === 403 && ['NOT_OWNER', 'CSRF_OR_ACCESS_DENIED'].includes(e.code)) { csrf = null; continue; }
       if (e.code === 'SESSION_CHANGED' || e.status === 401 && !AUTH_PATHS.includes(path)) expireSession();
+      else if (e.code === 'ACCOUNT_BANNED' && !AUTH_PATHS.includes(path)) expireSession(); // 이용 정지: 서버가 세션을 끝냄
       throw e;
     }
   }
