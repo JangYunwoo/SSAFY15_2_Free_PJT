@@ -20,7 +20,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const SRC = path.join(ROOT, 'assets/vehicles/sources');
 const OUT = path.join(ROOT, 'frontend/public/models/vehicles');
 
-const TARGET = { length: 2.66, width: 1.5 }; // 섬 스포츠카 차체 길이 · 폭 (공통 상한 2.70 × 1.74 안)
+const TARGET = { length: 2.66, width: 1.5 }; // 기본 차체 길이 · 폭 = 섬 스포츠카 (공통 상한 2.70 × 1.74 안) · 모델마다 target 으로 바꿈
 const MAX_STRETCH = 1.25;                    // 폭만 넓히는 한도 (실제 차 비율이 너무 무너지지 않게)
 const TIRE_WIDTH = 0.24;                     // car.js makeWheel 타이어 폭
 
@@ -44,9 +44,20 @@ function kenneySlot(rgb, y) {
   return 'secondary';                                             // 회청색 아래 차체 · 범퍼 끝
 }
 
+// ---- 텍스처 한 장 로드스터(Poly by Google Convertible) 색 → 자리 ----
+function roadsterSlot(rgb) {
+  const { h, s, l } = hsl(rgb);
+  if (s > 0.35 && (h < 15 || h > 330)) return 'body';             // 빨간 차체
+  if (h > 40 && h < 65 && s > 0.5) return 'light-head';           // 노란 등
+  if (l > 0.82) return 'light-head';                              // 흰 등 · 은색 전조등
+  if (l > 0.6) return 'secondary';                                // 밝은 회색 (범퍼 · 휠캡 자리)
+  return 'trim';                                                  // 검정 · 회색 실내 · 몰딩
+}
+
 // ---- 모델 목록 ----
 //  front: 원본에서 차 앞이 보는 방향 · wheel(prim, box): 버릴 바퀴 조각인지 · materials: 재질 이름 → 자리
-//  heightScale: 길이 배율에 곱하는 높이 배율 (바퀴가 휠하우스에 맞게)
+//  heightScale: 길이 배율에 곱하는 높이 배율 (바퀴가 휠하우스에 맞게) · target: 차체 길이 · 폭 (차종 외형 상자 안)
+//  palette: 팔레트 PNG 경로 또는 'embedded' (GLB 안 첫 이미지) · paletteSlot: 그 색 → 자리 (materials 에 있는 재질은 표가 먼저)
 const MODELS = {
   'sports-coupe': {
     src: 'kenney-car-kit/sedan-sports.glb', palette: 'kenney-car-kit/colormap.png', front: '+z', heightScale: 0.91,
@@ -72,6 +83,31 @@ const MODELS = {
     materials: { mat2: 'body', mat1: 'body', mat23: 'trim', mat17: 'trim', mat22: 'trim', mat25: 'light-head', mat14: 'light-tail', mat8: 'light-tail', mat15: 'secondary' },
     source: 'Nick Ladd "80s Car" (CC-BY 3.0) · poly.pizza/m/7tPSW5UYD20',
   },
+  // ---- 일상 차 (차종 기본 차체 · realCars CLASS_DEFAULT) ----
+  'city-sedan': {
+    src: 'poly-pizza/sedan-quaternius.glb', front: '+z', target: { length: 2.66, width: 1.5 },
+    wheel: (p) => /Wheel/.test(p.node),
+    materials: { Blue: 'body', Windows: 'glass', Black: 'trim', Grey: 'trim', Headlights: 'light-head', TailLights: 'light-tail' },
+    source: 'Quaternius "Car" (CC0) · poly.pizza/m/Cz6yDaUcM9',
+  },
+  'city-hatch': {
+    src: 'poly-pizza/hatchback-quaternius.glb', front: '+z', target: { length: 2.26, width: 1.46 },
+    wheel: (p) => /Wheel/.test(p.node),
+    materials: { LightBlue: 'body', Windows: 'glass', Black: 'trim', Grey: 'trim', Headlights: 'light-head', TailLights: 'light-tail', 'Material.007': 'secondary' },
+    source: 'Quaternius "Car" (CC0) · poly.pizza/m/unqqkULtRU',
+  },
+  'city-suv': {
+    src: 'poly-pizza/suv-quaternius.glb', front: '+z', target: { length: 2.62, width: 1.56 },
+    wheel: (p) => /Wheel/.test(p.node),
+    materials: { White: 'body', Windows: 'glass', Black: 'trim', Grey: 'trim', Headlights: 'light-head', TailLights: 'light-tail' },
+    source: 'Quaternius "SUV" (CC0) · poly.pizza/m/xsMtZhBkxL',
+  },
+  'city-roadster': {
+    src: 'poly-pizza/convertible-poly-by-google.glb', front: '+z', target: { length: 2.62, width: 1.5 },
+    wheel: (p) => /^Wheel/.test(p.node), palette: 'embedded', paletteSlot: roadsterSlot,
+    materials: { lambert6SG: 'glass' },
+    source: 'Poly by Google "Convertible" (CC-BY 3.0) · poly.pizza/m/4P4buLkUIjH',
+  },
 };
 
 const srgbToLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -85,8 +121,9 @@ function boxOf(positions) {
 }
 
 function build(name, cfg) {
-  const { json, prims } = readGlb(fs.readFileSync(path.join(SRC, cfg.src)));
-  const png = cfg.palette ? readPng(fs.readFileSync(path.join(SRC, cfg.palette))) : null;
+  const { json, prims, image } = readGlb(fs.readFileSync(path.join(SRC, cfg.src)));
+  const png = cfg.palette === 'embedded' ? readPng(image(0)) : cfg.palette ? readPng(fs.readFileSync(path.join(SRC, cfg.palette))) : null;
+  const T = cfg.target ?? TARGET, paletteSlot = cfg.paletteSlot ?? kenneySlot;
   // 앞이 -z 인 원본은 y 축으로 반 바퀴 (x · z 부호를 뒤집음)
   const flip = cfg.front === '-z' ? -1 : 1;
   for (const p of prims) for (let i = 0; i < p.positions.length; i += 3) { p.positions[i] *= flip; p.positions[i + 2] *= flip; p.normals[i] *= flip; p.normals[i + 2] *= flip; }
@@ -96,8 +133,8 @@ function build(name, cfg) {
 
   // ---- 1. 크기 ----
   const bb = boxOf(body.flatMap((p) => [...p.positions])), wbAll = boxOf(wheels.flatMap((p) => [...p.positions]));
-  const k = TARGET.length / (bb.max[2] - bb.min[2]);
-  const S = [k * Math.min(MAX_STRETCH, Math.max(1, TARGET.width / ((bb.max[0] - bb.min[0]) * k))), k * (cfg.heightScale ?? 1), k];
+  const k = T.length / (bb.max[2] - bb.min[2]);
+  const S = [k * Math.min(MAX_STRETCH, Math.max(1, T.width / ((bb.max[0] - bb.min[0]) * k))), k * (cfg.heightScale ?? 1), k];
   const cx = (bb.min[0] + bb.max[0]) / 2, cz = (bb.min[2] + bb.max[2]) / 2, gy = wbAll.min[1];
   const place = (x, y, z) => [(x - cx) * S[0], (y - gy) * S[1], (z - cz) * S[2]];
 
@@ -135,11 +172,11 @@ function build(name, cfg) {
     for (let t = 0; t < p.indices.length; t += 3) {
       const tri = [p.indices[t], p.indices[t + 1], p.indices[t + 2]];
       let name2, linear;
-      if (png) {
+      if (png && !cfg.materials?.[p.material]) {
         let u = 0, v = 0, y = 0;
         for (const i of tri) { u += p.uvs[i * 2] / 3; v += p.uvs[i * 2 + 1] / 3; y += (p.positions[i * 3 + 1] - gy) / 3; }
         const rgb = texel(u, v);
-        name2 = kenneySlot(rgb, y); linear = rgb.map(srgbToLinear);
+        name2 = paletteSlot(rgb, y); linear = rgb.map(srgbToLinear);
       } else {
         name2 = cfg.materials[p.material];
         if (!name2) throw new Error(`${name}: 재질 ${p.material} 의 자리가 없어요`);

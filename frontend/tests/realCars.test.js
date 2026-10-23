@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { REAL_CAR_MODELS, preloadRealCars, readRealCar, realChassis, registerRealCar, resetRealCars } from '../src/game/realCars.js';
+import { CLASS_DEFAULT, REAL_CAR_MODELS, preloadRealCars, readRealCar, realChassis, registerRealCar, resetRealCars } from '../src/game/realCars.js';
 import { CHASSIS, chassisOf, chassisTemplate, makeChassisBody, makeChassisModel } from '../src/game/vehicleChassis.js';
 import { instantiateVehicleModel, applyVehicleAppearance } from '../src/game/vehicleAppearance.js';
 
@@ -87,5 +87,18 @@ test('a supercar realModel picks its own body and wheel spots; unknown keys fall
     // 서버 모델 view(appearance.realModel) · 섬 카드(tpl.realModel) 둘 다 읽음
     assert.equal(chassisOf({ bodyClass: 'SPORTS', grade: { code: 'ELITE' }, appearance: { realModel: 'rosso-v12' } }).realModel, 'rosso-v12');
     assert.equal(chassisOf({ bodyClass: 'SPORTS', grade: 'ELITE', realModel: 'rosso-v12' }).realModel, 'rosso-v12');
+  } finally { resetRealCars(); }
+});
+
+test('every body class has a real default model; OPEN switches to it only once registered', async () => {
+  assert.deepEqual(Object.keys(CLASS_DEFAULT).sort(), ['KEI', 'OPEN', 'SEDAN', 'SPORTS', 'SUV']);
+  for (const key of Object.values(CLASS_DEFAULT)) assert.ok(REAL_CAR_MODELS[key], key);
+  resetRealCars();
+  try {
+    assert.ok(!makeChassisBody('OPEN', '#ff0000').userData.chassis.real, 'makeBody before preload');
+    registerRealCar('city-roadster', await parse('city-roadster'));
+    const body = makeChassisBody('OPEN', '#ff0000');
+    assert.equal(body.userData.chassis.realModel, 'city-roadster');
+    assert.equal(chassisTemplate('OPEN').attachment.wheelRadius, realChassis('OPEN').wheelRadius);
   } finally { resetRealCars(); }
 });

@@ -47,7 +47,9 @@ export function readGlb(buf) {
     for (const c of node.children ?? []) visit(c, at);
   };
   for (const r of json.scenes[json.scene ?? 0].nodes) visit(r);
-  return { json, prims };
+  // 안에 든 이미지(bufferView)의 바이트 · 팔레트 텍스처를 GLB 에 넣어 둔 모델용
+  const image = (k) => { const v = json.bufferViews[json.images[k].bufferView]; return Buffer.from(bin.buffer, bin.byteOffset + (v.byteOffset ?? 0), v.byteLength); };
+  return { json, prims, image };
 }
 
 /**
