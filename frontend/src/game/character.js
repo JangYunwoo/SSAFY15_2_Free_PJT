@@ -463,13 +463,14 @@ const tips = (a, k, ph) => (1 - Math.abs(Math.sin(k * (a - ph)))) ** 3;
 const lobes = (a, k, ph) => Math.abs(Math.cos(k * (a - ph))) ** 0.7;
 
 // front·side·back: 앞머리·옆머리·뒷머리가 끝나는 각도 (π 배수)
-// part·sweep: 깻잎머리 앞머리. 가르마(part 각도)에서는 이마가 드러나고, 양옆으로 갈수록 sweep 만큼 매끈하게 내려와 관자놀이를 덮음
+// part·sweep: 깻잎머리 앞머리. 가르마(part 각도, + = 오른쪽)에서는 이마가 드러나고, 반대쪽으로 갈수록 sweep 만큼
+//  한 번에 비스듬히 쓸려 내려와 눈썹 위·관자놀이를 덮음 (가운데가 솟는 물결 없이 매끈한 사선)
 // round: 앞머리·뒷머리 끝을 둥근 가닥으로 (들쭉날쭉 없이) · 귀 앞 옆머리도 뾰족하지 않게 둥글게
 function hairLine({ front, side, back, sideAt = [0.95, 1.3], backAt = [1.95, 2.45], tip = 0, k = 8.2, ph = 0.12, ragged = false, round = false, burn = 0, tipS = 0, tipB = 0, part = null, sweep = 0 }) {
   const end = round ? lobes : tips;
   return (a) => {
     const A = Math.abs(a), wS = sstep(...sideAt, A), wB = sstep(...backAt, A);
-    const f = part === null ? front : front + sweep * sstep(0, 0.62, Math.abs(a - part));
+    const f = part === null ? front : front + sweep * sstep(part, part - 1.3, a);
     let t = mix(mix(f, side, wS), back, wB) * PI;
     // 앞머리 끝 (ragged: 가운데가 길고 오른쪽으로 쓸리고 길이가 들쭉날쭉)
     const len = ragged ? (1 - 0.3 * (A / 1.1) ** 2) * (1 + 0.2 * a) * (round ? 1 : 0.72 + 0.28 * Math.sin(a * 17 + 0.6)) : 1;
@@ -493,12 +494,12 @@ const UP_OFF = hairOff({ top: 0.95, edgeF: 0.2, edgeS: 0.3 });
 const HAIR = {
   short: { line: hairLine({ front: 0.365, side: 0.53, back: 0.74, tip: 0.075, k: 5.6, ragged: true, round: true, burn: 0.07, tipB: 0.035 }), off: hairOff({ top: 1.15, edgeF: 0.2, edgeS: 0.34 }) },
   bob: {
-    line: hairLine({ front: 0.345, side: 0.73, back: 0.7, sideAt: BOB_SIDE, backAt: [2.0, 2.6], part: 0.14, sweep: 0.12 }), // 깻잎머리 앞머리
-    off: hairOff({ top: 0.95, edgeF: 0.22, edgeS: 0.7, sideAt: BOB_SIDE, pow: 2, bulge: 0.85, curl: 0.45, ridge: 0.07, k: 8 }),
+    line: hairLine({ front: 0.3, side: 0.73, back: 0.7, sideAt: BOB_SIDE, backAt: [2.0, 2.6], part: 0.5, sweep: 0.14 }), // 깻잎머리 앞머리
+    off: hairOff({ top: 0.95, edgeF: 0.22, edgeS: 0.7, sideAt: BOB_SIDE, pow: 2, bulge: 0.85, curl: 0.45, ridge: 0 }), // 결 없이 매끈하게
   },
   long: {
-    line: hairLine({ front: 0.345, side: 0.86, back: 0.9, sideAt: BOB_SIDE, backAt: [2.0, 2.6], part: 0.14, sweep: 0.12 }), // 깻잎머리 앞머리
-    off: hairOff({ top: 0.95, edgeF: 0.22, edgeS: 0.75, sideAt: BOB_SIDE, pow: 2, bulge: 0.6, curl: 0.15, ridge: 0.07, k: 8 }),
+    line: hairLine({ front: 0.3, side: 0.86, back: 0.9, sideAt: BOB_SIDE, backAt: [2.0, 2.6], part: 0.5, sweep: 0.14 }), // 깻잎머리 앞머리
+    off: hairOff({ top: 0.95, edgeF: 0.22, edgeS: 0.75, sideAt: BOB_SIDE, pow: 2, bulge: 0.6, curl: 0.15, ridge: 0 }),
   },
   ponytail: { line: UP_LINE, off: UP_OFF },
   buns: { line: UP_LINE, off: UP_OFF },
@@ -539,7 +540,7 @@ function hairCurtain() {
         const y = mix(y0, y1 + 3.4 * uu * uu, v), s = sstep(-4.5, -8.5, y);
         const rx = mix(6.0, 4.3, s), rz = mix(5.7, 3.3, s), c = mix(0, -2.4, s), A = mix(1.75, 1.35, s), a = mix(-A, A, u);
         const t = T * Math.sqrt(1 - uu ** 4) * (v > 0.8 ? Math.sqrt(Math.max(0, 1 - ((v - 0.8) / 0.2) ** 2)) : 1);
-        const d = outer ? t / 2 + 0.07 * Math.abs(Math.sin(a * 7)) * v : -t / 2;
+        const d = outer ? t / 2 : -t / 2;
         pos.push((rx + d) * Math.sin(a), y, c - (rz + d) * Math.cos(a));
       }
     }
@@ -780,7 +781,7 @@ export class Avatar {
     add(head, geo, hairInside(h), 0, hc, 0, 1);
     const [rx, , rz] = PROP.human.head3;
     if (st === 'bob') {
-      const pin = new THREE.Group(); pin.position.set(3.2 * this.s, (hc + 2.7) * this.s, 5.05 * this.s); pin.rotation.set(-0.45, 0.5, 0.5); head.add(pin);
+      const pin = new THREE.Group(); pin.position.set(3.25 * this.s, (hc + 4.1) * this.s, 4.35 * this.s); pin.rotation.set(-0.75, 0.6, 0.55); head.add(pin); // 가르마 옆 머리카락 위
       add(pin, cyl(1, 1, 8), look.ribbon || '#ff8fa3', 0, 0, 0, 0.17, 1.5, 0.17);
       add(pin, cyl(1, 1, 8), '#ffffff', 0.34, 0, 0, 0.17, 1.5, 0.17);
     } else if (st === 'long') {
