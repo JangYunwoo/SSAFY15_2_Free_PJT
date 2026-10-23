@@ -45,7 +45,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 메시지 모양은 README 의 "멀티플레이" 참고.
  */
 @Component
-public class Island {
+public class Island implements IslandPositions {
 
     private static final Logger log = LoggerFactory.getLogger(Island.class);
 
@@ -639,6 +639,18 @@ public class Island {
         for (Resident r : residents.values()) {
             if (r.joined && r.member != null && r.member.playerId().equals(playerId)) {
                 return new double[] {r.x, r.z};
+            }
+        }
+        return null;
+    }
+
+    /** 섬 지도 좌표를 쓰는 바깥(world · boat · train · tour · race:방) 위치. 가게 · 내 공간 · 미니게임 안은 다른 좌표계라 null */
+    @Override
+    public synchronized double[] outdoorPositionOf(UUID playerId) {
+        for (Resident r : residents.values()) {
+            if (r.joined && r.member != null && r.member.playerId().equals(playerId)) {
+                boolean inside = r.place.startsWith("shop:") || r.place.startsWith("space:") || r.place.startsWith("mini:");
+                return inside ? null : new double[] {r.x, r.z};
             }
         }
         return null;
