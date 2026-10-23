@@ -114,7 +114,7 @@ export function recommendStats(shape: DrawnShape | null): { stats: Stats; why: s
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
-// --- 저장 (4a 전까지 이 브라우저에만; 서버 racing_car_builds 와 같은 모양) ----------------
+// --- 저장 (이 브라우저 + 회원은 서버 racing_car_builds, 레이싱 센터가 맞춤) ----------------
 
 /** 티어 × 차 하나의 분배. carKey: 그린 차면 `drawn:<id>`, 아니면 `default`. */
 export interface CarBuild {
@@ -139,6 +139,11 @@ function readAll(): Record<string, CarBuild> {
 export function loadBuild(tier: TierId, carKey: string): CarBuild | null {
   const b = readAll()[`${tier}:${carKey}`];
   return b && isValidStats(b.stats) ? b : null;
+}
+
+/** 회원: 서버에 저장한 분배로 이 브라우저 저장을 덮어씀 (다른 기기에서 바꾼 것). */
+export function mergeBuilds(items: CarBuild[]): void {
+  for (const b of items) if (isValidStats(b.stats)) saveBuild(b);
 }
 
 export function saveBuild(build: CarBuild): void {

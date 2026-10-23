@@ -1,0 +1,167 @@
+package com.ssafy.seoulisland.racing.league;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.springframework.core.io.ClassPathResource;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 레이싱 리그 규칙 데이터 (shared/ — 프런트와 같은 파일, 서버는 기록 검증에 필요한 값만 읽는다).
+ *
+ * <ul>
+ * <li>racing-tiers.json: 티어 · 기록 검증 계수(record.minLapFactor · minSectorFactor)
+ * <li>racing-stats.json: 스탯 id · 한 스탯 범위 · 합계
+ * <li>racing-tracks/maps.json · refs.json: 티어별 실제 맵 · 맵 기준 랩타임 · 구간 이상 시간
+ * <li>racing-seed-pool/&lt;tier&gt;.json: 랭크에 쓸 수 있는 랜덤 맵 시드 · 기준 기록 (3a)
+ * </ul>
+ *
+ * 맵 생성기 · 레이싱 라인은 브라우저 TS 코드라 서버가 돌리지 않는다. 풀 밖 시드는 기록하지 않는다 (설계 5-2).
+ */
+public final class RacingLeagueData {
+
+    public static final List<String> TIERS = List.of("silver", "gold", "platinum", "diamond");
+    private static final Pattern RANDOM = Pattern.compile("^random-(silver|gold|platinum|diamond)-(\\d{1,9})$");
+    private static final Pattern DAILY = Pattern.compile("^daily-(silver|gold|platinum|diamond)-(\\d{4}-\\d{2}-\\d{2})$");
+
+    /** 맵 기준 기록: 티어 기본 차(스탯 40씩) 이상 랩타임 · 구간마다 이상 시간. */
+    public record Ref(String mapId, BigDecimal refLap, List<BigDecimal> sectorMin) {
+        public int sectors() {
+            return sectorMin.size();
+        }
+    }
+
+    public record TierRule(String id, int laps, BigDecimal minLapFactor, BigDecimal minSectorFactor) {
+    }
+
+    public record StatRule(List<String> ids, int min, int max, int total) {
+    }
+
+    private static final Map<String, TierRule> TIER_RULES;
+    private static final StatRule STATS;
+    /** 티어 → 맵 id → 기준 기록 (실제 맵). */
+    private static final Map<String, Map<String, Ref>> REAL;
+    /** 티어 → 풀 순서대로 시드 기준 기록 · 시드 → 기준 기록. */
+    private static final Map<String, List<Long>> POOL_ORDER;
+    private static final Map<String, Map<Long, Ref>> POOL;
+
+    static {
+        JsonNode tiers = read("racing-tiers.json");
+        Map<String, TierRule> rules = new LinkedHashMap<>();
+        for (JsonNode t : tiers.path("tiers")) {
+            JsonNode rec = t.path("record");
+            rules.put(t.path("id").asString(), new TierRule(t.path("id").asString(), t.path("laps").asInt(),
+                    rec.path("minLapFactor").decimalValue(), rec.path("minSectorFactor").decimalValue()));
+        }
+        if (!rules.keySet().containsAll(TIERS)) throw new IllegalStateException("racing-tiers.json: missing tier");
+        for (TierRule r : rules.values())
+            if (r.minLapFactor().signum() <= 0 || r.minSectorFactor().signum() <= 0)
+                throw new IllegalStateException("racing-tiers.json: record factors for " + r.id());
+        TIER_RULES = Collections.unmodifiableMap(rules);
+
+        JsonNode stats = read("racing-stats.json");
+        List<String> ids = new ArrayList<>();
+        for (JsonNode s : stats.path("stats")) ids.add(s.path("id").asString());
+        STATS = new StatRule(List.copyOf(ids), stats.path("min").asInt(), stats.path("max").asInt(), stats.path("total").asInt());
+
+        JsonNode maps = read("racing-tracks/maps.json").path("tiers");
+        JsonNode refs = read("racing-tracks/refs.json").path("tiers");
+        Map<String, Map<String, Ref>> real = new HashMap<>();
+        Map<String, List<Long>> order = new HashMap<>();
+        Map<String, Map<Long, Ref>> pool = new HashMap<>();
+        for (String tier : TIERS) {
+            Map<String, Ref> byId = new LinkedHashMap<>();
+            for (JsonNode id : maps.path(tier)) {
+                JsonNode r = refs.path(tier).path(id.asString());
+                if (r.isMissingNode()) throw new IllegalStateException("refs.json: no " + tier + "/" + id.asString());
+                byId.put(id.asString(), ref(id.asString(), r));
+            }
+            real.put(tier, Collections.unmodifiableMap(byId));
+            List<Long> seeds = new ArrayList<>();
+            Map<Long, Ref> bySeed = new HashMap<>();
+            for (JsonNode s : read("racing-seed-pool/" + tier + ".json").path("seeds")) {
+                long seed = s.path("seed").asLong();
+                seeds.add(seed);
+                bySeed.put(seed, ref("random-" + tier + "-" + seed, s));
+            }
+            if (seeds.isEmpty()) throw new IllegalStateException("seed pool empty: " + tier);
+            order.put(tier, List.copyOf(seeds));
+            pool.put(tier, Collections.unmodifiableMap(bySeed));
+        }
+        REAL = Collections.unmodifiableMap(real);
+        POOL_ORDER = Collections.unmodifiableMap(order);
+        POOL = Collections.unmodifiableMap(pool);
+    }
+
+    private RacingLeagueData() {
+    }
+
+    private static Ref ref(String mapId, JsonNode r) {
+        List<BigDecimal> sectors = new ArrayList<>();
+        for (JsonNode x : r.path("sectorMin")) sectors.add(x.decimalValue());
+        BigDecimal lap = r.path("refLap").decimalValue();
+        if (lap.signum() <= 0 || sectors.isEmpty()) throw new IllegalStateException("bad reference: " + mapId);
+        return new Ref(mapId, lap, List.copyOf(sectors));
+    }
+
+    private static JsonNode read(String path) {
+        try (InputStream in = new ClassPathResource(path).getInputStream()) {
+            return JsonMapper.builder().build().readTree(in);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    public static TierRule tier(String id) {
+        return id == null ? null : TIER_RULES.get(id);
+    }
+
+    public static StatRule stats() {
+        return STATS;
+    }
+
+    /**
+     * 기록할 수 있는 맵이면 기준 기록, 아니면 null.
+     * 실제 맵은 그 티어 목록 안, 랜덤 맵은 그 티어 시드 풀 안, 오늘의 서킷은 오늘 · 어제(한국 날짜, 자정을 걸친 판) 만.
+     */
+    public static Ref resolve(String tier, String mapId, LocalDate todayKst) {
+        if (tier == null || mapId == null || !REAL.containsKey(tier)) return null;
+        Ref real = REAL.get(tier).get(mapId);
+        if (real != null) return real;
+        Matcher m = RANDOM.matcher(mapId);
+        if (m.matches()) return m.group(1).equals(tier) ? POOL.get(tier).get(Long.parseLong(m.group(2))) : null;
+        m = DAILY.matcher(mapId);
+        if (m.matches() && m.group(1).equals(tier)) {
+            String date = m.group(2);
+            if (!date.equals(todayKst.toString()) && !date.equals(todayKst.minusDays(1).toString())) return null;
+            List<Long> seeds = POOL_ORDER.get(tier);
+            Ref r = POOL.get(tier).get(seeds.get(dailyPoolIndex(date, tier, seeds.size())));
+            return new Ref(mapId, r.refLap(), r.sectorMin());
+        }
+        return null;
+    }
+
+    /** 프런트 TrackGenerator.dailyPoolIndex 와 같은 값 (FNV-1a 32비트, UTF-16 코드 단위). */
+    static int dailyPoolIndex(String date, String tier, int count) {
+        return (int) (hashString("daily:" + date + ":" + tier) % count);
+    }
+
+    static long hashString(String s) {
+        int h = 0x811c9dc5;
+        for (int i = 0; i < s.length(); i++) h = (h ^ s.charAt(i)) * 0x01000193;
+        return Integer.toUnsignedLong(h);
+    }
+}

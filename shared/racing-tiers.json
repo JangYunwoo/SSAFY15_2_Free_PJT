@@ -12,7 +12,8 @@
       "assistOptional": false,
       "topSpeedKmh": 90,
       "laps": 3,
-      "drift": true
+      "drift": true,
+      "record": { "minLapFactor": 0.8, "minSectorFactor": 0.65 }
     },
     {
       "id": "gold",
@@ -25,7 +26,8 @@
       "assistOptional": false,
       "topSpeedKmh": 180,
       "laps": 3,
-      "drift": false
+      "drift": false,
+      "record": { "minLapFactor": 0.85, "minSectorFactor": 0.7 }
     },
     {
       "id": "platinum",
@@ -38,7 +40,8 @@
       "assistOptional": false,
       "topSpeedKmh": 280,
       "laps": 3,
-      "drift": false
+      "drift": false,
+      "record": { "minLapFactor": 0.85, "minSectorFactor": 0.7 }
     },
     {
       "id": "diamond",
@@ -51,7 +54,9 @@
       "assistOptional": true,
       "topSpeedKmh": 340,
       "laps": 3,
-      "drift": false
+      "drift": false,
+      "record": { "minLapFactor": 0.85, "minSectorFactor": 0.7 }
     }
-  ]
+  ],
+  "_record": "record = 기록 서버(4a) 검증 계수: 최소 랩 = 맵 기준 랩(티어 기본 차 이상 랩타임) × minLapFactor, 최소 구간 = 기준 구간 × minSectorFactor. 스탯 최대 ±8% · 실버 드리프트 부스트 · 측정 오차를 넉넉히 봐 준다."
 }

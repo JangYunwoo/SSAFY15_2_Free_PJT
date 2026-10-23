@@ -75,6 +75,10 @@ export interface RaceResult {
   position: number;
   rows: { name: string; time: string; isPlayer: boolean }[];
   bestLap: string | null;
+  /** 기록 서버(4a)용: 내 차가 결승선을 지났는지 · 경기 시간(s) · 구간을 지난 경기 시각(지난 순서). 연습은 비어 있음. */
+  finished: boolean;
+  finishTime: number | null;
+  sectorTimes: number[];
 }
 
 /** Input used while cars wait on the grid. */
@@ -381,12 +385,16 @@ export class RacingSession {
   result(): RaceResult {
     const bestLap = this.lapTimer.best === null ? null : formatLapTime(this.lapTimer.best);
     const race = this.race;
-    if (!race) return { position: 0, rows: [], bestLap };
+    if (!race) return { position: 0, rows: [], bestLap, finished: false, finishTime: null, sectorTimes: [] };
     const standings = race.standings();
+    const me = race.player!;
     return {
-      position: standings.indexOf(race.player!) + 1,
+      position: standings.indexOf(me) + 1,
       rows: standings.map((r) => ({ name: r.name, time: r.finished ? formatLapTime(race.resultTime(r)) : '주행 중', isPlayer: r.isPlayer })),
       bestLap,
+      finished: me.finished,
+      finishTime: me.finished ? me.finishTime : null,
+      sectorTimes: [...(me.sectorTimes ?? [])],
     };
   }
 
