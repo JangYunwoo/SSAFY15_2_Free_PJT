@@ -18,6 +18,8 @@
     "@mediapipe/tasks-vision": "1.1.1",
     "cannon-es": "^0.20.0",
     "livekit-client": "2.23.0",
+    "n8ao": "2.0.1",
+    "postprocessing": "6.39.5",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "three": "0.186.1",

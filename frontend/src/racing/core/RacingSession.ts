@@ -1,0 +1,547 @@
+import * as THREE from 'three';
+import '../racing.css';
+import { AudioSystem } from '../audio/AudioSystem';
+import { CarAudio, EngineVoice } from '../audio/EngineSound';
+import { CAMERA_LABELS, CAMERA_MODES, FollowCamera, type CameraMode } from '../camera/FollowCamera';
+import { GamepadInput } from '../input/GamepadInput';
+import { InputManager } from '../input/InputManager';
+import { KeyboardInput } from '../input/KeyboardInput';
+import type { VehicleInput } from '../input/VehicleInput';
+import { DynamicResolution } from '../performance/DynamicResolution';
+import { PerformanceMonitor } from '../performance/PerformanceMonitor';
+import { detectTier, QUALITY, setQuality, TIER_DEFAULTS } from '../performance/Quality';
+import { QualityGovernor } from '../performance/QualityGovernor';
+import { PhysicsWorld } from '../physics/PhysicsWorld';
+import { isTouchDevice } from '../platform';
+import { AIDriver } from '../race/AIDriver';
+import { LapTimer } from '../race/LapTimer';
+import { RaceManager, type Racer } from '../race/RaceManager';
+import { PostFx } from '../render/PostFx';
+import { driveSettings } from '../ui/DriveSettings';
+import { HUD } from '../ui/HUD';
+import { Minimap } from '../ui/Minimap';
+import type { TouchControls } from '../ui/TouchControls';
+import { findCar, opponentsFor, type CarDefinition } from '../vehicle/cars';
+import { liveryFor } from '../vehicle/cars/F1Livery';
+import { F1_MODEL_CREDIT, f1ModelReady, GltfF1Visual, loadF1Model } from '../vehicle/cars/GltfF1Visual';
+import { Vehicle } from '../vehicle/Vehicle';
+import { Environment } from '../world/Environment';
+import { RacingLine } from '../world/RacingLine';
+import { racingLineFor } from '../world/RacingLineOptimizer';
+import { themeFor } from '../world/themes';
+import { ProceduralTrack, type Surface } from '../world/Track';
+import type { TrackLayout } from '../world/TrackLayout';
+import { findTrack } from '../world/tracks';
+import { GameLoop } from './GameLoop';
+
+/**
+ * 레이싱 리그 화면 한 판: F1 레포 `core/Game.ts` 를 서울섬용으로 줄인 것.
+ *
+ * - 렌더러 · 캔버스 · HUD · 입력 · 소리를 스스로 만들고 `dispose()` 에서 전부 정리한다
+ *   (전역 키 리스너는 세션이 살아 있을 때만, `location.href` 이동 없음 — 나가기는 `onExit`).
+ * - 모든 DOM 은 `container` 안의 `.racing-root` 하나에 들어간다(섬 CSS 와 안 섞임).
+ * - 아직 없는 것: 피트 · 세이프티카 · 페널티 · 날씨 · 파편 · 포디움 · 시즌(F1 레포 기능, 필요하면 나중 단계에서).
+ */
+export interface RacingSessionOptions {
+  /** 서킷 id (`world/tracks`), 예: 'monza'. */
+  trackId: string;
+  carId?: string;
+  /** AI 상대 수 (0 = 혼자 연습). */
+  ai?: number;
+  laps?: number;
+  /** Esc · 일시정지 메뉴 "나가기". */
+  onExit?: () => void;
+}
+
+/** Input used while cars wait on the grid. */
+const HOLD: VehicleInput = { throttle: 0, brake: 1, steer: 0, handbrake: 1 };
+const FLIP_RESET_DELAY = 2.5;
+const OUT_OF_BOUNDS_DELAY = 0.5;
+const PLAYER_DOT = 0xffd23f;
+const PHYSICS_DT = 1 / 60;
+
+/** Arcade surface model: grip multiplier and extra deceleration (m/s²). (F1 레포 Game.ts 와 같음) */
+const SURFACES: Record<Surface, { grip: number; drag: number }> = {
+  asphalt: { grip: 1, drag: 0 },
+  kerb: { grip: 0.95, drag: 0.3 },
+  grass: { grip: 0.32, drag: 1.2 },
+  gravel: { grip: 0.4, drag: 6.5 },
+};
+
+/** 0b 기본 주행 보조: F1 레포 '초보' 난이도 값 (티어별 보조는 2a). */
+const ASSISTS = { abs: true, steerPriority: 0.85, tractionControl: 1, stability: 1 };
+
+/** Racing assets live under public/racing/ (models, audio, hdri). */
+const assetBase = (): string => `${import.meta.env.BASE_URL}racing/`;
+
+export class RacingSession {
+  readonly root: HTMLDivElement;
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly perf = new PerformanceMonitor();
+  readonly input = new InputManager();
+  readonly followCamera: FollowCamera;
+  readonly environment: Environment;
+  readonly player: Vehicle;
+  readonly vehicles: Vehicle[] = [];
+  readonly race: RaceManager | null = null;
+  readonly lapTimer: LapTimer;
+  readonly racingLine: RacingLine;
+  readonly loop: GameLoop;
+
+  private readonly hud: HUD;
+  private readonly minimap: Minimap;
+  private readonly lines = new Map<string, RacingLine>();
+  private readonly carOf = new Map<Vehicle, CarDefinition>();
+  private readonly dynamicResolution: DynamicResolution | null;
+  private readonly qualityGovernor: QualityGovernor | null = null;
+  private postFx: PostFx | null = null;
+  private readonly audio: AudioSystem;
+  private carAudio: CarAudio | null = null;
+  private readonly voices = new Map<Vehicle, EngineVoice>();
+  private touch: TouchControls | null = null;
+  private readonly aiTimers = new Map<Vehicle, { flip: number; out: number }>();
+  private flippedTime = 0;
+  private outTime = 0;
+  private lapEvent: 'lap' | 'best' | null = null;
+  private readonly unwatchDrive: () => void;
+  private readonly resizeObserver: ResizeObserver;
+  private disposed = false;
+  private readonly _camDir = new THREE.Vector3();
+  private _minimapCars: { position: THREE.Vector3; color: number; isPlayer: boolean }[] | null = null;
+
+  private constructor(
+    container: HTMLElement,
+    readonly physics: PhysicsWorld,
+    readonly car: CarDefinition,
+    readonly track: ProceduralTrack,
+    layout: TrackLayout,
+    private readonly opts: RacingSessionOptions,
+    private readonly isTouch: boolean,
+  ) {
+    const tier = detectTier(window.location.search);
+    setQuality(tier);
+    const gfx = TIER_DEFAULTS[tier];
+
+    const root = (this.root = document.createElement('div'));
+    root.className = 'racing-root';
+    container.append(root);
+
+    // --- renderer -----------------------------------------------------
+    this.renderer = new THREE.WebGLRenderer({ antialias: gfx.antialias && !gfx.postfx, powerPreference: 'high-performance' });
+    const pixelRatio = Math.min(window.devicePixelRatio, gfx.pixelRatio);
+    this.renderer.setPixelRatio(pixelRatio);
+    this.renderer.setSize(root.clientWidth || window.innerWidth, root.clientHeight || window.innerHeight);
+    this.renderer.shadowMap.enabled = gfx.shadows;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    const theme = themeFor(layout.id);
+    this.renderer.toneMappingExposure = theme.exposure;
+    this.renderer.domElement.className = 'racing-canvas';
+    root.append(this.renderer.domElement);
+    this.dynamicResolution = new DynamicResolution(this.renderer, pixelRatio);
+
+    // --- world --------------------------------------------------------
+    this.environment = new Environment(this.scene, { shadows: gfx.shadows, shadowMapSize: gfx.shadowMapSize, theme });
+    this.scene.add(this.track.root);
+    const linePath = layout.minTimeLine ?? racingLineFor(track);
+    this.racingLine = this.lineFor(car, linePath);
+    this.racingLine.mesh.visible = false;
+    this.scene.add(this.racingLine.mesh);
+    this.lapTimer = new LapTimer(track.getCenterline().length, track.spawnIndex, `racing:best:${car.id}:${opts.trackId}`);
+
+    // --- player + opponents ---------------------------------------------
+    const opponents = Math.max(0, Math.min(19, Math.round(opts.ai ?? 0)));
+    const total = opponents + 1;
+    const playerSlot = Math.floor(total / 2);
+    const playerPose = opponents > 0 ? track.gridPose(playerSlot) : track.getSpawnPose();
+    this.player = new Vehicle(physics, car.physics, car.createVisual(undefined, 0), playerPose, car.gearbox);
+    this.scene.add(this.player.object3D);
+    this.vehicles.push(this.player);
+    const ph = this.player.physics;
+    ph.steerPriority = ASSISTS.steerPriority;
+    ph.tractionControl = ASSISTS.tractionControl;
+    ph.stability = ASSISTS.stability;
+
+    if (opponents > 0) {
+      const rivals = opponentsFor(car, opponents).sort((a, b) => b.stats.pi - a.stats.pi);
+      const racers: Racer[] = [];
+      let k = 0;
+      for (let slot = 0; slot < total; slot++) {
+        if (slot === playerSlot) {
+          racers.push(racer('YOU', this.player, null, true, colorOf(car)));
+          continue;
+        }
+        const def = rivals[k++];
+        const v = new Vehicle(physics, def.physics, def.createVisual(undefined, def.id === car.id ? 1 : 0), track.gridPose(slot), def.gearbox);
+        this.scene.add(v.object3D);
+        this.vehicles.push(v);
+        this.carOf.set(v, def);
+        const r = Math.sin(slot * 12.9898) * 43758.5453;
+        const rand = r - Math.floor(r);
+        const ai = new AIDriver(v, this.lineFor(def, linePath), track, {
+          pace: 0.97 - (slot / total) * 0.07 + (rand - 0.5) * 0.04,
+          lane: (rand - 0.5) * 2.4,
+          aggression: rand,
+        });
+        racers.push(racer(def.spec.brand.slice(0, 3).toUpperCase(), v, ai, false, colorOf(def)));
+      }
+      this.race = new RaceManager(track, racers, Math.max(1, Math.round(opts.laps ?? 3)));
+    }
+
+    const probe = new THREE.Vector3();
+    const surfaceAt = (x: number, z: number, y = 0) => SURFACES[track.surfaceAt(probe.set(x, y, z))];
+    for (const v of this.vehicles) {
+      v.physics.surfaceAt = surfaceAt;
+      v.physics.aeroInAir = track.elevated;
+    }
+
+    // --- input / camera / ui -----------------------------------------
+    this.input.add(new KeyboardInput()).add(new GamepadInput());
+    this.followCamera = new FollowCamera(this.aspect(), { distance: car.physics.halfExtents.z * 2 + 2.6 });
+    this.followCamera.setTrack(track.getCenterline(), track.getRights(), (p) => {
+      const s = track.surfaceAt(p);
+      return s === 'asphalt' || s === 'kerb';
+    });
+    try {
+      const saved = localStorage.getItem('racing:camera') as CameraMode | null;
+      if (saved && CAMERA_MODES.includes(saved)) this.followCamera.setMode(saved);
+    } catch {
+      /* storage blocked: default view */
+    }
+    this.player.render(1);
+    this.followCamera.snap(this.player.object3D);
+    if (gfx.postfx) this.postFx = new PostFx(this.renderer, this.scene, this.followCamera.camera);
+    this.qualityGovernor = new QualityGovernor(
+      this.dynamicResolution,
+      [
+        () => {
+          if (!this.environment.sun.castShadow) return null;
+          this.environment.sun.castShadow = false;
+          this.renderer.shadowMap.enabled = false;
+          return '그림자 끔';
+        },
+        () => {
+          if (!this.postFx) return null;
+          this.postFx.dispose();
+          this.postFx = null;
+          return '후처리 효과 끔';
+        },
+        () => {
+          if (QUALITY.viewDistance <= 0.36) return null;
+          QUALITY.viewDistance = Math.max(0.35, QUALITY.viewDistance * 0.7);
+          QUALITY.carDetail = Math.max(25, QUALITY.carDetail * 0.7);
+          return '시야 거리 줄임';
+        },
+        () => (this.dynamicResolution?.lowerFloor() ? '해상도 낮춤' : null),
+      ],
+      (label) => this.hud.toast(`그래픽 자동 조절: ${label}`),
+    );
+
+    const credits = [layout.attribution, f1ModelReady() && this.vehicles.some((v) => v.visual instanceof GltfF1Visual) ? F1_MODEL_CREDIT : ''];
+    this.hud = new HUD(track.name, credits.filter(Boolean).join(' · '), root);
+    this.minimap = new Minimap(track.getCenterline(), root);
+    this.unwatchDrive = driveSettings.watch((s) => {
+      this.player.physics.brakeAssist = s.brakeAssist || ASSISTS.abs;
+    });
+
+    this.audio = new AudioSystem();
+    this.audio.onReady((ctx, master, assets) => {
+      if (this.disposed) return;
+      this.carAudio = new CarAudio(ctx, master, car.engine, assets);
+      if (!assets.engineLoop) return;
+      for (const v of this.vehicles) if (v !== this.player) this.voices.set(v, new EngineVoice(ctx, master, (this.carOf.get(v) ?? car).engine, assets));
+    });
+
+    this.loop = new GameLoop(
+      {
+        fixedUpdate: (dt) => this.fixedUpdate(dt),
+        update: (dt, alpha) => this.update(dt, alpha),
+        render: () => this.render(),
+      },
+      PHYSICS_DT,
+    );
+
+    this.resizeObserver = new ResizeObserver(this.onResize);
+    this.resizeObserver.observe(root);
+    window.addEventListener('keydown', this.onKeyDown);
+  }
+
+  /** Loads the circuit, physics WASM and car model, then builds the session (not started yet). */
+  static async create(container: HTMLElement, opts: RacingSessionOptions): Promise<RacingSession> {
+    const entry = findTrack(opts.trackId);
+    const car = findCar(opts.carId ?? 'f1-ferrari');
+    const [layout, physics] = await Promise.all([
+      entry.load(),
+      PhysicsWorld.create(PHYSICS_DT),
+      car.cls === 'formula' ? loadF1Model(assetBase()).catch((e) => console.warn('F1 model failed', e)) : null,
+    ]);
+    const track = new ProceduralTrack(physics, layout, { treesPerKm: 0, scenery: layout.scenery });
+    const session = new RacingSession(container, physics, car, track, layout, opts, isTouchDevice());
+    if (session.isTouch) {
+      const { TouchControls } = await import('../ui/TouchControls');
+      if (!session.disposed) {
+        session.touch = new TouchControls({
+          root: session.root,
+          setPaused: (p) => session.setPaused(p),
+          playerLocked: () => session.player.physics.wheels.slice(0, 2).some((w) => w.locked),
+          exit: () => session.exit(),
+        });
+        session.input.add(session.touch.input);
+      }
+    }
+    return session;
+  }
+
+  /** Compiles shaders behind the loading screen (first-draw stalls otherwise). */
+  async prepare(): Promise<void> {
+    this.environment.placeholderEnvironment(this.renderer);
+    this.renderer.setRenderTarget(this.postFx?.sceneTarget ?? null);
+    try {
+      await this.renderer.compileAsync(this.scene, this.followCamera.camera);
+    } finally {
+      this.renderer.setRenderTarget(null);
+    }
+    this.render();
+  }
+
+  start(): void {
+    this.loop.start();
+    this.environment.loadSky(assetBase(), this.renderer).catch((e) => console.warn('HDRI sky failed', e));
+  }
+
+  setPaused(paused: boolean): void {
+    if (paused) {
+      this.loop.stop();
+      void this.audio.ctx?.suspend();
+    } else {
+      this.loop.start();
+      void this.audio.ctx?.resume();
+    }
+  }
+
+  /** Leave the race (Esc / pause menu): the owner decides what comes next and calls dispose(). */
+  exit(): void {
+    if (this.opts.onExit) this.opts.onExit();
+    else this.dispose();
+  }
+
+  /** Everything the session made: loop, listeners, audio, DOM, GPU resources, physics world. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.loop.stop();
+    window.removeEventListener('keydown', this.onKeyDown);
+    this.resizeObserver.disconnect();
+    this.unwatchDrive();
+    this.touch?.dispose();
+    this.carAudio?.dispose();
+    for (const voice of this.voices.values()) voice.dispose();
+    this.audio.dispose();
+    this.input.dispose();
+    for (const v of this.vehicles) v.dispose();
+    this.track.dispose();
+    for (const line of this.lines.values()) line.dispose();
+    this.environment.dispose();
+    this.hud.dispose();
+    this.minimap.dispose();
+    this.postFx?.dispose();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.physics.events.free();
+    this.physics.world.free();
+    this.root.remove();
+  }
+
+  // --------------------------------------------------------------------
+
+  private aspect(): number {
+    const w = this.root.clientWidth || window.innerWidth;
+    const h = this.root.clientHeight || window.innerHeight;
+    return w / h;
+  }
+
+  /** Racing line + speed profile for one car model (shared path, per-car speeds). */
+  private lineFor(def: CarDefinition, path: [number, number][]): RacingLine {
+    let line = this.lines.get(def.id);
+    if (!line) this.lines.set(def.id, (line = new RacingLine(path, def.physics, { heights: this.track.heightsFor(path) })));
+    return line;
+  }
+
+  private get minimapCars() {
+    this._minimapCars ??= this.race
+      ? this.race.racers.map((r) => ({ position: r.vehicle.position, color: r.isPlayer ? PLAYER_DOT : r.color, isPlayer: r.isPlayer }))
+      : [{ position: this.player.position, color: PLAYER_DOT, isPlayer: true }];
+    return this._minimapCars;
+  }
+
+  private resetPlayer(toSpawn = false): void {
+    this.player.teleport(toSpawn ? this.track.getSpawnPose() : this.track.getResetPose(this.player.position));
+    this.lapTimer.invalidate();
+    this.player.render(1);
+    this.followCamera.snap(this.player.object3D);
+    this.flippedTime = 0;
+    this.outTime = 0;
+    const me = this.race?.player;
+    if (me) this.race!.resync(me);
+  }
+
+  private fixedUpdate(dt: number): void {
+    this.perf.beginSection();
+    const { input, actions } = this.input.poll();
+    if (actions.includes('reset')) this.resetPlayer();
+    if (actions.includes('overtake')) {
+      const ers = this.player.ers;
+      if (ers.activateOvertake()) this.hud.toast('오버테이크 모드: 전기 출력 추가');
+      else this.hud.toast(ers.overtakeLeft ? '오버테이크 모드: 앞차와 1초 이내일 때' : '오버테이크 모드는 한 바퀴에 한 번');
+    }
+    const frozen = this.race?.frozen ?? false;
+    this.player.fixedUpdate(frozen ? HOLD : input, dt);
+    if (this.race) {
+      for (const r of this.race.racers) if (r.ai) r.vehicle.fixedUpdate(frozen ? HOLD : r.ai.update(dt, this.vehicles), dt);
+    }
+    this.physics.step();
+    for (const v of this.vehicles) v.snapshot();
+    if (this.race) {
+      this.recoverAI(dt);
+      this.race.update(dt);
+    }
+
+    if (this.player.position.y < this.track.bounds.min.y - 10) this.resetPlayer(true);
+    this.outTime = this.track.isOutOfBounds(this.player.position) ? this.outTime + dt : 0;
+    if (this.outTime > OUT_OF_BOUNDS_DELAY) this.resetPlayer();
+    if (this.player.isFlipped() && this.player.physics.speed < 3) {
+      this.flippedTime += dt;
+      if (this.flippedTime > FLIP_RESET_DELAY) this.resetPlayer();
+    } else this.flippedTime = 0;
+
+    if (!frozen) this.lapTimer.update(this.track.nearestIndex(this.player.position), dt);
+    if (this.lapTimer.event) this.lapEvent = this.lapTimer.event;
+    this.perf.endPhysics();
+  }
+
+  /** AI cars that are flipped, off the world or stuck go back on track. */
+  private recoverAI(dt: number): void {
+    for (const r of this.race!.racers) {
+      if (!r.ai) continue;
+      const v = r.vehicle;
+      let t = this.aiTimers.get(v);
+      if (!t) this.aiTimers.set(v, (t = { flip: 0, out: 0 }));
+      t.flip = v.isFlipped() && v.physics.speed < 3 ? t.flip + dt : 0;
+      t.out = this.track.isOutOfBounds(v.position) ? t.out + dt : 0;
+      if (t.flip > FLIP_RESET_DELAY || t.out > OUT_OF_BOUNDS_DELAY || v.position.y < this.track.bounds.min.y - 10 || r.ai.unstuckCount >= 3) {
+        v.teleport(this.track.getResetPose(v.position));
+        r.ai.resetState();
+        r.ai.unstuckCount = 0;
+        t.flip = t.out = 0;
+        this.race!.resync(r);
+      }
+    }
+  }
+
+  private update(frameDt: number, alpha: number): void {
+    this.perf.beginFrame();
+    this.dynamicResolution?.update(this.perf.snapshot);
+    this.qualityGovernor?.update(this.perf.snapshot);
+    this.perf.snapshot.pixelRatio = this.renderer.getPixelRatio();
+    for (const v of this.vehicles) v.render(alpha);
+    const cam = this.followCamera.camera.position;
+    const detail = QUALITY.carDetail * QUALITY.carDetail;
+    for (const v of this.vehicles) v.visual.setDetail?.(v.object3D.position.distanceToSquared(cam) < detail);
+    this.followCamera.update(this.player.object3D, this.player.physics.forwardSpeed / this.player.config.maxSpeed, frameDt);
+    this.environment.update(this.player.object3D.position);
+    this.track.update(performance.now() / 1000, cam);
+    this.minimap.update(this.minimapCars);
+    this.racingLine.update(this.player.object3D.position, this.player.physics.forwardSpeed);
+    this.hud.updateLaps(this.lapTimer, this.lapEvent);
+    this.lapEvent = null;
+    if (this.race) this.hud.updateRace(this.race);
+    const gearbox = this.player.gearbox;
+    this.hud.update(this.perf.snapshot, {
+      speedKmh: this.player.speedKmh,
+      gear: gearbox ? gearbox.label : '',
+      rpmRatio: gearbox ? gearbox.rpmRatio : 0,
+      input: this.input.activeSource,
+      ers: this.player.config.mgukPower > 0
+        ? {
+            charge: this.player.ers.charge,
+            power: this.player.ers.power,
+            straight: this.player.aeroMode > 0.5,
+            overtake: this.player.ers.overtakeActive ? 'active' : this.player.ers.overtakeAvailable ? 'ready' : null,
+          }
+        : undefined,
+      tow: 1 - this.player.physics.wake.drag,
+      dirty: 1 - (this.player.physics.wake.front + this.player.physics.wake.rear) / 2,
+    });
+    if (this.carAudio && gearbox && this.audio.running) {
+      this.carAudio.update(
+        { rpmRatio: gearbox.rpmRatio, throttle: this.player.throttle, speed: this.player.physics.speed, slip: this.player.physics.maxSlip, shifting: gearbox.shiftTimer > 0 },
+        frameDt,
+      );
+      this.updateVoices();
+    }
+  }
+
+  /** Listener = camera; opponents' engines are positioned in 3D. */
+  private updateVoices(): void {
+    const ctx = this.audio.ctx;
+    if (!ctx || this.voices.size === 0) return;
+    const cam = this.followCamera.camera;
+    const l = ctx.listener;
+    cam.getWorldDirection(this._camDir);
+    if (l.positionX) {
+      l.positionX.value = cam.position.x;
+      l.positionY.value = cam.position.y;
+      l.positionZ.value = cam.position.z;
+      l.forwardX.value = this._camDir.x;
+      l.forwardY.value = this._camDir.y;
+      l.forwardZ.value = this._camDir.z;
+      l.upX.value = 0;
+      l.upY.value = 1;
+      l.upZ.value = 0;
+    }
+    for (const [v, voice] of this.voices) {
+      const p = v.object3D.position;
+      voice.update(p.x, p.y, p.z, v.gearbox?.rpmRatio ?? 0.3, v.throttle);
+    }
+  }
+
+  private render(): void {
+    this.perf.beginSection();
+    if (this.postFx) this.postFx.render(0);
+    else this.renderer.render(this.scene, this.followCamera.camera);
+    this.perf.endRender(this.renderer.info);
+  }
+
+  private onKeyDown = (e: KeyboardEvent): void => {
+    if (e.code === 'Escape') this.exit();
+    if (e.code === 'KeyL' && !e.repeat) this.racingLine.mesh.visible = !this.racingLine.mesh.visible;
+    if (e.code === 'KeyK' && !e.repeat) this.hud.toast(`카메라 흔들림: ${this.followCamera.cycleShake()}`);
+    if (e.code === 'KeyC' && !e.repeat) {
+      const mode = this.followCamera.cycleMode();
+      this.hud.toast(`시점: ${CAMERA_LABELS[mode]}`);
+      try {
+        localStorage.setItem('racing:camera', mode);
+      } catch {
+        /* not remembered */
+      }
+    }
+  };
+
+  private onResize = (): void => {
+    const w = this.root.clientWidth;
+    const h = this.root.clientHeight;
+    if (!w || !h) return;
+    this.renderer.setSize(w, h);
+    this.postFx?.setSize(w, h);
+    this.followCamera.setAspect(w / h);
+  };
+}
+
+function racer(name: string, vehicle: Vehicle, ai: AIDriver | null, isPlayer: boolean, color: number): Racer {
+  return { name, vehicle, ai, isPlayer, progress: 0, lastIndex: 0, finished: false, finishTime: 0, color };
+}
+
+function colorOf(def: CarDefinition): number {
+  return liveryFor(def.id, def.spec.color, def.spec.accent ?? 0xffffff).primary;
+}
