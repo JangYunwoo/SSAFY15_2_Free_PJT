@@ -1,0 +1,30 @@
+// ============================================================
+//  레이싱 리그 칭호 · 명예의 전당 (6a) — 손님도 보는 읽기 전용
+//  GET /api/v1/racing/public/titles → [{ playerId, nickname, title, expiresAt }]  (이름표 위 "🏆 시즌 챔피언" 등)
+//  GET /api/v1/racing/public/hall-of-fame → { season, nickname, rp } | 204
+//  5분마다 한 번만 받아 두고, 이름표는 회원 닉네임으로 찾는다.
+// ============================================================
+import { call } from '../api/v1.js';
+
+const REFRESH_MS = 5 * 60 * 1000;
+let titles = new Map(), loadedAt = 0, loading = null;
+
+function refresh() {
+  if (loading || performance.now() - loadedAt < REFRESH_MS && loadedAt) return;
+  loading = call('GET', '/racing/public/titles', null, null, 8000)
+    .then((rows) => { titles = new Map((rows || []).map((r) => [r.nickname, r.title])); })
+    .catch(() => {})
+    .finally(() => { loadedAt = performance.now(); loading = null; });
+}
+
+/** 회원 닉네임의 칭호 (없으면 ''). 처음 부르면 받아 오기 시작. */
+export function racingTitleOf(nickname) {
+  refresh();
+  return (nickname && titles.get(nickname)) || '';
+}
+
+/** 명예의 전당 동상에 세울 지난 시즌 다이아 1위 (없으면 null). */
+export async function hallOfFame() {
+  try { return (await call('GET', '/racing/public/hall-of-fame', null, null, 8000)) || null; }
+  catch { return null; }
+}

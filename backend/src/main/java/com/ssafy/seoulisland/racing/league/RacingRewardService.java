@@ -1,0 +1,192 @@
+package com.ssafy.seoulisland.racing.league;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+
+import com.ssafy.seoulisland.economy.CoinLegType;
+import com.ssafy.seoulisland.economy.CoinReasonType;
+import com.ssafy.seoulisland.economy.DailyGameRewardCap;
+import com.ssafy.seoulisland.mvp.CustomizationCatalog;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 레이싱 리그 6a 보상 (docs/designs/racing-league.md 7장, 규칙 shared/racing-rewards.json).
+ *
+ * <ul>
+ * <li>보상 한 개 = racing_rewards 한 줄 (player, code). 이미 있으면 아무것도 하지 않는다 → 같은 보상 두 번 없음.
+ *     강등 · 시즌 전환에도 지우지 않는다.
+ * <li>item 은 회원 옷장 · 가구 재고(customization_stock)에 1개, vehicle 은 섬 차고 성능 모델(player_vehicle_models),
+ *     coins 는 게임 보상 원장(GAME_REWARD)에 하루 한도(DailyGameRewardCap)를 지켜서. livery · title · badge 는 줄 자체가 보상.
+ * <li>호출자는 같은 트랜잭션 안에서 부른다 (승급 = 랭크 반영, 시즌 · 오늘의 서킷 = 정산).
+ * </ul>
+ */
+@Service
+public class RacingRewardService {
+    static final JsonNode RULES = read();
+    private static final String OPERATION_TYPE = "RACING_REWARD";
+
+    private final JdbcClient db;
+    private final DailyGameRewardCap cap;
+    private final CustomizationCatalog items;
+
+    public RacingRewardService(JdbcClient db, DailyGameRewardCap cap, CustomizationCatalog items) {
+        this.db = db;
+        this.cap = cap;
+        this.items = items;
+        for (String id : rewardItems())
+            if (!items.item(id).path("reward").asBoolean(false)) throw new IllegalStateException("racing-rewards.json: " + id + " is not a reward item");
+    }
+
+    /** 보상 한 줄. ref = 아이템 · 모델 · 리버리 id, expiresAt = 칭호만. */
+    public record Grant(String code, String kind, String ref, String label, Integer season, long coins, Instant expiresAt) {
+    }
+
+    /** 보상함 한 줄 (회원 GET /racing/rewards). */
+    public record RewardView(String code, String kind, String ref, String label, Integer season, long coins, String expiresAt, String grantedAt) {
+    }
+
+    /** 이름표 위 칭호 (손님도 GET /racing/public/titles). */
+    public record TitleView(UUID playerId, String nickname, String title, String expiresAt) {
+    }
+
+    /** 명예의 전당 동상: 가장 최근 끝난 시즌 다이아 1위. */
+    public record HallOfFame(int season, UUID playerId, String nickname, int rp) {
+    }
+
+    /** 처음 받는 보상이면 주고 true, 이미 받았으면 false. */
+    boolean grant(UUID player, Grant g) {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        long coins = 0;
+        if ("coins".equals(g.kind()) || g.coins() > 0) {
+            db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();
+            coins = cap.clamp(player, g.coins(), now);
+        }
+        int inserted = db.sql("""
+                INSERT INTO racing_rewards(player_id, code, kind, ref, label, season, coins, expires_at, granted_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
+                """).params(player, g.code(), g.kind(), g.ref(), g.label(), g.season(), coins, utc(g.expiresAt()), utc(now)).update();
+        if (inserted == 0) return false;
+        switch (g.kind()) {
+            // 가구(트로피)는 시즌마다 하나씩 늘고, 옷 · 헬멧은 한 개만 (회원 옷장 규칙과 같음)
+            case "item" -> db.sql("furniture".equals(items.item(g.ref()).path("kind").asString())
+                    ? "INSERT INTO customization_stock(player_id, item_code, quantity) VALUES (?, ?, 1) ON CONFLICT (player_id, item_code) DO UPDATE SET quantity = customization_stock.quantity + 1"
+                    : "INSERT INTO customization_stock(player_id, item_code, quantity) VALUES (?, ?, 1) ON CONFLICT DO NOTHING").params(player, g.ref()).update();
+            case "vehicle" -> {
+                UUID op = operation(player, g.code(), now);
+                db.sql("INSERT INTO player_vehicle_models(player_id, model_code, price_paid, business_operation_id) VALUES (?, ?, 0, ?) ON CONFLICT DO NOTHING")
+                        .params(player, g.ref(), op).update();
+            }
+            default -> {
+            }
+        }
+        if (coins > 0) {
+            UUID op = operation(player, g.code(), now);
+            long total = db.sql("UPDATE players SET coin_balance = coin_balance + ?, row_version = row_version + 1, updated_at = now() WHERE id = ? RETURNING coin_balance")
+                    .params(coins, player).query(Long.class).single();
+            db.sql("""
+                    INSERT INTO coin_transactions(id, player_id, amount, balance_after, reason_type, reason_id, business_operation_id, leg_type, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """).params(UUID.randomUUID(), player, coins, total, CoinReasonType.GAME_REWARD.name(), op, op, CoinLegType.PRIMARY.name(), utc(now)).update();
+        }
+        return true;
+    }
+
+    private UUID operation(UUID player, String code, Instant now) {
+        UUID op = UUID.randomUUID();
+        db.sql("""
+                INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status, created_at)
+                VALUES (?, ?, ?, ?, ?, 'COMMITTED', ?)
+                """).params(op, player, OPERATION_TYPE, "racing-reward:" + code, "0".repeat(64), utc(now)).update();
+        return op;
+    }
+
+    /** 승급으로 최고 티어가 올랐을 때: 그 티어 승급 보상 (처음 한 번). */
+    List<String> promoted(UUID player, String beforePeak, String afterPeak) {
+        List<String> got = new ArrayList<>();
+        int from = RacingLeagueData.TIERS.indexOf(beforePeak), to = RacingLeagueData.TIERS.indexOf(afterPeak);
+        for (int i = from + 1; i <= to; i++) {
+            String tier = RacingLeagueData.TIERS.get(i);
+            JsonNode r = RULES.path("promotion").path(tier);
+            if (r.isMissingNode()) continue;
+            if (grant(player, new Grant("promo:" + tier, r.path("kind").asString(), r.path("ref").asString(), r.path("label").asString(), null, 0, null)))
+                got.add(r.path("emoji").asString() + " " + r.path("label").asString());
+        }
+        return got;
+    }
+
+    public List<RewardView> list(UUID player) {
+        return db.sql("SELECT code, kind, ref, label, season, coins, expires_at, granted_at FROM racing_rewards WHERE player_id=? ORDER BY granted_at DESC, code")
+                .param(player).query((rs, i) -> new RewardView(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        (Integer) rs.getObject(5, Integer.class), rs.getLong(6), iso(rs.getObject(7, OffsetDateTime.class)), iso(rs.getObject(8, OffsetDateTime.class))))
+                .list();
+    }
+
+    /** 지금 보이는 칭호: 사람마다 가장 최근에 받은 것 하나. */
+    public List<TitleView> titles(Instant now) {
+        return db.sql("""
+                SELECT DISTINCT ON (r.player_id) r.player_id, p.nickname, r.label, r.expires_at FROM racing_rewards r JOIN players p ON p.id = r.player_id
+                WHERE r.kind = 'title' AND r.expires_at > ? ORDER BY r.player_id, r.granted_at DESC
+                """).param(utc(now)).query((rs, i) -> new TitleView(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                        iso(rs.getObject(4, OffsetDateTime.class)))).list();
+    }
+
+    public HallOfFame hallOfFame() {
+        return db.sql("""
+                SELECT r.season, r.player_id, r.nickname, r.rp FROM racing_season_results r JOIN racing_seasons s ON s.id = r.season
+                WHERE s.status = 'ENDED' AND r.tier = 'diamond' AND r.rank = 1 ORDER BY r.season DESC LIMIT 1
+                """).query((rs, i) -> new HallOfFame(rs.getInt(1), rs.getObject(2, UUID.class), rs.getString(3), rs.getInt(4))).optional().orElse(null);
+    }
+
+    /** 규칙 파일이 주는 옷장 · 가구 아이템 id (시작할 때 카탈로그와 맞는지 검사). */
+    static List<String> rewardItems() {
+        List<String> out = new ArrayList<>();
+        RULES.path("promotion").properties().forEach(e -> { if ("item".equals(e.getValue().path("kind").asString())) out.add(e.getValue().path("ref").asString()); });
+        for (JsonNode p : RULES.path("season").path("podium")) out.add(p.path("helmet").asString());
+        out.add(RULES.path("season").path("diamondTopItem").asString());
+        return out;
+    }
+
+    static List<String> liveryIds() {
+        List<String> out = new ArrayList<>();
+        RULES.path("liveries").properties().forEach(e -> out.add(e.getKey()));
+        return out;
+    }
+
+    static Map<String, String> badgeEmoji() {
+        Map<String, String> m = new LinkedHashMap<>();
+        RULES.path("season").path("badgeEmoji").properties().forEach(e -> m.put(e.getKey(), e.getValue().asString()));
+        return m;
+    }
+
+    private static OffsetDateTime utc(Instant t) {
+        return t == null ? null : t.atOffset(ZoneOffset.UTC);
+    }
+
+    private static String iso(OffsetDateTime t) {
+        return t == null ? null : t.toInstant().toString();
+    }
+
+    private static JsonNode read() {
+        try (InputStream in = new ClassPathResource("racing-rewards.json").getInputStream()) {
+            return JsonMapper.builder().build().readTree(in);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

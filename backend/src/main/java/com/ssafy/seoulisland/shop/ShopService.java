@@ -44,6 +44,7 @@ public class ShopService {
 
     public PlayerResponse buy(Long playerId, String itemId, int count) {
         Item item = catalog.item(itemId);
+        if (item.reward()) throw ApiException.badRequest("보상으로만 받는 물건이에요");
         Player player = players.findForUpdate(playerId);
         if (!player.spend((long) item.price() * count)) {
             throw ApiException.badRequest("벨이 모자라요");

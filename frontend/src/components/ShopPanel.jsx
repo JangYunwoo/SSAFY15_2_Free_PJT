@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useUi } from '../game/ui.js';
-import CATALOG, { ITEMS, itemsOf, isFree, SERVICES, HAIR_STYLES, ITEM_ICON as ICON } from '../data/catalog.js';
+import CATALOG, { ITEMS, itemsOf, shopItemsOf, isFree, SERVICES, HAIR_STYLES, ITEM_ICON as ICON } from '../data/catalog.js';
 import { normalizeLook } from '../game/character.js';
 import { MarketBuy, MyWorks, Earnings } from './MarketTabs.jsx';
 import CreatorStudio from './CreatorStudio.jsx';
@@ -67,7 +67,7 @@ function Clothes({ engine, player, wardrobe, openStudio, startTab }) {
   const look = normalizeLook(player.look), inv = player.inventory || {};
   const owned = (id) => isFree(id) || (inv[id] || 0) > 0;
   const list = useMemo(() => {
-    if (tab === 'buy') return itemsOf(slot);
+    if (tab === 'buy') return shopItemsOf(slot);
     const mine = itemsOf(slot).filter((it) => (inv[it.id] || 0) > 0);
     return tab === 'wear' ? [FREE_ITEMS[slot], ...(slot === 'hat' ? [ITEMS.straw] : []), ...mine.filter((it) => it.id !== 'straw')] : mine;
   }, [tab, slot, inv]);
@@ -177,7 +177,7 @@ function Furniture({ engine, player, openStudio, startTab }) {
   const [sel, setSel] = useState(null);
   const inv = player.inventory || {}, house = player.house || [];
   const placed = (id) => house.filter((h) => h.itemId === id).length;
-  const list = itemsOf('furniture');
+  const list = shopItemsOf('furniture');
   return (
     <>
       <div className="shop-tabs">{[...(!account ? [['buy', '기본 상품']] : []), ...MARKET_TABS].map(([k, t]) => <button key={k} type="button" className={`chip${tab === k ? ' on' : ''}`} onClick={() => { setTab(k); setSel(null); }}>{t}</button>)}</div>
@@ -423,7 +423,7 @@ function HomeFurniture({ engine, player }) {
   };
   return <>
     <p className="shop-desc">가구를 사면 내 집들에서 공유해 사용할 수 있어요. 가격과 보유 수량은 서버에 저장됩니다.</p>
-    <div className="item-grid">{itemsOf('furniture').map((item) => {
+    <div className="item-grid">{shopItemsOf('furniture').map((item) => {
       const available = (allowance[item.id] || 0) - placed.filter((entry) => entry.itemId === item.id).length;
       return <Card key={item.id} it={item} sel={selected?.id === item.id} onClick={() => setSelected(item)}
         price={item.price} badge={`${Math.max(0, available)}개 배치 가능`} />;

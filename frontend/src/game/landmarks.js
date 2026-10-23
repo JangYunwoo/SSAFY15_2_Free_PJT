@@ -7,6 +7,7 @@ import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
 import { buildRoseGarden } from './roseGarden.js';
 import { giraffeGeometry } from './animalModels.js';
+import { hallOfFame } from './racingTitles.js';
 import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
 import { addBuildingAsset, CAFE_BUILDERS } from './seoulBuildingModels.js';
@@ -427,6 +428,21 @@ const B = {
     mini('racing', '레이싱 센터', 0, 2.4, 0, 3.4, 1.7); // 레이싱 리그 (src/racing) — 전체 화면 전환
     mini('kart', '카트 (옛 버전)', 2.6, 2.4, 2.6, 3.4, 1.2); // 옛 카트 미니게임: 레이싱 리그 7단계에서 정리
     sign('운전면허시험장', '도봉운전면허시험장 (노원구)', ['노원구 상계동에 있는 도봉운전면허시험장이에요.\n레이싱 센터에서 카트부터 F1까지 달려 봐요!'], -2.6, 3.0);
+    // 명예의 전당 동상: 지난 시즌 레이싱 리그 다이아 1위 (레이싱 리그 6a) — 이름판은 서버에서 받아 바꿈
+    const hof = new THREE.Group(); hof.position.set(-3.2, 0, -1.4);
+    const gold = '#f2c14e';
+    box(0.9, 0.5, 0.9, '#e8e4dc', 0, 0.25, 0, hof);
+    box(0.24, 0.5, 0.18, gold, 0, 0.78, 0, hof); // 몸
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), toonMat(gold)); head.position.set(0, 1.16, 0); hof.add(head);
+    box(0.42, 0.1, 0.2, gold, 0.25, 0.56, 0.22, hof); // 옆에 놓인 황금 F1
+    const plate = new THREE.Mesh(rbox(0.86, 0.2, 0.04), toonMat({ map: signTexture('명예의 전당', { w: 80, h: 18, size: 11, bg: '#1f2a44', fg: '#f2c14e' }) }));
+    plate.position.set(0, 0.28, 0.47); hof.add(plate);
+    add(hof);
+    hallOfFame().then((h) => {
+      if (!h?.nickname) return;
+      plate.material.map = signTexture(`🏆 S${h.season} ${h.nickname}`, { w: 96, h: 18, size: 10, bg: '#1f2a44', fg: '#f2c14e' });
+      plate.material.needsUpdate = true;
+    });
   },
   // ── 동대문구: 경동시장 (과일 받기) ──
   gyeongdong({ M, col, sign, marker, mini, add }) {

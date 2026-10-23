@@ -26,7 +26,7 @@ import com.ssafy.seoulisland.racing.league.RacingRank.Profile;
 
 /**
  * 레이싱 리그 4b: 랭크 상태(racing_profiles) 읽기 · 쓰기와 랭킹 (티어 RP 순위 · 맵 최고 랩, 전체 · 친구 · 나).
- * 시즌은 첫 시즌 하나 (racing-rank.json season) — 전환 · 정산은 6a.
+ * 시즌은 racing_seasons 의 ACTIVE 한 줄 — 전환 · 정산 · 승급 보상은 6a (RacingSeasonService · RacingRewardService).
  */
 @Service
 public class RacingRankService {
@@ -38,9 +38,13 @@ public class RacingRankService {
              WHERE f.status = 'ACCEPTED' AND (f.requester_id = :me OR f.addressee_id = :me))""";
 
     private final JdbcClient db;
+    private final RacingSeasonService seasons;
+    private final RacingRewardService rewards;
 
-    public RacingRankService(JdbcClient db) {
+    public RacingRankService(JdbcClient db, RacingSeasonService seasons, RacingRewardService rewards) {
         this.db = db;
+        this.seasons = seasons;
+        this.rewards = rewards;
     }
 
     // --- 상태 ---------------------------------------------------------------
@@ -54,7 +58,7 @@ public class RacingRankService {
     /** 트랜잭션 안에서: 없으면 실버 RP 0 으로 만들고 잠가서 돌려준다. */
     Profile lock(UUID playerId) {
         db.sql("INSERT INTO racing_profiles(player_id, season, tier, rp, peak_tier, updated_at) VALUES (?, ?, 'silver', 0, 'silver', ?) ON CONFLICT DO NOTHING")
-                .params(playerId, RacingRank.SEASON, now()).update();
+                .params(playerId, seasons.current().id(), now()).update();
         return find(playerId, true).orElseThrow();
     }
 
@@ -65,7 +69,9 @@ public class RacingRankService {
                 UPDATE racing_profiles SET tier=?, rp=?, series=?, series_games=?, series_wins=?, peak_tier=?, ranked_games=ranked_games+1, updated_at=?
                 WHERE player_id=?
                 """).params(a.tier(), a.rp(), a.series(), a.games(), a.wins(), a.peakTier(), now(), playerId).update();
-        return new RankChange(o.before().tier(), o.before().rp(), a.tier(), a.rp(), o.delta(), o.event(), series(a));
+        // 처음 오른 티어면 승급 보상 (6a) — 같은 트랜잭션, 이미 받았으면 그대로
+        List<String> got = a.peakTier().equals(o.before().peakTier()) ? null : rewards.promoted(playerId, o.before().peakTier(), a.peakTier());
+        return new RankChange(o.before().tier(), o.before().rp(), a.tier(), a.rp(), o.delta(), o.event(), series(a), got == null || got.isEmpty() ? null : got);
     }
 
     static Series series(Profile p) {
@@ -81,7 +87,8 @@ public class RacingRankService {
                 SELECT 1 + COUNT(*) FROM racing_profiles o, racing_profiles me
                 WHERE me.player_id=? AND o.season=me.season AND o.tier=me.tier AND o.rp > me.rp
                 """).param(playerId).query(Integer.class).single();
-        return new ProfileView(RacingRank.SEASON, p.tier(), p.rp(), RacingRank.RP_MAX, series(p), p.peakTier(), games, rank);
+        var season = seasons.current();
+        return new ProfileView(season.id(), p.tier(), p.rp(), RacingRank.RP_MAX, series(p), p.peakTier(), games, rank, season.endsAt().toString());
     }
 
     // --- 랭킹 ---------------------------------------------------------------
@@ -91,6 +98,7 @@ public class RacingRankService {
         String sc = scope(scope);
         String t = tier(tier);
         String filter = "friends".equals(sc) ? "AND (p.player_id = :me OR p.player_id IN " + FRIENDS + ")" : "";
+        int season = seasons.current().id();
         String board = """
                 WITH board AS (
                   SELECT p.player_id, pl.nickname, p.tier, p.rp, p.series,
@@ -100,11 +108,11 @@ public class RacingRankService {
                 SELECT rnk, nickname, tier, rp, series, player_id = :me FROM board
                 """.formatted(filter);
         var rows = db.sql(board + ("me".equals(sc) ? "WHERE player_id = :me " : "") + "ORDER BY pos LIMIT :size")
-                .param("season", RacingRank.SEASON).param("tier", t).param("me", me).param("size", clamp(size))
+                .param("season", season).param("tier", t).param("me", me).param("size", clamp(size))
                 .query((rs, i) -> new RankingRow(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getInt(4), rs.getString(5), rs.getBoolean(6))).list();
-        RankingRow mine = db.sql(board + "WHERE player_id = :me").param("season", RacingRank.SEASON).param("tier", t).param("me", me)
+        RankingRow mine = db.sql(board + "WHERE player_id = :me").param("season", season).param("tier", t).param("me", me)
                 .query((rs, i) -> new RankingRow(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getInt(4), rs.getString(5), true)).optional().orElse(null);
-        return new RankingPage(RacingRank.SEASON, t, sc, rows, mine);
+        return new RankingPage(season, t, sc, rows, mine);
     }
 
     /** 맵 최고 랩 순위 (티어 × 맵, 완주한 판의 가장 빠른 랩 · 그 맵 최고 완주 기록). */

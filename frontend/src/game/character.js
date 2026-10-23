@@ -635,7 +635,7 @@ export class Avatar {
     if (top.style !== 'hoodie') add(body, torus(Math.PI * 2, 0.16), bodyMat, 0, NECKLINE_Y, 0, 1.55, 1.52 * torsoDepth(NECKLINE_Y), 1.2).rotation.x = Math.PI / 2; // 라운드넥 목둘레
     // 팔 · 손 (손 관절 = 소품 붙이는 자리)
     const sleeveMat = top.style === 'stripe' ? stripeMat(topCol, top2) : M(topCol);
-    const longSleeve = ['hoodie', 'jacket', 'stripe'].includes(top.style);
+    const longSleeve = ['hoodie', 'jacket', 'stripe', 'racesuit'].includes(top.style);
     for (const [name, sx] of [['armL', -1], ['armR', 1]]) {
       const j = joint(name, this.torso, sx * P.arm[0], P.arm[1], 0);
       // 위팔 (어깨 관절) → 팔꿈치 관절 → 아래팔·손. 손 관절은 아래팔 끝 (소품 붙이는 자리)
@@ -701,6 +701,11 @@ export class Avatar {
       for (const sx of [-1.25, 1.25]) add(body, box(), c2, sx, 6.2, 0, 0.6, 2.0, 7.6);
       for (const sx of [-1.25, 1.25]) add(body, sph(8, 6), '#ffd166', sx, 5.2, 3.95, 0.35);
       add(body, cyl(0.95, 1, 16), c2, 0, 0.9, 0, 4.5, 2.2, 4.0);
+    } else if (top.style === 'racesuit') {
+      // 레이싱 슈트 (레이싱 리그 승급 보상): 가운데 지퍼 줄 + 양옆 줄 + 깃
+      add(body, box(), c2, 0, 3.8, 3.55, 1.2, 6.6, 0.3);
+      for (const sx of [-1, 1]) add(body, box(), c2, sx * 3.3, 3.6, 0, 0.5, 6.4, 6.6);
+      add(body, cyl(1, 1, 18), c2, 0, 7.0, 0, 2.6, 0.8, 2.4);
     } else if (top.style === 'jacket') {
       add(body, box(), c2, 0, 3.8, 3.55, 1.5, 6.6, 0.3);
       for (const sx of [-1, 1]) { const l = add(body, box(), c1, sx * 1.15, 6.0, 3.65, 0.9, 2.6, 0.35); l.rotation.z = sx * 0.35; }
@@ -722,6 +727,10 @@ export class Avatar {
         const p = torsoPoint(a, 3.75, 1.04);
         add(body, sph(8, 6), '#ffffff', p.x, p.y, p.z, 0.13, 0.17, 0.1);
       }
+    } else if (top.style === 'racesuit') {
+      // 레이싱 슈트: 가운데 지퍼 줄 · 가슴 띠 (몸통 겉면에 붙임)
+      add(body, torsoPatch('zip', 0.3, 6.15, () => [-0.09, 0.09], 1.016), c2, 0, 0, 0, 1);
+      add(body, torsoPatch('chest', 4.3, 5.0, () => [-0.75, 0.75], 1.02), c2, 0, 0, 0, 1);
     } else if (top.style === 'jacket') {
       // 열린 앞섶 사이로 보이는 안쪽 셔츠 + 양쪽 깃(V자로 벌어짐) + 단추
       add(body, torsoPatch('placket', 0.3, 6.15, () => [-0.2, 0.2], 1.016), c2, 0, 0, 0, 1);
@@ -881,6 +890,11 @@ export class Avatar {
       const g = new THREE.Group(); g.position.set(3.2 * this.s, (4.4 + lift) * this.s, 0.8 * this.s); g.rotation.z = -0.4; h.add(g);
       for (const sx of [-1, 1]) add(g, cone(4), c[0], sx * 1.1, 0, 0, 1.3, 2.0, 0.8).rotation.z = sx * Math.PI / 2;
       add(g, sph(8, 6), c[0], 0, 0, 0, 0.6);
+    } else if (it.style === 'helmet') {
+      // 레이싱 헬멧 (시즌 보상): 머리를 감싸는 반구 + 어두운 바이저 + 아랫단 띠
+      add(h, halfSph(), c[0], 0, 1.4 + lift, -0.2, 6.3, 6.0, 6.3);
+      add(h, halfSph(), '#1f2a44', 0, 2.2 + lift, 2.6, 4.4, 2.4, 3.2).rotation.x = -Math.PI / 2;
+      add(h, cyl(1, 1, 22), c[1] || '#ffffff', 0, 1.5 + lift, -0.2, 6.35, 0.5, 6.35); // 아랫단 띠
     } else if (it.style === 'crown') {
       for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; add(h, sph(8, 6), c[i % c.length], Math.cos(a) * 4.6, 3.4 + lift, Math.sin(a) * 4.6 - 0.2, 0.75); }
       add(h, torus(Math.PI * 2, 0.08), '#7fcb98', 0, 3.3 + lift, -0.2, 4.6, 4.6, 4.6).rotation.x = Math.PI / 2;
