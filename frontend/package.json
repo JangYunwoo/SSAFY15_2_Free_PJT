@@ -10,9 +10,11 @@
     "preview": "vite preview",
     "test": "node --test --test-concurrency=1 tests/*.test.js",
     "check:terrain": "node scripts/check-terrain.mjs",
-    "golden:record": "node scripts/record-vehicle-golden.mjs"
+    "golden:record": "node scripts/record-vehicle-golden.mjs",
+    "racing:smoke": "node scripts/racing-smoke.mjs"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
     "@mediapipe/tasks-vision": "1.1.1",
     "cannon-es": "^0.20.0",
     "livekit-client": "2.23.0",
