@@ -1919,6 +1919,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.strokeStyle = '#e14e57'; mctx.fillStyle = 'rgba(225,78,87,0.18)'; mctx.lineWidth = 3 * dpr;
       mctx.beginPath(); mctx.arc(x, y, 13 * dpr, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
       mctx.fillStyle = '#e14e57'; mctx.beginPath(); mctx.arc(x, y, 4 * dpr, 0, Math.PI * 2); mctx.fill();
+      if (big) label(mapTarget.name, x, y - 21 * labelUnit, '#b32a36', { priority: 4 });
     }
     // 이야기 퀘스트의 남은 목표 장소 (초록 마름모 · 밤 전용은 보라)
     for (const g of story.targets()) {
