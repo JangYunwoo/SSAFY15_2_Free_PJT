@@ -31,7 +31,7 @@ export const PART_KEYS = ['head', 'body', 'armL', 'armR', 'legL', 'legR'];
 //  elbow: 어깨 관절에서 팔꿈치까지 · knee: 엉덩이 관절에서 무릎까지 (hand 는 팔 전체 길이 그대로)
 export const PROP = {
   human: {
-    leg: [1.05, 5], body: 5, arm: [2.15, 10.4], head: 11.25, hand: -4.3, neck: 7, headK: 0.76, elbow: -2.1, knee: -2.45,
+    leg: [1.05, 5], body: 5, arm: [2.15, 10.4], head: 11.25, hand: -4.85, neck: 7, headK: 0.76, elbow: -2.35, knee: -2.45,
     bodyY: [5, 11.6], bodyW: 2.75, bodyD: 2.3, hc: 5.9, head3: [5.6, 5.8, 5.4], eyeY: 5.4, headTop: 21.15,
   },
   animal: {
@@ -118,6 +118,12 @@ const printGeo = () => (GC.print ||= new THREE.CylinderGeometry(0.78 * 1.012, 1.
 //  [반지름, 높이] 칸 단위 점을 아래→위로 부드럽게 이어 돌림. 앞뒤는 메시 scale.z 로 납작하게
 const spline = (pts) => new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y)));
 const lathe = (key, pts, seg = 24, n = 40) => (GC[`l_${key}`] ||= new THREE.LatheGeometry(spline(pts).getSpacedPoints(n), seg));
+// 사람 회전체: 점·둘레를 줄여 삼각형을 아낌 (주민 모두가 씀) · 줄무늬는 높이 STRIPE_H 칸마다 8줄 → 몸통·소매가 같은 굵기로 가로로 감김
+const STRIPE_H = 9.6;
+const stripeUV = (g) => { const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setY(i, p.getY(i) / STRIPE_H); return g; };
+const hlathe = (key, pts, seg = 16, n = 18) => (GC[`h_${key}`] ||= stripeUV(new THREE.LatheGeometry(spline(pts).getSpacedPoints(n), seg)));
+// 위팔·아래팔 길이만 늘인 모양 (관절 위로 올라간 둥근 끝은 그대로)
+const stretch = (pts, k) => pts.map(([r, y]) => [r, y < 0 ? y * k : y]);
 const BODY_DEPTH = 0.84; // 몸통 앞뒤 / 좌우
 // 몸통 (몸 관절 기준): 거의 곧은 셔츠 → 목에서 비스듬히 흘러내리는 어깨 → 목 아래에서 끝나는 라운드넥
 //  아랫단을 좁게 둬서 팔이 몸 옆에 붙어 내려와도 손이 몸통에 묻히지 않음
@@ -148,29 +154,70 @@ function shapeTorso(g, points = 0, seg = 0) {
   }
   return g;
 }
-const ring = (key, pts, n, seg = 32) => (GC[key] ||= shapeTorso(new THREE.LatheGeometry(spline(pts).getSpacedPoints(n), seg, Math.PI), n + 1, seg));
-const torsoGeo = () => ring('torsoH', TORSO, 60);
-const neckBaseGeo = () => ring('neckH', NECK_BASE, 16);
+const ring = (key, pts, n, seg = 28) => (GC[key] ||= stripeUV(shapeTorso(new THREE.LatheGeometry(spline(pts).getSpacedPoints(n), seg, Math.PI), n + 1, seg)));
+const torsoGeo = () => ring('torsoH', TORSO, 32);
+const neckBaseGeo = () => ring('neckH', NECK_BASE, 10, 20);
+// 몸통 겉면 (몸 관절 기준): 높이 y 의 반지름 → 앞판·주머니·끈·단추를 겉면에 딱 붙임
+let torsoR = null;
+function torsoRadius(y) {
+  torsoR ||= spline(TORSO).getSpacedPoints(240).filter((p) => p.y > 0.05);
+  const i = torsoR.findIndex((p) => p.y >= y);
+  if (i <= 0) return torsoR[i < 0 ? torsoR.length - 1 : 0].x;
+  const a = torsoR[i - 1], b = torsoR[i];
+  return a.x + (b.x - a.x) * ((y - a.y) / (b.y - a.y));
+}
+// 몸통 둘레 각도 phi(0 = 정면, + = 오른쪽) · 높이 y 의 겉면 점 (k = 반지름 배율, 1 보다 크면 살짝 띄움)
+function torsoPoint(phi, y, k = 1, out = new THREE.Vector3()) {
+  const r = torsoRadius(y) * k, side = Math.abs(Math.sin(phi));
+  return out.set(r * Math.sin(phi) * (1 + shoulderW(y) * side ** 3), y, r * Math.cos(phi) * torsoDepth(y));
+}
+// 몸통 겉면을 덮는 조각: 높이 y0~y1, 그 높이에서 [phi0, phi1] = span(v) (v: 0 아래 ~ 1 위)
+function torsoPatch(key, y0, y1, span, k, ny = 14, nu = 6) {
+  return (GC[`tp_${key}`] ||= (() => {
+    const pos = [], idx = [], q = new THREE.Vector3();
+    for (let i = 0; i <= ny; i++) {
+      const v = i / ny, y = y0 + (y1 - y0) * v, [a0, a1] = span(v);
+      for (let j = 0; j <= nu; j++) { torsoPoint(a0 + (a1 - a0) * (j / nu), y, k, q); pos.push(q.x, q.y, q.z); }
+    }
+    for (let i = 0; i < ny; i++) for (let j = 0; j < nu; j++) {
+      const a = i * (nu + 1) + j, c = a + nu + 1;
+      idx.push(a, a + 1, c, a + 1, c + 1, c);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  })());
+}
+const shade = (c, l = -0.06) => `#${new THREE.Color(c).offsetHSL(0, 0, l).getHexString()}`;
 // 직접 그린 앞판: 몸통 가슴~배 부분의 앞쪽 반을 조금 띄워 덮음
 const printGeoHuman = () => (GC.printH ||= shapeTorso(new THREE.LatheGeometry(
   spline(TORSO).getSpacedPoints(80).filter((p) => p.y > 0.4 && p.y < 5.6).map((p) => new THREE.Vector2(p.x * 1.012, p.y)), 24, -Math.PI / 2, Math.PI)));
 // 팔: 어깨 → 팔꿈치(P.elbow) → 손(P.hand). 위팔은 어깨 관절, 아래팔은 팔꿈치 관절 기준
 //  위팔 살은 반팔 소매 속에서 시작해 팔꿈치 아래까지 내려오며 가늘어져 아래팔 속으로 들어가고,
 //  아래팔 윗부분은 위팔 속에 접혀 묻힘 (무릎과 같은 방식) → 팔꿈치에 주름·혹이 안 생김
-const UPPER_ARM = [[0.5, -2.65], [0.6, -2.2], [0.68, -1.6], [0.76, -0.9], [0, -0.55]];
-const FOREARM = [[0, -2.2], [0.5, -2.0], [0.55, -1.2], [0.59, -0.4], [0.56, 0.02], [0.4, 0.22], [0, 0.3]];
+//  위팔·아래팔 모양은 옛 길이(팔꿈치 -2.1, 손 -4.3)로 잡고 지금 길이에 맞춰 늘임
+const UP_K = -PROP.human.elbow / 2.1, FORE_K = (PROP.human.elbow - PROP.human.hand) / 2.2;
+const UPPER_ARM = stretch([[0.5, -2.65], [0.6, -2.2], [0.68, -1.6], [0.76, -0.9], [0, -0.55]], UP_K);
+// 손목 쪽이 가늘어져 손과 이어짐
+const FOREARM = stretch([[0, -2.15], [0.42, -2.02], [0.5, -1.6], [0.56, -0.9], [0.59, -0.4], [0.56, 0.02], [0.4, 0.22], [0, 0.3]], FORE_K);
 const SLEEVE = [[0.86, -1.65], [1.12, -1.6], [1.08, -0.9], [1.0, -0.15], [0.7, 0.2], [0, 0.34]];
 // 긴소매: 위팔 소매(팔꿈치에서 닫힘) + 아래팔 소매(손목에 살짝 벌어진 소맷부리)
-const SLEEVE_UP = [[0.66, -2.7], [0.77, -2.25], [0.86, -1.3], [1.04, -0.25], [0.74, 0.18], [0, 0.32]];
-const SLEEVE_FORE = [[0.64, -1.92], [0.8, -1.86], [0.78, -1.0], [0.77, -0.4], [0.73, 0.04], [0.5, 0.24], [0, 0.3]];
+const SLEEVE_UP = stretch([[0.66, -2.7], [0.77, -2.25], [0.86, -1.3], [1.04, -0.25], [0.74, 0.18], [0, 0.32]], UP_K);
+const SLEEVE_FORE = stretch([[0.64, -1.92], [0.8, -1.86], [0.78, -1.0], [0.77, -0.4], [0.73, 0.04], [0.5, 0.24], [0, 0.3]], FORE_K);
 // 다리: 엉덩이 → 무릎(P.knee) → 발. 허벅지는 엉덩이 관절, 종아리·신발은 무릎 관절 기준
 //  허벅지 쪽은 무릎 아래까지 내려오며 가늘어져 종아리 속으로 들어가고, 종아리 윗부분은 허벅지 속에 묻힘
-//  → 두 면이 거의 같은 굵기로 엇갈려서 무릎에 주름·턱·혹이 안 생김
-const THIGH = [[0.62, -3.0], [0.71, -2.5], [0.8, -1.5], [0.92, -0.1], [0.7, 0.5], [0, 0.7]];
-const SHIN = [[0.58, -2.42], [0.63, -2.15], [0.67, -1.0], [0.7, -0.2], [0.65, 0.12], [0.4, 0.34], [0, 0.42]];
-const PANTS_UP = [[0.78, -3.0], [0.86, -2.5], [0.9, -1.5], [1.02, -0.1], [0.75, 0.55], [0, 0.75]];
-const PANTS_LOW = [[0.74, -1.85], [0.84, -1.8], [0.84, -1.0], [0.85, -0.3], [0.8, 0.12], [0.5, 0.34], [0, 0.42]];
-const SHORTS = [[0.88, -2.0], [1.1, -1.95], [1.06, -1.0], [1.02, -0.1], [0.75, 0.55], [0, 0.75]];
+//  → 두 면이 거의 같은 굵기로 엇갈려서 무릎에 주름·턱·혹이 안 생김 · 종아리는 발목으로 가며 가늘어짐
+const THIGH = [[0.68, -3.0], [0.78, -2.5], [0.88, -1.5], [0.98, -0.1], [0.74, 0.5], [0, 0.7]];
+const SHIN = [[0.5, -2.42], [0.56, -2.15], [0.7, -1.2], [0.76, -0.4], [0.72, 0.1], [0.44, 0.34], [0, 0.42]];
+const PANTS_UP = [[0.86, -3.0], [0.94, -2.5], [0.98, -1.5], [1.08, -0.1], [0.8, 0.55], [0, 0.75]];
+const PANTS_LOW = [[0.8, -1.85], [0.9, -1.8], [0.9, -1.0], [0.9, -0.3], [0.85, 0.12], [0.52, 0.34], [0, 0.42]];
+const SHORTS = [[0.96, -2.0], [1.16, -1.95], [1.12, -1.0], [1.08, -0.1], [0.8, 0.55], [0, 0.75]];
+// 바지 허리: 셔츠 아랫단 속에서 내려와 다리 사이만 살짝 덮는 납작한 엉덩이 (옛 공 모양은 아랫단 밑으로 불룩 나왔음)
+const HIPS = [[0, -0.62], [1.0, -0.58], [1.65, -0.42], [2.0, -0.15], [2.12, 0.3], [0, 0.45]];
+// 치마 (몸 관절 기준): 셔츠 속 허리에서 아랫단까지 넓게 퍼지는 종 모양 · 아래는 열려 있음
+//  아랫단을 걷기·달리기 때 앞뒤로 가장 많이 나오는 허벅지보다 넓게 둠
+const SKIRT = [[3.3, -1.55], [3.22, -1.4], [2.95, -0.95], [2.58, -0.42], [2.3, -0.04], [2.2, 0.3], [2.1, 0.7]];
+const SKIRT_DEPTH = 0.88;
 // 동물 팔다리 (예전 원통 굵기 그대로, 관절에서 나눠 겹침)
 const A_ARM_UP = [[0.95, -3.4], [1.1, -2.8], [1.1, -1.4], [1.08, -0.2], [0.8, 0.3], [0, 0.45]];
 const A_ARM_LOW = [[1.18, -2.65], [1.25, -2.6], [1.18, -1.4], [1.12, -0.5], [1.04, 0.1], [0.65, 0.3], [0, 0.38]];
@@ -229,7 +276,7 @@ function stripeMat(a, b) {
 //  (x: 오른쪽 +, y: 머리 중심 기준 위 +) · 눈·입·눈썹·볼 모양별로 한 장씩 만들어 같이 씀
 // ============================================================
 const FACE = { phi: 1.9, t0: Math.PI * 0.36, tl: Math.PI * 0.4, W: 512, H: 336 };
-const faceGeo = () => (GC.face ||= warpHead(new THREE.SphereGeometry(1, 48, 32, Math.PI / 2 - FACE.phi / 2, FACE.phi, FACE.t0, FACE.tl)));
+const faceGeo = () => (GC.face ||= warpHead(new THREE.SphereGeometry(1, 36, 22, Math.PI / 2 - FACE.phi / 2, FACE.phi, FACE.t0, FACE.tl)));
 
 // 동숲 머리: 정수리까지 넓고 둥근 모양
 //  yn = 머리 중심 기준 높이 / 세로 반지름 (-1 턱 ~ 1 정수리) → 가로 배율 (앞뒤는 그 60%)
@@ -414,20 +461,24 @@ const sstep = (e0, e1, x) => { const t = THREE.MathUtils.clamp((x - e0) / (e1 - 
 const mix = (a, b, t) => a + (b - a) * t;
 // 뾰족한 가닥 끝: 끝은 V, 사이는 둥글게
 const tips = (a, k, ph) => (1 - Math.abs(Math.sin(k * (a - ph)))) ** 3;
+// 둥근 가닥 끝: 끝은 동글동글, 사이만 살짝 V (짧은 머리·묶은 머리 앞머리)
+const lobes = (a, k, ph) => Math.abs(Math.cos(k * (a - ph))) ** 0.7;
 
 // front·side·back: 앞머리·옆머리·뒷머리가 끝나는 각도 (π 배수)
 // part·sweep: 깻잎머리 앞머리. 가르마(part 각도)에서는 이마가 드러나고, 양옆으로 갈수록 sweep 만큼 매끈하게 내려와 관자놀이를 덮음
-function hairLine({ front, side, back, sideAt = [0.95, 1.3], backAt = [1.95, 2.45], tip = 0, k = 8.2, ph = 0.12, ragged = false, burn = 0, tipS = 0, tipB = 0, part = null, sweep = 0 }) {
+// round: 앞머리·뒷머리 끝을 둥근 가닥으로 (들쭉날쭉 없이) · 귀 앞 옆머리도 뾰족하지 않게 둥글게
+function hairLine({ front, side, back, sideAt = [0.95, 1.3], backAt = [1.95, 2.45], tip = 0, k = 8.2, ph = 0.12, ragged = false, round = false, burn = 0, tipS = 0, tipB = 0, part = null, sweep = 0 }) {
+  const end = round ? lobes : tips;
   return (a) => {
     const A = Math.abs(a), wS = sstep(...sideAt, A), wB = sstep(...backAt, A);
     const f = part === null ? front : front + sweep * sstep(0, 0.62, Math.abs(a - part));
     let t = mix(mix(f, side, wS), back, wB) * PI;
     // 앞머리 끝 (ragged: 가운데가 길고 오른쪽으로 쓸리고 길이가 들쭉날쭉)
-    const len = ragged ? (1 - 0.3 * (A / 1.1) ** 2) * (1 + 0.2 * a) * (0.72 + 0.28 * Math.sin(a * 17 + 0.6)) : 1;
-    t += (1 - wS) * tip * PI * len * tips(a, k, ph);
-    t += burn * PI * Math.max(0, 1 - Math.abs(A - 1.27) / 0.2) ** 1.5; // 귀 앞 옆머리
+    const len = ragged ? (1 - 0.3 * (A / 1.1) ** 2) * (1 + 0.2 * a) * (round ? 1 : 0.72 + 0.28 * Math.sin(a * 17 + 0.6)) : 1;
+    t += (1 - wS) * tip * PI * len * end(a, k, ph);
+    t += burn * PI * (round ? Math.exp(-(((A - 1.25) / 0.17) ** 2)) : Math.max(0, 1 - Math.abs(A - 1.27) / 0.2) ** 1.5); // 귀 앞 옆머리
     t += wS * (1 - wB) * tipS * PI * tips(a, 9, 0.2);
-    t += wB * tipB * PI * tips(a, 6, 0);
+    t += wB * tipB * PI * end(a, 6, 0);
     return t;
   };
 }
@@ -439,10 +490,10 @@ function hairOff({ top, edgeF, edgeS, sideAt = [0.95, 1.3], pow = 1.6, bulge = 0
   };
 }
 const BOB_SIDE = [0.86, 1.02];
-const UP_LINE = hairLine({ front: 0.365, side: 0.52, back: 0.64, tip: 0.1, ragged: true, burn: 0.1 }); // 묶은 머리
+const UP_LINE = hairLine({ front: 0.365, side: 0.52, back: 0.64, tip: 0.075, k: 5.6, ragged: true, round: true, burn: 0.06 }); // 묶은 머리
 const UP_OFF = hairOff({ top: 0.95, edgeF: 0.2, edgeS: 0.3 });
 const HAIR = {
-  short: { line: hairLine({ front: 0.365, side: 0.53, back: 0.74, tip: 0.1, ragged: true, burn: 0.12, tipB: 0.05 }), off: hairOff({ top: 1.15, edgeF: 0.2, edgeS: 0.34 }) },
+  short: { line: hairLine({ front: 0.365, side: 0.53, back: 0.74, tip: 0.075, k: 5.6, ragged: true, round: true, burn: 0.07, tipB: 0.035 }), off: hairOff({ top: 1.15, edgeF: 0.2, edgeS: 0.34 }) },
   bob: {
     line: hairLine({ front: 0.345, side: 0.73, back: 0.7, sideAt: BOB_SIDE, backAt: [2.0, 2.6], part: 0.14, sweep: 0.12 }), // 깻잎머리 앞머리
     off: hairOff({ top: 0.95, edgeF: 0.22, edgeS: 0.7, sideAt: BOB_SIDE, pow: 2, bulge: 0.85, curl: 0.45, ridge: 0.07, k: 8 }),
@@ -458,7 +509,7 @@ const HAIR = {
 };
 
 function hairGeometry({ line, off }) {
-  const [rx, ry, rz] = PROP.human.head3, U = 160, V = 40, pos = [], idx = [];
+  const [rx, ry, rz] = PROP.human.head3, U = 96, V = 26, pos = [], idx = [];
   for (let i = 0; i <= U; i++) {
     const phi = (i / U) * TAU;
     let a = phi - PI / 2; a = Math.atan2(Math.sin(a), Math.cos(a));
@@ -476,6 +527,32 @@ function hairGeometry({ line, off }) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   g = mergeVertices(g, 1e-4); g.computeVertexNormals();
   return g;
+}
+// 긴 머리 뒷머리 (머리 중심 기준 칸): 뒤통수 머리카락 속에서 나와 등 뒤로 곧게 떨어지는 두께 있는 장막
+//  단면은 뒤쪽 호 (바깥 → 안쪽으로 한 바퀴) · 머리 아래로 내려가면 좁아지고 앞 끝이 등 뒤로 물러나서 팔이 앞뒤로 흔들려도 안 닿음
+//  가운데가 가장 길고 양옆은 짧은 U자 끝 · 두께는 양옆·아랫단으로 갈수록 0 으로 오므라들어 둥글게 닫힘
+function hairCurtain() {
+  return (GC.hairCurtain ||= (() => {
+    const V = 22, N = 20, T = 0.9, y0 = -1.0, y1 = -9.1, pos = [], idx = [], L = 2 * N;
+    for (let i = 0; i <= V; i++) {
+      const v = i / V;
+      for (let j = 0; j < L; j++) {
+        const outer = j < N, u = outer ? j / (N - 1) : 1 - (j - N) / (N - 1), uu = Math.abs(2 * u - 1);
+        const y = mix(y0, y1 + 3.4 * uu * uu, v), s = sstep(-4.5, -8.5, y);
+        const rx = mix(6.0, 4.3, s), rz = mix(5.7, 3.3, s), c = mix(0, -2.4, s), A = mix(1.75, 1.35, s), a = mix(-A, A, u);
+        const t = T * Math.sqrt(1 - uu ** 4) * (v > 0.8 ? Math.sqrt(Math.max(0, 1 - ((v - 0.8) / 0.2) ** 2)) : 1);
+        const d = outer ? t / 2 + 0.07 * Math.abs(Math.sin(a * 7)) * v : -t / 2;
+        pos.push((rx + d) * Math.sin(a), y, c - (rz + d) * Math.cos(a));
+      }
+    }
+    for (let i = 0; i < V; i++) for (let j = 0; j < L; j++) {
+      const p = i * L + j, p1 = i * L + ((j + 1) % L), q = p + L, q1 = p1 + L;
+      idx.push(p, p1, q, p1, q1, q);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  })());
 }
 // 머리카락 안쪽 (아래에서 올려다볼 때 보이는 면): 조금 어둡게
 const hairInsideCache = new Map();
@@ -524,17 +601,17 @@ export class Avatar {
         // 허벅지 (엉덩이 관절) → 무릎 관절 → 종아리·신발. 무릎 구가 굽힌 자리를 메움
         const knee = joint(name === 'legL' ? 'kneeL' : 'kneeR', j, 0, P.knee, 0);
         const foot = -P.leg[1] - P.knee; // 무릎 기준 바닥 높이
-        add(j, lathe('thigh', THIGH), fur, 0, 0, 0, 1);
-        add(knee, lathe('shin', SHIN), fur, 0, 0, 0, legStyle === 'pants' ? 0.95 : 1, 1, legStyle === 'pants' ? 0.95 : 1);
-        add(knee, sph(14, 10), fur, 0, 0, 0, 0.64); // 굽힐 때 틈만 메우는 작은 구 (관보다 가늘어 평소엔 안 보임)
+        add(j, hlathe('thigh', THIGH), fur, 0, 0, 0, 1);
+        add(knee, hlathe('shin', SHIN), fur, 0, 0, 0, legStyle === 'pants' ? 0.95 : 1, 1, legStyle === 'pants' ? 0.95 : 1);
+        add(knee, sph(12, 8), fur, 0, 0, 0, 0.68); // 굽힐 때 틈만 메우는 작은 구 (관보다 가늘어 평소엔 안 보임)
         if (legStyle === 'pants') {
-          add(j, lathe('pantsUp', PANTS_UP), legCol, 0, 0, 0, 1);
-          add(knee, lathe('pantsLow', PANTS_LOW), legCol, 0, 0, 0, 1);
-          add(knee, sph(14, 10), legCol, 0, 0, 0, 0.8);
-        } else if (legStyle === 'shorts') add(j, lathe('shorts', SHORTS), legCol, 0, 0, 0, 1);
-        // 발끝이 앞으로 살짝 나온 둥근 신발: 바닥이 평평한 반구 + 밝은 밑창
-        add(knee, halfSph(), shoe, 0, foot + 0.12, 0.5, 1.0, 0.95, 1.7);
-        add(knee, cyl(1, 1, 18), '#f3e6d4', 0, foot + 0.07, 0.5, 1.05, 0.14, 1.75);
+          add(j, hlathe('pantsUp', PANTS_UP), legCol, 0, 0, 0, 1);
+          add(knee, hlathe('pantsLow', PANTS_LOW), legCol, 0, 0, 0, 1);
+          add(knee, sph(12, 8), legCol, 0, 0, 0, 0.84);
+        } else if (legStyle === 'shorts') add(j, hlathe('shorts', SHORTS), legCol, 0, 0, 0, 1);
+        // 앞코가 둥글고 도톰한 신발: 바닥이 평평한 반구 + 밝은 밑창 · 발끝이 살짝 바깥을 봄
+        add(knee, halfSph(), shoe, 0, foot + 0.12, 0.42, 1.0, 1.2, 1.9).rotation.y = sx * 0.12;
+        add(knee, cyl(1, 1, 18), '#f3e6d4', 0, foot + 0.09, 0.42, 1.06, 0.18, 1.96).rotation.y = sx * 0.12;
         continue;
       }
       // 동물: 굵고 짧은 다리를 같은 방식(허벅지가 종아리 속으로 들어가게 겹침)으로 무릎에서 나눔
@@ -558,14 +635,15 @@ export class Avatar {
     const bodyMat = top.style === 'stripe' ? stripeMat(topCol, top2) : M(topCol);
     if (human) {
       add(body, torsoGeo(), bodyMat, 0, 0, 0, 1);
-      // 바지 입으면 엉덩이를 바지 색으로 (셔츠 아랫단 밑으로 다리와 이어짐)
-      if (legStyle === 'pants' || legStyle === 'shorts') add(body, sph(16, 12), legCol, 0, -0.05, 0, 2.05, 1.1, 2.05 * BODY_DEPTH);
+      // 바지 입으면 셔츠 아랫단 속에서 다리 사이를 바지 색 허리로 덮음
+      if (legStyle === 'pants' || legStyle === 'shorts') add(body, hlathe('hips', HIPS, 20, 12), legCol, 0, 0, 0, 1, 1, BODY_DEPTH);
     } else {
       add(torsoG, lathe('aTorso', A_TORSO, 32, 48), bodyMat, 0, 0, 0, 1, 1, A_DEPTH);
     }
     if (look.number) add(torsoG, cyl(1, 1, 10), look.number, 0, 4.2, -3.55, 1.4, 0.2, 1.4).rotation.x = Math.PI / 2;
     const skirtCol = top.style === 'dress' ? topCol : bottom.style === 'skirt' ? bottom.colors[0] : null;
-    this.buildTop(torsoG, top, topCol, top2, skirtCol);
+    if (human) this.buildTopHuman(body, torsoG, top, topCol, top2, skirtCol);
+    else this.buildTop(torsoG, top, topCol, top2, skirtCol);
     if (top.style === 'tee' && PRINT_ID.test(look.print || '')) {
       const m = human ? add(body, printGeoHuman(), bodyMat, 0, 0, 0, 1) : add(torsoG, printGeo(), bodyMat, 0, 3.6, 0, 4.4, 7.6, 3.9);
       m.visible = false;
@@ -587,16 +665,18 @@ export class Avatar {
         const elbow = joint(name === 'armL' ? 'elbowL' : 'elbowR', j, 0, P.elbow, 0);
         const fl = P.hand - P.elbow; // 아래팔 길이 (음수)
         if (longSleeve) {
-          add(j, lathe('sleeveUp', SLEEVE_UP), sleeveMat, 0, 0, 0, 1);
-          add(elbow, sph(14, 10), sleeveMat, 0, 0, 0, 0.7); // 굽힐 때 틈만 메우는 작은 구
-          add(elbow, lathe('sleeveFore', SLEEVE_FORE), sleeveMat, 0, 0, 0, 1);
+          add(j, hlathe('sleeveUp', SLEEVE_UP), sleeveMat, 0, 0, 0, 1);
+          add(elbow, sph(12, 8), topCol, 0, 0, 0, 0.7); // 굽힐 때 틈만 메우는 작은 구 (줄무늬가 작은 구에 몰리지 않게 민무늬)
+          add(elbow, hlathe('sleeveFore', SLEEVE_FORE), sleeveMat, 0, 0, 0, 1);
         } else {
-          add(j, lathe('sleeve', SLEEVE), sleeveMat, 0, 0, 0, 1);
-          add(j, lathe('upperArm', UPPER_ARM), fur, 0, 0, 0, 1);
-          add(elbow, sph(14, 10), fur, 0, 0, 0, 0.52); // 굽힐 때 틈만 메우는 작은 구
+          add(j, hlathe('sleeve', SLEEVE), sleeveMat, 0, 0, 0, 1);
+          add(j, hlathe('upperArm', UPPER_ARM), fur, 0, 0, 0, 1);
+          add(elbow, sph(12, 8), fur, 0, 0, 0, 0.52); // 굽힐 때 틈만 메우는 작은 구
         }
-        add(elbow, lathe('forearm', FOREARM), fur, 0, 0, 0, 1);
-        add(elbow, sph(16, 12), fur, 0, fl, 0.05, 0.82, 0.86, 0.76); // 동그란 손
+        add(elbow, hlathe('forearm', FOREARM), fur, 0, 0, 0, 1);
+        // 벙어리장갑 손: 손목보다 조금 큰 둥근 손 + 앞쪽(몸 쪽)으로 나온 엄지
+        add(elbow, sph(14, 10), fur, 0, fl - 0.05, 0.04, 0.7, 0.78, 0.62);
+        add(elbow, sph(10, 8), fur, -sx * 0.16, fl + 0.12, 0.46, 0.25, 0.36, 0.25).rotation.x = 0.35;
         joint(name === 'armL' ? 'handL' : 'handR', elbow, 0, fl, 0);
       } else {
         // 동물: 소매가 손목까지 덮는 굵은 팔을 팔꿈치에서 나눔 (위팔 소매가 아래팔 소매 속으로 들어가게 겹침)
@@ -657,6 +737,32 @@ export class Avatar {
     if (skirtCol) add(body, cone(18), skirtCol, 0, -0.6, 0, 5.4, 4.2, 5.0);
   }
 
+  // 사람 윗옷: 장식을 몸통 겉면에 딱 붙임 (옆에서 봐도 떠 있지 않게) · 모자·멜빵은 옛 치수(fitG) 그대로
+  buildTopHuman(body, fitG, top, c1, c2, skirtCol) {
+    const add = this.add;
+    if (top.style === 'hoodie') {
+      add(fitG, torus(Math.PI * 2, 0.45), c1, 0, 7.0, -0.6, 2.6, 2.6, 2.2).rotation.x = Math.PI / 2;
+      add(fitG, sph(12, 8), c1, 0, 7.1, -3.0, 2.4, 1.8, 1.4);
+      // 캥거루 주머니 (위가 조금 좁은 사다리꼴) · 모자 끈 둘 + 끝 매듭
+      add(body, torsoPatch('pocket', 0.85, 2.6, (v) => { const w = mix(0.62, 0.48, v); return [-w, w]; }, 1.018), shade(c1, -0.05), 0, 0, 0, 1);
+      for (const sx of [-1, 1]) {
+        const a = sx * 0.16;
+        add(body, torsoPatch(`cord${sx}`, 3.75, 6.1, () => [a - 0.032, a + 0.032], 1.03), '#ffffff', 0, 0, 0, 1);
+        const p = torsoPoint(a, 3.75, 1.04);
+        add(body, sph(8, 6), '#ffffff', p.x, p.y, p.z, 0.13, 0.17, 0.1);
+      }
+    } else if (top.style === 'jacket') {
+      // 열린 앞섶 사이로 보이는 안쪽 셔츠 + 양쪽 깃(V자로 벌어짐) + 단추
+      add(body, torsoPatch('placket', 0.3, 6.15, () => [-0.2, 0.2], 1.016), c2, 0, 0, 0, 1);
+      for (const sx of [-1, 1]) add(body, torsoPatch(`lapel${sx}`, 4.1, 6.25, (v) => (sx > 0 ? [0.2, 0.22 + 0.42 * v] : [-0.22 - 0.42 * v, -0.2]), 1.032), shade(c1, -0.05), 0, 0, 0, 1);
+      for (const y of [1.7, 3.2]) { const p = torsoPoint(0.29, y, 1.035); add(body, sph(8, 6), '#6b4f2e', p.x, p.y, p.z, 0.17, 0.17, 0.09); }
+    } else this.buildTop(fitG, top, c1, c2, null);
+    if (skirtCol) {
+      add(body, hlathe('skirt', SKIRT, 24, 14), skirtCol, 0, 0, 0, 1, 1, SKIRT_DEPTH);
+      add(body, hlathe('skirt', SKIRT, 24, 14), hairInside(skirtCol), 0, 0, 0, 1, 1, SKIRT_DEPTH);
+    }
+  }
+
   // 얼굴 (성형외과에서 바꿈)
   buildFace(head, hc, look) {
     const add = this.add, eyeM = '#2b1d14';
@@ -713,11 +819,13 @@ export class Avatar {
       add(pin, cyl(1, 1, 8), look.ribbon || '#ff8fa3', 0, 0, 0, 0.17, 1.5, 0.17);
       add(pin, cyl(1, 1, 8), '#ffffff', 0.34, 0, 0, 0.17, 1.5, 0.17);
     } else if (st === 'long') {
-      add(head, sph(18, 14), h, 0, hc - 6.0, -2.5, 5.6, 4.8, 2.6);
-      for (const sx of [-1, 1]) add(head, sph(14, 10), h, sx * 4.9, hc - 5.6, 0.4, 1.35, 3.2, 1.6);
+      add(head, hairCurtain(), h, 0, hc, 0, 1);
+      add(head, hairCurtain(), hairInside(h), 0, hc, 0, 1);
     } else if (st === 'ponytail') {
-      add(head, sph(8, 6), look.ribbon || '#ff8fa3', 0, hc + 1.4, -(rz + 1.0), 0.95);
-      add(head, sph(14, 10), h, 0, hc - 1.4, -(rz + 2.2), 1.9, 4.4, 1.9).rotation.x = 0.35;
+      // 뒤통수에서 묶은 자리(곱창 밴드)부터 굵기가 이어지는 꼬리가 아래로 흘러 끝이 살짝 안으로 말림
+      const tie = new THREE.Group(); tie.position.set(0, (hc + 0.9) * this.s, -(rz + 0.45) * this.s); head.add(tie);
+      add(tie, taperTube('pony', [[0, 0.1, 0.3], [0, -0.5, -1.2], [0, -2.6, -2.0], [0, -4.9, -1.5], [0, -6.3, -0.6]], [0.95, 1.45, 1.35, 0.95, 0.4]), h, 0, 0, 0, 1);
+      add(tie, torus(Math.PI * 2, 0.42), look.ribbon || '#ff8fa3', 0, -0.5, -1.15, 1.3, 1.3, 1.3).rotation.x = 2.28; // 꼬리를 두르는 밴드
     } else if (st === 'buns') {
       for (const sx of [-1, 1]) add(head, sph(16, 12), h, sx * 4.0, hc + 5.0, -0.9, 2.3);
     } else if (st === 'curly') {
@@ -870,9 +978,12 @@ export class Avatar {
     }
     const s = this.s;
     let legA = 0, armA = 0, bob = 0, lean = 0, headY = 0, headX = 0, headZ = 0, armZ = 0.12 + this.armOut, armRZ = null, armRX = null;
+    // 사람은 머리가 커서 팔을 앞·위로 곧게 들면 손이 얼굴에 묻힘 → 점프는 조금 덜 들고 옆으로 벌림, 만세는 머리 옆으로 Y자
+    const human = this.look.type === 'human', airX = human ? -1.9 : -2.5;
     if (st.air) {
-      legA = 0.5; armRX = -2.5;
-      J.armL.rotation.x += (-2.5 - J.armL.rotation.x) * k;
+      legA = 0.5; armRX = airX;
+      J.armL.rotation.x += (airX - J.armL.rotation.x) * k;
+      if (human) armZ = 0.6;
       lean = -0.08;
     } else if (st.moving) {
       this.phase += dt * (st.run ? 15 : 10);
@@ -893,7 +1004,7 @@ export class Avatar {
     // 사람 손 흔들기: 위팔은 옆으로 들고 팔꿈치를 굽혀 아래팔만 좌우로 (동물은 팔 전체를 머리 위로)
     const H = !!J.elbowL;
     if (st.wave) { armRZ = H ? 1.2 : 2.7 + Math.sin(t * 12) * 0.35; armRX = H ? -0.15 : 0; }
-    if (st.armsUp) { armA = 0; armRX = 0; armZ = -2.75; armRZ = 2.75; }
+    if (st.armsUp) { armA = 0; armRX = 0; armZ = human ? 2.05 : -2.75; armRZ = human ? 2.05 : 2.75; }
     if (st.clap !== undefined) { const a = 0.15 + st.clap * 0.45; armA = -1.35; armRX = -1.35; armZ = -a; armRZ = -a; }
 
     lerp(J.legL.rotation, 'x', st.air ? -legA : legA);
