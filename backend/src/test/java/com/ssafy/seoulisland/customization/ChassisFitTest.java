@@ -12,8 +12,9 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * 차종 스티커 맞음 판정이 프런트(decalFit.js)와 같은 답인가 — shared fixtures/chassis-fit-cases.v1.json (로드맵 7단계).
- * 사례는 프런트가 만든다 (node frontend/scripts/build-chassis-sides.mjs). 서버는 같은 영역 파일 · 같은 식으로 다시 계산한다.
+ * 차종 · 실제 차 모델 스티커 맞음 판정이 프런트(decalFit.js)와 같은 답인가 — shared fixtures/chassis-fit-cases.v1.json (차종 박스)
+ * · v2.json (실제 차 모델별, 로드맵 7단계 · 실제 차 래핑). 사례는 프런트가 만든다 (node frontend/scripts/build-chassis-sides.mjs).
+ * 서버는 같은 영역 파일 · 같은 식으로 다시 계산한다.
  */
 class ChassisFitTest {
 
@@ -31,7 +32,7 @@ class ChassisFitTest {
     }
 
     @Test
-    @DisplayName("프런트가 만든 사례 210개(42 스티커 × 5 차종)에서 맞음 · 가린 이유 · 보이는 비율이 모두 같다")
+    @DisplayName("프런트가 만든 박스 사례 210개(42 스티커 × 5 차종)에서 맞음 · 가린 이유 · 보이는 비율이 모두 같다")
     void 프런트와_같은_답() {
         JsonNode cases = CustomizationContract.read(json, CustomizationContract.ROOT + "fixtures/chassis-fit-cases.v1.json")
                 .path("cases");
@@ -41,7 +42,7 @@ class ChassisFitTest {
             data.putArray("decals").add(c.path("decal"));
             for (String cls : ChassisFit.CLASSES) {
                 JsonNode want = c.path("expect").path(cls);
-                ChassisFit.Fit got = fit.fit(data, cls, this::stockSize);
+                ChassisFit.Fit got = fit.fitBox(data, cls, this::stockSize);
                 assertThat(got.ok()).as("%s %s", cls, c.path("decal")).isEqualTo(want.path("ok").asBoolean());
                 if (!got.ok()) {
                     blocked++;
@@ -57,6 +58,50 @@ class ChassisFitTest {
     }
 
     @Test
+    @DisplayName("실제 차 모델마다(차종 기본 · 슈퍼카) 프런트가 만든 사례와 맞음 · 가린 이유 · 보이는 비율이 모두 같다")
+    void 실제_차_모델도_프런트와_같은_답() {
+        JsonNode cases = CustomizationContract.read(json, CustomizationContract.ROOT + "fixtures/chassis-fit-cases.v2.json")
+                .path("cases");
+        int checked = 0, blocked = 0;
+        for (JsonNode c : cases) {
+            ObjectNode data = json.createObjectNode();
+            data.putArray("decals").add(c.path("decal"));
+            for (var e : c.path("expect").properties()) {
+                String model = e.getKey();
+                JsonNode want = e.getValue();
+                ChassisFit.Fit got = fit.fit(data, fit.modelClass(model), model, this::stockSize);
+                assertThat(got.realModel()).isEqualTo(model);
+                assertThat(got.ok()).as("%s %s", model, c.path("decal")).isEqualTo(want.path("ok").asBoolean());
+                if (!got.ok()) {
+                    blocked++;
+                    assertThat(got.problems().get(0).reason()).as("%s %s", model, c.path("decal"))
+                            .isEqualTo(want.path("reason").asString());
+                    assertThat(got.problems().get(0).ratio()).isEqualTo(want.path("ratio").asDouble());
+                }
+                checked++;
+            }
+        }
+        assertThat(checked).isEqualTo(42 * 8);
+        assertThat(blocked).isPositive().isLessThan(checked);
+    }
+
+    @Test
+    @DisplayName("모델이 없거나 모르는 열쇠면 차종 기본 모델로, 슈퍼카는 자기 차체로 판정한다")
+    void 판정_모델() {
+        assertThat(fit.modelKey("SPORTS", null)).isEqualTo("sports-coupe");
+        assertThat(fit.modelKey("SPORTS", "silver-gt")).isEqualTo("silver-gt");
+        assertThat(fit.modelKey("KEI", "no-such-car")).isEqualTo("city-hatch");
+        assertThat(fit.modelKey("TRUCK", null)).isEqualTo("city-roadster");
+        assertThat(fit.modelClass("rosso-v12")).isEqualTo("SPORTS");
+        assertThat(fit.knownModel("silver-gt")).isTrue();
+        assertThat(fit.knownModel(null)).isFalse();
+        ObjectNode empty = json.createObjectNode();
+        empty.putArray("decals");
+        assertThat(fit.fit(empty, "SPORTS", "volt-wedge", d -> null).realModel()).isEqualTo("volt-wedge");
+        assertThat(fit.fitBox(empty, "SPORTS", d -> null).realModel()).isNull();
+    }
+
+    @Test
     @DisplayName("크기를 모르는 스티커는 맞지 않음(unknown), 스티커가 없으면 모든 차종, 모르는 차종은 OPEN 으로 본다")
     void 경계() {
         ObjectNode data = json.createObjectNode();
@@ -66,7 +111,7 @@ class ChassisFitTest {
         empty.putArray("decals");
         assertThat(fit.compatible(empty, d -> null)).isEqualTo(List.of("OPEN", "KEI", "SEDAN", "SUV", "SPORTS"));
         assertThat(fit.fit(empty, "TRUCK", d -> null).bodyClass()).isEqualTo("OPEN");
-        assertThat(CustomizationChassisGuard.message(new ChassisFit.Fit("KEI", false,
+        assertThat(CustomizationChassisGuard.message(new ChassisFit.Fit("KEI", "city-hatch", false,
                 List.of(new ChassisFit.Problem(1, "left", 0.2, "window"), new ChassisFit.Problem(2, "left", 0.1, "wheel")))))
                 .isEqualTo("경차에는 스티커 2번이 창문에 가려져요 외 1개.");
     }

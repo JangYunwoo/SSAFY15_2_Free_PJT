@@ -7,7 +7,7 @@
 //   2) 계정 A 실버 GT · 계정 B 로쏘 V12 를 사서 입힘 → 내 차 차체가 그 모델인가
 //   3) A 운전: V 부르기 → E 타기 → W 2.5초 → 움직였나
 //   4) 브라우저 두 개: 서로의 화면에 상대 차가 같은 모델로 보이나
-//   5) 래핑: 옆면 템플릿 body 마스크와 실제 차 칠하는 면(옆에서 레이)이 겹치는 비율 · 편집기 · 섬 스크린샷
+//   5) 래핑: 옆면 템플릿 body 마스크가 실제 차 칠하는 면(옆에서 레이) 위에만 있는가 · 편집기 · 섬 스크린샷
 //  코인은 QA DB 에서 직접 채운다 (--db-container 의 Postgres · QA 전용 DB 에만 쓸 것)
 //  결과는 JSON 한 줄씩 stdout 에
 // ============================================================
@@ -177,8 +177,9 @@ async function wrap(A, carId) {
     }
     return res;
   })()`);
-  const worst = Math.min(...Object.values(overlap).map((o) => o.iou));
-  out('래핑: 옆면 마스크가 실제 차 칠하는 면과 맞음 (IoU ≥ 0.9)', worst >= 0.9, { worstIou: worst, overlap });
+  // 마스크(스티커가 그려지는 곳)가 차 밖 · 창 · 몰딩에 걸리면 안 된다. 차 중 마스크 밖은 바퀴 아치 · 범퍼 · 등(보호 구역)이라 남는다
+  const worst = Math.max(...Object.values(overlap).map((o) => o.maskOffCar));
+  out('래핑: 옆면 마스크가 실제 차 칠하는 면 위에만 (차 밖 ≤ 2%)', worst <= 0.02, { worstMaskOffCar: worst, overlap });
   const saved = await A.ev(`(async () => {
     const api = await import('/src/vehicle/customizationApi.js');
     const d = (x, y, s, id) => ({ ref: { kind: 'stock', stockId: id }, side: 'left', x, y, scale: s, rotation: 0, flipX: false, opacity: 1 });
