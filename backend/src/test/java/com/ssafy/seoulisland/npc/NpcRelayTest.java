@@ -154,6 +154,23 @@ class NpcRelayTest {
     }
 
     @Test
+    @DisplayName("말 벡터: embed 를 하는 PC 가 만들어 주고, 그런 PC 가 없으면 기다리지 않고 빈 값 (모범 대답 없이 대답)")
+    void embedViaRelay() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("desk", CHAT, Duration.ZERO, Duration.ZERO);
+        long started = System.nanoTime();
+        assertThat(r.embed("밥 먹었어?")).isEmpty(); // embed 하는 PC 없음
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(1));
+
+        r.claim("desk", List.of("embed"), Duration.ZERO, Duration.ZERO);
+        CompletableFuture<Optional<float[]>> v = CompletableFuture.supplyAsync(() -> r.embed("밥 먹었어?"));
+        NpcRelay.Job job = r.claim("desk", List.of("embed"), Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        assertThat(r.payload(job)).containsEntry("kind", "embed").containsEntry("text", "밥 먹었어?").containsEntry("model", "bge-m3");
+        r.finish(job.id(), Map.of("vector", List.of(0.5, -0.25)));
+        assertThat(v.get(5, TimeUnit.SECONDS)).hasValueSatisfying(f -> assertThat(f).containsExactly(0.5f, -0.25f));
+    }
+
+    @Test
     @DisplayName("PC 가 실패하면 다른 PC 에 한 번 더 맡긴다 (같은 PC 에는 다시 안 줌). 다른 PC 가 없으면 바로 실패")
     void failedJobGoesToAnotherRelay() throws Exception {
         NpcRelay r = relay(Duration.ofSeconds(10));

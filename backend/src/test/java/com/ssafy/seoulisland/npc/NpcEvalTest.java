@@ -89,6 +89,31 @@ class NpcEvalTest {
             new Case("rangi", "그냥 이것저것", List.of(), 1, 0,
                     List.of(new Turn("player", "나 요즘 잠을 못 자"), new Turn("npc", "무슨 걱정 있어?")), "이어지는 대화 · 공감"));
 
+    /** 김싸피 확인용 (NPC_EVAL_SET=kim-holdout): 노트를 쓸 때 보지 않는 말들. 노트를 외워서 맞히는 건 아닌지 몇 사이클마다 본다 */
+    static final List<Case> KIM_HOLDOUT = List.of(
+            new Case("rangi", "아침은 챙겨 먹었어?", "밥"),
+            new Case("rangi", "피곤하지 않아?", "잠"),
+            new Case("rangi", "취미가 뭐야?", "좋아하는 것"),
+            new Case("rangi", "덩치 진짜 크다", "외모"),
+            new Case("rangi", "지루하다", "제안 · 안 걸어가나"),
+            new Case("rangi", "너 좀 이상해", "무례"),
+            new Case("rangi", "무슨 생각해?", "자기 이야기"),
+            new Case("rangi", "비 올 것 같아?", "날씨"),
+            new Case("rangi", "언제부터 여기 있었어?", "살아온 이야기"),
+            new Case("rangi", "외롭지 않아?", "감정"),
+            new Case("rangi", "덕분에 살았다", "감사"),
+            new Case("rangi", "나 다음 주에 여행 가", "기억"),
+            new Case("rangi", "주말엔 뭐 해?", "일과"),
+            new Case("rangi", "명동 같이 갈래?", "go_to"),
+            new Case("rangi", "너 진짜 사람이야?", "세계관"),
+            new Case("rangi", "친구랑 싸웠어", "위로"),
+            new Case("rangi", "좋아하는 음식 뭐야?", "취향"),
+            new Case("rangi", "광장에 볼 거 있어?", "안내"),
+            new Case("rangi", "응 맞아", List.of(), 1, 0,
+                    List.of(new Turn("player", "나 오늘 면접 봤어"), new Turn("npc", "면접? 떨렸겠다. 잘 봤어?")), "이어지는 대화"),
+            new Case("rangi", "몰라 그냥 우울해", List.of(), 1, 0,
+                    List.of(new Turn("player", "하아"), new Turn("npc", "왜 그렇게 한숨을 쉬어?")), "이어지는 대화 · 공감"));
+
     static final int SAMPLES = 2;
 
     @Test
@@ -101,11 +126,12 @@ class NpcEvalTest {
         StringBuilder md = new StringBuilder("# NPC 대화 평가: " + label + " (model=" + props.model() + ")\n\n"
                 + "| # | NPC | 상황 | 보려는 것 | 대답 | 감정/행동 | 남긴 기억 | 초 |\n|---|---|---|---|---|---|---|---|\n");
         List<Long> times = new ArrayList<>();
-        boolean kim = "kim".equals(System.getenv("NPC_EVAL_SET"));
-        List<Case> cases = kim ? KIM : CASES;
+        String set = System.getenv().getOrDefault("NPC_EVAL_SET", "");
+        boolean kim = set.startsWith("kim");
+        List<Case> cases = set.equals("kim-holdout") ? KIM_HOLDOUT : kim ? KIM : CASES;
         for (int i = 0; i < cases.size(); i++) {
             Case c = cases.get(i);
-            for (int s = 0; s < (kim ? 1 : SAMPLES); s++) {
+            for (int s = 0; s < SAMPLES; s++) {
                 NpcChatServiceTest.FakeMemory memory = new NpcChatServiceTest.FakeMemory();
                 PlayerPrincipal me = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "지민");
                 if (c.talks() > 0) {

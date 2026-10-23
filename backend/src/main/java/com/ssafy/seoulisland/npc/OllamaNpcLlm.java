@@ -85,6 +85,36 @@ class OllamaNpcLlm implements NpcLlm {
     }
 
     static final Duration WARMUP_TIMEOUT = Duration.ofMinutes(3);
+    /** 말 벡터는 CPU 로 50ms 안팎. 처음 모델을 올릴 때만 길다 */
+    static final Duration EMBED_TIMEOUT = Duration.ofSeconds(5);
+    /** 말 벡터 모델은 CPU 로 (GPU 의 대화 모델을 밀어내지 않게) */
+    static final Map<String, Object> EMBED_OPTIONS = Map.of("num_gpu", 0);
+
+    @Override
+    public java.util.Optional<float[]> embed(String text) {
+        try {
+            String body = post("/api/embed", Map.of("model", NpcExamples.EMBED_MODEL, "input", text, "keep_alive", props.keepAlive(),
+                    "options", EMBED_OPTIONS), EMBED_TIMEOUT);
+            return vector(json.readTree(body).path("embeddings").path(0));
+        } catch (RuntimeException e) {
+            return java.util.Optional.empty(); // 모범 대답 없이 대답한다
+        }
+    }
+
+    /** JSON 숫자 배열 → float[] (비었거나 숫자가 아니면 빈 값) */
+    static java.util.Optional<float[]> vector(tools.jackson.databind.JsonNode node) {
+        if (!node.isArray() || node.isEmpty()) {
+            return java.util.Optional.empty();
+        }
+        float[] v = new float[node.size()];
+        for (int i = 0; i < v.length; i++) {
+            if (!node.get(i).isNumber()) {
+                return java.util.Optional.empty();
+            }
+            v[i] = node.get(i).floatValue();
+        }
+        return java.util.Optional.of(v);
+    }
 
     private String post(String path, Map<String, Object> body, Duration timeout) {
         HttpRequest req = HttpRequest.newBuilder(URI.create(props.ollamaUrl() + path))

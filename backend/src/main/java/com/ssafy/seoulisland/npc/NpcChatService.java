@@ -134,7 +134,7 @@ public class NpcChatService {
         messages.add(new Message("system", persona.systemPrompt()));
         // 고정 예시 뒤에 이번 말과 비슷한 모범 대답 (고정 앞부분은 모든 플레이어가 같아서 Ollama 캐시가 그대로 산다)
         List<NpcPersonas.Example> examples = new ArrayList<>(persona.examples());
-        examples.addAll(NpcExamples.similar(npcCode, message));
+        examples.addAll(NpcExamples.similar(npcCode, NpcExamples.ready(npcCode) ? llm.embed(message) : java.util.Optional.empty()));
         for (NpcPersonas.Example ex : examples) {
             messages.add(new Message("user", NpcPersonas.userLine(ex.player(), ex.context(), ex.says())));
             messages.add(new Message("assistant", replyJson(ex.emotion(), ex.action(), ex.place(), ex.speech(), ex.memory())));
@@ -166,6 +166,7 @@ public class NpcChatService {
             try {
                 Said said = parse(npcCode, raw);
                 if (!FOREIGN.matcher(said.speech()).find()) {
+                    said = polish(said, message, player);
                     ChatReply reply = act(me, npcCode, player, said);
                     try {
                         memories.remember(me.playerId(), npcCode, fact(said.memory()));
@@ -185,6 +186,40 @@ public class NpcChatService {
                 throw unavailable();
             }
         }
+    }
+
+    /** 대답 한 번에 남기는 문장 수 (짧은 조각은 앞뒤 문장에 붙여 센다) */
+    static final int MAX_SENTENCES = 2;
+    /** 같이 가자 · 따라와 같은 부탁 (이게 없으면 follow · go_to 를 하지 않는다) */
+    static final Pattern MOVE_ASK = Pattern.compile("가자|갈래|가 볼래|가볼래|가 봐|가보자|따라|같이 가|데려|안내|걷자|구경");
+
+    /**
+     * 모델 대답 다듬기. qwen3 8B 가 규칙 · 예시로도 못 고친 버릇을 코드로 막는다 (김싸피 진단 80개 기준):
+     * <ul>
+     *   <li>인사가 아닌데 "어, 지민이야."로 시작 (7번) → 그 머리를 뗀다</li>
+     *   <li>3문장 이상 (44번, 셋째 문장은 대개 엉뚱한 이야기나 되묻기) → 앞 {@value #MAX_SENTENCES}문장만</li>
+     *   <li>부탁하지 않았는데 따라가거나 걸어감 (5번, "지루하다" → 경복궁) → none</li>
+     * </ul>
+     */
+    static Said polish(Said said, String message, String player) {
+        String speech = said.speech();
+        if (!GREETING.matcher(message).find() && player != null && !player.isBlank()) {
+            String rest = Pattern.compile("^(?:(?:어|아|오)[,.!]?\\s*)?" + Pattern.quote(player) + "(?:이)?(?:야|구나|아)?[?.!,…]+\\s*")
+                    .matcher(speech).replaceFirst("");
+            if (!rest.isBlank()) {
+                speech = rest;
+            }
+        }
+        List<String> parts = NpcVoiceService.sentences(speech);
+        if (parts.size() > MAX_SENTENCES) {
+            speech = String.join(" ", parts.subList(0, MAX_SENTENCES));
+        }
+        String action = said.action(), place = said.place();
+        if (("follow".equals(action) || "go_to".equals(action)) && !MOVE_ASK.matcher(message).find()) {
+            action = "none";
+            place = "";
+        }
+        return new Said(speech, said.emotion(), action, place, said.memory());
     }
 
     /**
