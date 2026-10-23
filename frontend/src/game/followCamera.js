@@ -19,14 +19,14 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // 방 반폭·벽 높이 → 거리 범위·처음 거리·카메라 허용 상자
 //  front: +z 쪽(문 쪽)은 벽이 없어 더 나가도 되는 거리 · above: 벽 위로 올라가도 되는 높이 (넓은 홀은 둘 다 크게)
-//  blocks: 카메라가 뚫고 지나가면 안 되는 상자 (노량진 2층 바닥판처럼 반투명으로 못 만드는 것)
-export function roomLimits({ halfX, halfZ, wallH, above = FOLLOW.above, front = FOLLOW.front, blocks = [] }, o = FOLLOW) {
+//  margin: 옆·뒤 벽 밖으로 나가도 되는 거리 (야외 테라스는 크게) · blocks: 카메라가 뚫고 지나가면 안 되는 상자 (노량진 2층 바닥판처럼 반투명으로 못 만드는 것)
+export function roomLimits({ halfX, halfZ, wallH, above = FOLLOW.above, front = FOLLOW.front, margin = FOLLOW.margin, blocks = [] }, o = FOLLOW) {
   const maxDist = clamp(Math.max(halfX, halfZ) * 0.9 + 2.5, o.minDist + 1, 24);
   return {
     minDist: o.minDist, maxDist,
     startDist: o.minDist + (maxDist - o.minDist) * 0.75,
     minPitch: o.minPitch, maxPitch: o.maxPitch,
-    box: { x0: -halfX - o.margin, x1: halfX + o.margin, y0: o.floor, y1: wallH + above, z0: -halfZ - o.margin, z1: halfZ + front },
+    box: { x0: -halfX - margin, x1: halfX + margin, y0: o.floor, y1: wallH + above, z0: -halfZ - margin, z1: halfZ + front },
     blocks,
   };
 }

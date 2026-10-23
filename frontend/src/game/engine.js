@@ -489,7 +489,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     U.stR.value = m === 'interior' ? 1 : ACTOR; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
     // 1인칭은 오가며 이어짐: 섬 → 건물, 로비 → 복도, 건물 → 섬 (ui.firstPerson = 지금 보고 있는 곳의 1인칭)
     //  건물 안 카메라는 캐릭터 뒤에서 시작 · 섬 카메라 각도·거리는 들어가기 전 그대로
-    if (m === 'interior') { interior?.view?.start({ fp: !!ui.get().firstPerson }); ui.set({ roomView: interior?.view ? { overview: false } : null }); } // roomView: 모바일 시점 버튼
+    if (m === 'interior') { interior?.view?.start({ fp: !!ui.get().firstPerson }); ui.set({ roomView: interior?.view ? { overview: false } : null }); showViewTip(); } // roomView: 모바일 시점 버튼
     else if (m === 'world' && !!ui.get().firstPerson !== cam.fp) setFirstPerson(!!ui.get().firstPerson);
     if (m !== 'interior') ui.set({ shop: null, placing: null, place: null, home: null, propertyActive: null, propertyEditing: false, marketCamera: null, roomView: null });
     if (m !== 'world') roadRaces.abort('leftWorld'); // 레이스 중 섬을 떠나면 미완주
@@ -1440,6 +1440,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!cam.fp && (car.driving || taxi.riding || trainRide)) { toast('걸을 때만 1인칭으로 볼 수 있어요'); return; }
     setFirstPerson(!cam.fp);
     toast(cam.fp ? '1인칭 시점 · F 나 휠로 돌아가요' : '3인칭 시점');
+  }
+  // 건물 안 시점 조작 안내: PC 에서 처음 들어갈 때 한 번만, 들어왔다는 안내(0.4초 뒤 · 2.6초)가 끝난 다음에
+  //  휴대폰은 조이스틱 위 👁️ · 🏠 버튼이 보여서 따로 안내하지 않음
+  let viewTipShown = false;
+  function showViewTip() {
+    if (viewTipShown || !interior?.view || coarsePointer()) return;
+    viewTipShown = true;
+    setTimeout(() => { if (mode === 'interior') toast('드래그로 돌리고 휠로 당겨요 · F 1인칭 · C 방 전체 보기'); }, 3000);
   }
   // 건물 안 C: 방 전체 보기 ↔ 따라가기
   function toggleRoomView() {
