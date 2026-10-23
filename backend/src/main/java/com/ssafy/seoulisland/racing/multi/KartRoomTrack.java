@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 프런트 kartTrack.js 의 투영 · gate 교차와 같은 규칙: 지난 위치 근처 샘플만 찾고(건너뛰기 방지),
  * gate 선분(중심선 ± 벽)을 진행 방향으로 지나야 하며, 추적 샘플이 gate 에서 30 샘플 안이어야 한다(순간이동 무효).
  */
-final class KartRoomTrack {
+final class KartRoomTrack implements RoomCourse {
     static final int WINDOW_BACK = 25, WINDOW_AHEAD = 40, GATE_WINDOW = 30;
 
     final String id;
@@ -67,12 +67,22 @@ final class KartRoomTrack {
         return id == null ? null : TRACKS.get(id);
     }
 
+    @Override public String id() { return id; }
+    @Override public int n() { return n; }
+    @Override public int laps() { return laps; }
+    @Override public int[] gates() { return gates; }
+    @Override public boolean loop() { return true; }
+    @Override public double offTrack() { return wall + KartRoomMatch.WALL_MARGIN; }
+    @Override public double speedCap() { return KartRoomMatch.SPEED_CAP; }
+    @Override public long durationMs() { return KartRoomMatch.DURATION_MS; }
+
     int wrap(int i) {
         return ((i % n) + n) % n;
     }
 
     /** 가장 가까운 샘플(hint 주변) · 중심선까지 거리. */
-    double[] project(double px, double pz, int hint) {
+    @Override
+    public double[] project(double px, double pz, int hint) {
         int best = 0;
         double bd = Double.MAX_VALUE;
         if (hint < 0) {
@@ -91,7 +101,8 @@ final class KartRoomTrack {
     }
 
     /** gate(샘플 번호)를 prev→cur 이 진행 방향으로 지나면 1, 거꾸로면 -1, 아니면 0. */
-    int crossing(int gateIndex, double px, double pz, double cx, double cz, int kartIndex) {
+    @Override
+    public int crossing(int gateIndex, double px, double pz, double cx, double cz, int kartIndex) {
         double nx = -tz[gateIndex], nz = tx[gateIndex];
         double ax = x[gateIndex] - nx * wall, az = z[gateIndex] - nz * wall, bx = x[gateIndex] + nx * wall, bz = z[gateIndex] + nz * wall;
         double d1x = cx - px, d1z = cz - pz, d2x = bx - ax, d2z = bz - az, den = d1x * d2z - d1z * d2x;
@@ -105,7 +116,8 @@ final class KartRoomTrack {
     }
 
     /** 출발 격자 자리 (프런트 gridPoses 와 같은 줄: 출발선 뒤 3m · 3.2m 간격 2열, 옆 ±1.4m). 샘플 간격으로 근사. */
-    double[] gridPose(int slot) {
+    @Override
+    public double[] gridPose(int slot) {
         double back = 3 + Math.floor(slot / 2.0) * 3.2, side = (slot % 2 == 1 ? 1 : -1) * 1.4;
         double acc = 0;
         int i = 0;

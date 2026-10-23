@@ -117,6 +117,7 @@ export class IslandNet {
       case 'denied': this.on.denied?.(m); break;
       case 'emote': this.on.emote?.(m.id, m.e); break;
       case 'lotto': this.on.lotto?.(m); break;
+      case 'npc': this.on.npc?.(m); break;     // LLM NPC 행동 (손 흔들기 · 걷기 · 따라가기)
       case 'casino-jackpot': this.on.casinoJackpot?.(m); break;
       case 'friend': this.on.friend?.(m); break; // 친구 신청 · 수락 · 끊기 (나에게만)
       case 'dm': this.on.dm?.(m); break;         // 1:1 메시지 (나에게만)

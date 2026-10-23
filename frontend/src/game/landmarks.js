@@ -47,21 +47,23 @@ export function buildLandmarks(world, map) {
   for (const l of LANDMARKS) {
     const fn = B[l.id];
     if (!fn) continue;
-    const g = new THREE.Group(); g.position.set(l.x, 0, l.z);
+    // 크기 배율 s (landmarkSites.js): 모델은 그룹째로 키우고, 부지 기준 오프셋(충돌체·출입구·입구·나무·별 표시)도 같은 배율로
+    const s = l.scale || 1;
+    const g = new THREE.Group(); g.position.set(l.x, 0, l.z); g.scale.setScalar(s);
     const M = new Merger();
     const ctx = {
-      l, g, M, world, map,
-      col(x0, x1, z0, z1) { world.addCollider({ type: 'r', x0: l.x + Math.min(x0, x1), x1: l.x + Math.max(x0, x1), z0: l.z + Math.min(z0, z1), z1: l.z + Math.max(z0, z1) }); },
-      colC(x, z, r) { world.addCollider({ type: 'c', x: l.x + x, z: l.z + z, r }); },
+      l, g, M, world, map, s,
+      col(x0, x1, z0, z1) { world.addCollider({ type: 'r', x0: l.x + Math.min(x0, x1) * s, x1: l.x + Math.max(x0, x1) * s, z0: l.z + Math.min(z0, z1) * s, z1: l.z + Math.max(z0, z1) * s }); },
+      colC(x, z, r) { world.addCollider({ type: 'c', x: l.x + x * s, z: l.z + z * s, r: r * s }); },
       sign(title, name, lines, dx, dz, ry = 0) {
         // 설명은 건물 출입구에서 확인한다. 독립된 안내판·충돌체는 만들지 않는다.
-        const [ex, ez] = l.door || [dx + Math.sin(ry) * 0.6, dz + Math.cos(ry) * 0.6];
+        const [ex, ez] = l.door || [(dx + Math.sin(ry) * 0.6) * s, (dz + Math.cos(ry) * 0.6) * s]; // l.door 는 이미 배율 적용
         places.set(l.id, { name: name.replace(/ \(.+\)$/, ''), x: l.x + ex, z: l.z + ez });
         world.interactables.push({ x: l.x + ex, z: l.z + ez, r: 1.4, label: `${title} 살펴보기`, kind: 'dialog', name, lines, at: l.id });
       },
-      marker(x, y, z) { world.addMarker(l.x + x, y, l.z + z); },
-      mini(game, label, x, z, rx, rz, r = 1.8) { world.interactables.push({ x: l.x + x, z: l.z + z, r, label, kind: 'minigame', game, ret: [l.x + rx, l.z + rz] }); },
-      tree(x, z, kind = 'round', s = 1) { world.treeList.push({ x: l.x + x, z: l.z + z, kind, s, ry: (x * 7 + z) % 3 }); world.addCollider({ type: 'c', x: l.x + x, z: l.z + z, r: 0.4 * s, decor: true }); },
+      marker(x, y, z) { world.addMarker(l.x + x * s, y * s, l.z + z * s); },
+      mini(game, label, x, z, rx, rz, r = 1.8) { world.interactables.push({ x: l.x + x * s, z: l.z + z * s, r, label, kind: 'minigame', game, ret: [l.x + rx * s, l.z + rz * s] }); },
+      tree(x, z, kind = 'round', ts = 1) { world.treeList.push({ x: l.x + x * s, z: l.z + z * s, kind, s: ts, ry: (x * 7 + z) % 3 }); world.addCollider({ type: 'c', x: l.x + x * s, z: l.z + z * s, r: 0.4 * ts, decor: true }); },
       add(o) { g.add(o); return o; },
     };
     fn(ctx, L);
@@ -111,7 +113,7 @@ const B = {
     for (const s of [-0.12, 0.12]) M.box(0.11, 0.11, 0.18, '#1a1a1a', tx + s, 1.0, tz + 0.24);
     colC(tx, tz, 0.25);
     marker(tx, 2.0, tz);
-    world.interactables.push({ x: l.x + tx, z: l.z + tz - 0.5, r: 1.3, label: '망원경으로 서울 내려다보기', kind: 'tour' });
+    world.interactables.push({ x: l.x + tx * (l.scale || 1), z: l.z + (tz - 0.5) * (l.scale || 1), r: 1.3, label: '망원경으로 서울 내려다보기', kind: 'tour' });
     sign('북악스카이웨이', '북악스카이웨이 팔각정 (종로구)', ['북악산 고갯길을 따라 달리는 북악스카이웨이, 그 꼭대기의 팔각정이에요.', '망원경으로 서울을 내려다볼 수 있어요.\n해가 진 뒤에 오면 반짝이는 야경이 정말 멋져요!'], -2.0, 1.0);
   },
   // ── 송파구: 잠실야구장 (홈런 더비) ── 문은 남쪽(+z)
@@ -243,14 +245,16 @@ const B = {
   },
   // ── 중구: 남산서울타워 ──
   namsan({ M, col, sign, tree, l, marker, mini }) {
-    M.box(2.6, 0.9, 2.2, '#e8e2d6', 0, 0.45, 0); M.box(2.8, 0.12, 2.4, '#b9b3a6', 0, 0.96, 0);
-    M.cyl(0.36, 0.5, 9.2, '#f4f4f2', 0, 5.5, 0, 8);
-    M.cyl(0.38, 0.38, 0.25, '#e8413a', 0, 3.2, 0, 8);
-    M.cyl(1.05, 0.85, 0.75, '#e9e6df', 0, 10.4, 0, 10); M.cyl(1.08, 1.08, 0.18, '#6fa8d6', 0, 10.5, 0, 10);
-    M.cyl(0.8, 1.0, 0.55, '#dcd8cf', 0, 11.05, 0, 10);
-    M.cyl(0.55, 0.7, 0.4, '#f0ede6', 0, 11.5, 0, 8);
-    for (let i = 0; i < 6; i++) M.cyl(0.1, 0.12, 0.7, i % 2 ? '#ffffff' : '#e8413a', 0, 12.05 + i * 0.7, 0, 6);
-    col(-1.4, 1.4, -1.2, 1.2);
+    // 타워만 T 배 (부지는 1.0 그대로 · 둘레 1.5배 건물 사이에서 작아 보이지 않게)
+    const T = 1.4;
+    M.box(2.6 * T, 0.9 * T, 2.2 * T, '#e8e2d6', 0, 0.45 * T, 0); M.box(2.8 * T, 0.12 * T, 2.4 * T, '#b9b3a6', 0, 0.96 * T, 0);
+    M.cyl(0.36 * T, 0.5 * T, 9.2 * T, '#f4f4f2', 0, 5.5 * T, 0, 8);
+    M.cyl(0.38 * T, 0.38 * T, 0.25 * T, '#e8413a', 0, 3.2 * T, 0, 8);
+    M.cyl(1.05 * T, 0.85 * T, 0.75 * T, '#e9e6df', 0, 10.4 * T, 0, 10); M.cyl(1.08 * T, 1.08 * T, 0.18 * T, '#6fa8d6', 0, 10.5 * T, 0, 10);
+    M.cyl(0.8 * T, 1.0 * T, 0.55 * T, '#dcd8cf', 0, 11.05 * T, 0, 10);
+    M.cyl(0.55 * T, 0.7 * T, 0.4 * T, '#f0ede6', 0, 11.5 * T, 0, 8);
+    for (let i = 0; i < 6; i++) M.cyl(0.1 * T, 0.12 * T, 0.7 * T, i % 2 ? '#ffffff' : '#e8413a', 0, (12.05 + i * 0.7) * T, 0, 6);
+    col(-1.4 * T, 1.4 * T, -1.2 * T, 1.2 * T);
     // 사랑의 자물쇠 울타리
     for (let i = 0; i < 9; i++) { M.box(0.5, 0.5, 0.06, '#8a8f96', -2 + i * 0.5, 0.35, 2.0); M.box(0.08, 0.08, 0.03, ['#e8413a', '#ffd23f', '#9b5de5', '#3fb8e8'][i % 4], -2 + i * 0.5, 0.4, 2.04); }
     col(-2.3, 2.3, 1.9, 2.1);
@@ -292,7 +296,7 @@ const B = {
       for (const lx of [-0.1, 0.1]) for (const lz of [-0.25, 0.25]) box(0.06, 0.48, 0.06, '#8a5a32', lx, 0.24, lz, d);
       for (const lx of [-0.07, 0.07]) box(0.04, 0.22, 0.04, '#e9dcc3', lx, 1.15, 0.33, d);
       box(0.08, 0.06, 0.06, '#fff3e0', 0, 0.62, -0.38, d);
-      add(d); world.addCollider({ type: 'c', x: l.x + x, z: l.z + z, r: 0.4 });
+      add(d); world.addCollider({ type: 'c', x: l.x + x * (l.scale || 1), z: l.z + z * (l.scale || 1), r: 0.4 * (l.scale || 1) });
     }
     M.box(1.6, 0.04, 1.2, '#4fa8e0', 3.2, 0.02, 1.8);
     sign('서울숲', '서울숲 (성동구)', ['뚝섬 경마장이 있던 자리에 만든 큰 숲, 서울숲이에요.\n사슴들이 살고 있어요!'], -l.hw + 0.5, 1.2);
@@ -753,7 +757,7 @@ const B = {
     const c = document.createElement('canvas'); c.width = 32; c.height = 20;
     const tex = new THREE.CanvasTexture(c); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
     const scr = new THREE.Mesh(rbox(1.9, 1.2, 0.06), basic({ map: tex }));
-    scr.position.set(l.x, 5.6, l.z + 0.93); world.scene.add(scr);
+    { const s = l.scale || 1; scr.position.set(l.x, 5.6 * s, l.z + 0.93 * s); scr.scale.setScalar(s); } world.scene.add(scr); // 그룹 밖이라 배율을 따로
     world.screen = { c, ctx: c.getContext('2d'), tex, t: 0 };
     M.box(1.0, 0.5, 0.6, '#3f9a4a', 1.2, 0.25, 1.2); M.box(1.0, 0.05, 0.6, '#ffffff', 1.2, 0.52, 1.2); // 지하철 입구 (2호선 초록)
     col(0.65, 1.75, 0.85, 1.55);
@@ -831,7 +835,7 @@ const B = {
     col(0.5, 2.9, -1.65, 0.05);
     marker(1.7, 2.6, 0.2);
     mini('chicken', '닭 몰이 시작', 1.7, 1.2, 1.7, 2.0, 1.7);
-    world.coop = { x: l.x + 1.7, z: l.z + 1.6 };
+    world.coop = { x: l.x + 1.7 * (l.scale || 1), z: l.z + 1.6 * (l.scale || 1) }; // 닭이 노는 닭장 앞 (랜드마크 크기 배율만큼)
     sign('암사동 선사유적지', '암사동 유적 (강동구)', ['6천 년 전 신석기 사람들이 살던 움집터예요.\n강동구는 도시 텃밭과 농장이 많은 동네예요.', '닭장 앞 노란 마름모에서 닭 몰이를 할 수 있어요!'], -0.4, 1.8);
   },
   // ── 노들섬 (벌레 잡기 텃밭) ──

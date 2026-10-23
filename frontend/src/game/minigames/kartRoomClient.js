@@ -18,7 +18,8 @@ export class KartRoomClient {
     this.owner = epoch(); this.want = false; this.room = null; this.seq = 0; this.retry = 0;
   }
   current() { return this.owner === this.epoch(); }
-  async list() { return (await this.request('GET', '/kart-rooms')).items; }
+  // track 이 있으면 그 트랙 · 도로 코스 방만 (같이 달리기)
+  async list(track = null) { return (await this.request('GET', track ? `/kart-rooms?track=${encodeURIComponent(track)}` : '/kart-rooms')).items; }
   async mine() { return this.request('GET', '/kart-rooms/me'); }
   async create(payload) { return this.enter('/kart-rooms', payload); }
   async join(id, payload = {}) { return this.enter(`/kart-rooms/${id}/join`, payload); }

@@ -11,6 +11,7 @@ import { toonMat, basic } from './toon.js';
 import { signTexture } from './textures.js';
 import { STATIONS } from './subwayStations.js';
 import { RAIL_STEP as STEP, railSupports } from './railPlan.js';
+import { bridgePierRows } from './bridgePiers.js';
 import { WORLD_SCALE } from './mapConst.js';
 
 const GREEN = '#3cb44a', BED = '#fff4dc', SLEEPER = '#c99468', WOOD_DK = '#c99468';
@@ -180,12 +181,24 @@ function buildTrackMeshes(world, S) {
     const rm = new THREE.Mesh(tube, toonMat(GREEN)); rm.frustumCulled = false; scene.add(rm);
   }
   // 고가 기둥 (원래 서울섬 다리처럼 둥근 나무 기둥) · 도로·강변도로 위(over)에는 세우지 않음 → 입체교차는 길 양옆에만 교각
-  const { pillars, colliders } = railSupports(S);
-  const pillarMat = toonMat(WOOD_DK);
+  //  한강 물 위(han)는 한강 다리 교각과 같은 규칙·모양: 굵은 기둥 하나 + 물에 닿는 받침 + 선로 폭 머리 보 (bridgePiers.js)
+  const { pillars, colliders } = railSupports(S, bridgePierRows(world.map)); // 한강 다리 교각 줄과 같은 z
+  const pillarMat = toonMat(WOOD_DK), capMat = toonMat(BED);
   for (const p of pillars) {
-    const hgt = p.h + 1.2, mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, hgt, 10), pillarMat);
+    const hgt = p.h + 1.2;
+    if (p.han) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, hgt, 14), pillarMat);
+      col.position.set(p.x, p.h - 0.3 - hgt / 2 + 0.3, p.z); scene.add(col);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r + 0.08, 0.5, 14), capMat);
+      base.position.set(p.x, -0.2, p.z); scene.add(base);
+      const s = S[p.i], cap = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.3, 0.8), capMat);
+      cap.position.set(p.x, p.h - 0.36 - 0.15, p.z); cap.rotation.y = Math.atan2(s.tx, s.tz); scene.add(cap); // 선로에 가로로
+      world.bridgePiers?.push({ x: p.x, z: p.z, r: p.r });
+      continue;
+    }
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, hgt, 10), pillarMat);
     mesh.position.set(p.x, p.h - 0.3 - hgt / 2 + 0.3, p.z); scene.add(mesh);
-    world.bridgePiers?.push({ x0: p.x - 0.3, x1: p.x + 0.3, z0: p.z - 0.3, z1: p.z + 0.3 });
+    world.bridgePiers?.push({ x: p.x, z: p.z, r: 0.3 });
   }
   // 걸어서 고가 비탈을 뚫고 지나가지 않게 (고가 밑 도로는 비워 둠)
   for (const c of colliders) world.addCollider({ type: 'c', x: c.x, z: c.z, r: c.r });

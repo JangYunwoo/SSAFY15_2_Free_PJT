@@ -5,6 +5,7 @@
 //   - 차선 없는 4차선 토막: 6칸(MIN_LANE_LEN) 미만이라 차선이 빠진 4차선 조각
 //   - 보행 다리에 닿는 차도 끝: 차도가 아닌 작은 다리(나무 보행교) 옆에서 끝나는 길
 // ============================================================
+import { segDist } from './roadData.js';
 import { NX, NZ, HX, HZ, T, EX, ZN, WK } from './mapConst.js';
 import { RESIDENCES, residenceDoor } from '../data/residences.js';
 
@@ -194,4 +195,22 @@ export function linkTurns(roads) {
     if (turns > MAX_TURNS) zigzag.push({ road: r, p: r.points[r.points.length >> 1], turns });
   }
   return { sharp, zigzag };
+}
+
+// 한강 다리 옆구리에 붙은 길: 다리 도로 띠 옆 BRIDGE_SIDE 칸 안(끝에서 BRIDGE_JOIN 칸 안)에 끝나는데 다리 끝 노드가 아닌 길 끝
+//  roadSource.joinBridgeEnds 가 끝 노드로 옮기므로 0이어야 함 (다리 끝은 끝에서 곧게 이어짐)
+export function bridgeSideJoins(roads, side = 2.5, join = 6) {
+  const out = [];
+  for (const br of roads.filter((r) => r.kind === 'bridge')) {
+    const [a, b] = [br.points[0], br.points.at(-1)];
+    for (const r of roads) {
+      if (r === br || r.kind === 'bridge') continue;
+      for (const p of [r.points[0], r.points.at(-1)]) {
+        const dE = Math.min(Math.hypot(p[0] - a[0], p[1] - a[1]), Math.hypot(p[0] - b[0], p[1] - b[1]));
+        if (dE < 0.05 || dE > join) continue;
+        if (segDist(p[0], p[1], a[0], a[1], b[0], b[1]) <= br.halfWidth + side) out.push({ road: r, p, bridge: br.name });
+      }
+    }
+  }
+  return out;
 }

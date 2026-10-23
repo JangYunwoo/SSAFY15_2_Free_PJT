@@ -165,6 +165,25 @@ grep "<jobId>" backend.log           # event=job_* 줄까지
 
 강제 종료(SIGKILL)는 피합니다. 해야 했다면 위와 같이 임대 만료 뒤 자동 회수됩니다.
 
+### 3-7. 그림 저장이 "연결이 끊겼어요"로 실패한다 — 업로드 PUT
+
+presign 은 되는데 브라우저가 presigned URL 로 PUT 하지 못한 경우가 대부분입니다.
+`uploaded_files` 에 행은 생기는데 `finalized_at` 이 비어 있으면 이 경우로 확정합니다.
+
+```sql
+SELECT id, created_at, finalized_at FROM uploaded_files ORDER BY created_at DESC LIMIT 10;
+```
+
+```bash
+docker inspect <백엔드 컨테이너> --format '{{range .Config.Env}}{{println .}}{{end}}' | grep STORAGE_PUBLIC
+curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://<도메인>/storage/<버킷>/x
+```
+
+- `STORAGE_PUBLIC_ENDPOINT` 가 `http://…` 이거나 `localhost` 면 → 페이지와 같은 `https://<도메인>/storage` 로 바꾸고
+  백엔드를 재기동합니다 (env 는 재기동해야 반영).
+- `/storage/…` 가 `text/html`(index.html) 을 돌려주면 nginx 에 `location /storage/` 가 없습니다 → README "배포" 의 블록 추가.
+- 2026-10-22 운영에서 두 가지가 겹쳐 실제로 났습니다 (http 주소 + nginx location 없음).
+
 ---
 
 ## 4. 지표

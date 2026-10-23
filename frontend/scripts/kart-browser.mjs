@@ -6,6 +6,8 @@
 //   items  multi 와 같은 가짜 방을 아이템전으로: 아이템 받음 · Q 사용 · 맞으면 감속·회전
 //   multi  백엔드 없이 · 페이지 안 가짜 방: 대기실 → 준비·출발 → 카운트다운 잠금 → 위치 보고·보간·snap → 서버 결과
 //   ghost  손님 · 백엔드 없이: 타임어택 완주 → 그 판 고스트로 다시 달림 · 다른 버전 고스트는 숨김
+//   circuit 손님 · 백엔드 없이: 출발 전 ✏️ 서킷 그리기 → 꼬인 선은 거절 · 타원은 서킷 완성 → 그 서킷으로 3바퀴 완주 → 저장 없음 (--shots <dir> 면 화면 저장)
+//   circuit-hand 손님 · 카메라 없이: 공용 HandInput 에 가짜 손 랜드마크를 흘려 ✋ 손으로 그리기 → 검지로 한 바퀴 → 자동 마무리 → 서킷 완성
 //   tracks 손님 · 백엔드 없이: 트랙 3 × 모드 3 (그랑프리·타임어택 완주 → 결과 · 연습 1바퀴 뒤 나가기 → 저장 없음)
 //   e2e    1) 회원: 진입 → countdown 3.0초 → 3바퀴 완주 → 상세 기록 저장 → 결과 표시
 //          2) GLB 실패 → 기본 카트로 시작 → 완주
@@ -17,7 +19,7 @@
 //  결과는 JSON 한 줄씩 stdout 에. docs/performance/kart-benchmark-profile.md 에 옮겨 적음
 // ============================================================
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -27,6 +29,7 @@ const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 
 const URL_ = opt('url', 'http://localhost:5173/');
 const HEADLESS = args.includes('--headless');
 const REPEAT = Number(opt('repeat', 20));
+const SHOTS = opt('shots', null);
 const PORT = 9233;
 const CHROME = process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(existsSync);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -123,6 +126,99 @@ async function e2e() {
   const r2 = await lastResult();
   out({ scenario: 2, pass: r2.body.source === 'fallback' && r2.body.reason !== 'not-prepared' && !r2.summary.dnf && r2.summary.checkpointCount === 24, body: r2.body, finishTime: r2.summary.finishTime });
   return [ok1, replay.same, r2.body.source === 'fallback'];
+}
+
+// ---------- 내가 그린 서킷 (손님 · 백엔드 없이) ----------
+//  캔버스에 pointer 이벤트로 선을 그림 → 판정 문구 · 버튼 상태 확인 → 달리기 → 자동 운전 3바퀴 → 기록 state 'custom'
+const shot = async (name) => {
+  if (!SHOTS) return;
+  const { data } = await send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(data, 'base64'));
+};
+const drawOnCanvas = (points) => evaluate(`(() => {
+  const c = document.querySelector('.kart-draw-canvas'), r = c.getBoundingClientRect(), pts = ${JSON.stringify(points)};
+  const ev = (type, [x, y]) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: r.left + x * r.width, clientY: r.top + y * r.height }));
+  ev('pointerdown', pts[0]); for (const p of pts.slice(1)) ev('pointermove', p); ev('pointerup', pts[pts.length - 1]);
+  return { status: document.querySelector('.kart-draw-status').textContent, cls: document.querySelector('.kart-draw-status').className, useDisabled: document.querySelector('.kart-draw .btn.green').disabled, chips: [...document.querySelectorAll('.kart-draw-card span')].map((s) => s.textContent) };
+})()`);
+async function circuit() {
+  await open(URL_);
+  await evaluate(`(async () => { const { prefs } = await import('/src/game/prefs.js'); prefs.set('kart.mode', 'GRAND_PRIX'); localStorage.removeItem('seoulisland.kart.circuit.v1'); })()`);
+  await enterKart();
+  await waitFor('__game.mini.state === "countdown" && document.querySelector("#kartDrawBtn")', 15000, 20);
+  await evaluate('document.querySelector("#kartDrawBtn").click()');
+  await waitFor('__game.mini.state === "draw" && document.querySelector(".kart-draw-canvas")', 5000, 20);
+  await sleep(1500);
+  const paused = await evaluate('__game.mini.state'); // 그리는 동안 카운트다운이 넘어가지 않음
+  // 8자: 꼬임 → 거절
+  const eight = Array.from({ length: 160 }, (_, i) => { const a = (i / 160) * Math.PI * 2; return [0.5 + 0.38 * Math.sin(a), 0.5 + 0.3 * Math.sin(2 * a)]; });
+  const bad = await drawOnCanvas(eight);
+  await shot('circuit-crossed');
+  // 물결 타원: 서킷 완성
+  const loop = Array.from({ length: 220 }, (_, i) => { const a = (i / 200) * Math.PI * 2, r = 1 + 0.18 * Math.sin(4 * a); return [0.5 + 0.38 * r * Math.cos(a), 0.5 + 0.3 * r * Math.sin(a)]; });
+  const good = await drawOnCanvas(loop);
+  await shot('circuit-built');
+  await evaluate('document.querySelector(".kart-draw .btn.green").click()');
+  await waitFor('__game.mini.state === "play"', 15000, 20);
+  const ui = await evaluate(`({ track: __game.mini.race.track.id, karts: __game.mini.race.karts.length, btn: document.querySelector('#kartTrackBtn')?.textContent, saved: !!localStorage.getItem('seoulisland.kart.circuit.v1') })`);
+  await sleep(4000);
+  await shot('circuit-racing');
+  await raceDone();
+  await sleep(1200);
+  const res = await lastResult();
+  await shot('circuit-result');
+  const pass = paused === 'draw' && bad.cls.includes('bad') && bad.useDisabled && good.cls.includes('good') && !good.useDisabled && good.chips.length >= 4
+    && ui.track === 'custom' && ui.karts === 4 && ui.saved && res.record.state === 'custom' && res.summary.checkpointCount === 24 && !res.summary.dnf;
+  out({ circuit: { pass, paused, crossed: bad.status, built: good.status, chips: good.chips, ui, state: res.record.state, finishTime: res.summary.finishTime, rank: res.summary.finishRank } });
+  return [pass];
+}
+
+// 카메라 대신 가짜 손: 검지만 편 손으로 타원을 그림 (tests/handPen.test.js 의 랜드마크 흉내와 같은 모양)
+async function circuitHand() {
+  await open(URL_);
+  await evaluate(`(async () => { const { prefs } = await import('/src/game/prefs.js'); prefs.set('kart.mode', 'GRAND_PRIX'); localStorage.removeItem('seoulisland.kart.circuit.v1'); })()`);
+  await enterKart();
+  await waitFor('__game.mini.state === "countdown" && document.querySelector("#kartDrawBtn")', 15000, 20);
+  await evaluate(`(() => {
+    const h = __game.mini.camCtl.hands;
+    h.start = async () => { h.running = true; };
+    h.stop = () => { h.running = false; };
+    window.__fakeHand = null;
+    Object.defineProperty(h, 'fresh', { configurable: true, get: () => (window.__fakeHand ? [window.__fakeHand] : []) });
+    const hand = (index, others, tx, ty) => {
+      const lm = Array.from({ length: 21 }, () => ({ x: tx, y: ty + 0.3 }));
+      [[5, index], [9, others], [13, others], [17, others]].forEach(([b, open], f) => {
+        const x = tx + (f - 1) * 0.03;
+        lm[b] = { x, y: ty + 0.18 }; lm[b + 1] = { x, y: ty + 0.12 }; lm[b + 2] = { x, y: open ? ty + 0.06 : ty + 0.16 }; lm[b + 3] = open ? { x, y: ty } : { x, y: ty + 0.2 };
+      });
+      return lm;
+    };
+    let i = 0;
+    window.__fakeTimer = setInterval(() => {
+      // 0~5: 손 편 채 대기 · 6~: 검지로 타원 (자동 마무리될 때까지)
+      const a = ((i - 6) / 120) * Math.PI * 2, wob = 1 + 0.15 * Math.sin(3 * a);
+      const lm = i < 6 ? hand(true, true, 0.5, 0.3) : hand(true, false, 0.5 + 0.25 * wob * Math.cos(a), 0.47 + 0.2 * wob * Math.sin(a));
+      window.__fakeHand = { lm, seenT: performance.now(), shape: 'open' };
+      i++;
+    }, 33);
+  })()`);
+  await evaluate('document.querySelector("#kartDrawBtn").click()');
+  await waitFor('document.querySelector(".kart-draw-canvas")', 5000, 20);
+  await evaluate('[...document.querySelectorAll(".kart-draw .btn")].find((b) => b.textContent.includes("손으로 그리기")).click()');
+  await sleep(2500);
+  const mid = await evaluate(`({ hand: document.querySelector('.kart-draw').classList.contains('hand'), cam: !!document.querySelector('.kart-draw-cam canvas'), status: document.querySelector('.kart-draw-status').textContent })`);
+  await shot('circuit-hand-drawing');
+  await waitFor('document.querySelector(".kart-draw-status.good, .kart-draw-status.bad")', 15000, 50);
+  await evaluate('clearInterval(window.__fakeTimer); window.__fakeHand = null');
+  await sleep(300);
+  await shot('circuit-hand-built');
+  const res = await evaluate(`({ status: document.querySelector('.kart-draw-status').textContent, cls: document.querySelector('.kart-draw-status').className, useDisabled: document.querySelector('.kart-draw .btn.green').disabled, chips: [...document.querySelectorAll('.kart-draw-card span')].map((s) => s.textContent) })`);
+  await evaluate('document.querySelector(".kart-draw .btn.green").click()');
+  await waitFor('__game.mini.state === "countdown" || __game.mini.state === "play"', 10000, 20);
+  const track = await evaluate('__game.mini.race.track.id');
+  const pass = mid.hand && mid.cam && res.cls.includes('good') && !res.useDisabled && track === 'custom';
+  out({ circuitHand: { pass, mid, built: res.status, chips: res.chips, track } });
+  return [pass];
 }
 
 // ---------- 15단계: 트랙 3개 × 모드 3개 (손님 · 백엔드 없이) ----------
@@ -332,6 +428,8 @@ try {
   await send('Runtime.enable');
   if (mode === 'e2e' || mode === 'all') { const r = await e2e(); if (r.includes(false)) process.exitCode = 1; }
   if (mode === 'tracks') { const r = await tracks(); if (r.includes(false)) process.exitCode = 1; }
+  if (mode === 'circuit') { const r = await circuit(); if (r.includes(false)) process.exitCode = 1; }
+  if (mode === 'circuit-hand') { const r = await circuitHand(); if (r.includes(false)) process.exitCode = 1; }
   if (mode === 'looks') { const r = await looks(); if (r.includes(false)) process.exitCode = 1; }
   if (mode === 'ghost') { const r = await ghost(); if (r.includes(false)) process.exitCode = 1; }
   if (mode === 'multi') { const r = await multi(); if (r.includes(false)) process.exitCode = 1; }

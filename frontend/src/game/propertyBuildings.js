@@ -3,7 +3,7 @@ import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
 import { addBuildingAsset } from './seoulBuildingModels.js';
 import {
-  PROPERTY_CLASS_LAYOUTS, PROPERTY_LOTS, mapParcelsToLots,
+  PROPERTY_CLASS_LAYOUTS, PROPERTY_LOTS, PROPERTY_SCALE, mapParcelsToLots,
   propertyLotBounds, propertyLotDoor, propertyLotPoint, propertyStatusDisplay,
 } from '../data/propertyLots.js';
 
@@ -40,7 +40,9 @@ function workshop(group) {
   mesh(group, 0.32, 0.8, 0.32, '#596b66', -1.9, 3.18, -0.85);
 }
 
+// x0~z1 은 모델 단위 (그룹이 PROPERTY_SCALE 배로 커지므로 충돌체도 같은 배율)
 function addRotatedCollider(world, lot, x0, x1, z0, z1) {
+  const s = PROPERTY_SCALE; x0 *= s; x1 *= s; z0 *= s; z1 *= s;
   const points = [propertyLotPoint(lot, x0, z0), propertyLotPoint(lot, x1, z0), propertyLotPoint(lot, x1, z1), propertyLotPoint(lot, x0, z1)];
   world.addCollider({
     type: 'r',
@@ -60,17 +62,9 @@ function clearDynamic(group) {
   }
 }
 
+// 분양 중인 매물은 팻말 없이 둔다 (가격은 문 앞 안내·매물 상세에서 보여 준다)
 function statusMarker(group, display, layout) {
-  if (!display) return;
-  if (display.kind === 'available') {
-    const material = toonMat({ map: signTexture(`${display.title}\n${display.subtitle}`, { w: 180, h: 82, size: 22, bg: '#fff6dc', fg: '#6b4f2e' }) });
-    material.userData.propertyStatusOwned = true;
-    const board = new THREE.Mesh(rbox(1.8, 0.82, 0.1), material);
-    board.position.set(-layout.width / 2 + 0.7, 1.15, layout.depth / 2 + 0.48);
-    const pole = mesh(group, 0.1, 1.1, 0.1, '#a8733f', board.position.x, 0.55, board.position.z);
-    pole.userData.propertyStatus = true; board.userData.propertyStatus = true; group.add(board);
-    return;
-  }
+  if (!display || display.kind !== 'mine') return;
   const pole = mesh(group, 0.08, 1.7, 0.08, '#fff8ec', layout.width / 2 - 0.45, layout.height + 0.6, 0);
   const flag = mesh(group, 0.92, 0.5, 0.05, STATUS_COLORS.mine, layout.width / 2, layout.height + 1.05, 0);
   const glow = mesh(group, layout.width + 0.18, 0.08, layout.depth + 0.18, '#9be7ac', 0, layout.height + 0.05, 0);
@@ -82,7 +76,7 @@ function buildLot(world, lot) {
   const group = new THREE.Group();
   group.name = `property-${lot.parcelCode}`;
   group.position.set(lot.x, world.groundY?.(lot.x, lot.z) || 0, lot.z);
-  group.rotation.y = lot.rotY;
+  group.rotation.y = lot.rotY; group.scale.setScalar(PROPERTY_SCALE);
   const status = new THREE.Group(); status.name = 'property-status'; group.add(status);
 
   if (lot.propertyClass === 'SMALL_GARAGE') {
@@ -108,7 +102,7 @@ function buildLot(world, lot) {
   world.signSpots.push({ x: lot.x, z: lot.z, r: Math.hypot((bounds.x1 - bounds.x0) / 2, (bounds.z1 - bounds.z0) / 2) + 0.7 });
   world.landmarkPins.push({
     id: `property-${lot.parcelCode}`, name: `${layout.icon} ${lot.name}`, x: door.x, z: door.z,
-    a: { x: lot.x, z: lot.z, y: layout.height + 1.1, hw: (bounds.x1 - bounds.x0) / 2, hd: (bounds.z1 - bounds.z0) / 2 },
+    a: { x: lot.x, z: lot.z, y: layout.height * PROPERTY_SCALE + 1.1, hw: (bounds.x1 - bounds.x0) / 2, hd: (bounds.z1 - bounds.z0) / 2 },
   });
   world.scene.add(group);
   return { lot, layout, group, status, interaction, statusKey: null };
