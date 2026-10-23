@@ -22,6 +22,9 @@ export const RANGI = {
   fallback: ['…미안, 방금 깜빡 졸았어.\n조금 있다 다시 말 걸어 줄래?', '응? 바람 소리 때문에 잘 못 들었어. 다시 말해 줄래?'],
   guest: '아직 주민 등록을 안 했구나. 등록하고 오면 천천히 얘기하자.',
   busy: '잠깐, 너무 빨라. 숨 좀 돌리고 하자.',
+  // 대화 자리가 꽉 참 (GPU 가 감당하는 만큼만 동시에 대화) · 모든 GPU 가 쉬는 중
+  queue: (n) => `지금 다른 주민이랑 얘기 중이야. 조금만 기다려 줄래? (대기 ${n}번째)`,
+  resting: '음… 잠깐 숨 좀 돌릴게. 이따 다시 얘기하자!',
   missed: '바람 소리 때문에 잘 못 들었어. 한 번만 더 말해 줄래?',
 };
 export const MONGSIL = {
@@ -31,6 +34,8 @@ export const MONGSIL = {
   fallback: ['아이고, 손님 잠깐만요. 장부 정리 중이라… 조금 있다 다시 오세요.', '보리차 끓이느라 못 들었네요. 다시 한번 말씀해 주시겠어요?'],
   guest: '주민 등록부터 하고 오세요. 그래야 집 상담을 제대로 해 드릴 수 있어요.',
   busy: '손님, 천천히 말씀하세요. 몽실이 귀가 따라가질 못해요.',
+  queue: (n) => `지금 다른 손님 상담 중이에요. 조금만 기다려 주세요. (대기 ${n}번째)`,
+  resting: '아이고, 잠깐 쉬었다 할게요. 조금 있다 다시 오세요.',
   missed: '어이쿠, 잘 못 들었어요. 한 번만 더 말씀해 주시겠어요?',
 };
 export const LLM_NPCS = [RANGI, MONGSIL];
@@ -56,6 +61,8 @@ class WalkingNpc extends Villager {
     const w = this.walker;
     w.update(dt);
     this.x = w.x; this.z = w.z;
+    this.av.root.visible = !w.riding; // 차에 같이 타고 있으면 안 보임
+    if (this.it) this.it.hidden = w.riding;
     this.av.root.position.set(w.x, 0, w.z);
     if (this.it) { this.it.x = w.x; this.it.z = w.z; }
     const near = p && Math.hypot(p.x - w.x, p.z - w.z) < 6;
@@ -92,18 +99,22 @@ export class NpcTalk {
 
   // 말 한 마디 → { speech, emotion, action, place, followId, seq } (실패해도 고정 대사로 대답을 돌려줌)
   // clock: 섬 시계 "HH:mm"
-  async say(text, clock) {
+  // trip: 같이 가기 고르기 { place, mode: walk | ride } (NPC 가 제안한 뒤 버튼으로 고른 것)
+  async say(text, clock, trip) {
     const message = text.trim().slice(0, 80);
     if (!message || this.busy) return null;
     if (!this.member()) return { speech: this.def.guest, emotion: 'sad' };
     this.busy = true;
     try {
-      const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY), clock);
+      const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY), clock, trip);
       this.history.push({ who: 'player', text: message }, { who: 'npc', text: r.speech });
       this.history = this.history.slice(-HISTORY);
       return r;
     } catch (e) {
       if (e?.code === 'RATE_LIMITED') return { speech: this.def.busy, emotion: 'sad' };
+      // 자리가 꽉 참 → 줄 순서 (다시 말 걸면 순서대로 들어감) · GPU 가 버거워 쉼 → 대화를 맺음
+      if (e?.code === 'NPC_BUSY') return { speech: this.def.queue(e.details?.position ?? 1), emotion: 'neutral' };
+      if (e?.code === 'NPC_RESTING') return { speech: this.def.resting, emotion: 'neutral', action: 'end' };
       if (e?.code !== 'NPC_UNAVAILABLE' && e?.code !== 'NPC_DISABLED') console.warn('NPC 대화 실패', e?.code || e);
       return { speech: this.def.fallback[this.miss++ % this.def.fallback.length], emotion: 'neutral' };
     } finally {

@@ -21,8 +21,12 @@ input and `DESIGN_VERSION`:
 
 Every sticker is placed so that it stays visible on the hinted chassis —
 the same fit rule the editor and the backend use
-(`templates/chassis-sides.v1.json`, ``fit``): a sticker that would hide behind
+(`templates/chassis-sides.v2.json`, ``fit``): a sticker that would hide behind
 a window, wheel or bumper is moved up/down once and dropped if still hidden.
+"Visible" means visible on both shapes the chassis can be drawn with: the
+class box (``classes``, when the real car model could not be loaded) and the
+class's default real car model (``models[classDefault[class]]``, what the
+island draws and what the backend checks).
 """
 
 from __future__ import annotations
@@ -40,7 +44,7 @@ from .style import Style
 
 #: Bump when any rule below changes: the same photo and version must give the
 #: same three designs.
-DESIGN_VERSION = 1
+DESIGN_VERSION = 2
 CLASSES = ("OPEN", "KEI", "SEDAN", "SUV", "SPORTS")
 #: Below this the chassis guess is not trusted: OPEN is used and the reason given.
 MIN_HINT_CONFIDENCE = 0.5
@@ -101,11 +105,27 @@ def chassis_hint(mask: np.ndarray) -> ChassisHint:
 
 @lru_cache(maxsize=1)
 def _sides() -> dict[str, Any]:
-    return _read_json(shared_dir() / "templates" / "chassis-sides.v1.json")
+    return _read_json(shared_dir() / "templates" / "chassis-sides.v2.json")
+
+
+def _regions(body_class: str) -> list[dict[str, list]]:
+    """The shapes `body_class` can be drawn with: class box, then its default real car model (if any)."""
+    doc = _sides()
+    out = [doc["classes"][body_class]["regions"]]
+    model = doc.get("classDefault", {}).get(body_class)
+    if model in doc.get("models", {}):
+        out.append(doc["models"][model]["regions"])
+    return out
 
 
 def _inside(shape: dict[str, Any], x: float, y: float) -> bool:
     kind = shape["shape"]
+    if kind == "runs":  # rows[i] = [x0, x1) pixel spans of row y0 + i
+        i = math.floor(y) - shape["y0"]
+        if i < 0 or i >= len(shape["rows"]):
+            return False
+        row, px = shape["rows"][i], math.floor(x)
+        return any(row[k] <= px < row[k + 1] for k in range(0, len(row) - 1, 2))
     if kind == "rect":
         return shape["x0"] <= x < shape["x1"] and shape["y0"] <= y < shape["y1"]
     if kind == "circle":
@@ -144,9 +164,12 @@ def _q9(value: float) -> float:
 
 
 def visible_ratio(decal: dict[str, Any], size: tuple[int, int], body_class: str) -> float:
-    """Share of the sticker rectangle that stays visible on `body_class`."""
+    """Share of the sticker rectangle that stays visible on `body_class` (the smaller of box and real model)."""
+    return min(_visible(decal, size, regions) for regions in _regions(body_class))
+
+
+def _visible(decal: dict[str, Any], size: tuple[int, int], regions: dict[str, list]) -> float:
     doc = _sides()
-    regions = doc["classes"][body_class]["regions"]
     width, height = doc["canvas"]["width"], doc["canvas"]["height"]
     samples = doc["fit"]["samples"]
     iw, ih = size

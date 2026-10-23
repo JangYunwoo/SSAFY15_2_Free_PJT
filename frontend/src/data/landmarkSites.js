@@ -4,6 +4,7 @@
 //  - southOf: 그 랜드마크 남쪽 끝에서 gap 칸 띄워 바로 남쪽 (광화문광장 → 경복궁 정문 앞, 정문 출입구가 그 틈에)
 //  - westOfBridge: 그 한강 다리 진입로 동쪽 가장자리에서 gap 칸 띄워 부지 서쪽 끝을 맞춤 (서울숲 → 성수대교 북단 동쪽)
 //  door: 출입구를 다른 면으로 옮김 (배율 전 단위, seoulMap.js LANDMARKS 의 door 대신) — 옮긴 자리에서 가까운 길이 그쪽에 있을 때
+//  size: [반폭, 반깊이] 부지 크기를 직접 (배율과 따로, 3D 모델은 scale 그대로) — 넓게 트인 광장처럼 모양만 바꿀 때
 //  scale: 크기 배율 (부지·출입구·3D 모델·충돌체를 같이 키움) · 기본 BUILDING_SCALE(건물형)
 //   이미 실제보다 크게 그린 넓은 부지(경복궁·남산·올림픽공원·어린이대공원·서울숲)는 1.0~1.2 · 노들섬(섬 자체)·협동 공사 현장(서버 yml 의 자재 자리 오프셋)은 1.0
 //  사람·차 크기는 그대로
@@ -12,14 +13,14 @@ export const LANDMARK_SITES = Object.freeze({
   // 강북 도심
   gyeongbok: { name: '경복궁 근정전', lon: 126.9770, lat: 37.5796, scale: 1.2, dz: -1 },
   bugak: { name: '북악 팔각정', lon: 126.9817, lat: 37.6010, dz: -1 },
-  gwanghwamun: { name: '광화문광장', lon: 126.9769, lat: 37.5725, southOf: 'gyeongbok', gap: 1, fixed: true }, // 실제처럼 궁 앞에 이어짐
+  gwanghwamun: { name: '광화문광장', lon: 126.9769, lat: 37.5725, southOf: 'gyeongbok', gap: 1, fixed: true, size: [7.5, 6] }, // 실제처럼 궁 앞에 이어짐 · 앞(시청 쪽)을 비우고 넓게 트인 광장 (15×12칸)
   heunginjimun: { name: '흥인지문', lon: 127.0098, lat: 37.5711, dx: -3, dz: -3.5 },
   ddp: { name: 'DDP', lon: 127.0096, lat: 37.5664 },
-  sungnyemun: { name: '숭례문', lon: 126.9752, lat: 37.5600, door: [0, -2], dz: 5.5 }, // 문루라 남북으로 통함 · 남쪽 문은 남산 부지와 틈이 좁아 연결로가 굽이침
-  namsan: { name: 'N서울타워', lon: 126.9882, lat: 37.5512, scale: 1.0 },
+  sungnyemun: { name: '숭례문', lon: 126.9752, lat: 37.5600, door: [0, -2], dz: 6.5 }, // 문루라 남북으로 통함 · 남쪽 문은 남산 부지와 틈이 좁아 연결로가 굽이침
+  namsan: { name: 'N서울타워', lon: 126.9882, lat: 37.5512, scale: 1.0, dx: -6, dz: 6.5 }, // 광화문광장 앞을 비우려고 이태원 쪽(남서)으로
   museum: { name: '국립중앙박물관', lon: 126.9804, lat: 37.5240 },
   dongnimmun: { name: '독립문', lon: 126.9597, lat: 37.5726, dx: -1.5, dz: 4.5 },
-  myeongdong: { name: '명동', lon: 126.9857, lat: 37.5636, door: [2.8, 0], dz: -3.5 }, // 출입구 동쪽 면 (남쪽 문은 청계천 위)
+  myeongdong: { name: '명동', lon: 126.9857, lat: 37.5636, dx: 9, dz: 12.5 }, // 2호선 철길 남쪽 (광화문광장 둘레를 넓게 비움) · 출입구 남쪽
   itaewon: { name: '이태원', lon: 126.9946, lat: 37.5345, dx: 1, dz: -1.5 },
   // 성동·광진
   seoulforest: { name: '서울숲', lon: 127.0374, lat: 37.5444, scale: 1.2, westOfBridge: '성수대교', gap: 1, dx: 0.5, dz: 0.5 },
@@ -53,8 +54,8 @@ export const LANDMARK_SITES = Object.freeze({
   gangnamstn: { name: '강남역', lon: 127.0276, lat: 37.4979 },
   ballpark: { name: '잠실야구장', lon: 127.0719, lat: 37.5122, dx: 1.5, dz: 12.5, fixed: true }, // 코엑스 남동쪽 모서리 아래로 (잠실대교 남쪽 끝 연결로가 모서리 틈에서 굽이치지 않게 · 자리 고정)
   lotte: { name: '롯데월드타워', lon: 127.1025, lat: 37.5125, dx: 4, dz: -3.5 },
-  seokchon: { name: '석촌호수', lon: 127.1040, lat: 37.5095, dz: 2.5 },
-  olympic: { name: '올림픽공원', lon: 127.1214, lat: 37.5207, scale: 1.1, dz: -0.5 },
+  seokchon: { name: '석촌호수', lon: 127.1040, lat: 37.5095, dz: 4.5 }, // 롯데월드타워와 사이로 2호선 트램
+  olympic: { name: '올림픽공원', lon: 127.1214, lat: 37.5207, scale: 1.1, dx: 2.5, dz: -0.5 }, // 잠실철교 남쪽 비탈 자리
   amsa: { name: '암사동 유적', lon: 127.1302, lat: 37.5602, dz: 1 },
   // 한강 위
   nodeul: { name: '노들섬', lon: 126.9585, lat: 37.5176, scale: 1.0 },
@@ -63,13 +64,13 @@ export const LANDMARK_SITES = Object.freeze({
   clinic: { name: '압구정 로데오 (압구정 성형외과)', lon: 127.0400, lat: 37.5270, dx: 4, dz: 5.5 },
   boutique: { name: '성수동 (성수 편집샵)', lon: 127.0600, lat: 37.5445, dx: 5, dz: 7 },
   salon: { name: '홍대 (홍대 헤어살롱)', lon: 126.9245, lat: 37.5530, dx: 6, dz: 3 },
-  clawshop: { name: '홍대 (홍대 인형뽑기)', lon: 126.9215, lat: 37.5552, dx: -2.5, dz: -1.5 },
+  clawshop: { name: '홍대 (홍대 인형뽑기)', lon: 126.9215, lat: 37.5552, dx: -5, dz: -1.5 }, // 2호선 트램(합정→당산철교) 자리만큼 서쪽
   furniture: { name: '학동 가구거리 (논현 가구점)', lon: 127.0300, lat: 37.5160, dx: -2.5, dz: 4 },
   cafe_curve: { name: '성수 (스타벅스 커브 DT)', lon: 127.0560, lat: 37.5475, dx: -0.5, dz: -6 },
   cafe_timber: { name: '은평 (스타벅스 팀버 DT)', lon: 126.9333, lat: 37.6355, dx: 7.5, dz: 6 },
   cafe_garden: { name: '마곡 (스타벅스 가든 DT)', lon: 126.8345, lat: 37.5660, dz: 4.5 },
   // 게임 전용 · 이름에 동네가 없는 곳: 가까운 랜드마크 옆 (지금 상대 위치)
-  coopsite: { name: '협동 공사 현장', anchor: 'gwanghwamun', scale: 1.0, dx: 1.5, dz: 1.5 },
+  coopsite: { name: '협동 공사 현장', anchor: 'gwanghwamun', scale: 1.0, dx: 116, dz: -37.5 }, // 강북 중랑구의 넓은 빈 땅 (중랑천 동쪽 · 도로·선로·물·다른 부지에서 12칸 넘게)
   myhome: { name: '내 집', anchor: 'heunginjimun' },
   bank: { name: '서울섬 은행', anchor: 'b63', dx: -9.5, dz: 8 },
   cardealer: { name: '부릉부릉 자동차 매장', anchor: 'license', dx: -3, dz: 10 },

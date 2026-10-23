@@ -2,20 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { CHASSIS, CHASSIS_CLASSES, GRADE_STYLE, chassisClass, chassisOf, chassisTemplate, equipChassis, hubStyle, makeChassisBody, makeChassisModel } from '../src/game/vehicleChassis.js';
-import { DEFAULT_TEMPLATE, DEFAULT_LOOK, makeBody, makeWheel } from '../src/game/car.js';
+import { DEFAULT_TEMPLATE, makeWheel } from '../src/game/car.js';
 import { ACTOR } from '../src/game/seoulMap.js';
 import { PORTAL_H, DECK, CLEARANCE } from '../src/game/railPlan.js';
 import { GRADES, GRADE_ORDER } from '../src/game/vehicleModels.js';
 import { instantiateVehicleModel } from '../src/game/vehicleAppearance.js';
 
 // 스펙 §4.2 외형 표 (L × W × H, 로컬 m) · §8.1-7 허용 ±0.02
-const SPEC = { OPEN: [2.68, 1.70, 1.29], KEI: [2.30, 1.56, 1.32], SEDAN: [2.70, 1.66, 1.18], SUV: [2.66, 1.72, 1.36], SPORTS: [2.70, 1.72, 1.00] };
+//  OPEN = 기본 카트 (스펙 표 밖 · 아래 따로 확인)
+const SPEC = { KEI: [2.30, 1.56, 1.32], SEDAN: [2.70, 1.66, 1.18], SUV: [2.66, 1.72, 1.36], SPORTS: [2.70, 1.72, 1.00] };
 const size = (obj) => { const b = new THREE.Box3().setFromObject(obj); return { s: b.getSize(new THREE.Vector3()), min: b.min, max: b.max }; };
 const meshes = (obj) => { const out = []; obj.traverse((o) => o.isMesh && out.push(o)); return out; };
 const TAGS = new Set(['body', 'secondary', 'protected-glass', 'protected-wheel', 'protected-light', 'interior']);
 
+const RETIRED = CHASSIS_CLASSES.filter((c) => c !== 'OPEN');
+
 test('every chassis matches the spec outer box within ±0.02 m, sits on y=0 and is centred', () => {
-  for (const cls of CHASSIS_CLASSES) {
+  for (const cls of RETIRED) {
     const { s, min, max } = size(makeChassisModel(cls, '#ff8fa3'));
     const [L, W, H] = SPEC[cls];
     assert.ok(Math.abs(s.z - L) <= 0.021, `${cls} length ${s.z.toFixed(3)} vs ${L}`);
@@ -28,21 +31,23 @@ test('every chassis matches the spec outer box within ±0.02 m, sits on y=0 and 
   }
 });
 
-test('OPEN keeps the existing makeBody look exactly (COMMON wheels included)', () => {
-  const open = makeChassisBody('OPEN', '#ff8fa3'), base = makeBody('#ff8fa3');
-  assert.deepEqual(meshes(open).map((m) => [m.userData.meshTag, m.position.toArray()]), meshes(base).map((m) => [m.userData.meshTag, m.position.toArray()]));
-  const tpl = chassisTemplate('OPEN');
-  assert.deepEqual(tpl.attachment.wheels, DEFAULT_TEMPLATE.attachment.wheels);
-  assert.deepEqual(tpl.attachment.seat, DEFAULT_TEMPLATE.attachment.seat);
-  assert.deepEqual(tpl.size, DEFAULT_TEMPLATE.size);
-  const { s } = size(makeChassisModel('OPEN', '#fff'));
-  assert.ok(Math.abs(s.z - DEFAULT_LOOK.length) < 1e-6 && Math.abs(s.y - DEFAULT_LOOK.height) < 1e-6);
+test('OPEN is the starter kart: low and short, on the floor, lamps front and back, same collider as before', () => {
+  const kart = makeChassisBody('OPEN', '#ff8fa3');
+  assert.equal(kart.userData.chassis.kart, true);
+  const { s, min, max } = size(makeChassisModel('OPEN', '#fff'));
+  assert.ok(s.y < 0.8 && s.z < 2.2 && s.x < 1.5, JSON.stringify(s));
+  assert.ok(Math.abs(min.y) <= 0.02 && Math.abs((min.x + max.x) / 2) <= 0.05 && Math.abs((min.z + max.z) / 2) <= 0.05);
+  const lights = meshes(kart).filter((m) => m.userData.meshTag === 'protected-light');
+  assert.equal(lights.filter((m) => m.position.z > 0.8).length, 2);
+  assert.equal(lights.filter((m) => m.position.z < -0.8).length, 2);
+  assert.ok(meshes(kart).every((m) => TAGS.has(m.userData.meshTag)));
+  assert.deepEqual(chassisTemplate('OPEN').size, DEFAULT_TEMPLATE.size, 'collider unchanged: the kart fits wherever the old starter did');
 });
 
 test('the five classes are told apart from far away: height, length and silhouette ranks', () => {
-  const dims = Object.fromEntries(CHASSIS_CLASSES.map((c) => [c, size(makeChassisModel(c, '#fff')).s]));
+  const dims = Object.fromEntries(RETIRED.map((c) => [c, size(makeChassisModel(c, '#fff')).s]));
   // SUV 가장 높음 · SPORTS 가장 낮음 · KEI 가장 짧음 (스펙 §4.4)
-  for (const c of CHASSIS_CLASSES) {
+  for (const c of RETIRED) {
     if (c !== 'SUV') assert.ok(dims.SUV.y > dims[c].y, `SUV taller than ${c}`);
     if (c !== 'SPORTS') assert.ok(dims[c].y - dims.SPORTS.y >= 0.18, `SPORTS lower than ${c} by ≥0.18`);
     if (c !== 'KEI') assert.ok(dims.KEI.z < dims[c].z - 0.3, `KEI shorter than ${c}`);
@@ -63,7 +68,7 @@ test('the five classes are told apart from far away: height, length and silhouet
 });
 
 test('every mesh carries a spec meshTag, front lights are yellow at +Z and tail lights red at −Z', () => {
-  for (const cls of CHASSIS_CLASSES) for (const grade of GRADE_ORDER) {
+  for (const cls of RETIRED) for (const grade of GRADE_ORDER) {
     const body = makeChassisBody(cls, '#2e6bd8', { grade });
     const all = meshes(body);
     assert.ok(all.every((m) => TAGS.has(m.userData.meshTag)), `${cls}/${grade} untagged mesh`);
@@ -109,7 +114,8 @@ test('chassis geometry and materials are shared between cars, so disposing one c
 });
 
 test('collision box: width fixed 1.5 and length ≤ the starter car, so every class drives wherever OPEN drives', () => {
-  for (const cls of CHASSIS_CLASSES) {
+  // 기본 카트(OPEN)는 예전 기본 차 충돌 상자를 그대로 쓰고 겉모습만 작다 (위 카트 테스트)
+  for (const cls of RETIRED) {
     const tpl = chassisTemplate(cls);
     assert.equal(tpl.size.width, DEFAULT_TEMPLATE.size.width);
     assert.ok(tpl.size.length <= DEFAULT_TEMPLATE.size.length && tpl.size.length >= 2.22);

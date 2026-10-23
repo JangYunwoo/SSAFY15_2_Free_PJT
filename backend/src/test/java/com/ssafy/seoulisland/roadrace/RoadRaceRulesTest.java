@@ -55,9 +55,9 @@ class RoadRaceRulesTest {
 
     @Test
     void 코스_데이터는_shared_파일() {
-        assertThat(RoadRaceCourses.all().keySet()).containsExactly("cityhall", "gangnam", "hongdae", "riverside");
+        assertThat(RoadRaceCourses.all().keySet()).containsExactly("cityhall", "gangnam", "hongdae", "riverside", "grandtour");
         assertThat(RoadRaceCourses.all().values()).extracting(RoadRaceCourses.Course::favored)
-                .containsExactlyInAnyOrder("SPORTS", "SEDAN", "KEI", "SUV");
+                .containsExactlyInAnyOrder("SPORTS", "SEDAN", "KEI", "SUV", "KEI");
         assertThat(RoadRaceCourses.rules().maxWorldSpeed()).isPositive();
     }
 

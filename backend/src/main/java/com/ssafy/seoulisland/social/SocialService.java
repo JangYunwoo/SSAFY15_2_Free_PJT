@@ -143,8 +143,9 @@ public class SocialService {
             accept(me, them, myName);
             return Map.of("status", "ACCEPTED", "friend", friend);
         }
-        int count = db.sql("SELECT count(*) FROM friendships WHERE requester_id = :me OR addressee_id = :me").param("me", me).query(Integer.class).single();
-        if (count >= MAX_FRIENDS) throw new ApiProblem(422, "FRIEND_LIMIT", "친구와 신청은 합쳐서 " + MAX_FRIENDS + "명까지예요.");
+        if (links(me, false) >= MAX_FRIENDS) throw new ApiProblem(422, "FRIEND_LIMIT", "친구와 신청은 합쳐서 " + MAX_FRIENDS + "명까지예요.");
+        // 받는 쪽도 같은 한도: 한 사람에게 신청이 끝없이 쌓이지 않게
+        if (links(them, false) >= MAX_FRIENDS) throw new ApiProblem(422, "FRIEND_LIMIT_OTHER", "상대의 친구 자리가 꽉 찼어요.");
         try {
             db.sql("INSERT INTO friendships (requester_id, addressee_id) VALUES (?, ?)").params(me, them).update();
         } catch (DuplicateKeyException e) {
@@ -152,8 +153,9 @@ public class SocialService {
             throw new ApiProblem(409, "ALREADY_REQUESTED", "상대도 방금 신청했어요. 폰을 다시 열어 확인해 주세요.");
         }
         tell(them, "request", me, myName);
+        // 신청 → 취소 → 신청을 되풀이해도 메일은 보낸 사람마다 한 통만 (실시간 알림과 받은 신청 목록은 그대로 간다)
         mail.send(them, MailService.Kind.FRIEND_REQUEST, "친구 신청", myName + "님이 친구가 되고 싶어 해요. 친구 앱에서 수락할 수 있어요.",
-                Map.of("playerId", me, "nickname", myName), null);
+                Map.of("playerId", me, "nickname", myName), "friend-request:" + me);
         return Map.of("status", "PENDING", "friend", friend);
     }
 
@@ -165,6 +167,9 @@ public class SocialService {
     }
 
     private void accept(UUID me, UUID them, String myName) {
+        // 신청이 쌓일 때는 한도 안이었어도, 수락으로 친구가 한도를 넘지 않게 양쪽 다 본다
+        if (links(me, true) >= MAX_FRIENDS) throw new ApiProblem(422, "FRIEND_LIMIT", "친구는 " + MAX_FRIENDS + "명까지예요.");
+        if (links(them, true) >= MAX_FRIENDS) throw new ApiProblem(422, "FRIEND_LIMIT_OTHER", "상대의 친구 자리가 꽉 찼어요.");
         int n = db.sql("""
             UPDATE friendships SET status = 'ACCEPTED', accepted_at = now()
             WHERE requester_id = ? AND addressee_id = ? AND status = 'PENDING'
@@ -172,7 +177,13 @@ public class SocialService {
         if (n == 0) throw new ApiProblem(404, "REQUEST_NOT_FOUND", "받은 친구 신청이 없어요. 상대가 취소했을 수 있어요.");
         tell(them, "accept", me, myName);
         mail.send(them, MailService.Kind.FRIEND_ACCEPTED, "친구가 됐어요", myName + "님이 친구 신청을 받아 줬어요. 이제 메시지를 주고받을 수 있어요.",
-                Map.of("playerId", me, "nickname", myName), null);
+                Map.of("playerId", me, "nickname", myName), "friend-accepted:" + me);
+    }
+
+    /** 친구(acceptedOnly) 또는 친구 · 신청을 합친 수 */
+    private int links(UUID player, boolean acceptedOnly) {
+        return db.sql("SELECT count(*) FROM friendships WHERE (requester_id = :p OR addressee_id = :p)"
+                + (acceptedOnly ? " AND status = 'ACCEPTED'" : "")).param("p", player).query(Integer.class).single();
     }
 
     /** 거절 · 신청 취소 · 친구 끊기 (모두 그 줄을 지움). 없어도 성공 */
@@ -182,7 +193,10 @@ public class SocialService {
             DELETE FROM friendships
             WHERE LEAST(requester_id, addressee_id) = LEAST(:a, :b) AND GREATEST(requester_id, addressee_id) = GREATEST(:a, :b)
             """).param("a", me).param("b", them).update();
-        if (n > 0) tell(them, "remove", me, nickname(me));
+        if (n > 0) {
+            tell(them, "remove", me, nickname(me));
+            events.publishEvent(new com.ssafy.seoulisland.island.IslandFriendRemoved(me, them)); // 같이 타던 중이면 내림
+        }
     }
 
     // --- 메시지 ---------------------------------------------------------------

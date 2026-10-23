@@ -12,9 +12,10 @@ export const walletApi = {
   wallet: () => call('GET', '/me/wallet'),
   // GET /api/v1/me/coin-transactions?cursor=&size=20 → { items: [{ id, amount, reasonType, reasonId, balanceAfter, createdAt }], nextCursor }
   coinTransactions: (cursor, size = 20) => call('GET', `/me/coin-transactions?size=${size}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`),
-  // POST /api/v1/taxi-rides { destination, fare } + Idempotency-Key → 201 { operationId, destination, fare, coinBalance }
+  // POST /api/v1/taxi-rides { destination, fare, x, z } + Idempotency-Key → 201 { operationId, destination, fare, coinBalance }
+  //  x, z: 내릴 자리 — 서버가 섬 위치(WebSocket)에서 거리로 요금을 다시 계산해 적게 내면 FARE_TOO_LOW. 내 부동산(parcelId)은 무료라 안 보냄
   //  벨이 모자라면 422 INSUFFICIENT_COIN { details: { fare, coinBalance } }
-  rideTaxi: (destination, fare, key, parcelId) => call('POST', '/taxi-rides', { destination, fare, ...(parcelId ? {parcelId} : {}) }, key),
+  rideTaxi: (destination, fare, key, parcelId, at) => call('POST', '/taxi-rides', { destination, fare, ...(parcelId ? {parcelId} : at ? { x: at.x, z: at.z } : {}) }, key),
 };
 
 // 아이템 코드 → 보여 줄 이름·그림 (서버가 name 을 주면 그걸 씀)

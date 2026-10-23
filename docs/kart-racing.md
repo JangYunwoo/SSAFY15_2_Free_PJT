@@ -112,3 +112,12 @@ cd ../backend && ./gradlew test && ./gradlew postgresTest
 - 시작점에서 충분히 멀어졌다가(closeTol×2.5) 다시 가까워지면(×0.6) 손을 떼지 않아도 자동으로 한 바퀴를 끝낸다. 이후 판정 · 생성은 마우스와 같다.
 - 검증: `tests/handPen.test.js`(모양 판정 · 좌표 · 튐 무시 · 손 놓침 · 허공 타원 → 서킷), 브라우저 `node scripts/kart-browser.mjs circuit-hand --headless`(카메라 대신 가짜 랜드마크).
 - 내 서킷 경기는 회원이어도 서버 출발 티켓을 받지 않는다(서버가 모르는 트랙).
+
+## 출발 전 대기 · 개발 도구
+
+- **출발 전 대기(lobby).** 들어오면 `lobby` 에서 멈추고 트랙 · 모드 · 난이도를 시간 제한 없이 고른다. **▶ 출발 (Enter)** 을 눌러야 카운트다운. 경기 기록(`raceId`)과 서버 출발 기록은 출발할 때 한 번만 만든다. 다시 하기 → 대기 화면. 멀티는 방이 출발하면(`countdown`) 바로 경기로 넘어간다. (`base.js` 의 opt-in `meta.lobby` · `go()` · `launch()`)
+- **개발 도구(`minigames/kartDebug.js`, 개발 빌드 전용).**
+  - URL `?kart=트랙:모드:난이도` → 그 설정으로 소개 화면 없이 대기 화면. `&skipcd` 를 붙이면 대기 · 카운트다운도 건너뛴다. 예: `?kart=speed:TIME_ATTACK&skipcd` (빈 칸은 지금 설정 그대로, `::EXPERT`)
+  - 키: `F2` 패널(tick · 바퀴 · gate · 속도 · 드리프트 · seed · checksum) · `]` 다음 gate 앞으로 · `[` 지금 gate 앞으로 다시 · `L` 마지막 바퀴 · `P` AI 멈춤 · `O` 자동 주행 · `,` `.` 배속(0.25~4×)
+  - 순간이동 · 바퀴 점프 · AI 멈춤 · 자동 주행을 쓴 판은 `record.debug` → 결과 상태 `debug`, 서버 · 손님 기록 · 보상 없음. 배속만 쓴 판은 그대로 저장.
+  - 검증: `tests/kartDebug.test.js`, 브라우저 `node scripts/kart-browser.mjs dev --headless --url http://localhost:5173/`

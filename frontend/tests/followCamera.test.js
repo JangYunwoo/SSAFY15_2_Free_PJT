@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FOLLOW, roomLimits, orbitDir, armLength, followPose, startYaw, moveDir, dragOrbit, cutWalls } from '../src/game/followCamera.js';
+import { FOLLOW, roomLimits, orbitDir, armLength, rayEnter, followPose, startYaw, moveDir, dragOrbit, cutWalls } from '../src/game/followCamera.js';
 import { wheelView } from '../src/game/firstPerson.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`);
@@ -92,4 +92,16 @@ test('only walls the camera has gone past are cut', () => {
   assert.deepEqual(cutWalls({ x: 0, y: 3, z: 6 }, walls), []); // 앞(열린 쪽)
   assert.deepEqual(cutWalls({ x: 0, y: 3, z: -4.5 }, walls), ['back']);
   assert.deepEqual(cutWalls({ x: 5.5, y: 3, z: -4.5 }, walls), ['back', 'right']);
+});
+
+test('a blocking slab pulls the camera in below it (Noryangjin balcony floor)', () => {
+  const slab = { x0: -15.7, x1: 15.7, y0: 3.85, y1: 4.15, z0: -14.9, z1: -11.3 };
+  const { box, blocks } = roomLimits({ halfX: 15.6, halfZ: 14.6, wallH: 7.4, front: 10, blocks: [slab] });
+  const under = { x: 0, y: 1, z: -13 }; // 1층, 바닥판 아래
+  const up = followPose(under, { yaw: Math.PI, pitch: 1.0, dist: 12 }, box, blocks); // 뒤(-z)로 높이 → 바닥판에 막힘
+  assert.ok(up.y < slab.y0, `바닥판 아래에 머묾 (${up.y.toFixed(2)})`);
+  const front = followPose(under, { yaw: 0, pitch: 0.6, dist: 12 }, box, blocks); // 앞(+z)으론 바닥판을 벗어나서 그대로
+  near(front.dist, 12);
+  assert.equal(rayEnter({ x: 0, y: 5, z: -13 }, { x: 0, y: 1, z: 0 }, slab), Infinity); // 2층(바닥판 위)에서 위로는 안 막힘
+  near(rayEnter({ x: 0, y: 1, z: -13 }, { x: 0, y: 1, z: 0 }, slab), 2.85);
 });

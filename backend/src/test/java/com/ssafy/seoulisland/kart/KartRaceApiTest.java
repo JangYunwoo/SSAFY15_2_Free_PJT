@@ -79,7 +79,7 @@ class KartRaceApiTest {
 
     Res post(String key, Object body) throws Exception {
         if (body instanceof Map<?, ?> m && m.get("raceId") instanceof String id) { // 출발 티켓 (서버가 출발을 기록한 판만 결과를 받음)
-            try { KartTickets.issue(db, player, UUID.fromString(id), (String) m.get("trackId"), (String) m.get("mode")); }
+            try { KartTickets.issue(db, player, UUID.fromString(id), (String) m.get("trackId"), (String) m.get("mode"), m.get("finishTime")); }
             catch (IllegalArgumentException ignored) { /* 형식이 틀린 raceId 검사용 본문 */ }
         }
         return send("POST", "/api/v1/kart-races", key, body instanceof String s ? s : json.writeValueAsString(body), cookie);
@@ -404,7 +404,7 @@ class KartRaceApiTest {
         UUID id = UUID.randomUUID();
         ok(start(id, "rookie", "GRAND_PRIX"));
         ok(start(id, "rookie", "GRAND_PRIX")); // 같은 판 재시도는 그대로
-        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '2 minutes' WHERE race_id=?").param(id).update();
+        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '93 seconds' WHERE race_id=?").param(id).update();
         long before = balance();
         ok(raw("k-" + id, race(id, 1, "90", "30")));
         assertThat(balance()).isGreaterThan(before);
@@ -415,11 +415,56 @@ class KartRaceApiTest {
     }
 
     @Test
+    void resultMuchShorterThanServerClockIsRejected() throws Exception {
+        UUID id = UUID.randomUUID();
+        ok(start(id, "rookie", "GRAND_PRIX"));
+        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '5 minutes' WHERE race_id=?").param(id).update();
+        long before = balance();
+        Res r = raw(UUID.randomUUID().toString(), race(id, 1, "90", "30")); // 5분 전에 출발했는데 90초 완주 (카운트다운 3 + 여유 20 을 넘게 남음)
+        assertThat(r.status()).isEqualTo(409);
+        assertThat(r.code()).isEqualTo("RACE_TOO_SLOW");
+        assertThat(balance()).isEqualTo(before);
+        assertThat(races()).isZero();
+    }
+
+    @Test
+    void honestTimingWithCountdownAndLateRetryIsAccepted() throws Exception {
+        UUID id = UUID.randomUUID();
+        ok(start(id, "rookie", "GRAND_PRIX"));
+        // 출발(go) → 카운트다운 3초 → 90초 완주 → 보내는 데 15초 (느린 네트워크 · 결과 화면 재시도)
+        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '108 seconds' WHERE race_id=?").param(id).update();
+        String key = "late-" + id;
+        Res first = raw(key, race(id, 1, "90", "30"));
+        ok(first);
+        // 응답을 못 받아 한참 뒤 같은 키로 다시 → 티켓 검사 전에 저장된 응답(replay)
+        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '10 minutes' WHERE race_id=?").param(id).update();
+        Res again = raw(key, race(id, 1, "90", "30"));
+        ok(again);
+        assertThat(again.body().path("replay").asBoolean()).isTrue();
+        assertThat(ledger()).isEqualTo(1);
+    }
+
+    @Test
+    void dailyGameRewardCapClampsKartReward() throws Exception {
+        db.sql("INSERT INTO coin_transactions(player_id, amount, balance_after, reason_type) VALUES (?, 2990, 2990, 'GAME_REWARD')").param(player).update();
+        long before = balance();
+        Res r = post(UUID.randomUUID().toString(), race(UUID.randomUUID(), 1, "90", "30")); // 원래 120 + 60
+        ok(r);
+        assertThat(r.body().path("reward").path("awardedCoins").asLong()).isEqualTo(10);
+        assertThat(balance()).isEqualTo(before + 10);
+        // 한도를 다 채운 뒤 완주는 기록만 (200 · 0 코인 · 원장 없음)
+        JsonNode none = ok(post(UUID.randomUUID().toString(), race(UUID.randomUUID(), 1, "90", "30")));
+        assertThat(none.path("reward").path("awardedCoins").asLong()).isZero();
+        assertThat(balance()).isEqualTo(before + 10);
+        assertThat(ledger()).isEqualTo(2);
+    }
+
+    @Test
     void startingAgainVoidsPreviousUnusedTicket() throws Exception {
         UUID first = UUID.randomUUID(), second = UUID.randomUUID();
         ok(start(first, "rookie", "GRAND_PRIX"));
         ok(start(second, "rookie", "GRAND_PRIX"));
-        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '2 minutes' WHERE player_id=?").param(player).update();
+        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '93 seconds' WHERE player_id=?").param(player).update();
         assertThat(raw(UUID.randomUUID().toString(), race(first, 1, "90", "30")).code()).isEqualTo("RACE_NOT_STARTED");
         ok(raw(UUID.randomUUID().toString(), race(second, 1, "90", "30")));
     }
@@ -428,7 +473,7 @@ class KartRaceApiTest {
     void ticketMustMatchTrackAndMode() throws Exception {
         UUID id = UUID.randomUUID();
         ok(start(id, "rookie", "TIME_ATTACK"));
-        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '2 minutes' WHERE race_id=?").param(id).update();
+        db.sql("UPDATE kart_race_tickets SET started_at = started_at - interval '93 seconds' WHERE race_id=?").param(id).update();
         assertThat(raw(UUID.randomUUID().toString(), race(id, 1, "90", "30")).code()).isEqualTo("RACE_NOT_STARTED"); // 그랑프리로 보냄
     }
 }

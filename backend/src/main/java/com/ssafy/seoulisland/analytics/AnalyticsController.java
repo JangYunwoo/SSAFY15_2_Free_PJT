@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ssafy.seoulisland.analytics.AnalyticsDtos.ClientEventRequest;
 import com.ssafy.seoulisland.analytics.AnalyticsDtos.ClientEventResponse;
 import com.ssafy.seoulisland.analytics.AnalyticsDtos.FunnelReport;
+import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
@@ -55,17 +56,18 @@ public class AnalyticsController {
              WHERE oa.id = ? AND oa.owner_player_id = ? AND oa.asset_type = 'VEHICLE'
             """;
 
-    private static final String ACTIVE_ADMIN_SQL =
-            "SELECT EXISTS(SELECT 1 FROM accounts WHERE id = ? AND role = 'ADMIN' AND status = 'ACTIVE')";
 
     private final AnalyticsRecorder analytics;
     private final AnalyticsReportService reports;
     private final JdbcTemplate jdbc;
+    private final AdminGuard admins;
 
-    public AnalyticsController(AnalyticsRecorder analytics, AnalyticsReportService reports, JdbcTemplate jdbc) {
+    public AnalyticsController(AnalyticsRecorder analytics, AnalyticsReportService reports, JdbcTemplate jdbc,
+            AdminGuard admins) {
         this.analytics = analytics;
         this.reports = reports;
         this.jdbc = jdbc;
+        this.admins = admins;
     }
 
     @PostMapping("/api/v1/analytics/events")
@@ -89,9 +91,7 @@ public class AnalyticsController {
             @CurrentPlayer PlayerPrincipal me,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
-        if (!Boolean.TRUE.equals(jdbc.queryForObject(ACTIVE_ADMIN_SQL, Boolean.class, me.accountId()))) {
-            throw ApiV1Exception.of(ErrorCode.NOT_OWNER, "관리자 권한이 필요합니다.");
-        }
+        admins.require(me.accountId());
         return ResponseEntity.ok(reports.report(from, to));
     }
 

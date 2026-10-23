@@ -16,7 +16,7 @@ import { buildCircuit } from './kartCircuit.js';
 import { CircuitEditor, clearSavedCircuit, loadSavedCircuit, saveCircuit } from './kartCircuitEditor.js';
 import { countdown, toast, ui } from '../ui.js';
 import { createRace, stepRace, standings, kartSummary, raceTimeLeft, FixedStep, InputModeTracker, createTrace, recordInput, checksum, CHECKSUM_EVERY } from './kartRace.js';
-import { createRoster, decide } from './kartAI.js';
+import { createRoster, decide, scriptedPlayer } from './kartAI.js';
 import { speedOf } from './kartPhysics.js';
 import { buildRaceBody, disposeRaceBody, makeKart } from './kartVehicle.js';
 import { startRecord, KartRecorder } from './kartRecord.js';
@@ -24,6 +24,7 @@ import { KartHud, CameraRig, KartEffects } from './kartPresentation.js';
 import { GhostRunner, verifyGhost, ghostBody, quantize } from './kartGhost.js';
 import { KartMultiSession, placeKart } from './kartMultiSession.js';
 import { applyItemEvent, ITEM_KEY } from './kartItems.js';
+import { DevPanel, debugLines, jumpLastLap, nextScale, parseDevQuery, warpAhead, warpRetry } from './kartDebug.js';
 
 // ============================================================
 //  운전면허시험장 카트 레이싱: 3바퀴, 4대 — orchestration adapter
@@ -64,6 +65,9 @@ export class KartGame extends MiniGame {
     // 트랙 배경은 트랙마다 한 번만 만들어 두고 보이기만 바꿈 (다시 만들지 않음 → 반복 진입에도 자원 수 일정)
     this.trackScenes = new Map();
     this.restoreCircuit();
+    // 개발 빌드 전용 도구 (kartDebug.js): ?kart=트랙:모드:난이도 로 설정을 고정
+    this.dev = DEV ? { query: parseDevQuery(location.search), scale: 1, aiPaused: false, autopilot: false, panelOpen: false } : null;
+    if (this.dev?.query) this.applyDevQuery(this.dev.query);
     this.useTrack(this.trackId);
     // 카트 4대 (보이는 것만 · 물리는 코어). 플레이어 몸체는 경기마다 외형 snapshot 으로 바꿔 끼움
     this.groups = KARTS.map((k, i) => {
@@ -276,8 +280,16 @@ export class KartGame extends MiniGame {
     this.meta = this.constructor.meta;
     if (this.circuitOwner !== (ui.get().player?.id ?? null)) this.restoreCircuit(); // 다른 주민으로 바뀌었으면 그 주민의 서킷으로
     this.prepareBody();
+    if (this.dev?.query) this.chosen = true; // 개발: 소개 화면 없이 키보드로
     if (this.chosen) this.perf.marks.start = this.clock();
     super.start();
+    if (this.dev?.query?.skipCountdown) this.go({ skipCountdown: true });
+  }
+
+  applyDevQuery({ track, mode, difficulty }) {
+    if (track && trackDef(track)) prefs.set(TRACK_KEY, track);
+    if (mode && MODES[mode]) prefs.set(MODE_KEY, mode);
+    if (difficulty && DIFFICULTIES[difficulty]) prefs.set(DIFF_KEY, difficulty);
   }
 
   reset() {
@@ -321,6 +333,7 @@ export class KartGame extends MiniGame {
     this.trace = DEV || setup.mode.id === 'TIME_ATTACK' ? createTrace(this.race) : null;
     this.perf.marks.go = this.clock();
     this.optsEl?.classList.add('racing');
+    if (this.dev?.aiPaused || this.dev?.autopilot) this.record.debug = true; // 개발 도구를 켠 채 출발
   }
   // 멀티는 서버가 출발을 정함 (방이 countdown 이 되면 idle 에서 바로 play)
   go(opts) { return this.setup?.mode.multi && !opts?.server ? false : super.go(opts); }
@@ -357,12 +370,38 @@ export class KartGame extends MiniGame {
     btn(`화면 흔들림 ${this.shakeOn ? '켬' : '끔'}`, (b) => { prefs.set(SHAKE_KEY, !this.shakeOn); b.textContent = `화면 흔들림 ${this.shakeOn ? '켬' : '끔'}`; });
     o.appendChild(opts); this.optsEl = opts;
     this.multi?.mount(opts);
+    if (this.dev) { this.devPanel?.dispose(); this.devPanel = new DevPanel(o, this.dev.panelOpen); }
   }
 
   // CamControl(live) 이 경기 중 켜고 끌 때: 입력 장치만 바뀜. 속도·드리프트·경기 상태는 그대로
   onInputSource(on) { this.handSteer = 0; if (!on) this.handState = null; }
 
-  keyDown(code) { if ((code === 'Enter' || code === 'NumpadEnter') && this.state === 'lobby') { sfx.click(); this.go(); return; } if (code === 'KeyR') this.recoverKey = true; if (code === ITEM_KEY) this.multi?.useItem(); }
+  keyDown(code) { if (this.dev && this.devKey(code)) return; if ((code === 'Enter' || code === 'NumpadEnter') && this.state === 'lobby') { sfx.click(); this.go(); return; } if (code === 'KeyR') this.recoverKey = true; if (code === ITEM_KEY) this.multi?.useItem(); }
+
+  // 개발 빌드 전용 키 (kartDebug.js). 순간이동 · 바퀴 점프 · AI 멈춤 · 자동 주행을 쓴 판은 기록 · 보상 없음
+  devKey(code) {
+    const d = this.dev, now = this.clock() / 1000, flash = (t) => this.hud?.flash(`🛠 ${t}`, 'good', 1, now);
+    if (code === 'F2') { d.panelOpen = this.devPanel?.toggle() ?? false; return true; }
+    if (code === 'Comma' || code === 'Period') { d.scale = nextScale(d.scale, code === 'Period' ? 1 : -1); flash(`배속 ${d.scale}×`); return true; }
+    if (!['BracketRight', 'BracketLeft', 'KeyL', 'KeyP', 'KeyO'].includes(code)) return false;
+    if (this.state !== 'play' || !this.race || this.multi || this.me.race.finished) return true; // 혼자 달리는 경기 중에만
+    const race = this.race, me = this.me;
+    let text = null;
+    if (code === 'BracketRight' && warpAhead(race, me)) text = '다음 gate 앞으로';
+    else if (code === 'BracketLeft' && warpRetry(race, me)) text = '이 gate 앞으로 다시';
+    else if (code === 'KeyL' && jumpLastLap(race, me)) text = '마지막 바퀴!';
+    else if (code === 'KeyP') { d.aiPaused = !d.aiPaused; text = `AI ${d.aiPaused ? '멈춤' : '다시 달림'}`; }
+    else if (code === 'KeyO') { d.autopilot = !d.autopilot; this.autopilot = d.autopilot ? scriptedPlayer(seededRng(this.seed)) : null; text = `자동 주행 ${d.autopilot ? '켬' : '끔'}`; }
+    if (!text) return true;
+    if (this.record && !this.record.debug) { this.record.debug = true; this.hud?.flash('🛠 개발 도구를 쓴 판 — 기록·보상 없음', 'bad', 2, now + 0.01); }
+    if (code.startsWith('Bracket')) { this.renderPrev[0] = { x: me.position.x, z: me.position.z, h: me.heading }; this.rig.snap(this.view()); }
+    flash(text);
+    return true;
+  }
+  devTick() {
+    const d = this.dev;
+    if (d && this.race) this.devPanel?.update(this.clock() / 1000, () => debugLines(this.race, this.me, { seed: this.seed, scale: d.scale, aiPaused: d.aiPaused, autopilot: !!this.autopilot }));
+  }
 
   // 19단계 아이템전: 서버 이벤트를 내 카트에 (부스터 · 맞음 · 방패 …)
   multiItem(e, me, names) {
@@ -415,7 +454,7 @@ export class KartGame extends MiniGame {
     this.ghostRun?.step();
     race.karts.forEach((k, i) => { const p = this.renderPrev[i]; p.x = k.position.x; p.z = k.position.z; p.h = k.heading; });
     const inputs = [input];
-    for (let i = 1; i < race.karts.length; i++) inputs[i] = decide(this.ais[i - 1], race.karts[i], race, this.me);
+    for (let i = 1; i < race.karts.length; i++) inputs[i] = this.dev?.aiPaused ? {} : decide(this.ais[i - 1], race.karts[i], race, this.me);
     if (!this.me.race.finished) { this.inputs.record('keyboard', this.lastSources.keyboard); this.inputs.record('hand', this.lastSources.hand); }
     if (this.trace) recordInput(this.trace, race.tick + 1, input);
     const evs = stepRace(race, inputs);
@@ -509,6 +548,7 @@ export class KartGame extends MiniGame {
     this.hud?.drawMap(this.race.karts);
     this.rig.update(dt, this.view(), { shake: this.shakeOn });
     this.followSun();
+    this.devTick();
   }
 
   followSun() { const g = this.groups[0].position; this.sun.position.set(g.x - 10, 30, g.z + 14); this.sun.target.position.copy(g); this.sun.target.updateMatrixWorld(); }
@@ -548,7 +588,7 @@ export class KartGame extends MiniGame {
     const now = this.clock(), gap = this.lastFrame == null ? 0 : (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     if (gap > MAX_FRAME_DELTA) { this.stepper.acc = 0; this.mark('pause'); this.mark('resume'); }
-    else this.stepper.advance(dt, () => this.tick(input), (m) => this.mark(m));
+    else this.stepper.advance(dt * (this.dev?.scale ?? 1), () => this.tick(input), (m) => this.mark(m)); // 개발: 배속
     if (this.race.tick > 0) this.perf.frames.push(dt * 1000);
     this.multi?.report(dt, this.me);
     this.syncAll(this.stepper.alpha, t);
@@ -561,6 +601,7 @@ export class KartGame extends MiniGame {
     this.hud.drawMap(this.race.karts);
     this.rig.update(dt, this.view(), { shake: this.shakeOn });
     this.followSun();
+    this.devTick();
     this.time = raceTimeLeft(this.race); // 제한 시간 = 완료된 tick 의 active time 기준
     if (this.multi) { if (this.multi.done) this.finish(); } // 멀티는 서버가 끝을 정함
     else if (this.endT > 0) { this.endT -= dt; if (this.endT <= 0) this.finish(); }

@@ -9,11 +9,17 @@ import { buildFromSource, roadsSourceHash } from '../src/game/roadSource.js';
 const read = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8'));
 const ROADS = read('../src/data/roads.json');
 const SRC = read('../../shared/seoul-roads.src.json'), MINOR = read('../../shared/seoul-roads-minor.src.json');
-const base = new SeoulMap(2026, { roads: null }); // roads.json 을 만드는 지도 (도로 없이 선로까지)
+const base = new SeoulMap(2026, { roads: null }); // roads.json 을 만드는 지도 (도로 없이 선로·정류장까지 · 정류장은 roads.json trunk 기준)
 const map = new SeoulMap();                          // roads.json 으로 판정 칸을 칠한 지도
 
 test('roads.json was built from the current road source (re-run node scripts/export-roads.mjs if this fails)', () => {
   assert.equal(ROADS.sourceHash, roadsSourceHash(SRC, MINOR), '원본(shared/seoul-roads*.src.json)이 바뀜 → node scripts/export-roads.mjs');
+});
+
+// 큰 도로(trunk): 2호선 순환열차 경로·정류장이 비켜 갈 도로 — 도로·선로 없는 지도에서 원본을 자른 노선 + 한강 다리
+test('roads.json trunk matches a fresh build (re-run node scripts/export-roads.mjs if this fails)', () => {
+  const { roads } = buildFromSource(new SeoulMap(2026, { roads: null, tramRoads: null }), SRC, { trunkOnly: true });
+  assert.equal(JSON.stringify(roads), JSON.stringify(ROADS.trunk), '지도가 바뀌어 큰 도로가 달라짐 → node scripts/export-roads.mjs');
 });
 
 test('roads.json matches a fresh build on the current map (re-run node scripts/export-roads.mjs if this fails)', () => {

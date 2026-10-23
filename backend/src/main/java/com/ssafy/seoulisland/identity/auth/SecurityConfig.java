@@ -61,12 +61,15 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment) throws Exception {
+        // 레거시 데모 API 는 로그인 없이 id 만으로 벨·기록을 바꾼다. local · test 에서만 연다.
+        // (컨트롤러도 같은 프로필에만 뜨지만, 경로까지 막아 두 겹으로 둔다)
+        boolean legacyOpen = environment.acceptsProfiles(Profiles.of("local", "test"));
         var paths=org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults();
         var marketPaths=new org.springframework.security.web.util.matcher.OrRequestMatcher(
             paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"), paths.matcher("/api/v1/survival/**"), paths.matcher("/api/v1/soccer/**"),
             paths.matcher("/api/v1/me/design-applications/**"), paths.matcher("/api/v1/reports"),
-            paths.matcher("/api/v1/admin/design-versions/**"), paths.matcher("/api/v1/admin/players/**"), paths.matcher("/api/v1/admin/race-seasons/**"),
+            paths.matcher("/api/v1/admin/**"),
             paths.matcher("/api/v1/property-visits"),
             paths.matcher("/api/v1/spaces/{spaceId}/invitations"), paths.matcher("/api/v1/me/properties/{propertyId}/build"));
         http
@@ -86,6 +89,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/coop/sites").permitAll()
                         // 차종 · 등급 성능 상점 목록: 손님도 둘러본다 (보유 여부는 회원만, 구매는 아래 인증 구간)
                         .requestMatchers(HttpMethod.GET, "/api/v1/vehicle-models").permitAll()
+                        // 점검 · 공지 배너 (로그인 화면에서도 보여야 함)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/status").permitAll()
+                        // 관리자 GitLab 로그인 (로그인 전에 부름)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/auth/**").permitAll()
                         // 다른 주민이 소환 중인 그린 탈것 몸통: 손님도 섬에서 그 차 모습을 같이 본다 (읽기 전용)
                         .requestMatchers(HttpMethod.GET, "/api/v1/drawn-vehicles/*/shared").permitAll()
                         // 2. AI worker 전용 구간. 사용자 세션이 아니라 service identity 로 인증한다.
@@ -94,8 +101,12 @@ public class SecurityConfig {
                         .requestMatchers("/internal/v1/**", "/api/internal/v1/**").permitAll()
                         // 3. 나머지 v1 은 전부 로그인 필요
                         .requestMatchers("/api/v1/**").authenticated()
-                        // 4. v1 이 아닌 레거시 데모 API 와 멀티플레이 WebSocket 은 그대로 열어 둔다
-                        .requestMatchers(LEGACY_API, "/ws/**").permitAll()
+                        // 4. 섬 인원 수 (읽기 전용) 와 멀티플레이 WebSocket 은 열어 둔다.
+                        //    나머지 레거시 데모 API 는 local · test 에서만 열고 prod 에서는 막는다.
+                        .requestMatchers(HttpMethod.GET, "/api/island").permitAll()
+                        .requestMatchers("/ws/**").permitAll()
+                        .requestMatchers(LEGACY_API).access((authentication, context) ->
+                                new org.springframework.security.authorization.AuthorizationDecision(legacyOpen))
                         // 5. 운영 엔드포인트. health 만 열어 두고(컨테이너·로드밸런서가 찌른다)
                         //    메트릭처럼 내부 사정을 드러내는 것은 로그인한 사람만 본다.
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()

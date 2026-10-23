@@ -21,6 +21,7 @@ import Phone from './Phone.jsx';
 import CoopPanel from './CoopPanel.jsx';
 import RoadRaceHud from './RoadRaceHud.jsx';
 import RoadRoomPanel from './RoadRoomPanel.jsx';
+import CarRidePanel from './CarRidePanel.jsx';
 import { stickFrom } from '../game/joystick.js';
 
 // 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 달리기/터보/배 가속
@@ -94,6 +95,8 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
   const place = useUi((s) => s.place);
   const placing = useUi((s) => s.placing);
   const marketCamera = useUi((s) => s.marketCamera);
+  const roomView = useUi((s) => s.roomView);
+  const firstPerson = useUi((s) => s.firstPerson);
   const propertyActive = useUi((s) => s.propertyActive);
   const home = useUi((s) => s.home);
   const propertyEditing = useUi((s) => s.propertyEditing);
@@ -156,10 +159,16 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <div id="pad">
         <Joystick engine={engine} />
         <button type="button" className="pad-boost" aria-label="초고속 달리기 · 자동차 터보 · 배 가속" {...pad('ShiftLeft')}><b aria-hidden="true">⚡</b></button>
+        {/* 건물 안 시점 (키보드 F · C 대신) — 꾸미기·가구 놓기·가게 창이 열려 있을 땐 숨김 */}
+        {inside && roomView && !placing && !propertyEditing && !shop && <div className="pad-view" role="group" aria-label="건물 안 시점">
+          <button type="button" aria-pressed={!!firstPerson && !roomView.overview} aria-label="1인칭 시점 켜고 끄기" onClick={() => engine?.toggleFirstPerson()}><b aria-hidden="true">👁️</b><small>1인칭</small></button>
+          <button type="button" aria-pressed={roomView.overview} aria-label="방 전체 보기와 따라가기 바꾸기" onClick={() => engine?.toggleRoomView()}><b aria-hidden="true">🏠</b><small>전체</small></button>
+        </div>}
       </div>
       {!inside && <Speedo />}
       {!inside && <RoadRaceHud engine={engine} />}
       {!inside && <RoadRoomPanel engine={engine} />}
+      {!inside && <CarRidePanel engine={engine} />}
       {ride && <div id="ride" className="pill">🚃 초록 순환열차 <span>{ride.to}역 가는 중</span></div>}
       {hint && <div id="hint">WASD로 서울섬을 걸어 보세요<br />Shift/⚡를 누르면 초고속으로 달려요<br />땅을 클릭해도 그곳으로 걸어가요</div>}
       <PromptOrDialog engine={engine} />

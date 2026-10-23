@@ -30,7 +30,7 @@ export class NoryangjinInterior extends Interior {
     this.camera.far = 300;
     this.navigation = new MarketNavigation();
     this.spawn = nav.spawn;
-    this.cameraMode = 'close';
+    this.cameraMode = 'wide'; // C 전체 보기 모양 ('wide' | 'adaptive') — 따라가기는 view.overview = false
     this.loadState = 'loading';
     this.disposed = false;
 
@@ -43,6 +43,7 @@ export class NoryangjinInterior extends Interior {
     this.ready = loadMarket().then((model) => {
       if (this.disposed) return false;
       this.scene.add(model.clone(true));
+      this.view?.resetWalls(); // 모델의 벽까지 다시 모음
       this.waitingFloor.visible = false;
       this.statusSign.visible = false;
       this.loadState = 'ready';
@@ -84,11 +85,26 @@ export class NoryangjinInterior extends Interior {
   }
 
   canWalk(x, z) { return this.loadState === 'ready' && this.navigation.canWalk(x, z, this.player.position.y); }
+
+  // 카메라: '가까이' = 따라가기 (다른 건물 안과 같음) · '전체'·'층별' = C 전체 보기 (cameraPose)
+  get followCamera() { return true; }
+  cameraRoom() {
+    const { floor: { max_xz: [hx, hz] }, colliders } = nav, slab = colliders.find((c) => c.name === 'mezzanine-slab');
+    const { center: [cx, cy, cz], size: [w, h, d] } = slab;
+    // 지붕이 없고 앞이 열린 단면 모델이라 위·앞은 넉넉히 · 2층 바닥판은 카메라가 뚫지 못하게 (1층 발코니 아래에서 바닥판 아래로 당겨짐)
+    return { halfX: hx, halfZ: hz, wallH: 7.4, front: 10,
+      blocks: [{ x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2, z0: cz - d / 2, z1: cz + d / 2 }] };
+  }
+  // 뒷벽 밖으로 카메라가 나가면 구조물(뒷벽·기둥·낮은 옆벽이 재질별로 합쳐진 메시)을 반투명
+  cameraWalls() { return [{ id: 'back', axis: 'z', at: -nav.floor.max_xz[1] - 0.25, out: -1, pick: (m) => /^GEO-STRUCTURE-/.test(m.name) }]; }
   setCameraMode(mode) {
     if (!MARKET_CAMERAS.some((entry) => entry.id === mode)) return false;
-    this.cameraMode = mode;
+    if (mode !== 'close') this.cameraMode = mode;
+    this.view.overview = mode !== 'close';
     return true;
   }
+  // 지금 시점 버튼 (HUD): 따라가기면 'close', 전체 보기면 마지막으로 고른 '전체'·'층별'
+  marketMode() { return this.view.overview ? this.cameraMode : 'close'; }
   cameraPose(p) { return marketCameraPose(this.cameraMode, p, this.camera.aspect); }
   movePlayer(dx, dz) {
     if (this.loadState === 'ready') this.navigation.move(this.player.position, dx, dz);
@@ -103,6 +119,7 @@ export class NoryangjinInterior extends Interior {
       mesh.material?.dispose();
     }
     this.avatar?.dispose();
+    this.view?.dispose();
     this.scene.clear();
   }
 }

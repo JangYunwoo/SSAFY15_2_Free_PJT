@@ -46,7 +46,16 @@ public class NpcController {
     public ResponseEntity<ChatReply> chat(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
             @RequestBody ChatRequest req) {
         ChatReply reply = chat.chat(me, code, req);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(voice.remember(me, code, reply.speech())));
+        // 붐비거나 목소리가 밀리면 서버 목소리를 안 붙인다 → 화면은 브라우저 목소리로 읽는다
+        String speechId = chat.voiceOk() ? voice.remember(me, code, reply.speech()) : null;
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId));
+    }
+
+    /** 대화창을 닫음 → 대화 자리를 다음 사람에게 (안 불러도 1분 지나면 비워짐) */
+    @org.springframework.web.bind.annotation.DeleteMapping("/{code}/seat")
+    public ResponseEntity<Void> leave(@CurrentPlayer PlayerPrincipal me, @PathVariable String code) {
+        chat.leave(me);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{code}/listen")

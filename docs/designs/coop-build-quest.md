@@ -11,7 +11,7 @@ Mode: Builder (목표: 프로젝트 시연/데모)
 이 문서의 결정은 그대로 구현했다. 아래는 구현하면서 바뀐 값과 이름이다. 본문과 다르면 이 절이 맞다.
 
 - **섬 좌표 기준으로 다시 잡은 값**: 섬은 걷기 3.15칸/초, 초고속 12.6칸/초다(섬 넓히기 반영). 작업 구역 6칸, 상호작용 거리 1.2칸(+서버 여유 1.0칸), 목표 25회/인, 홀드 4초, 완공 300(골조 20%).
-- **현장**: 광화문광장 서쪽 `gwanghwa-site` (섬 넓히기 반영 중심 -10.5, 2.25). 프론트 `LANDMARKS.coopsite`와 백엔드 `app.coop.sites`가 같은 좌표다.
+- **현장**: 중랑구 중랑천 동쪽 `gwanghwa-site` (중심 106, -34 · id 는 진행 기록 때문에 그대로). 프론트 `LANDMARKS.coopsite`와 백엔드 `app.coop.sites`가 같은 좌표다.
 - **API**: `GET /api/v1/coop/sites`(손님도), `GET /api/v1/coop/me`, `POST /api/v1/coop/sites/{siteId}/join`, `POST /api/v1/coop/leave`, `POST /api/v1/coop/ready`. 개발용 `POST /api/v1/dev/coop/sites/{siteId}/progress`(local·test 프로필).
 - **섬 소켓 메시지**: 보내기 `coop.pick {id}` · `coop.deliver` · `coop.assemble {slot}` · `coop.assembleCancel`. 받기 `coop`(판 전체) · `coop.denied` · `coop.reward` · `coop.site` · `coop.recruit`.
 - **보내는 방법**: coop가 소켓을 직접 들고 있지 않다. 판 잠금 안에서 메시지를 모으고(`drain`), 잠금을 놓은 뒤 `Island.tell`로 보낸다. 잠금 순서 규칙은 같다.

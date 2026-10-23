@@ -20,9 +20,11 @@ const surfaces = (obj) => { const out = []; obj.traverse((o) => o.userData.meshT
 const bodyColor = (obj) => { let c = null; obj.traverse((o) => { if (!c && o.userData.meshTag === 'body') c = o.material.color; }); return c; };
 const UPLOAD = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 
-async function detailWith(data, { version = 3, decalFiles = [], id = 'b1e0c9d8-0000-4000-8000-000000000001' } = {}) {
+// model 없음 = 기본 카트(OPEN · 색만). 스티커를 보려면 상점 슈퍼카(SUPERCAR)
+const SUPERCAR = { bodyClass: 'SPORTS', grade: { code: 'ELITE' } };
+async function detailWith(data, { version = 3, decalFiles = [], id = 'b1e0c9d8-0000-4000-8000-000000000001', model } = {}) {
   return {
-    vehicleAssetId: VEHICLE, appearanceKind: 'PROCEDURAL', glbUrl: null, vehicleTemplate: { code: 'seoul-car', version: 1 },
+    vehicleAssetId: VEHICLE, appearanceKind: 'PROCEDURAL', glbUrl: null, vehicleTemplate: { code: 'seoul-car', version: 1, ...(model ? { model } : {}) },
     activeCustomization: data && { customizationId: id, vehicleAssetId: VEHICLE, templateCode: 'seoul-car', templateVersion: 1, data, version, active: true, decalFiles },
   };
 }
@@ -41,7 +43,7 @@ test('GLB cars keep the old path: the customization adapter is never touched', a
 test('a PROCEDURAL car wears its active customization with template wheels', async () => {
   const data = { ...defaultCustomization(VEHICLE), bodyColor: '#2E6BD8', decals: [{ ref: { kind: 'stock', stockId: 'star-01' }, side: 'left', x: 0.5, y: 0.6, scale: 0.2, rotation: 0, flipX: false, opacity: 1 }] };
   const car = fakeCar();
-  const r = await equipMyVehicle(car, { api: api(await detailWith(data)), procedural: real() });
+  const r = await equipMyVehicle(car, { api: api(await detailWith(data, { model: SUPERCAR })), procedural: real() });
   assert.equal(r.applied, true); assert.equal(r.procedural, true);
   assert.deepEqual(surfaces(car.body), ['decal-surface-left', 'decal-surface-right']);
   assert.ok(bodyColor(car.body).equals(new THREE.Color('#2E6BD8')));
@@ -60,11 +62,11 @@ test('upload decals are fetched from decalFiles and checked by raw RGBA hash; a 
   const png = await encodePng(img), hash = await sha256Hex(img.data);
   const data = { ...defaultCustomization(VEHICLE), decals: [{ ref: { kind: 'upload', fileId: UPLOAD }, side: 'right', x: 0.5, y: 0.6, scale: 0.1, rotation: 0, flipX: false, opacity: 1 }] };
   const bytes = new Map([['https://s/d.png', png]]);
-  const ok = await equipMyVehicle(fakeCar(), { api: api(await detailWith(data, { id: 'b1e0c9d8-0000-4000-8000-000000000002', decalFiles: [{ fileId: UPLOAD, url: 'https://s/d.png', rawRgbaSha256: hash }] })), procedural: real(bytes) });
+  const ok = await equipMyVehicle(fakeCar(), { api: api(await detailWith(data, { id: 'b1e0c9d8-0000-4000-8000-000000000002', decalFiles: [{ fileId: UPLOAD, url: 'https://s/d.png', rawRgbaSha256: hash, width: 8, height: 8 }], model: SUPERCAR })), procedural: real(bytes) });
   assert.equal(ok.applied, true);
 
   const car = fakeCar();
-  const bad = await equipMyVehicle(car, { api: api(await detailWith(data, { id: 'b1e0c9d8-0000-4000-8000-000000000003', decalFiles: [{ fileId: UPLOAD, url: 'https://s/d.png', rawRgbaSha256: '0'.repeat(64) }] })), procedural: real(bytes) });
+  const bad = await equipMyVehicle(car, { api: api(await detailWith(data, { id: 'b1e0c9d8-0000-4000-8000-000000000003', decalFiles: [{ fileId: UPLOAD, url: 'https://s/d.png', rawRgbaSha256: '0'.repeat(64), width: 8, height: 8 }], model: SUPERCAR })), procedural: real(bytes) });
   assert.equal(bad.applied, false); assert.equal(bad.reason, 'ASSET_INTEGRITY');
   assert.equal(surfaces(car.body).length, 0); // 기본 차체로
   assert.ok(car.wheels.every((w) => w.visible));

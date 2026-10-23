@@ -54,27 +54,28 @@ class VehicleModelApiTest {
     }
 
     @Test
-    @DisplayName("손님도 20개 모델을 본다: 가격은 등급 값, physics · 능력치는 서버 계산, 보유는 기본 모델만")
+    @DisplayName("손님은 두 대만 본다: 기본 카트(무료 · 보유) + 슈퍼카(등급 값). physics · 능력치는 서버 계산, 은퇴 모델은 안 보임")
     void 손님_목록() {
         fx();
         Res res = api.send("GET", "/api/v1/vehicle-models", null, null);
         assertThat(res.status()).isEqualTo(200);
-        assertThat(res.list("models")).hasSize(20);
+        assertThat(res.list("models")).hasSize(2);
+        assertThat(((Map<?, ?>) model(res, "super-italia").get("appearance")).get("realModel")).isEqualTo("italia");
         assertThat(res.body().get("member")).isEqualTo(false);
         assertThat(res.body().get("dailyRoutineCoins")).isEqualTo(640);
         Map<String, Object> starter = model(res, "open-common");
         assertThat(starter.get("price")).isEqualTo(0);
         assertThat(starter.get("owned")).isEqualTo(true);
-        Map<String, Object> elite = model(res, "sports-elite");
+        assertThat(starter.get("name")).isEqualTo("기본 카트");
+        Map<String, Object> elite = model(res, "super-italia");
         assertThat(elite.get("price")).isEqualTo(6400);
         assertThat(elite.get("owned")).isEqualTo(false);
         assertThat(((Map<?, ?>) elite.get("physics")).get("boostSpeed")).isEqualTo(19.62);
         assertThat(((Map<?, ?>) elite.get("stats")).get("speed")).isEqualTo(124);
-        assertThat(((Map<?, ?>) model(res, "suv-common").get("stats")).get("durability")).isEqualTo(130);
     }
 
     @Test
-    @DisplayName("시드 20개 모델이 모두 튜닝 규칙(잠금 0 · 각 10 이하 · 예산 · 터보 25 이하)을 지킨다")
+    @DisplayName("시드 모델(은퇴 포함)이 모두 튜닝 규칙(잠금 0 · 각 10 이하 · 예산 · 터보 25 이하)을 지킨다")
     void 시드_규칙() {
         fx();
         for (Map<String, Object> m : jdbc.queryForList("SELECT model_code, body_class, grade_code FROM vehicle_models")) {
@@ -93,48 +94,50 @@ class VehicleModelApiTest {
     @DisplayName("구매: 잔액 차감 · 원장 1건 · 소유 1행, 같은 키 재시도는 같은 응답 · 차감 없음")
     void 구매_멱등() {
         Player me = fx().newPlayer();
-        coins(me, 2000);
+        coins(me, 7000);
         String k = key();
-        Res first = buy(me, "kei-premium", k);
+        Res first = buy(me, "super-italia", k);
         assertThat(first.status()).as(first.body().toString()).isEqualTo(201);
-        assertThat(first.body().get("pricePaid")).isEqualTo(1600);
-        assertThat(first.body().get("coinBalance")).isEqualTo(400);
-        Res again = buy(me, "kei-premium", k);
+        assertThat(first.body().get("pricePaid")).isEqualTo(6400);
+        assertThat(first.body().get("coinBalance")).isEqualTo(600);
+        Res again = buy(me, "super-italia", k);
         assertThat(again.status()).isEqualTo(201);
         assertThat(again.body()).isEqualTo(first.body());
-        assertThat(balance(me)).isEqualTo(400);
+        assertThat(balance(me)).isEqualTo(600);
         assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id = ?::uuid AND reason_type = 'VEHICLE_MODEL_PURCHASE'", me.id())).isEqualTo(1);
         assertThat(count("SELECT count(*) FROM player_vehicle_models WHERE player_id = ?::uuid", me.id())).isEqualTo(1);
         // 목록에 보유로 표시
-        assertThat(model(fx().get(me, "/api/v1/vehicle-models"), "kei-premium").get("owned")).isEqualTo(true);
+        assertThat(model(fx().get(me, "/api/v1/vehicle-models"), "super-italia").get("owned")).isEqualTo(true);
         // 같은 키를 다른 모델에 쓰면 거절
         assertThat(buy(me, "kei-common", k).code()).isEqualTo("IDEMPOTENCY_KEY_REUSED");
     }
 
     @Test
-    @DisplayName("이미 가짐 409 · 기본 모델 409 · 잔액 부족 422 · 없는/숨긴 모델 404 · 로그인 없음 401 · 키 없음 400 — 차감 없음")
+    @DisplayName("이미 가짐 409 · 기본 모델 409 · 잔액 부족 422 · 없는/숨긴/은퇴 모델 404 · 로그인 없음 401 · 키 없음 400 — 차감 없음")
     void 구매_거절() {
         Player me = fx().newPlayer();
         coins(me, 900);
-        assertThat(buy(me, "suv-common", key()).status()).isEqualTo(201);
-        Res owned = buy(me, "suv-common", key());
-        assertThat(owned.status()).isEqualTo(409);
-        assertThat(owned.code()).isEqualTo("VEHICLE_MODEL_OWNED");
-        assertThat(buy(me, "open-common", key()).code()).isEqualTo("VEHICLE_MODEL_STARTER");
-        Res poor = buy(me, "sedan-common", key());
+        Res poor = buy(me, "super-italia", key());
         assertThat(poor.status()).isEqualTo(422);
         assertThat(poor.code()).isEqualTo("INSUFFICIENT_COIN");
+        assertThat(buy(me, "open-common", key()).code()).isEqualTo("VEHICLE_MODEL_STARTER");
         assertThat(buy(me, "rocket-elite", key()).status()).isEqualTo(404);
-        jdbc.update("UPDATE vehicle_models SET status = 'HIDDEN' WHERE model_code = 'kei-common'");
+        assertThat(buy(me, "suv-common", key()).status()).as("retired").isEqualTo(404);
+        coins(me, 7000);
+        jdbc.update("UPDATE vehicle_models SET status = 'HIDDEN' WHERE model_code = 'super-italia'");
         try {
-            coins(me, 5000);
-            assertThat(buy(me, "kei-common", key()).status()).isEqualTo(404);
+            assertThat(buy(me, "super-italia", key()).status()).isEqualTo(404);
         } finally {
-            jdbc.update("UPDATE vehicle_models SET status = 'ACTIVE' WHERE model_code = 'kei-common'");
+            jdbc.update("UPDATE vehicle_models SET status = 'ACTIVE' WHERE model_code = 'super-italia'");
         }
-        assertThat(balance(me)).isEqualTo(5000);
-        assertThat(api.sendWithHeaders("POST", "/api/v1/me/vehicle-models/kei-common/purchase", null, Map.of("Idempotency-Key", key())).status()).isEqualTo(401);
-        assertThat(fx().call(me, "POST", "/api/v1/me/vehicle-models/kei-common/purchase", null, null).status()).isEqualTo(400);
+        assertThat(balance(me)).isEqualTo(7000);
+        assertThat(buy(me, "super-italia", key()).status()).isEqualTo(201);
+        Res owned = buy(me, "super-italia", key());
+        assertThat(owned.status()).isEqualTo(409);
+        assertThat(owned.code()).isEqualTo("VEHICLE_MODEL_OWNED");
+        assertThat(balance(me)).isEqualTo(600);
+        assertThat(api.sendWithHeaders("POST", "/api/v1/me/vehicle-models/super-italia/purchase", null, Map.of("Idempotency-Key", key())).status()).isEqualTo(401);
+        assertThat(fx().call(me, "POST", "/api/v1/me/vehicle-models/super-italia/purchase", null, null).status()).isEqualTo(400);
     }
 
     @Test
@@ -144,20 +147,21 @@ class VehicleModelApiTest {
         Player me = fx().newPlayer(), other = fx().newPlayer();
         String car = fx().baseVehicle(me);
         String path = "/api/v1/me/vehicles/" + car + "/model";
-        Res notOwned = fx().call(me, "PUT", path, Map.of("modelCode", "sports-common"), null);
+        Res notOwned = fx().call(me, "PUT", path, Map.of("modelCode", "super-italia"), null);
         assertThat(notOwned.status()).isEqualTo(403);
         assertThat(notOwned.code()).isEqualTo("VEHICLE_MODEL_NOT_OWNED");
-        coins(me, 800);
-        assertThat(buy(me, "sports-common", key()).status()).isEqualTo(201);
+        coins(me, 6400);
+        assertThat(buy(me, "super-italia", key()).status()).isEqualTo(201);
         assertThat(fx().call(other, "PUT", path, Map.of("modelCode", "open-common"), null).status()).isEqualTo(404);
-        Res applied = fx().call(me, "PUT", path, Map.of("modelCode", "sports-common"), null);
+        Res applied = fx().call(me, "PUT", path, Map.of("modelCode", "super-italia"), null);
         assertThat(applied.status()).as(applied.body().toString()).isEqualTo(200);
 
         String world = (String) ((Map<String, Object>) fx().get(me, "/api/v1/worlds").list("items").get(0)).get("id");
         assertThat(fx().call(me, "PUT", "/api/v1/me/worlds/" + world + "/active-vehicle", Map.of("vehicleAssetId", car), null).status()).isEqualTo(200);
         Map<String, Object> tpl = fx().get(me, "/api/v1/me/worlds/" + world + "/active-vehicle").child("vehicleTemplate");
-        assertThat(((Map<String, Object>) tpl.get("physics")).get("maxSpeed")).isEqualTo(12.5);
-        assertThat(((Map<String, Object>) tpl.get("model")).get("modelCode")).isEqualTo("sports-common");
+        assertThat(((Map<String, Object>) tpl.get("physics")).get("maxSpeed"))
+                .isEqualTo(service.physicsOf(service.find("super-italia").orElseThrow()).get("maxSpeed"));
+        assertThat(((Map<String, Object>) tpl.get("model")).get("modelCode")).isEqualTo("super-italia");
 
         // 거래 등으로 주인이 바뀌었는데 새 주인이 모델을 안 가졌으면 기본(템플릿) 성능
         assertThat(service.effectiveModel(java.util.UUID.fromString(car), java.util.UUID.fromString(other.id()))).isEmpty();

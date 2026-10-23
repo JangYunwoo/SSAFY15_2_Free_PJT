@@ -1,0 +1,40 @@
+/* 서울섬 관리자 콘솔: 일단 단순하게 (디자인은 나중에) */
+:root { --bg: #f4f5f7; --card: #fff; --ink: #1d2330; --muted: #6b7280; --line: #dde1e7; --accent: #2f6fde; --warn: #fff4e5; --bad: #c62828; --good: #2e7d32; }
+@media (prefers-color-scheme: dark) { :root { --bg: #14171c; --card: #1e232b; --ink: #e8ebf0; --muted: #9aa3b0; --line: #2f3641; --warn: #3a2d17; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+.admin { display: flex; min-height: 100vh; }
+nav { width: 180px; padding: 16px 12px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; background: var(--card); }
+nav h1 { font-size: 16px; margin: 0 0 12px; }
+nav button { text-align: left; background: none; color: var(--ink); border: 0; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+nav button.on { background: var(--accent); color: #fff; }
+nav a { margin-top: auto; color: var(--muted); font-size: 13px; padding: 8px 10px; }
+main { flex: 1; padding: 20px; min-width: 0; }
+main.center { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.card.inner { margin: 8px 0; }
+.card.warn { background: var(--warn); }
+.login { width: min(360px, 92vw); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row > input { flex: 1; min-width: 120px; }
+input, select, button { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); }
+button { background: var(--accent); color: #fff; border-color: var(--accent); cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+button.ghost { background: none; color: var(--accent); border-color: transparent; padding: 2px 6px; }
+label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 13px; }
+label.check { flex-direction: row; align-items: center; }
+table { width: 100%; border-collapse: collapse; background: var(--card); margin: 6px 0 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tbody tr { cursor: default; }
+tbody tr.on { background: rgba(47, 111, 222, .12); }
+dl { display: grid; grid-template-columns: 110px 1fr; gap: 4px 10px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; word-break: break-all; }
+pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; max-height: 360px; }
+.muted { color: var(--muted); }
+.error { color: var(--bad); }
+.plus { color: var(--good); }
+.minus { color: var(--bad); }
+@media (max-width: 760px) { .admin { flex-direction: column; } nav { width: auto; flex-direction: row; flex-wrap: wrap; } nav a { margin-top: 0; } .split { grid-template-columns: 1fr; } }
+a.button { display: block; text-align: center; padding: 8px 10px; border-radius: 6px; background: #fc6d26; color: #fff; text-decoration: none; font-weight: 600; }

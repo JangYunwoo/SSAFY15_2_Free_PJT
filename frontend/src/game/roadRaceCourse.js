@@ -77,8 +77,9 @@ export function buildCourse(map, idOrDef) {
   const { land, stream } = masksOf(map);
   // 차가 실제로 설 수 있는 칸만: 지도 칸 판정(물·랜드마크·선로 예약) + 실제 이동 판정(물가·지천 둑 · 반경 0.5)
   const ok = (x, z, r) => surfacePassable(map, land, stream, x, z, r, true);
-  // 다리는 쓰지 않음 (다리 상판·경사로는 world.walkRects 가 따로 열어 줘서 지도만으로는 판정이 다름) → 코스는 한쪽 강변 안에서
-  const valid = (k) => map.tile[k] !== T.BRIDGE && isDrivableTile(map, plan, k) && ok(C(k).x, C(k).z, 0.8); // 반경 0.8 = 차 반 길이(0.65) + 여유
+  // 다리는 기본으로 쓰지 않음 → 코스는 한쪽 강변 안에서
+  //  def.bridges 코스(서울 일주)만 다리를 건넘(한강 다리 · 지천 작은 다리)
+  const valid = (k) => (map.tile[k] !== T.BRIDGE || !!def.bridges) && isDrivableTile(map, plan, k) && ok(C(k).x, C(k).z, 0.8); // 반경 0.8 = 차 반 길이(0.65) + 여유
   // 앵커가 차가 설 수 없는 칸이면 가장 가까운(3칸 안) 설 수 있는 칸으로
   const snap = ([x, z]) => { let best = null, bd = Infinity; for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const k = K(x + dx, z + dz), d = dx * dx + dz * dz; if (d < bd && valid(k)) { bd = d; best = k; } } return best; };
   for (let i = 0; i < def.anchors.length - 1; i++) {
@@ -157,4 +158,29 @@ export function projectCourse(course, pos, hint = null, back = 12, ahead = 30) {
     if (!best || d < best.dist) best = { index: i, dist: d, s: a.s + (b.s - a.s) * u, x: qx, z: qz };
   }
   return best;
+}
+
+// 길이 s 자리의 점 · 진행 방향 (points 는 s 오름차순 → 이진 탐색)
+export function pointAt(course, s) {
+  const P = course.points, n = P.length;
+  if (s <= 0) return { x: P[0].x, z: P[0].z, heading: course.start.heading };
+  let lo = 0, hi = n - 1;
+  if (s >= P[hi].s) lo = hi - 1;
+  else while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].s <= s) lo = m; else hi = m; }
+  const a = P[lo], b = P[lo + 1], L = b.s - a.s || 1e-9, u = Math.max(0, Math.min(1, (s - a.s) / L));
+  return { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u, heading: Math.atan2(b.x - a.x, b.z - a.z) };
+}
+
+// 길 안내 점선: 지금 위치 → 다음 체크포인트까지 코스 중심선(= 차도)을 따라 찍는 점들 + 그 뒤 조금(다음 다음 방향 미리 보기)
+//  위치는 '지난 체크포인트 ~ 다음 체크포인트' 구간 안에서만 찾음 → 코스가 가까이 지나가도 엉뚱한 구간에 붙지 않음
+//  flow(0~1) 만큼 점을 앞으로 밀면 점선이 흐르는 것처럼 보임
+export function guidePath(course, pos, next, { spacing = 2, after = 24, flow = 0, look = 7 } = {}) {
+  const cps = course.checkpoints;
+  if (next == null || next >= cps.length) return null;
+  const c = cps[next], lo = next > 0 ? cps[next - 1].index : 0;
+  const pr = projectCourse(course, pos, lo, 0, Math.max(1, c.index - lo));
+  const s0 = Math.min(pr.s, c.s), end = Math.min(course.length, c.s + (next < cps.length - 1 ? after : 0));
+  const dashes = [];
+  for (let s = (Math.floor(s0 / spacing) + 1 + flow) * spacing; s < end; s += spacing) dashes.push({ ...pointAt(course, s), s, beyond: s > c.s });
+  return { s: s0, remain: Math.max(0, c.s - s0), dist: pr.dist, dashes, look: pointAt(course, Math.min(c.s, s0 + look)), checkpoint: c };
 }

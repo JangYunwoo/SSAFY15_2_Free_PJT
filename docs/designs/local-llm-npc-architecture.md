@@ -154,7 +154,7 @@ AI 봇 소수   → NPC 응답시간·오류·행동 검증 확인
 
 - 성격 설명은 서버 `NpcPersonas` 에만 둔다. 응답은 `speech` 1~160자 · 정해진 `emotion` 만 통과한다.
 - 로그인 회원만 호출하고 회원별 분당 20회로 제한한다. Ollama 가 꺼져 있으면 `503 NPC_UNAVAILABLE`, 프런트는 고정 대사를 보여 준다.
-- 설정: `NPC_ENABLED`(기본 true) · `NPC_OLLAMA_URL`(기본 `http://127.0.0.1:11434`) · `NPC_MODEL`(기본 `qwen3:8b`) · `NPC_TIMEOUT`(기본 30s).
+- 설정: `NPC_ENABLED`(기본 true) · `NPC_OLLAMA_URL`(기본 `http://127.0.0.1:11434`) · `NPC_MODEL`(기본 Kanana 1.5 8B `hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M`, 2026-10-23 qwen3:8b 에서 바꿈 — 같은 진단 질문에서 어색한 대답 10/20 → 3~4/20) · `NPC_TIMEOUT`(기본 30s).
 - RTX 4060 측정: 모델을 처음 올릴 때 약 58초, 이후 대답 0.6~1.3초(약 47 tok/s). Hunyuan Worker 와 동시 실행 시 VRAM 은 아직 측정하지 않았다.
 - 서버 기동 시 예열(`NPC_WARMUP`)로 첫 대답도 약 1.3초. 모델은 `NPC_KEEP_ALIVE`(기본 24h) 동안 VRAM 5.3GB 를 쓴다.
 - 말투: 성격 설명만 주면 24문장 중 surprised 15 · '어흥' 22 였다. 말투 예시 6쌍 · 감정 기준 · Qwen3 권장 샘플링(top_p 0.8 · top_k 20) · 감정 먼저 고르는 칸 순서로 surprised 0 · '어흥' 15, sad · scared · angry 가 상황에 맞게 나온다. 한자 · 소문자 영어 낱말이 섞이면 한 번 다시 묻는다.

@@ -1,0 +1,103 @@
+.roulette-panel, .roulette-panel * { box-sizing: border-box; }
+.roulette-loading {
+  box-sizing: border-box;
+  position: absolute; z-index: 22; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: max-content; max-width: calc(var(--hud-width, 100vw) - 24px);
+  padding: 14px 22px; border: 2px solid #d7a659; border-radius: 14px;
+  background: #4a1220; box-shadow: 0 12px 32px #19091199; color: #fff0c8;
+  font-family: inherit; font-size: 15px; font-weight: 700; line-height: 1.4; text-align: center;
+  pointer-events: auto;
+}
+.roulette-panel {
+  position: absolute; z-index: 22; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(900px, calc(var(--hud-width, 100vw) - 24px));
+  max-height: calc(var(--hud-height, 100vh) - 24px); overflow: auto;
+  padding: 22px 26px 26px; border: 5px solid #d7a659; border-radius: 28px;
+  background: radial-gradient(circle at 46% 30%, #9f2534 0%, #6d1425 60%, #3d0c1a 100%);
+  box-shadow: 0 25px 70px #190911cc, inset 0 0 0 4px #f3d18a; color: #fff0c8;
+  pointer-events: auto; font-family: inherit;
+}
+.roulette-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.roulette-header small { color: #e9bc6b; font-size: 11px; font-weight: 900; letter-spacing: .25em; }
+.roulette-header h2 { margin: 2px 0 0; font-size: clamp(22px, 3vw, 32px); }
+.roulette-header-actions { display: flex; align-items: center; gap: 10px; }
+.roulette-leave-room { padding: 8px 11px; border: 1px solid #e8c982; border-radius: 9px; background: #4a1220; color: #f9d88d; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.roulette-leave-room:disabled { opacity: .5; cursor: default; }
+.roulette-close { position: relative; width: 43px; height: 43px; flex: none; padding: 0; border: 2px solid #e8c982; border-radius: 50%; background: #4a1220; color: #f9d88d; font-size: 0; cursor: pointer; }
+.roulette-close::before, .roulette-close::after { content: ''; position: absolute; left: 50%; top: 50%; width: 25px; height: 2px; border-radius: 1px; background: currentColor; }
+.roulette-close::before { transform: translate(-50%, -50%) rotate(45deg); }
+.roulette-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.roulette-main { display: grid; grid-template-columns: minmax(300px, 1.3fr) minmax(245px, .8fr); gap: 24px; align-items: center; }
+.roulette-wheel-shell { position: relative; width: min(100%, 500px); aspect-ratio: 1; margin: 0 auto; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, #3d1824 73%, #d9ab5d 76%, #5b3426 79%); box-shadow: 0 16px 35px #19070baa; }
+.roulette-wheel-viewport { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: 50%; }
+.roulette-wheel { width: 94%; height: 94%; overflow: visible; filter: drop-shadow(0 8px 7px #25060b88); transform-origin: 50% 50%; transform-box: fill-box; will-change: transform; }
+.roulette-pointer { position: absolute; z-index: 3; top: -1%; left: 50%; width: 42px; height: 53px; margin-left: -21px; transform-origin: 50% 0; background: linear-gradient(90deg, #9b5d23, #fff1b8 50%, #bb7a2c); clip-path: polygon(8% 0, 92% 0, 83% 28%, 50% 100%, 17% 28%); filter: drop-shadow(0 3px 3px #24070c); }
+.roulette-info { min-width: 0; }
+.roulette-phase { display: flex; align-items: baseline; gap: 8px; margin-bottom: 13px; border-bottom: 1px solid #b57556; padding-bottom: 10px; }
+.roulette-phase small { color: #eec981; font-size: 10px; letter-spacing: .1em; }
+.roulette-phase strong { font-size: 21px; }
+.roulette-timer { margin-left: auto; color: #fff9dd; font-variant-numeric: tabular-nums; font-size: 22px; }
+.roulette-history { margin-bottom: 12px; padding: 10px; border: 1px solid #b57556; border-radius: 10px; background: #411523ae; }
+.roulette-history h3, .roulette-participants h3 { margin: 0 0 7px; color: #f7d489; font-size: 12px; font-weight: 900; }
+.roulette-history ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin: 0; padding: 0; list-style: none; }
+.roulette-history li { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; padding: 5px 7px; border-radius: 6px; background: #672337; font-size: 12px; }
+.roulette-history li span { color: #e9bd83; }
+.roulette-history li strong { color: #fff2b5; }
+.roulette-history li .roulette-history-miss { color: #d6b1a5; }
+.roulette-history p { margin: 0; color: #e4c2aa; font-size: 12px; }
+.roulette-seats { display: grid; gap: 7px; margin-bottom: 14px; }
+.roulette-seat { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; padding: 8px 10px; border-radius: 8px; background: #411523ae; border: 1px solid #ba814e; min-height: 40px; }
+.roulette-seat > span { display: grid; place-items: center; flex: none; width: 23px; height: 23px; border-radius: 50%; background: #b47937; color: #310c16; font-size: 12px; font-weight: 900; }
+.roulette-seat-name { display: flex; flex: 1; align-items: center; gap: 5px; min-width: 0; }
+.roulette-seat-name strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roulette-seat-name em { flex: none; }
+.roulette-seat em, .roulette-seat small { font-size: 11px; font-style: normal; color: #f7d489; white-space: nowrap; }
+.roulette-seat .roulette-seat-wager { color: #fff3bb; font-variant-numeric: tabular-nums; }
+.roulette-help { margin: 7px 0; color: #f5dcb0; font-size: 12px; line-height: 1.45; }
+.roulette-warning { color: #ffcf9d; font-size: 12px; }
+.roulette-error { margin: 8px 0; color: #ffe0c4; background: #8f2431; padding: 8px 10px; border-radius: 8px; font-size: 12px; }
+.roulette-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.roulette-bet-entry { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.roulette-bet-entry label { color: #f5dcb0; font-size: 12px; font-weight: 800; }
+.roulette-bet-entry input { box-sizing: border-box; width: 92px; padding: 10px 8px; border: 2px solid #f1d38b; border-radius: 8px; background: #fff4db; color: #481424; font: inherit; font-weight: 800; text-align: right; }
+.roulette-bet-entry input:disabled { opacity: .7; }
+.roulette-bet-entry span { color: #f5dcb0; font-size: 12px; }
+.roulette-actions button { padding: 11px 18px; border: 2px solid #f1d38b; border-radius: 10px; background: #e7ba65; color: #481424; font: inherit; font-weight: 900; cursor: pointer; }
+.roulette-actions button:hover:not(:disabled) { background: #ffe0a0; }
+.roulette-actions button:disabled { opacity: .48; cursor: default; }
+.roulette-lobby-panel { width: min(860px, calc(var(--hud-width, 100vw) - 24px)); }
+.roulette-lobby-grid { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(300px, 1.2fr); gap: 20px; }
+.roulette-create-room, .roulette-room-browser { min-width: 0; padding: 17px; border: 1px solid #bb8457; border-radius: 13px; background: #411523b8; }
+.roulette-create-room { display: flex; flex-direction: column; gap: 8px; }
+.roulette-create-room h3, .roulette-room-browser h3 { margin: 0 0 4px; color: #f7d489; font-size: 17px; }
+.roulette-create-room label, .roulette-room-browser label { color: #f5dcb0; font-size: 12px; font-weight: 800; }
+.roulette-create-room input:not([type="checkbox"]), .roulette-room-browser > input, .roulette-join-password input {
+  width: 100%; min-width: 0; padding: 10px 11px; border: 2px solid #e6bb74; border-radius: 8px;
+  background: #fff4df; color: #471321; font: inherit; font-size: 13px;
+}
+.roulette-create-room .roulette-room-private-option { display: flex; align-items: center; justify-content: flex-end; gap: 6px; cursor: pointer; }
+.roulette-room-private-option input { width: 16px; height: 16px; margin: 0; accent-color: #e7ba65; cursor: pointer; }
+.roulette-create-room button, .roulette-room-row button { padding: 10px 14px; border: 2px solid #f1d38b; border-radius: 9px; background: #e7ba65; color: #481424; font: inherit; font-size: 13px; font-weight: 900; cursor: pointer; white-space: nowrap; }
+.roulette-create-room button:disabled, .roulette-room-row button:disabled { opacity: .5; cursor: default; }
+.roulette-create-room p { margin: 2px 0 0; color: #e5c4a8; font-size: 11px; line-height: 1.45; }
+.roulette-room-browser > input { margin: 6px 0 12px; }
+.roulette-room-list { max-height: min(430px, 47vh); overflow: auto; display: grid; gap: 8px; }
+.roulette-room-row { display: flex; align-items: center; gap: 8px; padding: 9px; border: 1px solid #9f664f; border-radius: 9px; background: #622337; }
+.roulette-room-details { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.roulette-room-details strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.roulette-room-details small { color: #efcda5; font-size: 11px; }
+.roulette-join-password { display: flex; align-items: center; gap: 5px; width: min(190px, 48%); }
+.roulette-join-password input { padding: 8px; }
+.roulette-empty-rooms { margin: 0; padding: 16px 8px; color: #e4c2aa; text-align: center; font-size: 13px; }
+@media (max-width: 700px) {
+  .roulette-panel { padding: 14px; }
+  .roulette-main { grid-template-columns: 1fr; gap: 12px; }
+  .roulette-wheel-shell { width: min(64vw, 330px); }
+  .roulette-info { max-width: 500px; width: 100%; margin: auto; }
+  .roulette-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .roulette-seat { gap: 5px; padding: 5px; }
+  .roulette-lobby-grid { grid-template-columns: 1fr; gap: 10px; }
+  .roulette-room-list { max-height: 32vh; }
+  .roulette-header-actions { gap: 5px; }
+  .roulette-leave-room { padding: 7px; }
+}

@@ -131,7 +131,7 @@ class CoopServiceTest {
         s.move(a, -2, 0);
         s.assembleStart(a, 0, t + 3_200);
         coop.tick(t + 7_300);
-        when(rewards.pay(any(), any(), anyInt())).thenThrow(new IllegalStateException("db down")).thenReturn(500L);
+        when(rewards.pay(any(), any(), anyInt())).thenThrow(new IllegalStateException("db down")).thenReturn(new CoopRewards.Paid(30, 500L));
         when(sites.apply(any(), eq("s"), eq(1))).thenThrow(new IllegalStateException("db down"))
                 .thenReturn(new CoopSites.Applied(true, "s", 1, 300, 0, 0));
         coop.tick(t + 303_200); // 시간 초과 → 정산 시도 (둘 다 실패)

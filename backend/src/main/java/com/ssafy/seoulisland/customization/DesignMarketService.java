@@ -1,8 +1,10 @@
 package com.ssafy.seoulisland.customization;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -20,6 +22,7 @@ import com.ssafy.seoulisland.customization.IdempotentOperations.Result;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -65,7 +68,7 @@ public class DesignMarketService {
 
     // --- 판매 글 ---------------------------------------------------------------
 
-    /** 지금 파는 디자인 (최근 등록 순). 내 글 · 이미 산 글 표시. */
+    /** 지금 파는 디자인 (최근 등록 순). 내 글 · 이미 산 글 표시. 전체 데이터는 판 사람 · 산 사람에게만, 나머지는 미리보기. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listings(UUID playerId) {
         return db.sql(LISTING_SELECT + " WHERE l.status = 'ACTIVE' ORDER BY l.created_at DESC, l.id DESC LIMIT ?")
@@ -73,7 +76,10 @@ public class DesignMarketService {
                 .map(r -> listingView(r, playerId)).toList();
     }
 
-    /** 내 preset 의 지금 버전을 판다. 산 디자인 · 그 복사본 · 직접 올린 스티커가 있는 디자인은 팔 수 없다. */
+    /**
+     * 내 preset 의 지금 버전을 판다. 산 디자인 · 그 복사본(내 차로 옮겨 새로 저장한 것 포함) · 남이 팔고 있거나 팔린 디자인과
+     * 똑같은 것 · 직접 올린 스티커가 있는 디자인은 팔 수 없다.
+     */
     @Transactional
     public Result list(UUID playerId, String idempotencyKey, ListRequest request) {
         if (request == null || request.customizationId() == null || request.price() == null) {
@@ -95,14 +101,27 @@ public class DesignMarketService {
                 throw notSellable("직접 올린 스티커가 있는 디자인은 아직 팔 수 없어요. 기본 스티커만 쓴 디자인을 팔 수 있어요.");
             }
             store.recordSnapshot(preset.id()); // 11단계 전에 만든 preset 도 지금 버전 기록을 남긴다 (있으면 그대로)
-            var snapshot = db.sql("SELECT id, data_sha256, name FROM vehicle_customization_snapshots WHERE customization_id = ? AND version = ?")
+            var snapshot = db.sql("SELECT id, data_json::text AS data, name FROM vehicle_customization_snapshots WHERE customization_id = ? AND version = ?")
                     .params(preset.id(), preset.version()).query(new ColumnMapRowMapper()).single();
+            // 차 id 는 저장할 때 내 차로 바뀌므로 문서 해시로는 복사본을 못 알아본다 → 차와 상관없는 디자인 지문으로 본다
+            String design = designSha256(json.readTree((String) snapshot.get("data")));
+            db.sql("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))").param("design:" + design).query((rs, i) -> 1).single();
+            fillLegacyFingerprints();
             boolean bought = db.sql("""
-                    SELECT EXISTS (SELECT 1 FROM design_licenses l JOIN vehicle_customization_snapshots s ON s.id = l.snapshot_id
-                                    WHERE l.buyer_player_id = ? AND s.data_sha256 = ?)
-                    """).params(playerId, snapshot.get("data_sha256")).query(Boolean.class).single();
+                    SELECT EXISTS (SELECT 1 FROM design_licenses l JOIN design_listings d ON d.id = l.listing_id
+                                    WHERE l.buyer_player_id = ? AND d.design_sha256 = ?)
+                    """).params(playerId, design).query(Boolean.class).single();
             if (bought) {
                 throw notSellable("산 디자인과 똑같은 디자인은 팔 수 없어요.");
+            }
+            // 남이 팔고 있거나 이미 팔린 디자인과 똑같으면 안 된다 (산 사람이 건네준 복사본을 다른 사람이 올리는 길)
+            boolean others = db.sql("""
+                    SELECT EXISTS (SELECT 1 FROM design_listings d
+                                    WHERE d.design_sha256 = ? AND d.seller_player_id <> ?
+                                      AND (d.status = 'ACTIVE' OR EXISTS (SELECT 1 FROM design_licenses l WHERE l.listing_id = d.id)))
+                    """).params(design, playerId).query(Boolean.class).single();
+            if (others) {
+                throw notSellable("다른 사람이 팔고 있거나 이미 팔린 디자인과 똑같은 디자인은 팔 수 없어요.");
             }
             UUID snapshotId = (UUID) snapshot.get("id");
             if (db.sql("SELECT EXISTS (SELECT 1 FROM design_listings WHERE snapshot_id = ? AND status = 'ACTIVE')")
@@ -113,9 +132,9 @@ public class DesignMarketService {
             String compatible = (String) row.get("compatible_body_classes");
             UUID id = UUID.randomUUID();
             db.sql("""
-                    INSERT INTO design_listings (id, snapshot_id, seller_player_id, name, price, compatible_body_classes)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                    """).params(id, snapshotId, playerId, name, request.price(), compatible == null ? "" : compatible).update();
+                    INSERT INTO design_listings (id, snapshot_id, seller_player_id, name, price, compatible_body_classes, design_sha256)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """).params(id, snapshotId, playerId, name, request.price(), compatible == null ? "" : compatible, design).update();
             log.info("design_listing_created listingId={} snapshotId={} seller={} price={}", id, snapshotId, playerId, request.price());
             return new Reply(201, listing(id, playerId));
         });
@@ -235,7 +254,13 @@ public class DesignMarketService {
         v.put("compatibleBodyClasses", classes(r.get("compatible_body_classes")));
         v.put("savedOn", Map.of("bodyClass", r.get("body_class"), "gradeCode", r.get("grade_code"), "version", r.get("version")));
         v.put("photo", r.get("photo"));
-        v.put("data", json.readTree((String) r.get("data")));
+        JsonNode data = json.readTree((String) r.get("data"));
+        // 미리보기는 색 · 마감만. 전체 데이터(스티커 배치)는 판 사람과 산 사람에게만 — 그대로 저장하면 공짜로 쓰게 되므로
+        v.put("preview", Map.of("bodyColor", data.path("bodyColor").asString(), "secondaryColor", data.path("secondaryColor").asString(),
+                "finish", data.path("finish").asString(), "decalCount", data.path("decals").size()));
+        if (playerId.equals(r.get("seller_player_id")) || Boolean.TRUE.equals(r.get("licensed"))) {
+            v.put("data", data);
+        }
         v.put("createdAt", String.valueOf(r.get("created_at")));
         return v;
     }
@@ -253,6 +278,42 @@ public class DesignMarketService {
         v.put("data", json.readTree((String) r.get("data")));
         v.put("createdAt", String.valueOf(r.get("created_at")));
         return v;
+    }
+
+    /**
+     * 차와 상관없는 디자인 지문: 색 · 마감 · 스티커(순서 = z-order)만의 SHA-256.
+     * 차 id(저장할 때 내 차로 바뀜) · 템플릿(차종 따라 다름) · 출처(manual/image/mixed, 손으로 바꿀 수 있음)는 뺀다.
+     * 스티커 위치 · 크기 · 투명도는 0.01, 회전은 1도 단위로 반올림해 아주 조금 옮긴 복사본도 같게 본다.
+     */
+    static String designSha256(JsonNode data) {
+        StringBuilder b = new StringBuilder("v1|")
+                .append(data.path("bodyColor").asString().toUpperCase(Locale.ROOT)).append('|')
+                .append(data.path("secondaryColor").asString().toUpperCase(Locale.ROOT)).append('|')
+                .append(data.path("finish").asString());
+        for (JsonNode d : data.path("decals")) {
+            JsonNode ref = d.path("ref");
+            b.append("|d:").append(ref.path("kind").asString()).append(':')
+                    .append("stock".equals(ref.path("kind").asString()) ? ref.path("stockId").asString() : ref.path("fileId").asString())
+                    .append(',').append(d.path("side").asString())
+                    .append(',').append(Math.round(d.path("x").asDouble() * 100))
+                    .append(',').append(Math.round(d.path("y").asDouble() * 100))
+                    .append(',').append(Math.round(d.path("scale").asDouble() * 100))
+                    .append(',').append(Math.floorMod(Math.round(d.path("rotation").asDouble()), 360))
+                    .append(',').append(d.path("flipX").asBoolean())
+                    .append(',').append(Math.round(d.path("opacity").asDouble() * 100));
+        }
+        return RgbaImages.sha256(b.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** 디자인 지문 마이그레이션 전에 올린 판매 글은 지문이 비어 있다 → 판매 등록 때 채운다 (한 번 채우면 다시 할 일 없음) */
+    private void fillLegacyFingerprints() {
+        db.sql("""
+                SELECT l.id, s.data_json::text AS data FROM design_listings l
+                  JOIN vehicle_customization_snapshots s ON s.id = l.snapshot_id
+                 WHERE l.design_sha256 IS NULL ORDER BY l.id
+                """).query(new ColumnMapRowMapper()).list().forEach(r ->
+                db.sql("UPDATE design_listings SET design_sha256 = ? WHERE id = ? AND design_sha256 IS NULL")
+                        .params(designSha256(json.readTree((String) r.get("data"))), r.get("id")).update());
     }
 
     private static List<String> classes(Object column) {

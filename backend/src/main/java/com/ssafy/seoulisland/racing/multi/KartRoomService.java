@@ -25,6 +25,7 @@ import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorato
 
 import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
+import com.ssafy.seoulisland.economy.DailyGameRewardCap;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
@@ -40,7 +41,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 레이스 중에는 섬 장소가 race:{방} 이라 같은 방 사람끼리만 보인다(Island).
  */
 @Service
-public class KartRoomService {
+public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDisconnector {
     private static final Logger log = LoggerFactory.getLogger(KartRoomService.class);
     static final Set<String> KINDS = Set.of("RANKED", "FRIENDLY", "ITEM"); // ITEM = 19단계 아이템전 (같은 성능 · 보상 없음 · 랭킹 보드와 분리)
     static final long[] RANK_COINS = {100, 60, 40, 20};
@@ -55,11 +56,13 @@ public class KartRoomService {
     private final JsonMapper json;
     private final JdbcClient db;
     private final TransactionTemplate tx;
+    private final DailyGameRewardCap rewardCap;
 
-    public KartRoomService(JsonMapper json, JdbcClient db, PlatformTransactionManager txManager) {
+    public KartRoomService(JsonMapper json, JdbcClient db, PlatformTransactionManager txManager, DailyGameRewardCap rewardCap) {
         this.json = json;
         this.db = db;
         this.tx = new TransactionTemplate(txManager);
+        this.rewardCap = rewardCap;
     }
 
     KartRoomMatch room(UUID id) {
@@ -225,7 +228,8 @@ public class KartRoomService {
             r.settled = true;
             racers = r.players.values().stream().filter(p -> !p.spectator).toList();
         }
-        boolean paid = "RANKED".equals(r.kind) && racers.size() >= 2;
+        // 실제로 완주한 사람이 둘 이상일 때만 (상대가 나가거나 미완주면 혼자 달린 판 = 1등 보상 파밍 막기)
+        boolean paid = "RANKED".equals(r.kind) && racers.stream().filter(p -> p.finished).count() >= 2;
         for (KartRoomMatch.Racer p : racers) {
             long coins = paid && p.finished && p.rank >= 1 && p.rank <= 4 ? RANK_COINS[p.rank - 1] : 0;
             try {
@@ -238,9 +242,16 @@ public class KartRoomService {
         }
     }
 
-    private void record(KartRoomMatch r, KartRoomMatch.Racer p, long coins) {
-        var at = Instant.now().atOffset(ZoneOffset.UTC);
+    private void record(KartRoomMatch r, KartRoomMatch.Racer p, long rankCoins) {
+        Instant now = Instant.now();
+        var at = now.atOffset(ZoneOffset.UTC);
         UUID op = UUID.randomUUID(), row = UUID.randomUUID();
+        // players 행 잠금 뒤 하루 게임 보상 한도로 줄임 (기록 · 원장 모두 실제로 준 금액)
+        long coins = 0;
+        if (rankCoins > 0) {
+            db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(p.id).query(UUID.class).single();
+            coins = rewardCap.clamp(p.id, rankCoins, now);
+        }
         db.sql("""
                 INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status, created_at)
                 VALUES (?, ?, ?, ?, ?, 'COMMITTED', ?)
@@ -271,4 +282,18 @@ public class KartRoomService {
     static void close(WebSocketSession socket, int code, String message) {
         try { socket.close(new CloseStatus(code, message)); } catch (Exception ignored) { }
     }
+    /** 이용 정지: 이 회원의 연결을 모두 끊는다 */
+    @Override
+    public int disconnect(UUID playerId, String reason, String message) {
+        int n = 0;
+        for (Connection c : List.copyOf(connections.values())) {
+            if (c.player().equals(playerId)) {
+                connections.remove(c.socket().getId());
+                close(c.socket(), 4403, "banned"); // 닫는 이유는 123바이트 제한이라 짧게
+                n++;
+            }
+        }
+        return n;
+    }
+
 }

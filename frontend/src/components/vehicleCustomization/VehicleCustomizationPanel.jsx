@@ -188,11 +188,11 @@ export default function VehicleCustomizationPanel({ engine }) {
 
   function cacheArtifacts(res) {
     let sides;
-    // 지금 차종 옆면으로 합성 (다른 주민에게는 차종이 같은 cache 만 간다). 차종에 안 맞는 꾸미기는 cache 를 만들지 않음
-    if (!decalFit(res.data, bodyClass, uploadsRef.current).ok) return;
+    // 지금 차종 · 실제 차 모델 옆면으로 합성 (다른 주민에게는 차종 · 모델이 같은 cache 만 간다). 안 맞는 꾸미기는 cache 를 만들지 않음
+    if (!decalFit(res.data, bodyClass, uploadsRef.current, realModel).ok) return;
     try { sides = compositeBoth(chassisTpl, res.data, { uploads: uploadsRef.current }); }
     catch (e) { setNotice({ kind: 'warn', text: `저장은 됐지만 미리보기 그림을 만들지 못했어요: ${e.message}` }); return; }
-    syncArtifacts({ customizationId: res.customizationId, version: res.version, sides, bodyClass }).then((results) => {
+    syncArtifacts({ customizationId: res.customizationId, version: res.version, sides, bodyClass, realModel: chassisTpl.realModel ?? null }).then((results) => {
       const bad = results.filter((r) => !r.ok);
       if (bad.length) setNotice({ kind: 'warn', text: `저장은 됐지만 미리보기 그림(${bad.map((b) => (b.side === 'left' ? '왼쪽' : '오른쪽')).join('·')})을 올리지 못했어요: ${errorText(bad[0].error)}` });
     });
@@ -303,7 +303,7 @@ export default function VehicleCustomizationPanel({ engine }) {
   //  장착 중인 꾸미기가 안 맞으면 서버가 막으므로 먼저 맞게 고쳐 저장한 뒤 차종을 바꾼다
   async function switchChassis(m) {
     if (!vehicle || m.modelCode === vehicle.modelCode) return;
-    const { doc: kept, removed } = keepCompatible(editor.doc, m.bodyClass, uploadsRef.current);
+    const { doc: kept, removed } = keepCompatible(editor.doc, m.bodyClass, uploadsRef.current, m.appearance?.realModel ?? null);
     if (removed.length) {
       const why = removed.map((p) => `${p.index + 1}번(${p.text})`).join(', ');
       if (!ask(`${m.bodyClassName ?? m.bodyClass}에는 스티커 ${why}가 맞지 않아요. 빼고 바꿀까요? (되돌리기로 다시 살릴 수 있어요)`)) return;
@@ -327,10 +327,10 @@ export default function VehicleCustomizationPanel({ engine }) {
     } catch (e) { if (ownerRef.current === who) fail(e); }
     finally { if (ownerRef.current === who) setBusy(''); }
   }
-  // 차종이 바뀌면 그 차종으로 합성한 cache 를 다시 올린다 (다른 주민 화면의 스티커)
+  // 차종 · 성능 모델이 바뀌면 그 차체로 합성한 cache 를 다시 올린다 (다른 주민 화면의 스티커 · 같은 차종 안 슈퍼카끼리도 차체가 다름)
   useEffect(() => {
     if (meta && template && editor && !dirty) cacheArtifacts(meta);
-  }, [vehicle?.bodyClass]); // eslint-disable-line react-hooks/exhaustive-deps -- 차종이 바뀔 때만
+  }, [vehicle?.bodyClass, vehicle?.modelCode]); // eslint-disable-line react-hooks/exhaustive-deps -- 차종 · 모델이 바뀔 때만
 
   // ---------- preset 관리 ----------
   async function open(p) {
@@ -418,10 +418,11 @@ export default function VehicleCustomizationPanel({ engine }) {
 
   const locked = vehicle && (vehicle.appearanceKind !== 'PROCEDURAL' || vehicle.customizable === false);
   const working = !!busy;
-  // 고른 차의 지금 차종 옆면 템플릿 (미리보기 · cache 합성 · 맞음 판정이 모두 같은 것)
+  // 고른 차의 지금 차종 · 실제 차 모델 옆면 템플릿 (미리보기 · cache 합성 · 맞음 판정이 모두 같은 것)
   const bodyClass = vehicle?.bodyClass ?? 'OPEN';
-  const chassisTpl = template ? chassisTemplateFor(bodyClass, template) : null;
-  const fit = editor?.doc ? decalFit(editor.doc, bodyClass, uploads) : null;
+  const realModel = models.find((m) => m.modelCode === vehicle?.modelCode)?.appearance?.realModel ?? null;
+  const chassisTpl = template ? chassisTemplateFor(bodyClass, template, realModel) : null;
+  const fit = editor?.doc ? decalFit(editor.doc, bodyClass, uploads, realModel) : null;
   const showEditor = vehicle && !locked && editor?.doc && template;
   const errMsg = editor?.error === 'MAX_DECALS' ? `스티커는 ${MAX_DECALS}개까지 붙일 수 있어요.` : '';
   const flow = flowStep({ vehicle, doc: editor?.doc, opened: editor?.opened, dirty, saved: !!meta, active: !!meta?.active,
@@ -509,7 +510,7 @@ export default function VehicleCustomizationPanel({ engine }) {
               <button type="button" className="btn" disabled={working} onClick={() => dispatch({ type: 'resetToDefault' })}>기본값으로</button>
               <button type="button" className={`btn${showDrive ? ' green' : ''}`} aria-pressed={showDrive} onClick={() => setShowDrive((v) => !v)}>🚗 주행 모습</button>
             </div>
-            {showDrive && <DrivingLook template={chassisTpl} doc={editor.doc} uploads={uploads} grade={vehicle.grade ?? 'COMMON'} fits={!fit || fit.ok} />}
+            {showDrive && <DrivingLook template={chassisTpl} doc={editor.doc} uploads={uploads} grade={vehicle.grade ?? 'COMMON'} realModel={realModel} fits={!fit || fit.ok} />}
             {ownedByClass.length > 1 && (
               <section className="vc-section" aria-label="차종 바꾸기">
                 <h4>차종 바꾸기</h4>
@@ -525,7 +526,9 @@ export default function VehicleCustomizationPanel({ engine }) {
           </div>
           <div className="vc-side">
             <ColorPanel doc={editor.doc} dispatch={dispatch} disabled={working} />
-            <DecalPanel doc={editor.doc} side={side} selected={editor.selected} dispatch={dispatch} onUpload={uploadDecal} uploading={uploading} disabled={working} />
+            {bodyClass === 'OPEN'
+              ? <p className="garage-note">기본 카트는 색만 바꿀 수 있어요. 상점에서 슈퍼카를 사면 스티커까지 꾸밀 수 있어요.</p>
+              : <DecalPanel doc={editor.doc} side={side} selected={editor.selected} dispatch={dispatch} onUpload={uploadDecal} uploading={uploading} disabled={working} />}
             {errMsg && <p className="garage-note" role="alert">{errMsg}</p>}
             {features.inspector
               ? <DecalInspector doc={editor.doc} index={editor.selected} dispatch={dispatch} disabled={working} />

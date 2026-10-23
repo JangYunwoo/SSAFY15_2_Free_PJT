@@ -28,10 +28,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 
 import com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService;
-import com.ssafy.seoulisland.global.error.ApiException;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
-import com.ssafy.seoulisland.player.PlayerDtos.PlayerResponse;
-import com.ssafy.seoulisland.player.PlayerService;
 import com.ssafy.seoulisland.storage.ObjectStorage;
 import com.ssafy.seoulisland.storage.StorageProperties;
 
@@ -45,7 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 메시지 모양은 README 의 "멀티플레이" 참고.
  */
 @Component
-public class Island {
+public class Island implements IslandPositions, com.ssafy.seoulisland.identity.PlayerDisconnector {
 
     private static final Logger log = LoggerFactory.getLogger(Island.class);
 
@@ -66,7 +63,6 @@ public class Island {
     /** 차 모습 순서 번호 (12단계): 보낼 때마다 커지고, 서버를 다시 켜도 시계 기준이라 줄지 않는다. 보는 쪽은 더 작은 번호를 버린다 */
     private final AtomicLong lookSeq = new AtomicLong();
     private final JsonMapper mapper;
-    private final PlayerService players;
     private final int maxPlayers;
     private final IslandVehicles vehicles;
     private final ObjectStorage storage;
@@ -78,16 +74,32 @@ public class Island {
     private final DrawnVehicleService drawnVehicles;
     // 도로 레이스 방(같이 달리기): 장소 race:{방} 은 그 방 참가자만 쓸 수 있다 → 같은 방 사람끼리만 서로 보임
     private final ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms;
+    private final ObjectProvider<IslandActivity> activity;
+    private final ObjectProvider<IslandEntryGate> entryGate;
+    private final ObjectProvider<IslandChatGate> chatGates;
+    /** 친구 차 같이 타기 (동승) */
+    private final IslandRides rides;
 
-    public Island(JsonMapper mapper, PlayerService players, @Value("${app.island.max-players:50}") int maxPlayers,
+    public Island(JsonMapper mapper, @Value("${app.island.max-players:50}") int maxPlayers,
             IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
             ObjectProvider<IslandListener> listeners, com.ssafy.seoulisland.property.PropertyVisits propertyVisits,
-            DrawnVehicleService drawnVehicles, ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms) {
+            DrawnVehicleService drawnVehicles, ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms,
+            ObjectProvider<IslandActivity> activity, ObjectProvider<IslandEntryGate> entryGate,
+            ObjectProvider<IslandChatGate> chatGates, FriendCheck friendCheck) {
+        this.rides = new IslandRides(friendCheck, new IslandRides.Out() {
+            @Override public void send(Resident to, Map<String, Object> msg) { Island.this.send(to, msg); }
+            @Override public void broadcast(Map<String, Object> msg) { Island.this.broadcast(msg, null); }
+            @Override public Resident byId(String id) { return residents.values().stream().filter(o -> o.id.equals(id)).findFirst().orElse(null); }
+            @Override public List<Resident> all() { return List.copyOf(residents.values()); }
+            @Override public void moved(Resident r) { memberMoved(r); }
+        });
+        this.activity = activity;
+        this.chatGates = chatGates;
+        this.entryGate = entryGate;
         this.drawnVehicles = drawnVehicles;
         this.raceRooms = raceRooms;
         this.listeners = listeners;
         this.mapper = mapper;
-        this.players = players;
         this.maxPlayers = maxPlayers;
         this.vehicles = vehicles;
         this.storage = storage;
@@ -111,6 +123,8 @@ public class Island {
     synchronized void disconnect(String sessionId) {
         Resident r = residents.remove(sessionId);
         if (r != null && r.joined) {
+            rides.gone(r); // 같이 타던 중이면 내림 · 기다리던 요청 정리
+            activity.ifAvailable(a -> a.ended(sessionId, r.endReason));
             broadcast(Map.of("t", "leave", "id", r.id), null);
             if (r.member != null && !memberOnline(r.member.playerId())) {
                 UUID id = r.member.playerId();
@@ -143,6 +157,10 @@ public class Island {
             case "emote" -> emote(r, m);
             case "look" -> look(r, m);
             case "vehicle" -> vehicle(r, m.path("id"), true);
+            case "ride.ask" -> rides.ask(r, m);
+            case "ride.cancel" -> rides.cancel(r);
+            case "ride.answer" -> rides.answer(r, m);
+            case "ride.leave" -> rides.leave(r);
             default -> {
                 // 협동 퀘스트 행동 { t:coop.pick | coop.deliver | coop.assemble | coop.assembleCancel } 은 회원만
                 if (type.startsWith("coop.") && r.member != null) {
@@ -156,34 +174,39 @@ public class Island {
 
     // ---------- 메시지 ----------
 
-    /** 섬에 들어오기: { t:hello, playerId?, name, look, x?, z?, place?, vehicle?, car? } */
+    /**
+     * 섬에 들어오기: { t:hello, name, look, x?, z?, place?, vehicle?, car? }
+     *
+     * <p>누구인지는 WebSocket 을 열 때의 로그인 세션({@link Resident#member})으로만 정한다.
+     * 예전 클라이언트가 보내던 {@code playerId}(레거시 주민 번호)는 읽지 않는다. 그 값을 믿으면 남의 번호를 보내서
+     * 그 사람 이름·모습으로 들어오거나, 그 사람의 창을 "다른 창에서 들어옴" 으로 내보낼 수 있었다.
+     */
     private void hello(Resident r, JsonNode m) {
         if (r.joined) {
             return;
         }
-        Long playerId = m.path("playerId").isNumber() ? m.path("playerId").asLong() : null;
-        if (playerId != null) {
-            // 서버에 저장된 주민이면 이름·모습은 DB 기준 (보낸 값은 안 믿음)
-            try {
-                PlayerResponse p = players.get(playerId);
-                r.playerId = playerId;
-                r.name = p.nickname();
-                r.look = p.look();
-            } catch (ApiException e) {
-                playerId = null;
-            }
-        }
-        if (playerId == null && r.member != null) {
+        if (r.member != null) {
             // 로그인한 회원: 이름은 세션 기준 (보낸 이름은 안 믿음)
             r.name = clean(r.member.nickname() == null ? "" : r.member.nickname(), 8);
             r.look = guestLook(m.path("look"));
         }
-        if (playerId == null && r.name.isEmpty()) {
+        if (r.member == null) {
+            r.guestKey = guestKey(text(m, "gk"));
+        }
+        if (r.name.isEmpty()) {
             r.name = clean(text(m, "name"), 8);
             if (r.name.isEmpty()) {
                 r.name = "손님";
             }
             r.look = guestLook(m.path("look"));
+        }
+        // 점검 중(관리자는 통과) · 이용 정지
+        for (IslandEntryGate gate : entryGate.orderedStream().toList()) {
+            String refusal = gate.refusal(r.member == null ? null : r.member.playerId());
+            if (refusal != null) {
+                kick(r, gate.reason(), refusal);
+                return;
+            }
         }
         if (joinedCount() >= maxPlayers) {
             kick(r, "full", "서울섬이 꽉 찼어요 (최대 " + maxPlayers + "명). 잠시 후 다시 들어와 주세요");
@@ -191,10 +214,9 @@ public class Island {
         }
         // 같은 주민이 다른 창에서 또 들어오면 예전 창을 내보냄
         // (같은 계정의 차가 두 대 보이는 일도 이걸로 막음)
-        if (r.playerId != null || r.member != null) {
+        if (r.member != null) {
             for (Resident o : List.copyOf(residents.values())) {
-                if (o != r && o.joined && (r.playerId != null && r.playerId.equals(o.playerId)
-                        || r.member != null && o.member != null && r.member.playerId().equals(o.member.playerId()))) {
+                if (o != r && o.joined && o.member != null && r.member.playerId().equals(o.member.playerId())) {
                     kick(o, "duplicate", "다른 창에서 같은 주민으로 들어와서 여기는 연결을 끊었어요");
                 }
             }
@@ -228,6 +250,7 @@ public class Island {
             UUID id = r.member.playerId();
             listeners.forEach(l -> l.memberJoined(id));
         }
+        activity.ifAvailable(a -> a.started(r.session.getId(), r.member == null ? null : r.member.playerId(), r.guestKey, r.place));
         log.info("섬에 들어옴: {} ({}명)", r.name, joinedCount());
     }
 
@@ -240,13 +263,26 @@ public class Island {
      */
     private void move(Resident r, JsonNode m) {
         Map<String, Object> before = r.state();
+        String beforePlace = r.place;
         readPose(r, m);
+        if (r.seatOf != null) { // 동승 중: 자리는 운전자 차 자리 (보낸 x, z 는 안 믿음)
+            r.x = r.seatOf.carX;
+            r.z = r.seatOf.carZ;
+        }
+        if (!beforePlace.equals(r.place)) {
+            activity.ifAvailable(a -> a.moved(r.session.getId(), r.place));
+        }
         if (!before.equals(r.state())) {
             r.dirty = true;
-            if (r.member != null) {
-                UUID id = r.member.playerId();
-                listeners.forEach(l -> l.memberMoved(id, r.x, r.z));
-            }
+            memberMoved(r);
+        }
+        rides.moved(r); // 운전자면 동승자도 따라옴 · 내렸거나 섬을 떠났으면 같이 타기 끝
+    }
+
+    private void memberMoved(Resident r) {
+        if (r.member != null) {
+            UUID id = r.member.playerId();
+            listeners.forEach(l -> l.memberMoved(id, r.x, r.z));
         }
     }
 
@@ -307,6 +343,10 @@ public class Island {
         }
         UUID current = r.vehicle == null ? null : r.vehicle.assetId();
         if (Objects.equals(wanted, current)) {
+            return;
+        }
+        if (r.rider != null || r.seatOf != null) {
+            deny(r, "busy"); // 같이 타는 동안은 차를 못 바꿈 (동승자가 탄 차 모양이 갑자기 바뀌지 않게)
             return;
         }
         IslandVehicles.Card card = null;
@@ -511,6 +551,20 @@ public class Island {
             return;
         }
         r.lastChat = now;
+        // 손님은 신고할 수 없으니 채팅도 못 한다 (docs/designs/admin-console.md §4) · 채팅 금지 제재
+        String refusal = r.member == null ? "로그인하면 채팅할 수 있어요" : null;
+        if (refusal == null) {
+            for (IslandChatGate gate : chatGates.orderedStream().toList()) {
+                refusal = gate.chatRefusal(r.member.playerId());
+                if (refusal != null) {
+                    break;
+                }
+            }
+        }
+        if (refusal != null) {
+            send(r, Map.of("t", "muted", "message", refusal));
+            return;
+        }
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("t", "chat");
         msg.put("id", r.id);
@@ -549,17 +603,9 @@ public class Island {
         broadcast(Map.of("t", "emote", "id", r.id, "e", e), null);
     }
 
-    /** 모습이 바뀜 (상점에서 옷·얼굴·머리): 저장된 주민은 DB 에서 다시 읽음 */
+    /** 모습이 바뀜 (상점에서 옷·얼굴·머리) */
     private void look(Resident r, JsonNode m) {
-        if (r.playerId != null) {
-            try {
-                r.look = players.get(r.playerId).look();
-            } catch (ApiException e) {
-                return;
-            }
-        } else {
-            r.look = guestLook(m.path("look"));
-        }
+        r.look = guestLook(m.path("look"));
         broadcast(Map.of("t", "look", "id", r.id, "look", r.look), r);
     }
 
@@ -573,6 +619,7 @@ public class Island {
      */
     @Scheduled(fixedRate = 100)
     public synchronized void tick() {
+        rides.tick(System.currentTimeMillis());
         Map<Resident, String> moved = new LinkedHashMap<>();
         for (Resident r : residents.values()) {
             if (r.joined && r.dirty) {
@@ -605,9 +652,35 @@ public class Island {
         long now = System.currentTimeMillis();
         for (Resident r : List.copyOf(residents.values())) {
             if (now - r.lastSeen > TIMEOUT_MS) {
+                r.endReason = "TIMEOUT";
                 close(r, CloseStatus.SESSION_NOT_RELIABLE);
             }
         }
+    }
+
+    /** 이용 정지: 이 회원의 섬 접속을 모두 안내 후 끊는다 */
+    @Override
+    public synchronized int disconnect(UUID playerId, String reason, String message) {
+        int n = 0;
+        for (Resident r : List.copyOf(residents.values())) {
+            if (r.member != null && r.member.playerId().equals(playerId)) {
+                kick(r, reason, message);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** 점검 시작: keep(관리자) 이 아닌 모두를 안내 후 내보낸다. 내보낸 수 */
+    public synchronized int kickUnless(java.util.Set<UUID> keep, String reason, String message) {
+        int n = 0;
+        for (Resident r : List.copyOf(residents.values())) {
+            if (r.joined && (r.member == null || !keep.contains(r.member.playerId()))) {
+                kick(r, reason, message);
+                n++;
+            }
+        }
+        return n;
     }
 
     public synchronized int joinedCount() {
@@ -621,6 +694,7 @@ public class Island {
     // ---------- 보내기 ----------
 
     private void kick(Resident r, String reason, String message) {
+        r.endReason = "KICK";
         send(r, Map.of("t", "bye", "reason", reason, "message", message));
         close(r, new CloseStatus(4000, reason));
     }
@@ -644,6 +718,18 @@ public class Island {
         return null;
     }
 
+    /** 섬 지도 좌표를 쓰는 바깥(world · boat · train · tour · race:방) 위치. 가게 · 내 공간 · 미니게임 안은 다른 좌표계라 null */
+    @Override
+    public synchronized double[] outdoorPositionOf(UUID playerId) {
+        for (Resident r : residents.values()) {
+            if (r.joined && r.member != null && r.member.playerId().equals(playerId)) {
+                boolean inside = r.place.startsWith("shop:") || r.place.startsWith("space:") || r.place.startsWith("mini:");
+                return inside ? null : new double[] {r.x, r.z};
+            }
+        }
+        return null;
+    }
+
     /** 이 회원의 섬 주민 id (브라우저가 다른 주민을 구분하는 id). 섬에 없으면 null — LLM NPC 가 따라갈 대상 */
     public synchronized String residentIdOf(UUID playerId) {
         for (Resident r : residents.values()) {
@@ -652,6 +738,11 @@ public class Island {
             }
         }
         return null;
+    }
+
+    /** 친구가 끊김 (커밋 뒤): 둘이 같이 타고 있으면 내림 */
+    public synchronized void friendRemoved(UUID a, UUID b) {
+        rides.friendRemoved(a, b);
     }
 
     /** 지금 섬에 들어와 있는 로그인 회원 (players.id) — 폰 친구 목록의 접속 표시 */
@@ -769,6 +860,18 @@ public class Island {
     }
 
     /** 오프라인 손님의 모습: 짧은 글자 · 숫자 · 참거짓 값만 받음 */
+    /** 손님 통계 키: UUID 모양만 받는다 (아니면 null) */
+    private static UUID guestKey(String raw) {
+        if (raw == null || raw.length() != 36) {
+            return null;
+        }
+        try {
+            return UUID.fromString(raw);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     private static Map<String, Object> guestLook(JsonNode node) {
         Map<String, Object> look = new LinkedHashMap<>();
         if (!node.isObject()) {

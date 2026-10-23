@@ -125,6 +125,13 @@ test('member taxi fare is paid on the server and a lost reply is retried with th
   assert.deepEqual(await save.rideTaxi('잠실', 80), { ok: false, message: '벨이 모자라요' });
   assert.equal(save.data.coins, 3);
 
+  reply = 'ok'; calls.length = 0;
+  walletApi.rideTaxi = async (destination, fare, key, parcelId, at) => { calls.push({ destination, fare, key, parcelId, at }); return { fare, coinBalance: 0 }; };
+  await save.rideTaxi('남산타워', 30, undefined, { x: 4.123, z: -12.5 });
+  assert.deepEqual(calls[0].at, { x: 4.12, z: -12.5 }, '일반 목적지는 내릴 자리를 보내 서버가 요금을 다시 계산한다');
+  await save.rideTaxi('내 집', 0, 'parcel-1', { x: 1, z: 2 });
+  assert.equal(calls[1].at, null, '내 부동산(무료)은 자리를 보내지 않는다');
+
   save.guest(); save.data.coins = 50; calls.length = 0;
   assert.deepEqual(await save.rideTaxi('남산타워', 30), { ok: true });
   assert.equal(save.data.coins, 20);

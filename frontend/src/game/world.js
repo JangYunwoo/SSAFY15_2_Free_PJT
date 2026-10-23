@@ -20,6 +20,7 @@ import { passableAt, clearOfColliders } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
 import { fountainJets, strayGlows, lampMapTexture } from './glowSpots.js';
 import { clearOfResidences, RESIDENCE_LAMPS } from '../data/residences.js';
+import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 import { buildRoadSurface } from './roadSurface.js';
 import { smoothRoads, bakeRoads, junctions } from './roadNetwork.js';
 import ROADS from '../data/roads.json';
@@ -610,7 +611,7 @@ export class World {
 
   // ---------- 가로등: 길가에 띄엄띄엄, 밤에 불이 켜짐 · 차도 칸에서 LAMP_ROAD_CLEAR 넘게 떨어진 자리만 ----------
   buildLamps(wideAt) {
-    const m = this.map, spots = [];
+    const m = this.map, spots = [], nearTrack = trackNear(m.transport.railSamples);
     const taken = new Set();
     for (let tz = 1; tz < NZ - 1; tz++) for (let tx = 1; tx < NX - 1; tx++) {
       const k = m.i(tx, tz), t = m.tile[k];
@@ -623,6 +624,7 @@ export class World {
       const x = tx + 0.5 - HX - dir[0] * 0.3, z = tz + 0.5 - HZ - dir[1] * 0.3;
       if (nearRoadTile(m, x, z, LAMP_ROAD_CLEAR) || this.roadEdge(x, z) < LAMP_EDGE_CLEAR) continue;
       if (!clearOfResidences(x, z, 0.3)) continue; // 주거 건물 바닥·출입구 앞 (src/data/residences.js)
+      if (nearTrack(x, z, TRACK_PROP_CLEAR)) continue; // 2호선 선로(고가 포함) 바로 옆·밑
       // 안내판 바로 앞에 서서 글씨를 가리지 않게
       if (this.signSpots.some((p) => Math.hypot(x - p.x, z - p.z) < (p.r ?? LAMP_SIGN_CLEAR))) continue;
       taken.add(ck);

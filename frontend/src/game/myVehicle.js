@@ -174,14 +174,14 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
 
     if (detail.appearanceKind === 'PROCEDURAL') {
       // 시스템 기준 차: 차종 차체 + 차종 템플릿(크기·바퀴·좌석) + 서버 성능. 바퀴는 템플릿 바퀴 (차체만 그림)
-      car.setTemplate(chassisTemplate(chassis.bodyClass, tpl, chassis.grade));
+      car.setTemplate(chassisTemplate(chassis.bodyClass, tpl, chassis.grade, chassis.realModel));
       try {
         car.setBody(await procedural(detail));
         showTemplateWheels(car.wheels, 'template');
         return { applied: true, world, detail, procedural: true, chassis };
       } catch (e) {
         // 꾸미기를 못 그려도 이 차는 같은 차종 기본 겉모습으로 탄다 (예전 GLB 몸체가 남지 않게 차체를 바꿈)
-        car.setBody(makeChassisBody(chassis.bodyClass, DEFAULT_BODY_COLOR, { grade: chassis.grade }));
+        car.setBody(makeChassisBody(chassis.bodyClass, DEFAULT_BODY_COLOR, { grade: chassis.grade, realModel: chassis.realModel }));
         showTemplateWheels(car.wheels, 'template');
         return { applied: false, world, detail, chassis, reason: e?.code || e?.message || 'procedural-error' };
       }
@@ -192,7 +192,7 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
     car.setTemplate(tpl);
     // GLB 를 못 받으면(주소 없음 · 네트워크 · 깨진 파일) 같은 차종의 절차형 차로 탄다. 성능은 그대로
     const fallback = (reason) => {
-      equipChassis(car, { bodyClass: chassis.bodyClass, grade: chassis.grade, color: DEFAULT_BODY_COLOR });
+      equipChassis(car, { bodyClass: chassis.bodyClass, grade: chassis.grade, realModel: chassis.realModel, color: DEFAULT_BODY_COLOR });
       return { applied: false, world, detail, chassis, fallback: true, reason };
     };
     if (!detail.glbUrl) return fallback('no-glb');

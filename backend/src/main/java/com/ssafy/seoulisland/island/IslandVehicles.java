@@ -13,6 +13,7 @@ import com.ssafy.seoulisland.asset.AssetFileRepository;
 import com.ssafy.seoulisland.asset.AssetFileRole;
 import com.ssafy.seoulisland.asset.AssetType;
 import com.ssafy.seoulisland.asset.OwnedAsset;
+import com.ssafy.seoulisland.customization.ChassisFit;
 import com.ssafy.seoulisland.customization.CustomizationStore;
 import com.ssafy.seoulisland.generation.GeneratedAssetRepository;
 import com.ssafy.seoulisland.generation.GenerationArtifact;
@@ -78,12 +79,14 @@ public class IslandVehicles {
     private final VehicleModelService models;
     private final CustomizationStore customizations;
     private final JdbcClient db;
+    private final ChassisFit chassisFit;
 
     public IslandVehicles(WorldRepository worlds, PlayerVehicleSelectionRepository selections,
             GeneratedAssetRepository generatedAssets, AssetFileRepository assetFiles,
             VehicleInstanceRepository vehicleInstances, JsonMapper mapper, VehicleModelService models,
-            CustomizationStore customizations, JdbcClient db) {
+            CustomizationStore customizations, JdbcClient db, ChassisFit chassisFit) {
         this.customizations = customizations;
+        this.chassisFit = chassisFit;
         this.db = db;
         this.worlds = worlds;
         this.selections = selections;
@@ -114,11 +117,16 @@ public class IslandVehicles {
         var model = models.effectiveModel(asset.getId(), asset.getOwnerPlayer().getId());
         template.put("bodyClass", model.map(VehicleModelService.Model::bodyClass).orElse("OPEN"));
         template.put("grade", model.map(VehicleModelService.Model::gradeCode).orElse("COMMON"));
+        // 실제 차 모델 차체(슈퍼카): 보는 쪽도 같은 GLB 차체로 그리도록 열쇠만 (없으면 차종 기본 차체)
+        model.map(m -> m.appearance() == null ? null : m.appearance().get("realModel"))
+                .ifPresent(real -> template.put("realModel", real));
         Map<String, Object> look = look(instance, asset.getOwnerPlayer().getId());
         Map<String, Artifact> artifacts = Map.of();
         if (look != null) {
             template.put("look", look);
-            artifacts = artifacts(instance.getActiveCustomizationId(), (String) template.get("bodyClass"));
+            String bodyClass = (String) template.get("bodyClass");
+            String real = template.get("realModel") instanceof String s ? s : null;
+            artifacts = artifacts(instance.getActiveCustomizationId(), bodyClass, chassisFit.modelKey(bodyClass, real));
             if (!artifacts.isEmpty()) { // 스티커 그림이 생기면 보는 쪽이 다시 그리도록 열쇠에 해시를 붙임
                 look.put("k", look.get("k") + "#" + artifacts.get("left").rawRgbaSha256().substring(0, 12)
                         + artifacts.get("right").rawRgbaSha256().substring(0, 12));
@@ -129,10 +137,11 @@ public class IslandVehicles {
     }
 
     /**
-     * 장착 preset 의 지금 version · 지금 차종으로 합성된 cache 만 (스티커가 그려진 옆면).
-     * 다른 차종 · 옛 version 의 cache 는 엉뚱한 자리에 그려지므로 보내지 않는다 (보는 쪽은 색만).
+     * 장착 preset 의 지금 version · 지금 차종 · 실제 차 모델로 합성된 cache 만 (스티커가 그려진 옆면).
+     * 다른 차종 · 다른 모델 · 옛 version 의 cache 는 엉뚱한 자리에 그려지므로 보내지 않는다 (보는 쪽은 색만).
+     * real_model 이 없는 cache 는 차종 박스 영역으로 합성한 것(예전 · 모델을 못 받은 화면): 같은 차종이면 그대로 보낸다
      */
-    private Map<String, Artifact> artifacts(UUID customizationId, String bodyClass) {
+    private Map<String, Artifact> artifacts(UUID customizationId, String bodyClass, String realModel) {
         Map<String, Artifact> out = new LinkedHashMap<>();
         db.sql("""
                 SELECT a.side, a.raw_rgba_sha256, u.storage_key
@@ -140,8 +149,9 @@ public class IslandVehicles {
                   JOIN vehicle_customizations c ON c.id = a.customization_id
                   JOIN uploaded_files u ON u.id = a.file_id
                  WHERE a.customization_id = ? AND a.customization_version = c.version AND a.body_class = ?
+                   AND (a.real_model IS NULL OR a.real_model = ?)
                    AND u.purged_at IS NULL
-                """).params(customizationId, bodyClass)
+                """).params(customizationId, bodyClass, realModel)
                 .query((rs, n) -> out.put(rs.getString("side"),
                         new Artifact(rs.getString("storage_key"), rs.getString("raw_rgba_sha256"))))
                 .list();

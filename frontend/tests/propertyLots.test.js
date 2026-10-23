@@ -64,7 +64,11 @@ test('property lots do not overlap each other or landmark footprints', () => {
 // 실제 서울 도로망(roads.json)으로 판정 칸을 칠한 뒤의 기준값 · 랜드마크 실제 자리·크기(landmarkSites.js)와 부지를 피하는 선로 예약대로 다시 잼
 //  · 한강 다리 도로를 땅 위 4차선 폭으로 줄이고 다리 끝을 끝 노드로 이음 (roadSource.joinBridgeEnds)
 test('property lot overlay does not change the real-road, east-expanded, wide-river deterministic transport plan', () => {
-  assert.equal(planHash(map.transport), '86cdfe0b');
+  //  · 2호선을 땅 위 전용 선로(도로는 고가로 넘음)로 · 광화문광장 넓히기 · 도로를 다시 뽑음 (철도가 도로를 자르지 않음)
+  //  · 광진구 S자 구간을 펴며 2호선이 천호대로 끝을 비켜 감 · 고가 기둥은 기둥 자리마다 길에서 떨어지면 세움
+  //  · 협동 공사 현장을 중랑구 빈 땅으로 (출입구 연결로가 바뀜)
+  //  · 명동을 2호선 철길 남쪽으로
+  assert.equal(planHash(map.transport), '9111f35e');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {

@@ -10,6 +10,7 @@
 - **docs/mvp설계방법.md** — 새 컨텍스트에서도 이전 결정을 확인하고 같은 8단계로 MVP를 설계하는 인계 가이드
 - **[인프라 학습 안내](docs/infra/README.md)** — 현재 구조 이해부터 EC2, 테스트·운영 분리, 배포·복구, 향후 서버 분리까지 단계별 학습·설계
 - **[로컬 LLM NPC 아키텍처](docs/designs/local-llm-npc-architecture.md)** — NPC 역할, 로컬 GPU 실험, 일반 봇 부하 테스트와 서버 분리 기준
+- **[관리자 콘솔](docs/designs/admin-console.md)** — `/admin/` 유저 조회 · 벨 지급/회수 · 공지 · 점검 · 감사 로그 · **[GA4 통계](docs/analytics/GA4.md)**
 
 ## 실행 (로컬)
 
@@ -274,7 +275,7 @@ JSON 글자 메시지, `t`가 종류예요. 서버는 받은 위치를 모아 �
 ## 배포
 
 - 백엔드: `SPRING_PROFILES_ACTIVE=prod` + `DB_URL`·`DB_USERNAME`·`DB_PASSWORD`(PostgreSQL), `STORAGE_*`(Object Storage), `APP_CORS_ORIGINS`(프론트 주소 — WebSocket 접속과 쿠키도 이 주소만 허용), `ISLAND_MAX_PLAYERS`. AI Worker 를 붙이면 `WORKER_CREDENTIALS` 도 필요해요. 전체 목록은 위 [환경 변수](#환경-변수) 표 참고
-- 스키마는 배포할 때 Flyway 가 적용해요. 이미 적용된 마이그레이션 파일은 고치지 말고 새 버전(`V5__...`)을 추가하세요
+- 스키마는 배포할 때 Flyway 가 적용해요. 이미 적용된 마이그레이션 파일은 고치지 말고 새 파일을 추가하세요. 버전은 번호가 아니라 UTC 타임스탬프예요 — `./scripts/new-migration.sh <설명>` ([docs/db/README.md](docs/db/README.md#마이그레이션-버전-규칙))
 - 프론트: `VITE_API_BASE=https://백엔드주소 npm run build` → `frontend/dist/`를 정적 호스팅. WebSocket은 같은 주소의 `/ws/island`로 가요 (따로 두려면 `VITE_WS_BASE`)
 - nginx 같은 프록시 뒤에 두면 `/ws/` 경로에 WebSocket 업그레이드(`Upgrade`·`Connection` 헤더)를 넘겨 주세요
 - 브라우저는 그림을 presigned URL 로 Object Storage 에 **직접** 올려요. 그래서 `STORAGE_PUBLIC_ENDPOINT` 는 브라우저가 닿는 **https** 주소여야 해요 (http 면 mixed content, 기본값 `localhost:9000` 이면 사용자 PC 로 감 → 저장이 "연결이 끊겼어요"로 실패). 운영은 nginx 가 `/storage/` 를 스토리지로 넘기고 `STORAGE_PUBLIC_ENDPOINT=https://<도메인>/storage` 로 둬요. 도메인을 추가하면 그 server 블록에도 같은 location 을 넣어 주세요

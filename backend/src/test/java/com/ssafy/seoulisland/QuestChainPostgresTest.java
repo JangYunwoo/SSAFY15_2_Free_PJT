@@ -18,12 +18,14 @@ import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import com.ssafy.seoulisland.mvp.QuestService;
+import com.ssafy.seoulisland.support.FakeIslandPositions;
 
 /** 12/12 퀘스트 체인: 선행 잠금, 방문 지점, 밤 조건, 중복 보상 차단, 재로그인 복구를 실제 HTTP·PostgreSQL로 확인한다. */
 @Tag("postgres")
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles({"test","local"})
 @org.springframework.test.context.ContextConfiguration(initializers=com.ssafy.seoulisland.support.PostgresInitializer.class)
+@org.springframework.context.annotation.Import(FakeIslandPositions.Config.class)
 class QuestChainPostgresTest {
     /** 테스트가 섬 시계를 낮·밤으로 옮길 수 있는 시계. */
     static class MovableClock extends Clock {
@@ -44,6 +46,7 @@ class QuestChainPostgresTest {
     @Autowired JsonMapper json;
     @Autowired JdbcClient db;
     @Autowired MovableClock clock;
+    @Autowired FakeIslandPositions positions;
     static final String PASSWORD="TestPassword123!";
 
     class User {
@@ -73,7 +76,11 @@ class QuestChainPostgresTest {
             return response.body().isBlank()?json.createObjectNode():json.readTree(response.body());
         }
         JsonNode accept(String quest,int expected) throws Exception { return call("POST","/quests/"+quest+"/accept",UUID.randomUUID().toString(),null,expected); }
+        /** 섬 위치를 정한다 (실제로는 섬 WebSocket 이 알려 주는 값) */
+        void standAt(double x,double z) { positions.put(player,x,z); }
+        /** (x,z) 에 서서 도착을 보낸다 (본문 좌표도 같은 값) */
         JsonNode arrive(String run,String code,double x,double z,int expected) throws Exception {
+            standAt(x,z);
             return call("POST","/quest-runs/"+run+"/checkpoints/"+code,UUID.randomUUID().toString(),Map.of("x",x,"z",z),expected);
         }
         JsonNode claim(String run,String key,int expected) throws Exception { return call("POST","/quest-runs/"+run+"/claim",key,null,expected); }
@@ -181,6 +188,7 @@ class QuestChainPostgresTest {
         assertThat(u.claim(id,"early",422).path("code").asText()).isEqualTo("QUEST_NOT_READY");
 
         var gyeongbok=quests.get("SEOUL_FIRST_1").path("checkpoints").get(0).path("position");
+        u.standAt(gyeongbok.path("x").asDouble()+1,gyeongbok.path("z").asDouble());
         var first=u.call("POST","/quest-runs/"+id+"/checkpoints/GYEONGBOK","arrive-1",Map.of("x",gyeongbok.path("x").asDouble()+1,"z",gyeongbok.path("z").asDouble()),200);
         assertThat(first.path("questRun").path("status").asText()).isEqualTo("IN_PROGRESS");
         // 같은 키 재전송은 같은 응답, 새 키로 다시 도착하면 중복으로 거절
@@ -229,6 +237,25 @@ class QuestChainPostgresTest {
         u.claim(hangang,"claim-h1",201);
         assertThat(u.balance()).isEqualTo(30+60+80);
         assertThat(u.call("GET","/me/quest-runs?status=CLAIMED",null,null,200).size()).isEqualTo(3);
+    }
+
+    @Test void checkpoint_distance_uses_the_server_island_position_not_the_request_body() throws Exception {
+        User u=new User();
+        var quests=catalog(u);
+        String id=u.accept("SEOUL_FIRST_1",201).path("questRunId").asText();
+        var gyeongbok=quests.get("SEOUL_FIRST_1").path("checkpoints").get(0).path("position");
+        double gx=gyeongbok.path("x").asDouble(), gz=gyeongbok.path("z").asDouble();
+        var forged=Map.of("x",gx,"z",gz);
+        // 섬에 접속하지 않았으면 본문 좌표가 지점 위여도 기록하지 않는다
+        assertThat(u.call("POST","/quest-runs/"+id+"/checkpoints/GYEONGBOK",UUID.randomUUID().toString(),forged,409).path("code").asText()).isEqualTo("NOT_ON_ISLAND");
+        // 실제(서버가 아는) 위치는 멀리, 본문만 지점 위로 위조
+        u.standAt(gx+80,gz+80);
+        assertThat(u.call("POST","/quest-runs/"+id+"/checkpoints/GYEONGBOK",UUID.randomUUID().toString(),forged,422).path("code").asText()).isEqualTo("CHECKPOINT_TOO_FAR");
+        assertThat(u.call("GET","/me/quest-runs/"+id,null,null,200).path("currentCount").asInt()).isZero();
+        // 실제로 가까이 있으면 본문 좌표가 엉뚱해도 (예전 브라우저 호환) 기록된다
+        u.standAt(gx+1,gz);
+        assertThat(u.call("POST","/quest-runs/"+id+"/checkpoints/GYEONGBOK",UUID.randomUUID().toString(),Map.of("x",999.0,"z",999.0),200)
+            .path("questRun").path("currentCount").asInt()).isEqualTo(1);
     }
 
     @Test void night_checkpoint_follows_server_island_clock() throws Exception {

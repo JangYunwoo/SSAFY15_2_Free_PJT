@@ -8,13 +8,24 @@
 //  - 그린 탈것: 소환 선택 API 가 커밋되면 서버가 drawn { id, dv: { id, r } | null } 을 모두에게 보냄 (보낼 것 없음)
 //  - 차 색: 저장 API 가 커밋되면 서버가 vehicle-appearance { residentId, vehicleAssetId, app } 를 모두에게 보냄
 //  - 협동 건설 퀘스트: coop.* 를 보내고 받음 (coop.js)
+//  - 친구 차 같이 타기: ride · ride.req · ride.req.gone · ride.denied 를 받음 (rideAlong.js 가 ride.* 를 보냄)
 // ============================================================
 import { ui, toast } from './ui.js';
+import { gaEvent } from '../lib/ga.js';
 
 function socketUrl() {
   const base = import.meta.env.VITE_WS_BASE || import.meta.env.VITE_API_BASE;
   if (base) return `${base.replace(/^http/, 'ws').replace(/\/$/, '')}/ws/island`;
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/island`;
+}
+
+// 손님 통계용 키: 이 브라우저가 처음 만든 무작위 id (IP · 기기 정보와 무관). 저장소가 막혀 있으면 보내지 않음
+function guestKey() {
+  try {
+    let k = localStorage.getItem('seoulisland.guestKey');
+    if (!k) { k = crypto.randomUUID(); localStorage.setItem('seoulisland.guestKey', k); }
+    return k;
+  } catch { return undefined; }
 }
 
 const SEND_EVERY = 100, KEEPALIVE = 2000;
@@ -60,7 +71,7 @@ export class IslandNet {
     let ws;
     try { ws = new WebSocket(socketUrl()); } catch { this.later(); return; }
     this.ws = ws;
-    ws.onopen = () => { this.last = ''; this.send({ t: 'hello', ...this.hello() }); };
+    ws.onopen = () => { this.last = ''; this.send({ t: 'hello', gk: guestKey(), ...this.hello() }); };
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } this.receive(m); };
     ws.onclose = () => {
       if (this.ws !== ws) return;
@@ -106,6 +117,7 @@ export class IslandNet {
         ui.set({ chat: this.chat });
         this.status('online', { max: m.max });
         this.on.welcome?.(m);
+        gaEvent('game_start', {}, 'game_start'); // 이 탭에서 섬에 처음 들어왔을 때 한 번
         break;
       case 'join': this.on.join?.(m.p); break;
       case 'leave': this.on.leave?.(m.id); break;
@@ -122,6 +134,7 @@ export class IslandNet {
       case 'friend': this.on.friend?.(m); break; // 친구 신청 · 수락 · 끊기 (나에게만)
       case 'dm': this.on.dm?.(m); break;         // 1:1 메시지 (나에게만)
       case 'mail': this.on.mail?.(m); break;     // 📱 메일 (나에게만)
+      case 'ride': case 'ride.req': case 'ride.req.gone': case 'ride.denied': this.on.ride?.(m); break; // 🚗 같이 타기
       case 'chat': {
         this.chat = [...this.chat, this.chatLine(m, false)].slice(-CHAT_KEEP);
         ui.set({ chat: this.chat });
@@ -129,9 +142,15 @@ export class IslandNet {
         break;
       }
       case 'bye':
-        this.kicked = m.reason === 'duplicate' || m.reason === 'full';
-        toast(m.message);
+        this.kicked = ['duplicate', 'full', 'maintenance', 'banned'].includes(m.reason);
+        if (m.reason === 'maintenance') globalThis.dispatchEvent?.(new Event('seoulisland:maintenance'));
+        else toast(m.message);
         break;
+      // 📢 운영 공지 · 배너 · 점검 (관리자 콘솔)
+      case 'muted': toast(m.message); break; // 채팅 금지 · 손님 채팅
+      case 'announce': toast(`📢 ${m.title}${m.body ? ` · ${m.body}` : ''}`); break;
+      case 'banner': ui.set({ banner: m.banner?.cancelled ? null : m.banner }); break;
+      case 'maintenance': ui.set({ maintenance: m.maintenance?.active ? m.maintenance : null }); break;
       default:
         // 🏗️ 협동 건설 퀘스트: 판 상황판 coop · 거부 coop.denied · 보상 coop.reward · 완공도 coop.site · 모집 coop.recruit
         if (typeof m.t === 'string' && m.t.startsWith('coop')) this.on.coop?.(m);

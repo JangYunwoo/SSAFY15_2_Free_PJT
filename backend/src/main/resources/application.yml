@@ -33,6 +33,9 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: false
+    # V73 부터 버전은 UTC 타임스탬프다. 먼저 만든 브랜치가 나중에 머지되면 이미 적용된
+    # 더 늦은 버전보다 낮은 버전이 생기므로, 그런 파일도 적용되도록 순서 밖 적용을 허용한다.
+    out-of-order: true
   session:
     timeout: ${SESSION_TIMEOUT:7d}
     jdbc:
@@ -122,6 +125,11 @@ app:
   # (그 서버의 모든 플레이어에게 적용된다. 이미 돌고 있는 타이머는 그대로)
   farm:
     time-scale: ${FARM_TIME_SCALE:1}
+  # 🏁 게임 보상(GAME_REWARD) 하루 한도. 카트 · 도로 레이스 · 랭킹전 방 · 협동 공사가 같이 쓴다 (한국시간 오전 5시에 초기화)
+  # 3000 = 카트 그랑프리 1등(약 120~270) 10판 넘게 + 도로 레이스(약 50~105) 10판쯤. 열심히 노는 사람은 거의 닿지 않고,
+  # 자동으로 판을 돌리는 봇이 하루에 찍어 낼 수 있는 코인만 묶는다. 경제가 커지면 GAME_REWARD_DAILY_CAP 으로 올린다
+  game-reward:
+    daily-cap: ${GAME_REWARD_DAILY_CAP:3000}
   # 🏗️ 협동 건설 퀘스트 (docs/designs/coop-build-quest.md). 시간은 밀리초, 거리는 섬 좌표(칸)
   # 밸런스 값(목표 · 홀드 · 다시 생김)은 플레이테스트로 맞춘다. 2명이 끝까지 분담하면 성공, 1명이 빠지면 빠듯하게.
   coop:
@@ -143,13 +151,13 @@ app:
     bonus-pool: 60
     bonus-cap: 30
     recruit-gap-ms: 180000
-    # 현장 좌표는 프론트 seoulMap.js 의 LANDMARKS 'coopsite' 최종 중심(실제 위치로 옮긴 뒤, landmarkSites.js 광화문광장 옆)과 같아야 한다
+    # 현장 좌표는 프론트 seoulMap.js 의 LANDMARKS 'coopsite' 최종 중심(landmarkSites.js · 시청 정류장 남쪽)과 같아야 한다
     # 납품함 · 조립대 · 자재 자리는 중심 기준이고 넓히지 않는다 (coopsite 크기 배율 1.0)
     sites:
       - id: gwanghwa-site
-        name: 광화문 공사 현장
-        x: -9.0
-        z: 4.0
+        name: 중랑 공사 현장
+        x: 106.0
+        z: -34.0
         zone-radius: 6.0
         bin: { x: 0.0, z: 0.9 }
         slots:
@@ -247,7 +255,7 @@ app:
     # direct: 이 서버 PC 의 Ollama 를 직접 부름 (로컬 개발) · relay: GPU PC 의 npc-relay/relay.py 가 질문을 가져가 답함 (EC2)
     mode: ${NPC_MODE:direct}
     ollama-url: ${NPC_OLLAMA_URL:http://127.0.0.1:11434}
-    model: ${NPC_MODEL:qwen3:8b}
+    model: ${NPC_MODEL:hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M}
     timeout: ${NPC_TIMEOUT:30s}
     chat-limit: ${NPC_CHAT_LIMIT:20}
     chat-window: ${NPC_CHAT_WINDOW:1m}
@@ -273,6 +281,17 @@ app:
     lease-duration: ${WORKER_LEASE_DURATION:5m}
     heartbeat-timeout: ${WORKER_HEARTBEAT_TIMEOUT:2m}
 
+  admin:
+    # 관리자 콘솔 (docs/designs/admin-console.md). 코인 한도는 AdminProperties 기본값
+    gitlab:
+      # 관리자 화면 GitLab 로그인. ID · Secret · Redirect URI 가 모두 있어야 켜진다 (없으면 예전처럼 role=ADMIN 계정)
+      base-url: ${ADMIN_GITLAB_BASE_URL:https://lab.ssafy.com}
+      client-id: ${ADMIN_GITLAB_CLIENT_ID:}
+      client-secret: ${ADMIN_GITLAB_CLIENT_SECRET:}
+      # GitLab 앱에 등록한 값과 같아야 한다. 운영 nginx 가 /api/ 만 넘기므로 /api/ 아래
+      redirect-uri: ${ADMIN_GITLAB_REDIRECT_URI:}
+      # 관리자로 들일 GitLab 아이디 (쉼표)
+      allowed-users: ${ADMIN_GITLAB_USERS:}
   ops:
     # 베타 운영 감시 기준 (8/12, docs/ops/RUNBOOK.md)
     # worker 마지막 활동이 이보다 오래되면 죽은 것으로 본다 (health aiWorker)

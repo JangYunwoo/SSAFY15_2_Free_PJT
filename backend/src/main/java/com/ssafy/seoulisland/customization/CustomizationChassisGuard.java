@@ -71,8 +71,9 @@ public class CustomizationChassisGuard {
         };
     }
 
-    public ChassisFit.Fit check(JsonNode data, String bodyClass) {
-        return fit.fit(data, bodyClass, sizes(data));
+    /** 차종 bodyClass · 실제 차 모델 realModel(null 이면 차종 기본) 에 맞는가 */
+    public ChassisFit.Fit check(JsonNode data, String bodyClass, String realModel) {
+        return fit.fit(data, bodyClass, realModel, sizes(data));
     }
 
     public List<String> compatible(JsonNode data) {
@@ -84,16 +85,19 @@ public class CustomizationChassisGuard {
         return String.join(",", compatible(data));
     }
 
-    /** 맞지 않으면 409 CHASSIS_INCOMPATIBLE */
-    public void require(JsonNode data, String bodyClass) {
-        ChassisFit.Fit result = check(data, bodyClass);
+    /** 맞지 않으면 409 CHASSIS_INCOMPATIBLE (realModel: 판정한 실제 차 모델 · 박스 영역이면 빠짐) */
+    public void require(JsonNode data, Target target) {
+        ChassisFit.Fit result = check(data, target.bodyClass(), target.realModel());
         if (result.ok()) {
             return;
         }
         ChassisFit.Problem p = result.problems().get(0);
-        throw ApiV1Exception.detailed(ErrorCode.CHASSIS_INCOMPATIBLE, message(result),
-                "bodyClass", result.bodyClass(), "decalIndex", p.index(), "side", p.side(), "reason", p.reason(),
-                "visibleRatio", p.ratio(), "problems", result.problems().size());
+        List<Object> details = new java.util.ArrayList<>(List.of("bodyClass", result.bodyClass(), "decalIndex", p.index(),
+                "side", p.side(), "reason", p.reason(), "visibleRatio", p.ratio(), "problems", result.problems().size()));
+        if (result.realModel() != null) {
+            details.addAll(List.of("realModel", result.realModel()));
+        }
+        throw ApiV1Exception.detailed(ErrorCode.CHASSIS_INCOMPATIBLE, message(result), details.toArray());
     }
 
     /** "경차에는 스티커 2번이 창문에 가려져요 (외 1개)" */
@@ -124,16 +128,22 @@ public class CustomizationChassisGuard {
                         .query((rs, n) -> new ModelRef(rs.getString(1), rs.getString(2), rs.getString(3))).single());
     }
 
-    /** 차의 지금 차종: 차에 적힌 모델을 지금 주인이 가졌을 때만 그 모델 차종, 아니면 OPEN */
-    public String bodyClassOf(UUID vehicleAssetId) {
+    /** 판정할 차: 차종 · 실제 차 모델 열쇠(성능 모델 appearance.realModel · 없으면 null = 차종 기본 모델) */
+    public record Target(String bodyClass, String realModel) {
+    }
+
+    /** 차의 지금 차종 · 실제 차 모델: 차에 적힌 모델을 지금 주인이 가졌을 때만 그 모델 값, 아니면 OPEN 기본 */
+    public Target targetOf(UUID vehicleAssetId) {
         return db.sql("""
-                SELECT m.body_class
+                SELECT m.body_class, m.appearance_config ->> 'realModel'
                   FROM vehicle_instances vi
                   JOIN owned_assets a ON a.id = vi.owned_asset_id
                   JOIN vehicle_models m ON m.model_code = vi.model_code
                  WHERE vi.owned_asset_id = ?
                    AND (m.starter OR EXISTS (SELECT 1 FROM player_vehicle_models p
                                               WHERE p.player_id = a.owner_player_id AND p.model_code = vi.model_code))
-                """).param(vehicleAssetId).query(String.class).optional().map(ChassisFit::normalize).orElse("OPEN");
+                """).param(vehicleAssetId)
+                .query((rs, n) -> new Target(ChassisFit.normalize(rs.getString(1)), rs.getString(2))).optional()
+                .orElse(new Target("OPEN", null));
     }
 }

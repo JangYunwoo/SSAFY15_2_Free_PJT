@@ -65,6 +65,16 @@ class KartRoomMatchTest {
     }
 
     @Test
+    void 속도가_NaN_이나_무한이면_snap_하고_저장하지_않는다() {
+        KartRoomMatch m = started(5_000_000);
+        KartRoomMatch.Racer r = m.players.get(a);
+        double x0 = r.x, z0 = r.z;
+        assertThat(m.position(a, 1, x0, z0, 0, Double.NaN, m.startAt + 100)).containsEntry("t", "snap");
+        assertThat(m.position(a, 2, x0, z0, 0, Double.POSITIVE_INFINITY, m.startAt + 200)).containsEntry("t", "snap");
+        assertThat(r.v).isZero();
+    }
+
+    @Test
     void 순간이동_벽밖_역순_메시지는_받지_않는다() {
         long now = 2_000_000;
         KartRoomMatch m = started(now);

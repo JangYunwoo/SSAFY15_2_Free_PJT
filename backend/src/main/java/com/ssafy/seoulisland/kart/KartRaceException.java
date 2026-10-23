@@ -13,6 +13,7 @@ public class KartRaceException extends RuntimeException {
     public static final String RACE_NOT_STARTED = "RACE_NOT_STARTED";
     public static final String RACE_TOO_FAST = "RACE_TOO_FAST";
     public static final String RACE_EXPIRED = "RACE_EXPIRED";
+    public static final String RACE_TOO_SLOW = "RACE_TOO_SLOW";
 
     private final int status;
     private final String code;
@@ -41,6 +42,11 @@ public class KartRaceException extends RuntimeException {
     /** 출발 뒤 지난 서버 시간보다 완주 시간이 길다 = 실제로 달리지 않은 결과 */
     public static KartRaceException tooFast() {
         return new KartRaceException(409, RACE_TOO_FAST, "경기 시간이 맞지 않아 결과를 저장할 수 없어요.", null);
+    }
+
+    /** 완주 시간이 출발 뒤 지난 서버 시간보다 한참 짧다 = 이 판에서 달린 시간이 아님 (늦게 낸 · 다른 판 결과) */
+    public static KartRaceException tooSlow() {
+        return new KartRaceException(409, RACE_TOO_SLOW, "경기 시간이 맞지 않아 결과를 저장할 수 없어요.", null);
     }
 
     public static KartRaceException expired() {

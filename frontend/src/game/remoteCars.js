@@ -147,7 +147,7 @@ export class RemoteCar {
 
   render(v) {
     const id = v?.vehicleAssetId ?? v?.id ?? null, c = chassisOf(v?.tpl), look = readLook(v?.tpl?.look);
-    const key = id ? `${id}|${v.glb ? 'glb' : 'none'}|${c.bodyClass}|${c.grade}|${look?.key ?? ''}` : 'default';
+    const key = id ? `${id}|${v.glb ? 'glb' : 'none'}|${c.bodyClass}|${c.grade}|${c.realModel ?? ''}|${look?.key ?? ''}` : 'default';
     if (key === this.key) { if (id) this.setAppearance(id, v.app); return; }
     this.key = key;
     const token = ++this.token;
@@ -202,22 +202,22 @@ export class RemoteCar {
   // 차종 절차형 차 (기본 차 · 기준 차 · GLB 를 아직 못 받았거나 못 받는 차). 바퀴도 차종 자리
   //  주인이 장착한 꾸미기 색(tpl.look)이 있으면 그 차체색·보조색·마감 (주인 화면 · 차고와 같은 색), 없으면 다른 주민 기본색
   useDefault(tpl) {
-    const { bodyClass, grade } = chassisOf(tpl), look = readLook(tpl?.look);
-    this.swapBody(look ? buildChassisColoredBody(bodyClass, grade, look) : makeChassisBody(bodyClass, OTHER_COLOR, { grade }));
-    const a = chassisTemplate(bodyClass, DEFAULT_TEMPLATE, grade).attachment;
+    const { bodyClass, grade, realModel } = chassisOf(tpl), look = readLook(tpl?.look);
+    this.swapBody(look ? buildChassisColoredBody(bodyClass, grade, look, realModel) : makeChassisBody(bodyClass, OTHER_COLOR, { grade, realModel }));
+    const a = chassisTemplate(bodyClass, DEFAULT_TEMPLATE, grade, realModel).attachment;
     this.setWheels(a.wheels, a.wheelRadius, a.hub);
-    if (look?.art) this.artReady = this.useArt(bodyClass, grade, look, this.token);
+    if (look?.art) this.artReady = this.useArt(bodyClass, grade, look, this.token, realModel);
   }
 
   // 스티커: 서버가 확인해 다시 저장한 합성 cache PNG(그 차종으로 합성) 두 면을 받아 해시를 확인하고 차체 옆면에 붙인다.
   //  원본 업로드는 받지 않는다. 늦게 온 결과(그사이 차 · 꾸미기 바뀜)는 버리고, 실패하면 색만 남긴다
-  async useArt(bodyClass, grade, look, token) {
+  async useArt(bodyClass, grade, look, token, realModel = null) {
     try {
-      const template = chassisTemplateFor(bodyClass, await this.art.template());
+      const template = chassisTemplateFor(bodyClass, await this.art.template(), realModel);
       const [left, right] = await Promise.all([look.art.left, look.art.right].map((s) =>
         artImage(s, template.size, this.art.load)));
       if (token !== this.token || this.disposed) return false;
-      this.swapBody(buildCustomizedBody(template, { ...look, decals: [] }, { left: left.data, right: right.data }, { grade }));
+      this.swapBody(buildCustomizedBody(template, { ...look, decals: [] }, { left: left.data, right: right.data }, { grade, realModel }));
       return true;
     } catch {
       return false;

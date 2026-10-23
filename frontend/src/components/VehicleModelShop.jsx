@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PURCHASE_ERROR, purchaseVehicleModel, vehicleModels } from '../api/vehicleModelApi.js';
 import { newKey } from '../api/v1.js';
-import { CLASS_ORDER, BODY_CLASSES, fallbackModels, nextGoal, STAT_KEYS, STAT_LABEL, statDiff, STARTER } from '../game/vehicleModels.js';
+import { nextGoal, shopFallbackModels, STAT_KEYS, STAT_LABEL, statDiff, STARTER } from '../game/vehicleModels.js';
 import ChassisPreview from './ChassisPreview.jsx';
 
 // ============================================================
-//  🏁 성능 상점: 차종(성격) × 등급(완성도) 모델을 산다 (스펙 §5.3)
-//  - 산 모델은 그린 탈것 · AI 차 · 기본 차 어디에나 입힌다. 시스템 차(기본 차 · 기준 차)는 차종 차체로 바뀌고,
-//    그린 탈것 · AI 차는 고유 겉모습 그대로 성능만 바뀐다. 위 미리보기는 섬과 같은 차종 차체 (등급 = 휠 · 등 · 장식)
+//  🏁 차 상점: 기본 카트(처음부터 가짐) + 슈퍼카 한 대를 산다. 산 뒤에는 꾸미기(색 · 스티커)만
+//  - 산 모델은 그린 탈것 · AI 차 · 기본 차 어디에나 입힌다. 시스템 차(기본 차 · 기준 차)는 그 차체로 바뀌고,
+//    그린 탈것 · AI 차는 고유 겉모습 그대로 성능만 바뀐다. 위 미리보기는 섬과 같은 차체
 //  - 가격 · 보유 · physics 는 서버가 정한다. 구매는 Idempotency-Key 로 한 번만 차감 (네트워크 오류 재시도는 같은 키)
 //  - 서버에 못 닿으면 같은 계산식의 폴백 표로 둘러보기만 (구매 · 적용 막음)
 // ============================================================
@@ -15,10 +15,11 @@ const BAR_MIN = 60, BAR_MAX = 170;
 const barWidth = (v) => `${Math.max(4, Math.min(100, ((v - BAR_MIN) / (BAR_MAX - BAR_MIN)) * 100))}%`;
 const sign = (d) => (d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '±0');
 
+const realOf = (m) => m?.appearance?.realModel ?? null;
+
 export default function VehicleModelShop({ engine, coins }) {
   const [data, setData] = useState(null);       // { models, member, dailyRoutineCoins, offline }
-  const [cls, setCls] = useState('OPEN');
-  const [peek, setPeek] = useState('COMMON');   // 미리보기 등급 (카드에 마우스 · 키보드 포커스)
+  const [peek, setPeek] = useState(null);       // 미리보기 모델 코드 (카드에 마우스 · 키보드 포커스) · null = 칸의 첫 모델
   const [busy, setBusy] = useState(null);       // 사거나 입히는 중인 모델 코드
   const [note, setNote] = useState(null);       // { kind: 'success'|'error'|'warn', text }
   const [current, setCurrent] = useState(() => engine?.currentModelCode?.() ?? STARTER);
@@ -30,7 +31,7 @@ export default function VehicleModelShop({ engine, coins }) {
       setData({ ...res, offline: false });
       if (res.member && typeof res.coinBalance === 'number') engine?.coinsChanged?.(res.coinBalance);
     } catch {
-      setData({ models: fallbackModels(), member: false, dailyRoutineCoins: 640, offline: true });
+      setData({ models: shopFallbackModels(), member: false, dailyRoutineCoins: 640, offline: true });
     }
   }, [engine]);
   useEffect(() => { load(); }, [load]);
@@ -74,7 +75,8 @@ export default function VehicleModelShop({ engine, coins }) {
     } finally { setBusy(null); }
   }
 
-  const shown = models.filter((m) => m.bodyClass === cls).sort((a, b) => a.sortOrder - b.sortOrder);
+  const shown = [...models].sort((a, b) => a.sortOrder - b.sortOrder);
+  const peeked = shown.find((m) => m.modelCode === peek) ?? shown[0];
 
   return (
     <div className="vc vm-shop">
@@ -94,21 +96,16 @@ export default function VehicleModelShop({ engine, coins }) {
         </section>
       )}
 
-      <div className="vc-chips" role="tablist" aria-label="차종">
-        {CLASS_ORDER.map((c) => (
-          <button key={c} type="button" role="tab" aria-selected={cls === c} className={`vc-chip${cls === c ? ' sel' : ''}`} onClick={() => { setCls(c); setPeek('COMMON'); }}>{BODY_CLASSES[c].name}</button>
-        ))}
-      </div>
-      <p className="vc-cap">{BODY_CLASSES[cls].role} · 지금 탈것 대비 숫자를 보여 줘요 (오픈카 일반 = 100)</p>
-      <ChassisPreview bodyClass={cls} grade={peek} />
+      <p className="vc-cap">슈퍼카를 사면 색 · 스티커로 꾸밀 수 있어요 · 지금 탈것 대비 숫자를 보여 줘요 (기본 카트 = 100)</p>
+      {peeked && <ChassisPreview bodyClass={peeked.bodyClass} grade={peeked.grade.code} realModel={realOf(peeked)} />}
 
       <div className="vm-grid">
         {shown.map((m) => {
           const diff = statDiff(m, currentModel), using = m.modelCode === current;
           const short = !m.owned && data.member && (coins ?? 0) < m.price;
           return (
-            <article key={m.modelCode} className={`vm-card${using ? ' using' : ''}${peek === m.grade.code ? ' peek' : ''}`} data-model={m.modelCode}
-              onMouseEnter={() => setPeek(m.grade.code)} onFocus={() => setPeek(m.grade.code)}>
+            <article key={m.modelCode} className={`vm-card${using ? ' using' : ''}${peeked?.modelCode === m.modelCode ? ' peek' : ''}`} data-model={m.modelCode}
+              onMouseEnter={() => setPeek(m.modelCode)} onFocus={() => setPeek(m.modelCode)}>
               <header>
                 <span className="vm-badge" style={{ background: m.grade.color }}>{m.grade.name}</span>
                 <b>{m.name}</b>

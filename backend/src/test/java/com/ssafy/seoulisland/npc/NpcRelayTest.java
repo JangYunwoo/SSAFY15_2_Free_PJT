@@ -43,8 +43,8 @@ class NpcRelayTest {
         CompletableFuture<String> asked = CompletableFuture.supplyAsync(() -> r.complete(ASK));
 
         NpcRelay.Job job = r.claim(Duration.ofSeconds(5)).orElseThrow();
-        assertThat(r.payload(job)).containsEntry("model", "qwen3:8b").containsEntry("messages", ASK)
-                .containsEntry("format", OllamaNpcLlm.FORMAT).containsEntry("options", OllamaNpcLlm.OPTIONS);
+        assertThat(r.payload(job)).containsEntry("model", NpcProperties.DEFAULT_MODEL).containsEntry("messages", ASK)
+                .containsEntry("options", OllamaNpcLlm.OPTIONS).doesNotContainKey("format"); // 기본 모델(Kanana)은 형식 강제를 못 한다
         assertThat(r.finish(job.id(), "{\"speech\":\"어흥\"}")).isTrue();
         assertThat(asked.get(5, TimeUnit.SECONDS)).isEqualTo("{\"speech\":\"어흥\"}");
         assertThat(r.finish(job.id(), "또")).isFalse(); // 끝난 작업은 다시 못 끝냄
@@ -67,6 +67,20 @@ class NpcRelayTest {
         assertThat(r.payload(chat)).containsEntry("kind", "chat").containsKey("model");
         r.finish(chat.id(), "{}");
         assertThat(asked.get(5, TimeUnit.SECONDS)).isEqualTo("{}");
+    }
+
+    @Test
+    @DisplayName("형식을 강제할 수 있는 모델(qwen3 등)만 작업에 JSON schema 를 넣는다")
+    void formatOnlyForStructuredModels() throws Exception {
+        assertThat(OllamaNpcLlm.structured(NpcProperties.DEFAULT_MODEL)).isFalse();
+        assertThat(OllamaNpcLlm.structured("qwen3:8b")).isTrue();
+        NpcRelay r = new NpcRelay(new NpcProperties(true, null, "qwen3:8b", Duration.ofSeconds(10), 20, null, null, false));
+        r.claim(Duration.ZERO);
+        CompletableFuture<String> asked = CompletableFuture.supplyAsync(() -> r.complete(ASK));
+        NpcRelay.Job job = r.claim(Duration.ofSeconds(5)).orElseThrow();
+        assertThat(r.payload(job)).containsEntry("model", "qwen3:8b").containsEntry("format", OllamaNpcLlm.FORMAT);
+        r.finish(job.id(), "{}");
+        asked.get(5, TimeUnit.SECONDS);
     }
 
     @Test
@@ -151,6 +165,61 @@ class NpcRelayTest {
         assertThat(Duration.ofNanos(System.nanoTime() - asked)).isGreaterThanOrEqualTo(Duration.ofMillis(350));
         r.finish(late.id(), "laptop 대답");
         assertThat(second.get(5, TimeUnit.SECONDS)).isEqualTo("laptop 대답");
+    }
+
+    @Test
+    @DisplayName("PC 하나가 종류별 줄을 따로 돌려도(대답 줄 · 목소리 줄) 모든 종류가 붙어 있는 것으로 본다")
+    void oneRelayManyLanes() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("desk", VOICE, Duration.ZERO, Duration.ZERO);
+        r.claim("desk", CHAT, Duration.ZERO, Duration.ZERO); // 대답 줄이 나중에 와도 목소리 줄은 그대로
+        CompletableFuture<Map<String, Object>> spoken = CompletableFuture.supplyAsync(
+                () -> r.voice("tts", Map.of("text", "어흥", "speed", 1.0, "pitch", 1.0), Duration.ofSeconds(5)));
+        NpcRelay.Job job = r.claim("desk", VOICE, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        r.finish(job.id(), Map.of("audio", "AAAA"));
+        assertThat(spoken.get(5, TimeUnit.SECONDS)).containsEntry("audio", "AAAA");
+    }
+
+    @Test
+    @DisplayName("자리 = 붙어 있는 대답 PC 들의 자리 합. 느리거나 · GPU 메모리가 모자라거나 · 메모리 부족이 나면 그 PC 는 0, 하나도 없으면 0")
+    void capacityFromRelays() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        assertThat(r.capacity()).isZero();
+        r.claim("desk", CHAT, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4060", 8188, 6500, 8, 2, 1300, 2200, false));
+        r.claim("laptop", CHAT, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4050", 6141, 5000, 3, 0, 2500, null, false));
+        assertThat(r.capacity()).isEqualTo(11);
+        r.claim("laptop", CHAT, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4050", 6141, 5900, 3, 0, 2500, null, false));
+        assertThat(r.capacity()).as("메모리 241MB 남음 → 0").isEqualTo(8);
+        r.claim("desk", CHAT, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4060", 8188, 6500, 8, 2, 5200, 2200, false));
+        assertThat(r.capacity()).as("대답 5.2초 → 0").isZero();
+        r.claim("desk", CHAT, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4060", 8188, 6500, 8, 2, 1300, 2200, true));
+        assertThat(r.capacity()).as("메모리 부족").isZero();
+        r.claim("old", CHAT, Duration.ZERO, Duration.ZERO); // 상태를 안 보내는 예전 릴레이
+        assertThat(r.capacity()).isEqualTo(NpcRelay.DEFAULT_SLOTS);
+
+        r.claim("desk", VOICE, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4060", 8188, 6500, 8, 2, 1300, 2200, false));
+        assertThat(r.voiceCapacity()).isEqualTo(2);
+        assertThat(r.voiceSlow()).isFalse();
+        r.claim("desk", VOICE, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4060", 8188, 6500, 8, 2, 1300, 4100, false));
+        assertThat(r.voiceSlow()).isTrue();
+        assertThat(r.relayList()).extracting(m -> m.get("name")).contains("desk", "laptop", "old");
+    }
+
+    @Test
+    @DisplayName("말 벡터: embed 를 하는 PC 가 만들어 주고, 그런 PC 가 없으면 기다리지 않고 빈 값 (모범 대답 없이 대답)")
+    void embedViaRelay() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("desk", CHAT, Duration.ZERO, Duration.ZERO);
+        long started = System.nanoTime();
+        assertThat(r.embed("밥 먹었어?")).isEmpty(); // embed 하는 PC 없음
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(1));
+
+        r.claim("desk", List.of("embed"), Duration.ZERO, Duration.ZERO);
+        CompletableFuture<Optional<float[]>> v = CompletableFuture.supplyAsync(() -> r.embed("밥 먹었어?"));
+        NpcRelay.Job job = r.claim("desk", List.of("embed"), Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        assertThat(r.payload(job)).containsEntry("kind", "embed").containsEntry("text", "밥 먹었어?").containsEntry("model", "bge-m3");
+        r.finish(job.id(), Map.of("vector", List.of(0.5, -0.25)));
+        assertThat(v.get(5, TimeUnit.SECONDS)).hasValueSatisfying(f -> assertThat(f).containsExactly(0.5f, -0.25f));
     }
 
     @Test
