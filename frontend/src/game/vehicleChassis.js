@@ -3,6 +3,7 @@ import { rbox, toonMat, basic } from './toon.js';
 import { DEFAULT_TEMPLATE, makeBody, makeWheel } from './car.js';
 import { GRADES } from './vehicleModels.js';
 import { disposeVehicleAppearance } from './vehicleAppearance.js';
+import { realChassis, realChassisBody } from './realCars.js';
 
 // ============================================================
 //  차종 5종의 실제 차체 (docs/designs/vehicle-visual-style-spec.md §4 · §5)
@@ -33,6 +34,12 @@ export const GRADE_STYLE = {
   ELITE: { hub: 'star', light: 'bar', trim: true },
 };
 
+// 실제 차 모델(realCars.js)을 받아 둔 차종은 그 모델의 차체 크기 · 바퀴 자리로 (충돌 크기 · 운전석은 차종 값 그대로)
+export const chassisDims = (cls) => {
+  const c = CHASSIS[cls], real = realChassis(cls);
+  return real ? { ...c, look: real.look, wheelRadius: real.wheelRadius, wheelX: real.wheelX, wheelZ: real.wheelZ } : c;
+};
+
 export const chassisClass = (c) => (CHASSIS[String(c ?? '').toUpperCase()] ? String(c).toUpperCase() : 'OPEN');
 export const chassisGrade = (g) => (GRADE_STYLE[String(g ?? '').toUpperCase()] ? String(g).toUpperCase() : 'COMMON');
 
@@ -52,7 +59,7 @@ export function hubStyle(grade) {
  * Car.setTemplate 에 그대로 넣는다.
  */
 export function chassisTemplate(bodyClass, base = DEFAULT_TEMPLATE, grade = 'COMMON') {
-  const cls = chassisClass(bodyClass), c = CHASSIS[cls], [zf, zb] = c.wheelZ, x = c.wheelX;
+  const cls = chassisClass(bodyClass), c = chassisDims(cls), [zf, zb] = c.wheelZ, x = c.wheelX;
   return {
     ...base, bodyClass: cls, grade: chassisGrade(grade),
     physics: { ...(base?.physics ?? DEFAULT_TEMPLATE.physics) },
@@ -162,6 +169,9 @@ export function makeChassisBody(bodyClass, color, { secondary = DEFAULT_SECONDAR
   if (cls === 'OPEN') return Object.assign(makeBody(color), { userData: { chassis: { bodyClass: cls, grade: chassisGrade(grade) } } });
   const def = PARTS[cls], style = GRADE_STYLE[chassisGrade(grade)];
   const mats = { body: toonMat(color), sec: toonMat(secondary), glass: toonMat('#cfeaf6'), trim: toonMat('#34343c'), grade: toonMat(GRADES[chassisGrade(grade)].color) };
+  // 실제 차 모델이 있는 차종: 그 모델의 차체 조각에 같은 재질 · 같은 meshTag (등 · 장식 띠는 모델 것 그대로)
+  const real = realChassisBody(cls, { ...mats, head: lamps().head, tail: lamps().tail });
+  if (real) { real.userData.chassis = { bodyClass: cls, grade: chassisGrade(grade), real: true }; return real; }
   const TAG = { body: 'body', sec: 'secondary', glass: 'protected-glass', trim: 'protected-wheel', grade: 'protected-wheel' };
   const g = new THREE.Group();
   const add = (geo, mat, tag, x, y, z) => {
