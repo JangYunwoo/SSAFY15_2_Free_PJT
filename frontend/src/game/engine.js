@@ -50,7 +50,7 @@ import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
 import { buildLlmNpcs, NpcTalk, LLM_NPCS, EMOTION_ICON } from './llmNpc.js';
-import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn } from './npcVoice.js';
+import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
 import { npcApi } from '../api/npcApi.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
 import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWheels, DEFAULT_BODY_COLOR } from './myVehicle.js';
@@ -680,6 +680,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   addEventListener('pointerup', onPointerUpWin);
 
   // ---------- 대화 (원래 서울섬 말풍선) ----------
+  // 대사를 한 글자씩: revealTo 가 있으면 거기까지만(목소리를 기다리는 중 · 목소리에 맞춰), rate 는 초당 글자 수. quiet 면 타자 소리 없이
+  function typeDialog(dt) {
+    const line = dialog.lines[dialog.i];
+    const limit = Math.min(line.length, dialog.revealTo ?? line.length);
+    if (dialog.shown >= limit) return;
+    const before = Math.floor(dialog.shown);
+    dialog.shown = Math.min(limit, dialog.shown + dt * (dialog.rate || 40));
+    if (Math.floor(dialog.shown) !== before) { if (!dialog.quiet && before % 3 === 0) sfx.talk(); pushDialog(); }
+  }
+
   function pushDialog() {
     if (!dialog) { ui.set({ dialog: null }); return; }
     const line = dialog.lines[dialog.i];
@@ -1721,14 +1731,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     ui.set({ prompt: nearest && !dialog && !subway && !cab ? nearest.label : null, driving: car.driving });
     if (!car.driving && ui.get().roadRoomNear) ui.set({ roadRoomNear: null });
 
-    if (dialog) {
-      const line = dialog.lines[dialog.i];
-      if (dialog.shown < line.length) {
-        const before = Math.floor(dialog.shown);
-        dialog.shown = Math.min(line.length, dialog.shown + dt * 40);
-        if (Math.floor(dialog.shown) !== before) { if (before % 3 === 0) sfx.talk(); pushDialog(); }
-      }
-    }
+    if (dialog) typeDialog(dt);
 
     updateZone(dt);
     updateNavigation(dt);
@@ -2253,10 +2256,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       insideNearest = interior.update(dt, t, keys, busy, mirror, stick);
       if (interior.farmTower) farm.tick(); // 다음 단계 시각이 지나면 내 텃밭 다시 부르기 (→ changed → 방 다시 그림)
       ui.set({ prompt: insideNearest && !busy && !interior.placing ? insideNearest.label : null });
-      if (dialog) {
-        const line = dialog.lines[dialog.i];
-        if (dialog.shown < line.length) { const before = Math.floor(dialog.shown); dialog.shown = Math.min(line.length, dialog.shown + dt * 40); if (Math.floor(dialog.shown) !== before) { if (before % 3 === 0) sfx.talk(); pushDialog(); } }
-      }
+      if (dialog) typeDialog(dt);
       tickClock(dt);
       if (housing.active) {
         const p=interior.player.position;
@@ -2396,18 +2396,30 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       equipMyCar();
     },
     interact, choose, closeDialog,
-    // LLM NPC 에게 말하기: 대답이 올 때까지 "…" → 대답을 한 글자씩 · 이름표 옆에 감정
+    // LLM NPC 에게 말하기: 대답이 올 때까지 "…" → 대답을 한 글자씩 (목소리가 켜져 있으면 목소리에 맞춰) · 이름표 옆에 감정
     async npcSay(text) {
       const d = dialog;
       if (!d?.talk || d.thinking || !text.trim()) return;
-      d.thinking = true; d.heard = text.trim(); d.lines = ['…']; d.i = 0; d.shown = 1; pushDialog();
+      d.thinking = true; d.heard = text.trim(); d.lines = ['…']; d.i = 0; d.shown = 1;
+      d.revealTo = undefined; d.rate = undefined; d.quiet = false; npcSpeaker.stop(); pushDialog();
       const r = await d.talk.say(text, `${String(Math.floor(gameMinutes / 60)).padStart(2, '0')}:${String(Math.floor(gameMinutes % 60)).padStart(2, '0')}`);
       if (r?.seq) llmNpcs.get(d.talk.def.code)?.npc.command({ act: r.action, place: r.place, follow: r.followId, seq: r.seq }); // 섬 알림보다 먼저 올 수 있음 (seq 로 한 번만)
       if (dialog !== d) return;
       d.thinking = false;
       d.name = `${d.baseName} ${EMOTION_ICON[r?.emotion] || ''}`.trim();
-      d.lines = [r?.speech || '…']; d.i = 0; d.shown = 0; pushDialog();
-      if (r?.speech && voiceOn()) npcSpeaker.say(d.talk.def.code, r.speechId, r.speech, d.talk.def.pitch);
+      d.lines = [r?.speech || '…']; d.i = 0; d.shown = 0;
+      if (r?.speech && voiceOn()) {
+        // 글자를 목소리와 같이: 첫 문장 목소리가 나올 때까지 붙잡았다가, 문장마다 그 목소리 길이만큼에 걸쳐 드러낸다 (타자 소리 없이)
+        d.revealTo = 0; d.quiet = true; pushDialog();
+        setTimeout(() => { if (dialog === d && d.revealTo === 0) d.revealTo = undefined; }, VOICE_WAIT_MS); // 목소리가 늦으면 글자 먼저
+        npcSpeaker.say(d.talk.def.code, r.speechId, r.speech, d.talk.def.pitch, {
+          reveal: (to, seconds) => {
+            if (dialog !== d || d.revealTo === undefined) return;
+            d.rate = Math.max(8, (to - Math.floor(d.shown)) / Math.max(0.3, seconds));
+            d.revealTo = to;
+          },
+        });
+      } else pushDialog();
     },
     // 🎤 한 번 누르면 듣기 시작, 다시 누르면(또는 8초 뒤) 글로 바꿔 npcSay
     async npcMic() {
@@ -2429,7 +2441,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       catch (e) { if (e?.code !== 'NPC_VOICE_UNAVAILABLE') console.warn('NPC 듣기 실패', e?.code || e); }
       if (dialog !== d) return;
       d.thinking = false;
-      if (!text) { d.heard = ''; d.lines = [d.talk.def.missed]; d.i = 0; d.shown = 0; pushDialog(); return; }
+      if (!text) { d.heard = ''; d.lines = [d.talk.def.missed]; d.i = 0; d.shown = 0; d.revealTo = undefined; d.rate = undefined; d.quiet = false; pushDialog(); return; }
       await api.npcSay(text);
     },
     npcVoiceToggle() { setVoiceOn(!voiceOn()); if (!voiceOn()) npcSpeaker.stop(); pushDialog(); },
