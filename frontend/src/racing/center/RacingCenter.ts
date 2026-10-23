@@ -3,6 +3,7 @@ import type { RaceResult, RacingSession } from '../core/RacingSession';
 import { QUALITY_OPTIONS, readTier, saveTier, type QualityTier } from '../performance/Quality';
 import { CARS, type CarDefinition } from '../vehicle/cars';
 import { FEATURED_TRACKS } from '../world/tracks';
+import { DIAMOND_ASSISTS, findTier, TIERS, type TierId } from '../tiers';
 
 /**
  * 레이싱 센터: 섬에서 들어오는 레이싱 리그 전용 화면 (1단계).
@@ -10,11 +11,14 @@ import { FEATURED_TRACKS } from '../world/tracks';
  * 한 번에 한 화면(전체 화면 패널)만 보인다 — 홈 → 모드 → 차 → 맵 → 설정 → 로딩 → 레이스 → 결과 → 홈.
  * Esc 는 한 단계 뒤로(홈에서 Esc = 섬으로). 레이스 중 Esc 는 `RacingSession` 이 받아 `onExit` 로 돌려준다.
  * 고르는 항목은 F1 레포 `ui/Menu.ts` 의 `MenuSelection`(차 · 서킷 · 상대 수 · 랩) 그대로, 앞에 홈 · 모드를 붙였다.
- * 지금은 F1 차 · 몬차만 (티어 차체는 2a, 서울 코스 · 랜덤 맵은 3a · 3b).
+ * 차는 티어(실버 카트 · 골드 세단 · 플래티넘 스포츠카 · 다이아 F1)를 먼저 고르고 그 티어 차 중에서(2a). 맵은 몬차만 (서울 코스 · 랜덤 맵은 3a · 3b).
  */
 export interface RaceSelection {
   mode: 'practice' | 'race';
+  tier: TierId;
   carId: string;
+  /** 다이아 주행 보조 (`DIAMOND_ASSISTS` id). */
+  diamondAssist: string;
   trackId: string;
   /** AI 상대 수 (연습은 0). */
   ai: number;
@@ -46,7 +50,7 @@ export class RacingCenter {
   readonly root: HTMLDivElement;
   screen: Screen = 'home';
   session: RacingSession | null = null;
-  readonly selection: RaceSelection = { mode: 'race', carId: 'f1-ferrari', trackId: 'monza', ai: 5, laps: 3, quality: readTier() };
+  readonly selection: RaceSelection = { mode: 'race', tier: 'silver', carId: 'kart-red', diamondAssist: 'off', trackId: 'monza', ai: 5, laps: 3, quality: readTier() };
   private result: RaceResult | null = null;
   private loadToken = 0;
   private closed = false;
@@ -106,7 +110,9 @@ export class RacingCenter {
             ${card('', '🎖️ 랭크전', '4단계에서 열려요', 'disabled')}
           </div>${next('car')}`;
       case 'car':
-        return `<div class="rc-grid">${CARS.filter((c) => c.cls === 'formula').map((c) => carCard(c, c.id === s.carId)).join('')}</div>${next('map')}`;
+        return `<h2>티어</h2><div class="rc-chips">${TIERS.map((t) => chip(`tier:${t.id}`, `<i class="rc-swatch" style="background:${t.color}"></i>${t.name} · ${t.car}`, t.id === s.tier, `최고 약 ${t.topSpeedKmh} km/h`)).join('')}</div>
+          <p class="rc-note">${tierNote(s.tier)}</p>
+          <div class="rc-grid">${tierCars(s.tier).map((c) => carCard(c, c.id === s.carId)).join('')}</div>${next('map')}`;
       case 'map':
         return `<div class="rc-grid">${FEATURED_TRACKS.map((t) =>
           OPEN_TRACKS.has(t.id)
@@ -120,8 +126,9 @@ export class RacingCenter {
             ? `<h2>상대 수</h2><div class="rc-chips">${AI_OPTIONS.map((n) => chip(`ai:${n}`, `${n}대`, n === s.ai)).join('')}</div>
                <h2>랩 수</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`laps:${n}`, `${n}랩`, n === s.laps)).join('')}</div>`
             : ''}
+          ${findTier(s.tier).assistOptional ? `<h2>주행 보조</h2><div class="rc-chips">${DIAMOND_ASSISTS.map((a) => chip(`assist:${a.id}`, a.name, a.id === s.diamondAssist)).join('')}</div>` : ''}
           <h2>그래픽</h2><div class="rc-chips">${QUALITY_OPTIONS.map(([t, name, note]) => chip(`quality:${t}`, name, t === s.quality, note)).join('')}</div>
-          <h2>조작</h2><p class="rc-note">방향키 · WASD 운전, Space 사이드 브레이크, C 카메라, Esc 나가기 · 휴대폰은 화면 버튼</p>
+          <h2>조작</h2><p class="rc-note">방향키 · WASD 운전, Space 사이드 브레이크${findTier(s.tier).drift ? '(코너에서 꾹 → 드리프트, 게이지가 차면 놓아서 부스트)' : ''}, C 카메라, Esc 나가기 · 휴대폰은 화면 버튼</p>
           <button type="button" class="rc-start" data-act="start">출발 ▶ <small>Enter</small></button>`;
       case 'loading':
         return `<p class="rc-loading">서킷 · 차를 불러오는 중…</p>`;
@@ -153,7 +160,9 @@ export class RacingCenter {
     else if (act === 'go-mode') this.show('mode');
     else if (act === 'next') this.show(value as Screen);
     else if (act === 'mode') { s.mode = value as RaceSelection['mode']; this.show('mode'); }
+    else if (act === 'tier') { s.tier = value as TierId; s.carId = tierCars(s.tier)[0].id; this.show('car'); }
     else if (act === 'car') { s.carId = value; this.show('car'); }
+    else if (act === 'assist') { s.diamondAssist = value; this.show('settings'); }
     else if (act === 'track') { s.trackId = value; this.show('map'); }
     else if (act === 'ai') { s.ai = Number(value); this.show('settings'); }
     else if (act === 'laps') { s.laps = Number(value); this.show('settings'); }
@@ -189,6 +198,8 @@ export class RacingCenter {
       const session = await RacingSession.create(this.container, {
         trackId: s.trackId,
         carId: s.carId,
+        tier: s.tier,
+        assist: findTier(s.tier).assistOptional ? DIAMOND_ASSISTS.find((a) => a.id === s.diamondAssist)?.assist : undefined,
         ai: s.mode === 'race' ? s.ai : 0,
         laps: s.laps,
         quality: s.quality,
@@ -230,6 +241,18 @@ export class RacingCenter {
     this.session?.dispose();
     this.session = null;
   }
+}
+
+/** 티어 차 목록: 차체가 같은 차 (연습용 차 제외). */
+function tierCars(tier: TierId): CarDefinition[] {
+  const t = findTier(tier);
+  return CARS.filter((c) => c.spec.body === t.body && c.cls === t.cls);
+}
+function tierNote(tier: TierId): string {
+  const t = findTier(tier);
+  const a = t.assist;
+  const assist = t.assistOptional ? '주행 보조는 설정에서 (기본 끔)' : `주행 보조 — 코너 ${a.corner} · 스핀 방지 ${a.stability} · 견인력 ${a.traction}`;
+  return `${t.name}: ${t.car} · 최고 약 ${t.topSpeedKmh} km/h · ${assist}${t.drift ? ' · 드리프트 부스트' : ''}`;
 }
 
 function card(act: string, title: string, sub: string, cls = ''): string {

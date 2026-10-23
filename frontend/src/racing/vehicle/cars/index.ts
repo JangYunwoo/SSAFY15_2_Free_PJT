@@ -8,6 +8,7 @@ import type { VehicleConfig } from '../VehicleConfig';
 import type { VehicleVisual } from '../VehicleVisual';
 import { FormulaCarVisual } from './CarVisuals';
 import { liveryFor } from './F1Livery';
+import { KartVisual } from './KartVisual';
 import { f1ModelReady, GltfF1Visual } from './GltfF1Visual';
 
 /** Everything that makes one selectable car. Swap any part independently. */
@@ -27,6 +28,7 @@ function visualFor(spec: CarSpec, physics: VehicleConfig, color?: number, driver
     const scale: [number, number, number] = [(width / 2 - 0.15) / 0.81, Math.min(1, 0.9 + width * 0.05), wheelbase / 3.5];
     return new FormulaCarVisual(physics, color ?? spec.color, spec.accent ?? 0xf2f2f2, { scale, aeroscreen: spec.body === 'indy' }).optimize();
   }
+  if (spec.body === 'kart') return new KartVisual(physics, spec, color ?? spec.color).optimize();
   return new ParametricCarVisual(physics, spec, color ?? spec.color).optimize();
 }
 
@@ -56,7 +58,8 @@ export function findCar(id: string | null | undefined): CarDefinition {
  * every other team with both of its cars (10 teams = 20 cars incl. player).
  */
 export function opponentsFor(car: CarDefinition, count: number): CarDefinition[] {
-  const others = CARS.filter((c) => c.cls === car.cls && c.id !== car.id);
+  // Same class and body (the practice car is a 'sports' class car but not a league sports car).
+  const others = CARS.filter((c) => c.cls === car.cls && c.spec.body === car.spec.body && c.id !== car.id);
   const grid = [car, ...others.flatMap((c) => [c, c])];
   return Array.from({ length: count }, (_, i) => grid[i % grid.length]);
 }

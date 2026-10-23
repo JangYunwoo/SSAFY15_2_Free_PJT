@@ -11,7 +11,8 @@
     "test": "node --test --test-concurrency=1 tests/*.test.js",
     "check:terrain": "node scripts/check-terrain.mjs",
     "golden:record": "node scripts/record-vehicle-golden.mjs",
-    "racing:smoke": "node scripts/racing-smoke.mjs"
+    "racing:smoke": "node scripts/racing-smoke.mjs",
+    "racing:handling": "node scripts/racing-handling.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

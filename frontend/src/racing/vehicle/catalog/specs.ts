@@ -5,10 +5,10 @@
  * painted in team colors. The other classes and body types stay in the types
  * so the procedural visuals and build tables keep working if cars are added.
  */
-export type CarClass = 'street' | 'sports' | 'gt' | 'hyper' | 'formula';
+export type CarClass = 'kart' | 'street' | 'sports' | 'gt' | 'hyper' | 'formula';
 export type Drive = 'FWD' | 'RWD' | 'AWD';
 /** Body archetype used by the procedural model. */
-export type BodyType = 'hatch' | 'sedan' | 'wagon' | 'coupe' | 'roadster' | 'mid' | 'gt3' | 'supercar' | 'lmp' | 'f1' | 'openwheel' | 'indy' | 'fe';
+export type BodyType = 'kart' | 'hatch' | 'sedan' | 'sports' | 'wagon' | 'coupe' | 'roadster' | 'mid' | 'gt3' | 'supercar' | 'lmp' | 'f1' | 'openwheel' | 'indy' | 'fe';
 /** Engine sound family. */
 export type EngineType = 'i4' | 'i6' | 'flat6' | 'v6' | 'v8' | 'v10' | 'v12' | 'w16' | 'f1' | 'electric';
 
@@ -148,10 +148,32 @@ const PRACTICE_CAR: CarSpec = {
   tune: { mu: 2, downforce: 6.5, launchG: 2, cgHeight: 0.2, steer: [0.54, 0.08, 25], cornerAssist: 0.9 },
 };
 
-/** Selectable cars: the ten F1 teams, then the practice car. */
-export const CAR_SPECS: CarSpec[] = [...FORMULA, PRACTICE_CAR];
+// --- 레이싱 리그 티어 차 (shared/racing-tiers.json) ---------------------------
+// 티어 안에서는 모두 같은 성능(색만 다름): 차 성능 차이는 2b 의 스탯 200 으로만 생긴다.
+// 실버 카트: 경량 카트(엔진 ~15 kW, 운전자 포함 165 kg) — 레이싱 리그 입문용, 약 90 km/h.
+const KART_DIMS: [number, number, number, number] = [1.9, 1.35, 0.65, 1.12];
+// 골드 승용차: 일반 중형 세단(약 120 kW) — 최고속도 180 에서 제한.
+const SEDAN_DIMS: [number, number, number, number] = [4.85, 1.85, 1.45, 2.85];
+// 플래티넘 스포츠카: 미드십 쿠페(약 370 kW).
+const SPORTS_DIMS: [number, number, number, number] = [4.5, 1.94, 1.2, 2.6];
+const TIER_COLORS: [suffix: string, name: string, color: number, accent: number][] = [
+  ['red', '레드', 0xd8312b, 0x1c1c1c],
+  ['blue', '블루', 0x2766d6, 0xf2f2f2],
+  ['yellow', '옐로', 0xf2c014, 0x1c1c1c],
+  ['green', '그린', 0x1f9d55, 0xf2f2f2],
+  ['white', '화이트', 0xeeeeee, 0xd8312b],
+];
+const tierCars = (prefix: string, brand: string, cls: CarClass, body: BodyType, kw: number, kg: number, top: number, drive: Drive, dims: [number, number, number, number], engine: EngineType, limited?: boolean): CarSpec[] =>
+  TIER_COLORS.map(([suffix, name, color, accent]) => ({ id: `${prefix}-${suffix}`, brand, model: name, cls, body, kw, kg, top, drive, dims, engine, color, accent, limited }));
+export const KARTS = tierCars('kart', '카트', 'kart', 'kart', 15, 165, 90, 'RWD', KART_DIMS, 'i4', true);
+export const SEDANS = tierCars('sedan', '세단', 'street', 'sedan', 120, 1500, 180, 'FWD', SEDAN_DIMS, 'i4', true);
+export const SPORTS_CARS = tierCars('sports', '스포츠카', 'sports', 'sports', 370, 1450, 285, 'RWD', SPORTS_DIMS, 'v8');
+
+/** Selectable cars: the ten F1 teams, the practice car, then the league's tier cars. */
+export const CAR_SPECS: CarSpec[] = [...FORMULA, PRACTICE_CAR, ...KARTS, ...SEDANS, ...SPORTS_CARS];
 
 export const CLASS_INFO: Record<CarClass, { label: string; description: string }> = {
+  kart: { label: '카트', description: '레이싱 리그 실버' },
   street: { label: '스트리트', description: '핫해치 · 고성능 세단' },
   sports: { label: '스포츠', description: '로드 스포츠카 · 쿠페' },
   gt: { label: 'GT 레이스', description: 'GT3 · GT2 레이스카' },
