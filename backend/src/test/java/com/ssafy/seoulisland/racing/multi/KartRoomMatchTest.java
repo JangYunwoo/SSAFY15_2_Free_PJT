@@ -28,7 +28,7 @@ class KartRoomMatchTest {
 
     /** 중심선 샘플을 따라 speed(m/s) 로 laps 바퀴 + 조금 달리는 위치 보고. 반환 = 마지막 시각. */
     long drive(KartRoomMatch m, UUID who, double laps, double speed, long t0, int[] seq, double lateral) {
-        KartRoomTrack tr = m.track;
+        KartRoomTrack tr = m.kart();
         KartRoomMatch.Racer r = m.players.get(who);
         int start = r.index;
         long t = t0;
@@ -77,15 +77,15 @@ class KartRoomMatchTest {
         // 벽 밖 (중심선에서 20m) → snap
         int i = r.index;
         double far = 20;
-        assertThat(m.position(a, 2, m.track.x[i] - m.track.tz[i] * far, m.track.z[i] + m.track.tx[i] * far, 0, 1, m.startAt + 5000)).isNotNull();
+        assertThat(m.position(a, 2, m.kart().x[i] - m.kart().tz[i] * far, m.kart().z[i] + m.kart().tx[i] * far, 0, 1, m.startAt + 5000)).isNotNull();
         // 정상 한 걸음 받고, 그보다 작은 seq(늦게 온 메시지)는 무시
-        int j = m.track.wrap(i + 2);
-        assertThat(m.position(a, 5, m.track.x[j], m.track.z[j], 0, 5, m.startAt + 6000)).isNull();
-        assertThat(r.x).isEqualTo(m.track.x[j]);
+        int j = m.kart().wrap(i + 2);
+        assertThat(m.position(a, 5, m.kart().x[j], m.kart().z[j], 0, 5, m.startAt + 6000)).isNull();
+        assertThat(r.x).isEqualTo(m.kart().x[j]);
         assertThat(m.position(a, 4, x0, z0, 0, 5, m.startAt + 6100)).isNull();
-        assertThat(r.x).isEqualTo(m.track.x[j]);
+        assertThat(r.x).isEqualTo(m.kart().x[j]);
         // 비정상 속도 값
-        assertThat(m.position(a, 6, m.track.x[j], m.track.z[j], 0, 99, m.startAt + 6200)).isNotNull();
+        assertThat(m.position(a, 6, m.kart().x[j], m.kart().z[j], 0, 99, m.startAt + 6200)).isNotNull();
     }
 
     @Test
@@ -143,6 +143,6 @@ class KartRoomMatchTest {
         m.ready(a, true);
         assertThatThrownBy(() -> m.start(a, now)).hasMessageContaining("준비");
         // 친선전 배율만큼 최고 속도 허용이 다름
-        assertThat(m.players.get(a).maxSpeed()).isGreaterThan(m.players.get(b).maxSpeed());
+        assertThat(m.players.get(a).maxSpeed(m.track)).isGreaterThan(m.players.get(b).maxSpeed(m.track));
     }
 }

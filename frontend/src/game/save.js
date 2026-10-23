@@ -12,6 +12,7 @@ import { ITEMS, isFree, sellPrice, SERVICES } from '../data/catalog.js';
 import { prefs } from './prefs.js';
 import { ui, toast } from './ui.js';
 import { customizationApi } from '../api/customizationApi.js';
+import { CLINIC_PARTS, clinicItem } from '../data/customization.js';
 
 const LIMITED = '회원의 미니게임 보상은 아직 연결 중이에요. 과일 퀘스트로 벨을 모아 주세요.';
 const blank = () => ({ playerId: null, name: '', look: defaultLook(), coins: 0, best: {}, dex: {}, stamps: {}, inventory: {}, house: [], pos: null });
@@ -310,7 +311,15 @@ export class Save {
     }
     return this.trade(() => {
       let cost = 0;
-      if (service === 'clinic' && ['eyes', 'mouth', 'brows', 'cheek'].some((k) => k in patch && patch[k] !== d.look[k])) cost = SERVICES.face.price;
+      // 성형외과(손님): 바뀐 눈 · 코 · 입마다 그 모양 값 · 기본 코로 돌아가기는 무료 (기본 눈 · 입은 옷장에서)
+      if (service === 'clinic') {
+        for (const [, k] of CLINIC_PARTS) {
+          if (!(k in patch) || patch[k] === d.look[k] || (k === 'nose' && patch[k] === 'base')) continue;
+          const it = clinicItem(k, patch[k]);
+          if (!it) return '성형외과에서 고를 수 없는 모양이에요';
+          cost += it.price;
+        }
+      }
       if (service === 'salon') {
         if ('hairStyle' in patch && patch.hairStyle !== d.look.hairStyle) cost += SERVICES.hair.price;
         const ck = d.look.type === 'human' ? 'hair' : 'fur';
@@ -322,11 +331,12 @@ export class Save {
     });
   }
   // 👕 옷장: 기본 모습 무료로 바꾸기 (얼굴 부위 · 머리 모양 · 피부/털/머리/신발/바지 색)
-  //  얼굴 부위를 고르면 유료 얼굴 아이템을, 머리 모양을 고르면 헤어 아이템을 벗음 (서버와 같은 규칙)
+  //  눈 · 입을 고르면 그 부위 성형외과 아이템을, 머리 모양을 고르면 헤어 아이템을 벗음 (서버와 같은 규칙)
   changeBase(patch) {
     if (this.member) return this.memberAction(`base:${JSON.stringify(patch)}`, (key) => customizationApi.base(patch, key));
     const d = this.data, next = { ...d.look, ...patch };
-    if (['eyes', 'mouth', 'brows', 'cheek'].some((k) => k in patch)) next.faceItem = 'none';
+    if ('eyes' in patch) next.eyeItem = 'none';
+    if ('mouth' in patch) next.mouthItem = 'none';
     if ('hairStyle' in patch) next.hairItem = 'none';
     d.look = next; this.store('look'); this.publish();
     return Promise.resolve({ ok: true });

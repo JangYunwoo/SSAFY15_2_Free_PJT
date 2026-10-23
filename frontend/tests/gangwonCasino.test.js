@@ -13,6 +13,7 @@ import { SPRINT_MULTIPLIER, WALK_SPEED } from '../src/game/movementSpeed.js';
 import { interactionProximity } from '../src/game/interactionZone.js';
 import { ROULETTE_MULTIPLIERS, ROULETTE_ODDS, ROULETTE_TOTAL_WEIGHT, ROULETTE_EXPECTED_RETURN } from '../src/game/rouletteRules.js';
 import { visibleRouletteResults } from '../src/game/roulettePresentation.js';
+import { InteriorView } from '../src/game/interiorCamera.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
 
 const m = new SeoulMap();
@@ -394,16 +395,23 @@ test('the casino slot GLB contains one connected bank with separately named cont
   assert.equal(count('Lever_'), 3);
 });
 
+// 카지노 update 를 부를 수 있는 가짜 방 (카메라는 실제 InteriorView · cameraYaw = 따라가기 카메라 yaw)
+function casinoRoom({ position = new THREE.Vector3(), cameraYaw = 0, canWalk = () => true, animate = () => {} } = {}) {
+  const proto = CasinoInterior.prototype;
+  const room = {
+    player: { position, visible: true }, avatar: { animate }, camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(),
+    spots: [], canWalk, yaw: Math.PI, cameraRoom: proto.cameraRoom, cameraWalls: proto.cameraWalls, baseFov: proto.baseFov,
+  };
+  room.view = new InteriorView(room);
+  room.view.start();
+  room.view.yaw = cameraYaw;
+  return room;
+}
+
 test('Shift sprints inside the casino without crossing a narrow collision barrier', () => {
   function move(keys, canWalk = () => true) {
     const poses = [];
-    const room = {
-      player: { position: new THREE.Vector3() },
-      avatar: { animate: (_, __, pose) => poses.push(pose) },
-      camera: new THREE.PerspectiveCamera(),
-      spots: [], canWalk, yaw: Math.PI,
-      cameraYaw: 0, cameraPitch: Math.atan2(22.2, 30), cameraDistance: Math.hypot(22.2, 30),
-    };
+    const room = casinoRoom({ canWalk, animate: (_, __, pose) => poses.push(pose) });
     CasinoInterior.prototype.update.call(room, 0.05, 0, keys, false);
     return { z: room.player.position.z, pose: poses[0] };
   }
@@ -419,13 +427,7 @@ test('Shift sprints inside the casino without crossing a narrow collision barrie
 
 test('casino WASD follows the outdoor camera-relative movement directions', () => {
   function move(cameraYaw, keys) {
-    const room = {
-      player: { position: new THREE.Vector3() },
-      avatar: { animate: () => {} },
-      camera: new THREE.PerspectiveCamera(),
-      spots: [], canWalk: () => true, yaw: Math.PI,
-      cameraYaw, cameraPitch: Math.atan2(22.2, 30), cameraDistance: Math.hypot(22.2, 30),
-    };
+    const room = casinoRoom({ cameraYaw });
     CasinoInterior.prototype.update.call(room, 0.1, 0, new Set(keys), false);
     return room;
   }
@@ -443,38 +445,41 @@ test('casino WASD follows the outdoor camera-relative movement directions', () =
 });
 
 test('casino camera supports full drag orbit and bounded wheel zoom', () => {
-  const room = {
-    cameraYaw: 0,
-    cameraPitch: Math.atan2(22.2, 30),
-    cameraDistance: Math.hypot(22.2, 30),
-  };
-  CasinoInterior.prototype.zoomCamera.call(room, -100);
-  assert.ok(room.cameraDistance < Math.hypot(22.2, 30));
-  CasinoInterior.prototype.rotateCamera.call(room, 100, 50);
-  assert.ok(room.cameraYaw < 0);
-  assert.ok(room.cameraPitch > Math.atan2(22.2, 30));
-  CasinoInterior.prototype.zoomCamera.call(room, -10000);
-  CasinoInterior.prototype.rotateCamera.call(room, 10000, -10000);
-  assert.equal(room.cameraDistance, 11);
-  assert.ok(room.cameraYaw < -2 * Math.PI, 'camera can orbit fully like the outdoor camera');
-  assert.equal(room.cameraPitch, 0.25);
-  CasinoInterior.prototype.zoomCamera.call(room, 10000);
-  assert.equal(room.cameraDistance, 48);
+  const { view } = casinoRoom(), { minDist, maxDist, minPitch, startDist } = view.limits, pitch = view.pitch;
+  assert.ok(maxDist > 15, `넓은 홀이라 멀리까지 물러날 수 있음 (${maxDist})`);
+  view.wheel(-100);
+  assert.ok(view.dist < startDist);
+  view.drag(100, 50);
+  assert.ok(view.yaw < 0);
+  assert.ok(view.pitch > pitch);
+  view.drag(10000, -10000);
+  assert.ok(view.yaw < -2 * Math.PI, 'camera can orbit fully like the outdoor camera');
+  assert.equal(view.pitch, minPitch);
+  view.wheel(10000);
+  assert.equal(view.dist, maxDist);
+  for (let i = 0; i < 60 && !view.fp; i++) view.wheel(-200); // 끝까지 당긴 채 더 굴리면 1인칭 (월드와 같음)
+  assert.equal(view.fp, true);
+  assert.equal(view.dist, minDist);
+});
+
+test('casino zone wall fades only while it stands between the camera and the player', async () => {
+  const { cutWalls } = await import('../src/game/followCamera.js');
+  const walls = CasinoInterior.prototype.cameraWalls(), x = CASINO_ZONE_WALL.x;
+  assert.deepEqual(cutWalls({ x: x - 3, y: 8, z: 10 }, walls, { x: x + 3, y: 0, z: 0 }), ['zone']);
+  assert.deepEqual(cutWalls({ x: x + 6, y: 8, z: 10 }, walls, { x: x + 3, y: 0, z: 0 }), []);
 });
 
 test('casino camera orbits the player position rather than a fixed room-centered point', () => {
-  const room = {
-    player: { position: new THREE.Vector3(12, 0, -7) },
-    avatar: { animate: () => {} },
-    camera: new THREE.PerspectiveCamera(),
-    spots: [], canWalk: () => true, yaw: Math.PI,
-    cameraYaw: 0, cameraPitch: Math.atan2(22.2, 30), cameraDistance: Math.hypot(22.2, 30),
-  };
+  const room = casinoRoom({ position: new THREE.Vector3(12, 0, -7) });
   CasinoInterior.prototype.update.call(room, 0.016, 0, new Set(), false);
   assert.equal(room.camLook.x, 12);
   assert.equal(room.camLook.z, -7);
   assert.equal(room.camera.position.x, 12);
-  assert.ok(Math.abs(room.camera.position.z - 23) < 1e-9);
+  assert.ok(room.camera.position.z > -7 + 5, '캐릭터 뒤(입구 쪽)에서 내려다봄');
+  // C 홀 전체 보기: 캐릭터와 상관없이 고정 시점 (바로 붙지 않고 넘어감)
+  room.view.overview = true;
+  for (let i = 0; i < 200; i++) CasinoInterior.prototype.update.call(room, 0.05, 0, new Set(), false);
+  assert.ok(Math.abs(room.camera.position.x) < 0.01 && room.camera.position.y > 20);
 });
 
 test('northeast sailing corridor connects the river to the island but excludes the other open sea', () => {

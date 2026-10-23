@@ -6,19 +6,19 @@ export function survivalSocketUrl(room, env = import.meta.env, loc = location) {
 }
 
 export class SurvivalClient {
-  constructor({ onRoom, onStatus, onError, request = call, Socket = WebSocket, url = survivalSocketUrl, epoch = sessionVersion, timers = globalThis }) {
-    Object.assign(this, { onRoom, onStatus, onError, request, Socket, url, epoch, timers });
+  constructor({ onRoom, onStatus, onError, request = call, Socket = WebSocket, url = survivalSocketUrl, epoch = sessionVersion, timers = globalThis, basePath = '/survival' }) {
+    Object.assign(this, { onRoom, onStatus, onError, request, Socket, url, epoch, timers, basePath });
     this.owner = epoch(); this.appearances = new Map(); this.want = false; this.room = null; this.seq = 0; this.operation = 0;
   }
   current() { return this.owner === this.epoch(); }
-  async list() { return (await this.request('GET', '/survival/rooms')).items; }
-  async mine() { return this.request('GET', '/survival/me'); }
-  async create(payload) { return this.enter('/survival/rooms', payload); }
-  async join(id, payload) { return this.enter(`/survival/rooms/${id}/join`, payload); }
+  async list() { return (await this.request('GET', `${this.basePath}/rooms`)).items; }
+  async mine() { return this.request('GET', `${this.basePath}/me`); }
+  async create(payload) { return this.enter(`${this.basePath}/rooms`, payload); }
+  async join(id, payload) { return this.enter(`${this.basePath}/rooms/${id}/join`, payload); }
   async enter(path, payload) {
     const operation = this.operation, room = await this.request('POST', path, payload);
     if (operation !== this.operation || !this.current()) {
-      if (this.current()) await this.request('POST', `/survival/rooms/${room.id}/leave`, {});
+      if (this.current()) await this.request('POST', `${this.basePath}/rooms/${room.id}/leave`, {});
       return null;
     }
     this.connect(room); return room;
@@ -52,7 +52,7 @@ export class SurvivalClient {
   accept(message) {
     const room = message.room;
     if (message.t !== 'state') {
-      for (const p of room.players || []) if (p.art) this.appearances.set(p.id, { art: p.art, look: p.look });
+      for (const p of room.players || []) if (p.art || p.look) this.appearances.set(p.id, { art: p.art, look: p.look });
       this.rosterVersion = room.rosterVersion; this.rosterPending = false;
     } else if (this.rosterVersion !== room.rosterVersion && !this.rosterPending) { this.rosterPending = true; this.send({ t: 'roster' }); }
     this.room = { ...room, players: (room.players || []).map((p) => ({ ...this.appearances.get(p.id), ...p })) };
@@ -63,6 +63,6 @@ export class SurvivalClient {
   close() { this.want = false; this.seq++; this.operation++; this.timers.clearTimeout(this.retryTimer); const socket = this.socket; this.socket = null; if (socket) { socket.onclose = null; socket.close(); } }
   async leave() {
     const id = this.room?.id; this.send({ t: 'leave' }); this.close(); this.room = null;
-    if (id && this.current()) await this.request('POST', `/survival/rooms/${id}/leave`, {});
+    if (id && this.current()) await this.request('POST', `${this.basePath}/rooms/${id}/leave`, {});
   }
 }

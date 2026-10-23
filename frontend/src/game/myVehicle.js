@@ -5,6 +5,7 @@ import { soft, toonMat } from './toon.js';
 import * as vehicleApi from '../api/vehicleApi.js';
 import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, vehiclePaintKind } from './vehicleAppearance.js';
 import { chassisOf, chassisTemplate, equipChassis, hubStyle, makeChassisBody } from './vehicleChassis.js';
+import { loadProceduralBody } from '../vehicle/proceduralVehicle.js';
 
 // ============================================================
 //  서버에 저장된 내 차를 섬으로 가져오기 (MVP 3)
@@ -151,9 +152,10 @@ export function templateWheels(tpl = DEFAULT_TEMPLATE) {
  * api · load · procedural 은 테스트에서 바꿔 끼우는 자리 (기본은 서버 API · GLTFLoader · 꾸미기 합성기)
  *
  * 절차형 기준 차(appearanceKind PROCEDURAL)는 GLB 가 없다: activeCustomization JSON 을 합성해 makeBody 모양에 입힌다.
- * 꾸미기 코드는 처음 쓸 때만 불러온다 (GLB 차만 타는 사람은 받지 않음)
+ * 꾸미기 코드는 처음부터 같이 싣는다: 카트(kartVehicle)가 이미 정적으로 불러 따로 떼어지지 않고,
+ * 동적 import 로 두면 재배포 뒤 예전 화면이 지워진 청크를 찾다 꾸민 차를 못 입힌다
  */
-const loadProcedural = async (detail) => (await import('../vehicle/proceduralVehicle.js')).loadProceduralBody(detail);
+const loadProcedural = (detail) => loadProceduralBody(detail);
 export const DEFAULT_BODY_COLOR = '#ff8fa3'; // Car 기본 색과 같음
 
 export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, procedural = loadProcedural } = {}) {
@@ -172,14 +174,14 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
 
     if (detail.appearanceKind === 'PROCEDURAL') {
       // 시스템 기준 차: 차종 차체 + 차종 템플릿(크기·바퀴·좌석) + 서버 성능. 바퀴는 템플릿 바퀴 (차체만 그림)
-      car.setTemplate(chassisTemplate(chassis.bodyClass, tpl, chassis.grade));
+      car.setTemplate(chassisTemplate(chassis.bodyClass, tpl, chassis.grade, chassis.realModel));
       try {
         car.setBody(await procedural(detail));
         showTemplateWheels(car.wheels, 'template');
         return { applied: true, world, detail, procedural: true, chassis };
       } catch (e) {
         // 꾸미기를 못 그려도 이 차는 같은 차종 기본 겉모습으로 탄다 (예전 GLB 몸체가 남지 않게 차체를 바꿈)
-        car.setBody(makeChassisBody(chassis.bodyClass, DEFAULT_BODY_COLOR, { grade: chassis.grade }));
+        car.setBody(makeChassisBody(chassis.bodyClass, DEFAULT_BODY_COLOR, { grade: chassis.grade, realModel: chassis.realModel }));
         showTemplateWheels(car.wheels, 'template');
         return { applied: false, world, detail, chassis, reason: e?.code || e?.message || 'procedural-error' };
       }
@@ -190,7 +192,7 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
     car.setTemplate(tpl);
     // GLB 를 못 받으면(주소 없음 · 네트워크 · 깨진 파일) 같은 차종의 절차형 차로 탄다. 성능은 그대로
     const fallback = (reason) => {
-      equipChassis(car, { bodyClass: chassis.bodyClass, grade: chassis.grade, color: DEFAULT_BODY_COLOR });
+      equipChassis(car, { bodyClass: chassis.bodyClass, grade: chassis.grade, realModel: chassis.realModel, color: DEFAULT_BODY_COLOR });
       return { applied: false, world, detail, chassis, fallback: true, reason };
     };
     if (!detail.glbUrl) return fallback('no-glb');

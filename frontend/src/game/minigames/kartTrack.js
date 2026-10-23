@@ -17,9 +17,11 @@ const GATE_WINDOW = 30; // gate 교차 때 카트의 추적 샘플이 gate 에�
 const wrap = (i, n) => ((i % n) + n) % n;
 
 // def: 트랙 정의(kartTracks.js · shared/kart-tracks.json)의 중심선 제어점·출발 위치. 없으면 기존 초보 코스
-export function buildTrack(shape = TRACK_SHAPE, { ctrl = CTRL, startNear = START_NEAR, id = 'rookie' } = {}) {
+//  arcDivisions: 곡선 길이표 해상도. 제어점이 많은 그린 서킷만 넘김 (기존 코스는 three 기본값 그대로 → 같은 중심선)
+export function buildTrack(shape = TRACK_SHAPE, { ctrl = CTRL, startNear = START_NEAR, id = 'rookie', arcDivisions = null } = {}) {
   const N = shape.samples;
   const curve = new CatmullRomCurve3(ctrl.map(([x, z]) => new Vector3(x, 0, z)), true, 'centripetal');
+  if (arcDivisions) curve.arcLengthDivisions = arcDivisions;
   const raw = curve.getSpacedPoints(N).slice(0, N).map((p) => ({ x: p.x, z: p.z }));
   let k0 = 0;
   raw.forEach((p, i) => { if (Math.hypot(p.x - startNear.x, p.z - startNear.z) < Math.hypot(raw[k0].x - startNear.x, raw[k0].z - startNear.z)) k0 = i; });

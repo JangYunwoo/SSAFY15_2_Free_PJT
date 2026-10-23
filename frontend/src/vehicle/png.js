@@ -1,3 +1,4 @@
+import { sha256Hex as hashHex } from '../lib/secureCrypto.js';
 // ============================================================
 //  PNG 읽기·쓰기 (차량 꾸미기)
 //  - 합성·해시 비교는 브라우저마다 다른 Canvas 디코딩을 믿지 않고 여기서 직접 푼다
@@ -140,7 +141,5 @@ export async function encodePng({ width, height, data }) {
 
 /** 바이트의 SHA-256 (소문자 hex). raw RGBA 해시도 이것으로 본다 */
 export async function sha256Hex(bytes) {
-  const view = toBytes(bytes);
-  const hash = await crypto.subtle.digest('SHA-256', view);
-  return [...new Uint8Array(hash)].map((v) => v.toString(16).padStart(2, '0')).join('');
+  return hashHex(toBytes(bytes)); // IP 로 접속한 http 에서도 됨 (secureCrypto)
 }

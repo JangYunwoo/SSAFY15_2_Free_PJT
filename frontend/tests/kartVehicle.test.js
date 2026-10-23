@@ -160,3 +160,37 @@ test('camera follows with springs, widens FOV with speed, offsets for drift and 
   rig.kick(10); const shaken = rig.shakeAmp; rig.update(0.5, view, { shake: false });
   assert.ok(shaken > 0 && rig.shakeAmp < shaken, 'shake decays');
 });
+
+test('member: race start leaves a server ticket first, submit waits for it (guest · practice never call start)', async () => {
+  const order = [];
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const api = { start: async (b) => { order.push(['start', b.raceId, b.trackId, b.mode]); await gate; return { raceId: b.raceId }; },
+    submit: async (body) => { order.push(['submit', body.raceId]); return { reward: { awardedCoins: 0 } }; } };
+  const recorder = new KartRecorder({ api, member: true });
+  const rec = startRecord({ difficulty: 'NORMAL', trackId: 'rookie', mode: 'GRAND_PRIX' });
+  recorder.start(rec);
+  recorder.finalize(rec, summary, 'KEYBOARD');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(order.map((o) => o[0]), ['start'], 'submit waits until the start ticket is stored');
+  release(); await rec.pending;
+  assert.deepEqual(order, [['start', rec.raceId, 'rookie', 'GRAND_PRIX'], ['submit', rec.raceId]]);
+
+  const calls = [];
+  const spy = { start: async () => { calls.push('start'); }, submit: async () => ({}) };
+  new KartRecorder({ api: spy, member: false }).start(startRecord({ difficulty: 'NORMAL' }));
+  new KartRecorder({ api: spy, member: true }).start(startRecord({ difficulty: 'NORMAL', mode: 'PRACTICE' }));
+  assert.deepEqual(calls, []);
+});
+
+test('a failed start is retried once before submitting', async () => {
+  const order = [];
+  let fail = true;
+  const api = { start: async () => { order.push('start'); if (fail) { fail = false; throw new Error('net'); } return {}; }, submit: async () => { order.push('submit'); return {}; } };
+  const recorder = new KartRecorder({ api, member: true });
+  const rec = startRecord({ difficulty: 'NORMAL' });
+  recorder.start(rec);
+  recorder.finalize(rec, summary, 'KEYBOARD');
+  await rec.pending;
+  assert.deepEqual(order, ['start', 'start', 'submit']);
+});

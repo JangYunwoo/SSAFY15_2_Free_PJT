@@ -1,0 +1,25 @@
+// ============================================================
+//  🤖 LLM NPC 대화 API — 로그인 쿠키로 호출 (손님은 부르지 않음)
+//  성격은 서버가 정하므로 NPC 코드 · 이번 말 · 최근 대화만 보냄
+// ============================================================
+import { call } from './v1.js';
+
+const npc = (code) => `/npcs/${encodeURIComponent(code)}`;
+
+export const npcApi = {
+  // POST /api/v1/npcs/{code}/chat { message, history, clock } → 200 { npcCode, speech, emotion, action, place, followId, seq, speechId }
+  //  clock: 섬 시계 "HH:mm" (NPC 가 아침인지 밤인지 알게)
+  //  Ollama 가 꺼져 있으면 503 NPC_UNAVAILABLE · 너무 잦으면 429 RATE_LIMITED
+  //  모델을 처음 GPU 에 올릴 때는 오래 걸려서 넉넉히 기다림
+  chat: (code, message, history, clock) => call('POST', `${npc(code)}/chat`, { message, history, clock }, undefined, 60000),
+
+  // POST /api/v1/npcs/{code}/listen (multipart audio) → 200 { text }. 목소리 서비스가 꺼져 있으면 503 NPC_VOICE_UNAVAILABLE
+  listen: (code, blob) => {
+    const form = new FormData();
+    form.append('audio', blob, 'speech.webm');
+    return call('POST', `${npc(code)}/listen`, form, undefined, 30000);
+  },
+
+  // GET /api/v1/npcs/{code}/speech/{speechId}?part=n → audio/wav (방금 받은 대사의 n 번째 문장). 없는 문장 404 SPEECH_PART_NOT_FOUND · TTS 가 없으면 503
+  speech: (code, speechId, part) => call('GET', `${npc(code)}/speech/${encodeURIComponent(speechId)}?part=${part}`, null, undefined, 30000, { responseType: 'blob' }),
+};

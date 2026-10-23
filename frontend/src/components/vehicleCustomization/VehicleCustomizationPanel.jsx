@@ -509,7 +509,7 @@ export default function VehicleCustomizationPanel({ engine }) {
               <button type="button" className="btn" disabled={working} onClick={() => dispatch({ type: 'resetToDefault' })}>기본값으로</button>
               <button type="button" className={`btn${showDrive ? ' green' : ''}`} aria-pressed={showDrive} onClick={() => setShowDrive((v) => !v)}>🚗 주행 모습</button>
             </div>
-            {showDrive && <DrivingLook template={chassisTpl} doc={editor.doc} uploads={uploads} grade={vehicle.grade ?? 'COMMON'} fits={!fit || fit.ok} />}
+            {showDrive && <DrivingLook template={chassisTpl} doc={editor.doc} uploads={uploads} grade={vehicle.grade ?? 'COMMON'} realModel={models.find((m) => m.modelCode === vehicle.modelCode)?.appearance?.realModel ?? null} fits={!fit || fit.ok} />}
             {ownedByClass.length > 1 && (
               <section className="vc-section" aria-label="차종 바꾸기">
                 <h4>차종 바꾸기</h4>

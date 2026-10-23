@@ -11,6 +11,7 @@ import { duckBoatGeometry } from './animalModels.js';
 import { buildLandmarks } from './landmarks.js';
 import { buildGangwonCasino } from './gangwonCasino.js';
 import { buildFarmIsland } from './farmIslandScene.js';
+import { buildRealtyOffice } from './realtyOffice.js';
 import { onFarmIsland } from './farmIsland.js';
 import { buildVillagers } from './npcs.js';
 import { buildProps, PROP_ROAD_EDGE } from './props.js';
@@ -212,6 +213,7 @@ export class World {
     buildLandmarks(this, this.map);
     buildGangwonCasino(this);
     buildFarmIsland(this);
+    buildRealtyOffice(this); // 🏘️ 서울섬 부동산 건물 (realtyOffice.js)
     this.buildRiverSpots();
     this.scatter();
     this.buildLife();

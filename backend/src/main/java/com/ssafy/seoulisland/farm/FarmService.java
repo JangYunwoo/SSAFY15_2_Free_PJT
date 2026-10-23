@@ -21,6 +21,7 @@ import com.ssafy.seoulisland.farm.FarmGrowth.Plot;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.property.PropertyClock;
+import com.ssafy.seoulisland.property.PropertyService;
 
 /**
  * 텃밭: 내 농지 보기 · 심기 · 물주기 · 수확 · 넓히기 · 씨앗 사기 · 작물 팔기 (docs/designs/farming-mvp.md).
@@ -43,13 +44,15 @@ public class FarmService {
     private final PropertyClock clock;
     private final RandomGenerator random;
     private final ApplicationEventPublisher events;
+    private final PropertyService properties;
     private final double timeScale;
 
     public FarmService(JdbcClient db, BusinessOperations operations, CropCatalog catalog, FarmInventory inventory, PropertyClock clock,
-                       RandomGenerator farmRandom, ApplicationEventPublisher events, @Value("${app.farm.time-scale:1}") double timeScale) {
+                       RandomGenerator farmRandom, ApplicationEventPublisher events, PropertyService properties,
+                       @Value("${app.farm.time-scale:1}") double timeScale) {
         FarmGrowth.duration(1, timeScale); // 0 · 음수 · NaN 이면 서버가 뜨지 않는다
         this.db = db; this.operations = operations; this.catalog = catalog; this.inventory = inventory; this.clock = clock;
-        this.random = farmRandom; this.events = events; this.timeScale = timeScale;
+        this.random = farmRandom; this.events = events; this.properties = properties; this.timeScale = timeScale;
     }
 
     // --- 보기 -----------------------------------------------------------------
@@ -67,6 +70,112 @@ public class FarmService {
         body.put("farms", farms);
         body.put("inventory", inventory.quantities(p));
         return body;
+    }
+
+    // --- 농장 빌딩 -------------------------------------------------------------
+
+    /**
+     * 텃밭 분양받기 (V68 farm_lots, 부동산 창의 [텃밭 분양받기]). 비어 있는 가장 아래 번호를 주고, 다 찼으면 다음 번호 · 새 FARM 필지를 만든다
+     * (층당 lotsPerFloor 개 — 넘치면 위층이 생긴다). 결제 · 보유 한도 · 소유권은 부동산 분양 한 건(buyParcel)이 그대로 맡는다.
+     * 번호 고르기 · 만들기는 전역 advisory lock 으로 한 줄로 세운다 (같은 번호를 두 사람이 만들지 않게).
+     * 잠금 순서: players → advisory(farm_lots) → property_parcels.
+     */
+    @Transactional
+    public BusinessOperations.Result claim(UUID account, String key) {
+        UUID p = player(account, true);
+        return operations.execute(p, "FARM_CLAIM", key, "claim", 201, op -> {
+            db.sql("SELECT pg_advisory_xact_lock(hashtext('farm_lots'))").query((rs, i) -> 1).single();
+            var rules = catalog.rules();
+            // 주인이 없는 가장 아래 번호. 그 필지가 판매 중지(V58 섬 매물 · 운영자 중지)면 같은 번호에 새 필지를 끼운다
+            var free = db.sql("""
+                SELECT fl.lot_no, fl.parcel_id, pp.sale_status FROM farm_lots fl JOIN property_parcels pp ON pp.id = fl.parcel_id
+                WHERE NOT EXISTS (SELECT 1 FROM property_instances pi WHERE pi.parcel_id = fl.parcel_id AND pi.released_at IS NULL)
+                ORDER BY fl.lot_no LIMIT 1
+                """).query((rs, i) -> new Object[] {rs.getInt(1), rs.getObject(2, UUID.class), rs.getString(3)}).optional();
+            int lotNo;
+            UUID parcelId;
+            if (free.isPresent() && "AVAILABLE".equals(free.get()[2])) {
+                lotNo = (int) free.get()[0];
+                parcelId = (UUID) free.get()[1];
+            } else if (free.isPresent()) {
+                lotNo = (int) free.get()[0];
+                parcelId = newLotParcel(lotNo);
+                db.sql("UPDATE farm_lots SET parcel_id=? WHERE lot_no=?").params(parcelId, lotNo).update();
+            } else {
+                lotNo = db.sql("SELECT COALESCE(max(lot_no),0)+1 FROM farm_lots").query(Integer.class).single();
+                parcelId = newLotParcel(lotNo);
+                db.sql("INSERT INTO farm_lots(lot_no,parcel_id) VALUES(?,?)").params(lotNo, parcelId).update();
+            }
+            Map<String, Object> bought = properties.buyParcel(p, parcelId, op);
+            Owned farm = owned(p, (UUID) bought.get("propertyId")).get(0);
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("farm", view(farm, clock.now())); // lotNo · floor 포함
+            body.put("price", bought.get("price"));
+            body.put("coinBalance", bought.get("coinBalance"));
+            return body;
+        });
+    }
+
+    /** 농장 빌딩 한 층: 층 수 · 이 층에서 주인 있는 텃밭(주인 이름 · 칸 상태). 아무것도 쓰지 않는다. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> floor(UUID account, int floor) {
+        UUID p = player(account, false);
+        var rules = catalog.rules();
+        int floors = floors();
+        if (floor < 1 || floor > floors) throw new ApiProblem(404, "FARM_FLOOR_NOT_FOUND", "그런 층은 없어요.", Map.of("floors", floors));
+        Instant now = clock.now();
+        record Row(Owned farm, UUID owner, String nickname) {}
+        List<Map<String, Object>> lots = new ArrayList<>();
+        for (Row r : db.sql("""
+                SELECT oa.id, pp.parcel_code, pp.name, fi.plot_count, fl.lot_no, oa.owner_player_id, pl.nickname
+                FROM farm_lots fl
+                JOIN property_parcels pp ON pp.id = fl.parcel_id
+                JOIN property_instances pi ON pi.parcel_id = fl.parcel_id AND pi.released_at IS NULL
+                JOIN owned_assets oa ON oa.id = pi.owned_asset_id AND oa.lifecycle_status = 'ACTIVE'
+                JOIN players pl ON pl.id = oa.owner_player_id
+                LEFT JOIN farm_instances fi ON fi.owned_asset_id = oa.id
+                WHERE fl.lot_no BETWEEN ? AND ?
+                ORDER BY fl.lot_no
+                """).params((floor - 1) * rules.lotsPerFloor() + 1, floor * rules.lotsPerFloor())
+                .query((rs, i) -> new Row(toOwned(rs), rs.getObject(6, UUID.class), rs.getString(7))).list()) {
+            Map<String, Object> lot = new LinkedHashMap<>();
+            lot.put("lotNo", r.farm().lotNo());
+            lot.put("owner", r.nickname());
+            lot.put("mine", p.equals(r.owner()));
+            lot.put("farm", view(r.farm(), now));
+            lots.add(lot);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("floor", floor);
+        body.put("floors", floors);
+        body.put("lotsPerFloor", rules.lotsPerFloor());
+        body.put("lotPrice", rules.lotPrice());
+        body.put("lots", lots);
+        return body;
+    }
+
+    /** 텃밭 번호 하나에 쓸 새 FARM 필지 (분양가 farm.lotPrice, 부동산 목록에는 안 나오고 분양받기로만 산다). */
+    private UUID newLotParcel(int lotNo) {
+        UUID id = UUID.randomUUID();
+        String code = "FARMTOWER-%04d".formatted(lotNo);
+        int taken = db.sql("SELECT count(*) FROM property_parcels WHERE parcel_code LIKE ?").param(code + "%").query(Integer.class).single();
+        db.sql("""
+            INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,sort_order,
+                                         development_stage,exterior_style,furniture_allowance)
+            VALUES(?,?,?,'농장섬','STUDIO','FARM',?,?,'BUILT','FARM','{}'::jsonb)
+            """).params(id, taken == 0 ? code : code + "-" + (taken + 1), lotName(lotNo), catalog.rules().lotPrice(), 20 + lotNo).update();
+        return id;
+    }
+
+    /** 빌딩 층 수: 가장 큰 텃밭 번호가 있는 층 (텃밭이 하나도 없어도 1층). */
+    private int floors() {
+        int maxLot = db.sql("SELECT COALESCE(max(lot_no),1) FROM farm_lots").query(Integer.class).single();
+        return catalog.rules().floorOf(maxLot);
+    }
+
+    private String lotName(int lotNo) {
+        var rules = catalog.rules();
+        return "농장 빌딩 " + rules.floorOf(lotNo) + "층 " + rules.indexOnFloor(lotNo) + "번 텃밭";
     }
 
     // --- 칸 ------------------------------------------------------------------
@@ -137,7 +246,7 @@ public class FarmService {
             db.sql("UPDATE farm_instances SET plot_count=?,row_version=row_version+1,updated_at=now() WHERE owned_asset_id=?").params(plots, farmId).update();
             for (int s = farm.plotCount(); s < plots; s++)
                 db.sql("INSERT INTO farm_plots(property_asset_id,slot_index) VALUES(?,?)").params(farmId, s).update();
-            Owned grown = new Owned(farm.id(), farm.parcelCode(), farm.name(), plots);
+            Owned grown = new Owned(farm.id(), farm.parcelCode(), farm.name(), plots, farm.lotNo());
             return Map.of("farm", view(grown, clock.now()), "price", price, "coinBalance", balance);
         });
     }
@@ -172,23 +281,29 @@ public class FarmService {
 
     // --- 내부 -----------------------------------------------------------------
 
-    /** 내 농지 한 필지. plotCount 는 텃밭 행이 아직 없으면 basePlots. */
-    record Owned(UUID id, String parcelCode, String name, int plotCount) {}
+    /** 내 농지 한 필지. plotCount 는 텃밭 행이 아직 없으면 basePlots. lotNo 는 농장 빌딩 번호(빌딩 밖 FARM 필지면 null). */
+    record Owned(UUID id, String parcelCode, String name, int plotCount, Integer lotNo) {}
 
     private List<Owned> owned(UUID p, UUID only) {
         return db.sql("""
-            SELECT oa.id, pp.parcel_code, pp.name, fi.plot_count
+            SELECT oa.id, pp.parcel_code, pp.name, fi.plot_count, fl.lot_no
             FROM owned_assets oa
             JOIN property_instances pi ON pi.owned_asset_id = oa.id AND pi.released_at IS NULL
             JOIN property_parcels pp ON pp.id = pi.parcel_id AND pp.property_class = 'FARM'
             LEFT JOIN farm_instances fi ON fi.owned_asset_id = oa.id
+            LEFT JOIN farm_lots fl ON fl.parcel_id = pp.id
             WHERE oa.owner_player_id = :p AND oa.asset_type = 'PROPERTY' AND oa.lifecycle_status = 'ACTIVE'
               AND (CAST(:only AS uuid) IS NULL OR oa.id = :only)
-            ORDER BY pp.sort_order, pp.parcel_code
+            ORDER BY fl.lot_no NULLS LAST, pp.sort_order, pp.parcel_code
             """).param("p", p).param("only", only)
-            .query((rs, i) -> new Owned(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
-                    rs.getObject(4) == null ? catalog.rules().basePlots() : rs.getInt(4)))
+            .query((rs, i) -> toOwned(rs))
             .list();
+    }
+
+    /** id · parcel_code · name · plot_count · lot_no 순서의 행. */
+    private Owned toOwned(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new Owned(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                rs.getObject(4) == null ? catalog.rules().basePlots() : rs.getInt(4), (Integer) rs.getObject(5));
     }
 
     /** 내 농지를 잠근다. 텃밭 행이 없으면 basePlots 칸으로 만든다. 남의 것 · 없는 것은 존재 여부를 알리지 않고 404. */
@@ -202,7 +317,7 @@ public class FarmService {
             for (int s = 0; s < base; s++) db.sql("INSERT INTO farm_plots(property_asset_id,slot_index) VALUES(?,?)").params(farmId, s).update();
         int plots = db.sql("SELECT plot_count FROM farm_instances WHERE owned_asset_id=? FOR UPDATE").param(farmId).query(Integer.class).single();
         Owned f = found.get(0);
-        return new Owned(f.id(), f.parcelCode(), f.name(), plots);
+        return new Owned(f.id(), f.parcelCode(), f.name(), plots, f.lotNo());
     }
 
     private Plot plot(Owned farm, int slot) {
@@ -237,6 +352,8 @@ public class FarmService {
         m.put("farmId", farm.id());
         m.put("parcelCode", farm.parcelCode());
         m.put("name", farm.name());
+        m.put("lotNo", farm.lotNo());
+        m.put("floor", farm.lotNo() == null ? null : rules.floorOf(farm.lotNo()));
         m.put("plotCount", farm.plotCount());
         m.put("maxPlots", rules.maxPlots());
         m.put("expandPrice", rules.canExpand(farm.plotCount()) ? rules.expandPrice(farm.plotCount()) : null);

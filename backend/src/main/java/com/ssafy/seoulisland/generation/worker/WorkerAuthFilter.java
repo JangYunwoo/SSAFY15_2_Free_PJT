@@ -19,7 +19,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * {@code /internal/v1/**} 서비스 인증.
+ * {@code /internal/v1/**} 서비스 인증. NPC 릴레이는 운영 nginx 가 이미 넘기는 {@code /api/internal/v1/**} 로도 온다.
  *
  * <p>사용자 세션과 완전히 분리된 신원이다(docs/mvp.md:794). worker 는 브라우저가 아니라
  * GPU 가 달린 지정 PC 이고, 사용자 쿠키를 갖지 않는다.
@@ -42,6 +42,7 @@ public class WorkerAuthFilter extends OncePerRequestFilter {
     public static final String WORKER_ID_ATTRIBUTE = "seoulisland.workerId";
 
     private static final String INTERNAL_PREFIX = "/internal/v1/";
+    private static final String API_INTERNAL_PREFIX = "/api/internal/v1/";
 
     private static final Logger log = LoggerFactory.getLogger(WorkerAuthFilter.class);
 
@@ -55,7 +56,8 @@ public class WorkerAuthFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith(INTERNAL_PREFIX);
+        String uri = request.getRequestURI();
+        return !uri.startsWith(INTERNAL_PREFIX) && !uri.startsWith(API_INTERNAL_PREFIX);
     }
 
     @Override

@@ -16,11 +16,12 @@ import { ACTOR } from './seoulMap.js';
 import { U } from './toon.js';
 import { ui } from './ui.js';
 import { ModelCache, RemoteCar, lerpCar } from './remoteCars.js';
+import { isRace, sameRaceSpace } from './raceSpace.js';
 
 const DELAY = 150;          // ms: 이만큼 지난 위치를 보여 줌
 const SNAP = 12;            // 한 번에 이만큼 넘게 움직이면 순간이동(택시·지하철)으로 보고 바로 옮김
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
-const BUBBLE_SECS = 6, EMOTE_SECS = 2.6;
+const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
 export const EMOTES = { wave: '👋', heart: '❤️', laugh: '😆', wow: '❗' };
 const SEEN_ON_ISLAND = new Set(['world', 'tour', 'boat']);
 
@@ -34,6 +35,7 @@ export class Others {
     this.me = { id: null, name: '', tag: null };
     this.listT = 0; this.listKey = '';
     this.models = new ModelCache(); // 차 GLB 는 id 당 한 번만 받음 (다시 접속해도 그대로 씀)
+    this.npcTags = new Map(); // LLM NPC 말풍선: code → { tag, pos() }
   }
 
   // ---------- 서버 메시지 ----------
@@ -111,6 +113,15 @@ export class Others {
     this.layer?.appendChild(el);
     return { el, bubble, label, until: 0 };
   }
+  // LLM NPC 대사를 그 NPC 머리 위 말풍선으로 (다른 주민이 말을 걸었을 때 근처에서 보임). pos() → 지금 NPC 자리
+  npcSay(code, text, pos) {
+    let n = this.npcTags.get(code);
+    if (!n) { n = { tag: this.makeTag('', true), pos }; this.npcTags.set(code, n); }
+    n.pos = pos;
+    n.tag.bubble.textContent = text;
+    n.tag.bubble.classList.remove('emoji', 'pop'); void n.tag.bubble.offsetWidth; n.tag.bubble.classList.add('pop');
+    n.tag.until = performance.now() + NPC_BUBBLE_SECS * 1000;
+  }
   bubble(id, text, secs, emoji) {
     const tag = id === this.me.id ? this.me.tag : this.list.get(id)?.tag;
     if (!tag) return;
@@ -156,7 +167,7 @@ export class Others {
       const s = this.sample(r, now), root = r.av.root;
       if (root.parent !== scene) scene.add(root);
       root.scale.setScalar(space ? 1 : ACTOR);
-      const onIsland = space ? r.place === `space:${space}` : SEEN_ON_ISLAND.has(r.place);
+      const onIsland = space ? r.place === `space:${space}` : sameRaceSpace(me?.place, r.place) ?? SEEN_ON_ISLAND.has(r.place);
       if (s) root.position.set(s.x, s.y, s.z);
       const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
       root.visible = show && onIsland && !!s && !far;
@@ -166,10 +177,11 @@ export class Others {
         r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, fidget: true });
       }
       this.boatFor(r, root.visible && r.place === 'boat', s);
-      this.carFor(r, show && !space, s?.c, me);
+      this.carFor(r, show && !space && (sameRaceSpace(me?.place, r.place) ?? !isRace(r.place)), s?.c, me);
       this.placeTag(r.tag, root.position, camera, root.visible, now, me, !!space);
     }
     if (this.me.tag) this.placeTag(this.me.tag, me, camera, show && meVisible, now, me, !!space);
+    for (const n of this.npcTags.values()) this.placeTag(n.tag, n.pos(), camera, show && !space, now, me);
     this.listT -= dt;
     if (this.listT <= 0) { this.listT = 0.5; this.publish(false, me); }
   }
