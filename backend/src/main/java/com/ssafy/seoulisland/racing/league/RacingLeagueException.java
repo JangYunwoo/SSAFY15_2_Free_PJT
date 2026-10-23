@@ -24,6 +24,7 @@ public class RacingLeagueException extends RuntimeException {
     public static final String CHECKPOINT_ORDER = "RACE_CHECKPOINT_ORDER";
     public static final String IDEMPOTENCY_CONFLICT = "IDEMPOTENCY_CONFLICT";
     public static final String INVALID_IDEMPOTENCY_KEY = "INVALID_IDEMPOTENCY_KEY";
+    public static final String RANKED_TIER = "RACING_RANKED_TIER";
 
     private final int status;
     private final String code;
@@ -64,6 +65,11 @@ public class RacingLeagueException extends RuntimeException {
 
     static RacingLeagueException conflict() {
         return new RacingLeagueException(409, IDEMPOTENCY_CONFLICT, "race identity already has a different payload", null);
+    }
+
+    /** 랭크전은 내 랭크 티어로만 (다른 티어는 친선 · 기록전). */
+    static RacingLeagueException rankedTier(String tier) {
+        return new RacingLeagueException(409, RANKED_TIER, "랭크전은 내 티어(" + tier + ")로만 달릴 수 있어요.", null);
     }
 
     static RacingLeagueException invalidKey() {

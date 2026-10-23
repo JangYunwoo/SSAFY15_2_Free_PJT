@@ -1,0 +1,18 @@
+{
+  "_doc": "레이싱 리그 랭크 규칙 (docs/designs/racing-league.md 3-1). 서버(racing/league/RacingRank.java)가 판정하고 프런트는 보여 주기만 한다. rpTable = 8명 기준 1위..8위(미완주 = 꼴찌) RP, 인원이 적으면 순위를 8명 표 위치로 비례 · 폭은 (인원-1)/7 배. gainScale · lossScale = 티어별 오르는 · 내리는 폭 배율. ranked = 랭크전 고정 값(랩 · AI 수). ai = 서버 AI 실력표: AI i 의 기록 = 맵 기준 랩 × 랩 × (ladder[i] × tierPace + 시드 흔들림 ±jitter) + startLoss.",
+  "season": 1,
+  "rpMax": 1000,
+  "rpTable": [40, 28, 18, 8, -5, -12, -20, -28],
+  "gainScale": { "silver": 1, "gold": 1, "platinum": 1, "diamond": 0.8 },
+  "lossScale": { "silver": 0.5, "gold": 1, "platinum": 1, "diamond": 1 },
+  "promotion": { "games": 3, "wins": 2, "topRank": 3, "successRp": 200, "failRp": 800 },
+  "relegation": { "games": 3, "wins": 1, "topRank": 4, "successRp": 100, "failRp": 700 },
+  "ranked": { "laps": 3, "ai": 7, "realMapShare": 0.5 },
+  "ai": {
+    "ladder": [1.1, 1.14, 1.18, 1.22, 1.27, 1.32, 1.38],
+    "tierPace": { "silver": 1.06, "gold": 1.03, "platinum": 1.0, "diamond": 0.97 },
+    "jitter": 0.02,
+    "startLoss": 2.0,
+    "names": ["부릉", "씽씽", "바람", "번개", "질주", "레오", "미카", "하루", "솔", "다온"]
+  }
+}

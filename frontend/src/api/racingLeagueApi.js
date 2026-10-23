@@ -3,6 +3,8 @@
 //  POST /racing/races/start → { raceId, startedAt, refLap } (풀 밖 시드 · 목록 밖 맵은 400 RACING_MAP_NOT_RECORDABLE)
 //  POST /racing/races + Idempotency-Key → { raceId, replay, lapTimes, bestLapTime, records, … }
 //  GET · PUT /racing/builds — 티어 × 차 스탯 분배 (차고)
+//  랭크(4b): start({ mode: 'ranked', … }) → 서버가 맵 · 3랩 · AI 7 · ai 기록을 정함, 결과에 rank(RP 변화) · standings
+//  GET /racing/profile · /racing/rankings?tier&scope · /racing/rankings/maps?tier&mapId&scope
 // ============================================================
 import { call, newKey } from './v1.js';
 import { gaEvent, gaOnSuccess } from '../lib/ga.js';
@@ -15,4 +17,8 @@ export const racingLeagueApi = {
     (res) => { if (!body?.dnf) gaEvent('race_complete', { race_type: 'racing', track_id: res?.mapId, tier: res?.tier }, `race_complete:${body?.raceId}`); }),
   builds: () => call('GET', '/racing/builds', null, null, 8000),
   saveBuild: (build) => call('PUT', '/racing/builds', build, null, 8000),
+  profile: () => call('GET', '/racing/profile', null, null, 8000),
+  rankings: (tier, scope = 'all') => call('GET', `/racing/rankings?tier=${encodeURIComponent(tier)}&scope=${encodeURIComponent(scope)}&size=20`, null, null, 8000),
+  mapRankings: (tier, mapId, scope = 'all') =>
+    call('GET', `/racing/rankings/maps?tier=${encodeURIComponent(tier)}&mapId=${encodeURIComponent(mapId)}&scope=${encodeURIComponent(scope)}&size=20`, null, null, 8000),
 };

@@ -3,6 +3,7 @@ package com.ssafy.seoulisland.racing.league;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
@@ -34,12 +35,16 @@ import com.ssafy.seoulisland.racing.league.RacingLeagueData.TierRule;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.CarBuild;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.CarBuilds;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.FieldError;
+import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.RankChange;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.Records;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.ResultRequest;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.ResultResponse;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.Split;
+import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.Standing;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.StartRequest;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.StartResponse;
+import com.ssafy.seoulisland.racing.league.RacingRank.AiEntry;
+import com.ssafy.seoulisland.racing.league.RacingRank.Profile;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -50,7 +55,11 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>결과 검증 (설계 8장): 내 안 쓴 티켓 · 유효 시간 안 → 구간 순서(1랩 0~7, 2랩 0~7 …, 시간은 늘기만) →
  * 구간마다 ≥ 맵 기준 구간 × 티어 minSectorFactor, 랩마다 ≥ 기준 랩 × minLapFactor →
  * 마지막 구간 = finishTime · 경기 시간 ≤ 출발 뒤 지난 서버 시간 + 여유 → 순위 1..(AI+1).
- * 같은 Idempotency-Key · 같은 본문 재전송은 저장한 응답(replay=true), 본문이 다르면 409. RP · 보상은 4b.
+ * 같은 Idempotency-Key · 같은 본문 재전송은 저장한 응답(replay=true), 본문이 다르면 409.
+ *
+ * <p>랭크전(4b, mode=ranked): 티어 = 내 랭크 티어, 맵(실제 맵 · 시드 풀) · 3랩 · AI 7대는 서버가 정하고 스탯은 티켓에 잠긴다.
+ * 순위는 클라이언트 값이 아니라 티켓의 서버 AI 기록(RacingRank.aiField)과 내 완주 시간으로 다시 계산하고, 같은 트랜잭션에서 RP 를 반영한다
+ * (멱등 재전송은 저장한 응답이라 RP 가 두 번 움직이지 않음). 안 낸 랭크전 티켓은 다음 출발 때 미완주(꼴찌)로 처리 — 나쁜 판을 버리고 다시 뽑지 못하게.
  */
 @Service
 public class RacingLeagueService {
@@ -72,11 +81,18 @@ public class RacingLeagueService {
     private final JdbcClient db;
     private final JsonMapper json;
     private final TransactionTemplate tx;
+    private final RacingRankService rank;
+    private final SecureRandom random = new SecureRandom();
 
-    public RacingLeagueService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager) {
+    public RacingLeagueService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager, RacingRankService rank) {
         this.db = db;
         this.json = json;
         this.tx = new TransactionTemplate(txManager);
+        this.rank = rank;
+    }
+
+    /** 티켓에 저장하는 랭크전 AI: 시드 + 서버 AI 기록. */
+    record AiField(long seed, List<AiEntry> ai) {
     }
 
     static void requireKey(String key) {
@@ -89,6 +105,8 @@ public class RacingLeagueService {
     public StartResponse start(UUID playerId, StartRequest req) {
         List<FieldError> errors = new ArrayList<>();
         if (req == null) throw RacingLeagueException.invalid(List.of(new FieldError("body", "요청 본문이 필요합니다.")));
+        if ("ranked".equals(req.mode())) return startRanked(playerId, req);
+        if (req.mode() != null && !"record".equals(req.mode())) errors.add(new FieldError("mode", "record 또는 ranked 입니다."));
         if (req.raceId() == null) errors.add(new FieldError("raceId", "필요합니다."));
         TierRule tier = RacingLeagueData.tier(req.tier());
         if (tier == null) errors.add(new FieldError("tier", "없는 티어입니다."));
@@ -107,31 +125,124 @@ public class RacingLeagueService {
             Optional<Ticket> mine = ticket(req.raceId(), false);
             if (mine.isPresent()) {
                 Ticket t = mine.get();
-                if (!t.player().equals(playerId) || !t.tier().equals(tier.id()) || !t.mapId().equals(req.mapId()) || t.laps() != req.laps())
+                if (!t.player().equals(playerId) || t.ranked() || !t.tier().equals(tier.id()) || !t.mapId().equals(req.mapId()) || t.laps() != req.laps())
                     throw RacingLeagueException.conflict();
-                return new StartResponse(req.raceId(), t.startedAt().toInstant().toString(), ref.refLap());
+                return startResponse(t, req.raceId(), ref);
             }
-            db.sql("DELETE FROM racing_race_tickets WHERE player_id=? AND used_at IS NULL").param(playerId).update();
+            clearOpenTickets(playerId);
             OffsetDateTime at = Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
             db.sql("""
                     INSERT INTO racing_race_tickets(race_id, player_id, tier, car_id, car_key, stats, map_id, laps, ai_count, started_at)
                     VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?)
                     """).params(req.raceId(), playerId, tier.id(), req.carId(), req.carKey(), stats, req.mapId(),
                     req.laps(), req.aiCount(), at).update();
-            return new StartResponse(req.raceId(), at.toInstant().toString(), ref.refLap());
+            return new StartResponse(req.raceId(), at.toInstant().toString(), ref.refLap(), "record", tier.id(), req.mapId(), req.laps(), req.aiCount(), null);
         });
     }
 
+    /** 랭크전 출발: 내 랭크 티어 · 서버가 고른 맵 · 3랩 · AI 7대 · 서버 AI 기록. 같은 raceId 재시도는 처음 티켓 그대로. */
+    private StartResponse startRanked(UUID playerId, StartRequest req) {
+        List<FieldError> errors = new ArrayList<>();
+        if (req.raceId() == null) errors.add(new FieldError("raceId", "필요합니다."));
+        if (req.carId() == null || !CAR_ID.matcher(req.carId()).matches()) errors.add(new FieldError("carId", "올바르지 않습니다."));
+        if (req.carKey() == null || !CAR_KEY.matcher(req.carKey()).matches()) errors.add(new FieldError("carKey", "default 또는 drawn:<id> 입니다."));
+        statErrors(req.stats(), errors);
+        if (!errors.isEmpty()) throw RacingLeagueException.invalid(errors);
+        String stats = json.writeValueAsString(canonicalStats(req.stats()));
+        return tx.execute(status -> {
+            lockPlayer(playerId);
+            Optional<Ticket> mine = ticket(req.raceId(), false);
+            if (mine.isPresent()) {
+                Ticket t = mine.get();
+                if (!t.player().equals(playerId) || !t.ranked()) throw RacingLeagueException.conflict();
+                return startResponse(t, req.raceId(), RacingLeagueData.resolve(t.tier(), t.mapId(), LocalDate.now(KST)));
+            }
+            clearOpenTickets(playerId);
+            Profile p = rank.lock(playerId);
+            if (req.tier() != null && !req.tier().equals(p.tier())) throw RacingLeagueException.rankedTier(p.tier());
+            String mapId = pickRankedMap(p.tier());
+            Ref ref = RacingLeagueData.resolve(p.tier(), mapId, LocalDate.now(KST));
+            int laps = RacingRank.RANKED_LAPS, ai = RacingRank.RANKED_AI;
+            long seed = random.nextLong();
+            AiField field = new AiField(seed, RacingRank.aiField(p.tier(), ref.refLap(), laps, ai, seed));
+            OffsetDateTime at = Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
+            db.sql("""
+                    INSERT INTO racing_race_tickets(race_id, player_id, tier, car_id, car_key, stats, map_id, laps, ai_count, started_at, mode, ai_field)
+                    VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, 'ranked', CAST(? AS jsonb))
+                    """).params(req.raceId(), playerId, p.tier(), req.carId(), req.carKey(), stats, mapId, laps, ai, at,
+                    json.writeValueAsString(field)).update();
+            return new StartResponse(req.raceId(), at.toInstant().toString(), ref.refLap(), "ranked", p.tier(), mapId, laps, ai, field.ai());
+        });
+    }
+
+    /** 랭크전 맵: realMapShare 확률로 티어 실제 맵, 아니면 티어 시드 풀 (서버가 고름 · 클라이언트는 못 고름). */
+    private String pickRankedMap(String tier) {
+        List<String> real = RacingLeagueData.realMaps(tier);
+        if (!real.isEmpty() && random.nextDouble() < RacingRank.REAL_MAP_SHARE) return real.get(random.nextInt(real.size()));
+        List<Long> pool = RacingLeagueData.poolSeeds(tier);
+        return "random-" + tier + "-" + pool.get(random.nextInt(pool.size()));
+    }
+
+    private StartResponse startResponse(Ticket t, UUID raceId, Ref ref) {
+        List<AiEntry> ai = t.ranked() ? aiField(t).ai() : null;
+        return new StartResponse(raceId, t.startedAt().toInstant().toString(), ref == null ? null : ref.refLap(), t.ranked() ? "ranked" : "record",
+                t.tier(), t.mapId(), t.laps(), t.aiCount(), ai);
+    }
+
+    private AiField aiField(Ticket t) {
+        return json.readValue(t.aiField(), AiField.class);
+    }
+
+    /** 새로 출발하기 전에 안 쓴 티켓을 지운다. 안 낸 랭크전은 미완주(꼴찌)로 RP 를 반영하고 기록을 남긴다. */
+    private void clearOpenTickets(UUID playerId) {
+        List<UUID> open = db.sql("SELECT race_id FROM racing_race_tickets WHERE player_id=? AND used_at IS NULL AND mode='ranked'")
+                .param(playerId).query(UUID.class).list();
+        for (UUID raceId : open) forfeit(playerId, ticket(raceId, true).orElseThrow(), raceId);
+        db.sql("DELETE FROM racing_race_tickets WHERE player_id=? AND used_at IS NULL").param(playerId).update();
+    }
+
+    private void forfeit(UUID playerId, Ticket t, UUID raceId) {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        Ranked r = applyRanked(playerId, t, null);
+        ResultResponse response = new ResultResponse(raceId, false, t.tier(), t.mapId(), t.laps(), true, r.rank(), null, null, List.of(),
+                new Records(null, null, false, false), now.toString(), "ranked", r.change(), r.standings());
+        db.sql("""
+                INSERT INTO racing_results(id, player_id, race_id, idempotency_key, request_hash, tier, car_id, car_key, stats,
+                  map_id, laps, ai_count, dnf, finish_rank, lap_times, response_json, created_at, mode, rank_change)
+                VALUES (?, ?, ?, ?, 'forfeit', ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, true, ?, '[]'::jsonb, CAST(? AS jsonb), ?, 'ranked', CAST(? AS jsonb))
+                """).params(UUID.randomUUID(), playerId, raceId, "forfeit:" + raceId, t.tier(), t.carId(), t.carKey(), t.stats(), t.mapId(),
+                t.laps(), t.aiCount(), r.rank(), json.writeValueAsString(response), now.atOffset(ZoneOffset.UTC),
+                json.writeValueAsString(r.change())).update();
+    }
+
+    private record Ranked(int rank, RankChange change, List<Standing> standings) {
+    }
+
+    /** 서버 AI 기록으로 순위를 다시 계산하고 RP 반영. finish null = 미완주(꼴찌). */
+    private Ranked applyRanked(UUID playerId, Ticket t, BigDecimal finish) {
+        List<AiEntry> ai = aiField(t).ai();
+        int place = RacingRank.rankAgainst(ai, finish);
+        Profile p = rank.lock(playerId);
+        RankChange change = rank.record(playerId, RacingRank.apply(p, place, ai.size() + 1));
+        List<Standing> standings = new ArrayList<>();
+        for (AiEntry a : ai) standings.add(new Standing(a.name(), a.time(), false));
+        standings.add(place - 1, new Standing("나", finish, true));
+        return new Ranked(place, change, standings);
+    }
+
     private record Ticket(UUID player, String tier, String carId, String carKey, String stats, String mapId, int laps,
-            int aiCount, OffsetDateTime startedAt, OffsetDateTime usedAt) {
+            int aiCount, OffsetDateTime startedAt, OffsetDateTime usedAt, String mode, String aiField) {
+        boolean ranked() {
+            return "ranked".equals(mode);
+        }
     }
 
     private Optional<Ticket> ticket(UUID raceId, boolean lock) {
-        return db.sql("SELECT player_id, tier, car_id, car_key, stats::text, map_id, laps, ai_count, started_at, used_at FROM racing_race_tickets WHERE race_id=?"
+        return db.sql("SELECT player_id, tier, car_id, car_key, stats::text, map_id, laps, ai_count, started_at, used_at, mode, ai_field::text FROM racing_race_tickets WHERE race_id=?"
                 + (lock ? " FOR UPDATE" : ""))
                 .param(raceId).query((rs, i) -> new Ticket(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),
                         rs.getString(5), rs.getString(6), rs.getInt(7), rs.getInt(8), rs.getObject(9, OffsetDateTime.class),
-                        rs.getObject(10, OffsetDateTime.class)))
+                        rs.getObject(10, OffsetDateTime.class), rs.getString(11), rs.getString(12)))
                 .optional();
     }
 
@@ -177,11 +288,14 @@ public class RacingLeagueService {
                 throw RacingLeagueException.invalid(List.of(new FieldError("finishTime", "마지막 구간 시간과 같아야 합니다.")));
             if (last.compareTo(elapsed.add(CLOCK_SLACK)) > 0)
                 throw RacingLeagueException.tooFast("경기 시간 " + last + "초가 출발 뒤 지난 서버 시간 " + elapsed + "초보다 깁니다.");
-            if (req.finishRank() == null || req.finishRank() < 1 || req.finishRank() > t.aiCount() + 1)
+            if (!t.ranked() && (req.finishRank() == null || req.finishRank() < 1 || req.finishRank() > t.aiCount() + 1))
                 throw RacingLeagueException.invalid(List.of(new FieldError("finishRank", "1~" + (t.aiCount() + 1) + " 위입니다.")));
             finish = scale(last);
             rank = req.finishRank();
         }
+        // 랭크전: 순위는 서버 AI 기록으로 (클라이언트 순위는 무시) · RP 반영
+        Ranked ranked = t.ranked() ? applyRanked(playerId, t, finish) : null;
+        if (ranked != null) rank = ranked.rank();
         BigDecimal bestLap = laps.stream().min(BigDecimal::compareTo).orElse(null);
         db.sql("UPDATE racing_race_tickets SET used_at=? WHERE race_id=?").params(now.atOffset(ZoneOffset.UTC), req.raceId()).update();
 
@@ -196,14 +310,16 @@ public class RacingLeagueService {
         Records records = new Records(newFinish ? finish : prev[0], newLap ? bestLap : prev[1], newFinish, newLap);
 
         ResultResponse response = new ResultResponse(req.raceId(), false, t.tier(), t.mapId(), t.laps(), dnf, rank, finish,
-                dnf ? null : bestLap, laps, records, now.toString());
+                dnf ? null : bestLap, laps, records, now.toString(), t.ranked() ? "ranked" : "record",
+                ranked == null ? null : ranked.change(), ranked == null ? null : ranked.standings());
         db.sql("""
                 INSERT INTO racing_results(id, player_id, race_id, idempotency_key, request_hash, tier, car_id, car_key, stats,
-                  map_id, laps, ai_count, dnf, finish_rank, finish_time, best_lap_time, lap_times, response_json, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?)
+                  map_id, laps, ai_count, dnf, finish_rank, finish_time, best_lap_time, lap_times, response_json, created_at, mode, rank_change)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, CAST(? AS jsonb))
                 """).params(UUID.randomUUID(), playerId, req.raceId(), key, hash, t.tier(), t.carId(), t.carKey(), t.stats(),
                 t.mapId(), t.laps(), t.aiCount(), dnf, rank, finish, dnf ? null : bestLap, json.writeValueAsString(laps),
-                json.writeValueAsString(response), now.atOffset(ZoneOffset.UTC)).update();
+                json.writeValueAsString(response), now.atOffset(ZoneOffset.UTC), t.ranked() ? "ranked" : "record",
+                ranked == null ? null : json.writeValueAsString(ranked.change())).update();
         return response;
     }
 
