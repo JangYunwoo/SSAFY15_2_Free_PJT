@@ -67,7 +67,7 @@ export class DuckBoatGame extends MiniGame {
     this.pillars = [-10, 10].map((x) => ({ x, z: bz, hw: 0.9, hd: 1.4 }));
     // 출발선 / 결승선: 풍선 아치 + 체크무늬 띠 (출발 아치엔 현수막 없음 — 화면을 가려서)
     const gate = (z, colors, banner) => {
-      const g = balloonArch(HW, colors, { banner, size: banner ? 0.42 : 0.3 }); g.position.z = z;
+      const g = balloonArch(HW, colors, { banner, size: banner ? 0.42 : 0.18 }); g.position.z = z;
       g.add(checkerStrip(2 * HW));
       s.add(g);
     };

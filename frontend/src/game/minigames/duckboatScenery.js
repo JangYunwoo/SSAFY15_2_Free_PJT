@@ -191,11 +191,12 @@ export function bridge(len = 110, cx = -20, piers = [-10, 10]) {
 // ---------- 출발·결승 풍선 아치 ----------
 export function balloonArch(HW, colors, { banner = null, size = 0.42 } = {}) {
   const g = new THREE.Group(), n = Math.round(34 * 0.42 / size), span = HW + 0.8, h = 5.2;
-  const mesh = new THREE.InstancedMesh(SPH, toonMat('#ffffff'), n * 2);
+  const rows = size < 0.3 ? [0] : [-0.18, 0.18]; // 작은 풍선은 한 줄 (개수가 너무 늘지 않게)
+  const mesh = new THREE.InstancedMesh(SPH, toonMat('#ffffff'), n * rows.length);
   let k = 0;
   for (let i = 0; i < n; i++) {
     const a = (i / (n - 1)) * Math.PI, x = -span * Math.cos(a), y = h * Math.sin(a);
-    for (const dz of [-0.18, 0.18]) {
+    for (const dz of rows) {
       const s = size * (1 + (k % 2) * 0.14);
       mesh.setMatrixAt(k, M(x, y + 0.2, dz, s, s * 1.08, s));
       mesh.setColorAt(k, soft(colors[(i + (dz > 0 ? 1 : 0)) % colors.length])); k++;
