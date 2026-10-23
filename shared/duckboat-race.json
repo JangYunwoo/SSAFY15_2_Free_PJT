@@ -26,5 +26,7 @@
   "duration": 70,
   "countdown": 3,
   "maxBoats": 6,
-  "maxTapsPerSecond": 12
+  "maxTapsPerSecond": 12,
+  "room": { "fillSeconds": 30, "fullSeconds": 5, "reconnectSeconds": 20, "waitingLeaveSeconds": 30, "maxRooms": 40 },
+  "rewards": { "coins": [60, 40, 20], "minHumans": 2 }
 }
