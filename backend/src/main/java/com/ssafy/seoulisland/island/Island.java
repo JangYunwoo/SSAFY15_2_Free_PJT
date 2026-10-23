@@ -74,11 +74,14 @@ public class Island implements IslandPositions {
     private final DrawnVehicleService drawnVehicles;
     // 도로 레이스 방(같이 달리기): 장소 race:{방} 은 그 방 참가자만 쓸 수 있다 → 같은 방 사람끼리만 서로 보임
     private final ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms;
+    private final ObjectProvider<IslandActivity> activity;
 
     public Island(JsonMapper mapper, @Value("${app.island.max-players:50}") int maxPlayers,
             IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
             ObjectProvider<IslandListener> listeners, com.ssafy.seoulisland.property.PropertyVisits propertyVisits,
-            DrawnVehicleService drawnVehicles, ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms) {
+            DrawnVehicleService drawnVehicles, ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms,
+            ObjectProvider<IslandActivity> activity) {
+        this.activity = activity;
         this.drawnVehicles = drawnVehicles;
         this.raceRooms = raceRooms;
         this.listeners = listeners;
@@ -106,6 +109,7 @@ public class Island implements IslandPositions {
     synchronized void disconnect(String sessionId) {
         Resident r = residents.remove(sessionId);
         if (r != null && r.joined) {
+            activity.ifAvailable(a -> a.ended(sessionId, r.endReason));
             broadcast(Map.of("t", "leave", "id", r.id), null);
             if (r.member != null && !memberOnline(r.member.playerId())) {
                 UUID id = r.member.playerId();
@@ -167,6 +171,9 @@ public class Island implements IslandPositions {
             r.name = clean(r.member.nickname() == null ? "" : r.member.nickname(), 8);
             r.look = guestLook(m.path("look"));
         }
+        if (r.member == null) {
+            r.guestKey = guestKey(text(m, "gk"));
+        }
         if (r.name.isEmpty()) {
             r.name = clean(text(m, "name"), 8);
             if (r.name.isEmpty()) {
@@ -216,6 +223,7 @@ public class Island implements IslandPositions {
             UUID id = r.member.playerId();
             listeners.forEach(l -> l.memberJoined(id));
         }
+        activity.ifAvailable(a -> a.started(r.session.getId(), r.member == null ? null : r.member.playerId(), r.guestKey, r.place));
         log.info("섬에 들어옴: {} ({}명)", r.name, joinedCount());
     }
 
@@ -228,7 +236,11 @@ public class Island implements IslandPositions {
      */
     private void move(Resident r, JsonNode m) {
         Map<String, Object> before = r.state();
+        String beforePlace = r.place;
         readPose(r, m);
+        if (!beforePlace.equals(r.place)) {
+            activity.ifAvailable(a -> a.moved(r.session.getId(), r.place));
+        }
         if (!before.equals(r.state())) {
             r.dirty = true;
             if (r.member != null) {
@@ -585,6 +597,7 @@ public class Island implements IslandPositions {
         long now = System.currentTimeMillis();
         for (Resident r : List.copyOf(residents.values())) {
             if (now - r.lastSeen > TIMEOUT_MS) {
+                r.endReason = "TIMEOUT";
                 close(r, CloseStatus.SESSION_NOT_RELIABLE);
             }
         }
@@ -601,6 +614,7 @@ public class Island implements IslandPositions {
     // ---------- 보내기 ----------
 
     private void kick(Resident r, String reason, String message) {
+        r.endReason = "KICK";
         send(r, Map.of("t", "bye", "reason", reason, "message", message));
         close(r, new CloseStatus(4000, reason));
     }
@@ -761,6 +775,18 @@ public class Island implements IslandPositions {
     }
 
     /** 오프라인 손님의 모습: 짧은 글자 · 숫자 · 참거짓 값만 받음 */
+    /** 손님 통계 키: UUID 모양만 받는다 (아니면 null) */
+    private static UUID guestKey(String raw) {
+        if (raw == null || raw.length() != 36) {
+            return null;
+        }
+        try {
+            return UUID.fromString(raw);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     private static Map<String, Object> guestLook(JsonNode node) {
         Map<String, Object> look = new LinkedHashMap<>();
         if (!node.isObject()) {

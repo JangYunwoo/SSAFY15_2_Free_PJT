@@ -51,6 +51,10 @@ final class Resident {
     volatile long lastSeen = System.currentTimeMillis();
     long lastChat;
     long lastEmote;
+    /** 손님 브라우저가 처음 만든 무작위 키 (통계용 · IP 와 무관). 회원이면 null */
+    java.util.UUID guestKey;
+    /** 섬에서 나간 이유 (통계): CLOSE · TIMEOUT · KICK */
+    String endReason = "CLOSE";
 
     Resident(String id, WebSocketSession session, PlayerPrincipal member) {
         this.id = id;
