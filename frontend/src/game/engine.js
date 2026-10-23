@@ -736,7 +736,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       interior = room;
       setMode('interior');
       marketAppearance.render();
-      ui.set({ place: SHOP_INFO[door.shop].title, propertyActive: null, propertyEditing: false, marketCamera: interior.cameraMode || null });
+      ui.set({ place: SHOP_INFO[door.shop].title, propertyActive: null, propertyEditing: false, marketCamera: interior.marketMode?.() ?? null });
       setTimeout(() => toast(door.shop === 'home' ? `${S.name}의 집이에요. 옷장에서 옷을 갈아입고, 🛋 가구 배치로 꾸며 보세요` : `${SHOP_INFO[door.shop].title}에 들어왔어요`), 400);
     });
   }
@@ -1394,7 +1394,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function toggleFirstPerson() {
     if (mode === 'interior' && interior?.view) {
-      interior.view.setFirstPerson(!interior.view.fp); ui.set({ firstPerson: interior.view.fp, roomView: { overview: false } });
+      interior.view.setFirstPerson(!interior.view.fp); ui.set({ firstPerson: interior.view.fp, roomView: { overview: false }, marketCamera: interior.marketMode?.() ?? null });
       toast(interior.view.fp ? (coarsePointer() ? '1인칭 시점 · 👁️ 버튼으로 돌아가요' : '1인칭 시점 · F 나 휠로 돌아가요') : '3인칭 시점');
       return;
     }
@@ -1408,7 +1408,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const v = interior?.view;
     if (mode !== 'interior' || !v) return;
     v.overview = !v.overview;
-    ui.set({ roomView: { overview: v.overview } });
+    ui.set({ roomView: { overview: v.overview }, marketCamera: interior.marketMode?.() ?? null }); // 노량진 시점 버튼도 같이
     const touch = coarsePointer();
     toast(v.overview ? `방 전체 보기 · ${touch ? '🏠 버튼' : 'C'}로 따라가기` : (touch ? '따라가기 시점 · 화면을 끌어 돌려요' : '따라가기 시점 · 드래그로 돌리고 휠로 당겨요'));
   }
@@ -2589,7 +2589,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     closeShop, leaveShop, startPlacing,
     setMarketCamera(mode) {
       if (interior?.kind === 'noryangjin' && interior.setCameraMode(mode)) {
-        ui.set({ marketCamera: mode });
+        ui.set({ marketCamera: mode, roomView: { overview: interior.view.overview } });
         keys.clear(); canvas.focus({ preventScroll: true });
       }
     },

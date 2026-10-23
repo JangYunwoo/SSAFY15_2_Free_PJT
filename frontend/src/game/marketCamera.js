@@ -1,5 +1,5 @@
 export const MARKET_CAMERAS = [
-  { id: 'close', label: '가까이', description: '캐릭터와 수조를 가까이 보기' },
+  { id: 'close', label: '따라가기', description: '캐릭터를 따라가며 보기 (드래그로 돌리기 · 휠로 확대)' },
   { id: 'wide', label: '전체', description: '시장 전체를 한눈에 보기' },
   { id: 'adaptive', label: '층별', description: '1층은 가까이, 2층은 시장 전망 보기' },
 ];

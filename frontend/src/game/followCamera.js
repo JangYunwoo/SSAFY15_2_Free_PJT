@@ -19,13 +19,15 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // 방 반폭·벽 높이 → 거리 범위·처음 거리·카메라 허용 상자
 //  front: +z 쪽(문 쪽)은 벽이 없어 더 나가도 되는 거리 · above: 벽 위로 올라가도 되는 높이 (넓은 홀은 둘 다 크게)
-export function roomLimits({ halfX, halfZ, wallH, above = FOLLOW.above, front = FOLLOW.front }, o = FOLLOW) {
+//  blocks: 카메라가 뚫고 지나가면 안 되는 상자 (노량진 2층 바닥판처럼 반투명으로 못 만드는 것)
+export function roomLimits({ halfX, halfZ, wallH, above = FOLLOW.above, front = FOLLOW.front, blocks = [] }, o = FOLLOW) {
   const maxDist = clamp(Math.max(halfX, halfZ) * 0.9 + 2.5, o.minDist + 1, 24);
   return {
     minDist: o.minDist, maxDist,
     startDist: o.minDist + (maxDist - o.minDist) * 0.75,
     minPitch: o.minPitch, maxPitch: o.maxPitch,
     box: { x0: -halfX - o.margin, x1: halfX + o.margin, y0: o.floor, y1: wallH + above, z0: -halfZ - o.margin, z1: halfZ + front },
+    blocks,
   };
 }
 
@@ -46,9 +48,22 @@ export function armLength(o, d, box) {
   return t;
 }
 
-// 따라가기 카메라 자리: { x, y, z, dist } (dist = 상자에 맞춰 줄인 실제 거리)
-export function followPose(target, { yaw, pitch, dist }, box) {
-  const d = orbitDir(yaw, pitch), real = Math.max(0.4, Math.min(dist, armLength(target, d, box) - 0.05));
+// 상자 밖의 점 o 에서 d 방향으로 가다 상자 b 에 처음 닿는 거리 (안 닿거나 o 가 안에 있으면 Infinity)
+export function rayEnter(o, d, b) {
+  let t0 = 0, t1 = Infinity;
+  for (const [p, v, lo, hi] of [[o.x, d.x, b.x0, b.x1], [o.y, d.y, b.y0, b.y1], [o.z, d.z, b.z0, b.z1]]) {
+    if (Math.abs(v) < 1e-9) { if (p < lo || p > hi) return Infinity; continue; }
+    const ta = (lo - p) / v, tb = (hi - p) / v;
+    t0 = Math.max(t0, Math.min(ta, tb)); t1 = Math.min(t1, Math.max(ta, tb));
+  }
+  return t0 > 0 && t0 <= t1 ? t0 : Infinity;
+}
+
+// 따라가기 카메라 자리: { x, y, z, dist } (dist = 허용 상자·막는 상자에 맞춰 줄인 실제 거리)
+export function followPose(target, { yaw, pitch, dist }, box, blocks = []) {
+  const d = orbitDir(yaw, pitch);
+  const reach = Math.min(armLength(target, d, box) - 0.05, ...blocks.map((b) => rayEnter(target, d, b) - 0.3));
+  const real = Math.max(0.4, Math.min(dist, reach));
   return { x: target.x + d.x * real, y: target.y + d.y * real, z: target.z + d.z * real, dist: real };
 }
 
