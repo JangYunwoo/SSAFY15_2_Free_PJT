@@ -20,11 +20,11 @@ export const LANDMARK_SITES = Object.freeze({
   namsan: { name: 'N서울타워', lon: 126.9882, lat: 37.5512, scale: 1.0, dx: -6, dz: 6.5 }, // 광화문광장 앞을 비우려고 이태원 쪽(남서)으로
   museum: { name: '국립중앙박물관', lon: 126.9804, lat: 37.5240 },
   dongnimmun: { name: '독립문', lon: 126.9597, lat: 37.5726, dx: -1.5, dz: 4.5 },
-  myeongdong: { name: '명동', lon: 126.9857, lat: 37.5636, door: [2.8, 0], dx: 4, dz: -3.5 }, // 출입구 동쪽 면 (남쪽 문은 청계천 위)
+  myeongdong: { name: '명동', lon: 126.9857, lat: 37.5636, door: [0, -1.9], dx: 3.5, dz: -3, size: [2.75, 2.5] }, // 출입구 북쪽 면 (남쪽은 청계천) · 넓힌 광화문광장과 종로 한옥 101호 사이에 맞게 폭 5.5칸
   itaewon: { name: '이태원', lon: 126.9946, lat: 37.5345, dx: 1, dz: -1.5 },
   // 성동·광진
   seoulforest: { name: '서울숲', lon: 127.0374, lat: 37.5444, scale: 1.2, westOfBridge: '성수대교', gap: 1, dx: 0.5, dz: 0.5 },
-  seongsu: { name: '성수동 카페거리', lon: 127.0560, lat: 37.5440, dx: 3, dz: 1.6 }, // 2호선 트램(뚝섬→성수) 자리만큼 남쪽
+  seongsu: { name: '성수동 카페거리', lon: 127.0560, lat: 37.5440, dx: 3 },
   childrenpark: { name: '어린이대공원', lon: 127.0817, lat: 37.5480, scale: 1.1 },
   // 강북 북부
   gyeongdong: { name: '경동시장', lon: 127.0390, lat: 37.5800, dx: -0.5, dz: 1 },
@@ -62,11 +62,11 @@ export const LANDMARK_SITES = Object.freeze({
   sebitseom: { name: '세빛섬', lon: 126.9954, lat: 37.5115 },
   // 게임 전용 · 이름에 동네가 있는 곳: 그 동네
   clinic: { name: '압구정 로데오 (압구정 성형외과)', lon: 127.0400, lat: 37.5270, dx: 4, dz: 5.5 },
-  boutique: { name: '성수동 (성수 편집샵)', lon: 127.0600, lat: 37.5445, dx: 5, dz: 9.5 },
+  boutique: { name: '성수동 (성수 편집샵)', lon: 127.0600, lat: 37.5445, dx: 5, dz: 7 },
   salon: { name: '홍대 (홍대 헤어살롱)', lon: 126.9245, lat: 37.5530, dx: 6, dz: 3 },
   clawshop: { name: '홍대 (홍대 인형뽑기)', lon: 126.9215, lat: 37.5552, dx: -5, dz: -1.5 }, // 2호선 트램(합정→당산철교) 자리만큼 서쪽
   furniture: { name: '학동 가구거리 (논현 가구점)', lon: 127.0300, lat: 37.5160, dx: -2.5, dz: 4 },
-  cafe_curve: { name: '성수 (스타벅스 커브 DT)', lon: 127.0560, lat: 37.5475, dx: 2.5, dz: -7.5 }, // 2호선 트램(뚝섬→한양대) 자리 비킴
+  cafe_curve: { name: '성수 (스타벅스 커브 DT)', lon: 127.0560, lat: 37.5475, dx: -0.5, dz: -6 },
   cafe_timber: { name: '은평 (스타벅스 팀버 DT)', lon: 126.9333, lat: 37.6355, dx: 7.5, dz: 6 },
   cafe_garden: { name: '마곡 (스타벅스 가든 DT)', lon: 126.8345, lat: 37.5660, dz: 4.5 },
   // 게임 전용 · 이름에 동네가 없는 곳: 가까운 랜드마크 옆 (지금 상대 위치)
