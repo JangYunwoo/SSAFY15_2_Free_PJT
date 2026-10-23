@@ -7,7 +7,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { FOLLOW, roomLimits, followPose, startYaw, dragOrbit, cutWalls } from './followCamera.js';
-import { FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
+import { FP_LOOK, FP_WHEEL_PUSH, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { U } from './toon.js';
 
 const _eye = new THREE.Vector3(), _box = new THREE.Box3();
@@ -109,6 +109,63 @@ export class InteriorView {
       const k = this.fpT * this.fpT * (3 - 2 * this.fpT), e = fpEye(p, this.yaw, this.look, 1);
       pos.lerp(_eye.set(e.x, e.y, e.z), k);
       look.lerp(_eye.set(e.lx, e.ly, e.lz), k);
+    }
+  }
+}
+
+// 🎥 따로 잡은 시점(cameraPose)이 있는 실내 (노량진 수산시장 · 농장 빌딩): 3인칭은 그 시점 그대로, F·휠로 1인칭
+//  InteriorView 와 같은 모양이라 engine.js 가 똑같이 다룸 (드래그·휠·F) · 방 전체 보기(C)·벽 잘라내기는 없음
+export class PoseView {
+  constructor(room) {
+    this.room = room;
+    Object.assign(this, { lookYaw: 0, fp: false, look: FP_LOOK.start, fpT: 0, push: 0, overview: false, started: false, canOverview: false });
+    this.pos = new THREE.Vector3(); this.at = new THREE.Vector3();
+  }
+  // 몸이 걷는 기준 쪽: 1인칭은 보는 쪽, 3인칭은 고정 시점이라 방 안쪽(-z) (Interior 의 moveDir 에 그대로 들어감)
+  get yaw() { return this.fp ? this.lookYaw : 0; }
+
+  start({ fp = false } = {}) {
+    Object.assign(this, { lookYaw: startYaw(this.room.yaw), fp, look: FP_LOOK.start, fpT: fp ? 1 : 0, push: 0, started: true, snap: true });
+  }
+
+  drag(dx, dy) {
+    if (!this.fp) return; // 3인칭은 시장 시점 버튼으로 고름
+    this.lookYaw -= dx * 0.006; this.look = fpLook(this.look, dy);
+  }
+
+  // 휠: 1인칭에서 밀면 3인칭, 3인칭에서 끝까지 당기면 1인칭 → 바뀌었으면 true
+  wheel(deltaY) {
+    if (this.fp) { if (deltaY > 0) { this.setFirstPerson(false); return true; } return false; }
+    this.push = deltaY < 0 ? this.push - deltaY : 0;
+    if (this.push < FP_WHEEL_PUSH) return false;
+    this.setFirstPerson(true);
+    return true;
+  }
+
+  setFirstPerson(on) {
+    if (on && !this.fp) this.lookYaw = startYaw(this.room.yaw); // 지금 몸이 보는 쪽에서 시작
+    this.fp = on; this.push = 0;
+    if (on) this.look = FP_LOOK.start;
+  }
+
+  bodyYaw() { return this.fp ? fpBodyYaw(this.lookYaw) : null; }
+
+  see() { U.stOn.value = 0; }
+
+  // 매 프레임: 3인칭은 room.cameraPose 를 부드럽게 따라감 · 1인칭은 눈 자리로 넘어감
+  update(dt, p, pos, look, active = true) {
+    if (!this.started) this.start();
+    const pose = this.room.cameraPose(p), k = this.snap ? 1 : 1 - Math.exp(-dt * 5);
+    this.snap = false;
+    this.pos.lerp(_eye.set(...pose.position), k); this.at.lerp(_eye.set(...pose.target), k);
+    const want = active && this.fp ? 1 : 0;
+    this.fpT += (want - this.fpT) * (1 - Math.exp(-dt * 9));
+    if (Math.abs(want - this.fpT) < 0.01) this.fpT = want;
+    pos.copy(this.pos); look.copy(this.at);
+    if (this.fpT > 0) {
+      const s = this.fpT * this.fpT * (3 - 2 * this.fpT), e = fpEye(p, this.lookYaw, this.look, 1);
+      pos.lerp(_eye.set(e.x, e.y, e.z), s);
+      look.lerp(_eye.set(e.lx, e.ly, e.lz), s);
     }
   }
 }

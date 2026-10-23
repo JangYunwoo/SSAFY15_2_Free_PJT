@@ -13,7 +13,7 @@ import { makeFurniture, ghostOf } from './furniture.js';
 import { ITEMS } from '../data/catalog.js';
 import { layoutError } from './placementRules.js';
 import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePlacement, movePlacement, placementError } from './propertyDemo.js';
-import { InteriorView } from './interiorCamera.js';
+import { InteriorView, PoseView } from './interiorCamera.js';
 import { moveDir } from './followCamera.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게
@@ -111,8 +111,8 @@ export class Interior {
     if (kind === 'home') { this.layout = house.map((h) => ({ ...h })); this.furn = []; this.rebuildFurniture(); }
     this.setLook(look);
     this.yaw = Math.PI;
-    // 따라가기 카메라 (cameraPose 로 따로 잡는 실내 = 노량진은 아직 그대로)
-    this.view = this.cameraPose ? null : new InteriorView(this);
+    // 따라가기 카메라 · cameraPose 로 따로 잡는 실내(노량진 · 농장 빌딩)는 그 시점 + 1인칭만
+    this.view = this.cameraPose ? new PoseView(this) : new InteriorView(this);
   }
   // 따라가기 카메라가 알아야 할 방 크기 (반폭·벽 높이) — 앞(+z)은 열려 있음
   cameraRoom() { return { halfX: HALF_X, halfZ: HALF_Z, wallH: 3.4 }; }
@@ -521,12 +521,12 @@ export class Interior {
       const ly = p.y + focusY - a.y * half;
       wantLook = _camLook.set(lx, ly, p.z);
       wantPos = _camPos.set(lx, ly + d * 0.12, p.z + d); // 살짝 내려다봄
+    } else if (camMode === 'follow') {
+      wantPos = _fPos; wantLook = _fLook;
     } else if (this.cameraPose) {
       const pose = this.cameraPose(p);
       wantPos = _camPos.set(...pose.position);
       wantLook = _camLook.set(...pose.target);
-    } else if (camMode === 'follow') {
-      wantPos = _fPos; wantLook = _fLook;
     } else {
       const cx = p.x * 0.35;
       wantPos = _camPos.set(cx, 8.2, 9.6);

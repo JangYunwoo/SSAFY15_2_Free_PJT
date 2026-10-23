@@ -1411,7 +1411,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 건물 안 C: 방 전체 보기 ↔ 따라가기
   function toggleRoomView() {
     const v = interior?.view;
-    if (mode !== 'interior' || !v) return;
+    if (mode !== 'interior' || !v || v.canOverview === false) return; // 수산시장은 시점 버튼으로
     v.overview = !v.overview;
     toast(v.overview ? '방 전체 보기 · C 로 따라가기' : '따라가기 시점 · 드래그로 돌리고 휠로 당겨요');
   }
@@ -2591,7 +2591,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     closeShop, leaveShop, startPlacing,
     setMarketCamera(mode) {
       if (interior?.kind === 'noryangjin' && interior.setCameraMode(mode)) {
-        ui.set({ marketCamera: mode });
+        interior.view?.setFirstPerson(false); // 시장 시점을 고르면 그 시점으로 (F 로 다시 1인칭)
+        ui.set({ marketCamera: mode, firstPerson: false });
         keys.clear(); canvas.focus({ preventScroll: true });
       }
     },
