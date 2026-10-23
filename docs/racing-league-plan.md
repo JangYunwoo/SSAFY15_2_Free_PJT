@@ -9,9 +9,9 @@
 | 단계 | 내용 | 상태 | MR |
 |---|---|---|---|
 | 0a | F1 엔진 이식 (화면 없음) | ✅ 완료 | !347 |
-| 0b ★ | 화면 이식 · 휴대폰 터치 · 메모리/fps 측정 | 다음 | |
-| — | 0b 측정 결과로 계획 점검 | | |
-| 1 ★ | 레이싱 센터 셸 · 메뉴 | | |
+| 0b ★ | 화면 이식 · 휴대폰 터치 · 메모리/fps 측정 | ✅ 완료 (★ 확인 대기) | !349 |
+| — | 0b 측정 결과로 계획 점검 | 사용자 측정 대기 | |
+| 1 ★ | 레이싱 센터 셸 · 메뉴 | 다음 | |
 | 2a ★ | 티어 차체 4종 | | |
 | 2b | 스탯 200 · 차고 | | |
 | 3a | 랜덤 맵 · 시드 풀 | | |
@@ -30,7 +30,13 @@
 - `@dimforge/rapier3d-compat` 0.21.0.
 - 스모크: `npm run racing:smoke` — F1 차 + AI 몬차 3랩, 원본과 우승 기록 동일(308.5초).
 
-### 0b. 화면 이식 ★
+### 0b. 화면 이식 ★ ✅
+- **한 일:** F1 `FollowCamera` · `EngineSound` · `AudioSystem`(음악 · b206 음성 팩 뺌) · `HUD`(+`dispose`) · `Minimap` · `TouchControls` · 입력 · `PostFx` · `DynamicResolution` · `QualityGovernor` · `Environment` 이식. `core/RacingSession.ts` 가 렌더러를 만들고 `dispose()` 로 전부 정리, 모든 DOM 은 `.racing-root` 안(`racing.css` 로 섬 CSS 와 분리). `?racing=monza&ai=5&laps=3&quality=low|mid|high&touch=1`. 에셋 `public/racing/`(+`CREDITS.md`), 몬차 OSM 경치 추가. 새 의존성 `n8ao` 2.0.1 · `postprocessing` 6.39.5(레이싱 청크에만).
+- **스모크:** 빌드 통과, `racing:smoke` 우승 308.5초 그대로, 헤드리스 크롬(PC 1280×720 · 휴대폰 844×390 터치)에서 콘솔 에러 없음 · 출발 후 218 km/h 주행 · Esc 뒤 캔버스 제거. 섬 첫 화면 `main` 청크 2,508.5 → 2,515.7 kB(+7 kB: three 공유 모듈의 tree-shaking 차이), 레이싱은 `dev` 청크 4.97 MB 로 분리.
+- **아직 없음(의도):** 피트 · 세이프티카 · 페널티 · 날씨 · 파편 · 포디움 · 트랙 텍스처 스트리밍. 주행 보조는 F1 '초보' 값 고정(티어별은 2a).
+- **★ 직접 확인할 것:** `?racing=monza` 로 주행 느낌, 휴대폰(`?racing=monza` — 터치 자동, 가로 화면) 조작, 크롬 작업 관리자로 메모리 · HUD 왼쪽 위 FPS 기록. 왕복 메모리는 1단계(섬 ↔ 레이싱)에서 함께 잰다.
+
+원래 계획:
 - F1 `FollowCamera` · `EngineSound` · `AudioSystem` · `HUD` · `Minimap` · `Quality` · `QualityGovernor` · `DynamicResolution` · `PostFx` · 입력(`Keyboard` · `Gamepad` · `Touch` · `InputManager`) 이식.
 - `Game.ts` 를 레이싱 전용 렌더러를 스스로 만들고 · 끝낼 때 전부 `dispose` 하는 `RacingSession` 으로 정리(전역 키 리스너 · `location.href` 이동 제거).
 - 개발용 진입: `?racing=monza` → 섬을 띄우지 않고 레이싱만.
