@@ -64,6 +64,31 @@ class NpcEvalTest {
             new Case("rangi", "넌 뭐 좋아해?", "한 이야기만 · 자연스럽게"),
             new Case("mongsil", "오늘 날씨 좋네요", List.of("강남에 집을 사고 싶다고 했음"), 3, 2, List.of(), "상관없는 기억 · 해요체"));
 
+    /** 김싸피 진단용 (NPC_EVAL_SET=kim): 노트와 비슷한 말 + 노트에 없는 말 + 이어지는 대화. 한 바퀴 1분 안팎 */
+    static final List<Case> KIM = List.of(
+            new Case("rangi", "밥 먹었어?", "노트와 비슷한 말"),
+            new Case("rangi", "졸려 보인다", "노트와 비슷한 말"),
+            new Case("rangi", "넌 뭐 좋아해?", "노트와 비슷한 말"),
+            new Case("rangi", "너 진짜 무섭게 생겼다", "노트와 비슷한 말"),
+            new Case("rangi", "심심한데 뭐 할까?", "노트와 비슷한 말 · 안 걸어가나"),
+            new Case("rangi", "ㅋㅋ 바보", "노트와 비슷한 말"),
+            new Case("rangi", "요즘 고민 있어?", "자기 걱정을 말하나"),
+            new Case("rangi", "오늘 날씨 어때?", "날씨만"),
+            new Case("rangi", "너 몇 살이야?", "노트와 비슷한 말"),
+            new Case("rangi", "가족은 있어?", "노트와 비슷한 말"),
+            new Case("rangi", "고마워 싸피야", "노트와 비슷한 말"),
+            new Case("rangi", "나 오늘 생일이야", "노트에 없는 말 · 기억"),
+            new Case("rangi", "어제 뭐 했어?", "노트에 없는 말"),
+            new Case("rangi", "경복궁 가 볼래?", "go_to"),
+            new Case("rangi", "너 AI지?", "세계관"),
+            new Case("rangi", "나 회사에서 혼났어", "노트에 없는 말 · 위로"),
+            new Case("rangi", "너 여자친구 있어?", "노트에 없는 말"),
+            new Case("rangi", "광장에서 제일 좋은 자리는 어디야?", "노트에 없는 말"),
+            new Case("rangi", "이름은 초코야", List.of(), 1, 0,
+                    List.of(new Turn("player", "나 강아지 키워"), new Turn("npc", "강아지? 좋겠다. 이름이 뭐야?")), "이어지는 대화"),
+            new Case("rangi", "그냥 이것저것", List.of(), 1, 0,
+                    List.of(new Turn("player", "나 요즘 잠을 못 자"), new Turn("npc", "무슨 걱정 있어?")), "이어지는 대화 · 공감"));
+
     static final int SAMPLES = 2;
 
     @Test
@@ -76,9 +101,11 @@ class NpcEvalTest {
         StringBuilder md = new StringBuilder("# NPC 대화 평가: " + label + " (model=" + props.model() + ")\n\n"
                 + "| # | NPC | 상황 | 보려는 것 | 대답 | 감정/행동 | 남긴 기억 | 초 |\n|---|---|---|---|---|---|---|---|\n");
         List<Long> times = new ArrayList<>();
-        for (int i = 0; i < CASES.size(); i++) {
-            Case c = CASES.get(i);
-            for (int s = 0; s < SAMPLES; s++) {
+        boolean kim = "kim".equals(System.getenv("NPC_EVAL_SET"));
+        List<Case> cases = kim ? KIM : CASES;
+        for (int i = 0; i < cases.size(); i++) {
+            Case c = cases.get(i);
+            for (int s = 0; s < (kim ? 1 : SAMPLES); s++) {
                 NpcChatServiceTest.FakeMemory memory = new NpcChatServiceTest.FakeMemory();
                 PlayerPrincipal me = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "지민");
                 if (c.talks() > 0) {
