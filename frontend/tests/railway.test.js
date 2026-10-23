@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { SeoulMap, LANDMARKS, T, WK, ZN, geo } from '../src/game/seoulMap.js';
+import { SeoulMap, LANDMARKS, T, WK, ZN } from '../src/game/seoulMap.js';
 import { STATIONS } from '../src/game/subwayStations.js';
 import { selfCrossings } from '../src/game/railPlan.js';
-import { TRAM_STEP, TRACK_OFFSET, RAIL_GAUGE, tramJunctionAt, tramHeldByRace } from '../src/game/tramPlan.js';
+import { TRAM_STEP, TRACK_OFFSET, RAIL_GAUGE, tramJunctionAt, tramHeldByRace, tramGeo } from '../src/game/tramPlan.js';
 import { segDist } from '../src/game/roadData.js';
 import { RESIDENCES, residenceLotBounds } from '../src/data/residences.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
 
-// 2호선 트램: 실제 2호선 본선 순환선(shared/seoul-line2.src.json)을 땅 위로 · 도로 위 / 잔디 궤도 / 한강 트램 다리 두 곳 · 정류장 7
+// 2호선 트램: 실제 2호선 본선 순환선(shared/seoul-line2.src.json, 남북으로 조금 넓힘 tramGeo)을 땅 위로 · 도로 위 / 잔디 궤도 / 한강 트램 다리 두 곳 · 정류장 7
 const map = new SeoulMap(), plan = map.transport, S = plan.railSamples;
 const SRC = JSON.parse(readFileSync(new URL('../../shared/seoul-line2.src.json', import.meta.url), 'utf8'));
-const realLen = (() => { const p = SRC.line.map(([lon, lat]) => geo(lon, lat)); let L = 0; for (let i = 0; i < p.length; i++) L += Math.hypot(p[(i + 1) % p.length][0] - p[i][0], p[(i + 1) % p.length][1] - p[i][1]); return L; })();
+const realLen = (() => { const p = SRC.line.map(([lon, lat]) => tramGeo(lon, lat)); let L = 0; for (let i = 0; i < p.length; i++) L += Math.hypot(p[(i + 1) % p.length][0] - p[i][0], p[(i + 1) % p.length][1] - p[i][1]); return L; })();
 const tileAt = (x, z) => map.i(...map.t(x, z));
 const railPts = (s) => [TRACK_OFFSET + RAIL_GAUGE / 2, -TRACK_OFFSET - RAIL_GAUGE / 2].map((o) => [s.x + s.tz * o, s.z - s.tx * o]);
 
@@ -66,7 +66,7 @@ test('the seven stops sit beside the line, at grade, in the real Line 2 loop ord
   const order = STATIONS.map((st) => plan.stationAnchors.find((a) => a.id === st.id));
   for (const a of order) {
     assert.ok(a, 'stop missing from the plan');
-    const s = S[a.sample], [rx, rz] = geo(a.lon, a.lat);
+    const s = S[a.sample], [rx, rz] = tramGeo(a.lon, a.lat);
     assert.ok(s.h < 0.1, `${a.name} stop on a bridge ramp`);
     assert.ok(Math.hypot(s.x - rx, s.z - rz) <= 14, `${a.name} is too far from the real station`);
     const off = Math.hypot(a.platformX - s.x, a.platformZ - s.z);
