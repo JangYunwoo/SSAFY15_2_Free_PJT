@@ -10,7 +10,7 @@ import { vcMat } from '../city.js';
 import { duckBoatGeometry } from '../animalModels.js';
 import { CamControl } from './camctl.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
-import { SPEED, MAX_V, DRAG, pedalTarget, tapRate, approach, aiTarget, botSkill } from './duckboatPedal.js';
+import { SPEED, MAX_V, DRAG, pedalTarget, tapRate, tapKick, approach, aiTarget, botSkill } from './duckboatPedal.js';
 import { laneBuoys, treeRows, cullChunks, skyline, placeSkyline, sparkleLayer, makeItem, bridge, balloonArch, finishBanner, checkerStrip, bunting, crowd, animateCrowd, makeWake } from './duckboatScenery.js';
 
 const $ = (id) => document.getElementById(id);
@@ -118,6 +118,7 @@ export class DuckBoatGame extends MiniGame {
     if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') {
       // 누른 시각만 모아 둠 → step() 에서 최근 1초 연타 빠르기로 목표 속도를 정함 (꾹 누르기는 engine 이 repeat 로 걸러 줌)
       this.me.taps.push(this.elapsed);
+      this.me.v = tapKick(this.me.v, this.me.taps, this.elapsed);
       this.me.pedal = 0.25;
       if (Math.random() < 0.3) sfx.step();
     }
