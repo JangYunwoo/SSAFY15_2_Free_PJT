@@ -481,6 +481,14 @@ button, input { font-family: inherit; color: inherit; }
 #pad .joystick { position: absolute; inset: 0; border-radius: 50%; background: color-mix(in srgb, var(--panel) 72%, transparent); box-shadow: var(--shadow-md); touch-action: none; }
 #pad .joystick-knob { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: var(--accent); box-shadow: var(--shadow-md); pointer-events: none; }
 #pad .pad-boost { position: absolute; left: -62px; top: calc(50% - 27px); width: 54px; height: 54px; border: none; border-radius: 50%; background: var(--panel); color: var(--fg); box-shadow: var(--shadow-md); cursor: pointer; display: flex; align-items: center; justify-content: center; touch-action: none; font-size: 20px; }
+/* 건물 안 시점 버튼 (1인칭 · 방 전체 보기): 조이스틱 바로 위 */
+#pad .pad-view { position: absolute; right: 0; bottom: calc(100% + 10px); display: flex; gap: 8px; }
+#pad .pad-view button { width: 54px; height: 54px; border: none; border-radius: 50%; background: var(--panel); color: var(--fg); box-shadow: var(--shadow-md); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; touch-action: manipulation; font: inherit; }
+#pad .pad-view b { font-size: 18px; line-height: 1; }
+#pad .pad-view small { font-size: 10px; font-weight: 700; line-height: 1; }
+#pad .pad-view button[aria-pressed="true"] { background: var(--accent); color: var(--accentFg); }
+#pad .pad-view button:focus-visible { outline: 3px solid #db9b35; outline-offset: 2px; }
+@media (max-height: 520px) { #pad .pad-view { bottom: auto; top: calc(50% - 27px); right: calc(100% + 72px); } } /* 가로 휴대폰: 위가 모자라 ⚡ 왼쪽에 */
 @media (hover: hover) and (pointer: fine) { #pad { display: none; } }
 #hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--panel); border-radius: 24px; padding: 18px 28px; font-size: 20px; box-shadow: var(--shadow-lg); text-align: center; line-height: 1.6; }
 #prompt { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); pointer-events: auto; font-size: 18px; font-weight: var(--weight); background: var(--panel); border: none; border-radius: 999px; padding: 6px 20px 6px 8px; min-height: 46px; display: inline-flex; align-items: center; gap: 8px; box-shadow: var(--shadow-md); cursor: pointer; white-space: nowrap; max-width: calc(100vw - 32px); }
