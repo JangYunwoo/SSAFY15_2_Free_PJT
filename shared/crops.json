@@ -3,7 +3,9 @@
     "basePlots": 4,
     "maxPlots": 12,
     "expandStep": 2,
-    "expandPriceUnit": 200
+    "expandPriceUnit": 200,
+    "lotPrice": 500,
+    "lotsPerFloor": 16
   },
   "crops": [
     {

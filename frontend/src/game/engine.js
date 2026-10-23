@@ -32,6 +32,10 @@ import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
 import { CoopSites } from './coop.js';
 import { FarmField } from './farm.js';
+import { FarmTowerInterior } from './farmTowerInterior.js';
+import { FarmShopInterior } from './farmShop.js';
+import { towerElevatorFloors } from './farmTowerLayout.js';
+import { farmApi } from '../api/farmApi.js';
 import { Others } from './others.js';
 import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
@@ -220,6 +224,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let interior = null, shopDoor = null; // 가게 안 장면 · 들어온 문
   refreshResidenceLabels = () => interior?.refreshLabels?.();
   let residence = null; // 들어와 있는 주거 건물 { b, floor, unit } (로비·복도·세대 안 · 나오면 null)
+  let farmTower = null; // 들어와 있는 농장 빌딩 { floor, floors } (나오면 null)
   const marketAppearance = new MarketAppearance(() => ({ car, avatar, interior, owner: save.member && save.authenticated ? save.playerId : null }));
   let motion = { moving: false, run: false, air: false }; // 다른 주민에게 보낼 내 동작
   let waveUntil = 0, clockLocked = false;
@@ -322,8 +327,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // 🌱 농장섬 밭 · 농부 보리 (내 텃밭 작물 모형 · 칸 앞 E)
   const farm = new FarmField({ world, save, hooks: {
     talk: (d) => { sfx.click(); openDialog(d); },
-    openFarmApp: (extra) => { api.openPhone('farm'); if (extra && ui.get().phone) ui.set({ phone: { app: 'farm', ...extra } }); },
+    openFarmApp: () => api.openPhone('farm'),
     openRealty: () => api.openRealty(),
+    pickSeed: (pick) => openShopPanel('farmseed', { pick }), // 씨앗이 여러 종류일 때 심을 씨앗 고르기 (components/FarmShop.jsx)
+    enterTower: (door) => { sfx.open(); hideHint(); shopDoor = door; enterFarmFloor(1); },
+    changed: () => { if (interior?.farmTower) interior.syncMine(farm.data?.farms); },
+    arrived: () => { void loadTowerFloors(); }, // 섬에 들어오면 빌딩 높이(층 수)를 맞춤
+    claimed: () => { if (interior?.farmTower) enterFarmFloor(interior.farmTower.floor, { stay: true }); else void loadTowerFloors(); },
   } });
   // 🎙️ 근접 보이스 (로그인 주민 · "보이스 켜기" 전에는 SDK · 마이크 · 서버 연결 모두 안 함). 자원은 voice.js 가 소유
   const VOICE_MUTED = 'voiceMuted'; // 개별 음소거한 주민 identity 목록 (회원 settings 에 저장)
@@ -644,7 +654,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'shop') {
       if (nearest.shop === 'home' && save.member && save.authenticated) {
         shopDoor = nearest;
-        openShopPanel('realty');
+        openShopPanel('realty', { tab: 'mine' }); // 내 집 문: 가진 집 고르기 (사기는 서울섬 부동산 건물)
       } else {
         sfx.open();
         enterShop(nearest);
@@ -712,7 +722,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (r.code === 'LAYOUT_CHANGED') { ui.set({ placing: null }); return { ...r, house: S.house }; }
         return r;
       } };
-      const room = door.shop === 'casino' ? new CasinoInterior(options) : door.shop === 'noryangjin' ? new NoryangjinInterior(options) : new Interior(door.shop, options);
+      const room = door.shop === 'casino' ? new CasinoInterior(options) : door.shop === 'noryangjin' ? new NoryangjinInterior(options) : door.shop === 'farmshop' ? new FarmShopInterior(options) : new Interior(door.shop, options);
       room.resize(innerWidth / innerHeight);
       await warmUp(room.scene, room.camera);
       interior = room;
@@ -840,7 +850,48 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     sfx.open(); enterResidenceFloor(residence.unit.floor);
   }
+  // ---------- 농장 빌딩 (farmTowerInterior.js) ----------
+  //  문 → 1층 → 엘리베이터 → 층 (층마다 텃밭 4개) · 나올 때: 1층 발판 → 출입구 앞 (shopDoor.ret, leaveShop)
+  //  층 수 · 텃밭 주인은 서버 /me/farm-lots (로그인 전 · 서버 꺼짐: 빈 텃밭만 보이는 1 ~ 2층)
+  let towerFloorSeq = 0;
+  async function loadTowerFloors() {
+    if (!save.member || !save.authenticated) return null;
+    try { const r = await farmApi.floor(1); world.farmTower?.setFloors(r.floors); return r; } catch { return null; }
+  }
+  async function enterFarmFloor(floor, { stay = false } = {}) {
+    const seq = ++towerFloorSeq;
+    let r = null;
+    if (save.member && save.authenticated) {
+      try { r = await farmApi.floor(floor); } catch (e) { if (e?.status !== 401) toast(e?.message || '농장 빌딩을 불러오지 못했어요'); }
+    }
+    if (seq !== towerFloorSeq) return;
+    const floors = r?.floors || Math.max(floor, farmTower?.floors || 1);
+    world.farmTower?.setFloors(floors);
+    if (stay && interior?.farmTower) { // 분양받은 뒤 같은 층: 방은 그대로, 텃밭만 다시
+      interior.farmTower.floors = floors; farmTower = { floor, floors };
+      interior.setLots(r?.lots); interior.syncMine(farm.data?.farms);
+      return;
+    }
+    const fromElevator = !!interior?.farmTower;
+    farmTower = { floor, floors };
+    const room = new FarmTowerInterior({ look: S.look, floor, floors, now: () => farm.now });
+    room.setLots(r?.lots); room.syncMine(farm.data?.farms);
+    if (fromElevator || floor > 1) room.standAtElevator();
+    const mine = r?.lots?.filter((l) => l.mine).length || 0;
+    const msg = !save.member || !save.authenticated ? '농장 빌딩이에요. 로그인하면 텃밭을 분양받을 수 있어요'
+      : mine ? `${floor}층 내 텃밭이에요. 칸 앞에서 E로 심기 · 물주기 · 거두기`
+      : farm.myLots.length ? `${floor}층이에요. 내 텃밭은 ${[...new Set(farm.myLots.map((n) => Math.floor((n - 1) / (r?.lotsPerFloor || 16)) + 1))].join(' · ')}층에 있어요`
+      : `${floor}층이에요. 광장 옆 농장 상점에서 텃밭을 분양받을 수 있어요`;
+    enterRoom(room, `농장 빌딩 ${floor}층`, msg);
+    farm.refresh(true);
+  }
   function openElevator() {
+    if (farmTower) {
+      sfx.open(); keys.clear();
+      const floors = towerElevatorFloors(farmTower.floors, farm.myLots);
+      ui.set({ elevator: { name: '농장 빌딩', current: farmTower.floor, sel: farmTower.floor === 1 ? Math.min(2, floors[0].floor) : 1, floors } });
+      return;
+    }
     if (!residence) return;
     const floors = elevatorFloors(residence.b);
     sfx.open(); keys.clear();
@@ -850,10 +901,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function closeElevator() { if (ui.get().elevator) ui.set({ elevator: null }); }
   function pickFloor(floor) {
     const el = ui.get().elevator;
-    if (!el || !residence) return;
+    if (!el || (!residence && !farmTower)) return;
     closeElevator();
-    if (floor === residence.floor || !el.floors.some((f) => f.floor === floor)) return;
-    sfx.click(); enterResidenceFloor(floor);
+    const here = farmTower ? farmTower.floor : residence.floor;
+    if (floor === here || !el.floors.some((f) => f.floor === floor)) return;
+    sfx.click();
+    if (farmTower) enterFarmFloor(floor); else enterResidenceFloor(floor);
   }
   function elevatorKey(e) {
     const el = ui.get().elevator;
@@ -881,7 +934,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const n = insideNearest;
     if (!n) return;
     if (n.kind === 'exit' && residence?.unit && residenceType(residence.b).floors > 1) void leaveUnitToCorridor(); // 세대 → 그 층 복도
-    else if (n.kind === 'exit') { sfx.open(); leaveShop(residence ? () => { residence = null; } : undefined); }
+    else if (n.kind === 'exit') { sfx.open(); leaveShop(residence || farmTower ? () => { residence = null; farmTower = null; } : undefined); }
+    else if (n.kind === 'farmPlot') farm.interact(n);
     else if (n.kind === 'elevator') openElevator();
     else if (n.kind === 'unitDoor') { sfx.open(); enterResidenceUnit(n.unit); }
     else if (n.kind === 'slot') { sfx.open(); api.openCasino(); }
@@ -2066,6 +2120,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const shop = ui.get().shop?.kind, busy = !!dialog || !!shop || !!ui.get().elevator || !!ui.get().casino || !!ui.get().bag || !!ui.get().questLog || !!ui.get().propertyPanel || !!ui.get().authExpired || !!ui.get().chatOpen;
       const mirror = shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
       insideNearest = interior.update(dt, t, keys, busy, mirror);
+      if (interior.farmTower) farm.tick(); // 다음 단계 시각이 지나면 내 텃밭 다시 부르기 (→ changed → 방 다시 그림)
       ui.set({ prompt: insideNearest && !busy && !interior.placing ? insideNearest.label : null });
       if (dialog) {
         const line = dialog.lines[dialog.i];
@@ -2105,7 +2160,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const api = {
     // 🏗️ 협동 건설 퀘스트 창 버튼
     coopReady: (on) => coop.ready(on),
-    farmChanged: (r) => farm.apply(r), // 폰 농장 앱에서 바꾼 결과를 농장섬 밭 모형에도
+    farmChanged: (r) => farm.apply(r), // 폰 농장 앱에서 바꾼 결과를 농장 빌딩 밭 모형에도
+    farmClaimed: (r) => farm.hooks.claimed?.(r), // 농장 상점에서 분양받으면 빌딩 높이를 다시
     coopLeave: () => coop.leave(),
     coopClose: () => coop.close(),
     coopRelease: () => coop.release(),
@@ -2437,7 +2493,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (car.driving || taxi.riding) { toast('내린 다음 집에 갈 수 있어요'); return; }
       const door = world.interactables.find((it) => it.kind === 'shop' && it.shop === 'home');
       if (!door) return;
-      if (save.member && save.authenticated) { shopDoor = door; openShopPanel('realty'); }
+      if (save.member && save.authenticated) { shopDoor = door; openShopPanel('realty', { tab: 'mine' }); }
       else { sfx.open(); enterShop(door); }
     },
     // 📷 카메라: HUD 를 숨기고 지금 화면을 그대로 찍음
@@ -2523,11 +2579,24 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (request === propertyRefresh) propertyBuildings.update(homes.parcels);
       return homes;
     },
+    // 부동산 [텃밭 분양받기] → 농장 빌딩 빈 자리 중 가장 아래층 (서버 FarmService.claim)
+    async claimFarmLot() {
+      try {
+        const r = await farmApi.claim();
+        save.setCoins(r.coinBalance); sfx.coin();
+        farm.apply(r); farm.hooks.claimed?.(r);
+        const message = `${r.farm.name}을 분양받았어요! 농장섬 농장 빌딩 엘리베이터로 ${r.farm.floor}층에 가 보세요`;
+        toast(message);
+        return { ok: true, farm: r.farm, message };
+      } catch (e) { sfx.miss(); const message = e?.message || '텃밭을 분양받지 못했어요. 다시 시도해 주세요.'; toast(message); return { ok: false, message }; }
+    },
+    // 부동산 창은 서울섬 부동산 건물 안(복덕방 너구리)에서 연다. 밖이면 건물로 길 안내
     openRealty() {
       if (!save.member || !save.authenticated) { toast('부동산은 로그인이 필요해요'); return; }
-      if (!['world','interior'].includes(mode)) return;
-      hideHint();
-      openShopPanel('realty');
+      if (mode === 'interior' && interior?.kind === 'realty') { hideHint(); openShopPanel('realty'); return; }
+      const door = world.shopDoors?.realty;
+      toast('부동산은 성북구 "서울섬 부동산" 건물 안에서 이용해요');
+      if (mode === 'world' && door) startNavigationTo({ x: door.x, z: door.z, name: '서울섬 부동산', id: 'shop-realty' });
     },
     homeTemplates: () => housing.templates(),
     async buildHome(propertyId,templateCode) { const session=propertySession(); return homeResult(await housing.build(propertyId,templateCode),'건물이 완성됐어요. 차고와 수익 정보도 갱신했어요',session); },
