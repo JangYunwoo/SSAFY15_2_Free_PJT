@@ -9,6 +9,9 @@ import type { VehicleVisual } from '../VehicleVisual';
 import { FormulaCarVisual } from './CarVisuals';
 import { liveryFor } from './F1Livery';
 import { KartVisual } from './KartVisual';
+import { applyPattern, type Livery } from './Livery';
+import { statMods, type Stats } from '../../stats';
+import { tierForBody } from '../../tiers';
 import { f1ModelReady, GltfF1Visual } from './GltfF1Visual';
 
 /** Everything that makes one selectable car. Swap any part independently. */
@@ -20,16 +23,16 @@ export interface CarDefinition extends CarInfo {
   createVisual(color?: number, driver?: number): VehicleVisual;
 }
 
-function visualFor(spec: CarSpec, physics: VehicleConfig, color?: number, driver = 0): VehicleVisual {
-  if (spec.body === 'f1' && f1ModelReady()) return new GltfF1Visual(physics, liveryFor(spec.id, color ?? spec.color, spec.accent ?? 0xf2f2f2), driver);
+function visualFor(spec: CarSpec, physics: VehicleConfig, color?: number, driver = 0, accent = spec.accent): VehicleVisual {
+  if (spec.body === 'f1' && f1ModelReady()) return new GltfF1Visual(physics, liveryFor(spec.id, color ?? spec.color, accent ?? 0xf2f2f2), driver);
   if (spec.cls === 'formula') {
     const [, width, , wheelbase] = spec.dims;
     // The modelled body is an F1 car (wheelbase 3.5 m, wheels at ±0.81 m): scale it to this car.
     const scale: [number, number, number] = [(width / 2 - 0.15) / 0.81, Math.min(1, 0.9 + width * 0.05), wheelbase / 3.5];
-    return new FormulaCarVisual(physics, color ?? spec.color, spec.accent ?? 0xf2f2f2, { scale, aeroscreen: spec.body === 'indy' }).optimize();
+    return new FormulaCarVisual(physics, color ?? spec.color, accent ?? 0xf2f2f2, { scale, aeroscreen: spec.body === 'indy' }).optimize();
   }
-  if (spec.body === 'kart') return new KartVisual(physics, spec, color ?? spec.color).optimize();
-  return new ParametricCarVisual(physics, spec, color ?? spec.color).optimize();
+  if (spec.body === 'kart') return new KartVisual(physics, spec, color ?? spec.color, accent).optimize();
+  return new ParametricCarVisual(physics, spec, color ?? spec.color, accent).optimize();
 }
 
 function define(spec: CarSpec): CarDefinition {
@@ -44,6 +47,28 @@ function define(spec: CarSpec): CarDefinition {
 }
 
 export const CARS: CarDefinition[] = CAR_SPECS.map(define);
+
+/**
+ * 레이싱 리그 2b: 내 차 = 티어 차 + 스탯 200 분배(물리 배율) + 그린 차 색 · 무늬(외형만, 모양 · 충돌 · 무게는 틀 그대로).
+ * id 는 그대로라 상대 고르기 · 기록 키는 원래 차와 같다.
+ */
+export function customCar(base: CarDefinition, stats?: Stats | null, livery?: Livery | null): CarDefinition {
+  if (!stats && !livery) return base;
+  const spec = base.spec;
+  const mods = stats ? statMods(stats, tierForBody(spec.body).id) : undefined;
+  const physics = mods ? buildPhysics(spec, mods) : base.physics;
+  return {
+    ...base,
+    physics,
+    gearbox: mods ? buildGearbox(spec, mods) : base.gearbox,
+    createVisual: (color, driver) => {
+      const paint = color ?? livery?.color ?? spec.color;
+      const v = visualFor(spec, physics, paint, driver, livery?.accent ?? spec.accent);
+      if (livery?.pattern && spec.body !== 'f1') applyPattern(v.root, paint, livery.pattern);
+      return v;
+    },
+  };
+}
 
 /** The safety car (not in the car list). */
 export const SAFETY_CAR_DEF: CarDefinition = define(SAFETY_CAR);

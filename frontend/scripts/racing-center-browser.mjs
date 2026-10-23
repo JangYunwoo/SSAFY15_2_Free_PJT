@@ -44,6 +44,7 @@ async function connect() {
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
     if (d.id && pending.has(d.id)) { const { res, rej } = pending.get(d.id); pending.delete(d.id); d.error ? rej(new Error(d.error.message)) : res(d.result); }
+    if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errors.push(d.params.args?.map((a) => a.value ?? a.description).join(' '));
     if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails?.exception?.description || d.params.exceptionDetails?.text);
   };
 }
@@ -103,6 +104,29 @@ try {
     rows.push(row); out(row);
     if (row.islandHud || row.canvas !== 'hidden' || row.sessions !== 1 || row.canvases !== 1 || row.left !== 0) { failed = true; out({ fail: 'ui overlap / leftover', row }); }
   }
+  // 차고(2b): 최고속도 +4 → 합계 200 · 추천대로 → 균형, 그린 차 무늬(가짜 선택)로 연습 출발 → 셰이더 오류 없음
+  await evaluate('__game.enterRacing()');
+  await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'home'`, 30000);
+  await click('[data-act="go-garage"]');
+  await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'garage'`, 5000);
+  await click('[data-act="stat:topSpeed"][data-d="2"]');
+  await click('[data-act="stat:topSpeed"][data-d="2"]');
+  const statsUp = await evaluate(`__game.racing.currentStats()`);
+  await click('[data-act="recommend"]');
+  const statsRec = await evaluate(`__game.racing.currentStats()`);
+  await evaluate(`(() => { __game.racing.selection.drawn = { id: 'smoke', name: '스모크', livery: { color: 0x2266dd, accent: 0xffffff, pattern: { kind: 'stripes', color: 0xffd23f, scale: 1 } }, shape: null }; })()`);
+  for (const sel of ['[data-act="go-mode"]', '[data-act="mode:practice"]', '[data-act="next:car"]', '[data-act="next:map"]', '[data-act="next:settings"]', '[data-act="start"]']) await click(sel);
+  await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'race'`, 90000, 200);
+  await sleep(1500);
+  await key('Escape');
+  await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'result'`, 5000);
+  await key('Escape');
+  await key('Escape');
+  await waitFor(`!document.querySelector('.racing-root') && __game.racing === null`, 10000);
+  const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  await sleep(800);
+  out({ step: 'garage', statsUp, statsRec, errors: errors.length });
+  if (statsUp.topSpeed !== 44 || sum(statsUp) !== 200 || statsRec.topSpeed !== 40 || sum(statsRec) !== 200) failed = true;
   // AI 레이스도 한 번: 출발 → 레이스 화면 → Esc 기권 → 홈 → 섬
   await evaluate('__game.enterRacing()');
   await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'home'`, 30000);
@@ -124,7 +148,7 @@ try {
   out({ summary: { baseHeapMB: base.heapMB, firstMB: rows[0].heapMB, lastMB: rows.at(-1).heapMB, halfGrowthMB: growth, geoGrowth, texGrowth, errors } });
   if (growth > 10 || geoGrowth > 0 || texGrowth > 0 || errors.length) failed = true;
 } catch (e) {
-  failed = true; out({ error: String(e?.stack || e), errors });
+  failed = true; out({ error: String(e?.stack || e), errors, screen: await screen().catch(() => null) });
 } finally {
   try { chrome.kill(); } catch { /* 이미 꺼짐 */ }
   await sleep(500);

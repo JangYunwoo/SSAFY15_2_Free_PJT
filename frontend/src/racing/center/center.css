@@ -51,3 +51,11 @@
   .racing-center h1 { font-size: 22px; }
   .racing-center .rc-grid { grid-template-columns: 1fr 1fr; }
 }
+/* 차고 (2b): 스탯 막대 */
+.racing-center .rc-stat { display: grid; grid-template-columns: 72px auto 1fr auto 32px; align-items: center; gap: 8px; margin: 6px 0; }
+.racing-center .rc-stat .rc-chip { padding: 4px 12px; }
+.racing-center .rc-stat .rc-chip[disabled] { opacity: 0.35; cursor: default; }
+.racing-center .rc-stat strong { text-align: right; font-variant-numeric: tabular-nums; }
+.racing-center .rc-bar { display: block; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.racing-center .rc-bar b { display: block; height: 100%; background: linear-gradient(90deg, #ff5a5f, #ffd23f); }
+.racing-center .rc-note .rc-chip { margin-left: 6px; padding: 4px 10px; font-size: 12px; }
