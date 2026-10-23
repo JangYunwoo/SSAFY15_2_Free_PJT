@@ -154,17 +154,17 @@ class DrawnVehicleApiTest {
     @SuppressWarnings("unchecked")
     void 고치기와_충돌() {
         Player me = fx().newPlayer();
-        jdbc.update("UPDATE players SET coin_balance = 800 WHERE id = ?::uuid", me.id());
-        assertThat(fx().call(me, "POST", "/api/v1/me/vehicle-models/sports-common/purchase", null, key()).status()).isEqualTo(201);
+        jdbc.update("UPDATE players SET coin_balance = 6400 WHERE id = ?::uuid", me.id());
+        assertThat(fx().call(me, "POST", "/api/v1/me/vehicle-models/super-italia/purchase", null, key()).status()).isEqualTo(201);
         String id = (String) create(me, body(drawing(me), "open-common"), key()).body().get("id");
         Map<String, Object> look = asMap(DrawnVehicleRulesTest.look());
         ((Map<String, Object>) look.get("regions")).put("0", "#123456");
         ((List<Object>) look.get("stickers")).clear();
-        Res ok = fx().call(me, "PUT", PATH + "/" + id, Map.of("look", look, "modelCode", "sports-common", "name", "번개 피카츄", "revision", 1), null);
+        Res ok = fx().call(me, "PUT", PATH + "/" + id, Map.of("look", look, "modelCode", "super-italia", "name", "번개 피카츄", "revision", 1), null);
         assertThat(ok.status()).as(ok.body().toString()).isEqualTo(200);
         assertThat(ok.body().get("revision")).isEqualTo(2);
         assertThat(ok.body().get("name")).isEqualTo("번개 피카츄");
-        assertThat(((Number) ((Map<?, ?>) ok.child("model").get("physics")).get("maxSpeed")).doubleValue()).isEqualTo(12.5);
+        assertThat(((Number) ((Map<?, ?>) ok.child("model").get("physics")).get("maxSpeed")).doubleValue()).isGreaterThan(12.5); // 슈퍼카 = SPORTS 12.5 + 튜닝
         assertThat(((Map<?, ?>) ok.child("look").get("regions")).get("0")).isEqualTo("#123456");
         Res stale = fx().call(me, "PUT", PATH + "/" + id, Map.of("name", "옛날 창", "revision", 1), null);
         assertThat(stale.status()).isEqualTo(409);

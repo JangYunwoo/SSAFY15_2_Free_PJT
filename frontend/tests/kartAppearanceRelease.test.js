@@ -22,7 +22,12 @@ const loadProcedural = (d) => buildProceduralBody(d, { templateLoader: template 
 const meshTags = (o) => { const out = new Set(); o.traverse((m) => m.userData?.meshTag && out.add(m.userData.meshTag)); return out; };
 
 test('a customized car races with its secondary colour, finish, stickers, chassis parts and grade wheels', async () => {
-  for (const [cls, grade] of [['OPEN', 'RARE'], ['SUV', 'ELITE'], ['KEI', 'COMMON']]) {
+  // 기본 카트(OPEN)는 색만: 스티커는 그리지도 적용했다고 하지도 않음
+  const kart = await buildRaceBody(snapshot(detail(doc, model('OPEN', 'COMMON'))), { loadProcedural, ...neverTimer });
+  assert.ok(kart.applied.includes('secondaryColor') && !kart.applied.includes('decals'));
+  assert.ok(![...meshTags(kart.body)].some((t) => t.startsWith('decal-surface-')));
+  disposeRaceBody(kart);
+  for (const [cls, grade] of [['SPORTS', 'RARE'], ['SUV', 'ELITE'], ['KEI', 'COMMON']]) {
     const r = await buildRaceBody(snapshot(detail(doc, model(cls, grade))), { loadProcedural, ...neverTimer });
     assert.equal(r.source, 'procedural', cls);
     for (const f of ['bodyColor', 'secondaryColor', 'finish', 'decals', 'parts', 'wheelId']) assert.ok(r.applied.includes(f), `${cls} applied ${f}`);

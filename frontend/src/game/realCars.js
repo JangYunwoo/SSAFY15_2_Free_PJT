@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 // ============================================================
-//  실제 차 모델 차체 (차종 기본 5종 · 슈퍼카 3종 = Kenney Car Kit · Poly Pizza, 출처 public/models/vehicles/CREDITS.md)
-//  - 열쇠(realModel): 성능 모델 appearance.realModel (서버 V72 슈퍼카) · 없으면 차종 기본(CLASS_DEFAULT)
+//  실제 차 모델 차체 (상점 슈퍼카 하나 · 출처 public/models/vehicles/CREDITS.md)
+//  - 열쇠(realModel): 성능 모델 appearance.realModel (서버 super-italia) · 없으면 차종 기본(CLASS_DEFAULT)
 //  - GLB 는 scripts/build-real-car.mjs 가 만든다: 메시 이름 = 칠할 자리(body · secondary · trim · glass · light-head · light-tail)
 //    장면 extras.seoulislandVehicle.chassis 에 차체 크기 · 바퀴 자리 · 반지름 (템플릿 바퀴가 휠하우스에 맞게)
 //  - 섬에 들어가기 전에 한 번 받아 둔다(preloadRealCars). 그 뒤로 makeChassisBody 가 동기로 복제해 쓴다
@@ -12,17 +12,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // ============================================================
 
 export const REAL_CAR_MODELS = {
-  'sports-coupe': 'models/vehicles/sports-coupe.glb',
-  'silver-gt': 'models/vehicles/silver-gt.glb',
-  'rosso-v12': 'models/vehicles/rosso-v12.glb',
-  'volt-wedge': 'models/vehicles/volt-wedge.glb',
-  'city-roadster': 'models/vehicles/city-roadster.glb',
-  'city-hatch': 'models/vehicles/city-hatch.glb',
-  'city-sedan': 'models/vehicles/city-sedan.glb',
-  'city-suv': 'models/vehicles/city-suv.glb',
+  italia: 'models/vehicles/italia.glb',
 };
-// 차종 기본 차체 (성능 모델에 realModel 이 없을 때)
-export const CLASS_DEFAULT = { OPEN: 'city-roadster', KEI: 'city-hatch', SEDAN: 'city-sedan', SUV: 'city-suv', SPORTS: 'sports-coupe' };
+// 차종 기본 차체 (성능 모델에 realModel 이 없을 때). 차는 기본 카트(OPEN · 절차형 카트) + 슈퍼카 하나뿐:
+//  은퇴한 차종(KEI · SEDAN · SUV · SPORTS)의 남은 차 · 모르는 열쇠도 슈퍼카 차체로 보인다
+export const CLASS_DEFAULT = { KEI: 'italia', SEDAN: 'italia', SUV: 'italia', SPORTS: 'italia' };
 
 // 메시 이름 → 재질 자리 · meshTag (vehicleChassis makeChassisBody 와 같은 규칙)
 const SLOTS = {

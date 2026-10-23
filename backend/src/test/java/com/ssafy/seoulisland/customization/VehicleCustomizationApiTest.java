@@ -636,7 +636,7 @@ class VehicleCustomizationApiTest {
         String vehicle = fx().baseVehicle(me);
         String defaultId = activeId(me, vehicle);
         jdbc.update("UPDATE players SET coin_balance = 100000 WHERE id = ?::uuid", me.id());
-        Res bought = fx().call(me, "POST", "/api/v1/me/vehicle-models/sports-common/purchase", null, key());
+        Res bought = fx().call(me, "POST", "/api/v1/me/vehicle-models/super-italia/purchase", null, key());
         assertThat(bought.status()).as(bought.body().toString()).isEqualTo(201);
 
         // 뒤쪽 높은 자리(오픈카 · 경차 · 세단 · SUV 차체 안, 스포츠카는 낮은 뒤 창에 가림)
@@ -655,7 +655,7 @@ class VehicleCustomizationApiTest {
 
         // 오픈카에는 장착 가능 → 스포츠카 모델 적용은 막힘 (차종 그대로)
         assertThat(activate(me, vehicle, highId, 1).status()).isEqualTo(200);
-        Res blocked = fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "sports-common"), null);
+        Res blocked = fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "super-italia"), null);
         assertThat(blocked.status()).as(blocked.body().toString()).isEqualTo(409);
         assertThat(blocked.code()).isEqualTo("CHASSIS_INCOMPATIBLE");
         assertThat(String.valueOf(blocked.body().get("message"))).contains("스포츠카").contains("1번");
@@ -664,7 +664,7 @@ class VehicleCustomizationApiTest {
 
         // 스티커 없는 기본 꾸미기로 바꾸면 스포츠카 적용 가능 → 이제 높은 별 장착은 막힘 (이유 · 차종 · 몇 번)
         assertThat(activate(me, vehicle, defaultId, 1).status()).isEqualTo(200);
-        assertThat(fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "sports-common"), null)
+        assertThat(fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "super-italia"), null)
                 .status()).isEqualTo(200);
         Res refused = activate(me, vehicle, highId, 1);
         assertThat(refused.status()).isEqualTo(409);
@@ -698,7 +698,7 @@ class VehicleCustomizationApiTest {
         assertThat(left).containsEntry("bodyClass", "SPORTS");
         // 내 차 목록에 지금 차종
         assertThat(item(fx().get(me, "/api/v1/me/assets?type=VEHICLE"), vehicle)).containsEntry("bodyClass", "SPORTS")
-                .containsEntry("grade", "COMMON").containsEntry("modelCode", "sports-common"); // 8단계: 편집기 주행 모습 · 차종 바꾸기
+                .containsEntry("grade", "ELITE").containsEntry("modelCode", "super-italia"); // 8단계: 편집기 주행 모습 · 차종 바꾸기
     }
 
     // --- 11단계: 저장 기록 · 장착 디자인 삭제 · 재시도 -------------------------------
@@ -724,13 +724,13 @@ class VehicleCustomizationApiTest {
 
         // 차종을 바꾼 뒤 저장하면 그 버전 기록에 새 차종 · 등급
         jdbc.update("UPDATE players SET coin_balance = 100000 WHERE id = ?::uuid", me.id());
-        fx().call(me, "POST", "/api/v1/me/vehicle-models/suv-rare/purchase", null, key());
-        assertThat(fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "suv-rare"), null).status()).isEqualTo(200);
+        fx().call(me, "POST", "/api/v1/me/vehicle-models/super-italia/purchase", null, key());
+        assertThat(fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "super-italia"), null).status()).isEqualTo(200);
         Map<String, Object> changed = data(vehicle);
         changed.put("bodyColor", "#00AA00");
         Res patched = fx().call(me, "PATCH", "/api/v1/customizations/" + id, Map.of("version", 1, "data", changed), null);
         assertThat((Map<String, Object>) patched.body().get("snapshot")).containsEntry("version", 2)
-                .containsEntry("bodyClass", "SUV").containsEntry("gradeCode", "RARE").containsEntry("modelCode", "suv-rare");
+                .containsEntry("bodyClass", "SPORTS").containsEntry("gradeCode", "ELITE").containsEntry("modelCode", "super-italia");
         List<Object> versions = fx().get(me, "/api/v1/customizations/" + id + "/versions").list("items");
         assertThat(versions).extracting(v -> ((Map<String, Object>) v).get("version")).containsExactly(2, 1);
         assertThat(((Map<String, Object>) versions.get(1))).containsEntry("bodyClass", "OPEN"); // 지난 기록은 그대로

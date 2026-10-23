@@ -3,8 +3,8 @@
 //
 //  준비: QA 백엔드(18080) + 개발 서버  BACKEND_PORT=18080 npx vite --port 5173  (docs/qa/vehicle-release-report.md "다시 돌리는 법")
 //  실행: node scripts/real-car-browser.mjs [--url http://localhost:5173/] [--db-container seoulisland-release-qa-pg] [--headless] [--shots ../docs/qa/screenshots]
-//   1) 받아 둔 실제 차 모델 열쇠 · 상점 차종 칸(오픈카 ~ 슈퍼카)마다 카드 · 스크린샷
-//   2) 계정 A 실버 GT · 계정 B 로쏘 V12 를 사서 입힘 → 내 차 차체가 그 모델인가
+//   1) 받아 둔 실제 차 모델 열쇠 · 상점 카드 두 장(기본 카트 · 슈퍼카) · 스크린샷
+//   2) 계정 A · B 가 슈퍼카를 사서 입힘 → 내 차 차체가 그 모델인가
 //   3) A 운전: V 부르기 → E 타기 → W 2.5초 → 움직였나
 //   4) 브라우저 두 개: 서로의 화면에 상대 차가 같은 모델로 보이나
 //   5) 래핑: 옆면 템플릿 body 마스크와 실제 차 칠하는 면(옆에서 레이)이 겹치는 비율 · 편집기 · 섬 스크린샷
@@ -107,30 +107,25 @@ const wearModel = (b, modelCode) => b.ev(`(async () => {
 const myCar = (b) => b.ev(`(() => { const c = __game.car; return { driving: c.driving, chassis: c.body?.userData?.chassis ?? null, x: c.pos.x, z: c.pos.z }; })()`);
 const remotes = (b) => b.ev(`(() => [...__game.others.list.values()].map((r) => ({ name: r.name, vehicleId: r.car?.vehicleId ?? null, realModel: r.car?.body?.userData?.chassis?.realModel ?? null })))()`);
 
-const SHOP = [['OPEN', '오픈카'], ['KEI', '경차'], ['SEDAN', '세단'], ['SUV', 'SUV'], ['SPORTS', '스포츠카'], ['SUPER', '슈퍼카']];
 
 async function shop(A) {
   const keys = await A.ev(`import('/src/game/realCars.js').then((m) => Object.keys(m.REAL_CAR_MODELS).filter((k) => m.realModelKey('SPORTS', k) === k))`);
   const want = await A.ev(`import('/src/game/realCars.js').then((m) => Object.keys(m.REAL_CAR_MODELS))`);
   out('실제 차 모델을 다 받아 둠', keys.length === want.length, { keys });
   await A.ev(`import('/src/game/ui.js').then(({ ui }) => ui.set({ garage: { tab: 'shop' } }))`);
-  await A.waitFor('document.querySelector(".vc-chip")', 15000);
-  const cards = {};
-  for (const [cls, name] of SHOP) {
-    await A.ev(`[...document.querySelectorAll('.vc-chip')].find((b) => b.textContent.trim() === '${name}')?.click()`);
-    await sleep(1000);
-    cards[cls] = await A.ev(`[...document.querySelectorAll('article')].map((a) => a.innerText.split(String.fromCharCode(10)).slice(0, 2).join(' '))`);
-    if (cls === 'SUPER') await A.shot('real-car-01-shop-super');
-  }
+  await A.waitFor('document.querySelector(".vm-card")', 15000);
+  await sleep(1000);
+  const cards = await A.ev(`[...document.querySelectorAll('.vm-card')].map((a) => a.dataset.model)`);
+  await A.shot('real-car-01-shop');
   await A.ev(`import('/src/game/ui.js').then(({ ui }) => ui.set({ garage: null }))`);
-  out('상점: 차종 칸마다 모델 카드 · 슈퍼카 칸', SHOP.every(([c]) => cards[c].length > 0), { cards });
+  out('상점: 기본 카트 · 슈퍼카 두 장', cards.join() === 'open-common,super-italia', { cards });
 }
 
 async function wearAndDrive(A, B) {
-  const a = await wearModel(A, 'super-silver-gt'), b = await wearModel(B, 'super-rosso-v12');
+  const a = await wearModel(A, 'super-italia'), b = await wearModel(B, 'super-italia');
   await sleep(1500);
   const mine = await myCar(A);
-  out('사서 입히기: A 실버 GT · B 로쏘 V12', a.applied && b.applied && mine.chassis?.realModel === 'silver-gt', { a, b, chassis: mine.chassis });
+  out('사서 입히기: A · B 슈퍼카', a.applied && b.applied && mine.chassis?.realModel === 'italia', { a, b, chassis: mine.chassis });
   await A.tap('KeyV'); await sleep(1500);
   await A.tap('KeyE'); await sleep(800);
   const before = await myCar(A);
@@ -147,7 +142,7 @@ async function twoBrowsers(A, B, cars) {
   await sleep(4000);
   const onA = await remotes(A), onB = await remotes(B);
   const seenOnA = onA.find((r) => r.vehicleId === cars.b.car), seenOnB = onB.find((r) => r.vehicleId === cars.a.car);
-  out('두 브라우저: 서로 상대 차가 같은 모델', seenOnA?.realModel === 'rosso-v12' && seenOnB?.realModel === 'silver-gt',
+  out('두 브라우저: 서로 상대 차가 같은 모델', seenOnA?.realModel === 'italia' && seenOnB?.realModel === 'italia',
     { onA, onB, screenshot: await B.shot('real-car-03-remote-on-b') });
 }
 
