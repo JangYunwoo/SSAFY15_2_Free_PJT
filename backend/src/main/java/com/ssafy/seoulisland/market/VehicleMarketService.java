@@ -70,11 +70,12 @@ public class VehicleMarketService {
 
     public VehicleMarketService(JdbcClient db,BusinessOperations operations,ObjectStorage storage,StorageProperties storageProperties,
                                 CustomizationTransfer customizations,VehicleCapacityPolicy capacity,com.ssafy.seoulisland.mail.MailService mail,
-                                @Value("${app.market.fee-bps:500}") int feeBps) {
+                                com.ssafy.seoulisland.admin.AdminGuard admins,@Value("${app.market.fee-bps:500}") int feeBps) {
         if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
-        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.capacity=capacity; this.mail=mail; this.feeBps=feeBps;
+        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.capacity=capacity; this.mail=mail; this.admins=admins; this.feeBps=feeBps;
     }
     private final com.ssafy.seoulisland.mail.MailService mail;
+    private final com.ssafy.seoulisland.admin.AdminGuard admins;
 
     private Map<String,Object> row(String sql,Object... args) {
         return db.sql(sql).params(args).query(new ColumnMapRowMapper()).optional()
@@ -296,7 +297,7 @@ public class VehicleMarketService {
     /** 관리자용 정합성 점검. 거래마다 판매 완료·소유권 이력·구매자 차감·판매자 입금이 맞아야 한다. */
     @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public Object metrics(UUID account) {
-        if(!db.sql("SELECT EXISTS(SELECT 1 FROM accounts WHERE id=? AND role='ADMIN' AND status='ACTIVE')").param(account).query(Boolean.class).single())
+        if(!admins.isActiveAdmin(account))
             throw new ApiProblem(403,"ADMIN_REQUIRED","관리자 권한이 필요합니다.");
         var r=row("""
             SELECT (SELECT count(*) FROM vehicle_listings WHERE status='ACTIVE') AS active_listings,

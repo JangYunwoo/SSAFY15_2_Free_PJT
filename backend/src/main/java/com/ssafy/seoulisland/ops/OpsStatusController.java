@@ -4,12 +4,10 @@ import java.time.Instant;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.ssafy.seoulisland.global.error.ApiV1Exception;
-import com.ssafy.seoulisland.global.error.ErrorCode;
+import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.ops.GenerationQueueInspector.QueueSnapshot;
@@ -34,22 +32,20 @@ import com.ssafy.seoulisland.ops.WorkerPresence.WorkerSeen;
 @RestController
 public class OpsStatusController {
 
-    private static final String ADMIN_SQL =
-            "SELECT EXISTS(SELECT 1 FROM accounts WHERE id = ? AND role = 'ADMIN' AND status = 'ACTIVE')";
 
     private final WorkerPresence presence;
     private final GenerationQueueInspector inspector;
     private final GenerationStats stats;
     private final OpsProperties ops;
-    private final JdbcTemplate jdbc;
+    private final AdminGuard admins;
 
     public OpsStatusController(WorkerPresence presence, GenerationQueueInspector inspector,
-            GenerationStats stats, OpsProperties ops, JdbcTemplate jdbc) {
+            GenerationStats stats, OpsProperties ops, AdminGuard admins) {
         this.presence = presence;
         this.inspector = inspector;
         this.stats = stats;
         this.ops = ops;
-        this.jdbc = jdbc;
+        this.admins = admins;
     }
 
     /**
@@ -80,9 +76,6 @@ public class OpsStatusController {
     }
 
     private void requireAdmin(PlayerPrincipal me) {
-        Boolean admin = jdbc.queryForObject(ADMIN_SQL, Boolean.class, me.accountId());
-        if (!Boolean.TRUE.equals(admin)) {
-            throw ApiV1Exception.of(ErrorCode.NOT_OWNER, "관리자만 볼 수 있습니다.");
-        }
+        admins.require(me.accountId(), "관리자만 볼 수 있습니다.");
     }
 }
