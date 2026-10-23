@@ -143,7 +143,7 @@ const drawOnCanvas = (points) => evaluate(`(() => {
 })()`);
 async function circuit() {
   await open(URL_);
-  await evaluate(`(async () => { const { prefs } = await import('/src/game/prefs.js'); prefs.set('kart.mode', 'GRAND_PRIX'); localStorage.removeItem('seoulisland.kart.circuit.v1'); })()`);
+  await evaluate(`(async () => { const { prefs } = await import('/src/game/prefs.js'); prefs.set('kart.mode', 'GRAND_PRIX'); (await import('/src/game/creations.js')).creations.clearGuest(); })()`);
   await enterKart();
   await waitFor('__game.mini.state === "countdown" && document.querySelector("#kartDrawBtn")', 15000, 20);
   await evaluate('document.querySelector("#kartDrawBtn").click()');
@@ -160,7 +160,7 @@ async function circuit() {
   await shot('circuit-built');
   await evaluate('document.querySelector(".kart-draw .btn.green").click()');
   await waitFor('__game.mini.state === "play"', 15000, 20);
-  const ui = await evaluate(`({ track: __game.mini.race.track.id, karts: __game.mini.race.karts.length, btn: document.querySelector('#kartTrackBtn')?.textContent, saved: !!localStorage.getItem('seoulisland.kart.circuit.v1') })`);
+  const ui = await evaluate(`(async () => ({ track: __game.mini.race.track.id, karts: __game.mini.race.karts.length, btn: document.querySelector('#kartTrackBtn')?.textContent, saved: (await (await import('/src/game/creations.js')).creations.list(null, 'kart-circuit')).length > 0 }))()`);
   await sleep(4000);
   await shot('circuit-racing');
   await raceDone();
@@ -176,7 +176,7 @@ async function circuit() {
 // 카메라 대신 가짜 손: 검지만 편 손으로 타원을 그림 (tests/handPen.test.js 의 랜드마크 흉내와 같은 모양)
 async function circuitHand() {
   await open(URL_);
-  await evaluate(`(async () => { const { prefs } = await import('/src/game/prefs.js'); prefs.set('kart.mode', 'GRAND_PRIX'); localStorage.removeItem('seoulisland.kart.circuit.v1'); })()`);
+  await evaluate(`(async () => { const { prefs } = await import('/src/game/prefs.js'); prefs.set('kart.mode', 'GRAND_PRIX'); (await import('/src/game/creations.js')).creations.clearGuest(); })()`);
   await enterKart();
   await waitFor('__game.mini.state === "countdown" && document.querySelector("#kartDrawBtn")', 15000, 20);
   await evaluate(`(() => {
