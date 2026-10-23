@@ -1723,9 +1723,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!autoStep) mv.normalize().multiplyScalar(walkSpeed(keys) * ACTOR * dt * (stick && !goal ? Math.max(0.35, Math.min(1, Math.hypot(stick.x, stick.y))) : 1)); // 조이스틱은 조금 밀면 천천히
       const p = player.position, ox = p.x, oz = p.z;
       const steps = movementSteps(mv.length()), dx = mv.x / steps, dz = mv.z / steps;
+      const stepOk = (nx, nz) => world.canWalk(nx, nz) && (!world.walkStepOk || world.walkStepOk(p.x, p.z, nx, nz, p.y)); // 고가 승강장: 가장자리·계단 옆면
       for (let i = 0; i < steps; i++) {
-        if (world.canWalk(p.x + dx, p.z)) p.x += dx;
-        if (world.canWalk(p.x, p.z + dz)) p.z += dz;
+        if (stepOk(p.x + dx, p.z)) p.x += dx;
+        if (stepOk(p.x, p.z + dz)) p.z += dz;
       }
       if (autoStep && navigation) {
         navigation.stuckT = Math.hypot(p.x - ox, p.z - oz) < mv.length() * 0.25 ? navigation.stuckT + dt : 0;
@@ -1738,7 +1739,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (!goal && !taxi.goal) marker.visible = false; else { const s = 1 + Math.sin(t * 8) * 0.15; marker.scale.set(s, 1, s); }
     if (!taxi.riding && !car.driving) {
-      const gy = world.groundY(player.position.x, player.position.z);
+      const gy = world.walkY ? world.walkY(player.position.x, player.position.z, player.position.y) : world.groundY(player.position.x, player.position.z); // 고가 승강장·계단 위면 그 높이
       if (airborne) {
         vy -= 26 * ACTOR * dt; player.position.y += vy * dt;
         if (player.position.y <= gy) { player.position.y = gy; vy = 0; airborne = false; sfx.step(); }

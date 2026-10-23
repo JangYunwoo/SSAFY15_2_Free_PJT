@@ -27,6 +27,10 @@ const STOP_R = 14;                     // 정류장: 실제 역에서 이 안의
 const STOP_CLEAR = 1.45;                // 승강장 판 가운데 선 ↔ 선로 중심선 최소 거리 (선로 바닥 반폭 1.1 + 승강장 반폭 0.4 - 틈)
 const STOP_OFF = 1.6;                  // 궤도 중심선 → 승강장 가운데 (궤도 바닥 반폭 1.15 + 승강장 반폭 0.4 + 틈)
 export const STAIR_RUN = 1.4;          // 고가 승강장 계단: 높이 1 당 바깥으로 나가는 길이
+export const STOP_TOP = 0.14;          // 승강장 바닥 두께 (밟는 높이 = 승강장 높이 + 이만큼)
+export const STOP_HALF_W = 0.4, STOP_HALF_L = 2.0; // 승강장 판 반폭 · 반길이
+export const STAIR_Z = -1.2, STAIR_HALF_W = 0.4;   // 고가 계단: 승강장 긴 쪽 가운데에서의 자리 · 반폭
+const STEP_UP = 0.5;                   // 걸어서 오르내릴 수 있는 높이 차 (넘으면 밑으로 지나가거나 막힘)
 const STOP_BEND = 0.35;                // 정류장 자리: 앞뒤 3칸 사이 방향이 이보다 덜 꺾인 곳 (라디안, 약 20°)
 const CURVE_STEP = 3;                  // 모서리를 둥글게 할 때 점 간격 (클수록 굽이가 완만 · 땅을 넓게 씀)
 const FAIR = 6, FAIR_ITER = 10;         // 마지막 다듬기: 앞뒤 샘플 수 · 되풀이 횟수
@@ -358,6 +362,30 @@ export function trackNear(samples) {
 export function tramJunctionAt(plan, head, trainLen, margin = 1.5) {
   const L = plan.samples.length * TRAM_STEP, wrap = (d) => ((d % L) + L) % L;
   return plan.junctions.filter((j) => { const back = wrap(head - j.s + margin); return back <= trainLen + 2 * margin; });
+}
+
+// 고가 승강장 밟는 높이: stop = { x, z, h, side, tx, tz } (tx, tz = 선로 방향) · 승강장 위면 { h, stair: false } · 계단 위면 비탈 높이 · 밖이면 null
+//  승강장 로컬: 긴 쪽 lz = 선로 방향 · lx 는 +side 쪽이 선로 · 계단은 바깥(-side)으로 h * STAIR_RUN 만큼 내려감 (tramLook.makeStop 과 같은 자리)
+export function stopSurfaceAt(stop, x, z) {
+  if (!(stop.h > 0)) return null;
+  const dx = x - stop.x, dz = z - stop.z, lx = dx * stop.tz - dz * stop.tx, lz = dx * stop.tx + dz * stop.tz, top = stop.h + STOP_TOP;
+  if (Math.abs(lx) <= STOP_HALF_W && Math.abs(lz) <= STOP_HALF_L) return { h: top, stair: false };
+  const run = stop.h * STAIR_RUN, u = -stop.side * lx - STOP_HALF_W;
+  if (u >= 0 && u <= run && Math.abs(lz - STAIR_Z) <= STAIR_HALF_W) return { h: top * (1 - u / run), stair: true };
+  return null;
+}
+// 걷는 높이: 지금 높이 y 에서 걸어 올라설 수 있는 가장 높은 면 (없으면 땅 ground) · 승강장 밑 길은 그대로 땅 높이로 지나감
+export function stopWalkY(stops, x, z, y, ground) {
+  let best = ground;
+  for (const st of stops) { const s = stopSurfaceAt(st, x, z); if (s && s.h > best && s.h <= y + STEP_UP) best = s.h; }
+  return best;
+}
+// (x, z) → (nx, nz) 로 걸어도 되는지: 승강장 가장자리에서 뛰어내리지 않음 · 땅에서 계단 옆면을 뚫고 들어가지 않음 (승강장 밑은 지나감)
+export function stopStepOk(stops, x, z, nx, nz, y, groundAt) {
+  const cur = stopWalkY(stops, x, z, y, groundAt(x, z)), next = stopWalkY(stops, nx, nz, cur, groundAt(nx, nz));
+  if (cur - next > STEP_UP) return false;
+  for (const st of stops) { const s = stopSurfaceAt(st, nx, nz); if (s?.stair && s.h > next + STEP_UP) return false; }
+  return true;
 }
 
 // 레이스 중 트램 멈춤 판정 (railway.js Railway.update 가 씀): 지금 앞·뒤가 코스 밖인데 look 칸 앞이 코스 위면 멈춤

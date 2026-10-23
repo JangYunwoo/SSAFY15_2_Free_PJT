@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { SeoulMap, LANDMARKS, T, WK, ZN } from '../src/game/seoulMap.js';
 import { STATIONS } from '../src/game/subwayStations.js';
 import { selfCrossings, DECK, CLEARANCE, PORTAL_H } from '../src/game/railPlan.js';
-import { TRAM_STEP, TRACK_OFFSET, RAIL_GAUGE, tramJunctionAt, tramHeldByRace, tramGeo } from '../src/game/tramPlan.js';
+import { TRAM_STEP, TRACK_OFFSET, RAIL_GAUGE, tramJunctionAt, tramHeldByRace, tramGeo, stopSurfaceAt, stopWalkY, stopStepOk, STOP_TOP, STAIR_RUN, STAIR_Z } from '../src/game/tramPlan.js';
 import { segDist } from '../src/game/roadData.js';
 import { RESIDENCES, residenceLotBounds } from '../src/data/residences.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
@@ -99,4 +99,22 @@ test('the tram holds before entering an active race course and runs on once it i
   assert.equal(tramHeldByRace(at, 20, 1, 6, course(14, 30), 0.1), false, 'already on the course: keeps going to clear it');
   assert.equal(tramHeldByRace(at, 10, -1, 6, course(14, 30), 0.1), false, 'running away from the course');
   assert.equal(tramHeldByRace(at, 10, 1, 6, () => false, 0.1), false, 'no race');
+});
+
+test('raised tram stops: walk up the stairs onto the platform, pass under it at ground level', () => {
+  // 선로가 +z 방향, 승강장은 선로의 -x 쪽(side = 1 이면 선로가 로컬 +x · 로컬 x = (tz, -tx) = 월드 +x) → 계단은 월드 -x 로 내려감
+  const st = { x: 0, z: 0, h: 1.5, side: 1, tx: 0, tz: 1 }, stops = [st], ground = () => 0, top = 1.5 + STOP_TOP, run = 1.5 * STAIR_RUN;
+  assert.deepEqual(stopSurfaceAt(st, 0, 1), { h: top, stair: false }, 'platform deck');
+  assert.equal(stopSurfaceAt(st, -0.4 - run / 2, STAIR_Z).h.toFixed(3), (top / 2).toFixed(3), 'stair halfway');
+  assert.equal(stopSurfaceAt(st, -0.4 - run / 2, 1.5), null, 'beside the stair');
+  assert.equal(stopSurfaceAt({ ...st, h: 0 }, 0, 0), null, 'ground-level stops are flat ground');
+  // 계단 발치에서 한 걸음씩 오르면 승강장 위
+  let x = -0.4 - run - 0.05, y = 0;
+  while (x < 0) { const nx = x + 0.05; assert.ok(stopStepOk(stops, x, STAIR_Z, nx, STAIR_Z, y, ground), `step at x=${nx.toFixed(2)}`); x = nx; y = stopWalkY(stops, x, STAIR_Z, y, 0); }
+  assert.equal(y, top, 'climbed onto the deck');
+  // 승강장 밑 땅에서는 땅 높이 그대로 · 땅에서 계단 옆면은 못 뚫음 · 승강장 가장자리에서 뛰어내리지 않음
+  assert.equal(stopWalkY(stops, 0, 1, 0, 0), 0, 'under the platform stays on the ground');
+  assert.equal(stopStepOk(stops, -0.4 - run * 0.3, STAIR_Z + 0.6, -0.4 - run * 0.3, STAIR_Z + 0.3, 0, ground), false, 'cannot walk into the stair side');
+  assert.equal(stopStepOk(stops, 0, 1, -0.45, 1, top, ground), false, 'cannot step off the deck edge');
+  assert.equal(stopStepOk(stops, 0, 1, 0, 1.2, top, ground), true, 'walks along the deck');
 });
