@@ -655,7 +655,7 @@ export class World {
     this.lampBulb = basic({ color: '#ffe7a8' });
     const dummy = new THREE.Object3D();
     this.lampMeshes = [];
-    for (const kind of ['basic', 'rose', 'hall']) {
+    for (const kind of ['basic', 'rose', 'hall', 'garden']) {
       const list = spots.filter((p) => kindOf(p) === kind);
       if (!list.length) continue;
       for (const [g, mt] of [[L[kind].body, vcMat()], [L[kind].glass, this.lampBulb]]) {
@@ -667,7 +667,7 @@ export class World {
       }
       for (const p of list) for (const [lx, ly] of L[kind].lights) {
         const c = Math.cos(p.ry || 0), sn = Math.sin(p.ry || 0);
-        this.glowSpots.push([p.x + lx * c, ly, p.z - lx * sn, kind === 'basic' ? 3.0 : 2.6, '#ffb867', [p.x, p.z]]);
+        this.glowSpots.push([p.x + lx * c, ly, p.z - lx * sn, kind === 'basic' ? 3.0 : kind === 'garden' ? 2.4 : 2.6, '#ffb867', [p.x, p.z]]);
       }
     }
   }

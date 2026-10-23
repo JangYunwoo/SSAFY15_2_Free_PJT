@@ -1,6 +1,6 @@
 // 중랑 장미공원: 위에서 보면 좌우·상하 대칭인 18×18칸 정원 (landmarkSites.js rosepark · size [9, 9] · 배율 1)
 //  가운데 둥근 분수 → 사방으로 뻗는 돌길 + 둥근 고리길 + 바깥 둘레길 · 돌길 사이 잔디 화단에 장미 덤불과 낮은 둥근 생울타리
-//  벤치는 분수를 바라보게 8개, 가로등은 돌길 교차점에 12개 (world.buildLamps 가 등 하나짜리 가로등으로 그림), 서쪽(중랑천 둑길) 입구에 장미 아치
+//  벤치는 분수를 바라보게 8개, 가로등은 돌길 교차점에 12개 (world.buildLamps 가 하얀 정원 가로등으로 그림), 서쪽(중랑천 둑길) 입구에 장미 아치
 //  좌표는 부지 가운데 기준 (x 동, z 남) · 배치는 1사분면(x ≥ 0, z ≥ 0)에서 만들어 네 방향으로 뒤집음 → 정확히 대칭 (입구 아치·생울타리 틈만 서쪽)
 //  장미·덤불·생울타리는 InstancedMesh 세 개로 묶음 (gardenStats: 삼각형 수) · 돌길은 평평한 판석 그림 한 장 (pathTexture)
 import * as THREE from 'three';
@@ -301,9 +301,9 @@ export function buildRoseGarden(ctx) {
     for (const [r, y, sy] of [[0.27, 0.62, 1.5], [0.22, 1.0, 1.5], [0.15, 1.32, 1.6], [0.08, 1.56, 1.8]]) M.sphere(r, y > 1.2 ? '#56984a' : '#4a8a40', p.x, y, p.z, 1, sy, 1);
     colC(p.x, p.z, 0.3);
   }
-  // 가로등: world.buildLamps 가 그리고 밤에 불을 켬 (자리만 넘김) · 등 하나짜리 (등 셋짜리 12개면 밤 돌길이 너무 환함)
+  // 가로등: world.buildLamps 가 하얀 정원 가로등(nature.js lampGeometries garden)으로 그리고 밤에 불을 켬 (자리만 넘김) · 등 하나짜리 (등 셋짜리 12개면 밤 돌길이 너무 환함)
   world.gardenLamps ||= [];
-  for (const p of L.lamps) world.gardenLamps.push({ x: l.x + p.x, z: l.z + p.z, ry: p.ry, kind: 'basic' });
+  for (const p of L.lamps) world.gardenLamps.push({ x: l.x + p.x, z: l.z + p.z, ry: p.ry, kind: 'garden' });
 
   // 서쪽 입구 장미 아치 (장미터널 느낌 두 겹): 짙은 녹색 철 아치 + 아치를 덮은 장미 넝쿨
   const arch = [], ARCH = '#2f4a33';
