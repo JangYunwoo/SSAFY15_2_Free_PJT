@@ -54,16 +54,24 @@ class CustomizationPostgresTest {
         human.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f","skin","#ffdcbf"),200);
         cat.call("PUT","/me/customization/profile",null,Map.of("type","cat","gender","m"),200);
         db.sql("UPDATE players SET coin_balance=5000 WHERE id=?").param(human.player).update();
-        human.buy("face_smile","face",200); human.equip("faceItem","face_smile",200);
+        human.buy("eyes_sparkle","eyes",200); human.equip("eyeItem","eyes_sparkle",200);
+        human.buy("nose_tall","nose",200); human.equip("noseItem","nose_tall",200);
+        human.buy("mouth_tongue","mouth",200); human.equip("mouthItem","mouth_tongue",200);
+        assertThat(human.state().path("look").path("eyes").asText()).isEqualTo("sparkle");
+        assertThat(human.state().path("look").path("nose").asText()).isEqualTo("tall");
         human.buy("hair_curly","hair",200); human.equip("hairItem","hair_curly",200);
         long coins=human.state().path("coins").asLong();
 
-        // 얼굴 · 머리 · 색은 무료 · 얼굴 부위를 고르면 유료 얼굴 아이템을, 머리 모양을 고르면 헤어 아이템을 벗음
+        // 얼굴 · 머리 · 색은 무료 · 눈 · 입을 고르면 그 부위 성형외과 아이템만, 머리 모양을 고르면 헤어 아이템을 벗음
         var look=human.call("PUT","/me/customization/base","face",Map.of("eyes","round","mouth","cat","skin","#d9a273"),200).path("look");
         assertThat(look.path("eyes").asText()).isEqualTo("round");
+        assertThat(look.path("mouth").asText()).isEqualTo("cat");
         assertThat(look.path("skin").asText()).isEqualTo("#d9a273");
-        assertThat(look.path("faceItem").asText("none")).isEqualTo("none");
-        assertThat(human.state().path("equipped").has("faceItem")).isFalse();
+        assertThat(look.path("nose").asText()).isEqualTo("tall");
+        var equipped=human.state().path("equipped");
+        assertThat(equipped.has("eyeItem")).isFalse();
+        assertThat(equipped.has("mouthItem")).isFalse();
+        assertThat(equipped.path("noseItem").asText()).isEqualTo("nose_tall");
         look=human.call("PUT","/me/customization/base","hair",Map.of("hairStyle","ponytail","hair","#f2d38a","shoe","#3b3b44","pants","#4a6fa5"),200).path("look");
         assertThat(look.path("hairStyle").asText()).isEqualTo("ponytail");
         assertThat(human.state().path("equipped").has("hairItem")).isFalse();
@@ -71,6 +79,9 @@ class CustomizationPostgresTest {
         // 같은 키 재전송은 처음 응답 · 없는 모양 · 바꿀 수 없는 항목 · 동물 머리 모양은 거절
         human.call("PUT","/me/customization/base","face",Map.of("eyes","round","mouth","cat","skin","#d9a273"),200);
         human.call("PUT","/me/customization/base","bad-eyes",Map.of("eyes","laser"),400);
+        // 성형외과 전용 모양은 옷장에서 공짜로 고를 수 없음
+        human.call("PUT","/me/customization/base","clinic-eyes",Map.of("eyes","sparkle"),400);
+        human.call("PUT","/me/customization/base","clinic-nose",Map.of("nose","tall"),400);
         human.call("PUT","/me/customization/base","bad-key",Map.of("top","hoodie_yellow"),400);
         human.call("PUT","/me/customization/base","bad-color",Map.of("shoe","red"),400);
         cat.call("PUT","/me/customization/base","cat-hair",Map.of("hairStyle","bob"),422);
@@ -118,8 +129,9 @@ class CustomizationPostgresTest {
             b.buy("jacket_brown","jacket",200); b.equip("top","jacket_brown",200);
             b.equip("top","none",200); assertThat(b.state().path("look").path("top").asText()).isEqualTo("tee");
             b.equip("top","hoodie_yellow",200);
-            for(var item:List.of("cap_red","glasses_round","backpack_yellow","face_smile")) b.buy(item,item,200);
-            b.equip("hat","cap_red",200); b.equip("faceAcc","glasses_round",200); b.equip("backAcc","backpack_yellow",200); b.equip("faceItem","face_smile",200);
+            for(var item:List.of("cap_red","glasses_round","backpack_yellow","eyes_heart")) b.buy(item,item,200);
+            b.equip("hat","cap_red",200); b.equip("faceAcc","glasses_round",200); b.equip("backAcc","backpack_yellow",200); b.equip("eyeItem","eyes_heart",200);
+            b.equip("noseItem","eyes_heart",422);
             b.buy("hair_curly","hair",200); b.equip("hairItem","hair_curly",i%2==0?200:422);
             b.buy("chair_wood","chair-a",200); b.buy("chair_wood","chair-b",200);
             assertThat(b.state().path("inventory").path("chair_wood").asInt()).isEqualTo(2);
