@@ -46,6 +46,8 @@ export interface TrackLayout {
   sea?: { level: number; polygon: [number, number][] };
   /** Ground kept free of OSM buildings and props for a hand-built landmark: [x, z, half size]. */
   clearings?: [number, number, number][];
+  /** World theme id (world/themes.ts) when it isn't picked by `id` — generated tracks choose one by seed. */
+  theme?: string;
 }
 
 export interface StandSpec {

@@ -9,16 +9,24 @@ import { Vehicle } from 'racing/vehicle/Vehicle';
 import { RacingLine } from 'racing/world/RacingLine';
 import { racingLineFor } from 'racing/world/RacingLineOptimizer';
 import { ProceduralTrack } from 'racing/world/Track';
-import { applyCircuitSpecifics, parseTumCsv, PIT_LANE, PIT_SIDE } from 'racing/world/TrackLayout';
+import { generateTrack } from 'racing/world/TrackGenerator';
+import { applyCircuitSpecifics, parseTumCsv, PIT_LANE, PIT_SIDE, type TrackLayout } from 'racing/world/TrackLayout';
+import type { TierId } from 'racing/tiers';
 
 declare const DATA_DIR: string;
 const CARS = 4, LAPS = Number(process.env.LAPS ?? 3), dt = 1 / 60;
 
-const layout = parseTumCsv('monza', 'Monza', readFileSync(`${DATA_DIR}/Monza.csv`, 'utf8'));
-applyCircuitSpecifics(layout);
-layout.pitSide = PIT_SIDE.monza;
-layout.pitLane = PIT_LANE.monza;
-layout.minTimeLine = (JSON.parse(readFileSync(`${DATA_DIR}/Monza_mintime.json`, 'utf8')) as { path: [number, number][] }).path;
+// SEED=123 TIER=silver: 몬차 대신 랜덤 맵 (3a).
+let layout: TrackLayout;
+if (process.env.SEED) {
+  layout = generateTrack(Number(process.env.SEED), (process.env.TIER ?? 'diamond') as TierId).layout;
+} else {
+  layout = parseTumCsv('monza', 'Monza', readFileSync(`${DATA_DIR}/Monza.csv`, 'utf8'));
+  applyCircuitSpecifics(layout);
+  layout.pitSide = PIT_SIDE.monza;
+  layout.pitLane = PIT_LANE.monza;
+  layout.minTimeLine = (JSON.parse(readFileSync(`${DATA_DIR}/Monza_mintime.json`, 'utf8')) as { path: [number, number][] }).path;
+}
 
 const physics = await PhysicsWorld.create(dt);
 const track = new ProceduralTrack(physics, layout, { treesPerKm: 0 });

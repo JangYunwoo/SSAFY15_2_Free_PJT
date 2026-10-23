@@ -175,7 +175,7 @@ export class RacingSession {
     this.renderer.shadowMap.enabled = gfx.shadows;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    const theme = themeFor(layout.id);
+    const theme = themeFor(layout.id, layout.theme);
     this.renderer.toneMappingExposure = theme.exposure;
     this.renderer.domElement.className = 'racing-canvas';
     root.append(this.renderer.domElement);
