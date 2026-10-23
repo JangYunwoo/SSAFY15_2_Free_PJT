@@ -69,7 +69,7 @@ public class SecurityConfig {
         var marketPaths=new org.springframework.security.web.util.matcher.OrRequestMatcher(
             paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"), paths.matcher("/api/v1/survival/**"), paths.matcher("/api/v1/soccer/**"),
             paths.matcher("/api/v1/me/design-applications/**"), paths.matcher("/api/v1/reports"),
-            paths.matcher("/api/v1/admin/design-versions/**"), paths.matcher("/api/v1/admin/players/**"), paths.matcher("/api/v1/admin/race-seasons/**"),
+            paths.matcher("/api/v1/admin/**"),
             paths.matcher("/api/v1/property-visits"),
             paths.matcher("/api/v1/spaces/{spaceId}/invitations"), paths.matcher("/api/v1/me/properties/{propertyId}/build"));
         http
