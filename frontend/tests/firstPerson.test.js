@@ -44,3 +44,8 @@ test('wheel zooms, then pushes into first person, and back out', () => {
   assert.deepEqual(wheelView({ fp: true, dist: 3.5, push: 0 }, -500, range), { fp: true, dist: 3.5, push: 0 });
   assert.deepEqual(wheelView({ fp: true, dist: 3.5, push: 0 }, 5, range), { fp: false, dist: 3.5, push: 0 });
 });
+
+test('first-person eye matches the drawn eyes of the resident', async () => {
+  const { EYE_HEIGHT } = await import('../src/game/character.js');
+  assert.ok(Math.abs(FP_EYE - EYE_HEIGHT) < 0.01, `FP_EYE ${FP_EYE} · 그려진 눈 ${EYE_HEIGHT.toFixed(3)}`);
+});

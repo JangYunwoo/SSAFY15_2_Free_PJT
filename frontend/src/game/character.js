@@ -310,6 +310,8 @@ function faceAt(g, x, y, draw, k = 1) {
 }
 // 눈·눈썹 자리: 모양별 좌표(옛 얼굴 기준)를 서로 더 넓게 · 조금 아래로 · 크게 옮겨 그림
 const EYE = { spread: 1.18, drop: -0.3, k: 1.3 };
+// 사람 주민의 그려진 눈 높이 (m, 키 1.7 기준 · 콩알 눈 가운데) → 1인칭 눈높이 FP_EYE 가 이 값을 따라야 함 (tests/firstPerson.test.js)
+export const EYE_HEIGHT = (() => { const P = PROP.human; return (P.head + (P.hc - 0.45 + EYE.drop) * P.headK) * (1.7 / P.headTop); })();
 
 const LASH = '#24150e', TAU = Math.PI * 2, PI = Math.PI;
 function drawFace(g, look, closed) {
