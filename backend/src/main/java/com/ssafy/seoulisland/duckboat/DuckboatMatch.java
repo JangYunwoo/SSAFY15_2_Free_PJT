@@ -15,7 +15,7 @@ final class DuckboatMatch {
     final UUID id=UUID.randomUUID(); final String name; final int capacity; final long created; final Random random;
     final Map<UUID,Player> players=new LinkedHashMap<>();
     UUID host; String phase="waiting"; long fillAt,startsAt,endsAt,finishedAt,lastTick; int seed,humansAtStart,rosterVersion,eventId;
-    DuckboatRace race; List<Map<String,Object>> results=List.of();
+    DuckboatRace race; List<Map<String,Object>> results=List.of(); boolean settled; // settled: 결과 저장·보상을 한 번 했는지 (DuckboatResults)
     static final class Player {
         final UUID id; final String name; final JsonNode look;
         String socket; boolean left,bot; int boat=-1; long detachedAt,seq=-1; final ArrayDeque<Long> recent=new ArrayDeque<>();
