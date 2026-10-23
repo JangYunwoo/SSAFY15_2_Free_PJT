@@ -1,10 +1,10 @@
 // ============================================================
-//  🌱 농장 빌딩 한 층 = 하늘이 트인 야외 테라스 (섬과 같은 시점 · 카메라가 따라옴)
+//  🌱 농장 빌딩 한 층 = 하늘이 트인 야외 테라스 (다른 건물 안과 같은 따라가기 카메라 · C 테라스 전체 보기)
 //  - 배치: farmTowerLayout.js — 텃밭 16개(4 × 4, 각 최대 12칸) · 흙길 · 북쪽 엘리베이터 건물
 //  - 1층: 잔디 마당이 섬까지 이어지고 남쪽 출입문으로 나감 · 2층부터: 난간 너머로 아래 바다 · 섬이 보임 (나가려면 엘리베이터로 1층)
 //  - 남의 텃밭은 이름표와 작물 모형만 (E 없음) · 내 텃밭 칸 앞 E → FarmField.interact (engine.interactInside)
 //  - 데이터: 들어올 때 서버 /me/farm-lots?floor=N (setLots) · 내 텃밭이 바뀌면 FarmField 데이터로 다시 그림 (syncMine)
-//  - Interior(주민 · 이동 · E 대상 고르기)를 그대로 쓰고, 방(buildRoom) · 문 발판(buildEntrance) · 카메라 · 걷는 범위만 바꾼다
+//  - Interior(주민 · 이동 · E 대상 고르기 · 카메라)를 그대로 쓰고, 방(buildRoom) · 문 발판(buildEntrance) · 카메라 범위 · 걷는 범위만 바꾼다
 // ============================================================
 import * as THREE from 'three';
 import { Interior, SHOP_INFO } from './interior.js';
@@ -181,10 +181,22 @@ export class FarmTowerInterior extends Interior {
 
   movePlayer(dx, dz) { super.movePlayer(dx * WALK, dz * WALK); }
 
-  // 섬과 같은 3인칭 시점: 뒤쪽 위에서 주민을 따라감 (CAM_DIST 14 · pitch 0.55, 실내 단위)
-  cameraPose(p) {
-    const dist = 14, pitch = 0.55;
-    return { position: [p.x, p.y + 0.7 + Math.sin(pitch) * dist, p.z + Math.cos(pitch) * dist], target: [p.x, p.y + 0.7, p.z] };
+  // 카메라: 다른 건물 안과 같은 따라가기 (드래그 · 휠 · F 1인칭) · C 는 테라스 전체 보기 (cameraPose)
+  get followCamera() { return true; }
+  // 하늘이 트인 테라스라 옆·뒤·위로 넉넉히 · 남쪽(출입문 쪽)은 더 멀리
+  cameraRoom() {
+    const T = TERRACE;
+    return { halfX: Math.max(-T.x0, T.x1), halfZ: Math.max(-T.z0, T.z1), wallH: 4.2, above: 12, front: 12, margin: 6 };
+  }
+  // 카메라가 엘리베이터 건물 앞면보다 북쪽으로 가면 건물(벽 · 지붕 · 문 · 간판)과 뒤 난간을 반투명
+  cameraWalls() {
+    const E = ELEVATOR;
+    return [{ id: 'elevator', axis: 'z', at: E.z1, out: -1, slab: [E.z0 - 0.4, E.z1 + 0.2] }];
+  }
+  // C 테라스 전체 보기: 남쪽 위에서 텃밭 16개가 다 보이게 (세로 화면은 더 물러남)
+  cameraPose() {
+    const fit = Math.max(1, 1.6 / Math.max(this.camera.aspect, 0.35));
+    return { position: [0, 30 * fit, 33 * fit], target: [0, 0, -1] };
   }
 
   // ---------- 텃밭 ----------
@@ -232,13 +244,13 @@ export class FarmTowerInterior extends Interior {
     p.mesh.material = toonMat({ map: signTexture(text, { w: 170, h: 36, size: 17, bg: mine ? '#7fb24a' : '#fff6dc', fg: mine ? '#ffffff' : '#5a4a3a' }) });
   }
 
-  update(dt, t, keys, busy, mirror) {
+  update(dt, t, keys, busy, mirror, stick) {
     animateMarkers(this.markers, t);
     if ((this.labelT += dt) > 0.5) {
       this.labelT = 0;
       const now = this.now();
       for (const s of this.spots) if (s.kind === 'farmPlot') s.label = plotPrompt(s.plot, now);
     }
-    return super.update(dt, t, keys, busy, mirror);
+    return super.update(dt, t, keys, busy, mirror, stick); // stick: 모바일 조이스틱
   }
 }
