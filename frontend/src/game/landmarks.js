@@ -16,6 +16,7 @@ import { buildGocheokDome } from './gocheokDome.js';
 import { createBaseball } from './minigames/baseball.js';
 import { hanokHouse } from './hanokHouse.js';
 import { SEBIT_ISLANDS, SEBIT_WALKS, sebitParts, sebitWalkArea, floatingBoatBlocks, onIsland } from './floatingIslands.js';
+import { FOUNTAIN_RAINBOW } from './glowSpots.js';
 
 const RED = '#a8322d', DAN = '#3d8a6e', GIWA = '#4a4f58', STONE = '#c9c1b2', STONE2 = '#b3ab9b', WHITE = '#f1ece2';
 let VC; // 공용 정점색 재질
@@ -862,7 +863,7 @@ const B = {
   // ── 서초구: 세빛섬 (반포대교 남단 서쪽 강가에 떠 있는 섬 세 개 · floatingIslands.js) ── 칸은 물 그대로 · 섬·다리는 걷는 판 (walkRects)
   //  세빛섬(반포대교 쪽) · 솔빛섬(작은 섬, 북서) · 가빛섬(가장 큰 섬, 남서) 을 보행 다리로 잇고, 세빛섬·가빛섬에서 강둑으로 · 출입구(l.door)는 세빛섬 다리 끝 강둑
   //  배는 섬·다리에 부딪힘 (world.bridgePiers 에 둥근 범위로) · scale 1.0 이라 좌표는 랜드마크 가운데 기준 월드 칸
-  sebitseom({ M, colC, sign, world, l }) {
+  sebitseom({ M, colC, sign, world, l, add }) {
     const RAIL = '#ffffff', WOOD = '#c98a50', PONTOON = '#8d99a6', DECK = '#e9edf1';
     const len = (w) => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
     // 다리가 섬 가장자리를 지나는 자리 (난간을 비움)
@@ -893,7 +894,12 @@ const B = {
       M.box(w.hw * 2, 0.1, L, WOOD, cx, -0.06, cz, ry);
       for (const side of [-1, 1]) {
         const ox = -uz * side * w.hw, oz = ux * side * w.hw;
-        M.box(0.05, 0.05, L, RAIL, cx + ox, 0.32, cz + oz, ry);
+        // 위 난간은 물 위 부분만 (섬 위로 건너가지 않게 · 섬 가장자리 난간에서 끊김)
+        const at = (d) => [w.a[0] + ux * d + ox, w.a[1] + uz * d + oz], wet = (d) => !SEBIT_ISLANDS.some((i) => onIsland(i, ...at(d), 0.06));
+        let d0 = 0, d1 = L;
+        while (d0 < L && !wet(d0)) d0 += 0.02;
+        while (d1 > d0 && !wet(d1)) d1 -= 0.02;
+        if (d1 > d0) { const [x0, z0] = at(d0), [x1, z1] = at(d1); M.box(0.05, 0.05, d1 - d0, RAIL, (x0 + x1) / 2, 0.32, (z0 + z1) / 2, ry); }
         for (let d = 0; d <= L + 1e-6; d += L / Math.max(2, Math.round(L / 1.2))) {
           const x = w.a[0] + ux * d + ox, z = w.a[1] + uz * d + oz;
           if (SEBIT_ISLANDS.some((i) => onIsland(i, x, z, -0.05))) continue;
@@ -904,6 +910,8 @@ const B = {
     // 유리 건물: 가빛섬이 가장 크고 솔빛섬이 가장 작음 (다리가 들어오는 쪽은 비움)
     const g = new THREE.SphereGeometry(1, 8, 4).toNonIndexed();
     const [sebit, solbit, gabit] = SEBIT_ISLANDS;
+    const glowMat = () => { const m = basic({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }); m.defines = { NO_GRADE: '' }; return m; };
+    const lights = { push(mesh, at) { if (at) { mesh.position.set(at.x, at.y, at.z); mesh.scale.set(at.sx, at.sy, at.sz); mesh.rotation.y = 0.3; } mesh.visible = false; (world.sebitLights ||= []).push({ m: mesh.material, mesh, ph: world.sebitLights.length * 0.17 }); } };
     for (const [i, dx, dz, r, h, rz, c] of [
       [sebit, 0.2, -0.4, 1.0, 1.15, 0.85, '#b8e3f2'], [sebit, 1.4, -0.45, 0.5, 0.65, 0.45, '#cfeef8'],
       [solbit, -0.35, -0.25, 0.55, 0.75, 0.5, '#cfeef8'],
@@ -912,7 +920,14 @@ const B = {
       M.geom(g, c, i.x + dx, 0, i.z + dz, 0.3, r, h, rz);
       M.cyl(1, 1, 0.08, '#d6d8dc', i.x + dx, 0.04, i.z + dz, 12, r * 1.02, rz * 1.02);
       for (let o = -(rz - r * 0.9); o <= rz - r * 0.9 + 1e-6; o += Math.max(0.3, rz - r * 0.9)) colC(i.x + dx, i.z + dz + o, Math.min(r, rz) + 0.05);
+      lights.push(add(new THREE.Mesh(g, glowMat())), { x: i.x + dx, y: 0, z: i.z + dz, sx: r * 1.03, sy: h * 1.03, sz: rz * 1.03 });
     }
+    // 밤 불빛 (달빛무지개분수처럼): 유리 건물이 무지개색으로 빛나고 섬 가장자리에 무지개 띠 · 물 위 빛 고임 (World.update 가 노을에 맞춰 켬)
+    SEBIT_ISLANDS.forEach((i, n) => {
+      const pts = Array.from({ length: 40 }, (_, k) => new THREE.Vector3(i.x + Math.cos((k / 40) * Math.PI * 2) * (i.rx - 0.02), 0.02, i.z + Math.sin((k / 40) * Math.PI * 2) * (i.rz - 0.02)));
+      lights.push(add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 60, 0.045, 5, true), glowMat())), null);
+      world.glowSpots?.push([l.x + i.x, 1.2, l.z + i.z, Math.max(i.rx, i.rz) + 1.4, FOUNTAIN_RAINBOW[(n * 2) % FOUNTAIN_RAINBOW.length], [l.x + i.x, l.z + i.z]]);
+    });
     // 걷는 판·배 충돌 (월드 좌표)
     const parts = sebitParts(l);
     world.walkRects.push(sebitWalkArea(parts));
