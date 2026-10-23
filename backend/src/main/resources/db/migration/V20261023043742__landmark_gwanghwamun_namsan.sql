@@ -1,6 +1,6 @@
 -- landmark_gwanghwamun_namsan
 -- 광화문광장 앞을 비우고 넓힘 (frontend src/data/landmarkSites.js · 2호선 북쪽 구간을 시청 남쪽으로 옮기면서)
---  광화문광장 15×12칸 · N서울타워·남산 이태원 쪽 (4.5, 19) · 숭례문 1칸 남쪽 · 명동 동쪽으로 (폭 5.5칸, 출입구 북쪽)
+--  광화문광장 15×12칸 · N서울타워·남산 이태원 쪽 (4.5, 19) · 숭례문 1칸 남쪽 · 명동 2호선 철길 남쪽으로
 --  서버에 좌표로 저장된 이야기 퀘스트 목표 4곳과 해치 안내원 NPC만 새 자리로. 기존 UUID와 진행·보상 기록은 그대로 둔다.
 --  모두 code 로 찾아 바꾸는 UPDATE 라 없는 code 는 아무 행도 안 바꾸고 넘어간다 (새 행을 만들지 않음).
 --  협동 공사 현장 좌표는 DB 가 아니라 application.yml app.coop.sites 'gwanghwa-site' (중랑구 106, -34) 에서 같이 바꿈.
@@ -12,7 +12,7 @@ SET position=jsonb_build_object('x',t.x,'y',0,'z',t.z)
 FROM (VALUES
  ('GWANGHWAMUN','gwanghwamun',0.5,1.3),
  ('SUNGNYEMUN','sungnyemun',-0.5,6.4),
- ('MYEONGDONG','myeongdong',11.75,-7.3),
+ ('MYEONGDONG','myeongdong',18,13.3),
  ('NAMSAN','namsan',-2,19)
 ) AS t(code,landmark_id,x,z)
 WHERE c.code=t.code;
