@@ -233,7 +233,7 @@ export class SeoulMap {
   paintRoseTunnel(roads) {
     const L = LANDMARKS.find((l) => l.id === 'rosepark');
     const plan = (this.roseTunnel = roseTunnelPlan(roads, LANDMARKS.filter((l) => !l.inRiver && !l.island), [L.x + L.door[0], L.z + L.door[1]]));
-    const xs = [...plan.spine, ...plan.spur].map((p) => p.x), zs = [...plan.spine, ...plan.spur].map((p) => p.z);
+    const pts = [...plan.spine, ...plan.spur].map((p) => [p.x, p.z]).concat(...(plan.walks || []).map((w) => w.pts)), xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
     this.each(Math.min(...xs) - 2, Math.max(...xs) + 2, Math.min(...zs) - 2, Math.max(...zs) + 2, (k, x, z) => {
       if (this.tile[k] === T.GRASS && !this.roadClass[k] && this.zone[k] === ZN.NONE && onRoseTunnel(plan, x, z)) this.zone[k] = ZN.LANDMARK;
     });

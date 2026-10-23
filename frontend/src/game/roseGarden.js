@@ -1,7 +1,9 @@
 // 중랑 장미공원: 위에서 보면 좌우·상하 대칭인 18×18칸 정원 (landmarkSites.js rosepark · size [9, 9] · 배율 1)
 //  가운데 둥근 분수 → 사방으로 뻗는 돌길 + 둥근 고리길 + 바깥 둘레길 · 돌길 사이 잔디 화단에 장미 덤불과 낮은 둥근 생울타리
-//  벤치는 분수를 바라보게 8개, 가로등은 돌길 교차점에 12개 (world.buildLamps 가 하얀 정원 가로등으로 그림), 서쪽(중랑천 둑길) 입구에 장미 아치
-//  좌표는 부지 가운데 기준 (x 동, z 남) · 배치는 1사분면(x ≥ 0, z ≥ 0)에서 만들어 네 방향으로 뒤집음 → 정확히 대칭 (입구 아치·생울타리 틈만 서쪽)
+//  벤치는 분수를 바라보게 8개, 가로등은 돌길 교차점에 12개 (world.buildLamps 가 하얀 정원 가로등으로 그림)
+//  출입구는 네 변 가운데 (사방 돌길과 일직선 · 문 없이 생울타리가 끊김) · 서쪽(장미터널 T자 가지가 들어오는 쪽)만 장미 아치
+//  바깥 생울타리는 막힘 (걷기·점프 모두 · 충돌체) · 공원 밖 둘레 돌길이 네 출입구를 잇고 장미터널·화랑대로 이어짐 (roseTunnelPlan.js walks)
+//  좌표는 부지 가운데 기준 (x 동, z 남) · 배치는 1사분면(x ≥ 0, z ≥ 0)에서 만들어 네 방향으로 뒤집음 → 정확히 대칭 (서쪽 장미 아치만 하나)
 //  장미·덤불·생울타리는 InstancedMesh 세 개로 묶음 (gardenStats: 삼각형 수) · 돌길은 평평한 판석 그림 한 장 (pathTexture)
 import * as THREE from 'three';
 import { basic, toonMat, soft } from './toon.js';
@@ -14,7 +16,7 @@ export const GARDEN = Object.freeze({
   half: 9,            // 부지 반폭 (칸)
   ring: [7.0, 8.0],   // 바깥 둘레길 (가운데에서 안쪽·바깥쪽 끝까지)
   hedge: 8.55,        // 바깥 생울타리 줄
-  gate: 1.3,          // 서쪽 입구: 생울타리 틈 반폭
+  gate: 1.3,          // 출입구 (네 변 가운데): 생울타리 틈 반폭
   plaza: 3.0,         // 분수 광장 반지름
   basin: 1.62,        // 분수 수반 바깥 반지름
   loop: [4.55, 5.45], // 둥근 고리길
@@ -24,11 +26,11 @@ export const GARDEN = Object.freeze({
 const G = GARDEN;
 const EDGE = 0.22; // 생울타리 줄: 돌길 끝에서 화단 안쪽으로
 
-// 돌을 깐 자리인지 (광장·고리길·사방 돌길·둘레길·벤치 자리·서쪽 입구)
+// 돌을 깐 자리인지 (광장·고리길·사방 돌길·둘레길·벤치 자리·네 출입구)
 export function paved(x, z) {
   const ax = Math.abs(x), az = Math.abs(z), m = Math.max(ax, az), r = Math.hypot(x, z);
   if (m > G.half) return false;
-  if (x <= -G.ring[1] && az < G.cross) return true;              // 서쪽 입구 (둘레길 → 부지 끝)
+  if (m > G.ring[1] && Math.min(ax, az) < G.cross) return true;  // 네 출입구 (둘레길 → 부지 끝 · 사방 돌길과 일직선)
   if (m > G.ring[1]) return false;
   if (m >= G.ring[0]) return true;                                // 둘레길
   if (r <= G.plaza) return true;
@@ -64,7 +66,7 @@ export function gardenLayout() {
   const d1 = 2.55 / Math.SQRT2, d2 = 5.95 / Math.SQRT2;
   const benches = mirror4([{ x: d1, z: d1 }, { x: d2, z: d2 }].map((p) => ({ ...p, ry: Math.atan2(-p.x, -p.z) })));
   // 가로등: 사방 돌길이 고리길과 만나는 모퉁이 8개 + 둘레길 네 모서리 (팔이 돌길과 나란히)
-  const lamps = mirror4([{ x: 1.15, z: 5.95, ry: Math.PI / 2 }, { x: 5.95, z: 1.15, ry: 0 }, { x: 7.5, z: 7.5, ry: Math.PI / 4 }]);
+  const lamps = mirror4([{ x: 1.15, z: 5.95, ry: Math.PI / 2 }, { x: 5.95, z: 1.15, ry: 0 }, { x: 7.25, z: 7.25, ry: Math.PI / 4 }]);
   // 화분 침엽수: 바깥 화단 네 모서리
   const conifers = mirror4([{ x: 6.2, z: 6.2 }]);
   const keepOut = [...lamps.map((p) => [p.x, p.z, 0.42]), ...conifers.map((p) => [p.x, p.z, 0.55])];
@@ -89,12 +91,12 @@ export function gardenLayout() {
   }
   const hedges = mirror4(edging);
 
-  // 장미 덤불: 화단 안 0.46칸 간격 (자리마다 조금씩 흔듦) · 생울타리·등·나무에서 떨어진 자리
+  // 장미 덤불: 화단을 빽빽하게 (BUSH_GAP 칸 엇갈린 격자 · 자리마다 조금씩 흔듦) · 생울타리·등·나무에서 떨어진 자리
   const bushes = [];
-  for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) {
-    const x = 0.23 + i * 0.46 + (hash(i, j, 1) - 0.5) * 0.12, z = 0.23 + j * 0.46 + (hash(i, j, 2) - 0.5) * 0.12;
-    if (![[0, 0], [0.24, 0], [-0.24, 0], [0, 0.24], [0, -0.24]].every(([dx, dz]) => bed(x + dx, z + dz))) continue;
-    if (!clear(x, z, 0.08) || edging.some((e) => Math.hypot(e.x - x, e.z - z) < 0.3)) continue;
+  for (let j = 0; j < 24; j++) for (let i = 0; i < 24; i++) {
+    const x = 0.17 + i * BUSH_GAP + (j % 2) * BUSH_GAP * 0.5 + (hash(i, j, 1) - 0.5) * 0.06, z = 0.17 + j * BUSH_GAP * 0.87 + (hash(i, j, 2) - 0.5) * 0.06;
+    if (![[0, 0], [0.16, 0], [-0.16, 0], [0, 0.16], [0, -0.16]].every(([dx, dz]) => bed(x + dx, z + dz))) continue;
+    if (!clear(x, z, 0.02) || edging.some((e) => Math.hypot(e.x - x, e.z - z) < 0.24)) continue;
     bushes.push({ x, z, s: 0.85 + hash(x, z, 3) * 0.3, color: roseColor(hash(x, z, 4), hash(x, z, 5)) });
   }
   const roses = mirror4(bushes);
@@ -162,11 +164,11 @@ function roseBloom(outer = 20, inner = 8) {
 let SHAPES = null;
 export function gardenShapes() {
   if (SHAPES) return SHAPES;
-  const bush = leafBall(40, 0.62, soft('#2f6e30'), soft('#5aa84a'), 1.3).scale(1, 0.85, 1); // 장미 덤불
+  const bush = leafBall(26, 0.7, soft('#2f6e30'), soft('#5aa84a'), 1.3).scale(1, 0.85, 1); // 장미 덤불 (빽빽해서 서로 가려 잎을 줄임)
   const hedge = leafBall(20, 0.72, soft('#3a7d36'), soft('#7cc35e'), 4.1);                  // 생울타리 한 덩이 (밝은 초록)
   // 장미터널용 (50칸 넘게 이어져 수가 많음): 잎·꽃잎을 조금 덜 나눈 가벼운 모양
   const vine = leafBall(22, 0.72, soft('#2f6e30'), soft('#5aa84a'), 2.7), roseLite = roseBloom(12, 6);
-  return (SHAPES = { bush, hedge, rose: roseBloom(), vine, roseLite });
+  return (SHAPES = { bush, hedge, rose: roseBloom(16, 8), vine, roseLite });
 }
 const tris = (g) => g.attributes.position.count / 3;
 // 삼각형 수 (InstancedMesh 별 · 합계 · 돌길은 판 하나)
@@ -176,17 +178,18 @@ export function gardenStats() {
   const parts = { roses: roses * tris(S.rose), bushes: bushes * tris(S.bush), hedges: hedges * tris(S.hedge), path: 2 * (4 * G.half) ** 2 };
   return { counts: { roses, bushes, hedges, benches: L.benches.length, lamps: L.lamps.length }, tris: parts, total: Object.values(parts).reduce((a, b) => a + b, 0) };
 }
-const BLOOMS = 3; // 덤불 하나에 핀 장미
+const BLOOMS = 2; // 덤불 하나에 핀 장미 (덤불이 빽빽해서 두 송이면 화단이 꽃으로 덮임)
+const BUSH_GAP = 0.34; // 화단 장미 덤불 간격 (칸) · 덤불 반지름(약 0.27)보다 좁아 서로 겹쳐 빽빽함
 const ARCH_CLUMPS = 2 * (4 + 6) + 4, ARCH_BLOOMS = 4; // 입구 아치 넝쿨 덩어리 (아치 둘 × (기둥 4 + 반원 6) + 발치 4) · 덩어리마다 장미
 
-// 바깥 생울타리 (부지 둘레 · 서쪽 입구 틈)
+// 바깥 생울타리 (부지 둘레 · 네 변 가운데 출입구 틈)
 export function borderHedge() {
   const out = [], seen = new Set(), n = Math.round((2 * G.hedge) / 0.3);
   for (let i = 0; i <= n; i++) {
     const u = -G.hedge + (2 * G.hedge * i) / n;
     for (const [x, z] of [[u, -G.hedge], [u, G.hedge], [G.hedge, u], [-G.hedge, u]]) {
       const key = `${x.toFixed(3)},${z.toFixed(3)}`;
-      if ((x === -G.hedge && Math.abs(z) < G.gate) || seen.has(key)) continue; // 서쪽 입구 틈 · 모서리는 한 번만
+      if (Math.min(Math.abs(x), Math.abs(z)) < G.gate || seen.has(key)) continue; // 출입구 틈 · 모서리는 한 번만
       seen.add(key); out.push({ x, z, s: 1 + hash(x, z, 9) * 0.15 });
     }
   }
@@ -299,6 +302,12 @@ export function buildRoseGarden(ctx) {
     }
     colC(b.x, b.z, 0.34);
   }
+  // 바깥 생울타리는 막힘 (걷기·점프 모두 같은 판정 · 출입구 틈만 열림): 변마다 틈 양쪽 두 토막
+  const HH = 0.3; // 생울타리 두께 반
+  for (const s of [-1, 1]) for (const [a, b] of [[-G.hedge - HH, -G.gate], [G.gate, G.hedge + HH]]) {
+    ctx.col(a, b, s * G.hedge - HH, s * G.hedge + HH);
+    ctx.col(s * G.hedge - HH, s * G.hedge + HH, a, b);
+  }
   // 화분 침엽수 (바깥 화단 모서리)
   for (const p of L.conifers) {
     M.geom(new THREE.LatheGeometry([[0.01, 0], [0.18, 0], [0.24, 0.3], [0.27, 0.34], [0.01, 0.34]].map(([x, y]) => new THREE.Vector2(x, y)), 16), '#c9774b', p.x, 0, p.z);
@@ -348,10 +357,10 @@ export function buildRoseGarden(ctx) {
   // 장미 송이: 덤불 위쪽 둘레에 BLOOMS 송이씩 · 아치 넝쿨엔 바깥을 보게 ARCH_BLOOMS 송이씩
   inst(S.rose, L.roses.length * BLOOMS + arch.length * ARCH_BLOOMS, (put) => {
     for (const r of L.roses) for (let k = 0; k < BLOOMS; k++) {
-      const a = k * 2.1 + hash(r.x, r.z, 11) * 6, e = 0.6 + hash(r.x, r.z, k + 12) * 0.7, R = 0.27 * r.s, H = 0.3 * r.s;
+      const a = k * Math.PI + hash(r.x, r.z, 11) * 6, e = 0.6 + hash(r.x, r.z, k + 12) * 0.7, R = 0.27 * r.s, H = 0.3 * r.s;
       const x = r.x + Math.cos(a) * Math.cos(e) * R * 0.8, y = H * (0.95 + Math.sin(e) * 0.8), z = r.z + Math.sin(a) * Math.cos(e) * R * 0.8;
       _q.setFromUnitVectors(UP, _v.set(Math.cos(a) * Math.cos(e), Math.sin(e) + 1.3, Math.sin(a) * Math.cos(e)).normalize()); // 거의 위를 보고 살짝 바깥으로
-      put(m4.compose(_v.set(x, y, z), _q, sc.setScalar(0.1 * (0.9 + hash(r.x, r.z, k + 20) * 0.25))), _c.set(k === 2 && hash(r.x, r.z, 30) < 0.25 ? ROSE_COLORS.white[0] : r.color));
+      put(m4.compose(_v.set(x, y, z), _q, sc.setScalar(0.115 * (0.9 + hash(r.x, r.z, k + 20) * 0.25))), _c.set(k === 1 && hash(r.x, r.z, 30) < 0.12 ? ROSE_COLORS.white[0] : r.color));
     }
     let n = 0;
     for (const a of arch) for (let k = 0; k < ARCH_BLOOMS; k++) {
@@ -390,8 +399,8 @@ export function tunnelStats(plan) {
   return { arches: tunnelArches(plan).length, clumps: n, roses: n * VINE_BLOOMS, tris: n * (tris(S.vine) + VINE_BLOOMS * tris(S.roseLite)) };
 }
 // 터널 바닥 판석 띠 그림 (가로 1칸 × 세로 터널 폭 · 가로로 이어 붙임 · 양쪽 끝은 경계석)
-function stripTexture() {
-  const W = 256, Hh = 512, c = document.createElement('canvas'); c.width = W; c.height = Hh;
+function stripTexture(width = 2) {
+  const W = 256, Hh = Math.round(256 * width), c = document.createElement('canvas'); c.width = W; c.height = Hh;
   const ctx = c.getContext('2d'), px = W; // 1칸 = 256px
   ctx.fillStyle = '#a59d90'; ctx.fillRect(0, 0, W, Hh);
   const rowH = 0.34 * px, widths = [0.34, 0.5, 0.66].map((w) => w * px);
@@ -425,27 +434,30 @@ export function buildRoseTunnel(world, plan) {
   const frame = M.build(vcMat()); frame.userData.c = [plan.junction.x, plan.junction.z]; world.scene.add(frame);
   // 바닥 판석 띠: 이어진 아치끼리 한 띠 (반 칸씩 앞뒤로 늘림)
   if (typeof document !== 'undefined') {
-    const tex = stripTexture(), mat = toonMat({ map: tex });
-    const runs = [], cur = [];
-    const flush = () => { if (cur.length) runs.push(cur.splice(0)); };
-    for (const p of plan.spine) { if (p.pave) cur.push(p); else flush(); }
-    flush(); runs.push(plan.spur);
-    for (const run of runs) {
-      if (!run.length) continue;
-      const first = run[0], last = run.at(-1), ext = ROSE_TUNNEL.step / 2;
-      const pts = [{ ...first, x: first.x - first.tx * ext, z: first.z - first.tz * ext }, ...run, { ...last, x: last.x + last.tx * ext, z: last.z + last.tz * ext }];
-      const pos = [], uv = [], idx = []; let s = 0;
-      pts.forEach((p, i) => {
-        if (i) s += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
-        const sx = -p.tz, sz = p.tx;
-        pos.push(p.x - sx * H, 0.036, p.z - sz * H, p.x + sx * H, 0.036, p.z + sz * H); uv.push(s, 1, s, 0);
-        if (i) { const b = i * 2; idx.push(b - 2, b, b - 1, b - 1, b, b + 1); }
-      });
+    const mats = new Map(), matOf = (w) => { if (!mats.has(w)) mats.set(w, toonMat({ map: stripTexture(w) })); return mats.get(w); };
+    const ribbon = (pts, half, closed, y) => {
+      const P = closed ? [...pts, pts[0], pts[1]] : pts, pos = [], uv = [], idx = []; let s = 0;
+      const n = P.length - (closed ? 1 : 0);
+      for (let i = 0; i < n; i++) {
+        const p = P[i], a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)];
+        const d1 = i ? [p[0] - a[0], p[1] - a[1]] : [b[0] - p[0], b[1] - p[1]], d2 = i < P.length - 1 ? [b[0] - p[0], b[1] - p[1]] : d1;
+        const l1 = Math.hypot(...d1), l2 = Math.hypot(...d2), n1 = [-d1[1] / l1, d1[0] / l1], n2 = [-d2[1] / l2, d2[0] / l2];
+        const m = [n1[0] + n2[0], n1[1] + n2[1]], ml = Math.hypot(...m), k = half / Math.max(0.35, (m[0] * n1[0] + m[1] * n1[1]) / ml); // 꺾인 곳은 맞붙임
+        const ox = (m[0] / ml) * k, oz = (m[1] / ml) * k;
+        if (i) s += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]);
+        pos.push(p[0] - ox, y, p[1] - oz, p[0] + ox, y, p[1] + oz); uv.push(s, 1, s, 0);
+        if (i) { const q = i * 2; idx.push(q - 2, q, q - 1, q - 1, q, q + 1); }
+      }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
       if (geo.attributes.normal.getY(0) < 0) { idx.reverse(); geo.setIndex(idx); geo.computeVertexNormals(); } // 위를 보게
-      const strip = new THREE.Mesh(geo, mat); strip.receiveShadow = true; world.scene.add(strip);
-    }
+      const strip = new THREE.Mesh(geo, matOf(Math.round(half * 20) / 10)); strip.receiveShadow = true; world.scene.add(strip);
+    };
+    // 터널 줄 (갈림목 포함 한 띠 · 앞뒤 반 칸 늘림) · T자 가지 (갈림목 가운데에서 출입구까지) · 공원 밖 둘레 돌길 · 화랑대 돌길
+    const ext = ROSE_TUNNEL.step / 2, sp = plan.spine.filter((p) => p.pave), f = sp[0], e = sp.at(-1);
+    ribbon([[f.x - f.tx * ext, f.z - f.tz * ext], ...sp.map((p) => [p.x, p.z]), [e.x + e.tx * ext, e.z + e.tz * ext]], H, false, 0.036);
+    ribbon(plan.spurLine, H, false, 0.04);
+    for (const w of plan.walks || []) ribbon(w.pts, w.half, w.closed, 0.033);
   }
   // 넝쿨 덩어리 + 장미 (토막마다 InstancedMesh)
   const mat = toonMat({ vertexColors: true, side: THREE.DoubleSide });

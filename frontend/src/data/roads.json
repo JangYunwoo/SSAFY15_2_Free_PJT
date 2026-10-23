@@ -206,11 +206,10 @@
     {"kind":"link","name":"실제 하위 도로","grade":"link","real":true,"lanes":2,"halfWidth":0.95,"points":[[73.395,-81.419],[80.313,-82.625],[80.296,-88.7],[80.29,-90.643]],"id":128,"from":"73.395,-81.419","to":"80.29,-90.643"},
     {"kind":"link","name":"실제 하위 도로","grade":"link","real":true,"lanes":2,"halfWidth":0.95,"points":[[-10.96,-1.37],[-9.844,-6.016]],"id":129,"from":"-10.96,-1.37","to":"-9.844,-6.016"},
     {"kind":"connector","name":"연결로 (출입구 gyeongdong)","grade":"connector","real":true,"lanes":2,"halfWidth":0.95,"points":[[48.009,-21.906],[50.5,-13.5],[54.5,-13.5]],"id":130,"from":"48.009,-21.906","to":"54.5,-13.5"},
-    {"kind":"connector","name":"연결로 (출입구 hwarangdae)","grade":"connector","real":true,"lanes":2,"halfWidth":0.95,"points":[[87.352,-60.462],[96.5,-63.5]],"id":131,"from":"87.352,-60.462","to":"96.5,-63.5"},
-    {"kind":"connector","name":"연결로 (출입구 mokdong)","grade":"connector","real":true,"lanes":2,"halfWidth":0.95,"points":[[-83.963,68.016],[-86.5,67.5]],"id":132,"from":"-83.963,68.016","to":"-86.5,67.5"},
-    {"kind":"connector","name":"연결로 (출입구 snu)","grade":"connector","real":true,"lanes":2,"halfWidth":0.95,"points":[[-41.648,112.764],[-26.5,130.5],[-25.5,130.5],[-24.5,130.5],[-23.5,130.5]],"id":133,"from":"-41.648,112.764","to":"-23.5,130.5"},
-    {"kind":"connector","name":"연결로 (역 시청)","grade":"connector","real":true,"lanes":2,"halfWidth":0.95,"points":[[-14.708,5.152],[-11.5,6.5]],"id":134,"from":"-14.708,5.152","to":"-11.5,6.5"},
-    {"kind":"connector","name":"연결로 (역 왕십리)","grade":"connector","real":true,"lanes":2,"halfWidth":0.95,"points":[[52.5,-13.5],[52.5,-9.5]],"id":135,"from":"52.5,-13.5","to":"52.5,-9.5"},
-    {"kind":"link","name":"실제 하위 도로","grade":"link","real":true,"lanes":2,"halfWidth":0.95,"points":[[-12.466,-1.425],[-3.232,6.096]],"id":136,"from":"-12.466,-1.425","to":"-3.232,6.096"}
+    {"kind":"connector","name":"연결로 (출입구 mokdong)","grade":"connector","real":true,"lanes":2,"halfWidth":0.95,"points":[[-83.963,68.016],[-86.5,67.5]],"id":131,"from":"-83.963,68.016","to":"-86.5,67.5"},
+    {"kind":"connector","name":"연결로 (출입구 snu)","grade":"connector","real":true,"lanes":2,"halfWidth":0.95,"points":[[-41.648,112.764],[-26.5,130.5],[-25.5,130.5],[-24.5,130.5],[-23.5,130.5]],"id":132,"from":"-41.648,112.764","to":"-23.5,130.5"},
+    {"kind":"connector","name":"연결로 (역 시청)","grade":"connector","real":true,"lanes":2,"halfWidth":0.95,"points":[[-14.708,5.152],[-11.5,6.5]],"id":133,"from":"-14.708,5.152","to":"-11.5,6.5"},
+    {"kind":"connector","name":"연결로 (역 왕십리)","grade":"connector","real":true,"lanes":2,"halfWidth":0.95,"points":[[52.5,-13.5],[52.5,-9.5]],"id":134,"from":"52.5,-13.5","to":"52.5,-9.5"},
+    {"kind":"link","name":"실제 하위 도로","grade":"link","real":true,"lanes":2,"halfWidth":0.95,"points":[[-12.466,-1.425],[-3.232,6.096]],"id":135,"from":"-12.466,-1.425","to":"-3.232,6.096"}
   ]
 }

@@ -33,7 +33,7 @@ export const LANDMARK_SITES = Object.freeze({
   korea_univ: { name: '고려대', lon: 127.0262, lat: 37.5896 },
   april19: { name: '4·19민주묘지', lon: 127.0003, lat: 37.6474 },
   changpowon: { name: '서울창포원', lon: 127.0475, lat: 37.6890, dx: -2.5, dz: 2.5 },
-  hwarangdae: { name: '화랑대 철도공원', lon: 127.0855, lat: 37.6197, dz: -3 }, // 남쪽에 장미공원 자리를 내주려고 북쪽으로
+  hwarangdae: { name: '화랑대 철도공원', lon: 127.0855, lat: 37.6197, dz: -3, footOnly: true }, // 남쪽에 장미공원 자리를 내주려고 북쪽으로 · 장미공원 둘레 돌길에서 걸어서 (차도 연결로 없음)
   eunpyeong_hanok: { name: '은평한옥마을', lon: 126.9333, lat: 37.6390 },
   license: { name: '도봉운전면허시험장', lon: 127.0472, lat: 37.6675, dx: -10 },
   // 마포·서부
