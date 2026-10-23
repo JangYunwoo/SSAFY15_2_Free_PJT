@@ -38,12 +38,16 @@ const STREAMS = [
   { name: '샛강', w: 1.0, pts: [[126.951, 37.5185], [126.938, 37.5148], [126.927, 37.5178], [126.917, 37.5238], [126.906, 37.5325]] },
 ];
 
-// 한강 다리 (이름, lon, 다리 중심 위도, 동서 타일 보정)
+// 한강 다리 (이름, lon, 다리 중심 위도, 동서 타일 보정, 기울기°)
 // 서울섬엔 간격을 넉넉히 두고 꼭 필요한 다리만 (서→동): 서쪽 · 여의도 · 노들섬 · 반포(무지개분수) · 성수 · 잠실
+//  기울기: 남북선 기준 (+ 남쪽 끝이 동쪽) · 실제 방향(OSM, shared/seoul-han-bridges.src.json)을 강둑에 직각 ±15° 안으로 (src/game/bridgeAngles.js · tests/bridgeAngles.test.js)
+//  가운데는 예전 남북 다리 자리 그대로 (동서 타일 보정 열 · 그 열의 강 가운데)
 export const BRIDGES = [
-  ['양화대교', 126.9033, 37.546], ['마포대교', 126.9345, 37.533],
-  ['한강대교', 126.9595, 37.520, 4], // 노들섬 텃밭 동쪽으로 진입 공간 확보 · 6칸 다리의 서쪽 인도가 섬 동쪽 끝에 바로 붙음 (섬에 걸치면 상판이 끊김)
-  ['반포대교', 126.9963, 37.515], ['성수대교', 127.0345, 37.534], ['잠실대교', 127.0925, 37.526],
+  ['양화대교', 126.9033, 37.546, 0, -14.2], ['마포대교', 126.9345, 37.533, 0, -21.5],
+  ['한강대교', 126.9595, 37.520, 4, -9.2], // 노들섬 텃밭 동쪽으로 진입 공간 확보 · 6칸 다리의 서쪽 인도가 섬 동쪽 끝에 바로 붙음 (섬에 걸치면 상판이 끊김)
+  ['반포대교', 126.9963, 37.515, 0, 9.1],
+  ['성수대교', 127.0345, 37.534, 0, 0], // 실제 −2.9° ≈ 남북 · 북단 동쪽 서울숲 출입구가 진입로 옆구리에 붙지 않게 남북 그대로 (강둑 직각 −14° 에서 15° 안)
+  ['잠실대교', 127.0925, 37.526, 0, 10.3],
 ];
 
 // 랜드마크 배치 (중심 x,z / 반폭 hw, hd) — 3D 모양은 landmarks.js
@@ -403,8 +407,14 @@ export class SeoulMap {
     this.dHan = dH;
   }
 
+  // 한강 다리: 가운데(지금 자리)에서 기울기 방향 u 로 강을 건너는 폭 BRIDGE_W 띠 (임의 방향)
+  //  상판 = 띠 안 한강 물 칸 (조금이라도 걸치면 다리 칸 · 실제로 걸을 수 있는지는 onHanDeck 이 정확한 띠로)
+  //  진입로 = 강둑 너머 APPROACH 칸 (땅은 차도 칸, 바로 앞 지천은 작은 다리) · 줄(차로 폭 0.5칸마다)마다 강둑까지 재서 끝이 물에 걸치지 않게
+  //  bridgeInfo: 틀(cx, cz, ux, uz, vx, vz, hw) · 상판 곡면 구간 s0..s1 (모든 줄이 함께 물 위) · 진입로 끝 sA..sB · 북·남 끝 · 묶음 상자 x0..z1 · 칸
   hanBridges() {
-    for (const [name, lon, lat, offsetX = 0] of BRIDGES) {
+    const APPROACH = 4, BANK_RUN = 6; // 강 가운데 섬(노들섬)은 BANK_RUN 칸 안 땅이라 건너뜀
+    const wet = (k) => (this.tile[k] === T.WATER && this.wk[k] === WK.HAN) || (this.tile[k] === T.BRIDGE && this.bkind[k] === 1);
+    for (const [name, lon, lat, offsetX = 0, tilt = 0] of BRIDGES) {
       const [bx, bz0] = geoRaw(lon, lat);
       const tx0 = Math.floor(bx + HX) + Math.round(W(offsetX)), bz = warpZ(tx0 + 0.5 - HX, bz0); // 다리가 놓이는 열 기준으로 한강 넓히기
       const tc = Math.floor(bz + HZ), reach = Math.round(W(25)) + RIVER_D; // 강을 넓힌 만큼 강변을 더 멀리까지 찾음
@@ -412,50 +422,66 @@ export class SeoulMap {
       for (let tz = tc; tz >= Math.max(0, tc - reach); tz--) { const k = this.i(tx0, tz); if (this.isLand(k) && this.north(k) && this.zone[k] !== ZN.FOREST) { zN = tz; break; } }
       for (let tz = tc; tz < Math.min(NZ, tc + reach); tz++) { const k = this.i(tx0, tz); if (this.isLand(k) && this.south(k)) { zS = tz; break; } }
       if (zN < 0 || zS < 0) continue;
-      // 폭 6칸: 인도 1 · 차도 4 · 인도 1 (큰길 4차선이 그대로 건너감). 가운데 두 칸은 예전 2칸 다리와 같음
-      const tiles = [], nTop = {}, sBot = {};
-      const lay = (k, tx, tz) => { tiles.push(k); nTop[tx] = Math.min(nTop[tx] ?? tz, tz); sBot[tx] = Math.max(sBot[tx] ?? tz, tz); };
-      for (let tx = tx0 - 2; tx < tx0 - 2 + BRIDGE_W; tx++) {
-        // 바깥 칸은 물가 모양이 달라서, 다리 끝에 물 틈이 남지 않게 땅에 닿을 때까지 늘림
-        let n = zN, s = zS;
-        while (n > 0 && zN - n < 4 && this.tile[this.i(tx, n)] === T.WATER) n--;
-        while (s < NZ - 1 && s - zS < 4 && this.tile[this.i(tx, s)] === T.WATER) s++;
-        for (let tz = n + 1; tz < s; tz++) {
-          const k = this.i(tx, tz);
-          if (this.tile[k] === T.WATER) { this.tile[k] = T.BRIDGE; this.bkind[k] = 1; this.wk[k] = WK.HAN; lay(k, tx, tz); }
-          else if (this.zone[k] !== ZN.LANDMARK) { this.tile[k] = T.ROAD; lay(k, tx, tz); }
-        }
-        // 진입로가 다리 끝 바로 앞 지천을 만나면 작은 다리로 건너서 땅까지 이어 감 (넓힌 다리 끝이 지천에 걸리는 곳: 양화대교 남단)
-        //  한강 물이면 멈춤. 지천 칸은 길이 수에 넣지 않음 (다리 끝에서 6칸 안의 지천만)
-        const crossStream = (k, step) => {
-          if (this.tile[k] !== T.WATER || this.wk[k] !== WK.STREAM || step > 6) return false;
-          this.tile[k] = T.BRIDGE; this.bkind[k] = 2; tiles.push(k);
-          return true;
-        };
-        // 남단·북단 진입로: 강변 모래·자전거길·강변도로를 지나 땅까지 (시멘트 간선도로의 시작)
-        //  강가 공원(서울숲) 안에 내려앉는 다리는 공원 밖까지 이어서 다른 도로와 만나게 함
-        for (let tz = s, made = 0, step = 0; made < 4 && tz < NZ; tz++) {
-          const k = this.i(tx, tz);
-          if (this.tile[k] === T.ROAD && tz > s + 1) break;
-          if (this.tile[k] === T.BRIDGE && this.bkind[k] === 2) continue;
-          if (this.zone[k] === ZN.PARK && this.tile[k] === T.WATER) break; // 공원 안 물길은 다리로 덮지 않음
-          if (crossStream(k, ++step)) continue;
-          if (this.tile[k] === T.WATER || this.zone[k] === ZN.LANDMARK) break;
-          this.tile[k] = T.ROAD; lay(k, tx, tz); if (this.zone[k] !== ZN.PARK) made++;
-        }
-        for (let tz = n, made = 0, step = 0; made < 4 && tz >= 0; tz--) {
-          const k = this.i(tx, tz);
-          if (this.tile[k] === T.BRIDGE && this.bkind[k] === 2) continue;
-          if (this.zone[k] === ZN.PARK && this.tile[k] === T.WATER) break; // 공원 안 물길은 다리로 덮지 않음
-          if (crossStream(k, ++step)) continue;
-          if (this.tile[k] === T.WATER || this.zone[k] === ZN.LANDMARK) break;
-          this.tile[k] = T.ROAD; lay(k, tx, tz); if (this.zone[k] !== ZN.PARK) made++;
-        }
+      const cx = tx0 + 1 - HX, cz = (zN + 1 + zS) / 2 - HZ, t = (tilt * Math.PI) / 180, ux = Math.sin(t), uz = Math.cos(t), vx = uz, vz = -ux, hw = BRIDGE_W / 2;
+      const P = (s, a) => [cx + ux * s + vx * a, cz + uz * s + vz * a];
+      const tileAt = (s, a) => { const [x, z] = P(s, a), tx = Math.floor(x + HX), tz = Math.floor(z + HZ); return this.inb(tx, tz) ? this.i(tx, tz) : -1; };
+      const bank = (s, a, dir) => { for (let d = 0; d < BANK_RUN; d += 0.5) { const k = tileAt(s + dir * d, a); if (k < 0 || wet(k)) return false; } return true; };
+      // 줄마다 강둑까지 (가운데에서 바깥으로 · 강 가운데 섬은 건너뜀)
+      const lines = [];
+      for (let a = -hw + 0.25; a < hw; a += 0.5) {
+        let sN = 0, sS = 0;
+        while (sN > -reach && !bank(sN - 0.25, a, -1)) sN -= 0.25;
+        while (sS < reach && !bank(sS + 0.25, a, 1)) sS += 0.25;
+        lines.push({ a, sN, sS });
       }
-      // 다리 양끝 (간선도로 앵커): 가운데 두 칸 진입로의 끝
-      const nEnd = this.i(tx0, Math.max(nTop[tx0], nTop[tx0 + 1])), sEnd = this.i(tx0, Math.min(sBot[tx0], sBot[tx0 + 1]) - 1);
-      this.bridgeInfo.push({ name, x0: tx0 - 2 - HX, x1: tx0 - 2 + BRIDGE_W - HX, z0: zN + 1 - HZ, z1: zS - HZ, tiles, nEnd, sEnd });
+      const s0 = Math.max(...lines.map((l) => l.sN)), s1 = Math.min(...lines.map((l) => l.sS)); // 상판 곡면: 모든 줄이 물 위
+      const sA = Math.min(...lines.map((l) => l.sN)) - APPROACH, sB = Math.max(...lines.map((l) => l.sS)) + APPROACH;
+      const lineOf = (a) => lines[Math.max(0, Math.min(lines.length - 1, Math.floor((a + hw) / 0.5)))];
+      // 칸: 띠 안 점(칸마다 4×4)이 하나라도 있으면 · 그 점이 강 위면 상판, 강둑 너머면 진입로
+      const tiles = [], kind = new Map(); // k → 'deck' | 'approach'
+      const xs = [P(sA, -hw), P(sA, hw), P(sB, -hw), P(sB, hw)];
+      const tx0b = Math.floor(Math.min(...xs.map((p) => p[0])) + HX), tx1b = Math.floor(Math.max(...xs.map((p) => p[0])) + HX);
+      const tz0b = Math.floor(Math.min(...xs.map((p) => p[1])) + HZ), tz1b = Math.floor(Math.max(...xs.map((p) => p[1])) + HZ);
+      for (let tz = tz0b; tz <= tz1b; tz++) for (let tx = tx0b; tx <= tx1b; tx++) {
+        if (!this.inb(tx, tz)) continue;
+        let deck = false, appr = false;
+        for (let j = 0; j < 4 && !deck; j++) for (let i = 0; i < 4; i++) {
+          const dx = tx + (i + 0.5) / 4 - HX - cx, dz = tz + (j + 0.5) / 4 - HZ - cz, s = dx * ux + dz * uz, a = dx * vx + dz * vz;
+          if (Math.abs(a) > hw || s < sA || s > sB) continue;
+          const l = lineOf(a);
+          if (s >= l.sN && s <= l.sS) { deck = true; break; }
+          if (s >= l.sN - APPROACH && s <= l.sS + APPROACH) appr = true;
+        }
+        const k = this.i(tx, tz);
+        if (deck && wet(k)) kind.set(k, 'deck');
+        else if ((deck || appr) && this.tile[k] !== T.BRIDGE) kind.set(k, 'approach');
+      }
+      for (const [k, kd] of kind) {
+        if (kd === 'deck') { this.tile[k] = T.BRIDGE; this.bkind[k] = 1; this.wk[k] = WK.HAN; tiles.push(k); continue; }
+        // 진입로 밑 물(강둑이 비스듬해 남은 한강 물 · 바로 앞 지천, 공원(서울숲) 안이어도)은 이 다리 칸 (땅 높이 · 곡면 밖은 높이 0 · 진입로 상판이 덮음)
+        //  작은 다리(2)로 두면 지천 양쪽 땅이 바로 옆에서 이어진 곳은 막다른 다리로 지워짐 (pruneDeadEndBridges) · 예전 남북 다리도 줄을 늘려 덮었음
+        if (this.tile[k] === T.WATER && this.wk[k] !== WK.OUT) { this.tile[k] = T.BRIDGE; this.bkind[k] = 1; this.wk[k] = WK.HAN; tiles.push(k); continue; }
+        if (this.tile[k] === T.WATER || this.zone[k] === ZN.LANDMARK) continue;
+        this.tile[k] = T.ROAD; tiles.push(k);
+      }
+      // 양 끝 (간선도로 앵커): 가운데 줄 진입로 끝 칸
+      const nEnd = tileAt(sA + 0.5, 0), sEnd = tileAt(sB - 1.5, 0);
+      const box = [P(s0, -hw), P(s0, hw), P(s1, -hw), P(s1, hw)];
+      this.bridgeInfo.push({
+        name, tilt, cx, cz, ux, uz, vx, vz, hw, s0, s1, sA, sB, lines, north: P(s0, 0), south: P(s1, 0),
+        x0: Math.min(...box.map((p) => p[0])), x1: Math.max(...box.map((p) => p[0])), z0: Math.min(...box.map((p) => p[1])), z1: Math.max(...box.map((p) => p[1])),
+        tiles, nEnd, sEnd,
+      });
     }
+  }
+
+  // 한강 다리 상판 위인지 (다리 칸 안에서도 기울어진 띠 밖이면 물 위) · 다리 띠 좌표 (s 길이 방향, a 옆 방향)
+  hanDeckAt(x, z) {
+    for (const b of this.bridgeInfo) {
+      const dx = x - b.cx, dz = z - b.cz, s = dx * b.ux + dz * b.uz, a = dx * b.vx + dz * b.vz;
+      if (Math.abs(a) <= b.hw && s >= b.sA && s <= b.sB) return { b, s, a };
+    }
+    return null;
   }
 
   // 북악스카이웨이: 창의문 → 북악산 숲 속 구불구불한 고갯길 → 아리랑고개
@@ -598,12 +624,13 @@ export class SeoulMap {
     this.pruneDeadEndBridges();
     for (let k = 0; k < n; k++) if (this.tile[k] === T.WATER) this.express[k] = EX.NONE;
     // 한강 다리 진입로 = 건널목 (다리로 걸어서 건너갈 수 있게) · 다리 폭(인도 포함 6칸)에 딱 맞게
+    //  기울어진 다리 방향 그대로: 띠(옆으로 hw 안) 안 강둑 너머 6칸까지
     for (const b of this.bridgeInfo) {
-      for (let tx = Math.floor(b.x0 + HX); tx < Math.floor(b.x1 + HX); tx++) {
-        for (let tz = Math.floor(b.z0 + HZ) - 6; tz <= Math.floor(b.z1 + HZ) + 6; tz++) {
-          if (this.inb(tx, tz) && this.express[this.i(tx, tz)] === EX.ROAD) this.express[this.i(tx, tz)] = EX.CROSS;
-        }
-      }
+      const ends = [b.sA - 6, b.sB + 6].map((s) => [b.cx + b.ux * s, b.cz + b.uz * s]);
+      this.each(Math.min(...ends.map((e) => e[0])) - 4, Math.max(...ends.map((e) => e[0])) + 4, Math.min(...ends.map((e) => e[1])) - 4, Math.max(...ends.map((e) => e[1])) + 4, (k, x, z) => {
+        const dx = x - b.cx, dz = z - b.cz, s = dx * b.ux + dz * b.uz, a = dx * b.vx + dz * b.vz;
+        if (Math.abs(a) < b.hw && s >= b.sA - 6 && s <= b.sB + 6 && this.express[k] === EX.ROAD) this.express[k] = EX.CROSS;
+      });
     }
   }
 

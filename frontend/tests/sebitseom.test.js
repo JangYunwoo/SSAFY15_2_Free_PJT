@@ -23,8 +23,10 @@ test('three islands of different sizes float on the Han just west of the Banpo B
   const [sebit, solbit, gabit] = ['sebit', 'solbit', 'gabit'].map(island);
   assert.ok(gabit.rx * gabit.rz > sebit.rx * sebit.rz && sebit.rx * sebit.rz > solbit.rx * solbit.rz, 'gabit > sebit > solbit');
   assert.ok(sebit.x > solbit.x && sebit.x > gabit.x && gabit.z > solbit.z, 'sebit nearest the bridge · solbit north-west · gabit south-west');
-  const east = sebit.x + sebit.rx;
-  assert.ok(east <= banpo.x0 - 4 && east >= banpo.x0 - 8, `sebit east edge ${east} vs bridge ${banpo.x0}`);
+  // 세빛섬 동쪽 끝에서 반포대교 상판(기울어진 띠)까지 4~8칸 (다리 바로 서쪽 · 분수 물줄기 밖)
+  const ex = sebit.x + sebit.rx, ez = sebit.z, dx = ex - banpo.cx, dz = ez - banpo.cz, s = dx * banpo.ux + dz * banpo.uz, a = dx * banpo.vx + dz * banpo.vz;
+  const gap = Math.hypot(Math.max(banpo.s0 - s, 0, s - banpo.s1), Math.max(Math.abs(a) - banpo.hw, 0));
+  assert.ok(a < 0 && gap >= 4 && gap <= 8, `sebit east edge is ${gap.toFixed(2)} tiles ${a < 0 ? 'west' : 'east'} of the bridge deck`);
   for (const i of parts.islands) for (const [x, z] of [[i.x, i.z], ...rim(i).filter((_, k) => k % 6 === 0)]) assert.ok(water(x, z), `${i.name} (${x.toFixed(1)}, ${z.toFixed(1)}) is not river water`);
 });
 
