@@ -18,7 +18,10 @@ try {
     bundle: true, platform: 'node', format: 'esm', outfile: out, logLevel: 'warning',
     alias: { racing: src },
     nodePaths: [join(root, 'node_modules')],
-    define: { DATA_DIR: JSON.stringify(join(src, 'world/tracks/data').replaceAll('\\', '/')) },
+    define: {
+      DATA_DIR: JSON.stringify(join(src, 'world/tracks/data').replaceAll('\\', '/')),
+      TRACKS_DIR: JSON.stringify(join(root, '../shared/racing-tracks').replaceAll('\\', '/')),
+    },
     banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
   });
   const run = spawnSync(process.execPath, [out], { stdio: 'inherit', cwd: root });

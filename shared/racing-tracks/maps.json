@@ -1,0 +1,155 @@
+{
+  "tiers": {
+    "silver": [
+      "seoul-cityhall-short",
+      "seoul-yeouido-park",
+      "seoul-banpo-short",
+      "seoul-jamsil",
+      "seoul-namsan"
+    ],
+    "gold": [
+      "seoul-namsan",
+      "seoul-cityhall",
+      "seoul-yeouido",
+      "seoul-banpo",
+      "seoul-jamsil"
+    ],
+    "platinum": [
+      "monaco",
+      "spielberg",
+      "zandvoort",
+      "mexicocity",
+      "saopaulo",
+      "budapest",
+      "montreal",
+      "catalunya"
+    ],
+    "diamond": [
+      "melbourne",
+      "shanghai",
+      "suzuka",
+      "sakhir",
+      "jeddah",
+      "miami",
+      "montreal",
+      "monaco",
+      "catalunya",
+      "spielberg",
+      "silverstone",
+      "spa",
+      "budapest",
+      "zandvoort",
+      "monza",
+      "madrid",
+      "baku",
+      "singapore",
+      "austin",
+      "mexicocity",
+      "saopaulo",
+      "lasvegas",
+      "lusail",
+      "yasmarina"
+    ]
+  },
+  "seoul": [
+    {
+      "id": "seoul-namsan",
+      "name": "남산 소파로",
+      "location": "서울 중구 · 남산",
+      "km": 2.87,
+      "roads": [
+        "소파로",
+        "퇴계로",
+        "소월로"
+      ]
+    },
+    {
+      "id": "seoul-cityhall",
+      "name": "시청 · 광화문",
+      "location": "서울 중구 · 종로구",
+      "km": 4.13,
+      "roads": [
+        "을지로",
+        "삼일대로",
+        "율곡로",
+        "세종대로",
+        "사직로"
+      ]
+    },
+    {
+      "id": "seoul-cityhall-short",
+      "name": "시청 · 종각",
+      "location": "서울 중구 · 종로구",
+      "km": 2.02,
+      "roads": [
+        "세종대로",
+        "남대문로",
+        "을지로",
+        "종로"
+      ]
+    },
+    {
+      "id": "seoul-yeouido",
+      "name": "여의도 한 바퀴",
+      "location": "서울 영등포구 · 여의도",
+      "km": 6.91,
+      "roads": [
+        "여의동로",
+        "여의서로"
+      ]
+    },
+    {
+      "id": "seoul-yeouido-park",
+      "name": "여의도공원",
+      "location": "서울 영등포구 · 여의도",
+      "km": 2.02,
+      "roads": [
+        "여의대로",
+        "의사당대로",
+        "여의공원로",
+        "여의도지하차도",
+        "여의서로"
+      ]
+    },
+    {
+      "id": "seoul-banpo",
+      "name": "반포대교 · 올림픽대로",
+      "location": "서울 서초구 · 용산구",
+      "km": 5.88,
+      "roads": [
+        "강변북로",
+        "서빙고로",
+        "올림픽대로",
+        "녹사평대로",
+        "서빙고고가차도",
+        "반포대로",
+        "녹사평대로11길",
+        "한남대로"
+      ]
+    },
+    {
+      "id": "seoul-banpo-short",
+      "name": "반포 · 서초",
+      "location": "서울 서초구",
+      "km": 2.14,
+      "roads": [
+        "반포대로",
+        "신반포로",
+        "사평대로",
+        "잠원로"
+      ]
+    },
+    {
+      "id": "seoul-jamsil",
+      "name": "잠실 종합운동장",
+      "location": "서울 송파구 · 잠실",
+      "km": 2.27,
+      "roads": [
+        "올림픽로",
+        "한가람로",
+        "백제고분로",
+        "석촌호수로"
+      ]
+    }
+  ]
+}

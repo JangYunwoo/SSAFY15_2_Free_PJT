@@ -159,6 +159,25 @@ try {
     out({ step: `map-${kind}`, name, errors: errors.length });
     if (!String(name).startsWith(expect)) failed = true;
   }
+  // 서울 실제 코스(3b): 골드 → 여의도 한 바퀴 연습 출발. 맵 이름 · 맵 목록이 티어마다 바뀌는지
+  {
+    await sleep(800);
+    await evaluate('__game.enterRacing()');
+    await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'home'`, 30000);
+    for (const sel of ['[data-act="go-mode"]', '[data-act="mode:practice"]', '[data-act="next:car"]', '[data-act="tier:gold"]', '[data-act="next:map"]']) await click(sel);
+    const list = await evaluate(`[...document.querySelectorAll('[data-act^="track:"]')].map((e) => e.dataset.act.slice(6))`);
+    for (const sel of ['[data-act="track:seoul-yeouido"]', '[data-act="next:settings"]', '[data-act="quality:low"]', '[data-act="start"]']) await click(sel);
+    await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'race'`, 90000, 200);
+    await sleep(1500);
+    const name = await evaluate(`__game.racing?.session?.track?.name ?? null`);
+    await key('Escape');
+    await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'result'`, 5000);
+    await key('Escape');
+    await key('Escape');
+    await waitFor(`!document.querySelector('.racing-root') && __game.racing === null`, 10000);
+    out({ step: 'map-seoul', list, name, errors: errors.length });
+    if (name !== '여의도 한 바퀴' || list.length !== 5 || !list.every((id) => id.startsWith('seoul-'))) failed = true;
+  }
   // 메모리: 뒤쪽 절반 평균이 앞쪽 절반 평균보다 10MB 넘게 크면(계속 쌓임) 실패
   const half = Math.floor(rows.length / 2), avg = (a) => a.reduce((s, r) => s + r.heapMB, 0) / a.length;
   const growth = rows.length >= 4 ? +(avg(rows.slice(half)) - avg(rows.slice(0, half))).toFixed(1) : 0;

@@ -17,6 +17,7 @@ try {
     define: {
       DATA_DIR: JSON.stringify(join(root, 'src/racing/world/tracks/data').replaceAll('\\', '/')),
       POOL_DIR: JSON.stringify(join(root, '../shared/racing-seed-pool').replaceAll('\\', '/')),
+      TRACKS_DIR: JSON.stringify(join(root, '../shared/racing-tracks').replaceAll('\\', '/')),
     },
     banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
   });

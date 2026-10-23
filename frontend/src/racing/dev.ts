@@ -5,6 +5,7 @@ import type { TierId } from './tiers';
  * 개발용 진입 `?racing=monza` — 섬을 띄우지 않고 레이싱 화면만 (main.jsx 가 lazy import).
  *   ?racing=monza&ai=5&laps=3&car=f1-ferrari&tier=silver|gold|platinum|diamond&quality=low|mid|high&touch=1
  *   (car: kart-red · sedan-blue · sports-yellow · f1-ferrari ..., tier 없으면 차체로)
+ *   맵: F1 서킷 id · 서울 코스 `seoul-namsan` 등 (shared/racing-tracks/maps.json) · `random-<tier>-<seed>` · `daily-<tier>-<날짜>`
  * 나가기(Esc · 일시정지 메뉴)는 세션을 정리하고 "다시 달리기" 를 보여 준다 — 1단계(레이싱 센터)에서 섬 복귀로 바뀐다.
  */
 export async function startDevRacing(container: HTMLElement, trackId: string): Promise<void> {

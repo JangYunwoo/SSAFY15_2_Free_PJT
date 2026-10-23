@@ -1,6 +1,6 @@
 // 레이싱 리그 2b 밸런스 검증: 대표 스탯 분배 10개를 같은 AI 운전으로 혼자 달려 랩타임 비교 (설계 4-2장).
 // 통과: 어느 분배도 (티어 · 맵) 평균 랩타임보다 2% 넘게 빠르지 않음. scripts/racing-balance.mjs 가 번들해서 실행.
-//   TRACKS=monza,spa  맵 목록: TUMFTM csv id (DATA_DIR) · `seed:123` 그 티어 랜덤 맵 · `pool:20` 그 티어 시드 풀 앞 20개 (3a)
+//   TRACKS=monza,spa  맵 목록: F1 서킷 id · 서울 코스 `seoul-namsan` (3b) · `tier` 그 티어 실제 맵 전부 · `seed:123` 그 티어 랜덤 맵 · `pool:20` 그 티어 시드 풀 앞 20개 (3a)
 //   TIERS=silver,gold 티어 목록 (기본 전부) · LAPS=1
 import { readFileSync } from 'node:fs';
 import { PhysicsWorld } from 'racing/physics/PhysicsWorld';
@@ -14,15 +14,14 @@ import { RacingLine } from 'racing/world/RacingLine';
 import { racingLineFor } from 'racing/world/RacingLineOptimizer';
 import { ProceduralTrack } from 'racing/world/Track';
 import { generateTrack } from 'racing/world/TrackGenerator';
-import { applyCircuitSpecifics, parseTumCsv, type TrackLayout } from 'racing/world/TrackLayout';
+import type { TrackLayout } from 'racing/world/TrackLayout';
+import { layoutForId, readMaps } from './trackFiles';
 import type { TierId } from 'racing/tiers';
 
-declare const DATA_DIR: string;
 declare const POOL_DIR: string;
 const dt = 1 / 60;
 const LIMIT = 0.02;
 const LAPS = Number(process.env.LAPS ?? 1);
-const FILES: Record<string, string> = { monza: 'Monza', spa: 'Spa', monaco: 'Monaco', silverstone: 'Silverstone', suzuka: 'Suzuka' };
 
 const ids: StatId[] = ['topSpeed', 'acceleration', 'cornering', 'braking', 'control'];
 const one = (id: StatId): Stats => normalizeStats(Object.fromEntries(ids.map((k) => [k, k === id ? 60 : 35])));
@@ -43,14 +42,8 @@ function layoutsFor(id: string, tier: TierId): [string, TrackLayout][] {
     const pool = JSON.parse(readFileSync(`${POOL_DIR}/${tier}.json`, 'utf8')) as { seeds: { seed: number }[] };
     return pool.seeds.slice(0, Number(id.slice(5))).map(({ seed }) => [`seed:${seed}`, generateTrack(seed, tier).layout]);
   }
-  return [[id, layoutFor(id)]];
-}
-
-function layoutFor(id: string): TrackLayout {
-  const file = FILES[id] ?? id;
-  const layout = parseTumCsv(id, file, readFileSync(`${DATA_DIR}/${file}.csv`, 'utf8'));
-  applyCircuitSpecifics(layout);
-  return layout;
+  if (id === 'tier') return readMaps().tiers[tier].map((t) => [t, layoutForId(t)]);
+  return [[id, layoutForId(id)]];
 }
 
 async function lap(layout: TrackLayout, path: [number, number][] | null, carId: string, stats: Stats) {
