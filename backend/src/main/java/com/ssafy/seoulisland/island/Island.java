@@ -28,10 +28,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 
 import com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService;
-import com.ssafy.seoulisland.global.error.ApiException;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
-import com.ssafy.seoulisland.player.PlayerDtos.PlayerResponse;
-import com.ssafy.seoulisland.player.PlayerService;
 import com.ssafy.seoulisland.storage.ObjectStorage;
 import com.ssafy.seoulisland.storage.StorageProperties;
 
@@ -66,7 +63,6 @@ public class Island implements IslandPositions {
     /** 차 모습 순서 번호 (12단계): 보낼 때마다 커지고, 서버를 다시 켜도 시계 기준이라 줄지 않는다. 보는 쪽은 더 작은 번호를 버린다 */
     private final AtomicLong lookSeq = new AtomicLong();
     private final JsonMapper mapper;
-    private final PlayerService players;
     private final int maxPlayers;
     private final IslandVehicles vehicles;
     private final ObjectStorage storage;
@@ -79,7 +75,7 @@ public class Island implements IslandPositions {
     // 도로 레이스 방(같이 달리기): 장소 race:{방} 은 그 방 참가자만 쓸 수 있다 → 같은 방 사람끼리만 서로 보임
     private final ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms;
 
-    public Island(JsonMapper mapper, PlayerService players, @Value("${app.island.max-players:50}") int maxPlayers,
+    public Island(JsonMapper mapper, @Value("${app.island.max-players:50}") int maxPlayers,
             IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
             ObjectProvider<IslandListener> listeners, com.ssafy.seoulisland.property.PropertyVisits propertyVisits,
             DrawnVehicleService drawnVehicles, ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms) {
@@ -87,7 +83,6 @@ public class Island implements IslandPositions {
         this.raceRooms = raceRooms;
         this.listeners = listeners;
         this.mapper = mapper;
-        this.players = players;
         this.maxPlayers = maxPlayers;
         this.vehicles = vehicles;
         this.storage = storage;
@@ -156,29 +151,23 @@ public class Island implements IslandPositions {
 
     // ---------- 메시지 ----------
 
-    /** 섬에 들어오기: { t:hello, playerId?, name, look, x?, z?, place?, vehicle?, car? } */
+    /**
+     * 섬에 들어오기: { t:hello, name, look, x?, z?, place?, vehicle?, car? }
+     *
+     * <p>누구인지는 WebSocket 을 열 때의 로그인 세션({@link Resident#member})으로만 정한다.
+     * 예전 클라이언트가 보내던 {@code playerId}(레거시 주민 번호)는 읽지 않는다. 그 값을 믿으면 남의 번호를 보내서
+     * 그 사람 이름·모습으로 들어오거나, 그 사람의 창을 "다른 창에서 들어옴" 으로 내보낼 수 있었다.
+     */
     private void hello(Resident r, JsonNode m) {
         if (r.joined) {
             return;
         }
-        Long playerId = m.path("playerId").isNumber() ? m.path("playerId").asLong() : null;
-        if (playerId != null) {
-            // 서버에 저장된 주민이면 이름·모습은 DB 기준 (보낸 값은 안 믿음)
-            try {
-                PlayerResponse p = players.get(playerId);
-                r.playerId = playerId;
-                r.name = p.nickname();
-                r.look = p.look();
-            } catch (ApiException e) {
-                playerId = null;
-            }
-        }
-        if (playerId == null && r.member != null) {
+        if (r.member != null) {
             // 로그인한 회원: 이름은 세션 기준 (보낸 이름은 안 믿음)
             r.name = clean(r.member.nickname() == null ? "" : r.member.nickname(), 8);
             r.look = guestLook(m.path("look"));
         }
-        if (playerId == null && r.name.isEmpty()) {
+        if (r.name.isEmpty()) {
             r.name = clean(text(m, "name"), 8);
             if (r.name.isEmpty()) {
                 r.name = "손님";
@@ -191,10 +180,9 @@ public class Island implements IslandPositions {
         }
         // 같은 주민이 다른 창에서 또 들어오면 예전 창을 내보냄
         // (같은 계정의 차가 두 대 보이는 일도 이걸로 막음)
-        if (r.playerId != null || r.member != null) {
+        if (r.member != null) {
             for (Resident o : List.copyOf(residents.values())) {
-                if (o != r && o.joined && (r.playerId != null && r.playerId.equals(o.playerId)
-                        || r.member != null && o.member != null && r.member.playerId().equals(o.member.playerId()))) {
+                if (o != r && o.joined && o.member != null && r.member.playerId().equals(o.member.playerId())) {
                     kick(o, "duplicate", "다른 창에서 같은 주민으로 들어와서 여기는 연결을 끊었어요");
                 }
             }
@@ -549,17 +537,9 @@ public class Island implements IslandPositions {
         broadcast(Map.of("t", "emote", "id", r.id, "e", e), null);
     }
 
-    /** 모습이 바뀜 (상점에서 옷·얼굴·머리): 저장된 주민은 DB 에서 다시 읽음 */
+    /** 모습이 바뀜 (상점에서 옷·얼굴·머리) */
     private void look(Resident r, JsonNode m) {
-        if (r.playerId != null) {
-            try {
-                r.look = players.get(r.playerId).look();
-            } catch (ApiException e) {
-                return;
-            }
-        } else {
-            r.look = guestLook(m.path("look"));
-        }
+        r.look = guestLook(m.path("look"));
         broadcast(Map.of("t", "look", "id", r.id, "look", r.look), r);
     }
 

@@ -231,10 +231,14 @@ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://<도메인>/sto
 |---|---|
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL |
 | `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | 오브젝트 스토리지 |
-| `WORKER_CREDENTIALS` | `workerId:secret` 하나 이상 |
+| `WORKER_CREDENTIALS` | `workerId:secret` 하나 이상 (쉼표로 여러 개면 **모두** 진짜 값이어야 함 — 하나라도 `change-me` 면 멈춤) |
 | `ANALYTICS_ACTOR_SECRET` | 분석 익명 식별자 (분석을 끄면 `ANALYTICS_ENABLED=false` 로 면제) |
 
 로컬·테스트는 같은 검사를 경고(`event=config_incomplete`)로만 합니다. 로컬에서도 막으려면 `APP_OPS_STRICT_CONFIG=true`.
+
+**`SPRING_PROFILES_ACTIVE=prod` 를 꼭 지정하세요.** 빠뜨리면 `application.yml` 의 `spring.profiles.default: local` 로 떠서
+로그인 없이 벨·기록을 바꾸는 레거시 데모 API(`/api/players`, `/api/shop`, `/api/rankings`, `/api/games`)와
+dev 도구 경로가 열립니다. 이때 기동 로그에 `event=default_profile` 경고가 남으니 배포 직후 확인하세요.
 
 선택 설정: `SHUTDOWN_TIMEOUT`, `OPS_WORKER_STALE_AFTER`, `OPS_QUEUE_STALE_AFTER`, `OPS_RUNNING_STALE_AFTER`,
 `OPS_MONITOR_INTERVAL_MS` (`.env.example` 참고).
