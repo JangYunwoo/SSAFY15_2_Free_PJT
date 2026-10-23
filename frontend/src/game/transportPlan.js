@@ -6,11 +6,11 @@
 //  World · Railway · Car · 미니맵은 이 결과(map.transport)를 그대로 쓰고 다시 추론하지 않음
 //  기준을 못 맞추면 예전 지도로 조용히 돌아가지 않고 원인과 metrics 를 담아 오류를 던짐
 // ============================================================
-import { NX, NZ, T, WK, EX, RC } from './mapConst.js';
+import { NX, NZ, T, WK, EX, RC, isMovingSurface } from './mapConst.js';
 import { STATIONS } from './subwayStations.js';
 import { TRAM_DETOURS } from '../data/tramStops.js';
 import { RAMP_SAMPLES, surfacesNearSample } from './railPlan.js';
-import { planTram, addLevelCrossings } from './tramPlan.js';
+import { planTram, addLevelCrossings, tramHeights } from './tramPlan.js';
 import LINE2_SRC from '../../../shared/seoul-line2.src.json' with { type: 'json' };
 import { streamGuard, noFillMask } from './roadPlan.js';
 import { paintRoads } from './roadPaint.js';
@@ -73,12 +73,12 @@ function splitsStream(m, comp) {
   return false;
 }
 
-export function planTransport(m, roadsData = null) {
+export function planTransport(m, roadsData = null, tramRoads = roadsData) {
   const t0 = performance.now();
   const phaseMs = {}; let lapT = t0;
   const lap = (name) => { const t = performance.now(); phaseMs[name] = +(t - lapT).toFixed(1); lapT = t; };
-  // 1) 2호선 트램 경로 (roads.json 을 따라 깜 · 도로가 없으면 트램도 없음)
-  const tram = roadsData ? planTram(m, roadsData, LINE2_SRC, STATIONS, TRAM_DETOURS) : null;
+  // 1) 2호선 순환열차 경로·정류장 (tramRoads 를 비켜 감 · 도로 없는 지도에서도 roads.json 기준으로 같은 정류장)
+  const tram = tramRoads ? planTram(m, tramRoads, LINE2_SRC, STATIONS, TRAM_DETOURS) : null;
   const samples = tram ? tram.samples : [], stations = tram ? tram.stops : [];
   const railReserve = new Uint8Array(N); // 트램은 도로·주민을 막지 않음 (예약대 없음)
   lap('rail');
@@ -112,6 +112,7 @@ export function planTransport(m, roadsData = null) {
       if (gone[k] !== 1) continue;
       const comp = [k]; gone[k] = 2;
       for (let h = 0; h < comp.length; h++) for (const d of [1, -1, NX, -NX]) { const q = comp[h] + d; if (q >= 0 && q < N && gone[q] === 1) { gone[q] = 2; comp.push(q); } }
+      if (globalThis.process?.env?.KEEPDBG) console.log('KEEP?', comp.map((q) => (q % NX) + ',' + Math.floor(q / NX)).join(' '), 'noFill', comp.some((q) => noFill[q]), 'split', comp.length <= SMALL_GAP && splitsStream(m, comp));
       if (comp.some((q) => noFill[q]) || (comp.length <= SMALL_GAP && splitsStream(m, comp))) { for (const q of comp) { m.tile[q] = T.WATER; m.bkind[q] = 0; roadClass[q] = RC.NONE; } kept += comp.length; continue; }
       for (const q of comp) { m.tile[q] = roadClass[q] ? T.ROAD : T.PATH; m.wk[q] = WK.NONE; m.bkind[q] = 0; lost.push(q); }
     }
@@ -132,6 +133,7 @@ export function planTransport(m, roadsData = null) {
   }
   for (const k of filled) if (m.gu[k] < 0) { const g = [1, -1, NX, -NX].map((d) => m.gu[k + d]).find((v) => v >= 0); if (g !== undefined) m.gu[k] = g; }
   // 3) 트램 샘플 그대로 (높이·한강 위는 tramPlan 이 정함) · 다리 밑 길(기둥 안 세움)은 차도를 칠한 뒤 다시 셈
+  if (roadsData && tram) tramHeights(m, samples, (k) => isMovingSurface(m, k)); // 연결로까지 칠한 실제 차도·길 위도 고가로
   for (const s of samples) s.over = s.h > 0.5 && surfacesNearSample(m, s, 2.2).length > 0;
   if (tram) addLevelCrossings(tram, (x, z) => m.i(...m.t(x, z)), (k) => roadClass[k] > 0);
   const railSamples = samples, railTiles = [...new Set(samples.map((s) => m.i(...m.t(s.x, s.z))))];

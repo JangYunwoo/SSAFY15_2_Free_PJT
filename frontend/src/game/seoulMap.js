@@ -174,8 +174,9 @@ export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차
 export const SKYWAY = [[-5.6, -23.2], [-4.2, -25.6], [-2.0, -26.2], [-0.8, -27.6], [1.0, -27.5], [5.8, -27.5], [7.2, -28.8], [9.0, -29.2], [10.6, -27.4], [12.6, -26.6], [14.6, -28.0], [16.8, -27.6]].map(WXZ);      // 한강을 양쪽으로 이만큼(칸) 넓힘
 
 export class SeoulMap {
-  // roads: 시멘트 도로 중심선 (기본 src/data/roads.json). null 이면 도로 없이 선로까지만 (roads.json 을 만들 때)
-  constructor(seed = 2026, { roads = ROADS.roads } = {}) {
+  // roads: 시멘트 도로 중심선 (기본 src/data/roads.json). null 이면 도로 없이 선로·정류장까지만 (roads.json 을 만들 때)
+  // tramRoads: 2호선 순환열차 경로·정류장을 정할 때 비켜 갈 큰 도로 (기본 roads.json trunk · 도로 없는 지도에서도 정류장 출구가 같게)
+  constructor(seed = 2026, { roads = ROADS.roads, tramRoads = ROADS.trunk } = {}) {
     this.r = rng(seed);
     const n = NX * NZ;
     this.tile = new Uint8Array(n);
@@ -203,7 +204,7 @@ export class SeoulMap {
     this.doors = LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).map((L) => ({ id: L.id, x: L.x + L.door[0], z: L.z + L.door[1] }));
     this.guCenters = GU.map((g) => g.c); // 이미 넓힌 좌표
     // 2) 교통 계획: 역 → 선로 → 예약대 → 시멘트 도로(roads.json)·입체교차 (transportPlan.js, 실패하면 오류를 던짐)
-    this.transport = planTransport(this, roads);
+    this.transport = planTransport(this, roads, tramRoads);
     this.roadClass = this.transport.roadClass;
     this.railReserve = this.transport.railReserve;
     this.paintGangwonIsland();

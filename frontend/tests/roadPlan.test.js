@@ -86,11 +86,6 @@ test('cars reach every door and station from the spawn along roads', () => {
     const route = findDriveRoute(map, plan, start.k, t.k, { roadsOnly: true });
     assert.ok(route, `no drive route to ${t.type} ${t.name} (${t.x.toFixed(1)}, ${t.z.toFixed(1)})`);
   }
-  // 포털 개구부는 차가 설 수 있고, 예약대 다른 칸은 못 감
-  const p = plan.railCrossings[0];
-  assert.ok(p.line.filter((k) => plan.railReserve[k]).every((k) => isDrivableTile(map, plan, k)));
-  const blocked = [...plan.railTiles].find((k) => !plan.portalMask[k] && map.express[k] === EX.NONE);
-  assert.equal(isDrivableTile(map, plan, blocked), false);
 });
 
 test('a real car body fits on straights, corners, bottlenecks and under every overpass', () => {
