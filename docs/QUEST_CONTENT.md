@@ -52,7 +52,7 @@
 ## 진행 규칙 (서버)
 
 - 받기 `POST /quests/{code}/accept`: 선행 퀘스트를 보상까지 받지 않았으면 `409 QUEST_LOCKED` (`details.prerequisiteCode`). 한 번만 하는 퀘스트를 다시 받으면 `409 QUEST_ALREADY_COMPLETED`.
-- 도착 `POST /quest-runs/{id}/checkpoints/{code}` `{x, z}`: 지점 반경(+0.5) 밖이면 `422 CHECKPOINT_TOO_FAR`, 밤 전용 지점을 낮에 보내면 `422 CHECKPOINT_NOT_NIGHT`, 같은 지점 두 번이면 `409 CHECKPOINT_ALREADY_REACHED`. 같은 `Idempotency-Key` 재전송은 같은 응답.
+- 도착 `POST /quest-runs/{id}/checkpoints/{code}` `{x, z}`: 거리는 본문 `x, z`가 아니라 서버가 섬 WebSocket 으로 받아 둔 위치로 잰다 (본문은 호환용). 섬에 접속해 바깥에 있지 않으면 `409 NOT_ON_ISLAND`, 지점 반경(+4) 밖이면 `422 CHECKPOINT_TOO_FAR`, 밤 전용 지점을 낮에 보내면 `422 CHECKPOINT_NOT_NIGHT`, 같은 지점 두 번이면 `409 CHECKPOINT_ALREADY_REACHED`. 같은 `Idempotency-Key` 재전송은 같은 응답.
 - 보상 `POST /quest-runs/{id}/claim`: `READY_TO_CLAIM` 일 때만, player 행 잠금 + 실행 상태로 한 번만 지급. 원장 `coin_transactions(QUEST_REWARD)` 1행.
 - 진행도는 `quest_runs` · `quest_run_checkpoints` 에 저장. 재접속하면 `GET /me/quest-runs` 의 `reachedCheckpoints` 로 복구.
 - 밤 판정: 프론트 `net.islandMinutes` 와 같은 식(실제 7초 = 게임 10분, 서버 시각)으로 19.5시~5.5시. 화면의 밤(약 19.8시~5.1시)보다 조금 넓게 잡아 시계 차이를 흡수한다.
