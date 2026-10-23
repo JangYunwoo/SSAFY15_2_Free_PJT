@@ -45,3 +45,35 @@
 - `cd frontend && npm test` → 854 통과 · 0 실패
 - `cd frontend && npx vite build` → 성공
 - 백엔드: 이번 변경 없음 (스크립트 · 문서만)
+
+# 2단계: 래핑(스티커 면)을 실제 차 모양에 맞춤
+
+- 옆면 영역을 차체 GLB 에서 뽑는다 (`frontend/src/vehicle/chassisSides.js` `realSideRegions`): 옆에서 본 정사영 깊이 버퍼로
+  픽셀마다 가장 바깥에 보이는 조각(차체색 · 보조색 · 몰딩 · 창 · 등)을 고르고, 왼쪽 · 오른쪽 면을 합친다 (어느 면에서도 안 가리게).
+  영역 모양은 `runs`(행마다 [x0, x1) 픽셀 구간). 바퀴 아치 · 범퍼 띠는 예전과 같은 식으로 GLB 바퀴 자리에서.
+- 편집기 2D · 스티커 맞춤(`decalFit`) · 3D 스티커 면 · cache PNG 합성이 모두 그 모델 템플릿을 쓴다
+  (모델을 못 받았으면 예전 박스 템플릿 → 노드 테스트는 예전 그대로).
+- 계약: `chassis-sides.v2.json`(v1 박스 + `models` + `classDefault`) · `chassis-fit-cases.v2.json`. v1 파일은 그대로 둔다.
+  서버 `ChassisFit` · worker `design.py` 는 v2 를 읽는다. 판정 모델 = 성능 모델 `appearance.realModel`, 없으면 차종 기본 모델.
+- cache PNG 에 `real_model` 을 남겨 다른 주민에게는 지금 모델로 합성한 것만 보낸다 (없는 예전 행은 같은 차종이면 그대로).
+- 기존 꾸미기: 문서(seoul-car v1 캔버스 좌표)는 그대로 열린다. 이미 장착된 것은 그대로 타고, 새로 저장 · 장착 · 모델 적용할 때만 서버가 검사한다.
+
+## 결과
+
+| 점검 | 1단계 | 2단계 |
+|---|---|---|
+| 브라우저 점검 (`real-car-browser.mjs`) | 6 / 7 | **7 / 7** |
+| 마스크 중 실제 차 칠하는 면이 아닌 곳 (최악) | 65.5% (city-sedan) | **1.0%** (city-hatch) |
+
+| 모델 | 마스크 중 차에 없는 곳 | 차 중 마스크 밖 (바퀴 아치 · 범퍼 · 등 보호 구역) |
+|---|---|---|
+| sports-coupe | 0.2% | 7.2% |
+| silver-gt | 0.4% | 21.0% |
+| rosso-v12 | 0.6% | 22.9% |
+| volt-wedge | 0.6% | 17.9% |
+| city-roadster | 0.3% | 5.8% |
+| city-hatch | 1.0% | 19.5% |
+| city-sedan | 0.8% | 19.7% |
+| city-suv | 0.3% | 18.6% |
+
+- 스크린샷(2단계로 다시 찍음): `screenshots/real-car-04-wrap-editor.png` (편집기: 실버 GT 윤곽 · 창 · 등) · `screenshots/real-car-05-wrap-island.png` (섬: 실버 GT 옆면 별 스티커)

@@ -11,15 +11,16 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 //  - 지오메트리는 모든 차가 같이 쓴다(userData.shared). 재질은 makeChassisBody 가 주는 것 (절차형 차와 같은 재질 · 같은 꾸미기)
 // ============================================================
 
+// 열쇠 → GLB · 차종 (옆면 꾸미기 템플릿 · 서버 chassis-sides.v2.json 이 이 차종으로 묶는다)
 export const REAL_CAR_MODELS = {
-  'sports-coupe': 'models/vehicles/sports-coupe.glb',
-  'silver-gt': 'models/vehicles/silver-gt.glb',
-  'rosso-v12': 'models/vehicles/rosso-v12.glb',
-  'volt-wedge': 'models/vehicles/volt-wedge.glb',
-  'city-roadster': 'models/vehicles/city-roadster.glb',
-  'city-hatch': 'models/vehicles/city-hatch.glb',
-  'city-sedan': 'models/vehicles/city-sedan.glb',
-  'city-suv': 'models/vehicles/city-suv.glb',
+  'sports-coupe': { file: 'models/vehicles/sports-coupe.glb', bodyClass: 'SPORTS' },
+  'silver-gt': { file: 'models/vehicles/silver-gt.glb', bodyClass: 'SPORTS' },
+  'rosso-v12': { file: 'models/vehicles/rosso-v12.glb', bodyClass: 'SPORTS' },
+  'volt-wedge': { file: 'models/vehicles/volt-wedge.glb', bodyClass: 'SPORTS' },
+  'city-roadster': { file: 'models/vehicles/city-roadster.glb', bodyClass: 'OPEN' },
+  'city-hatch': { file: 'models/vehicles/city-hatch.glb', bodyClass: 'KEI' },
+  'city-sedan': { file: 'models/vehicles/city-sedan.glb', bodyClass: 'SEDAN' },
+  'city-suv': { file: 'models/vehicles/city-suv.glb', bodyClass: 'SUV' },
 };
 // 차종 기본 차체 (성능 모델에 realModel 이 없을 때)
 export const CLASS_DEFAULT = { OPEN: 'city-roadster', KEI: 'city-hatch', SEDAN: 'city-sedan', SUV: 'city-suv', SPORTS: 'sports-coupe' };
@@ -65,7 +66,7 @@ export function preloadRealCars({ timeoutMs = 4000, load } = {}) {
   const base = import.meta.env?.BASE_URL ?? '/';
   const loader = load ?? ((url) => new GLTFLoader().loadAsync(url).then((g) => g.scene));
   let open = true;
-  const jobs = Object.entries(REAL_CAR_MODELS).map(([key, file]) => loader(`${base}${file}`)
+  const jobs = Object.entries(REAL_CAR_MODELS).map(([key, { file }]) => loader(`${base}${file}`)
     .then((scene) => { if (open) ready.set(key, readRealCar(scene)); })
     .catch((e) => console.warn(`[realCars] ${key} 모델을 못 불러와 절차형 차체로 탑니다:`, e?.message ?? e)));
   preload = Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, timeoutMs))])
@@ -78,6 +79,9 @@ const pick = (bodyClass, realModel) => (realModel && ready.get(realModel)) || re
 
 /** 받아 둔 모델 열쇠인지 (서버가 모르는 열쇠를 보내도 차종 기본으로) */
 export const realModelKey = (bodyClass, realModel) => (realModel && ready.has(realModel) ? realModel : ready.has(CLASS_DEFAULT[bodyClass]) ? CLASS_DEFAULT[bodyClass] : null);
+
+/** 받아 둔 모델 한 대 { parts: [{ slot, geometry }], chassis } · 없으면 null (옆면 꾸미기 영역을 이 차체에서 뽑음) */
+export const realCarModel = (key) => (key && ready.get(key)) || null;
 
 /** 이 차의 실제 차 치수 { look, wheelRadius, wheelX, wheelZ } · 없으면 null */
 export const realChassis = (bodyClass, realModel = null) => pick(bodyClass, realModel)?.chassis ?? null;

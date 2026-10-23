@@ -1,0 +1,2401 @@
+{
+  "kind": "ChassisFitCases",
+  "version": 2,
+  "description": "프런트 decalFit 결과 · 실제 차 모델별 (node frontend/scripts/build-chassis-sides.mjs). 백엔드 ChassisFit · worker 가 같은 답을 내야 한다",
+  "cases": [
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.08,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": 0,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.08,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.49609375
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.04296875
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.25
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.08,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.453125
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.36328125
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.35546875
+        },
+        "volt-wedge": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.5078125
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.51171875
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.11328125
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.17578125
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.4921875
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.08,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.984375
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "volt-wedge": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.99609375
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.1796875
+        },
+        "city-sedan": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.70703125
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.78125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.08,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.75
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.65625
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.9296875
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.4375
+        },
+        "city-sedan": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.7265625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.08,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 30,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.26171875
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.203125
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.3359375
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.09375
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.3125
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.171875
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.2890625
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.1875
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.2,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.2,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.30078125
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.00390625
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.453125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.2,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.484375
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.52734375
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.43359375
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.44921875
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.54296875
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.39453125
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.2890625
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.67578125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.2,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.8671875
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.78125
+        },
+        "volt-wedge": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.8515625
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.5546875
+        },
+        "city-hatch": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.96875
+        },
+        "city-sedan": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.8515625
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.6640625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.2,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": -90,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.25
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.1875
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.3125
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.08984375
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.46875
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.375
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.2,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.05078125
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.1796875
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.14453125
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.08984375
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.1171875
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.25
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.26953125
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.05078125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.35,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.125
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.35,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.2890625
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.21875
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.08984375
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.24609375
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.35,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.7421875
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.55078125
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.4453125
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.265625
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.50390625
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.48046875
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.3203125
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.578125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.35,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 145,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.4453125
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.99609375
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "volt-wedge": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.6171875
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "city-hatch": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.9140625
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.44140625
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.35,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.25
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.99609375
+        },
+        "volt-wedge": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.515625
+        },
+        "city-hatch": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.9140625
+        },
+        "city-sedan": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.35,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.18359375
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.609375
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.5546875
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.21484375
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.3046875
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.46484375
+        },
+        "city-sedan": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.59765625
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.41796875
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.5,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.125
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.5,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.03125
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.27734375
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.19921875
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.1484375
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.390625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.5,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": 0,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.73046875
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.4609375
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.45703125
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.35546875
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.5390625
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.44140625
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.31640625
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.6171875
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.5,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.9765625
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "volt-wedge": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.8203125
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "city-hatch": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.859375
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "window",
+          "ratio": 0.3984375
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.5,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "volt-wedge": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.609375
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "city-hatch": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "city-sedan": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.875
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.5,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.5
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.66796875
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.734375
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.21875
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.5703125
+        },
+        "city-hatch": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.6796875
+        },
+        "city-sedan": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.6875
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.4921875
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.65,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.65,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 30,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.24609375
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.65,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.61328125
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.3671875
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.4296875
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.359375
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.58984375
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.33984375
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.21875
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.546875
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.65,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.7421875
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.8125
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "volt-wedge": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.9140625
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "city-hatch": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.91015625
+        },
+        "city-sedan": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.5703125
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.65,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.4375
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.18359375
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "city-hatch": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "city-sedan": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.65,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.23828125
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.578125
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.6015625
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.10546875
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.46484375
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.4921875
+        },
+        "city-sedan": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.54296875
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.40625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.8,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": -90,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.8,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.01171875
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.8,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.26171875
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.24609375
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.30078125
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.28515625
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.375
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.1875
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.13671875
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.3515625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.8,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "silver-gt": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.71484375
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.77734375
+        },
+        "volt-wedge": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.88671875
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.44140625
+        },
+        "city-hatch": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.51953125
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.29296875
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.68359375
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.8,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.25
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.1875
+        },
+        "volt-wedge": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.625
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.04296875
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.328125
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.1875
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.8,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 145,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.00390625
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.18359375
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.1640625
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.1640625
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.07421875
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.22265625
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.23828125
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.078125
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "left",
+        "x": 0.95,
+        "y": 0.15,
+        "scale": 0.06,
+        "rotation": 0,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "right",
+        "x": 0.95,
+        "y": 0.35,
+        "scale": 0.12,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "left",
+        "x": 0.95,
+        "y": 0.5,
+        "scale": 0.2,
+        "rotation": -90,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.23828125
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.12109375
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.1640625
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.15625
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.19140625
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.02734375
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.03515625
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.16796875
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "star-01"
+        },
+        "side": "right",
+        "x": 0.95,
+        "y": 0.62,
+        "scale": 0.06,
+        "rotation": 145,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.859375
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.39453125
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.53125
+        },
+        "volt-wedge": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.86328125
+        },
+        "city-roadster": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.84765625
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.0234375
+        },
+        "city-suv": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.5390625
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "stripe-01"
+        },
+        "side": "left",
+        "x": 0.95,
+        "y": 0.72,
+        "scale": 0.12,
+        "rotation": 0,
+        "flipX": true,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.59375
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "light",
+          "ratio": 0.36328125
+        },
+        "rosso-v12": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.71875
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.40234375
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.14453125
+        },
+        "city-sedan": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.75
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "light",
+          "ratio": 0.40234375
+        }
+      }
+    },
+    {
+      "decal": {
+        "ref": {
+          "kind": "stock",
+          "stockId": "circle-01"
+        },
+        "side": "right",
+        "x": 0.95,
+        "y": 0.85,
+        "scale": 0.2,
+        "rotation": 30,
+        "flipX": false,
+        "opacity": 1
+      },
+      "expect": {
+        "sports-coupe": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.19921875
+        },
+        "silver-gt": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.20703125
+        },
+        "rosso-v12": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.24609375
+        },
+        "volt-wedge": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.07421875
+        },
+        "city-roadster": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.140625
+        },
+        "city-hatch": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.11328125
+        },
+        "city-sedan": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.296875
+        },
+        "city-suv": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.17578125
+        }
+      }
+    }
+  ]
+}
