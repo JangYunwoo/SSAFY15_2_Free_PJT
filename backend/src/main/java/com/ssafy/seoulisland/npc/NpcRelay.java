@@ -67,9 +67,6 @@ class NpcRelay implements NpcLlm {
             Set<String> failedBy) {
     }
 
-    /** PC 하나가 마지막으로 claim 하러 온 때와 그때 할 수 있다고 한 작업 종류 */
-    private record Seen(Set<String> kinds, Instant at) {
-    }
 
     private final NpcProperties props;
     private final Clock clock;
@@ -77,7 +74,11 @@ class NpcRelay implements NpcLlm {
     private final Condition arrived = lock.newCondition();
     private final Deque<Job> pending = new ArrayDeque<>();
     private final Map<String, Job> open = new ConcurrentHashMap<>();
-    private final Map<String, Seen> relays = new ConcurrentHashMap<>();
+    /**
+     * PC 이름 → 작업 종류 → 그 종류로 마지막에 claim 하러 온 때. PC 하나가 종류별 줄(대답 · 목소리 · 말 벡터)을 따로 돌리므로
+     * 종류마다 따로 센다 (예전엔 PC 마다 하나만 기억해서 마지막에 온 줄의 종류만 붙어 있는 것으로 보였다 → 목소리 503 이 가끔 남)
+     */
+    private final Map<String, Map<String, Instant>> relays = new ConcurrentHashMap<>();
 
     @Autowired
     NpcRelay(NpcProperties props) {
@@ -98,7 +99,7 @@ class NpcRelay implements NpcLlm {
     private boolean online(String kind, String except) {
         Instant since = clock.instant().minus(ONLINE);
         return relays.entrySet().stream().anyMatch(e -> !e.getKey().equals(except)
-                && e.getValue().kinds().contains(kind) && e.getValue().at().isAfter(since));
+                && e.getValue().getOrDefault(kind, Instant.EPOCH).isAfter(since));
     }
 
     @Override
@@ -273,10 +274,15 @@ class NpcRelay implements NpcLlm {
 
     private void touch(String relayId, Set<String> kinds) {
         Instant now = clock.instant();
-        Seen before = relays.put(relayId, new Seen(kinds, now));
-        if (before == null || before.at().isBefore(now.minus(ONLINE)) || !before.kinds().equals(kinds)) {
-            log.info("NPC 릴레이 연결됨: {} kinds={} (model={})", relayId, kinds, props.model());
+        Map<String, Instant> seen = relays.computeIfAbsent(relayId, id -> new ConcurrentHashMap<>());
+        for (String kind : kinds) {
+            Instant before = seen.put(kind, now);
+            if (before == null || before.isBefore(now.minus(ONLINE))) {
+                log.info("NPC 릴레이 연결됨: {} kind={} (model={})", relayId, kind, props.model());
+            }
         }
-        relays.entrySet().removeIf(e -> e.getValue().at().isBefore(now.minus(ONLINE.multipliedBy(10))));
+        Instant stale = now.minus(ONLINE.multipliedBy(10));
+        relays.values().forEach(m -> m.values().removeIf(at -> at.isBefore(stale)));
+        relays.values().removeIf(Map::isEmpty);
     }
 }

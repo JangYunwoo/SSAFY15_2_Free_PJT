@@ -154,6 +154,19 @@ class NpcRelayTest {
     }
 
     @Test
+    @DisplayName("PC 하나가 종류별 줄을 따로 돌려도(대답 줄 · 목소리 줄) 모든 종류가 붙어 있는 것으로 본다")
+    void oneRelayManyLanes() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("desk", VOICE, Duration.ZERO, Duration.ZERO);
+        r.claim("desk", CHAT, Duration.ZERO, Duration.ZERO); // 대답 줄이 나중에 와도 목소리 줄은 그대로
+        CompletableFuture<Map<String, Object>> spoken = CompletableFuture.supplyAsync(
+                () -> r.voice("tts", Map.of("text", "어흥", "speed", 1.0, "pitch", 1.0), Duration.ofSeconds(5)));
+        NpcRelay.Job job = r.claim("desk", VOICE, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        r.finish(job.id(), Map.of("audio", "AAAA"));
+        assertThat(spoken.get(5, TimeUnit.SECONDS)).containsEntry("audio", "AAAA");
+    }
+
+    @Test
     @DisplayName("말 벡터: embed 를 하는 PC 가 만들어 주고, 그런 PC 가 없으면 기다리지 않고 빈 값 (모범 대답 없이 대답)")
     void embedViaRelay() throws Exception {
         NpcRelay r = relay(Duration.ofSeconds(10));
