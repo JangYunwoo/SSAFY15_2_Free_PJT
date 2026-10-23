@@ -59,25 +59,34 @@ export class InteriorView {
   bodyYaw() { return this.fp ? fpBodyYaw(this.yaw) : null; }
 
   // 벽에 붙은 것 모으기 (처음 한 번 · 가게별 꾸밈이 다 붙은 뒤): 벽 두께(slab) 안에 통째로 들어가는 것
-  //  toonMat 은 같은 색끼리 재질을 나눠 써서, 벽 것만 재질을 복제해 투명도를 따로 줌
+  //  pick 이 있는 벽은 메시 이름으로 고름 (노량진 GLB 처럼 벽·기둥이 재질별로 한 메시에 합쳐진 모델)
+  //  toonMat·GLB 는 재질을 나눠 써서, 벽 것만 재질을 복제해 투명도를 따로 줌
   collectWalls() {
     const room = this.room, skip = new Set([room.player, room.keeper?.root, room.furnRoot].filter(Boolean));
     this.walls = room.cameraWalls().map((w) => ({ ...w, meshes: [], fade: 1 }));
+    this.clones ||= [];
+    const own = (w, o) => o.traverse((m) => {
+      if (!m.isMesh || Array.isArray(m.material)) return;
+      if (!m.userData.wallMat) {
+        const src = m.material, c = src.clone();
+        c.onBeforeCompile = src.onBeforeCompile; c.customProgramCacheKey = src.customProgramCacheKey;
+        c.transparent = true; m.material = c; m.userData.wallMat = true; this.clones.push(c);
+      }
+      w.meshes.push(m);
+    });
     room.scene.updateMatrixWorld(true);
+    for (const w of this.walls) if (w.pick) room.scene.traverse((m) => { if (m.isMesh && w.pick(m)) own(w, m); });
     for (const o of room.scene.children) {
       if (skip.has(o) || !(o.isMesh || o.isGroup)) continue;
       _box.setFromObject(o);
       if (_box.isEmpty()) continue;
-      const w = this.walls.find((w) => _box.min[w.axis] >= w.slab[0] && _box.max[w.axis] <= w.slab[1]);
-      if (!w) continue;
-      o.traverse((m) => {
-        if (!m.isMesh || Array.isArray(m.material)) return;
-        const src = m.material, c = src.clone();
-        c.onBeforeCompile = src.onBeforeCompile; c.customProgramCacheKey = src.customProgramCacheKey;
-        c.transparent = true; m.material = c; w.meshes.push(m);
-      });
+      const w = this.walls.find((w) => w.slab && _box.min[w.axis] >= w.slab[0] && _box.max[w.axis] <= w.slab[1]);
+      if (w) own(w, o);
     }
   }
+  // 모델을 늦게 불러오는 실내(노량진): 다 붙은 뒤 다시 모으게
+  resetWalls() { this.walls = null; }
+  dispose() { for (const c of this.clones || []) c.dispose(); this.clones = []; }
 
   // 매 프레임 (카메라를 놓은 뒤): 벽 잘라내기 + 가림 뚫기. on=false 면 둘 다 끔 (꾸미기·거울)
   see(dt, cam, p, on) {
@@ -102,7 +111,7 @@ export class InteriorView {
     const want = active && this.fp ? 1 : 0;
     this.fpT += (want - this.fpT) * (1 - Math.exp(-dt * 9));
     if (Math.abs(want - this.fpT) < 0.01) this.fpT = want;
-    const c = followPose(this.target, this, this.limits.box);
+    const c = followPose(this.target, this, this.limits.box, this.limits.blocks);
     pos.set(c.x, c.y, c.z);
     look.set(this.target.x, this.target.y + 0.4, this.target.z);
     if (this.fpT > 0) {

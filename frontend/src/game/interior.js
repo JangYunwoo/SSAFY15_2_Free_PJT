@@ -111,9 +111,11 @@ export class Interior {
     if (kind === 'home') { this.layout = house.map((h) => ({ ...h })); this.furn = []; this.rebuildFurniture(); }
     this.setLook(look);
     this.yaw = Math.PI;
-    // 따라가기 카메라 (cameraPose 로 따로 잡는 실내 = 노량진은 아직 그대로)
-    this.view = this.cameraPose ? null : new InteriorView(this);
+    // 따라가기 카메라 (cameraPose 로만 잡는 실내 = 농장 빌딩은 그대로)
+    this.view = this.followCamera ? new InteriorView(this) : null;
   }
+  // 따라가기 카메라를 쓸지: cameraPose 가 있는 실내는 기본으로 그 시점만 (노량진은 둘 다 — C 전체 보기가 cameraPose)
+  get followCamera() { return !this.cameraPose; }
   // 따라가기 카메라가 알아야 할 방 크기 (반폭·벽 높이) — 앞(+z)은 열려 있음
   cameraRoom() { return { halfX: HALF_X, halfZ: HALF_Z, wallH: 3.4 }; }
   // 카메라가 넘어가면 반투명으로 잘라 낼 벽: at = 안쪽 면, out = 방 밖 방향, slab = 벽에 붙은 것으로 볼 두께
@@ -521,7 +523,7 @@ export class Interior {
       const ly = p.y + focusY - a.y * half;
       wantLook = _camLook.set(lx, ly, p.z);
       wantPos = _camPos.set(lx, ly + d * 0.12, p.z + d); // 살짝 내려다봄
-    } else if (this.cameraPose) {
+    } else if (camMode === 'fixed' && this.cameraPose) {
       const pose = this.cameraPose(p);
       wantPos = _camPos.set(...pose.position);
       wantLook = _camLook.set(...pose.target);

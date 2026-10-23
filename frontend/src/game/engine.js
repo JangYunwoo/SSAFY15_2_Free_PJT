@@ -489,9 +489,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     U.stR.value = m === 'interior' ? 1 : ACTOR; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
     // 1인칭은 오가며 이어짐: 섬 → 건물, 로비 → 복도, 건물 → 섬 (ui.firstPerson = 지금 보고 있는 곳의 1인칭)
     //  건물 안 카메라는 캐릭터 뒤에서 시작 · 섬 카메라 각도·거리는 들어가기 전 그대로
-    if (m === 'interior') interior?.view?.start({ fp: !!ui.get().firstPerson });
+    if (m === 'interior') { interior?.view?.start({ fp: !!ui.get().firstPerson }); ui.set({ roomView: interior?.view ? { overview: false } : null }); } // roomView: 모바일 시점 버튼
     else if (m === 'world' && !!ui.get().firstPerson !== cam.fp) setFirstPerson(!!ui.get().firstPerson);
-    if (m !== 'interior') ui.set({ shop: null, placing: null, place: null, home: null, propertyActive: null, propertyEditing: false, marketCamera: null });
+    if (m !== 'interior') ui.set({ shop: null, placing: null, place: null, home: null, propertyActive: null, propertyEditing: false, marketCamera: null, roomView: null });
     if (m !== 'world') roadRaces.abort('leftWorld'); // 레이스 중 섬을 떠나면 미완주
     if (m !== 'world' && roadRoom.inRoom) roadRoom.leave('섬을 떠나서 같이 달리기를 포기했어요');
     if (m !== 'world' && car.driving) car.leave();
@@ -773,7 +773,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       interior = room;
       setMode('interior');
       marketAppearance.render();
-      ui.set({ place: SHOP_INFO[door.shop].title, propertyActive: null, propertyEditing: false, marketCamera: interior.cameraMode || null });
+      ui.set({ place: SHOP_INFO[door.shop].title, propertyActive: null, propertyEditing: false, marketCamera: interior.marketMode?.() ?? null });
       setTimeout(() => toast(door.shop === 'home' ? `${S.name}의 집이에요. 옷장에서 옷을 갈아입고, 🛋 가구 배치로 꾸며 보세요` : `${SHOP_INFO[door.shop].title}에 들어왔어요`), 400);
     });
   }
@@ -1432,8 +1432,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function toggleFirstPerson() {
     if (mode === 'interior' && interior?.view) {
-      interior.view.setFirstPerson(!interior.view.fp); ui.set({ firstPerson: interior.view.fp });
-      toast(interior.view.fp ? '1인칭 시점 · F 나 휠로 돌아가요' : '3인칭 시점');
+      interior.view.setFirstPerson(!interior.view.fp); ui.set({ firstPerson: interior.view.fp, roomView: { overview: false }, marketCamera: interior.marketMode?.() ?? null });
+      toast(interior.view.fp ? (coarsePointer() ? '1인칭 시점 · 👁️ 버튼으로 돌아가요' : '1인칭 시점 · F 나 휠로 돌아가요') : '3인칭 시점');
       return;
     }
     if (mode !== 'world') return;
@@ -1446,7 +1446,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const v = interior?.view;
     if (mode !== 'interior' || !v) return;
     v.overview = !v.overview;
-    toast(v.overview ? '방 전체 보기 · C 로 따라가기' : '따라가기 시점 · 드래그로 돌리고 휠로 당겨요');
+    ui.set({ roomView: { overview: v.overview }, marketCamera: interior.marketMode?.() ?? null }); // 노량진 시점 버튼도 같이
+    const touch = coarsePointer();
+    toast(v.overview ? `방 전체 보기 · ${touch ? '🏠 버튼' : 'C'}로 따라가기` : (touch ? '따라가기 시점 · 화면을 끌어 돌려요' : '따라가기 시점 · 드래그로 돌리고 휠로 당겨요'));
   }
   function snapCamera() { cam.target.set(player.position.x, player.position.y + ACTOR, player.position.z); placeCamera(); }
   // 👕 섬 위에서 옷장을 열면 내 주민을 정면에서 크게 (얼굴 탭이면 얼굴로) — 집 안 거울 시점과 같은 계산
@@ -2623,12 +2625,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     closePhoto() { ui.set({ photo: null }); canvas.focus({ preventScroll: true }); },
     resetView() { resetView(); toast('시점을 처음대로 돌렸어요'); },
     toggleFirstPerson() { toggleFirstPerson(); },
+    toggleRoomView() { toggleRoomView(); },
     games: () => Object.entries(GAMES).map(([id, G]) => ({ id, title: G.meta.title })),
     // 가게
     closeShop, leaveShop, startPlacing,
     setMarketCamera(mode) {
       if (interior?.kind === 'noryangjin' && interior.setCameraMode(mode)) {
-        ui.set({ marketCamera: mode });
+        ui.set({ marketCamera: mode, roomView: { overview: interior.view.overview } });
         keys.clear(); canvas.focus({ preventScroll: true });
       }
     },
