@@ -13,10 +13,12 @@ import { makeFurniture, ghostOf } from './furniture.js';
 import { ITEMS } from '../data/catalog.js';
 import { layoutError } from './placementRules.js';
 import { DEMO_PROPERTIES, SERVER_CENTER_LIMITS, clampPlacementCenter, findFreePlacement, movePlacement, placementError } from './propertyDemo.js';
+import { InteriorView } from './interiorCamera.js';
+import { moveDir } from './followCamera.js';
 
 export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게
 const HALF_X = 4.6, HALF_Z = 3.6;
-const _camPos = new THREE.Vector3(), _camLook = new THREE.Vector3();
+const _camPos = new THREE.Vector3(), _camLook = new THREE.Vector3(), _fPos = new THREE.Vector3(), _fLook = new THREE.Vector3();
 
 // 가게 판(#shopPanel)이 덮지 않는 화면 빈 곳: 가운데(NDC x, y)와 화면에서 차지하는 비율(w, h)
 //  style.css: 넓은 화면은 왼쪽, 760px 이하는 아래에 붙음
@@ -41,7 +43,7 @@ export const SHOP_INFO = {
   clinic: {
     title: '뷰티 성형외과', floor: '#fff0f4', wall: '#ffffff', accent: '#ff8fa3', panel: 'clinic',
     keeper: { name: '닥터 하트', tag: '#E0628A', look: npcLook({ shirt: '#ffffff', pants: '#7bc8f6', hair: '#3b2416', skin: '#ffdcbf', hairStyle: 'bob' }) },
-    lines: ['뷰티 성형외과에 오신 걸 환영해요.\n마음에 드는 얼굴을 골라 보세요.', '회원은 얼굴 세트를 한 번 구매하면\n다시 적용할 때는 무료예요.'],
+    lines: ['뷰티 성형외과에 오신 걸 환영해요.\n눈·코·입을 하나씩 골라 보세요.', '여기서만 파는 눈·코·입이에요.\n한 번 사면 옷장에서 언제든 바꿔 낄 수 있어요.'],
   },
   salon: {
     title: '홍대 헤어살롱', floor: '#f2ecff', wall: '#fff8ec', accent: '#c3a6ff', panel: 'salon',
@@ -61,7 +63,7 @@ export const SHOP_INFO = {
   realty: {
     title: '서울섬 부동산', floor: '#e8dcc8', wall: '#fff8ec', accent: '#8fc0a9', panel: 'realty',
     keeper: { name: '복덕방 너구리', tag: '#5B8C6F', look: npcLook({ type: 'bear', fur: '#8a7a6a', shirt: '#8fc0a9', pants: '#4a5a6a', accent: '#3b3b44' }) },
-    lines: ['어서 오세요, 서울섬 부동산이에요.\n종로 흥인지문 옆 호실을 분양하고 있어요.', '집을 사면 기본 가구가 함께 들어가요.\n산 집은 언제든 여기서 들어갈 수 있어요.'],
+    lines: ['어서 오세요, 서울섬 부동산이에요.\n집 · 아파트 · 오피스텔 매물과 농장 빌딩 텃밭을 분양하고 있어요.', '집은 빈 집으로 넘겨 드려요. 가구는 직접 골라 꾸며 주세요.\n산 부동산의 수익 받기 · 팔기도 여기서 할 수 있어요.'],
   },
   bank: {
     title: '서울섬 은행', floor: '#ece3d0', wall: '#fffaf0', accent: '#3b4a6b', panel: 'bank',
@@ -109,6 +111,18 @@ export class Interior {
     if (kind === 'home') { this.layout = house.map((h) => ({ ...h })); this.furn = []; this.rebuildFurniture(); }
     this.setLook(look);
     this.yaw = Math.PI;
+    // 따라가기 카메라 (cameraPose 로만 잡는 실내 = 농장 빌딩은 그대로)
+    this.view = this.followCamera ? new InteriorView(this) : null;
+  }
+  // 따라가기 카메라를 쓸지: cameraPose 가 있는 실내는 기본으로 그 시점만 (노량진은 둘 다 — C 전체 보기가 cameraPose)
+  get followCamera() { return !this.cameraPose; }
+  // 따라가기 카메라가 알아야 할 방 크기 (반폭·벽 높이) — 앞(+z)은 열려 있음
+  cameraRoom() { return { halfX: HALF_X, halfZ: HALF_Z, wallH: 3.4 }; }
+  // 카메라가 넘어가면 반투명으로 잘라 낼 벽: at = 안쪽 면, out = 방 밖 방향, slab = 벽에 붙은 것으로 볼 두께
+  cameraWalls() {
+    const wall = (id, axis, half, out) => ({ id, axis, out, at: out * (half + 0.2),
+      slab: out < 0 ? [-half - 0.75, -half + 0.12] : [half - 0.12, half + 0.75] });
+    return [wall('back', 'z', HALF_Z, -1), wall('left', 'x', HALF_X, -1), wall('right', 'x', HALF_X, 1)];
   }
 
   setEditMode(enabled) {
@@ -445,16 +459,21 @@ export class Interior {
 
   // 매 프레임: 움직이고 가장 가까운 대상 돌려주기
   //  mirror: 거울 보며 고르는 중 ('face' 성형외과·미용실 / 'body' 옷) → 카메라 쪽으로 돌아서고 카메라가 다가감
-  update(dt, t, keys, busy, mirror = null) {
+  //  stick: 모바일 조이스틱 { x: 오른쪽, y: 앞 } (키를 안 누를 때만)
+  update(dt, t, keys, busy, mirror = null, stick = null) {
     if (this.drum) this.drum.rotation.y = t * 0.9;
-    let f = 0, r = 0;
+    let f = 0, r = 0, push = 1;
     if (!busy && !this.saving) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) r -= 1;
       if (keys.has('KeyD') || keys.has('ArrowRight')) r += 1;
+      if (!f && !r && stick) { f = stick.y; r = stick.x; push = Math.max(0.35, Math.min(1, Math.hypot(f, r))); }
     }
     const moving = !!(f || r), p = this.player.position;
+    // 카메라: 꾸미기(위에서) > 거울 > 따로 잡은 시점(cameraPose) · C 방 전체 보기 > 따라가기
+    const camMode = this.editMode && this.kind === 'home' ? 'edit' : mirror ? 'mirror' : this.view && !this.view.overview ? 'follow' : 'fixed';
+    if (camMode !== this.camMode) { this.camMode = camMode; this.camSwitchT = this.camPos ? 2 : 0; }
     if (moving && this.editMode && this.propertyId && this.placing) {
       const step = 3.8 * dt / Math.hypot(f, r);
       Object.assign(this.placing, movePlacement(this.placing.it.id, this.placing.x, this.placing.z,
@@ -464,11 +483,13 @@ export class Interior {
       this.editFocus.x = THREE.MathUtils.clamp(this.editFocus.x + r * step, -HALF_X, HALF_X);
       this.editFocus.z = THREE.MathUtils.clamp(this.editFocus.z - f * step, -HALF_Z, HALF_Z);
     } else if (moving && !this.editMode) {
-      const l = Math.hypot(f, r), sp = 3.8 * dt;
-      const dx = (r / l) * sp, dz = (-f / l) * sp;
+      // 따라가기: W = 카메라 앞 (월드와 같음) · 고정 시점: W = 방 안쪽(-z)
+      const m = moveDir(camMode === 'follow' ? this.view.yaw : 0, f, r), l = Math.hypot(m.x, m.z), sp = 3.8 * dt * push;
+      const dx = (m.x / l) * sp, dz = (m.z / l) * sp;
       this.movePlayer(dx, dz);
       this.yaw = Math.atan2(dx, dz);
     }
+    if (camMode === 'follow' && this.view.bodyYaw() !== null) this.yaw = this.view.bodyYaw(); // 1인칭: 몸은 늘 보는 쪽
     if (mirror) this.yaw = 0;
     this.avatar.animate(dt, t, { moving: moving && !this.editMode, yaw: this.yaw, fidget: true });
     if (this.keeper) {
@@ -486,6 +507,7 @@ export class Interior {
     // 카메라: 방 앞 위에서, 플레이어를 살짝 따라감
     //  거울 보기: 앞에서 가까이. 판이 덮지 않는 빈 곳 가운데에 얼굴(또는 온몸)이 빈 곳의 65% 크기로 오게
     let wantPos, wantLook;
+    this.view?.update(dt, p, _fPos, _fLook, camMode === 'follow');
     if (this.editMode && this.kind === 'home') {
       const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
       const height = Math.max(9, (HALF_Z * 2 + 0.5) / (2 * Math.tan(halfFov)),
@@ -501,16 +523,23 @@ export class Interior {
       const ly = p.y + focusY - a.y * half;
       wantLook = _camLook.set(lx, ly, p.z);
       wantPos = _camPos.set(lx, ly + d * 0.12, p.z + d); // 살짝 내려다봄
-    } else if (this.cameraPose) {
+    } else if (camMode === 'fixed' && this.cameraPose) {
       const pose = this.cameraPose(p);
       wantPos = _camPos.set(...pose.position);
       wantLook = _camLook.set(...pose.target);
+    } else if (camMode === 'follow') {
+      wantPos = _fPos; wantLook = _fLook;
     } else {
       const cx = p.x * 0.35;
       wantPos = _camPos.set(cx, 8.2, 9.6);
       wantLook = _camLook.set(cx, 0.6, -0.3);
     }
-    const k = this.camPos ? 1 - Math.exp(-dt * 5) : 1;
+    // 따라가기는 상태를 그대로 따라감 (드래그가 밀리지 않게) · 시점이 바뀐 직후만 부드럽게 넘어가다 거의 닿으면 붙음
+    if (this.camSwitchT) {
+      this.camSwitchT = Math.max(0, this.camSwitchT - dt);
+      if (camMode === 'follow' && this.camPos.distanceToSquared(wantPos) < 0.0025) this.camSwitchT = 0;
+    }
+    const k = !this.camPos ? 1 : camMode === 'follow' && !this.camSwitchT ? 1 : 1 - Math.exp(-dt * 5);
     this.camPos ||= new THREE.Vector3(); this.camLook ||= new THREE.Vector3();
     const topDown = this.editMode && this.kind === 'home';
     if (topDown) {
@@ -540,6 +569,12 @@ export class Interior {
     }
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
+    // 1인칭: 내 주민은 안 그림 · 눈앞 가구가 잘리지 않게 near 를 당김 · 좁은 방이 답답하지 않게 시야를 넓힘
+    const fpT = camMode === 'follow' ? this.view.fpT : 0, fpSeen = fpT >= 0.5;
+    this.player.visible = !this.editMode && !fpSeen;
+    const near = fpSeen ? 0.03 : 0.1, fov = this.baseFov() + 16 * fpT * fpT * (3 - 2 * fpT);
+    if (this.camera.near !== near || this.camera.fov !== fov) { this.camera.near = near; this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+    this.view?.see(dt, this.camPos, p, camMode !== 'edit' && camMode !== 'mirror');
 
     if (busy || (this.editMode && this.propertyId)) return null;
     let best = null, bd = Infinity;
@@ -553,7 +588,8 @@ export class Interior {
     return best;
   }
 
-  resize(aspect) { this.camera.aspect = aspect; this.camera.fov = aspect < 1 ? 58 : 40; this.camera.updateProjectionMatrix(); }
+  baseFov() { return this.camera.aspect < 1 ? 58 : 40; }
+  resize(aspect) { this.camera.aspect = aspect; this.camera.fov = this.baseFov(); this.camera.updateProjectionMatrix(); }
   dispose() { this.scene.traverse((o) => { if (o.geometry && !o.geometry.userData?.shared) o.geometry.dispose?.(); }); }
 }
 

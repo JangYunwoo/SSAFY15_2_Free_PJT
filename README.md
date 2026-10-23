@@ -39,7 +39,7 @@ npm run dev
 
 알파테스트에서는 **로컬 서버를 켜면 차량 3D 생성이 반드시 내 PC 의 NVIDIA GPU 에서 돌아야 해요.** 그래서 local 프로필로 백엔드를 켜면(`./gradlew bootRun` 이든 IntelliJ 실행 버튼이든) AI Worker(그림 → 3D 차, Hunyuan3D-2mv)를 같이 켜고, 백엔드를 끄면 같이 꺼요. 끄는 스위치는 없어요. Docker 와 백엔드를 한 번에: `./scripts/dev.sh`.
 
-`.env` 에 `NPC_RELAY_SERVER=https://<배포 서버>` 가 있으면 [NPC 릴레이](npc-relay/README.md)도 같이 켜져서, 로컬 서버가 켜져 있는 동안 **배포 서버의 랑이 · 몽실 사장도 이 PC 의 Ollama · npc-voice 로 대답해요.** 이쪽은 선택이라 못 떠도 로컬 서버는 그대로 돌아요.
+`.env` 에 `NPC_RELAY_SERVER=https://<배포 서버>` 가 있으면 [NPC 릴레이](npc-relay/README.md)도 같이 켜져서, 로컬 서버가 켜져 있는 동안 **배포 서버의 김싸피 · 몽실 사장도 이 PC 의 Ollama · npc-voice 로 대답해요.** 이쪽은 선택이라 못 떠도 로컬 서버는 그대로 돌아요.
 
 서버는 웹 서버를 열기 전에 아래를 모두 확인하고, **하나라도 안 되면 fake(박스 차)로 대신하지 않고 한국어 오류와 해결 방법을 출력한 뒤 기동을 멈춰요.**
 
@@ -274,7 +274,7 @@ JSON 글자 메시지, `t`가 종류예요. 서버는 받은 위치를 모아 �
 ## 배포
 
 - 백엔드: `SPRING_PROFILES_ACTIVE=prod` + `DB_URL`·`DB_USERNAME`·`DB_PASSWORD`(PostgreSQL), `STORAGE_*`(Object Storage), `APP_CORS_ORIGINS`(프론트 주소 — WebSocket 접속과 쿠키도 이 주소만 허용), `ISLAND_MAX_PLAYERS`. AI Worker 를 붙이면 `WORKER_CREDENTIALS` 도 필요해요. 전체 목록은 위 [환경 변수](#환경-변수) 표 참고
-- 스키마는 배포할 때 Flyway 가 적용해요. 이미 적용된 마이그레이션 파일은 고치지 말고 새 버전(`V5__...`)을 추가하세요
+- 스키마는 배포할 때 Flyway 가 적용해요. 이미 적용된 마이그레이션 파일은 고치지 말고 새 파일을 추가하세요. 버전은 번호가 아니라 UTC 타임스탬프예요 — `./scripts/new-migration.sh <설명>` ([docs/db/README.md](docs/db/README.md#마이그레이션-버전-규칙))
 - 프론트: `VITE_API_BASE=https://백엔드주소 npm run build` → `frontend/dist/`를 정적 호스팅. WebSocket은 같은 주소의 `/ws/island`로 가요 (따로 두려면 `VITE_WS_BASE`)
 - nginx 같은 프록시 뒤에 두면 `/ws/` 경로에 WebSocket 업그레이드(`Upgrade`·`Connection` 헤더)를 넘겨 주세요
 - 브라우저는 그림을 presigned URL 로 Object Storage 에 **직접** 올려요. 그래서 `STORAGE_PUBLIC_ENDPOINT` 는 브라우저가 닿는 **https** 주소여야 해요 (http 면 mixed content, 기본값 `localhost:9000` 이면 사용자 PC 로 감 → 저장이 "연결이 끊겼어요"로 실패). 운영은 nginx 가 `/storage/` 를 스토리지로 넘기고 `STORAGE_PUBLIC_ENDPOINT=https://<도메인>/storage` 로 둬요. 도메인을 추가하면 그 server 블록에도 같은 location 을 넣어 주세요
@@ -288,7 +288,7 @@ JSON 글자 메시지, `t`가 종류예요. 서버는 받은 위치를 모아 �
   ```
 
   > 앞의 `/storage` 를 떼고 넘기므로 서명을 검사하지 않는 s3mock 에서만 맞아요. 진짜 S3·MinIO 로 바꾸면 스토리지 전용 서브도메인을 쓰세요
-- LLM NPC(랑이 · 몽실 사장)는 운영에서 GPU PC 의 [npc-relay](npc-relay/README.md) 가 `/api/internal/v1/npc-llm/` 로 질문을 가져가 답해요. nginx 가 이미 넘기는 `/api/` 아래라서 nginx 를 따로 고칠 필요가 없어요 (`/internal/` 은 운영 nginx 가 안 넘겨서 405 → NPC 가 "깜빡 졸았어" 고정 대사만 하던 문제, 2026-10-22). 인증은 worker 자격(`WORKER_CREDENTIALS`)만 통과해요
+- LLM NPC(김싸피 · 몽실 사장)는 운영에서 GPU PC 의 [npc-relay](npc-relay/README.md) 가 `/api/internal/v1/npc-llm/` 로 질문을 가져가 답해요. nginx 가 이미 넘기는 `/api/` 아래라서 nginx 를 따로 고칠 필요가 없어요 (`/internal/` 은 운영 nginx 가 안 넘겨서 405 → NPC 가 "깜빡 졸았어" 고정 대사만 하던 문제, 2026-10-22). 인증은 worker 자격(`WORKER_CREDENTIALS`)만 통과해요
 - 섬 상태는 서버 메모리에 있어서 백엔드는 **한 대**로 띄워야 해요 (여러 대면 서로 다른 섬이 됨)
 
 > 레거시 `/api` 데모는 아직 비밀번호 없이 이름으로만 구분해요. 새 기능은 전부 세션 로그인을 쓰는 `/api/v1` 에 만들고, 프론트 전환이 끝나면 레거시 경로를 걷어내요.

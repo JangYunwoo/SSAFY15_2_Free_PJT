@@ -15,10 +15,17 @@ const BAR_MIN = 60, BAR_MAX = 170;
 const barWidth = (v) => `${Math.max(4, Math.min(100, ((v - BAR_MIN) / (BAR_MAX - BAR_MIN)) * 100))}%`;
 const sign = (d) => (d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '±0');
 
+// 슈퍼카 칸: 실제 차 모델 차체를 가진 모델(서버 appearance.realModel · 차종은 스포츠카)만 따로 모아 보여 준다
+const SUPER = 'SUPER';
+const realOf = (m) => m?.appearance?.realModel ?? null;
+const TABS = [...CLASS_ORDER, SUPER];
+const TAB = { ...Object.fromEntries(CLASS_ORDER.map((c) => [c, BODY_CLASSES[c]])), [SUPER]: { name: '슈퍼카', role: '실제 차 모델 · 스포츠카 최상급 성능' } };
+const inTab = (m, tab) => (tab === SUPER ? !!realOf(m) : m.bodyClass === tab && !realOf(m));
+
 export default function VehicleModelShop({ engine, coins }) {
   const [data, setData] = useState(null);       // { models, member, dailyRoutineCoins, offline }
   const [cls, setCls] = useState('OPEN');
-  const [peek, setPeek] = useState('COMMON');   // 미리보기 등급 (카드에 마우스 · 키보드 포커스)
+  const [peek, setPeek] = useState(null);       // 미리보기 모델 코드 (카드에 마우스 · 키보드 포커스) · null = 칸의 첫 모델
   const [busy, setBusy] = useState(null);       // 사거나 입히는 중인 모델 코드
   const [note, setNote] = useState(null);       // { kind: 'success'|'error'|'warn', text }
   const [current, setCurrent] = useState(() => engine?.currentModelCode?.() ?? STARTER);
@@ -74,7 +81,8 @@ export default function VehicleModelShop({ engine, coins }) {
     } finally { setBusy(null); }
   }
 
-  const shown = models.filter((m) => m.bodyClass === cls).sort((a, b) => a.sortOrder - b.sortOrder);
+  const shown = models.filter((m) => inTab(m, cls)).sort((a, b) => a.sortOrder - b.sortOrder);
+  const peeked = shown.find((m) => m.modelCode === peek) ?? shown[0];
 
   return (
     <div className="vc vm-shop">
@@ -95,20 +103,20 @@ export default function VehicleModelShop({ engine, coins }) {
       )}
 
       <div className="vc-chips" role="tablist" aria-label="차종">
-        {CLASS_ORDER.map((c) => (
-          <button key={c} type="button" role="tab" aria-selected={cls === c} className={`vc-chip${cls === c ? ' sel' : ''}`} onClick={() => { setCls(c); setPeek('COMMON'); }}>{BODY_CLASSES[c].name}</button>
+        {TABS.filter((c) => c !== SUPER || models.some(realOf)).map((c) => (
+          <button key={c} type="button" role="tab" aria-selected={cls === c} className={`vc-chip${cls === c ? ' sel' : ''}`} onClick={() => { setCls(c); setPeek(null); }}>{TAB[c].name}</button>
         ))}
       </div>
-      <p className="vc-cap">{BODY_CLASSES[cls].role} · 지금 탈것 대비 숫자를 보여 줘요 (오픈카 일반 = 100)</p>
-      <ChassisPreview bodyClass={cls} grade={peek} />
+      <p className="vc-cap">{TAB[cls].role} · 지금 탈것 대비 숫자를 보여 줘요 (오픈카 일반 = 100)</p>
+      {peeked && <ChassisPreview bodyClass={peeked.bodyClass} grade={peeked.grade.code} realModel={realOf(peeked)} />}
 
       <div className="vm-grid">
         {shown.map((m) => {
           const diff = statDiff(m, currentModel), using = m.modelCode === current;
           const short = !m.owned && data.member && (coins ?? 0) < m.price;
           return (
-            <article key={m.modelCode} className={`vm-card${using ? ' using' : ''}${peek === m.grade.code ? ' peek' : ''}`} data-model={m.modelCode}
-              onMouseEnter={() => setPeek(m.grade.code)} onFocus={() => setPeek(m.grade.code)}>
+            <article key={m.modelCode} className={`vm-card${using ? ' using' : ''}${peeked?.modelCode === m.modelCode ? ' peek' : ''}`} data-model={m.modelCode}
+              onMouseEnter={() => setPeek(m.modelCode)} onFocus={() => setPeek(m.modelCode)}>
               <header>
                 <span className="vm-badge" style={{ background: m.grade.color }}>{m.grade.name}</span>
                 <b>{m.name}</b>

@@ -57,17 +57,28 @@ class CoopPostgresTest {
         UUID session = UUID.randomUUID();
         ExecutorService pool = Executors.newFixedThreadPool(4);
         CountDownLatch go = new CountDownLatch(1);
-        List<Future<Long>> fs = new ArrayList<>();
+        List<Future<CoopRewards.Paid>> fs = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             fs.add(pool.submit(() -> { go.await(); return rewards.pay(session, player, 45); }));
         }
         go.countDown();
-        for (Future<Long> f : fs) {
-            assertThat(f.get(10, TimeUnit.SECONDS)).isEqualTo(45L);
+        for (Future<CoopRewards.Paid> f : fs) {
+            assertThat(f.get(10, TimeUnit.SECONDS)).isEqualTo(new CoopRewards.Paid(45, 45L));
         }
         pool.shutdown();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_id=?", Long.class, player, session)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, player)).isEqualTo(45L);
+    }
+
+    @Test
+    void 하루_게임_보상_한도를_넘으면_남은_만큼만_주고_다_차면_0이다() {
+        assertThat(rewards.pay(UUID.randomUUID(), player, 2990)).isEqualTo(new CoopRewards.Paid(2990, 2990L));
+        UUID clamped = UUID.randomUUID();
+        assertThat(rewards.pay(clamped, player, 45)).isEqualTo(new CoopRewards.Paid(10, 3000L)); // 기본 한도 3000
+        assertThat(rewards.pay(clamped, player, 45)).isEqualTo(new CoopRewards.Paid(10, 3000L)); // 같은 판 재호출은 처음 지급 그대로
+        assertThat(rewards.pay(UUID.randomUUID(), player, 45)).isEqualTo(new CoopRewards.Paid(0, 3000L));
+        assertThat(jdbc.queryForObject("SELECT COALESCE(SUM(amount),0) FROM coin_transactions WHERE player_id=?", Long.class, player)).isEqualTo(3000L);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, player)).isEqualTo(3000L);
     }
 
     @Test

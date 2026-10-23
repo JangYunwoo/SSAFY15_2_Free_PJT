@@ -351,6 +351,7 @@ contains the secret, the lease token, or a URL with a query string.
 | `GENERATION_PROVIDER` | `hunyuan` | `hunyuan` or `fake` |
 | `HUNYUAN_REPO` | *(required for `hunyuan`)* | path to the Hunyuan3D-2 checkout that supplies `hy3dgen` |
 | `LOW_VRAM` | `true` | CPU-offload idle sub-models; required on 8 GB cards |
+| `GPU_SHARE` | `true` | while Hunyuan runs, unload the local Ollama models and tell `npc-relay/relay.py` on this PC to stop taking NPC answers (`gpu_share.py`) |
 | `POLL_INTERVAL_SECONDS` | `3` | sleep when the queue is empty |
 | `HEARTBEAT_INTERVAL_SECONDS` | `20` | background lease renewal period |
 | `JOB_TIMEOUT_SECONDS` | `900` | checked at stage boundaries |

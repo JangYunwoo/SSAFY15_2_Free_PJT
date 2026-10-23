@@ -46,7 +46,7 @@ from typing import Any, Callable
 
 import numpy as np
 
-from . import failures, storage
+from . import failures, gpu_share, storage
 from .backend import (
     BackendClient,
     BackendRejected,
@@ -380,7 +380,8 @@ class WorkerLoop:
         heartbeat.beat("GENERATING")
         trace.enter("GENERATE")
         started = self._clock()
-        generated = self._provider.generate(views, GenerationParams.from_config(self._config))
+        with gpu_share.busy():  # the NPC relay on this PC steps aside while the GPU is ours
+            generated = self._provider.generate(views, GenerationParams.from_config(self._config))
         timings["generateSeconds"] = round(self._clock() - started, 3)
         heartbeat.check()
         self._check_deadline(deadline, heartbeat)

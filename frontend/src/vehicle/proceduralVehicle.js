@@ -48,16 +48,16 @@ export async function composeLook(detail, { templateLoader = sharedTemplate, loa
  */
 export async function chassisLook(detail, chassis, { templateLoader = sharedTemplate, loadBytes = fetchBytes } = {}) {
   const { doc, decalFiles, fallback } = checkedLook(detail);
-  if (!doc.decals.length) return marked(buildChassisColoredBody(chassis.bodyClass, chassis.grade, doc), fallback);
+  if (!doc.decals.length) return marked(buildChassisColoredBody(chassis.bodyClass, chassis.grade, doc, chassis.realModel), fallback);
   const fit = decalFit(doc, chassis.bodyClass, decalFiles);
   if (!fit.ok) {
-    const g = buildChassisColoredBody(chassis.bodyClass, chassis.grade, doc);
+    const g = buildChassisColoredBody(chassis.bodyClass, chassis.grade, doc, chassis.realModel);
     g.userData.decalBlocked = { bodyClass: chassis.bodyClass, problems: fit.problems, message: fitMessage(chassis.bodyClass, fit) };
     return g;
   }
   const template = chassisTemplateFor(chassis.bodyClass, await templateLoader());
   const uploads = await loadUploadDecals(doc, decalFiles, { loadBytes });
-  return buildLookBody(template, doc, { uploads, grade: chassis.grade }); // 편집기 "주행 모습" 과 같은 함수
+  return buildLookBody(template, doc, { uploads, grade: chassis.grade, realModel: chassis.realModel }); // 편집기 "주행 모습" 과 같은 함수
 }
 
 /** 캐시 없이 새 몸체 하나 (카트 레이스처럼 섬 차와 따로 쓰고 따로 버릴 때 — 14단계) */
@@ -71,7 +71,7 @@ const MAX = 4;
 const cache = new Map(); // key → Promise<Object3D>
 export function loadProceduralBody(detail, opts = {}) {
   const chassis = chassisOf(detail.vehicleTemplate?.model);
-  const key = `${lookOf(detail).key}|${chassis.bodyClass}|${chassis.grade}`;
+  const key = `${lookOf(detail).key}|${chassis.bodyClass}|${chassis.grade}|${chassis.realModel ?? ''}`;
   let hit = cache.get(key);
   if (hit) { cache.delete(key); cache.set(key, hit); return hit; }
   hit = buildProceduralBody(detail, opts);

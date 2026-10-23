@@ -25,6 +25,7 @@ import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorato
 
 import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
+import com.ssafy.seoulisland.economy.DailyGameRewardCap;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
@@ -55,11 +56,13 @@ public class KartRoomService {
     private final JsonMapper json;
     private final JdbcClient db;
     private final TransactionTemplate tx;
+    private final DailyGameRewardCap rewardCap;
 
-    public KartRoomService(JsonMapper json, JdbcClient db, PlatformTransactionManager txManager) {
+    public KartRoomService(JsonMapper json, JdbcClient db, PlatformTransactionManager txManager, DailyGameRewardCap rewardCap) {
         this.json = json;
         this.db = db;
         this.tx = new TransactionTemplate(txManager);
+        this.rewardCap = rewardCap;
     }
 
     KartRoomMatch room(UUID id) {
@@ -225,7 +228,8 @@ public class KartRoomService {
             r.settled = true;
             racers = r.players.values().stream().filter(p -> !p.spectator).toList();
         }
-        boolean paid = "RANKED".equals(r.kind) && racers.size() >= 2;
+        // 실제로 완주한 사람이 둘 이상일 때만 (상대가 나가거나 미완주면 혼자 달린 판 = 1등 보상 파밍 막기)
+        boolean paid = "RANKED".equals(r.kind) && racers.stream().filter(p -> p.finished).count() >= 2;
         for (KartRoomMatch.Racer p : racers) {
             long coins = paid && p.finished && p.rank >= 1 && p.rank <= 4 ? RANK_COINS[p.rank - 1] : 0;
             try {
@@ -238,9 +242,16 @@ public class KartRoomService {
         }
     }
 
-    private void record(KartRoomMatch r, KartRoomMatch.Racer p, long coins) {
-        var at = Instant.now().atOffset(ZoneOffset.UTC);
+    private void record(KartRoomMatch r, KartRoomMatch.Racer p, long rankCoins) {
+        Instant now = Instant.now();
+        var at = now.atOffset(ZoneOffset.UTC);
         UUID op = UUID.randomUUID(), row = UUID.randomUUID();
+        // players 행 잠금 뒤 하루 게임 보상 한도로 줄임 (기록 · 원장 모두 실제로 준 금액)
+        long coins = 0;
+        if (rankCoins > 0) {
+            db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(p.id).query(UUID.class).single();
+            coins = rewardCap.clamp(p.id, rankCoins, now);
+        }
         db.sql("""
                 INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status, created_at)
                 VALUES (?, ?, ?, ?, ?, 'COMMITTED', ?)

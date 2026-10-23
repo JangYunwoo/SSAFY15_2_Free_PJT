@@ -5,15 +5,27 @@
 게임 서버가 NPC_MODE=relay 로 떠 있으면, 이 스크립트가 /api/internal/v1/npc-llm/claim 으로 작업을 길게 기다렸다가 가져가
   chat → 로컬 Ollama(/api/chat) · stt → 로컬 npc-voice(/stt, 녹음 → 글) · tts → 로컬 npc-voice(/tts, 대사 → 목소리)
 로 처리하고 돌려준다. 3D 차량 worker 와 같은 자격 증명(WORKER_CREDENTIALS)을 쓰고, 이 PC 의 Ollama · npc-voice 는
-인터넷에 열지 않는다. 작업 줄을 여러 개(기본 3) 동시에 받아 목소리를 만드는 동안에도 대답이 밀리지 않게 한다.
-표준 라이브러리만 쓴다 (따로 설치할 것 없음).
+인터넷에 열지 않는다. 표준 라이브러리만 쓴다 (따로 설치할 것 없음).
+
+여러 PC 에서 같이 켜도 된다 (보험 · 나눠 일하기):
+  - 말 벡터(embed, bge-m3 · CPU)도 만든다: 서버가 이 말과 비슷한 모범 대답을 고를 때 쓴다.
+  - 대답(chat)은 PC 마다 한 번에 하나만 가져간다. GPU 하나는 어차피 차례로 만들므로, 바쁘면 다른 PC 가 받는다.
+  - 할 수 있는 일만 가져간다. Ollama 가 꺼져 있으면 chat 을, npc-voice 가 없으면 stt · tts 를 안 가져간다 (30초마다 다시 봄).
+  - 느린 PC(노트북)는 NPC_RELAY_BACKUP=true 로 보조로 붙인다 → 다른 PC 가 0.5초 안에 안 가져간 작업만 맡는다.
+  - 이 PC 가 실패하면 서버가 그 작업을 다른 PC 에 한 번 더 맡긴다.
+  - 같은 PC 에서 3D worker(ai-worker)가 차를 만드는 동안은 대답을 쉰다 (GPU 를 양보). 이미 가져온 대답은 돌려줘서
+    다른 PC 가 하게 한다. 표시는 임시 폴더의 seoulisland-gpu-busy 파일 (ai-worker/seoulisland_worker/gpu_share.py).
 
 설정 (환경 변수가 .env 보다 우선):
   NPC_RELAY_SERVER     게임 서버 주소 (예: https://seoulisland.example.com) — 필수
   WORKER_CREDENTIALS   id:secret (여러 개면 첫 번째) — 필수
   NPC_RELAY_OLLAMA     로컬 Ollama 주소 (기본 http://127.0.0.1:11434)
   NPC_RELAY_VOICE      로컬 npc-voice 주소 (기본 http://127.0.0.1:8790)
-  NPC_RELAY_WORKERS    동시에 받을 작업 수 (기본 3)
+  NPC_RELAY_CHAT_WORKERS   대답을 동시에 몇 개 받을지 (기본 1)
+  NPC_RELAY_VOICE_WORKERS  목소리(stt · tts)를 동시에 몇 개 받을지 (기본 1)
+  NPC_RELAY_EMBED_WORKERS  말 벡터(embed)를 동시에 몇 개 받을지 (기본 1, 0 이면 안 받음)
+  NPC_RELAY_BACKUP         true 면 보조 PC (다른 PC 가 NPC_RELAY_BACKUP_DELAY_MS 안에 안 가져간 작업만, 기본 500)
+  NPC_RELAY_NAME           서버 로그에 보일 이 PC 이름 (기본 컴퓨터 이름)
 """
 from __future__ import annotations
 
@@ -22,10 +34,14 @@ import json
 import logging
 import os
 import pathlib
+import re
+import socket
+import tempfile
 import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 
 log = logging.getLogger("npc-relay")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -35,7 +51,12 @@ CLAIM_TIMEOUT = 35     # 서버는 20초 기다렸다 204 를 준다
 ANSWER_TIMEOUT = 120   # 모델을 처음 GPU 에 올릴 때는 오래 걸림
 VOICE_TIMEOUT = 60
 RETRY_SECONDS = 5
-KEYS = ("NPC_RELAY_SERVER", "WORKER_CREDENTIALS", "NPC_RELAY_OLLAMA", "NPC_RELAY_VOICE", "NPC_RELAY_WORKERS")
+CHECK_SECONDS = 30     # Ollama · npc-voice 가 살아 있는지 다시 보는 간격
+GPU_BUSY = pathlib.Path(tempfile.gettempdir()) / "seoulisland-gpu-busy"  # ai-worker gpu_share.py 와 같은 이름
+GPU_BUSY_STALE = 60    # ai-worker 는 10초마다 갱신한다. 이보다 오래됐으면 꺼진 worker 가 남긴 것
+GPU_WAIT_SECONDS = 2
+KEYS = ("NPC_RELAY_SERVER", "WORKER_CREDENTIALS", "NPC_RELAY_OLLAMA", "NPC_RELAY_VOICE", "NPC_RELAY_CHAT_WORKERS",
+        "NPC_RELAY_VOICE_WORKERS", "NPC_RELAY_EMBED_WORKERS", "NPC_RELAY_BACKUP", "NPC_RELAY_BACKUP_DELAY_MS", "NPC_RELAY_NAME")
 
 
 def load_env() -> dict[str, str]:
@@ -65,6 +86,23 @@ def post(url: str, body: dict | None, headers: dict[str, str], timeout: float) -
     return status, json.loads(raw) if raw else None
 
 
+def gpu_busy() -> bool:
+    """같은 PC 의 3D worker 가 지금 GPU 로 차를 만드는 중인지"""
+    try:
+        return time.time() - GPU_BUSY.stat().st_mtime < GPU_BUSY_STALE
+    except OSError:
+        return False
+
+
+def get_json(url: str, timeout: float = 3) -> dict | None:
+    """로컬 서비스 상태 확인. 안 닿으면 None"""
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as res:
+            return json.loads(res.read() or b"{}") if res.status == 200 else None
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        return None
+
+
 class Relay:
     def __init__(self, env: dict[str, str]):
         self.server = env.get("NPC_RELAY_SERVER", "").rstrip("/")
@@ -77,9 +115,21 @@ class Relay:
         self.base = f"{self.server}/api/internal/v1/npc-llm"
         self.ollama = env.get("NPC_RELAY_OLLAMA", "http://127.0.0.1:11434").rstrip("/")
         self.voice = env.get("NPC_RELAY_VOICE", "http://127.0.0.1:8790").rstrip("/")
-        self.workers = max(1, int(env.get("NPC_RELAY_WORKERS", "3")))
-        log.info("NPC 릴레이 시작: 서버=%s worker=%s*** ollama=%s voice=%s 동시=%d",
-                 self.server, worker_id[:3], self.ollama, self.voice, self.workers)
+        self.chat_workers = max(0, int(env.get("NPC_RELAY_CHAT_WORKERS", "1")))
+        self.voice_workers = max(0, int(env.get("NPC_RELAY_VOICE_WORKERS", "1")))
+        self.embed_workers = max(0, int(env.get("NPC_RELAY_EMBED_WORKERS", "1")))
+        backup = env.get("NPC_RELAY_BACKUP", "").strip().lower() in ("1", "true", "yes")
+        self.min_age_ms = max(0, int(env.get("NPC_RELAY_BACKUP_DELAY_MS", "500"))) if backup else 0
+        # PC 마다 다른 이름: 서버가 실패한 작업을 이 PC 에 다시 안 주고, 로그에 어느 PC 인지 남긴다 (헤더라 ASCII 만)
+        name = re.sub(r"[^A-Za-z0-9._-]", "", env.get("NPC_RELAY_NAME") or socket.gethostname())[:40] or "relay"
+        self.relay_id = f"{name}-{uuid.uuid4().hex[:4]}"
+        self.headers = {**self.auth, "X-Relay-Id": self.relay_id}
+        self.ready: dict[str, tuple[float, list[str]]] = {}  # lane → (확인한 때, 할 수 있는 kinds)
+        self.lock = threading.Lock()
+        self.yielding = False  # 3D 에 GPU 를 양보하는 중 (로그를 바뀔 때만 남기려고)
+        log.info("NPC 릴레이 시작: 이름=%s 서버=%s worker=%s*** ollama=%s voice=%s 대답 %d · 목소리 %d · 말 벡터 %d%s",
+                 self.relay_id, self.server, worker_id[:3], self.ollama, self.voice, self.chat_workers, self.voice_workers, self.embed_workers,
+                 f" · 보조(+{self.min_age_ms}ms)" if backup else "")
 
     # ---------- 작업 ----------
     def chat(self, job: dict) -> dict:
@@ -90,6 +140,14 @@ class Relay:
         if status != 200 or not res:
             raise RuntimeError(f"Ollama 응답 코드 {status}")
         return {"content": res["message"]["content"]}
+
+    def embed(self, job: dict) -> dict:
+        """말 벡터: CPU 로 (GPU 의 대화 모델을 밀어내지 않게) — 서버가 비슷한 모범 대답을 고른다"""
+        body = {"model": job.get("model", "bge-m3"), "input": [job["text"]], "keep_alive": "24h", "options": {"num_gpu": 0}}
+        status, res = post(f"{self.ollama}/api/embed", body, {}, VOICE_TIMEOUT)
+        if status != 200 or not res or not res.get("embeddings"):
+            raise RuntimeError(f"Ollama embed 응답 코드 {status}")
+        return {"vector": res["embeddings"][0]}
 
     def stt(self, job: dict) -> dict:
         audio = base64.b64decode(job["audio"])
@@ -107,14 +165,51 @@ class Relay:
             raise RuntimeError(f"npc-voice /tts 응답 코드 {status}")
         return {"audio": base64.b64encode(raw).decode("ascii")}
 
+    # ---------- 할 수 있는 일 ----------
+    def kinds(self, lane: str) -> list[str]:
+        """이 PC 가 지금 할 수 있는 작업 종류 (CHECK_SECONDS 동안 기억). 바뀌면 로그"""
+        with self.lock:
+            checked = self.ready.get(lane)
+            if checked and time.time() - checked[0] < CHECK_SECONDS:
+                return checked[1]
+            if lane in ("chat", "embed"):
+                now = [lane] if get_json(f"{self.ollama}/api/tags") is not None else []
+            else:
+                health = get_json(f"{self.voice}/health") or {}
+                now = [k for k in ("stt", "tts") if health.get(k)]
+            if checked is None or checked[1] != now:
+                if now:
+                    log.info("%s 받을 수 있음: %s", lane, ", ".join(now))
+                else:
+                    log.warning("%s 안 받음: %s 가 꺼져 있어요 (%d초마다 다시 봄)", lane,
+                                "npc-voice" if lane == "voice" else "Ollama", CHECK_SECONDS)
+            self.ready[lane] = (time.time(), now)
+            return now
+
+    def yield_gpu(self, lane: str) -> bool:
+        """대답 줄이고 3D 가 GPU 를 쓰는 중이면 True (바뀔 때 로그). 목소리는 CPU 라 계속 받는다"""
+        busy = lane == "chat" and gpu_busy()
+        if lane == "chat" and busy != self.yielding:
+            self.yielding = busy
+            log.info("3D 생성 중 → 대답은 다른 PC 에 맡김" if busy else "3D 생성 끝 → 대답 다시 받음")
+        return busy
+
     # ---------- 줄 ----------
-    def loop(self, n: int) -> None:
-        handlers = {"chat": self.chat, "stt": self.stt, "tts": self.tts}
+    def loop(self, lane: str, n: int) -> None:
+        handlers = {"chat": self.chat, "embed": self.embed, "stt": self.stt, "tts": self.tts}
+        tag = f"{lane}{n}"
         while True:
+            kinds = self.kinds(lane)
+            if not kinds:
+                time.sleep(CHECK_SECONDS)
+                continue
+            if self.yield_gpu(lane):
+                time.sleep(GPU_WAIT_SECONDS)
+                continue
             try:
-                status, job = post(f"{self.base}/claim", None, self.auth, CLAIM_TIMEOUT)
+                status, job = post(f"{self.base}/claim", {"kinds": kinds, "minAgeMs": self.min_age_ms}, self.headers, CLAIM_TIMEOUT)
             except (urllib.error.URLError, TimeoutError, OSError) as e:
-                log.warning("[%d] 게임 서버에 연결 못 함 (%s), %d초 뒤 다시", n, type(e).__name__, RETRY_SECONDS)
+                log.warning("[%s] 게임 서버에 연결 못 함 (%s), %d초 뒤 다시", tag, type(e).__name__, RETRY_SECONDS)
                 time.sleep(RETRY_SECONDS)
                 continue
             if status == 204:
@@ -123,30 +218,43 @@ class Relay:
                 log.error("worker 자격 증명이 틀렸어요 (WORKER_CREDENTIALS)")
                 os._exit(1)
             if status == 404:
-                log.warning("[%d] 서버가 relay 모드가 아니에요 (NPC_MODE=relay 필요), %d초 뒤 다시", n, RETRY_SECONDS * 6)
+                log.warning("[%s] 서버가 relay 모드가 아니에요 (NPC_MODE=relay 필요), %d초 뒤 다시", tag, RETRY_SECONDS * 6)
                 time.sleep(RETRY_SECONDS * 6)
                 continue
             if status != 200 or not job:
-                log.warning("[%d] claim 응답 코드 %s, %d초 뒤 다시", n, status, RETRY_SECONDS)
+                log.warning("[%s] claim 응답 코드 %s, %d초 뒤 다시", tag, status, RETRY_SECONDS)
                 time.sleep(RETRY_SECONDS)
                 continue
             kind = job.get("kind", "chat")  # kind 가 없으면 예전 서버 (대화만)
             started = time.time()
+            if kind == "chat" and self.yield_gpu("chat"):
+                # 기다리는 동안 3D 가 시작됐다 → 바로 돌려줘서 서버가 다른 PC 에 맡기게
+                try:
+                    post(f"{self.base}/{job['jobId']}/fail", {"error": "GpuBusy"}, self.headers, 15)
+                except Exception:  # noqa: BLE001
+                    pass
+                continue
             try:
                 result = handlers[kind](job)
-                post(f"{self.base}/{job['jobId']}/complete", result, self.auth, 30)
-                log.info("[%d] %s 보냄 (%.1fs)", n, kind, time.time() - started)  # 대사 · 녹음 내용은 남기지 않음
-            except Exception as e:  # noqa: BLE001 — 실패를 알려야 서버가 바로 고정 대사 · 브라우저 목소리로 대신한다
-                log.warning("[%d] %s 실패: %s", n, kind, e)
+                post(f"{self.base}/{job['jobId']}/complete", result, self.headers, 30)
+                log.info("[%s] %s 보냄 (%.1fs)", tag, kind, time.time() - started)  # 대사 · 녹음 내용은 남기지 않음
+            except Exception as e:  # noqa: BLE001 — 실패를 알려야 서버가 다른 PC 에 맡기거나 고정 대사 · 브라우저 목소리로 대신한다
+                log.warning("[%s] %s 실패: %s", tag, kind, e)
+                with self.lock:
+                    self.ready.pop(lane, None)  # 꺼졌을 수 있으니 다음 claim 전에 다시 본다
                 try:
-                    post(f"{self.base}/{job['jobId']}/fail", {"error": type(e).__name__}, self.auth, 15)
+                    post(f"{self.base}/{job['jobId']}/fail", {"error": type(e).__name__}, self.headers, 15)
                 except Exception:  # noqa: BLE001
                     pass
 
     def run(self) -> None:
-        for n in range(1, self.workers):
-            threading.Thread(target=self.loop, args=(n,), daemon=True, name=f"relay-{n}").start()
-        self.loop(0)
+        lanes = ([("chat", n) for n in range(self.chat_workers)] + [("voice", n) for n in range(self.voice_workers)]
+                 + [("embed", n) for n in range(self.embed_workers)])
+        if not lanes:
+            raise SystemExit("NPC_RELAY_CHAT_WORKERS · VOICE_WORKERS · EMBED_WORKERS 가 모두 0 이에요")
+        for lane, n in lanes[1:]:
+            threading.Thread(target=self.loop, args=(lane, n), daemon=True, name=f"relay-{lane}{n}").start()
+        self.loop(*lanes[0])
 
 
 if __name__ == "__main__":

@@ -198,42 +198,113 @@
       "kind": "hair"
     },
     {
-      "id": "face_bright",
-      "name": "반짝이는 얼굴",
-      "slot": "faceItem",
+      "id": "eyes_sparkle",
+      "name": "별빛 눈",
+      "slot": "eyeItem",
       "patch": {
-        "cheek": "blush",
-        "brows": "round",
-        "eyes": "round",
-        "mouth": "small"
+        "eyes": "sparkle"
       },
       "price": 300,
       "kind": "face"
     },
     {
-      "id": "face_smile",
-      "name": "웃는 얼굴",
-      "slot": "faceItem",
+      "id": "eyes_lash",
+      "name": "속눈썹 눈",
+      "slot": "eyeItem",
       "patch": {
-        "cheek": "blush",
-        "brows": "none",
-        "eyes": "smile",
-        "mouth": "open"
+        "eyes": "lash"
       },
       "price": 300,
       "kind": "face"
     },
     {
-      "id": "face_wink",
-      "name": "윙크 얼굴",
-      "slot": "faceItem",
+      "id": "eyes_heart",
+      "name": "하트 눈",
+      "slot": "eyeItem",
       "patch": {
-        "cheek": "blush",
-        "brows": "round",
-        "eyes": "wink",
-        "mouth": "cat"
+        "eyes": "heart"
+      },
+      "price": 350,
+      "kind": "face"
+    },
+    {
+      "id": "eyes_cool",
+      "name": "시크한 눈",
+      "slot": "eyeItem",
+      "patch": {
+        "eyes": "cool"
       },
       "price": 300,
+      "kind": "face"
+    },
+    {
+      "id": "nose_button",
+      "name": "동글 코",
+      "slot": "noseItem",
+      "patch": {
+        "nose": "button"
+      },
+      "price": 200,
+      "kind": "face"
+    },
+    {
+      "id": "nose_tall",
+      "name": "오똑한 코",
+      "slot": "noseItem",
+      "patch": {
+        "nose": "tall"
+      },
+      "price": 200,
+      "kind": "face"
+    },
+    {
+      "id": "nose_heart",
+      "name": "하트 코",
+      "slot": "noseItem",
+      "patch": {
+        "nose": "heart"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "mouth_tongue",
+      "name": "메롱 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "tongue"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "mouth_teeth",
+      "name": "토끼 이빨",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "teeth"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "mouth_kiss",
+      "name": "뽀뽀 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "kiss"
+      },
+      "price": 250,
+      "kind": "face"
+    },
+    {
+      "id": "mouth_smirk",
+      "name": "씩 웃는 입",
+      "slot": "mouthItem",
+      "patch": {
+        "mouth": "smirk"
+      },
+      "price": 250,
       "kind": "face"
     }
   ]

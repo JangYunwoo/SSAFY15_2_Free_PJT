@@ -3,18 +3,22 @@ package com.ssafy.seoulisland.npc;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.Collection;
+import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,8 +34,15 @@ import org.springframework.stereotype.Component;
  * <p>작업은 세 가지: {@code chat}(NPC 대답, Ollama) · {@code stt}(녹음 → 글) · {@code tts}(대사 → 목소리, npc-voice).
  * 목소리도 GPU PC 의 npc-voice 가 만들어서 EC2 에서도 말로 대화할 수 있다.
  *
- * <p>릴레이가 {@link #ONLINE} 동안 한 번도 안 왔으면 기다리지 않고 바로 실패 → NPC 는 고정 대사로 대답한다.
- * 줄과 작업은 서버 메모리에 있다 (백엔드 한 대 전제, 다시 켜면 비어 있음).
+ * <p>릴레이(PC)는 여러 대 붙을 수 있다. 같은 줄에서 먼저 손을 내민 PC 가 가져가므로 한 대가 바쁘거나 꺼져도 다른 PC 가 받는다.
+ * <ul>
+ *   <li>PC 는 claim 때 자기가 할 수 있는 작업 종류({@code kinds})만 받는다 (npc-voice 없는 PC 는 chat 만).</li>
+ *   <li>보조 PC 는 {@code minAgeMs} 를 줘서 그만큼 기다린 작업만 가져간다 → 빠른 PC 가 놀고 있으면 그쪽이 먼저 받는다.</li>
+ *   <li>PC 가 실패를 알리면, 그 종류를 하는 다른 PC 가 붙어 있을 때 한 번 더 줄에 세운다 (같은 PC 에는 다시 안 줌).</li>
+ * </ul>
+ *
+ * <p>그 종류를 하는 릴레이가 {@link #ONLINE} 동안 한 번도 안 왔으면 기다리지 않고 바로 실패 → NPC 는 고정 대사,
+ * 목소리는 브라우저 목소리로 대신한다. 줄과 작업은 서버 메모리에 있다 (백엔드 한 대 전제, 다시 켜면 비어 있음).
  */
 @Component
 @ConditionalOnProperty(name = "app.npc.mode", havingValue = "relay")
@@ -41,19 +52,32 @@ class NpcRelay implements NpcLlm {
 
     /** 릴레이가 이 안에 claim 하러 왔으면 연결된 것으로 본다 (릴레이는 길게 기다렸다 바로 다시 온다) */
     static final Duration ONLINE = Duration.ofSeconds(30);
-    /** 한꺼번에 기다릴 수 있는 질문 수 (GPU 하나가 차례로 답한다) */
+    /** 한꺼번에 기다릴 수 있는 질문 수 */
     static final int QUEUE_MAX = 32;
+    /** 말 벡터는 대답보다 먼저 만드므로 짧게 기다린다 (넘으면 모범 대답 없이 대답) */
+    static final Duration EMBED_TIMEOUT = Duration.ofSeconds(3);
+    /** 실패한 작업을 다른 PC 에 다시 맡기는 횟수 */
+    static final int RETRY_MAX = 1;
+    static final Set<String> ALL_KINDS = Set.of("chat", "stt", "tts");
+    /** X-Relay-Id 를 안 보내는 예전 릴레이 */
+    static final String ANONYMOUS = "anonymous";
 
-    /** 릴레이에게 넘길 작업. kind 에 따라 릴레이가 Ollama 또는 npc-voice 를 부르고 결과를 돌려준다 */
-    record Job(String id, String kind, Map<String, Object> body, CompletableFuture<Map<String, Object>> result, Instant at) {
+    /** 릴레이에게 넘길 작업. kind 에 따라 릴레이가 Ollama 또는 npc-voice 를 부르고 결과를 돌려준다. failedBy: 실패한 PC */
+    record Job(String id, String kind, Map<String, Object> body, CompletableFuture<Map<String, Object>> result, Instant at,
+            Set<String> failedBy) {
+    }
+
+    /** PC 하나가 마지막으로 claim 하러 온 때와 그때 할 수 있다고 한 작업 종류 */
+    private record Seen(Set<String> kinds, Instant at) {
     }
 
     private final NpcProperties props;
     private final Clock clock;
-    private final BlockingQueue<Job> queue = new LinkedBlockingQueue<>(QUEUE_MAX);
+    private final ReentrantLock lock = new ReentrantLock();
+    private final Condition arrived = lock.newCondition();
+    private final Deque<Job> pending = new ArrayDeque<>();
     private final Map<String, Job> open = new ConcurrentHashMap<>();
-    private volatile Instant lastSeen = Instant.EPOCH;
-    private volatile boolean announced = false;
+    private final Map<String, Seen> relays = new ConcurrentHashMap<>();
 
     @Autowired
     NpcRelay(NpcProperties props) {
@@ -65,8 +89,16 @@ class NpcRelay implements NpcLlm {
         this.clock = clock;
     }
 
+    /** 아무 릴레이나 붙어 있나 */
     boolean online() {
-        return lastSeen.isAfter(clock.instant().minus(ONLINE));
+        return ALL_KINDS.stream().anyMatch(kind -> online(kind, null));
+    }
+
+    /** 이 종류를 하는 릴레이가 (except 말고) 붙어 있나 */
+    private boolean online(String kind, String except) {
+        Instant since = clock.instant().minus(ONLINE);
+        return relays.entrySet().stream().anyMatch(e -> !e.getKey().equals(except)
+                && e.getValue().kinds().contains(kind) && e.getValue().at().isAfter(since));
     }
 
     @Override
@@ -75,21 +107,41 @@ class NpcRelay implements NpcLlm {
         return content instanceof String s ? s : "";
     }
 
+    /** 말 벡터 작업 (embed: { text, model } → { vector }). 하는 릴레이가 없거나 실패하면 빈 값 → 모범 대답 없이 대답 */
+    @Override
+    public Optional<float[]> embed(String text) {
+        if (!online("embed", null)) {
+            return Optional.empty();
+        }
+        try {
+            Object v = submit("embed", Map.of("text", text, "model", NpcExamples.EMBED_MODEL), EMBED_TIMEOUT).get("vector");
+            if (!(v instanceof List<?> list) || list.isEmpty() || !list.stream().allMatch(Number.class::isInstance)) {
+                return Optional.empty();
+            }
+            float[] out = new float[list.size()];
+            for (int i = 0; i < out.length; i++) {
+                out[i] = ((Number) list.get(i)).floatValue();
+            }
+            return Optional.of(out);
+        } catch (NpcLlmException e) {
+            return Optional.empty();
+        }
+    }
+
     /** 목소리 작업 (stt: { audio(base64), contentType } → { text } · tts: { text, speed, pitch } → { audio(base64) } | { unavailable }) */
     Map<String, Object> voice(String kind, Map<String, Object> body, Duration timeout) {
         return submit(kind, body, timeout);
     }
 
     private Map<String, Object> submit(String kind, Map<String, Object> body, Duration timeout) {
-        if (!online()) {
-            throw new NpcLlmException("NPC 릴레이 PC 가 연결돼 있지 않음", null);
+        if (!online(kind, null)) {
+            throw new NpcLlmException("NPC 릴레이 PC 가 연결돼 있지 않음 (" + kind + ")", null);
         }
-        Job job = new Job(UUID.randomUUID().toString(), kind, body, new CompletableFuture<>(), clock.instant());
+        Job job = new Job(UUID.randomUUID().toString(), kind, body, new CompletableFuture<>(), clock.instant(),
+                ConcurrentHashMap.newKeySet());
         open.put(job.id(), job);
         try {
-            if (!queue.offer(job)) {
-                throw new NpcLlmException("NPC 릴레이 줄이 꽉 참", null);
-            }
+            enqueue(job, false);
             return job.result().get(timeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             throw new NpcLlmException("NPC 릴레이 대답 시간 초과", e);
@@ -100,24 +152,78 @@ class NpcRelay implements NpcLlm {
             throw new NpcLlmException("NPC 릴레이 기다리다 중단됨", e);
         } finally {
             open.remove(job.id());
-            queue.remove(job);
+            lock.lock();
+            try {
+                pending.remove(job);
+            } finally {
+                lock.unlock();
+            }
         }
     }
 
-    /** 릴레이가 작업을 가져간다. wait 동안 기다렸다가 없으면 빈 값 (오래된 · 이미 끝난 작업은 건너뜀) */
+    private void enqueue(Job job, boolean front) {
+        lock.lock();
+        try {
+            if (!front && pending.size() >= QUEUE_MAX) {
+                throw new NpcLlmException("NPC 릴레이 줄이 꽉 참", null);
+            }
+            if (front) {
+                pending.addFirst(job);
+            } else {
+                pending.addLast(job);
+            }
+            arrived.signalAll();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** 예전 릴레이 (이름 · 종류를 안 보냄): 모든 종류를 바로 가져간다 */
     Optional<Job> claim(Duration wait) throws InterruptedException {
-        touch();
+        return claim(ANONYMOUS, ALL_KINDS, Duration.ZERO, wait);
+    }
+
+    /**
+     * 릴레이 relayId 가 kinds 중 하나인 작업을 가져간다. minAge 보다 오래 기다린 작업만 (보조 PC), 자기가 실패한 작업은 빼고.
+     * wait 동안 없으면 빈 값.
+     */
+    Optional<Job> claim(String relayId, Collection<String> kinds, Duration minAge, Duration wait) throws InterruptedException {
+        Set<String> can = kinds == null || kinds.isEmpty() ? ALL_KINDS : Set.copyOf(kinds);
+        String id = relayId == null || relayId.isBlank() ? ANONYMOUS : relayId;
+        touch(id, can);
         long deadline = System.nanoTime() + wait.toNanos();
-        while (true) {
-            long left = deadline - System.nanoTime();
-            Job job = queue.poll(Math.max(0, left), TimeUnit.NANOSECONDS);
-            touch();
-            if (job == null) {
-                return Optional.empty();
+        lock.lock();
+        try {
+            while (true) {
+                Instant now = clock.instant();
+                Duration soonest = null; // 아직 어려서 못 가져간 작업이 자랄 때까지
+                for (var it = pending.iterator(); it.hasNext(); ) {
+                    Job job = it.next();
+                    if (!open.containsKey(job.id()) || job.result().isDone()) {
+                        it.remove();
+                        continue;
+                    }
+                    if (!can.contains(job.kind()) || job.failedBy().contains(id)) {
+                        continue;
+                    }
+                    Duration age = Duration.between(job.at(), now);
+                    if (age.compareTo(minAge) < 0) {
+                        Duration left = minAge.minus(age);
+                        soonest = soonest == null || left.compareTo(soonest) < 0 ? left : soonest;
+                        continue;
+                    }
+                    it.remove();
+                    return Optional.of(job);
+                }
+                long left = deadline - System.nanoTime();
+                if (left <= 0) {
+                    return Optional.empty();
+                }
+                arrived.awaitNanos(soonest == null ? left : Math.min(left, Math.max(1, soonest.toNanos())));
+                touch(id, can);
             }
-            if (open.containsKey(job.id()) && !job.result().isDone()) {
-                return Optional.of(job);
-            }
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -131,8 +237,23 @@ class NpcRelay implements NpcLlm {
     }
 
     boolean fail(String id, String reason) {
+        return fail(id, reason, null);
+    }
+
+    /** 실패: 그 종류를 하는 다른 PC 가 붙어 있으면 한 번 더 줄 맨 앞에 세운다. 아니면 바로 실패 (고정 대사 · 브라우저 목소리) */
+    boolean fail(String id, String reason, String relayId) {
         Job job = open.get(id);
-        return job != null && job.result().completeExceptionally(new IllegalStateException(reason == null ? "릴레이 실패" : reason));
+        if (job == null || job.result().isDone()) {
+            return false;
+        }
+        String by = relayId == null || relayId.isBlank() ? ANONYMOUS : relayId;
+        if (!ANONYMOUS.equals(by) && job.failedBy().size() < RETRY_MAX && online(job.kind(), by)) {
+            job.failedBy().add(by);
+            log.info("NPC 릴레이 {} 실패({}) → 다른 PC 에 다시 맡김 (kind={})", by, reason, job.kind());
+            enqueue(job, true);
+            return true;
+        }
+        return job.result().completeExceptionally(new IllegalStateException(reason == null ? "릴레이 실패" : reason));
     }
 
     /** 릴레이에게 보낼 작업 내용. chat 은 Ollama /api/chat 본문에 그대로 쓴다 */
@@ -150,12 +271,12 @@ class NpcRelay implements NpcLlm {
         return m;
     }
 
-    private void touch() {
-        boolean was = online();
-        lastSeen = clock.instant();
-        if (!was || !announced) {
-            announced = true;
-            log.info("NPC 릴레이 연결됨: 이제 NPC 대답을 GPU PC 가 만든다 (model={})", props.model());
+    private void touch(String relayId, Set<String> kinds) {
+        Instant now = clock.instant();
+        Seen before = relays.put(relayId, new Seen(kinds, now));
+        if (before == null || before.at().isBefore(now.minus(ONLINE)) || !before.kinds().equals(kinds)) {
+            log.info("NPC 릴레이 연결됨: {} kinds={} (model={})", relayId, kinds, props.model());
         }
+        relays.entrySet().removeIf(e -> e.getValue().at().isBefore(now.minus(ONLINE.multipliedBy(10))));
     }
 }

@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { makeBody } from '../game/car.js';
 import { makeChassisBody } from '../game/vehicleChassis.js';
+import { realModelKey } from '../game/realCars.js';
 import { gradientMap, stylize, toonMat } from '../game/toon.js';
 import { applyFinish, withRim } from './drawing3d/finish.js';
 
@@ -57,17 +58,19 @@ const surfaceCache = new Map();
  * 한 면의 decal surface geometry.
  * bodyMask: 1024×512 RGBA (template.masks.body) · reference: raycast 할 차체 (기본 makeBody)
  */
-export function decalSurfaceGeometry(manifest, bodyMask, side, reference = null) {
+export function decalSurfaceGeometry(manifest, bodyMask, side, reference = null, realModel = null) {
   // 차종 템플릿(manifest.bodyClass)은 그 차종 차체에 붙이고 템플릿 코드별로 캐시한다 (차체 모양은 차종마다 하나)
-  const chassis = manifest.bodyClass && manifest.bodyClass !== 'OPEN' ? manifest.bodyClass : null;
-  const key = `${manifest.templateCode}@${manifest.templateVersion}:${side}`;
+  //  실제 차 모델 차체(차종 기본 · 슈퍼카)는 모델마다 모양이 달라 열쇠에 모델을 붙인다. OPEN 도 실제 차 모델이 있으면 그 차체에
+  const cls = manifest.bodyClass ?? 'OPEN', real = realModelKey(cls, realModel);
+  const chassis = cls !== 'OPEN' || real ? cls : null;
+  const key = `${manifest.templateCode}@${manifest.templateVersion}:${side}:${real ?? 'box'}`;
   if (!reference && surfaceCache.has(key)) return surfaceCache.get(key);
   const S = manifest.surface3d, { width: W, height: H } = manifest.logicalSize;
   const { cellsU, cellsV } = S.grid, cw = W / cellsU, ch = H / cellsV;
   const n = new THREE.Vector3(...S.sides[side].normal);
   const uAxis = new THREE.Vector3(...S.uAxis), vAxis = new THREE.Vector3(...S.vAxis);
   const P = manifest.projection, origin = new THREE.Vector3(0, P.yFromV.origin, P.zFromU.origin);
-  const ref = reference ?? (chassis ? makeChassisBody(chassis, '#ffffff') : makeBody('#ffffff'));
+  const ref = reference ?? (chassis ? makeChassisBody(chassis, '#ffffff', { realModel }) : makeBody('#ffffff'));
   ref.updateMatrixWorld(true);
   const targets = conformTargets(ref);
 
@@ -131,8 +134,8 @@ function paintTagged(g, bodyMat, secMat) {
  * 유리 · 바퀴 · 등 · 좌석 · 트림은 공유 재질 그대로 (보호 영역). OPEN 이면 기존 makeBody 모양.
  * doc: { bodyColor, secondaryColor, finish } — Customization v1 이나 섬 카드 look 어느 쪽이든
  */
-export function buildChassisColoredBody(bodyClass, grade, doc) {
-  const g = makeChassisBody(bodyClass, doc.bodyColor, { secondary: doc.secondaryColor, grade });
+export function buildChassisColoredBody(bodyClass, grade, doc, realModel = null) {
+  const g = makeChassisBody(bodyClass, doc.bodyColor, { secondary: doc.secondaryColor, grade, realModel });
   paintTagged(g, paintMaterial(doc.bodyColor, doc.finish), paintMaterial(doc.secondaryColor, doc.finish));
   g.userData.customization = { templateCode: doc.templateCode, templateVersion: doc.templateVersion, bodyColor: doc.bodyColor,
     secondaryColor: doc.secondaryColor, finish: doc.finish ?? 'matte', bodyClass };
@@ -143,16 +146,16 @@ export function buildChassisColoredBody(bodyClass, grade, doc) {
  * 꾸민 차체 한 벌.
  * template: loadTemplate() 결과 · doc: Customization v1 · sides: { left, right } 합성 RGBA (compositeBoth)
  */
-export function buildCustomizedBody(template, doc, sides, { grade = 'COMMON' } = {}) {
+export function buildCustomizedBody(template, doc, sides, { grade = 'COMMON', realModel = null } = {}) {
   const { manifest } = template;
   // 차종 템플릿이면 그 차종 차체 (스티커 면은 그 차체에 raycast 해 둔 캐시) · 아니면 기존 seoul-car makeBody
-  const g = manifest.bodyClass && manifest.bodyClass !== 'OPEN'
-    ? makeChassisBody(manifest.bodyClass, doc.bodyColor, { secondary: doc.secondaryColor, grade }) : makeBody(doc.bodyColor);
+  //  OPEN 도 makeChassisBody: 실제 차 모델을 받아 뒀으면 그 차체, 아니면 makeBody 그대로
+  const g = makeChassisBody(manifest.bodyClass ?? 'OPEN', doc.bodyColor, { secondary: doc.secondaryColor, grade, realModel });
   paintTagged(g, paintMaterial(doc.bodyColor, doc.finish), paintMaterial(doc.secondaryColor, doc.finish));
   for (const side of manifest.supportedSides) {
     if (!sides[side]) throw new Error(`${side} 면 합성 결과가 없어요`);
     const S = manifest.surface3d.sides[side];
-    const mesh = new THREE.Mesh(decalSurfaceGeometry(manifest, template.masks.body, side), decalMaterial(decalTexture(sides[side], manifest.logicalSize), manifest));
+    const mesh = new THREE.Mesh(decalSurfaceGeometry(manifest, template.masks.body, side, null, realModel), decalMaterial(decalTexture(sides[side], manifest.logicalSize), manifest));
     mesh.userData.meshTag = S.meshTag;
     mesh.renderOrder = manifest.surface3d.renderOrder;
     mesh.castShadow = false;

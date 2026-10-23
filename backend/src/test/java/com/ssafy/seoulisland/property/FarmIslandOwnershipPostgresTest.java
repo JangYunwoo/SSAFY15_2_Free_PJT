@@ -39,8 +39,40 @@ class FarmIslandOwnershipPostgresTest {
     UUID parcel(String code) {
         return db.sql("SELECT id FROM property_parcels WHERE parcel_code=?").param(code).query(UUID.class).single();
     }
+    // V68 부터 농장섬 전체는 새로 팔지 않는다. 이미 산 주민의 흐름(농사 · 무료 택시 · 판매)을 보려고 이 테스트 동안만 다시 연다
+    @org.junit.jupiter.api.BeforeEach void reopenLegacyIslandSale() { db.sql("UPDATE property_parcels SET sale_status='AVAILABLE' WHERE parcel_code='FARMISLAND'").update(); }
+    @org.junit.jupiter.api.AfterEach void closeLegacyIslandSale() { db.sql("UPDATE property_parcels SET sale_status='DISABLED' WHERE parcel_code='FARMISLAND'").update(); }
     UUID buy(UUID a) {
         return UUID.fromString(properties.purchase(a,parcel("FARMISLAND"),UUID.randomUUID().toString()).body().get("propertyId").asText());
+    }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans={true,false})
+    void islandIsSeparateFromFivePropertyLimitRegardlessOfPurchaseOrder(boolean islandFirst) {
+        UUID a=account();
+        UUID p=db.sql("SELECT id FROM players WHERE account_id=?").param(a).query(UUID.class).single();
+        var homes=db.sql("SELECT id FROM property_parcels WHERE property_class IN ('HOME','APARTMENT','OFFICETEL') AND sale_status='AVAILABLE' ORDER BY parcel_code LIMIT 6")
+            .query(UUID.class).list();
+        assertThat(homes).hasSize(6);
+        if(islandFirst) buy(a);
+        for(UUID home:homes.subList(0,5)) properties.purchase(a,home,UUID.randomUUID().toString());
+        assertThat(properties.heldCount(p)).isEqualTo(5);
+        if(!islandFirst) {
+            var requirements=(Map<?,?>)economy.parcel(a,parcel("FARMISLAND")).get("requirements");
+            assertThat(requirements.get("blockers").toString()).doesNotContain("PROPERTY_LIMIT_REACHED");
+            buy(a);
+        }
+        assertThat(economy.mine(a).get("heldProperties")).isEqualTo(5L);
+        assertThat(((java.util.List<?>)economy.mine(a).get("items"))).hasSize(6);
+        assertThat(economy.parcels(a).get("heldProperties")).isEqualTo(5L);
+        var requirements=(Map<?,?>)economy.parcel(a,homes.get(5)).get("requirements");
+        assertThat(requirements.get("blockers").toString()).contains("PROPERTY_LIMIT_REACHED");
+        long balance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
+        assertThatThrownBy(()->properties.purchase(a,homes.get(5),UUID.randomUUID().toString()))
+            .isInstanceOf(ApiProblem.class).hasMessageContaining("5개");
+        assertThat(db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single()).isEqualTo(balance);
+        db.sql("UPDATE owned_assets SET lifecycle_status='SUSPENDED' WHERE id=(SELECT owned_asset_id FROM property_instances WHERE parcel_id=? AND released_at IS NULL)")
+            .param(homes.get(0)).update();
+        assertThat(properties.heldCount(p)).isEqualTo(5);
     }
     @Test void islandOwnerFarmsTravelsFreeAndLosesAccessAfterSelling() {
         UUID owner=account(),other=account(),asset=buy(owner);

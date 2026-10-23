@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isBrowsableProperty, marketSeries, propertyAssets, quoteChange } from '../src/game/propertyDashboard.js';
+import { isBrowsableProperty, marketSeries, propertyAssets, quoteChange, isFarmTowerLot, isOnMapProperty, PROPERTY_CATEGORIES } from '../src/game/propertyDashboard.js';
 
 test('property browsing includes completed homes and apartments, excluding shops, land, garages and workshops without mutating saved assets',()=>{
   const properties=['HOME','APARTMENT','SHOP','LAND','SMALL_GARAGE','WORKSHOP'].map(propertyClass=>({propertyClass,developmentStage:propertyClass==='LAND'?'LAND':'BUILT'}));
@@ -50,6 +50,7 @@ test('only the whole farm island is browsable and retired farmland stays hidden'
   assert.equal(isBrowsableProperty({propertyClass:'FARMLAND',developmentStage:'LAND'}),false);
   assert.equal(isBrowsableProperty({propertyClass:'FARM',parcelCode:'FARMISLAND',developmentStage:'BUILT'}),true);
   assert.equal(isBrowsableProperty({propertyClass:'FARM',parcelCode:'FARMISLAND-F01',developmentStage:'BUILT'}),false);
+  assert.equal(isBrowsableProperty({propertyClass:'FARM',parcelCode:'FARMTOWER-0003',developmentStage:'BUILT'}),true,'owned farm tower lots show under my property');
   assert.equal(isBrowsableProperty({propertyClass:'LAND',developmentStage:'LAND'}),false);
   assert.deepEqual(propertyAssets([{parcelId:'farm',propertyClass:'FARM',purchasePrice:1200,status:'ACTIVE',netIncomePerMinute:4,claimableIncome:8}],[]),{propertyValue:1200,claimable:8,perMinute:4});
 });
@@ -58,4 +59,16 @@ test('completed officetel units appear as a separate category and count toward a
   assert.equal(isBrowsableProperty({propertyClass:'OFFICETEL',developmentStage:'BUILT'}),true);
   assert.equal(isBrowsableProperty({propertyClass:'OFFICETEL',developmentStage:'LAND'}),false);
   assert.deepEqual(propertyAssets([{parcelId:'office',propertyClass:'OFFICETEL',purchasePrice:5200,status:'ACTIVE',netIncomePerMinute:17,claimableIncome:34}],[]),{propertyValue:5200,claimable:34,perMinute:17});
+});
+
+test('farm tower lots are the FARM class shown as 텃밭, the legacy whole island is not one', () => {
+  assert.equal(PROPERTY_CATEGORIES.FARM, '텃밭');
+  assert.equal(isFarmTowerLot({propertyClass:'FARM',parcelCode:'FARMTOWER-0012'}), true);
+  assert.equal(isFarmTowerLot({propertyClass:'FARM',parcelCode:'FARMISLAND'}), false);
+  assert.equal(isFarmTowerLot({propertyClass:'HOME',parcelCode:'FARMTOWER-0001'}), false);
+});
+
+test('only listings with a real building on the map are offered', () => {
+  for (const code of ['SONGPA-APT1-101', 'SONGPA-OFT1-602', 'SONGPA-H3-101', 'JONGNO-301']) assert.equal(isOnMapProperty({ parcelCode: code }), true, code);
+  for (const code of ['GARDEN-HOME', 'BUKCHON-HOME', 'HANNAM-HOME', 'JONGNO-302', 'JONGNO-501', 'GANGNAM-OFFICE-601', 'GANGNAM-OFFICE-602']) assert.equal(isOnMapProperty({ parcelCode: code }), false, code);
 });

@@ -573,6 +573,7 @@ Idempotency-Key: 0192f1f1-...
 - 로그인 사용자와 퀘스트 소유자 일치
 - 퀘스트 상태가 진행 가능 상태인지 확인
 - 스폰 활성 여부와 서버가 계산한 현재 재생성 회차 확인
+- 서버가 섬 WebSocket 으로 받아 둔 위치가 과일에서 1.2 + 4 안인지 확인 (섬 접속 없음/건물 안 `409 NOT_ON_ISLAND`, 멀면 `422 SPAWN_TOO_FAR`)
 - 동일 스폰 회차 중복 수집 여부 확인
 - 비정상적으로 빠른 수집 요청 제한
 
@@ -648,10 +649,10 @@ Idempotency-Key: 0192f1f2-...
 헤더: `Idempotency-Key` (같은 키로 다시 보내면 한 번만 빠진다)
 
 ```json
-{ "destination": "남산타워", "fare": 30 }
+{ "destination": "남산타워", "fare": 30, "x": 189.0, "z": 0.0 }
 ```
 
-목적지 목록과 거리는 섬 지도를 가진 프론트가 계산하므로 요금도 프론트가 보낸다. 서버는 `5~1000`벨 범위와 잔액만 확인한다.
+목적지 목록은 3D 섬을 짓는 프론트가 만들어서 내릴 자리 `x, z`를 함께 보낸다. 서버는 섬 WebSocket 으로 받아 둔 지금 위치에서 그 자리까지 거리로 프론트와 같은 식(`max(5, ⌈(거리 − 4) / 6.3⌉)`)의 최소 요금을 다시 계산하고, `5~1000`벨 범위와 잔액도 확인한다. 내 부동산(`parcelId`, 무료)은 `x, z`를 보내지 않는다.
 
 성공: `201 Created`
 
@@ -660,7 +661,8 @@ Idempotency-Key: 0192f1f2-...
 ```
 
 - 벨 부족: `422 INSUFFICIENT_COIN`, `details: { fare, coinBalance }`
-- 범위 밖 요금: `400 INVALID_FARE`
+- 범위 밖 요금: `400 INVALID_FARE` · 내릴 자리 없음/범위 밖: `400 INVALID_DESTINATION`
+- 서버가 계산한 요금보다 적게 냄: `422 FARE_TOO_LOW`, `details: { fare }` · 섬 접속 없음/건물 안: `409 NOT_ON_ISLAND`
 - 원장: `coin_transactions`에 `TAXI_FARE`, `-fare`, `reason_id`는 작업 id
 
 ## 9. 공통 API 규칙

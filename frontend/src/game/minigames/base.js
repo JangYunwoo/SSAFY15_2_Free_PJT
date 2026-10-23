@@ -12,6 +12,7 @@ const $ = (id) => document.getElementById(id);
 //  모든 미니게임의 공통 뼈대
 //  - 하위 클래스가 정의: static meta, build(), reset(), step(dt,t,keys), idle(dt,t), resultRows()
 //  - 공통 처리: 카운트다운, 제한시간, 하트, HUD, 피격 깜빡임, 결과 전달
+//  - meta.lobby 를 켠 게임은 start() 뒤 'lobby'(출발 전 대기)에서 멈추고 go() 로 카운트다운을 시작
 // ============================================================
 export class MiniGame {
   constructor({ onEnd, onFloat, ctx }) {
@@ -74,7 +75,7 @@ export class MiniGame {
     if (!this.chosen) { this.showIntro(); return; }
     this.time = this.duration; this.score = 0; this.combo = 0; this.maxCombo = 0;
     this.hearts = this.maxHearts; this.hitFlash = 0;
-    this.state = 'countdown'; this.cdT = this.meta.countdown ?? 3.2; this.goT = 0;
+    this.state = this.meta.lobby ? 'lobby' : 'countdown'; this.cdT = this.meta.countdown ?? 3.2; this.goT = 0;
     $('miniOverlay').innerHTML = '';
     this.reset();
     this.setupHud();
@@ -82,6 +83,13 @@ export class MiniGame {
     this.renderHud();
   }
   restart() { this.start(); }
+  // lobby → 출발: launch()(하위 클래스가 경기 기록 등을 시작) 뒤 카운트다운. skipCountdown 이면 바로 play
+  go({ skipCountdown = false } = {}) {
+    if (this.state !== 'lobby') return false;
+    this.launch?.();
+    if (skipCountdown) { this.state = 'play'; countdown(null); } else { this.state = 'countdown'; this.cdT = this.meta.countdown ?? 3.2; }
+    return true;
+  }
 
   // 카메라로도 할 수 있는 게임: { label, desc, how, on, set(on) } (손 → camctl.js, 몸 → parade·kpop이 직접 정함)
   get camChoice() { return this.camCtl?.choice || null; }

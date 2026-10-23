@@ -15,6 +15,13 @@ public final class RoadRaceDtos {
             BigDecimal finishTime, List<BigDecimal> splits, int returns, BigDecimal offCourseTime) {
     }
 
+    /** {@code POST /api/v1/road-races/start} 출발 티켓 (카운트다운을 시작할 때). */
+    public record StartRequest(UUID raceId, String courseId) {
+    }
+
+    public record StartResponse(UUID raceId, String startedAt) {
+    }
+
     public record RaceResult(String courseId, boolean finished, Double finishTime, int checkpointCount, int returns) {
     }
 

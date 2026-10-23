@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -81,5 +83,116 @@ class NpcRelayTest {
         NpcRelay.Job job = r2.claim(Duration.ofSeconds(5)).orElseThrow();
         assertThat(r2.fail(job.id(), "OllamaDown")).isTrue();
         assertThatThrownBy(() -> asked.get(5, TimeUnit.SECONDS)).hasCauseInstanceOf(NpcLlmException.class);
+    }
+
+    static final List<String> CHAT = List.of("chat");
+    static final List<String> VOICE = List.of("stt", "tts");
+
+    static CompletableFuture<Optional<NpcRelay.Job>> claimAsync(NpcRelay r, String relayId, List<String> kinds, Duration minAge) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return r.claim(relayId, kinds, minAge, Duration.ofSeconds(5));
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("여러 PC: 각자 할 수 있는 종류만 받는다 (npc-voice 없는 PC 는 목소리 작업을 안 받음)")
+    void eachRelayTakesOnlyItsKinds() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("laptop", CHAT, Duration.ZERO, Duration.ZERO);
+        r.claim("desktop", VOICE, Duration.ZERO, Duration.ZERO);
+
+        CompletableFuture<Map<String, Object>> spoken = CompletableFuture.supplyAsync(
+                () -> r.voice("tts", Map.of("text", "어흥", "speed", 1.2, "pitch", 1.0), Duration.ofSeconds(5)));
+        Thread.sleep(200);
+        assertThat(r.claim("laptop", CHAT, Duration.ZERO, Duration.ofMillis(200))).isEmpty(); // chat 만 하는 PC 는 못 받음
+        NpcRelay.Job job = r.claim("desktop", VOICE, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        assertThat(job.kind()).isEqualTo("tts");
+        r.finish(job.id(), Map.of("audio", "AAAA"));
+        assertThat(spoken.get(5, TimeUnit.SECONDS)).containsEntry("audio", "AAAA");
+    }
+
+    @Test
+    @DisplayName("그 종류를 하는 PC 가 없으면 기다리지 않고 바로 실패 (대답 PC 만 있으면 목소리는 브라우저 목소리로)")
+    void kindWithoutRelayFailsFast() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("laptop", CHAT, Duration.ZERO, Duration.ZERO);
+        long started = System.nanoTime();
+        assertThatThrownBy(() -> r.voice("stt", Map.of("audio", "AAAA"), Duration.ofSeconds(10)))
+                .isInstanceOf(NpcLlmException.class).hasMessageContaining("연결돼 있지 않음");
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(1));
+        assertThat(r.online()).isTrue();
+    }
+
+    @Test
+    @DisplayName("보조 PC 는 다른 PC 가 minAge 안에 안 가져간 작업만 받는다 (빠른 PC 가 놀고 있으면 그쪽이 먼저)")
+    void backupWaitsForMain() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("desktop", CHAT, Duration.ZERO, Duration.ZERO);
+        r.claim("laptop", CHAT, Duration.ofMillis(400), Duration.ZERO);
+
+        // 둘 다 기다리는 중: 보조가 먼저 줄을 섰어도 바로 받는 쪽은 desktop
+        CompletableFuture<Optional<NpcRelay.Job>> backup = claimAsync(r, "laptop", CHAT, Duration.ofMillis(400));
+        Thread.sleep(100);
+        CompletableFuture<Optional<NpcRelay.Job>> main = claimAsync(r, "desktop", CHAT, Duration.ZERO);
+        Thread.sleep(100);
+        CompletableFuture<String> first = CompletableFuture.supplyAsync(() -> r.complete(ASK));
+        NpcRelay.Job job = main.get(5, TimeUnit.SECONDS).orElseThrow();
+        r.finish(job.id(), "desktop 대답");
+        assertThat(first.get(5, TimeUnit.SECONDS)).isEqualTo("desktop 대답");
+
+        // desktop 이 바쁘면(안 기다림) 0.4초 뒤 보조가 받는다
+        long asked = System.nanoTime();
+        CompletableFuture<String> second = CompletableFuture.supplyAsync(() -> r.complete(ASK));
+        NpcRelay.Job late = backup.get(5, TimeUnit.SECONDS).orElseThrow();
+        assertThat(Duration.ofNanos(System.nanoTime() - asked)).isGreaterThanOrEqualTo(Duration.ofMillis(350));
+        r.finish(late.id(), "laptop 대답");
+        assertThat(second.get(5, TimeUnit.SECONDS)).isEqualTo("laptop 대답");
+    }
+
+    @Test
+    @DisplayName("말 벡터: embed 를 하는 PC 가 만들어 주고, 그런 PC 가 없으면 기다리지 않고 빈 값 (모범 대답 없이 대답)")
+    void embedViaRelay() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("desk", CHAT, Duration.ZERO, Duration.ZERO);
+        long started = System.nanoTime();
+        assertThat(r.embed("밥 먹었어?")).isEmpty(); // embed 하는 PC 없음
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(1));
+
+        r.claim("desk", List.of("embed"), Duration.ZERO, Duration.ZERO);
+        CompletableFuture<Optional<float[]>> v = CompletableFuture.supplyAsync(() -> r.embed("밥 먹었어?"));
+        NpcRelay.Job job = r.claim("desk", List.of("embed"), Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        assertThat(r.payload(job)).containsEntry("kind", "embed").containsEntry("text", "밥 먹었어?").containsEntry("model", "bge-m3");
+        r.finish(job.id(), Map.of("vector", List.of(0.5, -0.25)));
+        assertThat(v.get(5, TimeUnit.SECONDS)).hasValueSatisfying(f -> assertThat(f).containsExactly(0.5f, -0.25f));
+    }
+
+    @Test
+    @DisplayName("PC 가 실패하면 다른 PC 에 한 번 더 맡긴다 (같은 PC 에는 다시 안 줌). 다른 PC 가 없으면 바로 실패")
+    void failedJobGoesToAnotherRelay() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("desktop", CHAT, Duration.ZERO, Duration.ZERO);
+        r.claim("laptop", CHAT, Duration.ZERO, Duration.ZERO);
+
+        CompletableFuture<String> asked = CompletableFuture.supplyAsync(() -> r.complete(ASK));
+        NpcRelay.Job job = r.claim("desktop", CHAT, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        assertThat(r.fail(job.id(), "OllamaDown", "desktop")).isTrue();
+        assertThat(asked).isNotDone();
+        assertThat(r.claim("desktop", CHAT, Duration.ZERO, Duration.ofMillis(200))).isEmpty(); // 실패한 PC 는 다시 못 받음
+        NpcRelay.Job retried = r.claim("laptop", CHAT, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        assertThat(retried.id()).isEqualTo(job.id());
+        r.finish(retried.id(), "laptop 이 대신");
+        assertThat(asked.get(5, TimeUnit.SECONDS)).isEqualTo("laptop 이 대신");
+
+        // 혼자 남은 PC 가 실패하면 기다리지 않고 바로 실패
+        NpcRelay solo = relay(Duration.ofSeconds(10));
+        solo.claim("desktop", CHAT, Duration.ZERO, Duration.ZERO);
+        CompletableFuture<String> alone = CompletableFuture.supplyAsync(() -> solo.complete(ASK));
+        NpcRelay.Job only = solo.claim("desktop", CHAT, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        solo.fail(only.id(), "OllamaDown", "desktop");
+        assertThatThrownBy(() -> alone.get(2, TimeUnit.SECONDS)).hasCauseInstanceOf(NpcLlmException.class);
     }
 }

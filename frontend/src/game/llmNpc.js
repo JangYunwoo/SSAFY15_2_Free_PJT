@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { npcLook } from './character.js';
 import { Villager } from './npcs.js';
 import { npcApi } from '../api/npcApi.js';
@@ -8,7 +7,7 @@ import { ACTOR } from './seoulMap.js';
 import { NpcWalker } from './npcWalker.js';
 
 // ============================================================
-//  🤖 로컬 LLM NPC: 광화문광장 시작 지점 양옆의 랑이(파란 호랑이) · 몽실 사장(복덕방 양)
+//  🤖 로컬 LLM NPC: 광화문광장 시작 지점 양옆의 김싸피(파란 셔츠 청년) · 몽실 사장(복덕방 양)
 //  - 말을 걸면 대화창 아래 입력칸이 열림 → 서버(POST /api/v1/npcs/{code}/chat)가 이 PC 의 Ollama 로 대답을 만듦
 //  - 성격 설명은 서버(NpcPersonas)에만 있음. 여기는 생김새 · 자리 · 고정 대사 · 최근 대화 몇 줄만
 //  - 손님이거나 Ollama 가 꺼져 있으면 고정 대사로 대답 (게임은 그대로)
@@ -17,9 +16,9 @@ import { NpcWalker } from './npcWalker.js';
 //  - NPC 를 늘리려면: 서버 NpcPersonas 에 성격 · 예시, 여기 LLM_NPCS 에 생김새 · 자리 · 고정 대사
 // ============================================================
 export const RANGI = {
-  code: 'rangi', name: '랑이', tag: '#3F6FD8', offset: [2.4, 1.2], pitch: 0.7,
-  look: { ...npcLook({ type: 'cat', fur: '#5b84e0', shirt: '#5b84e0', pants: '#5b84e0', shoe: '#3f63bd', accent: '#dfe8ff' }), eyes: 'round', mouth: 'open', cheek: 'none' },
-  lines: ['…어, 손님이구나. 나는 이 광장 지킴이 랑이야.', '할 말 있으면 아래 칸에 적어 줘. 들어 줄게.'],
+  code: 'rangi', name: '김싸피', tag: '#3F6FD8', offset: [2.4, 1.2], pitch: 0.7, // code 는 서버에 쌓인 대화 기억 때문에 그대로
+  look: { ...npcLook({ shirt: '#3f6fd8', pants: '#2f3542', shoe: '#2b2b33', hair: '#2b1d14', skin: '#ffdcbf' }), gender: 'm', bottom: 'pants_black', eyes: 'smile', mouth: 'open', brows: 'thick', cheek: 'none' },
+  lines: ['…어, 손님이구나. 나는 이 광장 지킴이 김싸피야.', '할 말 있으면 아래 칸에 적어 줘. 들어 줄게.'],
   fallback: ['…미안, 방금 깜빡 졸았어.\n조금 있다 다시 말 걸어 줄래?', '응? 바람 소리 때문에 잘 못 들었어. 다시 말해 줄래?'],
   guest: '아직 주민 등록을 안 했구나. 등록하고 오면 천천히 얘기하자.',
   busy: '잠깐, 너무 빨라. 숨 좀 돌리고 하자.',
@@ -39,26 +38,6 @@ export const LLM_NPCS = [RANGI, MONGSIL];
 // 대답과 함께 이름표 옆에 보여 줄 감정
 export const EMOTION_ICON = { happy: '😆', surprised: '😲', scared: '😨', angry: '😤', sad: '😢', neutral: '' };
 const HISTORY = 6; // 서버에 같이 보내는 최근 대화 줄 수 (서버도 6줄까지만 씀)
-
-// 고양이 몸에 호랑이 줄무늬 · 노란 눈 테 · 송곳니를 덧붙임 (Avatar.add 는 캐릭터 비율 단위)
-function tigerize(av) {
-  const stripe = new THREE.SphereGeometry(1, 12, 8), fang = new THREE.ConeGeometry(1, 1, 8);
-  const head = av.joints.head, hc = av.hc, dark = '#1f2a4d';
-  // 이마 줄무늬 3개 + 양 볼 줄무늬
-  for (const [x, y, rz] of [[0, 4.3, 0], [-1.4, 4.0, 0.35], [1.4, 4.0, -0.35]]) av.add(head, stripe, dark, x, hc + y - 0.6, 3.1, 0.28, 1.0, 0.3).rotation.z = rz;
-  for (const sx of [-1, 1]) for (const dy of [0.5, -0.5]) av.add(head, stripe, dark, sx * 4.6, hc + dy, 1.4, 0.3, 0.22, 1.1).rotation.y = sx * 0.5;
-  // 동그란 눈 뒤 노란 테
-  for (const sx of [-1, 1]) av.add(head, stripe, '#ffc94a', sx * 1.7, hc + 0.35, 4.3, 1.35, 1.5, 0.4);
-  // 벌린 입 위 송곳니
-  for (const sx of [-1, 1]) av.add(head, fang, '#ffffff', sx * 0.5, hc - 1.2, 4.75, 0.3, 0.75, 0.3).rotation.x = Math.PI;
-  // 꼬리 줄무늬 고리 + 진한 꼬리 끝
-  if (av.tail) {
-    for (const [y, z, r] of [[1.6, -1.6, 0.85], [2.9, -1.95, 0.8], [4.2, -2.3, 0.75], [5.4, -1.85, 0.68]]) av.add(av.tail, stripe, dark, 0, y, z, r * 0.78, 0.22, r * 0.78);
-    av.add(av.tail, stripe, dark, 0, 6.6, -1.4, 0.55);
-  }
-  // 뒤통수 줄무늬 (머리 둘레를 따라)
-  for (const a of [2.6, 3.14, 3.68]) av.add(head, stripe, dark, Math.sin(a) * 4.95, hc + 2.2, Math.cos(a) * 4.7, 0.3, 1.1, 0.3).rotation.y = a;
-}
 
 // 걸어 다니는 LLM NPC: 자리는 npcWalker 가 정하고, 말 걸기 자리도 같이 따라감
 class WalkingNpc extends Villager {
@@ -86,8 +65,6 @@ class WalkingNpc extends Villager {
   }
 }
 
-const DECORATE = { rangi: tigerize };
-
 // 시작 지점(world.spawn) 둘레에 세우고 말 걸기 자리를 만듦 → Map(code → { def, npc, it }). whereIs(섬 주민 id) → 그 주민 자리 (따라가기)
 export function buildLlmNpcs(world, { whereIs = () => null } = {}) {
   const out = new Map();
@@ -95,7 +72,6 @@ export function buildLlmNpcs(world, { whereIs = () => null } = {}) {
     const x = world.spawn.x + def.offset[0], z = world.spawn.z + def.offset[1];
     const face = Math.atan2(world.spawn.x - x, world.spawn.z - z);
     const npc = new WalkingNpc(world, def, x, z, face, { whereIs });
-    DECORATE[def.code]?.(npc.av);
     world.villagers.push(npc);
     const it = { x, z, r: 1.8, label: `${def.name}에게 말 걸기`, kind: 'dialog', name: def.name, tag: def.tag, lines: def.lines, llm: def.code };
     world.interactables.push(it);

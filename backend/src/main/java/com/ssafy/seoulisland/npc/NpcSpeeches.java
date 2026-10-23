@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * NPC 가 방금 한 대사를 잠깐 기억해 두고 id 로만 목소리를 만들게 한다.
- * 아무 글이나 랑이 목소리로 읽게 할 수 없도록, 목소리 API 는 이 id 만 받는다 (회원마다 최근 5개 · 10분).
+ * 아무 글이나 김싸피 목소리로 읽게 할 수 없도록, 목소리 API 는 이 id 만 받는다 (회원마다 최근 5개 · 10분).
  */
 @Component
 class NpcSpeeches {

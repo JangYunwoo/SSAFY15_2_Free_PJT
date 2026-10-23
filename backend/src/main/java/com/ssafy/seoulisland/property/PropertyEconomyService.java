@@ -70,7 +70,8 @@ public class PropertyEconomyService {
     public Map<String, Object> parcels(UUID account) {
         UUID p = player(account, false);
         Buyer buyer = buyer(p);
-        var items = db.sql(PARCEL_SELECT + " WHERE pp.sale_status <> 'DISABLED' AND pp.property_class NOT IN ('SHOP','FARMLAND') AND pp.parcel_code NOT LIKE 'FARMISLAND-F%' ORDER BY pp.sort_order, pp.parcel_code")
+        // 농장 빌딩 텃밭(FARMTOWER-*)은 한 칸씩 팔지 않고 [텃밭 분양받기](FarmService.claim)로만 준다
+        var items = db.sql(PARCEL_SELECT + " WHERE pp.sale_status <> 'DISABLED' AND pp.property_class NOT IN ('SHOP','FARMLAND') AND pp.parcel_code NOT LIKE 'FARMISLAND-F%' AND pp.parcel_code NOT LIKE 'FARMTOWER-%' ORDER BY pp.sort_order, pp.parcel_code")
                 .query((rs, i) -> parcelView(rs, p, buyer)).list();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("maxProperties", PropertyService.MAX_HELD);
@@ -108,7 +109,7 @@ public class PropertyEconomyService {
 
     private Buyer buyer(UUID p) {
         return db.sql("""
-            SELECT (SELECT count(*) FROM owned_assets oa JOIN property_instances pi ON pi.owned_asset_id = oa.id AND pi.released_at IS NULL JOIN property_parcels held_parcel ON held_parcel.id=pi.parcel_id AND held_parcel.property_class<>'SHOP'
+            SELECT (SELECT count(*) FROM owned_assets oa JOIN property_instances pi ON pi.owned_asset_id = oa.id AND pi.released_at IS NULL JOIN property_parcels held_parcel ON held_parcel.id=pi.parcel_id AND held_parcel.property_class NOT IN ('SHOP','FARM')
                      WHERE oa.owner_player_id = pl.id AND oa.asset_type = 'PROPERTY' AND oa.lifecycle_status IN ('ACTIVE','SUSPENDED')) AS held,
                    pl.coin_balance
             FROM players pl WHERE pl.id = ?
@@ -149,7 +150,7 @@ public class PropertyEconomyService {
         m.put("ownerName", owner == null ? "서울섬 분양소" : rs.getString("owner_name"));
         List<String> blockers = new ArrayList<>();
         if ("AVAILABLE".equals(status)) {
-            if (buyer.held >= PropertyService.MAX_HELD) blockers.add("PROPERTY_LIMIT_REACHED");
+            if (!"FARM".equals(rs.getString("property_class")) && buyer.held >= PropertyService.MAX_HELD) blockers.add("PROPERTY_LIMIT_REACHED");
             if (buyer.coins < price) blockers.add("INSUFFICIENT_COIN");
         }
         Map<String, Object> req = new LinkedHashMap<>();
@@ -260,7 +261,7 @@ public class PropertyEconomyService {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("serverTime", now.toString());
         body.put("maxProperties", PropertyService.MAX_HELD);
-        body.put("heldProperties", rows.size());
+        body.put("heldProperties", rows.stream().filter(row -> !"FARM".equals(row.get("propertyClass"))).count());
         body.put("capacity", capacityView(cap));
         body.put("items", rows);
         body.put("vehicles", vehicles);

@@ -124,13 +124,13 @@ export const SHOP_BUILDERS = {
     const { sign, world, l } = ctx;
     addBuildingAsset(ctx, 'clinic');
     registerDoor(world, l, 'clinic', '성형외과 들어가기', -0.37, 2.6);
-    sign('뷰티 성형외과', '뷰티 성형외과 (강남구)', ['강남의 성형외과예요.\n눈·입·눈썹·볼을 바꿔서 새 얼굴이 될 수 있어요.'], -2.9, D / 2 + 0.9);
+    sign('뷰티 성형외과', '뷰티 성형외과 (강남구)', ['강남의 성형외과예요.\n여기서만 파는 눈·코·입으로 새 얼굴이 될 수 있어요.'], -2.9, D / 2 + 0.9);
   },
   // ── 마포구: 모던 외관의 홍대 미용실 · 빙글빙글 이발소 기둥 ──
   salon(ctx) {
     const { M, add, sign, world, l } = ctx;
     addBuildingAsset(ctx, 'salon');
-    registerDoor(world, l, 'salon', '미용실 들어가기', 1.1, 2.6);
+    registerDoor(world, l, 'salon', '미용실 들어가기', 1.05, 1.35); // 모델 유리문 앞 계단 (보도가 아니라 입구에 서야 잡힘)
     // 이발소 기둥 (빨강·파랑 줄무늬가 돌아감)
     const c = document.createElement('canvas'); c.width = 32; c.height = 64;
     const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 32, 64);

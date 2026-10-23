@@ -135,6 +135,20 @@ class OpsUnitTest {
     }
 
     @Test
+    @DisplayName("worker 자격 증명 중 하나라도 예시값이면 진짜 값이 섞여 있어도 막는다")
+    void 워커_자격증명_섞인_예시값() {
+        MockEnvironment env = complete()
+                .withProperty("app.worker.credentials", "real:real-worker-secret,local-gpu:change-me");
+        env.setActiveProfiles("prod");
+
+        assertThatThrownBy(() -> RequiredConfigValidator.validate(env))
+                .hasMessageContaining("WORKER_CREDENTIALS(");
+        assertThat(RequiredConfigValidator.hasValidWorkerCredential("a:secret-1, b:secret-2,")).isTrue();
+        assertThat(RequiredConfigValidator.hasValidWorkerCredential("a:secret-1,broken")).isFalse();
+        assertThat(RequiredConfigValidator.hasValidWorkerCredential(" , ")).isFalse();
+    }
+
+    @Test
     @DisplayName("분석 모듈이 없거나 꺼져 있으면 분석 비밀값은 요구하지 않는다")
     void 분석_꺼짐() {
         MockEnvironment env = complete().withProperty("app.analytics.actor-secret", "");

@@ -1,11 +1,12 @@
 import { onGangwonIsland } from './seoulMap.js';
-import { onFarmIsland, FARM_PIER } from './farmIsland.js';
+import { onFarmIsland, FARM_PIER, FARM_TOWER_DOOR } from './farmIsland.js';
 import { islandPierLayout } from './islandPier.js';
 import { PROPERTY_LOT_BY_CODE, propertyLotDoor } from '../data/propertyLots.js';
 
 export function propertyCabPlaces(properties) {
-  return (properties || []).filter(p=>p.status==='ACTIVE'&&['HOME','APARTMENT','OFFICETEL','FARM'].includes(p.propertyClass)&&(p.propertyClass!=='FARM'||p.parcelCode==='FARMISLAND')).map(p=>{
-    const lot=PROPERTY_LOT_BY_CODE.get(p.parcelCode),door=p.parcelCode==='FARMISLAND'?{x:islandPierLayout(FARM_PIER).land[0],z:islandPierLayout(FARM_PIER).land[1]}:lot?propertyLotDoor(lot):null;
+  const towerLot=p=>String(p.parcelCode||'').startsWith('FARMTOWER-'); // 농장 빌딩 텃밭 → 빌딩 출입구 앞
+  return (properties || []).filter(p=>p.status==='ACTIVE'&&['HOME','APARTMENT','OFFICETEL','FARM'].includes(p.propertyClass)&&(p.propertyClass!=='FARM'||p.parcelCode==='FARMISLAND'||towerLot(p))).map(p=>{
+    const lot=PROPERTY_LOT_BY_CODE.get(p.parcelCode),door=towerLot(p)?{x:FARM_TOWER_DOOR.x,z:FARM_TOWER_DOOR.retZ}:p.parcelCode==='FARMISLAND'?{x:islandPierLayout(FARM_PIER).land[0],z:islandPierLayout(FARM_PIER).land[1]}:lot?propertyLotDoor(lot):null;
     return {cat:'내 부동산',name:p.name,parcelId:p.parcelId,parcelCode:p.parcelCode,free:true,unplaced:!door,x:door?.x??null,z:door?.z??null};
   });
 }

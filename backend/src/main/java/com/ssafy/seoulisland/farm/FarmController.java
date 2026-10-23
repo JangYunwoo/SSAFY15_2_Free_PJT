@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seoulisland.mvp.BusinessOperations;
@@ -29,6 +30,8 @@ import jakarta.validation.constraints.Size;
  * POST /api/v1/me/farms/{farmId}/expand
  * POST /api/v1/me/farm-shop/seeds                         {cropCode, quantity}
  * POST /api/v1/me/farm-shop/crops/sell                    {itemCode, quantity}
+ * POST /api/v1/me/farm-lots                               농장 빌딩 텃밭 분양받기 (빈 칸 중 가장 아래, 없으면 새 칸)
+ * GET  /api/v1/me/farm-lots?floor=N                       농장 빌딩 N층 텃밭들 · 층 수
  * </pre>
  *
  * 밭 앞에서만 심기 · 물주기 · 수확을 띄우는 것은 클라이언트 UX 다. 서버는 플레이어 위치를 믿을 수 없어 강제하지 않는다.
@@ -87,4 +90,12 @@ public class FarmController {
     ResponseEntity<?> sell(Authentication auth, @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Sell body) {
         return reply(farms.sellCrops(account(auth), body.itemCode(), body.quantity(), key));
     }
+
+    @PostMapping("/farm-lots")
+    ResponseEntity<?> claim(Authentication auth, @RequestHeader("Idempotency-Key") String key) {
+        return reply(farms.claim(account(auth), key));
+    }
+
+    @GetMapping("/farm-lots")
+    Object floor(Authentication auth, @RequestParam(defaultValue = "1") int floor) { return farms.floor(account(auth), floor); }
 }

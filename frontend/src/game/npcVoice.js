@@ -8,6 +8,21 @@ import { npcApi } from '../api/npcApi.js';
 // ============================================================
 export const MAX_RECORD_MS = 8000;
 const PREF = 'seoulisland.npcVoice';
+const MIN_SENTENCE = 8;
+
+// 대사를 문장으로 나눈다. 서버(NpcVoiceService.sentences)와 같은 규칙이라 n 번째 문장 목소리와 짝이 맞는다
+//  (짧은 조각은 다음 문장에 붙이고, 끝에 남은 짧은 조각은 앞 문장에 붙임)
+export function sentences(text) {
+  const out = [];
+  let cur = '';
+  for (const piece of (text || '').trim().split(/(?<=[.?!…~])\s+/)) {
+    if (!piece.trim()) continue;
+    cur += (cur ? ' ' : '') + piece.trim();
+    if (cur.length >= MIN_SENTENCE) { out.push(cur); cur = ''; }
+  }
+  if (cur) { if (out.length) out[out.length - 1] += ` ${cur}`; else out.push(cur); }
+  return out;
+}
 
 // 목소리 켬/끔 (이 브라우저에만 기억)
 export function voiceOn() {
@@ -80,7 +95,15 @@ export class NpcSpeaker {
           played++;
           if (token !== this.token) return;
         }
-      } catch { if (played) return; /* 서버 목소리가 없으면 아래 브라우저 목소리로 */ }
+      } catch {
+        // 중간 문장 목소리를 못 받으면(시간 초과 · 503) 남은 문장을 브라우저 목소리로 이어 읽는다 (예전엔 거기서 조용히 끊겼다)
+        if (played) {
+          const rest = sentences(text).slice(played).join(' ');
+          if (token === this.token && rest) this.browserSay(rest, pitch);
+          return;
+        }
+        // 서버 목소리가 처음부터 없으면 아래 브라우저 목소리로
+      }
     }
     if (token === this.token) this.browserSay(text, pitch);
   }
@@ -111,7 +134,7 @@ export class NpcSpeaker {
     if (this.url) { URL.revokeObjectURL(this.url); this.url = null; }
   }
 
-  // 브라우저(운영체제) 기본 한국어 목소리 (랑이는 덩치 큰 호랑이라 낮게)
+  // 브라우저(운영체제) 기본 한국어 목소리 (김싸피는 덩치 큰 청년이라 낮게)
   browserSay(text, pitch = 1) {
     const synth = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
     if (!synth || !text) return;

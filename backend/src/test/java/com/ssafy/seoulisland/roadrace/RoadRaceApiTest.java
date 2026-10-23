@@ -26,6 +26,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
+import com.ssafy.seoulisland.support.KartTickets;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 import tools.jackson.databind.JsonNode;
@@ -73,8 +74,23 @@ class RoadRaceApiTest {
         return new Res(res.statusCode(), res.body().isBlank() ? json.createObjectNode() : json.readTree(res.body()));
     }
 
+    /** 정직한 판: 완주 시간에 맞춰 출발 티켓을 먼저 넣고 낸다 */
     Res post(String key, Map<String, Object> body) throws Exception {
+        KartTickets.issueRoad(db, player, UUID.fromString((String) body.get("raceId")), (String) body.get("courseId"), body.get("finishTime"));
+        return raw(key, body);
+    }
+
+    /** 출발 티켓 없이 그대로 */
+    Res raw(String key, Map<String, Object> body) throws Exception {
         return send("POST", "/api/v1/road-races", key, json.writeValueAsString(body), cookie);
+    }
+
+    Res start(UUID raceId, String course) throws Exception {
+        return send("POST", "/api/v1/road-races/start", null, json.writeValueAsString(Map.of("raceId", raceId.toString(), "courseId", course)), cookie);
+    }
+
+    void backdate(UUID raceId, int seconds) {
+        db.sql("UPDATE road_race_tickets SET started_at = started_at - make_interval(secs => ?) WHERE race_id=?").params(seconds, raceId).update();
     }
 
     static Map<String, Object> race(UUID id, String course, long step) {
@@ -148,6 +164,84 @@ class RoadRaceApiTest {
         assertThat(no.status()).isEqualTo(400);
         assertThat(no.body().path("fieldErrors").get(0).path("field").asString()).isEqualTo("vehicleModelCode");
         assertThat(balance()).isEqualTo(1000);
+    }
+
+    // ---- 출발 티켓: 콘솔에서 새 raceId 로 결과만 지어 보내 매번 보상 받기 막기 ----
+
+    @Test
+    void 출발_기록_없는_결과는_409_보상_없음() throws Exception {
+        Res r = raw("f1", race(UUID.randomUUID(), "hongdae", 2));
+        assertThat(r.status()).isEqualTo(409);
+        assertThat(r.code()).isEqualTo("RACE_NOT_STARTED");
+        assertThat(balance()).isEqualTo(1000);
+        assertThat(count("SELECT count(*) FROM road_races WHERE player_id=?")).isZero();
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?")).isZero();
+    }
+
+    @Test
+    void 출발하고_실제로_달린_만큼_지난_판만_보상_한_번() throws Exception {
+        UUID id = UUID.randomUUID();
+        assertThat(start(id, "hongdae").status()).isEqualTo(200);
+        String startedAt = start(id, "hongdae").body().path("startedAt").asString(); // 같은 판 재시도는 처음 시각 그대로
+        assertThat(startedAt).isNotBlank();
+        // 방금 출발했는데 12초 완주 → 너무 빠름
+        Res fast = raw("s1", race(id, "hongdae", 2));
+        assertThat(fast.code()).isEqualTo("RACE_TOO_FAST");
+        // 카운트다운 3초 + 12초 + 보내는 시간 1초 지난 뒤 → 저장 · 보상
+        backdate(id, 16);
+        Res ok = raw("s2", race(id, "hongdae", 2));
+        assertThat(ok.status()).as(ok.body().toString()).isEqualTo(200);
+        assertThat(ok.body().path("reward").path("awardedCoins").asLong()).isEqualTo(72);
+        // 같은 키 재전송은 시간이 더 지나도 replay (티켓 검사보다 먼저)
+        backdate(id, 600);
+        assertThat(raw("s2", race(id, "hongdae", 2)).body().path("replay").asBoolean()).isTrue();
+        // 남의 코스 티켓 · 이미 쓴 티켓은 안 됨
+        UUID other = UUID.randomUUID();
+        assertThat(start(other, "cityhall").status()).isEqualTo(200);
+        backdate(other, 16);
+        assertThat(raw("s3", race(other, "hongdae", 2)).code()).isEqualTo("RACE_NOT_STARTED");
+        assertThat(balance()).isEqualTo(1072);
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?")).isEqualTo(1);
+    }
+
+    @Test
+    void 출발한_지_한참_지나서_낸_짧은_기록은_409() throws Exception {
+        UUID id = UUID.randomUUID();
+        assertThat(start(id, "hongdae").status()).isEqualTo(200);
+        backdate(id, 60); // 60초 전 출발 · 12초 기록 (카운트다운 3 + 여유 20 을 넘게 남음)
+        Res slow = raw("l1", race(id, "hongdae", 2));
+        assertThat(slow.status()).isEqualTo(409);
+        assertThat(slow.code()).isEqualTo("RACE_TOO_SLOW");
+        assertThat(balance()).isEqualTo(1000);
+    }
+
+    @Test
+    void 복귀_벌점은_실제로_달린_시간에서_뺀다() throws Exception {
+        UUID id = UUID.randomUUID();
+        assertThat(start(id, "hongdae").status()).isEqualTo(200);
+        backdate(id, 9); // 기록 12초 = 달린 6초 + 복귀 2번 × 3초
+        Map<String, Object> body = race(id, "hongdae", 2);
+        body.put("returns", 2);
+        Res r = raw("p1", body);
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+    }
+
+    @Test
+    void 하루_게임_보상_한도를_넘으면_남은_만큼만() throws Exception {
+        // 어제 받은 보상은 세지 않음 · 오늘 이미 2950 받음 → 남은 50
+        db.sql("INSERT INTO coin_transactions(player_id, amount, balance_after, reason_type, created_at) VALUES (?, 3000, 4000, 'GAME_REWARD', now() - interval '2 days')").param(player).update();
+        db.sql("INSERT INTO coin_transactions(player_id, amount, balance_after, reason_type) VALUES (?, 2950, 3950, 'GAME_REWARD')").param(player).update();
+        Res r = post("c1", race(UUID.randomUUID(), "hongdae", 2)); // 원래 72
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        assertThat(r.body().path("reward").path("awardedCoins").asLong()).isEqualTo(50);
+        assertThat(balance()).isEqualTo(1050);
+        // 한도를 다 채운 뒤에는 기록만 · 0 코인 · 원장 없음
+        Res none = post("c2", race(UUID.randomUUID(), "hongdae", 2));
+        assertThat(none.status()).as(none.body().toString()).isEqualTo(200);
+        assertThat(none.body().path("reward").path("awardedCoins").asLong()).isZero();
+        assertThat(balance()).isEqualTo(1050);
+        assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?")).isEqualTo(3);
+        assertThat(count("SELECT awarded_coins FROM road_races WHERE player_id=? ORDER BY created_at LIMIT 1")).isEqualTo(50);
     }
 
     @Test

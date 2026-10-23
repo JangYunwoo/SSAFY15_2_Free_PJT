@@ -2,6 +2,7 @@ package com.ssafy.seoulisland;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -17,9 +18,11 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
+import com.ssafy.seoulisland.support.ApiClient;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
@@ -53,7 +56,17 @@ class IslandSocketTest {
         volatile CloseStatus closed;
 
         Client open() throws Exception {
-            session = new StandardWebSocketClient().execute(this, "ws://localhost:" + port + "/ws/island").get(5, TimeUnit.SECONDS);
+            return open(null);
+        }
+
+        /** cookie 가 있으면 그 로그인 세션으로 연다 (회원) */
+        Client open(String cookie) throws Exception {
+            WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
+            if (cookie != null) {
+                headers.add("Cookie", cookie);
+            }
+            session = new StandardWebSocketClient()
+                    .execute(this, headers, URI.create("ws://localhost:" + port + "/ws/island")).get(5, TimeUnit.SECONDS);
             clients.add(this);
             return this;
         }
@@ -165,29 +178,39 @@ class IslandSocketTest {
     }
 
     @Test
-    void 저장된_주민은_DB의_이름과_모습을_쓰고_다른_창으로_들어오면_예전_창은_나간다() throws Exception {
+    void 회원은_보낸_playerId와_이름을_무시하고_세션_이름으로_들어오며_다른_창으로_들어오면_예전_창은_나간다() throws Exception {
+        // 남의 레거시 주민 번호를 보내도 그 사람 이름·모습으로 바뀌지 않는다
+        long victim = players.login("피해자", Map.of("type", "bear", "shirt", "#7bc8f6")).id();
+        ApiClient api = new ApiClient(port);
+        String cookie = api.newSession();
+        String nickname = api.send("GET", "/api/v1/me", null, cookie).child("player").get("nickname").toString();
+
+        Client first = new Client().open(cookie);
+        first.send(Map.of("t", "hello", "playerId", victim, "name", "가짜이름", "look", Map.of("type", "cat", "shirt", "#000000")));
+        JsonNode w = first.await("welcome");
+        assertThat(w.path("name").stringValue()).isEqualTo(nickname);
+
+        Client second = new Client().open(cookie);
+        second.send(Map.of("t", "hello", "playerId", victim));
+        assertThat(second.await("welcome").path("name").stringValue()).isEqualTo(nickname);
+        JsonNode bye = first.await("bye");
+        assertThat(bye.path("reason").stringValue()).isEqualTo("duplicate");
+    }
+
+    @Test
+    void 손님이_남의_playerId를_보내도_그_주민으로_들어오지_못하고_그_주민을_내보내지도_못한다() throws Exception {
         long id = players.login("파하", Map.of("type", "bear", "shirt", "#7bc8f6")).id();
 
         Client first = new Client().open();
-        first.send(Map.of("t", "hello", "playerId", id, "name", "가짜이름", "look", Map.of("type", "cat", "shirt", "#000000")));
-        JsonNode w = first.await("welcome");
-        assertThat(w.path("name").stringValue()).isEqualTo("파하");
-
-        Client watcher = guest("구경꾼");
-        JsonNode me = null;
-        for (JsonNode p : watcher.await("welcome").path("players")) {
-            if (p.path("name").stringValue().equals("파하")) {
-                me = p;
-            }
-        }
-        assertThat(me).isNotNull();
-        assertThat(me.path("look").path("type").stringValue()).isEqualTo("bear");
+        first.send(Map.of("t", "hello", "playerId", id, "name", "첫손님", "look", Map.of("type", "cat")));
+        assertThat(first.await("welcome").path("name").stringValue()).isEqualTo("첫손님");
 
         Client second = new Client().open();
-        second.send(Map.of("t", "hello", "playerId", id));
-        second.await("welcome");
-        JsonNode bye = first.await("bye");
-        assertThat(bye.path("reason").stringValue()).isEqualTo("duplicate");
+        second.send(Map.of("t", "hello", "playerId", id, "name", "둘손님"));
+        assertThat(second.await("welcome").path("name").stringValue()).isEqualTo("둘손님");
+        Thread.sleep(300);
+        assertThat(first.session.isOpen()).isTrue();
+        assertThat(first.closed).isNull();
     }
 
     @Autowired

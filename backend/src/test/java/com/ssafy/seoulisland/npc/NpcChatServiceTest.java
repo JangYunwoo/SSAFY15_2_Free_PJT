@@ -132,8 +132,46 @@ class NpcChatServiceTest {
         return new ChatRequest(text, List.of());
     }
 
+    static NpcChatService.Said said(String speech, String action, String place) {
+        return new NpcChatService.Said(speech, "neutral", action, place, "");
+    }
+
     @Test
-    @DisplayName("랑이 성격과 규칙을 system 으로, 말투 예시 · 최근 대화 · 이번 말(이름 붙여서)을 차례로 보낸다")
+    @DisplayName("다듬기: 인사가 아니면 '어, 지민이야.' 머리를 떼고, 2문장까지만, 부탁 없이는 따라가거나 걸어가지 않는다")
+    void polishesReply() {
+        assertThat(NpcChatService.polish(said("어, 지민이야. 광장에 사람이 좀 많아.", "none", ""), "광장에 볼 거 있어?", "지민").speech())
+                .isEqualTo("광장에 사람이 좀 많아.");
+        assertThat(NpcChatService.polish(said("지민이구나! 오랜만이야.", "none", ""), "안녕", "지민").speech())
+                .isEqualTo("지민이구나! 오랜만이야."); // 인사면 그대로
+        assertThat(NpcChatService.polish(said("어, 지민이야.", "none", ""), "뭐해", "지민").speech()).isEqualTo("어, 지민이야."); // 다 지워지면 그대로
+        assertThat(NpcChatService.polish(said("아직 안 먹었어. 이따 몽실 사장네 가려고. 너는 어디 가?", "none", ""), "밥 먹었어?", "지민").speech())
+                .isEqualTo("아직 안 먹었어. 이따 몽실 사장네 가려고.");
+        assertThat(NpcChatService.polish(said("뭐? 어디! 아무것도 없잖아.", "none", ""), "귀신이다", "지민").speech())
+                .isEqualTo("뭐? 어디! 아무것도 없잖아."); // 짧은 조각은 붙여서 센다
+        NpcChatService.Said walk = NpcChatService.polish(said("같이 경복궁 가자.", "go_to", "gyeongbok"), "지루하다", "지민");
+        assertThat(walk.action()).isEqualTo("none");
+        assertThat(walk.place()).isEmpty();
+        assertThat(NpcChatService.polish(said("좋아, 따라와.", "go_to", "gyeongbok"), "경복궁 가 볼래?", "지민").action()).isEqualTo("go_to");
+        assertThat(NpcChatService.polish(said("알았어.", "follow", ""), "나 따라와 봐", "지민").action()).isEqualTo("follow");
+        assertThat(NpcChatService.polish(said("나 자리로 갈게.", "go_home", ""), "바보", "지민").action()).isEqualTo("go_home");
+    }
+
+    @org.junit.jupiter.api.Test
+    @org.junit.jupiter.api.DisplayName("기억은 인사하거나 그 이야기를 꺼냈을 때만 넘긴다 (상관없는 말에 기억을 끌어오지 않게)")
+    void onlyRelatedMemories() {
+        List<String> facts = List.of("배고프다고 했음", "고양이 나비를 키운다고 했음", "다음 주에 이사 간다고 했음");
+        assertThat(NpcChatService.relevant(facts, "안녕 랑이야")).isEqualTo(facts);
+        assertThat(NpcChatService.relevant(facts, "오랜만이야!")).isEqualTo(facts);
+        assertThat(NpcChatService.relevant(facts, "오늘 날씨 어때?")).isEmpty();
+        assertThat(NpcChatService.relevant(facts, "광장에 사람 많아?")).isEmpty();
+        assertThat(NpcChatService.relevant(facts, "나 배고파 죽겠어")).containsExactly("배고프다고 했음");
+        assertThat(NpcChatService.relevant(facts, "나비가 요즘 밥을 안 먹어")).containsExactly("고양이 나비를 키운다고 했음");
+        assertThat(NpcChatService.relevant(facts, "이사 준비 힘들다")).containsExactly("다음 주에 이사 간다고 했음");
+        assertThat(NpcChatService.relevant(List.of(), "안녕")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("김싸피 성격과 규칙을 system 으로, 말투 예시 · 최근 대화 · 이번 말(이름 붙여서)을 차례로 보낸다")
     void sendsPersonaHistoryAndMessage() {
         FakeLlm llm = new FakeLlm(m -> "{\"speech\":\"어흥! 나 진짜 여기 살아!\",\"emotion\":\"surprised\"}");
         ChatReply reply = service(llm, true, 20).chat(ME, "rangi",
@@ -142,7 +180,7 @@ class NpcChatServiceTest {
         assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "none", "", null, reply.seq(), null));
         List<Message> sent = llm.calls.getFirst();
         assertThat(sent.getFirst().role()).isEqualTo("system");
-        assertThat(sent.getFirst().content()).contains("너는 '랑이'야", "파란 호랑이", "약속하지 마", "scared").doesNotContain("주민하나");
+        assertThat(sent.getFirst().content()).contains("너는 '김싸피'야", "파란 셔츠의 스무 살 청년", "약속하지 마", "scared").doesNotContain("주민하나");
         int examples = 2 * NpcPersonas.find("rangi").orElseThrow().examples().size();
         assertThat(sent).hasSize(1 + examples + 2 + 1);
         assertThat(sent.get(2).content()).startsWith("{\"emotion\":"); // 모델과 같은 칸 순서
@@ -283,6 +321,11 @@ class NpcChatServiceTest {
         assertThat(NpcChatService.fact("가".repeat(41))).isEmpty();
         assertThat(NpcChatService.fact("시험 ok 했음")).isEmpty();
         assertThat(NpcChatService.fact("  고양이를\n키운다고 했음 ")).isEqualTo("고양이를 키운다고 했음");
+        // 대화 자체를 적은 건 기억이 아니다
+        assertThat(NpcChatService.fact("지민이 오늘 날씨를 말했음")).isEmpty();
+        assertThat(NpcChatService.fact("랑이에 대해 물어봤음")).isEmpty();
+        assertThat(NpcChatService.fact("지민과 2일 전에 대화했음")).isEmpty();
+        assertThat(NpcChatService.fact("시험을 망쳤다고 했음")).isEqualTo("시험을 망쳤다고 했음");
 
         FakeMemory memory = new FakeMemory();
         memory.broken = true;
@@ -292,12 +335,12 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("NPC 마다 성격 · 말씨 · 예시가 따로 (랑이 반말, 몽실 사장 존댓말)")
+    @DisplayName("NPC 마다 성격 · 말씨 · 예시가 따로 (김싸피 반말, 몽실 사장 존댓말)")
     void personasAreSeparate() {
         FakeLlm llm = new FakeLlm(m -> reply("happy", "none", "", "어서 오세요!"));
         service(llm, true, 20).chat(ME, "mongsil", say("안녕하세요"));
         String system = llm.calls.getFirst().getFirst().content();
-        assertThat(system).contains("몽실 사장", "존댓말(해요체)", "부동산 창").doesNotContain("파란 호랑이");
+        assertThat(system).contains("몽실 사장", "존댓말(해요체)", "부동산 창").doesNotContain("파란 셔츠의 스무 살 청년");
         assertThat(NpcPersonas.find("rangi").orElseThrow().systemPrompt()).contains("반말로", "gyeongbok(경복궁)", "서울섬 이야기", "로그인 → 주민 등록");
         for (String code : List.of("rangi", "mongsil")) {
             for (NpcPersonas.Example ex : NpcPersonas.find(code).orElseThrow().examples()) {
