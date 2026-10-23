@@ -9,7 +9,7 @@ import { segDist } from '../src/game/roadData.js';
 import { RESIDENCES, residenceLotBounds } from '../src/data/residences.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
 
-// 2호선 트램: 실제 2호선 본선 순환선(shared/seoul-line2.src.json, 남북으로 조금 넓힘 tramGeo)을 땅 위로 · 도로 위 / 잔디 궤도 / 한강 트램 다리 두 곳 · 정류장 7
+// 2호선 트램: 실제 2호선 본선 순환선(shared/seoul-line2.src.json, 남북으로 조금 넓힘 tramGeo)을 땅 위 전용 궤도로 · 잔디 궤도 / 한강 트램 다리 두 곳 · 정류장 7
 const map = new SeoulMap(), plan = map.transport, S = plan.railSamples;
 const SRC = JSON.parse(readFileSync(new URL('../../shared/seoul-line2.src.json', import.meta.url), 'utf8'));
 const realLen = (() => { const p = SRC.line.map(([lon, lat]) => tramGeo(lon, lat)); let L = 0; for (let i = 0; i < p.length; i++) L += Math.hypot(p[(i + 1) % p.length][0] - p[i][0], p[(i + 1) % p.length][1] - p[i][1]); return L; })();
@@ -23,16 +23,21 @@ test('the tram follows the real Line 2 main loop: closed, never crossing itself,
   const L = S.length * TRAM_STEP;
   assert.ok(L > realLen * 0.95 && L < realLen * 1.25, `tram ${L.toFixed(0)} vs real ${realLen.toFixed(0)}`);
   for (let i = 0; i < S.length; i++) { const a = S[i], b = S[(i + 1) % S.length]; assert.ok(Math.hypot(b.x - a.x, b.z - a.z) < TRAM_STEP * 1.6, `gap at ${i}`); }
-  // 도로 위 · 잔디 궤도 · 다리가 모두 있음
-  for (const k of ['road', 'grass', 'bridge']) assert.ok(S.some((s) => s.kind === k), `no ${k} section`);
+  // 잔디 궤도 · 다리가 모두 있음
+  for (const k of ['grass', 'bridge']) assert.ok(S.some((s) => s.kind === k), `no ${k} section`);
 });
 
-test('on-road sections keep both tracks inside a cement road (road width unchanged)', () => {
-  const roads = ROADS.roads.filter((r) => r.kind !== 'bridge');
-  const inside = (x, z) => roads.some((r) => r.points.some((p, i) => i < r.points.length - 1 && segDist(x, z, p[0], p[1], r.points[i + 1][0], r.points[i + 1][1]) <= r.halfWidth));
-  const road = S.filter((s) => s.kind === 'road');
-  assert.ok(road.length * TRAM_STEP > 80, `${road.length * TRAM_STEP} tiles on roads`);
-  for (const s of road) for (const [x, z] of railPts(s)) assert.ok(inside(x, z), `rail off the road at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+// 트램 전용 궤도: 도로와 구간을 같이 쓰지 않고 가로지를 때만 차도 칸 위 (건널목 하나가 8칸 안)
+test('the tram runs on its own track and meets roads only where it crosses them', () => {
+  assert.ok(S.every((s) => s.kind === 'grass' || s.kind === 'bridge'));
+  let run = 0, crossings = 0;
+  for (let i = 0; i <= S.length; i++) {
+    const s = S[i % S.length], on = i < S.length && s.h <= 0.1 && plan.roadClass[tileAt(s.x, s.z)] > 0;
+    if (on) { run++; continue; }
+    if (run) { crossings++; assert.ok(run * TRAM_STEP <= 8, `tram runs ${run * TRAM_STEP} tiles on a road near ${S[i - 1].x.toFixed(1)}, ${S[i - 1].z.toFixed(1)}`); }
+    run = 0;
+  }
+  assert.ok(crossings >= 5, `${crossings} level crossings`);
 });
 
 test('grass tracks and the platforms stay off landmark sites, parks and residences', () => {

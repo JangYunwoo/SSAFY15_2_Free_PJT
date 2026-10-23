@@ -184,6 +184,6 @@ for (let k = 0; k < plan.roadClass.length; k++) if (plan.roadClass[k]) assert.ok
 assert.equal(plan.tram.metrics.selfCrossings, 0, 'the tram line crosses itself');
 assert.equal(plan.metrics.unreachedTargets, 0, `${plan.targets.filter((t) => t.k < 0).map((t) => t.name).join(', ')} not next to a road`);
 assert.equal(plan.metrics.mainlandComponentCount, 1, 'cement road network is split');
-console.log(`Transport OK: tram ${plan.tram.metrics.length} tiles (road ${plan.tram.metrics.road}, grass ${plan.tram.metrics.grass}, bridge ${plan.tram.metrics.bridge}), ${plan.tram.junctions.length} junctions, ${plan.metrics.roadTileCount} road tiles, longest connector ${plan.metrics.maxConnector}, ${plan.metrics.filledStreamTiles} stream tiles filled, hash ${plan.metrics.determinismHash}`);
+console.log(`Transport OK: tram ${plan.tram.metrics.length} tiles (grass ${plan.tram.metrics.grass}, bridge ${plan.tram.metrics.bridge}), ${plan.tram.junctions.length} junctions, ${plan.metrics.roadTileCount} road tiles, longest connector ${plan.metrics.maxConnector}, ${plan.metrics.filledStreamTiles} stream tiles filled, hash ${plan.metrics.determinismHash}`);
 
 console.log(`Terrain OK: ${LANDMARKS.length} landmarks, ${bridgeGroups} small-bridge groups, ${partialShoreTiles} smoothed shore tiles, ${queue.length} reachable tiles, ${sampled} surface samples`);
