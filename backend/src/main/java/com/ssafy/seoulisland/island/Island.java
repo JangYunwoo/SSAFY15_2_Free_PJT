@@ -76,12 +76,21 @@ public class Island implements IslandPositions {
     private final ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms;
     private final ObjectProvider<IslandActivity> activity;
     private final ObjectProvider<IslandEntryGate> entryGate;
+    /** 친구 차 같이 타기 (동승) */
+    private final IslandRides rides;
 
     public Island(JsonMapper mapper, @Value("${app.island.max-players:50}") int maxPlayers,
             IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
             ObjectProvider<IslandListener> listeners, com.ssafy.seoulisland.property.PropertyVisits propertyVisits,
             DrawnVehicleService drawnVehicles, ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms,
-            ObjectProvider<IslandActivity> activity, ObjectProvider<IslandEntryGate> entryGate) {
+            ObjectProvider<IslandActivity> activity, ObjectProvider<IslandEntryGate> entryGate, FriendCheck friendCheck) {
+        this.rides = new IslandRides(friendCheck, new IslandRides.Out() {
+            @Override public void send(Resident to, Map<String, Object> msg) { Island.this.send(to, msg); }
+            @Override public void broadcast(Map<String, Object> msg) { Island.this.broadcast(msg, null); }
+            @Override public Resident byId(String id) { return residents.values().stream().filter(o -> o.id.equals(id)).findFirst().orElse(null); }
+            @Override public List<Resident> all() { return List.copyOf(residents.values()); }
+            @Override public void moved(Resident r) { memberMoved(r); }
+        });
         this.activity = activity;
         this.entryGate = entryGate;
         this.drawnVehicles = drawnVehicles;
@@ -111,6 +120,7 @@ public class Island implements IslandPositions {
     synchronized void disconnect(String sessionId) {
         Resident r = residents.remove(sessionId);
         if (r != null && r.joined) {
+            rides.gone(r); // 같이 타던 중이면 내림 · 기다리던 요청 정리
             activity.ifAvailable(a -> a.ended(sessionId, r.endReason));
             broadcast(Map.of("t", "leave", "id", r.id), null);
             if (r.member != null && !memberOnline(r.member.playerId())) {
@@ -144,6 +154,10 @@ public class Island implements IslandPositions {
             case "emote" -> emote(r, m);
             case "look" -> look(r, m);
             case "vehicle" -> vehicle(r, m.path("id"), true);
+            case "ride.ask" -> rides.ask(r, m);
+            case "ride.cancel" -> rides.cancel(r);
+            case "ride.answer" -> rides.answer(r, m);
+            case "ride.leave" -> rides.leave(r);
             default -> {
                 // 협동 퀘스트 행동 { t:coop.pick | coop.deliver | coop.assemble | coop.assembleCancel } 은 회원만
                 if (type.startsWith("coop.") && r.member != null) {
@@ -246,15 +260,24 @@ public class Island implements IslandPositions {
         Map<String, Object> before = r.state();
         String beforePlace = r.place;
         readPose(r, m);
+        if (r.seatOf != null) { // 동승 중: 자리는 운전자 차 자리 (보낸 x, z 는 안 믿음)
+            r.x = r.seatOf.carX;
+            r.z = r.seatOf.carZ;
+        }
         if (!beforePlace.equals(r.place)) {
             activity.ifAvailable(a -> a.moved(r.session.getId(), r.place));
         }
         if (!before.equals(r.state())) {
             r.dirty = true;
-            if (r.member != null) {
-                UUID id = r.member.playerId();
-                listeners.forEach(l -> l.memberMoved(id, r.x, r.z));
-            }
+            memberMoved(r);
+        }
+        rides.moved(r); // 운전자면 동승자도 따라옴 · 내렸거나 섬을 떠났으면 같이 타기 끝
+    }
+
+    private void memberMoved(Resident r) {
+        if (r.member != null) {
+            UUID id = r.member.playerId();
+            listeners.forEach(l -> l.memberMoved(id, r.x, r.z));
         }
     }
 
@@ -315,6 +338,10 @@ public class Island implements IslandPositions {
         }
         UUID current = r.vehicle == null ? null : r.vehicle.assetId();
         if (Objects.equals(wanted, current)) {
+            return;
+        }
+        if (r.rider != null || r.seatOf != null) {
+            deny(r, "busy"); // 같이 타는 동안은 차를 못 바꿈 (동승자가 탄 차 모양이 갑자기 바뀌지 않게)
             return;
         }
         IslandVehicles.Card card = null;
@@ -573,6 +600,7 @@ public class Island implements IslandPositions {
      */
     @Scheduled(fixedRate = 100)
     public synchronized void tick() {
+        rides.tick(System.currentTimeMillis());
         Map<Resident, String> moved = new LinkedHashMap<>();
         for (Resident r : residents.values()) {
             if (r.joined && r.dirty) {
@@ -678,6 +706,11 @@ public class Island implements IslandPositions {
             }
         }
         return null;
+    }
+
+    /** 친구가 끊김 (커밋 뒤): 둘이 같이 타고 있으면 내림 */
+    public synchronized void friendRemoved(UUID a, UUID b) {
+        rides.friendRemoved(a, b);
     }
 
     /** 지금 섬에 들어와 있는 로그인 회원 (players.id) — 폰 친구 목록의 접속 표시 */

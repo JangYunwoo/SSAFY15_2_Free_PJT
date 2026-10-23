@@ -1,0 +1,147 @@
+// ============================================================
+//  친구 차 같이 타기 (docs/designs/car-ride-along.md 1단계: 동승)
+//  - 운전 중인 친구 차 옆(4m)에서 E → "타도 돼?" 요청 → 운전자가 Y(수락) · N(거절)
+//  - 타면 내 주민은 숨고 친구 차를 따라감 (위치는 서버가 친구 차 자리로 정함). E 로 내림
+//  - 운전자는 "내려 주기" 가능. 운전자가 차에서 내리거나 섬을 떠나면 같이 내림 (서버가 알림)
+//  보내는 것: ride.ask { to } · ride.cancel · ride.answer { req, ok } · ride.leave
+//  받는 것:   ride { driver, rider } · ride.req { req, from, name, ttl } · ride.req.gone { req } · ride.denied { reason }
+// ============================================================
+import { ui, toast } from './ui.js';
+import { ACTOR } from './seoulMap.js';
+
+export const ASK_NEAR = 4;       // m: 이 안에 친구 차가 있으면 "타기" 프롬프트
+const LEAVE_GUARD_MS = 500;      // 타자마자 E 연타로 바로 내리지 않게
+
+const DENIED = {
+  guest: '로그인한 주민끼리만 같이 탈 수 있어요',
+  'not-friend': '친구끼리만 같이 탈 수 있어요',
+  far: '차에 조금 더 가까이 가서 요청해 주세요',
+  full: '조수석에 이미 다른 주민이 타고 있어요',
+  busy: '지금은 탈 수 없어요. 잠시 뒤에 다시 해 주세요',
+  declined: '{name}님이 이번에는 거절했어요',
+  expired: '{name}님이 대답하지 않았어요',
+  race: '레이스 중에는 같이 탈 수 없어요',
+  'no-car': '{name}님이 지금 운전 중이 아니에요',
+  drawn: '그린 탈것에는 아직 같이 탈 수 없어요',
+  cooldown: '거절이 이어져서 잠시 뒤에 다시 요청할 수 있어요',
+  gone: '{name}님이 자리를 떠났어요',
+};
+export const deniedText = (reason, name = '친구') => (DENIED[reason] ?? DENIED.busy).replace('{name}', name);
+
+// 걷는 나(me) 옆 ASK_NEAR 안에서, 친구(friends: 닉네임 Set)가 운전 중이고 조수석이 빈 차 중 가장 가까운 것. 없으면 null
+// residents: [{ id, name, member, place, car: { x, z, h, d } | null, hasRider }]
+export function friendCarNear(residents, me, friends) {
+  let best = null, bestD = ASK_NEAR;
+  for (const r of residents) {
+    const c = r.car;
+    if (!c?.d || r.place !== 'world' || r.hasRider || !r.member || !friends.has(r.member)) continue;
+    const d = Math.hypot(c.x - me.x, c.z - me.z);
+    if (d <= bestD) { best = { id: r.id, name: r.name, x: c.x, z: c.z }; bestD = d; }
+  }
+  return best;
+}
+
+// 차(c = { x, z, h })에서 내릴 자리 [x, z]: 오른쪽 → 왼쪽 → 뒤 → 앞 (car.js exitSpot 과 같은 순서). 다 막혔으면 차 자리
+export function dropSpot(c, canWalk, size = { width: 1.5, length: 2.6 }) {
+  const fx = Math.sin(c.h), fz = Math.cos(c.h), rx = fz, rz = -fx;
+  for (const [side, fwd] of [[-(size.width / 2 + 0.7), 0], [size.width / 2 + 0.7, 0], [0, -(size.length / 2 + 0.8)], [0, size.length / 2 + 0.8]]) {
+    const x = c.x + (rx * side + fx * fwd) * ACTOR, z = c.z + (rz * side + fz * fwd) * ACTOR;
+    if (canWalk(x, z)) return [x, z];
+  }
+  return [c.x, c.z];
+}
+
+export class RideAlong {
+  constructor({ net }) {
+    this.net = net;
+    this.friends = new Set();
+    this.clear();
+  }
+
+  clear() {
+    this.driver = null; this.driverName = '';   // 내가 동승 중인 운전자
+    this.rider = null; this.riderName = '';     // 내 차 조수석
+    this.req = null;                            // 나에게 온 요청 { req, from, name, until }
+    this.asking = null; this.askingName = '';   // 내가 보낸 요청의 운전자
+    this.boardedAt = 0;
+    this.publish();
+  }
+
+  get riding() { return !!this.driver; }
+
+  setFriends(names) { this.friends = new Set(names.filter(Boolean)); }
+
+  ask(target) {
+    if (this.asking || this.riding) return;
+    this.asking = target.id; this.askingName = target.name;
+    this.net.send({ t: 'ride.ask', to: target.id });
+    toast(`${target.name}님에게 타도 되는지 물어봤어요`);
+    this.publish();
+  }
+
+  cancel() {
+    if (!this.asking) return;
+    this.net.send({ t: 'ride.cancel' });
+    this.asking = null;
+    this.publish();
+  }
+
+  answer(ok) {
+    if (!this.req) return;
+    this.net.send({ t: 'ride.answer', req: this.req.req, ok });
+    this.req = null;
+    this.publish();
+  }
+
+  // 동승자: 내리기 · 운전자: 내려 주기
+  leave() {
+    if (this.riding && performance.now() - this.boardedAt < LEAVE_GUARD_MS) return;
+    if (this.riding || this.rider) this.net.send({ t: 'ride.leave' });
+  }
+
+  // 서버 메시지 → 'on'(내가 탐) · 'off'(내가 내림) · null. nameOf(id): 주민 이름
+  receive(m, me, nameOf) {
+    let got = null;
+    if (m.t === 'ride') {
+      if (m.rider && m.rider === me) {
+        if (this.driver !== m.driver) {
+          this.driver = m.driver; this.driverName = nameOf(m.driver);
+          this.boardedAt = performance.now(); got = 'on';
+          toast(`🚗 ${this.driverName}님 차에 탔어요! E를 누르면 내려요`);
+        }
+        this.asking = null;
+      } else if (this.driver && m.driver === this.driver) {
+        this.driver = null; got = 'off';
+        toast('차에서 내렸어요');
+      }
+      if (m.driver === me) {
+        const before = this.rider;
+        this.rider = m.rider ?? null; this.riderName = this.rider ? nameOf(this.rider) : '';
+        if (this.rider && this.rider !== before) toast(`👥 ${this.riderName}님이 탔어요`);
+        else if (!this.rider && before) toast('동승자가 내렸어요');
+      }
+    } else if (m.t === 'ride.req') {
+      this.req = { req: m.req, from: m.from, name: m.name || nameOf(m.from), ttl: m.ttl, until: performance.now() + (m.ttl || 15) * 1000 };
+    } else if (m.t === 'ride.req.gone') {
+      if (this.req?.req === m.req) this.req = null;
+    } else if (m.t === 'ride.denied') {
+      toast(deniedText(m.reason, this.askingName || '친구'));
+      this.asking = null;
+    }
+    this.publish();
+    return got;
+  }
+
+  // 0.1초마다 정도: 서버 알림이 늦어도 만료된 팝업은 닫음
+  tick(now = performance.now()) {
+    if (this.req && now > this.req.until + 1000) { this.req = null; this.publish(); }
+  }
+
+  publish() {
+    const v = this.driver || this.rider || this.req || this.asking
+      ? { driver: this.driver, driverName: this.driverName, rider: this.rider, riderName: this.riderName,
+          req: this.req && { req: this.req.req, name: this.req.name, ttl: this.req.ttl }, asking: this.asking && this.askingName }
+      : null;
+    ui.set({ carRide: v });
+  }
+}
