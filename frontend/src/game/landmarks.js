@@ -51,15 +51,18 @@ export function buildLandmarks(world, map) {
     const s = l.scale || 1;
     const g = new THREE.Group(); g.position.set(l.x, 0, l.z); g.scale.setScalar(s);
     const M = new Merger();
+    const firstIt = world.interactables.length; // 이 랜드마크가 만든 상호작용만 보려고
     const ctx = {
       l, g, M, world, map, s,
       col(x0, x1, z0, z1) { world.addCollider({ type: 'r', x0: l.x + Math.min(x0, x1) * s, x1: l.x + Math.max(x0, x1) * s, z0: l.z + Math.min(z0, z1) * s, z1: l.z + Math.max(z0, z1) * s }); },
       colC(x, z, r) { world.addCollider({ type: 'c', x: l.x + x * s, z: l.z + z * s, r: r * s }); },
       sign(title, name, lines, dx, dz, ry = 0) {
         // 설명은 건물 출입구에서 확인한다. 독립된 안내판·충돌체는 만들지 않는다.
-        const [ex, ez] = l.door || [(dx + Math.sin(ry) * 0.6) * s, (dz + Math.cos(ry) * 0.6) * s]; // l.door 는 이미 배율 적용
+        //  가게 문(E → 가게 안)이 있는 건물은 문이 우선: 설명은 숨기고 자리만 문 앞으로 (지도 핀·주민 길찾기용)
+        const shopDoor = world.interactables.slice(firstIt).find((it) => it.kind === 'shop');
+        const [ex, ez] = shopDoor ? [shopDoor.x - l.x, shopDoor.z - l.z] : l.door || [(dx + Math.sin(ry) * 0.6) * s, (dz + Math.cos(ry) * 0.6) * s]; // l.door 는 이미 배율 적용
         places.set(l.id, { name: name.replace(/ \(.+\)$/, ''), x: l.x + ex, z: l.z + ez });
-        world.interactables.push({ x: l.x + ex, z: l.z + ez, r: 1.4, label: `${title} 살펴보기`, kind: 'dialog', name, lines, at: l.id });
+        world.interactables.push({ x: l.x + ex, z: l.z + ez, r: 1.4, label: `${title} 살펴보기`, kind: 'dialog', name, lines, at: l.id, hidden: !!shopDoor });
       },
       marker(x, y, z) { world.addMarker(l.x + x * s, y * s, l.z + z * s); },
       mini(game, label, x, z, rx, rz, r = 1.8) { world.interactables.push({ x: l.x + x * s, z: l.z + z * s, r, label, kind: 'minigame', game, ret: [l.x + rx * s, l.z + rz * s] }); },
