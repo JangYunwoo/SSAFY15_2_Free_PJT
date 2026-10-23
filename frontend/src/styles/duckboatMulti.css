@@ -1,0 +1,18 @@
+/* 오리배 레이스 · 같이 하기 (duckboatMulti.js) — 대기실 · 배 위 이름표 · 결과 */
+.duck-lobby, .duck-result { width: min(460px, 92vw); max-height: calc(100vh - 150px); overflow-y: auto; }
+.duck-lobby > .btn, .duck-result > .btn { margin: 4px; }
+.duck-seats, .duck-ranks { display: grid; gap: 6px; margin: 14px auto; padding: 0; max-width: 340px; list-style: none; text-align: left; }
+.duck-seats li, .duck-ranks li { padding: 7px 12px; border: 2px solid #f2d27a; border-radius: 12px; background: #fff8df; color: #6b4f1e; font-size: 13px; overflow-wrap: anywhere; }
+.duck-seats li.duck-seat-bot { border-style: dashed; border-color: #b9d6e6; background: #f1f8fc; color: #6b8797; }
+.duck-ranks li.me { border-color: #4a9fd8; background: #e6f4ff; color: #1e4f78; font-weight: 700; }
+.duck-wait { font-size: 18px; font-weight: 900; color: #2f7fb5; }
+.duck-note { font-size: 12px; opacity: .75; }
+.duck-reward { font-size: 17px; font-weight: 900; color: #b98a00; }
+.duck-error { color: #ad2945; font-weight: 700; }
+.duck-names { position: absolute; inset: 0; pointer-events: none; }
+.duck-name { position: absolute; transform: translate(-50%, -100%); padding: 2px 7px; border-radius: 8px; background: #1f5f8ae6; border: 1px solid #a9d8f5; color: #fff; font-size: 10px; white-space: nowrap; }
+.duck-name.bot { background: #4a5560c4; border-color: #c4ccd2; }
+.duck-name.me { background: #d99a00f0; border-color: #ffe08a; }
+@media (max-width: 600px) { .duck-name { padding: 1px 4px; font-size: 9px; } .duck-wait { font-size: 15px; } }
+.duck-goal { position: absolute; top: 84px; left: 50%; transform: translateX(-50%); padding: 9px 20px; border: 2px solid #ffe08a; border-radius: 16px; background: #1f5f8ae8; color: #fff; font-size: 17px; font-weight: 900; white-space: nowrap; pointer-events: none; }
+@media (max-width: 600px) { .duck-goal { top: 80px; font-size: 13px; padding: 6px 12px; } }

@@ -20,7 +20,7 @@ const BOATS = [
   { name: '분홍', body: '#ff9ec4', dark: '#e0709a' }, { name: '하늘', body: '#7fc8f0', dark: '#4f98c8' },
   { name: '연두', body: '#a5e07f', dark: '#6fb04a' }, { name: '보라', body: '#c39bf0', dark: '#9367c8' },
 ];
-const RIVALS = ['뚝섬오리', '성수번개', '응봉페달', '왕십리킥', '한강꽥꽥'];
+export const RIVALS = ['뚝섬오리', '성수번개', '응봉페달', '왕십리킥', '한강꽥꽥'];
 
 // 오리배: 둥근 배 + S자 목 + 동글 머리 (animalModels.js). 머리가 -z, 가운데 좌석에 사람이 앉음
 function makeDuckBoat(c) {
@@ -115,7 +115,7 @@ export class DuckBoatGame extends MiniGame {
     if (this.state !== 'play' || this.me.done) return;
     if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') {
       // 페달 한 번: 최근 1초 연타 빠르기로 목표 속도 + 누른 순간 툭 (duckboatRace.tap · 꾹 누르기는 engine 이 repeat 로 걸러 줌)
-      tap(this.race, 0);
+      if (tap(this.race, this.myBoat)) this.tapped();
       this.me.pedal = 0.25;
       if (Math.random() < 0.3) sfx.step();
     }
@@ -135,6 +135,11 @@ export class DuckBoatGame extends MiniGame {
     }
   }
   pointerDown() { this.keyDown('Space'); }
+  // 페달이 먹힌 뒤 · 방향을 정한 뒤 (멀티는 서버에도 보냄)
+  tapped() {}
+  steered() {}
+  // 내 배 번호 (혼자 하기는 늘 0번 · 멀티는 서버가 정해 줌)
+  get myBoat() { return this.me?.i ?? 0; }
 
   makeBoats(n) {
     for (let i = 0; i < n; i++) {
@@ -162,7 +167,7 @@ export class DuckBoatGame extends MiniGame {
   }
   // 배 n척을 출발선에 (계산은 duckboatRace — 0번 배가 나, 가운데 레인)
   layout(n) {
-    this.race = createRace({ seed: this.seed ?? 0, boats: n, humans: 1 });
+    this.race = createRace({ seed: this.seed ?? 0, boats: n, humans: this.humans ?? 1 }); // 멀티는 사람 수만큼 앞 번호가 사람 배
     this.boats.forEach((b, i) => {
       b.g.visible = i < n;
       if (i >= n) return;
@@ -192,9 +197,10 @@ export class DuckBoatGame extends MiniGame {
 
   cam(snap = 0) {
     const p = this.me.g.position;
-    const want = new THREE.Vector3(p.x * 0.6, 5.5, p.z + 8.5);
+    const z = Math.max(p.z, -L + 1.5); // 결승선을 지나면 카메라는 결승 아치 앞에 멈춤 (아치 풍선 속으로 안 들어가게)
+    const want = new THREE.Vector3(p.x * 0.6, 5.5, z + 8.5);
     this.camera.position.lerp(want, snap || 0.12);
-    this.camera.lookAt(p.x * 0.8, 0.5, p.z - 7);
+    this.camera.lookAt(p.x * 0.8, 0.5, z - 7);
     this.sun.position.set(p.x - 8, 20, p.z + 6); this.sunTarget.position.set(p.x, 0, p.z);
     cullChunks(this.trees, this.camera.position.z);
     placeSkyline(this.sky, this.camera, this.scene.fog.color, this.fog0);
@@ -234,7 +240,8 @@ export class DuckBoatGame extends MiniGame {
       sp.m.position.x += sp.vx * dt; sp.m.position.y += sp.vy * dt; sp.m.position.z += sp.vz * dt - this.me.v * dt * 0.3;
       if (sp.t > 0.6 || sp.m.position.y < -0.1) { this.scene.remove(sp.m); sp.m.geometry.dispose(); this.splashes.splice(i, 1); }
     }
-    steer(this.race, 0, dir);
+    steer(this.race, this.myBoat, dir);
+    this.steered(dir);
     advance(this.race, dt);
     for (const e of this.race.events) {
       const b = this.racers[e.i]; if (!b?.user) continue;
@@ -265,7 +272,7 @@ export class DuckBoatGame extends MiniGame {
   }
   update(dt, t, keys) { this.keysRef = keys; super.update(dt, t, keys); }
 
-  liveRank() { return liveRanks(this.race)[0]; }
+  liveRank() { return liveRanks(this.race)[this.myBoat]; }
   extraText() { return this.state === 'setup' ? '' : `${this.liveRank()}위 / ${this.racers.length}척 · 남은 ${Math.max(0, Math.ceil((L + this.me.z) * 4))}m`; }
 
   finish() {
