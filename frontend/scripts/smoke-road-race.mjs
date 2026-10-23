@@ -15,7 +15,7 @@ const args = process.argv.slice(2);
 const opt = (name, def) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : def; };
 const URL_ = opt('url', 'http://localhost:5420/');
 const HEADLESS = args.includes('--headless');
-const COURSES = opt('courses', 'cityhall,gangnam,hongdae,riverside').split(',');
+const COURSES = opt('courses', 'cityhall,gangnam,hongdae,riverside,grandtour').split(',');
 const PORT = 9300 + Math.floor(Math.random() * 400);
 const CHROME = process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(existsSync);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
