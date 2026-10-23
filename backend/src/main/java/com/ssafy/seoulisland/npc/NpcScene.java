@@ -59,6 +59,11 @@ final class NpcScene {
      * @param population 섬에 들어와 있는 주민 수 (모르면 음수)
      */
     String describe(String npcCode, String clock, int population, Instant now) {
+        return describe(npcCode, clock, population, now, true);
+    }
+
+    /** full 이 아니면 지금 있는 곳만 (시간 · 주민 수 · 오늘 일을 매번 주면 상관없는 말에도 "지금은 낮인데" · "사람이 별로 없어"를 끼워 넣었다) */
+    String describe(String npcCode, String clock, int population, Instant now, boolean full) {
         ZonedDateTime today = now.atZone(SEOUL);
         int hour = today.getHour();
         var m = clock == null ? null : CLOCK.matcher(clock.strip());
@@ -66,9 +71,11 @@ final class NpcScene {
             hour = Integer.parseInt(m.group(1));
         }
         List<String> parts = new ArrayList<>();
-        parts.add(partOfDay(hour) + " " + (hour % 12 == 0 ? 12 : hour % 12) + "시 무렵");
-        parts.add(today.getMonthValue() + "월 " + today.getDayOfMonth() + "일 " + WEEK[today.getDayOfWeek().getValue() - 1] + "요일");
-        if (population >= 0) {
+        if (full) {
+            parts.add(partOfDay(hour) + " " + (hour % 12 == 0 ? 12 : hour % 12) + "시 무렵");
+            parts.add(today.getMonthValue() + "월 " + today.getDayOfMonth() + "일 " + WEEK[today.getDayOfWeek().getValue() - 1] + "요일");
+        }
+        if (full && population >= 0) {
             parts.add(population <= 1 ? "섬이 한산함" : "섬에 주민 " + population + "명");
         }
         List<Event> recent;
@@ -85,7 +92,7 @@ final class NpcScene {
         parts.add(away ? "너는 지금 " + NpcPersonas.PLACES.getOrDefault(last.place(), last.place()) + " 앞에 있음" : "너는 지금 네 자리에 있음");
         List<String> done = recent.stream().filter(e -> e.at().atZone(SEOUL).toLocalDate().equals(today.toLocalDate()))
                 .map(e -> ago(e.at(), now) + " " + e.text()).toList();
-        if (!done.isEmpty()) {
+        if (full && !done.isEmpty()) {
             parts.add("오늘 있었던 일: " + String.join(" / ", done));
         }
         return "(지금 세상: " + String.join(" · ", parts) + ")";

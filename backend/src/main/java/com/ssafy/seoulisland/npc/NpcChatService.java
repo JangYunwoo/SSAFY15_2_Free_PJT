@@ -151,7 +151,8 @@ public class NpcChatService {
                     : new Message("user", NpcPersonas.userLine(player, cut)));
         }
         NpcMemoryStore.Memory memory = memories.load(me.playerId(), npcCode);
-        String now = scene.describe(npcCode, req.clock(), stage.population(), clock.instant());
+        boolean full = GREETING.matcher(message).find() || SCENE_ASK.matcher(message).find();
+        String now = scene.describe(npcCode, req.clock(), stage.population(), clock.instant(), full);
         messages.add(new Message("user", now + " " + NpcPersonas.userLine(player, context(memory, message), message)));
 
         // 형식이 틀리거나 한자 · 영어 낱말이 섞이면 한 번만 다시 묻는다. 연결 실패는 다시 묻지 않는다 (대기 시간이 두 배가 됨)
@@ -283,6 +284,10 @@ public class NpcChatService {
         return (m.talks() + 1) + "번째 만남 · 마지막 대화 " + ago + facts;
     }
 
+    /** 시간 · 오늘 · 주변 사람을 묻는 말 (이때만 지금 세상을 다 준다, {@link NpcScene#describe}) */
+    static final Pattern SCENE_ASK = Pattern.compile(
+            "날씨|비 와|비가|비 올|비와|눈 와|더워|더운|추워|추운|몇 시|시간|오늘|지금|아침|점심|저녁|밤|낮|요즘|사람|주민|한산|붐비|뭐 했|뭐했|뭐 해|뭐해|어디야|어디 있");
+
     /** 인사 (오랜만에 만나 기억을 꺼내기 좋은 때) */
     static final Pattern GREETING = Pattern.compile("안녕|반가|오랜만|잘 지냈|나 왔|하이|ㅎㅇ|hi|hello", Pattern.CASE_INSENSITIVE);
     /** 기억 낱말 끝의 조사 · 어미 (앞 두 글자를 비교하기 전에 뗀다) */
@@ -318,7 +323,8 @@ public class NpcChatService {
      * 기억이 아니라 대화 자체를 적은 것 ("날씨를 말했음" · "랑이에 대해 물어봤음" · "2일 전에 대화했음"). 평가에서 42번 중 5번 나와
      * 규칙만으로는 못 막아서 버린다. 상대의 자기 이야기("시험을 망쳤다고 했음")는 '~다고 했음'이라 걸리지 않는다
      */
-    static final Pattern SMALL_TALK = Pattern.compile("물어|물었|대화했|대화를 했|말했음|이야기했음|이야기를 했음|얘기했음|인사|날씨");
+    static final Pattern SMALL_TALK = Pattern.compile(
+            "물어|물었|대화했|대화를 했|말했음|이야기했음|이야기를 했음|얘기했음|인사|날씨|배고프|배가 고프|졸리|졸려|심심|고맙|고마워|덕분");
 
     /** 모델 응답 검사: JSON 객체 · speech 1~160자 · 정해진 감정 · 행동만 (모르는 감정은 neutral, 모르는 행동은 none) */
     Said parse(String npcCode, String raw) {

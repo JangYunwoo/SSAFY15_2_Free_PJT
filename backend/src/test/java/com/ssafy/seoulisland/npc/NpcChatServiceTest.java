@@ -187,7 +187,7 @@ class NpcChatServiceTest {
         assertThat(sent.subList(1 + examples, sent.size()).stream().map(Message::role)).containsExactly("user", "assistant", "user");
         assertThat(sent.get(1 + examples).content()).isEqualTo("(말 건 주민: 주민하나) 안녕");
         assertThat(sent.getLast().content()).endsWith("(말 건 주민: 주민하나 · 처음 만남) 너 게임 캐릭터야")
-                .startsWith("(지금 세상: ").contains("섬에 주민 3명");
+                .startsWith("(지금 세상: 너는 지금 네 자리에 있음)").doesNotContain("섬에 주민"); // 시간 · 주변과 상관없는 말엔 있는 곳만
     }
 
     @Test
@@ -326,6 +326,8 @@ class NpcChatServiceTest {
         assertThat(NpcChatService.fact("랑이에 대해 물어봤음")).isEmpty();
         assertThat(NpcChatService.fact("지민과 2일 전에 대화했음")).isEmpty();
         assertThat(NpcChatService.fact("시험을 망쳤다고 했음")).isEqualTo("시험을 망쳤다고 했음");
+        assertThat(NpcChatService.fact("배고프다고 했음")).isEmpty(); // 지금 잠깐의 상태
+        assertThat(NpcChatService.fact("지민이 덕분에 살았다라고 했음")).isEmpty();
 
         FakeMemory memory = new FakeMemory();
         memory.broken = true;
@@ -368,6 +370,9 @@ class NpcChatServiceTest {
         String now = llm.calls.getLast().getLast().content();
         assertThat(now).contains("한낮 12시 무렵", "너는 지금 명동 앞에 있음", "오늘 있었던 일: 조금 전 누군가와 명동에 다녀왔음")
                 .doesNotContain("주민하나와");
+
+        s.chat(ME, "rangi", say("너 몇 살이야?")); // 시간 · 오늘 · 주변을 묻지 않으면 있는 곳만 (상관없는 말에 "지금은 낮인데"를 끼워 넣지 않게)
+        assertThat(llm.calls.getLast().getLast().content()).startsWith("(지금 세상: 너는 지금 명동 앞에 있음)").doesNotContain("12시", "섬에 주민");
 
         memory.now = memory.now.plus(Duration.ofMinutes(5)); // 명소에서 돌아온 뒤
         s.chat(ME, "rangi", say("안녕"));
