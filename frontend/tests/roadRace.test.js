@@ -5,7 +5,7 @@ import { buildCourse, COURSE_DEFS, COURSE_IDS, ROAD_RACE_RULES, predictTime, pro
 import { RoadRaceJudge, roadRaceReward } from '../src/game/roadRace.js';
 import { requestBody } from '../src/game/roadRaceSession.js';
 import { fallbackModels, GRADE_ORDER } from '../src/game/vehicleModels.js';
-import { T, RC, EX } from '../src/game/mapConst.js';
+import { T, RC, EX, NX, HX, HZ } from '../src/game/mapConst.js';
 import { LANDMARKS } from '../src/game/seoulMap.js';
 import { seoul, driveCourse } from './roadRaceDrive.js';
 
@@ -88,6 +88,24 @@ test('the grand tour starts at the driving license test center, crosses the Han 
   for (const m of models) {
     const r = driveCourse('grandtour', m.physics, { judge: true });
     assert.ok(r.result?.finished, `${m.modelCode}: ${JSON.stringify(r.result ?? { stuck: r.stuck })}`);
+  }
+});
+
+test('the starter car drives straight over every Han bridge both ways without snagging on the bridge ends', () => {
+  const open = models.find((m) => m.starter), seen = new Set(), bridges = [];
+  for (let k = 0; k < map.tile.length; k++) {
+    if (seen.has(k) || map.tile[k] !== T.BRIDGE || map.bkind[k] !== 1) continue;
+    const q = [k], xs = [], zs = []; seen.add(k);
+    while (q.length) {
+      const j = q.pop(), [x, z] = [(j % NX) + 0.5 - HX, Math.floor(j / NX) + 0.5 - HZ]; xs.push(x); zs.push(z);
+      for (const d of [1, -1, NX, -NX]) if (!seen.has(j + d) && map.tile[j + d] === T.BRIDGE && map.bkind[j + d] === 1) { seen.add(j + d); q.push(j + d); }
+    }
+    if (xs.length > 20) bridges.push({ x: Math.round(xs.reduce((a, b) => a + b) / xs.length) + 0.5, z0: Math.min(...zs), z1: Math.max(...zs) });
+  }
+  assert.ok(bridges.length >= 6, `${bridges.length} Han bridges`);
+  for (const b of bridges) for (const [from, to] of [[b.z0 - 5, b.z1 + 5], [b.z1 + 5, b.z0 - 5]]) {
+    const r = driveCourse({ id: `bridge ${b.x} ${from}`, theme: 'arterial', bridges: true, anchors: [[b.x, from], [b.x, to]], checkpoints: 2, timeLimit: 60 }, open.physics, { judge: true });
+    assert.ok(r.result?.finished, `bridge x=${b.x} ${from < to ? 'south' : 'north'}bound: ${JSON.stringify(r.result ?? { stuck: r.stuck })}`);
   }
 });
 

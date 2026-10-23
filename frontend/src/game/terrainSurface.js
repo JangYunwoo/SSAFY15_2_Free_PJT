@@ -85,6 +85,20 @@ export function smallBridgeDeck(map, x, z, overhang = SMALL_BRIDGE_OVERHANG) {
   return false;
 }
 
+// 한강 다리(bkind 1) 끝에 붙은 땅 칸. 땅 마스크가 다리 칸을 물처럼 세서 이 칸은 물가처럼 흐려지고
+//  다리 끝 이음매에 대각선 틈이 생김(차 모서리가 걸림) → 다리 상판에 붙은 땅 칸은 칸 그대로 땅으로 봄
+export function hanBridgeBank(map, x, z) {
+  const [tx, tz] = map.t(x, z);
+  if (!map.inb(tx, tz)) return false;
+  const t = map.tile[map.i(tx, tz)];
+  if (t === T.WATER || t === T.BRIDGE) return false;
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const bx = tx + dx, bz = tz + dz;
+    if (map.inb(bx, bz) && map.tile[map.i(bx, bz)] === T.BRIDGE && map.bkind[map.i(bx, bz)] === 1) return true;
+  }
+  return false;
+}
+
 // 지천 작은 다리 칸(bkind 2)에서 reach(m) 안쪽인지. 좁은 다리를 건너는 차 판정에 쓴다.
 export function nearSmallBridge(map, x, z, reach) {
   const [tx, tz] = map.t(x, z), r = Math.ceil(reach);
@@ -111,7 +125,7 @@ export function visibleTerrain(map, land, stream, x, z) {
   if (tile !== T.WATER && tile !== T.BRIDGE && x >= W(46) && x < W(47) && z >= W(-88) && z < W(-87)
     && Math.hypot((x - W(46.6)) / 0.5, (z - W(-87.55)) / 0.55) <= 1) return true;
   // Preserve the original bridge model: fill only the smoothed-out land bank beside it.
-  return tile !== T.WATER && tile !== T.BRIDGE && smallBridgeDeck(map, x, z);
+  return tile !== T.WATER && tile !== T.BRIDGE && (smallBridgeDeck(map, x, z) || hanBridgeBank(map, x, z));
 }
 
 export function walkableSurface(map, land, stream, x, z) {
