@@ -13,6 +13,8 @@ test('distance range grows with the room but stays short in a small room', () =>
   for (const l of [small, big]) assert.ok(l.minDist < l.startDist && l.startDist < l.maxDist);
   assert.equal(small.box.y1, ROOM.wallH + FOLLOW.above);
   assert.equal(small.box.z1, ROOM.halfZ + FOLLOW.front); // 앞(문 쪽)은 더 나갈 수 있음
+  const hall = roomLimits({ ...ROOM, above: 10, front: 14 }); // 넓은 홀(카지노)은 높이·앞 여유를 따로
+  assert.equal(hall.box.y1, ROOM.wallH + 10); assert.equal(hall.box.z1, ROOM.halfZ + 14);
 });
 
 test('orbit direction matches the world camera convention', () => {
@@ -76,6 +78,13 @@ test('wheel zoom uses the room range and still reaches first person', () => {
   let v = { fp: false, dist: lim.startDist, push: 0 };
   for (let i = 0; i < 40 && !v.fp; i++) v = wheelView(v, -100, range);
   assert.ok(v.fp, '휠을 끝까지 당기면 1인칭');
+});
+
+test('an inner partition is cut only while it separates the camera from the player', () => {
+  const walls = [{ id: 'zone', axis: 'x', at: -6.5, inner: true }];
+  assert.deepEqual(cutWalls({ x: 0, y: 8, z: 10 }, walls, { x: -12, y: 0, z: 0 }), ['zone']);
+  assert.deepEqual(cutWalls({ x: -9, y: 8, z: 10 }, walls, { x: -12, y: 0, z: 0 }), []);
+  assert.deepEqual(cutWalls({ x: 0, y: 8, z: 10 }, walls), []); // 캐릭터 위치를 모르면 자르지 않음
 });
 
 test('only walls the camera has gone past are cut', () => {

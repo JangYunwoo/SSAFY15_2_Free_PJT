@@ -82,7 +82,7 @@ export class InteriorView {
   // 매 프레임 (카메라를 놓은 뒤): 벽 잘라내기 + 가림 뚫기. on=false 면 둘 다 끔 (꾸미기·거울)
   see(dt, cam, p, on) {
     if (!this.walls) this.collectWalls();
-    const cut = on ? cutWalls(cam, this.walls) : [], k = 1 - Math.exp(-dt * 10);
+    const cut = on ? cutWalls(cam, this.walls, p) : [], k = 1 - Math.exp(-dt * 10);
     for (const w of this.walls) {
       const want = cut.includes(w.id) ? WALL_FADE : 1;
       if (w.fade === want) continue;
