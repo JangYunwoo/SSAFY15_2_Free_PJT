@@ -190,6 +190,13 @@ class NpcChatServiceTest {
                 .isEqualTo("아직 안 먹었어. 이따 몽실 사장네 가려고.");
         assertThat(NpcChatService.polish(said("뭐? 어디! 아무것도 없잖아.", "none", ""), "귀신이다", "지민").speech())
                 .isEqualTo("뭐? 어디! 아무것도 없잖아."); // 짧은 조각은 붙여서 센다
+        // 같이 간다고 말해 놓고 행동을 안 고르면 말한 곳으로 걷게 고친다 ("갈까?" · "가 보자" · "가고 싶어" · "놀러 가자")
+        for (String ask : List.of("남산 갈까?", "남산 가 보자", "남산 가고 싶어", "남산 놀러 가자", "남산으로 데려가 줘")) {
+            NpcChatService.Said go = NpcChatService.polish(said("좋아, 내가 앞장설게.", "none", ""), ask, "지민");
+            assertThat(go.action()).as(ask).isEqualTo("go_to");
+            assertThat(go.place()).as(ask).isEqualTo("namsan");
+        }
+        assertThat(NpcChatService.polish(said("남산은 경치가 좋아.", "none", ""), "남산 가 봤어?", "지민").action()).isEqualTo("none"); // 같이 간다는 말이 없으면 그대로
         // 플레이어가 말한 곳으로만 (지도에 없는 곳을 말하면 안 걸어감 · 모델이 다른 곳을 골라도 말한 곳으로)
         assertThat(NpcChatService.polish(said("흥인지문 쪽에서 만나자!", "go_to", "dongnimmun"), "광장시장 같이 가자", "지민").action()).isEqualTo("none");
         assertThat(NpcChatService.polish(said("좋아, 가자.", "go_to", "dongnimmun"), "동대문 같이 가자", "지민").place()).isEqualTo("heunginjimun");
