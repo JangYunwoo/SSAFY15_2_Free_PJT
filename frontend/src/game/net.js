@@ -17,6 +17,15 @@ function socketUrl() {
   return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/island`;
 }
 
+// 손님 통계용 키: 이 브라우저가 처음 만든 무작위 id (IP · 기기 정보와 무관). 저장소가 막혀 있으면 보내지 않음
+function guestKey() {
+  try {
+    let k = localStorage.getItem('seoulisland.guestKey');
+    if (!k) { k = crypto.randomUUID(); localStorage.setItem('seoulisland.guestKey', k); }
+    return k;
+  } catch { return undefined; }
+}
+
 const SEND_EVERY = 100, KEEPALIVE = 2000;
 const CHAT_KEEP = 40;
 
@@ -60,7 +69,7 @@ export class IslandNet {
     let ws;
     try { ws = new WebSocket(socketUrl()); } catch { this.later(); return; }
     this.ws = ws;
-    ws.onopen = () => { this.last = ''; this.send({ t: 'hello', ...this.hello() }); };
+    ws.onopen = () => { this.last = ''; this.send({ t: 'hello', gk: guestKey(), ...this.hello() }); };
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } this.receive(m); };
     ws.onclose = () => {
       if (this.ws !== ws) return;
