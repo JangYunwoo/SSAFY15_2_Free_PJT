@@ -636,26 +636,26 @@ class VehicleCustomizationApiTest {
         String vehicle = fx().baseVehicle(me);
         String defaultId = activeId(me, vehicle);
         jdbc.update("UPDATE players SET coin_balance = 100000 WHERE id = ?::uuid", me.id());
-        Res bought = fx().call(me, "POST", "/api/v1/me/vehicle-models/sports-common/purchase", null, key());
+        Res bought = fx().call(me, "POST", "/api/v1/me/vehicle-models/super-italia/purchase", null, key());
         assertThat(bought.status()).as(bought.body().toString()).isEqualTo(201);
 
-        // 뒷바퀴 앞 자리(오픈카 · 경차 · 세단 · SUV 실제 차 차체 안, 스포츠카 기본 모델은 큰 뒷바퀴 아치에 가림)
+        // 높은 자리: 기본 카트(OPEN · seoul-car 박스)에는 맞고, 낮은 슈퍼카 차체(은퇴 차종도 같은 차체) 밖으로 나감
         Map<String, Object> high = data(vehicle);
         Map<String, Object> star = stockDecal("star-01");
-        star.putAll(Map.of("x", 0.35, "y", 0.63, "scale", 0.08, "rotation", 0));
+        star.putAll(Map.of("x", 0.3, "y", 0.46, "scale", 0.08, "rotation", 0));
         high.put("decals", List.of(star));
         Res created = create(me, vehicle, high, "높은 별", false, key());
         assertThat(created.status()).as(created.body().toString()).isEqualTo(201);
         String highId = (String) created.body().get("customizationId");
-        assertThat(created.list("compatibleBodyClasses")).containsExactly("OPEN", "KEI", "SEDAN", "SUV");
+        assertThat(created.list("compatibleBodyClasses")).containsExactly("OPEN");
         assertThat(jdbc.queryForObject("SELECT compatible_body_classes FROM vehicle_customizations WHERE id = ?::uuid",
-                String.class, highId)).isEqualTo("OPEN,KEI,SEDAN,SUV");
+                String.class, highId)).isEqualTo("OPEN");
         assertThat(fx().get(me, "/api/v1/customizations/" + defaultId).list("compatibleBodyClasses"))
                 .containsExactly("OPEN", "KEI", "SEDAN", "SUV", "SPORTS");
 
         // 오픈카에는 장착 가능 → 스포츠카 모델 적용은 막힘 (차종 그대로)
         assertThat(activate(me, vehicle, highId, 1).status()).isEqualTo(200);
-        Res blocked = fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "sports-common"), null);
+        Res blocked = fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "super-italia"), null);
         assertThat(blocked.status()).as(blocked.body().toString()).isEqualTo(409);
         assertThat(blocked.code()).isEqualTo("CHASSIS_INCOMPATIBLE");
         assertThat(String.valueOf(blocked.body().get("message"))).contains("스포츠카").contains("1번");
@@ -664,15 +664,15 @@ class VehicleCustomizationApiTest {
 
         // 스티커 없는 기본 꾸미기로 바꾸면 스포츠카 적용 가능 → 이제 높은 별 장착은 막힘 (이유 · 차종 · 몇 번)
         assertThat(activate(me, vehicle, defaultId, 1).status()).isEqualTo(200);
-        assertThat(fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "sports-common"), null)
+        assertThat(fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "super-italia"), null)
                 .status()).isEqualTo(200);
         Res refused = activate(me, vehicle, highId, 1);
         assertThat(refused.status()).isEqualTo(409);
         assertThat(refused.code()).isEqualTo("CHASSIS_INCOMPATIBLE");
         Map<String, Object> details = (Map<String, Object>) refused.body().get("details");
-        assertThat(details).containsEntry("bodyClass", "SPORTS").containsEntry("realModel", "sports-coupe")
-                .containsEntry("decalIndex", 0).containsEntry("reason", "wheel");
-        assertThat(String.valueOf(refused.body().get("message"))).isEqualTo("스포츠카에는 스티커 1번이 바퀴에 가려져요.");
+        assertThat(details).containsEntry("bodyClass", "SPORTS").containsEntry("realModel", "italia")
+                .containsEntry("decalIndex", 0).containsEntry("reason", "outside");
+        assertThat(String.valueOf(refused.body().get("message"))).isEqualTo("스포츠카에는 스티커 1번이 차체 밖으로 나가요.");
         assertThat(activeId(me, vehicle)).isEqualTo(defaultId);
 
         // 만들며 장착도 막히고 아무것도 생기지 않음 · 장착 preset 을 안 맞게 고쳐도 막히고 version 그대로
@@ -698,19 +698,19 @@ class VehicleCustomizationApiTest {
         Map<String, Object> left = (Map<String, Object>) fx().get(me, "/api/v1/customizations/" + defaultId).child("preview").get("left");
         assertThat(left).containsEntry("bodyClass", "SPORTS");
         // 실제 차 모델 옆면으로 합성한 cache 는 그 모델 열쇠도 (모르는 열쇠 · 다른 차종 모델 400)
-        for (String bad : List.of("no-such-car", "city-sedan")) {
+        for (String bad : List.of("no-such-car", "silver-gt")) {
             assertThat(fx().call(me, "PUT", "/api/v1/customizations/" + defaultId + "/artifacts/left",
                     Map.of("version", 1, "fileId", fx().upload(me, mask, "image/png"), "rawRgbaSha256", hash, "bodyClass", "SPORTS",
                             "realModel", bad), null).code()).as(bad).isEqualTo("INVALID_REQUEST");
         }
         assertThat(fx().call(me, "PUT", "/api/v1/customizations/" + defaultId + "/artifacts/left",
                 Map.of("version", 1, "fileId", fx().upload(me, mask, "image/png"), "rawRgbaSha256", hash, "bodyClass", "SPORTS",
-                        "realModel", "silver-gt"), null).status()).isEqualTo(200);
+                        "realModel", "italia"), null).status()).isEqualTo(200);
         assertThat(jdbc.queryForObject("SELECT real_model FROM vehicle_customization_artifacts WHERE customization_id = ?::uuid AND side = 'left'",
-                String.class, defaultId)).isEqualTo("silver-gt");
+                String.class, defaultId)).isEqualTo("italia");
         // 내 차 목록에 지금 차종
         assertThat(item(fx().get(me, "/api/v1/me/assets?type=VEHICLE"), vehicle)).containsEntry("bodyClass", "SPORTS")
-                .containsEntry("grade", "COMMON").containsEntry("modelCode", "sports-common"); // 8단계: 편집기 주행 모습 · 차종 바꾸기
+                .containsEntry("grade", "ELITE").containsEntry("modelCode", "super-italia"); // 8단계: 편집기 주행 모습 · 차종 바꾸기
     }
 
     // --- 11단계: 저장 기록 · 장착 디자인 삭제 · 재시도 -------------------------------
@@ -736,13 +736,13 @@ class VehicleCustomizationApiTest {
 
         // 차종을 바꾼 뒤 저장하면 그 버전 기록에 새 차종 · 등급
         jdbc.update("UPDATE players SET coin_balance = 100000 WHERE id = ?::uuid", me.id());
-        fx().call(me, "POST", "/api/v1/me/vehicle-models/suv-rare/purchase", null, key());
-        assertThat(fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "suv-rare"), null).status()).isEqualTo(200);
+        fx().call(me, "POST", "/api/v1/me/vehicle-models/super-italia/purchase", null, key());
+        assertThat(fx().call(me, "PUT", "/api/v1/me/vehicles/" + vehicle + "/model", Map.of("modelCode", "super-italia"), null).status()).isEqualTo(200);
         Map<String, Object> changed = data(vehicle);
         changed.put("bodyColor", "#00AA00");
         Res patched = fx().call(me, "PATCH", "/api/v1/customizations/" + id, Map.of("version", 1, "data", changed), null);
         assertThat((Map<String, Object>) patched.body().get("snapshot")).containsEntry("version", 2)
-                .containsEntry("bodyClass", "SUV").containsEntry("gradeCode", "RARE").containsEntry("modelCode", "suv-rare");
+                .containsEntry("bodyClass", "SPORTS").containsEntry("gradeCode", "ELITE").containsEntry("modelCode", "super-italia");
         List<Object> versions = fx().get(me, "/api/v1/customizations/" + id + "/versions").list("items");
         assertThat(versions).extracting(v -> ((Map<String, Object>) v).get("version")).containsExactly(2, 1);
         assertThat(((Map<String, Object>) versions.get(1))).containsEntry("bodyClass", "OPEN"); // 지난 기록은 그대로

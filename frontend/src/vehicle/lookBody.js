@@ -1,8 +1,8 @@
 // ============================================================
 //  꾸민 차 3D 한 벌 — 섬에서 타는 차(proceduralVehicle)와 편집기 "주행 모습" 미리보기가 같이 쓰는 단 하나의 함수
 //  (로드맵 8단계 "편집기와 실제 주행 외형 일치": 두 화면이 같은 코드 · 같은 템플릿 · 같은 합성 결과를 쓴다)
-//  - OPEN: seoul-car 템플릿으로 합성해 makeBody 에 붙임 (스티커가 없어도 같은 길)
-//  - 신규 차종: 스티커가 없으면 색만(차종 차체), 있으면 그 차종 옆면 템플릿으로 합성해 붙임
+//  - OPEN(기본 카트): 색만 (스티커는 상점 슈퍼카를 사야 붙는다 · 예전 오픈카 스티커는 카트에 안 그림)
+//  - 그 밖의 차종: 스티커가 없으면 색만(차종 차체), 있으면 그 차종 옆면 템플릿으로 합성해 붙임
 // ============================================================
 import * as THREE from 'three';
 import { compositeBoth } from './compositor.js';
@@ -13,7 +13,7 @@ import { chassisTemplate } from '../game/vehicleChassis.js';
 /** template: chassisTemplateFor(bodyClass, base) · doc: Customization v1 · uploads: Map(fileId → 이미지) */
 export function buildLookBody(template, doc, { uploads, grade = 'COMMON', realModel = null } = {}) {
   const cls = template.manifest.bodyClass ?? 'OPEN';
-  if (cls !== 'OPEN' && !doc.decals.length) return buildChassisColoredBody(cls, grade, doc, realModel);
+  if (cls === 'OPEN' || !doc.decals.length) return buildChassisColoredBody(cls, grade, doc, realModel);
   return buildCustomizedBody(template, doc, compositeBoth(template, doc, { uploads }), { grade, realModel });
 }
 

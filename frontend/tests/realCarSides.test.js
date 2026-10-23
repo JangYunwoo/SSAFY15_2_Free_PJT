@@ -78,26 +78,34 @@ test('decal fit and 3D decal surface follow the real model, and supercars differ
   resetRealCars();
   try {
     await registerAll();
-    // 차종 기본(sports-coupe)과 슈퍼카(silver-gt)는 영역이 다르다
-    assert.notDeepEqual(chassisSideRegions('SPORTS', 'silver-gt'), chassisSideRegions('SPORTS'));
-    assert.deepEqual(chassisSideRegions('SPORTS'), chassisSideRegions('SPORTS', 'sports-coupe'));
-    // 실버 GT 창 한가운데 스티커 → 창에 가림 · 문 가운데 → 맞음
-    const R = chassisSideRegions('SPORTS', 'silver-gt'), win = R.windows[0];
-    const i = Math.floor(win.rows.length / 2), row = win.rows[i], wy = win.y0 + i;
-    let a = row[0], b = row[1];
-    for (let k = 2; k < row.length; k += 2) if (row[k + 1] - row[k] > b - a) { a = row[k]; b = row[k + 1]; } // 가장 넓은 창 구간
-    const wx = a + Math.floor((b - a) / 2);
-    assert.equal(classifyPoint(R, wx + 0.5, wy + 0.5), 'window');
-    const onGlass = decalFit(doc([stock('circle-01', { x: (wx + 0.5) / W, y: (wy + 0.5) / H, scale: 0.02 })]), 'SPORTS', null, 'silver-gt');
+    // 상점 슈퍼카(italia)가 차종 기본이기도 하다 · 박스 영역과는 다르다
+    assert.notDeepEqual(chassisSideRegions('SPORTS', 'italia'), boxSideRegions('SPORTS'));
+    assert.deepEqual(chassisSideRegions('SPORTS'), chassisSideRegions('SPORTS', 'italia'));
+    // 슈퍼카 창 한가운데 스티커 → 창에 가림 · 문 가운데 → 맞음
+    const R = chassisSideRegions('SPORTS', 'italia'), win = R.windows[0];
+    // 창 칸 중 가장 넓은 구간의 가운데 (창 영역 끝은 차체 윤곽 밖일 수 있음)
+    let wx = -1, wy = -1, best = 0;
+    win.rows.forEach((row, i) => {
+      for (let k = 0; k < row.length; k += 2) {
+        const x = row[k] + Math.floor((row[k + 1] - row[k]) / 2);
+        if (row[k + 1] - row[k] > best && classifyPoint(R, x + 0.5, win.y0 + i + 0.5) === 'window') { best = row[k + 1] - row[k]; wx = x; wy = win.y0 + i; }
+      }
+    });
+    assert.ok(wx >= 0, 'a window pixel');
+    const onGlass = decalFit(doc([stock('circle-01', { x: (wx + 0.5) / W, y: (wy + 0.5) / H, scale: 0.02 })]), 'SPORTS', null, 'italia');
     assert.equal(onGlass.ok, false);
     assert.equal(onGlass.problems[0].reason, 'window');
-    assert.ok(decalFit(doc([stock('star-01', { x: 0.5, y: 0.66, scale: 0.08 })]), 'SPORTS', null, 'silver-gt').ok);
+    assert.ok(decalFit(doc([stock('star-01', { x: 0.5, y: 0.66, scale: 0.08 })]), 'SPORTS', null, 'italia').ok);
     // 3D 스티커 면: 그 모델 마스크 칸에서만, 그 모델 차체 위에
-    const t = chassisTemplateFor('SPORTS', base, 'silver-gt');
-    const geo = decalSurfaceGeometry(t.manifest, t.masks.body, 'left', null, 'silver-gt');
+    const t = chassisTemplateFor('SPORTS', base, 'italia');
+    const geo = decalSurfaceGeometry(t.manifest, t.masks.body, 'left', null, 'italia');
     assert.ok(geo.index.count > 1000);
     geo.computeBoundingBox();
-    const box = geo.boundingBox; // 왼쪽(+x) 면 · 실버 GT 차체 안 (지붕선 칸은 곡면을 따라 가운데 쪽까지 들어감)
-    assert.ok(box.min.x >= 0 && box.max.x < 0.75 && box.min.y > 0.05 && box.max.y < 0.85 && box.max.z < 1.34 && box.min.z > -1.34, JSON.stringify(box));
+    const box = geo.boundingBox; // 왼쪽(+x) 면 · 슈퍼카 차체 안
+    assert.ok(box.max.x < 0.85 && box.min.y > 0.05 && box.max.y < 0.85 && box.max.z < 1.35 && box.min.z > -1.35, JSON.stringify(box));
+    // 지붕선 · 엔진 덮개 칸은 곡면을 따라 가운데를 조금 넘을 수 있다 (낮고 넓은 뒤 덮개) · 거의 다 왼쪽 면
+    const pos = geo.attributes.position;
+    let across = 0; for (let k = 0; k < pos.count; k++) if (pos.getX(k) < 0) across++;
+    assert.ok(across / pos.count < 0.02, `${across}/${pos.count} vertices past the centre`);
   } finally { resetRealCars(); }
 });

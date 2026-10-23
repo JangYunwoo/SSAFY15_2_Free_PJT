@@ -81,23 +81,25 @@ class ChassisFitTest {
                 checked++;
             }
         }
-        assertThat(checked).isEqualTo(42 * 8);
+        assertThat(checked).isEqualTo(42); // 실제 차 모델 = 상점 슈퍼카 하나
         assertThat(blocked).isPositive().isLessThan(checked);
     }
 
     @Test
-    @DisplayName("모델이 없거나 모르는 열쇠면 차종 기본 모델로, 슈퍼카는 자기 차체로 판정한다")
+    @DisplayName("모델이 없거나 모르는 열쇠면 차종 기본 모델(슈퍼카)로, 기본 카트(OPEN)는 박스 영역으로 판정한다")
     void 판정_모델() {
-        assertThat(fit.modelKey("SPORTS", null)).isEqualTo("sports-coupe");
-        assertThat(fit.modelKey("SPORTS", "silver-gt")).isEqualTo("silver-gt");
-        assertThat(fit.modelKey("KEI", "no-such-car")).isEqualTo("city-hatch");
-        assertThat(fit.modelKey("TRUCK", null)).isEqualTo("city-roadster");
-        assertThat(fit.modelClass("rosso-v12")).isEqualTo("SPORTS");
-        assertThat(fit.knownModel("silver-gt")).isTrue();
+        assertThat(fit.modelKey("SPORTS", null)).isEqualTo("italia");
+        assertThat(fit.modelKey("SPORTS", "italia")).isEqualTo("italia");
+        assertThat(fit.modelKey("KEI", "silver-gt")).as("retired key").isEqualTo("italia");
+        assertThat(fit.modelKey("TRUCK", null)).as("OPEN = starter kart: box regions").isNull();
+        assertThat(fit.modelKey("OPEN", null)).isNull();
+        assertThat(fit.modelClass("italia")).isEqualTo("SPORTS");
+        assertThat(fit.knownModel("italia")).isTrue();
+        assertThat(fit.knownModel("silver-gt")).isFalse();
         assertThat(fit.knownModel(null)).isFalse();
         ObjectNode empty = json.createObjectNode();
         empty.putArray("decals");
-        assertThat(fit.fit(empty, "SPORTS", "volt-wedge", d -> null).realModel()).isEqualTo("volt-wedge");
+        assertThat(fit.fit(empty, "SPORTS", "italia", d -> null).realModel()).isEqualTo("italia");
         assertThat(fit.fitBox(empty, "SPORTS", d -> null).realModel()).isNull();
     }
 

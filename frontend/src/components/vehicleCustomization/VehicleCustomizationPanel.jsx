@@ -526,7 +526,9 @@ export default function VehicleCustomizationPanel({ engine }) {
           </div>
           <div className="vc-side">
             <ColorPanel doc={editor.doc} dispatch={dispatch} disabled={working} />
-            <DecalPanel doc={editor.doc} side={side} selected={editor.selected} dispatch={dispatch} onUpload={uploadDecal} uploading={uploading} disabled={working} />
+            {bodyClass === 'OPEN'
+              ? <p className="garage-note">기본 카트는 색만 바꿀 수 있어요. 상점에서 슈퍼카를 사면 스티커까지 꾸밀 수 있어요.</p>
+              : <DecalPanel doc={editor.doc} side={side} selected={editor.selected} dispatch={dispatch} onUpload={uploadDecal} uploading={uploading} disabled={working} />}
             {errMsg && <p className="garage-note" role="alert">{errMsg}</p>}
             {features.inspector
               ? <DecalInspector doc={editor.doc} index={editor.selected} dispatch={dispatch} disabled={working} />

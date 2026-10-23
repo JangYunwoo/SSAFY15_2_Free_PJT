@@ -4,14 +4,14 @@
 //  - 같은 preset·version 은 한 번만 만든다 (GLB 캐시와 같은 생각: signed URL 은 매번 달라도 id+version 은 같음)
 //  - 실패는 기억하지 않는다 (다음 장착 때 다시)
 //  - 차종(성능 모델 bodyClass · grade)이 OPEN 이 아니면 그 차종 차체 + 그 차종 옆면 템플릿으로 스티커 (chassisSides.js)
-//  - 실제 차 모델 차체(realModel · 없으면 차종 기본)를 받아 두었으면 OPEN 도 그 차체 옆면 템플릿으로 (섬 차체와 같은 모양)
+//    OPEN(기본 카트)은 색만
 // ============================================================
 import { validateCustomization } from './schema.js';
 import { defaultCustomization } from './customization.js';
 import { safeCustomization } from './presets.js';
 import { fetchBytes, loadUploadDecals, sharedTemplate } from './template.js';
 import { compositeBoth } from './compositor.js';
-import { buildChassisColoredBody, buildCustomizedBody } from './vehicleAppearance.js';
+import { buildChassisColoredBody } from './vehicleAppearance.js';
 import { buildLookBody } from './lookBody.js';
 import { chassisOf } from '../game/vehicleChassis.js';
 import { chassisTemplateFor } from './chassisSides.js';
@@ -65,8 +65,12 @@ export async function chassisLook(detail, chassis, { templateLoader = sharedTemp
 /** 캐시 없이 새 몸체 하나 (카트 레이스처럼 섬 차와 따로 쓰고 따로 버릴 때 — 14단계) */
 export function buildProceduralBody(detail, opts = {}) {
   const chassis = chassisOf(detail.vehicleTemplate?.model);
-  return chassis.bodyClass !== 'OPEN' ? chassisLook(detail, chassis, opts)
-    : composeLook(detail, { ...opts, chassis }).then(({ template, doc, sides, fallback }) => marked(buildCustomizedBody(template, doc, sides, { realModel: chassis.realModel }), fallback));
+  if (chassis.bodyClass !== 'OPEN') return chassisLook(detail, chassis, opts);
+  // 기본 카트: 색 · 마감만 (스티커는 상점 슈퍼카를 사야 붙는다 · lookBody 와 같은 규칙)
+  const { doc, fallback } = checkedLook(detail);
+  const g = buildChassisColoredBody('OPEN', chassis.grade, doc);
+  if (doc.decals.length) g.userData.decalBlocked = { bodyClass: 'OPEN', problems: [], message: '기본 카트에는 스티커를 붙일 수 없어요' };
+  return Promise.resolve(marked(g, fallback));
 }
 
 const MAX = 4;

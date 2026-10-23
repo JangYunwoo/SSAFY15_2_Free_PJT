@@ -148,9 +148,10 @@ export function buildChassisColoredBody(bodyClass, grade, doc, realModel = null)
  */
 export function buildCustomizedBody(template, doc, sides, { grade = 'COMMON', realModel = null } = {}) {
   const { manifest } = template;
-  // 차종 템플릿이면 그 차종 차체 (스티커 면은 그 차체에 raycast 해 둔 캐시) · 아니면 기존 seoul-car makeBody
-  //  OPEN 도 makeChassisBody: 실제 차 모델을 받아 뒀으면 그 차체, 아니면 makeBody 그대로
-  const g = makeChassisBody(manifest.bodyClass ?? 'OPEN', doc.bodyColor, { secondary: doc.secondaryColor, grade, realModel });
+  // 차종 템플릿이면 그 차종 차체 (스티커 면은 그 차체에 raycast 해 둔 캐시) · 아니면 seoul-car 기준 차 makeBody
+  //  OPEN(seoul-car)은 모든 차종 옆면 캔버스의 기준이라 makeBody 그대로 둔다. 섬의 기본 카트는 스티커 없이 색만 (lookBody)
+  const cls = manifest.bodyClass ?? 'OPEN';
+  const g = cls === 'OPEN' ? makeBody(doc.bodyColor) : makeChassisBody(cls, doc.bodyColor, { secondary: doc.secondaryColor, grade, realModel });
   paintTagged(g, paintMaterial(doc.bodyColor, doc.finish), paintMaterial(doc.secondaryColor, doc.finish));
   for (const side of manifest.supportedSides) {
     if (!sides[side]) throw new Error(`${side} 면 합성 결과가 없어요`);
