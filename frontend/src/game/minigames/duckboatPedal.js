@@ -5,8 +5,8 @@
 export const SPEED = 1.3;
 // 유저 페달 힘: 같은 빠르기로 눌러도 이만큼 더 멀리 나감 + 누를 때마다 바로 밀어 줌 (KICK)
 export const USER_POWER = 1.25;
-// 봇도 같이 빨라짐: 1초 4번 ≈ 봇 평균, 4.5번이면 반반, 5번부터 앞섬
-export const BOT_POWER = 1.2;
+// 봇 빠르기: 1초 3번이면 2등 안팎, 그보다 빨리 누르면 1등
+export const BOT_POWER = 0.9;
 export const MAX_V = 9.5 * SPEED * USER_POWER;
 export const KICK = 1.2 * SPEED;      // 누르는 순간 바로 밀어 주는 힘
 export const KICK_OVER = 1.0 * SPEED; // 밀어 주기는 목표 속도 + 이만큼까지만 (연타로 끝없이 쌓이지 않게)

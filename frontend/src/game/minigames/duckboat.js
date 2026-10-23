@@ -14,6 +14,7 @@ import { SPEED, MAX_V, DRAG, pedalTarget, tapRate, tapKick, approach, aiTarget, 
 import { laneBuoys, treeRows, cullChunks, skyline, placeSkyline, sparkleLayer, makeItem, bridge, balloonArch, finishBanner, checkerStrip, bunting, crowd, animateCrowd, makeWake } from './duckboatScenery.js';
 
 const $ = (id) => document.getElementById(id);
+const fract = (v) => v - Math.floor(v);
 const L = 220;               // 결승선까지 거리 (-z 방향)
 const HW = 7;                // 물길 반폭
 const BOATS = [
@@ -264,7 +265,7 @@ export class DuckBoatGame extends MiniGame {
       for (const it of this.items) {
         if (Math.abs(b.z - it.z) > 1.2 || Math.abs(b.x - it.x) > it.r + 0.5) continue;
         if (it.kind === 'buoy' && b.bump <= 0) {
-          b.v *= 0.35; b.bump = 0.8; b.x += Math.sign(b.x - it.x || 1) * 0.6;
+          b.v *= 0.6; b.bump = 0.6; b.x += Math.sign(b.x - it.x || 1) * 0.6; // 부딪히면 느려지지만 다시 따라잡을 만큼
           if (b.user) { sfx.hurt(); this.float(b.g.position.clone().add(new THREE.Vector3(0, 2, 0)), '쿵!', 'bad'); const v = $('view'); v.classList.remove('shake'); void v.offsetWidth; v.classList.add('shake'); }
         } else if (it.kind === 'boost' && b.boost <= 0) {
           b.boost = 0.7;
@@ -314,7 +315,8 @@ export class DuckBoatGame extends MiniGame {
     for (const it of this.items) {
       const ahead = b.z - it.z;
       if (ahead < 0.5 || ahead > 9) continue;
-      if (it.kind === 'buoy' && Math.abs(it.x - b.x) < it.r + 0.9) { aim = it.x + (b.x >= it.x ? 1 : -1) * (it.r + 1.4); if (Math.abs(aim) > HW - 1) aim = it.x - Math.sign(aim) * (it.r + 1.4); break; }
+      // 봇도 부표 다섯 개 중 하나쯤은 못 보고 지나침 (봇·부표마다 정해짐)
+      if (it.kind === 'buoy' && Math.abs(it.x - b.x) < it.r + 0.9 && fract(Math.sin(it.z * 12.9898 + b.i * 78.233) * 43758.5453) > 0.2) { aim = it.x + (b.x >= it.x ? 1 : -1) * (it.r + 1.4); if (Math.abs(aim) > HW - 1) aim = it.x - Math.sign(aim) * (it.r + 1.4); break; }
       if (it.kind === 'boost' && Math.abs(it.x - b.x) < 3 && Math.random() < 0.5) { aim = it.x; break; }
     }
     if (Math.random() < dt * 0.3) b.aim = (Math.random() * 2 - 1) * (HW - 2);
