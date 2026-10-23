@@ -70,8 +70,8 @@ export default function DesignMarket({ vehicleAssetId, bodyClass, preset, disabl
           {items.filter((it) => !it.mine).length === 0 && <li className="garage-note">지금 파는 디자인이 없어요.</li>}
           {items.filter((it) => !it.mine).map((it) => (
             <li key={it.listingId} className="vc-market-item">
-              <span className="vc-swatch" style={{ background: it.data?.bodyColor }} aria-hidden="true" />
-              <span className="vc-swatch" style={{ background: it.data?.secondaryColor }} aria-hidden="true" />
+              <span className="vc-swatch" style={{ background: it.preview?.bodyColor }} aria-hidden="true" />
+              <span className="vc-swatch" style={{ background: it.preview?.secondaryColor }} aria-hidden="true" />
               <b>{it.name}</b> <small>{it.seller} · {snapshotLabel(it.savedOn)}</small>
               <small className={fitsChassis(it, bodyClass) ? 'ok' : 'warn'}>맞는 차종: {chassisNames(it.compatibleBodyClasses)}</small>
               {it.licensed
