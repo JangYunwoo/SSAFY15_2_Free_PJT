@@ -14,8 +14,28 @@ MVP 3부터 실제 스키마의 **단일 정본은 `backend/src/main/resources/d
 `spring.jpa.hibernate.ddl-auto=validate` 이므로 엔티티가 이 SQL 과 어긋나면 애플리케이션이 뜨지 않는다.
 `MigrationAndConstraintTest` 가 빈 DB 에 전부 적용되는지, 재실행이 안전한지, 제약조건이 실제로 막는지를 검증한다.
 
-**이미 적용된 마이그레이션 파일은 수정하지 않는다.** 스키마를 바꿀 때는 `V5__...` 처럼 새 버전을 추가한다
+**이미 적용된 마이그레이션 파일은 수정하지 않는다.** 스키마를 바꿀 때는 새 버전을 추가한다
 (`docs/convention/GIT_CONVENTION.md` §5).
+
+## 마이그레이션 버전 규칙
+
+V72 까지는 "마지막 번호 + 1" 로 붙였다. 그런데 여러 브랜치가 같은 main 에서 갈라지면 모두 같은
+"마지막 + 1" 을 잡는다. 파일 이름이 달라 git 은 충돌로 잡지 못하고, 머지 뒤 Flyway 가 뜰 때 터져서
+번호를 옮기는 커밋이 계속 생겼다.
+
+**V73 부터는 버전에 UTC 타임스탬프를 쓴다.**
+
+```bash
+./scripts/new-migration.sh supercar_models
+# → backend/src/main/resources/db/migration/V20261023153012__supercar_models.sql
+```
+
+- 형식: `V<yyyyMMddHHmmss>__<snake_case 설명>.sql` (UTC). 스크립트 없이 만들면 `date -u +%Y%m%d%H%M%S` 값을 쓴다.
+- 기존 `V1`~`V72` 는 그대로 둔다. 타임스탬프가 훨씬 큰 수라 그 뒤에 적용된다.
+- `spring.flyway.out-of-order: true` 이므로 먼저 만든 브랜치가 나중에 머지돼도 적용된다.
+  대신 **브랜치끼리 적용 순서는 보장되지 않는다.** 다른 브랜치의 마이그레이션에 기대야 한다면
+  그 브랜치가 main 에 머지된 뒤 main 을 반영하고 새 파일을 만든다.
+- `MigrationVersionTest` 가 중복 버전과 형식 위반을 잡는다. 커밋 전 `./gradlew test` 로 확인한다.
 
 ## `mvp4-postgresql.sql` 의 위치
 
