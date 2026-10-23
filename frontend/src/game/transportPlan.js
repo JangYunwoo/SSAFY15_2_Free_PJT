@@ -112,7 +112,6 @@ export function planTransport(m, roadsData = null, tramRoads = roadsData) {
       if (gone[k] !== 1) continue;
       const comp = [k]; gone[k] = 2;
       for (let h = 0; h < comp.length; h++) for (const d of [1, -1, NX, -NX]) { const q = comp[h] + d; if (q >= 0 && q < N && gone[q] === 1) { gone[q] = 2; comp.push(q); } }
-      if (globalThis.process?.env?.KEEPDBG) console.log('KEEP?', comp.map((q) => (q % NX) + ',' + Math.floor(q / NX)).join(' '), 'noFill', comp.some((q) => noFill[q]), 'split', comp.length <= SMALL_GAP && splitsStream(m, comp));
       if (comp.some((q) => noFill[q]) || (comp.length <= SMALL_GAP && splitsStream(m, comp))) { for (const q of comp) { m.tile[q] = T.WATER; m.bkind[q] = 0; roadClass[q] = RC.NONE; } kept += comp.length; continue; }
       for (const q of comp) { m.tile[q] = roadClass[q] ? T.ROAD : T.PATH; m.wk[q] = WK.NONE; m.bkind[q] = 0; lost.push(q); }
     }
