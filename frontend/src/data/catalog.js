@@ -5,6 +5,8 @@ import CROP_CATALOG from '../../../shared/crops.json' with { type: 'json' };
 export default CATALOG;
 export const ITEMS = Object.fromEntries(CATALOG.items.map((it) => [it.id, it]));
 export const itemsOf = (kind) => CATALOG.items.filter((it) => it.kind === kind);
+// 상점에서 파는 것만 (reward = 레이싱 리그 보상처럼 받기만 하는 물건 — 옷장 · 내 가구에는 보임)
+export const shopItemsOf = (kind) => itemsOf(kind).filter((it) => !it.reward);
 export const sellPrice = (it) => Math.floor(it.price * CATALOG.sellRate);
 export const isFree = (id) => CATALOG.free.includes(id);
 export const SERVICES = CATALOG.services;
@@ -15,6 +17,7 @@ export const HAIR_STYLES = CATALOG.hairStyles;
 export const ITEM_ICON = {
   tee: '👕', stripe: '👕', hoodie: '🧥', overalls: '👖', jacket: '🧥', dress: '👗',
   pants: '👖', shorts: '🩳', skirt: '👗', straw: '👒', cap: '🧢', beanie: '🧶', bow: '🎀', crown: '🌼',
+  racesuit: '🏁', helmet: '⛑️', trophy: '🏆',
   glasses: '👓', sunglasses: '🕶️', backpack: '🎒', scarf: '🧣',
   sofa: '🛋️', table: '🟤', chair: '🪑', bed: '🛏️', lamp: '💡', shelf: '📚', plant: '🪴', rug: '⭕', tv: '📺', piano: '🎹', fridge: '🧊', cushion: '🟡',
 };

@@ -18,6 +18,7 @@ import { U } from './toon.js';
 import { ui } from './ui.js';
 import { ModelCache, RemoteCar, lerpCar } from './remoteCars.js';
 import { isRace, sameRaceSpace } from './raceSpace.js';
+import { racingTitleOf } from './racingTitles.js';
 
 const DELAY = 150;          // ms: 이만큼 지난 위치를 보여 줌
 const SNAP = 12;            // 한 번에 이만큼 넘게 움직이면 순간이동(택시·지하철)으로 보고 바로 옮김
@@ -183,7 +184,8 @@ export class Others {
       }
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !space && (sameRaceSpace(me?.place, r.place) ?? !isRace(r.place)), s?.c, me);
-      const label = riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name;
+      const title = racingTitleOf(r.member); // 레이싱 리그 칭호 (시즌 챔피언 · 오늘의 서킷 왕)
+      const label = (title ? `${title} · ` : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
       if (r.tag.label.textContent !== label) r.tag.label.textContent = label;
       // 다른 주민 차에 탄 동승자는 운전자 이름표에 합쳐 보여 줌 (내 차에 탔으면 그대로 따로)
       this.placeTag(r.tag, root.position, camera, root.visible && !(r.on && this.list.has(r.on)), now, me, !!space);

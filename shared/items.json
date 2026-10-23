@@ -17,6 +17,7 @@
     { "id": "jacket_brown", "kind": "top", "name": "갈색 재킷", "price": 650, "style": "jacket", "colors": ["#a8743f", "#fff8ec"] },
     { "id": "dress_pink", "kind": "top", "name": "분홍 원피스", "price": 580, "style": "dress", "colors": ["#ff9fb8"] },
     { "id": "dress_lilac", "kind": "top", "name": "연보라 원피스", "price": 580, "style": "dress", "colors": ["#c3a6ff"] },
+    { "id": "racing_suit", "kind": "top", "name": "레이싱 슈트", "price": 0, "style": "racesuit", "colors": ["#f2c14e", "#1f2a44"], "reward": true },
 
     { "id": "pants_denim", "kind": "bottom", "name": "청바지", "price": 260, "style": "pants", "colors": ["#4a6fa5"] },
     { "id": "pants_black", "kind": "bottom", "name": "검정 바지", "price": 240, "style": "pants", "colors": ["#3b3b44"] },
@@ -28,6 +29,9 @@
     { "id": "beanie_green", "kind": "hat", "name": "초록 비니", "price": 160, "style": "beanie", "colors": ["#7fcb98"] },
     { "id": "bow_pink", "kind": "hat", "name": "분홍 리본", "price": 120, "style": "bow", "colors": ["#ff8fa3"] },
     { "id": "crown_flower", "kind": "hat", "name": "꽃 화관", "price": 300, "style": "crown", "colors": ["#ffd166", "#ff8fa3", "#ffffff"] },
+    { "id": "racing_helmet_gold", "kind": "hat", "name": "황금 헬멧", "price": 0, "style": "helmet", "colors": ["#f2c14e", "#ffffff"], "reward": true },
+    { "id": "racing_helmet_silver", "kind": "hat", "name": "은 헬멧", "price": 0, "style": "helmet", "colors": ["#c9d1d9", "#ffffff"], "reward": true },
+    { "id": "racing_helmet_bronze", "kind": "hat", "name": "동 헬멧", "price": 0, "style": "helmet", "colors": ["#cd7f32", "#ffffff"], "reward": true },
 
     { "id": "glasses_round", "kind": "acc", "name": "동그란 안경", "price": 220, "style": "glasses", "colors": ["#6b4f2e"] },
     { "id": "sunglasses", "kind": "acc", "name": "선글라스", "price": 260, "style": "sunglasses", "colors": ["#3b3b44"] },
@@ -45,7 +49,9 @@
     { "id": "tv_retro", "kind": "furniture", "name": "레트로 TV", "price": 850, "style": "tv", "colors": ["#ffd166"], "size": [1.0, 0.7] },
     { "id": "piano", "kind": "furniture", "name": "피아노", "price": 1500, "style": "piano", "colors": ["#3b3b44"], "size": [1.6, 0.8] },
     { "id": "fridge", "kind": "furniture", "name": "냉장고", "price": 900, "style": "fridge", "colors": ["#bfe6f7"], "size": [0.9, 0.8] },
-    { "id": "cushion", "kind": "furniture", "name": "방석", "price": 120, "style": "cushion", "colors": ["#ffd166"], "size": [0.8, 0.8], "flat": true }
+    { "id": "cushion", "kind": "furniture", "name": "방석", "price": 120, "style": "cushion", "colors": ["#ffd166"], "size": [0.8, 0.8], "flat": true },
+    { "id": "racing_trophy", "kind": "furniture", "name": "플래티넘 승급 트로피", "price": 0, "style": "trophy", "colors": ["#c8d3e0", "#3b3b44"], "size": [0.8, 0.8], "reward": true },
+    { "id": "racing_trophy_season", "kind": "furniture", "name": "시즌 다이아 트로피", "price": 0, "style": "trophy", "colors": ["#7fd3ff", "#1f2a44"], "size": [0.8, 0.8], "reward": true }
   ],
   "faces": {
     "eyes": [

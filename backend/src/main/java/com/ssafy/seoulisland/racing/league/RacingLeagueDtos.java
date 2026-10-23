@@ -55,7 +55,8 @@ public final class RacingLeagueDtos {
      * series = 끝난 뒤 진행 중인 승급전 · 강등전 (없으면 null).
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record RankChange(String tierBefore, int rpBefore, String tier, int rp, int delta, String event, Series series) {
+    /** rewards = 이 판으로 새로 받은 승급 보상 이름 (6a, 없으면 생략). */
+    public record RankChange(String tierBefore, int rpBefore, String tier, int rp, int delta, String event, Series series, List<String> rewards) {
     }
 
     /** 승급전 · 강등 보호전: 판 수 · 통과 판 수 · 통과해야 할 판 수 · 전체 판 수 · 통과 순위. */
@@ -64,7 +65,7 @@ public final class RacingLeagueDtos {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ProfileView(int season, String tier, int rp, int rpMax, Series series, String peakTier, int rankedGames,
-            Integer rank) {
+            Integer rank, String seasonEndsAt) {
     }
 
     public record RankingRow(int rank, String nickname, String tier, int rp, String series, boolean me) {
