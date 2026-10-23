@@ -78,8 +78,7 @@ export function buildCourse(map, idOrDef) {
   // 차가 실제로 설 수 있는 칸만: 지도 칸 판정(물·랜드마크·선로 예약) + 실제 이동 판정(물가·지천 둑 · 반경 0.5)
   const ok = (x, z, r) => surfacePassable(map, land, stream, x, z, r, true);
   // 다리는 기본으로 쓰지 않음 → 코스는 한쪽 강변 안에서
-  //  def.bridges 코스(서울 일주)만 다리를 건넘(한강 다리 · 지천 작은 다리). 다리 끝 이음매는 물가 판정에 대각선 틈이 있어
-  //  비스듬히 들어가면 차 모서리가 걸림 → 그 코스는 다리 끝 바로 앞에 앵커를 둬서 곧게 오르내리게 함
+  //  def.bridges 코스(서울 일주)만 다리를 건넘(한강 다리 · 지천 작은 다리)
   const valid = (k) => (map.tile[k] !== T.BRIDGE || !!def.bridges) && isDrivableTile(map, plan, k) && ok(C(k).x, C(k).z, 0.8); // 반경 0.8 = 차 반 길이(0.65) + 여유
   // 앵커가 차가 설 수 없는 칸이면 가장 가까운(3칸 안) 설 수 있는 칸으로
   const snap = ([x, z]) => { let best = null, bd = Infinity; for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const k = K(x + dx, z + dz), d = dx * dx + dz * dz; if (d < bd && valid(k)) { bd = d; best = k; } } return best; };
