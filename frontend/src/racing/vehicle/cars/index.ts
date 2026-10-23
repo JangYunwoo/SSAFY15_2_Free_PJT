@@ -7,9 +7,9 @@ import type { GearboxConfig } from '../Gearbox';
 import type { VehicleConfig } from '../VehicleConfig';
 import type { VehicleVisual } from '../VehicleVisual';
 import { FormulaCarVisual } from './CarVisuals';
-import { liveryFor } from './F1Livery';
+import { drawnF1Livery, liveryFor, type Livery as F1Livery } from './F1Livery';
 import { KartVisual } from './KartVisual';
-import { applyPattern, type Livery } from './Livery';
+import { applyLook, type Livery } from './Livery';
 import { statMods, type Stats } from '../../stats';
 import { tierForBody } from '../../tiers';
 import { f1ModelReady, GltfF1Visual } from './GltfF1Visual';
@@ -23,8 +23,8 @@ export interface CarDefinition extends CarInfo {
   createVisual(color?: number, driver?: number): VehicleVisual;
 }
 
-function visualFor(spec: CarSpec, physics: VehicleConfig, color?: number, driver = 0, accent = spec.accent): VehicleVisual {
-  if (spec.body === 'f1' && f1ModelReady()) return new GltfF1Visual(physics, liveryFor(spec.id, color ?? spec.color, accent ?? 0xf2f2f2), driver);
+function visualFor(spec: CarSpec, physics: VehicleConfig, color?: number, driver = 0, accent = spec.accent, f1?: F1Livery): VehicleVisual {
+  if (spec.body === 'f1' && f1ModelReady()) return new GltfF1Visual(physics, f1 ?? liveryFor(spec.id, color ?? spec.color, accent ?? 0xf2f2f2), driver);
   if (spec.cls === 'formula') {
     const [, width, , wheelbase] = spec.dims;
     // The modelled body is an F1 car (wheelbase 3.5 m, wheels at ±0.81 m): scale it to this car.
@@ -63,8 +63,10 @@ export function customCar(base: CarDefinition, stats?: Stats | null, livery?: Li
     gearbox: mods ? buildGearbox(spec, mods) : base.gearbox,
     createVisual: (color, driver) => {
       const paint = color ?? livery?.color ?? spec.color;
-      const v = visualFor(spec, physics, paint, driver, livery?.accent ?? spec.accent);
-      if (livery?.pattern && spec.body !== 'f1') applyPattern(v.root, paint, livery.pattern);
+      // F1: 팀 리버리 대신 그린 차 색 · 옆면 그림으로 만든 F1 리버리 (6b). 다른 틀: 도장 재질에 무늬 · 옆면 그림
+      const f1 = livery && spec.body === 'f1' ? drawnF1Livery(paint, livery.accent ?? spec.accent ?? 0xf2f2f2, livery.art ?? null) : undefined;
+      const v = visualFor(spec, physics, paint, driver, livery?.accent ?? spec.accent, f1);
+      if (livery && spec.body !== 'f1') applyLook(v.root, paint, livery);
       return v;
     },
   };

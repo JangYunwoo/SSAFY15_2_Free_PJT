@@ -22,6 +22,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
         }
       }
     },
@@ -41,6 +46,11 @@
       },
       "expect": {
         "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "f1": {
           "ok": false,
           "reason": "outside",
           "ratio": 0
@@ -66,6 +76,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.1796875
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.0859375
         }
       }
     },
@@ -88,6 +103,11 @@
           "ok": true,
           "reason": null,
           "ratio": 0.8125
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.37890625
         }
       }
     },
@@ -110,6 +130,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.40625
+        },
+        "f1": {
+          "ok": false,
+          "reason": "wheel",
+          "ratio": 0.09765625
         }
       }
     },
@@ -132,6 +157,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.15234375
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.0546875
         }
       }
     },
@@ -154,6 +184,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
         }
       }
     },
@@ -173,6 +208,11 @@
       },
       "expect": {
         "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "f1": {
           "ok": false,
           "reason": "outside",
           "ratio": 0
@@ -198,6 +238,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.30078125
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.12890625
         }
       }
     },
@@ -220,6 +265,11 @@
           "ok": true,
           "reason": null,
           "ratio": 0.6484375
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.29296875
         }
       }
     },
@@ -242,6 +292,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.14453125
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.18359375
         }
       }
     },
@@ -264,6 +319,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.18359375
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.2421875
         }
       }
     },
@@ -286,6 +346,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
         }
       }
     },
@@ -305,6 +370,11 @@
       },
       "expect": {
         "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "f1": {
           "ok": false,
           "reason": "outside",
           "ratio": 0
@@ -330,6 +400,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.4140625
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.3515625
         }
       }
     },
@@ -352,6 +427,11 @@
           "ok": true,
           "reason": null,
           "ratio": 0.97265625
+        },
+        "f1": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.99609375
         }
       }
     },
@@ -374,6 +454,11 @@
           "ok": true,
           "reason": null,
           "ratio": 0.984375
+        },
+        "f1": {
+          "ok": true,
+          "reason": null,
+          "ratio": 1
         }
       }
     },
@@ -396,6 +481,11 @@
           "ok": true,
           "reason": null,
           "ratio": 0.640625
+        },
+        "f1": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.625
         }
       }
     },
@@ -418,6 +508,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
         }
       }
     },
@@ -437,6 +532,11 @@
       },
       "expect": {
         "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "f1": {
           "ok": false,
           "reason": "outside",
           "ratio": 0
@@ -462,6 +562,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.2578125
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.15234375
         }
       }
     },
@@ -484,6 +589,11 @@
           "ok": true,
           "reason": null,
           "ratio": 0.58984375
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.1640625
         }
       }
     },
@@ -506,6 +616,11 @@
           "ok": true,
           "reason": null,
           "ratio": 0.9453125
+        },
+        "f1": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.72265625
         }
       }
     },
@@ -528,6 +643,11 @@
           "ok": true,
           "reason": null,
           "ratio": 0.68359375
+        },
+        "f1": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.5546875
         }
       }
     },
@@ -550,6 +670,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
         }
       }
     },
@@ -569,6 +694,11 @@
       },
       "expect": {
         "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "f1": {
           "ok": false,
           "reason": "outside",
           "ratio": 0
@@ -594,6 +724,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.19140625
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.0390625
         }
       }
     },
@@ -616,6 +751,11 @@
           "ok": true,
           "reason": null,
           "ratio": 0.55078125
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.01171875
         }
       }
     },
@@ -638,6 +778,11 @@
           "ok": true,
           "reason": null,
           "ratio": 0.67578125
+        },
+        "f1": {
+          "ok": true,
+          "reason": null,
+          "ratio": 0.80078125
         }
       }
     },
@@ -660,6 +805,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.41015625
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.33984375
         }
       }
     },
@@ -682,6 +832,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
         }
       }
     },
@@ -701,6 +856,11 @@
       },
       "expect": {
         "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "f1": {
           "ok": false,
           "reason": "outside",
           "ratio": 0
@@ -726,6 +886,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.0390625
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
         }
       }
     },
@@ -748,6 +913,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.09765625
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
         }
       }
     },
@@ -770,6 +940,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.04296875
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
         }
       }
     },
@@ -792,6 +967,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.140625
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.078125
         }
       }
     },
@@ -811,6 +991,11 @@
       },
       "expect": {
         "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "f1": {
           "ok": false,
           "reason": "outside",
           "ratio": 0
@@ -836,6 +1021,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
         }
       }
     },
@@ -858,6 +1048,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.01171875
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
         }
       }
     },
@@ -877,6 +1072,11 @@
       },
       "expect": {
         "italia": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
+        },
+        "f1": {
           "ok": false,
           "reason": "outside",
           "ratio": 0
@@ -902,6 +1102,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.4453125
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0
         }
       }
     },
@@ -924,6 +1129,11 @@
           "ok": false,
           "reason": "outside",
           "ratio": 0.296875
+        },
+        "f1": {
+          "ok": false,
+          "reason": "outside",
+          "ratio": 0.16796875
         }
       }
     }

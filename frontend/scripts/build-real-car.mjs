@@ -40,6 +40,15 @@ const MODELS = {
     },
     source: 'vicent091036 "Ferrari 458 Italia" (CC-BY 4.0, three.js examples) · sketchfab.com/models/57bf6cc56931426e87494f554df1dab6',
   },
+  // 레이싱 리그 다이아 승급 보상 F1 (서버 racing-f1 · 섬 차고). 상점에는 없음
+  //  원본: 레이싱 F1 차 public/racing/models/f1-2026.glb → sources/f1/prep-f1.mjs 로 LOD0 만 · 줄인 f1-src.glb
+  //  실제 F1(5.4 × 1.9 m)은 섬 차 상한 길이에 맞추면 너무 가늘어서 폭은 한도까지 넓히고 높이도 조금 키움
+  f1: {
+    src: 'f1/f1-src.glb', front: '-z', target: { length: 2.7, width: 1.3 }, heightScale: 1.2,
+    wheel: (p) => p.node.startsWith('Wheel_'),
+    materials: { paint: 'body', accent: 'secondary', carbon: 'trim' },
+    source: 'Qvist_designs "F1 2026 concept (polygon model)" (CC-BY 4.0) · sketchfab.com/3d-models/f1-2026-concept-polygon-model-ea3bde709b1e4dc9b0ec8557d106ed42',
+  },
 };
 
 const srgbToLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);

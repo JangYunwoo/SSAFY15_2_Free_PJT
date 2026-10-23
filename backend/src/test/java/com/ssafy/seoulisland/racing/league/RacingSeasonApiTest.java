@@ -136,6 +136,9 @@ class RacingSeasonApiTest {
         assertThat(f1.path("rank").path("tier").asString()).isEqualTo("diamond");
         assertThat(db.sql("SELECT price_paid FROM player_vehicle_models WHERE player_id=? AND model_code='racing-f1'").param(w.id()).query(Long.class).single()).isZero();
         assertThat(codes(w)).contains("promo:diamond");
+        // 6b: 섬에서 F1 차체(realModel f1)로 · 슈퍼카보다 빠른 튜닝
+        assertThat(db.sql("SELECT appearance_config->>'realModel' FROM vehicle_models WHERE model_code='racing-f1'").query(String.class).single()).isEqualTo("f1");
+        assertThat(db.sql("SELECT (tuning_config->>'speed')::int FROM vehicle_models WHERE model_code='racing-f1'").query(Integer.class).single()).isEqualTo(10);
     }
 
     @Test

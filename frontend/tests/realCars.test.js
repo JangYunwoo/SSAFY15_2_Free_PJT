@@ -74,8 +74,8 @@ test('every real car GLB in REAL_CAR_MODELS builds a chassis under the global ma
   }
 });
 
-test('the shop supercar is the only real model; unknown keys fall back to it', async () => {
-  assert.deepEqual(Object.keys(REAL_CAR_MODELS), ['italia']);
+test('the shop supercar + the racing reward F1 are the real models; unknown keys fall back to the supercar', async () => {
+  assert.deepEqual(Object.keys(REAL_CAR_MODELS), ['italia', 'f1']);
   resetRealCars();
   try {
     registerRealCar('italia', await parse('italia'));
