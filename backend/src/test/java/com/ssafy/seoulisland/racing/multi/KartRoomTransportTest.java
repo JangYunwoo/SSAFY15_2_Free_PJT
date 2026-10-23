@@ -43,7 +43,7 @@ class KartRoomTransportTest {
     @Import(KartRoomSocketConfig.class)
     static class App {
         @Bean JsonMapper mapper() { return JsonMapper.builder().build(); }
-        @Bean KartRoomService service(JsonMapper mapper) { return new KartRoomService(mapper, null, null); }
+        @Bean KartRoomService service(JsonMapper mapper) { return new KartRoomService(mapper, null, null, null); }
         @Bean KartRoomSocket socket(KartRoomService service, JsonMapper mapper) { return new KartRoomSocket(service, mapper); }
     }
 

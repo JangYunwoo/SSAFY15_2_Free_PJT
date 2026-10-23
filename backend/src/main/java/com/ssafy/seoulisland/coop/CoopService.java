@@ -238,8 +238,8 @@ public class CoopService implements IslandListener {
     void settle(CoopSession s) {
         for (CoopSession.Result r : s.unpaid()) {
             try {
-                long balance = rewards.pay(s.id, r.playerId(), r.amount());
-                s.paid(r.playerId(), balance);
+                CoopRewards.Paid paid = rewards.pay(s.id, r.playerId(), r.amount());
+                s.paid(r.playerId(), paid.granted(), paid.coinBalance());
             } catch (RuntimeException e) {
                 log.warn("협동 보상 지급 실패 (다시 시도함): session={} player={} {}", s.id, r.playerId(), e.getMessage());
             }
