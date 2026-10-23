@@ -6,6 +6,7 @@ import { RunnerGame } from './runner.js';
 import { SoccerGame } from './soccer.js';
 import { SoccerMultiplayerGame } from './soccerMultiplayer.js';
 import { DuckBoatGame } from './duckboat.js';
+import { DuckBoatMultiGame } from './duckboatMulti.js';
 import { LockGame } from './locks.js';
 import { FieldingGame as CatchBallGame } from './fielding.js';
 import { FeedGame } from './feed.js';
@@ -30,3 +31,4 @@ export const GAMES = { fruit: FruitGame, fish: FishingGame, chicken: ChickenGame
 GAMES.survival = SurvivalGame;
 GAMES.survivalcoop = SurvivalCoopGame;
 GAMES.soccermulti = SoccerMultiplayerGame;
+GAMES.duckboatmulti = DuckBoatMultiGame;

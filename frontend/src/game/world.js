@@ -574,6 +574,7 @@ export class World {
       const banner = new THREE.Mesh(rbox(2.6, 0.5, 0.08), toonMat({ map: signTexture('오리배 레이스', { w: 112, h: 22, size: 13, bg: '#ffd166' }) }));
       for (const gx of [-1.4, 1.4]) box(0.18, 2.2, 0.18, '#fff8ec', gx, 1.1, 0.4, dock);
       banner.position.set(0, 2.0, 0.4); dock.add(banner);
+      this.duckSign = { banner, x: ox, z: oz, text: '오리배 레이스', maps: new Map() }; // 같이 하기 대기 인원을 띄움 (setDuckboatWaiting)
       s.add(dock);
       this.walkRects.push({ x0: ox - 2.1, x1: ox + 2.1, z0: oz + 0.4, z1: oz + 1.7 });
       this.addCollider({ type: 'c', x: ox - 1.4, z: oz + 0.4, r: 0.25 }); this.addCollider({ type: 'c', x: ox + 1.4, z: oz + 0.4, r: 0.25 });
@@ -582,6 +583,15 @@ export class World {
     }
     this.buildFountain();
     this.landmarkPins?.push(...bridgePlaces(m, this.groundY));
+  }
+  // 오리배 선착장 현수막: 같이 하기 방에 기다리는 사람이 있으면 'N/6', 없으면 원래 이름 (engine 이 10초마다 알려 줌)
+  setDuckboatWaiting(n) {
+    const sign = this.duckSign; if (!sign) return;
+    const text = n > 0 ? `같이 하기 대기 ${n}/6` : '오리배 레이스';
+    if (text === sign.text) return;
+    sign.text = text;
+    if (!sign.maps.has(text)) sign.maps.set(text, signTexture(text, { w: 112, h: 22, size: 13, bg: n > 0 ? '#7fd14f' : '#ffd166' }));
+    sign.banner.material.map = sign.maps.get(text); sign.banner.material.needsUpdate = true;
   }
 
   // ---------- 반포한강공원 달빛무지개분수 (원래 서울섬 반포 무지개다리) ----------
