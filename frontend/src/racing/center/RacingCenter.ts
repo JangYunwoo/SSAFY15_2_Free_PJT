@@ -1,0 +1,253 @@
+import './center.css';
+import type { RaceResult, RacingSession } from '../core/RacingSession';
+import { QUALITY_OPTIONS, readTier, saveTier, type QualityTier } from '../performance/Quality';
+import { CARS, type CarDefinition } from '../vehicle/cars';
+import { FEATURED_TRACKS } from '../world/tracks';
+
+/**
+ * 레이싱 센터: 섬에서 들어오는 레이싱 리그 전용 화면 (1단계).
+ *
+ * 한 번에 한 화면(전체 화면 패널)만 보인다 — 홈 → 모드 → 차 → 맵 → 설정 → 로딩 → 레이스 → 결과 → 홈.
+ * Esc 는 한 단계 뒤로(홈에서 Esc = 섬으로). 레이스 중 Esc 는 `RacingSession` 이 받아 `onExit` 로 돌려준다.
+ * 고르는 항목은 F1 레포 `ui/Menu.ts` 의 `MenuSelection`(차 · 서킷 · 상대 수 · 랩) 그대로, 앞에 홈 · 모드를 붙였다.
+ * 지금은 F1 차 · 몬차만 (티어 차체는 2a, 서울 코스 · 랜덤 맵은 3a · 3b).
+ */
+export interface RaceSelection {
+  mode: 'practice' | 'race';
+  carId: string;
+  trackId: string;
+  /** AI 상대 수 (연습은 0). */
+  ai: number;
+  laps: number;
+  quality: QualityTier;
+}
+
+export interface RacingCenterOptions {
+  /** 섬으로 (센터는 이미 정리된 뒤). */
+  onExit: () => void;
+}
+
+type Screen = 'home' | 'mode' | 'car' | 'map' | 'settings' | 'loading' | 'race' | 'result';
+
+/** 뒤로(Esc) 한 단계: 로딩 · 레이스는 직접 처리. */
+const BACK: Partial<Record<Screen, Screen>> = { mode: 'home', car: 'mode', map: 'car', settings: 'map', result: 'home' };
+/** 1단계에서 고를 수 있는 서킷 (서울 코스 · 랜덤 맵은 3단계). */
+const OPEN_TRACKS = new Set(['monza']);
+const AI_OPTIONS = [3, 5, 7, 9];
+const LAP_OPTIONS = [1, 3, 5];
+const SCREEN_TITLES: Record<Screen, string> = {
+  home: '레이싱 센터', mode: '모드', car: '차', map: '맵', settings: '설정', loading: '불러오는 중', race: '', result: '결과',
+};
+
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+export class RacingCenter {
+  readonly root: HTMLDivElement;
+  screen: Screen = 'home';
+  session: RacingSession | null = null;
+  readonly selection: RaceSelection = { mode: 'race', carId: 'f1-ferrari', trackId: 'monza', ai: 5, laps: 3, quality: readTier() };
+  private result: RaceResult | null = null;
+  private loadToken = 0;
+  private closed = false;
+
+  constructor(
+    private readonly container: HTMLElement,
+    private readonly opts: RacingCenterOptions,
+  ) {
+    const root = (this.root = document.createElement('div'));
+    root.className = 'racing-root racing-center';
+    root.addEventListener('click', this.onClick);
+    container.append(root);
+    window.addEventListener('keydown', this.onKeyDown);
+    this.show('home');
+  }
+
+  /** 화면 하나로 바꿈. */
+  show(screen: Screen): void {
+    this.screen = screen;
+    this.root.dataset.screen = screen;
+    this.root.hidden = screen === 'race';
+    if (screen === 'race') return;
+    const back = BACK[screen] || screen === 'home' ? `<button type="button" class="rc-back" data-act="back">← ${screen === 'home' ? '섬으로' : '뒤로'} <small>Esc</small></button>` : '';
+    this.root.innerHTML = `<div class="rc-panel">
+      <header class="rc-head">${back}<h1>${SCREEN_TITLES[screen]}</h1></header>
+      <div class="rc-body">${this.body(screen)}</div>
+    </div>`;
+  }
+
+  /** 레이스 중이면 끝내고, 센터 DOM · 리스너를 전부 정리. */
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.loadToken++;
+    this.endSession();
+    window.removeEventListener('keydown', this.onKeyDown);
+    this.root.remove();
+  }
+
+  // --------------------------------------------------------------------
+
+  private body(screen: Screen): string {
+    const s = this.selection;
+    switch (screen) {
+      case 'home':
+        return `<p class="rc-lead">카트에서 F1까지, 티어로 올라가는 레이싱 리그</p>
+          <div class="rc-grid">
+            ${card('go-mode', '🏁 혼자 하기', '연습 · AI 레이스')}
+            ${card('', '👥 멀티', '준비 중', 'disabled')}
+            ${card('', '🔧 차고', '스탯 · 외형 (준비 중)', 'disabled')}
+            ${card('', '🏆 랭킹', '준비 중', 'disabled')}
+          </div>`;
+      case 'mode':
+        return `<div class="rc-grid">
+            ${card('mode:race', '🏎️ AI 레이스', `AI 상대와 ${s.laps}랩`, s.mode === 'race' ? 'selected' : '')}
+            ${card('mode:practice', '⏱️ 연습', '혼자 자유 주행 · 최고 랩', s.mode === 'practice' ? 'selected' : '')}
+            ${card('', '🎖️ 랭크전', '4단계에서 열려요', 'disabled')}
+          </div>${next('car')}`;
+      case 'car':
+        return `<div class="rc-grid">${CARS.filter((c) => c.cls === 'formula').map((c) => carCard(c, c.id === s.carId)).join('')}</div>${next('map')}`;
+      case 'map':
+        return `<div class="rc-grid">${FEATURED_TRACKS.map((t) =>
+          OPEN_TRACKS.has(t.id)
+            ? card(`track:${t.id}`, t.name, `${t.location} · ${t.lengthKm} km`, t.id === s.trackId ? 'selected' : '')
+            : '').join('')}
+            ${card('', '🏙️ 서울 코스', '3단계에서 열려요', 'disabled')}
+            ${card('', '🎲 랜덤 맵', '3단계에서 열려요', 'disabled')}
+          </div>${next('settings')}`;
+      case 'settings':
+        return `${s.mode === 'race'
+            ? `<h2>상대 수</h2><div class="rc-chips">${AI_OPTIONS.map((n) => chip(`ai:${n}`, `${n}대`, n === s.ai)).join('')}</div>
+               <h2>랩 수</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`laps:${n}`, `${n}랩`, n === s.laps)).join('')}</div>`
+            : ''}
+          <h2>그래픽</h2><div class="rc-chips">${QUALITY_OPTIONS.map(([t, name, note]) => chip(`quality:${t}`, name, t === s.quality, note)).join('')}</div>
+          <h2>조작</h2><p class="rc-note">방향키 · WASD 운전, Space 사이드 브레이크, C 카메라, Esc 나가기 · 휴대폰은 화면 버튼</p>
+          <button type="button" class="rc-start" data-act="start">출발 ▶ <small>Enter</small></button>`;
+      case 'loading':
+        return `<p class="rc-loading">서킷 · 차를 불러오는 중…</p>`;
+      case 'result':
+        return this.resultBody();
+      default:
+        return '';
+    }
+  }
+
+  private resultBody(): string {
+    const r = this.result;
+    const head = !r ? '<p class="rc-lead">기록 없음</p>'
+      : r.position ? `<p class="rc-place">${r.position}위로 완주!</p>`
+      : '<p class="rc-place">연습 끝</p>';
+    const rows = r?.rows.length
+      ? `<ol class="rc-standings">${r.rows.map((x, i) => `<li class="${x.isPlayer ? 'me' : ''}"><b>${i + 1}</b> ${esc(x.name)}<span>${x.time}</span></li>`).join('')}</ol>`
+      : '';
+    return `${head}${rows}<p class="rc-note">최고 랩 ${r?.bestLap ?? '—'}</p>
+      <div class="rc-actions"><button type="button" class="rc-start" data-act="again">다시 달리기</button><button type="button" class="rc-secondary" data-act="home">홈으로</button></div>`;
+  }
+
+  private readonly onClick = (e: MouseEvent): void => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+    if (!el || el.hasAttribute('disabled')) return;
+    const [act, value] = el.dataset.act!.split(':');
+    const s = this.selection;
+    if (act === 'back') this.back();
+    else if (act === 'go-mode') this.show('mode');
+    else if (act === 'next') this.show(value as Screen);
+    else if (act === 'mode') { s.mode = value as RaceSelection['mode']; this.show('mode'); }
+    else if (act === 'car') { s.carId = value; this.show('car'); }
+    else if (act === 'track') { s.trackId = value; this.show('map'); }
+    else if (act === 'ai') { s.ai = Number(value); this.show('settings'); }
+    else if (act === 'laps') { s.laps = Number(value); this.show('settings'); }
+    else if (act === 'quality') { s.quality = value as QualityTier; saveTier(s.quality); this.show('settings'); }
+    else if (act === 'start' || act === 'again') void this.startRace();
+    else if (act === 'home') { this.endSession(); this.show('home'); }
+  };
+
+  private readonly onKeyDown = (e: KeyboardEvent): void => {
+    if (this.session && this.screen === 'race') return; // 레이스 중 키는 세션이
+    if (e.repeat) return;
+    if (e.code === 'Escape') { e.preventDefault(); this.back(); }
+    else if (e.code === 'Enter' && this.screen === 'settings') { e.preventDefault(); void this.startRace(); }
+  };
+
+  private back(): void {
+    if (this.screen === 'home') { this.close(); this.opts.onExit(); return; }
+    if (this.screen === 'loading') { this.loadToken++; this.endSession(); this.show('settings'); return; }
+    if (this.screen === 'result') { this.endSession(); this.show('home'); return; }
+    const to = BACK[this.screen];
+    if (to) this.show(to);
+  }
+
+  private async startRace(): Promise<void> {
+    this.endSession();
+    this.result = null;
+    this.show('loading');
+    const token = ++this.loadToken;
+    const s = this.selection;
+    try {
+      const { RacingSession } = await import('../core/RacingSession');
+      if (token !== this.loadToken) return;
+      const session = await RacingSession.create(this.container, {
+        trackId: s.trackId,
+        carId: s.carId,
+        ai: s.mode === 'race' ? s.ai : 0,
+        laps: s.laps,
+        quality: s.quality,
+        onExit: () => this.onSessionExit(session),
+        onFinish: (r) => this.onSessionFinish(session, r),
+      });
+      if (token !== this.loadToken) { session.dispose(); return; }
+      session.root.classList.add('in-center');
+      this.session = session;
+      await session.prepare();
+      if (token !== this.loadToken) return;
+      session.start();
+      this.show('race');
+    } catch (err) {
+      if (token !== this.loadToken) return;
+      console.error(err);
+      this.endSession();
+      this.root.querySelector('.rc-body')!.innerHTML = `<p class="rc-loading error">레이싱을 시작하지 못했어요: ${esc(err instanceof Error ? err.message : String(err))}</p>`;
+    }
+  }
+
+  /** 레이스 중 Esc: 연습은 결과(최고 랩), 레이스는 기권하고 홈. */
+  private onSessionExit(session: RacingSession): void {
+    if (session !== this.session) return;
+    const practice = this.selection.mode === 'practice';
+    this.result = practice ? session.result() : null;
+    this.endSession();
+    this.show(practice ? 'result' : 'home');
+  }
+
+  /** 결승선: 차들은 계속 달리고 그 위에 결과 패널 (다시 달리기 · 홈으로에서 세션 정리). */
+  private onSessionFinish(session: RacingSession, r: RaceResult): void {
+    if (session !== this.session) return;
+    this.result = r;
+    this.show('result');
+  }
+
+  private endSession(): void {
+    this.session?.dispose();
+    this.session = null;
+  }
+}
+
+function card(act: string, title: string, sub: string, cls = ''): string {
+  const disabled = cls === 'disabled' ? ' disabled aria-disabled="true"' : '';
+  return `<button type="button" class="rc-card ${cls}"${act ? ` data-act="${act}"` : ''}${disabled}><strong>${title}</strong><span>${sub}</span></button>`;
+}
+function carCard(c: CarDefinition, selected: boolean): string {
+  return `<button type="button" class="rc-card ${selected ? 'selected' : ''}" data-act="car:${c.id}">
+    <strong><i class="rc-swatch" style="background:${hex(c.spec.color)}"></i>${esc(c.spec.brand)}</strong><span>${esc(c.spec.model)} · ${c.spec.top} km/h</span></button>`;
+}
+function chip(act: string, label: string, on: boolean, title = ''): string {
+  return `<button type="button" class="rc-chip ${on ? 'on' : ''}" data-act="${act}"${title ? ` title="${esc(title)}"` : ''}>${label}</button>`;
+}
+function next(to: Screen): string {
+  return `<button type="button" class="rc-start" data-act="next:${to}">다음: ${SCREEN_TITLES[to]} ▶</button>`;
+}
+
+/** 섬 엔진이 부르는 입구: 레이싱 센터를 열고 핸들을 돌려준다. */
+export function openRacingCenter(container: HTMLElement, opts: RacingCenterOptions): RacingCenter {
+  return new RacingCenter(container, opts);
+}

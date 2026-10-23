@@ -528,6 +528,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (m !== 'world') { stopNavigation(); cancelMapPick(); }
     const prev = mode;
     mode = m;
+    if (m !== 'racing' && racing) closeRacing();
     closeDialog();
     if (cab) closeCab(); // 폰 택시 앱에서 고르던 중이었으면 정리
     ui.set({ mode: m, exitConfirm: false, result: null, countdown: null, ranking: null, bag: null, questLog: null, propertyPanel: null, phone: null, photo: null, casino: null });
@@ -558,6 +559,33 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (prev === 'mini' && m !== 'mini') mini?.leave?.();
   }
 
+  // ---------- 레이싱 센터 (레이싱 리그 1단계) ----------
+  //  섬 렌더 · 섬 HUD 를 멈추고 전체 화면 레이싱 (src/racing, lazy chunk). 센터가 렌더러를 따로 만들고 나올 때 전부 정리 → 섬 복원
+  let racing = null; // 들어가 있는 동안 RacingCenter (불러오는 중엔 true)
+  function enterRacing(entry) {
+    if (racing) return;
+    keys.clear(); closeDialog(); hideHint();
+    miniEntry = entry; racing = true;
+    transition(async () => {
+      try {
+        const { openRacingCenter } = await import('../racing/center/RacingCenter.ts');
+        if (racing !== true) return;
+        setMode('racing');
+        canvas.style.visibility = 'hidden'; // 섬 캔버스는 그리지 않음 (frame 이 racing 모드는 건너뜀)
+        racing = openRacingCenter(document.body, { onExit: () => { racing = null; canvas.style.visibility = ''; backToIsland(); } });
+      } catch (e) {
+        racing = null;
+        throw e;
+      }
+    });
+  }
+  // 로그아웃 · 타이틀 등으로 레이싱 센터 밖 모드가 되면 센터도 정리
+  function closeRacing() {
+    if (racing && racing !== true) racing.close();
+    racing = null;
+    canvas.style.visibility = '';
+  }
+
   function backToIsland() {
     transition(() => {
       const r = miniEntry?.ret || [world.spawn.x, world.spawn.z];
@@ -571,6 +599,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function hideHint() { if (hint) { hint = false; ui.set({ hint: false }); } }
   function onKeyDown(e) {
     // 네이티브 확인창이 포커스와 Esc 취소를 관리한다. 누르고 있는 Esc는 무시한다.
+    if (mode === 'racing') return; // 레이싱 센터가 키를 받음
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
     if (e.defaultPrevented || (e.code === 'Escape' && e.repeat)) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
@@ -833,6 +862,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (nearest.kind === 'tour') startTour();
     if (nearest.kind === 'minigame') {
       if (nearest.host) { sfx.click(); openDialog(nearest); return; }
+      if (nearest.game === 'racing') { sfx.open(); enterRacing(nearest); return; }
       sfx.open(); miniEntry = nearest; mini = getGame(nearest.game);
       transition(() => setMode('mini'));
     }
@@ -3247,6 +3277,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else { sfx.miss(); toast(`'${l.name}'이(가) 검수에서 반려됐어요${l.reviewNote ? `: ${l.reviewNote}` : ''}`); }
   });
   // 디버그·테스트용
-  window.__game = { api, world, cam, U, save, net, others, voice, mk, tcam, stage, car, roadRaces, renderer, rangi: llmNpcs.get('rangi')?.npc, npcs: llmNpcs, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get navigation() { return walkGuide.current; }, get mini() { return mini; }, get interior() { return interior; }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
+  window.__game = { api, world, cam, U, save, net, others, voice, mk, tcam, stage, car, roadRaces, renderer, rangi: llmNpcs.get('rangi')?.npc, npcs: llmNpcs, setTime(h) { gameMinutes = h * 60; clockLocked = true; }, get player() { return player; }, get navigation() { return walkGuide.current; }, get mini() { return mini; }, get interior() { return interior; }, get racing() { return racing; }, enterRacing() { enterRacing(world.interactables.find((i) => i.game === 'racing')); }, enter(id) { miniEntry = world.interactables.find((i) => i.game === id); mini = getGame(id); setMode('mini'); }, warp(x, z) { player.position.set(x, 0, z); snapCamera(); } };
   return api;
 }

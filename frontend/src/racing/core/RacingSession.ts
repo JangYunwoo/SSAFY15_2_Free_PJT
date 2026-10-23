@@ -9,12 +9,12 @@ import { KeyboardInput } from '../input/KeyboardInput';
 import type { VehicleInput } from '../input/VehicleInput';
 import { DynamicResolution } from '../performance/DynamicResolution';
 import { PerformanceMonitor } from '../performance/PerformanceMonitor';
-import { detectTier, QUALITY, setQuality, TIER_DEFAULTS } from '../performance/Quality';
+import { detectTier, QUALITY, setQuality, TIER_DEFAULTS, type QualityTier } from '../performance/Quality';
 import { QualityGovernor } from '../performance/QualityGovernor';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
 import { isTouchDevice } from '../platform';
 import { AIDriver } from '../race/AIDriver';
-import { LapTimer } from '../race/LapTimer';
+import { formatLapTime, LapTimer } from '../race/LapTimer';
 import { RaceManager, type Racer } from '../race/RaceManager';
 import { PostFx } from '../render/PostFx';
 import { driveSettings } from '../ui/DriveSettings';
@@ -49,8 +49,20 @@ export interface RacingSessionOptions {
   /** AI 상대 수 (0 = 혼자 연습). */
   ai?: number;
   laps?: number;
+  /** 그래픽 수준 (없으면 `?quality=` · 저장한 값). */
+  quality?: QualityTier;
   /** Esc · 일시정지 메뉴 "나가기". */
   onExit?: () => void;
+  /** 내 차가 결승선을 지났을 때 한 번 (레이싱 센터 결과 화면). */
+  onFinish?: (result: RaceResult) => void;
+}
+
+/** 한 판 결과 (레이싱 센터 결과 화면 · 나중에 기록 서버). */
+export interface RaceResult {
+  /** 내 순위 (연습은 0). */
+  position: number;
+  rows: { name: string; time: string; isPlayer: boolean }[];
+  bestLap: string | null;
 }
 
 /** Input used while cars wait on the grid. */
@@ -107,6 +119,7 @@ export class RacingSession {
   private readonly unwatchDrive: () => void;
   private readonly resizeObserver: ResizeObserver;
   private disposed = false;
+  private finishReported = false;
   private readonly _camDir = new THREE.Vector3();
   private _minimapCars: { position: THREE.Vector3; color: number; isPlayer: boolean }[] | null = null;
 
@@ -119,7 +132,7 @@ export class RacingSession {
     private readonly opts: RacingSessionOptions,
     private readonly isTouch: boolean,
   ) {
-    const tier = detectTier(window.location.search);
+    const tier = opts.quality ?? detectTier(window.location.search);
     setQuality(tier);
     const gfx = TIER_DEFAULTS[tier];
 
@@ -326,6 +339,19 @@ export class RacingSession {
     else this.dispose();
   }
 
+  /** 지금까지의 결과: 레이스는 순위표, 연습은 최고 랩만. */
+  result(): RaceResult {
+    const bestLap = this.lapTimer.best === null ? null : formatLapTime(this.lapTimer.best);
+    const race = this.race;
+    if (!race) return { position: 0, rows: [], bestLap };
+    const standings = race.standings();
+    return {
+      position: standings.indexOf(race.player!) + 1,
+      rows: standings.map((r) => ({ name: r.name, time: r.finished ? formatLapTime(race.resultTime(r)) : '주행 중', isPlayer: r.isPlayer })),
+      bestLap,
+    };
+  }
+
   /** Everything the session made: loop, listeners, audio, DOM, GPU resources, physics world. */
   dispose(): void {
     if (this.disposed) return;
@@ -405,6 +431,10 @@ export class RacingSession {
     if (this.race) {
       this.recoverAI(dt);
       this.race.update(dt);
+      if (this.race.state === 'finished' && !this.finishReported) {
+        this.finishReported = true;
+        this.opts.onFinish?.(this.result());
+      }
     }
 
     if (this.player.position.y < this.track.bounds.min.y - 10) this.resetPlayer(true);
