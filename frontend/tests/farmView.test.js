@@ -72,11 +72,13 @@ test('farmer Bori picks one line from the farm state, ripe first, then water, th
   const now = Date.parse('2026-10-22T00:00:00Z');
   assert.equal(farmerLine({ member: false }).action, null);
   assert.equal(farmerLine({ member: true, loaded: false }).line, '텃밭 일은 꾸준함이 제일이여.');
-  assert.equal(farmerLine({ member: true, loaded: true, farms: [] }).action, 'realty');
+  const none = farmerLine({ member: true, loaded: true, farms: [] });
+  assert.equal(none.action, 'realty', 'no farm yet: offers to open the real estate');
+  assert.match(none.line, /부동산에서 .*텃밭을 분양/);
   const farm = (plots) => [{ plots }];
   assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({ cropCode: 'LETTUCE', stage: 3, stages: 3, harvestable: true }), plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true })]) }).line, /다 익었어/);
   assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true }), plot({ cropCode: 'LETTUCE', stages: 3, needsWater: true })]) }).line, /물 줘야 하는 칸이 2개/);
   assert.match(farmerLine({ member: true, loaded: true, now, farms: farm([plot({ cropCode: 'LETTUCE', stage: 1, stages: 3, readyAt: '2026-10-22T00:00:30Z' })]) }).line, /0:30 남았구먼/);
-  assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({})]), inventory: {} }).line, /씨앗이 없구먼/);
+  assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({})]), inventory: {} }).line, /씨앗이 없구먼.*\n.*농장 상점/s);
   assert.match(farmerLine({ member: true, loaded: true, farms: farm([plot({})]), inventory: { SEED_TOMATO: 2 } }).line, /빈 칸 앞에서 E/);
 });

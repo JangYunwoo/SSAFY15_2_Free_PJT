@@ -63,7 +63,7 @@ export const SHOP_INFO = {
   realty: {
     title: '서울섬 부동산', floor: '#e8dcc8', wall: '#fff8ec', accent: '#8fc0a9', panel: 'realty',
     keeper: { name: '복덕방 너구리', tag: '#5B8C6F', look: npcLook({ type: 'bear', fur: '#8a7a6a', shirt: '#8fc0a9', pants: '#4a5a6a', accent: '#3b3b44' }) },
-    lines: ['어서 오세요, 서울섬 부동산이에요.\n종로 흥인지문 옆 호실을 분양하고 있어요.', '집을 사면 기본 가구가 함께 들어가요.\n산 집은 언제든 여기서 들어갈 수 있어요.'],
+    lines: ['어서 오세요, 서울섬 부동산이에요.\n집 · 아파트 · 오피스텔 매물과 농장 빌딩 텃밭을 분양하고 있어요.', '집을 사면 기본 가구가 함께 들어가요.\n산 부동산의 수익 받기 · 팔기도 여기서 할 수 있어요.'],
   },
   bank: {
     title: '서울섬 은행', floor: '#ece3d0', wall: '#fffaf0', accent: '#3b4a6b', panel: 'bank',
