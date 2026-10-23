@@ -155,9 +155,9 @@ app:
     # 납품함 · 조립대 · 자재 자리는 중심 기준이고 넓히지 않는다 (coopsite 크기 배율 1.0)
     sites:
       - id: gwanghwa-site
-        name: 광화문 공사 현장
-        x: -10.0
-        z: 13.0
+        name: 중랑 공사 현장
+        x: 106.0
+        z: -34.0
         zone-radius: 6.0
         bin: { x: 0.0, z: 0.9 }
         slots:

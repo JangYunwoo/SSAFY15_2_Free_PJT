@@ -70,7 +70,7 @@ export const LANDMARK_SITES = Object.freeze({
   cafe_timber: { name: '은평 (스타벅스 팀버 DT)', lon: 126.9333, lat: 37.6355, dx: 7.5, dz: 6 },
   cafe_garden: { name: '마곡 (스타벅스 가든 DT)', lon: 126.8345, lat: 37.5660, dz: 4.5 },
   // 게임 전용 · 이름에 동네가 없는 곳: 가까운 랜드마크 옆 (지금 상대 위치)
-  coopsite: { name: '협동 공사 현장', anchor: 'gwanghwamun', scale: 1.0, dx: 0.5, dz: 10 }, // 광화문광장 앞을 비우고 남서쪽(시청 정류장 남쪽)으로
+  coopsite: { name: '협동 공사 현장', anchor: 'gwanghwamun', scale: 1.0, dx: 116, dz: -37.5 }, // 강북 중랑구의 넓은 빈 땅 (중랑천 동쪽 · 도로·선로·물·다른 부지에서 12칸 넘게)
   myhome: { name: '내 집', anchor: 'heunginjimun' },
   bank: { name: '서울섬 은행', anchor: 'b63', dx: -9.5, dz: 8 },
   cardealer: { name: '부릉부릉 자동차 매장', anchor: 'license', dx: -3, dz: 10 },

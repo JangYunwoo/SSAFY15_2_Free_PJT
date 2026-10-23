@@ -107,9 +107,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 한강 다리 도로를 땅 위 4차선 폭으로 줄이고 옆구리 연결로를 다리 끝 노드로 옮김: 잔디 칸 1947 → 1954 · 길가 장식 753 → 776개
   // 2호선을 땅 위 전용 선로(도로는 고가로 넘음)로 바꾸고 광화문광장을 넓히며 도로를 다시 뽑음 (철도가 도로를 자르지 않음 · 정류장 연결로): 잔디 칸 1954 → 1964 · 길가 장식 776 → 768개
   // 2호선 선로 중심선에서 2.4칸(TRACK_PROP_CLEAR) 안엔 길가 소품을 놓지 않음 · 광진구 S자 구간을 펴며 선로가 옮겨감: 길가 장식 768 → 734개
-  assert.equal(seeded, 1964);
-  assert.equal(props.length, 734);
-  assert.equal((h >>> 0).toString(16), '7deae81e');
+  // 협동 공사 현장을 시청 남쪽에서 중랑구 빈 땅으로 옮김: 잔디 칸 1964 → 1963 · 길가 장식 734 → 736개
+  assert.equal(seeded, 1963);
+  assert.equal(props.length, 736);
+  assert.equal((h >>> 0).toString(16), 'f9e758c');
 });
 
 // 길가 소품 자리는 그린 차도 경계(roads.json 곡선 · 연석 바깥선)에서 PROP_ROAD_EDGE(0.5칸) 넘게 떨어짐 (다리·교차로·송파 단지 길 포함)
