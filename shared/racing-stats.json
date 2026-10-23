@@ -12,8 +12,8 @@
     { "id": "braking", "name": "제동", "weight": 1, "physics": "제동력(brakeForce) × m · 제동 그립(braking) × m" },
     { "id": "control", "name": "제어", "weight": 1, "physics": "무게중심 높이 ÷ m · 안티롤 × m · 조향 반응(steerRate) × m · 기계 그립 × m^0.5" }
   ],
-  "_tierWeightsDoc": "티어별 세기 덮어쓰기 (밸런스 검증 결과). 실버 카트는 랩 대부분을 90 km/h 제한에 붙어 달려서 최고속도 몰빵이 그대로 랩타임이 됨 → 최고속도 세기를 줄임. 다이아 F1 은 다운포스가 커서 코너링 몰빵이 실버스톤에서 2.3% 빨라 → 코너링 세기를 줄임.",
-  "tierWeights": { "silver": { "topSpeed": 0.15 }, "diamond": { "cornering": 0.35 } },
+  "_tierWeightsDoc": "티어별 세기 덮어쓰기 (밸런스 검증 결과). 실버 카트는 랩 대부분을 90 km/h 제한에 붙어 달려서 최고속도 몰빵이 그대로 랩타임이 됨 → 최고속도 세기를 줄임. 다이아 F1 은 다운포스가 커서 코너링 몰빵이 실버스톤에서 2.3% 빨라 → 코너링 세기를 줄임. 골드 세단도 3b 서울 '여의도 한 바퀴'(완만한 6.9 km, 180 km/h 제한에 오래 붙음)에서 최고속도+가속이 2.14% 빨라 → 최고속도 세기 0.6 → 0.3.",
+  "tierWeights": { "silver": { "topSpeed": 0.15 }, "gold": { "topSpeed": 0.3 }, "diamond": { "cornering": 0.35 } },
   "_recommendDoc": "shape: lengthToHeight = 옆모습 길이 ÷ 높이, fill = 몸통 면적 ÷ 바운딩 상자 (통통하면 큼 — 옆모습만 있어 폭 대신 씀), rearBias = 몸통 무게중심이 뒤로 치우친 정도 (-0.5..0.5, +면 뒤). 규칙은 위에서부터 모두 적용(겹치면 더함).",
   "recommend": [
     { "when": { "shape": "lengthToHeight", "atLeast": 2.6 }, "delta": { "topSpeed": 10, "acceleration": -4, "control": -6 }, "why": "길고 낮음 → 최고속도" },

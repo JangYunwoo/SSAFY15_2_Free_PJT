@@ -1,6 +1,10 @@
+import MAPS from '../../../../../shared/racing-tracks/maps.json';
+import type { TierId } from '../../tiers';
 import type { OsmData } from '../OsmScenery';
 import { parseDailyTrackId, parseRandomTrackId, TRACK_RULES } from '../TrackGenerator';
 import { applyCircuitSpecifics, DEMO_TRACK, FAMOUS_STANDS, FERRIS_WHEELS, parseTumCsv, PIT_LANE, PIT_SIDE, type TrackLayout } from '../TrackLayout';
+import { CIRCUITS } from './circuits';
+import { seoulLayout, type RacingMaps, type SeoulCourse } from './seoul';
 
 export interface TrackEntry {
   id: string;
@@ -73,41 +77,34 @@ function seaFrom(m: { seaLevel: number | null; sea?: number[] }): TrackLayout['s
 
 export const TRACKS: TrackEntry[] = [
   { id: 'test', name: 'Test Circuit', location: 'web-sim-lab', lengthKm: 1.2, load: async () => DEMO_TRACK },
-  // 2026 calendar order (circuits available in the TUMFTM dataset). Some
-  // layouts in the dataset predate recent track changes (e.g. Yas Marina 2021).
-  realCircuit('melbourne', 'Albert Park', 'Melbourne, Australia', 5.3, 'Melbourne'),
-  realCircuit('shanghai', 'Shanghai International', 'Shanghai, China', 5.5, 'Shanghai'),
-  realCircuit('suzuka', 'Suzuka', 'Suzuka, Japan', 5.8, 'Suzuka'),
-  realCircuit('sakhir', 'Bahrain International', 'Sakhir, Bahrain', 5.4, 'Sakhir'),
-  // Not in TUMFTM: built from OpenStreetMap (scripts/build-osm-circuit.ts).
-  realCircuit('jeddah', 'Jeddah Corniche', 'Jeddah, Saudi Arabia', 6.2, 'Jeddah'),
-  realCircuit('miami', 'Miami International Autodrome', 'Miami, USA', 5.4, 'Miami'),
-  realCircuit('montreal', 'Circuit Gilles Villeneuve', 'Montréal, Canada', 4.4, 'Montreal'),
-  // Street circuit: centerline built from OpenStreetMap (scripts/fetch-monaco.ts), not TUMFTM.
-  realCircuit('monaco', 'Monaco', 'Monte Carlo, Monaco', 3.3, 'Monaco'),
-  realCircuit('catalunya', 'Barcelona-Catalunya', 'Montmeló, Spain', 4.7, 'Catalunya'),
-  realCircuit('spielberg', 'Red Bull Ring', 'Spielberg, Austria', 4.3, 'Spielberg'),
-  realCircuit('silverstone', 'Silverstone', 'Silverstone, UK', 5.9, 'Silverstone'),
-  realCircuit('spa', 'Spa-Francorchamps', 'Stavelot, Belgium', 7.0, 'Spa'),
-  realCircuit('budapest', 'Hungaroring', 'Mogyoród, Hungary', 4.4, 'Budapest'),
-  realCircuit('zandvoort', 'Zandvoort', 'Zandvoort, Netherlands', 4.3, 'Zandvoort'),
-  realCircuit('monza', 'Monza', 'Monza, Italy', 5.8, 'Monza'),
-  realCircuit('madrid', 'Madring', 'Madrid, Spain', 5.5, 'Madrid'),
-  realCircuit('baku', 'Baku City Circuit', 'Baku, Azerbaijan', 6.0, 'Baku'),
-  realCircuit('singapore', 'Marina Bay', 'Singapore', 4.9, 'Singapore'),
-  realCircuit('austin', 'Circuit of the Americas', 'Austin, USA', 5.5, 'Austin'),
-  realCircuit('mexicocity', 'Hermanos Rodríguez', 'Mexico City, Mexico', 4.3, 'MexicoCity'),
-  realCircuit('saopaulo', 'Interlagos', 'São Paulo, Brazil', 4.3, 'SaoPaulo'),
-  realCircuit('lasvegas', 'Las Vegas Strip', 'Las Vegas, USA', 6.2, 'LasVegas'),
-  realCircuit('lusail', 'Lusail International', 'Lusail, Qatar', 5.4, 'Lusail'),
-  realCircuit('yasmarina', 'Yas Marina', 'Abu Dhabi, UAE', 5.3, 'YasMarina'),
+  ...Object.entries(CIRCUITS).map(([id, c]) => realCircuit(id, c.name, c.location, c.lengthKm, c.file)),
 ];
+
+/** 3b 서울 실제 코스 (shared/racing-tracks/seoul-*.json, 코스마다 따로 받는다). */
+const seoulFiles = import.meta.glob<SeoulCourse>('../../../../../shared/racing-tracks/seoul-*.json', { import: 'default' });
+export const SEOUL_TRACKS: TrackEntry[] = (MAPS as RacingMaps).seoul.map((c) => ({
+  id: c.id,
+  name: c.name,
+  location: c.location,
+  lengthKm: c.km,
+  load: async () => {
+    const loader = Object.entries(seoulFiles).find(([path]) => path.endsWith(`/${c.id}.json`))?.[1];
+    if (!loader) throw new Error(`Missing Seoul course: ${c.id}`);
+    return seoulLayout(await loader());
+  },
+}));
+
+/** 티어별 실제 맵 (설계 3장): 실버 · 골드 = 서울 코스, 플래티넘 = 짧은 F1 서킷 8, 다이아 = F1 서킷 전부. */
+export function tierTracks(tier: TierId): TrackEntry[] {
+  const ids = (MAPS as RacingMaps).tiers[tier] ?? [];
+  return ids.map((id) => SEOUL_TRACKS.find((t) => t.id === id) ?? TRACKS.find((t) => t.id === id)).filter((t): t is TrackEntry => !!t);
+}
 
 /** Circuits offered in the menu: every real circuit, in calendar order (the test track stays reachable by URL, ?track=test). */
 export const FEATURED_TRACKS: TrackEntry[] = TRACKS.filter((t) => t.id !== 'test');
 
 export function findTrack(id: string | null | undefined): TrackEntry {
-  return (id && generatedTrack(id)) || (TRACKS.find((t) => t.id === id) ?? TRACKS[0]);
+  return (id && generatedTrack(id)) || (SEOUL_TRACKS.find((t) => t.id === id) ?? TRACKS.find((t) => t.id === id) ?? TRACKS[0]);
 }
 
 /** 3a 랜덤 맵 `random-<tier>-<seed>` · 오늘의 서킷 `daily-<tier>-<YYYY-MM-DD>` (시드로 만든다, world/TrackGenerator). */

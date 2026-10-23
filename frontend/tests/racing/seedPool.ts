@@ -4,16 +4,11 @@
 //   RATE=10000      시드 1..N 생성 + 검사 통과율 (첫 시도 · 50번 안)
 //   TIERS=silver,gold · COUNT=500
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { normalizeStats } from 'racing/stats';
 import { findTier, TIERS, type TierId } from 'racing/tiers';
-import { CARS, customCar } from 'racing/vehicle/cars';
-import { sampleCenterline } from 'racing/world/Centerline';
-import { RacingLine } from 'racing/world/RacingLine';
-import { optimizeRacingLine } from 'racing/world/RacingLineOptimizer';
+import { referenceFor, SECTORS } from './reference';
 import { generateTrack, GENERATOR_VERSION, hash, hashString, MAX_ATTEMPTS, tryGenerate } from 'racing/world/TrackGenerator';
 
 declare const POOL_DIR: string;
-const SECTORS = 8;
 const COUNT = Number(process.env.COUNT ?? 500);
 const tiers = process.env.TIERS ? process.env.TIERS.split(',').map((t) => findTier(t)) : TIERS;
 
@@ -32,37 +27,12 @@ export interface PoolEntry {
   shape: number;
 }
 
-const r1 = (x: number) => Math.round(x * 10) / 10 + 0;
 const r2 = (x: number) => Math.round(x * 100) / 100 + 0;
 
 function entryFor(seed: number, tier: TierId): PoolEntry {
   const g = generateTrack(seed, tier);
-  const t = findTier(tier);
-  const car = customCar(CARS.find((c) => c.spec.body === t.body && c.cls === t.cls)!, normalizeStats({}));
-  const c = sampleCenterline(g.layout);
-  const path = optimizeRacingLine({ points: c.points, rights: c.rights, halfWidth: g.layout.roadWidth / 2 });
-  const line = new RacingLine(path, car.physics, { profileOnly: true });
-  const n = line.points.length;
-  const total = Array.from({ length: n }, (_, i) => line.segmentLength(i)).reduce((a, b) => a + b, 0);
-  const checkpoints: [number, number][] = [];
-  const sectorMin: number[] = new Array(SECTORS).fill(0);
-  let d = 0;
-  for (let i = 0; i < n; i++) {
-    const k = Math.min(SECTORS - 1, Math.floor((d / total) * SECTORS));
-    if (checkpoints.length === k) checkpoints.push([r1(line.points[i].x), r1(line.points[i].z)]);
-    sectorMin[k] += line.segmentLength(i) / Math.max(line.speeds[i], 1);
-    d += line.segmentLength(i);
-  }
-  return {
-    seed,
-    km: r2(g.length / 1000),
-    corners: g.corners,
-    straight: g.straight,
-    refLap: r2(line.idealLapTime),
-    checkpoints,
-    sectorMin: sectorMin.map(r2),
-    shape: hashString(JSON.stringify(g.layout.points)),
-  };
+  const { refLap, checkpoints, sectorMin, shape } = referenceFor(g.layout, tier);
+  return { seed, km: r2(g.length / 1000), corners: g.corners, straight: g.straight, refLap, checkpoints, sectorMin, shape };
 }
 
 function bake(tier: TierId) {
