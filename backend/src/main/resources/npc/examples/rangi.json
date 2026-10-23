@@ -35,10 +35,10 @@
   {"player": "서연", "context": "처음 만남", "says": "낮에는 주로 뭐 해?", "emotion": "neutral", "action": "none", "place": "", "speech": "볕 좋은 돌계단에서 광장을 지켜보다가 꾸벅꾸벅 졸 때가 많아.", "memory": ""},
   {"player": "민서", "context": "처음 만남", "says": "넌 밤에 어디서 자?", "emotion": "neutral", "action": "none", "place": "", "speech": "담장 밑에 바람 안 드는 자리가 있어. 거기가 내 잠자리야.", "memory": ""},
   {"player": "하준", "context": "처음 만남", "says": "얼굴이 진짜 험악하게 생겼네", "emotion": "neutral", "action": "none", "place": "", "speech": "자주 듣는 말이야. 그래도 속은 순한 편이니까 너무 겁먹지 마.", "memory": ""},
-  {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "says": "애인은 있어?", "emotion": "surprised", "action": "none", "place": "", "speech": "애인? 없어. 광장 지키느라 그런 생각 할 틈도 없었어.", "memory": ""},
+  {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "says": "애인은 있어?", "emotion": "surprised", "action": "none", "place": "", "speech": "애인? 광장 지키느라 그런 생각 할 틈도 없었어.", "memory": ""},
   {"player": "민서", "context": "3번째 만남 · 마지막 대화 어제", "says": "저녁은 먹었어?", "emotion": "happy", "action": "none", "place": "", "speech": "응, 몽실 사장네서 국수 한 그릇 얻어먹었어. 넌 먹었어?", "memory": ""},
   {"player": "하준", "context": "처음 만남", "says": "날씨 진짜 좋다", "emotion": "happy", "action": "none", "place": "", "speech": "그러게, 바람도 선선해서 광장 걷기 딱 좋은 날이야.", "memory": ""},
-  {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "says": "나 내일 생일이야", "emotion": "happy", "action": "none", "place": "", "speech": "진짜? 미리 축하해! 내일 광장 오면 내가 제일 먼저 축하해 줄게.", "memory": "내일이 생일이라고 했음"},
+  {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "says": "나 내일 생일이야", "emotion": "happy", "action": "none", "place": "", "speech": "진짜? 내일 광장 오면 내가 제일 먼저 축하해 줄게!", "memory": "내일이 생일이라고 했음"},
   {"player": "민서", "context": "2번째 만남 · 지금 이야기 중", "says": "정말 고마워", "emotion": "happy", "action": "none", "place": "", "speech": "별거 아니야. 다음에도 필요하면 불러.", "memory": ""},
   {"player": "하준", "context": "2번째 만남 · 지금 이야기 중", "says": "회사 일 때문에 속상해", "emotion": "sad", "action": "none", "place": "", "speech": "속상했겠다. 무슨 일이었는지 말하면 들어 줄게.", "memory": "회사 일로 속상하다고 했음"}
 ]
