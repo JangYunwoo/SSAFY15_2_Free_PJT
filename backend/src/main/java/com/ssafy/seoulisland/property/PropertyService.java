@@ -75,8 +75,8 @@ public class PropertyService {
      * 새 공간은 빈 집으로 시작한다 (starter_layout 은 모델하우스 둘러보기에만 쓴다).
      */
     public Map<String, Object> buyParcel(UUID p, UUID parcelId, UUID op) {
-        var parcel = db.sql("SELECT base_price, sale_status, property_type FROM property_parcels WHERE id=? AND property_class NOT IN ('SHOP','FARMLAND') AND parcel_code NOT LIKE 'FARMISLAND-F%' FOR UPDATE")
-                .param(parcelId).query((rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3)}).optional()
+        var parcel = db.sql("SELECT base_price, sale_status, property_type, property_class FROM property_parcels WHERE id=? AND property_class NOT IN ('SHOP','FARMLAND') AND parcel_code NOT LIKE 'FARMISLAND-F%' FOR UPDATE")
+                .param(parcelId).query((rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)}).optional()
                 .orElseThrow(() -> new ApiProblem(404, "PARCEL_NOT_FOUND", "없는 집입니다."));
         long price = (long) parcel[0];
         var owner = db.sql("""
@@ -90,8 +90,8 @@ public class PropertyService {
         if (!"AVAILABLE".equals(parcel[1]))
             throw new ApiProblem(409, "PARCEL_NOT_FOR_SALE", "지금은 팔지 않는 집입니다.");
         long held = heldCount(p);
-        if (held >= MAX_HELD)
-            throw new ApiProblem(409, "PROPERTY_LIMIT_REACHED", "부동산은 " + MAX_HELD + "개까지 가질 수 있어요. 하나를 팔고 다시 사 주세요.",
+        if (!"FARM".equals(parcel[3]) && held >= MAX_HELD)
+            throw new ApiProblem(409, "PROPERTY_LIMIT_REACHED", "농장섬을 제외한 부동산은 " + MAX_HELD + "개까지 가질 수 있어요. 하나를 팔고 다시 사 주세요.",
                     Map.of("maxProperties", MAX_HELD, "heldProperties", held));
         long balance = db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single();
         if (balance < price)
@@ -122,7 +122,7 @@ public class PropertyService {
     /** 지금 보유 중인 부동산 수 (보유 한도용). SUSPENDED 도 센다. */
     public long heldCount(UUID p) {
         return db.sql("""
-            SELECT count(*) FROM owned_assets oa JOIN property_instances pi ON pi.owned_asset_id = oa.id AND pi.released_at IS NULL JOIN property_parcels pp ON pp.id=pi.parcel_id AND pp.property_class<>'SHOP'
+            SELECT count(*) FROM owned_assets oa JOIN property_instances pi ON pi.owned_asset_id = oa.id AND pi.released_at IS NULL JOIN property_parcels pp ON pp.id=pi.parcel_id AND pp.property_class NOT IN ('SHOP','FARM')
             WHERE oa.owner_player_id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status IN ('ACTIVE','SUSPENDED')
             """).param(p).query(Long.class).single();
     }

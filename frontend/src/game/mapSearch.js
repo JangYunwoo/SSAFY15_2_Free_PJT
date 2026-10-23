@@ -3,12 +3,12 @@ const PLACE_ALIASES = { '동대문디자인플라자': ['DDP', '디디피', 'Don
 
 export function mapPlaces(world) {
   const places = [];
-  const add = (cat, name, x, z) => {
+  const add = (cat, name, x, z, extra = {}) => {
     if (name && Number.isFinite(x) && Number.isFinite(z)) places.push({
-      id: `${cat}:${name}:${x}:${z}`, cat, name, x, z, aliases: PLACE_ALIASES[name] || [],
+      id: `${cat}:${name}:${x}:${z}`, cat, name, x, z, aliases: PLACE_ALIASES[name] || [], ...extra,
     });
   };
-  for (const p of world.landmarkPins || []) add('명소', p.name, p.x, p.z);
+  for (const p of world.landmarkPins || []) add('명소', p.name, p.x, p.z, p.id?.startsWith('property-') ? {parcelCode:p.id.slice(9)} : p.id?.startsWith('residence-') ? {buildingCode:p.id.slice(10)} : {});
   for (const p of world.interactables || []) {
     if (p.kind === 'minigame') add('미니게임', p.title || p.label, p.x, p.z);
     if (p.kind === 'shop') add('상점', p.label.replace(/ 들어가기$/, ''), p.x, p.z);
