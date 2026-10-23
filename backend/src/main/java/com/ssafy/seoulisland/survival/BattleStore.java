@@ -1,0 +1,65 @@
+package com.ssafy.seoulisland.survival;
+
+import java.util.*;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+// JdbcClient already translates SQL failures. Preserve domain validation exceptions for the controller.
+@Component
+public class BattleStore {
+    private final JdbcClient db;
+    private final JsonMapper mapper;
+    final UUID runId=UUID.randomUUID();
+    public BattleStore(JdbcClient db,JsonMapper mapper){this.db=db;this.mapper=mapper;}
+    @Transactional
+    public void abortPreviousRun(){
+        db.sql("UPDATE battle_matches SET status='aborted',finished_at=now() WHERE status='playing' AND server_run_id<>:run").param("run",runId).update();
+    }
+    public Object artworks(UUID player){
+        Map<String,Object> out=new LinkedHashMap<>();
+        db.sql("SELECT category_id,revision,art_data FROM battle_artworks WHERE player_id=:p").param("p",player)
+          .query((r,n)->{out.put(r.getString(1),BattleMatch.map("revision",r.getInt(2),"art",mapper.readTree(r.getString(3))));return true;}).list();
+        return out;
+    }
+    public JsonNode bank(UUID player){
+        JsonNode full=mapper.valueToTree(artworks(player));Map<String,Object> compact=new LinkedHashMap<>();
+        full.properties().forEach(entry->{JsonNode art=entry.getValue().path("art"),pixels=art.path("pixels");byte[] bytes=new byte[pixels.size()];for(int i=0;i<bytes.length;i++)bytes[i]=(byte)pixels.get(i).asInt();
+            compact.put(entry.getKey(),BattleMatch.map("revision",entry.getValue().path("revision").asInt(),"art",BattleMatch.map("pixels64",Base64.getEncoder().encodeToString(bytes),"grip",art.path("grip"),"muzzle",art.path("muzzle"))));});
+        return mapper.valueToTree(compact);
+    }
+    @Transactional
+    public Object saveArt(UUID player,String category,JsonNode art,int revision){
+        BattleRules.category(category);SurvivalService.validateArt(art);
+        int changed=revision==0
+          ? db.sql("INSERT INTO battle_artworks(player_id,category_id,art_data) VALUES(:p,:c,:a) ON CONFLICT DO NOTHING").param("p",player).param("c",category).param("a",art.toString()).update()
+          : db.sql("UPDATE battle_artworks SET art_data=:a,revision=revision+1,updated_at=now() WHERE player_id=:p AND category_id=:c AND revision=:r").param("p",player).param("c",category).param("a",art.toString()).param("r",revision).update();
+        BattleMatch.require(changed==1,"그림이 다른 창에서 바뀌었어요. 다시 불러온 뒤 저장해 주세요");
+        return artworks(player);
+    }
+    @Transactional
+    public void started(BattleMatch match){
+        int changed=db.sql("UPDATE battle_matches SET status='playing',server_run_id=:run,started_at=now(),finished_at=NULL WHERE id=:id AND status<>'finished'").param("id",match.id).param("run",runId).update();
+        if(changed==0)changed=db.sql("INSERT INTO battle_matches(id,rule_version,server_run_id,status) VALUES(:id,:v,:run,'playing') ON CONFLICT DO NOTHING")
+          .param("id",match.id).param("v",BattleRules.DATA.path("version").asText()).param("run",runId).update();
+        BattleMatch.require(changed==1,"이미 확정된 경기는 다시 시작할 수 없어요");
+    }
+    @Transactional
+    public void aborted(UUID id){db.sql("UPDATE battle_matches SET status='aborted',finished_at=now() WHERE id=:id AND status='playing'").param("id",id).update();}
+    @Transactional
+    public void finished(BattleMatch match){
+        String status=db.sql("SELECT status FROM battle_matches WHERE id=:id FOR UPDATE").param("id",match.id).query(String.class).single();
+        if(status.equals("finished"))return;
+        BattleMatch.require(status.equals("playing"),"종료된 경기를 다시 확정할 수 없어요");
+        for(BattleMatch.Fighter p:match.players.values()){
+            db.sql("INSERT INTO battle_results(match_id,player_id,placement,kills,damage,survived) VALUES(:m,:p,:rank,:kills,:damage,:time) ON CONFLICT DO NOTHING")
+              .param("m",match.id).param("p",p.id).param("rank",Math.max(1,p.placement)).param("kills",p.kills).param("damage",Math.round(p.damage)).param("time",p.survived).update();
+        }
+        db.sql("UPDATE battle_matches SET status='finished',finished_at=now() WHERE id=:id").param("id",match.id).update();
+    }
+    public Object history(UUID player){
+        return db.sql("SELECT r.match_id,r.placement,r.kills,r.damage,r.survived,m.finished_at FROM battle_results r JOIN battle_matches m ON m.id=r.match_id WHERE r.player_id=:p AND m.status='finished' ORDER BY m.finished_at DESC LIMIT 20").param("p",player).query().listOfRows();
+    }
+}

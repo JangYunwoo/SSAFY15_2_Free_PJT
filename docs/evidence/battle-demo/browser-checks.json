@@ -1,0 +1,14 @@
+{
+  "artSaveRevision": 2,
+  "emptyWeaponVisible": false,
+  "initialFov": 72,
+  "emptyInventory": "▶ 1 무기 없음 | 2 무기 없음",
+  "pickupSent": true,
+  "categoryZoom": 44,
+  "reloadSent": true,
+  "upgradeToken": "offered",
+  "spectatePanelClosed": true,
+  "trainingHits": 1,
+  "pageErrors": [],
+  "passed": true
+}
