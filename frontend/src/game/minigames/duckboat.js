@@ -102,6 +102,14 @@ export class DuckBoatGame extends MiniGame {
     };
     $('miniOverlay').appendChild(pick);
   }
+  // 설명 화면: 혼자 하기(키보드·손) 옆에 '같이 하기' — 누르면 engine 이 오리배 멀티로 바꿔 줌
+  showIntro() {
+    super.showIntro();
+    const buttons = document.querySelector('#miniOverlay .gi-ctrl + .btn-row');
+    if (!buttons || !this.ctx.duckboatMultiplayer || this.constructor !== DuckBoatGame) return;
+    const multi = document.createElement('button'); multi.type = 'button'; multi.className = 'btn big';
+    multi.textContent = '같이 하기 · 최대 6명'; multi.onclick = () => this.ctx.duckboatMultiplayer(); buttons.append(multi);
+  }
   // 게임 중 조작을 바꾸면 인원 고르기는 건너뛰고 바로 다시 시작
   restart() { this.state = 'setup'; this.begin(this.n || 6); }
   begin(n) {

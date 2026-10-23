@@ -34,32 +34,36 @@ class DuckboatApiTest {
     @Autowired DuckboatResults results;
     final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
-    record Who(UUID id, String cookie) {}
+    record Who(UUID id, String cookie, String csrfHeader, String csrfToken) {}
     record Res(int status, JsonNode body) {}
 
-    Res send(String method, String path, Object body, String cookie) throws Exception {
+    Res send(String method, String path, Object body, String cookie) throws Exception { return send(method, path, body, cookie, null); }
+    Res send(String method, String path, Object body, Who who) throws Exception { return send(method, path, body, who.cookie(), who); }
+    Res send(String method, String path, Object body, String cookie, Who who) throws Exception {
         var b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).timeout(Duration.ofSeconds(30)).header("Content-Type", "application/json")
                 .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
         if (cookie != null) b.header("Cookie", cookie);
+        if (who != null && who.csrfHeader() != null) b.header(who.csrfHeader(), who.csrfToken()); // /api/v1/duckboat/** 는 CSRF 검사 (SecurityConfig)
         var res = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
         return new Res(res.statusCode(), res.body().isBlank() ? json.createObjectNode() : json.readTree(res.body()));
     }
     Who join() throws Exception {
         String uid = "d" + UUID.randomUUID().toString().replace("-", "").substring(0, 7);
-        send("POST", "/api/v1/auth/signup", Map.of("loginId", "k" + uid, "password", "testpassword1", "nickname", uid), null);
+        send("POST", "/api/v1/auth/signup", Map.of("loginId", "k" + uid, "password", "testpassword1", "nickname", uid), (String) null);
         var res = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/auth/login")).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("loginId", "k" + uid, "password", "testpassword1")))).build(), HttpResponse.BodyHandlers.ofString());
         String cookie = res.headers().allValues("Set-Cookie").stream().filter(v -> v.startsWith("SEOULISLAND_SESSION=")).map(v -> v.substring(0, v.indexOf(';'))).findFirst().orElseThrow();
         UUID id = UUID.fromString(json.readTree(res.body()).path("player").path("id").asString());
         db.sql("UPDATE players SET coin_balance = 500 WHERE id = ?").param(id).update();
-        return new Who(id, cookie);
+        JsonNode csrf = send("GET", "/api/v1/auth/csrf", null, cookie).body();
+        return new Who(id, cookie, csrf.path("headerName").asString(), csrf.path("token").asString());
     }
     long coins(Who w) { return db.sql("SELECT coin_balance FROM players WHERE id=?").param(w.id()).query(Long.class).single(); }
 
     /** REST 로 같은 방에 모인 뒤, 그 방을 스케줄러에서 떼어 내 시뮬레이션 시간으로 끝까지 (a 빠르게 · b 느리게). */
     DuckboatMatch race(List<Who> who, long[] gapMs) throws Exception {
         UUID id = null;
-        for (Who w : who) { var r = send("POST", "/api/v1/duckboat/quick", Map.of(), w.cookie()); assertThat(r.status()).as(r.body().toString()).isEqualTo(200); UUID got = UUID.fromString(r.body().path("id").asString()); if (id == null) id = got; assertThat(got).isEqualTo(id); }
+        for (Who w : who) { var r = send("POST", "/api/v1/duckboat/quick", Map.of(), w); assertThat(r.status()).as(r.body().toString()).isEqualTo(200); UUID got = UUID.fromString(r.body().path("id").asString()); if (id == null) id = got; assertThat(got).isEqualTo(id); }
         DuckboatMatch m = service.rooms.remove(id); // 실제 시간으로 도는 @Scheduled tick 과 섞이지 않게
         long now = System.currentTimeMillis();
         for (Who w : who) m.attach(w.id(), "s-" + w.id(), now);
@@ -117,15 +121,17 @@ class DuckboatApiTest {
 
     @Test
     void 로그인해야_하고_방이_없으면_204_나가면_다시_빠른_참가() throws Exception {
-        assertThat(send("POST", "/api/v1/duckboat/quick", Map.of(), null).status()).isEqualTo(401);
+        assertThat(send("GET", "/api/v1/duckboat/me", null, (String) null).status()).isEqualTo(401);
+        assertThat(send("POST", "/api/v1/duckboat/quick", Map.of(), (String) null).status()).as("로그인 없이 · CSRF 없이 막힘").isIn(401, 403);
         Who a = join();
+        assertThat(send("POST", "/api/v1/duckboat/quick", Map.of(), a.cookie()).status()).as("CSRF 토큰 없이").isEqualTo(403);
         assertThat(send("GET", "/api/v1/duckboat/me", null, a.cookie()).status()).isEqualTo(204);
-        var room = send("POST", "/api/v1/duckboat/quick", Map.of(), a.cookie());
+        var room = send("POST", "/api/v1/duckboat/quick", Map.of(), a);
         String id = room.body().path("id").asString();
         assertThat(room.body().path("phase").asString()).isEqualTo("waiting");
         assertThat(send("GET", "/api/v1/duckboat/me", null, a.cookie()).body().path("id").asString()).isEqualTo(id);
         assertThat(send("GET", "/api/v1/duckboat/rooms", null, a.cookie()).body().path("items").toString()).contains(id);
-        assertThat(send("POST", "/api/v1/duckboat/rooms/" + id + "/leave", Map.of(), a.cookie()).status()).isEqualTo(200);
+        assertThat(send("POST", "/api/v1/duckboat/rooms/" + id + "/leave", Map.of(), a).status()).isEqualTo(200);
         assertThat(send("GET", "/api/v1/duckboat/me", null, a.cookie()).status()).isEqualTo(204);
     }
 }
