@@ -953,6 +953,11 @@ export class World {
       const k = THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9);
       for (const f of this.fountain) { f.m.color.setRGB(1, 1, 1).lerp(f.col, k); f.m.opacity = (0.62 + 0.25 * Math.sin(t * 3 + f.ph)) * (0.85 + 0.15 * k); }
     }
+    // 세빛섬 밤 불빛 (landmarks.js): 분수와 같이 노을이 지면 켜지고 무지개색이 천천히 돌아감
+    if (this.sebitLights) {
+      const k = THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9);
+      for (const s of this.sebitLights) { s.mesh.visible = k > 0.01; if (!s.mesh.visible) continue; s.m.color.setHSL((t * 0.06 + s.ph) % 1, 0.85, 0.66); s.m.opacity = k * (0.5 + 0.15 * Math.sin(t * 2.4 + s.ph * 9)); }
+    }
     for (const b of this.duckBoats || []) { b.position.y = -0.12 + Math.sin(t * 1.6 + b.position.x) * 0.05; b.rotation.z = Math.sin(t * 1.2 + b.position.x) * 0.05; }
     // 닭
     for (const a of this.animals) {

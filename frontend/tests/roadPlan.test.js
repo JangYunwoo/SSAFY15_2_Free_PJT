@@ -66,7 +66,7 @@ test('no tram bridge pier or collider stands on a road', () => {
 const TARGET_GAP = 5;      // 출입구·역 출구에서 가장 가까운 차도 칸까지 (칸)
 const CONNECTOR_LIMIT = 35; // 가장 긴 연결로 (칸, 지금 DDP 출입구 34.2 — 공원 부지를 돌아감)
 test('every landmark door and station exit is next to a cement road', () => {
-  const doors = LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).length;
+  const doors = LANDMARKS.filter((L) => !L.island && L.door).length; // 물 위 세빛섬도 보행 다리 끝 강둑 출입구가 있음
   assert.equal(plan.targets.filter((t) => t.type === 'door').length, doors);
   assert.equal(plan.targets.filter((t) => t.type === 'station').length, plan.stationAnchors.length);
   for (const t of plan.targets) assert.ok(t.k >= 0 && t.dist <= TARGET_GAP, `${t.type} ${t.name} is ${t.dist} tiles from a road`);
@@ -116,7 +116,7 @@ test('every landmark door and station exit is walkable to the spawn', () => {
     return memo.get(key);
   };
   const targets = [
-    ...LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).map((L) => ({ name: L.id, x: L.x + L.door[0], z: L.z + L.door[1] })),
+    ...LANDMARKS.filter((L) => !L.island && L.door).map((L) => ({ name: L.id, x: L.x + L.door[0], z: L.z + L.door[1] })),
     ...plan.stationAnchors.map((s) => ({ name: `${s.name}역`, x: s.exitX, z: s.exitZ })),
   ];
   for (const t of targets) {
