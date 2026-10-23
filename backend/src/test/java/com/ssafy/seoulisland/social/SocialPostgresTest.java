@@ -123,6 +123,33 @@ class SocialPostgresTest {
         assertThat(c.call("GET", "/me/mail", null, 200).path("items").size()).isZero();
     }
 
+    @Test void request_cancel_loop_mails_only_once() throws Exception {
+        User a = new User(), b = new User();
+        for (int i = 0; i < 5; i++) {
+            a.ask(b, 201);
+            a.call("DELETE", "/me/friends/" + b.player, null, 204);
+        }
+        a.ask(b, 201);
+        assertThat(db.sql("SELECT count(*) FROM player_mail WHERE player_id = ? AND kind = 'FRIEND_REQUEST'")
+                .param(b.player).query(Integer.class).single()).isEqualTo(1);
+        // 실시간 · 받은 신청 목록은 그대로
+        assertThat(b.friends().path("incoming").get(0).path("playerId").asText()).isEqualTo(a.player.toString());
+    }
+
+    @Test void addressee_friend_limit_is_enforced_on_request() throws Exception {
+        User a = new User(), b = new User();
+        // b 에게 이미 신청이 한도만큼 쌓여 있음
+        for (int i = 0; i < SocialService.MAX_FRIENDS; i++) {
+            UUID account = UUID.randomUUID(), p = UUID.randomUUID();
+            db.sql("INSERT INTO accounts (id, role, status) VALUES (?, 'USER', 'ACTIVE')").param(account).update();
+            db.sql("INSERT INTO players (id, account_id, nickname, coin_balance) VALUES (?, ?, ?, 0)")
+                    .params(p, account, "f" + p.toString().substring(0, 8)).update();
+            db.sql("INSERT INTO friendships (requester_id, addressee_id) VALUES (?, ?)").params(p, b.player).update();
+        }
+        assertThat(a.ask(b, 422).path("code").asText()).isEqualTo("FRIEND_LIMIT_OTHER");
+        assertThat(b.ask(a, 422).path("code").asText()).isEqualTo("FRIEND_LIMIT");
+    }
+
     @Test void the_same_dedupe_key_mails_only_once() {
         UUID p = db.sql("SELECT id FROM players LIMIT 1").query(UUID.class).single();
         assertThat(mail.send(p, MailService.Kind.LOTTERY_RESULT, "t", "b", Map.of(), "test-once:" + UUID.randomUUID())).isTrue();

@@ -21,6 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ssafy.seoulisland.economy.CoinLegType;
 import com.ssafy.seoulisland.economy.CoinReasonType;
+import com.ssafy.seoulisland.economy.DailyGameRewardCap;
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
 import com.ssafy.seoulisland.global.error.ErrorCode;
 import com.ssafy.seoulisland.kart.KartRaceDtos.KartRaceRequest;
@@ -53,6 +54,16 @@ public class KartRaceService {
     public static final String OPERATION_TYPE = "KART_RACE";
     /** 서버·브라우저 시계와 출발 신호 사이 오차로 봐 주는 시간 (완주 시간이 지난 서버 시간보다 이만큼까지 길어도 됨) */
     static final BigDecimal CLOCK_SLACK = new BigDecimal("1.5");
+    /**
+     * 출발 카운트다운 (kartConfig.js RACE.countdown). 프런트는 출발(go) 때 start 를 부르고 그 뒤 3초를 세고서야 경기 시계가 돈다.
+     * 그래서 정직한 판은 지난 서버 시간 ≈ 카운트다운 + 완주 시간 + 보내는 시간이다.
+     */
+    static final BigDecimal COUNTDOWN = new BigDecimal("3.0");
+    /**
+     * 완주 시간이 지난 서버 시간보다 이만큼 넘게 짧으면 거절 (늦게 낸 결과 · 다른 판 시간 끼워 넣기).
+     * 넉넉히 잡은 이유: 결과 화면의 자동 재시도 · 느린 네트워크 · 프레임이 느려 경기 시계가 늦게 가는 경우(dt 0.05초 상한).
+     */
+    static final BigDecimal LATE_SLACK = new BigDecimal("20");
     /** 출발 티켓 유효 시간 (메뉴에서 오래 머물러도 됨 · 경기 최대 300초) */
     static final long TICKET_TTL_SECONDS = 30 * 60;
     private static final Pattern KEY = Pattern.compile("^[A-Za-z0-9_.:-]{1,100}$");
@@ -60,11 +71,13 @@ public class KartRaceService {
     private final JdbcClient db;
     private final JsonMapper json;
     private final TransactionTemplate tx;
+    private final DailyGameRewardCap rewardCap;
 
-    public KartRaceService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager) {
+    public KartRaceService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager, DailyGameRewardCap rewardCap) {
         this.db = db;
         this.json = json;
         this.tx = new TransactionTemplate(txManager);
+        this.rewardCap = rewardCap;
     }
 
     public static void requireKey(String key) {
@@ -109,15 +122,21 @@ public class KartRaceService {
                         rs.getObject(4, OffsetDateTime.class), rs.getObject(5, OffsetDateTime.class))).optional();
     }
 
-    /** 결과를 받아도 되는 판인지: 내 티켓 · 같은 트랙/모드 · 안 씀 · 유효 시간 안 · 완주 시간 ≤ 지난 서버 시간. 통과하면 티켓을 씀 */
+    /**
+     * 결과를 받아도 되는 판인지: 내 티켓 · 같은 트랙/모드 · 안 씀 · 유효 시간 안 ·
+     * 지난 서버 시간 − 카운트다운 − 여유 ≤ 완주 시간 ≤ 지난 서버 시간 + 여유. 통과하면 티켓을 씀.
+     * 같은 키·본문 재전송은 이보다 먼저 findExisting 이 저장된 응답으로 돌려주므로 늦은 재시도도 여기서 거절되지 않는다.
+     */
     private void useTicket(UUID playerId, KartRaceRequest req, Instant now) {
         Ticket t = ticket(req.raceId(), true).orElseThrow(KartRaceException::notStarted);
         if (!t.player().equals(playerId) || t.usedAt() != null || !t.track().equals(req.trackId()) || !t.mode().equals(req.mode().name()))
             throw KartRaceException.notStarted();
         BigDecimal elapsed = BigDecimal.valueOf(Duration.between(t.startedAt().toInstant(), now).toMillis()).movePointLeft(3);
         if (elapsed.compareTo(BigDecimal.valueOf(TICKET_TTL_SECONDS)) > 0) throw KartRaceException.expired();
-        if (!req.dnf() && req.finishTime() != null && req.finishTime().compareTo(elapsed.add(CLOCK_SLACK)) > 0)
-            throw KartRaceException.tooFast();
+        if (!req.dnf() && req.finishTime() != null) {
+            if (req.finishTime().compareTo(elapsed.add(CLOCK_SLACK)) > 0) throw KartRaceException.tooFast();
+            if (req.finishTime().compareTo(elapsed.subtract(COUNTDOWN).subtract(LATE_SLACK)) < 0) throw KartRaceException.tooSlow();
+        }
         db.sql("UPDATE kart_race_tickets SET used_at=? WHERE race_id=?").params(now.atOffset(ZoneOffset.UTC), req.raceId()).update();
     }
 
@@ -168,7 +187,8 @@ public class KartRaceService {
                 : db.sql("SELECT MIN(best_lap_time) FROM kart_races WHERE player_id=? AND track_id=? AND mode=? AND NOT dnf")
                         .params(playerId, track, mode).query(BigDecimal.class).optional().orElse(null);
 
-        long reward = KartRaceRules.reward(req.mode(), req.dnf(), req.finishRank(), req.finishTime());
+        // 하루 게임 보상 한도 안에서만 (players 행은 위에서 잠금). 응답 · 기록 · 원장 모두 실제로 준 금액
+        long reward = rewardCap.clamp(playerId, KartRaceRules.reward(req.mode(), req.dnf(), req.finishRank(), req.finishTime()), now);
         long total = balance;
         if (reward > 0) {
             total = db.sql("""

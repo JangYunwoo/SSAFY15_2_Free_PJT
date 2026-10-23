@@ -15,18 +15,24 @@ import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import com.ssafy.seoulisland.mvp.QuestService;
+import com.ssafy.seoulisland.mvp.TaxiService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.island.Island;
+import com.ssafy.seoulisland.support.FakeIslandPositions;
 
 /** 실제 HTTP 쿠키와 PostgreSQL을 사용한다. Mock 세션으로 JDBC 세션을 대체하지 않는다. */
 @Tag("postgres")
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles({"test","local"})
 @org.springframework.test.context.ContextConfiguration(initializers=com.ssafy.seoulisland.support.PostgresInitializer.class)
+@org.springframework.context.annotation.Import(FakeIslandPositions.Config.class)
 class MvpPostgresTest {
     @LocalServerPort int port;
     @Autowired JsonMapper json;
     @Autowired JdbcClient db;
     @Autowired QuestService quests;
+    @Autowired FakeIslandPositions positions;
+    @Autowired Island island;
     static final String PASSWORD="TestPassword123!";
     static final String QUEST="FRUIT_DELIVERY_001";
 
@@ -68,12 +74,21 @@ class MvpPostgresTest {
         }
         JsonNode write(String path,String key,Object body,int expected) throws Exception { return call("POST",path,key,body,expected); }
         UUID accept() throws Exception { return UUID.fromString(write("/quests/"+QUEST+"/accept",UUID.randomUUID().toString(),null,201).path("questRunId").asText()); }
+        /** 섬 위치를 정한다 (실제로는 섬 WebSocket 이 알려 주는 값) */
+        void standAt(double x,double z) { positions.put(player,x,z); }
+        /** i 번째 기본 과일 바로 옆에 선다 */
+        void standAtFruit(int i) { standAt(spawnX(spawn(i)),spawnZ(spawn(i))+0.5); }
         void collect(UUID run,int i) throws Exception {
             Thread.sleep(320);
+            standAtFruit(i);
             write("/collectibles/10000000-0000-0000-0000-"+String.format("%012d",i)+"/collect","collect-"+run+"-"+i,Map.of("questRunId",run),200);
         }
         long balance() throws Exception { return call("GET","/me/wallet",null,null,200).path("coinBalance").asLong(); }
     }
+
+    static UUID spawn(int i) { return UUID.fromString("10000000-0000-0000-0000-"+String.format("%012d",i)); }
+    double spawnX(UUID spawn) { return db.sql("SELECT (position->>'x')::float8 FROM collectible_spawns WHERE id=?").param(spawn).query(Double.class).single(); }
+    double spawnZ(UUID spawn) { return db.sql("SELECT (position->>'z')::float8 FROM collectible_spawns WHERE id=?").param(spawn).query(Double.class).single(); }
 
     @Test void fruit_flow_replay_relogin_and_ledger() throws Exception {
         User u=new User();
@@ -99,6 +114,8 @@ class MvpPostgresTest {
         u.call("GET","/me",null,null,401);
         u.login(); assertThat(u.balance()).isEqualTo(100);
         assertThat(u.call("GET","/me/quest-runs/"+run,null,null,200).path("status").asText()).isEqualTo("CLAIMED");
+        assertThat(u.write("/quests/"+QUEST+"/accept","too-soon",null,409).path("code").asText()).isEqualTo("QUEST_COOLDOWN");
+        db.sql("UPDATE quest_runs SET claimed_at=claimed_at-interval '3 minutes' WHERE player_id=?").param(u.player).update(); // 완료 후 2분 간격 지남
         UUID next=u.accept(); assertThat(next).isNotEqualTo(run);
         assertThat(u.call("GET","/me/quest-runs/"+next,null,null,200).path("attemptNo").asInt()).isEqualTo(2);
         u.write("/quests/"+QUEST+"/accept","active-again",null,409);
@@ -130,20 +147,22 @@ class MvpPostgresTest {
 
     @Test void taxi_fare_debits_once_and_refuses_bad_fares() throws Exception {
         User u=new User();
-        var ride=Map.of("destination","남산타워","fare",30);
+        u.standAt(0,0);
+        // 서버 요금: (189 - 허용치 4) / 걷는 속도 6.3 → 30벨
+        var ride=Map.of("destination","남산타워","fare",30,"x",189.0,"z",0.0);
         assertThat(u.write("/taxi-rides","poor",ride,422).path("code").asText()).isEqualTo("INSUFFICIENT_COIN");
         db.sql("UPDATE players SET coin_balance=100 WHERE id=?").param(u.player).update();
         var first=u.write("/taxi-rides","ride-1",ride,201);
         assertThat(first.path("coinBalance").asLong()).isEqualTo(70);
         assertThat(u.write("/taxi-rides","ride-1",ride,201)).isEqualTo(first);
-        u.write("/taxi-rides","ride-1",Map.of("destination","남산타워","fare",31),409);
+        u.write("/taxi-rides","ride-1",Map.of("destination","남산타워","fare",31,"x",189.0,"z",0.0),409);
         assertThat(u.write("/taxi-rides","cheap",Map.of("destination","남산타워","fare",1),400).path("code").asText()).isEqualTo("INVALID_FARE");
         u.write("/taxi-rides","huge",Map.of("destination","남산타워","fare",1_000_000),400);
         u.write("/taxi-rides","negative",Map.of("destination","남산타워","fare",-50),400);
         u.write("/taxi-rides","blank",Map.of("destination"," ","fare",30),400);
         u.write("/taxi-rides","extra",Map.of("destination","남산타워","fare",30,"coinBalance",9999),400);
         u.write("/taxi-rides",null,ride,400);
-        assertThat(u.write("/taxi-rides","too-far",Map.of("destination","잠실","fare",71),422).path("details").path("coinBalance").asLong()).isEqualTo(70);
+        assertThat(u.write("/taxi-rides","too-far",Map.of("destination","잠실","fare",71,"x",400.0,"z",0.0),422).path("details").path("coinBalance").asLong()).isEqualTo(70);
         assertThat(u.balance()).isEqualTo(70);
         var history=u.call("GET","/me/coin-transactions",null,null,200).path("items");
         assertThat(history.size()).isEqualTo(1);
@@ -157,6 +176,7 @@ class MvpPostgresTest {
         User u=new User(); User other=new User(); UUID run=u.accept();
         var body=Map.of("questRunId",run);
         String path="/collectibles/10000000-0000-0000-0000-000000000001/collect";
+        u.standAtFruit(1);
         var first=u.write(path,"c1",body,200);
         assertThat(u.write(path,"c1",body,200)).isEqualTo(first);
         u.write(path,"duplicate",body,409);
@@ -167,6 +187,7 @@ class MvpPostgresTest {
         assertThat(other.balance()).isZero();
         assertThat(db.sql("SELECT quantity FROM inventory_stacks WHERE player_id=?").param(other.player).query(Integer.class).single()).isZero();
         db.sql("UPDATE player_collect_events SET collected_at=clock_timestamp()+interval '1 second' WHERE player_id=?").param(u.player).update();
+        u.standAtFruit(2);
         u.write("/collectibles/10000000-0000-0000-0000-000000000002/collect","fast",body,429);
         u.write(path,"unknown-field",Map.of("questRunId",run,"quantity",99),400);
     }
@@ -247,6 +268,7 @@ class MvpPostgresTest {
         UUID spawn=UUID.randomUUID();
         db.sql("INSERT INTO collectible_spawns(id,spawn_code,item_definition_id,position,respawn_seconds,active) SELECT ?,?,item_definition_id,position,2147483647,true FROM collectible_spawns WHERE spawn_code='FRUIT_01'")
             .params(spawn,"TEST_"+spawn.toString().substring(0,20)).update();
+        u.standAtFruit(1);
         var collects=concurrentHttp(u,"/collectibles/"+spawn+"/collect",Map.of("questRunId",run),"http-collect-",false);
         assertThat(collects.stream().filter(r->r.statusCode()==200).count()).isEqualTo(1);
         assertThat(collects).allMatch(r->r.statusCode()==200 || r.statusCode()==409);
@@ -306,5 +328,98 @@ class MvpPostgresTest {
         assertThat(u.call("GET","/collectibles",null,null,200).size()).isGreaterThanOrEqualTo(10);
         var legacy=anonymous.http.send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/games")).GET().build(),HttpResponse.BodyHandlers.ofString());
         assertThat(legacy.statusCode()).isEqualTo(200);
+    }
+
+    @Test void fruit_collect_needs_the_server_island_position_next_to_the_fruit() throws Exception {
+        User u=new User(); UUID run=u.accept();
+        var body=Map.of("questRunId",run);
+        String path="/collectibles/"+spawn(1)+"/collect";
+        // 섬에 접속하지 않았으면 (서버가 아는 위치 없음) 어디서도 못 줍는다
+        assertThat(u.write(path,"offline",body,409).path("code").asText()).isEqualTo("NOT_ON_ISLAND");
+        // 섬 반대편에서 요청만 보내도 안 된다
+        u.standAt(spawnX(spawn(1))+60,spawnZ(spawn(1)));
+        assertThat(u.write(path,"far",body,422).path("code").asText()).isEqualTo("SPAWN_TOO_FAR");
+        u.standAt(spawnX(spawn(1))+6,spawnZ(spawn(1)));
+        u.write(path,"just-too-far",body,422);
+        assertThat(db.sql("SELECT count(*) FROM player_collect_events WHERE player_id=?").param(u.player).query(Long.class).single()).isZero();
+        // 줍는 거리(1.2) + 허용치 안이면 줍는다
+        u.standAt(spawnX(spawn(1))+3,spawnZ(spawn(1)));
+        assertThat(u.write(path,"near",body,200).path("questRun").path("currentCount").asInt()).isEqualTo(1);
+    }
+
+    @Test void fruit_collect_uses_the_real_island_websocket_position() throws Exception {
+        User u=new User(); UUID run=u.accept();
+        var body=Map.of("questRunId",run);
+        String path="/collectibles/"+spawn(1)+"/collect";
+        double fx=spawnX(spawn(1)), fz=spawnZ(spawn(1));
+        var headers=new org.springframework.web.socket.WebSocketHttpHeaders();
+        headers.add("Cookie","SEOULISLAND_SESSION="+u.sessionId());
+        var inbox=new LinkedBlockingQueue<String>();
+        var ws=new org.springframework.web.socket.client.standard.StandardWebSocketClient().execute(new org.springframework.web.socket.handler.TextWebSocketHandler() {
+            @Override protected void handleTextMessage(org.springframework.web.socket.WebSocketSession s,org.springframework.web.socket.TextMessage m) { inbox.add(m.getPayload()); }
+        },headers,URI.create("ws://localhost:"+port+"/ws/island")).get(5,TimeUnit.SECONDS);
+        try {
+            ws.sendMessage(new org.springframework.web.socket.TextMessage(json.writeValueAsString(Map.of("t","hello","name","과일","look",Map.of("type","cat"),"x",fx+80,"z",fz,"pl","world"))));
+            String m; do { m=inbox.poll(5,TimeUnit.SECONDS); assertThat(m).as("welcome").isNotNull(); } while(!m.contains("\"welcome\""));
+            assertThat(u.write(path,"ws-far",body,422).path("code").asText()).isEqualTo("SPAWN_TOO_FAR");
+            // 가게 안 좌표는 섬 지도 좌표가 아니다
+            moveAndWait(ws,u,fx,fz,"shop:home",false);
+            assertThat(u.write(path,"ws-inside",body,409).path("code").asText()).isEqualTo("NOT_ON_ISLAND");
+            moveAndWait(ws,u,fx,fz+0.5,"world",true);
+            u.write(path,"ws-near",body,200);
+        } finally { ws.close(); }
+    }
+
+    void moveAndWait(org.springframework.web.socket.WebSocketSession ws,User u,double x,double z,String place,boolean outdoors) throws Exception {
+        ws.sendMessage(new org.springframework.web.socket.TextMessage(json.writeValueAsString(Map.of("t","move","x",x,"y",0,"z",z,"yaw",0,"a","idle","pl",place))));
+        long until=System.currentTimeMillis()+5000;
+        while(System.currentTimeMillis()<until) {
+            double[] at=island.outdoorPositionOf(u.player);
+            if(outdoors ? at!=null && Math.abs(at[0]-x)<0.01 && Math.abs(at[1]-z)<0.01 : at==null) return;
+            Thread.sleep(20);
+        }
+        throw new AssertionError("섬 위치가 반영되지 않았다");
+    }
+
+    @Test void taxi_fare_is_recomputed_from_the_server_island_position() throws Exception {
+        User u=new User();
+        db.sql("UPDATE players SET coin_balance=500 WHERE id=?").param(u.player).update();
+        // 630 칸 떨어진 곳: (630 - 4) / 6.3 → 100벨
+        var far=new HashMap<String,Object>(Map.of("destination","롯데월드타워","x",630.0,"z",0.0));
+        far.put("fare",100);
+        assertThat(u.write("/taxi-rides","offline",far,409).path("code").asText()).isEqualTo("NOT_ON_ISLAND");
+        u.standAt(0,0);
+        far.put("fare",5);
+        var low=u.write("/taxi-rides","underpay",far,422);
+        assertThat(low.path("code").asText()).isEqualTo("FARE_TOO_LOW");
+        assertThat(low.path("details").path("fare").asLong()).isEqualTo(100);
+        far.put("fare",99);
+        u.write("/taxi-rides","underpay-1",far,422);
+        assertThat(u.write("/taxi-rides","no-destination",Map.of("destination","롯데월드타워","fare",100),400).path("code").asText()).isEqualTo("INVALID_DESTINATION");
+        assertThat(u.balance()).isEqualTo(500);
+        far.put("fare",100);
+        assertThat(u.write("/taxi-rides","paid",far,201).path("coinBalance").asLong()).isEqualTo(400);
+        // 가까운 곳은 최소 요금
+        assertThat(u.write("/taxi-rides","short",Map.of("destination","광화문","fare",5,"x",10.0,"z",0.0),201).path("coinBalance").asLong()).isEqualTo(395);
+        assertThat(TaxiService.fare(0)).isEqualTo(5);
+        assertThat(TaxiService.fare(630)).isEqualTo(100);
+    }
+
+    @Test void fruit_quest_has_a_daily_limit_and_cooldown() throws Exception {
+        var policy=json.readTree(db.sql("SELECT objective_config::text FROM quest_definitions WHERE code=?").param(QUEST).query(String.class).single());
+        assertThat(policy.path("dailyLimit").asInt()).isEqualTo(5);
+        assertThat(policy.path("cooldownSeconds").asInt()).isEqualTo(120);
+        // 오늘 이미 5번 완료 (2분 간격은 지남): 더 받을 수 없다
+        User u=new User();
+        var now=java.time.Instant.now();
+        var start=QuestService.periodStart(now).plusSeconds(1);
+        var done=java.sql.Timestamp.from(now.minusSeconds(180).isBefore(start)?start:now.minusSeconds(180));
+        for(int i=1;i<=5;i++)
+            db.sql("INSERT INTO quest_runs(id,player_id,quest_definition_id,attempt_no,status,target_count,reward_coins_snapshot,content_version_id,accepted_at,claimed_at) SELECT ?,?,id,?,'CLAIMED',10,reward_coins,content_version_id,?,? FROM quest_definitions WHERE code=?")
+                .params(UUID.randomUUID(),u.player,i,done,done,QUEST).update();
+        assertThat(u.write("/quests/"+QUEST+"/accept","sixth",null,409).path("code").asText()).isEqualTo("QUEST_DAILY_LIMIT");
+        // 네 번째까지는 받을 수 있다
+        db.sql("DELETE FROM quest_runs WHERE player_id=? AND attempt_no=5").param(u.player).update();
+        u.write("/quests/"+QUEST+"/accept","fifth",null,201);
     }
 }

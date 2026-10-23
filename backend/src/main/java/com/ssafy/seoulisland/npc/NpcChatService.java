@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -148,7 +149,7 @@ public class NpcChatService {
         }
         NpcMemoryStore.Memory memory = memories.load(me.playerId(), npcCode);
         String now = scene.describe(npcCode, req.clock(), stage.population(), clock.instant());
-        messages.add(new Message("user", now + " " + NpcPersonas.userLine(player, context(memory), message)));
+        messages.add(new Message("user", now + " " + NpcPersonas.userLine(player, context(memory, message), message)));
 
         // 형식이 틀리거나 한자 · 영어 낱말이 섞이면 한 번만 다시 묻는다. 연결 실패는 다시 묻지 않는다 (대기 시간이 두 배가 됨)
         for (int attempt = 1; ; attempt++) {
@@ -227,14 +228,15 @@ public class NpcChatService {
     }
 
     /**
-     * 만남 정보 · 기억 → "3번째 만남 · 마지막 대화 어제 · 네 기억: A / B".
+     * 만남 정보 · 기억 → "3번째 만남 · 마지막 대화 어제 · 네 기억: A / B". 기억은 이번 말과 이어지는 것만 ({@link #relevant}).
      * 30분 안에 다시 말하면 같은 만남 ("지금 이야기 중"), 더 쉬었다 오면 새 만남 (NpcMemories 도 같은 기준으로 센다)
      */
-    String context(NpcMemoryStore.Memory m) {
+    String context(NpcMemoryStore.Memory m, String message) {
         if (m.talks() == 0 || m.lastTalkedAt() == null) {
             return "처음 만남";
         }
-        String facts = m.facts().isEmpty() ? "" : " · 네 기억: " + String.join(" / ", m.facts());
+        List<String> related = relevant(m.facts(), message);
+        String facts = related.isEmpty() ? "" : " · 네 기억: " + String.join(" / ", related);
         if (m.lastTalkedAt().isAfter(clock.instant().minus(NpcMemoryStore.SAME_MEETING))) {
             return (m.talks() == 1 ? "처음 만남" : m.talks() + "번째 만남") + " · 지금 이야기 중" + facts;
         }
@@ -243,11 +245,42 @@ public class NpcChatService {
         return (m.talks() + 1) + "번째 만남 · 마지막 대화 " + ago + facts;
     }
 
+    /** 인사 (오랜만에 만나 기억을 꺼내기 좋은 때) */
+    static final Pattern GREETING = Pattern.compile("안녕|반가|오랜만|잘 지냈|나 왔|하이|ㅎㅇ|hi|hello", Pattern.CASE_INSENSITIVE);
+    /** 기억 낱말 끝의 조사 · 어미 (앞 두 글자를 비교하기 전에 뗀다) */
+    private static final Pattern ENDING = Pattern.compile("(에서|으로|이랑|다고|라고|을|를|이|가|은|는|에|로|와|과|도|랑|고)$");
+    /** 낱말이 겹쳐도 같은 이야기라고 보기 어려운 앞 두 글자 */
+    private static final List<String> COMMON = List.of("했음", "했다", "한다", "있다", "없다", "좋아", "싫어", "간다", "말했");
+
+    /**
+     * 이번 말과 이어지는 기억만 고른다. qwen3 8B 는 "어울릴 때만 꺼내"를 못 지키고 날씨를 물어도 기억(배고프다 등)을 끌어왔다
+     * (평가 8번 중 8번). 그래서 인사면 기억을 다 주고, 아니면 기억 낱말(조사 뗀 앞 두 글자)이 이번 말에 들어 있는 것만 준다.
+     */
+    static List<String> relevant(List<String> facts, String message) {
+        if (facts.isEmpty() || message == null) {
+            return List.of();
+        }
+        if (GREETING.matcher(message).find()) {
+            return facts;
+        }
+        return facts.stream().filter(fact -> Arrays.stream(fact.split("\\s+"))
+                .map(word -> ENDING.matcher(word).replaceFirst(""))
+                .filter(stem -> stem.length() >= 2)
+                .map(stem -> stem.substring(0, 2))
+                .anyMatch(head -> !COMMON.contains(head) && message.contains(head))).toList();
+    }
+
     /** 기억할 사실 검사: 한 줄 · 40자 이하 · 다른 글자 없음. 아니면 버린다 (대답은 그대로) */
     static String fact(String memory) {
         String f = clean(memory);
-        return f.length() > MAX_FACT || FOREIGN.matcher(f).find() ? "" : f;
+        return f.length() > MAX_FACT || FOREIGN.matcher(f).find() || SMALL_TALK.matcher(f).find() ? "" : f;
     }
+
+    /**
+     * 기억이 아니라 대화 자체를 적은 것 ("날씨를 말했음" · "랑이에 대해 물어봤음" · "2일 전에 대화했음"). 평가에서 42번 중 5번 나와
+     * 규칙만으로는 못 막아서 버린다. 상대의 자기 이야기("시험을 망쳤다고 했음")는 '~다고 했음'이라 걸리지 않는다
+     */
+    static final Pattern SMALL_TALK = Pattern.compile("물어|물었|대화했|대화를 했|말했음|이야기했음|이야기를 했음|얘기했음|인사|날씨");
 
     /** 모델 응답 검사: JSON 객체 · speech 1~160자 · 정해진 감정 · 행동만 (모르는 감정은 neutral, 모르는 행동은 none) */
     Said parse(String npcCode, String raw) {

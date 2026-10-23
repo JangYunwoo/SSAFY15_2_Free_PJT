@@ -9,6 +9,8 @@ import { randomId } from '../lib/secureCrypto.js';
 //  서울섬 도로 레이스 진행 (16단계 · engine 연결부)
 //  - 코스 출발점마다 깃발 · 바닥 고리. 차를 탄 채 출발점 가까이 오면 "레이스 시작 (E)"
 //  - 시작: 출발 자세로 차를 세우고 3초 카운트다운(입력 잠금) → RoadRaceJudge 로 판정 → 다음 체크포인트 고리 표시
+//    회원은 카운트다운을 시작할 때 서버에 출발 티켓을 남김 (POST /road-races/start). 결과는 이 티켓이 있는 판만 저장·보상
+//    (서버는 출발 뒤 지난 시간 − 카운트다운 3초 − 여유 ≤ 달린 시간 ≤ 지난 시간 + 여유 인지 봄)
 //  - 끝(완주 · 시간 초과 · 순간이동 · 포기): 회원은 POST /api/v1/road-races (raceId·Idempotency-Key 재시도 동일),
 //    손님은 이번 접속에서만 같은 공식으로 보상. 결과는 ui.roadRaceResult (보상 · 최고 기록 · 다음 차까지)
 // ============================================================
@@ -30,7 +32,7 @@ export function requestBody(rec, result, modelCode) {
 }
 
 export class RoadRaces {
-  // deps: { world, car, ui, toast, sfx, api(submit), member(), modelCode(), guestReward(n), onCoins(balance) }
+  // deps: { world, car, ui, toast, sfx, api(start · submit), member(), modelCode(), guestReward(n), onCoins(balance) }
   constructor(deps) {
     this.d = deps; this.state = null; this.courses = new Map();
     const scene = deps.world.scene;
@@ -74,10 +76,19 @@ export class RoadRaces {
     car.pos.set(course.start.x, 0, course.start.z); car.heading = course.start.heading; car.v = 0; car.sync(0);
     this.state = { course, phase: 'countdown', cd: ROAD_RACE_RULES.countdown, judge: new RoadRaceJudge(course), rec: { raceId: uuid(), key: uuid() }, warn: '', warnT: 0 };
     this.d.ui.set({ roadRaceResult: null });
+    this.ticket(this.state.rec, course.def.id);
     this.say(`${CLASS_NAME[course.def.favored] ?? course.def.favored}가 유리한 코스${course.def.turbo === false ? ' · 도심이라 터보 금지' : ''}`); this.state.warnT = 4;
     this.d.sfx?.click?.();
     this.publish();
     return true;
+  }
+
+  // 회원: 서버에 출발 기록 (카운트다운 시작과 같은 때). 실패해도 경기는 그대로 · 결과를 보내기 전에 한 번 더 시도
+  ticket(rec, courseId) {
+    if (!this.d.member?.() || !this.d.api?.start) return null;
+    rec.courseId = courseId;
+    rec.started = this.d.api.start({ raceId: rec.raceId, courseId }).then(() => true, () => false);
+    return rec.started;
   }
 
   update(dt, pos) {
@@ -151,6 +162,8 @@ export class RoadRaces {
     this.d.ui.set({ roadRaceResult: view });
     const send = async (tries = 0) => {
       try {
+        // 출발 기록이 아직 안 끝났으면 기다림 · 못 남겼으면(네트워크) 지금 한 번 더 (늦게 남기면 서버가 시간이 안 맞는다고 거절할 수 있음)
+        if (tries === 0 && rec.started && !(await rec.started) && this.d.api.start) await this.d.api.start({ raceId: rec.raceId, courseId: rec.courseId }).catch(() => null);
         const res = await this.d.api.submit(body, rec.key);
         this.d.onCoins?.(res.reward.totalCoins);
         this.d.ui.set({ roadRaceResult: { ...view, state: 'saved', reward: res.reward.awardedCoins, best: res.records.bestTime, newBest: res.records.newBest, replay: res.replay } });

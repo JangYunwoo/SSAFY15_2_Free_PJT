@@ -14,6 +14,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,8 @@ import com.ssafy.seoulisland.support.CustomizationFixtures;
 import com.ssafy.seoulisland.support.CustomizationFixtures.Player;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 import com.ssafy.seoulisland.support.S3MockInitializer;
+
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 12단계: 디자인 사용권 거래. 지켜야 할 것: 차 소유권은 안 움직인다, 산 디자인은 판 뒤 원본이 바뀌어도 그대로다,
@@ -212,6 +215,90 @@ class DesignMarketApiTest {
                 buyer.id())).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("목록의 전체 데이터는 판 사람 · 산 사람만 본다: 다른 사람은 색 · 마감 미리보기만 (그대로 저장해 공짜로 쓰지 못하게)")
+    void 목록_데이터_가림() {
+        Player seller = fx().newPlayer();
+        Player buyer = third();
+        Player outsider = fx().newPlayer();
+        String car = fx().baseVehicle(seller);
+        String color = randomColor();
+        String listing = list(seller, preset(seller, car, "가림", design(car, color)), 100);
+
+        Map<String, Object> seen = find(fx().get(outsider, "/api/v1/design-listings"), listing);
+        assertThat(seen).doesNotContainKey("data");
+        assertThat(asMap(seen.get("preview"))).containsEntry("bodyColor", "#C61E32").containsEntry("secondaryColor", color)
+                .containsEntry("finish", "glossy").doesNotContainKey("decals");
+        assertThat(asMap(find(fx().get(seller, "/api/v1/design-listings"), listing).get("data"))).containsKey("decals");
+
+        assertThat(fx().call(buyer, "POST", "/api/v1/design-listings/" + listing + "/purchase", null, key()).status()).isEqualTo(201);
+        Map<String, Object> licensed = find(fx().get(buyer, "/api/v1/design-listings"), listing);
+        assertThat(licensed.get("licensed")).isEqualTo(true);
+        assertThat(asMap(licensed.get("data"))).containsEntry("secondaryColor", color).containsKey("decals");
+        assertThat(find(fx().get(outsider, "/api/v1/design-listings"), listing)).as("산 뒤에도 남에게는 그대로 가림").doesNotContainKey("data");
+    }
+
+    @Test
+    @DisplayName("산 디자인을 내 차로 옮겨 새로 저장해도 · 그 복사본을 남이 올려도 팔 수 없다. 새로 만든 디자인은 판다")
+    void 복사본_재판매_거절() {
+        Player seller = fx().newPlayer();
+        Player buyer = third();
+        Player other = fx().newPlayer();
+        String sellerCar = fx().baseVehicle(seller);
+        String buyerCar = fx().baseVehicle(buyer);
+        String otherCar = fx().baseVehicle(other);
+        String color = randomColor();
+        String listing = list(seller, preset(seller, sellerCar, "원본", design(sellerCar, color)), 100);
+        assertThat(fx().call(buyer, "POST", "/api/v1/design-listings/" + listing + "/purchase", null, key()).status()).isEqualTo(201);
+
+        // 산 사람: 사용권 데이터를 내 차 id 로 바꿔 새 preset 으로 저장 (license_id 가 안 달린다). 출처를 바꾸고 스티커를 아주 조금 옮겨도
+        Map<String, Object> copied = new LinkedHashMap<>(asMap(fx().get(buyer, "/api/v1/me/design-licenses").list("items").stream()
+                .map(DesignMarketApiTest::asMap).findFirst().orElseThrow().get("data")));
+        copied.put("vehicleAssetId", buyerCar);
+        copied.put("source", "mixed");
+        List<Object> decals = new ArrayList<>();
+        for (Object o : (List<?>) copied.get("decals")) {
+            Map<String, Object> decal = new LinkedHashMap<>(asMap(o));
+            decal.put("x", ((Number) decal.get("x")).doubleValue() + 0.001);
+            decals.add(decal);
+        }
+        copied.put("decals", decals);
+        String copy = preset(buyer, buyerCar, "내 것인 척", copied);
+        Res resell = fx().call(buyer, "POST", "/api/v1/design-listings", Map.of("customizationId", copy, "price", 50), key());
+        assertThat(resell.code()).as(resell.body().toString()).isEqualTo("DESIGN_NOT_SELLABLE");
+
+        // 산 사람이 건네준 똑같은 디자인을 다른 사람이 올린다 → 판매 중이라 거절, 판매를 멈춰도 팔린 디자인이라 거절
+        String handed = preset(other, otherCar, "받은 것", design(otherCar, color));
+        assertThat(fx().call(other, "POST", "/api/v1/design-listings", Map.of("customizationId", handed, "price", 50), key()).code())
+                .isEqualTo("DESIGN_NOT_SELLABLE");
+        assertThat(fx().call(seller, "DELETE", "/api/v1/design-listings/" + listing, null, null).body().get("status")).isEqualTo("STOPPED");
+        assertThat(fx().call(other, "POST", "/api/v1/design-listings", Map.of("customizationId", handed, "price", 50), key()).code())
+                .isEqualTo("DESIGN_NOT_SELLABLE");
+        assertThat(count("SELECT count(*) FROM design_listings WHERE seller_player_id IN (?::uuid, ?::uuid)", buyer.id(), other.id()))
+                .isZero();
+
+        // 새로 만든 디자인은 판다 (산 사람도, 다른 사람도). 판 사람은 같은 디자인을 다시 올릴 수 있다
+        list(other, preset(other, otherCar, "새 디자인", design(otherCar, randomColor())), 50);
+        list(buyer, preset(buyer, buyerCar, "내 디자인", design(buyerCar, randomColor())), 50);
+        list(seller, preset(seller, sellerCar, "원본 다시", design(sellerCar, color)), 80);
+    }
+
+    @Test
+    @DisplayName("디자인 지문은 차 id · 템플릿 · 출처와 상관없고, 색 · 마감 · 스티커가 바뀌면 달라진다")
+    void 디자인_지문() {
+        JsonMapper mapper = JsonMapper.builder().build();
+        Map<String, Object> a = design("00000000-0000-0000-0000-000000000001", "#123456");
+        Map<String, Object> b = design("00000000-0000-0000-0000-000000000002", "#123456");
+        b.put("source", "image");
+        b.put("templateVersion", 2);
+        String fa = DesignMarketService.designSha256(mapper.valueToTree(a));
+        assertThat(DesignMarketService.designSha256(mapper.valueToTree(b))).isEqualTo(fa);
+        b.put("finish", "matte");
+        assertThat(DesignMarketService.designSha256(mapper.valueToTree(b))).isNotEqualTo(fa);
+        assertThat(DesignMarketService.designSha256(mapper.valueToTree(design("00000000-0000-0000-0000-000000000001", "#123457"))))
+                .isNotEqualTo(fa);
+    }
+
     // --- 도움 ----------------------------------------------------------------
 
     private Player third() {
@@ -220,10 +307,31 @@ class DesignMarketApiTest {
         return p;
     }
 
+    /** 테스트마다 다른 디자인 (똑같은 디자인은 남이 팔고 있으면 못 올리므로 보조색을 무작위로) */
     private String preset(Player p, String car, String name) {
-        Res res = fx().call(p, "POST", "/api/v1/customizations", Map.of("vehicleAssetId", car, "name", name, "data", data(car)), key());
+        return preset(p, car, name, design(car, randomColor()));
+    }
+
+    private String preset(Player p, String car, String name, Map<String, Object> data) {
+        Res res = fx().call(p, "POST", "/api/v1/customizations", Map.of("vehicleAssetId", car, "name", name, "data", data), key());
         assertThat(res.status()).as(res.body().toString()).isEqualTo(201);
         return (String) res.body().get("customizationId");
+    }
+
+    private String list(Player seller, String preset, long price) {
+        Res listed = fx().call(seller, "POST", "/api/v1/design-listings", Map.of("customizationId", preset, "price", price), key());
+        assertThat(listed.status()).as(listed.body().toString()).isEqualTo(201);
+        return (String) listed.body().get("listingId");
+    }
+
+    private static Map<String, Object> design(String car, String secondaryColor) {
+        Map<String, Object> d = new LinkedHashMap<>(data(car));
+        d.put("secondaryColor", secondaryColor);
+        return d;
+    }
+
+    private static String randomColor() {
+        return String.format("#%06X", ThreadLocalRandom.current().nextInt(0x1000000));
     }
 
     private void coins(Player p, long amount) {

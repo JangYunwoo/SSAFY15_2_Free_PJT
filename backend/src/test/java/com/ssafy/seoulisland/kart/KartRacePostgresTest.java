@@ -63,7 +63,7 @@ class KartRacePostgresTest {
     }
 
     List<KartRaceResponse> race(IntFunction<String> keyOf, KartRaceRequest req) throws Exception {
-        KartTickets.issue(db, player, req.raceId(), req.trackId(), req.mode().name());
+        KartTickets.issue(db, player, req.raceId(), req.trackId(), req.mode().name(), req.finishTime());
         ExecutorService pool = Executors.newFixedThreadPool(THREADS);
         CountDownLatch ready = new CountDownLatch(THREADS), go = new CountDownLatch(1);
         try {

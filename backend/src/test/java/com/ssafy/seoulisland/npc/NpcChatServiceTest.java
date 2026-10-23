@@ -132,6 +132,20 @@ class NpcChatServiceTest {
         return new ChatRequest(text, List.of());
     }
 
+    @org.junit.jupiter.api.Test
+    @org.junit.jupiter.api.DisplayName("기억은 인사하거나 그 이야기를 꺼냈을 때만 넘긴다 (상관없는 말에 기억을 끌어오지 않게)")
+    void onlyRelatedMemories() {
+        List<String> facts = List.of("배고프다고 했음", "고양이 나비를 키운다고 했음", "다음 주에 이사 간다고 했음");
+        assertThat(NpcChatService.relevant(facts, "안녕 랑이야")).isEqualTo(facts);
+        assertThat(NpcChatService.relevant(facts, "오랜만이야!")).isEqualTo(facts);
+        assertThat(NpcChatService.relevant(facts, "오늘 날씨 어때?")).isEmpty();
+        assertThat(NpcChatService.relevant(facts, "광장에 사람 많아?")).isEmpty();
+        assertThat(NpcChatService.relevant(facts, "나 배고파 죽겠어")).containsExactly("배고프다고 했음");
+        assertThat(NpcChatService.relevant(facts, "나비가 요즘 밥을 안 먹어")).containsExactly("고양이 나비를 키운다고 했음");
+        assertThat(NpcChatService.relevant(facts, "이사 준비 힘들다")).containsExactly("다음 주에 이사 간다고 했음");
+        assertThat(NpcChatService.relevant(List.of(), "안녕")).isEmpty();
+    }
+
     @Test
     @DisplayName("김싸피 성격과 규칙을 system 으로, 말투 예시 · 최근 대화 · 이번 말(이름 붙여서)을 차례로 보낸다")
     void sendsPersonaHistoryAndMessage() {
@@ -283,6 +297,11 @@ class NpcChatServiceTest {
         assertThat(NpcChatService.fact("가".repeat(41))).isEmpty();
         assertThat(NpcChatService.fact("시험 ok 했음")).isEmpty();
         assertThat(NpcChatService.fact("  고양이를\n키운다고 했음 ")).isEqualTo("고양이를 키운다고 했음");
+        // 대화 자체를 적은 건 기억이 아니다
+        assertThat(NpcChatService.fact("지민이 오늘 날씨를 말했음")).isEmpty();
+        assertThat(NpcChatService.fact("랑이에 대해 물어봤음")).isEmpty();
+        assertThat(NpcChatService.fact("지민과 2일 전에 대화했음")).isEmpty();
+        assertThat(NpcChatService.fact("시험을 망쳤다고 했음")).isEqualTo("시험을 망쳤다고 했음");
 
         FakeMemory memory = new FakeMemory();
         memory.broken = true;

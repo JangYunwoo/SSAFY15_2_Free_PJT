@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
+import com.ssafy.seoulisland.island.IslandPositions;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -26,13 +27,27 @@ public class QuestService {
     private final long minInterval;
     private final BusinessOperations operations;
     private final Clock clock;
-    /** 클라이언트 좌표 반올림·한 프레임 이동 오차 허용치 (월드 단위). */
-    private static final double POSITION_SLACK=0.5;
+    private final IslandPositions positions;
+    /**
+     * 섬 위치 허용치 (월드 단위). 서버가 가진 위치는 브라우저가 0.1초마다 보낸 마지막 값이라
+     * 달리거나 차를 타고 지나가며 누른 순간과 몇 칸 어긋날 수 있다.
+     */
+    static final double POSITION_SLACK=4.0;
+    /** 과일을 주울 수 있는 거리 (frontend quest.js 과일 interactable r 과 같다). */
+    static final double FRUIT_PICK_RADIUS=1.2;
 
     public QuestService(JdbcClient db, JsonMapper json, BusinessOperations operations, @Value("${app.collection.min-interval-ms:300}") long minInterval,
-            ObjectProvider<Clock> clocks) {
+            ObjectProvider<Clock> clocks, IslandPositions positions) {
         this.db=db; this.json=json; this.operations=operations; this.minInterval=minInterval;
         this.clock=clocks.getIfAvailable(Clock::systemUTC);
+        this.positions=positions;
+    }
+
+    /** 서버가 섬 WebSocket 으로 받아 둔 지금 바깥 위치. 섬에 없거나 건물 안이면 거절한다 (요청 본문 좌표는 믿지 않음). */
+    private double[] islandPosition(UUID player, String what) {
+        double[] at=positions.outdoorPositionOf(player);
+        if (at==null) throw new ApiProblem(409,"NOT_ON_ISLAND","섬에 접속해 바깥에 있을 때만 "+what+" 수 있어요. 연결을 확인하고 다시 시도해 주세요.");
+        return at;
     }
 
     /** frontend net.islandMinutes 와 같은 섬 시계: 실제 7초 = 게임 10분, 서버 시각 기준. */
@@ -221,7 +236,7 @@ public class QuestService {
             int cooldown=policy.path("cooldownSeconds").asInt(0);
             if(cooldown>0 && db.sql("SELECT EXISTS(SELECT 1 FROM quest_runs WHERE player_id=? AND quest_definition_id=? AND claimed_at>?)")
                 .params(p,q.get("id"),java.sql.Timestamp.from(clock.instant().minusSeconds(cooldown))).query(Boolean.class).single())
-                throw new ApiProblem(409,"QUEST_COOLDOWN","완료 후 2분이 지나면 다시 받을 수 있어요.");
+                throw new ApiProblem(409,"QUEST_COOLDOWN","완료 후 "+(cooldown%60==0?cooldown/60+"분":cooldown+"초")+"이 지나면 다시 받을 수 있어요.");
             if (q.get("prerequisite_quest_id")!=null) {
                 boolean cleared=db.sql("SELECT EXISTS(SELECT 1 FROM quest_runs WHERE player_id=? AND quest_definition_id=? AND status='CLAIMED')")
                     .params(p,q.get("prerequisite_quest_id")).query(Boolean.class).single();
@@ -256,11 +271,15 @@ public class QuestService {
             JsonNode config=objective(r.get("quest_definition_id"));
             if (!"COLLECT_AND_DELIVER".equals(config.path("type").asText()) || !"FRUIT".equals(config.path("itemCode").asText()))
                 throw new ApiProblem(422,"WRONG_QUEST_TYPE","과일을 모으는 퀘스트가 아닙니다.");
-            var spawn=db.sql("SELECT *,floor(extract(epoch FROM clock_timestamp())/respawn_seconds)::bigint::text AS cycle FROM collectible_spawns WHERE id=? AND active=true")
+            var spawn=db.sql("SELECT *,(position->>'x')::float8 AS px,(position->>'z')::float8 AS pz,floor(extract(epoch FROM clock_timestamp())/respawn_seconds)::bigint::text AS cycle FROM collectible_spawns WHERE id=? AND active=true")
                 .param(spawnId).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional().orElseThrow(() -> new ApiProblem(404,"SPAWN_NOT_FOUND","활성 수집물을 찾을 수 없습니다."));
             UUID item=fruit();
             if (!item.equals(spawn.get("item_definition_id")))
                 throw new ApiProblem(422,"WRONG_ITEM","이 퀘스트에서 수집할 수 없는 아이템입니다.");
+            // 과일 옆에 있어야 줍는다: 서버가 아는 섬 위치 기준 (요청만으로 섬 어디서나 줍지 못하게)
+            double[] at=islandPosition(p,"과일을 주울");
+            if (Math.hypot(at[0]-((Number)spawn.get("px")).doubleValue(),at[1]-((Number)spawn.get("pz")).doubleValue())>FRUIT_PICK_RADIUS+POSITION_SLACK)
+                throw new ApiProblem(422,"SPAWN_TOO_FAR","과일 가까이 가서 주워 주세요.");
             boolean duplicate=db.sql("SELECT EXISTS(SELECT 1 FROM player_collect_events WHERE player_id=? AND spawn_id=? AND spawn_cycle_key=?)")
                 .params(p,spawnId,spawn.get("cycle")).query(Boolean.class).single();
             if (duplicate) throw new ApiProblem(409,"SPAWN_ALREADY_COLLECTED","이번 회차에 이미 수집한 과일입니다.");
@@ -282,7 +301,10 @@ public class QuestService {
         });
     }
 
-    /** VISIT 목표 도착 기록. 위치는 클라이언트 보고값이므로 지점 반경·밤 조건·실행 상태를 서버가 다시 확인한다. */
+    /**
+     * VISIT 목표 도착 기록. 지점 반경은 요청 본문 x,z 가 아니라 서버가 섬 WebSocket 으로 받아 둔 위치로 확인한다.
+     * 본문 x,z 는 예전 브라우저와의 호환 · 같은 키 재전송 구분용으로만 받는다. 밤 조건 · 실행 상태도 서버가 다시 확인한다.
+     */
     @Transactional
     public Result checkpoint(UUID account,UUID runId,String code,double x,double z,String key) {
         UUID p=player(account,true);
@@ -296,7 +318,8 @@ public class QuestService {
             var c=db.sql("SELECT id,label,(position->>'x')::float8 AS x,(position->>'z')::float8 AS z,radius::float8 AS radius,night_only FROM quest_checkpoints WHERE quest_definition_id=? AND code=?")
                 .params(r.get("quest_definition_id"),code).query(new org.springframework.jdbc.core.ColumnMapRowMapper()).optional()
                 .orElseThrow(() -> new ApiProblem(404,"CHECKPOINT_NOT_FOUND","이 퀘스트의 목표 장소가 아닙니다."));
-            double distance=Math.hypot(x-((Number)c.get("x")).doubleValue(),z-((Number)c.get("z")).doubleValue());
+            double[] at=islandPosition(p,"장소 도착을 기록할");
+            double distance=Math.hypot(at[0]-((Number)c.get("x")).doubleValue(),at[1]-((Number)c.get("z")).doubleValue());
             if (distance>((Number)c.get("radius")).doubleValue()+POSITION_SLACK)
                 throw new ApiProblem(422,"CHECKPOINT_TOO_FAR",c.get("label")+" 가까이 가야 기록돼요.");
             if (Boolean.TRUE.equals(c.get("night_only")) && !islandNight(clock.instant()))

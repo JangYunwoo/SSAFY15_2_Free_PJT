@@ -89,7 +89,7 @@ class RaceEventApiTest {
         m.put("difficulty", "NORMAL"); m.put("inputMode", "KEYBOARD"); m.put("finishRank", 1); m.put("finishTime", new BigDecimal(time));
         m.put("bestLapTime", new BigDecimal("20")); m.put("completedLaps", 3); m.put("checkpointCount", 24); m.put("driftCount", 0);
         m.put("boostCount", 0); m.put("offroadTime", 0); m.put("dnf", false);
-        KartTickets.issue(db, w.id(), UUID.fromString((String) m.get("raceId")), track, "TIME_ATTACK");
+        KartTickets.issue(db, w.id(), UUID.fromString((String) m.get("raceId")), track, "TIME_ATTACK", time);
         assertThat(send("POST", "/api/v1/kart-races", m, w.cookie(), UUID.randomUUID().toString()).status()).isEqualTo(200);
     }
 

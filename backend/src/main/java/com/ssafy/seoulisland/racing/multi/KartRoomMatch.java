@@ -168,7 +168,7 @@ final class KartRoomMatch {
         if (r == null || !r.active() || !"racing".equals(phase)) return null;
         if (seq <= r.lastSeq) return null; // 늦게 온 · 같은 순서 메시지
         r.lastSeq = seq;
-        if (!Double.isFinite(x) || !Double.isFinite(z) || !Double.isFinite(h)) return snap(r);
+        if (!Double.isFinite(x) || !Double.isFinite(z) || !Double.isFinite(h) || !Double.isFinite(v)) return snap(r); // NaN 속도는 abs 비교를 빠져나가 다른 사람에게 퍼진다
         double dt = Math.max(0, (now - Math.max(r.lastAt, startAt)) / 1000.0);
         double moved = Math.hypot(x - r.x, z - r.z), allowed = r.maxSpeed(track) * (dt + LATENCY_S) + SLACK_M;
         double[] pr = track.project(x, z, r.index);
