@@ -16,6 +16,7 @@ const KINDS = {
   LOAN_FORECLOSED: { icon: '🏦', tone: 'gray' },
   PROPERTY_INCOME_FULL: { icon: '🏠', tone: 'green' },
   DESIGN_REVIEWED: { icon: '🎨', tone: 'coral' },
+  ADMIN_NOTICE: { icon: '📢', tone: 'sky' },
 };
 const COINS = ['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT'];
 const why = (e) => (e?.status === 401 ? '로그인하면 볼 수 있어요' : e?.message || '불러오지 못했어요');
