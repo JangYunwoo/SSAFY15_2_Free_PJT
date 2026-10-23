@@ -63,7 +63,7 @@ export const LANDMARK_SITES = Object.freeze({
   clinic: { name: '압구정 로데오 (압구정 성형외과)', lon: 127.0400, lat: 37.5270, dx: 4, dz: 5.5 },
   boutique: { name: '성수동 (성수 편집샵)', lon: 127.0600, lat: 37.5445, dx: 5, dz: 9.5 },
   salon: { name: '홍대 (홍대 헤어살롱)', lon: 126.9245, lat: 37.5530, dx: 6, dz: 3 },
-  clawshop: { name: '홍대 (홍대 인형뽑기)', lon: 126.9215, lat: 37.5552, dx: -2.5, dz: -1.5 },
+  clawshop: { name: '홍대 (홍대 인형뽑기)', lon: 126.9215, lat: 37.5552, dx: -5, dz: -1.5 }, // 2호선 트램(합정→당산철교) 자리만큼 서쪽
   furniture: { name: '학동 가구거리 (논현 가구점)', lon: 127.0300, lat: 37.5160, dx: -2.5, dz: 4 },
   cafe_curve: { name: '성수 (스타벅스 커브 DT)', lon: 127.0560, lat: 37.5475, dx: 2.5, dz: -7.5 }, // 2호선 트램(뚝섬→한양대) 자리 비킴
   cafe_timber: { name: '은평 (스타벅스 팀버 DT)', lon: 126.9333, lat: 37.6355, dx: 7.5, dz: 6 },

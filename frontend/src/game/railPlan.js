@@ -379,7 +379,9 @@ export function railSupports(samples, pierRows = []) {
       }
     }
     else { const rows = Math.max(1, Math.min(PIER_ROWS_MAX, Math.floor((len * RAIL_STEP) / PIER_PITCH) - 1)); picks = Array.from({ length: rows }, (_, r) => run[Math.round(((r + 1) * len) / (rows + 1))]); }
-    for (const i of picks) {
+    for (let i of picks) {
+      // 샘플에 pierOk(둘레가 다 물인지)가 있으면 강가에 붙은 자리는 물 가운데 쪽 가장 가까운 괜찮은 샘플로 옮김
+      if (samples[i].pierOk === false) { const k0 = run.indexOf(i), dir = k0 < len / 2 ? 1 : -1; let k1 = k0; while (k1 >= 0 && k1 < len && samples[run[k1]].pierOk === false) k1 += dir; if (k1 < 0 || k1 >= len) continue; i = run[k1]; }
       const s = samples[i], k = run.indexOf(i);
       if (s.h <= 0.5 || s.over || Math.min(k, len - 1 - k) * RAIL_STEP < PIER_BANK_GAP + PIER_R) continue; // 강가에 붙으면 세우지 않음
       if (pillars.some((p) => p.han && Math.hypot(p.x - s.x, p.z - s.z) < PIER_PITCH)) continue;    // 앞 구간 기둥과 너무 가까움

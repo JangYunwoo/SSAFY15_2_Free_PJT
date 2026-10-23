@@ -13,7 +13,7 @@ import { STATIONS } from './subwayStations.js';
 import { railSupports } from './railPlan.js';
 import { TRAM_STEP as STEP, TRACK_OFFSET, RAIL_GAUGE, tramHeldByRace } from './tramPlan.js';
 import { bridgePierRows } from './bridgePiers.js';
-import { WORLD_SCALE } from './mapConst.js';
+import { WORLD_SCALE, T } from './mapConst.js';
 
 const GREEN = '#3cb44a', BED = '#eadfc8', SLEEPER = '#c99468', WOOD_DK = '#c99468', RAIL = '#8f969e', DECK = '#efe3cc', BRICK = '#d9946a';
 const CAR_GAP = 3.1;       // 열차 칸 사이
@@ -184,7 +184,9 @@ function buildTrackMeshes(world, S, paved) {
   const bedTop = (s) => (deck(s) ? s.h + 0.04 : 0.05);
   const add = (geom, color) => { const mesh = new THREE.Mesh(geom, toonMat({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); mesh.frustumCulled = false; scene.add(mesh); return mesh; };
   // 잔디 궤도: 자갈 바닥 (두 궤도를 함께) · 트램 다리: 상판 + 옆면 + 낮은 벽돌 난간
-  add(strip(S, 0, 2.3, bedTop, (s) => own(s) && !deck(s)), BED);
+  const wet = (s) => { const [tx, tz] = world.map.t(s.x, s.z); return world.map.inb(tx, tz) && world.map.tile[world.map.i(tx, tz)] === T.WATER; };
+  add(strip(S, 0, 2.3, bedTop, (s) => own(s) && !deck(s) && !wet(s)), BED);
+  add(strip(S, 0, 2.3, bedTop, (s) => own(s) && !deck(s) && wet(s)), DECK); // 개천 위는 낮은 나무 상판
   add(strip(S, 0, 2.6, bedTop, deck), DECK);
   for (const side of [-1, 1]) {
     const edge = side * 1.3, pos = [], idx = [];

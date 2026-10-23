@@ -13,7 +13,7 @@
 import { geo, NX, NZ, HX, HZ, T, WK, ZN } from './mapConst.js';
 import { segDist, rasterizeRoad } from './roadData.js';
 import { selfCrossings, surfacesNearSample } from './railPlan.js';
-import { BRIDGE_H } from './bridgePiers.js';
+import { BRIDGE_H, PIER_R, PIER_BANK_GAP } from './bridgePiers.js';
 import { RESIDENCES, residenceLotBounds } from '../data/residences.js';
 
 export const TRAM_STEP = 0.5;      // 샘플 간격 (칸)
@@ -22,9 +22,12 @@ export const RAIL_GAUGE = 0.34;    // 궤도 한 줄의 레일 두 가닥 사이
 const NEAR_R = 4.5, SHORT_GRASS = 6, SHORT_ROAD = 8, ANCHOR = 8, DETOUR = 1.5, MAX_DEV = 2.5; // 칸 · ANCHOR 는 샘플 수 · MAX_DEV: 붙은 도로가 실제 경로에서 떨어진 만큼보다 더 벗어나는 한도
 const EXP_HIT = 2.5, EXP_CLEAR = 3.6;  // 고속도로 중심선에서 이 안이면 고속도로 위 · 잔디 궤도는 이만큼 비켜 놓음
 const BRIDGE_GAP = 3, TRAM_HALF = 1.2; // 한강 도로 다리 상판과 트램 다리 사이 · 트램 다리 반폭
-const BANK = 10, RAMP = 10;            // 한강 물 앞뒤로 다리 높이 유지 · 비탈 (샘플 수)
+const BANK = 10, RAMP = 10, MIN_RAMP = 5; // 한강 물 앞뒤로 다리 높이 유지 · 비탈 · 차도 앞이라 줄인 비탈의 최소 (샘플 수)
+const EASE = 24;                       // 비탈 밖 땅 위에서 트램 다리 자리(한강 도로 다리 옆으로 비킨 만큼)로 천천히 옮겨 가는 길이 (샘플 수)
 const STOP_R = 14;                     // 정류장: 실제 역에서 이 안의 경로 옆
+const STOP_BEND = 0.35;                // 정류장 자리: 앞뒤 3칸 사이 방향이 이보다 덜 꺾인 곳 (라디안, 약 20°)
 const CURVE_STEP = 1.5;                // 모서리를 둥글게 할 때 점 간격 (클수록 굽이가 완만)
+const FAIR = 4, FAIR_ITER = 6;          // 마지막 다듬기: 앞뒤 샘플 수 · 되풀이 횟수
 const GRASS_PUSH = 9;                  // 잔디 궤도가 부지·물·고속도로에서 옆으로 비키는 최대 거리 (칸, 코엑스처럼 큰 부지도 돌아가게)
 
 const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -176,6 +179,12 @@ export function planTram(m, roads, src, stops) {
   for (const r of runsOf()) if (r.c === 'han') for (let k = -BANK; k < r.len + BANK; k++) bridgeCore[(r.i + k + n) % n] = 1;
   for (let i = 0; i < n; i++) if (bridgeCore[i]) cls[i] = 'bridge';
   for (const r of runsOf()) if (r.c === 'bridge') for (const [a, b] of [[r.i - RAMP, r.i], [r.i + r.len, r.i + r.len + RAMP]]) for (let k = a; k < b; k++) cls[(k + n) % n] = 'bridge';
+  // 비탈 밖 땅 위 이음(EASE, 높이 0): 잔디 구간과 짧은 도로 토막(SHORT_ROAD×2 미만)만 · 긴 도로 구간은 그대로 도로 위
+  const runAt = new Map(); for (const r of runsOf()) for (let k = 0; k < r.len; k++) runAt.set((r.i + k) % n, r);
+  for (const r of runsOf()) if (r.c === 'bridge') for (const [a, b] of [[r.i - EASE, r.i], [r.i + r.len, r.i + r.len + EASE]]) for (let k = a; k < b; k++) {
+    const q = (k + n) % n, run = runAt.get(q);
+    if (run.c === 'grass' || (run.c === 'road' && run.len * TRAM_STEP < SHORT_ROAD * 2)) cls[q] = 'bridge';
+  }
 
   // 2) 구간마다 모양
   const report = { roadRuns: 0, detourToGrass: [], shifted: 0 };
@@ -277,6 +286,24 @@ export function planTram(m, roads, src, stops) {
     pushGrass(smooth, (p) => p.conv);
     smooth = cutLoops(resample(smooth, TRAM_STEP));
   }
+  // 마지막 다듬기: 잔디 궤도의 급한 꺾임(비킨 토막 끝·건널목 앞뒤)을 앞뒤 FAIR 샘플 평균으로 펴기 · 도로 위·트램 다리는 그대로
+  //  편 자리가 부지 등에 닿으면 그 점은 그대로 둠
+  // 도로를 잠깐 스치는 짧은 도로 토막(SHORT_ROAD 칸 미만)은 잔디 궤도로 → 아래에서 펴서 비스듬히 곧게 건넘 (도로 중심선 꺾임을 따라 지그재그 하지 않게)
+  { const M = smooth.length; let s0 = smooth.findIndex((p) => p[2] !== 'road');
+    if (s0 >= 0) for (let n = 0; n < M;) { const a = (s0 + n) % M; if (smooth[a][2] !== 'road') { n++; continue; } let L = 0; while (L < M && smooth[(a + L) % M][2] === 'road') L++; n += L; if (L * TRAM_STEP < SHORT_ROAD) for (let k = 0; k < L; k++) smooth[(a + k) % M][2] = 'grass'; } }
+  const fairable = (p) => p[2] === 'grass';
+  for (let it = 0; it < FAIR_ITER; it++) {
+    const M = smooth.length, next = smooth.map((p) => p.slice());
+    for (let i = 0; i < M; i++) {
+      if (!fairable(smooth[i])) continue;
+      let sx = 0, sz = 0, c = 0;
+      for (let d = -FAIR; d <= FAIR; d++) { const q = smooth[(i + d + M) % M]; sx += q[0]; sz += q[1]; c++; }
+      const x = sx / c, z = sz / c, a = smooth[(i - 3 + M) % M], b = smooth[(i + 3) % M], L = len(a, b) || 1, nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
+      if (!grassBad(x, z, nx, nz) || grassBad(smooth[i][0], smooth[i][1], nx, nz)) { next[i][0] = x; next[i][1] = z; }
+    }
+    smooth = next;
+  }
+  smooth = cutLoops(resample(smooth, TRAM_STEP));
   offRoad(smooth);
   const N = smooth.length;
   const roadMask = new Uint8Array(NX * NZ); for (const r of roads) for (const k of rasterizeRoad(r)) roadMask[k] = 1;
@@ -287,14 +314,21 @@ export function planTram(m, roads, src, stops) {
   // 5) 높이: 트램 다리는 한강 물 앞뒤 BANK 샘플까지 BRIDGE_H, 그 밖 RAMP 샘플 비탈
   const core = samples.map((s) => s.han);
   for (let i = 0; i < N; i++) if (samples[i].han) for (let d = -BANK; d <= BANK; d++) core[(i + d + N) % N] = true;
+  // 비탈이 차도를 어중간한 높이로 덮지 않게: 다리 끝에서 바깥으로 차도 칸(레일 자리 포함)이 나오기 전까지만 비탈 (짧아도 MIN_RAMP 샘플)
+  const onRoadMask = (s) => [0, TRACK_OFFSET + RAIL_GAUGE, -TRACK_OFFSET - RAIL_GAUGE].some((o) => roadMask[tileOf(s.x + s.tz * o, s.z - s.tx * o)]);
+  const rampLen = (edge, dir) => { let c = 0; while (c <= RAMP && !onRoadMask(samples[(edge + dir * (c + 1) + N) % N])) c++; return Math.max(MIN_RAMP, Math.min(RAMP, c - 1)); };
   for (let i = 0; i < N; i++) {
     if (samples[i].kind !== 'bridge') continue;
-    let best = Infinity;
-    for (let d = 0; d <= RAMP + 1 && best === Infinity; d++) if (core[(i + d) % N] || core[(i - d + N) % N]) best = d;
-    const u = best === Infinity ? 0 : Math.max(0, 1 - best / (RAMP + 1));
+    let best = Infinity, dir = 0;
+    for (let d = 0; d <= RAMP + 1 && best === Infinity; d++) { if (core[(i + d) % N]) { best = d; dir = -1; } else if (core[(i - d + N) % N]) { best = d; dir = 1; } }
+    const R = best === Infinity || !best ? RAMP : rampLen((i - dir * best + N) % N, dir);
+    const u = best === Infinity ? 0 : Math.max(0, 1 - best / (R + 1));
     samples[i].h = core[i] ? BRIDGE_H : BRIDGE_H * u * u * (3 - 2 * u);
   }
   for (const s of samples) s.over = s.h > 0.5 && surfacesNearSample(m, s, 2.2).length > 0; // 다리 밑 길(강변도로 등)에는 기둥 없음
+  // 한강 위 교각을 세워도 되는 자리: 둘레 PIER_BANK_GAP + PIER_R 안이 모두 물 (강가가 비스듬해도 강가에 붙지 않게 · railSupports 가 봄)
+  const wetTile = (x, z) => { const k = tileOf(x, z); return k >= 0 && (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE); };
+  for (const s of samples) if (s.han) s.pierOk = Array.from({ length: 16 }, (_, a) => (a / 16) * Math.PI * 2).every((g) => wetTile(s.x + Math.cos(g) * (PIER_BANK_GAP + PIER_R), s.z + Math.sin(g) * (PIER_BANK_GAP + PIER_R)));
   // 6) 정류장: 실제 역에서 가장 가까운 땅 높이 샘플 옆 길가 (도로 칸·부지·물·주거 단지가 아닌 쪽)
   const free = (x, z) => { const k = tileOf(x, z); return k >= 0 && !roadMask[k] && !site(k) && m.tile[k] !== T.WATER && m.tile[k] !== T.BRIDGE && !inLot(x, z); };
   const halfAt = (i) => { const s = samples[i]; if (s.kind !== 'road') return 1.05; const q = nearestSeg(G.segs, s.x, s.z); return q.s.road.halfWidth; };
@@ -304,9 +338,12 @@ export function planTram(m, roads, src, stops) {
     const order = samples.map((s, i) => [Math.hypot(s.x - cx, s.z - cz), i]).filter(([d, i]) => d <= STOP_R && samples[i].h < 0.1).sort((p, q) => (samples[p[1]].kind === 'road' ? 0 : 1) - (samples[q[1]].kind === 'road' ? 0 : 1) || p[0] - q[0]);
     for (const [, i] of order) {
       const s = samples[i], nx = -s.tz, nz = s.tx, off = halfAt(i) + 0.55;
+      const a = samples[(i - 6 + N) % N], b = samples[(i + 6) % N];
+      if (a.tx * b.tx + a.tz * b.tz < Math.cos(STOP_BEND)) continue; // 굽은 곳 말고 곧은 곳에 (승강장이 선로에 걸치지 않게)
       for (const side of [1, -1]) {
         const px = s.x + nx * off * side, pz = s.z + nz * off * side;
         if (![-2, -1, 0, 1, 2].every((t) => free(px + s.tx * t, pz + s.tz * t) && free(px + s.tx * t + nx * side * 0.4, pz + s.tz * t + nz * side * 0.4))) continue;
+        if (![-2, 0, 2].every((t) => { for (let d = -14; d <= 14; d++) { const q = samples[(i + d + N) % N]; if (Math.hypot(q.x - px - s.tx * t, q.z - pz - s.tz * t) < off - 0.05) return false; } return true; })) continue; // 승강장이 옆 선로에 걸치지 않음
         return { ...st, x: cx, z: cz, sample: i, side, platformX: px, platformZ: pz, exitX: px + nx * side * 0.7, exitZ: pz + nz * side * 0.7 };
       }
     }

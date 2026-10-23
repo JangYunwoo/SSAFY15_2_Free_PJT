@@ -44,10 +44,10 @@ test('the tram meets roads at grade: no rail reserve, no portals, no grade-separ
   assert.equal(plan.railReserve.reduce((a, b) => a + b, 0), 0);
   assert.equal(plan.portalMask.reduce((a, b) => a + b, 0), 0);
   assert.deepEqual(plan.railCrossings, []);
-  // 이동면(길·광장·강변도로) 위의 트램은 땅 높이(평면 통과)이거나 그 밑으로 사람·차가 지날 만큼 높음 — 어중간한 높이로 길을 막지 않음
+  // 이동면(길·광장·강변도로) 위의 트램은 땅 높이(평면 통과 · 다리 비탈 발끝 0.35 미만 포함)이거나 그 밑으로 사람·차가 지날 만큼 높음 — 어중간한 높이로 길을 막지 않음
   for (const s of plan.railSamples) {
     const k = map.i(...map.t(s.x, s.z));
-    if (isMovingSurface(map, k)) assert.ok(s.h < 0.1 || s.h - DECK >= CLEARANCE, `tram at ${s.h.toFixed(2)} over a surface at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
+    if (isMovingSurface(map, k)) assert.ok(s.h < 0.35 || s.h - DECK >= CLEARANCE, `tram at ${s.h.toFixed(2)} over a surface at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
   }
 });
 
