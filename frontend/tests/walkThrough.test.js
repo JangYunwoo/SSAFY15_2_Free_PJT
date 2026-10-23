@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { SeoulMap, T, EX, NX, NZ, HX, HZ, nearLandmark } from '../src/game/seoulMap.js';
+import { SeoulMap, LANDMARKS, T, EX, NX, NZ, HX, HZ, nearLandmark } from '../src/game/seoulMap.js';
 import { groundMasks } from '../src/game/terrainSurface.js';
 import { passableAt, clearOfColliders } from '../src/game/collision.js';
 import { buildProps, PROP_ROAD_EDGE } from '../src/game/props.js';
@@ -110,9 +110,20 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 협동 공사 현장을 시청 남쪽에서 중랑구 빈 땅으로 옮김: 잔디 칸 1964 → 1963 · 길가 장식 734 → 736개
   // 명동을 2호선 철길 남쪽으로 (광화문 둘레를 비움): 잔디 칸 1963 → 1961 · 길가 장식 736 → 740개
   // 세빛섬을 반포대교 남단 서쪽 강가로 옮기고 보행 다리 끝 출입구 연결로(반포대로 끝 → 강둑)를 냄: 길가 장식 740 → 745개
+  // 중랑 장미공원을 화랑대 철도공원 남쪽 18×18칸 잔디 정원으로 (옛 흙길 장미 터널 자리가 잔디가 되고 동부간선도로가 이어짐): 길가 장식 745 → 776개
   assert.equal(seeded, 1961);
-  assert.equal(props.length, 745);
-  assert.equal((h >>> 0).toString(16), 'ef006086');
+  assert.equal(props.length, 776);
+  assert.equal((h >>> 0).toString(16), '5e486d7b');
+});
+
+// 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)
+test('no roadside bench, bush or planter lands inside the rose garden', () => {
+  const w = fakeWorld(true);
+  Object.assign(w, { scene: new THREE.Scene(), signSpots: [], markers: [], interactables: [], spawn: (([x, z]) => ({ x, z }))(nearLandmark('gwanghwamun', 1.6, -1.4)) });
+  buildProps(w);
+  const g = LANDMARKS.find((l) => l.id === 'rosepark');
+  const inside = w.colliders.filter((c) => c.type === 'c' && Math.abs(c.x - g.x) < g.hw + c.r && Math.abs(c.z - g.z) < g.hd + c.r);
+  assert.deepEqual(inside.map((c) => `${c.x.toFixed(1)},${c.z.toFixed(1)}`), []);
 });
 
 // 길가 소품 자리는 그린 차도 경계(roads.json 곡선 · 연석 바깥선)에서 PROP_ROAD_EDGE(0.5칸) 넘게 떨어짐 (다리·교차로·송파 단지 길 포함)

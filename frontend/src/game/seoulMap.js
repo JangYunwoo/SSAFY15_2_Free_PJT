@@ -64,7 +64,7 @@ export const LANDMARKS = [
   { id: 'seongsu', gu: '성동구', x: 47.5, z: 12.5, hw: 3, hd: 1.8, zone: 1, ground: 'plaza', door: [0, 2.1] },     // 성수동 카페거리 (스트리트 스냅)
   { id: 'childrenpark', gu: '광진구', x: 63.5, z: 8.5, hw: 4, hd: 3.5, zone: 2, door: [0, 3.5] },
   { id: 'gyeongdong', gu: '동대문구', x: 37.5, z: -13.5, hw: 3.4, hd: 2, zone: 1, ground: 'plaza', door: [0, 2.6] },
-  { id: 'rosepark', gu: '중랑구', x: 60.5, z: -34, hw: 1.8, hd: 5, zone: 1, ground: 'path', door: [1.8, 0] },
+  { id: 'rosepark', gu: '중랑구', x: 60.5, z: -34, hw: 1.8, hd: 5, zone: 1, door: [1.8, 0] }, // 장미 정원 (roseGarden.js): 바닥은 잔디 그대로 · 돌길은 모델이 깖 · 크기·출입구는 landmarkSites.js
   { id: 'korea_univ', gu: '성북구', x: 33.5, z: -21.5, hw: 3.2, hd: 2.4, zone: 1, ground: 'plaza', door: [0, 3] },
   { id: 'april19', gu: '강북구', x: 17, z: -62, hw: 3, hd: 3, zone: 1, ground: 'plaza', door: [0, 3.2] },
   { id: 'changpowon', gu: '도봉구', x: 42, z: -93, hw: 3.5, hd: 3, zone: 2, door: [0, 3] },

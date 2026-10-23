@@ -69,7 +69,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 협동 공사 현장을 중랑구 빈 땅으로 (출입구 연결로가 바뀜)
   //  · 명동을 2호선 철길 남쪽으로
   //  · 세빛섬 보행 다리 끝 출입구 연결로 (반포대로 끝 → 강둑)
-  assert.equal(planHash(map.transport), '419d0e5e');
+  //  · 중랑 장미공원을 화랑대 철도공원 남쪽 큰 정원으로 · 화랑대를 북쪽으로 (옛 장미 터널에 끊겼던 동부간선도로가 이어짐)
+  assert.equal(planHash(map.transport), '336feaee');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
