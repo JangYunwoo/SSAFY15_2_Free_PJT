@@ -16,8 +16,8 @@
 | 2b | 스탯 200 · 차고 | ✅ 완료 (25맵 검증 3b 에서 통과) | !353 |
 | 3a | 랜덤 맵 · 시드 풀 | ✅ 완료 | !354 |
 | 3b ★ | 서울 실제 코스 5개 | ✅ 완료 (★ 확인 대기) | !355 |
-| 4a | 기록 서버 | 다음 | |
-| 4b | 랭크 · 랭킹 (MVP 끝) | | |
+| 4a | 기록 서버 | ✅ 완료 (회원 브라우저 확인 대기) | !357 |
+| 4b | 랭크 · 랭킹 (MVP 끝) | 다음 | |
 | 5 | 멀티 (확장) | | |
 | 6a | 시즌 · 보상 (확장) | | |
 | 6b ★ | F1 섬 주행 · 정교한 외형 (확장) | | |
@@ -194,7 +194,20 @@
 - 스모크: 5개 코스 AI 완주, 기준 랩타임 표.
 - ★ 확인 요청: 서울다운지 · 달리기 좋은지.
 
-### 4a. 기록 서버
+### 4a. 기록 서버 ✅
+- **DB** `V20261023143043__racing_league_records.sql`: `racing_car_builds`(회원 × 티어 × 차 키 분배) · `racing_race_tickets`(출발 티켓, 한 번만 · 새로 출발하면 안 쓴 티켓 지움) · `racing_results`(검증 통과한 판, 같은 키 재전송용 응답 저장).
+- **서버** `backend/.../racing/league/`: `RacingLeagueData`(shared 의 `racing-tiers` · `racing-stats` · `racing-tracks/maps` · `refs` · `racing-seed-pool` 만 읽음) · `RacingLeagueService` · `RacingLeagueController` · `RacingLeagueException`(+ 오류 본문). `/api/v1/racing/**` 는 회원만 · CSRF 검사(SecurityConfig · 프런트 `v1.js`).
+  - `POST /racing/races/start` `{ raceId, tier, carId, carKey, stats, mapId, laps, aiCount }` → `{ raceId, startedAt, refLap }`. 스탯 5개 20~60 합계 200. 기록하는 맵만: 그 티어 실제 맵 · 그 티어 **시드 풀 안** 랜덤 맵 · 오늘(또는 어제 — 자정을 걸친 판)의 오늘의 서킷. 아니면 400 `RACING_MAP_NOT_RECORDABLE`.
+  - `POST /racing/races` (Idempotency-Key) `{ raceId, dnf, finishRank, finishTime, splits[{lap, sector, t}] }`: 내 안 쓴 티켓(아니면 409 `RACE_NOT_STARTED`) → 구간 순서 1랩 0~7, 2랩 0~7 … 시간은 늘기만(409 `RACE_CHECKPOINT_ORDER`) → 구간 ≥ 기준 구간 × `minSectorFactor` · 랩 ≥ 기준 랩 × `minLapFactor` · 경기 시간 ≤ 티켓 뒤 지난 서버 시간 + 2초(409 `RACE_TOO_FAST`) → 순위 1..AI+1. 같은 키 · 같은 본문은 저장한 응답(replay), 다르면 409. 기권(`dnf`)도 지난 구간까지 기록(4b RP 용).
+  - 응답: 랩타임 · 최고 랩 · 이 티어 × 맵 내 최고 기록(새 기록 여부). RP · 코인 보상은 4b · 6a.
+  - `GET · PUT /racing/builds`: 차고 분배.
+- **검증 계수** `shared/racing-tiers.json` `record`: 랩 0.85 · 구간 0.7 (실버 0.8 · 0.65 — 드리프트 부스트). 스탯 최대 ±8% · 실력 · 측정 오차를 넉넉히. AI(pace 0.97) 는 기준의 랩 1.11~1.22배 · 구간 1.07배 이상(`REF_TIER=gold TRACK=seoul-namsan npm run racing:smoke` 가 비율 출력).
+- **프런트:** `RaceManager` 가 차마다 구간(한 바퀴 8등분, 맵 기준 기록과 같은 수) 경계를 처음 지난 경기 시각을 기록 → `RaceResult.sectorTimes · finishTime · finished`. 레이싱 센터: 회원 · AI 레이스 · 기록하는 맵이면 출발 전에 티켓, 결승선에서 결과(기권은 dnf), 결과 화면에 "✅ 기록 저장됨 — 🏆 최고 기록 · ⏱️ 최고 랩" / 실패 이유. 연습 · 풀 밖 시드 · 손님은 기록 안 함("로그인하면 기록이 저장돼요"). 차고 분배: 들어올 때 서버 분배로 덮어씀 · 바꾸면 이 브라우저 + 서버(0.5초 묶음), 손님은 이 브라우저만. `api/racingLeagueApi.js`.
+- **스모크:** 백엔드 `RacingLeagueApiTest` 9개(정직한 판 저장 · 같은 키 replay · 다른 본문 409, 너무 빠른 구간, 서버 시간보다 긴 경기, 구간 건너뜀, 풀 밖 시드 · 다른 티어 시드 · 목록 밖 맵 · 지난 오늘의 서킷 거절 / 풀 안 시드 · 오늘의 서킷 받음, 남의 티켓, 스탯 합계, 차고 왕복 · CSRF 없으면 403, 오늘의 서킷 풀 번호가 프런트와 같음) + 마이그레이션 · 카트 테스트 통과. 프런트 `npm run build` · `npm test` 908개 · `racing:smoke` 308.5초 그대로 · 레이싱 센터 브라우저 스모크(손님) 에러 없음.
+- ★ 확인: 회원으로 AI 레이스 완주 → 결과 화면 "기록 저장됨", 다른 브라우저에서 차고 분배가 같은지.
+- **4b 에 넘기는 것:** `racing_results` 에 티어 · 맵 · 순위 · AI 수 · dnf 가 있음 → RP 계산은 여기서. 랭크전은 랩 3 · 맵을 서버가 고르게(지금은 플레이어가 고른 기록하는 맵이면 기록). 순위는 아직 클라이언트가 보낸 값(AI 순위 서버 재계산은 4b).
+
+원래 계획:
 - DB(UTC 타임스탬프 마이그레이션): `racing_results`, `racing_car_builds`.
 - `POST /api/v1/racing/races/start`(티켓: 티어 · 차 · 스탯 · 맵/시드) · `POST /api/v1/racing/races`(멱등 키, 기준 랩타임 · 체크포인트 · 시드 풀 검증).
 - 스모크: 조작 결과(빠른 랩 · 순서 위반 · 풀 밖 시드 · 남의 티켓) 거절 테스트.

@@ -15,6 +15,7 @@ import type { TierId } from 'racing/tiers';
 import { layoutForId } from './trackFiles';
 
 declare const DATA_DIR: string;
+declare const TRACKS_DIR: string;
 const CARS = 4, LAPS = Number(process.env.LAPS ?? 3), dt = 1 / 60;
 
 // SEED=123 TIER=silver: 몬차 대신 랜덤 맵 (3a). TRACK=seoul-namsan: 서울 코스 · 다른 F1 서킷 (3b).
@@ -67,3 +68,18 @@ const done = racers.filter((r) => r.finished);
 const best = Math.min(...done.map((r) => r.finishTime));
 console.log(JSON.stringify({ track: layout.name, km: +(track.length / 1000).toFixed(2), finished: done.length, cars: CARS, winner: +best.toFixed(1) }));
 if (done.length !== CARS) process.exit(1);
+
+// REF_TIER=gold TRACK=seoul-namsan: 기록 서버(4a) 검증 계수 확인 — AI 구간 · 랩이 맵 기준 기록의 몇 배인지 (서버 최소 = 기준 × racing-tiers record)
+if (process.env.REF_TIER && process.env.TRACK) {
+  const ref = JSON.parse(readFileSync(`${TRACKS_DIR}/refs.json`, 'utf8')).tiers[process.env.REF_TIER][process.env.TRACK] as { refLap: number; sectorMin: number[] };
+  const S = ref.sectorMin.length;
+  for (const r of done) {
+    const ts = r.sectorTimes ?? [];
+    let minSector = Infinity, minLap = Infinity;
+    ts.forEach((x, i) => {
+      minSector = Math.min(minSector, (x - (i ? ts[i - 1] : 0)) / ref.sectorMin[i % S]);
+      if (i % S === S - 1) minLap = Math.min(minLap, (x - (i >= S ? ts[i - S] : 0)) / ref.refLap);
+    });
+    console.log(JSON.stringify({ car: r.name, splits: ts.length, minSectorRatio: +minSector.toFixed(3), minLapRatio: +minLap.toFixed(3) }));
+  }
+}

@@ -20,6 +20,8 @@ export interface Racer {
   lastPoint?: number;
   /** Time penalties to add to the race time (s), e.g. track limits. */
   penalty?: number;
+  /** 구간(한 바퀴 `sectors` 등분)을 처음 지난 경기 시각 (s), 지난 순서대로 — 기록 서버 검증(4a). */
+  sectorTimes?: number[];
 }
 
 export type RaceState = 'countdown' | 'racing' | 'finished';
@@ -47,6 +49,8 @@ export class RaceManager {
     private readonly track: Track,
     readonly racers: Racer[],
     readonly laps: number,
+    /** 한 바퀴 구간 수 (맵 기준 기록 refs · 시드 풀과 같은 8). */
+    readonly sectors = 8,
   ) {
     this.samples = track.getCenterline().length;
     for (const r of racers) this.place(r);
@@ -88,6 +92,7 @@ export class RaceManager {
         (r.splits ??= new Map()).set(point, this.time);
         r.lastPoint = point;
       }
+      this.recordSectors(r);
       if (r.progress >= this.laps * n) {
         r.finished = true;
         r.finishTime = this.time;
@@ -134,6 +139,13 @@ export class RaceManager {
   /** After a teleport (reset): resync the progress tracker without counting the jump. */
   resync(r: Racer): void {
     r.lastIndex = this.track.nearestIndex(r.vehicle.position);
+  }
+
+  /** 새로 지난 구간 경계마다 경기 시각 (뒤로 갔다 다시 지나도 한 번만). 마지막 경계 = 결승선. */
+  private recordSectors(r: Racer): void {
+    const times = (r.sectorTimes ??= []);
+    const step = this.samples / this.sectors;
+    while (times.length < this.laps * this.sectors && r.progress >= (times.length + 1) * step) times.push(this.time);
   }
 
   private place(r: Racer): void {
