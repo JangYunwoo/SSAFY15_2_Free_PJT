@@ -997,7 +997,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function useLocalChassis() {
     const physics = { ...(localModel?.physics ?? DEFAULT_TEMPLATE.physics) };
     if (drawnBase) { car.setTemplate({ ...car.tpl, physics }); return false; }
-    equipChassis(car, { bodyClass: localModel?.bodyClass, grade: localModel?.grade, color: DEFAULT_BODY_COLOR, physics });
+    equipChassis(car, { bodyClass: localModel?.bodyClass, grade: localModel?.grade, realModel: localModel?.realModel, color: DEFAULT_BODY_COLOR, physics });
     return true;
   }
   function clearLocalModel() {
@@ -2251,7 +2251,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         // 시스템 기준 차(PROCEDURAL)면 차종 차체로 바뀜 · AI GLB 차는 겉모습 그대로
         return { applied: true, target: 'vehicle', chassis: !!(r?.procedural || r?.fallback) };
       }
-      localModel = { modelCode: m.modelCode, physics: m.physics, bodyClass: m.bodyClass, grade: m.grade?.code };
+      localModel = { modelCode: m.modelCode, physics: m.physics, bodyClass: m.bodyClass, grade: m.grade?.code, realModel: m.appearance?.realModel ?? null };
       return { applied: true, target: 'local', chassis: useLocalChassis() };
     },
     get drawnVehicle() { return drawnRide?.model ?? null; },

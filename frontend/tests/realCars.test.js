@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { preloadRealCars, readRealCar, realChassis, registerRealCar, resetRealCars } from '../src/game/realCars.js';
-import { CHASSIS, chassisTemplate, makeChassisBody, makeChassisModel } from '../src/game/vehicleChassis.js';
+import { REAL_CAR_MODELS, preloadRealCars, readRealCar, realChassis, registerRealCar, resetRealCars } from '../src/game/realCars.js';
+import { CHASSIS, chassisOf, chassisTemplate, makeChassisBody, makeChassisModel } from '../src/game/vehicleChassis.js';
 import { instantiateVehicleModel, applyVehicleAppearance } from '../src/game/vehicleAppearance.js';
 
-const GLB = new URL('../public/models/vehicles/sports-coupe.glb', import.meta.url);
-const parse = () => {
-  const buf = fs.readFileSync(GLB);
+const GLB = (name = 'sports-coupe') => new URL(`../public/models/vehicles/${name}.glb`, import.meta.url);
+const parse = (name) => {
+  const buf = fs.readFileSync(GLB(name));
   return new Promise((resolve, reject) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', (g) => resolve(g.scene), reject));
 };
 const meshes = (obj) => { const out = []; obj.traverse((o) => o.isMesh && out.push(o)); return out; };
@@ -29,7 +29,7 @@ test('SPORTS uses the real model body and its wheel spots once registered; proce
     assert.equal(before.attachment.wheelRadius, CHASSIS.SPORTS.wheelRadius);
     assert.ok(!makeChassisBody('SPORTS', '#ff0000').userData.chassis.real);
 
-    registerRealCar('SPORTS', await parse());
+    registerRealCar('sports-coupe', await parse());
     const c = realChassis('SPORTS'), tpl = chassisTemplate('SPORTS', undefined, 'RARE');
     assert.equal(tpl.attachment.wheelRadius, c.wheelRadius);
     assert.deepEqual(tpl.attachment.wheels, [[-c.wheelX, c.wheelZ[0]], [c.wheelX, c.wheelZ[0]], [-c.wheelX, c.wheelZ[1]], [c.wheelX, c.wheelZ[1]]]);
@@ -61,5 +61,31 @@ test('preload gives up after the timeout and ignores a late model', async () => 
     finish(await parse());
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(realChassis('SPORTS'), null);
+  } finally { resetRealCars(); }
+});
+
+test('every real car GLB in REAL_CAR_MODELS builds a chassis under the global max with four template wheel spots', async () => {
+  for (const name of Object.keys(REAL_CAR_MODELS)) {
+    const { parts, chassis } = readRealCar(await parse(name));
+    assert.ok(parts.some((p) => p.slot === 'body'), `${name} body`);
+    const { look } = chassis;
+    assert.ok(look.length <= 2.70 && look.width <= 1.74 && look.height <= 1.36, `${name} ${JSON.stringify(look)}`);
+    assert.ok(chassis.wheelZ[0] > 0 && chassis.wheelZ[1] < 0 && chassis.wheelX > 0.3, `${name} wheels`);
+  }
+});
+
+test('a supercar realModel picks its own body and wheel spots; unknown keys fall back to the class default', async () => {
+  resetRealCars();
+  try {
+    registerRealCar('sports-coupe', await parse('sports-coupe'));
+    registerRealCar('rosso-v12', await parse('rosso-v12'));
+    const rosso = realChassis('SPORTS', 'rosso-v12'), coupe = realChassis('SPORTS');
+    assert.notDeepEqual(rosso, coupe);
+    assert.equal(chassisTemplate('SPORTS', undefined, 'ELITE', 'rosso-v12').attachment.wheelRadius, rosso.wheelRadius);
+    assert.equal(makeChassisBody('SPORTS', '#ff0000', { realModel: 'rosso-v12' }).userData.chassis.realModel, 'rosso-v12');
+    assert.equal(makeChassisBody('SPORTS', '#ff0000', { realModel: 'no-such-car' }).userData.chassis.realModel, 'sports-coupe');
+    // 서버 모델 view(appearance.realModel) · 섬 카드(tpl.realModel) 둘 다 읽음
+    assert.equal(chassisOf({ bodyClass: 'SPORTS', grade: { code: 'ELITE' }, appearance: { realModel: 'rosso-v12' } }).realModel, 'rosso-v12');
+    assert.equal(chassisOf({ bodyClass: 'SPORTS', grade: 'ELITE', realModel: 'rosso-v12' }).realModel, 'rosso-v12');
   } finally { resetRealCars(); }
 });

@@ -3,7 +3,7 @@ import { rbox, toonMat, basic } from './toon.js';
 import { DEFAULT_TEMPLATE, makeBody, makeWheel } from './car.js';
 import { GRADES } from './vehicleModels.js';
 import { disposeVehicleAppearance } from './vehicleAppearance.js';
-import { realChassis, realChassisBody } from './realCars.js';
+import { realChassis, realChassisBody, realModelKey } from './realCars.js';
 
 // ============================================================
 //  차종 5종의 실제 차체 (docs/designs/vehicle-visual-style-spec.md §4 · §5)
@@ -34,19 +34,22 @@ export const GRADE_STYLE = {
   ELITE: { hub: 'star', light: 'bar', trim: true },
 };
 
-// 실제 차 모델(realCars.js)을 받아 둔 차종은 그 모델의 차체 크기 · 바퀴 자리로 (충돌 크기 · 운전석은 차종 값 그대로)
-export const chassisDims = (cls) => {
-  const c = CHASSIS[cls], real = realChassis(cls);
+// 실제 차 모델(realCars.js)을 받아 둔 차는 그 모델의 차체 크기 · 바퀴 자리로 (충돌 크기 · 운전석은 차종 값 그대로)
+//  realModel: 성능 모델 appearance.realModel (슈퍼카) · 없으면 차종 기본 모델
+export const chassisDims = (cls, realModel = null) => {
+  const c = CHASSIS[cls], real = realChassis(cls, realModel);
   return real ? { ...c, look: real.look, wheelRadius: real.wheelRadius, wheelX: real.wheelX, wheelZ: real.wheelZ } : c;
 };
 
 export const chassisClass = (c) => (CHASSIS[String(c ?? '').toUpperCase()] ? String(c).toUpperCase() : 'OPEN');
 export const chassisGrade = (g) => (GRADE_STYLE[String(g ?? '').toUpperCase()] ? String(g).toUpperCase() : 'COMMON');
 
-/** 서버 모델 view({ bodyClass, grade: { code } }) · 섬 카드 tpl({ bodyClass, grade }) 어느 쪽이든 → { bodyClass, grade } */
+/** 서버 모델 view({ bodyClass, grade: { code }, appearance }) · 섬 카드 tpl({ bodyClass, grade, realModel }) 어느 쪽이든 → { bodyClass, grade, realModel } */
 export function chassisOf(src) {
   const grade = typeof src?.grade === 'string' ? src.grade : src?.grade?.code;
-  return { bodyClass: chassisClass(src?.bodyClass), grade: chassisGrade(grade) };
+  const real = src?.realModel ?? src?.appearance?.realModel;
+  const out = { bodyClass: chassisClass(src?.bodyClass), grade: chassisGrade(grade) };
+  return typeof real === 'string' ? { ...out, realModel: real } : out; // 슈퍼카가 아니면 예전 모양 그대로
 }
 
 export function hubStyle(grade) {
@@ -58,10 +61,11 @@ export function hubStyle(grade) {
  * 차종 템플릿: base(서버 템플릿 · 기본 차)의 성능은 그대로, 크기·바퀴·운전석·등급 휠만 차종 값으로.
  * Car.setTemplate 에 그대로 넣는다.
  */
-export function chassisTemplate(bodyClass, base = DEFAULT_TEMPLATE, grade = 'COMMON') {
-  const cls = chassisClass(bodyClass), c = chassisDims(cls), [zf, zb] = c.wheelZ, x = c.wheelX;
+export function chassisTemplate(bodyClass, base = DEFAULT_TEMPLATE, grade = 'COMMON', realModel = null) {
+  const cls = chassisClass(bodyClass), c = chassisDims(cls, realModel), [zf, zb] = c.wheelZ, x = c.wheelX, real = realModelKey(cls, realModel);
+  const { realModel: _prev, ...rest } = base ?? {}; // 앞 차의 실제 차 모델 열쇠는 물려받지 않음
   return {
-    ...base, bodyClass: cls, grade: chassisGrade(grade),
+    ...rest, bodyClass: cls, grade: chassisGrade(grade), ...(real ? { realModel: real } : {}),
     physics: { ...(base?.physics ?? DEFAULT_TEMPLATE.physics) },
     size: { ...c.size },
     attachment: { seat: [...c.seat], wheels: [[-x, zf], [x, zf], [-x, zb], [x, zb]], wheelRadius: c.wheelRadius, hub: hubStyle(grade) },
@@ -164,14 +168,14 @@ export const DEFAULT_SECONDARY = '#ffffff'; // makeBody 흰 줄과 같음
  * 차종 차체 한 벌 (바퀴 제외 · 바퀴는 chassisTemplate 의 템플릿 바퀴).
  * OPEN 은 makeBody 그대로(등급과 무관 · 기존 외형 보존).
  */
-export function makeChassisBody(bodyClass, color, { secondary = DEFAULT_SECONDARY, grade = 'COMMON' } = {}) {
+export function makeChassisBody(bodyClass, color, { secondary = DEFAULT_SECONDARY, grade = 'COMMON', realModel = null } = {}) {
   const cls = chassisClass(bodyClass);
   if (cls === 'OPEN') return Object.assign(makeBody(color), { userData: { chassis: { bodyClass: cls, grade: chassisGrade(grade) } } });
   const def = PARTS[cls], style = GRADE_STYLE[chassisGrade(grade)];
   const mats = { body: toonMat(color), sec: toonMat(secondary), glass: toonMat('#cfeaf6'), trim: toonMat('#34343c'), grade: toonMat(GRADES[chassisGrade(grade)].color) };
   // 실제 차 모델이 있는 차종: 그 모델의 차체 조각에 같은 재질 · 같은 meshTag (등 · 장식 띠는 모델 것 그대로)
-  const real = realChassisBody(cls, { ...mats, head: lamps().head, tail: lamps().tail });
-  if (real) { real.userData.chassis = { bodyClass: cls, grade: chassisGrade(grade), real: true }; return real; }
+  const real = realChassisBody(cls, { ...mats, head: lamps().head, tail: lamps().tail }, realModel);
+  if (real) { real.userData.chassis = { bodyClass: cls, grade: chassisGrade(grade), real: true, realModel: realModelKey(cls, realModel) }; return real; }
   const TAG = { body: 'body', sec: 'secondary', glass: 'protected-glass', trim: 'protected-wheel', grade: 'protected-wheel' };
   const g = new THREE.Group();
   const add = (geo, mat, tag, x, y, z) => {
@@ -196,7 +200,7 @@ export function makeChassisBody(bodyClass, color, { secondary = DEFAULT_SECONDAR
 
 /** 템플릿 바퀴까지 단 한 벌 (미리보기 · 크기 측정) */
 export function makeChassisModel(bodyClass, color, opts = {}) {
-  const g = new THREE.Group(), tpl = chassisTemplate(bodyClass, DEFAULT_TEMPLATE, opts.grade);
+  const g = new THREE.Group(), tpl = chassisTemplate(bodyClass, DEFAULT_TEMPLATE, opts.grade, opts.realModel);
   g.add(makeChassisBody(bodyClass, color, opts));
   const r = tpl.attachment.wheelRadius;
   for (const [x, z] of tpl.attachment.wheels) { const w = makeWheel(r, tpl.attachment.hub); w.position.set(x, r, z); g.add(w); }
@@ -204,10 +208,10 @@ export function makeChassisModel(bodyClass, color, opts = {}) {
 }
 
 /** Car 를 시스템 차종 차로: 템플릿(크기·바퀴·좌석) 먼저, 그다음 차체. physics 를 주면 그 값으로 바꾸고, 없으면 지금 성능 그대로 */
-export function equipChassis(car, { bodyClass, grade, color, secondary, physics } = {}) {
+export function equipChassis(car, { bodyClass, grade, color, secondary, physics, realModel = null } = {}) {
   const base = physics ? { ...car.tpl, physics: { ...physics } } : car.tpl;
-  car.setTemplate(chassisTemplate(bodyClass, base, grade));
+  car.setTemplate(chassisTemplate(bodyClass, base, grade, realModel));
   disposeVehicleAppearance(car.body); // 이전 GLB 인스턴스가 복제해 가진 칠 재질만 (공유 자원은 그대로)
-  car.setBody(makeChassisBody(bodyClass, color, { secondary, grade }));
+  car.setBody(makeChassisBody(bodyClass, color, { secondary, grade, realModel }));
   for (const w of car.wheels) w.visible = true;
 }

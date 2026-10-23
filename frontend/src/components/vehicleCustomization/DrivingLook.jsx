@@ -7,18 +7,18 @@ import { buildLookModel } from '../../vehicle/lookBody.js';
 //  - 합성은 두 면 1024×512 를 JS 로 칠하므로 편집이 멈춘 뒤(0.3 초) 한 번만 다시 만든다
 //  - 지금 차종에 안 맞는 꾸미기는 섬에서처럼 색만 보인다 (스티커 없이)
 // ============================================================
-export default function DrivingLook({ template, doc, uploads, grade = 'COMMON', fits = true }) {
+export default function DrivingLook({ template, doc, uploads, grade = 'COMMON', realModel = null, fits = true }) {
   const [model, setModel] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
     const t = setTimeout(() => {
       try {
-        setModel(buildLookModel(template, fits ? doc : { ...doc, decals: [] }, { uploads, grade }));
+        setModel(buildLookModel(template, fits ? doc : { ...doc, decals: [] }, { uploads, grade, realModel }));
         setError('');
       } catch (e) { setError(e.message); }
     }, 300);
     return () => clearTimeout(t);
-  }, [template, doc, uploads, grade, fits]);
+  }, [template, doc, uploads, grade, realModel, fits]);
   return (
     <div className="vc-drive">
       {model && <ChassisPreview model={model} height={200} label="섬에서 보일 내 차" />}

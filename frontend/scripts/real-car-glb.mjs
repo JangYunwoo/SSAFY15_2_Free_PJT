@@ -3,7 +3,7 @@ import { inflateSync } from 'node:zlib';
 // ============================================================
 //  실제 차 모델 빌드(build-real-car.mjs)가 쓰는 작은 도구: GLB 읽기 · 쓰기 · PNG 풀기
 //  - 의존성 없이 node 만으로 (gltf-transform · pngjs 를 들이지 않음)
-//  - 읽기는 이 빌드에 필요한 만큼만: 삼각형 목록 · 정점 위치/법선/UV · 노드 이동(translation)
+//  - 읽기는 이 빌드에 필요한 만큼만: 프리미티브(노드 · 재질 이름) · 정점 위치/법선/UV · 노드 이동(translation)
 // ============================================================
 
 const COMPONENTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
@@ -25,25 +25,29 @@ export function readGlb(buf) {
     }
     return out;
   };
-  // 노드 이름 → { translation, positions, normals, uvs, indices } (부모 이동까지 더한 차 좌표)
-  const meshes = new Map();
+  // 프리미티브 목록 [{ node, material, positions, normals, uvs, indices }] (부모 이동까지 더한 모델 좌표)
+  const prims = [];
   const visit = (i, parent = [0, 0, 0]) => {
     const node = json.nodes[i], t = node.translation ?? [0, 0, 0];
-    if (node.rotation || node.scale) throw new Error(`${node.name}: 회전 · 배율이 있는 노드는 아직 못 읽어요`);
+    if (node.matrix || (node.rotation && node.rotation.some((v, k) => Math.abs(v - [0, 0, 0, 1][k]) > 1e-6))
+      || (node.scale && node.scale.some((v) => Math.abs(v - 1) > 1e-6))) throw new Error(`${node.name}: 회전 · 배율이 있는 노드는 아직 못 읽어요`);
     const at = t.map((v, k) => v + parent[k]);
     if (node.mesh !== undefined) {
       for (const p of json.meshes[node.mesh].primitives) {
-        meshes.set(node.name, {
-          translation: at, positions: accessor(p.attributes.POSITION), normals: accessor(p.attributes.NORMAL),
-          uvs: accessor(p.attributes.TEXCOORD_0), indices: accessor(p.indices),
+        const positions = accessor(p.attributes.POSITION);
+        for (let k = 0; k < positions.length; k++) positions[k] += at[k % 3];
+        const n = positions.length / 3;
+        prims.push({
+          node: node.name ?? `node${i}`, material: json.materials?.[p.material]?.name ?? null, positions,
+          normals: accessor(p.attributes.NORMAL), uvs: p.attributes.TEXCOORD_0 !== undefined ? accessor(p.attributes.TEXCOORD_0) : null,
+          indices: p.indices !== undefined ? accessor(p.indices) : Float64Array.from({ length: n }, (_, k) => k),
         });
       }
     }
     for (const c of node.children ?? []) visit(c, at);
   };
-  const roots = json.scenes[json.scene ?? 0].nodes;
-  for (const r of roots) visit(r);
-  return { json, meshes };
+  for (const r of json.scenes[json.scene ?? 0].nodes) visit(r);
+  return { json, prims };
 }
 
 /**
