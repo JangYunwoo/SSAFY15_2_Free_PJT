@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { NpcWalker, STAY_SECONDS, FOLLOW_SECONDS, WAVE_SECONDS } from '../src/game/npcWalker.js';
+
+// 열린 평지 (x 가 5~6 사이는 벽, z 가 3 이상이면 벽 사이로 지나갈 수 있음) · 길찾기는 벽 옆으로 돌아가는 꺾인 길
+const canWalk = (x, z) => !(x > 5 && x < 6 && z < 3);
+const route = (cw, from, to) => [{ x: 5.5, z: 4 }, { x: to.x, z: to.z }];
+const spots = { gyeongbok: { x: 0, z: -8 }, myeongdong: { x: 10, z: 0 } };
+
+function walker({ whereIs = () => null } = {}) {
+  return new NpcWalker({ home: { x: 0, z: 0 }, speed: 2, canWalk, route, placeSpot: (id) => spots[id] || null, whereIs });
+}
+const run = (w, seconds, dt = 0.1) => { for (let t = 0; t < seconds; t += dt) w.update(dt); };
+
+test('go_to: walks a straight line to the landmark door, stays, then walks home', () => {
+  const w = walker();
+  assert.equal(w.command({ act: 'go_to', place: 'gyeongbok', seq: 1 }), true);
+  assert.equal(w.mode, 'goto');
+  w.update(0.5);
+  assert.ok(w.moving && w.heading !== null, 'walking while on the way');
+  run(w, 5); // 8 거리 · 초당 2
+  assert.equal(w.mode, 'stay');
+  assert.deepEqual([Math.round(w.x), Math.round(w.z)], [0, -8]);
+  run(w, STAY_SECONDS + 5);
+  assert.equal(w.mode, 'home');
+  assert.ok(Math.hypot(w.x, w.z) < 0.01);
+});
+
+test('go_to around a wall uses the route; unknown places do nothing', () => {
+  const w = walker();
+  assert.equal(w.command({ act: 'go_to', place: 'myeongdong', seq: 1 }), true);
+  assert.deepEqual(w.path[0], { x: 5.5, z: 4 }, 'wall in the way → route');
+  assert.equal(w.command({ act: 'go_to', place: 'jeju', seq: 2 }), false);
+  assert.equal(w.mode, 'goto', 'keeps the previous walk');
+});
+
+test('the same seq is done once (HTTP reply and island broadcast both arrive)', () => {
+  const w = walker();
+  assert.equal(w.command({ act: 'wave', seq: 5 }), true);
+  assert.equal(w.waving, true);
+  assert.equal(w.command({ act: 'go_to', place: 'gyeongbok', seq: 5 }), false);
+  assert.equal(w.command({ act: 'go_to', place: 'gyeongbok', seq: 4 }), false, 'older commands are ignored');
+  assert.equal(w.mode, 'home');
+  run(w, WAVE_SECONDS + 0.2);
+  assert.equal(w.waving, false);
+});
+
+test('follow: keeps a small gap behind the resident, then gives up and goes home', () => {
+  const target = { x: 0, z: 6 };
+  const w = walker({ whereIs: (id) => (id === 'r1' ? target : null) });
+  assert.equal(w.command({ act: 'follow', follow: 'r1', seq: 1 }), true);
+  run(w, 5);
+  const gap = Math.hypot(w.x - target.x, w.z - target.z);
+  assert.ok(gap > 1 && gap < 2, `stops near (gap ${gap.toFixed(2)})`);
+  assert.equal(w.moving, false);
+  target.z = 12; // 주민이 멀어지면 다시 따라감
+  run(w, 4);
+  assert.ok(Math.hypot(w.x - target.x, w.z - target.z) < 2);
+  run(w, FOLLOW_SECONDS);
+  assert.notEqual(w.mode, 'follow', 'stops following after the time limit');
+});
+
+test('follow: a resident who left the island → go home', () => {
+  let here = { x: 0, z: 6 };
+  const w = walker({ whereIs: () => here });
+  w.command({ act: 'follow', follow: 'r1', seq: 1 });
+  run(w, 2);
+  here = null;
+  w.update(0.1);
+  assert.equal(w.mode, 'return');
+  run(w, 10);
+  assert.equal(w.mode, 'home');
+  assert.equal(w.command({ act: 'follow', seq: 2 }), false, 'follow needs a resident id');
+});

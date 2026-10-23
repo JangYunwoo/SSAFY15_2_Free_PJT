@@ -1,0 +1,13 @@
+{
+  "pitch": { "halfLength": 11, "halfWidth": 7, "goalHalfWidth": 1.7, "goalDepth": 1.2, "goalHeight": 1.3 },
+  "ballRadius": 0.22,
+  "duration": 90,
+  "countdown": 3,
+  "goalPause": 2.2,
+  "walkSpeed": 4.6,
+  "runSpeed": 6.4,
+  "gravity": 22,
+  "tackleCooldown": 1.2,
+  "tackleDuration": 0.22,
+  "tackleReach": 1.35
+}

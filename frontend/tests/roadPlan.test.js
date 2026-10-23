@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { SeoulMap, LANDMARKS, T, RC, EX, NX, NZ, HX, HZ, ACTOR, nearLandmark } from '../src/game/seoulMap.js';
 import { isMovingSurface } from '../src/game/mapConst.js';
 import { DIRS, gridPath, isRoadSpeedTile, surfaceKind, findDriveRoute, isDrivableTile } from '../src/game/roadPlan.js';
-import { PORTAL_H, DECK, CLEARANCE, FLAT_XZ, RESERVE_R, railSupports } from '../src/game/railPlan.js';
+import { PORTAL_H, DECK, CLEARANCE, FLAT_XZ, RESERVE_R, railSupports, isSite } from '../src/game/railPlan.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
 import { findWalkingRoute } from '../src/game/navigation.js';
 import { Car, DEFAULT_TEMPLATE, DEFAULT_LOOK } from '../src/game/car.js';
@@ -67,10 +67,10 @@ test('roads enter the rail reserve only through the registered crossing portals'
     assert.ok(plan.portalMask[k], `road tile in the rail reserve outside a portal at ${center(k).x}, ${center(k).z}`);
   }
   assert.ok(inReserve > 0);
-  // 예약대 = 선로 칸에서 체비쇼프 2칸
+  // 예약대 = 선로 칸에서 체비쇼프 2칸 (랜드마크·공원 부지 칸은 뺌 — 선로는 부지를 안 지나고 도로도 원래 부지를 안 지나감)
   for (const k of plan.railTiles) for (let dz = -RESERVE_R; dz <= RESERVE_R; dz++) for (let dx = -RESERVE_R; dx <= RESERVE_R; dx++) {
     const x = (k % NX) + dx, z = Math.floor(k / NX) + dz;
-    if (map.inb(x, z)) assert.equal(plan.railReserve[map.i(x, z)], 1);
+    if (map.inb(x, z)) assert.equal(plan.railReserve[map.i(x, z)], isSite(map, map.i(x, z)) ? 0 : 1);
   }
 });
 

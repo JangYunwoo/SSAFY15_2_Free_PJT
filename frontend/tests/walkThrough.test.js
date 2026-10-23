@@ -103,9 +103,11 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 실제 서울 도로망(roads.json)으로 판정 칸을 칠한 뒤 (차도 칸 약 12,700 → 7,500 · 잔디가 늘어 길가 장식이 1320개에서 줄어듦 · 길가 장식은 곡선 차도 경계에서 떨어진 자리만)
   // 송파 주거 단지(src/data/residences.js): 단지 길이 생기고 건물 바닥·출입구 앞마당의 장식을 비움
   // 모든 길가 소품을 그린 차도 경계에서 0.5칸(PROP_ROAD_EDGE) 넘게 띄움: 차도 가까이(경계 0.4~0.5칸) 놓이던 덤불이 빠짐 (754 → 706개)
-  assert.equal(seeded, 2013);
-  assert.equal(props.length, 706);
-  assert.equal((h >>> 0).toString(16), 'b12c9486');
+  // 랜드마크를 실제 경위도 자리로 옮기고 건물형 1.5배로 키움 (src/data/landmarkSites.js): 잔디 칸 2013 → 1947 · 도로망·주거 단지 자리가 바뀌어 길가 장식 706 → 753개
+  // 한강 다리 도로를 땅 위 4차선 폭으로 줄이고 옆구리 연결로를 다리 끝 노드로 옮김: 잔디 칸 1947 → 1954 · 길가 장식 753 → 776개
+  assert.equal(seeded, 1954);
+  assert.equal(props.length, 776);
+  assert.equal((h >>> 0).toString(16), '312e5045');
 });
 
 // 길가 소품 자리는 그린 차도 경계(roads.json 곡선 · 연석 바깥선)에서 PROP_ROAD_EDGE(0.5칸) 넘게 떨어짐 (다리·교차로·송파 단지 길 포함)
@@ -120,6 +122,10 @@ test('no roadside prop stands within half a tile of the drawn road edge', () => 
   assert.match(src, /const LAMP_EDGE_CLEAR = PROP_ROAD_EDGE, TREE_EDGE_CLEAR = PROP_ROAD_EDGE;/);
   const flowers = src.slice(src.indexOf('buildFlowers() {'), src.indexOf('const geo = flowerGeometries()'));
   assert.match(flowers, /this\.roadEdge\(fx, fz\) >= PROP_ROAD_EDGE/);
+  // 미니게임 안내 주민(npcs.js)도 그린 차도 경계 기준으로 먼저 자리를 찾음 (못 찾을 때만 판정 칸 기준 → 아무 데나)
+  const npcs = readFileSync(new URL('../src/game/npcs.js', import.meta.url), 'utf8');
+  assert.match(npcs, /for \(const edge of \[PROP_ROAD_EDGE \+ 0\.3, PROP_ROAD_EDGE, -Infinity, null\]\)/);
+  assert.match(npcs, /world\.roadEdge\(x, z\) >= edge/);
 });
 
 // 벤치·덤불·화분이 주거 건물 바닥과 출입구 앞마당(단지 길 건너편까지)에 놓이지 않음

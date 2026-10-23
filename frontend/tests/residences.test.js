@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  RESIDENCE_TYPES, RESIDENCES, RESIDENCE_LANES, RESIDENCE_UNITS, residenceType, residencePoint, residenceBounds, residenceDoor, residenceUnits,
+  RESIDENCE_TYPES, RESIDENCES, RESIDENCE_LANES, RESIDENCE_UNITS, residenceType, residencePoint, residenceLotBounds, residenceDoor, residenceUnits,
 } from '../src/data/residences.js';
 import { PROPERTY_LOTS, propertyLotBounds } from '../src/data/propertyLots.js';
 import { GU, LANDMARKS, SeoulMap, T, ZN } from '../src/game/seoulMap.js';
@@ -15,9 +15,10 @@ const songpa = GU.findIndex((gu) => gu.name === '송파구');
 const at = (x, z) => map.i(...map.t(x, z));
 const RESIDENCE_GAP = 1.8; // 건물 사이 최소 간격 (칸) · 동네처럼 띄엄띄엄
 
+// 앞마당까지 (주택) — 바닥·마당 모두 풀밭이고 차도가 지나가지 않음
 function footprint(b) {
-  const { w, d } = residenceType(b), points = [];
-  for (let z = -d / 2; z <= d / 2 + 0.001; z += 0.4) for (let x = -w / 2; x <= w / 2 + 0.001; x += 0.4) points.push(residencePoint(b, x, z));
+  const { w, d, yard } = residenceType(b), points = [];
+  for (let z = -d / 2; z <= d / 2 + yard + 0.001; z += 0.4) for (let x = -w / 2; x <= w / 2 + 0.001; x += 0.4) points.push(residencePoint(b, x, z));
   return points;
 }
 const gapBetween = (a, b) => Math.max(a.x0 - b.x1, b.x0 - a.x1, a.z0 - b.z1, b.z0 - a.z1);
@@ -33,7 +34,7 @@ test('every residence sits on open Songpa land with its entrance on a road', () 
       assert.ok(![ZN.LANDMARK, ZN.PARK, ZN.FOREST].includes(map.zone[k]), `${b.code}: overlaps a landmark, park or forest zone`);
       assert.equal(map.railReserve[k], 0, `${b.code}: overlaps railway reserve`);
     }
-    const r = residenceBounds(b);
+    const r = residenceLotBounds(b);
     for (let z = Math.floor(r.z0) - 1; z <= Math.ceil(r.z1); z++) for (let x = Math.floor(r.x0) - 1; x <= Math.ceil(r.x1); x++) {
       if (!map.roadClass[at(x + 0.5, z + 0.5)]) continue;
       const gap = Math.hypot(Math.max(x - r.x1, r.x0 - (x + 1), 0), Math.max(z - r.z1, r.z0 - (z + 1), 0));
@@ -45,7 +46,7 @@ test('every residence sits on open Songpa land with its entrance on a road', () 
 });
 
 test('residences keep their distance from each other, property lots and landmarks', () => {
-  const all = [...RESIDENCES.map((b) => [b.code, residenceBounds(b)]), ...PROPERTY_LOTS.map((l) => [l.parcelCode, propertyLotBounds(l)])];
+  const all = [...RESIDENCES.map((b) => [b.code, residenceLotBounds(b)]), ...PROPERTY_LOTS.map((l) => [l.parcelCode, propertyLotBounds(l)])];
   for (let i = 0; i < RESIDENCES.length; i++) {
     const [code, a] = all[i];
     for (const L of LANDMARKS) {
@@ -76,7 +77,10 @@ test('the residence lane is part of the road network and ends at a residence ent
   for (const lane of RESIDENCE_LANES) {
     const r = ROADS.roads.find((x) => x.name === lane.name);
     assert.ok(r, `${lane.name} missing from roads.json (node scripts/export-roads.mjs)`);
-    assert.deepEqual(r.points, lane.points.map((p) => [...p]));
+    // 끝점은 데이터 그대로 · 사이 점은 다른 길이 붙은 노드 (단지 길 선 위에 있어야 함)
+    assert.deepEqual([r.points[0], r.points.at(-1)], [lane.points[0], lane.points.at(-1)].map((p) => [...p]));
+    const [a, c] = [lane.points[0], lane.points.at(-1)];
+    for (const p of r.points) assert.ok(Math.abs((c[0] - a[0]) * (p[1] - a[1]) - (c[1] - a[1]) * (p[0] - a[0])) / Math.hypot(c[0] - a[0], c[1] - a[1]) < 1e-6, `${lane.name}: point ${p} off the lane`);
     assert.deepEqual(deadEnds(map, ROADS.roads).filter((d) => d.road.name === lane.name), []);
   }
   // 건물 바닥으로는 어떤 도로도 지나가지 않음 (판정 칸 없음)

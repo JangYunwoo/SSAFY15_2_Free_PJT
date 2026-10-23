@@ -8,10 +8,10 @@ import { ACTOR } from './seoulMap.js';
 
 // 셰이더 공통 값
 //  uCurve: 지평선이 둥글게 휘는 정도 (월드에서만 켜고 미니게임에선 0)
-//  stOn/stP/stC: 캐릭터를 가리는 랜드마크·나무를 살짝 뚫어 보이게
+//  stOn/stP/stC: 캐릭터를 가리는 랜드마크·나무를 살짝 뚫어 보이게 · stR: 뚫는 크기 배율 (섬 ACTOR, 건물 안 1)
 export const U = {
   uCurve: { value: 0 },
-  stP: { value: new THREE.Vector3() }, stC: { value: new THREE.Vector3() }, stOn: { value: 0 },
+  stP: { value: new THREE.Vector3() }, stC: { value: new THREE.Vector3() }, stOn: { value: 0 }, stR: { value: ACTOR },
   night: { value: 0 },
   // 노을 색 보정 (원래 서울섬 '노을' 팔레트 쪽으로): 0 낮 ~ 1 노을·밤
   uDusk: { value: 0 }, uNight: { value: 0 },
@@ -63,7 +63,7 @@ function patch(sh) {
       gl_Position = projectionMatrix * mvPosition;`);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
-      uniform vec3 stP; uniform vec3 stC; uniform float stOn; uniform float uDusk; uniform float uNight; uniform float uDaySoft; uniform float uLampOn; uniform sampler2D uLampMap; uniform vec4 uLampBox; varying vec3 vStW;
+      uniform vec3 stP; uniform vec3 stC; uniform float stOn; uniform float stR; uniform float uDusk; uniform float uNight; uniform float uDaySoft; uniform float uLampOn; uniform sampler2D uLampMap; uniform vec4 uLampBox; varying vec3 vStW;
       vec3 si_hsv(vec3 c) { vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x); }
       vec3 si_rgb(vec3 c) { vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0); vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www); return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y); }`)
     .replace('#include <fog_fragment>', `
@@ -97,10 +97,10 @@ function patch(sh) {
       if (stOn > 0.5 && vStW.y > 0.35) {
         vec3 dd = stP - stC; float L = length(dd); vec3 n = dd / L;
         vec3 w = vStW - stC; float t = dot(w, n);
-        if (t > 0.0 && t < L - ${(1.1 * ACTOR).toFixed(3)}) {
+        if (t > 0.0 && t < L - 1.1 * stR) {
           float rr = length(w - n * t);
           vec2 g = floor(gl_FragCoord.xy * 0.5);
-          if (rr < ${(1.4 * ACTOR).toFixed(3)} || (rr < ${(2.3 * ACTOR).toFixed(3)} && mod(g.x + g.y, 2.0) < 1.0)) discard;
+          if (rr < 1.4 * stR || (rr < 2.3 * stR && mod(g.x + g.y, 2.0) < 1.0)) discard;
         }
       }`);
 }

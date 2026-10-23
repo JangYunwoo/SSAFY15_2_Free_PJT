@@ -17,6 +17,8 @@ import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.kart.KartRaceDtos.FieldError;
 import com.ssafy.seoulisland.kart.KartRaceDtos.KartRaceResponse;
+import com.ssafy.seoulisland.kart.KartRaceDtos.StartRequest;
+import com.ssafy.seoulisland.kart.KartRaceDtos.StartResponse;
 import com.ssafy.seoulisland.kart.KartRaceDtos.TrackRecords;
 import com.ssafy.seoulisland.racing.RaceBoardDtos.Ghost;
 import com.ssafy.seoulisland.racing.RaceBoardDtos.GhostRequest;
@@ -33,7 +35,9 @@ import tools.jackson.databind.json.JsonMapper;
  * 카트 레이스 상세 기록 (회원만).
  *
  * <pre>
+ * POST /api/v1/kart-races/start  { raceId, trackId, mode } → 200 { raceId, startedAt } (출발 티켓)
  * POST /api/v1/kart-races   Idempotency-Key 필수 → 200 (첫 저장 replay=false, 재전송 replay=true)
+ *                           출발 티켓이 없거나 · 남의 것 · 이미 썼거나 · 완주 시간이 출발 뒤 지난 서버 시간보다 길면 409
  * </pre>
  *
  * 보상·생성 시각·최고 기록 여부는 서버가 정한다. 본문에 모르는 필드(createdAt, coins 등)가 오면 400 이다.
@@ -53,6 +57,11 @@ public class KartRaceController {
         this.reader = json.readerFor(JsonNode.class)
                 .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
                 .with(StreamReadFeature.STRICT_DUPLICATE_DETECTION);
+    }
+
+    @PostMapping("/kart-races/start")
+    StartResponse start(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) StartRequest body) {
+        return races.start(me.playerId(), body);
     }
 
     @PostMapping("/kart-races")

@@ -70,7 +70,8 @@ public class PropertyEconomyService {
     public Map<String, Object> parcels(UUID account) {
         UUID p = player(account, false);
         Buyer buyer = buyer(p);
-        var items = db.sql(PARCEL_SELECT + " WHERE pp.sale_status <> 'DISABLED' AND pp.property_class NOT IN ('SHOP','FARMLAND') AND pp.parcel_code NOT LIKE 'FARMISLAND-F%' ORDER BY pp.sort_order, pp.parcel_code")
+        // 농장 빌딩 텃밭(FARMTOWER-*)은 한 칸씩 팔지 않고 [텃밭 분양받기](FarmService.claim)로만 준다
+        var items = db.sql(PARCEL_SELECT + " WHERE pp.sale_status <> 'DISABLED' AND pp.property_class NOT IN ('SHOP','FARMLAND') AND pp.parcel_code NOT LIKE 'FARMISLAND-F%' AND pp.parcel_code NOT LIKE 'FARMTOWER-%' ORDER BY pp.sort_order, pp.parcel_code")
                 .query((rs, i) -> parcelView(rs, p, buyer)).list();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("maxProperties", PropertyService.MAX_HELD);

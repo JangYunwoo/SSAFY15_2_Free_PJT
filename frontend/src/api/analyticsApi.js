@@ -6,12 +6,12 @@
 //  - 같은 차는 이 탭에서 한 번만 보냄 (서버도 차마다 첫 운전만 남김)
 // ============================================================
 import { call } from './v1.js';
+import { randomId } from '../lib/secureCrypto.js';
 
 const sent = new Set();
 
 // 서버가 UUID 모양만 받음. randomUUID 가 없는 오래된 브라우저는 직접 만듦 (v4)
-const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
-  : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
+const uuid = randomId;
 
 export function trackDriveStarted(vehicleAssetId) {
   if (!vehicleAssetId || sent.has(vehicleAssetId)) return Promise.resolve(false);

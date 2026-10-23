@@ -35,6 +35,13 @@ export default function MapSearch({ engine }) {
           aria-controls={searching ? 'map-search-results' : undefined}
           onFocus={() => engine.stopMapMovement()}
           onChange={(event) => { setQuery(event.target.value); setActive(-1); engine.clearMapTarget(); engine.cancelMapPick(); }} />
+        <button type="button" className="btn map-locate" aria-label="내 위치로 지도 이동" title="현재 확대 배율로 내 위치 보기"
+          onClick={() => engine.centerMapOnPlayer()}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
+            <path d="M12 1v4m0 14v4M1 12h4m14 0h4" />
+          </svg><span>내 위치</span>
+        </button>
         <button type="button" className="btn" onClick={() => engine.toggleMap()}>닫기</button>
       </div>
       {!selected && !mapPick && !searching && <p className="shop-desc">지도의 장소를 누르거나 검색한 뒤 길 안내 또는 자동 이동을 선택하세요.</p>}

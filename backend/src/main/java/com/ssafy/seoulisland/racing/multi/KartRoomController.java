@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
@@ -33,8 +34,8 @@ public class KartRoomController {
     }
 
     @GetMapping
-    Object rooms() {
-        return Map.of("items", service.list());
+    Object rooms(@RequestParam(required = false) String track) {
+        return Map.of("items", service.list(track));
     }
 
     @GetMapping("/me")

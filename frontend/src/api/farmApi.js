@@ -7,7 +7,7 @@ import { call, newKey } from './v1.js';
 const farm = (id) => `/me/farms/${encodeURIComponent(id)}`;
 
 export const farmApi = {
-  // GET /me/farms → { serverTime, timeScale, farms: [{ farmId, parcelCode, name, plotCount, maxPlots, expandPrice|null,
+  // GET /me/farms → { serverTime, timeScale, farms: [{ farmId, parcelCode, name, lotNo|null, floor|null, plotCount, maxPlots, expandPrice|null,
   //   plots: [{ slot, cropCode|null, stage, stages|null, needsWater, harvestable, readyAt|null }] }], inventory: { 아이템코드: 수량 } }
   mine: () => call('GET', '/me/farms'),
   // 409 FARM_PLOT_OCCUPIED · 422 INSUFFICIENT_ITEM(씨앗 없음) · 404 FARM_NOT_OWNED | FARM_PLOT_NOT_FOUND → { farm, inventory }
@@ -22,4 +22,9 @@ export const farmApi = {
   buySeeds: (cropCode, quantity, key = newKey()) => call('POST', '/me/farm-shop/seeds', { cropCode, quantity }, key),
   // 400 FARM_ITEM_NOT_SELLABLE | INVALID_QUANTITY · 422 INSUFFICIENT_ITEM → { itemCode, quantity(남은 수), amount, coinBalance }
   sell: (itemCode, quantity, key = newKey()) => call('POST', '/me/farm-shop/crops/sell', { itemCode, quantity }, key),
+  // 농장 빌딩 텃밭 분양받기: 빈 칸 중 가장 아래, 다 찼으면 위층에 새 칸
+  // 409 PROPERTY_LIMIT_REACHED · 422 INSUFFICIENT_COIN → { farm(lotNo · floor 포함), price, coinBalance }
+  claim: (key = newKey()) => call('POST', '/me/farm-lots', null, key),
+  // GET 농장 빌딩 한 층 → { floor, floors, lotsPerFloor, lotPrice, lots: [{ lotNo, owner, mine, farm }] } · 404 FARM_FLOOR_NOT_FOUND
+  floor: (floor) => call('GET', `/me/farm-lots?floor=${encodeURIComponent(floor)}`),
 };

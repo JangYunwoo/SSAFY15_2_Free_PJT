@@ -28,6 +28,7 @@ import com.ssafy.seoulisland.kart.KartRaceDtos.Difficulty;
 import com.ssafy.seoulisland.kart.KartRaceDtos.InputMode;
 import com.ssafy.seoulisland.kart.KartRaceDtos.KartRaceRequest;
 import com.ssafy.seoulisland.kart.KartRaceDtos.KartRaceResponse;
+import com.ssafy.seoulisland.support.KartTickets;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /** 실제 PostgreSQL 에서 동시 중복 요청 수렴 · V38 적용 · 검사 제약을 확인한다. */
@@ -62,6 +63,7 @@ class KartRacePostgresTest {
     }
 
     List<KartRaceResponse> race(IntFunction<String> keyOf, KartRaceRequest req) throws Exception {
+        KartTickets.issue(db, player, req.raceId(), req.trackId(), req.mode().name());
         ExecutorService pool = Executors.newFixedThreadPool(THREADS);
         CountDownLatch ready = new CountDownLatch(THREADS), go = new CountDownLatch(1);
         try {

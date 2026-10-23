@@ -11,6 +11,7 @@ import { attachDrawnScope, scopeZoomCanvas } from './drawnScope.js';
 import { survivalExperience, createEnemyHealthResources, createEnemyHealthBar, updateEnemyHealthBar } from './survivalHud.js';
 import { rewardButton } from './survivalRewards.js';
 import { BOSS_PHASES, BOSS_RULES, specialDamage } from './survivalBoss.js';
+import { creations } from '../creations.js';
 
 export class SurvivalGame extends MiniGame {
   static meta = { id: 'survival', title: '그림 총 서바이벌', duration: 0, hearts: 5, fov: 72, sky: '#172c47', hint: 'WASD 이동 · 마우스 조준 · 클릭 발사 · 우클릭/Q 스코프 · Space 회피 · Esc 일시정지' };
@@ -74,16 +75,22 @@ export class SurvivalGame extends MiniGame {
       miniHud({ showTimer: false, maxHearts: 0, score: 0, combo: '', hint: '총 그림이 오른쪽 캐릭터에 바로 반영됩니다' });
       this.player?.position.set(0, 0, 0); if (this.player) this.player.visible = true; this.yaw = -0.5;
       this.camera.fov = 46; this.camera.updateProjectionMatrix(); this.camera.position.set(2.8, 2.5, 4.8); this.camera.lookAt(-1.1, 0.9, 0);
-      const owner = ui.get().player?.id || 'guest'; this.artKey = `seoul-island-blaster-v1:${owner}`;
-      let saved;
-      try { saved = JSON.parse(localStorage.getItem(this.artKey)); } catch { /* 첫 그림 */ }
+      // 총 그림: 회원은 서버(player_creations kind=blaster), 손님은 이번 판 메모리 (creations.js) · 늦게 오면 그때 편집기에 채움
+      const player = ui.get().player, ticket = this.artTicket = (this.artTicket || 0) + 1;
+      const saved = this.savedArt?.owner === (player?.id ?? null) ? this.savedArt.art : null;
       this.editor?.dispose();
+      if (!saved) creations.list(player, 'blaster').then(([it]) => {
+        if (ticket !== this.artTicket || !it?.data) return;
+        this.savedArt = { owner: player?.id ?? null, art: it.data };
+        this.editor?.load?.(it.data);
+      }).catch(() => { /* 못 읽으면 새 그림으로 */ });
       this.editor = openBlasterEditor(document.getElementById('miniOverlay'), {
         saved, onPreview: (art) => this.applyArt(art),
         onStart: (art) => {
           if (validateBlaster(art)) return;
           this.applyArt(art);
-          try { localStorage.setItem(this.artKey, JSON.stringify(art)); } catch { toast('그림을 저장할 공간이 부족해요. 이번 판에는 적용돼요.'); }
+          this.artTicket++; this.savedArt = { owner: player?.id ?? null, art };
+          creations.put(player, 'blaster', 'default', '', art).catch(() => toast('총 그림을 저장하지 못했어요. 이번 판에는 적용돼요.'));
           this.editor?.dispose(); this.editor = null; this.chosen = true;
           document.getElementById('view')?.focus(); this.start();
         },
