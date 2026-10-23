@@ -12,7 +12,6 @@ import Portrait from './Portrait.jsx';
 
 const TABS = [['face', '얼굴'], ['skin', '피부톤'], ['hair', '머리'], ['clothes', '옷']];
 const CLOTHES = [['outfit', '코디'], ['all', '전체'], ['top', '상의'], ['bottom', '하의'], ['shoe', '신발'], ['etc', '기타']];
-const PARTS = [['eyes', '눈'], ['mouth', '입'], ['brows', '눈썹'], ['cheek', '볼']];
 const SHOE_COLORS = ['#7a5a43', '#3b3b44', '#ffffff', '#ff8fa3', '#7bc8f6', '#ffd166', '#7fcb98', '#c3a6ff', '#e8413a', '#4a6fa5'];
 const PANTS_COLORS = ['#4a6fa5', '#3b3b44', '#7a5a43', '#ffffff', '#ff8fa3', '#7bc8f6', '#ffd166', '#7fcb98', '#c3a6ff', '#ff9f43'];
 const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
@@ -30,7 +29,7 @@ function myClothes(player) {
     .map((it) => ({ ...it, slot: it.kind, cat: it.kind === 'top' || it.kind === 'bottom' ? it.kind : 'etc' }));
 }
 // 벗으면 돌아가는 값
-const BARE = { top: 'tee', bottom: 'pants', hat: 'none', acc: 'none', faceAcc: 'none', backAcc: 'none', hairItem: 'none', faceItem: 'none' };
+const BARE = { top: 'tee', bottom: 'pants', hat: 'none', acc: 'none', faceAcc: 'none', backAcc: 'none', hairItem: 'none', eyeItem: 'none', noseItem: 'none', mouthItem: 'none' };
 
 export default function Wardrobe({ engine, player }) {
   const [tab, setTab] = useState('clothes');
@@ -91,42 +90,48 @@ function Swatches({ list, value, onPick, label }) {
   );
 }
 
+// 얼굴: 기본 눈 · 입 · 눈썹 · 볼은 무료 · 성형외과에서 산 눈 · 코 · 입은 같은 칸에 이어서 (누르면 장착/해제)
+const FACE_ROWS = [['eyes', '눈', 'eyeItem'], ['nose', '코', 'noseItem'], ['mouth', '입', 'mouthItem'], ['brows', '눈썹'], ['cheek', '볼']];
 function FaceTab({ engine, look, player }) {
-  const faces = player.member ? Object.values(CUSTOM_ITEMS).filter((it) => it.slot === 'faceItem' && (player.inventory || {})[it.id] > 0) : [];
+  const inv = player.inventory || {};
+  const bought = (slot) => (player.member && slot ? Object.values(CUSTOM_ITEMS).filter((it) => it.slot === slot && inv[it.id] > 0) : []);
   return (
     <>
-      {PARTS.map(([part, label]) => (
-        <section key={part} className="wd-section">
-          <h3>{label}</h3>
-          <div className="wd-grid faces">
-            {FACES[part].map((o) => {
-              const on = look[part] === o.id && (!look.faceItem || look.faceItem === 'none');
-              return (
-                <button key={o.id} type="button" className={`wd-card${on ? ' on' : ''}`} title={o.name} onClick={() => !on && engine.changeBase({ [part]: o.id })}>
-                  <Portrait look={{ ...look, [part]: o.id, hat: 'none' }} size={64} />
-                  <small>{o.name}</small>
+      {FACE_ROWS.map(([part, label, slot]) => {
+        const mine = bought(slot);
+        if (part === 'nose' && !mine.length) return null; // 코는 성형외과에서 산 게 있을 때만
+        const noItem = !look[slot] || look[slot] === 'none';
+        return (
+          <section key={part} className="wd-section">
+            <h3>{label}</h3>
+            <div className="wd-grid faces">
+              {part === 'nose' ? (
+                <button type="button" className={`wd-card${noItem ? ' on' : ''}`} title="기본 코" onClick={() => !noItem && engine.changeLook({ noseItem: 'none' }, 'wear')}>
+                  <Portrait look={{ ...look, nose: 'base', hat: 'none' }} size={64} />
+                  <small>기본 코</small>
                 </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
-      {faces.length > 0 && (
-        <section className="wd-section">
-          <h3>내가 산 얼굴</h3>
-          <div className="wd-grid faces">
-            {faces.map((it) => {
-              const on = look.faceItem === it.id;
-              return (
-                <button key={it.id} type="button" className={`wd-card${on ? ' on' : ''}`} onClick={() => engine.changeLook({ faceItem: on ? 'none' : it.id }, 'wear')}>
-                  <Portrait look={{ ...look, ...it.patch, hat: 'none' }} size={64} />
-                  <small>{on ? '해제' : it.name}</small>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
+              ) : FACES[part].map((o) => {
+                const on = look[part] === o.id && (!slot || noItem);
+                return (
+                  <button key={o.id} type="button" className={`wd-card${on ? ' on' : ''}`} title={o.name} onClick={() => !on && engine.changeBase({ [part]: o.id })}>
+                    <Portrait look={{ ...look, [part]: o.id, hat: 'none' }} size={64} />
+                    <small>{o.name}</small>
+                  </button>
+                );
+              })}
+              {mine.map((it) => {
+                const on = look[slot] === it.id;
+                return (
+                  <button key={it.id} type="button" className={`wd-card${on ? ' on' : ''}`} title={it.name} onClick={() => engine.changeLook({ [slot]: on ? 'none' : it.id }, 'wear')}>
+                    <Portrait look={{ ...look, ...it.patch, hat: 'none' }} size={64} />
+                    <small>{on ? '해제' : it.name}</small>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
     </>
   );
 }

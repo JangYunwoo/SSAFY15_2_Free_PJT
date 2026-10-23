@@ -25,6 +25,9 @@ public class CustomizationService {
     private static final java.util.regex.Pattern HEX=java.util.regex.Pattern.compile("#[0-9a-fA-F]{6}");
     private static final Set<String> FACE=Set.of("eyes","mouth","brows","cheek"), COLORS=Set.of("skin","fur","hair","shoe","pants");
     private static final List<String> OUTFIT_SLOTS=List.of("top","hat","faceAcc","backAcc");
+    /** 성형외과 눈 · 코 · 입은 따로 장착 · 옷장에서 기본 눈 · 입을 고르면 그 부위 아이템만 벗는다 */
+    private static final Map<String,String> FACE_ITEM=Map.of("eyes","eyeItem","mouth","mouthItem");
+    private static final Set<String> SLOTS=Set.of("top","hat","faceAcc","backAcc","hairItem","eyeItem","noseItem","mouthItem");
     private UUID player(UUID account) {
         UUID p=db.sql("SELECT id FROM players WHERE account_id=? FOR UPDATE").param(account).query(UUID.class).optional()
             .orElseThrow(()->new ApiProblem(401,"AUTH_REQUIRED","로그인이 필요합니다."));
@@ -95,14 +98,15 @@ public class CustomizationService {
             Object v=supplied.get(k); if(v instanceof String s && s.matches("#[0-9a-fA-F]{6}")) base.put(k,v);
         }
         base.put("top","tee"); base.put("bottom","pants"); base.put("hat","none"); base.put("acc","none");
-        base.put("faceAcc","none"); base.put("backAcc","none"); base.put("hairItem","none"); base.put("faceItem","none");
+        base.put("faceAcc","none"); base.put("backAcc","none"); base.put("hairItem","none");
+        base.put("eyeItem","none"); base.put("noseItem","none"); base.put("mouthItem","none");
         base.put("hairStyle","f".equals(base.get("gender"))?"bob":"short");
         base.put("eyes","dot");base.put("mouth","small");base.put("brows","none");base.put("cheek","blush");
         update(p,"base_look",base); return view(p);
     }
     /**
      * 👕 옷장에서 기본 모습을 무료로 바꾼다: 얼굴 부위(eyes · mouth · brows · cheek), 머리 모양(사람만),
-     * 색(skin · fur · hair · shoe · pants). 얼굴 부위를 바꾸면 유료 얼굴 아이템을, 머리 모양을 바꾸면 헤어 아이템을 벗는다.
+     * 색(skin · fur · hair · shoe · pants). 눈 · 입을 바꾸면 그 부위 성형외과 아이템을, 머리 모양을 바꾸면 헤어 아이템을 벗는다.
      */
     public Object base(UUID account,Map<String,Object> patch,String key) {
         UUID p=player(account);
@@ -118,7 +122,7 @@ public class CustomizationService {
                 if(v==null) throw new ApiProblem(400,"INVALID_LOOK","모습 값이 올바르지 않습니다: "+k);
                 if(FACE.contains(k)) {
                     if(!shapes.validFace(k,v)) throw new ApiProblem(400,"INVALID_LOOK","없는 얼굴 모양입니다: "+v);
-                    if(equipped.remove("faceItem")!=null) equipChanged=true;
+                    if(FACE_ITEM.containsKey(k) && equipped.remove(FACE_ITEM.get(k))!=null) equipChanged=true;
                 } else if(k.equals("hairStyle")) {
                     if(!human) throw new ApiProblem(422,"HUMAN_ONLY","머리 모양은 사람 캐릭터만 바꿀 수 있어요.");
                     if(!shapes.validHairStyle(v)) throw new ApiProblem(400,"INVALID_LOOK","없는 머리 모양입니다: "+v);
@@ -203,7 +207,7 @@ public class CustomizationService {
     }
     public Object equip(UUID account,String slot,String id,String key) {
         UUID p=player(account);
-        if(!Set.of("top","hat","faceAcc","backAcc","hairItem","faceItem").contains(slot)) throw new ApiProblem(400,"INVALID_SLOT","지원하지 않는 장착 부위입니다.");
+        if(!SLOTS.contains(slot)) throw new ApiProblem(400,"INVALID_SLOT","지원하지 않는 장착 부위입니다.");
         return once(p,"CUSTOMIZATION_EQUIP",key,Map.of("slot",slot,"itemId",id),operation->{
             if(column(p,"base_look").isEmpty()) throw new ApiProblem(409,"LOOK_REQUIRED","먼저 캐릭터를 만들어 주세요.");
             var equipped=(tools.jackson.databind.node.ObjectNode)column(p,"equipped");
