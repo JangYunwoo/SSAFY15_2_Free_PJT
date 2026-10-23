@@ -168,7 +168,7 @@ export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차
   }
   // 부지 서쪽·북쪽 끝을 칸 경계에 맞춤 (끝이 칸 중간이면 그 칸까지 부지로 칠해져 바로 밖의 출입구가 부지 안에 들어감)
   const snap = (c, h) => Math.round(c - h) + h;
-  for (const L of LANDMARKS) { const p = moved.get(L.id); if (p) { L.x = L.island || L.inRiver ? p[0] : snap(p[0], L.hw); L.z = L.island || L.inRiver ? p[1] : snap(p[1], L.hd); } }
+  for (const L of LANDMARKS) { const p = moved.get(L.id); if (p) { L.x = L.island ? p[0] : snap(p[0], L.hw); L.z = L.island ? p[1] : snap(p[1], L.hd); } } // 물 위 랜드마크(세빛섬)도 칸에 맞춤 (보행 다리·출입구가 칸 가운데)
 }
 // 북악스카이웨이 길 (x, z) — 북악산 숲 속 고갯길 (팔각정은 잘 보이게 경복궁 동쪽으로 옮김)
 export const SKYWAY = [[-5.6, -23.2], [-4.2, -25.6], [-2.0, -26.2], [-0.8, -27.6], [1.0, -27.5], [5.8, -27.5], [7.2, -28.8], [9.0, -29.2], [10.6, -27.4], [12.6, -26.6], [14.6, -28.0], [16.8, -27.6]].map(WXZ);      // 한강을 양쪽으로 이만큼(칸) 넓힘
@@ -200,8 +200,8 @@ export class SeoulMap {
     this.pruneDeadEndBridges();
     this.expressways();
     this.nodeulFootbridge();
-    // 교통 계획 입력: 비섬 랜드마크 출입구 · 구 중심
-    this.doors = LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).map((L) => ({ id: L.id, x: L.x + L.door[0], z: L.z + L.door[1] }));
+    // 교통 계획 입력: 비섬 랜드마크 출입구 (물 위 세빛섬은 보행 다리 끝 강둑, landmarks.js) · 구 중심
+    this.doors = LANDMARKS.filter((L) => !L.island && L.door).map((L) => ({ id: L.id, x: L.x + L.door[0], z: L.z + L.door[1] }));
     this.guCenters = GU.map((g) => g.c); // 이미 넓힌 좌표
     // 2) 교통 계획: 역 → 선로 → 예약대 → 시멘트 도로(roads.json)·입체교차 (transportPlan.js, 실패하면 오류를 던짐)
     this.transport = planTransport(this, roads, tramRoads);

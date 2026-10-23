@@ -68,8 +68,9 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 광진구 S자 구간을 펴며 2호선이 천호대로 끝을 비켜 감 · 고가 기둥은 기둥 자리마다 길에서 떨어지면 세움
   //  · 협동 공사 현장을 중랑구 빈 땅으로 (출입구 연결로가 바뀜)
   //  · 명동을 2호선 철길 남쪽으로
+  //  · 세빛섬 보행 다리 끝 출입구 연결로 (반포대로 끝 → 강둑)
   //  · 중랑 장미공원을 화랑대 철도공원 남쪽 큰 정원으로 · 화랑대를 북쪽으로 (옛 장미 터널에 끊겼던 동부간선도로가 이어짐)
-  assert.equal(planHash(map.transport), '82e4cfee');
+  assert.equal(planHash(map.transport), '336feaee');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
