@@ -8,9 +8,11 @@ import { isNortheastSeaTile } from '../src/game/gangwonNav.js';
 import { onFarmIsland } from '../src/game/farmIsland.js';
 import { cabPlaces } from '../src/game/cabDestinations.js';
 import { CASINO_COLLIDER, CASINO_GROUND_OFFSET, CASINO_INTERACTION, prepareCasinoScene } from '../src/game/gangwonCasino.js';
-import { CASINO_MACHINES, CASINO_ROOM, CASINO_SLOT_BANKS, CASINO_SLOT_COLLIDERS, CASINO_SLOT_GUIDE, CASINO_SLOT_INTERACTION, CASINO_TABLES, CASINO_ZONE_WALL, CasinoInterior } from '../src/game/casinoInterior.js';
+import { CASINO_EXIT_CARPET, CASINO_EXIT_INTERACTION, casinoSpotDistance, CASINO_MACHINES, CASINO_ROOM, CASINO_ROULETTE, CASINO_ROULETTE_COLLIDER, CASINO_ROULETTE_INTERACTION, CASINO_SLOT_BANKS, CASINO_SLOT_COLLIDERS, CASINO_SLOT_GUIDE, CASINO_SLOT_INTERACTION, CASINO_TABLES, CASINO_ZONE_WALL, CasinoInterior } from '../src/game/casinoInterior.js';
 import { SPRINT_MULTIPLIER, WALK_SPEED } from '../src/game/movementSpeed.js';
 import { interactionProximity } from '../src/game/interactionZone.js';
+import { ROULETTE_MULTIPLIERS, ROULETTE_ODDS, ROULETTE_TOTAL_WEIGHT, ROULETTE_EXPECTED_RETURN } from '../src/game/rouletteRules.js';
+import { visibleRouletteResults } from '../src/game/roulettePresentation.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
 
 const m = new SeoulMap();
@@ -153,16 +155,16 @@ test('casino exterior enters a spacious hall with an asymmetric layout and room 
   assert.equal(CASINO_INTERACTION.shop, 'casino');
   assert.ok(CASINO_ROOM.halfX >= 20 && CASINO_ROOM.halfZ >= 15);
   assert.equal(CASINO_TABLES.length, 1, 'the two left-side tables are removed');
-  assert.equal(CASINO_SLOT_BANKS.length, 5, 'five three-station banks are visible');
-  assert.equal(CASINO_MACHINES.length, 15, 'each visible station is playable');
-  assert.equal(new Set(CASINO_MACHINES.map((machine) => machine.id)).size, 15);
+  assert.equal(CASINO_SLOT_BANKS.length, 4, 'four three-station banks remain visible');
+  assert.equal(CASINO_MACHINES.length, 12, 'only the remaining slot stations are playable');
+  assert.equal(new Set(CASINO_MACHINES.map((machine) => machine.id)).size, 12);
   assert.ok(CASINO_MACHINES.every((machine) => machine.x < 0));
   assert.deepEqual(CASINO_SLOT_BANKS.map(({ x, z }) => [x, z]), [
-    [-17.2, -8.5], [-9.4, -8.5], [-17.2, 0], [-9.4, 0], [-17.2, 8.5],
-  ], 'three left banks and two right banks leave the near-right doorway bay open');
+    [-17.2, -8.5], [-9.4, -8.5], [-9.4, 0], [-17.2, 8.5],
+  ], 'left-center slot bank is replaced by roulette');
   assert.ok(CASINO_SLOT_BANKS.every((bank) => bank.scale === 1.15 * 1.5));
   assert.deepEqual(CASINO_SLOT_BANKS.map((bank) => bank.turn), [
-    Math.PI / 2, -Math.PI / 2, Math.PI / 2, -Math.PI / 2, Math.PI / 2,
+    Math.PI / 2, -Math.PI / 2, -Math.PI / 2, Math.PI / 2,
   ], 'each row faces the central aisle');
   for (const [index, bank] of CASINO_SLOT_BANKS.entries()) {
     assert.deepEqual(CASINO_SLOT_COLLIDERS[index], {
@@ -194,7 +196,23 @@ test('casino exterior enters a spacious hall with an asymmetric layout and room 
   assert.equal(walk.call({ colliders: [] }, 0, CASINO_ROOM.halfZ + 1), false);
 });
 
-test('all five slot banks have a short continuous interaction reach along their fronts', () => {
+test('casino exit prompt covers the full doorway carpet without reaching the rest of the hall', () => {
+  const { area } = CASINO_EXIT_INTERACTION;
+  assert.equal(area.x1 - area.x0, CASINO_EXIT_CARPET.width);
+  assert.ok(Math.abs(area.z1 - area.z0 - CASINO_EXIT_CARPET.depth) < 1e-9);
+  for (const x of [area.x0, 0, area.x1]) {
+    for (const z of [area.z0, area.z1]) {
+      assert.equal(casinoSpotDistance(CASINO_EXIT_INTERACTION, x, z), 0, 'every carpet corner offers exit');
+    }
+  }
+  assert.ok(casinoSpotDistance(CASINO_EXIT_INTERACTION, 0, area.z0 - 0.5) < CASINO_EXIT_INTERACTION.r);
+  assert.ok(casinoSpotDistance(CASINO_EXIT_INTERACTION, 0, area.z0 - 0.8) > CASINO_EXIT_INTERACTION.r);
+  assert.equal(casinoSpotDistance({ x: 1, z: 2 }, 4, 6), 5, 'round game spots keep their distance logic');
+  const interior = readFileSync(new URL('../src/game/casinoInterior.js', import.meta.url), 'utf8');
+  assert.match(interior, /const d = casinoSpotDistance\(spot, p\.x, p\.z\)/);
+});
+
+test('all four slot banks have a short continuous interaction reach along their fronts', () => {
   assert.ok(Math.abs(CASINO_SLOT_INTERACTION.faceOffset + CASINO_SLOT_INTERACTION.radius - 1.36) < 1e-9);
   assert.ok(CASINO_SLOT_INTERACTION.faceOffset > 0.35, 'E target stays outside player collision padding');
   for (const bank of CASINO_SLOT_BANKS) {
@@ -209,9 +227,136 @@ test('all five slot banks have a short continuous interaction reach along their 
   }
 });
 
+test('left-center roulette has its own playable spot and a 30-sector wheel', () => {
+  assert.deepEqual([CASINO_ROULETTE.x, CASINO_ROULETTE.z, CASINO_ROULETTE.turn], [-17.2, 0, Math.PI / 2]);
+  assert.equal(CASINO_ROULETTE.scale, 1.4 * 1.5, 'roulette GLB is 1.5 times larger');
+  assert.equal(CASINO_MACHINES.some((machine) => machine.x === CASINO_ROULETTE.x && machine.z === CASINO_ROULETTE.z), false);
+  const walk = CasinoInterior.prototype.canWalk;
+  assert.equal(walk.call({ colliders: [CASINO_ROULETTE_COLLIDER] }, CASINO_ROULETTE.x, CASINO_ROULETTE.z), false);
+  assert.equal(walk.call({ colliders: [CASINO_ROULETTE_COLLIDER] }, CASINO_ROULETTE_COLLIDER.x1 + 1, 0), true);
+
+  const glb = readFileSync(new URL('../public/models/crimson_roulette.glb', import.meta.url));
+  assert.equal(glb.toString('ascii', 0, 4), 'glTF');
+  assert.equal(glb.readUInt32LE(8), glb.length);
+  const asset = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
+  const names = asset.nodes.map((node) => node.name);
+  assert.ok(names.includes('RouletteWheel'), 'wheel can later animate independently');
+  assert.ok(names.includes('FixedPointer'), 'pointer does not spin with the wheel');
+  assert.ok(!names.includes('SpinControl'), 'the cabinet front has no spin or coin buttons');
+  const title = asset.nodes.find((node) => node.name === 'Cabinet title');
+  assert.deepEqual(title.translation.slice(0, 2), [0, 0.61], 'the title is centered on the front panel');
+  const support = asset.nodes.find((node) => node.name === 'Solid wheel support backing');
+  assert.ok(support, 'the pedestal closes the gap behind the wheel');
+  const supportPosition = asset.accessors[asset.meshes[support.mesh].primitives[0].attributes.POSITION];
+  assert.ok(support.translation[1] + supportPosition.min[1] <= 1.05, 'support reaches the pedestal cap');
+  assert.ok(support.translation[1] + supportPosition.max[1] >= 1.9, 'support reaches behind the wheel');
+  const housingFace = asset.nodes.find((node) => node.name === 'Housing face enamel');
+  assert.ok(housingFace.translation[2] < 0, 'the cabinet face stays behind the wheel instead of hiding its lower sectors');
+  assert.equal(names.filter((name) => name?.startsWith('Wedge ')).length, 30);
+  assert.equal(names.filter((name) => name?.startsWith('Rim peg ')).length, 30);
+  assert.equal(ROULETTE_MULTIPLIERS.length, 30);
+  assert.equal(ROULETTE_TOTAL_WEIGHT, 1000);
+  assert.deepEqual(ROULETTE_ODDS.map(({ multiplier, weight }) => [multiplier, weight]),
+    [[0, 625], [1, 260], [3, 70], [5, 30], [10, 10], [20, 5]]);
+  assert.equal(ROULETTE_EXPECTED_RETURN, 0.82);
+  const spot = CASINO_ROULETTE_INTERACTION;
+  assert.ok(spot, 'roulette has an E interaction');
+  assert.equal(walk.call({ colliders: [CASINO_ROULETTE_COLLIDER] }, spot.x, spot.z), true, 'players can reach the roulette E position');
+});
+
+test('spinning wheel is clipped without clipping the fixed pointer or scrolling the dialog', () => {
+  const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/styles/roulette.css', import.meta.url), 'utf8');
+  assert.match(panel, /roulette-pointer[^\n]*\/>\s*<div className="roulette-wheel-viewport">/);
+  assert.match(css, /\.roulette-wheel-viewport\s*\{[^}]*overflow:\s*hidden/);
+});
+
+test('roulette shows up to five recent results above the participant list', () => {
+  const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
+  assert.ok(panel.indexOf('className="roulette-history"') < panel.indexOf('className="roulette-participants"'));
+  assert.match(panel, /visibleRouletteResults\(state\.recentResults, state\.roundNo, spinPending\)/);
+  assert.match(panel, /visibleRecentResults === null/);
+  assert.match(panel, /최근 결과를 불러올 수 없어요/);
+  assert.doesNotMatch(panel, /기대 반환|결과 확률:/);
+});
+
+test('roulette block notice stays the same after the join error is replaced by a state poll', () => {
+  const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
+  assert.match(panel, /state\.blockedUntil\s*\?\s*<p className="roulette-error" role="alert">경고 누적으로/);
+  assert.match(panel, /:\s*state\.error\s*&&\s*<p className="roulette-error" role="alert">/);
+});
+
+test('roulette waits for the initial room state instead of flashing an empty wheel and seats', () => {
+  const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
+  const loadingGuard = panel.indexOf('if (state.loading) return');
+  const failureGuard = panel.indexOf('if (!state.phase) return');
+  assert.ok(loadingGuard > 0 && failureGuard > loadingGuard && failureGuard < panel.indexOf('const { phase, members'), 'initial response is required before the game view');
+  const loadingMarkup = panel.slice(loadingGuard, failureGuard);
+  assert.match(loadingMarkup, /className="roulette-loading" role="status">룰렛 정보를 불러오는 중/);
+  assert.doesNotMatch(loadingMarkup, /roulette-panel|RouletteWheel/, 'loading only shows a compact message');
+  const css = readFileSync(new URL('../src/styles/roulette.css', import.meta.url), 'utf8');
+  assert.match(css, /\.roulette-loading\s*\{[^}]*left:\s*50%;\s*top:\s*50%/);
+});
+
+test('roulette close X is drawn around the button center', () => {
+  const css = readFileSync(new URL('../src/styles/roulette.css', import.meta.url), 'utf8');
+  assert.match(css, /\.roulette-close::before, \.roulette-close::after\s*\{[^}]*left:\s*50%;\s*top:\s*50%/);
+  assert.match(css, /\.roulette-close::before\s*\{[^}]*translate\(-50%, -50%\) rotate\(45deg\)/);
+  assert.match(css, /\.roulette-close::after\s*\{[^}]*translate\(-50%, -50%\) rotate\(-45deg\)/);
+});
+
+test('roulette accepts a typed wager and keeps the host spin control visible but disabled until bet', () => {
+  const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const api = readFileSync(new URL('../src/api/rouletteApi.js', import.meta.url), 'utf8');
+  assert.match(panel, /type="number"[^>]*min=\{?1\}?/);
+  assert.match(panel, /rouletteAction\('bet', betAmount\)/);
+  assert.match(panel, /disabled=\{!canAct \|\| !wager \|\| !othersReady\}/);
+  assert.match(engine, /async rouletteAction\(kind, amount\)/);
+  assert.match(api, /action: \(kind, key, amount\)/);
+  assert.doesNotMatch(panel, /\{!wager && <button/);
+});
+
+test('roulette reveals the latest result and wallet only after the wheel finishes', () => {
+  const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(panel, /onSettled\(spinKey\)/);
+  assert.match(panel, /revealedSpinKey !== spinKey/);
+  assert.match(panel, /visibleRecentResults = visibleRouletteResults/);
+  assert.match(panel, /engine\?\.revealRouletteResult\(settledKey\)/);
+  assert.doesNotMatch(panel, /className="roulette-outcome"/);
+  assert.match(engine, /rouletteUnrevealedSpin = spinKey/);
+  assert.match(engine, /rouletteUnrevealedSpin !== spinKey/);
+});
+
+test('roulette keeps five older results during a spin, then adds the new one', () => {
+  const results = [6, 5, 4, 3, 2, 1].map((roundNo) => ({ roundNo, multiplier: roundNo }));
+  assert.deepEqual(visibleRouletteResults(results, 6, true).map((entry) => entry.roundNo), [5, 4, 3, 2, 1]);
+  assert.deepEqual(visibleRouletteResults(results, 6, false).map((entry) => entry.roundNo), [6, 5, 4, 3, 2]);
+  const service = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/casino/roulette/RouletteService.java', import.meta.url), 'utf8');
+  assert.match(service, /ORDER BY round_no DESC LIMIT 6/);
+});
+
+test('roulette seats show a participant wager after it is placed', () => {
+  const service = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/casino/roulette/RouletteService.java', import.meta.url), 'utf8');
+  const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
+  assert.match(service, /seat\.put\("wager",/);
+  assert.match(panel, /seat\?\.wager != null/);
+  assert.match(panel, /베팅 \{Number\(seat\.wager\)\.toLocaleString\(\)\}벨/);
+});
+
+test('roulette archives an empty room and starts a fresh first round without deleting history', () => {
+  const service = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/casino/roulette/RouletteService.java', import.meta.url), 'utf8');
+  assert.match(service, /if \(removed > 0\) room = rotateIfEmpty\(room\)/);
+  assert.match(service, /UPDATE casino_roulette_rooms SET machine_code=/);
+  assert.match(service, /INSERT INTO casino_roulette_rooms\(machine_code\)/);
+  assert.match(service, /displayRoundNo\(/);
+  assert.doesNotMatch(service, /DELETE FROM casino_roulette_rounds/);
+});
+
 test('the slot guide stands ahead of the middle bank without blocking a machine or its E position', () => {
   const { x, z, useZ, radius } = CASINO_SLOT_GUIDE;
-  const nearBank = CASINO_SLOT_COLLIDERS[3];
+  const nearBank = CASINO_SLOT_COLLIDERS[2];
   const signCollider = { x0: x - 0.8, x1: x + 0.8, z0: z - 0.12, z1: z + 0.12 };
   const walk = CasinoInterior.prototype.canWalk;
   const room = { colliders: [...CASINO_SLOT_COLLIDERS, signCollider] };

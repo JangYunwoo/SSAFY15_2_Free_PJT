@@ -39,6 +39,7 @@ import { createNavigator, nearestWalkable, routeProgress, reachedDestination, wa
 import { createTapTracker, mapTapAction, mapToWorld } from './mapPick.js';
 import { onSessionExpired, invalidateSession, sessionVersion, newKey } from '../api/v1.js';
 import { casinoApi } from '../api/casinoApi.js';
+import { rouletteApi } from '../api/rouletteApi.js';
 import { interactionProximity } from './interactionZone.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
@@ -203,6 +204,35 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let nearest = null, goal = null, stepT = 0, hint = true;
   let stick = null; // 모바일 조이스틱 { x: 오른쪽, y: 앞 } (길이 0~1) · 손을 떼면 null
   let casinoPending = null;
+  let roulettePoll = null, rouletteToken = 0, rouletteUnrevealedSpin = null;
+  function stopRoulette() {
+    const current = ui.get().casino;
+    if (current?.kind === 'roulette' && Number.isFinite(current.coinBalance)) save.setCoins(current.coinBalance);
+    rouletteUnrevealedSpin = null;
+    clearInterval(roulettePoll);
+    roulettePoll = null;
+    rouletteToken++;
+    if (ui.get().casino?.kind === 'roulette') void rouletteApi.leave().catch(() => {});
+  }
+  function showRoulette(data, token) {
+    if (token !== rouletteToken || ui.get().casino?.kind !== 'roulette') return;
+    const spinKey = data.phase === 'COMPLETE' ? `${data.roundId}:${data.spunAt}` : null;
+    if (spinKey && ui.get().casino?.phase === 'BETTING') rouletteUnrevealedSpin = spinKey;
+    if (!spinKey) rouletteUnrevealedSpin = null;
+    if (Number.isFinite(data.coinBalance) && (!spinKey || rouletteUnrevealedSpin !== spinKey)) save.setCoins(data.coinBalance);
+    ui.set({ casino: { ...data, kind: 'roulette', busy: false } });
+  }
+  function pollRoulette(token) {
+    clearInterval(roulettePoll);
+    roulettePoll = setInterval(async () => {
+      if (token !== rouletteToken || ui.get().casino?.kind !== 'roulette' || ui.get().casino?.busy) return;
+      try { showRoulette(await rouletteApi.state(), token); }
+      catch (error) {
+        if (token === rouletteToken && ui.get().casino?.kind === 'roulette')
+          ui.set({ casino: { ...ui.get().casino, error: error.message || '룰렛 상태를 확인하지 못했어요.' } });
+      }
+    }, 1000);
+  }
   let navigation = null, navigationDots = null, navigationTick = 0;
   let makeLook = { ...S.look };
   let interior = null, shopDoor = null; // 가게 안 장면 · 들어온 문
@@ -409,6 +439,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   function setMode(m) {
+    if (ui.get().casino?.kind === 'roulette') stopRoulette();
     if (m !== 'world') { stopNavigation(); cancelMapPick(); }
     const prev = mode;
     mode = m;
@@ -458,7 +489,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && e.code !== 'Escape'
       && !(e.target.id === 'prompt' && e.code === 'KeyE')) return;
     if ((mode === 'world' || mode === 'interior') && ui.get().casino) {
-      if (e.code === 'Escape' && !ui.get().casino.busy) { ui.set({ casino: null }); casinoPending = null; }
+      if (e.code === 'Escape' && (!ui.get().casino.busy || ui.get().casino.kind === 'roulette')) api.closeCasino();
       e.preventDefault();
       return;
     }
@@ -859,6 +890,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     else if (n.kind === 'elevator') openElevator();
     else if (n.kind === 'unitDoor') { sfx.open(); enterResidenceUnit(n.unit); }
     else if (n.kind === 'slot') { sfx.open(); api.openCasino(); }
+    else if (n.kind === 'roulette') { sfx.open(); api.openRoulette(); }
     else if (n.kind === 'poker') { sfx.open(); api.openPoker(); }
     else if (n.kind === 'dialog') { sfx.click(); openDialog(n); }
     else if (n.kind === 'fishing-guide') {
@@ -2400,6 +2432,60 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (mode !== 'interior' || interior?.kind !== 'casino') return;
       keys.clear(); hideHint(); ui.set({ casino: { kind: 'poker' } });
     },
+    async openRoulette() {
+      if (!save.member || !save.authenticated) { toast('룰렛은 로그인한 주민만 이용할 수 있어요'); return; }
+      if (mode !== 'interior' || interior?.kind !== 'casino') return;
+      keys.clear(); hideHint();
+      const token = ++rouletteToken;
+      ui.set({ casino: { kind: 'roulette', loading: true } });
+      try {
+        const joined = await rouletteApi.join();
+        if (token !== rouletteToken) { void rouletteApi.leave().catch(() => {}); return; }
+        showRoulette(joined, token);
+      }
+      catch (error) {
+        if (token !== rouletteToken) return;
+        try { showRoulette(await rouletteApi.state(), token); }
+        catch { /* Keep the original join error. */ }
+        if (ui.get().casino?.kind === 'roulette')
+          ui.set({ casino: { ...ui.get().casino, loading: false, error: error.message || '룰렛에 입장하지 못했어요.' } });
+      }
+      if (token === rouletteToken) pollRoulette(token);
+    },
+    async joinRoulette() {
+      const token = rouletteToken;
+      if (ui.get().casino?.kind !== 'roulette') return;
+      ui.set({ casino: { ...ui.get().casino, busy: true, error: null } });
+      try {
+        const joined = await rouletteApi.join();
+        if (token !== rouletteToken) { void rouletteApi.leave().catch(() => {}); return; }
+        showRoulette(joined, token);
+      }
+      catch (error) {
+        if (token === rouletteToken && ui.get().casino?.kind === 'roulette')
+          ui.set({ casino: { ...ui.get().casino, busy: false, error: error.message } });
+      }
+    },
+    async rouletteAction(kind, amount) {
+      const token = rouletteToken;
+      if (ui.get().casino?.kind !== 'roulette' || ui.get().casino.busy) return;
+      ui.set({ casino: { ...ui.get().casino, busy: true, error: null } });
+      try {
+        const roundId = ui.get().casino.roundId;
+        const key = kind === 'bet' && roundId ? `roulette-bet-${roundId}` : undefined;
+        showRoulette(await rouletteApi.action(kind, key, amount), token);
+      } catch (error) {
+        if (token === rouletteToken && ui.get().casino?.kind === 'roulette')
+          ui.set({ casino: { ...ui.get().casino, busy: false, error: error.message || '룰렛 동작에 실패했어요.' } });
+      }
+    },
+    revealRouletteResult(spinKey) {
+      if (rouletteUnrevealedSpin !== spinKey) return;
+      rouletteUnrevealedSpin = null;
+      const current = ui.get().casino;
+      if (current?.kind === 'roulette' && `${current.roundId}:${current.spunAt}` === spinKey
+          && Number.isFinite(current.coinBalance)) save.setCoins(current.coinBalance);
+    },
     async openCasino() {
       if (!save.member || !save.authenticated) { toast('777은 로그인한 주민만 이용할 수 있어요'); return; }
       keys.clear();
@@ -2411,7 +2497,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (ui.get().casino) ui.set({ casino: { error: e.message || '카지노에 연결하지 못했어요' } });
       }
     },
-    closeCasino() { if (ui.get().casino?.busy) return; casinoPending = null; ui.set({ casino: null }); },
+    closeCasino() {
+      if (ui.get().casino?.kind === 'roulette') stopRoulette();
+      else if (ui.get().casino?.busy) return;
+      casinoPending = null; ui.set({ casino: null });
+    },
     async spinCasino() {
       const state = ui.get().casino;
       if (!state || state.busy || !Number.isFinite(state.wager)) return;
@@ -2736,6 +2826,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     padKey(code, down) { if (ui.get().casino) return; if (down) { if (navigation?.automatic && MOVE_KEYS.includes(code)) stopNavigation(); keys.add(code); goal = null; hideHint(); } else keys.delete(code); },
     dispose() {
+      if (ui.get().casino?.kind === 'roulette') stopRoulette();
       if (interior?.kind === 'noryangjin') interior.dispose();
       marketAppearance.clear();
       quest.dispose(); story.dispose(); offExpired();
@@ -2754,6 +2845,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   };
   const offExpired = onSessionExpired(() => {
     if (!save.member) return;
+    if (ui.get().casino?.kind === 'roulette') stopRoulette();
     marketAppearance.clear(); quest.stop(); story.stop(); save.expire(); net.close(); voice.disable(); others.clear(); market.refresh(null);
     clearPropertyBuildings();
     ui.set({ authExpired: true, bag: null, questLog: null, result: null, ranking: null, casino: null });

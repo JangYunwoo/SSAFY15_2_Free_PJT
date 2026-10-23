@@ -7,16 +7,45 @@ import { canvasTexture, signTexture } from './textures.js';
 import { isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
 
 export const CASINO_ROOM = Object.freeze({ halfX: 22, halfZ: 16 });
-// Five connected three-station banks face the central aisle. The near-right
-// bay stays empty to keep the zone-wall doorway clear.
+export const CASINO_EXIT_CARPET = Object.freeze({ width: 4.8, depth: 1.3, z: CASINO_ROOM.halfZ - 1 });
+export const CASINO_EXIT_INTERACTION = Object.freeze({
+  kind: 'exit', x: 0, z: CASINO_EXIT_CARPET.z, r: 0.6,
+  area: Object.freeze({
+    x0: -CASINO_EXIT_CARPET.width / 2, x1: CASINO_EXIT_CARPET.width / 2,
+    z0: CASINO_EXIT_CARPET.z - CASINO_EXIT_CARPET.depth / 2,
+    z1: CASINO_EXIT_CARPET.z + CASINO_EXIT_CARPET.depth / 2,
+  }),
+  label: '카지노 밖으로 나가기',
+});
+export function casinoSpotDistance(spot, x, z) {
+  if (!spot.area) return Math.hypot(spot.x - x, spot.z - z);
+  const { x0, x1, z0, z1 } = spot.area;
+  return Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+}
+// Four connected three-station banks face the central aisle. The left-center
+// bay holds the roulette prop; the near-right bay stays clear of the doorway.
 const SLOT_SCALE = 1.15 * 1.5;
 export const CASINO_SLOT_BANKS = Object.freeze([
   { x: -17.2, z: -8.5, turn: Math.PI / 2, scale: SLOT_SCALE },
   { x: -9.4, z: -8.5, turn: -Math.PI / 2, scale: SLOT_SCALE },
-  { x: -17.2, z: 0, turn: Math.PI / 2, scale: SLOT_SCALE },
   { x: -9.4, z: 0, turn: -Math.PI / 2, scale: SLOT_SCALE },
   { x: -17.2, z: 8.5, turn: Math.PI / 2, scale: SLOT_SCALE },
 ].map((bank) => Object.freeze(bank)));
+// The wheel faces the center aisle; its interaction point sits just beyond the cabinet.
+export const CASINO_ROULETTE = Object.freeze({ x: -17.2, z: 0, turn: Math.PI / 2, scale: 1.4 * 1.5 });
+export const CASINO_ROULETTE_COLLIDER = Object.freeze({
+  x0: CASINO_ROULETTE.x - 0.41 * CASINO_ROULETTE.scale,
+  x1: CASINO_ROULETTE.x + 0.41 * CASINO_ROULETTE.scale,
+  z0: CASINO_ROULETTE.z - 0.99 * CASINO_ROULETTE.scale,
+  z1: CASINO_ROULETTE.z + 0.99 * CASINO_ROULETTE.scale,
+});
+export const CASINO_ROULETTE_INTERACTION = Object.freeze({
+  kind: 'roulette',
+  x: CASINO_ROULETTE_COLLIDER.x1 + 0.65,
+  z: CASINO_ROULETTE.z,
+  r: 1.25,
+  label: '크림슨 룰렛 · 최대 4명',
+});
 // The source GLB is 3.635 m wide and 1.302 m deep. Quarter turns swap axes.
 export const CASINO_SLOT_COLLIDERS = Object.freeze(CASINO_SLOT_BANKS.map((bank) => Object.freeze({
   x0: bank.x - (bank.turn > 0 ? 0.59 : 0.72) * bank.scale,
@@ -156,7 +185,7 @@ export class CasinoInterior {
     this.cameraPitch = Math.atan2(22.2, 30);
     this.cameraDistance = Math.hypot(22.2, 30);
     this.colliders = [];
-    this.spots = [{ kind: 'exit', x: 0, z: CASINO_ROOM.halfZ - 0.8, r: 1.25, label: '카지노 밖으로 나가기' }];
+    this.spots = [CASINO_EXIT_INTERACTION];
     this.buildRoom();
     this.setLook(look);
     this.yaw = Math.PI;
@@ -171,7 +200,7 @@ export class CasinoInterior {
     scene.add(floor);
     // Keep the central circulation area open; future games can occupy the unused bays.
     for (const x of [-20, 20]) box(0.18, 0.06, halfZ * 2, '#e0ad5b', x, 0.04, 0, scene);
-    box(4.8, 0.04, 1.3, '#8d2931', 0, 0.04, halfZ - 1, scene);
+    box(CASINO_EXIT_CARPET.width, 0.04, CASINO_EXIT_CARPET.depth, '#8d2931', 0, 0.04, CASINO_EXIT_CARPET.z, scene);
 
     box(halfX * 2 + 0.6, 5.4, 0.4, '#eeddbd', 0, 2.7, -halfZ - 0.22, scene);
     for (const side of [-1, 1]) {
@@ -332,10 +361,23 @@ export class CasinoInterior {
       }
     }).catch((error) => console.error('카지노 슬롯머신 GLB를 불러오지 못했어요', error));
 
-    this.colliders.push(...CASINO_SLOT_COLLIDERS);
+    new GLTFLoader().loadAsync(`${import.meta.env?.BASE_URL ?? '/'}models/crimson_roulette.glb`).then(({ scene }) => {
+      scene.position.set(CASINO_ROULETTE.x, 0, CASINO_ROULETTE.z);
+      scene.rotation.y = CASINO_ROULETTE.turn;
+      scene.scale.setScalar(CASINO_ROULETTE.scale);
+      scene.traverse((part) => {
+        if (!part.isMesh) return;
+        part.castShadow = true;
+        part.receiveShadow = true;
+      });
+      this.scene.add(scene);
+    }).catch((error) => console.error('카지노 룰렛 GLB를 불러오지 못했어요', error));
+
+    this.colliders.push(...CASINO_SLOT_COLLIDERS, CASINO_ROULETTE_COLLIDER);
     for (const machine of CASINO_MACHINES) {
       this.spots.push({ kind: 'slot', ...machine, x: machine.useX, r: CASINO_SLOT_INTERACTION.radius });
     }
+    this.spots.push(CASINO_ROULETTE_INTERACTION);
   }
 
   setLook(look) {
@@ -404,7 +446,7 @@ export class CasinoInterior {
     if (busy) return null;
     let nearest = null, distance = Infinity;
     for (const spot of this.spots) {
-      const d = Math.hypot(spot.x - p.x, spot.z - p.z);
+      const d = casinoSpotDistance(spot, p.x, p.z);
       if (d < spot.r && d < distance) { nearest = spot; distance = d; }
     }
     return nearest;
