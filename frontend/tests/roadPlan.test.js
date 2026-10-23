@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { SeoulMap, LANDMARKS, T, RC, EX, NX, NZ, HX, HZ, ACTOR, nearLandmark } from '../src/game/seoulMap.js';
 import { isMovingSurface } from '../src/game/mapConst.js';
 import { DIRS, gridPath, isRoadSpeedTile, surfaceKind, findDriveRoute, isDrivableTile } from '../src/game/roadPlan.js';
-import { PORTAL_H, DECK, CLEARANCE, FLAT_XZ, RESERVE_R, railSupports, isSite } from '../src/game/railPlan.js';
+import { DECK, CLEARANCE, railSupports } from '../src/game/railPlan.js';
+import { bridgePierRows } from '../src/game/bridgePiers.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
 import { findWalkingRoute } from '../src/game/navigation.js';
 import { Car, DEFAULT_TEMPLATE, DEFAULT_LOOK } from '../src/game/car.js';
@@ -38,66 +39,31 @@ test('search order is fixed: E W S N SE NE SW NW and ties by tile index', () => 
   }
 });
 
-// 평면 공유: 상판 아래와 지상 이동면의 수직 간격 < 0.35 이면서 XZ 거리 < 1.9 → 포털 밖에서 0칸 (예전 고정 시드: 선로 370칸 중 237칸)
-test('rail never shares ground with roads, paths, plazas, bridges or the expressway', () => {
-  const shared = new Set();
+// 2호선 트램: 땅 위를 달림 · 도로와 평면으로 만나고(건널목·교차로) 예약대·포털·입체 교차가 없음 · 한강 트램 다리만 높이 뜸
+test('the tram meets roads at grade: no rail reserve, no portals, no grade-separated crossings', () => {
+  assert.equal(plan.railReserve.reduce((a, b) => a + b, 0), 0);
+  assert.equal(plan.portalMask.reduce((a, b) => a + b, 0), 0);
+  assert.deepEqual(plan.railCrossings, []);
+  // 이동면(길·광장·강변도로) 위의 트램은 땅 높이(평면 통과)이거나 그 밑으로 사람·차가 지날 만큼 높음 — 어중간한 높이로 길을 막지 않음
   for (const s of plan.railSamples) {
-    if (s.h - DECK >= CLEARANCE) continue;
-    const [tx, tz] = map.t(s.x, s.z);
-    for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
-      if (!map.inb(tx + dx, tz + dz)) continue;
-      const k = map.i(tx + dx, tz + dz), c = center(k);
-      if (isMovingSurface(map, k) && Math.hypot(c.x - s.x, c.z - s.z) < FLAT_XZ) shared.add(k);
-    }
-  }
-  assert.equal(shared.size, 0, `${shared.size} tiles share the ground with the rail`);
-  assert.equal(plan.metrics.flatOverlapCount, 0);
-  // 선로가 이동면 칸 위를 지나는 곳(한강 수교의 강변도로·자전거길)은 전부 고가
-  for (const s of plan.railSamples) {
-    const [tx, tz] = map.t(s.x, s.z);
-    if (isMovingSurface(map, map.i(tx, tz))) assert.ok(s.h - DECK >= CLEARANCE, `rail at grade over a surface at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
+    const k = map.i(...map.t(s.x, s.z));
+    if (isMovingSurface(map, k)) assert.ok(s.h < 0.1 || s.h - DECK >= CLEARANCE, `tram at ${s.h.toFixed(2)} over a surface at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
   }
 });
 
-test('roads enter the rail reserve only through the registered crossing portals', () => {
-  let inReserve = 0;
-  for (let k = 0; k < NX * map.tile.length / NX; k++) {
-    if (!plan.roadClass[k] || !plan.railReserve[k]) continue;
-    inReserve++;
-    assert.ok(plan.portalMask[k], `road tile in the rail reserve outside a portal at ${center(k).x}, ${center(k).z}`);
-  }
-  assert.ok(inReserve > 0);
-  // 예약대 = 선로 칸에서 체비쇼프 2칸 (랜드마크·공원 부지 칸은 뺌 — 선로는 부지를 안 지나고 도로도 원래 부지를 안 지나감)
-  for (const k of plan.railTiles) for (let dz = -RESERVE_R; dz <= RESERVE_R; dz++) for (let dx = -RESERVE_R; dx <= RESERVE_R; dx++) {
-    const x = (k % NX) + dx, z = Math.floor(k / NX) + dz;
-    if (map.inb(x, z)) assert.equal(plan.railReserve[map.i(x, z)], isSite(map, map.i(x, z)) ? 0 : 1);
-  }
-});
-
-// 철도 교차: 실제 도로가 철도를 건너는 곳 (2차선은 건너지 않음 · 4차선만 포털) — 12곳 이하, 45° 이상
-test('at most 12 grade-separated crossings, all registered, high and square enough', () => {
-  const c = plan.railCrossings;
-  assert.ok(c.length >= 1 && c.length <= 12, `${c.length} crossings`);
-  for (const x of c) {
-    assert.ok(x.angleDeg >= 45, `crossing angle ${x.angleDeg}`);
-    assert.ok(x.railHeight >= 1.4, `rail height ${x.railHeight}`);
-    assert.ok(plan.roadEdges[x.roadEdgeId], 'crossing has no road');
-    assert.ok(plan.railSamples[x.railSample].over, 'crossing sample is not marked as an overpass');
-  }
-  // 선로 아래를 XZ 로 지나는 차도 칸은 전부 어느 포털의 도로 줄에 속함
-  const registered = new Set(c.flatMap((x) => x.line));
+// 신호등용: 땅 위 트램이 차도를 가로지르는 곳(잔디 궤도의 건널목)은 모두 교차로 목록에 있음
+test('every place the at-grade tram crosses a cement road is in the junction list', () => {
+  const J = plan.tram.junctions;
   for (const s of plan.railSamples) {
-    const [tx, tz] = map.t(s.x, s.z), k = map.i(tx, tz);
-    if (plan.roadClass[k]) assert.ok(registered.has(k), `unregistered road crossing at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
+    if (s.kind === 'road' || s.h > 0.1) continue;
+    const k = map.i(...map.t(s.x, s.z));
+    if (!plan.roadClass[k]) continue;
+    assert.ok(J.some((j) => Math.hypot(j.x - s.x, j.z - s.z) < 3.5), `unlisted level crossing at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
   }
-  // 상판 아래 · 차 꼭대기 사이 여유 0.35 이상 (차 높이 = 기본 차 모양 × ACTOR)
-  const carH = DEFAULT_LOOK.height * ACTOR;
-  assert.ok(PORTAL_H >= Math.max(1.4, carH + 0.75));
-  assert.ok(PORTAL_H - DECK - carH >= CLEARANCE, `clearance ${(PORTAL_H - DECK - carH).toFixed(2)}`);
 });
 
-test('no rail pier or collider stands on a road under the overpass', () => {
-  const { pillars, colliders } = railSupports(plan.railSamples);
+test('no tram bridge pier or collider stands on a road', () => {
+  const { pillars, colliders } = railSupports(plan.railSamples, bridgePierRows(map));
   for (const p of [...pillars, ...colliders]) {
     const [tx, tz] = map.t(p.x, p.z);
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
