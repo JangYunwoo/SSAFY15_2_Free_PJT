@@ -333,7 +333,10 @@ public class NpcChatService {
     Said parse(String npcCode, String raw) {
         JsonNode node;
         try {
-            node = json.readTree(raw == null ? "" : raw);
+            // 형식을 강제하지 않는 모델은 JSON 뒤에 특수 토큰(<|eot_id|>)을 붙이기도 해서 첫 { ~ 마지막 } 만 읽는다
+            String r = raw == null ? "" : raw;
+            int a = r.indexOf('{'), b = r.lastIndexOf('}');
+            node = json.readTree(a >= 0 && b > a ? r.substring(a, b + 1) : r);
         } catch (JacksonException e) {
             log.warn("NPC LLM 응답이 JSON 이 아님 npc={}", npcCode);
             throw unavailable();

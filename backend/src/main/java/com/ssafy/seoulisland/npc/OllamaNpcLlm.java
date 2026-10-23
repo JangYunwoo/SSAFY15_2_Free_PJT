@@ -62,14 +62,16 @@ class OllamaNpcLlm implements NpcLlm {
 
     @Override
     public String complete(List<Message> messages) {
-        Map<String, Object> body = Map.of(
+        Map<String, Object> body = new java.util.HashMap<>(Map.of(
                 "model", props.model(),
                 "stream", false,
                 "think", false,
                 "keep_alive", props.keepAlive(),
-                "format", FORMAT,
                 "options", OPTIONS,
-                "messages", messages);
+                "messages", messages));
+        if (structured(props.model())) {
+            body.put("format", FORMAT);
+        }
         JsonNode content = json.readTree(post("/api/chat", body, props.timeout())).path("message").path("content");
         if (!content.isString()) {
             throw new NpcLlmException("Ollama 응답에 message.content 가 없음", null);
@@ -85,6 +87,14 @@ class OllamaNpcLlm implements NpcLlm {
     }
 
     static final Duration WARMUP_TIMEOUT = Duration.ofMinutes(3);
+
+    /**
+     * 응답 모양을 JSON schema 로 강제할 수 있는 모델인가. Kanana GGUF 는 Ollama(llama.cpp)의 형식 강제에서 500 을 내서 강제하지 않는다 —
+     * 예시 · 규칙만으로도 다섯 칸 JSON 을 낸다 (진단 80개 모두 통과). 뒤에 붙는 특수 토큰은 {@link NpcChatService#parse} 가 걸러 낸다
+     */
+    static boolean structured(String model) {
+        return model == null || !model.toLowerCase().contains("kanana");
+    }
     /** 말 벡터는 CPU 로 50ms 안팎. 처음 모델을 올릴 때만 길다 */
     static final Duration EMBED_TIMEOUT = Duration.ofSeconds(5);
     /** 말 벡터 모델은 CPU 로 (GPU 의 대화 모델을 밀어내지 않게) */

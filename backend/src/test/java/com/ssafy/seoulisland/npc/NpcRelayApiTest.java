@@ -94,7 +94,7 @@ class NpcRelayApiTest {
         HttpResponse<String> job = claimed.get(15, TimeUnit.SECONDS);
         assertThat(job.statusCode()).isEqualTo(200);
         JsonNode j = JSON.readTree(job.body());
-        assertThat(j.path("model").stringValue()).isEqualTo("qwen3:8b");
+        assertThat(j.path("model").stringValue()).isEqualTo(NpcProperties.DEFAULT_MODEL);
         assertThat(j.path("messages").get(0).path("role").stringValue()).isEqualTo("system");
         assertThat(j.path("messages").get(j.path("messages").size() - 1).path("content").stringValue()).endsWith("안녕 랑이야");
 

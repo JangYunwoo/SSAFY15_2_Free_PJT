@@ -43,8 +43,8 @@ class NpcRelayTest {
         CompletableFuture<String> asked = CompletableFuture.supplyAsync(() -> r.complete(ASK));
 
         NpcRelay.Job job = r.claim(Duration.ofSeconds(5)).orElseThrow();
-        assertThat(r.payload(job)).containsEntry("model", "qwen3:8b").containsEntry("messages", ASK)
-                .containsEntry("format", OllamaNpcLlm.FORMAT).containsEntry("options", OllamaNpcLlm.OPTIONS);
+        assertThat(r.payload(job)).containsEntry("model", NpcProperties.DEFAULT_MODEL).containsEntry("messages", ASK)
+                .containsEntry("options", OllamaNpcLlm.OPTIONS).doesNotContainKey("format"); // 기본 모델(Kanana)은 형식 강제를 못 한다
         assertThat(r.finish(job.id(), "{\"speech\":\"어흥\"}")).isTrue();
         assertThat(asked.get(5, TimeUnit.SECONDS)).isEqualTo("{\"speech\":\"어흥\"}");
         assertThat(r.finish(job.id(), "또")).isFalse(); // 끝난 작업은 다시 못 끝냄
@@ -67,6 +67,20 @@ class NpcRelayTest {
         assertThat(r.payload(chat)).containsEntry("kind", "chat").containsKey("model");
         r.finish(chat.id(), "{}");
         assertThat(asked.get(5, TimeUnit.SECONDS)).isEqualTo("{}");
+    }
+
+    @Test
+    @DisplayName("형식을 강제할 수 있는 모델(qwen3 등)만 작업에 JSON schema 를 넣는다")
+    void formatOnlyForStructuredModels() throws Exception {
+        assertThat(OllamaNpcLlm.structured(NpcProperties.DEFAULT_MODEL)).isFalse();
+        assertThat(OllamaNpcLlm.structured("qwen3:8b")).isTrue();
+        NpcRelay r = new NpcRelay(new NpcProperties(true, null, "qwen3:8b", Duration.ofSeconds(10), 20, null, null, false));
+        r.claim(Duration.ZERO);
+        CompletableFuture<String> asked = CompletableFuture.supplyAsync(() -> r.complete(ASK));
+        NpcRelay.Job job = r.claim(Duration.ofSeconds(5)).orElseThrow();
+        assertThat(r.payload(job)).containsEntry("model", "qwen3:8b").containsEntry("format", OllamaNpcLlm.FORMAT);
+        r.finish(job.id(), "{}");
+        asked.get(5, TimeUnit.SECONDS);
     }
 
     @Test
