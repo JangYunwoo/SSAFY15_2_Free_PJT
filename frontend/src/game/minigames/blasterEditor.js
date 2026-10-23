@@ -17,7 +17,7 @@ export function openBlasterEditor(host, { saved, onPreview, onStart }) {
   const canvas = panel.querySelector('canvas'), g = canvas.getContext('2d', { willReadFrequently: true });
   const surfaces = {}, histories = { gun: [], reticle: [] };
   for (const name of ['gun', 'reticle']) { surfaces[name] = document.createElement('canvas'); surfaces[name].width = 480; surfaces[name].height = 300; }
-  let editing = 'gun', tool = 'draw', drawing = false, last, disposed = false;
+  let editing = 'gun', tool = 'draw', drawing = false, last, disposed = false, touched = false;
   const scopeEnabled = panel.querySelector('[data-scope-enabled]');
   const persistCanvas = () => { const ctx = surfaces[editing].getContext('2d'); ctx.clearRect(0, 0, 480, 300); ctx.drawImage(canvas, 0, 0); };
   let grip = { x: 0.32, y: 0.68 }, muzzle = { x: 0.86, y: 0.38 }, scopeAnchor = null;
@@ -52,6 +52,7 @@ export function openBlasterEditor(host, { saved, onPreview, onStart }) {
     grip = { x: 0.30, y: 0.68 }; muzzle = { x: 0.86, y: 0.38 }; scopeAnchor = { x: 0.49, y: 0.12 }; scopeEnabled.checked = true; preview();
   };
   panel.onclick = (e) => {
+    touched = true; // 탭·도구를 바꾸면 늦게 온 저장 그림으로 덮지 않음
     const button = e.target.closest('button'); if (!button) return;
     if (button.dataset.edit) {
       drawing = false; persistCanvas(); editing = button.dataset.edit;
@@ -71,7 +72,7 @@ export function openBlasterEditor(host, { saved, onPreview, onStart }) {
     if (action === 'undo' && histories[editing].length) { const previous = histories[editing].pop(); g.putImageData(previous.pixels, 0, 0); if (editing === 'gun') { grip = previous.grip; muzzle = previous.muzzle; scopeAnchor = previous.scopeAnchor; scopeEnabled.checked = previous.enabled; } preview(); }
     if (action === 'start') { const value = art(), error = validateBlaster(value); if (error) message.textContent = error; else onStart(value); }
   };
-  panel.onchange = preview;
+  panel.onchange = () => { touched = true; preview(); };
   const point = (e) => { const r = canvas.getBoundingClientRect(); return { x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) }; };
   const stroke = (a, b) => {
     g.globalCompositeOperation = tool === 'erase' ? 'destination-out' : 'source-over';
@@ -79,7 +80,7 @@ export function openBlasterEditor(host, { saved, onPreview, onStart }) {
     g.beginPath(); g.moveTo(a.x * 480, a.y * 300); g.lineTo(b.x * 480 + 0.01, b.y * 300); g.stroke(); g.globalCompositeOperation = 'source-over';
   };
   canvas.onpointerdown = (e) => {
-    e.preventDefault(); e.stopPropagation(); if (e.button !== 0) return;
+    touched = true; e.preventDefault(); e.stopPropagation(); if (e.button !== 0) return;
     snapshot(); const p = point(e);
     if (['grip', 'muzzle', 'scope'].includes(tool)) { if (tool === 'grip') grip = p; else if (tool === 'muzzle') muzzle = p; else { scopeAnchor = p; scopeEnabled.checked = true; } preview(); return; }
     drawing = true; last = p; canvas.setPointerCapture(e.pointerId); stroke(p, p);
@@ -87,8 +88,11 @@ export function openBlasterEditor(host, { saved, onPreview, onStart }) {
   canvas.onpointermove = (e) => { e.stopPropagation(); if (drawing) { const next = point(e); stroke(last, next); last = next; } };
   canvas.onpointerup = canvas.onpointercancel = (e) => { e.stopPropagation(); if (drawing) { drawing = false; preview(); } };
   editing = 'reticle'; sample(); editing = 'gun'; g.clearRect(0, 0, 480, 300);
-  if (saved && !validateBlaster(saved)) {
-    saved = combineScopeDrawing(saved);
+  // 저장해 둔 그림 채우기 (서버에서 늦게 오면 아직 손대지 않았을 때만 load 로 다시 채움)
+  const load = (value) => {
+    if (!value || validateBlaster(value)) return false;
+    saved = combineScopeDrawing(value);
+    g.clearRect(0, 0, 480, 300);
     const small = document.createElement('canvas'); small.width = ART_W; small.height = ART_H;
     const ctx = small.getContext('2d'), data = ctx.createImageData(ART_W, ART_H); data.data.set(saved.pixels); ctx.putImageData(data, 0, 0);
     g.imageSmoothingEnabled = false; g.drawImage(small, 0, 0, 480, 300); grip = saved.grip; muzzle = saved.muzzle;
@@ -98,7 +102,8 @@ export function openBlasterEditor(host, { saved, onPreview, onStart }) {
       const scopeContext = surfaces.reticle.getContext('2d'); scopeContext.imageSmoothingEnabled = false; scopeContext.clearRect(0, 0, 480, 300); scopeContext.drawImage(scopeImage, 0, 0, 480, 300); scopeEnabled.checked = saved.scope.enabled;
       scopeAnchor = saved.scope.anchor || null;
     }
-    preview();
-  } else sample();
-  return { dispose() { disposed = true; drawing = false; panel.remove(); } };
+    preview(); return true;
+  };
+  if (!load(saved)) sample();
+  return { dispose() { disposed = true; drawing = false; panel.remove(); }, load(value) { if (!disposed && !touched) load(value); } };
 }
