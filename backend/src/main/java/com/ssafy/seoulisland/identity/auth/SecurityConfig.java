@@ -61,7 +61,10 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, Environment environment) throws Exception {
+        // 레거시 데모 API 는 로그인 없이 id 만으로 벨·기록을 바꾼다. local · test 에서만 연다.
+        // (컨트롤러도 같은 프로필에만 뜨지만, 경로까지 막아 두 겹으로 둔다)
+        boolean legacyOpen = environment.acceptsProfiles(Profiles.of("local", "test"));
         var paths=org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults();
         var marketPaths=new org.springframework.security.web.util.matcher.OrRequestMatcher(
             paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"), paths.matcher("/api/v1/survival/**"), paths.matcher("/api/v1/soccer/**"),
@@ -94,8 +97,12 @@ public class SecurityConfig {
                         .requestMatchers("/internal/v1/**", "/api/internal/v1/**").permitAll()
                         // 3. 나머지 v1 은 전부 로그인 필요
                         .requestMatchers("/api/v1/**").authenticated()
-                        // 4. v1 이 아닌 레거시 데모 API 와 멀티플레이 WebSocket 은 그대로 열어 둔다
-                        .requestMatchers(LEGACY_API, "/ws/**").permitAll()
+                        // 4. 섬 인원 수 (읽기 전용) 와 멀티플레이 WebSocket 은 열어 둔다.
+                        //    나머지 레거시 데모 API 는 local · test 에서만 열고 prod 에서는 막는다.
+                        .requestMatchers(HttpMethod.GET, "/api/island").permitAll()
+                        .requestMatchers("/ws/**").permitAll()
+                        .requestMatchers(LEGACY_API).access((authentication, context) ->
+                                new org.springframework.security.authorization.AuthorizationDecision(legacyOpen))
                         // 5. 운영 엔드포인트. health 만 열어 두고(컨테이너·로드밸런서가 찌른다)
                         //    메트릭처럼 내부 사정을 드러내는 것은 로그인한 사람만 본다.
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()

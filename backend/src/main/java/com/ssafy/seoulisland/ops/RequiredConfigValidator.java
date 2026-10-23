@@ -75,6 +75,12 @@ public class RequiredConfigValidator implements BeanFactoryPostProcessor, Enviro
 
     @Override
     public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) {
+        if (environment.getActiveProfiles().length == 0) {
+            // application.yml 의 spring.profiles.default=local 로 떴다. 로컬 전용 경로(레거시 데모 API·dev 도구)가 열리므로
+            // 배포에서 SPRING_PROFILES_ACTIVE 를 빠뜨렸다면 바로 알아채도록 남긴다.
+            log.warn("event=default_profile profiles=[{}] (SPRING_PROFILES_ACTIVE 가 없어 기본 프로필로 기동합니다. 배포라면 prod 로 지정하세요)",
+                    String.join(",", environment.getDefaultProfiles()));
+        }
         validate(environment);
     }
 
@@ -130,10 +136,18 @@ public class RequiredConfigValidator implements BeanFactoryPostProcessor, Enviro
         }
     }
 
-    private static boolean hasValidWorkerCredential(String raw) {
-        return Arrays.stream(raw.split(","))
+    /**
+     * 항목이 <b>모두</b> {@code workerId:secret} 형식이고 예시값이 아니어야 통과.
+     * 하나라도 예시값이면 그 workerId 로 누구나 worker 행세를 할 수 있으므로
+     * {@code real:xxx,local-gpu:change-me} 같은 섞인 목록도 막는다. 빈 항목은 파서처럼 건너뛴다.
+     */
+    static boolean hasValidWorkerCredential(String raw) {
+        List<String> entries = Arrays.stream(raw.split(","))
                 .map(String::trim)
-                .anyMatch(entry -> {
+                .filter(entry -> !entry.isEmpty())
+                .toList();
+        return !entries.isEmpty() && entries.stream()
+                .allMatch(entry -> {
                     int sep = entry.indexOf(':');
                     return sep > 0 && sep < entry.length() - 1
                             && !PLACEHOLDERS.contains(entry.substring(sep + 1).trim().toLowerCase(Locale.ROOT));
