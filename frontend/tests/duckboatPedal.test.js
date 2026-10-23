@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_V, DRAG, pedalTarget, tapRate, approach, aiTarget } from '../src/game/minigames/duckboatPedal.js';
+import { MAX_V, DRAG, pedalTarget, tapRate, approach, aiTarget, botSkill } from '../src/game/minigames/duckboatPedal.js';
 import { rng } from '../src/game/rng.js';
 
 const L = 220, DT = 1 / 60;
@@ -10,7 +10,7 @@ const L = 220, DT = 1 / 60;
 function race(rate, seed, { n = 6, jitter = 0.2 } = {}) {
   const r = rng(seed);
   const me = { z: 0, v: 0, taps: [], next: 0.3, done: 0 };
-  const bots = Array.from({ length: n - 1 }, (_, k) => ({ z: 0, v: 0, skill: 6.2 + r() * 1.4 + (k === 0 ? 0.4 : 0), wob: r() * 6, done: 0 }));
+  const bots = Array.from({ length: n - 1 }, (_, k) => ({ z: 0, v: 0, skill: botSkill(r(), k === 0), wob: r() * 6, done: 0 }));
   let t = 0;
   while (t < 70 && (!me.done || bots.some((b) => !b.done))) {
     t += DT;

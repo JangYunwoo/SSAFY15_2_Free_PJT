@@ -10,7 +10,7 @@ import { vcMat } from '../city.js';
 import { duckBoatGeometry } from '../animalModels.js';
 import { CamControl } from './camctl.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
-import { MAX_V, DRAG, pedalTarget, tapRate, approach, aiTarget } from './duckboatPedal.js';
+import { SPEED, MAX_V, DRAG, pedalTarget, tapRate, approach, aiTarget, botSkill } from './duckboatPedal.js';
 import { laneBuoys, treeRows, cullChunks, skyline, placeSkyline, sparkleLayer, makeItem, bridge, balloonArch, finishBanner, checkerStrip, bunting, crowd, animateCrowd, makeWake } from './duckboatScenery.js';
 
 const $ = (id) => document.getElementById(id);
@@ -61,8 +61,8 @@ export class DuckBoatGame extends MiniGame {
     box(1.6, 0.62, L + 80, '#c9a26b', HW + 4.5, 0.01, -L / 2, s).castShadow = false;
     this.trees = treeRows(s, rng(33), { z0: 20, z1: -L - 40, x0: HW + 7, x1: HW + 13 });
     laneBuoys(s, L, HW);
-    // 다리 (서울섬 한강 다리 톤: 둥근 벽돌 교각 + 크림색 갓돌, 레인 위는 아치)
-    const bz = -L * 0.55, br = bridge(100, -25, [-70, -50, -30, -10, 10]);
+    // 다리: 경간마다 하늘색 아치가 상판을 매다는 아치교 (레인 위 가운데 경간이 가장 큼)
+    const bz = -L * 0.55, br = bridge([-70, -50, -30, -10, 10], HW + 18);
     br.position.z = bz; s.add(br);
     this.pillars = [-10, 10].map((x) => ({ x, z: bz, hw: 0.9, hd: 1.4 }));
     // 출발선 / 결승선: 풍선 아치 + 체크무늬 띠 (출발 아치엔 현수막 없음 — 화면을 가려서)
@@ -171,7 +171,7 @@ export class DuckBoatGame extends MiniGame {
       if (i >= n) return;
       b.x = lanes[order[i]]; b.z = 2; b.v = 0; b.steer = 0; b.done = false; b.rank = 0; b.finishT = 0; b.bump = 0; b.boost = 0; b.pedal = 0; b.taps = [];
       b.g.position.set(b.x, 0, b.z); b.g.rotation.set(0, 0, 0);
-      if (!b.user) { b.skill = 6.2 + Math.random() * 1.4 + (i === 1 ? 0.4 : 0); b.wob = Math.random() * 6; b.aim = b.x; }
+      if (!b.user) { b.skill = botSkill(Math.random(), i === 1); b.wob = Math.random() * 6; b.aim = b.x; }
     });
     this.racers = this.boats.slice(0, n);
     this.cam(1);
@@ -251,7 +251,7 @@ export class DuckBoatGame extends MiniGame {
       // 물의 저항
       const drag = b.done ? 1.6 : DRAG;
       b.v *= Math.exp(-drag * dt);
-      if (b.boost > 0) { b.boost -= dt; b.v = Math.min(MAX_V + 2.5, b.v + 9 * dt); }
+      if (b.boost > 0) { b.boost -= dt; b.v = Math.min(MAX_V + 2.5 * SPEED, b.v + 9 * SPEED * dt); }
       if (b.bump > 0) b.bump -= dt;
       b.pedal = Math.max(0, b.pedal - dt);
       b.x += b.steer * (2.6 + b.v * 0.25) * dt;
@@ -279,7 +279,7 @@ export class DuckBoatGame extends MiniGame {
       b.g.rotation.y = -b.steer * 0.25;
       b.g.rotation.z = Math.sin(t * 1.7 + b.i) * 0.03 + b.steer * 0.05;
       b.g.rotation.x = Math.min(0.08, b.v * 0.008);
-      const wake = b.g.userData.wake; wake.material.opacity = Math.min(0.85, b.v / 7); wake.scale.set(1, 1, 0.5 + b.v / MAX_V);
+      const wake = b.g.userData.wake; wake.material.opacity = Math.min(0.85, b.v / (7 * SPEED)); wake.scale.set(1, 1, 0.5 + b.v / MAX_V);
       b.av?.animate(dt, t, { moving: b.v > 1 && !b.done, run: b.v > 6, armsUp: b.done && b.rank <= 3 });
       // 손으로 할 때 내 캐릭터도 두 팔을 내밀고 첨벙첨벙 (뒤에서 보므로 화면 왼쪽 팔 = armR)
       if (b.user && b.av && this.camCtl.on && !b.done) {

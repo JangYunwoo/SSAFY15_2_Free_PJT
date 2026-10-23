@@ -13,7 +13,7 @@ import { canvasTexture, FONT } from '../textures.js';
 const V = THREE.Vector3;
 const M = (x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new V(sx, sy, sz));
 // 서울섬 한강 다리와 같은 색 (city.js)
-const STONE = '#f1dcbc', STONE_DK = '#e2c6a0', BRICK = '#d9946a', BRICK_DK = '#c47f57';
+const STONE = '#f1dcbc', STONE_DK = '#e2c6a0', BRICK_DK = '#c47f57';
 
 // 조각 하나에 색 입히기 (color: 색 또는 (c, x, y, z) => 색)
 function piece(parts, g, color, m) {
@@ -164,25 +164,45 @@ export function makeItem(kind) {
   return m;
 }
 
-// ---------- 한강 다리: 둥근 벽돌 교각 + 크림색 갓돌 + 아치 상판 (서울섬 다리 톤) ----------
-export function bridge(len = 110, cx = -20, piers = [-10, 10]) {
+// ---------- 한강 다리: 경간마다 하늘색 아치가 상판을 매다는 아치교 (한강대교 느낌) ----------
+//  얇은 크림색 상판 + 흰 난간 · 둥근 크림 교각(물에 닿는 돌 받침) · 아치 사이 가로 보 · 매단 줄 · 노란 등 가로등
+//  piers: 교각 x (오름차순), 마지막 교각에서 x1 까지는 강둑으로 이어짐
+export function bridge(piers, x1) {
+  const deckY = 4.2, HZ = 1.45, ARCH = '#5fa8d8', ARCH_DK = '#4a8fc0';
   const geo = merged((p) => {
-    const deckY = 4.4;
-    piece(p, BOX, BRICK_DK, M(cx, deckY, 0, len, 0.6, 3.2));
-    piece(p, BOX, STONE, M(cx, deckY - 0.36, 0, len + 0.2, 0.12, 3.4));
-    piece(p, BOX, '#8d8a86', M(cx, deckY + 0.33, 0, len, 0.08, 3.0)); // 찻길
+    const x0 = piers[0] - 8, len = x1 - x0, cx = (x0 + x1) / 2;
+    piece(p, BOX, STONE, M(cx, deckY, 0, len, 0.45, 3.2));                 // 상판 옆면
+    piece(p, BOX, BRICK_DK, M(cx, deckY - 0.3, 0, len, 0.14, 2.9));        // 상판 밑 그늘 띠
+    piece(p, BOX, '#9a958e', M(cx, deckY + 0.24, 0, len, 0.05, 2.7));      // 찻길
     for (const sz of [-1, 1]) {
-      piece(p, BOX, BRICK, M(cx, deckY + 0.65, sz * 1.5, len, 0.55, 0.2)); // 난간 벽
-      piece(p, BOX, STONE, M(cx, deckY + 0.96, sz * 1.5, len, 0.09, 0.3)); // 갓돌
+      piece(p, BOX, '#ffffff', M(cx, deckY + 0.62, sz * 1.5, len, 0.07, 0.07));  // 난간 손잡이
+      for (let x = x0 + 0.5; x < x1; x += 1.2) piece(p, BOX, '#f6f1e6', M(x, deckY + 0.42, sz * 1.5, 0.07, 0.36, 0.07));
+      // 가로등: 10m 마다, 위로 굽은 기둥 끝에 노란 등
+      for (let x = x0 + 5; x < x1; x += 10) {
+        piece(p, CYL, '#5a6470', M(x, deckY + 1.2, sz * 1.62, 0.06, 1.9, 0.06));
+        piece(p, SPH, '#ffe28a', M(x, deckY + 2.2, sz * 1.45, 0.17));
+      }
     }
+    const spans = [[x0, piers[0]], ...piers.slice(1).map((x, i) => [piers[i], x]), [piers[piers.length - 1], x1]];
     for (const x of piers) {
-      piece(p, new THREE.CylinderGeometry(0.85, 0.95, deckY + 1.2, 16), BRICK, M(x, (deckY - 1.2) / 2, 0));
-      piece(p, new THREE.CylinderGeometry(1.15, 1.25, 0.55, 16), STONE_DK, M(x, -0.15, 0));
-      piece(p, BOX, BRICK_DK, M(x, deckY - 0.55, 0, 2.6, 0.4, 3.0)); // 머리 보
+      piece(p, new THREE.CylinderGeometry(0.75, 0.9, deckY + 1.0, 16), STONE, M(x, (deckY - 1.0) / 2 - 0.2, 0));
+      piece(p, new THREE.CylinderGeometry(1.15, 1.25, 0.5, 16), STONE_DK, M(x, -0.15, 0));
+      piece(p, SPH, STONE_DK, M(x, deckY - 0.35, 0, 1.1, 0.4, 1.7));      // 교각 머리 (둥글게 받침)
     }
-    // 레인 위 아치 (가운데 경간을 둥글게 받침)
-    const arch = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return new V(-9.2 * Math.cos(a), deckY - 2.6 + 2.3 * Math.sin(a), 0); }));
-    for (const sz of [-1.2, 1.2]) piece(p, new THREE.TubeGeometry(arch, 24, 0.34, 8), BRICK_DK, M(0, 0, sz));
+    for (const [a, b] of spans) {
+      const w = b - a, mid = (a + b) / 2, h = Math.abs(mid) < 2 ? 5.2 : w < 12 ? 2 : 3.4; // 레인 위(가운데) 경간은 크게
+      for (const sz of [-HZ, HZ]) {
+        const curve = new THREE.CatmullRomCurve3(Array.from({ length: 11 }, (_, i) => { const t = i / 10; return new V(a + 0.6 + (w - 1.2) * t, deckY + 0.3 + h * Math.sin(t * Math.PI), sz); }));
+        piece(p, new THREE.TubeGeometry(curve, 28, 0.24, 8), ARCH);
+        // 매단 줄
+        for (let k = 1; k < 8; k++) {
+          const t = k / 8, yTop = deckY + 0.3 + h * Math.sin(t * Math.PI);
+          piece(p, CYL, '#eaf2f8', M(a + 0.6 + (w - 1.2) * t, (deckY + 0.3 + yTop) / 2, sz, 0.04, yTop - deckY - 0.3, 0.04));
+        }
+      }
+      // 아치 꼭대기 사이 가로 보 두 개
+      for (const t of [0.38, 0.62]) piece(p, BOX, ARCH_DK, M(a + 0.6 + (w - 1.2) * t, deckY + 0.3 + h * Math.sin(t * Math.PI), 0, 0.22, 0.22, HZ * 2));
+    }
   });
   const m = new THREE.Mesh(geo, vcMat()); m.castShadow = true; m.receiveShadow = true;
   return m;
