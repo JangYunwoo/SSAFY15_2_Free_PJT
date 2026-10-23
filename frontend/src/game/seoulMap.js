@@ -149,7 +149,7 @@ export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차
   const half = (v) => Math.max(0.5, Math.round(v * 2) / 2);
   for (const L of LANDMARKS) {
     if (LANDMARK_SITES[L.id]?.door) L.door = LANDMARK_SITES[L.id].door.slice(); // 출입구를 다른 쪽으로 (배율 전 단위)
-    const sc = LANDMARK_SITES[L.id]?.scale ?? BUILDING_SCALE, hw = half(L.hw * sc), hd = half(L.hd * sc);
+    const sc = LANDMARK_SITES[L.id]?.scale ?? BUILDING_SCALE, size = LANDMARK_SITES[L.id]?.size, hw = size ? size[0] : half(L.hw * sc), hd = size ? size[1] : half(L.hd * sc);
     if (L.door) L.door = L.door.map((v, i) => { const h = i ? L.hd : L.hw, nh = i ? hd : hw; return Math.abs(v) >= h ? Math.sign(v) * (nh + Math.abs(v) - h) : v * sc; });
     L.scale = sc; L.hw = hw; L.hd = hd;
   }

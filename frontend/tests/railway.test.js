@@ -72,7 +72,7 @@ test('the seven stops sit beside the line, level with it, in the real Line 2 loo
   const order = STATIONS.map((st) => plan.stationAnchors.find((a) => a.id === st.id));
   for (const a of order) {
     assert.ok(a, 'stop missing from the plan');
-    const s = S[a.sample], [rx, rz] = tramGeo(a.lon, a.lat);
+    const s = S[a.sample], [rx, rz] = a.at || tramGeo(a.lon, a.lat);
     assert.ok(Math.abs(s.h - a.platformH) < 0.1 && (a.platformH === 0 || a.platformH >= PORTAL_H - 0.01), `${a.name} stop on a ramp`); // 땅 높이 또는 고가 승강장
     assert.ok(Math.hypot(s.x - rx, s.z - rz) <= 14, `${a.name} is too far from the real station`);
     const off = Math.hypot(a.platformX - s.x, a.platformZ - s.z);

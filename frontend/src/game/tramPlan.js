@@ -30,6 +30,7 @@ const STOP_BEND = 0.35;                // 정류장 자리: 앞뒤 3칸 사이 �
 const CURVE_STEP = 3;                  // 모서리를 둥글게 할 때 점 간격 (클수록 굽이가 완만 · 땅을 넓게 씀)
 const FAIR = 6, FAIR_ITER = 10;         // 마지막 다듬기: 앞뒤 샘플 수 · 되풀이 횟수
 const KINK = 3, KINK_ITER = 4;          // 잔잔한 꺾임 펴기: 앞뒤 샘플 수 · 되풀이 횟수
+const STREAM_SIDE = 1.6;               // 개천 위 점의 양옆 이만큼도 개천이어야 함 (직각에 가깝게 건넘)
 const FALLBACK = 100;                  // 비킬 자리 고를 때 도로 띠만 봐준 자리의 벌점
 const GRASS_PUSH = 9;                  // 잔디 궤도가 부지·물·도로 띠에서 옆으로 비키는 최대 거리 (칸, 코엑스처럼 큰 부지도 돌아가게)
 
@@ -143,11 +144,13 @@ export function planTram(m, roads, src, stops, detours = []) {
   for (let k = 0; k < NX * NZ; k++) blocked[k] = site(k) || (m.tile[k] === T.WATER && m.wk[k] !== WK.STREAM) ? 1 : 0; // 개천(탄천 등)은 둑처럼 건넘
   for (const b of lots) for (let tz = Math.floor(b.z0 - 0.5 + HZ); tz <= Math.floor(b.z1 + 0.5 + HZ); tz++) for (let tx = Math.floor(b.x0 - 0.5 + HX); tx <= Math.floor(b.x1 + 0.5 + HX); tx++) if (tx >= 0 && tz >= 0 && tx < NX && tz < NZ) lotNear[tz * NX + tx] = 1;
   // 궤도 바닥(진행 방향 옆으로 ±1.15, nx·nz = 진행 방향 옆) 아래 부지·주거 단지·한강 물
-  // 개천은 건너기만: 앞뒤(진행 방향 ±1.5)도 개천 물이면 개천을 따라 그 위를 가는 것 → 안 됨
+  // 개천은 직각에 가깝게 건너기만: 앞뒤(진행 방향 ±1.5)도 개천 물이면 개천을 따라 그 위를 가는 것 · 양옆(±STREAM_SIDE)이 개천이 아니면 비스듬히 건너는 것 → 안 됨
   const stream = (x, z) => { const k = tileOf(x, z); return k >= 0 && m.tile[k] === T.WATER && m.wk[k] === WK.STREAM; };
   const groundBad = (x, z, nx = 1, nz = 0) => {
     for (const o of [0, 0.65, -0.65, 1.15, -1.15]) { const X = x + nx * o, Z = z + nz * o, k = tileOf(X, Z); if (k < 0 || blocked[k] || (lotNear[k] && inLot(X, Z))) return true; }
-    return stream(x, z) && stream(x + nz * 1.5, z - nx * 1.5) && stream(x - nz * 1.5, z + nx * 1.5);
+    if (!stream(x, z)) return false;
+    if (stream(x + nz * 1.5, z - nx * 1.5) && stream(x - nz * 1.5, z + nx * 1.5)) return true; // 개천을 따라 그 위를 감
+    return !(stream(x + nx * STREAM_SIDE, z + nz * STREAM_SIDE) && stream(x - nx * STREAM_SIDE, z - nz * STREAM_SIDE)); // 비스듬히 건넘 (직각에 가까우면 양옆도 개천)
   };
   // 도로 띠: 도로 가장자리에서 clear 안인데 도로와 나란히 감 (진행 방향 (nz, -nx) 이 도로와 ROAD_CROSS 덜 엇갈림) · 가로지르면 괜찮음 (평면 건널목)
   const roadBad = (x, z, nx, nz, clear) => {
@@ -201,12 +204,15 @@ export function planTram(m, roads, src, stops, detours = []) {
   let smooth = cutLoops(resample(line, TRAM_STEP));
   // 마지막 다듬기: 잔디 궤도의 급한 꺾임(비킨 토막 끝 등)을 앞뒤 FAIR 샘플 평균으로 펴기 · 트램 다리는 그대로
   //  편 자리가 부지 등에 닿거나 도로와 나란히 붙으면 그 점은 그대로 둠
-  const fairable = (p) => p[2] === 'grass';
+  // 개천을 건너는 곳 앞뒤(±FAIR×2 샘플)는 펴지 않음 (직각으로 건너게 놓은 자리가 비스듬해지지 않게)
+  const nearStream = new Set();
+  smooth.forEach((p, i) => { if (stream(p[0], p[1])) for (let d = -FAIR * 2; d <= FAIR * 2; d++) nearStream.add((i + d + smooth.length) % smooth.length); });
+  const fairable = (p, i) => p[2] === 'grass' && !nearStream.has(i);
   const fairBad = (x, z, nx, nz) => groundBad(x, z, nx, nz) || roadBad(x, z, nx, nz, ROAD_CLEAR - 0.4) || nearRoadBridge(x, z);
   for (let it = 0; it < FAIR_ITER; it++) {
     const M = smooth.length, next = smooth.map((p) => p.slice());
     for (let i = 0; i < M; i++) {
-      if (!fairable(smooth[i])) continue;
+      if (!fairable(smooth[i], i)) continue;
       let sx = 0, sz = 0, c = 0;
       for (let d = -FAIR; d <= FAIR; d++) { const q = smooth[(i + d + M) % M]; sx += q[0]; sz += q[1]; c++; }
       const x = sx / c, z = sz / c, a = smooth[(i - 3 + M) % M], b = smooth[(i + 3) % M], L = len(a, b) || 1, nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
@@ -273,7 +279,7 @@ export function planTram(m, roads, src, stops, detours = []) {
   // 6) 정류장: 실제 역에서 가장 가까운 땅 높이 샘플 옆 길가 (도로 칸·부지·물·주거 단지가 아닌 쪽)
   const free = (x, z) => { const k = tileOf(x, z); return k >= 0 && !roadMask[k] && !site(k) && m.tile[k] !== T.WATER && m.tile[k] !== T.BRIDGE && !inLot(x, z); };
   const stopAnchors = stops.map((st) => {
-    const [cx, cz] = tramGeo(st.lon, st.lat);
+    const [cx, cz] = st.at || tramGeo(st.lon, st.lat);
     // 승강장 앞뒤 4칸이 같은 높이인 곳: 땅 높이(고가 비탈 옆 말고)부터 · 없으면 고가 위 (고가 승강장, 도로가 촘촘한 시청 등)
     const level = (i, lo, hi) => [-8, -4, 0, 4, 8].every((k) => { const h = samples[(i + k + N) % N].h; return h >= lo && h < hi; });
     const near = samples.map((s, i) => [Math.hypot(s.x - cx, s.z - cz), i]).filter(([d]) => d <= STOP_R).sort((p, q) => p[0] - q[0]);
@@ -282,7 +288,8 @@ export function planTram(m, roads, src, stops, detours = []) {
       const s = samples[i], nx = -s.tz, nz = s.tx, off = STOP_OFF;
       const a = samples[(i - 6 + N) % N], b = samples[(i + 6) % N];
       if (a.tx * b.tx + a.tz * b.tz < Math.cos(STOP_BEND)) continue; // 굽은 곳 말고 곧은 곳에 (승강장이 선로에 걸치지 않게)
-      for (const side of [1, -1]) {
+      const pref = st.prefer || [0, 0]; // 승강장을 붙일 쪽 (방향, 없으면 아무 쪽)
+      for (const side of [1, -1].sort((p, q) => nx * q * pref[0] + nz * q * pref[1] - (nx * p * pref[0] + nz * p * pref[1]))) {
         const px = s.x + nx * off * side, pz = s.z + nz * off * side;
         const ok = s.h < 0.1 ? free : (x, z) => { const k = tileOf(x, z); return k >= 0 && !site(k) && m.tile[k] !== T.WATER && !inLot(x, z); }; // 고가 승강장 밑은 길이어도 됨
         if (![-2, -1, 0, 1, 2].every((t) => ok(px + s.tx * t, pz + s.tz * t) && ok(px + s.tx * t + nx * side * 0.4, pz + s.tz * t + nz * side * 0.4))) continue;
