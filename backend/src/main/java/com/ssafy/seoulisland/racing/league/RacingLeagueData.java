@@ -154,6 +154,16 @@ public final class RacingLeagueData {
         return null;
     }
 
+    /** 티어 실제 맵 id (maps.json 순서). */
+    public static List<String> realMaps(String tier) {
+        return List.copyOf(REAL.get(tier).keySet());
+    }
+
+    /** 티어 시드 풀 시드 (풀 순서). */
+    public static List<Long> poolSeeds(String tier) {
+        return POOL_ORDER.get(tier);
+    }
+
     /** 프런트 TrackGenerator.dailyPoolIndex 와 같은 값 (FNV-1a 32비트, UTF-16 코드 단위). */
     static int dailyPoolIndex(String date, String tier, int count) {
         return (int) (hashString("daily:" + date + ":" + tier) % count);

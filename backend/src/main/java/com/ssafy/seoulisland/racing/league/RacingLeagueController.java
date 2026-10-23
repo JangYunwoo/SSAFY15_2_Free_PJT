@@ -6,12 +6,16 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.CarBuild;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.CarBuilds;
+import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.MapPage;
+import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.ProfileView;
+import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.RankingPage;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.ResultRequest;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.ResultResponse;
 import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.StartRequest;
@@ -28,15 +32,42 @@ import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.StartResponse;
  *                                  구간 순서 409 RACE_CHECKPOINT_ORDER · 너무 빠름 409 RACE_TOO_FAST
  * GET  /api/v1/racing/builds       내 티어 × 차 스탯 분배
  * PUT  /api/v1/racing/builds       { tier, carKey, stats, source } 하나 저장
+ *
+ * 랭크 (4b)
+ * POST /api/v1/racing/races/start  { mode: "ranked", raceId, carId, carKey, stats, tier? } → 맵 · 3랩 · AI 7 · ai[{name, time}] 은 서버가 정함
+ *                                  tier 가 내 랭크 티어가 아니면 409 RACING_RANKED_TIER. 결과 응답에 rank(RP 변화) · standings
+ * GET  /api/v1/racing/profile      { season, tier, rp, rpMax, series?, peakTier, rankedGames, rank? }
+ * GET  /api/v1/racing/rankings     ?tier=&scope=all|friends|me&size= → 티어 RP 순위 (이번 시즌)
+ * GET  /api/v1/racing/rankings/maps ?tier=&mapId=&scope=&size= → 맵 최고 랩
  * </pre>
  */
 @RestController
 @RequestMapping("/api/v1/racing")
 public class RacingLeagueController {
     private final RacingLeagueService service;
+    private final RacingRankService rank;
 
-    public RacingLeagueController(RacingLeagueService service) {
+    public RacingLeagueController(RacingLeagueService service, RacingRankService rank) {
         this.service = service;
+        this.rank = rank;
+    }
+
+    @GetMapping("/profile")
+    ProfileView profile(@CurrentPlayer PlayerPrincipal me) {
+        return rank.view(me.playerId());
+    }
+
+    @GetMapping("/rankings")
+    RankingPage rankings(@CurrentPlayer PlayerPrincipal me, @RequestParam(required = false) String tier,
+            @RequestParam(required = false) String scope, @RequestParam(defaultValue = "20") int size) {
+        return rank.rankings(me.playerId(), tier, scope, size);
+    }
+
+    @GetMapping("/rankings/maps")
+    MapPage mapRankings(@CurrentPlayer PlayerPrincipal me, @RequestParam(required = false) String tier,
+            @RequestParam(required = false) String mapId, @RequestParam(required = false) String scope,
+            @RequestParam(defaultValue = "20") int size) {
+        return rank.maps(me.playerId(), tier, mapId, scope, size);
     }
 
     @PostMapping("/races/start")
