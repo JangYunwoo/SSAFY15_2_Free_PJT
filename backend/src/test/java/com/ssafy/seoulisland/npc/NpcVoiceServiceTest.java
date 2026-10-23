@@ -137,7 +137,7 @@ class NpcVoiceServiceTest {
 
         String m = service.remember(ME, "mongsil", "어서 오세요, 손님.");
         service.speak(ME, m, 0);
-        assertThat(voice.voices).containsExactly("1.2/0.88", "1.2/0.88", "1.05/1.06");
+        assertThat(voice.voices).containsExactly("1.05/0.95", "1.05/0.95", "1.0/1.03");
     }
 
     @Test

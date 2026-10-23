@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { npcApi } from '../src/api/npcApi.js';
-import { NpcSpeaker } from '../src/game/npcVoice.js';
+import { NpcSpeaker, sentences } from '../src/game/npcVoice.js';
 
 // 재생은 바로 끝나는 가짜 Audio, 브라우저 목소리는 읽은 글만 모아 둠
 const log = [];
@@ -36,4 +36,21 @@ test('a new line stops the old one (only the newest line is spoken)', async () =
   await speaker.say('rangi', 'new', '새 대사.', 1);
   await first;
   assert.deepEqual(log, ['play new#0']);
+});
+
+test('a sentence fails mid-way → the rest is read by the browser voice instead of stopping silently', async () => {
+  log.length = 0;
+  npcApi.speech = async (code, id, part) => {
+    if (part === 0) return { name: `${id}#0` };
+    throw Object.assign(new Error('시간 초과'), { code: 'TIMEOUT' });
+  };
+  await new NpcSpeaker().say('rangi', 's3', '오늘은 볕이 좋아. 돌계단이 따뜻하거든. 너도 앉아 볼래?', 0.9);
+  assert.deepEqual(log, ['play s3#0', 'browser 돌계단이 따뜻하거든. 너도 앉아 볼래?']);
+});
+
+test('sentences splits like the server (short pieces join the next one)', () => {
+  assert.deepEqual(sentences('오늘은 볕이 좋아. 돌계단이 따뜻하거든.'), ['오늘은 볕이 좋아.', '돌계단이 따뜻하거든.']);
+  assert.deepEqual(sentences('어? 처음 보네. 어디서 왔어?'), ['어? 처음 보네. 어디서 왔어?']);
+  assert.deepEqual(sentences('오늘은 볕이 좋아. 응.'), ['오늘은 볕이 좋아. 응.']);
+  assert.deepEqual(sentences(''), []);
 });
