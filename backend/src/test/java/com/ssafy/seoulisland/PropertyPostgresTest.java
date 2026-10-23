@@ -534,19 +534,20 @@ class PropertyPostgresTest {
         return id;
     }
 
-    // 처음 구매(새 소유)하면 기본 가구가 놓이고, 판매 뒤 다른 주민이 다시 사도 새 공간에 다시 놓임 (판매가 배치를 지움)
-    @Test void buying_a_residence_unit_places_starter_furniture_and_resale_starts_fresh() throws Exception {
+    // 구매하면 빈 집 (starter_layout 은 모델하우스용) · 판매 뒤 다른 주민이 다시 사도 새 공간 · 기본 가구 개수 안에서는 직접 놓을 수 있음
+    @Test void buying_a_residence_unit_starts_empty_and_resale_starts_fresh() throws Exception {
         UUID unit=songpaCopy("SONGPA-OFT1-301");
-        int starter=db.sql("SELECT jsonb_array_length(starter_layout) FROM property_parcels WHERE id=?").param(unit).query(Integer.class).single();
         User a=new User(); a.coins(20000);
         var bought=a.buy(unit,"songpa-a",201);
         String space=bought.path("spaceId").asText();
         var layout=a.call("GET","/spaces/"+space+"/placements",null,null,200);
-        assertThat(layout.path("items").size()).isEqualTo(starter);
-        // 기본 가구 그대로 다시 저장해도 배치 규칙·개수를 통과 (서버 검사와 같은 규칙으로 놓였음)
-        var again0=new ArrayList<Map<String,Object>>();
-        layout.path("items").forEach(i->again0.add(Map.of("itemId",i.path("itemId").asText(),"x",i.path("x").asDouble(),"z",i.path("z").asDouble(),"rot",i.path("rot").asInt())));
-        a.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",layout.path("layoutVersion").asLong(),"items",again0),200);
+        assertThat(layout.path("items").size()).isZero();
+        // 모델하우스의 기본 가구 배치를 그대로 직접 놓아도 배치 규칙·개수를 통과
+        var starter=new ArrayList<Map<String,Object>>();
+        json.readTree(db.sql("SELECT starter_layout::text FROM property_parcels WHERE id=?").param(unit).query(String.class).single())
+                .forEach(i->starter.add(Map.of("itemId",i.path("itemId").asText(),"x",i.path("x").asDouble(),"z",i.path("z").asDouble(),"rot",i.path("rot").asInt())));
+        assertThat(starter).isNotEmpty();
+        a.call("PUT","/spaces/"+space+"/placements",null,Map.of("layoutVersion",layout.path("layoutVersion").asLong(),"items",starter),200);
         User b=new User();
         b.call("GET","/spaces/"+space+"/placements",null,null,404);
         b.coins(20000);
@@ -554,7 +555,7 @@ class PropertyPostgresTest {
         a.call("POST","/me/properties/"+bought.path("propertyId").asText()+"/sell","songpa-sell",null,200);
         var again=b.buy(unit,"songpa-b2",201);
         assertThat(again.path("spaceId").asText()).isNotEqualTo(space);
-        assertThat(b.call("GET","/spaces/"+again.path("spaceId").asText()+"/placements",null,null,200).path("items").size()).isEqualTo(starter);
+        assertThat(b.call("GET","/spaces/"+again.path("spaceId").asText()+"/placements",null,null,200).path("items").size()).isZero();
     }
 
     @Test void purchased_furniture_can_move_between_homes_without_reusing_the_same_stock() throws Exception {
