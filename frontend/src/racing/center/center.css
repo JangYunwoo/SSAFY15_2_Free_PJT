@@ -59,3 +59,4 @@
 .racing-center .rc-bar { display: block; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .racing-center .rc-bar b { display: block; height: 100%; background: linear-gradient(90deg, #ff5a5f, #ffd23f); }
 .racing-center .rc-note .rc-chip { margin-left: 6px; padding: 4px 10px; font-size: 12px; }
+.racing-center .rc-seed { width: 140px; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; font-variant-numeric: tabular-nums; }

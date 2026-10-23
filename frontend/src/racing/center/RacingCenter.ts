@@ -3,6 +3,7 @@ import type { RaceResult, RacingSession } from '../core/RacingSession';
 import { QUALITY_OPTIONS, readTier, saveTier, type QualityTier } from '../performance/Quality';
 import { CARS, type CarDefinition } from '../vehicle/cars';
 import { FEATURED_TRACKS } from '../world/tracks';
+import { dailyTrackId, kstDate, randomTrackId, TRACK_RULES } from '../world/TrackGenerator';
 import { DIAMOND_ASSISTS, findTier, TIERS, type TierId } from '../tiers';
 import { adjustStat, loadBuild, recommendStats, saveBuild, shapeOfMesh, STAT_DEFS, STAT_RULES, type DrawnShape, type StatId, type Stats } from '../stats';
 import { liveryFromLook, regionAreas, type Livery } from '../vehicle/cars/Livery';
@@ -13,7 +14,7 @@ import { liveryFromLook, regionAreas, type Livery } from '../vehicle/cars/Livery
  * 한 번에 한 화면(전체 화면 패널)만 보인다 — 홈 → 모드 → 차 → 맵 → 설정 → 로딩 → 레이스 → 결과 → 홈.
  * Esc 는 한 단계 뒤로(홈에서 Esc = 섬으로). 레이스 중 Esc 는 `RacingSession` 이 받아 `onExit` 로 돌려준다.
  * 고르는 항목은 F1 레포 `ui/Menu.ts` 의 `MenuSelection`(차 · 서킷 · 상대 수 · 랩) 그대로, 앞에 홈 · 모드를 붙였다.
- * 차는 티어(실버 카트 · 골드 세단 · 플래티넘 스포츠카 · 다이아 F1)를 먼저 고르고 그 티어 차 중에서(2a). 맵은 몬차만 (서울 코스 · 랜덤 맵은 3a · 3b).
+ * 차는 티어(실버 카트 · 골드 세단 · 플래티넘 스포츠카 · 다이아 F1)를 먼저 고르고 그 티어 차 중에서(2a). 맵은 몬차 · 랜덤 맵(시드) · 오늘의 서킷(3a), 서울 코스는 3b.
  * 차고(2b): 외형(기본 색 · 내가 그린 차의 색 · 무늬) + 스탯 200 분배(추천대로 · 직접 조정, 티어 × 차마다 이 브라우저에 저장).
  */
 export interface RaceSelection {
@@ -23,6 +24,9 @@ export interface RaceSelection {
   /** 다이아 주행 보조 (`DIAMOND_ASSISTS` id). */
   diamondAssist: string;
   trackId: string;
+  /** 맵 종류: 실제 서킷(`trackId`) · 랜덤 맵(`seed`, 티어 길이) · 오늘의 서킷(티어 · 한국 날짜). */
+  map: 'track' | 'random' | 'daily';
+  seed: number;
   /** 차고에서 고른 그린 차 (없으면 티어 차 기본 색). */
   drawn: DrawnPick | null;
   /** AI 상대 수 (연습은 0). */
@@ -49,7 +53,7 @@ interface DrawnItem { id: string; name: string; colors: string[] }
 
 /** 뒤로(Esc) 한 단계: 로딩 · 레이스는 직접 처리. */
 const BACK: Partial<Record<Screen, Screen>> = { mode: 'home', car: 'mode', map: 'car', settings: 'map', result: 'home', garage: 'home' };
-/** 1단계에서 고를 수 있는 서킷 (서울 코스 · 랜덤 맵은 3단계). */
+/** 고를 수 있는 실제 서킷 (서울 코스는 3b). */
 const OPEN_TRACKS = new Set(['monza']);
 const AI_OPTIONS = [3, 5, 7, 9];
 const LAP_OPTIONS = [1, 3, 5];
@@ -64,7 +68,7 @@ export class RacingCenter {
   readonly root: HTMLDivElement;
   screen: Screen = 'home';
   session: RacingSession | null = null;
-  readonly selection: RaceSelection = { mode: 'race', tier: 'silver', carId: 'kart-red', diamondAssist: 'off', trackId: 'monza', drawn: null, ai: 5, laps: 3, quality: readTier() };
+  readonly selection: RaceSelection = { mode: 'race', tier: 'silver', carId: 'kart-red', diamondAssist: 'off', trackId: 'monza', map: 'track', seed: newSeed(), drawn: null, ai: 5, laps: 3, quality: readTier() };
   private result: RaceResult | null = null;
   /** 내 그린 차 목록 (차고에 처음 들어갈 때 받음; null = 아직, 'guest' = 로그인 안 함 · 실패). */
   private drawnList: DrawnItem[] | 'guest' | null = null;
@@ -79,6 +83,7 @@ export class RacingCenter {
     const root = (this.root = document.createElement('div'));
     root.className = 'racing-root racing-center';
     root.addEventListener('click', this.onClick);
+    root.addEventListener('change', this.onChange);
     container.append(root);
     window.addEventListener('keydown', this.onKeyDown);
     this.show('home');
@@ -134,11 +139,15 @@ export class RacingCenter {
       case 'map':
         return `<div class="rc-grid">${FEATURED_TRACKS.map((t) =>
           OPEN_TRACKS.has(t.id)
-            ? card(`track:${t.id}`, t.name, `${t.location} · ${t.lengthKm} km`, t.id === s.trackId ? 'selected' : '')
+            ? card(`track:${t.id}`, t.name, `${t.location} · ${t.lengthKm} km`, s.map === 'track' && t.id === s.trackId ? 'selected' : '')
             : '').join('')}
-            ${card('', '🏙️ 서울 코스', '3단계에서 열려요', 'disabled')}
-            ${card('', '🎲 랜덤 맵', '3단계에서 열려요', 'disabled')}
-          </div>${next('settings')}`;
+            ${card('map:random', '🎲 랜덤 맵', `시드 ${s.seed} · ${findTier(s.tier).name} ${TRACK_RULES[s.tier].km.join('~')} km`, s.map === 'random' ? 'selected' : '')}
+            ${card('map:daily', '📅 오늘의 서킷', `${kstDate()} · ${findTier(s.tier).name} · 하루 동안 같은 맵`, s.map === 'daily' ? 'selected' : '')}
+            ${card('', '🏙️ 서울 코스', '3b 단계에서 열려요', 'disabled')}
+          </div>
+          ${s.map === 'random' ? `<h2>시드</h2><div class="rc-chips"><input class="rc-seed" type="number" inputmode="numeric" min="1" max="999999999" value="${s.seed}" aria-label="시드"><button type="button" class="rc-chip" data-act="reroll">🎲 다시 뽑기</button></div>
+            <p class="rc-note">같은 시드 = 같은 맵. 친구에게 시드를 알려 주면 같은 맵에서 달릴 수 있어요.</p>` : ''}
+          ${next('settings')}`;
       case 'settings':
         return `${s.mode === 'race'
             ? `<h2>상대 수</h2><div class="rc-chips">${AI_OPTIONS.map((n) => chip(`ai:${n}`, `${n}대`, n === s.ai)).join('')}</div>
@@ -188,12 +197,25 @@ export class RacingCenter {
     else if (act === 'tier') { s.tier = value as TierId; s.carId = tierCars(s.tier)[0].id; this.show('car'); }
     else if (act === 'car') { s.carId = value; this.show('car'); }
     else if (act === 'assist') { s.diamondAssist = value; this.show('settings'); }
-    else if (act === 'track') { s.trackId = value; this.show('map'); }
+    else if (act === 'track') { s.trackId = value; s.map = 'track'; this.show('map'); }
+    else if (act === 'map') { s.map = value as RaceSelection['map']; this.show('map'); }
+    else if (act === 'reroll') { s.seed = newSeed(); this.show('map'); }
     else if (act === 'ai') { s.ai = Number(value); this.show('settings'); }
     else if (act === 'laps') { s.laps = Number(value); this.show('settings'); }
     else if (act === 'quality') { s.quality = value as QualityTier; saveTier(s.quality); this.show('settings'); }
     else if (act === 'start' || act === 'again') void this.startRace();
     else if (act === 'home') { this.endSession(); this.show('home'); }
+  };
+
+  private readonly onChange = (e: Event): void => {
+    const el = e.target as HTMLInputElement;
+    if (!el.classList.contains('rc-seed')) return;
+    const seed = Math.floor(Number(el.value));
+    if (Number.isFinite(seed) && seed >= 1 && seed <= 999_999_999) this.selection.seed = seed;
+    el.value = String(this.selection.seed);
+    // 다시 그리지 않는다: 입력칸을 벗어나며 누른 버튼(다음)의 클릭이 사라지지 않게.
+    const sub = this.root.querySelector('[data-act="map:random"] span');
+    if (sub) sub.textContent = sub.textContent!.replace(/시드 \d+/, `시드 ${this.selection.seed}`);
   };
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
@@ -311,7 +333,7 @@ export class RacingCenter {
       const { RacingSession } = await import('../core/RacingSession');
       if (token !== this.loadToken) return;
       const session = await RacingSession.create(this.container, {
-        trackId: s.trackId,
+        trackId: s.map === 'random' ? randomTrackId(s.tier, s.seed) : s.map === 'daily' ? dailyTrackId(s.tier) : s.trackId,
         carId: s.carId,
         tier: s.tier,
         assist: findTier(s.tier).assistOptional ? DIAMOND_ASSISTS.find((a) => a.id === s.diamondAssist)?.assist : undefined,
@@ -378,6 +400,11 @@ function tierNote(tier: TierId): string {
   const a = t.assist;
   const assist = t.assistOptional ? '주행 보조는 설정에서 (기본 끔)' : `주행 보조 — 코너 ${a.corner} · 스핀 방지 ${a.stability} · 견인력 ${a.traction}`;
   return `${t.name}: ${t.car} · 최고 약 ${t.topSpeedKmh} km/h · ${assist}${t.drift ? ' · 드리프트 부스트' : ''}`;
+}
+
+/** 새 랜덤 시드 (6자리). */
+function newSeed(): number {
+  return 100000 + Math.floor(Math.random() * 900000);
 }
 
 function card(act: string, title: string, sub: string, cls = ''): string {

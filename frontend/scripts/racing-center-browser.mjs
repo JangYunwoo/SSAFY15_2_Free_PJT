@@ -140,6 +140,25 @@ try {
   await waitFor(`!document.querySelector('.racing-root') && __game.racing === null`, 10000);
   out({ step: 'ai-race', ...race });
   if (race.racers !== 4) failed = true;
+  // 랜덤 맵(3a): 시드 직접 입력 → 연습 출발 / 오늘의 서킷 → 연습 출발. 맵 이름 · 콘솔 에러 확인
+  for (const [kind, expect] of [['random', '랜덤 서킷 #424242'], ['daily', '오늘의 서킷']]) {
+    await sleep(800);
+    await evaluate('__game.enterRacing()');
+    await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'home'`, 30000);
+    for (const sel of ['[data-act="go-mode"]', '[data-act="mode:practice"]', '[data-act="next:car"]', '[data-act="next:map"]', `[data-act="map:${kind}"]`]) await click(sel);
+    if (kind === 'random') await evaluate(`(() => { const el = document.querySelector('.rc-seed'); el.value = '424242'; el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    for (const sel of ['[data-act="next:settings"]', '[data-act="quality:low"]', '[data-act="start"]']) await click(sel);
+    await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'race'`, 90000, 200);
+    await sleep(1500);
+    const name = await evaluate(`__game.racing?.session?.track?.name ?? null`);
+    await key('Escape');
+    await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'result'`, 5000);
+    await key('Escape');
+    await key('Escape');
+    await waitFor(`!document.querySelector('.racing-root') && __game.racing === null`, 10000);
+    out({ step: `map-${kind}`, name, errors: errors.length });
+    if (!String(name).startsWith(expect)) failed = true;
+  }
   // 메모리: 뒤쪽 절반 평균이 앞쪽 절반 평균보다 10MB 넘게 크면(계속 쌓임) 실패
   const half = Math.floor(rows.length / 2), avg = (a) => a.reduce((s, r) => s + r.heapMB, 0) / a.length;
   const growth = rows.length >= 4 ? +(avg(rows.slice(half)) - avg(rows.slice(0, half))).toFixed(1) : 0;

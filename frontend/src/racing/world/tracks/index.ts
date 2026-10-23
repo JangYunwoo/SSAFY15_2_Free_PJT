@@ -1,4 +1,5 @@
 import type { OsmData } from '../OsmScenery';
+import { parseDailyTrackId, parseRandomTrackId, TRACK_RULES } from '../TrackGenerator';
 import { applyCircuitSpecifics, DEMO_TRACK, FAMOUS_STANDS, FERRIS_WHEELS, parseTumCsv, PIT_LANE, PIT_SIDE, type TrackLayout } from '../TrackLayout';
 
 export interface TrackEntry {
@@ -106,5 +107,21 @@ export const TRACKS: TrackEntry[] = [
 export const FEATURED_TRACKS: TrackEntry[] = TRACKS.filter((t) => t.id !== 'test');
 
 export function findTrack(id: string | null | undefined): TrackEntry {
-  return TRACKS.find((t) => t.id === id) ?? TRACKS[0];
+  return (id && generatedTrack(id)) || (TRACKS.find((t) => t.id === id) ?? TRACKS[0]);
+}
+
+/** 3a 랜덤 맵 `random-<tier>-<seed>` · 오늘의 서킷 `daily-<tier>-<YYYY-MM-DD>` (시드로 만든다, world/TrackGenerator). */
+function generatedTrack(id: string): TrackEntry | null {
+  const random = parseRandomTrackId(id);
+  const daily = random ? null : parseDailyTrackId(id);
+  const tier = random?.tier ?? daily?.tier;
+  if (!tier) return null;
+  const [lo, hi] = TRACK_RULES[tier].km;
+  return {
+    id,
+    name: random ? `랜덤 서킷 #${random.seed}` : '오늘의 서킷',
+    location: random ? '랜덤 맵' : daily!.date,
+    lengthKm: (lo + hi) / 2,
+    load: async () => (await import('./random')).loadGeneratedLayout(id).then((l) => l!),
+  };
 }

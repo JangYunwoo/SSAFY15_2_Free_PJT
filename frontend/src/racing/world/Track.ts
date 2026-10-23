@@ -14,6 +14,7 @@ import { buildPitBuilding, PIT_BUILDING_DEPTH, PIT_BUILDING_FRONT } from './PitB
 import type { StandSpec, TrackLayout } from './TrackLayout';
 import { buildFerrisWheel } from './FerrisWheel';
 import { findCrossings, loopGap } from './Elevation';
+import { sampleCenterline } from './Centerline';
 import type { Ground, RealTerrain } from './RealTerrain';
 import { drapeObject, elevatedGround } from './TrackGround';
 import { QUALITY } from '../performance/Quality';
@@ -599,23 +600,11 @@ export class ProceduralTrack implements Track {
   }
 
   private sampleCenterline(): void {
-    const heights = this.elevated ? this.layout.heights! : null;
-    const ctrl = this.layout.points.map(([x, z], k) => new THREE.Vector3(x, heights ? heights[k] : 0, z));
-    const curve = new THREE.CatmullRomCurve3(ctrl, true, 'centripetal');
-    // Default arc-length table (200) is far too coarse for real circuits with 1000+ points.
-    curve.arcLengthDivisions = Math.max(200, ctrl.length * 10);
-    const count = Math.max(16, Math.round(curve.getLength() / this.layout.sampleSpacing));
-    const pts = curve.getSpacedPoints(count);
-    pts.pop(); // closed curve: last == first
-    this.points.push(...pts);
-    const n = pts.length;
-    for (let i = 0; i < n; i++) {
-      // Horizontal tangent: the cross-section stays level, right vectors stay horizontal.
-      const t = pts[(i + 1) % n].clone().sub(pts[(i - 1 + n) % n]).setY(0).normalize();
-      this.tangents.push(t);
-      this.rights.push(new THREE.Vector3().crossVectors(t, UP).normalize());
-      this.length += pts[i].distanceTo(pts[(i + 1) % n]);
-    }
+    const c = sampleCenterline(this.layout, this.elevated);
+    this.points.push(...c.points);
+    this.tangents.push(...c.tangents);
+    this.rights.push(...c.rights);
+    this.length = c.length;
     this.grid = new CenterlineGrid(this.points);
   }
 

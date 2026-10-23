@@ -13,7 +13,8 @@
     "golden:record": "node scripts/record-vehicle-golden.mjs",
     "racing:smoke": "node scripts/racing-smoke.mjs",
     "racing:handling": "node scripts/racing-handling.mjs",
-    "racing:balance": "node scripts/racing-balance.mjs"
+    "racing:balance": "node scripts/racing-balance.mjs",
+    "racing:pool": "node scripts/racing-pool.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",
