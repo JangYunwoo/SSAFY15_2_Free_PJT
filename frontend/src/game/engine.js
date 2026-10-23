@@ -82,6 +82,7 @@ import { VoiceChat } from './voice.js';
 import { PTT_KEY } from './voiceRules.js';
 import { WALK_SPEED, isShiftHeld, movementSteps, walkSpeed } from './movementSpeed.js';
 import { upscaleMinimap } from './minimapUpscale.js';
+import { layoutMinimapLabels } from './minimapLabels.js';
 import { stickKeys } from './joystick.js';
 
 export { WALK_SPEED } from './movementSpeed.js';
@@ -1730,7 +1731,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const walkGuide = createNavigator({ canWalk: navigationCanWalk, draw: drawNavigationDots, clear: clearNavigationDots });
   const mctx = mm.getContext('2d');
   const mmv = { small: 2.2 * WORLD_SCALE, big: 1, // 작은 지도는 넓히기 전과 같은 넓이를 보여 줌
-    cx: 0, cz: 0, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
+    cx: 0, cz: 0, freeCenter: false, target: null, pick: null }; // pick: 큰 지도에서 고른 목적지 후보
   const searchablePlaces = mapPlaces(world);
   let mapFocus = null; // 지도에서 보기 (퀘스트 수첩): { x, z, label } · 큰 지도를 닫으면 사라짐
   // 미니맵 원본을 8배 선명하게 키운 그림 (원본이 바뀌면 다시 만듦)
@@ -1753,7 +1754,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function toggleMap() {
     const big = !ui.get().mapBig;
-    keys.clear(); goal = null; mmv.target = null; mmTap.cancel(); cancelMapPick();
+    keys.clear(); goal = null; mmv.target = null; mmv.freeCenter = false; mmTap.cancel(); cancelMapPick();
     ui.set({ mapBig: big, mapSelection: null });
     if (big) { mmv.cx = player?.position.x || 0; mmv.cz = player?.position.z || 0; } else mapFocus = null;
     sizeMinimap();
@@ -1762,7 +1763,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const img = world.minimap, big = ui.get().mapBig;
     const zoom = big ? mmv.big : mmv.small, k = (mm.width / img.width) * zoom;
     let cx = big ? mmv.cx : player.position.x, cz = big ? mmv.cz : player.position.z;
-    if (big) {
+    if (big && !mmv.freeCenter) {
       const hw = mm.width / 2 / k, hh = mm.height / 2 / k;
       cx = hw >= img.width / 2 ? img.width / 2 - HX : THREE.MathUtils.clamp(cx, -HX + hw, img.width - HX - hw);
       cz = hh >= img.height / 2 ? img.height / 2 - HZ : THREE.MathUtils.clamp(cz, -HZ + hh, img.height - HZ - hh);
@@ -1836,7 +1837,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const now = performance.now();
     if (!mmCss || now - mmCssT > 3000) { // getComputedStyle 은 스타일 계산을 강제하므로 드물게
       const css = getComputedStyle(document.body);
-      mmCss = { sea: css.getPropertyValue('--mm-sea') || '#36b2e0', me: css.getPropertyValue('--mm-me') || '#F2A73B' };
+      mmCss = { sea: css.getPropertyValue('--mm-sea') || '#36b2e0' };
       mmCssT = now;
     }
     return mmCss;
@@ -1871,14 +1872,17 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       navigation.path.forEach((p, i) => i ? mctx.lineTo(sx(p.x), sy(p.z)) : mctx.moveTo(sx(p.x), sy(p.z)));
       mctx.stroke();
     }
-    const font = (px) => `${px * dpr}px Jua, sans-serif`;
-    const label = (txt, x, y, col) => { mctx.font = font(12); mctx.lineWidth = 3 * dpr; mctx.strokeStyle = 'rgba(255,250,234,0.95)'; mctx.strokeText(txt, x, y); mctx.fillStyle = col; mctx.fillText(txt, x, y); };
+    // 지도보다 완만하게 확대해 전체 보기의 가독성과 최대 배율의 적당한 크기를 함께 유지한다.
+    const labelScale = Math.pow(zoom, 0.25), labelUnit = labelScale * dpr;
+    const font = (px) => `${px * labelUnit}px Jua, sans-serif`;
+    const mapLabels = [];
+    const label = (txt, x, y, col, options = {}) => mapLabels.push({ txt, x, y, col, size: 12, stroke: 'rgba(255,250,234,0.95)', ...options });
     mctx.textAlign = 'center';
     for (const l of world.landmarkPins) {
       const x = sx(l.x), y = sy(l.z);
       if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
       mctx.fillStyle = '#ff8fa3'; mctx.beginPath(); mctx.arc(x, y, 2.6 * dpr, 0, 7); mctx.fill();
-      if (showNames) label(l.name, x, y - 6 * dpr, '#6b4f2e');
+      if (showNames) label(l.name, x, y - 6 * labelUnit, '#6b4f2e');
     }
     // 초록 순환열차 선로
     const rail = world.railway;
@@ -1898,17 +1902,16 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const x = sx(p.x), y = sy(p.z), r = (showNames ? 4.5 : 3) * dpr;
       mctx.fillStyle = '#7bc8f6'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.roundRect(x - r, y - r, r * 2, r * 2, r * 0.4); mctx.fill(); mctx.stroke();
-      if (showNames) label(`${p.name} 선착장`, x, y + 16 * dpr, '#23607A');
+      if (showNames) label(`${p.name} 선착장`, x, y + 16 * labelUnit, '#23607A');
     }
     for (const s of world.stations) {
       const x = sx(s.x), y = sy(s.z);
       mctx.fillStyle = LINE2; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y, (showNames ? 5 : 3.5) * dpr, 0, 7); mctx.fill(); mctx.stroke();
-      if (showNames) label(`${s.name}역`, x, y + 16 * dpr, '#2f7a3a');
+      if (showNames) label(`${s.name}역`, x, y + 16 * labelUnit, '#2f7a3a');
     }
     if (big) {
-      mctx.font = font(14); mctx.lineWidth = 3 * dpr; mctx.strokeStyle = 'rgba(107,79,46,0.6)'; mctx.fillStyle = '#ffffff';
-      for (const g of world.guLabels) { const x = sx(g.x), y = sy(g.z) + 16 * dpr; mctx.strokeText(g.name, x, y); mctx.fillText(g.name, x, y); }
+      for (const g of world.guLabels) label(g.name, sx(g.x), sy(g.z) + 16 * labelUnit, '#ffffff', { size: 14, stroke: 'rgba(107,79,46,0.85)', priority: 2 });
     }
     const mapTarget = mmv.target || navigation?.place;
     if (mapTarget) {
@@ -1916,7 +1919,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.strokeStyle = '#e14e57'; mctx.fillStyle = 'rgba(225,78,87,0.18)'; mctx.lineWidth = 3 * dpr;
       mctx.beginPath(); mctx.arc(x, y, 13 * dpr, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
       mctx.fillStyle = '#e14e57'; mctx.beginPath(); mctx.arc(x, y, 4 * dpr, 0, Math.PI * 2); mctx.fill();
-      if (big) label(mapTarget.name, x, y - 21 * dpr, '#b32a36');
     }
     // 이야기 퀘스트의 남은 목표 장소 (초록 마름모 · 밤 전용은 보라)
     for (const g of story.targets()) {
@@ -1924,7 +1926,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
       mctx.fillStyle = g.nightOnly ? '#a99cff' : '#3cb46e'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.moveTo(x, y - r); mctx.lineTo(x + r, y); mctx.lineTo(x, y + r); mctx.lineTo(x - r, y); mctx.closePath(); mctx.fill(); mctx.stroke();
-      if (showNames) label(g.label, x, y - r - 4 * dpr, '#22744a');
+      if (showNames) label(g.label, x, y - r - 4 * labelUnit, '#22744a', { priority: 3 });
     }
     // 다른 주민들
     for (const o of others.dots()) {
@@ -1932,7 +1934,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
       mctx.fillStyle = '#B57EDC'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y, (big ? 4.5 : 3.5) * dpr, 0, 7); mctx.fill(); mctx.stroke();
-      if (showNames) label(o.name, x, y - 8 * dpr, '#6E4A99');
+      if (showNames) label(o.name, x, y - 8 * labelUnit, '#6E4A99');
     }
     // 지도에서 보기: 콕 찍은 핀 + 이름 (살짝 콩콩)
     if (mapFocus) {
@@ -1941,7 +1943,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       mctx.fillStyle = '#E0628A'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 2 * dpr;
       mctx.beginPath(); mctx.moveTo(x, y + bob); mctx.arc(x, y - r * 1.8 + bob, r, Math.PI * 0.75, Math.PI * 2.25); mctx.closePath(); mctx.fill(); mctx.stroke();
       mctx.fillStyle = '#fff'; mctx.beginPath(); mctx.arc(x, y - r * 1.8 + bob, r * 0.38, 0, 7); mctx.fill();
-      label(mapFocus.label, x, y - r * 3.3 + bob, '#C2416B');
+      label(mapFocus.label, x, y - r * 3.3 + bob, '#C2416B', { priority: 4 });
     }
     // 지도를 눌러 고른 목적지 후보: 파란 핀 (걷지 못하는 곳을 눌렀으면 누른 자리에서 맞춘 자리까지 점선)
     if (big && mmv.pick) {
@@ -1958,14 +1960,50 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         mctx.fillStyle = '#1f6fd1'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 2 * dpr;
         mctx.beginPath(); mctx.moveTo(x, y); mctx.arc(x, y - r * 1.8, r, Math.PI * 0.75, Math.PI * 2.25); mctx.closePath(); mctx.fill(); mctx.stroke();
         mctx.fillStyle = '#fff'; mctx.beginPath(); mctx.arc(x, y - r * 1.8, r * 0.38, 0, 7); mctx.fill();
-        label('선택한 위치', x, y - r * 3.3, '#1a4f94');
+        label('선택한 위치', x, y - r * 3.3, '#1a4f94', { priority: 4 });
       }
     }
-    mctx.save(); mctx.translate(sx(player.position.x), sy(player.position.z)); mctx.rotate(-yaw + Math.PI);
-    mctx.scale(dpr, dpr);
-    mctx.fillStyle = css.me; mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 2; mctx.lineJoin = 'round';
-    mctx.beginPath(); mctx.moveTo(0, -7); mctx.lineTo(5.5, 5); mctx.lineTo(0, 2.5); mctx.lineTo(-5.5, 5); mctx.closePath(); mctx.stroke(); mctx.fill();
+    // 내 위치는 항상 맨 위에, 작은 지도에서도 식별할 수 있는 최소 크기로 표시한다.
+    const meX = sx(player.position.x), meY = sy(player.position.z);
+    const meScale = (big ? 1 : 0.8) * Math.pow(zoom, 0.1);
+    const meRadius = 13 * meScale * dpr;
+    const measuredLabels = mapLabels.map((item) => {
+      mctx.font = font(item.size);
+      const halfWidth = mctx.measureText(item.txt).width / 2 + 3 * labelUnit;
+      return { ...item, bounds: { left: item.x - halfWidth, right: item.x + halfWidth,
+        top: item.y - (item.size + 3) * labelUnit, bottom: item.y + 5 * labelUnit } };
+    });
+    const meSpace = 36 * meScale * dpr;
+    const reserved = [{ left: meX - meSpace, right: meX + meSpace,
+      top: meY - (big ? 53 : 21) * meScale * dpr, bottom: meY + 21 * meScale * dpr }];
+    for (const item of layoutMinimapLabels(measuredLabels, W, H, reserved)) {
+      mctx.font = font(item.size); mctx.lineWidth = 3 * labelUnit; mctx.strokeStyle = item.stroke;
+      mctx.strokeText(item.txt, item.x, item.y); mctx.fillStyle = item.col; mctx.fillText(item.txt, item.x, item.y);
+    }
+    mctx.save(); mctx.translate(meX, meY); mctx.scale(dpr * meScale, dpr * meScale);
+    mctx.fillStyle = 'rgba(19,93,230,0.2)';
+    mctx.beginPath(); mctx.arc(0, 0, 21, 0, Math.PI * 2); mctx.fill();
+    mctx.shadowColor = 'rgba(8,32,78,0.55)'; mctx.shadowBlur = 5 * dpr; mctx.shadowOffsetY = 2 * dpr;
+    mctx.fillStyle = '#135de6'; mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 3;
+    mctx.beginPath(); mctx.arc(0, 0, 13, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+    mctx.shadowColor = 'transparent'; mctx.shadowBlur = 0; mctx.shadowOffsetY = 0;
+    mctx.rotate(-yaw + Math.PI);
+    mctx.fillStyle = '#ffffff'; mctx.strokeStyle = '#12336b'; mctx.lineWidth = 1; mctx.lineJoin = 'round';
+    mctx.beginPath(); mctx.moveTo(0, -8); mctx.lineTo(6.5, 6); mctx.lineTo(0, 3); mctx.lineTo(-6.5, 6); mctx.closePath(); mctx.fill(); mctx.stroke();
     mctx.restore();
+    if (big && meX >= 0 && meX <= W && meY >= 0 && meY <= H) {
+      // 주변 지명이 많아도 이름표 안으로 비치지 않게 불투명한 바탕에 그린다.
+      mctx.save(); mctx.font = `${13 * meScale * dpr}px Jua, sans-serif`;
+      const pad = 10 * meScale * dpr, h = 26 * meScale * dpr;
+      const w = mctx.measureText('내 위치').width + pad * 2, edge = 3 * dpr;
+      const x = Math.max(edge, Math.min(W - w - edge, meX - w / 2));
+      const above = meY - meRadius - h - 7 * dpr;
+      const y = above >= edge ? above : Math.min(H - h - edge, meY + meRadius + 7 * dpr);
+      mctx.fillStyle = '#12336b'; mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 2 * dpr;
+      mctx.beginPath(); mctx.roundRect(x, y, w, h, h / 2); mctx.fill(); mctx.stroke();
+      mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.fillStyle = '#ffffff';
+      mctx.fillText('내 위치', x + w / 2, y + h / 2); mctx.restore();
+    }
   }
 
   // ---------- 시작 화면 카메라 장면 ----------
@@ -2116,6 +2154,13 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     confirmMapPick,
     cancelMapPick,
     toggleMap,
+    centerMapOnPlayer() {
+      if (!player || !ui.get().mapBig) return;
+      mmTap.cancel();
+      mmv.cx = player.position.x; mmv.cz = player.position.z;
+      // 전체 보기나 섬 가장자리에서도 내 위치를 정확히 가운데에 둔다. 배율은 유지한다.
+      mmv.freeCenter = true;
+    },
     searchMap: (query) => searchMapPlaces(searchablePlaces, query),
     stopMapMovement() { keys.clear(); goal = null; },
     clearMapTarget() { mmv.target = null; ui.set({ mapSelection: null }); },
