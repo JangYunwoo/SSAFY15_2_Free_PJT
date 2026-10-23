@@ -685,6 +685,9 @@ export class Avatar {
     this.phase = 0; this.idleT = 0; this.blinkT = 2 + Math.random() * 3;
   }
 
+  // 1인칭: 머리(머리카락·모자·얼굴 장식 포함)만 숨김 → 내려다보면 내 몸·손·신발이 보임
+  setFirstPerson(on) { this.joints.head.visible = !on; }
+
   // 윗옷 모양 (몸 관절 기준, 칸 단위)
   buildTop(body, top, c1, c2) {
     const add = this.add;
