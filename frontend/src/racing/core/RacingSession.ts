@@ -21,7 +21,9 @@ import { driveSettings } from '../ui/DriveSettings';
 import { HUD } from '../ui/HUD';
 import { Minimap } from '../ui/Minimap';
 import type { TouchControls } from '../ui/TouchControls';
-import { findCar, opponentsFor, type CarDefinition } from '../vehicle/cars';
+import { customCar, findCar, opponentsFor, type CarDefinition } from '../vehicle/cars';
+import type { Livery } from '../vehicle/cars/Livery';
+import type { Stats } from '../stats';
 import { liveryFor } from '../vehicle/cars/F1Livery';
 import { F1_MODEL_CREDIT, f1ModelReady, GltfF1Visual, loadF1Model } from '../vehicle/cars/GltfF1Visual';
 import { Vehicle } from '../vehicle/Vehicle';
@@ -52,6 +54,10 @@ export interface RacingSessionOptions {
   tier?: TierId;
   /** 티어 보조 대신 (다이아처럼 고를 수 있는 티어). */
   assist?: TierAssist;
+  /** 내 차 스탯 200 분배 (2b, 없으면 기본 40 씩). 상대 AI 는 기본. */
+  stats?: Stats | null;
+  /** 내 차 색 · 무늬 (그린 차에서). */
+  livery?: Livery | null;
   /** AI 상대 수 (0 = 혼자 연습). */
   ai?: number;
   laps?: number;
@@ -121,7 +127,8 @@ export class RacingSession {
 
   private readonly hud: HUD;
   private readonly minimap: Minimap;
-  private readonly lines = new Map<string, RacingLine>();
+  /** Racing line per physics config (내 차는 스탯으로 물리가 달라서 같은 id 의 AI 와 따로). */
+  private readonly lines = new Map<object, RacingLine>();
   private readonly carOf = new Map<Vehicle, CarDefinition>();
   private readonly dynamicResolution: DynamicResolution | null;
   private readonly qualityGovernor: QualityGovernor | null = null;
@@ -314,7 +321,7 @@ export class RacingSession {
   /** Loads the circuit, physics WASM and car model, then builds the session (not started yet). */
   static async create(container: HTMLElement, opts: RacingSessionOptions): Promise<RacingSession> {
     const entry = findTrack(opts.trackId);
-    const car = findCar(opts.carId ?? 'f1-ferrari');
+    const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery);
     const [layout, physics] = await Promise.all([
       entry.load(),
       PhysicsWorld.create(PHYSICS_DT),
@@ -420,8 +427,8 @@ export class RacingSession {
 
   /** Racing line + speed profile for one car model (shared path, per-car speeds). */
   private lineFor(def: CarDefinition, path: [number, number][]): RacingLine {
-    let line = this.lines.get(def.id);
-    if (!line) this.lines.set(def.id, (line = new RacingLine(path, def.physics, { heights: this.track.heightsFor(path) })));
+    let line = this.lines.get(def.physics);
+    if (!line) this.lines.set(def.physics, (line = new RacingLine(path, def.physics, { heights: this.track.heightsFor(path) })));
     return line;
   }
 

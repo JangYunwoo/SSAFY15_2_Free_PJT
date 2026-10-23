@@ -2,6 +2,7 @@ import type { EngineSoundProfile } from '../../audio/EngineSound';
 import type { GearboxConfig } from '../Gearbox';
 import type { VehicleConfig, WheelConfig } from '../VehicleConfig';
 import { mgukTaper, powerAt } from '../Ers';
+import type { StatMods } from '../../stats';
 import type { BodyType, CarClass, CarSpec, EngineType } from './specs';
 
 const G = 9.81;
@@ -54,7 +55,8 @@ const BODY: Record<BodyType, BodyTemplate> = {
   coupe: { ...ROAD, mu: 1.12, downforce: 0.08, wheelRadius: 0.34, halfY: 0.28, wheelY: -0.13, rest: 0.4, springPerKg: 21, steer: [0.58, 0.105, 48] },
   roadster: { ...ROAD, mu: 1.08, downforce: 0.03, wheelRadius: 0.31, halfY: 0.27, wheelY: -0.12, rest: 0.4, springPerKg: 20, steer: [0.6, 0.11, 46] },
   // 레이싱 리그 플래티넘: 미드십 스포츠카 — 고성능 타이어 · 약간의 다운포스.
-  sports: { ...ROAD, mu: 1.2, downforce: 0.18, wheelRadius: 0.34, halfY: 0.26, wheelY: -0.12, rest: 0.37, springPerKg: 24, damperPerKg: 2.1, steer: [0.56, 0.095, 52], cgHeight: 0.42 },
+  // 2a 에서 횡 g 가 골드 세단(0.87)과 비슷해(1.03) 그립 · 다운포스를 올림.
+  sports: { ...ROAD, mu: 1.32, downforce: 0.2, wheelRadius: 0.34, halfY: 0.26, wheelY: -0.12, rest: 0.37, springPerKg: 24, damperPerKg: 2.1, steer: [0.56, 0.095, 52], cgHeight: 0.42 },
   mid: { ...ROAD, mu: 1.18, downforce: 0.14, wheelRadius: 0.34, halfY: 0.27, wheelY: -0.12, rest: 0.38, springPerKg: 23, steer: [0.56, 0.1, 50] },
   gt3: { mu: 1.45, downforce: 0.95, wheelRadius: 0.35, halfY: 0.26, wheelY: -0.12, rest: 0.38, springPerKg: 26, damperPerKg: 2.2, grip: [0.88, 0.92], steer: [0.55, 0.085, 55] },
   supercar: { mu: 1.28, downforce: 0.35, wheelRadius: 0.355, halfY: 0.25, wheelY: -0.11, rest: 0.36, springPerKg: 26, damperPerKg: 2.2, grip: [0.88, 0.92], steer: [0.54, 0.085, 58] },
@@ -83,7 +85,36 @@ function comShift(spec: CarSpec): number {
   return 0.05;
 }
 
-export function buildPhysics(spec: CarSpec): VehicleConfig {
+/**
+ * Spec → physics. `mods` = 레이싱 리그 스탯 배율 (`stats.ts` statMods, 1 = 기본 40): 차체 틀 · 스펙으로 만든 값 위에
+ * 스탯별 물리 값만 곱한다 (shared/racing-stats.json `physics`).
+ */
+export function buildPhysics(spec: CarSpec, mods?: StatMods): VehicleConfig {
+  const c = buildBase(spec);
+  if (!mods) return c;
+  const { topSpeed: ts, acceleration: ac, cornering: co, braking: br, control: ct } = mods;
+  return {
+    ...c,
+    // P = c·v³ → v ∝ c^(-1/3): 항력 ÷ m³ 이면 최고속도 × m (제한 차는 제한도 × m).
+    dragCoefficient: c.dragCoefficient / ts ** 3,
+    maxSpeed: c.maxSpeed * ts,
+    engineForce: c.engineForce * ac,
+    enginePower: c.enginePower * Math.sqrt(ac),
+    traction: (c.traction ?? 1) * ac,
+    frontFriction: c.frontFriction * co,
+    rearFriction: c.rearFriction * co,
+    downforce: c.downforce * co,
+    brakeForce: c.brakeForce * br,
+    braking: (c.braking ?? 1) * br,
+    cgHeight: c.cgHeight / ct,
+    antiRollFront: c.antiRollFront * ct,
+    antiRollRear: c.antiRollRear * ct,
+    steerRate: c.steerRate * ct,
+    mechGrip: (c.mechGrip ?? 1) * Math.sqrt(ct),
+  };
+}
+
+function buildBase(spec: CarSpec): VehicleConfig {
   const t = { ...BODY[spec.body] };
   if (spec.body === 'openwheel') {
     const s = openWheelScale(spec);
@@ -212,10 +243,10 @@ const REVS: Record<EngineType, [idle: number, redline: number]> = {
 
 const GEARS: Record<CarClass, number> = { kart: 1, street: 6, sports: 7, gt: 6, hyper: 7, formula: 8 };
 
-export function buildGearbox(spec: CarSpec): GearboxConfig {
+export function buildGearbox(spec: CarSpec, mods?: StatMods): GearboxConfig {
   const [idleRpm, redlineRpm] = REVS[spec.engine];
   const n = spec.engine === 'electric' ? 1 : spec.cls === 'formula' && spec.kw < 250 ? 6 : GEARS[spec.cls];
-  const top = (spec.top / 3.6) * 1.02;
+  const top = (spec.top / 3.6) * 1.02 * (mods?.topSpeed ?? 1);
   // Geometric spread, first gear ≈ 30 % of top speed (single gear for EVs).
   const r = n > 1 ? Math.pow(0.3, 1 / (n - 1)) : 1;
   const gearTopSpeeds = Array.from({ length: n }, (_, i) => top * Math.pow(r, n - 1 - i));
