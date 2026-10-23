@@ -44,7 +44,7 @@ POST /api/v1/kart-rooms/{id}/leave      → { ok }
 
 ## 서울섬 도로 레이스 "같이 달리기" 방
 
-카트 방과 같은 REST · 소켓 · 정산을 쓴다. `track` 에 도로 코스 id(`cityhall` · `gangnam` · `hongdae` · `riverside`)를 넣으면 도로 코스 방이다.
+카트 방과 같은 REST · 소켓 · 정산을 쓴다. `track` 에 도로 코스 id(`cityhall` · `gangnam` · `hongdae` · `riverside` · `grandtour`)를 넣으면 도로 코스 방이다.
 
 - 코스 기하: `shared/road-race-samples.json` (프런트 `scripts/export-road-race-samples.mjs` 가 지도 길찾기로 만든 중심선 · 체크포인트 · 출발점). 서버 `RoadRoomCourse` 가 읽고, `tests/roadRoom.test.js` 가 지금 지도와 같은지 검사한다.
 - 판정: 출발점 뒤 2열 출발 칸 → 체크포인트 선(코스 폭 7)을 순서대로 진행 방향으로 지나야 인정 · 마지막 체크포인트 = 결승. 코스 폭 2배(14) 넘게 벗어나거나 최고 속도(45)로 갈 수 없는 거리면 snap. 제한 시간 = 코스 시간 + 30초.

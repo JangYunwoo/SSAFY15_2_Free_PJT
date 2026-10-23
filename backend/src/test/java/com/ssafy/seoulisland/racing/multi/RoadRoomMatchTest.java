@@ -53,7 +53,7 @@ class RoadRoomMatchTest {
 
     @Test
     void 모든_코스가_실려_있고_출발_자리는_출발점_뒤_두_줄() {
-        assertThat(RoadRoomCourse.all().keySet()).containsExactly("cityhall", "gangnam", "hongdae", "riverside");
+        assertThat(RoadRoomCourse.all().keySet()).containsExactly("cityhall", "gangnam", "hongdae", "riverside", "grandtour");
         for (RoadRoomCourse c : RoadRoomCourse.all().values()) {
             assertThat(c.gates()[c.gates().length - 1]).as(c.id()).isEqualTo(c.n - 1); // 마지막 체크포인트 = 결승 = 끝점
             assertThat(RoomCourse.get(c.id())).isSameAs(c);
@@ -84,6 +84,20 @@ class RoadRoomMatchTest {
         m.tick(ta + 60_000);
         assertThat(m.phase).isEqualTo("finished");
         assertThat(m.view(a, ta).get("game")).isEqualTo("ROAD");
+    }
+
+    @Test
+    void 서울_일주는_출발점으로_돌아와_결승한다() {
+        long now = 5_000_000;
+        KartRoomMatch m = started("grandtour", now);
+        RoadRoomCourse c = course(m);
+        assertThat(Math.hypot(c.x[c.n - 1] - c.x[0], c.z[c.n - 1] - c.z[0])).isLessThan(1); // 한 바퀴: 결승 = 출발점
+        KartRoomMatch.Racer ra = m.players.get(a);
+        int[] seq = {0};
+        drive(m, a, 1, c.n - 1, 12, m.startAt, seq, 0);
+        assertThat(ra.finished).isTrue();
+        assertThat(ra.checkpoints).isEqualTo(c.gates().length);
+        assertThat(ra.rank).isEqualTo(1);
     }
 
     @Test

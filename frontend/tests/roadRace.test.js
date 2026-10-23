@@ -5,19 +5,20 @@ import { buildCourse, COURSE_DEFS, COURSE_IDS, ROAD_RACE_RULES, predictTime, pro
 import { RoadRaceJudge, roadRaceReward } from '../src/game/roadRace.js';
 import { requestBody } from '../src/game/roadRaceSession.js';
 import { fallbackModels, GRADE_ORDER } from '../src/game/vehicleModels.js';
-import { T } from '../src/game/mapConst.js';
+import { T, RC, EX } from '../src/game/mapConst.js';
+import { LANDMARKS } from '../src/game/seoulMap.js';
 import { seoul, driveCourse } from './roadRaceDrive.js';
 
 const { map, world } = seoul();
 const models = fallbackModels();
 const courses = Object.fromEntries(COURSE_IDS.map((id) => [id, buildCourse(map, id)]));
 
-test('four Seoul Island courses (시청·강남·홍대·강변) are built from existing map tiles, no new roads, no bridges', () => {
-  assert.deepEqual(COURSE_IDS, ['cityhall', 'gangnam', 'hongdae', 'riverside']);
+test('five Seoul Island courses (시청·강남·홍대·강변·서울 일주) are built from existing map tiles, no new roads, bridges only on the grand tour', () => {
+  assert.deepEqual(COURSE_IDS, ['cityhall', 'gangnam', 'hongdae', 'riverside', 'grandtour']);
   for (const c of Object.values(courses)) {
     assert.ok(c.length > 80, `${c.id} length ${c.length}`);
     for (const k of c.tiles) {
-      assert.notEqual(map.tile[k], T.BRIDGE, `${c.id} uses a bridge`);
+      if (!c.def.bridges) assert.notEqual(map.tile[k], T.BRIDGE, `${c.id} uses a bridge`);
       assert.notEqual(map.tile[k], T.WATER, `${c.id} goes through water`);
     }
     // 도로 데이터는 그대로: 같은 지도에서 다시 만들어도 같은 경로
@@ -48,8 +49,8 @@ test('start, ordered checkpoints and finish come from the data file; the server 
   }
 });
 
-test('each course favors a different body class on every grade (straight SPORTS · alley KEI · offroad SUV · mixed SEDAN)', () => {
-  const favored = COURSE_DEFS.map((d) => d.favored).sort();
+test('each course favors its body class on every grade (straight SPORTS · alley KEI · offroad SUV · mixed SEDAN)', () => {
+  const favored = [...new Set(COURSE_DEFS.map((d) => d.favored))].sort();
   assert.deepEqual(favored, ['KEI', 'SEDAN', 'SPORTS', 'SUV']);
   for (const def of COURSE_DEFS) for (const grade of GRADE_ORDER) {
     const times = Object.fromEntries(models.filter((m) => m.grade.code === grade).map((m) => [m.bodyClass, predictTime(map, courses[def.id], m.physics)]));
@@ -69,6 +70,24 @@ test('the free starter car (OPEN common) finishes every course on the real map w
     // 서버 규칙: 구간마다 최고 속도로도 그보다 빨리 갈 수 없음
     let prev = 0;
     r.result.splits.forEach((s, i) => { assert.ok(s - prev >= def.segments[i] / ROAD_RACE_RULES.maxWorldSpeed); prev = s; });
+  }
+});
+
+test('the grand tour starts at the driving license test center, crosses the Han twice on big roads and comes back', () => {
+  const c = courses.grandtour, lic = LANDMARKS.find((s) => s.id === 'license');
+  assert.ok(Math.hypot(c.start.x - lic.x, c.start.z - (lic.z + lic.door[1])) < 6, 'start flag by the license center door');
+  assert.ok(Math.hypot(c.points.at(-1).x - c.start.x, c.points.at(-1).z - c.start.z) < 1, 'finish = start (one lap)');
+  let crossings = 0, prev = false;
+  for (const k of c.tiles) { const han = map.tile[k] === T.BRIDGE && map.bkind[k] === 1; if (han && !prev) crossings++; prev = han; }
+  assert.equal(crossings, 2, 'south over one Han bridge, back north over another');
+  assert.ok(c.surface.road > 0.9, `mostly paved ${JSON.stringify(c.surface)}`);
+  const big = c.tiles.filter((k) => map.transport.roadClass[k] === RC.ARTERIAL || map.express[k] !== EX.NONE).length / c.tiles.length;
+  assert.ok(big > 0.5, `mostly big roads (arterial · riverside expressway) ${big}`);
+  assert.ok(c.length > 3 * courses.cityhall.length, 'goes round the whole map');
+  // 차종 · 등급 상관없이 모든 기본 차가 다리 끝에서 걸리지 않고 완주
+  for (const m of models) {
+    const r = driveCourse('grandtour', m.physics, { judge: true });
+    assert.ok(r.result?.finished, `${m.modelCode}: ${JSON.stringify(r.result ?? { stuck: r.stuck })}`);
   }
 });
 
