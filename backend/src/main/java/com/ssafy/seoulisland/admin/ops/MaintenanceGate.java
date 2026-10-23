@@ -1,11 +1,11 @@
 package com.ssafy.seoulisland.admin.ops;
 
+import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.island.IslandEntryGate;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -28,10 +28,12 @@ public class MaintenanceGate implements IslandEntryGate {
     private record State(Window active, Set<UUID> admins) {}
 
     private final JdbcClient db;
+    private final AdminGuard guard;
     private volatile State state = new State(null, Set.of());
 
-    public MaintenanceGate(JdbcClient db) {
+    public MaintenanceGate(JdbcClient db, AdminGuard guard) {
         this.db = db;
+        this.guard = guard;
     }
 
     @Scheduled(fixedDelay = 1_000)
@@ -42,10 +44,7 @@ public class MaintenanceGate implements IslandEntryGate {
                      WHERE ended_at IS NULL AND starts_at <= now()
                     """).query((rs, i) -> new Window(rs.getObject("id", UUID.class), rs.getTimestamp("starts_at").toInstant(),
                             rs.getTimestamp("ends_at").toInstant(), rs.getString("message"))).optional().orElse(null);
-            Set<UUID> admins = w == null ? Set.of() : db.sql("""
-                    SELECT p.id FROM players p JOIN accounts a ON a.id = p.account_id
-                     WHERE a.role = 'ADMIN' AND a.status = 'ACTIVE'
-                    """).query(UUID.class).list().stream().collect(Collectors.toUnmodifiableSet());
+            Set<UUID> admins = w == null ? Set.of() : guard.adminPlayerIds();
             state = new State(w, admins);
         } catch (RuntimeException e) {
             // 읽기 실패 시 직전 상태를 유지한다 (DB 가 잠깐 흔들려도 점검이 풀리거나 걸리지 않게)
