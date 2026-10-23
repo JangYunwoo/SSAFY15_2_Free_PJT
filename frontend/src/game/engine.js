@@ -227,7 +227,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let nearest = null, goal = null, stepT = 0, hint = true;
   let stick = null; // 모바일 조이스틱 { x: 오른쪽, y: 앞 } (길이 0~1) · 손을 떼면 null
   let casinoPending = null;
-  let roulettePoll = null, rouletteToken = 0, rouletteUnrevealedSpin = null;
+  let roulettePoll = null, rouletteToken = 0, rouletteRequest = 0, roulettePollBusy = false, rouletteUnrevealedSpin = null;
   function stopRoulette() {
     const current = ui.get().casino;
     if (current?.kind === 'roulette' && Number.isFinite(current.coinBalance)) save.setCoins(current.coinBalance);
@@ -235,25 +235,44 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     clearInterval(roulettePoll);
     roulettePoll = null;
     rouletteToken++;
-    if (ui.get().casino?.kind === 'roulette') void rouletteApi.leave().catch(() => {});
+    rouletteRequest++;
+    if (current?.kind === 'roulette' && current.roomId) void rouletteApi.leave().catch(() => {});
   }
   function showRoulette(data, token) {
     if (token !== rouletteToken || ui.get().casino?.kind !== 'roulette') return;
+    if (!data) {
+      rouletteUnrevealedSpin = null;
+      ui.set({ casino: { kind: 'roulette', lobby: true, rooms: ui.get().casino.rooms || [], busy: false } });
+      return;
+    }
     const spinKey = data.phase === 'COMPLETE' ? `${data.roundId}:${data.spunAt}` : null;
     if (spinKey && ui.get().casino?.phase === 'BETTING') rouletteUnrevealedSpin = spinKey;
     if (!spinKey) rouletteUnrevealedSpin = null;
     if (Number.isFinite(data.coinBalance) && (!spinKey || rouletteUnrevealedSpin !== spinKey)) save.setCoins(data.coinBalance);
     ui.set({ casino: { ...data, kind: 'roulette', busy: false } });
   }
+  async function showRouletteLobby(token, request = rouletteRequest) {
+    const list = await rouletteApi.rooms();
+    if (token !== rouletteToken || request !== rouletteRequest || ui.get().casino?.kind !== 'roulette') return;
+    rouletteUnrevealedSpin = null;
+    ui.set({ casino: { kind: 'roulette', lobby: true, rooms: list.items || [],
+      warningCount: list.warningCount, blockedUntil: list.blockedUntil, busy: false } });
+  }
   function pollRoulette(token) {
     clearInterval(roulettePoll);
     roulettePoll = setInterval(async () => {
-      if (token !== rouletteToken || ui.get().casino?.kind !== 'roulette' || ui.get().casino?.busy) return;
-      try { showRoulette(await rouletteApi.state(), token); }
-      catch (error) {
+      if (token !== rouletteToken || ui.get().casino?.kind !== 'roulette' || ui.get().casino?.busy || roulettePollBusy) return;
+      roulettePollBusy = true;
+      const request = rouletteRequest;
+      try {
+        const current = await rouletteApi.state();
+        if (request !== rouletteRequest || ui.get().casino?.busy) return;
+        if (current) showRoulette(current, token);
+        else await showRouletteLobby(token, request);
+      } catch (error) {
         if (token === rouletteToken && ui.get().casino?.kind === 'roulette')
           ui.set({ casino: { ...ui.get().casino, error: error.message || '룰렛 상태를 확인하지 못했어요.' } });
-      }
+      } finally { roulettePollBusy = false; }
     }, 1000);
   }
   let navigation = null, navigationDots = null, navigationTick = 0;
@@ -2656,28 +2675,58 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const token = ++rouletteToken;
       ui.set({ casino: { kind: 'roulette', loading: true } });
       try {
-        const joined = await rouletteApi.join();
+        const current = await rouletteApi.state();
+        if (token !== rouletteToken) return;
+        if (current) showRoulette(current, token);
+        else await showRouletteLobby(token);
+      }
+      catch (error) {
+        if (token !== rouletteToken) return;
+        if (ui.get().casino?.kind === 'roulette')
+          ui.set({ casino: { ...ui.get().casino, loading: false, error: error.message || '룰렛 방을 불러오지 못했어요.' } });
+      }
+      if (token === rouletteToken) pollRoulette(token);
+    },
+    async createRouletteRoom(name, password) {
+      const token = rouletteToken;
+      if (ui.get().casino?.kind !== 'roulette' || ui.get().casino.busy) return;
+      rouletteRequest++;
+      ui.set({ casino: { ...ui.get().casino, busy: true, error: null } });
+      try {
+        const joined = await rouletteApi.create(name, password);
         if (token !== rouletteToken) { void rouletteApi.leave().catch(() => {}); return; }
         showRoulette(joined, token);
       }
       catch (error) {
-        if (token !== rouletteToken) return;
-        try { showRoulette(await rouletteApi.state(), token); }
-        catch { /* Keep the original join error. */ }
-        if (ui.get().casino?.kind === 'roulette')
-          ui.set({ casino: { ...ui.get().casino, loading: false, error: error.message || '룰렛에 입장하지 못했어요.' } });
+        try { showRoulette(await rouletteApi.state(), token); } catch { /* Poll will retry. */ }
+        if (token === rouletteToken && ui.get().casino?.kind === 'roulette')
+          ui.set({ casino: { ...ui.get().casino, busy: false, error: error.message } });
       }
-      if (token === rouletteToken) pollRoulette(token);
     },
-    async joinRoulette() {
+    async joinRoulette(roomId, password) {
       const token = rouletteToken;
-      if (ui.get().casino?.kind !== 'roulette') return;
+      if (ui.get().casino?.kind !== 'roulette' || ui.get().casino.busy) return;
+      rouletteRequest++;
       ui.set({ casino: { ...ui.get().casino, busy: true, error: null } });
       try {
-        const joined = await rouletteApi.join();
+        const joined = await rouletteApi.join(roomId, password);
         if (token !== rouletteToken) { void rouletteApi.leave().catch(() => {}); return; }
         showRoulette(joined, token);
       }
+      catch (error) {
+        try { showRoulette(await rouletteApi.state(), token); } catch { /* Poll will retry. */ }
+        if (token === rouletteToken && ui.get().casino?.kind === 'roulette')
+          ui.set({ casino: { ...ui.get().casino, busy: false, error: error.message } });
+      }
+    },
+    async leaveRouletteRoom() {
+      const token = rouletteToken;
+      const current = ui.get().casino;
+      if (current?.kind !== 'roulette' || !current.roomId || current.busy) return;
+      rouletteRequest++;
+      if (Number.isFinite(current.coinBalance)) save.setCoins(current.coinBalance);
+      ui.set({ casino: { ...current, busy: true, error: null } });
+      try { await rouletteApi.leave(); await showRouletteLobby(token); }
       catch (error) {
         if (token === rouletteToken && ui.get().casino?.kind === 'roulette')
           ui.set({ casino: { ...ui.get().casino, busy: false, error: error.message } });
@@ -2686,6 +2735,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     async rouletteAction(kind, amount) {
       const token = rouletteToken;
       if (ui.get().casino?.kind !== 'roulette' || ui.get().casino.busy) return;
+      rouletteRequest++;
       ui.set({ casino: { ...ui.get().casino, busy: true, error: null } });
       try {
         const roundId = ui.get().casino.roundId;
@@ -2700,8 +2750,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (rouletteUnrevealedSpin !== spinKey) return;
       rouletteUnrevealedSpin = null;
       const current = ui.get().casino;
-      if (current?.kind === 'roulette' && `${current.roundId}:${current.spunAt}` === spinKey
-          && Number.isFinite(current.coinBalance)) save.setCoins(current.coinBalance);
+      if (current?.kind === 'roulette' && `${current.roundId}:${current.spunAt}` === spinKey) {
+        if (Number.isFinite(current.coinBalance)) save.setCoins(current.coinBalance);
+        if (current.payout != null && Number.isFinite(Number(current.payout)))
+          toast(`${Number(current.payout) === 0 ? '꽝! ' : ''}${Number(current.payout).toLocaleString()}벨 획득!`);
+      }
     },
     async openCasino() {
       if (!save.member || !save.authenticated) { toast('777은 로그인한 주민만 이용할 수 있어요'); return; }

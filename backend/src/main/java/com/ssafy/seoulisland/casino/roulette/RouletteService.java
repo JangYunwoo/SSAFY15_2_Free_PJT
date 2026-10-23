@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.ColumnMapRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -21,7 +22,7 @@ import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 
-/** One active four-seat roulette room per machine; archived room rows retain completed sessions. */
+/** Durable four-seat roulette rooms; empty rooms retain their completed rounds but leave the lobby. */
 @Service
 public class RouletteService {
     private static final String MACHINE = "gangwon-left-center";
@@ -31,14 +32,17 @@ public class RouletteService {
     private final Island island;
     private final TransactionTemplate transactions;
     private final boolean enabled;
+    private final PasswordEncoder passwordEncoder;
 
     public RouletteService(JdbcClient db, BusinessOperations operations, Island island,
-            PlatformTransactionManager transactionManager, @Value("${app.casino.enabled:false}") boolean enabled) {
+            PlatformTransactionManager transactionManager, PasswordEncoder passwordEncoder,
+            @Value("${app.casino.enabled:false}") boolean enabled) {
         this.db = db;
         this.operations = operations;
         this.island = island;
         this.transactions = new TransactionTemplate(transactionManager);
         this.enabled = enabled;
+        this.passwordEncoder = passwordEncoder;
     }
 
     private List<Map<String, Object>> rows(String sql, Object... args) {
@@ -50,35 +54,23 @@ public class RouletteService {
                 .orElseThrow(() -> new ApiProblem(404, "ROULETTE_NOT_FOUND", "룰렛 방을 찾지 못했어요."));
     }
 
-    private Map<String, Object> room(boolean lock) {
-        String sql = "SELECT * FROM casino_roulette_rooms WHERE machine_code=?" + (lock ? " FOR UPDATE" : "");
-        if (!lock) return required(sql, MACHINE);
-        // An empty room can be archived while this SELECT waits for its row lock.
-        // A fresh statement then sees the newly inserted active room.
-        for (int attempt = 0; attempt < 2; attempt++) {
-            List<Map<String, Object>> found = rows(sql, MACHINE);
-            if (!found.isEmpty()) return found.getFirst();
-        }
-        throw new ApiProblem(404, "ROULETTE_NOT_FOUND", "룰렛 방을 찾지 못했어요.");
+    private Map<String, Object> room(UUID roomId, boolean lock) {
+        return required("SELECT * FROM casino_roulette_rooms WHERE id=?" + (lock ? " FOR UPDATE" : ""), roomId);
+    }
+
+    private UUID myRoom(UUID player) {
+        return rows("SELECT room_id FROM casino_roulette_members WHERE player_id=?", player).stream()
+                .findFirst().map(row -> id(row, "room_id")).orElse(null);
     }
 
     static long displayRoundNo(String phase, long completedRoundNo) {
         return "START".equals(phase) ? completedRoundNo + 1 : completedRoundNo;
     }
 
-    static String archivedMachineCode(UUID roomId) {
-        return MACHINE + "-archive-" + roomId;
-    }
-
-    private Map<String, Object> rotateIfEmpty(Map<String, Object> room) {
+    private void closeIfEmpty(Map<String, Object> room) {
         UUID roomId = id(room, "id");
-        if (!MACHINE.equals(room.get("machine_code")) || !members(roomId).isEmpty()) return room;
-        if ("START".equals(room.get("phase")) && ((Number) room.get("round_no")).longValue() == 0) return room;
-        // Keep rounds, wagers, payouts and warnings under the old room ID.
-        db.sql("UPDATE casino_roulette_rooms SET machine_code=?,updated_at=now() WHERE id=?")
-                .params(archivedMachineCode(roomId), roomId).update();
-        db.sql("INSERT INTO casino_roulette_rooms(machine_code) VALUES(?)").param(MACHINE).update();
-        return room(true);
+        if (members(roomId).isEmpty()) db.sql("UPDATE casino_roulette_rooms SET active=false,updated_at=now() WHERE id=?")
+                .param(roomId).update();
     }
 
     private static UUID id(Map<String, Object> row, String key) {
@@ -127,6 +119,13 @@ public class RouletteService {
                 """).params(player, player).query(Long.class).single();
     }
 
+    private Object blockedUntil(UUID player) {
+        return rows("""
+                SELECT blocked_until FROM casino_roulette_warnings
+                WHERE player_id=? AND blocked_until>now() ORDER BY blocked_until DESC LIMIT 1
+                """, player).stream().findFirst().map(row -> row.get("blocked_until")).orElse(null);
+    }
+
     private Map<String, Object> view(UUID player, Map<String, Object> room) {
         UUID roomId = id(room, "id");
         List<Map<String, Object>> members = members(roomId);
@@ -157,6 +156,8 @@ public class RouletteService {
         Map<String, Object> mine = byPlayer.get(player);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("roomId", roomId);
+        result.put("roomName", room.get("room_name"));
+        result.put("hasPassword", room.get("password_hash") != null);
         result.put("phase", room.get("phase"));
         result.put("roundNo", displayRoundNo((String) room.get("phase"), ((Number) room.get("round_no")).longValue()));
         result.put("roundId", roundId);
@@ -182,41 +183,99 @@ public class RouletteService {
         result.put("payout", mine == null ? null : mine.get("payout"));
         result.put("betAmount", RouletteRules.WAGER);
         result.put("minBet", RouletteRules.MIN_WAGER);
-        result.put("maxBet", RouletteRules.MAX_WAGER);
         result.put("expectedReturn", RouletteRules.expectedMultiplier());
         result.put("coinBalance", db.sql("SELECT coin_balance FROM players WHERE id=?")
                 .param(player).query(Long.class).single());
         result.put("warningCount", warningCount(player));
-        result.put("blockedUntil", rows("""
-                SELECT blocked_until FROM casino_roulette_warnings
-                WHERE player_id=? AND blocked_until>now() ORDER BY blocked_until DESC LIMIT 1
-                """, player).stream().findFirst().map(r -> r.get("blocked_until")).orElse(null));
+        result.put("blockedUntil", blockedUntil(player));
         return result;
     }
 
     @Transactional(readOnly = true)
     public Map<String, Object> state(PlayerPrincipal me) {
         requireEnabled();
-        return view(me.playerId(), room(false));
+        UUID roomId = myRoom(me.playerId());
+        return roomId == null ? null : view(me.playerId(), room(roomId, false));
     }
 
-    @Transactional
-    public Map<String, Object> join(PlayerPrincipal me) {
+    @Transactional(readOnly = true)
+    public Map<String, Object> list(PlayerPrincipal me) {
         requireInside(me);
-        Map<String, Object> room = room(true);
+        List<Map<String, Object>> items = rows("""
+                SELECT r.id,r.room_name AS name,r.phase,r.round_no,
+                       (r.password_hash IS NOT NULL) AS has_password,count(m.player_id) AS member_count
+                FROM casino_roulette_rooms r
+                LEFT JOIN casino_roulette_members m ON m.room_id=r.id
+                WHERE r.active=true
+                GROUP BY r.id
+                ORDER BY (r.password_hash IS NOT NULL) ASC,count(m.player_id) DESC,r.created_at ASC,r.id ASC
+                """).stream().map(row -> Map.<String, Object>of(
+                    "id", id(row, "id"), "name", row.get("name"), "phase", row.get("phase"),
+                    "roundNo", displayRoundNo((String) row.get("phase"), ((Number) row.get("round_no")).longValue()),
+                    "hasPassword", row.get("has_password"), "count", row.get("member_count"))).toList();
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("items", items);
+        result.put("warningCount", warningCount(me.playerId()));
+        result.put("blockedUntil", blockedUntil(me.playerId()));
+        return result;
+    }
+
+    private void requireNotBlocked(UUID player) {
         if (!rows("""
                 SELECT 1 FROM casino_roulette_warnings
                 WHERE player_id=? AND blocked_until>now() LIMIT 1
-                """, me.playerId()).isEmpty())
+                """, player).isEmpty())
             throw new ApiProblem(403, "ROULETTE_BLOCKED", "경고 누적으로 30분간 룰렛을 이용할 수 없어요.");
-        UUID roomId = id(room, "id");
-        // Recycle an empty pre-upgrade room the first time somebody enters it.
-        if (((Number) room.get("round_no")).longValue() > 0 && members(roomId).isEmpty()) {
-            room = rotateIfEmpty(room);
-            roomId = id(room, "id");
+    }
+
+    static String roomName(String name, String nickname) {
+        String value = name == null || name.isBlank() ? nickname + "의 룰렛" : name.strip();
+        if (value.isBlank() || value.codePointCount(0, value.length()) > 30)
+            throw new ApiProblem(400, "ROULETTE_INVALID_NAME", "방 이름은 1~30자로 입력해 주세요.");
+        return value;
+    }
+
+    private static void validatePassword(String password) {
+        if (password != null && (password.length() < 4 || password.length() > 30))
+            throw new ApiProblem(400, "ROULETTE_INVALID_PASSWORD", "비밀번호는 4~30자로 입력해 주세요.");
+    }
+
+    @Transactional
+    public Map<String, Object> create(PlayerPrincipal me, String name, String password) {
+        requireInside(me);
+        requireNotBlocked(me.playerId());
+        String title = roomName(name, me.nickname());
+        validatePassword(password);
+        db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(me.playerId()).query(UUID.class).single();
+        UUID current = myRoom(me.playerId());
+        if (current != null) return view(me.playerId(), room(current, false));
+        long count = db.sql("SELECT count(*) FROM casino_roulette_rooms WHERE active=true").query(Long.class).single();
+        if (count >= 40) throw new ApiProblem(409, "ROULETTE_ROOM_LIMIT", "룰렛 방이 많아요. 잠시 뒤 다시 시도해 주세요.");
+        UUID roomId = UUID.randomUUID();
+        db.sql("INSERT INTO casino_roulette_rooms(id,machine_code,room_name,password_hash) VALUES(?,?,?,?)")
+                .params(roomId, MACHINE + "-room-" + roomId, title,
+                        password == null ? null : passwordEncoder.encode(password)).update();
+        db.sql("INSERT INTO casino_roulette_members(room_id,player_id,seat_no) VALUES(?,?,1)")
+                .params(roomId, me.playerId()).update();
+        return view(me.playerId(), room(roomId, false));
+    }
+
+    @Transactional
+    public Map<String, Object> join(PlayerPrincipal me, UUID roomId, String password) {
+        requireInside(me);
+        requireNotBlocked(me.playerId());
+        db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(me.playerId()).query(UUID.class).single();
+        UUID current = myRoom(me.playerId());
+        if (current != null) {
+            if (!current.equals(roomId)) throw new ApiProblem(409, "ROULETTE_ALREADY_JOINED", "먼저 참여 중인 방에서 나와 주세요.");
+            return view(me.playerId(), room(current, false));
         }
+        Map<String, Object> room = room(roomId, true);
+        if (!Boolean.TRUE.equals(room.get("active"))) throw new ApiProblem(404, "ROULETTE_NOT_FOUND", "종료된 룰렛 방이에요.");
+        String hash = (String) room.get("password_hash");
+        if (hash != null && (password == null || !passwordEncoder.matches(password, hash)))
+            throw new ApiProblem(403, "ROULETTE_PASSWORD", "방 비밀번호가 맞지 않아요.");
         List<Map<String, Object>> members = members(roomId);
-        if (members.stream().anyMatch(m -> me.playerId().equals(id(m, "player_id")))) return view(me.playerId(), room);
         if (members.size() >= 4) throw new ApiProblem(409, "ROULETTE_FULL", "룰렛 방은 최대 4명까지예요.");
         int seat = 1;
         for (; seat <= 4; seat++) {
@@ -230,18 +289,22 @@ public class RouletteService {
 
     @Transactional
     public Map<String, Object> leave(PlayerPrincipal me) {
-        Map<String, Object> room = room(true);
+        UUID roomId = myRoom(me.playerId());
+        if (roomId == null) return null;
+        Map<String, Object> room = room(roomId, true);
         int removed = db.sql("DELETE FROM casino_roulette_members WHERE room_id=? AND player_id=?")
-                .params(id(room, "id"), me.playerId()).update();
-        if (removed > 0) room = rotateIfEmpty(room);
-        return view(me.playerId(), room);
+                .params(roomId, me.playerId()).update();
+        if (removed > 0) closeIfEmpty(room);
+        return null;
     }
 
     @Transactional
     public Map<String, Object> action(PlayerPrincipal me, String kind, String key, Long amount) {
         requireInside(me);
         if (kind == null) throw new ApiProblem(400, "ROULETTE_INVALID_ACTION", "룰렛 동작을 선택해 주세요.");
-        Map<String, Object> room = room(true);
+        UUID current = myRoom(me.playerId());
+        if (current == null) throw conflict("먼저 룰렛 방에 들어와 주세요.");
+        Map<String, Object> room = room(current, true);
         UUID roomId = id(room, "id");
         List<Map<String, Object>> members = members(roomId);
         requireMember(members, me.playerId());
@@ -274,7 +337,7 @@ public class RouletteService {
             case "bet" -> {
                 requirePhase(phase, "BETTING");
                 if (!RouletteRules.validWager(amount))
-                    throw new ApiProblem(400, "ROULETTE_INVALID_WAGER", "베팅 금액은 1~10,000벨 정수로 입력해 주세요.");
+                    throw new ApiProblem(400, "ROULETTE_INVALID_WAGER", "베팅 금액은 1벨 이상이며 지급 가능한 정수 범위여야 해요.");
                 long wager = amount;
                 Map<String, Object> round = latestRound(roomId);
                 UUID roundId = id(round, "id");
@@ -292,6 +355,9 @@ public class RouletteService {
                             .param(me.playerId()).query(Long.class).single();
                     if (balance < wager)
                         throw new ApiProblem(422, "INSUFFICIENT_COIN", "벨이 모자랍니다.");
+                    // A ×20 win must fit both the prize transaction and the player's BIGINT balance.
+                    if (balance > Long.MAX_VALUE - 19 * wager)
+                        throw new ApiProblem(400, "ROULETTE_INVALID_WAGER", "당첨금이 잔액의 저장 범위를 넘지 않게 베팅해 주세요.");
                     long after = balance - wager;
                     db.sql("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?")
                             .params(after, me.playerId()).update();
@@ -338,7 +404,7 @@ public class RouletteService {
             }
             default -> throw new ApiProblem(400, "ROULETTE_INVALID_ACTION", "알 수 없는 룰렛 동작이에요.");
         }
-        return view(me.playerId(), room(false));
+        return view(me.playerId(), room(roomId, false));
     }
 
     private Map<String, Object> participant(UUID roundId, UUID playerId) {
@@ -440,6 +506,6 @@ public class RouletteService {
             });
         }
         db.sql("UPDATE casino_roulette_rooms SET phase='COMPLETE',updated_at=now() WHERE id=?").param(roomId).update();
-        rotateIfEmpty(room);
+        closeIfEmpty(room);
     }
 }
