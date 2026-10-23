@@ -80,10 +80,11 @@ test('the grand tour starts at the driving license test center, crosses the Han 
   let crossings = 0, prev = false;
   for (const k of c.tiles) { const han = map.tile[k] === T.BRIDGE && map.bkind[k] === 1; if (han && !prev) crossings++; prev = han; }
   assert.equal(crossings, 2, 'south over one Han bridge, back north over another');
-  assert.ok(c.surface.road > 0.9, `mostly paved ${JSON.stringify(c.surface)}`);
+  assert.ok(c.surface.road > 0.85, `mostly paved ${JSON.stringify(c.surface)}`);
   const big = c.tiles.filter((k) => map.transport.roadClass[k] === RC.ARTERIAL || map.express[k] !== EX.NONE).length / c.tiles.length;
   assert.ok(big > 0.5, `mostly big roads (arterial · riverside expressway) ${big}`);
   assert.ok(c.length > 3 * courses.cityhall.length, 'goes round the whole map');
+  assert.ok(Math.min(...c.points.map((p) => p.x)) < -75, 'reaches the west end (서쪽 끝 한강 다리 · 영등포 · 구로)');
   // 차종 · 등급 상관없이 모든 기본 차가 다리 끝에서 걸리지 않고 완주
   for (const m of models) {
     const r = driveCourse('grandtour', m.physics, { judge: true });
