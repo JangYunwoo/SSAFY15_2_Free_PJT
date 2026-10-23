@@ -10,15 +10,15 @@
 export const SEBIT_ISLANDS = Object.freeze([
   Object.freeze({ id: 'sebit', name: '세빛섬', x: -0.5, z: 0, rx: 2.5, rz: 1.5 }),
   Object.freeze({ id: 'solbit', name: '솔빛섬', x: -5, z: -2.1, rx: 1.3, rz: 0.95 }),
-  Object.freeze({ id: 'gabit', name: '가빛섬', x: -7, z: 3.8, rx: 1.9, rz: 2.6 }),
+  Object.freeze({ id: 'gabit', name: '가빛섬', x: -7, z: 3.3, rx: 2.6, rz: 3.1 }),
 ]);
 // 보행 다리: 섬 가운데끼리 (섬 판이 끝을 덮음) · bank: 강둑으로 · hw 반폭
 export const SEBIT_WALKS = Object.freeze([
   Object.freeze({ a: [-5, -2.1], b: [-0.5, 0], hw: 0.5 }),      // 솔빛 ↔ 세빛
-  Object.freeze({ a: [-5, -2.1], b: [-7, 3.8], hw: 0.5 }),      // 솔빛 ↔ 가빛
-  Object.freeze({ a: [-7, 3.8], b: [-0.5, 0], hw: 0.5 }),       // 가빛 ↔ 세빛
+  Object.freeze({ a: [-5, -2.1], b: [-7, 3.3], hw: 0.5 }),      // 솔빛 ↔ 가빛
+  Object.freeze({ a: [-7, 3.3], b: [-0.5, 0], hw: 0.5 }),       // 가빛 ↔ 세빛
   Object.freeze({ a: [1.5, 0], b: [1.5, 6.2], hw: 0.75, bank: true }),   // 세빛 → 강둑 (출입구 = L.door)
-  Object.freeze({ a: [-7, 3.8], b: [-5.5, 7.9], hw: 0.6, bank: true }), // 가빛 → 강둑
+  Object.freeze({ a: [-7, 3.3], b: [-5.5, 7.9], hw: 0.6, bank: true }), // 가빛 → 강둑
 ]);
 
 // 월드 좌표로

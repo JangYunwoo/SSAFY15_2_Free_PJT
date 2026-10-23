@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { basic, rbox, toonMat } from './toon.js';
 import { Merger, vcMat, lmat } from './city.js';
-import { LANDMARKS, GU } from './seoulMap.js';
+import { LANDMARKS, GU, T } from './seoulMap.js';
 import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
 import { roseGeometry, roseLeafGeometry } from './nature.js';
@@ -863,7 +863,7 @@ const B = {
   // ── 서초구: 세빛섬 (반포대교 남단 서쪽 강가에 떠 있는 섬 세 개 · floatingIslands.js) ── 칸은 물 그대로 · 섬·다리는 걷는 판 (walkRects)
   //  세빛섬(반포대교 쪽) · 솔빛섬(작은 섬, 북서) · 가빛섬(가장 큰 섬, 남서) 을 보행 다리로 잇고, 세빛섬·가빛섬에서 강둑으로 · 출입구(l.door)는 세빛섬 다리 끝 강둑
   //  배는 섬·다리에 부딪힘 (world.bridgePiers 에 둥근 범위로) · scale 1.0 이라 좌표는 랜드마크 가운데 기준 월드 칸
-  sebitseom({ M, colC, sign, world, l, add }) {
+  sebitseom({ M, colC, sign, world, map, l, add }) {
     const RAIL = '#ffffff', WOOD = '#c98a50', PONTOON = '#8d99a6', DECK = '#e9edf1';
     const len = (w) => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
     // 다리가 섬 가장자리를 지나는 자리 (난간을 비움)
@@ -888,21 +888,22 @@ const B = {
         if (q) M.box(0.05, 0.05, Math.hypot(q[0] - p[0], q[1] - p[1]), RAIL, (p[0] + q[0]) / 2, 0.32, (p[1] + q[1]) / 2, Math.atan2(q[0] - p[0], q[1] - p[1]));
       });
     });
-    // 보행 다리: 나무 상판 + 양옆 흰 난간 + 물속 기둥 (섬 위 부분은 섬 상판이 덮음)
+    // 보행 다리: 나무 상판 + 양옆 흰 난간 + 물속 기둥 (섬 위 부분은 섬 상판이 덮음 · 난간·기둥은 강 위에서만, 강둑에 닿으면 끝)
+    const river = (x, z) => map.tileAt(l.x + x, l.z + z) === T.WATER;
     for (const w of SEBIT_WALKS) {
       const L = len(w), ry = Math.atan2(w.b[0] - w.a[0], w.b[1] - w.a[1]), ux = (w.b[0] - w.a[0]) / L, uz = (w.b[1] - w.a[1]) / L, cx = (w.a[0] + w.b[0]) / 2, cz = (w.a[1] + w.b[1]) / 2;
       M.box(w.hw * 2, 0.1, L, WOOD, cx, -0.06, cz, ry);
       for (const side of [-1, 1]) {
         const ox = -uz * side * w.hw, oz = ux * side * w.hw;
         // 위 난간은 물 위 부분만 (섬 위로 건너가지 않게 · 섬 가장자리 난간에서 끊김)
-        const at = (d) => [w.a[0] + ux * d + ox, w.a[1] + uz * d + oz], wet = (d) => !SEBIT_ISLANDS.some((i) => onIsland(i, ...at(d), 0.06));
+        const at = (d) => [w.a[0] + ux * d + ox, w.a[1] + uz * d + oz], wet = (d) => river(...at(d)) && !SEBIT_ISLANDS.some((i) => onIsland(i, ...at(d), 0.06));
         let d0 = 0, d1 = L;
         while (d0 < L && !wet(d0)) d0 += 0.02;
         while (d1 > d0 && !wet(d1)) d1 -= 0.02;
         if (d1 > d0) { const [x0, z0] = at(d0), [x1, z1] = at(d1); M.box(0.05, 0.05, d1 - d0, RAIL, (x0 + x1) / 2, 0.32, (z0 + z1) / 2, ry); }
         for (let d = 0; d <= L + 1e-6; d += L / Math.max(2, Math.round(L / 1.2))) {
           const x = w.a[0] + ux * d + ox, z = w.a[1] + uz * d + oz;
-          if (SEBIT_ISLANDS.some((i) => onIsland(i, x, z, -0.05))) continue;
+          if (!river(x, z) || SEBIT_ISLANDS.some((i) => onIsland(i, x, z, -0.05))) continue;
           M.box(0.05, 0.32, 0.05, RAIL, x, 0.16, z); M.cyl(0.06, 0.06, 0.6, PONTOON, x, -0.35, z, 6);
         }
       }
