@@ -62,17 +62,9 @@ function clearDynamic(group) {
   }
 }
 
+// 분양 중인 매물은 팻말 없이 둔다 (가격은 문 앞 안내·매물 상세에서 보여 준다)
 function statusMarker(group, display, layout) {
-  if (!display) return;
-  if (display.kind === 'available') {
-    const material = toonMat({ map: signTexture(`${display.title}\n${display.subtitle}`, { w: 180, h: 82, size: 22, bg: '#fff6dc', fg: '#6b4f2e' }) });
-    material.userData.propertyStatusOwned = true;
-    const board = new THREE.Mesh(rbox(1.8, 0.82, 0.1), material);
-    board.position.set(-layout.width / 2 + 0.7, 1.15, layout.depth / 2 + 0.48);
-    const pole = mesh(group, 0.1, 1.1, 0.1, '#a8733f', board.position.x, 0.55, board.position.z);
-    pole.userData.propertyStatus = true; board.userData.propertyStatus = true; group.add(board);
-    return;
-  }
+  if (!display || display.kind !== 'mine') return;
   const pole = mesh(group, 0.08, 1.7, 0.08, '#fff8ec', layout.width / 2 - 0.45, layout.height + 0.6, 0);
   const flag = mesh(group, 0.92, 0.5, 0.05, STATUS_COLORS.mine, layout.width / 2, layout.height + 1.05, 0);
   const glow = mesh(group, layout.width + 0.18, 0.08, layout.depth + 0.18, '#9be7ac', 0, layout.height + 0.05, 0);
