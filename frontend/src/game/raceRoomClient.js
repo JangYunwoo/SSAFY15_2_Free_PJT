@@ -1,11 +1,13 @@
-import { call, sessionVersion } from '../../api/v1.js';
-import { MULTI } from './kartMulti.js';
+import { call, sessionVersion } from '../api/v1.js';
 
 // ============================================================
-//  실시간 멀티 카트 레이스 연결 (18단계): REST(방 목록·만들기·참가·나가기) + WebSocket /ws/kart-race/{roomId}
+//  섬 도로 레이스 "같이 달리기" 방 연결 (옛 카트 멀티 18단계에서 옮김 — 레이싱 리그 7단계): REST(방 목록·만들기·참가·나가기) + WebSocket /ws/kart-race/{roomId}
 //  - 서버 상태(state 10Hz)·snap·denied 를 콜백으로. 끊기면 재접속 시간(20초) 안에서 다시 붙음
 //  - 로그인 계정이 바뀌면(sessionVersion) 지난 연결은 버림
 // ============================================================
+
+// 방 서버와 맞춘 값: 위치 보고 15Hz · 끊긴 뒤 재접속 20초 (백엔드 racing/multi)
+export const MULTI = Object.freeze({ updateHz: 15, reconnectSeconds: 20 });
 
 export function kartSocketUrl(room, env = import.meta.env, loc = globalThis.location) {
   const base = env?.VITE_WS_BASE || env?.VITE_API_BASE || `${loc.protocol === 'https:' ? 'wss:' : 'ws:'}//${loc.host}`;

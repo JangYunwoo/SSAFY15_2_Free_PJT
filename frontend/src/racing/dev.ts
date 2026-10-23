@@ -25,6 +25,8 @@ export async function startDevRacing(container: HTMLElement, trackId: string): P
         tier: (p.get('tier') ?? undefined) as TierId | undefined,
         ai: num('ai', 5),
         laps: num('laps', 3),
+        items: p.get('items') === '1', // 실버 아케이드 아이템전 (7단계)
+        itemSeed: num('seed', 1),
         onExit: () => {
           session?.dispose();
           session = null;
