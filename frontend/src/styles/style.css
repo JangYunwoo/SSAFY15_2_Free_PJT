@@ -810,6 +810,14 @@ button.lotto-ball:hover { opacity: 0.85; }
 .road-room-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .road-room-players li[data-me] { font-weight: 700; }
 .road-room-hud { top: 64px; }
+/* 🚗 친구 차 같이 타기 (CarRidePanel) */
+.car-ride { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; width: min(360px, calc(100vw - 32px)); pointer-events: none; }
+.car-ride > * { pointer-events: auto; }
+.car-ride-req { position: relative; overflow: hidden; padding: 12px 16px 14px; display: grid; gap: 8px; width: 100%; text-align: center; }
+.car-ride-req .btn-row { justify-content: center; }
+.car-ride-timer { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--green); transform-origin: left; animation: car-ride-timer linear forwards; }
+@keyframes car-ride-timer { to { transform: scaleX(0); } }
+.car-ride-pill { padding: 6px 8px 6px 14px; font-size: 15px; white-space: normal; }
 /* 17단계 레이스 랭킹 */
 .race-board { margin-top: 8px; display: grid; gap: 6px; }
 .race-board-tabs, .race-board-foot { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: center; }

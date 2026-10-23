@@ -8,6 +8,7 @@
 //  - 그린 탈것: 소환 선택 API 가 커밋되면 서버가 drawn { id, dv: { id, r } | null } 을 모두에게 보냄 (보낼 것 없음)
 //  - 차 색: 저장 API 가 커밋되면 서버가 vehicle-appearance { residentId, vehicleAssetId, app } 를 모두에게 보냄
 //  - 협동 건설 퀘스트: coop.* 를 보내고 받음 (coop.js)
+//  - 친구 차 같이 타기: ride · ride.req · ride.req.gone · ride.denied 를 받음 (rideAlong.js 가 ride.* 를 보냄)
 // ============================================================
 import { ui, toast } from './ui.js';
 import { gaEvent } from '../lib/ga.js';
@@ -133,6 +134,7 @@ export class IslandNet {
       case 'friend': this.on.friend?.(m); break; // 친구 신청 · 수락 · 끊기 (나에게만)
       case 'dm': this.on.dm?.(m); break;         // 1:1 메시지 (나에게만)
       case 'mail': this.on.mail?.(m); break;     // 📱 메일 (나에게만)
+      case 'ride': case 'ride.req': case 'ride.req.gone': case 'ride.denied': this.on.ride?.(m); break; // 🚗 같이 타기
       case 'chat': {
         this.chat = [...this.chat, this.chatLine(m, false)].slice(-CHAT_KEEP);
         ui.set({ chat: this.chat });
