@@ -75,12 +75,3 @@ export function bridgePierRows(map, decks = bridgeDeckSpans(map).decks) {
 
 // 교각 기둥 자리 (배 충돌·그리기 공용): 줄마다 상판 양끝 안쪽에 하나씩 { x, z, r }
 export const pierColumns = (row) => row.rows.flatMap((z) => [row.x0 + 0.6, row.x1 - 0.6].map((x) => ({ x, z, r: PIER_R })));
-
-// 물 위에 떠 있는 판(세빛섬)과 보행 다리를 배가 못 지나가게 덮는 둥근 범위 { x, z, r } (교각과 같은 판정 · boatSail.pierHit)
-//  l: 랜드마크 (x, z, hw, hd) · walk: 보행 다리 { x, z0, z1, hw } (월드 좌표, z0 = 판 남쪽 끝 → z1 = 강둑 앞)
-export function floatingBoatBlocks(l, walk) {
-  const out = [], step = (l.hw * 2 - 1.2) / 4;
-  for (let i = 0; i <= 4; i++) for (const z of [l.z - l.hd + 0.6, l.z + l.hd - 0.6]) out.push({ x: l.x - l.hw + 0.6 + step * i, z, r: 0.85 });
-  for (let z = walk.z0 + 0.3; z <= walk.z1; z += 0.6) out.push({ x: walk.x, z, r: walk.hw });
-  return out;
-}
