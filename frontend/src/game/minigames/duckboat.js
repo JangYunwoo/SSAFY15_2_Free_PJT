@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { rbox, toonMat } from '../toon.js';
-import { box, makeTree } from '../world.js';
+import { toonMat } from '../toon.js';
+import { box } from '../world.js';
 import { Avatar } from '../character.js';
-import { waterTexture, signTexture, rng } from '../textures.js';
+import { waterTexture, rng } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { miniHud, countdown } from '../ui.js';
 import { MiniGame } from './base.js';
@@ -10,11 +10,11 @@ import { vcMat } from '../city.js';
 import { duckBoatGeometry } from '../animalModels.js';
 import { CamControl } from './camctl.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
+import { RULES, L, HW, SPEED, MAX_V, DRAG, pedalTarget, tapRate, tapKick, approach, aiTarget, botSkill, botMisses, itemLayout } from './duckboatPedal.js';
+import { laneBuoys, treeRows, cullChunks, skyline, placeSkyline, sparkleLayer, makeItem, bridge, balloonArch, finishBanner, checkerStrip, bunting, crowd, animateCrowd, makeWake } from './duckboatScenery.js';
 
 const $ = (id) => document.getElementById(id);
-const L = 220;               // 결승선까지 거리 (-z 방향)
-const HW = 7;                // 물길 반폭
-const MAX_V = 9.5;
+const { bump: BUMP, boost: BOOST, steer: STEER, items: ITEMS } = RULES;
 const BOATS = [
   { name: '노랑', body: '#ffd23f', dark: '#e0a91e' }, { name: '하양', body: '#f6f3ea', dark: '#cfc8b8' },
   { name: '분홍', body: '#ff9ec4', dark: '#e0709a' }, { name: '하늘', body: '#7fc8f0', dark: '#4f98c8' },
@@ -26,13 +26,14 @@ const RIVALS = ['뚝섬오리', '성수번개', '응봉페달', '왕십리킥', 
 function makeDuckBoat(c) {
   const g = new THREE.Group();
   const m = new THREE.Mesh(duckBoatGeometry(c.body, c.dark), vcMat()); m.castShadow = true; g.add(m);
+  g.userData.wake = makeWake(); g.add(g.userData.wake); // 배 뒤 V 자 물결 자국
   return g;
 }
 
 // 오리배 레이스: Space/W 연타로 페달, A/D로 방향 — 최대 6척
 export class DuckBoatGame extends MiniGame {
   static meta = {
-    id: 'duckboat', title: '오리배 레이스', duration: 70, resultTitle: '레이스 끝!', fov: 50, sky: '#9fd8f5',
+    id: 'duckboat', title: '오리배 레이스', duration: RULES.duration, resultTitle: '레이스 끝!', fov: 50, sky: '#9fd8f5',
     hint: 'Space · W · ↑ 연타 = 페달 · A/D · ←/→ = 방향 — 부표에 부딪히면 느려지고, 초록 물살을 타면 빨라져요!',
   };
 
@@ -43,48 +44,41 @@ export class DuckBoatGame extends MiniGame {
     });
     this.splashes = [];
     const s = this.scene;
-    s.fog = new THREE.Fog('#9fd8f5', 40, 95);
+    s.fog = new THREE.Fog('#9fd8f5', 40, 95); this.fog0 = s.fog.color.clone();
     this.lights({ pos: [-8, 20, 6], size: 20 });
     this.sunTarget = new THREE.Object3D(); s.add(this.sunTarget); this.sun.target = this.sunTarget;
-    // 강물
-    const wt = waterTexture(); wt.repeat.set(30, 120); this.waterTex = wt;
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(60, L + 80), toonMat({ map: wt }));
-    water.rotation.x = -Math.PI / 2; water.position.set(0, -0.15, -L / 2); water.receiveShadow = true; s.add(water);
-    // 양쪽 둔치 (잔디 + 모래 + 산책로)
-    for (const sx of [-1, 1]) {
-      box(14, 0.6, L + 80, '#6cbb48', sx * (HW + 9), 0.0, -L / 2, s).castShadow = false;
-      box(2, 0.4, L + 80, '#ecd89c', sx * (HW + 1.2), -0.05, -L / 2, s).castShadow = false;
-      box(1.6, 0.62, L + 80, '#c9a26b', sx * (HW + 4.5), 0.01, -L / 2, s).castShadow = false;
-    }
-    const r = rng(33);
-    for (let z = 20; z > -L - 40; z -= 3.2) for (const sx of [-1, 1]) {
-      if (r() < 0.25) continue;
-      const t = makeTree(r, r() < 0.3 ? 'pine' : r() < 0.6 ? 'ginkgo' : 'round');
-      t.position.set(sx * (HW + 7 + r() * 6), 0.3, z + r() * 2); s.add(t);
-    }
-    // 레인 줄 (작은 부표 줄)
-    for (let z = 0; z > -L; z -= 2) for (const x of [-HW, HW]) box(0.22, 0.2, 0.22, (z / 2) % 2 ? '#ffffff' : '#e8413a', x, -0.05, z, s);
-    // 다리 (성수대교 느낌의 트러스)
-    const bz = -L * 0.55, br = new THREE.Group(); br.position.z = bz;
-    box(60, 0.5, 3, '#9a9590', 0, 4.2, 0, br); box(60, 0.15, 3.1, '#5a5a5a', 0, 4.5, 0, br);
-    for (let x = -26; x <= 26; x += 4) { const d = box(0.18, 3, 0.18, '#3f6fb8', x, 5.9, 1.4, br); d.rotation.z = (x / 4) % 2 ? 0.7 : -0.7; box(0.18, 3, 0.18, '#3f6fb8', x, 5.9, -1.4, br).rotation.z = d.rotation.z; }
-    box(60, 0.2, 0.2, '#3f6fb8', 0, 7.2, 1.4, br); box(60, 0.2, 0.2, '#3f6fb8', 0, 7.2, -1.4, br);
-    for (const x of [-10, 10]) box(1.4, 4.4, 2.4, '#bdb6aa', x, 2.0, 0, br);
-    s.add(br);
+    // 한강: 왼쪽은 넓은 강물(하늘의 서울 실루엣까지), 오른쪽은 강변 공원
+    const wt = waterTexture(); wt.repeat.set(55, 120); this.waterTex = wt;
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(110, L + 80), toonMat({ map: wt }));
+    water.rotation.x = -Math.PI / 2; water.position.set(-30, -0.15, -L / 2); water.receiveShadow = true; s.add(water);
+    this.sparkle = sparkleLayer(110, L + 80); this.sparkle.t.repeat.set(28, 60);
+    this.sparkle.m.position.set(-30, -0.12, -L / 2); s.add(this.sparkle.m);
+    this.sky = skyline(s);
+    // 오른쪽 둔치 (잔디 + 모래 + 산책로) · 왼쪽은 레인 부표 줄만
+    box(14, 0.6, L + 80, '#6cbb48', HW + 9, 0.0, -L / 2, s).castShadow = false;
+    box(2, 0.4, L + 80, '#ecd89c', HW + 1.2, -0.05, -L / 2, s).castShadow = false;
+    box(1.6, 0.62, L + 80, '#c9a26b', HW + 4.5, 0.01, -L / 2, s).castShadow = false;
+    this.trees = treeRows(s, rng(33), { z0: 20, z1: -L - 40, x0: HW + 7, x1: HW + 13 });
+    laneBuoys(s, L, HW);
+    // 다리: 경간마다 하늘색 아치가 상판을 매다는 아치교 (레인 위 가운데 경간이 가장 큼)
+    const bz = -L * 0.55, br = bridge([-70, -50, -30, -10, 10], HW + 18);
+    br.position.z = bz; s.add(br);
     this.pillars = [-10, 10].map((x) => ({ x, z: bz, hw: 0.9, hd: 1.4 }));
-    // 출발선 / 결승선
-    const gate = (z, text, bg) => {
-      const g = new THREE.Group(); g.position.z = z;
-      for (const x of [-HW - 0.6, HW + 0.6]) { box(0.35, 4, 0.35, '#f4ead8', x, 1.8, 0, g); box(0.5, 0.4, 0.5, '#e8413a', x, 3.9, 0, g); }
-      if (text) {
-        const b = new THREE.Mesh(rbox(2 * HW + 1.2, 0.9, 0.1), toonMat({ map: signTexture(text, { w: 160, h: 22, size: 14, bg }) }));
-        b.position.y = 3.4; g.add(b);
-      }
-      for (let i = 0; i < 14; i++) box(1, 0.04, 0.5, i % 2 ? '#222' : '#fff', -HW + 0.5 + i, -0.08, 0, g).castShadow = false;
+    // 출발선 / 결승선: 풍선 아치 + 체크무늬 띠 (출발 아치엔 현수막 없음 — 화면을 가려서)
+    const gate = (z, colors, banner) => {
+      const g = balloonArch(HW, colors, { banner, size: banner ? 0.42 : 0.18 }); g.position.z = z;
+      g.add(checkerStrip(2 * HW));
       s.add(g);
     };
-    gate(0.5, null); // 출발선 (현수막은 화면을 가려서 생략)
-    gate(-L, '결승선', '#7fd14f');
+    gate(0.5, ['#ffd23f', '#ffffff', '#ff9ec4']);
+    gate(-L, ['#7fd14f', '#ffffff', '#ffd23f'], finishBanner());
+    // 결승 앞 강변: 깃발 줄 + 손 흔드는 관중, 출발선 옆에도 조금
+    const poles = [];
+    for (let z = -L + 42; z >= -L - 6; z -= 8) poles.push(new THREE.Vector3(HW + 2.6, 2.6, z));
+    for (const p of poles) box(0.12, 2.6, 0.12, '#f4ead8', p.x, 1.3, p.z, s).castShadow = false;
+    s.add(bunting(poles, ['#ff6b6b', '#ffd23f', '#7fd14f', '#7fc8f0', '#c39bf0']));
+    const yaw = -Math.PI / 2 + 0.6;
+    this.crowd = crowd(s, [[HW + 5.5, -L + 34, yaw], [HW + 5.5, -L + 24, yaw], [HW + 5.5, -L + 14, yaw], [HW + 5.5, -L + 4, yaw], [HW + 6.5, -L - 6, yaw], [HW + 5.5, -6, yaw], [HW + 5.5, 4, yaw]]);
     this.items = [];
     this.boats = [];
     this.makeBoats(6);
@@ -121,8 +115,9 @@ export class DuckBoatGame extends MiniGame {
     if (this.state === 'setup') { const m = /^Digit([2-6])$/.exec(code); if (m) this.begin(+m[1]); if (code === 'Enter' || code === 'Space') this.begin(this.n || 6); return; }
     if (this.state !== 'play' || this.me.done) return;
     if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') {
-      // 연타할수록 빨라짐. 너무 같은 박자로만 눌러도 OK — 단, 누를 때마다 조금씩
-      this.me.v = Math.min(MAX_V, this.me.v + 0.85);
+      // 누른 시각만 모아 둠 → step() 에서 최근 1초 연타 빠르기로 목표 속도를 정함 (꾹 누르기는 engine 이 repeat 로 걸러 줌)
+      this.me.taps.push(this.elapsed);
+      this.me.v = tapKick(this.me.v, this.me.taps, this.elapsed);
       this.me.pedal = 0.25;
       if (Math.random() < 0.3) sfx.step();
     }
@@ -174,9 +169,9 @@ export class DuckBoatGame extends MiniGame {
     this.boats.forEach((b, i) => {
       b.g.visible = i < n;
       if (i >= n) return;
-      b.x = lanes[order[i]]; b.z = 2; b.v = 0; b.steer = 0; b.done = false; b.rank = 0; b.finishT = 0; b.bump = 0; b.boost = 0; b.pedal = 0;
+      b.x = lanes[order[i]]; b.z = 2; b.v = 0; b.steer = 0; b.done = false; b.rank = 0; b.finishT = 0; b.bump = 0; b.boost = 0; b.pedal = 0; b.taps = [];
       b.g.position.set(b.x, 0, b.z); b.g.rotation.set(0, 0, 0);
-      if (!b.user) { b.skill = 6.2 + Math.random() * 1.4 + (i === 1 ? 0.4 : 0); b.wob = Math.random() * 6; b.aim = b.x; }
+      if (!b.user) { b.skill = botSkill(Math.random(), i === 1); b.wob = Math.random() * 6; b.aim = b.x; }
     });
     this.racers = this.boats.slice(0, n);
     this.cam(1);
@@ -185,26 +180,15 @@ export class DuckBoatGame extends MiniGame {
   reset() {
     for (const it of this.items) this.scene.remove(it.m);
     this.items = [];
-    const r = rng((Math.random() * 1e6) | 0);
-    // 부표·통나무(감속), 초록 물살(가속)
-    for (let z = -14; z > -L + 6; z -= 5 + r() * 4) {
-      const k = r();
-      const x = (r() * 2 - 1) * (HW - 1.2);
-      if (k < 0.62) {
-        const m = new THREE.Group();
-        if (r() < 0.6) { box(0.7, 0.7, 0.7, '#f28c28', 0, 0.15, 0, m); box(0.75, 0.15, 0.75, '#ffffff', 0, 0.3, 0, m); box(0.1, 0.6, 0.1, '#333', 0, 0.8, 0, m); }
-        else { const lg = box(2.2, 0.4, 0.5, '#8a5428', 0, 0, 0, m); lg.rotation.y = r() - 0.5; box(0.42, 0.42, 0.06, '#c9a26b', 1.1, 0, 0, m); }
-        m.position.set(x, 0, z); this.scene.add(m);
-        this.items.push({ m, kind: 'buoy', x, z, r: 0.8 });
-      } else {
-        const m = new THREE.Group();
-        for (let i = 0; i < 3; i++) { const a = box(0.9, 0.04, 0.3, '#7fd14f', 0, -0.06, -i * 0.7, m); a.castShadow = false; box(0.3, 0.04, 0.5, '#7fd14f', -0.35, -0.06, -i * 0.7 + 0.2, m).rotation.y = 0.8; box(0.3, 0.04, 0.5, '#7fd14f', 0.35, -0.06, -i * 0.7 + 0.2, m).rotation.y = -0.8; }
-        m.position.set(x, 0, z); this.scene.add(m);
-        this.items.push({ m, kind: 'boost', x, z, r: 1.0 });
-      }
+    // 부표·통나무(감속), 초록 물살(가속): 시드 하나로 배치 (멀티에서는 서버가 준 시드)
+    this.seed = this.nextSeed ?? ((Math.random() * 1e6) | 0); this.nextSeed = null;
+    for (const it of itemLayout(this.seed)) {
+      const m = makeItem(it.look);
+      m.rotation.y = it.rot; m.position.set(it.x, 0, it.z); this.scene.add(m);
+      this.items.push({ ...it, m });
     }
     this.layout(this.n);
-    this.finished = 0; this.endT = 0; this.myRank = 0;
+    this.finished = 0; this.endT = 0; this.myRank = 0; this.elapsed = 0;
   }
 
   cam(snap = 0) {
@@ -213,10 +197,23 @@ export class DuckBoatGame extends MiniGame {
     this.camera.position.lerp(want, snap || 0.12);
     this.camera.lookAt(p.x * 0.8, 0.5, p.z - 7);
     this.sun.position.set(p.x - 8, 20, p.z + 6); this.sunTarget.position.set(p.x, 0, p.z);
+    cullChunks(this.trees, this.camera.position.z);
+    placeSkyline(this.sky, this.camera, this.scene.fog.color, this.fog0);
+  }
+  // 물·아이템·관중 움직임 (idle·step 공통)
+  scenery(t) {
+    this.waterTex.offset.y = (t * 0.05) % 1;
+    this.sparkle.t.offset.set((t * 0.013) % 1, (t * 0.032) % 1);
+    for (const it of this.items) {
+      it.m.position.y = Math.sin(t * 2 + it.z) * 0.06;
+      if (it.kind === 'boost') it.m.scale.setScalar(1 + Math.sin(t * 6 + it.z) * 0.08);
+      else it.m.rotation.z = Math.sin(t * 1.6 + it.z) * 0.06;
+    }
+    animateCrowd(this.crowd, t, this.state === 'done' || (this.me && this.me.z < -L + 40));
   }
 
   idle(dt, t) {
-    this.waterTex.offset.y = (t * 0.05) % 1;
+    this.scenery(t);
     for (const b of this.racers || []) {
       b.g.position.y = Math.sin(t * 2.4 + b.i) * 0.05;
       b.g.rotation.z = Math.sin(t * 1.7 + b.i) * 0.03;
@@ -226,7 +223,7 @@ export class DuckBoatGame extends MiniGame {
   }
 
   step(dt, t) {
-    this.waterTex.offset.y = (t * 0.05) % 1;
+    this.scenery(t);
     let dir = (this.keysRef.has('KeyA') || this.keysRef.has('ArrowLeft') ? -1 : 0) + (this.keysRef.has('KeyD') || this.keysRef.has('ArrowRight') ? 1 : 0);
     // 손으로 하기: 두 손(가운데)을 왼쪽/오른쪽으로 옮기면 방향
     const hc = this.camCtl.on && this.camCtl.hands.center();
@@ -238,27 +235,29 @@ export class DuckBoatGame extends MiniGame {
       sp.m.position.x += sp.vx * dt; sp.m.position.y += sp.vy * dt; sp.m.position.z += sp.vz * dt - this.me.v * dt * 0.3;
       if (sp.t > 0.6 || sp.m.position.y < -0.1) { this.scene.remove(sp.m); sp.m.geometry.dispose(); this.splashes.splice(i, 1); }
     }
+    this.elapsed += dt;
     for (const b of this.racers) {
       if (!b.user) this.aiStep(b, dt, t);
+      else if (!b.done) b.v = approach(b.v, pedalTarget(tapRate(b.taps, this.elapsed)), dt);
       // 물의 저항
-      const drag = b.done ? 1.6 : 0.75;
+      const drag = b.done ? RULES.finishedDrag : DRAG;
       b.v *= Math.exp(-drag * dt);
-      if (b.boost > 0) { b.boost -= dt; b.v = Math.min(MAX_V + 2.5, b.v + 9 * dt); }
+      if (b.boost > 0) { b.boost -= dt; b.v = Math.min(MAX_V + BOOST.extra * SPEED, b.v + BOOST.accel * SPEED * dt); }
       if (b.bump > 0) b.bump -= dt;
       b.pedal = Math.max(0, b.pedal - dt);
-      b.x += b.steer * (2.6 + b.v * 0.25) * dt;
-      b.x = THREE.MathUtils.clamp(b.x, -HW + 0.75, HW - 0.75);
+      b.x += b.steer * (STEER.base + b.v * STEER.perSpeed) * dt;
+      b.x = THREE.MathUtils.clamp(b.x, -HW + RULES.course.boatMargin, HW - RULES.course.boatMargin);
       b.z -= b.v * dt;
       // 다리 기둥
       for (const pl of this.pillars) if (Math.abs(b.x - pl.x) < pl.hw + 0.6 && Math.abs(b.z - pl.z) < pl.hd + 0.9) { b.x += Math.sign(b.x - pl.x || 1) * 0.15; b.v *= 0.9; }
       // 장애물 / 물살
       for (const it of this.items) {
-        if (Math.abs(b.z - it.z) > 1.2 || Math.abs(b.x - it.x) > it.r + 0.5) continue;
+        if (Math.abs(b.z - it.z) > ITEMS.hitDepth || Math.abs(b.x - it.x) > it.r + ITEMS.hitPad) continue;
         if (it.kind === 'buoy' && b.bump <= 0) {
-          b.v *= 0.35; b.bump = 0.8; b.x += Math.sign(b.x - it.x || 1) * 0.6;
+          b.v *= BUMP.speedMul; b.bump = BUMP.seconds; b.x += Math.sign(b.x - it.x || 1) * BUMP.push; // 부딪히면 느려지지만 다시 따라잡을 만큼
           if (b.user) { sfx.hurt(); this.float(b.g.position.clone().add(new THREE.Vector3(0, 2, 0)), '쿵!', 'bad'); const v = $('view'); v.classList.remove('shake'); void v.offsetWidth; v.classList.add('shake'); }
         } else if (it.kind === 'boost' && b.boost <= 0) {
-          b.boost = 0.7;
+          b.boost = BOOST.seconds;
           if (b.user) { sfx.catch(8); this.float(b.g.position.clone().add(new THREE.Vector3(0, 2, 0)), '물살 부스트!', 'gold'); }
         }
       }
@@ -271,6 +270,7 @@ export class DuckBoatGame extends MiniGame {
       b.g.rotation.y = -b.steer * 0.25;
       b.g.rotation.z = Math.sin(t * 1.7 + b.i) * 0.03 + b.steer * 0.05;
       b.g.rotation.x = Math.min(0.08, b.v * 0.008);
+      const wake = b.g.userData.wake; wake.material.opacity = Math.min(0.85, b.v / (7 * SPEED)); wake.scale.set(1, 1, 0.5 + b.v / MAX_V);
       b.av?.animate(dt, t, { moving: b.v > 1 && !b.done, run: b.v > 6, armsUp: b.done && b.rank <= 3 });
       // 손으로 할 때 내 캐릭터도 두 팔을 내밀고 첨벙첨벙 (뒤에서 보므로 화면 왼쪽 팔 = armR)
       if (b.user && b.av && this.camCtl.on && !b.done) {
@@ -297,17 +297,15 @@ export class DuckBoatGame extends MiniGame {
   aiStep(b, dt, t) {
     if (b.done) { b.steer = 0; return; }
     // 실력 + 흔들림 + 고무줄(너무 앞서면 살짝 늦추고, 뒤처지면 힘냄)
-    const gap = b.z - this.me.z; // +면 AI가 뒤
-    let target = b.skill + Math.sin(t * 0.7 + b.wob) * 0.6;
-    if (gap < -12) target *= 0.9; else if (gap > 10) target *= 1.12;
-    if (this.time < this.duration * 0.25) target *= 1.03; // 막판 스퍼트
-    if (b.v < target) b.v = Math.min(target, b.v + 7 * dt);
+    const target = aiTarget(b.skill, b.wob, t, b.z - this.me.z, this.time < this.duration * 0.25); // 마지막 25% 시간은 막판 스퍼트
+    b.v = approach(b.v, target, dt);
     // 앞의 부표 피하기, 물살은 노리기
     let aim = b.aim;
     for (const it of this.items) {
       const ahead = b.z - it.z;
       if (ahead < 0.5 || ahead > 9) continue;
-      if (it.kind === 'buoy' && Math.abs(it.x - b.x) < it.r + 0.9) { aim = it.x + (b.x >= it.x ? 1 : -1) * (it.r + 1.4); if (Math.abs(aim) > HW - 1) aim = it.x - Math.sign(aim) * (it.r + 1.4); break; }
+      // 봇도 부표 다섯 개 중 하나쯤은 못 보고 지나침 (봇·부표마다 정해짐)
+      if (it.kind === 'buoy' && Math.abs(it.x - b.x) < it.r + 0.9 && !botMisses(it.z, b.i)) { aim = it.x + (b.x >= it.x ? 1 : -1) * (it.r + 1.4); if (Math.abs(aim) > HW - 1) aim = it.x - Math.sign(aim) * (it.r + 1.4); break; }
       if (it.kind === 'boost' && Math.abs(it.x - b.x) < 3 && Math.random() < 0.5) { aim = it.x; break; }
     }
     if (Math.random() < dt * 0.3) b.aim = (Math.random() * 2 - 1) * (HW - 2);
