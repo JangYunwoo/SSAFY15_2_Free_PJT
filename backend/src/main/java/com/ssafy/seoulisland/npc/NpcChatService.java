@@ -132,7 +132,10 @@ public class NpcChatService {
         String player = clean(me.nickname());
         List<Message> messages = new ArrayList<>();
         messages.add(new Message("system", persona.systemPrompt()));
-        for (NpcPersonas.Example ex : persona.examples()) {
+        // 고정 예시 뒤에 이번 말과 비슷한 모범 대답 (고정 앞부분은 모든 플레이어가 같아서 Ollama 캐시가 그대로 산다)
+        List<NpcPersonas.Example> examples = new ArrayList<>(persona.examples());
+        examples.addAll(NpcExamples.similar(npcCode, message));
+        for (NpcPersonas.Example ex : examples) {
             messages.add(new Message("user", NpcPersonas.userLine(ex.player(), ex.context(), ex.says())));
             messages.add(new Message("assistant", replyJson(ex.emotion(), ex.action(), ex.place(), ex.speech(), ex.memory())));
         }
