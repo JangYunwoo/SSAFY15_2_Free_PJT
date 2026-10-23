@@ -2,12 +2,16 @@
 //  🎥 건물 안 따라가기 카메라 (월드처럼: 드래그 회전 · 휠 확대 · F 1인칭)
 //  - 계산은 followCamera.js · firstPerson.js, 여기서는 상태와 three 벡터만
 //  - Interior 가 cameraRoom() 으로 방 크기를 알려 주면 거리·높이를 방에 맞게 묶음
+//  - 카메라가 벽 밖으로 나가면 그 벽(창문·간판·문처럼 벽에 붙은 것 포함)만 반투명
+//    가구·카운터처럼 방 안에서 가리는 것은 섬과 같은 셰이더 뚫기 (toon.js stOn)
 // ============================================================
 import * as THREE from 'three';
-import { FOLLOW, roomLimits, followPose, startYaw, dragOrbit } from './followCamera.js';
+import { FOLLOW, roomLimits, followPose, startYaw, dragOrbit, cutWalls } from './followCamera.js';
 import { FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
+import { U } from './toon.js';
 
-const _eye = new THREE.Vector3();
+const _eye = new THREE.Vector3(), _box = new THREE.Box3();
+const WALL_FADE = 0.18; // 잘라 낸 벽의 불투명도
 
 export class InteriorView {
   constructor(room) {
@@ -47,6 +51,43 @@ export class InteriorView {
 
   // 1인칭일 때 몸이 볼 쪽 (아니면 null)
   bodyYaw() { return this.fp ? fpBodyYaw(this.yaw) : null; }
+
+  // 벽에 붙은 것 모으기 (처음 한 번 · 가게별 꾸밈이 다 붙은 뒤): 벽 두께(slab) 안에 통째로 들어가는 것
+  //  toonMat 은 같은 색끼리 재질을 나눠 써서, 벽 것만 재질을 복제해 투명도를 따로 줌
+  collectWalls() {
+    const room = this.room, skip = new Set([room.player, room.keeper?.root, room.furnRoot].filter(Boolean));
+    this.walls = room.cameraWalls().map((w) => ({ ...w, meshes: [], fade: 1 }));
+    room.scene.updateMatrixWorld(true);
+    for (const o of room.scene.children) {
+      if (skip.has(o) || !(o.isMesh || o.isGroup)) continue;
+      _box.setFromObject(o);
+      if (_box.isEmpty()) continue;
+      const w = this.walls.find((w) => _box.min[w.axis] >= w.slab[0] && _box.max[w.axis] <= w.slab[1]);
+      if (!w) continue;
+      o.traverse((m) => {
+        if (!m.isMesh || Array.isArray(m.material)) return;
+        const src = m.material, c = src.clone();
+        c.onBeforeCompile = src.onBeforeCompile; c.customProgramCacheKey = src.customProgramCacheKey;
+        c.transparent = true; m.material = c; w.meshes.push(m);
+      });
+    }
+  }
+
+  // 매 프레임 (카메라를 놓은 뒤): 벽 잘라내기 + 가림 뚫기. on=false 면 둘 다 끔 (꾸미기·거울)
+  see(dt, cam, p, on) {
+    if (!this.walls) this.collectWalls();
+    const cut = on ? cutWalls(cam, this.walls) : [], k = 1 - Math.exp(-dt * 10);
+    for (const w of this.walls) {
+      const want = cut.includes(w.id) ? WALL_FADE : 1;
+      if (w.fade === want) continue;
+      w.fade += (want - w.fade) * k;
+      if (Math.abs(want - w.fade) < 0.01) w.fade = want;
+      for (const m of w.meshes) { m.material.opacity = w.fade; m.material.depthWrite = w.fade > 0.99; }
+    }
+    U.stOn.value = on ? 1 : 0;
+    U.stP.value.set(p.x, p.y + 0.9, p.z);
+    U.stC.value.copy(cam);
+  }
 
   // 매 프레임: 따라가기 카메라 자리 → pos, look (active=false 면 3인칭으로 비켜 줌: 꾸미기·거울·전체 보기)
   update(dt, p, pos, look, active = true) {

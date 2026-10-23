@@ -116,6 +116,12 @@ export class Interior {
   }
   // 따라가기 카메라가 알아야 할 방 크기 (반폭·벽 높이) — 앞(+z)은 열려 있음
   cameraRoom() { return { halfX: HALF_X, halfZ: HALF_Z, wallH: 3.4 }; }
+  // 카메라가 넘어가면 반투명으로 잘라 낼 벽: at = 안쪽 면, out = 방 밖 방향, slab = 벽에 붙은 것으로 볼 두께
+  cameraWalls() {
+    const wall = (id, axis, half, out) => ({ id, axis, out, at: out * (half + 0.2),
+      slab: out < 0 ? [-half - 0.75, -half + 0.12] : [half - 0.12, half + 0.75] });
+    return [wall('back', 'z', HALF_Z, -1), wall('left', 'x', HALF_X, -1), wall('right', 'x', HALF_X, 1)];
+  }
 
   setEditMode(enabled) {
     if (enabled && !this.canEdit) return;
@@ -566,6 +572,7 @@ export class Interior {
     this.player.visible = !this.editMode && !fpSeen;
     const near = fpSeen ? 0.03 : 0.1;
     if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
+    this.view?.see(dt, this.camPos, p, camMode !== 'edit' && camMode !== 'mirror');
 
     if (busy || (this.editMode && this.propertyId)) return null;
     let best = null, bd = Infinity;
