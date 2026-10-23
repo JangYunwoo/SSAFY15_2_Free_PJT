@@ -293,3 +293,12 @@
 .racing-root .racing-drift.full b { background: #4cd9ff; }
 .racing-root .racing-drift.boost b { background: #ff7b2e; }
 .racing-root .racing-drift.full span::after { content: ' — 놓으면 부스트!'; }
+
+/* 실버 아케이드 아이템 칸 (7단계): 클릭 · 터치로도 씀 */
+.racing-root .racing-item {
+  position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 7; width: 64px; height: 64px;
+  border: 3px solid #ffd23f; border-radius: 14px; background: rgba(0, 0, 0, 0.55); font-size: 34px; line-height: 1;
+  color: #fff; cursor: pointer; touch-action: none; display: flex; align-items: center; justify-content: center;
+}
+.racing-root .racing-item.empty { opacity: 0.45; border-color: rgba(255, 255, 255, 0.5); cursor: default; }
+.racing-root .racing-item.boost { box-shadow: 0 0 18px #ff7b2e; }

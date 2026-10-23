@@ -1,5 +1,4 @@
-import { KartRoomClient } from './minigames/kartRoomClient.js';
-import { MULTI } from './minigames/kartMulti.js';
+import { KartRoomClient, MULTI } from './raceRoomClient.js';
 import { fallbackModels } from './vehicleModels.js';
 import { raceSpace } from './raceSpace.js';
 

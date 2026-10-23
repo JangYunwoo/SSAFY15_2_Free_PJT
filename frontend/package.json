@@ -19,7 +19,8 @@
     "racing:tracks": "node scripts/racing-tracks.mjs",
     "racing:net": "node scripts/racing-net-trace.mjs --check",
     "racing:net-trace": "node scripts/racing-net-trace.mjs",
-    "racing:f1-island": "node scripts/racing-f1-island-browser.mjs --headless"
+    "racing:f1-island": "node scripts/racing-f1-island-browser.mjs --headless",
+    "racing:mobile": "node scripts/racing-mobile-perf.mjs --headless"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

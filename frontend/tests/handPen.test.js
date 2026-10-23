@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HandPen, PEN_BOX, isPointing, tipPoint } from '../src/game/minigames/handPen.js';
-import { buildCircuit, normalizeStroke } from '../src/game/minigames/kartCircuit.js';
 
 // 손 랜드마크 21개 흉내: 손목(0) 아래, 손가락마다 MCP·PIP·DIP·TIP. 편 손가락은 끝이 PIP 보다 멀리, 접은 손가락은 손바닥 쪽
 //  (tx, ty): 검지 끝이 올 카메라 좌표 (원본 = 좌우 반전 전)
@@ -62,21 +61,4 @@ test('losing the hand ends the stroke only after a short grace time', () => {
   assert.equal(pen.down, true);
   const ev = pen.update(null, 99 + 400);
   assert.equal(ev.type, 'end'); assert.equal(pen.down, false);
-});
-
-test('drawing a loop in the air with the index finger makes a circuit', () => {
-  const pen = new HandPen(), stroke = [];
-  let t = 0;
-  const feed = (lm) => { const ev = pen.update(lm, (t += 33)); if (ev && (ev.type === 'start' || ev.type === 'move')) stroke.push([ev.x * 520, ev.y * 360]); return ev; };
-  for (let i = 0; i < 3; i++) feed(openHand(0.5, 0.3));
-  // 검지로 타원 한 바퀴 (+손 떨림), 카메라 좌표
-  for (let i = 0; i <= 150; i++) {
-    const a = (i / 140) * Math.PI * 2, jitter = Math.sin(i * 7.3) * 0.004;
-    feed(pointing(0.5 + 0.24 * Math.cos(a) + jitter, 0.47 + 0.2 * Math.sin(a) - jitter));
-  }
-  for (let i = 0; i < 3; i++) feed(openHand(0.5, 0.3));
-  assert.equal(pen.down, false);
-  assert.ok(stroke.length > 100);
-  const r = buildCircuit(normalizeStroke(stroke));
-  assert.equal(r.ok, true, r.message);
 });

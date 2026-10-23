@@ -14,6 +14,7 @@ public class KartRaceException extends RuntimeException {
     public static final String RACE_TOO_FAST = "RACE_TOO_FAST";
     public static final String RACE_EXPIRED = "RACE_EXPIRED";
     public static final String RACE_TOO_SLOW = "RACE_TOO_SLOW";
+    public static final String KART_RETIRED = "KART_RETIRED";
 
     private final int status;
     private final String code;
@@ -51,6 +52,11 @@ public class KartRaceException extends RuntimeException {
 
     public static KartRaceException expired() {
         return new KartRaceException(409, RACE_EXPIRED, "출발한 지 너무 오래된 경기예요. 다시 달려 주세요.", null);
+    }
+
+    /** 옛 카트 미니게임은 레이싱 센터로 바뀌었다 — 새 기록은 받지 않는다 (지난 기록 · 랭킹 조회는 그대로). */
+    public static KartRaceException retired() {
+        return new KartRaceException(410, KART_RETIRED, "카트 레이스는 레이싱 센터로 옮겼어요.", null);
     }
 
     public static KartRaceException invalidKey() {

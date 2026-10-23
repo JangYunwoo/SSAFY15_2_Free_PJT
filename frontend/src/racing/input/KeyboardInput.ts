@@ -7,6 +7,8 @@ const RIGHT = ['KeyD', 'ArrowRight'];
 const HANDBRAKE = ['Space'];
 const RESET = ['KeyR'];
 const OVERTAKE = ['KeyO'];
+/** 실버 아케이드 아이템 쓰기 (7단계). */
+const ITEM = ['KeyE', 'ShiftLeft', 'ShiftRight'];
 
 const CAPTURED = new Set([...THROTTLE, ...BRAKE, ...LEFT, ...RIGHT, ...HANDBRAKE]);
 
@@ -53,6 +55,7 @@ export class KeyboardInput implements InputSource {
     if (CAPTURED.has(e.code)) e.preventDefault();
     if (RESET.includes(e.code) && !e.repeat) this.actions.push('reset');
     if (OVERTAKE.includes(e.code) && !e.repeat) this.actions.push('overtake');
+    if (ITEM.includes(e.code) && !e.repeat) this.actions.push('item');
     this.down.add(e.code);
   };
 

@@ -133,13 +133,34 @@ try {
   for (const sel of ['[data-act="go-mode"]', '[data-act="mode:race"]', '[data-act="next:car"]', '[data-act="next:map"]', '[data-act="next:settings"]', '[data-act="ai:3"]', '[data-act="laps:1"]', '[data-act="start"]']) await click(sel);
   await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'race'`, 90000, 200);
   await sleep(2000);
-  const race = await evaluate(`({ racers: document.querySelector('.racing-root.in-center') && window.__game.racing?.session?.race?.racers.length })`);
+  const race = await evaluate(`({ racers: document.querySelector('.racing-root.in-center') && window.__game.racing?.session?.race?.racers.length, items: !!window.__game.racing?.session?.arcade || !!document.querySelector('.racing-item') })`);
   await key('Escape');
   await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'home'`, 5000);
   await key('Escape');
   await waitFor(`!document.querySelector('.racing-root') && __game.racing === null`, 10000);
   out({ step: 'ai-race', ...race });
   if (race.racers !== 4) failed = true;
+  // 실버 아케이드(7단계): 아이템 상자 · 아이템 칸 · E 로 쓰기. AI 레이스(위)에는 아이템이 없어야 함
+  if (race.items) failed = true;
+  await sleep(800);
+  await evaluate('__game.enterRacing()');
+  await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'home'`, 30000);
+  for (const sel of ['[data-act="go-mode"]', '[data-act="mode:arcade"]', '[data-act="next:car"]', '[data-act="next:map"]', '[data-act="map:random"]', '[data-act="next:settings"]', '[data-act="ai:3"]', '[data-act="laps:1"]', '[data-act="quality:low"]', '[data-act="start"]']) await click(sel);
+  await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'race'`, 90000, 200);
+  await waitFor(`__game.racing?.session?.race?.state === 'racing'`, 15000, 200);
+  await evaluate(`(() => { const a = __game.racing.session.arcade; const i = a.race.racers.findIndex((r) => r.isPlayer); a.items.cars[i].item = 'booster'; })()`);
+  await sleep(300);
+  const slotBefore = await evaluate(`document.querySelector('.racing-item')?.textContent ?? null`);
+  await key('KeyE');
+  await sleep(12000);
+  const arcade = await evaluate(`(() => { const s = __game.racing.session, a = s.arcade; return { tier: s.tier.id, boxes: a.items.boxes.length, slotBefore: ${JSON.stringify('')} , ...a.stats }; })()`);
+  arcade.slotBefore = slotBefore;
+  await key('Escape');
+  await waitFor(`document.querySelector('.racing-center')?.dataset.screen === 'home'`, 5000);
+  await key('Escape');
+  await waitFor(`!document.querySelector('.racing-root') && __game.racing === null`, 10000);
+  out({ step: 'arcade', ...arcade, errors: errors.length });
+  if (arcade.tier !== 'silver' || arcade.boxes !== 9 || arcade.slotBefore !== '🚀' || arcade.uses < 1) failed = true;
   // 랜덤 맵(3a): 시드 직접 입력 → 연습 출발 / 오늘의 서킷 → 연습 출발. 맵 이름 · 콘솔 에러 확인
   for (const [kind, expect] of [['random', '랜덤 서킷 #424242'], ['daily', '오늘의 서킷']]) {
     await sleep(800);

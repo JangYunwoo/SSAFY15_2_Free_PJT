@@ -29,7 +29,8 @@ import type { RoomClient, RoomView } from '../net/RoomClient';
  * 방장 출발 → 모두 불러오면 서버 시계로 초록불 → 결과는 서버 판정(순위 · RP).
  */
 export interface RaceSelection {
-  mode: 'practice' | 'race' | 'ranked';
+  /** arcade = 실버 아이템전 (7단계, 기록 · 보상 없음). */
+  mode: 'practice' | 'race' | 'ranked' | 'arcade';
   tier: TierId;
   carId: string;
   /** 다이아 주행 보조 (`DIAMOND_ASSISTS` id). */
@@ -252,10 +253,11 @@ export class RacingCenter {
         return `<div class="rc-grid">
             ${card('mode:race', '🏎️ AI 레이스', `AI 상대와 ${s.laps}랩`, s.mode === 'race' ? 'selected' : '')}
             ${card('mode:practice', '⏱️ 연습', '혼자 자유 주행 · 최고 랩', s.mode === 'practice' ? 'selected' : '')}
+            ${card('mode:arcade', '🎁 실버 아케이드', '카트 아이템전 · 부스터 · 실드 · 미사일', s.mode === 'arcade' ? 'selected' : '')}
             ${this.member() ? card('mode:ranked', '🎖️ 랭크전', this.profile ? `${findTier(this.profile.tier).name} · AI 7대 · 3랩 · 맵은 서버가` : '랭크 정보를 불러오는 중…', !this.profile ? 'disabled' : s.mode === 'ranked' ? 'selected' : '') : card('', '🎖️ 랭크전', '로그인하면 할 수 있어요', 'disabled')}
-          </div>${s.mode === 'ranked' ? '<p class="rc-note">랭크전: 순위로 RP 가 오르내려요. 출발한 판을 나가면 꼴찌(미완주)로 기록돼요. 스탯은 출발할 때 잠겨요.</p>' : ''}${next('car')}`;
+          </div>${s.mode === 'arcade' ? '<p class="rc-note">아케이드: 실버 카트로 아이템 상자를 먹고 E · Shift(휴대폰은 위 아이템 칸)로 써요. 기록 · 보상은 없어요. 랭크전 · 멀티에는 아이템이 없어요.</p>' : ''}${s.mode === 'ranked' ? '<p class="rc-note">랭크전: 순위로 RP 가 오르내려요. 출발한 판을 나가면 꼴찌(미완주)로 기록돼요. 스탯은 출발할 때 잠겨요.</p>' : ''}${next('car')}`;
       case 'car':
-        return `<h2>티어</h2><div class="rc-chips">${(s.mode === 'ranked' ? TIERS.filter((t) => t.id === s.tier) : TIERS).map((t) => chip(`tier:${t.id}`, `<i class="rc-swatch" style="background:${t.color}"></i>${t.name} · ${t.car}`, t.id === s.tier, `최고 약 ${t.topSpeedKmh} km/h`)).join('')}</div>
+        return `<h2>티어</h2><div class="rc-chips">${(s.mode === 'ranked' || s.mode === 'arcade' ? TIERS.filter((t) => t.id === s.tier) : TIERS).map((t) => chip(`tier:${t.id}`, `<i class="rc-swatch" style="background:${t.color}"></i>${t.name} · ${t.car}`, t.id === s.tier, `최고 약 ${t.topSpeedKmh} km/h`)).join('')}</div>
           ${s.mode === 'ranked' ? '<p class="rc-note">랭크전은 내 랭크 티어 차로만 달려요.</p>' : ''}
           <p class="rc-note">${tierNote(s.tier)}</p>
           <div class="rc-grid">${tierCars(s.tier).map((c) => carCard(c, c.id === s.carId)).join('')}</div>
@@ -271,13 +273,13 @@ export class RacingCenter {
             <p class="rc-note">같은 시드 = 같은 맵. 친구에게 시드를 알려 주면 같은 맵에서 달릴 수 있어요.</p>` : ''}
           ${next('settings')}`;
       case 'settings':
-        return `${s.mode === 'race'
+        return `${s.mode === 'race' || s.mode === 'arcade'
             ? `<h2>상대 수</h2><div class="rc-chips">${AI_OPTIONS.map((n) => chip(`ai:${n}`, `${n}대`, n === s.ai)).join('')}</div>
                <h2>랩 수</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`laps:${n}`, `${n}랩`, n === s.laps)).join('')}</div>`
             : ''}
           ${findTier(s.tier).assistOptional ? `<h2>주행 보조</h2><div class="rc-chips">${DIAMOND_ASSISTS.map((a) => chip(`assist:${a.id}`, a.name, a.id === s.diamondAssist)).join('')}</div>` : ''}
           <h2>그래픽</h2><div class="rc-chips">${QUALITY_OPTIONS.map(([t, name, note]) => chip(`quality:${t}`, name, t === s.quality, note)).join('')}</div>
-          <h2>조작</h2><p class="rc-note">방향키 · WASD 운전, Space 사이드 브레이크${findTier(s.tier).drift ? '(코너에서 꾹 → 드리프트, 게이지가 차면 놓아서 부스트)' : ''}, C 카메라, Esc 나가기 · 휴대폰은 화면 버튼</p>
+          <h2>조작</h2><p class="rc-note">방향키 · WASD 운전, Space 사이드 브레이크${findTier(s.tier).drift ? '(코너에서 꾹 → 드리프트, 게이지가 차면 놓아서 부스트)' : ''}${s.mode === 'arcade' ? ', E · Shift 아이템' : ''}, C 카메라, Esc 나가기 · 휴대폰은 화면 버튼</p>
           <button type="button" class="rc-start" data-act="start">출발 ▶ <small>Enter</small></button>`;
       case 'loading':
         return `<p class="rc-loading">서킷 · 차를 불러오는 중…</p>`;
@@ -348,7 +350,7 @@ export class RacingCenter {
     else if (act === 'stat') this.changeStat(value as StatId, Number(el.dataset.d));
     else if (act === 'recommend') this.applyRecommend();
     else if (act === 'next') this.show(value as Screen);
-    else if (act === 'mode') { s.mode = value as RaceSelection['mode']; if (s.mode === 'ranked') this.fitRankedTier(); this.show('mode'); }
+    else if (act === 'mode') { s.mode = value as RaceSelection['mode']; if (s.mode === 'ranked') this.fitRankedTier(); if (s.mode === 'arcade') this.fitArcade(); this.show('mode'); }
     else if (act === 'tier') { s.tier = value as TierId; s.carId = tierCars(s.tier)[0].id; this.fitTrack(); this.show('car'); }
     else if (act === 'car') { s.carId = value; this.show('car'); }
     else if (act === 'assist') { s.diamondAssist = value; this.show('settings'); }
@@ -499,7 +501,8 @@ export class RacingCenter {
     const stats = this.currentStats();
     this.record = null;
     let trackId = s.map === 'random' ? randomTrackId(s.tier, s.seed) : s.map === 'daily' ? dailyTrackId(s.tier) : s.trackId;
-    let ai = s.mode === 'race' ? s.ai : 0;
+    if (s.mode === 'arcade') this.fitArcade();
+    let ai = s.mode === 'race' ? s.ai : s.mode === 'arcade' ? Math.max(1, s.ai) : 0;
     let laps = s.laps;
     let ticket: Promise<void> = Promise.resolve();
     if (s.mode === 'ranked') {
@@ -530,6 +533,8 @@ export class RacingCenter {
         livery: s.goldLivery && s.tier === 'diamond' && this.hasGoldLivery() ? GOLD_LIVERY : s.drawn?.livery ?? null,
         ai,
         laps,
+        items: s.mode === 'arcade',
+        itemSeed: s.seed,
         quality: s.quality,
         onExit: () => this.onSessionExit(session),
         onFinish: (r) => this.onSessionFinish(session, r),
@@ -606,6 +611,15 @@ export class RacingCenter {
   }
 
   /** 랭크전은 내 랭크 티어 차로. */
+  /** 아케이드는 실버 카트로만 (맵은 실버 실제 맵 · 아무 시드 · 오늘의 서킷). */
+  private fitArcade(): void {
+    const s = this.selection;
+    if (s.tier === 'silver') return;
+    s.tier = 'silver';
+    s.carId = tierCars('silver')[0].id;
+    this.fitTrack();
+  }
+
   private fitRankedTier(): void {
     const s = this.selection;
     const tier = this.profile?.tier;

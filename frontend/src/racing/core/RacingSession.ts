@@ -37,6 +37,7 @@ import { findTrack } from '../world/tracks';
 import { GameLoop } from './GameLoop';
 import { cornerHoldShare, findTier, tierForBody, type Tier, type TierAssist, type TierId } from '../tiers';
 import { DriftBoost } from '../vehicle/DriftBoost';
+import { ArcadeMode } from './ArcadeMode';
 import type { NetRace } from '../net/NetRace';
 
 /**
@@ -72,6 +73,10 @@ export interface RacingSessionOptions {
   grid?: GridSlot[];
   /** 멀티 방 연결 (위치 보내기 · 다른 차 보간 · 출발 신호 · snap). */
   net?: NetRace;
+  /** 실버 아케이드 아이템전 (7단계, AI 가 있을 때만). 랭크전 · 방 · 기록하는 판에는 쓰지 않는다. */
+  items?: boolean;
+  /** 아이템 순서 시드. */
+  itemSeed?: number;
 }
 
 /** 멀티 방 출발 자리 하나. */
@@ -137,6 +142,8 @@ export class RacingSession {
   readonly assist: TierAssist;
   /** 실버 드리프트 부스트 (다른 티어는 null). */
   readonly drift: DriftBoost | null;
+  /** 아케이드 아이템전 (아니면 null). */
+  readonly arcade: ArcadeMode | null = null;
   private readonly cornerHold: number;
   private assistIndex = -1;
   private readonly assisted: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
@@ -306,6 +313,9 @@ export class RacingSession {
     const credits = [layout.attribution, f1ModelReady() && this.vehicles.some((v) => v.visual instanceof GltfF1Visual) ? F1_MODEL_CREDIT : ''];
     this.hud = new HUD(track.name, credits.filter(Boolean).join(' · '), root);
     this.minimap = new Minimap(track.getCenterline(), root);
+    if (opts.items && this.race && !opts.net) {
+      this.arcade = new ArcadeMode(this.scene, root, track, this.race, (t) => this.hud.toast(t), opts.itemSeed ?? 1);
+    }
     this.unwatchDrive = driveSettings.watch((s) => {
       this.player.physics.brakeAssist = s.brakeAssist || this.assist.abs;
     });
@@ -429,6 +439,7 @@ export class RacingSession {
     for (const voice of this.voices.values()) voice.dispose();
     this.audio.dispose();
     this.input.dispose();
+    this.arcade?.dispose();
     for (const v of this.vehicles) v.dispose();
     this.track.dispose();
     for (const line of this.lines.values()) line.dispose();
@@ -496,20 +507,26 @@ export class RacingSession {
     const { input, actions } = this.input.poll();
     this.opts.net?.beforeStep(dt);
     if (actions.includes('reset')) this.resetPlayer();
+    if (actions.includes('item')) this.arcade?.use();
     if (actions.includes('overtake')) {
       const ers = this.player.ers;
       if (ers.activateOvertake()) this.hud.toast('오버테이크 모드: 전기 출력 추가');
       else this.hud.toast(ers.overtakeLeft ? '오버테이크 모드: 앞차와 1초 이내일 때' : '오버테이크 모드는 한 바퀴에 한 번');
     }
     const frozen = this.race?.frozen ?? false;
-    const playerInput = frozen ? HOLD : this.assistInput(input);
+    const playerInput = frozen ? HOLD : this.arcade?.playerSpinning ? this.arcade.inputFor(this.race!.racers.findIndex((r) => r.isPlayer), input) : this.assistInput(input);
     if (this.drift) this.player.physics.stability = playerInput.handbrake > 0.5 ? this.assist.stability * DRIFT_STABILITY : this.assist.stability;
     this.player.fixedUpdate(playerInput, dt);
     if (this.drift && !frozen) this.driftStep(playerInput, dt);
     if (this.race) {
-      for (const r of this.race.racers) if (r.ai) r.vehicle.fixedUpdate(frozen ? HOLD : r.ai.update(dt, this.vehicles), dt);
+      this.race.racers.forEach((r, i) => {
+        if (!r.ai) return;
+        const ai = frozen ? HOLD : r.ai.update(dt, this.vehicles);
+        r.vehicle.fixedUpdate(this.arcade && !frozen ? this.arcade.inputFor(i, ai) : ai, dt);
+      });
     }
     this.physics.step();
+    this.arcade?.step(dt);
     for (const v of this.vehicles) v.snapshot();
     this.opts.net?.afterStep(dt);
     if (this.race) {
@@ -600,6 +617,7 @@ export class RacingSession {
     this.followCamera.update(this.player.object3D, this.player.physics.forwardSpeed / this.player.config.maxSpeed, frameDt);
     this.environment.update(this.player.object3D.position);
     this.track.update(performance.now() / 1000, cam);
+    this.arcade?.render(performance.now() / 1000);
     this.minimap.update(this.minimapCars);
     this.racingLine.update(this.player.object3D.position, this.player.physics.forwardSpeed);
     this.hud.updateLaps(this.lapTimer, this.lapEvent);

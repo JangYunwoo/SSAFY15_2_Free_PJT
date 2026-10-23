@@ -63,12 +63,9 @@ import { applyVehicleModel } from '../api/vehicleModelApi.js';
 import { activeDrawnVehicle, clearDrawnSelection, selectDrawnVehicle, updateDrawnVehicle } from '../api/drawnVehicleApi.js';
 import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
 import { STARTER as STARTER_MODEL } from './vehicleModels.js';
-import { KartRecorder } from './minigames/kartRecord.js';
-import { kartRaceApi } from '../api/kartRaceApi.js';
 import { RoadRaces } from './roadRaceSession.js';
 import { RoadRoomSession } from './roadRoom.js';
 import { roadRaceApi } from '../api/roadRaceApi.js';
-import { raceBoardApi } from '../api/raceBoardApi.js';
 import { CUSTOM_ITEMS } from '../data/customization.js';
 import { prefs } from './prefs.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
@@ -226,7 +223,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const games = {};
   let mini = null, miniEntry = null;
   const getGame = (id) => {
-    if (!games[id]) { games[id] = new GAMES[id]({ onEnd: showResult, onFloat: floatText, ctx: { save: S, persist: () => save.persist(), world, kart: kartCtx, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer() } }); games[id].resize(innerWidth / innerHeight); }
+    if (!games[id]) { games[id] = new GAMES[id]({ onEnd: showResult, onFloat: floatText, ctx: { save: S, persist: () => save.persist(), world, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer() } }); games[id].resize(innerWidth / innerHeight); }
     return games[id];
   };
 
@@ -1386,98 +1383,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     });
   }
 
-  // ---------- 카트 레이스: 외형 snapshot · 상세 기록 ----------
-  // 지금 장착한 차(서버 상세)를 레이스 외형 snapshot 으로 바꾸는 곳은 여기 하나. 그린 판 차·기본 차면 null → 기본 카트
-  function kartAppearance() {
-    const d = myVehicleDetail;
-    if (!d) return null;
-    // 절차형 차는 장착 꾸미기(정본 JSON)의 차체색 · GLB 차는 칠 외형 색 — 섬 · 차고와 같은 색
-    //  14단계: 보조색 · 마감 · 스티커 · 차종 부품 · 등급 휠도 — 절차형 차는 active-vehicle 응답(procedural)으로 섬과 같은 몸체를 새로 만든다
-    const procedural = d.appearanceKind === 'PROCEDURAL';
-    const look = procedural ? d.activeCustomization?.data : null;
-    const model = d.vehicleTemplate?.model;
-    return {
-      vehicleId: d.vehicleAssetId ?? null,
-      bodyColor: look?.bodyColor ?? d.appearance?.paint?.primary ?? null,
-      secondaryColor: look?.secondaryColor ?? null,
-      finish: look?.finish ?? null,
-      wheelId: model ? `hub:${typeof model.grade === 'string' ? model.grade : model.grade?.code ?? 'COMMON'}` : null,
-      parts: Array.isArray(model?.appearance?.parts) ? model.appearance.parts : [],
-      decals: Array.isArray(look?.decals) ? look.decals : [],
-      modelUrl: procedural ? null : d.glbUrl ?? null,
-      procedural: procedural ? d : null,
-    };
-  }
-  const kartCtx = {
-    appearance: kartAppearance,
-    // 경기를 끝낼 때의 회원 상태로 저장 경로를 고름 (회원: 상세 API 만 · 손님: 이번 세션만)
-    recorder: () => {
-      const owner = save.owner;
-      return new KartRecorder({
-        api: kartRaceApi, member: save.member,
-        guest: { apply: (x) => save.kartGuestResult(x) },
-        onChange: (rec) => { if (owner === save.owner) kartResultChanged(rec); },
-      });
-    },
-    onQuit: () => { /* 그만두기: DNF 저장만 (결과 화면·안내는 공통 그대로) */ },
-    member: () => save.member && save.authenticated, // 18단계 멀티 레이스 (회원)
-    modelCode: () => api.currentModelCode(),
-    // 17단계 고스트 (회원 · 타임어택): 내 최고 기록 고스트 → 없으면 이 트랙 1위 고스트. 없거나 실패하면 null
-    ghost: async (trackId) => {
-      if (!save.member) return null;
-      for (const from of ['me', 'top']) { try { return await raceBoardApi.ghost(trackId, from); } catch { /* 다음 */ } }
-      return null;
-    },
-    // 이 트랙·모드의 내 최고 기록 (회원: 서버 · 손님: 이번 접속). 실패하면 null — 출발 화면 안내용이라 경기를 막지 않음
-    best: async (trackId, mode) => {
-      if (!save.member) { const b = save.data?.kartBests?.[`${trackId}:${mode}`]; return b ? { bestFinishTime: b.finishTime, bestLapTime: b.lapTime } : null; }
-      try { return (await kartRaceApi.records()).records.find((r) => r.trackId === trackId && r.mode === mode) ?? null; } catch { return null; }
-    },
-  };
-  let kartShown = null; // { rec, recorder, base } 지금 결과 화면의 카트 기록
-  function kartResultView(rec) {
-    const res = rec.response, out = { state: rec.state, message: rec.error?.message || '' };
-    if (rec.state === 'saved' && res) {
-      out.reward = res.reward; out.records = res.records; out.replay = res.replay;
-      if (rec.body?.trackId) out.board = { kind: 'kart', track: rec.body.trackId, mode: rec.body.mode }; // 17단계 랭킹
-    } else if (rec.state === 'guest') {
-      const g = rec.guestResult;
-      out.reward = { awardedCoins: rec.localReward, totalCoins: S.coins };
-      if (g) out.records = { bestFinishTime: g.best.finishTime, bestLapTime: g.best.lapTime, newBestFinish: g.newBestFinish, newBestLap: g.newBestLap };
-    }
-    return out;
-  }
-  function kartResultChanged(rec) {
-    if (rec.state === 'saved' && rec.response?.reward) save.setCoins(rec.response.reward.totalCoins);
-    // 타임어택 새 최고 기록이면 그 판의 입력 trace 를 고스트로 한 번 올림 (실패해도 기록·보상과 무관)
-    if (rec.state === 'saved' && rec.ghost && rec.response?.records?.newBestFinish && !rec.ghostSent) {
-      rec.ghostSent = true;
-      raceBoardApi.saveGhost(rec.raceId, rec.ghost).then(() => { rec.ghostSaved = true; }).catch(() => { rec.ghostSaved = false; });
-    }
-    if (!kartShown || kartShown.rec !== rec) return;
-    const cur = ui.get().result;
-    if (!cur || cur.id !== 'kart') return;
-    const coins = rec.state === 'saved' ? rec.response.reward.awardedCoins : rec.state === 'guest' ? rec.localReward : 0;
-    ui.set({ result: { ...cur, coins, kart: kartResultView(rec) } });
-    if (rec.state === 'saved' && coins > 0 && !kartShown.paid) { kartShown.paid = true; sfx.coin(); }
-  }
-  function retryKartSave() { if (kartShown?.rec.state === 'failed') { sfx.click(); kartShown.recorder.retry(kartShown.rec); } }
-  async function showKartResult({ id, title, score, rows }) {
-    const rec = mini.kartRecord, recorder = mini.recorder, owner = save.owner;
-    kartShown = { rec, recorder, paid: false };
-    // 저장을 기다리지 않고 바로 보여 줌 (실패해도 같은 raceId 로 다시 시도)
-    setTimeout(() => {
-      if (owner !== save.owner || mode !== 'mini') return;
-      const coins = rec.state === 'saved' ? rec.response.reward.awardedCoins : rec.state === 'guest' ? rec.localReward : 0;
-      ui.set({ result: { id, title, rows, score, coins, kart: kartResultView(rec), online: save.member ? 'unsupported' : save.online } });
-      if (rec.state === 'guest' && coins > 0) sfx.coin();
-      if (rec.state === 'saved' && coins > 0) { kartShown.paid = true; sfx.coin(); }
-    }, 700);
-  }
-
   // ---------- 결과 · 랭킹 ----------
   async function showResult({ id, title, score, coins, rows }) {
-    if (id === 'kart' && mini?.kartRecord?.finalized) return showKartResult({ id, title, score, rows }); // 카트는 상세 기록 한 경로만
     save.persist(); // 낚시 도감 등
     const owner = save.owner;
     const r = await save.submit(id, score, coins);
@@ -2568,7 +2475,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     rideCab: (i) => rideCab(i ?? cab?.sel),
     closeSubway, rideTo,
     pickFloor, closeElevator,
-    retry, exitMini, quitMini, toggleMap, retryKartSave,
+    retry, exitMini, quitMini, toggleMap,
     async openRanking(gameId) {
       ui.set({ ranking: { gameId, list: null, loading: true } });
       const list = await save.ranking(gameId);
