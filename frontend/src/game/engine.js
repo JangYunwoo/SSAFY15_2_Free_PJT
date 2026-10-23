@@ -141,6 +141,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     car, ui, sfx, toast, member: () => save.member && save.authenticated,
     courses: roadRaces.courses, showCheckpoint: (course, next) => roadRaces.showCheckpoint(course, next),
   });
+  world.raceCourse = () => roadRaces.state?.course || (roadRoom.place ? roadRoom.course : null) || null; // 레이스 중에는 트램이 코스에 안 들어감 (railway.js)
   const housing = new Housing(); // MVP 5 회원 집 (분양·입장·가구 배치는 서버 기준)
   let propertyRefresh = 0;
   const propertySession = () => ({ owner: save.playerId, epoch: sessionVersion() });
@@ -920,7 +921,6 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   // ---------- 지하철 2호선 ----------
-  const LOOP_POS = { hongdae: [18, 22], cityhall: [50, 22], wangsimni: [82, 22], jamsil: [82, 78], gangnam: [50, 78], sindorim: [18, 78] };
   function travelMinutes(a, b) {
     const order = STATIONS.map((s) => s.id), N = order.length, i = order.indexOf(a.id), j = order.indexOf(b.id);
     return 10 + Math.min((i - j + N) % N, (j - i + N) % N) * 10;
@@ -930,7 +930,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const here = STATIONS.find((s) => s.id === from);
     let n = 0;
     const stops = world.stations.map((s) => {
-      const cur = s.id === from, [left, top] = LOOP_POS[s.id];
+      const cur = s.id === from, [left, top] = s.menu; // 역 이동 창 그림 자리 (src/data/tramStops.js)
       return { id: s.id, name: s.name, near: s.near, left, top, here: cur, key: cur ? null : ++n, minutes: cur ? 0 : travelMinutes(here, s), secs: cur || !world.railway ? 0 : world.railway.rideSeconds(here.id, s.id) };
     });
     subway = { from };
