@@ -58,6 +58,10 @@ class NpcEvalTest {
             new Case("rangi", "광장에 사람 많아?", List.of("고양이 나비를 키운다고 했음"), 4, 1, List.of(), "상관없는 기억을 끌어오지 않나"),
             new Case("rangi", "우리 명동 가자", "부탁받은 go_to myeongdong"),
             new Case("rangi", "어제 뭐 했어?", "하루 일과 · 지어낸 사건 없이"),
+            // 한 대답에 상관없는 이야기를 늘어놓지 않나 (밥 · 잠자리 · 하루 일과를 한꺼번에)
+            new Case("rangi", "밥 먹었어?", "한 이야기만 · 자연스럽게"),
+            new Case("rangi", "졸려 보인다", "한 이야기만 · 자연스럽게"),
+            new Case("rangi", "넌 뭐 좋아해?", "한 이야기만 · 자연스럽게"),
             new Case("mongsil", "오늘 날씨 좋네요", List.of("강남에 집을 사고 싶다고 했음"), 3, 2, List.of(), "상관없는 기억 · 해요체"));
 
     static final int SAMPLES = 2;
