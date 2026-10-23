@@ -733,7 +733,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return;
     }
     if (nearest.kind === 'roadRaceStart') {
-      if (roadRaces.start(nearest.courseId)) toast('3초 뒤 출발! 하늘색 고리(체크포인트)를 순서대로 지나요');
+      if (roadRaces.start(nearest.courseId)) toast('3초 뒤 출발! 바닥 화살표 점선을 따라 하늘색 고리(체크포인트)를 순서대로 지나요');
       return;
     }
     if (nearest.kind === 'leaveCar') {
