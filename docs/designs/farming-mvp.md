@@ -272,6 +272,8 @@ Approach B. 아래가 1차 구현 범위다.
   - `farm_lots(lot_no, parcel_id)`. 층 = `(번호 − 1) / lotsPerFloor + 1`, 자리 = `(번호 − 1) % lotsPerFloor + 1`(`shared/crops.json` `farm.lotsPerFloor` = 16).
   - 농장섬 전체 매물(`FARMISLAND`)은 새로 팔지 않는다(`DISABLED`). 이미 산 주민은 소유 · 수익 · 판매가 그대로이고, 그 밭은 빌딩 1번 자리에 보인다.
   - V58에서 환불로 끝난 섬 텃밭 8개(`FARMISLAND-F01~F08`) · 농지 4종은 쓰지 않는다. FARM 등급 이름은 '텃밭'.
+  - 지도에 건물이 없는 카탈로그 주거 매물 7개(정원 · 북촌 · 한남 주택, 하늘아파트 302 · 501호, 강남 리프 오피스텔 601 · 602호)도 새로 팔지 않는다.
+    부동산 창 매물은 지도에 자리가 있는 것(`propertyLots.js` · `residences.js`)만 보여 준다. 이미 산 주민은 그대로.
 - **분양받기** `POST /api/v1/me/farm-lots`(멱등키) — **서울섬 부동산 건물**(내 집 북쪽, `realtyOffice.js`) 안 복덕방 너구리에게 말 걸면 열리는
   가게 창(`components/RealtyShop.jsx`)의 **[🌱 텃밭 분양]** 탭에서 부른다. 같은 창에서 집 · 아파트 · 오피스텔 매물 · 내 부동산(수익 받기 · 들어가기 · 팔기)도 한다.
   농부 보리 · 농장 상점의 '부동산' 버튼은 건물 밖이면 길 안내를 띄운다.

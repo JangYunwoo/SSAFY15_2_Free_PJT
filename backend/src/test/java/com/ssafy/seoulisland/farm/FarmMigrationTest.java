@@ -98,6 +98,19 @@ class FarmMigrationTest {
     }
 
     @Test
+    void v65_stops_selling_housing_that_has_no_building_on_the_map() {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+            SELECT parcel_code, sale_status FROM property_parcels WHERE property_class IN ('HOME','APARTMENT','OFFICETEL') ORDER BY parcel_code""");
+        Map<String, String> status = new java.util.TreeMap<>();
+        for (var r : rows) status.put((String) r.get("parcel_code"), (String) r.get("sale_status"));
+        for (String code : List.of("GARDEN-HOME", "BUKCHON-HOME", "HANNAM-HOME", "JONGNO-302", "JONGNO-501", "GANGNAM-OFFICE-601", "GANGNAM-OFFICE-602"))
+            assertThat(status.get(code)).as(code + " 은 지도에 건물이 없음").isEqualTo("DISABLED");
+        assertThat(status.get("JONGNO-301")).isEqualTo("AVAILABLE");
+        assertThat(status.entrySet().stream().filter(e -> e.getKey().startsWith("SONGPA-")).map(Map.Entry::getValue).distinct().toList())
+            .as("송파 주거 단지 세대는 계속 판매").containsExactly("AVAILABLE");
+    }
+
+    @Test
     void the_coin_reason_check_matches_the_enum_exactly() {
         String def = jdbc.queryForObject(
             "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_coin_transaction_reason'", String.class);
