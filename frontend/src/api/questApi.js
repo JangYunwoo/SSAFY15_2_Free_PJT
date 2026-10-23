@@ -5,6 +5,7 @@
 //  로그인은 /api/v1/auth 세션 쿠키 (요청은 api/v1.js 공통 함수)
 // ============================================================
 import { call, newKey } from './v1.js';
+import { gaEvent, gaOnSuccess } from '../lib/ga.js';
 
 export { newKey };
 export const FRUIT_QUEST = 'FRUIT_DELIVERY_001';
@@ -18,7 +19,8 @@ export const questApi = {
   // GET /api/v1/me/quest-runs → [{ questRunId, questCode, status, currentCount, targetCount, rewardCoins }]
   myQuestRuns: () => call('GET', '/me/quest-runs'),
   // POST /api/v1/quests/{questCode}/accept → 201 퀘스트 실행
-  acceptQuest: (code, key) => call('POST', `/quests/${code}/accept`, null, key),
+  acceptQuest: (code, key) => gaOnSuccess(call('POST', `/quests/${code}/accept`, null, key),
+    () => gaEvent('quest_start', { quest_code: code }, `quest_start:${key || code}`)),
   // 과일 자리 목록 — 서버의 available 여부가 기준
   // [{ id, itemCode, position: { x, z }, respawnSeconds, available }]
   listSpawns: () => call('GET', '/collectibles'),
@@ -28,7 +30,8 @@ export const questApi = {
   //  장소 찾아가기(VISIT) 도착 기록. 서버가 거리·밤 조건·중복을 다시 확인함
   arrive: (runId, code, pos, key) => call('POST', `/quest-runs/${runId}/checkpoints/${code}`, pos, key),
   // POST /api/v1/quest-runs/{runId}/claim → 201 { questRunStatus, consumedItems, grantedCoins, coinBalance }
-  claim: (runId, key) => call('POST', `/quest-runs/${runId}/claim`, null, key),
+  claim: (runId, key) => gaOnSuccess(call('POST', `/quest-runs/${runId}/claim`, null, key),
+    () => gaEvent('quest_complete', {}, `quest_complete:${runId}`)),
   // GET /api/v1/me/inventory
   inventory: () => call('GET', '/me/inventory'),
 };

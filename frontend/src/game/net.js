@@ -10,6 +10,7 @@
 //  - 협동 건설 퀘스트: coop.* 를 보내고 받음 (coop.js)
 // ============================================================
 import { ui, toast } from './ui.js';
+import { gaEvent } from '../lib/ga.js';
 
 function socketUrl() {
   const base = import.meta.env.VITE_WS_BASE || import.meta.env.VITE_API_BASE;
@@ -115,6 +116,7 @@ export class IslandNet {
         ui.set({ chat: this.chat });
         this.status('online', { max: m.max });
         this.on.welcome?.(m);
+        gaEvent('game_start', {}, 'game_start'); // 이 탭에서 섬에 처음 들어왔을 때 한 번
         break;
       case 'join': this.on.join?.(m.p); break;
       case 'leave': this.on.leave?.(m.id); break;

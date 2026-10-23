@@ -10,6 +10,7 @@
 - **docs/mvp설계방법.md** — 새 컨텍스트에서도 이전 결정을 확인하고 같은 8단계로 MVP를 설계하는 인계 가이드
 - **[인프라 학습 안내](docs/infra/README.md)** — 현재 구조 이해부터 EC2, 테스트·운영 분리, 배포·복구, 향후 서버 분리까지 단계별 학습·설계
 - **[로컬 LLM NPC 아키텍처](docs/designs/local-llm-npc-architecture.md)** — NPC 역할, 로컬 GPU 실험, 일반 봇 부하 테스트와 서버 분리 기준
+- **[관리자 콘솔](docs/designs/admin-console.md)** — `/admin/` 유저 조회 · 벨 지급/회수 · 공지 · 점검 · 감사 로그 · **[GA4 통계](docs/analytics/GA4.md)**
 
 ## 실행 (로컬)
 
