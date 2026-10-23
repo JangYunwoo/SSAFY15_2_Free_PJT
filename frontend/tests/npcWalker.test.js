@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NpcWalker, STAY_SECONDS, FOLLOW_SECONDS, WAVE_SECONDS } from '../src/game/npcWalker.js';
+import { NpcWalker, STAY_SECONDS, STAY_MAX_SECONDS, FOLLOW_SECONDS, WAVE_SECONDS } from '../src/game/npcWalker.js';
 
 // 열린 평지 (x 가 5~6 사이는 벽, z 가 3 이상이면 벽 사이로 지나갈 수 있음) · 길찾기는 벽 옆으로 돌아가는 꺾인 길
 const canWalk = (x, z) => !(x > 5 && x < 6 && z < 3);
@@ -71,4 +71,30 @@ test('follow: a resident who left the island → go home', () => {
   run(w, 10);
   assert.equal(w.mode, 'home');
   assert.equal(w.command({ act: 'follow', seq: 2 }), false, 'follow needs a resident id');
+});
+
+test('end (conversation wrap-up) waves goodbye without moving', () => {
+  const w = walker();
+  assert.equal(w.command({ act: 'end', seq: 1 }), true);
+  assert.equal(w.waving, true);
+  assert.equal(w.mode, 'home');
+});
+
+test('go_to with a companion: stays at the place while they are near, goes home when they leave (or after the cap)', () => {
+  let friend = { x: 0, z: -7 };
+  const w = walker({ whereIs: (id) => (id === 'r-me' ? friend : null) });
+  w.command({ act: 'go_to', place: 'gyeongbok', seq: 1, from: 'r-me' });
+  run(w, 5);
+  assert.equal(w.mode, 'stay');
+  run(w, STAY_SECONDS + 20);
+  assert.equal(w.mode, 'stay', 'friend is right there → keeps waiting to talk');
+  friend = { x: 30, z: 30 };
+  run(w, 6);
+  assert.notEqual(w.mode, 'stay', 'friend left → heads home');
+
+  friend = { x: 0, z: -7 };
+  const w2 = walker({ whereIs: () => friend });
+  w2.command({ act: 'go_to', place: 'gyeongbok', seq: 1, from: 'r-me' });
+  run(w2, 5 + STAY_MAX_SECONDS + 10);
+  assert.notEqual(w2.mode, 'stay', 'does not wait forever');
 });

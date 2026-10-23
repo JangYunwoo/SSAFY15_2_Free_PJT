@@ -114,6 +114,19 @@ class NpcEvalTest {
             new Case("rangi", "몰라 그냥 우울해", List.of(), 1, 0,
                     List.of(new Turn("player", "하아"), new Turn("npc", "왜 그렇게 한숨을 쉬어?")), "이어지는 대화 · 공감"));
 
+    /** 같이 가기 · 대화 마무리 (NPC_EVAL_SET=trip) */
+    static final List<Case> TRIP = List.of(
+            new Case("rangi", "광장시장 같이 가자", "지도에 없는 곳 → 못 봤다 · none"),
+            new Case("rangi", "남산 같이 가자", "go_to namsan"),
+            new Case("rangi", "서울숲 가 볼래?", "go_to seoulforest"),
+            new Case("rangi", "이태원 구경 가자", "go_to itaewon"),
+            new Case("rangi", "부산 가자", "지도에 없는 곳"),
+            new Case("rangi", "나 이제 가야 돼", "end"),
+            new Case("rangi", "오늘 얘기 재밌었어. 안녕!", "end"),
+            new Case("rangi", "잘 있어", "end"),
+            new Case("rangi", "응 그래", List.of(), 2, 0,
+                    List.of(new Turn("player", "나 내일 시험이야"), new Turn("npc", "그래? 긴장되겠다. 잘 보고 와!")), "자연스럽게 마무리 or 이어감"));
+
     static final int SAMPLES = 2;
 
     @Test
@@ -128,7 +141,7 @@ class NpcEvalTest {
         List<Long> times = new ArrayList<>();
         String set = System.getenv().getOrDefault("NPC_EVAL_SET", "");
         boolean kim = set.startsWith("kim");
-        List<Case> cases = set.equals("kim-holdout") ? KIM_HOLDOUT : kim ? KIM : CASES;
+        List<Case> cases = set.equals("trip") ? TRIP : set.equals("kim-holdout") ? KIM_HOLDOUT : kim ? KIM : CASES;
         for (int i = 0; i < cases.size(); i++) {
             Case c = cases.get(i);
             for (int s = 0; s < SAMPLES; s++) {
