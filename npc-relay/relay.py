@@ -12,6 +12,8 @@
   - 할 수 있는 일만 가져간다. Ollama 가 꺼져 있으면 chat 을, npc-voice 가 없으면 stt · tts 를 안 가져간다 (30초마다 다시 봄).
   - 느린 PC(노트북)는 NPC_RELAY_BACKUP=true 로 보조로 붙인다 → 다른 PC 가 0.5초 안에 안 가져간 작업만 맡는다.
   - 이 PC 가 실패하면 서버가 그 작업을 다른 PC 에 한 번 더 맡긴다.
+  - 같은 PC 에서 3D worker(ai-worker)가 차를 만드는 동안은 대답을 쉰다 (GPU 를 양보). 이미 가져온 대답은 돌려줘서
+    다른 PC 가 하게 한다. 표시는 임시 폴더의 seoulisland-gpu-busy 파일 (ai-worker/seoulisland_worker/gpu_share.py).
 
 설정 (환경 변수가 .env 보다 우선):
   NPC_RELAY_SERVER     게임 서버 주소 (예: https://seoulisland.example.com) — 필수
@@ -32,6 +34,7 @@ import os
 import pathlib
 import re
 import socket
+import tempfile
 import threading
 import time
 import urllib.error
@@ -47,6 +50,9 @@ ANSWER_TIMEOUT = 120   # 모델을 처음 GPU 에 올릴 때는 오래 걸림
 VOICE_TIMEOUT = 60
 RETRY_SECONDS = 5
 CHECK_SECONDS = 30     # Ollama · npc-voice 가 살아 있는지 다시 보는 간격
+GPU_BUSY = pathlib.Path(tempfile.gettempdir()) / "seoulisland-gpu-busy"  # ai-worker gpu_share.py 와 같은 이름
+GPU_BUSY_STALE = 60    # ai-worker 는 10초마다 갱신한다. 이보다 오래됐으면 꺼진 worker 가 남긴 것
+GPU_WAIT_SECONDS = 2
 KEYS = ("NPC_RELAY_SERVER", "WORKER_CREDENTIALS", "NPC_RELAY_OLLAMA", "NPC_RELAY_VOICE", "NPC_RELAY_CHAT_WORKERS",
         "NPC_RELAY_VOICE_WORKERS", "NPC_RELAY_BACKUP", "NPC_RELAY_BACKUP_DELAY_MS", "NPC_RELAY_NAME")
 
@@ -76,6 +82,14 @@ def request(url: str, data: bytes, headers: dict[str, str], timeout: float) -> t
 def post(url: str, body: dict | None, headers: dict[str, str], timeout: float) -> tuple[int, dict | None]:
     status, raw = request(url, json.dumps(body or {}).encode("utf-8"), {"Content-Type": "application/json", **headers}, timeout)
     return status, json.loads(raw) if raw else None
+
+
+def gpu_busy() -> bool:
+    """같은 PC 의 3D worker 가 지금 GPU 로 차를 만드는 중인지"""
+    try:
+        return time.time() - GPU_BUSY.stat().st_mtime < GPU_BUSY_STALE
+    except OSError:
+        return False
 
 
 def get_json(url: str, timeout: float = 3) -> dict | None:
@@ -109,6 +123,7 @@ class Relay:
         self.headers = {**self.auth, "X-Relay-Id": self.relay_id}
         self.ready: dict[str, tuple[float, list[str]]] = {}  # lane → (확인한 때, 할 수 있는 kinds)
         self.lock = threading.Lock()
+        self.yielding = False  # 3D 에 GPU 를 양보하는 중 (로그를 바뀔 때만 남기려고)
         log.info("NPC 릴레이 시작: 이름=%s 서버=%s worker=%s*** ollama=%s voice=%s 대답 %d · 목소리 %d%s",
                  self.relay_id, self.server, worker_id[:3], self.ollama, self.voice, self.chat_workers, self.voice_workers,
                  f" · 보조(+{self.min_age_ms}ms)" if backup else "")
@@ -160,6 +175,14 @@ class Relay:
             self.ready[lane] = (time.time(), now)
             return now
 
+    def yield_gpu(self, lane: str) -> bool:
+        """대답 줄이고 3D 가 GPU 를 쓰는 중이면 True (바뀔 때 로그). 목소리는 CPU 라 계속 받는다"""
+        busy = lane == "chat" and gpu_busy()
+        if lane == "chat" and busy != self.yielding:
+            self.yielding = busy
+            log.info("3D 생성 중 → 대답은 다른 PC 에 맡김" if busy else "3D 생성 끝 → 대답 다시 받음")
+        return busy
+
     # ---------- 줄 ----------
     def loop(self, lane: str, n: int) -> None:
         handlers = {"chat": self.chat, "stt": self.stt, "tts": self.tts}
@@ -168,6 +191,9 @@ class Relay:
             kinds = self.kinds(lane)
             if not kinds:
                 time.sleep(CHECK_SECONDS)
+                continue
+            if self.yield_gpu(lane):
+                time.sleep(GPU_WAIT_SECONDS)
                 continue
             try:
                 status, job = post(f"{self.base}/claim", {"kinds": kinds, "minAgeMs": self.min_age_ms}, self.headers, CLAIM_TIMEOUT)
@@ -190,6 +216,13 @@ class Relay:
                 continue
             kind = job.get("kind", "chat")  # kind 가 없으면 예전 서버 (대화만)
             started = time.time()
+            if kind == "chat" and self.yield_gpu("chat"):
+                # 기다리는 동안 3D 가 시작됐다 → 바로 돌려줘서 서버가 다른 PC 에 맡기게
+                try:
+                    post(f"{self.base}/{job['jobId']}/fail", {"error": "GpuBusy"}, self.headers, 15)
+                except Exception:  # noqa: BLE001
+                    pass
+                continue
             try:
                 result = handlers[kind](job)
                 post(f"{self.base}/{job['jobId']}/complete", result, self.headers, 30)
