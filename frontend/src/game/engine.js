@@ -634,7 +634,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function backToIsland() {
     transition(() => {
       const r = miniEntry?.ret || [world.spawn.x, world.spawn.z];
-      player.position.set(r[0], 0, r[1]);
+      player.position.set(r[0], world.groundY(r[0], r[1]), r[1]);
       setMode('world'); snapCamera();
     });
   }
@@ -989,7 +989,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (nearest.kind === 'leaveTaxi') {
       const [x, z] = taxi.leave(nearest.pier);
-      player.position.set(x, 0, z); player.rotation.set(0, 0, 0);
+      player.position.set(x, world.groundY(x, z), z); player.rotation.set(0, 0, 0);
       sfx.open(); toast(`${nearest.pier.name} 선착장에 내렸어요`);
     }
     if (nearest.kind === 'tour') startTour();
@@ -1297,7 +1297,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     transition(() => {
       ui.set({ travel: { kind: 'subway', title: `${from.name} → ${to.name}`, sub: `이번 역은 ${to.name}, ${to.name}역입니다` } });
-      player.position.set(to.exit[0], 0, to.exit[1]);
+      player.position.set(to.exit[0], world.groundY(to.exit[0], to.exit[1]), to.exit[1]);
       yaw = 0; player.rotation.y = 0; goal = null;
       gameMinutes = (gameMinutes + travelMinutes(from, to)) % (24 * 60);
       snapCamera();
@@ -1512,7 +1512,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     transition(() => {
       ui.set({ travel: { kind: 'cab', title: `🚕 ${d.name}(으)로 가는 중…`, sub: d.free?'내 부동산으로 무료 이동해요':`요금 ${d.fare}벨을 냈어요` } });
-      player.position.set(spot[0], 0, spot[1]); airborne = false; vy = 0; goal = null;
+      player.position.set(spot[0], world.groundY(spot[0], spot[1]), spot[1]); airborne = false; vy = 0; goal = null;
       gameMinutes = (gameMinutes + Math.max(10, Math.round(d.dist / WALK_SPEED / 30) * 10)) % (24 * 60);
       snapCamera();
       setTimeout(() => transition(() => { ui.set({ travel: null }); sfx.open(); toast(`🚕 ${d.name}에 도착했어요! (${d.free?'무료':`-${d.fare}벨`})`); }), 1500);
@@ -1566,6 +1566,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function placeCamera(dt = Infinity) {
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, cam.target.z + Math.cos(cam.yaw) * cp * cam.dist);
+    if (mode === 'world') camera.position.y = Math.max(camera.position.y, world.groundY(camera.position.x, camera.position.z) + 0.6); // 언덕 뒤에서 땅을 뚫지 않게
     _fpLook.set(cam.target.x, cam.target.y + 0.4 * PERSON, cam.target.z);
     const want = fpOn() ? 1 : 0;
     cam.fpT += (want - cam.fpT) * (1 - Math.exp(-dt * 9));
@@ -1718,7 +1719,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     if (navigation?.automatic) stopNavigation();
     goal = { x: q.x, z: q.z, t: 0 };
-    marker.visible = true; marker.position.set(q.x, 0.08, q.z);
+    marker.visible = true; marker.position.set(q.x, world.groundY(q.x, q.z) + 0.08, q.z);
   }
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.6, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff8fa3', transparent: true, opacity: 0.9, depthWrite: false }));
   marker.visible = false; marker.renderOrder = 2; world.scene.add(marker);

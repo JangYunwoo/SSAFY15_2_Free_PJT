@@ -25,6 +25,8 @@ import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 import { buildRoadSurface } from './roadSurface.js';
 import { smoothRoads, bakeRoads, junctions } from './roadNetwork.js';
 import { roadBridges } from './roadBridges.js';
+import { terrain } from './terrainHeight.js';
+import { terrainPlane, placePlane } from './terrainMesh.js';
 import ROADS from '../data/roads.json';
 
 // ============================================================
@@ -206,6 +208,7 @@ export class World {
     this.villagers = [];
     this.glowSpots = []; // [x, y, z, 크기, 색, 실물 자리 [x, z]] 노을에 켜지는 불빛 (glowSpots.js)
     this.map = new SeoulMap();
+    this.terrain = terrain(this.map, LANDMARKS); // 언덕 높이 (terrainHeight.js) — 땅·차도 판 · 걷는 높이(groundY) · 나무·가로등 자리가 같이 씀
     this.occ = new Uint8Array(NX * NZ); // 건물 칸 (서울섬엔 없음)
     this.spawn = new THREE.Vector3(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', 1.6, -1.4))); // 광화문광장
 
@@ -410,13 +413,12 @@ export class World {
       for (let dy = 0; dy < step; dy++) for (let dx = 0; dx < step; dx++) sum += block[(y * step + dy) * W + x * step + dx];
       blockQ[y * RW + x] = sum / (step * step);
     }
-    this.roadSurface = buildRoadSurface(this.scene, { baked, block: blockQ, junctions: junctions(curves), W: RW, H: RH, Q: RQ });
+    this.roadSurface = buildRoadSurface(this.scene, { baked, block: blockQ, junctions: junctions(curves), W: RW, H: RH, Q: RQ, terrain: this.terrain });
     ctx.putImageData(img, 0, 0);
     const tex = canvasTexture(c);
     tex.anisotropy = 8;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(NX, NZ, NX / 2, NZ / 2), groundDetailMat(toonMat({ map: tex, alphaTest: 0.5 })));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.set(NX / 2 - HX, 0, NZ / 2 - HZ); // 지도 원점(HX, HZ)이 가운데가 아님 (한강을 넓혀 아래로 길어짐)
+    // 1칸 격자 · 언덕(남산·북악산) 높이만큼 꼭짓점을 올림 (terrainMesh.js · 차도 겉면 판과 같은 높이)
+    const ground = placePlane(new THREE.Mesh(terrainPlane(this.terrain), groundDetailMat(toonMat({ map: tex, alphaTest: 0.5 })))); // 지도 원점(HX, HZ)이 가운데가 아님 (한강을 넓혀 아래로 길어짐)
     this.scene.add(ground);
     this.groundMesh = ground;
 
@@ -529,6 +531,7 @@ export class World {
 
   addMarker(x, y, z) {
     const m = new THREE.Mesh(starGeometry(), toonMat({ color: '#ffd166', emissive: '#7a5a00' }));
+    y += this.groundY?.(x, z) || 0; // 언덕 위 별 표시는 땅 높이만큼 위로
     m.position.set(x, y, z); m.userData.y = y;
     this.scene.add(m); this.markers.push(m);
   }
@@ -691,13 +694,13 @@ export class World {
       for (const [g, mt] of [[L[kind].body, vcMat()], [L[kind].glass, this.lampBulb]]) {
         const im = new THREE.InstancedMesh(g, mt, list.length);
         // 등이 길 쪽을 보게 (팔이 길과 나란히)
-        list.forEach((p, i) => { dummy.position.set(p.x, 0, p.z); dummy.rotation.set(0, p.ry || 0, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); });
+        list.forEach((p, i) => { dummy.position.set(p.x, this.groundY(p.x, p.z), p.z); dummy.rotation.set(0, p.ry || 0, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }); // 언덕 위면 땅 높이에
         im.frustumCulled = false;
         this.scene.add(im); this.lampMeshes.push(im);
       }
       for (const p of list) for (const [lx, ly] of L[kind].lights) {
         const c = Math.cos(p.ry || 0), sn = Math.sin(p.ry || 0);
-        this.glowSpots.push([p.x + lx * c, ly, p.z - lx * sn, kind === 'basic' ? 3.0 : kind === 'garden' ? 2.4 : 2.6, '#ffb867', [p.x, p.z]]);
+        this.glowSpots.push([p.x + lx * c, ly + this.groundY(p.x, p.z), p.z - lx * sn, kind === 'basic' ? 3.0 : kind === 'garden' ? 2.4 : 2.6, '#ffb867', [p.x, p.z]]);
       }
     }
   }
@@ -845,7 +848,7 @@ export class World {
       list.forEach((i, n) => {
         const p = fpos[i];
         const h = Math.sin(i * 12.9898) * 43758.5453, f = h - Math.floor(h); // 자리마다 고정된 값 (방향·크기·기울기)
-        dummy.position.set(p[0], 0, p[1]); dummy.rotation.set((f - 0.5) * 0.3, f * Math.PI * 2, 0); dummy.scale.setScalar(0.9 + f * 0.3); dummy.updateMatrix();
+        dummy.position.set(p[0], this.groundY(p[0], p[1]), p[1]); dummy.rotation.set((f - 0.5) * 0.3, f * Math.PI * 2, 0); dummy.scale.setScalar(0.9 + f * 0.3); dummy.updateMatrix();
         sm.setMatrixAt(n, dummy.matrix);
         const v = pick[i];
         if (v < 0.3) { cm.setMatrixAt(ci, dummy.matrix); cm.setColorAt(ci++, COSMOS[f < 0.75 ? 0 : 1]); }
@@ -870,14 +873,14 @@ export class World {
     const coop = this.coop || { x: 0, z: 0 };
     for (let i = 0; i < 5; i++) {
       const c = makeChicken(); c.scale.setScalar(PERSON); // 주민과 같은 비율
-      c.position.set(coop.x - 2 + r() * 4, 0, coop.z + 0.5 + r() * 1.5);
+      c.position.set(coop.x - 2 + r() * 4, 0, coop.z + 0.5 + r() * 1.5); c.position.y = this.groundY(c.position.x, c.position.z);
       c.userData.target = c.position.clone(); c.userData.home = c.position.clone(); c.userData.wait = r() * 2;
       this.scene.add(c); this.animals.push(c);
     }
     for (const [hx, hz, n] of [[...nearLandmark('gwanghwamun', -0.6, -3.2), 6], [...WXZ([1.2, 9]), 4], [...nearLandmark('gangnamstn', 32.4, 51.4), 4], [...nearLandmark('assembly', -33.6, 25.8), 4]]) {
       for (let i = 0; i < n; i++) {
         const p = makePigeon(); p.scale.setScalar(PERSON);
-        p.position.set(hx + (r() - 0.5) * 2, 0, hz + (r() - 0.5) * 2);
+        p.position.set(hx + (r() - 0.5) * 2, 0, hz + (r() - 0.5) * 2); p.position.y = this.groundY(p.position.x, p.position.z);
         if (!this.canWalk(p.position.x, p.position.z, 0.2)) continue;
         p.userData = { ...p.userData, target: p.position.clone(), home: new THREE.Vector3(hx, 0, hz), wait: r() * 2, fly: 0 };
         this.scene.add(p); this.pigeons.push(p);
@@ -1024,7 +1027,7 @@ export class World {
         if (d > 0.05) { p.position.addScaledVector(dir.normalize(), Math.min(d, dt * 4)); p.rotation.y = Math.atan2(dir.x, dir.z); }
         p.position.y = Math.max(0, Math.sin(Math.min(1, 1 - ud.fly / 1.4) * Math.PI) * 1.6);
         ud.body.rotation.z = Math.sin(t * 40) * 0.3;
-        if (ud.fly <= 0) { p.position.y = 0; ud.body.rotation.z = 0; }
+        if (ud.fly <= 0) { p.position.y = this.groundY(p.position.x, p.position.z); ud.body.rotation.z = 0; }
         continue;
       }
       ud.wait -= dt;
@@ -1032,7 +1035,7 @@ export class World {
       if (ud.wait < 0) {
         ud.wait = 0.6 + Math.random() * 2;
         const nx = p.position.x + (Math.random() - 0.5) * 1.2, nz = p.position.z + (Math.random() - 0.5) * 1.2;
-        if (this.canWalk(nx, nz, 0.2) && Math.hypot(nx - ud.home.x, nz - ud.home.z) < 2.5) { p.position.set(nx, 0, nz); p.rotation.y = Math.random() * 6; }
+        if (this.canWalk(nx, nz, 0.2) && Math.hypot(nx - ud.home.x, nz - ud.home.z) < 2.5) { p.position.set(nx, this.groundY(nx, nz), nz); p.rotation.y = Math.random() * 6; }
       }
       if (playerPos && p.position.distanceTo(playerPos) < 1.6) {
         for (let k = 0; k < 6; k++) {
