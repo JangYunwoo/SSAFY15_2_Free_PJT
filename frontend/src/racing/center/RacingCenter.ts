@@ -373,43 +373,8 @@ export class RacingCenter {
     this.loadToken++;
     void this.leaveRoom(true);
     this.endSession();
-    this.closeGrandPrix();
     window.removeEventListener('keydown', this.onKeyDown);
     this.root.remove();
-  }
-
-  // --- F1 그랑프리 (F1 레포 그대로, 독립 페이지 f1/index.html) ---------------
-
-  private f1Frame: HTMLIFrameElement | null = null;
-
-  /** 전체 화면 iframe 으로 F1 그랑프리 메뉴를 연다 (센터 · 섬 DOM 과 안 섞이고, 닫으면 렌더러 · 메모리째 사라짐). */
-  private openGrandPrix(): void {
-    if (this.f1Frame) return;
-    const frame = (this.f1Frame = document.createElement('iframe'));
-    frame.className = 'rc-f1frame';
-    frame.title = 'F1 그랑프리';
-    frame.allow = 'autoplay; fullscreen; gamepad';
-    frame.src = new URL('f1/index.html?menu', document.baseURI).href;
-    window.addEventListener('message', this.onF1Message);
-    this.screen = 'race';
-    this.root.dataset.screen = 'race';
-    this.root.hidden = true;
-    this.container.append(frame);
-    frame.addEventListener('load', () => frame.contentWindow?.focus());
-  }
-
-  private readonly onF1Message = (e: MessageEvent): void => {
-    if (e.origin !== window.location.origin || e.source !== this.f1Frame?.contentWindow) return;
-    if ((e.data as { type?: string } | null)?.type !== 'f1gp:exit') return;
-    this.closeGrandPrix();
-    this.show('home');
-  };
-
-  private closeGrandPrix(): void {
-    if (!this.f1Frame) return;
-    window.removeEventListener('message', this.onF1Message);
-    this.f1Frame.remove();
-    this.f1Frame = null;
   }
 
   // --------------------------------------------------------------------
@@ -485,7 +450,8 @@ export class RacingCenter {
     const s = this.selection;
     const m = this.member();
     const login = (what: string) => `<span class="rc-tile-sub">로그인하면 ${what}</span>`;
-    return `<p class="rc-lead">카트에서 F1까지, 티어로 올라가는 레이싱 리그</p>
+    return `<p class="rc-collab"><span>두근두근 <em>서울섬</em></span><i aria-hidden="true">♥</i><b>×</b><strong>F1 RACING</strong></p>
+      <p class="rc-lead">카트에서 F1까지, 티어로 올라가는 섬 레이싱 리그</p>
       <div class="rc-home">
         <section class="rc-play">
           <button type="button" class="rc-primary" data-act="go-mode"><b>🏁 혼자 하기</b>
@@ -493,7 +459,6 @@ export class RacingCenter {
           <div class="rc-links">
             ${m ? '<button type="button" class="rc-link" data-act="go-multi">👥 멀티 <small>방 만들기 · 코드로 참가</small> ›</button>'
               : '<button type="button" class="rc-link" disabled>👥 멀티 <small>로그인하면 할 수 있어요</small></button>'}
-            <button type="button" class="rc-link rc-f1" data-act="go-f1">🏆 F1 그랑프리 <small>다이아 · 시즌 · 예선 · 피트 · 날씨 · 팀 라디오</small> ›</button>
           </div>
         </section>
         <aside class="rc-side">
@@ -548,7 +513,6 @@ export class RacingCenter {
     const s = this.selection;
     if (act === 'back') this.back();
     else if (act === 'island') this.endCompanion();
-    else if (act === 'go-f1') this.openGrandPrix();
     else if (act === 'go-mode') this.show('mode');
     else if (act === 'go-garage') this.openGarage();
     else if (act === 'go-ranking') this.openRanking();
