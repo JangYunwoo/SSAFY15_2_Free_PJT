@@ -119,7 +119,8 @@ interface DrawnItem { id: string; name: string; colors: string[] }
 const BACK: Partial<Record<Screen, Screen>> = { mode: 'home', car: 'mode', map: 'car', settings: 'map', result: 'home', garage: 'home', ranking: 'home', multi: 'home', rewards: 'home' };
 const CAPACITY_OPTIONS = [2, 4, 6, 8];
 /** 고를 수 있는 실제 서킷 (서울 코스는 3b). */
-const AI_OPTIONS = [3, 5, 7, 9];
+/** 연습 상대 수 (0 = 혼자 자유 주행). 아케이드는 0 을 뺀다. */
+const AI_OPTIONS = [0, 3, 5, 7, 9];
 const LAP_OPTIONS = [1, 3, 5];
 const SCREEN_TITLES: Record<Screen, string> = {
   home: '레이싱 센터', garage: '차고', mode: '모드', car: '차', map: '맵', settings: '설정', loading: '불러오는 중', race: '', result: '결과', ranking: '랭킹',
@@ -419,11 +420,10 @@ export class RacingCenter {
       case 'home':
         return this.homeBody();
       case 'mode':
-        return `<div class="rc-grid">
-            ${card('mode:race', '🏎️ AI 레이스', `AI 상대와 ${s.laps}랩`, s.mode === 'race' ? 'selected' : '')}
-            ${card('mode:practice', '⏱️ 연습', '혼자 자유 주행 · 최고 랩', s.mode === 'practice' ? 'selected' : '')}
-            ${card('mode:arcade', '🎁 실버 아케이드', '카트 아이템전 · 부스터 · 실드 · 미사일', s.mode === 'arcade' ? 'selected' : '')}
-            ${this.member() ? card('mode:ranked', '🎖️ 랭크전', this.profile ? `${findTier(this.profile.tier).name} · AI 7대 · 3랩 · 맵은 서버가` : '랭크 정보를 불러오는 중…', !this.profile ? 'disabled' : s.mode === 'ranked' ? 'selected' : '') : card('', '🎖️ 랭크전', '로그인하면 할 수 있어요', 'disabled')}
+        return `<div class="rc-modes">
+            ${this.rankedCard()}
+            ${card('mode:arcade', '🎮 아케이드', '카트라이더처럼 — 드리프트 부스트 · 아이템(부스터 · 실드 · 미사일) · 실버 카트', s.mode === 'arcade' ? 'selected' : '')}
+            ${card('mode:practice', '⏱️ 연습', '혼자 자유 주행 또는 AI 3~9대와 레이스 · 티어 · 맵 마음대로 · 회원은 맵 기록', s.mode === 'race' || s.mode === 'practice' ? 'selected' : '')}
           </div>${s.mode === 'arcade' ? '<p class="rc-note">아케이드: 실버 카트로 아이템 상자를 먹고 E · Shift(휴대폰은 위 아이템 칸)로 써요. 기록 · 보상은 없어요. 랭크전 · 멀티에는 아이템이 없어요.</p>' : ''}${s.mode === 'ranked' ? '<p class="rc-note">랭크전: 순위로 RP 가 오르내려요. 출발한 판을 나가면 꼴찌(미완주)로 기록돼요. 스탯은 출발할 때 잠겨요.</p>' : ''}${next('car')}`;
       case 'car':
         return `<h2>티어</h2><div class="rc-chips">${(s.mode === 'ranked' || s.mode === 'arcade' ? TIERS.filter((t) => t.id === s.tier) : TIERS).map((t) => chip(`tier:${t.id}`, `<i class="rc-swatch" style="background:${t.color}"></i>${t.name} · ${t.car}`, t.id === s.tier, `최고 약 ${t.topSpeedKmh} km/h`)).join('')}</div>
@@ -442,9 +442,9 @@ export class RacingCenter {
             <p class="rc-note">같은 시드 = 같은 맵. 친구에게 시드를 알려 주면 같은 맵에서 달릴 수 있어요.</p>` : ''}
           ${next('settings')}`;
       case 'settings':
-        return `${s.mode === 'race' || s.mode === 'arcade'
-            ? `<h2>상대 수</h2><div class="rc-chips">${AI_OPTIONS.map((n) => chip(`ai:${n}`, `${n}대`, n === s.ai)).join('')}</div>
-               <h2>랩 수</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`laps:${n}`, `${n}랩`, n === s.laps)).join('')}</div>`
+        return `${s.mode === 'race' || s.mode === 'practice' || s.mode === 'arcade'
+            ? `<h2>상대 수</h2><div class="rc-chips">${AI_OPTIONS.filter((n) => n > 0 || s.mode !== 'arcade').map((n) => chip(`ai:${n}`, n ? `AI ${n}대` : '혼자', n === (s.mode === 'practice' ? 0 : s.ai))).join('')}</div>
+               ${s.mode === 'practice' ? '<p class="rc-note">혼자: 랩 제한 없이 자유 주행 · 최고 랩</p>' : `<h2>랩 수</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`laps:${n}`, `${n}랩`, n === s.laps)).join('')}</div>`}`
             : ''}
           ${findTier(s.tier).assistOptional ? `<h2>주행 보조</h2><div class="rc-chips">${DIAMOND_ASSISTS.map((a) => chip(`assist:${a.id}`, a.name, a.id === s.diamondAssist)).join('')}</div>` : ''}
           <h2>그래픽</h2><div class="rc-chips">${QUALITY_OPTIONS.map(([t, name, note]) => chip(`quality:${t}`, name, t === s.quality, note)).join('')}</div>
@@ -467,6 +467,17 @@ export class RacingCenter {
       default:
         return '';
     }
+  }
+
+  /** 랭크전 카드: 티어가 오를수록 카트 → 승용차 → 스포츠카 → F1 (지금 내 티어를 표시). */
+  private rankedCard(): string {
+    const s = this.selection;
+    if (!this.member()) return card('', '🎖️ 랭크전', '로그인하면 할 수 있어요 · 카트에서 시작해 F1 까지', 'rc-ranked disabled');
+    const mine = this.profile?.tier;
+    const ladder = TIERS.map((t) => `<i class="${t.id === mine ? 'on' : ''}">${t.car}</i>`).join('<b>›</b>');
+    const sub = mine ? `${findTier(mine).name} · AI 7대 · 3랩 · 맵은 서버가 · 순위로 RP` : '랭크 정보를 불러오는 중…';
+    return `<button type="button" class="rc-card rc-ranked ${!mine ? 'disabled' : s.mode === 'ranked' ? 'selected' : ''}" ${mine ? 'data-act="mode:ranked"' : 'disabled'}>
+      <strong>🎖️ 랭크전</strong><span>${sub}</span><span class="rc-ladder">${ladder}</span></button>`;
   }
 
   /** 홈: 왼쪽 = 달리기(바로 출발 크게 · 혼자 · 멀티), 오른쪽 = 랭킹 · 차고, 왼쪽 아래 = 보상함. */
@@ -568,14 +579,15 @@ export class RacingCenter {
     else if (act === 'stat') this.changeStat(value as StatId, Number(el.dataset.d));
     else if (act === 'recommend') this.applyRecommend();
     else if (act === 'next') this.show(value as Screen);
-    else if (act === 'mode') { s.mode = value as RaceSelection['mode']; if (s.mode === 'ranked') this.fitRankedTier(); if (s.mode === 'arcade') this.fitArcade(); this.show('mode'); }
+    // 연습 카드 = 혼자(practice) 또는 AI 레이스(race): 지금 고른 상대 수로 정함
+    else if (act === 'mode') { s.mode = value as RaceSelection['mode']; if (s.mode === 'practice' && s.ai > 0) s.mode = 'race'; if (s.mode === 'ranked') this.fitRankedTier(); if (s.mode === 'arcade') this.fitArcade(); this.show('mode'); }
     else if (act === 'tier') { s.tier = value as TierId; s.carId = tierCars(s.tier)[0].id; this.fitTrack(); this.show('car'); }
     else if (act === 'car') { s.carId = value; this.show('car'); }
     else if (act === 'assist') { s.diamondAssist = value; this.show('settings'); }
     else if (act === 'track') { s.trackId = value; s.map = 'track'; this.show('map'); }
     else if (act === 'map') { s.map = value as RaceSelection['map']; this.show('map'); }
     else if (act === 'reroll') { s.seed = newSeed(); this.show('map'); }
-    else if (act === 'ai') { s.ai = Number(value); this.show('settings'); }
+    else if (act === 'ai') { const n = Number(value); if (s.mode === 'arcade') s.ai = n; else { s.mode = n ? 'race' : 'practice'; if (n) s.ai = n; } this.show('settings'); }
     else if (act === 'laps') { s.laps = Number(value); this.show('settings'); }
     else if (act === 'quality') { s.quality = value as QualityTier; saveTier(s.quality); this.show('settings'); }
     else if (act === 'start' || act === 'again') void this.startRace();
