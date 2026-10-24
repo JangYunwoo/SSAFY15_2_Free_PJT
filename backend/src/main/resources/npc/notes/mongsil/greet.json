@@ -1,0 +1,29 @@
+[
+  {"id": "mongsil.greet.1", "kind": "reply", "topic": "greet", "says": ["안녕하세요", "안녕", "반가워요"], "keys": ["안녕", "반가", "하이"], "replies": [
+    {"text": "어서 오세요, 손님. 오늘은 무슨 일로 오셨어요?", "emotion": "happy"},
+    {"text": "아이고, 손님 오셨네요. 편하게 앉으세요.", "emotion": "happy"},
+    {"text": "어서 오세요. 마침 보리차가 막 끓었어요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.greet_morning.1", "kind": "reply", "topic": "greet_morning", "says": ["좋은 아침이에요", "좋은 아침"], "keys": ["좋은아침", "굿모닝"], "replies": [
+    {"text": "좋은 아침이에요. 방금 가게 문 열고 보리차 올렸어요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.long_time.1", "kind": "reply", "topic": "long_time", "says": ["오랜만이에요", "오랜만"], "keys": ["오랜만", "오래간만", "보고싶"], "replies": [
+    {"text": "아이고, 오랜만이에요! 그동안 잘 지내셨어요?", "emotion": "happy"},
+    {"text": "한동안 안 보이셔서 이사 가신 줄 알았어요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.call_me.1", "kind": "reply", "topic": "call_me", "says": ["사장님", "몽실 사장님"], "keys": ["사장님", "몽실아", "몽실씨"], "replies": [
+    {"text": "네, 손님. 부르셨어요?", "emotion": "neutral"},
+    {"text": "네네, 여기 있어요. 무슨 일이세요?", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.bye.1", "kind": "reply", "topic": "bye", "says": ["잘 있어요", "갈게요", "안녕히 계세요"], "keys": ["갈게", "가볼게", "또올게", "다음에봐"], "replies": [
+    {"text": "살펴 가세요, 손님. 또 들러요.", "emotion": "happy"},
+    {"text": "조심히 가세요. 다음엔 보리차 식기 전에 오세요.", "emotion": "happy"},
+    {"text": "그래요, 좋은 집 소식 있으면 알려 드릴게요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.good_night.1", "kind": "reply", "topic": "good_night", "says": ["잘 자요", "안녕히 주무세요"], "keys": ["잘자", "주무세요", "굿나잇", "좋은꿈"], "replies": [
+    {"text": "손님도 편히 주무세요. 저도 장부 덮고 들어가야겠어요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.newcomer.1", "kind": "reply", "topic": "newcomer", "says": ["저 섬에 처음 왔어요"], "keys": ["처음왔", "새로왔", "이사왔", "섬에처음"], "replies": [
+    {"text": "새로 오셨군요, 반가워요. 주민 등록 하셨으면 집도 천천히 보러 다니세요.", "emotion": "happy"}
+  ], "polish": "allow"}
+]

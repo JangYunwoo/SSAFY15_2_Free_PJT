@@ -1,6 +1,8 @@
 package com.ssafy.seoulisland.npc;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.time.Duration;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -28,9 +30,12 @@ import com.ssafy.seoulisland.npc.NpcChatService.ChatRequest;
 /**
  * LLM NPC 대화. 로그인 필요 ({@code /api/v1/**}).
  * <ul>
- *   <li>{@code POST /api/v1/npcs/{code}/chat { message, history[], clock }} → {@code 200 { speech, emotion, intent, place, buttons[], end, speechId }}.
- *       말로는 주민이 움직이지 않는다 — 의도에 맞는 제안 버튼만 돌려준다 (D5).
- *       Ollama 가 꺼져 있으면 {@code 503 NPC_UNAVAILABLE}, 프런트는 고정 대사를 보여 준다</li>
+ *   <li>{@code POST /api/v1/npcs/{code}/chat { message, history[], clock }} → {@code 200 { speech, emotion, intent, place, buttons[], end, speechId, mode, voice }}.
+ *       말로는 주민이 움직이지 않는다 — 의도에 맞는 제안 버튼만 돌려준다 (D5). mode: talk(LLM) · rest(GPU 가 없거나 줄 → 노트, 같이 하기 버튼 숨김 · D9).
+ *       voice: 쉬는 모드 대답의 미리 만든 목소리 주소 (없으면 null → 브라우저 목소리).
+ *       대화 모드에서 Ollama 가 꺼져 있으면 {@code 503 NPC_UNAVAILABLE}, 프런트는 고정 대사를 보여 준다</li>
+ *   <li>{@code GET /api/v1/npcs/{code}/mode} → {@code 200 { mode }}: 대화창을 열 때 같이 하기 버튼을 보일지 (자리를 잡지는 않음)</li>
+ *   <li>{@code GET /api/v1/npcs/{code}/voice/{file}} → {@code audio/ogg | audio/wav}: 미리 만든 노트 목소리 (설계 6-5, 이름에 문장 해시 → 오래 캐시)</li>
  *   <li>{@code POST /api/v1/npcs/{code}/act { action, place?, game?, clock? }} → {@code 200 { ok, action, walk, place, followId, seq, speech, emotion, buttons[], end, speechId }}:
  *       대화창 버튼 행동. 못 하면 ok=false + 주민다운 거절 대사 (GPU 가 꺼져 있으면 같이 하기는 거절, D9). 모르는 행동 {@code 400 INVALID_ACTION}</li>
  *   <li>{@code POST /api/v1/npcs/{code}/listen} (multipart {@code audio}) → {@code 200 { text }}: 말로 걸기</li>
@@ -45,17 +50,19 @@ public class NpcController {
     /**
      * 운영 기록: 말 한 번에 한 줄 (설계 13장 '비용'). 모드 · 지연 · 글 자리 · 목소리 자리를 key=value 로 남겨 grep 으로 센다.
      * <pre>npc.turn npc=rangi mode=llm ms=1830 seat=2/3 wait=0 voice=server voiceSeat=2/2 action=none</pre>
-     * mode: llm(대화 모드) · resting(GPU 없음) · busy(줄) · limited(말 수 제한) · error(그 밖 실패) — 2단계에서 notes(쉬는 모드)가 생긴다.
+     * mode: llm(대화 모드) · notes(쉬는 모드: GPU 없음 · 줄) · limited(말 수 제한) · error(그 밖 실패). 쉬는 모드면 voice=prebaked(미리 만든 목소리) · browser.
      * 말이면 action 칸은 의도(go_with · bye · chat …), 버튼이면 mode=act(실행) · refused(주민이 거절)와 버튼 행동
      */
     private static final Logger turnLog = LoggerFactory.getLogger("npc.turn");
 
     private final NpcChatService chat;
     private final NpcVoiceService voice;
+    private final NpcVoiceFiles voiceFiles;
 
-    public NpcController(NpcChatService chat, NpcVoiceService voice) {
+    NpcController(NpcChatService chat, NpcVoiceService voice, NpcVoiceFiles voiceFiles) {
         this.chat = chat;
         this.voice = voice;
+        this.voiceFiles = voiceFiles;
     }
 
     @PostMapping("/{code}/chat")
@@ -72,17 +79,38 @@ public class NpcController {
             logTurn(code, "error", started, null, "none");
             throw e;
         }
+        if (reply.resting()) {
+            // 쉬는 모드: 목소리 서비스(GPU PC 릴레이)를 안 쓰고 미리 만든 파일을 튼다. 없으면 브라우저 목소리
+            String url = voiceFiles.url(reply.voice());
+            turnLog.info("npc.turn npc={} mode=notes ms={} voice={} action={}", code, (System.nanoTime() - started) / 1_000_000,
+                    url == null ? "browser" : "prebaked", reply.intent());
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withVoice(url));
+        }
         // 붐비거나 목소리가 밀리면 서버 목소리를 안 붙인다 → 화면은 브라우저 목소리로 읽는다
         boolean serverVoice = chat.voiceOk();
         String speechId = serverVoice ? voice.remember(me, code, reply.speech()) : null;
         logTurn(code, "llm", started, serverVoice, reply.intent());
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId).withVoice(null));
+    }
+
+    /** 대화창을 열 때: 지금 대화 모드인지 (쉬는 모드면 화면이 같이 하기 버튼을 숨긴다, D9) */
+    @GetMapping("/{code}/mode")
+    public ResponseEntity<Map<String, String>> mode(@CurrentPlayer PlayerPrincipal me, @PathVariable String code) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("mode", chat.mode(me)));
+    }
+
+    /** 미리 만든 노트 목소리 (이름에 문장 해시가 있어 바뀌지 않는다 → 오래 캐시) */
+    @GetMapping("/{code}/voice/{file:.+}")
+    public ResponseEntity<byte[]> prebaked(@PathVariable String code, @PathVariable String file) throws IOException {
+        var path = voiceFiles.file(code, file)
+                .orElseThrow(() -> new ApiProblem(404, "NPC_VOICE_NOT_FOUND", "그 목소리는 없어요."));
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePrivate().immutable())
+                .contentType(MediaType.parseMediaType(file.endsWith(".ogg") ? "audio/ogg" : "audio/wav"))
+                .body(Files.readAllBytes(path));
     }
 
     private static String mode(String problem) {
         return switch (problem == null ? "" : problem) {
-            case "NPC_RESTING" -> "resting";
-            case "NPC_BUSY" -> "busy";
             case "RATE_LIMITED" -> "limited";
             default -> "error";
         };

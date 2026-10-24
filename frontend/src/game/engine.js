@@ -51,7 +51,7 @@ import { interactionProximity } from './interactionZone.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
-import { buildLlmNpcs, NpcTalk, LLM_NPCS, EMOTION_ICON, NPC_ROW, NPC_PLACES, NPC_GAMES } from './llmNpc.js';
+import { buildLlmNpcs, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRow, NPC_PLACES, NPC_GAMES } from './llmNpc.js';
 import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
 import { npcApi } from '../api/npcApi.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
@@ -771,19 +771,22 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       listening: !!dialog.listening, mic: !!dialog.talk && micSupported() && save.member && save.authenticated, voice: voiceOn() } });
   }
   // LLM NPC 대화창 버튼 (설계 10-1): row 늘 있는 줄 · suggest 대답에서 나온 제안 · list 펼친 목록(▸). 생각하는 중엔 안 보임
+  //  쉬는 모드(GPU 꺼짐 · 줄)면 같이 하기 버튼 · 제안 · 목록 없이 [잘 있어]만 (D9)
   function npcButtons(d, last) {
     if (!d.talk || d.thinking || !last) return null;
+    if (d.talk.mode !== 'talk') return { row: npcRow(d.talk.mode), suggest: [], list: null, open: null };
     const placeName = (id) => (world.interactables.find((i) => i.at === id)?.name || id).replace(/ \(.+\)$/, '');
     const list = d.expand === 'places' ? NPC_PLACES.filter((id) => world.interactables.some((i) => i.at === id)).map((id) => ({ action: 'pick_place', place: id, label: placeName(id) }))
       : d.expand === 'games' ? NPC_GAMES.map((g) => ({ action: 'play', game: g.id, label: g.name }))
         : d.expand?.place ? [{ action: 'go_walk', place: d.expand.place, label: '🚶 걸어서 같이 가기' }, { action: 'go_ride', place: d.expand.place, label: '🚗 내 차 타고 가기' }]
           : null;
-    return { row: NPC_ROW, suggest: d.buttons || [], list, open: d.expand?.place ? 'places' : d.expand || null };
+    return { row: npcRow('talk'), suggest: d.buttons || [], list, open: d.expand?.place ? 'places' : d.expand || null };
   }
   function openDialog(it) {
     dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after, talk: npcTalks[it.llm] || null };
     dialog.baseName = dialog.name;
-    dialog.talk?.begin();
+    const opened = dialog;
+    dialog.talk?.begin(() => { if (dialog === opened) pushDialog(); });
     pushDialog();
   }
   function closeDialog() {
@@ -804,13 +807,14 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 글자를 목소리와 같이: 첫 문장 목소리가 나올 때까지 붙잡았다가, 문장마다 그 목소리 길이만큼에 걸쳐 드러낸다 (타자 소리 없이)
       d.revealTo = 0; d.quiet = true; pushDialog();
       setTimeout(() => { if (dialog === d && d.revealTo === 0) d.revealTo = undefined; }, VOICE_WAIT_MS); // 목소리가 늦으면 글자 먼저
-      const spoken = npcSpeaker.say(d.talk.def.code, r.speechId, r.speech, d.talk.def.pitch, {
-        reveal: (to, seconds) => {
-          if (dialog !== d || d.revealTo === undefined) return;
-          d.rate = Math.max(8, (to - Math.floor(d.shown)) / Math.max(0.3, seconds));
-          d.revealTo = to;
-        },
-      });
+      const reveal = (to, seconds) => {
+        if (dialog !== d || d.revealTo === undefined) return;
+        d.rate = Math.max(8, (to - Math.floor(d.shown)) / Math.max(0.3, seconds));
+        d.revealTo = to;
+      };
+      // 쉬는 모드 노트 대답은 미리 만든 목소리 파일 (없으면 브라우저 목소리), 대화 모드는 서버 목소리를 문장마다
+      const spoken = r.voice ? npcSpeaker.sayFile(r.voice, r.speech, d.talk.def.pitch, { reveal })
+        : npcSpeaker.say(d.talk.def.code, r.speechId, r.speech, d.talk.def.pitch, { reveal });
       if (r.end) spoken.then(() => setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, END_LINGER_MS));
     } else {
       pushDialog();

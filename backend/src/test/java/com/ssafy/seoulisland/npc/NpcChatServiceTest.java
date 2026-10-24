@@ -184,19 +184,27 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("자리가 꽉 차면 NPC_BUSY(줄 순서) · GPU 가 다 쉬면 NPC_RESTING · 대화를 맺거나 창을 닫으면 자리를 넘긴다 · 목소리는 목소리 자리 안에서만")
+    @DisplayName("자리가 꽉 차면 줄에 선 사람은 쉬는 모드(노트)로 바로 대답 · GPU 가 다 쉬면 쉬는 모드 · 자리가 나면 대화 모드로 · 목소리는 목소리 자리 안에서만")
     void seatsLimitConversations() {
-        NpcChatService s = service(seated(1, 1), true, 20);
+        FakeLlm llm = seated(1, 1);
+        NpcChatService s = service(llm, true, 20);
         PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
-        s.chat(ME, "rangi", say("안녕"));
+        assertThat(s.chat(ME, "rangi", say("안녕")).mode()).isEqualTo("talk");
         assertThat(s.voiceOk()).isTrue();
-        assertThatThrownBy(() -> s.chat(other, "rangi", say("안녕")))
-                .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.code()).isEqualTo("NPC_BUSY"));
+        assertThat(s.mode(other)).isEqualTo("rest");
+        ChatReply waiting = s.chat(other, "rangi", say("안녕"));
+        assertThat(waiting.mode()).as("줄에 선 사람은 기다리지 않고 노트로 대답").isEqualTo("rest");
+        assertThat(waiting.speech()).isNotEqualTo("응.");
+        assertThat(llm.calls).hasSize(1);
         s.leave(ME);
-        assertThat(s.chat(other, "rangi", say("안녕")).speech()).isEqualTo("응.");
+        assertThat(s.mode(other)).isEqualTo("talk");
+        assertThat(s.chat(other, "rangi", say("안녕")).speech()).as("자리가 나면 다음 말부터 대화 모드").isEqualTo("응.");
 
-        assertThatThrownBy(() -> service(seated(0, 0), true, 20).chat(ME, "rangi", say("안녕")))
-                .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.code()).isEqualTo("NPC_RESTING"));
+        FakeLlm off = seated(0, 0);
+        ChatReply resting = service(off, true, 20).chat(ME, "rangi", say("안녕"));
+        assertThat(resting.mode()).isEqualTo("rest");
+        assertThat(resting.end()).as("쉬는 모드도 대화를 맺지 않는다 (예전 NPC_RESTING)").isFalse();
+        assertThat(off.calls).isEmpty();
 
         NpcChatService two = service(seated(5, 1), true, 20);
         two.chat(ME, "rangi", say("안녕"));
@@ -386,7 +394,7 @@ class NpcChatServiceTest {
         ChatReply reply = service(llm, true, 20).chat(ME, "rangi",
                 new ChatRequest("  너 게임 캐릭터야  ", List.of(new Turn("player", "안녕"), new Turn("npc", "어흥! 안녕!"))));
 
-        assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "chat", "", List.of(), false, null));
+        assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "meta", "", List.of(), false, null));
         List<Message> sent = llm.calls.getFirst();
         assertThat(sent.getFirst().role()).isEqualTo("system");
         assertThat(sent.getFirst().content()).contains("너는 '김싸피'야", "파란 셔츠의 스무 살 청년", "약속하지 마", "scared").doesNotContain("주민하나");

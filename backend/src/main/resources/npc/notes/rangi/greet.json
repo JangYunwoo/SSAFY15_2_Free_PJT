@@ -1,0 +1,45 @@
+[
+  {"id": "rangi.bye.1", "kind": "reply", "topic": "bye", "says": ["나 이제 가 볼게", "나 갈게"], "keys": ["가볼게", "갈게"], "replies": [
+    {"text": "응, 조심히 가. 다음에 또 이야기하자.", "emotion": "happy"},
+    {"text": "그래, 조심히 가. 내일 또 광장에서 보자.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "3번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.newcomer.1", "kind": "reply", "topic": "newcomer", "says": ["나 어제 섬에 처음 왔어"], "keys": ["처음왔", "새로왔", "이사왔", "섬에처음"], "replies": [
+    {"text": "섬에 새로 왔구나, 반가워. 모르는 거 있으면 언제든 광장에 와서 물어봐.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "처음 만남", "memory": "어제 섬에 처음 왔다고 했음"}},
+  {"id": "rangi.good_night.1", "kind": "reply", "topic": "good_night", "says": ["잘 자"], "keys": ["잘자", "굿나잇", "좋은꿈"], "replies": [
+    {"text": "응, 너도 잘 자. 내일 광장에서 또 보자.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.greet.1", "kind": "reply", "topic": "greet", "says": ["좋은 아침!"], "keys": ["좋은아침", "굿모닝"], "replies": [
+    {"text": "좋은 아침! 오늘 첫 손님이 너네.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.bye.2", "kind": "reply", "topic": "bye", "says": ["오늘 얘기 즐거웠어"], "keys": ["즐거웠", "재밌었"], "replies": [
+    {"text": "나도 즐거웠어. 다음에 또 이야기하자!", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.bye.3", "kind": "reply", "topic": "bye", "says": ["이만 가 봐야겠다"], "keys": ["가봐야", "가야겠"], "replies": [
+    {"text": "그래, 알았어. 또 광장 들러.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "3번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.bye.4", "kind": "reply", "topic": "bye", "says": ["잘 있어~", "잘 있어"], "keys": ["잘있어"], "replies": [
+    {"text": "응, 너도 잘 가. 다음에 또 이야기하자.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "3번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.bye.5", "kind": "reply", "topic": "bye", "says": ["바이바이"], "keys": ["바이바이", "빠이"], "replies": [
+    {"text": "그래, 조심히 가! 또 광장에서 보자.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.greet.2", "kind": "reply", "topic": "greet", "says": ["안녕", "안녕하세요", "ㅎㅇ", "하이", "반가워"], "keys": ["안녕", "반가", "하이"], "replies": [
+    {"text": "어, 안녕! 오늘도 광장 구경 왔어?", "emotion": "happy"},
+    {"text": "안녕. 마침 한 바퀴 돌고 쉬던 참이었어.", "emotion": "neutral"},
+    {"text": "왔구나! 오늘 광장은 조용한 편이야.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "rangi.call_me.1", "kind": "reply", "topic": "call_me", "says": ["싸피야", "김싸피"], "keys": ["싸피야", "싸피", "김싸피"], "replies": [
+    {"text": "응, 왜 불러? 나 여기 있어.", "emotion": "neutral"},
+    {"text": "어, 나 불렀어? 무슨 일이야?", "emotion": "surprised"}
+  ], "polish": "allow"},
+  {"id": "rangi.long_time.1", "kind": "reply", "topic": "long_time", "says": ["오랜만이야", "오랜만"], "keys": ["오랜만", "오래간만", "보고싶었"], "replies": [
+    {"text": "오랜만이다! 그동안 광장은 별일 없었어.", "emotion": "happy"},
+    {"text": "어디 갔었어? 한동안 안 보여서 궁금했잖아.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "rangi.bye.6", "kind": "reply", "topic": "bye", "says": ["잘 있어", "나 갈게", "다음에 봐", "또 봐"], "keys": ["다음에봐", "또봐", "안녕히", "갈게"], "replies": [
+    {"text": "그래, 조심히 가. 또 광장에서 보자.", "emotion": "happy"},
+    {"text": "응, 잘 가! 다음엔 더 오래 얘기하자.", "emotion": "happy"},
+    {"text": "가는구나. 길 헷갈리면 언제든 광장으로 와.", "emotion": "neutral"}
+  ], "polish": "allow"}
+]
