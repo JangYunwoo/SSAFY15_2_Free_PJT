@@ -131,7 +131,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         return t;
     });
 
-    public Island(JsonMapper mapper, @Value("${app.island.max-players:50}") int maxPlayers,
+    public Island(JsonMapper mapper, @Value("${app.island.max-players:100}") int maxPlayers,
             IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
             ObjectProvider<IslandListener> listeners, com.ssafy.seoulisland.property.PropertyVisits propertyVisits,
             DrawnVehicleService drawnVehicles, ObjectProvider<com.ssafy.seoulisland.racing.multi.KartRoomService> raceRooms,

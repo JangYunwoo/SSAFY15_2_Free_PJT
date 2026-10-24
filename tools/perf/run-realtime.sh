@@ -7,7 +7,7 @@
 #  사용법:  tools/perf/run-realtime.sh <jar> <label> <scenario A|C|D|F> <users> <duration초> <결과 디렉터리> [loadtest 추가 옵션...]
 #  예:      tools/perf/run-realtime.sh /tmp/s0.jar S0-A-100 A 100 150 docs/perf/results --moving 1
 #  전제:    docker compose 의 postgres · objectstorage 가 떠 있고, 루트 .env 에 DB_PASSWORD 가 있다.
-#  섬 정원:  PERF_ISLAND_MAX (기본 200 — 측정에서만. 운영 기본값은 50)
+#  섬 정원:  PERF_ISLAND_MAX (기본 200 — 측정에서만. 운영 기본값은 100)
 # ============================================================
 set -euo pipefail
 

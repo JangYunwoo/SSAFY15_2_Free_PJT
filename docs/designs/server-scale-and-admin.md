@@ -9,6 +9,9 @@
 그다음 섬 동기화를 **거리로 거르고 작은 숫자로 줄이고**(네트워크 양자화), 미니게임 방 코드를 하나로 모아 **배포해도 판이 안 끊기고 점수를 서버가 검증**하게 한다.
 AI 모델 양자화는 노트북 GPU(6GB)에서도 빠르게 대답하는 판을 찾는다. **동시 접속 100명** 부하 테스트로 전후를 숫자로 비교하고, 그 숫자를 보고 서버를 나눌지 정한다.
 
+> **2026-10-25 S12 로 S0 ~ S12 끝 (로컬).** 100명 기준 E-4 아홉 항목 모두 통과 — 섬 송신 8.97 → 0.21MB/s, 느린 접속 5명이 섬을 95초 멈추던 것 → 0ms, 유령 퇴장 · 입장 200 → 0.
+> 섬 정원 기본값 50 → **100**, 서버 나누기(D-5)는 필요 없음. 운영(EC2) 측정과 운영 설정은 아래 S12 의 "EC2 측정 계획" · "남은 일 (사람)".
+
 ## 1. 2026-10-24 결정
 
 | # | 결정 | 메모 |
@@ -44,7 +47,7 @@ AI 모델 양자화는 노트북 GPU(6GB)에서도 빠르게 대답하는 판을
 | 송신량 | 50명이 다 움직이면 ≈ 50 × 130B × 49 × 10Hz ≈ **3MB/s** | — |
 | (S1 뒤) | ping/pong · 유예 20초 · 고정 공개 번호 · 접속마다 보낼 줄(tick 은 소켓을 기다리지 않음) — 아래 "S1 결과" | `IslandOutbox` · `IslandIds` |
 | 스레드 | 섬 · 카트 · 축구 · 서바이벌 · 협동 · 포커 · 룰렛 tick 이 전부 `@Scheduled`, 풀 크기 4 (`SCHEDULING_POOL_SIZE`, S0 확인 — "기본 1" 은 옛 정보) · tick 안에서 동기 전송 | `application.yml` · [TODO](../perf/서버부하테스트-todo.md) |
-| 정원 | `app.island.max-players` 50, 넘으면 `full` | `Island.java:83` |
+| 정원 | `app.island.max-players` 50 (S12 뒤 **100**), 넘으면 `full` | `Island.java:83` |
 | 배포 | blue/green 컨테이너(8081/8082) 전환 때 소켓이 모두 끊김 → **모두 퇴장 · 입장** | 운영 `seoulisland-activate.sh` |
 | 운영 서버 | EC2 4 vCPU · 15GB, Postgres · 객체 저장소 같은 PC | 2026-10-24 확인 |
 
@@ -377,7 +380,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | heap (GC 뒤) | 계속 늘지 않음 |
 | 혼합 C | 게임방이 늘어도 섬 tick 지연 그대로 |
 
-- 통과하면 `app.island.max-players` 50 → **100**.
+- 통과하면 `app.island.max-players` 50 → **100**. → **S12 에서 로컬 아홉 항목 모두 통과, 100 으로 올림** (아래 S12 결과 · [S12 최종](../perf/results/S12-final-2026-10-25.md)). EC2 확인은 사람.
 - 못 넘으면 원인별로: 섬 tick → 잠금 쪼개기 · 섬 나누기(채널) / 게임방 → D-5 분리 / DB → 커넥션 · 쿼리.
 
 ## F. 관리자 — QA · 버그 신고 · 빠른 조회와 조치
@@ -467,7 +470,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | **S9** ✅ | 미니게임 ③: 판 티켓 · 서버 코인 계산 · 하루 상한 · F1 교차 검증 — **완료** (아래 S9 결과) | D-4 | S7 |
 | **S10** ✅ | AI 모델 양자화 평가 + 릴레이별 판 선택 — **완료** (아래 S10 결과) | C | — |
 | **S11** ✅ | 관리자 ④: 대시보드 + 보상 캠페인 + DB 프리셋 · 읽기 전용 SQL + 빠진 탭 — **완료** (아래 S11 결과, SQL 창 켜기는 사람) | F-4 · F-5 · F-6 · F-7 | S2 |
-| **S12** | 100명 본 측정(로컬 → EC2) · 정원 100 · 결과 보고 · 분리 필요 판단(D-5) | E | S1 · S6 · S7 |
+| **S12** ✅ | 100명 본 측정(로컬 → EC2) · 정원 100 · 결과 보고 · 분리 필요 판단(D-5) — **로컬 완료 · 정원 100** (아래 S12 결과, EC2 측정은 사람이 시간을 정해서) | E | S1 · S6 · S7 |
 
 ```text
 S0 ─▶ S1 ─▶ S5 ─▶ S6 ─────────────┐
@@ -681,6 +684,54 @@ S10 (언제든) ─────────────────────�
      `ALTER ROLE admin_readonly SET search_path = admin_ro; ALTER ROLE admin_readonly SET default_transaction_read_only = on; ALTER ROLE admin_readonly SET statement_timeout = '5s';`
   4. (선택) 하루 발행 예산을 바꾸려면 `ADMIN_DAILY_ISSUE_BUDGET` (기본 5천만 벨).
 - 한계: 캠페인 지급은 요청 안에서 한 사람씩이라 회원 수천 명이면 수십 초 (화면 제한 2분, 끊겨도 [이어하기]). `admin_ro` 에 새 뷰를 더하면 그 마이그레이션에서 `GRANT SELECT` 를 다시 해야 한다.
+
+**S12 결과 (2026-10-25, 로컬 숫자)** — 자세히: [S12 최종](../perf/results/S12-final-2026-10-25.md)
+
+- 측정 (main `6ef06799` jar, 판마다 180초, 봇은 모임 분포 · v2 · 전원 이동): A 25 · 50 · 100 · 150 · v1/v2 반반 100, C 섬 50 · 100 × 방 0 · 5 · 10 (축구 · 서바이벌 · 카트), D 100 + 느린 5, F 20, **E** 30초 안에 100명 로그인 · 입장 + 첫 서버 정상 종료 → 둘째 서버로 다시 붙기 폭주, **G(줄인 판)** 섬 100 + NPC 글 대답 3명 동시(이 PC Ollama 직접, Q3_K_M, 릴레이는 끈 채).
+- 부하 도구: API 응답시간(이름별 p95) · 시나리오 E(`--burst` · `--base2` · `--switch-at`) · `tools/perf/run-switch.sh`(같은 jar 두 포트 · 같은 DB · 같은 resume 비밀, 첫 서버만 측정용 `/actuator/shutdown`).
+- **E-4 S0 → S12 (100명)**: 섬 tick 지연 p99 7.1ms (D 103초) → **0ms** (D-100 0 · 150명 7.3 · 전환 직후 새 서버 66.6) ✅ · 축구 · 서바이벌 16.3 → 16.8ms ✅(★ Windows 타이머) ·
+  서버가 닫은 WS 20 · 52 → **0** ✅ · 유령 퇴장 · 입장 200 · 200 → **0 · 0** (전환 때도 알림 있는 입장 0) ✅ · API p95 (안 잼) → 최대 332ms · 폭주 94ms ✅ ·
+  CPU 최대 2.4% → 3.2% (22코어 기준) ✅ · 섬 송신 **8,974 → 214 KB/s** ✅ · heap GC 뒤 73~83 → 76~88MB, 판 사이 늘지 않음 ✅ · 혼합 C 방 0/5/10 에 섬 tick 0~4ms 그대로 ✅.
+- 그래서 **`app.island.max-players` 기본값 50 → 100** (`ISLAND_MAX_PLAYERS` 로 되돌림 가능). **D-5 게임 노드 분리는 하지 않음** (방 10개에도 섬 tick 이 그대로).
+- 발견: 배포 전환 때 서버가 `reconnect{in:0~3000}` 을 보낸 뒤 1초 안에 소켓이 닫혀(Tomcat 정상 종료) 흩기가 안 먹는다 — 100명이 약 1초 뒤 0.4초 안에 한꺼번에 다시 붙음
+  (로컬 100명은 전원 성공 · 중간 1.46초). 다음: `Island.onShutdown` 이 3초 남짓 소켓을 열어 두게.
+- 주의: 로컬(Windows · 22코어 · 같은 PC 부하 발생기) 숫자다. 송신 1MB/s 는 v2 기준(옛 v1 화면이 반이면 1.33MB/s). 각 판 1회 · 3분.
+
+### S12 EC2 측정 계획 (사람이 시간을 정해서 · 이번엔 하지 않음)
+
+- **언제 · 얼마나**: 사용자 적은 시간(정할 것 6), 공지 후. 두 판만 — **50명** · **100명** (로컬은 150명까지 여유라 한계를 못 찾음 → 목표 100의 50% · 100%), 한 판 **10분 이하**. 운영 jar 그대로, 측정 계정은 미리 가입.
+- **부하 발생기 PC 2~3대** (EC2 추가 없음): 100명이면 PC 3대 × 34명 (PC 하나에 봇이 몰리면 그 PC 네트워크 · CPU 가 병목). 같은 시각에 시작:
+  ```bash
+  # 각 PC (Node 22+, 저장소 받은 곳). --label 은 PC 마다 다르게, 운영 주소는 https/wss
+  node tools/perf/loadtest.mjs --base https://<운영 도메인> --scenario A --users 34 --duration 600 --warmup 30 \
+       --moving 1 --spread clusters --proto v2 --label EC2-A-100-pc1 --out EC2-A-100-pc1.json
+  ```
+  봇 로그인 id 는 실행마다 새로 만든다 (`r<run><i>`) → 운영 DB 에 가입 100줄이 남는다. 끝난 뒤 관리자 화면에서 정리하거나, 측정 전용 계정으로 바꿔 돌린다.
+  지표(actuator)는 로그인 세션으로 읽으므로 각 PC 결과에 서버 tick · 송신 · CPU 가 같이 담긴다 (같은 값을 세 번 읽음).
+  운영 nginx 가 `/actuator` 를 밖에 열지 않으면 그 칸은 비고, 서버에서 `curl -b <쿠키> http://127.0.0.1:<지금 색 포트>/actuator/metrics/tick.lag.percentile?tag=game:island&tag=phi:0.99` 로 본다.
+  게임방 섞기는 한 PC 에서만 `--scenario C --rooms soccer:2,survival:2,kart:1`.
+- **예상 송신**: v2 · 모임 분포 100명 ≈ 0.21MB/s → 10분 ≈ **130MB** (최악 grid 0.73MB/s → 10분 ≈ 440MB). 50명은 약 1/4. 받는 쪽 PC 당 약 2.2KB/s × 봇 수.
+- **같이 볼 것**: 서버에서 `docker stats` (CPU · 메모리, 4 vCPU 기준) · 관리자 대시보드(S11) tick 지연 · 서버가 닫은 WS · 송신 · nginx 오류 로그 · `/actuator/health/readiness`.
+  리눅스라 **게임방 tick 지연이 Windows 의 16ms 대신 실제 값**으로 나온다 → 축구 · 서바이벌 75ms 기준을 여기서 다시 판정.
+- **멈춤 조건 (바로 Ctrl+C · 모든 PC)**: 오류율 5% 초과 · 섬 tick 지연 p99 1초 초과 · 서버 CPU 70% 가 1분 넘게 · 실제 사용자 신고 · readiness 503 · 서버 메모리 90%.
+- **끝나고**: 결과 JSON 을 `docs/perf/results/ec2/` 로, 이 표(E-4)를 EC2 숫자로 한 번 더 채운다. 100명에서 실패 항목이 있으면 `ISLAND_MAX_PLAYERS=50` 으로 되돌리고 원인별(5장 · E-4 아래 줄) 다음 단계.
+
+### 남은 일 (사람) — S1 ~ S12 모음
+
+운영 서버 설정 · 비밀 값 · 기획 결정은 코드로 하지 않았다. 각 줄은 해당 단계 결과에 자세한 명령이 있다.
+
+1. **`ISLAND_RESUME_SECRET`** (S1) — blue · green 두 컨테이너에 **같은 값**. 없으면 배포 뒤 공개 번호가 바뀌어 입장 알림이 다시 생김.
+2. **nginx `/ws/`** (S1 · A-7) — `proxy_read_timeout 3600s` · `proxy_send_timeout 3600s` · Upgrade 헤더 (`deploy/nginx/seoulisland-ws.conf.sample`).
+3. **nginx 색 고정 ws 블록 + `APP_INSTANCE_COLOR` + 활성화 스크립트 drain** (S8 · D-2 1~3) — `deploy/nginx/seoulisland-color-ws.conf.sample` · 컨테이너마다 `-e APP_INSTANCE_COLOR=blue|green` · `deploy/activate-drain.sh.sample` 의 ★ 단계.
+4. **노트북 NPC** (S10) — `setx OLLAMA_FLASH_ATTENTION 1` · `setx OLLAMA_KV_CACHE_TYPE q8_0` → Ollama 다시 켜기 → `%USERPROFILE%\.seoulisland-relay.env` 에
+   `NPC_RELAY_MODEL=hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q3_K_M` · `NPC_RELAY_BACKUP=false` · `NPC_RELAY_SLOTS=2` → 릴레이 다시 켜기.
+5. **NPC 말투 블라인드 비교 20개** (S10) — [`npc-quant-2026-10-25.md`](../ops/npc-quant-2026-10-25.md) 의 20개를 사람이 판정 (데스크탑도 Q3 로 내릴지).
+6. **SQL 창** (S11) — `ADMIN_SQL_CONSOLE_ADMINS=<gitlab-id>,…` · 운영 DB 에서 `ALTER ROLE admin_readonly WITH LOGIN PASSWORD '…'` → `ADMIN_READONLY_DB_PASSWORD` (권한 없으면 슈퍼유저로 역할 만들기, S11 결과 3번).
+7. **약관 · 개인정보 문구** (S4 · 정할 것 2) — 신고하면 최근 채팅이 증거로 저장된다는 안내.
+8. **경제 결정** (S9 · D-3) — 회원 미니게임 벨 한 판 최대 2,000 · 하루 게임 보상 3,000 공유가 맞는지 (`GameCatalog` · `DailyGameRewardCap`), 포커 바이인 벨(`POKER_BUY_IN`, 지금 0), 옛 클라이언트 점수 유예 끝(`GAMES_LEGACY_SUBMIT_UNTIL` 2026-11-01).
+9. **정원 100 배포 확인** (S12) — 운영 env 에 `ISLAND_MAX_PLAYERS=50` 이 직접 적혀 있으면 지우거나 100 으로. 그다음 위 **EC2 측정 계획** 두 판.
+10. **화면 확인 (★)** — S5 두 브라우저 80~200m 거리 움직임 · 멀리 갔다 와도 "집에 갔어요" 없음, S6 v1 · v2 섞어도 서로 보임(`localStorage['seoulisland.proto']='1'`),
+    S7 다섯 게임 한 판씩 + 다른 탭 · 와이파이 끊었다 켜기, S8 배포 중 축구 판이 끝까지 감, S3 버그 신고 · S4 플레이어 신고 · S11 대시보드 · 캠페인 한 번씩, S12 섬에 실제로 여러 명 들어가 보기.
 
 ## 5. 위험과 대응
 

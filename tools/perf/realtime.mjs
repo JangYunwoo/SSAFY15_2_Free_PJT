@@ -1,11 +1,13 @@
 // ============================================================
 //  실시간 부하 시나리오 (서버 다듬기 S0 · 설계 docs/designs/server-scale-and-admin.md E-2)
 //
-//  loadtest.mjs --scenario A|C|D|F 로 부른다. 생성(차 만들기) 흐름은 돌리지 않는다.
+//  loadtest.mjs --scenario A|C|D|E|F 로 부른다. 생성(차 만들기) 흐름은 돌리지 않는다.
 //    A  섬 단독        N명 섬 접속, 0.1초마다 이동 (--moving 1 = 전원 이동, 0.5 = 절반)
 //    C  섬 + 게임방    A + 축구 · 서바이벌 · 카트 방 (--rooms soccer:2,survival:2,kart:2). 방 인원(방당 2명)은 섬 인원과 별개
 //    D  느린 클라이언트 A + 받기를 안 읽는 봇 --slow 명 (TCP 를 멈춰 둔다. 2초마다 keepalive 는 보냄)
 //    F  백그라운드 흉내 봇 절반이 --silent 초 동안 아무것도 안 보냄 (받기는 계속). 서버가 끊으면 1초 뒤 다시 붙음
+//    E  접속 폭주      --burst 초 안에 N명 가입 · 로그인 · 입장 API · 섬 입장 (S12). --base2 · --switch-at 이면 그 초에 첫 서버를 정상 종료하고
+//                     {t:reconnect} 대로 둘째 서버에 resume 으로 다시 붙음 → tools/perf/run-switch.sh. 모든 시나리오에 API 응답시간(api) 기록
 //
 //  봇 위치 (--spread): grid = 예전(S0 · S1) 30m 네모 안에 모두 모임 (거리 거르기에는 최악 — 모두가 가까움)
 //                     clusters = 섬 곳곳 모임 8곳 + 흩어진 사람 (서버 다듬기 S5, 아래 SPOTS · 결과 문서에 분포 기록)
@@ -31,7 +33,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function runRealtime(args) {
   const BASE = args.base ?? 'http://localhost:18080';
   const SCEN = String(args.scenario).toUpperCase();
-  if (!['A', 'C', 'D', 'F'].includes(SCEN)) throw new Error(`--scenario 는 A|C|D|F (받은 값 ${SCEN})`);
+  if (!['A', 'C', 'D', 'E', 'F'].includes(SCEN)) throw new Error(`--scenario 는 A|C|D|E|F (받은 값 ${SCEN})`);
   const USERS = Number(args.users ?? 25);
   const DURATION_S = Number(args.duration ?? 150);
   const WARMUP_S = Number(args.warmup ?? 15);
@@ -48,6 +50,14 @@ export async function runRealtime(args) {
   const MD = args.md;
   const RUN = Date.now().toString(36).slice(-5);
   const WS_BASE = BASE.replace(/^http/, 'ws');
+  // E 접속 폭주 (S12): --burst 초 안에 고르게 로그인 · 입장. --base2 가 있으면 --switch-at 초에 첫 서버를 정상 종료(/actuator/shutdown)
+  //   → 첫 서버가 보낸 {t:reconnect,in} 대로 in ms 뒤 base2(같은 DB · 같은 ISLAND_RESUME_SECRET) 로 resume:true 다시 붙음 (배포 전환 흉내)
+  const BURST_S = Number(args.burst ?? 30);
+  const BASE2 = args.base2 && args.base2 !== 'true' ? args.base2 : null;
+  const SWITCH_AT_S = Number(args['switch-at'] ?? 90);
+  let switched = false;
+  const wsBase = () => (switched && BASE2 ? BASE2 : BASE).replace(/^http/, 'ws');
+  const metricBase = () => (switched && BASE2 ? BASE2 : BASE);
 
   let stopAt = 0;
   const running = () => Date.now() < stopAt;
@@ -61,26 +71,46 @@ export async function runRealtime(args) {
     leaveSeen: 0, leaveIds: new Set(), joinSeen: 0, byeReasons: {},
     rooms: { created: 0, failed: 0, failures: {}, started: 0, finished: 0, bytes: 0, msgs: 0, denied: 0 },
     slow: { opened: 0, closed: 0, failed: 0 },
+    // E: 입장(로그인 시작 → welcome) · 다시 붙기(reconnect 받음 → 새 서버 welcome) ms, 알림 있는 join(q 없음) · 조용한 join(q:true)
+    e: { enterMs: [], reconnectMsgs: 0, reconnectMs: [], movedWithoutMsg: 0, joinLoud: 0, joinQuiet: 0, leaveDuringSwitch: 0 },
   };
   // 정상 봇(조용하지 않고 느리지 않은)이 5초마다 받은 state 수 → 섬 업데이트 빈도
   const windows = [];
   let windowState = 0;
+  // API 응답시간 (S12 · E-4 "API p95 1초 미만"): 이름별 ms 목록 · 실패 수
+  const apiLat = {};
+  async function timed(name, p) {
+    const t0 = performance.now();
+    const a = apiLat[name] ??= { ms: [], fail: 0 };
+    try {
+      const r = await p;
+      a.ms.push(performance.now() - t0);
+      if (!r || r.status === 0 || r.status >= 500) a.fail++;
+      return r;
+    } catch (e) { a.ms.push(performance.now() - t0); a.fail++; throw e; }
+  }
 
   // ---------- 로그인 ----------
   async function login(i, prefix = 'r') {
     const loginId = `${prefix}${RUN}${i}`.slice(0, 20);
     const password = 'perf-password-1';
     const nickname = `${prefix}${i}`.slice(0, 8);
-    await fetch(BASE + '/api/v1/auth/signup', {
+    await timed('POST /auth/signup', fetch(BASE + '/api/v1/auth/signup', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loginId, password, nickname }),
-    }).then((r) => r.text()).catch(() => { });
-    const res = await fetch(BASE + '/api/v1/auth/login', {
+    }).then(async (r) => { await r.text(); return r; })).catch(() => { });
+    const res = await timed('POST /auth/login', fetch(BASE + '/api/v1/auth/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loginId, password }),
-    });
+    }));
     const cookie = (res.headers.getSetCookie?.() ?? []).map((x) => x.split(';')[0]).join('; ');
     await res.text();
     if (!res.ok || !cookie) { c.signupFail++; throw new Error(`login ${res.status}`); }
     return { cookie, name: nickname, i };
+  }
+  // 브라우저가 섬에 들어가기 전에 부르는 API (E)
+  async function enterApis(u) {
+    for (const path of ['/api/v1/me', '/api/v1/me/wallet', '/api/v1/worlds', '/api/island']) {
+      await timed(`GET ${path.replace('/api/v1', '')}`, fetch(BASE + path, { headers: { Cookie: u.cookie } }).then(async (r) => { await r.text(); return r; })).catch(() => { });
+    }
   }
   async function loginAll(n, prefix) {
     const out = [];
@@ -99,12 +129,13 @@ export async function runRealtime(args) {
     let step = 0;
     let you = null;
     const loop = () => new Promise((resolve) => {
-      let ws, timer = 0, last = '', lastAt = 0, closing = false, binary = false, sentPl = null;
-      try { ws = new WebSocket(WS_BASE + '/ws/island', { headers: { Cookie: u.cookie } }); } catch { c.wsFailed++; resolve(false); return; }
+      let ws, timer = 0, last = '', lastAt = 0, closing = false, binary = false, sentPl = null, moving = false;
+      try { ws = new WebSocket(wsBase() + '/ws/island', { headers: { Cookie: u.cookie } }); } catch { c.wsFailed++; resolve(false); return; }
       ws.binaryType = 'arraybuffer';
       ws.onopen = () => {
         c.wsOpened++;
-        ws.send(JSON.stringify({ t: 'hello', name: u.name, look: {}, x, z, v: v2 ? 2 : undefined }));
+        // E 는 브라우저 net.js 처럼 한 번 들어온 뒤엔 resume:true
+        ws.send(JSON.stringify({ t: 'hello', name: u.name, look: {}, x, z, v: v2 ? 2 : undefined, resume: SCEN === 'E' && you ? true : undefined }));
         timer = setInterval(() => {
           if (!running()) { clearInterval(timer); closing = true; ws.close(); return; }
           if (silent && Date.now() < silentUntil) return; // 백그라운드 흉내: 타이머가 안 돎
@@ -137,7 +168,17 @@ export async function runRealtime(args) {
         }
         if (d.startsWith('{"t":"roster"')) { c.rosterMsgs++; return; }
         let m; try { m = JSON.parse(d); } catch { return; }
-        if (m.t === 'welcome') { you = m.you; binary = m.v === 2; sentPl = null; if (binary) pc.welcomeV2++; }
+        if (m.t === 'welcome') {
+          you = m.you; binary = m.v === 2; sentPl = null; if (binary) pc.welcomeV2++;
+          if (u.enterAt) { c.e.enterMs.push(Date.now() - u.enterAt); u.enterAt = 0; }
+          if (u.reconnAt) { c.e.reconnectMs.push(Date.now() - u.reconnAt); u.reconnAt = 0; }
+        }
+        else if (m.t === 'reconnect' && SCEN === 'E') { // 배포 전환: in ms 뒤 지금 소켓을 놓고 새 서버로
+          c.e.reconnectMsgs++; u.reconnAt = Date.now();
+          setTimeout(() => { moving = true; closing = true; clearInterval(timer); try { ws.close(); } catch { } }, Number(m.in) || 0);
+        }
+        else if (m.t === 'join' && SCEN === 'E' && Date.now() >= measureFrom && running()) { if (m.q) c.e.joinQuiet++; else c.e.joinLoud++; }
+        else if (m.t === 'leave' && SCEN === 'E' && switched && running()) c.e.leaveDuringSwitch++;
         else if (m.t === 'leave' && !silent && Date.now() >= measureFrom && running()) { c.leaveSeen++; c.leaveIds.add(m.id); }
         else if (m.t === 'join' && !silent && Date.now() >= measureFrom && running()) c.joinSeen++;
         else if (m.t === 'bye') c.byeReasons[m.reason] = (c.byeReasons[m.reason] ?? 0) + 1;
@@ -145,9 +186,11 @@ export async function runRealtime(args) {
       ws.onerror = () => { };
       ws.onclose = (e) => {
         clearInterval(timer);
+        if (moving && running()) { resolve('move'); return; }
         if (!closing && running()) {
           c.closedByServer++;
           c.closeCodes[e.code] = (c.closeCodes[e.code] ?? 0) + 1;
+          if (switched) { c.e.movedWithoutMsg++; if (!u.reconnAt) u.reconnAt = Date.now(); }
           resolve(true); // 다시 붙기
         } else resolve(false);
       };
@@ -156,6 +199,7 @@ export async function runRealtime(args) {
       while (running()) {
         const again = await loop();
         if (!again) break;
+        if (again === 'move') { c.reconnects++; continue; } // 배포 전환: 기다림 없이 (in ms 는 이미 기다림)
         await sleep(1000); // 브라우저 net.js backoff 첫 칸
         if (!running()) break;
         c.reconnects++;
@@ -230,18 +274,19 @@ export async function runRealtime(args) {
   const csrfByCookie = new Map();
   async function csrf(cookie) {
     if (!csrfByCookie.has(cookie)) {
-      const r = await fetch(BASE + '/api/v1/auth/csrf', { headers: { Cookie: cookie } }).then((x) => x.json()).catch(() => null);
+      const r = await timed('GET /auth/csrf', fetch(BASE + '/api/v1/auth/csrf', { headers: { Cookie: cookie } })).then((x) => x.json()).catch(() => null);
       csrfByCookie.set(cookie, r?.headerName && r.token ? { [r.headerName]: r.token } : {});
     }
     return csrfByCookie.get(cookie);
   }
   async function api(method, path, cookie, body) {
     const token = method === 'GET' ? {} : await csrf(cookie);
-    const r = await fetch(BASE + path, {
+    const name = `${method} ${path.replace(/\/api\/v1/, '').replace(/\/[0-9a-f-]{8,}|\/\d+/g, '/{id}')}`;
+    const r = await timed(name, fetch(BASE + path, {
       method, headers: { 'Content-Type': 'application/json', Cookie: cookie, ...token }, body: body === undefined ? undefined : JSON.stringify(body),
-    }).catch(() => null);
+    }).then(async (x) => { x.body_ = await x.text(); return x; })).catch(() => null);
     if (!r) return { status: 0, json: null };
-    const text = await r.text();
+    const text = r.body_;
     let json = null; try { json = JSON.parse(text); } catch { }
     return { status: r.status, json };
   }
@@ -306,7 +351,7 @@ export async function runRealtime(args) {
   let adminCookie = '';
   async function metric(name, tags = {}) {
     const q = Object.entries(tags).map(([k, v]) => `tag=${encodeURIComponent(`${k}:${v}`)}`).join('&');
-    const r = await fetch(`${BASE}/actuator/metrics/${name}${q ? '?' + q : ''}`, { headers: { Cookie: adminCookie } }).catch(() => null);
+    const r = await fetch(`${metricBase()}/actuator/metrics/${name}${q ? '?' + q : ''}`, { headers: { Cookie: adminCookie } }).catch(() => null);
     if (!r || !r.ok) { await r?.text().catch(() => { }); return null; }
     const j = await r.json();
     const out = { tags: j.availableTags ?? [] };
@@ -316,7 +361,7 @@ export async function runRealtime(args) {
   const TICK_GAMES = ['island', 'soccer', 'survival', 'kart', 'duckboat', 'racing', 'coop', 'poker', 'roulette'];
   const watchGames = ['island', ...ROOMS.map((r) => r.game)];
   async function sample() {
-    const s = { at: Date.now(), lagP99: {}, timeP99: {} };
+    const s = { at: Date.now(), srv: switched ? 2 : 1, lagP99: {}, timeP99: {} };
     await Promise.all([
       ...watchGames.map(async (g) => {
         s.lagP99[g] = (await metric('tick.lag.percentile', { game: g, phi: '0.99' }))?.VALUE;
@@ -351,17 +396,28 @@ export async function runRealtime(args) {
 
   // ---------- 실행 ----------
   console.log(`[${LABEL}] scenario=${SCEN} base=${BASE} users=${USERS} duration=${DURATION_S}s moving=${MOVING} spread=${SPREAD} proto=${PROTO} rooms=${JSON.stringify(ROOMS)} slow=${SLOW} silent=${SCEN === 'F' ? SILENT_S : 0}s`);
-  const islandUsers = await loginAll(USERS, 'r');
+  const islandUsers = SCEN === 'E' ? [] : await loginAll(USERS, 'r');
+  if (SCEN === 'E') islandUsers.push(...await loginAll(1, 'm')); // 지표 읽기 · 종료 요청용 한 명 (봇 아님)
   const roomUsers = ROOMS.length ? await loginAll(ROOMS.reduce((n, r) => n + r.count * 2, 0), 'g') : [];
   const slowUsers = SLOW ? await loginAll(SLOW, 's') : [];
   adminCookie = islandUsers[0]?.cookie ?? '';
   if (!adminCookie) throw new Error('로그인한 봇이 없습니다 (가입 · 로그인 실패)');
+  if (SCEN === 'E' && BASE2) switched = true; // 둘째 서버는 아직 놀고 있음 → 그쪽 누적값을 '전' 으로
   const before = await snapshotCounts();
+  switched = false;
 
   const begin = Date.now();
   stopAt = begin + DURATION_S * 1000;
-  const walkers = Math.round(islandUsers.length * MOVING);
-  const bots = islandUsers.map((u, k) => {
+  const walkers = Math.round((SCEN === 'E' ? USERS : islandUsers.length) * MOVING);
+  const metricsUser = SCEN === 'E' ? islandUsers.pop() : null;
+  const bots = SCEN === 'E' ? Array.from({ length: USERS }, (_, k) => sleep(k * BURST_S * 1000 / USERS).then(async () => {
+    const enterAt = Date.now();
+    let u; try { u = await login(k, 'e'); } catch { return null; }
+    u.enterAt = enterAt;
+    islandUsers.push(u);
+    await enterApis(u);
+    return islandBot(u, { walker: k < walkers, silent: false, v2: PROTO === 'v2' || (PROTO === 'mixed' && k % 2 === 0) });
+  })) : islandUsers.map((u, k) => {
     const silent = SCEN === 'F' && k % 2 === 1;
     const v2 = PROTO === 'v2' || (PROTO === 'mixed' && k % 2 === 0);
     return sleep(k * 20).then(() => islandBot(u, { walker: k < walkers, silent, v2 }));
@@ -372,10 +428,21 @@ export async function runRealtime(args) {
   for (const r of ROOMS) for (let k = 0; k < r.count; k++) { pairs.push(roomPair(r.game, roomUsers[gi], roomUsers[gi + 1])); gi += 2; }
 
   // 모두 들어온 뒤 WARMUP 초부터 정상 구간
-  const joinBy = begin + islandUsers.length * 20 + 3000;
+  const joinBy = SCEN === 'E' ? begin + BURST_S * 1000 + 3000 : begin + islandUsers.length * 20 + 3000;
   measureFrom = Math.max(joinBy, begin + WARMUP_S * 1000);
   silentUntil = SCEN === 'F' ? measureFrom + SILENT_S * 1000 : 0;
-  const normalBots = SCEN === 'F' ? islandUsers.length - Math.floor(islandUsers.length / 2) : islandUsers.length;
+  const normalBots = SCEN === 'F' ? islandUsers.length - Math.floor(islandUsers.length / 2) : SCEN === 'E' ? USERS : islandUsers.length;
+  // 배포 전환 흉내: 첫 서버 정상 종료 → 섬이 모두에게 {t:reconnect}
+  const switcher = SCEN === 'E' && BASE2 ? (async () => {
+    await sleep(SWITCH_AT_S * 1000);
+    if (!running()) return;
+    const token = await csrf(metricsUser.cookie);
+    const r = await fetch(BASE + '/actuator/shutdown', { method: 'POST', headers: { Cookie: metricsUser.cookie, 'Content-Type': 'application/json', ...token } })
+      .catch((e) => ({ status: 0, text: async () => String(e) }));
+    c.e.shutdown = { status: r.status, body: (await r.text()).slice(0, 200), atMs: Date.now() - begin };
+    switched = true;
+    console.log(`[${LABEL}] 첫 서버 종료 요청 ${r.status} (${c.e.shutdown.atMs}ms)`);
+  })() : Promise.resolve();
 
   const samples = [];
   let sampling = true;
@@ -391,14 +458,15 @@ export async function runRealtime(args) {
     }
   })();
 
-  await Promise.all([...bots, ...slow, ...pairs]);
+  await Promise.all([...bots, ...slow, ...pairs, switcher]);
   sampling = false;
   await sampler;
   const after = await snapshotCounts();
   const elapsed = (Date.now() - begin) / 1000;
 
   // 정상 구간 (measureFrom ~ 끝 직전) 표본만
-  const steady = samples.filter((s) => s.at >= measureFrom && s.at <= stopAt);
+  let steady = samples.filter((s) => s.at >= measureFrom && s.at <= stopAt);
+  if (SCEN === 'E' && switched) steady = steady.filter((s) => s.srv === 2 && s.at >= begin + SWITCH_AT_S * 1000 + 10000); // 새 서버로 옮긴 뒤
   const first = steady[0], last = steady[steady.length - 1];
   const ms = (v) => (v == null ? null : +(v * 1000).toFixed(1));
   const max = (a) => (a.length ? Math.max(...a) : null);
@@ -455,6 +523,24 @@ export async function runRealtime(args) {
       leaveSeen: c.leaveSeen, leaveUniqueIds: c.leaveIds.size, joinSeenAfterStart: c.joinSeen,
       slow: c.slow, rooms: c.rooms,
     },
+    api: apiSummary(apiLat),
+    burst: SCEN === 'E' ? {
+      burstS: BURST_S, base2: BASE2, switchAtS: BASE2 ? SWITCH_AT_S : null, shutdown: c.e.shutdown ?? null,
+      entered: c.e.enterMs.length, enterMs: msStats(c.e.enterMs),
+      // 폭주 ~ 종료 요청 전 첫 서버의 섬 tick · CPU (표본 최대)
+      firstServer: (() => {
+        const ss = samples.filter((x) => x.srv === 1);
+        const lag = ss.map((x) => x.lagP99.island).filter((v) => v != null);
+        const tt = ss.map((x) => x.timeP99.island).filter((v) => v != null);
+        const cpu = ss.map((x) => x.cpu).filter((v) => v != null);
+        return {
+          lagP99MaxMs: lag.length ? +(Math.max(...lag) * 1000).toFixed(1) : null, timeP99MaxMs: tt.length ? +(Math.max(...tt) * 1000).toFixed(1) : null,
+          cpuMaxPct: cpu.length ? +(Math.max(...cpu) * 100).toFixed(1) : null,
+        };
+      })(),
+      reconnectMsgs: c.e.reconnectMsgs, reconnected: c.e.reconnectMs.length, reconnectMs: msStats(c.e.reconnectMs),
+      movedWithoutMsg: c.e.movedWithoutMsg, joinLoud: c.e.joinLoud, joinQuiet: c.e.joinQuiet, leaveDuringSwitch: c.e.leaveDuringSwitch,
+    } : undefined,
     windows, samples,
   };
   console.log(JSON.stringify({ ...summary, samples: `${samples.length}개 (파일에)`, windows: `${windows.length}개 (파일에)` }, null, 2));
@@ -488,6 +574,25 @@ export function clusterSpot(i) {
   if (spot.r === 0) return [+(rnd() * 300 - 150).toFixed(2), +(rnd() * 300 - 150).toFixed(2)];
   const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * spot.r;
   return [+(spot.x + Math.cos(a) * d).toFixed(2), +(spot.z + Math.sin(a) * d).toFixed(2)];
+}
+
+function msStats(a) {
+  const s = [...a].sort((x, y) => x - y);
+  const q = (p) => (s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : null);
+  return { n: s.length, p50: q(0.5), p95: q(0.95), max: s.length ? s[s.length - 1] : null };
+}
+
+/** 이름별 응답시간 p50 · p95 · p99 · 최대 (ms) + 모두 합친 p95 */
+export function apiSummary(lat) {
+  const q = (a, p) => (a.length ? +a[Math.min(a.length - 1, Math.floor(p * a.length))].toFixed(1) : null);
+  const out = {}; const all = [];
+  for (const [k, v] of Object.entries(lat)) {
+    const a = [...v.ms].sort((x, y) => x - y); all.push(...a);
+    out[k] = { n: a.length, fail: v.fail, p50: q(a, 0.5), p95: q(a, 0.95), p99: q(a, 0.99), max: a.length ? +a[a.length - 1].toFixed(1) : null };
+  }
+  all.sort((x, y) => x - y);
+  out['(전체)'] = { n: all.length, fail: Object.values(lat).reduce((n, v) => n + v.fail, 0), p50: q(all, 0.5), p95: q(all, 0.95), p99: q(all, 0.99), max: all.length ? +all[all.length - 1].toFixed(1) : null };
+  return out;
 }
 
 function parseRooms(spec) {
