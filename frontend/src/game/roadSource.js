@@ -16,6 +16,7 @@ import { PORTAL_H, RAMP_SAMPLES } from './railPlan.js';
 import { deadEnds, terminiOf, nearOnLine, HAIRPIN_DEG, SHORT_FOUR, wavy, linkTurns, junctionClusters, endGroups, hairpins, shortFourLane } from './roadQuality.js';
 import { simplify, rasterizeRoad, segDist } from './roadData.js';
 import { RESIDENCE_LANES, RESIDENCES, residenceLotBounds } from '../data/residences.js';
+import { inRoadCut } from '../data/roadCuts.js';
 import { ROSE_TUNNEL } from '../data/roseTunnel.js';
 
 // 원본이 바뀌었는지 알아보는 지문 (FNV-1a, 원본 JSON 문자열)
@@ -53,7 +54,10 @@ function densify(pts) {
 const RESIDENCE_SITE = new Uint8Array(NX * NZ);
 for (const b of RESIDENCES) { const r = residenceLotBounds(b); for (let z = Math.floor(r.z0 + HZ); z < Math.ceil(r.z1 + HZ); z++) for (let x = Math.floor(r.x0 + HX); x < Math.ceil(r.x1 + HX); x++) if (x >= 0 && z >= 0 && x < NX && z < NZ) RESIDENCE_SITE[z * NX + x] = 1; }
 const RESIDENCE_BLOCK_PAD = 2; // 단지 블록: 건물·앞마당 둘레 이만큼 (칸)
-export const siteAt = (map, k) => map.zone[k] === ZN.LANDMARK || (map.zone[k] === ZN.PARK && map.tile[k] !== T.ROAD) || RESIDENCE_SITE[k] === 1;
+// 차도를 내지 않는 구역 (src/data/roadCuts.js): 부지처럼 다룸
+const ROAD_CUT = new Uint8Array(NX * NZ);
+for (let k = 0; k < NX * NZ; k++) if (inRoadCut((k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ)) ROAD_CUT[k] = 1;
+export const siteAt = (map, k) => map.zone[k] === ZN.LANDMARK || (map.zone[k] === ZN.PARK && map.tile[k] !== T.ROAD) || RESIDENCE_SITE[k] === 1 || ROAD_CUT[k] === 1;
 
 // 실제 도로가 지나갈 수 있는 칸인지 (없으면 그 자리에서 끊음). why: 끊은 까닭 (보고용)
 export function roadCellBlocked(map, tx, tz) {
@@ -491,6 +495,14 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   // 강변북로·올림픽대로: 옛 강변 전용 띠(map.express · 강에서 2~3칸) 조각마다 가운데 선 → 2차선 도로
   //  한강 다리 차도와 만나는 곳에서 끊어 T자로 붙임 (다리 진입로가 강변도로를 가로지르는 교차로)
   if (!trunkOnly) for (const r of riversideRoads(map, roads.filter((o) => o.kind === 'bridge'), roads.filter((o) => o.kind !== 'bridge'))) push(r);
+  // 강변도로가 다리 끝 노드로 들어오면 그 다리 끝 연결로는 할 일이 없음 (강변도로와 나란히 먼 동네 길까지 가던 것 · 성수대교 북쪽 끝)
+  if (!trunkOnly) {
+    const riverEnds = new Set(roads.filter((r) => r.riverside).flatMap((r) => [key(r.points[0]), key(r.points.at(-1))]));
+    for (let i = roads.length - 1; i >= 0; i--) {
+      const r = roads[i];
+      if (r.kind === 'connector' && /대교 [남북]쪽 끝\)$/.test(r.name) && [r.points[0], r.points.at(-1)].some((p) => riverEnds.has(key(p)))) { report.bridgeJoins?.push(`${r.name}: 강변도로가 이어져 뺌`); roads.splice(i, 1); }
+    }
+  }
   // 자르고 꺾은 뒤의 끝점으로 번호·이음 이름을 다시
   roads.forEach((r, i) => { r.points = r.points.map(([x, z]) => [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000]); r.id = i; r.from = key(r.points[0]); r.to = key(r.points.at(-1)); });
   return { roads, report };
@@ -1005,12 +1017,12 @@ export function riversideRoads(map, bridges = [], others = []) {
     const t = ((c[0] - p[0]) * (d[1] - c[1]) - (c[1] - p[1]) * (d[0] - c[0])) / den, u = ((c[0] - p[0]) * (q[1] - p[1]) - (c[1] - p[1]) * (q[0] - p[0])) / den;
     return t > 0 && t < 1 && u > 0 && u < 1 ? t : null;
   };
-  const clearLine = (a, b) => densify([a, b]).every(([x, z]) => { const [tx, tz] = tileOf(x, z); if (tx < 0 || tz < 0 || tx >= NX || tz >= NZ) return false; const k = tz * NX + tx; return (map.tile[k] !== T.WATER || map.wk[k] === WK.STREAM) && !siteAt(map, k) && !map.transport?.railReserve?.[k] && !(map.tile[k] === T.BRIDGE && map.bkind[k] === 1); }); // 지천은 작은 다리로 건넘
+  const clearLine = (a, b, parkOk = false) => densify([a, b]).every(([x, z]) => { const [tx, tz] = tileOf(x, z); if (tx < 0 || tz < 0 || tx >= NX || tz >= NZ) return false; const k = tz * NX + tx; return (map.tile[k] !== T.WATER || map.wk[k] === WK.STREAM) && (!siteAt(map, k) || (parkOk && map.hanParkOf?.[k] >= 0)) && !map.transport?.railReserve?.[k] && (parkOk || !(map.tile[k] === T.BRIDGE && map.bkind[k] === 1)); }); // 지천은 작은 다리로 건넘 · parkOk: 다리 끝 노드로 가는 선 (한강공원 가장자리·그 다리 진입로 칸을 스쳐도 됨)
   // 끝 p 를 이을 일반 도로 위 가장 가까운 점 (없으면 null)
   const attach = (p) => {
     // 끝 가까이 다리 끝 노드가 있으면 그 노드로 (다른 띠 조각과도 같은 노드에서 이어짐)
     let node = null;
-    for (const b of bridges) for (const e of [b.points[0], b.points.at(-1)]) { const d = Math.hypot(e[0] - p[0], e[1] - p[1]); if (d > 0.05 && d <= RIVERSIDE_NODE_R && clearLine(p, e) && (!node || d < node.d)) node = { d, e }; }
+    for (const b of bridges) for (const e of [b.points[0], b.points.at(-1)]) { const d = Math.hypot(e[0] - p[0], e[1] - p[1]); if (d > 0.05 && d <= RIVERSIDE_NODE_R && clearLine(p, e, true) && (!node || d < node.d)) node = { d, e }; } // 다리 끝 노드까지는 한강공원 가장자리를 스쳐도 됨
     if (node) return node.e;
     let best = null;
     const bridgeEnds = bridges.flatMap((b) => [b.points[0], b.points.at(-1)]);
