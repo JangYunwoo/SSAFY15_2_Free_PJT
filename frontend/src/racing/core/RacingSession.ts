@@ -77,7 +77,12 @@ export interface RacingSessionOptions {
   items?: boolean;
   /** 아이템 순서 시드. */
   itemSeed?: number;
+  /** 레이스 순간 (섬 주민과 같이 달리기의 한마디 훅): 초록불 · 선두가 바뀜. 결승은 `onFinish`. */
+  onRaceEvent?: (e: RaceEvent) => void;
 }
+
+/** 레이스 순간: start 초록불 · lead 선두가 바뀜 (leader 새 선두 이름 · player 내가 선두). */
+export type RaceEvent = { kind: 'start' } | { kind: 'lead'; leader: string; player: boolean };
 
 /** 멀티 방 출발 자리 하나. */
 export interface GridSlot {
@@ -85,6 +90,8 @@ export interface GridSlot {
   carId: string;
   stats?: Stats | null;
   driver: 'me' | 'ai' | 'remote';
+  /** 차 색 (섬 주민 차는 그 주민 색). */
+  livery?: Livery | null;
 }
 
 /** 한 판 결과 (레이싱 센터 결과 화면 · 나중에 기록 서버). */
@@ -169,6 +176,9 @@ export class RacingSession {
   private readonly resizeObserver: ResizeObserver;
   private disposed = false;
   private finishReported = false;
+  /** onRaceEvent: 지난 프레임 레이스 상태 · 선두. */
+  private lastState: string | null = null;
+  private lastLeader: Racer | null = null;
   private readonly _camDir = new THREE.Vector3();
   private readonly _fwd = new THREE.Vector3();
   private readonly _quat = new THREE.Quaternion();
@@ -242,7 +252,7 @@ export class RacingSession {
           continue;
         }
         const g = grid?.[slot];
-        const def = g ? customCar(findCar(g.carId), g.stats ?? null) : rivals[k++];
+        const def = g ? customCar(findCar(g.carId), g.stats ?? null, g.livery ?? null) : rivals[k++];
         const v = new Vehicle(physics, def.physics, def.createVisual(undefined, def.id === car.id ? 1 : 0), track.gridPose(slot), def.gearbox);
         this.scene.add(v.object3D);
         this.vehicles.push(v);
@@ -425,6 +435,22 @@ export class RacingSession {
     };
   }
 
+  /** HUD 가운데 잠깐 뜨는 글 (섬 주민 한마디). */
+  toast(text: string): void {
+    if (!this.disposed) this.hud.toast(text);
+  }
+
+  /** 초록불 · 선두 바뀜을 한 번씩 알린다 (onRaceEvent). */
+  private watchRace(emit: (e: RaceEvent) => void): void {
+    const race = this.race!;
+    if (this.lastState === 'countdown' && race.state === 'racing') emit({ kind: 'start' });
+    this.lastState = race.state;
+    if (race.state !== 'racing') return;
+    const leader = race.standings()[0];
+    if (this.lastLeader && leader !== this.lastLeader) emit({ kind: 'lead', leader: leader.name, player: leader.isPlayer });
+    this.lastLeader = leader;
+  }
+
   /** Everything the session made: loop, listeners, audio, DOM, GPU resources, physics world. */
   dispose(): void {
     if (this.disposed) return;
@@ -532,6 +558,7 @@ export class RacingSession {
     if (this.race) {
       this.recoverAI(dt);
       this.race.update(dt);
+      if (this.opts.onRaceEvent) this.watchRace(this.opts.onRaceEvent);
       if (this.race.state === 'finished' && !this.finishReported) {
         this.finishReported = true;
         this.opts.onFinish?.(this.result());

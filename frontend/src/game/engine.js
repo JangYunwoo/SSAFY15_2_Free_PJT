@@ -56,6 +56,7 @@ import { NpcLife, lifeSpot } from './npcLife.js';
 import { NpcMutter } from './npcMutter.js';
 import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
 import { npcApi } from '../api/npcApi.js';
+import { NpcPlay, PLAYABLE } from './npcPlay.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
 import { equipMyVehicle, equipDrawnCar, setMyVehicleAppearance, showTemplateWheels, DEFAULT_BODY_COLOR } from './myVehicle.js';
 import { equipChassis } from './vehicleChassis.js';
@@ -589,7 +590,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   // ---------- 레이싱 센터 (레이싱 리그 1단계) ----------
   //  섬 렌더 · 섬 HUD 를 멈추고 전체 화면 레이싱 (src/racing, lazy chunk). 센터가 렌더러를 따로 만들고 나올 때 전부 정리 → 섬 복원
   let racing = null; // 들어가 있는 동안 RacingCenter (불러오는 중엔 true)
-  function enterRacing(entry) {
+  //  companion: 섬 주민과 같이 달리기 (NPC 7단계) — 메뉴 없이 바로 그 주민과 한 판, 끝나면 섬으로
+  function enterRacing(entry, companion) {
     if (racing) return;
     keys.clear(); closeDialog(); hideHint();
     miniEntry = entry; racing = true;
@@ -599,7 +601,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (racing !== true) return;
         setMode('racing');
         canvas.style.visibility = 'hidden'; // 섬 캔버스는 그리지 않음 (frame 이 racing 모드는 건너뜀)
-        racing = openRacingCenter(document.body, { member: () => save.member && save.authenticated, onExit: () => { racing = null; canvas.style.visibility = ''; backToIsland(); } });
+        racing = openRacingCenter(document.body, { member: () => save.member && save.authenticated, companion, onExit: () => { racing = null; canvas.style.visibility = ''; backToIsland(); } });
       } catch (e) {
         racing = null;
         throw e;
@@ -828,6 +830,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     return `${String(Math.floor(gameMinutes / 60)).padStart(2, '0')}:${String(Math.floor(gameMinutes % 60)).padStart(2, '0')}`;
   }
   // 주민 대답(말 · 버튼 공통)을 대화창에: 감정 · 한 글자씩(목소리에 맞춰) · 제안 버튼 · 마무리(end)면 다 보여 준 뒤 창 닫기
+  // 같이 놀기 (NPC 7단계, 설계 12장): 수락 대사를 잠깐 보여 준 뒤 대화창을 닫고 레이싱 센터에서 그 주민과 한 판 (지금 자리로 돌아옴)
+  const PLAY_ENTER_MS = 2200;
+  function playWithNpc(d, game) {
+    if (!PLAYABLE.includes(game)) return;
+    const def = d.talk.def;
+    const play = new NpcPlay({ code: def.code, game, send: npcApi.play, say: (text) => { if (racing && racing !== true) racing.say(text); } });
+    setTimeout(() => {
+      if (dialog === d) closeDialog();
+      if (mode !== 'world' || racing) { void play.on({ kind: 'quit' }); return; }
+      enterRacing({ game: 'racing', ret: [player.position.x, player.position.z] }, { name: def.name, color: def.tag, onEvent: (e) => play.on(e) });
+    }, PLAY_ENTER_MS);
+  }
   function showNpcReply(d, r) {
     d.thinking = false;
     d.name = `${d.baseName} ${EMOTION_ICON[r?.emotion] || ''}`.trim();
@@ -2502,6 +2516,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 섬 알림(나에게만)보다 HTTP 대답이 먼저 올 수 있음 (seq 로 한 번만)
       if (r.ok && r.seq) llmNpcs.get(d.talk.def.code)?.npc.command({ act: r.walk, place: r.place, follow: r.followId, seq: r.seq, from: net.me });
       if (r.ok && r.walk === 'ride') rideWithMe(r.place, d.baseName);
+      if (r.ok && r.action === 'play') playWithNpc(d, b.game);
       if (dialog !== d) return;
       showNpcReply(d, r);
     },

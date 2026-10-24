@@ -13,7 +13,9 @@
     {"text": "어젯밤에 천둥이 쳐서 잠을 설쳤어. 그래도 광장은 한 바퀴 다 돌았지.", "emotion": "sad"}
   ], "polish": "allow", "ex": {"player": "민서", "context": "3번째 만남 · 마지막 대화 어제", "memory": ""}},
   {"id": "rangi.today.1", "kind": "reply", "topic": "today", "says": ["오늘은 뭐 하면서 지냈어?", "오늘 뭐 했어?"], "keys": ["오늘뭐했", "하면서지냈", "하루어땠", "오늘어땠", "뭐했어"], "replies": [
-    {"text": "아침에 광장 한 바퀴 돌면서 밤새 별일 없었나 살폈어. 다행히 오늘은 조용했어.", "emotion": "neutral"}
+    {"text": "아침에 광장 한 바퀴 돌면서 밤새 별일 없었나 살폈어. 다행히 오늘은 조용했어.", "emotion": "neutral"},
+    {"text": "아까 누구랑 카트를 탔는데 내가 이겼어! 아직도 신나.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 누구랑 카트를 탔는데 졌어. 다음엔 꼭 이길 거야.", "emotion": "sad", "when": {"played": ["lost"]}}
   ], "polish": "allow", "ex": {"player": "민서", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
   {"id": "rangi.cold.1", "kind": "reply", "topic": "cold", "says": ["으 추워", "추워"], "keys": ["추워", "춥다", "추운", "쌀쌀"], "replies": [
     {"text": "바람 불 땐 담장 쪽이 훨씬 덜 추워. 이쪽으로 와서 좀 서 있어.", "emotion": "neutral"}

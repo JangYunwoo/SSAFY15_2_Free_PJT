@@ -27,7 +27,8 @@ final class NpcScene {
     private static final String[] WEEK = {"월", "화", "수", "목", "금", "토", "일"};
 
     /** owner: 같이 다닌 플레이어 (그 사람 화면에서만 주민이 명소에 가 있다, D10) */
-    record Event(Instant at, String text, String place, java.util.UUID owner) {
+    /** played: 같이 놀이 결과 (won · lost, 주민 쪽에서 본 결과), 놀이가 아니면 null */
+    record Event(Instant at, String text, String place, java.util.UUID owner, String played) {
     }
 
     private final Map<String, Deque<Event>> events = new ConcurrentHashMap<>();
@@ -38,6 +39,8 @@ final class NpcScene {
             case "go_to" -> "누군가와 " + NpcPersonas.PLACES.getOrDefault(place, place) + "에 다녀왔음";
             case "ride" -> "누군가의 차를 타고 " + NpcPersonas.PLACES.getOrDefault(place, place) + "에 다녀왔음";
             case "follow" -> "누군가를 따라 잠깐 산책했음";
+            case "play_won" -> "누군가와 " + played(place) + " 이겼음";
+            case "play_lost" -> "누군가와 " + played(place) + " 졌음";
             case "go_home" -> "자리로 돌아왔음";
             default -> null;
         };
@@ -46,11 +49,38 @@ final class NpcScene {
         }
         Deque<Event> q = events.computeIfAbsent(npcCode, k -> new ArrayDeque<>());
         synchronized (q) {
-            q.addLast(new Event(now, text, "go_to".equals(action) || "ride".equals(action) ? place : null, owner));
+            q.addLast(new Event(now, text, "go_to".equals(action) || "ride".equals(action) ? place : null, owner,
+                    action.startsWith("play_") ? action.substring(5) : null));
             while (q.size() > KEEP) {
                 q.removeFirst();
             }
         }
+    }
+
+    /**
+     * 오늘(서울 날짜) 마지막으로 한 같이 놀이 결과 (won · lost), 없으면 null — 쉬는 모드 노트 {@code when.played} 로 "아까 카트 탔어" (설계 12장).
+     * 누구와 했는지는 남기지 않는다 (다른 주민에게도 말할 수 있으므로)
+     */
+    String playedToday(String npcCode, Instant now) {
+        Deque<Event> q = events.get(npcCode);
+        if (q == null) {
+            return null;
+        }
+        java.time.LocalDate today = now.atZone(SEOUL).toLocalDate();
+        synchronized (q) {
+            for (java.util.Iterator<Event> it = q.descendingIterator(); it.hasNext(); ) {
+                Event e = it.next();
+                if (e.played() != null && e.at().atZone(SEOUL).toLocalDate().equals(today)) {
+                    return e.played();
+                }
+            }
+        }
+        return null;
+    }
+
+    /** "카트 타서" · "야구 해서" */
+    private static String played(String game) {
+        return NpcIntent.GAME_NAMES.getOrDefault(game, game) + ("kart".equals(game) ? " 타서" : " 해서");
     }
 
     /** 기분 태그 → 말 (calm 은 말하지 않음) */

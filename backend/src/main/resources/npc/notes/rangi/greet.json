@@ -28,6 +28,7 @@
     {"text": "어, 안녕! 오늘도 광장 구경 왔어?", "emotion": "happy"},
     {"text": "안녕. 마침 한 바퀴 돌고 쉬던 참이었어.", "emotion": "neutral"},
     {"text": "왔구나! 오늘 광장은 조용한 편이야.", "emotion": "happy"},
+    {"text": "안녕! 나 아까 카트 타고 왔어, 아직도 손이 얼얼해.", "emotion": "happy", "when": {"played": ["won", "lost"]}},
     {"text": "어, 안녕! 이른 시간인데 벌써 나왔네, 나는 지금 순찰 중이야.", "emotion": "happy", "when": {"time": ["dawn", "morning"]}},
     {"text": "안녕! 불빛 켜졌어, 같이 구경할래?", "emotion": "happy", "when": {"doing": ["watch_lights"]}},
     {"text": "으음, 안녕… 이 밤에 웬일이야?", "emotion": "surprised", "when": {"doing": ["sleep"]}},

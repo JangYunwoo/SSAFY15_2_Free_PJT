@@ -56,7 +56,25 @@ export interface RacingCenterOptions {
   onExit: () => void;
   /** 로그인한 회원인지 (기록 · 차고 분배를 서버에). 없으면 손님. */
   member?: () => boolean;
+  /** 섬 주민과 같이 달리기 (NPC 7단계): 메뉴 없이 바로 그 주민과 한 판, 끝나면 섬으로. */
+  companion?: CompanionRace;
 }
+
+/**
+ * 섬 주민과 같이 달리기 (설계 npc-life-companion 12장): 실버 카트 · 첫 실버 맵 · 2랩 · 주민 = AI 차 한 대 (주민 이름 · 색).
+ * 기록 · 보상 · 랭크 없음. 순간마다 `onEvent` → 섬이 서버에 알려 주민 한마디를 받아 `say` 로 띄운다.
+ */
+export interface CompanionRace {
+  /** 주민 이름 (출발 자리 · 순위표). */
+  name: string;
+  /** 주민 차 색 (#rrggbb, 이름표 색). */
+  color?: string;
+  laps?: number;
+  onEvent: (e: CompanionEvent) => void;
+}
+
+/** start 초록불 · lead 선두가 바뀜 (npcAhead 주민이 선두) · finish 내가 결승 (npcWon 주민이 이김) · quit 결승 전에 나감. */
+export type CompanionEvent = { kind: 'start' } | { kind: 'lead'; npcAhead: boolean } | { kind: 'finish'; npcWon: boolean } | { kind: 'quit' };
 
 /** 이번 판 기록 상태 (결과 화면 한 줄). */
 interface RaceRecord {
@@ -164,6 +182,10 @@ export class RacingCenter {
   private netRace = false;
   /** RP 가 바뀐 랭크방 (홈 RP 를 한 번 새로). */
   private rankedRoomSeen: string | null = null;
+  /** 같이 달리는 주민의 마지막 한마디 (결과 화면). */
+  private companionLine = '';
+  /** 같이 달리기를 끝냄 (quit 을 한 번만). */
+  private companionEnded = false;
 
   constructor(
     private readonly container: HTMLElement,
@@ -180,6 +202,91 @@ export class RacingCenter {
     window.addEventListener('keydown', this.onKeyDown);
     this.show('home');
     if (this.member()) { void this.loadServerBuilds(); void this.loadProfile(); void this.loadNewGifts(); }
+    if (opts.companion) void this.startCompanionRace(opts.companion);
+  }
+
+  // --- 섬 주민과 같이 달리기 (NPC 7단계) ---------------------------------------
+
+  /** 메뉴 없이 바로: 실버 카트(내 실버 차가 있으면 그 차) · 주민은 앞자리 AI. */
+  private async startCompanionRace(c: CompanionRace): Promise<void> {
+    this.endSession();
+    this.result = null;
+    this.record = null;
+    this.finished = false;
+    this.show('loading');
+    const token = ++this.loadToken;
+    const s = this.selection;
+    const silver = tierCars('silver');
+    const mine = s.tier === 'silver' && silver.some((x) => x.id === s.carId);
+    const color = /^#[0-9a-f]{6}$/i.test(c.color ?? '') ? parseInt(c.color!.slice(1), 16) : null;
+    try {
+      const { RacingSession } = await import('../core/RacingSession');
+      if (token !== this.loadToken) return;
+      const session = await RacingSession.create(this.container, {
+        trackId: tierTracks('silver')[0].id,
+        carId: mine ? s.carId : silver[0].id,
+        tier: 'silver',
+        stats: mine ? this.currentStats() : null,
+        livery: mine ? s.drawn?.livery ?? null : null,
+        laps: c.laps ?? 2,
+        quality: s.quality,
+        grid: [
+          { name: c.name, carId: silver[0].id, driver: 'ai', livery: color === null ? null : { color, accent: 0xffffff } },
+          { name: '나', carId: mine ? s.carId : silver[0].id, driver: 'me' },
+        ],
+        onRaceEvent: (e) => {
+          if (session === this.session) c.onEvent(e.kind === 'start' ? { kind: 'start' } : { kind: 'lead', npcAhead: !e.player });
+        },
+        onExit: () => { if (session === this.session) this.endCompanion(); },
+        onFinish: (r) => {
+          if (session !== this.session) return;
+          this.result = r;
+          this.finished = true;
+          c.onEvent({ kind: 'finish', npcWon: r.position !== 1 });
+          this.show('result');
+        },
+      });
+      if (token !== this.loadToken) { session.dispose(); return; }
+      session.root.classList.add('in-center');
+      this.session = session;
+      await session.prepare();
+      if (token !== this.loadToken) return;
+      session.start();
+      this.show('race');
+    } catch (err) {
+      if (token !== this.loadToken) return;
+      console.error(err);
+      this.endSession();
+      this.root.querySelector('.rc-body')!.innerHTML = `<p class="rc-loading error">레이싱을 시작하지 못했어요: ${esc(err instanceof Error ? err.message : String(err))}</p>
+        <div class="rc-actions"><button type="button" class="rc-start" data-act="island">섬으로 돌아가기</button></div>`;
+    }
+  }
+
+  /** 같이 달리던 주민 한마디: 레이스 중엔 HUD 가운데, 결과 화면이면 결과 아래. */
+  say(text: string): void {
+    const c = this.opts.companion;
+    if (!text || this.closed || !c) return;
+    this.companionLine = text;
+    if (this.screen === 'result') this.show('result');
+    else this.session?.toast(`${c.name}: ${text}`);
+  }
+
+  /** 같이 달리기를 끝내고 섬으로 (결승 전이면 quit). */
+  private endCompanion(): void {
+    if (!this.finished && !this.companionEnded) this.opts.companion?.onEvent({ kind: 'quit' });
+    this.companionEnded = true;
+    this.close();
+    this.opts.onExit();
+  }
+
+  private companionResultBody(c: CompanionRace): string {
+    const r = this.result;
+    const head = `<p class="rc-place">${r?.position === 1 ? `${esc(c.name)}을(를) 이겼어요!` : `${esc(c.name)}에게 졌어요`}</p>`;
+    const rows = r?.rows.length
+      ? `<ol class="rc-standings">${r.rows.map((x, i) => `<li class="${x.isPlayer ? 'me' : ''}"><b>${i + 1}</b> ${esc(x.name)}<span>${x.time}</span></li>`).join('')}</ol>`
+      : '';
+    const line = this.companionLine ? `<p class="rc-lead">${esc(c.name)}: “${esc(this.companionLine)}”</p>` : '';
+    return `${head}${rows}${line}<div class="rc-actions"><button type="button" class="rc-start" data-act="island">섬으로 돌아가기</button></div>`;
   }
 
   /** 홈 랭킹 패널: 내 티어 상위 3명 + 나 (null = 아직). */
@@ -440,6 +547,7 @@ export class RacingCenter {
   }
 
   private resultBody(): string {
+    if (this.opts.companion) return this.companionResultBody(this.opts.companion);
     if (this.netRace) return this.netResultBody();
     if (this.selection.mode === 'ranked') return this.rankedResultBody();
     const r = this.result;
@@ -459,6 +567,7 @@ export class RacingCenter {
     const [act, value] = el.dataset.act!.split(':');
     const s = this.selection;
     if (act === 'back') this.back();
+    else if (act === 'island') this.endCompanion();
     else if (act === 'quick') this.quickStart();
     else if (act === 'go-f1') this.openGrandPrix();
     else if (act === 'go-mode') this.show('mode');
@@ -525,6 +634,7 @@ export class RacingCenter {
   };
 
   private back(): void {
+    if (this.opts.companion) { this.endCompanion(); return; } // 같이 달리기는 메뉴가 없다 → 섬으로
     if (this.screen === 'home') { this.close(); this.opts.onExit(); return; }
     if (this.screen === 'lobby' || (this.screen === 'result' && this.netRace)) { void this.leaveRoom(); return; }
     if (this.screen === 'loading') { this.loadToken++; this.endSession(); this.show('settings'); return; }

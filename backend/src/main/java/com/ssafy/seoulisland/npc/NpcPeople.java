@@ -83,11 +83,16 @@ final class NpcPeople {
      * @param base     성격의 바탕 기분 (설계 4-3, 칸의 mood 를 더해 −0.3 ~ +0.3)
      * @param restless 섬 날짜마다 잠을 설칠 확률 (씨앗 난수, 그날 바탕 기분 −0.1)
      * @param energy   기운 곡선 [[섬 시각(시), 기운 0~1] …] — 사이는 직선으로 잇고 24시에서 0시로 돈다
+     * @param play     같이 할 수 있는 놀이 id ({@link NpcIntent#GAMES}, 설계 10-3 PLAY 사전조건). 없는 놀이는 {@code refuse.play_no}
      */
     record Person(String code, String home, String mbti, Axes axes, double timid, double pride, List<String> fears, Tic tic,
-            double base, double restless, List<List<Double>> energy, List<Slot> day, List<Refuse> refuse) {
+            double base, double restless, List<List<Double>> energy, List<Slot> day, List<Refuse> refuse, List<String> play) {
         public List<Refuse> refuse() {
             return refuse == null ? List.of() : refuse;
+        }
+
+        public List<String> play() {
+            return play == null ? List.of() : play;
         }
 
         public List<String> fears() {

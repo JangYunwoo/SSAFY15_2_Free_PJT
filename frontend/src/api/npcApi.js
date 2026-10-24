@@ -25,6 +25,11 @@ export const npcApi = {
   //  walk: npcWalker 가 받는 걷기 (go_to · ride · follow · go_home · end) — 같은 알림이 섬 WebSocket 으로 나에게만도 옴 (seq 로 한 번만)
   act: (code, body) => call('POST', `${npc(code)}/act`, body, undefined, 15000),
 
+  // POST /api/v1/npcs/{code}/play { game, event, won? } → 200 { speech, emotion, ended }
+  //  같이 놀기 한 판의 순간 (start · ahead 주민이 앞섬 · behind 내가 앞지름 · finish(won 주민이 이김) · quit). 한마디는 노트, 없으면 LLM
+  //  finish 면 서버가 주민의 오늘 한 일 · 친밀도 +5 를 남김. 같이 놀고 있지 않으면 빈 speech + ended
+  play: (code, body) => call('POST', `${npc(code)}/play`, body, undefined, 20000),
+
   // GET /api/v1/npcs/plan?day=N → 200 { day, now, holds: { code: until }, linesVersion, days: { N: { rangi: [...] }, N+1: {...} } }
   //  주민 하루 계획표 (설계 5-4, 손님도 받음). 오늘에서 2일 넘게 떨어진 날 400 INVALID_DAY
   plan: (day) => call('GET', `/npcs/plan?day=${encodeURIComponent(day)}`, null, undefined, 10000),

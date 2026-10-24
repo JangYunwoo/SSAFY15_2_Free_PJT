@@ -9,6 +9,7 @@ import java.util.Optional;
  * 수락 · 거절 대사는 노트 {@code accept.*} · {@code refuse.*} ({@code notes/{code}/act.json}), 주민다운 거절 조건은 {@code people/{code}.json} 의 refuse (3단계).
  *
  * <p>{@code walk} 는 화면(npcWalker.js)이 받는 걷기 이름이다: go_to 명소까지 걸어감 · ride 내 차에 탐 · follow 따라감 · go_home 제자리로 · end 손 흔들기.
+ * play 는 섬에서 걷지 않는다 — 누른 사람 화면이 놀이로 들어간다 (섬 알림 없음).
  */
 enum NpcAction {
     /** 명소까지 걸어서 같이 (place 필요) */
@@ -17,8 +18,8 @@ enum NpcAction {
     GO_RIDE("ride", true),
     /** 나를 따라와 (섬에 있어야 함) */
     FOLLOW("follow", true),
-    /** 같이 놀자 (game 필요 · 놀이 봇 연결은 7단계, 지금은 주민다운 말로 미룬다) */
-    PLAY("", true),
+    /** 같이 놀자 (game 필요). 봇이 있는 놀이({@link NpcChatService#PLAYABLE})만 — 화면이 놀이로 들어가고 주민은 그 놀이의 봇 (설계 12장), 나머지는 주민다운 말로 미룬다 */
+    PLAY("play", true),
     /** 동행을 끝내고 제자리로 */
     GO_BACK("go_home", false),
     /** 대화 마무리 */

@@ -29,6 +29,15 @@ class NpcCompanionsTest {
         return new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), name);
     }
 
+    /** 처음 보는 사람 [따라와] 낯가림(refuse.shy, 씨앗 난수)에 안 걸리는 회원 — 무작위 id 라 걸리면 테스트가 가끔 깨졌다 */
+    static PlayerPrincipal shyless(NpcChatService s, String npc) {
+        PlayerPrincipal p = player("에이");
+        while (s.state().refuse(s.state().now(npc), p.playerId(), NpcAction.FOLLOW, "").isPresent()) {
+            p = player("에이");
+        }
+        return p;
+    }
+
     /** 사람마다 받은 알림을 모으는 섬. together: 그 사람과 같이 있는 회원 (차 · 방 · 옆) — radius 0 이면 car 만 */
     static final class Stage implements NpcStage {
         final List<Map<String, Object>> announced = new ArrayList<>();
@@ -174,7 +183,7 @@ class NpcCompanionsTest {
         Stage stage = new Stage();
         FakeMemory memory = new FakeMemory();
         NpcChatService s = service(new FakeLlm(m -> "{}"), true, 100, stage, memory);
-        PlayerPrincipal a = player("에이"), b = player("비");
+        PlayerPrincipal a = shyless(s, "rangi"), b = player("비");
         stage.near.put(a.playerId(), Set.of(b.playerId()));
         assertThat(s.act(a, "rangi", press("follow", null)).ok()).isTrue();
         assertThat(s.companionOf("rangi", b.playerId())).isNotNull();

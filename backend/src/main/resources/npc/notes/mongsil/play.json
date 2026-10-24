@@ -1,0 +1,9 @@
+[
+  {"id": "mongsil.accept.play.1", "kind": "accept", "topic": "accept.play", "replies": [
+    {"text": "{game}라면 한 번 정도는 괜찮지요. 너무 오래는 말고요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "mongsil.refuse.play_no.1", "kind": "refuse", "topic": "refuse.play_no", "replies": [
+    {"text": "아이고, 그런 시끄러운 건 몽실이 체질이 아니에요. 보리차나 한잔 하고 가세요.", "emotion": "neutral"},
+    {"text": "{game} 같은 건 젊은 사람들끼리 하세요. 이 무릎으로는 구경만 할게요.", "emotion": "neutral"}
+  ], "polish": "never"}
+]
