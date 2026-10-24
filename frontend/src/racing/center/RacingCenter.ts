@@ -3,7 +3,7 @@ import './center.css';
 import type * as THREE from 'three';
 import type { RaceResult, RacingSession } from '../core/RacingSession';
 import { QUALITY_OPTIONS, readTier, saveTier, type QualityTier } from '../performance/Quality';
-import { CARS, type CarDefinition } from '../vehicle/cars';
+import { CARS, customCar, findCar, type CarDefinition } from '../vehicle/cars';
 import { tierTracks } from '../world/tracks';
 import { dailyTrackId, kstDate, randomTrackId, TRACK_RULES } from '../world/TrackGenerator';
 import { DIAMOND_ASSISTS, findTier, TIERS, type TierId } from '../tiers';
@@ -15,6 +15,7 @@ import { liveryFromLook, regionAreas, type Livery } from '../vehicle/cars/Livery
 import { drawnArtFromSaved } from '../vehicle/cars/DrawnArt';
 import { racingRoomApi } from '../../api/racingRoomApi.js';
 import { CircuitBackdrop } from './CircuitBackdrop';
+import { CarPreview } from './CarPreview';
 import type { RoomClient, RoomView } from '../net/RoomClient';
 
 /**
@@ -373,6 +374,32 @@ export class RacingCenter {
       <header class="rc-head">${back}<h1>${SCREEN_TITLES[screen]}</h1></header>
       <div class="rc-body">${this.body(screen)}</div>
     </div>`;
+    if (screen === 'garage') this.mountPreview();
+  }
+
+  /** 차고 외형 미리보기 (3D, 화면을 다시 그려도 같은 캔버스를 자리에 다시 꽂음). */
+  private preview: CarPreview | null = null;
+
+  private mountPreview(): void {
+    const slot = this.view.querySelector('.rc-preview-slot');
+    if (!slot) return;
+    const preview = (this.preview ??= new CarPreview());
+    slot.append(preview.canvas);
+    const s = this.selection;
+    const drawn = s.drawn;
+    const look = this.opts.look?.();
+    preview.show(`${s.carId}|${drawn?.id ?? 'default'}|${drawn?.model ? 'model' : 'paint'}|${look ? 'me' : ''}`, async () => {
+      const body = drawnBodyOf(drawn?.model ?? null, await mountBodyFn());
+      const def = customCar(findCar(s.carId), null, drawn?.livery ?? null, body);
+      const seated = !!look && (def.spec.body === 'kart' || !!body);
+      const visual = def.createVisual(undefined, 0, seated);
+      if (seated) {
+        const { seatedAvatar, seatDriver } = await import('../core/RacingSession');
+        const avatar = await seatedAvatar(look, def.spec.body === 'kart' ? 1.15 : 1.1);
+        if (avatar) seatDriver(visual as { root: THREE.Object3D; seatPoint?: THREE.Vector3 }, avatar);
+      }
+      return visual;
+    });
   }
 
   /** 레이스 중이면 끝내고, 센터 DOM · 리스너를 전부 정리. */
@@ -383,6 +410,7 @@ export class RacingCenter {
     void this.leaveRoom(true);
     this.endSession();
     this.dropDrawnModel();
+    this.preview?.dispose();
     window.removeEventListener('keydown', this.onKeyDown);
     this.root.remove();
   }
@@ -705,7 +733,7 @@ export class RacingCenter {
     }).join('');
     const why = this.garageWhy.length ? ` — ${this.garageWhy.join(' · ')}` : s.drawn ? ' — 모양 규칙에 맞는 게 없어 균형' : '';
     return `<h2>티어</h2><div class="rc-chips">${TIERS.map((t) => chip(`gtier:${t.id}`, `<i class="rc-swatch" style="background:${t.color}"></i>${t.name}`, t.id === s.tier)).join('')}</div>
-      <h2>외형</h2><div class="rc-grid">${looks}</div>${listNote ? `<p class="rc-note">${listNote}</p>` : ''}
+      <h2>외형</h2><div class="rc-preview-slot" aria-label="고른 외형 미리보기"></div><div class="rc-grid">${looks}</div>${listNote ? `<p class="rc-note">${listNote}</p>` : ''}
       <p class="rc-note">내가 그린 차 모양 그대로 달려요. 성능은 그린 모양으로 추천(아래에서 바꿀 수 있어요) · 부딪히는 크기 · 무게는 클래스 기본.</p>
       <h2>스탯 (합계 ${total} · 한 스탯 ${min}~${max})</h2>${bars}
       <p class="rc-note">${build?.source === 'manual' ? '직접 조정한 분배' : '추천 분배'}${why} · 끝까지 올려도 ±8% 라 실력이 더 커요. 이 티어 × 이 차에 저장돼요.</p>

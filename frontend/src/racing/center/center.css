@@ -271,3 +271,8 @@
 .racing-root.racing-center[data-class='diamond'] .rc-bg-road { stroke: rgba(255, 255, 255, 0.16); }
 .racing-root.racing-center[data-class='diamond'] .rc-bg-name { background: rgba(27, 27, 36, 0.85); }
 .racing-root.racing-center[data-class='platinum'] .rc-bg-road, .racing-root.racing-center[data-class='diamond'] .rc-bg-road { stroke-width: 14; }
+
+/* 차고 외형 미리보기 (CarPreview) */
+.racing-center .rc-preview-slot { margin: 0 0 12px; height: 200px; border-radius: 20px; overflow: hidden;
+  background: radial-gradient(70% 90% at 50% 100%, var(--rc-panel2), var(--rc-card)); border: 1.5px solid var(--rc-line); }
+.racing-center .rc-preview { display: block; width: 100%; height: 100%; }

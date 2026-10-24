@@ -758,7 +758,7 @@ function colorOf(def: CarDefinition): number {
 }
 
 /** 섬 캐릭터를 앉은 자세로 (다리 · 팔 앞으로 = 핸들 잡기). 캐릭터는 +Z 를 보고, 차는 -Z 가 앞. */
-async function seatedAvatar(look: unknown, height: number): Promise<THREE.Object3D | null> {
+export async function seatedAvatar(look: unknown, height: number): Promise<THREE.Object3D | null> {
   try {
     const { Avatar } = await import('../../game/character.js');
     const a = new Avatar(look, { height }) as { root: THREE.Object3D; joints: Record<string, THREE.Object3D> };
@@ -782,7 +782,7 @@ async function seatedAvatar(look: unknown, height: number): Promise<THREE.Object
 }
 
 /** 앉은 캐릭터를 차 자리(seatPoint)에. 자리가 없는 차면 안 붙인다. */
-function seatDriver(visual: { root: THREE.Object3D; seatPoint?: THREE.Vector3 }, avatar: THREE.Object3D): void {
+export function seatDriver(visual: { root: THREE.Object3D; seatPoint?: THREE.Vector3 }, avatar: THREE.Object3D): void {
   if (!visual.seatPoint) return;
   avatar.position.copy(visual.seatPoint);
   visual.root.add(avatar);
