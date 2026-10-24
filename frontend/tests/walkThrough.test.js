@@ -138,9 +138,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 샛강 남쪽 이동 · 여의도 넓힘 (항목 7): 잔디 칸 1926 → 1919 · 길가 장식 804 → 807개
   // 탄천을 서쪽으로 꺾어 잠실한강공원을 온전히 · 벚나무 뺌 (항목 8): 잔디 칸 1919 → 1918 · 길가 장식 807 → 815개
   // 공원 정리(입구 연결로 없앰·광나루 옮김): 잔디 칸 1918 → 1916 · 길가 장식 815 → 825개
-  assert.equal(seeded, 1916);
-  assert.equal(props.length, 825);
-  assert.equal((h >>> 0).toString(16), 'ae42306a');
+  // 성수 일대 재배치·뚝섬 메운 땅·광나루 넓힘: 잔디 칸 1916 → 1929 · 길가 장식 825 → 838개
+  assert.equal(seeded, 1929);
+  assert.equal(props.length, 838);
+  assert.equal((h >>> 0).toString(16), 'e88546e5');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)

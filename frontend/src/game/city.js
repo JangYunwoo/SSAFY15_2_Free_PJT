@@ -159,7 +159,7 @@ export function vcMat() {
 }
 
 // ---------- 나무 (잎이 겹겹이 쌓인 둥근 나무, 인스턴싱) ----------
-//  round: 초록 잎 나무 · maple: 벚꽃 나무 · ginkgo: 노란 은행나무 · pine: 길쭉한 잎 다발이 치마처럼 처진 층이 겹겹이 쌓인 침엽수 (동숲 삼나무 느낌)
+//  round: 초록 잎 나무 · maple: 벚꽃 나무 · ginkgo: 노란 은행나무 · poplar: 위로 길쭉한 미루나무 (광나루 강가 줄나무) · pine: 길쭉한 잎 다발이 치마처럼 처진 층이 겹겹이 쌓인 침엽수 (동숲 삼나무 느낌)
 //  잎 덩어리: 둥근 덩어리 몇 개(속은 짙은 색) 표면에 납작한 잎을 비늘처럼 겹쳐 붙임
 //   잎 꼭지는 덩어리 속에 묻히고 끝은 아래로 처지며 살짝 들려서 위 잎이 아래 잎을 덮음
 //   잎마다 색을 조금씩 다르게, 꼭지 쪽은 어둡고 끝은 밝게 → 한 장 한 장 보이는 잎
@@ -167,6 +167,7 @@ const TREE_COLS = {
   round: { core: '#2f7a3c', leaf: ['#3f9a4b', '#4aa856', '#56b660'], top: '#78c86e' },
   maple: { core: '#e48aa6', leaf: ['#ffb2c6', '#ffc4d3', '#f69ab5'], top: '#ffe0e8' },
   ginkgo: { core: '#d49616', leaf: ['#f3bd28', '#ffcd3c', '#e6a91b'], top: '#ffe07a' },
+  poplar: { core: '#2c6b35', leaf: ['#3a8a44', '#45984d', '#52a657'], top: '#6dbb63' },
 };
 const PINE = { core: '#2c5634', leaf: ['#4e8a4b', '#5a9853', '#457f44'], edge: '#78ab63', top: '#6aa25c' };
 const TRUNK = '#b0835a';
@@ -285,6 +286,10 @@ export function treeGeometry(kind) {
   } else {
     // 둥근 나무: 가운데 큰 덩어리 + 아래 양옆·뒤 덩어리 + 위 덩어리 (몽글몽글 갈래진 수관)
     const blossom = kind === 'maple';
+    if (kind === 'poplar') { // 미루나무: 줄기 위로 좁고 높게 쌓인 덩어리 (붓끝처럼 뾰족한 꼭대기)
+      K.crown([[0, 2.0, 0, 0.62, 0.8, 0.62], [0, 3.0, 0, 0.6, 0.85, 0.6], [0, 4.0, 0, 0.5, 0.8, 0.5], [0, 4.85, 0, 0.36, 0.6, 0.36], [0, 5.45, 0, 0.2, 0.4, 0.2]], TREE_COLS.poplar, 0.42, 0.46, 1.3, 5.6);
+      return (treeCache[kind] = K.done());
+    }
     K.crown([[0, 2.15, 0, 1.22, 0.98, 1.22], [0.78, 1.95, 0.32, 0.86, 0.78, 0.86], [-0.74, 1.98, 0.28, 0.84, 0.76, 0.84], [0.05, 1.92, -0.72, 0.84, 0.76, 0.84], [0.08, 2.88, 0.04, 0.84, 0.72, 0.84]],
       TREE_COLS[kind] || TREE_COLS.round, blossom ? 0.5 : 0.56, blossom ? 0.5 : 0.62, 1.2, 3.5);
   }
@@ -308,7 +313,7 @@ export function leafBushGeometry(seed) {
 }
 
 export function buildTrees(world, map, list) {
-  const kinds = ['round', 'maple', 'ginkgo', 'pine'];
+  const kinds = ['round', 'maple', 'ginkgo', 'pine', 'poplar'];
   const dummy = new THREE.Object3D(), tint = new THREE.Color();
   const shadowGeo = new THREE.CircleGeometry(1, 16); shadowGeo.rotateX(-Math.PI / 2);
   const shadow = new THREE.InstancedMesh(shadowGeo, blobShadow(new THREE.Group()).material, list.length);

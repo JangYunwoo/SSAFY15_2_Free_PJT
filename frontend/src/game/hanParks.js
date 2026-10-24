@@ -11,6 +11,7 @@ export const PARK_TAPER = 6;   // 공원 끝에서 강변도로가 원래 자리
 export const VIADUCT_MIN_D = 4; // 다리 끝 강가가 이만큼 깊은 공원이면 공원 위를 고가로 (seoulMap.hanBridges)
 
 // 공원: 이름 · 강가 가운데 (x, z) · 반길이 r · 끝 비탈 taper (없으면 PARK_TAPER) · 깊이 depth (물가에서 강변도로 앞까지) · 모양 style
+//  fill: 강을 메워 만든 공원 (타원 x·z·rx·rz + 네모 rects [x0, x1, z0, z1]) · 강변도로는 옮기지 않음 (seoulMap.reclaimHanParks)
 export const HAN_PARKS = Object.freeze([
   { id: 'nanji', name: '난지한강공원', x: -76, z: 5, r: 12, depth: 15, style: 'nanji' },    // 가양대교 북단 ~ 양화대교 북단 사이 강북 강가 (월드컵경기장은 북서쪽으로) · 넓은 잔디·캠핑장·습지 연못 · 가양대교 북단은 공원 위 고가
   { id: 'gangseo', name: '강서한강공원', x: -114, z: 12, r: 9, depth: 8, style: 'meadow' },    // 가양대교 남단 서쪽 · 억새 들판과 나무 데크 길
@@ -18,8 +19,8 @@ export const HAN_PARKS = Object.freeze([
   { id: 'yeouido', name: '여의도한강공원', x: -39, z: 62, r: 4, taper: 3, depth: 5, style: 'terrace' }, // 마포대교 남단 · 서쪽 국회의사당·동쪽 63빌딩 부지 사이라 짧게 (강변도로가 부지를 지나지 않게) · 물가 곡선 계단 · 넓은 산책 광장
   { id: 'banpo', name: '반포한강공원', x: 14, z: 92, r: 9, depth: 8, style: 'amphi' },          // 세빛섬 앞 · 반원 계단 광장
   { id: 'jamsil', name: '잠실한강공원', x: 98, z: 81, r: 8, depth: 8, style: 'pool', noBlossom: true }, // 탄천과 잠실대교 남단 사이 (탄천은 공원 서쪽 끝으로 꺾음) · 야외 수영장 · 공원과 둘레에 벚나무 없음 (world.scatter)
-  { id: 'ttukseom', name: '뚝섬한강공원', x: 69, z: 28, r: 8, depth: 6, style: 'ttukseom' },   // 성수대교 북단 동쪽 · 서울숲 바로 남쪽 강가 · 음악분수 광장 · 자벌레 전망대
-  { id: 'gwangnaru', name: '광나루한강공원', x: 134, z: 47.5, r: 5.5, taper: 3, depth: 8, style: 'lawn' }, // 강동구 천호동 강가 (천호대교 남단 바로 남쪽 · 다리 끝은 공원 밖이라 고가 없음 · 잠실철교 남단 북쪽 사이 동쪽 강둑) · 잔디밭과 굽은 산책로
+  { id: 'ttukseom', name: '뚝섬한강공원', x: 89, z: 42, r: 9, depth: 11, style: 'ttukseom', fill: { x: 89, z: 38.5, rx: 7.5, rz: 10, rects: [[77, 85, 42.5, 46.5]] } }, // 성수동 강변북로 남쪽 강을 메운 땅 (뚝섬 수상택시 선착장 동쪽 ~ 잠실대교 서쪽) · 음악분수 광장 · 자벌레 전망대 · 강변도로는 옛 강둑 그대로
+  { id: 'gwangnaru', name: '광나루한강공원', x: 132, z: 53, r: 9, taper: 3, depth: 8, style: 'poplar', open: true }, // 강동구 천호동 강가 (천호대교 남단 남쪽 ~ 잠실철교 남단 너머까지 길게 · 다리 끝은 공원 밖이라 고가 없음) · 탁 트인 잔디밭 + 미루나무 줄 (open: 흩어 심는 나무 없음) · 잠실철교 남단 북쪽 사이 동쪽 강둑) · 잔디밭과 굽은 산책로
 ].map((p) => Object.freeze(p)));
 
 const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
@@ -28,6 +29,7 @@ const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1
 export function hanParkAt(x, z) {
   let best = null, wBest = 0;
   for (const p of HAN_PARKS) {
+    if (p.fill) continue; // 메운 땅 공원은 강변도로를 옮기지 않음
     const w = 1 - smooth(p.r, p.r + (p.taper ?? PARK_TAPER), Math.hypot(x - p.x, z - p.z));
     if (w > wBest) { wBest = w; best = p; }
   }
@@ -39,3 +41,6 @@ export function hanRoadDist(x, z) {
   const hit = hanParkAt(x, z);
   return hit ? Math.round(HAN_ROAD_D + (hit.park.depth - HAN_ROAD_D) * hit.w) : HAN_ROAD_D;
 }
+
+// 메운 땅 공원 모양 안인지
+export const inParkFill = (p, x, z) => !!p.fill && (((x - p.fill.x) / p.fill.rx) ** 2 + ((z - p.fill.z) / p.fill.rz) ** 2 <= 1 || (p.fill.rects || []).some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1));

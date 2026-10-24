@@ -16,7 +16,7 @@ import { PORTAL_H, RAMP_SAMPLES } from './railPlan.js';
 import { deadEnds, terminiOf, nearOnLine, HAIRPIN_DEG, SHORT_FOUR, wavy, linkTurns, junctionClusters, endGroups, hairpins, shortFourLane } from './roadQuality.js';
 import { simplify, rasterizeRoad, segDist } from './roadData.js';
 import { RESIDENCE_LANES, RESIDENCES, residenceLotBounds } from '../data/residences.js';
-import { inRoadCut, STREAM_ROAD_CROSSINGS } from '../data/roadCuts.js';
+import { inRoadCut, STREAM_ROAD_CROSSINGS, FIXED_ROADS } from '../data/roadCuts.js';
 import { ROSE_TUNNEL } from '../data/roseTunnel.js';
 
 // 원본이 바뀌었는지 알아보는 지문 (FNV-1a, 원본 JSON 문자열)
@@ -435,6 +435,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   const blocks = RESIDENCES.map(residenceLotBounds), inBlock = ([x, z]) => blocks.some((r) => x > r.x0 - RESIDENCE_BLOCK_PAD && x < r.x1 + RESIDENCE_BLOCK_PAD && z > r.z0 - RESIDENCE_BLOCK_PAD && z < r.z1 + RESIDENCE_BLOCK_PAD);
   for (let i = roads.length - 1; i >= 0; i--) if ((roads[i].kind === 'link' || roads[i].kind === 'connector') && roads[i].points.some(inBlock)) { report.deadLog.push(`단지 블록 ${roads[i].name}#${roads[i].id} 뺌`); roads.splice(i, 1); }
   roads.forEach((rd, i) => { rd.id = i; });
+  if (!trunkOnly) for (const l of FIXED_ROADS) push({ priority: 0, kind: 'local', name: l.name, grade: 'local', lanes: 2, halfWidth: HALF[RC.LOCAL], points: l.points.map((p) => p.slice()) }); // 직접 놓는 길 (src/data/roadCuts.js)
   for (const l of residenceLanes) push({ priority: 0, kind: 'local', name: l.name, grade: 'local', lanes: 2, halfWidth: HALF[RC.LOCAL], points: l.points.map((p) => p.slice()) });
   joinBridgeEnds(roads, map, report);
   fixDeadEnds();

@@ -149,6 +149,9 @@ export function planTransport(m, roadsData = null, tramRoads = roadsData) {
   for (const s of samples) s.over = s.h > 0.5 && surfacesNearSample(m, s, 2.2).length > 0;
   // 고가 기둥: 다리 밑 길 근처라도 기둥 자리(선로 옆 ±0.7)가 길 칸에서 0.8칸 넘게 떨어지면 세움 (도로 옆 고가가 둑처럼 안 보이게)
   for (const s of samples) if (s.over) s.pillarClear = [-0.7, 0.7].map((off) => pillarFree(m, s.x - s.tz * off, s.z + s.tx * off));
+  // 강둑에 내려앉는 철교 끝: 옆 기둥 자리(±0.7)가 한강 물이면 그 기둥만 뺌 (가는 기둥은 물 위에 안 세움)
+  const hanWet = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) && m.tile[m.i(tx, tz)] === T.WATER && m.wk[m.i(tx, tz)] === WK.HAN; };
+  for (const s of samples) if (!s.over && !s.han && s.h > 0.5) { const c = [-0.7, 0.7].map((off) => !hanWet(s.x - s.tz * off, s.z + s.tx * off)); if (c.includes(false)) s.pillarClear = c; }
   if (tram) addLevelCrossings(tram, (x, z) => m.i(...m.t(x, z)), (k) => roadClass[k] > 0);
   const railSamples = samples, railTiles = [...new Set(samples.map((s) => m.i(...m.t(s.x, s.z))))];
   const plan = {

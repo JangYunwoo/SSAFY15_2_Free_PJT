@@ -14,6 +14,7 @@ import { rasterizeRoad } from './roadData.js';
 import { selfCrossings, surfacesNearSample, PORTAL_H, STREAM_H } from './railPlan.js';
 import { BRIDGE_H, PIER_R, PIER_BANK_GAP } from './bridgePiers.js';
 import { RESIDENCES, residenceLotBounds } from '../data/residences.js';
+import { HAN_PARKS } from './hanParks.js';
 
 export const TRAM_STEP = 0.5;      // 샘플 간격 (칸)
 export const TRACK_OFFSET = 0.48;  // 경로 중심선 → 방향별 궤도 가운데
@@ -151,7 +152,7 @@ export function planTram(m, roads, src, stops, detours = []) {
     }
   }
   // 3) 잔디 궤도: 도로 띠(나란히 갈 때) 밖으로 · 부지·주거 단지·한강 물에서 비킴 (진행 방향 옆으로 가까운 빈자리)
-  const site = (k) => m.zone[k] === ZN.LANDMARK || m.zone[k] === ZN.PARK;
+  const site = (k) => m.zone[k] === ZN.LANDMARK || (m.zone[k] === ZN.PARK && !HAN_PARKS[m.hanParkOf?.[k]]?.open); // 탁 트인 한강공원(광나루) 잔디는 궤도가 지나감
   const lots = RESIDENCES.map(residenceLotBounds), inLot = (x, z) => lots.some((b) => x > b.x0 - 0.5 && x < b.x1 + 0.5 && z > b.z0 - 0.5 && z < b.z1 + 0.5);
   const nearRoadBridge = (x, z) => m.bridgeInfo.some((b) => bridgeFrame(b, x, z).near);
   // 칸 단위로 미리: 막힌 칸(부지·한강 물) · 주거 단지 근처 칸 (근처일 때만 정확히 잼)

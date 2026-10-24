@@ -3,7 +3,7 @@
 //  - 틀: 가운데 (cx, cz) · 강둑을 따라 u · 강 쪽 n · 깊이 D (dHan: 물가 1칸 → 강변도로 앞 D칸)
 //  - 공통: 자전거길 벤치(앉을 만한 크기)·가로등 · 지도·검색 핀 (이름 팻말은 세우지 않음)
 //  - style: terrace 물가 곡선 계단(여의도) · amphi 반원 계단 광장(반포) · pool 야외 수영장(잠실)
-//           willow 버드나무·돌 강둑(양화) · meadow 억새 들판·나무 데크(강서) · lawn 잔디밭 피크닉(광나루)
+//           willow 버드나무·돌 강둑(양화) · meadow 억새 들판·나무 데크(강서) · poplar 탁 트인 잔디밭·미루나무 줄(광나루)
 //           nanji 잔디·캠핑장·습지 연못(난지) · ttukseom 음악분수·자벌레 전망대(뚝섬)
 //  - 계단·데크는 발목 높이(0.25 아래)라 걷는 높이는 땅 그대로 · 파라솔 기둥 등은 장식 충돌체(나무·소품이 비킴)
 // ============================================================
@@ -178,31 +178,44 @@ const STYLES = {
     void world;
   },
   // 뚝섬: 음악분수 광장 (둥근 물받이 · 물줄기 · 노을이면 빛남) + 자벌레 전망대 (기둥 위 긴 은빛 관 · 창 띠)
-  ttukseom({ world, f, M, at, ry, deco }) {
-    const [fx, fz] = at(0, -(f.D / 2));
+  ttukseom({ world, f, M, at, ry, deco, tiles }) {
+    const nIn = Math.min(...tiles.map((t) => (t.x - f.cx) * f.nx + (t.z - f.cz) * f.nz)); // 가장 안쪽 (강변도로 쪽)
+    const [fx, fz] = at(0, nIn * 0.45);
     M.cyl(2.2, 2.2, 0.16, '#e9e4d8', fx, 0.08, fz, 32); M.cyl(1.95, 1.95, 0.17, '#5fc8e8', fx, 0.09, fz, 32);
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, h = 0.6 + (i % 3) * 0.35; M.cyl(0.04, 0.09, h, '#e3f6ff', fx + Math.cos(a) * 1.3, 0.17 + h / 2, fz + Math.sin(a) * 1.3, 6); }
     M.cyl(0.06, 0.14, 1.8, '#e3f6ff', fx, 1.07, fz, 8);
     world.glowSpots?.push([fx, 1.2, fz, 3.0, '#7fd8ff', [fx, fz]]);
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; deco(fx + Math.cos(a) * 1.6, fz + Math.sin(a) * 1.6, 0.5); }
-    // 자벌레: 공원 안쪽 가장자리를 따라 긴 관 (기둥 위)
-    const n0 = -(f.D - 2.2), L = Math.min(11, f.u1 - f.u0 - 3), seg = 0.5, tube = new THREE.CylinderGeometry(0.42, 0.42, seg + 0.04, 16).toNonIndexed();
+    // 자벌레: 분수 광장 강 쪽에 강둑을 따라 긴 관 (기둥 위)
+    const n0 = nIn * 0.45 + 5.2, L = Math.min(7, f.u1 - f.u0 - 3), seg = 0.5, tube = new THREE.CylinderGeometry(0.42, 0.42, seg + 0.04, 16).toNonIndexed();
     for (let u = -L / 2; u <= L / 2; u += seg) {
       const [x, z] = at(u, n0), y = 1.9 + 0.25 * Math.sin((u / L) * Math.PI);
-      M.geom(tube, '#e8edf1', x, y, z, ry + Math.PI / 2, 1, 1, 1, 0, Math.PI / 2); // 눕힌 원기둥 마디 (축을 z 로 눕혀 강둑 u 방향으로)
+      M.geom(tube, '#e8edf1', x, y, z, ry + Math.PI / 2, 1, 1, 1, 0, Math.PI / 2); deco(x, z, 0.9); // 눕힌 원기둥 마디 (밑엔 나무를 심지 않음) (축을 z 로 눕혀 강둑 u 방향으로)
       M.box(0.05, 0.16, seg, '#7fb6d8', x + f.nx * 0.42, y + 0.05, z + f.nz * 0.42, ry); M.box(0.05, 0.16, seg, '#7fb6d8', x - f.nx * 0.42, y + 0.05, z - f.nz * 0.42, ry); // 양옆 창 띠
     }
     // 기둥
     for (let u = -L / 2 + 1; u <= L / 2 - 1; u += 2.5) { const [x, z] = at(u, n0); M.box(0.2, 1.7, 0.2, '#b9c2ca', x, 0.85, z); deco(x, z, 0.15); }
     const [ex, ez] = at(L / 2 + 0.6, n0); M.box(0.9, 1.9, 0.9, '#d6dde3', ex, 0.95, ez, ry); // 끝 계단탑
   },
-  // 광나루: 잔디밭 피크닉 (작은 돔 텐트 · 돗자리)
-  lawn({ M, tiles, r, deco }) {
-    const lawn = tiles.filter((t) => t.t === T.GRASS && t.d >= 3);
-    for (let i = 0; i < Math.min(8, Math.floor(lawn.length / 14)); i++) {
-      const t = lawn[Math.floor(r() * lawn.length)], c = ['#ffd23f', '#5bc0eb', '#ff8fb1', '#7cc35c'][i % 4];
-      if (i % 2) { M.sphere(0.45, c, t.x, 0, t.z, 1.1, 0.75, 0.9); deco(t.x, t.z, 0.4); }
-      else M.box(1.0, 0.02, 0.8, c, t.x, 0.012, t.z, r() * 3);
+  // 광나루: 보도블록 없이 탁 트인 잔디밭 + 강변도로 쪽 가장자리를 따라 키 큰 미루나무 한 줄 (끝 쪽엔 둥근 덤불 무더기) · 돗자리 몇 장
+  poplar({ world, f, M, tiles, at, r, deco, face }) {
+    const onPark = (x, z) => tiles.some((t) => Math.abs(t.x - x) < 0.5 && Math.abs(t.z - z) < 0.5 && t.t === T.GRASS);
+    const N = (x, z) => (x - f.cx) * f.nx + (z - f.cz) * f.nz, nIn = Math.min(...tiles.map((t) => N(t.x, t.z))), nOut = Math.max(...tiles.map((t) => N(t.x, t.z))); // 가장 안쪽(강변도로 쪽) · 물가
+    for (let u = f.u0 + 0.8; u <= f.u1 - 0.8; u += 1.15) {
+      const [x, z] = at(u, nIn + 1.4 + (r() - 0.5) * 0.15);
+      if (!onPark(x, z)) continue;
+      world.treeList.push({ x, z, kind: 'poplar', s: 0.85 + r() * 0.15, ry: r() * 3 });
+      deco(x, z, 0.35);
+    }
+    for (let u = f.u0 + 3; u <= f.u1 - 3; u += 5) { const [x, z] = at(u, nOut - 1.6); if (onPark(x, z)) bench(M, x, z, face); } // 물가 벤치 (강을 바라봄)
+    for (const u of [f.u0 + 2, f.u1 - 2.5]) for (let i = 0; i < 4; i++) { // 끝 쪽 둥근 덤불
+      const [x, z] = at(u + (r() - 0.5) * 2.4, nIn + 3 + (r() - 0.5) * 1.6);
+      if (!onPark(x, z)) continue;
+      const s = 0.4 + r() * 0.2; M.sphere(s, ['#4f9a48', '#5aa853', '#468c42'][i % 3], x, s * 0.7, z, 1.1, 0.85, 1.1); deco(x, z, s);
+    }
+    for (let i = 0; i < 4; i++) { // 돗자리
+      const [x, z] = at(f.u0 + ((i + 0.5) / 4) * (f.u1 - f.u0) + (r() - 0.5), (nIn + nOut) / 2 + (r() - 0.5) * 1.5);
+      if (onPark(x, z)) M.box(1.0, 0.02, 0.8, ['#ffd23f', '#5bc0eb', '#ff8fb1', '#7cc35c'][i], x, 0.012, z, r() * 3);
     }
   },
 };

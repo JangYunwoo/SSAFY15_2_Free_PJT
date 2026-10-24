@@ -810,7 +810,7 @@ export class World {
         continue;
       }
       const noBlossom = !!hanParkAt(x, z)?.park.noBlossom, pickTree = () => { const kd = pick(); return noBlossom && kd === 'maple' ? 'round' : kd; }; // 벚나무 없는 한강공원 둘레 (잠실)
-      if (zone === ZN.PARK) { if (r() < 0.05) plant(x, z, pickTree(), 0.85 + r() * 0.3); continue; }
+      if (zone === ZN.PARK) { if (r() < 0.05 && !HAN_PARKS[m.hanParkOf?.[k]]?.open) plant(x, z, pickTree(), 0.85 + r() * 0.3); continue; }
       if (nearWide(tx, tz)) { if ((tx + tz) % 7 === 0 && r() < 0.45) plant(x, z, pickTree(), 0.8 + r() * 0.15); continue; }
       if (r() < 0.006) plant(x, z, pickTree(), 0.85 + r() * 0.35);
     }

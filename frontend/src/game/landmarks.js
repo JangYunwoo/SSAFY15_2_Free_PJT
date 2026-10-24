@@ -20,6 +20,7 @@ import { hanokHouse } from './hanokHouse.js';
 import { lotteTower, lotteAdventure, gyroDrop, rubberDuck, magicCastle, ddpGarden, itaewonStreet, coexComplex, gangnamTower, b63Building, assemblyHall, mokdongApts, gasanTowers } from './landmarkDetails.js';
 import { SEBIT_ISLANDS, SEBIT_WALKS, sebitParts, sebitWalkArea, floatingBoatBlocks, onIsland } from './floatingIslands.js';
 import { FOUNTAIN_RAINBOW } from './glowSpots.js';
+import { flowerGeometries } from './nature.js';
 
 const RED = '#a8322d', RED_DOOR = '#8e2a26', DAN = '#3d8a6e', GIWA = '#4a4f58', STONE = '#c9c1b2', STONE2 = '#b3ab9b', WHITE = '#f1ece2';
 let VC; // 공용 정점색 재질
@@ -498,83 +499,178 @@ const B = {
     col(-3.75, -1.05, -1.15, 1.15); col(1.05, 3.75, -1.15, 1.15); col(-0.7, 0.7, -1.1, -0.5); col(-2.7, 2.7, 1.35, 2.25);
     sign('국립중앙박물관', '국립중앙박물관 (용산구)', ['우리나라 최대의 박물관, 국립중앙박물관이에요.\n용산가족공원 바로 옆이에요.'], 0.9, -2.0, Math.PI);
   },
-  //  서울숲 (12×12칸 · 배율 1.0 = 칸): 북쪽 정문 → 남북 숲길 → 남쪽 강가(뚝섬한강공원) · 서쪽 군마상 광장 · 북서쪽 꽃사슴 방사장 · 동쪽 호수(나무 데크) · 남쪽 바닥분수 · 나머지는 빽빽한 숲
-  seoulforest({ sign, tree, l, M, add, world, col, colC }) {
-    const W = l.hw, H = l.hd, S = l.scale || 1;
-    const LAKE = { x: 2.8, z: -1.2, rx: 2.6, rz: 2.0 }, PEN = { x0: -5.6, x1: -2.0, z0: -5.4, z1: -2.4 }, HORSE = { x: -4.2, z: 1.0 }, MIST = { x: 1.0, z: 3.6 };
-    const inLake = (x, z, m = 0) => ((x - LAKE.x) / (LAKE.rx + m)) ** 2 + ((z - LAKE.z) / (LAKE.rz + m)) ** 2 <= 1;
-    const inPen = (x, z, m = 0) => x > PEN.x0 - m && x < PEN.x1 + m && z > PEN.z0 - m && z < PEN.z1 + m;
-    // 숲길 (흙길 띠): 정문 → 동쪽 가로질러 · 남북 길 둘 · 호수 둘레
-    const trail = [[-1.2, -H, -1.2, H - 0.4], [W - 1.0, -H + 0.4, W - 1.0, H - 0.4], [-W + 0.6, 3.8, W - 0.6, 3.8], [-W + 0.6, 1.0, -1.2, 1.0]]; // 북쪽 정문에서 남쪽 강가로 · 동쪽 · 남쪽 가로 · 군마상 앞
-    const onTrail = (x, z, m = 0) => trail.some(([x0, z0, x1, z1]) => x >= Math.min(x0, x1) - 0.6 - m && x <= Math.max(x0, x1) + 0.6 + m && z >= Math.min(z0, z1) - 0.6 - m && z <= Math.max(z0, z1) + 0.6 + m);
-    for (const [x0, z0, x1, z1] of trail) M.box(Math.abs(x1 - x0) + 1.2, 0.02, Math.abs(z1 - z0) + 1.2, '#d8bf93', (x0 + x1) / 2, 0.01, (z0 + z1) / 2);
-    // 군마상 광장: 둥근 돌 마당 + 기단 위 달리는 말 무리(청동)
-    M.cyl(2.0, 2.0, 0.03, '#d9d2c4', HORSE.x, 0.015, HORSE.z, 28);
-    M.box(1.6, 0.5, 0.8, '#9a948a', HORSE.x, 0.25, HORSE.z);
+  //  서울숲 (14×19칸 · 배율 1.0 = 칸): 둘레는 빽빽한 나무 띠 (네 방향 숲 문) · 안쪽은 줄무늬 튤립 꽃밭 · 가운데 십자 흙길이 만나는 둥근 광장에 군마상
+  seoulforest({ sign, tree, l, M, add, world }) {
+    const W = l.hw, H = l.hd, S = l.scale || 1, BELT = 2.4, RING = { x: W - BELT - 0.35, z: H - BELT - 0.35 }, PW = 0.45; // 나무 띠 두께 · 꽃밭 둘레 흙길 (가운데 선 · 반폭)
+    const gate = (x, z) => (Math.abs(x) < 1.0 && Math.abs(z) > H - BELT - 0.2) || (Math.abs(z) < 1.0 && Math.abs(x) > W - BELT - 0.2); // 네 방향 숲 문
+    const onPath = (x, z, m = 0) => Math.abs(x) < PW + m || Math.abs(z) < PW + m || (Math.abs(Math.abs(x) - RING.x) < PW + m && Math.abs(z) <= RING.z + PW) || (Math.abs(Math.abs(z) - RING.z) < PW + m && Math.abs(x) <= RING.x + PW);
+    const PATH = '#d8bf93';
+    // 흙길: 십자 (문에서 문까지) + 꽃밭 둘레 네모
+    M.box(PW * 2, 0.02, H * 2, PATH, 0, 0.01, 0); M.box(W * 2, 0.02, PW * 2, PATH, 0, 0.011, 0);
+    for (const sx of [-1, 1]) { M.box(PW * 2, 0.02, RING.z * 2 + PW * 2, PATH, sx * RING.x, 0.012, 0); M.box(RING.x * 2 + PW * 2, 0.02, PW * 2, PATH, 0, 0.013, sx * RING.z); }
+    // 가운데 둥근 광장 + 군마상 (경마장 시절을 기억하는 달리는 말 무리)
+    M.cyl(1.7, 1.7, 0.03, '#d9d2c4', 0, 0.02, 0, 28);
+    M.box(1.6, 0.5, 0.8, '#9a948a', 0, 0.25, 0);
     for (const [dx, h] of [[-0.45, 0], [0.4, 0.08]]) {
-      const x = HORSE.x + dx, y = 0.5 + h, c = '#6b5a3e';
-      M.box(0.62, 0.26, 0.22, c, x, y + 0.42, HORSE.z); M.box(0.16, 0.34, 0.16, c, x + 0.33, y + 0.62, HORSE.z, 0, 0, -0.5); M.box(0.24, 0.12, 0.13, c, x + 0.45, y + 0.78, HORSE.z);
-      for (const lx of [-0.22, 0.22]) for (const lz of [-0.07, 0.07]) M.box(0.06, 0.34, 0.06, c, x + lx, y + 0.17, HORSE.z + lz, 0, 0, lx > 0 ? 0.35 : -0.3);
+      const x = dx, y = 0.5 + h, c = '#6b5a3e';
+      M.box(0.62, 0.26, 0.22, c, x, y + 0.42, 0); M.box(0.16, 0.34, 0.16, c, x + 0.33, y + 0.62, 0, 0, 0, -0.5); M.box(0.24, 0.12, 0.13, c, x + 0.45, y + 0.78, 0);
+      for (const lx of [-0.22, 0.22]) for (const lz of [-0.07, 0.07]) M.box(0.06, 0.34, 0.06, c, x + lx, y + 0.17, lz, 0, 0, lx > 0 ? 0.35 : -0.3);
     }
-    col(HORSE.x - 0.85, HORSE.x + 0.85, HORSE.z - 0.45, HORSE.z + 0.45);
-    // 호수: 물 + 돌 테두리 + 나무 데크 전망대
-    M.cyl(LAKE.rx + 0.25, LAKE.rx + 0.25, 0.08, '#cfc6b4', LAKE.x, 0.04, LAKE.z, 32, 1, (LAKE.rz + 0.25) / (LAKE.rx + 0.25));
-    M.cyl(LAKE.rx, LAKE.rx, 0.1, '#4fa8e0', LAKE.x, 0.05, LAKE.z, 32, 1, LAKE.rz / LAKE.rx);
-    for (let i = 0; i < 5; i++) M.sphere(0.18, '#7cc35c', LAKE.x - 1.6 + i * 0.7, 0.12, LAKE.z + 1.2 - (i % 2) * 0.5, 1, 0.25, 1); // 연잎
-    M.box(1.2, 0.1, 2.0, '#b98a5a', LAKE.x - LAKE.rx + 0.2, 0.18, LAKE.z);
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; colC(LAKE.x + Math.cos(a) * LAKE.rx * 0.62, LAKE.z + Math.sin(a) * LAKE.rz * 0.62, Math.min(LAKE.rx, LAKE.rz) * 0.55); }
-    // 꽃사슴 방사장: 나무 울타리 + 사슴 세 마리 + 먹이통
-    const fence = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(x1 - x0, z1 - z0), n = Math.round(L / 0.6);
-      M.box(0.06, 0.06, L, '#8a5f38', (x0 + x1) / 2, 0.55, (z0 + z1) / 2, ry); M.box(0.06, 0.06, L, '#8a5f38', (x0 + x1) / 2, 0.3, (z0 + z1) / 2, ry);
-      for (let i = 0; i <= n; i++) M.box(0.09, 0.65, 0.09, '#6b4a2a', x0 + ((x1 - x0) * i) / n, 0.32, z0 + ((z1 - z0) * i) / n);
-      col(Math.min(x0, x1) - 0.06, Math.max(x0, x1) + 0.06, Math.min(z0, z1) - 0.06, Math.max(z0, z1) + 0.06); };
-    world.addCollider({ type: 'r', x0: l.x + PEN.x0 * S, x1: l.x + PEN.x1 * S, z0: l.z + PEN.z0 * S, z1: l.z + PEN.z1 * S, decor: true }); // 방사장 안엔 나무·소품을 심지 않음 (걷기는 울타리가 막음)
-    fence(PEN.x0, PEN.z0, PEN.x1, PEN.z0); fence(PEN.x0, PEN.z1, PEN.x1, PEN.z1); fence(PEN.x0, PEN.z0, PEN.x0, PEN.z1); fence(PEN.x1, PEN.z0, PEN.x1, PEN.z1);
-    for (const [x, z, ry] of [[-4.8, -4.4, 0.8], [-3.4, -3.4, -2], [-2.9, -4.7, 2.6]]) { // 방사장 안
-      const d = new THREE.Group(); d.position.set(x, 0, z); d.rotation.y = ry;
-      box(0.3, 0.3, 0.7, '#b47a45', 0, 0.62, 0, d); box(0.2, 0.32, 0.22, '#b47a45', 0, 0.9, 0.36, d); box(0.12, 0.08, 0.12, '#3a2a1c', 0, 0.92, 0.5, d);
-      for (const lx of [-0.1, 0.1]) for (const lz of [-0.25, 0.25]) box(0.06, 0.48, 0.06, '#8a5a32', lx, 0.24, lz, d);
-      for (const lx of [-0.07, 0.07]) box(0.04, 0.22, 0.04, '#e9dcc3', lx, 1.15, 0.33, d);
-      for (const [sx, sz] of [[0.1, 0.1], [-0.1, -0.15], [0.08, -0.25]]) box(0.05, 0.02, 0.05, '#fff3e0', sx, 0.78, sz, d); // 흰 점박이
-      add(d);
+    world.addCollider({ type: 'r', x0: l.x - 0.85 * S, x1: l.x + 0.85 * S, z0: l.z - 0.45 * S, z1: l.z + 0.45 * S });
+    // 튤립 꽃밭: 둘레 흙길 안쪽 네 칸을 동서로 긴 줄무늬 (줄마다 색) · 흙 이랑 위에 세 줄씩
+    const COLORS = ['#e8413a', '#ffd23f', '#ff8fb1', '#fff4e6', '#9b6fd8', '#ff9a3c'], spots = [];
+    const fx = RING.x - PW, fz = RING.z - PW;
+    for (let z = -fz + 0.2, band = 0; z < fz - 0.1; z += 1.0, band++) {
+      const z1 = Math.min(z + 0.8, fz - 0.1);
+      for (const [za, zb] of [[z, Math.min(z1, -PW - 0.05)], [Math.max(z, PW + 0.05), z1]]) if (zb - za > 0.1) // 흙 이랑 (가운데 동서 흙길은 비움)
+        for (const sx of [-1, 1]) { const a = PW + 0.05, b = fx; M.box(b - a, 0.03, zb - za, '#9c7048', sx * (a + b) / 2, 0.015, (za + zb) / 2); }
+      for (let zz = z + 0.14; zz < z1; zz += 0.26) for (let x = -fx + 0.12; x < fx; x += 0.24) {
+        if (Math.abs(x) < PW + 0.15 || Math.abs(zz) < PW + 0.15) continue;
+        spots.push([x + (((x * 31 + zz * 17) % 1 + 1) % 1 - 0.5) * 0.05, zz, COLORS[band % COLORS.length]]);
+      }
     }
-    M.box(1.0, 0.3, 0.4, '#a0703a', PEN.x1 - 0.9, 0.15, PEN.z0 + 0.6); M.box(0.9, 0.05, 0.3, '#d9c27a', PEN.x1 - 0.9, 0.31, PEN.z0 + 0.6);
-    // 바닥분수 (남쪽 숲길 가)
-    M.cyl(1.4, 1.4, 0.03, '#c9d3d8', MIST.x, 0.015, MIST.z, 24);
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; M.cyl(0.05, 0.08, 0.5, '#d6f1ff', MIST.x + Math.cos(a) * 0.8, 0.25, MIST.z + Math.sin(a) * 0.8, 6); }
-    // 숲: 빈 자리마다 나무 (숲길·호수·방사장·광장·분수 둘레는 비움)
-    for (let z = -H + 0.8; z <= H - 0.8; z += 1.3) for (let x = -W + 0.8; x <= W - 0.8; x += 1.3) {
-      const j = ((x * 13.7 + z * 7.3) % 1 + 1) % 1, jx = x + (j - 0.5) * 0.6, jz = z + (((j * 7) % 1) - 0.5) * 0.6;
-      if (onTrail(jx, jz, 0.3) || inLake(jx, jz, 0.9) || inPen(jx, jz, 0.5) || Math.hypot(jx - HORSE.x, jz - HORSE.z) < 2.6 || Math.hypot(jx - MIST.x, jz - MIST.z) < 2.0) continue;
-      if (j < 0.12) continue; // 군데군데 빈 풀밭
-      tree(jx, jz, j < 0.3 ? 'ginkgo' : j < 0.45 ? 'maple' : j < 0.6 ? 'pine' : 'round', 0.8 + j * 0.35);
+    world.addCollider({ type: 'r', x0: l.x - fx * S, x1: l.x + fx * S, z0: l.z - fz * S, z1: l.z + fz * S, decor: true }); // 꽃밭엔 나무·소품을 심지 않음 (걸어 들어갈 수는 있음)
+    const fg = flowerGeometries(), tm = new THREE.InstancedMesh(fg.tulip, vcMat(), spots.length), sm = new THREE.InstancedMesh(fg.stem, vcMat(), spots.length), dummy = new THREE.Object3D(), c = new THREE.Color();
+    spots.forEach(([x, z, col], i) => {
+      const h = Math.sin(i * 12.9898) * 43758.5453, f = h - Math.floor(h);
+      dummy.position.set(x, 0, z); dummy.rotation.set((f - 0.5) * 0.2, f * Math.PI * 2, 0); dummy.scale.setScalar(1.45 + f * 0.25); dummy.updateMatrix();
+      tm.setMatrixAt(i, dummy.matrix); sm.setMatrixAt(i, dummy.matrix); tm.setColorAt(i, c.set(col));
+    });
+    add(tm); add(sm);
+    // 둘레 나무 띠: 빈틈없이 (숲 문 · 길은 비움) · 은행·단풍·소나무·둥근 나무를 섞어
+    for (let z = -H + 0.7; z <= H - 0.7; z += 1.15) for (let x = -W + 0.7; x <= W - 0.7; x += 1.15) {
+      if (Math.abs(x) < W - BELT && Math.abs(z) < H - BELT) continue;
+      const j = ((x * 13.7 + z * 7.3) % 1 + 1) % 1, jx = x + (j - 0.5) * 0.45, jz = z + (((j * 7) % 1) - 0.5) * 0.45;
+      if (gate(jx, jz) || onPath(jx, jz, 0.35)) continue;
+      tree(jx, jz, j < 0.22 ? 'ginkgo' : j < 0.36 ? 'maple' : j < 0.6 ? 'pine' : 'round', 0.85 + j * 0.3);
     }
-    void world;
-    sign('서울숲', '서울숲 (성동구)', ['뚝섬 경마장이 있던 자리에 만든 큰 숲, 서울숲이에요.\n정문의 말 조각은 경마장 시절을 기억하는 군마상!', '북쪽 방사장엔 꽃사슴들이 살고, 동쪽엔 호수가 있어요.\n남쪽 강가로 나가면 뚝섬한강공원이에요.'], -1.2, -H + 0.4);
+    sign('서울숲', '서울숲 (성동구)', ['뚝섬 경마장이 있던 자리에 만든 큰 숲, 서울숲이에요.\n가운데 말 조각은 경마장 시절을 기억하는 군마상!', '숲 한가운데엔 줄무늬 튤립 꽃밭이 펼쳐져 있어요.'], -1.4, -H + 0.4);
   },
-  childrenpark({ M, col, sign, tree, l, add, marker, mini }) {
-    M.cyl(1.0, 1.1, 0.35, STONE, 0, 0.17, 0, 12); M.cyl(0.9, 0.9, 0.06, '#7cc6f2', 0, 0.37, 0, 12);
-    M.cyl(0.12, 0.16, 1.0, '#e9e3d6', 0, 0.8, 0, 6);
-    col(-1.1, 1.1, -1.1, 1.1);
-    // 기린 조형물
-    const gx = -2.2, gz = -1.4;
+  //  어린이대공원 (동물원 공원): 남북·동서로 가로지르는 돌길 + 길 양옆 꽃 화단 · 네 구역
+  //   북서 판다 우리(대나무) · 북동 플라밍고 연못 · 남서 파스텔 회전목마(나무·벤치·버섯 등) · 남동 분수대 광장(기린 · 동물 먹이 주기)
+  //   우리는 모래 바닥 + 바깥 산울타리 + 길 쪽 밧줄 울타리 (들어갈 수 없음)
+  childrenpark({ M, col, colC, sign, tree, l, add, marker, mini, world }) {
+    const S = l.scale || 1, W = l.hw / S, H = l.hd / S, PW = 0.75, B = PW + 0.55; // 돌길 반폭 · 화단 바깥 끝
+    const HEDGE = '#4f9a48', SAND = '#dcc196', ROPE = '#c9a46a', POST = '#8a6a44';
+    // 돌길 (회색 판석 · 줄눈)
+    M.box(PW * 2, 0.03, H * 2, '#b5b3ad', 0, 0.015, 0); M.box(W * 2, 0.03, PW * 2, '#b5b3ad', 0, 0.016, 0);
+    for (let z = -H + 0.35; z < H; z += 0.7) for (const x of [-0.37, 0.37]) M.box(0.66, 0.035, 0.62, (Math.round(z * 3) + (x > 0)) % 2 ? '#c4c2bc' : '#a9a7a1', x, 0.02, z);
+    // 길가 꽃 화단: 둥근 덤불 줄 + 꽃 (분홍·하양·주황) · 길이 만나는 곳은 비움
+    const FL = ['#f7a8d0', '#ffffff', '#ff9a3c', '#ffd1e8'];
+    const border = (x0, z0, x1, z1) => {
+      const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 0.55));
+      for (let i = 0; i <= n; i++) {
+        const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n;
+        M.sphere(0.26, i % 2 ? '#5aa853' : '#4c9645', x, 0.2, z, 1, 0.8, 1);
+        for (let k = 0; k < 3; k++) M.sphere(0.065, FL[(i + k) % 4], x + Math.cos(k * 2.1 + i) * 0.17, 0.36 + (k % 2) * 0.04, z + Math.sin(k * 2.1 + i) * 0.17);
+      }
+    };
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { border(sx * (PW + 0.3), sz * (B + 0.3), sx * (PW + 0.3), sz * (H - 0.4)); border(sx * (B + 0.3), sz * (PW + 0.3), sx * (W - 0.4), sz * (PW + 0.3)); }
+    // 우리 틀: 모래 바닥 + 바깥 두 변 산울타리 + 길 쪽 두 변 밧줄 울타리
+    const pen = (sx, sz, floor = SAND) => {
+      const x0 = sx * (B + 0.75), x1 = sx * (W - 0.15), z0 = sz * (B + 0.75), z1 = sz * (H - 0.15), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = Math.abs(x1 - x0), d = Math.abs(z1 - z0);
+      M.box(w, 0.025, d, floor, cx, 0.018, cz);
+      M.box(0.45, 0.6, d, HEDGE, x1, 0.3, cz); M.box(w, 0.6, 0.45, HEDGE, cx, 0.3, z1); // 산울타리 (바깥)
+      for (let i = 0; i < 8; i++) { M.sphere(0.24, '#5aa853', x1, 0.62, z0 + ((z1 - z0) * (i + 0.5)) / 8, 1, 0.6, 1); M.sphere(0.24, '#5aa853', x0 + ((x1 - x0) * (i + 0.5)) / 8, 0.62, z1, 1, 0.6, 1); }
+      for (const [ax, az, bx, bz] of [[x0, z0, x1, z0], [x0, z0, x0, z1]]) { // 밧줄 울타리 (길 쪽)
+        const L = Math.hypot(bx - ax, bz - az), n = Math.round(L / 0.8), ry = Math.atan2(bx - ax, bz - az);
+        for (let i = 0; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n; M.cyl(0.05, 0.06, 0.6, POST, x, 0.3, z, 6); M.sphere(0.06, POST, x, 0.62, z); }
+        M.box(0.03, 0.03, L, ROPE, (ax + bx) / 2, 0.48, (az + bz) / 2, ry); M.box(0.03, 0.03, L, ROPE, (ax + bx) / 2, 0.28, (az + bz) / 2, ry);
+      }
+      col(Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1));
+      return { cx, cz, w, d };
+    };
+    const part = (g, geo, c, x, y, z, rx = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, lmat(c)); m.position.set(x, y, z); m.rotation.x = rx; m.scale.set(sx, sy, sz); g.add(m); };
+    const ball = (r) => new THREE.SphereGeometry(r, 12, 9);
+    // 북서: 판다 우리 · 대나무 숲 + 판다 두 마리
+    {
+      const p = pen(-1, -1);
+      for (let i = 0; i < 14; i++) {
+        const x = p.cx - p.w / 2 + 0.4 + (i % 4) * 0.25 + (i > 7 ? p.w - 1.4 : 0), z = p.cz - p.d / 2 + 0.4 + ((i * 0.37) % 1) * (p.d - 0.8), h = 1.4 + (i % 3) * 0.35;
+        M.cyl(0.05, 0.06, h, i % 2 ? '#7cbf5a' : '#6aac4c', x, h / 2, z, 6);
+        for (let k = 1; k < 4; k++) M.cyl(0.065, 0.065, 0.04, '#5a9640', x, (h * k) / 4, z, 6);
+        M.sphere(0.2, '#8fd06a', x, h, z, 1.4, 0.6, 1.4);
+      }
+      for (const [dx, dz, ry, sit] of [[-0.4, 0.2, 0.6, true], [0.9, -0.3, -0.8, false]]) {
+        const g = new THREE.Group(); g.position.set(p.cx + dx, 0, p.cz + dz); g.rotation.y = ry;
+        const W_ = '#f6f4ef', K_ = '#222';
+        if (sit) {
+          part(g, ball(0.38), W_, 0, 0.4, 0, 0, 1, 1.1, 0.95); part(g, ball(0.28), W_, 0, 0.92, 0.04);
+          for (const lx of [-0.24, 0.24]) { part(g, ball(0.12), K_, lx, 0.14, 0.26, 0, 1, 0.8, 1.4); part(g, ball(0.11), K_, lx * 1.2, 0.55, 0.18, 0, 0.9, 1.4, 0.9); }
+        } else {
+          part(g, ball(0.36), W_, 0, 0.42, 0, 0, 0.95, 0.9, 1.35); part(g, ball(0.26), W_, 0, 0.55, 0.52);
+          for (const lx of [-0.2, 0.2]) for (const lz of [-0.3, 0.3]) part(g, ball(0.12), K_, lx, 0.16, lz, 0, 1, 1.4, 1);
+          part(g, ball(0.3), K_, 0, 0.5, 0, 0, 1.25, 0.55, 0.6);
+        }
+        const hz = sit ? 0.04 : 0.52, hy = sit ? 0.92 : 0.55;
+        for (const ex of [-0.17, 0.17]) { part(g, ball(0.08), K_, ex, hy + 0.21, hz, 0, 1, 1, 0.6); part(g, ball(0.07), K_, ex * 0.55, hy + 0.04, hz + 0.21, 0, 0.8, 1.1, 0.6); }
+        part(g, ball(0.04), K_, 0, hy - 0.05, hz + 0.27);
+        add(g);
+      }
+    }
+    // 북동: 플라밍고 연못 · 돌 테두리 물 + 분홍 플라밍고 세 마리 + 연잎
+    {
+      const p = pen(1, -1, '#cfe3b4');
+      M.cyl(1, 1, 0.08, '#cfc6b4', p.cx - 0.2, 0.04, p.cz + 0.1, 28, p.w * 0.36, p.d * 0.36);
+      M.cyl(1, 1, 0.09, '#5fbfe3', p.cx - 0.2, 0.05, p.cz + 0.1, 28, p.w * 0.32, p.d * 0.32);
+      for (let i = 0; i < 4; i++) M.sphere(0.16, '#7cc35c', p.cx - 1.2 + i * 0.7, 0.1, p.cz + 0.6 - (i % 2) * 0.6, 1, 0.25, 1);
+      for (const [dx, dz, ry] of [[-0.8, -0.4, 0.4], [0.3, 0.3, -1.2], [1.3, -0.5, 2.2]]) {
+        const g = new THREE.Group(); g.position.set(p.cx + dx, 0, p.cz + dz); g.rotation.y = ry;
+        part(g, ball(0.22), '#ff8fb8', 0, 0.95, 0, 0, 0.8, 0.7, 1.3);
+        part(g, new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), '#e8869a', 0, 0.45, 0.02);
+        part(g, new THREE.CylinderGeometry(0.035, 0.04, 0.5, 6), '#ff8fb8', 0, 1.25, 0.2, -0.4);
+        part(g, ball(0.08), '#ff8fb8', 0, 1.5, 0.3);
+        part(g, new THREE.ConeGeometry(0.035, 0.14, 6), '#2a2a2a', 0, 1.46, 0.4, 2.2);
+        add(g);
+      }
+    }
+    // 남서: 파스텔 회전목마 + 둘레 나무 · 민트 벤치 · 버섯 등
+    {
+      const cx = -(B + (W - B) / 2), cz = B + (H - B) / 2 - 0.2, R = 1.35;
+      M.cyl(R + 0.15, R + 0.2, 0.22, '#f7e3ea', cx, 0.11, cz, 20); M.cyl(R - 0.1, R - 0.1, 0.05, '#bfe8d8', cx, 0.24, cz, 20);
+      M.cyl(0.16, 0.16, 1.9, '#fff4d6', cx, 1.15, cz, 10);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2, x = cx + Math.cos(a) * (R - 0.45), z = cz + Math.sin(a) * (R - 0.45), y = 0.75 + (i % 2) * 0.15, hc = i % 2 ? '#a8e0cf' : '#ffc4d3', ry = Math.PI / 2 - a;
+        M.cyl(0.025, 0.025, 1.85, '#e8c96a', x, 1.15, z, 6);
+        M.box(0.5, 0.22, 0.18, hc, x, y, z, ry); // 몸 (원을 따라)
+        M.box(0.14, 0.26, 0.12, hc, x - Math.sin(a) * 0.22, y + 0.2, z + Math.cos(a) * 0.22, ry); // 목·머리
+        for (const lz of [-0.16, 0.16]) M.box(0.05, 0.3, 0.05, hc, x - Math.sin(a) * lz, y - 0.22, z + Math.cos(a) * lz);
+      }
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; M.box(0.1, 0.07, 0.72, i % 2 ? '#ffc4d3' : '#ffffff', cx + Math.cos(a) * (R + 0.1), 2.05, cz + Math.sin(a) * (R + 0.1), Math.PI / 2 - a + Math.PI / 2); } // 지붕 끝 주름
+      M.geom(new THREE.ConeGeometry(R + 0.25, 0.85, 12).toNonIndexed(), '#ffd1dc', cx, 2.5, cz); M.geom(new THREE.ConeGeometry(0.5, 0.35, 12).toNonIndexed(), '#fff4f7', cx, 2.8, cz);
+      M.cyl(0.02, 0.02, 0.5, '#e8c96a', cx, 3.15, cz, 4); M.box(0.25, 0.14, 0.02, '#7fd6a8', cx + 0.12, 3.32, cz);
+      colC(cx, cz, R + 0.2);
+      for (const [dx, dz] of [[-1.9, -0.9], [1.9, -0.9], [-2.2, 1.0], [2.1, 1.1]]) tree(cx + dx, cz + dz, 'round', 0.8);
+      for (const dx of [-1.1, 1.1]) {
+        const bx = cx + dx, bz = cz + 1.75;
+        M.box(0.9, 0.08, 0.36, '#a8e0cf', bx, 0.42, bz); M.box(0.9, 0.3, 0.06, '#a8e0cf', bx, 0.62, bz + 0.16);
+        for (const lx of [-0.38, 0.38]) M.box(0.06, 0.42, 0.3, '#f4f1ea', bx + lx, 0.21, bz);
+      }
+      for (const dx of [-1.6, 1.6]) {
+        M.cyl(0.04, 0.05, 0.75, '#f4ead8', cx + dx, 0.375, cz + 0.4, 6); M.sphere(0.2, '#ffe9a8', cx + dx, 0.8, cz + 0.4, 1, 0.55, 1);
+        world.glowSpots?.push([l.x + (cx + dx) * S, 0.8 * S, l.z + (cz + 0.4) * S, 1.6, '#ffd48a', [l.x + (cx + dx) * S, l.z + (cz + 0.4) * S]]);
+      }
+    }
+    // 남동: 분수대 광장 · 기린 조형물 · 동물 먹이 판매대 (미니게임)
+    const fx = B + (W - B) / 2 + 0.3, fz = B + (H - B) / 2 - 0.3;
+    M.cyl(1.9, 1.9, 0.03, '#d9d2c4', fx, 0.02, fz, 28);
+    M.cyl(1.0, 1.1, 0.35, STONE, fx, 0.17, fz, 12); M.cyl(0.9, 0.9, 0.06, '#7cc6f2', fx, 0.37, fz, 12);
+    M.cyl(0.12, 0.16, 1.0, '#e9e3d6', fx, 0.8, fz, 6);
+    colC(fx, fz, 1.1);
+    const gx = fx + 2.2, gz = fz - 0.9;
     const giraffe = add(new THREE.Mesh(giraffeGeometry(), vcMat())); giraffe.position.set(gx, 0, gz); giraffe.scale.setScalar(0.85);
     col(gx - 0.35, gx + 0.35, gz - 0.55, gz + 0.8);
-    // 놀이터 회전목마
-    M.cyl(0.9, 0.9, 0.15, '#e8413a', 2.1, 0.08, -1.2, 10); M.cyl(0.08, 0.08, 1.4, '#ffd23f', 2.1, 0.8, -1.2, 6); M.geom(new THREE.ConeGeometry(1.0, 0.6, 10).toNonIndexed(), '#3fb8e8', 2.1, 1.75, -1.2);
-    col(1.2, 3.0, -2.1, -0.3);
-    for (const [x, z] of [[-3, 2.5], [3, 2.6], [-3.2, -3], [3.2, -3], [0, -3]]) tree(x, z, 'round');
-    // 미니게임: 동물 먹이 주기 (분수대 남서쪽 먹이 판매대)
-    const st = new THREE.Group(); st.position.set(-1.6, 0, 2.0);
+    const st = new THREE.Group(); st.position.set(fx - 2.0, 0, fz + 0.9);
     box(1.4, 0.7, 0.6, '#c98a46', 0, 0.35, 0, st); box(1.6, 0.08, 0.8, '#e8413a', 0, 1.55, 0, st);
     for (const x of [-0.7, 0.7]) box(0.08, 0.85, 0.08, '#f4ead8', x, 1.1, 0.3, st);
     for (const [x, c] of [[-0.45, '#ffd23f'], [-0.15, '#7fb0d8'], [0.15, '#5fae3e'], [0.45, '#c0503a']]) box(0.22, 0.14, 0.22, c, x, 0.77, 0, st);
     const fsg = new THREE.Mesh(rbox(1.4, 0.32, 0.06), toonMat({ map: signTexture('동물 먹이 주기', { w: 96, h: 22, size: 12, bg: '#ffd23f' }) }));
     fsg.position.set(0, 1.32, 0.34); st.add(fsg);
-    add(st); col(-2.3, -0.9, 1.7, 2.3);
-    marker(-1.6, 2.5, 2.0);
-    mini('feed', '동물 먹이 주기', -1.6, 2.9, -1.6, 3.4, 1.6);
-    sign('어린이대공원', '어린이대공원 (광진구)', ['동물원과 놀이동산이 있는 어린이대공원이에요.\n분수대 앞이 약속 장소!'], 1.4, 2.8);
+    add(st); col(fx - 2.7, fx - 1.3, fz + 0.6, fz + 1.2);
+    marker(fx - 2.0, 2.5, fz + 1.4);
+    mini('feed', '동물 먹이 주기', fx - 2.0, fz + 1.8, fx - 2.0, fz + 2.3, 1.6);
+    world.addCollider({ type: 'r', x0: l.x - l.hw, x1: l.x + l.hw, z0: l.z - l.hd, z1: l.z + l.hd, decor: true }); // 공원 안엔 흩어 심는 나무·소품 없음
+    sign('어린이대공원', '어린이대공원 (광진구)', ['동물원과 놀이동산이 있는 어린이대공원이에요.\n돌길을 따라 판다·플라밍고를 만나고 회전목마도 타 봐요!', '분수대 옆 판매대에서 동물 먹이를 줄 수 있어요.'], 0, H - 0.3);
   },
   // ── 중구: 명동 거리 (길 안내 도우미) ──
   myeongdong({ M, col, sign, marker, mini, add }) {
@@ -825,7 +921,7 @@ const B = {
   seongsu({ M, col, sign, marker, mini, add }) {
     // 빨간 벽돌 공장을 고친 카페·팝업 가게 — 편집샵(shops.js)과 같은 벽돌·검은 철골·크림 간판 (shopFront.js SEONGSU)
     const S = SEONGSU;
-    for (const [x, w, h, name] of [[-1.7, 2.2, 2.0, '카페'], [0.9, 1.6, 2.3, 'POP-UP'], [2.3, 1.0, 1.8, '편집숍']]) {
+    for (const [x, w, h, name] of [[-1.8, 1.65, 2.1, '카페'], [0, 1.65, 2.1, 'POP-UP'], [1.8, 1.65, 2.1, '편집숍']]) { // 세 건물 같은 크기
       M.box(w, h, 1.4, S.brick, x, h / 2, -1.0);
       M.box(w + 0.04, 0.4, 1.44, S.brickDk, x, 0.2, -1.0); // 아래 벽판
       brickCourses(M, { x, z: -1.0, w, d: 1.4, y0: 0.4, y1: h });
