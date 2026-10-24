@@ -74,7 +74,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 장미터널 옆 동부간선도로를 편도 1차선으로 · 장미공원 출입구는 터널로 (차도 연결로 없음)
   //  · 화랑대 철도공원 차도 연결로를 지움 (걸어서 · 장미공원 둘레 돌길)
   //  · 비스듬한 한강 다리(main)와 장미터널 쪽 도로를 합쳐 다시 뽑음
-  assert.equal(planHash(map.transport), 'a32ded41');
+  //  · 노들섬을 한강 가운데로 크게 · 남북 보행교 (북쪽 강변 건널목)
+  assert.equal(planHash(map.transport), 'f3684381');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {

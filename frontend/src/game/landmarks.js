@@ -16,6 +16,7 @@ import { buildJamsilBallpark } from './jamsilBallpark.js';
 import { buildGocheokDome } from './gocheokDome.js';
 import { createBaseball } from './minigames/baseball.js';
 import { hanokHouse } from './hanokHouse.js';
+import { lotteTower, magicCastle, ddpGarden, itaewonStreet, coexComplex, gangnamTower, b63Building, assemblyHall, mokdongApts, gasanTowers } from './landmarkDetails.js';
 import { SEBIT_ISLANDS, SEBIT_WALKS, sebitParts, sebitWalkArea, floatingBoatBlocks, onIsland } from './floatingIslands.js';
 import { FOUNTAIN_RAINBOW } from './glowSpots.js';
 
@@ -196,7 +197,8 @@ const B = {
     col(-1.7, 1.7, -1.4, 0.95);
     sign('흥인지문', '흥인지문 (동대문)', ['한양도성의 동쪽 대문, 흥인지문이에요.\n흔히 동대문이라고 불러요.'], 1.6, 1.4);
   },
-  ddp({ M, col, sign }) {
+  ddp({ M, col, sign, add }) {
+    ddpGarden({ M, add }); // 앞마당 LED 장미 정원 + DDP 글씨 조형 (landmarkDetails.js)
     // 하나로 이어지는 비대칭 은빛 지붕. 외피와 패널 선이 같은 곡면을 사용한다.
     const surface = (nx, ny, nz, lift = 0) => new THREE.Vector3(
       2.95 * nx * (1 + 0.1 * nz) + 0.22 * ny,
@@ -371,6 +373,8 @@ const B = {
     M.box(3.2, 0.3, 1.2, '#8a5428', 0, 0.15, -1.1); M.box(3.2, 0.06, 1.2, '#c98a46', 0, 0.32, -1.1);
     col(-1.6, 1.6, -1.7, -0.5);
     for (const [x, c] of [[-1.0, '#e8413a'], [0, '#ffd23f'], [1.0, '#5fc04a']]) { M.box(0.08, 0.9, 0.08, '#ddd', x, 0.8, -1.5); M.box(0.4, 0.26, 0.02, c, x + 0.22, 1.1, -1.5); }
+    itaewonStreet({ M, add }); // 서울중앙성원 · 푸드트럭 · 등불 줄 (landmarkDetails.js)
+    col(-2.6, -1.5, 0.5, 1.35); col(1.0, 2.75, 0.95, 1.45);
     marker(0, 2.4, 0.6);
     mini('parade', '지구촌 축제 퍼레이드', 0, 0.8, 0, 1.5, 1.6);
     sign('이태원', '이태원 (용산구)', ['세계 여러 나라 음식점과 사람들이 모이는 이태원이에요.\n해마다 지구촌 축제가 열려요!'], 2.4, 0.9);
@@ -591,13 +595,8 @@ const B = {
     mini('fashion', '성수동 스트리트 스냅', 0, 1.1, 0, 1.7, 1.5);
     sign('성수동', '성수동 (성동구)', ['낡은 공장과 창고가 카페·팝업스토어로 바뀐 성수동이에요.\n멋쟁이들이 가득해요!', '오늘의 옷차림을 한 사람을 찾아 사진을 찍어 볼까요?'], 2.5, 1.2);
   },
-  mokdong({ M, col, sign }) {
-    for (let i = 0; i < 3; i++) {
-      const x = -1.8 + i * 1.8;
-      M.box(1.2, 7.5 + i * 0.6, 1.0, '#f2efe6', x, (7.5 + i * 0.6) / 2, -0.4);
-      for (let f = 0; f < 14 + i; f++) M.box(1.22, 0.06, 1.02, '#c9d9e6', x, 0.6 + f * 0.5, -0.4);
-      M.box(0.5, 0.3, 0.02, '#3f6f98', x, 7.0 + i * 0.6, 0.11);
-    }
+  mokdong({ M, col, sign, add }) {
+    mokdongApts({ M, add }); // 베란다·창·옥상·동 번호 + 놀이터 (landmarkDetails.js)
     col(-2.5, 2.5, -1.0, 0.2);
     sign('목동 아파트 단지', '목동 (양천구)', ['반듯반듯한 아파트 단지가 끝없이 이어지는 목동이에요.\n안양천 산책로가 바로 옆이에요.'], 0, 1.4);
   },
@@ -622,14 +621,10 @@ const B = {
     mini('catchball', '고척돔 수비왕', -0.5, 3.7, -0.6, 3.8, 1.6); // 돔 앞 길이 좁아서 돌아올 자리도 문 앞
     sign('고척스카이돔', '고척스카이돔 (구로구)', ['우리나라 첫 돔 야구장, 고척스카이돔이에요.\n구로구엔 구로디지털단지도 있어요.'], 1.4, 3.4);
   },
-  gasan({ M, col, sign, marker, mini }) {
-    const towers = [[-1.1, -1.0, 1.4, 9, '#5f92bd'], [1.0, -0.9, 1.3, 7, '#5fa69f'], [-0.2, 1.0, 1.2, 5.5, '#8fa3b8']];
-    for (const [x, z, w, h, c] of towers) {
-      M.box(w, h, w, c, x, h / 2, z);
-      for (let y = 0.5; y < h; y += 0.5) M.box(w + 0.02, 0.05, w + 0.02, '#3f6f98', x, y, z);
-      M.box(w * 0.5, 0.4, w * 0.5, '#8d9299', x, h + 0.2, z);
-      col(x - w / 2, x + w / 2, z - w / 2, z + w / 2);
-    }
+  gasan({ M, col, sign, marker, mini, add }) {
+    const towers = [[-1.1, -1.0, 1.4, 9, '#7fa9cf'], [1.0, -0.9, 1.3, 7, '#7cbcb4'], [-0.2, 1.0, 1.2, 5.5, '#a3b6ca']];
+    gasanTowers({ M, add }, towers); // 유리 커튼월 탑 셋 · G밸리 글씨 (landmarkDetails.js)
+    for (const [x, z, w] of towers) col(x - w / 2, x + w / 2, z - w / 2, z + w / 2);
     M.box(0.8, 0.7, 0.6, '#8d9299', 1.45, 0.35, 0.6); M.box(0.5, 0.3, 0.05, '#ffe14f', 1.45, 0.55, 0.91); // 로봇 공장 입구
     col(1.05, 1.85, 0.3, 0.9);
     marker(1.45, 2.0, 1.1);
@@ -637,26 +632,13 @@ const B = {
     sign('가산디지털단지', 'G밸리 가산디지털단지 (금천구)', ['옛 구로공단이 IT 회사들이 모인\n가산디지털단지로 바뀌었어요.'], 1.4, 2.2);
   },
   // ── 영등포구: 국회의사당 · 63빌딩 ──
-  assembly({ M, col, sign }) {
-    M.box(5.4, 0.3, 4.0, STONE, 0, 0.15, 0);
-    M.box(4.6, 1.8, 3.2, '#e6e1d6', 0, 1.2, 0);
-    for (let i = 0; i < 8; i++) M.box(0.18, 1.9, 0.18, '#f4f1ea', -2.1 + i * 0.6, 1.25, 1.75);
-    M.box(4.8, 0.25, 3.6, '#d9d3c6', 0, 2.25, 0.1);
-    M.cyl(1.4, 1.5, 0.4, '#d9d3c6', 0, 2.55, 0, 14);
-    M.geom(new THREE.SphereGeometry(1.4, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(), '#6aa58f', 0, 2.75, 0, 0, 1, 0.7, 1);
+  assembly({ M, col, sign, add }) {
+    assemblyHall({ M, add }); // 계단 · 열주 · 청동 돔 · 태극기 (landmarkDetails.js)
     col(-2.6, 2.6, -1.9, 2.0);
     sign('국회의사당', '국회의사당 (영등포구)', ['초록 돔 지붕의 국회의사당이에요.\n여의도는 한강 한가운데 있는 섬이에요.', '봄이면 윤중로에 벚꽃이 가득!'], 1.8, 2.4);
   },
   b63({ M, col, sign, marker, mini }) {
-    const parts = [[2.6, 7, 1.6], [2.2, 5, 1.4], [1.7, 4, 1.1]];
-    let y = 0;
-    for (const [w, h, d] of parts) {
-      M.box(w, h, d, '#e2b94e', 0, y + h / 2, 0);
-      for (let k = 0.5; k < h; k += 0.5) M.box(w + 0.02, 0.05, d + 0.02, '#b98f2a', 0, y + k, 0);
-      M.box(0.15, h, d + 0.03, '#f6dc8a', -w / 2 + 0.3, y + h / 2, 0);
-      y += h;
-    }
-    M.box(1.0, 0.6, 0.7, '#c99f3a', 0, y + 0.3, 0); M.cyl(0.04, 0.04, 1.4, '#ffffff', 0, y + 1.3, 0, 4);
+    b63Building({ M }); // 금빛 사다리꼴 한 덩어리 · 층 띠 · 계단식 꼭대기 (landmarkDetails.js)
     col(-1.35, 1.35, -0.85, 0.85);
     marker(0.6, 2.2, 1.35);
     mini('stairs', '63빌딩 무한의 계단 (63층까지!)', 0.6, 1.35, 0.6, 2.4, 1.2);
@@ -705,12 +687,8 @@ const B = {
     mini('conductor', '예술의전당 지휘자 체험', -1.5, -2.25, -1.5, -3.3, 1.4);
     sign('예술의전당', '예술의전당 (서초구)', ['선비의 갓을 닮은 지붕, 예술의전당 오페라하우스예요.\n뒤로는 우면산이 있어요.'], 2.0, -2.5, Math.PI);
   },
-  coex({ M, col, sign }) {
-    M.box(6.6, 1.4, 3.4, '#cfd8e0', -0.2, 0.7, 0.3);
-    for (let i = 0; i < 12; i++) M.box(0.4, 0.9, 0.02, '#6fa8d6', -3.2 + i * 0.55, 0.7, -1.41);
-    M.box(1.8, 12, 1.8, '#7f9bb5', 2.4, 6, -0.4);
-    for (let y = 0.6; y < 12; y += 0.6) M.box(1.82, 0.06, 1.82, '#5a7690', 2.4, y, -0.4);
-    M.box(1.2, 0.8, 1.2, '#a9b6c2', 2.4, 12.4, -0.4);
+  coex({ M, col, sign, add }) {
+    coexComplex({ M, add }); // 유리 정면·별마당 아치·COEX 글씨 + 무역센터 커튼월·왕관 (landmarkDetails.js)
     col(-3.5, 3.3, -1.4, 2.0);
     sign('코엑스', '코엑스 · 무역센터 (강남구)', ['큰 전시장과 별마당 도서관이 있는 코엑스예요.\n옆의 높은 빌딩은 무역센터!', '바로 북쪽엔 천 년 넘은 절, 봉은사가 있어요.'], -2.5, -2.0, Math.PI);
   },
@@ -724,9 +702,8 @@ const B = {
     col(-1.8, 0.6, -1.1, 0.5); col(0.9, 1.8, -1.1, 0.6);
     sign('봉은사', '봉은사 (강남구)', ['빌딩 숲 한가운데 있는 천년 고찰 봉은사예요.\n커다란 미륵대불이 서 있어요.'], -1.6, 1.3);
   },
-  gangnamstn({ M, col, sign, world, l, marker, mini }) {
-    M.box(2.2, 8, 2.2, '#5f92bd', 0, 4, -0.2);
-    for (let y = 0.5; y < 8; y += 0.5) M.box(2.22, 0.05, 2.22, '#40709a', 0, y, -0.2);
+  gangnamstn({ M, col, sign, world, l, marker, mini, add }) {
+    gangnamTower({ M, add }); // 유리 커튼월 · 계단식 꼭대기 · 헬기장 (landmarkDetails.js)
     col(-1.1, 1.1, -1.3, 0.9);
     // 대형 전광판
     const c = document.createElement('canvas'); c.width = 32; c.height = 20;
@@ -743,34 +720,13 @@ const B = {
   },
   // ── 송파구: 롯데월드타워 · 석촌호수 · 올림픽공원 ──
   lotte({ M, col, sign, add }) {
-    M.box(4.2, 1.2, 4.2, '#d6dde4', 0, 0.6, 0);
-    const H = 28, n = 14;
-    for (let i = 0; i < n; i++) {
-      const t0 = i / n, t1 = (i + 1) / n;
-      const r0 = 1.5 * (1 - t0 * 0.72), r1 = 1.5 * (1 - t1 * 0.72);
-      M.geom(new THREE.CylinderGeometry(r1, r0, H / n, 4).toNonIndexed(), i % 2 ? '#c9d6e2' : '#b9c9d8', 0, 1.2 + (i + 0.5) * (H / n), 0, Math.PI / 4);
-    }
-    for (const s of [-1, 1]) M.box(0.22, 2.4, 0.5, '#dfe7ee', s * 0.22, 1.2 + H + 1.2, 0);
-    M.box(0.1, H, 0.1, '#e9f0f6', 0, 1.2 + H / 2, 1.1);
-    // 모서리 불빛 줄 + 꼭대기 경고등 (조명 영향 없이 밝아서 밤에 빛나 보임)
-    const glow = basic({ color: '#fff3cf' });
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2, line = new THREE.Mesh(rbox(0.08, H, 0.08), glow);
-      const r = 1.5 * (1 - 0.36); // 가운데 높이의 반지름
-      line.position.set(Math.cos(a) * r, 1.2 + H / 2, Math.sin(a) * r);
-      line.rotation.set(Math.sin(a) * 0.035, 0, -Math.cos(a) * 0.035); // 위로 갈수록 가늘어지는 몸통을 따라 살짝 기울임
-      add(line);
-    }
-    const beacon = new THREE.Mesh(rbox(0.3, 0.3, 0.3), basic({ color: '#ff4a3a' }));
-    beacon.position.set(0, 1.2 + H + 2.6, 0); add(beacon);
+    lotteTower({ M, add }); // 롯데월드몰 받침 + 가늘어지는 몸통·이음선·열린 왕관 (landmarkDetails.js)
     col(-2.1, 2.1, -2.1, 2.1);
     sign('롯데월드타워', '롯데월드타워 (송파구)', ['123층, 555m! 우리나라에서 가장 높은 롯데월드타워예요.\n(이 섬에서도 제일 높아요)', '남쪽 석촌호수엔 놀이공원의 성이 떠 있어요.'], 2.5, 2.0);
   },
   seokchon({ M, col, sign, tree, l }) {
-    // 호수 가운데 '매직아일랜드' 성
-    M.box(1.2, 0.4, 3.6, '#e8e2d6', 0, 0.2, 0);
-    M.box(0.9, 1.4, 0.9, '#f6f0f6', 0, 1.1, 0); M.geom(new THREE.ConeGeometry(0.6, 1.2, 8).toNonIndexed(), '#5a8fe0', 0, 2.4, 0);
-    for (const s of [-1, 1]) { M.cyl(0.25, 0.25, 1.4, '#f6f0f6', 0.35 * s, 0.9, -1.1 * s, 8); M.geom(new THREE.ConeGeometry(0.32, 0.7, 8).toNonIndexed(), '#ff8fb0', 0.35 * s, 1.95, -1.1 * s); }
+    // 호수 가운데 '매직아일랜드' 성 (landmarkDetails.js)
+    magicCastle({ M });
     col(-0.6, 0.6, -1.8, 1.8);
     for (const [x, z] of [[-3.6, -2.4], [-1.8, -2.6], [1.8, -2.6], [3.6, -2.4], [-3.8, 2.4], [3.8, 2.4], [0, 2.6]]) tree(x, z, 'round', 0.8);
     sign('석촌호수', '석촌호수 (송파구)', ['롯데월드타워 아래 석촌호수예요.\n봄엔 벚꽃, 가을엔 단풍이 예뻐요.'], 1.6, -2.6, Math.PI);
@@ -814,20 +770,32 @@ const B = {
     sign('암사동 선사유적지', '암사동 유적 (강동구)', ['6천 년 전 신석기 사람들이 살던 움집터예요.\n강동구는 도시 텃밭과 농장이 많은 동네예요.', '닭장 앞 노란 마름모에서 닭 몰이를 할 수 있어요!'], -0.4, 1.8);
   },
   // ── 노들섬 (벌레 잡기 텃밭) ──
-  nodeul({ M, sign, marker, mini, l, map, col }) {
-    const crop = ['#5fae3e', '#4f9a35', '#7fcf4a'];
-    M.box(3.0, 0.04, 1.2, '#8f5d37', -0.6, 0.02, -0.2);
-    for (let x = -1.9; x <= 0.7; x += 0.55) for (let z = -0.6; z <= 0.3; z += 0.45) {
-      const k = Math.round(x * 3 + z * 5 + 9) % 3;
+  // ── 용산구: 노들섬 (넓힌 한강 가운데 · 동서로 긴 섬) ── 가운데 남북으로 보행교와 이어진 돌길 (seoulMap.nodeulFootbridge)
+  //  서쪽 텃밭(벌레 잡기) · 동쪽 창고·나무·벤치 · 섬 둘레는 seoulMap.addIslands 타원 (크기 landmarkSites.js size)
+  nodeul({ M, sign, marker, mini, tree, l, col }) {
+    const crop = ['#5fae3e', '#4f9a35', '#7fcf4a'], hd = l.hd;
+    // 가운데 돌길 (북쪽 보행교 → 남쪽 보행교) · 길 가장자리 낮은 돌 테두리
+    M.box(2.0, 0.04, hd * 2 - 0.4, '#efd9b0', 0, 0.02, 0);
+    for (const x of [-1.05, 1.05]) M.box(0.1, 0.08, hd * 2 - 0.4, '#d9bf91', x, 0.04, 0);
+    // 서쪽 텃밭: 흙 두둑 + 작물 · 나무 울타리
+    const fx = -3.2;
+    M.box(3.0, 0.05, 1.8, '#8f5d37', fx, 0.03, 0);
+    for (let x = fx - 1.25; x <= fx + 1.26; x += 0.5) for (let z = -0.6; z <= 0.61; z += 0.6) {
+      const k = Math.round(x * 3 + z * 5 + 19) % 3;
       M.box(0.3, 0.26 + k * 0.08, 0.3, crop[k], x, 0.15, z);
       if (k === 0) M.box(0.16, 0.16, 0.16, '#ff8a2e', x, 0.08, z + 0.18);
     }
-    M.box(1.2, 1.0, 0.9, '#e9e5dc', 1.6, 0.5, -0.3); M.box(1.3, 0.1, 1.0, '#7a8a96', 1.6, 1.05, -0.3);
-    col(1.0, 2.2, -0.75, 0.15);
-    marker(-0.6, 1.8, -0.2);
-    mini('bug', '벌레 잡기 시작', -0.6, 0.6, -0.6, 1.0, 1.6);
-    sign('노들섬 텃밭', '노들섬 (용산구)', ['한강대교 가운데 있는 섬, 노들섬이에요.\n텃밭에 벌레가 생겼대요! 노란 마름모에서 잡아 줘요.'], 0.9, 0.6);
-    void l; void map;
+    for (const z of [-1.05, 1.05]) for (let x = fx - 1.5; x <= fx + 1.51; x += 0.5) M.box(0.08, 0.36, 0.08, '#b98a5c', x, 0.18, z);
+    for (const z of [-1.05, 1.05]) M.box(3.0, 0.06, 0.05, '#c99a6a', fx, 0.3, z);
+    marker(fx, 1.8, 0);
+    mini('bug', '벌레 잡기 시작', fx, 1.4, fx, 1.9, 1.6);
+    // 동쪽: 작은 창고 + 벤치 + 나무
+    M.box(1.3, 1.0, 1.0, '#e9e5dc', 3.0, 0.5, -0.9); M.box(1.45, 0.12, 1.15, '#7a8a96', 3.0, 1.06, -0.9); M.box(0.4, 0.6, 0.05, '#a0703a', 3.0, 0.3, -0.38);
+    col(2.3, 3.7, -1.45, -0.35);
+    M.box(0.9, 0.08, 0.32, '#a0703a', 2.6, 0.38, 0.9); for (const x of [2.25, 2.95]) M.box(0.08, 0.34, 0.28, '#6b4a2a', x, 0.17, 0.9);
+    col(2.1, 3.1, 0.72, 1.08);
+    tree(4.4, 0.6, 'round', 0.85); tree(-4.9, -1.5, 'pine', 0.75); tree(4.6, -1.6, 'maple', 0.75);
+    sign('노들섬 텃밭', '노들섬 (용산구)', ['한강 한가운데 있는 섬, 노들섬이에요.\n북쪽·남쪽 강둑에서 나무 다리를 건너 걸어올 수 있어요.', '텃밭에 벌레가 생겼대요! 노란 마름모에서 잡아 줘요.'], -1.5, -1.6);
   },
   // ── 서초구: 세빛섬 (반포대교 남단 서쪽 강가에 떠 있는 섬 세 개 · floatingIslands.js) ── 칸은 물 그대로 · 섬·다리는 걷는 판 (walkRects)
   //  세빛섬(반포대교 쪽) · 솔빛섬(작은 섬, 북서) · 가빛섬(가장 큰 섬, 남서) 을 보행 다리로 잇고, 세빛섬·가빛섬에서 강둑으로 · 출입구(l.door)는 세빛섬 다리 끝 강둑
