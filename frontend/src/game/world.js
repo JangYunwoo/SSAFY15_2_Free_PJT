@@ -549,6 +549,20 @@ export class World {
       this.addMarker(dx, 2.3, z0 + 0.6);
       this.interactables.push({ x: dx, z: z0 + 0.8, r: 1.7, label: '한강 낚시', kind: 'minigame', game: 'fish', ret: [dx, z0 + 1.6] });
     }
+    // 국회의사당 뒤 강변 데크: 의사당 부지가 한강 물가에 바로 붙어 있어 여의도 북쪽 강변길이 끊김 (서쪽 잔디 ↔ 마포대교 남단)
+    //  부지 북쪽 물가를 따라 나무 데크를 깔아 걸어서 지나가게 (낚시 부두처럼 walkRects · 땅 칸은 그대로)
+    const asm = LANDMARKS.find((l) => l.id === 'assembly');
+    if (asm) {
+      const x0 = asm.x + 0.25, x1 = asm.x + 5.9, z0 = asm.z - 4.9, z1 = asm.z - 3.15, cx = (x0 + x1) / 2, len = x1 - x0;
+      const dp = plank(); dp.map.repeat.set(4, 1);
+      box(len, 0.16, z1 - z0, dp, cx, 0.02, (z0 + z1) / 2, s);
+      for (let x = x0 + 0.4; x < x1; x += 1.6) {
+        const p = new THREE.Mesh(GS.pile ||= new THREE.CylinderGeometry(0.12, 0.12, 1.2, 8), mat('#c99468')); p.position.set(x, -0.4, z0 + 0.15); s.add(p);
+        box(0.1, 0.55, 0.1, '#a87448', x, 0.33, z0 + 0.1, s); // 난간 기둥 (물 쪽)
+      }
+      box(len, 0.07, 0.08, '#a87448', cx, 0.58, z0 + 0.1, s); // 난간 손잡이
+      this.walkRects.push({ x0, x1, z0, z1 });
+    }
     // 한강 달리기 출발선 (여의도 한강공원)
     //  여의도 쪽에서 북쪽으로 가다 강물·다리 앞에서 멈춤 (건너편 밤섬 모래에 놓이면 못 감) · 기울어진 마포대교 진입로가 가리면 옆 줄로
     //  출발선 기둥 자리(±2칸)가 물·다리가 아니고 다리 띠에서 떨어진 첫 강가 모래
