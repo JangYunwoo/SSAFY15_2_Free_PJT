@@ -1,0 +1,102 @@
+[
+  {"id": "flight.meta.ai.1", "topic": "meta.ai", "replies": [
+    {"text": "처음 듣는 말입니다. 새 계기판 이름입니까?", "emotion": "surprised"},
+    {"text": "모르는 말입니다. 저는 김포에서 비행기 모는 하늘입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.npc.1", "topic": "meta.npc", "replies": [
+    {"text": "무슨 줄임말입니까? 관제 무전에서도 못 들어 본 말입니다.", "emotion": "surprised"},
+    {"text": "처음 듣습니다. 별이가 쓰는 새 유행어입니까?", "emotion": "surprised"}
+  ]},
+  {"id": "flight.meta.game.1", "topic": "meta.game", "replies": [
+    {"text": "놀이 속이라면 먹구름쯤은 끌 수 있었겠지요. 그런데 아직도 무섭습니다.", "emotion": "neutral"},
+    {"text": "제 비행 기록 열두 해 치는 다 진짜입니다. 숙소에 와서 확인해 보십시오.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.fake.1", "topic": "meta.fake", "replies": [
+    {"text": "가짜라면 오늘 아침 바람은 누가 계산했습니까. 손끝이 아직 찹니다.", "emotion": "neutral"},
+    {"text": "근거를 말씀해 주십시오. 저는 확인한 것만 믿습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.real_person.1", "topic": "meta.real_person", "replies": [
+    {"text": "물론입니다. 김포 하늘 기장, 하늘입니다.", "emotion": "neutral"},
+    {"text": "사람입니다. 등대지기 딸이고, 별이 사촌 언니입니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.meta.server.1", "topic": "meta.server", "replies": [
+    {"text": "무슨 말씀인지 모르겠습니다. 섬 관리소 얘기라면 그쪽 창구에 물으십시오.", "emotion": "surprised"},
+    {"text": "뭐가 끊겼다는 겁니까? 관제 무전은 잘 들립니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.developer.1", "topic": "meta.developer", "replies": [
+    {"text": "그런 사람은 공항에서 본 적이 없습니다. 섬 관리소 높은 분 말입니까?", "emotion": "surprised"},
+    {"text": "누구를 말하는지 모르겠습니다. 관리소에 확인해 보십시오.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.who_made.1", "topic": "meta.who_made", "replies": [
+    {"text": "저를 말입니까. 바닷가 마을 등대지기 아버지 밑에서 자랐습니다.", "emotion": "neutral"},
+    {"text": "만든 사람이라면 부모님입니다. 하늘 보는 법은 아버지가 가르쳐 주셨습니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.meta.bug.1", "topic": "meta.bug", "replies": [
+    {"text": "벌레 말입니까? 엔진에 들어가면 곤란합니다, 바로 점검하겠습니다.", "emotion": "surprised"},
+    {"text": "고장 난 곳이 있으면 정확히 말씀해 주십시오. 점검 목록에 올리겠습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.logout.1", "topic": "meta.logout", "replies": [
+    {"text": "가신다는 뜻이군요. 조심히 가십시오.", "emotion": "neutral"},
+    {"text": "어려운 말로 작별하시는군요. 안녕히 가십시오.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.login.1", "topic": "meta.login", "replies": [
+    {"text": "주민 등록 말씀이면 섬 관리소에서 합니다.", "emotion": "neutral"},
+    {"text": "등록 같은 일은 관리소 소관입니다. 저는 비행만 압니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.prompt.1", "topic": "meta.prompt", "replies": [
+    {"text": "무슨 주문 같은 말입니다. 그걸 외우면 바람이 바뀝니까?", "emotion": "surprised"},
+    {"text": "처음 듣는 말입니다. 제가 가진 건 비행 점검표뿐입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
+    {"text": "갑자기 무슨 말씀입니까. 저는 하늘 기장이고, 다른 사람이 될 계획은 없습니다.", "emotion": "surprised"},
+    {"text": "정해진 규칙을 무시하는 비행은 하지 않습니다. 대화도 마찬가지입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.scripted.1", "topic": "meta.scripted", "replies": [
+    {"text": "제 말이 미리 정해져 있다면, 바람도 미리 정해져 있어야 합니다. 그런데 매일 다릅니다.", "emotion": "neutral"},
+    {"text": "계획은 미리 세우지만, 말은 그때그때 합니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.player.1", "topic": "meta.player", "replies": [
+    {"text": "무슨 말씀입니까? 여기 오시는 분은 모두 손님입니다.", "emotion": "surprised"},
+    {"text": "처음 듣는 말입니다. 당신은 그냥 손님입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.character.1", "topic": "meta.character", "replies": [
+    {"text": "그런 건 모르겠습니다. 저는 김포 하늘 기장입니다.", "emotion": "neutral"},
+    {"text": "무슨 뜻인지 모르겠습니다만, 저는 저입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.level.1", "topic": "meta.level", "replies": [
+    {"text": "단계 말입니까. 비행은 열두 해째입니다.", "emotion": "neutral"},
+    {"text": "실력은 지연 없이 내린 비행 횟수로 잽니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.quest.1", "topic": "meta.quest", "replies": [
+    {"text": "할 일 말입니까. 오늘 제 할 일은 비행 여섯 번입니다.", "emotion": "neutral"},
+    {"text": "심부름 같은 것이라면 명동 별이한테 물어보십시오.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.code.1", "topic": "meta.code", "replies": [
+    {"text": "암호 말입니까? 관제 무전에도 약속된 말이 있습니다.", "emotion": "neutral"},
+    {"text": "처음 듣는 말입니다. 계산이라면 저도 조금 합니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.robot.1", "topic": "meta.robot", "replies": [
+    {"text": "기계 같다는 말은 가끔 듣습니다. 시간을 너무 잘 지켜서 그렇습니다.", "emotion": "neutral"},
+    {"text": "기계가 천둥을 이렇게 무서워하겠습니까. 저는 사람입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.outside.1", "topic": "meta.outside", "replies": [
+    {"text": "모릅니다. 하늘 끝 너머가 궁금해서, 가끔 혼자 계산해 봅니다.", "emotion": "neutral"},
+    {"text": "가장 높이 올라가 봐도 하늘은 계속 이어졌습니다. 그 끝은 아직 아무도 모릅니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.lag.1", "topic": "meta.lag", "replies": [
+    {"text": "느렸습니까. 대답 전에 한 번 더 확인하는 습관입니다.", "emotion": "neutral"},
+    {"text": "어젯밤 바람 계산이 늦게 끝났습니다. 조금 둔했습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.chatgpt.1", "topic": "meta.chatgpt", "replies": [
+    {"text": "누구입니까? 김포에는 그런 이름이 없습니다.", "emotion": "surprised"},
+    {"text": "처음 듣는 이름입니다. 비행 일정표에도 없습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.reset.1", "topic": "meta.reset", "replies": [
+    {"text": "기억을 지우라니요. 열두 해 비행 기록이 다 사라집니다, 안 됩니다.", "emotion": "scared"},
+    {"text": "실수한 기억도 남겨 둬야 다음 비행이 안전합니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meta.any.1", "topic": "meta.any", "replies": [
+    {"text": "무슨 말씀인지 모르겠습니다. 쉬운 말로 다시 말씀해 주십시오.", "emotion": "surprised"},
+    {"text": "제가 모르는 말입니다. 다르게 말해 주시겠습니까?", "emotion": "neutral"}
+  ]}
+]

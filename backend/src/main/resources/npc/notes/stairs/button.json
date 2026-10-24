@@ -1,0 +1,11 @@
+[
+  {"id": "stairs.go_back.1", "topic": "go_back", "replies": [
+    {"text": "알았어요, 계단으로 돌아갈게요. 남은 목표 마저, 한 칸 더!", "emotion": "happy"},
+    {"text": "그럼 가 볼게요. 다음엔 같이 꼭대기까지 가요.", "emotion": "happy"}
+  ]},
+  {"id": "stairs.resting.1", "topic": "resting", "replies": [
+    {"text": "오늘은 훈련이 세서 쉬어야 해요. 다음에 시간 정해서 같이 가요!", "emotion": "neutral"},
+    {"text": "지금은 계단을 비울 수가 없어요. 내일 저녁 여섯 시 어때요?", "emotion": "neutral"},
+    {"text": "오늘 일정은 꽉 찼어요. 다음 목표로 같이 가는 걸 넣어 둘게요.", "emotion": "neutral"}
+  ]}
+]

@@ -1,0 +1,40 @@
+[
+  {"id": "conductor.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음… 거기서 쉼표…", "emotion": "neutral"},
+    {"text": "쿠울… 첼로, 조금만 더 여리게…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "conductor.mutter.night.1", "kind": "mutter", "topic": "mutter.night", "replies": [
+    {"text": "이 음반은 몇 번을 들어도 셋째 마디에서 숨이 멎네요.", "emotion": "happy"},
+    {"text": "오늘 금관이 조금 빨랐어. 악보에 적어 둬야지.", "emotion": "neutral"},
+    {"text": "공연은 끝났는데 소리가 아직 귀에 남아 있어요음매.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "conductor.mutter.garden.1", "kind": "mutter", "topic": "mutter.garden", "replies": [
+    {"text": "하나, 둘, 셋… 저 새는 오늘 삼박자구나.", "emotion": "happy"},
+    {"text": "바람이 나뭇잎을 켜네요. 오늘 첫 연주예요.", "emotion": "happy"},
+    {"text": "솜이는 지금쯤 물을 주고 있겠지.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "conductor.mutter.score.1", "kind": "mutter", "topic": "mutter.score", "replies": [
+    {"text": "이 쉼표는 왜 여기 있을까… 아, 여기서 한숨을 쉰 거구나.", "emotion": "surprised"},
+    {"text": "작곡가는 이 마디를 쓰며 누구를 생각했을까요.", "emotion": "neutral"},
+    {"text": "음… 다음 곡 첫 소리는 아주 작게 시작해야겠어요음매.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "conductor.mutter.rehearsal.1", "kind": "mutter", "topic": "mutter.rehearsal", "replies": [
+    {"text": "바이올린, 반 박자만 기다려 주세요.", "emotion": "neutral"},
+    {"text": "좋아요, 방금 그 소리를 기억해요.", "emotion": "happy"},
+    {"text": "다시 한번, 처음부터 천천히요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "conductor.mutter.concert.1", "kind": "mutter", "topic": "mutter.concert", "replies": [
+    {"text": "숨 한 번, 두 번, 세 번… 들어가자.", "emotion": "neutral"},
+    {"text": "오늘 객석이 꽉 찼네요. 다행이에요음매.", "emotion": "happy"},
+    {"text": "와 주셔서 고마워요. 조심히 들어가세요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "conductor.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "…안녕하세요.", "emotion": "neutral"},
+    {"text": "좋은 하루 되세요.", "emotion": "happy"},
+    {"text": "저녁 공연, 시간 되면 와요.", "emotion": "happy", "when": {"time": ["afternoon", "evening"]}},
+    {"text": "좋은 아침이에요. 새소리 들리세요?", "emotion": "happy", "when": {"time": ["morning"]}},
+    {"text": "{name} 님, 반가워요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 님, 이따 차 한 잔 해요음매.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 님, 오늘 들려줄 곡이 있어요.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

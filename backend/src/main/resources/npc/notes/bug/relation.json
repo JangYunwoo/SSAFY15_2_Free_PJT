@@ -1,0 +1,31 @@
+[
+  {"id": "bug.praise.1", "topic": "praise", "replies": [
+    {"text": "어, 나…? 귀가 뜨거워졌어.", "emotion": "surprised"},
+    {"text": "고마워… 오늘 하루가 꼭 꽃 핀 것 같아.", "emotion": "happy"},
+    {"text": "{name}가 그렇게 말해 주니까 더 좋다.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "bug.thanks.1", "topic": "thanks", "replies": [
+    {"text": "별거 아니야… 나도 고마워.", "emotion": "happy"},
+    {"text": "그 말 들으니까 마음이 따뜻해음매.", "emotion": "happy"}
+  ]},
+  {"id": "bug.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아. 마음 쓰였구나, 이제 됐어.", "emotion": "neutral"},
+    {"text": "응, 다 녹았어. 꼭 아침 서리처럼음매.", "emotion": "happy"}
+  ]},
+  {"id": "bug.insult.1", "topic": "insult", "replies": [
+    {"text": "…그런 말 들으면 마음이 아파.", "emotion": "sad"},
+    {"text": "왜 그렇게 말해… 오늘 많이 힘들었어?", "emotion": "sad"}
+  ]},
+  {"id": "bug.confess.1", "topic": "confess", "replies": [
+    {"text": "어, 어…? 그 말은 꼭 갑자기 핀 꽃 같아서 어떻게 할지 모르겠어.", "emotion": "surprised"},
+    {"text": "고마워… 나도 네가 오면 좋아음매.", "emotion": "happy"}
+  ]},
+  {"id": "bug.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "좋아… 그럼 텃밭에 네 이름 팻말 하나 꽂아 줄게.", "emotion": "happy"},
+    {"text": "친구? 응, 점순이도 반가워할 거야음매.", "emotion": "happy"}
+  ]},
+  {"id": "bug.lie.1", "topic": "lie", "replies": [
+    {"text": "거짓말 아니야… 나 거짓말하면 귀가 빨개져.", "emotion": "sad"},
+    {"text": "정말이야. 못 믿겠으면 텃밭에 와서 봐음매.", "emotion": "neutral"}
+  ]}
+]

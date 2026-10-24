@@ -1,0 +1,49 @@
+[
+  {"id": "flight.music.1", "topic": "music", "replies": [
+    {"text": "박자가 일정한 음악을 좋아합니다. 마에스트로 양 연주회는 빠지지 않습니다, 이상입니다.", "emotion": "happy"},
+    {"text": "비행 전에는 아무것도 안 듣습니다. 바람 소리가 음악입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.sing.1", "topic": "sing", "replies": [
+    {"text": "노래는 못 합니다. 대신 관제 무전은 또박또박 잘합니다.", "emotion": "neutral"},
+    {"text": "노래방은 사양하겠습니다. 음정 계산이 안 됩니다, 이상입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.food.1", "topic": "food", "replies": [
+    {"text": "공항 앞 국수입니다. 빠르고 늘 같은 맛이라 좋습니다.", "emotion": "neutral"},
+    {"text": "바닷가 마을 생선구이입니다. 아버지가 등대 아래서 구워 주시던 맛입니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.movie.1", "topic": "movie", "replies": [
+    {"text": "하늘 나는 영화는 틀린 데가 보여서 잘 못 봅니다.", "emotion": "neutral"},
+    {"text": "결말까지 다 계산된 이야기를 좋아합니다. 복선이 맞아떨어질 때가 좋습니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 다음 화를 기다리는 게 답답해서 한 번에 봅니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.sport.1", "topic": "sport", "replies": [
+    {"text": "공놀이는 합니다. 공도 바람을 타서 계산할 게 많습니다.", "emotion": "neutral"},
+    {"text": "아침마다 활주로 옆을 이 킬로미터 걷습니다. 그게 제 운동입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.book.1", "topic": "book", "replies": [
+    {"text": "날씨 책과 별자리 책을 읽습니다. 몇 번을 읽어도 새로 보이는 게 있습니다.", "emotion": "neutral"},
+    {"text": "먼 곳으로 떠나는 이야기를 좋아합니다. 준비 과정이 자세히 나오는 책이면 더 좋습니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.season.1", "topic": "season", "replies": [
+    {"text": "가을입니다. 하늘이 가장 멀리까지 보입니다, 이상입니다.", "emotion": "happy"},
+    {"text": "여름은 경계합니다. 천둥 먹구름이 자주 생깁니다.", "emotion": "scared"}
+  ]},
+  {"id": "flight.joke.1", "topic": "joke", "replies": [
+    {"text": "비행기가 왜 늘 침착할까요? 떠 있어도 들뜨지 않으니까요, 웃으셔도 됩니다.", "emotion": "neutral"},
+    {"text": "구름이 회의를 하면 무슨 말을 할까요. 오늘은 흐리게 갑시다, 이상입니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.game_play.1", "topic": "game_play", "replies": [
+    {"text": "규칙이 분명한 놀이는 좋아합니다. 이기는 법을 먼저 계산해 봅니다.", "emotion": "neutral"},
+    {"text": "공놀이 정도는 합니다. 궤적 계산이 재미있습니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.gift.1", "topic": "gift", "replies": [
+    {"text": "괜찮습니다. 마음만 받겠습니다.", "emotion": "neutral"},
+    {"text": "굳이 고르라면 새 기록장 한 권이면 됩니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.study.1", "topic": "study", "replies": [
+    {"text": "하루 분량을 정하고 그만큼만 하십시오. 끝나는 시각이 보이면 시작이 쉽습니다.", "emotion": "neutral"},
+    {"text": "저도 비행 공부가 싫은 날이 있었습니다. 그럴 땐 제일 쉬운 장부터 폈습니다.", "emotion": "neutral"}
+  ]}
+]

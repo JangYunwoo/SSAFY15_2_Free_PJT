@@ -1,0 +1,43 @@
+[
+  {"id": "bug.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음냐… 점순아, 거기 가면 안 돼…", "emotion": "neutral"},
+    {"text": "쿨… 구름 양…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "bug.mutter.dew.1", "kind": "mutter", "topic": "mutter.dew", "replies": [
+    {"text": "이슬 하나에 하늘이 통째로 들어 있네.", "emotion": "happy"},
+    {"text": "이 장면, 그림책에 넣어야지. 어디까지 그렸더라.", "emotion": "neutral"},
+    {"text": "해 뜨기 전 공기는 꼭 박하사탕 같아.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "bug.mutter.water.1", "kind": "mutter", "topic": "mutter.water", "replies": [
+    {"text": "천천히 마셔, 상추야. 체해음매.", "emotion": "happy"},
+    {"text": "꿈틀이 좋은 아침. 오늘 흙은 촉촉하지?", "emotion": "happy"},
+    {"text": "잡초야, 미안… 너도 예쁘긴 한데.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "bug.mutter.doze.1", "kind": "mutter", "topic": "mutter.doze", "replies": [
+    {"text": "꾸벅… 저 구름 꼭 이불 같다음매.", "emotion": "neutral"},
+    {"text": "오 분만… 아니 십 분만.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "bug.mutter.garden.1", "kind": "mutter", "topic": "mutter.garden", "replies": [
+    {"text": "점순이 날개 괜찮나… 아, 다행이다.", "emotion": "happy"},
+    {"text": "이 배추는 누리네 토끼들 거야음매.", "emotion": "happy"},
+    {"text": "느림보 어디 갔지. 또 토마토 밑에 숨었나.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "bug.mutter.sunset.1", "kind": "mutter", "topic": "mutter.sunset", "replies": [
+    {"text": "하늘이 꼭 복숭아 껍질 같아.", "emotion": "happy"},
+    {"text": "강물에 노을이 녹는다… 예쁘다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "bug.mutter.story.1", "kind": "mutter", "topic": "mutter.story", "replies": [
+    {"text": "새로 온 애 이름은… 콩알이 어때음매.", "emotion": "happy"},
+    {"text": "별이 강물에 떠 있네. 꼭 떠내려가는 씨앗 같아.", "emotion": "happy"},
+    {"text": "그림책 다음 장… 내일 그리자.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "bug.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "…안녕음매.", "emotion": "happy"},
+    {"text": "발밑 조심해, 달팽이 있어.", "emotion": "neutral"},
+    {"text": "노을 보러 가는 거야?", "emotion": "happy", "when": {"time": ["evening"]}},
+    {"text": "물 주는 중이야. 안녕.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "{name}… 안녕음매.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 토마토 익었어.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}! 보고 싶었어.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]
