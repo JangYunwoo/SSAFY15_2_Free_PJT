@@ -77,7 +77,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 노들섬을 한강 가운데로 크게 · 남북 보행교 (북쪽 강변 건널목)
   //  · 2호선 잠실·송파 구간을 석촌호수 동쪽으로 돌아 잠실야구장 남쪽으로 (올림픽공원 출입구는 남쪽 면)
   //  · main(노들섬을 한강 가운데로 등)과 합쳐 도로를 다시 뽑음
-  assert.equal(planHash(map.transport), 'e9096f29');
+  //  · 내 집 · 성수 편집샵을 1.0배로 줄이고 도로를 다시 뽑음
+  assert.equal(planHash(map.transport), '63b8f2b9');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
