@@ -368,6 +368,35 @@ class NpcStateTest {
     }
 
     @Test
+    @DisplayName("8c 철이 쉬는 날 (8-2, 데이터 + 식 이름 dayoff): 섬 날짜 이레마다 하루, 그날 오후(14~17시)만 같이 가기 수락 · 일하는 날은 일 칸도 쉬는 칸도 거절")
+    void factoryDayOff() {
+        long work = calmDay("factory");
+        while (NpcState.dayOff(work)) {
+            work++;
+        }
+        long off = work;
+        while (!NpcState.dayOff(off)) {
+            off++;
+        }
+        assertThat(off - work).isLessThan(7);
+        assertThat(refuseAt("factory", work, 15, NpcAction.GO_WALK, "namsan")).contains("refuse.working");
+        assertThat(refuseAt("factory", work, 19, NpcAction.GO_RIDE, "namsan")).contains("refuse.workday");
+        assertThat(refuseAt("factory", work, 19, NpcAction.FOLLOW, "")).contains("refuse.workday");
+        assertThat(refuseAt("factory", off, 15, NpcAction.GO_WALK, "namsan")).isEmpty();
+        assertThat(refuseAt("factory", off, 15, NpcAction.GO_RIDE, "gyeongbok")).isEmpty();
+        assertThat(refuseAt("factory", off, 10, NpcAction.GO_WALK, "namsan")).contains("refuse.dayoff_hours");
+        assertThat(refuseAt("factory", off, 19, NpcAction.GO_WALK, "namsan")).contains("refuse.dayoff_hours");
+        assertThat(refuseAt("factory", off, 3, NpcAction.GO_WALK, "namsan")).contains("refuse.sleepy");
+        // 다른 주민은 dayoff 를 안 씀 → 날짜와 상관없음
+        assertThat(NpcPeople.eval("1 - dayoff", NpcState.vars(NpcPeople.of("factory"), null))).isEqualTo(1.0);
+    }
+
+    static java.util.Optional<String> refuseAt(String code, long day, int hour, NpcAction action, String target) {
+        NpcState s = new NpcState(new TestClock(NpcState.at(day, hour * 60)));
+        return s.refuse(s.now(code), UUID.randomUUID(), action, target).map(NpcPeople.Refuse::note);
+    }
+
+    @Test
     @DisplayName("대화 · 버튼에서: 칭찬 의도가 기분을 밀고 · 싫은 걸 시켜 거절하면(물가) 기분이 조금 내려감")
     void eventsFromChatAndButtons() {
         NpcChatServiceTest.FakeMemory memory = new NpcChatServiceTest.FakeMemory();

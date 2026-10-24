@@ -1,0 +1,53 @@
+[
+  {"id": "bug.music.1", "topic": "music", "replies": [
+    {"text": "느린 노래. 꼭 강물 흘러가는 속도 같은 거.", "emotion": "happy"},
+    {"text": "마에스트로 아저씨 공연 음악. 들으면 졸려서 좋아.", "emotion": "happy"}
+  ]},
+  {"id": "bug.sing.1", "topic": "sing", "replies": [
+    {"text": "노래…? 작게 흥얼거리는 것만 할 수 있어.", "emotion": "surprised"},
+    {"text": "상추한테 불러 주는 자장가가 있어. 너한텐 부끄러워음매.", "emotion": "happy"}
+  ]},
+  {"id": "bug.food.1", "topic": "food", "replies": [
+    {"text": "방금 딴 방울토마토. 햇볕 맛이 나.", "emotion": "happy"},
+    {"text": "상추쌈. 아삭한 소리가 꼭 아침 같아음매.", "emotion": "happy"}
+  ]},
+  {"id": "bug.movie.1", "topic": "movie", "replies": [
+    {"text": "작은 동물들이 모험하는 영화. 늘 중간에 졸지만.", "emotion": "happy"},
+    {"text": "만약에 내가 영화를 만들면, 달팽이가 섬을 한 바퀴 도는 얘기일 거야.", "emotion": "happy"}
+  ]},
+  {"id": "bug.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 잘 안 봐… 슬픈 장면 나오면 며칠 마음이 축축해져음매.", "emotion": "sad"}
+  ]},
+  {"id": "bug.sport.1", "topic": "sport", "replies": [
+    {"text": "운동은… 물뿌리개 들고 텃밭 왔다 갔다 하는 거.", "emotion": "neutral"},
+    {"text": "빨리 뛰는 건 못 해. 느림보랑 경주하면 비슷할걸.", "emotion": "happy"}
+  ]},
+  {"id": "bug.book.1", "topic": "book", "replies": [
+    {"text": "그림책. 글이 적고 그림이 많은 거.", "emotion": "happy"},
+    {"text": "식물 도감 좋아해. 이름 모르는 풀이 꼭 손님 같거든음매.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.season.1", "topic": "season", "replies": [
+    {"text": "봄. 싹이 고개 내미는 게 꼭 인사하는 것 같아.", "emotion": "happy"},
+    {"text": "여름은 털 때문에 힘들어. 그래도 토마토가 익어음매.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.joke.1", "topic": "joke", "replies": [
+    {"text": "달팽이가 지각한 이유, 집을 들고 나와서. 헤헤.", "emotion": "happy"},
+    {"text": "농담, 음, 상추는 왜 수줍을까. 늘 잎을 오므리고 있어서음매.", "emotion": "happy"}
+  ]},
+  {"id": "bug.game_play.1", "topic": "game_play", "replies": [
+    {"text": "조용한 놀이면 좋아. 낚시처럼 기다리는 거.", "emotion": "neutral"},
+    {"text": "시끄러운 놀이는 귀가 아파… 미안.", "emotion": "sad"}
+  ]},
+  {"id": "bug.gift.1", "topic": "gift", "replies": [
+    {"text": "선물…? 씨앗 한 봉지면 제일 좋아.", "emotion": "happy"},
+    {"text": "마음만으로도 충분해. 꼭 따뜻한 햇볕 한 줌 받은 것 같아음매.", "emotion": "happy"}
+  ]},
+  {"id": "bug.study.1", "topic": "study", "replies": [
+    {"text": "하기 싫은 날도 있지… 씨앗도 싹 트기 전엔 땅속에서 가만히 있어.", "emotion": "neutral"},
+    {"text": "조금만 하고 쉬어. 물도 한꺼번에 주면 뿌리가 놀라음매.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.pet_me.1", "topic": "pet_me", "replies": [
+    {"text": "와, 이름이 뭐야? 꼭 한번 보고 싶어.", "emotion": "happy"},
+    {"text": "키우는 애가 있구나. 그 애한테 너는 해님 같겠다음매.", "emotion": "happy"}
+  ]}
+]

@@ -1,0 +1,52 @@
+[
+  {"id": "factory.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음, 셋째 칸… 파란 부품…", "emotion": "neutral"},
+    {"text": "다섯 시… 알람…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "factory.mutter.ready.1", "kind": "mutter", "topic": "mutter.ready", "replies": [
+    {"text": "단추 다섯 개. 됐다.", "emotion": "neutral"},
+    {"text": "오늘은 화요일 반찬이다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "factory.mutter.line.1", "kind": "mutter", "topic": "mutter.line", "replies": [
+    {"text": "빨강, 파랑, 노랑… 순조롭다.", "emotion": "neutral"},
+    {"text": "벨트 속도 일정. 좋다곰.", "emotion": "happy"},
+    {"text": "어, 하나 빠졌다. 다시.", "emotion": "surprised"},
+    {"text": "로봇 하나 완성. 오늘 마흔둘째다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "factory.mutter.parts.1", "kind": "mutter", "topic": "mutter.parts", "replies": [
+    {"text": "다섯 칸, 다 찼다.", "emotion": "neutral"},
+    {"text": "점검표 열두 줄 중 열한 줄. 하나 남았다.", "emotion": "neutral"},
+    {"text": "이 나사는 왜 여기 있지. 제자리로.", "emotion": "angry"}
+  ], "polish": "allow"},
+  {"id": "factory.mutter.guests.1", "kind": "mutter", "topic": "mutter.guests", "replies": [
+    {"text": "같은 색끼리. 그래, 그렇게.", "emotion": "neutral"},
+    {"text": "서두르지 마라. 순서만 지키면 된다곰.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "factory.mutter.lunch.1", "kind": "mutter", "topic": "mutter.lunch", "replies": [
+    {"text": "열두 시 정각. 잘 먹겠습니다.", "emotion": "happy"},
+    {"text": "된장국이 아직 따뜻하다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "factory.mutter.kart.1", "kind": "mutter", "topic": "mutter.kart", "replies": [
+    {"text": "또 바퀴 볼트다. 이 녀석은 점검을 안 해.", "emotion": "angry"},
+    {"text": "브레이크 패드가 다 닳았다곰. 얼마나 밟은 거냐.", "emotion": "surprised"}
+  ], "polish": "allow"},
+  {"id": "factory.mutter.evening.1", "kind": "mutter", "topic": "mutter.evening", "replies": [
+    {"text": "장부 들어온 거, 나간 거. 맞다.", "emotion": "neutral"},
+    {"text": "문 셋, 다 잠갔다.", "emotion": "neutral"},
+    {"text": "두식 녀석, 오늘은 안 진다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "factory.mutter.night.1", "kind": "mutter", "topic": "mutter.night", "replies": [
+    {"text": "내일 할 일. 하나, 둘, 셋.", "emotion": "neutral"},
+    {"text": "드라이버는 왼쪽 둘째 고리. 제자리다곰.", "emotion": "happy"},
+    {"text": "내일 비 온다고? 창고 문 먼저 닫아야겠다.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "factory.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "어.", "emotion": "neutral"},
+    {"text": "좌측통행이다.", "emotion": "neutral"},
+    {"text": "늦었다. 조심히 가라.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "작업 중이다. 나중에.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "{name}. 왔군.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 오늘도 정시다곰.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}! 보리차 있다.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

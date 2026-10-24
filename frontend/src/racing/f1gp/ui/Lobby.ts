@@ -325,7 +325,7 @@ export function runLobby(code: string | null, trackId?: string): Promise<LobbyRe
     const wire = (r: Room) => {
       room = r;
       // Test/debug handle (like window.sim for the race).
-      (window as unknown as { netRoom?: Room }).netRoom = r;
+      if (import.meta.env.DEV) (window as unknown as { netRoom?: Room }).netRoom = r;
       r.voice.onChange = () => {
         for (const m of root.querySelectorAll<HTMLElement>('.voice-mic[data-voice-id]')) m.classList.toggle('on', r.voice.isSpeaking(m.dataset.voiceId!));
       };

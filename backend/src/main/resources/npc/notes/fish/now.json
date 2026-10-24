@@ -1,0 +1,71 @@
+[
+  {"id": "fish.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "찌 보고 있어.", "emotion": "neutral"},
+    {"text": "그냥 강 보고 있었어첨벙.", "emotion": "neutral"},
+    {"text": "새벽 낚시. 물안개 낄 때 제일 잘 물어.", "emotion": "happy", "when": {"slot": ["dawn"]}},
+    {"text": "자고 있었잖아… 아직 깜깜해.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "낮잠. 새벽에 일찍 일어나서 지금은 졸려.", "emotion": "neutral", "when": {"slot": ["nap"]}},
+    {"text": "오후 낚시하면서 그물 꿰매는 중이야.", "emotion": "neutral", "when": {"slot": ["fish"]}},
+    {"text": "오두막 앞에서 낚싯대 손보는 중이다첨벙.", "emotion": "neutral", "when": {"slot": ["hut"]}},
+    {"text": "앉아만 있었어. 오늘은 한 마리도 안 물어.", "emotion": "sad", "when": {"slot": ["dawn", "fish"], "mood": ["down"]}},
+    {"text": "그냥 강물 보고 있었어. 별생각 없이.", "emotion": "sad", "when": {"slot": ["hut"], "mood": ["down"]}},
+    {"text": "눈만 감고 있었어. 오늘은 낮잠도 잘 안 와.", "emotion": "sad", "when": {"slot": ["nap"], "mood": ["down"]}}
+  ]},
+  {"id": "fish.busy.1", "topic": "busy", "replies": [
+    {"text": "안 바빠. 찌만 보면 돼.", "emotion": "neutral"},
+    {"text": "조금. 입질 오면 말 끊길 수 있어첨벙.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "쉬는 중이야. 말해.", "emotion": "neutral", "when": {"doing": ["rest"]}}
+  ]},
+  {"id": "fish.where_going.1", "topic": "where_going", "replies": [
+    {"text": "어디 안 가. 여기가 내 자리야.", "emotion": "neutral"},
+    {"text": "수산시장. 국수 먹으러.", "emotion": "neutral", "when": {"time": ["noon"]}},
+    {"text": "오두막. 해 졌잖아.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "fish.today.1", "topic": "today", "replies": [
+    {"text": "붕어 셋, 잉어 하나. 잉어는 놔줬어.", "emotion": "happy"},
+    {"text": "새벽에 던지고, 낮에 자고, 오후에 또 던졌지첨벙.", "emotion": "neutral"},
+    {"text": "아까 누구랑 낚시 겨뤘는데 내가 이겼어. 당연하지.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 낚시 겨뤘는데 졌어. 손이 녹슬었나첨벙.", "emotion": "surprised", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "fish.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "물때 보고 정해. 비 안 오면 낚시겠지.", "emotion": "neutral"},
+    {"text": "내일 일은 내일 강이 알아.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.meal.1", "topic": "meal", "replies": [
+    {"text": "수산시장 앞 국수 먹었어. 거기 국물이 좋아.", "emotion": "happy"},
+    {"text": "아직. 입질 오는데 밥 먹을 새가 어딨어첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "수산시장 가 봐. 국숫집 하나 있어, 싸고 많이 줘.", "emotion": "neutral"},
+    {"text": "배고프면 먹어야지. 여기 삶은 감자 하나 있다첨벙.", "emotion": "happy"}
+  ]},
+  {"id": "fish.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "자. 졸면 찌도 안 보여.", "emotion": "neutral"},
+    {"text": "그늘에서 눈 좀 붙여. 나도 낮엔 그래.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "새벽 네 시에 일어났어. 그럴 만하지.", "emotion": "neutral"},
+    {"text": "무릎이 좀 쑤셔. 비 오려나첨벙.", "emotion": "sad"},
+    {"text": "응, 좀. 오늘은 말 짧게 하자.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "fish.bored.1", "topic": "bored", "replies": [
+    {"text": "그럼 낚싯대 잡아 봐. 심심할 틈 없어.", "emotion": "neutral"},
+    {"text": "강 봐. 오래 보면 안 심심해첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.weather.1", "topic": "weather", "replies": [
+    {"text": "바람 없고 흐린 날이 제일 잘 물어.", "emotion": "neutral"},
+    {"text": "좋네. 이런 날은 물고기도 떠 있어.", "emotion": "happy"}
+  ]},
+  {"id": "fish.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오기 전날은 무릎이 먼저 알아.", "emotion": "sad"},
+    {"text": "가랑비는 괜찮아. 천둥 치면 바로 접는다첨벙.", "emotion": "scared"}
+  ]},
+  {"id": "fish.cold.1", "topic": "cold", "replies": [
+    {"text": "강바람 차. 목도리 둘러.", "emotion": "neutral"},
+    {"text": "추운 날엔 물고기도 깊이 들어가. 나도 오두막 들어가고첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.hot.1", "topic": "hot", "replies": [
+    {"text": "더우면 다리 밑 그늘로 가.", "emotion": "neutral"},
+    {"text": "이 털로 여름은 힘들어. 그래도 강바람이 있지.", "emotion": "sad"}
+  ]}
+]

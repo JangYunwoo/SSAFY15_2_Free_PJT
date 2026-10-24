@@ -1,3 +1,4 @@
+import { readBestLap, writeBestLap } from '../store';
 /**
  * Lap timing from progress along the track centerline (no trigger volumes
  * needed, works for any Track). A lap counts when the car has travelled one
@@ -74,22 +75,13 @@ export class LapTimer {
     if (this.current !== null) this.valid = false;
   }
 
+  // 최고 랩은 브라우저에 저장하지 않는다: 회원은 서버(store.ts), 손님은 이 페이지 동안만.
   private load(): number | null {
-    try {
-      const raw = localStorage.getItem(this.storageKey);
-      const v = raw === null ? NaN : Number(raw);
-      return Number.isFinite(v) ? v : null;
-    } catch {
-      return null;
-    }
+    return readBestLap(this.storageKey);
   }
 
   private save(v: number): void {
-    try {
-      localStorage.setItem(this.storageKey, String(v));
-    } catch {
-      /* storage unavailable (private mode) — keep in memory only */
-    }
+    writeBestLap(this.storageKey, v);
   }
 }
 

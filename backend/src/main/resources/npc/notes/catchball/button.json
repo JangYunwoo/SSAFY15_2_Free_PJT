@@ -1,0 +1,11 @@
+[
+  {"id": "catchball.go_back.1", "topic": "go_back", "replies": [
+    {"text": "그래. 돔 앞으로 갈게.", "emotion": "neutral"},
+    {"text": "알았어. 공 기다리고 있을 거야.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.resting.1", "topic": "resting", "replies": [
+    {"text": "음, 오늘은 돔 근처에 있을래. 다음에 가자.", "emotion": "neutral"},
+    {"text": "지금은 공책 정리가 먼저야. 다음에사슴.", "emotion": "neutral"},
+    {"text": "머리가 좀 꽉 찼어. 오늘은 쉬어야겠어.", "emotion": "sad"}
+  ]}
+]

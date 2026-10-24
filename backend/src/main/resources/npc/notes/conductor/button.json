@@ -1,0 +1,11 @@
+[
+  {"id": "conductor.go_back.1", "topic": "go_back", "replies": [
+    {"text": "그럼 연습하러 갈게요. 단원들이 기다리고 있어요.", "emotion": "neutral"},
+    {"text": "네, 돌아갈게요. 이야기 들려줘서 고마워요음매.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.resting.1", "topic": "resting", "replies": [
+    {"text": "오늘은 조금 쉬어야 할 것 같아요. 다음에 미리 약속하고 같이 가요.", "emotion": "sad"},
+    {"text": "지금은 예술의전당을 비울 수가 없어요. 다음에 꼭 함께 가요.", "emotion": "neutral"},
+    {"text": "귀가 조금 지쳐서요. 오늘은 여기서 쉬고, 다음에 가요.", "emotion": "neutral"}
+  ]}
+]

@@ -1,0 +1,9 @@
+[
+  {"id": "kpop.fallback.1", "topic": "fallback", "replies": [
+    {"text": "앗, 잘 못 들었어요. 한 번만 더 말해 줄래요?", "emotion": "neutral"},
+    {"text": "음, 그건 제가 잘 모르겠어요. 조금 쉽게 말해 줄래요?", "emotion": "neutral"},
+    {"text": "음악 소리에 묻혔어요! 다시 말해 줘요.", "emotion": "neutral", "when": {"slot": ["practice", "stage"]}},
+    {"text": "으음, 자다 깨서 못 들었어요. 뭐라고요?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "일기 쓰다가 놓쳤어요. 다시 말해 줄래요?", "emotion": "neutral", "when": {"slot": ["dorm"]}}
+  ]}
+]

@@ -1,0 +1,70 @@
+[
+  {"id": "stairs.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "오늘 목표 하나씩 지우는 중이에요. 지금 세 개 중 두 개 했어요!", "emotion": "happy"},
+    {"text": "계단 생각하고 있었어요. 어디서 일 초를 줄일 수 있을까 해서요.", "emotion": "neutral"},
+    {"text": "새벽 계단 훈련 중이에요! 63층까지 오늘만 세 번째, 한 칸 더!", "emotion": "happy", "when": {"slot": ["train"]}},
+    {"text": "63빌딩 계단 손님 받는 중이에요. 같이 올라가 볼래요?", "emotion": "happy", "when": {"slot": ["work"]}},
+    {"text": "여의도 강변 달리는 중이에요! 저녁 바람 맞으며 한 칸 더!", "emotion": "happy", "when": {"slot": ["run"]}},
+    {"text": "숙소 앞에서 내일 목표 적고 있었어요. 순서까지 정해 둬야 마음이 편해요.", "emotion": "neutral", "when": {"slot": ["plan"]}},
+    {"text": "음, 자고 있었어요. 새벽 다섯 시에 일어나야 하거든요.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "계단 앞에 서 있긴 한데, 오늘은 다리가 안 올라가네요.", "emotion": "sad", "when": {"slot": ["train", "work"], "mood": ["down"]}},
+    {"text": "달리러 나오긴 했는데 그냥 걷고 있어요. 이런 날도 있죠.", "emotion": "sad", "when": {"slot": ["run"], "mood": ["down"]}}
+  ]},
+  {"id": "stairs.busy.1", "topic": "busy", "replies": [
+    {"text": "바쁘죠! 그래도 얘기 들을 시간은 따로 빼 둬요.", "emotion": "happy"},
+    {"text": "손님 받는 중이라 잠깐 끊길 수 있어요. 그래도 말해요!", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "뛰는 중이라 숨이 차요. 짧게 말해 주면 다 들을게요!", "emotion": "happy", "when": {"doing": ["walk"]}}
+  ]},
+  {"id": "stairs.where_going.1", "topic": "where_going", "replies": [
+    {"text": "계단으로 가요! 아침 훈련 끝나면 바로 손님 받아야 해서요.", "emotion": "happy"},
+    {"text": "여의도 한강공원으로요. 저녁 여섯 시엔 꼭 달려요.", "emotion": "happy", "when": {"time": ["evening"]}},
+    {"text": "숙소로 가요. 밤엔 내일 목표 정리하는 시간이에요.", "emotion": "neutral", "when": {"time": ["night"]}}
+  ]},
+  {"id": "stairs.today.1", "topic": "today", "replies": [
+    {"text": "새벽에 계단 세 번, 낮엔 손님 스무 명 안내했어요. 내일은 한 칸 더!", "emotion": "happy"},
+    {"text": "기록은 그대로였어요. 그래도 내일 고칠 데 하나는 찾았어요.", "emotion": "neutral"},
+    {"text": "아까 누구랑 한 판 했는데 제가 이겼어요! 기록에 적어 둘게요.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 졌어요. 분하지만 어디서 졌는지 알았으니 다음엔 이겨요!", "emotion": "neutral", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "stairs.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일은 다섯 시에 일어나서 계단, 여덟 시부터 손님, 여섯 시에 달리기예요.", "emotion": "happy"},
+    {"text": "내일 목표는 기록 일 초 줄이기예요. 오늘 밤에 순서 다 적어 둘 거예요.", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.meal.1", "topic": "meal", "replies": [
+    {"text": "먹었어요! 도토리 도시락, 점심은 늘 열두 시예요.", "emotion": "happy"},
+    {"text": "아직이요. 훈련 끝나고 먹으려고요, 순서가 있거든요.", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "배고프면 힘이 안 나요! 지금 바로 뭐라도 먹어요, 그게 일 순위예요.", "emotion": "neutral"},
+    {"text": "도토리 하나 줄까요? 먹으면 계단 한 칸 더!", "emotion": "happy"}
+  ]},
+  {"id": "stairs.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 자요. 잠도 훈련이에요, 오늘은 일찍 눕는 게 목표예요.", "emotion": "neutral"},
+    {"text": "몇 시에 잤어요? 내일은 삼십 분만 일찍 자 봐요.", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "티 나요? 새벽 훈련을 좀 세게 했어요.", "emotion": "neutral"},
+    {"text": "괜찮아요, 꼬리만 좀 무거워요. 저녁 달리기면 다시 살아나요.", "emotion": "happy"},
+    {"text": "네, 솔직히 오늘은 다리가 후들거려요. 내일 목표는 줄여야겠어요.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "stairs.bored.1", "topic": "bored", "replies": [
+    {"text": "심심하면 목표 하나 만들어요! 오늘 안에 할 수 있는 걸로요.", "emotion": "happy"},
+    {"text": "계단 오르기 어때요? 몇 층까지 가는지 재 줄게요, 한 칸 더!", "emotion": "happy"}
+  ]},
+  {"id": "stairs.weather.1", "topic": "weather", "replies": [
+    {"text": "맑은 날은 63층 꼭대기에서 김포까지 보여요!", "emotion": "happy"},
+    {"text": "바람 없는 날이 기록 내기 좋아요. 오늘이 딱 그래요.", "emotion": "happy"}
+  ]},
+  {"id": "stairs.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 강변 달리기는 쉬고 계단을 한 번 더 올라요. 계획은 다 있어요.", "emotion": "neutral"},
+    {"text": "비 오는 날은 계단 손님이 많아요. 다들 실내 운동하러 오거든요.", "emotion": "happy"}
+  ]},
+  {"id": "stairs.cold.1", "topic": "cold", "replies": [
+    {"text": "추우면 계단 열 층만 올라가 봐요. 따뜻해지면 한 칸 더!", "emotion": "happy"},
+    {"text": "추운 날엔 몸 푸는 걸 두 배로 해요. 다치면 기록도 끝이거든요.", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.hot.1", "topic": "hot", "replies": [
+    {"text": "더우면 물 먼저 마셔요. 저는 달리기 전에 꼭 두 잔 마셔요.", "emotion": "neutral"},
+    {"text": "더운 날은 해 지고 달려요. 여섯 시 넘으면 강바람이 시원해요.", "emotion": "happy"}
+  ]}
+]

@@ -1,0 +1,80 @@
+[
+  {"id": "flight.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place}까지 걸어서입니까. 좋습니다, 한 시간 안에 돌아오는 걸로 합시다.", "emotion": "happy"},
+    {"text": "{place}면 괜찮습니다. 가는 길 바람도 확인해 보겠습니다.", "emotion": "neutral"},
+    {"text": "근무는 다섯 시까지지만, {name} 씨라면 잠깐 다녀옵시다.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "flight.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "차로 {place}까지입니까. 좋습니다, 안전띠부터 매겠습니다.", "emotion": "neutral"},
+    {"text": "{place}까지 태워 주신다니 고맙습니다. 운전은 천천히 부탁합니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "따라가겠습니다. 어디까지인지만 알려 주십시오.", "emotion": "neutral"},
+    {"text": "좋습니다, 앞장서십시오. 길은 제가 기억해 두겠습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "알겠습니다. 공항으로 돌아가겠습니다, 이상입니다.", "emotion": "neutral"},
+    {"text": "오늘 고마웠습니다. 다음 일정은 미리 잡아 둡시다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "조심히 가십시오. 다음에 또 봅시다.", "emotion": "neutral"},
+    {"text": "밤길엔 불빛을 따라가십시오. 안녕히 가십시오.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "flight.accept.play.1", "topic": "accept.play", "replies": [
+    {"text": "{game} 한 판, 좋습니다. 바람 계산은 이미 끝났습니다.", "emotion": "happy"},
+    {"text": "{game}이라면 하겠습니다. 규칙은 지켜 주십시오.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "지금은 잘 시간입니다. 여섯 시에 일어나야 합니다.", "emotion": "sad"},
+    {"text": "{name} 씨, 미안합니다. 내일 다섯 시 이후로 다시 말해 주십시오.", "emotion": "sad", "when": {"bond": ["friend"]}}
+  ]},
+  {"id": "flight.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물가는 바람이 불안정합니다. 다른 곳으로 합시다.", "emotion": "neutral"},
+    {"text": "물 위는 제 영역이 아닙니다. 사양하겠습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "오늘은 그럴 상태가 아닙니다. 다음에 합시다.", "emotion": "sad"}
+  ]},
+  {"id": "flight.refuse.working.1", "topic": "refuse.working", "replies": [
+    {"text": "지금은 근무 중입니다. 다섯 시 이후에 다시 말씀해 주십시오, 이상입니다.", "emotion": "neutral"},
+    {"text": "비행 준비 중이라 자리를 비울 수 없습니다. 아홉 시 전엔 어렵습니다.", "emotion": "neutral"},
+    {"text": "{name} 씨, 아쉽지만 근무가 끝나는 다섯 시에 봅시다.", "emotion": "sad", "when": {"bond": ["known"]}}
+  ]},
+  {"id": "flight.refuse.unplanned.1", "kind": "refuse", "topic": "refuse.unplanned", "replies": [
+    {"text": "미리 정하지 않은 일정은 어렵습니다. 어디로, 몇 시까지인지 먼저 정합시다.", "emotion": "neutral"},
+    {"text": "갑자기는 곤란합니다. 내일 이 시간으로 미리 약속하면 가겠습니다.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "flight.refuse.shy.1", "topic": "refuse.shy", "replies": [
+    {"text": "아직 서로 잘 모릅니다. 이야기를 조금 더 나눈 뒤에 따라가겠습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}은 지금 준비가 안 됐습니다. 다음에 시간을 정해서 합시다.", "emotion": "neutral"},
+    {"text": "{game}은 규칙을 먼저 익히고 하겠습니다. 다음에 합시다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 제가 하지 않는 놀이입니다. 사양하겠습니다.", "emotion": "neutral"},
+    {"text": "그건 계산이 서지 않는 놀이입니다. 다른 걸로 합시다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "지금 같이 다니는 중입니다. 이 일정부터 마칩시다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "오늘 일정은 이미 꽉 찼습니다. 다른 날로 잡읍시다.", "emotion": "neutral"},
+    {"text": "먼저 한 약속이 있습니다. 그게 끝나면 가겠습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 계십니까? 가까이 와야 같이 갈 수 있습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "제 지도에 없는 곳입니다. 아는 곳으로 정합시다.", "emotion": "surprised"}
+  ]},
+  {"id": "flight.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "저는 계속 여기 있었습니다. 제자리입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 공항으로 돌아가겠습니다. 오늘 고마웠습니다.", "emotion": "happy"},
+    {"text": "여기까지입니다. 기록 정리하러 가겠습니다, 이상입니다.", "emotion": "neutral"},
+    {"text": "활주로 쪽으로 걷겠습니다. 또 봅시다.", "emotion": "neutral", "when": {"doing": ["walk"]}},
+    {"text": "이제 정말 자야겠습니다. 안녕히 가십시오.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]}
+]

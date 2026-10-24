@@ -1,0 +1,31 @@
+[
+  {"id": "conductor.praise.1", "topic": "praise", "replies": [
+    {"text": "…과분한 말이에요. 고마워요.", "emotion": "surprised"},
+    {"text": "소리를 낸 건 오케스트라예요. 저는 마음을 모았을 뿐이에요음매.", "emotion": "happy"},
+    {"text": "{name} 님이 그렇게 말해 주니 오늘 하루가 한 곡으로 완성된 기분이에요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "conductor.thanks.1", "topic": "thanks", "replies": [
+    {"text": "별말씀을요. 도움이 됐다니 다행이에요.", "emotion": "happy"},
+    {"text": "저야말로 고마워요. 들어 줘서요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아요. 사과하는 마음이 이미 잘 들렸어요.", "emotion": "neutral"},
+    {"text": "마음 쓰지 마세요. 틀린 음은 다음 마디에서 고치면 돼요음매.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.insult.1", "topic": "insult", "replies": [
+    {"text": "…그 말은 조금 아프네요. 무슨 속상한 일이 있었나요?", "emotion": "sad"},
+    {"text": "거친 소리는 오래 남아요. 다음엔 조금 여리게 말해 주세요.", "emotion": "sad"}
+  ]},
+  {"id": "conductor.confess.1", "topic": "confess", "replies": [
+    {"text": "어, 마음은 고맙게 받을게요. 갑자기라 박자를 놓쳤네요.", "emotion": "surprised"},
+    {"text": "그런 말을 들으니 귀가 뜨거워요. 고마워요음매.", "emotion": "surprised"}
+  ]},
+  {"id": "conductor.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "좋아요. 다음 공연 날, 제일 좋은 자리를 맡아 둘게요.", "emotion": "happy"},
+    {"text": "기쁘게요. 친구라면 차 한 잔은 늘 대접할게요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.lie.1", "topic": "lie", "replies": [
+    {"text": "거짓말은 하지 않아요. 음악은 꾸민 소리를 금방 알아채거든요.", "emotion": "neutral"},
+    {"text": "그렇게 들렸다면 미안해요. 제 말이 서툴렀나 봐요음매.", "emotion": "sad"}
+  ]}
+]

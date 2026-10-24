@@ -1,0 +1,53 @@
+[
+  {"id": "kpop.about_karaoke.1", "kind": "reply", "topic": "about_karaoke", "says": ["레미 알아요?"], "keys": ["레미", "노래방", "홍대"], "polish": "allow", "replies": [
+    {"text": "레미요? 제 무대 후배인데, 노래 실력은 저보다 나은데도 큰 무대 앞에서 떨어요.", "emotion": "happy"},
+    {"text": "레미가 떨 때마다 손 꼭 잡아 줘요. 언젠가 광화문에서 공연하는 걸 꼭 보고 싶어요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.about_conductor.1", "kind": "reply", "topic": "about_conductor", "says": ["마에스트로 양 알아요?"], "keys": ["마에스트로", "지휘자", "예술의전당"], "polish": "allow", "replies": [
+    {"text": "마에스트로 양 선생님이요? 음악 얘기로 정말 잘 통해요, 곡마다 숨은 마음을 알려 줘요.", "emotion": "happy"},
+    {"text": "선생님은 조용하신데, 음악 얘기만 하면 눈이 반짝여요. 저도 그 마음 알아요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.about_feed.1", "kind": "reply", "topic": "about_feed", "says": ["누리 알아요?", "사육사 누리 알아요?"], "keys": ["누리", "사육사", "어린이대공원"], "polish": "allow", "replies": [
+    {"text": "누리 언니요? 만나면 서로 밥은 먹었냐고 물어요, 둘 다 남만 챙긴다고 걱정해요.", "emotion": "happy"},
+    {"text": "누리 언니는 동물 생일까지 다 외워요. 그러면서 자기 생일은 잊어버려서 제가 챙겨요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.about_rangi.1", "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [
+    {"text": "광장 지킴이요? 이름은 들어 봤어요, 레미 노래를 처음 끝까지 들어 준 분이라던데요.", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.about_claw.1", "kind": "reply", "topic": "about_claw", "polish": "allow", "replies": [
+    {"text": "홍대 인형뽑기 탕탕이요? 얼굴만 알아요, 레미랑 맨날 투닥거린다던데요.", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.famous.1", "topic": "famous", "replies": [
+    {"text": "강남역 무대요! 포즈 챌린지 하면 사람들이 다 같이 박수 쳐 줘요.", "emotion": "happy"},
+    {"text": "코엑스 앞이요. 밤에 걸으면 불빛이 예뻐요.", "emotion": "happy"},
+    {"text": "봉은사도 좋아요. 연습하다 머리 복잡할 때 가요.", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.gangnam.1", "kind": "reply", "topic": "gangnam", "says": ["강남 어때요?", "강남역 사람 많아요?"], "keys": ["강남", "강남역", "사거리", "코엑스"], "polish": "allow", "replies": [
+    {"text": "하루에 사람이 엄청 많이 지나가요. 그래서 무대 연습하기 딱 좋아요!", "emotion": "happy"},
+    {"text": "길이 바둑판처럼 반듯해서 처음 와도 안 헤매요. 밤엔 사거리 불빛이 정말 예뻐요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.bell.1", "topic": "bell", "replies": [
+    {"text": "포즈 챌린지 손님 받고 조금씩 모아요. 큰돈은 섬 관리소 일이고요.", "emotion": "neutral"},
+    {"text": "모은 벨로 팀원들 간식 사요. 그게 제일 뿌듯해요!", "emotion": "happy"}
+  ]},
+  {"id": "kpop.lights.1", "topic": "lights", "replies": [
+    {"text": "강남역 사거리 불빛이요! 무대 조명 같아서 걸으면 설레요.", "emotion": "happy"},
+    {"text": "밤에 코엑스 앞까지 걸으면 하루가 정리돼요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.train.1", "topic": "train", "replies": [
+    {"text": "순환열차요? 강동 집에 갈 때 타요, 창밖 보며 동작 외워요.", "emotion": "happy"},
+    {"text": "팀원들이랑 다 같이 타면 한 칸이 시끌시끌해요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배요? 팀원들이랑 한 번 탔는데 다섯이 다 페달 밟아서 엄청 빨랐어요!", "emotion": "happy"},
+    {"text": "같이 타요! 대신 저 페달 열심히 밟을게요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.animal.1", "topic": "animal", "replies": [
+    {"text": "좋아요! 누리 언니네 펭귄을 제일 좋아해요.", "emotion": "happy"},
+    {"text": "강아지 좋아해요. 떡집 앞에 오는 동네 강아지한테 이름도 붙여 줬어요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.photo.1", "topic": "photo", "replies": [
+    {"text": "좋아요! 포즈는 제가 알려 줄게요, 하나 둘 셋, 화이팅!", "emotion": "happy"},
+    {"text": "찍어요! 손가락 하트 같이 해요.", "emotion": "happy"}
+  ]}
+]

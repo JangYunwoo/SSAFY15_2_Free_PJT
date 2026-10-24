@@ -6,7 +6,7 @@ import { routeTo } from './navigation.js';
 import { WALK_SPEED } from './movementSpeed.js';
 import { ACTOR } from './seoulMap.js';
 import { NpcWalker } from './npcWalker.js';
-import { residentDef } from './npcResidents.js';
+import { residentDef, hostCode } from './npcResidents.js';
 
 // ============================================================
 //  🤖 로컬 LLM NPC: 광화문광장 시작 지점 양옆의 김싸피(파란 셔츠 청년) · 몽실 사장(복덕방 양)
@@ -150,7 +150,7 @@ export function buildLlmNpcs(world, { whereIs = () => null, life = null } = {}) 
 // 미니 놀이 주인 → 걸어 다니는 주민 (8단계): 서버 주민 목록(계획표의 people)에 있는 code 만. 서 있던 그림 · 충돌체를 치우고 같은 자리에 걷는 주민을 세움.
 // 미니 놀이 입구는 그대로 (입구 말 걸기 창에 [이야기하기] 가 붙음, engine openDialog). 반환 { def, npc, it } | null (그런 주인이 없음)
 export function adoptHostResident(world, code, person, { whereIs = () => null, life = null } = {}) {
-  const post = world.interactables.find((i) => i.kind === 'minigame' && i.game === code && i.villager);
+  const post = world.interactables.find((i) => i.kind === 'minigame' && hostCode(i) === code && i.villager);
   if (!post?.host || post.resident) return null;
   const v = post.villager, def = residentDef(code, post.host, person);
   world.scene.remove(v.av.root);

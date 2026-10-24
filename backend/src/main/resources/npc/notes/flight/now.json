@@ -1,0 +1,69 @@
+[
+  {"id": "flight.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "하늘을 보고 있었습니다. 구름이 동쪽으로 흐르는 중입니다.", "emotion": "neutral"},
+    {"text": "다음 일정을 확인하고 있었습니다.", "emotion": "neutral"},
+    {"text": "활주로 끝에서 내일 바람을 계산하는 중입니다. 별이 기준점이 되어 줍니다.", "emotion": "neutral", "when": {"slot": ["stars"]}},
+    {"text": "…자고 있었습니다. 여섯 시에 일어나야 합니다.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "비행 준비 중입니다. 바퀴, 날개, 연료 순서로 봅니다, 이상입니다.", "emotion": "neutral", "when": {"slot": ["prep"]}},
+    {"text": "비행 손님을 받는 중입니다. 오후 다섯 시까지 근무입니다.", "emotion": "neutral", "when": {"slot": ["flight"]}},
+    {"text": "오늘 비행 기록을 정리하고 있습니다. 여덟 시까지 끝낼 예정입니다.", "emotion": "neutral", "when": {"slot": ["log"]}},
+    {"text": "기록장을 펴 놓기만 했습니다. 오늘은 숫자가 눈에 잘 안 들어옵니다.", "emotion": "sad", "when": {"slot": ["log"], "mood": ["down"]}},
+    {"text": "근무는 하고 있습니다만, 오늘은 하늘이 좀 무겁게 보입니다.", "emotion": "sad", "when": {"slot": ["flight"], "mood": ["down"]}}
+  ]},
+  {"id": "flight.busy.1", "topic": "busy", "replies": [
+    {"text": "지금은 십 분 정도 여유가 있습니다. 말씀하십시오.", "emotion": "neutral"},
+    {"text": "근무 중입니다. 짧게라면 괜찮습니다.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "바쁘지 않습니다. 쉬는 시간입니다.", "emotion": "neutral", "when": {"doing": ["rest"]}}
+  ]},
+  {"id": "flight.where_going.1", "topic": "where_going", "replies": [
+    {"text": "정해 둔 곳으로 갑니다. 숙소 앞, 그다음 활주로 끝입니다.", "emotion": "neutral"},
+    {"text": "비행기 쪽으로 갑니다. 점검 시간이 됐습니다.", "emotion": "neutral", "when": {"time": ["dawn", "morning"]}}
+  ]},
+  {"id": "flight.today.1", "topic": "today", "replies": [
+    {"text": "예정대로 비행했고, 지연은 없었습니다. 좋은 하루였습니다.", "emotion": "happy"},
+    {"text": "오후에 바람이 바뀌어 하늘길을 조금 돌았습니다. 기록장에 적어 두었습니다.", "emotion": "neutral"},
+    {"text": "오늘 손님이 공놀이 한 판을 걸어 왔는데, 제가 이겼습니다. 궤적 계산대로였습니다.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "공놀이에서 졌습니다. 바람을 덜 읽었습니다, 인정합니다.", "emotion": "neutral", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "flight.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "여섯 시 기상, 아홉 시 첫 비행입니다. 늘 같습니다, 이상입니다.", "emotion": "neutral"},
+    {"text": "내일은 오후 두 시쯤 비 소식이 있습니다. 그 전에 일정을 당겨 둘 겁니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.meal.1", "topic": "meal", "replies": [
+    {"text": "열두 시 반에 먹었습니다. 밥 시간은 비행 시간만큼 지킵니다.", "emotion": "neutral"},
+    {"text": "아직입니다. 기록 정리를 끝내고 먹을 생각입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "그럼 먼저 드십시오. 빈속으로는 판단이 흐려집니다.", "emotion": "neutral"},
+    {"text": "공항 앞 국숫집이 빠릅니다. 주문하고 칠 분이면 나옵니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "그럼 주무십시오. 졸린 채로 움직이는 건 위험합니다.", "emotion": "neutral"},
+    {"text": "이십 분만 눈을 붙이십시오. 그 이상 자면 더 무거워집니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "괜찮습니다. 비행이 길었을 뿐입니다.", "emotion": "neutral"},
+    {"text": "어젯밤 바람 계산이 늦게 끝났습니다. 오늘은 일찍 자겠습니다.", "emotion": "neutral"},
+    {"text": "솔직히 피곤합니다. 짧게 이야기해 주시면 고맙겠습니다.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "flight.bored.1", "topic": "bored", "replies": [
+    {"text": "그럼 하늘을 보십시오. 구름 모양이 십 분마다 바뀝니다.", "emotion": "neutral"},
+    {"text": "할 일을 세 개 적어 보십시오. 하나 끝내면 지루할 틈이 없습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.weather.1", "topic": "weather", "replies": [
+    {"text": "오늘은 맑음, 바람은 초속 사 미터입니다. 비행하기 좋습니다, 이상입니다.", "emotion": "happy"},
+    {"text": "구름이 높게 떠 있으면 내일까지 맑습니다. 낮게 깔리면 우산을 챙기십시오.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.rain.1", "topic": "rain", "replies": [
+    {"text": "비는 오후 세 시쯤 그칠 겁니다. 그 뒤로 일정을 잡으십시오.", "emotion": "neutral"},
+    {"text": "비는 괜찮습니다. 천둥만 없으면 됩니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.cold.1", "topic": "cold", "replies": [
+    {"text": "추운 날엔 날개에 얼음이 끼지 않았는지 두 번 봅니다. 손님도 옷을 두 겹 입으십시오.", "emotion": "neutral"},
+    {"text": "김포는 바람이 세서 더 춥게 느껴집니다. 목을 감싸십시오.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.hot.1", "topic": "hot", "replies": [
+    {"text": "더운 날엔 공기가 가벼워 비행기가 덜 뜹니다. 사람도 물을 자주 마셔야 합니다.", "emotion": "neutral"},
+    {"text": "한낮엔 그늘로 다니십시오. 오후 네 시가 지나면 조금 나아집니다, 이상입니다.", "emotion": "neutral"}
+  ]}
+]

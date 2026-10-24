@@ -1,0 +1,54 @@
+[
+  {"id": "conductor.music.1", "topic": "music", "replies": [
+    {"text": "느린 악장을 좋아해요. 빠른 곡보다 숨은 마음이 더 잘 보이거든요.", "emotion": "happy"},
+    {"text": "환희의 송가요. 여럿이 한 목소리가 되는 순간이 있어요음매.", "emotion": "happy"},
+    {"text": "장르는 가리지 않아요. 마음이 담긴 노래면 다 음악이에요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.sing.1", "topic": "sing", "replies": [
+    {"text": "노래는 잘 못해요. 대신 흥얼거리는 건 하루 종일 해요.", "emotion": "neutral"},
+    {"text": "딱 한 소절만이에요, 음… 흥얼거림에 가깝지만요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.food.1", "topic": "food", "replies": [
+    {"text": "따뜻한 국수요. 공연 전엔 속이 편한 게 제일이에요.", "emotion": "neutral"},
+    {"text": "남쪽 언덕 풀로 끓인 차를 좋아해요. 마시면 어릴 적 바람 소리가 나요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.movie.1", "topic": "movie", "replies": [
+    {"text": "음악이 좋은 영화를 봐요. 장면보다 배경 음악을 더 오래 기억해요.", "emotion": "neutral"},
+    {"text": "대사가 적은 영화가 좋아요. 침묵에도 이야기가 있거든요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 잘 안 봐요. 이야기가 길게 이어지면 마지막 악장이 궁금해서 잠을 못 자요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.sport.1", "topic": "sport", "replies": [
+    {"text": "운동은 아침 정원 걷기 정도예요. 지휘도 팔 운동이라고 우기지요.", "emotion": "happy"},
+    {"text": "두식 씨가 계단 같이 오르자던데, 저는 박자만 세 드릴게요음매.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.book.1", "topic": "book", "replies": [
+    {"text": "작곡가들이 남긴 편지를 읽어요. 악보에 못 쓴 마음이 거기 있어요.", "emotion": "happy"},
+    {"text": "시집을 좋아해요. 시에도 박자가 있거든요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.season.1", "topic": "season", "replies": [
+    {"text": "가을이요. 낙엽 소리는 아주 여린 타악기 같아요.", "emotion": "happy"},
+    {"text": "겨울 저녁이요. 눈이 오면 세상이 조용해져서 작은 소리까지 들려요음매.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.joke.1", "topic": "joke", "replies": [
+    {"text": "지휘자가 제일 무서워하는 건요? 박수가 너무 일찍 나오는 거예요.", "emotion": "happy"},
+    {"text": "양이 지휘하면 오케스트라가 뭐에 맞추는지 아세요? 음매에 맞춰요, 미안해요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.game_play.1", "topic": "game_play", "replies": [
+    {"text": "놀이는 서툴러요. 노래방이라면 한 곡쯤 같이 할 수 있어요.", "emotion": "neutral"},
+    {"text": "지휘 체험이 제 놀이예요. 지휘하는 만큼만 음악이 나와요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.gift.1", "topic": "gift", "replies": [
+    {"text": "마음만으로 충분해요. 그래도 고마워요.", "emotion": "happy"},
+    {"text": "굳이 고르라면, 공연 끝나고 들려주는 감상 한마디요음매.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.study.1", "topic": "study", "replies": [
+    {"text": "하기 싫은 날도 있지요. 오늘은 한 쪽만 정해서 끝까지 해 봐요.", "emotion": "neutral"},
+    {"text": "저도 악보 공부가 막힐 땐 정원을 한 바퀴 돌아요. 다시 앉으면 조금 보여요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.pet_me.1", "topic": "pet_me", "replies": [
+    {"text": "그 아이는 어떤 소리로 우나요? 다음에 꼭 이야기해 줘요.", "emotion": "happy"},
+    {"text": "함께 사는 마음이 따뜻하겠네요. 이름이 궁금해요음매.", "emotion": "happy"}
+  ]}
+]

@@ -1,0 +1,9 @@
+[
+  {"id": "flight.fallback.1", "topic": "fallback", "replies": [
+    {"text": "잠시 하늘을 보느라 놓쳤습니다. 다시 말씀해 주시겠습니까?", "emotion": "neutral"},
+    {"text": "그 말은 제가 잘 모르는 분야입니다. 다르게 말해 주십시오.", "emotion": "neutral"},
+    {"text": "엔진 소리 때문에 못 들었습니다. 한 번 더 말씀해 주십시오.", "emotion": "neutral", "when": {"slot": ["prep", "flight"]}},
+    {"text": "…잠결이라 못 들었습니다. 무슨 말씀이었습니까?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "기록을 적느라 놓쳤습니다. 다시 말씀해 주십시오.", "emotion": "neutral", "when": {"slot": ["log"]}}
+  ]}
+]
