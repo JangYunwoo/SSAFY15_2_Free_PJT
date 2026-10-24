@@ -432,7 +432,7 @@ S2 ─▶ S3 · S4 · S11                │
 S10 (언제든) ──────────────────────┘
 ```
 
-**S0 결과 (2026-10-24, 로컬 숫자, MR !MR_NUM)** — 자세히: [S0 기준 측정](../perf/results/S0-baseline-2026-10-24.md)
+**S0 결과 (2026-10-24, 로컬 숫자, MR !439)** — 자세히: [S0 기준 측정](../perf/results/S0-baseline-2026-10-24.md)
 - 지표: `tick.lag` · `tick.time{game}` (9개 tick) · `ws.connections` · `ws.closed{code}` · `ws.server.closed{reason}` · `ws.send.limit` · `ws.send.failed` · `ws.sent.bytes{island}` (`ops/RealtimeMeters`). 도구: `loadtest.mjs --scenario A|C|D|F` · `tools/perf/run-realtime.sh`.
 - A 100명 전원 이동: 섬 tick 지연 p99 **7ms** (여유) · 섬 송신 **8.8MB/s** (목표 1MB/s 의 9배, 25→50→100명 0.5→2.1→8.8 = 인원²).
 - F 20명 중 10명 60초 무응답: 서버가 **20번 닫음**(timeout), 남은 사람들이 퇴장 · 입장 알림 각 200번 봄 → S1.
