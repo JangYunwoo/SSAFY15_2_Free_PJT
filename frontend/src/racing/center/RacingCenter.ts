@@ -179,13 +179,40 @@ export class RacingCenter {
     container.append(root);
     window.addEventListener('keydown', this.onKeyDown);
     this.show('home');
-    if (this.member()) { void this.loadServerBuilds(); void this.loadProfile(); }
+    if (this.member()) { void this.loadServerBuilds(); void this.loadProfile(); void this.loadNewGifts(); }
+  }
+
+  /** 홈 랭킹 패널: 내 티어 상위 3명 + 나 (null = 아직). */
+  private homeTop: { rows: RankingRow[]; mine: RankingRow | null } | null = null;
+  /** 홈 보상함: 마지막으로 연 뒤 새로 받은 보상 수 (null = 아직 · 못 받음). */
+  private newGifts: number | null = null;
+
+  private async loadHomeTop(tier: TierId): Promise<void> {
+    try {
+      const page = (await racingLeagueApi.rankings(tier, 'all')) as { items: RankingRow[]; mine?: RankingRow };
+      this.homeTop = { rows: page.items.slice(0, 3), mine: page.mine ?? page.items.find((r) => r.me) ?? null };
+      if (!this.closed && this.screen === 'home') this.show('home');
+    } catch {
+      /* 패널엔 내 티어만 */
+    }
+  }
+
+  private async loadNewGifts(): Promise<void> {
+    try {
+      const page = (await racingLeagueApi.rewards()) as { items: RewardRow[] };
+      const seen = readGiftsSeen();
+      this.newGifts = page.items.filter((r) => Date.parse(r.grantedAt) > seen).length;
+      if (!this.closed && this.screen === 'home') this.show('home');
+    } catch {
+      /* 배지 없이 */
+    }
   }
 
   /** 회원: 랭크 상태 (홈 · 랭크전 티어). */
   private async loadProfile(): Promise<void> {
     try {
       this.profile = (await racingLeagueApi.profile()) as ProfileView;
+      void this.loadHomeTop(this.profile.tier);
       if (!this.closed && (this.screen === 'home' || this.screen === 'mode')) this.show(this.screen);
     } catch {
       /* 오프라인: 랭크전만 못 함 */
@@ -319,13 +346,33 @@ export class RacingCenter {
           </div>
         </section>
         <aside class="rc-side">
-          <button type="button" class="rc-tile" ${m ? 'data-act="go-ranking"' : 'disabled'}><h3>🏆 랭킹</h3>${m ? this.profileLine() : login('볼 수 있어요')}</button>
-          <button type="button" class="rc-tile" data-act="go-garage"><h3>🔧 차고</h3>
-            <span class="rc-tile-sub">${s.drawn ? `🎨 ${esc(s.drawn.name)}` : '기본 색'} · ${findTier(s.tier).name} 차</span>
-            <span class="rc-tile-sub">스탯 ${this.statLine()}</span></button>
+          <button type="button" class="rc-tile" ${m ? 'data-act="go-ranking"' : 'disabled'}><h3>🏆 랭킹 <small>›</small></h3>${m ? this.profileLine() + this.homeTopList() : login('볼 수 있어요')}</button>
+          <button type="button" class="rc-tile rc-garage" data-act="go-garage"><h3>🔧 차고 <small>›</small></h3>${this.garagePreview()}</button>
         </aside>
-        <button type="button" class="rc-gift" ${m ? 'data-act="go-rewards"' : 'disabled'}>🎁 보상함 <small>${m ? '승급 · 시즌 · 오늘의 서킷 보상' : '로그인하면 받을 수 있어요'}</small></button>
+        <button type="button" class="rc-gift${this.newGifts ? ' new' : ''}" ${m ? 'data-act="go-rewards"' : 'disabled'}>🎁 보상함 ${this.newGifts ? `<b class="rc-badge">${this.newGifts}</b><small>새 보상이 있어요</small>` : `<small>${m ? '승급 · 시즌 · 오늘의 서킷 보상' : '로그인하면 받을 수 있어요'}</small>`}</button>
       </div>`;
+  }
+
+  /** 홈 랭킹 패널: 상위 3명 (내가 밖이면 내 줄을 덧붙임). */
+  private homeTopList(): string {
+    const t = this.homeTop;
+    if (!t) return '';
+    if (!t.rows.length) return '<span class="rc-tile-sub">아직 순위가 없어요 — 첫 1위를 노려 보세요</span>';
+    const row = (r: RankingRow) => `<li class="${r.me ? 'me' : ''}"><b>${r.rank}</b>${esc(r.nickname)}<span>${r.rp} RP</span></li>`;
+    const mine = t.mine && !t.rows.some((r) => r.me) ? `<li class="gap">⋯</li>${row(t.mine)}` : '';
+    return `<ol class="rc-top">${t.rows.map(row).join('')}${mine}</ol>`;
+  }
+
+  /** 홈 차고 패널: 차 그림(몸 색) · 이름 · 스탯 막대. */
+  private garagePreview(): string {
+    const s = this.selection;
+    const car = tierCars(s.tier).find((c) => c.id === s.carId) ?? tierCars(s.tier)[0];
+    const body = hex(s.goldLivery && s.tier === 'diamond' ? GOLD_LIVERY.color : s.drawn?.livery?.color ?? car.spec.color);
+    const st = this.currentStats();
+    const bars = STAT_DEFS.map((d) => `<span class="rc-mini"><em>${d.name}</em><i class="rc-bar"><b style="width:${(st[d.id] / STAT_RULES.max) * 100}%"></b></i></span>`).join('');
+    return `<div class="rc-car-row"><svg class="rc-car" viewBox="0 0 120 44" aria-hidden="true"><path d="M8 30 L20 18 L46 14 L66 6 L88 8 L104 20 L114 24 L114 32 L8 32 Z" fill="${body}"/><path d="M50 15 L66 9 L84 11 L94 19 L50 19 Z" fill="rgba(10,16,24,0.55)"/><circle cx="30" cy="33" r="8" fill="#111"/><circle cx="94" cy="33" r="8" fill="#111"/><circle cx="30" cy="33" r="3" fill="#888"/><circle cx="94" cy="33" r="3" fill="#888"/></svg>
+      <span><strong>${s.drawn ? `🎨 ${esc(s.drawn.name)}` : esc(`${car.spec.brand} ${car.spec.model}`)}</strong><span class="rc-tile-sub">${findTier(s.tier).name} · 스탯 ${STAT_RULES.total} 분배</span></span></div>
+      <div class="rc-minis">${bars}</div>`;
   }
 
   /** 바로 출발할 모드 (랭크전은 회원만 → 손님은 AI 레이스). */
@@ -746,6 +793,8 @@ export class RacingCenter {
 
   private async openRewards(): Promise<void> {
     this.rewards = { rows: null, error: '' };
+    this.newGifts = 0;
+    saveGiftsSeen();
     this.show('rewards');
     try {
       const page = (await racingLeagueApi.rewards()) as { items: RewardRow[] };
@@ -1137,6 +1186,13 @@ function newSeed(): number {
 const MODE_NAMES: Record<RaceSelection['mode'], string> = { ranked: '랭크전', race: 'AI 레이스', practice: '연습', arcade: '실버 아케이드' };
 const LAST_KEY = 'racing.center.last';
 /** 바로 출발용: 지난번 고른 모드 · 티어 · 차 · 맵 · 상대 · 랩 (이 브라우저). */
+const GIFTS_SEEN_KEY = 'racing.center.giftsSeen';
+function readGiftsSeen(): number {
+  try { return Number(localStorage.getItem(GIFTS_SEEN_KEY)) || 0; } catch { return 0; }
+}
+function saveGiftsSeen(): void {
+  try { localStorage.setItem(GIFTS_SEEN_KEY, String(Date.now())); } catch { /* 다음에도 새 보상으로 보임 */ }
+}
 function saveLast(s: RaceSelection): void {
   const { mode, tier, carId, trackId, map, seed, ai, laps } = s;
   try { localStorage.setItem(LAST_KEY, JSON.stringify({ mode, tier, carId, trackId, map, seed, ai, laps })); } catch { /* 저장 안 됨: 기본값으로 */ }

@@ -128,3 +128,24 @@
 .racing-center .rc-bg-name { position: absolute; right: 28px; bottom: 20px; font-size: 13px; letter-spacing: 0.08em; color: rgba(230, 237, 243, 0.45); }
 @media (prefers-reduced-motion: reduce) { .racing-center .rc-bg-car { display: none; } }
 @media (max-width: 720px) { .racing-center .rc-bg svg { right: 50%; transform: translate(50%, -50%); height: 100vw; opacity: 0.3; } }
+
+/* 홈 패널 내용 (랭킹 상위 · 차고 미리보기 · 새 보상 배지) */
+.racing-center .rc-tile h3 { display: flex; justify-content: space-between; }
+.racing-center .rc-tile h3 small { color: #8b97a5; font-weight: 400; }
+.racing-center .rc-top { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+.racing-center .rc-top li { display: flex; gap: 10px; padding: 5px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.04); }
+.racing-center .rc-top li b { width: 18px; color: #ffd23f; font-variant-numeric: tabular-nums; }
+.racing-center .rc-top li span { margin-left: auto; color: #cfd8e3; font-variant-numeric: tabular-nums; }
+.racing-center .rc-top li.me { background: rgba(255, 210, 63, 0.16); }
+.racing-center .rc-top li.gap { background: none; justify-content: center; padding: 0; color: #8b97a5; }
+.racing-center .rc-car-row { display: flex; align-items: center; gap: 14px; }
+.racing-center .rc-car { width: 110px; flex: none; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4)); }
+.racing-center .rc-car-row strong { display: block; color: #fff; font-size: 14px; }
+.racing-center .rc-minis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 4px; }
+.racing-center .rc-mini { display: flex; flex-direction: column; gap: 4px; }
+.racing-center .rc-mini em { font-style: normal; font-size: 11px; color: #9fb0c0; white-space: nowrap; }
+.racing-center .rc-mini .rc-bar { height: 6px; }
+.racing-center .rc-gift.new { border-color: #ffd23f; background: rgba(255, 210, 63, 0.18); animation: rc-gift-pulse 1.8s ease-in-out infinite; }
+.racing-center .rc-badge { min-width: 20px; padding: 0 6px; border-radius: 999px; background: #ff5a5f; color: #fff; font-size: 12px; text-align: center; }
+@keyframes rc-gift-pulse { 50% { box-shadow: 0 0 0 6px rgba(255, 210, 63, 0.12); } }
+@media (prefers-reduced-motion: reduce) { .racing-center .rc-gift.new { animation: none; } }
