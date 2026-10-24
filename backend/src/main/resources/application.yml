@@ -301,6 +301,12 @@ app:
     lease-duration: ${WORKER_LEASE_DURATION:5m}
     heartbeat-timeout: ${WORKER_HEARTBEAT_TIMEOUT:2m}
 
+  qa:
+    # 베타 테스터 QA 신고 보상 (docs/designs/qa-pipeline.md §1). 0 이면 안 줌
+    reward:
+      base: ${QA_REWARD_BASE:10}
+      bonus: ${QA_REWARD_BONUS:10}
+
   admin:
     # 관리자 콘솔 (docs/designs/admin-console.md). 코인 한도는 AdminProperties 기본값
     gitlab:

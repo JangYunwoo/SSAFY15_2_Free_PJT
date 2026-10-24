@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
  * POST /api/v1/admin/players/{id}/kick              지금 섬에서 내보내기 {reason, message?} (섬에 없으면 409 NOT_ONLINE)
  * POST /api/v1/admin/players/{id}/nickname-reset    닉네임 초기화 {reason, message?} (메일 알림 · 다시 로그인)
  * POST /api/v1/admin/players/{id}/npc-nicknames-reset  주민 별명 모두 지우기 {reason}
+ * PUT  /api/v1/admin/players/{id}/beta-tester      베타 테스터 켜기 · 끄기 {betaTester, reason} (QA 신고 보상 대상)
  * GET  /api/v1/admin/audit?targetType&targetId&adminId&admin&target&action&from&to&limit
  * GET  /api/v1/admin/audit/actions                  감사 로그 행동 종류 목록
  * </pre>
@@ -108,6 +110,14 @@ public class AdminPlayerController {
                                                  HttpServletRequest request) {
         admins.require(me.accountId());
         return actions.resetNpcNicknames(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @PutMapping("/api/v1/admin/players/{id}/beta-tester")
+    public Map<String, Object> betaTester(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                          @RequestBody(required = false) AdminActionService.BetaTester body,
+                                          HttpServletRequest request) {
+        admins.require(me.accountId());
+        return actions.setBetaTester(me.playerId(), id, body, request.getRemoteAddr());
     }
 
     @GetMapping("/api/v1/admin/audit")

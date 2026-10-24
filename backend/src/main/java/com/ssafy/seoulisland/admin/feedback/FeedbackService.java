@@ -148,7 +148,7 @@ public class FeedbackService {
     @Transactional(readOnly = true)
     public Map<String, Object> mine(UUID player) {
         List<Map<String, Object>> items = new ArrayList<>(db.sql("""
-                SELECT id, category, title, body, status, created_at, updated_at FROM feedback_tickets
+                SELECT id, category, title, body, status, created_at, updated_at, reward_base_coins, reward_bonus_coins FROM feedback_tickets
                  WHERE player_id = ? ORDER BY created_at DESC LIMIT 30
                 """).param(player).query((rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -159,6 +159,7 @@ public class FeedbackService {
                     m.put("status", rs.getString("status"));
                     m.put("createdAt", rs.getTimestamp("created_at").toInstant());
                     m.put("updatedAt", rs.getTimestamp("updated_at").toInstant());
+                    m.put("rewardCoins", TicketAdminService.rewardCoins(rs));
                     m.put("replies", new ArrayList<Map<String, Object>>());
                     return m;
                 }).list());

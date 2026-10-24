@@ -92,7 +92,7 @@ public class AdminPlayerService {
     @Transactional(readOnly = true)
     public Map<String, Object> detail(UUID playerId) {
         Map<String, Object> p = db.sql("""
-                SELECT p.id, p.nickname, p.coin_balance, p.created_at, a.id AS account_id, a.status, a.role,
+                SELECT p.id, p.nickname, p.coin_balance, p.created_at, p.beta_tester, a.id AS account_id, a.status, a.role,
                        (SELECT provider_subject FROM auth_identities ai WHERE ai.account_id = a.id ORDER BY ai.created_at LIMIT 1) AS login_id,
                        (SELECT provider FROM auth_identities ai WHERE ai.account_id = a.id ORDER BY ai.created_at LIMIT 1) AS login_provider,
                        EXISTS(SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL) AS online
@@ -108,6 +108,7 @@ public class AdminPlayerService {
                     m.put("loginId", mask(rs.getString("login_id")));
                     m.put("loginProvider", rs.getString("login_provider"));
                     m.put("online", rs.getBoolean("online"));
+                    m.put("betaTester", rs.getBoolean("beta_tester"));
                     return m;
                 }).optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
 

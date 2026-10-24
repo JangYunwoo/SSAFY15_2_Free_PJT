@@ -42,5 +42,7 @@ public enum CoinReasonType {
     FARM_EXPAND,
     /** 차량 디자인 사용권 구매 · 판매 대금 (V57). 차 소유권 거래(MARKET_*)와 따로. */
     DESIGN_LICENSE_BUY,
-    DESIGN_LICENSE_SELL
+    DESIGN_LICENSE_SELL,
+    /** 베타 테스터 QA 신고 보상 — 기본 · 좋은 신고 추가 (V20261024151227). */
+    QA_REWARD
 }
