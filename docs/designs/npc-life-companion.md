@@ -938,7 +938,7 @@ frontend/src/game/
   - [x] 동시 세션 상한 · `refuse.busy` — 주민마다 5 (`NpcCompanions.CAP`). 예전 `refuse.busy`(이미 같이 다니는 중)는 `refuse.together` 로 이름을 바꾸고, `refuse.busy` 는 "오늘은 벌써 약속이 꽉 찼어" (김싸피 · 몽실 사장). 한 사람은 한 주민과 세션 하나 (owner 든 일행이든)
 - 끝 기준 (두 계정): A 와 동행 중인 김싸피를 B 는 평소 생활로 봄 · B 가 A 차에 타면 B 도 분신을 봄 · 끝나면 둘 다 공용 김싸피로 돌아감
 
-#### 6단계 결과 (2026-10-24, MR !MRNO)
+#### 6단계 결과 (2026-10-24, MR !382)
 
 | 무엇 | 값 (`NpcCompanionsTest` · `tests/npcWalker.test.js`) |
 |---|---|
