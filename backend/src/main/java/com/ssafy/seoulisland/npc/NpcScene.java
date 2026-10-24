@@ -27,13 +27,14 @@ final class NpcScene {
     static final Duration AWAY = Duration.ofSeconds(45);
     private static final String[] WEEK = {"월", "화", "수", "목", "금", "토", "일"};
 
-    record Event(Instant at, String text, String place) {
+    /** owner: 같이 다닌 플레이어 (그 사람 화면에서만 주민이 명소에 가 있다, D10) */
+    record Event(Instant at, String text, String place, java.util.UUID owner) {
     }
 
     private final Map<String, Deque<Event>> events = new ConcurrentHashMap<>();
 
     /** NPC 가 한 행동을 오늘 한 일로 남긴다 (손 흔들기 · 행동 없음은 남기지 않음) */
-    void record(String npcCode, String action, String place, Instant now) {
+    void record(String npcCode, String action, String place, Instant now, java.util.UUID owner) {
         String text = switch (action) {
             case "go_to" -> "누군가와 " + NpcPersonas.PLACES.getOrDefault(place, place) + "에 다녀왔음";
             case "ride" -> "누군가의 차를 타고 " + NpcPersonas.PLACES.getOrDefault(place, place) + "에 다녀왔음";
@@ -46,7 +47,7 @@ final class NpcScene {
         }
         Deque<Event> q = events.computeIfAbsent(npcCode, k -> new ArrayDeque<>());
         synchronized (q) {
-            q.addLast(new Event(now, text, "go_to".equals(action) || "ride".equals(action) ? place : null));
+            q.addLast(new Event(now, text, "go_to".equals(action) || "ride".equals(action) ? place : null, owner));
             while (q.size() > KEEP) {
                 q.removeFirst();
             }
@@ -60,11 +61,14 @@ final class NpcScene {
      * @param population 섬에 들어와 있는 주민 수 (모르면 음수)
      */
     String describe(String npcCode, String clock, int population, Instant now) {
-        return describe(npcCode, clock, population, now, true);
+        return describe(npcCode, clock, population, now, true, null);
     }
 
-    /** full 이 아니면 지금 있는 곳만 (시간 · 주민 수 · 오늘 일을 매번 주면 상관없는 말에도 "지금은 낮인데" · "사람이 별로 없어"를 끼워 넣었다) */
-    String describe(String npcCode, String clock, int population, Instant now, boolean full) {
+    /**
+     * full 이 아니면 지금 있는 곳만 (시간 · 주민 수 · 오늘 일을 매번 주면 상관없는 말에도 "지금은 낮인데" · "사람이 별로 없어"를 끼워 넣었다).
+     * asker: 말 건 플레이어. 명소에 같이 간 건 그 사람 화면에서만이라 (D10) 다른 사람에겐 "네 자리에 있음"
+     */
+    String describe(String npcCode, String clock, int population, Instant now, boolean full, java.util.UUID asker) {
         ZonedDateTime today = now.atZone(SEOUL);
         int hour = today.getHour();
         var m = clock == null ? null : CLOCK.matcher(clock.strip());
@@ -89,7 +93,8 @@ final class NpcScene {
             }
         }
         Event last = recent.isEmpty() ? null : recent.getLast();
-        boolean away = last != null && last.place() != null && last.at().isAfter(now.minus(AWAY));
+        boolean away = last != null && last.place() != null && last.at().isAfter(now.minus(AWAY))
+                && (last.owner() == null || last.owner().equals(asker));
         parts.add(away ? "너는 지금 " + NpcPersonas.PLACES.getOrDefault(last.place(), last.place()) + " 앞에 있음" : "너는 지금 네 자리에 있음");
         List<String> done = recent.stream().filter(e -> e.at().atZone(SEOUL).toLocalDate().equals(today.toLocalDate()))
                 .map(e -> ago(e.at(), now) + " " + e.text()).toList();

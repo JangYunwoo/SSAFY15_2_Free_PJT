@@ -51,7 +51,7 @@ import { interactionProximity } from './interactionZone.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
-import { buildLlmNpcs, NpcTalk, LLM_NPCS, EMOTION_ICON } from './llmNpc.js';
+import { buildLlmNpcs, NpcTalk, LLM_NPCS, EMOTION_ICON, NPC_ROW, NPC_PLACES, NPC_GAMES } from './llmNpc.js';
 import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
 import { npcApi } from '../api/npcApi.js';
 import { Car, DEFAULT_TEMPLATE } from './car.js';
@@ -333,11 +333,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
       emote: (id, e) => others.emote(id, e),
       // 서버가 정시 추첨을 마치면 섬 모두에게 알림 → 은행 창이 열려 있으면 새로 불러옴
-      // LLM NPC 대답 (누가 말을 걸었든): 행동은 모든 화면에서 같이, 대사는 근처 주민에게 말풍선 (말을 건 본인은 대화창으로 봄)
+      // LLM NPC: 대사(say)는 섬 모두에게 → 근처 주민에게 말풍선 (말을 건 본인은 대화창으로 봄)
+      //  걷기(act)는 버튼을 누른 사람에게만 옴 (D10) → 그 사람 화면에서만 주민이 같이 걷고, 다른 화면의 주민은 제자리
       npc: (m) => {
         const n = llmNpcs.get(m.code);
         if (!n) return;
-        n.npc.command(m);
+        if (m.act) n.npc.command(m);
         if (m.say && m.from !== net.me) others.npcSay(m.code, `${m.by ? `(${m.by}에게) ` : ''}${m.say}`, () => ({ x: n.npc.x, y: 0, z: n.npc.z }));
       },
       lotto: (m) => {
@@ -741,11 +742,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   // ---------- 대화 (원래 서울섬 말풍선) ----------
   // NPC 가 내 차에 같이 탐: 그 명소까지 길 안내를 켜고 알림 (차에 타 있으면 길 안내는 내린 뒤에)
-  function rideWithMe(place) {
+  function rideWithMe(place, who) {
     const spot = world.interactables.find((i) => i.at === place);
     if (!spot) return;
     const name = (spot.name || '목적지').replace(/ \(.+\)$/, '');
-    toast(`김싸피가 내 차에 탔어요! ${name}까지 운전해 주세요 (V 로 차 부르기)`);
+    toast(`${who}가 내 차에 탔어요! ${name}까지 운전해 주세요 (V 로 차 부르기)`);
     if (!car.driving) startNavigationTo({ x: spot.x, z: spot.z, name, id: place });
   }
 
@@ -765,9 +766,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!dialog) { ui.set({ dialog: null }); return; }
     const line = dialog.lines[dialog.i];
     const last = dialog.i === dialog.lines.length - 1 && dialog.shown >= line.length;
-    ui.set({ dialog: { name: dialog.name, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choice?.choices, trip: !!dialog.trip && !dialog.thinking,
+    ui.set({ dialog: { name: dialog.name, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choice?.choices, npc: npcButtons(dialog, last),
       talk: !!dialog.talk && (last || dialog.thinking), thinking: !!dialog.thinking, heard: dialog.heard || '',
       listening: !!dialog.listening, mic: !!dialog.talk && micSupported() && save.member && save.authenticated, voice: voiceOn() } });
+  }
+  // LLM NPC 대화창 버튼 (설계 10-1): row 늘 있는 줄 · suggest 대답에서 나온 제안 · list 펼친 목록(▸). 생각하는 중엔 안 보임
+  function npcButtons(d, last) {
+    if (!d.talk || d.thinking || !last) return null;
+    const placeName = (id) => (world.interactables.find((i) => i.at === id)?.name || id).replace(/ \(.+\)$/, '');
+    const list = d.expand === 'places' ? NPC_PLACES.filter((id) => world.interactables.some((i) => i.at === id)).map((id) => ({ action: 'pick_place', place: id, label: placeName(id) }))
+      : d.expand === 'games' ? NPC_GAMES.map((g) => ({ action: 'play', game: g.id, label: g.name }))
+        : d.expand?.place ? [{ action: 'go_walk', place: d.expand.place, label: '🚶 걸어서 같이 가기' }, { action: 'go_ride', place: d.expand.place, label: '🚗 내 차 타고 가기' }]
+          : null;
+    return { row: NPC_ROW, suggest: d.buttons || [], list, open: d.expand?.place ? 'places' : d.expand || null };
   }
   function openDialog(it) {
     dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after, talk: npcTalks[it.llm] || null };
@@ -779,6 +790,33 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const code = dialog?.talk && save.member ? dialog.talk.def.code : null;
     dialog = null; ui.set({ dialog: null }); npcMic.cancel(); npcSpeaker.stop();
     if (code) npcApi.leave(code).catch(() => {}); // 대화 자리를 다음 사람에게
+  }
+  function islandClock() {
+    return `${String(Math.floor(gameMinutes / 60)).padStart(2, '0')}:${String(Math.floor(gameMinutes % 60)).padStart(2, '0')}`;
+  }
+  // 주민 대답(말 · 버튼 공통)을 대화창에: 감정 · 한 글자씩(목소리에 맞춰) · 제안 버튼 · 마무리(end)면 다 보여 준 뒤 창 닫기
+  function showNpcReply(d, r) {
+    d.thinking = false;
+    d.name = `${d.baseName} ${EMOTION_ICON[r?.emotion] || ''}`.trim();
+    d.lines = [r?.speech || '…']; d.i = 0; d.shown = 0;
+    d.buttons = r?.buttons?.length ? r.buttons : null;
+    if (r?.speech && voiceOn()) {
+      // 글자를 목소리와 같이: 첫 문장 목소리가 나올 때까지 붙잡았다가, 문장마다 그 목소리 길이만큼에 걸쳐 드러낸다 (타자 소리 없이)
+      d.revealTo = 0; d.quiet = true; pushDialog();
+      setTimeout(() => { if (dialog === d && d.revealTo === 0) d.revealTo = undefined; }, VOICE_WAIT_MS); // 목소리가 늦으면 글자 먼저
+      const spoken = npcSpeaker.say(d.talk.def.code, r.speechId, r.speech, d.talk.def.pitch, {
+        reveal: (to, seconds) => {
+          if (dialog !== d || d.revealTo === undefined) return;
+          d.rate = Math.max(8, (to - Math.floor(d.shown)) / Math.max(0.3, seconds));
+          d.revealTo = to;
+        },
+      });
+      if (r.end) spoken.then(() => setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, END_LINGER_MS));
+    } else {
+      pushDialog();
+      // 마무리 인사: 글자가 다 나오고 잠깐 뒤 대화창을 닫는다 (목소리를 켰으면 목소리가 끝난 뒤)
+      if (r?.end) setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, ((r.speech || '').length / 40) * 1000 + END_LINGER_MS + 1000);
+    }
   }
   function choose(c) {
     const it = dialog?.choice;
@@ -2402,50 +2440,36 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     interact, choose, closeDialog,
     // LLM NPC 에게 말하기: 대답이 올 때까지 "…" → 대답을 한 글자씩 (목소리가 켜져 있으면 목소리에 맞춰) · 이름표 옆에 감정
-    async npcSay(text, trip) {
+    //  말로는 주민이 움직이지 않음 (D5): 대답의 제안 버튼(같이 가기 · 따라와 …)을 눌러야 움직임
+    async npcSay(text) {
       const d = dialog;
       if (!d?.talk || d.thinking || !text.trim()) return;
-      d.trip = null;
+      d.buttons = null; d.expand = null;
       d.thinking = true; d.heard = text.trim(); d.lines = ['…']; d.i = 0; d.shown = 1;
       d.revealTo = undefined; d.rate = undefined; d.quiet = false; npcSpeaker.stop(); pushDialog();
-      const r = await d.talk.say(text, `${String(Math.floor(gameMinutes / 60)).padStart(2, '0')}:${String(Math.floor(gameMinutes % 60)).padStart(2, '0')}`, trip);
-      if (r?.seq) llmNpcs.get(d.talk.def.code)?.npc.command({ act: r.action, place: r.place, follow: r.followId, seq: r.seq, from: net.me }); // 섬 알림보다 먼저 올 수 있음 (seq 로 한 번만)
+      const r = await d.talk.say(text, islandClock());
       if (dialog !== d) return;
-      d.thinking = false;
-      d.name = `${d.baseName} ${EMOTION_ICON[r?.emotion] || ''}`.trim();
-      d.lines = [r?.speech || '…']; d.i = 0; d.shown = 0;
-      // 같이 가자는 제안: [걸어서 · 내 차 타고 · 다른 얘기] 고르기 (고르기 전엔 안 걷는다)
-      if (r?.action === 'offer' && r.place) d.trip = { place: r.place };
-      if (r?.action === 'ride') rideWithMe(r.place);
-      if (r?.speech && voiceOn()) {
-        // 글자를 목소리와 같이: 첫 문장 목소리가 나올 때까지 붙잡았다가, 문장마다 그 목소리 길이만큼에 걸쳐 드러낸다 (타자 소리 없이)
-        d.revealTo = 0; d.quiet = true; pushDialog();
-        setTimeout(() => { if (dialog === d && d.revealTo === 0) d.revealTo = undefined; }, VOICE_WAIT_MS); // 목소리가 늦으면 글자 먼저
-        const spoken = npcSpeaker.say(d.talk.def.code, r.speechId, r.speech, d.talk.def.pitch, {
-          reveal: (to, seconds) => {
-            if (dialog !== d || d.revealTo === undefined) return;
-            d.rate = Math.max(8, (to - Math.floor(d.shown)) / Math.max(0.3, seconds));
-            d.revealTo = to;
-          },
-        });
-        if (r.action === 'end') spoken.then(() => setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, END_LINGER_MS));
-      } else {
-        pushDialog();
-        // 마무리 인사: 글자가 다 나오고 잠깐 뒤 대화창을 닫는다 (목소리를 켰으면 목소리가 끝난 뒤)
-        if (r?.action === 'end') setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, (r.speech.length / 40) * 1000 + END_LINGER_MS + 1000);
-      }
+      showNpcReply(d, r);
     },
-    // 같이 가기 고르기: walk 걸어서 같이 · ride 내 차 타고 · talk 다른 얘기 (고른 말을 NPC 에게 보내고 대답에 맞춰 움직임)
-    npcTrip(how) {
+    // 대화창 버튼: talk 다른 얘기(버튼만 치움) · places / games 목록 펼치기 (다시 누르면 접기) · pick_place 명소 고름 → [걸어서 · 내 차] ·
+    //  나머지는 서버 버튼 행동 (go_walk · go_ride · follow · play · go_back · end) → 수락이면 이 화면에서만 주민이 움직임 (D10)
+    async npcButton(b) {
       const d = dialog;
-      if (!d?.talk || d.thinking || !d.trip) return;
-      const place = d.trip.place;
-      const name = (world.interactables.find((i) => i.at === place)?.name || '').replace(/ \(.+\)$/, ''); // 어디로 가는지 말에 넣어야 엉뚱한 곳을 말하지 않음
-      const to = name ? `${name}까지 ` : '';
-      gaEvent('npc_action', { npc_code: d.talk.def.code, action: how === 'walk' ? 'go_walk' : how === 'ride' ? 'go_ride' : 'talk', place: how === 'talk' ? '' : place }); // 버튼 행동 (1단계에서 늘어남)
-      if (how === 'walk') api.npcSay(`좋아, ${to}걸어서 같이 가자`, { place, mode: 'walk' });
-      else if (how === 'ride') api.npcSay(`내 차 타고 ${to}같이 가자`, { place, mode: 'ride' });
-      else api.npcSay('아니, 다른 얘기 하자');
+      if (!d?.talk || d.thinking || !b) return;
+      sfx.click();
+      if (b.action === 'talk') { gaEvent('npc_action', { npc_code: d.talk.def.code, action: 'talk', place: '' }); d.buttons = null; d.expand = null; pushDialog(); return; }
+      if (b.action === 'places' || b.action === 'games') { d.expand = (d.expand === b.action || (b.action === 'places' && d.expand?.place)) ? null : b.action; pushDialog(); return; }
+      if (b.action === 'pick_place') { d.expand = { place: b.place }; pushDialog(); return; }
+      d.buttons = null; d.expand = null;
+      d.thinking = true; d.heard = b.action === 'play' && !b.label.includes('같이') ? `같이 ${b.label} 하자` : b.label.replace(/^\P{L}+/u, '').replace(/ ▸$/, ''); d.lines = ['…']; d.i = 0; d.shown = 1;
+      d.revealTo = undefined; d.rate = undefined; d.quiet = false; npcSpeaker.stop(); pushDialog();
+      const r = await d.talk.act(b, islandClock());
+      if (!r) { d.thinking = false; pushDialog(); return; }
+      // 섬 알림(나에게만)보다 HTTP 대답이 먼저 올 수 있음 (seq 로 한 번만)
+      if (r.ok && r.seq) llmNpcs.get(d.talk.def.code)?.npc.command({ act: r.walk, place: r.place, follow: r.followId, seq: r.seq, from: net.me });
+      if (r.ok && r.walk === 'ride') rideWithMe(r.place, d.baseName);
+      if (dialog !== d) return;
+      showNpcReply(d, r);
     },
     // 🎤 한 번 누르면 듣기 시작, 다시 누르면(또는 8초 뒤) 글로 바꿔 npcSay
     async npcMic() {

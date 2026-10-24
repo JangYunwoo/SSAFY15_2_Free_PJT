@@ -8,14 +8,19 @@ import { gaEvent, gaOnSuccess } from '../lib/ga.js';
 const npc = (code) => `/npcs/${encodeURIComponent(code)}`;
 
 export const npcApi = {
-  // POST /api/v1/npcs/{code}/chat { message, history, clock } → 200 { npcCode, speech, emotion, action, place, followId, seq, speechId }
+  // POST /api/v1/npcs/{code}/chat { message, history, clock } → 200 { npcCode, speech, emotion, intent, place, buttons[], end, speechId }
   //  clock: 섬 시계 "HH:mm" (NPC 가 아침인지 밤인지 알게)
+  //  말로는 주민이 움직이지 않는다: intent(go_with · follow_me · bye · chat …)에 맞는 제안 buttons 만 온다 → 누르면 act
   //  Ollama 가 꺼져 있으면 503 NPC_UNAVAILABLE · 너무 잦으면 429 RATE_LIMITED
   //  모델을 처음 GPU 에 올릴 때는 오래 걸려서 넉넉히 기다림
   // NPC 마다 이 탭에서 첫 대화 한 번만 센다 (말 걸 때마다 보내지 않음)
-  //  trip: NPC 가 같이 가자고 제안(action offer)한 뒤 고른 방법 { place, mode: 'walk' | 'ride' } → action go_to | ride
-  chat: (code, message, history, clock, trip) => gaOnSuccess(call('POST', `${npc(code)}/chat`, trip ? { message, history, clock, trip } : { message, history, clock }, undefined, 60000),
+  chat: (code, message, history, clock) => gaOnSuccess(call('POST', `${npc(code)}/chat`, { message, history, clock }, undefined, 60000),
     () => gaEvent('npc_interaction', { npc_code: code }, `npc_interaction:${code}`)),
+
+  // POST /api/v1/npcs/{code}/act { action, place?, game?, clock } → 200 { ok, action, walk, place, followId, seq, speech, emotion, buttons[], end, speechId }
+  //  대화창 버튼 행동 (go_walk · go_ride · follow · play · go_back · end). ok=false 면 주민이 거절한 것 (speech 가 거절 대사)
+  //  walk: npcWalker 가 받는 걷기 (go_to · ride · follow · go_home · end) — 같은 알림이 섬 WebSocket 으로 나에게만도 옴 (seq 로 한 번만)
+  act: (code, body) => call('POST', `${npc(code)}/act`, body, undefined, 15000),
 
   // DELETE /api/v1/npcs/{code}/seat → 204. 대화창을 닫으면 대화 자리를 다음 사람에게 (안 불러도 1분 뒤 비워짐)
   leave: (code) => call('DELETE', `${npc(code)}/seat`, null, undefined, 5000),

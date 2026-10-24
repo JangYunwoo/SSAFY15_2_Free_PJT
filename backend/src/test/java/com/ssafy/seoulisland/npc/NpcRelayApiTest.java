@@ -103,7 +103,7 @@ class NpcRelayApiTest {
 
         Res res = chat.get(15, TimeUnit.SECONDS);
         assertThat(res.status()).isEqualTo(200);
-        assertThat(res.body()).containsEntry("speech", "어흥! 반가워!").containsEntry("action", "wave");
+        assertThat(res.body()).containsEntry("speech", "어흥! 반가워!").containsEntry("intent", "chat").doesNotContainKey("action"); // 모델이 action 을 내도 쓰지 않음 (D5)
         assertThat(internal("/" + j.path("jobId").stringValue() + "/complete", Map.of("content", content), true).statusCode()).isEqualTo(404);
     }
 }

@@ -2,9 +2,10 @@ import { walkingStep, clearSegment } from './navigation.js';
 
 // ============================================================
 //  🚶 LLM NPC 걷기 (화면 없이 자리만 계산 → llmNpc.js 의 김싸피가 이 자리로 그려짐)
-//  서버가 섬의 모두에게 알린 행동 { act, place, follow, seq } 을 받아 움직임:
-//   wave 손 흔들기 · go_to 명소 입구까지 걸어가 잠시 머물기 · follow 그 주민을 잠시 따라가기 · go_home 제자리로
-//  모든 화면이 같은 행동을 같은 길찾기로 따라 하므로 서버에 자리를 보내지 않음 (조금 어긋나도 곧 같은 곳에 멈춤)
+//  대화창 버튼을 누른 사람 화면에만 오는 행동 { act, place, follow, seq } 을 받아 움직임 (D10 — 다른 화면의 주민은 제자리):
+//   end 손 흔들기 · go_to 명소 입구까지 걸어가 잠시 머물기 · ride 내 차에 같이 타기 · follow 그 주민을 잠시 따라가기 · go_home 제자리로
+//  같이 다니기가 끝나면(머묾 · 차 · 따라가기 시간이 다 됨) 제자리(home)로 걸어 돌아옴 (4단계부터는 하루 계획표 자리로)
+//  같이 다니는 동안(companion)은 섬 알림으로 오는 멈춤(hold, 4단계)을 받지 않음 — 다른 사람이 말을 걸어도 이 화면의 주민은 계속 걸음 (5-5)
 // ============================================================
 export const STAY_SECONDS = 30;    // 명소에 도착한 뒤 머무는 시간
 export const STAY_MAX_SECONDS = 180; // 같이 온 주민이 옆에 있으면 이만큼까지 더 머묾 (거기서 이어서 이야기하게)
@@ -34,12 +35,16 @@ export class NpcWalker {
   }
 
   get moving() { return !!this.path; }
+  // 같이 다니는 중 (명소로 가는 중 · 머묾 · 차 · 따라가기). 돌아오는 길(return)은 아님
+  get companion() { return this.mode === 'goto' || this.mode === 'stay' || this.mode === 'ride' || this.mode === 'follow'; }
   get riding() { return this.mode === 'ride'; }
   get waving() { return this.clock < this.waveUntil; }
 
-  // 서버가 알린 행동. 말한 사람 화면은 HTTP 대답과 섬 알림을 둘 다 받으므로 seq 로 한 번만 함
+  // 서버가 알린 행동. 누른 사람 화면은 HTTP 대답과 섬 알림(나에게만)을 둘 다 받으므로 seq 로 한 번만 함
   // from: 행동을 부탁한 주민 (go_to 로 같이 간 사람 — 그 사람이 옆에 있으면 도착한 곳에서 더 머묾)
+  // 번호(seq) 없는 섬 전체 알림(대화 멈춤 hold 등, 4단계)은 같이 다니는 동안 받지 않음 (5-5)
   command({ act, place, follow, seq, from }) {
+    if (!seq && this.companion) return false;
     if (seq) { if (seq <= this.seq) return false; this.seq = seq; }
     if (act === 'wave' || act === 'end') { this.waveUntil = this.clock + WAVE_SECONDS; return true; }
     if (act === 'go_home') { this.goHome(); return true; }
@@ -111,10 +116,10 @@ export class NpcWalker {
     }
   }
 
-  // 차 안: 같이 탄 주민 자리에 붙어 다니다가 목적지 근처면 그 명소 앞에 내려 머묾 (그 사람이 섬을 떠났거나 너무 오래면 제자리로)
+  // 차 안: 같이 탄 주민 자리에 붙어 다니다가 목적지 근처면 그 명소 앞에 내려 머묾 (그 사람이 섬을 떠났거나 너무 오래면 내려서 제자리로 걸어감)
   ride() {
     const c = this.companionId && this.whereIs(this.companionId);
-    if (!c || this.clock >= this.until) { this.mode = 'home'; this.x = this.home.x; this.z = this.home.z; return; }
+    if (!c || this.clock >= this.until) { this.mode = 'home'; this.goHome(); return; }
     this.x = c.x; this.z = c.z;
     if (dist(c, this.rideTo) <= RIDE_ARRIVE) {
       this.x = this.rideTo.x; this.z = this.rideTo.z;

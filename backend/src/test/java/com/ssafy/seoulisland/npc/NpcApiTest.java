@@ -59,6 +59,21 @@ class NpcApiTest {
     }
 
     @Test
+    @DisplayName("버튼 행동: 손님 401 · 모르는 행동 400 · [잘 있어]는 Ollama 가 꺼져 있어도 된다 · 섬에 없으면 차엔 못 탐(거절 대사)")
+    void 버튼_행동() {
+        ApiClient api = new ApiClient(port);
+        assertThat(api.send("POST", "/api/v1/npcs/rangi/act", Map.of("action", "end"), null).code()).isEqualTo("AUTH_REQUIRED");
+        String cookie = api.newSession();
+        assertThat(api.send("POST", "/api/v1/npcs/rangi/act", Map.of("action", "fly"), cookie).code()).isEqualTo("INVALID_ACTION");
+        Res end = api.send("POST", "/api/v1/npcs/rangi/act", Map.of("action", "end"), cookie);
+        assertThat(end.status()).isEqualTo(200);
+        assertThat(end.body()).containsEntry("ok", true).containsEntry("end", true).containsEntry("walk", "end");
+        Res ride = api.send("POST", "/api/v1/npcs/rangi/act", Map.of("action", "go_ride", "place", "namsan", "clock", "12:00"), cookie);
+        assertThat(ride.status()).isEqualTo(200);
+        assertThat(ride.body()).containsEntry("ok", false).containsEntry("walk", "none");
+    }
+
+    @Test
     @DisplayName("목소리: 받은 적 없는 대사 id 는 404 (아무 글이나 랑이 목소리로 읽게 할 수 없음)")
     void 모르는_대사_목소리_거부() {
         ApiClient api = new ApiClient(port);
