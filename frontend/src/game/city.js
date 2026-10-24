@@ -346,6 +346,21 @@ const WOOD = '#c99464', WOOD_DK = '#a87448', RED = '#d8423a', RED_DK = '#a8302c'
 const ASPHALT = '#6f737c', LANE_YELLOW = '#f2c14e', LANE_WHITE = '#f6f3ec'; // 땅 위 차도(roadSurface.js)와 같은 색
 // 빨간 다리를 놓을 궁궐·성문 근처 (중심 x, z, 반경)
 const RED_NEAR = [[0.5, -15, 12], [21, -5.5, 6], [-2.5, 6, 6]].map(([x, z, r]) => [W(x), warpZ(W(x), W(z)), W(r)]); // 한강 남쪽이면 warpZ // 넓히기 전 좌표 → W()
+// 한강 대교마다 모양 (실제 다리 사진 참고 · 서울섬 색감): 상판 옆판·바닥·난간·교각 색 + 위·아래 구조물
+//  rail: 'brick' 벽돌 벽 + 갓돌 (반포대교 · 기본) | 'metal' 흰 금속 난간 (기둥 + 손잡이 두 줄)
+//  lamp: 'brick' 난간 위 벽돌 기둥 등 | 'pole' 긴 금속 가로등
+//  extra: 'whiteArch' 가운데 흰 격자 아치 (양화대교) · 'blueArches' 교각 사이마다 파란 아치 트러스 (한강대교 = 동작대교식)
+//         'truss' 상판 밑 주황 트러스 · 교각 쪽이 깊은 게르버식 (성수대교) · 'pylon' 가운데 네 다리 주탑 + 부채꼴 케이블 (잠실대교 = 올림픽대교식)
+const CONCRETE = '#d3d2cc', CONCRETE_DK = '#b9b8b1';
+const BRIDGE_STYLES = {
+  default: { side: BRICK_DK, under: '#b88a63', stripe: null, rail: 'brick', lamp: 'brick', pier: BRICK, pierCap: BRICK_DK, pierBand: STONE },
+  마포대교: { side: '#4f7fb8', under: '#6f8fae', stripe: '#e9eef2', rail: 'metal', railColor: '#eef2f5', lamp: 'pole', pier: CONCRETE, pierCap: CONCRETE_DK, pierBand: CONCRETE },
+  양화대교: { side: '#eef1f3', under: '#c9ced3', stripe: '#9ccc3c', rail: 'metal', railColor: '#f4f6f8', lamp: 'pole', pier: CONCRETE, pierCap: CONCRETE_DK, pierBand: CONCRETE, extra: 'whiteArch' },
+  성수대교: { side: '#e07b2a', under: '#b85f1c', stripe: '#f2f0ea', rail: 'metal', railColor: '#f2f0ea', lamp: 'pole', pier: CONCRETE, pierCap: CONCRETE_DK, pierBand: CONCRETE, extra: 'truss' },
+  한강대교: { side: '#3f78c4', under: '#5b86bd', stripe: '#d9622b', rail: 'metal', railColor: '#e9eef2', lamp: 'pole', pier: CONCRETE, pierCap: CONCRETE_DK, pierBand: CONCRETE, extra: 'blueArches' },
+  잠실대교: { side: '#ddd7c9', under: '#c4bead', stripe: '#9aa7b4', rail: 'metal', railColor: '#eef0f2', lamp: 'pole', pier: CONCRETE, pierCap: CONCRETE_DK, pierBand: CONCRETE, extra: 'pylon' },
+};
+export const bridgeStyle = (name) => BRIDGE_STYLES[name] || BRIDGE_STYLES.default;
 export function buildBridges(world, map) {
   const deco = new Merger(), small = new Merger({ round: false });
   const isB = (tx, tz, kind) => tx >= 0 && tz >= 0 && tx < NX && tz < NZ && map.tile[tz * NX + tx] === T.BRIDGE && map.bkind[tz * NX + tx] === kind;
@@ -362,15 +377,20 @@ export function buildBridges(world, map) {
   //  world.bridgePiers: 배 충돌용 기둥 자리 { x, z, r } (철교 기둥도 railway.js 가 같이 넣음)
   world.bridgePiers = [];
   //  다리 방향 그대로 (기울어진 다리는 머리 보도 다리를 가로질러 놓임)
-  for (const row of bridgePierRows(map, decks)) for (const s of row.rows) {
-    const top = deckHeight(row.s0, row.s1, s) - 0.34, bot = -1.2, [cx, cz] = deckPoint(row, s), ry = Math.atan2(row.ux, row.uz);
-    for (const c of pierColumns({ ...row, rows: [s] })) {
-      deco.cyl(PIER_COL_R, PIER_COL_R + 0.06, top - bot, BRICK, c.x, (top + bot) / 2, c.z, 14);
-      deco.cyl(PIER_R, PIER_R + 0.08, 0.5, STONE_DK, c.x, -0.2, c.z, 14); // 물에 닿는 받침
-      world.bridgePiers.push(c);
+  const pierRows = new Map(); // 다리 이름 → 교각 줄 자리 s (위 구조물이 교각 사이마다)
+  for (const row of bridgePierRows(map, decks)) {
+    pierRows.set(row.name, row.rows);
+    const st = bridgeStyle(row.name);
+    for (const s of row.rows) {
+      const top = deckHeight(row.s0, row.s1, s) - 0.34 - (st.extra === 'truss' ? 1.0 : 0), bot = -1.2, [cx, cz] = deckPoint(row, s), ry = Math.atan2(row.ux, row.uz);
+      for (const c of pierColumns({ ...row, rows: [s] })) {
+        deco.cyl(PIER_COL_R, PIER_COL_R + 0.06, top - bot, st.pier, c.x, (top + bot) / 2, c.z, 14);
+        deco.cyl(PIER_R, PIER_R + 0.08, 0.5, STONE_DK, c.x, -0.2, c.z, 14); // 물에 닿는 받침
+        world.bridgePiers.push(c);
+      }
+      deco.box(row.hw * 2 - 0.3, 0.32, 1.1, st.pierCap, cx, top - 0.16, cz, ry); // 머리 보
+      deco.box(row.hw * 2 - 0.1, 0.08, 1.24, st.pierBand, cx, top - 0.36, cz, ry); // 머리 보 밑 띠
     }
-    deco.box(row.hw * 2 - 0.3, 0.32, 1.1, BRICK_DK, cx, top - 0.16, cz, ry); // 머리 보
-    deco.box(row.hw * 2 - 0.1, 0.08, 1.24, STONE, cx, top - 0.36, cz, ry);   // 머리 보 밑 갓돌 띠
   }
   // (띠를 못 정한 보행 다리) 건너는 방향: 이어진 칸 묶음마다 하나 (물이 x 쪽에 더 많이 닿으면 z 로 건넘 · 같으면 긴 쪽)
   //  칸마다 따로 정하면 비스듬한 계단꼴 다리에서 판자 방향이 칸마다 뒤섞임
@@ -491,6 +511,7 @@ export function buildBridges(world, map) {
   const tri = (a, b, cc, color) => { for (const v of [a, b, cc]) { pos.push(v[0], v[1], v[2]); col.push(color.r, color.g, color.b); } };
   const quad = (a, b, cc, d, color) => { tri(a, b, cc, color); tri(a, cc, d, color); tri(a, cc, b, color); tri(a, d, cc, color); }; // 양면
   for (const d of decks) {
+    const st = bridgeStyle(d.name);
     // 다리 틀 (bridgePiers.js): a = 옆(−hw 서쪽 ~ +hw) · s = 길이 방향(북 → 남) · W(a, 높이, s) → 세계 좌표 · ry = 상자를 다리 방향으로 돌리는 각
     const W = (a, h, s) => [d.cx + d.vx * a + d.ux * s, h, d.cz + d.vz * a + d.uz * s], ry = Math.atan2(d.ux, d.uz);
     const at = (a, s) => { const p = W(a, 0, s); return [p[0], p[2]]; };
@@ -517,16 +538,25 @@ export function buildBridges(world, map) {
         soft(walk ? ((i + j + (i % 2 ? 1 : 0)) % 3 ? STONE : STONE_DK) : ASPHALT, c0);
         sweep(as[j], 0, as[j + 1], 0, sa, sb, c0);
       }
-      soft(BRICK_DK, c1);
-      for (const a of [-hw, hw]) sweep(a, 0, a, -0.34, sa, sb, c1);       // 옆면
-      soft('#b88a63', c1); sweep(-hw, -0.34, hw, -0.34, sa, sb, c1); // 바닥
-      // 난간: 벽돌 벽 (반 칸마다 색을 번갈아 벽돌 줄) + 크림색 갓돌
-      soft(i % 2 ? BRICK : BRICK_DK, c0); soft(STONE, c1);
-      for (const pc of [pl, pr]) {
-        for (const a of [pc - 0.1, pc + 0.1]) sweep(a, 0, a, 0.42, sa, sb, c0);
-        sweep(pc - 0.14, 0.42, pc + 0.14, 0.42, sa, sb, c1);
-        sweep(pc - 0.14, 0.5, pc + 0.14, 0.5, sa, sb, c1);
-        for (const a of [pc - 0.14, pc + 0.14]) sweep(a, 0.42, a, 0.5, sa, sb, c1);
+      soft(st.side, c1);
+      for (const a of [-hw, hw]) sweep(a, 0, a, -0.34, sa, sb, c1);       // 옆판
+      if (st.stripe) { soft(st.stripe, c1); for (const a of [-hw - 0.01, hw + 0.01]) sweep(a, -0.02, a, -0.09, sa, sb, c1); } // 옆판 위 띠
+      soft(st.under, c1); sweep(-hw, -0.34, hw, -0.34, sa, sb, c1); // 바닥
+      if (st.rail === 'brick') {
+        // 난간: 벽돌 벽 (반 칸마다 색을 번갈아 벽돌 줄) + 크림색 갓돌
+        soft(i % 2 ? BRICK : BRICK_DK, c0); soft(STONE, c1);
+        for (const pc of [pl, pr]) {
+          for (const a of [pc - 0.1, pc + 0.1]) sweep(a, 0, a, 0.42, sa, sb, c0);
+          sweep(pc - 0.14, 0.42, pc + 0.14, 0.42, sa, sb, c1);
+          sweep(pc - 0.14, 0.5, pc + 0.14, 0.5, sa, sb, c1);
+          for (const a of [pc - 0.14, pc + 0.14]) sweep(a, 0.42, a, 0.5, sa, sb, c1);
+        }
+      } else {
+        // 난간: 흰 금속 손잡이 두 줄 (기둥은 아래에서 0.75칸마다) + 인도 끝 낮은 턱
+        soft(st.railColor, c1);
+        for (const pc of [pl, pr]) for (const y of [0.24, 0.5]) { sweep(pc - 0.04, y, pc + 0.04, y, sa, sb, c1); sweep(pc - 0.04, y - 0.05, pc + 0.04, y - 0.05, sa, sb, c1); for (const a of [pc - 0.04, pc + 0.04]) sweep(a, y - 0.05, a, y, sa, sb, c1); }
+        soft(CONCRETE, c0);
+        for (const pc of [pl, pr]) { sweep(pc - 0.1, 0.08, pc + 0.1, 0.08, sa, sb, c0); for (const a of [pc - 0.1, pc + 0.1]) sweep(a, 0, a, 0.08, sa, sb, c0); }
       }
     }
     // 차선: 땅 위 차도(roadSurface.js)와 같은 굵기 · 노란 겹실선 + 흰 점선 · 선 띠는 0.25칸 마디로 상판 곡면을 따라가고 점선 끝은 정확한 자리에서 자름
@@ -543,24 +573,44 @@ export function buildBridges(world, map) {
         if (b > a) for (const sg of [-1, 1]) strip(sg * LANE_OFFSET - LINE_HW, sg * LANE_OFFSET + LINE_HW, a, b, LANE_WHITE);
       }
     }
-    // 4칸마다 네모난 벽돌 기둥 머리 + 가로등 (난간 위)
-    for (let s = Math.ceil(d.s0) + 0.5; s < d.s1; s += 4) {
-      const h = H(s);
-      if (h < 0.3) continue;
-      for (const pc of [pl, pr]) {
-        const [x, z] = at(pc, s);
-        deco.box(0.3, 0.62, 0.3, BRICK, x, h + 0.31, z, ry);
-        deco.box(0.36, 0.1, 0.36, STONE, x, h + 0.66, z, ry);
-        deco.sphere(0.12, '#ffe7a8', x, h + 0.82, z); world.glowSpots?.push([x, h + 0.82, z, 1.8, '#ffb867', [x, z]]);
+    if (st.rail === 'metal') for (let s = sA + 0.3; s < sB - 0.2; s += 0.75) for (const pc of [pl, pr]) { // 금속 난간 기둥
+      if (s < lo(pc) + 0.3 || s > hi(pc) - 0.3) continue;
+      const [x, z] = at(pc, s), h = H(s);
+      deco.box(0.06, 0.5, 0.06, st.railColor, x, h + 0.25, z, ry);
+    }
+    if (st.lamp === 'brick') {
+      // 4칸마다 네모난 벽돌 기둥 머리 + 가로등 (난간 위)
+      for (let s = Math.ceil(d.s0) + 0.5; s < d.s1; s += 4) {
+        const h = H(s);
+        if (h < 0.3) continue;
+        for (const pc of [pl, pr]) {
+          const [x, z] = at(pc, s);
+          deco.box(0.3, 0.62, 0.3, BRICK, x, h + 0.31, z, ry);
+          deco.box(0.36, 0.1, 0.36, STONE, x, h + 0.66, z, ry);
+          deco.sphere(0.12, '#ffe7a8', x, h + 0.82, z); world.glowSpots?.push([x, h + 0.82, z, 1.8, '#ffb867', [x, z]]);
+        }
+      }
+    } else {
+      // 4칸마다 긴 금속 가로등 (난간 위 · 차도 쪽으로 팔)
+      for (let s = Math.ceil(d.s0) + 1.5; s < d.s1 - 0.5; s += 4) {
+        const h = H(s);
+        for (const [pc, sg] of [[pl, 1], [pr, -1]]) {
+          const [x, z] = at(pc, s), [ax, az] = at(pc + sg * 0.55, s);
+          deco.cyl(0.045, 0.06, 1.7, '#8d949c', x, h + 0.85, z, 6);
+          deco.box(0.6, 0.06, 0.07, '#8d949c', (x + ax) / 2, h + 1.68, (z + az) / 2, ry);
+          deco.box(0.18, 0.07, 0.12, '#5f666e', ax, h + 1.64, az, ry);
+          deco.sphere(0.07, '#fff2c4', ax, h + 1.58, az); world.glowSpots?.push([ax, h + 1.58, az, 1.8, '#ffd9a0', [x, z]]);
+        }
       }
     }
     // 진입로 끝: 인도·난간 끝에 끝기둥 (땅 위 차도엔 인도가 없어서 인도는 여기서 끝남) — 조금 굵은 벽돌 기둥 + 갓돌 + 등
     for (const pc of [pl, pr]) for (const s of [lo(pc) + 0.18, hi(pc) - 0.18]) {
       const [x, z] = at(pc, s);
-      deco.box(0.4, 0.78, 0.4, BRICK_DK, x, APPROACH_UP + 0.39, z, ry);
-      deco.box(0.48, 0.1, 0.48, STONE, x, APPROACH_UP + 0.83, z, ry);
+      deco.box(0.4, 0.78, 0.4, st.rail === 'brick' ? BRICK_DK : st.side, x, APPROACH_UP + 0.39, z, ry);
+      deco.box(0.48, 0.1, 0.48, st.rail === 'brick' ? STONE : CONCRETE, x, APPROACH_UP + 0.83, z, ry);
       deco.sphere(0.13, '#ffe7a8', x, APPROACH_UP + 1.0, z); world.glowSpots?.push([x, APPROACH_UP + 1.0, z, 1.8, '#ffb867', [x, z]]);
     }
+    bridgeExtras(world, deco, st, d, { W, at, H, ry, rows: pierRows.get(d.name) || [] });
     // 교대: 상판 끝마다 강둑을 따라 비스듬히 놓인 돌 옹벽 (상판 밑면 아래 · 상판 폭 그대로) → 상판 밑 둑 흙 단면이 안 보임
     //  강둑 띠(bankN·bankS)에만 · 예전처럼 다리 방향 네모 상자면 강둑이 비스듬한 쪽에서 돌 덩어리가 물 위로 몇 칸 튀어나옴
     soft(STONE_DK, c1);
@@ -582,4 +632,87 @@ export function buildBridges(world, map) {
   }
   for (const M of [deco, small]) if (!M.empty) world.scene.add(M.build());
   void rng;
+}
+
+// 대교 위·아래 구조물 (BRIDGE_STYLES extra) · 다리 틀 좌표: a 옆 · s 길이 · H(s) 상판 높이 · W(a, y, s) 세계 좌표
+//  선 부재는 두 점 사이 굵기 r 의 원기둥 (deco 한 덩어리) · 배가 부딪히는 물속 다리(주탑)는 world.bridgePiers 에
+const _up = new THREE.Vector3(0, 1, 0), _dir = new THREE.Vector3(), _sq = new THREE.Quaternion();
+function strut(M, a, b, r, color, seg = 6) {
+  _dir.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const len = _dir.length();
+  if (len < 1e-4) return;
+  _sq.setFromUnitVectors(_up, _dir.normalize());
+  const g = new THREE.CylinderGeometry(r, r, len, seg).toNonIndexed();
+  g.applyQuaternion(_sq); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+  M.geom(g, color); g.dispose();
+}
+function bridgeExtras(world, M, st, d, { W, H, rows }) {
+  const hw = d.hw, len = d.s1 - d.s0, mid = (d.s0 + d.s1) / 2;
+  if (st.extra === 'whiteArch') {
+    // 양화대교: 가운데 흰 아치 한 쌍 (위·아래 두 줄 + 지그재그 격자) · 꼭대기 가로 보 · 상판까지 내린 줄
+    const half = Math.min(9, len * 0.28), rise = 2.6, C = '#f6f7f8';
+    const y = (s, k) => H(s) + 0.5 + rise * (1 - ((s - mid) / half) ** 2) - k;
+    for (const a of [-hw + 0.15, hw - 0.15]) {
+      const n = 24;
+      for (let i = 0; i < n; i++) {
+        const s0 = mid - half + (2 * half * i) / n, s1 = mid - half + (2 * half * (i + 1)) / n;
+        strut(M, W(a, y(s0, 0), s0), W(a, y(s1, 0), s1), 0.09, C);
+        strut(M, W(a, y(s0, 0.45), s0), W(a, y(s1, 0.45), s1), 0.07, C);
+        strut(M, W(a, y(s0, i % 2 ? 0 : 0.45), s0), W(a, y(s1, i % 2 ? 0.45 : 0), s1), 0.04, C);
+        if (i % 3 === 1) strut(M, W(a, y(s1, 0.45), s1), W(a, H(s1) + 0.5, s1), 0.025, '#dfe3e6');
+      }
+    }
+    for (let i = 1; i < 6; i++) { const s = mid - half * 0.7 + (1.4 * half * i) / 6; strut(M, W(-hw + 0.15, y(s, 0.1), s), W(hw - 0.15, y(s, 0.1), s), 0.06, C); }
+  } else if (st.extra === 'blueArches') {
+    // 한강대교(동작대교식): 교각 사이마다 파란 아치 트러스 (위 곡선 줄 · 상판 쪽 아래 줄 · 세로 · X자 가새 · 꼭대기 가로 보)
+    const C = '#3d7cc9', C2 = '#5a93d6';
+    const marks = [d.s0 + 1.5, ...rows, d.s1 - 1.5].sort((x, z) => x - z);
+    for (let k = 0; k < marks.length - 1; k++) {
+      const a0 = marks[k], a1 = marks[k + 1], m = (a0 + a1) / 2, half = (a1 - a0) / 2, rise = Math.min(2.4, half * 0.55);
+      const y = (s) => H(s) + 0.55 + rise * (1 - ((s - m) / half) ** 2);
+      const n = Math.max(6, Math.round(half * 2.2));
+      for (const a of [-hw + 0.12, hw - 0.12]) for (let i = 0; i < n; i++) {
+        const s0 = a0 + (2 * half * i) / n, s1 = a0 + (2 * half * (i + 1)) / n;
+        strut(M, W(a, y(s0), s0), W(a, y(s1), s1), 0.08, C);
+        strut(M, W(a, H(s0) + 0.55, s0), W(a, H(s1) + 0.55, s1), 0.05, C2);
+        strut(M, W(a, H(s1) + 0.55, s1), W(a, y(s1), s1), 0.04, C);
+        strut(M, W(a, H(s0) + 0.55, s0), W(a, y(s1), s1), 0.03, C2);
+      }
+      for (let i = 1; i < 4; i++) { const s = a0 + (2 * half * i) / 4; strut(M, W(-hw + 0.12, y(s), s), W(hw - 0.12, y(s), s), 0.05, C); }
+    }
+  } else if (st.extra === 'truss') {
+    // 성수대교: 상판 밑 주황 트러스 (교각 쪽이 깊고 가운데가 얕은 게르버식) · 옆면 양쪽 · 세로 + 지그재그
+    const C = '#e07b2a', C2 = '#c96a20';
+    const marks = [d.s0, ...rows, d.s1].sort((x, z) => x - z);
+    const depth = (s) => { let near = Infinity; for (const r of rows) near = Math.min(near, Math.abs(s - r)); return 0.35 + 0.85 * Math.max(0, 1 - near / 5); };
+    for (const a of [-hw + 0.08, hw - 0.08]) {
+      const n = Math.round((marks.at(-1) - marks[0]) / 0.8);
+      for (let i = 0; i < n; i++) {
+        const s0 = marks[0] + ((marks.at(-1) - marks[0]) * i) / n, s1 = marks[0] + ((marks.at(-1) - marks[0]) * (i + 1)) / n;
+        if (H(s0) < 0.6) continue;
+        const t0 = H(s0) - 0.34, t1 = H(s1) - 0.34, b0 = t0 - depth(s0), b1 = t1 - depth(s1);
+        strut(M, W(a, b0, s0), W(a, b1, s1), 0.06, C);
+        strut(M, W(a, t1, s1), W(a, b1, s1), 0.035, C2);
+        strut(M, W(a, i % 2 ? t0 : b0, s0), W(a, i % 2 ? b1 : t1, s1), 0.035, C);
+      }
+    }
+  } else if (st.extra === 'pylon') {
+    // 잠실대교(올림픽대교식): 가운데 네 다리 주탑 (다리 양옆 물에서 올라와 꼭대기에서 모임) + 부채꼴 케이블 + 꼭대기 조형
+    const C = '#d9d4c7', top = H(mid) + 6.2, apex = W(0, top, mid);
+    const feet = [[-hw - 0.6, mid - 1.6], [hw + 0.6, mid - 1.6], [-hw - 0.6, mid + 1.6], [hw + 0.6, mid + 1.6]];
+    for (const [a, s] of feet) {
+      const f = W(a, -0.5, s);
+      strut(M, f, apex, 0.22, C, 8);
+      world.bridgePiers.push({ x: f[0], z: f[2], r: 0.45 });
+      M.cyl(0.42, 0.48, 0.5, STONE_DK, f[0], -0.2, f[2], 10);
+    }
+    for (let k = 0; k < 2; k++) strut(M, W(-hw - 0.2, H(mid) - 0.2, mid - 1.0 + 2 * k), W(hw + 0.2, H(mid) - 0.2, mid - 1.0 + 2 * k), 0.12, C); // 상판 받치는 가로 보
+    M.sphere(0.35, '#d9b04a', apex[0], top + 0.3, apex[2]); M.cyl(0.08, 0.2, 0.6, '#c9a24a', apex[0], top + 0.75, apex[2], 6);
+    for (const sg of [-1, 1]) for (let i = 1; i <= 9; i++) {
+      const s = mid + sg * (1.8 + i * 0.85);
+      if ((sg < 0 && s < d.s0 + 1) || (sg > 0 && s > d.s1 - 1)) continue;
+      const ya = top - 0.25 - i * 0.12;
+      for (const a of [-hw + 0.1, hw - 0.1]) strut(M, W(0, ya, mid + sg * 0.15), W(a, H(s) + 0.05, s), 0.018, '#f0f0f0', 4);
+    }
+  }
 }

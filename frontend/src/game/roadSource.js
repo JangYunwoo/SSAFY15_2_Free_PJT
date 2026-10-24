@@ -10,7 +10,7 @@
 //   6) 끊긴 조각 잇기·연결로(출입구·역 출구·다리 끝): 실제 하위 도로(secondary·tertiary)를 따라가는 길을 우선, 없으면 인공 연결로
 //      강·바다·랜드마크 부지·강변 띠·선로·지천 보존 칸은 피함 (지천은 실제 하위 도로가 건너는 곳만)
 // ============================================================
-import { NX, NZ, HX, HZ, T, ZN, EX, RC, geo, W } from './mapConst.js';
+import { NX, NZ, HX, HZ, T, ZN, EX, RC, WK, geo, W } from './mapConst.js';
 import { HALF, STREAM_KEEP, noFillMask } from './roadPlan.js';
 import { PORTAL_H, RAMP_SAMPLES } from './railPlan.js';
 import { deadEnds, terminiOf, nearOnLine, HAIRPIN_DEG, SHORT_FOUR, wavy, linkTurns, junctionClusters, endGroups, hairpins, shortFourLane } from './roadQuality.js';
@@ -480,6 +480,9 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   joinBridgeEnds(roads, map, report);
   removeHairpins(roads, report);
   joinIslands();
+  // 강변북로·올림픽대로: 옛 강변 전용 띠(map.express · 강에서 2~3칸) 조각마다 가운데 선 → 2차선 도로
+  //  한강 다리 차도와 만나는 곳에서 끊어 T자로 붙임 (다리 진입로가 강변도로를 가로지르는 교차로)
+  if (!trunkOnly) for (const r of riversideRoads(map, roads.filter((o) => o.kind === 'bridge'), roads.filter((o) => o.kind !== 'bridge'))) push(r);
   // 자르고 꺾은 뒤의 끝점으로 번호·이음 이름을 다시
   roads.forEach((r, i) => { r.points = r.points.map(([x, z]) => [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000]); r.id = i; r.from = key(r.points[0]); r.to = key(r.points.at(-1)); });
   return { roads, report };
@@ -971,6 +974,112 @@ function intersect(a, b, c, d) {
   return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? { p: [a[0] + r1[0] * t, a[1] + r1[1] * t], t, rail: [r2[0], r2[1]] } : null;
 }
 // 도로 꺾은선과 철도 고리가 만나는 곳들 (도로 위 거리 s, 점, 철도 방향)
+// 강변북로·올림픽대로 (buildFromSource 끝에서): 강변 전용 띠(EX.ROAD·EX.CROSS) 조각마다 가운데 선 → 2차선 도로
+//  조각 안 한쪽 끝 → 반대 끝 걸음 수(BFS)로 2칸씩 묶어 칸 가운데 평균 → 단순화 · 강 북쪽 구면 강변북로, 남쪽이면 올림픽대로
+//  한강 다리를 만나면 다리 옆구리가 아니라 그 강둑 쪽 다리 끝 노드로 들어갔다 나옴 (나들목처럼 · 다리 차도 띠 안 점은 뺌)
+//  조각 양 끝: 가까운 다리 끝 노드(NODE_R 칸 안)로 잇거나, 가까운 일반 도로(ATTACH_R 칸 안 · 물·랜드마크·선로 예약을 안 지나는 곧은 길)에 T자로 · 둘 다 없으면 마지막 다리 끝 노드까지만
+export const RIVERSIDE_MIN = 20, RIVERSIDE_ATTACH_R = 14, RIVERSIDE_NODE_R = 9; // 이보다 짧은 띠 조각은 길로 안 만듦 · 끝을 이을 일반 도로를 찾는 거리 · 끝 가까이 다리 끝 노드가 있으면 그리로
+export function riversideRoads(map, bridges = [], others = []) {
+  const N = NX * NZ, seen = new Uint8Array(N), out = [];
+  const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  const center = (k) => [(k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ];
+  const bfs = (from, inPart) => {
+    const d = new Map([[from, 0]]), q = [from];
+    for (let h = 0; h < q.length; h++) {
+      const k = q[h], x = k % NX, z = (k / NX) | 0;
+      for (const [dx, dz] of N8) { const j = (z + dz) * NX + x + dx; if (inPart.has(j) && !d.has(j)) { d.set(j, d.get(k) + 1); q.push(j); } }
+    }
+    return d;
+  };
+  const segX = (p, q, c, d) => { // 선분 pq · cd 가 만나면 pq 위 비율 t
+    const den = (q[0] - p[0]) * (d[1] - c[1]) - (q[1] - p[1]) * (d[0] - c[0]);
+    if (Math.abs(den) < 1e-9) return null;
+    const t = ((c[0] - p[0]) * (d[1] - c[1]) - (c[1] - p[1]) * (d[0] - c[0])) / den, u = ((c[0] - p[0]) * (q[1] - p[1]) - (c[1] - p[1]) * (q[0] - p[0])) / den;
+    return t > 0 && t < 1 && u > 0 && u < 1 ? t : null;
+  };
+  const clearLine = (a, b) => densify([a, b]).every(([x, z]) => { const [tx, tz] = tileOf(x, z); if (tx < 0 || tz < 0 || tx >= NX || tz >= NZ) return false; const k = tz * NX + tx; return (map.tile[k] !== T.WATER || map.wk[k] === WK.STREAM) && !siteAt(map, k) && !map.transport?.railReserve?.[k] && !(map.tile[k] === T.BRIDGE && map.bkind[k] === 1); }); // 지천은 작은 다리로 건넘
+  // 끝 p 를 이을 일반 도로 위 가장 가까운 점 (없으면 null)
+  const attach = (p) => {
+    // 끝 가까이 다리 끝 노드가 있으면 그 노드로 (다른 띠 조각과도 같은 노드에서 이어짐)
+    let node = null;
+    for (const b of bridges) for (const e of [b.points[0], b.points.at(-1)]) { const d = Math.hypot(e[0] - p[0], e[1] - p[1]); if (d > 0.05 && d <= RIVERSIDE_NODE_R && clearLine(p, e) && (!node || d < node.d)) node = { d, e }; }
+    if (node) return node.e;
+    let best = null;
+    const bridgeEnds = bridges.flatMap((b) => [b.points[0], b.points.at(-1)]);
+    for (const o of others) {
+      const n = nearOnLine(p, o.points);
+      if (n.d > RIVERSIDE_ATTACH_R || (best && n.d >= best.d) || !clearLine(p, n.q)) continue;
+      if (bridgeEnds.some((e) => Math.hypot(e[0] - n.q[0], e[1] - n.q[1]) < 6)) continue; // 다리 끝 근처 옆구리 (다리 끝 노드로만 붙음)
+      best = n;
+    }
+    return best && best.q;
+  };
+  for (let s0 = 0; s0 < N; s0++) {
+    if (!map.express[s0] || seen[s0]) continue;
+    const part = [s0]; seen[s0] = 1;
+    for (let h = 0; h < part.length; h++) {
+      const k = part[h], x = k % NX, z = (k / NX) | 0;
+      for (const [dx, dz] of N8) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= NX || nz >= NZ) continue; const j = nz * NX + nx; if (map.express[j] && !seen[j]) { seen[j] = 1; part.push(j); } }
+    }
+    if (part.length < RIVERSIDE_MIN) continue;
+    const inPart = new Set(part);
+    const far = (d) => [...d].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+    const end = far(bfs(part[0], inPart)), dist = bfs(end, inPart);
+    const bins = new Map();
+    for (const [k, d] of dist) { const b = Math.floor(d / 2); if (!bins.has(b)) bins.set(b, []); bins.get(b).push(center(k)); }
+    const pts = [...bins.keys()].sort((a, b) => a - b).map((b) => { const l = bins.get(b); return [l.reduce((t, p) => t + p[0], 0) / l.length, l.reduce((t, p) => t + p[1], 0) / l.length]; });
+    const line = simplify(pts, 0.6);
+    if (line.length < 2) continue;
+    const name = part.filter((k) => map.north(k)).length * 2 > part.length ? '강변북로' : '올림픽대로';
+    // 다리를 만나는 자리: 그 강둑 쪽 다리 끝 노드 · 다리 차도 띠(반폭 + 2) 안 점은 뺌
+    const hits = [];
+    for (let i = 0; i < line.length - 1; i++) for (const b of bridges) {
+      const [c, d] = [b.points[0], b.points.at(-1)], t = segX(line[i], line[i + 1], c, d);
+      if (t === null) continue;
+      const at = [line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t];
+      hits.push({ i, t, b, node: Math.hypot(at[0] - c[0], at[1] - c[1]) < Math.hypot(at[0] - d[0], at[1] - d[1]) ? c : d });
+    }
+    hits.sort((a, b) => a.i - b.i || a.t - b.t);
+    const nearBridge = (p, b) => segDist(p[0], p[1], b.points[0][0], b.points[0][1], b.points.at(-1)[0], b.points.at(-1)[1]) <= b.halfWidth + 2;
+    const pieces = [];
+    let cur = [], hi = 0;
+    for (let i = 0; i < line.length; i++) {
+      if (!hits.some((h) => nearBridge(line[i], h.b))) cur.push(line[i]);
+      while (hi < hits.length && hits[hi].i === i) { cur.push(hits[hi].node); pieces.push({ pts: cur, startNode: pieces.length > 0 }); cur = [hits[hi].node]; hi++; }
+    }
+    pieces.push({ pts: cur, startNode: pieces.length > 0 });
+    pieces.forEach((pc, n) => { pc.endNode = n < pieces.length - 1; });
+    // 띠 양 끝: 일반 도로에 잇거나, 못 이으면 그 조각을 버림 (다리 끝 노드 사이 조각만 남음)
+    const keep = [];
+    for (const pc of pieces) {
+      let pts = pc.pts;
+      if (!pc.startNode) { const a = attach(pts[0]); if (a) pts = [a, ...pts]; else if (pc.endNode || pieces.length === 1) continue; }
+      if (!pc.endNode) { const a = attach(pts.at(-1)); if (a) pts = [...pts, a]; else continue; }
+      const span = Math.hypot(pts.at(-1)[0] - pts[0][0], pts.at(-1)[1] - pts[0][1]);
+      if (pts.length >= 2 && span > 3 && roadLenOf(pts) < span * 2) keep.push(pts); // 다리 끝 노드로 갔다 바로 되돌아오는 토막은 버림
+    }
+    // 다른 길 끝(교차점)이 강변도로 가까이(NODE_R 안) 있으면 강변도로가 그 점을 꼭 지나게 (교차로가 한 점에 모이게)
+    const nodes = others.flatMap((o) => [o.points[0], o.points.at(-1)]);
+    for (const pts of keep) for (const e of nodes) {
+      const n = nearOnLine(e, pts);
+      if (n.d < 1e-6 || n.d > NODE_R) continue;
+      if (Math.hypot(e[0] - pts[0][0], e[1] - pts[0][1]) < 1.5 || Math.hypot(e[0] - pts.at(-1)[0], e[1] - pts.at(-1)[1]) < 1.5) continue;
+      pts.splice(n.i + 1, 0, e.slice());
+      // 넣은 점 바로 옆 꼭짓점은 빼서 지그재그가 안 생기게 (양 끝은 그대로)
+      for (let j = pts.length - 2; j >= 1; j--) if (pts[j] !== pts[n.i + 1] && Math.hypot(pts[j][0] - e[0], pts[j][1] - e[1]) < 2.5 && !(pts[j][0] === e[0] && pts[j][1] === e[1])) pts.splice(j, 1);
+    }
+    // 다른 길과 거의 겹쳐 나란히 가는 토막은 버림 (다리 끝 노드에서 이은 점까지 이미 있는 길을 그대로 따라가는 경우)
+    const all = [...others, ...bridges];
+    for (let i = keep.length - 1; i >= 0; i--) {
+      const d = densify(keep[i]), on = d.filter((p) => all.some((o) => nearOnLine(p, o.points).d <= o.halfWidth + 0.5)).length;
+      if (on > d.length * 0.6) keep.splice(i, 1);
+    }
+    for (const pts of keep) out.push({ kind: 'expressway', name, grade: 'expressway', lanes: 2, halfWidth: HALF[RC.LOCAL], riverside: true, points: pts.map(([x, z]) => [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000]) });
+  }
+  return out;
+}
+const roadLenOf = (pts) => pts.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+
 export function prepareRailSegments(loop) {
   const segments = [];
   for (let j = 0; j < loop.length; j++) {
