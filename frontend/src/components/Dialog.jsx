@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
+import { MODE_DOT } from '../game/npcButtons.js';
 
 // 원래 서울섬 말풍선 + 이름표, 미니게임 주민은 마지막에 "할래? / 다음에" 고르기 (퀘스트는 choices 로 문구를 바꿈)
 // 주민이 된 미니게임 주인은 [할래! · 이야기하기 · 다음에] (keys 로 무엇을 골랐는지 알림, 설계 npc-life-companion 8단계)
 // LLM NPC(talk)는 마지막 줄에서 입력칸이 열려 아무 말이나 걸 수 있음 (Enter 보내기 · Esc 닫기)
 // 🎤 를 누르면 말로 걸기 (다시 누르면 보냄) · 🔊 는 NPC 목소리 켜고 끄기
 // LLM NPC 행동은 버튼뿐 (말로는 안 움직임): 대답 위에 뜨는 제안 버튼 + 입력칸 위 늘 있는 버튼 줄 (▸ 는 목록을 펼침)
+// 늘 있는 버튼은 자리가 그대로: 지금 안 되면 회색 + 줄 아래 이유 한 줄 · 이름 옆 작은 점은 수다(대화 모드) · 조용(쉬는 모드) (설계 npc-life-companion 14-2 9단계)
 export default function Dialog({ engine, dialog }) {
   return (
     <div id="dialog">
-      <span id="dialogName" style={{ background: dialog.tag }}>{dialog.name}</span>
+      <span id="dialogName" style={{ background: dialog.tag }}>{dialog.name}
+        {dialog.npcMode && MODE_DOT[dialog.npcMode] && (
+          <i className={`mode-dot ${dialog.npcMode}`} title={MODE_DOT[dialog.npcMode].title}>{MODE_DOT[dialog.npcMode].label}</i>
+        )}
+      </span>
       <button type="button" id="dialogText" onClick={() => engine.interact()}>{dialog.text}</button>
       {dialog.ask && (
         <div id="dialogChoice">
@@ -68,7 +74,7 @@ function NpcRow({ engine, npc }) {
   return (
     <>
       {npc.list && (
-        <div className="npc-list" role="group" aria-label={npc.open === 'games' ? '같이 할 놀이' : '같이 갈 곳'}>
+        <div className="npc-list" role="group" aria-label={npc.open === 'games' ? '같이 할 놀이' : npc.open === 'promises' ? '약속할 곳' : '같이 갈 곳'}>
           {npc.list.map((b) => (
             <button key={`${b.action}:${b.place || b.game || ''}`} type="button" className="chip" onMouseDown={(e) => e.preventDefault()} onClick={() => engine.npcButton(b)}>{b.label}</button>
           ))}
@@ -76,10 +82,11 @@ function NpcRow({ engine, npc }) {
       )}
       <div className="npc-row">
         {npc.row.map((b) => (
-          <button key={b.action} type="button" className={`chip${npc.open === b.action ? ' on' : ''}`} aria-expanded={b.label.endsWith('▸') ? npc.open === b.action : undefined}
-            onMouseDown={(e) => e.preventDefault()} onClick={() => engine.npcButton(b)}>{b.label}</button>
+          <button key={b.action} type="button" className={`chip${npc.open === b.action ? ' on' : ''}${b.disabled ? ' off' : ''}`} aria-expanded={b.label.endsWith('▸') ? npc.open === b.action : undefined}
+            aria-disabled={b.disabled || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => engine.npcButton(b)}>{b.label}</button>
         ))}
       </div>
+      {npc.hint && <p className="npc-hint">{npc.hint}</p>}
     </>
   );
 }

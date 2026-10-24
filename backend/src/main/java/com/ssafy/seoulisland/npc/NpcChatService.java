@@ -134,11 +134,17 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      * @param seq      알림 번호. 같은 사람 화면이 HTTP 대답과 알림으로 같은 행동을 두 번 하지 않게 쓴다
      * @param buttons  이어서 띄울 제안 버튼 (예: 동행 중이라 거절 → [그래, 가 봐])
      * @param end      대화를 맺음 → 화면이 대화창을 닫는다
+     * @param until    시간 때문에 거절했으면 풀리는 서버 시각 ms (잠 · 일 칸, 설계 14-2 9단계), 아니면 null
      */
     public record ActReply(String npcCode, boolean ok, String action, String walk, String place, String followId, long seq,
-            String speech, String emotion, List<NpcIntent.Button> buttons, boolean end, String speechId) {
+            String speech, String emotion, List<NpcIntent.Button> buttons, boolean end, String speechId, Long until) {
+        ActReply(String npcCode, boolean ok, String action, String walk, String place, String followId, long seq,
+                String speech, String emotion, List<NpcIntent.Button> buttons, boolean end, String speechId) {
+            this(npcCode, ok, action, walk, place, followId, seq, speech, emotion, buttons, end, speechId, null);
+        }
+
         ActReply withSpeechId(String id) {
-            return new ActReply(npcCode, ok, action, walk, place, followId, seq, speech, emotion, buttons, end, id);
+            return new ActReply(npcCode, ok, action, walk, place, followId, seq, speech, emotion, buttons, end, id, until);
         }
     }
 
@@ -162,6 +168,23 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     static final String BACK = "back", TIMEOUT = "timeout", LEFT = "left", FINISH = "finish", QUIT = "quit";
     /** 놀이 세션 번호 → 마지막 앞지르기 한마디 시각 (간격) */
     private final Map<Long, Instant> playEvents = new ConcurrentHashMap<>();
+    /** 약속 (설계 14-2 9단계): 시간 때문에 안 될 때 [약속 잡기 ▸ 장소] → 그 시각에 주민이 먼저 말 걸고 같이 감 */
+    private final NpcPromises promises = new NpcPromises();
+    /**
+     * 연속 거절 상한 (설계 14-2 R2): "{npc}:{player}" → 확률 거절을 받은 시각들. 실제 {@link #STREAK_WINDOW} 안에 {@value #STREAK}번 받았으면
+     * 다음은 확률 거절을 건너뛴다 (세 번째는 수락)
+     */
+    private final Map<String, Deque<Instant>> chanceRefusals = new ConcurrentHashMap<>();
+    static final Duration STREAK_WINDOW = Duration.ofMinutes(30);
+    static final int STREAK = 2;
+    /** 버튼 미리 보이기 상태 (설계 14-2 9단계): ok 누르면 됨 · soon 시간이 지나면 됨(until) · no 지금은 안 됨(까닭 노트) */
+    static final String OK = "ok", SOON = "soon", NO = "no";
+    /** 대화창 버튼 줄의 같이 하기 행동 (미리 보이기 대상) */
+    static final List<NpcAction> TOGETHER_ACTIONS = List.of(NpcAction.GO_WALK, NpcAction.GO_RIDE, NpcAction.FOLLOW, NpcAction.PLAY);
+    /** 약속으로 잡을 수 있는 행동: [약속 잡기 ▸ 장소] = 같이 걷기 (따라와 · 놀이는 시간이 되면 다시 누르면 된다) */
+    static final Set<NpcAction> PROMISABLE = Set.of(NpcAction.GO_WALK);
+    /** 상태 태그: 거절 대사 {until} 자리에 넣을 섬 시각 말 (노트 조건 {@code until: set} 과 같이 붙음) */
+    static final String UNTIL_WORDS = "untilWords";
 
     static final int MAX_FACT = 40;
     static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
@@ -667,6 +690,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         NpcCompanions.Session with = companions.joined(npcCode, me.playerId(), now); // owner 든 일행이든
         String refuse = null;
         String followId = null;
+        NpcPeople.Refuse refused = null;
         if (action.together) {
             java.util.Optional<NpcPeople.Refuse> rule;
             if (llm.capacity() <= 0) {
@@ -678,8 +702,11 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                 refuse = "refuse.together"; // 이미 같이 다니는 중 (놀이 중) → 먼저 헤어져야
             } else if (companions.count(npcCode, now) >= NpcCompanions.CAP) {
                 refuse = "refuse.busy"; // 동시 동행 상한 (설계 10-4)
-            } else if ((rule = state.refuse(st, me.playerId(), action, action == NpcAction.PLAY ? game : place)).isPresent()) {
-                refuse = rule.get().note();
+            } else if ((rule = state.refuse(st, me.playerId(), action, action == NpcAction.PLAY ? game : place,
+                    firstTogether(me.playerId(), npcCode) || streak(me.playerId(), npcCode, now))).isPresent()) {
+                // 첫 같이 하기 · 확률 거절 두 번 뒤엔 확률 거절을 건너뜀 (잠 · 물가 같은 사실 조건은 그대로, 설계 14-2 9단계)
+                refused = rule.get();
+                refuse = refused.note();
                 if (rule.get().disliked()) {
                     state.event(npcCode, me.playerId(), "dislike");
                 }
@@ -715,10 +742,26 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             }
         }
         if (refuse != null) {
+            Instant until = null;
+            if (refused != null && refused.chance()) {
+                streakAdd(me.playerId(), npcCode, now);
+                st = st.with("refused", "chance"); // "조금 더 친해지면…" 단서 변형
+            }
+            if (refused != null && refused.cond().timed()) {
+                // 잠 · 일 칸: 그 까닭이 언제 끝나는지 대사에 (자는 칸이면 일어나는 때, 일 칸이면 일이 끝나는 때)
+                until = state.clear(st, action, refused);
+                if (until != null) {
+                    st = st.with("until", "set").with(UNTIL_WORDS, NpcState.words(until));
+                }
+            }
             Said line = line(me.playerId(), npcCode, refuse, place, game, player, st);
             boolean owner = "refuse.together".equals(refuse) && with != null && with.owner().equals(me.playerId());
             return new ActReply(npcCode, false, action.wire(), "none", "", null, 0, line.speech(), line.emotion(),
-                    owner ? List.of(NpcIntent.Button.of("go_back", "👋 그래, 여기서 헤어지자")) : List.of(), false, null);
+                    owner ? List.of(NpcIntent.Button.of("go_back", "👋 그래, 여기서 헤어지자")) : List.of(), false, null,
+                    until == null ? null : until.toEpochMilli());
+        }
+        if (opened != null) {
+            together(me.playerId(), npcCode); // 같이 하기 횟수 (다음부턴 첫 같이 하기가 아님) · 연속 거절을 비움
         }
         if (action == NpcAction.END) {
             seats.release(me.playerId()); // 대화를 맺으면 자리를 다음 사람에게
@@ -758,6 +801,220 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         Said line = line(me.playerId(), npcCode, "accept." + action.wire(), place, game, player, st);
         return new ActReply(npcCode, true, action.wire(), action.walk, place, followId, n, line.speech(), line.emotion(), List.of(),
                 action == NpcAction.END, null);
+    }
+
+    // ---- 거절을 이해할 수 있게 (설계 14-2 9단계) ----
+
+    /** 이 사람이 이 주민과 같이 하기를 한 번도 안 받아 봤나 (npc_bonds 의 같이 하기 횟수 0). DB 가 안 되면 false (예전처럼) */
+    private boolean firstTogether(UUID player, String npcCode) {
+        try {
+            return bonds.load(player, npcCode).together() == 0;
+        } catch (RuntimeException e) {
+            log.warn("NPC 친밀도 읽기 실패 npc={}: {}", npcCode, e.getMessage());
+            return false;
+        }
+    }
+
+    /** 같이 하기를 받아들임: 횟수 +1 · 연속 거절 비움 */
+    private void together(UUID player, String npcCode) {
+        chanceRefusals.remove(npcCode + ":" + player);
+        bond(player, npcCode, List.of(NpcBondStore.TOGETHER), NpcState.day(clock.instant()));
+    }
+
+    /** 실제 {@link #STREAK_WINDOW} 안에 확률 거절을 {@value #STREAK}번 받았나 (그러면 이번엔 확률 거절 없음) */
+    private boolean streak(UUID player, String npcCode, Instant now) {
+        Deque<Instant> d = chanceRefusals.get(npcCode + ":" + player);
+        if (d == null) {
+            return false;
+        }
+        synchronized (d) {
+            d.removeIf(at -> !at.isAfter(now.minus(STREAK_WINDOW)));
+            return d.size() >= STREAK;
+        }
+    }
+
+    private void streakAdd(UUID player, String npcCode, Instant now) {
+        if (chanceRefusals.size() > 10_000) {
+            chanceRefusals.clear(); // 끝없이 늘지 않게 (상한은 잠깐 잊어도 된다)
+        }
+        Deque<Instant> d = chanceRefusals.computeIfAbsent(npcCode + ":" + player, k -> new ArrayDeque<>());
+        synchronized (d) {
+            d.addLast(now);
+        }
+    }
+
+    /**
+     * 버튼 하나의 미리 보이기.
+     *
+     * @param state  ok 누르면 됨 · soon 시간이 지나면 됨 · no 지금은 안 됨
+     * @param until  soon: 풀리는 서버 시각 ms
+     * @param clock  soon: 풀리는 섬 시각 "HH:mm"
+     * @param when   soon: 버튼 문구에 쓰는 섬 시각 ("아침 5시")
+     * @param doing  soon · no: 지금 하는 일 (sleep · work … — 화면이 💤 · 🛠️ 를 고름)
+     * @param note   soon · no: 까닭 노트 주제 (refuse.sleepy · button.resting …)
+     * @param speech soon · no: 주민다운 이유 한 줄 (그 노트에서, 누르기 전에 보임)
+     */
+    public record ButtonState(String state, Long until, String clock, String when, String doing, String note, String speech) {
+        static final ButtonState READY = new ButtonState(OK, null, null, null, null, null, null);
+    }
+
+    /**
+     * 대화창을 열 때 (설계 14-2 9단계): 지금 모드 · 같이 하기 버튼마다 { ok | soon(until) | no(까닭) } · 이 주민과 잡은 약속.
+     * 확률 거절은 미리 보이지 않는다 (누르기 전엔 모름). GPU 가 쉬면 버튼을 숨기지 않고 모두 no + {@code button.resting} 한 줄
+     */
+    public Map<String, Object> status(PlayerPrincipal me, String npcCode) {
+        NpcPersonas.find(npcCode).orElseThrow(() -> new ApiProblem(404, "NPC_NOT_FOUND", "그런 NPC 는 없어요."));
+        Instant now = clock.instant();
+        NpcState.Snapshot st = state.now(npcCode).with("bond", bond(me.playerId(), npcCode, List.of(), 0));
+        Map<String, ButtonState> buttons = new LinkedHashMap<>();
+        Map<String, String> lines = new java.util.HashMap<>(); // 같은 까닭은 같은 한 줄
+        for (NpcAction a : TOGETHER_ACTIONS) {
+            buttons.put(a.wire(), preview(me.playerId(), npcCode, a, st, now, lines));
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("mode", mode(me));
+        out.put("now", now.toEpochMilli());
+        out.put("buttons", buttons);
+        NpcPromises.Promise p = promises.of(npcCode, me.playerId(), now);
+        out.put("promise", p == null ? null : Map.of("action", p.action().wire(), "place", p.place(), "at", p.at().toEpochMilli(),
+                "clock", NpcState.clock(p.at()), "when", NpcState.label(p.at())));
+        return out;
+    }
+
+    /** 버튼 하나 미리 보기: GPU 쉼 → 이미 같이 다님 → 상한 → 확률 아닌 거절 조건 (시간 칸이면 soon, 아니면 no) */
+    private ButtonState preview(UUID me, String npcCode, NpcAction a, NpcState.Snapshot st, Instant now, Map<String, String> lines) {
+        if (llm.capacity() <= 0) {
+            return no(npcCode, "button.resting", st, lines);
+        }
+        if (companions.joined(npcCode, me, now) != null) {
+            return no(npcCode, "refuse.together", st, lines);
+        }
+        if (companions.count(npcCode, now) >= NpcCompanions.CAP) {
+            return no(npcCode, "refuse.busy", st, lines);
+        }
+        java.util.Optional<NpcPeople.Refuse> rule = state.fixed(st, a);
+        if (rule.isEmpty()) {
+            return ButtonState.READY;
+        }
+        Instant until = rule.get().cond().timed() ? state.clear(st, a, null) : null;
+        if (until == null) {
+            return no(npcCode, rule.get().note(), st, lines);
+        }
+        // 이유 한 줄의 '언제'는 그 까닭이 끝나는 때 (철이: 버튼은 쉬는 날 오후 2시부터지만 "다섯 시에 일어난다")
+        Instant ends = state.clear(st, a, rule.get());
+        NpcState.Snapshot at = st.with("until", "set").with(UNTIL_WORDS, NpcState.words(ends == null ? until : ends));
+        return new ButtonState(SOON, until.toEpochMilli(), NpcState.clock(until), NpcState.label(until), st.doing(), rule.get().note(),
+                peek(npcCode, rule.get().note(), at, lines));
+    }
+
+    private ButtonState no(String npcCode, String note, NpcState.Snapshot st, Map<String, String> lines) {
+        return new ButtonState(NO, null, null, null, st.doing(), note, peek(npcCode, note, st, lines));
+    }
+
+    /** 노트 한 줄을 미리 본다 (되풀이 막기 목록은 안 건드림). 자리표시는 비우거나 시각 말로 */
+    private String peek(String npcCode, String key, NpcState.Snapshot st, Map<String, String> lines) {
+        return lines.computeIfAbsent(key, k -> {
+            NpcNotes.Pick pick = NpcNotes.line(npcCode, k, List.of(), st.tags());
+            if (pick == null) {
+                return "";
+            }
+            return pick.reply().text().replace("{place}", "").replace("{game}", "").replace("{name}", "")
+                    .replace("{until}", st.tag(UNTIL_WORDS) == null ? "" : st.tag(UNTIL_WORDS)).replaceAll("\\s+([,.!?])", "$1").strip();
+        });
+    }
+
+    /** 약속 잡기 요청: action go_walk · place 명소 id */
+    public record PromiseRequest(String action, String place) {
+    }
+
+    /**
+     * 약속 잡기 대답.
+     *
+     * @param at    약속 서버 시각 ms
+     * @param clock 약속 섬 시각 "HH:mm"
+     * @param when  약속 섬 시각 말 ("아침 5시")
+     */
+    public record PromiseReply(String npcCode, String action, String place, long at, String clock, String when, String speech,
+            String emotion) {
+    }
+
+    /**
+     * [약속 잡기 ▸ 장소] (설계 14-2 9단계): 그 버튼이 지금 soon(잠 · 일 칸처럼 시간 때문에 안 됨)일 때만 잡힌다 — 아니면 {@code 409 NPC_NO_PROMISE}.
+     * 풀리는 시각에 약속을 서버 메모리에 두고 ({@link NpcPromises}, 한 사람 · 한 주민 하나), 주민은 {@code accept.promise} 노트로 대답한다.
+     * 그 시각에 섬에 있으면 주민이 먼저 말 걸고 같이 간다 ({@link #promiseTick})
+     */
+    public PromiseReply promise(PlayerPrincipal me, String npcCode, PromiseRequest req) {
+        if (!props.enabled()) {
+            throw new ApiProblem(503, "NPC_DISABLED", "NPC 대화가 꺼져 있어요.");
+        }
+        NpcPersonas.find(npcCode).orElseThrow(() -> new ApiProblem(404, "NPC_NOT_FOUND", "그런 NPC 는 없어요."));
+        NpcAction action = NpcAction.of(req == null ? null : req.action()).filter(PROMISABLE::contains)
+                .orElseThrow(() -> new ApiProblem(400, "INVALID_ACTION", "그런 약속은 없어요."));
+        String place = req.place() == null ? "" : req.place().strip();
+        if (!NpcPersonas.PLACES.containsKey(place)) {
+            throw new ApiProblem(400, "INVALID_PLACE", "그런 곳은 없어요.");
+        }
+        long retryAfter = acquire(me.playerId());
+        if (retryAfter > 0) {
+            throw new ApiProblem(429, "RATE_LIMITED", "말을 너무 빨리 걸고 있어요. 잠시 뒤에 다시 해 주세요.",
+                    Map.of("retryAfterSeconds", retryAfter));
+        }
+        Instant now = clock.instant();
+        NpcState.Snapshot st = state.now(npcCode).with("bond", bond(me.playerId(), npcCode, List.of(), 0));
+        ButtonState b = preview(me.playerId(), npcCode, action, st, now, new java.util.HashMap<>());
+        if (!SOON.equals(b.state())) {
+            throw new ApiProblem(409, "NPC_NO_PROMISE", "지금은 약속을 잡을 수 없어요.");
+        }
+        Instant at = Instant.ofEpochMilli(b.until());
+        if (!promises.put(new NpcPromises.Promise(npcCode, me.playerId(), action, place, at))) {
+            throw new ApiProblem(503, "NPC_UNAVAILABLE", "NPC 가 지금은 대답하기 어려워요.");
+        }
+        Said line = line(me.playerId(), npcCode, "accept.promise", place, "", clean(me.nickname()),
+                st.with("until", "set").with(UNTIL_WORDS, NpcState.words(at)));
+        return new PromiseReply(npcCode, action.wire(), place, at.toEpochMilli(), NpcState.clock(at), NpcState.label(at), line.speech(),
+                line.emotion());
+    }
+
+    /** 이 사람이 이 주민과 잡은 약속 (테스트 · 관리용, 없으면 null) */
+    NpcPromises.Promise promiseOf(String npcCode, UUID player) {
+        return promises.of(npcCode, player, clock.instant());
+    }
+
+    /**
+     * 약속 지키기 (2초마다, 설계 14-2 9단계): 시각이 된 약속의 플레이어가 섬에 있고 · GPU 가 있고 · 그 주민과 같이 다니는 중이 아니고 ·
+     * 사실 거절 조건이 풀렸으면 동행 세션을 열고 owner 에게만 {@code { companion:"start", join:true, promise:true, say }} — 분신이 owner 옆에
+     * 나타나 {@code button.promise} 한마디 하고 같이 간다 (확률 거절 없음). 친밀도 +2. 못 지키면 실제 {@link NpcPromises#KEEP} 동안 기다렸다 사라진다
+     */
+    @Scheduled(fixedDelay = 2_000)
+    void promiseTick() {
+        Instant now = clock.instant();
+        for (NpcPromises.Promise p : promises.due(now)) {
+            String resident = stage.residentIdOf(p.player());
+            if (resident == null || llm.capacity() <= 0 || companions.joined(p.npc(), p.player(), now) != null) {
+                continue; // 섬에 없음 · GPU 쉼 · 이미 같이 다님 → 기다림
+            }
+            NpcState.Snapshot st = state.now(p.npc()).with("bond", bond(p.player(), p.npc(), List.of(), 0));
+            if (state.fixed(st, p.action()).isPresent()) {
+                continue; // 아직 사실 조건이 안 풀림 (기분 등) → 기다림
+            }
+            long n = seq.incrementAndGet();
+            String follow = p.action() == NpcAction.FOLLOW ? resident : null;
+            NpcCompanions.Session opened = companions.open(p.npc(), p.player(), Set.of(), p.action(), p.place(), now,
+                    now.plus(p.action() == NpcAction.FOLLOW ? FOLLOW_FOR : WALK_FOR), resident, follow, n);
+            if (opened == null) {
+                continue; // 동시 동행 상한 → 기다림
+            }
+            promises.remove(p);
+            together(p.player(), p.npc());
+            String kept = bond(p.player(), p.npc(), List.of(NpcBondStore.PROMISE), NpcState.day(now));
+            Said line = line(p.player(), p.npc(), "button.promise", p.place(), "", "", st.with("bond", kept));
+            Map<String, Object> msg = companionMsg(opened, true);
+            msg.put("promise", true);
+            msg.put("say", line.speech());
+            msg.put("emo", line.emotion());
+            stage.tell(p.player(), msg); // owner 화면에만 (D10)
+            scene.record(p.npc(), p.action().walk, p.place(), now, p.player());
+        }
     }
 
     /**
@@ -980,7 +1237,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         String text = pick.reply().text()
                 .replace("{place}", place == null ? "" : NpcPersonas.PLACES.getOrDefault(place, place))
                 .replace("{game}", game == null ? "" : NpcIntent.GAME_NAMES.getOrDefault(game, game))
-                .replace("{name}", player == null ? "" : player);
+                .replace("{name}", player == null ? "" : player)
+                .replace("{until}", st.tag(UNTIL_WORDS) == null ? "" : st.tag(UNTIL_WORDS));
         return new Said(text, emotion(pick.reply().emotion()), "");
     }
 

@@ -27,7 +27,8 @@
   ]},
   {"id": "guide.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
     {"text": "으음, 지금은 너무 졸려요. 날 밝으면 꼭 같이 가요.", "emotion": "sad"},
-    {"text": "{name} 씨라도 지금은 눈이 안 떠져요… 아침에 같이 가요, 약속!", "emotion": "sad", "when": {"bond": ["friend"]}}
+    {"text": "{name} 씨라도 지금은 눈이 안 떠져요… 아침에 같이 가요, 약속!", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "으음, 지금은 너무 졸려요. {until}쯤 일어나면 꼭 같이 가요!", "emotion": "sad", "when": {"until": ["set"]}}
   ]},
   {"id": "guide.refuse.water.1", "topic": "refuse.water", "replies": [
     {"text": "물가는 오늘 말고요! 강가엔 날벌레가 많아서 무서워요.", "emotion": "scared"}
@@ -37,10 +38,12 @@
   ]},
   {"id": "guide.refuse.working.1", "topic": "refuse.working", "replies": [
     {"text": "앗, 지금 여행자 안내 중이라서요! 이따 끝나면 같이 가요.", "emotion": "neutral"},
-    {"text": "가고 싶은데 안내소에 줄이 생겼어요… 끝나고 바로 갈게요!", "emotion": "sad", "when": {"bond": ["known"]}}
+    {"text": "가고 싶은데 안내소에 줄이 생겼어요… 끝나고 바로 갈게요!", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "앗, 지금 안내 중이라서요! {until}쯤 끝나면 같이 가요.", "emotion": "neutral", "when": {"until": ["set"]}}
   ]},
   {"id": "guide.refuse.shy.1", "topic": "refuse.shy", "replies": [
-    {"text": "어디로요? 처음 만났는데 덜컥 따라가긴 좀 그래요, 얘기부터 해요!", "emotion": "neutral"}
+    {"text": "어디로요? 처음 만났는데 덜컥 따라가긴 좀 그래요, 얘기부터 해요!", "emotion": "neutral"},
+    {"text": "있잖아요, 조금 더 친해지면 어디든 따라갈게요! 지금은 얘기부터 해요.", "emotion": "happy", "when": {"refused": ["chance"]}}
   ]},
   {"id": "guide.refuse.play.1", "topic": "refuse.play", "replies": [
     {"text": "{game} 하고 싶은데 오늘은 안 되겠어요. 다음에 꼭 같이 해요!", "emotion": "sad"}
@@ -68,5 +71,14 @@
   ]},
   {"id": "guide.refuse.here.1", "topic": "refuse.here", "replies": [
     {"text": "저 계속 여기 있었는데요? 안 가고 기다렸어요!", "emotion": "neutral"}
-  ]}
+  ]},
+  {"id": "guide.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "좋아요, {until}에 {place}! 시간 되면 제가 먼저 찾아갈게요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "guide.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "있잖아요, 약속한 시간이에요! {place} 같이 가요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "guide.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목이 쉬어서 짧게만 얘기할게요. 길 안내는 다음에 해요!", "emotion": "neutral"}
+  ], "polish": "never"}
 ]

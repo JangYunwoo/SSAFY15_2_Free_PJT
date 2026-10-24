@@ -45,15 +45,8 @@ export const MONGSIL = {
 };
 export const LLM_NPCS = [RANGI, MONGSIL];
 
-// 대화창 늘 있는 버튼 줄 (4개까지, ▸ 는 목록을 펼침 — 설계 10-1). 문구는 섬 안의 말로
-export const NPC_ROW = [
-  { action: 'places', label: '같이 가자 ▸' },
-  { action: 'follow', label: '따라와' },
-  { action: 'games', label: '같이 놀자 ▸' },
-  { action: 'end', label: '잘 있어' },
-];
-// 모드별 버튼 줄 (D9): 대화 모드(talk)만 같이 하기 버튼, 쉬는 모드(rest)나 아직 모르면 [잘 있어]만
-export const npcRow = (mode) => (mode === 'talk' ? NPC_ROW : NPC_ROW.filter((b) => b.action === 'end'));
+// 대화창 늘 있는 버튼 줄 · 버튼 미리 상태 (회색 · 풀리는 시각 · 약속 잡기) — npcButtons.js (설계 14-2 9단계)
+export { NPC_ROW, npcRow, npcHint, statusStale, MODE_DOT } from './npcButtons.js';
 // [같이 가자 ▸] 목록: 서버 NpcPersonas.PLACES 와 같은 명소 id (이름은 지도 명소에서)
 export const NPC_PLACES = ['gyeongbok', 'sungnyemun', 'myeongdong', 'dongnimmun', 'bugak', 'heunginjimun', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
 // [같이 놀자 ▸] 목록: 서버 NpcIntent.GAMES 와 같은 놀이 id
@@ -176,14 +169,27 @@ export class NpcTalk {
     this.busy = false;
     this.miss = 0;
     this.turns = 0; // 이번 대화창에서 한 말 수 (GA4 npc_turn · 대화 한 번에 몇 마디)
-    this.mode = null; // talk(대화 모드) · rest(쉬는 모드) · null(아직 모름 → 같이 하기 버튼 숨김)
+    this.mode = null; // talk(대화 모드) · rest(쉬는 모드) · null(아직 모름)
+    this.status = null; // 버튼 미리 상태 { mode, now, buttons: { go_walk: { state, until, when, doing, speech } … }, promise } (없으면 같이 하기 버튼은 회색 자리만)
+    this.asking = false;
   }
 
-  // 대화창을 열 때마다: 말 수를 다시 세고, 지금 모드를 물어 둔다 (지난 대화 줄은 그대로 들고 있음). 모드를 알면 onMode
+  // 대화창을 열 때마다: 말 수를 다시 세고, 지금 모드 · 버튼 상태를 물어 둔다 (지난 대화 줄은 그대로 들고 있음). 알면 onMode
   begin(onMode) {
     this.turns = 0;
+    this.status = null;
     if (!this.member()) { this.mode = 'rest'; return; }
-    npcApi.mode(this.def.code).then((r) => { this.mode = r?.mode === 'talk' ? 'talk' : 'rest'; onMode?.(); }, () => { this.mode = 'rest'; onMode?.(); });
+    this.refresh(onMode);
+  }
+
+  // 버튼 상태 다시 묻기 (버튼 행동 뒤 · 모드가 바뀜 · 풀리는 시각이 지남)
+  refresh(done) {
+    if (!this.member() || this.asking) return;
+    this.asking = true;
+    npcApi.mode(this.def.code).then((r) => {
+      this.mode = r?.mode === 'talk' ? 'talk' : 'rest';
+      this.status = r?.buttons ? r : null;
+    }, () => { this.mode = 'rest'; }).finally(() => { this.asking = false; done?.(); });
   }
 
   // GA4 npc_turn: 말 한 번마다. mode llm(대화 모드) · notes(쉬는 모드, 노트) · limited(말 수 제한) · fallback(고정 대사) · action 칸은 의도
@@ -203,7 +209,9 @@ export class NpcTalk {
       const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY), clock);
       this.history.push({ who: 'player', text: message }, { who: 'npc', text: r.speech });
       this.history = this.history.slice(-HISTORY);
-      this.mode = r.mode === 'rest' ? 'rest' : 'talk'; // 대화 중에 모드가 바뀌면 다음 버튼 줄부터 바뀜
+      const mode = r.mode === 'rest' ? 'rest' : 'talk';
+      if (mode !== this.mode) this.stale = true; // 대화 중에 모드가 바뀜 → 버튼 상태를 다시 물음 (회색 · 다시 됨)
+      this.mode = mode;
       this.track(r.mode === 'rest' ? 'notes' : 'llm', r.intent);
       if (r.bond) this.onBond?.(this.def.code, r.bond);
       return r;
@@ -233,6 +241,23 @@ export class NpcTalk {
       if (e?.code === 'RATE_LIMITED') return { ok: false, speech: this.def.busy, emotion: 'sad' };
       console.warn('NPC 버튼 행동 실패', e?.code || e);
       return { ok: false, speech: this.def.stuck, emotion: 'neutral', end: action === 'end' };
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  // [🤙 약속 잡기 ▸ 장소] (설계 14-2 9단계) → { ok, speech, emotion, at, when }. 그 시각에 섬에 있으면 주민이 먼저 말 걸고 같이 감 (내 화면만)
+  async promise(place) {
+    if (this.busy) return null;
+    gaEvent('npc_action', { npc_code: this.def.code, action: 'promise', place });
+    if (!this.member()) return { ok: false, speech: this.def.guest, emotion: 'sad' };
+    this.busy = true;
+    try {
+      return { ok: true, ...(await npcApi.promise(this.def.code, { action: 'go_walk', place })) };
+    } catch (e) {
+      if (e?.code === 'RATE_LIMITED') return { ok: false, speech: this.def.busy, emotion: 'sad' };
+      if (e?.code !== 'NPC_NO_PROMISE') console.warn('NPC 약속 실패', e?.code || e);
+      return { ok: false, speech: this.def.stuck, emotion: 'neutral' };
     } finally {
       this.busy = false;
     }

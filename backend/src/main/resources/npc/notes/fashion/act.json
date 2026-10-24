@@ -26,7 +26,8 @@
   ]},
   {"id": "fashion.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
     {"text": "음냐, 지금은 졸려. 날 밝으면 가자.", "emotion": "sad"},
-    {"text": "{name}이어도, 지금은 눈이 안 떠져. 아침 빛 좋을 때 가자냥.", "emotion": "sad", "when": {"bond": ["friend"]}}
+    {"text": "{name}이어도, 지금은 눈이 안 떠져. 아침 빛 좋을 때 가자냥.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "음냐, 지금은 졸려. {until}쯤 일어나면 그때 가자냥.", "emotion": "sad", "when": {"until": ["set"]}}
   ]},
   {"id": "fashion.refuse.water.1", "topic": "refuse.water", "replies": [
     {"text": "물가는 싫어. 사진기 젖으면 끝이야.", "emotion": "scared"},
@@ -36,15 +37,18 @@
     {"text": "오늘은, 그럴 기분이 아니야. 미안.", "emotion": "sad"}
   ]},
   {"id": "fashion.refuse.working.1", "topic": "refuse.working", "replies": [
-    {"text": "지금 빛이 딱 좋아서 못 가. 조금 있다가.", "emotion": "neutral"}
+    {"text": "지금 빛이 딱 좋아서 못 가. 조금 있다가.", "emotion": "neutral"},
+    {"text": "지금 빛이 딱 좋아서 못 가. {until}쯤 촬영 끝나면 가자.", "emotion": "neutral", "when": {"until": ["set"]}}
   ]},
   {"id": "fashion.refuse.shy.1", "topic": "refuse.shy", "replies": [
     {"text": "…처음 보는 사람 따라가는 건 좀. 미안.", "emotion": "neutral"},
-    {"text": "조금 더 친해지면… 그때 따라갈게냥.", "emotion": "neutral"}
+    {"text": "조금 더 친해지면… 그때 따라갈게냥.", "emotion": "neutral"},
+    {"text": "아직은 좀 낯설어. 조금 더 친해지면 따라갈게.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ]},
   {"id": "fashion.refuse.crowded.1", "kind": "refuse", "topic": "refuse.crowded", "replies": [
     {"text": "{place}는 사람 너무 많잖아. 숨 막혀.", "emotion": "scared"},
-    {"text": "거긴 북적여서, 사진기만 꼭 안고 있을 것 같아. 조용한 데 가자냥.", "emotion": "sad"}
+    {"text": "거긴 북적여서, 사진기만 꼭 안고 있을 것 같아. 조용한 데 가자냥.", "emotion": "sad"},
+    {"text": "북적이는 덴 아직 겁나. 조금 더 친해지면 네 뒤에 숨어서라도 가 볼게냥.", "emotion": "scared", "when": {"refused": ["chance"]}}
   ], "polish": "never"},
   {"id": "fashion.refuse.play.1", "topic": "refuse.play", "replies": [
     {"text": "{game}은 지금 같이 못 해. 다음에.", "emotion": "sad"},
@@ -76,5 +80,14 @@
     {"text": "여기까지. 고마웠어냥.", "emotion": "neutral"},
     {"text": "작업실 가서 사진 고를게. 오늘 거 좋을 것 같아.", "emotion": "happy", "when": {"doing": ["rest"]}},
     {"text": "이제 자러 갈게… 잘 가.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
-  ]}
+  ]},
+  {"id": "fashion.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}, {place}. 그때 빛 좋겠다, 내가 먼저 부를게냥.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "fashion.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이야. {place} 가자, 사진기 챙겼어.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "fashion.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목이 좀 잠겨서… 짧게만 얘기하자냥.", "emotion": "neutral"}
+  ], "polish": "never"}
 ]

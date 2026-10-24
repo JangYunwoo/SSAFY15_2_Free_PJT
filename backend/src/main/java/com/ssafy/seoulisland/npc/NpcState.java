@@ -361,28 +361,34 @@ final class NpcState {
 
     // ---- 버튼 거절 (설계 10-3) ----
 
+    /** 확률 거절 상한 (설계 14-2 R2): 모든 {@code chance_by} 결과를 여기서 자른다 (처음 보는 사람이 "버튼이 고장 났다"로 읽지 않게) */
+    static final double CHANCE_CAP = 0.45;
+
+    Optional<NpcPeople.Refuse> refuse(Snapshot st, UUID player, NpcAction action, String target) {
+        return refuse(st, player, action, target, false);
+    }
+
     /**
      * 데이터 거절 조건 ({@code people/{code}.json} 의 refuse) 중 처음 맞는 것. target 은 같이 갈 명소 id 나 놀이 id.
-     * 확률 조건({@code chance_by})은 씨앗 난수 {@code (주민, 플레이어, 행동, 섬 날짜, 칸 번호)} — 한 칸 안에서 연타해도 같은 결과
+     * 확률 조건({@code chance_by})은 씨앗 난수 {@code (주민, 플레이어, 행동, 섬 날짜, 칸 번호)} — 한 칸 안에서 연타해도 같은 결과.
+     * 확률은 {@value #CHANCE_CAP} 에서 자른다. skipChance 면 확률 조건은 건너뛴다 (처음 같이 하기 · 연속 거절 상한, 설계 14-2 9단계)
      */
-    Optional<NpcPeople.Refuse> refuse(Snapshot st, UUID player, NpcAction action, String target) {
+    Optional<NpcPeople.Refuse> refuse(Snapshot st, UUID player, NpcAction action, String target, boolean skipChance) {
         NpcPeople.Person p = NpcPeople.of(st.code());
         List<String> placeTags = NpcPeople.PLACE_TAGS.getOrDefault(target == null ? "" : target, List.of());
         for (NpcPeople.Refuse r : p.refuse()) {
             NpcPeople.Cond c = r.cond();
-            if (!in(c.doing(), st.doing()) || !in(c.slot(), st.slot().slot()) || !in(c.time(), st.tag("time"))
-                    || !in(c.mood(), st.tag("mood")) || !in(c.energy(), st.tag("energy")) || !in(c.action(), action.name())) {
-                continue;
-            }
-            if (c.bond_below() != null
-                    && NpcPeople.BONDS.indexOf(st.tag("bond")) >= NpcPeople.BONDS.indexOf(c.bond_below())) {
+            if (!fits(c, st, st.doing(), st.slot().slot(), st.tag("time"), st.day(), action)) {
                 continue;
             }
             if (c.place_tag() != null && c.place_tag().stream().noneMatch(placeTags::contains)) {
                 continue;
             }
             if (c.chance_by() != null) {
-                double chance = NpcPeople.eval(c.chance_by(), vars(p, st));
+                if (skipChance) {
+                    continue;
+                }
+                double chance = Math.min(CHANCE_CAP, NpcPeople.eval(c.chance_by(), vars(p, st)));
                 double roll = seeded(st.code(), String.valueOf(player), action.name(), String.valueOf(st.day()), String.valueOf(st.slotIndex()));
                 if (roll >= chance) {
                     continue;
@@ -391,6 +397,92 @@ final class NpcState {
             return Optional.of(r);
         }
         return Optional.empty();
+    }
+
+    /**
+     * 미리 보이기 (설계 14-2 9단계): 확률 · 같이 갈 곳과 상관없이 지금 이 행동을 막는 거절 조건 (처음 맞는 것).
+     * 대화창을 열 때 버튼을 회색으로 · 풀리는 시각과 함께 보인다
+     */
+    Optional<NpcPeople.Refuse> fixed(Snapshot st, NpcAction action) {
+        return fixedAt(NpcPeople.of(st.code()), st, action, st.doing(), st.slot().slot(), st.tag("time"), st.day());
+    }
+
+    private static Optional<NpcPeople.Refuse> fixedAt(NpcPeople.Person p, Snapshot st, NpcAction action, String doing, String slot,
+            String time, long day) {
+        for (NpcPeople.Refuse r : p.refuse()) {
+            NpcPeople.Cond c = r.cond();
+            if (c.place_tag() == null && c.chance_by() == null && fits(c, st, doing, slot, time, day, action)) {
+                return Optional.of(r);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** 거절 조건이 (그 시각의 하는 일 · 칸 · 시간대 · 날짜로) 맞나. 확률 · 장소는 안 본다. 기분 · 기운 · 친밀도는 지금 값 */
+    private static boolean fits(NpcPeople.Cond c, Snapshot st, String doing, String slot, String time, long day, NpcAction action) {
+        return in(c.doing(), doing) && in(c.slot(), slot) && in(c.time(), time) && in(c.mood(), st.tag("mood"))
+                && in(c.energy(), st.tag("energy")) && in(c.action(), action.name())
+                && (c.bond_below() == null || NpcPeople.BONDS.indexOf(st.tag("bond")) < NpcPeople.BONDS.indexOf(c.bond_below()))
+                && (c.dayoff() == null || c.dayoff() == dayOff(day));
+    }
+
+    /** 시간대 태그가 바뀌는 섬 시각 (분, {@link #time}) */
+    private static final List<Integer> TIME_MARKS = List.of(0, 5 * 60, 7 * 60, 11 * 60, 14 * 60, 17 * 60, 21 * 60);
+    /** 풀리는 시각을 찾는 폭 (섬 날짜) — 쉬는 날(이레마다)까지 닿게 */
+    static final int CLEAR_DAYS = 8;
+
+    /**
+     * 시간 때문에 막힌 거절이 풀리는 때 (설계 14-2 9단계 "아침 5시부터 (약 2분)"). only 가 있으면 그 조건의 시간 칸이 안 맞게 되는 때 (확률 거절의 '언제'),
+     * 없으면 확률 아닌 거절({@link #fixed})이 하나도 안 맞게 되는 때. 칸 · 시간대가 바뀌는 시각만 차례로 본다. {@value #CLEAR_DAYS}일 안에 없으면 null
+     */
+    Instant clear(Snapshot st, NpcAction action, NpcPeople.Refuse only) {
+        NpcPeople.Person p = NpcPeople.of(st.code());
+        java.util.TreeSet<Integer> marks = new java.util.TreeSet<>(TIME_MARKS);
+        for (NpcPeople.Slot s : p.day()) {
+            marks.add(s.fromMinute() % (int) DAY);
+            marks.add(s.toMinute() % (int) DAY);
+        }
+        for (int d = 0; d < CLEAR_DAYS; d++) {
+            long day = st.day() + d;
+            for (int m : marks) {
+                if (d == 0 && m <= st.minute()) {
+                    continue;
+                }
+                NpcPeople.Slot s = p.day().get(slotIndex(p, m));
+                boolean blocked = only != null ? fits(only.cond(), st, s.doing(), s.slot(), time(m), day, action)
+                        : fixedAt(p, st, action, s.doing(), s.slot(), time(m), day).isPresent();
+                if (!blocked) {
+                    return at(day, m);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** 섬 시각 말 (거절 대사 {@code {until}}): "아침 다섯 시" · "오후 두 시 반" */
+    static String words(Instant at) {
+        int m = minuteOfDay(at);
+        int h = m / 60, min = m % 60;
+        return period(h) + " " + HOURS.get(h % 12) + " 시" + (min >= 30 ? " 반" : "");
+    }
+
+    /** 버튼 문구에 쓰는 섬 시각 (숫자): "아침 5시" · "오후 2시 30분" */
+    static String label(Instant at) {
+        int m = minuteOfDay(at);
+        int h = m / 60, min = m % 60;
+        return period(h) + " " + (h % 12 == 0 ? 12 : h % 12) + "시" + (min > 0 ? " " + min + "분" : "");
+    }
+
+    /** 섬 시계 "HH:mm" */
+    static String clock(Instant at) {
+        int m = minuteOfDay(at);
+        return String.format("%02d:%02d", m / 60, m % 60);
+    }
+
+    private static final List<String> HOURS = List.of("열두", "한", "두", "세", "네", "다섯", "여섯", "일곱", "여덟", "아홉", "열", "열한");
+
+    private static String period(int h) {
+        return h < 5 ? "새벽" : h < 9 ? "아침" : h < 12 ? "오전" : h == 12 ? "낮" : h < 18 ? "오후" : h < 21 ? "저녁" : "밤";
     }
 
     static Map<String, Double> vars(NpcPeople.Person p, Snapshot st) {

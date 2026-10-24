@@ -313,7 +313,7 @@ class NpcChatServiceTest {
         memory.now = island(2 * 60 + 30); // 섬 새벽 2시 반: 김싸피는 담장 밑에서 자는 칸 (브라우저가 보낸 "12:00" 은 믿지 않음)
         NpcChatService.ActReply night = s.act(ME, "rangi", new NpcChatService.ActRequest("go_walk", "namsan", null, "12:00"));
         assertThat(night.ok()).isFalse();
-        assertThat(night.speech()).isIn(lines("rangi", "refuse.sleepy"));
+        assertThat(night.speech()).isIn(lines("rangi", "refuse.sleepy").stream().map(t -> t.replace("{until}", "아침 다섯 시")).toList()); // 9단계: 풀리는 시각 변형
         memory.now = island(19 * 60);
         NpcChatService.ActReply water = s.act(ME, "rangi", new NpcChatService.ActRequest("play", null, "fish", "12:00"));
         assertThat(water.speech()).contains("물");

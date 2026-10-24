@@ -62,6 +62,12 @@ class NpcBondsDbTest {
         assertThat(bonds.stages(a)).containsEntry("rangi", "known");
         bonds.record(a, "rangi", List.of("talk"), 9);
         assertThat(bonds.load(a, "rangi").score()).isEqualTo(12);
+
+        // 9단계: 같이 하기 횟수 (점수 없이) — 0 이면 첫 같이 하기
+        assertThat(bonds.load(a, "rangi").together()).isZero();
+        bonds.record(a, "rangi", List.of("together", "promise"), 9);
+        assertThat(bonds.load(a, "rangi").together()).isEqualTo(1);
+        assertThat(bonds.load(a, "rangi").score()).as("약속 지킴 +2").isEqualTo(14);
     }
 
     @Test

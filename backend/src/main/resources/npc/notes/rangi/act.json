@@ -25,7 +25,8 @@
   {"id": "rangi.refuse.sleepy.1", "kind": "refuse", "topic": "refuse.sleepy", "replies": [
     {"text": "이 밤에? 다들 자는 시간이니까 해 뜨면 같이 가자.", "emotion": "sad"},
     {"text": "으음, 지금은 너무 졸려. 아침에 다시 말해 줘.", "emotion": "sad"},
-    {"text": "너랑이면 가고 싶은데, 지금은 눈이 안 떠져. 해 뜨면 제일 먼저 가자.", "emotion": "sad", "when": {"bond": ["friend"]}}
+    {"text": "너랑이면 가고 싶은데, 지금은 눈이 안 떠져. 해 뜨면 제일 먼저 가자.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "지금은 눈이 안 떠져. {until}쯤 일어나면 그때 같이 가자.", "emotion": "sad", "when": {"until": ["set"]}}
   ], "polish": "never"},
   {"id": "rangi.refuse.water.1", "kind": "refuse", "topic": "refuse.water", "replies": [
     {"text": "물가는 싫어. 깊은 물은 진짜 무섭단 말이야.", "emotion": "scared"}
@@ -36,11 +37,14 @@
   {"id": "rangi.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
     {"text": "지금은 광장 안내하는 중이라 못 비워. 일 끝나고 가자.", "emotion": "neutral"},
     {"text": "몽실 사장 심부름이 남아서… 이따 저녁에 같이 가자.", "emotion": "neutral"},
-    {"text": "너라서 같이 가고 싶은데, 지금은 진짜 자리를 못 비워. 일 끝나면 꼭 가자.", "emotion": "sad", "when": {"bond": ["known"]}}
+    {"text": "너라서 같이 가고 싶은데, 지금은 진짜 자리를 못 비워. 일 끝나면 꼭 가자.", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금은 광장 안내 중이야. {until}쯤 일 끝나면 같이 가자.", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "지금은 좀 어려워. 우리 조금 더 친해지면 일하다가도 같이 갈게.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ], "polish": "never"},
   {"id": "rangi.refuse.shy.1", "kind": "refuse", "topic": "refuse.shy", "replies": [
     {"text": "아직 너랑은 좀 어색해서. 이야기 좀 더 하고 나서 따라갈게.", "emotion": "neutral"},
-    {"text": "처음 보는 사람을 바로 따라가긴 좀 그래. 다음에 또 말 걸어 줘.", "emotion": "neutral"}
+    {"text": "처음 보는 사람을 바로 따라가긴 좀 그래. 다음에 또 말 걸어 줘.", "emotion": "neutral"},
+    {"text": "아직은 좀 어색해. 조금 더 친해지면 어디든 따라갈게.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ], "polish": "never"},
   {"id": "rangi.refuse.play.1", "kind": "refuse", "topic": "refuse.play", "replies": [
     {"text": "{game}? 재밌겠다, 근데 오늘은 광장 볼 일이 남아서 다음에 꼭 같이 하자.", "emotion": "sad"}
@@ -66,5 +70,14 @@
   ], "polish": "never"},
   {"id": "rangi.refuse.here.1", "kind": "refuse", "topic": "refuse.here", "replies": [
     {"text": "나 계속 여기 있었는데? 걱정 마, 광장은 내가 지킬게.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "rangi.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "좋아, {until}에 {place} 가자. 시간 되면 내가 먼저 부를게!", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "rangi.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이야! {place} 같이 가자, 내가 앞장설게.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "rangi.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목이 좀 쉬어서 짧게만 얘기할게. 같이 다니는 건 다음에!", "emotion": "neutral"}
   ], "polish": "never"}
 ]

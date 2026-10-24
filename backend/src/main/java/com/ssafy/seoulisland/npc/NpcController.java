@@ -40,7 +40,10 @@ import com.ssafy.seoulisland.npc.NpcChatService.ChatRequest;
  *   <li>{@code GET /api/v1/npcs/bonds} → {@code 200 { bonds: { rangi: "friend", mongsil: "new" } }}: 내 친밀도 단계 (설계 9장, 지나가며 인사 이름 부르기).
  *       대화 대답의 {@code bond} 칸에도 그 주민 단계가 온다</li>
  *   <li>{@code POST /api/v1/npcs/{code}/hold} → {@code 200 { held, until }}: 대화창을 열면 모든 화면에서 주민이 멈춤 (설계 5-5). 한 사람 몫 3분 · 그 뒤 5분 쉼 (held=false)</li>
- *   <li>{@code GET /api/v1/npcs/{code}/mode} → {@code 200 { mode }}: 대화창을 열 때 같이 하기 버튼을 보일지 (자리를 잡지는 않음)</li>
+ *   <li>{@code GET /api/v1/npcs/{code}/mode} → {@code 200 { mode, now, buttons: { go_walk: { state, until, clock, when, doing, note, speech }, go_ride, follow, play }, promise }}:
+ *       대화창을 열 때 (자리는 안 잡음). 버튼마다 ok · soon(잠 · 일 칸, 풀리는 시각) · no(GPU 쉼 · 까닭 한 줄) — 누르기 전에 이유가 보이게 (설계 14-2 9단계)</li>
+ *   <li>{@code POST /api/v1/npcs/{code}/promise { action: go_walk, place }} → {@code 200 { action, place, at, clock, when, speech, emotion }}:
+ *       [약속 잡기 ▸ 장소]. 그 버튼이 soon 일 때만 ({@code 409 NPC_NO_PROMISE}). 그 시각에 섬에 있으면 주민이 먼저 말 걸고 같이 감 (내 화면만)</li>
  *   <li>{@code GET /api/v1/npcs/{code}/voice/{file}} → {@code audio/ogg | audio/wav}: 미리 만든 노트 목소리 (설계 6-5, 이름에 문장 해시 → 오래 캐시)</li>
  *   <li>{@code POST /api/v1/npcs/{code}/act { action, place?, game?, clock? }} → {@code 200 { ok, action, walk, place, followId, seq, speech, emotion, buttons[], end, speechId }}:
  *       대화창 버튼 행동. 못 하면 ok=false + 주민다운 거절 대사 (GPU 가 꺼져 있으면 같이 하기는 거절, D9). 모르는 행동 {@code 400 INVALID_ACTION}</li>
@@ -125,8 +128,18 @@ public class NpcController {
 
     /** 대화창을 열 때: 지금 대화 모드인지 (쉬는 모드면 화면이 같이 하기 버튼을 숨긴다, D9) */
     @GetMapping("/{code}/mode")
-    public ResponseEntity<Map<String, String>> mode(@CurrentPlayer PlayerPrincipal me, @PathVariable String code) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("mode", chat.mode(me)));
+    public ResponseEntity<Map<String, Object>> mode(@CurrentPlayer PlayerPrincipal me, @PathVariable String code) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(chat.status(me, code));
+    }
+
+    /** [약속 잡기 ▸ 장소] (설계 14-2 9단계). 운영 기록 한 줄: {@code npc.turn npc=rangi mode=promise ... action=go_walk} */
+    @PostMapping("/{code}/promise")
+    public ResponseEntity<NpcChatService.PromiseReply> promise(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
+            @RequestBody NpcChatService.PromiseRequest req) {
+        long started = System.nanoTime();
+        NpcChatService.PromiseReply reply = chat.promise(me, code, req);
+        logTurn(code, "promise", started, null, reply.action());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply);
     }
 
     /** 미리 만든 노트 목소리 (이름에 문장 해시가 있어 바뀌지 않는다 → 오래 캐시) */

@@ -52,6 +52,8 @@
 노트북에서 켜는 법:
 
 1. Ollama 설치 → `ollama pull hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M` · `ollama pull bge-m3` (서버가 정한 모델 이름이 PC 에 있어야 해요)
+   → **kanana 는 받은 뒤 꼭 같은 이름으로 다시 만들어요**: `ollama create hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M -f npc-relay/kanana.Modelfile`
+   (아래 "Ollama 버전 · kanana 템플릿". `setup-laptop.ps1` 은 이걸 자동으로 해요)
 2. 프로젝트를 받고 루트 `.env` 에 데스크탑과 같은 두 줄:
    ```
    NPC_RELAY_SERVER=https://<배포 서버 주소>
@@ -64,6 +66,19 @@
 붙이기 전에 속도부터 재 보세요: `ollama run hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M --verbose "안녕"` 의 `eval rate` 가 데스크탑(RTX 4060)보다 많이
 낮으면 보조로 두는 게 좋아요. 6GB GPU(RTX 4050 노트북)는 8B 모델(4.9GB)이 GPU 에 다 안 들어가 꽤 느릴 수 있어요.
 서버 로그에는 `NPC 릴레이 연결됨: <PC 이름>-xxxx kinds=[chat, stt, tts]` 처럼 PC 마다 한 줄씩 찍혀요 (`NPC_RELAY_NAME` 으로 이름 지정).
+
+## Ollama 버전 · kanana 템플릿
+
+- 확인한 버전: **Ollama 0.40.6** + `kanana.Modelfile` 로 다시 만든 kanana (2026-10-24 노트북). `setup-laptop.ps1` 은 버전이 다르면 경고만 해요.
+- 문제 증상 (Modelfile 없이 HF GGUF 그대로): JSON 형식(`format`)을 준 대답이
+  `The model produced output that does not match the expected peg-native format` 로 실패하고, 대답 끝에 `<|eot_id|>` 가 새어 나와요.
+  그 PC 가 맡은 대답은 실패로 돌아가 다른 PC 에 한 번 더 맡겨져요 (위 "여러 PC 로"). 모든 PC 가 그러면 주민이 대답을 못 해요.
+- 고치는 법: GGUF 안의 jinja 템플릿 대신 Llama 3 표준 대화 틀 · 멈춤 토큰(`<|eot_id|>` · `<|start_header_id|>` · `<|end_of_text|>`)으로
+  **같은 이름에** 다시 만들어요 → 서버 설정(모델 이름)은 그대로예요.
+  ```
+  ollama create hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M -f npc-relay/kanana.Modelfile
+  ```
+- Ollama 가 스스로 업데이트되면 다시 깨질 수 있어요. 업데이트 뒤엔 `setup-laptop.ps1` 을 다시 돌리거나 위 한 줄을 다시 실행해요.
 
 ## 대화 자리 (GPU 가 감당하는 만큼만)
 
