@@ -1,0 +1,38 @@
+[
+  {"id": "fish.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "쿨, 대장, 이번엔 안 놓쳐…", "emotion": "neutral"},
+    {"text": "음… 찌 들어간다…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "fish.mutter.fishing.1", "kind": "mutter", "topic": "mutter.fishing", "replies": [
+    {"text": "툭, 툭. 아직이야.", "emotion": "neutral"},
+    {"text": "물안개 좋다. 오늘은 물겠어첨벙.", "emotion": "happy"},
+    {"text": "왔다… 아니네.", "emotion": "sad"},
+    {"text": "바람이 바뀌었어. 좀 더 멀리 던지자.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "fish.mutter.guests.1", "kind": "mutter", "topic": "mutter.guests", "replies": [
+    {"text": "줄은 두 번 감고… 그래, 그렇게.", "emotion": "neutral"},
+    {"text": "너무 세게 당기지 마. 끊어져첨벙.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "fish.mutter.nap.1", "kind": "mutter", "topic": "mutter.nap", "replies": [
+    {"text": "음냐… 그늘 좋다.", "emotion": "neutral"},
+    {"text": "국수 한 그릇 더 먹을걸.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "fish.mutter.net.1", "kind": "mutter", "topic": "mutter.net", "replies": [
+    {"text": "여기 또 찢어졌네. 꿰매자.", "emotion": "neutral"},
+    {"text": "한 코, 두 코… 됐다첨벙.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "fish.mutter.hut.1", "kind": "mutter", "topic": "mutter.hut", "replies": [
+    {"text": "릴이 뻑뻑해. 기름 좀 치자.", "emotion": "neutral"},
+    {"text": "다리 불빛이 물에 길게 비치네.", "emotion": "happy"},
+    {"text": "무릎이 쑤시네. 내일 비 오겠다첨벙.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "fish.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "…어.", "emotion": "neutral"},
+    {"text": "쉿. 조용히 지나가.", "emotion": "neutral"},
+    {"text": "늦었다. 조심히 가.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "입질 왔어. 나중에.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "{name}. 왔네.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 오늘 잘 문다첨벙.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}! 옆에 앉아.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

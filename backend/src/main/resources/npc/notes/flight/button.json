@@ -1,0 +1,11 @@
+[
+  {"id": "flight.go_back.1", "topic": "go_back", "replies": [
+    {"text": "알겠습니다. 근무로 돌아가겠습니다.", "emotion": "neutral"},
+    {"text": "그럼 돌아가겠습니다. 필요하면 다시 부르십시오.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.resting.1", "topic": "resting", "replies": [
+    {"text": "오늘은 일정이 정해져 있어 어렵습니다. 다음에 미리 약속합시다.", "emotion": "neutral"},
+    {"text": "지금은 공항을 비울 수 없습니다. 다음에 가겠습니다.", "emotion": "neutral"},
+    {"text": "오늘은 쉬어야 할 것 같습니다. 다른 날로 잡읍시다.", "emotion": "sad"}
+  ]}
+]

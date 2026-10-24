@@ -1,0 +1,46 @@
+[
+  {"id": "stairs.music.1", "topic": "music", "replies": [
+    {"text": "빠른 노래요! 박자에 맞춰 계단을 오르면 기록이 좋아져요.", "emotion": "happy"},
+    {"text": "행진곡 같은 거요. 한 걸음 한 걸음 힘이 나거든요.", "emotion": "happy"}
+  ]},
+  {"id": "stairs.sing.1", "topic": "sing", "replies": [
+    {"text": "노래는 자신 없어요. 대신 계단 오르며 숫자는 크게 세요!", "emotion": "happy"},
+    {"text": "노래요? 한 곡 끝나기 전에 스무 층 가는 건 보여 줄 수 있어요.", "emotion": "happy"}
+  ]},
+  {"id": "stairs.food.1", "topic": "food", "replies": [
+    {"text": "도토리요! 그리고 달리기 끝나고 먹는 따뜻한 국수요.", "emotion": "happy"},
+    {"text": "힘 나는 건 다 좋아요. 아침엔 도토리, 저녁엔 밥 두 공기요.", "emotion": "happy"}
+  ]},
+  {"id": "stairs.movie.1", "topic": "movie", "replies": [
+    {"text": "산 오르는 영화요! 꼭대기에 깃발 꽂을 때 저도 외쳐요, 한 칸 더!", "emotion": "happy"},
+    {"text": "끝까지 포기 안 하는 주인공 나오는 거면 다 좋아요.", "emotion": "happy"}
+  ]},
+  {"id": "stairs.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 시간 맞춰 한 편씩만 봐요. 밤 아홉 시가 딱이에요.", "emotion": "neutral"},
+    {"text": "주인공이 목표 이루는 회차는 두 번 봐요.", "emotion": "happy"}
+  ]},
+  {"id": "stairs.sport.1", "topic": "sport", "replies": [
+    {"text": "제 하루가 다 운동이에요! 계단, 달리기, 몸풀기까지요, 한 칸 더!", "emotion": "happy"},
+    {"text": "기록 재는 운동은 다 좋아해요. 같이 한번 재 볼래요?", "emotion": "happy"}
+  ]},
+  {"id": "stairs.book.1", "topic": "book", "replies": [
+    {"text": "산 오른 사람들 이야기 책을 읽어요. 그다음 목표가 거기서 나와요.", "emotion": "happy"},
+    {"text": "책보다 제 기록 수첩을 더 많이 읽어요. 벌써 네 권째예요.", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.season.1", "topic": "season", "replies": [
+    {"text": "가을이요! 선선해서 기록이 잘 나와요, 한 칸 더!", "emotion": "happy"},
+    {"text": "여름은 힘들어요. 그래도 새벽 다섯 시엔 시원해서 훈련은 해요.", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.joke.1", "topic": "joke", "replies": [
+    {"text": "계단이 제일 싫어하는 말이 뭔지 알아요? '엘리베이터 고쳤대'요.", "emotion": "happy"},
+    {"text": "다람쥐가 계단 오르는 이유요? 꼬리가 먼저 올라가서요, 하하.", "emotion": "happy"}
+  ]},
+  {"id": "stairs.game_play.1", "topic": "game_play", "replies": [
+    {"text": "놀이요? 기록 남는 거면 다 좋아요!", "emotion": "happy"},
+    {"text": "카트랑 야구는 해요. 점수가 남으니까 목표를 세울 수 있거든요.", "emotion": "happy"}
+  ]},
+  {"id": "stairs.gift.1", "topic": "gift", "replies": [
+    {"text": "선물이면 초시계가 최고예요! 아니면 도토리요.", "emotion": "happy"},
+    {"text": "마음만 받을게요. 대신 다음에 같이 계단 올라 줘요.", "emotion": "happy"}
+  ]}
+]

@@ -1,0 +1,71 @@
+[
+  {"id": "bug.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "그냥, 텃밭 보고 있었어. 잎이 바람에 흔들리는 게 꼭 손 흔드는 것 같아서.", "emotion": "neutral"},
+    {"text": "벌레들 잘 있나 보고 있었어.", "emotion": "neutral"},
+    {"text": "잎에 맺힌 이슬 구경하고 있었어. 꼭 작은 유리구슬 같아.", "emotion": "happy", "when": {"slot": ["dew"]}},
+    {"text": "음냐, 자고 있었어. 아직 깜깜하잖아.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "텃밭에 물 주는 중이야. 상추가 꿀꺽꿀꺽 마시는 소리가 나음매.", "emotion": "happy", "when": {"slot": ["water"]}},
+    {"text": "꾸벅꾸벅… 그늘에서 졸고 있었어.", "emotion": "neutral", "when": {"slot": ["doze"]}},
+    {"text": "텃밭 돌보는 중. 다친 애 없나 하나하나 보고 있어.", "emotion": "neutral", "when": {"slot": ["garden"]}},
+    {"text": "섬 끝에서 노을 보고 있었어. 하늘이 꼭 복숭아 껍질 같아음매.", "emotion": "happy", "when": {"slot": ["sunset"]}},
+    {"text": "벌레 이름 공책 쓰는 중이야. 오늘 새로 온 애가 있거든.", "emotion": "happy", "when": {"slot": ["story"]}},
+    {"text": "그냥 앉아 있었어… 오늘은 잎사귀도 다 축 처져 보여.", "emotion": "sad", "when": {"mood": ["down"]}},
+    {"text": "졸지도 못하고 그냥 그늘에 앉아 있었어… 마음이 꼭 젖은 솜 같아.", "emotion": "sad", "when": {"slot": ["doze"], "mood": ["down"]}}
+  ]},
+  {"id": "bug.busy.1", "topic": "busy", "replies": [
+    {"text": "안 바빠… 나는 늘 천천히 해음매.", "emotion": "neutral"},
+    {"text": "물 주는 중이라 손은 바쁜데, 귀는 비어 있어.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "전혀. 노을이 지는 동안은 다 한가해.", "emotion": "happy", "when": {"doing": ["walk"]}}
+  ]},
+  {"id": "bug.where_going.1", "topic": "where_going", "replies": [
+    {"text": "어디 안 가… 섬 한 바퀴 천천히 도는 중이야.", "emotion": "neutral"},
+    {"text": "섬 끝 강가로. 노을 볼 시간이거든.", "emotion": "happy", "when": {"time": ["evening"]}}
+  ]},
+  {"id": "bug.today.1", "topic": "today", "replies": [
+    {"text": "물 주고, 졸고, 꿈틀이한테 인사했어. 좋은 하루였어음매.", "emotion": "happy"},
+    {"text": "그림책 한 장 그리다가 또 반쯤에서 멈췄어.", "emotion": "sad"},
+    {"text": "아까 누구랑 낚시했는데 내가 이겼어… 물고기가 나를 불쌍히 여겼나 봐.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 낚시했는데 졌어. 괜찮아, 물고기들도 집에 가야지.", "emotion": "neutral", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "bug.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일? 그건 내일 날씨한테 물어볼래음매.", "emotion": "neutral"},
+    {"text": "토마토가 익으면 따고, 안 익으면 기다리고. 그 정도.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.meal.1", "topic": "meal", "replies": [
+    {"text": "응, 텃밭 상추 몇 장. 아삭한 게 꼭 아침 공기 같았어.", "emotion": "happy"},
+    {"text": "아직… 졸다가 깜빡했어음매.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "배고파? 방울토마토 하나 줄까, 방금 딴 거야.", "emotion": "happy"},
+    {"text": "배고프면 마음도 작아져. 뭐라도 먹고 와.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "나도… 우리 같이 그늘에서 졸까.", "emotion": "happy"},
+    {"text": "졸리면 자. 졸음은 꼭 따뜻한 이불 같아서 이기면 안 돼음매.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "티 나? 난 늘 조금 졸려.", "emotion": "neutral"},
+    {"text": "괜찮아… 원래 이렇게 생겼어음매.", "emotion": "neutral"},
+    {"text": "응… 오늘은 눈꺼풀이 꼭 젖은 잎사귀처럼 무거워.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "bug.bored.1", "topic": "bored", "replies": [
+    {"text": "심심하면 구름 봐. 저건 꼭 토끼가 하품하는 것 같지 않아?", "emotion": "happy"},
+    {"text": "텃밭에 쪼그려 앉아 봐. 작은 친구들이 할 일이 엄청 많아음매.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.weather.1", "topic": "weather", "replies": [
+    {"text": "날 좋다… 이런 날엔 상추도 기지개를 켜.", "emotion": "happy"},
+    {"text": "햇볕이 꼭 버터 녹듯이 내려와. 졸리게.", "emotion": "happy"}
+  ]},
+  {"id": "bug.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 텃밭이 좋아해. 물 안 줘도 되고.", "emotion": "happy"},
+    {"text": "비는 좋은데, 천둥은 싫어. 오면 창고 다락에 숨을래음매.", "emotion": "scared"}
+  ]},
+  {"id": "bug.cold.1", "topic": "cold", "replies": [
+    {"text": "추워? 내 털에 붙어 있어도 돼, 따뜻해.", "emotion": "happy"},
+    {"text": "추운 날엔 배추가 달아져. 그건 좋은데 손이 시려음매.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.hot.1", "topic": "hot", "replies": [
+    {"text": "더우면 창고 그늘로 와. 여기가 섬에서 제일 시원한 데야.", "emotion": "neutral"},
+    {"text": "더운 날엔 털옷이 원망스러워… 꼭 솜이불 덮고 있는 것 같아.", "emotion": "sad"}
+  ]}
+]

@@ -30,7 +30,7 @@ class NpcResidentsTest {
     @DisplayName("데이터만으로 주민: people 폴더의 파일마다 성격 · 노트 · 계획표가 있다 (코드에 주민 목록 없음)")
     void residentsComeFromData() {
         assertThat(NpcPeople.CODES).containsExactlyInAnyOrderElementsOf(NpcNotes.NPCS)
-                .contains("rangi", "mongsil", "guide", "karaoke", "claw", "fashion");
+                .contains("rangi", "mongsil", "guide", "karaoke", "claw", "fashion", "fish", "bug", "stairs", "flight", "conductor");
         for (String code : NpcNotes.NPCS) {
             NpcPersonas.Persona p = NpcPersonas.find(code).orElseThrow();
             assertThat(p.name()).isEqualTo(NpcPeople.of(code).name());
@@ -126,6 +126,10 @@ class NpcResidentsTest {
         assertThat(NpcNotes.pick("claw", "레미 알아?", NpcIntent.of("레미 알아?"), List.of()).note().topic()).isEqualTo("about_karaoke");
         assertThat(NpcNotes.pick("karaoke", "탕탕 어때?", NpcIntent.of("탕탕 어때?"), List.of()).note().topic()).isEqualTo("about_claw");
         assertThat(NpcNotes.pick("guide", "싸피 오빠 알아요?", NpcIntent.of("싸피 오빠 알아요?"), List.of()).note().topic()).isEqualTo("about_rangi");
+        // 8b: 먼 친척 양 둘 · 꼭대기 얘기 사이 · 낚시터 이웃
+        assertThat(NpcNotes.pick("conductor", "솜이 알아요?", NpcIntent.of("솜이 알아요?"), List.of()).note().topic()).isEqualTo("about_bug");
+        assertThat(NpcNotes.pick("flight", "두식 알아요?", NpcIntent.of("두식 알아요?"), List.of()).note().topic()).isEqualTo("about_stairs");
+        assertThat(NpcNotes.pick("stairs", "첨벙 아저씨 알아요?", NpcIntent.of("첨벙 아저씨 알아요?"), List.of()).note().topic()).isEqualTo("about_fish");
     }
 
     /** 이 주민이 이 말에 할 수 있는 대답 (쉬는 모드, 같은 무리 안 변형은 무작위라 여러 번) */
@@ -152,6 +156,33 @@ class NpcResidentsTest {
         // 다른 F 주민(별이 · 찰칵)도 마음 먼저
         for (String code : List.of("guide", "fashion")) {
             assertThat(replies(code, "요즘 힘들어", Map.of())).as(code).allMatch(s -> s.contains("마음") || s.contains("속상") || s.contains("힘들었"));
+        }
+    }
+
+    @Test
+    @DisplayName("8b: 같은 \"요즘 힘들어\" 에 F 주민(솜이)은 마음 먼저, T 주민(하늘 기장)은 무엇이 문제인지 · 방법 먼저 — 두 대답이 겹치지 않음")
+    void feelingVersusThinking8b() {
+        Set<String> f = replies("bug", "요즘 힘들어", Map.of());
+        Set<String> t = replies("flight", "요즘 힘들어", Map.of());
+        System.out.println("요즘 힘들어 — 솜이 " + f + " / 하늘 기장 " + t);
+        assertThat(f).doesNotContainAnyElementsOf(t);
+        assertThat(f).as("솜이: 마음 먼저").allMatch(s -> s.contains("마음") || s.contains("속상") || s.contains("힘들었"));
+        assertThat(t).as("하늘 기장: 문제 · 방법 먼저").allMatch(s -> s.contains("해 봅시다") || s.contains("해 보십시오") || s.contains("방법")
+                || s.contains("무엇이") || s.contains("뭐가"));
+        assertThat(t).as("하늘 기장은 달래는 말로 시작하지 않음").noneMatch(s -> s.contains("속상") || s.contains("마음"));
+        // 대화 모드 프롬프트도 축대로: 솜이 · 마에스트로 양은 마음 먼저, 하늘 기장 · 두식 · 첨벙은 방법 먼저
+        for (String code : List.of("bug", "conductor")) {
+            assertThat(NpcPersonas.find(code).orElseThrow().systemPrompt()).as(code).contains("마음을 먼저 알아줘");
+        }
+        for (String code : List.of("flight", "stairs", "fish")) {
+            assertThat(NpcPersonas.find(code).orElseThrow().systemPrompt()).as(code).contains("해 볼 만한 방법을 먼저 말해");
+        }
+        // 다른 8b 주민도 같은 결: 마에스트로 양(F) 마음 먼저 · 두식 · 첨벙(T) 방법 먼저
+        assertThat(replies("conductor", "요즘 힘들어", Map.of())).allMatch(s -> s.contains("마음") || s.contains("속상") || s.contains("힘들었"));
+        for (String code : List.of("stairs", "fish")) {
+            assertThat(replies(code, "요즘 힘들어", Map.of())).as(code)
+                    .allMatch(s -> s.contains("해 보자") || s.contains("해 봐") || s.contains("방법") || s.contains("뭐가"))
+                    .noneMatch(s -> s.contains("속상"));
         }
     }
 }

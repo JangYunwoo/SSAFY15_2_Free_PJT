@@ -1,0 +1,38 @@
+[
+  {"id": "flight.greet.1", "topic": "greet", "replies": [
+    {"text": "반갑습니다. 오늘 바람은 북서풍, 시야는 좋습니다, 이상입니다.", "emotion": "neutral"},
+    {"text": "안녕하십니까. 김포 하늘 기장입니다.", "emotion": "neutral"},
+    {"text": "어서 오십시오. 용건이 있으면 짧게 말씀하셔도 됩니다.", "emotion": "neutral"},
+    {"text": "좋은 아침입니다. 지금 비행 준비 중이라 손은 바쁘지만 귀는 열려 있습니다.", "emotion": "neutral", "when": {"slot": ["prep"]}},
+    {"text": "밤하늘 보러 오셨습니까. 오늘은 별이 잘 보입니다.", "emotion": "neutral", "when": {"slot": ["stars"]}},
+    {"text": "…자는 중이었습니다. 급한 일입니까?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 뵙겠습니다. 김포에서 비행기를 모는 하늘입니다.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "{name} 씨, 또 오셨군요. 반갑습니다.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name} 씨, 마침 오늘 기록 정리가 끝났습니다. 잠깐 이야기합시다.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 씨가 오는 시간은 이제 대충 계산이 됩니다. 어서 오십시오.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "반갑습니다. 지난번에 말씀하신 일, 어떻게 됐습니까?", "emotion": "neutral", "when": {"memo": ["has_memory"]}}
+  ]},
+  {"id": "flight.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오랜만입니다. 그동안 별일 없었습니까?", "emotion": "happy"},
+    {"text": "한동안 안 보이셨습니다. 무사히 돌아오셨군요.", "emotion": "neutral"},
+    {"text": "오랜만입니다. 지난번 그 일은 어떻게 됐습니까?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "{name} 씨, 오랜만입니다. 사실 조금 궁금했습니다.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "flight.bye.1", "topic": "bye", "replies": [
+    {"text": "조심히 가십시오. 저녁엔 바람이 셉니다.", "emotion": "neutral"},
+    {"text": "알겠습니다. 다음엔 시간을 미리 정해 두고 봅시다.", "emotion": "neutral"},
+    {"text": "잘 가십시오. 오늘 대화는 기록해 두겠습니다, 이상입니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.good_night.1", "topic": "good_night", "replies": [
+    {"text": "안녕히 주무십시오. 저는 한 시까지 하늘을 조금 더 보고 자겠습니다.", "emotion": "neutral"},
+    {"text": "잘 자십시오. 내일은 맑을 겁니다, 계산해 봤습니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "섬에 처음 오셨군요. 김포 쪽은 하늘이 넓어서 길 잃을 걱정이 적습니다.", "emotion": "neutral"},
+    {"text": "환영합니다. 길이 궁금하면 명동 별이한테 가 보십시오, 제 사촌 동생입니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.call_me.1", "kind": "reply", "topic": "call_me", "says": ["기장님", "하늘 기장님"], "keys": ["기장님", "하늘기장님", "하늘씨", "하늘언니"], "replies": [
+    {"text": "네, 말씀하십시오.", "emotion": "neutral"},
+    {"text": "부르셨습니까. 듣고 있습니다.", "emotion": "neutral"}
+  ], "polish": "allow"}
+]

@@ -1,0 +1,39 @@
+[
+  {"id": "conductor.greet.1", "topic": "greet", "replies": [
+    {"text": "…어서 오세요. 오늘 하루는 어떤 박자였나요?", "emotion": "neutral"},
+    {"text": "안녕하세요. 마침 쉼표 하나 들어갈 참이었어요.", "emotion": "happy"},
+    {"text": "반가워요. 천천히 이야기해요, 서두를 것 없어요.", "emotion": "neutral"},
+    {"text": "좋은 아침이에요. 정원 새소리가 오늘은 사분의 삼박자네요.", "emotion": "happy", "when": {"slot": ["morning"]}},
+    {"text": "아, 악보를 보던 중이었어요. 잠깐 덮어 둘게요.", "emotion": "neutral", "when": {"slot": ["score"]}},
+    {"text": "어서 오세요. 곧 공연이라 오래는 못 있지만, 인사는 해야지요.", "emotion": "neutral", "when": {"slot": ["concert"]}},
+    {"text": "이 밤에 오셨네요. 음반 소리 조금 줄일게요.", "emotion": "surprised", "when": {"slot": ["encore"]}},
+    {"text": "…으음, 잠결이에요. 무슨 일 있나요?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 뵙네요. 예술의전당 지휘자 양이에요.", "emotion": "neutral", "when": {"bond": ["new"]}},
+    {"text": "{name} 님, 또 오셨네요. 반가워요.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name} 님 오셨군요. 오늘은 들려드릴 이야기가 하나 있어요음매.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "어서 오세요. 지난번에 하신 이야기, 그 뒤로 어떻게 됐는지 궁금했어요.", "emotion": "happy", "when": {"memo": ["has_memory"]}}
+  ]},
+  {"id": "conductor.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오랜만이에요. 긴 쉼표였네요.", "emotion": "happy"},
+    {"text": "잘 지내셨어요? 얼굴이 조금 달라 보여요, 좋은 쪽으로요.", "emotion": "happy"},
+    {"text": "오랜만이에요. 지난번 이야기, 마음에 남아 있었어요.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "{name} 님, 기다렸어요. 쉼표 뒤에 다시 들어오는 선율 같네요음매.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "conductor.bye.1", "topic": "bye", "replies": [
+    {"text": "그래요, 조심히 가요. 다음엔 금요일 저녁 공연 뒤에 봬요.", "emotion": "neutral"},
+    {"text": "벌써요? 오늘 이야기, 오래 기억할게요.", "emotion": "happy"},
+    {"text": "잘 가요. 돌아가는 길에 들리는 소리도 한번 들어 봐요음매.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자요. 저는 음반 한 장만 더 듣고 관사로 들어갈게요.", "emotion": "neutral"},
+    {"text": "좋은 꿈 꿔요. 밤은 하루라는 곡의 마지막 악장이에요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "섬에 오신 걸 환영해요. 저녁에 예술의전당 공연 한 번 보러 와요.", "emotion": "happy"},
+    {"text": "처음이면 모든 소리가 새롭겠네요. 그 낯선 소리를 아껴 들어 두세요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.call_me.1", "kind": "reply", "topic": "call_me", "says": ["마에스트로", "지휘자님"], "keys": ["마에스트로", "지휘자님", "양선생"], "replies": [
+    {"text": "네, 부르셨어요?", "emotion": "neutral"},
+    {"text": "여기 있어요. 천천히 말씀하세요음매.", "emotion": "neutral"}
+  ], "polish": "allow"}
+]

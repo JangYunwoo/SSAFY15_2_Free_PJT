@@ -1,0 +1,9 @@
+[
+  {"id": "bug.fallback.1", "topic": "fallback", "replies": [
+    {"text": "음냐, 깜빡 졸았어. 다시 말해 줄래?", "emotion": "neutral"},
+    {"text": "그 말은 꼭 처음 보는 풀 같아… 다르게 말해 줘.", "emotion": "neutral"},
+    {"text": "물소리에 못 들었어. 한 번만 더.", "emotion": "neutral", "when": {"slot": ["water"]}},
+    {"text": "음냐… 잠결이라 못 들었어, 뭐라고?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "노을 보느라 놓쳤어… 다시 말해 줘.", "emotion": "neutral", "when": {"slot": ["sunset"]}}
+  ]}
+]
