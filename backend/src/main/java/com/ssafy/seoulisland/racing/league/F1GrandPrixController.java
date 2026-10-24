@@ -30,13 +30,13 @@ public class F1GrandPrixController {
         this.laps = laps;
     }
 
-    /** 멀티 판 시작 (방장): 랩 교차 검증용 raceId */
+    /** 판 시작 (멀티 방장 · 혼자): 랩 검증용 raceId (서버 시각이 출발 시각) */
     @PostMapping("/races")
     F1LapCheckService.Race createRace(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) F1LapCheckService.NewRace body) {
         return laps.createRace(me.playerId(), body);
     }
 
-    /** 랩 보고: 방장은 모든 사람 랩(HOST), 각자 자기 랩(SELF). 두 보고가 0.5초 안이면 검증됨. */
+    /** 랩 보고: 방장은 모든 사람 랩(HOST), 각자 자기 랩(SELF). 두 보고가 0.5초 안이면 검증됨, 방장 · 혼자 SELF 는 서버 시간으로. */
     @PostMapping("/races/{raceId}/laps")
     F1LapCheckService.LapResult reportLap(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID raceId,
             @RequestBody(required = false) F1LapCheckService.LapReport body) {

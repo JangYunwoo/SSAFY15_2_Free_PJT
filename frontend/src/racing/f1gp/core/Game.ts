@@ -39,7 +39,7 @@ import { DebrisMesh } from '../render/DebrisMesh';
 import { AIDriver } from '../race/AIDriver';
 import { LapTimer } from '../race/LapTimer';
 import { RaceManager, type Racer } from '../race/RaceManager';
-import { reportLap } from '../lapCheck';
+import { createRace, reportLap } from '../lapCheck';
 import { Penalties, WARNINGS } from '../race/Penalties';
 import { RaceControl, VSC_SPEED } from '../race/RaceControl';
 import { SafetyCar } from '../race/SafetyCar';
@@ -190,6 +190,8 @@ export class Game {
   readonly lapTimer: LapTimer;
   /** best:<차>:<서킷> (LapTimer 키) — 랩 교차 검증 보고에도 씀 */
   private lapKey = '';
+  /** 혼자 달리는 판의 raceId (서버가 출발 시각을 기록, 내 랩 합 ≤ 지난 서버 시간이면 검증됨). 멀티는 plan.raceId. */
+  private soloRaceId: string | null = null;
   private readonly audio: AudioSystem | null = null;
   private carAudio: CarAudio | null = null;
   /** 3D engine sounds of the opponents. */
@@ -313,6 +315,8 @@ export class Game {
     this.scene.add(this.racingLine.mesh);
     this.lapKey = `best:${car.id}:${layout.id}`;
     this.lapTimer = new LapTimer(this.track.getCenterline().length, this.track.spawnIndex, this.lapKey);
+    // 혼자 판: 출발할 때 서버에서 판(티켓)을 받아 둔다 — 랩을 낼 때 서버 시간으로 검증 (손님 · 실패면 null)
+    if (!net && config.bench <= 0) void createRace(layout.id).then((id) => { this.soloRaceId = id; });
 
     // --- player + opponents ----------------------------------------------
     const diffId = config.bench > 0 ? 'expert' : readDifficulty();
@@ -1188,9 +1192,10 @@ export class Game {
 
     if (!frozen) this.lapTimer.update(this.track.nearestIndex(this.player.position), dt);
     if (this.lapTimer.event) this.lapEvent = this.lapTimer.event;
-    // 멀티 판: 내 랩을 서버에 보고 (방장 보고와 0.5초 안이면 검증됨)
-    if (this.lapTimer.event && this.lapTimer.lastValid && this.net?.plan.raceId && this.lapTimer.last !== null)
-      reportLap(this.net.plan.raceId, { source: 'SELF', peerId: this.net.localId, lapKey: this.lapKey, lap: this.lapTimer.last });
+    // 내 랩을 서버에 보고: 멀티는 방장 보고와 0.5초 안이면, 방장 · 혼자는 서버 시간 안이면 검증됨
+    const raceId = this.net ? this.net.plan.raceId : this.soloRaceId;
+    if (this.lapTimer.event && this.lapTimer.lastValid && raceId && this.lapTimer.last !== null)
+      reportLap(raceId, { source: 'SELF', peerId: this.net ? this.net.localId : 'solo', lapKey: this.lapKey, lap: this.lapTimer.last });
     if (this.lapTimer.event && this.quali) this.quali.onLap(this.lapTimer.lap - 1, this.lapTimer.last!, this.lapTimer.lastValid);
     this.engineer?.fixedUpdate(dt, frozen ? null : this.lapTimer.event);
 
