@@ -71,6 +71,20 @@ final class Resident {
 
     /** 위치가 바뀌어서 다음 틱에 다른 사람들에게 보내야 함 */
     volatile boolean dirty;
+
+    // ---------- 거리로 거르기 (S5, 설계 B-1) — 섬 잠금 안에서만 씀 ----------
+    /** 지금 위치 JSON (바뀐 tick 에 한 번 만듦) · 중간 거리용(끝에 "hz":2) */
+    String stateJson;
+    String stateJsonMid;
+    /** 위치가 마지막으로 바뀐 tick 번호 */
+    long changedTick;
+    /** 받는 쪽으로서: 지금 내 가까움 · 중간 안의 주민 → 그 주민 위치를 마지막으로 넣은 tick */
+    java.util.Map<Resident, Long> aoiSent = new java.util.IdentityHashMap<>();
+    /** 받는 쪽으로서: 중간 거리 차례 (0~4, 접속마다 흩어 5 tick 째에 몰리지 않게) · 다음 roster tick */
+    int aoiPhase;
+    long nextRosterTick;
+    /** 못 보낸 state 를 덮어씀 → 다음 tick 에 내 범위 전원을 다시 보냄 */
+    boolean aoiResync;
     volatile long lastSeen = System.currentTimeMillis();
     long lastChat;
     long lastEmote;

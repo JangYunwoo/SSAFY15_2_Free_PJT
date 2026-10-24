@@ -402,6 +402,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       leave: (id, quiet) => { const r = others.list.get(id); others.remove(id); if (r && !quiet) peopleToasts.leave(r.name); },
       away: (id, on) => others.away(id, on), // 💤
       state: (ps) => others.state(ps),
+      roster: (ps) => others.roster(ps),
       look: (id, look) => others.look(id, look),
       vehicle: (id, v) => others.vehicle(id, v),
       drawn: (id, dv) => others.drawn(id, dv),

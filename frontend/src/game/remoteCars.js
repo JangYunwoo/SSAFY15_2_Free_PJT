@@ -37,15 +37,9 @@ export function readLook(look) {
 
 const MAX_SIZE = 50; // m: 이보다 크거나 크기가 없는 GLB 는 깨진 것으로 보고 기본 차로
 const OTHER_COLOR = '#8fc7ff';
-const SNAP = 12; // m: 한 번에 이만큼 넘게 옮겨지면 다시 부른 것으로 보고 미끄러지지 않게 바로 옮김
 
 // 두 차 자리 사이 (방향은 짧은 쪽으로 돎). 한쪽이 없거나 순간이동이면 나중 자리 그대로
-export function lerpCar(a, b, k) {
-  if (!a || !b || Math.hypot(b.x - a.x, b.z - a.z) > SNAP) return b ?? null;
-  let dh = (b.h - a.h) % (Math.PI * 2);
-  if (dh > Math.PI) dh -= Math.PI * 2; else if (dh < -Math.PI) dh += Math.PI * 2;
-  return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, h: a.h + dh * k, d: b.d };
-}
+export { lerpCar } from './remoteMotion.js'; // 보간은 remoteMotion.js (가벼운 모듈)
 
 // 그려도 되는 모델인지: 메시가 있고, 크기가 유한하고, 말도 안 되게 크지 않음
 export function usableModel(obj) {

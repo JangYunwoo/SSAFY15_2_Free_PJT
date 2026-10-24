@@ -78,13 +78,14 @@ final class IslandOutbox {
         return true;
     }
 
-    /** 위치 묶음: 아직 못 보낸 이전 state 는 버리고 이것으로 */
-    void state(TextMessage message) {
+    /** 위치 묶음: 아직 못 보낸 이전 state 는 버리고 이것으로. 버린 것이 있으면 true (거리 거르기는 다음 tick 에 전원을 다시 보냄) */
+    boolean state(TextMessage message) {
         if (dead) {
-            return;
+            return false;
         }
-        state.set(message);
+        boolean replaced = state.getAndSet(message) != null;
         schedule();
+        return replaced;
     }
 
     /** WS ping 프레임 (브라우저 네트워크 층이 탭 타이머와 상관없이 pong 으로 답한다) */

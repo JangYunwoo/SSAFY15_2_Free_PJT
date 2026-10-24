@@ -1,0 +1,226 @@
+package com.ssafy.seoulisland.island;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.AbstractExecutorService;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+
+import com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService;
+import com.ssafy.seoulisland.property.PropertyVisits;
+import com.ssafy.seoulisland.storage.ObjectStorage;
+import com.ssafy.seoulisland.storage.StorageProperties;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 섬 tick 의 거리로 거르기 (S5, 설계 B-1): 중간 거리 2Hz · 처음 들어오면 바로 전체 자세 · 나가면 마지막 자세 한 번 · roster 5초.
+ * 소켓 없이 Island 를 직접 만들고 보내기를 부른 스레드에서 바로 해서(tick 뒤 곧바로 확인) 정확한 tick 수로 센다.
+ */
+class IslandInterestTest {
+
+    final JsonMapper mapper = JsonMapper.builder().build();
+    Island island;
+    int seq;
+
+    /** 보내기를 그 자리에서 */
+    static final class Direct extends AbstractExecutorService {
+        boolean down;
+        @Override public void execute(Runnable r) { r.run(); }
+        @Override public void shutdown() { down = true; }
+        @Override public List<Runnable> shutdownNow() { down = true; return List.of(); }
+        @Override public boolean isShutdown() { return down; }
+        @Override public boolean isTerminated() { return down; }
+        @Override public boolean awaitTermination(long t, TimeUnit u) { return true; }
+    }
+
+    /** 섬에 들어온 손님 하나 (받은 메시지를 모음) */
+    final class Guest {
+        final String sid = "s" + (seq++);
+        final List<JsonNode> got = new CopyOnWriteArrayList<>();
+        String id;
+
+        Guest(double x, double z) throws Exception {
+            WebSocketSession s = mock(WebSocketSession.class);
+            when(s.getId()).thenReturn(sid);
+            when(s.isOpen()).thenReturn(true);
+            doAnswer(i -> {
+                if (i.getArgument(0) instanceof TextMessage t) {
+                    got.add(mapper.readTree(t.getPayload()));
+                }
+                return null;
+            }).when(s).sendMessage(any());
+            island.connect(s);
+            island.receive(sid, mapper.valueToTree(Map.of("t", "hello", "name", "g" + sid, "look", Map.of(), "x", x, "z", z)));
+            id = got.stream().filter(m -> "welcome".equals(m.path("t").stringValue())).findFirst().orElseThrow().path("you").stringValue();
+            got.clear();
+        }
+
+        void move(double x, double z, String place) {
+            island.receive(sid, mapper.valueToTree(Map.of("t", "move", "x", x, "y", 0, "z", z, "yaw", 0, "a", "walk", "pl", place)));
+        }
+
+        /** 받은 state 안의 그 주민 자세들 */
+        List<JsonNode> statesOf(Guest o) {
+            List<JsonNode> out = new ArrayList<>();
+            for (JsonNode m : got) {
+                if ("state".equals(m.path("t").stringValue())) {
+                    for (JsonNode p : m.path("ps")) {
+                        if (o.id.equals(p.path("id").stringValue())) {
+                            out.add(p);
+                        }
+                    }
+                }
+            }
+            return out;
+        }
+
+        List<JsonNode> rosters() {
+            return got.stream().filter(m -> "roster".equals(m.path("t").stringValue())).toList();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    @BeforeEach
+    void setUp() {
+        StorageProperties storage = mock(StorageProperties.class);
+        ObjectProvider<IslandEntryGate> gates = mock(ObjectProvider.class);
+        when(gates.orderedStream()).thenAnswer(i -> Stream.empty());
+        ObjectProvider<IslandChatGate> chatGates = mock(ObjectProvider.class);
+        when(chatGates.orderedStream()).thenAnswer(i -> Stream.empty());
+        island = new Island(mapper, 50, mock(IslandVehicles.class), mock(ObjectStorage.class), storage,
+                mock(ObjectProvider.class), mock(PropertyVisits.class), mock(DrawnVehicleService.class), mock(ObjectProvider.class),
+                mock(ObjectProvider.class), gates, chatGates, mock(FriendCheck.class));
+        island.sendWith(new Direct());
+        island.interest(true, 80, 200, Duration.ofSeconds(5));
+    }
+
+    void ticks(int n) {
+        for (int i = 0; i < n; i++) {
+            island.tick();
+        }
+    }
+
+    @Test
+    @DisplayName("가까운 주민은 매 tick, 중간 거리는 5 tick 에 한 번(hz:2), 먼 주민은 안 보낸다")
+    void 거리별_빈도() throws Exception {
+        Guest me = new Guest(0, 0);
+        Guest near = new Guest(30, 0);
+        Guest mid = new Guest(150, 0);
+        Guest far = new Guest(300, 0);
+        ticks(1); // 들어온 직후 정리
+        me.got.clear();
+        for (int i = 1; i <= 20; i++) {
+            near.move(30 + i * 0.1, 0, "world");
+            mid.move(150 + i * 0.1, 0, "world");
+            far.move(300 + i * 0.1, 0, "world");
+            ticks(1);
+        }
+        assertThat(me.statesOf(near)).hasSize(20).allMatch(p -> !p.has("hz"));
+        List<JsonNode> mids = me.statesOf(mid);
+        assertThat(mids).as("20 tick 중 4번 (2Hz)").hasSize(4).allMatch(p -> p.path("hz").asInt() == 2);
+        assertThat(mids.get(mids.size() - 1).path("x").asDouble()).as("보낼 때는 그때의 최신 자세").isGreaterThan(151.5);
+        assertThat(me.statesOf(far)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("내가 다가가 범위에 처음 들어온 주민은 그 주민이 가만히 있어도 바로 전체 자세를 받는다")
+    void 처음_들어오면_바로() throws Exception {
+        Guest me = new Guest(0, 0);
+        Guest standing = new Guest(250, 0);
+        ticks(1);
+        me.got.clear();
+        me.move(60, 0, "world"); // 190m → 중간 안
+        ticks(1);
+        List<JsonNode> first = me.statesOf(standing);
+        assertThat(first).hasSize(1);
+        assertThat(first.get(0).path("x").asDouble()).isEqualTo(250);
+        assertThat(first.get(0).path("pl").stringValue()).isEqualTo("world");
+        ticks(10);
+        assertThat(me.statesOf(standing)).as("그 뒤로는 바뀔 때만").hasSize(1);
+    }
+
+    @Test
+    @DisplayName("가까운 주민이 가게에 들어가면 그 장소가 담긴 마지막 자세 한 번, 그 뒤 가게 안 움직임은 안 온다")
+    void 실내로_나가면_마지막_한_번() throws Exception {
+        Guest me = new Guest(0, 0);
+        Guest other = new Guest(10, 0);
+        ticks(1);
+        me.got.clear();
+        other.move(2, 3, "shop:cafe");
+        ticks(1);
+        List<JsonNode> last = me.statesOf(other);
+        assertThat(last).hasSize(1);
+        assertThat(last.get(0).path("pl").stringValue()).isEqualTo("shop:cafe");
+        for (int i = 0; i < 10; i++) {
+            other.move(2 + i, 3, "shop:cafe");
+            ticks(1);
+        }
+        assertThat(me.statesOf(other)).hasSize(1);
+        // 같은 가게 안 사람끼리는 보인다
+        Guest cafe = new Guest(0, 0);
+        cafe.move(0, 0, "shop:cafe");
+        ticks(1);
+        cafe.got.clear();
+        other.move(5, 5, "shop:cafe");
+        ticks(1);
+        assertThat(cafe.statesOf(other)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("roster: 들어오고 1초 뒤 처음, 그 뒤 5초마다 — 먼 주민만(대강 자리), 가까움 · 중간은 빠짐")
+    void roster_간격() throws Exception {
+        Guest me = new Guest(0, 0);
+        Guest mid = new Guest(150, 0);
+        Guest far = new Guest(-190, 170);
+        far.move(-190.4, 170.6, "world");
+        ticks(9);
+        assertThat(me.rosters()).isEmpty();
+        ticks(1);
+        assertThat(me.rosters()).hasSize(1);
+        JsonNode ps = me.rosters().get(0).path("ps");
+        List<String> ids = new ArrayList<>();
+        ps.forEach(p -> ids.add(p.path("id").stringValue()));
+        assertThat(ids).containsExactly(far.id).doesNotContain(mid.id, me.id);
+        assertThat(ps.get(0).path("x").asLong()).isEqualTo(-190);
+        assertThat(ps.get(0).path("z").asLong()).isEqualTo(171);
+        ticks(49);
+        assertThat(me.rosters()).hasSize(1);
+        ticks(1);
+        assertThat(me.rosters()).hasSize(2);
+        ticks(50);
+        assertThat(me.rosters()).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("거리 거르기를 끄면 예전처럼 움직인 주민을 모두에게")
+    void 끄면_예전처럼() throws Exception {
+        island.interest(false, 80, 200, Duration.ofSeconds(5));
+        Guest me = new Guest(0, 0);
+        Guest far = new Guest(300, 0);
+        ticks(1);
+        me.got.clear();
+        far.move(301, 0, "world");
+        ticks(1);
+        assertThat(me.statesOf(far)).hasSize(1);
+        ticks(60);
+        assertThat(me.rosters()).isEmpty();
+    }
+}

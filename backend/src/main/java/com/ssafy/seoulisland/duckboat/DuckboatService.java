@@ -74,7 +74,7 @@ public class DuckboatService {
         }}catch(IllegalArgumentException e){send(c.socket,Map.of("t","denied","message",e.getMessage()));}
     }
     /** 20Hz: 진행 + 상태 내려 주기 + 끝난·빈 방 정리. */
-    @Scheduled(fixedDelay=50)
+    @Scheduled(fixedDelay=50, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public void tick(){
         long started = tickMeter.begin();
         try {

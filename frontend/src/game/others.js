@@ -10,6 +10,8 @@
 //  - 친구 차에 동승 중인 주민(on = 운전자 id)은 숨기고, 운전자 이름표를 "🚗 운전자 · 동승자" 로 합침 (rideAlong.js)
 //  - 로그인 주민은 vk(보이스 identity = player:<uuid>)를 가짐
 //  - id 는 공개 번호: 다시 붙어도 같음 (서버 다듬기 S1). 탭을 숨긴 주민(aw · away)은 이름표 앞에 💤
+//  - 거리로 거르기 (S5): 서버는 80m 안은 0.1초마다, 200m 안은 0.5초마다(hz:2 → 보간을 늦춰 끊김 없이), 그 밖은 안 보낸다.
+//    5초마다 오는 roster 에 있는 주민은 "멂" → 사람은 숨기고 대강 자리로 미니맵 · 목록만 (퇴장 알림 없음). 다시 state 가 오면 보임
 // ============================================================
 import * as THREE from 'three';
 import { Avatar } from './character.js';
@@ -17,13 +19,12 @@ import { makeTaxiBoat } from './watertaxi.js';
 import { ACTOR, PERSON } from './seoulMap.js';
 import { U } from './toon.js';
 import { ui } from './ui.js';
-import { ModelCache, RemoteCar, lerpCar } from './remoteCars.js';
+import { ModelCache, RemoteCar } from './remoteCars.js';
+import { pushPose, samplePose, markFar } from './remoteMotion.js';
 import { isRace, sameRaceSpace } from './raceSpace.js';
 import { racingTitleOf } from './racingTitles.js';
 import { bindReport } from './reportTarget.js';
 
-const DELAY = 150;          // ms: 이만큼 지난 위치를 보여 줌
-const SNAP = 12;            // 한 번에 이만큼 넘게 움직이면 순간이동(택시·지하철)으로 보고 바로 옮김
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
 const BUBBLE_SECS = 6, EMOTE_SECS = 2.6, NPC_BUBBLE_SECS = 8;
 export const EMOTES = { wave: '👋', heart: '❤️', laugh: '😆', wow: '❗' };
@@ -75,6 +76,13 @@ export class Others {
     this.publish(true);
   }
   state(ps) { for (const p of ps) { const r = this.list.get(p.id); if (r) this.push(r, p); } }
+  // 먼 주민 { id, x, z, pl, c?: [x, z, h] } (서버 다듬기 S5): 위치 갱신이 끊긴 사람 — 사람은 숨기고 대강 자리에 세워 둠
+  roster(ps) {
+    if (!Array.isArray(ps)) return;
+    const now = performance.now();
+    for (const p of ps) { const r = this.list.get(p?.id); if (r) markFar(r, p, now); }
+    this.publish(false);
+  }
   look(id, look) {
     const r = this.list.get(id);
     if (!r) return;
@@ -141,33 +149,8 @@ export class Others {
     tag.until = performance.now() + secs * 1000;
   }
 
-  push(r, p) {
-    const now = performance.now(), last = r.buf[r.buf.length - 1];
-    if (last && Math.hypot(p.x - last.x, p.z - last.z) > SNAP) r.buf.length = 0;
-    // 한동안 가만히 있다가 움직이면, 멈춰 있던 자리에서부터 걸어가게 점 하나 더 넣음
-    else if (last && now - last.t > 300) r.buf.push({ ...last, t: now - 100 });
-    // 차 자리 { x, z, h, d } · null 이면 차 없음 · 예전 서버처럼 car 가 아예 없으면 직전 값 그대로
-    const c = 'car' in p ? p.car : (last?.c ?? null);
-    r.buf.push({ t: now, x: p.x, y: p.y, z: p.z, yaw: p.yaw, c: c && [c.x, c.z, c.h].every(Number.isFinite) ? c : null });
-    if (r.buf.length > 24) r.buf.splice(0, r.buf.length - 24);
-    if (p.a) r.anim = p.a;
-    if (p.pl) r.place = p.pl;
-    if ('on' in p) r.on = p.on ?? null;
-  }
-
-  sample(r, now) {
-    const b = r.buf, rt = now - DELAY;
-    if (!b.length) return null;
-    if (rt <= b[0].t) return b[0];
-    for (let i = 1; i < b.length; i++) {
-      if (b[i].t >= rt) {
-        const a = b[i - 1], c = b[i], k = (rt - a.t) / Math.max(1, c.t - a.t);
-        if (i > 2) b.splice(0, i - 2);
-        return { x: a.x + (c.x - a.x) * k, y: a.y + (c.y - a.y) * k, z: a.z + (c.z - a.z) * k, yaw: c.yaw, c: lerpCar(a.c, c.c, k) };
-      }
-    }
-    return b[b.length - 1];
-  }
+  push(r, p) { pushPose(r, p, performance.now()); }
+  sample(r, now, dt = 0) { return samplePose(r, now, dt); }
 
   // show: 섬 화면일 때만 true · me: 내 위치(내 말풍선용)
   update(dt, t, camera, { show, me, meVisible = true, space = null, scene = this.world.scene }) {
@@ -177,14 +160,14 @@ export class Others {
     const riders = new Map(); // 운전자 id → 동승자 이름
     for (const r of this.list.values()) if (r.on) riders.set(r.on, r.name);
     for (const r of this.list.values()) {
-      const s = this.sample(r, now), root = r.av.root;
+      const s = this.sample(r, now, dt), root = r.av.root;
       r.carNow = s?.c ?? null;
       if (root.parent !== scene) scene.add(root);
       root.scale.setScalar(space ? 1 : r.place === 'boat' ? ACTOR : PERSON); // 수상택시 안은 지붕 아래로 (내 캐릭터와 같게)
       const onIsland = space ? r.place === `space:${space}` : sameRaceSpace(me?.place, r.place) ?? SEEN_ON_ISLAND.has(r.place);
       if (s) root.position.set(s.x, s.y, s.z);
       const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
-      root.visible = show && onIsland && !!s && !far;
+      root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
       r.av.setRiderHidden(!!s?.c?.d || !!r.on);   // 차를 타고 가는 중(car.d) · 동승 중(on)이면 차만 보이게 · 내리면 바로 다시
       if (root.visible) {
         const moving = r.anim === 'walk' || r.anim === 'run';

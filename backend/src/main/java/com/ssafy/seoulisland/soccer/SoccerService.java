@@ -62,7 +62,7 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
         }}catch(IllegalArgumentException e){send(c.socket,Map.of("t","denied","message",e.getMessage()));}
     }
     static double number(JsonNode n,String key){return n.path(key).isNumber()?n.path(key).asDouble():0;}
-    @Scheduled(fixedDelay=50)
+    @Scheduled(fixedDelay=50, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public void tick(){
         long started = tickMeter.begin();
         try {
