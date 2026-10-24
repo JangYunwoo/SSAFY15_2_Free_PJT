@@ -12,9 +12,10 @@
 export const BUILDING_SCALE = 1.5;
 export const LANDMARK_SITES = Object.freeze({
   // 강북 도심
-  gyeongbok: { name: '경복궁 근정전', lon: 126.9770, lat: 37.5796, scale: 1.2, dz: -1 },
+  gyeongbok: { name: '경복궁 근정전', lon: 126.9770, lat: 37.5796, scale: 1.0, size: [11, 11], dz: -3.2 }, // 22×22칸 궁궐 (광화문 → 흥례문 → 영제교 → 근정문 → 근정전 · 경회루 · 향원정) · 남쪽 끝(광화문)은 그대로, 북쪽·동서로 넓힘 (모델은 칸 단위 그대로)
   bugak: { name: '북악 팔각정', lon: 126.9817, lat: 37.6010, dz: -1 },
   gwanghwamun: { name: '광화문광장', lon: 126.9769, lat: 37.5725, southOf: 'gyeongbok', gap: 1, fixed: true, size: [7.5, 6] }, // 실제처럼 궁 앞에 이어짐 · 앞(시청 쪽)을 비우고 넓게 트인 광장 (15×12칸)
+  cheonggye: { name: '청계광장', lon: 126.9784, lat: 37.5694, scale: 1.0, size: [4, 3], footOnly: true, dx: 10.85, dz: 7.26 }, // 청계천이 시작되는 광장 · 광화문광장 바로 동쪽 (1칸 띄움 · 서쪽 출입구가 그 틈) · 스프링(소라탑) · 2단 폭포 → 청계천
   heunginjimun: { name: '흥인지문', lon: 127.0098, lat: 37.5711, dx: -3, dz: -3.5 },
   ddp: { name: 'DDP', lon: 127.0096, lat: 37.5664 },
   sungnyemun: { name: '숭례문', lon: 126.9752, lat: 37.5600, door: [0, -2], dz: 6.5 }, // 문루라 남북으로 통함 · 남쪽 문은 남산 부지와 틈이 좁아 연결로가 굽이침
