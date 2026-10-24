@@ -6,7 +6,7 @@
 //   1) 판에 마우스로 직접 그림 → "3D 탈것 만들기" → 진행 단계 → 3D 미리보기 (폴백 아님)
 //      → 꾸미기 자동 이동: 3D 몸통 눌러 영역 고르기 · 영역 색 · 무늬 · 스티커 · 재질 · 되돌리기/다시/처음 모양으로 · 완료
 //      → 390px 모바일 폭에서 한 칸·넘침 없음
-//      → 섬에서 타기: 차고 닫힘 · 옆에 소환 · E 타기 · W 달리기 · D 조향 · E 내리기 · V 다시 부르기
+//      → 섬에서 타기: 차고 닫힘 · 옆에 소환 · E 타기 · W 달리기 · A/D 조향(돌 자리가 있는 쪽) · E 내리기 · V 다시 부르기
 //   (--member) 새 회원으로 입장 → 성능 상점: 목록·다음 목표 · 못 사는 모델 잠김 · 구매(서버 원장 1건) · 같은 키 재전송 1번 차감
 //      · 산 성능을 그린 탈것에 입힘 · 남의 차 적용 404
 //      → 저장: 그리기 · 꾸미기 · 저장(원본 그림 보관) · 타기(서버 소환 선택) · 새로고침 후 자동 복원 · V 소환 · 목록에서 지우기
@@ -157,7 +157,7 @@ async function tapPreview(fx = 0.5, fy = 0.5) {
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
 }
 // 실제 키보드 입력 (엔진은 window 의 keydown/keyup 을 듣는다)
-const KEY = { KeyE: ['e', 69], KeyW: ['w', 87], KeyD: ['d', 68], KeyV: ['v', 86], KeyS: ['s', 83], Escape: ['Escape', 27] };
+const KEY = { KeyE: ['e', 69], KeyW: ['w', 87], KeyD: ['d', 68], KeyA: ['a', 65], KeyV: ['v', 86], KeyS: ['s', 83], Escape: ['Escape', 27] };
 async function keyDown(code) { const [key, vk] = KEY[code]; await send('Input.dispatchKeyEvent', { type: 'keyDown', code, key, windowsVirtualKeyCode: vk, ...(key.length === 1 ? { text: key } : {}) }); }
 async function keyUp(code) { const [key, vk] = KEY[code]; await send('Input.dispatchKeyEvent', { type: 'keyUp', code, key, windowsVirtualKeyCode: vk }); }
 async function press(code) { await keyDown(code); await sleep(60); await keyUp(code); }
@@ -279,9 +279,12 @@ try {
   await hold(['KeyW'], 1500);
   cs = await carState();
   const moved = Math.hypot(cs.x - p0.x, cs.z - p0.z);
-  await hold(['KeyW', 'KeyD'], 900);
+  // 핸들은 돌 자리가 있는 쪽으로: 옆에 벽 · 기찻길이 붙어 있으면 그쪽으로는 차 상자가 걸려 일부러 안 돈다 (car.js fits)
+  const turnFits = await evaluate(`(() => { const c = __game.car, h = c.heading, r = []; for (const d of [-0.05, 0.05]) { c.heading = h + d; r.push(c.fits(c.pos.x, c.pos.z)); } c.heading = h; return r; })()`);
+  const turnKey = turnFits[0] || !turnFits[1] ? 'KeyD' : 'KeyA';
+  await hold(['KeyW', turnKey], 900);
   const cs2 = await carState();
-  check('W drives and D steers with the common driving system', moved > 0.5 && cs2.heading !== cs.heading, { moved, h0: cs.heading, h1: cs2.heading });
+  check('W drives and A/D steers with the common driving system', moved > 0.5 && cs2.heading !== cs.heading, { moved, h0: cs.heading, h1: cs2.heading, turnKey, turnFits });
   await shot('8-driving');
   await sleep(1200); // 멈출 때까지
   await press('KeyE'); await sleep(400);
