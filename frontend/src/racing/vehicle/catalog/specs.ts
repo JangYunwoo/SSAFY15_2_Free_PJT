@@ -165,7 +165,14 @@ const TIER_COLORS: [suffix: string, name: string, color: number, accent: number]
 ];
 const tierCars = (prefix: string, brand: string, cls: CarClass, body: BodyType, kw: number, kg: number, top: number, drive: Drive, dims: [number, number, number, number], engine: EngineType, limited?: boolean): CarSpec[] =>
   TIER_COLORS.map(([suffix, name, color, accent]) => ({ id: `${prefix}-${suffix}`, brand, model: name, cls, body, kw, kg, top, drive, dims, engine, color, accent, limited }));
-export const KARTS = tierCars('kart', '카트', 'kart', 'kart', 15, 165, 90, 'RWD', KART_DIMS, 'i4', true);
+/** Z카트만 8색 (위 5색 + 주황 · 보라 · 분홍). */
+const KART_EXTRA_COLORS: typeof TIER_COLORS = [
+  ['orange', '오렌지', 0xf28c28, 0x1c1c1c],
+  ['purple', '퍼플', 0x7b4fd6, 0xf2f2f2],
+  ['pink', '핑크', 0xf27ba8, 0x1c1c1c],
+];
+export const KARTS = [...tierCars('kart', '카트', 'kart', 'kart', 15, 165, 90, 'RWD', KART_DIMS, 'i4', true),
+  ...KART_EXTRA_COLORS.map(([suffix, name, color, accent]): CarSpec => ({ id: `kart-${suffix}`, brand: '카트', model: name, cls: 'kart', body: 'kart', kw: 15, kg: 165, top: 90, drive: 'RWD', dims: KART_DIMS, engine: 'i4', color, accent, limited: true }))];
 export const SEDANS = tierCars('sedan', '세단', 'street', 'sedan', 120, 1500, 180, 'FWD', SEDAN_DIMS, 'i4', true);
 export const SPORTS_CARS = tierCars('sports', '스포츠카', 'sports', 'sports', 370, 1450, 285, 'RWD', SPORTS_DIMS, 'v8');
 

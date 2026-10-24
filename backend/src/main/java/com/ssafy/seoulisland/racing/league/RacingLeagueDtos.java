@@ -65,7 +65,7 @@ public final class RacingLeagueDtos {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ProfileView(int season, String tier, int rp, int rpMax, Series series, String peakTier, int rankedGames,
-            Integer rank, String seasonEndsAt) {
+            Integer rank, String seasonEndsAt, boolean demoUnlock) {
     }
 
     public record RankingRow(int rank, String nickname, String tier, int rp, String series, boolean me) {

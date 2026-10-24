@@ -159,19 +159,22 @@ public class RacingLeagueService {
             }
             clearOpenTickets(playerId);
             Profile p = rank.lock(playerId);
-            if (req.tier() != null && !req.tier().equals(p.tier())) throw RacingLeagueException.rankedTier(p.tier());
-            String mapId = pickRankedMap(p.tier());
-            Ref ref = RacingLeagueData.resolve(p.tier(), mapId, LocalDate.now(KST));
+            // 데모: 다른 클래스 차도 받는다 (그 클래스 맵 · AI 로 달리고, RP 는 applyRanked 가 건너뜀)
+            boolean otherClass = req.tier() != null && !req.tier().equals(p.tier());
+            if (otherClass && (!rank.demoUnlock() || RacingLeagueData.tier(req.tier()) == null)) throw RacingLeagueException.rankedTier(p.tier());
+            String tier = otherClass ? req.tier() : p.tier();
+            String mapId = pickRankedMap(tier);
+            Ref ref = RacingLeagueData.resolve(tier, mapId, LocalDate.now(KST));
             int laps = RacingRank.RANKED_LAPS, ai = RacingRank.RANKED_AI;
             long seed = random.nextLong();
-            AiField field = new AiField(seed, RacingRank.aiField(p.tier(), ref.refLap(), laps, ai, seed));
+            AiField field = new AiField(seed, RacingRank.aiField(tier, ref.refLap(), laps, ai, seed));
             OffsetDateTime at = Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
             db.sql("""
                     INSERT INTO racing_race_tickets(race_id, player_id, tier, car_id, car_key, stats, map_id, laps, ai_count, started_at, mode, ai_field)
                     VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, 'ranked', CAST(? AS jsonb))
-                    """).params(req.raceId(), playerId, p.tier(), req.carId(), req.carKey(), stats, mapId, laps, ai, at,
+                    """).params(req.raceId(), playerId, tier, req.carId(), req.carKey(), stats, mapId, laps, ai, at,
                     json.writeValueAsString(field)).update();
-            return new StartResponse(req.raceId(), at.toInstant().toString(), ref.refLap(), "ranked", p.tier(), mapId, laps, ai, field.ai());
+            return new StartResponse(req.raceId(), at.toInstant().toString(), ref.refLap(), "ranked", tier, mapId, laps, ai, field.ai());
         });
     }
 
@@ -223,7 +226,8 @@ public class RacingLeagueService {
         List<AiEntry> ai = aiField(t).ai();
         int place = RacingRank.rankAgainst(ai, finish);
         Profile p = rank.lock(playerId);
-        RankChange change = rank.record(playerId, RacingRank.apply(p, place, ai.size() + 1));
+        // 데모로 내 클래스가 아닌 차로 달린 판: 순위만, RP · 승급전은 그대로
+        RankChange change = t.tier().equals(p.tier()) ? rank.record(playerId, RacingRank.apply(p, place, ai.size() + 1)) : null;
         List<Standing> standings = new ArrayList<>();
         for (AiEntry a : ai) standings.add(new Standing(a.name(), a.time(), false));
         standings.add(place - 1, new Standing("나", finish, true));

@@ -94,7 +94,7 @@ interface RaceResponse {
 }
 interface SeriesView { kind: 'promotion' | 'relegation'; games: number; wins: number; need: number; total: number; topRank: number }
 interface RankChange { tierBefore: TierId; rpBefore: number; tier: TierId; rp: number; delta: number; event?: string; series?: SeriesView; rewards?: string[] }
-interface ProfileView { season: number; tier: TierId; rp: number; rpMax: number; series?: SeriesView; peakTier: TierId; rankedGames: number; rank?: number; seasonEndsAt?: string }
+interface ProfileView { season: number; tier: TierId; rp: number; rpMax: number; series?: SeriesView; peakTier: TierId; rankedGames: number; rank?: number; seasonEndsAt?: string; demoUnlock?: boolean }
 /** 보상함 한 줄 (6a, GET /racing/rewards). */
 interface RewardRow { code: string; kind: 'item' | 'livery' | 'vehicle' | 'title' | 'badge' | 'coins'; ref?: string; label: string; season?: number; coins: number; expiresAt?: string; grantedAt: string; seen: boolean }
 interface RankingRow { rank: number; nickname: string; rp: number; series?: string | null; me: boolean }
@@ -392,8 +392,8 @@ export class RacingCenter {
             ${card('mode:practice', '⏱️ 연습', '혼자 자유 주행 또는 AI 3~9대와 레이스 · 티어 · 맵 마음대로 · 회원은 맵 기록', s.mode === 'race' || s.mode === 'practice' ? 'selected' : '')}
           </div>${s.mode === 'arcade' ? '<p class="rc-note">아케이드: Z카트로 아이템 상자를 먹고 E · Shift(휴대폰은 위 아이템 칸)로 써요. 기록 · 보상은 없어요. 랭크전 · 멀티에는 아이템이 없어요.</p>' : ''}${s.mode === 'ranked' ? '<p class="rc-note">랭크전: 순위로 RP 가 오르내려요. 출발한 판을 나가면 꼴찌(미완주)로 기록돼요. 스탯은 출발할 때 잠겨요.</p>' : ''}${next('car')}`;
       case 'car':
-        return `<h2>티어</h2><div class="rc-chips">${(s.mode === 'ranked' || s.mode === 'arcade' ? TIERS.filter((t) => t.id === s.tier) : TIERS).map((t) => chip(`tier:${t.id}`, `<i class="rc-swatch" style="background:${t.color}"></i>${t.name}`, t.id === s.tier, `${t.car} · 최고 약 ${t.topSpeedKmh} km/h`)).join('')}</div>
-          ${s.mode === 'ranked' ? '<p class="rc-note">랭크전은 내 랭크 티어 차로만 달려요.</p>' : ''}
+        return `<h2>티어</h2><div class="rc-chips">${((s.mode === 'ranked' && !this.profile?.demoUnlock) || s.mode === 'arcade' ? TIERS.filter((t) => t.id === s.tier) : TIERS).map((t) => chip(`tier:${t.id}`, `<i class="rc-swatch" style="background:${t.color}"></i>${t.name}`, t.id === s.tier, `${t.car} · 최고 약 ${t.topSpeedKmh} km/h`)).join('')}</div>
+          ${s.mode === 'ranked' ? `<p class="rc-note">${this.profile?.demoUnlock ? '데모: 모든 클래스 차를 고를 수 있어요. 내 클래스가 아닌 차로 달리면 RP 는 그대로예요.' : '랭크전은 내 클래스 차로만 달려요.'}</p>` : ''}
           <p class="rc-note">${tierNote(s.tier)}</p>
           <div class="rc-grid">${tierCars(s.tier).map((c) => carCard(c, c.id === s.carId)).join('')}</div>
           <p class="rc-note">내 차: ${s.drawn ? `🎨 ${esc(s.drawn.name)}` : '기본 색'} · 스탯 ${this.statLine()} <button type="button" class="rc-chip" data-act="go-garage">🔧 차고에서 바꾸기</button></p>${next('settings')}`;
@@ -823,7 +823,7 @@ export class RacingCenter {
   private fitRankedTier(): void {
     const s = this.selection;
     const tier = this.profile?.tier;
-    if (!tier || s.tier === tier) return;
+    if (!tier || s.tier === tier || this.profile?.demoUnlock) return; // 데모: 고른 클래스 그대로
     s.tier = tier;
     s.carId = tierCars(tier)[0].id;
     this.fitTrack();
@@ -924,9 +924,12 @@ export class RacingCenter {
       return `<p class="rc-lead">${pending ? '서버가 순위를 계산하는 중…' : `랭크전 기록을 내지 못했어요${rec?.message ? `: ${esc(rec.message)}` : ''}`}</p>
         <div class="rc-actions"><button type="button" class="rc-secondary" data-act="home">홈으로</button></div>`;
     }
-    const c = res.rank!;
     const fmt = (t: number | null) => (t === null ? '미완주' : formatTime(t));
     const rows = (res.standings ?? []).map((x, i) => `<li class="${x.me ? 'me' : ''}"><b>${i + 1}</b> ${esc(x.name)}<span>${fmt(x.time)}</span></li>`).join('');
+    const c = res.rank;
+    if (!c) // 데모: 내 클래스가 아닌 차로 달린 판 → 순위만
+      return `<p class="rc-place">${res.finishRank}위</p><p class="rc-note">데모 판: 내 클래스가 아닌 차라 RP 는 그대로예요.</p><ol class="rc-standings">${rows}</ol>
+        <div class="rc-actions"><button type="button" class="rc-start" data-act="again">다시 달리기</button><button type="button" class="rc-secondary" data-act="home">홈으로</button></div>`;
     const sign = c.delta > 0 ? `+${c.delta}` : String(c.delta);
     const tierText = c.tier !== c.tierBefore ? `${findTier(c.tierBefore).name} → ${findTier(c.tier).name}` : findTier(c.tier).name;
     const dnf = res.standings?.find((x) => x.me)?.time == null;
