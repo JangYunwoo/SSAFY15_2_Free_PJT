@@ -4,14 +4,14 @@
 // ============================================================
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { ACTOR } from './seoulMap.js';
+import { PERSON } from './seoulMap.js';
 
 // 셰이더 공통 값
 //  uCurve: 지평선이 둥글게 휘는 정도 (월드에서만 켜고 미니게임에선 0)
-//  stOn/stP/stC: 캐릭터를 가리는 랜드마크·나무를 살짝 뚫어 보이게 · stR: 뚫는 크기 배율 (섬 ACTOR, 건물 안 1)
+//  stOn/stP/stC: 캐릭터를 가리는 랜드마크·나무를 살짝 뚫어 보이게 · stR: 뚫는 크기 배율 (섬 PERSON, 건물 안 1)
 export const U = {
   uCurve: { value: 0 },
-  stP: { value: new THREE.Vector3() }, stC: { value: new THREE.Vector3() }, stOn: { value: 0 }, stR: { value: ACTOR },
+  stP: { value: new THREE.Vector3() }, stC: { value: new THREE.Vector3() }, stOn: { value: 0 }, stR: { value: PERSON },
   night: { value: 0 },
   // 노을 색 보정 (원래 서울섬 '노을' 팔레트 쪽으로): 0 낮 ~ 1 노을·밤
   uDusk: { value: 0 }, uNight: { value: 0 },

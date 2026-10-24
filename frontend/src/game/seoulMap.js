@@ -17,6 +17,9 @@ export { NX, NZ, GU, HX, HZ, T, WK, ZN, EX, RC, geo, W, WXZ, WORLD_SCALE };
 // 맵 전체가 MAP_SCALE 배 커진 것처럼 보이게 함 (걷는 속도도 같이 줄어 이동 시간이 늘어남)
 export const MAP_SCALE = 2;
 export const ACTOR = 1 / MAP_SCALE;
+// 섬 위 사람·동물 크기: ACTOR 보다 크게 (주민 키 1.7 × 0.8 = 1.36 · 1.0배 가게 문 1.85 의 3/4 쯤)
+//  차·도로·걷는 속도(이동 시간)·카메라 거리 말고 몸 크기에 붙은 것만 (수상택시·트램 안에선 ACTOR 로 줄여 지붕 아래에)
+export const PERSON = 0.8;
 // 서울 본토 동쪽 외해. 교통 계획이 서울의 길·선로를 바꾸지 않도록 마지막에 그린다.
 export const GANGDONG_PIER_TARGET = Object.freeze(WXZ([119.5, -10.5]));
 // 강원 아일랜드는 출발지(강동 선착장)를 따라 한강 넓히기(RIVER_D)만큼 남쪽으로 — 항로 길이·방향은 그대로

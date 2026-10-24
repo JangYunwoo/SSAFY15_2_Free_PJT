@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PERSON } from './seoulMap.js';
 
 // 카메라 방향을 따라가는 표식. 깊이 검사를 유지해 건물 뒤에서는 가린다.
 export function createQuestMarker() {
@@ -38,7 +39,7 @@ export function createQuestMarker() {
 
 export function questMarkerHeight(villager, time) {
   const avatar = villager.av;
-  const headTop = (avatar?.root.position.y || 0) + (avatar?.height || 1.5) * (avatar?.root.scale.y ?? 0.5);
+  const headTop = (avatar?.root.position.y || 0) + (avatar?.height || 1.5) * (avatar?.root.scale.y ?? PERSON);
   return headTop + 0.26 + Math.sin(time * 3) * 0.025;
 }
 
