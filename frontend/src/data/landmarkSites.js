@@ -56,7 +56,7 @@ export const LANDMARK_SITES = Object.freeze({
   ballpark: { name: '잠실야구장', lon: 127.0719, lat: 37.5122, dx: 1.5, dz: 12.5, fixed: true }, // 코엑스 남동쪽 모서리 아래로 (잠실대교 남쪽 끝 연결로가 모서리 틈에서 굽이치지 않게 · 자리 고정)
   lotte: { name: '롯데월드타워', lon: 127.1025, lat: 37.5125, dx: 4, dz: -3.5 },
   seokchon: { name: '석촌호수', lon: 127.1040, lat: 37.5095, dz: 4.5 }, // 롯데월드타워와 사이로 2호선 트램
-  olympic: { name: '올림픽공원', lon: 127.1214, lat: 37.5207, scale: 1.1, dx: 2.5, dz: -0.5 }, // 잠실철교 남쪽 비탈 자리
+  olympic: { name: '올림픽공원', lon: 127.1214, lat: 37.5207, scale: 1.1, door: [0, 5.1], dx: 2.5, dz: -0.5 }, // 잠실철교 남쪽 비탈 자리 · 출입구 남쪽 면 (서쪽 가장자리를 2호선이 지나감)
   amsa: { name: '암사동 유적', lon: 127.1302, lat: 37.5602, dz: 1 },
   // 한강 위
   nodeul: { name: '노들섬', lon: 126.9585, lat: 37.5176, scale: 1.0 },
