@@ -114,3 +114,17 @@
 @media (max-width: 720px) {
   .racing-center .rc-home { grid-template-columns: 1fr; grid-template-areas: 'play' 'side' 'gift'; }
 }
+
+/* 홈 배경 서킷 (CircuitBackdrop): 오른쪽에 크게, 흐리게 · 위 글씨가 읽히게 */
+.racing-center .rc-view { position: relative; z-index: 1; width: 100%; display: grid; place-items: safe center; }
+.racing-center .rc-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.racing-center .rc-bg[hidden] { display: none; }
+.racing-center .rc-bg svg { position: absolute; right: 2vw; top: 50%; height: min(86vh, 56vw); aspect-ratio: 1; transform: translateY(-50%); opacity: 0.55; }
+.racing-center .rc-bg-glow { fill: none; stroke: rgba(255, 90, 95, 0.12); stroke-width: 30; stroke-linejoin: round; }
+.racing-center .rc-bg-road { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 11; stroke-linejoin: round; }
+.racing-center .rc-bg-line { fill: none; stroke: rgba(255, 255, 255, 0.5); stroke-width: 2.5; stroke-dasharray: 14 12; stroke-linejoin: round; }
+.racing-center .rc-bg-start { fill: #fff; opacity: 0.8; }
+.racing-center .rc-bg-car { fill: #ffd23f; filter: drop-shadow(0 0 10px #ffd23f); }
+.racing-center .rc-bg-name { position: absolute; right: 28px; bottom: 20px; font-size: 13px; letter-spacing: 0.08em; color: rgba(230, 237, 243, 0.45); }
+@media (prefers-reduced-motion: reduce) { .racing-center .rc-bg-car { display: none; } }
+@media (max-width: 720px) { .racing-center .rc-bg svg { right: 50%; transform: translate(50%, -50%); height: 100vw; opacity: 0.3; } }

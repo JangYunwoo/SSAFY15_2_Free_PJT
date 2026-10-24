@@ -13,6 +13,7 @@ import { randomId } from '../../lib/secureCrypto.js';
 import { liveryFromLook, regionAreas, type Livery } from '../vehicle/cars/Livery';
 import { drawnArtFromSaved } from '../vehicle/cars/DrawnArt';
 import { racingRoomApi } from '../../api/racingRoomApi.js';
+import { CircuitBackdrop } from './CircuitBackdrop';
 import type { RoomClient, RoomView } from '../net/RoomClient';
 
 /**
@@ -134,6 +135,9 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 export class RacingCenter {
   readonly root: HTMLDivElement;
+  /** 화면 내용 (배경은 그대로 두고 이것만 다시 그림). */
+  private readonly view = document.createElement('div');
+  private readonly backdrop = new CircuitBackdrop();
   screen: Screen = 'home';
   session: RacingSession | null = null;
   readonly selection: RaceSelection = { mode: 'race', tier: 'silver', carId: 'kart-red', diamondAssist: 'off', trackId: tierTracks('silver')[0].id, map: 'track', seed: newSeed(), drawn: null, ai: 5, laps: 3, quality: readTier() };
@@ -170,6 +174,8 @@ export class RacingCenter {
     root.className = 'racing-root racing-center';
     root.addEventListener('click', this.onClick);
     root.addEventListener('change', this.onChange);
+    this.view.className = 'rc-view';
+    root.append(this.backdrop.el, this.view);
     container.append(root);
     window.addEventListener('keydown', this.onKeyDown);
     this.show('home');
@@ -219,7 +225,8 @@ export class RacingCenter {
     this.root.hidden = screen === 'race';
     if (screen === 'race') return;
     const back = BACK[screen] || screen === 'home' ? `<button type="button" class="rc-back" data-act="back">← ${screen === 'home' ? '섬으로' : '뒤로'} <small>Esc</small></button>` : '';
-    this.root.innerHTML = `<div class="rc-panel">
+    this.backdrop.show(screen === 'home' ? this.quickTrackId() : null, this.mapLabel());
+    this.view.innerHTML = `<div class="rc-panel">
       <header class="rc-head">${back}<h1>${SCREEN_TITLES[screen]}</h1></header>
       <div class="rc-body">${this.body(screen)}</div>
     </div>`;
@@ -333,6 +340,14 @@ export class RacingCenter {
     if (s.map === 'daily') return '오늘의 서킷';
     if (s.map === 'random') return `랜덤 맵 (시드 ${s.seed})`;
     return tierTracks(s.tier).find((t) => t.id === s.trackId)?.name ?? s.trackId;
+  }
+
+  /** 바로 출발할 맵 (배경 서킷). 랭크전은 서버가 고르므로 오늘의 서킷. */
+  private quickTrackId(): string {
+    const s = this.selection;
+    const tier = this.quickMode() === 'ranked' ? this.profile?.tier ?? s.tier : s.tier;
+    if (this.quickMode() === 'ranked' || s.map === 'daily') return dailyTrackId(tier);
+    return s.map === 'random' ? randomTrackId(s.tier, s.seed) : s.trackId;
   }
 
   /** 지난번 설정 그대로 출발. */
