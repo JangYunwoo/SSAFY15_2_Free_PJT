@@ -98,3 +98,23 @@ Vite를 실행한 뒤 `frontend`에서 `node tests/battle-browser-smoke.mjs`를 
 모든 클라이언트가 결과 저장 완료 스냅샷을 받았으며 DB의 finished 상태와 참가자 수만큼의 결과를 확인했다. 참가자별 실제 HTTP 기록 조회에서 해당 경기 1건을 확인했다. 이어 전원이 원래 방과 다른 동일한 새 방에 재매칭되고 퇴장한 뒤에도 원래 결과 수가 유지되는 것을 확인했다.
 
 이 검사는 합성 테스트 계정의 자동 통신 검사이며 브라우저 렌더링이나 사람이 참여한 플레이가 아니다. 발사·명중·장전·강화·새로고침·작품 편집을 포함한 전체 브라우저 통합 흐름, WAN 지연·부하·프레임, 조작감·재미는 이번 추가 검사의 범위 밖이다. 별도 3D 에셋과 원래 작업 폴더는 보존했다.
+
+
+## 카메라 후속 작업과 최신 main 통합 (2026-10-24)
+
+기준 main: `2e713ebcd9f907a219e4ac4f28d624d22b01859b`. 배틀과 오리배 멀티플레이 등록을 함께 살려 병합 충돌을 해결했다. [3인칭 기본·1인칭 전환](drawn-gun-battle-camera.md)을 추가했으며 서버 전투 규칙은 그대로다.
+
+| 실행 | 결과 |
+|---|---|
+| Java 21: `./gradlew test --tests '*Battle*Test' --tests '*Survival*Test' postgresTest --tests '*Battle*PostgresTest' bootJar --offline` | 서버 단위/통신 56개 + 실제 PostgreSQL 8개 통과, 실패·오류·스킵 0, bootJar 성공; 전체 약 8분 35초 |
+| `npm test` | 현재 main 구성에서 전체 855개 통과, 실패·스킵 0 |
+| `npm run build` | 성공, 기존 대형 청크 경고 유지 |
+
+최신 main 통합 상태에서 실제 로그인 쿠키·WebSocket·스케줄러·임시 PostgreSQL을 사용하는 4인/8인 검사를 다시 실행했다. 서버 시간을 건너뛰지 않고 무기 획득·재접속·경기 종료·전체 결과 저장/조회·새 방 재매칭을 확인했다. 실행 요약은 다음과 같다.
+
+```text
+BATTLE_SESSION_QA participants=4 wallSeconds=108 simulationSeconds=103.25 results=4 reconnect=true requeue=true
+BATTLE_SESSION_QA participants=8 wallSeconds=223 simulationSeconds=215.25 results=8 reconnect=true requeue=true
+```
+
+이 추가 검증도 자동 클라이언트 검사다. 사람의 브라우저 교전/강화·시점 선호·멀미·접근성·WAN/부하 검증으로 취급하지 않는다. Java deprecated/unchecked·JVM class sharing 경고와 Vite 대형 번들 경고를 통과 결과와 구분한다. 최신 main의 기존 `spring.flyway.out-of-order: true` 정책을 유지하고 배틀 마이그레이션의 버전/내용은 바꾸지 않았다.

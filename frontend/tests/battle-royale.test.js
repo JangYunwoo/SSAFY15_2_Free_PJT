@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { BATTLE_RULES, battleCategory, moveBattle, reconcileBattle, nearestBattleLoot, battleUpgradeLabel } from '../src/game/minigames/battleModel.js';
 import { BattleClient, unpackBattleArt } from '../src/game/minigames/battleClient.js';
 import { BattleTraining } from '../src/game/minigames/battleTraining.js';
+import { battleCameraFrame } from '../src/game/minigames/battleCamera.js';
 
 test('shared categories have distinct fire contracts and no artwork-derived stat', () => {
   assert.deepEqual(Object.keys(BATTLE_RULES.categories), ['pistol', 'rifle', 'shotgun']);
@@ -86,4 +87,29 @@ test('range cover blocks hits using the shared collision manifest', () => {
   for (let i = 0; i < 10; i++) range.tick(.05, { yaw: 0, pitch: 0, fire: false });
   assert.equal(range.hits, 0);
   assert.equal(me.damage, 0);
+});
+
+test('third-person camera aims at the canonical hit without moving the bullet origin', () => {
+  const frame = battleCameraFrame({x:0,z:100},0,0,[],[{id:'other',alive:true,visible:true,x:0,z:90}],'me',85);
+  assert.deepEqual(frame.eye,{x:0,y:1.25,z:100});
+  assert.equal(frame.target.x,0); assert.equal(frame.target.y,1.25); assert.ok(Math.abs(frame.target.z-90.4)<1e-9);
+  assert.ok(frame.position.z>100); assert.ok(frame.position.x>0); assert.ok(frame.distance>3);
+});
+
+test('third-person aim stops at cover and does not target hidden participants', () => {
+  const cover={x:0,z:95,width:3,height:2.2,depth:2};
+  const target={id:'other',alive:true,visible:true,x:0,z:90};
+  assert.equal(battleCameraFrame({x:0,z:100},0,0,[cover],[target],'me',85).target.z,96);
+  const hidden=battleCameraFrame({x:0,z:100},0,0,[],[{...target,visible:false}],'me',85);
+  assert.equal(hidden.target.z,15);
+});
+
+test('third-person camera retracts before a wall and stays above ground at extreme pitch', () => {
+  const frame=battleCameraFrame({x:0,z:15.5},0,0,[{x:0,z:18,width:5,height:2.2,depth:3}]);
+  assert.ok(frame.position.z<16.32); assert.ok(frame.position.z>15.5); assert.ok(frame.distance<1);
+  for(const pitch of [-1.1,1.1]){
+    const tilted=battleCameraFrame({x:109,z:109},Math.PI/4,pitch,[]);
+    assert.ok(tilted.position.y>=.25); assert.ok(Math.abs(tilted.position.x)<=109.65); assert.ok(Math.abs(tilted.position.z)<=109.65);
+    assert.ok(Object.values(tilted.target).every(Number.isFinite));
+  }
 });

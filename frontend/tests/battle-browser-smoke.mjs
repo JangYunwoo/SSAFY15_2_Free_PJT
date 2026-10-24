@@ -26,6 +26,9 @@ try {
   checks.emptyWeaponVisible = await page.evaluate(() => battleFixture.game.weapon.mesh.visible);
   checks.initialFov = await page.evaluate(() => battleFixture.game.camera.fov);
   assert.equal(checks.initialFov, 72);
+  checks.defaultView = await page.evaluate(() => battleFixture.game.cameraMode);
+  assert.equal(checks.defaultView, 'third');
+  assert.equal(await page.evaluate(() => battleFixture.game.player.visible), true);
   checks.emptyInventory = await page.locator('.battle-inventory').innerText();
   assert.match(checks.emptyInventory, /1 무기 없음.*2 무기 없음/);
   await page.keyboard.press('e');
@@ -34,13 +37,26 @@ try {
   await screenshot('empty-start');
 
   await page.evaluate(() => battleFixture.select('combat'));
+  await screenshot('third-person');
+  const weaponBefore = await page.evaluate(() => JSON.stringify(battleFixture.game.me.guns));
+  await page.keyboard.press('v');
+  checks.firstPersonToggle = await page.evaluate(() => battleFixture.game.cameraMode === 'first' && !battleFixture.game.player.visible && battleFixture.game.weapon.mesh.parent === battleFixture.game.viewRig);
+  assert.equal(checks.firstPersonToggle, true);
+  await screenshot('first-person');
+  await page.getByRole('button', { name: '시점: 1인칭 [V]', exact: true }).click();
+  checks.thirdPersonReturn = await page.evaluate(() => battleFixture.game.cameraMode === 'third' && battleFixture.game.player.visible && battleFixture.game.weapon.mesh.parent === battleFixture.game.scene);
+  assert.equal(checks.thirdPersonReturn, true);
+  assert.equal(await page.evaluate(() => JSON.stringify(battleFixture.game.me.guns)), weaponBefore);
   await page.keyboard.press('r');
   await page.keyboard.press('q');
   checks.categoryZoom = await page.evaluate(() => battleFixture.game.camera.fov);
   assert.equal(checks.categoryZoom, 44);
+  assert.equal(await page.evaluate(() => battleFixture.game.cameraMode), 'third');
   checks.reloadSent = await page.evaluate(() => battleFixture.sent.some(v => Array.isArray(v) && v[0] === 'reload'));
   assert.equal(checks.reloadSent, true);
   await page.keyboard.press('q');
+  await page.waitForFunction(() => battleFixture.game.player.visible && !battleFixture.game.scoped);
+  checks.adsReturnsToThirdPerson = true;
   await screenshot('combat');
 
   await page.evaluate(() => battleFixture.select('upgrade'));

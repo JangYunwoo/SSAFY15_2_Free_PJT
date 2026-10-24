@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SurvivalGame } from './survival.js';
 import { BattleClient } from './battleClient.js';
 import { BattleTraining } from './battleTraining.js';
+import { battleCameraFrame } from './battleCamera.js';
 import { BATTLE_RULES as RULES, battleCategory, moveBattle, reconcileBattle, nearestBattleLoot, battleUpgradeLabel } from './battleModel.js';
 import { Avatar, npcLook } from '../character.js';
 import { ui, miniHud, countdown, toast } from '../ui.js';
@@ -19,7 +20,7 @@ export function demoBattleArt() {
   return { pixels, grip: { x: .25, y: .6 }, muzzle: { x: .85, y: .35 } };
 }
 export class BattleRoyaleGame extends SurvivalGame {
-  static meta = { ...SurvivalGame.meta, id: 'battleroyale', title: '그림 총 배틀로얄 · 데모', hint: 'WASD 이동 · 클릭 발사 · E 줍기 · R 장전 · 1/2 교체 · 3 회복 · F 강화 · G 버리기 · M 지도 · Esc 메뉴' };
+  static meta = { ...SurvivalGame.meta, id: 'battleroyale', title: '그림 총 배틀로얄 · 데모', hint: 'WASD 이동 · 클릭 발사 · V 1/3인칭 · Q 조준 · E 줍기 · R 장전 · 1/2 교체 · 3 회복 · F 강화 · G 버리기 · M 지도 · Esc 메뉴' };
   build() {
     super.build();
     // Placeholder presentation only. Collision and category rules live in the versioned manifest.
@@ -35,6 +36,8 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.zoneMesh.position.y = 3; this.scene.add(this.zoneMesh);
     this.lootMeshes = new Map(); this.opponents = new Map(); this.pending = []; this.sampleArt = demoBattleArt();
     this.predicted = { x: 0, z: 0 }; this.epoch = 0; this.inputClock = 0;
+    // The inherited firstPerson flag activates shooter input; cameraMode selects the actual view.
+    this.cameraMode = 'third';
   }
   start() { void this.openWorkshop(); }
   makeClient(epoch) {
@@ -145,7 +148,7 @@ export class BattleRoyaleGame extends SurvivalGame {
   drawHud() {
     const host = document.getElementById('miniOverlay'); host.innerHTML = '<div class="battle-hud"><div class="battle-top"></div><canvas class="battle-minimap" width="220" height="220" aria-label="안전지대와 내 위치"></canvas><div class="survival-crosshair"><i></i><i></i><i></i><i></i></div><div class="battle-health"></div><div class="battle-inventory"></div><div class="battle-pickup" role="status"></div><div class="battle-connection" role="status"></div><div class="battle-tools"></div></div>';
     this.hud = host.firstElementChild; this.resultPanel = null; this.upgradePanel = null; this.upgradeVisible = false;
-    const tools = this.hud.querySelector('.battle-tools'); tools.append(button('조준 시작', () => this.requestLook())); if (!this.training) tools.append(button('강화 [F]', () => this.openUpgrade())); tools.append(button('메뉴', () => this.pauseFirstPerson()));
+    const tools = this.hud.querySelector('.battle-tools'); tools.append(button('조준 시작', () => this.requestLook())); this.viewButton = button('', () => this.toggleBattleView()); tools.append(this.viewButton); if (!this.training) tools.append(button('강화 [F]', () => this.openUpgrade())); tools.append(button('메뉴', () => this.pauseFirstPerson()));
     miniHud({ title: this.meta.title, maxHearts: 0, score: 0, showTimer: false, combo: '', hint: this.meta.hint }); this.crosshair = this.hud.querySelector('.survival-crosshair'); this.scopeOverlay = null;
   }
   paintHud() {
@@ -168,8 +171,11 @@ export class BattleRoyaleGame extends SurvivalGame {
       this.mountedCategory = category; this.mountedArt = art;
       if (art) this.applyArt(art);
     }
-    if (this.weapon) this.weapon.mesh.visible = !!art;
-    this.viewRig.visible = !!art && !this.scoped; this.paintMinimap(eye);
+    if (this.scoped && !me.weapon) this.setScoped(false);
+    if (this.weapon) this.weapon.mesh.visible = !!art && (this.cameraMode === 'first' || this.scoped || this.player.visible);
+    this.viewRig.visible = !!art && this.cameraMode === 'first' && !this.scoped;
+    this.viewButton.textContent = '시점: ' + (this.cameraMode === 'third' ? '3인칭' : '1인칭') + ' [V]'; this.viewButton.setAttribute('aria-pressed', String(this.cameraMode === 'first'));
+    this.paintMinimap(eye);
     if (me.choices?.length) this.showUpgrade(); else if (this.upgradePanel) { this.upgradePanel.remove(); this.upgradePanel = null; this.upgradeVisible = false; }
     if (this.resultPanel && r.phase === 'finished') this.resultPanel.querySelector('[data-result-state]').textContent = r.resultSaved ? '경기 기록 저장 완료' : '경기 기록 저장 중…';
   }
@@ -202,8 +208,16 @@ export class BattleRoyaleGame extends SurvivalGame {
     panel.append(button('바로 다음 판', () => { this.localMenu = false; void this.enterQueue(); }), button('관전 계속', () => { panel.remove(); this.resultPanel = null; this.localMenu = false; }), button('그림 수정 · 작업실', () => this.openWorkshop()));
     this.resultPanel = panel; document.getElementById('miniOverlay').append(panel);
   }
-  setScoped(on) { this.scoped = !!on && !!this.me?.weapon && this.me.alive && !this.localMenu; this.camera.fov = this.scoped ? battleCategory(this.me.weapon.category).zoom : 72; this.camera.updateProjectionMatrix(); this.viewRig.visible = !!this.mountedArt && !this.scoped; }
+  setScoped(on) { this.scoped = !!on && !!this.me?.weapon && this.me.alive && !this.localMenu; this.camera.fov = this.scoped ? battleCategory(this.me.weapon.category).zoom : 72; this.camera.updateProjectionMatrix(); this.mountViewWeapon(); }
   toggleScope() { this.setScoped(!this.scoped); }
+  toggleBattleView() { if (!this.firstPerson || this.localMenu || this.upgradeVisible) return; this.cameraMode = this.cameraMode === 'third' ? 'first' : 'third'; this.firing = false; this.setScoped(false); this.paintHud(); this.pose(0,0,false); }
+  resize(aspect) { this.camera.aspect=aspect; this.camera.fov=this.firstPerson ? (this.scoped ? battleCategory(this.me.weapon.category).zoom : 72) : 46; this.camera.updateProjectionMatrix(); }
+  requestLook() {
+    const canvas=document.getElementById('view'); canvas?.focus();
+    const fallback=()=>{ if (!this.firstPerson) return; this.dragLook=true; miniHud({hint:'WASD 이동 · 클릭한 채 드래그 조준/발사 · V 1/3인칭 · Q 조준 · R 장전 · Esc 메뉴'}); };
+    if (!canvas?.requestPointerLock) return fallback();
+    try { canvas.requestPointerLock()?.catch(fallback); } catch { fallback(); }
+  }
   pauseFirstPerson() {
     if (!this.firstPerson || this.localMenu || this.upgradeVisible) return; this.localMenu = true; this.firing = false; this.setScoped(false); this.releaseLook(); this.sendStop();
     const panel = node('section', '', 'panel battle-result'); panel.append(node('h2', '개인 메뉴'), node('p', this.training ? '로컬 연습은 경기 기록과 보상을 남기지 않아요.' : '온라인 경기는 계속돼요. 메뉴 중에도 피해를 받습니다.'));
@@ -225,6 +239,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     if (code === 'KeyF') { this.closedUpgrade = null; if (this.me.choices?.length) this.showUpgrade(); else this.openUpgrade(); }
     if (code === 'KeyM') this.hud?.classList.toggle('battle-map-large');
     if (code === 'KeyQ') this.toggleScope();
+    if (code === 'KeyV') this.toggleBattleView();
   }
   pointer(e, w, h) { if (!this.localMenu && !this.upgradeVisible) super.pointer(e, w, h); }
   pointerDown(e, w, h) { if (this.me?.alive && !this.localMenu && !this.upgradeVisible) super.pointerDown(e, w, h); }
@@ -232,10 +247,25 @@ export class BattleRoyaleGame extends SurvivalGame {
   sendStop() { this.client?.input({ x: 0, z: 0, yaw: this.yaw || 0, pitch: this.pitch || 0, fire: false }); }
   pose(dt, t, moving) {
     if (!this.firstPerson) { if (this.avatar && this.weapon) super.pose(dt, t, moving); return; }
-    if (!this.player) return; this.player.visible = false; this.camera.position.set(this.player.position.x, 1.25, this.player.position.z); this.camera.rotation.set(this.pitch, -this.yaw, 0, 'YXZ'); this.viewRig.position.set(.24, -.26, -.68);
-    this.camera.updateMatrixWorld(true); if (this.weapon) this.muzzleWorld.copy(this.weapon.muzzle).applyMatrix4(this.weapon.mesh.matrixWorld);
+    if (!this.player) return;
+    const firstView=this.cameraMode === 'first' || this.scoped;
+    this.viewRig.visible=firstView && !this.scoped && !!this.mountedArt;
+    if (firstView) {
+      this.player.visible=false; this.camera.position.set(this.player.position.x,1.25,this.player.position.z); this.camera.rotation.set(this.pitch,-this.yaw,0,'YXZ'); this.viewRig.position.set(.24,-.26,-.68);
+    } else {
+      const eye=this.snapshot?.players.find(p=>p.id===this.snapshot.observer) || this.me;
+      const frame=battleCameraFrame(this.player.position,this.yaw,this.pitch,RULES.map.covers,this.snapshot?.players,eye?.id,battleCategory(eye?.weapon?.category)?.range || 85);
+      this.camera.position.set(frame.position.x,frame.position.y,frame.position.z); this.camera.lookAt(frame.target.x,frame.target.y,frame.target.z);
+      this.player.visible=frame.distance>1;
+      this.avatar?.animate(dt,t,{moving,yaw:Math.PI-this.yaw});
+      if (this.avatar && this.weapon) {
+        const j=this.avatar.joints; j.armL.rotation.set(-1.05,0,.08); j.elbowL.rotation.x=-.08; j.armR.rotation.set(-1.05,-.2,-.1);
+        this.player.updateMatrixWorld(true); j.handL.getWorldPosition(this.weapon.mesh.position); this.weapon.mesh.rotation.set(0,Math.PI-this.yaw,0); this.weapon.mesh.visible=!!this.mountedArt && this.player.visible;
+      }
+    }
+    this.camera.updateMatrixWorld(true); if (this.weapon) { this.weapon.mesh.updateMatrixWorld(true); this.muzzleWorld.copy(this.weapon.muzzle).applyMatrix4(this.weapon.mesh.matrixWorld); }
   }
-  mountViewWeapon() { super.mountViewWeapon(); if (this.weapon) this.weapon.mesh.scale.setScalar(.42); }
+  mountViewWeapon() { if (this.cameraMode === 'first' || this.scoped) { super.mountViewWeapon(); if(this.weapon)this.weapon.mesh.scale.setScalar(.42); } else { if(this.weapon){this.scene.add(this.weapon.mesh);this.weapon.mesh.scale.setScalar(.65);} this.viewRig.visible=false; } }
   battleShot() { const category = this.me?.weapon?.category, c = battleCategory(category); this.flashTime=.06; this.pitch=Math.min(1.1,this.pitch+(c?.recoilPitch || 0)); sfx.note(({pistol:280,rifle:200,shotgun:100})[category] || 220,.035,'triangle',.025); }
   startTraining(category) {
     ++this.epoch; void this.client?.leave().catch(() => {}); this.clearBattleMeshes(); this.firstPerson = false; this.localMenu = false; this.resultKey = null;
@@ -262,7 +292,8 @@ export class BattleRoyaleGame extends SurvivalGame {
     const distance = Math.hypot(this.player.position.x - target.x, this.player.position.z - target.z), alpha = distance > 3 ? 1 : 1 - Math.exp(-22 * dt);
     this.player.position.x += (target.x - this.player.position.x) * alpha; this.player.position.z += (target.z - this.player.position.z) * alpha;
     if (!me.alive) { this.yaw = eye.yaw || 0; this.pitch = eye.pitch || 0; }
-    this.pose(dt, t, canMove); this.zoneMesh.scale.set(Math.max(.05, room.zone[0]), 1, Math.max(.05, room.zone[0])); this.zoneMesh.position.x=room.zoneCenter?.[0] || 0; this.zoneMesh.position.z=room.zoneCenter?.[1] || 0;
+    const moving=canMove && ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(key=>keys.has(key));
+    this.pose(dt, t, moving); this.zoneMesh.scale.set(Math.max(.05, room.zone[0]), 1, Math.max(.05, room.zone[0])); this.zoneMesh.position.x=room.zoneCenter?.[0] || 0; this.zoneMesh.position.z=room.zoneCenter?.[1] || 0;
     this.flashTime = Math.max(0,(this.flashTime || 0)-dt); this.flash.visible = this.flashTime>0 && !!this.mountedArt && !this.scoped; this.flash.position.copy(this.muzzleWorld);
     this.syncBattleMeshes(dt, t); this.paintHud();
   }

@@ -22,7 +22,7 @@
 .battle-result .btn { margin:6px; min-height:48px; }
 .battle-hurt { box-shadow:0 0 70px 12px #ae4c4c88; }
 .battle-hud .survival-crosshair::after { background:#fff; }
-.battle-peer-label { position:absolute; transform:translate(-50%,-100%); padding:4px 8px; border-radius:6px; color:#fff; background:#152b30df; font-size:13px; pointer-events:none; }
+.battle-peer-label { position:absolute; transform:translate(-50%,-100%); padding:4px 8px; border-radius:6px; color:#fff; background:#152b30df; font-size:13px; pointer-events:none; white-space:nowrap; max-width:180px; overflow:hidden; text-overflow:ellipsis; }
 .battle-hud button:focus-visible,.battle-workshop button:focus-visible,.battle-upgrade button:focus-visible { outline:3px solid #d17b3f; outline-offset:3px; }
 @media(max-width:800px) { .battle-class-grid { grid-template-columns:1fr; } .battle-top { max-width:60%; font-size:16px; } .battle-minimap { width:110px; height:110px; } .battle-inventory { bottom:4px; max-width:100%; font-size:16px; } .battle-health { font-size:20px; } .battle-tools { bottom:110px; } }
 @media(prefers-reduced-motion:reduce) { .battle-hud * { transition:none!important; animation:none!important; } }
