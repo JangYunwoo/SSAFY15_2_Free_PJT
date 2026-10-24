@@ -32,7 +32,7 @@ public class F1GrandPrixService {
     static final int MAX_LAP_KEYS = 300;
     static final BigDecimal MIN_LAP = new BigDecimal("20");
     static final BigDecimal MAX_LAP = new BigDecimal("600");
-    private static final Pattern LAP_KEY = Pattern.compile("best:[a-z0-9-]{1,40}:[a-z0-9-]{1,30}");
+    static final Pattern LAP_KEY = Pattern.compile("best:[a-z0-9-]{1,40}:[a-z0-9-]{1,30}");
     private static final Pattern ID = Pattern.compile("[a-z0-9-]{1,40}");
 
     private final JdbcClient db;
@@ -68,17 +68,18 @@ public class F1GrandPrixService {
                 """).params(player, text, Instant.now().atOffset(ZoneOffset.UTC)).update();
     }
 
-    /** 최고 랩: 더 빠를 때만 바꾼다. */
+    /** 최고 랩: 더 빠를 때만 바꾼다. 자기 보고만으로 바뀐 기록은 verified=false (순위에 안 나감, F1LapCheckService). */
     public void saveBestLap(UUID player, BestLap body) {
         if (body == null || body.key() == null || !LAP_KEY.matcher(body.key()).matches()) throw invalid("key", "best:<차>:<서킷> 입니다.");
         if (body.lap() == null || body.lap().compareTo(MIN_LAP) < 0 || body.lap().compareTo(MAX_LAP) > 0)
             throw invalid("lap", MIN_LAP + "~" + MAX_LAP + " 초입니다.");
         BigDecimal lap = body.lap().setScale(3, RoundingMode.HALF_UP);
+        F1LapCheckService.checkMinLap(F1LapCheckService.trackOf(body.key()), lap); // 서킷별 최소 랩 (S9)
         Integer count = db.sql("SELECT count(*) FROM f1_best_laps WHERE player_id=? AND lap_key<>?").params(player, body.key()).query(Integer.class).single();
         if (count >= MAX_LAP_KEYS) throw invalid("key", "기록 수가 너무 많습니다.");
         db.sql("""
                 INSERT INTO f1_best_laps(player_id, lap_key, lap_time, updated_at) VALUES (?, ?, ?, ?)
-                ON CONFLICT (player_id, lap_key) DO UPDATE SET lap_time = EXCLUDED.lap_time, updated_at = EXCLUDED.updated_at
+                ON CONFLICT (player_id, lap_key) DO UPDATE SET lap_time = EXCLUDED.lap_time, updated_at = EXCLUDED.updated_at, verified = false
                 WHERE EXCLUDED.lap_time < f1_best_laps.lap_time
                 """).params(player, body.key(), lap, Instant.now().atOffset(ZoneOffset.UTC)).update();
     }

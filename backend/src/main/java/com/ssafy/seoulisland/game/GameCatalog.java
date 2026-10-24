@@ -8,44 +8,84 @@ import com.ssafy.seoulisland.global.error.ApiException;
 /**
  * 서울섬 미니게임 목록 (프론트 src/game/minigames/index.js 의 id와 같아야 함)
  * maxCoins: 한 판에 받을 수 있는 벨 상한 (잘못된 요청으로 벨이 부풀지 않게)
+ *
+ * <h2>판 검증 규칙 (S9, docs/designs/server-scale-and-admin.md D-4)</h2>
+ * 섬 미니게임(혼자 · 화면에서 도는 22개)은 {@code POST /api/v1/games/{id}/start} 로 받은 티켓과 함께 결과를 낸다.
+ * <ul>
+ *   <li>{@code minSeconds}: 티켓을 받은 뒤 이만큼 안 지났으면 거절. 시간이 정해져 있고 일찍 끝나지 않는 게임
+ *       (하트 없음 · 다 찾으면 끝 같은 조건 없음)만 제한시간의 80%, 나머지는 카운트다운(3.2초)보다 짧은 3초.</li>
+ *   <li>점수 상한 = {@code burst + perSecond × 지난 서버 초}. 지난 시간에는 카운트다운 · 로비 · 보내는 시간이 들어가
+ *       실제 놀이 시간보다 길다 (그만큼 너그러움). burst 는 끝날 때 한 번 받는 보너스(남은 시간 · 도착 · 승리)를 덮는다.</li>
+ * </ul>
+ * 값을 정한 방법: 운영 DB 에 서버가 받은 점수가 없어(회원 점수는 지금까지 화면이 프로필에 적기만 했다) 분포 대신
+ * 각 게임 코드의 점수 규칙(한 번에 얻는 최고 점수 × 가장 빠른 등장 간격, 콤보 최대)으로 "이론상 최고"를 잡고
+ * 그 1.5~2배로 정했다. 정상 최고 기록이 거절되면 안 되므로 의심스러우면 크게 잡았다 — 거절 지표
+ * {@code game.submit.rejected{game,reason}} 가 0 이 아닌 게임은 실제 분포를 보고 다시 맞춘다.
+ *
+ * <h2>코인 공식</h2>
+ * 화면은 지금까지 {@code coins = this.coins?.() ?? this.score} 를 보냈다 (base.js finish). 22개 게임 중 coins() 를
+ * 따로 정한 게임이 없으므로(서바이벌만 0, 이 표 밖) 서버 공식은 {@code min(점수, maxCoins)} 하나다 — {@link #coinsFor}.
+ * 화면이 보낸 coins 는 쓰지 않는다. 그 뒤 하루 게임 보상 한도(DailyGameRewardCap)로 한 번 더 줄인다.
  */
 public final class GameCatalog {
 
-    public record Game(String id, String title, int maxCoins) {
+    /**
+     * @param solo        섬 미니게임 티켓으로 제출하는 혼자 게임인지 (멀티 · 별도 경로 게임은 false)
+     * @param minSeconds  티켓 뒤 최소 시간 (초)
+     * @param perSecond   지난 서버 1초당 받을 수 있는 최고 점수
+     * @param burst       끝날 때 한 번에 받는 보너스까지 덮는 덤
+     */
+    public record Game(String id, String title, int maxCoins, boolean solo, int minSeconds, int perSecond, int burst) {
+        /** 지난 시간(초) 동안 낼 수 있는 가장 높은 점수 */
+        public long maxScore(double elapsedSeconds) {
+            return burst + (long) Math.ceil(perSecond * Math.max(0, elapsedSeconds));
+        }
     }
 
     private static final Map<String, Game> GAMES = new LinkedHashMap<>();
 
     static {
-        add("fruit", "과일 받기");
-        add("fish", "낚시");
-        add("chicken", "닭 몰이");
-        add("bug", "벌레 잡기");
-        add("runner", "해변 달리기");
-        add("soccer", "3:3 축구");
-        add("duckboat", "오리배 레이스");
-        add("locks", "사랑의 자물쇠 찾기");
-        add("catchball", "고척돔 캐치볼");
-        add("feed", "동물 먹이 주기");
+        solo("fruit", "과일 받기", 3, 30, 20);
+        solo("fish", "낚시", 60, 20, 60);
+        solo("chicken", "닭 몰이", 3, 10, 150);
+        solo("bug", "벌레 잡기", 32, 20, 10);
+        solo("runner", "해변 달리기", 3, 40, 20);
+        solo("soccer", "3:3 축구", 72, 8, 60);
+        solo("duckboat", "오리배 레이스", 3, 4, 150);
+        solo("locks", "사랑의 자물쇠 찾기", 3, 25, 150);
+        solo("catchball", "고척돔 캐치볼", 3, 25, 40);
+        solo("feed", "동물 먹이 주기", 3, 40, 40);
         add("kart", "면허시험장 카트");
-        add("karaoke", "코인노래방");
-        add("guide", "명동 길 안내");
-        add("parade", "지구촌 축제 퍼레이드");
-        add("flight", "DS1017 비행기 조종");
-        add("fashion", "성수동 스트리트 스냅");
-        add("claw", "홍대 인형뽑기");
-        add("homerun", "잠실 홈런 더비");
-        add("conductor", "예술의전당 지휘자");
-        add("kpop", "강남 K-팝 포즈 챌린지");
-        add("factory", "가산 로봇 공장");
-        add("garden", "서울식물원 물 주기");
-        add("stairs", "63빌딩 무한의 계단");
-        GAMES.put("survival", new Game("survival", "그림 총 서바이벌", 0));
-        GAMES.put("survivalcoop", new Game("survivalcoop", "그림 총 협동 생존", 0));
+        solo("karaoke", "코인노래방", 3, 25, 20);
+        solo("guide", "명동 길 안내", 3, 30, 40);
+        solo("parade", "지구촌 축제 퍼레이드", 3, 20, 40);
+        solo("flight", "DS1017 비행기 조종", 3, 10, 160);
+        solo("fashion", "성수동 스트리트 스냅", 3, 25, 50);
+        solo("claw", "홍대 인형뽑기", 3, 10, 400);
+        solo("homerun", "잠실 홈런 더비", 3, 40, 300);
+        solo("conductor", "예술의전당 지휘자", 48, 20, 20);
+        solo("kpop", "강남 K-팝 포즈 챌린지", 3, 30, 40);
+        solo("factory", "가산 로봇 공장", 3, 30, 40);
+        solo("garden", "서울식물원 물 주기", 3, 30, 40);
+        solo("stairs", "63빌딩 무한의 계단", 3, 10, 240);
+        GAMES.put("survival", new Game("survival", "그림 총 서바이벌", 0, false, 0, 0, 0));
+        GAMES.put("survivalcoop", new Game("survivalcoop", "그림 총 협동 생존", 0, false, 0, 0, 0));
     }
 
+    /** 섬 혼자 미니게임: (id, 이름, 최소 초, 초당 점수, 덤). 근거는 클래스 설명 · 설계 문서 S9 표. */
+    private static void solo(String id, String title, int minSeconds, int perSecond, int burst) {
+        GAMES.put(id, new Game(id, title, 2000, true, minSeconds, perSecond, burst));
+    }
+
+    /** 티켓 없이 따로 기록되는 옛 게임 (카트: 레이싱 리그로 옮겨 감) */
     private static void add(String id, String title) {
-        GAMES.put(id, new Game(id, title, 2000));
+        GAMES.put(id, new Game(id, title, 2000, false, 0, 0, 0));
+    }
+
+    /** 서버 코인 공식: 화면의 {@code coins = score} 와 같고 한 판 상한 maxCoins. 화면이 보낸 coins 는 무시한다. */
+    public static int coinsFor(String id, int score) {
+        Game game = get(id);
+        return Math.max(0, Math.min(score, game.maxCoins()));
     }
 
     private GameCatalog() {

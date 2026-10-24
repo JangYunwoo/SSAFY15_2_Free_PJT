@@ -464,7 +464,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | **S6** ✅ | 네트워크 ②: 바이너리 v2 양자화 + 바뀐 칸만 — **완료** (아래 S6 결과) | B-2 · B-3 | S5 |
 | **S7** ✅ | 미니게임 ①: 공통 방 뼈대 + RoomSocket, 축구부터 다섯 게임 — **완료** (아래 S7 결과) | D-1 | S5 |
 | **S8** ✅ | 미니게임 ②: 배포 drain(인스턴스 경로) + 포커 · 룰렛 escrow — **완료** (아래 S8 결과, 운영 적용은 사람 · D-2) | D-2 · D-3 | S7 |
-| **S9** | 미니게임 ③: 판 티켓 · 서버 코인 계산 · 하루 상한 · F1 교차 검증 | D-4 | S7 |
+| **S9** ✅ | 미니게임 ③: 판 티켓 · 서버 코인 계산 · 하루 상한 · F1 교차 검증 — **완료** (아래 S9 결과) | D-4 | S7 |
 | **S10** | AI 모델 양자화 평가 + 릴레이별 판 선택 | C | — |
 | **S11** | 관리자 ④: 대시보드 + 보상 캠페인 + DB 프리셋 · 읽기 전용 SQL + 빠진 탭 | F-4 · F-5 · F-6 · F-7 | S2 |
 | **S12** | 100명 본 측정(로컬 → EC2) · 정원 100 · 결과 보고 · 분리 필요 판단(D-5) | E | S1 · S6 · S7 |
@@ -599,6 +599,38 @@ S10 (언제든) ─────────────────────�
   포커 바이인 벨은 기획 결정 뒤 `POKER_BUY_IN`.
 - 한계: 포커는 REST 폴링이라 기본 upstream 이 새 색으로 바뀌면 옛 색 테이블에 화면이 닿지 않는다 (새 색에서 "게임방이 종료됐어요") — 옛 색이 판을 끝내고 escrow 로 칩을 돌려준다.
   옛 색이 죽은 채 다른 색만 계속 뜨면 그 색 escrow 는 같은 색이 다시 뜰 때(다음 배포) 돌려준다.
+
+**S9 결과 (2026-10-25, MR !S9MR)**
+
+- 먼저 알게 된 것: 지금 화면은 회원 미니게임 점수를 서버에 내지 않았다 (`save.js` 가 "회원 보상은 아직 연결 중" 으로 벨 0 · 최고 점수만 프로필 JSON 에 적음). `/api/players/{id}/records` 는 local · test 전용 데모 API.
+  그래서 S9 로 **회원도 섬 미니게임에서 벨을 받게 됐다** — 서버가 계산하고 하루 게임 보상 한도(3000, 카트 · 레이스 · 오리배와 같이) 안에서만. 손님은 그대로 화면 메모리.
+- 서버 `minigame/MinigameService` + 표 `minigame_runs` (`V20261024181735`): `POST /api/v1/games/{id}/start` → `{ticketId, seed, startedAt}` (새 판을 열면 남은 티켓 ABANDONED) ·
+  `POST /api/v1/games/{id}/results {ticketId, score}` → players 행 잠금 → 티켓 잠금 → 내 것 · 같은 게임 · OPEN → 30분 안 → 최소 시간 → 점수 ≤ 덤 + 초당 점수 × 지난 서버 초 →
+  코인 = `GameCatalog.coinsFor` → `DailyGameRewardCap` → GAME_REWARD 원장(`business_operations` 키 `minigame:{ticket}`). 같은 점수 재전송은 처음 결과(벨 다시 안 줌), 다른 점수는 `used`.
+  거절은 200 `accepted=false` · `reason`(bad_ticket · used · abandoned · expired · too_fast · score_rate · no_ticket) · 쉬운 말 `message`, 로그 + 지표 `game.submit.rejected{game,reason}`.
+  CSRF 경로에 `/api/v1/games/**` 추가.
+- **코인 공식 표 위치**: `backend/.../game/GameCatalog.java` (클래스 설명 + `solo(...)` 22줄 + `coinsFor`). 화면 공식이 22개 모두 `coins = score`(base.js finish, `coins()` 를 따로 둔 게임 없음)라 서버도 `min(점수, 2000)`.
+  데모 `/records` 도 화면이 보낸 coins 대신 이 공식.
+- 게임별 규칙 (최소 초 · 초당 점수 · 덤). 운영 DB 에 서버가 받은 점수 분포가 없어 각 게임 코드의 점수 규칙으로 이론상 최고를 잡고 1.5~2배로 (정상 최고점이 거절되지 않게, 테스트 `GameCatalogRulesTest`):
+
+  | 게임 | 최소 초 | 초당 | 덤 | 근거 |
+  |---|---|---|---|---|
+  | fish · bug · soccer · conductor | 60 · 32 · 72 · 48 | 20 · 20 · 8 · 20 | 60 · 10 · 60 · 20 | 시간 고정(75 · 40 · 90 · 60초, 하트 없음) → 80% |
+  | fruit · runner · feed · guide · kpop · factory · garden | 3 | 30 · 40 · 40 · 30 · 30 · 30 · 30 | 20~40 | 가장 빠른 등장 간격 × 한 번 최고 점수(콤보 최대) |
+  | catchball · karaoke · fashion · parade | 3 | 25 · 25 · 25 · 20 | 20~50 | 〃 (노래방 150bpm × 판정 3+1) |
+  | chicken · locks · duckboat · flight | 3 | 10 · 25 · 4 · 10 | 150 · 150 · 150 · 160 | 끝 보너스(남은 시간 · 순위 100 · 도착 50)를 덤으로 |
+  | claw · homerun · stairs | 3 | 10 · 40 · 10 | 400 · 300 · 240 | 상한이 정해진 게임 (6번 × 60 · 10구 750 · 63층 236) |
+
+- 옛 클라이언트(티켓 없음): `app.games.legacy-submit-until` (`GAMES_LEGACY_SUBMIT_UNTIL`, 기본 **2026-11-01** 한국 시간 그날 끝)까지 LEGACY(점수만 · 벨 0), 그 뒤 `no_ticket` 거절.
+- 화면: `base.js start()` → `onStart` → `save.startGame` → `MinigameTickets`(`game/minigameTickets.js`, `api/gameApi.js`)가 티켓을 받아 둠 → 끝나면 `save.submit` 이 티켓 + 점수만 보냄 (22개 게임 파일은 손대지 않음).
+  결과 창의 벨은 서버가 준 금액, 잔액도 서버 값. 티켓을 못 받았으면 티켓 없이 (유예 동안 점수만).
+- F1 그랑프리 `racing/league/F1LapCheckService` + 표 `f1_races` · `f1_race_laps` + `f1_best_laps.verified`: 방장(회원)이 출발할 때 `POST /racing/f1/races` → `plan.raceId`.
+  방장 브라우저는 `RaceManager.onLap` 으로 다른 사람 차 랩을 HOST 로, 각자는 `LapTimer` 랩(유효한 것)을 SELF + 자기 피어 id 로 보고. 같은 판 · 같은 피어의 두 보고가 0.5초 안이면 둘 다 verified, 최고 랩도 verified.
+  서킷별 최소 랩 = max(20초, 길이 ÷ 360km/h) (모나코 33초 · 스파 70초) — 아래는 PUT best-laps 도 400. 피어 id 는 처음 SELF 보고한 회원에게 묶임. 순위 `GET /racing/f1/rankings?key=` 는 verified 만.
+- 테스트: `GameTicketApiTest` 9 (서버 코인 · 화면 코인 무시 · 한 번만/재전송 · 남의/다른 게임/밀린 티켓 · 만료 · 최소 시간 · 초당 점수 · 하루 한도 · 옛 클라이언트 유예/끝 · 400/401) ·
+  `GameCatalogRulesTest` 30 (22개 표 · 공식 표) · `F1LapCheckApiTest` 5 · 프론트 `minigameTickets.test.js` 3. 스모크 `*Record* *Game* *F1* *Kart*` + 마이그레이션 170개 통과.
+- 정할 것 · 한계: ① 회원 미니게임 벨이 새로 생김 (하루 3000 한도 공유) — 경제상 줄이려면 `maxCoins` 나 별도 한도. ② F1 방장 자기 랩 · 혼자 달린 랩은 증인이 없어 검증되지 않음(순위에 안 나감).
+  ③ 관리자 이상치 프리셋(S11)은 `minigame_runs` 로 — `MinigameService` TODO.
 
 ## 5. 위험과 대응
 
