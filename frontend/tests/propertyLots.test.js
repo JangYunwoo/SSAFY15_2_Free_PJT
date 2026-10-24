@@ -90,7 +90,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 역으로 가는 막다른 진입로를 뺌 (trimStationStubs)
   //  · 난지한강공원을 북쪽으로 넓혀 강변북로를 위쪽 길 자리 하나로 · 월드컵경기장을 공원 북쪽(불광천 동쪽)으로
   //  · 샛강을 남쪽으로 옮겨 여의도를 넓힘 · 은행·노량진수산시장 남쪽으로
-  assert.equal(planHash(map.transport), '4b4ab3d2');
+  //  · 탄천을 잠실한강공원 서쪽 끝으로 꺾음 · 공원 둘레 벚나무 없음
+  assert.equal(planHash(map.transport), '0e9e270b');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
