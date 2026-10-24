@@ -45,9 +45,9 @@ export const LANDMARK_SITES = Object.freeze({
   mokdong: { name: '목동', lon: 126.8746, lat: 37.5263, dx: 2.5, dz: -2.5 },
   gocheok: { name: '고척스카이돔', lon: 126.8671, lat: 37.4982, dx: -3.5 },
   gasan: { name: '가산디지털단지', lon: 126.8826, lat: 37.4812, dx: 4.5, dz: -3.5 },
-  assembly: { name: '국회의사당', lon: 126.9140, lat: 37.5318, door: [3.4, 1.6], dx: 4, dz: 1.5 }, // 출입구 동쪽 면 (남쪽 앞은 길까지 6칸)
-  b63: { name: '63빌딩', lon: 126.9402, lat: 37.5199, dx: -2, dz: -0.5 },
-  noryangjin: { name: '노량진수산시장', lon: 126.9369, lat: 37.5131, dx: -6.5, dz: 5, fixed: true }, // 동쪽에서 꺾여 들어오는 연결로가 부지 모서리를 스치지 않게 1칸 서쪽 (자리 고정)
+  assembly: { name: '국회의사당', lon: 126.9140, lat: 37.5318, door: [3.4, 1.6], dx: 4, dz: 2.5 }, // 샛강을 남쪽으로 옮겨 넓힌 여의도에 맞춰 1칸 남쪽 (더 내리면 강변 올림픽대로가 부지 모서리를 스침) // 출입구 동쪽 면 (남쪽 앞은 길까지 6칸)
+  b63: { name: '63빌딩', lon: 126.9402, lat: 37.5199, dx: -2, dz: 2.5 }, // 샛강을 남쪽으로 옮겨 넓힌 여의도에 맞춰 3칸 남쪽
+  noryangjin: { name: '노량진수산시장', lon: 126.9369, lat: 37.5131, dx: -2.5, dz: 11, fixed: true }, // 샛강을 따라 6칸 남쪽 · 은행과 사이로 여의대로가 지나가게 4칸 동쪽 · // 동쪽에서 꺾여 들어오는 연결로가 부지 모서리를 스치지 않게 1칸 서쪽 (자리 고정)
   snu: { name: '서울대 정문', lon: 126.9512, lat: 37.4660 },
   // 강남·서초·송파·강동
   artscenter: { name: '예술의전당', lon: 127.0137, lat: 37.4787, dx: 2, dz: 2 },
@@ -74,6 +74,6 @@ export const LANDMARK_SITES = Object.freeze({
   // 게임 전용 · 이름에 동네가 없는 곳: 가까운 랜드마크 옆 (지금 상대 위치)
   coopsite: { name: '협동 공사 현장', anchor: 'gwanghwamun', scale: 1.0, dx: 116, dz: -37.5 }, // 강북 중랑구의 넓은 빈 땅 (중랑천 동쪽 · 도로·선로·물·다른 부지에서 12칸 넘게)
   myhome: { name: '내 집', anchor: 'heunginjimun', scale: 1.0 }, // 기본 1.5 는 은행보다 커 보여서 사람 키에 맞게 줄임
-  bank: { name: '서울섬 은행', anchor: 'b63', dx: -9.5, dz: 8 },
+  bank: { name: '서울섬 은행', anchor: 'b63', dx: -9.5, dz: 11 }, // 샛강 남쪽 (63빌딩 3칸 + 3칸 = 샛강과 같이 6칸 남쪽)
   cardealer: { name: '부릉부릉 자동차 매장', anchor: 'license', dx: -3, dz: 10 },
 });
