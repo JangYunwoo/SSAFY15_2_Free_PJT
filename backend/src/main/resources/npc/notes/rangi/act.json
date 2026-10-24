@@ -45,8 +45,18 @@
   {"id": "rangi.refuse.play.1", "kind": "refuse", "topic": "refuse.play", "replies": [
     {"text": "{game}? 재밌겠다, 근데 오늘은 광장 볼 일이 남아서 다음에 꼭 같이 하자.", "emotion": "sad"}
   ], "polish": "never"},
-  {"id": "rangi.refuse.busy.1", "kind": "refuse", "topic": "refuse.busy", "replies": [
+  {"id": "rangi.refuse.together.1", "kind": "refuse", "topic": "refuse.together", "replies": [
     {"text": "우리 지금 같이 다니는 중이잖아. 다른 데 가려면 여기서 먼저 헤어지자.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "rangi.refuse.busy.1", "kind": "refuse", "topic": "refuse.busy", "replies": [
+    {"text": "오늘은 벌써 약속이 꽉 찼어. 다음에 꼭 같이 가자.", "emotion": "sad"},
+    {"text": "미안, 다른 사람들이랑 먼저 약속했어. 그거 끝나고 가자.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "rangi.button.leave.1", "kind": "button", "topic": "button.leave", "replies": [
+    {"text": "그럼 난 다시 일하러 갈게. 오늘 재밌었어!", "emotion": "happy"},
+    {"text": "여기까지! 나 광장 지키러 돌아갈게.", "emotion": "happy"},
+    {"text": "그럼 난 불빛 마저 보러 갈게. 또 같이 다니자.", "emotion": "happy", "when": {"doing": ["watch_lights"]}},
+    {"text": "하암, 이제 자러 가야겠다. 잘 자.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
   ], "polish": "never"},
   {"id": "rangi.refuse.away.1", "kind": "refuse", "topic": "refuse.away", "replies": [
     {"text": "어디 있는 거야? 네가 광장 근처에 있어야 같이 가지.", "emotion": "sad"}

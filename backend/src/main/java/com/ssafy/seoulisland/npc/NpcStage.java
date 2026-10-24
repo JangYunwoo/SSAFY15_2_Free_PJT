@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.npc;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -20,4 +21,12 @@ interface NpcStage {
 
     /** 지금 섬에 들어와 있는 주민 수 (NPC 가 "광장이 북적이네" 처럼 느끼게) */
     int population();
+
+    /**
+     * 이 회원과 지금 같이 있는 회원들 (동행 일행, 설계 10-4): 같은 차(운전자 · 동승자) · 같은 놀이 방(race:방) ·
+     * 섬 바깥에서 radius 안에 있는 사람. 자기는 빼고, 섬에 없으면 빈 집합. radius ≤ 0 이면 차 · 방만
+     */
+    default Set<UUID> companionsOf(UUID playerId, double radius) {
+        return Set.of();
+    }
 }

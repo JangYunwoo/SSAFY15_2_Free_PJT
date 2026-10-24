@@ -12,6 +12,7 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -47,7 +48,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Service
 @EnableConfigurationProperties(NpcProperties.class)
-public class NpcChatService {
+public class NpcChatService implements com.ssafy.seoulisland.island.IslandListener {
 
     private static final Logger log = LoggerFactory.getLogger(NpcChatService.class);
 
@@ -145,12 +146,12 @@ public class NpcChatService {
     record Said(String speech, String emotion, String memory) {
     }
 
-    /** 같이 다니는 중 (주민 · 플레이어마다 하나). until 이 지나면 끝난 것으로 본다 (화면의 걷기도 그 안에 끝남) */
-    record Companion(NpcAction action, String place, Instant until) {
-    }
-
     /** 동행이 이어진다고 보는 시간 (npcWalker.js: 걷기 · 머묾 최대 3분 + 돌아오기 · 차 5분 · 따라가기 60초) */
     static final Duration WALK_FOR = Duration.ofMinutes(5), FOLLOW_FOR = Duration.ofSeconds(70);
+    /** 같이 걷던 일행으로 보는 거리 (세션을 열 때 owner 옆 이 안에 있던 회원, npcWalker STAY_NEAR 와 같음) */
+    static final double PARTY_RADIUS = 6;
+    /** 세션이 끝난 까닭 (설계 10-4): back [그래, 가 봐] · timeout 행동 시간이 다 됨 · left owner 가 섬을 나감 */
+    static final String BACK = "back", TIMEOUT = "timeout", LEFT = "left";
 
     static final int MAX_FACT = 40;
     static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
@@ -165,8 +166,8 @@ public class NpcChatService {
     private final NpcState state;
     /** 대화 멈춤 (설계 5-5): 말을 걸면 모든 화면에서 멈춤 · 한 사람 몫 3분 · 그 뒤 5분 쉼 */
     private final NpcHolds holds = new NpcHolds();
-    /** "{npc}:{playerId}" → 같이 다니는 중 */
-    private final Map<String, Companion> companions = new ConcurrentHashMap<>();
+    /** 동행 세션 (설계 10-4): owner + 일행 화면에만 분신 · 알림 · 주민마다 동시 {@value NpcCompanions#CAP}개 */
+    private final NpcCompanions companions = new NpcCompanions();
     /** "{npc}:{playerId}" → 최근 쓴 노트 변형 id (오래된 것부터, {@value #RECENT}개까지). 서버 메모리에만 둔다 */
     private final Map<String, Deque<String>> recent = new ConcurrentHashMap<>();
     /** 쉬는 모드에서 노트를 못 찾은 말 (설계 6-4 의 후보 기록: 플레이어 id 없이 말 · 주민만) */
@@ -291,7 +292,9 @@ public class NpcChatService {
         }
         NpcMemoryStore.Memory memory = memories.load(me.playerId(), npcCode);
         boolean full = GREETING.matcher(message).find() || SCENE_ASK.matcher(message).find();
-        String world = scene.describe(now, stage.population(), clock.instant(), full, me.playerId());
+        NpcCompanions.Session together = companions.joined(npcCode, me.playerId(), clock.instant());
+        // 명소에 같이 가 있는 건 owner + 일행 화면에서만 (D10) — 일행도 owner 처럼 "남산 앞에 있음"
+        String world = scene.describe(now, stage.population(), clock.instant(), full, together != null ? together.owner() : me.playerId());
         messages.add(new Message("user", world + " " + NpcPersonas.userLine(player, context(memory, message, bond), message)));
 
         // 형식이 틀리거나 한자 · 영어 낱말이 섞이면 한 번만 다시 묻는다. 연결 실패는 다시 묻지 않는다 (대기 시간이 두 배가 됨)
@@ -403,7 +406,11 @@ public class NpcChatService {
     }
 
     private List<String> recentOf(PlayerPrincipal me, String npcCode) {
-        Deque<String> d = recent.get(npcCode + ":" + me.playerId());
+        return recentOf(me.playerId(), npcCode);
+    }
+
+    private List<String> recentOf(UUID me, String npcCode) {
+        Deque<String> d = recent.get(npcCode + ":" + me);
         if (d == null) {
             return List.of();
         }
@@ -414,10 +421,14 @@ public class NpcChatService {
 
     /** 쓴 변형을 최근 목록에 (최근 {@value #RECENT}개) */
     private void used(PlayerPrincipal me, String npcCode, String variant) {
+        used(me.playerId(), npcCode, variant);
+    }
+
+    private void used(UUID me, String npcCode, String variant) {
         if (recent.size() > 10_000) {
             recent.clear(); // 오래 켜 둔 서버에서 끝없이 늘지 않게 (되풀이 막기는 잠깐 잊어도 된다)
         }
-        Deque<String> d = recent.computeIfAbsent(npcCode + ":" + me.playerId(), k -> new ArrayDeque<>());
+        Deque<String> d = recent.computeIfAbsent(npcCode + ":" + me, k -> new ArrayDeque<>());
         synchronized (d) {
             d.remove(variant);
             d.addLast(variant);
@@ -460,9 +471,8 @@ public class NpcChatService {
 
     private HoldReply hold(PlayerPrincipal me, String npcCode, NpcState.Snapshot st) {
         Instant now = clock.instant();
-        Companion with = companions.get(npcCode + ":" + me.playerId());
-        if (with != null && with.until().isAfter(now)) {
-            return new HoldReply(false, 0);
+        if (companions.joined(npcCode, me.playerId(), now) != null) {
+            return new HoldReply(false, 0); // owner · 일행 화면의 주민은 분신이라 같이 걷는 중 (5-5)
         }
         NpcHolds.Result r = holds.hold(npcCode, me.playerId(), now, NpcHolds.scale(NpcPeople.of(npcCode), st.doing()));
         if (r.changed()) {
@@ -585,7 +595,12 @@ public class NpcChatService {
         msg.put("from", stage.residentIdOf(me.playerId()));
         msg.put("say", said.speech());
         msg.put("emo", said.emotion());
-        stage.announce(msg);
+        NpcCompanions.Session together = companions.joined(npcCode, me.playerId(), clock.instant());
+        if (together != null) {
+            together.audience().forEach(p -> stage.tell(p, msg)); // 동행 중 말풍선은 분신이 보이는 owner + 일행에게만 (설계 10-4)
+        } else {
+            stage.announce(msg);
+        }
         return new ChatReply(npcCode, said.speech(), said.emotion(), intent.intent(), intent.place(), intent.buttons(), intent.bye(), null);
     }
 
@@ -614,15 +629,14 @@ public class NpcChatService {
         }
         String place = req.place() == null ? "" : req.place().strip();
         String game = req.game() == null ? "" : req.game().strip();
-        String key = npcCode + ":" + me.playerId();
         Instant now = clock.instant();
         // 친밀도 단계로 거절 조건(bond_below) · 버튼 대사 변형이 바뀐다 (설계 9장: 친구는 거절하던 것 일부 수락)
         NpcState.Snapshot st = state.now(npcCode).with("bond", bond(me.playerId(), npcCode, List.of(), 0));
-        Companion with = companions.get(key);
-        if (with != null && !with.until().isAfter(now)) {
-            finish(key, with);
-            with = null;
+        NpcCompanions.Session mine = companions.owned(npcCode, me.playerId());
+        if (mine != null && !mine.live(now)) {
+            end(mine, TIMEOUT);
         }
+        NpcCompanions.Session with = companions.joined(npcCode, me.playerId(), now); // owner 든 일행이든
         String refuse = null;
         String followId = null;
         if (action.together) {
@@ -633,7 +647,9 @@ public class NpcChatService {
                     : action != NpcAction.FOLLOW && !NpcPersonas.PLACES.containsKey(place)) {
                 refuse = "refuse.nowhere";
             } else if (with != null && action != NpcAction.PLAY) {
-                refuse = "refuse.busy";
+                refuse = "refuse.together"; // 이미 같이 다니는 중 → 먼저 헤어져야
+            } else if (action != NpcAction.PLAY && companions.count(npcCode, now) >= NpcCompanions.CAP) {
+                refuse = "refuse.busy"; // 동시 동행 상한 (설계 10-4)
             } else if ((rule = state.refuse(st, me.playerId(), action, action == NpcAction.PLAY ? game : place)).isPresent()) {
                 refuse = rule.get().note();
                 if (rule.get().disliked()) {
@@ -648,21 +664,27 @@ public class NpcChatService {
             refuse = "refuse.here";
         }
         String player = clean(me.nickname());
-        if (refuse != null) {
-            boolean busy = "refuse.busy".equals(refuse);
-            Said line = line(me, npcCode, refuse, place, game, player, st);
-            return new ActReply(npcCode, false, action.wire(), "none", "", null, 0, line.speech(), line.emotion(),
-                    busy ? List.of(NpcIntent.Button.of("go_back", "👋 그래, 여기서 헤어지자")) : List.of(), false, null);
-        }
         if (action != NpcAction.GO_WALK && action != NpcAction.GO_RIDE) {
             place = "";
         }
-        switch (action) {
-            case GO_WALK, GO_RIDE -> companions.put(key, new Companion(action, place, now.plus(WALK_FOR)));
-            case FOLLOW -> companions.put(key, new Companion(action, "", now.plus(FOLLOW_FOR)));
-            case GO_BACK -> finish(key, with);
-            default -> {
+        long n = 0;
+        NpcCompanions.Session opened = null;
+        if (refuse == null && action.together) {
+            // 동행 세션 열기: 일행 = 같은 차 · 같은 놀이 방 · 옆에서 같이 걷던 회원 (섬은 세션 잠금 밖에서 부른다)
+            n = seq.incrementAndGet();
+            String from = followId != null ? followId : stage.residentIdOf(me.playerId());
+            Set<UUID> party = stage.companionsOf(me.playerId(), PARTY_RADIUS);
+            opened = companions.open(npcCode, me.playerId(), party, action, place, now,
+                    now.plus(action == NpcAction.FOLLOW ? FOLLOW_FOR : WALK_FOR), from, followId, n);
+            if (opened == null) {
+                refuse = "refuse.busy"; // 동시에 눌러 상한이 막 참
             }
+        }
+        if (refuse != null) {
+            Said line = line(me.playerId(), npcCode, refuse, place, game, player, st);
+            boolean owner = "refuse.together".equals(refuse) && with != null && with.owner().equals(me.playerId());
+            return new ActReply(npcCode, false, action.wire(), "none", "", null, 0, line.speech(), line.emotion(),
+                    owner ? List.of(NpcIntent.Button.of("go_back", "👋 그래, 여기서 헤어지자")) : List.of(), false, null);
         }
         if (action == NpcAction.END) {
             seats.release(me.playerId()); // 대화를 맺으면 자리를 다음 사람에게
@@ -674,28 +696,139 @@ public class NpcChatService {
                 announceHold(me, npcCode, released.until(), null);
             }
         }
-        // 누른 사람에게만 알린다 (D10). 같은 사람의 다른 창(탭)도 같이 움직인다
+        if (action == NpcAction.GO_BACK) {
+            // [그래, 가 봐]: owner 면 세션을 닫아 모두의 분신이 돌아감 · 일행이면 그 사람 분신만 돌아감
+            n = with.owner().equals(me.playerId()) ? end(with, BACK) : leaveParty(with, me.playerId());
+        } else if (opened != null) {
+            // 동행 알림은 owner + 일행에게만 (D10 · 설계 10-4). 같은 사람의 다른 창(탭)도 같이 움직인다
+            Map<String, Object> msg = companionMsg(opened, false);
+            opened.audience().forEach(p -> stage.tell(p, msg));
+        } else {
+            n = seq.incrementAndGet();
+            Map<String, Object> msg = new LinkedHashMap<>();
+            msg.put("t", "npc");
+            msg.put("code", npcCode);
+            msg.put("seq", n);
+            msg.put("act", action.walk);
+            msg.put("place", place);
+            msg.put("follow", null);
+            msg.put("from", stage.residentIdOf(me.playerId()));
+            stage.tell(me.playerId(), msg);
+        }
+        if (action != NpcAction.GO_BACK) {
+            scene.record(npcCode, action.walk, place, now, me.playerId());
+        }
+        Said line = line(me.playerId(), npcCode, "accept." + action.wire(), place, game, player, st);
+        return new ActReply(npcCode, true, action.wire(), action.walk, place, followId, n, line.speech(), line.emotion(), List.of(),
+                action == NpcAction.END, null);
+    }
+
+    /**
+     * 동행 행동 알림 {@code { t:"npc", code, seq, act, place, follow, from, companion:"start", join }} — 화면은 이걸 받으면 공용 주민 대신 분신을 그린다.
+     * join: 세션 중간에 들어온 일행 (같은 차에 탐) → 분신이 owner 옆에서 나타남
+     */
+    private Map<String, Object> companionMsg(NpcCompanions.Session s, boolean join) {
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("t", "npc");
+        msg.put("code", s.npc());
+        msg.put("seq", join ? seq.incrementAndGet() : s.seq());
+        msg.put("act", s.action().walk);
+        msg.put("place", s.place());
+        msg.put("follow", s.follow());
+        msg.put("from", s.from());
+        msg.put("companion", "start");
+        msg.put("join", join);
+        return msg;
+    }
+
+    /**
+     * 동행 세션 끝 (설계 10-4): 닫고 owner + 일행에게 {@code { companion:"end", act:"go_home", say }} — 분신이 "그럼 난 다시 일하러 갈게"
+     * ({@code button.leave} 노트) 하고 공용 주민의 계획표 자리로 합류한다. [그래, 가 봐] · 시간이 다 됨이면 같이 다녀온 것으로
+     * owner · 일행 친밀도 +5 (설계 9장) · owner 쪽 기분 together (4-3). owner 가 섬을 나가 끝나면 둘 다 없음.
+     * 이미 닫혔으면 아무것도 안 함 (한 동행에 한 번). 알림 번호를 돌려준다 (안 닫았으면 0)
+     */
+    long end(NpcCompanions.Session s, String why) {
+        if (s == null || companions.close(s.npc(), s.owner(), s) == null) {
+            return 0;
+        }
+        if (!LEFT.equals(why)) {
+            long day = NpcState.day(clock.instant());
+            for (UUID p : s.audience()) {
+                bond(p, s.npc(), List.of(NpcBondStore.COMPANION), day);
+            }
+            state.event(s.npc(), s.owner(), "together");
+        }
         long n = seq.incrementAndGet();
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("t", "npc");
-        msg.put("code", npcCode);
+        msg.put("code", s.npc());
         msg.put("seq", n);
-        msg.put("act", action.walk);
-        msg.put("place", place);
-        msg.put("follow", followId);
-        msg.put("from", followId != null ? followId : stage.residentIdOf(me.playerId()));
-        stage.tell(me.playerId(), msg);
-        scene.record(npcCode, action.walk, place, now, me.playerId());
-        Said line = line(me, npcCode, "accept." + action.wire(), place, game, player, st);
-        return new ActReply(npcCode, true, action.wire(), action.walk, place, followId, n, line.speech(), line.emotion(), List.of(),
-                action == NpcAction.END, null);
+        msg.put("act", NpcAction.GO_BACK.walk);
+        msg.put("companion", "end");
+        msg.put("why", why);
+        // owner 가 [그래, 가 봐] 를 눌렀으면 owner 는 대화창에서 수락 대사를 보므로 말풍선은 일행에게만 (from = owner)
+        msg.put("from", BACK.equals(why) ? stage.residentIdOf(s.owner()) : null);
+        Said leave = line(s.owner(), s.npc(), "button.leave", s.place(), "", "", state.now(s.npc()));
+        msg.put("say", leave.speech());
+        msg.put("emo", leave.emotion());
+        for (UUID p : s.audience()) {
+            stage.tell(p, msg);
+        }
+        scene.record(s.npc(), NpcAction.GO_BACK.walk, "", clock.instant(), s.owner());
+        return n;
+    }
+
+    /** 일행 한 사람이 [그래, 가 봐]: 그 사람만 빼고 그 사람 화면의 분신만 돌아간다 */
+    private long leaveParty(NpcCompanions.Session s, UUID player) {
+        companions.drop(player);
+        long n = seq.incrementAndGet();
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("t", "npc");
+        msg.put("code", s.npc());
+        msg.put("seq", n);
+        msg.put("act", NpcAction.GO_BACK.walk);
+        msg.put("companion", "end");
+        msg.put("why", BACK);
+        stage.tell(player, msg);
+        return n;
+    }
+
+    /** 이 사람과 같이 다니는 세션 (테스트 · 관리용, 없으면 null) */
+    NpcCompanions.Session companionOf(String npcCode, UUID player) {
+        return companions.joined(npcCode, player, clock.instant());
+    }
+
+    /** owner 가 섬을 나감 → 그 사람의 세션을 모두 닫고 (분신이 일행 화면에서 돌아감), 일행이었으면 빠진다 (설계 10-4) */
+    @Override
+    public void memberLeft(UUID playerId) {
+        for (NpcCompanions.Session s : companions.ownedBy(playerId)) {
+            end(s, LEFT);
+        }
+        companions.drop(playerId);
+    }
+
+    /**
+     * 일행 다시 찾기 (2초마다): 세션 중에 owner 차에 탔거나 같은 놀이 방에 들어온 회원을 일행에 넣고 분신을 보여 준다
+     * (끝 기준: B 가 A 차에 타면 B 도 분신을 봄). 걸어서 옆에 온 사람은 넣지 않는다 (지나가던 사람까지 끌려가지 않게)
+     */
+    @Scheduled(fixedDelay = 2_000)
+    void companionTick() {
+        Instant now = clock.instant();
+        for (NpcCompanions.Session s : companions.live(now)) {
+            Set<UUID> fresh = companions.add(s.npc(), s.owner(), stage.companionsOf(s.owner(), 0), now);
+            if (!fresh.isEmpty()) {
+                NpcCompanions.Session cur = companions.owned(s.npc(), s.owner());
+                Map<String, Object> msg = companionMsg(cur == null ? s : cur, true);
+                fresh.forEach(p -> stage.tell(p, msg));
+            }
+        }
     }
 
     /**
      * 버튼 수락 · 거절 대사 (설계 10-3): 노트 {@code accept.*} · {@code refuse.*} 에서 지금 상태에 맞는 변형 (되풀이 막기 같이).
      * {place} 명소 이름 · {game} 놀이 이름 · {name} 상대 이름
      */
-    Said line(PlayerPrincipal me, String npcCode, String key, String place, String game, String player, NpcState.Snapshot st) {
+    Said line(UUID me, String npcCode, String key, String place, String game, String player, NpcState.Snapshot st) {
         NpcNotes.Pick pick = NpcNotes.line(npcCode, key, recentOf(me, npcCode), st.tags());
         if (pick == null) {
             log.warn("NPC 버튼 대사 노트 없음 npc={} key={}", npcCode, key);
@@ -851,23 +984,14 @@ public class NpcChatService {
         Instant now = clock.instant();
         Instant cutoff = now.minus(props.chatWindow());
         windows.entrySet().removeIf(e -> e.getValue().startedAt.isBefore(cutoff));
-        companions.forEach((key, c) -> {
-            if (!c.until().isAfter(now)) {
-                finish(key, c); // 동행이 시간이 다 돼 끝남 → 친밀도 +5
-            }
-        });
-    }
-
-    /**
-     * 동행이 끝남 ([그래, 가 봐] · 시간이 다 됨): 지우고 친밀도 +5 (설계 9장 동행 완료). 지운 쪽만 세서 한 동행에 한 번.
-     * 6단계 동행 세션이 생기면 그 끝에서 부른다
-     */
-    void finish(String key, Companion c) {
-        if (c == null || !companions.remove(key, c)) {
-            return;
+        for (NpcCompanions.Session c : companions.expired(now)) {
+            end(c, TIMEOUT); // 동행이 시간이 다 돼 끝남 → 친밀도 +5
         }
-        int at = key.indexOf(':');
-        bond(UUID.fromString(key.substring(at + 1)), key.substring(0, at), List.of(NpcBondStore.COMPANION), NpcState.day(clock.instant()));
+        for (NpcCompanions.Session c : companions.live(now)) {
+            if (stage.residentIdOf(c.owner()) == null) {
+                end(c, LEFT); // 섬 떠남 알림을 놓쳤어도 (다시 켠 섬 등) 정리
+            }
+        }
     }
 
     private static final class Window {

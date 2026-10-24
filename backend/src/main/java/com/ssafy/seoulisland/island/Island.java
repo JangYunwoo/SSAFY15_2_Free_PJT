@@ -740,6 +740,32 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         return null;
     }
 
+    /**
+     * 이 회원과 지금 같이 있는 회원들 (LLM NPC 동행 일행, 설계 10-4): 같은 차(운전자 · 동승자) · 같은 같이 달리기 방(race:방) ·
+     * 바깥(world)에서 radius 안. 자기와 손님은 빼고, 섬에 없으면 빈 집합. radius ≤ 0 이면 차 · 방만 본다
+     */
+    public synchronized Set<UUID> companionsOf(UUID playerId, double radius) {
+        Set<UUID> out = new java.util.LinkedHashSet<>();
+        for (Resident me : residents.values()) {
+            if (!me.joined || me.member == null || !me.member.playerId().equals(playerId)) {
+                continue;
+            }
+            for (Resident o : residents.values()) {
+                if (o == me || !o.joined || o.member == null || o.member.playerId().equals(playerId)) {
+                    continue;
+                }
+                boolean car = o.seatOf == me || me.seatOf == o || (me.seatOf != null && o.seatOf == me.seatOf);
+                boolean room = me.place.startsWith("race:") && me.place.equals(o.place);
+                boolean near = radius > 0 && "world".equals(me.place) && "world".equals(o.place)
+                        && Math.hypot(o.x - me.x, o.z - me.z) <= radius;
+                if (car || room || near) {
+                    out.add(o.member.playerId());
+                }
+            }
+        }
+        return out;
+    }
+
     /** 친구가 끊김 (커밋 뒤): 둘이 같이 타고 있으면 내림 */
     public synchronized void friendRemoved(UUID a, UUID b) {
         rides.friendRemoved(a, b);
