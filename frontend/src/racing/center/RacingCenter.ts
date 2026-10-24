@@ -192,7 +192,6 @@ export class RacingCenter {
     private readonly opts: RacingCenterOptions,
   ) {
     const root = (this.root = document.createElement('div'));
-    loadLast(this.selection);
     root.className = 'racing-root racing-center';
     root.addEventListener('click', this.onClick);
     root.addEventListener('change', this.onChange);
@@ -359,7 +358,8 @@ export class RacingCenter {
     this.root.hidden = screen === 'race';
     if (screen === 'race') return;
     const back = BACK[screen] || screen === 'home' ? `<button type="button" class="rc-back" data-act="back">← ${screen === 'home' ? '섬으로' : '뒤로'} <small>Esc</small></button>` : '';
-    this.backdrop.show(screen === 'home' ? this.quickTrackId() : null, this.mapLabel());
+    const tier = this.profile?.tier ?? this.selection.tier;
+    this.backdrop.show(screen === 'home' ? dailyTrackId(tier) : null, `오늘의 서킷 · ${findTier(tier).name}`);
     this.view.innerHTML = `<div class="rc-panel">
       <header class="rc-head">${back}<h1>${SCREEN_TITLES[screen]}</h1></header>
       <div class="rc-body">${this.body(screen)}</div>
@@ -474,15 +474,13 @@ export class RacingCenter {
   private homeBody(): string {
     const s = this.selection;
     const m = this.member();
-    const quick = this.quickMode();
     const login = (what: string) => `<span class="rc-tile-sub">로그인하면 ${what}</span>`;
     return `<p class="rc-lead">카트에서 F1까지, 티어로 올라가는 레이싱 리그</p>
       <div class="rc-home">
         <section class="rc-play">
-          <button type="button" class="rc-quick" data-act="quick"><b>▶ 바로 출발</b>
-            <span>${MODE_NAMES[quick]} · ${esc(this.mapLabel())} · ${findTier(quick === 'ranked' ? this.profile?.tier ?? s.tier : s.tier).name}</span><small>Enter</small></button>
+          <button type="button" class="rc-primary" data-act="go-mode"><b>🏁 혼자 하기</b>
+            <span>랭크전 · AI 레이스 · 연습 · 아케이드</span><small>›</small></button>
           <div class="rc-links">
-            <button type="button" class="rc-link" data-act="go-mode">🏁 혼자 하기 <small>랭크전 · AI 레이스 · 연습 · 아케이드</small> ›</button>
             ${m ? '<button type="button" class="rc-link" data-act="go-multi">👥 멀티 <small>방 만들기 · 코드로 참가</small> ›</button>'
               : '<button type="button" class="rc-link" disabled>👥 멀티 <small>로그인하면 할 수 있어요</small></button>'}
             <button type="button" class="rc-link rc-f1" data-act="go-f1">🏆 F1 그랑프리 <small>다이아 · 시즌 · 예선 · 피트 · 날씨 · 팀 라디오</small> ›</button>
@@ -518,34 +516,6 @@ export class RacingCenter {
       <div class="rc-minis">${bars}</div>`;
   }
 
-  /** 바로 출발할 모드 (랭크전은 회원만 → 손님은 AI 레이스). */
-  private quickMode(): RaceSelection['mode'] {
-    const mode = this.selection.mode;
-    return mode === 'ranked' && !this.member() ? 'race' : mode;
-  }
-
-  private mapLabel(): string {
-    const s = this.selection;
-    if (s.mode === 'ranked' && this.member()) return '서버가 고른 맵';
-    if (s.map === 'daily') return '오늘의 서킷';
-    if (s.map === 'random') return `랜덤 맵 (시드 ${s.seed})`;
-    return tierTracks(s.tier).find((t) => t.id === s.trackId)?.name ?? s.trackId;
-  }
-
-  /** 바로 출발할 맵 (배경 서킷). 랭크전은 서버가 고르므로 오늘의 서킷. */
-  private quickTrackId(): string {
-    const s = this.selection;
-    const tier = this.quickMode() === 'ranked' ? this.profile?.tier ?? s.tier : s.tier;
-    if (this.quickMode() === 'ranked' || s.map === 'daily') return dailyTrackId(tier);
-    return s.map === 'random' ? randomTrackId(s.tier, s.seed) : s.trackId;
-  }
-
-  /** 지난번 설정 그대로 출발. */
-  private quickStart(): void {
-    this.selection.mode = this.quickMode();
-    void this.startRace();
-  }
-
   private resultBody(): string {
     if (this.opts.companion) return this.companionResultBody(this.opts.companion);
     if (this.netRace) return this.netResultBody();
@@ -568,7 +538,6 @@ export class RacingCenter {
     const s = this.selection;
     if (act === 'back') this.back();
     else if (act === 'island') this.endCompanion();
-    else if (act === 'quick') this.quickStart();
     else if (act === 'go-f1') this.openGrandPrix();
     else if (act === 'go-mode') this.show('mode');
     else if (act === 'go-garage') this.openGarage();
@@ -630,7 +599,6 @@ export class RacingCenter {
     if (e.repeat) return;
     if (e.code === 'Escape') { e.preventDefault(); this.back(); }
     else if (e.code === 'Enter' && this.screen === 'settings') { e.preventDefault(); void this.startRace(); }
-    else if (e.code === 'Enter' && this.screen === 'home' && !(e.target as HTMLElement).closest?.('button, input')) { e.preventDefault(); this.quickStart(); }
   };
 
   private back(): void {
@@ -750,7 +718,6 @@ export class RacingCenter {
     const token = ++this.loadToken;
     const s = this.selection;
     if (s.mode === 'ranked') this.fitRankedTier(); // 승급 · 강등 뒤 다음 판은 새 티어
-    saveLast(s);
     const stats = this.currentStats();
     this.record = null;
     let trackId = s.map === 'random' ? randomTrackId(s.tier, s.seed) : s.map === 'daily' ? dailyTrackId(s.tier) : s.trackId;
@@ -1330,32 +1297,12 @@ function newSeed(): number {
   return 100000 + Math.floor(Math.random() * 900000);
 }
 
-const MODE_NAMES: Record<RaceSelection['mode'], string> = { ranked: '랭크전', race: 'AI 레이스', practice: '연습', arcade: '실버 아케이드' };
-const LAST_KEY = 'racing.center.last';
-/** 바로 출발용: 지난번 고른 모드 · 티어 · 차 · 맵 · 상대 · 랩 (이 브라우저). */
 const GIFTS_SEEN_KEY = 'racing.center.giftsSeen';
 function readGiftsSeen(): number {
   try { return Number(localStorage.getItem(GIFTS_SEEN_KEY)) || 0; } catch { return 0; }
 }
 function saveGiftsSeen(): void {
   try { localStorage.setItem(GIFTS_SEEN_KEY, String(Date.now())); } catch { /* 다음에도 새 보상으로 보임 */ }
-}
-function saveLast(s: RaceSelection): void {
-  const { mode, tier, carId, trackId, map, seed, ai, laps } = s;
-  try { localStorage.setItem(LAST_KEY, JSON.stringify({ mode, tier, carId, trackId, map, seed, ai, laps })); } catch { /* 저장 안 됨: 기본값으로 */ }
-}
-function loadLast(s: RaceSelection): void {
-  let v: Partial<RaceSelection> | null = null;
-  try { v = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null'); } catch { return; }
-  if (!v || !v.tier || !TIERS.some((t) => t.id === v!.tier)) return;
-  s.tier = v.tier;
-  s.carId = tierCars(s.tier).some((c) => c.id === v!.carId) ? v.carId! : tierCars(s.tier)[0].id;
-  s.trackId = tierTracks(s.tier).some((t) => t.id === v!.trackId) ? v.trackId! : tierTracks(s.tier)[0].id;
-  if (v.mode && v.mode in MODE_NAMES) s.mode = v.mode;
-  if (v.map === 'track' || v.map === 'random' || v.map === 'daily') s.map = v.map;
-  if (Number.isInteger(v.seed) && v.seed! >= 1 && v.seed! <= 999_999_999) s.seed = v.seed!;
-  if (AI_OPTIONS.includes(v.ai!)) s.ai = v.ai!;
-  if (LAP_OPTIONS.includes(v.laps!)) s.laps = v.laps!;
 }
 function card(act: string, title: string, sub: string, cls = ''): string {
   const disabled = cls === 'disabled' ? ' disabled aria-disabled="true"' : '';
