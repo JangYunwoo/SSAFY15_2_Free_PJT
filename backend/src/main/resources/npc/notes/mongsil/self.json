@@ -57,7 +57,8 @@
     {"text": "목장에서 풀 뜯던 시절이 있었지요. 바람이 참 좋았어요.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "mongsil.secret.1", "kind": "reply", "topic": "secret", "says": ["비밀 알려 주세요"], "keys": ["비밀"], "replies": [
-    {"text": "비밀이요? 사실 저도 가끔 장부 계산을 두 번 틀려요.", "emotion": "happy"}
+    {"text": "비밀이요? 사실 저도 가끔 장부 계산을 두 번 틀려요.", "emotion": "happy"},
+    {"text": "남편이 쓰던 장부 맨 뒷장에 저한테 쓴 편지가 있어요. 아직 끝까지 못 읽었어요, 손님한테만 하는 얘기예요.", "emotion": "sad", "when": {"bond": ["friend", "close"]}}
   ], "polish": "allow"},
   {"id": "mongsil.lie.1", "kind": "reply", "topic": "lie", "says": ["거짓말하지 마요"], "keys": ["거짓말", "뻥"], "replies": [
     {"text": "제가요? 삼십 년 장사하면서 손님한테 거짓말한 적 없어요.", "emotion": "neutral"}

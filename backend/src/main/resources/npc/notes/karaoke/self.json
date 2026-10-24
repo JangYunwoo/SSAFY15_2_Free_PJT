@@ -54,7 +54,8 @@
   {"id": "karaoke.secret.1", "topic": "secret", "replies": [
     {"text": "사실 고음 올릴 때 눈 감고 해, 무서워서.", "emotion": "neutral"},
     {"text": "탕탕 노래 사실 나쁘지 않아. 본인한텐 비밀이다냥.", "emotion": "happy"},
-    {"text": "너한테만 말할게. 광화문에서 공연하는 게 꿈인데, 아직 무서워서 아무한테도 말 못 했어.", "emotion": "sad", "when": {"bond": ["close"]}}
+    {"text": "너한테만 말할게. 광화문에서 공연하는 게 꿈인데, 아직 무서워서 아무한테도 말 못 했어.", "emotion": "sad", "when": {"bond": ["close"]}},
+    {"text": "사실 무대 오르기 전엔 가게 뒤에서 한참 숨 고르고 나와. 다들 내가 하나도 안 떠는 줄 알지냥.", "emotion": "sad", "when": {"bond": ["friend", "close"]}}
   ]},
   {"id": "karaoke.stage_fear.1", "kind": "reply", "topic": "stage_fear", "says": ["무대 무서워?", "광화문에서 공연해 봐"], "keys": ["무대", "공연해", "광화문에서"], "replies": [
     {"text": "큰 무대는 생각만 해도 꼬리가 떨려. 언젠간 할 거야, 언젠간.", "emotion": "scared"},

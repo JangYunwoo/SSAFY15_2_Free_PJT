@@ -46,7 +46,7 @@ export const MONGSIL = {
 export const LLM_NPCS = [RANGI, MONGSIL];
 
 // 대화창 늘 있는 버튼 줄 · 버튼 미리 상태 (회색 · 풀리는 시각 · 약속 잡기) — npcButtons.js (설계 14-2 9단계)
-export { NPC_ROW, npcRow, npcHint, statusStale, MODE_DOT } from './npcButtons.js';
+export { NPC_ROW, npcRow, npcHint, statusStale, MODE_DOT, npcRequestChip, requestHint, requestToast, AI_NOTICE, firstAiNotice } from './npcButtons.js';
 // [같이 가자 ▸] 목록: 서버 NpcPersonas.PLACES 와 같은 명소 id (이름은 지도 명소에서)
 export const NPC_PLACES = ['gyeongbok', 'sungnyemun', 'myeongdong', 'dongnimmun', 'bugak', 'heunginjimun', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
 // [같이 놀자 ▸] 목록: 서버 NpcIntent.GAMES 와 같은 놀이 id
@@ -243,6 +243,36 @@ export class NpcTalk {
       return { ok: false, speech: this.def.stuck, emotion: 'neutral', end: action === 'end' };
     } finally {
       this.busy = false;
+    }
+  }
+
+  // [🙋 부탁 있어?] (설계 14-2 11단계) → { state, speech, emotion, label, bells, coinBalance, gift }. 벨은 서버가 정함
+  async request() {
+    if (this.busy) return null;
+    gaEvent('npc_action', { npc_code: this.def.code, action: 'request', place: '' });
+    if (!this.member()) return { state: 'none', speech: this.def.guest, emotion: 'sad' };
+    this.busy = true;
+    try {
+      return await npcApi.request(this.def.code);
+    } catch (e) {
+      if (e?.code === 'RATE_LIMITED') return { state: 'none', speech: this.def.busy, emotion: 'sad' };
+      console.warn('NPC 부탁 실패', e?.code || e);
+      return { state: 'none', speech: this.def.stuck, emotion: 'neutral' };
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  // [🚩 신고] 주민 대답 하나 (설계 14-2 11단계) → true 면 저장됨. reply: { speech, mode, note }
+  async report(reply, reason = '') {
+    if (!this.member() || !reply?.speech) return false;
+    gaEvent('npc_action', { npc_code: this.def.code, action: 'report', place: '' });
+    try {
+      await npcApi.report(this.def.code, { speech: reply.speech.slice(0, 200), mode: reply.mode === 'rest' ? 'rest' : 'talk', note: reply.note || null, reason: reason || null });
+      return true;
+    } catch (e) {
+      console.warn('NPC 신고 실패', e?.code || e);
+      return false;
     }
   }
 

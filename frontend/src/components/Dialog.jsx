@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MODE_DOT } from '../game/npcButtons.js';
+import { MODE_DOT, AI_NOTICE } from '../game/npcButtons.js';
 
 // 원래 서울섬 말풍선 + 이름표, 미니게임 주민은 마지막에 "할래? / 다음에" 고르기 (퀘스트는 choices 로 문구를 바꿈)
 // 주민이 된 미니게임 주인은 [할래! · 이야기하기 · 다음에] (keys 로 무엇을 골랐는지 알림, 설계 npc-life-companion 8단계)
@@ -7,6 +7,7 @@ import { MODE_DOT } from '../game/npcButtons.js';
 // 🎤 를 누르면 말로 걸기 (다시 누르면 보냄) · 🔊 는 NPC 목소리 켜고 끄기
 // LLM NPC 행동은 버튼뿐 (말로는 안 움직임): 대답 위에 뜨는 제안 버튼 + 입력칸 위 늘 있는 버튼 줄 (▸ 는 목록을 펼침)
 // 늘 있는 버튼은 자리가 그대로: 지금 안 되면 회색 + 줄 아래 이유 한 줄 · 이름 옆 작은 점은 수다(대화 모드) · 조용(쉬는 모드) (설계 npc-life-companion 14-2 9단계)
+// 11단계: [🙋 부탁 있어?] 단추 · 받은 부탁 한 줄 · 주민 대답 [🚩 신고] · 이름표 오른쪽 회색 `AI 대사` (캐릭터 밖 고지, 문구 초안)
 export default function Dialog({ engine, dialog }) {
   return (
     <div id="dialog">
@@ -14,6 +15,7 @@ export default function Dialog({ engine, dialog }) {
         {dialog.npcMode && MODE_DOT[dialog.npcMode] && (
           <i className={`mode-dot ${dialog.npcMode}`} title={MODE_DOT[dialog.npcMode].title}>{MODE_DOT[dialog.npcMode].label}</i>
         )}
+        {dialog.ai && <i className="ai-tag" title={AI_NOTICE}>AI 대사</i>}
       </span>
       <button type="button" id="dialogText" onClick={() => engine.interact()}>{dialog.text}</button>
       {dialog.ask && (
@@ -52,7 +54,9 @@ function TalkInput({ engine, dialog }) {
     <div id="dialogTalk">
       {dialog.heard && <p className="heard"><b>나</b>{dialog.heard}</p>}
       {dialog.npc && <NpcRow engine={engine} npc={dialog.npc} />}
-      <p className="talk-note">{dialog.name.split(' ')[0]}의 대답은 근처 주민에게도 말풍선으로 보여요 (내가 한 말은 안 보여요)</p>
+      <p className="talk-note">{dialog.name.split(' ')[0]}의 대답은 근처 주민에게도 말풍선으로 보여요 (내가 한 말은 안 보여요)
+        {dialog.report && <button type="button" className="link-btn npc-report" title="이상한 대사를 운영팀에 알려요" onMouseDown={(e) => e.preventDefault()} onClick={() => engine.npcReport()}>🚩 신고</button>}
+      </p>
       <div className="chat-input pill">
         <input ref={inputRef} type="text" maxLength={80} autoComplete="off" spellCheck={false} disabled={dialog.thinking || dialog.listening}
           placeholder={dialog.listening ? '듣고 있어요… 다 말하면 🎤 를 다시 눌러 주세요' : dialog.thinking ? `${dialog.name}가 생각하는 중…` : `${dialog.name}에게 말하기 (Enter 보내기 · Esc 닫기)`}
@@ -81,12 +85,16 @@ function NpcRow({ engine, npc }) {
         </div>
       )}
       <div className="npc-row">
+        {npc.request && (
+          <button type="button" className="chip npc-ask" onMouseDown={(e) => e.preventDefault()} onClick={() => engine.npcButton(npc.request)}>{npc.request.label}</button>
+        )}
         {npc.row.map((b) => (
           <button key={b.action} type="button" className={`chip${npc.open === b.action ? ' on' : ''}${b.disabled ? ' off' : ''}`} aria-expanded={b.label.endsWith('▸') ? npc.open === b.action : undefined}
             aria-disabled={b.disabled || undefined} onMouseDown={(e) => e.preventDefault()} onClick={() => engine.npcButton(b)}>{b.label}</button>
         ))}
       </div>
       {npc.hint && <p className="npc-hint">{npc.hint}</p>}
+      {npc.ask && <p className="npc-hint npc-ask-line">{npc.ask}</p>}
     </>
   );
 }

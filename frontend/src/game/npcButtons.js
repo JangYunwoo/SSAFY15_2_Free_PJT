@@ -55,3 +55,44 @@ export const statusStale = (status, now = Date.now()) => !!status
 
 // 이름 옆 작은 상태 점 (설계 14-2 9단계): talk 수다(대화 모드) · rest 조용(쉬는 모드)
 export const MODE_DOT = { talk: { label: '수다', title: '수다 — 이야기를 길게 나눠요' }, rest: { label: '조용', title: '조용 — 오늘은 짧게만 대답해요' } };
+
+// ---- 다시 올 이유 · 품질 보기 (설계 14-2 11단계) ----
+
+// [부탁 있어?] 단추: 서버 status.request { state: new | open | ready | done | gift, kind, label, item } → { action: 'request', label }
+//  했음(ready) → [✅ 부탁 다 했어!] · 가져다주기 → [🎁 상추 건네기] · 그 밖 → [🙋 부탁 있어?] (선물이 기다려도 같은 단추 — 눌러 보면 앎)
+export function npcRequestChip(request) {
+  if (request?.state === 'ready') return { action: 'request', label: '✅ 부탁 다 했어!' };
+  if (request?.state === 'open' && request.kind === 'deliver') return { action: 'request', label: `🎁 ${request.item || '부탁한 것'} 건네기` };
+  return { action: 'request', label: '🙋 부탁 있어?' };
+}
+
+// 버튼 줄 아래 부탁 한 줄 (캐릭터 밖 안내): 받은 부탁 · 했으면 알리라고
+export function requestHint(request) {
+  if (!request?.label || (request.state !== 'open' && request.state !== 'ready')) return '';
+  return request.state === 'ready' ? `📝 ${request.label} — 했어요! 알려 주면 끝` : `📝 부탁: ${request.label}`;
+}
+
+// [부탁 있어?] 대답 → 토스트 한 줄 (없으면 빈 문자열). 벨 · 아이템은 서버가 정한 그대로
+export function requestToast(r) {
+  if (r?.state === 'done') return r.bells > 0 ? `🙋 부탁 끝! +${r.bells}벨 · 친밀도가 올랐어요` : '🙋 부탁 끝! 친밀도가 올랐어요 (오늘 받을 벨은 다 받았어요)';
+  if (r?.state === 'gift') return `${r.label || '🎁 선물'}을(를) 받았어요 — 집 꾸미기에서 놓을 수 있어요`;
+  if (r?.state === 'asked' && r.label) return `📝 새 부탁: ${r.label}${r.bells ? ` (${r.bells}벨)` : ''}`;
+  return '';
+}
+
+// 캐릭터 밖 AI 고지 (설계 7-2 · 17장 6번 — 최종 문구 미정, 초안). 대화창 안이 아니라 토스트 · 설정에만 둔다
+export const AI_NOTICE = '섬 주민의 대사는 생성형 AI 로 만들어져요. 사실과 다를 수 있어요.';
+export const AI_NOTICE_KEY = 'seoulisland.npcAiNotice.v1';
+
+// 처음 LLM 주민 대화창을 열 때 한 번만 (브라우저에 남김, 저장이 막히면 탭마다 한 번). storage 는 시험용
+let shownThisTab = false;
+export function firstAiNotice(storage = globalThis.localStorage) {
+  if (shownThisTab) return false;
+  shownThisTab = true;
+  try {
+    if (storage?.getItem(AI_NOTICE_KEY)) return false;
+    storage?.setItem(AI_NOTICE_KEY, '1');
+  } catch { /* 저장이 막힌 브라우저: 이번 탭에서 한 번 */ }
+  return true;
+}
+export const resetAiNoticeForTest = () => { shownThisTab = false; };

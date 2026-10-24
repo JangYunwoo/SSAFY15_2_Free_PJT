@@ -39,7 +39,8 @@
     {"text": "흐릿해. 광장 아주머니들이 번갈아 가며 밥 먹여 준 것만 또렷해.", "emotion": "sad"}
   ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
   {"id": "rangi.secret.1", "kind": "reply", "topic": "secret", "says": ["비밀 하나 알려 줘", "비밀 알려 줘"], "keys": ["비밀"], "replies": [
-    {"text": "비밀? …사실 나 아직도 천둥 치면 몽실 사장네로 도망가.", "emotion": "surprised"}
+    {"text": "비밀? …사실 나 아직도 천둥 치면 몽실 사장네로 도망가.", "emotion": "surprised"},
+    {"text": "사실 내가 발견된 경복궁 담장 밑에 내 이름을 새겨 둔 돌이 있어. 너한테만 말하는 거야.", "emotion": "sad", "when": {"bond": ["friend", "close"]}}
   ], "polish": "allow", "ex": {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
   {"id": "rangi.dream.2", "reveals": ["rangi.dream"], "kind": "reply", "topic": "dream", "says": ["나중에 뭐 하고 싶어?"], "keys": ["나중에뭐", "하고싶어", "앞으로"], "replies": [
     {"text": "지금처럼 광장 지키고 싶어. 대신 다들 나를 믿고 맡길 만큼 든든해지고 싶어.", "emotion": "neutral"}
