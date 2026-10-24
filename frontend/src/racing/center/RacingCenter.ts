@@ -1,5 +1,6 @@
 import '../racing.css'; // .racing-root 전체 화면 레이어 (세션을 아직 안 불렀어도 센터가 쓰므로 여기서도)
 import './center.css';
+import type * as THREE from 'three';
 import type { RaceResult, RacingSession } from '../core/RacingSession';
 import { QUALITY_OPTIONS, readTier, saveTier, type QualityTier } from '../performance/Quality';
 import { CARS, type CarDefinition } from '../vehicle/cars';
@@ -112,7 +113,11 @@ export interface DrawnPick {
   name: string;
   livery: Livery | null;
   shape: DrawnShape | null;
+  /** 섬과 같은 그린 탈것 3D 모델 (drawing3d, 못 불러오면 null → 색 · 무늬만). */
+  model?: DrawnModel | null;
 }
+/** drawing3d 모델 (mesh · parts …): 레이싱은 mountBody 로 몸통만 복제해 쓴다. */
+type DrawnModel = { mesh: unknown; kept?: boolean };
 interface DrawnItem { id: string; name: string; colors: string[] }
 
 /** 뒤로(Esc) 한 단계: 로딩 · 레이스는 직접 처리. */
@@ -375,6 +380,7 @@ export class RacingCenter {
     this.loadToken++;
     void this.leaveRoom(true);
     this.endSession();
+    this.dropDrawnModel();
     window.removeEventListener('keydown', this.onKeyDown);
     this.root.remove();
   }
@@ -629,9 +635,17 @@ export class RacingCenter {
     if (!this.closed && this.screen === 'garage') this.show('garage');
   }
 
+  /** 고른 그린 차 3D 모델을 버림 (다른 외형 · 센터 닫기). */
+  private dropDrawnModel(): void {
+    const m = this.selection.drawn?.model;
+    if (m) void disposeDrawn(m);
+    if (this.selection.drawn) this.selection.drawn.model = null;
+  }
+
   private async pickLook(id: string): Promise<void> {
     const s = this.selection;
     if (id === 'default') {
+      this.dropDrawnModel();
       s.drawn = null;
     } else {
       try {
@@ -640,7 +654,11 @@ export class RacingCenter {
         // 6b: 색 · 무늬 + 옆면 그림(실루엣)을 티어 틀 옆면에
         const livery = liveryFromLook(v.look, regionAreas(v.mesh?.paint?.labels));
         const art = drawnArtFromSaved(v as Parameters<typeof drawnArtFromSaved>[0]);
-        s.drawn = { id: v.id, name: v.name || '내 그림 차', livery: livery && art ? { ...livery, art } : livery, shape: shapeOfMesh(v.mesh) };
+        // 그린 차 모양 그대로 타기: 섬과 같은 3D 모델 (못 만들면 예전처럼 색 · 무늬만 클래스 틀에)
+        const model = await import('../../vehicle/drawing3d/savedModel.js').then((m) => m.loadSavedModel(v)).then((r) => r.model as DrawnModel).catch(() => null);
+        if (this.closed) { if (model) void disposeDrawn(model); return; }
+        this.dropDrawnModel();
+        s.drawn = { id: v.id, name: v.name || '내 그림 차', livery: livery && art ? { ...livery, art } : livery, shape: shapeOfMesh(v.mesh), model };
       } catch {
         return;
       }
@@ -686,7 +704,7 @@ export class RacingCenter {
     const why = this.garageWhy.length ? ` — ${this.garageWhy.join(' · ')}` : s.drawn ? ' — 모양 규칙에 맞는 게 없어 균형' : '';
     return `<h2>티어</h2><div class="rc-chips">${TIERS.map((t) => chip(`gtier:${t.id}`, `<i class="rc-swatch" style="background:${t.color}"></i>${t.name}`, t.id === s.tier)).join('')}</div>
       <h2>외형</h2><div class="rc-grid">${looks}</div>${listNote ? `<p class="rc-note">${listNote}</p>` : ''}
-      <p class="rc-note">모양 · 크기 · 무게는 티어 차체 틀 그대로, 그림의 색 · 무늬만 입혀요.</p>
+      <p class="rc-note">내가 그린 차 모양 그대로 달려요. 성능은 그린 모양으로 추천(아래에서 바꿀 수 있어요) · 부딪히는 크기 · 무게는 클래스 기본.</p>
       <h2>스탯 (합계 ${total} · 한 스탯 ${min}~${max})</h2>${bars}
       <p class="rc-note">${build?.source === 'manual' ? '직접 조정한 분배' : '추천 분배'}${why} · 끝까지 올려도 ±8% 라 실력이 더 커요. 이 티어 × 이 차에 저장돼요.</p>
       <div class="rc-actions"><button type="button" class="rc-secondary" data-act="recommend">추천대로</button>${this.garageReturn === 'car' ? next('settings') : '<button type="button" class="rc-start" data-act="go-mode">혼자 하기 ▶</button>'}</div>`;
@@ -732,6 +750,7 @@ export class RacingCenter {
         assist: findTier(s.tier).assistOptional ? DIAMOND_ASSISTS.find((a) => a.id === s.diamondAssist)?.assist : undefined,
         stats,
         livery: s.goldLivery && s.tier === 'diamond' && this.hasGoldLivery() ? GOLD_LIVERY : s.drawn?.livery ?? null,
+        drawnBody: drawnBodyOf(s.drawn?.model ?? null, await mountBodyFn()),
         ai,
         laps,
         items: s.mode === 'arcade',
@@ -1281,6 +1300,18 @@ function newSeed(): number {
   return 100000 + Math.floor(Math.random() * 900000);
 }
 
+/** drawing3d 는 섬 쪽 JS (레이싱 청크와 따로): 쓸 때만 불러온다. */
+async function mountBodyFn(): Promise<(model: DrawnModel) => THREE.Object3D> {
+  const m = await import('../../vehicle/drawing3d/chassis.js');
+  return (model) => m.mountBody(model) as THREE.Object3D;
+}
+function drawnBodyOf(model: DrawnModel | null, mount: (model: DrawnModel) => THREE.Object3D): (() => THREE.Object3D) | null {
+  return model ? () => mount(model) : null;
+}
+async function disposeDrawn(model: DrawnModel): Promise<void> {
+  const { disposeModel } = await import('../../vehicle/drawing3d/generate.js');
+  disposeModel(model);
+}
 function card(act: string, title: string, sub: string, cls = ''): string {
   const disabled = cls === 'disabled' ? ' disabled aria-disabled="true"' : '';
   return `<button type="button" class="rc-card ${cls}"${act ? ` data-act="${act}"` : ''}${disabled}><strong>${title}</strong><span>${sub}</span></button>`;

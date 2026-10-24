@@ -60,6 +60,8 @@ export interface RacingSessionOptions {
   stats?: Stats | null;
   /** 내 차 색 · 무늬 (그린 차에서). */
   livery?: Livery | null;
+  /** 내가 그린 차 몸통 (있으면 틀 대신 이 모양으로, 부를 때마다 새 복제). */
+  drawnBody?: (() => THREE.Object3D) | null;
   /** AI 상대 수 (0 = 혼자 연습). */
   ai?: number;
   laps?: number;
@@ -364,7 +366,7 @@ export class RacingSession {
   /** Loads the circuit, physics WASM and car model, then builds the session (not started yet). */
   static async create(container: HTMLElement, opts: RacingSessionOptions): Promise<RacingSession> {
     const entry = findTrack(opts.trackId);
-    const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery);
+    const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery, opts.drawnBody);
     const [layout, physics] = await Promise.all([
       entry.load(),
       PhysicsWorld.create(PHYSICS_DT),
