@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, canvasTexture, waterTexture, plankTexture, signTexture, GROUND, groundDetail, DETAIL_SPAN } from './textures.js';
 import { toonMat, rbox, soft, basic, blobShadow, stylize, U } from './toon.js';
 import { Avatar, npcLook } from './character.js';
-import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, ACTOR, W as wide, WXZ, WORLD_SCALE, nearLandmark, onGangwonIsland } from './seoulMap.js';
+import { SeoulMap, LANDMARKS, T, WK, ZN, EX, NX, NZ, HX, HZ, GU, PERSON, W as wide, WXZ, WORLD_SCALE, nearLandmark, onGangwonIsland } from './seoulMap.js';
 import { warpZ } from './mapConst.js';
 import { buildTrees, buildBridges, vcMat, treeGeometry } from './city.js';
 import { flowerGeometries, lampGeometries } from './nature.js';
@@ -869,14 +869,14 @@ export class World {
     const r = this.r;
     const coop = this.coop || { x: 0, z: 0 };
     for (let i = 0; i < 5; i++) {
-      const c = makeChicken(); c.scale.setScalar(ACTOR); // 주민과 같은 비율
+      const c = makeChicken(); c.scale.setScalar(PERSON); // 주민과 같은 비율
       c.position.set(coop.x - 2 + r() * 4, 0, coop.z + 0.5 + r() * 1.5);
       c.userData.target = c.position.clone(); c.userData.home = c.position.clone(); c.userData.wait = r() * 2;
       this.scene.add(c); this.animals.push(c);
     }
     for (const [hx, hz, n] of [[...nearLandmark('gwanghwamun', -0.6, -3.2), 6], [...WXZ([1.2, 9]), 4], [...nearLandmark('gangnamstn', 32.4, 51.4), 4], [...nearLandmark('assembly', -33.6, 25.8), 4]]) {
       for (let i = 0; i < n; i++) {
-        const p = makePigeon(); p.scale.setScalar(ACTOR);
+        const p = makePigeon(); p.scale.setScalar(PERSON);
         p.position.set(hx + (r() - 0.5) * 2, 0, hz + (r() - 0.5) * 2);
         if (!this.canWalk(p.position.x, p.position.z, 0.2)) continue;
         p.userData = { ...p.userData, target: p.position.clone(), home: new THREE.Vector3(hx, 0, hz), wait: r() * 2, fly: 0 };
@@ -886,7 +886,7 @@ export class World {
     // 냥시장 (고양이 시장님, 광화문광장)
     const catAv = new Avatar(npcLook({ type: 'cat', fur: '#f0a040', accent: '#fff4e0', shirt: '#7bc8f6', pants: '#4a6fa5' }), { height: 1.7 }); // 내 캐릭터와 같은 키
     const cat = catAv.root;
-    cat.scale.setScalar(ACTOR); // 주민들과 같은 비율
+    cat.scale.setScalar(PERSON); // 주민들과 같은 비율
     cat.userData.avatar = catAv;
     cat.position.set(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', -1.1, -3.4)));
     cat.userData.home = cat.position.clone(); cat.userData.target = cat.position.clone(); cat.userData.wait = 1;
@@ -969,7 +969,7 @@ export class World {
     this.waterTex.offset.x = (t * 0.018) % 1;
     if (playerPos && camera) {
       U.stOn.value = 1;
-      U.stP.value.set(playerPos.x, playerPos.y + 0.9 * ACTOR, playerPos.z);
+      U.stP.value.set(playerPos.x, playerPos.y + 0.9 * PERSON, playerPos.z);
       U.stC.value.copy(camera.position);
     } else U.stOn.value = 0;
     // 멀리 있는 나무 구역은 안 그림 (휘는 지평선 때문에 자동 컬링 대신 거리로)

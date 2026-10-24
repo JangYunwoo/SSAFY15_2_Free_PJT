@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { Avatar } from './character.js';
 import { makeTaxiBoat } from './watertaxi.js';
-import { ACTOR } from './seoulMap.js';
+import { ACTOR, PERSON } from './seoulMap.js';
 import { U } from './toon.js';
 import { ui } from './ui.js';
 import { ModelCache, RemoteCar, lerpCar } from './remoteCars.js';
@@ -101,7 +101,7 @@ export class Others {
   makeAvatar(look) {
     const av = new Avatar(look, { height: 1.7 });
     av.root.visible = false;
-    av.root.scale.setScalar(ACTOR); // 내 캐릭터와 같은 크기
+    av.root.scale.setScalar(PERSON); // 내 캐릭터와 같은 크기
     this.world.scene.add(av.root);
     return av;
   }
@@ -172,7 +172,7 @@ export class Others {
       const s = this.sample(r, now), root = r.av.root;
       r.carNow = s?.c ?? null;
       if (root.parent !== scene) scene.add(root);
-      root.scale.setScalar(space ? 1 : ACTOR);
+      root.scale.setScalar(space ? 1 : r.place === 'boat' ? ACTOR : PERSON); // 수상택시 안은 지붕 아래로 (내 캐릭터와 같게)
       const onIsland = space ? r.place === `space:${space}` : sameRaceSpace(me?.place, r.place) ?? SEEN_ON_ISLAND.has(r.place);
       if (s) root.position.set(s.x, s.y, s.z);
       const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
@@ -237,7 +237,7 @@ export class Others {
     const showBubble = visible && talking && d < BUBBLE_FAR;
     if (!showName && !showBubble) { tag.el.style.display = 'none'; return; }
     // 휘는 지평선 셰이더와 같은 계산 (toon.js: mvPosition.y -= z² · uCurve)
-    v3.set(pos.x, pos.y + 2.0 * (inside ? 1 : ACTOR), pos.z).applyMatrix4(camera.matrixWorldInverse);
+    v3.set(pos.x, pos.y + 2.0 * (inside ? 1 : PERSON), pos.z).applyMatrix4(camera.matrixWorldInverse);
     if (v3.z > -0.5) { tag.el.style.display = 'none'; return; }
     if (!inside) v3.y -= v3.z * v3.z * U.uCurve.value;
     v3.applyMatrix4(camera.projectionMatrix);

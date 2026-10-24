@@ -79,7 +79,7 @@ import { chooseVehicle, findWorld } from '../api/vehicleApi.js';
 import { saveJob } from '../api/generationApi.js';
 import { MarketAppearance } from './marketAppearance.js';
 import { canTradeHere, MARKET_SHOPS } from './marketShop.js';
-import { ACTOR, HX, HZ, WORLD_SCALE } from './seoulMap.js';
+import { ACTOR, PERSON, HX, HZ, WORLD_SCALE } from './seoulMap.js';
 import { buildPropertyBuildings } from './propertyBuildings.js';
 import { Housing } from './housing.js';
 import { Lottery } from './lottery.js';
@@ -555,7 +555,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     avatar = new Avatar(mode === 'make' ? makeLook : look, { height: 1.7 });
     player = avatar.root;
     player.position.copy(pos); player.rotation.y = ry;
-    if (mode !== 'make') player.scale.setScalar(ACTOR); // 섬 위에선 맵이 커 보이게 작게
+    if (mode !== 'make') player.scale.setScalar(PERSON); // 섬 위 몸 크기 (updateWorld 가 탈것에 맞춰 바꿈)
     (mode === 'make' ? stage.scene : world.scene).add(player);
     if (mode === 'make') makePop = 1;
     if (mode !== 'make') marketAppearance.render();
@@ -579,7 +579,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const flat = m === 'mini' || m === 'interior' || m === 'make'; // 섬 밖 장면은 지평선이 안 휨
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
-    U.stR.value = m === 'interior' ? 1 : ACTOR; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
+    U.stR.value = m === 'interior' ? 1 : PERSON; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
     // 1인칭은 오가며 이어짐: 섬 → 건물, 로비 → 복도, 건물 → 섬 (ui.firstPerson = 지금 보고 있는 곳의 1인칭)
     //  건물 안 카메라는 캐릭터 뒤에서 시작 · 섬 카메라 각도·거리는 들어가기 전 그대로
     if (m === 'interior') { interior?.view?.start({ fp: !!ui.get().firstPerson }); ui.set({ roomView: interior?.view ? { overview: false } : null }); showViewTip(); } // roomView: 모바일 시점 버튼
@@ -769,7 +769,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (e.target !== canvas) return;
     if (mode === 'world') {
       const on = fpOn(); // 탈것에선 1인칭을 켜 둔 채라도 휠은 3인칭 확대·축소
-      const v = wheelView({ fp: on, dist: cam.dist, push: cam.push }, e.deltaY, { min: 7 * ACTOR, max: 28, step: 0.01 * ACTOR });
+      const v = wheelView({ fp: on, dist: cam.dist, push: cam.push }, e.deltaY, { min: 7 * PERSON, max: 28, step: 0.01 * PERSON });
       cam.dist = v.dist; cam.push = v.push;
       if (v.fp !== on) setFirstPerson(v.fp);
     }
@@ -1557,7 +1557,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
 
   // ---------- 카메라 (원래 서울섬: 뒤 위에서 내려다봄) ----------
-  const CAM_DIST = 14 * ACTOR;
+  const CAM_DIST = 14 * PERSON;
   //  fp: 1인칭을 켰는지 · look: 1인칭 위아래 · fpT: 3인칭(0)↔1인칭(1) 넘어가는 정도 · push: 휠을 끝까지 당긴 뒤 더 굴린 양
   const cam = { yaw: 0, pitch: 0.55, dist: CAM_DIST, target: new THREE.Vector3(), fp: false, look: FP_LOOK.start, fpT: 0, push: 0 };
   // 1인칭은 걸을 때만 (탈것·옷장에선 3인칭으로 비켜 줌)
@@ -1566,12 +1566,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function placeCamera(dt = Infinity) {
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, cam.target.z + Math.cos(cam.yaw) * cp * cam.dist);
-    _fpLook.set(cam.target.x, cam.target.y + 0.4 * ACTOR, cam.target.z);
+    _fpLook.set(cam.target.x, cam.target.y + 0.4 * PERSON, cam.target.z);
     const want = fpOn() ? 1 : 0;
     cam.fpT += (want - cam.fpT) * (1 - Math.exp(-dt * 9));
     if (Math.abs(want - cam.fpT) < 0.01) cam.fpT = want;
     if (cam.fpT > 0) {
-      const k = cam.fpT * cam.fpT * (3 - 2 * cam.fpT), e = fpEye(player.position, cam.yaw, cam.look, ACTOR);
+      const k = cam.fpT * cam.fpT * (3 - 2 * cam.fpT), e = fpEye(player.position, cam.yaw, cam.look, PERSON);
       camera.position.lerp(_fpPos.set(e.x, e.y, e.z), k);
       _fpLook.lerp(_fpPos.set(e.lx, e.ly, e.lz), k);
     }
@@ -1582,7 +1582,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function setFirstPerson(on) {
     cam.fp = on; cam.push = 0;
-    if (on) { cam.look = FP_LOOK.start; cam.dist = 7 * ACTOR; }
+    if (on) { cam.look = FP_LOOK.start; cam.dist = 7 * PERSON; }
     ui.set({ firstPerson: on });
   }
   function toggleFirstPerson() {
@@ -1613,20 +1613,20 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const touch = coarsePointer();
     toast(v.overview ? `방 전체 보기 · ${touch ? '🏠 버튼' : 'C'}로 따라가기` : (touch ? '따라가기 시점 · 화면을 끌어 돌려요' : '따라가기 시점 · 드래그로 돌리고 휠로 당겨요'));
   }
-  function snapCamera() { cam.target.set(player.position.x, player.position.y + ACTOR, player.position.z); placeCamera(); }
+  function snapCamera() { cam.target.set(player.position.x, player.position.y + PERSON, player.position.z); placeCamera(); }
   // 👕 섬 위에서 옷장을 열면 내 주민을 정면에서 크게 (얼굴 탭이면 얼굴로) — 집 안 거울 시점과 같은 계산
   //  옷장 창이 덮지 않는 빈 곳 가운데에 온몸(또는 머리)이 빈 곳의 65% 크기로. 드래그하면 주민 둘레를 돎
   const wardrobeCam = { on: false, pos: new THREE.Vector3(), look: new THREE.Vector3() };
   const _wPos = new THREE.Vector3(), _wLook = new THREE.Vector3();
   function placeWardrobeCamera(dt, zoom) {
     const p = player.position, a = freeArea(), face = zoom === 'face', asp = camera.aspect;
-    const size = (face ? 1.2 : 2.1) * ACTOR, focusY = (face ? 1.45 : 0.95) * ACTOR, fill = 0.65;
+    const size = (face ? 1.2 : 2.1) * PERSON, focusY = (face ? 1.45 : 0.95) * PERSON, fill = 0.65;
     const half = Math.max(size / (fill * a.h), size / (fill * a.w * asp)) / 2; // 화면 절반 높이
     const d = half / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), side = -a.x * half * asp; // 화면 오른쪽 = (cy, 0, -sy)
     _wLook.set(p.x + cy * side, p.y + focusY - a.y * half, p.z - sy * side);
     _wPos.set(_wLook.x + sy * d, _wLook.y + d * 0.12, _wLook.z + cy * d);
-    if (!wardrobeCam.on) { wardrobeCam.on = true; wardrobeCam.pos.copy(camera.position); wardrobeCam.look.set(cam.target.x, cam.target.y + 0.4 * ACTOR, cam.target.z); }
+    if (!wardrobeCam.on) { wardrobeCam.on = true; wardrobeCam.pos.copy(camera.position); wardrobeCam.look.set(cam.target.x, cam.target.y + 0.4 * PERSON, cam.target.z); }
     const k = 1 - Math.exp(-dt * 6);
     wardrobeCam.pos.lerp(_wPos, k); wardrobeCam.look.lerp(_wLook, k);
     camera.position.copy(wardrobeCam.pos); camera.lookAt(wardrobeCam.look);
@@ -1723,7 +1723,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.6, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff8fa3', transparent: true, opacity: 0.9, depthWrite: false }));
   marker.visible = false; marker.renderOrder = 2; world.scene.add(marker);
 
-  function jump() { if (airborne) return; airborne = true; vy = 8.2 * ACTOR; sfx.jump(); }
+  function jump() { if (airborne) return; airborne = true; vy = 8.2 * PERSON; sfx.jump(); }
 
   let zoneT = 0;
   function updateTrain(dt, t) {
@@ -1744,7 +1744,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     motion = { moving: !!r.walking, run: false, air: false };
     avatar.animate(dt, t, { moving: r.walking, yaw });
     world.update(dt, t, player.position, camera);
-    cam.target.lerp(_camGoal.set(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
+    cam.target.lerp(_camGoal.set(player.position.x, player.position.y + PERSON, player.position.z), 1 - Math.exp(-dt * 6));
     placeCamera(dt);
     player.visible = cam.fpT < 0.5; avatar.setFirstPerson(false); // 걷다 1인칭으로 숨긴 머리를 되돌림
     ui.set({ prompt: null });
@@ -1756,6 +1756,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   function updateWorld(dt, t) {
     if (ui.get().exitConfirm) return;
+    player.scale.setScalar(trainRide || taxi.riding ? ACTOR : PERSON); // 트램·수상택시 안에선 지붕 아래로 들어가게 차 크기로
     if (trainRide) { updateTrain(dt, t); return; }
     const mv = _mv.set(0, 0, 0);
     let autoStep = false;
@@ -1824,7 +1825,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!taxi.riding && !car.driving) {
       const gy = world.walkY ? world.walkY(player.position.x, player.position.z, player.position.y) : world.groundY(player.position.x, player.position.z); // 고가 승강장·계단 위면 그 높이
       if (airborne) {
-        vy -= 26 * ACTOR * dt; player.position.y += vy * dt;
+        vy -= 26 * PERSON * dt; player.position.y += vy * dt;
         if (player.position.y <= gy) { player.position.y = gy; vy = 0; airborne = false; sfx.step(); }
       } else player.position.y = gy;
       player.visible = true;
@@ -1839,7 +1840,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     coop.update(dt, player.position);
     farm.update(dt, player.position);
 
-    cam.target.lerp(_camGoal.set(player.position.x, player.position.y + ACTOR, player.position.z), 1 - Math.exp(-dt * 6));
+    cam.target.lerp(_camGoal.set(player.position.x, player.position.y + PERSON, player.position.z), 1 - Math.exp(-dt * 6));
     if (dressing) { cam.fpT = 0; placeWardrobeCamera(dt, ui.get().shop.zoom); }
     else { wardrobeCam.on = false; placeCamera(dt); }
     avatar.setFirstPerson(cam.fpT >= 0.5); // 1인칭: 머리만 숨기고 몸·손은 보임 (이름표는 syncOthers 에서 숨김)
@@ -1896,7 +1897,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     sfx.open(); keys.clear();
     ui.set({ touring: true, prompt: null });
     const home = world.interactables.find((i) => i.kind === 'tour');
-    tour = new Tour(camera, home, { pos: camera.position.clone(), look: new THREE.Vector3(cam.target.x, cam.target.y + 0.4 * ACTOR, cam.target.z) });
+    tour = new Tour(camera, home, { pos: camera.position.clone(), look: new THREE.Vector3(cam.target.x, cam.target.y + 0.4 * PERSON, cam.target.z) });
     U.uCurve.value = WORLD_CURVE * 0.35;
   }
   async function endTour() {
