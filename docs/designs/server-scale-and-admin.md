@@ -260,7 +260,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## D. 미니게임 정리 (코드부터)
 
-### D-1. 공통 방 뼈대 `GameRoomHub`
+### D-1. 공통 방 뼈대 `RoomHub` (S7 에서 됨)
 
 - 서버 `game/room/` 에 공통 뼈대:
   - `RoomHub<R extends Room>`: 방 만들기 · 들어가기 · 나가기 · 다른 창 접속(4009) · **다시 붙기 20초** · 정원 · 방 수 상한
@@ -437,7 +437,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | **S4** ✅ | 관리자 ③: 플레이어 신고 + 채팅 증거 + 신고함 원클릭 제재 — **완료** (아래 S4 결과) | F-2 | S2 |
 | **S5** ✅ | 네트워크 ①: tick 스레드 · 세션별 보내기 + 거리로 거르기 — **완료** (아래 S5 결과) | B-1 · B-5 | S1 |
 | **S6** ✅ | 네트워크 ②: 바이너리 v2 양자화 + 바뀐 칸만 — **완료** (아래 S6 결과) | B-2 · B-3 | S5 |
-| **S7** | 미니게임 ①: 공통 방 뼈대 + RoomSocket, 축구부터 다섯 게임 | D-1 | S5 |
+| **S7** ✅ | 미니게임 ①: 공통 방 뼈대 + RoomSocket, 축구부터 다섯 게임 — **완료** (아래 S7 결과) | D-1 | S5 |
 | **S8** | 미니게임 ②: 배포 drain(인스턴스 경로) + 포커 · 룰렛 escrow | D-2 · D-3 | S7 |
 | **S9** | 미니게임 ③: 판 티켓 · 서버 코인 계산 · 하루 상한 · F1 교차 검증 | D-4 | S7 |
 | **S10** | AI 모델 양자화 평가 + 릴레이별 판 선택 | C | — |
@@ -534,6 +534,24 @@ S10 (언제든) ─────────────────────�
   `IslandSocketTest` 에 실제 소켓으로 v1 · v2 섞인 섬 · 프론트 `netWire.test.js` (같은 견본 · 왕복 · 빠진 칸 · pl · 번호 넘어감 · move). 부하 도구 `--proto v1|v2|mixed`.
 - 사람이 볼 것 (★): 두 브라우저로 걷기 · 뛰기 · 차 타기 · 가게 들어가기가 예전처럼 부드러운지, 한쪽만 `localStorage['seoulisland.proto']='1'` 로 v1 을 만들어도 서로 보이는지.
   문제가 있으면 서버 `ISLAND_PROTO_V2=false` 로 바로 끈다 (재시작만, 클라이언트는 그대로 JSON 으로 돌아감).
+
+**S7 결과 (2026-10-25, 로컬 숫자, MR !MRNUM)** — 자세히: [S7 전후](../perf/results/S7-2026-10-25.md)
+
+- 서버 `game/room/`: `RoomHub<R>` (방 · 소속 · 소켓 맵, 방 수 상한, 다른 창 4009, 다시 붙기 시간 · 지나면 `RoomGame.expired`, 나가기는 그 방일 때만, 정지 4403, tick 은 방마다 예외 격리 · 10초에 한 번 로그) ·
+  `RoomOutbox` (접속마다 보내기 줄 — 상태 칸은 최신 하나로 덮어쓰기, 사건 200개 넘으면 그 접속만 4008, 전송은 `RoomRuntime` 보내기 풀 `room-send`, 소켓 쓰기 제한 10초) ·
+  `RoomGame<R>` (게임은 `onInput` · `tick` · `snapshot` · `result` + 참가자 상태 몇 가지) · `RoomSocketHandler` (4401 · 4403 · JSON 만).
+  예전 `ConcurrentWebSocketSessionDecorator`(2초 · 버퍼)는 뺐다. tick 은 여전히 게임 서비스의 `@Scheduled(scheduler = gameTickScheduler)` 가 `hub.tick()` 을 부름 (S5 실행기).
+- 지표: `room.count{game}` · `room.players{game}` · `room.tick.errors{game}` 추가. **`room.tick.lag` 은 따로 만들지 않고 S0 의 `tick.lag{game}`(허브가 잼)를 그대로** 쓴다. 게임방도 `ws.sent.bytes{game}` · `ws.server.closed{game, reason=duplicate|banned|slow}` 가 쌓인다.
+- 옮긴 게임: **다섯 다** — 축구 → 오리배 → 서바이벌 → 카트 → 레이싱. 소켓 메시지 모양 · REST · 문구 · 결과 경로(`DuckboatResults` · 카트 `kart_room_results` · 레이싱 `racing_results` + RP)는 그대로.
+  다시 붙기 시간은 게임마다 예전 값(축구 · 서바이벌 30초, 오리배 JSON 20초 뒤 봇, 카트 · 레이싱 20초 뒤 완주 못 함) — 허브 기본은 20초.
+  레이싱은 상태 칸 둘(위치 묶음 `s` · 방 보기 `room`, 둘 다 최신 하나만, `s` 는 JSON 한 번만 만들어 모두에게).
+- 화면 `frontend/src/net/RoomSocket.js` (TS 에서도): 주소 `roomSocketUrl(game, id)` · backoff(400ms×2ⁿ, 최대 3초, 서바이벌 계열은 500ms) · 다시 붙기 시간 · 4009/4401/4403/1000 은 그만 · 지난 소켓 무시 · 로그인 버전(`sessionVersion`)이 바뀌면 닫음.
+  `SurvivalClient`(축구 · 오리배가 상속) · `KartRoomClient` · 레이싱 `RoomClient.ts` 가 이것을 쓴다. 재입장 표는 따로 없이 방 번호 + 로그인 쿠키 (서버가 소속을 들고 있음).
+  작은 차이: 카트 클라이언트도 로그인이 바뀌면 지난 소켓 메시지를 버리고 **닫는다** (예전엔 버리기만).
+- 숫자 (C 섬 50 + 방 6개, 전 = main jar): 게임방 tick 처리 p99 축구 2.9 → **1.7ms** · 서바이벌 3.0 → **1.8** · 카트 2.2 → **1.4** (보내기를 tick 밖으로). tick 지연 16~18ms 는 그대로 (Windows 타이머). 섬 · 방 판 수 회귀 없음.
+- 테스트: `RoomHubTest` 11개 (다른 창 4009 · 20초 안 다시 붙기 / 지나면 나감 / 지난 뒤 붙기 거절 · 방 수 상한 · 나가기 1000 · denied · 한 방 예외에도 다른 방 tick · 빈 방 정리 · 정지 4403 · 느린 접속이 tick 을 안 막고 최신 상태만 · 사건 200 넘으면 4008) +
+  다섯 게임 기존 테스트 그대로 통과 (바꾼 테스트 없음) + 프론트 `roomSocket.test.js` 6개. 스모크에서 실패는 main 에서도 실패하는 레이싱 리그 2개(`honestRaceIsStoredAndReplayed` · `abandonedRankedTicketIsForfeitedAndTierIsChecked`) 뿐.
+- 사람이 볼 것 (★): 두 브라우저로 한 판씩 — 축구(골 · 시간이 같게), 오리배(같이 하기), 서바이벌(강화 카드), 카트 같이 달리기, 레이싱 리그 친선방. 한 창에서 같은 방을 다른 탭으로 열면 이전 탭에 "다른 창에서 접속했어요", 와이파이를 잠깐 끊었다 켜면 같은 자리로 이어지는지.
 
 ## 5. 위험과 대응
 
