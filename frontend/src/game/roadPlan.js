@@ -67,7 +67,7 @@ export function roadBaseCost(m, reserve, guard = streamGuard()) {
 export function isRoadSpeedTile(m, k) {
   if (k < 0 || k >= N) return false;
   const t = m.tile[k];
-  return (m.roadClass?.[k] ?? 0) > RC.NONE || t === T.PLAZA || t === T.BRIDGE || m.express[k] !== EX.NONE;
+  return (m.roadClass?.[k] ?? 0) > RC.NONE || t === T.PLAZA || t === T.BRIDGE || m.express[k] !== EX.NONE || !!m.viaduct?.[k]; // 고가 진입로 위 상판
 }
 // 차 노면 3종 (성능 스펙 §4): 'road' 차도·다리·강변도로 · 'plaza' 차도가 아닌 광장 · 'offroad' 그 밖. road + plaza = isRoadSpeedTile
 export function surfaceKind(m, k) {
@@ -83,7 +83,7 @@ export function isDrivableTile(m, plan, k, halfWidth = CAR_HALF) {
     if (x < 0 || z < 0 || x >= NX || z >= NZ) return false;
     const j = z * NX + x, t = m.tile[j];
     if (t === T.WATER) return false;
-    if (m.zone[j] === ZN.LANDMARK || (m.zone[j] === ZN.PARK && t !== T.ROAD)) return false;
+    if (m.zone[j] === ZN.LANDMARK || (m.zone[j] === ZN.PARK && t !== T.ROAD && !m.viaduct?.[j])) return false; // 공원 위 고가 진입로는 지나감
     if (plan.railReserve[j] && !plan.portalMask[j] && m.express[j] === EX.NONE) return false; // 강변도로 띠는 한강 철교 고가 밑으로 지나감
   }
   return true;

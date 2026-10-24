@@ -47,8 +47,11 @@ test('bridges reaching a park cross it on a viaduct and ramp down at the moved r
   }
   // 다른 다리는 예전처럼 강둑에서 땅 높이
   for (const d of decks.filter((q) => !elevated.includes(q))) assert.ok(d.h0 === d.s0 && d.h1 === d.s1, d.name);
-  // 고가 밑 칸은 땅 위 진입로(걷고 지나갈 수 있는 칸) · 물 아님
-  const b = map.bridgeInfo.find((q) => q.name === '양화대교'), s = (b.s1 + b.h1) / 2;
-  const [tx, tz] = map.t(b.cx + b.ux * s, b.cz + b.uz * s);
-  assert.equal(map.tile[map.i(tx, tz)], T.ROAD);
+  // 고가 밑 칸은 공원 땅 그대로 (아스팔트 차도 칸 아님 · 걸어서 지나감) · 위 상판은 차도 속도
+  for (const name of ['양화대교', '마포대교', '반포대교']) {
+    const b = map.bridgeInfo.find((q) => q.name === name), under = [];
+    for (let s = b.s1; s < b.h1; s += 0.5) { const k = map.i(...map.t(b.cx + b.ux * s, b.cz + b.uz * s)); if (map.viaduct[k]) under.push(k); }
+    assert.ok(under.some((k) => map.tile[k] !== T.ROAD && map.zone[k] === ZN.PARK), `${name}: park ground under the viaduct`);
+    assert.ok(under.every((k) => map.tile[k] !== T.WATER && (map.tile[k] !== T.ROAD || map.express[k] || map.roadClass[k])), `${name}: only roads crossing beneath (no approach asphalt)`);
+  }
 });

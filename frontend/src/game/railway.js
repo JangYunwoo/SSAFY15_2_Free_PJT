@@ -19,6 +19,7 @@ const GREEN = '#3cb44a', BED = '#fff4dc', SLEEPER = '#c99468', WOOD_DK = '#c9946
 const RAIL_FENCE_H = 0.6; // 이보다 높은 고가 구간에 난간
 const CAR_GAP = 3.1;       // 열차 칸 사이
 const TRAM_V = 11 * WORLD_SCALE;    // 달리는 속도
+const VIADUCT_CLIMB = 0.6; // 한 걸음에 오를 수 있는 높이 (계단·비탈은 조금씩 · 고가 밑에서 상판으로 뛰어오르지 않게)
 const COURSE_R = 2.5, LOOK = 8, AT_GRADE = 0.35; // 레이스 코스에서 이 안이면 코스 위 · 이만큼(칸) 앞을 보고 멈춤 · 이보다 낮으면 땅 높이
 
 // 레이스 코스 위 칸 (코스가 바뀔 때만 다시 셈)
@@ -135,7 +136,13 @@ export function buildRailway(world) {
   // 고가 승강장·계단을 걸어서 밟음 (engine 이 플레이어 높이·이동에 씀 · 차는 groundY 그대로 → 밑 도로로 지나감)
   const raised = world.stations.filter((st) => st.h > 0).map((st) => ({ x: st.x, z: st.z, h: st.h, side: st.side, tx: samples[st.sample].tx, tz: samples[st.sample].tz }));
   world.walkY = (x, z, y) => stopWalkY(raised, x, z, y, world.levelY ? world.levelY(x, z, y) : world.groundY(x, z)); // 한강공원 고가 진입로 밑·위 (city.js levelY)
-  world.walkStepOk = (x, z, nx, nz, y) => stopStepOk(raised, x, z, nx, nz, y, world.groundY);
+  // 한강 다리 상판 → 공원 위 고가: 같은 층(levelY)으로 이어 걸음 (땅 높이로 재면 상판 끝이 낭떠러지라 막힘) · 고가 밑에서 상판으로 훌쩍 오르지 않음
+  const level = (y) => (gx, gz) => (world.levelY ? world.levelY(gx, gz, y) : world.groundY(gx, gz));
+  world.walkStepOk = (x, z, nx, nz, y) => {
+    if (!stopStepOk(raised, x, z, nx, nz, y, level(y))) return false;
+    const cur = world.walkY(x, z, y), next = world.walkY(nx, nz, cur);
+    return next - cur <= VIADUCT_CLIMB;
+  };
   const rail = new Railway(world, samples, stationIdx);
   rail.head = stationIdx[STATIONS[0].id] * STEP;
   rail.placeTrain();

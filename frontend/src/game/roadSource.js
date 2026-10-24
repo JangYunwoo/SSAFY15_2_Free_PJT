@@ -121,7 +121,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   //  다리 방향 그대로 (기울어진 다리: 가운데 줄을 따라 상판 끝에서 진입로 끝까지)
   for (const b of map.bridgeInfo) {
     const laid = new Set(b.tiles), at = (s) => [b.cx + b.ux * s, b.cz + b.uz * s];
-    const reach = (s, ds, end) => { let e = s; for (let t = s + ds; ds < 0 ? t >= end : t <= end; t += ds) { const [tx, tz] = tileOf(...at(t)), k = tz * NX + tx; if (!laid.has(k) || map.zone[k] === ZN.PARK) break; e = t; } return e; };
+    const reach = (s, ds, end) => { let e = s; for (let t = s + ds; ds < 0 ? t >= end : t <= end; t += ds) { const [tx, tz] = tileOf(...at(t)), k = tz * NX + tx; if (!laid.has(k) || (map.zone[k] === ZN.PARK && !map.viaduct?.[k])) break; e = t; } return e; }; // 공원 위 고가 진입로는 이어 감
     const sN = reach(b.s0, -0.25, b.sA), sS = reach(b.s1, 0.25, b.sB);
     // 차도 폭은 땅 위 4차선과 같게 (상판 인도·난간은 city.js 가 상판 폭 그대로 그림) → 진입로에서 아스팔트가 불룩해지지 않음
     push({ kind: 'bridge', name: b.name, grade: 'bridge', lanes: 4, halfWidth: HALF[RC.ARTERIAL], caps: 'flat', points: [at(sN).map((v) => Math.round(v * 1000) / 1000), at(sS).map((v) => Math.round(v * 1000) / 1000)] });

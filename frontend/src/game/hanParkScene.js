@@ -30,7 +30,7 @@ function buildPark(world, m, f, M) {
   const at = (u, n) => [f.cx + f.ux * u + f.nx * n, f.cz + f.uz * u + f.nz * n]; // 틀 좌표 → 섬 좌표 (n: 강 쪽 +)
   const ry = Math.atan2(f.ux, f.uz);   // 상자 길이 방향을 강둑(u)에 맞추는 회전 (box 의 z 축 → u)
   const face = Math.atan2(f.nx, f.nz); // 강을 바라봄
-  const tiles = f.tiles.map((k) => ({ k, x: P(k)[0], z: P(k)[1], d: m.dHan[k], t: m.tile[k], u: U(...P(k)) }));
+  const tiles = f.tiles.filter((k) => !m.viaduct?.[k]).map((k) => ({ k, x: P(k)[0], z: P(k)[1], d: m.dHan[k], t: m.tile[k], u: U(...P(k)) })); // 고가 밑은 비움 (상판 밑 기둥만)
   const deco = (x, z, rr) => world.addCollider({ type: 'c', x, z, r: rr, decor: true });
 
   // 공통: 자전거길(물가 2칸째) 따라 벤치·가로등 (6칸마다 · 모양마다 광장이 덮은 곳은 건너뜀)
