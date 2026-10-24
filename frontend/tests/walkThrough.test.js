@@ -140,9 +140,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 공원 정리(입구 연결로 없앰·광나루 옮김): 잔디 칸 1918 → 1916 · 길가 장식 815 → 825개
   // 성수 일대 재배치·뚝섬 메운 땅·광나루 넓힘: 잔디 칸 1916 → 1929 · 길가 장식 825 → 838개
   // 성수대교 북단·아차산로·서울숲 군마상 뺌: 잔디 칸 1929 → 1927 · 길가 장식 838 → 828개
-  assert.equal(seeded, 1927);
-  assert.equal(props.length, 828);
-  assert.equal((h >>> 0).toString(16), 'ad8abe31');
+  // 도로 정리·강남 도심·두 사람 벤치(양 끝 장식 충돌체): 잔디 칸 1927 → 1929 · 길가 장식 828 → 1089개
+  assert.equal(seeded, 1929);
+  assert.equal(props.length, 1089);
+  assert.equal((h >>> 0).toString(16), 'a16da706');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)

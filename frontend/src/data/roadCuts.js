@@ -8,10 +8,18 @@ export const ROAD_CUTS = Object.freeze([
   Object.freeze({ id: 'childrenpark-nw', rect: Object.freeze([83.6, 92, 6.5, 15]) }),
   // 서울숲 남동쪽: 곧은 동일로(FIXED_ROADS)와 겹쳐 비스듬히 강변북로로 내려가던 옛 동일로
   Object.freeze({ id: 'seoulforest-se', rect: Object.freeze([70, 82, 15, 30]) }),
+  // 숭례문 남쪽 · 남산 북쪽: 한강대로 끝에서 갈고리처럼 꺾여 숭례문 쪽으로 들어가던 짧은 길들 (남산을 돌아 내려가는 길로 바꿈)
+  Object.freeze({ id: 'sungnyemun-hook', rect: Object.freeze([-2.4, 10, 6.5, 13.2]) }),
 ]);
 
 // 직접 놓는 차도 (섬 좌표 꺾은선): 잘라 낸 자리를 곧게 다시 잇는 길 · 끝은 정리 때 옮기지 않음 (roadSource snapNodes)
 export const FIXED_ROADS = Object.freeze([
+  // 잠실역 사거리: 양재대로에서 잠실역 옆 · 롯데월드 남쪽(석촌호수 북쪽)을 지나 잠실대교 남단 길까지 (롯데·올림픽공원 출입구 연결로가 없어져 역 둘레에 차도가 없던 곳)
+  Object.freeze({ name: '올림픽로', points: Object.freeze([[138, 79.5], [129.5, 84.5], [124, 86.6], [107.5, 86.5]]) }),
+  // 광화문: 경복궁 남쪽 담을 따라 통일로에서 동쪽으로 가로지르는 길 (광장은 그 남쪽 · 흥인지문·DDP 북쪽을 지나 동쪽 하위 도로까지)
+  Object.freeze({ name: '율곡로', points: Object.freeze([[-13.4, -10.5], [-8, -10.8], [40, -10.8], [53.2, -15.5]]) }),
+  // 숭례문 남쪽 한강대로 끝에서 남산 북쪽 · 동쪽을 돌아 녹사평대로까지 (숭례문으로 들어가던 짧은 길 대신)
+  Object.freeze({ name: '소월로', points: Object.freeze([[-3.2, 11.2], [3, 11.5], [9.5, 11.6], [12.7, 13.4], [13, 22], [11.6, 28], [10.1, 31.1]]) }),
   // 서울숲 동쪽 곧은 길: 천호대로(동부간선도로 끝)에서 숲 동쪽 가장자리를 따라 곧게 남쪽 강변북로까지 (끝은 강변북로에 이어 붙음 · 길 동쪽은 어린이대공원 · 성수동)
   Object.freeze({ name: '동일로', points: Object.freeze([[85.8, 1.9], [83, 6.5], [83, 24.6], [83, 32.6]]) }),
   // 어린이대공원과 성수동(카페거리·편집샵) 사이: 동일로에서 동쪽 강변북로까지 곧게

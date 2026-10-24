@@ -13,6 +13,7 @@ import { buildGangwonCasino } from './gangwonCasino.js';
 import { buildFarmIsland } from './farmIslandScene.js';
 import { buildRealtyOffice } from './realtyOffice.js';
 import { buildHanParks } from './hanParkScene.js';
+import { buildDowntown } from './gangnamCityScene.js';
 import { HAN_PARKS, hanParkAt } from './hanParks.js';
 import { onFarmIsland } from './farmIsland.js';
 import { buildVillagers } from './npcs.js';
@@ -144,7 +145,7 @@ const LAMP_DIM = new THREE.Color('#ffe7a8'), LAMP_LIT = new THREE.Color('#fff4d0
 // 땅 그림의 알파에 바닥 종류를 담아 둠 (0.5 넘으면 다 보임 · 셰이더가 종류별 디테일을 고름)
 //  광장 200 · 길 220 · 모래·흙 240 · 잔디·숲 255
 //  시멘트 차도 245: 셰이더 디테일(보도블록·자갈·잔디) 없이 줄눈 무늬 그대로
-const KIND_ALPHA = { plaza: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255 };
+const KIND_ALPHA = { city: 200, plaza: 200, path: 220, sand: 240, soil: 240, forest: 255, grass: 255 };
 function groundDetailMat(m) {
   const D = groundDetail(), base = m.onBeforeCompile;
   m.onBeforeCompile = (sh) => {
@@ -223,6 +224,7 @@ export class World {
     buildGangwonCasino(this);
     buildFarmIsland(this);
     buildRealtyOffice(this); // 🏘️ 서울섬 부동산 건물 (realtyOffice.js)
+    buildDowntown(this); // 강남 도심 빌딩 (gangnamCity.js · 나무·소품보다 먼저 자리를 잡음)
     buildHanParks(this); // 한강공원 6곳 모양 (hanParkScene.js) · 나무·소품보다 먼저 (장식 충돌체로 자리를 잡음)
     this.buildRiverSpots();
     this.scatter();
@@ -345,6 +347,7 @@ export class World {
       // 황토 보행로(T.PATH)와 시멘트 차도(T.ROAD, 강변도로 제외)는 따로 그림
       path: this.field((k) => m.tile[k] === T.PATH),
       plaza: this.field((k) => m.tile[k] === T.PLAZA),
+      city: this.field((k) => !!m.downtown?.[k]), // 강남 도심 블록 바닥 (gangnamCity.js · 회색 보도블록)
       soil: this.field((k) => m.tile[k] === T.SOIL),
     };
     this.landField = F.land;
@@ -366,9 +369,10 @@ export class World {
       path: pattern(GROUND.path, blobs(GROUND.pathDk, 0.6, 5, 6, 4)),
       // 보도블록: 돌 무늬는 셰이더의 바닥 디테일(groundDetail)이 그림
       plaza: pattern(GROUND.plaza),
+      city: pattern('#a9aba7'),
       soil: pattern(GROUND.soil, (g) => { g.strokeStyle = GROUND.soilDk; g.lineWidth = 3; g.lineCap = 'round'; for (let y = 8; y < 64; y += 16) { g.beginPath(); g.moveTo(2, y); g.lineTo(62, y); g.stroke(); } }),
     };
-    const order = [['soil', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];
+    const order = [['soil', 0.5], ['city', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const ctx = c.getContext('2d'), img = ctx.createImageData(W, H), d = img.data;
     // 시멘트 차도: 땅 그림에는 칠하지 않고 (밑은 그 아래 바닥 종류), roads.json 중심선으로 구운 거리장으로 위에 따로 그림

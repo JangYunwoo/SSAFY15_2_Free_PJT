@@ -57,6 +57,8 @@ const RESIDENCE_BLOCK_PAD = 2; // 단지 블록: 건물·앞마당 둘레 이만
 // 차도를 내지 않는 구역 (src/data/roadCuts.js): 부지처럼 다룸
 const ROAD_CUT = new Uint8Array(NX * NZ);
 for (let k = 0; k < NX * NZ; k++) if (inRoadCut((k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ)) ROAD_CUT[k] = 1;
+// 부지만 (차도 안 내는 구역 roadCuts 빼고): 칠하기에서 씀 · roads.json 에 있는 길(직접 놓은 길 등)은 그 구역 안이어도 칠함
+export const plotAt = (map, k) => map.zone[k] === ZN.LANDMARK || (map.zone[k] === ZN.PARK && map.tile[k] !== T.ROAD) || RESIDENCE_SITE[k] === 1;
 export const siteAt = (map, k) => map.zone[k] === ZN.LANDMARK || (map.zone[k] === ZN.PARK && map.tile[k] !== T.ROAD) || RESIDENCE_SITE[k] === 1 || ROAD_CUT[k] === 1;
 
 // 실제 도로가 지나갈 수 있는 칸인지 (없으면 그 자리에서 끊음). why: 끊은 까닭 (보고용)
@@ -90,12 +92,12 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
     const flush = () => {
       if (run.length >= 2) {
         const p = simplify(run, 0.05);
-        if (len(p) >= MIN_PIECE) push({ priority: r.priority || 0, order, kind: runLanes === 4 ? (r.grade === 'expressway' ? 'expressway' : 'arterial') : 'local', name: r.name, grade: r.grade, lanes: runLanes, halfWidth: HALF[runLanes === 4 ? RC.ARTERIAL : RC.LOCAL], points: p });
+        if (len(p) >= MIN_PIECE) push({ priority: r.priority || 0, order, kind: runLanes === 4 ? (r.grade === 'expressway' ? 'expressway' : 'arterial') : 'local', name: r.name, grade: r.grade, lanes: 2, halfWidth: HALF[RC.LOCAL], points: p }); // 차선 폭은 모두 2차선으로 통일 (넓었다 좁아지는 길이 없게 · 한강 다리만 4차선)
         else report.dropped.push(`${r.name} ${len(p).toFixed(1)}칸`);
       }
       run = [];
     };
-    const hw = HALF[r.lanes === 4 ? RC.ARTERIAL : RC.LOCAL];
+    const hw = HALF[RC.LOCAL];
     for (const p of dense) {
       const band = bandTiles(p[0], p[1], hw);
       const [tx, tz] = tileOf(p[0], p[1]), blocked = roadCellBlocked(map, tx, tz) || (band.some((k) => siteAt(map, k)) ? 'landmark' : null)
@@ -526,10 +528,122 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
     for (const j of joins) push(j);
   }
   if (!trunkOnly) for (let i = roads.length - 1; i >= 0; i--) if (lateCut(roads[i])) roads.splice(i, 1); // 다 만든 뒤 빼는 길 (src/data/roadCuts.js)
+  if (!trunkOnly) mergeWedges(roads, report);
   if (!trunkOnly) trimStationStubs(roads, map.transport?.stationAnchors || [], report);
   // 자르고 꺾은 뒤의 끝점으로 번호·이음 이름을 다시
   roads.forEach((r, i) => { r.points = r.points.map(([x, z]) => [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000]); r.id = i; r.from = key(r.points[0]); r.to = key(r.points.at(-1)); });
   return { roads, report };
+}
+
+// 두 갈래로 나란히 갈라지는 길 (한 점에서 WEDGE_DEG 안으로 벌어짐 · 강변도로와 그 옆 동네 길 등): 덜 중요한 길을 둘이 WEDGE_SEP 칸 벌어지는 곳부터만 남기고
+//  그 자리에서 중요한 길에 T자로 붙임 (중요한 길은 그 점에서 두 토막으로 나눠 노드로) · 끝까지 나란히 겹치는 길은 뺌 (끊기지 않을 때만)
+export const WEDGE_DEG = 30, WEDGE_SEP = 3;
+function mergeWedges(roads, report) {
+  const rank = (r) => (r.kind === 'bridge' ? 4 : r.riverside || r.kind === 'expressway' ? 3 : r.kind === 'arterial' ? 2 : r.kind === 'local' || r.kind === 'skyway' ? 1 : 0);
+  const lenOf = (pts) => pts.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+  const dirFrom = (pts, at, i) => { // at 에서 pts 를 따라 1.5칸 앞쪽 방향 (i: at 이 놓인 선분 · +1 이면 뒤쪽 꼭짓점들로)
+    for (const q of pts.slice(i)) { const d = Math.hypot(q[0] - at[0], q[1] - at[1]); if (d >= 1.5) return [(q[0] - at[0]) / d, (q[1] - at[1]) / d]; }
+    return null;
+  };
+  const rnd = (p) => p.map((v) => Math.round(v * 1000) / 1000);
+  const nearBridgeEnd = (q) => roads.some((br) => br.kind === 'bridge' && [br.points[0], br.points.at(-1)].some((a) => Math.hypot(q[0] - a[0], q[1] - a[1]) <= 6.5) && segDist(q[0], q[1], br.points[0][0], br.points[0][1], br.points.at(-1)[0], br.points.at(-1)[1]) <= br.halfWidth + 2.6);
+  let merged = 0, dropped = 0;
+  for (let guard = 0; guard < 60; guard++) {
+    let did = false;
+    search: for (const B of roads) {
+      if (B.kind === 'bridge' || B.fixed) continue;
+      for (const first of [true, false]) {
+        const pts = first ? B.points : B.points.slice().reverse(), e = pts[0], db = dirFrom(pts, e, 1);
+        if (!db) continue;
+        for (const A of roads) {
+          if (A === B || A.kind === 'bridge' || rank(A) < rank(B) || (rank(A) === rank(B) && lenOf(A.points) < lenOf(B.points))) continue;
+          const n = nearOnLine(e, A.points);
+          if (n.d > 0.05) continue;
+          const fwd = dirFrom(A.points, n.q, n.i + 1), back = dirFrom(A.points.slice().reverse(), n.q, A.points.length - 1 - n.i);
+          if (![fwd, back].some((da) => da && da[0] * db[0] + da[1] * db[1] > Math.cos((WEDGE_DEG * Math.PI) / 180))) continue;
+          const dense = densify(pts);
+          if (nearBridgeEnd(e)) { // 한강 다리 끝에서 함께 출발: 중요한 길을 따라 다리 끝 옆구리(bridgeSideJoins)를 벗어난 첫 자리에서 덜 중요한 길이 떨어져 나가는 곳으로 T자
+            const useFwd = fwd && fwd[0] * db[0] + fwd[1] * db[1] > Math.cos((WEDGE_DEG * Math.PI) / 180);
+            const qa = densify(useFwd ? [n.q, ...A.points.slice(n.i + 1)] : [n.q, ...A.points.slice(0, n.i + 1).reverse()]).find((p) => !nearBridgeEnd(p) && Math.hypot(p[0] - e[0], p[1] - e[1]) >= WEDGE_SEP);
+            const j = dense.findIndex((p) => nearOnLine(p, A.points).d >= 1.5);
+            if (!qa || j < 0) continue;
+            const q = rnd(qa), mq = nearOnLine(q, A.points), nb = [q, rnd(dense[j]), ...pts.slice(nearOnLine(dense[j], pts).i + 1)];
+            B.points = first ? nb : nb.reverse();
+            roads.push({ ...A, points: [q, ...A.points.slice(mq.i + 1)] }); A.points = [...A.points.slice(0, mq.i + 1), q];
+            merged++; did = true; break search;
+          }
+          const k = dense.findIndex((p) => nearOnLine(p, A.points).d >= WEDGE_SEP);
+          if (k < 0) { // 끝까지 나란히: 이 길에 붙은 다른 길 끝은 중요한 길 위 가장 가까운 점으로 옮겨 붙이고 (그 점에서 나눔) 이 길은 뺌
+            for (const o of roads) {
+              if (o === A || o === B) continue;
+              for (const last of [false, true]) {
+                const oe = last ? o.points.at(-1) : o.points[0];
+                if (Math.hypot(oe[0] - e[0], oe[1] - e[1]) < 0.1 || nearOnLine(oe, B.points).d > 0.1) continue;
+                const mo = nearOnLine(oe, A.points), qo = rnd(mo.q);
+                if (last) o.points[o.points.length - 1] = qo; else o.points[0] = qo;
+                if (Math.hypot(qo[0] - A.points[0][0], qo[1] - A.points[0][1]) > 0.05 && Math.hypot(qo[0] - A.points.at(-1)[0], qo[1] - A.points.at(-1)[1]) > 0.05) {
+                  roads.push({ ...A, points: [qo, ...A.points.slice(mo.i + 1)] }); A.points = [...A.points.slice(0, mo.i + 1), qo];
+                }
+              }
+            }
+            if (bridgesGap(roads, roads.indexOf(B))) continue;
+            roads.splice(roads.indexOf(B), 1); dropped++; did = true; break search;
+          }
+          const p = dense[k], m = nearOnLine(p, A.points), q = rnd(m.q), rest = pts.slice(nearOnLine(p, pts).i + 1);
+          const nb = [q, rnd(p), ...rest];
+          B.points = first ? nb : nb.reverse();
+          if (Math.hypot(q[0] - A.points[0][0], q[1] - A.points[0][1]) > 0.05 && Math.hypot(q[0] - A.points.at(-1)[0], q[1] - A.points.at(-1)[1]) > 0.05) {
+            const a2 = { ...A, points: [q, ...A.points.slice(m.i + 1)] };
+            A.points = [...A.points.slice(0, m.i + 1), q];
+            roads.push(a2);
+          }
+          if (process.env.DBG) console.log('WEDGE', B.name, first, JSON.stringify(e), '->', JSON.stringify(q), 'A', A.name); merged++; did = true; break search;
+        }
+      }
+    }
+    if (!did) break;
+  }
+  // 두 끝이 다 한 길 위에 붙은 짧은 잇는 길 (그 길 옆으로 잠깐 튀어나왔다 돌아오는 고리) 은 뺌
+  for (let i = roads.length - 1; i >= 0; i--) {
+    const r = roads[i];
+    if ((r.kind !== 'link' && r.kind !== 'connector') || lenOf(r.points) > 12) continue;
+    if (roads.some((o) => o !== r && [r.points[0], r.points.at(-1)].every((e) => nearOnLine(e, o.points).d < 0.1))) { roads.splice(i, 1); dropped++; }
+  }
+  // 한 점으로만 바깥과 이어진 짧은 고리 (길 4개 이하 · 둘레 20칸 안 · 그 안을 빙 도는 막다른 길): 고리째 뺌 (여의도 마포대교 남단)
+  const k3 = (p) => p.map((v) => Math.round(v * 1000) / 1000).join(',');
+  for (let guard = 0; guard < 20; guard++) {
+    const deg = new Map(), adj = new Map();
+    for (const r of roads) for (const e of [r.points[0], r.points.at(-1)]) deg.set(k3(e), (deg.get(k3(e)) || 0) + 1);
+    for (const r of roads) { const a = k3(r.points[0]), b = k3(r.points.at(-1)); if (a === b) continue; for (const [u, v] of [[a, b], [b, a]]) { if (!adj.has(u)) adj.set(u, []); adj.get(u).push({ v, r }); } }
+    const onOther = (key, ring) => roads.some((o) => !ring.includes(o) && o.points.slice(1, -1).some((p) => k3(p) === key)); // 다른 길 꼭짓점(선분 중간 T자)
+    let loop = null;
+    search: for (const [s] of adj) {
+      const st = [[s, []]];
+      while (st.length) {
+        const [u, path] = st.pop();
+        if (path.length > 4) continue;
+        for (const { v, r } of adj.get(u) || []) {
+          if (path.includes(r)) continue;
+          const ring = [...path, r];
+          if (v === s && ring.length >= 2 && ring.reduce((t, q) => t + lenOf(q.points), 0) < 20) {
+            const nodes = new Set(ring.flatMap((q) => [k3(q.points[0]), k3(q.points.at(-1))]));
+            const outside = [...nodes].filter((key) => deg.get(key) > 2 || onOther(key, ring));
+            if (outside.length <= 1 && !ring.some((q) => q.kind === 'bridge' || q.riverside || q.fixed)) { loop = ring; break search; }
+          } else if (v !== s) st.push([v, ring]);
+        }
+      }
+    }
+    if (!loop) break;
+    for (const q of loop) { roads.splice(roads.indexOf(q), 1); dropped++; }
+    // 고리를 빼고 남은 짧은 막다른 잇는 길 (출입구 연결로는 그대로)
+    for (let i = roads.length - 1; i >= 0; i--) {
+      const r = roads[i];
+      if ((r.kind !== 'link' && r.kind !== 'connector') || /출입구/.test(r.name) || lenOf(r.points) > 6) continue;
+      const dead = [r.points[0], r.points.at(-1)].some((e) => !roads.some((o) => o !== r && nearOnLine(e, o.points).d < 0.1));
+      if (dead) { roads.splice(i, 1); dropped++; }
+    }
+  }
+  report.wedges = { merged, dropped };
 }
 
 // 길 i 를 빼면 두 끝이 서로 못 가는지 (길끼리는 같은 꼭짓점으로 이어짐 · 노드 정리에서 갈림길은 꼭짓점이 됨) — 다리 끝 연결로가 유일한 연결이면 남김

@@ -68,8 +68,8 @@ test('no tram bridge pier or collider stands on a road', () => {
 const TARGET_GAP = 5;      // 출입구·역 출구에서 가장 가까운 차도 칸까지 (칸)
 const CONNECTOR_LIMIT = 37; // 가장 긴 연결로 (칸, 지금 가양대교 북쪽 끝 36.6 — 하구 북쪽 강가는 강변북로뿐이라 가장 가까운 동네 길까지)
 test('every landmark door and station exit is next to a cement road', () => {
-  const doors = LANDMARKS.filter((L) => !L.island && L.door && !LANDMARK_SITES[L.id]?.footOnly).length; // 물 위 세빛섬도 보행 다리 끝 강둑 출입구가 있음 · 걸어서만 들어가는 곳(중랑 장미공원 = 장미터널)은 빼고
-  assert.equal(plan.targets.filter((t) => t.type === 'door').length, doors);
+  // 건물·부지 출입구까지 들어가는 짧은 차도는 내지 않음 (걸어서 들어감) · 레이스 출발 깃발 앞 출입구(carDoor · 운전면허시험장)만
+  assert.deepEqual(plan.targets.filter((t) => t.type === 'door').map((t) => t.name), LANDMARKS.filter((L) => L.door && LANDMARK_SITES[L.id]?.carDoor).map((L) => L.id));
   assert.equal(plan.targets.filter((t) => t.type === 'station').length, plan.stationAnchors.length);
   for (const t of plan.targets.filter((q) => q.type === 'door')) assert.ok(t.k >= 0 && t.dist <= TARGET_GAP, `${t.type} ${t.name} is ${t.dist} tiles from a road`);
   // 역(2호선 정류장)은 차도 진입로 없이 걸어서 (roadSource.trimStationStubs) · 그래도 도로망 근처
@@ -89,12 +89,12 @@ test('the road network is one piece (with the riverside expressway) and connecto
   assert.equal(plan.metrics.mainlandComponentCount, 1);
   assert.equal(plan.metrics.unreachedTargets, 0);
   assert.ok(plan.metrics.maxConnector <= CONNECTOR_LIMIT, `longest connector ${plan.metrics.maxConnector}`);
-  assert.ok(plan.roadEdges.some((e) => e.class === RC.ARTERIAL) && plan.roadEdges.some((e) => e.class === RC.LOCAL));
+  assert.ok(plan.roadEdges.some((e) => e.class === RC.LOCAL)); // 차선 폭은 모두 2차선으로 통일 (한강 다리만 4차선)
 });
 
 test('cars reach every door and station from the spawn along roads', () => {
-  const start = plan.targets.find((t) => t.name === 'gyeongbok'); // 광화문광장은 걸어서만 (차도 연결로 없음) → 바로 뒤 경복궁 출입구에서
-  assert.ok(start, 'gyeongbok door');
+  const start = plan.targets.find((t) => t.type === 'station'); // 출입구 차도가 없어서 첫 역에서
+  assert.ok(start, 'a station target');
   for (const t of plan.targets) {
     const route = findDriveRoute(map, plan, start.k, t.k, { roadsOnly: true });
     assert.ok(route, `no drive route to ${t.type} ${t.name} (${t.x.toFixed(1)}, ${t.z.toFixed(1)})`);

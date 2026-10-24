@@ -22,16 +22,23 @@ export const PROP_ROAD_EDGE = 0.5;
 const BACK = [0, 0.2, 0.4]; // 길가 소품이 차도에 걸리면 길에서 멀어지는 쪽으로 물러나 보는 거리
 
 // ---------- 모양 (원점 = 바닥 가운데, +z 가 앞) ----------
+// 벤치: 두 사람이 나란히 앉는 길이 · 앉는 자리 BENCH_SEATS (가까이 가서 E → 앉기, engine.sitOnBench)
+export const BENCH_W = 1.7, BENCH_SEAT_H = 0.36, BENCH_SEATS = [-0.42, 0.42];
 function benchGeo() {
   const M = new Merger();
-  const wood = '#c08a56', woodDk = '#a8733f', iron = '#5d4b3f';
-  for (const i of [0, 1, 2]) M.box(0.92, 0.05, 0.11, i % 2 ? woodDk : wood, 0, 0.3, -0.12 + i * 0.12); // 앉는 판
-  for (const i of [0, 1]) M.box(0.92, 0.1, 0.045, i ? wood : woodDk, 0, 0.47 + i * 0.13, -0.2, 0, -0.18); // 등받이
-  for (const sx of [-0.4, 0.4]) {
-    M.box(0.05, 0.3, 0.05, iron, sx, 0.15, 0.1); M.box(0.05, 0.62, 0.05, iron, sx, 0.31, -0.2); // 다리
-    M.box(0.05, 0.05, 0.36, iron, sx, 0.25, -0.04); // 팔걸이 받침
+  const wood = '#c08a56', woodDk = '#a8733f', iron = '#5d4b3f', W = BENCH_W, H = BENCH_SEAT_H;
+  for (const i of [0, 1, 2]) M.box(W, 0.05, 0.11, i % 2 ? woodDk : wood, 0, H, -0.12 + i * 0.12); // 앉는 판
+  for (const i of [0, 1]) M.box(W, 0.1, 0.045, i ? wood : woodDk, 0, H + 0.17 + i * 0.13, -0.2, 0, -0.18); // 등받이
+  for (const sx of [-(W / 2 - 0.08), 0, W / 2 - 0.08]) {
+    M.box(0.05, H, 0.05, iron, sx, H / 2, 0.1); M.box(0.05, H + 0.32, 0.05, iron, sx, (H + 0.32) / 2, -0.2); // 다리
+    if (sx) M.box(0.05, 0.05, 0.36, iron, sx, H + 0.15, -0.04); // 양 끝 팔걸이
   }
   return M.geometry();
+}
+// 벤치 앉기 자리 (가까이 가면 E) · seats: 왼쪽 · 오른쪽 자리 (앞 +z 가 ry 쪽)
+export function benchSpot(x, z, ry, seatH = BENCH_SEAT_H, seats = BENCH_SEATS) {
+  const c = Math.cos(ry), s = Math.sin(ry), at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+  return { kind: 'bench', label: '벤치에 앉기', x: at(0, 0.45)[0], z: at(0, 0.45)[1], r: 1.2, ry, seatH, seats: seats.map((lx) => at(lx, -0.03)), front: at(0, 0.75) };
 }
 // 덤불: 나무와 같은 비늘 잎 덩어리 (city.js leafBushGeometry)
 function bushGeo(seed) { return leafBushGeometry(seed); }
@@ -94,8 +101,15 @@ export function buildProps(world) {
         const ry = Math.atan2(dir[0], dir[1]); // 앞(+z)이 길 쪽
         // 벤치: 길을 바라보게, 9칸 구역마다 하나쯤
         const ck = `${Math.floor(tx / 9)},${Math.floor(tz / 9)}`;
-        const bench = !benchTaken.has(ck) && r() < 0.5 && roadside(cx + dir[0] * 0.15, cz + dir[1] * 0.15, dir, 0.5, k);
-        if (bench) { benchTaken.add(ck); put('bench', bench[0], bench[1], ry, 1, 0.4); continue; }
+        let bench = !benchTaken.has(ck) && r() < 0.5 && roadside(cx + dir[0] * 0.15, cz + dir[1] * 0.15, dir, 0.5, k);
+        const ends = (p) => [-0.62, 0.62].map((sx) => [p[0] + sx * Math.cos(ry), p[1] - sx * Math.sin(ry)]);
+        if (bench && !ends(bench).every(([ex, ez]) => { const [etx, etz] = m.t(ex, ez); return m.inb(etx, etz) && free(ex, ez, 0.35, m.i(etx, etz)); })) bench = null; // 긴 벤치 양 끝도 길가 자리 안
+        if (bench) {
+          benchTaken.add(ck); put('bench', bench[0], bench[1], ry, 1, 0.4);
+          for (const [ex, ez] of ends(bench)) world.addCollider({ type: 'c', x: ex, z: ez, r: 0.35, decor: true }); // 긴 벤치 양 끝 (덤불·화분이 겹치지 않게)
+          world.interactables?.push(benchSpot(bench[0], bench[1], ry));
+          continue;
+        }
         // 덤불: 길가를 따라 띄엄띄엄 · 차도(2차선 이상) 옆은 더 드문드문 (길가가 어수선하지 않게, 차도는 길게 이어져 칸 수가 많음)
         const ux = cx - dir[0] * 0.2 + (r() - 0.5) * 0.4, uz = cz - dir[1] * 0.2 + (r() - 0.5) * 0.4;
         const byRoad = m.tile[m.i(tx + dir[0], tz + dir[1])] === T.ROAD;

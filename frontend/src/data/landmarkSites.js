@@ -14,7 +14,7 @@ export const LANDMARK_SITES = Object.freeze({
   // 강북 도심
   gyeongbok: { name: '경복궁 근정전', lon: 126.9770, lat: 37.5796, scale: 1.0, size: [11, 11], dz: -3.2 }, // 22×22칸 궁궐 (광화문 → 흥례문 → 영제교 → 근정문 → 근정전 · 경회루 · 향원정) · 남쪽 끝(광화문)은 그대로, 북쪽·동서로 넓힘 (모델은 칸 단위 그대로)
   bugak: { name: '북악 팔각정', lon: 126.9817, lat: 37.6010, dz: -1 },
-  gwanghwamun: { name: '광화문광장', lon: 126.9769, lat: 37.5725, southOf: 'gyeongbok', gap: 1, fixed: true, size: [7.5, 6], footOnly: true }, // 차도 연결로 없음 (시청 앞 통일로에서 갈라져 들어가던 세종대로 토막을 뺌 · 걸어서) // 실제처럼 궁 앞에 이어짐 · 앞(시청 쪽)을 비우고 넓게 트인 광장 (15×12칸)
+  gwanghwamun: { name: '광화문광장', lon: 126.9769, lat: 37.5725, southOf: 'gyeongbok', gap: 3, fixed: true, size: [7.5, 6], footOnly: true }, // 경복궁과 사이에 율곡로 (roadCuts FIXED_ROADS) · 차도 연결로 없음 (시청 앞 통일로에서 갈라져 들어가던 세종대로 토막을 뺌 · 걸어서) // 실제처럼 궁 앞에 이어짐 · 앞(시청 쪽)을 비우고 넓게 트인 광장 (15×12칸)
   cheonggye: { name: '청계광장', lon: 126.9784, lat: 37.5694, scale: 1.0, size: [4, 3], footOnly: true, dx: 10.85, dz: 7.26 }, // 청계천이 시작되는 광장 · 광화문광장 바로 동쪽 (1칸 띄움 · 서쪽 출입구가 그 틈) · 스프링(소라탑) · 2단 폭포 → 청계천
   heunginjimun: { name: '흥인지문', lon: 127.0098, lat: 37.5711, dx: -3, dz: -3.5 },
   ddp: { name: 'DDP', lon: 127.0096, lat: 37.5664 },
@@ -31,12 +31,10 @@ export const LANDMARK_SITES = Object.freeze({
   // 강북 북부
   gyeongdong: { name: '경동시장', lon: 127.0390, lat: 37.5800, dx: -0.5, dz: 1 },
   rosepark: { name: '중랑 장미공원', lon: 127.0710, lat: 37.6055, scale: 1.0, size: [9, 9], door: [-2, 0], footOnly: true, dx: 26.5, dz: -0.7 }, // 18×18칸 대칭 정원 (roseGarden.js) · 화랑대 철도공원 남쪽 · 서쪽 장미 아치 입구는 장미터널 T자 가지로 이어짐 (차도 연결로 없음)
-  korea_univ: { name: '고려대', lon: 127.0262, lat: 37.5896 },
-  april19: { name: '4·19민주묘지', lon: 127.0003, lat: 37.6474 },
   changpowon: { name: '서울창포원', lon: 127.0475, lat: 37.6890, dx: -2.5, dz: 2.5 },
   hwarangdae: { name: '화랑대 철도공원', lon: 127.0855, lat: 37.6197, dz: -3, footOnly: true }, // 남쪽에 장미공원 자리를 내주려고 북쪽으로 · 장미공원 둘레 돌길에서 걸어서 (차도 연결로 없음)
   eunpyeong_hanok: { name: '은평한옥마을', lon: 126.9333, lat: 37.6390 },
-  license: { name: '도봉운전면허시험장', lon: 127.0472, lat: 37.6675, dx: -10 },
+  license: { name: '도봉운전면허시험장', lon: 127.0472, lat: 37.6675, dx: -10, carDoor: true }, // 그랜드 투어 출발·결승 깃발이 출입구 앞이라 출입구까지 차도를 냄 (다른 건물은 걸어서만)
   // 마포·서부
   karaoke: { name: '홍대 코인노래방', lon: 126.9237, lat: 37.5563, dz: 4 },
   worldcup: { name: '서울월드컵경기장', lon: 126.8972, lat: 37.5683, dx: 14, dz: -15, fixed: true }, // 1.5배 · 난지한강공원 북쪽 빈 땅 (불광천 동쪽 · 내부순환로 서쪽 · 북서쪽 좁은 해안은 피함) · 남쪽 출입구는 공원 북쪽 강변북로 쪽
@@ -48,10 +46,9 @@ export const LANDMARK_SITES = Object.freeze({
   assembly: { name: '국회의사당', lon: 126.9140, lat: 37.5318, door: [3.4, 1.6], dx: 4, dz: 2.5 }, // 샛강을 남쪽으로 옮겨 넓힌 여의도에 맞춰 1칸 남쪽 (더 내리면 강변 올림픽대로가 부지 모서리를 스침) // 출입구 동쪽 면 (남쪽 앞은 길까지 6칸)
   b63: { name: '63빌딩', lon: 126.9402, lat: 37.5199, dx: -2, dz: 2.5 }, // 샛강을 남쪽으로 옮겨 넓힌 여의도에 맞춰 3칸 남쪽
   noryangjin: { name: '노량진수산시장', lon: 126.9369, lat: 37.5131, dx: -2.5, dz: 11, fixed: true }, // 샛강을 따라 6칸 남쪽 · 은행과 사이로 여의대로가 지나가게 4칸 동쪽 · // 동쪽에서 꺾여 들어오는 연결로가 부지 모서리를 스치지 않게 1칸 서쪽 (자리 고정)
-  snu: { name: '서울대 정문', lon: 126.9512, lat: 37.4660 },
   // 강남·서초·송파·강동
   artscenter: { name: '예술의전당', lon: 127.0137, lat: 37.4787, dx: 2, dz: 2 },
-  coex: { name: '코엑스', lon: 127.0590, lat: 37.5115, size: [6, 5.5], door: [-3.7, 0], dx: 1.5, dz: 7 }, // 잠실야구장 서쪽 · 봉은사 바로 남쪽 (사이로 차도 없이 북쪽 광장이 봉은사 일주문과 마주봄) · 12×11칸 · 출입구는 서쪽 면 (테헤란로 끝)
+  coex: { name: '코엑스', lon: 127.0590, lat: 37.5115, size: [6, 5.5], door: [-3.7, 0], dx: -5, dz: 10 }, // 같은 블록 남서쪽 부지로 (대각선 도로 동쪽 · 잠실야구장 서쪽) · 예전: 잠실야구장 서쪽 · 봉은사 바로 남쪽 (사이로 차도 없이 북쪽 광장이 봉은사 일주문과 마주봄) · 12×11칸 · 출입구는 서쪽 면 (테헤란로 끝)
   bongeunsa: { name: '봉은사', lon: 127.0573, lat: 37.5150, size: [5, 4], door: [-2.4, 0], dx: -4 }, // 10×8칸 절 마당 (일주문 · 대웅전 · 미륵대불 · 범종각 · 석탑 · 연등) · 일주문은 남쪽 코엑스 광장 쪽 · 차도 출입구는 서쪽 면
   gangnamstn: { name: '강남역', lon: 127.0276, lat: 37.4979 },
   ballpark: { name: '잠실야구장', lon: 127.0719, lat: 37.5122, dx: 1.5, dz: 12.5, fixed: true }, // 코엑스 남동쪽 모서리 아래로 (잠실대교 남쪽 끝 연결로가 모서리 틈에서 굽이치지 않게 · 자리 고정)
@@ -63,7 +60,7 @@ export const LANDMARK_SITES = Object.freeze({
   nodeul: { name: '노들섬', lon: 126.9585, lat: 37.5176, scale: 1.0, size: [7, 3.2], dx: -5.2, dz: 8.1 }, // 넓힌 한강 가운데로 (한강대교 서쪽 · 동서로 긴 섬) · 남북 강둑에서 걸어 오는 나무 보행교 (seoulMap.nodeulFootbridge)
   sebitseom: { name: '세빛섬', lon: 126.9954, lat: 37.5115, scale: 1.0, size: [2, 1.5], door: [1.5, 5.5], footOnly: true, dx: -6.5, dz: 13.75 }, // 반포한강공원 안 (공원을 걸어서 들어옴 · 차도 연결로 없음) · 반포대교 남단 바로 서쪽 강가 물 위 (기울어진 반포대교 상판에서 5칸 · 분수 물줄기 밖) · 섬 세 개(세빛·솔빛·가빛, floatingIslands.js)는 이 가운데(세빛섬) 기준 · 출입구는 세빛섬 보행 다리 끝 강둑
   // 게임 전용 · 이름에 동네가 있는 곳: 그 동네
-  clinic: { name: '압구정 로데오 (압구정 성형외과)', lon: 127.0400, lat: 37.5270, dx: 4, dz: 5.5 },
+  clinic: { name: '압구정 로데오 (압구정 성형외과)', lon: 127.0400, lat: 37.5270, dx: -11, dz: 25.5 }, // 강남 도심으로 (논현 가구점 남쪽 · 강남역 북쪽)
   boutique: { name: '성수동 (성수 편집샵)', lon: 127.0560, lat: 37.5475, scale: 1.0, size: [3, 3], dx: 25.5, dz: 12.5, footOnly: true }, // 성수동 카페거리 바로 동쪽 (어린이대공원 남쪽 · 강변북로 북쪽 · 잠실대교 북단 서쪽) · 옛 자리 기록: 서쪽 끝이 중랑천에 걸치지 않게 동남쪽으로 · 걸어서만 (입구까지 들어가던 차도 연결로 없음) · 서울숲을 넓히면서 북쪽 (천호대로 너머 · 2호선 북쪽) · // 기본 1.5 는 은행보다 커 보여서 사람 키에 맞게 줄임 · 카페거리 바로 북쪽 (스타벅스 커브 DT 가 비운 자리 · 부지는 그 크기 그대로 앞마당으로 → 동부간선도로가 그대로 이어짐)
   salon: { name: '홍대 (홍대 헤어살롱)', lon: 126.9245, lat: 37.5530, dx: 6, dz: 3 },
   clawshop: { name: '홍대 (홍대 인형뽑기)', lon: 126.9215, lat: 37.5552, dx: -5, dz: -1.5 }, // 2호선 트램(합정→당산철교) 자리만큼 서쪽
@@ -72,7 +69,7 @@ export const LANDMARK_SITES = Object.freeze({
   cafe_timber: { name: '은평 (스타벅스 팀버 DT)', lon: 126.9333, lat: 37.6355, dx: 7.5, dz: 6 },
   cafe_garden: { name: '마곡 (스타벅스 가든 DT)', lon: 126.8345, lat: 37.5660, dz: 4.5 },
   // 게임 전용 · 이름에 동네가 없는 곳: 가까운 랜드마크 옆 (지금 상대 위치)
-  coopsite: { name: '협동 공사 현장', anchor: 'gwanghwamun', scale: 1.0, dx: 116, dz: -37.5 }, // 강북 중랑구의 넓은 빈 땅 (중랑천 동쪽 · 도로·선로·물·다른 부지에서 12칸 넘게)
+  coopsite: { name: '협동 공사 현장', anchor: 'gwanghwamun', scale: 1.0, dx: 116, dz: -39.5 }, // 광화문광장을 2칸 남쪽으로 옮겨도 그 자리 그대로 (application.yml gwanghwa-site) · // 강북 중랑구의 넓은 빈 땅 (중랑천 동쪽 · 도로·선로·물·다른 부지에서 12칸 넘게)
   myhome: { name: '내 집', anchor: 'heunginjimun', scale: 1.0 }, // 기본 1.5 는 은행보다 커 보여서 사람 키에 맞게 줄임
   bank: { name: '서울섬 은행', anchor: 'b63', dx: -9.5, dz: 11 }, // 샛강 남쪽 (63빌딩 3칸 + 3칸 = 샛강과 같이 6칸 남쪽)
   cardealer: { name: '부릉부릉 자동차 매장', anchor: 'license', dx: -3, dz: 10 },
