@@ -35,7 +35,7 @@ const GI = Object.fromEntries(GU.map((g, i) => [g.name, i]));
 
 // ---------- 하천 (경위도 폴리라인, 반폭 타일) ----------
 const STREAMS = [
-  { name: '중랑천', w: 0.9, pts: [[127.054, 37.692], [127.056, 37.678], [127.051, 37.672], [127.052, 37.665], [127.058, 37.645], [127.066, 37.625], [127.072, 37.607], [127.071, 37.592], [127.063, 37.578], [127.054, 37.566], [127.047, 37.557], [127.040, 37.548], [127.036, 37.539]] },
+  { name: '중랑천', w: 0.9, pts: [[127.054, 37.692], [127.056, 37.678], [127.051, 37.672], [127.052, 37.665], [127.058, 37.645], [127.066, 37.625], [127.072, 37.607], [127.071, 37.592], [127.063, 37.578], [127.054, 37.566], [127.047, 37.557], [127.040, 37.548], [127.0405, 37.539]] }, // 하구는 곧게 남쪽으로 (성수대교 북단 진입로 동쪽에 붙지 않게)
   { name: '청계천', w: 0.6, xz: [[11.75, -0.6], [20, -0.2], [30, 0.1], [37, 0.4], [42.4, 0.8], [43.6, 0.6]].map(WXZ) }, // 마지막 점: 넓힌 칸에서도 중랑천에 닿게 // 청계광장 동쪽 끝(2단 폭포)에서 시작
   { name: '안양천', w: 0.9, pts: [[126.889, 37.432], [126.888, 37.455], [126.884, 37.478], [126.878, 37.497], [126.873, 37.515], [126.872, 37.530], [126.869, 37.545], [126.862, 37.558]] },
   // 탄천: 잠실야구장 북쪽에서 서쪽으로 꺾어 잠실한강공원 서쪽 끝(코엑스 동쪽)으로 한강에 들어감 — 공원을 가로지르지 않게 (실제보다 서쪽 · 섬 좌표 · 예전 경위도 [127.112, 37.468] [127.103, 37.483] [127.091, 37.497] [127.078, 37.509] [127.071, 37.520] [127.068, 37.530])
@@ -239,6 +239,7 @@ export class SeoulMap {
     this.railReserve = this.transport.railReserve;
     if (roads) this.paintRoseTunnel(roads);
     this.streamFootbridges();
+    if (roads) this.dropStrayStreamBridges();
     this.paintGangwonIsland();
     paintFarmIsland(this);
   }
@@ -270,6 +271,16 @@ export class SeoulMap {
       if (b - a > 6 || !this.isLand(this.i(a - 1, tz)) || !this.isLand(this.i(b + 1, tz))) continue;
       for (let tx = a; tx <= b; tx++) run.push(this.i(tx, tz));
       for (const k of run) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; this.footOnly[k] = 1; }
+    }
+  }
+
+  // 차도가 지나지 않는 작은 다리 칸이 차도 다리 바로 옆에 남으면 (차도 곡선이 비켜 간 칸) 물로 되돌림 → 차도 다리 밑에 나무 보행 다리 토막이 삐져나오지 않게 (중랑천 하구)
+  dropStrayStreamBridges() {
+    for (let k = 0; k < NX * NZ; k++) {
+      if (this.tile[k] !== T.BRIDGE || this.bkind[k] !== 2 || this.roadClass[k] || this.footOnly[k]) continue;
+      const tx = k % NX, tz = (k / NX) | 0;
+      if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => this.inb(tx + dx, tz + dz) && this.tile[this.i(tx + dx, tz + dz)] === T.BRIDGE && this.bkind[this.i(tx + dx, tz + dz)] === 2 && this.roadClass[this.i(tx + dx, tz + dz)])) continue;
+      this.tile[k] = T.WATER; this.wk[k] = WK.STREAM; this.bkind[k] = 0;
     }
   }
 
