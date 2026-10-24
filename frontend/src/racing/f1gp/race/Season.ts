@@ -1,14 +1,14 @@
 import { FEATURED_TRACKS } from '../world/tracks';
+import { readSeason, writeSeason } from '../store';
 
 /**
  * Season mode: the 2026 calendar round by round (every circuit, in calendar order), F1
- * points for the top ten, drivers' and constructors' standings. Kept in the browser
- * (localStorage) so a season can be continued later; a race counts for the season when
+ * points for the top ten, drivers' and constructors' standings. Kept on the server for
+ * members (store.ts, not the browser) so a season can be continued later; a race counts for the season when
  * it is the current round's circuit and the URL has ?season=1.
  */
 export const SEASON_POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 export const CALENDAR: string[] = FEATURED_TRACKS.map((t) => t.id);
-const KEY = 'season';
 
 export interface SeasonState {
   version: 1;
@@ -36,20 +36,12 @@ export interface Finisher {
 }
 
 export function loadSeason(): SeasonState | null {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as SeasonState | null;
-    return s?.version === 1 ? s : null;
-  } catch {
-    return null;
-  }
+  const s = readSeason() as SeasonState | null;
+  return s?.version === 1 ? s : null;
 }
 
 function save(s: SeasonState): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(s));
-  } catch {
-    /* storage blocked: this race still shows its points */
-  }
+  writeSeason(s);
 }
 
 export function newSeason(carId: string, driver: number, laps: number, quali: boolean): SeasonState {

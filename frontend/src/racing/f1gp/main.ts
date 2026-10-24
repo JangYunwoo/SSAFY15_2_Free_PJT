@@ -12,6 +12,7 @@ import { clearBenchResults } from './performance/Benchmark';
 import { showMenu, type MenuSelection } from './ui/Menu';
 import { CAR_LIST, resolveCarId } from './vehicle/catalog';
 import { FEATURED_TRACKS, findTrack, TRACKS } from './world/tracks';
+import { initStore, isMember } from './store';
 
 /** 레이싱 센터로 (iframe 밖). 혼자 연 페이지면 섬 첫 화면으로. */
 function exitToCenter(): void {
@@ -73,6 +74,8 @@ async function main(): Promise<void> {
   if (!container) throw new Error('#app container missing');
 
   try {
+    // 회원 시즌 · 최고 랩 (서버). 메뉴의 '시즌 이어하기' 가 이걸 본다.
+    await initStore();
     const config = readConfig();
     // The 3D engine, physics WASM and car models download while the menu is open.
     const engine = Promise.all([import('./core/Game'), import('./vehicle/cars')]);
