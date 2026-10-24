@@ -107,7 +107,8 @@ export interface RaceResult {
 }
 
 /** Input used while cars wait on the grid. */
-const HOLD: VehicleInput = { throttle: 0, brake: 1, steer: 0, handbrake: 1 };
+/** 출발 전 · 멈춤: 사이드 브레이크만. 브레이크 페달은 멈춘 차에선 후진이 되어(VehicleController) 출발선에서 뒤로 굴러갔다. */
+const HOLD: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbrake: 1 };
 const FLIP_RESET_DELAY = 2.5;
 const OUT_OF_BOUNDS_DELAY = 0.5;
 const PLAYER_DOT = 0xffd23f;
