@@ -165,6 +165,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
     if (keepWaterNear[k]) return false; // 차도 띠(반폭 0.95)가 옆 지천 보존 물길 칸을 덮으면 그리기에서 끊김
     if (stopTrack[k]) return false;
     if (underViaduct[k]) return false;
+    if (map.footOnly?.[k]) return false; // 사람만 건너는 다리
     return true;
   };
   const stepCost = (k) => (minorMask[k] ? 0.35 : 1.6);
@@ -1074,7 +1075,7 @@ export function riversideRoads(map, bridges = [], others = []) {
       if ([pts[0], pts.at(-1)].some((p) => Math.hypot(n.q[0] - p[0], n.q[1] - p[1]) < 1e-6)) continue; // 끝 너머 점 (끝에서 지나쳤다 되돌아오는 꺾임)
       pts.splice(n.i + 1, 0, e.slice());
       // 넣은 점 바로 옆 꼭짓점은 빼서 지그재그가 안 생기게 (양 끝은 그대로)
-      for (let j = pts.length - 2; j >= 1; j--) if (pts[j] !== pts[n.i + 1] && Math.hypot(pts[j][0] - e[0], pts[j][1] - e[1]) < 2.5 && !(pts[j][0] === e[0] && pts[j][1] === e[1])) pts.splice(j, 1);
+      for (let j = pts.length - 2; j >= 1; j--) if (pts[j] !== pts[n.i + 1] && Math.hypot(pts[j][0] - e[0], pts[j][1] - e[1]) < 3 && !(pts[j][0] === e[0] && pts[j][1] === e[1])) pts.splice(j, 1);
     }
     // 다른 길과 거의 겹쳐 나란히 가는 토막은 버림 (다리 끝 노드에서 이은 점까지 이미 있는 길을 그대로 따라가는 경우)
     const all = [...others, ...bridges];

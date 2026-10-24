@@ -8,9 +8,9 @@ import ROADS from '../src/data/roads.json' with { type: 'json' };
 const map = new SeoulMap();
 const P = (k) => [(k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ];
 
-// 한강공원 6곳: 물가에서 옮긴 강변도로 앞까지 공원 구역 · 공원 칸엔 강변도로·차도가 없음
-test('six Han river parks sit between the water and the moved riverside road', () => {
-  assert.deepEqual(HAN_PARKS.map((p) => p.name), ['강서한강공원', '양화한강공원', '여의도한강공원', '반포한강공원', '잠실한강공원', '광나루한강공원']);
+// 한강공원 8곳: 물가에서 옮긴 강변도로 앞까지 공원 구역 · 공원 칸엔 강변도로·차도가 없음
+test('eight Han river parks sit between the water and the moved riverside road', () => {
+  assert.deepEqual(HAN_PARKS.map((p) => p.name), ['난지한강공원', '강서한강공원', '양화한강공원', '여의도한강공원', '반포한강공원', '잠실한강공원', '뚝섬한강공원', '광나루한강공원']);
   HAN_PARKS.forEach((p, i) => {
     const ks = []; for (let k = 0; k < map.hanParkOf.length; k++) if (map.hanParkOf[k] === i) ks.push(k);
     assert.ok(ks.length >= 30, `${p.name}: ${ks.length} tiles`);

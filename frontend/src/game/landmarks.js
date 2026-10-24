@@ -498,24 +498,59 @@ const B = {
     col(-3.75, -1.05, -1.15, 1.15); col(1.05, 3.75, -1.15, 1.15); col(-0.7, 0.7, -1.1, -0.5); col(-2.7, 2.7, 1.35, 2.25);
     sign('국립중앙박물관', '국립중앙박물관 (용산구)', ['우리나라 최대의 박물관, 국립중앙박물관이에요.\n용산가족공원 바로 옆이에요.'], 0.9, -2.0, Math.PI);
   },
-  seoulforest({ sign, tree, l, M, add, world }) {
-    for (let i = 0; i < 30; i++) {
-      const x = -l.hw + 1 + ((i * 37) % 9), z = -l.hd + 0.8 + ((i * 53) % 6);
-      if (Math.abs(x + 4) < 1.6 && Math.abs(z) < 1.3) continue;
-      if (Math.hypot(x - 1.5, z) < 1.8) continue;
-      tree(x + ((i * 7) % 3) * 0.3, z + ((i * 3) % 5) * 0.2, i % 4 === 0 ? 'ginkgo' : i % 5 === 0 ? 'maple' : 'round', 0.9);
+  //  서울숲 (12×12칸 · 배율 1.0 = 칸): 북쪽 정문 → 남북 숲길 → 남쪽 강가(뚝섬한강공원) · 서쪽 군마상 광장 · 북서쪽 꽃사슴 방사장 · 동쪽 호수(나무 데크) · 남쪽 바닥분수 · 나머지는 빽빽한 숲
+  seoulforest({ sign, tree, l, M, add, world, col, colC }) {
+    const W = l.hw, H = l.hd, S = l.scale || 1;
+    const LAKE = { x: 2.8, z: -1.2, rx: 2.6, rz: 2.0 }, PEN = { x0: -5.6, x1: -2.0, z0: -5.4, z1: -2.4 }, HORSE = { x: -4.2, z: 1.0 }, MIST = { x: 1.0, z: 3.6 };
+    const inLake = (x, z, m = 0) => ((x - LAKE.x) / (LAKE.rx + m)) ** 2 + ((z - LAKE.z) / (LAKE.rz + m)) ** 2 <= 1;
+    const inPen = (x, z, m = 0) => x > PEN.x0 - m && x < PEN.x1 + m && z > PEN.z0 - m && z < PEN.z1 + m;
+    // 숲길 (흙길 띠): 정문 → 동쪽 가로질러 · 남북 길 둘 · 호수 둘레
+    const trail = [[-1.2, -H, -1.2, H - 0.4], [W - 1.0, -H + 0.4, W - 1.0, H - 0.4], [-W + 0.6, 3.8, W - 0.6, 3.8], [-W + 0.6, 1.0, -1.2, 1.0]]; // 북쪽 정문에서 남쪽 강가로 · 동쪽 · 남쪽 가로 · 군마상 앞
+    const onTrail = (x, z, m = 0) => trail.some(([x0, z0, x1, z1]) => x >= Math.min(x0, x1) - 0.6 - m && x <= Math.max(x0, x1) + 0.6 + m && z >= Math.min(z0, z1) - 0.6 - m && z <= Math.max(z0, z1) + 0.6 + m);
+    for (const [x0, z0, x1, z1] of trail) M.box(Math.abs(x1 - x0) + 1.2, 0.02, Math.abs(z1 - z0) + 1.2, '#d8bf93', (x0 + x1) / 2, 0.01, (z0 + z1) / 2);
+    // 군마상 광장: 둥근 돌 마당 + 기단 위 달리는 말 무리(청동)
+    M.cyl(2.0, 2.0, 0.03, '#d9d2c4', HORSE.x, 0.015, HORSE.z, 28);
+    M.box(1.6, 0.5, 0.8, '#9a948a', HORSE.x, 0.25, HORSE.z);
+    for (const [dx, h] of [[-0.45, 0], [0.4, 0.08]]) {
+      const x = HORSE.x + dx, y = 0.5 + h, c = '#6b5a3e';
+      M.box(0.62, 0.26, 0.22, c, x, y + 0.42, HORSE.z); M.box(0.16, 0.34, 0.16, c, x + 0.33, y + 0.62, HORSE.z, 0, 0, -0.5); M.box(0.24, 0.12, 0.13, c, x + 0.45, y + 0.78, HORSE.z);
+      for (const lx of [-0.22, 0.22]) for (const lz of [-0.07, 0.07]) M.box(0.06, 0.34, 0.06, c, x + lx, y + 0.17, HORSE.z + lz, 0, 0, lx > 0 ? 0.35 : -0.3);
     }
-    // 사슴 두 마리
-    for (const [x, z, ry] of [[3.6, 0.4, 0.8], [4.3, -0.4, -2]]) { // 성수대교 진입로(부지 서쪽)를 비켜 동쪽에
+    col(HORSE.x - 0.85, HORSE.x + 0.85, HORSE.z - 0.45, HORSE.z + 0.45);
+    // 호수: 물 + 돌 테두리 + 나무 데크 전망대
+    M.cyl(LAKE.rx + 0.25, LAKE.rx + 0.25, 0.08, '#cfc6b4', LAKE.x, 0.04, LAKE.z, 32, 1, (LAKE.rz + 0.25) / (LAKE.rx + 0.25));
+    M.cyl(LAKE.rx, LAKE.rx, 0.1, '#4fa8e0', LAKE.x, 0.05, LAKE.z, 32, 1, LAKE.rz / LAKE.rx);
+    for (let i = 0; i < 5; i++) M.sphere(0.18, '#7cc35c', LAKE.x - 1.6 + i * 0.7, 0.12, LAKE.z + 1.2 - (i % 2) * 0.5, 1, 0.25, 1); // 연잎
+    M.box(1.2, 0.1, 2.0, '#b98a5a', LAKE.x - LAKE.rx + 0.2, 0.18, LAKE.z);
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; colC(LAKE.x + Math.cos(a) * LAKE.rx * 0.62, LAKE.z + Math.sin(a) * LAKE.rz * 0.62, Math.min(LAKE.rx, LAKE.rz) * 0.55); }
+    // 꽃사슴 방사장: 나무 울타리 + 사슴 세 마리 + 먹이통
+    const fence = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(x1 - x0, z1 - z0), n = Math.round(L / 0.6);
+      M.box(0.06, 0.06, L, '#8a5f38', (x0 + x1) / 2, 0.55, (z0 + z1) / 2, ry); M.box(0.06, 0.06, L, '#8a5f38', (x0 + x1) / 2, 0.3, (z0 + z1) / 2, ry);
+      for (let i = 0; i <= n; i++) M.box(0.09, 0.65, 0.09, '#6b4a2a', x0 + ((x1 - x0) * i) / n, 0.32, z0 + ((z1 - z0) * i) / n);
+      col(Math.min(x0, x1) - 0.06, Math.max(x0, x1) + 0.06, Math.min(z0, z1) - 0.06, Math.max(z0, z1) + 0.06); };
+    world.addCollider({ type: 'r', x0: l.x + PEN.x0 * S, x1: l.x + PEN.x1 * S, z0: l.z + PEN.z0 * S, z1: l.z + PEN.z1 * S, decor: true }); // 방사장 안엔 나무·소품을 심지 않음 (걷기는 울타리가 막음)
+    fence(PEN.x0, PEN.z0, PEN.x1, PEN.z0); fence(PEN.x0, PEN.z1, PEN.x1, PEN.z1); fence(PEN.x0, PEN.z0, PEN.x0, PEN.z1); fence(PEN.x1, PEN.z0, PEN.x1, PEN.z1);
+    for (const [x, z, ry] of [[-4.8, -4.4, 0.8], [-3.4, -3.4, -2], [-2.9, -4.7, 2.6]]) { // 방사장 안
       const d = new THREE.Group(); d.position.set(x, 0, z); d.rotation.y = ry;
       box(0.3, 0.3, 0.7, '#b47a45', 0, 0.62, 0, d); box(0.2, 0.32, 0.22, '#b47a45', 0, 0.9, 0.36, d); box(0.12, 0.08, 0.12, '#3a2a1c', 0, 0.92, 0.5, d);
       for (const lx of [-0.1, 0.1]) for (const lz of [-0.25, 0.25]) box(0.06, 0.48, 0.06, '#8a5a32', lx, 0.24, lz, d);
       for (const lx of [-0.07, 0.07]) box(0.04, 0.22, 0.04, '#e9dcc3', lx, 1.15, 0.33, d);
-      box(0.08, 0.06, 0.06, '#fff3e0', 0, 0.62, -0.38, d);
-      add(d); world.addCollider({ type: 'c', x: l.x + x * (l.scale || 1), z: l.z + z * (l.scale || 1), r: 0.4 * (l.scale || 1) });
+      for (const [sx, sz] of [[0.1, 0.1], [-0.1, -0.15], [0.08, -0.25]]) box(0.05, 0.02, 0.05, '#fff3e0', sx, 0.78, sz, d); // 흰 점박이
+      add(d);
     }
-    M.box(1.6, 0.04, 1.2, '#4fa8e0', 3.2, 0.02, 1.8);
-    sign('서울숲', '서울숲 (성동구)', ['뚝섬 경마장이 있던 자리에 만든 큰 숲, 서울숲이에요.\n사슴들이 살고 있어요!'], -l.hw + 0.5, 1.2);
+    M.box(1.0, 0.3, 0.4, '#a0703a', PEN.x1 - 0.9, 0.15, PEN.z0 + 0.6); M.box(0.9, 0.05, 0.3, '#d9c27a', PEN.x1 - 0.9, 0.31, PEN.z0 + 0.6);
+    // 바닥분수 (남쪽 숲길 가)
+    M.cyl(1.4, 1.4, 0.03, '#c9d3d8', MIST.x, 0.015, MIST.z, 24);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; M.cyl(0.05, 0.08, 0.5, '#d6f1ff', MIST.x + Math.cos(a) * 0.8, 0.25, MIST.z + Math.sin(a) * 0.8, 6); }
+    // 숲: 빈 자리마다 나무 (숲길·호수·방사장·광장·분수 둘레는 비움)
+    for (let z = -H + 0.8; z <= H - 0.8; z += 1.3) for (let x = -W + 0.8; x <= W - 0.8; x += 1.3) {
+      const j = ((x * 13.7 + z * 7.3) % 1 + 1) % 1, jx = x + (j - 0.5) * 0.6, jz = z + (((j * 7) % 1) - 0.5) * 0.6;
+      if (onTrail(jx, jz, 0.3) || inLake(jx, jz, 0.9) || inPen(jx, jz, 0.5) || Math.hypot(jx - HORSE.x, jz - HORSE.z) < 2.6 || Math.hypot(jx - MIST.x, jz - MIST.z) < 2.0) continue;
+      if (j < 0.12) continue; // 군데군데 빈 풀밭
+      tree(jx, jz, j < 0.3 ? 'ginkgo' : j < 0.45 ? 'maple' : j < 0.6 ? 'pine' : 'round', 0.8 + j * 0.35);
+    }
+    void world;
+    sign('서울숲', '서울숲 (성동구)', ['뚝섬 경마장이 있던 자리에 만든 큰 숲, 서울숲이에요.\n정문의 말 조각은 경마장 시절을 기억하는 군마상!', '북쪽 방사장엔 꽃사슴들이 살고, 동쪽엔 호수가 있어요.\n남쪽 강가로 나가면 뚝섬한강공원이에요.'], -1.2, -H + 0.4);
   },
   childrenpark({ M, col, sign, tree, l, add, marker, mini }) {
     M.cyl(1.0, 1.1, 0.35, STONE, 0, 0.17, 0, 12); M.cyl(0.9, 0.9, 0.06, '#7cc6f2', 0, 0.37, 0, 12);

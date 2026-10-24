@@ -4,6 +4,7 @@
 //  - 공통: 이름 안내판 · 자전거길 벤치·가로등 · 지도·검색 핀
 //  - style: terrace 물가 곡선 계단(여의도) · amphi 반원 계단 광장(반포) · pool 야외 수영장(잠실)
 //           willow 버드나무·돌 강둑(양화) · meadow 억새 들판·나무 데크(강서) · lawn 잔디밭 피크닉(광나루)
+//           nanji 잔디·캠핑장·습지 연못(난지) · ttukseom 음악분수·자벌레 전망대(뚝섬)
 //  - 계단·데크는 발목 높이(0.25 아래)라 걷는 높이는 땅 그대로 · 파라솔·안내판 기둥만 장식 충돌체(나무·소품이 비킴)
 // ============================================================
 import * as THREE from 'three';
@@ -52,8 +53,8 @@ function buildPark(world, m, f, M) {
   const style = STYLES[f.style];
   if (style) style({ world, m, f, M, r, tiles, at, ry, face, deco });
 
-  // 이름 안내판: 공원 안쪽 가장자리 가운데 (강변도로에서 보이게 안쪽을 봄 · 수영장은 파라솔 줄 옆으로 비켜)
-  const [sx, sz] = at(f.style === 'pool' ? -7.5 : 0, -(f.D - 1.6)), board = new THREE.Mesh(rbox(2.4, 0.5, 0.08), toonMat({ map: signTexture(f.name, { w: 120, h: 24, size: 13, bg: '#2f7d4f', fg: '#ffffff' }) }));
+  // 이름 안내판: 공원 안쪽 가장자리 가운데 (강변도로에서 보이게 안쪽을 봄 · 수영장·자벌레가 있는 곳은 옆으로 비켜)
+  const [sx, sz] = at(f.style === 'pool' || f.style === 'ttukseom' ? -7.5 : 0, -(f.D - 1.6)), board = new THREE.Mesh(rbox(2.4, 0.5, 0.08), toonMat({ map: signTexture(f.name, { w: 120, h: 24, size: 13, bg: '#2f7d4f', fg: '#ffffff' }) }));
   board.position.set(sx, 1.05, sz); board.rotation.y = face + Math.PI; world.scene.add(board);
   for (const s of [-1, 1]) { const [px, pz] = [sx + f.ux * s * 1.0, sz + f.uz * s * 1.0]; M.box(0.1, 1.2, 0.1, WOOD_DK, px, 0.6, pz); deco(px, pz, 0.1); }
   const a = { x: f.cx, z: f.cz, y: 1.2, hw: (f.u1 - f.u0) / 4, hd: f.D / 2 };
@@ -152,6 +153,46 @@ const STYLES = {
         if (r() < 0.35) M.sphere(0.07, '#efe6c8', x, h + 0.02, z, 1, 1.8, 1); // 억새 이삭
       }
     }
+  },
+  // 난지: 넓은 잔디 + 캠핑장(돔 텐트·바비큐 그릴·나무 탁자) + 습지 연못(갈대·나무 데크)
+  nanji({ world, f, M, tiles, at, ry, r, deco }) {
+    const lawn = tiles.filter((t) => t.t === T.GRASS && t.d >= 3);
+    const span = f.u1 - f.u0, camp = (t) => t.u > f.u0 + span * 0.55 && t.u < f.u1 - 2, pondU = f.u0 + span * 0.25, pondN = -(f.D * 0.5);
+    let n = 0;
+    for (const t of lawn.filter(camp)) {
+      if (r() > 0.22 || n > 16) continue;
+      const c = ['#ff8a3d', '#ffd23f', '#5bc0eb', '#7cc35c', '#ff6b6b'][n % 5];
+      if (n % 3 === 2) { M.cyl(0.18, 0.14, 0.32, '#3f3f46', t.x, 0.16, t.z, 10); M.box(0.42, 0.03, 0.42, '#6b6b72', t.x, 0.34, t.z); deco(t.x, t.z, 0.2); } // 바비큐 그릴
+      else { M.sphere(0.7, c, t.x, 0, t.z, 1.15, 0.8, 0.95); M.box(0.22, 0.3, 0.04, '#3a3a3a', t.x + f.nx * 0.5, 0.15, t.z + f.nz * 0.5, ry); deco(t.x, t.z, 0.45); } // 돔 텐트
+      n++;
+    }
+    for (const t of lawn.filter(camp).filter((_, i) => i % 9 === 4)) { M.box(0.9, 0.06, 0.5, '#b98a5a', t.x, 0.42, t.z, ry); for (const s of [-1, 1]) M.box(0.9, 0.05, 0.18, '#a0703a', t.x + f.nx * s * 0.42, 0.24, t.z + f.nz * s * 0.42, ry); deco(t.x, t.z, 0.35); } // 나무 탁자
+    // 습지 연못
+    const [px, pz] = at(pondU, pondN);
+    M.cyl(2.4, 2.4, 0.06, '#7fb8a8', px, 0.03, pz, 28, 1.4, 0.8); M.cyl(2.1, 2.1, 0.07, '#5aa7c9', px, 0.04, pz, 28, 1.4, 0.75);
+    const reed = new THREE.ConeGeometry(0.04, 1, 4).toNonIndexed();
+    for (let i = 0; i < 40; i++) { const a = r() * Math.PI * 2, R = 2.2 + r() * 0.6, x = px + Math.cos(a) * R * 1.4, z = pz + Math.sin(a) * R * 0.8, h = 0.5 + r() * 0.5; M.geom(reed, r() < 0.5 ? '#9fb86a' : '#c9c37a', x, h / 2, z, 0, 1, h, 1, (r() - 0.5) * 0.3, (r() - 0.5) * 0.3); }
+    for (let i = -3; i <= 3; i++) { const [x, z] = at(pondU + i * 0.5, pondN + 0.2); M.box(0.5, 0.06, 0.9, '#b98a5a', x, 0.14, z, ry + Math.PI / 2); } // 연못을 가로지르는 나무 데크
+    void world;
+  },
+  // 뚝섬: 음악분수 광장 (둥근 물받이 · 물줄기 · 노을이면 빛남) + 자벌레 전망대 (기둥 위 긴 은빛 관 · 창 띠)
+  ttukseom({ world, f, M, at, ry, deco }) {
+    const [fx, fz] = at(0, -(f.D / 2));
+    M.cyl(2.2, 2.2, 0.16, '#e9e4d8', fx, 0.08, fz, 32); M.cyl(1.95, 1.95, 0.17, '#5fc8e8', fx, 0.09, fz, 32);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, h = 0.6 + (i % 3) * 0.35; M.cyl(0.04, 0.09, h, '#e3f6ff', fx + Math.cos(a) * 1.3, 0.17 + h / 2, fz + Math.sin(a) * 1.3, 6); }
+    M.cyl(0.06, 0.14, 1.8, '#e3f6ff', fx, 1.07, fz, 8);
+    world.glowSpots?.push([fx, 1.2, fz, 3.0, '#7fd8ff', [fx, fz]]);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; deco(fx + Math.cos(a) * 1.6, fz + Math.sin(a) * 1.6, 0.5); }
+    // 자벌레: 공원 안쪽 가장자리를 따라 긴 관 (기둥 위)
+    const n0 = -(f.D - 2.2), L = Math.min(11, f.u1 - f.u0 - 3), seg = 0.5, tube = new THREE.CylinderGeometry(0.42, 0.42, seg + 0.04, 16).toNonIndexed();
+    for (let u = -L / 2; u <= L / 2; u += seg) {
+      const [x, z] = at(u, n0), y = 1.9 + 0.25 * Math.sin((u / L) * Math.PI);
+      M.geom(tube, '#e8edf1', x, y, z, ry + Math.PI / 2, 1, 1, 1, 0, Math.PI / 2); // 눕힌 원기둥 마디 (축을 z 로 눕혀 강둑 u 방향으로)
+      M.box(0.05, 0.16, seg, '#7fb6d8', x + f.nx * 0.42, y + 0.05, z + f.nz * 0.42, ry); M.box(0.05, 0.16, seg, '#7fb6d8', x - f.nx * 0.42, y + 0.05, z - f.nz * 0.42, ry); // 양옆 창 띠
+    }
+    // 기둥
+    for (let u = -L / 2 + 1; u <= L / 2 - 1; u += 2.5) { const [x, z] = at(u, n0); M.box(0.2, 1.7, 0.2, '#b9c2ca', x, 0.85, z); deco(x, z, 0.15); }
+    const [ex, ez] = at(L / 2 + 0.6, n0); M.box(0.9, 1.9, 0.9, '#d6dde3', ex, 0.95, ez, ry); // 끝 계단탑
   },
   // 광나루: 잔디밭 피크닉 (작은 돔 텐트 · 돗자리)
   lawn({ M, tiles, r, deco }) {
