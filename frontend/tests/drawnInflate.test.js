@@ -184,15 +184,73 @@ test('v2 doc checks: view, kind and puff must be known; v1 docs still load as th
   assert.ok(checkMeshDoc({ ...doc, view: 'top' }).includes('view'));
   assert.ok(checkMeshDoc({ ...doc, puff: 'huge' }).includes('puff'));
   assert.ok(checkMeshDoc({ ...doc, version: 3 }).includes('version'));
-  const side = await generateVehicle(ball());
-  const v1 = toMeshDoc(side);
-  assert.equal(v1.version, 1);
-  assert.equal(v1.view, undefined);
-  assert.equal(fromMeshDoc(v1).kind, 'extrude');
+  const { view, kind, puff, chassisClass, ...rest } = toMeshDoc(await generateVehicle(ball()));
+  const v1 = { ...rest, version: 1 };
+  assert.deepEqual(checkMeshDoc(v1), []);
+  const old = fromMeshDoc(v1);
+  assert.equal(old.kind, 'extrude');
+  assert.equal(toMeshDoc(old).version, 1, 'an old vehicle stays v1 when saved again');
 });
 
 test('racing: front drawings have no side profile, so stats stay balanced', async () => {
   const doc = toMeshDoc(await front(pikachu()));
   assert.equal(shapeOfMesh(doc), null);
   assert.notEqual(shapeOfMesh(toMeshDoc(await generateVehicle(ball()))), null);
+});
+
+// ---------- 옆모습 부풀리기 (3단계) ----------
+const sideCar = () => {
+  const img = canvas(600, 300);
+  img.fill((x, y) => x > 60 && x < 540 && y > 140 && y < 240, RED);
+  img.fill((x, y) => x > 200 && x < 420 && y > 70 && y <= 140, RED);
+  return img;
+};
+
+test('side view: new drawings are inflated across the width, front on the left, inside the 1판 size limits', async () => {
+  const model = await generateVehicle(sideCar());
+  assert.equal(model.kind, 'inflate');
+  assert.equal(model.view, 'side');
+  assert.equal(model.base, null, 'side bodies are their own chassis (no kart base)');
+  const g = model.mesh.geometry;
+  assert.equal(openEdges(g), 0);
+  g.computeBoundingBox();
+  const bb = g.boundingBox, s = bb.getSize(new THREE.Vector3());
+  assert.ok(Math.abs(bb.min.y) < 1e-6, 'floor at y=0');
+  assert.ok(s.x <= 1.40 + 1e-6 && s.x > 0.3, `width ${s.x}`);
+  assert.ok(s.z <= 2.6 + 0.02 && s.z > s.x, `length ${s.z}`);
+  // 지붕(그림 가운데 위)은 그림 왼쪽 = 앞(+z) 쪽 반이 아니라 가운데 → 앞뒤 대칭에 가까움, 앞 끝은 +z
+  assert.ok(Math.abs(bb.min.z + bb.max.z) < 0.05, 'centred along the length');
+  // 그림 쪽(+x)은 그림 텍스처가 보이고 반대쪽은 뒷면 색
+  const n = g.attributes.normal, f = g.attributes.aFront;
+  let right = 0, left = 0;
+  for (let i = 0; i < n.count; i++) { if (n.getX(i) > 0.9) right = Math.max(right, f.getX(i)); if (n.getX(i) < -0.9) left = Math.max(left, f.getX(i)); }
+  assert.ok(right > 0.9 && left === 0, `right ${right} left ${left}`);
+});
+
+test('side view: wheels follow a narrow body, chassis stays inside the safe ranges and drives', async () => {
+  const thin = canvas(600, 300);
+  thin.fill((x, y) => x > 40 && x < 560 && y > 200 && y < 230, RED);   // 가늘고 긴 판
+  thin.fill((x, y) => x > 40 && x < 120 && y > 120 && y <= 200, RED);
+  const model = await generateVehicle(thin, { puff: 'flat' });
+  const tpl = chassisFor(model);
+  const xs = tpl.attachment.wheels.map(([x]) => Math.abs(x));
+  assert.ok(xs.every((x) => x >= 0.45 && x < 0.72), `track ${xs}`);
+  assert.ok(tpl.size.length >= 2.22 && tpl.size.length <= 2.6);
+  const car = new Car(world());
+  car.setTemplate(tpl); car.setBody(mountBody(model, tpl)); car.place(0, 0, 0); car.enter();
+  for (let i = 0; i < 60; i++) car.update(1 / 60, i / 60, new Set(['KeyW']));
+  assert.ok(car.pos.z > 1);
+});
+
+test('side view saves as v2 side and reloads the same body; puff changes rebuild in place', async () => {
+  const model = await generateVehicle(sideCar());
+  const doc = toMeshDoc(model);
+  assert.deepEqual([doc.version, doc.view, doc.kind], [2, 'side', 'inflate']);
+  const again = fromMeshDoc(JSON.parse(JSON.stringify(doc)));
+  assert.equal(again.view, 'side');
+  assert.ok(Math.abs(again.size.width - model.size.width) < 1e-3);
+  const w = model.size.width;
+  assert.equal(setPuff(model, 'flat'), true);
+  assert.ok(model.size.width < w, 'flat is thinner');
+  assert.ok(Math.abs(model.mesh.geometry.boundingBox.min.y) < 1e-6);
 });

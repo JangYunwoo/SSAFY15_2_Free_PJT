@@ -104,9 +104,9 @@ export function fromMeshDoc(d) {
   return assemble({ parts: d.parts, aspect: d.aspect, paint, source: d.source === 'fallback' ? 'fallback' : 'silhouette', reason: d.reason ?? null, ...buildOptions(d) });
 }
 
-/** 저장 문서 → 생성 옵션 (v1 = 옆모습 압출) */
+/** 저장 문서 → 생성 옵션 (v1 = 옆모습 압출 그대로. 원본 그림으로 다시 만들 때는 생성기가 언제나 부풀림) */
 function buildOptions(d) {
-  return d?.version === INFLATE_VERSION ? { view: d.view, puff: d.puff } : { view: 'side' };
+  return d?.version === INFLATE_VERSION ? { kind: 'inflate', view: d.view, puff: d.puff } : { kind: 'extrude', view: 'side' };
 }
 
 /**
