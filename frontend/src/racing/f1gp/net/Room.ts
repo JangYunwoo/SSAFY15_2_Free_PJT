@@ -1,3 +1,4 @@
+import { createRace } from '../lapCheck';
 import { Peer, type DataConnection, type PeerOptions } from 'peerjs';
 import {
   decodeStates,
@@ -62,6 +63,8 @@ export class Room {
   lobby: LobbyState = { players: [], laps: 3, aiFill: true, trackId: 'monza', control: 'keyboard', weather: 'clear', time: 'day', tyre: 'medium' };
   myId = '';
   plan: RacePlan | null = null;
+  /** startRace 가 서버 판 id 를 기다리는 동안 (두 번 누름 막기) */
+  private startingRace = false;
   /** Host clock (ms) = performance.now() + offset. */
   private offset = 0;
   private bestRtt = Infinity;
@@ -180,8 +183,13 @@ export class Room {
   }
 
   /** Host: build the grid and start loading the race everywhere. */
-  startRace(): void {
-    if (!this.isHost || this.plan) return;
+  async startRace(): Promise<void> {
+    if (!this.isHost || this.plan || this.startingRace) return;
+    this.startingRace = true;
+    // 서버 랩 검증 판 (회원 방장만, 실패해도 출발은 그대로)
+    const raceId = await createRace(this.lobby.trackId);
+    this.startingRace = false;
+    if (this.plan) return;
     const humans = shuffle([...this.lobby.players]);
     const used = new Map<string, number>();
     const slots: GridSlot[] = humans.map((p) => {
@@ -200,7 +208,7 @@ export class Room {
       }
     }
     const { trackId, laps, control, weather, time, tyre } = this.lobby;
-    const plan: RacePlan = { trackId, laps, control, weather, time, tyre, slots };
+    const plan: RacePlan = { trackId, laps, control, weather, time, tyre, slots, ...(raceId ? { raceId } : {}) };
     this.beginRace(plan);
     for (const id of this.links.keys()) this.sendTo(id, { t: 'start', plan });
     this.onStart?.(plan);

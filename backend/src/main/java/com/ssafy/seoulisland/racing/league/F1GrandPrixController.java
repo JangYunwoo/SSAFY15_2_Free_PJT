@@ -1,7 +1,13 @@
 package com.ssafy.seoulisland.racing.league;
 
+import java.util.List;
+import java.util.UUID;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,9 +23,30 @@ import tools.jackson.databind.JsonNode;
 @RequestMapping("/api/v1/racing/f1")
 public class F1GrandPrixController {
     private final F1GrandPrixService service;
+    private final F1LapCheckService laps;
 
-    public F1GrandPrixController(F1GrandPrixService service) {
+    public F1GrandPrixController(F1GrandPrixService service, F1LapCheckService laps) {
         this.service = service;
+        this.laps = laps;
+    }
+
+    /** 멀티 판 시작 (방장): 랩 교차 검증용 raceId */
+    @PostMapping("/races")
+    F1LapCheckService.Race createRace(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) F1LapCheckService.NewRace body) {
+        return laps.createRace(me.playerId(), body);
+    }
+
+    /** 랩 보고: 방장은 모든 사람 랩(HOST), 각자 자기 랩(SELF). 두 보고가 0.5초 안이면 검증됨. */
+    @PostMapping("/races/{raceId}/laps")
+    F1LapCheckService.LapResult reportLap(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID raceId,
+            @RequestBody(required = false) F1LapCheckService.LapReport body) {
+        return laps.report(me.playerId(), raceId, body);
+    }
+
+    /** 검증된 최고 랩 순위 (차 · 서킷 키) */
+    @GetMapping("/rankings")
+    List<F1LapCheckService.RankingEntry> ranking(@RequestParam String key, @RequestParam(defaultValue = "10") int size) {
+        return laps.ranking(key, size);
     }
 
     @GetMapping("/state")

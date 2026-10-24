@@ -15,8 +15,8 @@ const $ = (id) => document.getElementById(id);
 //  - meta.lobby 를 켠 게임은 start() 뒤 'lobby'(출발 전 대기)에서 멈추고 go() 로 카운트다운을 시작
 // ============================================================
 export class MiniGame {
-  constructor({ onEnd, onFloat, ctx }) {
-    this.onEnd = onEnd; this.onFloat = onFloat; this.ctx = ctx;
+  constructor({ onEnd, onFloat, onStart, ctx }) {
+    this.onEnd = onEnd; this.onFloat = onFloat; this.onStart = onStart; this.ctx = ctx;
     const m = this.constructor.meta;
     this.meta = m;
     this.duration = m.duration || 0;
@@ -73,6 +73,7 @@ export class MiniGame {
   // ---------- 진행 ----------
   start() {
     if (!this.chosen) { this.showIntro(); return; }
+    this.onStart?.(this.meta.id); // 판 티켓 (S9): 회원이면 서버가 이 판의 시작 시각을 기록
     this.time = this.duration; this.score = 0; this.combo = 0; this.maxCombo = 0;
     this.hearts = this.maxHearts; this.hitFlash = 0;
     this.state = this.meta.lobby ? 'lobby' : 'countdown'; this.cdT = this.meta.countdown ?? 3.2; this.goT = 0;

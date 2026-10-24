@@ -39,6 +39,7 @@ import { DebrisMesh } from '../render/DebrisMesh';
 import { AIDriver } from '../race/AIDriver';
 import { LapTimer } from '../race/LapTimer';
 import { RaceManager, type Racer } from '../race/RaceManager';
+import { reportLap } from '../lapCheck';
 import { Penalties, WARNINGS } from '../race/Penalties';
 import { RaceControl, VSC_SPEED } from '../race/RaceControl';
 import { SafetyCar } from '../race/SafetyCar';
@@ -187,6 +188,8 @@ export class Game {
   private engineer: RaceEngineer | null = null;
   readonly racingLine: RacingLine;
   readonly lapTimer: LapTimer;
+  /** best:<차>:<서킷> (LapTimer 키) — 랩 교차 검증 보고에도 씀 */
+  private lapKey = '';
   private readonly audio: AudioSystem | null = null;
   private carAudio: CarAudio | null = null;
   /** 3D engine sounds of the opponents. */
@@ -308,7 +311,8 @@ export class Game {
       this.brakeBoards = boards;
     }
     this.scene.add(this.racingLine.mesh);
-    this.lapTimer = new LapTimer(this.track.getCenterline().length, this.track.spawnIndex, `best:${car.id}:${layout.id}`);
+    this.lapKey = `best:${car.id}:${layout.id}`;
+    this.lapTimer = new LapTimer(this.track.getCenterline().length, this.track.spawnIndex, this.lapKey);
 
     // --- player + opponents ----------------------------------------------
     const diffId = config.bench > 0 ? 'expert' : readDifficulty();
@@ -346,6 +350,11 @@ export class Game {
 
     if (plan) {
       this.race = new RaceManager(this.track, this.netGrid(plan, playerSlot), Math.max(1, plan.laps));
+      // 방장: 다른 사람 차의 랩을 서버에 보고 (본인 보고와 맞춰 검증, lapCheck.ts)
+      if (net!.room.isHost && plan.raceId) {
+        const raceId = plan.raceId;
+        this.race.onLap = (r, t) => { if (r.peerId && !r.isPlayer) reportLap(raceId, { source: 'HOST', peerId: r.peerId, lap: t }); };
+      }
     } else if (opponents > 0) {
       const racers: Racer[] = [];
       // Same-class rivals closest in performance; quicker cars start further up.
@@ -681,7 +690,7 @@ export class Game {
       const def = CARS.find((c) => c.id === slot.carId) ?? this.car;
       const color = liveryFor(def.id, def.spec.color, def.spec.accent ?? 0xffffff).primary;
       const name = slot.ai ? carLabel(def, slot.driver) : slot.name;
-      if (i === playerSlot) return this.racer(name, this.player, null, true, color);
+      if (i === playerSlot) return { ...this.racer(name, this.player, null, true, color), peerId: slot.id };
       const vehicle = new Vehicle(this.physics, def.physics, def.createVisual(undefined, slot.driver), this.track.gridPose(i), def.gearbox);
       this.scene.add(vehicle.object3D);
       this.vehicles.push(vehicle);
@@ -694,7 +703,7 @@ export class Game {
         const rand = r - Math.floor(r);
         ai = new AIDriver(vehicle, line, this.track, { pace: (0.96 + (rand - 0.5) * 0.04) * this.aiPace, lane: (rand - 0.5) * 2.4, aggression: rand });
       }
-      return this.racer(name, vehicle, ai, false, color);
+      return { ...this.racer(name, vehicle, ai, false, color), ...(slot.ai ? {} : { peerId: slot.id }) };
     });
   }
 
@@ -1179,6 +1188,9 @@ export class Game {
 
     if (!frozen) this.lapTimer.update(this.track.nearestIndex(this.player.position), dt);
     if (this.lapTimer.event) this.lapEvent = this.lapTimer.event;
+    // 멀티 판: 내 랩을 서버에 보고 (방장 보고와 0.5초 안이면 검증됨)
+    if (this.lapTimer.event && this.lapTimer.lastValid && this.net?.plan.raceId && this.lapTimer.last !== null)
+      reportLap(this.net.plan.raceId, { source: 'SELF', peerId: this.net.localId, lapKey: this.lapKey, lap: this.lapTimer.last });
     if (this.lapTimer.event && this.quali) this.quali.onLap(this.lapTimer.lap - 1, this.lapTimer.last!, this.lapTimer.lastValid);
     this.engineer?.fixedUpdate(dt, frozen ? null : this.lapTimer.event);
 
