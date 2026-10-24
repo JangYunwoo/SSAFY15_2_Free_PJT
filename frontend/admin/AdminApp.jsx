@@ -12,6 +12,7 @@ const TABS = [
   ['notices', '공지 · 점검'],
   ['audit', '감사 로그'],
   ['ops', '운영 상태'],
+  ['npc', '주민 (NPC)'],
 ];
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-');
@@ -48,6 +49,7 @@ export default function AdminApp() {
         {tab === 'notices' && <Notices />}
         {tab === 'audit' && <Audit />}
         {tab === 'ops' && <Ops />}
+        {tab === 'npc' && <Npc />}
       </main>
     </div>
   );
@@ -427,6 +429,76 @@ function Ops() {
       <pre>{ops ? JSON.stringify(ops, null, 2) : '불러오는 중…'}</pre>
       <h3>차량 생성 퍼널 (최근 7일)</h3>
       <pre>{funnel ? JSON.stringify(funnel.funnel, null, 2) : '불러오는 중…'}</pre>
+    </section>
+  );
+}
+
+// ---------- 주민 (NPC): 운영 숫자 · 대사 신고 (docs/designs/npc-life-companion.md 14-2 11단계) ----------
+
+const pct = (r) => `${Math.round(Number(r ?? 0) * 1000) / 10}%`;
+const MODE_LABEL = { llm: '대화 모드 (LLM)', notes: '쉬는 모드 (노트)', act: '버튼 수락', refused: '버튼 거절', promise: '약속', play: '같이 놀기', request: '부탁', limited: '말 수 제한', error: '오류' };
+
+function Npc() {
+  const [stats, setStats] = useState(null);
+  const [relays, setRelays] = useState(null);
+  const [reports, setReports] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    setError('');
+    call('GET', '/admin/npc/stats').then(setStats).catch((e) => setError(why(e)));
+    call('GET', '/admin/npc/relays').then(setRelays).catch(() => setRelays(null));
+    call('GET', '/admin/npc/reports?limit=100').then((r) => setReports(r.reports)).catch((e) => setError(why(e)));
+  }, []);
+  useEffect(load, [load]);
+  return (
+    <section>
+      {error && <p className="error">{error}</p>}
+      <div className="row"><button type="button" className="ghost" onClick={load}>새로고침</button>
+        <span className="muted">최근 24시간 · 서버 메모리 집계 (서버를 다시 켜면 0 부터, npc.turn 로그와 같은 값)</span></div>
+      {!stats ? <p className="muted">불러오는 중…</p> : (
+        <>
+          <h3>한눈에</h3>
+          <table>
+            <thead><tr><th>무엇</th><th>값</th><th>뜻</th></tr></thead>
+            <tbody>
+              <tr><td>말 수</td><td>{stats.turns}</td><td>주민에게 건 말 (대화 모드 + 쉬는 모드)</td></tr>
+              <tr><td>모드 비율</td><td>대화 {stats.mode.talk} · 쉼 {stats.mode.rest} ({pct(stats.mode.talkRatio)} 대화 모드)</td><td>쉬는 모드가 많으면 GPU 릴레이가 모자람</td></tr>
+              <tr><td>fallback 비율</td><td>{stats.fallback.fallback} / {stats.fallback.rest} ({pct(stats.fallback.ratio)})</td><td>쉬는 모드에서 노트를 못 찾은 말 — 노트를 더 쓸 곳 (npc.rest 로그)</td></tr>
+              <tr><td>같이 하기 거절률</td><td>{stats.refusals.refused} / {stats.refusals.presses} ({pct(stats.refusals.rate)})</td><td>같이 가자 · 따라와 · 같이 놀자 버튼</td></tr>
+              <tr><td>대화당 말 수</td><td>{stats.conversations.avgTurns} (대화 {stats.conversations.count}번)</td><td>같은 주민과 말 사이가 10분 넘게 비면 새 대화</td></tr>
+              {relays && <tr><td>대화 자리</td><td>{relays.used} / {relays.capacity ?? '∞'} · 줄 {relays.waiting} · 릴레이 {relays.relays?.length ?? 0}대</td><td>지금 순간</td></tr>}
+            </tbody>
+          </table>
+          <h3>거절 까닭 (조건별)</h3>
+          {stats.refusals.byCondition.length === 0 ? <p className="muted">거절 없음</p> : (
+            <table>
+              <thead><tr><th>거절 노트</th><th>번</th><th>누른 것 중</th></tr></thead>
+              <tbody>{stats.refusals.byCondition.map((c) => <tr key={c.note}><td><code>{c.note}</code></td><td>{c.count}</td><td>{pct(c.rate)}</td></tr>)}</tbody>
+            </table>
+          )}
+          <h3>평균 지연 (모드별)</h3>
+          <table>
+            <thead><tr><th>모드</th><th>번</th><th>평균</th></tr></thead>
+            <tbody>{Object.entries(stats.latency).map(([m, v]) => <tr key={m}><td>{MODE_LABEL[m] || m}</td><td>{v.count}</td><td>{Math.round(v.avgMs)}ms</td></tr>)}</tbody>
+          </table>
+          <h3>주민별 말 수</h3>
+          <p className="muted">{Object.entries(stats.npcs).map(([c, n]) => `${c} ${n}`).join(' · ') || '없음'}</p>
+        </>
+      )}
+      <h3>대사 신고 (최근 100)</h3>
+      {!reports ? <p className="muted">불러오는 중…</p> : reports.length === 0 ? <p className="muted">신고가 없어요.</p> : (
+        <table>
+          <thead><tr><th>시각</th><th>주민</th><th>모드</th><th>대사</th><th>노트</th><th>신고한 사람 · 까닭</th></tr></thead>
+          <tbody>
+            {reports.map((r) => (
+              <tr key={r.id}>
+                <td>{when(r.at)}</td><td>{r.name}</td><td>{r.mode === 'rest' ? '쉬는 모드' : '대화 모드'}</td><td>{r.speech}</td>
+                <td>{r.noteId ? <code>{r.noteId}</code> : '-'}</td><td>{r.nickname}{r.reason ? <><br /><small>{r.reason}</small></> : null}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </section>
   );
 }

@@ -2,6 +2,7 @@
 //  🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계 R4): 16명이 어디서 뭘 하는지 · 나와 얼마나 친한지 · 알게 된 것
 //  - 서버 GET /api/v1/npcs/notebook: 계획표 칸(있는 곳 at · 하는 일) · 친밀도 단계와 다음 단계까지 · 사실 표(알게 된 칸만 text)
 //  - 화면: 지금 주민이 실제로 서 있는 자리(같은 계획표로 걷는 주민, npcLife.pose)와 동네 이름 → [길 안내] 는 그 자리로
+//  - 11단계 단계 보상: 아는 사이가 되면 카드에 사진(생김새) · 친구가 되면 비밀 이야기 안내 · 받은 부탁 한 줄
 //  - 여기는 three · React 없이 도는 부분만 (tests/npcNotebook.test.js)
 // ============================================================
 
@@ -39,6 +40,10 @@ export function notebookCards(book, live = {}) {
       unknown: facts.filter((f) => !f.known).map((f) => f.label),
       total: facts.length,
       canGuide: Number.isFinite(here?.x) && Number.isFinite(here?.z),
+      // 단계 보상 (11단계): 아는 사이부터 수첩 사진 · 친구부터 비밀 이야기 · 열린 부탁 한 줄
+      photo: !!r.photo,
+      secret: !!r.secret,
+      request: r.request?.label ? `${r.request.state === 'ready' ? '✅' : '📝'} ${r.request.label.replace(/^\P{L}+/u, '')}${r.request.state === 'ready' ? ' — 했어요! 알려 주세요' : ''}` : '',
     };
   });
 }

@@ -53,7 +53,8 @@
   ]},
   {"id": "guide.secret.1", "topic": "secret", "replies": [
     {"text": "사실 명동에서 일하면서 아직도 가끔 길을 헷갈려요. 쉿, 비밀이에요!", "emotion": "happy"},
-    {"text": "{name} 씨한테만 말할게요. 걷기 수첩에 지금까지 만난 사람들 얘기도 몰래 적어 놨어요.", "emotion": "happy", "when": {"bond": ["close"]}}
+    {"text": "{name} 씨한테만 말할게요. 걷기 수첩에 지금까지 만난 사람들 얘기도 몰래 적어 놨어요.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "사실 열여덟에 명동 올 때 차표 살 돈이 모자라서 걸어서 왔어요. 그래서 길이 이렇게 좋은가 봐요.", "emotion": "neutral", "when": {"bond": ["friend", "close"]}}
   ]},
   {"id": "guide.notebook.1", "kind": "reply", "topic": "notebook", "says": ["그 수첩 뭐야?", "수첩 보여 줘"], "keys": ["수첩", "공책", "메모"], "replies": [
     {"text": "제 걷기 수첩이에요! 맛집, 지름길, 노을 자리가 빼곡히 적혀 있어요.", "emotion": "happy"},

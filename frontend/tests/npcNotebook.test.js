@@ -44,3 +44,19 @@ test('closer residents come first, then more facts, then server order', () => {
   const cards = sortCards(notebookCards(book), book);
   assert.deepEqual(cards.map((c) => c.code), ['fish', 'kart', 'rangi']);
 });
+
+test('stage rewards on cards: photo from known, secret from friend, open request line (11단계)', () => {
+  const withRewards = { residents: [
+    { ...book.residents[0], photo: false, secret: false, request: { label: '💬 몽실 사장에게 말 전하기', state: 'open' } },
+    { ...book.residents[1], photo: true, secret: false, request: { label: '🚶 경복궁까지 같이 가기', state: 'ready' } },
+    { ...book.residents[2], photo: true, secret: true, request: null },
+  ] };
+  const [rangi, kart, fish] = notebookCards(withRewards);
+  assert.equal(rangi.photo, false, '처음 본 사이는 사진 없음');
+  assert.equal(rangi.request, '📝 몽실 사장에게 말 전하기');
+  assert.equal(kart.photo, true);
+  assert.equal(kart.request, '✅ 경복궁까지 같이 가기 — 했어요! 알려 주세요');
+  assert.equal(fish.secret, true);
+  assert.equal(fish.request, '');
+  assert.equal(notebookCards(book)[0].photo, false, '예전 서버 대답(칸 없음)은 사진 없음');
+});

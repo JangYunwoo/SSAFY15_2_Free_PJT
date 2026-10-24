@@ -8,6 +8,7 @@ import { MailApp } from './PhoneMail.jsx';
 import { CabApp } from './PhoneCab.jsx';
 import { RankingApp } from './PhoneRanking.jsx';
 import { FarmApp } from './PhoneFarm.jsx';
+import { AI_NOTICE } from '../game/npcButtons.js';
 
 // 📱 폰: P 키나 HUD 의 폰 버튼으로 열고 Esc·P 로 닫음
 //  ui.phone = { app: null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail', with?: 친구 앱에서 대화 중인 친구 }
@@ -163,6 +164,9 @@ function SettingsApp({ engine }) {
       <dl className="phone-keys">
         {KEYS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
+      <h3 className="phone-sub">섬 주민 대화</h3>
+      {/* 캐릭터 밖 AI 고지 (설계 npc-life-companion 7-2 · 14-2 11단계) — 최종 문구는 17장 6번에서 정함, 지금은 초안 */}
+      <p className="phone-credit">🤖 {AI_NOTICE}<br /><small>이상한 대사는 대화창의 🚩 신고로 알려 주세요.</small></p>
       <h3 className="phone-sub">지도 데이터</h3>
       <p className="phone-credit">
         도로망: <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">{OSM_ATTRIBUTION}</a> · {OSM_LICENSE}

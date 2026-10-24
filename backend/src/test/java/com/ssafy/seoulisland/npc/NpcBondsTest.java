@@ -46,14 +46,14 @@ class NpcBondsTest {
         assertThat(b.metCount()).isEqualTo(1);
         b = apply(b, 100, T0, "insult", "insult");
         assertThat(b.score()).isZero();
-        b = apply(b, 101, T0, "talk", "companion", "play");
-        assertThat(b.score()).as("그날 이미 +3 받음 → +7 만").isEqualTo(7);
-        assertThat(b.gainToday()).isEqualTo(10);
+        b = apply(b, 101, T0, "talk", "companion", "play", "request");
+        assertThat(b.score()).as("그날 이미 +3 받음 → 하루 상한 15 까지 +12 만 (11단계: +10 → +15)").isEqualTo(12);
+        assertThat(b.gainToday()).isEqualTo(NpcBondStore.DAY_CAP).isEqualTo(15);
         b = apply(b, 102, T0, "talk", "praise");
-        assertThat(b.score()).as("실제 하루 상한").isEqualTo(7);
+        assertThat(b.score()).as("실제 하루 상한").isEqualTo(12);
         assertThat(b.metCount()).as("점수는 막혀도 만남은 셈").isEqualTo(3);
-        b = apply(b, 103, T0.plus(Duration.ofDays(1)), "talk");
-        assertThat(b.score()).as("다음 날(서울)엔 다시 오름").isEqualTo(9);
+        b = apply(b, 103, T0.plus(Duration.ofDays(1)), "talk", "request");
+        assertThat(b.score()).as("다음 날(서울)엔 다시 오름 · 부탁 +3").isEqualTo(17);
     }
 
     @Test

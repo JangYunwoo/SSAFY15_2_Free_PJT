@@ -40,15 +40,21 @@ import com.ssafy.seoulisland.npc.NpcChatService.ChatRequest;
  *   <li>{@code GET /api/v1/npcs/bonds} → {@code 200 { bonds: { rangi: "friend", mongsil: "new" } }}: 내 친밀도 단계 (설계 9장, 지나가며 인사 이름 부르기).
  *       대화 대답의 {@code bond} 칸에도 그 주민 단계가 온다</li>
  *   <li>{@code GET /api/v1/npcs/notebook} → {@code 200 { day, minute, now, residents: [{ code, name, doing, state, at, start, end, bond: { stage, next, progress, met }, facts: [{ id, label, known, text? }] }] }}:
- *       주민 수첩 (설계 14-2 10단계). 있는 곳은 계획표와 같은 칸 · 알게 된 것은 대화에서 들은 사실만 text 가 있다</li>
+ *       주민 수첩 (설계 14-2 10단계). 있는 곳은 계획표와 같은 칸 · 알게 된 것은 대화에서 들은 사실만 text 가 있다.
+ *       11단계 단계 보상: photo(아는 사이부터 사진) · secret(친구부터 비밀 이야기) · request(열린 부탁 { label, state })</li>
  *   <li>{@code POST /api/v1/npcs/{code}/hold} → {@code 200 { held, until }}: 대화창을 열면 모든 화면에서 주민이 멈춤 (설계 5-5). 한 사람 몫 3분 · 그 뒤 5분 쉼 (held=false)</li>
  *   <li>{@code GET /api/v1/npcs/{code}/mode} → {@code 200 { mode, now, buttons: { go_walk: { state, until, clock, when, doing, note, speech }, go_ride, follow, play }, promise }}:
- *       대화창을 열 때 (자리는 안 잡음). 버튼마다 ok · soon(잠 · 일 칸, 풀리는 시각) · no(GPU 쉼 · 까닭 한 줄) — 누르기 전에 이유가 보이게 (설계 14-2 9단계)</li>
+ *       대화창을 열 때 (자리는 안 잡음). 버튼마다 ok · soon(잠 · 일 칸, 풀리는 시각) · no(GPU 쉼 · 까닭 한 줄) — 누르기 전에 이유가 보이게 (설계 14-2 9단계).
+ *       request: [부탁 있어?] 단추 상태 { state: new · open · ready · done · gift, kind, label, item } (11단계)</li>
  *   <li>{@code POST /api/v1/npcs/{code}/promise { action: go_walk, place }} → {@code 200 { action, place, at, clock, when, speech, emotion }}:
  *       [약속 잡기 ▸ 장소]. 그 버튼이 soon 일 때만 ({@code 409 NPC_NO_PROMISE}). 그 시각에 섬에 있으면 주민이 먼저 말 걸고 같이 감 (내 화면만)</li>
  *   <li>{@code GET /api/v1/npcs/{code}/voice/{file}} → {@code audio/ogg | audio/wav}: 미리 만든 노트 목소리 (설계 6-5, 이름에 문장 해시 → 오래 캐시)</li>
  *   <li>{@code POST /api/v1/npcs/{code}/act { action, place?, game?, clock? }} → {@code 200 { ok, action, walk, place, followId, seq, speech, emotion, buttons[], end, speechId }}:
  *       대화창 버튼 행동. 못 하면 ok=false + 주민다운 거절 대사 (GPU 가 꺼져 있으면 같이 하기는 거절, D9). 모르는 행동 {@code 400 INVALID_ACTION}</li>
+ *   <li>{@code POST /api/v1/npcs/{code}/request} → {@code 200 { state, speech, emotion, label, bells, coinBalance, gift, bond, speechId }}:
+ *       [부탁 있어?] (설계 14-2 11단계). state asked 새 부탁 · wait 아직 · done 끝냄(벨 · 친밀도 +3) · none 오늘은 없음 · gift 단짝 선물</li>
+ *   <li>{@code POST /api/v1/npcs/{code}/report { speech, mode, note?, reason? }} → {@code 200 { ok }}: 주민 대사 신고 (관리자 목록).
+ *       대사가 비었거나 200자 넘으면 {@code 400 INVALID_REPORT}</li>
  *   <li>{@code POST /api/v1/npcs/{code}/listen} (multipart {@code audio}) → {@code 200 { text }}: 말로 걸기</li>
  *   <li>{@code GET /api/v1/npcs/{code}/speech/{speechId}?part=0} → {@code audio/wav}: 방금 받은 대사의 목소리 (part 번째 문장, 없으면 404).
  *       목소리 서비스에 TTS 가 없으면 {@code 503 NPC_VOICE_UNAVAILABLE}, 프런트는 브라우저 목소리로 읽는다</li>
@@ -61,6 +67,7 @@ public class NpcController {
     /**
      * 운영 기록: 말 한 번에 한 줄 (설계 13장 '비용'). 모드 · 지연 · 글 자리 · 목소리 자리를 key=value 로 남겨 grep 으로 센다.
      * <pre>npc.turn npc=rangi mode=llm ms=1830 seat=2/3 wait=0 voice=server voiceSeat=2/2 action=none</pre>
+     * 같은 값을 관리자 운영 숫자(GET /api/v1/admin/npc/stats, 최근 24시간 서버 메모리)에도 센다 (설계 14-2 11단계).
      * mode: llm(대화 모드) · notes(쉬는 모드: GPU 없음 · 줄) · limited(말 수 제한) · error(그 밖 실패). 쉬는 모드면 voice=prebaked(미리 만든 목소리) · browser.
      * 말이면 action 칸은 의도(go_with · bye · chat …), 버튼이면 mode=act(실행) · refused(주민이 거절)와 버튼 행동
      */
@@ -84,23 +91,24 @@ public class NpcController {
         try {
             reply = chat.chat(me, code, req);
         } catch (ApiProblem e) {
-            logTurn(code, mode(e.code()), started, null, "none");
+            logTurn(me, code, mode(e.code()), started, null, "none");
             throw e;
         } catch (RuntimeException e) {
-            logTurn(code, "error", started, null, "none");
+            logTurn(me, code, "error", started, null, "none");
             throw e;
         }
         if (reply.resting()) {
             // 쉬는 모드: 목소리 서비스(GPU PC 릴레이)를 안 쓰고 미리 만든 파일을 튼다. 없으면 브라우저 목소리
             String url = voiceFiles.url(reply.voice());
-            turnLog.info("npc.turn npc={} mode=notes ms={} voice={} action={}", code, (System.nanoTime() - started) / 1_000_000,
-                    url == null ? "browser" : "prebaked", reply.intent());
+            long ms = (System.nanoTime() - started) / 1_000_000;
+            turnLog.info("npc.turn npc={} mode=notes ms={} voice={} action={}", code, ms, url == null ? "browser" : "prebaked", reply.intent());
+            chat.stats().turn(me.playerId(), code, "notes", ms);
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withVoice(url));
         }
         // 붐비거나 목소리가 밀리면 서버 목소리를 안 붙인다 → 화면은 브라우저 목소리로 읽는다
         boolean serverVoice = chat.voiceOk();
         String speechId = serverVoice ? voice.remember(me, code, reply.speech()) : null;
-        logTurn(code, "llm", started, serverVoice, reply.intent());
+        logTurn(me, code, "llm", started, serverVoice, reply.intent());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId).withVoice(null));
     }
 
@@ -146,8 +154,30 @@ public class NpcController {
             @RequestBody NpcChatService.PromiseRequest req) {
         long started = System.nanoTime();
         NpcChatService.PromiseReply reply = chat.promise(me, code, req);
-        logTurn(code, "promise", started, null, reply.action());
+        logTurn(me, code, "promise", started, null, reply.action());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply);
+    }
+
+    /**
+     * [부탁 있어?] (설계 14-2 11단계): 새 부탁 · 끝내기(벨 · 친밀도) · 단짝 선물. 벨은 서버 데이터로만 정한다 (본문 없음).
+     * 운영 기록 한 줄: {@code npc.turn npc=rangi mode=request ... action=done}
+     */
+    @PostMapping("/{code}/request")
+    public ResponseEntity<NpcChatService.RequestReply> request(@CurrentPlayer PlayerPrincipal me, @PathVariable String code) {
+        long started = System.nanoTime();
+        NpcChatService.RequestReply reply = chat.request(me, code);
+        boolean serverVoice = chat.voiceOk();
+        String speechId = serverVoice ? voice.remember(me, code, reply.speech()) : null;
+        logTurn(me, code, "request", started, serverVoice, reply.state());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId));
+    }
+
+    /** 대사 신고 (설계 14-2 11단계 R8): 대화창 주민 대답의 [신고] → 저장 · 관리자 목록 */
+    @PostMapping("/{code}/report")
+    public ResponseEntity<Map<String, Object>> report(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
+            @RequestBody NpcChatService.ReportRequest req) {
+        chat.report(me, code, req);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("ok", true));
     }
 
     /** 미리 만든 노트 목소리 (이름에 문장 해시가 있어 바뀌지 않는다 → 오래 캐시) */
@@ -179,12 +209,12 @@ public class NpcController {
         try {
             reply = chat.act(me, code, req);
         } catch (ApiProblem e) {
-            logTurn(code, mode(e.code()), started, null, req == null ? "none" : String.valueOf(req.action()));
+            logTurn(me, code, mode(e.code()), started, null, req == null ? "none" : String.valueOf(req.action()));
             throw e;
         }
         boolean serverVoice = chat.voiceOk();
         String speechId = serverVoice ? voice.remember(me, code, reply.speech()) : null;
-        logTurn(code, reply.ok() ? "act" : "refused", started, serverVoice, reply.action());
+        logTurn(me, code, reply.ok() ? "act" : "refused", started, serverVoice, reply.action());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId));
     }
 
@@ -197,13 +227,14 @@ public class NpcController {
             @RequestBody NpcChatService.PlayRequest req) {
         long started = System.nanoTime();
         NpcChatService.PlayReply reply = chat.play(me, code, req);
-        logTurn(code, "play", started, null, req.game() + "." + req.event());
+        logTurn(me, code, "play", started, null, req.game() + "." + req.event());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply);
     }
 
-    /** serverVoice: 서버 목소리를 붙였나 (null 이면 대답 없음) */
-    private void logTurn(String code, String mode, long started, Boolean serverVoice, String action) {
+    /** serverVoice: 서버 목소리를 붙였나 (null 이면 대답 없음). 같은 값을 관리자 운영 숫자(최근 24시간, {@link NpcStats})에도 센다 */
+    private void logTurn(PlayerPrincipal me, String code, String mode, long started, Boolean serverVoice, String action) {
         long ms = (System.nanoTime() - started) / 1_000_000;
+        chat.stats().turn(me.playerId(), code, mode, ms);
         Map<String, Object> seats = chat.seatStatus();
         turnLog.info("npc.turn npc={} mode={} ms={} seat={}/{} wait={} voice={} voiceSeat={}/{} action={}", code, mode, ms,
                 seats.get("used"), cap(seats.get("capacity")), seats.get("waiting"),

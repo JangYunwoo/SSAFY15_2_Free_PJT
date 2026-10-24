@@ -74,7 +74,8 @@ function Card({ card, engine }) {
   return (
     <li data-npc-card={card.code} className="npc-card">
       <div className="npc-card-top">
-        {card.look ? <Portrait look={card.look} size={44} /> : <span className="npc-card-face" aria-hidden="true">🙂</span>}
+        {card.look && card.photo ? <Portrait look={card.look} size={44} />
+          : <span className="npc-card-face" title={card.photo ? '' : '아는 사이가 되면 사진이 생겨요'} aria-hidden="true">{card.photo ? '🙂' : '❔'}</span>}
         <div className="npc-card-who">
           <b>{card.name}</b>
           <small>{card.sleeping ? '💤 ' : ''}{card.doing}{card.where ? ` · 📍 ${card.where}` : ''}</small>
@@ -84,6 +85,8 @@ function Card({ card, engine }) {
         <span>{card.bond.stage}{card.bond.next ? <small> · {card.bond.next}</small> : null}</span>
         <div className="quest-progress" aria-hidden="true"><i style={{ width: `${card.bond.pct}%` }} /></div>
       </div>
+      {card.request && <small className="npc-card-ask">{card.request}</small>}
+      {card.secret && <small className="npc-card-ask">🤫 비밀 이야기를 들려줄 사이예요 — “비밀 있어?” 하고 물어봐요</small>}
       <button type="button" className="link-btn npc-card-facts" aria-expanded={open} onClick={() => { sfx.click(); setOpen((o) => !o); }}>
         알게 된 것 {card.known.length}/{card.total} {open ? '접기' : '보기'}
       </button>

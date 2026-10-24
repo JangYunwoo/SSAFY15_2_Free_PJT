@@ -475,6 +475,11 @@ button, input { font-family: inherit; color: inherit; }
 #dialogName .mode-dot { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-style: normal; vertical-align: middle; background: #ffffff33; }
 #dialogName .mode-dot::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; vertical-align: middle; background: #7fe08a; }
 #dialogName .mode-dot.rest::before { background: #b9c2d0; }
+/* 11단계: 캐릭터 밖 AI 고지 (이름표 오른쪽 회색) · [🙋 부탁 있어?] · [🚩 신고] */
+#dialogName .ai-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 4px; font-size: 10px; font-style: normal; vertical-align: middle; background: #00000033; color: #ffffffcc; }
+#dialogTalk .npc-row .chip.npc-ask { background: #fff4d6; border-color: #e5b94a; }
+#dialogTalk .npc-ask-line { font-size: 12px; }
+#dialogTalk .talk-note .npc-report { margin-left: 8px; font-size: 12px; opacity: 1; }
 #dialogTalk .chat-input { display: flex; align-items: center; }
 #dialogTalk .talk-icon { flex: none; width: 36px; height: 36px; border: none; border-radius: 50%; background: var(--chip); font-size: 18px; cursor: pointer; }
 #dialogTalk .talk-icon.on { background: #ff6b6b; animation: talkPulse 1s ease-in-out infinite; }
@@ -1771,5 +1776,6 @@ body:has(#garage) #phoneBtn { display: none; }
 .npc-card-bond { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .npc-card-bond small { color: var(--sub); font-size: 12px; }
 .npc-card-facts { align-self: flex-start; padding-left: 0; }
+.npc-card-ask { font-size: 13px; color: var(--sub); }
 .npc-facts li span { text-align: left; }
 .npc-facts li b { font-weight: var(--weight); margin-right: 4px; }

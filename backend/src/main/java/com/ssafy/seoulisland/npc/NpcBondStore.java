@@ -16,9 +16,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * 점수 규칙은 둘이 같은 {@link #apply} 를 쓴다:
  * <ul>
  *   <li>대화 +2 — 섬 하루({@link NpcState#day}) 1번까지. <b>대화 모드 · 쉬는 모드 똑같이</b> (GPU 상태가 관계를 바꾸지 않게). 이때 만남 수 +1</li>
- *   <li>동행 끝 +5 · 같이 놀이 +5 · 약속 지킴 +2 · 칭찬 +1 · 무례 −3 (0 아래로는 안 내려감)</li>
+ *   <li>동행 끝 +5 · 같이 놀이 +5 · 부탁 들어줌 +3 · 약속 지킴 +2 · 칭찬 +1 · 무례 −3 (0 아래로는 안 내려감)</li>
  *   <li>같이 하기 수락은 점수 없이 횟수만 센다 ({@code together}) — 0 이면 처음이라 확률 거절을 건너뛴다 (설계 14-2 9단계)</li>
- *   <li>오르는 점수는 실제 하루(서울)에 +{@value #DAY_CAP} 까지</li>
+ *   <li>오르는 점수는 실제 하루(서울)에 +{@value #DAY_CAP} 까지 (11단계: 부탁이 생겨 +10 → +15, 친구 실제 3일 · 단짝 7일 목표)</li>
  *   <li>{@value #FADE_DAYS}일 만나지 않으면 단계 하나 내려감 (기억 지우기 {@link NpcMemories#KEEP_DAYS} 와 같은 날 수).
  *       읽을 때는 내려간 단계로 보이고, 다음 만남 때 점수를 내려간 단계의 바닥으로 맞춘다</li>
  * </ul>
@@ -28,14 +28,14 @@ interface NpcBondStore {
     /** 단계 (설계 4-4 · 9장) · 단계마다 바닥 점수 */
     List<String> STAGES = NpcPeople.BONDS;
     int[] FLOORS = {0, 10, 40, 100};
-    int DAY_CAP = 10;
+    int DAY_CAP = 15;
     int FADE_DAYS = 90;
     ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
     /** 점수가 바뀌는 일 → 크기. together 는 점수 없이 같이 하기 수락 횟수만 (처음 같이 하기 판단) */
     String TALK = "talk", COMPANION = "companion", PLAY = "play", PRAISE = "praise", INSULT = "insult", PROMISE = "promise",
-            TOGETHER = "together";
-    Map<String, Integer> POINTS = Map.of(TALK, 2, COMPANION, 5, PLAY, 5, PRAISE, 1, INSULT, -3, PROMISE, 2, TOGETHER, 0);
+            TOGETHER = "together", REQUEST = "request";
+    Map<String, Integer> POINTS = Map.of(TALK, 2, COMPANION, 5, PLAY, 5, PRAISE, 1, INSULT, -3, PROMISE, 2, TOGETHER, 0, REQUEST, 3);
 
     /**
      * 한 사람과 한 주민의 사이.
