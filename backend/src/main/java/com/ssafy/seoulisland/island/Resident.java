@@ -33,6 +33,8 @@ final class Resident {
 
     /** hello 를 받은 뒤부터 섬에 있는 것으로 침 */
     boolean joined;
+    /** 처음 섬에 들어온 시각 (다시 붙어도 그대로, 관리자 "접속 시간") */
+    long joinedAt;
     /** 로그인 세션으로 들어온 회원 (WebSocket 을 열 때 세션에서 꺼냄, 보낸 값은 안 믿음). 손님이면 null */
     final PlayerPrincipal member;
     String name = "";

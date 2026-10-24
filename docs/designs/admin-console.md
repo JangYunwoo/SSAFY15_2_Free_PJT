@@ -599,13 +599,13 @@ COVERAGE: 0/26 (계획 단계)  |  필요한 E2E 4개
 Lane A: P0 기록 / Lane B: AdminGuard → 코인 · 공지 · 점검 / Lane C: 콘솔 화면 (B 의 API 계약 확정 뒤). A 와 B 동시, C 는 B 다음. `island/` 는 A 와 P1 점검이 같이 건드리므로 순서대로.
 
 ### Implementation Tasks
-- [ ] **T1 (P1, human: ~1d / CC: ~30min)** — admin — `AdminGuard` 만들고 기존 관리자 컨트롤러 교체 + 권한 표 테스트 (E6, 회귀 계약)
-- [ ] **T2 (P1, human: ~2d / CC: ~1h)** — admin/session — 세션 · 방문 · 스냅샷 테이블(타임스탬프 버전), `SessionRecorder` 큐 배치, 기동 정리, 1분 보정 (E1, E5, E11, E12)
-- [ ] **T3 (P1, human: ~1d / CC: ~30min)** — admin — `admin_actions` 감사 로그 + 코인 조정 API(멱등 · 행 잠금 · 예산) (E10)
-- [ ] **T4 (P2, human: ~1d / CC: ~30min)** — admin/ops — 공지(`Island.announce` 재사용) · 점검 모드(DB 상태 + 필터 + `PlayerDisconnector`)
-- [ ] **T5 (P1, human: ~2d / CC: ~1h)** — admin/sanction — 제재 3종, `SanctionFilter`, 모든 소켓 `PlayerDisconnector`, LiveKit 내보내기 (E9)
+- [x] **T1 (P1, human: ~1d / CC: ~30min)** — admin — `AdminGuard` 만들고 기존 관리자 컨트롤러 교체 + 권한 표 테스트 (E6, 회귀 계약)
+- [x] **T2 (P1, human: ~2d / CC: ~1h)** — admin/session — 세션 · 방문 · 스냅샷 테이블(타임스탬프 버전), `SessionRecorder` 큐 배치, 기동 정리, 1분 보정 (E1, E5, E11, E12)
+- [x] **T3 (P1, human: ~1d / CC: ~30min)** — admin — `admin_actions` 감사 로그 + 코인 조정 API(멱등 · 행 잠금 · 예산) (E10)
+- [x] **T4 (P2, human: ~1d / CC: ~30min)** — admin/ops — 공지(`Island.announce` 재사용) · 점검 모드(DB 상태 + 필터 + `PlayerDisconnector`)
+- [x] **T5 (P1, human: ~2d / CC: ~1h)** — admin/sanction — 제재 3종, `SanctionFilter`, 모든 소켓 `PlayerDisconnector`, LiveKit 내보내기 (E9)
 - [ ] **T6 (P2, human: ~1d / CC: ~30min)** — admin/report — `/api/v1/player-reports` + 장소별 채팅 버퍼 증거 (E4)
-- [ ] **T7 (P2, human: ~3d / CC: ~1.5h)** — admin-web — 별도 React 앱 + nginx `/admin/` + 화면들 (디자이너 시안 기반)
+- [ ] **T7 (P2, human: ~3d / CC: ~1.5h)** — admin-web — 별도 React 앱 + nginx `/admin/` + 화면들 (디자이너 시안 기반) — 반쯤: `frontend/admin/` 앱 · 유저 한 화면 · 우편 · 감사 필터 · 점검 배너는 됨 (server-scale-and-admin S2). 대시보드 · 신고함 · 디자인 심사 탭은 남음
 
 ### TODO 제안 (TODOS.md 에는 아직 안 씀)
 - **공통 코인 원장 서비스로 20곳 통합** — What: `players.coin_balance` 를 직접 바꾸는 20곳을 한 서비스로. Why: 경제 동결 · 원장 감사를 한 곳에서 하려면 필요. Cons: 큰 리팩터, 회귀 위험. Depends on: 없음, 단 동결 기능의 선행 조건.

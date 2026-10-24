@@ -214,7 +214,7 @@ export class IslandNet {
       }
       case 'bye':
         if (m.reason === 'away') { this.sleeping = true; break; } // 자리 비움이 길어 정리됨: 알림 없이, 탭이 보이면 다시
-        this.kicked = ['duplicate', 'full', 'maintenance', 'banned'].includes(m.reason);
+        this.kicked = ['duplicate', 'full', 'maintenance', 'banned', 'admin_kick'].includes(m.reason); // admin_kick: 운영자가 내보냄 (다시 들어오기는 버튼으로)
         if (m.reason === 'maintenance') globalThis.dispatchEvent?.(new Event('seoulisland:maintenance'));
         else toast(m.message);
         break;
