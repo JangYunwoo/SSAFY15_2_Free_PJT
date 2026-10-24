@@ -3,7 +3,9 @@ import App from './App.jsx';
 import './styles/style.css';
 import { installChunkReload } from './chunkReload.js';
 import { initGa } from './lib/ga.js';
+import { installConsoleRing } from './lib/consoleRing.js';
 
+installConsoleRing(); // 🐞 버그 신고에 붙일 최근 콘솔 오류 20줄 (가려서 담음)
 installChunkReload(); // 재배포 뒤 예전 화면이 지워진 청크를 찾으면 한 번 새로 고침
 initGa(); // GA4 (운영 빌드에서 측정 ID 가 있을 때만)
 

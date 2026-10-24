@@ -1,0 +1,100 @@
+package com.ssafy.seoulisland.admin.feedback;
+
+import com.ssafy.seoulisland.admin.AdminGuard;
+import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
+import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 관리자 QA 보드 · 체크리스트 (ADMIN · ACTIVE 만, 쓰기는 CSRF).
+ *
+ * <pre>
+ * GET   /api/v1/admin/tickets?status&category&priority&assignee   목록 (+ 상태별 수). priority · assignee 는 none · me 도 됨
+ * GET   /api/v1/admin/tickets/assignees                           담당으로 고를 관리자
+ * GET   /api/v1/admin/tickets/{id}                                상세 (스크린샷 5분 URL · 자동 첨부 · 메모 · 중복)
+ * PATCH /api/v1/admin/tickets/{id}     {status?, priority?, assignee?, duplicateOf?, reason?}
+ * POST  /api/v1/admin/tickets/{id}/notes {isPublic, body}          공개 답장은 폰 메일 TICKET_REPLY
+ * GET   /api/v1/admin/qa-checklist?release=                       배포 버전별 결과 (항목은 docs/qa/checklist.json)
+ * PUT   /api/v1/admin/qa-checklist/{release}/items/{item}  {status: PASS|FAIL|SKIP, memo?}
+ * POST  /api/v1/admin/qa-checklist/{release}/items/{item}/ticket {title?, body?, memo?, priority?}  실패 → 티켓
+ * </pre>
+ */
+@RestController
+public class TicketAdminController {
+
+    private final AdminGuard admins;
+    private final TicketAdminService tickets;
+
+    public TicketAdminController(AdminGuard admins, TicketAdminService tickets) {
+        this.admins = admins;
+        this.tickets = tickets;
+    }
+
+    @GetMapping("/api/v1/admin/tickets")
+    public Map<String, Object> list(@CurrentPlayer PlayerPrincipal me,
+                                    @RequestParam(required = false) String status,
+                                    @RequestParam(required = false) String category,
+                                    @RequestParam(required = false) String priority,
+                                    @RequestParam(required = false) String assignee) {
+        admins.require(me.accountId());
+        return tickets.list(new TicketAdminService.Filter(status, category, priority, assignee, me.playerId()));
+    }
+
+    @GetMapping("/api/v1/admin/tickets/assignees")
+    public Map<String, Object> assignees(@CurrentPlayer PlayerPrincipal me) {
+        admins.require(me.accountId());
+        return Map.of("admins", tickets.assignees());
+    }
+
+    @GetMapping("/api/v1/admin/tickets/{id}")
+    public Map<String, Object> detail(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        admins.require(me.accountId());
+        return tickets.detail(id);
+    }
+
+    @PatchMapping("/api/v1/admin/tickets/{id}")
+    public Map<String, Object> update(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                      @RequestBody(required = false) TicketAdminService.Patch body, HttpServletRequest request) {
+        admins.require(me.accountId());
+        return tickets.update(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @PostMapping("/api/v1/admin/tickets/{id}/notes")
+    public Map<String, Object> note(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                    @RequestBody(required = false) TicketAdminService.Note body, HttpServletRequest request) {
+        admins.require(me.accountId());
+        return tickets.note(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @GetMapping("/api/v1/admin/qa-checklist")
+    public Map<String, Object> checklist(@CurrentPlayer PlayerPrincipal me, @RequestParam(required = false) String release) {
+        admins.require(me.accountId());
+        return tickets.checklist(release);
+    }
+
+    @PutMapping("/api/v1/admin/qa-checklist/{release}/items/{item}")
+    public Map<String, Object> mark(@CurrentPlayer PlayerPrincipal me, @PathVariable String release, @PathVariable String item,
+                                    @RequestBody(required = false) TicketAdminService.Mark body) {
+        admins.require(me.accountId());
+        return tickets.mark(me.playerId(), release, item, body);
+    }
+
+    @PostMapping("/api/v1/admin/qa-checklist/{release}/items/{item}/ticket")
+    public Map<String, Object> failToTicket(@CurrentPlayer PlayerPrincipal me, @PathVariable String release,
+                                            @PathVariable String item,
+                                            @RequestBody(required = false) TicketAdminService.FailTicket body,
+                                            HttpServletRequest request) {
+        admins.require(me.accountId());
+        return tickets.failToTicket(me.playerId(), release, item, body, request.getRemoteAddr());
+    }
+}

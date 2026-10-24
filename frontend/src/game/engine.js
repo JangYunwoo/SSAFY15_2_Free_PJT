@@ -2393,8 +2393,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const timer = new THREE.Timer();
   timer.connect(document);
   let raf = 0, shadowKey = NaN, shadowFrame = 0;
+  // 🐞 버그 신고에 붙일 FPS (1초 평균)
+  let fps = 0, fpsN = 0, fpsT0 = 0;
   function frame(ts) {
     timer.update(ts);
+    fpsN++;
+    if (ts - fpsT0 >= 1000) { fps = fpsT0 ? fpsN * 1000 / (ts - fpsT0) : 0; fpsN = 0; fpsT0 = ts; }
     const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
     // 차에 탄 동안 내 캐릭터는 숨기고 차만 보이게. 매 프레임 car.driving 에 맞추므로 어떤 길로 내려도(내리기·모드 변경·로그아웃) 바로 다시 보임
     avatar?.setRiderHidden(mode === 'world' && (car.driving || ride.riding));
@@ -2957,6 +2961,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       else return;
       sfx.click();
       ui.set({ photo: { shot: renderer.domElement.toDataURL('image/png') } });
+    },
+    // 🐞 버그 · 의견 보내기: 자동 첨부(장소 · 좌표 · FPS)와 지금 3D 화면 (HUD · 폰은 안 찍힘)
+    feedbackContext() {
+      const p = mode === 'interior' && interior?.player ? interior.player.position : player.position;
+      const hud = ui.get().hud || {};
+      const r1 = (v) => Math.round(v * 10) / 10;
+      return { place: myPlace(), area: [hud.area, hud.zone].filter(Boolean).join(' · '), x: r1(p.x), z: r1(p.z), fps: Math.round(fps) };
+    },
+    captureScreen() {
+      if (mode === 'world') renderer.render(world.scene, camera);
+      else if (mode === 'interior' && interior) renderer.render(interior.scene, interior.camera);
+      else return null;
+      return renderer.domElement.toDataURL('image/png');
     },
     retakePhoto() { if (ui.get().photo) ui.set({ photo: { shot: null } }); },
     closePhoto() { ui.set({ photo: null }); canvas.focus({ preventScroll: true }); },

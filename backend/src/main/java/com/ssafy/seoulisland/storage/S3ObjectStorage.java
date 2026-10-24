@@ -263,6 +263,11 @@ public class S3ObjectStorage implements ObjectStorage {
         return key(properties.resultPrefix() + "/customization", playerId, fileId, extension);
     }
 
+    @Override
+    public String feedbackKey(UUID playerId, UUID fileId, String extension) {
+        return key(properties.sourcePrefix() + "/feedback", playerId, fileId, extension);
+    }
+
     /** {@code prefix/{ownerOrJobId}/{fileId}.{ext}} — 사용자 입력 문자열은 한 조각도 들어가지 않는다. */
     private String key(String prefix, UUID ownerId, UUID fileId, String extension) {
         Objects.requireNonNull(ownerId, "ownerId");

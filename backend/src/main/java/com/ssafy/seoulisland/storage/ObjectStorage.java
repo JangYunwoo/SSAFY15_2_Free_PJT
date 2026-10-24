@@ -70,4 +70,7 @@ public interface ObjectStorage {
      * 결과물 영역 아래 {@code customization/{playerId}/} 로 분리한다.
      */
     String customizationKey(UUID playerId, UUID fileId, String extension);
+
+    /** 버그 · 의견 스크린샷 키. 원본 영역 아래 {@code feedback/{playerId}/} 로 분리한다. */
+    String feedbackKey(UUID playerId, UUID fileId, String extension);
 }

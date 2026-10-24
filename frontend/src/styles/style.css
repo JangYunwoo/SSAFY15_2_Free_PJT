@@ -1458,6 +1458,30 @@ body.dusk .phone-screen { color: #3A3150; }
 .phone-add input:focus-visible, .chat-send input:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 .phone-add .btn, .chat-send .btn { margin: 0; padding: 8px 14px; }
 .phone-hint { margin: 2px 6px; color: var(--sub); font-size: 13px; text-align: center; }
+
+/* 🐞 폰 버그 · 의견 보내기 */
+.fb-tabs, .fb-kinds { display: flex; gap: 6px; flex-wrap: wrap; }
+.fb-tabs button, .fb-kinds button { flex: 1; border: none; border-radius: 999px; padding: 8px 10px; background: #fff; box-shadow: var(--shadow-sm); font-size: 14px; cursor: pointer; color: var(--fg); }
+.fb-tabs button.on, .fb-kinds button.on { background: linear-gradient(160deg, #FFC0A3, #F08765); color: #fff; }
+.fb-form { display: flex; flex-direction: column; gap: 8px; }
+.fb-form input, .fb-form textarea { width: 100%; box-sizing: border-box; border: var(--edge); border-radius: 14px; padding: 9px 12px; background: #fff; font: inherit; font-size: 15px; -webkit-user-select: text; user-select: text; resize: vertical; }
+.fb-form input:focus-visible, .fb-form textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.fb-form .btn { margin: 0; }
+.fb-shot { display: flex; align-items: center; gap: 8px; }
+.fb-shot img { width: 120px; border-radius: 10px; box-shadow: var(--shadow-sm); }
+.fb-ctx-toggle { border: none; background: none; text-align: left; color: var(--sub); font-size: 13px; cursor: pointer; padding: 2px 4px; }
+.fb-ctx { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; background: #fff; border-radius: 12px; padding: 8px 10px; font-size: 12px; }
+.fb-ctx dt { color: var(--sub); }
+.fb-ctx dd { margin: 0; word-break: break-all; }
+.fb-ctx pre { margin: 0; white-space: pre-wrap; font-size: 11px; max-height: 140px; overflow: auto; }
+.fb-ctx-note { grid-column: 1 / -1; color: var(--sub); }
+.fb-item { background: #fff; border-radius: 16px; box-shadow: var(--shadow-sm); padding: 10px 12px; font-size: 14px; }
+.fb-item header { display: flex; justify-content: space-between; gap: 6px; }
+.fb-item header em { font-style: normal; font-size: 12px; border-radius: 999px; padding: 2px 8px; background: var(--chip); white-space: nowrap; }
+.fb-item.st-resolved header em { background: #A9E4A0; }
+.fb-item small { color: var(--sub); }
+.fb-item p { margin: 6px 0 0; white-space: pre-wrap; }
+.fb-reply { background: #FFF3E8; border-radius: 10px; padding: 6px 8px; }
 .friend-row { cursor: default; grid-template-columns: 26px 1fr auto; }
 .friend-row b, .inbox-row b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .friend-acts { grid-column: 3; grid-row: 1 / span 2; display: flex; gap: 4px; }
