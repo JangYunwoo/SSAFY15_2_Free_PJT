@@ -156,3 +156,43 @@ test('front body drives and steers with the real Car', async () => {
 test('inflate geometry rejects an empty outline', () => {
   assert.throws(() => inflateGeometry([{ polygon: [[0, 0], [0, 0], [0, 0]] }], { width: 1, height: 1 }));
 });
+
+// ---------- 저장 (mesh v2) ----------
+import { checkMeshDoc, fromMeshDoc, modelFromSaved, toMeshDoc } from '../src/vehicle/drawing3d/meshDoc.js';
+import { shapeOfMesh } from '../src/racing/stats.ts';
+
+test('front body saves as mesh v2 and loads back to the same body, puff and look', async () => {
+  const model = await front(pikachu(), 'round');
+  const doc = toMeshDoc(model);
+  assert.equal(doc.version, 2);
+  assert.deepEqual([doc.view, doc.kind, doc.puff, doc.chassisClass], ['front', 'inflate', 'round', null]);
+  assert.deepEqual(checkMeshDoc(doc), []);
+  const back = fromMeshDoc(JSON.parse(JSON.stringify(doc)));
+  assert.equal(back.kind, 'inflate');
+  assert.equal(back.puff, 'round');
+  // 저장 문서는 좌표를 소수 4자리로 줄인다 → 같은 몸(크기 1 mm 안)
+  const size = (m) => { m.mesh.geometry.computeBoundingBox(); return m.mesh.geometry.boundingBox.getSize(new THREE.Vector3()).toArray(); };
+  size(back).forEach((v, i) => assert.ok(Math.abs(v - size(model)[i]) < 1e-3, `size ${i}`));
+  const look = { ...defaultLook(model.paint), regions: { 0: '#112233' } };
+  const loaded = await modelFromSaved({ mesh: doc, look });
+  assert.equal(loaded.lookKept, true);
+  assert.deepEqual(Array.from(loaded.model.backTexture.image.data.slice(0, 3)), [0x11, 0x22, 0x33]);
+});
+
+test('v2 doc checks: view, kind and puff must be known; v1 docs still load as the side extrusion', async () => {
+  const doc = toMeshDoc(await front(ball()));
+  assert.ok(checkMeshDoc({ ...doc, view: 'top' }).includes('view'));
+  assert.ok(checkMeshDoc({ ...doc, puff: 'huge' }).includes('puff'));
+  assert.ok(checkMeshDoc({ ...doc, version: 3 }).includes('version'));
+  const side = await generateVehicle(ball());
+  const v1 = toMeshDoc(side);
+  assert.equal(v1.version, 1);
+  assert.equal(v1.view, undefined);
+  assert.equal(fromMeshDoc(v1).kind, 'extrude');
+});
+
+test('racing: front drawings have no side profile, so stats stay balanced', async () => {
+  const doc = toMeshDoc(await front(pikachu()));
+  assert.equal(shapeOfMesh(doc), null);
+  assert.notEqual(shapeOfMesh(toMeshDoc(await generateVehicle(ball()))), null);
+});

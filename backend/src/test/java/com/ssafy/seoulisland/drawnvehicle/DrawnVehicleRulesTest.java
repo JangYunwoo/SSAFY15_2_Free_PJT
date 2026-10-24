@@ -87,4 +87,37 @@ class DrawnVehicleRulesTest {
         l = look(); l.set("stickers", many);
         assertThat(DrawnVehicleRules.checkLook(l, 2, 300, STOCK::contains)).contains("look.stickers");
     }
+
+    static ObjectNode meshV2(String kind) {
+        ObjectNode m = mesh();
+        m.put("version", 2); m.put("view", "front"); m.put("kind", kind);
+        if (kind.equals("inflate")) { m.put("puff", "normal"); m.putNull("chassisClass"); }
+        else { m.putNull("puff"); m.put("chassisClass", "OPEN"); }
+        return m;
+    }
+
+    @Test
+    void 이판_메시는_쪽_종류_통통함_차체를_검사한다() {
+        assertThat(check(meshV2("inflate")).errors()).isEmpty();
+        assertThat(check(meshV2("chassis")).errors()).isEmpty();
+        ObjectNode bad = meshV2("inflate");
+        bad.put("view", "top"); bad.put("puff", "huge"); bad.put("chassisClass", "OPEN");
+        assertThat(check(bad).errors()).contains("mesh.view", "mesh.puff", "mesh.chassisClass");
+        ObjectNode car = meshV2("chassis");
+        car.put("chassisClass", "SUV"); car.put("puff", "round");
+        assertThat(check(car).errors()).contains("mesh.chassisClass", "mesh.puff");
+        ObjectNode kind = meshV2("inflate");
+        kind.put("kind", "blob");
+        assertThat(check(kind).errors()).contains("mesh.kind");
+    }
+
+    @Test
+    void 일판_메시에는_이판_키가_없어야_하고_모르는_버전은_거절한다() {
+        ObjectNode m = mesh();
+        m.put("view", "front");
+        assertThat(check(m).errors()).contains("mesh.unknown:view");
+        ObjectNode v3 = meshV2("inflate");
+        v3.put("version", 3);
+        assertThat(check(v3).errors()).contains("mesh.version");
+    }
 }
