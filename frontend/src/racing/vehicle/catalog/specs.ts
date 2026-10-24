@@ -173,7 +173,7 @@ export const SPORTS_CARS = tierCars('sports', '스포츠카', 'sports', 'sports'
 export const CAR_SPECS: CarSpec[] = [...FORMULA, PRACTICE_CAR, ...KARTS, ...SEDANS, ...SPORTS_CARS];
 
 export const CLASS_INFO: Record<CarClass, { label: string; description: string }> = {
-  kart: { label: '카트', description: '레이싱 리그 실버' },
+  kart: { label: '카트', description: '레이싱 리그 Z카트' },
   street: { label: '스트리트', description: '핫해치 · 고성능 세단' },
   sports: { label: '스포츠', description: '로드 스포츠카 · 쿠페' },
   gt: { label: 'GT 레이스', description: 'GT3 · GT2 레이스카' },
