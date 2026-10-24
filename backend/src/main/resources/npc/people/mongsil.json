@@ -1,0 +1,28 @@
+{
+  "_about": "몽실 사장 성격 숫자 · 기운 곡선 · 하루 시간표 · 버튼 거절 조건 (설계 4-1 · 5-1 · 8-2 · 10-3). 시간은 섬 시계. pick 은 4단계 작은 행동 id (아직 안 씀)",
+  "code": "mongsil",
+  "home": "gwanghwamun.realty",
+  "mbti": "ESTJ",
+  "axes": { "ei": 0.5, "sn": -0.7, "tf": -0.4, "jp": -0.8 },
+  "timid": 0.3,
+  "pride": 0.5,
+  "fears": ["deep_water", "long_walk"],
+  "tic": { "word": "좋지요~", "rate": 0.1 },
+  "base": 0.05,
+  "restless": 0.1,
+  "energy": [[0, 0.2], [6, 0.6], [9, 0.8], [13, 0.6], [17, 0.5], [20, 0.35], [23, 0.2]],
+  "day": [
+    { "slot": "night",     "from": "00:00", "to": "06:00", "doing": "sleep", "mood": 0.0,   "about": "가게 뒷방에서 자는 중",              "pick": ["sleep_backroom"] },
+    { "slot": "open_shop", "from": "06:00", "to": "09:00", "doing": "work",  "mood": 0.1,   "about": "복덕방 문 열고 보리차 끓이는 중",      "pick": ["open_shop", "barley_tea", "sweep_front"] },
+    { "slot": "shop",      "from": "09:00", "to": "17:00", "doing": "work",  "mood": 0.0,   "about": "복덕방에서 손님 받고 골목 도는 중",    "pick": ["greet_customer", "walk_alley", "check_empty_house"] },
+    { "slot": "ledger",    "from": "17:00", "to": "20:00", "doing": "work",  "mood": -0.05, "about": "가게에서 장부 맞추는 중",            "pick": ["ledger", "count_bells"] },
+    { "slot": "backroom",  "from": "20:00", "to": "24:00", "doing": "rest",  "mood": 0.1,   "about": "가게 문 닫고 뒷방에서 쉬는 중",       "pick": ["radio_backroom", "knit"] }
+  ],
+  "refuse": [
+    { "if": { "doing": ["sleep"], "bond_below": "close" }, "note": "refuse.sleepy" },
+    { "if": { "place_tag": ["water"] }, "note": "refuse.water", "dislike": true },
+    { "if": { "action": ["GO_WALK"], "place_tag": ["far"] }, "note": "refuse.knee", "dislike": true },
+    { "if": { "mood": ["down"], "action": ["PLAY"] }, "note": "refuse.not_in_mood" },
+    { "if": { "slot": ["shop"], "action": ["GO_WALK", "GO_RIDE", "FOLLOW"], "bond_below": "friend", "chance_by": "0.1 - jp * 0.2" }, "note": "refuse.working" }
+  ]
+}

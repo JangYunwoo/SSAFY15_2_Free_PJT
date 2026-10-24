@@ -10,10 +10,10 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Pattern;
 
 /**
- * NPC 가 지금 보고 느끼는 세상: 섬 시간 · 오늘 날짜 · 섬에 있는 주민 수 · 지금 있는 곳 · 오늘 한 일.
+ * NPC 가 지금 보고 느끼는 세상 (대화 모드 LLM 에게 주는 상황 줄): 섬 시간 · 오늘 날짜 · 섬에 있는 주민 수 · 지금 하는 일 · 기분 · 기운 · 있는 곳 · 오늘 한 일.
+ * 시간 · 하는 일 · 기분 · 기운은 주민 상태({@link NpcState}, 설계 4장) 태그를 말로 풀어 쓴다 — 숫자나 태그 이름은 넣지 않는다.
  * 말마다 사용자 말 앞에 붙여 NPC 가 "살아 있는" 것처럼 말하게 한다 (system 은 그대로라 앞부분 캐시가 산다).
  *
  * <p>오늘 한 일은 NPC 마다 최근 3개를 서버 메모리에 둔다. 누구와 했는지는 남기지 않는다 (다른 주민에게 말할 수 있으므로).
@@ -21,7 +21,6 @@ import java.util.regex.Pattern;
 final class NpcScene {
 
     static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
-    static final Pattern CLOCK = Pattern.compile("^([01]?\\d|2[0-3]):([0-5]\\d)$");
     static final int KEEP = 3;
     /** 명소에 가서 머무는 시간 (npcWalker.js 의 걷기 + STAY_SECONDS 30초) */
     static final Duration AWAY = Duration.ofSeconds(45);
@@ -54,27 +53,30 @@ final class NpcScene {
         }
     }
 
+    /** 기분 태그 → 말 (calm 은 말하지 않음) */
+    static final Map<String, String> MOOD_WORDS = Map.of("down", "기분이 좀 가라앉아 있음", "good", "기분 좋음", "great", "아주 기분 좋음");
+    /** 기운 태그 → 말 (ok 는 말하지 않음) */
+    static final Map<String, String> ENERGY_WORDS = Map.of("tired", "몸이 좀 피곤함", "lively", "기운이 넘침");
+
     /**
-     * (지금 세상: 저녁 7시 무렵 · 10월 22일 목요일 · 섬에 주민 12명 · 너는 지금 광화문광장 네 자리 · 오늘 있었던 일: 조금 전 …)
+     * (지금 세상: 저녁 7시 무렵 · 10월 22일 목요일 · 섬에 주민 12명 · 너는 지금 광장 불빛 구경 하는 중 · 기분 좋음 · 오늘 있었던 일: 조금 전 …)
      *
-     * @param clock      섬 시간 "HH:mm" (브라우저의 게임 시계). 모양이 틀리면 서울 실제 시각을 쓴다
+     * @param state      주민 상태 (섬 시계는 서버가 계산 — 브라우저 시계를 믿지 않음)
      * @param population 섬에 들어와 있는 주민 수 (모르면 음수)
      */
-    String describe(String npcCode, String clock, int population, Instant now) {
-        return describe(npcCode, clock, population, now, true, null);
+    String describe(NpcState.Snapshot state, int population, Instant now) {
+        return describe(state, population, now, true, null);
     }
 
     /**
-     * full 이 아니면 지금 있는 곳만 (시간 · 주민 수 · 오늘 일을 매번 주면 상관없는 말에도 "지금은 낮인데" · "사람이 별로 없어"를 끼워 넣었다).
-     * asker: 말 건 플레이어. 명소에 같이 간 건 그 사람 화면에서만이라 (D10) 다른 사람에겐 "네 자리에 있음"
+     * full 이 아니면 지금 하는 일 · 기분 · 기운만 (시간 · 주민 수 · 오늘 일을 매번 주면 상관없는 말에도 "지금은 낮인데" · "사람이 별로 없어"를 끼워 넣었다).
+     * 기분 · 기운은 보통(calm · ok)이면 말하지 않는다 — 말투의 바탕이라 다를 때만.
+     * asker: 말 건 플레이어. 명소에 같이 간 건 그 사람 화면에서만이라 (D10) 다른 사람에겐 하던 일을 하는 중
      */
-    String describe(String npcCode, String clock, int population, Instant now, boolean full, java.util.UUID asker) {
+    String describe(NpcState.Snapshot state, int population, Instant now, boolean full, java.util.UUID asker) {
+        String npcCode = state.code();
         ZonedDateTime today = now.atZone(SEOUL);
-        int hour = today.getHour();
-        var m = clock == null ? null : CLOCK.matcher(clock.strip());
-        if (m != null && m.matches()) {
-            hour = Integer.parseInt(m.group(1));
-        }
+        int hour = state.minute() / 60;
         List<String> parts = new ArrayList<>();
         if (full) {
             parts.add(partOfDay(hour) + " " + (hour % 12 == 0 ? 12 : hour % 12) + "시 무렵");
@@ -95,7 +97,13 @@ final class NpcScene {
         Event last = recent.isEmpty() ? null : recent.getLast();
         boolean away = last != null && last.place() != null && last.at().isAfter(now.minus(AWAY))
                 && (last.owner() == null || last.owner().equals(asker));
-        parts.add(away ? "너는 지금 " + NpcPersonas.PLACES.getOrDefault(last.place(), last.place()) + " 앞에 있음" : "너는 지금 네 자리에 있음");
+        parts.add(away ? "너는 지금 " + NpcPersonas.PLACES.getOrDefault(last.place(), last.place()) + " 앞에 있음" : "너는 지금 " + state.slot().about());
+        if (MOOD_WORDS.containsKey(state.tag("mood"))) {
+            parts.add(MOOD_WORDS.get(state.tag("mood")));
+        }
+        if (ENERGY_WORDS.containsKey(state.tag("energy"))) {
+            parts.add(ENERGY_WORDS.get(state.tag("energy")));
+        }
         List<String> done = recent.stream().filter(e -> e.at().atZone(SEOUL).toLocalDate().equals(today.toLocalDate()))
                 .map(e -> ago(e.at(), now) + " " + e.text()).toList();
         if (full && !done.isEmpty()) {

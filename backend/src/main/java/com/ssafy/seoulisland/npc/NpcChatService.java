@@ -69,7 +69,7 @@ public class NpcChatService {
     public record Turn(String who, String text) {
     }
 
-    /** clock: 브라우저의 섬 시계 "HH:mm" (없거나 모양이 틀리면 서울 실제 시각) */
+    /** clock: 브라우저의 섬 시계 "HH:mm" — 받기만 한다. 섬 시계는 서버가 같은 식으로 계산한다 ({@link NpcState}) */
     public record ChatRequest(String message, List<Turn> history, String clock) {
         public ChatRequest(String message, List<Turn> history) {
             this(message, history, null);
@@ -116,7 +116,7 @@ public class NpcChatService {
     /** (주민, 플레이어)마다 기억하는 최근 쓴 노트 변형 수 (같은 대답 되풀이 막기) */
     static final int RECENT = 20;
 
-    /** 버튼 행동 요청: action {@link NpcAction} 이름 (go_walk · go_ride · follow · play · go_back · end) · place 명소 id · game 놀이 id · clock 섬 시계 */
+    /** 버튼 행동 요청: action {@link NpcAction} 이름 (go_walk · go_ride · follow · play · go_back · end) · place 명소 id · game 놀이 id · clock 섬 시계 (받기만, 서버가 계산) */
     public record ActRequest(String action, String place, String game, String clock) {
     }
 
@@ -154,6 +154,8 @@ public class NpcChatService {
     private final NpcMemoryStore memories;
     private final NpcSeats seats;
     private final NpcScene scene = new NpcScene();
+    /** 주민 상태 · 기분 (설계 4장). 기분은 서버 메모리라 다시 켜면 바탕 기분에서 시작 */
+    private final NpcState state;
     /** "{npc}:{playerId}" → 같이 다니는 중 */
     private final Map<String, Companion> companions = new ConcurrentHashMap<>();
     /** "{npc}:{playerId}" → 최근 쓴 노트 변형 id (오래된 것부터, {@value #RECENT}개까지). 서버 메모리에만 둔다 */
@@ -179,6 +181,12 @@ public class NpcChatService {
         this.memories = memories;
         this.clock = clock;
         this.seats = new NpcSeats(clock);
+        this.state = new NpcState(clock);
+    }
+
+    /** 주민 상태 (테스트 · 관리용) */
+    NpcState state() {
+        return state;
     }
 
     public ChatReply chat(PlayerPrincipal me, String npcCode, ChatRequest req) {
@@ -198,8 +206,12 @@ public class NpcChatService {
         }
         String player = clean(me.nickname());
         NpcIntent.Result intent = NpcIntent.of(message);
+        // 지금 상태는 이번 말을 듣기 전 것 (칭찬은 가려는 기분만 조금 밀고, 대답은 몇 분 뒤부터 달라진다 — 설계 4-3)
+        NpcState.Snapshot now = state.now(npcCode);
+        state.talked(npcCode, me.playerId());
+        state.event(npcCode, me.playerId(), intent.intent()); // 칭찬 · 고마워 · 놀림만 기분을 민다
         if (!talkMode(me)) {
-            return rest(me, npcCode, player, message, intent);
+            return rest(me, npcCode, player, message, intent, now);
         }
 
         List<Message> messages = new ArrayList<>();
@@ -224,8 +236,8 @@ public class NpcChatService {
         }
         NpcMemoryStore.Memory memory = memories.load(me.playerId(), npcCode);
         boolean full = GREETING.matcher(message).find() || SCENE_ASK.matcher(message).find();
-        String now = scene.describe(npcCode, req.clock(), stage.population(), clock.instant(), full, me.playerId());
-        messages.add(new Message("user", now + " " + NpcPersonas.userLine(player, context(memory, message), message)));
+        String world = scene.describe(now, stage.population(), clock.instant(), full, me.playerId());
+        messages.add(new Message("user", world + " " + NpcPersonas.userLine(player, context(memory, message), message)));
 
         // 형식이 틀리거나 한자 · 영어 낱말이 섞이면 한 번만 다시 묻는다. 연결 실패는 다시 묻지 않는다 (대기 시간이 두 배가 됨)
         for (int attempt = 1; ; attempt++) {
@@ -245,7 +257,7 @@ public class NpcChatService {
                     if (attempt < MAX_ATTEMPTS) {
                         continue;
                     }
-                    NpcNotes.Pick meta = NpcNotes.meta(npcCode, message, recentOf(me, npcCode));
+                    NpcNotes.Pick meta = NpcNotes.meta(npcCode, message, recentOf(me, npcCode), now.tags());
                     if (meta == null) {
                         throw unavailable();
                     }
@@ -302,11 +314,19 @@ public class NpcChatService {
     }
 
     /**
-     * 쉬는 모드 대답 (설계 6-3): 노트에서 규칙으로 고른다. LLM · 벡터 · 대화 자리를 안 쓰고, 기억도 남기지 않는다.
+     * 쉬는 모드 대답 (설계 6-3): 노트에서 규칙으로 고른다. LLM · 벡터 · 대화 자리를 안 쓰고, 기억도 남기지 않는다 (읽기만: 기억이 있으면 {@code memo: has_memory}).
+     * 노트 · 변형은 지금 상태 태그(시간 · 하는 일 · 기분 · 기운, 설계 4-4)에 맞는 것 중 조건이 구체적인 것부터 고른다 (D3).
      * 같이 하기 제안 버튼은 띄우지 않고 (D9), 같이 가자는 말엔 주민다운 미룸 노트({@code topic: resting})로 대답한다.
      */
-    ChatReply rest(PlayerPrincipal me, String npcCode, String player, String message, NpcIntent.Result intent) {
-        NpcNotes.Pick pick = NpcNotes.pick(npcCode, message, intent, recentOf(me, npcCode));
+    ChatReply rest(PlayerPrincipal me, String npcCode, String player, String message, NpcIntent.Result intent, NpcState.Snapshot now) {
+        try {
+            if (!memories.load(me.playerId(), npcCode).facts().isEmpty()) {
+                now = now.with("memo", "has_memory");
+            }
+        } catch (RuntimeException e) {
+            log.warn("NPC 기억 읽기 실패 npc={}: {}", npcCode, e.getMessage()); // 기억 없이 대답한다
+        }
+        NpcNotes.Pick pick = NpcNotes.pick(npcCode, message, intent, recentOf(me, npcCode), now.tags());
         if (pick == null) {
             throw unavailable();
         }
@@ -423,7 +443,8 @@ public class NpcChatService {
      * 버튼 행동 (설계 10-3). 사전조건 하나라도 아니면 주민다운 거절 대사로 ok=false (오류가 아님):
      * <ul>
      *   <li>같이 하기(같이 가기 · 따라와 · 놀자)는 GPU 대화 모드일 때만 (D9, {@code llm.capacity() > 0}). 끝내기 · 헤어지기는 언제나</li>
-     *   <li>거절 조건 (1단계는 코드): 깊은 밤(섬 0~5시) · 물가 (물을 무서워하는 주민)</li>
+     *   <li>주민다운 거절 조건은 데이터 ({@code people/{code}.json} 의 refuse, {@link NpcState#refuse}): 자는 칸 · 물가 · 먼 길 · 기분 · 일 칸 확률 …
+     *       싫은 걸 시킨 거절이면 주민 기분이 조금 가라앉는다 (설계 4-3)</li>
      *   <li>같이 가기는 지도의 명소만 · 이미 같이 다니는 중이면 먼저 헤어져야 · 차 · 따라가기는 그 플레이어가 섬에 있어야</li>
      *   <li>놀이는 아직 봇이 없어서 (7단계) 다음으로 미룬다</li>
      * </ul>
@@ -445,6 +466,7 @@ public class NpcChatService {
         String game = req.game() == null ? "" : req.game().strip();
         String key = npcCode + ":" + me.playerId();
         Instant now = clock.instant();
+        NpcState.Snapshot st = state.now(npcCode);
         Companion with = companions.get(key);
         if (with != null && !with.until().isAfter(now)) {
             companions.remove(key, with);
@@ -453,27 +475,33 @@ public class NpcChatService {
         String refuse = null;
         String followId = null;
         if (action.together) {
+            java.util.Optional<NpcPeople.Refuse> rule;
             if (llm.capacity() <= 0) {
                 refuse = "refuse.resting";
-            } else if (night(req.clock(), now)) {
-                refuse = "refuse.sleepy";
-            } else if (action == NpcAction.PLAY) {
-                refuse = !NpcIntent.GAMES.containsKey(game) ? "refuse.nowhere"
-                        : NpcAction.WATER.contains(game) && NpcAction.FEARS_WATER.contains(npcCode) ? "refuse.water" : "refuse.play";
-            } else if (action != NpcAction.FOLLOW && !NpcPersonas.PLACES.containsKey(place)) {
+            } else if (action == NpcAction.PLAY ? !NpcIntent.GAMES.containsKey(game)
+                    : action != NpcAction.FOLLOW && !NpcPersonas.PLACES.containsKey(place)) {
                 refuse = "refuse.nowhere";
-            } else if (with != null) {
+            } else if (with != null && action != NpcAction.PLAY) {
                 refuse = "refuse.busy";
+            } else if ((rule = state.refuse(st, me.playerId(), action, action == NpcAction.PLAY ? game : place)).isPresent()) {
+                refuse = rule.get().note();
+                if (rule.get().disliked()) {
+                    state.event(npcCode, me.playerId(), "dislike");
+                }
+            } else if (action == NpcAction.PLAY) {
+                refuse = "refuse.play"; // 놀이 봇은 7단계
             } else if (action != NpcAction.GO_WALK && (followId = stage.residentIdOf(me.playerId())) == null) {
                 refuse = "refuse.away"; // 차에 같이 타거나 따라가려면 그 주민이 지금 섬에 있어야 한다
             }
         } else if (action == NpcAction.GO_BACK && with == null) {
             refuse = "refuse.here";
         }
+        String player = clean(me.nickname());
         if (refuse != null) {
             boolean busy = "refuse.busy".equals(refuse);
-            return new ActReply(npcCode, false, action.wire(), "none", "", null, 0, NpcAction.line(npcCode, refuse, place, game),
-                    busy ? "neutral" : "sad", busy ? List.of(NpcIntent.Button.of("go_back", "👋 그래, 여기서 헤어지자")) : List.of(), false, null);
+            Said line = line(me, npcCode, refuse, place, game, player, st);
+            return new ActReply(npcCode, false, action.wire(), "none", "", null, 0, line.speech(), line.emotion(),
+                    busy ? List.of(NpcIntent.Button.of("go_back", "👋 그래, 여기서 헤어지자")) : List.of(), false, null);
         }
         if (action != NpcAction.GO_WALK && action != NpcAction.GO_RIDE) {
             place = "";
@@ -500,18 +528,27 @@ public class NpcChatService {
         msg.put("from", followId != null ? followId : stage.residentIdOf(me.playerId()));
         stage.tell(me.playerId(), msg);
         scene.record(npcCode, action.walk, place, now, me.playerId());
-        return new ActReply(npcCode, true, action.wire(), action.walk, place, followId, n,
-                NpcAction.line(npcCode, "accept." + action.wire(), place, game), "happy", List.of(), action == NpcAction.END, null);
+        Said line = line(me, npcCode, "accept." + action.wire(), place, game, player, st);
+        return new ActReply(npcCode, true, action.wire(), action.walk, place, followId, n, line.speech(), line.emotion(), List.of(),
+                action == NpcAction.END, null);
     }
 
-    /** 섬 시계로 깊은 밤 (0~5시) — 다들 자는 시간. 시계가 없거나 틀리면 서울 실제 시각 */
-    static boolean night(String islandClock, Instant now) {
-        int hour = now.atZone(SEOUL).getHour();
-        var m = islandClock == null ? null : NpcScene.CLOCK.matcher(islandClock.strip());
-        if (m != null && m.matches()) {
-            hour = Integer.parseInt(m.group(1));
+    /**
+     * 버튼 수락 · 거절 대사 (설계 10-3): 노트 {@code accept.*} · {@code refuse.*} 에서 지금 상태에 맞는 변형 (되풀이 막기 같이).
+     * {place} 명소 이름 · {game} 놀이 이름 · {name} 상대 이름
+     */
+    Said line(PlayerPrincipal me, String npcCode, String key, String place, String game, String player, NpcState.Snapshot st) {
+        NpcNotes.Pick pick = NpcNotes.line(npcCode, key, recentOf(me, npcCode), st.tags());
+        if (pick == null) {
+            log.warn("NPC 버튼 대사 노트 없음 npc={} key={}", npcCode, key);
+            return new Said("…", "neutral", "");
         }
-        return hour < 5;
+        used(me, npcCode, pick.variant());
+        String text = pick.reply().text()
+                .replace("{place}", place == null ? "" : NpcPersonas.PLACES.getOrDefault(place, place))
+                .replace("{game}", game == null ? "" : NpcIntent.GAME_NAMES.getOrDefault(game, game))
+                .replace("{name}", player == null ? "" : player);
+        return new Said(text, emotion(pick.reply().emotion()), "");
     }
 
     /** 모델이 내는 것과 같은 모양 · 같은 칸 순서의 대답 JSON (예시 · 지난 대화용) */
