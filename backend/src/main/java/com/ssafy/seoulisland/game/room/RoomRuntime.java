@@ -1,0 +1,47 @@
+package com.ssafy.seoulisland.game.room;
+
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import jakarta.annotation.PreDestroy;
+
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+
+import com.ssafy.seoulisland.ops.RealtimeMeters;
+
+/**
+ * 게임방 허브들이 나눠 쓰는 것 (S7): 보내기 실행기 + 지표.
+ *
+ * <p>보내기는 일반 스레드 풀 — 섬과 같은 까닭으로 가상 스레드는 쓰지 않는다 (블로킹 쓰기 중 캐리어를 붙잡음).
+ * 동시에 보내는 접속 수만큼까지만 늘고, 쉬면 60초 뒤 줄어든다.
+ * 이 빈이 없는 작은 테스트 컨텍스트에서는 허브가 부른 스레드에서 바로 보낸다 (지표 없음).
+ */
+@Component
+public class RoomRuntime {
+
+    private final ExecutorService sender = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "room-send");
+        t.setDaemon(true);
+        return t;
+    });
+    private final ObjectProvider<RealtimeMeters> meters;
+
+    public RoomRuntime(ObjectProvider<RealtimeMeters> meters) {
+        this.meters = meters;
+    }
+
+    Executor sender() {
+        return sender;
+    }
+
+    RealtimeMeters meters() {
+        return meters.getIfAvailable();
+    }
+
+    @PreDestroy
+    void stop() {
+        sender.shutdownNow();
+    }
+}
