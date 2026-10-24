@@ -97,7 +97,7 @@ final class NpcScene {
         Event last = recent.isEmpty() ? null : recent.getLast();
         boolean away = last != null && last.place() != null && last.at().isAfter(now.minus(AWAY))
                 && (last.owner() == null || last.owner().equals(asker));
-        parts.add(away ? "너는 지금 " + NpcPersonas.PLACES.getOrDefault(last.place(), last.place()) + " 앞에 있음" : "너는 지금 " + state.slot().about());
+        parts.add(away ? "너는 지금 " + NpcPersonas.PLACES.getOrDefault(last.place(), last.place()) + " 앞에 있음" : "너는 지금 " + state.about());
         if (MOOD_WORDS.containsKey(state.tag("mood"))) {
             parts.add(MOOD_WORDS.get(state.tag("mood")));
         }

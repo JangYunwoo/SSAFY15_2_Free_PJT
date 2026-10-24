@@ -1,0 +1,36 @@
+{
+  "_about": "작은 행동 (설계 5-2, 모든 주민 공용). at: 지도 위 생활 지점 (frontend npcLife.js LIFE_SPOTS · 같이 가기 명소 id) · minutes: 섬 시간 · anim: stand · sit · crouch · doze · sleep · weight: 점수 = base × Π(1 + 축값 × 가중치) (5-3) · needs.energy: 그때 기운 조건 · mutter: 혼잣말 묶음 (노트 kind mutter, topic mutter.{묶음}) · once: 섬 하루 한 번만 · joy: 끝나면 주민 기분 + (4-3 자기 일) · meet: 다른 주민과 같은 시각 같은 자리 (5-7, with 의 계획표에 as 행동이 끼워짐 · talk 근처 화면 말풍선)",
+  "activities": [
+    { "id": "sleep_wall",      "at": "gyeongbok.wall",          "minutes": 300, "anim": "sleep",  "about": "경복궁 담장 밑에서 자는 중",            "weight": { "base": 1 }, "mutter": "sleep" },
+    { "id": "patrol_route",    "at": "gwanghwamun.south",       "minutes": 50,  "anim": "stand",  "about": "광장 아침 순찰 중",                    "weight": { "base": 1.2, "sn": -0.3, "jp": -0.3 }, "mutter": "patrol" },
+    { "id": "feed_cat",        "at": "gwanghwamun.cat_corner",  "minutes": 40,  "anim": "crouch", "about": "고양이 구석에서 고양이 밥 주는 중",       "weight": { "base": 1.0, "tf": 0.3, "jp": 0.2 }, "needs": { "energy": ">0.4" }, "mutter": "feed_cat", "joy": 0.05 },
+    { "id": "pick_trash",      "at": "gwanghwamun.fountain",    "minutes": 30,  "anim": "crouch", "about": "바닥분수 옆에서 쓰레기 줍는 중",          "weight": { "base": 0.8, "jp": -0.3 }, "mutter": "patrol" },
+    { "id": "wave_passerby",   "at": "gwanghwamun.post",        "minutes": 30,  "anim": "stand",  "about": "광장 입구에서 지나가는 사람들한테 인사하는 중", "weight": { "base": 0.7, "ei": 0.5 } },
+    { "id": "guide_plaza",     "at": "gwanghwamun.sejong",      "minutes": 60,  "anim": "stand",  "about": "세종대왕 동상 앞에서 길 안내하는 중",      "weight": { "base": 1.2, "tf": 0.2 }, "mutter": "guide" },
+    { "id": "errand_mongsil",  "at": "realty.front",            "minutes": 30,  "anim": "stand",  "about": "몽실 사장 심부름 하는 중",               "weight": { "base": 1.6, "tf": 0.3 }, "once": true, "joy": 0.05,
+      "meet": { "with": "mongsil", "as": "meet_rangi", "talk": [
+        ["rangi", "사장님, 부탁하신 우체국 소포 찾아왔어요!"],
+        ["mongsil", "아이고, 고마워라. 보리차 한 잔 하고 가요."],
+        ["rangi", "헤헤, 그럼 딱 한 잔만요. 순찰 마저 돌아야 해서요."],
+        ["mongsil", "젊은 사람이 부지런도 하지. 좋지요~"]
+      ] } },
+    { "id": "nap_stairs",      "at": "gwanghwamun.stairs",      "minutes": 40,  "anim": "doze",   "about": "광장 돌계단에서 꾸벅꾸벅 조는 중",        "weight": { "base": 0.6, "jp": 0.3 }, "needs": { "energy": "<0.8" }, "mutter": "nap" },
+    { "id": "watch_arcade",    "at": "gwanghwamun.east",        "minutes": 40,  "anim": "stand",  "about": "광장 동쪽 가게들 구경하는 중",           "weight": { "base": 0.5, "sn": 0.3, "ei": 0.2 } },
+    { "id": "lights_center",   "at": "gwanghwamun.center",      "minutes": 60,  "anim": "sit",    "about": "광장 가운데 앉아서 불빛 구경하는 중",      "weight": { "base": 1.2, "tf": 0.2 }, "mutter": "lights" },
+    { "id": "walk_gyeongbok",  "at": "gyeongbok",               "minutes": 50,  "anim": "stand",  "about": "경복궁 앞까지 저녁 산책 하는 중",         "weight": { "base": 0.8, "sn": 0.2 }, "mutter": "lights" },
+    { "id": "walk_bugak",      "at": "bugak",                   "minutes": 60,  "anim": "stand",  "about": "북악 팔각정까지 밤 산책 하는 중",         "weight": { "base": 0.4, "sn": 0.5 }, "needs": { "energy": ">0.5" } },
+
+    { "id": "sleep_backroom",  "at": "realty.back",             "minutes": 300, "anim": "sleep",  "about": "가게 뒷방에서 자는 중",                 "weight": { "base": 1 }, "mutter": "sleep" },
+    { "id": "open_shop",       "at": "realty.front",            "minutes": 40,  "anim": "stand",  "about": "복덕방 문 여는 중",                    "weight": { "base": 2.0, "jp": -0.3 }, "once": true, "mutter": "shop" },
+    { "id": "barley_tea",      "at": "realty.front",            "minutes": 40,  "anim": "sit",    "about": "복덕방 앞에서 보리차 끓이는 중",          "weight": { "base": 1.0 }, "mutter": "tea", "joy": 0.05 },
+    { "id": "sweep_front",     "at": "realty.front",            "minutes": 30,  "anim": "stand",  "about": "가게 앞 쓰는 중",                      "weight": { "base": 0.9, "jp": -0.3 }, "mutter": "shop" },
+    { "id": "greet_customer",  "at": "realty.front",            "minutes": 60,  "anim": "stand",  "about": "복덕방 앞에서 손님 받는 중",             "weight": { "base": 1.3, "ei": 0.3 }, "mutter": "shop" },
+    { "id": "walk_alley",      "at": "gwanghwamun.alley",       "minutes": 40,  "anim": "stand",  "about": "광장 옆 골목 한 바퀴 도는 중",           "weight": { "base": 0.7, "ei": 0.2 }, "needs": { "energy": ">0.5" } },
+    { "id": "check_empty_house", "at": "gwanghwamun.east",      "minutes": 50,  "anim": "stand",  "about": "광장 동쪽 빈집 보러 가는 중",            "weight": { "base": 0.6, "sn": -0.2 } },
+    { "id": "meet_rangi",      "at": "realty.front",            "minutes": 30,  "anim": "stand",  "about": "가게 앞에서 김싸피가 가져온 심부름 받는 중", "weight": { "base": 0 } },
+    { "id": "ledger",          "at": "realty.front",            "minutes": 60,  "anim": "sit",    "about": "가게 앞에서 장부 맞추는 중",             "weight": { "base": 1.3, "jp": -0.3 }, "mutter": "ledger" },
+    { "id": "count_bells",     "at": "realty.front",            "minutes": 40,  "anim": "sit",    "about": "오늘 들어온 벨 세는 중",                "weight": { "base": 0.8 }, "mutter": "ledger" },
+    { "id": "radio_backroom",  "at": "realty.back",             "minutes": 60,  "anim": "sit",    "about": "뒷방에서 라디오 듣는 중",               "weight": { "base": 1.0 }, "mutter": "backroom" },
+    { "id": "knit",            "at": "realty.back",             "minutes": 60,  "anim": "doze",   "about": "뒷방에서 뜨개질하다 꾸벅 조는 중",        "weight": { "base": 0.8, "ei": -0.2 }, "mutter": "backroom" }
+  ]
+}

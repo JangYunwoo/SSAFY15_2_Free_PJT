@@ -24,6 +24,16 @@ export const npcApi = {
   //  walk: npcWalker 가 받는 걷기 (go_to · ride · follow · go_home · end) — 같은 알림이 섬 WebSocket 으로 나에게만도 옴 (seq 로 한 번만)
   act: (code, body) => call('POST', `${npc(code)}/act`, body, undefined, 15000),
 
+  // GET /api/v1/npcs/plan?day=N → 200 { day, now, holds: { code: until }, linesVersion, days: { N: { rangi: [...] }, N+1: {...} } }
+  //  주민 하루 계획표 (설계 5-4, 손님도 받음). 오늘에서 2일 넘게 떨어진 날 400 INVALID_DAY
+  plan: (day) => call('GET', `/npcs/plan?day=${encodeURIComponent(day)}`, null, undefined, 10000),
+
+  // GET /api/v1/npcs/lines → 200 { version, npcs: { code: { ei, mutter: { 묶음: [{ text, when }] }, passby: [...] } } } (혼잣말 · 지나가며 인사, 손님도)
+  lines: () => call('GET', '/npcs/lines', null, undefined, 10000),
+
+  // POST /api/v1/npcs/{code}/hold → 200 { held, until } (대화창을 열면 모든 화면에서 주민이 멈춤, 설계 5-5). 한 사람 몫 3분 · 그 뒤 5분은 held=false
+  hold: (code) => call('POST', `${npc(code)}/hold`, null, undefined, 5000),
+
   // GET /api/v1/npcs/{code}/mode → 200 { mode: talk | rest }. 대화창을 열 때 같이 하기 버튼을 보일지 (자리는 안 잡음)
   mode: (code) => call('GET', `${npc(code)}/mode`, null, undefined, 5000),
 

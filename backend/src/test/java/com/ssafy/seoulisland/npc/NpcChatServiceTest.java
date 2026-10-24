@@ -47,16 +47,17 @@ class NpcChatServiceTest {
         }
     }
 
-    /** 알린 대사 · 한 사람에게 보낸 행동을 모아 두는 가짜 섬. online 이면 말 건 회원이 섬에 있다 */
+    /** 알린 대사 · 한 사람에게 보낸 행동을 모아 두는 가짜 섬. online 이면 말 건 회원이 섬에 있다. 대화 멈춤(hold) 알림은 따로 모은다 */
     static final class FakeStage implements NpcStage {
         final List<Map<String, Object>> announced = new ArrayList<>();
+        final List<Map<String, Object>> holds = new ArrayList<>();
         final List<Map<String, Object>> told = new ArrayList<>();
         final List<UUID> toldTo = new ArrayList<>();
         boolean online = true;
 
         @Override
         public void announce(Map<String, Object> msg) {
-            announced.add(msg);
+            (msg.containsKey("hold") ? holds : announced).add(msg);
         }
 
         @Override
@@ -109,6 +110,12 @@ class NpcChatServiceTest {
     }
 
     /** 2026-10-22 의 섬 날짜에서 섬 시계 minute 분 */
+    /** 시험 시각(섬 저녁 7시)에 김싸피가 계획표에서 하는 작은 행동의 말 (4단계: 상황 줄은 칸 대신 계획표 행동) */
+    static String eveningAbout() {
+        Instant t = island(19 * 60);
+        return NpcPlan.at("rangi", NpcState.day(t), NpcState.minuteOfDay(t)).about();
+    }
+
     static Instant island(double minute) {
         return NpcState.at(NpcState.day(Instant.parse("2026-10-22T03:00:00Z")), minute);
     }
@@ -142,6 +149,12 @@ class NpcChatServiceTest {
         };
         return new NpcChatService(new NpcProperties(enabled, null, null, null, limit, Duration.ofMinutes(1), null, true), llm, JSON,
                 stage, memory, clock);
+    }
+
+    /** 계획표 · 대화 멈춤 시험용 (NpcPlanTest): 시계를 손으로 돌림 */
+    static NpcChatService service(NpcStage stage, Clock clock) {
+        return new NpcChatService(new NpcProperties(true, null, null, null, 20, Duration.ofMinutes(1), null, true),
+                new FakeLlm(m -> reply("neutral", "none", "", "응")), JSON, stage, new FakeMemory(), clock);
     }
 
     static String reply(String emotion, String action, String place, String speech) {
@@ -421,7 +434,7 @@ class NpcChatServiceTest {
         assertThat(sent.subList(1 + examples, sent.size()).stream().map(Message::role)).containsExactly("user", "assistant", "user");
         assertThat(sent.get(1 + examples).content()).isEqualTo("(말 건 주민: 주민하나) 안녕");
         assertThat(sent.getLast().content()).endsWith("(말 건 주민: 주민하나 · 처음 만남) 너 게임 캐릭터야")
-                .startsWith("(지금 세상: 너는 지금 광장 불빛 구경 · 저녁 산책 하는 중)").doesNotContain("섬에 주민"); // 시간 · 주변과 상관없는 말엔 하는 일만
+                .startsWith("(지금 세상: 너는 지금 " + eveningAbout() + ")").doesNotContain("섬에 주민"); // 시간 · 주변과 상관없는 말엔 하는 일만
     }
 
     @Test
@@ -554,7 +567,7 @@ class NpcChatServiceTest {
 
         s.chat(ME, "rangi", new ChatRequest("안녕", List.of(), "08:40")); // 브라우저 시계는 믿지 않는다
         assertThat(llm.calls.getLast().getLast().content())
-                .startsWith("(지금 세상: 저녁 7시 무렵 · 10월 22일 목요일 · 섬에 주민 3명 · 너는 지금 광장 불빛 구경 · 저녁 산책 하는 중)");
+                .startsWith("(지금 세상: 저녁 7시 무렵 · 10월 22일 목요일 · 섬에 주민 3명 · 너는 지금 " + eveningAbout() + ")");
 
         s.chat(ME, "rangi", say("명동 가자"));
         assertThat(s.act(ME, "rangi", new NpcChatService.ActRequest("go_walk", "myeongdong", null, "아무거나")).ok()).isTrue();
@@ -565,7 +578,7 @@ class NpcChatServiceTest {
         // 명동에 같이 간 건 그 사람 화면에서만 (D10): 다른 사람에겐 하던 일을 하는 중이고, 다녀온 일만 안다
         PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
         s.chat(other, "rangi", new ChatRequest("여기 어디야?", List.of(), null));
-        assertThat(llm.calls.getLast().getLast().content()).contains("너는 지금 광장 불빛 구경 · 저녁 산책 하는 중", "조금 전 누군가와 명동에 다녀왔음");
+        assertThat(llm.calls.getLast().getLast().content()).contains("너는 지금 " + eveningAbout(), "조금 전 누군가와 명동에 다녀왔음");
 
         s.chat(ME, "rangi", say("너 몇 살이야?")); // 시간 · 오늘 · 주변을 묻지 않으면 있는 곳 · 하는 일만 (상관없는 말에 "지금은 낮인데"를 끼워 넣지 않게)
         assertThat(llm.calls.getLast().getLast().content()).startsWith("(지금 세상: 너는 지금 명동 앞에 있음)").doesNotContain("7시", "섬에 주민");
