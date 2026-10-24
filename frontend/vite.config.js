@@ -1,5 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { execSync } from 'node:child_process';
+
+// 🐞 버그 신고에 붙는 빌드 버전 (CI 가 VITE_BUILD_VERSION 을 주면 그대로, 아니면 git 커밋 · 날짜)
+if (!process.env.VITE_BUILD_VERSION) {
+  let sha = 'dev';
+  try { sha = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { /* git 없는 빌드 */ }
+  process.env.VITE_BUILD_VERSION = `${sha} ${new Date().toISOString().slice(0, 10)}`;
+}
 
 // 개발 서버: /api 요청과 /ws(멀티플레이 WebSocket)는 Spring Boot 로 넘김.
 // 8080 이 이미 다른 프로그램에 잡혀 있으면 BACKEND_PORT 로 바꿔 띄운다.

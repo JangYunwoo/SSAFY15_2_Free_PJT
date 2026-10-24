@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call, newKey } from '../src/api/v1.js';
+import { QaBoard, QaChecklist } from './QaBoard.jsx';
 
 // ============================================================
 //  서울섬 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
@@ -9,6 +10,8 @@ import { call, newKey } from '../src/api/v1.js';
 
 const TABS = [
   ['players', '유저'],
+  ['qa', '버그 · 의견'],
+  ['checklist', 'QA 체크리스트'],
   ['notices', '공지 · 점검'],
   ['audit', '감사 로그'],
   ['ops', '운영 상태'],
@@ -22,6 +25,8 @@ const why = (e) => e?.message || '요청에 실패했어요';
 export default function AdminApp() {
   const [gate, setGate] = useState('checking'); // checking · login · denied · ok
   const [tab, setTab] = useState('players');
+  const [ticket, setTicket] = useState(null); // 체크리스트에서 누른 티켓을 QA 보드에서 열기
+  const clearTicket = useCallback(() => setTicket(null), []);
 
   const check = useCallback(() => {
     call('GET', '/admin/audit?limit=1')
@@ -62,6 +67,8 @@ export default function AdminApp() {
           </div>
         )}
         {tab === 'players' && <Players />}
+        {tab === 'qa' && <QaBoard focus={ticket} onFocused={clearTicket} />}
+        {tab === 'checklist' && <QaChecklist onOpenTicket={(id) => { setTicket(id); setTab('qa'); }} />}
         {tab === 'notices' && <Notices />}
         {tab === 'audit' && <Audit />}
         {tab === 'ops' && <Ops />}
@@ -538,6 +545,7 @@ const ACTION_LABEL = {
   NPC_NICKNAMES_RESET: '주민 별명 초기화', PII_REVEAL: '로그인 아이디 보기', SANCTION_ISSUE: '제재', SANCTION_REVOKE: '제재 해제',
   ANNOUNCE: '공지', ANNOUNCE_CANCEL: '공지 내리기', MAINTENANCE_SCHEDULE: '점검 예약', MAINTENANCE_END: '점검 끝',
   DESIGN_MODERATE: '디자인 심사', DESIGN_TARGET_PROVISION: '디자인 대상 만들기',
+  TICKET_UPDATE: 'QA 티켓 바꾸기', TICKET_REPLY: '문의 공개 답장', QA_FAIL_TICKET: 'QA 실패 → 티켓',
   RACE_SEASON_CREATE: '레이스 시즌 만들기', RACE_SEASON_ACTIVATE: '레이스 시즌 켜기', RACE_SEASON_END: '레이스 시즌 끝',
 };
 const actionLabel = (a) => ACTION_LABEL[a] || a;

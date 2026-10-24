@@ -433,7 +433,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | **S0** ✅ | 계측(E-1) + 기준 부하 측정(지금 코드, 시나리오 A · C · D · F 25/50/100) + 섬 좌표 범위 재기(B-2) — **완료** (아래 S0 결과) | E | — |
 | **S1** ✅ | 접속 안정: ping/pong · 유예 20초 · 고정 공개 번호 · resume 토큰 · 자리 비움 · 알림 규칙 · 느린 클라이언트 덮어쓰기 · 배포 때 조용한 재접속 · nginx 설정 확인 + B-5 의 "tick 밖에서 보내기" — **완료** (아래 S1 결과) | A · B-5 일부 | S0 |
 | **S2** ✅ | 관리자 ①: 유저 한 화면 + 바로 조치(우편 · 내보내기 · 닉네임 초기화 등) + 감사 필터 + 점검 배너 — **완료** (아래 S2 결과) | F-3 · F-7 | — |
-| **S3** | 관리자 ②: 버그 · QA 신고 + QA 보드 + 체크리스트 | F-1 | S2 |
+| **S3** ✅ | 관리자 ②: 버그 · QA 신고 + QA 보드 + 체크리스트 — **완료** (아래 S3 결과) | F-1 | S2 |
 | **S4** | 관리자 ③: 플레이어 신고 + 채팅 증거 + 신고함 원클릭 제재 | F-2 | S2 |
 | **S5** | 네트워크 ①: tick 스레드 · 세션별 보내기 + 거리로 거르기 | B-1 · B-5 | S1 |
 | **S6** | 네트워크 ②: 바이너리 v2 양자화 + 바뀐 칸만 | B-2 · B-3 | S5 |
@@ -480,6 +480,16 @@ S10 (언제든) ─────────────────────�
 - 감사 로그 필터 `GET /admin/audit?admin&target&action&from&to` (관리자 · 대상은 닉네임 일부 또는 id, 기간은 한국 날짜) + `GET /admin/audit/actions`. 화면은 한글 행동 이름.
 - 점검 중이면 모든 관리자 화면 위에 빨간 띠 (`/api/v1/status` 30초마다).
 - 테스트: `AdminActionApiTest` (우편 한도 · 멱등 · 감사, 내보내기 온라인/오프라인 · 다시 들어오기, 닉네임 초기화 · 세션 삭제, 주민 별명, 감사 필터) + `AdminGuardApiTest` 에 새 API 7줄 (일반 회원 403).
+
+**S3 결과 (2026-10-25, MR !445)**
+
+- 게임: 폰 [🐞 버그 · 의견] 앱 — 종류(버그 · 아이디어 · 질문 · 이의 신청) · 제목 80자 · 내용 2000자 · [📷 지금 화면 붙이기](3D 화면만, 긴 변 1280px JPEG ≤2MB) · 자동 첨부(빌드 `VITE_BUILD_VERSION`(없으면 git 커밋 · 날짜) · 브라우저 · 화면 크기 · 장소 · 좌표 · FPS · 최근 콘솔 오류 20줄)를 보내기 전에 펼쳐 볼 수 있다. [내 문의] 에 상태와 공개 답장. 답장 메일(`TICKET_REPLY`)을 누르면 이 앱이 열린다.
+- 콘솔 링버퍼 `src/lib/consoleRing.js`: console.error · window error · unhandledrejection 을 담을 때 URL 쿼리 · token/key/secret/session/password 값 · 이메일을 `***` 로. 서버 `FeedbackContext` 가 아는 칸만 남기고 같은 규칙 + `LogMasker` 로 다시 가리고 한 줄 500자 · 20줄로 자른다.
+- API: `POST /feedback/screenshots` (PNG/JPEG · 2MB, presigned PUT, 시간당 10장) · `POST /feedback` (회원만, 시간당 5건 = 최근 1시간 `feedback_tickets` 수, 플레이어 행 잠금으로 동시 요청도 정확) · `GET /me/feedback`. 스크린샷은 발급 10분 안에 붙여야 하고(남의 것 404 · 두 번 409 · 안 올렸으면 409), 안 붙은 것은 `FeedbackScreenshotCleanup` 이 한 시간마다 파일 + 행을 지운다 (`app.feedback.cleanup-interval-ms`).
+- 관리자 [버그 · 의견] = QA 보드: 상태 6칸 끌어 옮기기 · 종류/우선순위/담당(내 것 · 없음) 거르기 · 상세(스크린샷 5분 URL · 자동 첨부 · 콘솔 오류) · 우선순위 · 담당(관리자만) · 중복 묶기(원본 필수, 자기 자신 · 중복의 중복 409, 원본에 묶였던 중복도 따라감, DUPLICATE 에서 나가면 연결 풀림) · NEW 로 되돌리기 409 · 내부 메모 / 공개 답장(폰 메일) · RESOLVED 되면 해결 메일 한 번 · [GitLab 이슈 내용 복사](마크다운). 바꾸기 · 공개 답장은 감사 로그(`TICKET_UPDATE` · `TICKET_REPLY`).
+- 관리자 [QA 체크리스트]: `docs/qa/checklist.json`(7묶음 23항목)을 배포 버전마다 통과 · 실패 · 건너뜀 · 메모(`qa_checklist_results`). 실패 항목 [티켓 만들기] → TRIAGED 티켓(담당 = 누른 관리자, `context.source=QA_CHECKLIST`), 두 번 눌러도 하나 (`QA_FAIL_TICKET`).
+- 표: `feedback_screenshots` · `feedback_tickets` · `ticket_notes` · `qa_checklist_results` (`V20261024145417`). 설계의 `screenshot_key` 대신 `screenshot_id → feedback_screenshots` (고아 정리 때문에 업로드 기록이 따로 필요).
+- 테스트: `FeedbackApiTest` (회원만 401 · 시간당 5건 429 · 서버 가리기 500자×20줄 · 스크린샷 · 상태 옮기기 · 공개 답장 메일 · 일반 회원 403 · 체크리스트) · `FeedbackScreenshotCleanupTest` · `FeedbackContextTest` · `AdminGuardApiTest` 에 새 API 8줄 · 프론트 `consoleRing.test.js`.
 
 ## 5. 위험과 대응
 

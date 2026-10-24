@@ -41,3 +41,26 @@ a.button { display: block; text-align: center; padding: 8px 10px; border-radius:
 .maint-banner { background: var(--bad); color: #fff; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .maint-banner button.ghost { color: #fff; text-decoration: underline; }
 textarea { font: inherit; resize: vertical; }
+/* 🐞 QA 보드 · 체크리스트 */
+.board { display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 8px; overflow-x: auto; margin: 10px 0 16px; }
+.board-col { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 160px; display: flex; flex-direction: column; gap: 6px; }
+.board-col h3 { margin: 0 0 4px; font-size: 13px; }
+.board-col h3 small { color: var(--muted); font-weight: 400; }
+.ticket-card { display: flex; flex-direction: column; gap: 2px; text-align: left; background: var(--bg); color: var(--ink); border: 1px solid var(--line); cursor: grab; }
+.ticket-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(47, 111, 222, .25); }
+.ticket-card small, .ticket-meta { color: var(--muted); font-size: 12px; }
+.prio { display: inline-block; padding: 0 5px; border-radius: 4px; color: #fff; background: var(--muted); font-size: 11px; }
+.prio.P0 { background: var(--bad); } .prio.P1 { background: #e65100; } .prio.P2 { background: var(--accent); }
+.ticket-detail h2 { margin: 0; flex: 1; font-size: 17px; }
+.ticket-body { white-space: pre-wrap; max-height: none; }
+.ticket-shot { max-width: 100%; max-height: 360px; border-radius: 8px; border: 1px solid var(--line); }
+.ticket-errors { font-size: 12px; }
+.note { border-radius: 8px; padding: 6px 10px; border: 1px solid var(--line); }
+.note p { margin: 2px 0 0; white-space: pre-wrap; }
+.note.internal { background: var(--warn); }
+.note.public { background: rgba(47, 111, 222, .08); }
+.qa-buttons { white-space: nowrap; }
+.qa-buttons button { margin-right: 4px; }
+tr.qa-pass td:first-child { border-left: 4px solid var(--good); }
+tr.qa-fail td:first-child { border-left: 4px solid var(--bad); }
+tr.qa-skip td:first-child { border-left: 4px solid var(--muted); }

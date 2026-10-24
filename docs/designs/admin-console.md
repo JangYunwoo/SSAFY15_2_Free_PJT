@@ -324,7 +324,7 @@ GET  /api/v1/me/feedback                     내 접수 내역과 답장
 | **P0 수집 시작** | `play_sessions` · `place_visits` · `presence_snapshots` 테이블과 기록 코드, 90일 삭제. `AdminGuard` 통합, `admin_actions` | 데이터는 되돌아가 못 모은다. 화면 없이 먼저 배포 |
 | **P1 콘솔 뼈대 + 재화 + 공지·점검** | `admin-web/` 앱 뼈대(디자이너 시안 반영), nginx `/admin/`, 레이아웃, 기존 4개 관리자 API 화면, 유저 검색·상세, 코인 단건 지급·회수 + 한도 + 메일, 공지(TOAST·BANNER), 점검 모드 | 지금 psql 로 하는 일을 가장 먼저 없앤다. 점검 모드는 배포할 때마다 바로 쓴다 |
 | **P2 신고·제재** | 주민 신고 UI, 서버 증거 복사, 통합 신고함, 제재 3종(경고·뮤트·정지)과 정지 집행 4겹(`SanctionFilter` · 로그인 · 모든 소켓 `PlayerDisconnector` · 음성) | 공개 베타 전 필수 (정지해도 안 쫓겨나는 구멍) |
-| **P3 QA 접수** | 인게임 버그·의견, 티켓 관리, 공개 답장 메일 | 알파 테스터 피드백 창구 |
+| **P3 QA 접수** ✅ | 인게임 버그·의견, 티켓 관리, 공개 답장 메일 — **완료** (server-scale-and-admin S3: QA 보드 · 체크리스트까지) | 알파 테스터 피드백 창구 |
 | **P4 대시보드 · 캠페인** | daily_metrics 배치, 차트, 리텐션, 보상 캠페인, 자산 회수 | P0 데이터가 1~2주 쌓인 뒤라 그래프가 의미 있다 |
 
 ## Success Criteria
@@ -605,7 +605,7 @@ Lane A: P0 기록 / Lane B: AdminGuard → 코인 · 공지 · 점검 / Lane C: 
 - [x] **T4 (P2, human: ~1d / CC: ~30min)** — admin/ops — 공지(`Island.announce` 재사용) · 점검 모드(DB 상태 + 필터 + `PlayerDisconnector`)
 - [x] **T5 (P1, human: ~2d / CC: ~1h)** — admin/sanction — 제재 3종, `SanctionFilter`, 모든 소켓 `PlayerDisconnector`, LiveKit 내보내기 (E9)
 - [ ] **T6 (P2, human: ~1d / CC: ~30min)** — admin/report — `/api/v1/player-reports` + 장소별 채팅 버퍼 증거 (E4)
-- [ ] **T7 (P2, human: ~3d / CC: ~1.5h)** — admin-web — 별도 React 앱 + nginx `/admin/` + 화면들 (디자이너 시안 기반) — 반쯤: `frontend/admin/` 앱 · 유저 한 화면 · 우편 · 감사 필터 · 점검 배너는 됨 (server-scale-and-admin S2). 대시보드 · 신고함 · 디자인 심사 탭은 남음
+- [ ] **T7 (P2, human: ~3d / CC: ~1.5h)** — admin-web — 별도 React 앱 + nginx `/admin/` + 화면들 (디자이너 시안 기반) — 반쯤: `frontend/admin/` 앱 · 유저 한 화면 · 우편 · 감사 필터 · 점검 배너는 됨 (server-scale-and-admin S2). 버그 · 의견(QA 보드) · QA 체크리스트 탭도 됨 (S3). 대시보드 · 신고함 · 디자인 심사 탭은 남음
 
 ### TODO 제안 (TODOS.md 에는 아직 안 씀)
 - **공통 코인 원장 서비스로 20곳 통합** — What: `players.coin_balance` 를 직접 바꾸는 20곳을 한 서비스로. Why: 경제 동결 · 원장 감사를 한 곳에서 하려면 필요. Cons: 큰 리팩터, 회귀 위험. Depends on: 없음, 단 동결 기능의 선행 조건.
