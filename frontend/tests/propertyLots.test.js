@@ -85,7 +85,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 석촌호수·롯데월드를 넓히고 2호선을 호수 남쪽으로 · 송파 주거 단지를 송파구 남쪽 끝으로
   //  · 한강공원 6곳 (강변북로·올림픽대로를 공원 너머로 · 양화·마포·반포대교 남단은 공원 위 고가)
   //  · 코엑스를 잠실야구장 서쪽 · 봉은사 바로 남쪽으로 (사이 도로 없앰) · 봉은사 10×8칸
-  assert.equal(planHash(map.transport), 'd48e591d');
+  //  · 서울숲 서쪽 중랑천 둘레 차도를 뺌 (roadCuts.js · 강변북로만 성수대교 북단으로) · 보행 다리 둘
+  assert.equal(planHash(map.transport), '837d291f');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
