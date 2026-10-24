@@ -13,6 +13,14 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisconnector {
+    /** 지표 (S0): tick 지연 · 처리 시간. 테스트에서 직접 만들면 기록 안 함 */
+    private com.ssafy.seoulisland.ops.RealtimeMeters.Tick tickMeter = com.ssafy.seoulisland.ops.RealtimeMeters.Tick.NOOP;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void realtimeMeters(com.ssafy.seoulisland.ops.RealtimeMeters meters) {
+        this.tickMeter = meters.tick("soccer", 50, false);
+    }
+
     record Connection(UUID player,SoccerMatch room,WebSocketSession socket) {}
     final Map<UUID,SoccerMatch> rooms=new ConcurrentHashMap<>();
     final Map<UUID,UUID> membership=new ConcurrentHashMap<>();
@@ -56,6 +64,15 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
     static double number(JsonNode n,String key){return n.path(key).isNumber()?n.path(key).asDouble():0;}
     @Scheduled(fixedDelay=50)
     public void tick(){
+        long started = tickMeter.begin();
+        try {
+            tickNow();
+        } finally {
+            tickMeter.end(started);
+        }
+    }
+
+    private void tickNow() {
         long now=System.currentTimeMillis();
         for(SoccerMatch r:rooms.values()){
             r.tick(now);

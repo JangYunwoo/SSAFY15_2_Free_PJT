@@ -24,7 +24,7 @@ public class DuckboatSocket extends TextWebSocketHandler {
 
 @Configuration @EnableWebSocket
 class DuckboatSocketConfig implements WebSocketConfigurer {
-    private final DuckboatSocket socket;private final String[] origins;
-    DuckboatSocketConfig(DuckboatSocket socket,@Value("${app.cors.allowed-origins}")String[] origins){this.socket=socket;this.origins=origins;}
+    private final org.springframework.web.socket.WebSocketHandler socket;private final String[] origins;
+    DuckboatSocketConfig(DuckboatSocket socket,org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.ops.RealtimeMeters> meters,@Value("${app.cors.allowed-origins}")String[] origins){this.socket=com.ssafy.seoulisland.ops.RealtimeMeters.metered(meters, "duckboat",socket);this.origins=origins;}
     @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry){registry.addHandler(socket,"/ws/duckboat/*").setAllowedOrigins(origins);}
 }

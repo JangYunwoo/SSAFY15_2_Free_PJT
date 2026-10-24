@@ -13,6 +13,14 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class SurvivalService implements com.ssafy.seoulisland.identity.PlayerDisconnector {
+    /** 지표 (S0): tick 지연 · 처리 시간. 테스트에서 직접 만들면 기록 안 함 */
+    private com.ssafy.seoulisland.ops.RealtimeMeters.Tick tickMeter = com.ssafy.seoulisland.ops.RealtimeMeters.Tick.NOOP;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void realtimeMeters(com.ssafy.seoulisland.ops.RealtimeMeters meters) {
+        this.tickMeter = meters.tick("survival", 50, false);
+    }
+
     record Connection(UUID player,SurvivalMatch room,WebSocketSession socket) {}
     final Map<UUID,SurvivalMatch> rooms=new ConcurrentHashMap<>();
     final Map<UUID,UUID> membership=new ConcurrentHashMap<>();
@@ -58,6 +66,15 @@ public class SurvivalService implements com.ssafy.seoulisland.identity.PlayerDis
     static double num(JsonNode n,String key){JsonNode v=n.path(key);return v.isNumber()?v.asDouble():0;}
     @Scheduled(fixedDelay=50)
     public void tick(){
+        long started = tickMeter.begin();
+        try {
+            tickNow();
+        } finally {
+            tickMeter.end(started);
+        }
+    }
+
+    private void tickNow() {
         long now=System.currentTimeMillis();
         for(SurvivalMatch r:rooms.values()){
             r.tick(now);

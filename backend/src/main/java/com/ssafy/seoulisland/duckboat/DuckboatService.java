@@ -15,6 +15,14 @@ import tools.jackson.databind.json.JsonMapper;
 /** 오리배 멀티 방 목록·참가·실시간 연결 (축구 SoccerService 와 같은 모양). 방은 메모리에만 — 서버가 다시 뜨면 사라짐. */
 @Service
 public class DuckboatService {
+    /** 지표 (S0): tick 지연 · 처리 시간. 테스트에서 직접 만들면 기록 안 함 */
+    private com.ssafy.seoulisland.ops.RealtimeMeters.Tick tickMeter = com.ssafy.seoulisland.ops.RealtimeMeters.Tick.NOOP;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void realtimeMeters(com.ssafy.seoulisland.ops.RealtimeMeters meters) {
+        this.tickMeter = meters.tick("duckboat", 50, false);
+    }
+
     record Connection(UUID player,DuckboatMatch room,WebSocketSession socket) {}
     final Map<UUID,DuckboatMatch> rooms=new ConcurrentHashMap<>();
     final Map<UUID,UUID> membership=new ConcurrentHashMap<>();
@@ -68,6 +76,15 @@ public class DuckboatService {
     /** 20Hz: 진행 + 상태 내려 주기 + 끝난·빈 방 정리. */
     @Scheduled(fixedDelay=50)
     public void tick(){
+        long started = tickMeter.begin();
+        try {
+            tickNow();
+        } finally {
+            tickMeter.end(started);
+        }
+    }
+
+    private void tickNow() {
         long now=System.currentTimeMillis();
         for(DuckboatMatch r:rooms.values()){
             r.tick(now);

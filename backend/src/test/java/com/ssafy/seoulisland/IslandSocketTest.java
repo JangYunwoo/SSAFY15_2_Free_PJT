@@ -28,6 +28,9 @@ import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.ssafy.seoulisland.island.Island;
+import com.ssafy.seoulisland.ops.RealtimeMeters;
+
+import io.micrometer.core.instrument.MeterRegistry;
 import com.ssafy.seoulisland.player.PlayerService;
 
 import tools.jackson.databind.JsonNode;
@@ -96,6 +99,14 @@ class IslandSocketTest {
         public void afterConnectionClosed(WebSocketSession s, CloseStatus status) {
             closed = status;
         }
+    }
+
+    @Autowired
+    MeterRegistry meterRegistry;
+
+    double serverClosed(String reason) {
+        var c = meterRegistry.find(RealtimeMeters.WS_SERVER_CLOSED).tag("game", "island").tag("reason", reason).counter();
+        return c == null ? 0 : c.count();
     }
 
     Client guest(String name) throws Exception {
@@ -195,11 +206,14 @@ class IslandSocketTest {
         JsonNode w = first.await("welcome");
         assertThat(w.path("name").stringValue()).isEqualTo(nickname);
 
+        double duplicatesBefore = serverClosed("duplicate");
         Client second = new Client().open(cookie);
         second.send(Map.of("t", "hello", "playerId", victim));
         assertThat(second.await("welcome").path("name").stringValue()).isEqualTo(nickname);
         JsonNode bye = first.await("bye");
         assertThat(bye.path("reason").stringValue()).isEqualTo("duplicate");
+        // 서버가 닫은 이유가 지표에 남는다 (S0)
+        assertThat(serverClosed("duplicate")).isEqualTo(duplicatesBefore + 1);
     }
 
     @Test

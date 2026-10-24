@@ -71,11 +71,11 @@ public class RacingRoomSocket extends TextWebSocketHandler {
 @Configuration
 @EnableWebSocket
 class RacingRoomSocketConfig implements WebSocketConfigurer {
-    private final RacingRoomSocket handler;
+    private final org.springframework.web.socket.WebSocketHandler handler;
     private final String[] origins;
 
-    RacingRoomSocketConfig(RacingRoomSocket handler, @Value("${app.cors.allowed-origins}") String[] origins) {
-        this.handler = handler;
+    RacingRoomSocketConfig(RacingRoomSocket handler, org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.ops.RealtimeMeters> meters, @Value("${app.cors.allowed-origins}") String[] origins) {
+        this.handler = com.ssafy.seoulisland.ops.RealtimeMeters.metered(meters, "racing", handler);
         this.origins = origins;
     }
 

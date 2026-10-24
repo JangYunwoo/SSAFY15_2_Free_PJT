@@ -7,8 +7,8 @@
 
 ## 지금 코드에서 의심되는 곳 (가설)
 
-- [ ] **스케줄러 스레드 1개.** 섬 10Hz · 카트 10Hz · 축구/서바이벌 20Hz · 협동 · 포커 · 룰렛 tick이 전부 `@Scheduled`로 돈다.
-      `spring.task.scheduling.pool.size` 설정이 없어 기본값 1을 쓴다.
+- [x] ~~**스케줄러 스레드 1개.**~~ 2026-10-24 확인: `application.yml` 에 `spring.task.scheduling.pool.size: ${SCHEDULING_POOL_SIZE:4}` (9/12 에 올림).
+      tick 은 여전히 전부 `@Scheduled` 4개 스레드를 나눠 쓴다.
 - [ ] **tick 안에서 동기로 전송한다** (`session.sendMessage`). 느린 클라이언트 하나가 모든 게임 tick을 늦출 수 있다.
 - [ ] **섬 위치 방송이 N×N이다** (`Island.tick`). 인원이 2배면 트래픽은 4배다. EC2 송신 비용과 직결된다.
 
@@ -20,17 +20,19 @@
 
 ## 1. 계측 넣기 (코드)
 
-- [ ] tick 지연 지표: 게임별 실제 tick 간격과 처리 시간 (Micrometer Timer, `tick.lag{game=...}`)
-- [ ] WebSocket 지표: 연결 수, 서버가 끊은 수, 전송 실패 수
+- [x] tick 지연 지표: `tick.lag{game}` · `tick.time{game}` (Micrometer Timer, p50 · p99) — S0 `ops/RealtimeMeters`
+- [x] WebSocket 지표: `ws.connections{endpoint}` · `ws.closed{endpoint,code}` · `ws.server.closed{game,reason}` · `ws.send.failed` · `ws.send.limit` · `ws.sent.bytes{game=island}` — S0
 - [ ] JVM: GC pause, heap. 테스트 중 JFR 녹화
 - [ ] DB: Hikari 대기 (`hikaricp.connections.pending`)
 
 ## 2. 시나리오 추가 (`tools/perf/loadtest.mjs`)
 
-- [ ] A. 섬 단독 — N명 접속, 10Hz 이동 (움직임 50% / 100%)
+- [x] A. 섬 단독 — N명 접속, 10Hz 이동 (움직임 50% / 100%)
 - [ ] B. 게임방 단독 — 카트 · 축구 · 서바이벌 방 K개 동시 진행 (클라이언트와 같은 메시지 주기)
-- [ ] C. 혼합 (핵심) — 섬 N명 + 게임방 K개 + 일반 API → 게임 때문에 섬이 느려지는가
-- [ ] D. 느린 클라이언트 — 수신을 안 읽는 봇 몇 개 → 다른 게임 tick까지 밀리는가
+- [x] C. 혼합 (핵심) — 섬 N명 + 게임방 K개 + 일반 API → 게임 때문에 섬이 느려지는가
+- [x] D. 느린 클라이언트 — 수신을 안 읽는 봇 몇 개 → 다른 게임 tick까지 밀리는가
+- [x] F. 백그라운드 흉내 — 봇 절반이 60초 무응답 (설계 E-2 F)
+- 실행: `tools/perf/run-realtime.sh` (`loadtest.mjs --scenario A|C|D|F`) · 결과: [S0 기준 측정](results/S0-baseline-2026-10-24.md)
 - [ ] E. 접속 폭주 — 30초 안에 N명 로그인 · 입장
 
 ## 3. 로컬에서 한계 찾기 (무료)
