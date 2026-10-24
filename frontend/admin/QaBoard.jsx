@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import CHECKLIST from '../../docs/qa/checklist.json' with { type: 'json' };
+import { CATEGORY_LABEL, gitlabIssueText } from './gitlabIssue.js';
 
 // ============================================================
 //  🐞 QA 보드 · ✅ QA 체크리스트 (docs/designs/server-scale-and-admin.md F-1, admin-console.md §2)
@@ -11,34 +12,10 @@ import CHECKLIST from '../../docs/qa/checklist.json' with { type: 'json' };
 export const STATUSES = [
   ['NEW', '새로 옴'], ['TRIAGED', '확인함'], ['IN_PROGRESS', '고치는 중'], ['RESOLVED', '해결'], ['WONTFIX', '안 고침'], ['DUPLICATE', '중복'],
 ];
-export const CATEGORY_LABEL = { BUG: '🐞 버그', IDEA: '💡 아이디어', QUESTION: '❓ 질문', APPEAL: '⚖️ 이의 신청' };
 const PRIORITIES = ['P0', 'P1', 'P2', 'P3'];
 const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-');
 const why = (e) => e?.message || '요청에 실패했어요';
 const short = (id) => String(id).slice(0, 8);
-
-/** [GitLab 이슈 내용 복사] 에 쓰는 마크다운 (MVP: 버튼은 복사만) */
-export function gitlabIssueText(t) {
-  const c = t.context || {};
-  const lines = [
-    `## ${t.title}`,
-    '',
-    `- 종류: ${CATEGORY_LABEL[t.category] || t.category} · 상태: ${t.status}${t.priority ? ` · 우선순위: ${t.priority}` : ''}`,
-    `- 티켓: \`${t.id}\` · 신고: ${t.reporter} · ${new Date(t.createdAt).toISOString()}`,
-    c.build ? `- 빌드: ${c.build}` : null,
-    c.browser ? `- 브라우저: ${c.browser}` : null,
-    c.place ? `- 장소: ${c.place}${c.area ? ` (${c.area})` : ''} · 좌표 ${c.x ?? '-'}, ${c.z ?? '-'}` : null,
-    c.fps != null ? `- FPS: ${c.fps}` : null,
-    c.source === 'QA_CHECKLIST' ? `- QA 체크리스트 항목: ${c.item}` : null,
-    '',
-    '### 내용',
-    '',
-    t.body,
-  ];
-  if (c.errors?.length) lines.push('', '### 최근 콘솔 오류', '', '```', ...c.errors, '```');
-  if (t.screenshotUrl) lines.push('', '(스크린샷은 관리자 콘솔 QA 보드에서 보기 — 링크는 5분만 유효)');
-  return lines.filter((l) => l !== null).join('\n');
-}
 
 export function QaBoard({ focus, onFocused }) {
   const [f, setF] = useState({ category: '', priority: '', assignee: '' });
@@ -102,7 +79,7 @@ export function QaBoard({ focus, onFocused }) {
                   onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)} onClick={() => setSelected(t.id)}>
                   <span className="ticket-meta">{t.priority && <b className={`prio ${t.priority}`}>{t.priority}</b>} {CATEGORY_LABEL[t.category]} <code>{short(t.id)}</code></span>
                   <b>{t.title}</b>
-                  <small>{t.reporter} · {when(t.createdAt)}{t.hasScreenshot ? ' · 📷' : ''}{t.notes ? ` · 💬${t.notes}` : ''}{t.assignee ? ` · 👤${t.assignee}` : ''}</small>
+                  <small>{t.good ? '👍 ' : ''}{t.reporterBetaTester ? '🧪' : ''}{t.reporter} · {when(t.createdAt)}{t.hasScreenshot ? ' · 📷' : ''}{t.notes ? ` · 💬${t.notes}` : ''}{t.assignee ? ` · 👤${t.assignee}` : ''}</small>
                 </button>
               ))}
             </div>
@@ -161,7 +138,8 @@ function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
         <button type="button" className="ghost" onClick={onClose}>닫기</button>
       </div>
       {error && <p className="error">{error}</p>}
-      <p className="muted"><code>{t.id}</code> · {t.reporter} (문의 {t.reporterTickets}건) · {when(t.createdAt)}</p>
+      <p className="muted"><code>{t.id}</code> · {t.reporter}{t.reporterBetaTester ? ' 🧪베타' : ''} (문의 {t.reporterTickets}건) · {when(t.createdAt)}
+        {t.rewardCoins != null && <> · 🎁 보상 {t.rewardCoins}코인</>}</p>
       <div className="row">
         <label className="check">상태
           <select value={t.status} onChange={(e) => (e.target.value === 'DUPLICATE' ? dup() : patch({ status: e.target.value }))}>
@@ -181,6 +159,10 @@ function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
           </select>
         </label>
         <button type="button" className="ghost" onClick={dup}>중복으로 묶기</button>
+        <label className="check" title="재현 정보가 좋고 도움이 많이 된 신고. 베타 테스터면 추가 보상 (받아들인 티켓만)">
+          <input type="checkbox" checked={!!t.good} disabled={!['TRIAGED', 'IN_PROGRESS', 'RESOLVED'].includes(t.status)}
+            onChange={(e) => patch({ good: e.target.checked })} /> 👍 좋은 신고
+        </label>
       </div>
       {t.duplicateOf && <p>원본: <button type="button" className="ghost" onClick={() => onOpen(t.duplicateOf)}><code>{short(t.duplicateOf)}</code></button></p>}
       {t.duplicates.length > 0 && <p>이 티켓의 중복: {t.duplicates.map((d) => <button key={d.id} type="button" className="ghost" onClick={() => onOpen(d.id)}>{d.title}</button>)}</p>}

@@ -30,6 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>DUPLICATE 는 원본(duplicateOf)이 있어야 하고, 원본은 자기 자신 · 다른 중복이면 안 된다. DUPLICATE 에서 나가면 원본 연결을 푼다</li>
  *   <li>RESOLVED 가 되면 신고한 유저에게 폰 메일 (TICKET_REPLY, 티켓마다 한 번)</li>
  *   <li>공개 답장은 폰 메일로 간다. 내부 메모는 관리자만 본다</li>
+ *   <li>[👍 좋은 신고](good) 는 받아들인 상태({@link QaRewards#ACCEPTED})에서만 켤 수 있다. 바꾼 뒤 {@link QaRewards#settle} 로 베타 테스터 보상</li>
  * </ul>
  * 바꾸는 일은 모두 감사 로그 한 줄 (사유를 비우면 "QA 보드").
  */
@@ -49,15 +50,17 @@ public class TicketAdminService {
     private final MailService mail;
     private final AdminAuditLog audit;
     private final AdminGuard admins;
+    private final QaRewards rewards;
 
     public TicketAdminService(JdbcClient db, JsonMapper json, ObjectStorage storage, MailService mail, AdminAuditLog audit,
-                              AdminGuard admins) {
+                              AdminGuard admins, QaRewards rewards) {
         this.db = db;
         this.json = json;
         this.storage = storage;
         this.mail = mail;
         this.audit = audit;
         this.admins = admins;
+        this.rewards = rewards;
     }
 
     public record Filter(String status, String category, String priority, String assignee, UUID me) {}
@@ -65,7 +68,8 @@ public class TicketAdminService {
     private static final String SELECT = """
             SELECT t.id, t.player_id, t.category, t.title, t.body, t.status, t.priority, t.assignee_player_id,
                    t.duplicate_of, t.screenshot_id, t.created_at, t.updated_at, t.context::text AS context,
-                   p.nickname AS reporter, a.nickname AS assignee,
+                   t.good, t.reward_base_coins, t.reward_bonus_coins,
+                   p.nickname AS reporter, p.beta_tester AS reporter_beta_tester, a.nickname AS assignee,
                    (SELECT count(*) FROM ticket_notes n WHERE n.ticket_id = t.id) AS notes
               FROM feedback_tickets t
               JOIN players p ON p.id = t.player_id
@@ -145,8 +149,13 @@ public class TicketAdminService {
         return t;
     }
 
-    /** status · priority · assignee · duplicateOf 중 보낸 것만 바꾼다. priority · assignee 는 "" 이면 비움 */
-    public record Patch(String status, String priority, String assignee, UUID duplicateOf, String reason) {}
+    /** status · priority · assignee · duplicateOf · good 중 보낸 것만 바꾼다. priority · assignee 는 "" 이면 비움 */
+    public record Patch(String status, String priority, String assignee, UUID duplicateOf, Boolean good, String reason) {
+
+        public Patch(String status, String priority, String assignee, UUID duplicateOf, String reason) {
+            this(status, priority, assignee, duplicateOf, null, reason);
+        }
+    }
 
     @Transactional
     public Map<String, Object> update(UUID admin, UUID id, Patch in, String ip) {
@@ -193,10 +202,14 @@ public class TicketAdminService {
                 throw new ApiProblem(400, "INVALID_REQUEST", "담당은 관리자만 맡을 수 있어요.");
             }
         }
+        boolean good = in.good() == null ? cur.good() : in.good();
+        if (good && !QaRewards.ACCEPTED.contains(status)) {
+            throw new ApiProblem(409, "INVALID_TRANSITION", "좋은 신고는 받아들인 티켓(TRIAGED · IN_PROGRESS · RESOLVED)만 표시할 수 있어요.");
+        }
         db.sql("""
-                UPDATE feedback_tickets SET status = ?, priority = ?, assignee_player_id = ?, duplicate_of = ?, updated_at = now()
+                UPDATE feedback_tickets SET status = ?, priority = ?, assignee_player_id = ?, duplicate_of = ?, good = ?, updated_at = now()
                  WHERE id = ?
-                """).params(status, priority, assignee, duplicateOf, id).update();
+                """).params(status, priority, assignee, duplicateOf, good, id).update();
         if (duplicateOf != null) {
             // 이 티켓에 묶여 있던 중복들도 새 원본으로 옮긴다 (중복의 중복을 만들지 않음)
             db.sql("UPDATE feedback_tickets SET duplicate_of = ?, updated_at = now() WHERE duplicate_of = ?")
@@ -207,9 +220,13 @@ public class TicketAdminService {
                     "「" + cur.title() + "」 — 알려 주셔서 고마워요! 폰 [버그 · 의견] 에서 볼 수 있어요.",
                     Map.of("type", "TICKET_RESOLVED", "ticketId", id), "ticket-resolved:" + id);
         }
+        Map<String, Integer> paid = rewards.settle(id);
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("before", change(cur.status(), cur.priority(), cur.assignee(), cur.duplicateOf()));
-        payload.put("after", change(status, priority, assignee, duplicateOf));
+        payload.put("before", change(cur.status(), cur.priority(), cur.assignee(), cur.duplicateOf(), cur.good()));
+        payload.put("after", change(status, priority, assignee, duplicateOf, good));
+        if (!paid.isEmpty()) {
+            payload.put("qaReward", paid);
+        }
         audit.record(new AdminAuditLog.Entry(admin, "TICKET_UPDATE", "TICKET", id.toString(), reason(in.reason()), payload, null, ip));
         return detail(id);
     }
@@ -355,14 +372,15 @@ public class TicketAdminService {
 
     // ---------- 도움 ----------
 
-    private record Current(UUID player, String title, String status, String priority, UUID assignee, UUID duplicateOf) {}
+    private record Current(UUID player, String title, String status, String priority, UUID assignee, UUID duplicateOf,
+                           boolean good) {}
 
     private Current lock(UUID id) {
         return db.sql("""
-                SELECT player_id, title, status, priority, assignee_player_id, duplicate_of FROM feedback_tickets WHERE id = ? FOR UPDATE
+                SELECT player_id, title, status, priority, assignee_player_id, duplicate_of, good FROM feedback_tickets WHERE id = ? FOR UPDATE
                 """).param(id)
                 .query((rs, i) -> new Current(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),
-                        rs.getObject(5, UUID.class), rs.getObject(6, UUID.class)))
+                        rs.getObject(5, UUID.class), rs.getObject(6, UUID.class), rs.getBoolean(7)))
                 .optional().orElseThrow(TicketAdminService::notFound);
     }
 
@@ -375,6 +393,7 @@ public class TicketAdminService {
         m.put("id", rs.getObject("id", UUID.class));
         m.put("playerId", rs.getObject("player_id", UUID.class));
         m.put("reporter", rs.getString("reporter"));
+        m.put("reporterBetaTester", rs.getBoolean("reporter_beta_tester"));
         m.put("category", rs.getString("category"));
         m.put("title", rs.getString("title"));
         m.put("status", rs.getString("status"));
@@ -384,6 +403,8 @@ public class TicketAdminService {
         m.put("duplicateOf", rs.getObject("duplicate_of", UUID.class));
         m.put("hasScreenshot", rs.getObject("screenshot_id") != null);
         m.put("notes", rs.getLong("notes"));
+        m.put("good", rs.getBoolean("good"));
+        m.put("rewardCoins", rewardCoins(rs));
         m.put("createdAt", rs.getTimestamp("created_at").toInstant());
         m.put("updatedAt", rs.getTimestamp("updated_at").toInstant());
         if (full) {
@@ -394,12 +415,20 @@ public class TicketAdminService {
         return m;
     }
 
-    private static Map<String, Object> change(String status, String priority, UUID assignee, UUID duplicateOf) {
+    /** 이 티켓으로 준 QA 보상 합 (안 줬으면 null) */
+    static Integer rewardCoins(ResultSet rs) throws SQLException {
+        Integer base = (Integer) rs.getObject("reward_base_coins");
+        Integer bonus = (Integer) rs.getObject("reward_bonus_coins");
+        return base == null && bonus == null ? null : (base == null ? 0 : base) + (bonus == null ? 0 : bonus);
+    }
+
+    private static Map<String, Object> change(String status, String priority, UUID assignee, UUID duplicateOf, boolean good) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("status", status);
         m.put("priority", priority);
         m.put("assignee", assignee == null ? null : assignee.toString());
         m.put("duplicateOf", duplicateOf == null ? null : duplicateOf.toString());
+        m.put("good", good);
         return m;
     }
 

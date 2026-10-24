@@ -215,6 +215,9 @@ function PlayerDetail({ id }) {
   };
   const resetNickname = () => act('닉네임 초기화', `${p.nickname} 님의 닉네임을 기본 이름(주민…)으로 바꿀까요? 유저에게 메일이 가고, 다시 로그인해야 해요.`,
     (reason) => call('POST', `/admin/players/${id}/nickname-reset`, { reason }).then((r) => (r.changed ? `닉네임을 ${r.nickname} 으로 바꿨어요.` : '이미 기본 이름이에요.')));
+  const toggleBeta = () => act(p.betaTester ? '베타 테스터 끄기' : '베타 테스터 켜기',
+    p.betaTester ? `${p.nickname} 님을 베타 테스터에서 뺄까요? 이미 받은 보상은 그대로예요.` : `${p.nickname} 님을 베타 테스터로 할까요? QA 신고가 받아들여지면 보상을 받아요.`,
+    (reason) => call('PUT', `/admin/players/${id}/beta-tester`, { betaTester: !p.betaTester, reason }).then((r) => (r.betaTester ? '베타 테스터로 했어요.' : '베타 테스터에서 뺐어요.')));
   const resetNpc = () => act('주민 별명 초기화', '이 유저가 주민에게 붙인 별명을 모두 지울까요? (그 유저 화면에서만 보이던 이름)',
     (reason) => call('POST', `/admin/players/${id}/npc-nicknames-reset`, { reason }).then((r) => `별명 ${r.cleared}개를 지웠어요.`));
 
@@ -242,7 +245,7 @@ function PlayerDetail({ id }) {
         <dt>섬 공개 번호</dt><dd><code>{p.publicId || '-'}</code></dd>
         <dt>로그인 아이디</dt>
         <dd>{identity ? identity.map((i) => `${i.provider}: ${i.loginId}`).join(', ') : <>{p.loginProvider === 'GITLAB' ? 'GitLab ' : ''}{p.loginId} <button type="button" className="ghost" onClick={reveal}>보기</button></>}</dd>
-        <dt>상태 · 권한</dt><dd>{p.status} · {p.role}</dd>
+        <dt>상태 · 권한</dt><dd>{p.status} · {p.role}{p.betaTester ? ' · 🧪 베타 테스터' : ''}</dd>
         <dt>가입</dt><dd>{when(p.createdAt)}</dd>
       </dl>
 
@@ -250,6 +253,7 @@ function PlayerDetail({ id }) {
       <div className="row">
         <button type="button" onClick={kick} disabled={!live}>지금 섬에서 내보내기</button>
         <button type="button" onClick={resetNickname}>닉네임 초기화</button>
+        <button type="button" onClick={toggleBeta}>{p.betaTester ? '🧪 베타 테스터 끄기' : '🧪 베타 테스터 켜기'}</button>
         <button type="button" onClick={resetNpc} disabled={!a.npcNicknames}>주민 별명 초기화 ({a.npcNicknames})</button>
       </div>
       {actMsg && <p className="muted">{actMsg}</p>}
@@ -545,7 +549,7 @@ const ACTION_LABEL = {
   NPC_NICKNAMES_RESET: '주민 별명 초기화', PII_REVEAL: '로그인 아이디 보기', SANCTION_ISSUE: '제재', SANCTION_REVOKE: '제재 해제',
   ANNOUNCE: '공지', ANNOUNCE_CANCEL: '공지 내리기', MAINTENANCE_SCHEDULE: '점검 예약', MAINTENANCE_END: '점검 끝',
   DESIGN_MODERATE: '디자인 심사', DESIGN_TARGET_PROVISION: '디자인 대상 만들기',
-  TICKET_UPDATE: 'QA 티켓 바꾸기', TICKET_REPLY: '문의 공개 답장', QA_FAIL_TICKET: 'QA 실패 → 티켓',
+  TICKET_UPDATE: 'QA 티켓 바꾸기', BETA_TESTER_SET: '베타 테스터 켜기 · 끄기', TICKET_REPLY: '문의 공개 답장', QA_FAIL_TICKET: 'QA 실패 → 티켓',
   RACE_SEASON_CREATE: '레이스 시즌 만들기', RACE_SEASON_ACTIVATE: '레이스 시즌 켜기', RACE_SEASON_END: '레이스 시즌 끝',
 };
 const actionLabel = (a) => ACTION_LABEL[a] || a;

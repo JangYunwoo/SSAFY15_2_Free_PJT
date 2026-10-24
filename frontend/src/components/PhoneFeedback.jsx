@@ -104,7 +104,7 @@ function Mine() {
       {state.items.map((t) => (
         <article key={t.id} className={`fb-item st-${t.status.toLowerCase()}`}>
           <header><b>{t.title}</b><em>{STATUS_LABEL[t.status] || t.status}</em></header>
-          <small>{CATEGORIES.find(([v]) => v === t.category)?.[1]} · {when(t.createdAt)}</small>
+          <small>{CATEGORIES.find(([v]) => v === t.category)?.[1]} · {when(t.createdAt)}{t.rewardCoins ? ` · 🎁 +${t.rewardCoins}코인` : ''}</small>
           <p>{t.body}</p>
           {t.replies.map((r, i) => <p key={i} className="fb-reply">💬 {r.body}<small> · {when(r.at)}</small></p>)}
         </article>

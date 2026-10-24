@@ -28,6 +28,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *   <li>지금 섬에서 내보내기: 안내 후 끊음. 다시 들어오는 건 막지 않는다 (막으려면 이용 정지)</li>
  *   <li>닉네임 초기화: 안전한 기본 이름으로 + 메일 알림. 로그인 세션에 옛 이름이 남아 있어서 세션을 지우고 섬에서 내보낸다</li>
  *   <li>주민 별명 초기화: 이 유저가 주민(NPC)에게 붙인 별명(npc_looks.nickname)을 모두 지운다</li>
+ *   <li>베타 테스터 켜기 · 끄기: QA 신고 보상을 받는 계정 (docs/designs/qa-pipeline.md §1)</li>
  * </ul>
  */
 @Service
@@ -203,6 +204,23 @@ public class AdminActionService {
         audit.record(new AdminAuditLog.Entry(admin, "NPC_NICKNAMES_RESET", "PLAYER", target.toString(), reason,
                 Map.of("npcs", cleared), null, ip));
         return Map.of("playerId", target, "cleared", cleared.size());
+    }
+
+    public record BetaTester(Boolean betaTester, String reason) {}
+
+    /** 베타 테스터 켜기 · 끄기. 끄더라도 이미 받은 보상은 그대로 */
+    @Transactional
+    public Map<String, Object> setBetaTester(UUID admin, UUID target, BetaTester in, String ip) {
+        if (in == null || in.betaTester() == null) {
+            throw new ApiProblem(400, "INVALID_REQUEST", "betaTester 를 true · false 로 넣어 주세요.");
+        }
+        String reason = reason(in.reason());
+        Boolean before = db.sql("SELECT beta_tester FROM players WHERE id = ? FOR UPDATE").param(target).query(Boolean.class)
+                .optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
+        db.sql("UPDATE players SET beta_tester = ?, updated_at = now() WHERE id = ?").params(in.betaTester(), target).update();
+        audit.record(new AdminAuditLog.Entry(admin, "BETA_TESTER_SET", "PLAYER", target.toString(), reason,
+                Map.of("before", before, "after", in.betaTester()), null, ip));
+        return Map.of("playerId", target, "betaTester", in.betaTester());
     }
 
     private static String reason(String reason) {
