@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { SeoulMap, LANDMARKS, ZN } from '../src/game/seoulMap.js';
 import { ROSE_TUNNEL as RT } from '../src/data/roseTunnel.js';
 import { onRoseTunnel } from '../src/game/roseTunnelPlan.js';
-import { GARDEN, tunnelArches, tunnelStats } from '../src/game/roseGarden.js';
+import { GARDEN, tunnelArches, tunnelStats, tunnelDressing, TUNNEL_CLEAR } from '../src/game/roseGarden.js';
 import { segDist } from '../src/game/roadData.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
 
@@ -77,4 +77,22 @@ test('tunnel and walk ground is kept clear of trees and roadside props, roads un
   assert.ok(n > 150, `${n} tunnel tiles`);
   assert.ok(free <= 2, `${free} tunnel tiles left open to props`);
   assert.ok(tunnelStats(plan).tris < 300000);
+});
+
+// 덩굴 터널: 아치 사이가 이어짐(지붕·옆면) · 장미는 위쪽에 많음 · 걷는 길(폭·머리 높이)은 비어 있음 · 삼각형 한도
+test('vines join the arches, roses gather up high, and the walkway stays clear', () => {
+  const D = tunnelDressing(plan), arches = tunnelArches(plan);
+  const local = (it) => { let b = arches[0], d = Infinity; for (const a of arches) { const e = (it.x - a.x) ** 2 + (it.z - a.z) ** 2; if (e < d) { d = e; b = a; } } return { a: b, side: -(it.x - b.x) * b.tz + (it.z - b.z) * b.tx, along: (it.x - b.x) * b.tx + (it.z - b.z) * b.tz }; };
+  const between = D.clumps.filter((k) => Math.abs(local(k).along) > RT.step * 0.25);
+  assert.ok(between.length > arches.length * 3, `${between.length} vine clumps between arches`);
+  assert.ok(between.some((k) => k.y > 1.8) && between.some((k) => k.y < 1.5), 'roof and side links');
+  const flowers = [...D.roses, ...D.florets], hi = flowers.filter((r) => r.y > 1.3).length;
+  assert.ok(hi > flowers.length * 0.6, `${hi}/${flowers.length} flowers up high`);
+  for (const k of [...D.clumps.map((c) => ({ ...c, r: c.s * 0.9 })), ...flowers.map((f) => ({ ...f, r: f.s * 0.8 }))]) {
+    const { side } = local(k);
+    assert.ok(k.y - k.r >= TUNNEL_CLEAR.head - 1e-6 || Math.abs(side) - k.r >= TUNNEL_CLEAR.side - 1e-6, `vine in the walkway at ${k.x.toFixed(2)},${k.y.toFixed(2)},${k.z.toFixed(2)}`);
+  }
+  for (const t of D.strands) { const { side } = local(t); if (Math.abs(side) < TUNNEL_CLEAR.side) assert.ok(t.y - t.len >= TUNNEL_CLEAR.head, 'hanging vine above head height'); }
+  assert.ok(D.petals.length >= arches.length, 'fallen petals');
+  assert.ok(tunnelStats(plan).tris < 260000, `${tunnelStats(plan).tris} triangles`);
 });
