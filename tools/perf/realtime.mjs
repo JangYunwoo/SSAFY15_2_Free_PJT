@@ -9,6 +9,8 @@
 //
 //  봇 위치 (--spread): grid = 예전(S0 · S1) 30m 네모 안에 모두 모임 (거리 거르기에는 최악 — 모두가 가까움)
 //                     clusters = 섬 곳곳 모임 8곳 + 흩어진 사람 (서버 다듬기 S5, 아래 SPOTS · 결과 문서에 분포 기록)
+//  프로토콜 (--proto, 서버 다듬기 S6): v1 = JSON (기본, 예전 판과 같음) · v2 = 바이너리 (hello v:2, state 바이너리 · move 9B)
+//                                   mixed = 짝수 봇 v2 · 홀수 봇 v1 (한 섬에 섞임)
 //  봇은 모두 회원(가입 · 로그인 세션)이다. 위치 전송 규칙은 브라우저 net.js 와 같다 (바뀌면 0.1초마다, 아니면 2초마다).
 //
 //  측정 (서버 actuator, 첫 봇의 로그인 세션으로 읽음 — S0 에서 넣은 지표):
@@ -22,6 +24,7 @@ import { connect } from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { writeFileSync, appendFileSync } from 'node:fs';
 import { cpus } from 'node:os';
+import { encodeMove } from '../../frontend/src/game/netWire.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -35,6 +38,8 @@ export async function runRealtime(args) {
   const MOVING = Number(args.moving ?? 1);
   const SPREAD = String(args.spread ?? 'grid');
   if (!['grid', 'clusters'].includes(SPREAD)) throw new Error(`--spread 는 grid|clusters (받은 값 ${SPREAD})`);
+  const PROTO = String(args.proto ?? 'v1');
+  if (!['v1', 'v2', 'mixed'].includes(PROTO)) throw new Error(`--proto 는 v1|v2|mixed (받은 값 ${PROTO})`);
   const ROOMS = SCEN === 'C' ? parseRooms(args.rooms ?? 'soccer:2,survival:2,kart:2') : [];
   const SLOW = SCEN === 'D' ? Number(args.slow ?? 5) : 0;
   const SILENT_S = Number(args.silent ?? 60);
@@ -52,6 +57,7 @@ export async function runRealtime(args) {
   const c = {
     signupFail: 0, wsOpened: 0, wsFailed: 0, closedByServer: 0, closeCodes: {},
     bytes: 0, msgs: 0, stateMsgs: 0, rosterMsgs: 0, reconnects: 0,
+    proto: { v1: { bots: 0, bytes: 0, binary: 0, welcomeV2: 0 }, v2: { bots: 0, bytes: 0, binary: 0, welcomeV2: 0 } },
     leaveSeen: 0, leaveIds: new Set(), joinSeen: 0, byeReasons: {},
     rooms: { created: 0, failed: 0, failures: {}, started: 0, finished: 0, bytes: 0, msgs: 0, denied: 0 },
     slow: { opened: 0, closed: 0, failed: 0 },
@@ -86,16 +92,19 @@ export async function runRealtime(args) {
   }
 
   // ---------- 섬 봇 ----------
-  function islandBot(u, { walker, silent }) {
+  function islandBot(u, { walker, silent, v2 }) {
+    const pc = c.proto[v2 ? 'v2' : 'v1'];
+    pc.bots++;
     let [x, z] = SPREAD === 'clusters' ? clusterSpot(u.i) : [(u.i % 10) * 3, Math.floor(u.i / 10) * 3];
     let step = 0;
     let you = null;
     const loop = () => new Promise((resolve) => {
-      let ws, timer = 0, last = '', lastAt = 0, closing = false;
+      let ws, timer = 0, last = '', lastAt = 0, closing = false, binary = false, sentPl = null;
       try { ws = new WebSocket(WS_BASE + '/ws/island', { headers: { Cookie: u.cookie } }); } catch { c.wsFailed++; resolve(false); return; }
+      ws.binaryType = 'arraybuffer';
       ws.onopen = () => {
         c.wsOpened++;
-        ws.send(JSON.stringify({ t: 'hello', name: u.name, look: {}, x, z }));
+        ws.send(JSON.stringify({ t: 'hello', name: u.name, look: {}, x, z, v: v2 ? 2 : undefined }));
         timer = setInterval(() => {
           if (!running()) { clearInterval(timer); closing = true; ws.close(); return; }
           if (silent && Date.now() < silentUntil) return; // 백그라운드 흉내: 타이머가 안 돎
@@ -105,12 +114,22 @@ export async function runRealtime(args) {
           const now = Date.now();
           if (msg === last && now - lastAt < 2000) return;
           last = msg; lastAt = now;
-          ws.send(msg);
+          // 브라우저 net.js 와 같음: v2 면 장소가 그대로일 때 바이너리 9B, 장소가 바뀐 한 번은 JSON
+          if (binary && sentPl === 'world') ws.send(encodeMove({ x, y: 0, z, yaw: walker ? step / 20 % 6 : 0, a: walker ? 'walk' : 'idle', car: null }));
+          else { ws.send(msg); sentPl = 'world'; }
         }, 100);
       };
       ws.onmessage = (e) => {
-        const d = typeof e.data === 'string' ? e.data : '';
-        c.msgs++; c.bytes += Buffer.byteLength(d);
+        if (typeof e.data !== 'string') { // 바이너리 v2 state
+          const n = e.data.byteLength ?? 0;
+          c.msgs++; c.bytes += n; pc.bytes += n; pc.binary++;
+          c.stateMsgs++;
+          if (!silent) windowState++;
+          return;
+        }
+        const d = e.data;
+        const n = Buffer.byteLength(d);
+        c.msgs++; c.bytes += n; pc.bytes += n;
         if (d.startsWith('{"t":"state"')) {
           c.stateMsgs++;
           if (!silent) windowState++;
@@ -118,7 +137,7 @@ export async function runRealtime(args) {
         }
         if (d.startsWith('{"t":"roster"')) { c.rosterMsgs++; return; }
         let m; try { m = JSON.parse(d); } catch { return; }
-        if (m.t === 'welcome') you = m.you;
+        if (m.t === 'welcome') { you = m.you; binary = m.v === 2; sentPl = null; if (binary) pc.welcomeV2++; }
         else if (m.t === 'leave' && !silent && Date.now() >= measureFrom && running()) { c.leaveSeen++; c.leaveIds.add(m.id); }
         else if (m.t === 'join' && !silent && Date.now() >= measureFrom && running()) c.joinSeen++;
         else if (m.t === 'bye') c.byeReasons[m.reason] = (c.byeReasons[m.reason] ?? 0) + 1;
@@ -331,7 +350,7 @@ export async function runRealtime(args) {
   }
 
   // ---------- 실행 ----------
-  console.log(`[${LABEL}] scenario=${SCEN} base=${BASE} users=${USERS} duration=${DURATION_S}s moving=${MOVING} spread=${SPREAD} rooms=${JSON.stringify(ROOMS)} slow=${SLOW} silent=${SCEN === 'F' ? SILENT_S : 0}s`);
+  console.log(`[${LABEL}] scenario=${SCEN} base=${BASE} users=${USERS} duration=${DURATION_S}s moving=${MOVING} spread=${SPREAD} proto=${PROTO} rooms=${JSON.stringify(ROOMS)} slow=${SLOW} silent=${SCEN === 'F' ? SILENT_S : 0}s`);
   const islandUsers = await loginAll(USERS, 'r');
   const roomUsers = ROOMS.length ? await loginAll(ROOMS.reduce((n, r) => n + r.count * 2, 0), 'g') : [];
   const slowUsers = SLOW ? await loginAll(SLOW, 's') : [];
@@ -344,7 +363,8 @@ export async function runRealtime(args) {
   const walkers = Math.round(islandUsers.length * MOVING);
   const bots = islandUsers.map((u, k) => {
     const silent = SCEN === 'F' && k % 2 === 1;
-    return sleep(k * 20).then(() => islandBot(u, { walker: k < walkers, silent }));
+    const v2 = PROTO === 'v2' || (PROTO === 'mixed' && k % 2 === 0);
+    return sleep(k * 20).then(() => islandBot(u, { walker: k < walkers, silent, v2 }));
   });
   const slow = slowUsers.map((u, k) => sleep(2000 + k * 50).then(() => slowBot(u)));
   let gi = 0;
@@ -401,7 +421,7 @@ export async function runRealtime(args) {
   const diff = (a, b) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, (b[k] ?? 0) - (a[k] ?? 0)]).filter(([, v]) => v));
   const steadyWindows = windows.filter((w) => w.at >= measureFrom + 5000 && w.at <= stopAt);
   const summary = {
-    label: LABEL, scenario: SCEN, local: true, cpuCores: cpus().length, users: USERS, loggedIn: islandUsers.length, moving: MOVING, spread: SPREAD,
+    label: LABEL, scenario: SCEN, local: true, cpuCores: cpus().length, users: USERS, loggedIn: islandUsers.length, moving: MOVING, spread: SPREAD, proto: PROTO,
     rooms: ROOMS, slow: SLOW, silentS: SCEN === 'F' ? SILENT_S : 0, durationS: DURATION_S, elapsedS: +elapsed.toFixed(1),
     steadyWindowS: +span.toFixed(1),
     tick, allTicks,
@@ -425,6 +445,10 @@ export async function runRealtime(args) {
       wsOpened: c.wsOpened, wsFailed: c.wsFailed, signupFail: c.signupFail, closedByServer: c.closedByServer, closeCodes: c.closeCodes,
       reconnects: c.reconnects, byeReasons: c.byeReasons,
       recvKBPerClientPerSec: islandUsers.length ? +(c.bytes / 1024 / islandUsers.length / elapsed).toFixed(2) : 0,
+      // 프로토콜별 (S6): 봇 수 · 봇 하나 받기 KB/s · 받은 바이너리 프레임 · welcome 에 v:2 가 온 수
+      byProto: Object.fromEntries(Object.entries(c.proto).filter(([, p]) => p.bots).map(([k, p]) => [k, {
+        bots: p.bots, recvKBPerClientPerSec: +(p.bytes / 1024 / p.bots / elapsed).toFixed(2), binaryFrames: p.binary, welcomeV2: p.welcomeV2,
+      }])),
       statePerBotPerSecAvg: steadyWindows.length ? +avg(steadyWindows.map((w) => w.statePerBotPerSec)).toFixed(2) : null,
       statePerBotPerSecMin: steadyWindows.length ? Math.min(...steadyWindows.map((w) => w.statePerBotPerSec)) : null,
       rosterPerBotPerMin: islandUsers.length ? +(c.rosterMsgs / islandUsers.length / (elapsed / 60)).toFixed(2) : 0,

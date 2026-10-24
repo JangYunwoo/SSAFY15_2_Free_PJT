@@ -85,6 +85,15 @@ final class Resident {
     long nextRosterTick;
     /** 못 보낸 state 를 덮어씀 → 다음 tick 에 내 범위 전원을 다시 보냄 */
     boolean aoiResync;
+    // ---------- 바이너리 v2 (S6, 설계 B-2 · B-3) — 섬 잠금 안에서만 씀 ----------
+    /** hello 에 v:2 (기능 플래그 app.island.proto-v2 가 켜져 있을 때만): state 를 바이너리로 받고 move 를 바이너리로 보낼 수 있음 */
+    boolean v2;
+    /** 섬 안 짧은 번호 1~65535 (join · welcome 의 s). 다시 붙어도 그대로 */
+    int sid;
+    /** 지금 자세의 양자화 값 (stateJson 과 같은 때 만듦) */
+    IslandWire.Pose wire;
+    /** 받는 쪽(v2)으로서: 주민마다 마지막으로 보낸 값 — 같은 칸은 뺀다 */
+    java.util.Map<Resident, IslandWire.Known> wireKnown = new java.util.IdentityHashMap<>();
     volatile long lastSeen = System.currentTimeMillis();
     long lastChat;
     long lastEmote;

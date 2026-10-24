@@ -1,0 +1,309 @@
+package com.ssafy.seoulisland.island;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.nio.ByteBuffer;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.web.socket.BinaryMessage;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+
+import com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService;
+import com.ssafy.seoulisland.property.PropertyVisits;
+import com.ssafy.seoulisland.storage.ObjectStorage;
+import com.ssafy.seoulisland.storage.StorageProperties;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 바이너리 v2 를 섬에 붙인 것 (S6, 설계 B-2 · B-3 · B-6): v1 · v2 가 한 섬에서 서로 보임 · 바뀐 칸만 · 장소는 pl 사건 ·
+ * 느린 접속 다시 맞추기 · 기능 플래그를 끄면 JSON 만. 소켓 없이 Island 를 직접 만든다 ({@link IslandInterestTest} 와 같은 방식).
+ */
+class IslandProtoV2Test {
+
+    final JsonMapper mapper = JsonMapper.builder().build();
+    Island island;
+    int seq;
+
+    /** 섬에 들어온 손님 하나. v2 면 받은 바이너리를 클라이언트처럼 읽어 둔다 */
+    final class Guest {
+        final String sessionId = "s" + (seq++);
+        final List<JsonNode> got = new CopyOnWriteArrayList<>();
+        final List<byte[]> frames = new CopyOnWriteArrayList<>();
+        /** 받은 state 를 주민 id 별로 (v1 은 JSON 그대로, v2 는 읽은 값) */
+        final Map<String, List<Map<String, Object>>> seen = new HashMap<>();
+        final Map<Integer, IslandWire.Pose> table = new HashMap<>();
+        final Map<Integer, String> idOf = new HashMap<>();
+        final Map<String, String> placeOf = new HashMap<>();
+        final boolean v2;
+        JsonNode welcome;
+        String id;
+        int binarySends;
+
+        Guest(double x, double z, boolean v2) throws Exception {
+            this.v2 = v2;
+            WebSocketSession s = mock(WebSocketSession.class);
+            when(s.getId()).thenReturn(sessionId);
+            when(s.isOpen()).thenReturn(true);
+            doAnswer(i -> {
+                Object m = i.getArgument(0);
+                if (m instanceof TextMessage t) {
+                    text(mapper.readTree(t.getPayload()));
+                } else if (m instanceof BinaryMessage b) {
+                    ByteBuffer buf = b.getPayload();
+                    byte[] bytes = new byte[buf.remaining()];
+                    buf.get(bytes);
+                    frames.add(bytes);
+                    for (IslandWire.Decoded d : IslandWire.decode(bytes, table)) {
+                        String who = idOf.get(d.sid());
+                        if (who != null) {
+                            Map<String, Object> p = d.pose().view();
+                            p.put("pl", placeOf.get(who));
+                            p.put("flags", d.flags());
+                            seen.computeIfAbsent(who, k -> new ArrayList<>()).add(p);
+                        }
+                    }
+                }
+                return null;
+            }).when(s).sendMessage(any());
+            island.connect(s);
+            Map<String, Object> hello = new LinkedHashMap<>(Map.of("t", "hello", "name", "g" + sessionId, "look", Map.of(), "x", x, "z", z));
+            if (v2) {
+                hello.put("v", 2);
+            }
+            island.receive(sessionId, mapper.valueToTree(hello));
+            welcome = got.stream().filter(m -> "welcome".equals(m.path("t").stringValue())).findFirst().orElseThrow();
+            id = welcome.path("you").stringValue();
+        }
+
+        private void text(JsonNode m) {
+            got.add(m);
+            String t = m.path("t").stringValue();
+            if ("welcome".equals(t)) {
+                for (JsonNode p : m.path("players")) {
+                    learn(p);
+                }
+            } else if ("join".equals(t)) {
+                learn(m.path("p"));
+            } else if ("pl".equals(t)) {
+                for (JsonNode p : m.path("ps")) {
+                    placeOf.put(p.path("id").stringValue(), p.path("pl").stringValue());
+                }
+            } else if ("state".equals(t)) {
+                for (JsonNode p : m.path("ps")) {
+                    seen.computeIfAbsent(p.path("id").stringValue(), k -> new ArrayList<>()).add(mapper.convertValue(p, Map.class));
+                }
+            }
+        }
+
+        private void learn(JsonNode p) {
+            idOf.put(p.path("s").asInt(), p.path("id").stringValue());
+            placeOf.put(p.path("id").stringValue(), p.path("pl").stringValue());
+        }
+
+        void moveJson(double x, double z, String place) {
+            island.receive(sessionId, mapper.valueToTree(Map.of("t", "move", "x", x, "y", 0, "z", z, "yaw", 0.5, "a", "walk", "pl", place)));
+        }
+
+        void moveBinary(double x, double y, double z, double yaw) {
+            binarySends++;
+            island.receiveBinary(sessionId, ByteBuffer.wrap(IslandWire.move(x, y, z, yaw, "run", null, false)));
+        }
+
+        List<Map<String, Object>> statesOf(Guest o) {
+            return seen.getOrDefault(o.id, List.of());
+        }
+
+        Map<String, Object> lastOf(Guest o) {
+            List<Map<String, Object>> l = statesOf(o);
+            return l.isEmpty() ? null : l.get(l.size() - 1);
+        }
+
+        List<JsonNode> jsonStates() {
+            return got.stream().filter(m -> "state".equals(m.path("t").stringValue())).toList();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    @BeforeEach
+    void setUp() {
+        StorageProperties storage = mock(StorageProperties.class);
+        ObjectProvider<IslandEntryGate> gates = mock(ObjectProvider.class);
+        when(gates.orderedStream()).thenAnswer(i -> Stream.empty());
+        ObjectProvider<IslandChatGate> chatGates = mock(ObjectProvider.class);
+        when(chatGates.orderedStream()).thenAnswer(i -> Stream.empty());
+        island = new Island(mapper, 50, mock(IslandVehicles.class), mock(ObjectStorage.class), storage,
+                mock(ObjectProvider.class), mock(PropertyVisits.class), mock(DrawnVehicleService.class), mock(ObjectProvider.class),
+                mock(ObjectProvider.class), gates, chatGates, mock(FriendCheck.class));
+        island.sendWith(new IslandInterestTest.Direct());
+        island.interest(true, 80, 200, Duration.ofSeconds(5));
+    }
+
+    void ticks(int n) {
+        for (int i = 0; i < n; i++) {
+            island.tick();
+        }
+    }
+
+    @Test
+    @DisplayName("v1 과 v2 가 한 섬에서 서로 보인다: v2 의 바이너리 move 를 v1 이 JSON 으로, v1 의 JSON move 를 v2 가 바이너리로")
+    void 섞인_섬() throws Exception {
+        Guest old = new Guest(0, 0, false);
+        Guest neo = new Guest(10, 0, true);
+        assertThat(neo.welcome.path("v").asInt()).isEqualTo(2);
+        assertThat(old.welcome.has("v")).as("v1 에게는 v 가 없음").isFalse();
+        assertThat(neo.idOf).containsValue(old.id);
+        assertThat(old.got).anyMatch(m -> "join".equals(m.path("t").stringValue()) && m.path("p").path("s").asInt() > 0);
+        ticks(1);
+
+        neo.moveBinary(12.345, 1.5, -3.21, 1.0);
+        old.moveJson(1.5, 2.5, "world");
+        ticks(1);
+
+        Map<String, Object> neoSeenByOld = old.lastOf(neo);
+        assertThat((double) neoSeenByOld.get("x")).isCloseTo(12.345, within(0.011));
+        assertThat((double) neoSeenByOld.get("z")).isCloseTo(-3.21, within(0.011));
+        assertThat(neoSeenByOld.get("a")).isEqualTo("run");
+        assertThat(old.frames).as("v1 은 바이너리를 안 받음").isEmpty();
+
+        Map<String, Object> oldSeenByNeo = neo.lastOf(old);
+        assertThat((double) oldSeenByNeo.get("x")).isCloseTo(1.5, within(0.011));
+        assertThat((double) oldSeenByNeo.get("z")).isCloseTo(2.5, within(0.011));
+        assertThat(oldSeenByNeo.get("a")).isEqualTo("walk");
+        assertThat(oldSeenByNeo.get("pl")).isEqualTo("world");
+        assertThat(neo.jsonStates()).as("v2 는 JSON state 를 안 받음").isEmpty();
+        assertThat(neo.frames).isNotEmpty();
+    }
+
+    @Test
+    @DisplayName("바뀐 칸만: 같은 방향으로 걸으면 x·z 만 (8B), 장소가 바뀌면 pl 사건이 먼저")
+    void 바뀐_칸만() throws Exception {
+        Guest me = new Guest(0, 0, true);
+        Guest walker = new Guest(10, 0, false);
+        ticks(1);
+        walker.moveJson(10.5, 0, "world");
+        ticks(1);
+        int full = me.frames.get(me.frames.size() - 1).length;
+        walker.moveJson(11, 0, "world");
+        ticks(1);
+        byte[] last = me.frames.get(me.frames.size() - 1);
+        assertThat(last.length).as("1 + 번호 2 + 표시 1 + x·z 4").isEqualTo(8).isLessThan(full);
+        assertThat((double) me.lastOf(walker).get("x")).isCloseTo(11, within(0.011));
+
+        walker.moveJson(11, 0, "shop:cafe");
+        int before = me.got.size();
+        ticks(1);
+        List<JsonNode> after = me.got.subList(before, me.got.size());
+        assertThat(after).anyMatch(m -> "pl".equals(m.path("t").stringValue())
+                && "shop:cafe".equals(m.path("ps").get(0).path("pl").stringValue()));
+        assertThat(me.lastOf(walker).get("pl")).isEqualTo("shop:cafe");
+        assertThat(((int) me.lastOf(walker).get("flags")) & IslandWire.F_PLACE).isNotZero();
+    }
+
+    @Test
+    @DisplayName("중간 거리는 F_MID, 가만히 있으면 아무것도 안 보냄")
+    void 중간_거리() throws Exception {
+        Guest me = new Guest(0, 0, true);
+        Guest mid = new Guest(150, 0, false);
+        ticks(1);
+        for (int i = 1; i <= 10; i++) {
+            mid.moveJson(150 + i * 0.2, 0, "world");
+            ticks(1);
+        }
+        ticks(5); // 마지막 움직임이 다음 차례에 나감
+        List<Map<String, Object>> got = me.statesOf(mid);
+        assertThat(got).hasSizeBetween(2, 3).allMatch(p -> (((int) p.get("flags")) & IslandWire.F_MID) != 0);
+        assertThat((double) got.get(got.size() - 1).get("x")).isCloseTo(152, within(0.011));
+        int frames = me.frames.size();
+        ticks(10);
+        assertThat(me.frames).hasSize(frames);
+    }
+
+    @Test
+    @DisplayName("v2 가 아닌 접속의 바이너리 move · 모양이 틀린 바이너리는 무시")
+    void 바이너리_무시() throws Exception {
+        Guest old = new Guest(0, 0, false);
+        Guest watcher = new Guest(5, 0, false);
+        ticks(1);
+        island.receiveBinary(old.sessionId, ByteBuffer.wrap(IslandWire.move(40, 0, 40, 0, "walk", null, false)));
+        Guest neo = new Guest(10, 0, true);
+        ticks(1);
+        island.receiveBinary(neo.sessionId, ByteBuffer.wrap(new byte[] {2, 9, 0, 0, 0, 0, 0, 0, 0}));
+        island.receiveBinary(neo.sessionId, ByteBuffer.wrap(new byte[] {2}));
+        ticks(1);
+        assertThat(watcher.statesOf(old)).isEmpty();
+        assertThat(watcher.statesOf(neo)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("느린 접속이 state 를 덮어쓰면 다음 tick 에 모든 칸으로 다시")
+    void 다시_맞추기() throws Exception {
+        Guest me = new Guest(0, 0, true);
+        Guest walker = new Guest(10, 0, false);
+        ticks(1);
+        walker.moveJson(10.5, 0, "world");
+        ticks(1);
+        // 보내기 줄이 못 보낸 state 를 덮어쓴 것처럼 (IslandOutbox.state 가 true → 섬이 aoiResync 를 켬)
+        residentOf(me).aoiResync = true;
+        walker.moveJson(11, 0, "world");
+        ticks(1);
+        byte[] last = me.frames.get(me.frames.size() - 1);
+        IslandWire.Decoded d = IslandWire.decode(last, new HashMap<>()).get(0);
+        assertThat(d.flags() & (IslandWire.F_POS | IslandWire.F_Y | IslandWire.F_YAW | IslandWire.F_STATUS))
+                .as("모든 칸").isEqualTo(IslandWire.F_POS | IslandWire.F_Y | IslandWire.F_YAW | IslandWire.F_STATUS);
+    }
+
+    @Test
+    @DisplayName("기능 플래그를 끄면 v:2 를 보내도 JSON 만 (welcome 에 v 없음 · 바이너리 move 무시)")
+    void 플래그_끔() throws Exception {
+        island.protocol(false);
+        Guest neo = new Guest(0, 0, true);
+        Guest other = new Guest(10, 0, true);
+        assertThat(neo.welcome.has("v")).isFalse();
+        ticks(1);
+        other.moveJson(11, 0, "world");
+        other.moveBinary(50, 0, 50, 0);
+        ticks(1);
+        assertThat(neo.frames).isEmpty();
+        assertThat(neo.jsonStates()).isNotEmpty();
+        assertThat((double) neo.lastOf(other).get("x")).isEqualTo(11.0);
+    }
+
+    @Test
+    @DisplayName("짧은 번호는 섬 안에서 겹치지 않고, 나간 번호는 바로 다시 주지 않는다")
+    void 짧은_번호() throws Exception {
+        Guest a = new Guest(0, 0, true);
+        Guest b = new Guest(1, 0, true);
+        int sa = residentOf(a).sid, sb = residentOf(b).sid;
+        assertThat(sa).isNotEqualTo(sb).isPositive();
+        island.receive(b.sessionId, mapper.valueToTree(Map.of("t", "bye")));
+        Guest c = new Guest(2, 0, true);
+        assertThat(residentOf(c).sid).isNotIn(sa, sb);
+    }
+
+    private Resident residentOf(Guest g) throws Exception {
+        java.lang.reflect.Field f = Island.class.getDeclaredField("residents");
+        f.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<String, Resident> all = (Map<String, Resident>) f.get(island);
+        return all.get(g.sessionId);
+    }
+}
