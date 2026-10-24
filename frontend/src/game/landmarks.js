@@ -54,7 +54,7 @@ export function buildLandmarks(world, map) {
     if (!fn) continue;
     // 크기 배율 s (landmarkSites.js): 모델은 그룹째로 키우고, 부지 기준 오프셋(충돌체·출입구·입구·나무·별 표시)도 같은 배율로
     const s = l.scale || 1;
-    const g = new THREE.Group(); g.position.set(l.x, 0, l.z); g.scale.setScalar(s);
+    const g = new THREE.Group(); g.position.set(l.x, world.groundY?.(l.x, l.z) || 0, l.z); g.scale.setScalar(s); // 언덕 위 랜드마크(남산·북악산 팔각정)는 꼭대기 대지 높이에
     const M = new Merger();
     const firstIt = world.interactables.length; // 이 랜드마크가 만든 상호작용만 보려고
     const ctx = {
@@ -487,7 +487,7 @@ const B = {
     // 미니게임: 사랑의 자물쇠 찾기
     marker(-1.2, 2.3, 2.6);
     mini('locks', '사랑의 자물쇠 찾기', -1.2, 2.7, -1.2, 3.3, 1.7);
-    sign('N서울타워', '남산서울타워 (중구)', ['남산 꼭대기의 N서울타워예요.\n(이 섬엔 산이 없어서 평지에 세웠어요!)', '전망대에 오르면 서울이 한눈에 보인대요.\n울타리엔 사랑의 자물쇠가 주렁주렁.'], -2.8, 1.6);
+    sign('N서울타워', '남산서울타워 (중구)', ['남산 꼭대기의 N서울타워예요.\n언덕길을 따라 걸어 올라왔죠?', '전망대에 오르면 서울이 한눈에 보인대요.\n울타리엔 사랑의 자물쇠가 주렁주렁.'], -2.8, 1.6);
   },
   museum({ M, col, sign }) {
     M.box(2.6, 1.5, 2.2, '#dcd3c3', -2.4, 0.75, 0); M.box(2.6, 1.5, 2.2, '#dcd3c3', 2.4, 0.75, 0);

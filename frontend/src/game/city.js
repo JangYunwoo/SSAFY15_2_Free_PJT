@@ -321,10 +321,11 @@ export function buildTrees(world, map, list) {
     if (!items.length) continue;
     const im = new THREE.InstancedMesh(treeGeometry(kind), vcMat(), items.length);
     items.forEach((t, i) => {
-      dummy.position.set(t.x, 0, t.z); dummy.rotation.set(0, t.ry || 0, 0); dummy.scale.setScalar(t.s); dummy.updateMatrix();
+      const gy = world.groundY?.(t.x, t.z) || 0; // 언덕 위 나무는 땅 높이에
+      dummy.position.set(t.x, gy, t.z); dummy.rotation.set(0, t.ry || 0, 0); dummy.scale.setScalar(t.s); dummy.updateMatrix();
       im.setMatrixAt(i, dummy.matrix);
       im.setColorAt(i, tint.setScalar(0.94 + ((i * 13) % 9) / 140));
-      dummy.position.y = 0.04; dummy.scale.setScalar(t.s * 1.35); dummy.updateMatrix();
+      dummy.position.y = gy + 0.04; dummy.scale.setScalar(t.s * 1.35); dummy.updateMatrix();
       shadow.setMatrixAt(si++, dummy.matrix);
     });
     im.frustumCulled = false; im.userData.c = [cx, cz];
@@ -350,9 +351,11 @@ export function buildBridges(world, map) {
   const isB = (tx, tz, kind) => tx >= 0 && tz >= 0 && tx < NX && tz < NZ && map.tile[tz * NX + tx] === T.BRIDGE && map.bkind[tz * NX + tx] === kind;
   // 상판 구간·높이는 bridgePiers.js (모든 줄이 같은 곡률·단차 · 더 길게 뻗은 줄의 끝 칸은 땅 높이 진입로)
   const { decks, heightAt } = bridgeDeckSpans(map);
+  // 걷는 높이: 한강 다리 칸은 상판 높이 · 그 밖은 언덕 높이 (terrainHeight.js · 땅 판과 같은 삼각형 보간 · 평지는 0)
+  const hill = world.terrain?.heightAt || (() => 0);
   world.groundY = (x, z) => {
     const tx = Math.floor(x + HX), tz = Math.floor(z + HZ);
-    return isB(tx, tz, 1) ? heightAt(tz * NX + tx, x, z) : 0;
+    return isB(tx, tz, 1) ? heightAt(tz * NX + tx, x, z) : hill(x, z);
   };
   // 교각: 다리마다 줄 몇 개만 (bridgePiers.js — 줄 사이 빈 물 PIER_CLEAR 칸 이상, 모든 다리 같은 규칙)
   //  한 줄 = 상판 양끝 아래 굵은 둥근 벽돌 기둥 2개 + 물에 닿는 돌 받침 + 상판 폭 전체 머리 보 (크림색 갓돌)

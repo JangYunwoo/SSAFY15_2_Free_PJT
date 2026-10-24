@@ -111,7 +111,7 @@ class WalkingNpc extends Villager {
     this.x = w.x; this.z = w.z;
     this.av.root.visible = !w.riding; // 차에 같이 타고 있으면 안 보임
     if (this.it) this.it.hidden = w.riding || this.atPost();
-    this.av.root.position.set(w.x, 0, w.z);
+    this.av.root.position.set(w.x, this.gy(w.x, w.z), w.z);
     if (this.it) { this.it.x = w.x; this.it.z = w.z; }
     const near = p && Math.hypot(p.x - w.x, p.z - w.z) < 6;
     const by = w.held && w.holdBy ? this.whereIs?.(w.holdBy) : null; // 멈춤: 말 건 사람 쪽을 봄
@@ -119,7 +119,7 @@ class WalkingNpc extends Villager {
     const yaw = w.heading ?? (by ? Math.atan2(by.x - w.x, by.z - w.z) : near && (!still || w.held) ? Math.atan2(p.x - w.x, p.z - w.z) : w.mode === 'home' ? this.face : this.av.root.rotation.y);
     const close = p && Math.hypot(p.x - w.x, p.z - w.z) < 3;
     this.av.animate(dt, t + this.ph, { yaw, moving: w.moving, wave: w.waving || (!w.moving && !still && close && Math.sin(t * 0.9 + this.ph) > 0.55), fidget: !w.moving && !still });
-    this.av.root.position.y = -this.applyPose(w.moving ? null : anim, dt);
+    this.av.root.position.y = this.gy(w.x, w.z) - this.applyPose(w.moving ? null : anim, dt);
   }
 }
 
