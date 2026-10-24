@@ -113,23 +113,32 @@ def main():
     ap.add_argument("--npc-voice", default="http://127.0.0.1:8790")
     ap.add_argument("--label", default="")
     ap.add_argument("--out", default="")
+    ap.add_argument("--model", default="", help="프롬프트 파일의 모델 대신 이 판으로 (양자화 비교, docs/ops/npc-quant-*.md)")
+    ap.add_argument("--num-ctx", type=int, default=0, help="num_ctx 를 바꿔서 재기 (0 이면 서버와 같은 4096)")
+    ap.add_argument("--no-voice", action="store_true", help="목소리는 안 재고 글 대답만 (npc-voice 없이)")
     a = ap.parse_args()
 
     data = json.loads(pathlib.Path(a.prompts).read_text(encoding="utf-8"))
-    model, prompts = data["model"], data["prompts"]
+    model, prompts = a.model or data["model"], data["prompts"]
+    options = {**OPTIONS, "num_ctx": a.num_ctx} if a.num_ctx else OPTIONS
+    prompt_tokens = []
     structured = "kanana" not in model.lower()
     think_lo, think_hi = (float(x) for x in a.think.split(","))
 
     def chat(p):
-        body = {"model": model, "stream": False, "think": False, "keep_alive": "24h", "options": OPTIONS, "messages": p["messages"]}
+        body = {"model": model, "stream": False, "think": False, "keep_alive": "24h", "options": options, "messages": p["messages"]}
         if structured:
             raise SystemExit("schema 강제 모델은 아직 지원 안 함")
         res = json.loads(post(f"{a.ollama}/api/chat", body, CHAT_TIMEOUT))
+        if res.get("prompt_eval_count"):
+            prompt_tokens.append(res["prompt_eval_count"])
         raw = res["message"]["content"]
         i, j = raw.find("{"), raw.rfind("}")
         return json.loads(raw[i:j + 1]).get("speech", "") if i >= 0 < j else ""
 
     def tts(text):
+        if a.no_voice:
+            return b""
         return post(f"{a.npc_voice}/tts", {"text": text, "speed": 1.05, "pitch": 0.95}, VOICE_TIMEOUT)
 
     def embed(text):
@@ -204,7 +213,9 @@ def main():
     slots_text = max(1, int(best_text * 0.8)) if best_text else 0
     md = [f"# NPC 부하 테스트 {a.label}".rstrip(), "",
           f"- 모델 `{model}` · 일꾼 대답 {a.chat} · 목소리 {a.voice} · 말 벡터 {a.embed} · 단계마다 {a.seconds}초 · 생각 {a.think}초",
-          f"- 통과 기준: 느린 10%도 대답 ≤ 3초 · 실패 0 (글) / 거기에 첫 목소리 ≤ 3초 (목소리까지)",
+          f"- 통과 기준: 느린 10%도 대답 ≤ 3초 · 실패 0 (글) / 거기에 첫 목소리 ≤ 3초 (목소리까지)"
+          + (" · 목소리 안 잼(--no-voice)" if a.no_voice else "") + (f" · num_ctx {a.num_ctx}" if a.num_ctx else "")
+          + (f" · 프롬프트 토큰 최대 {max(prompt_tokens)}" if prompt_tokens else ""),
           "", "| 동시 대화 | 말 수 | 실패 | 대답 중간/느린10% | 첫 목소리 중간/느린10% | GPU 메모리 최대 | GPU 사용률 | 글 | 목소리까지 |",
           "|---|---|---|---|---|---|---|---|---|"]
     for r in rows:

@@ -685,6 +685,26 @@ function Npc() {
           <p className="muted">{Object.entries(stats.npcs).map(([c, n]) => `${c} ${n}`).join(' · ') || '없음'}</p>
         </>
       )}
+      {relays?.relays?.length > 0 && (
+        <>
+          <h3>릴레이 PC</h3>
+          <table>
+            <thead><tr><th>PC</th><th>하는 일</th><th>모델 (실제 판)</th><th>GPU · 메모리</th><th>자리 (대화 · 목소리)</th><th>최근 대답 · 목소리</th><th>상태</th></tr></thead>
+            <tbody>
+              {relays.relays.map((r) => (
+                <tr key={r.name}>
+                  <td><code>{r.name}</code></td><td>{r.kinds.join(' · ')}</td>
+                  <td>{r.model ? <code title={r.model}>{r.model.split(':').pop()}</code> : <span className="muted">서버 기본</span>}</td>
+                  <td>{r.gpu || '-'}{r.vramTotalMb ? ` · ${r.vramUsedMb}/${r.vramTotalMb}MB` : ''}</td>
+                  <td>{r.slots} · {r.voiceSlots}</td>
+                  <td>{r.chatMs != null ? `${(r.chatMs / 1000).toFixed(1)}초` : '-'} · {r.voiceMs != null ? `${(r.voiceMs / 1000).toFixed(1)}초` : '-'}</td>
+                  <td>{r.healthy ? '좋음' : '버거움'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
       <h3>대사 신고 (최근 100)</h3>
       {!reports ? <p className="muted">불러오는 중…</p> : reports.length === 0 ? <p className="muted">신고가 없어요.</p> : (
         <table>

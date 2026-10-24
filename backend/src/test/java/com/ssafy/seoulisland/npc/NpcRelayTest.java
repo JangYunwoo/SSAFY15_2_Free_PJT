@@ -206,6 +206,28 @@ class NpcRelayTest {
     }
 
     @Test
+    @DisplayName("릴레이별 판: 작업에는 기본 이름 + 모델 계열, 릴레이가 알려 준 실제 판은 관리자 목록에 (설계 server-scale C-4)")
+    void reportedModel() throws Exception {
+        assertThat(NpcRelay.family(NpcProperties.DEFAULT_MODEL)).isEqualTo("kanana-1.5-8b");
+        assertThat(NpcRelay.family("hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q3_K_M")).isEqualTo("kanana-1.5-8b");
+        assertThat(NpcRelay.family("qwen3:8b")).isEqualTo("qwen3");
+        assertThat(NpcRelay.family("llama3.1:8b")).isEqualTo("llama3.1");
+
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        String q3 = "hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q3_K_M";
+        r.claim("laptop", CHAT, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4050", 6141, 4800, 3, 0, 1800, null, false, q3));
+        r.claim("desk", CHAT, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX 4060", 8188, 6500, 8, 2, 1300, 2200, false));
+        assertThat(r.relayList()).filteredOn(m -> "laptop".equals(m.get("name"))).singleElement().satisfies(m -> assertThat(m).containsEntry("model", q3));
+        assertThat(r.relayList()).filteredOn(m -> "desk".equals(m.get("name"))).singleElement().satisfies(m -> assertThat(m.get("model")).isNull());
+
+        CompletableFuture<String> asked = CompletableFuture.supplyAsync(() -> r.complete(ASK));
+        NpcRelay.Job job = r.claim("laptop", CHAT, Duration.ZERO, Duration.ofSeconds(5), null).orElseThrow();
+        assertThat(r.payload(job)).containsEntry("model", NpcProperties.DEFAULT_MODEL).containsEntry("modelFamily", "kanana-1.5-8b");
+        r.finish(job.id(), "{}");
+        asked.get(5, TimeUnit.SECONDS);
+    }
+
+    @Test
     @DisplayName("말 벡터: embed 를 하는 PC 가 만들어 주고, 그런 PC 가 없으면 기다리지 않고 빈 값 (모범 대답 없이 대답)")
     void embedViaRelay() throws Exception {
         NpcRelay r = relay(Duration.ofSeconds(10));

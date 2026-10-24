@@ -465,7 +465,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | **S7** ✅ | 미니게임 ①: 공통 방 뼈대 + RoomSocket, 축구부터 다섯 게임 — **완료** (아래 S7 결과) | D-1 | S5 |
 | **S8** ✅ | 미니게임 ②: 배포 drain(인스턴스 경로) + 포커 · 룰렛 escrow — **완료** (아래 S8 결과, 운영 적용은 사람 · D-2) | D-2 · D-3 | S7 |
 | **S9** ✅ | 미니게임 ③: 판 티켓 · 서버 코인 계산 · 하루 상한 · F1 교차 검증 — **완료** (아래 S9 결과) | D-4 | S7 |
-| **S10** | AI 모델 양자화 평가 + 릴레이별 판 선택 | C | — |
+| **S10** ✅ | AI 모델 양자화 평가 + 릴레이별 판 선택 — **완료** (아래 S10 결과) | C | — |
 | **S11** | 관리자 ④: 대시보드 + 보상 캠페인 + DB 프리셋 · 읽기 전용 SQL + 빠진 탭 | F-4 · F-5 · F-6 · F-7 | S2 |
 | **S12** | 100명 본 측정(로컬 → EC2) · 정원 100 · 결과 보고 · 분리 필요 판단(D-5) | E | S1 · S6 · S7 |
 
@@ -635,6 +635,21 @@ S10 (언제든) ─────────────────────�
   혼자 판도 화면이 출발할 때 `POST /racing/f1/races` 로 판(티켓, 서버 시각)을 받고(`Game.soloRaceId`, 피어 id `solo`), 방장 · 혼자의 SELF 보고는
   서킷 최소 랩 ∧ 그 판에서 검증된 내 랩 합 + 이 랩 ≤ 판을 만든 뒤 지난 서버 초 + 2초 ∧ 검증된 랩 수 < 120 이면 verified (거절된 랩은 합에 안 넣음 → 같은 시간을 두 번 못 씀, 마이그레이션 없음).
   다른 사람 랩은 그대로 HOST × SELF 0.5초 교차 검증. 테스트 `F1LapCheckApiTest` 7 (방장 랩 서버 시간 검증 + 교차 검증 그대로 · 혼자 검증/시간 초과 거절 · 막 연 판 거절).
+
+**S10 결과 (2026-10-25, MR !468)** — 측정: [`docs/ops/npc-quant-2026-10-25.md`](../ops/npc-quant-2026-10-25.md)
+
+- HF 저장소에 IQ3_M 은 없어 Q4_K_M(기준) · Q4_K_S · Q3_K_L · Q3_K_M 을 노트북(RTX 4050 6GB)에서 잼. 판마다 `kanana.Modelfile` 의 FROM 만 바꿔 같은 이름으로 다시 만듦.
+- 품질: 네 판 모두 meta 100 세계관 깨짐 0 · angry 0 · 대답 실패 0, kim · kim-holdout 80 angry 0 · 실패 0. 말투는 블라인드 20개(문서 안)로 사람이 볼 것.
+- 속도(글 대답, 단계 60초로 줄여 잼): Q4_K_M 25% CPU · 1명 느린 10% 3.0초 → **Q3_K_M + KV 캐시 q8_0 + flash attention 은 100% GPU · 1 · 3명 1.7초**, 5명 3.1초.
+  KV q8_0 은 Q4 판에서는 CPU 몫만 3%p 줄임. 프롬프트 최대 3,254 토큰 + 대답 200 > 3,072 → `num_ctx` 3072 는 안 씀.
+- 권장: 노트북 = Q3_K_M + KV q8_0 + FA (C-5 기준 1 · 3명 만족 → 정식으로 올려도 됨, `NPC_RELAY_SLOTS=2`) · 데스크탑 = Q4_K_M 그대로.
+- C-4 코드: 서버 작업에 `modelFamily`(`NpcRelay.family`, 예 `kanana-1.5-8b`) 추가 · 릴레이 `NPC_RELAY_MODEL` 이 같은 계열이면 그 판 (다르면 서버 이름 + 경고) ·
+  claim 상태에 실제 `model` → `Health.model` → 관리자 `GET /admin/npc/relays` · NPC 탭 '릴레이 PC' 표(모델 · GPU · 자리 · 최근 시간).
+  `setup-laptop.ps1` 기본 `-Model` Q3_K_M · 받은 판에 Modelfile 틀 · 6GB 미만이면 Ollama 사용자 환경 변수(FA · q8_0) · `.seoulisland-relay.env` 에 `NPC_RELAY_MODEL`.
+  `tools/npc-load-test.py` 에 `--model` · `--num-ctx` · `--no-voice` · 프롬프트 토큰 표시.
+- 테스트: `NpcRelayTest.reportedModel` (계열 이름 · 작업의 modelFamily · 알린 판이 관리자 목록에) · `npc-relay/test_relay.py` 6 (덮어쓰기 · 다른 계열 무시 · 예전 서버 · 상태 model).
+- **사람이 할 일**: 노트북 `setx OLLAMA_FLASH_ATTENTION 1` · `setx OLLAMA_KV_CACHE_TYPE q8_0` → Ollama 다시 켜기 → `%USERPROFILE%\.seoulisland-relay.env` 에
+  `NPC_RELAY_MODEL=hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q3_K_M` · `NPC_RELAY_BACKUP=false` · `NPC_RELAY_SLOTS=2` → 릴레이 다시 켜기. 블라인드 20개 판정.
 
 ## 5. 위험과 대응
 
