@@ -189,17 +189,31 @@ final class NpcPlan {
         return out;
     }
 
+    /** 칸 한 토막: 자정을 넘는 칸(예: 18:00 ~ 02:00)은 그 날의 [0, to) 와 [from, 24:00) 두 토막. first: 토막 안 행동 번호 시작 (씨앗이 겹치지 않게) */
+    private record Segment(NpcPeople.Slot slot, int from, int to, int first) {
+    }
+
     /** 칸마다 작은 행동을 차례로 뽑는다 (설계 5-3) */
     static List<Entry> draw(NpcPeople.Person p, long day) {
-        List<NpcPeople.Slot> slots = new ArrayList<>(p.day());
-        slots.sort((a, b) -> Integer.compare(a.fromMinute(), b.fromMinute()));
+        List<Segment> segments = new ArrayList<>();
+        for (NpcPeople.Slot s : p.day()) {
+            int a = s.fromMinute(), b = s.toMinute();
+            if (a < b) {
+                segments.add(new Segment(s, a, b, 0));
+            } else {
+                segments.add(new Segment(s, 0, b, 100));
+                segments.add(new Segment(s, a, (int) DAY, 0));
+            }
+        }
+        segments.sort((x, y) -> Integer.compare(x.from(), y.from()));
         List<Entry> out = new ArrayList<>();
         java.util.Set<String> done = new java.util.HashSet<>();
         String prev = null;
-        for (NpcPeople.Slot s : slots) {
+        for (Segment seg : segments) {
+            NpcPeople.Slot s = seg.slot();
             int slotIndex = p.day().indexOf(s);
-            int t = s.fromMinute(), to = s.toMinute();
-            for (int k = 0; t < to; k++) {
+            int t = seg.from(), to = seg.to();
+            for (int k = seg.first(); t < to; k++) {
                 Activity a = pick(p, s, slotIndex, day, k, t, prev, done);
                 int end = Math.min(t + Math.max(10, a.minutes()), to);
                 if (to - end < TAIL) {

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { NpcLife, LIFE_SPOTS, entryAt, pointAlong, islandTotal, islandDay, ISLAND_PER_SEC, DAY_MIN } from '../src/game/npcLife.js';
+import { NpcLife, LIFE_SPOTS, HOST_SPOT, lifeSpot, entryAt, pointAlong, islandTotal, islandDay, ISLAND_PER_SEC, DAY_MIN } from '../src/game/npcLife.js';
+import { residentDef, HOST_CHOICES, HOST_KEYS, choiceKey, UI_DEFAULT } from '../src/game/npcResidents.js';
 import { NpcWalker, CATCHUP_SPEED } from '../src/game/npcWalker.js';
 import { NpcMutter, pickLine, timeTag, passbyChance, PASSBY_PER_DAY } from '../src/game/npcMutter.js';
 
@@ -87,10 +88,68 @@ test('paths are found between plan spots once (not from where the NPC happens to
   assert.deepEqual(asked[0], [SPOTS.wall, SPOTS.cat], 'from spot to spot (data), not from the current position');
 });
 
-test('every activity spot in the server data is a known life spot or a landmark place', () => {
-  const data = JSON.parse(readFileSync(new URL('../../backend/src/main/resources/npc/activities.json', import.meta.url), 'utf8'));
+const backend = (path) => JSON.parse(readFileSync(new URL(`../../backend/src/main/resources/npc/${path}`, import.meta.url), 'utf8'));
+// 미니 놀이 주인 code (npcs.js HOSTS 키 — three 를 안 불러오려고 파일에서 읽음)
+const HOST_CODES = [...readFileSync(new URL('../src/game/npcs.js', import.meta.url), 'utf8').matchAll(/^ {2}([a-z]+): \{ name:/gm)].map((m) => m[1]);
+
+test('every activity spot in the server data is a known life spot, a data spot (world.json), a minigame host spot or a landmark place', () => {
+  const data = backend('activities.json'), world = backend('world.json');
   const places = ['gyeongbok', 'sungnyemun', 'myeongdong', 'dongnimmun', 'bugak', 'heunginjimun', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
-  for (const a of data.activities) assert.ok(LIFE_SPOTS[a.at] || places.includes(a.at), `${a.id} → ${a.at}`);
+  for (const a of data.activities) {
+    const host = a.at.startsWith(HOST_SPOT) && HOST_CODES.includes(a.at.slice(HOST_SPOT.length));
+    assert.ok(LIFE_SPOTS[a.at] || world.spots[a.at] || host || places.includes(a.at), `${a.id} → ${a.at}`);
+  }
+  for (const [id, d] of Object.entries(world.spots)) if (!id.startsWith('_')) assert.ok(Array.isArray(d.near) && d.near.length === 3, id);
+});
+
+// ---- 주민 늘리기 (8단계): 서버 주민 목록 · 데이터 지점 · 미니 놀이 주인 자리 ----
+
+test('lifeSpot: data spots from the plan · host.<code> = that minigame host spot · unknown is not cached (spots may arrive later)', () => {
+  const world = {
+    spawn: { x: 0, z: 0 }, canWalk: () => true,
+    interactables: [{ kind: 'minigame', game: 'karaoke', x: 5, z: 5, hostSpot: { x: 6, z: 7 } }, { at: 'namsan', x: 30, z: 30 }],
+  };
+  const cache = new Map();
+  assert.deepEqual(lifeSpot(world, 'host.karaoke', cache), { x: 6, z: 7 });
+  assert.deepEqual(lifeSpot(world, 'namsan', cache), { x: 30, z: 30 });
+  assert.equal(lifeSpot(world, 'host.nobody', cache), null);
+  assert.equal(lifeSpot(world, 'hongdae.alley', cache), null);
+  assert.equal(cache.has('hongdae.alley'), false);
+  const spot = lifeSpot(world, 'hongdae.alley', cache, { 'hongdae.alley': { near: ['karaoke', -33.0, 9.2] } });
+  assert.ok(spot && Number.isFinite(spot.x) && Number.isFinite(spot.z));
+});
+
+test('NpcLife: people · spots that come with the plan are handed over (residents are adopted from server data)', async () => {
+  let people = null;
+  const l = new NpcLife({
+    load: async (day) => ({ day, days: { [day]: { guide: PLAN } }, holds: {}, linesVersion: 'v1', spots: { 'myeongdong.shops': { near: ['myeongdong', 8, 5.6] } }, people: { guide: { name: '안내원 별이', ui: { open: '어서 오세요!' } } } }),
+    spot: (id) => SPOTS[id] || null, canWalk: open, route: (cw, a, b) => [b], speed: 2, now: () => msAt(10, 600), onPeople: (p) => { people = p; },
+  });
+  l.ensure(10);
+  await flush();
+  assert.deepEqual(Object.keys(people), ['guide']);
+  assert.ok(l.spots['myeongdong.shops']);
+});
+
+test('residentDef: look · name tag from the minigame host, words from server data (defaults when missing) · [할래 · 이야기하기 · 다음에]', () => {
+  const host = { name: '레미', tag: '#9B5DE5', look: { type: 'cat' }, lines: ['홍대 코인노래방!'] };
+  const d = residentDef('karaoke', host, { name: '레미', ui: { open: '어서 와, 레미야!', queue: '기다려 줘냥 (대기 {n}번째)' } });
+  assert.equal(d.code, 'karaoke');
+  assert.equal(d.name, '레미');
+  assert.deepEqual(d.lines, ['어서 와, 레미야!']);
+  assert.equal(d.queue(3), '기다려 줘냥 (대기 3번째)');
+  assert.equal(d.guest, UI_DEFAULT.guest);
+  assert.equal(HOST_CHOICES.length, HOST_KEYS.length);
+  assert.equal(choiceKey(HOST_KEYS, 1), 'talk');
+  assert.equal(choiceKey(null, 0), 'yes');
+  assert.equal(choiceKey(null, 1), 'no');
+  // 서버 주민 데이터의 화면 문구는 섬 안의 말 (금칙어 0)
+  const block = Object.values(backend('world.json').forbidden.block).flat();
+  for (const code of ['guide', 'karaoke', 'claw', 'fashion']) {
+    const p = backend(`people/${code}.json`);
+    assert.ok(HOST_CODES.includes(code), `${code} 는 미니 놀이 주인`);
+    for (const t of Object.values(p.ui)) for (const w of block) assert.ok(!t.includes(w), `${code}: ${t}`);
+  }
 });
 
 // ---- 걷기: 계획표 따르기 · 대화 멈춤 · 따라잡기 ----

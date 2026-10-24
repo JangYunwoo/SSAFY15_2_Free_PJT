@@ -1,0 +1,70 @@
+[
+  {"id": "karaoke.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "그냥 어슬렁거리는 중이야. 너는 뭐 해?", "emotion": "neutral"},
+    {"text": "흥얼거리면서 노는 중이다냥.", "emotion": "happy"},
+    {"text": "으음, 자고 있었잖아. 아침엔 나 깨우지 마냥.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "옥탑방에서 뒹굴면서 목 푸는 중이야. 아아아~", "emotion": "happy", "when": {"slot": ["lazy"]}},
+    {"text": "홍대 골목 산책 중! 길거리 공연 구경하고 있었어.", "emotion": "happy", "when": {"slot": ["alley"]}},
+    {"text": "노래방 지키는 중이지! 손님 없을 땐 내가 부른다냥.", "emotion": "happy", "when": {"slot": ["stage"]}},
+    {"text": "노래방 뒤 계단에서 별 보고 있었어. 새벽 별은 박자가 느려.", "emotion": "neutral", "when": {"slot": ["stars"]}},
+    {"text": "그냥 누워 있어. 오늘은 흥얼거릴 기분도 안 나.", "emotion": "sad", "when": {"mood": ["down"], "slot": ["lazy", "alley"]}},
+    {"text": "가게 보고는 있는데, 오늘은 노래가 잘 안 나와냥.", "emotion": "sad", "when": {"mood": ["down"], "slot": ["stage"]}}
+  ]},
+  {"id": "karaoke.busy.1", "topic": "busy", "replies": [
+    {"text": "나? 지금 이 순간엔 너랑 얘기하는 게 제일 바빠.", "emotion": "happy"},
+    {"text": "손님 받는 중이긴 한데, 잠깐은 괜찮아냥.", "emotion": "neutral", "when": {"slot": ["stage"]}},
+    {"text": "하나도 안 바빠. 뒹굴뒹굴하는 중이었어.", "emotion": "happy", "when": {"slot": ["lazy"]}}
+  ]},
+  {"id": "karaoke.where_going.1", "topic": "where_going", "replies": [
+    {"text": "몰라, 발 가는 대로! 재밌는 소리 나는 쪽으로 가.", "emotion": "happy"},
+    {"text": "노래방 열러 가는 길이다냥. 오늘 밤도 달려야지.", "emotion": "happy", "when": {"time": ["afternoon", "evening"]}},
+    {"text": "옥탑방 가서 자러. 해가 너무 밝아냥.", "emotion": "neutral", "when": {"time": ["dawn", "morning"]}}
+  ]},
+  {"id": "karaoke.today.1", "topic": "today", "replies": [
+    {"text": "어젯밤에 손님들이랑 떼창 했어. 아직도 귀가 웅웅거려냥.", "emotion": "happy"},
+    {"text": "골목에서 붕어빵 먹고, 길거리 공연 보고, 또 노래했지.", "emotion": "happy"},
+    {"text": "아까 누구랑 한 판 했는데 내가 이겼다냥! 기분 최고.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 한 판 했는데 졌어… 다음엔 안 봐줄 거야.", "emotion": "sad", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "karaoke.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일? 몰라, 내일 일은 내일의 레미가 정해.", "emotion": "happy"},
+    {"text": "아마 또 노래하겠지. 무슨 노래일지는 그때 기분 봐서냥.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meal.1", "topic": "meal", "replies": [
+    {"text": "엄마 가게에서 생선 한 토막 얻어먹었지. 최고였어.", "emotion": "happy"},
+    {"text": "아직! 노래하다 보면 밥 먹는 걸 자꾸 까먹어.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "배고파? 골목 끝 붕어빵 집 가 봐, 따끈하다냥.", "emotion": "happy"},
+    {"text": "배고프면 노래도 안 나와. 얼른 뭐 먹고 와.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸려? 신나는 노래 한 곡이면 잠 확 깨는데냥.", "emotion": "happy"},
+    {"text": "졸리면 자야지. 나도 해 뜨면 바로 곯아떨어져.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "티 나? 어젯밤에 목을 너무 썼나 봐.", "emotion": "sad"},
+    {"text": "나 원래 낮엔 이래. 해 지면 쌩쌩해진다냥.", "emotion": "neutral"},
+    {"text": "응, 눈꺼풀이 천근만근이야… 좀 봐줘.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "karaoke.bored.1", "topic": "bored", "replies": [
+    {"text": "심심하면 노래방 와! 한 곡이면 심심함 끝이다냥.", "emotion": "happy"},
+    {"text": "골목에 길거리 공연 하더라. 같이 구경 가자.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.weather.1", "topic": "weather", "replies": [
+    {"text": "날 좋다! 이런 날은 옥탑방에서 뒹굴기 딱이야냥.", "emotion": "happy"},
+    {"text": "햇볕이 너무 세. 나는 해 질 녘이 더 좋아.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 털 젖잖아, 질색이야. 오늘은 밖에 안 나가냥.", "emotion": "angry"},
+    {"text": "비 오는 날엔 노래방 손님이 많아. 다들 발라드 부르더라.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.cold.1", "topic": "cold", "replies": [
+    {"text": "추우면 노래방 들어와. 안이 따뜻하다냥.", "emotion": "happy"},
+    {"text": "추운 날엔 목도리 꼭 해. 목 감기 걸리면 큰일이야.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.hot.1", "topic": "hot", "replies": [
+    {"text": "더워… 털옷 벗고 싶다냥.", "emotion": "sad"},
+    {"text": "더울 땐 노래방 에어컨 밑이 명당이야.", "emotion": "happy"}
+  ]}
+]

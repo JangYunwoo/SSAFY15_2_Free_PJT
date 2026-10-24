@@ -1,0 +1,9 @@
+[
+  {"id": "guide.fallback.1", "topic": "fallback", "replies": [
+    {"text": "앗, 수첩 보느라 못 들었어요. 다시 말해 줄래요?", "emotion": "neutral"},
+    {"text": "음, 그건 제가 잘 모르는 얘기예요. 길 얘기라면 자신 있는데!", "emotion": "neutral"},
+    {"text": "여행자 안내하느라 깜빡했어요. 뭐라고 했어요?", "emotion": "neutral", "when": {"slot": ["desk"]}},
+    {"text": "있잖아요, 걷다가 간판 보느라 못 들었어요! 한 번만 더요.", "emotion": "neutral", "when": {"doing": ["walk"]}},
+    {"text": "으음, 잠결이라 못 들었어요. 한 번만 더요…", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]}
+]

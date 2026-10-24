@@ -209,5 +209,74 @@ class NpcPlanTest {
         assertThat(s.plan(DAY + 2)).containsEntry("day", DAY + 2);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> s.plan(DAY + 3)).hasMessageContaining("계획표");
         assertThat(NpcLines.VERSION).hasSize(12);
+        // 8단계: 주민 목록(이름 · 화면 문구) · 데이터 생활 지점이 같이 감 → 화면은 코드 없이 새 주민을 세운다
+        assertThat(p).containsKeys("spots", "people");
+        assertThat(((Map<?, ?>) p.get("people")).keySet().stream().map(String::valueOf).toList()).containsExactlyInAnyOrderElementsOf(NpcNotes.NPCS);
+        assertThat(((Map<?, ?>) ((Map<?, ?>) p.get("days")).get(String.valueOf(DAY))).keySet().stream().map(String::valueOf).toList()).containsExactlyInAnyOrderElementsOf(NpcNotes.NPCS);
+    }
+
+    @Test
+    @DisplayName("8a: 새 주민 넷은 people 폴더에서 찾아지고, 각자 섬 날짜마다 같은 계획표 · 하루를 자기 시간표대로 (잠 → 일 → …)")
+    void newResidentsLiveTheirDay() {
+        assertThat(NpcNotes.NPCS).contains("rangi", "mongsil", "guide", "karaoke", "claw", "fashion");
+        Map<String, List<String>> doing = Map.of(
+                "guide", List.of("sleep", "rest", "walk", "work", "walk"),
+                "karaoke", List.of("work", "rest", "sleep", "rest", "walk", "work"),
+                "claw", List.of("rest", "sleep", "rest", "walk", "work"),
+                "fashion", List.of("rest", "sleep", "walk", "work", "walk", "rest"));
+        doing.forEach((code, expected) -> {
+            NpcPlanTest.clear();
+            List<NpcPlan.Entry> a = NpcPlan.of(code, DAY);
+            NpcPlanTest.clear();
+            assertThat(NpcPlan.of(code, DAY)).as(code + " 같은 날 · 같은 계획표 (캐시 없이)").isEqualTo(a);
+            List<String> seen = new java.util.ArrayList<>();
+            for (NpcPlan.Entry e : a) {
+                if (seen.isEmpty() || !seen.getLast().equals(e.doing())) {
+                    seen.add(e.doing());
+                }
+            }
+            assertThat(seen).as(code + " 하루").isEqualTo(expected);
+            // 생활 지점: 데이터 지점(world.json spots) · 같이 가기 명소 · 자기 미니 놀이 자리(host.<code>)
+            for (NpcPlan.Entry e : a) {
+                assertThat(NpcPeople.SPOTS.containsKey(e.at()) || NpcPersonas.PLACES.containsKey(e.at()) || e.at().equals("host." + code))
+                        .as(code + " " + e.id() + " → " + e.at()).isTrue();
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("주민끼리 (5-7, 데이터만): 만남 행동이 뽑힌 날은 상대도 같은 시각 · 자리 · 대화 (자는 칸이 아니면) — 탕탕 ↔ 레미 포함")
+    void everyMeetLinesUp() {
+        Map<String, Integer> met = new java.util.HashMap<>();
+        for (String code : NpcNotes.NPCS) {
+            for (long d = DAY; d < DAY + 30; d++) {
+                for (NpcPlan.Entry e : NpcPlan.of(code, d)) {
+                    NpcPlan.Meet m = NpcPlan.activity(e.id()).meet();
+                    if (m == null) {
+                        continue;
+                    }
+                    NpcPlan.Entry other = NpcPlan.at(m.with(), d, e.start());
+                    if ("sleep".equals(other.doing())) {
+                        continue;
+                    }
+                    met.merge(e.id(), 1, Integer::sum);
+                    assertThat(other.id()).as(code + " " + e).isEqualTo(m.as());
+                    assertThat(other.at()).isEqualTo(e.at());
+                    assertThat(other.talk()).isEqualTo(e.talk());
+                }
+            }
+        }
+        System.out.println("30일 만남: " + met);
+        assertThat(met).containsKeys("errand_mongsil", "tang_visit_remi");
+    }
+
+    static void clear() {
+        try {
+            var f = NpcPlan.class.getDeclaredField("CACHE");
+            f.setAccessible(true);
+            ((Map<?, ?>) f.get(null)).clear();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

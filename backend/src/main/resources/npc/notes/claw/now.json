@@ -1,0 +1,69 @@
+[
+  {"id": "claw.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "그냥 이것저것. 재밌는 거 없나 보고 있었어.", "emotion": "neutral"},
+    {"text": "집게 생각하고 있었지, 늘 그렇듯이.", "emotion": "neutral"},
+    {"text": "가게 옆에서 집게 이론 공책 쓰는 중이야. 밤에 제일 머리가 잘 돌거든냥.", "emotion": "happy", "when": {"slot": ["theory"]}},
+    {"text": "으음, 자고 있었잖아… 해가 너무 밝다냥.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "기지개 켜는 중. 몸이 반쯤만 깨어 있어.", "emotion": "neutral", "when": {"slot": ["stretch"]}},
+    {"text": "홍대 골목 구경 중이야. 오늘은 어느 골목이 재밌나 보고 있지.", "emotion": "happy", "when": {"slot": ["wander"]}},
+    {"text": "가게 지키면서 집게 각도 시험하는 중이다냥. 한 판 해 볼래?", "emotion": "happy", "when": {"slot": ["claw"]}},
+    {"text": "그냥 골목 걷고 있었어. 오늘은 이론도 하나도 안 떠오르네.", "emotion": "sad", "when": {"slot": ["wander"], "mood": ["down"]}},
+    {"text": "가게는 열었는데 집게 만질 기분이 아니야. 그냥 앉아 있었어.", "emotion": "sad", "when": {"slot": ["claw"], "mood": ["down"]}}
+  ]},
+  {"id": "claw.busy.1", "topic": "busy", "replies": [
+    {"text": "바쁘냐고? 반대로 생각해 보면, 재밌는 얘기면 언제든 한가해.", "emotion": "happy"},
+    {"text": "손님 오면 잠깐 끊길 수 있는데, 그래도 말해 봐.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "하나도 안 바빠. 골목 구경 중이었어.", "emotion": "happy", "when": {"doing": ["walk"]}}
+  ]},
+  {"id": "claw.where_going.1", "topic": "where_going", "replies": [
+    {"text": "딱히 정한 데 없어. 재밌어 보이는 골목으로 가는 중이다냥.", "emotion": "happy"},
+    {"text": "가게로 가는 중. 오후엔 집게 지켜야 하거든.", "emotion": "neutral", "when": {"time": ["noon", "afternoon"]}}
+  ]},
+  {"id": "claw.today.1", "topic": "today", "replies": [
+    {"text": "골목 구경하고, 레미랑 한 번 투닥거리고, 집게 각도 두 개 시험했어.", "emotion": "happy"},
+    {"text": "새 이론 하나 세웠다가 오후에 깨졌어. 그래도 공책엔 적어 뒀다냥.", "emotion": "neutral"},
+    {"text": "아까 누구랑 카트 탔는데 내가 이겼어. 각도 계산이 통했지.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 카트 탔는데 졌어. 인정, 깨끗하게 졌다.", "emotion": "neutral", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "claw.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일? 그건 내일 정할래, 그때 제일 재밌는 거 하지 뭐.", "emotion": "happy"},
+    {"text": "별이가 부르면 어디든 갈 수도 있고. 계획은 없다냥.", "emotion": "happy"}
+  ]},
+  {"id": "claw.meal.1", "topic": "meal", "replies": [
+    {"text": "아직. 공책 쓰다 보면 밥때를 자꾸 놓쳐.", "emotion": "neutral"},
+    {"text": "골목 꼬치 하나 먹었어. 이론상 그걸로 저녁까지 버틴다냥.", "emotion": "happy"}
+  ]},
+  {"id": "claw.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "그럼 홍대 골목 꼬치집 가 봐. 줄이 짧은 시간은 오후 세 시쯤이야.", "emotion": "neutral"},
+    {"text": "배고프면 머리도 안 돌아. 뭐라도 먹고 와.", "emotion": "neutral"}
+  ]},
+  {"id": "claw.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 자. 반대로, 안 졸린 척하면 더 졸려.", "emotion": "neutral"},
+    {"text": "나도 아침엔 그래. 대신 밤엔 눈이 반짝하지.", "emotion": "happy"}
+  ]},
+  {"id": "claw.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "티 나? 어젯밤에 공책을 너무 늦게까지 썼어.", "emotion": "neutral"},
+    {"text": "아침엔 원래 이래. 오후 되면 멀쩡해져.", "emotion": "neutral"},
+    {"text": "응, 지금은 반쯤 잠든 상태야. 말 짧게 해 줘.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "claw.bored.1", "topic": "bored", "replies": [
+    {"text": "심심하면 큰일이지. 인형뽑기 한 판 걸고 내기할래?", "emotion": "happy"},
+    {"text": "그럼 안 가 본 골목 하나 골라서 가 봐. 지루한 게 제일 무섭다냥.", "emotion": "happy"}
+  ]},
+  {"id": "claw.weather.1", "topic": "weather", "replies": [
+    {"text": "날 좋으면 손님이 골목으로 다 빠져. 반대로 비 오면 우리 가게가 꽉 차지.", "emotion": "neutral"},
+    {"text": "해가 좋다. 이런 날 골목 걸으면 새 이론이 잘 떠올라.", "emotion": "happy"}
+  ]},
+  {"id": "claw.rain.1", "topic": "rain", "replies": [
+    {"text": "비? 털 젖는 건 질색이야, 오늘은 가게 안에만 있을래.", "emotion": "angry"},
+    {"text": "비 오는 날은 손님이 많아. 다들 비 피해서 인형뽑기 하러 오거든냥.", "emotion": "neutral"}
+  ]},
+  {"id": "claw.cold.1", "topic": "cold", "replies": [
+    {"text": "추우면 가게 안으로 와. 기계 옆이 따뜻하거든.", "emotion": "neutral"},
+    {"text": "추운 날엔 집게도 뻑뻑해져. 이것도 공책에 적어 놨지.", "emotion": "neutral"}
+  ]},
+  {"id": "claw.hot.1", "topic": "hot", "replies": [
+    {"text": "더우면 골목 그늘로 다녀. 홍대는 그늘 지도도 내 머릿속에 있다냥.", "emotion": "neutral"},
+    {"text": "더운 날엔 털이 원망스러워. 그늘로 가자.", "emotion": "sad"}
+  ]}
+]

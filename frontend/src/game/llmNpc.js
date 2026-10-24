@@ -6,6 +6,7 @@ import { routeTo } from './navigation.js';
 import { WALK_SPEED } from './movementSpeed.js';
 import { ACTOR } from './seoulMap.js';
 import { NpcWalker } from './npcWalker.js';
+import { residentDef } from './npcResidents.js';
 
 // ============================================================
 //  🤖 로컬 LLM NPC: 광화문광장 시작 지점 양옆의 김싸피(파란 셔츠 청년) · 몽실 사장(복덕방 양)
@@ -14,7 +15,8 @@ import { NpcWalker } from './npcWalker.js';
 //  - 손님이거나 Ollama 가 꺼져 있으면 고정 대사로 대답 (게임은 그대로)
 //  - 말로는 주민이 움직이지 않음 (D5): 대답에는 의도에 맞는 제안 버튼만 오고, 걷기는 버튼(POST /act)을 눌러야 함
 //  - 대사는 서버가 섬의 모두에게 알려 근처 주민에게 말풍선으로 보이고, 같이 가기 · 따라가기는 누른 사람 화면에서만 걸음 (D10)
-//  - NPC 를 늘리려면: 서버 NpcPersonas 에 성격 · 예시, 여기 LLM_NPCS 에 생김새 · 자리 · 고정 대사
+//  - 주민을 늘리려면 (8단계): 미니 놀이 주인이면 서버 데이터만 (people/{code}.json · notes/{code}/) — 계획표의 people 목록에 오면
+//    adoptHostResident 가 그 주인을 걸어 다니는 주민으로 바꾸고 말 걸기 창에 [이야기하기] 를 단다. 새 생김새 · 새 자리가 필요한 주민만 여기 LLM_NPCS 에
 // ============================================================
 export const RANGI = {
   code: 'rangi', name: '김싸피', tag: '#3F6FD8', offset: [2.4, 1.2], pitch: 0.7, // code 는 서버에 쌓인 대화 기억 때문에 그대로
@@ -84,6 +86,7 @@ class WalkingNpc extends Villager {
     });
     this.whereIs = whereIs;
     this.it = null;
+    this.post = null; // 미니 놀이 주인이면 그 입구 (8단계) — 입구 옆에선 입구 말 걸기 창([이야기하기])으로 대화
     this.poseW = 0; this.poseCur = null; this.hip = null;
   }
 
@@ -103,12 +106,18 @@ class WalkingNpc extends Villager {
 
   command(m) { return this.walker.command(m); }
 
+  // 미니 놀이 입구 옆 (입구 말 걸기 창이 대신 받음 — 같은 자리에 말 걸기가 둘 뜨지 않게)
+  atPost() {
+    const p = this.post;
+    return !!p && Math.hypot(p.x - this.walker.x, p.z - this.walker.z) < (p.r || 1.7) + 1.8;
+  }
+
   update(dt, t, p) {
     const w = this.walker;
     w.update(dt);
     this.x = w.x; this.z = w.z;
     this.av.root.visible = !w.riding; // 차에 같이 타고 있으면 안 보임
-    if (this.it) this.it.hidden = w.riding;
+    if (this.it) this.it.hidden = w.riding || this.atPost();
     this.av.root.position.set(w.x, 0, w.z);
     if (this.it) { this.it.x = w.x; this.it.z = w.z; }
     const near = p && Math.hypot(p.x - w.x, p.z - w.z) < 6;
@@ -136,6 +145,26 @@ export function buildLlmNpcs(world, { whereIs = () => null, life = null } = {}) 
     out.set(def.code, { def, npc, it });
   }
   return out;
+}
+
+// 미니 놀이 주인 → 걸어 다니는 주민 (8단계): 서버 주민 목록(계획표의 people)에 있는 code 만. 서 있던 그림 · 충돌체를 치우고 같은 자리에 걷는 주민을 세움.
+// 미니 놀이 입구는 그대로 (입구 말 걸기 창에 [이야기하기] 가 붙음, engine openDialog). 반환 { def, npc, it } | null (그런 주인이 없음)
+export function adoptHostResident(world, code, person, { whereIs = () => null, life = null } = {}) {
+  const post = world.interactables.find((i) => i.kind === 'minigame' && i.game === code && i.villager);
+  if (!post?.host || post.resident) return null;
+  const v = post.villager, def = residentDef(code, post.host, person);
+  world.scene.remove(v.av.root);
+  const at = world.villagers.indexOf(v);
+  if (at >= 0) world.villagers.splice(at, 1);
+  if (v.collider) world.removeCollider(v.collider);
+  const npc = new WalkingNpc(world, def, v.x, v.z, v.face, { whereIs, life });
+  npc.post = post;
+  world.villagers.push(npc);
+  const it = { x: v.x, z: v.z, r: 1.8, label: `${def.name}에게 말 걸기`, kind: 'dialog', name: def.name, tag: def.tag, lines: def.lines, llm: code, hidden: true };
+  world.interactables.push(it);
+  npc.it = it;
+  post.villager = npc; post.resident = code;
+  return { def, npc, it };
 }
 
 // 한 NPC 와 나누는 대화: 최근 몇 줄을 들고 있다가 서버에 같이 보냄

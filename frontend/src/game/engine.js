@@ -51,7 +51,8 @@ import { interactionProximity } from './interactionZone.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
-import { buildLlmNpcs, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRow, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED } from './llmNpc.js';
+import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRow, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED } from './llmNpc.js';
+import { HOST_CHOICES, HOST_KEYS, choiceKey } from './npcResidents.js';
 import { NpcLife, lifeSpot } from './npcLife.js';
 import { NpcMutter } from './npcMutter.js';
 import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
@@ -143,13 +144,25 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   });
   const spotCache = new Map();
   const npcLife = new NpcLife({
-    load: (day) => npcApi.plan(day), spot: (id) => lifeSpot(world, id, spotCache), canWalk: (x, z) => world.canWalk(x, z), route: routeTo,
+    load: (day) => npcApi.plan(day), spot: (id) => lifeSpot(world, id, spotCache, npcLife.spots), canWalk: (x, z) => world.canWalk(x, z), route: routeTo,
     speed: NPC_WALK_SPEED, now: serverNow, ready: () => !world.placing,
     onHolds: (holds) => { for (const [code, until] of Object.entries(holds)) llmNpcs.get(code)?.npc.walker.hold((until - serverNow()) / 1000); }, // 늦게 들어온 화면: 지금 대화로 멈춰 있는 주민
     onLines: (v) => npcMutter.setVersion(v),
+    onPeople: (people) => adoptResidents(people), // 8단계: 주민 목록에 있는 미니 놀이 주인 → 걸어 다니는 주민
   });
   const llmNpcs = buildLlmNpcs(world, { whereIs: npcWhereIs, life: (code) => npcLife.pose(code) });
   const npcTalks = Object.fromEntries(LLM_NPCS.map((def) => [def.code, new NpcTalk(def, { member: npcMember, onBond: (code, stage) => npcMutter.setBond(code, stage) })]));
+  // 주민 늘리기 (설계 8단계): 서버 주민 목록(계획표의 people, people/{code}.json)에 있는 미니 놀이 주인은 걸어 다니는 주민이 되고
+  //  입구 말 걸기 창에 [이야기하기] 가 붙는다 — 주민 목록은 서버 데이터라 주민을 늘려도 여기는 그대로
+  function adoptResidents(people) {
+    for (const [code, person] of Object.entries(people || {})) {
+      if (llmNpcs.has(code)) continue;
+      const r = adoptHostResident(world, code, person, { whereIs: npcWhereIs, life: (c) => npcLife.pose(c) });
+      if (!r) continue;
+      llmNpcs.set(code, r);
+      npcTalks[code] = new NpcTalk(r.def, { member: npcMember, onBond: (c, stage) => npcMutter.setBond(c, stage) });
+    }
+  }
   // 말로 대화 (🎤 녹음 → 글 → 대답 → 목소리). 마이크는 🎤 를 누를 때만 열림
   const npcMic = new NpcMic({ onTimeout: () => api.npcMic() }), npcSpeaker = new NpcSpeaker();
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 벨 잔액
@@ -677,9 +690,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (ui.get().propertyEditing) { if (e.code === 'Escape') api.finishHomeEdit(); return; }
       // 대화 선택지 (주거 세대 문 앞 [분양 안내 보기 / 모델하우스 둘러보기] 등): 섬에서와 같은 키
       if (dialog?.choice && dialog.shown >= dialog.lines[dialog.i].length && dialog.i === dialog.lines.length - 1) {
-        if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown'].includes(e.code)) { dialog.pick = 1 - dialog.pick; pushDialog(); return; }
-        if (e.code === 'Escape' || e.code === 'Digit2') { choose('no'); return; }
-        if (e.code === 'Digit1') { choose('yes'); return; }
+        if (choiceKeyDown(e)) return;
       }
       if (e.code === 'KeyF' && !e.repeat && !dialog) { toggleFirstPerson(); return; }
       if (e.code === 'KeyC' && !e.repeat && !dialog) { toggleRoomView(); return; }
@@ -713,9 +724,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     } else if (mode === 'world') {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (dialog?.choice && dialog.shown >= dialog.lines[dialog.i].length && dialog.i === dialog.lines.length - 1) {
-        if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown'].includes(e.code)) { dialog.pick = 1 - dialog.pick; pushDialog(); return; }
-        if (e.code === 'Escape' || e.code === 'Digit2') { choose('no'); return; }
-        if (e.code === 'Digit1') { choose('yes'); return; }
+        if (choiceKeyDown(e)) return;
       }
       if (ride.req) { // 운전 중 같이 타기 요청: Y 수락 · N 거절
         if (e.code === 'KeyY' && !e.repeat) { ride.answer(true); return; }
@@ -796,7 +805,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!dialog) { ui.set({ dialog: null }); return; }
     const line = dialog.lines[dialog.i];
     const last = dialog.i === dialog.lines.length - 1 && dialog.shown >= line.length;
-    ui.set({ dialog: { name: dialog.name, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choice?.choices, npc: npcButtons(dialog, last),
+    ui.set({ dialog: { name: dialog.name, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choices || dialog.choice?.choices, keys: dialog.keys || null, npc: npcButtons(dialog, last),
       talk: !!dialog.talk && (last || dialog.thinking), thinking: !!dialog.thinking, heard: dialog.heard || '',
       listening: !!dialog.listening, mic: !!dialog.talk && micSupported() && save.member && save.authenticated, voice: voiceOn() } });
   }
@@ -815,6 +824,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function openDialog(it) {
     dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after, talk: npcTalks[it.llm] || null };
     dialog.baseName = dialog.name;
+    if (it.kind === 'minigame' && it.resident && llmNpcs.has(it.resident)) { dialog.choices = HOST_CHOICES; dialog.keys = HOST_KEYS; } // 주민이 된 미니 놀이 주인 (8단계)
     const opened = dialog;
     dialog.talk?.begin(() => { if (dialog === opened) pushDialog(); });
     // 공용 주민에게 말을 걸면 모든 화면에서 멈춤 (5-5, 회원만 — 서버가 섬에 알림). 붙잡을 몫을 다 썼으면 주민은 하던 일을 하며 들음
@@ -866,10 +876,24 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (r?.end) setTimeout(() => { if (dialog === d && !d.thinking) closeDialog(); }, ((r.speech || '').length / 40) * 1000 + END_LINGER_MS + 1000);
     }
   }
+  // 대화 선택지 키: ← → 로 고르기 · 숫자로 바로 · Esc = 다음에. 미니 놀이 주인이 주민이면 [할래! · 이야기하기 · 다음에] (8단계)
+  function choiceKeyDown(e) {
+    const keys = dialog.keys || ['yes', 'no'];
+    if (['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
+      const back = ['ArrowLeft', 'KeyA', 'ArrowUp'].includes(e.code);
+      dialog.pick = (dialog.pick + (back ? keys.length - 1 : 1)) % keys.length; pushDialog(); return true;
+    }
+    if (e.code === 'Escape') { choose('no'); return true; }
+    const m = /^Digit([1-9])$/.exec(e.code);
+    if (m && +m[1] <= keys.length) { choose(keys[+m[1] - 1]); return true; }
+    return false;
+  }
   function choose(c) {
     const it = dialog?.choice;
     closeDialog();
     if (it?.onChoose) { sfx.click(); it.onChoose(c); return; }
+    // [이야기하기]: 미니 놀이 주인(주민)과 대화창으로 (LLM · 노트 대화, 미니 놀이 입장은 그대로 [할래!])
+    if (c === 'talk' && it?.resident) { const r = llmNpcs.get(it.resident); if (r) { sfx.click(); openDialog(r.it); return; } }
     if (c === 'yes' && it) { sfx.open(); miniEntry = it; mini = getGame(it.game); transition(() => setMode('mini')); }
     else { sfx.click(); toast('다음에 또 놀자!'); }
   }
@@ -878,7 +902,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (dialog) {
       const line = dialog.lines[dialog.i];
       if (dialog.shown < line.length) { dialog.shown = line.length; pushDialog(); return; }
-      if (dialog.choice && dialog.i === dialog.lines.length - 1) { choose(dialog.pick ? 'no' : 'yes'); return; }
+      if (dialog.choice && dialog.i === dialog.lines.length - 1) { choose(choiceKey(dialog.keys, dialog.pick)); return; }
       if (dialog.talk && dialog.i === dialog.lines.length - 1) return; // LLM NPC: 마지막 줄에서 입력칸을 기다림 (Esc 로 닫기)
       dialog.i++; dialog.shown = 0;
       if (dialog.i >= dialog.lines.length) { const after = dialog.after; closeDialog(); after?.(); } else pushDialog();

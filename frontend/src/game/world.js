@@ -247,6 +247,13 @@ export class World {
     return gi >= 0 ? (GU[gi].north ? '강북' : '강남') : '서울섬';
   }
 
+  // 충돌체 빼기 (미니 놀이 주인이 걸어 다니는 주민이 되면 제자리 충돌체를 치움, llmNpc.js adoptHostResident)
+  removeCollider(c) {
+    const i = this.colliders.indexOf(c);
+    if (i >= 0) this.colliders.splice(i, 1);
+    for (const cell of this.cgrid.values()) { const j = cell.indexOf(c); if (j >= 0) cell.splice(j, 1); }
+  }
+
   addCollider(c) {
     this.colliders.push(c);
     const [x0, x1, z0, z1] = c.type === 'c' ? [c.x - c.r, c.x + c.r, c.z - c.r, c.z + c.r] : [c.x0, c.x1, c.z0, c.z1];

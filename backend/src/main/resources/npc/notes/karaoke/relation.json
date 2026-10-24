@@ -1,0 +1,27 @@
+[
+  {"id": "karaoke.praise.1", "topic": "praise", "replies": [
+    {"text": "그치, 나 좀 멋지지? 더 칭찬해도 된다냥.", "emotion": "happy"},
+    {"text": "헤헤, 알아주는구나! 오늘 기분 최고다.", "emotion": "happy"},
+    {"text": "흥, 그 정도는 기본이지. …그래도 고마워.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.thanks.1", "topic": "thanks", "replies": [
+    {"text": "고맙긴! 대신 다음에 박수 크게 쳐 줘냥.", "emotion": "happy"},
+    {"text": "별거 아니야. 너 웃으면 됐어.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.sorry.1", "topic": "sorry", "replies": [
+    {"text": "흥, 봐준다. 나 원래 오래 안 삐쳐냥.", "emotion": "neutral"},
+    {"text": "괜찮아, 벌써 다 잊었어. 노래 한 곡이면 다 풀려.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.insult.1", "topic": "insult", "replies": [
+    {"text": "흥, 나 삐쳤어. 사과하기 전까진 말 안 해냥.", "emotion": "angry"},
+    {"text": "말 진짜 못되게 한다. 노래도 안 불러 줄 거야.", "emotion": "angry"}
+  ]},
+  {"id": "karaoke.confess.1", "topic": "confess", "replies": [
+    {"text": "어, 갑자기? 귀가 빨개졌잖아냥!", "emotion": "surprised"},
+    {"text": "고마워. 근데 나는 지금 노래랑 연애 중이라서.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "좋아, 오늘부터 친구다냥! 노래방은 아니어도 박수는 공짜야.", "emotion": "happy"},
+    {"text": "당연하지! 친구 하자, 내 노래 단골 관객 해 줘.", "emotion": "happy"}
+  ]}
+]

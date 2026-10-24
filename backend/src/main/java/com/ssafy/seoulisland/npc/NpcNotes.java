@@ -44,8 +44,8 @@ final class NpcNotes {
     static final Map<String, List<String>> TAGS = Map.of(
             "time", List.of("dawn", "morning", "noon", "afternoon", "evening", "night"),
             "doing", List.of("patrol", "work", "rest", "walk", "sleep", "watch_lights", "talk"),
-            // 시간표 칸 이름 (주민마다 다름, people/{code}.json — NpcStateTest 가 빠진 이름을 잡는다)
-            "slot", List.of("night", "morning_patrol", "work", "evening", "open_shop", "shop", "ledger", "backroom"),
+            // 시간표 칸 이름 (주민마다 다름, people/{code}.json 에서 모음)
+            "slot", NpcPeople.CODES.stream().flatMap(c -> NpcPeople.of(c).day().stream().map(NpcPeople.Slot::slot)).distinct().toList(),
             "mood", List.of("down", "calm", "good", "great"),
             "energy", List.of("tired", "ok", "lively"),
             "bond", List.of("new", "known", "friend", "close"),
@@ -91,8 +91,12 @@ final class NpcNotes {
         }
     }
 
-    /** 공통 뼈대 (세계관 주제): 주제 · 받는 말 · 키워드 · 대답 방향 */
-    record Skeleton(String topic, List<String> says, List<String> keys, String about) {
+    /**
+     * 공통 뼈대 (설계 8-4 첫 층, {@code notes/_shared/{meta,common,act}.json}): 모든 주민이 받는 주제의 종류 · 받는 말 · 키워드 · 부정어 짝 ·
+     * 다듬기 · 대답 방향(about) · 결이 드러나는 축(axis, {@code _shared/axes.json}). 주민 노트에 이 칸들이 없으면 뼈대 것을 물려받는다 —
+     * 주민 파일엔 id · 주제 · 대답만 쓰면 된다. {@code about_<code>} (다른 주민 이야기) 뼈대는 주민 데이터의 이름 · 부르는 말로 만든다
+     */
+    record Skeleton(String topic, String kind, List<String> says, List<String> keys, Boolean neg, String polish, String about, String axis) {
     }
 
     /**
@@ -107,15 +111,42 @@ final class NpcNotes {
         }
     }
 
-    static final List<String> NPCS = List.of("rangi", "mongsil");
+    /** 주민 code (people 폴더에서 찾음, {@link NpcPeople#CODES}) */
+    static final List<String> NPCS = NpcPeople.CODES;
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final List<Skeleton> SKELETON = readList("/npc/notes/_shared/meta.json", new TypeReference<List<Skeleton>>() { });
+    /** 공통 뼈대 파일 (세계관 · 대답 · 버튼) */
+    static final List<String> SKELETON_FILES = List.of("meta", "common", "act");
+    private static final List<Skeleton> SKELETON = skeletons();
     private static final Map<String, List<Note>> NOTES = new LinkedHashMap<>();
 
     static {
         for (String code : NPCS) {
             NOTES.put(code, List.copyOf(load(code)));
         }
+    }
+
+    private static List<Skeleton> skeletons() {
+        List<Skeleton> out = new ArrayList<>();
+        Set<String> topics = new java.util.HashSet<>();
+        for (String f : SKELETON_FILES) {
+            for (Skeleton s : readList("/npc/notes/_shared/" + f + ".json", new TypeReference<List<Skeleton>>() { })) {
+                if (!topics.add(s.topic())) {
+                    throw new IllegalStateException("공통 뼈대 주제가 겹침: " + s.topic());
+                }
+                out.add(f.equals("meta") && s.kind() == null ? new Skeleton(s.topic(), "meta", s.says(), s.keys(), s.neg(), "never", s.about(), s.axis()) : s);
+            }
+        }
+        // 다른 주민 이야기 (설계 8-3): 그 주민의 이름 · 부르는 말이 받는 말 · 키워드
+        for (String code : NpcPeople.CODES) {
+            NpcPeople.Person p = NpcPeople.of(code);
+            List<String> keys = new ArrayList<>(p.aliases());
+            if (p.name() != null && !keys.contains(p.name())) {
+                keys.addFirst(p.name());
+            }
+            out.add(new Skeleton("about_" + code, "reply", List.of(p.name() + " 알아?"), List.copyOf(keys), null, "allow",
+                    p.name() + " 이야기 → 관계표(world.json relations)와 그 주민 성격대로. 표에 없는 사이면 '이름은 들어 봤어' 정도로만", null));
+        }
+        return List.copyOf(out);
     }
 
     private static List<Note> load(String code) {
@@ -129,8 +160,9 @@ final class NpcNotes {
                 try (InputStream in = file.getInputStream()) {
                     for (Note n : JSON.readValue(in, new TypeReference<List<Note>>() { })) {
                         Skeleton s = skeleton.get(n.topic());
-                        out.add(s == null ? n : new Note(n.id(), n.kind(), n.topic(), n.says == null ? s.says() : n.says(),
-                                n.keys == null ? s.keys() : n.keys(), n.neg(), n.when(), n.replies(), n.memory(), n.polish(), n.ex()));
+                        out.add(s == null ? n : new Note(n.id(), n.kind() == null ? s.kind() : n.kind(), n.topic(),
+                                n.says == null ? s.says() : n.says(), n.keys == null ? s.keys() : n.keys(), n.neg() == null ? s.neg() : n.neg(),
+                                n.when(), n.replies(), n.memory(), n.polish() == null ? s.polish() : n.polish(), n.ex()));
                     }
                 }
             }
@@ -156,9 +188,14 @@ final class NpcNotes {
         return NOTES.getOrDefault(code, List.of());
     }
 
-    /** 세계관 공통 뼈대 */
+    /** 공통 뼈대 전부 (세계관 · 대답 · 버튼 · 다른 주민 이야기) */
     static List<Skeleton> skeleton() {
         return SKELETON;
+    }
+
+    /** 세계관 공통 뼈대 (25 주제) */
+    static List<Skeleton> metaSkeleton() {
+        return SKELETON.stream().filter(s -> "meta".equals(s.kind())).toList();
     }
 
     /** 비교용으로 다듬은 말: 줄임말 사전 → 소문자 → 띄어쓰기 · 문장부호 뗌 */

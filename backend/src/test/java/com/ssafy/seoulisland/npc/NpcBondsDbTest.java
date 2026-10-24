@@ -72,9 +72,11 @@ class NpcBondsDbTest {
         Member me = newMember();
         var res = api.send("GET", "/api/v1/npcs/bonds", null, me.cookie());
         assertThat(res.status()).isEqualTo(200);
-        assertThat(res.body()).containsEntry("bonds", Map.of("rangi", "new", "mongsil", "new"));
+        Map<String, String> fresh = new java.util.LinkedHashMap<>();
+        NpcNotes.NPCS.forEach(code -> fresh.put(code, "new")); // 주민 모두 (people 폴더, 8단계)
+        assertThat(res.body()).containsEntry("bonds", fresh);
         bonds.record(me.id(), "mongsil", List.of("companion", "companion"), 1);
-        assertThat(api.send("GET", "/api/v1/npcs/bonds", null, me.cookie()).body())
-                .containsEntry("bonds", Map.of("rangi", "new", "mongsil", "known"));
+        fresh.put("mongsil", "known");
+        assertThat(api.send("GET", "/api/v1/npcs/bonds", null, me.cookie()).body()).containsEntry("bonds", fresh);
     }
 }

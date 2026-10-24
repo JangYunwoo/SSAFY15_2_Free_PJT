@@ -45,7 +45,8 @@ export class Villager {
     this.av.root.rotation.y = face;
     this.face = face; this.ph = Math.random() * 6;
     world.scene.add(this.av.root);
-    if (solid) world.addCollider({ type: 'c', x, z, r: 0.45 * ACTOR });
+    this.collider = solid ? { type: 'c', x, z, r: 0.45 * ACTOR } : null;
+    if (solid) world.addCollider(this.collider);
   }
   update(dt, t, p) {
     const near = p && Math.hypot(p.x - this.x, p.z - this.z) < 6;
@@ -91,6 +92,8 @@ export function buildVillagers(world) {
     const face = Math.atan2(it.x - spot[0], it.z - spot[1]);
     const v = new Villager(world, def, spot[0], spot[1], face);
     world.villagers.push(v);
+    // 주민으로 올릴 때(8단계, llmNpc.js adoptHostResident) 이 자리 · 그림을 걸어 다니는 주민으로 바꾼다. 생활 지점 host.<code> = 이 자리
+    v.game = it.game; it.villager = v; it.hostSpot = { x: spot[0], z: spot[1] };
     it.host = def;
     it.title = it.label;
     it.label = `${def.name}에게 말 걸기 · ${it.title}`;

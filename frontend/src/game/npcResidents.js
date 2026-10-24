@@ -1,0 +1,36 @@
+// ============================================================
+//  🏘️ 미니 놀이 주인을 '사는 주민'으로 (설계 npc-life-companion 8장 · 14장 8단계)
+//  - 서버 주민 목록(계획표와 같이 오는 people: { code: { name, ui } }, people/{code}.json)에 있는 미니 놀이 주인(HOSTS 키 = 주민 code)은
+//    하루 계획표대로 걷고, 말 걸기 창에 [이야기하기] 가 붙어 LLM · 노트 대화를 한다 (미니 놀이 입장은 그대로)
+//  - 주민 목록 · 화면 문구 · 생활 지점이 모두 서버 데이터라 주민을 늘려도 이 화면 코드는 안 고친다
+//  - 여기는 three 없이 도는 부분만 (테스트) — 그림을 바꾸는 건 llmNpc.js adoptHostResident
+// ============================================================
+
+// 화면 문구 기본값 (people/{code}.json 의 ui 가 없을 때). 섬 안의 말로
+export const UI_DEFAULT = {
+  open: '응, 무슨 얘기 할까?',
+  guest: '주민 등록을 하고 오면 천천히 얘기하자.',
+  busy: '잠깐, 너무 빨라. 천천히 말해 줘.',
+  queue: '지금 다른 주민이랑 얘기 중이야. 조금만 기다려 줘. (대기 {n}번째)',
+  resting: '잠깐 숨 좀 돌릴게. 이따 또 얘기하자.',
+  missed: '응? 잘 못 들었어. 한 번만 더 말해 줄래?',
+  stuck: '어? 잠깐, 발이 안 떨어지네. 조금 있다 다시 해 보자.',
+  fallback: '음… 잠깐 딴생각했어. 다시 말해 줄래?',
+};
+
+// 미니 놀이 주인 말 걸기 창의 고르기: 놀이 입장 · 이야기하기(주민일 때만) · 다음에
+export const HOST_CHOICES = ['할래!', '이야기하기', '다음에'];
+export const HOST_KEYS = ['yes', 'talk', 'no'];
+
+// 대화 상대 정의 (llmNpc.js 의 RANGI · MONGSIL 과 같은 모양): 생김새 · 이름표는 미니 놀이 주인(HOSTS), 문구는 서버 데이터
+export function residentDef(code, host, person = {}) {
+  const ui = { ...UI_DEFAULT, ...(person?.ui || {}) };
+  return {
+    code, name: host.name, tag: host.tag, look: host.look, pitch: 1, host: true,
+    lines: [ui.open], fallback: [ui.fallback, ui.missed],
+    guest: ui.guest, busy: ui.busy, queue: (n) => ui.queue.replace('{n}', n), resting: ui.resting, missed: ui.missed, stuck: ui.stuck,
+  };
+}
+
+// 고르기 키 → 어떤 고르기 (Digit1~3 · ← → 로 고른 번호)
+export const choiceKey = (keys, i) => (keys ? keys[i] : i ? 'no' : 'yes');
