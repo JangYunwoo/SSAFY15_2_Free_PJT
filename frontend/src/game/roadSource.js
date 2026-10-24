@@ -16,7 +16,7 @@ import { PORTAL_H, RAMP_SAMPLES } from './railPlan.js';
 import { deadEnds, terminiOf, nearOnLine, HAIRPIN_DEG, SHORT_FOUR, wavy, linkTurns, junctionClusters, endGroups, hairpins, shortFourLane } from './roadQuality.js';
 import { simplify, rasterizeRoad, segDist } from './roadData.js';
 import { RESIDENCE_LANES, RESIDENCES, residenceLotBounds } from '../data/residences.js';
-import { inRoadCut } from '../data/roadCuts.js';
+import { inRoadCut, STREAM_ROAD_CROSSINGS } from '../data/roadCuts.js';
 import { ROSE_TUNNEL } from '../data/roseTunnel.js';
 
 // 원본이 바뀌었는지 알아보는 지문 (FNV-1a, 원본 JSON 문자열)
@@ -138,6 +138,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   //  강·바다·한강 다리·랜드마크 부지·강변 전용 띠·선로는 못 지나감 (지천은 실제 하위 도로가 건너는 곳만 — 실제 다리)
   const N = NX * NZ, minorMask = new Uint8Array(N);
   for (const line of minor) for (const k of rasterizeRoad({ halfWidth: 0.6, points: line.map(([lo, la]) => geo(lo, la)) })) minorMask[k] = 1;
+  for (const line of STREAM_ROAD_CROSSINGS) for (const k of rasterizeRoad({ halfWidth: 0.6, points: line })) minorMask[k] = 1; // 옮긴 지천을 건너는 실제 다리 자리 (src/data/roadCuts.js)
   const railRes = map.transport?.railReserve || map.railReserve;
   const onKeepWater = (pts, hw) => densify(pts).some(([x, z]) => bandTiles(x, z, hw).some((k) => map.tile[k] === T.WATER && keepAt(k % NX, (k / NX) | 0)));
   // 땅 높이 2호선 정류장 앞뒤 선로 둘레: 잇는 길·연결로를 놓지 않음 (선로가 그 길을 넘으려고 승강장 옆에서 고가로 오르지 않게)
@@ -500,7 +501,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
     const riverEnds = new Set(roads.filter((r) => r.riverside).flatMap((r) => [key(r.points[0]), key(r.points.at(-1))]));
     for (let i = roads.length - 1; i >= 0; i--) {
       const r = roads[i];
-      if (r.kind === 'connector' && /대교 [남북]쪽 끝\)$/.test(r.name) && [r.points[0], r.points.at(-1)].some((p) => riverEnds.has(key(p)))) { report.bridgeJoins?.push(`${r.name}: 강변도로가 이어져 뺌`); roads.splice(i, 1); }
+      if (r.kind === 'connector' && /대교 [남북]쪽 끝\)$/.test(r.name) && [r.points[0], r.points.at(-1)].some((p) => riverEnds.has(key(p))) && !bridgesGap(roads, i)) { report.bridgeJoins?.push(`${r.name}: 강변도로가 이어져 뺌`); roads.splice(i, 1); }
     }
   }
   // 다른 길과 안 만나는 실제 도로 끝이 강변도로 가까이(RIVERSIDE_DEAD_R)에 있으면 곧게 이어 붙임 (강변도로엔 그 자리에 꼭짓점 · 내부순환로가 난지 북쪽에서 끝남)
@@ -527,6 +528,16 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   // 자르고 꺾은 뒤의 끝점으로 번호·이음 이름을 다시
   roads.forEach((r, i) => { r.points = r.points.map(([x, z]) => [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000]); r.id = i; r.from = key(r.points[0]); r.to = key(r.points.at(-1)); });
   return { roads, report };
+}
+
+// 길 i 를 빼면 두 끝이 서로 못 가는지 (길끼리는 같은 꼭짓점으로 이어짐 · 노드 정리에서 갈림길은 꼭짓점이 됨) — 다리 끝 연결로가 유일한 연결이면 남김
+function bridgesGap(roads, i) {
+  const k = ([x, z]) => `${Math.round(x * 1000) / 1000},${Math.round(z * 1000) / 1000}`, par = new Map();
+  const find = (a) => { while (par.get(a) !== a) { par.set(a, par.get(par.get(a))); a = par.get(a); } return a; };
+  const add = (a) => { if (!par.has(a)) par.set(a, a); };
+  roads.forEach((r, j) => { if (j === i) return; const ks = r.points.map(k); ks.forEach(add); for (let n = 1; n < ks.length; n++) par.set(find(ks[n]), find(ks[0])); });
+  const a = k(roads[i].points[0]), b = k(roads[i].points.at(-1));
+  return !par.has(a) || !par.has(b) || find(a) !== find(b);
 }
 
 // 역(2호선 정류장)으로 가는 막다른 진입로를 뺌: 역 출구 가까이(STATION_STUB_R)에서 끝나고 그 끝에 다른 길이 없는 토막은
