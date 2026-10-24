@@ -153,3 +153,13 @@
 /* F1 그랑프리 (iframe, f1/index.html) */
 .rc-f1frame { position: fixed; inset: 0; z-index: 1002; width: 100%; height: 100%; border: 0; background: #0f1a26; }
 .racing-center .rc-link.rc-f1 { border-color: rgba(122, 162, 255, 0.4); background: linear-gradient(90deg, rgba(122, 162, 255, 0.14), transparent 70%); }
+
+/* 모드: 랭크전 크게 (티어 사다리) · 아케이드 · 연습 */
+.racing-center .rc-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.racing-center .rc-modes .rc-ranked { grid-column: 1 / -1; min-height: 110px; padding: 18px 20px; }
+.racing-center .rc-modes .rc-ranked strong { font-size: 20px; }
+.racing-center .rc-ladder { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; }
+.racing-center .rc-ladder i { font-style: normal; padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: #9fb0c0; }
+.racing-center .rc-ladder i.on { background: rgba(255, 90, 95, 0.25); color: #fff; font-weight: 700; }
+.racing-center .rc-ladder b { color: #8b97a5; font-weight: 400; }
+@media (max-width: 600px) { .racing-center .rc-modes { grid-template-columns: 1fr; } }
