@@ -19,7 +19,7 @@ export const HAN_PARKS = Object.freeze([
   { id: 'banpo', name: '반포한강공원', x: 14, z: 92, r: 9, depth: 8, style: 'amphi' },          // 세빛섬 앞 · 반원 계단 광장
   { id: 'jamsil', name: '잠실한강공원', x: 98, z: 81, r: 8, depth: 8, style: 'pool', noBlossom: true }, // 탄천과 잠실대교 남단 사이 (탄천은 공원 서쪽 끝으로 꺾음) · 야외 수영장 · 공원과 둘레에 벚나무 없음 (world.scatter)
   { id: 'ttukseom', name: '뚝섬한강공원', x: 69, z: 28, r: 8, depth: 6, style: 'ttukseom' },   // 성수대교 북단 동쪽 · 서울숲 바로 남쪽 강가 · 음악분수 광장 · 자벌레 전망대
-  { id: 'gwangnaru', name: '광나루한강공원', x: 90, z: 31, r: 8, depth: 8, style: 'lawn' },    // 광진구 강가 (잠실대교 북단 서쪽 · 어린이대공원 남쪽) · 잔디밭과 굽은 산책로
+  { id: 'gwangnaru', name: '광나루한강공원', x: 134, z: 47.5, r: 5.5, taper: 3, depth: 8, style: 'lawn' }, // 강동구 천호동 강가 (천호대교 남단 바로 남쪽 · 다리 끝은 공원 밖이라 고가 없음 · 잠실철교 남단 북쪽 사이 동쪽 강둑) · 잔디밭과 굽은 산책로
 ].map((p) => Object.freeze(p)));
 
 const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };

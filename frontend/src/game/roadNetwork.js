@@ -190,6 +190,30 @@ export function bakeRoads(roads, W, H, P, { margin = 0.6, extraTiles = [], piece
 //  - 세 길 이상이 만나는 앵커 · 두 길이 크게 꺾여 만나는 앵커 (35° 넘게)
 //  - 한 길의 끝이 다른 길 옆구리에 붙는 곳 (T자 길) · 두 길의 몸통이 엇갈리는 곳 (X자 길)
 //  반경 = 만나는 길 중 가장 넓은 반폭 + 여유 (차선이 다른 길 안으로 들어가지 않고 그 앞에서 끊김)
+// T 자 끝 (넓은 길 하나가 좁은 길 둘이 곧게 지나가는 곳에서 끝남 · 성수대교 북단): 넓은 길 그림을 (반폭 차)만큼 덜 그려
+//  둥근 끝이 지나가는 길 바깥으로 불룩 나오지 않게 · 그리기만 (판정 칸·노드는 그대로)
+export function trimTEnds(curves) {
+  const key = ([x, z]) => `${Math.round(x * 1000) / 1000},${Math.round(z * 1000) / 1000}`, at = new Map();
+  for (const r of curves) for (const first of [true, false]) {
+    const pts = r.curve, p = first ? pts[0] : pts[pts.length - 1], q = first ? pts[1] : pts[pts.length - 2], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const k = key(p); if (!at.has(k)) at.set(k, []); at.get(k).push({ r, first, dir: [(q[0] - p[0]) / l, (q[1] - p[1]) / l] });
+  }
+  for (const list of at.values()) {
+    if (list.length !== 3) continue;
+    const big = Math.max(...list.map((e) => e.r.halfWidth)), wide = list.filter((e) => e.r.halfWidth >= big - 0.01), narrow = list.filter((e) => e.r.halfWidth < big - 0.01);
+    if (wide.length !== 1 || narrow.length !== 2 || -(narrow[0].dir[0] * narrow[1].dir[0] + narrow[0].dir[1] * narrow[1].dir[1]) <= 0.7) continue;
+    const { r, first } = wide[0], cut = big - Math.max(...narrow.map((e) => e.r.halfWidth)), pts = r.curve;
+    let rest = cut;
+    while (rest > 0 && pts.length > 2) {
+      const [a, b] = first ? [pts[0], pts[1]] : [pts[pts.length - 1], pts[pts.length - 2]], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l > rest) { const p = [a[0] + ((b[0] - a[0]) * rest) / l, a[1] + ((b[1] - a[1]) * rest) / l]; if (first) { pts[0] = p; r.arc && (r.arc[0] += rest); } else { pts[pts.length - 1] = p; r.arc && (r.arc[r.arc.length - 1] -= rest); } break; }
+      if (first) { pts.shift(); r.arc?.shift(); } else { pts.pop(); r.arc?.pop(); }
+      rest -= l;
+    }
+  }
+  return curves;
+}
+
 export function junctions(roads, pad = 0.35) {
   const ends = new Map(); // 앵커 → [{ road, p, dir }]
   const endOf = (r, first) => {
@@ -205,7 +229,11 @@ export function junctions(roads, pad = 0.35) {
   for (const list of ends.values()) {
     const big = Math.max(...list.map((x) => x.road.halfWidth));
     const [x, z] = list[0].p;
-    if (list.length >= 3) out.push([x, z, big + pad]);
+    // 넓은 길 하나가 좁은 길 둘이 곧게 지나가는 곳에서 끝나는 T 자(성수대교 북단 = 4차선 다리 끝 + 2차선 강변북로): 원을 지나가는 길 폭으로
+    //  (넓은 길 폭의 원이면 지나가는 길 바깥으로 불룩 튀어나옴 · 넓은 길은 지나가는 길 가운데까지 와서 끝남)
+    const narrow = list.filter((e) => e.road.halfWidth < big - 0.01);
+    if (list.length === 3 && narrow.length === 2 && -(narrow[0].dir[0] * narrow[1].dir[0] + narrow[0].dir[1] * narrow[1].dir[1]) > 0.7) out.push([...narrow[0].p, Math.max(...narrow.map((e) => e.road.halfWidth)) + pad]);
+    else if (list.length >= 3) out.push([x, z, big + pad]);
     else if (list.length === 2) {
       const [a, b] = list, cos = -(a.dir[0] * b.dir[0] + a.dir[1] * b.dir[1]); // 이어지는 방향이면 1
       if (cos < Math.cos((35 * Math.PI) / 180)) out.push([x, z, big + pad]);

@@ -91,7 +91,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 난지한강공원을 북쪽으로 넓혀 강변북로를 위쪽 길 자리 하나로 · 월드컵경기장을 공원 북쪽(불광천 동쪽)으로
   //  · 샛강을 남쪽으로 옮겨 여의도를 넓힘 · 은행·노량진수산시장 남쪽으로
   //  · 탄천을 잠실한강공원 서쪽 끝으로 꺾음 · 공원 둘레 벚나무 없음
-  assert.equal(planHash(map.transport), '0e9e270b');
+  //  · 편집샵·서울숲·어린이대공원 입구 연결로 없앰 · 광나루한강공원을 천호동 강가로
+  assert.equal(planHash(map.transport), '44905bb2');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
