@@ -6,7 +6,9 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +40,10 @@ import tools.jackson.databind.json.JsonMapper;
  * <b>LLM 은 행동을 정하지 않는다</b> (D5): 말은 {@link NpcIntent} 가 의도와 제안 버튼으로 바꾸기만 하고, 주민이 움직이는 건
  * 버튼({@link #act})뿐이다. 행동은 몸짓 · 걷기뿐이고 게임 상태(벨 · 아이템 · 퀘스트)는 바꾸지 않는다.
  * 같이 가기 알림은 버튼을 누른 사람에게만 보낸다 (D10) — 다른 화면의 주민은 제자리에 있다. 대사는 섬에 말풍선으로 알린다.
+ *
+ * <p><b>두 모드</b> (설계 6-3, D2): 말마다 정한다. GPU 대화 자리가 있으면 <b>대화 모드</b>(LLM), 붙은 GPU 가 없거나({@code llm.capacity() == 0})
+ * 자리가 꽉 차 줄을 서야 하면 <b>쉬는 모드</b> — 대화를 맺지 않고 미리 써 둔 노트({@link NpcNotes})로 바로 대답한다 (자리 · LLM · 벡터를 안 씀).
+ * 줄에 선 사람도 다음 말에 자리가 나면 대화 모드로 돌아간다. 대답의 {@code mode} 로 화면이 같이 하기 버튼을 숨긴다 (D9).
  */
 @Service
 @EnableConfigurationProperties(NpcProperties.class)
@@ -78,13 +84,37 @@ public class NpcChatService {
      * @param buttons  대화창에 띄울 제안 버튼 (없으면 빈 목록)
      * @param end      작별 인사 → 화면이 대답을 보여 준 뒤 대화창을 닫는다
      * @param speechId 이 대사를 목소리로 받을 id ({@link NpcVoiceService}). 컨트롤러가 붙인다
+     * @param mode     talk(대화 모드, LLM) · rest(쉬는 모드, 노트) — rest 면 화면이 같이 하기 버튼을 숨긴다 (D9)
+     * @param voice    미리 만든 목소리 주소 (쉬는 모드 노트 대답, 설계 6-5). 서비스는 "{code}/{파일 이름}" 을 넣고 컨트롤러가 파일이 있을 때만 주소로 바꾼다
      */
     public record ChatReply(String npcCode, String speech, String emotion, String intent, String place,
-            List<NpcIntent.Button> buttons, boolean end, String speechId) {
+            List<NpcIntent.Button> buttons, boolean end, String speechId, String mode, String voice) {
+        public ChatReply(String npcCode, String speech, String emotion, String intent, String place,
+                List<NpcIntent.Button> buttons, boolean end, String speechId) {
+            this(npcCode, speech, emotion, intent, place, buttons, end, speechId, TALK, null);
+        }
+
         ChatReply withSpeechId(String id) {
-            return new ChatReply(npcCode, speech, emotion, intent, place, buttons, end, id);
+            return new ChatReply(npcCode, speech, emotion, intent, place, buttons, end, id, mode, voice);
+        }
+
+        ChatReply withVoice(String url) {
+            return new ChatReply(npcCode, speech, emotion, intent, place, buttons, end, speechId, mode, url);
+        }
+
+        ChatReply rest(String voiceKey) {
+            return new ChatReply(npcCode, speech, emotion, intent, place, List.of(), end, speechId, REST, voiceKey);
+        }
+
+        boolean resting() {
+            return REST.equals(mode);
         }
     }
+
+    /** 대답 모드 (설계 6-3) */
+    public static final String TALK = "talk", REST = "rest";
+    /** (주민, 플레이어)마다 기억하는 최근 쓴 노트 변형 수 (같은 대답 되풀이 막기) */
+    static final int RECENT = 20;
 
     /** 버튼 행동 요청: action {@link NpcAction} 이름 (go_walk · go_ride · follow · play · go_back · end) · place 명소 id · game 놀이 id · clock 섬 시계 */
     public record ActRequest(String action, String place, String game, String clock) {
@@ -126,6 +156,10 @@ public class NpcChatService {
     private final NpcScene scene = new NpcScene();
     /** "{npc}:{playerId}" → 같이 다니는 중 */
     private final Map<String, Companion> companions = new ConcurrentHashMap<>();
+    /** "{npc}:{playerId}" → 최근 쓴 노트 변형 id (오래된 것부터, {@value #RECENT}개까지). 서버 메모리에만 둔다 */
+    private final Map<String, Deque<String>> recent = new ConcurrentHashMap<>();
+    /** 쉬는 모드에서 노트를 못 찾은 말 (설계 6-4 의 후보 기록: 플레이어 id 없이 말 · 주민만) */
+    private static final Logger restLog = LoggerFactory.getLogger("npc.rest");
     /**
      * 행동 번호. 화면은 같은 행동을 두 번 하지 않으려고 본 번호보다 작거나 같은 행동은 무시한다 (npcWalker).
      * 0 부터 세면 재배포 뒤 번호가 다시 1 부터라 열려 있던 화면이 새 행동을 모두 무시했다 (김싸피가 안 걸어가던 원인) → 시각에서 시작
@@ -162,9 +196,12 @@ public class NpcChatService {
             throw new ApiProblem(429, "RATE_LIMITED", "말을 너무 빨리 걸고 있어요. 잠시 뒤에 다시 해 주세요.",
                     Map.of("retryAfterSeconds", retryAfter));
         }
-        admit(me);
-
         String player = clean(me.nickname());
+        NpcIntent.Result intent = NpcIntent.of(message);
+        if (!talkMode(me)) {
+            return rest(me, npcCode, player, message, intent);
+        }
+
         List<Message> messages = new ArrayList<>();
         messages.add(new Message("system", persona.systemPrompt()));
         // 고정 예시 뒤에 이번 말과 비슷한 모범 대답 (고정 앞부분은 모든 플레이어가 같아서 Ollama 캐시가 그대로 산다)
@@ -189,7 +226,6 @@ public class NpcChatService {
         boolean full = GREETING.matcher(message).find() || SCENE_ASK.matcher(message).find();
         String now = scene.describe(npcCode, req.clock(), stage.population(), clock.instant(), full, me.playerId());
         messages.add(new Message("user", now + " " + NpcPersonas.userLine(player, context(memory, message), message)));
-        NpcIntent.Result intent = NpcIntent.of(message);
 
         // 형식이 틀리거나 한자 · 영어 낱말이 섞이면 한 번만 다시 묻는다. 연결 실패는 다시 묻지 않는다 (대기 시간이 두 배가 됨)
         for (int attempt = 1; ; attempt++) {
@@ -202,8 +238,33 @@ public class NpcChatService {
             }
             try {
                 Said said = parse(npcCode, raw);
-                if (!FOREIGN.matcher(said.speech()).find()) {
+                List<String> blocked = NpcGuard.blocked(message, said.speech());
+                if (!blocked.isEmpty()) {
+                    // 세계관 금칙어 (설계 7-2): 한 번 다시 묻고, 또 걸리면 세계관 노트로 대신한다
+                    log.warn("npc.guard npc={} blocked={} attempt={}", npcCode, blocked, attempt);
+                    if (attempt < MAX_ATTEMPTS) {
+                        continue;
+                    }
+                    NpcNotes.Pick meta = NpcNotes.meta(npcCode, message, recentOf(me, npcCode));
+                    if (meta == null) {
+                        throw unavailable();
+                    }
+                    used(me, npcCode, meta.variant());
+                    said = new Said(meta.reply().text().replace("{name}", player), emotion(meta.reply().emotion()), "");
+                } else if (FOREIGN.matcher(said.speech()).find()) {
+                    log.warn("NPC LLM 대사에 다른 글자가 섞임 npc={} attempt={}", npcCode, attempt);
+                    if (attempt >= MAX_ATTEMPTS) {
+                        throw unavailable();
+                    }
+                    continue;
+                } else {
+                    List<String> recorded = NpcGuard.recorded(said.speech());
+                    if (!recorded.isEmpty()) {
+                        log.info("npc.guard npc={} record={}", npcCode, recorded); // 기록만 등급: 막지 않고 모아 본다
+                    }
                     said = polish(said, message, player);
+                }
+                {
                     ChatReply reply = say(me, npcCode, player, said, intent);
                     if (reply.end()) {
                         seats.release(me.playerId()); // 대화를 맺으면 자리를 다음 사람에게
@@ -216,32 +277,78 @@ public class NpcChatService {
                     }
                     return reply;
                 }
-                log.warn("NPC LLM 대사에 다른 글자가 섞임 npc={} attempt={}", npcCode, attempt);
             } catch (ApiProblem e) {
                 if (attempt >= MAX_ATTEMPTS) {
                     throw e;
                 }
-                continue;
-            }
-            if (attempt >= MAX_ATTEMPTS) {
-                throw unavailable();
             }
         }
     }
 
     /**
-     * 대화 자리 받기 (GPU 가 감당하는 만큼만). 붙어 있는 GPU 가 없거나 모두 버거우면 NPC_RESTING (NPC 는 미리 쓴 대사로 쉰다),
-     * 자리가 꽉 찼으면 NPC_BUSY 와 줄 순서 · 예상 대기 (이미 앉은 사람은 끝까지 대화한다)
+     * 이번 말을 대화 모드로 받을 수 있나 (자리 받기). 붙은 GPU 가 없거나 모두 버거우면(capacity 0) 쉬는 모드,
+     * 자리가 꽉 차 줄을 서야 하면 줄에 세워 두고 이번 말은 쉬는 모드 (예전엔 NPC_RESTING 으로 대화를 맺거나 NPC_BUSY 로 기다리게 했다).
+     * 이미 앉은 사람은 끝까지 대화 모드다 (갑자기 끊지 않게)
      */
-    private void admit(PlayerPrincipal me) {
+    private boolean talkMode(PlayerPrincipal me) {
         int capacity = llm.capacity();
-        if (capacity <= 0) {
-            throw new ApiProblem(503, "NPC_RESTING", "NPC 가 잠깐 쉬는 중이에요.");
+        return capacity > 0 && seats.admit(me.playerId(), capacity).isEmpty();
+    }
+
+    /** 대화창을 열 때 화면이 미리 묻는 모드 (자리를 잡지는 않는다): talk · rest */
+    public String mode(PlayerPrincipal me) {
+        int capacity = llm.capacity();
+        return capacity > 0 && seats.wouldSeat(me.playerId(), capacity) ? TALK : REST;
+    }
+
+    /**
+     * 쉬는 모드 대답 (설계 6-3): 노트에서 규칙으로 고른다. LLM · 벡터 · 대화 자리를 안 쓰고, 기억도 남기지 않는다.
+     * 같이 하기 제안 버튼은 띄우지 않고 (D9), 같이 가자는 말엔 주민다운 미룸 노트({@code topic: resting})로 대답한다.
+     */
+    ChatReply rest(PlayerPrincipal me, String npcCode, String player, String message, NpcIntent.Result intent) {
+        NpcNotes.Pick pick = NpcNotes.pick(npcCode, message, intent, recentOf(me, npcCode));
+        if (pick == null) {
+            throw unavailable();
         }
-        var line = seats.admit(me.playerId(), capacity);
-        if (line.isPresent()) {
-            throw new ApiProblem(429, "NPC_BUSY", "NPC 가 다른 주민과 이야기 중이에요.",
-                    Map.of("position", line.getAsInt(), "etaSeconds", line.getAsInt() * NpcSeats.TURN_SECONDS));
+        used(me, npcCode, pick.variant());
+        if (pick.fallback()) {
+            restLog.info("npc.rest npc={} how=fallback says=\"{}\"", npcCode, message.replace('"', '\''));
+        }
+        String text = pick.reply().text().replace("{name}", player);
+        ChatReply reply = say(me, npcCode, player, new Said(text, emotion(pick.reply().emotion()), ""), intent);
+        if (reply.end()) {
+            seats.release(me.playerId()); // 줄에 서 있었으면 빠진다
+        }
+        String key = NpcNotes.voiceKey(pick.variant(), text);
+        return reply.rest(key == null ? null : npcCode + "/" + key);
+    }
+
+    private static String emotion(String e) {
+        return EMOTIONS.contains(e) ? e : "neutral";
+    }
+
+    private List<String> recentOf(PlayerPrincipal me, String npcCode) {
+        Deque<String> d = recent.get(npcCode + ":" + me.playerId());
+        if (d == null) {
+            return List.of();
+        }
+        synchronized (d) {
+            return List.copyOf(d);
+        }
+    }
+
+    /** 쓴 변형을 최근 목록에 (최근 {@value #RECENT}개) */
+    private void used(PlayerPrincipal me, String npcCode, String variant) {
+        if (recent.size() > 10_000) {
+            recent.clear(); // 오래 켜 둔 서버에서 끝없이 늘지 않게 (되풀이 막기는 잠깐 잊어도 된다)
+        }
+        Deque<String> d = recent.computeIfAbsent(npcCode + ":" + me.playerId(), k -> new ArrayDeque<>());
+        synchronized (d) {
+            d.remove(variant);
+            d.addLast(variant);
+            while (d.size() > RECENT) {
+                d.removeFirst();
+            }
         }
     }
 

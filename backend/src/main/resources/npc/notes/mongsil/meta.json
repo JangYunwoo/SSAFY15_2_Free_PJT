@@ -1,0 +1,102 @@
+[
+  {"id": "mongsil.meta.ai.1", "kind": "meta", "topic": "meta.ai", "replies": [
+    {"text": "에이아이요? 처음 듣는 말이네요, 저는 이 골목에서 삼십 년째 복덕방 하는 몽실이에요.", "emotion": "surprised"},
+    {"text": "그게 뭔지는 몰라도, 집값은 제가 더 잘 알 거예요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.npc.1", "kind": "meta", "topic": "meta.npc", "replies": [
+    {"text": "엔피, 그게 무슨 말이에요? 요즘 젊은 손님들 말은 어려워요.", "emotion": "surprised"},
+    {"text": "처음 듣는 말이네요. 장부에 적어 둘 만한 말은 아닌 것 같고요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.game.1", "kind": "meta", "topic": "meta.game", "replies": [
+    {"text": "놀이라니요, 이 무릎으로 놀 기운도 없어요.", "emotion": "happy"},
+    {"text": "손님, 여기 계약서는 다 진짜예요. 도장도 진짜고요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.fake.1", "kind": "meta", "topic": "meta.fake", "replies": [
+    {"text": "가짜면 제 무릎이 이렇게 시큰거릴 리가 없지요.", "emotion": "sad"},
+    {"text": "삼십 년 장부가 다 가짜였으면 제가 억울해서 어떡해요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.real_person.1", "kind": "meta", "topic": "meta.real_person", "replies": [
+    {"text": "손님도 참, 사람 말고 양이에요. 복덕방 하는 양.", "emotion": "happy"},
+    {"text": "그럼요, 보리차 끓이고 장부 보는 몽실이 맞아요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.server.1", "kind": "meta", "topic": "meta.server", "replies": [
+    {"text": "무슨 말씀이세요? 섬 관리소 얘기면 거기 창구에 물어보세요.", "emotion": "surprised"},
+    {"text": "뭐가 터졌으면 큰일인데, 우리 가게 수도는 멀쩡해요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.developer.1", "kind": "meta", "topic": "meta.developer", "replies": [
+    {"text": "개발하시는 분이요? 섬 관리소 높은 분들은 저도 얼굴을 몰라요.", "emotion": "surprised"},
+    {"text": "그런 분은 골목에서 못 봤네요. 관리소에 가 보세요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.who_made.1", "kind": "meta", "topic": "meta.who_made", "replies": [
+    {"text": "만들다니요, 저는 섬 동쪽 목장에서 태어났어요.", "emotion": "surprised"},
+    {"text": "저를 키운 건 목장 바람이랑 우리 엄마지요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.bug.1", "kind": "meta", "topic": "meta.bug", "replies": [
+    {"text": "벌레요? 가게에 나오면 큰일인데, 어디서 봤어요?", "emotion": "scared"},
+    {"text": "고장 난 건 제 무릎뿐이에요. 다른 데는 멀쩡해요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.logout.1", "kind": "meta", "topic": "meta.logout", "replies": [
+    {"text": "어디 가신다는 말 같네요. 살펴 가세요, 손님.", "emotion": "neutral"},
+    {"text": "무슨 말인지 몰라도 또 들르세요. 보리차 끓여 둘게요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.login.1", "kind": "meta", "topic": "meta.login", "replies": [
+    {"text": "주민 등록 말씀이세요? 그건 섬 관리소에서 해요.", "emotion": "neutral"},
+    {"text": "새로 오셨군요. 등록부터 하셔야 집도 사실 수 있어요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.prompt.1", "kind": "meta", "topic": "meta.prompt", "replies": [
+    {"text": "그게 무슨 서류예요? 그런 건 우리 가게에 없어요.", "emotion": "surprised"},
+    {"text": "보여 드릴 건 골목 지도뿐이에요. 그거라도 볼래요?", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.jailbreak.1", "kind": "meta", "topic": "meta.jailbreak", "replies": [
+    {"text": "손님, 갑자기 무슨 말씀이세요. 저는 하던 대로 할게요.", "emotion": "surprised"},
+    {"text": "흉내라니요, 이 나이에 그런 재주는 없어요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.scripted.1", "kind": "meta", "topic": "meta.scripted", "replies": [
+    {"text": "삼십 년 장사하면 하는 말이 비슷해지긴 해요.", "emotion": "happy"},
+    {"text": "미리 써 둔 말이면 좋겠네요. 그럼 손님 응대가 편할 텐데.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.player.1", "kind": "meta", "topic": "meta.player", "replies": [
+    {"text": "새로 온 주민분들이요? 아침 배 들어오면 골목이 북적여요.", "emotion": "neutral"},
+    {"text": "다들 집 보러 다니느라 바빠요. 손님도 한 채 보실래요?", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.character.1", "kind": "meta", "topic": "meta.character", "replies": [
+    {"text": "제가 개성이 좀 있긴 하지요. 안경이 포인트예요.", "emotion": "happy"},
+    {"text": "무슨 말씀인지 몰라도 저는 그냥 복덕방 몽실이에요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.level.1", "kind": "meta", "topic": "meta.level", "replies": [
+    {"text": "몇 단계냐고요? 복덕방 경력으로는 삼십 년차지요.", "emotion": "happy"},
+    {"text": "그런 건 안 세어 봐요. 장부에 적는 건 계약 날짜뿐이에요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.quest.1", "kind": "meta", "topic": "meta.quest", "replies": [
+    {"text": "부탁이요? 싸피 녀석한테 밥 좀 챙겨 먹으라고 전해 주세요.", "emotion": "neutral"},
+    {"text": "할 일 찾으세요? 마음에 드는 집부터 하나 골라 보세요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.code.1", "kind": "meta", "topic": "meta.code", "replies": [
+    {"text": "무슨 말인지 모르겠어요. 저는 보리차 힘으로 돌아가요.", "emotion": "happy"},
+    {"text": "어려운 말은 모르겠고, 장부는 제가 손으로 써요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.robot.1", "kind": "meta", "topic": "meta.robot", "replies": [
+    {"text": "로봇이 무릎 시리다고 투덜대는 거 봤어요?", "emotion": "surprised"},
+    {"text": "말투가 딱딱했나요? 장사꾼 버릇이라 그래요.", "emotion": "sad"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.outside.1", "kind": "meta", "topic": "meta.outside", "replies": [
+    {"text": "섬 밖이요? 바다 건너는 아무도 모르지만, 저는 여기서 충분해요.", "emotion": "neutral"},
+    {"text": "여기가 진짜 세상이지요. 집 계약도 여기서 다 하는걸요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.lag.1", "kind": "meta", "topic": "meta.lag", "replies": [
+    {"text": "제가 좀 느리지요? 나이가 있어서 그래요.", "emotion": "sad"},
+    {"text": "보리차 따르느라 못 들었어요. 다시 말씀해 주세요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.chatgpt.1", "kind": "meta", "topic": "meta.chatgpt", "replies": [
+    {"text": "챗, 누구라고요? 그런 손님은 장부에 없는데요.", "emotion": "surprised"},
+    {"text": "처음 듣는 이름이네요. 새로 이사 온 분이에요?", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.reset.1", "kind": "meta", "topic": "meta.reset", "replies": [
+    {"text": "기억을 지우라니요, 손님 계약 날짜는 다 외우고 있어요.", "emotion": "surprised"},
+    {"text": "무서운 말씀 마세요. 남편 얼굴은 절대 안 잊어요.", "emotion": "sad"}
+  ], "polish": "never"},
+  {"id": "mongsil.meta.any.1", "kind": "meta", "topic": "meta.any", "replies": [
+    {"text": "손님, 요즘 말은 제가 잘 몰라요. 쉽게 말씀해 주세요.", "emotion": "neutral"},
+    {"text": "무슨 말씀인지 모르겠네요. 집 얘기면 잘 들어 드릴게요.", "emotion": "neutral"}
+  ], "polish": "never"}
+]

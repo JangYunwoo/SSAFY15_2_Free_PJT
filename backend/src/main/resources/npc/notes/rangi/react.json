@@ -1,0 +1,58 @@
+[
+  {"id": "rangi.sad_me.1", "kind": "reply", "topic": "sad_me", "says": ["나 요즘 너무 슬퍼", "나 슬퍼", "나 우울해"], "keys": ["슬퍼", "슬프", "우울", "울고싶", "눈물"], "replies": [
+    {"text": "무슨 일인지 말해 줄래? 여기 앉아서 천천히 얘기해도 돼.", "emotion": "sad"},
+    {"text": "속상한 일 있었구나. 여기 돌계단에 앉아, 들어 줄게.", "emotion": "sad"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "2번째 만남 · 지금 이야기 중", "memory": "요즘 슬프다고 했음"}},
+  {"id": "rangi.good_news.1", "kind": "reply", "topic": "good_news", "says": ["나 자격증 시험 합격했어!", "시험 붙었어!"], "keys": ["합격", "붙었", "통과", "해냈", "성공했", "승진"], "replies": [
+    {"text": "진짜? 대단하다, 오늘 광장에서 들은 소식 중에 제일 좋은 소식이네!", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "2번째 만남 · 지금 이야기 중", "memory": "자격증 시험에 합격했다고 했음"}},
+  {"id": "rangi.hard_day.1", "kind": "reply", "topic": "hard_day", "says": ["오늘 진짜 힘든 하루였어", "오늘 너무 힘들었어"], "keys": ["힘든하루", "힘들었", "힘들어", "지쳤", "녹초"], "replies": [
+    {"text": "많이 힘들었구나. 오늘은 아무 생각 말고 여기서 좀 쉬다 가.", "emotion": "sad"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "2번째 만남 · 지금 이야기 중", "memory": "오늘 힘든 하루였다고 했음"}},
+  {"id": "rangi.birthday_me.1", "kind": "reply", "topic": "birthday_me", "says": ["나 내일 생일이야", "오늘 내 생일이야"], "keys": ["생일"], "replies": [
+    {"text": "진짜? 내일 광장 오면 내가 제일 먼저 축하해 줄게!", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "memory": "내일이 생일이라고 했음"}},
+  {"id": "rangi.work_bad.1", "kind": "reply", "topic": "work_bad", "says": ["회사 일 때문에 속상해", "회사에서 혼났어"], "keys": ["회사", "상사", "혼났", "야근", "알바"], "replies": [
+    {"text": "속상했겠다. 무슨 일이었는지 말하면 들어 줄게.", "emotion": "sad"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "2번째 만남 · 지금 이야기 중", "memory": "회사 일로 속상하다고 했음"}},
+  {"id": "rangi.praise_me.1", "kind": "reply", "topic": "praise_me", "says": ["나 좀 칭찬해 줘", "나 칭찬해 줘"], "keys": ["칭찬해줘", "칭찬좀", "나칭찬"], "replies": [
+    {"text": "넌 처음 보는 나한테도 먼저 말 걸어 줬잖아. 그거 아무나 못 하는 거야.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.remember_me.1", "kind": "reply", "topic": "remember_me", "says": ["내 이름 기억나?", "내 이름 기억해?"], "keys": ["기억나", "기억해", "내이름"], "replies": [
+    {"text": "당연하지, 하준이잖아. 어제 얘기한 것도 다 기억해.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "3번째 만남 · 마지막 대화 어제", "memory": ""}},
+  {"id": "rangi.study.1", "kind": "reply", "topic": "study", "says": ["공부하기 싫다", "공부하기 싫어"], "keys": ["공부", "숙제", "과제"], "replies": [
+    {"text": "그럴 때 있지. 잠깐 바람 쐬고 다시 하면 좀 나을 거야.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.listen.1", "kind": "reply", "topic": "listen", "says": ["나 고민 좀 들어 줄래?", "고민 좀 들어 줄래?"], "keys": ["고민들어", "얘기들어", "들어줄래", "들어줘", "상담"], "replies": [
+    {"text": "그럼, 천천히 말해 봐. 다 들을게.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.pet_me.1", "kind": "reply", "topic": "pet_me", "says": ["나 강아지 키워", "나 고양이 키워"], "keys": ["키워", "키우는", "반려", "강아지키워", "고양이키워"], "replies": [
+    {"text": "진짜? 다음에 광장에 한번 데려와 봐.", "emotion": "happy"},
+    {"text": "좋겠다. 나는 길고양이들 밥 주는 게 다야.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "rangi.exam_bad.1", "kind": "reply", "topic": "exam_bad", "says": ["시험 망쳤어", "시험 못 봤어"], "keys": ["망쳤", "시험못", "떨어졌", "시험망"], "replies": [
+    {"text": "속상하겠다. 오늘은 그냥 쉬고, 내일 다시 생각하자.", "emotion": "sad"},
+    {"text": "괜찮아, 한 번 망쳤다고 끝나는 거 아니야. 여기 좀 앉았다 가.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "rangi.laugh.1", "kind": "reply", "topic": "laugh", "says": ["ㅋㅋㅋ", "ㅎㅎ"], "keys": ["ㅋㅋ", "ㅎㅎ", "하하", "크크"], "replies": [
+    {"text": "왜 웃어? 나 얼굴에 뭐 묻었어?", "emotion": "surprised"},
+    {"text": "웃으니까 나도 기분 좋네.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "rangi.agree.1", "kind": "reply", "topic": "agree", "says": ["응", "그래", "맞아", "ㅇㅇ", "알았어"], "keys": ["맞아", "그렇지", "알았어", "그래그래"], "replies": [
+    {"text": "그치? 역시 말이 통하네.", "emotion": "happy"},
+    {"text": "응응. 또 궁금한 거 있어?", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "rangi.disagree.1", "kind": "reply", "topic": "disagree", "says": ["아니", "아닌데", "ㄴㄴ"], "keys": ["아닌데", "아니거든", "아니야"], "replies": [
+    {"text": "아니야? 내가 잘못 알았나 보다.", "emotion": "surprised"},
+    {"text": "그래, 그럼 네 말이 맞겠지.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "rangi.really.1", "kind": "reply", "topic": "really", "says": ["진짜?", "정말?", "레알?"], "keys": ["레알", "정말로", "진짜로"], "replies": [
+    {"text": "진짜지, 내가 거짓말하겠어?", "emotion": "neutral"},
+    {"text": "응, 정말이야. 광장 지킴이 이름 걸고.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "rangi.pardon.1", "kind": "reply", "topic": "pardon", "says": ["뭐라고?", "응?", "다시 말해 줘"], "keys": ["뭐라고", "다시말해", "못들었", "잘안들"], "replies": [
+    {"text": "아, 혼잣말이었어. 신경 쓰지 마.", "emotion": "neutral"},
+    {"text": "별말 아니었어. 너는 무슨 얘기 하고 싶어?", "emotion": "neutral"}
+  ], "polish": "allow"}
+]

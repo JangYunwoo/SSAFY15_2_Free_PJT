@@ -8,8 +8,10 @@ import { gaEvent, gaOnSuccess } from '../lib/ga.js';
 const npc = (code) => `/npcs/${encodeURIComponent(code)}`;
 
 export const npcApi = {
-  // POST /api/v1/npcs/{code}/chat { message, history, clock } → 200 { npcCode, speech, emotion, intent, place, buttons[], end, speechId }
+  // POST /api/v1/npcs/{code}/chat { message, history, clock } → 200 { npcCode, speech, emotion, intent, place, buttons[], end, speechId, mode, voice }
   //  clock: 섬 시계 "HH:mm" (NPC 가 아침인지 밤인지 알게)
+  //  mode: talk(대화 모드, LLM) · rest(쉬는 모드: GPU 가 꺼졌거나 줄 → 미리 써 둔 노트로 바로 대답, 같이 하기 버튼 숨김)
+  //  voice: 쉬는 모드 대답의 미리 만든 목소리 주소 (없으면 null → 브라우저 목소리)
   //  말로는 주민이 움직이지 않는다: intent(go_with · follow_me · bye · chat …)에 맞는 제안 buttons 만 온다 → 누르면 act
   //  Ollama 가 꺼져 있으면 503 NPC_UNAVAILABLE · 너무 잦으면 429 RATE_LIMITED
   //  모델을 처음 GPU 에 올릴 때는 오래 걸려서 넉넉히 기다림
@@ -21,6 +23,12 @@ export const npcApi = {
   //  대화창 버튼 행동 (go_walk · go_ride · follow · play · go_back · end). ok=false 면 주민이 거절한 것 (speech 가 거절 대사)
   //  walk: npcWalker 가 받는 걷기 (go_to · ride · follow · go_home · end) — 같은 알림이 섬 WebSocket 으로 나에게만도 옴 (seq 로 한 번만)
   act: (code, body) => call('POST', `${npc(code)}/act`, body, undefined, 15000),
+
+  // GET /api/v1/npcs/{code}/mode → 200 { mode: talk | rest }. 대화창을 열 때 같이 하기 버튼을 보일지 (자리는 안 잡음)
+  mode: (code) => call('GET', `${npc(code)}/mode`, null, undefined, 5000),
+
+  // 미리 만든 노트 목소리 (대답의 voice 주소, "/api/v1/npcs/{code}/voice/{파일}") → Blob. 파일이 없으면 404
+  prebaked: (url) => call('GET', String(url).replace(/^\/api\/v1/, ''), null, undefined, 10000, { responseType: 'blob' }),
 
   // DELETE /api/v1/npcs/{code}/seat → 204. 대화창을 닫으면 대화 자리를 다음 사람에게 (안 불러도 1분 뒤 비워짐)
   leave: (code) => call('DELETE', `${npc(code)}/seat`, null, undefined, 5000),

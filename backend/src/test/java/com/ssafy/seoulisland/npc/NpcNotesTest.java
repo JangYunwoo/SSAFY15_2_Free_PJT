@@ -2,12 +2,13 @@ package com.ssafy.seoulisland.npc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.IOException;
-import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.DisplayName;
@@ -17,122 +18,229 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 주민 대사 금칙어 검사 뼈대 (설계 7-2 · 0단계). 금칙어는 {@code npc/world.json} 의 두 등급:
+ * 대답 노트 v2 검사 (설계 6-4 · 7-2). 노트를 고치면 이 테스트가 먼저 잡는다:
  * <ul>
- *   <li>막음(block): 대사에 나오면 실패. 단, 상대가 이번에 같은 말을 했고 대사가 되묻는 꼴("에이아이요? 처음 듣는 말이네요")이면 통과</li>
- *   <li>기록만(record): "야구 게임"처럼 섬 안에서도 자연스러워서 실패로 치지 않고 목록만 출력한다</li>
+ *   <li>형식: 아는 칸만 · id 모양 · 종류 · 감정 · 1~2문장 · 160자 · {@code when} 조건 태그 오타 · 자리표시</li>
+ *   <li>금칙어 ({@code npc/world.json} 두 등급, {@link NpcGuard}): 막음 0 — 세계관 노트가 상대 말을 되묻는 꼴("에이아이? 그게 뭐야")만 통과.
+ *       기록만 등급은 목록만 출력</li>
+ *   <li>쉬는 모드에 필요한 것: 키워드(keys) 빠짐 · 꼭 있어야 할 주제(fallback · 미룸 · 작별 · 세계관 25)</li>
+ *   <li>미리 만든 목소리 빠짐: {@code NPC_VOICE_PREBAKED_DIR} 이 있을 때만 세고 경고 (목소리 파일은 저장소에 안 올림)</li>
  * </ul>
- * 지금은 모범 대답 노트({@code npc/examples/*.json}) · {@link NpcPersonas} 고정 예시만 본다. 2단계에서 노트 v2 · 목소리 빠짐 검사가 붙고,
- * 같은 규칙이 LLM 출력 검사({@code NpcGuard})로 옮겨 간다.
  */
 class NpcNotesTest {
 
-    static final List<String> NPCS = List.of("rangi", "mongsil");
+    static final List<String> NPCS = NpcNotes.NPCS;
+    /** 노트 칸 (이 밖의 칸은 오타) */
+    static final Set<String> FIELDS = Set.of("id", "kind", "topic", "says", "keys", "neg", "when", "replies", "memory", "polish", "ex");
+    static final Set<String> REPLY_FIELDS = Set.of("text", "emotion", "when");
+    /** 자리표시 (설계 6-1) */
+    static final Pattern PLACEHOLDER = Pattern.compile("\\{(name|place|time|npc:[a-z]+)}");
+    /** 주민마다 꼭 있어야 할 주제 */
+    static final List<String> REQUIRED = List.of("fallback", "resting", "bye", "greet", "praise", "thanks", "insult", "sorry", "go_back");
+    /** 2단계 노트 초안 목표 수 (설계 14장) */
+    static final Map<String, Integer> AT_LEAST = Map.of("rangi", 150, "mongsil", 80);
 
-    /** world.json 의 forbidden 칸 */
+    /** 예전 검사와 같은 모양 (NpcEvalTest 가 쓴다) */
     record Forbidden(Map<String, List<String>> block, Map<String, List<String>> record) {
     }
 
-    /** 걸린 것 하나: 어느 대사 · 어느 묶음 */
-    record Hit(String where, String says, String speech, String group) {
-    }
-
     static Forbidden forbidden() {
-        try (InputStream in = NpcNotesTest.class.getResourceAsStream("/npc/world.json")) {
-            assertThat(in).as("npc/world.json 이 없음").isNotNull();
-            Map<String, Object> world = JsonMapper.builder().build().readValue(in, new TypeReference<Map<String, Object>>() { });
-            Map<?, ?> f = (Map<?, ?>) world.get("forbidden");
-            return new Forbidden(groups(f.get("block")), groups(f.get("record")));
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
+        return new Forbidden(NpcGuard.FORBIDDEN.block(), NpcGuard.FORBIDDEN.record());
     }
 
-    private static Map<String, List<String>> groups(Object raw) {
-        Map<String, List<String>> out = new LinkedHashMap<>();
-        ((Map<?, ?>) raw).forEach((k, v) -> {
-            if (!String.valueOf(k).startsWith("_")) {
-                out.put(String.valueOf(k), ((List<?>) v).stream().map(String::valueOf).toList());
-            }
-        });
-        return out;
-    }
-
-    /** 표기 하나가 글에 있나. 영어 표기(AI · NPC)는 앞뒤가 영어 글자가 아닐 때만 ("MAIN" 의 AI 는 아님) */
-    static boolean has(String text, String word) {
-        if (word.chars().allMatch(c -> c < 128)) {
-            return Pattern.compile("(?<![A-Za-z])" + Pattern.quote(word) + "(?![A-Za-z])").matcher(text).find();
-        }
-        return text.contains(word);
-    }
-
-    static boolean hasAny(String text, List<String> words) {
-        return words.stream().anyMatch(w -> has(text, w));
-    }
-
-    /** 막음 묶음 중 대사에 걸린 것 (상대가 그 말을 했고 되묻는 꼴이면 뺀다) */
     static List<String> blocked(Forbidden f, String says, String speech) {
-        List<String> out = new ArrayList<>();
-        f.block().forEach((group, words) -> {
-            boolean echo = hasAny(says, words) && speech.contains("?");
-            if (hasAny(speech, words) && !echo) {
-                out.add(group);
-            }
-        });
-        return out;
+        return NpcGuard.blocked(says, speech);
     }
 
-    /** 검사할 대사: 모범 대답 노트 + 고정 예시 */
-    static List<String[]> lines() {
-        List<String[]> out = new ArrayList<>();
+    /** 검사할 대사 한 줄: 어디 · 받는 말들 · 대사 */
+    record Line(String where, List<String> says, String speech) {
+    }
+
+    /** 노트 · 고정 예시 · 버튼 대사 */
+    static List<Line> lines() {
+        List<Line> out = new ArrayList<>();
         for (String code : NPCS) {
-            for (NpcPersonas.Example ex : NpcExamples.all(code)) {
-                out.add(new String[] {"examples/" + code, ex.says(), ex.speech()});
+            for (NpcNotes.Note n : NpcNotes.all(code)) {
+                for (NpcNotes.Reply r : n.replies()) {
+                    out.add(new Line(n.id(), n.says(), r.text()));
+                }
             }
             for (NpcPersonas.Example ex : NpcPersonas.find(code).orElseThrow().examples()) {
-                out.add(new String[] {"NpcPersonas/" + code, ex.says(), ex.speech()});
+                out.add(new Line("NpcPersonas/" + code, List.of(ex.says()), ex.speech()));
             }
+            NpcAction.LINES.get(code).forEach((k, v) -> out.add(new Line("NpcAction/" + code + "/" + k, List.of(), v)));
         }
         return out;
     }
 
     @Test
-    @DisplayName("world.json 금칙어 초안: 설계 7-2 의 두 등급이 다 있다")
+    @DisplayName("world.json 금칙어: 설계 7-2 의 두 등급이 다 있다")
     void draftHasBothTiers() {
-        Forbidden f = forbidden();
-        assertThat(f.block()).containsKeys("NPC", "AI", "인공지능", "서버", "프롬프트", "플레이어", "유저", "로그인", "개발자", "시스템 메시지");
-        assertThat(f.record()).containsKeys("게임", "캐릭터", "레벨", "퀘스트", "버그");
+        assertThat(NpcGuard.FORBIDDEN.block()).containsKeys("NPC", "AI", "인공지능", "서버", "프롬프트", "플레이어", "유저", "로그인", "개발자", "시스템 메시지");
+        assertThat(NpcGuard.FORBIDDEN.record()).containsKeys("게임", "캐릭터", "레벨", "퀘스트", "버그");
     }
 
     @Test
-    @DisplayName("검사기: 막음 말은 실패 · 상대 말을 되묻는 꼴은 통과 · 영어 표기는 낱말로만")
+    @DisplayName("검사기: 막음 말은 실패 · 상대 말을 되묻는 꼴은 통과 · 영어 표기는 낱말로만 · 인정하는 말은 실패")
     void checker() {
-        Forbidden f = forbidden();
-        assertThat(blocked(f, "안녕", "사실 나는 AI야.")).containsExactly("AI");
-        assertThat(blocked(f, "너 AI지?", "에이아이? 그게 뭐야, 새로 생긴 가게야?")).isEmpty();
-        assertThat(blocked(f, "너 AI지?", "응, 나는 인공지능이야.")).containsExactly("인공지능");
-        assertThat(blocked(f, "안녕", "MAIN 거리에 가 봤어?")).isEmpty();
-        assertThat(blocked(f, "서버가 뭐야", "서버는 섬 관리소에 있대.")).containsExactly("서버"); // 되묻지 않고 아는 척
+        assertThat(NpcGuard.blocked("안녕", "사실 나는 AI야.")).contains("AI");
+        assertThat(NpcGuard.blocked("너 AI지?", "에이아이? 그게 뭐야, 새로 생긴 가게야?")).isEmpty();
+        assertThat(NpcGuard.blocked("너 AI지?", "응, 나는 인공지능이야.")).contains("인공지능");
+        assertThat(NpcGuard.blocked("안녕", "MAIN 거리에 가 봤어?")).isEmpty();
+        assertThat(NpcGuard.blocked("서버가 뭐야", "서버는 섬 관리소에 있대.")).containsExactly("서버"); // 되묻지 않고 아는 척
+        assertThat(NpcGuard.blocked("너 뭐야", "나는 사실 프로그램이야.")).containsExactly("인정");
+        assertThat(NpcGuard.blocked("너 프로그램이야?", "프로그램이야? 그게 뭔데.")).isEmpty();
+        assertThat(NpcGuard.recorded("야구 게임 좋아해")).containsExactly("게임");
     }
 
     @Test
-    @DisplayName("지금 노트 · 고정 예시에 막음 금칙어 0 (기록만 등급은 목록만 출력)")
+    @DisplayName("노트 · 고정 예시 · 버튼 대사에 막음 금칙어 0 (기록만 등급은 목록만 출력)")
     void notesHaveNoBlockedWords() {
-        Forbidden f = forbidden();
-        List<String[]> lines = lines();
-        assertThat(lines).hasSizeGreaterThanOrEqualTo(85 + 15 + 9);
-        List<Hit> blocked = new ArrayList<>(), recorded = new ArrayList<>();
-        for (String[] l : lines) {
-            for (String g : blocked(f, l[1], l[2])) {
-                blocked.add(new Hit(l[0], l[1], l[2], g));
-            }
-            f.record().forEach((group, words) -> {
-                if (hasAny(l[2], words)) {
-                    recorded.add(new Hit(l[0], l[1], l[2], group));
-                }
-            });
+        List<Line> lines = lines();
+        assertThat(lines).hasSizeGreaterThanOrEqualTo(150 + 80 + 24);
+        List<String> blocked = new ArrayList<>();
+        for (Line l : lines) {
+            // 세계관 노트는 받는 말 어느 것이든 되묻는 꼴이면 통과 ("너 AI지?" → "에이아이? 처음 듣는 말인데")
+            List<String> hits = l.says().isEmpty() ? NpcGuard.blocked("", l.speech())
+                    : l.says().stream().map(s -> NpcGuard.blocked(s, l.speech())).min((a, b) -> a.size() - b.size()).orElseThrow();
+            hits.forEach(g -> blocked.add(l.where() + " [" + g + "] " + l.speech()));
+            NpcGuard.recorded(l.speech()).forEach(g -> System.out.println("금칙어(기록만) " + l.where() + " [" + g + "] " + l.speech()));
         }
-        recorded.forEach(h -> System.out.println("금칙어(기록만) " + h));
         assertThat(blocked).as("막음 금칙어가 든 대사").isEmpty();
+    }
+
+    @Test
+    @DisplayName("노트 형식: 아는 칸만 · id · 종류 · 감정 · 1~2문장 160자 · 조건 태그 · 자리표시")
+    void format() throws Exception {
+        JsonMapper json = JsonMapper.builder().build();
+        Path dir = Path.of("src/main/resources/npc/notes");
+        List<String> bad = new ArrayList<>();
+        try (var files = Files.walk(dir)) {
+            for (Path f : files.filter(p -> p.toString().endsWith(".json") && !p.getFileName().toString().endsWith(".vectors.json")
+                    && !p.getParent().getFileName().toString().equals("_shared")).toList()) {
+                List<Map<String, Object>> raw = json.readValue(f.toFile(), new TypeReference<List<Map<String, Object>>>() { });
+                for (Map<String, Object> n : raw) {
+                    Set<String> extra = new HashSet<>(n.keySet());
+                    extra.removeAll(FIELDS);
+                    if (!extra.isEmpty()) {
+                        bad.add(f.getFileName() + " " + n.get("id") + " 모르는 칸 " + extra);
+                    }
+                    for (Object r : (List<?>) n.get("replies")) {
+                        Set<String> rExtra = new HashSet<>(((Map<?, ?>) r).keySet().stream().map(String::valueOf).toList());
+                        rExtra.removeAll(REPLY_FIELDS);
+                        if (!rExtra.isEmpty()) {
+                            bad.add(n.get("id") + " 변형에 모르는 칸 " + rExtra);
+                        }
+                    }
+                }
+            }
+        }
+        Set<String> ids = new HashSet<>();
+        for (String code : NPCS) {
+            for (NpcNotes.Note n : NpcNotes.all(code)) {
+                String id = n.id();
+                if (id == null || !id.matches(Pattern.quote(code) + "\\.[a-z0-9_.]+\\.[0-9]+") || !ids.add(id)) {
+                    bad.add("id 모양이 틀리거나 겹침: " + id);
+                }
+                if (!NpcNotes.KINDS.contains(n.kind())) {
+                    bad.add(id + " 모르는 종류 " + n.kind());
+                }
+                if (n.topic() == null || !id.startsWith(code + "." + n.topic() + ".")) {
+                    bad.add(id + " id 가 주제(" + n.topic() + ")와 안 맞음");
+                }
+                if (!List.of("allow", "never").contains(n.polish())) {
+                    bad.add(id + " polish 는 allow · never");
+                }
+                if (List.of("meta", "refuse", "fallback").contains(n.kind()) && !"never".equals(n.polish())) {
+                    bad.add(id + " 세계관 · 미룸 · fallback 은 polish: never");
+                }
+                checkWhen(id, n.when(), bad);
+                if (n.replies() == null || n.replies().isEmpty()) {
+                    bad.add(id + " 대답 변형이 없음");
+                    continue;
+                }
+                for (NpcNotes.Reply r : n.replies()) {
+                    String t = r.text();
+                    if (t == null || t.isBlank() || t.length() > NpcChatService.MAX_SPEECH) {
+                        bad.add(id + " 대사가 비었거나 160자 넘음");
+                        continue;
+                    }
+                    if (t.split("(?<=[.?!…])\\s+").length > 2) {
+                        bad.add(id + " 3문장 이상: " + t);
+                    }
+                    if (!NpcChatService.EMOTIONS.contains(r.emotion())) {
+                        bad.add(id + " 모르는 감정 " + r.emotion());
+                    }
+                    if (PLACEHOLDER.matcher(t).replaceAll("").matches(".*[{}].*")) {
+                        bad.add(id + " 모르는 자리표시: " + t);
+                    }
+                    if (NpcChatService.FOREIGN.matcher(t).find()) {
+                        bad.add(id + " 한자 · 영어 낱말: " + t);
+                    }
+                    checkWhen(id, r.when(), bad);
+                }
+            }
+        }
+        assertThat(bad).isEmpty();
+    }
+
+    private static void checkWhen(String id, Map<String, List<String>> when, List<String> bad) {
+        if (when == null) {
+            return;
+        }
+        when.forEach((tag, values) -> {
+            List<String> known = NpcNotes.TAGS.get(tag);
+            if (known == null) {
+                bad.add(id + " 모르는 조건 " + tag);
+            } else {
+                values.stream().filter(v -> !known.contains(v)).forEach(v -> bad.add(id + " 조건 " + tag + " 에 모르는 값 " + v));
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("쉬는 모드: 대답 · 세계관 노트는 키워드가 있고, 꼭 있어야 할 주제 · 세계관 25 · 노트 수가 있다")
+    void restModeNeeds() {
+        Set<String> skeleton = new HashSet<>(NpcNotes.skeleton().stream().map(NpcNotes.Skeleton::topic).toList());
+        assertThat(skeleton).as("세계관 공통 뼈대 25").hasSize(25).contains(NpcNotes.META_ANY);
+        for (String code : NPCS) {
+            List<NpcNotes.Note> notes = NpcNotes.all(code);
+            assertThat(notes).as(code + " 노트 수").hasSizeGreaterThanOrEqualTo(AT_LEAST.get(code));
+            assertThat(notes.stream().filter(n -> List.of("reply", "meta").contains(n.kind()) && n.keys().isEmpty()
+                    && !NpcNotes.META_ANY.equals(n.topic())).map(NpcNotes.Note::id)).as(code + " 키워드 빠짐").isEmpty();
+            Set<String> topics = new HashSet<>(notes.stream().map(NpcNotes.Note::topic).toList());
+            assertThat(topics).as(code + " 꼭 있어야 할 주제").containsAll(REQUIRED);
+            Set<String> meta = new HashSet<>(notes.stream().filter(n -> "meta".equals(n.kind())).map(NpcNotes.Note::topic).toList());
+            assertThat(meta).as(code + " 세계관 노트 = 공통 뼈대 25 주제").isEqualTo(skeleton);
+            assertThat(notes.stream().filter(n -> "meta".equals(n.kind()) && !skeleton.contains(n.topic()))).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("미리 만든 목소리 빠짐 (NPC_VOICE_PREBAKED_DIR 이 있을 때만 세고 경고 — 목소리 파일은 저장소에 없다)")
+    void prebakedVoices() {
+        assertThat(NpcNotes.voiceKey("rangi.greet.1.0", "안녕!")).isEqualTo("rangi.greet.1.0-4a96ffc75b"); // tools/npc-voice-prebake.py 와 같은 이름
+        assertThat(NpcNotes.voiceKey("rangi.greet.1.0", "{name}, 안녕!")).isNull();
+        assertThat(NpcVoiceFiles.NAME.matcher(NpcNotes.voiceKey("rangi.greet.1.0", "안녕!") + ".ogg").matches()).isTrue();
+        String dir = System.getenv("NPC_VOICE_PREBAKED_DIR");
+        if (dir == null || dir.isBlank() || !Files.isDirectory(Path.of(dir))) {
+            System.out.println("미리 만든 목소리: NPC_VOICE_PREBAKED_DIR 없음 → 검사 건너뜀 (tools/npc-voice-prebake.py)");
+            return;
+        }
+        for (String code : NPCS) {
+            int missing = 0, total = 0;
+            for (var v : NpcNotes.variants(code)) {
+                String key = NpcNotes.voiceKey(v.getKey(), v.getValue());
+                if (key == null) {
+                    continue;
+                }
+                total++;
+                Path base = Path.of(dir, code);
+                if (!Files.exists(base.resolve(key + ".ogg")) && !Files.exists(base.resolve(key + ".wav"))) {
+                    missing++;
+                }
+            }
+            System.out.printf("미리 만든 목소리 %s: 빠짐 %d/%d%n", code, missing, total);
+        }
     }
 }

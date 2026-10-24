@@ -1,0 +1,8 @@
+[
+  {"id": "mongsil.fallback.1", "kind": "fallback", "topic": "fallback", "replies": [
+    {"text": "아이고, 제가 귀가 어두워서요. 다시 한번 말씀해 주시겠어요?", "emotion": "neutral"},
+    {"text": "그건 제가 잘 모르는 얘기네요. 집 얘기라면 자신 있는데요.", "emotion": "neutral"},
+    {"text": "보리차 따르느라 못 들었네요. 다시 말씀해 주세요.", "emotion": "neutral"},
+    {"text": "음, 무슨 말씀인지 잘 모르겠어요. 천천히 다시 해 볼래요?", "emotion": "neutral"}
+  ], "polish": "never"}
+]

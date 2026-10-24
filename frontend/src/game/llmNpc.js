@@ -50,6 +50,8 @@ export const NPC_ROW = [
   { action: 'games', label: '같이 놀자 ▸' },
   { action: 'end', label: '잘 있어' },
 ];
+// 모드별 버튼 줄 (D9): 대화 모드(talk)만 같이 하기 버튼, 쉬는 모드(rest)나 아직 모르면 [잘 있어]만
+export const npcRow = (mode) => (mode === 'talk' ? NPC_ROW : NPC_ROW.filter((b) => b.action === 'end'));
 // [같이 가자 ▸] 목록: 서버 NpcPersonas.PLACES 와 같은 명소 id (이름은 지도 명소에서)
 export const NPC_PLACES = ['gyeongbok', 'sungnyemun', 'myeongdong', 'dongnimmun', 'bugak', 'heunginjimun', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
 // [같이 놀자 ▸] 목록: 서버 NpcIntent.GAMES 와 같은 놀이 id
@@ -111,12 +113,17 @@ export class NpcTalk {
     this.busy = false;
     this.miss = 0;
     this.turns = 0; // 이번 대화창에서 한 말 수 (GA4 npc_turn · 대화 한 번에 몇 마디)
+    this.mode = null; // talk(대화 모드) · rest(쉬는 모드) · null(아직 모름 → 같이 하기 버튼 숨김)
   }
 
-  // 대화창을 열 때마다: 말 수를 다시 센다 (지난 대화 줄은 그대로 들고 있음)
-  begin() { this.turns = 0; }
+  // 대화창을 열 때마다: 말 수를 다시 세고, 지금 모드를 물어 둔다 (지난 대화 줄은 그대로 들고 있음). 모드를 알면 onMode
+  begin(onMode) {
+    this.turns = 0;
+    if (!this.member()) { this.mode = 'rest'; return; }
+    npcApi.mode(this.def.code).then((r) => { this.mode = r?.mode === 'talk' ? 'talk' : 'rest'; onMode?.(); }, () => { this.mode = 'rest'; onMode?.(); });
+  }
 
-  // GA4 npc_turn: 말 한 번마다. mode llm(대화 모드) · resting(쉼) · busy(줄) · limited(말 수 제한) · fallback(고정 대사) · action 칸은 의도
+  // GA4 npc_turn: 말 한 번마다. mode llm(대화 모드) · notes(쉬는 모드, 노트) · limited(말 수 제한) · fallback(고정 대사) · action 칸은 의도
   track(mode, action) {
     this.turns++;
     gaEvent('npc_turn', { npc_code: this.def.code, mode, turn: this.turns, action: action || 'none' });
@@ -133,11 +140,12 @@ export class NpcTalk {
       const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY), clock);
       this.history.push({ who: 'player', text: message }, { who: 'npc', text: r.speech });
       this.history = this.history.slice(-HISTORY);
-      this.track('llm', r.intent);
+      this.mode = r.mode === 'rest' ? 'rest' : 'talk'; // 대화 중에 모드가 바뀌면 다음 버튼 줄부터 바뀜
+      this.track(r.mode === 'rest' ? 'notes' : 'llm', r.intent);
       return r;
     } catch (e) {
       if (e?.code === 'RATE_LIMITED') { this.track('limited'); return { speech: this.def.busy, emotion: 'sad' }; }
-      // 자리가 꽉 참 → 줄 순서 (다시 말 걸면 순서대로 들어감) · GPU 가 버거워 쉼 → 대화를 맺음
+      // (예전 서버) 자리가 꽉 참 → 줄 순서 · GPU 가 버거워 쉼 → 대화를 맺음. 지금 서버는 둘 다 쉬는 모드로 대답한다
       if (e?.code === 'NPC_BUSY') { this.track('busy'); return { speech: this.def.queue(e.details?.position ?? 1), emotion: 'neutral' }; }
       if (e?.code === 'NPC_RESTING') { this.track('resting', 'bye'); return { speech: this.def.resting, emotion: 'neutral', end: true }; }
       if (e?.code !== 'NPC_UNAVAILABLE' && e?.code !== 'NPC_DISABLED') console.warn('NPC 대화 실패', e?.code || e);

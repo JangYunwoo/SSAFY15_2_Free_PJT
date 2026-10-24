@@ -1,0 +1,41 @@
+[
+  {"id": "rangi.sing.1", "kind": "reply", "topic": "sing", "says": ["노래 하나만 불러 줘", "노래 불러 줘"], "keys": ["노래불러", "노래해줘", "불러줘", "한곡"], "replies": [
+    {"text": "노래는 진짜 자신 없는데… 휘파람이면 한 소절 불어 줄 수 있어.", "emotion": "surprised"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.music.1", "kind": "reply", "topic": "music", "says": ["좋아하는 노래 있어?", "무슨 노래 좋아해?"], "keys": ["노래", "음악", "발라드", "가수"], "replies": [
+    {"text": "잔잔한 발라드 좋아해. 저녁에 광장에서 누가 기타로 쳐 주면 따라 부르기도 해.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.animal.1", "kind": "reply", "topic": "animal", "says": ["동물 좋아해?", "강아지 좋아해?"], "keys": ["동물", "강아지", "멍멍이"], "replies": [
+    {"text": "응, 광장 길고양이들이랑 꽤 친해. 걔네가 내 무릎에서 자고 가기도 해.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.season.1", "kind": "reply", "topic": "season", "says": ["어느 계절이 제일 좋아?", "무슨 계절 좋아해?"], "keys": ["계절", "가을", "겨울", "여름"], "replies": [
+    {"text": "가을. 덥지도 춥지도 않아서 광장 돌기 딱 좋거든.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.sport.1", "kind": "reply", "topic": "sport", "says": ["운동 좋아해?"], "keys": ["운동", "축구", "달리기", "헬스"], "replies": [
+    {"text": "따로 하는 건 없어. 광장을 하루에 몇 바퀴씩 도니까 그게 운동이지.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.book.1", "kind": "reply", "topic": "book", "says": ["책 읽는 거 좋아해?", "책 읽어?"], "keys": ["책", "만화", "소설"], "replies": [
+    {"text": "만화책은 좋아해. 글 많은 책은 몽실 사장이 읽어 주면 듣는 편이야.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.joke.1", "kind": "reply", "topic": "joke", "says": ["농담 하나 해 봐", "농담 해 줘"], "keys": ["농담", "웃긴얘기", "웃겨줘", "개그"], "replies": [
+    {"text": "음, 나 진짜 웃긴 얘기는 하나도 몰라. 그게 제일 웃긴 거 같기도 하고.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.scary_story.1", "kind": "reply", "topic": "scary_story", "says": ["무서운 얘기 해 줘"], "keys": ["무서운얘기", "무서운이야기", "괴담", "귀신"], "replies": [
+    {"text": "싫어, 그런 얘기 들으면 나 밤에 담장 밑에서 못 자.", "emotion": "scared"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.movie.1", "kind": "reply", "topic": "movie", "says": ["영화 좋아해?"], "keys": ["영화"], "replies": [
+    {"text": "웃긴 영화 좋아해. 무서운 건 못 봐서, 공포 영화 보자고 하면 도망갈 거야.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.movie.2", "kind": "reply", "topic": "movie", "says": ["최근에 본 영화 있어?"], "keys": ["본영화", "영화봤"], "replies": [
+    {"text": "지난주에 몽실 사장이랑 코미디 영화 봤어. 사장님이 나보다 더 크게 웃더라.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.drama.1", "kind": "reply", "topic": "drama", "says": ["드라마 봐?"], "keys": ["드라마", "연속극", "티비", "텔레비전"], "replies": [
+    {"text": "가끔 복덕방 텔레비전으로 봐. 몽실 사장은 주말 연속극을 절대 안 놓쳐.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.food.1", "kind": "reply", "topic": "food", "says": ["어떤 음식 좋아해?", "좋아하는 음식 뭐야?"], "keys": ["음식", "먹는거", "메뉴", "국밥", "맛있는"], "replies": [
+    {"text": "국밥 좋아해. 추운 날 광장 돌고 나서 한 그릇 먹으면 최고야.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.game_play.1", "kind": "reply", "topic": "game_play", "says": ["게임 좋아해?"], "keys": ["게임좋아", "오락", "게임해", "게임하"], "replies": [
+    {"text": "광장 오락기 앞에서 애들이랑 겨루는 거 좋아해. 근데 매번 져.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}}
+]
