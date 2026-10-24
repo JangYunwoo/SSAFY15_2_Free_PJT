@@ -1,165 +1,234 @@
-/* 레이싱 센터 메뉴 (F1 레포 style.css 의 .menu · .menu-card · .menu-start 를 옮겨 .racing-center 안으로 한정). */
+/* 레이싱 센터 메뉴: 두근두근 서울섬 × F1 콜라보.
+   섬(styles/style.css)의 크림 패널 · 갈색 글씨 · Jua · 부드러운 그림자에 F1 의 빨강 · 체커기 · 속도선을 얹는다.
+   섬 CSS 와 안 섞이게 모든 규칙을 .racing-center 안으로 한정. */
 .racing-root.racing-center {
+  --rc-sky: #bfe6f7; --rc-sky2: #e3f4fb; --rc-dusk: #ffe2cf; --rc-sea: #36b2e0; --rc-sea2: #7fd0ee; --rc-hill: #7fcb98; --rc-hill2: #5fae7a;
+  --rc-panel: #fffaea; --rc-panel2: #fff3d6; --rc-ink: #6b4f2e; --rc-sub: #8a6b45; --rc-line: rgba(107, 79, 46, 0.22);
+  --rc-red: #e8323c; --rc-red2: #c4202a; --rc-orange: #f2a73b; --rc-pink: #ff8fa3; --rc-gold: #f2c14e;
+  --rc-shadow: 0 2px 4px rgba(107, 79, 46, 0.12), 0 10px 24px rgba(107, 79, 46, 0.14);
+  --rc-shadow-lg: 0 4px 10px rgba(107, 79, 46, 0.14), 0 16px 36px rgba(107, 79, 46, 0.18);
+  --rc-check: repeating-conic-gradient(#3a3150 0 25%, #fff 0 50%) 0 0 / 12px 12px;
+
   position: fixed; inset: 0; z-index: 1001; /* 결과 패널은 달리는 세션 화면 위에 · 섬 HUD 위에 */
-  display: grid; place-items: safe center; overflow-y: auto; padding: 32px 16px;
-  color: #e6edf3; background: linear-gradient(160deg, #0f1a26, #1d3247 60%, #2a1a26);
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; line-height: 1.45;
+  display: grid; place-items: safe center; overflow-y: auto; padding: 44px 16px 32px;
+  color: var(--rc-ink); font-family: 'Jua', system-ui, sans-serif; line-height: 1.45;
+  background: linear-gradient(180deg, var(--rc-sky) 0%, var(--rc-sky2) 48%, var(--rc-dusk) 100%);
 }
 .racing-root.racing-center[hidden] { display: none; }
-.racing-root.racing-center[data-screen='result'] { background: rgba(10, 14, 20, 0.72); }
-.racing-center .rc-panel { width: min(860px, 100%); }
+/* 결과: 달리는 화면 위에 반투명 */
+.racing-root.racing-center[data-screen='result'] { background: rgba(58, 49, 80, 0.45); }
+.racing-root.racing-center[data-screen='result']::before, .racing-root.racing-center[data-screen='result']::after { display: none; }
+
+/* 배경 무대: 위 체커기 줄 · 아래 바다와 섬 언덕 (그림 파일 없이 그라디언트로) */
+.racing-root.racing-center::before {
+  content: ''; position: fixed; left: 0; right: 0; top: 0; height: 12px; z-index: 0; pointer-events: none;
+  background: var(--rc-check); opacity: 0.85;
+}
+.racing-root.racing-center::after {
+  content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: 22vh; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(60% 70% at 12% 100%, var(--rc-hill) 0 58%, transparent 59%),
+    radial-gradient(40% 55% at 30% 100%, var(--rc-hill2) 0 50%, transparent 51%),
+    radial-gradient(45% 60% at 92% 100%, var(--rc-hill) 0 52%, transparent 53%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.5) 0 18px, transparent 18px 44px) 0 38% / 100% 3px no-repeat,
+    linear-gradient(180deg, transparent 0 30%, var(--rc-sea2) 30%, var(--rc-sea) 100%);
+}
+
+.racing-center .rc-view { position: relative; z-index: 1; width: 100%; display: grid; place-items: safe center; }
+.racing-center .rc-panel {
+  width: min(860px, 100%); padding: 22px 26px 26px; border-radius: 28px;
+  background: var(--rc-panel); box-shadow: var(--rc-shadow-lg); border: 1.5px solid var(--rc-line);
+}
+/* 홈은 패널 없이 무대 위에 타일을 띄움 */
+.racing-root.racing-center[data-screen='home'] .rc-panel { width: min(1040px, 100%); padding: 0; background: none; box-shadow: none; border: 0; }
 .racing-center .rc-head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
-.racing-center h1 { margin: 0; font-size: 28px; letter-spacing: 0.5px; color: #fff; }
-.racing-center h2 { margin: 22px 0 10px; font-size: 14px; color: #8b97a5; font-weight: 600; }
-.racing-center .rc-lead { color: #9fb0c0; margin: 4px 0 18px; }
-.racing-center .rc-note { font-size: 12px; color: #9fb0c0; }
+.racing-center h1 { margin: 0; font-size: 30px; font-weight: 400; letter-spacing: 0.5px; color: var(--rc-ink); }
+.racing-root.racing-center[data-screen='home'] h1 { color: #fff; font-size: 36px; text-shadow: 0 3px 0 var(--rc-ink), 0 6px 14px rgba(107, 79, 46, 0.3); }
+.racing-center h2 { margin: 22px 0 10px; font-size: 15px; font-weight: 400; color: var(--rc-sub); display: flex; align-items: center; gap: 8px; }
+.racing-center h2::before { content: ''; width: 14px; height: 14px; border-radius: 3px; background: var(--rc-check); background-size: 7px 7px; }
+.racing-center .rc-lead { color: var(--rc-sub); margin: 4px 0 18px; font-size: 16px; }
+.racing-center .rc-note { font-size: 13px; color: var(--rc-sub); }
 .racing-center .rc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .racing-center button { font: inherit; color: inherit; }
-.racing-center button:focus-visible, .racing-center input:focus-visible { outline: 2px solid #ffd23f; outline-offset: 2px; }
+.racing-center button:focus-visible, .racing-center input:focus-visible { outline: 3px solid var(--rc-orange); outline-offset: 2px; }
+
+/* 콜라보 로고 (홈) */
+.racing-center .rc-collab {
+  display: inline-flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 6px 16px 6px 14px; border-radius: 999px;
+  background: var(--rc-panel); box-shadow: var(--rc-shadow); font-size: 15px; color: var(--rc-sub);
+}
+.racing-center .rc-collab em { font-style: normal; color: var(--rc-pink); }
+.racing-center .rc-collab i { font-style: normal; color: var(--rc-pink); animation: rc-heart 1.1s ease-in-out infinite; }
+.racing-center .rc-collab b { font-weight: 400; color: var(--rc-sub); }
+.racing-center .rc-collab strong {
+  font-weight: 400; color: #fff; padding: 2px 10px; border-radius: 6px; letter-spacing: 0.06em; font-style: italic;
+  background: linear-gradient(90deg, var(--rc-red), var(--rc-red2));
+}
+.racing-root.racing-center[data-screen='home'] .rc-lead { color: var(--rc-ink); }
+@keyframes rc-heart { 50% { transform: scale(1.25); } }
+
+/* 카드 · 칩 · 버튼 */
 .racing-center .rc-card {
-  text-align: left; padding: 14px 16px; border-radius: 12px; cursor: pointer; min-height: 76px;
-  background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; gap: 6px;
+  text-align: left; padding: 14px 16px; border-radius: 18px; cursor: pointer; min-height: 76px;
+  background: #fff; border: 2px solid var(--rc-line); display: flex; flex-direction: column; gap: 6px;
+  box-shadow: 0 1px 2px rgba(107, 79, 46, 0.1), 0 3px 8px rgba(107, 79, 46, 0.08);
   transition: background 0.12s, border-color 0.12s, transform 0.12s;
 }
-.racing-center .rc-card:not(.disabled):hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.22); transform: translateY(-1px); }
-.racing-center .rc-card.selected { border-color: #ff5a5f; background: rgba(255, 90, 95, 0.15); }
-.racing-center .rc-card.disabled { opacity: 0.45; cursor: default; }
-.racing-center .rc-card strong { font-size: 16px; color: #fff; display: flex; align-items: center; gap: 8px; }
-.racing-center .rc-card span { font-size: 12px; color: #9fb0c0; }
-.racing-center .rc-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.racing-center .rc-card:not(.disabled):hover { border-color: var(--rc-orange); transform: translateY(-2px); }
+.racing-center .rc-card.selected { border-color: var(--rc-red); background: #fff0ee; }
+.racing-center .rc-card.disabled { opacity: 0.5; cursor: default; }
+.racing-center .rc-card strong { font-size: 17px; font-weight: 400; color: var(--rc-ink); display: flex; align-items: center; gap: 8px; }
+.racing-center .rc-card span { font-size: 13px; color: var(--rc-sub); }
+.racing-center .rc-swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
 .racing-center .rc-chip .rc-swatch { margin-right: 6px; vertical-align: -1px; }
 .racing-center .rc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.racing-center .rc-chip { padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06); cursor: pointer; }
-.racing-center .rc-chip.on { border-color: #ff5a5f; background: rgba(255, 90, 95, 0.2); }
+.racing-center .rc-chip { padding: 8px 16px; border-radius: 999px; border: 1.5px solid var(--rc-line); background: #fff; cursor: pointer; }
+.racing-center .rc-chip:hover { border-color: var(--rc-orange); }
+.racing-center .rc-chip.on { border-color: var(--rc-red); background: var(--rc-red); color: #fff; }
 .racing-center .rc-start {
-  margin-top: 24px; width: 100%; padding: 14px; font-size: 18px; font-weight: 700;
-  border: 0; border-radius: 10px; cursor: pointer; background: #ff5a5f; color: #fff;
+  position: relative; overflow: hidden; margin-top: 24px; width: 100%; padding: 15px; font-size: 20px;
+  border: 0; border-radius: 18px; cursor: pointer; color: #fff;
+  background: linear-gradient(90deg, var(--rc-red), var(--rc-red2)); box-shadow: 0 4px 0 #9c1820, var(--rc-shadow);
+  transition: transform 0.1s, box-shadow 0.1s;
 }
-.racing-center .rc-start small { font-weight: 400; opacity: 0.8; font-size: 12px; }
-.racing-center .rc-secondary { margin-top: 24px; padding: 14px 20px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.3); background: transparent; cursor: pointer; }
+/* 오른쪽 끝 체커기 */
+.racing-center .rc-start::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 48px; background: var(--rc-check); opacity: 0.25; }
+.racing-center .rc-start:hover { transform: translateY(-1px); }
+.racing-center .rc-start:active { transform: translateY(3px); box-shadow: 0 1px 0 #9c1820; }
+.racing-center .rc-start small { opacity: 0.8; font-size: 12px; }
+.racing-center .rc-start[disabled] { opacity: 0.45; cursor: not-allowed; }
+.racing-center .rc-secondary { margin-top: 24px; padding: 14px 20px; border-radius: 18px; border: 1.5px solid var(--rc-line); background: #fff; cursor: pointer; }
+.racing-center .rc-secondary:hover { border-color: var(--rc-orange); }
 .racing-center .rc-actions { display: flex; gap: 10px; }
 .racing-center .rc-actions .rc-start { flex: 1; }
-.racing-center .rc-back { padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.25); background: transparent; cursor: pointer; white-space: nowrap; }
-.racing-center .rc-back:hover { background: rgba(255, 255, 255, 0.1); }
+.racing-center .rc-back { padding: 7px 14px; border-radius: 999px; border: 1.5px solid var(--rc-line); background: var(--rc-panel); cursor: pointer; white-space: nowrap; box-shadow: 0 1px 3px rgba(107, 79, 46, 0.12); }
+.racing-center .rc-back:hover { border-color: var(--rc-orange); }
 .racing-center .rc-back small { opacity: 0.6; font-size: 11px; }
 .racing-center .rc-loading { font-size: 18px; text-align: center; padding: 40px 0; }
-.racing-center .rc-loading.error { color: #ff8a80; white-space: pre-wrap; }
-.racing-center .rc-place { font-size: 32px; font-weight: 800; margin: 6px 0 12px; }
+.racing-center .rc-loading.error { color: var(--rc-red2); white-space: pre-wrap; }
+.racing-center .rc-place { font-size: 36px; margin: 6px 0 12px; color: var(--rc-red); }
 .racing-center .rc-standings { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
-.racing-center .rc-standings li { display: flex; gap: 10px; padding: 6px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.05); }
-.racing-center .rc-standings li.me { background: rgba(255, 210, 63, 0.2); }
-.racing-center .rc-standings li span { margin-left: auto; font-variant-numeric: tabular-nums; color: #cfd8e3; }
+.racing-center .rc-standings li { display: flex; gap: 10px; padding: 7px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--rc-line); }
+.racing-center .rc-standings li b { font-weight: 400; color: var(--rc-red); min-width: 18px; }
+.racing-center .rc-standings li.me { background: #fff3c4; border-color: var(--rc-gold); }
+.racing-center .rc-standings li span { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--rc-sub); }
 /* 센터가 결과를 보여 주므로 세션 HUD 의 결과 상자는 숨김 */
 .racing-root.in-center .results { display: none !important; }
 @media (max-width: 600px) {
-  .racing-center h1 { font-size: 22px; }
+  .racing-center h1 { font-size: 24px; }
+  .racing-center .rc-panel { padding: 18px 16px 20px; border-radius: 22px; }
   .racing-center .rc-grid { grid-template-columns: 1fr 1fr; }
 }
-/* 차고 (2b): 스탯 막대 */
+
+/* 차고: 스탯 막대 */
 .racing-center .rc-stat { display: grid; grid-template-columns: 72px auto 1fr auto 32px; align-items: center; gap: 8px; margin: 6px 0; }
 .racing-center .rc-stat .rc-chip { padding: 4px 12px; }
 .racing-center .rc-stat .rc-chip[disabled] { opacity: 0.35; cursor: default; }
-.racing-center .rc-stat strong { text-align: right; font-variant-numeric: tabular-nums; }
-.racing-center .rc-bar { display: block; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
-.racing-center .rc-bar b { display: block; height: 100%; background: linear-gradient(90deg, #ff5a5f, #ffd23f); }
+.racing-center .rc-stat strong { font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
+.racing-center .rc-bar { display: block; height: 10px; border-radius: 5px; background: rgba(107, 79, 46, 0.12); overflow: hidden; }
+.racing-center .rc-bar b { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, var(--rc-orange), var(--rc-red)); }
 .racing-center .rc-note .rc-chip { margin-left: 6px; padding: 4px 10px; font-size: 12px; }
-.racing-center .rc-seed { width: 140px; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
+.racing-center .rc-seed, .racing-center .rc-code {
+  width: 140px; padding: 8px 12px; border-radius: 999px; border: 1.5px solid var(--rc-line); background: #fff; color: inherit; font: inherit; font-variant-numeric: tabular-nums;
+}
+.racing-center .rc-code { letter-spacing: 0.15em; text-transform: uppercase; }
 
-/* 랭크 (4b): 홈 티어 · RP 줄 */
-.racing-center .rc-rank { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; padding: 10px 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); }
+/* 랭크: 티어 · RP 줄 */
+.racing-center .rc-rank { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--rc-panel2); }
 .racing-center .rc-rank .rc-bar { flex: 1 1 120px; min-width: 120px; }
-.racing-center .rc-rank strong { color: #fff; white-space: nowrap; }
-.racing-center .rc-rank span { font-size: 12px; color: #9fb0c0; }
+.racing-center .rc-rank strong { font-weight: 400; color: var(--rc-ink); white-space: nowrap; }
+.racing-center .rc-rank span { font-size: 12px; color: var(--rc-sub); }
 
-/* 멀티 (5단계): 방 코드 입력 */
-.racing-center .rc-code { width: 140px; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; letter-spacing: 0.15em; text-transform: uppercase; }
-.racing-center .rc-start[disabled] { opacity: 0.45; cursor: not-allowed; }
-
-/* 홈: 왼쪽 달리기 · 오른쪽 랭킹 · 차고 · 왼쪽 아래 보상함 (카드 다섯 개를 같은 모양으로 늘어놓지 않음) */
-.racing-root.racing-center[data-screen='home'] .rc-panel { width: min(1040px, 100%); }
+/* 홈: 왼쪽 달리기 · 오른쪽 랭킹 · 차고 · 왼쪽 아래 보상함 */
 .racing-center .rc-home { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-areas: 'play side' 'gift side'; gap: 16px 28px; align-items: start; }
 .racing-center .rc-play { grid-area: play; display: flex; flex-direction: column; gap: 12px; }
 .racing-center .rc-primary {
-  display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px 12px; text-align: left; cursor: pointer;
-  padding: 22px 24px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #ff5a5f, #e8434c 60%, #c9364a); color: #fff;
-  box-shadow: 0 10px 30px rgba(255, 90, 95, 0.25); transition: transform 0.12s, box-shadow 0.12s;
+  position: relative; overflow: hidden; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px 12px; text-align: left; cursor: pointer;
+  padding: 24px 26px; border: 0; border-radius: 26px; color: #fff;
+  background:
+    repeating-linear-gradient(105deg, transparent 0 46px, rgba(255, 255, 255, 0.1) 46px 54px),
+    linear-gradient(120deg, var(--rc-red) 0%, var(--rc-red2) 70%);
+  box-shadow: 0 5px 0 #9c1820, var(--rc-shadow-lg); transition: transform 0.12s, box-shadow 0.12s;
 }
-.racing-center .rc-primary:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(255, 90, 95, 0.35); }
-.racing-center .rc-primary b { grid-column: 1; font-size: 26px; }
-.racing-center .rc-primary span { grid-column: 1; font-size: 14px; opacity: 0.9; }
-.racing-center .rc-primary small { grid-column: 2; grid-row: 1 / 3; align-self: center; font-size: 28px; opacity: 0.85; }
-.racing-center .rc-links { display: flex; flex-direction: column; gap: 6px; }
+/* 오른쪽 체커기 띠 */
+.racing-center .rc-primary::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 64px; background: var(--rc-check); background-size: 14px 14px; opacity: 0.22; }
+.racing-center .rc-primary:hover { transform: translateY(-2px); }
+.racing-center .rc-primary:active { transform: translateY(3px); box-shadow: 0 2px 0 #9c1820, var(--rc-shadow); }
+.racing-center .rc-primary b { grid-column: 1; font-size: 30px; font-weight: 400; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.18); }
+.racing-center .rc-primary span { grid-column: 1; font-size: 15px; opacity: 0.95; }
+.racing-center .rc-primary small { position: relative; z-index: 1; grid-column: 2; grid-row: 1 / 3; align-self: center; font-size: 30px; }
+.racing-center .rc-links { display: flex; flex-direction: column; gap: 8px; }
 .racing-center .rc-link {
-  display: flex; align-items: baseline; gap: 10px; text-align: left; cursor: pointer; padding: 12px 14px; border-radius: 10px;
-  background: transparent; border: 1px solid rgba(255, 255, 255, 0.12); font-size: 16px; font-weight: 600;
+  display: flex; align-items: baseline; gap: 10px; text-align: left; cursor: pointer; padding: 13px 16px; border-radius: 18px;
+  background: var(--rc-panel); border: 1.5px solid var(--rc-line); font-size: 17px; box-shadow: var(--rc-shadow);
 }
-.racing-center .rc-link small { flex: 1; font-size: 12px; font-weight: 400; color: #9fb0c0; }
-.racing-center .rc-link:not([disabled]):hover { background: rgba(255, 255, 255, 0.08); }
-.racing-center .rc-link[disabled], .racing-center .rc-tile[disabled], .racing-center .rc-gift[disabled] { opacity: 0.45; cursor: default; }
+.racing-center .rc-link small { flex: 1; font-size: 13px; color: var(--rc-sub); }
+.racing-center .rc-link:not([disabled]):hover { border-color: var(--rc-orange); }
+.racing-center .rc-link[disabled], .racing-center .rc-tile[disabled], .racing-center .rc-gift[disabled] { opacity: 0.6; cursor: default; }
 .racing-center .rc-side { grid-area: side; display: flex; flex-direction: column; gap: 14px; }
 .racing-center .rc-tile {
-  display: flex; flex-direction: column; gap: 6px; text-align: left; cursor: pointer; padding: 16px 18px; border-radius: 14px;
-  background: rgba(10, 16, 24, 0.55); border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(6px);
+  display: flex; flex-direction: column; gap: 6px; text-align: left; cursor: pointer; padding: 16px 18px; border-radius: 24px;
+  background: var(--rc-panel); border: 1.5px solid var(--rc-line); box-shadow: var(--rc-shadow-lg);
 }
-.racing-center .rc-tile:not([disabled]):hover { border-color: rgba(255, 255, 255, 0.28); }
-.racing-center .rc-tile h3 { margin: 0 0 2px; font-size: 15px; color: #fff; }
-.racing-center .rc-tile .rc-rank { margin: 0; padding: 0; background: none; }
-.racing-center .rc-tile-sub { font-size: 12px; color: #9fb0c0; }
+.racing-center .rc-tile:not([disabled]):hover { border-color: var(--rc-orange); }
+.racing-center .rc-tile h3 { margin: 0 0 2px; font-size: 17px; font-weight: 400; color: var(--rc-ink); display: flex; justify-content: space-between; }
+.racing-center .rc-tile h3 small { color: var(--rc-sub); }
+.racing-center .rc-tile .rc-rank { margin: 0; padding: 8px 10px; }
+.racing-center .rc-tile-sub { font-size: 13px; color: var(--rc-sub); }
 .racing-center .rc-gift {
   grid-area: gift; justify-self: start; display: flex; align-items: baseline; gap: 10px; cursor: pointer;
-  padding: 10px 16px; border-radius: 999px; border: 1px solid rgba(255, 210, 63, 0.35); background: rgba(255, 210, 63, 0.08); font-weight: 600;
+  padding: 11px 18px; border-radius: 999px; border: 1.5px solid var(--rc-gold); background: #fff6d8; box-shadow: var(--rc-shadow);
 }
-.racing-center .rc-gift small { font-size: 12px; font-weight: 400; color: #9fb0c0; }
-.racing-center .rc-gift:not([disabled]):hover { background: rgba(255, 210, 63, 0.16); }
+.racing-center .rc-gift small { font-size: 13px; color: var(--rc-sub); }
+.racing-center .rc-gift:not([disabled]):hover { background: #ffeeb8; }
+.racing-center .rc-gift.new { background: #ffe9a3; animation: rc-gift-pulse 1.8s ease-in-out infinite; }
+.racing-center .rc-badge { min-width: 22px; padding: 0 7px; border-radius: 999px; background: var(--rc-red); color: #fff; font-size: 13px; font-weight: 400; text-align: center; }
+@keyframes rc-gift-pulse { 50% { box-shadow: 0 0 0 7px rgba(242, 193, 78, 0.3); } }
 @media (max-width: 720px) {
   .racing-center .rc-home { grid-template-columns: 1fr; grid-template-areas: 'play' 'side' 'gift'; }
 }
 
-/* 홈 배경 서킷 (CircuitBackdrop): 오른쪽에 크게, 흐리게 · 위 글씨가 읽히게 */
-.racing-center .rc-view { position: relative; z-index: 1; width: 100%; display: grid; place-items: safe center; }
-.racing-center .rc-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.racing-center .rc-bg[hidden] { display: none; }
-.racing-center .rc-bg svg { position: absolute; right: 2vw; top: 50%; height: min(86vh, 56vw); aspect-ratio: 1; transform: translateY(-50%); opacity: 0.55; }
-.racing-center .rc-bg-glow { fill: none; stroke: rgba(255, 90, 95, 0.12); stroke-width: 30; stroke-linejoin: round; }
-.racing-center .rc-bg-road { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 11; stroke-linejoin: round; }
-.racing-center .rc-bg-line { fill: none; stroke: rgba(255, 255, 255, 0.5); stroke-width: 2.5; stroke-dasharray: 14 12; stroke-linejoin: round; }
-.racing-center .rc-bg-start { fill: #fff; opacity: 0.8; }
-.racing-center .rc-bg-car { fill: #ffd23f; filter: drop-shadow(0 0 10px #ffd23f); }
-.racing-center .rc-bg-name { position: absolute; right: 28px; bottom: 20px; font-size: 13px; letter-spacing: 0.08em; color: rgba(230, 237, 243, 0.45); }
-@media (prefers-reduced-motion: reduce) { .racing-center .rc-bg-car { display: none; } }
-@media (max-width: 720px) { .racing-center .rc-bg svg { right: 50%; transform: translate(50%, -50%); height: 100vw; opacity: 0.3; } }
-
-/* 홈 패널 내용 (랭킹 상위 · 차고 미리보기 · 새 보상 배지) */
-.racing-center .rc-tile h3 { display: flex; justify-content: space-between; }
-.racing-center .rc-tile h3 small { color: #8b97a5; font-weight: 400; }
-.racing-center .rc-top { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
-.racing-center .rc-top li { display: flex; gap: 10px; padding: 5px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.04); }
-.racing-center .rc-top li b { width: 18px; color: #ffd23f; font-variant-numeric: tabular-nums; }
-.racing-center .rc-top li span { margin-left: auto; color: #cfd8e3; font-variant-numeric: tabular-nums; }
-.racing-center .rc-top li.me { background: rgba(255, 210, 63, 0.16); }
-.racing-center .rc-top li.gap { background: none; justify-content: center; padding: 0; color: #8b97a5; }
+/* 홈 패널 내용 (랭킹 상위 · 차고 미리보기) */
+.racing-center .rc-top { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.racing-center .rc-top li { display: flex; gap: 10px; padding: 6px 10px; border-radius: 10px; background: #fff; }
+.racing-center .rc-top li b { width: 18px; font-weight: 400; color: var(--rc-red); font-variant-numeric: tabular-nums; }
+.racing-center .rc-top li:nth-child(1) b { color: #d9a400; }
+.racing-center .rc-top li span { margin-left: auto; color: var(--rc-sub); font-variant-numeric: tabular-nums; }
+.racing-center .rc-top li.me { background: #fff3c4; }
+.racing-center .rc-top li.gap { background: none; justify-content: center; padding: 0; color: var(--rc-sub); }
 .racing-center .rc-car-row { display: flex; align-items: center; gap: 14px; }
-.racing-center .rc-car { width: 110px; flex: none; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4)); }
-.racing-center .rc-car-row strong { display: block; color: #fff; font-size: 14px; }
+.racing-center .rc-car { width: 110px; flex: none; filter: drop-shadow(0 4px 6px rgba(107, 79, 46, 0.3)); }
+.racing-center .rc-car-row strong { display: block; font-weight: 400; color: var(--rc-ink); font-size: 16px; }
 .racing-center .rc-minis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 4px; }
 .racing-center .rc-mini { display: flex; flex-direction: column; gap: 4px; }
-.racing-center .rc-mini em { font-style: normal; font-size: 11px; color: #9fb0c0; white-space: nowrap; }
-.racing-center .rc-mini .rc-bar { height: 6px; }
-.racing-center .rc-gift.new { border-color: #ffd23f; background: rgba(255, 210, 63, 0.18); animation: rc-gift-pulse 1.8s ease-in-out infinite; }
-.racing-center .rc-badge { min-width: 20px; padding: 0 6px; border-radius: 999px; background: #ff5a5f; color: #fff; font-size: 12px; text-align: center; }
-@keyframes rc-gift-pulse { 50% { box-shadow: 0 0 0 6px rgba(255, 210, 63, 0.12); } }
-@media (prefers-reduced-motion: reduce) { .racing-center .rc-gift.new { animation: none; } }
+.racing-center .rc-mini em { font-style: normal; font-size: 12px; color: var(--rc-sub); white-space: nowrap; }
+.racing-center .rc-mini .rc-bar { height: 7px; }
 
-/* F1 그랑프리 (iframe, f1/index.html) */
-.rc-f1frame { position: fixed; inset: 0; z-index: 1002; width: 100%; height: 100%; border: 0; background: #0f1a26; }
-.racing-center .rc-link.rc-f1 { border-color: rgba(122, 162, 255, 0.4); background: linear-gradient(90deg, rgba(122, 162, 255, 0.14), transparent 70%); }
+/* 홈 배경 서킷 (CircuitBackdrop): 오른쪽에 크게, 섬 하늘 위 아스팔트 길 */
+.racing-center .rc-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.racing-center .rc-bg[hidden] { display: none; }
+.racing-center .rc-bg svg { position: absolute; right: 2vw; top: 48%; height: min(80vh, 54vw); aspect-ratio: 1; transform: translateY(-50%); opacity: 0.75; }
+.racing-center .rc-bg-glow { fill: none; stroke: rgba(255, 255, 255, 0.7); stroke-width: 34; stroke-linejoin: round; }
+.racing-center .rc-bg-road { fill: none; stroke: rgba(107, 79, 46, 0.35); stroke-width: 18; stroke-linejoin: round; }
+.racing-center .rc-bg-line { fill: none; stroke: #fff; stroke-width: 2.5; stroke-dasharray: 14 12; stroke-linejoin: round; }
+.racing-center .rc-bg-start { fill: var(--rc-red); }
+.racing-center .rc-bg-car { fill: var(--rc-red); stroke: #fff; stroke-width: 4; filter: drop-shadow(0 2px 4px rgba(107, 79, 46, 0.4)); }
+.racing-center .rc-bg-name {
+  position: absolute; right: 24px; bottom: calc(22vh + 10px); padding: 4px 12px; border-radius: 999px;
+  font-size: 13px; color: var(--rc-sub); background: rgba(255, 250, 234, 0.85);
+}
+@media (prefers-reduced-motion: reduce) {
+  .racing-center .rc-bg-car { display: none; }
+  .racing-center .rc-gift.new, .racing-center .rc-collab i { animation: none; }
+}
+@media (max-width: 720px) { .racing-center .rc-bg svg { right: 50%; transform: translate(50%, -50%); height: 100vw; opacity: 0.35; } }
 
 /* 모드: 랭크전 크게 (티어 사다리) · 아케이드 · 연습 */
 .racing-center .rc-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.racing-center .rc-modes .rc-ranked { grid-column: 1 / -1; min-height: 110px; padding: 18px 20px; }
-.racing-center .rc-modes .rc-ranked strong { font-size: 20px; }
-.racing-center .rc-ladder { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 13px; }
-.racing-center .rc-ladder i { font-style: normal; padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: #9fb0c0; }
-.racing-center .rc-ladder i.on { background: rgba(255, 90, 95, 0.25); color: #fff; font-weight: 700; }
-.racing-center .rc-ladder b { color: #8b97a5; font-weight: 400; }
+.racing-center .rc-modes .rc-ranked { grid-column: 1 / -1; min-height: 116px; padding: 18px 20px; border-color: rgba(232, 50, 60, 0.35); }
+.racing-center .rc-modes .rc-ranked strong { font-size: 22px; }
+.racing-center .rc-ladder { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 14px; flex-wrap: wrap; }
+.racing-center .rc-ladder i { font-style: normal; padding: 3px 12px; border-radius: 999px; background: var(--rc-panel2); color: var(--rc-sub); }
+.racing-center .rc-ladder i.on { background: var(--rc-red); color: #fff; }
+.racing-center .rc-ladder b { color: var(--rc-sub); font-weight: 400; }
 @media (max-width: 600px) { .racing-center .rc-modes { grid-template-columns: 1fr; } }
