@@ -5,13 +5,13 @@ import { sharedStickers } from './stickers.js';
 
 export async function loadSavedModel(saved) {
   const stock = await sharedStickers().catch(() => undefined);
-  const loadSource = saved.sourceUrl ? async () => {
-    const res = await fetch(saved.sourceUrl);
+  const fetchImage = (url) => (url ? async () => {
+    const res = await fetch(url);
     const r = await readImage(await res.blob());
     if (!r.ok) throw new Error(r.code);
     return r.image;
-  } : null;
-  const out = await modelFromSaved(saved, { loadSource, stock });
+  } : null);
+  const out = await modelFromSaved(saved, { loadSource: fetchImage(saved.sourceUrl), loadSide: fetchImage(saved.sideSourceUrl), stock });
   out.model.saved = saved;
   return out;
 }

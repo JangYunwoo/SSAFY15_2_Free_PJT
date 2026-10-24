@@ -146,7 +146,7 @@ public class RetentionCleanup {
                              OR (j.status = 'FAILED' AND j.retryable AND j.attempt < 3)))
                    AND NOT EXISTS (SELECT 1 FROM generation_job_inputs g WHERE g.uploaded_file_id = u.id)
                    AND NOT EXISTS (SELECT 1 FROM customization_decal_files d WHERE d.source_file_id = u.id)
-                   AND NOT EXISTS (SELECT 1 FROM drawn_vehicles v WHERE v.source_file_id = u.id)
+                   AND NOT EXISTS (SELECT 1 FROM drawn_vehicles v WHERE v.source_file_id = u.id OR v.side_source_file_id = u.id)
                 """, Timestamp.from(now.plus(PHOTO_GRACE)), Timestamp.from(now.plus(PHOTO_GRACE)));
     }
 

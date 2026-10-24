@@ -159,7 +159,7 @@ export default function GaragePanel({ engine }) {
       const f = await take(upload, board), sd = await take(sideUpload, sideBoard);
       if (!f || !sd) { setHint('앞모습과 옆모습을 둘 다 그리거나 올려 주세요.'); setSlot(f ? 'side' : 'front'); return; }
       setHint(''); setSmall(false);
-      setDrawn({ id: ++drawnSeq, load: f.load, loadSide: sd.load, blob: f.blob, ...what });
+      setDrawn({ id: ++drawnSeq, load: f.load, loadSide: sd.load, blob: f.blob, sideBlob: sd.blob, ...what });
       return;
     }
     if (upload) { const image = upload.image; setDrawn({ id: ++drawnSeq, load: async () => image, blob: upload.blob, ...what }); return; }
@@ -236,7 +236,7 @@ export default function GaragePanel({ engine }) {
         {tab === 'draw' && drawn && (
           <div className="garage-body">
             <DrawnVehicleBuild request={drawn} onBack={backFromDrawn} actions={(model) => (
-              <DrawnRideActions model={model} blob={drawn.blob} member={member}
+              <DrawnRideActions model={model} blob={drawn.blob} sideBlob={drawn.sideBlob} member={member}
                 onRide={(perf, savedId) => { if (engine?.rideDrawnVehicle?.(model, perf, savedId)) setDrawn(null); }} />
             )} />
           </div>

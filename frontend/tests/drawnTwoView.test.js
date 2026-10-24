@@ -99,3 +99,13 @@ test('two views: saves the side drawing too and reloads; missing side falls back
   assert.equal(lone.view, 'front');
   assert.ok(lone.notice);
 });
+
+test('two views: a broken saved doc is rebuilt from both kept drawings (front + side source)', async () => {
+  const model = await both();
+  const doc = { ...toMeshDoc(model), parts: [] };   // 깨진 문서
+  const out = await modelFromSaved({ mesh: doc, look: null }, { loadSource: async () => frontPic(), loadSide: async () => sidePic() });
+  assert.equal(out.recovered, 'regenerated');
+  assert.equal(out.model.view, 'both');
+  const lone = await modelFromSaved({ mesh: doc, look: null }, { loadSource: async () => frontPic() });
+  assert.equal(lone.model.view, 'front', 'no side source → front alone');
+});

@@ -250,3 +250,10 @@
 - 저장: mesh v2 `view 'both'` + `side { aspect, parts, paint }`. 서버 `DrawnVehicleRules` 가 같은 한도로 검사(`both` 가 아니면 `side` 거절). 원본 그림 복구는 앞 그림만 보관돼 앞모습 한 장으로.
 - 옆 그림에서 모양을 못 찾으면 앞모습 한 장으로 만들고 안내.
 - 스모크: 백엔드 `DrawnVehicleRulesTest` 7개, 프런트 `npm test` 906개(`drawnTwoView` 4개: 닫힌 몸 · 앞/옆 크기 · 노멀 바깥 · 면 무게, 옆 색이 꾸미기를 따라감 · 결정적, 바퀴 숨김 · 높이 상한 · 통통함, 저장 왕복 · 옆 없으면 앞 한 장), `vite build`, E2E 31개 중 30개(옆모습 "D 조향" 기존 실패).
+
+### 8-6. 앞 + 옆: 옆모습 원본 그림도 보관 (2026-10-24)
+- `V20261024125022__drawn_vehicle_side_source.sql`: `drawn_vehicles.side_source_file_id` (NULL 가능, 같은 그림을 두 탈것이 못 나눠 갖게 유일 색인).
+- 저장 본문 `sideSourceFileId`: `view both` 일 때만, 앞 그림과 다른 내 원본이어야 함(아니면 400). 저장하면 보관 기한 해제, 지우면 앞 · 옆 둘 다 정리 대상. 응답에 `sideSourceUrl`.
+- 사진 분석 정리(`RetentionCleanup` · `VehicleImageJobService.sharedElsewhere`)가 옆 원본을 쓰는 중으로 봄.
+- 프런트: 저장할 때 옆 그림도 올림, 저장 문서가 깨지면 앞 · 옆 원본 두 장으로 다시 만듦(옆이 없으면 앞모습 한 장).
+- 스모크: 도커 Postgres 로 `DrawnVehicleApiTest` 9개(앞 + 옆 원본 1개 추가) · `DrawnVehicleRulesTest` 7 · `RetentionCleanupTest` 4 · `VehicleCustomizationRetentionTest` 3 · `VehicleImageJobApiTest` 16 통과, 프런트 `npm test` · `vite build` 통과.
