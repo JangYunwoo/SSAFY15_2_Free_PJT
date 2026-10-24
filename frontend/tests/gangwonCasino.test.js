@@ -493,7 +493,8 @@ test('casino camera orbits the player position rather than a fixed room-centered
 
 test('northeast sailing corridor connects the river to the island but excludes the other open sea', () => {
   const start = at(W(80), W(10) + RIVER_D), goal = at(GANGWON_ISLAND.x, GANGWON_ISLAND.z + GANGWON_ISLAND.rz + 2);
-  const canSail = (k) => m.tile[k] === T.WATER && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || isNortheastSeaTile(m, k));
+  const hanDeck = (k) => m.tile[k] === T.BRIDGE && m.bkind[k] === 1; // 배는 한강 다리 밑으로 지나감 (gangwonNav.boatWater 와 같게 · 천호대교가 북동 물길을 가로지름)
+  const canSail = (k) => hanDeck(k) || (m.tile[k] === T.WATER && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || isNortheastSeaTile(m, k)));
   assert.ok(canSail(start));
   assert.ok(canSail(goal));
   assert.equal(isNortheastSeaTile(m, at(-100, -80)), false);

@@ -206,6 +206,7 @@ export function bridgeSideJoins(roads, side = 2.5, join = 6) {
     for (const r of roads) {
       if (r === br || r.kind === 'bridge') continue;
       for (const p of [r.points[0], r.points.at(-1)]) {
+        if (r.kind === 'connector' && p === r.points.at(-1)) continue; // 연결로 끝 = 출입구·역 자리 (다리에 붙는 끝이 아님 · 천호대교 남단 옆 암사 출입구)
         const dE = Math.min(Math.hypot(p[0] - a[0], p[1] - a[1]), Math.hypot(p[0] - b[0], p[1] - b[1]));
         if (dE < 0.05 || dE > join) continue;
         if (segDist(p[0], p[1], a[0], a[1], b[0], b[1]) <= br.halfWidth + side) out.push({ road: r, p, bridge: br.name });

@@ -65,7 +65,7 @@ test('no tram bridge pier or collider stands on a road', () => {
 
 // 예전 커버리지(거주 땅 95% 가 도로 8칸 안) 대신: 출입구·역 출구가 모두 차도 옆 · 한 덩어리 · 연결로 길이 상한
 const TARGET_GAP = 5;      // 출입구·역 출구에서 가장 가까운 차도 칸까지 (칸)
-const CONNECTOR_LIMIT = 35; // 가장 긴 연결로 (칸, 지금 DDP 출입구 34.2 — 공원 부지를 돌아감)
+const CONNECTOR_LIMIT = 37; // 가장 긴 연결로 (칸, 지금 가양대교 북쪽 끝 36.6 — 하구 북쪽 강가는 강변북로뿐이라 가장 가까운 동네 길까지)
 test('every landmark door and station exit is next to a cement road', () => {
   const doors = LANDMARKS.filter((L) => !L.island && L.door && !LANDMARK_SITES[L.id]?.footOnly).length; // 물 위 세빛섬도 보행 다리 끝 강둑 출입구가 있음 · 걸어서만 들어가는 곳(중랑 장미공원 = 장미터널)은 빼고
   assert.equal(plan.targets.filter((t) => t.type === 'door').length, doors);

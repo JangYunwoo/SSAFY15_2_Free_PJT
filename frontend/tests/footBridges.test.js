@@ -11,7 +11,7 @@ const foot = footBridges(map);
 const P = (f, s, a = 0) => [f.ax + f.ux * s + f.vx * a, f.az + f.uz * s + f.vz * a];
 
 test('every foot bridge is one straight strip whose two ends rest on land', () => {
-  assert.ok(foot.strips.length >= 5); // 올림픽대로가 지천을 건너는 자리 보행 다리 하나는 차도 다리로
+  assert.ok(foot.strips.length >= 4); // 강변도로가 지천을 건너는 자리 보행 다리는 차도 다리로 (올림픽대로 · 가양대교까지 이은 강변북로)
   for (const f of foot.strips) {
     for (const s of [0.1, f.len - 0.1]) assert.notEqual(map.tileAt(...P(f, s)), T.WATER, `strip end in the water at ${P(f, s)}`);
     for (const q of f.tiles) assert.equal(foot.of[q], foot.strips.indexOf(f));
