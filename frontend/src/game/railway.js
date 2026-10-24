@@ -134,7 +134,7 @@ export function buildRailway(world) {
   for (const st of world.stations) { stationIdx[st.id] = st.sample; buildStop(world, st, samples[st.sample]); }
   // 고가 승강장·계단을 걸어서 밟음 (engine 이 플레이어 높이·이동에 씀 · 차는 groundY 그대로 → 밑 도로로 지나감)
   const raised = world.stations.filter((st) => st.h > 0).map((st) => ({ x: st.x, z: st.z, h: st.h, side: st.side, tx: samples[st.sample].tx, tz: samples[st.sample].tz }));
-  world.walkY = (x, z, y) => stopWalkY(raised, x, z, y, world.groundY(x, z));
+  world.walkY = (x, z, y) => stopWalkY(raised, x, z, y, world.levelY ? world.levelY(x, z, y) : world.groundY(x, z)); // 한강공원 고가 진입로 밑·위 (city.js levelY)
   world.walkStepOk = (x, z, nx, nz, y) => stopStepOk(raised, x, z, nx, nz, y, world.groundY);
   const rail = new Railway(world, samples, stationIdx);
   rail.head = stationIdx[STATIONS[0].id] * STEP;

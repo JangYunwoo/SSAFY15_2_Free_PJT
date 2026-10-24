@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { SeoulMap, T, ZN, EX, NX, HX, HZ } from '../src/game/seoulMap.js';
+import { HAN_PARKS, HAN_ROAD_D, VIADUCT_MIN_D, hanRoadDist } from '../src/game/hanParks.js';
+import { bridgeDeckSpans, deckHeight, BRIDGE_H, BRIDGE_RAMP } from '../src/game/bridgePiers.js';
+import ROADS from '../src/data/roads.json' with { type: 'json' };
+
+const map = new SeoulMap();
+const P = (k) => [(k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ];
+
+// 한강공원 6곳: 물가에서 옮긴 강변도로 앞까지 공원 구역 · 공원 칸엔 강변도로·차도가 없음
+test('six Han river parks sit between the water and the moved riverside road', () => {
+  assert.deepEqual(HAN_PARKS.map((p) => p.name), ['강서한강공원', '양화한강공원', '여의도한강공원', '반포한강공원', '잠실한강공원', '광나루한강공원']);
+  HAN_PARKS.forEach((p, i) => {
+    const ks = []; for (let k = 0; k < map.hanParkOf.length; k++) if (map.hanParkOf[k] === i) ks.push(k);
+    assert.ok(ks.length >= 30, `${p.name}: ${ks.length} tiles`);
+    for (const k of ks) {
+      assert.equal(map.zone[k], ZN.PARK, `${p.name}: park zone`);
+      assert.equal(map.express[k], EX.NONE, `${p.name}: riverside road inside the park at ${P(k)}`);
+      if (map.roadClass[k]) assert.ok([1, -1, NX, -NX].some((o) => map.express[k + o]), `${p.name}: road inside the park at ${P(k)}`); // 강변도로 곡선이 덮은 가장자리 칸만
+      assert.ok(map.dHan[k] >= 1 && map.dHan[k] < hanRoadDist(...P(k)), `${p.name}: park tile beyond the road line`);
+    }
+  });
+});
+
+// 공원 자리에선 강변도로가 공원 깊이만큼 안쪽으로 (공원 밖은 예전처럼 물가 2~3칸)
+test('the riverside road runs inland of each park and back to the bank beyond it', () => {
+  for (const p of HAN_PARKS) {
+    const band = []; for (let k = 0; k < map.express.length; k++) if (map.express[k] && Math.hypot(P(k)[0] - p.x, P(k)[1] - p.z) <= p.r) band.push(map.dHan[k]);
+    if (!band.length) continue;
+    assert.ok(Math.min(...band) >= Math.min(p.depth, 4), `${p.name}: riverside road ${Math.min(...band)} tiles from the water`);
+  }
+  assert.equal(hanRoadDist(0, -200), HAN_ROAD_D);
+  for (const name of ['강변북로', '올림픽대로']) assert.ok(ROADS.roads.some((r) => r.name === name), name);
+});
+
+// 공원에 닿는 다리 끝은 공원 위를 고가로 (상판 높이 그대로) 건넌 뒤 비탈로 강변도로 자리에 내려옴
+test('bridges reaching a park cross it on a viaduct and ramp down at the moved road', () => {
+  const { decks } = bridgeDeckSpans(map), elevated = decks.filter((d) => d.h1 > d.s1 + 0.01 || d.h0 < d.s0 - 0.01);
+  assert.deepEqual(elevated.map((d) => d.name).sort(), ['마포대교', '반포대교', '양화대교'].sort());
+  for (const d of elevated) {
+    const [lo, hi] = d.h1 > d.s1 ? [d.s1, d.h1] : [d.h0, d.s0];
+    assert.ok(hi - lo >= VIADUCT_MIN_D, `${d.name}: viaduct ${(hi - lo).toFixed(1)} tiles`);
+    const mid = d.h1 > d.s1 ? d.s1 + 1 : d.s0 - 1, foot = d.h1 > d.s1 ? d.h1 : d.h0;
+    assert.equal(deckHeight(d.h0, d.h1, mid), BRIDGE_H, `${d.name}: full height over the bank`);
+    assert.ok(deckHeight(d.h0, d.h1, foot) < 0.05 && Math.abs(foot - (d.h1 > d.s1 ? d.h1 - BRIDGE_RAMP : d.h0 + BRIDGE_RAMP)) > 0, `${d.name}: ramps down to the ground`);
+  }
+  // 다른 다리는 예전처럼 강둑에서 땅 높이
+  for (const d of decks.filter((q) => !elevated.includes(q))) assert.ok(d.h0 === d.s0 && d.h1 === d.s1, d.name);
+  // 고가 밑 칸은 땅 위 진입로(걷고 지나갈 수 있는 칸) · 물 아님
+  const b = map.bridgeInfo.find((q) => q.name === '양화대교'), s = (b.s1 + b.h1) / 2;
+  const [tx, tz] = map.t(b.cx + b.ux * s, b.cz + b.uz * s);
+  assert.equal(map.tile[map.i(tx, tz)], T.ROAD);
+});

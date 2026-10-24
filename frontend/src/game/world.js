@@ -12,6 +12,8 @@ import { buildLandmarks } from './landmarks.js';
 import { buildGangwonCasino } from './gangwonCasino.js';
 import { buildFarmIsland } from './farmIslandScene.js';
 import { buildRealtyOffice } from './realtyOffice.js';
+import { buildHanParks } from './hanParkScene.js';
+import { HAN_PARKS } from './hanParks.js';
 import { onFarmIsland } from './farmIsland.js';
 import { buildVillagers } from './npcs.js';
 import { buildProps, PROP_ROAD_EDGE } from './props.js';
@@ -221,6 +223,7 @@ export class World {
     buildGangwonCasino(this);
     buildFarmIsland(this);
     buildRealtyOffice(this); // 🏘️ 서울섬 부동산 건물 (realtyOffice.js)
+    buildHanParks(this); // 한강공원 6곳 모양 (hanParkScene.js) · 나무·소품보다 먼저 (장식 충돌체로 자리를 잡음)
     this.buildRiverSpots();
     this.scatter();
     this.buildLife();
@@ -235,6 +238,7 @@ export class World {
     const m = this.map, [tx, tz] = m.t(x, z);
     if (!m.inb(tx, tz)) return '바다';
     const k = m.i(tx, tz);
+    if (m.hanParkOf?.[k] >= 0) return HAN_PARKS[m.hanParkOf[k]].name;
     if (m.wk[k] === WK.HAN) return '한강';
     if (m.wk[k] === WK.OUT) return '바다';
     const gi = m.gu[k];

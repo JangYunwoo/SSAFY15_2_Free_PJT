@@ -6,7 +6,7 @@ import { rng } from './rng.js';
 import { LANE_OFFSET, LINE_HW, YELLOW, DASH, GAP } from './roadNetwork.js';
 import { footBridges, FOOT_EXT } from './footBridges.js';
 import { DECK_PAD, RAIL_OUT } from './roadBridges.js';
-import { bridgeDeckSpans, bridgePierRows, pierColumns, deckHeight, deckPoint, PIER_R, PIER_COL_R } from './bridgePiers.js';
+import { bridgeDeckSpans, bridgePierRows, pierColumns, deckHeight, deckPoint, alongOf, acrossOf, PIER_R, PIER_COL_R } from './bridgePiers.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // 서울섬엔 쓸모없는 빌딩·주택을 채우지 않아요. 여기엔 합친 지오메트리 도우미·나무·다리만 있어요.
@@ -341,6 +341,7 @@ export function buildTrees(world, map, list) {
 // 작은 다리: 나무 판자 보행 다리 (궁궐 근처는 빨간 난간) · 지천을 건너는 차도는 벽돌 다리
 export { BRIDGE_H, BRIDGE_RAMP } from './bridgePiers.js';
 const APPROACH_UP = 0.02; // 진입로를 땅 위로 띄우는 높이
+const VIADUCT_STEP = 0.6; // 한강공원 고가 진입로: 이보다 낮은 비탈은 늘 상판 (world.levelY)
 const STONE = '#f1dcbc', STONE_DK = '#e2c6a0', BRICK = '#d9946a', BRICK_DK = '#c47f57';
 const WOOD = '#c99464', WOOD_DK = '#a87448', RED = '#d8423a', RED_DK = '#a8302c';
 const ASPHALT = '#6f737c', LANE_YELLOW = '#f2c14e', LANE_WHITE = '#f6f3ec'; // 땅 위 차도(roadSurface.js)와 같은 색
@@ -374,6 +375,23 @@ export function buildBridges(world, map) {
     const tx = Math.floor(x + HX), tz = Math.floor(z + HZ);
     return isB(tx, tz, 1) ? heightAt(tz * NX + tx, x, z) : hill(x, z);
   };
+  // 한강공원 고가 진입로 (땅 위 상판 · bridgeInfo h0 < s0 · h1 > s1): 밑은 땅 (걷는 사람 · 밑으로 지나는 강변도로) · 위는 상판
+  //  groundY 는 땅 (나무·소품·카메라) · levelY(x, z, y) 는 지금 높이 y 에 가까운 층 (사람·차)
+  //  비탈 낮은 곳(VIADUCT_STEP 아래)은 늘 상판 → 땅에서 비탈로 올라타 그대로 상판을 따라감
+  const elevated = decks.filter((d) => d.h0 < d.s0 - 0.01 || d.h1 > d.s1 + 0.01);
+  world.viaductY = (x, z) => {
+    for (const d of elevated) {
+      if (Math.abs(acrossOf(d, x, z)) > d.hw) continue;
+      const s = alongOf(d, x, z);
+      if ((s >= d.h0 - 0.25 && s < d.s0) || (s > d.s1 && s <= d.h1 + 0.25)) return deckHeight(d.h0, d.h1, s);
+    }
+    return null;
+  };
+  world.levelY = (x, z, y) => {
+    const g = world.groundY(x, z), v = elevated.length ? world.viaductY(x, z) : null;
+    if (v === null || v <= g) return g;
+    return v <= VIADUCT_STEP || y > (g + v) / 2 ? v : g;
+  };
   // 교각: 다리마다 줄 몇 개만 (bridgePiers.js — 줄 사이 빈 물 PIER_CLEAR 칸 이상, 모든 다리 같은 규칙)
   //  한 줄 = 상판 양끝 아래 굵은 둥근 벽돌 기둥 2개 + 물에 닿는 돌 받침 + 상판 폭 전체 머리 보 (크림색 갓돌)
   //  world.bridgePiers: 배 충돌용 기둥 자리 { x, z, r } (철교 기둥도 railway.js 가 같이 넣음)
@@ -392,6 +410,22 @@ export function buildBridges(world, map) {
       }
       deco.box(row.hw * 2 - 0.3, 0.32, 1.1, st.pierCap, cx, top - 0.16, cz, ry); // 머리 보
       deco.box(row.hw * 2 - 0.1, 0.08, 1.24, st.pierBand, cx, top - 0.36, cz, ry); // 머리 보 밑 띠
+    }
+  }
+  // 한강공원 고가 진입로 기둥: 강둑 너머 땅 위 상판 밑에 4.5칸마다 (비탈 낮은 곳은 빼고) · 걷는 사람은 지나가는 장식 충돌체 (나무·소품만 비킴)
+  for (const d of elevated) {
+    const st = bridgeStyle(d.name), ry = Math.atan2(d.ux, d.uz);
+    for (const [from, to, dir] of [[d.s0 - 2, d.h0 + 3.5, -1], [d.s1 + 2, d.h1 - 3.5, 1]]) {
+      for (let s = from; dir < 0 ? s > to : s < to; s += dir * 4.5) {
+        const top = deckHeight(d.h0, d.h1, s) - 0.34, [cx, cz] = deckPoint(d, s);
+        if (top < 0.8) continue;
+        for (const a of [-d.hw + 0.7, d.hw - 0.7]) {
+          const [x, z] = deckPoint(d, s, a), bot = hill(x, z);
+          deco.cyl(PIER_COL_R * 0.8, PIER_COL_R * 0.8 + 0.05, top - bot, st.pier, x, (top + bot) / 2, z, 14);
+          world.addCollider?.({ type: 'c', x, z, r: PIER_COL_R * 0.8, decor: true });
+        }
+        deco.box(d.hw * 2 - 0.3, 0.3, 0.9, st.pierCap, cx, top - 0.15, cz, ry);
+      }
     }
   }
   // (띠를 못 정한 보행 다리) 건너는 방향: 이어진 칸 묶음마다 하나 (물이 x 쪽에 더 많이 닿으면 z 로 건넘 · 같으면 긴 쪽)
@@ -522,7 +556,7 @@ export function buildBridges(world, map) {
     //  끝은 인도 끝기둥으로 마무리 · 그 너머는 땅 위 차도가 이어짐
     const hw = d.hw, { lo, hi } = d.cut;
     const sA = Math.min(lo(-hw), lo(hw)), sB = Math.max(hi(-hw), hi(hw));
-    const H = (s) => (s < d.s0 || s > d.s1 ? APPROACH_UP : Math.max(APPROACH_UP, deckHeight(d.s0, d.s1, s)));
+    const H = (s) => Math.max(APPROACH_UP, deckHeight(d.h0, d.h1, s)); // 곡면(+ 한강공원 고가) 밖은 땅 높이 진입로
     // 길이 방향 s 구간 [sa, sb] 를 옆 a0 → a1 로 쓴 면 (높이는 상판 + y0 → y1) · 끝은 옆 자리마다 lo..hi 로 잘림 (비스듬한 끝)
     const sweep = (a0, y0, a1, y1, sa, sb, color) => {
       const c = (a, s) => Math.max(lo(a), Math.min(hi(a), s)), p0 = c(a0, sa), q0 = c(a0, sb), p1 = c(a1, sa), q1 = c(a1, sb);
@@ -582,7 +616,7 @@ export function buildBridges(world, map) {
     }
     if (st.lamp === 'brick') {
       // 4칸마다 네모난 벽돌 기둥 머리 + 가로등 (난간 위)
-      for (let s = Math.ceil(d.s0) + 0.5; s < d.s1; s += 4) {
+      for (let s = Math.ceil(Math.min(d.s0, d.h0 + 3)) + 0.5; s < Math.max(d.s1, d.h1 - 3); s += 4) {
         const h = H(s);
         if (h < 0.3) continue;
         for (const pc of [pl, pr]) {
@@ -594,7 +628,7 @@ export function buildBridges(world, map) {
       }
     } else {
       // 4칸마다 긴 금속 가로등 (난간 위 · 차도 쪽으로 팔)
-      for (let s = Math.ceil(d.s0) + 1.5; s < d.s1 - 0.5; s += 4) {
+      for (let s = Math.ceil(Math.min(d.s0, d.h0 + 3)) + 1.5; s < Math.max(d.s1, d.h1 - 3) - 0.5; s += 4) {
         const h = H(s);
         for (const [pc, sg] of [[pl, 1], [pr, -1]]) {
           const [x, z] = at(pc, s), [ax, az] = at(pc + sg * 0.55, s);
