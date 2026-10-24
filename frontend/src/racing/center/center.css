@@ -149,3 +149,7 @@
 .racing-center .rc-badge { min-width: 20px; padding: 0 6px; border-radius: 999px; background: #ff5a5f; color: #fff; font-size: 12px; text-align: center; }
 @keyframes rc-gift-pulse { 50% { box-shadow: 0 0 0 6px rgba(255, 210, 63, 0.12); } }
 @media (prefers-reduced-motion: reduce) { .racing-center .rc-gift.new { animation: none; } }
+
+/* F1 그랑프리 (iframe, f1/index.html) */
+.rc-f1frame { position: fixed; inset: 0; z-index: 1002; width: 100%; height: 100%; border: 0; background: #0f1a26; }
+.racing-center .rc-link.rc-f1 { border-color: rgba(122, 162, 255, 0.4); background: linear-gradient(90deg, rgba(122, 162, 255, 0.14), transparent 70%); }
