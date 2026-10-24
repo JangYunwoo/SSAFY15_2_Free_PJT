@@ -4,6 +4,7 @@ import { warpZ, WK } from './mapConst.js';
 import { U, toonMat, soft, rbox, stylize, blobShadow } from './toon.js';
 import { rng } from './rng.js';
 import { LANE_OFFSET, LINE_HW, YELLOW, DASH, GAP } from './roadNetwork.js';
+import { footBridges, FOOT_EXT } from './footBridges.js';
 import { bridgeDeckSpans, bridgePierRows, pierColumns, deckHeight, deckPoint, PIER_R, PIER_COL_R } from './bridgePiers.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -361,9 +362,9 @@ export function buildBridges(world, map) {
     deco.box(row.hw * 2 - 0.3, 0.32, 1.1, BRICK_DK, cx, top - 0.16, cz, ry); // 머리 보
     deco.box(row.hw * 2 - 0.1, 0.08, 1.24, STONE, cx, top - 0.36, cz, ry);   // 머리 보 밑 갓돌 띠
   }
-  // 보행 다리가 건너는 방향: 이어진 칸 묶음마다 하나 (물이 x 쪽에 더 많이 닿으면 z 로 건넘 · 같으면 긴 쪽)
+  // (띠를 못 정한 보행 다리) 건너는 방향: 이어진 칸 묶음마다 하나 (물이 x 쪽에 더 많이 닿으면 z 로 건넘 · 같으면 긴 쪽)
   //  칸마다 따로 정하면 비스듬한 계단꼴 다리에서 판자 방향이 칸마다 뒤섞임
-  const walkOf = new Map();
+  const walkOf = new Map(), foot = footBridges(map);
   const walkAxis = (k0) => {
     if (walkOf.has(k0)) return walkOf.get(k0);
     const ped = (k) => map.tile[k] === T.BRIDGE && map.bkind[k] === 2 && !map.roadClass?.[k], comp = [k0], seen = new Set(comp);
@@ -398,8 +399,10 @@ export function buildBridges(world, map) {
         small.box(along ? 1 : 0.16, 0.4, along ? 0.16 : 1, (tx + tz) % 2 ? BRICK : BRICK_DK, ex, 0.2, ez);
         small.box(along ? 1.02 : 0.22, 0.08, along ? 0.22 : 1.02, STONE, ex, 0.44, ez);
       }
+    } else if (foot.of[k] >= 0) {
+      continue; // 보행 다리: 강둑 → 강둑 곧은 띠로 아래에서 다리 하나로 그림 (footBridges.js)
     } else {
-      // 보행 다리 (지천·노들섬): 나무 판자 상판 + 물 쪽 가장자리에 받침 보·난간 (궁궐 근처는 빨간 난간)
+      // 보행 다리 (띠를 못 정한 갈래 다리 등 · 칸대로): 나무 판자 상판 + 물 쪽 가장자리에 받침 보·난간 (궁궐 근처는 빨간 난간)
       //  판자는 다리 하나(이어진 칸 묶음)가 건너는 방향에 수직 · 난간 기둥은 0.5칸마다 (칸이 바뀌어도 같은 간격)
       //  땅에 닿는 끝은 돌 받침 + 굵은 끝기둥 · 지천 위는 물속 말뚝 (한강 위 노들섬 보행교는 배가 지나가서 말뚝 없음)
       const water = (dx, dz) => { const nx = tx + dx, nz = tz + dz; return nx >= 0 && nz >= 0 && nx < NX && nz < NZ && map.tile[nz * NX + nx] === T.WATER; };
@@ -434,6 +437,31 @@ export function buildBridges(world, map) {
         small.box(dx ? 0.26 : 1.04, 0.22, dx ? 1.04 : 0.26, STONE_DK, x + dx * 0.44, -0.16, z + dz * 0.44);
       }
     }
+  }
+  // 보행 다리 (지천·노들섬): 칸 묶음마다 강둑 → 강둑 곧은 나무 다리 하나 (footBridges.js · 걷는 띠와 같은 모양)
+  //  판자는 건너는 방향에 수직 · 양옆 받침 보 + 난간(손잡이·가운데 가로대·0.5칸마다 기둥) · 양 끝은 굵은 끝기둥 + 머리와 둑에 걸친 돌 받침
+  //  지천 위는 물속 말뚝 (한강 위 노들섬 보행교는 배가 지나가서 말뚝 없음) · 궁궐 근처는 빨간 난간
+  for (const f of foot.strips) {
+    const P = (s, a = 0) => [f.ax + f.ux * s + f.vx * a, f.az + f.uz * s + f.vz * a], ry = Math.atan2(f.ux, f.uz), hw = f.hw, L = f.len;
+    const [mx, mz] = P(L / 2), red = RED_NEAR.some(([cx, cz, rr]) => Math.hypot(mx - cx, mz - cz) < rr);
+    const rail = red ? RED : WOOD_DK, post = red ? RED_DK : WOOD, cap = red ? STONE : WOOD_DK;
+    const n = Math.max(1, Math.round(L / 0.25)), step = L / n;
+    for (let i = 0; i < n; i++) {
+      const h = ((i * 5 + f.tiles[0]) % 7) / 7, c = h < 0.45 ? WOOD : h < 0.8 ? '#d6a273' : '#bf8a5a';
+      const [x, z] = P((i + 0.5) * step);
+      small.box(hw * 2, 0.1, step - 0.035, c, x, -0.01, z, ry);
+    }
+    const stream = f.tiles.some((q) => map.wk[q] === WK.STREAM);
+    for (const sg of [-1, 1]) {
+      const ae = sg * (hw - 0.03), ar = sg * (hw - 0.07);
+      { const [x, z] = P(L / 2, ae); small.box(0.14, 0.14, L, WOOD_DK, x, -0.12, z, ry); } // 받침 보
+      { const [x, z] = P(L / 2, ar); small.box(0.08, 0.07, L - 0.1, rail, x, 0.56, z, ry); small.box(0.05, 0.05, L - 0.1, rail, x, 0.3, z, ry); } // 손잡이 · 가운데 가로대
+      const posts = Math.max(1, Math.round((L - 0.24) / 0.5));
+      for (let i = 1; i < posts; i++) { const [x, z] = P(0.12 + (i * (L - 0.24)) / posts, ar); small.box(0.08, 0.56, 0.08, post, x, 0.28, z, ry); }
+      for (const s of [0.12, L - 0.12]) { const [x, z] = P(s, ar); small.box(0.14, 0.72, 0.14, post, x, 0.34, z, ry); small.box(0.2, 0.06, 0.2, cap, x, 0.73, z, ry); } // 끝기둥
+      if (stream) for (let s = FOOT_EXT + 0.6; s < L - FOOT_EXT - 0.4; s += 1.5) { const [x, z] = P(s, ae); small.cyl(0.07, 0.08, 0.6, WOOD_DK, x, -0.45, z, 8); } // 물속 말뚝
+    }
+    for (const s of [0.35, L - 0.35]) { const [x, z] = P(s); small.box(hw * 2 + 0.08, 0.22, 0.7, STONE_DK, x, -0.16, z, ry); } // 둑에 걸친 돌 받침
   }
   // 한강 다리 곡면: 다리마다 단면(상판 돌판 · 옆면 벽돌 · 바닥 · 양쪽 벽돌 난간 + 갓돌)을 z 를 따라 쓸어 한 덩어리로
   //  높이는 걷는 높이(groundY)와 같은 식 → 모든 줄이 같은 곡률·단차
