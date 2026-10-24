@@ -2,7 +2,7 @@
 //  한강 다리 상판 구간·높이와 교각 줄 (순수 데이터 — three 없이, node --test 로 검사)
 //  - 상판: 다리(bridgeInfo)마다 기울어진 틀(가운데·길이 방향 u·옆 방향 v) · 모든 줄이 함께 물 위인 구간 → 한 다리로 같은 곡률·단차
 //  - 교각: 다리마다 줄 몇 개만 (수상택시가 줄 사이로 여유 있게 지나가게) · 모든 다리 같은 규칙
-//      줄 수 = clamp(floor(상판 밑 강 폭 / PIER_PITCH) - 1, PIER_ROWS_MIN, PIER_ROWS_MAX), 강 폭을 고르게 나눈 자리
+//      줄 수 = clamp(floor(상판 밑 강 폭 / PIER_PITCH) - 1, PIER_ROWS_MIN (짧은 다리는 1), PIER_ROWS_MAX), 강 폭을 고르게 나눈 자리
 //      PIER_PITCH = 빈 폭 + 받침 지름 → 고르게 나누면 줄 사이 빈 폭이 늘 PIER_CLEAR 이상
 //      줄 사이 빈 물 폭 >= PIER_CLEAR · 강가에서 첫 줄까지 >= PIER_BANK_GAP (tests/bridgePiers.test.js)
 //  - 한 줄 = 상판 양끝 아래 굵은 둥근 기둥 2개 + 머리 보 · 물에 닿는 받침 반지름 PIER_R 가 배 충돌 범위
@@ -13,6 +13,8 @@ export const BRIDGE_H = 1.7, BRIDGE_RAMP = 3;
 export const PIER_CLEAR = 8, PIER_BANK_GAP = 4; // 줄 사이 빈 물 폭 · 강가에서 첫 줄 (칸)
 export const PIER_R = 0.6, PIER_COL_R = 0.5;     // 물에 닿는 받침 반지름(배 충돌) · 기둥 반지름
 export const PIER_PITCH = PIER_CLEAR + 2 * PIER_R, PIER_ROWS_MIN = 2, PIER_ROWS_MAX = 4;
+// 강 폭이 짧은 다리(빈 폭 3칸 몫이 안 되는 · 천호대교)는 줄 하나 → 강가에서 첫 줄까지·줄 사이 빈 폭 규칙을 그대로 지킴
+export const pierRowsMin = (len) => (len < 3 * PIER_PITCH ? 1 : PIER_ROWS_MIN);
 
 const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 // 상판 높이: 구간 [z0, z1] 양 끝 BRIDGE_RAMP(짧은 다리는 길이의 20%) 비탈
@@ -82,7 +84,7 @@ export function bridgePierRows(map, decks = bridgeDeckSpans(map).decks) {
       if ((t === T.WATER || t === T.BRIDGE) && map.wk[k] === WK.HAN && deckHeight(d.s0, d.s1, s) > 0.5) { if (w0 === null) w0 = s; w1 = s + 0.25; }
     }
     if (w0 === null) return { ...d, water: null, rows: [] };
-    const len = w1 - w0, n = Math.max(PIER_ROWS_MIN, Math.min(PIER_ROWS_MAX, Math.floor(len / PIER_PITCH) - 1));
+    const len = w1 - w0, n = Math.max(pierRowsMin(len), Math.min(PIER_ROWS_MAX, Math.floor(len / PIER_PITCH) - 1));
     const rows = Array.from({ length: n }, (_, i) => w0 + ((i + 1) * len) / (n + 1));
     return { ...d, water: [w0, w1], rows };
   });

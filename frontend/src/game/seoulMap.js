@@ -53,6 +53,9 @@ export const BRIDGES = [
   ['반포대교', 126.9963, 37.515, 0, 9.1],
   ['성수대교', 127.0345, 37.534, 0, 0], // 실제 −2.9° ≈ 남북 · 북단 동쪽 서울숲 출입구가 진입로 옆구리에 붙지 않게 남북 그대로 (강둑 직각 −14° 에서 15° 안)
   ['잠실대교', 127.0925, 37.526, 0, 10.3],
+  // 서쪽 끝 · 동쪽 끝 (가운데를 바로: 하구처럼 넓은 서쪽 · 강이 남북으로 굽는 동쪽은 남북 칸 줄로 강둑을 못 찾음) · 기울기는 강둑 직각 ±15° 안 (bridgeAngles.js)
+  ['가양대교', 126.8612, 37.5677, 0, -27.7, [-96, 10]],   // 하구처럼 넓은 서쪽 · 강둑이 북서 → 남동으로 비스듬함
+  ['천호대교', 127.1163, 37.5425, 0, 50.2, [128, 31]],     // 잠실대교 동쪽에서 북동(바다 쪽)으로 흘러 나가는 한강을 직각으로 · 잠실철교(2호선) 자리에서 북동쪽으로 12칸 (철교 자리는 그대로) · 암사 부지 남서쪽
 ];
 
 // 랜드마크 배치 (중심 x,z / 반폭 hw, hd) — 3D 모양은 landmarks.js
@@ -441,15 +444,20 @@ export class SeoulMap {
   hanBridges() {
     const APPROACH = 4, BANK_RUN = 6; // 강 가운데 섬(노들섬)은 BANK_RUN 칸 안 땅이라 건너뜀
     const wet = (k) => (this.tile[k] === T.WATER && this.wk[k] === WK.HAN) || (this.tile[k] === T.BRIDGE && this.bkind[k] === 1);
-    for (const [name, lon, lat, offsetX = 0, tilt = 0] of BRIDGES) {
+    for (const [name, lon, lat, offsetX = 0, tilt = 0, at = null] of BRIDGES) {
       const [bx, bz0] = geoRaw(lon, lat);
       const tx0 = Math.floor(bx + HX) + Math.round(W(offsetX)), bz = warpZ(tx0 + 0.5 - HX, bz0); // 다리가 놓이는 열 기준으로 한강 넓히기
       const tc = Math.floor(bz + HZ), reach = Math.round(W(25)) + RIVER_D; // 강을 넓힌 만큼 강변을 더 멀리까지 찾음
-      let zN = -1, zS = -1;
-      for (let tz = tc; tz >= Math.max(0, tc - reach); tz--) { const k = this.i(tx0, tz); if (this.isLand(k) && this.north(k) && this.zone[k] !== ZN.FOREST) { zN = tz; break; } }
-      for (let tz = tc; tz < Math.min(NZ, tc + reach); tz++) { const k = this.i(tx0, tz); if (this.isLand(k) && this.south(k)) { zS = tz; break; } }
-      if (zN < 0 || zS < 0) continue;
-      const cx = tx0 + 1 - HX, cz = (zN + 1 + zS) / 2 - HZ, t = (tilt * Math.PI) / 180, ux = Math.sin(t), uz = Math.cos(t), vx = uz, vz = -ux, hw = BRIDGE_W / 2;
+      let cx, cz;
+      if (at) [cx, cz] = at; // 가운데 자리를 바로 (강이 남북으로 흐르거나 하구처럼 넓어 남북 칸 줄로는 강둑을 못 찾는 다리 · 가양·천호대교)
+      else {
+        let zN = -1, zS = -1;
+        for (let tz = tc; tz >= Math.max(0, tc - reach); tz--) { const k = this.i(tx0, tz); if (this.isLand(k) && this.north(k) && this.zone[k] !== ZN.FOREST) { zN = tz; break; } }
+        for (let tz = tc; tz < Math.min(NZ, tc + reach); tz++) { const k = this.i(tx0, tz); if (this.isLand(k) && this.south(k)) { zS = tz; break; } }
+        if (zN < 0 || zS < 0) continue;
+        cx = tx0 + 1 - HX; cz = (zN + 1 + zS) / 2 - HZ;
+      }
+      const t = (tilt * Math.PI) / 180, ux = Math.sin(t), uz = Math.cos(t), vx = uz, vz = -ux, hw = BRIDGE_W / 2;
       const P = (s, a) => [cx + ux * s + vx * a, cz + uz * s + vz * a];
       const tileAt = (s, a) => { const [x, z] = P(s, a), tx = Math.floor(x + HX), tz = Math.floor(z + HZ); return this.inb(tx, tz) ? this.i(tx, tz) : -1; };
       const bank = (s, a, dir) => { for (let d = 0; d < BANK_RUN; d += 0.5) { const k = tileAt(s + dir * d, a); if (k < 0 || wet(k)) return false; } return true; };

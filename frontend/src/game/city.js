@@ -359,6 +359,8 @@ const BRIDGE_STYLES = {
   성수대교: { side: '#e07b2a', under: '#b85f1c', stripe: '#f2f0ea', rail: 'metal', railColor: '#f2f0ea', lamp: 'pole', pier: CONCRETE, pierCap: CONCRETE_DK, pierBand: CONCRETE, extra: 'truss' },
   한강대교: { side: '#3f78c4', under: '#5b86bd', stripe: '#d9622b', rail: 'metal', railColor: '#e9eef2', lamp: 'pole', pier: CONCRETE, pierCap: CONCRETE_DK, pierBand: CONCRETE, extra: 'blueArches' },
   잠실대교: { side: '#ddd7c9', under: '#c4bead', stripe: '#9aa7b4', rail: 'metal', railColor: '#eef0f2', lamp: 'pole', pier: CONCRETE, pierCap: CONCRETE_DK, pierBand: CONCRETE, extra: 'pylon' },
+  가양대교: { side: '#5aa8d6', under: '#6f9fc0', stripe: '#f2f5f7', rail: 'metal', railColor: '#eef2f5', lamp: 'pole', pier: CONCRETE, pierCap: CONCRETE_DK, pierBand: CONCRETE },
+  천호대교: { side: '#5f9e6e', under: '#7aa483', stripe: '#f0efe8', rail: 'metal', railColor: '#eef0ec', lamp: 'pole', pier: CONCRETE, pierCap: CONCRETE_DK, pierBand: CONCRETE },
 };
 export const bridgeStyle = (name) => BRIDGE_STYLES[name] || BRIDGE_STYLES.default;
 export function buildBridges(world, map) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SeoulMap, T } from '../src/game/seoulMap.js';
-import { bridgePierRows, pierColumns, deckHeight, deckPoint, acrossOf, PIER_CLEAR, PIER_BANK_GAP, PIER_R, PIER_ROWS_MIN, PIER_ROWS_MAX } from '../src/game/bridgePiers.js';
+import { bridgePierRows, pierColumns, deckHeight, deckPoint, acrossOf, pierRowsMin, PIER_CLEAR, PIER_BANK_GAP, PIER_R, PIER_ROWS_MAX } from '../src/game/bridgePiers.js';
 import { railSupports } from '../src/game/railPlan.js';
 import { pierHit, sailStep } from '../src/game/boatSail.js';
 import { boatWater } from '../src/game/gangwonNav.js';
@@ -14,11 +14,11 @@ const piers = [...rows.flatMap(pierColumns), ...rail.map((p) => ({ x: p.x, z: p.
 const nav = (x, z) => boatWater(map, x, z);
 const CLEARANCE = 1.45; // watertaxi.js: 상판이 이보다 낮으면 배가 잠기듯 지나감
 
-test('every Han bridge has 2–4 pier rows with at least 8 tiles of open water between rows and 4 from each bank', () => {
-  assert.equal(rows.length, 6);
+test('every Han bridge has 2–4 pier rows (1 on a short one) with at least 8 tiles of open water between rows and 4 from each bank', () => {
+  assert.equal(rows.length, 8); // 양화·마포·한강·반포·성수·잠실 + 가양·천호
   for (const r of rows) {
     assert.ok(r.water, `${r.name}: no river under the deck`);
-    assert.ok(r.rows.length >= PIER_ROWS_MIN && r.rows.length <= PIER_ROWS_MAX, `${r.name}: ${r.rows.length} rows`);
+    assert.ok(r.rows.length >= pierRowsMin(r.water[1] - r.water[0]) && r.rows.length <= PIER_ROWS_MAX, `${r.name}: ${r.rows.length} rows`); // 짧은 다리(천호대교)는 1줄
     const edges = [r.water[0], ...r.rows, r.water[1]];
     for (let i = 1; i < edges.length; i++) {
       const open = edges[i] - edges[i - 1] - (i === 1 || i === edges.length - 1 ? PIER_R : 2 * PIER_R);

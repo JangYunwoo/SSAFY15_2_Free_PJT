@@ -10,14 +10,14 @@ const map = new SeoulMap();
 const plan = planBridgeAngles(map);
 const at = (b, s) => [b.cx + b.ux * s, b.cz + b.uz * s];
 
-test('the OSM source has both ends of the six Han bridges and the two rail bridges', () => {
-  assert.deepEqual(SRC.bridges.map((b) => b.name), ['양화대교', '마포대교', '한강대교', '반포대교', '성수대교', '잠실대교', '당산철교', '잠실철교']);
+test('the OSM source has both ends of the eight Han bridges and the two rail bridges', () => {
+  assert.deepEqual(SRC.bridges.map((b) => b.name), ['양화대교', '마포대교', '한강대교', '반포대교', '성수대교', '잠실대교', '가양대교', '천호대교', '당산철교', '잠실철교']);
   for (const b of SRC.bridges) { assert.ok(b.lengthM > 150, `${b.name} ${b.lengthM}m`); assert.ok(b.a[1] > b.b[1], `${b.name}: a is the north end`); }
 });
 
 // 잠실철교는 따로 (아래): 강이 크게 굽는 곳이라 강둑 직각이 재는 자리마다 크게 달라짐 · 정한 방향 +35° (잠실대교와 4칸 넘게 띄우려고 동쪽으로 옮긴 자리)
 test('every road bridge and 당산철교 cross the river within 15° of square to the bank', () => {
-  assert.equal(plan.length, 8);
+  assert.equal(plan.length, 10);
   for (const p of plan.filter((q) => q.name !== '잠실철교')) {
     const d = Math.abs(p.now - p.normal);
     assert.ok(d <= MAX_TILT + 1, `${p.name}: ${p.now.toFixed(1)}° vs bank square ${p.normal.toFixed(1)}° (${d.toFixed(1)}° off)`);

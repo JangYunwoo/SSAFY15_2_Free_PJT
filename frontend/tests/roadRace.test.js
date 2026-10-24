@@ -95,7 +95,7 @@ test('the grand tour starts at the driving license test center, crosses the Han 
 test('the starter car drives straight over every Han bridge both ways without snagging on the bridge ends', () => {
   // 다리 방향 그대로 (기울어진 다리: 가운데 줄을 따라 상판 끝에서 5칸 더 · map.bridgeInfo 틀)
   const open = models.find((m) => m.starter);
-  assert.equal(map.bridgeInfo.length, 6, `${map.bridgeInfo.length} Han bridges`);
+  assert.equal(map.bridgeInfo.length, 8, `${map.bridgeInfo.length} Han bridges`);
   for (const b of map.bridgeInfo) {
     const at = (s) => [+(b.cx + b.ux * s).toFixed(2), +(b.cz + b.uz * s).toFixed(2)], N = at(b.s0 - 5), S = at(b.s1 + 5);
     for (const [from, to] of [[N, S], [S, N]]) {
