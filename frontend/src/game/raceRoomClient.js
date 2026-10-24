@@ -45,7 +45,7 @@ export class KartRoomClient {
   }
   connect(room) {
     this.room = room;
-    this.onRoom?.(room); this.net.connect(room.id);
+    this.onRoom?.(room); this.net.connect(room.id, room.ws);
   }
   send(message) { this.net.send(message); }
   ready(on) { this.send({ t: 'ready', ready: !!on }); }

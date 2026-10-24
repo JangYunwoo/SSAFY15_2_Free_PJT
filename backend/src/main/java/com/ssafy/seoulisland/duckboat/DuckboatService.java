@@ -33,16 +33,16 @@ public class DuckboatService implements RoomSocketHandler.Endpoint {
 
     DuckboatMatch room(UUID id){DuckboatMatch r=hub.room(id);if(r==null)throw new ApiProblem(404,"DUCKBOAT_ROOM_NOT_FOUND","오리배 방을 찾을 수 없어요");return r;}
     public List<Map<String,Object>> list(){return rooms.values().stream().filter(r->"waiting".equals(r.summary().get("phase"))).map(DuckboatMatch::summary).toList();}
-    public Map<String,Object> me(UUID id){UUID roomId=membership.get(id);DuckboatMatch r=roomId==null?null:rooms.get(roomId);if(r==null)return null;synchronized(r){DuckboatMatch.Player p=r.players.get(id);return p==null||p.left?null:r.view(id,System.currentTimeMillis(),true);}}
+    public Map<String,Object> me(UUID id){UUID roomId=membership.get(id);DuckboatMatch r=roomId==null?null:rooms.get(roomId);if(r==null)return null;synchronized(r){DuckboatMatch.Player p=r.players.get(id);return p==null||p.left?null:hub.addressed(r.id,r.view(id,System.currentTimeMillis(),true));}}
     public synchronized Map<String,Object> create(PlayerPrincipal me,String name,JsonNode look){
         Map<String,Object> existing=me(me.playerId());if(existing!=null)return existing;
         hub.requireSlot(()->new ApiProblem(503,"DUCKBOAT_BUSY","오리배 방이 많아요. 잠시 뒤 다시 시도해 주세요"));
         String title=name==null||name.isBlank()?me.nickname()+"의 오리배":name.strip();DuckboatMatch.require(title.length()<=30,"방 이름은 30자까지 가능해요");
-        long now=System.currentTimeMillis();DuckboatMatch r=new DuckboatMatch(title,CAPACITY,now,new Random());r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.opened(r,me.playerId());return r.view(me.playerId(),now,true);
+        long now=System.currentTimeMillis();DuckboatMatch r=new DuckboatMatch(title,CAPACITY,now,new Random());r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.opened(r,me.playerId());return hub.addressed(r.id,r.view(me.playerId(),now,true));
     }
     public synchronized Map<String,Object> join(PlayerPrincipal me,UUID id,JsonNode look){
         UUID current=membership.get(me.playerId());if(id.equals(current)){Map<String,Object> old=me(me.playerId());if(old!=null)return old;}
-        DuckboatMatch.require(me(me.playerId())==null,"참여 중인 오리배 방에서 먼저 나와 주세요");DuckboatMatch r=room(id);long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.joined(me.playerId(),id);return r.view(me.playerId(),now,true);
+        DuckboatMatch.require(me(me.playerId())==null,"참여 중인 오리배 방에서 먼저 나와 주세요");DuckboatMatch r=room(id);long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),now,true));
     }
     /** 같이 하기 빠른 참가: 자리가 남은 대기 방 중 사람이 가장 많은 곳 → 없으면 새 방. 이미 방에 있으면 그 방. */
     public synchronized Map<String,Object> quick(PlayerPrincipal me,JsonNode look){

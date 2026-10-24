@@ -44,7 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDisconnector, RoomSocketHandler.Endpoint {
     /** 방 · 소켓 · 보내기 · tick 은 공통 RoomHub (S7). 다시 붙기 20초 = KartRoomMatch.RECONNECT_MS (완주 못 함 처리는 방 tick 이) */
-    static final RoomHub.Spec SPEC = new RoomHub.Spec("kart", 100, 40, java.time.Duration.ofMillis(KartRoomMatch.RECONNECT_MS), null, false);
+    static final RoomHub.Spec SPEC = new RoomHub.Spec("kart", 100, 40, java.time.Duration.ofMillis(KartRoomMatch.RECONNECT_MS), null, false, "kart-race");
 
     /** 스프링: 보내기 실행기 + 지표 (테스트에서 직접 만들면 부른 스레드에서 보내고 기록 안 함) */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -104,7 +104,7 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
         if (r == null) return null;
         synchronized (r) {
             KartRoomMatch.Racer p = r.players.get(player);
-            return p == null || p.left ? null : r.view(player, System.currentTimeMillis());
+            return p == null || p.left ? null : hub.addressed(r.id, r.view(player, System.currentTimeMillis()));
         }
     }
 
@@ -138,7 +138,7 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
         KartRoomMatch r = new KartRoomMatch(title, kind, track, count, now);
         r.join(me.playerId(), me.nickname(), road ? 1 : factor(me.playerId(), kind, modelCode), now);
         hub.opened(r, me.playerId());
-        return r.view(me.playerId(), now);
+        return hub.addressed(r.id, r.view(me.playerId(), now));
     }
 
     public synchronized Map<String, Object> join(PlayerPrincipal me, UUID id, String modelCode) {
@@ -149,7 +149,7 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
         long now = System.currentTimeMillis();
         r.join(me.playerId(), me.nickname(), r.road() ? 1 : factor(me.playerId(), r.kind, modelCode), now);
         hub.joined(me.playerId(), id);
-        return r.view(me.playerId(), now);
+        return hub.addressed(r.id, r.view(me.playerId(), now));
     }
 
     private void requireFree(UUID player) {

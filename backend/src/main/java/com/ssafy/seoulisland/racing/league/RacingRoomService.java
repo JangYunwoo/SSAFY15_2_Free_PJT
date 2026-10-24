@@ -109,7 +109,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         if (r == null) return null;
         synchronized (r) {
             RacingRoomMatch.Racer p = r.players.get(player);
-            return p == null || p.left ? null : r.view(player, System.currentTimeMillis());
+            return p == null || p.left ? null : hub.addressed(r.id, r.view(player, System.currentTimeMillis()));
         }
     }
 
@@ -155,7 +155,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         RacingRoomMatch r = new RacingRoomMatch(newCode(), title, kind, tier, mapId, ref, laps, capacity, !ranked && Boolean.TRUE.equals(body.get("aiFill")), now);
         r.join(me.playerId(), me.nickname(), car.carId(), car.carKey(), car.stats(), now);
         hub.opened(r, me.playerId());
-        return r.view(me.playerId(), now);
+        return hub.addressed(r.id, r.view(me.playerId(), now));
     }
 
     private String newCode() {
@@ -182,7 +182,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
             throw RacingLeagueException.room(ex.getMessage());
         }
         hub.joined(me.playerId(), id);
-        return r.view(me.playerId(), now);
+        return hub.addressed(r.id, r.view(me.playerId(), now));
     }
 
     public Map<String, Object> joinByCode(PlayerPrincipal me, String code, Map<String, Object> body) {

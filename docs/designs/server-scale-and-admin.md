@@ -281,10 +281,35 @@ sudo nginx -t && sudo systemctl reload nginx
   3. 옛 색의 방이 0 이거나 시간이 다 되면 옛 컨테이너 종료. 시간이 다 된 방은 "점검으로 판이 끝났어요" + 참가 보상(판 수만큼 기본 코인, 멱등)
 - 섬 소켓은 A-5 처럼 조용히 새 색으로 (섬은 drain 하지 않음).
 
+**S8 에서 앱 쪽은 됨.** 운영에 넣는 것은 사람이 (아래 순서 그대로, 각 단계 뒤에도 지금처럼 동작한다):
+
+1. **nginx 색 고정 location** — `deploy/nginx/seoulisland-color-ws.conf.sample` 의 `location /ws/blue/`(→ 8081) · `location /ws/green/`(→ 8082) 두 블록을
+   `/etc/nginx/sites-enabled/default` 와 `/etc/nginx/sites-enabled/jngbnmn.com` 의 `server { }` 안, 기존 `location /ws/` 옆에 붙여 넣는다.
+   ```bash
+   sudo cp /etc/nginx/sites-enabled/default /etc/nginx/sites-enabled/default.bak-s8
+   sudo cp /etc/nginx/sites-enabled/jngbnmn.com /etc/nginx/sites-enabled/jngbnmn.com.bak-s8
+   sudoedit /etc/nginx/sites-enabled/default            # 두 location 붙여 넣기
+   sudoedit /etc/nginx/sites-enabled/jngbnmn.com        # 같은 두 location
+   sudo nginx -t && sudo systemctl reload nginx          # reload 는 열린 접속을 안 끊음
+   sudo nginx -T 2>/dev/null | grep -c 'location /ws/blue/'   # 2 (파일 둘)
+   ```
+2. **컨테이너마다 색** — 활성화 스크립트의 `docker run` 에 `-e APP_INSTANCE_COLOR=blue`(8081 컨테이너) / `-e APP_INSTANCE_COLOR=green`(8082). 공통 env 파일에 넣으면 안 됨(색이 같아짐).
+   다음 배포부터 방 입장 응답이 `ws: "/ws/<색>/soccer/{방}"` 를 준다. 1번 없이 2번만 해도 `/ws/` location 이 기본 색으로 보내 지금처럼 동작.
+3. **활성화 스크립트에 drain** — `deploy/activate-drain.sh.sample` 의 ★ 단계를 `/usr/local/bin/seoulisland-activate.sh` 에 옮긴다:
+   새 색 기동 → readiness → upstream 전환 · reload → `curl -X POST -H "X-Worker-Id: …" -H "X-Worker-Secret: …" http://127.0.0.1:<옛 포트>/api/internal/v1/drain`
+   → `GET …/api/internal/v1/drain/status` 를 10초마다, `rooms` 가 0 이거나 11분 → `docker stop -t 60 <옛 색>`.
+   worker 자격은 `WORKER_CREDENTIALS` 의 한 쌍 (스크립트 env 로만, 로그에 찍지 않기). 옛 이미지(S8 전)는 drain API 가 없어 404 → 견본은 바로 종료로 넘어감.
+4. (선택) 수동 `docker stop` 때도 방을 기다리려면 `APP_ROOMS_SHUTDOWN_WAIT=10m` + `docker stop -t 660`. 기본 0 = 종료 신호 때 남은 방을 바로 점검 종료 + 보상.
+
+- 설정: `app.instance-color`(`APP_INSTANCE_COLOR`, blue|green 만 · 그 밖은 무시) · `app.rooms.drain-max`(`APP_ROOMS_DRAIN_MAX`, 10m) · `app.rooms.shutdown-wait`(0s) · `app.rooms.drain-reward`(20 코인).
+- 확인: 배포 중 축구 한 판을 열어 두고 활성화 → 판이 끝까지 감 (`docker logs seoulisland-backend-<옛 색> | grep drain`), 상태 API `rooms` 가 0 이 된 뒤 옛 색 종료.
+
 ### D-3. 포커 · 룰렛 칩
 
 - 칩을 메모리에만 두지 않는다: 테이블에 앉을 때 바이인을 DB 에 **잡아 두고**(escrow 원장 줄), 일어날 때 정산. 프로세스가 죽으면 다음 기동 때 escrow 가 남은 사람에게 **바이인 + 마지막 확정 칩 차이**를 돌려줌 (멱등 키 `casino:{table}:{seat}:{session}`).
 - drain(D-2) 동안 새 판을 시작하지 않고 진행 중인 판만 끝냄.
+- **S8 에서 됨** (아래 S8 결과). 포커의 칩은 지금 무료 1,000 이라 바이인 벨은 `app.casino.poker.buy-in`(`POKER_BUY_IN`, 기본 **0** = 원장 줄만 남고 벨은 안 움직임).
+  벨을 걸지는 기획 결정 — 켜면 칩 1,000 = 바이인 벨, 일어날 때 남은 칩만큼 돌려받는다. 룰렛은 이미 베팅 · 정산이 DB(`casino_roulette_round_players` · 멱등 키)라 따로 escrow 가 필요 없다.
 
 ### D-4. 점수 · 보상 검증
 
@@ -438,7 +463,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | **S5** ✅ | 네트워크 ①: tick 스레드 · 세션별 보내기 + 거리로 거르기 — **완료** (아래 S5 결과) | B-1 · B-5 | S1 |
 | **S6** ✅ | 네트워크 ②: 바이너리 v2 양자화 + 바뀐 칸만 — **완료** (아래 S6 결과) | B-2 · B-3 | S5 |
 | **S7** ✅ | 미니게임 ①: 공통 방 뼈대 + RoomSocket, 축구부터 다섯 게임 — **완료** (아래 S7 결과) | D-1 | S5 |
-| **S8** | 미니게임 ②: 배포 drain(인스턴스 경로) + 포커 · 룰렛 escrow | D-2 · D-3 | S7 |
+| **S8** ✅ | 미니게임 ②: 배포 drain(인스턴스 경로) + 포커 · 룰렛 escrow — **완료** (아래 S8 결과, 운영 적용은 사람 · D-2) | D-2 · D-3 | S7 |
 | **S9** | 미니게임 ③: 판 티켓 · 서버 코인 계산 · 하루 상한 · F1 교차 검증 | D-4 | S7 |
 | **S10** | AI 모델 양자화 평가 + 릴레이별 판 선택 | C | — |
 | **S11** | 관리자 ④: 대시보드 + 보상 캠페인 + DB 프리셋 · 읽기 전용 SQL + 빠진 탭 | F-4 · F-5 · F-6 · F-7 | S2 |
@@ -552,6 +577,28 @@ S10 (언제든) ─────────────────────�
 - 테스트: `RoomHubTest` 11개 (다른 창 4009 · 20초 안 다시 붙기 / 지나면 나감 / 지난 뒤 붙기 거절 · 방 수 상한 · 나가기 1000 · denied · 한 방 예외에도 다른 방 tick · 빈 방 정리 · 정지 4403 · 느린 접속이 tick 을 안 막고 최신 상태만 · 사건 200 넘으면 4008) +
   다섯 게임 기존 테스트 그대로 통과 (바꾼 테스트 없음) + 프론트 `roomSocket.test.js` 6개. 스모크에서 실패는 main 에서도 실패하는 레이싱 리그 2개(`honestRaceIsStoredAndReplayed` · `abandonedRankedTicketIsForfeitedAndTierIsChecked`) 뿐.
 - 사람이 볼 것 (★): 두 브라우저로 한 판씩 — 축구(골 · 시간이 같게), 오리배(같이 하기), 서바이벌(강화 카드), 카트 같이 달리기, 레이싱 리그 친선방. 한 창에서 같은 방을 다른 탭으로 열면 이전 탭에 "다른 창에서 접속했어요", 와이파이를 잠깐 끊었다 켜면 같은 자리로 이어지는지.
+
+**S8 결과 (2026-10-25, MR !MR_NO)**
+
+- 서버 `game/room/RoomDrain`: 인스턴스 색 `APP_INSTANCE_COLOR`(blue|green, 없으면 예전 그대로) · drain 상태 · 남은 방 수.
+  `RoomHub` 가 drain 에 참여 — `requireSlot` 이 drain 중이면 503 `ROOMS_DRAINING` "서버 점검 준비 중이에요", 방 입장 응답(만들기 · 참가 · 내 방, 다섯 게임)에 `ws` = `/ws/<색>/<게임>/{방}`.
+  소켓은 `/ws/<게임>/*` 와 `/ws/*/<게임>/*` 둘 다 받는다 (`RoomSocketHandler.paths`). `app.rooms.drain-max`(10분)가 지나면 남은 방을 1000 "점검으로 판이 끝났어요" 로 닫고
+  아직 참가 중인 회원마다 20 코인 (`RoomDrainRewards`, `business_operations` 키 `drain:{game}:{room}:{player}` — 두 번 닫아도 한 번, 봇은 건너뜀).
+  내부 API `POST /api/internal/v1/drain` · `GET /api/internal/v1/drain/status` (`{color, draining, rooms, games, since, deadline, ended}`, worker 자격 — `WorkerAuthFilter`).
+  종료 신호(`ContextClosedEvent`, 웹 · tick 이 아직 돌 때)에도 drain 을 시작하고 `app.rooms.shutdown-wait`(기본 0) 뒤 남은 방을 닫는다.
+- 화면 `RoomSocket.connect(id, room.ws)`: 서버가 준 `/ws/...` 경로를 그대로 (다시 붙을 때도 같은 색). 없거나 모양이 이상하면 예전 주소. 축구 · 오리배 · 서바이벌 · 카트 · 레이싱 모두.
+- 카지노 escrow `casino/CasinoEscrow` + 표 `casino_escrows` (`V20261024173955`): 포커 사람끼리 테이블에 앉으면 같은 트랜잭션에서 바이인 벨 차감(CASINO_BET) + OPEN 줄
+  (키 `casino:{table}:{seat}:{session}`, seat = 앉은 사람, session = 앉을 때마다 새 번호 · 같은 키면 다시 안 함) → 판이 끝날 때마다 `confirmed_chips` →
+  일어나기 · 2분 무응답 · 테이블 닫힘이면 SETTLED(남은 칩만큼 CASINO_PRIZE, 판 도중 나간 사람은 그 판이 끝난 뒤) → 기동(`ApplicationReadyEvent`) 때 **자기 색** OPEN 줄을
+  마지막 확정 칩으로 REFUNDED (판 도중 죽으면 그 판은 없던 일 — 모두 같은 기준이라 칩 합이 맞음). OPEN→닫힘은 한 번만이라 늦은 정산 · 두 번 기동에도 한 번. 혼자(AI) 테이블은 원장 없음.
+  바이인 기본 0 (D-3 참고). drain 중 포커는 새 테이블 · 참가 · 새 판 거절, 판이 없는 테이블은 바로 닫고 정산, 진행 중인 판은 턴 30초 제한으로 끝난 뒤. 룰렛은 drain 중 새 판(start)만 거절.
+- 테스트: `RoomDrainTest` 4 (새 방 거절 · 돌던 방 끝까지 · 시간 끝 → 점검 종료 + 보상 한 번 · 종료 신호 · 색 주소/두 경로) · `RoomDrainApiTest` (blue: 응답 `ws` · `/ws/blue/soccer` 와 `/ws/soccer` 둘 다 welcome ·
+  내부 API 401/200 · drain 중 503 · DB 보상 한 번) · `PokerDrainTest` 2 · `CasinoEscrowTest` 4 (앉기 · 일어나기 정산 · 벨 모자람 · 판 도중 죽음 → 기동 때 확정 칩으로 한 번만 · 바이인 0) · 프론트 `roomSocket.test.js` +1.
+  스모크(`*Room* *Soccer* *Poker* *Roulette* *Casino* *Drain*` + 오리배 · 서바이벌 · 카트 · 레이싱) 실패는 main 에서도 실패하는 레이싱 리그 2개뿐.
+- **사람이 할 일 (운영)**: D-2 의 1~3 (nginx 두 location → 컨테이너마다 `APP_INSTANCE_COLOR` → 활성화 스크립트 drain 단계). 견본: `deploy/nginx/seoulisland-color-ws.conf.sample` · `deploy/activate-drain.sh.sample`.
+  포커 바이인 벨은 기획 결정 뒤 `POKER_BUY_IN`.
+- 한계: 포커는 REST 폴링이라 기본 upstream 이 새 색으로 바뀌면 옛 색 테이블에 화면이 닿지 않는다 (새 색에서 "게임방이 종료됐어요") — 옛 색이 판을 끝내고 escrow 로 칩을 돌려준다.
+  옛 색이 죽은 채 다른 색만 계속 뜨면 그 색 escrow 는 같은 색이 다시 뜰 때(다음 배포) 돌려준다.
 
 ## 5. 위험과 대응
 

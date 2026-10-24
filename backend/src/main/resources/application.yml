@@ -117,6 +117,22 @@ app:
   # 게임 tick 전용 스케줄러 스레드 수 (ops.TickSchedulers). 게임 tick 9개 + 1
   realtime:
     tick-threads: ${REALTIME_TICK_THREADS:10}
+  # 배포해도 판이 안 끊기게 (서버 다듬기 S8, 설계 D-2). 운영 blue/green 컨테이너마다 APP_INSTANCE_COLOR=blue|green.
+  # 비어 있으면 예전 그대로 (게임방 소켓 주소에 색 없음). 색이 있으면 방 입장 응답의 ws 가 /ws/<색>/<게임>/{방}
+  instance-color: ${APP_INSTANCE_COLOR:}
+  rooms:
+    # drain(POST /api/internal/v1/drain 또는 종료 신호) 뒤 돌던 방을 기다리는 최대 시간. 지나면 "점검으로 판이 끝났어요" + 참가 보상
+    drain-max: ${APP_ROOMS_DRAIN_MAX:10m}
+    # 종료 신호 때 방이 끝나기를 기다리는 시간 (기본 0 = 바로 닫음). 운영은 배포 스크립트가 먼저 drain 하므로 보통 0 으로 충분.
+    # 늘리면 docker stop -t 도 그보다 길게
+    shutdown-wait: ${APP_ROOMS_SHUTDOWN_WAIT:0s}
+    # 점검으로 끝난 판의 참가 보상 (사람마다 한 번, 멱등 키 drain:{game}:{room}:{player})
+    drain-reward: ${APP_ROOMS_DRAIN_REWARD:20}
+  casino:
+    poker:
+      # 포커 바이인 벨 (S8 칩 escrow, 설계 D-3). 0 = 지금처럼 무료 칩 1,000 (원장 줄만 남고 벨은 안 움직임).
+      # 켜면 칩 1,000 = 바이인 벨, 일어날 때 남은 칩만큼 돌려받음 — 벨이 걸리는 게임이 되므로 기획 결정 뒤에
+      buy-in: ${POKER_BUY_IN:0}
   island:
     max-players: ${ISLAND_MAX_PLAYERS:50}
     # 접속 안정 (서버 다듬기 S1, docs/designs/server-scale-and-admin.md A장)

@@ -18,5 +18,5 @@ public class SurvivalSocket extends RoomSocketHandler {
 class SurvivalSocketConfig implements WebSocketConfigurer {
     private final org.springframework.web.socket.WebSocketHandler handler;private final String[] origins;
     SurvivalSocketConfig(SurvivalSocket handler,org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.ops.RealtimeMeters> meters,@Value("${app.cors.allowed-origins}")String[] origins){this.handler=com.ssafy.seoulisland.ops.RealtimeMeters.metered(meters, "survival",handler);this.origins=origins;}
-    @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry){registry.addHandler(handler,"/ws/survival/*").setAllowedOrigins(origins);}
+    @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry){registry.addHandler(handler,RoomSocketHandler.paths("survival")).setAllowedOrigins(origins);}
 }

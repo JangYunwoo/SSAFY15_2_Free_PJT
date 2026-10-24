@@ -33,6 +33,8 @@ export interface RoomResult {
 }
 export interface RoomView {
   id: string;
+  /** 소켓 경로 (S8: 인스턴스 색이 박힘, 예 /ws/blue/racing/{id}). 없으면 /ws/racing/{id} */
+  ws?: string;
   code: string;
   name: string;
   kind: 'RANKED' | 'FRIENDLY';
@@ -91,7 +93,7 @@ export class RoomClient {
       onEnd: (message: string) => this.onError?.(message),
       onMessage: (m: Message) => this.receive(m),
     });
-    this.net.connect(room.id);
+    this.net.connect(room.id, room.ws);
   }
 
   get myId(): string {
