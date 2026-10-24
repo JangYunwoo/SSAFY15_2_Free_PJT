@@ -10,8 +10,12 @@ import { buildPaintSource, makeTexture, softRgb } from './paintTexture.js';
 import { bodyMesh, FALLBACK_ASPECT, FALLBACK_PARTS } from './extrude.js';
 import { composeLook, defaultLook, edgeColor } from './look.js';
 import { applyFinish } from './finish.js';
+import { applyInflateLook, inflateBody, mainBackRegion } from './inflate.js';
+import { makeBase } from './chassis.js';
 
 export const GENERATOR_VERSION = 1;
+export const INFLATE_VERSION = 2;   // 2판: 부풀린 몸 (앞모습) — docs/designs/drawn-vehicle-front-view.md
+export const VIEWS = ['side', 'front'];
 export const STEPS = [
   { id: 'check', label: '그림 확인' },
   { id: 'background', label: '배경 지우기' },
@@ -53,8 +57,10 @@ function fallbackPaint(color) {
   return { width: w, height: h, labels: new Int16Array(w * h), mask: new Uint8Array(w * h).fill(1), regions: [{ id: 0, color, soft: color }], edge: 0 };
 }
 
-/** model 조립 (메시 + 텍스처). 겉모습은 look(꾸미기 문서) 하나로: 꾸미기는 applyLook 으로 텍스처·재질만 바꾼다 */
-export function assemble({ parts, aspect, paint, source, reason = null }) {
+/** model 조립 (메시 + 텍스처). 겉모습은 look(꾸미기 문서) 하나로: 꾸미기는 applyLook 으로 텍스처·재질만 바꾼다
+ *  view 'front' = 부풀린 몸 + 받침 (2판), 그 밖 = 1판 압출 */
+export function assemble({ parts, aspect, paint, source, reason = null, view = 'side', puff = 'normal' }) {
+  if (view === 'front') return assembleInflate({ parts, aspect, paint, source, reason, puff });
   const look = defaultLook(paint);
   const texture = makeTexture(composeLook(paint, look), paint.width, paint.height);
   const { mesh, length, height, width } = bodyMesh(parts, aspect, texture, edgeColor(paint, look));
@@ -63,7 +69,27 @@ export function assemble({ parts, aspect, paint, source, reason = null }) {
     mesh.geometry.dispose(); texture.dispose();
     throw new Error('mesh-invalid');
   }
-  const model = { version: GENERATOR_VERSION, source, reason, fallback: source === 'fallback', parts, aspect, paint, look, initialLook: look, texture, mesh, size: { length, height, width } };
+  const model = { version: GENERATOR_VERSION, kind: 'extrude', view: 'side', source, reason, fallback: source === 'fallback', parts, aspect, paint, look, initialLook: look, texture, mesh, size: { length, height, width } };
+  applyLook(model, look);
+  return model;
+}
+
+function assembleInflate({ parts, aspect, paint, source, reason, puff }) {
+  const look = defaultLook(paint);
+  const texture = makeTexture(composeLook(paint, look), paint.width, paint.height);
+  let body;
+  try { body = inflateBody(parts, aspect, paint, texture, { puff }); }
+  catch (e) { texture.dispose(); throw e; }
+  const { mesh, backTexture, back, size } = body;
+  if (![size.length, size.height, size.width].every((v) => Number.isFinite(v) && v > 0.05)) {
+    mesh.geometry.dispose(); texture.dispose(); backTexture.dispose();
+    throw new Error('mesh-invalid');
+  }
+  const baseRegion = mainBackRegion(back.labels, paint.regions.length);
+  const model = {
+    version: INFLATE_VERSION, kind: 'inflate', view: 'front', puff, source, reason, fallback: false, parts, aspect, paint, back, baseRegion,
+    look, initialLook: look, texture, backTexture, mesh, base: makeBase(), bodySize: { width: size.width, height: size.height }, size,
+  };
   applyLook(model, look);
   return model;
 }
@@ -73,6 +99,7 @@ export function assemble({ parts, aspect, paint, source, reason = null }) {
  * stock = 스티커 이미지 Map (stickers.js). 미리보기 · 섬의 몸통이 같은 재질을 공유하므로 둘 다 바로 바뀐다
  */
 export function applyLook(model, look, stock) {
+  if (model.kind === 'inflate') { applyInflateLook(model, look, stock); model.look = look; return; }
   const { paint, texture, mesh } = model;
   composeLook(paint, look, stock, texture.image.data);
   texture.needsUpdate = true;
@@ -90,7 +117,7 @@ export function fallbackModel(reason, color = DEFAULT_FALLBACK_COLOR) {
  * 그림(ImageData 모양) → model. 절대 throw 하지 않는다 (취소만 예외: signal.aborted → { cancelled:true })
  * onStep(stepId, index) 로 진행을 알린다
  */
-export async function generateVehicle(image, { onStep = () => {}, signal = null } = {}) {
+export async function generateVehicle(image, { onStep = () => {}, signal = null, view = 'side', puff = 'normal' } = {}) {
   const step = async (id) => {
     if (signal?.aborted) throw Object.assign(new Error('cancelled'), { cancelled: true });
     onStep(id, STEPS.findIndex((s) => s.id === id));
@@ -109,7 +136,7 @@ export async function generateVehicle(image, { onStep = () => {}, signal = null 
     const aspect = (x1 - x0) / (y1 - y0);
     await step('style');
     const paint = buildPaintSource(sil, image);
-    return assemble({ parts: sil.parts, aspect, paint, source: 'silhouette' });
+    return assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', view, puff });
   } catch (e) {
     if (e?.cancelled) return { cancelled: true };
     return fallbackModel('mesh-error', color);
@@ -121,4 +148,6 @@ export function disposeModel(model) {
   model?.mesh?.geometry?.dispose?.();
   [model?.mesh?.material].flat().forEach((m) => m?.dispose?.());
   model?.texture?.dispose?.();
+  model?.backTexture?.dispose?.();
+  model?.base?.material?.dispose?.();
 }

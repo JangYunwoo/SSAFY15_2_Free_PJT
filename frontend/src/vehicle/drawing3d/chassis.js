@@ -11,7 +11,10 @@
 // ============================================================
 import * as THREE from 'three';
 import { DEFAULT_TEMPLATE } from '../../game/car.js';
+import { rbox } from '../../game/toon.js';
+import { CHASSIS } from '../../game/vehicleChassis.js';
 import { fitBody } from './extrude.js';
+import { finishMat } from './finish.js';
 
 export const CHASSIS_CODE = 'drawn-silhouette';
 export const COLLIDER_WIDTH = 1.5;           // 모든 차 같은 폭 (vehicle-visual-style-spec §4)
@@ -22,6 +25,23 @@ export const TRACK = 0.72;                   // 바퀴 좌우 자리 (기본 차
 export const MAX_TOP = 1.36;                 // 몸통 + 띄움 상한 (고가 아래 통과 확인값)
 const COLUMNS = 48;
 const SEAT_SINK = 0.28;                      // 윗면에서 이만큼 파묻혀 앉음: 다리가 몸통에 가려 '타고 있는' 모습 (위에 서 있지 않게)
+
+// 앞모습 몸(2판)은 기본 카트(OPEN) 위에 올린다: 바퀴 · 충돌 · 좌석 높이가 이미 도로 · 고가 · 다리에서 검증된 값
+//  카트 몸통 대신 낮은 둥근 판(받침)만 그리고, 몸은 판 위 앞쪽 · 내 캐릭터는 몸 뒤에 앉는다 (타고 다니는 탈것)
+export const BASE = { length: 2.3, width: 1.3, thick: 0.16, lift: 0.12 };
+export const BODY_ON_BASE = { y: BASE.lift + BASE.thick, z: 0.35 };   // 몸 바닥 · 몸 앞뒤 가운데
+const SEAT_BEHIND = [-0.75, -0.85];                                   // 내 캐릭터 좌석 z: 보통 · 작은 몸(머리가 몸 뒤를 덜 가리게)
+const SMALL_BODY = 0.7;
+
+/** 받침 Mesh (지오메트리는 rbox 공유 · 재질은 몸마다) */
+export function makeBase(color = '#c8b89a') {
+  const m = new THREE.Mesh(rbox(BASE.width, BASE.thick, BASE.length), finishMat({ color }));
+  m.position.set(0, BASE.lift + BASE.thick / 2, 0);
+  m.castShadow = true;
+  m.userData.meshTag = 'drawn-base';
+  m.userData.drawnBase = true;
+  return m;
+}
 
 const finite = (...v) => v.every((x) => Number.isFinite(x));
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -65,6 +85,7 @@ export function centroid(parts) {
  * safe=false 면 계산을 못 해서 기본 차 배치를 쓴 것
  */
 export function layout(model) {
+  if (model?.kind === 'inflate') return baseLayout(model);
   const D = DEFAULT_TEMPLATE.attachment;
   const fallback = { wheels: D.wheels.map((w) => [...w]), wheelRadius: D.wheelRadius, wheelbase: 1.7, comZ: 0, comY: 0.5, ride: 0.12, seat: [0, 0.9, -0.2], length: DEFAULT_TEMPLATE.size.length, safe: false };
   try {
@@ -108,6 +129,18 @@ export function layout(model) {
   }
 }
 
+/** 앞모습 몸 + 받침: 바퀴 · 충돌 · 좌석 높이 = 기본 카트, 좌석은 몸 뒤 */
+export function baseLayout(model) {
+  const K = CHASSIS.OPEN, h = model.size?.height ?? 1;
+  const back = BODY_ON_BASE.z - (model.mesh?.geometry?.boundingBox ? -model.mesh.geometry.boundingBox.min.z : 0.6);
+  const seatZ = Math.min(h < SMALL_BODY ? SEAT_BEHIND[1] : SEAT_BEHIND[0], back - 0.15);
+  return {
+    wheels: [[-K.wheelX, K.wheelZ[0]], [K.wheelX, K.wheelZ[0]], [-K.wheelX, K.wheelZ[1]], [K.wheelX, K.wheelZ[1]]],
+    wheelRadius: K.wheelRadius, wheelbase: K.wheelZ[0] - K.wheelZ[1], comZ: 0, comY: BODY_ON_BASE.y + h * 0.45, ride: 0,
+    seat: [0, K.seat[1], clamp(seatZ, -1.05, -0.6)], length: K.size.length, safe: true, base: true,
+  };
+}
+
 /**
  * 그린 탈것 → 섀시 템플릿 (Car.setTemplate). physics 를 주면 그 성능 (차종 프리셋), 없으면 기본 차 성능
  * lean: 무게중심이 높을수록 돌 때 더 기울어 보이게 (car.js sync 의 기울기 배율, 주행값에는 영향 없음)
@@ -131,8 +164,13 @@ export function mountBody(model, template = chassisFor(model)) {
   g.name = 'drawn-vehicle-body';
   const body = model.mesh.clone();
   const lay = template.layout ?? layout(model);
-  body.position.set(0, lay.ride, -lay.comZ);
-  g.add(body);
+  if (model.kind === 'inflate') {
+    body.position.set(0, BODY_ON_BASE.y, BODY_ON_BASE.z);
+    g.add(model.base.clone(), body);
+  } else {
+    body.position.set(0, lay.ride, -lay.comZ);
+    g.add(body);
+  }
   g.userData.chassis = template.code;
   return g;
 }

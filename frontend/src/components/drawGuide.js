@@ -9,6 +9,9 @@
 // ============================================================
 
 export const GUIDE_TEXT = '앞이 왼쪽을 보게, 점선 영역을 채우도록 옆모습을 크게 그려 주세요.';
+// 앞모습(2판): 정면 그림을 부풀려 3D 로. 얼굴이 달리는 쪽을 본다 (docs/designs/drawn-vehicle-front-view.md)
+export const FRONT_GUIDE_TEXT = '정면에서 본 모습을 점선 영역 가운데에 크게 그려 주세요. 얼굴이 달리는 쪽을 봐요.';
+export const VIEW_LABEL = { front: '😀 앞모습', side: '➡️ 옆모습' };
 export const FRONT_LABEL = '◀ 앞';
 export const BACK_LABEL = '뒤 ▶';
 export const SMALL_TEXT = '그림이 너무 작아요. 자동차를 점선 영역에 맞춰 더 크게 그려 주세요.';
@@ -16,9 +19,11 @@ export const SMALL_TEXT = '그림이 너무 작아요. 자동차를 점선 영�
 const GUIDE_W = 0.8, GUIDE_H = 0.55;     // 판 대비 가이드 크기
 const MIN_W = 0.65, MIN_H = 0.45;        // 가이드 대비 이보다 작으면 경고
 
-// 판 가운데 놓인 권장 영역 (판 픽셀 좌표)
-export function guideRect(width, height) {
-  const w = width * GUIDE_W, h = height * GUIDE_H;
+const FRONT_GUIDE = 0.75;                // 앞모습: 판 높이 대비 정사각 가이드
+
+// 판 가운데 놓인 권장 영역 (판 픽셀 좌표). 앞모습은 가운데 정사각
+export function guideRect(width, height, view = 'side') {
+  const w = view === 'front' ? height * FRONT_GUIDE : width * GUIDE_W, h = view === 'front' ? w : height * GUIDE_H;
   return { x: (width - w) / 2, y: (height - h) / 2, w, h };
 }
 

@@ -1273,6 +1273,8 @@ button.lotto-ball:hover { opacity: 0.85; }
 /* ---------- 그린 탈것 (그림 → 3D 실루엣) — 차고 판 · 버튼 · 토큰 그대로 ---------- */
 .drawn-upload { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .drawn-upload img { width: 100%; max-height: 360px; object-fit: contain; background: #fff; border: var(--edge); border-radius: 18px; box-shadow: var(--shadow-md); }
+.drawn-view { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 8px; flex-wrap: wrap; }
+.drawn-view-q { font-weight: 700; color: var(--ink, #3a3a46); }
 .drawn-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .drawn-steps li { padding: 4px 10px; border-radius: 999px; background: var(--chip); color: var(--sub); }
 .drawn-steps li.now { background: var(--accent); color: var(--accentFg); }

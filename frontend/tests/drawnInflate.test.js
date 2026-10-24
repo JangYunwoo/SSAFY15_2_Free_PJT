@@ -1,0 +1,158 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { Car } from '../src/game/car.js';
+import { EX, T } from '../src/game/seoulMap.js';
+import { applyLook, generateVehicle } from '../src/vehicle/drawing3d/generate.js';
+import { backLabels, FRONT_MAX, inflateGeometry, PUFF, setPuff, signedDistance } from '../src/vehicle/drawing3d/inflate.js';
+import { BASE, chassisFor, MAX_TOP, mountBody } from '../src/vehicle/drawing3d/chassis.js';
+import { CHASSIS } from '../src/game/vehicleChassis.js';
+import { composeLook, defaultLook } from '../src/vehicle/drawing3d/look.js';
+
+function canvas(w, h) {
+  const data = new Uint8ClampedArray(w * h * 4).fill(255);
+  const img = { width: w, height: h, data };
+  img.fill = (inside, c) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (inside(x, y)) data.set(c, (y * w + x) * 4); };
+  return img;
+}
+const YELLOW = [250, 210, 40, 255], BLACK = [30, 30, 30, 255], RED = [230, 60, 60, 255];
+const inE = (cx, cy, rx, ry) => (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+// 정면 피카츄 비슷한 것: 노란 동그란 몸 + 귀 두 개(끝 검정) + 눈 · 빨간 볼
+function pikachu() {
+  const img = canvas(400, 400);
+  img.fill(inE(200, 250, 130, 120), YELLOW);
+  img.fill(inE(120, 110, 28, 80), YELLOW); img.fill(inE(280, 110, 28, 80), YELLOW);
+  img.fill(inE(120, 50, 18, 22), BLACK); img.fill(inE(280, 50, 18, 22), BLACK);
+  img.fill(inE(160, 230, 12, 14), BLACK); img.fill(inE(240, 230, 12, 14), BLACK);
+  img.fill(inE(120, 280, 20, 16), RED); img.fill(inE(280, 280, 20, 16), RED);
+  return img;
+}
+const ball = () => { const img = canvas(300, 300); img.fill(inE(150, 150, 120, 120), YELLOW); return img; };
+const front = (img, puff) => generateVehicle(img, { view: 'front', puff });
+
+// 한 면에만 붙은 모서리 수 (0 = 닫힌 몸)
+function openEdges(geometry) {
+  const idx = geometry.index.array, count = new Map();
+  for (let t = 0; t < idx.length; t += 3) for (let e = 0; e < 3; e++) {
+    const a = idx[t + e], b = idx[t + (e + 1) % 3], k = a < b ? `${a},${b}` : `${b},${a}`;
+    count.set(k, (count.get(k) ?? 0) + 1);
+  }
+  let open = 0;
+  for (const c of count.values()) if (c !== 2) open++;
+  return open;
+}
+
+test('signed distance: inside positive, outside negative, distance to the nearest edge', () => {
+  const sq = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const d = signedDistance([sq], Float32Array.from([0, 0.5, 2]), Float32Array.from([0]));
+  assert.ok(Math.abs(d[0] - 1) < 1e-6);
+  assert.ok(Math.abs(d[1] - 0.5) < 1e-6);
+  assert.ok(Math.abs(d[2] + 1) < 1e-6);
+});
+
+test('front view: closed, rounded body that faces forward, inside the size limits', async () => {
+  const model = await front(pikachu());
+  assert.equal(model.fallback, false);
+  assert.equal(model.kind, 'inflate');
+  assert.equal(model.view, 'front');
+  const g = model.mesh.geometry;
+  assert.equal(openEdges(g), 0, 'body must be closed');
+  assert.ok(g.index.count / 3 <= 24000, `triangles ${g.index.count / 3}`);
+  g.computeBoundingBox();
+  const s = g.boundingBox.getSize(new THREE.Vector3());
+  assert.ok(s.x <= FRONT_MAX.width + 0.02 && s.y <= FRONT_MAX.height + 0.02 && s.z <= FRONT_MAX.depth + 0.02, `size ${s.x} ${s.y} ${s.z}`);
+  assert.ok(s.z > 0.4, `not a flat plate: depth ${s.z}`);
+  // 얼굴(그림) 장은 +z, 더 얇게
+  assert.ok(g.boundingBox.max.z > 0 && g.boundingBox.max.z < -g.boundingBox.min.z);
+  // 귀(가는 곳)는 몸 가운데보다 얇다
+  const pos = g.attributes.position;
+  let ear = 0, body = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i), z = pos.getZ(i);
+    if (y > s.y * 0.85) ear = Math.max(ear, z); else if (y < s.y * 0.6) body = Math.max(body, z);
+  }
+  assert.ok(ear < body * 0.8, `ear ${ear} body ${body}`);
+});
+
+test('same drawing, same mesh (deterministic)', async () => {
+  const a = await front(pikachu()), b = await front(pikachu());
+  assert.deepEqual(Array.from(a.mesh.geometry.attributes.position.array), Array.from(b.mesh.geometry.attributes.position.array));
+});
+
+test('puff: flat is thinner than normal, round is the thickest; setPuff rebuilds in place', async () => {
+  const depth = {};
+  for (const p of Object.keys(PUFF)) depth[p] = (await front(ball(), p)).size.length;
+  assert.ok(depth.flat < depth.normal && depth.normal <= depth.round, JSON.stringify(depth));
+  const m = await front(ball(), 'normal');
+  const geo = m.mesh.geometry, copy = mountBody(m);
+  assert.equal(setPuff(m, 'round'), true);
+  assert.equal(m.mesh.geometry, geo, 'same geometry object');
+  assert.ok(Math.abs(m.size.length - depth.round) < 1e-6);
+  assert.equal(copy.children[1].geometry, geo, 'mounted copies follow');
+  assert.equal(openEdges(geo), 0);
+});
+
+test('back colours: small and dark regions (eyes, cheeks, outline) are gone, body colour stays', async () => {
+  const model = await front(pikachu());
+  const back = model.back.labels, kept = new Set(back);
+  const lum = (hex) => parseInt(hex.slice(1, 3), 16) * 0.3 + parseInt(hex.slice(3, 5), 16) * 0.59 + parseInt(hex.slice(5, 7), 16) * 0.11;
+  for (const id of kept) assert.ok(lum(model.paint.regions[id].color) >= 70, 'no dark region on the back');
+  assert.ok(![...kept].some((id) => /^#e/.test(model.paint.regions[id].color) && model.paint.regions[id].color.slice(3, 5) < '80'), 'no red cheek');
+  assert.equal(model.paint.regions[model.baseRegion].color.slice(0, 2), '#f', 'base follows the yellow body');
+  // 남길 영역이 없어도 한 색으로 채움
+  const one = backLabels({ width: 2, height: 1, labels: Int16Array.from([0, 1]), mask: Uint8Array.from([1, 1]), regions: [{ id: 0, color: '#101010' }, { id: 1, color: '#202020' }] });
+  assert.equal(new Set(one).size, 1);
+});
+
+test('look: region colour reaches both sides; stickers only on the drawing side', async () => {
+  const model = await front(ball());
+  const look = { ...defaultLook(model.paint), regions: { 0: '#336699' } };
+  applyLook(model, look);
+  const px = (t) => Array.from(t.image.data.slice(0, 3));
+  assert.deepEqual(px(model.texture), [0x33, 0x66, 0x99]);
+  assert.deepEqual(px(model.backTexture), [0x33, 0x66, 0x99]);
+  const withSticker = composeLook(model.back, { ...look, stickers: [] });
+  assert.deepEqual(Array.from(model.backTexture.image.data), Array.from(withSticker));
+});
+
+test('front body rides on the kart base: kart wheels and collider, seat behind the body, under the height limit', async () => {
+  const model = await front(pikachu());
+  const tpl = chassisFor(model), K = CHASSIS.OPEN;
+  assert.equal(tpl.size.length, K.size.length);
+  assert.equal(tpl.attachment.wheelRadius, K.wheelRadius);
+  assert.deepEqual(tpl.attachment.wheels.map(([x]) => Math.abs(x)), [K.wheelX, K.wheelX, K.wheelX, K.wheelX]);
+  const body = mountBody(model, tpl);
+  const bb = new THREE.Box3().setFromObject(body);
+  assert.ok(bb.max.y <= MAX_TOP + 1e-6, `top ${bb.max.y}`);
+  assert.ok(bb.min.z >= -BASE.length / 2 - 1e-6 && bb.max.z <= BASE.length / 2 + 1e-6, 'body stays on the base');
+  const char = new THREE.Box3().setFromObject(body.children[1]);
+  assert.ok(tpl.attachment.seat[2] < char.min.z, 'seat is behind the body');
+  assert.ok(Math.abs(tpl.attachment.seat[2]) <= BASE.length / 2);
+});
+
+function world() {
+  return {
+    scene: new THREE.Scene(), interactables: [],
+    map: { expressAt: () => EX.NONE, tileAt: () => T.ROAD, roadSpeedAt: () => true },
+    canDrive: () => true, clearOfColliders: () => true, canWalk: () => true, groundY: () => 0,
+  };
+}
+
+test('front body drives and steers with the real Car', async () => {
+  const model = await front(pikachu());
+  const car = new Car(world()), tpl = chassisFor(model);
+  car.setTemplate(tpl); car.setBody(mountBody(model, tpl)); car.place(0, 0, 0); car.enter();
+  const keys = new Set(['KeyW']);
+  let seat;
+  for (let i = 0; i < 60; i++) seat = car.update(1 / 60, i / 60, keys);
+  assert.ok(car.pos.z > 1, `moved forward (${car.pos.z})`);
+  keys.add('KeyD');
+  const h0 = car.heading;
+  for (let i = 0; i < 30; i++) seat = car.update(1 / 60, 1 + i / 60, keys);
+  assert.ok(car.heading < h0, 'turned right');
+  assert.ok([seat.x, seat.y, seat.z].every(Number.isFinite));
+});
+
+test('inflate geometry rejects an empty outline', () => {
+  assert.throws(() => inflateGeometry([{ polygon: [[0, 0], [0, 0], [0, 0]] }], { width: 1, height: 1 }));
+});
