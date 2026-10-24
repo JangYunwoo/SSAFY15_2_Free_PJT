@@ -9,6 +9,7 @@ import { T, ZN, NX, NZ, HX, HZ } from './seoulMap.js';
 import { Merger, vcMat, leafBushGeometry } from './city.js';
 import { rng } from './rng.js';
 import { clearOfResidences } from '../data/residences.js';
+import { clearOfLots } from '../data/propertyLots.js';
 import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 
 const CELL = 24;          // 인스턴싱 구역 크기
@@ -65,7 +66,7 @@ export function buildProps(world) {
     { x: world.spawn.x, z: world.spawn.z, r: CLEAR_SPAWN },
   ];
   const blocked = (x, z, rad) => {
-    if (clear.some((c) => Math.hypot(x - c.x, z - c.z) < c.r) || !clearOfResidences(x, z, rad)) return true; // 주거 건물 바닥·출입구 앞
+    if (clear.some((c) => Math.hypot(x - c.x, z - c.z) < c.r) || !clearOfResidences(x, z, rad) || !clearOfLots(x, z, rad)) return true; // 주거 건물·부동산 필지 바닥·출입구 앞
     const cell = world.cgrid.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)) || [];
     return cell.some((c) => (c.type === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r + rad : x > c.x0 - rad && x < c.x1 + rad && z > c.z0 - rad && z < c.z1 + rad));
   };
