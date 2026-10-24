@@ -115,7 +115,11 @@ public class SecurityConfig {
                         //    메트릭처럼 내부 사정을 드러내는 것은 로그인한 사람만 본다.
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/actuator/**").authenticated()
-                        .anyRequest().permitAll())
+                        // 6. 오류 응답 (컨트롤러 밖 예외 → /error 로 넘어감) 은 막으면 401 · 403 으로 바뀌어 원래 오류가 가려진다.
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/error").permitAll()
+                        // 7. 위 목록에 없는 주소는 전부 막는다 (기본 차단). 새 주소는 여기 위에 허용 규칙을 같이 추가할 것.
+                        .anyRequest().denyAll())
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(authenticationEntryPoint())
                         .accessDeniedHandler(accessDeniedHandler()));
