@@ -42,6 +42,7 @@ AI 모델 양자화는 노트북 GPU(6GB)에서도 빠르게 대답하는 판을
 | 위치 동기화 | JSON `{t:'move',x,y,z,yaw,a,pl,car}` 소수 2자리, 최대 10Hz. 서버 `tick()` 100ms 마다 바뀐 사람만 모아 **섬 전체에** `{"t":"state","ps":[…]}` (받는 사람마다 따로 직렬화) | `net.js:103` · `Island.java` tick |
 | 거리 거르기 · 압축 | 없음 (장소 `pl` 은 화면에서만 거름). 바이너리 · 압축 없음 | — |
 | 송신량 | 50명이 다 움직이면 ≈ 50 × 130B × 49 × 10Hz ≈ **3MB/s** | — |
+| (S1 뒤) | ping/pong · 유예 20초 · 고정 공개 번호 · 접속마다 보낼 줄(tick 은 소켓을 기다리지 않음) — 아래 "S1 결과" | `IslandOutbox` · `IslandIds` |
 | 스레드 | 섬 · 카트 · 축구 · 서바이벌 · 협동 · 포커 · 룰렛 tick 이 전부 `@Scheduled`, 풀 크기 4 (`SCHEDULING_POOL_SIZE`, S0 확인 — "기본 1" 은 옛 정보) · tick 안에서 동기 전송 | `application.yml` · [TODO](../perf/서버부하테스트-todo.md) |
 | 정원 | `app.island.max-players` 50, 넘으면 `full` | `Island.java:83` |
 | 배포 | blue/green 컨테이너(8081/8082) 전환 때 소켓이 모두 끊김 → **모두 퇴장 · 입장** | 운영 `seoulisland-activate.sh` |
@@ -126,6 +127,24 @@ AI 모델 양자화는 노트북 GPU(6GB)에서도 빠르게 대답하는 판을
 ### A-7. 프록시
 
 - 운영 nginx `/ws/` 블록에 `proxy_read_timeout 3600s` · `proxy_send_timeout 3600s` 확인/추가 (설정 파일이 저장소에 없음 → `deploy/nginx/` 로 가져와 버전 관리하는 것도 이 단계에서).
+- **S1 결과: 운영은 건드리지 않았다. 사람이 EC2 에서 할 일** (견본: [`deploy/nginx/seoulisland-ws.conf.sample`](../../deploy/nginx/seoulisland-ws.conf.sample)).
+  서버가 이제 15초마다 ping 을 보내므로 기본 60초로도 끊기지는 않지만, 서버가 바쁠 때 nginx 가 먼저 끊지 않게 늘린다.
+
+```nginx
+# 기존 location /ws/ { ... } 안. proxy_pass(지금 켜진 색 8081/8082)는 그대로 두고 빠진 줄만 더한다
+proxy_http_version 1.1;
+proxy_set_header Upgrade $http_upgrade;
+proxy_set_header Connection "upgrade";
+proxy_read_timeout 3600s;
+proxy_send_timeout 3600s;
+```
+
+```bash
+# 확인 → 고친 뒤 적용 (reload 는 열린 접속을 끊지 않음)
+sudo nginx -T 2>/dev/null | grep -n -A14 'location /ws/' | grep -E 'proxy_(read|send)_timeout|Upgrade'
+sudo nginx -t && sudo systemctl reload nginx
+# 같이: 두 색(blue/green) 컨테이너 환경에 같은 ISLAND_RESUME_SECRET 을 넣는다 (없으면 배포 뒤 번호가 바뀌어 입장 알림이 다시 생김)
+```
 
 ### A-8. 끝 기준
 
@@ -411,7 +430,7 @@ AI 모델 양자화는 노트북 GPU(6GB)에서도 빠르게 대답하는 판을
 | 단계 | 내용 | 장 | 의존 |
 |---|---|---|---|
 | **S0** ✅ | 계측(E-1) + 기준 부하 측정(지금 코드, 시나리오 A · C · D · F 25/50/100) + 섬 좌표 범위 재기(B-2) — **완료** (아래 S0 결과) | E | — |
-| **S1** | 접속 안정: ping/pong · 유예 20초 · 고정 공개 번호 · resume 토큰 · 자리 비움 · 알림 규칙 · 느린 클라이언트 덮어쓰기 · 배포 때 조용한 재접속 · nginx 설정 확인 | A | S0 |
+| **S1** ✅ | 접속 안정: ping/pong · 유예 20초 · 고정 공개 번호 · resume 토큰 · 자리 비움 · 알림 규칙 · 느린 클라이언트 덮어쓰기 · 배포 때 조용한 재접속 · nginx 설정 확인 + B-5 의 "tick 밖에서 보내기" — **완료** (아래 S1 결과) | A · B-5 일부 | S0 |
 | **S2** | 관리자 ①: 유저 한 화면 + 바로 조치(우편 · 내보내기 · 닉네임 초기화 등) + 감사 필터 + 점검 배너 | F-3 · F-7 | — |
 | **S3** | 관리자 ②: 버그 · QA 신고 + QA 보드 + 체크리스트 | F-1 | S2 |
 | **S4** | 관리자 ③: 플레이어 신고 + 채팅 증거 + 신고함 원클릭 제재 | F-2 | S2 |
@@ -438,6 +457,16 @@ S10 (언제든) ─────────────────────�
 - F 20명 중 10명 60초 무응답: 서버가 **20번 닫음**(timeout), 남은 사람들이 퇴장 · 입장 알림 각 200번 봄 → S1.
 - D 느린 봇 5명: 섬 tick 이 막혀 **약 95초 섬 전체 멈춤**, 정상 50명까지 timeout 으로 끊김 → A-6 · B-5(tick 밖에서 보내기)를 S1 · S5 에서 먼저.
 - C 섬 50 + 방 6개: 섬 tick 영향 없음. 게임방 tick 지연 16~18ms 는 Windows 타이머 해상도 탓 (운영 리눅스에서 다시).
+
+**S1 결과 (2026-10-24, 로컬 숫자, MR !{MR})** — 자세히: [S1 전후](../perf/results/S1-2026-10-24.md)
+- 서버: `Island` 가 소켓이 닫혀도 20초 유예(`app.island.leave-grace`) · 1초 sweep 에서 15초마다 WS ping · pong 으로 `lastSeen` · 무소식 45초면 소켓만 닫음.
+  공개 번호 `IslandIds` (회원 `m`+HMAC · 손님 `g`+무작위 + 서명 `rt` 1시간), `hello.resume` 이면 그 자리에 이어 붙음 · 다른 프로세스면 `join{q:true}`.
+  `{t:away}` → 💤 (`aw`), 10분 뒤 조용히 정리. `{t:bye}` 는 바로 퇴장. 종료 신호 때 `{t:reconnect, in:0~3000}`. hello 자세는 지도 범위(x −200~310 · z −170~195) 안일 때만 믿음 (서버에 걷기 지도가 없어 "걸을 수 있는 곳" 은 아직 못 봄).
+- 보내기: 접속마다 `IslandOutbox` — state 는 최신 하나로 덮어쓰기, 사건 200개 넘으면 그 접속만 닫음(4008), 전송은 보내기 스레드(일반 스레드 풀 — Java 21 가상 스레드는 블로킹 쓰기 중 캐리어를 붙잡아 4코어에서 위험), 소켓 쓰기 제한 10초. `ConcurrentWebSocketSessionDecorator` 는 뺐다. 스케줄러 풀 4 → 10.
+- 화면: `net.js` resume · rt(sessionStorage) · visibilitychange · reconnect · 끊김 알림 3초 뒤 · 끊긴 직후 0.3초 만에 한 번 다시 붙기. `peopleToasts.js` 입장/퇴장 3초 묶음 "○○님 외 N명". 옛 서버 · 옛 클라이언트와 섞여도 동작 (새 필드는 무시됨).
+- 숫자: F 서버가 닫음 20 → **0** · 유령 퇴장/입장 200 · 200 → **0 · 0**. D 섬 tick 지연 p99 103초 → **1.9ms** · 정상 봇 끊김 52 → **0** (느린 5명만 10초 뒤 각자 닫힘).
+  A-100 tick 처리 p99 26 → **6.3ms**, 송신은 그대로 약 9MB/s (S5 · S6 몫).
+- 사람이 할 일: A-7 nginx 두 줄 · `ISLAND_RESUME_SECRET` 을 운영 두 색에 같은 값으로.
 
 - 운영 서버 설정(nginx · 활성화 스크립트 · 환경 변수 · DB 역할)을 바꾸는 단계(S1 · S8 · S11)는 **바꿀 명령을 준비해 두고 사람이 실행**한다 (`!` 명령, 이번 목소리 배포와 같은 방식).
 - S12 의 운영 측정은 사람이 시간을 정해 함께 본다 (송신량 · 사용자 영향).

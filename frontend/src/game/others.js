@@ -8,7 +8,8 @@
 //    주민이 나가면(leave · 연결 끊김 · 다시 접속) 차도 같이 지움 → 유령 차가 남지 않음
 //  - 주민이 그린 탈것을 소환 중이면(dv) 그 몸통으로 그림 (RemoteCar.setDrawn)
 //  - 친구 차에 동승 중인 주민(on = 운전자 id)은 숨기고, 운전자 이름표를 "🚗 운전자 · 동승자" 로 합침 (rideAlong.js)
-//  - 로그인 주민은 vk(보이스 identity = player:<uuid>)를 가짐. 접속마다 바뀌는 id 와 달리 다시 접속해도 같음
+//  - 로그인 주민은 vk(보이스 identity = player:<uuid>)를 가짐
+//  - id 는 공개 번호: 다시 붙어도 같음 (서버 다듬기 S1). 탭을 숨긴 주민(aw · away)은 이름표 앞에 💤
 // ============================================================
 import * as THREE from 'three';
 import { Avatar } from './character.js';
@@ -50,7 +51,7 @@ export class Others {
   }
   add(p) {
     if (this.list.has(p.id)) this.remove(p.id);
-    const r = { id: p.id, name: p.name, member: p.m || null, vk: p.vk || null, look: p.look, buf: [], anim: 'idle', place: 'world', waveUntil: 0, boat: null };
+    const r = { id: p.id, name: p.name, member: p.m || null, vk: p.vk || null, look: p.look, buf: [], anim: 'idle', place: 'world', waveUntil: 0, boat: null, away: !!p.aw };
     r.av = this.makeAvatar(p.look);
     r.tag = this.makeTag(p.name);
     r.car = new RemoteCar(this.world.scene, this.models);
@@ -78,6 +79,8 @@ export class Others {
     r.look = look; r.av = this.makeAvatar(look);
     r.av.root.position.copy(pos); r.av.root.rotation.y = ry;
   }
+  // 자리 비움 💤 (그 주민 탭이 뒤로 감). 모르는 주민이면 무시
+  away(id, on) { const r = this.list.get(id); if (r) { r.away = !!on; this.publish(true); } }
   // 주민이 탈 차를 바꿈 (v: { id, glb, tpl } 또는 null = 기본 차). 모르는 주민이면 무시
   vehicle(id, v) { this.list.get(id)?.car.setVehicle(v ?? null); }
   // 주민이 그린 탈것을 소환 · 내림 · 꾸밈 (dv: { id, r } 또는 null). 모르는 주민이면 무시
@@ -185,7 +188,7 @@ export class Others {
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !space && (sameRaceSpace(me?.place, r.place) ?? !isRace(r.place)), s?.c, me);
       const title = racingTitleOf(r.member); // 레이싱 리그 칭호 (시즌 챔피언 · 오늘의 서킷 왕)
-      const label = (title ? `${title} · ` : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
+      const label = (r.away ? '💤 ' : '') + (title ? `${title} · ` : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
       if (r.tag.label.textContent !== label) r.tag.label.textContent = label;
       // 다른 주민 차에 탄 동승자는 운전자 이름표에 합쳐 보여 줌 (내 차에 탔으면 그대로 따로)
       this.placeTag(r.tag, root.position, camera, root.visible && !(r.on && this.list.has(r.on)), now, me, !!space);
@@ -254,7 +257,7 @@ export class Others {
     if (this.me.id) rows.push({ id: this.me.id, name: this.me.name, where: me ? this.where(me.place, me.x, me.z) : '', me: true });
     for (const r of this.list.values()) {
       const p = r.av.root.position;
-      rows.push({ id: r.id, name: r.name, member: r.member, vk: r.vk, where: this.where(r.place, p.x, p.z), shirt: r.look?.shirt });
+      rows.push({ id: r.id, name: r.name, member: r.member, vk: r.vk, where: (r.away ? '💤 자리 비움 · ' : '') + this.where(r.place, p.x, p.z), shirt: r.look?.shirt });
     }
     const key = JSON.stringify(rows);
     if (!force && key === this.listKey) return;

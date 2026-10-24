@@ -367,7 +367,7 @@ class MvpPostgresTest {
             assertThat(u.write(path,"ws-inside",body,409).path("code").asText()).isEqualTo("NOT_ON_ISLAND");
             moveAndWait(ws,u,fx,fz+0.5,"world",true);
             u.write(path,"ws-near",body,200);
-        } finally { ws.close(); }
+        } finally { ws.sendMessage(new org.springframework.web.socket.TextMessage("{\"t\":\"bye\"}")); ws.close(); }
     }
 
     void moveAndWait(org.springframework.web.socket.WebSocketSession ws,User u,double x,double z,String place,boolean outdoors) throws Exception {

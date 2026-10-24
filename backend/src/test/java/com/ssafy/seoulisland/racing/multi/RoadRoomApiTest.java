@@ -146,6 +146,6 @@ class RoadRoomApiTest {
         assertThat(watcher.placeOf(aid)).isEqualTo("race:" + room);
         assertThat(watcher.placeOf(oid)).as("참가하지 않은 사람은 레이스 공간에 들어갈 수 없음").isEqualTo("world");
         service.leave(a.id(), UUID.fromString(room));
-        for (Island i : new Island[] {watcher, ia, io}) i.session.close();
+        for (Island i : new Island[] {watcher, ia, io}) { i.session.sendMessage(new org.springframework.web.socket.TextMessage("{\"t\":\"bye\"}")); i.session.close(); }
     }
 }

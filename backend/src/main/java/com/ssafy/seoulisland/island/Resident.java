@@ -11,9 +11,25 @@ import com.ssafy.seoulisland.voice.VoiceTokenService;
 /** 섬에 접속한 주민 한 명 (WebSocket 접속 하나) */
 final class Resident {
 
-    /** 섬 안에서만 쓰는 id (접속할 때마다 새로) */
-    final String id;
-    final WebSocketSession session;
+    /**
+     * 섬 공개 번호 (hello 때 정함, {@link IslandIds}). 회원은 언제나 같고, 손님은 resumeToken 으로 이어진다.
+     * 다시 붙어도(퇴장 유예 안 · 배포 전환 뒤) 같은 번호라 다른 사람 화면에서 같은 주민으로 이어진다.
+     */
+    String id = "";
+    /** 지금 붙어 있는 접속. 다시 붙으면(resume) 새 접속으로 바뀐다 */
+    WebSocketSession session;
+    /** 지금 접속의 보낼 줄. 소켓이 끊겨 유예 중이면 null */
+    IslandOutbox outbox;
+    /** 통계(IslandActivity)용 접속 키: 처음 들어온 접속 id. 다시 붙어도 그대로 (세션 기록이 하나로 이어짐) */
+    String activityKey;
+
+    /** 소켓이 끊겨 퇴장 유예 중 (설계 A-2). 이 시각부터 leave-grace 가 지나면 그때 퇴장 */
+    long detachedAt;
+    /** 탭이 뒤로 감 (자리 비움 💤, 설계 A-3). 이 시각부터 away-cleanup 이 지나면 조용히 정리 */
+    boolean away;
+    long awaySince;
+    /** 마지막으로 WS ping 을 보낸 시각 */
+    long lastPing;
 
     /** hello 를 받은 뒤부터 섬에 있는 것으로 침 */
     boolean joined;
@@ -61,10 +77,16 @@ final class Resident {
     /** 섬에서 나간 이유 (통계): CLOSE · TIMEOUT · KICK */
     String endReason = "CLOSE";
 
-    Resident(String id, WebSocketSession session, PlayerPrincipal member) {
-        this.id = id;
+    Resident(WebSocketSession session, IslandOutbox outbox, PlayerPrincipal member) {
         this.session = session;
+        this.outbox = outbox;
+        this.activityKey = session.getId();
         this.member = member;
+    }
+
+    /** 소켓이 끊겨 유예 중 (다른 사람에게는 그 자리에 그대로 보임) */
+    boolean detached() {
+        return outbox == null;
     }
 
     /** 다른 사람에게 보여 줄 모습 (들어올 때 · 새로 들어온 사람에게) */
@@ -76,6 +98,9 @@ final class Resident {
         p.put("m", member == null ? null : member.nickname());
         // 로그인 회원의 보이스 identity (LiveKit 토큰의 identity 와 같은 안정 id). 접속마다 바뀌는 id 와 다름. 손님이면 null
         p.put("vk", member == null ? null : VoiceTokenService.identityOf(member));
+        if (away) {
+            p.put("aw", true); // 자리 비움 💤 (새로 들어온 사람도 보게)
+        }
         return p;
     }
 
