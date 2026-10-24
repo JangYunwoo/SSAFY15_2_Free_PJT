@@ -36,6 +36,14 @@ import tools.jackson.databind.JsonNode;
 @Service
 @EnableConfigurationProperties(CoopSettings.class)
 public class CoopService implements IslandListener {
+    /** 지표 (S0): tick 지연 · 처리 시간. 테스트에서 직접 만들면 기록 안 함 */
+    private com.ssafy.seoulisland.ops.RealtimeMeters.Tick tickMeter = com.ssafy.seoulisland.ops.RealtimeMeters.Tick.NOOP;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void realtimeMeters(com.ssafy.seoulisland.ops.RealtimeMeters meters) {
+        this.tickMeter = meters.tick("coop", 100, true);
+    }
+
 
     private static final Logger log = LoggerFactory.getLogger(CoopService.class);
 
@@ -204,6 +212,15 @@ public class CoopService implements IslandListener {
 
     @Scheduled(fixedRate = 100)
     public void tick() {
+        long started = tickMeter.begin();
+        try {
+            tickNow();
+        } finally {
+            tickMeter.end(started);
+        }
+    }
+
+    private void tickNow() {
         tick(now());
     }
 

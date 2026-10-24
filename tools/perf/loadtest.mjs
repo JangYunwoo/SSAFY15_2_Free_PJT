@@ -14,6 +14,9 @@
 //
 //  로컬에서 잰 숫자는 로컬 숫자일 뿐이다. 운영 환경 성능으로 읽지 않는다.
 //
+//  실시간 시나리오 (서버 다듬기 S0, 설계 E-2): --scenario A|C|D|F → tools/perf/realtime.mjs
+//    A 섬 단독 · C 섬 + 게임방 · D 느린 클라이언트 · F 백그라운드 흉내. 자세한 옵션은 realtime.mjs 머리말.
+//
 //  사용법 (Node 22+, 의존성 없음):
 //    node tools/perf/loadtest.mjs --base http://localhost:18080 --users 10 --duration 60 \
 //         --worker-id perf-worker --worker-secret <비밀> --workers 2 --poll fixed --out result.json
@@ -418,4 +421,10 @@ async function main() {
   if (OUT) writeFileSync(OUT, JSON.stringify(summary, null, 2));
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+// --scenario 이 있으면 실시간(섬 · 게임방) 시나리오만, 없으면 예전 생성 흐름 그대로
+if (args.scenario) {
+  const { runRealtime } = await import('./realtime.mjs');
+  runRealtime(args).catch((e) => { console.error(e); process.exit(1); });
+} else {
+  main().catch((e) => { console.error(e); process.exit(1); });
+}

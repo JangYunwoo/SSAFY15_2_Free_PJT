@@ -1,0 +1,205 @@
+package com.ssafy.seoulisland.ops;
+
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.WebSocketHandler;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
+
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+
+/**
+ * 실시간(게임 tick · WebSocket) 지표 (서버 다듬기 S0, 설계 E-1).
+ *
+ * <p>actuator {@code /actuator/metrics/<이름>} 으로 본다 (로그인 필요). 값은 이 프로세스가 뜬 뒤의 누적이고,
+ * 백분위(p50 · p99)는 Micrometer 기본 창(최근 약 2분)의 값이다.
+ *
+ * <ul>
+ *   <li>{@code tick.lag{game}} — tick 이 시작돼야 했던 시각보다 늦게 시작한 시간 (잠금 대기 포함)</li>
+ *   <li>{@code tick.time{game}} — tick 한 번 처리 시간</li>
+ *   <li>{@code ws.connections{endpoint}} — 지금 열린 WebSocket 수</li>
+ *   <li>{@code ws.closed{endpoint, code}} — 닫힌 WebSocket 수 (누가 닫았든, 닫힘 코드별)</li>
+ *   <li>{@code ws.server.closed{game, reason}} — 서버가 닫은 수 (timeout · full · duplicate · maintenance · banned …)</li>
+ *   <li>{@code ws.send.limit{game}} — 보내기 한도(2초 · 버퍼)를 넘은 세션 수. 이 세션은 닫히지 않고 그 뒤로 아무것도 못 받는다</li>
+ *   <li>{@code ws.send.failed{game}} — 보내기 예외 수 (한도 초과 제외)</li>
+ *   <li>{@code ws.sent.bytes{game}} · {@code ws.sent.messages{game}} — 소켓에 넘긴 바이트 · 메시지 수. 초당 값은 두 번 읽어 뺀다</li>
+ * </ul>
+ *
+ * <p>비용: tick 한 번에 nanoTime 두 번 + Timer 기록 두 번. 보내기 한 번에 카운터 두 번.
+ */
+@Component
+public class RealtimeMeters {
+
+    public static final String TICK_LAG = "tick.lag";
+    public static final String TICK_TIME = "tick.time";
+    public static final String WS_CONNECTIONS = "ws.connections";
+    public static final String WS_CLOSED = "ws.closed";
+    public static final String WS_SERVER_CLOSED = "ws.server.closed";
+    public static final String WS_SEND_LIMIT = "ws.send.limit";
+    public static final String WS_SEND_FAILED = "ws.send.failed";
+    public static final String WS_SENT_BYTES = "ws.sent.bytes";
+    public static final String WS_SENT_MESSAGES = "ws.sent.messages";
+
+    private final MeterRegistry meters;
+    private final Map<String, AtomicInteger> open = new ConcurrentHashMap<>();
+
+    public RealtimeMeters(MeterRegistry meters) {
+        this.meters = meters;
+    }
+
+    /** 게임 하나의 tick 계측. periodMs 는 {@code @Scheduled} 의 주기, fixedRate 면 시작 간격 · 아니면 끝난 뒤 간격 */
+    public Tick tick(String game, long periodMs, boolean fixedRate) {
+        Timer lag = Timer.builder(TICK_LAG).tag("game", game).description("tick 시작 지연")
+                .publishPercentiles(0.5, 0.99).register(meters);
+        Timer time = Timer.builder(TICK_TIME).tag("game", game).description("tick 처리 시간")
+                .publishPercentiles(0.5, 0.99).register(meters);
+        return new Tick(lag, time, TimeUnit.MILLISECONDS.toNanos(periodMs), fixedRate);
+    }
+
+    /** 게임 하나의 WebSocket 보내기 · 닫기 계측 */
+    public Channel channel(String game) {
+        return new Channel(meters, game);
+    }
+
+    /** 지표 빈이 있으면 감싸고, 없으면(작은 테스트 컨텍스트) 그대로 */
+    public static WebSocketHandler metered(org.springframework.beans.factory.ObjectProvider<RealtimeMeters> meters,
+            String endpoint, WebSocketHandler handler) {
+        RealtimeMeters m = meters.getIfAvailable();
+        return m == null ? handler : m.metered(endpoint, handler);
+    }
+
+    /** 이 주소의 WebSocket 핸들러를 감싸 열린 수 · 닫힌 수(코드별)를 센다. 동작은 그대로 넘긴다 */
+    public WebSocketHandler metered(String endpoint, WebSocketHandler handler) {
+        AtomicInteger count = open.computeIfAbsent(endpoint, e -> {
+            AtomicInteger n = new AtomicInteger();
+            meters.gauge(WS_CONNECTIONS, io.micrometer.core.instrument.Tags.of("endpoint", e), n);
+            return n;
+        });
+        return new WebSocketHandlerDecorator(handler) {
+            @Override
+            public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+                count.incrementAndGet();
+                super.afterConnectionEstablished(session);
+            }
+
+            @Override
+            public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
+                count.decrementAndGet();
+                meters.counter(WS_CLOSED, "endpoint", endpoint, "code", String.valueOf(status.getCode())).increment();
+                super.afterConnectionClosed(session, status);
+            }
+        };
+    }
+
+    /** tick 계측. 한 tick 메서드는 동시에 두 번 돌지 않는다 (스케줄러가 보장) */
+    public static final class Tick {
+
+        /** 계측 없이 쓰는 값 (테스트에서 서비스를 직접 만들 때) */
+        public static final Tick NOOP = new Tick(null, null, 0, false);
+
+        private final Timer lag;
+        private final Timer time;
+        private final long periodNanos;
+        private final boolean fixedRate;
+        /** 다음 tick 이 시작돼야 하는 시각 (nanoTime). 0 이면 첫 tick 전 */
+        private volatile long expected;
+
+        Tick(Timer lag, Timer time, long periodNanos, boolean fixedRate) {
+            this.lag = lag;
+            this.time = time;
+            this.periodNanos = periodNanos;
+            this.fixedRate = fixedRate;
+        }
+
+        /** tick 시작. 돌려준 값을 {@link #end(long)} 에 넘긴다 */
+        public long begin() {
+            long now = System.nanoTime();
+            if (lag == null) {
+                return now;
+            }
+            long due = expected;
+            if (due != 0) {
+                lag.record(Math.max(0, now - due), TimeUnit.NANOSECONDS);
+            }
+            if (fixedRate) {
+                // 실행기와 같은 규칙: 다음 시각 = 예정 시각 + 주기 (늦게 시작해도 예정 기준)
+                expected = (due == 0 ? now : due) + periodNanos;
+            }
+            return now;
+        }
+
+        public void end(long started) {
+            if (time == null) {
+                return;
+            }
+            long now = System.nanoTime();
+            time.record(now - started, TimeUnit.NANOSECONDS);
+            if (!fixedRate) {
+                expected = now + periodNanos;
+            }
+        }
+    }
+
+    /** 게임 하나의 보내기 · 서버 닫기 계측 */
+    public static final class Channel {
+
+        public static final Channel NOOP = new Channel(null, "none");
+
+        private final MeterRegistry meters;
+        private final String game;
+        private final Counter bytes;
+        private final Counter messages;
+        private final Counter failed;
+        private final Counter limit;
+
+        Channel(MeterRegistry meters, String game) {
+            this.meters = meters;
+            this.game = game;
+            this.bytes = meters == null ? null : meters.counter(WS_SENT_BYTES, "game", game);
+            this.messages = meters == null ? null : meters.counter(WS_SENT_MESSAGES, "game", game);
+            this.failed = meters == null ? null : meters.counter(WS_SEND_FAILED, "game", game);
+            this.limit = meters == null ? null : meters.counter(WS_SEND_LIMIT, "game", game);
+        }
+
+        public void sent(int payloadBytes) {
+            if (bytes != null) {
+                bytes.increment(payloadBytes);
+                messages.increment();
+            }
+        }
+
+        public void sendFailed() {
+            if (failed != null) {
+                failed.increment();
+            }
+        }
+
+        public void sendLimitExceeded() {
+            if (limit != null) {
+                limit.increment();
+            }
+        }
+
+        /** 서버가 이 이유로 연결을 닫음. 이유는 짧은 영문 낱말만 (그 밖은 other) */
+        public void serverClosed(String reason) {
+            if (meters != null) {
+                meters.counter(WS_SERVER_CLOSED, "game", game, "reason", tagValue(reason)).increment();
+            }
+        }
+
+        static String tagValue(String reason) {
+            if (reason == null || reason.isEmpty() || reason.length() > 24 || !reason.matches("[A-Za-z_-]+")) {
+                return "other";
+            }
+            return reason.toLowerCase(Locale.ROOT);
+        }
+    }
+}

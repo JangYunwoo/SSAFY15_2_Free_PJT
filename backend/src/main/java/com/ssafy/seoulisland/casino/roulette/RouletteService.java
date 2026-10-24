@@ -25,6 +25,14 @@ import com.ssafy.seoulisland.mvp.BusinessOperations;
 /** Durable four-seat roulette rooms; empty rooms retain their completed rounds but leave the lobby. */
 @Service
 public class RouletteService {
+    /** 지표 (S0): tick 지연 · 처리 시간. 테스트에서 직접 만들면 기록 안 함 */
+    private com.ssafy.seoulisland.ops.RealtimeMeters.Tick tickMeter = com.ssafy.seoulisland.ops.RealtimeMeters.Tick.NOOP;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void realtimeMeters(com.ssafy.seoulisland.ops.RealtimeMeters meters) {
+        this.tickMeter = meters.tick("roulette", 1000, false);
+    }
+
     private static final String MACHINE = "gangwon-left-center";
     private static final SecureRandom RANDOM = new SecureRandom();
     private final JdbcClient db;
@@ -427,6 +435,15 @@ public class RouletteService {
     /** A scheduled transaction keeps the 60-second deadline running even if every window closes. */
     @Scheduled(fixedDelay = 1000)
     public void tick() {
+        long started = tickMeter.begin();
+        try {
+            tickNow();
+        } finally {
+            tickMeter.end(started);
+        }
+    }
+
+    private void tickNow() {
         if (!enabled) return;
         List<UUID> due = db.sql("""
                 SELECT room_id FROM casino_roulette_rounds

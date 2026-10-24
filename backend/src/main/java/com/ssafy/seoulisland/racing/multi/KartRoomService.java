@@ -42,6 +42,14 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Service
 public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDisconnector {
+    /** 지표 (S0): tick 지연 · 처리 시간. 테스트에서 직접 만들면 기록 안 함 */
+    private com.ssafy.seoulisland.ops.RealtimeMeters.Tick tickMeter = com.ssafy.seoulisland.ops.RealtimeMeters.Tick.NOOP;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void realtimeMeters(com.ssafy.seoulisland.ops.RealtimeMeters meters) {
+        this.tickMeter = meters.tick("kart", 100, false);
+    }
+
     private static final Logger log = LoggerFactory.getLogger(KartRoomService.class);
     static final Set<String> KINDS = Set.of("RANKED", "FRIENDLY", "ITEM"); // ITEM = 19단계 아이템전 (같은 성능 · 보상 없음 · 랭킹 보드와 분리)
     static final long[] RANK_COINS = {100, 60, 40, 20};
@@ -204,6 +212,15 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
 
     @Scheduled(fixedDelay = 100)
     public void tick() {
+        long started = tickMeter.begin();
+        try {
+            tickNow();
+        } finally {
+            tickMeter.end(started);
+        }
+    }
+
+    private void tickNow() {
         long now = System.currentTimeMillis();
         for (KartRoomMatch r : rooms.values()) {
             r.tick(now);

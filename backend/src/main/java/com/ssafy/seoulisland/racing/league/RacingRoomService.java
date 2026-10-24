@@ -43,6 +43,14 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Service
 public class RacingRoomService implements PlayerDisconnector {
+    /** 지표 (S0): tick 지연 · 처리 시간. 테스트에서 직접 만들면 기록 안 함 */
+    private com.ssafy.seoulisland.ops.RealtimeMeters.Tick tickMeter = com.ssafy.seoulisland.ops.RealtimeMeters.Tick.NOOP;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void realtimeMeters(com.ssafy.seoulisland.ops.RealtimeMeters meters) {
+        this.tickMeter = meters.tick("racing", 50, false);
+    }
+
     private static final Logger log = LoggerFactory.getLogger(RacingRoomService.class);
     static final int MAX_ROOMS = 40, MAX_FRIENDLY_LAPS = 5;
     /** 티어 → 차 id 앞부분 (프런트 racing/vehicle/cars 티어 차 · racing-tiers.json body). */
@@ -249,6 +257,15 @@ public class RacingRoomService implements PlayerDisconnector {
     /** 50ms: 경주 중 방은 위치 묶음(20Hz), 방 상태는 바뀌었거나 0.5초마다. */
     @Scheduled(fixedDelay = 50)
     public void tick() {
+        long started = tickMeter.begin();
+        try {
+            tickNow();
+        } finally {
+            tickMeter.end(started);
+        }
+    }
+
+    private void tickNow() {
         long now = System.currentTimeMillis();
         boolean slow = ticks++ % 10 == 0;
         for (RacingRoomMatch r : rooms.values()) {

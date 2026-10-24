@@ -28,7 +28,7 @@ public class SurvivalSocket extends TextWebSocketHandler {
 @Configuration
 @EnableWebSocket
 class SurvivalSocketConfig implements WebSocketConfigurer {
-    private final SurvivalSocket handler;private final String[] origins;
-    SurvivalSocketConfig(SurvivalSocket handler,@Value("${app.cors.allowed-origins}")String[] origins){this.handler=handler;this.origins=origins;}
+    private final org.springframework.web.socket.WebSocketHandler handler;private final String[] origins;
+    SurvivalSocketConfig(SurvivalSocket handler,org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.ops.RealtimeMeters> meters,@Value("${app.cors.allowed-origins}")String[] origins){this.handler=com.ssafy.seoulisland.ops.RealtimeMeters.metered(meters, "survival",handler);this.origins=origins;}
     @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry){registry.addHandler(handler,"/ws/survival/*").setAllowedOrigins(origins);}
 }

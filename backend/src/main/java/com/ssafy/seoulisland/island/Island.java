@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.core.Authentication;
@@ -26,9 +27,11 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
+import org.springframework.web.socket.handler.SessionLimitExceededException;
 
 import com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import com.ssafy.seoulisland.ops.RealtimeMeters;
 import com.ssafy.seoulisland.storage.ObjectStorage;
 import com.ssafy.seoulisland.storage.StorageProperties;
 
@@ -79,6 +82,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private final ObjectProvider<IslandChatGate> chatGates;
     /** 친구 차 같이 타기 (동승) */
     private final IslandRides rides;
+    /** 지표 (S0): tick 지연 · 서버가 닫은 이유 · 보낸 양. 테스트에서 직접 만들면 기록 안 함 */
+    private RealtimeMeters.Tick tickMeter = RealtimeMeters.Tick.NOOP;
+    private RealtimeMeters.Channel net = RealtimeMeters.Channel.NOOP;
 
     public Island(JsonMapper mapper, @Value("${app.island.max-players:50}") int maxPlayers,
             IslandVehicles vehicles, ObjectStorage storage, StorageProperties storageProperties,
@@ -105,6 +111,12 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         this.storage = storage;
         this.glbUrlTtl = storageProperties.previewUrlTtl();
         this.propertyVisits = propertyVisits;
+    }
+
+    @Autowired(required = false)
+    void realtimeMeters(RealtimeMeters meters) {
+        this.tickMeter = meters.tick("island", 100, true);
+        this.net = meters.channel("island");
     }
 
     // ---------- 접속 ----------
@@ -619,6 +631,15 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      */
     @Scheduled(fixedRate = 100)
     public synchronized void tick() {
+        long started = tickMeter.begin();
+        try {
+            tickNow();
+        } finally {
+            tickMeter.end(started);
+        }
+    }
+
+    private void tickNow() {
         rides.tick(System.currentTimeMillis());
         Map<Resident, String> moved = new LinkedHashMap<>();
         for (Resident r : residents.values()) {
@@ -653,6 +674,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         for (Resident r : List.copyOf(residents.values())) {
             if (now - r.lastSeen > TIMEOUT_MS) {
                 r.endReason = "TIMEOUT";
+                net.serverClosed("timeout");
                 close(r, CloseStatus.SESSION_NOT_RELIABLE);
             }
         }
@@ -695,6 +717,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     private void kick(Resident r, String reason, String message) {
         r.endReason = "KICK";
+        net.serverClosed(reason);
         send(r, Map.of("t", "bye", "reason", reason, "message", message));
         close(r, new CloseStatus(4000, reason));
     }
@@ -847,7 +870,13 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         try {
             r.session.sendMessage(text);
+            net.sent(text.getPayloadLength());
+        } catch (SessionLimitExceededException e) {
+            // 느린 접속: 보내기가 2초 넘게 막혔거나 버퍼가 찼다. 꾸미개는 세션을 닫지 않고 그 뒤로 보내기만 멈춘다
+            net.sendLimitExceeded();
+            log.debug("보내기 한도 넘음 ({}): {}", r.name, e.getMessage());
         } catch (IOException | RuntimeException e) {
+            net.sendFailed();
             log.debug("보내기 실패 ({}): {}", r.name, e.getMessage());
         }
     }

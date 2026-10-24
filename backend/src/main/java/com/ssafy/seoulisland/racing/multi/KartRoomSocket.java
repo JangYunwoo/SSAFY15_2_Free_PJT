@@ -68,11 +68,11 @@ public class KartRoomSocket extends TextWebSocketHandler {
 @Configuration
 @EnableWebSocket
 class KartRoomSocketConfig implements WebSocketConfigurer {
-    private final KartRoomSocket handler;
+    private final org.springframework.web.socket.WebSocketHandler handler;
     private final String[] origins;
 
-    KartRoomSocketConfig(KartRoomSocket handler, @Value("${app.cors.allowed-origins}") String[] origins) {
-        this.handler = handler;
+    KartRoomSocketConfig(KartRoomSocket handler, org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.ops.RealtimeMeters> meters, @Value("${app.cors.allowed-origins}") String[] origins) {
+        this.handler = com.ssafy.seoulisland.ops.RealtimeMeters.metered(meters, "kart", handler);
         this.origins = origins;
     }
 

@@ -10,6 +10,14 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 
 @Service
 public class PokerService {
+    /** 지표 (S0): tick 지연 · 처리 시간. 테스트에서 직접 만들면 기록 안 함 */
+    private com.ssafy.seoulisland.ops.RealtimeMeters.Tick tickMeter = com.ssafy.seoulisland.ops.RealtimeMeters.Tick.NOOP;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void realtimeMeters(com.ssafy.seoulisland.ops.RealtimeMeters meters) {
+        this.tickMeter = meters.tick("poker", 1000, false);
+    }
+
     final Map<UUID,PokerTable> rooms=new LinkedHashMap<>();
     final Map<UUID,UUID> membership=new HashMap<>();
     final Map<UUID,Long> seen=new HashMap<>();
@@ -50,6 +58,15 @@ public class PokerService {
     }
     @Scheduled(fixedDelay=1000)
     public synchronized void tick(){
+        long started = tickMeter.begin();
+        try {
+            tickNow();
+        } finally {
+            tickMeter.end(started);
+        }
+    }
+
+    private void tickNow() {
         long now=System.currentTimeMillis();
         for(PokerTable r:List.copyOf(rooms.values())){
             r.tick(now);
