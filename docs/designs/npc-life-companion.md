@@ -1095,7 +1095,7 @@ frontend/src/game/
   - 새 계정 첫 [따라와] 는 늘 수락 · 확률 거절은 3번 연속 안 나옴 (테스트)
   - GPU 꺼짐에도 버튼 자리가 그대로 (회색)
 
-#### 9단계 결과 (2026-10-24, MR !MRNUM)
+#### 9단계 결과 (2026-10-24, MR !408)
 
 | 무엇 | 값 (`NpcRefusalsTest` · `NpcNotesTest` · `NpcBondsDbTest` · `tests/npcButtons.test.js`, 시계를 손으로 돌림) |
 |---|---|
