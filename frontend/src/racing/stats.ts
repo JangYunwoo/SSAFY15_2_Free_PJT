@@ -78,8 +78,9 @@ export interface DrawnShape {
 
 /** mesh 문서 { aspect, parts: [{ polygon: [[u, v]…] }] } → 옆모습 수치. u 는 0(앞)..1(뒤) 로 본다.
  *  앞모습 그림(2판, view 'front')은 옆모습을 모르므로 null (= 균형 분배) */
-export function shapeOfMesh(mesh: { aspect?: number; view?: string; parts?: { polygon: [number, number][] }[] } | null | undefined): DrawnShape | null {
+export function shapeOfMesh(mesh: { aspect?: number; view?: string; parts?: { polygon: [number, number][] }[]; side?: { aspect?: number; parts?: { polygon: [number, number][] }[] } } | null | undefined): DrawnShape | null {
   if (mesh?.view === 'front') return null;
+  if (mesh?.view === 'both') return mesh.side ? shapeOfMesh(mesh.side) : null;   // 앞+옆: 옆 그림이 옆모습
   const parts = mesh?.parts?.filter((p) => p.polygon?.length >= 3);
   if (!parts?.length || !(mesh!.aspect! > 0)) return null;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, area = 0, cx = 0;

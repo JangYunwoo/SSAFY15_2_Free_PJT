@@ -11,11 +11,12 @@ import { bodyMesh, FALLBACK_ASPECT, FALLBACK_PARTS } from './extrude.js';
 import { composeLook, defaultLook, edgeColor } from './look.js';
 import { applyFinish } from './finish.js';
 import { applyInflateLook, inflateBody } from './inflate.js';
+import { twoViewBody } from './twoView.js';
 import { applyCarLook, buildCarBody, CAR_BODIES, carSlots } from './carBody.js';
 
 export const GENERATOR_VERSION = 1;
 export const INFLATE_VERSION = 2;   // 2판: 부풀린 몸 (앞모습) — docs/designs/drawn-vehicle-front-view.md
-export const VIEWS = ['side', 'front'];
+export const VIEWS = ['side', 'front', 'both'];   // both = 앞모습 + 옆모습 두 장 (twoView.js)
 export const CATEGORIES = ['character', 'car'];   // 무엇을 그렸나: 캐릭터 · 물건 = 부풀린 몸, 자동차 = 차체 + 그림 색
 export const STEPS = [
   { id: 'check', label: '그림 확인' },
@@ -33,6 +34,7 @@ export const FALLBACK_TEXT = {
   'ai-failed': 'AI 생성이 실패해서 같은 그림으로 3D 실루엣 탈것을 만들었어요.',
 };
 export const DEFAULT_FALLBACK_COLOR = '#ff8fa3'; // 기본 차 색
+export const SIDE_MISSING_TEXT = '옆모습 그림에서 모양을 찾지 못해서 앞모습 한 장으로 만들었어요.';
 export const CAR_FALLBACK_TEXT = '그림에서 모양을 찾지 못해서 그림의 대표 색으로 차를 칠했어요.';
 
 const frame = () => new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
@@ -61,7 +63,8 @@ function fallbackPaint(color) {
 
 /** model 조립 (메시 + 텍스처). 겉모습은 look(꾸미기 문서) 하나로: 꾸미기는 applyLook 으로 텍스처·재질만 바꾼다
  *  kind 'inflate' = 부풀린 몸 (2판 · 앞모습은 받침 위), 'extrude' = 1판 압출 (저장된 v1 · 기본 3D 실루엣 폴백) */
-export function assemble({ parts, aspect, paint, source, reason = null, kind = 'extrude', view = 'side', puff = 'normal', chassisClass = 'OPEN' }) {
+export function assemble({ parts, aspect, paint, source, reason = null, kind = 'extrude', view = 'side', puff = 'normal', chassisClass = 'OPEN', side = null }) {
+  if (kind === 'inflate' && view === 'both' && side) return assembleTwoView({ parts, aspect, paint, source, reason, puff, side });
   if (kind === 'chassis') return assembleCar({ parts, aspect, paint, source, reason, view: view === 'front' ? 'front' : 'side', chassisClass });
   if (kind === 'inflate') return assembleInflate({ parts, aspect, paint, source, reason, view: view === 'front' ? 'front' : 'side', puff });
   const look = defaultLook(paint);
@@ -91,6 +94,22 @@ function assembleInflate({ parts, aspect, paint, source, reason, view, puff }) {
   const model = {
     version: INFLATE_VERSION, kind: 'inflate', view, puff, source, reason, fallback: false, parts, aspect, paint, back,
     look, initialLook: look, texture, backTexture, mesh, size,
+  };
+  applyLook(model, look);
+  return model;
+}
+
+// 앞 + 옆 두 장: side = { parts, aspect, paint } (옆 그림 실루엣 · 칠 재료)
+function assembleTwoView({ parts, aspect, paint, source, reason, puff, side }) {
+  const look = defaultLook(paint);
+  const texture = makeTexture(composeLook(paint, look), paint.width, paint.height);
+  let body;
+  try { body = twoViewBody({ parts, aspect, paint }, side, texture, { puff }); }
+  catch (e) { texture.dispose(); throw e; }
+  const { mesh, back, sideFront, sideTexture, backTexture, size } = body;
+  const model = {
+    version: INFLATE_VERSION, kind: 'inflate', view: 'both', puff, source, reason, fallback: false, parts, aspect, paint, back, side, sideFront,
+    look, initialLook: look, texture, sideTexture, backTexture, mesh, size,
   };
   applyLook(model, look);
   return model;
@@ -133,7 +152,7 @@ export function fallbackModel(reason, color = DEFAULT_FALLBACK_COLOR) {
  * 그림(ImageData 모양) → model. 절대 throw 하지 않는다 (취소만 예외: signal.aborted → { cancelled:true })
  * onStep(stepId, index) 로 진행을 알린다
  */
-export async function generateVehicle(image, { onStep = () => {}, signal = null, view = 'side', puff = 'normal', category = 'character', chassisClass = 'OPEN' } = {}) {
+export async function generateVehicle(image, { onStep = () => {}, signal = null, view = 'side', puff = 'normal', category = 'character', chassisClass = 'OPEN', sideImage = null } = {}) {
   const car = category === 'car';
   const step = async (id) => {
     if (signal?.aborted) throw Object.assign(new Error('cancelled'), { cancelled: true });
@@ -159,6 +178,15 @@ export async function generateVehicle(image, { onStep = () => {}, signal = null,
     await step('style');
     const paint = buildPaintSource(sil, image);
     // 새 그림은 앞 · 옆 모두 부풀린 몸 (2판). 윤곽을 못 찾은 폴백만 1판 기본 실루엣
+    // 앞 + 옆: 옆 그림 실루엣도 뽑는다. 옆 그림이 비었거나 윤곽을 못 찾으면 앞모습 한 장으로 (안내)
+    if (view === 'both' && !car) {
+      const s2 = sideImage ? extractSilhouette(sideImage) : { ok: false };
+      if (s2.ok) {
+        const [a0, b0, a1, b1] = s2.crop;
+        return assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: 'inflate', view: 'both', puff, side: { parts: s2.parts, aspect: (a1 - a0) / (b1 - b0), paint: buildPaintSource(s2, sideImage) } });
+      }
+      return Object.assign(assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: 'inflate', view: 'front', puff }), { notice: SIDE_MISSING_TEXT });
+    }
     return assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: car ? 'chassis' : 'inflate', view, puff, chassisClass });
   } catch (e) {
     if (e?.cancelled) return { cancelled: true };
@@ -172,6 +200,7 @@ export function disposeModel(model) {
   [model?.mesh?.material].flat().forEach((m) => m?.dispose?.());
   model?.texture?.dispose?.();
   model?.backTexture?.dispose?.();
+  model?.sideTexture?.dispose?.();
   // 자동차 차체: 지오메트리는 차체 캐시 · GLB 와 같이 쓰므로 놓지 않고 이 탈것 전용 칠 재질만
   if (model?.mats) Object.values(model.mats).forEach((m) => m?.dispose?.());
 }

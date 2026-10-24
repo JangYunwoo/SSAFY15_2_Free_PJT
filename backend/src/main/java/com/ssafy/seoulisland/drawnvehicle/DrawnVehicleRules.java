@@ -22,7 +22,7 @@ public final class DrawnVehicleRules {
     public static final int GENERATOR_VERSION = 1;
     /** 2판(docs/designs/drawn-vehicle-front-view.md): 앞/옆 · 부풀린 몸 또는 차체 + 그림 색. v1 은 그대로 받는다 */
     public static final int GENERATOR_VERSION_2 = 2;
-    public static final Set<String> VIEWS = Set.of("side", "front");
+    public static final Set<String> VIEWS = Set.of("side", "front", "both");
     public static final Set<String> KINDS = Set.of("inflate", "chassis");
     public static final Set<String> PUFFS = Set.of("flat", "normal", "round");
     public static final Set<String> CHASSIS_CLASSES = Set.of("OPEN", "SPORTS");
@@ -39,7 +39,8 @@ public final class DrawnVehicleRules {
     private static final Pattern HEX = Pattern.compile("^#[0-9a-f]{6}$");
     private static final Pattern REASON = Pattern.compile("^[a-z-]{1,20}$");
     private static final Set<String> MESH_KEYS = Set.of("version", "aspect", "parts", "paint", "source", "reason");
-    private static final Set<String> MESH_KEYS_V2 = Set.of("version", "aspect", "parts", "paint", "source", "reason", "view", "kind", "puff", "chassisClass");
+    private static final Set<String> MESH_KEYS_V2 = Set.of("version", "aspect", "parts", "paint", "source", "reason", "view", "kind", "puff", "chassisClass", "side");
+    private static final Set<String> SIDE_KEYS = Set.of("aspect", "parts", "paint");
     private static final Set<String> PAINT_KEYS = Set.of("width", "height", "regions", "edge", "labels", "mask");
     private static final Set<String> LOOK_KEYS = Set.of("version", "regions", "edge", "pattern", "stickers", "finish");
     private static final Set<String> STICKER_KEYS = Set.of("stockId", "u", "v", "size", "rotation", "color", "flip");
@@ -64,41 +65,58 @@ public final class DrawnVehicleRules {
         JsonNode reason = m.get("reason");
         if (reason != null && !reason.isNull() && !(reason.isString() && REASON.matcher(reason.asString()).matches())) e.add("mesh.reason");
 
+        int regionCount = checkPartsPaint(m, "mesh", e);
+        // 앞 + 옆 두 장(view both): 옆 그림 윤곽 · 칠 재료도 같은 한도
+        JsonNode side = m.get("side");
+        if (version == GENERATOR_VERSION_2 && "both".equals(m.path("view").asString(""))) {
+            if (side == null || !side.isObject()) e.add("mesh.side");
+            else {
+                unknown(side, SIDE_KEYS, "mesh.side", e);
+                double sa = side.path("aspect").isNumber() ? side.path("aspect").asDouble() : Double.NaN;
+                if (!(sa > 0.05 && sa <= 20)) e.add("mesh.side.aspect");
+                checkPartsPaint(side, "mesh.side", e);
+            }
+        } else if (side != null) e.add("mesh.side");
+        return new MeshCheck(e, regionCount);
+    }
+
+    // 윤곽 다각형 · 칠 재료(영역 색 · 영역 지도 · 마스크) 한 벌 검사. 영역 수를 돌려준다
+    private static int checkPartsPaint(JsonNode m, String at, List<String> e) {
         JsonNode parts = m.path("parts");
-        if (!parts.isArray() || parts.isEmpty() || parts.size() > MAX_PARTS) e.add("mesh.parts");
+        if (!parts.isArray() || parts.isEmpty() || parts.size() > MAX_PARTS) e.add(at + ".parts");
         else for (int i = 0; i < parts.size(); i++) {
             JsonNode poly = parts.get(i).path("polygon");
             if (!parts.get(i).isObject() || parts.get(i).size() != 1 || !poly.isArray() || poly.size() < 3 || poly.size() > MAX_POINTS) {
-                e.add("mesh.parts." + i);
+                e.add(at + ".parts." + i);
                 continue;
             }
             for (JsonNode p : poly) {
-                if (!p.isArray() || p.size() != 2 || !unit(p.get(0)) || !unit(p.get(1))) { e.add("mesh.parts." + i + ".point"); break; }
+                if (!p.isArray() || p.size() != 2 || !unit(p.get(0)) || !unit(p.get(1))) { e.add(at + ".parts." + i + ".point"); break; }
             }
         }
 
         JsonNode paint = m.path("paint");
         int regionCount = 0;
-        if (!paint.isObject()) { e.add("mesh.paint"); return new MeshCheck(e, 0); }
-        unknown(paint, PAINT_KEYS, "mesh.paint", e);
+        if (!paint.isObject()) { e.add(at + ".paint"); return 0; }
+        unknown(paint, PAINT_KEYS, at + ".paint", e);
         int w = intIn(paint.path("width"), 2, MAX_TEXTURE_SIDE), h = intIn(paint.path("height"), 2, MAX_TEXTURE_SIDE);
-        if (w < 0 || h < 0) e.add("mesh.paint.size");
+        if (w < 0 || h < 0) e.add(at + ".paint.size");
         JsonNode regions = paint.path("regions");
-        if (!regions.isArray() || regions.isEmpty() || regions.size() > MAX_REGIONS) e.add("mesh.paint.regions");
+        if (!regions.isArray() || regions.isEmpty() || regions.size() > MAX_REGIONS) e.add(at + ".paint.regions");
         else {
             regionCount = regions.size();
             for (int i = 0; i < regions.size(); i++) {
                 JsonNode r = regions.get(i);
-                if (!r.isObject() || r.path("id").asInt(-1) != i || !hex(r.get("color")) || !hex(r.get("soft")) || r.size() != 3) e.add("mesh.paint.regions." + i);
+                if (!r.isObject() || r.path("id").asInt(-1) != i || !hex(r.get("color")) || !hex(r.get("soft")) || r.size() != 3) e.add(at + ".paint.regions." + i);
             }
         }
-        if (intIn(paint.path("edge"), 0, Math.max(0, regionCount - 1)) < 0) e.add("mesh.paint.edge");
+        if (intIn(paint.path("edge"), 0, Math.max(0, regionCount - 1)) < 0) e.add(at + ".paint.edge");
         long cells = w > 0 && h > 0 ? (long) w * h : -1;
         if (cells > 0) {
-            if (!runsOk(paint.path("labels"), cells, regionCount, true)) e.add("mesh.paint.labels");
-            if (!runsOk(paint.path("mask"), cells, 2, false)) e.add("mesh.paint.mask");
+            if (!runsOk(paint.path("labels"), cells, regionCount, true)) e.add(at + ".paint.labels");
+            if (!runsOk(paint.path("mask"), cells, 2, false)) e.add(at + ".paint.mask");
         }
-        return new MeshCheck(e, regionCount);
+        return regionCount;
     }
 
     // v2: 어느 쪽 그림인지 · 몸 종류. 부풀린 몸은 통통함만, 차체는 차체 종류만

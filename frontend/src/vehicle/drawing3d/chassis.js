@@ -72,7 +72,7 @@ export function centroid(parts) {
  */
 export function layout(model) {
   if (model?.kind === 'chassis') return carLayout(model);
-  if (model?.kind === 'inflate' && model.view === 'front') return frontLayout(model);
+  if (model?.kind === 'inflate' && (model.view === 'front' || model.view === 'both')) return frontLayout(model);
   const D = DEFAULT_TEMPLATE.attachment;
   const fallback = { wheels: D.wheels.map((w) => [...w]), wheelRadius: D.wheelRadius, wheelbase: 1.7, comZ: 0, comY: 0.5, ride: 0.12, seat: [0, 0.9, -0.2], length: DEFAULT_TEMPLATE.size.length, safe: false };
   try {

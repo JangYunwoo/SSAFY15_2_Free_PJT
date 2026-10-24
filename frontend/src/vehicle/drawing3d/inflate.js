@@ -14,6 +14,7 @@ import { finishMat, applyFinish } from './finish.js';
 import { composeLook } from './look.js';
 import { makeTexture } from './paintTexture.js';
 import { fitBody } from './extrude.js';
+import { applyTwoViewLook, twoViewGeometry } from './twoView.js';
 
 export const FRONT_MAX = { width: 1.40, height: 1.30, depth: 1.30 };   // 앞모습 몸 (받침 없이, 띄움 0.03 + 몸 ≤ 1.36 · 폭 < 충돌 폭 1.5)
 // 통통함: 두께 = k·d_max × (min(d / (r·d_max), 1))^0.5  (d = 윤곽까지 거리, d_max = 가장 안쪽의 거리)
@@ -205,6 +206,7 @@ export function blendMat(map, backMap) {
 
 /** 꾸미기(look) → 앞 · 뒤 텍스처 다시 그림 · 재질 마감 (메시는 그대로) */
 export function applyInflateLook(model, look, stock) {
+  if (model.view === 'both') { applyTwoViewLook(model, look, stock); return; }
   const { paint, back } = model;
   composeLook(paint, look, stock, model.texture.image.data);
   composeLook(back, { ...look, stickers: [] }, undefined, model.backTexture.image.data);   // 스티커는 앞(그림)에만
@@ -247,9 +249,13 @@ export function inflateBody(parts, aspect, paint, texture, { puff = 'normal', vi
 /** 통통함만 바꿔 같은 Mesh 의 지오메트리를 새로 채운다 (미리보기 · 섬에서 복제한 몸통도 같은 지오메트리라 같이 바뀜) */
 export function setPuff(model, puff) {
   if (model.kind !== 'inflate' || !PUFF[puff] || model.puff === puff) return false;
-  const o = viewOpts(model.view, model.parts, model.aspect);
-  const built = inflateGeometry(model.parts, o.size, { puff, maxHalf: o.maxHalf, split: o.split });
-  orient(built.geometry, model.view);
+  let built;
+  if (model.view === 'both') built = twoViewGeometry({ parts: model.parts, aspect: model.aspect }, model.side, { puff });
+  else {
+    const o = viewOpts(model.view, model.parts, model.aspect);
+    built = inflateGeometry(model.parts, o.size, { puff, maxHalf: o.maxHalf, split: o.split });
+    orient(built.geometry, model.view);
+  }
   const g = model.mesh.geometry;
   g.dispose();   // GPU 버퍼만 놓는다 (같은 객체를 다시 채우면 다음 그리기 때 다시 올라감)
   for (const name of Object.keys(g.attributes)) g.deleteAttribute(name);

@@ -36,7 +36,7 @@ interface SavedDrawn {
 /** 저장된 그린 탈것 → 옆면 그림. 문서가 이상하면 null (색 · 무늬만 입힘). */
 export function drawnArtFromSaved(v: SavedDrawn | null | undefined): DrawnArt | null {
   // 앞모습 그림(2판)은 옆면에 붙이면 이상하다 → 레이싱 외형은 색 · 무늬(Livery)만
-  if (v?.mesh?.view === 'front') return null;
+  if (v?.mesh?.view === 'front' || v?.mesh?.view === 'both') return null;
   const p = v?.mesh?.paint;
   const aspect = v?.mesh?.aspect ?? 0;
   if (!p || !(p.width > 0 && p.height > 0) || !(aspect > 0) || !p.regions?.length) return null;
