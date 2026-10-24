@@ -9,6 +9,7 @@ import { mountTyrePicker, readStartTyre } from './TyrePicker';
 import { AI_LEVEL, AI_LEVELS, DIFFICULTIES, DIFFICULTY, readAiLevel, readDifficulty, saveAiLevel, saveDifficulty } from '../race/Difficulty';
 import { DRIVERS, readDriverIndex, saveDriverIndex } from '../race/Drivers';
 import { CALENDAR, loadSeason } from '../race/Season';
+import { isMember } from '../store';
 import { isTouchDevice } from '../platform';
 import { CONTROL_MODE_LABEL, CONTROL_MODES, readControlMode, saveControlMode, type ControlMode } from './ControlModeSwitch';
 import { setVoicePack, voicePackOn } from '../audio/VoicePack';
@@ -645,10 +646,15 @@ export function showMenu(cars: CarDefinition[], tracks: TrackEntry[], initial: M
               }),
             ]
           : []),
-        chip('새 시즌', `2026 캘린더 ${CALENDAR.length}라운드 · 포인트·순위`, season === 'new', () => {
-          season = 'new';
-          render();
-        }),
+        // 시즌은 라운드마다 페이지를 다시 열어 서버에 저장한 회원만 이어 갈 수 있다 (손님은 브라우저에 남기지 않음)
+        ...(isMember()
+          ? [
+              chip('새 시즌', `2026 캘린더 ${CALENDAR.length}라운드 · 포인트·순위`, season === 'new', () => {
+                season = 'new';
+                render();
+              }),
+            ]
+          : []),
       );
       // A season races the full grid on the calendar's circuit.
       aiWrap.style.display = season ? 'none' : '';
