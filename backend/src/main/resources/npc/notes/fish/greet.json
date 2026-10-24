@@ -10,7 +10,13 @@
     {"text": "{name}, 또 왔네첨벙.", "emotion": "happy", "when": {"bond": ["known"]}},
     {"text": "{name} 왔어? 옆에 앉아, 오늘은 입질이 좋아.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
     {"text": "{name}. 기다렸어, 너 몫 낚싯대도 꺼내 놨다.", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "왔어. 지난번 그 얘기, 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["has_memory"]}}
+    {"text": "왔어. 지난번 그 얘기, 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "왔어. 생일은 잘 넘겼나.", "emotion": "neutral", "when": {"memo": ["birthday"]}},
+    {"text": "왔어. 시험은 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["exam"]}},
+    {"text": "왔네. 면접은 잘 봤냐첨벙.", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "왔어. 몸은 좀 괜찮냐.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "왔어. 이사는 끝났냐첨벙.", "emotion": "neutral", "when": {"memo": ["moving"]}},
+    {"text": "왔네. 지난번 그 좋은 일, 아직 생각나첨벙.", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "fish.long_time.1", "topic": "long_time", "replies": [
     {"text": "오랜만이네. 잘 지냈어?", "emotion": "happy"},

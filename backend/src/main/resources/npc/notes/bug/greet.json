@@ -10,7 +10,13 @@
     {"text": "어, {name}. 또 와 줬네음매.", "emotion": "happy", "when": {"bond": ["known"]}},
     {"text": "{name} 왔구나. 오늘은 점순이도 기분이 좋아 보여, 꼭 너 올 줄 안 것 같아.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
     {"text": "{name}, 기다렸어. 네 자리 비워 뒀어, 상추 옆 그늘.", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "왔구나. 지난번에 한 얘기, 그거 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["has_memory"]}}
+    {"text": "왔구나. 지난번에 한 얘기, 그거 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "음냐, 생일은 잘 보냈어? 꿈에서 축하해 줬어음매.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "시험은 어땠어…? 계속 생각났어.", "emotion": "neutral", "when": {"memo": ["exam"]}},
+    {"text": "음냐… 면접은 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 나았어…? 걱정했어음매.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 했어? 새 집은 조용해음매?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "음냐… 지난번 좋은 일, 생각만 해도 포근해져.", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "bug.long_time.1", "topic": "long_time", "replies": [
     {"text": "오랜만이다… 그동안 상추가 두 번이나 자랐어.", "emotion": "happy"},

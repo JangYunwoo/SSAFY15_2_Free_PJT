@@ -1,13 +1,13 @@
 [
-  {"id": "catchball.about_fish.1", "kind": "reply", "topic": "about_fish", "polish": "allow", "replies": [
+  {"id": "catchball.about_fish.1", "reveals": ["catchball.with.fish"], "kind": "reply", "topic": "about_fish", "polish": "allow", "replies": [
     {"text": "첨벙 아저씨? 가끔 옆에 앉아서 말없이 낚시해, 그게 좋아.", "emotion": "happy"},
     {"text": "아저씨가 물결 얘기를 해 줬어. 공이 튀는 것도 물결이랑 닮았나 생각 중이야.", "emotion": "neutral"}
   ]},
-  {"id": "catchball.about_feed.1", "kind": "reply", "topic": "about_feed", "polish": "allow", "replies": [
+  {"id": "catchball.about_feed.1", "reveals": ["catchball.with.feed"], "kind": "reply", "topic": "about_feed", "polish": "allow", "replies": [
     {"text": "누리? 펭귄이 왜 줄 서서 걷는지 물어보러 가, 다 알려 줘사슴.", "emotion": "happy"},
     {"text": "갈 때마다 밥은 먹었냐고 먼저 물어봐. 음, 그래서 질문을 잊어버려.", "emotion": "neutral"}
   ]},
-  {"id": "catchball.about_claw.1", "kind": "reply", "topic": "about_claw", "polish": "allow", "replies": [
+  {"id": "catchball.about_claw.1", "reveals": ["catchball.with.claw"], "kind": "reply", "topic": "about_claw", "polish": "allow", "replies": [
     {"text": "탕탕? 집게 이론으로 한 시간씩 말싸움해, 걔 이론엔 구멍이 있어사슴.", "emotion": "happy"},
     {"text": "음, 탕탕이 틀렸다고는 안 해. 근데 증명을 안 해.", "emotion": "neutral"}
   ]},

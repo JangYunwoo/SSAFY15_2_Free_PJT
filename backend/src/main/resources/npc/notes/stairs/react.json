@@ -64,5 +64,12 @@
   {"id": "stairs.pardon.1", "topic": "pardon", "replies": [
     {"text": "아, 층수 세던 거예요. 신경 쓰지 마요!", "emotion": "neutral"},
     {"text": "기록 계산하느라 중얼거렸어요. 별거 아니에요.", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.life_event.1", "topic": "life_event", "replies": [
+    {"text": "알겠어요! 수첩에 적어 둘게요.", "emotion": "happy"},
+    {"text": "시험이요? 기록 재듯이 하나씩 풀면 돼요, 한 칸 더!", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이요? 숨 고르고 한 계단씩 대답하면 돼요!", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "아프다고요? 오늘 훈련은 쉬어요, 쉬는 것도 훈련이에요.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사요? 새 집 계단은 몇 칸인지 꼭 세어 봐요!", "emotion": "happy", "when": {"event": ["moving"]}}
   ]}
 ]

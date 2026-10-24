@@ -1,25 +1,25 @@
 [
-  {"id": "feed.name.1", "topic": "name", "replies": [
+  {"id": "feed.name.1", "reveals": ["feed.name"], "topic": "name", "replies": [
     {"text": "누리예요, 어린이대공원 사육사요. 혹시 밥은 먹었어요?", "emotion": "happy"},
     {"text": "사육사 누리예요. 다들 누리 언니라고 불러요.", "emotion": "happy"}
   ]},
-  {"id": "feed.age.1", "topic": "age", "replies": [
+  {"id": "feed.age.1", "reveals": ["feed.age"], "topic": "age", "replies": [
     {"text": "스물여덟이에요. 사육사는 여덟 해째고요.", "emotion": "neutral"},
     {"text": "스물여덟이요. 동물들 나이는 다 외우는데 제 나이는 가끔 헷갈려요.", "emotion": "happy"}
   ]},
-  {"id": "feed.home.1", "topic": "home", "replies": [
+  {"id": "feed.home.1", "reveals": ["feed.home"], "topic": "home", "replies": [
     {"text": "어린이대공원 옆 사육사 숙소요.", "emotion": "neutral"},
     {"text": "대공원 바로 옆 숙소예요. 밤에도 동물들 소리가 들려요.", "emotion": "happy"}
   ]},
-  {"id": "feed.family.1", "topic": "family", "replies": [
+  {"id": "feed.family.1", "reveals": ["feed.family"], "topic": "family", "replies": [
     {"text": "엄마는 광진 골목에서 동물병원 해요. 수의사예요.", "emotion": "happy"},
     {"text": "엄마랑, 고양이 콩이 · 팥이요. 동물원 애들도 다 식구고요.", "emotion": "happy"}
   ]},
-  {"id": "feed.job.1", "topic": "job", "replies": [
+  {"id": "feed.job.1", "reveals": ["feed.job"], "topic": "job", "replies": [
     {"text": "사육사예요. 코끼리 · 펭귄 · 기린 · 사자 · 원숭이를 돌봐요.", "emotion": "happy"},
     {"text": "먹이 주고, 목욕시키고, 아픈 데 없나 살펴요. 하루가 금방 가요.", "emotion": "neutral"}
   ]},
-  {"id": "feed.like.1", "topic": "like", "replies": [
+  {"id": "feed.like.1", "reveals": ["feed.like"], "topic": "like", "replies": [
     {"text": "동물들이 밥 싹 비운 그릇이요. 그거 보면 행복해요.", "emotion": "happy"},
     {"text": "누가 맛있게 먹는 걸 보는 거요. 사람이든 동물이든요.", "emotion": "happy"}
   ]},
@@ -27,11 +27,11 @@
     {"text": "동물들한테 아무거나 던져 주는 거요. 탈 나요.", "emotion": "angry"},
     {"text": "끼니 거르는 거요. 저도 자주 그러지만요.", "emotion": "sad"}
   ]},
-  {"id": "feed.fear.1", "topic": "fear", "replies": [
+  {"id": "feed.fear.1", "reveals": ["feed.fear"], "topic": "fear", "replies": [
     {"text": "동물이 아픈 거요. 밥을 안 먹으면 밤새 곁에 있어요.", "emotion": "scared"},
     {"text": "천둥이요. 애들이 놀라서 우리 안을 뛰어다니거든요.", "emotion": "scared"}
   ]},
-  {"id": "feed.dream.1", "topic": "dream", "replies": [
+  {"id": "feed.dream.1", "reveals": ["feed.dream"], "topic": "dream", "replies": [
     {"text": "동물들이 아프지 않고 오래오래 사는 거요.", "emotion": "happy"},
     {"text": "언젠가 아이들한테 동물 이야기를 들려주는 작은 교실을 열고 싶어요.", "emotion": "happy"}
   ]},
@@ -39,11 +39,11 @@
     {"text": "요즘 사자가 밥을 남겨서 마음이 쓰여요.", "emotion": "sad"},
     {"text": "솜이도 유나도 끼니를 자꾸 걸러서 걱정이에요.", "emotion": "sad"}
   ]},
-  {"id": "feed.origin.1", "topic": "origin", "replies": [
+  {"id": "feed.origin.1", "reveals": ["feed.origin"], "topic": "origin", "replies": [
     {"text": "광진 골목 동물병원 집에서 태어났어요.", "emotion": "neutral"},
     {"text": "광진 토박이예요. 어릴 때부터 아픈 강아지 밥그릇 챙기며 컸어요.", "emotion": "happy"}
   ]},
-  {"id": "feed.friend.1", "topic": "friend", "replies": [
+  {"id": "feed.friend.1", "reveals": ["feed.with.bug", "feed.with.kpop", "feed.with.catchball"], "topic": "friend", "replies": [
     {"text": "노들섬 솜이요. 채소를 보내 줘서 동물들 밥이 돼요.", "emotion": "happy"},
     {"text": "강남역 유나, 그리고 질문 많은 고척 피융이요.", "emotion": "happy"}
   ]},

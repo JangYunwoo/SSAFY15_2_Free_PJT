@@ -10,7 +10,13 @@
     {"text": "안녕. 지난번에 해 준 얘기, 그 뒤로 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
     {"text": "음냐… 누구야, 이 밤에.", "emotion": "surprised", "when": {"doing": ["sleep"]}},
     {"text": "안녕… 지금 빛이 딱 좋아서, 잠깐만 찍고 얘기하자.", "emotion": "neutral", "when": {"slot": ["snap", "light"]}},
-    {"text": "안녕. 노을 지는 중이야, 같이 봐냥.", "emotion": "happy", "when": {"slot": ["sunset"]}}
+    {"text": "안녕. 노을 지는 중이야, 같이 봐냥.", "emotion": "happy", "when": {"slot": ["sunset"]}},
+    {"text": "…생일은 잘 보냈어? 사진 찍었으면 보여 줘냥.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "…왔구나. 시험은 어땠어?", "emotion": "neutral", "when": {"memo": ["exam"]}},
+    {"text": "안녕. 면접은 어떻게 됐어…?", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "…왔네. 몸은 괜찮아졌어?", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 했어? 새 방은 빛 잘 들어냥?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "…안녕. 지난번 좋은 일, 나도 아직 기뻐냥.", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "fashion.long_time.1", "topic": "long_time", "replies": [
     {"text": "…오랜만이다. 잘 지냈어?", "emotion": "happy"},

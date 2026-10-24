@@ -39,6 +39,8 @@ import com.ssafy.seoulisland.npc.NpcChatService.ChatRequest;
  *   <li>{@code GET /api/v1/npcs/lines} → {@code 200 { version, npcs }}: 혼잣말 · 지나가며 인사 묶음 (설계 5-6, 손님도)</li>
  *   <li>{@code GET /api/v1/npcs/bonds} → {@code 200 { bonds: { rangi: "friend", mongsil: "new" } }}: 내 친밀도 단계 (설계 9장, 지나가며 인사 이름 부르기).
  *       대화 대답의 {@code bond} 칸에도 그 주민 단계가 온다</li>
+ *   <li>{@code GET /api/v1/npcs/notebook} → {@code 200 { day, minute, now, residents: [{ code, name, doing, state, at, start, end, bond: { stage, next, progress, met }, facts: [{ id, label, known, text? }] }] }}:
+ *       주민 수첩 (설계 14-2 10단계). 있는 곳은 계획표와 같은 칸 · 알게 된 것은 대화에서 들은 사실만 text 가 있다</li>
  *   <li>{@code POST /api/v1/npcs/{code}/hold} → {@code 200 { held, until }}: 대화창을 열면 모든 화면에서 주민이 멈춤 (설계 5-5). 한 사람 몫 3분 · 그 뒤 5분 쉼 (held=false)</li>
  *   <li>{@code GET /api/v1/npcs/{code}/mode} → {@code 200 { mode, now, buttons: { go_walk: { state, until, clock, when, doing, note, speech }, go_ride, follow, play }, promise }}:
  *       대화창을 열 때 (자리는 안 잡음). 버튼마다 ok · soon(잠 · 일 칸, 풀리는 시각) · no(GPU 쉼 · 까닭 한 줄) — 누르기 전에 이유가 보이게 (설계 14-2 9단계)</li>
@@ -118,6 +120,12 @@ public class NpcController {
     @GetMapping("/bonds")
     public ResponseEntity<Map<String, Object>> bonds(@CurrentPlayer PlayerPrincipal me) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("bonds", chat.bondStages(me)));
+    }
+
+    /** 주민 수첩 (설계 14-2 10단계): 16명 카드 — 지금 하는 일 · 있는 곳 · 친밀도 · 알게 된 것 */
+    @GetMapping("/notebook")
+    public ResponseEntity<Map<String, Object>> notebook(@CurrentPlayer PlayerPrincipal me) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(chat.notebook(me));
     }
 
     /** 대화창을 열 때: 모든 화면에서 주민을 멈춤 (설계 5-5) */

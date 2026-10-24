@@ -1,13 +1,13 @@
 [
-  {"id": "stairs.about_factory.1", "kind": "reply", "topic": "about_factory", "says": ["철이 알아?", "공장장 알아요?"], "keys": ["철이", "공장장"], "replies": [
+  {"id": "stairs.about_factory.1", "reveals": ["stairs.with.factory"], "kind": "reply", "topic": "about_factory", "says": ["철이 알아?", "공장장 알아요?"], "keys": ["철이", "공장장"], "replies": [
     {"text": "가산 철이 공장장님은 제 운동 맞수예요! 팔씨름은 지고, 계단은 제가 이겨요.", "emotion": "happy"},
     {"text": "철이 공장장님은 시간 약속이 칼 같아요. 그래서 시합 날짜 잡기가 편해요.", "emotion": "happy"}
   ], "polish": "allow"},
-  {"id": "stairs.about_kart.1", "kind": "reply", "topic": "about_kart", "says": ["부릉 알아?", "카트 강아지 알아요?"], "keys": ["부릉", "카트강아지", "도봉"], "replies": [
+  {"id": "stairs.about_kart.1", "reveals": ["stairs.with.kart"], "kind": "reply", "topic": "about_kart", "says": ["부릉 알아?", "카트 강아지 알아요?"], "keys": ["부릉", "카트강아지", "도봉"], "replies": [
     {"text": "부릉이랑은 누가 더 빠른지 매번 내기해요. 카트 타면 걔가, 계단이면 제가 이겨요!", "emotion": "happy"},
     {"text": "부릉은 일단 밟고 봐요. 순서를 좀 정하면 더 빠를 텐데 말이에요.", "emotion": "neutral"}
   ], "polish": "allow"},
-  {"id": "stairs.about_flight.1", "kind": "reply", "topic": "about_flight", "polish": "allow", "replies": [
+  {"id": "stairs.about_flight.1", "reveals": ["stairs.with.flight"], "kind": "reply", "topic": "about_flight", "polish": "allow", "replies": [
     {"text": "하늘 기장님이랑은 높은 데서 본 섬 얘기를 나눠요. 기장님은 하늘에서, 저는 꼭대기에서요.", "emotion": "happy"},
     {"text": "기장님은 뭐든 미리 계산해 둬요. 제 훈련 계획도 한번 봐 달라고 할 거예요.", "emotion": "happy"}
   ]},

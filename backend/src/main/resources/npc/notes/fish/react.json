@@ -64,5 +64,12 @@
   {"id": "fish.pardon.1", "topic": "pardon", "replies": [
     {"text": "혼잣말이야.", "emotion": "neutral"},
     {"text": "물때 세던 거야. 신경 쓰지 마첨벙.", "emotion": "neutral"}
+  ]},
+  {"id": "fish.life_event.1", "topic": "life_event", "replies": [
+    {"text": "그래. 기억해 두지.", "emotion": "neutral"},
+    {"text": "시험이라. 찌 볼 때처럼 서두르지 마첨벙.", "emotion": "neutral", "when": {"event": ["exam"]}},
+    {"text": "면접이면 천천히 말해. 급하면 놓쳐첨벙.", "emotion": "neutral", "when": {"event": ["interview"]}},
+    {"text": "아프면 쉬어. 강은 기다려 준다.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사라. 새 동네도 물은 흐르지첨벙.", "emotion": "neutral", "when": {"event": ["moving"]}}
   ]}
 ]

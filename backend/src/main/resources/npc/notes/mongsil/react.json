@@ -52,5 +52,12 @@
   ], "polish": "allow"},
   {"id": "mongsil.pardon.1", "kind": "reply", "topic": "pardon", "says": ["뭐라고요?", "네?", "뭐라고?"], "keys": ["뭐라고", "다시말해", "못들었"], "replies": [
     {"text": "아, 혼잣말이었어요. 신경 쓰지 마세요.", "emotion": "neutral"}
-  ], "polish": "allow"}
+  ], "polish": "allow"},
+  {"id": "mongsil.life_event.1", "topic": "life_event", "replies": [
+    {"text": "어머, 그런 일이 있었어요. 몽실이가 잘 기억해 둘게요.", "emotion": "neutral"},
+    {"text": "아이고, 시험이요? 밥 든든히 먹고 가면 잘 볼 거예요.", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이라니, 옷매무새 단정히 하고 가면 좋지요~", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "아이고, 아프다니요. 따뜻한 보리차 마시고 푹 쉬어요.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "볕 잘 드는 집으로 가면 좋겠네요. 짐 쌀 때 허리 조심해요.", "emotion": "happy", "when": {"event": ["moving"]}}
+  ]}
 ]

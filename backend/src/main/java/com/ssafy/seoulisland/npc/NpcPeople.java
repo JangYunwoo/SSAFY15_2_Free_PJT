@@ -151,6 +151,8 @@ final class NpcPeople {
     static final Map<String, Object> SPOTS = section("spots");
     /** 관계표 (설계 8-3): 주민 → 가까운 사이 [{ with, how }] */
     static final Map<String, Object> RELATIONS = section("relations");
+    /** 주민 수첩 '알게 된 것' 사실 표 (설계 14-2 10단계): 주민 → [{ id, label, text }] ({@link NpcKnown}) */
+    static final Map<String, Object> KNOWN = section("known");
 
     private static Map<String, Person> readAll() {
         Map<String, Person> out = new LinkedHashMap<>();

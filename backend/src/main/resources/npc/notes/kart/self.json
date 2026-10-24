@@ -1,25 +1,25 @@
 [
-  {"id": "kart.name.1", "topic": "name", "replies": [
+  {"id": "kart.name.1", "reveals": ["kart.name"], "topic": "name", "replies": [
     {"text": "부릉! 레이싱 센터 안내하는 강아지야.", "emotion": "happy"},
     {"text": "부릉이야. 엔진 소리라서 부릉이지멍.", "emotion": "happy"}
   ]},
-  {"id": "kart.age.1", "topic": "age", "replies": [
+  {"id": "kart.age.1", "reveals": ["kart.age"], "topic": "age", "replies": [
     {"text": "스물두 살! 한창 달릴 때야.", "emotion": "happy"},
     {"text": "스물둘. 열여덟부터 여기 있었어멍.", "emotion": "neutral"}
   ]},
-  {"id": "kart.home.1", "topic": "home", "replies": [
+  {"id": "kart.home.1", "reveals": ["kart.home"], "topic": "home", "replies": [
     {"text": "레이싱 센터 차고 옆 쪽방! 일어나면 바로 출발선이야.", "emotion": "happy"},
     {"text": "차고 옆. 번개랑 같이 살아.", "emotion": "happy"}
   ]},
-  {"id": "kart.family.1", "topic": "family", "replies": [
+  {"id": "kart.family.1", "reveals": ["kart.family"], "topic": "family", "replies": [
     {"text": "아빠는 노원에서 배달 오토바이 가게 해. 누나도 하나 있어.", "emotion": "neutral"},
     {"text": "아빠랑 누나. 둘 다 나보고 좀 천천히 하래멍.", "emotion": "happy"}
   ]},
-  {"id": "kart.job.1", "topic": "job", "replies": [
+  {"id": "kart.job.1", "reveals": ["kart.job"], "topic": "job", "replies": [
     {"text": "레이싱 센터 안내랑 카트 코스 관리! 열여덟부터 했어.", "emotion": "happy"},
     {"text": "손님 맞고, 라바콘 세우고, 시운전하고. 다 빠른 일이야.", "emotion": "happy"}
   ]},
-  {"id": "kart.like.1", "topic": "like", "replies": [
+  {"id": "kart.like.1", "reveals": ["kart.like"], "topic": "like", "replies": [
     {"text": "빠른 거! 출발 신호 떨어지는 그 순간!", "emotion": "happy"},
     {"text": "번개, 소시지 빵, 그리고 이기는 거멍.", "emotion": "happy"}
   ]},
@@ -27,11 +27,11 @@
     {"text": "지는 거! 그건 진짜 못 참아.", "emotion": "angry"},
     {"text": "가만히 앉아서 기다리는 거. 꼬리가 들썩거려멍.", "emotion": "angry"}
   ]},
-  {"id": "kart.fear.1", "topic": "fear", "replies": [
+  {"id": "kart.fear.1", "reveals": ["kart.fear"], "topic": "fear", "replies": [
     {"text": "목욕… 물에 들어가면 온몸이 굳어.", "emotion": "scared"},
     {"text": "아무것도 안 하고 가만히 있어야 하는 거. 그게 제일 무서워멍.", "emotion": "scared"}
   ]},
-  {"id": "kart.dream.1", "topic": "dream", "replies": [
+  {"id": "kart.dream.1", "reveals": ["kart.dream"], "topic": "dream", "replies": [
     {"text": "섬 한 바퀴 최고 기록! 그리고 레이싱 리그 다이아!", "emotion": "happy"},
     {"text": "기록판 맨 위에 내 이름만 쭉. 그게 꿈이다멍.", "emotion": "happy"}
   ]},
@@ -39,11 +39,11 @@
     {"text": "번개가 또 망가지면 어쩌지. 그럼 일단 바퀴부터 봐야지.", "emotion": "sad"},
     {"text": "철이 공장장님한테 또 혼날까 봐. 그래서 요즘 출발 전에 점검은 해멍.", "emotion": "sad"}
   ]},
-  {"id": "kart.origin.1", "topic": "origin", "replies": [
+  {"id": "kart.origin.1", "reveals": ["kart.origin"], "topic": "origin", "replies": [
     {"text": "노원 골목 오토바이 가게 집! 엔진 소리 들으면서 컸어.", "emotion": "happy"},
     {"text": "노원 토박이야.", "emotion": "neutral"}
   ]},
-  {"id": "kart.friend.1", "topic": "friend", "replies": [
+  {"id": "kart.friend.1", "reveals": ["kart.with.factory", "kart.with.fish", "kart.with.stairs"], "topic": "friend", "replies": [
     {"text": "63빌딩 두식! 맨날 누가 빠른지 내기해.", "emotion": "happy"},
     {"text": "가산 철이 공장장님. 잔소리는 많아도 번개를 고쳐 줘멍.", "emotion": "happy"},
     {"text": "첨벙 아저씨랑도 친하고 싶은데, 나만 보면 숨어.", "emotion": "sad"}

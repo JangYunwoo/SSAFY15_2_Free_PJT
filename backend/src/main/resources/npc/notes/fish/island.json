@@ -1,13 +1,13 @@
 [
-  {"id": "fish.about_rangi.1", "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [
+  {"id": "fish.about_rangi.1", "reveals": ["fish.with.rangi"], "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [
     {"text": "광장 김싸피? 물 무서워하는 녀석이야, 물 얘기만 하면 얼굴이 하얘져.", "emotion": "happy"},
     {"text": "착한 녀석이야. 그래서 물가엔 오지 말라고 놀리는 거지.", "emotion": "neutral"}
   ]},
-  {"id": "fish.about_catchball.1", "kind": "reply", "topic": "about_catchball", "says": ["피융 알아?"], "keys": ["피융", "고척", "사슴"], "polish": "allow", "replies": [
+  {"id": "fish.about_catchball.1", "reveals": ["fish.with.catchball"], "kind": "reply", "topic": "about_catchball", "says": ["피융 알아?"], "keys": ["피융", "고척", "사슴"], "polish": "allow", "replies": [
     {"text": "피융은 가끔 와서 옆에 앉아. 둘 다 말이 없어, 그게 좋아.", "emotion": "happy"},
     {"text": "공이 왜 튀는지 묻길래 물결 얘기 해 줬어. 한참 듣더라첨벙.", "emotion": "neutral"}
   ]},
-  {"id": "fish.about_kart.1", "kind": "reply", "topic": "about_kart", "says": ["부릉 알아?"], "keys": ["부릉", "카트", "도봉"], "polish": "allow", "replies": [
+  {"id": "fish.about_kart.1", "reveals": ["fish.with.kart"], "kind": "reply", "topic": "about_kart", "says": ["부릉 알아?"], "keys": ["부릉", "카트", "도봉"], "polish": "allow", "replies": [
     {"text": "부릉은 시끄러워. 멀리서 보이면 나는 오두막 들어가.", "emotion": "angry"},
     {"text": "나쁜 녀석은 아닌데, 그 소리에 물고기가 다 도망가첨벙.", "emotion": "neutral"}
   ]},

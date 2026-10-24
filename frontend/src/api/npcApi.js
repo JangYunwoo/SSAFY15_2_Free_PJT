@@ -40,6 +40,10 @@ export const npcApi = {
   // GET /api/v1/npcs/bonds → 200 { bonds: { rangi: 'friend', mongsil: 'new' } } (내 친밀도 단계, 회원만 — 친구 이상이면 지나가며 이름을 부름)
   bonds: () => call('GET', '/npcs/bonds', null, undefined, 10000),
 
+  // GET /api/v1/npcs/notebook → 200 { day, minute, now, residents: [{ code, name, doing, state, at, start, end, bond: { stage, next, progress, met }, facts: [{ id, label, known, text? }] }] }
+  //  🗒️ 주민 수첩 (회원만, 설계 14-2 10단계): 있는 곳은 계획표 칸 · 알게 된 것은 대화에서 주민이 말해 준 사실만 text 가 옴
+  notebook: () => call('GET', '/npcs/notebook', null, undefined, 10000),
+
   // POST /api/v1/npcs/{code}/hold → 200 { held, until } (대화창을 열면 모든 화면에서 주민이 멈춤, 설계 5-5). 한 사람 몫 3분 · 그 뒤 5분은 held=false
   hold: (code) => call('POST', `${npc(code)}/hold`, null, undefined, 5000),
 

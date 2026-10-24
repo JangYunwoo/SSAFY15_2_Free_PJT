@@ -1,25 +1,25 @@
 [
-  {"id": "flight.name.1", "topic": "name", "replies": [
+  {"id": "flight.name.1", "reveals": ["flight.name"], "topic": "name", "replies": [
     {"text": "하늘입니다. 다들 하늘 기장이라고 부릅니다.", "emotion": "neutral"},
     {"text": "김포 비행 기장, 하늘입니다. 이름과 일이 같아서 기억하기 쉬울 겁니다.", "emotion": "happy"}
   ]},
-  {"id": "flight.age.1", "topic": "age", "replies": [
+  {"id": "flight.age.1", "reveals": ["flight.age"], "topic": "age", "replies": [
     {"text": "서른둘입니다. 비행은 열두 해째입니다, 이상입니다.", "emotion": "neutral"},
     {"text": "서른두 살입니다. 스무 살에 김포로 왔으니 계산은 쉽습니다.", "emotion": "neutral"}
   ]},
-  {"id": "flight.home.1", "topic": "home", "replies": [
+  {"id": "flight.home.1", "reveals": ["flight.home"], "topic": "home", "replies": [
     {"text": "김포 공항 옆 기장 숙소에 삽니다. 활주로까지 오 분입니다, 이상입니다.", "emotion": "neutral"},
     {"text": "공항 바로 옆입니다. 비행기 소리가 자장가입니다.", "emotion": "neutral"}
   ]},
-  {"id": "flight.family.1", "topic": "family", "replies": [
+  {"id": "flight.family.1", "reveals": ["flight.family"], "topic": "family", "replies": [
     {"text": "아버지는 섬 동쪽 끝 바닷가 마을에서 등대를 지키십니다.", "emotion": "neutral"},
     {"text": "명동 별이가 사촌 동생입니다. 저보다 걸음이 빠르고 계획은 느슨합니다.", "emotion": "happy"}
   ]},
-  {"id": "flight.job.1", "topic": "job", "replies": [
+  {"id": "flight.job.1", "reveals": ["flight.job"], "topic": "job", "replies": [
     {"text": "김포에서 비행기를 몹니다. 김포 하늘길을 열두 해째 날고 있습니다.", "emotion": "neutral"},
     {"text": "비행 전 점검, 비행, 기록 정리까지가 제 일입니다, 이상입니다.", "emotion": "neutral"}
   ]},
-  {"id": "flight.like.1", "topic": "like", "replies": [
+  {"id": "flight.like.1", "reveals": ["flight.like"], "topic": "like", "replies": [
     {"text": "맑은 날 아침 하늘, 계산대로 맞아떨어지는 바람입니다.", "emotion": "happy"},
     {"text": "밤에 활주로 끝에서 별 보는 시간을 좋아합니다. 그때는 아무 계산도 안 합니다.", "emotion": "happy"}
   ]},
@@ -27,11 +27,11 @@
     {"text": "준비 없이 떠나는 것입니다. 다녀와서 고생하는 건 늘 그쪽입니다.", "emotion": "neutral"},
     {"text": "약속 시간을 어기는 것입니다. 오 분이면 바람이 바뀝니다.", "emotion": "angry"}
   ]},
-  {"id": "flight.fear.1", "topic": "fear", "replies": [
+  {"id": "flight.fear.1", "reveals": ["flight.fear"], "topic": "fear", "replies": [
     {"text": "천둥 번개 치는 먹구름입니다. 계산으로 피할 수 없는 날씨는 무섭습니다.", "emotion": "scared"},
     {"text": "준비 없이 하늘에 오르는 일입니다. 생각만 해도 손이 차가워집니다.", "emotion": "scared"}
   ]},
-  {"id": "flight.dream.1", "topic": "dream", "replies": [
+  {"id": "flight.dream.1", "reveals": ["flight.dream"], "topic": "dream", "replies": [
     {"text": "구름이 하나도 없는 날, 섬 전체를 한 번에 내려다보며 나는 것입니다.", "emotion": "happy"},
     {"text": "하늘 끝이 어디까지인지 계산해 보는 것입니다. 아직은 숫자가 모자랍니다.", "emotion": "neutral"}
   ]},
@@ -39,11 +39,11 @@
     {"text": "별이가 또 준비 없이 어딘가로 떠날까 봐 걱정입니다.", "emotion": "neutral"},
     {"text": "정리하면 하나입니다. 계산이 맞지 않는 날씨가 언제 올지 모른다는 것입니다.", "emotion": "sad"}
   ]},
-  {"id": "flight.origin.1", "topic": "origin", "replies": [
+  {"id": "flight.origin.1", "reveals": ["flight.origin"], "topic": "origin", "replies": [
     {"text": "섬 동쪽 끝 바닷가 마을입니다. 등대지기 집에서 자랐습니다.", "emotion": "neutral"},
     {"text": "바닷가 마을 출신입니다. 별이도 같은 마을입니다.", "emotion": "neutral"}
   ]},
-  {"id": "flight.friend.1", "topic": "friend", "replies": [
+  {"id": "flight.friend.1", "reveals": ["flight.with.conductor", "flight.with.stairs"], "topic": "friend", "replies": [
     {"text": "많지 않습니다. 예술의전당 마에스트로 양, 63빌딩 두식 정도입니다.", "emotion": "neutral"},
     {"text": "마에스트로 양과는 말없이 차만 마셔도 편합니다. 그런 사이가 좋습니다.", "emotion": "happy"}
   ]},

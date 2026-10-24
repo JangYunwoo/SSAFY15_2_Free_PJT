@@ -10,7 +10,13 @@
     {"text": "{name}, 또 왔네요! 오늘은 몇 층까지 가 볼래요?", "emotion": "happy", "when": {"bond": ["known"]}},
     {"text": "{name}! 기다렸어요, 오늘 제 기록 얘기 먼저 들어 줄래요?", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
     {"text": "{name} 왔다! 오늘은 목표 말고 그냥 수다 떨어요.", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "어서 와요! 지난번에 말한 거, 그거 어떻게 됐어요?", "emotion": "happy", "when": {"memo": ["has_memory"]}}
+    {"text": "어서 와요! 지난번에 말한 거, 그거 어떻게 됐어요?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈어요? 축하도 한 칸 더 얹어 드려요!", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔어요, 시험은 어땠어요? 결과 궁금했어요.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "반가워요! 면접은 어떻게 됐어요?", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "왔어요! 몸은 좀 괜찮아졌어요?", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 끝났어요? 새 집은 몇 층이에요?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "왔어요! 지난번 좋은 일, 제 기록 깬 것보다 기뻤어요!", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "stairs.long_time.1", "topic": "long_time", "replies": [
     {"text": "오랜만이에요! 그동안 뭐 이뤘는지 하나씩 다 말해 줘요.", "emotion": "happy"},

@@ -10,7 +10,13 @@
     {"text": "{name}, 또 왔네요! 오늘은 밥은 먹었어요?", "emotion": "happy", "when": {"bond": ["known"]}},
     {"text": "{name}! 기다렸어요, 오늘 점보가 목욕하고 기분이 좋아요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
     {"text": "{name} 왔어요? 줄 거 있어요, 간식 남겨 놨어요.", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "왔어요! 지난번에 한 얘기, 그 뒤로 괜찮아졌어요?", "emotion": "neutral", "when": {"memo": ["has_memory"]}}
+    {"text": "왔어요! 지난번에 한 얘기, 그 뒤로 괜찮아졌어요?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈어요? 미역국은 먹었어요?", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "시험은 어땠어요? 밥은 먹었어요?", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "어서 와요! 면접은 어떻게 됐어요?", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "어서 와요, 몸은 좀 괜찮아요? 걱정했어요.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 끝났어요? 새 집 부엌은 어때요?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "어서 와요! 지난번 좋은 일, 동물들한테도 자랑했어요.", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "feed.long_time.1", "topic": "long_time", "replies": [
     {"text": "어머, 오랜만이에요! 잘 지냈어요, 밥은 먹었어요?", "emotion": "happy"},

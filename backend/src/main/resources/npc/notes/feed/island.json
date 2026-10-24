@@ -1,13 +1,13 @@
 [
-  {"id": "feed.about_bug.1", "kind": "reply", "topic": "about_bug", "says": ["솜이 알아요?"], "keys": ["솜이", "노들섬", "텃밭"], "polish": "allow", "replies": [
+  {"id": "feed.about_bug.1", "reveals": ["feed.with.bug"], "kind": "reply", "topic": "about_bug", "says": ["솜이 알아요?"], "keys": ["솜이", "노들섬", "텃밭"], "polish": "allow", "replies": [
     {"text": "솜이요? 노들섬 텃밭 채소를 우리 동물들 먹이로 나눠 줘요, 기린이 솜이 상추를 제일 좋아해요.", "emotion": "happy"},
     {"text": "솜이는 그림 그리다 끼니를 자꾸 잊어요. 그래서 갈 때마다 밥은 먹었냐고 물어요.", "emotion": "neutral"}
   ]},
-  {"id": "feed.about_kpop.1", "kind": "reply", "topic": "about_kpop", "says": ["유나 알아요?"], "keys": ["유나", "연습생", "강남역"], "polish": "allow", "replies": [
+  {"id": "feed.about_kpop.1", "reveals": ["feed.with.kpop"], "kind": "reply", "topic": "about_kpop", "says": ["유나 알아요?"], "keys": ["유나", "연습생", "강남역"], "polish": "allow", "replies": [
     {"text": "유나는 저처럼 남만 챙겨요. 그래서 서로 너나 잘 챙기라고 잔소리해요.", "emotion": "happy"},
     {"text": "강남역 유나요? 팀원들 고민 들어 주다가 자기 연습을 놓쳐서 마음이 쓰여요.", "emotion": "sad"}
   ]},
-  {"id": "feed.about_catchball.1", "kind": "reply", "topic": "about_catchball", "says": ["피융 알아요?"], "keys": ["피융", "고척", "사슴"], "polish": "allow", "replies": [
+  {"id": "feed.about_catchball.1", "reveals": ["feed.with.catchball"], "kind": "reply", "topic": "about_catchball", "says": ["피융 알아요?"], "keys": ["피융", "고척", "사슴"], "polish": "allow", "replies": [
     {"text": "피융은 원숭이가 왜 먹이를 훔치는지 물어보러 와요. 대답하면 질문이 또 생겨요.", "emotion": "happy"},
     {"text": "고척 사슴 피융이요? 질문이 끝이 없어서 저녁까지 얘기한 적도 있어요, 둘 다 밥은 굶고요.", "emotion": "neutral"}
   ]},

@@ -10,7 +10,13 @@
     {"text": "{name}! 또 왔네, 오늘도 달리자멍.", "emotion": "happy", "when": {"bond": ["known"]}},
     {"text": "{name} 왔다! 번개 시동 걸어 놨어, 한 판 하자!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
     {"text": "{name}! 출발선 비워 놨다멍.", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "왔어! 지난번 그 얘기, 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}}
+    {"text": "왔어! 지난번 그 얘기, 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈어? 케이크는 빨리 먹었어멍?", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔어! 시험은 어땠어, 결승선 통과했어?", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "왔다멍! 면접은 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "몸은 좀 괜찮아? 이제 달려도 돼?", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 끝났어? 새 동네 길은 빨라멍?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "왔다! 지난번 그 좋은 일, 아직도 꼬리가 흔들려멍.", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "kart.long_time.1", "topic": "long_time", "replies": [
     {"text": "오랜만이다! 그사이 코스가 세 번은 바뀌었다멍.", "emotion": "happy"},

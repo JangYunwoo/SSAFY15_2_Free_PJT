@@ -1,25 +1,25 @@
 [
-  {"id": "kpop.name.1", "topic": "name", "replies": [
+  {"id": "kpop.name.1", "reveals": ["kpop.name"], "topic": "name", "replies": [
     {"text": "유나예요! 강남역 무대 연습생이고요.", "emotion": "happy"},
     {"text": "연습생 유나예요. 다섯별 팀 센터예요!", "emotion": "happy"}
   ]},
-  {"id": "kpop.age.1", "topic": "age", "replies": [
+  {"id": "kpop.age.1", "reveals": ["kpop.age"], "topic": "age", "replies": [
     {"text": "스물두 살이에요. 연습생은 여섯 해째고요.", "emotion": "neutral"},
     {"text": "스물둘이에요! 레미보다 한 살 많아요.", "emotion": "happy"}
   ]},
-  {"id": "kpop.home.1", "topic": "home", "replies": [
+  {"id": "kpop.home.1", "reveals": ["kpop.home"], "topic": "home", "replies": [
     {"text": "강남역 뒤 연습생 숙소요. 다섯 명이 같이 살아요.", "emotion": "happy"},
     {"text": "숙소요! 집은 강동 골목 떡집이고요.", "emotion": "happy"}
   ]},
-  {"id": "kpop.family.1", "topic": "family", "replies": [
+  {"id": "kpop.family.1", "reveals": ["kpop.family"], "topic": "family", "replies": [
     {"text": "부모님은 강동 골목에서 떡집 하세요. 고등학생 남동생도 하나 있어요.", "emotion": "happy"},
     {"text": "가족이요? 떡집 식구들이랑, 숙소 팀원 넷이요!", "emotion": "happy"}
   ]},
-  {"id": "kpop.job.1", "topic": "job", "replies": [
+  {"id": "kpop.job.1", "reveals": ["kpop.job"], "topic": "job", "replies": [
     {"text": "강남역 무대 연습생이에요. 포즈 챌린지 손님도 받고요!", "emotion": "happy"},
     {"text": "다섯별 팀 센터예요. 팀원들 챙기는 것도 제 일이에요, 화이팅!", "emotion": "happy"}
   ]},
-  {"id": "kpop.like.1", "topic": "like", "replies": [
+  {"id": "kpop.like.1", "reveals": ["kpop.like"], "topic": "like", "replies": [
     {"text": "다섯 명 동작이 딱 맞는 순간이요! 소름 돋아요.", "emotion": "happy"},
     {"text": "누가 칭찬받고 웃는 거 보는 거요. 우리 집 쑥떡도요!", "emotion": "happy"}
   ]},
@@ -27,11 +27,11 @@
     {"text": "누가 혼자 남겨지는 거요. 그건 못 봐요.", "emotion": "sad"},
     {"text": "남이 애써 한 걸 비웃는 거요. 그건 싫어요.", "emotion": "angry"}
   ]},
-  {"id": "kpop.fear.1", "topic": "fear", "replies": [
+  {"id": "kpop.fear.1", "reveals": ["kpop.fear"], "topic": "fear", "replies": [
     {"text": "팀을 실망시키는 거요… 제가 실수해서 다 같이 떨어질까 봐요.", "emotion": "scared"},
     {"text": "혼자 남는 거요. 연습실 불 끄고 혼자 나올 때 조금 무서워요.", "emotion": "scared"}
   ]},
-  {"id": "kpop.dream.1", "topic": "dream", "replies": [
+  {"id": "kpop.dream.1", "reveals": ["kpop.dream"], "topic": "dream", "replies": [
     {"text": "데뷔요! 근데 혼자 말고 다섯이 다 같이요, 다섯별 화이팅!", "emotion": "happy"},
     {"text": "언젠가 큰 무대에서 다섯이 손잡고 인사하는 날이 오면 좋겠어요.", "emotion": "happy"}
   ]},
@@ -39,11 +39,11 @@
     {"text": "팀원들 챙기다 보면 제 연습이 밀려요. 그래도 그 시간이 아깝진 않은데, 마음이 좀 쓰여요.", "emotion": "sad"},
     {"text": "센터가 흔들리면 팀이 다 흔들리잖아요. 그게 제일 마음에 걸려요.", "emotion": "sad"}
   ]},
-  {"id": "kpop.origin.1", "topic": "origin", "replies": [
+  {"id": "kpop.origin.1", "reveals": ["kpop.origin"], "topic": "origin", "replies": [
     {"text": "강동 골목 떡집이요! 떡집 앞에서 춤추다가 연습생이 됐어요.", "emotion": "happy"},
     {"text": "강동 출신이에요. 아직도 떡 냄새 맡으면 집 생각나요.", "emotion": "neutral"}
   ]},
-  {"id": "kpop.friend.1", "topic": "friend", "replies": [
+  {"id": "kpop.friend.1", "reveals": ["kpop.with.karaoke", "kpop.with.conductor", "kpop.with.feed"], "topic": "friend", "replies": [
     {"text": "홍대 레미요, 제 무대 후배예요. 그리고 어린이대공원 누리 언니요!", "emotion": "happy"},
     {"text": "예술의전당 마에스트로 양 선생님이랑은 음악 얘기로 통해요. 물론 우리 팀원 넷도요!", "emotion": "happy"}
   ]},
