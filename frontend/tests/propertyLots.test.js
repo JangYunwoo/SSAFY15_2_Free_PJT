@@ -74,8 +74,10 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 장미터널 옆 동부간선도로를 편도 1차선으로 · 장미공원 출입구는 터널로 (차도 연결로 없음)
   //  · 화랑대 철도공원 차도 연결로를 지움 (걸어서 · 장미공원 둘레 돌길)
   //  · 비스듬한 한강 다리(main)와 장미터널 쪽 도로를 합쳐 다시 뽑음
+  //  · 노들섬을 한강 가운데로 크게 · 남북 보행교 (북쪽 강변 건널목)
   //  · 2호선 잠실·송파 구간을 석촌호수 동쪽으로 돌아 잠실야구장 남쪽으로 (올림픽공원 출입구는 남쪽 면)
-  assert.equal(planHash(map.transport), 'b66861e9');
+  //  · main(노들섬을 한강 가운데로 등)과 합쳐 도로를 다시 뽑음
+  assert.equal(planHash(map.transport), 'e9096f29');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {

@@ -196,6 +196,7 @@ export class SeoulMap {
     this.widenHan();
     this.addIslands();
     this.paintStreams();
+    this.fillNodeul();
     this.paintZones();
     this.riverside();
     this.hanBridges();
@@ -218,18 +219,18 @@ export class SeoulMap {
     paintFarmIsland(this);
   }
 
-  // 노들섬 보행교: 한강을 넓혀 섬이 강 가운데로 떨어졌으므로 섬 북쪽 끝에서 북쪽 강변까지 땅 높이의 나무 다리 (2칸 폭)
-  //  강변도로와 만나는 곳은 건널목으로 열어 걸어서 섬(벌레 잡기)까지 감
+  // 노들섬 보행교: 강 가운데 섬에서 북쪽·남쪽 강둑까지 땅 높이의 나무 다리 (2칸 폭 · 섬 가운데 줄)
+  //  북쪽 강둑에서 강변도로와 만나는 곳은 건널목으로 열어 걸어서 섬(벌레 잡기)까지 가고, 섬을 지나 강 건너편까지 감
   nodeulFootbridge() {
-    const L = LANDMARKS.find((l) => l.id === 'nodeul'), tx0 = Math.floor(L.x + HX), tzc = Math.floor(L.z + HZ);
-    for (const tx of [tx0, tx0 + 1]) {
+    const L = LANDMARKS.find((l) => l.id === 'nodeul'), tx0 = Math.floor(L.x + HX) - 1, tzc = Math.floor(L.z + HZ);
+    for (const dz of [-1, 1]) for (const tx of [tx0, tx0 + 1]) {
       let tz = tzc;
-      while (tz > 0 && this.tile[this.i(tx, tz)] !== T.WATER) tz--;           // 섬 북쪽 끝
+      while (tz > 0 && tz < NZ - 1 && this.tile[this.i(tx, tz)] !== T.WATER) tz += dz;   // 섬 끝
       const run = [];
-      while (tz > 0 && this.tile[this.i(tx, tz)] === T.WATER && this.wk[this.i(tx, tz)] === WK.HAN) run.push(this.i(tx, tz--));
-      if (!run.length || run.length > W(20) || this.tile[this.i(tx, tz)] === T.WATER) continue; // 강변에 못 닿으면 놓지 않음
+      while (tz > 0 && tz < NZ - 1 && this.tile[this.i(tx, tz)] === T.WATER && this.wk[this.i(tx, tz)] === WK.HAN) { run.push(this.i(tx, tz)); tz += dz; }
+      if (!run.length || run.length > W(28) || this.tile[this.i(tx, tz)] === T.WATER) continue; // 강둑에 못 닿으면 놓지 않음
       for (const k of run) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; }
-      this.openCrossing(tx + 0.5 - HX, tz + 0.5 - HZ - 2, 2.5);
+      if (dz < 0) this.openCrossing(tx + 0.5 - HX, tz + 0.5 - HZ - 2, 2.5); // 북쪽 강변도로만 건널목 (남쪽은 건널목을 열면 한강대교 남쪽 끝 연결로가 그리로 굽이침 · 사람은 강변도로를 그냥 걸어서 건넘)
     }
   }
 
@@ -330,6 +331,14 @@ export class SeoulMap {
     for (let tz = c; tz <= d; tz++) for (let tx = a; tx <= b; tx++) fn(this.i(tx, tz), tx + 0.5 - HX, tz + 0.5 - HZ, tx, tz);
   }
 
+  // 노들섬: 넓힌 한강 가운데 동서로 긴 타원 섬 (landmarkSites.js size 반지름)
+  fillNodeul() {
+    const L = LANDMARKS.find((l) => l.id === 'nodeul');
+    this.each(L.x - L.hw - 1, L.x + L.hw + 1, L.z - L.hd - 1, L.z + L.hd + 1, (k, x, z) => {
+      if (((x - L.x) / L.hw) ** 2 + ((z - L.z) / L.hd) ** 2 <= 1) { this.tile[k] = T.GRASS; this.wk[k] = 0; this.gu[k] = GI['용산구']; }
+    });
+  }
+
   addIslands() {
     const isl = (lmId, rx, rz, guName) => {
       const L = LANDMARKS.find((l) => l.id === lmId);
@@ -337,7 +346,7 @@ export class SeoulMap {
         if (((x - L.x) / rx) ** 2 + ((z - L.z) / rz) ** 2 <= 1) { this.tile[k] = T.GRASS; this.wk[k] = 0; this.gu[k] = GI[guName]; }
       });
     };
-    isl('nodeul', W(3.2), W(1.6), '용산구');
+    this.fillNodeul(); // 크기는 landmarkSites.js size (동서로 긴 타원) · 지천을 그린 뒤 한 번 더 (섬 위로 지천 물길이 지나가도 섬은 땅)
     // 밤섬(새들의 섬, 출입 불가) · 선유도
     const [bx, bz] = geo(126.9265, 37.5395);
     this.each(bx - W(3), bx + W(3), bz - W(2), bz + W(2), (k, x, z) => { if (((x - bx) / W(2.6)) ** 2 + ((z - bz) / W(0.9)) ** 2 <= 1 && this.wk[k] === WK.HAN) { this.tile[k] = T.GRASS; this.wk[k] = 0; this.gu[k] = GI['영등포구']; this.zone[k] = ZN.FOREST; } });
