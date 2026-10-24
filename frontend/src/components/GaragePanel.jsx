@@ -7,8 +7,6 @@ import VehicleModelShop from './VehicleModelShop.jsx';
 import DrawnVehicleList from './DrawnVehicleList.jsx';
 import { ACCEPT, checkImageFile, readImage, UPLOAD_ERRORS } from '../vehicle/drawing3d/imageInput.js';
 import { SMALL_TEXT, VIEW_LABEL } from './drawGuide.js';
-import { CAR_BODIES, CAR_LABEL } from '../vehicle/drawing3d/carBody.js';
-import { vehicleModels } from '../api/vehicleModelApi.js';
 import VehiclePreview from './VehiclePreview.jsx';
 import VehicleCustomizationPanel from './vehicleCustomization/VehicleCustomizationPanel.jsx';
 import VehiclePaintEditor from './VehiclePaintEditor.jsx';
@@ -48,19 +46,11 @@ const THIN_WIDTH_HINT = '차량의 좌우 폭이 너무 얇게 생성됐어요. 
 let lastAiSource = null;
 let drawnSeq = 0;
 const blobImage = (blob) => async () => { const r = await readImage(blob); if (!r.ok) throw new Error(r.code); return r.image; };
-// 그린 탈것: 무엇을 그렸나(캐릭터 · 물건 = 부풀린 몸 / 자동차 = 차체 + 그림 색) · 어느 쪽에서 봤나(앞 · 옆)
-//  다음 방문에도 남김 (실패해도 기본값: 캐릭터 · 앞모습)
+// 그린 탈것을 어느 쪽에서 본 그림인지 (앞모습 · 옆모습 = 부풀린 몸). 다음 방문에도 남김 (실패해도 기본값: 앞모습)
+//  (자동차 차체에 그림 색 입히기는 2026-10-24 피드백으로 뺐다 — 저장된 것은 불러오기만 됨)
 const PICK_KEY = 'drawn:pick:v1';
-const CATEGORY_LABEL = { character: '🐱 캐릭터 · 물건', car: '🚗 자동차' };
-const readPick = () => {
-  try {
-    const p = JSON.parse(localStorage.getItem(PICK_KEY)) ?? {};
-    return { category: p.category === 'car' ? 'car' : 'character', view: p.view === 'side' ? 'side' : p.view === 'front' ? 'front' : (p.category === 'car' ? 'side' : 'front') };
-  } catch { return { category: 'character', view: 'front' }; }
-};
+const readPick = () => { try { return { view: JSON.parse(localStorage.getItem(PICK_KEY))?.view === 'side' ? 'side' : 'front' }; } catch { return { view: 'front' }; } };
 const savePick = (pick) => { try { localStorage.setItem(PICK_KEY, JSON.stringify(pick)); } catch { /* 저장 못 해도 이번 판은 그대로 */ } };
-// 슈퍼카 차체는 상점에서 슈퍼카(차종 SPORTS) 성능 모델을 산 사람만 (서버도 저장 때 확인)
-const ownsSupercar = (models) => models.some((m) => m.owned && m.bodyClass === 'SPORTS');
 
 export default function GaragePanel({ engine }) {
   const garage = useUi((s) => s.garage);
@@ -75,26 +65,12 @@ export default function GaragePanel({ engine }) {
   const [painting, setPainting] = useState(null); // 색을 바꾸는 중인 내 차 (목록 항목)
   const [upload, setUpload] = useState(null);     // 올린 그림 { blob, url, image } (판 대신 씀)
   const [drawn, setDrawn] = useState(null);       // 그린 탈것 만들기 요청 { id, load, reason, view }
-  const [drawPick, setPickState] = useState(readPick);  // { category, view }
-  const { view, category } = drawPick;
-  const setPick = (patch) => setPickState((p) => { const next = { ...p, ...patch }; savePick(next); return next; });
-  const setView = (v) => setPick({ view: v });
-  // 무엇을 그렸나를 바꾸면 그 그림에 흔한 쪽으로 (캐릭터 = 앞, 자동차 = 옆). 쪽은 다시 바꿀 수 있음
-  const setCategory = (c) => setPick({ category: c, view: c === 'car' ? 'side' : 'front' });
-  const [carBody, setCarBody] = useState('OPEN');
-  const [supercar, setSupercar] = useState(null);   // 슈퍼카를 샀는지 (null = 아직 모름)
+  const [{ view }, setPickState] = useState(readPick);  // { view: 'front' | 'side' }
+  const setView = (v) => { setPickState({ view: v }); savePick({ view: v }); };
   const fileRef = useRef(null);
   const note = hint || jobNote;
 
   const open = !!garage;
-
-  // 자동차를 고르면 슈퍼카 보유를 한 번 확인 (손님 · 실패 = 잠김)
-  useEffect(() => {
-    if (!open || category !== 'car' || supercar !== null) return undefined;
-    let live = true;
-    vehicleModels().then((res) => { if (live) setSupercar(ownsSupercar(res.models ?? [])); }).catch(() => { if (live) setSupercar(false); });
-    return () => { live = false; };
-  }, [open, category, supercar]);
 
   const loadMine = useCallback(async () => {
     try { const list = await myVehicles(); setMine(list); return list; } catch { setMine([]); return []; }
@@ -171,7 +147,7 @@ export default function GaragePanel({ engine }) {
 
   // 그린 탈것 만들기 (브라우저에서 바로): 올린 그림이 있으면 그것, 없으면 판
   async function buildDrawn() {
-    const what = { view, category, chassisClass: category === 'car' && carBody === 'SPORTS' && supercar ? 'SPORTS' : 'OPEN' };
+    const what = { view };
     if (upload) { const image = upload.image; setDrawn({ id: ++drawnSeq, load: async () => image, blob: upload.blob, ...what }); return; }
     if (!board || board.isEmpty()) { setHint('먼저 탈것을 그리거나 그림을 올려 주세요.'); return; }
     setHint(''); setSmall(false);
@@ -257,27 +233,6 @@ export default function GaragePanel({ engine }) {
               <div className="drawn-upload">
                 <img src={upload.url} alt="올린 그림" />
                 <button type="button" className="btn" onClick={() => setUpload(null)}>올린 그림 빼고 판에 그리기</button>
-              </div>
-            )}
-            {phase === 'idle' && (
-              <div className="vc-chips drawn-view" role="radiogroup" aria-label="무엇을 그렸나요">
-                <span className="drawn-view-q">무엇을 그렸나요?</span>
-                {['character', 'car'].map((c) => (
-                  <button key={c} type="button" role="radio" aria-checked={category === c} className={`vc-chip${category === c ? ' sel' : ''}`} onClick={() => setCategory(c)}>{CATEGORY_LABEL[c]}</button>
-                ))}
-              </div>
-            )}
-            {phase === 'idle' && category === 'car' && (
-              <div className="vc-chips drawn-view" role="radiogroup" aria-label="차체">
-                <span className="drawn-view-q">차체</span>
-                {CAR_BODIES.map((b) => {
-                  const locked = b === 'SPORTS' && !supercar;
-                  return (
-                    <button key={b} type="button" role="radio" aria-checked={carBody === b} disabled={locked} title={locked ? '상점에서 슈퍼카를 사면 열려요' : undefined}
-                      className={`vc-chip${carBody === b ? ' sel' : ''}`} onClick={() => setCarBody(b)}>{CAR_LABEL[b]}{locked ? ' 🔒' : ''}</button>
-                  );
-                })}
-                <span className="vc-cap">그림 모양 대신 이 차체에 그림 색을 입혀요.{!supercar ? ' 슈퍼카는 성능 상점에서 사면 열려요.' : ''}</span>
               </div>
             )}
             {phase === 'idle' && (
