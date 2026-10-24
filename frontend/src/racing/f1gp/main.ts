@@ -151,7 +151,7 @@ async function main(): Promise<void> {
     loading?.remove();
     setupDriving(game, config.touch, config.bench > 0);
 
-    if (import.meta.env.DEV || config.bench > 0) {
+    if (import.meta.env.DEV) {
       // Console handle for experiments: sim.perf.snapshot, sim.player, sim.resetPlayer() ...
       (window as unknown as { sim: typeof game }).sim = game;
     }
