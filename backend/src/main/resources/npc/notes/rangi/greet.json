@@ -27,7 +27,12 @@
   {"id": "rangi.greet.2", "kind": "reply", "topic": "greet", "says": ["안녕", "안녕하세요", "ㅎㅇ", "하이", "반가워"], "keys": ["안녕", "반가", "하이"], "replies": [
     {"text": "어, 안녕! 오늘도 광장 구경 왔어?", "emotion": "happy"},
     {"text": "안녕. 마침 한 바퀴 돌고 쉬던 참이었어.", "emotion": "neutral"},
-    {"text": "왔구나! 오늘 광장은 조용한 편이야.", "emotion": "happy"}
+    {"text": "왔구나! 오늘 광장은 조용한 편이야.", "emotion": "happy"},
+    {"text": "어, 안녕! 이른 시간인데 벌써 나왔네, 나는 지금 순찰 중이야.", "emotion": "happy", "when": {"time": ["dawn", "morning"]}},
+    {"text": "안녕! 불빛 켜졌어, 같이 구경할래?", "emotion": "happy", "when": {"doing": ["watch_lights"]}},
+    {"text": "으음, 안녕… 이 밤에 웬일이야?", "emotion": "surprised", "when": {"doing": ["sleep"]}},
+    {"text": "…어, 안녕. 오늘은 좀 조용히 있고 싶었는데, 그래도 반가워.", "emotion": "neutral", "when": {"mood": ["down"]}},
+    {"text": "안녕! 오늘따라 왠지 기분이 좋아.", "emotion": "happy", "when": {"mood": ["good", "great"]}}
   ], "polish": "allow"},
   {"id": "rangi.call_me.1", "kind": "reply", "topic": "call_me", "says": ["싸피야", "김싸피"], "keys": ["싸피야", "싸피", "김싸피"], "replies": [
     {"text": "응, 왜 불러? 나 여기 있어.", "emotion": "neutral"},

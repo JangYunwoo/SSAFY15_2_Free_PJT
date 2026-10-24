@@ -1,8 +1,11 @@
 [
   {"id": "rangi.fallback.1", "kind": "fallback", "topic": "fallback", "replies": [
-    {"text": "응? 순찰 중이라 잘 못 들었어, 다시 말해 줄래?", "emotion": "neutral"},
+    {"text": "응? 순찰 중이라 잘 못 들었어, 다시 말해 줄래?", "emotion": "neutral", "when": {"doing": ["patrol"]}},
     {"text": "음, 그건 잘 모르겠어. 다른 얘기 해 줄래?", "emotion": "neutral"},
     {"text": "바람 소리 때문에 잘 못 들었어. 한 번만 더 말해 줘.", "emotion": "neutral"},
-    {"text": "어려운 얘기네. 나는 광장 얘기라면 자신 있는데.", "emotion": "happy"}
+    {"text": "어려운 얘기네. 나는 광장 얘기라면 자신 있는데.", "emotion": "happy"},
+    {"text": "길 안내하느라 잘 못 들었어. 다시 말해 줄래?", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "불빛 보느라 깜빡했네. 뭐라고 했어?", "emotion": "neutral", "when": {"doing": ["watch_lights"]}},
+    {"text": "으음, 잠결이라 잘 못 들었어. 한 번만 더 말해 줘.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
   ], "polish": "never"}
 ]

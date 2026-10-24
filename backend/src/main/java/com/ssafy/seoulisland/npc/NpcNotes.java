@@ -32,17 +32,20 @@ import tools.jackson.databind.json.JsonMapper;
  *       못 찾으면 fallback 노트. 같은 사람에게 같은 변형을 되풀이하지 않게 최근 변형 id 를 받아 피한다</li>
  *   <li><b>대화 모드</b>: LLM 에게 보여 줄 예시 ({@link NpcExamples}, D4). 노트를 그대로 내보내지 않는다</li>
  * </ul>
- * {@code when} 조건(기분 · 하는 일 · 시간 · 친한 정도)은 읽어 두기만 하고 3단계에서 켠다.
+ * {@code when} 조건(설계 4-4 태그: 시간 · 하는 일 · 기분 · 기운 · 친한 정도 · 기억)은 {@link NpcState} 태그와 맞춘다 (3단계): 노트 전체 조건이 안 맞으면
+ * 그 노트는 안 고르고, 변형은 맞는 것 중 조건이 더 구체적인(조건 칸이 많은) 것을 먼저 고른다. 태그를 모르면(빈 태그) 조건 있는 노트 · 변형은 안 고른다.
  * 세계관 노트({@code kind: meta})는 모든 주민 공통 뼈대 {@code notes/_shared/meta.json} 의 주제 · 받는 말 · 키워드를 물려받고 대답만 주민 말투로 쓴다.
  */
 final class NpcNotes {
 
     /** 노트 종류 (설계 6-1). example: LLM 예시로만 쓰고 쉬는 모드에선 안 고름 (버튼 누른 뒤 말 · 없는 곳 같은 대화 모드 장면) */
     static final List<String> KINDS = List.of("reply", "meta", "refuse", "accept", "button", "mutter", "passby", "fallback", "example");
-    /** 조건 태그 (설계 4-4). 노트 검사가 오타를 잡는다 */
+    /** 조건 태그 (설계 4-4 + 시간표 칸). 노트 검사가 오타를 잡는다 */
     static final Map<String, List<String>> TAGS = Map.of(
             "time", List.of("dawn", "morning", "noon", "afternoon", "evening", "night"),
             "doing", List.of("patrol", "work", "rest", "walk", "sleep", "watch_lights", "talk"),
+            // 시간표 칸 이름 (주민마다 다름, people/{code}.json — NpcStateTest 가 빠진 이름을 잡는다)
+            "slot", List.of("night", "morning_patrol", "work", "evening", "open_shop", "shop", "ledger", "backroom"),
             "mood", List.of("down", "calm", "good", "great"),
             "energy", List.of("tired", "ok", "lively"),
             "bond", List.of("new", "known", "friend", "close"),
@@ -62,7 +65,7 @@ final class NpcNotes {
     /** 받는 말 · 키워드 비교 전에 뗄 것 (띄어쓰기 · 문장부호) */
     private static final Pattern NOT_WORD = Pattern.compile("[^가-힣ㄱ-ㅎㅏ-ㅣa-z0-9]");
 
-    /** 대답 변형 하나. when 은 3단계 */
+    /** 대답 변형 하나. when: 이 변형만의 조건 (태그 → 맞는 값들) */
     record Reply(String text, String emotion, Map<String, List<String>> when) {
     }
 
@@ -172,7 +175,12 @@ final class NpcNotes {
      * 고른 노트의 변형 중 최근에 쓰지 않은 것을 고른다 (recent: 이 사람에게 최근 쓴 변형 id, 오래된 것부터).
      */
     static Pick pick(String code, String message, NpcIntent.Result intent, List<String> recent) {
-        List<Note> notes = all(code);
+        return pick(code, message, intent, recent, Map.of());
+    }
+
+    /** tags: 지금 주민 상태 태그 ({@link NpcState.Snapshot#tags}, 설계 4-4). 조건이 안 맞는 노트 · 변형은 안 고른다 */
+    static Pick pick(String code, String message, NpcIntent.Result intent, List<String> recent, Map<String, String> tags) {
+        List<Note> notes = all(code).stream().filter(n -> matches(n.when(), tags)).toList();
         String said = flat(message);
         boolean negated = NEGATION.matcher(NpcIntent.normalize(message == null ? "" : message)).find();
         String topic = intent == null ? null : INTENT_TOPIC.get(intent.intent());
@@ -186,7 +194,7 @@ final class NpcNotes {
             pool = notes.stream().filter(n -> !NOT_IN_REST.contains(n.kind()) && !FALLBACK.equals(n.kind())).toList();
         }
         Note best = null;
-        int bestScore = 0, bestLength = 0;
+        int bestScore = 0, bestLength = 0, bestSpecific = 0;
         for (Note n : pool) {
             if (n.neg() != null && n.neg() != negated) {
                 continue;
@@ -209,10 +217,14 @@ final class NpcNotes {
                     length += f.length();
                 }
             }
-            if (score > bestScore || (score == bestScore && score > 0 && length > bestLength)) {
+            int specific = specificity(n.when());
+            // 점수가 같으면 조건이 더 구체적인 노트 → 맞은 글자가 긴 노트 (설계 6-3)
+            if (score > bestScore || (score == bestScore && score > 0
+                    && (specific > bestSpecific || (specific == bestSpecific && length > bestLength)))) {
                 best = n;
                 bestScore = score;
                 bestLength = length;
+                bestSpecific = specific;
             }
         }
         if (bestScore >= 100 && !"intent".equals(how)) {
@@ -227,36 +239,89 @@ final class NpcNotes {
             }
         }
         if (best == null) {
-            best = notes.stream().filter(n -> FALLBACK.equals(n.kind())).findFirst().orElse(null);
+            best = notes.stream().filter(n -> FALLBACK.equals(n.kind())).max(Comparator.comparingInt(n -> specificity(n.when()))).orElse(null);
             how = "fallback";
         }
         if (best == null) {
             return null;
         }
-        int i = variant(best, recent);
-        return new Pick(best, best.replies().get(i), best.id() + "." + i, how);
+        int i = variant(best, recent, tags);
+        return i < 0 ? null : new Pick(best, best.replies().get(i), best.id() + "." + i, how);
     }
 
-    /** 최근에 안 쓴 변형 중 하나 (다 썼으면 가장 오래전에 쓴 것) */
-    static int variant(Note note, List<String> recent) {
-        int n = note.replies().size();
-        List<Integer> fresh = new ArrayList<>();
-        int oldest = 0, oldestAt = Integer.MAX_VALUE;
-        for (int i = 0; i < n; i++) {
-            int at = recent == null ? -1 : recent.indexOf(note.id() + "." + i);
-            if (at < 0) {
-                fresh.add(i);
-            } else if (at < oldestAt) {
-                oldest = i;
-                oldestAt = at;
+    /** 조건이 다 맞나 (조건 없음 = 언제나). 태그 하나라도 모르거나 값이 다르면 안 맞음 */
+    static boolean matches(Map<String, List<String>> when, Map<String, String> tags) {
+        if (when == null || when.isEmpty()) {
+            return true;
+        }
+        for (Map.Entry<String, List<String>> c : when.entrySet()) {
+            String v = tags == null ? null : tags.get(c.getKey());
+            if (v == null || !c.getValue().contains(v)) {
+                return false;
             }
         }
-        return fresh.isEmpty() ? oldest : fresh.get(ThreadLocalRandom.current().nextInt(fresh.size()));
+        return true;
+    }
+
+    /** 조건이 얼마나 구체적인가: 조건 칸 수 */
+    static int specificity(Map<String, List<String>> when) {
+        return when == null ? 0 : when.size();
+    }
+
+    /** 최근에 안 쓴 변형 중 하나 (조건 없이) */
+    static int variant(Note note, List<String> recent) {
+        return variant(note, recent, null);
+    }
+
+    /**
+     * 변형 고르기: 조건이 맞는 변형을 조건이 구체적인 무리부터 본다. 그 무리에 최근에 안 쓴 변형이 있으면 그중 하나,
+     * 다 썼으면 덜 구체적인 무리로 내려가고, 모두 다 썼으면 가장 구체적인 무리에서 가장 오래전에 쓴 것. 맞는 변형이 없으면 −1.
+     * tags 가 null 이면 조건을 보지 않는다 (예전처럼)
+     */
+    static int variant(Note note, List<String> recent, Map<String, String> tags) {
+        int n = note.replies().size();
+        java.util.TreeMap<Integer, List<Integer>> groups = new java.util.TreeMap<>(Comparator.reverseOrder());
+        for (int i = 0; i < n; i++) {
+            Reply r = note.replies().get(i);
+            if (tags == null || matches(r.when(), tags)) {
+                groups.computeIfAbsent(tags == null ? 0 : specificity(r.when()), k -> new ArrayList<>()).add(i);
+            }
+        }
+        if (groups.isEmpty()) {
+            return -1;
+        }
+        for (List<Integer> group : groups.values()) {
+            List<Integer> fresh = group.stream().filter(i -> recent == null || !recent.contains(note.id() + "." + i)).toList();
+            if (!fresh.isEmpty()) {
+                return fresh.get(ThreadLocalRandom.current().nextInt(fresh.size()));
+            }
+        }
+        List<Integer> top = groups.firstEntry().getValue();
+        return top.stream().min(Comparator.comparingInt(i -> recent.indexOf(note.id() + "." + i))).orElseThrow();
     }
 
     /** 세계관 말에 대신 할 대답 ({@link NpcGuard} 가 LLM 대사를 막았을 때) */
     static Pick meta(String code, String message, List<String> recent) {
-        return pick(code, message, new NpcIntent.Result(NpcIntent.META, "", "", List.of()), recent);
+        return meta(code, message, recent, Map.of());
+    }
+
+    static Pick meta(String code, String message, List<String> recent, Map<String, String> tags) {
+        return pick(code, message, new NpcIntent.Result(NpcIntent.META, "", "", List.of()), recent, tags);
+    }
+
+    /**
+     * 버튼 수락 · 거절 대사 (설계 10-3, {@code accept.*} · {@code refuse.*} 노트): 그 주제 노트 중 조건이 맞고 가장 구체적인 노트의 변형.
+     * {@code refuse.resting} 은 쉬는 모드 미룸 노트({@code topic: resting})와 같은 것. 없으면 null
+     */
+    static Pick line(String code, String key, List<String> recent, Map<String, String> tags) {
+        String topic = "refuse.resting".equals(key) ? "resting" : key;
+        Note best = all(code).stream().filter(n -> topic.equals(n.topic()) && matches(n.when(), tags))
+                .max(Comparator.comparingInt(n -> specificity(n.when()))).orElse(null);
+        if (best == null) {
+            return null;
+        }
+        int i = variant(best, recent, tags);
+        return i < 0 ? null : new Pick(best, best.replies().get(i), best.id() + "." + i, "line");
     }
 
     /**

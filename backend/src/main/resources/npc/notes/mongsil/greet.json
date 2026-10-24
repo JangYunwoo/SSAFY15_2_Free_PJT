@@ -2,7 +2,11 @@
   {"id": "mongsil.greet.1", "kind": "reply", "topic": "greet", "says": ["안녕하세요", "안녕", "반가워요"], "keys": ["안녕", "반가", "하이"], "replies": [
     {"text": "어서 오세요, 손님. 오늘은 무슨 일로 오셨어요?", "emotion": "happy"},
     {"text": "아이고, 손님 오셨네요. 편하게 앉으세요.", "emotion": "happy"},
-    {"text": "어서 오세요. 마침 보리차가 막 끓었어요.", "emotion": "neutral"}
+    {"text": "어서 오세요. 마침 보리차가 막 끓었어요.", "emotion": "neutral"},
+    {"text": "어서 오세요, 일찍 오셨네요. 가게 막 열었어요.", "emotion": "happy", "when": {"slot": ["open_shop"]}},
+    {"text": "어서 오세요. 장부 보던 중인데, 앉으세요.", "emotion": "neutral", "when": {"slot": ["ledger"]}},
+    {"text": "가게는 닫았지만 들어오세요. 늦게까지 고생 많으셨지요?", "emotion": "neutral", "when": {"doing": ["rest"]}},
+    {"text": "아이고, 이 밤중에 누구세요? 날 밝으면 오시지.", "emotion": "surprised", "when": {"doing": ["sleep"]}}
   ], "polish": "allow"},
   {"id": "mongsil.greet_morning.1", "kind": "reply", "topic": "greet_morning", "says": ["좋은 아침이에요", "좋은 아침"], "keys": ["좋은아침", "굿모닝"], "replies": [
     {"text": "좋은 아침이에요. 방금 가게 문 열고 보리차 올렸어요.", "emotion": "happy"}

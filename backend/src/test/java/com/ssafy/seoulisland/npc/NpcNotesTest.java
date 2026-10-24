@@ -34,11 +34,14 @@ class NpcNotesTest {
     static final Set<String> FIELDS = Set.of("id", "kind", "topic", "says", "keys", "neg", "when", "replies", "memory", "polish", "ex");
     static final Set<String> REPLY_FIELDS = Set.of("text", "emotion", "when");
     /** 자리표시 (설계 6-1) */
-    static final Pattern PLACEHOLDER = Pattern.compile("\\{(name|place|time|npc:[a-z]+)}");
+    static final Pattern PLACEHOLDER = Pattern.compile("\\{(name|place|game|time|npc:[a-z]+)}");
     /** 주민마다 꼭 있어야 할 주제 */
     static final List<String> REQUIRED = List.of("fallback", "resting", "bye", "greet", "praise", "thanks", "insult", "sorry", "go_back");
     /** 2단계 노트 초안 목표 수 (설계 14장) */
     static final Map<String, Integer> AT_LEAST = Map.of("rangi", 150, "mongsil", 80);
+    /** 버튼 수락 · 거절 대사 주제 (설계 10-3, 3단계에 NpcAction.LINES 에서 옮김). 주민 거절 조건의 note 도 있어야 한다 ({@link #actLines}) */
+    static final List<String> ACT_TOPICS = List.of("accept.go_walk", "accept.go_ride", "accept.follow", "accept.go_back", "accept.end",
+            "refuse.sleepy", "refuse.water", "refuse.play", "refuse.busy", "refuse.away", "refuse.nowhere", "refuse.here", "resting");
 
     /** 예전 검사와 같은 모양 (NpcEvalTest 가 쓴다) */
     record Forbidden(Map<String, List<String>> block, Map<String, List<String>> record) {
@@ -56,7 +59,7 @@ class NpcNotesTest {
     record Line(String where, List<String> says, String speech) {
     }
 
-    /** 노트 · 고정 예시 · 버튼 대사 */
+    /** 노트(버튼 수락 · 거절 대사 포함) · 고정 예시 */
     static List<Line> lines() {
         List<Line> out = new ArrayList<>();
         for (String code : NPCS) {
@@ -68,7 +71,6 @@ class NpcNotesTest {
             for (NpcPersonas.Example ex : NpcPersonas.find(code).orElseThrow().examples()) {
                 out.add(new Line("NpcPersonas/" + code, List.of(ex.says()), ex.speech()));
             }
-            NpcAction.LINES.get(code).forEach((k, v) -> out.add(new Line("NpcAction/" + code + "/" + k, List.of(), v)));
         }
         return out;
     }
@@ -159,6 +161,9 @@ class NpcNotesTest {
                     bad.add(id + " 대답 변형이 없음");
                     continue;
                 }
+                if (n.replies().stream().allMatch(r -> r.when() != null && !r.when().isEmpty())) {
+                    bad.add(id + " 조건 없는 변형이 하나는 있어야 함 (어떤 상태에서도 대답이 있게)");
+                }
                 for (NpcNotes.Reply r : n.replies()) {
                     String t = r.text();
                     if (t == null || t.isBlank() || t.length() > NpcChatService.MAX_SPEECH) {
@@ -174,7 +179,7 @@ class NpcNotesTest {
                     if (PLACEHOLDER.matcher(t).replaceAll("").matches(".*[{}].*")) {
                         bad.add(id + " 모르는 자리표시: " + t);
                     }
-                    if (NpcChatService.FOREIGN.matcher(t).find()) {
+                    if (NpcChatService.FOREIGN.matcher(PLACEHOLDER.matcher(t).replaceAll("")).find()) {
                         bad.add(id + " 한자 · 영어 낱말: " + t);
                     }
                     checkWhen(id, r.when(), bad);
@@ -213,6 +218,21 @@ class NpcNotesTest {
             Set<String> meta = new HashSet<>(notes.stream().filter(n -> "meta".equals(n.kind())).map(NpcNotes.Note::topic).toList());
             assertThat(meta).as(code + " 세계관 노트 = 공통 뼈대 25 주제").isEqualTo(skeleton);
             assertThat(notes.stream().filter(n -> "meta".equals(n.kind()) && !skeleton.contains(n.topic()))).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("버튼 수락 · 거절 대사: 주민마다 모든 주제 · 거절 조건(people/{code}.json)이 고르는 노트가 다 있다")
+    void actLines() {
+        for (String code : NPCS) {
+            Set<String> topics = new HashSet<>(NpcNotes.all(code).stream().map(NpcNotes.Note::topic).toList());
+            assertThat(topics).as(code).containsAll(ACT_TOPICS);
+            for (NpcPeople.Refuse r : NpcPeople.of(code).refuse()) {
+                assertThat(topics).as(code + " 거절 조건 노트").contains(r.note());
+            }
+            for (String t : ACT_TOPICS) {
+                assertThat(NpcNotes.line(code, t, List.of(), Map.of())).as(code + " " + t + " 조건 없이도 대사").isNotNull();
+            }
         }
     }
 

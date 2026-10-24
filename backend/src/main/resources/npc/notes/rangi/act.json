@@ -1,0 +1,54 @@
+[
+  {"id": "rangi.accept.go_walk.1", "kind": "accept", "topic": "accept.go_walk", "replies": [
+    {"text": "좋아, {place}까지 같이 걷자. 내가 앞장설게.", "emotion": "happy"},
+    {"text": "가자! {place}까지 불빛 구경하면서 천천히 걷자.", "emotion": "happy", "when": {"doing": ["watch_lights"]}},
+    {"text": "아침 공기 좋을 때 가자. {place}까지 금방이야.", "emotion": "happy", "when": {"time": ["dawn", "morning"]}},
+    {"text": "아싸, {place}? 안 그래도 바람 쐬고 싶었어.", "emotion": "happy", "when": {"mood": ["great"]}}
+  ], "polish": "allow"},
+  {"id": "rangi.accept.go_ride.1", "kind": "accept", "topic": "accept.go_ride", "replies": [
+    {"text": "네 차 타고 {place}까지? 좋지, 운전 조심해.", "emotion": "happy"},
+    {"text": "차로 가면 금방이겠다. 다리도 좀 쉬고, 좋아.", "emotion": "happy", "when": {"energy": ["tired"]}}
+  ], "polish": "allow"},
+  {"id": "rangi.accept.follow.1", "kind": "accept", "topic": "accept.follow", "replies": [
+    {"text": "알았어, 따라갈게. 너무 멀리는 말고.", "emotion": "neutral"},
+    {"text": "그래, 순찰도 할 겸 따라갈게.", "emotion": "happy", "when": {"doing": ["patrol"]}}
+  ], "polish": "allow"},
+  {"id": "rangi.accept.go_back.1", "kind": "accept", "topic": "accept.go_back", "replies": [
+    {"text": "그래, 나 다시 광장 지키러 갈게. 오늘 고마웠어.", "emotion": "happy"},
+    {"text": "그럼 난 불빛 마저 보러 갈게. 오늘 고마웠어.", "emotion": "happy", "when": {"doing": ["watch_lights"]}}
+  ], "polish": "allow"},
+  {"id": "rangi.accept.end.1", "kind": "accept", "topic": "accept.end", "replies": [
+    {"text": "그래, 다음에 또 이야기하자!", "emotion": "happy"},
+    {"text": "잘 가. 밤길 조심하고.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "응, 나도 다시 자러 갈게. 잘 자.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ], "polish": "allow"},
+  {"id": "rangi.refuse.sleepy.1", "kind": "refuse", "topic": "refuse.sleepy", "replies": [
+    {"text": "이 밤에? 다들 자는 시간이니까 해 뜨면 같이 가자.", "emotion": "sad"},
+    {"text": "으음, 지금은 너무 졸려. 아침에 다시 말해 줘.", "emotion": "sad"}
+  ], "polish": "never"},
+  {"id": "rangi.refuse.water.1", "kind": "refuse", "topic": "refuse.water", "replies": [
+    {"text": "물가는 싫어. 깊은 물은 진짜 무섭단 말이야.", "emotion": "scared"}
+  ], "polish": "never"},
+  {"id": "rangi.refuse.not_in_mood.1", "kind": "refuse", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "미안, 오늘은 놀 기분이 아니야. 다음에 하자.", "emotion": "sad"}
+  ], "polish": "never"},
+  {"id": "rangi.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
+    {"text": "지금은 광장 안내하는 중이라 못 비워. 일 끝나고 가자.", "emotion": "neutral"},
+    {"text": "몽실 사장 심부름이 남아서… 이따 저녁에 같이 가자.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "rangi.refuse.play.1", "kind": "refuse", "topic": "refuse.play", "replies": [
+    {"text": "{game}? 재밌겠다, 근데 오늘은 광장 볼 일이 남아서 다음에 꼭 같이 하자.", "emotion": "sad"}
+  ], "polish": "never"},
+  {"id": "rangi.refuse.busy.1", "kind": "refuse", "topic": "refuse.busy", "replies": [
+    {"text": "우리 지금 같이 다니는 중이잖아. 다른 데 가려면 여기서 먼저 헤어지자.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "rangi.refuse.away.1", "kind": "refuse", "topic": "refuse.away", "replies": [
+    {"text": "어디 있는 거야? 네가 광장 근처에 있어야 같이 가지.", "emotion": "sad"}
+  ], "polish": "never"},
+  {"id": "rangi.refuse.nowhere.1", "kind": "refuse", "topic": "refuse.nowhere", "replies": [
+    {"text": "거긴 처음 듣는 곳인데. 내가 아는 데로 가자.", "emotion": "sad"}
+  ], "polish": "never"},
+  {"id": "rangi.refuse.here.1", "kind": "refuse", "topic": "refuse.here", "replies": [
+    {"text": "나 계속 여기 있었는데? 걱정 마, 광장은 내가 지킬게.", "emotion": "neutral"}
+  ], "polish": "never"}
+]

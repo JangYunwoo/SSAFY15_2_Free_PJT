@@ -314,7 +314,11 @@ class NpcRestEvalTest {
         NpcChatServiceTest.FakeLlm off = NpcChatServiceTest.seated(0, 0);
         NpcChatService s = NpcChatServiceTest.service(off, true, 100);
         PlayerPrincipal me = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "지민");
-        int variants = NpcNotes.all("rangi").stream().filter(n -> "rangi.what_doing.2".equals(n.id())).findFirst().orElseThrow().replies().size();
+        // 지금 상태(섬 시계 · 기분)에 맞는 변형만 고른다 (3단계 when) → 그 수만큼은 겹치지 않는다
+        var tags = s.state().now("rangi").tags();
+        int variants = (int) NpcNotes.all("rangi").stream().filter(n -> "rangi.what_doing.2".equals(n.id())).findFirst().orElseThrow()
+                .replies().stream().filter(r -> NpcNotes.matches(r.when(), tags)).count();
+        assertThat(variants).isGreaterThanOrEqualTo(3);
         List<String> said = new ArrayList<>();
         for (int i = 0; i < variants; i++) {
             said.add(s.chat(me, "rangi", NpcChatServiceTest.say("뭐 해?")).speech());
