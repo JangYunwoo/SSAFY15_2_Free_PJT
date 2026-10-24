@@ -25,7 +25,7 @@ test('all seeded parcels have one class-specific Jongno lot beside a road (or a 
 
   for (const lot of PROPERTY_LOTS) {
     const center = map.i(...map.t(lot.x, lot.z));
-    assert.equal(map.gu[center], jongno, `${lot.parcelCode}: center is outside Jongno`);
+    assert.equal(map.gu[center], lot.gu ? GU.findIndex((g) => g.name === lot.gu) : jongno, `${lot.parcelCode}: center is outside ${lot.gu || 'Jongno'}`); // 201호(정비소)는 강동구
     for (const point of footprint(lot)) {
       const k = map.i(...map.t(point.x, point.z));
       assert.equal(map.tile[k], T.GRASS, `${lot.parcelCode}: footprint is not open land`);
