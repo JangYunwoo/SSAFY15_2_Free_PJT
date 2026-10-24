@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SeoulMap, T, ZN, EX, NX, HX, HZ } from '../src/game/seoulMap.js';
-import { HAN_PARKS, HAN_ROAD_D, VIADUCT_MIN_D, hanRoadDist } from '../src/game/hanParks.js';
+import { HAN_PARKS, HAN_ROAD_D, VIADUCT_MIN_D, hanRoadDist, inParkFill } from '../src/game/hanParks.js';
 import { bridgeDeckSpans, deckHeight, BRIDGE_H, BRIDGE_RAMP } from '../src/game/bridgePiers.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
 
@@ -18,20 +18,31 @@ test('eight Han river parks sit between the water and the moved riverside road',
       assert.equal(map.zone[k], ZN.PARK, `${p.name}: park zone`);
       assert.equal(map.express[k], EX.NONE, `${p.name}: riverside road inside the park at ${P(k)}`);
       if (map.roadClass[k] && !map.viaduct[k]) assert.ok([1, -1, NX, -NX].some((o) => map.express[k + o]), `${p.name}: road inside the park at ${P(k)}`); // 강변도로 곡선이 덮은 가장자리 칸만 (고가 진입로 밑은 위 상판이 차도)
-      assert.ok(map.dHan[k] >= 1 && map.dHan[k] < hanRoadDist(...P(k)), `${p.name}: park tile beyond the road line`);
+      if (p.fill) assert.ok(map.reclaimed[k] && inParkFill(p, ...P(k)), `${p.name}: park tile outside the filled land`); // 강을 메운 땅 (뚝섬)
+      else assert.ok(map.dHan[k] >= 1 && map.dHan[k] < hanRoadDist(...P(k)), `${p.name}: park tile beyond the road line`);
     }
   });
 });
 
 // 공원 자리에선 강변도로가 공원 깊이만큼 안쪽으로 (공원 밖은 예전처럼 물가 2~3칸)
 test('the riverside road runs inland of each park and back to the bank beyond it', () => {
-  for (const p of HAN_PARKS) {
+  for (const p of HAN_PARKS.filter((q) => !q.fill)) { // 강을 메운 공원은 강변도로를 옮기지 않음 (아래 테스트)
     const band = []; for (let k = 0; k < map.express.length; k++) if (map.express[k] && Math.hypot(P(k)[0] - p.x, P(k)[1] - p.z) <= p.r) band.push(map.dHan[k]);
     if (!band.length) continue;
     assert.ok(Math.min(...band) >= Math.min(p.depth, 4), `${p.name}: riverside road ${Math.min(...band)} tiles from the water`);
   }
   assert.equal(hanRoadDist(0, -200), HAN_ROAD_D);
   for (const name of ['강변북로', '올림픽대로']) assert.ok(ROADS.roads.some((r) => r.name === name), name);
+});
+
+// 뚝섬한강공원: 성수동 강변북로 남쪽 한강을 메운 땅 · 강변도로는 옛 강둑에서 2칸 그대로 · 새 물가는 모래
+test('the Ttukseom park is river filled south of the unmoved riverside road', () => {
+  const i = HAN_PARKS.findIndex((p) => p.id === 'ttukseom'), p = HAN_PARKS[i], ks = [];
+  for (let k = 0; k < map.hanParkOf.length; k++) if (map.hanParkOf[k] === i) ks.push(k);
+  assert.ok(ks.length >= 120, `${ks.length} tiles`);
+  assert.ok(ks.filter((k) => map.hanOrig[k] || map.tile[k] === T.SAND).length >= ks.length * 0.8, 'mostly former river'); // 메운 칸 (옛 강둑 모래 몇 칸 빼고)
+  assert.ok(ks.some((k) => [1, -1, NX, -NX].some((o) => map.tile[k + o] === T.WATER)), 'new shore on the river');
+  for (let k = 0; k < map.express.length; k++) if (map.express[k] && map.reclaimed[k]) assert.fail(`riverside road on the filled land at ${P(k)}`);
 });
 
 // 공원에 닿는 다리 끝은 공원 위를 고가로 (상판 높이 그대로) 건넌 뒤 비탈로 강변도로 자리에 내려옴

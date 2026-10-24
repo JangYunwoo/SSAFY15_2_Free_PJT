@@ -511,8 +511,11 @@ export class World {
       ...(this.trackClear || []),
       { x: this.spawn.x, z: this.spawn.z, r: SPAWN_CLEAR },
     ];
-    const gone = new Set();
+    const gone = new Set(), m = this.map;
+    // 한강 다리 상판 바로 옆 땅 (잎이 난간·상판을 덮음 · 성수대교 북단과 중랑천 하구 사이)
+    const byHanDeck = (x, z) => [-1, 0, 1].some((dz) => [-1, 0, 1].some((dx) => { const [tx, tz] = m.t(x + dx, z + dz); return m.inb(tx, tz) && m.tile[m.i(tx, tz)] === T.BRIDGE && m.bkind[m.i(tx, tz)] === 1; }));
     this.treeList = this.treeList.filter((t) => {
+      if (byHanDeck(t.x, t.z)) { gone.add(`${t.x},${t.z}`); return false; }
       // 차도 위 나무도 치움 (랜드마크가 부지 안에 직접 심는 나무가 다리 진입로·차도에 걸릴 때: 서울숲)
       if (!clear.some((c) => Math.hypot(t.x - c.x, t.z - c.z) < c.r) && !nearRoadTile(this.map, t.x, t.z, TREE_ROAD_CLEAR) && this.roadEdge(t.x, t.z) >= TREE_EDGE_CLEAR) return true;
       gone.add(`${t.x},${t.z}`); return false;
@@ -810,7 +813,7 @@ export class World {
         continue;
       }
       const noBlossom = !!hanParkAt(x, z)?.park.noBlossom, pickTree = () => { const kd = pick(); return noBlossom && kd === 'maple' ? 'round' : kd; }; // 벚나무 없는 한강공원 둘레 (잠실)
-      if (zone === ZN.PARK) { if (r() < 0.05) plant(x, z, pickTree(), 0.85 + r() * 0.3); continue; }
+      if (zone === ZN.PARK) { if (r() < 0.05 && !HAN_PARKS[m.hanParkOf?.[k]]?.open) plant(x, z, pickTree(), 0.85 + r() * 0.3); continue; }
       if (nearWide(tx, tz)) { if ((tx + tz) % 7 === 0 && r() < 0.45) plant(x, z, pickTree(), 0.8 + r() * 0.15); continue; }
       if (r() < 0.006) plant(x, z, pickTree(), 0.85 + r() * 0.35);
     }

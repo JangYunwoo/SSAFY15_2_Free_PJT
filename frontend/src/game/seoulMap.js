@@ -8,7 +8,7 @@ import { isRoadSpeedTile, surfaceKind } from './roadPlan.js';
 import { CAFE_SITES } from './buildingAssets.js';
 import { LANDMARK_SITES, BUILDING_SCALE } from '../data/landmarkSites.js';
 import { paintFarmIsland } from './farmIsland.js';
-import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist } from './hanParks.js';
+import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill } from './hanParks.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
 import { roseTunnelPlan, onRoseTunnel } from './roseTunnelPlan.js';
 const ROSE_TUNNEL_CLEAR = 1.0; // 장미터널·둘레 돌길 둘레로 나무·길가 소품을 비우는 폭 (칸)
@@ -35,7 +35,7 @@ const GI = Object.fromEntries(GU.map((g, i) => [g.name, i]));
 
 // ---------- 하천 (경위도 폴리라인, 반폭 타일) ----------
 const STREAMS = [
-  { name: '중랑천', w: 0.9, pts: [[127.054, 37.692], [127.056, 37.678], [127.051, 37.672], [127.052, 37.665], [127.058, 37.645], [127.066, 37.625], [127.072, 37.607], [127.071, 37.592], [127.063, 37.578], [127.054, 37.566], [127.047, 37.557], [127.040, 37.548], [127.036, 37.539]] },
+  { name: '중랑천', w: 0.9, pts: [[127.054, 37.692], [127.056, 37.678], [127.051, 37.672], [127.052, 37.665], [127.058, 37.645], [127.066, 37.625], [127.072, 37.607], [127.071, 37.592], [127.063, 37.578], [127.054, 37.566], [127.047, 37.557], [127.040, 37.548], [127.0405, 37.539]] }, // 하구는 곧게 남쪽으로 (성수대교 북단 진입로 동쪽에 붙지 않게)
   { name: '청계천', w: 0.6, xz: [[11.75, -0.6], [20, -0.2], [30, 0.1], [37, 0.4], [42.4, 0.8], [43.6, 0.6]].map(WXZ) }, // 마지막 점: 넓힌 칸에서도 중랑천에 닿게 // 청계광장 동쪽 끝(2단 폭포)에서 시작
   { name: '안양천', w: 0.9, pts: [[126.889, 37.432], [126.888, 37.455], [126.884, 37.478], [126.878, 37.497], [126.873, 37.515], [126.872, 37.530], [126.869, 37.545], [126.862, 37.558]] },
   // 탄천: 잠실야구장 북쪽에서 서쪽으로 꺾어 잠실한강공원 서쪽 끝(코엑스 동쪽)으로 한강에 들어감 — 공원을 가로지르지 않게 (실제보다 서쪽 · 섬 좌표 · 예전 경위도 [127.112, 37.468] [127.103, 37.483] [127.091, 37.497] [127.078, 37.509] [127.071, 37.520] [127.068, 37.530])
@@ -227,6 +227,7 @@ export class SeoulMap {
     this.protectLandmarkGround();
     this.pruneDeadEndBridges();
     this.expressways();
+    this.reclaimHanParks();
     this.paintHanParks();
     this.nodeulFootbridge();
     // 교통 계획 입력: 비섬 랜드마크 출입구 (물 위 세빛섬은 보행 다리 끝 강둑, landmarks.js) · 구 중심
@@ -238,6 +239,7 @@ export class SeoulMap {
     this.railReserve = this.transport.railReserve;
     if (roads) this.paintRoseTunnel(roads);
     this.streamFootbridges();
+    if (roads) this.dropStrayStreamBridges();
     this.paintGangwonIsland();
     paintFarmIsland(this);
   }
@@ -269,6 +271,16 @@ export class SeoulMap {
       if (b - a > 6 || !this.isLand(this.i(a - 1, tz)) || !this.isLand(this.i(b + 1, tz))) continue;
       for (let tx = a; tx <= b; tx++) run.push(this.i(tx, tz));
       for (const k of run) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; this.footOnly[k] = 1; }
+    }
+  }
+
+  // 차도가 지나지 않는 작은 다리 칸이 차도 다리 바로 옆에 남으면 (차도 곡선이 비켜 간 칸) 물로 되돌림 → 차도 다리 밑에 나무 보행 다리 토막이 삐져나오지 않게 (중랑천 하구)
+  dropStrayStreamBridges() {
+    for (let k = 0; k < NX * NZ; k++) {
+      if (this.tile[k] !== T.BRIDGE || this.bkind[k] !== 2 || this.roadClass[k] || this.footOnly[k]) continue;
+      const tx = k % NX, tz = (k / NX) | 0;
+      if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => this.inb(tx + dx, tz + dz) && this.tile[this.i(tx + dx, tz + dz)] === T.BRIDGE && this.bkind[this.i(tx + dx, tz + dz)] === 2 && this.roadClass[this.i(tx + dx, tz + dz)])) continue;
+      this.tile[k] = T.WATER; this.wk[k] = WK.STREAM; this.bkind[k] = 0;
     }
   }
 
@@ -717,6 +729,38 @@ export class SeoulMap {
     }
   }
 
+  // 강을 메운 한강공원 (hanParks.js fill · 뚝섬): 강변도로를 깐 뒤 그 남쪽 한강 물 칸을 땅으로 (강변도로는 옛 강둑 그대로)
+  //  옛 강둑 모래도 잔디로 · 메운 땅의 한강까지 거리(dHan)는 새 물가에서 다시 · 새 물가 한 칸은 모래
+  reclaimHanParks() {
+    this.reclaimed = new Uint8Array(NX * NZ);
+    for (const p of HAN_PARKS) {
+      if (!p.fill) continue;
+      const f = p.fill, xs = [f.x - f.rx, f.x + f.rx, ...(f.rects || []).flatMap((r) => [r[0], r[1]])], zs = [f.z - f.rz, f.z + f.rz, ...(f.rects || []).flatMap((r) => [r[2], r[3]])];
+      this.each(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), (k, x, z, tx, tz) => {
+        if (!inParkFill(p, x, z)) return;
+        if (this.tile[k] === T.WATER && this.wk[k] === WK.HAN) {
+          let n = tz; while (n > 0 && this.gu[this.i(tx, n)] < 0) n--; // 북쪽 강둑 구
+          this.tile[k] = T.GRASS; this.wk[k] = WK.NONE; this.gu[k] = this.gu[this.i(tx, n)]; this.reclaimed[k] = 1;
+        } else if (this.tile[k] === T.SAND && !this.express[k] && this.zone[k] === ZN.NONE) { this.tile[k] = T.GRASS; this.reclaimed[k] = 1; }
+      });
+    }
+    const q = [];
+    for (let k = 0; k < NX * NZ; k++) {
+      if (!this.reclaimed[k]) continue;
+      const tx = k % NX, tz = (k / NX) | 0;
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].some(([dx, dz]) => this.inb(tx + dx, tz + dz) && this.wk[this.i(tx + dx, tz + dz)] === WK.HAN)) { this.dHan[k] = 1; this.tile[k] = T.SAND; q.push(k); }
+      else this.dHan[k] = 99;
+    }
+    for (let h = 0; h < q.length; h++) {
+      const k = q[h], tx = k % NX, tz = (k / NX) | 0;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+        if (!this.inb(tx + dx, tz + dz)) continue;
+        const m = this.i(tx + dx, tz + dz);
+        if (this.reclaimed[m] && this.dHan[m] > this.dHan[k] + 1) { this.dHan[m] = this.dHan[k] + 1; q.push(m); }
+      }
+    }
+  }
+
   // 한강공원 (hanParks.js): 물가 → 옮긴 강변도로 앞까지 땅을 공원 구역으로 (차도·랜드마크·다리 진입로는 그대로 · 공원 안으로 들어오는 차도는 없음, 걸어서)
   //  물가 모래·자전거길(riverside)은 그대로 · 나머지는 잔디 · hanParkOf: 칸 → 공원 번호 (모양은 hanParkScene.js)
   paintHanParks() {
@@ -730,6 +774,8 @@ export class SeoulMap {
       if (!this.isLand(k) || this.zone[k] !== ZN.NONE || this.express[k] || this.tile[k] === T.ROAD) continue;
       if (nearApproach((k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ)) continue;
       const d = this.dHan[k], x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ;
+      const filled = this.reclaimed[k] ? HAN_PARKS.findIndex((p) => inParkFill(p, x, z)) : -1;
+      if (filled >= 0) { this.zone[k] = ZN.PARK; this.hanParkOf[k] = filled; continue; } // 메운 땅은 다 공원
       if (d < 1 || d >= hanRoadDist(x, z)) continue;
       const hit = hanParkAt(x, z);
       if (!hit) continue;
@@ -745,7 +791,8 @@ export class SeoulMap {
       let nx = wet[0] - dry[0], nz = wet[1] - dry[1]; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
       const [cx, cz] = mean(ks), ux = -nz, uz = nx;
       const us = ks.map((k) => (P(k)[0] - cx) * ux + (P(k)[1] - cz) * uz);
-      return { id: p.id, name: p.name, style: p.style, cx, cz, ux, uz, nx, nz, D, u0: Math.min(...us), u1: Math.max(...us), tiles: ks };
+      const nIn = Math.min(...ks.map((k) => (P(k)[0] - cx) * nx + (P(k)[1] - cz) * nz)); // 가장 안쪽 (강변도로 쪽)
+      return { id: p.id, name: p.name, style: p.style, cx, cz, ux, uz, nx, nz, D, nIn, u0: Math.min(...us), u1: Math.max(...us), tiles: ks };
     });
     for (const f of this.hanParkFrames) {
       if (!f) continue;
@@ -754,7 +801,8 @@ export class SeoulMap {
         if (this.tile[k] !== T.GRASS && this.tile[k] !== T.SAND && this.tile[k] !== T.PATH) continue;
         if (f.style === 'terrace') { if (d <= 3) this.tile[k] = T.PLAZA; continue; }           // 물가 곡선 계단 · 산책 광장
         if (f.style === 'amphi') { if (d <= 2 || (Math.abs(u) <= 5 && d <= 6)) this.tile[k] = T.PLAZA; continue; } // 반원 계단 광장 + 물가 광장
-        if (f.style === 'ttukseom') { if (d >= 2 && d <= f.D - 1 && Math.abs(u) <= 4) this.tile[k] = T.PLAZA; continue; } // 음악분수 광장
+        if (f.style === 'ttukseom') { if (d >= 2 && Math.hypot(u, (x - f.cx) * f.nx + (z - f.cz) * f.nz - f.nIn * 0.45) <= 3.6) this.tile[k] = T.PLAZA; continue; } // 음악분수 둥근 광장 (분수 자리는 hanParkScene 과 같게)
+        if (f.style === 'poplar') { if (this.tile[k] === T.PATH) this.tile[k] = T.GRASS; continue; } // 탁 트인 잔디밭 (자전거길·산책로 포장 없음)
         if (f.style === 'pool') { if (d >= 3 && d <= f.D - 1 && Math.abs(u) <= 6) this.tile[k] = T.PLAZA; continue; } // 야외 수영장 마당
         // 잔디밭 사이 굽은 산책로 (자전거길과 나란히 물결치며 · 10칸마다 자전거길로 이어지는 샛길)
         const mid = 2.5 + (f.D - 3) * 0.5 + 1.2 * Math.sin(u * 0.33);

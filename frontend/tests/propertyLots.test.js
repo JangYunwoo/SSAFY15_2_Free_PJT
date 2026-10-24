@@ -92,7 +92,9 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 샛강을 남쪽으로 옮겨 여의도를 넓힘 · 은행·노량진수산시장 남쪽으로
   //  · 탄천을 잠실한강공원 서쪽 끝으로 꺾음 · 공원 둘레 벚나무 없음
   //  · 편집샵·서울숲·어린이대공원 입구 연결로 없앰 · 광나루한강공원을 천호동 강가로
-  assert.equal(planHash(map.transport), '44905bb2');
+  //  · 성수동·서울숲·어린이대공원 재배치 · 뚝섬한강공원을 강을 메운 땅으로 · 광나루 넓힘
+  //  · 성수대교 북단 중랑천 하구 · 아차산로 · 잠실~천호 강변북로 하나로
+  assert.equal(planHash(map.transport), '45770dba');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
