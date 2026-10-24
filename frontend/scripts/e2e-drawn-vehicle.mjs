@@ -449,6 +449,9 @@ try {
     await sleep(800);
     s = await previewState();
     check('front pikachu→inflated 3D preview', s.ok && s.litPixels > 20 && !s.note, s);
+    // 칠할 곳: 고른 영역이 그림의 어디인지 작은 그림으로
+    const map = await evaluate(`(() => { const c = ${q('#garage [data-testid="drawn-region-map"]')}; return c ? { w: c.width, h: c.height, shown: c.getBoundingClientRect().width > 40 } : null; })()`);
+    check('region map shows where the chosen region is', !!map && map.w > 8 && map.shown, { map });
     await shot('5-front-preview');
     await click('모양'); await click('통통'); await sleep(400);
     check('puff can be changed', await isChecked('통통'));
