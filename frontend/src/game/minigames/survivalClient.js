@@ -38,7 +38,7 @@ export class SurvivalClient {
   connect(room) {
     if (!this.current()) return;
     this.room = room;
-    this.accept({ t: 'welcome', room }); this.net.connect(room.id);
+    this.accept({ t: 'welcome', room }); this.net.connect(room.id, room.ws);
   }
   accept(message) {
     const room = message.room;

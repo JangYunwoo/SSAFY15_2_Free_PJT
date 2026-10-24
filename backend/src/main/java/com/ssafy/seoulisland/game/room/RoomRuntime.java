@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 import com.ssafy.seoulisland.ops.RealtimeMeters;
 
 /**
- * 게임방 허브들이 나눠 쓰는 것 (S7): 보내기 실행기 + 지표.
+ * 게임방 허브들이 나눠 쓰는 것 (S7): 보내기 실행기 + 지표 + 배포 drain (S8).
  *
  * <p>보내기는 일반 스레드 풀 — 섬과 같은 까닭으로 가상 스레드는 쓰지 않는다 (블로킹 쓰기 중 캐리어를 붙잡음).
  * 동시에 보내는 접속 수만큼까지만 늘고, 쉬면 60초 뒤 줄어든다.
@@ -27,9 +27,15 @@ public class RoomRuntime {
         return t;
     });
     private final ObjectProvider<RealtimeMeters> meters;
+    private final ObjectProvider<RoomDrain> drain;
 
-    public RoomRuntime(ObjectProvider<RealtimeMeters> meters) {
+    public RoomRuntime(ObjectProvider<RealtimeMeters> meters, ObjectProvider<RoomDrain> drain) {
         this.meters = meters;
+        this.drain = drain;
+    }
+
+    RoomDrain drain() {
+        return drain.getIfAvailable();
     }
 
     Executor sender() {

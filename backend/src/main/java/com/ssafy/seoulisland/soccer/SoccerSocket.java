@@ -17,5 +17,5 @@ public class SoccerSocket extends RoomSocketHandler {
 class SoccerSocketConfig implements WebSocketConfigurer {
     private final org.springframework.web.socket.WebSocketHandler socket;private final String[] origins;
     SoccerSocketConfig(SoccerSocket socket,org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.ops.RealtimeMeters> meters,@Value("${app.cors.allowed-origins}")String[] origins){this.socket=com.ssafy.seoulisland.ops.RealtimeMeters.metered(meters, "soccer",socket);this.origins=origins;}
-    @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry){registry.addHandler(socket,"/ws/soccer/*").setAllowedOrigins(origins);}
+    @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry){registry.addHandler(socket,RoomSocketHandler.paths("soccer")).setAllowedOrigins(origins);}
 }

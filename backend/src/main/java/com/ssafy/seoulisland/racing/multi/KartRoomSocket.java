@@ -33,6 +33,6 @@ class KartRoomSocketConfig implements WebSocketConfigurer {
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        registry.addHandler(handler, "/ws/kart-race/*").setAllowedOrigins(origins);
+        registry.addHandler(handler, RoomSocketHandler.paths("kart-race")).setAllowedOrigins(origins);
     }
 }

@@ -1,0 +1,45 @@
+# 서울섬 게임방 소켓을 "판이 돌던 색" 으로 고정 — 서버 다듬기 S8, docs/designs/server-scale-and-admin.md D-2
+#
+# 운영 nginx 설정은 EC2 에만 있고 저장소에는 없다. 이 파일은 견본이다 (사람이 붙여 넣음).
+# 넣을 곳: /etc/nginx/sites-enabled/default 와 /etc/nginx/sites-enabled/jngbnmn.com 의 server { } 안,
+#          기존 `location /ws/ { ... }` 바로 위 (nginx 는 더 긴 접두어를 고르므로 순서는 상관없지만 읽기 쉽게).
+#
+# 백엔드가 APP_INSTANCE_COLOR=blue|green 으로 뜨면 방 입장 응답의 소켓 주소가 /ws/blue/soccer/{방} 처럼 색을 갖는다.
+# 아래 두 location 은 그 주소를 nginx 기본(upstream seoulisland_backend, 지금 켜진 색)과 상관없이 그 색 컨테이너로 보낸다.
+# → 배포로 기본이 새 색으로 바뀌어도, 옛 색에서 돌던 판의 소켓은 끝날 때까지 옛 색으로 다시 붙는다.
+#
+# 백엔드는 /ws/blue/... · /ws/green/... · 예전 /ws/... 를 모두 받는다. 그래서
+#   - 이 파일을 먼저 넣고 → 그 다음 APP_INSTANCE_COLOR 를 켜는 순서면 어느 순간에도 끊기지 않는다.
+#   - 이 파일 없이 색만 켜도 /ws/ location 이 기본 색으로 보내므로 지금처럼 동작한다 (배포 때만 판이 끊김).
+#
+# 확인 (EC2):
+#   sudo nginx -t && sudo systemctl reload nginx          # reload 는 열린 접속을 끊지 않음
+#   sudo nginx -T 2>/dev/null | grep -n -A3 'location /ws/blue/'
+#   curl -si -H 'Connection: Upgrade' -H 'Upgrade: websocket' https://<도메인>/ws/blue/soccer/00000000-0000-0000-0000-000000000000 | head -1
+#     → 101 이 아니라 4401/403 류여도 됨 (로그인 없음). 502 면 그 색 컨테이너가 꺼져 있는 것.
+
+location /ws/blue/ {
+    proxy_pass http://127.0.0.1:8081;   # seoulisland-backend-blue (경로는 그대로 /ws/blue/... 로 넘김)
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_buffering off;
+}
+
+location /ws/green/ {
+    proxy_pass http://127.0.0.1:8082;   # seoulisland-backend-green
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 3600s;
+    proxy_send_timeout 3600s;
+    proxy_buffering off;
+}

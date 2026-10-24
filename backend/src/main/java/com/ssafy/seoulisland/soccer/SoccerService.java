@@ -28,17 +28,17 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
 
     SoccerMatch room(UUID id){SoccerMatch r=hub.room(id);if(r==null)throw new ApiProblem(404,"SOCCER_ROOM_NOT_FOUND","축구 게임방을 찾을 수 없어요");return r;}
     public List<Map<String,Object>> list(){return rooms.values().stream().filter(r->"waiting".equals(r.summary().get("phase"))).map(SoccerMatch::summary).toList();}
-    public Map<String,Object> me(UUID id){UUID roomId=membership.get(id);SoccerMatch r=roomId==null?null:rooms.get(roomId);if(r==null)return null;synchronized(r){SoccerMatch.Player p=r.players.get(id);return p==null||p.left?null:r.view(id,System.currentTimeMillis(),true);}}
+    public Map<String,Object> me(UUID id){UUID roomId=membership.get(id);SoccerMatch r=roomId==null?null:rooms.get(roomId);if(r==null)return null;synchronized(r){SoccerMatch.Player p=r.players.get(id);return p==null||p.left?null:hub.addressed(r.id,r.view(id,System.currentTimeMillis(),true));}}
     public synchronized Map<String,Object> create(PlayerPrincipal me,String name,Integer capacity,JsonNode look){
         Map<String,Object> existing=me(me.playerId());if(existing!=null)return existing;
         hub.requireSlot(()->new ApiProblem(503,"SOCCER_BUSY","축구 게임방이 많아요. 잠시 뒤 다시 시도해 주세요"));
         int n=capacity==null?6:capacity;SoccerMatch.require(n>=2&&n<=6,"축구는 2~6명이 참가할 수 있어요");
         String title=name==null||name.isBlank()?me.nickname()+"의 축구":name.strip();SoccerMatch.require(title.length()<=30,"방 이름은 30자까지 가능해요");
-        long now=System.currentTimeMillis();SoccerMatch r=new SoccerMatch(title,n,now,new Random());r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.opened(r,me.playerId());return r.view(me.playerId(),now,true);
+        long now=System.currentTimeMillis();SoccerMatch r=new SoccerMatch(title,n,now,new Random());r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.opened(r,me.playerId());return hub.addressed(r.id,r.view(me.playerId(),now,true));
     }
     public synchronized Map<String,Object> join(PlayerPrincipal me,UUID id,JsonNode look){
         UUID current=membership.get(me.playerId());if(id.equals(current)){Map<String,Object> old=me(me.playerId());if(old!=null)return old;}
-        SoccerMatch.require(me(me.playerId())==null,"참여 중인 축구 게임방에서 먼저 나와 주세요");SoccerMatch r=room(id);long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.joined(me.playerId(),id);return r.view(me.playerId(),now,true);
+        SoccerMatch.require(me(me.playerId())==null,"참여 중인 축구 게임방에서 먼저 나와 주세요");SoccerMatch r=room(id);long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),now,true));
     }
     public synchronized void leave(UUID player,UUID id){hub.leave(player,id,"게임방에서 나갔어요");}
     @Override public void attach(UUID id,PlayerPrincipal me,WebSocketSession raw){

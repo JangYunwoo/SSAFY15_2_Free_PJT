@@ -2,20 +2,49 @@ package com.ssafy.seoulisland.casino.poker;
 
 import java.security.SecureRandom;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import com.ssafy.seoulisland.casino.CasinoEscrow;
+import com.ssafy.seoulisland.game.room.RoomDrain;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
+/**
+ * 포커 테이블 (메모리). S8:
+ * <ul>
+ *   <li>칩 escrow (설계 D-3): 사람끼리 테이블에 앉으면 {@link CasinoEscrow#open} (바이인 {@code app.casino.poker.buy-in} 벨, 기본 0 = 지금처럼 무료 칩),
+ *       판이 끝날 때마다 확정 칩, 일어나기 · 테이블 닫힘이면 정산. 혼자(AI) 테이블은 원장 없음</li>
+ *   <li>drain (설계 D-2): 새 테이블 · 참가 · 새 판 거절, 진행 중인 판은 끝까지 (턴 30초 제한이 끝을 보장). 판이 없는 테이블은 닫고 정산</li>
+ * </ul>
+ */
 @Service
-public class PokerService {
+public class PokerService implements RoomDrain.Part {
     /** 지표 (S0): tick 지연 · 처리 시간. 테스트에서 직접 만들면 기록 안 함 */
     private com.ssafy.seoulisland.ops.RealtimeMeters.Tick tickMeter = com.ssafy.seoulisland.ops.RealtimeMeters.Tick.NOOP;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @Autowired(required = false)
     void realtimeMeters(com.ssafy.seoulisland.ops.RealtimeMeters meters) {
         this.tickMeter = meters.tick("poker", 1000, false);
+    }
+
+    private CasinoEscrow escrow;
+    private long buyIn;
+    private RoomDrain drain;
+
+    /** 칩 escrow 원장 (없으면 = 테스트에서 직접 만듦: 원장 없이 예전 그대로) */
+    @Autowired(required = false)
+    void escrow(CasinoEscrow escrow, @Value("${app.casino.poker.buy-in:0}") long buyIn) {
+        this.escrow = escrow;
+        this.buyIn = Math.max(0, buyIn);
+    }
+
+    @Autowired(required = false)
+    void drain(RoomDrain drain) {
+        this.drain = drain;
+        drain.register(this);
     }
 
     final Map<UUID,PokerTable> rooms=new LinkedHashMap<>();
@@ -24,37 +53,45 @@ public class PokerService {
     private final Island island;
     public PokerService(Island island){this.island=island;}
     private void atCasino(PlayerPrincipal me){if(!island.atPokerCasino(me.accountId()))throw new ApiProblem(403,"POKER_TOO_FAR","강원 아일랜드 카지노 안의 포커 테이블에서 이용해 주세요");}
+    private void refuseIfDraining(){if(drain!=null)drain.refuseIfDraining();}
     private PokerTable room(UUID id){PokerTable r=rooms.get(id);if(r==null)throw new ApiProblem(404,"POKER_NOT_FOUND","게임방이 종료됐어요");return r;}
     public synchronized Object list(PlayerPrincipal me){atCasino(me);return Map.of("items",rooms.values().stream().filter(r->!r.solo).map(PokerTable::summary).toList());}
     public synchronized Map<String,Object> me(PlayerPrincipal me){
         UUID id=membership.get(me.playerId());if(id==null)return null;return state(me,id);
     }
     public synchronized Map<String,Object> state(PlayerPrincipal me,UUID id){
-        PokerTable r=room(id);r.member(me.playerId());long now=System.currentTimeMillis();seen.put(me.playerId(),now);r.tick(now);return r.view(me.playerId(),now);
+        PokerTable r=room(id);r.member(me.playerId());long now=System.currentTimeMillis();seen.put(me.playerId(),now);r.tick(now);sync(r);return r.view(me.playerId(),now);
     }
     public synchronized Object create(PlayerPrincipal me,String name){
         return create(me,name,false);
     }
     public synchronized Object create(PlayerPrincipal me,String name,boolean solo){
         atCasino(me);if(membership.containsKey(me.playerId()))return me(me);
+        refuseIfDraining();
         PokerTable.require(rooms.size()<40,"게임방이 많아요. 잠시 뒤 다시 시도해 주세요");
         String title=name==null||name.isBlank()?me.nickname()+"의 포커":name.strip();PokerTable.require(title.length()<=30,"방 이름은 30자까지 가능해요");
         long now=System.currentTimeMillis();PokerTable r=new PokerTable(solo?"AI와 혼자 하는 포커":title,new SecureRandom(),now,solo);r.join(me.playerId(),me.nickname(),now);
+        sit(r,me.playerId()); // 벨이 모자라면 여기서 거절 (방은 아직 목록에 없음)
         if(solo){r.addBot("AI 민트",now);r.addBot("AI 구름",now);r.start(me.playerId(),r.revision,now);}
         rooms.put(r.id,r);membership.put(me.playerId(),r.id);return state(me,r.id);
     }
     public synchronized Object join(PlayerPrincipal me,UUID id){
         atCasino(me);UUID current=membership.get(me.playerId());PokerTable.require(current==null||current.equals(id),"먼저 참여 중인 방에서 나와 주세요");
-        PokerTable r=room(id);PokerTable.require(!r.solo||id.equals(current),"싱글 플레이 방에는 다른 사람이 참가할 수 없어요");r.join(me.playerId(),me.nickname(),System.currentTimeMillis());membership.put(me.playerId(),id);return state(me,id);
+        PokerTable r=room(id);PokerTable.require(!r.solo||id.equals(current),"싱글 플레이 방에는 다른 사람이 참가할 수 없어요");
+        boolean seated=r.seats.stream().anyMatch(p->p.id.equals(me.playerId())&&!p.left);
+        if(!seated)refuseIfDraining();
+        long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),now);
+        if(!seated){try{sit(r,me.playerId());}catch(RuntimeException e){r.leave(me.playerId(),now);throw e;}}
+        membership.put(me.playerId(),id);return state(me,id);
     }
     public synchronized Object action(PlayerPrincipal me,UUID id,long revision,String kind,Integer amount){
-        PokerTable r=room(id);r.member(me.playerId());long now=System.currentTimeMillis();r.tick(now);
-        if("start".equals(kind))r.start(me.playerId(),revision,now);else r.act(me.playerId(),revision,kind,amount,now);
-        return state(me,id);
+        PokerTable r=room(id);r.member(me.playerId());long now=System.currentTimeMillis();r.tick(now);sync(r);
+        if("start".equals(kind)){refuseIfDraining();r.start(me.playerId(),revision,now);}else r.act(me.playerId(),revision,kind,amount,now);
+        sync(r);return state(me,id);
     }
     public synchronized void leave(PlayerPrincipal me,UUID id){
         if(!membership.remove(me.playerId(),id))return;
-        PokerTable r=rooms.get(id);seen.remove(me.playerId());if(r!=null){r.leave(me.playerId(),System.currentTimeMillis());if(r.host==null)rooms.remove(id);}
+        PokerTable r=rooms.get(id);seen.remove(me.playerId());if(r!=null){r.leave(me.playerId(),System.currentTimeMillis());sync(r);if(r.host==null)close(r);}
     }
     @Scheduled(fixedDelay=1000, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public synchronized void tick(){
@@ -68,10 +105,50 @@ public class PokerService {
 
     private void tickNow() {
         long now=System.currentTimeMillis();
+        boolean draining=drain!=null&&drain.draining();
         for(PokerTable r:List.copyOf(rooms.values())){
             r.tick(now);
             for(PokerTable.Seat p:r.seats)if(!p.bot&&!p.left&&now-seen.getOrDefault(p.id,0L)>120_000){r.leave(p.id,now);membership.remove(p.id,r.id);seen.remove(p.id);}
-            if(r.host==null||!r.phase.equals("playing")&&now-r.lastActivity>600_000){rooms.remove(r.id);for(PokerTable.Seat p:r.seats){membership.remove(p.id,r.id);seen.remove(p.id);}}
+            sync(r);
+            // drain 중엔 판이 없는 테이블을 바로 닫는다 (진행 중인 판은 끝난 뒤)
+            if(r.host==null||!r.phase.equals("playing")&&(draining||now-r.lastActivity>600_000))close(r);
         }
     }
+
+    // ---------- 칩 escrow (S8) ----------
+
+    /** 앉기: 원장에 바이인을 잡는다 (사람끼리 테이블만) */
+    private void sit(PokerTable r,UUID player){
+        if(escrow==null||r.solo)return;
+        PokerTable.Seat s=r.member(player);
+        if(s.escrow==null){s.escrow=escrow.open("poker",r.id,player,UUID.randomUUID(),s.chips,buyIn);s.confirmed=s.chips;}
+    }
+
+    /** 판이 끝나면 확정 칩, 나간 사람은 (지금 판에 걸려 있지 않으면) 정산 */
+    private void sync(PokerTable r){
+        if(escrow==null)return;
+        boolean playing=r.phase.equals("playing");
+        if(!playing&&r.hand>r.confirmedHand){
+            r.confirmedHand=r.hand;
+            for(PokerTable.Seat p:r.seats)if(p.escrow!=null&&!p.left){p.confirmed=p.chips;escrow.confirm(p.escrow,p.chips);}
+        }
+        for(PokerTable.Seat p:r.seats)if(p.escrow!=null&&p.left&&!(playing&&p.inHand)){escrow.settle(p.escrow,p.chips);p.escrow=null;}
+    }
+
+    /** 테이블 닫기: 남은 자리 정산. 판 도중이면 그 판은 없던 일 — 마지막 확정 칩으로 (모두 같은 기준이라 칩 합이 맞음) */
+    private void close(PokerTable r){
+        rooms.remove(r.id);
+        boolean playing=r.phase.equals("playing");
+        for(PokerTable.Seat p:r.seats){
+            membership.remove(p.id,r.id);seen.remove(p.id);
+            if(escrow!=null&&p.escrow!=null){escrow.settle(p.escrow,playing&&p.inHand?p.confirmed:p.chips);p.escrow=null;}
+        }
+    }
+
+    // ---------- drain (S8) ----------
+
+    @Override public String game(){return "poker";}
+    @Override public synchronized int activeRooms(){return rooms.size();}
+    /** 시간이 다 됨: 남은 테이블을 닫고 정산 (보상 없음 — 칩이 돌아감) */
+    @Override public synchronized void endAll(String reason,RoomDrain.Rewarder rewarder){for(PokerTable r:List.copyOf(rooms.values()))close(r);}
 }

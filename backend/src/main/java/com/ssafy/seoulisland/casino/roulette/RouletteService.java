@@ -33,6 +33,14 @@ public class RouletteService {
         this.tickMeter = meters.tick("roulette", 1000, false);
     }
 
+    /** 배포 drain (S8): 이 프로세스가 drain 중이면 새 판(start)만 거절. 베팅 · 결과는 DB 라 다른 색에서도 이어진다 */
+    private com.ssafy.seoulisland.game.room.RoomDrain drain;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void drain(com.ssafy.seoulisland.game.room.RoomDrain drain) {
+        this.drain = drain;
+    }
+
     private static final String MACHINE = "gangwon-left-center";
     private static final SecureRandom RANDOM = new SecureRandom();
     private final JdbcClient db;
@@ -325,6 +333,7 @@ public class RouletteService {
                         .params(roomId, me.playerId()).update();
             }
             case "start" -> {
+                if (drain != null) drain.refuseIfDraining();
                 requirePhase(phase, "START");
                 requireHost(members, me.playerId());
                 if (members.stream().skip(1).anyMatch(m -> m.get("ready_at") == null))

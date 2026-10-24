@@ -85,3 +85,18 @@ test('send 는 열려 있을 때만, close 는 다시 붙기를 취소', () => {
   h.net.close(); assert.equal(h.timers.size, 0); h.net.send({ t: 'y' });
   assert.equal(h.sockets.length, 1);
 });
+
+test('방 입장 응답의 ws 경로(인스턴스 색)를 그대로 쓰고, 다시 붙을 때도 같은 경로 (S8)', () => {
+  const h = harness({ base: () => 'wss://island.test' });
+  h.net.connect('r1', '/ws/blue/soccer/r1');
+  assert.equal(h.sockets[0].url, 'wss://island.test/ws/blue/soccer/r1');
+  h.sockets[0].drop(); h.retry();
+  assert.equal(h.sockets[1].url, 'wss://island.test/ws/blue/soccer/r1');
+  // 경로가 없거나 이상하면 예전 주소
+  h.net.connect('r2');
+  assert.equal(h.sockets.at(-1).url, 'ws://test/ws/game/r2');
+  h.net.connect('r3', 'https://evil.test/ws/x');
+  assert.equal(h.sockets.at(-1).url, 'ws://test/ws/game/r3');
+  h.net.connect('r4', '/ws//evil');
+  assert.equal(h.sockets.at(-1).url, 'ws://test/ws/game/r4');
+});

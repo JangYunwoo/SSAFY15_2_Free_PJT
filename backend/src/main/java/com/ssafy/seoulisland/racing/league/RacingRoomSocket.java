@@ -36,6 +36,6 @@ class RacingRoomSocketConfig implements WebSocketConfigurer {
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        registry.addHandler(handler, "/ws/racing/*").setAllowedOrigins(origins);
+        registry.addHandler(handler, RoomSocketHandler.paths("racing")).setAllowedOrigins(origins);
     }
 }

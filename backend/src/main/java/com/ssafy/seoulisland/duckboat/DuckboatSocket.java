@@ -17,5 +17,5 @@ public class DuckboatSocket extends RoomSocketHandler {
 class DuckboatSocketConfig implements WebSocketConfigurer {
     private final org.springframework.web.socket.WebSocketHandler socket;private final String[] origins;
     DuckboatSocketConfig(DuckboatSocket socket,org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.ops.RealtimeMeters> meters,@Value("${app.cors.allowed-origins}")String[] origins){this.socket=com.ssafy.seoulisland.ops.RealtimeMeters.metered(meters, "duckboat",socket);this.origins=origins;}
-    @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry){registry.addHandler(socket,"/ws/duckboat/*").setAllowedOrigins(origins);}
+    @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry){registry.addHandler(socket,RoomSocketHandler.paths("duckboat")).setAllowedOrigins(origins);}
 }

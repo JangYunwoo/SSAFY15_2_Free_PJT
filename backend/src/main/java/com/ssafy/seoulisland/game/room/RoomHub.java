@@ -38,7 +38,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>게임 서비스는 REST 규칙 검사(이름 · 정원 · 차 · 그림 …)와 {@link RoomGame} 규칙만 갖는다. 소켓 메시지 모양은 게임마다 예전 그대로.
  */
-public final class RoomHub<R> {
+public final class RoomHub<R> implements RoomDrain.Part {
 
     private static final Logger log = LoggerFactory.getLogger(RoomHub.class);
 
@@ -51,9 +51,14 @@ public final class RoomHub<R> {
      * @param reconnect    소켓이 떨어진 뒤 다시 붙을 수 있는 시간 (기본 20초)
      * @param leftReason   tick 때 나간 사람의 남은 소켓을 이 이유(1000)로 닫는다. null 이면 닫지 않음
      * @param pruneMembers tick 때 나간 사람의 소속을 지운다
+     * @param path         소켓 주소의 게임 칸 ({@code /ws/<path>/{방}}, 카트는 kart-race). 없으면 game
      */
-    public record Spec(String game, long periodMs, int maxRooms, Duration reconnect, String leftReason, boolean pruneMembers) {
+    public record Spec(String game, long periodMs, int maxRooms, Duration reconnect, String leftReason, boolean pruneMembers, String path) {
         public static final Duration RECONNECT = Duration.ofSeconds(20);
+
+        public Spec(String game, long periodMs, int maxRooms, Duration reconnect, String leftReason, boolean pruneMembers) {
+            this(game, periodMs, maxRooms, reconnect, leftReason, pruneMembers, game);
+        }
     }
 
     /** 소켓 하나 = 어느 방의 누구 + 보내기 줄 */
@@ -97,6 +102,8 @@ public final class RoomHub<R> {
     private Counter errors;
     private LongSupplier clock = System::currentTimeMillis;
     private long lastErrorLog;
+    /** 배포 drain · 인스턴스 색 (S8). 없으면(직접 만든 테스트) 늘 받고 주소에 색 없음 */
+    private RoomDrain drain;
 
     public RoomHub(Spec spec, RoomGame<R> game, JsonMapper mapper) {
         this.spec = spec;
@@ -115,6 +122,16 @@ public final class RoomHub<R> {
             this.errors = meters.roomErrors(spec.game());
             meters.rooms(spec.game(), rooms::size, membership::size);
         }
+        RoomDrain d = runtime.drain();
+        if (d != null) {
+            drain(d);
+        }
+    }
+
+    /** drain 에 참여 (S8): 새 방 거절 · 시간이 다 되면 남은 방 닫기 · 소켓 주소에 인스턴스 색 */
+    public void drain(RoomDrain drain) {
+        this.drain = drain;
+        drain.register(this);
     }
 
     /** 테스트: 보내기 실행기 바꾸기 */
@@ -137,11 +154,29 @@ public final class RoomHub<R> {
         return id == null ? null : rooms.get(id);
     }
 
-    /** 방 수 상한. 넘으면 게임이 준 예외 (503 BUSY …) */
+    /** 방 수 상한. 넘으면 게임이 준 예외 (503 BUSY …). drain 중이면 503 ROOMS_DRAINING (S8) */
     public void requireSlot(Supplier<? extends RuntimeException> busy) {
+        if (drain != null) {
+            drain.refuseIfDraining();
+        }
         if (rooms.size() >= spec.maxRooms()) {
             throw busy.get();
         }
+    }
+
+    /** 이 방 소켓 주소 (S8): 색이 있으면 {@code /ws/<색>/<게임>/{방}}, 없으면 {@code /ws/<게임>/{방}} */
+    public String socketPath(UUID room) {
+        return drain == null ? "/ws/" + spec.path() + "/" + room : drain.socketPath(spec.path(), room);
+    }
+
+    /** 방 입장 응답(REST)에 소켓 주소 {@code ws} 를 붙인다. 화면은 이 주소를 그대로 쓴다 */
+    public Map<String, Object> addressed(UUID room, Map<String, Object> view) {
+        if (view == null) {
+            return null;
+        }
+        Map<String, Object> out = new java.util.LinkedHashMap<>(view);
+        out.put("ws", socketPath(room));
+        return out;
     }
 
     /** 새 방을 열고 만든 사람을 소속시킨다 */
@@ -379,6 +414,46 @@ public final class RoomHub<R> {
         if (now - lastErrorLog >= 10_000) {
             lastErrorLog = now;
             log.warn("{} 방 tick 실패 room={} (이 방만 건너뜀)", spec.game(), game.id(r), e);
+        }
+    }
+
+    // ---------- drain (S8) ----------
+
+    @Override
+    public String game() {
+        return spec.game();
+    }
+
+    @Override
+    public int activeRooms() {
+        return rooms.size();
+    }
+
+    /** 남은 방을 모두 이유와 함께 닫고, 아직 참가 중인 사람마다 보상 (멱등은 rewarder 가) */
+    @Override
+    public void endAll(String reason, RoomDrain.Rewarder rewarder) {
+        for (R r : List.copyOf(rooms.values())) {
+            UUID id = game.id(r);
+            List<UUID> members = new ArrayList<>();
+            synchronized (r) {
+                for (UUID p : game.players(r)) {
+                    if (game.member(r, p)) {
+                        members.add(p);
+                    }
+                }
+            }
+            for (UUID p : members) {
+                try {
+                    rewarder.pay(spec.game(), id, p);
+                } catch (RuntimeException e) {
+                    log.warn("{} 점검 종료 보상 실패 room={} player={}", spec.game(), id, p, e);
+                }
+            }
+            synchronized (r) {
+                if (rooms.get(id) == r) {
+                    close(r, reason);
+                }
+            }
         }
     }
 

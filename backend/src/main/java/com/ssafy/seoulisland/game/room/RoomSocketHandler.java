@@ -15,7 +15,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 게임방 WebSocket 공통 핸들러 (S7): {@code /ws/<게임>/{roomId}} — 로그인한 방 참가자만.
+ * 게임방 WebSocket 공통 핸들러 (S7): {@code /ws/<게임>/{roomId}} · {@code /ws/<색>/<게임>/{roomId}} (S8) — 로그인한 방 참가자만.
  *
  * <ul>
  *   <li>로그인이 없으면 4401 "로그인이 필요해요"</li>
@@ -32,6 +32,14 @@ public abstract class RoomSocketHandler extends TextWebSocketHandler {
         void receive(String socket, JsonNode message);
 
         void detach(String socket);
+    }
+
+    /**
+     * 소켓 주소 둘 (S8, 설계 D-2): 예전 {@code /ws/<게임>/{방}} 과 인스턴스 색이 박힌 {@code /ws/<색>/<게임>/{방}}.
+     * nginx 가 {@code /ws/blue/} · {@code /ws/green/} 를 그 색 컨테이너로 보낸다. 방 번호는 늘 마지막 칸.
+     */
+    public static String[] paths(String game) {
+        return new String[] {"/ws/" + game + "/*", "/ws/*/" + game + "/*"};
     }
 
     static final String BLOCKING_SEND_TIMEOUT = "org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT";
