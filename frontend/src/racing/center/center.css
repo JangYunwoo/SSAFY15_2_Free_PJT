@@ -74,3 +74,43 @@
 /* 멀티 (5단계): 방 코드 입력 */
 .racing-center .rc-code { width: 140px; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; letter-spacing: 0.15em; text-transform: uppercase; }
 .racing-center .rc-start[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+/* 홈: 왼쪽 달리기 · 오른쪽 랭킹 · 차고 · 왼쪽 아래 보상함 (카드 다섯 개를 같은 모양으로 늘어놓지 않음) */
+.racing-root.racing-center[data-screen='home'] .rc-panel { width: min(1040px, 100%); }
+.racing-center .rc-home { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-areas: 'play side' 'gift side'; gap: 16px 28px; align-items: start; }
+.racing-center .rc-play { grid-area: play; display: flex; flex-direction: column; gap: 12px; }
+.racing-center .rc-quick {
+  display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px 12px; text-align: left; cursor: pointer;
+  padding: 22px 24px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #ff5a5f, #e8434c 60%, #c9364a); color: #fff;
+  box-shadow: 0 10px 30px rgba(255, 90, 95, 0.25); transition: transform 0.12s, box-shadow 0.12s;
+}
+.racing-center .rc-quick:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(255, 90, 95, 0.35); }
+.racing-center .rc-quick b { grid-column: 1; font-size: 26px; }
+.racing-center .rc-quick span { grid-column: 1; font-size: 14px; opacity: 0.9; }
+.racing-center .rc-quick small { grid-column: 2; grid-row: 1 / 3; align-self: center; font-size: 12px; opacity: 0.75; padding: 4px 8px; border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 6px; }
+.racing-center .rc-links { display: flex; flex-direction: column; gap: 6px; }
+.racing-center .rc-link {
+  display: flex; align-items: baseline; gap: 10px; text-align: left; cursor: pointer; padding: 12px 14px; border-radius: 10px;
+  background: transparent; border: 1px solid rgba(255, 255, 255, 0.12); font-size: 16px; font-weight: 600;
+}
+.racing-center .rc-link small { flex: 1; font-size: 12px; font-weight: 400; color: #9fb0c0; }
+.racing-center .rc-link:not([disabled]):hover { background: rgba(255, 255, 255, 0.08); }
+.racing-center .rc-link[disabled], .racing-center .rc-tile[disabled], .racing-center .rc-gift[disabled] { opacity: 0.45; cursor: default; }
+.racing-center .rc-side { grid-area: side; display: flex; flex-direction: column; gap: 14px; }
+.racing-center .rc-tile {
+  display: flex; flex-direction: column; gap: 6px; text-align: left; cursor: pointer; padding: 16px 18px; border-radius: 14px;
+  background: rgba(10, 16, 24, 0.55); border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(6px);
+}
+.racing-center .rc-tile:not([disabled]):hover { border-color: rgba(255, 255, 255, 0.28); }
+.racing-center .rc-tile h3 { margin: 0 0 2px; font-size: 15px; color: #fff; }
+.racing-center .rc-tile .rc-rank { margin: 0; padding: 0; background: none; }
+.racing-center .rc-tile-sub { font-size: 12px; color: #9fb0c0; }
+.racing-center .rc-gift {
+  grid-area: gift; justify-self: start; display: flex; align-items: baseline; gap: 10px; cursor: pointer;
+  padding: 10px 16px; border-radius: 999px; border: 1px solid rgba(255, 210, 63, 0.35); background: rgba(255, 210, 63, 0.08); font-weight: 600;
+}
+.racing-center .rc-gift small { font-size: 12px; font-weight: 400; color: #9fb0c0; }
+.racing-center .rc-gift:not([disabled]):hover { background: rgba(255, 210, 63, 0.16); }
+@media (max-width: 720px) {
+  .racing-center .rc-home { grid-template-columns: 1fr; grid-template-areas: 'play' 'side' 'gift'; }
+}
