@@ -6,7 +6,7 @@ import { NOTEBOOK_KEY, notebookCards, sortCards } from '../game/npcNotebook.js';
 import Portrait from './Portrait.jsx';
 
 // 🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계): J 키나 폰의 [주민] 으로 열고 Esc · J 로 닫음 · ui.npcBook = { code? }
-//  16명 카드 — 생김새 · 이름 · 지금 하는 일 · 있는 곳 · 친밀도와 다음 단계까지 · 알게 된 것 · [길 안내] [자동이동]
+//  16명 카드 — 생김새 · 이름 · 지금 하는 일 · 있는 곳 · 친밀도와 다음 단계까지 · 알게 된 것 · [길 안내] [자동이동] · [🎨 꾸미기] (내 화면만, 14-3)
 //  있는 곳 · 길 안내는 지금 섬에서 그 주민이 서 있는 자리 (서버 계획표대로 걷는 주민, engine.npcNotebookLive)
 const why = (e) => (e?.status === 401 ? '주민 등록을 하고 오면 수첩을 쓸 수 있어요.' : e?.message || '수첩을 펴지 못했어요');
 
@@ -26,6 +26,7 @@ function Book({ engine, focus }) {
   useEffect(() => {
     const onKey = (e) => {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.isComposing) return;
+      if (document.getElementById('npcLook')) return; // 꾸미기 창이 위에 열려 있으면 그 창이 Esc 를 받음
       if (e.key === 'Escape' || e.code === NOTEBOOK_KEY) { e.preventDefault(); sfx.click(); engine.closeNpcNotebook(); }
     };
     addEventListener('keydown', onKey);
@@ -77,7 +78,7 @@ function Card({ card, engine }) {
         {card.look && card.photo ? <Portrait look={card.look} size={44} />
           : <span className="npc-card-face" title={card.photo ? '' : '아는 사이가 되면 사진이 생겨요'} aria-hidden="true">{card.photo ? '🙂' : '❔'}</span>}
         <div className="npc-card-who">
-          <b>{card.name}</b>
+          <b>{card.nick || card.name}{card.nick && <small className="npc-orig"> ({card.name})</small>}</b>
           <small>{card.sleeping ? '💤 ' : ''}{card.doing}{card.where ? ` · 📍 ${card.where}` : ''}</small>
         </div>
       </div>
@@ -100,6 +101,7 @@ function Card({ card, engine }) {
           <button type="button" className="link-btn" onClick={() => engine.guideToNpc(card.code)}>길 안내</button>
           <button type="button" className="link-btn" onClick={() => engine.guideToNpc(card.code, true)}>자동이동</button>
         </> : <small>섬에서 아직 안 보여요</small>}
+        <button type="button" className="link-btn" title="내 화면에서만 몸 · 별명을 바꿔요" onClick={() => engine.openNpcLook(card.code)}>🎨 꾸미기</button>
       </span>
     </li>
   );

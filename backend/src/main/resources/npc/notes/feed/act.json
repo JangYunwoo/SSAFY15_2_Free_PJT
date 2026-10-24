@@ -88,5 +88,8 @@
   ], "polish": "never"},
   {"id": "feed.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
     {"text": "오늘은 목이 쉬어서 짧게만 얘기할게요. 같이 다니는 건 다음에 해요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "feed.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 저를 그렇게 불러 주는 거예요? 좋아요, 동물 친구들한테도 자랑할래요!", "emotion": "happy"}
   ], "polish": "never"}
 ]

@@ -20,7 +20,7 @@ export function bondLine(bond) {
   return { stage, next: `${BOND_NAMES[bond.next]}까지 ${how}`, pct };
 }
 
-// 서버 카드 + 지금 서 있는 자리(live: { [code]: { x, z, area, look, name } }) → 화면 카드
+// 서버 카드 + 지금 서 있는 자리(live: { [code]: { x, z, area, look, name, nick } }) → 화면 카드
 //  알게 된 칸 수 · 모르는 칸은 이름만 (내용은 서버가 안 줌)
 export function notebookCards(book, live = {}) {
   return (book?.residents || []).map((r) => {
@@ -29,6 +29,7 @@ export function notebookCards(book, live = {}) {
     return {
       code: r.code,
       name: here?.name || r.name,
+      nick: here?.nick || '', // 내 화면 별명 (설계 14-3) — 있으면 카드에 별명 + 작은 원래 이름
       doing: r.doing || '',
       sleeping: r.state === 'sleep',
       where: here?.area || '',

@@ -80,5 +80,8 @@
   ], "polish": "never"},
   {"id": "kart.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
     {"text": "오늘은 목이 쉬어서 짧게만 말할게멍. 달리는 건 다음에!", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "kart.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 나를 그렇게 부른다고? 좋아, 빠른 이름이라 마음에 든다!", "emotion": "happy"}
   ], "polish": "never"}
 ]

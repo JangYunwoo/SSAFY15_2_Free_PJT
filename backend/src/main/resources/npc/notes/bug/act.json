@@ -95,5 +95,8 @@
   ], "polish": "never"},
   {"id": "bug.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
     {"text": "오늘은 목소리가 작게만 나와. 짧게만 얘기하자음매.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "bug.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "음냐, ‘{nick}’ 나를 그렇게 부를 거야? 좋아, 마음에 들어음매.", "emotion": "happy"}
   ], "polish": "never"}
 ]

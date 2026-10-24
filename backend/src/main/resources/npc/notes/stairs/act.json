@@ -86,5 +86,8 @@
   ], "polish": "never"},
   {"id": "stairs.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
     {"text": "오늘은 목이 쉬어서 짧게만 얘기할게요. 같이 뛰는 건 다음에!", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "stairs.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 저를 그렇게 불러 줄 거예요? 좋아요, 한 계단 더 친해진 기분이에요!", "emotion": "happy"}
   ], "polish": "never"}
 ]
