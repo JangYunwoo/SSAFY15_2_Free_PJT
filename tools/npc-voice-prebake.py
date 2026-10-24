@@ -9,7 +9,7 @@
 - 파일 이름: {변형 id}-{문장 SHA-1 앞 10자}.ogg — 변형 id = {노트 id}.{몇 번째}. 백엔드 NpcNotes.voiceKey 와 같은 규칙이라
   문장을 고치면 이름이 바뀌고 그 문장만 다시 만든다. 자리표시({name} 등)가 든 문장은 미리 못 만들어 건너뛴다 (그때는 브라우저 목소리).
 - 목소리 서비스 POST /tts {text, speed, pitch} → wav. ffmpeg 가 있으면 opus(.ogg, 약 10KB/초)로 줄이고, 없으면 wav 그대로 둔다.
-- speed · pitch 는 NpcPersonas.Voice 와 같게 둔다 (아래 VOICE). 바꾸면 --force 로 다시 만든다.
+- speed · pitch 는 주민 데이터 people/{code}.json 의 voice 를 그대로 쓴다 (백엔드와 같은 값). 바꾸면 --force 로 다시 만든다.
 - 만든 파일은 저장소에 올리지 않는다 (.gitignore). 운영은 이 폴더를 서버의 NPC_VOICE_PREBAKED_DIR 로 복사해 백엔드 컨테이너에 붙인다
   (백엔드가 GET /api/v1/npcs/{code}/voice/{파일} 로 내준다). 확인: NPC_VOICE_PREBAKED_DIR=npc-voice/prebaked ./gradlew test --tests '*NpcNotesTest'
 
@@ -31,8 +31,13 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 NOTES = ROOT / "backend/src/main/resources/npc/notes"
 OUT = ROOT / "npc-voice/prebaked"
 VOICE_URL = os.environ.get("NPC_VOICE_URL", "http://127.0.0.1:8790").rstrip("/")
-# NpcPersonas.Persona.voice (speed 들리는 빠르기 · pitch 높이)
-VOICE = {"rangi": (1.05, 0.95), "mongsil": (1.0, 1.03)}
+PEOPLE = ROOT / "backend/src/main/resources/npc/people"
+
+
+def voice_of(code):
+    """people/{code}.json 의 voice (speed 들리는 빠르기 · pitch 높이)"""
+    v = json.loads((PEOPLE / f"{code}.json").read_text(encoding="utf-8")).get("voice") or {}
+    return v.get("speed", 1.2), v.get("pitch", 1.0)
 
 
 def voice_key(variant, text):
@@ -84,7 +89,7 @@ def main():
         except (urllib.error.URLError, OSError) as e:
             sys.exit(f"목소리 서비스에 못 붙음 ({VOICE_URL}): {e} — docker compose --profile npc up -d npc-voice")
     for code in codes:
-        speed, pitch = VOICE.get(code, (1.2, 1.0))
+        speed, pitch = voice_of(code)
         folder = out / code
         if not args.dry:
             folder.mkdir(parents=True, exist_ok=True)
