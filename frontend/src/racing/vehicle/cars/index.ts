@@ -9,6 +9,8 @@ import type { VehicleVisual } from '../VehicleVisual';
 import { FormulaCarVisual } from './CarVisuals';
 import { drawnF1Livery, liveryFor, type Livery as F1Livery } from './F1Livery';
 import { KartVisual } from './KartVisual';
+import { DrawnBodyVisual } from './DrawnBodyVisual';
+import type * as THREE from 'three';
 import { applyLook, type Livery } from './Livery';
 import { statMods, type Stats } from '../../stats';
 import { tierForBody } from '../../tiers';
@@ -49,11 +51,12 @@ function define(spec: CarSpec): CarDefinition {
 export const CARS: CarDefinition[] = CAR_SPECS.map(define);
 
 /**
- * 레이싱 리그 2b: 내 차 = 티어 차 + 스탯 200 분배(물리 배율) + 그린 차 색 · 무늬(외형만, 모양 · 충돌 · 무게는 틀 그대로).
+ * 레이싱 리그 2b: 내 차 = 티어 차 + 스탯 200 분배(물리 배율) + 그린 차.
+ * `body` 가 있으면 그린 차 몸통을 그대로 (DrawnBodyVisual), 없으면 색 · 무늬만 틀에 입힌다. 충돌 · 무게는 틀 그대로.
  * id 는 그대로라 상대 고르기 · 기록 키는 원래 차와 같다.
  */
-export function customCar(base: CarDefinition, stats?: Stats | null, livery?: Livery | null): CarDefinition {
-  if (!stats && !livery) return base;
+export function customCar(base: CarDefinition, stats?: Stats | null, livery?: Livery | null, body?: (() => THREE.Object3D) | null): CarDefinition {
+  if (!stats && !livery && !body) return base;
   const spec = base.spec;
   const mods = stats ? statMods(stats, tierForBody(spec.body).id) : undefined;
   const physics = mods ? buildPhysics(spec, mods) : base.physics;
@@ -62,6 +65,8 @@ export function customCar(base: CarDefinition, stats?: Stats | null, livery?: Li
     physics,
     gearbox: mods ? buildGearbox(spec, mods) : base.gearbox,
     createVisual: (color, driver) => {
+      // 그린 몸통은 나만 (같은 차 AI 팀메이트는 driver 1 → 틀 + 색)
+      if (body && !driver) return new DrawnBodyVisual(physics, spec, body());
       const paint = color ?? livery?.color ?? spec.color;
       // F1: 팀 리버리 대신 그린 차 색 · 옆면 그림으로 만든 F1 리버리 (6b). 다른 틀: 도장 재질에 무늬 · 옆면 그림
       const f1 = livery && spec.body === 'f1' ? drawnF1Livery(paint, livery.accent ?? spec.accent ?? 0xf2f2f2, livery.art ?? null) : undefined;
