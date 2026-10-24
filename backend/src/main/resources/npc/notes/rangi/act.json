@@ -24,7 +24,8 @@
   ], "polish": "allow"},
   {"id": "rangi.refuse.sleepy.1", "kind": "refuse", "topic": "refuse.sleepy", "replies": [
     {"text": "이 밤에? 다들 자는 시간이니까 해 뜨면 같이 가자.", "emotion": "sad"},
-    {"text": "으음, 지금은 너무 졸려. 아침에 다시 말해 줘.", "emotion": "sad"}
+    {"text": "으음, 지금은 너무 졸려. 아침에 다시 말해 줘.", "emotion": "sad"},
+    {"text": "너랑이면 가고 싶은데, 지금은 눈이 안 떠져. 해 뜨면 제일 먼저 가자.", "emotion": "sad", "when": {"bond": ["friend"]}}
   ], "polish": "never"},
   {"id": "rangi.refuse.water.1", "kind": "refuse", "topic": "refuse.water", "replies": [
     {"text": "물가는 싫어. 깊은 물은 진짜 무섭단 말이야.", "emotion": "scared"}
@@ -34,7 +35,12 @@
   ], "polish": "never"},
   {"id": "rangi.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
     {"text": "지금은 광장 안내하는 중이라 못 비워. 일 끝나고 가자.", "emotion": "neutral"},
-    {"text": "몽실 사장 심부름이 남아서… 이따 저녁에 같이 가자.", "emotion": "neutral"}
+    {"text": "몽실 사장 심부름이 남아서… 이따 저녁에 같이 가자.", "emotion": "neutral"},
+    {"text": "너라서 같이 가고 싶은데, 지금은 진짜 자리를 못 비워. 일 끝나면 꼭 가자.", "emotion": "sad", "when": {"bond": ["known"]}}
+  ], "polish": "never"},
+  {"id": "rangi.refuse.shy.1", "kind": "refuse", "topic": "refuse.shy", "replies": [
+    {"text": "아직 너랑은 좀 어색해서. 이야기 좀 더 하고 나서 따라갈게.", "emotion": "neutral"},
+    {"text": "처음 보는 사람을 바로 따라가긴 좀 그래. 다음에 또 말 걸어 줘.", "emotion": "neutral"}
   ], "polish": "never"},
   {"id": "rangi.refuse.play.1", "kind": "refuse", "topic": "refuse.play", "replies": [
     {"text": "{game}? 재밌겠다, 근데 오늘은 광장 볼 일이 남아서 다음에 꼭 같이 하자.", "emotion": "sad"}

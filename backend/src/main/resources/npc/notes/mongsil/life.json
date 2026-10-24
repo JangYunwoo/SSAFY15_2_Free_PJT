@@ -25,6 +25,9 @@
     {"text": "어머, 또 왔네요. 좋지요~", "emotion": "happy"},
     {"text": "일찍도 나왔네요. 보리차 한 잔 할래요?", "emotion": "happy", "when": {"time": ["dawn", "morning"]}},
     {"text": "밤길 조심해서 들어가요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
-    {"text": "집 보러 왔으면 언제든 말해요.", "emotion": "neutral", "when": {"doing": ["work"]}}
+    {"text": "집 보러 왔으면 언제든 말해요.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "{name} 씨, 오늘도 왔네요~", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 씨, 이따 보리차 마시러 들러요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "아이고 {name} 씨! 마침 생각하던 참이에요.", "emotion": "happy", "when": {"bond": ["close"]}}
   ], "polish": "allow"}
 ]

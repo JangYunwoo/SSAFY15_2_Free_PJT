@@ -59,7 +59,7 @@ final class NpcState {
      * @param day       섬 날짜 번호 (floor(섬 분 / 1440))
      * @param minute    섬 시계 분 (0~1439)
      * @param slotIndex 오늘 시간표에서 몇 번째 칸
-     * @param tags      노트 조건 · 상황 줄에 쓰는 태그 (설계 4-4): time · doing · mood · energy · bond (친밀도는 5단계 전까지 늘 new) · activity (계획표 행동 id)
+     * @param tags      노트 조건 · 상황 줄에 쓰는 태그 (설계 4-4): time · doing · mood · energy · bond (기본 new, 말 건 사람의 친밀도는 {@link #with} 로) · activity (계획표 행동 id)
      * @param activity  지금 하는 작은 행동 (하루 계획표 {@link NpcPlan}, 4단계) — 있는 곳 · 상황 줄 말
      */
     record Snapshot(String code, long day, int minute, int slotIndex, NpcPeople.Slot slot, double energy, double base,
@@ -170,7 +170,7 @@ final class NpcState {
         tags.put("slot", slot.slot());
         tags.put("mood", MOOD_TAGS.get(level));
         tags.put("energy", energy < 0.35 ? "tired" : energy > 0.75 ? "lively" : "ok");
-        tags.put("bond", "new"); // 친밀도는 5단계 (npc_bonds)
+        tags.put("bond", "new"); // 친밀도는 회원마다 (npc_bonds) → NpcChatService 가 말 건 사람 단계로 바꿔 끼움 (with)
         tags.put("activity", activity.id());
         return new Snapshot(code, day, minute, slotIndex, slot, energy, base(p, now), target, mood, Map.copyOf(tags), activity);
     }

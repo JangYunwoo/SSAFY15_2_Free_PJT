@@ -361,7 +361,7 @@ class NpcStateTest {
             boolean a = work.refuse(st, who, NpcAction.GO_WALK, "gyeongbok").isPresent();
             assertThat(work.refuse(st, who, NpcAction.GO_WALK, "gyeongbok").isPresent()).as("연타해도 같은 결과").isEqualTo(a);
             refused += a ? 1 : 0;
-            assertThat(work.refuse(st, who, NpcAction.FOLLOW, "")).as("따라가기는 일 칸 확률 조건 밖").isEmpty();
+            assertThat(work.refuse(st.with("bond", "known"), who, NpcAction.FOLLOW, "")).as("따라가기는 일 칸 확률 조건 밖 (아는 사이면 낯가림도 없음)").isEmpty();
         }
         double chance = 0.1 - NpcPeople.of("rangi").axes().jp() * 0.2; // 0.24
         assertThat(refused / 400.0).isCloseTo(chance, within(0.08));

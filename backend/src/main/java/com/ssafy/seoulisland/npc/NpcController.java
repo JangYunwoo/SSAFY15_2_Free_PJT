@@ -37,6 +37,8 @@ import com.ssafy.seoulisland.npc.NpcChatService.ChatRequest;
  *   <li>{@code GET /api/v1/npcs/plan?day=N} → {@code 200 { day, now, holds, linesVersion, days: { N: { rangi: [...] }, N+1: {...} } }}: 하루 계획표 (설계 5-4, 손님도 — 모든 화면이 같은 주민을 봄).
  *       오늘에서 2일 넘게 떨어진 날 {@code 400 INVALID_DAY}</li>
  *   <li>{@code GET /api/v1/npcs/lines} → {@code 200 { version, npcs }}: 혼잣말 · 지나가며 인사 묶음 (설계 5-6, 손님도)</li>
+ *   <li>{@code GET /api/v1/npcs/bonds} → {@code 200 { bonds: { rangi: "friend", mongsil: "new" } }}: 내 친밀도 단계 (설계 9장, 지나가며 인사 이름 부르기).
+ *       대화 대답의 {@code bond} 칸에도 그 주민 단계가 온다</li>
  *   <li>{@code POST /api/v1/npcs/{code}/hold} → {@code 200 { held, until }}: 대화창을 열면 모든 화면에서 주민이 멈춤 (설계 5-5). 한 사람 몫 3분 · 그 뒤 5분 쉼 (held=false)</li>
  *   <li>{@code GET /api/v1/npcs/{code}/mode} → {@code 200 { mode }}: 대화창을 열 때 같이 하기 버튼을 보일지 (자리를 잡지는 않음)</li>
  *   <li>{@code GET /api/v1/npcs/{code}/voice/{file}} → {@code audio/ogg | audio/wav}: 미리 만든 노트 목소리 (설계 6-5, 이름에 문장 해시 → 오래 캐시)</li>
@@ -107,6 +109,12 @@ public class NpcController {
     @GetMapping("/lines")
     public ResponseEntity<Map<String, Object>> lines() {
         return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(10))).body(NpcLines.ALL);
+    }
+
+    /** 내 친밀도 단계 (설계 9장 · 5-6): 지나가며 인사가 친구 이상이면 이름을 부른다. 화면이 섬 날짜마다 한 번 받는다 */
+    @GetMapping("/bonds")
+    public ResponseEntity<Map<String, Object>> bonds(@CurrentPlayer PlayerPrincipal me) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("bonds", chat.bondStages(me)));
     }
 
     /** 대화창을 열 때: 모든 화면에서 주민을 멈춤 (설계 5-5) */

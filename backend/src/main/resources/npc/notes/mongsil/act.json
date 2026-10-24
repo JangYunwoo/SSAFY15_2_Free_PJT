@@ -20,7 +20,8 @@
     {"text": "늦었으니 조심히 들어가세요. 내일 또 봐요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
   ], "polish": "allow"},
   {"id": "mongsil.refuse.sleepy.1", "kind": "refuse", "topic": "refuse.sleepy", "replies": [
-    {"text": "이 밤중에요? 가게 문 닫았으니 날 밝으면 다시 오세요.", "emotion": "sad"}
+    {"text": "이 밤중에요? 가게 문 닫았으니 날 밝으면 다시 오세요.", "emotion": "sad"},
+    {"text": "{name} 씨라도 이 밤엔 무릎이 안 따라줘요. 날 밝으면 같이 가요.", "emotion": "sad", "when": {"bond": ["friend"]}}
   ], "polish": "never"},
   {"id": "mongsil.refuse.water.1", "kind": "refuse", "topic": "refuse.water", "replies": [
     {"text": "물가는 미끄러워서요. 이 무릎으론 안 되겠어요.", "emotion": "sad"}
@@ -33,7 +34,11 @@
     {"text": "오늘은 그럴 기분이 아니네요. 다음에 해요.", "emotion": "sad"}
   ], "polish": "never"},
   {"id": "mongsil.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
-    {"text": "지금은 손님 받을 시간이라 가게를 못 비워요. 장사 끝나고 가요.", "emotion": "neutral"}
+    {"text": "지금은 손님 받을 시간이라 가게를 못 비워요. 장사 끝나고 가요.", "emotion": "neutral"},
+    {"text": "아는 얼굴이라 같이 가고 싶은데, 손님 받는 중이라서요. 장사 끝나고 꼭 가요.", "emotion": "sad", "when": {"bond": ["known"]}}
+  ], "polish": "never"},
+  {"id": "mongsil.refuse.shy.1", "kind": "refuse", "topic": "refuse.shy", "replies": [
+    {"text": "처음 뵌 분을 졸졸 따라가기는 좀 그렇네요. 차라도 한 잔 하고 나서요.", "emotion": "neutral"}
   ], "polish": "never"},
   {"id": "mongsil.refuse.play.1", "kind": "refuse", "topic": "refuse.play", "replies": [
     {"text": "{game} 같이 하자고요? 마음은 고맙지만 오늘은 장부 볼 게 남았어요.", "emotion": "sad"}

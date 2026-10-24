@@ -30,6 +30,9 @@
     {"text": "조심히 다녀.", "emotion": "neutral"},
     {"text": "일찍 나왔네. 좋은 아침.", "emotion": "happy", "when": {"time": ["dawn", "morning"]}},
     {"text": "어두우니까 길 조심해.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
-    {"text": "어, 왔어? 나 지금 순찰 중이라.", "emotion": "neutral", "when": {"doing": ["patrol"]}}
+    {"text": "어, 왔어? 나 지금 순찰 중이라.", "emotion": "neutral", "when": {"doing": ["patrol"]}},
+    {"text": "어, {name}! 오늘도 왔네.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 이따 광장에서 또 봐!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}! 기다렸잖아.", "emotion": "happy", "when": {"bond": ["close"]}}
   ], "polish": "allow"}
 ]
