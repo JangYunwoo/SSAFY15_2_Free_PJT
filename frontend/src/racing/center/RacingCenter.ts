@@ -1,3 +1,4 @@
+import '../racing.css'; // .racing-root 전체 화면 레이어 (세션을 아직 안 불렀어도 센터가 쓰므로 여기서도)
 import './center.css';
 import type { RaceResult, RacingSession } from '../core/RacingSession';
 import { QUALITY_OPTIONS, readTier, saveTier, type QualityTier } from '../performance/Quality';
@@ -245,7 +246,7 @@ export class RacingCenter {
           <div class="rc-grid">
             ${card('go-mode', '🏁 혼자 하기', '랭크전 · AI 레이스 · 연습')}
             ${this.member() ? card('go-multi', '👥 멀티', '방 만들기 · 코드로 참가 · 랭크방') : card('', '👥 멀티', '로그인하면 할 수 있어요', 'disabled')}
-            ${card('go-garage', '🔧 차고', `스탯 200 · 외형 — ${findTier(s.tier).name} ${this.statLine()}`)}
+            ${card('go-garage', '🔧 차고', `${findTier(s.tier).name} 차 · 스탯 200 분배 · 외형`)}
             ${this.member() ? card('go-ranking', '🏆 랭킹', '티어 RP 순위 · 맵 최고 랩') : card('', '🏆 랭킹', '로그인하면 볼 수 있어요', 'disabled')}
             ${this.member() ? card('go-rewards', '🎁 보상함', '승급 · 시즌 · 오늘의 서킷 보상') : card('', '🎁 보상함', '로그인하면 받을 수 있어요', 'disabled')}
           </div>`;
