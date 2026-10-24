@@ -1,9 +1,12 @@
 package com.ssafy.seoulisland.admin.feedback;
 
+import com.ssafy.seoulisland.admin.AdminAuditLog;
 import com.ssafy.seoulisland.admin.AdminGuard;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.ZonedDateTime;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +30,8 @@ import org.springframework.web.bind.annotation.RestController;
  * GET   /api/v1/admin/qa-checklist?release=                       배포 버전별 결과 (항목은 docs/qa/checklist.json)
  * PUT   /api/v1/admin/qa-checklist/{release}/items/{item}  {status: PASS|FAIL|SKIP, memo?}
  * POST  /api/v1/admin/qa-checklist/{release}/items/{item}/ticket {title?, body?, memo?, priority?}  실패 → 티켓
+ * GET   /api/v1/admin/qa-todo                                     지금 기준 qatodo.md 미리 보기 (+ GitLab 켜짐 · 브랜치)
+ * POST  /api/v1/admin/qa-todo/run                                 오늘 것을 다시 만들고 커밋 (감사 로그 QA_TODO_RUN)
  * </pre>
  */
 @RestController
@@ -34,10 +39,37 @@ public class TicketAdminController {
 
     private final AdminGuard admins;
     private final TicketAdminService tickets;
+    private final QaTodoReport todo;
+    private final QaGitLabProperties gitlab;
+    private final AdminAuditLog audit;
 
-    public TicketAdminController(AdminGuard admins, TicketAdminService tickets) {
+    public TicketAdminController(AdminGuard admins, TicketAdminService tickets, QaTodoReport todo, QaGitLabProperties gitlab,
+                                 AdminAuditLog audit) {
         this.admins = admins;
         this.tickets = tickets;
+        this.todo = todo;
+        this.gitlab = gitlab;
+        this.audit = audit;
+    }
+
+    @GetMapping("/api/v1/admin/qa-todo")
+    public Map<String, Object> qaTodo(@CurrentPlayer PlayerPrincipal me) {
+        admins.require(me.accountId());
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("markdown", todo.build(ZonedDateTime.now(QaTodoReport.SEOUL)));
+        r.put("gitlabEnabled", gitlab.enabled());
+        r.put("branch", gitlab.todoBranch());
+        r.put("path", QaTodoReport.PATH);
+        return r;
+    }
+
+    @PostMapping("/api/v1/admin/qa-todo/run")
+    public Map<String, Object> qaTodoRun(@CurrentPlayer PlayerPrincipal me, HttpServletRequest request) {
+        admins.require(me.accountId());
+        Map<String, Object> r = todo.run(true);
+        audit.record(new AdminAuditLog.Entry(me.playerId(), "QA_TODO_RUN", "QA_TODO", String.valueOf(r.get("day")), "qatodo 다시 만들기",
+                Map.of("committed", r.get("committed")), null, request.getRemoteAddr()));
+        return r;
     }
 
     @GetMapping("/api/v1/admin/tickets")

@@ -243,6 +243,25 @@ dev 도구 경로가 열립니다. 이때 기동 로그에 `event=default_profil
 선택 설정: `SHUTDOWN_TIMEOUT`, `OPS_WORKER_STALE_AFTER`, `OPS_QUEUE_STALE_AFTER`, `OPS_RUNNING_STALE_AFTER`,
 `OPS_MONITOR_INTERVAL_MS` (`.env.example` 참고).
 
+### QA 파이프라인 GitLab 토큰 (선택, docs/designs/qa-pipeline.md)
+
+`QA_GITLAB_PROJECT` · `QA_GITLAB_TOKEN` 이 둘 다 있어야 켜진다. 없으면 보상 · QA 보드는 그대로 되고 GitLab 이슈와 qatodo 커밋만 안 한다.
+
+| 환경 변수 | 값 |
+|---|---|
+| `QA_GITLAB_PROJECT` | `s15-final/S15P31B206` |
+| `QA_GITLAB_TOKEN` | 프로젝트 액세스 토큰 (아래) |
+| `QA_TODO_BRANCH` | qatodo.md 를 커밋할 브랜치, 기본 `qa-todo` (main 아님 → 배포 안 돔) |
+| `QA_REWARD_BASE` · `QA_REWARD_BONUS` | 신고 보상 코인, 기본 10 · 10 |
+
+토큰 만들기 · 바꾸기:
+
+1. GitLab 프로젝트 → Settings → Access Tokens → 이름 `qa-bot`, 역할 **Developer**, 스코프 **`api` 만**, 만료일은 베타 끝날 즈음
+2. 값은 채팅 · 이슈 · 커밋에 붙이지 않는다. EC2 의 백엔드 환경 변수에만 넣고 재시작
+3. main 이 보호 브랜치(Maintainer 만 push)인지 확인한다 — 이 토큰으로 main 이 바뀌면 안 된다
+4. 새는 것 같으면 GitLab 에서 바로 Revoke → 새로 만들어 2번. 만료 전에 같은 방법으로 교체
+5. 확인: 관리자 콘솔 QA 보드 → [📋 qatodo.md] 가 "GitLab 꺼짐" 이 아니고, [지금 다시 만들기] 가 커밋에 성공
+
 ---
 
 ## 6. 로그와 민감정보

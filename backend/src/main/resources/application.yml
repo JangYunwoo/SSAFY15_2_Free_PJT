@@ -314,6 +314,17 @@ app:
     reward:
       base: ${QA_REWARD_BASE:10}
       bonus: ${QA_REWARD_BONUS:10}
+    # 받아들인 티켓 → GitLab 이슈 · 이슈 닫힘 → 해결 (§2). project · token 이 다 있어야 켜진다
+    # 토큰: 프로젝트 액세스 토큰, api 스코프 · Developer 역할 · 만료일 지정. 서버 환경 변수로만 (docs/ops/RUNBOOK.md)
+    gitlab:
+      base-url: ${QA_GITLAB_BASE_URL:https://lab.ssafy.com}
+      project: ${QA_GITLAB_PROJECT:}
+      token: ${QA_GITLAB_TOKEN:}
+      todo-branch: ${QA_TODO_BRANCH:qa-todo}
+      sync-interval-ms: ${QA_GITLAB_SYNC_INTERVAL_MS:60000}
+    # 매일 docs/qa/qatodo.md (§3). "-" 면 끔
+    todo:
+      cron: ${QA_TODO_CRON:0 0 1 * * *}
 
   admin:
     # 관리자 콘솔 (docs/designs/admin-console.md). 코인 한도는 AdminProperties 기본값

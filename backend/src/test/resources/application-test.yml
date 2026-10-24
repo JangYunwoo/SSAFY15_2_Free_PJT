@@ -16,6 +16,12 @@ spring:
       initialize-schema: never
 
 app:
+  # QA GitLab 동기화 · qatodo 정기 작업은 테스트가 직접 부른다
+  qa:
+    gitlab:
+      sync-interval-ms: 3600000
+    todo:
+      cron: "-"
   # 레이싱 리그 시즌 전환 · 오늘의 서킷 정산은 테스트가 직접 부른다 (정기 작업 끔)
   racing:
     season-job:

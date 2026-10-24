@@ -68,6 +68,7 @@ function SendForm({ engine, onSent }) {
           <button type="button" className="btn" onClick={() => setShot(null)}>빼기</button>
         </> : <button type="button" className="btn" onClick={capture}>📷 지금 화면 붙이기</button>}
       </div>
+      {shot && <small className="fb-shot-note">다른 사람 닉네임 · 채팅이 찍혔을 수 있어요. 운영진만 보고, GitLab 에는 올리지 않아요.</small>}
       <button type="button" className="fb-ctx-toggle" aria-expanded={showCtx} onClick={() => setShowCtx((v) => !v)}>
         {showCtx ? '▾' : '▸'} 같이 보내는 정보 (빌드 · 브라우저 · 장소 · 좌표 · FPS · 오류 {context.errors.length}줄)
       </button>

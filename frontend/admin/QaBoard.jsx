@@ -17,12 +17,37 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'num
 const why = (e) => e?.message || '요청에 실패했어요';
 const short = (id) => String(id).slice(0, 8);
 
+/** 매일 01:00 서버가 qa-todo 브랜치에 커밋하는 docs/qa/qatodo.md 미리 보기 · 지금 다시 만들기 */
+function QaTodo() {
+  const [r, setR] = useState(null);
+  const [msg, setMsg] = useState('');
+  const load = useCallback(() => { call('GET', '/admin/qa-todo').then(setR).catch((e) => setMsg(why(e))); }, []);
+  useEffect(load, [load]);
+  const run = () => {
+    if (!window.confirm('오늘 qatodo.md 를 지금 기준으로 다시 만들까요?')) return;
+    call('POST', '/admin/qa-todo/run').then((x) => {
+      setMsg(x.committed ? `${x.branch} 브랜치에 커밋했어요.` : x.error ? `만들었지만 커밋 실패: ${x.error}` : 'GitLab 이 꺼져 있어 서버에만 저장했어요.');
+      load();
+    }).catch((e) => setMsg(why(e)));
+  };
+  if (!r) return <p className="muted">{msg || '불러오는 중…'}</p>;
+  return (
+    <div className="card">
+      <p className="muted">매일 01:00 (KST) · {r.gitlabEnabled ? <><code>{r.branch}</code> 브랜치의 <code>{r.path}</code></> : 'GitLab 꺼짐 (QA_GITLAB_PROJECT · QA_GITLAB_TOKEN)'}
+        {' '}<button type="button" className="ghost" onClick={run}>지금 다시 만들기</button></p>
+      {msg && <p className="muted">{msg}</p>}
+      <pre className="ticket-body">{r.markdown}</pre>
+    </div>
+  );
+}
+
 export function QaBoard({ focus, onFocused }) {
   const [f, setF] = useState({ category: '', priority: '', assignee: '' });
   const [data, setData] = useState(null);
   const [admins, setAdmins] = useState([]);
   const [selected, setSelected] = useState(null);
   const [error, setError] = useState('');
+  const [todoOpen, setTodoOpen] = useState(false);
   const load = useCallback(() => {
     const q = new URLSearchParams();
     Object.entries(f).forEach(([k, v]) => { if (v) q.set(k, v); });
@@ -66,7 +91,9 @@ export function QaBoard({ focus, onFocused }) {
           {admins.map((a) => <option key={a.id} value={a.id}>{a.nickname}</option>)}
         </select>
         <button type="button" className="ghost" onClick={load}>새로고침</button>
+        <button type="button" className="ghost" onClick={() => setTodoOpen((v) => !v)}>📋 qatodo.md</button>
       </div>
+      {todoOpen && <QaTodo />}
       {error && <p className="error">{error}</p>}
       {!data ? <p className="muted">불러오는 중…</p> : (
         <div className="board">
@@ -164,6 +191,9 @@ function TicketDetail({ id, admins, onChanged, onClose, onOpen }) {
             onChange={(e) => patch({ good: e.target.checked })} /> 👍 좋은 신고
         </label>
       </div>
+      {t.gitlabIssue && <p>GitLab: {t.gitlabIssue.url
+        ? <a href={t.gitlabIssue.url} target="_blank" rel="noreferrer">#{t.gitlabIssue.iid}</a> : `#${t.gitlabIssue.iid}`} <small className="muted">(이슈가 닫히면 자동으로 해결)</small></p>}
+      {t.gitlabError && <p className="error">GitLab 이슈 실패: {t.gitlabError}</p>}
       {t.duplicateOf && <p>원본: <button type="button" className="ghost" onClick={() => onOpen(t.duplicateOf)}><code>{short(t.duplicateOf)}</code></button></p>}
       {t.duplicates.length > 0 && <p>이 티켓의 중복: {t.duplicates.map((d) => <button key={d.id} type="button" className="ghost" onClick={() => onOpen(d.id)}>{d.title}</button>)}</p>}
       <pre className="ticket-body">{t.body}</pre>
