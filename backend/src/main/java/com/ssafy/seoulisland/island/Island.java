@@ -371,6 +371,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         r.drawn = sharedDrawn(r); // 소환 중인 그린 탈것은 보낸 값이 아니라 DB 의 소환 선택 기준
         r.joined = true;
+        r.joinedAt = now;
         r.dirty = false;
 
         welcome(r);
@@ -966,6 +967,45 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             }
         }
         return n;
+    }
+
+    /**
+     * 관리자: 지금 섬에서 내보내기 (설계 server-scale F-3). 다시 들어오는 건 막지 않는다 (막으려면 이용 정지).
+     * 이 회원의 모든 접속에 bye{reason:admin_kick, message} 를 보내고 끊는다. 내보낸 수 (섬에 없으면 0)
+     */
+    public synchronized int kick(UUID playerId, String message) {
+        return disconnect(playerId, "admin_kick", message);
+    }
+
+    /** 관리자 유저 화면 "지금" 칸: 섬에 없으면 null. 섬 상태를 바꾸지 않는 읽기 (복사본만 돌려줌) */
+    public synchronized Map<String, Object> liveOf(UUID playerId) {
+        for (Resident r : residents.values()) {
+            if (r.joined && r.member != null && r.member.playerId().equals(playerId)) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("publicId", r.id);
+                m.put("place", r.place);
+                m.put("joinedAt", java.time.Instant.ofEpochMilli(r.joinedAt).toString());
+                m.put("away", r.away);
+                m.put("reconnecting", r.detached());
+                return m;
+            }
+        }
+        return null;
+    }
+
+    /** 공개 번호(m…) → 회원 playerId. 지금 섬에 있는 회원만 (번호에서 거꾸로는 못 구함). 없으면 null */
+    public synchronized UUID playerIdByPublicId(String publicId) {
+        for (Resident r : residents.values()) {
+            if (r.joined && r.member != null && r.id.equals(publicId)) {
+                return r.member.playerId();
+            }
+        }
+        return null;
+    }
+
+    /** 이 회원의 섬 공개 번호 (섬에 없어도 같은 값) */
+    public String publicIdOf(UUID playerId) {
+        return ids.member(playerId);
     }
 
     /** 점검 시작: keep(관리자) 이 아닌 모두를 안내 후 내보낸다. 내보낸 수 */

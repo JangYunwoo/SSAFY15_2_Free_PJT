@@ -4,6 +4,7 @@ import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -20,11 +21,16 @@ import org.springframework.web.bind.annotation.RestController;
  * 관리자 유저 조회 · 코인 조정 · 감사 로그 (ADMIN · ACTIVE 만, 쓰기는 CSRF).
  *
  * <pre>
- * GET  /api/v1/admin/players?q=                     닉네임 일부 · 로그인 id · 플레이어 id 로 찾기
- * GET  /api/v1/admin/players/{id}                   상세 (잔액 · 최근 원장 · 최근 접속, 로그인 id 는 가림)
+ * GET  /api/v1/admin/players?q=                     닉네임 일부 · 로그인 id(GitLab id) · 플레이어 id · 섬 공개 번호로 찾기
+ * GET  /api/v1/admin/players/{id}                   유저 한 화면 (지금 · 기본 · 지갑 · 활동 · 신고 · 자산, 로그인 id 는 가림)
  * POST /api/v1/admin/players/{id}/identity          가린 로그인 id 보기 (감사 로그에 남음)
  * POST /api/v1/admin/players/{id}/coin-adjustments  코인 지급 · 회수 (Idempotency-Key 필수)
- * GET  /api/v1/admin/audit?targetType&targetId&adminId&limit
+ * POST /api/v1/admin/players/{id}/mail              우편 {title, body, coin?, reason} (Idempotency-Key 필수, 첨부는 코인 조정과 같은 한도)
+ * POST /api/v1/admin/players/{id}/kick              지금 섬에서 내보내기 {reason, message?} (섬에 없으면 409 NOT_ONLINE)
+ * POST /api/v1/admin/players/{id}/nickname-reset    닉네임 초기화 {reason, message?} (메일 알림 · 다시 로그인)
+ * POST /api/v1/admin/players/{id}/npc-nicknames-reset  주민 별명 모두 지우기 {reason}
+ * GET  /api/v1/admin/audit?targetType&targetId&adminId&admin&target&action&from&to&limit
+ * GET  /api/v1/admin/audit/actions                  감사 로그 행동 종류 목록
  * </pre>
  */
 @RestController
@@ -32,10 +38,12 @@ public class AdminPlayerController {
 
     private final AdminGuard admins;
     private final AdminPlayerService players;
+    private final AdminActionService actions;
 
-    public AdminPlayerController(AdminGuard admins, AdminPlayerService players) {
+    public AdminPlayerController(AdminGuard admins, AdminPlayerService players, AdminActionService actions) {
         this.admins = admins;
         this.players = players;
+        this.actions = actions;
     }
 
     @GetMapping("/api/v1/admin/players")
@@ -69,14 +77,59 @@ public class AdminPlayerController {
         return ResponseEntity.status(r.status()).body(r.body());
     }
 
+    @PostMapping("/api/v1/admin/players/{id}/mail")
+    public ResponseEntity<?> mail(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                  @RequestBody(required = false) AdminActionService.Mail body,
+                                  @RequestHeader(value = "Idempotency-Key", required = false) String key,
+                                  HttpServletRequest request) {
+        admins.require(me.accountId());
+        Result r = actions.mail(me.playerId(), id, body, key, request.getRemoteAddr());
+        return ResponseEntity.status(r.status()).body(r.body());
+    }
+
+    @PostMapping("/api/v1/admin/players/{id}/kick")
+    public Map<String, Object> kick(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                    @RequestBody(required = false) AdminActionService.Reason body, HttpServletRequest request) {
+        admins.require(me.accountId());
+        return actions.kick(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @PostMapping("/api/v1/admin/players/{id}/nickname-reset")
+    public Map<String, Object> resetNickname(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                             @RequestBody(required = false) AdminActionService.Reason body,
+                                             HttpServletRequest request) {
+        admins.require(me.accountId());
+        return actions.resetNickname(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
+    @PostMapping("/api/v1/admin/players/{id}/npc-nicknames-reset")
+    public Map<String, Object> resetNpcNicknames(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id,
+                                                 @RequestBody(required = false) AdminActionService.Reason body,
+                                                 HttpServletRequest request) {
+        admins.require(me.accountId());
+        return actions.resetNpcNicknames(me.playerId(), id, body, request.getRemoteAddr());
+    }
+
     @GetMapping("/api/v1/admin/audit")
     public Map<String, Object> audit(@CurrentPlayer PlayerPrincipal me,
                                      @RequestParam(required = false) String targetType,
                                      @RequestParam(required = false) String targetId,
                                      @RequestParam(required = false) UUID adminId,
+                                     @RequestParam(required = false) String admin,
+                                     @RequestParam(required = false) String target,
+                                     @RequestParam(required = false) String action,
+                                     @RequestParam(required = false) LocalDate from,
+                                     @RequestParam(required = false) LocalDate to,
                                      @RequestParam(defaultValue = "50") int limit) {
         admins.require(me.accountId());
-        List<Map<String, Object>> rows = players.auditLog(targetType, targetId, adminId, limit);
+        List<Map<String, Object>> rows = players.auditLog(new AdminPlayerService.AuditFilter(
+                targetType, targetId, adminId, admin, target, action, from, to, limit));
         return Map.of("actions", rows);
+    }
+
+    @GetMapping("/api/v1/admin/audit/actions")
+    public Map<String, Object> auditActions(@CurrentPlayer PlayerPrincipal me) {
+        admins.require(me.accountId());
+        return Map.of("actions", players.auditActions());
     }
 }

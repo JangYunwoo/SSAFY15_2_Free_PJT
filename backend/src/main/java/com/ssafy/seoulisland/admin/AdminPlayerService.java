@@ -1,17 +1,21 @@
 package com.ssafy.seoulisland.admin;
 
 import com.ssafy.seoulisland.economy.CoinReasonType;
+import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mail.MailService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
 import com.ssafy.seoulisland.mvp.QuestService;
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,9 +38,11 @@ public class AdminPlayerService {
     private final MailService mail;
     private final AdminProperties limits;
     private final JsonMapper json;
+    private final ObjectProvider<Island> island;
 
     public AdminPlayerService(JdbcClient db, BusinessOperations operations, AdminAuditLog audit, MailService mail,
-                              AdminProperties limits, JsonMapper json) {
+                              AdminProperties limits, JsonMapper json, ObjectProvider<Island> island) {
+        this.island = island;
         this.db = db;
         this.operations = operations;
         this.audit = audit;
@@ -45,7 +51,7 @@ public class AdminPlayerService {
         this.json = json;
     }
 
-    /** 닉네임 일부 · 로그인 id · 플레이어 id 로 찾는다. */
+    /** 닉네임 일부 · 로그인 id(GitLab id 포함) · 플레이어 id · 섬 공개 번호(지금 섬에 있는 사람만)로 찾는다. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> search(String q) {
         String query = q == null ? "" : q.strip();
@@ -53,7 +59,11 @@ public class AdminPlayerService {
             return List.of();
         }
         UUID id = uuidOrNull(query);
-        String like = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        if (id == null && query.matches("m[0-9a-z]{10}")) {
+            Island live = island.getIfAvailable();
+            id = live == null ? null : live.playerIdByPublicId(query);
+        }
+        String like = likeOrNull(query);
         return db.sql("""
                 SELECT p.id, p.nickname, p.coin_balance, p.created_at, a.status, a.role,
                        EXISTS(SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL) AS online
@@ -75,12 +85,16 @@ public class AdminPlayerService {
                 }).list();
     }
 
-    /** 유저 상세: 기본 정보 · 잔액 · 최근 원장 · 최근 접속. 로그인 id 는 가려서 준다. */
+    /**
+     * 유저 한 화면 (server-scale-and-admin.md F-3): 지금(섬 실시간) · 기본 · 지갑(원장 50줄) · 활동(세션 20 · 기록 · 오늘 게임 보상)
+     * · 신고 수 · 자산 수. 로그인 id 는 가려서 준다. 제재 이력은 {@code /sanctions} 에서 따로 읽는다.
+     */
     @Transactional(readOnly = true)
     public Map<String, Object> detail(UUID playerId) {
         Map<String, Object> p = db.sql("""
                 SELECT p.id, p.nickname, p.coin_balance, p.created_at, a.id AS account_id, a.status, a.role,
                        (SELECT provider_subject FROM auth_identities ai WHERE ai.account_id = a.id ORDER BY ai.created_at LIMIT 1) AS login_id,
+                       (SELECT provider FROM auth_identities ai WHERE ai.account_id = a.id ORDER BY ai.created_at LIMIT 1) AS login_provider,
                        EXISTS(SELECT 1 FROM play_sessions s WHERE s.player_id = p.id AND s.ended_at IS NULL) AS online
                   FROM players p JOIN accounts a ON a.id = p.account_id WHERE p.id = ?
                 """).param(playerId).query((rs, i) -> {
@@ -92,20 +106,30 @@ public class AdminPlayerService {
                     m.put("status", rs.getString("status"));
                     m.put("role", rs.getString("role"));
                     m.put("loginId", mask(rs.getString("login_id")));
+                    m.put("loginProvider", rs.getString("login_provider"));
                     m.put("online", rs.getBoolean("online"));
                     return m;
                 }).optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
+
+        // 지금: 섬 메모리에서 읽기만 (섬에 없으면 null). DB 의 online 은 세션 기록 기준이라 몇 초 늦을 수 있다
+        Island live = island.getIfAvailable();
+        p.put("publicId", live == null ? null : live.publicIdOf(playerId));
+        p.put("live", live == null ? null : live.liveOf(playerId));
+
         p.put("ledger", db.sql("""
                 SELECT id, amount, balance_after, reason_type, created_at FROM coin_transactions
-                 WHERE player_id = ? ORDER BY created_at DESC, id DESC LIMIT 20
+                 WHERE player_id = ? ORDER BY created_at DESC, id DESC LIMIT 50
                 """).param(playerId).query((rs, i) -> Map.<String, Object>of(
                         "id", rs.getObject("id", UUID.class), "amount", rs.getLong("amount"),
                         "balanceAfter", rs.getLong("balance_after"), "reasonType", rs.getString("reason_type"),
                         "createdAt", rs.getTimestamp("created_at").toInstant().toString())).list());
+        // 세션마다 가장 오래 머문 장소
         p.put("sessions", db.sql("""
-                SELECT started_at, ended_at, end_reason,
-                       EXTRACT(EPOCH FROM (COALESCE(ended_at, now()) - started_at))::bigint AS seconds
-                  FROM play_sessions WHERE player_id = ? ORDER BY started_at DESC LIMIT 10
+                SELECT s.started_at, s.ended_at, s.end_reason,
+                       EXTRACT(EPOCH FROM (COALESCE(s.ended_at, now()) - s.started_at))::bigint AS seconds,
+                       (SELECT v.place_kind || COALESCE(':' || v.place_ref, '') FROM place_visits v WHERE v.session_id = s.id
+                         ORDER BY COALESCE(v.left_at, now()) - v.entered_at DESC LIMIT 1) AS top_place
+                  FROM play_sessions s WHERE s.player_id = ? ORDER BY s.started_at DESC LIMIT 20
                 """).param(playerId).query((rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("startedAt", rs.getTimestamp("started_at").toInstant().toString());
@@ -113,9 +137,67 @@ public class AdminPlayerService {
                     m.put("endedAt", ended == null ? null : ended.toInstant().toString());
                     m.put("endReason", rs.getString("end_reason"));
                     m.put("seconds", rs.getLong("seconds"));
+                    m.put("place", rs.getString("top_place"));
                     return m;
                 }).list());
+        p.put("records", records(playerId));
+        Timestamp dayStart = Timestamp.from(QuestService.periodStart(Instant.now()));
+        p.put("todayGameRewards", db.sql("""
+                SELECT COALESCE(SUM(amount), 0) AS total, count(*) AS n FROM coin_transactions
+                 WHERE player_id = ? AND reason_type = 'GAME_REWARD' AND created_at >= ?
+                """).params(playerId, dayStart).query((rs, i) -> Map.<String, Object>of(
+                        "total", rs.getLong("total"), "count", rs.getLong("n"))).single());
+        p.put("reports", db.sql("""
+                SELECT (SELECT count(*) FROM player_reports WHERE target_player_id = ?) AS received,
+                       (SELECT count(*) FROM player_reports WHERE target_player_id = ? AND status = 'OPEN') AS open,
+                       (SELECT count(*) FROM player_reports WHERE reporter_player_id = ?) AS filed
+                """).params(playerId, playerId, playerId).query((rs, i) -> Map.<String, Object>of(
+                        "received", rs.getLong("received"), "open", rs.getLong("open"), "filed", rs.getLong("filed"))).single());
+        p.put("assets", db.sql("""
+                SELECT (SELECT count(*) FROM owned_assets WHERE owner_player_id = ? AND asset_type = 'VEHICLE' AND lifecycle_status = 'ACTIVE') AS ai_cars,
+                       (SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ? AND deleted_at IS NULL) AS drawn_cars,
+                       (SELECT count(*) FROM player_vehicle_models WHERE player_id = ?) AS bought_cars,
+                       (SELECT count(*) FROM owned_assets WHERE owner_player_id = ? AND asset_type = 'PROPERTY' AND lifecycle_status = 'ACTIVE') AS houses,
+                       (SELECT COALESCE(SUM(quantity), 0) FROM inventory_stacks WHERE player_id = ?) AS items,
+                       (SELECT count(*) FROM npc_looks WHERE player_id = ? AND nickname IS NOT NULL) AS npc_nicknames
+                """).params(playerId, playerId, playerId, playerId, playerId, playerId).query((rs, i) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("aiCars", rs.getLong("ai_cars"));
+                    m.put("drawnCars", rs.getLong("drawn_cars"));
+                    m.put("boughtCars", rs.getLong("bought_cars"));
+                    m.put("houses", rs.getLong("houses"));
+                    m.put("items", rs.getLong("items"));
+                    m.put("npcNicknames", rs.getLong("npc_nicknames"));
+                    return m;
+                }).single());
         return p;
+    }
+
+    /** 미니게임 기록 상위: 카트 코스별 · 오리배 최고 기록과 판 수, F1 최고 랩 5개 */
+    private List<Map<String, Object>> records(UUID playerId) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        out.addAll(db.sql("""
+                SELECT * FROM (
+                    SELECT 'kart' AS game, track_id AS course, MIN(finish_time) AS best, count(*) AS plays
+                      FROM kart_room_results WHERE player_id = ? GROUP BY track_id
+                    UNION ALL
+                    SELECT 'duckboat', NULL, MIN(finish_time), count(*)
+                      FROM duckboat_room_results WHERE player_id = ? HAVING count(*) > 0
+                ) r ORDER BY plays DESC LIMIT 6
+                """).params(playerId, playerId).query((rs, i) -> record(rs.getString("game"), rs.getString("course"),
+                        rs.getBigDecimal("best"), rs.getLong("plays"))).list());
+        out.addAll(db.sql("SELECT lap_key, lap_time FROM f1_best_laps WHERE player_id = ? ORDER BY lap_time LIMIT 5")
+                .param(playerId).query((rs, i) -> record("f1", rs.getString("lap_key"), rs.getBigDecimal("lap_time"), null)).list());
+        return out;
+    }
+
+    private static Map<String, Object> record(String game, String course, BigDecimal best, Long plays) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("game", game);
+        m.put("course", course);
+        m.put("bestSeconds", best == null ? null : best.doubleValue());
+        m.put("plays", plays);
+        return m;
     }
 
     /** 가린 로그인 id 펼치기. 보는 것도 감사 로그에 남긴다 (사유를 비우면 "CS 조회"). */
@@ -153,35 +235,10 @@ public class AdminPlayerService {
         String request = targetId + ":" + amount + ":" + in.reason().strip() + ":" + notify + ":" + publicReason;
         db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(adminPlayerId).query(UUID.class).single();
         return operations.execute(adminPlayerId, "ADMIN_COIN_ADJUST", key, request, 201, op -> {
-            // 관리자 여러 명이 동시에 예산을 보지 않게 줄 세운다
-            db.sql("SELECT pg_advisory_xact_lock(hashtext('admin-coin-budget'))").query().listOfRows();
-            Timestamp dayStart = Timestamp.from(QuestService.periodStart(Instant.now()));
-            long adminUsed = db.sql("""
-                    SELECT COALESCE(SUM(ABS(ct.amount)), 0) FROM coin_transactions ct
-                      JOIN business_operations bo ON bo.id = ct.business_operation_id
-                     WHERE bo.actor_player_id = ? AND ct.reason_type = 'ADMIN_ADJUSTMENT' AND ct.created_at >= ?
-                    """).params(adminPlayerId, dayStart).query(Long.class).single();
-            long issued = db.sql("""
-                    SELECT COALESCE(SUM(amount), 0) FROM coin_transactions
-                     WHERE reason_type = 'ADMIN_ADJUSTMENT' AND amount > 0 AND created_at >= ?
-                    """).param(dayStart).query(Long.class).single();
-            CoinLimits.check(limits, amount, adminUsed, issued);
-
-            Long before = db.sql("SELECT coin_balance FROM players WHERE id = ? FOR UPDATE").param(targetId)
-                    .query(Long.class).optional()
-                    .orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
-            long after = before + amount;
-            if (after < 0) {
-                throw new ApiProblem(409, "INSUFFICIENT_COIN", "잔액보다 많이 회수할 수 없어요.",
-                        Map.of("balance", before));
-            }
-            db.sql("UPDATE players SET coin_balance = ?, row_version = row_version + 1, updated_at = now() WHERE id = ?")
-                    .params(after, targetId).update();
-            UUID tx = UUID.randomUUID();
-            db.sql("""
-                    INSERT INTO coin_transactions (id, player_id, amount, balance_after, reason_type, business_operation_id, leg_type)
-                    VALUES (?, ?, ?, ?, ?, ?, 'PRIMARY')
-                    """).params(tx, targetId, amount, after, CoinReasonType.ADMIN_ADJUSTMENT.name(), op).update();
+            CoinMove move = applyCoin(adminPlayerId, targetId, amount, op);
+            long before = move.before();
+            long after = move.after();
+            UUID tx = move.transactionId();
             audit.record(new AdminAuditLog.Entry(adminPlayerId, "COIN_ADJUST", "PLAYER", targetId.toString(),
                     in.reason().strip(), Map.of("amount", amount, "balanceBefore", before, "balanceAfter", after,
                             "notify", notify), op, ip));
@@ -202,24 +259,90 @@ public class AdminPlayerService {
         });
     }
 
-    /** 감사 로그 (최신순, 대상 · 관리자로 거르기) */
+    /** 원장 한 줄로 움직인 결과 */
+    record CoinMove(long before, long after, UUID transactionId) {}
+
+    /**
+     * 관리자 코인 이동 한 번: 한도(한 번 · 관리자 하루 · 서버 하루 예산) 확인 → 잔액 잠금 → 원장 {@code ADMIN_ADJUSTMENT}.
+     * 코인 조정과 우편 첨부가 같이 쓴다. {@link BusinessOperations#execute} 안(같은 트랜잭션)에서 부른다.
+     */
+    CoinMove applyCoin(UUID adminPlayerId, UUID targetId, long amount, UUID op) {
+        // 관리자 여러 명이 동시에 예산을 보지 않게 줄 세운다
+        db.sql("SELECT pg_advisory_xact_lock(hashtext('admin-coin-budget'))").query().listOfRows();
+        Timestamp dayStart = Timestamp.from(QuestService.periodStart(Instant.now()));
+        long adminUsed = db.sql("""
+                SELECT COALESCE(SUM(ABS(ct.amount)), 0) FROM coin_transactions ct
+                  JOIN business_operations bo ON bo.id = ct.business_operation_id
+                 WHERE bo.actor_player_id = ? AND ct.reason_type = 'ADMIN_ADJUSTMENT' AND ct.created_at >= ?
+                """).params(adminPlayerId, dayStart).query(Long.class).single();
+        long issued = db.sql("""
+                SELECT COALESCE(SUM(amount), 0) FROM coin_transactions
+                 WHERE reason_type = 'ADMIN_ADJUSTMENT' AND amount > 0 AND created_at >= ?
+                """).param(dayStart).query(Long.class).single();
+        CoinLimits.check(limits, amount, adminUsed, issued);
+
+        Long before = db.sql("SELECT coin_balance FROM players WHERE id = ? FOR UPDATE").param(targetId)
+                .query(Long.class).optional()
+                .orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "플레이어를 찾을 수 없어요."));
+        long after = before + amount;
+        if (after < 0) {
+            throw new ApiProblem(409, "INSUFFICIENT_COIN", "잔액보다 많이 회수할 수 없어요.",
+                    Map.of("balance", before));
+        }
+        db.sql("UPDATE players SET coin_balance = ?, row_version = row_version + 1, updated_at = now() WHERE id = ?")
+                .params(after, targetId).update();
+        UUID tx = UUID.randomUUID();
+        db.sql("""
+                INSERT INTO coin_transactions (id, player_id, amount, balance_after, reason_type, business_operation_id, leg_type)
+                VALUES (?, ?, ?, ?, ?, ?, 'PRIMARY')
+                """).params(tx, targetId, amount, after, CoinReasonType.ADMIN_ADJUSTMENT.name(), op).update();
+        return new CoinMove(before, after, tx);
+    }
+
+    /** 감사 로그 거르기 (모두 선택). from · to 는 한국 날짜, to 는 그 날 끝까지 */
+    public record AuditFilter(String targetType, String targetId, UUID adminId, String admin, String target,
+                              String action, java.time.LocalDate from, java.time.LocalDate to, int limit) {}
+
+    /** 감사 로그 (최신순, 관리자 · 대상 · 기간 · 종류로 거르기) */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> auditLog(String targetType, String targetId, UUID admin, int limit) {
+        return auditLog(new AuditFilter(targetType, targetId, admin, null, null, null, null, null, limit));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> auditLog(AuditFilter f) {
+        java.time.ZoneId seoul = java.time.ZoneId.of("Asia/Seoul");
+        Timestamp from = f.from() == null ? null : Timestamp.from(f.from().atStartOfDay(seoul).toInstant());
+        Timestamp to = f.to() == null ? null : Timestamp.from(f.to().plusDays(1).atStartOfDay(seoul).toInstant());
+        String adminLike = likeOrNull(f.admin());
+        String target = blankToNull(f.target());
+        String targetLike = likeOrNull(target);
+        String action = blankToNull(f.action());
         return db.sql("""
                 SELECT x.id, x.action, x.target_type, x.target_id, x.reason, x.payload::text AS payload, x.created_at,
-                       x.admin_player_id, p.nickname AS admin_nickname
+                       x.admin_player_id, p.nickname AS admin_nickname,
+                       (SELECT t.nickname FROM players t WHERE x.target_type = 'PLAYER' AND t.id::text = x.target_id) AS target_nickname
                   FROM admin_actions x JOIN players p ON p.id = x.admin_player_id
                  WHERE (CAST(? AS varchar) IS NULL OR x.target_type = ?)
                    AND (CAST(? AS varchar) IS NULL OR x.target_id = ?)
                    AND (CAST(? AS uuid) IS NULL OR x.admin_player_id = ?)
+                   AND (CAST(? AS varchar) IS NULL OR p.nickname ILIKE ?)
+                   AND (CAST(? AS varchar) IS NULL OR x.target_id = ?
+                        OR (x.target_type = 'PLAYER' AND x.target_id IN (SELECT t.id::text FROM players t WHERE t.nickname ILIKE ?)))
+                   AND (CAST(? AS varchar) IS NULL OR x.action = ?)
+                   AND (CAST(? AS timestamptz) IS NULL OR x.created_at >= ?)
+                   AND (CAST(? AS timestamptz) IS NULL OR x.created_at < ?)
                  ORDER BY x.created_at DESC LIMIT ?
-                """).params(targetType, targetType, targetId, targetId, admin, admin, Math.max(1, Math.min(limit, 200)))
+                """).params(f.targetType(), f.targetType(), f.targetId(), f.targetId(), f.adminId(), f.adminId(),
+                        adminLike, adminLike, target, target, targetLike, action, action, from, from, to, to,
+                        Math.max(1, Math.min(f.limit(), 500)))
                 .query((rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", rs.getObject("id", UUID.class));
                     m.put("action", rs.getString("action"));
                     m.put("targetType", rs.getString("target_type"));
                     m.put("targetId", rs.getString("target_id"));
+                    m.put("targetNickname", rs.getString("target_nickname"));
                     m.put("reason", rs.getString("reason"));
                     m.put("payload", json.readTree(rs.getString("payload")));
                     m.put("adminPlayerId", rs.getObject("admin_player_id", UUID.class));
@@ -227,6 +350,22 @@ public class AdminPlayerService {
                     m.put("createdAt", rs.getTimestamp("created_at").toInstant().toString());
                     return m;
                 }).list();
+    }
+
+    /** 감사 로그에 나온 행동 종류 (거르기 목록) */
+    @Transactional(readOnly = true)
+    public List<String> auditActions() {
+        return db.sql("SELECT DISTINCT action FROM admin_actions ORDER BY action").query(String.class).list();
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.strip();
+    }
+
+    /** 부분 일치용 ILIKE 글자 (% _ 역슬래시는 글자로). 비면 null */
+    static String likeOrNull(String s) {
+        String v = blankToNull(s);
+        return v == null ? null : "%" + v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     }
 
     private static String mask(String loginId) {
