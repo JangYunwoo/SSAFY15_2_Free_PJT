@@ -1,10 +1,10 @@
 import { SurvivalClient } from './survivalClient.js';
+import { roomSocketUrl } from '../../net/RoomSocket.js';
 
 // 오리배 멀티 연결: REST /api/v1/duckboat (방 목록·빠른 참가·만들기·참가·나가기) + WebSocket /ws/duckboat/{roomId}
 //  보내는 건 페달(tap · 번호가 늘어남)·방향(steer)·출발(start)뿐 — 배 위치·순위는 서버가 계산해서 내려줌
 export function duckboatSocketUrl(room, env = import.meta.env, loc = location) {
-  const base = env?.VITE_WS_BASE || env?.VITE_API_BASE || `${loc.protocol === 'https:' ? 'wss:' : 'ws:'}//${loc.host}`;
-  return `${base.replace(/^http/, 'ws').replace(/\/$/, '')}/ws/duckboat/${encodeURIComponent(room)}`;
+  return roomSocketUrl('duckboat', room, env, loc);
 }
 export class DuckboatClient extends SurvivalClient {
   constructor(options) { super({ ...options, basePath: '/duckboat', url: options.url || duckboatSocketUrl }); this.tapSeq = 0; }
