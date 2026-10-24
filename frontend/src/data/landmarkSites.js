@@ -55,8 +55,8 @@ export const LANDMARK_SITES = Object.freeze({
   bongeunsa: { name: '봉은사', lon: 127.0573, lat: 37.5150, dx: -5.5 },
   gangnamstn: { name: '강남역', lon: 127.0276, lat: 37.4979 },
   ballpark: { name: '잠실야구장', lon: 127.0719, lat: 37.5122, dx: 1.5, dz: 12.5, fixed: true }, // 코엑스 남동쪽 모서리 아래로 (잠실대교 남쪽 끝 연결로가 모서리 틈에서 굽이치지 않게 · 자리 고정)
-  lotte: { name: '롯데월드타워', lon: 127.1025, lat: 37.5125, dx: 4, dz: -3.5 },
-  seokchon: { name: '석촌호수', lon: 127.1040, lat: 37.5095, dz: 4.5 }, // 롯데월드타워와 사이로 2호선 트램
+  lotte: { name: '롯데월드', lon: 127.1025, lat: 37.5125, size: [6, 5.5], dx: 3.5, dz: -0.5 }, // 롯데월드타워·몰(동쪽) + 롯데월드 어드벤처 유리 돔(서쪽) · 12×11칸 · 남쪽 출입구는 석촌호수와 사이 길
+  seokchon: { name: '석촌호수', lon: 127.1040, lat: 37.5095, scale: 1.0, size: [10, 8], dx: 2.5, dz: 12 }, // 롯데월드 남쪽 빈 땅을 꽉 채운 20×16칸 · 서호·동호 + 둘레 산책로 (seoulMap.paintSeokchon) · 북쪽 출입구는 롯데월드와 사이 길
   olympic: { name: '올림픽공원', lon: 127.1214, lat: 37.5207, scale: 1.1, door: [0, 5.1], dx: 2.5, dz: -0.5 }, // 잠실철교 남쪽 비탈 자리 · 출입구 남쪽 면 (서쪽 가장자리를 2호선이 지나감)
   amsa: { name: '암사동 유적', lon: 127.1302, lat: 37.5602, dz: 1 },
   // 한강 위
