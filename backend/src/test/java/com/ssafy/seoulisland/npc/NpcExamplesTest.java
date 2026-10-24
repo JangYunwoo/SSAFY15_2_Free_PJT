@@ -34,14 +34,12 @@ class NpcExamplesTest {
     }
 
     @Test
-    @DisplayName("노트의 모범 대답은 정해진 감정 · 행동만, 1~2문장 · 160자 이하, 기억은 저장 검사를 통과")
+    @DisplayName("노트의 모범 대답은 정해진 감정만 (행동 칸 없음, D5), 1~2문장 · 160자 이하, 기억은 저장 검사를 통과")
     void notesFollowRules() {
         List<NpcPersonas.Example> notes = NpcExamples.all("rangi");
         assertThat(notes).hasSizeGreaterThanOrEqualTo(30);
         for (NpcPersonas.Example ex : notes) {
             assertThat(NpcChatService.EMOTIONS).as(ex.says()).contains(ex.emotion());
-            assertThat(NpcPersonas.ACTIONS).as(ex.says()).contains(ex.action());
-            assertThat(ex.place()).as(ex.says()).isEqualTo(ex.action().equals("go_to") ? ex.place() : "");
             assertThat(ex.speech()).as(ex.says()).isNotBlank().hasSizeLessThanOrEqualTo(160);
             assertThat(ex.speech().split("(?<=[.?!…])\\s+")).as(ex.speech()).hasSizeLessThanOrEqualTo(2);
             assertThat(NpcChatService.fact(ex.memory())).as(ex.says()).isEqualTo(ex.memory());

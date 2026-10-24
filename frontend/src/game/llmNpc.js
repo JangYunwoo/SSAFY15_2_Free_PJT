@@ -12,8 +12,8 @@ import { NpcWalker } from './npcWalker.js';
 //  - 말을 걸면 대화창 아래 입력칸이 열림 → 서버(POST /api/v1/npcs/{code}/chat)가 이 PC 의 Ollama 로 대답을 만듦
 //  - 성격 설명은 서버(NpcPersonas)에만 있음. 여기는 생김새 · 자리 · 고정 대사 · 최근 대화 몇 줄만
 //  - 손님이거나 Ollama 가 꺼져 있으면 고정 대사로 대답 (게임은 그대로)
-//  - 대답의 행동(손 흔들기 · 명소로 걸어가기 · 따라가기 · 집으로)과 대사는 서버가 섬의 모두에게 알림
-//    → npcWalker 가 모든 화면에서 같이 걷게 하고, 근처 주민에게는 대사가 말풍선으로 보임
+//  - 말로는 주민이 움직이지 않음 (D5): 대답에는 의도에 맞는 제안 버튼만 오고, 걷기는 버튼(POST /act)을 눌러야 함
+//  - 대사는 서버가 섬의 모두에게 알려 근처 주민에게 말풍선으로 보이고, 같이 가기 · 따라가기는 누른 사람 화면에서만 걸음 (D10)
 //  - NPC 를 늘리려면: 서버 NpcPersonas 에 성격 · 예시, 여기 LLM_NPCS 에 생김새 · 자리 · 고정 대사
 // ============================================================
 export const RANGI = {
@@ -27,6 +27,7 @@ export const RANGI = {
   queue: (n) => `지금 다른 주민이랑 얘기 중이야. 조금만 기다려 줄래? (대기 ${n}번째)`,
   resting: '음… 잠깐 숨 좀 돌릴게. 이따 다시 얘기하자!',
   missed: '바람 소리 때문에 잘 못 들었어. 한 번만 더 말해 줄래?',
+  stuck: '어? 잠깐, 발이 안 떨어지네. 조금 있다 다시 해 보자.', // 버튼 행동을 서버에 못 보냄
 };
 export const MONGSIL = {
   code: 'mongsil', name: '몽실 사장', tag: '#B0875A', offset: [-2.4, 1.2], pitch: 1.15,
@@ -38,8 +39,21 @@ export const MONGSIL = {
   queue: (n) => `지금 다른 손님 상담 중이에요. 조금만 기다려 주세요. (대기 ${n}번째)`,
   resting: '아이고, 잠깐 쉬었다 할게요. 조금 있다 다시 오세요.',
   missed: '어이쿠, 잘 못 들었어요. 한 번만 더 말씀해 주시겠어요?',
+  stuck: '어이쿠, 무릎이… 조금 있다 다시 해 봐요.',
 };
 export const LLM_NPCS = [RANGI, MONGSIL];
+
+// 대화창 늘 있는 버튼 줄 (4개까지, ▸ 는 목록을 펼침 — 설계 10-1). 문구는 섬 안의 말로
+export const NPC_ROW = [
+  { action: 'places', label: '같이 가자 ▸' },
+  { action: 'follow', label: '따라와' },
+  { action: 'games', label: '같이 놀자 ▸' },
+  { action: 'end', label: '잘 있어' },
+];
+// [같이 가자 ▸] 목록: 서버 NpcPersonas.PLACES 와 같은 명소 id (이름은 지도 명소에서)
+export const NPC_PLACES = ['gyeongbok', 'sungnyemun', 'myeongdong', 'dongnimmun', 'bugak', 'heunginjimun', 'ddp', 'namsan', 'museum', 'itaewon', 'seoulforest'];
+// [같이 놀자 ▸] 목록: 서버 NpcIntent.GAMES 와 같은 놀이 id
+export const NPC_GAMES = [{ id: 'catchball', name: '야구' }, { id: 'kart', name: '카트' }, { id: 'karaoke', name: '노래방' }, { id: 'fish', name: '낚시' }];
 
 // 대답과 함께 이름표 옆에 보여 줄 감정
 export const EMOTION_ICON = { happy: '😆', surprised: '😲', scared: '😨', angry: '😤', sad: '😢', neutral: '' };
@@ -102,34 +116,51 @@ export class NpcTalk {
   // 대화창을 열 때마다: 말 수를 다시 센다 (지난 대화 줄은 그대로 들고 있음)
   begin() { this.turns = 0; }
 
-  // GA4 npc_turn: 말 한 번마다. mode llm(대화 모드) · resting(쉼) · busy(줄) · limited(말 수 제한) · fallback(고정 대사)
+  // GA4 npc_turn: 말 한 번마다. mode llm(대화 모드) · resting(쉼) · busy(줄) · limited(말 수 제한) · fallback(고정 대사) · action 칸은 의도
   track(mode, action) {
     this.turns++;
     gaEvent('npc_turn', { npc_code: this.def.code, mode, turn: this.turns, action: action || 'none' });
   }
 
-  // 말 한 마디 → { speech, emotion, action, place, followId, seq } (실패해도 고정 대사로 대답을 돌려줌)
+  // 말 한 마디 → { speech, emotion, intent, place, buttons, end } (실패해도 고정 대사로 대답을 돌려줌). 말로는 움직이지 않음
   // clock: 섬 시계 "HH:mm"
-  // trip: 같이 가기 고르기 { place, mode: walk | ride } (NPC 가 제안한 뒤 버튼으로 고른 것)
-  async say(text, clock, trip) {
+  async say(text, clock) {
     const message = text.trim().slice(0, 80);
     if (!message || this.busy) return null;
     if (!this.member()) return { speech: this.def.guest, emotion: 'sad' };
     this.busy = true;
     try {
-      const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY), clock, trip);
+      const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY), clock);
       this.history.push({ who: 'player', text: message }, { who: 'npc', text: r.speech });
       this.history = this.history.slice(-HISTORY);
-      this.track('llm', r.action);
+      this.track('llm', r.intent);
       return r;
     } catch (e) {
       if (e?.code === 'RATE_LIMITED') { this.track('limited'); return { speech: this.def.busy, emotion: 'sad' }; }
       // 자리가 꽉 참 → 줄 순서 (다시 말 걸면 순서대로 들어감) · GPU 가 버거워 쉼 → 대화를 맺음
       if (e?.code === 'NPC_BUSY') { this.track('busy'); return { speech: this.def.queue(e.details?.position ?? 1), emotion: 'neutral' }; }
-      if (e?.code === 'NPC_RESTING') { this.track('resting', 'end'); return { speech: this.def.resting, emotion: 'neutral', action: 'end' }; }
+      if (e?.code === 'NPC_RESTING') { this.track('resting', 'bye'); return { speech: this.def.resting, emotion: 'neutral', end: true }; }
       if (e?.code !== 'NPC_UNAVAILABLE' && e?.code !== 'NPC_DISABLED') console.warn('NPC 대화 실패', e?.code || e);
       this.track('fallback');
       return { speech: this.def.fallback[this.miss++ % this.def.fallback.length], emotion: 'neutral' };
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  // 버튼 행동 { action, place, game } → { ok, walk, place, followId, seq, speech, emotion, buttons, end } (GA4 npc_action)
+  // 거절(ok=false)도 주민 대사로 옴. 서버에 못 보내면 주민다운 말로 대신 (움직이지 않음)
+  async act({ action, place = '', game = '' }, clock) {
+    if (this.busy) return null;
+    gaEvent('npc_action', { npc_code: this.def.code, action, place: place || game || '' });
+    if (!this.member()) return { ok: false, speech: this.def.guest, emotion: 'sad' };
+    this.busy = true;
+    try {
+      return await npcApi.act(this.def.code, { action, place, game, clock });
+    } catch (e) {
+      if (e?.code === 'RATE_LIMITED') return { ok: false, speech: this.def.busy, emotion: 'sad' };
+      console.warn('NPC 버튼 행동 실패', e?.code || e);
+      return { ok: false, speech: this.def.stuck, emotion: 'neutral', end: action === 'end' };
     } finally {
       this.busy = false;
     }

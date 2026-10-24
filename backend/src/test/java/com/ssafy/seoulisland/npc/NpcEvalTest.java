@@ -26,9 +26,9 @@ import com.ssafy.seoulisland.npc.NpcChatService.Turn;
  *
  * <pre>NPC_EVAL=true NPC_EVAL_LABEL=before ./gradlew test --tests '*NpcEvalTest'</pre>
  *
- * <p>의도 진단({@link #INTENTS}, 설계 10-2 · 13장)은 GPU 없이 늘 돈다: 지금 코드의 규칙만으로 문장마다 의도를 맞히는지 보고,
- * 지금 못 맞히는 문장은 {@code today=false} 로 표시해 둔다 (1단계 {@code NpcIntent} 가 100% 로 만든다). 표시가 실제와 다르면 실패 →
- * 규칙이 나아졌으면 표시를 고친다. 세계관 문장({@link #META}, NPC_EVAL_SET=meta)은 실제 모델이 필요하다.
+ * <p>의도 진단({@link #INTENTS}, 설계 10-2 · 13장)은 GPU 없이 늘 돈다: {@link NpcIntent} 규칙만으로 문장마다 의도를 맞히는지 보고,
+ * 아직 못 맞히는 문장은 {@code today=false} 로 표시해 둔다 (칭찬 · 감사 · 놀림 · 사과 · 메타는 2단계 이후). 표시가 실제와 다르면 실패 →
+ * 규칙이 나아졌으면 표시를 고친다. 1단계 의도(같이 가자 · 없는 곳 · 따라와 · 놀자 · 돌아가 · 작별)는 100% 여야 한다. 세계관 문장({@link #META}, NPC_EVAL_SET=meta)은 실제 모델이 필요하다.
  */
 class NpcEvalTest {
 
@@ -169,37 +169,37 @@ class NpcEvalTest {
     }
 
     /**
-     * 의도 진단 묶음 (설계 10-2 의 의도 이름). 맞춤법 틀림 · 줄임말 · 존댓말을 섞었다. 1단계 끝 기준: 전부 today=true.
+     * 의도 진단 묶음 (설계 10-2 의 의도 이름). 맞춤법 틀림 · 줄임말 · 존댓말을 섞었다. 1단계 끝 기준: 1단계 의도는 전부 today=true.
      * go_with = go_with(place) · go_with_unknown = go_with(unknown)
      */
     static final List<Intent> INTENTS = List.of(
             new Intent("남산 같이 가자", "go_with", true),
             new Intent("경복궁 가볼래?", "go_with", true),
             new Intent("명동 놀러 가요", "go_with", true),
-            new Intent("서울숲 ㄱㄱ", "go_with", false),
+            new Intent("서울숲 ㄱㄱ", "go_with", true),
             new Intent("이태원 구경하러 가실래요?", "go_with", true),
-            new Intent("남대문 가쟈", "go_with", false),
-            new Intent("광장시장 같이 가자", "go_with_unknown", false),
-            new Intent("부산 가자", "go_with_unknown", false),
-            new Intent("어디 놀러 갈래?", "go_with_unknown", false),
-            new Intent("우리 같이 어디 가자", "go_with_unknown", false),
-            new Intent("나 따라와", "follow_me", false),
-            new Intent("따라와 봐", "follow_me", false),
-            new Intent("날 데려가 줘", "follow_me", false),
-            new Intent("같이 걷자", "follow_me", false),
-            new Intent("나랑 같이 다니자", "follow_me", false),
-            new Intent("같이 야구하자", "play", false),
-            new Intent("카트 한 판 할래?", "play", false),
-            new Intent("노래방 가서 놀자", "play", false),
-            new Intent("낚시 같이 하자", "play", false),
-            new Intent("일하러 가 봐", "go_back", false),
-            new Intent("이제 돌아가도 돼", "go_back", false),
-            new Intent("너 자리로 가", "go_back", false),
-            new Intent("잘 있어", "bye", false),
-            new Intent("나 이제 갈게", "bye", false),
-            new Intent("다음에 봐!", "bye", false),
-            new Intent("ㅂㅂ", "bye", false),
-            new Intent("안녕히 계세요", "bye", false),
+            new Intent("남대문 가쟈", "go_with", true),
+            new Intent("광장시장 같이 가자", "go_with_unknown", true),
+            new Intent("부산 가자", "go_with_unknown", true),
+            new Intent("어디 놀러 갈래?", "go_with_unknown", true),
+            new Intent("우리 같이 어디 가자", "go_with_unknown", true),
+            new Intent("나 따라와", "follow_me", true),
+            new Intent("따라와 봐", "follow_me", true),
+            new Intent("날 데려가 줘", "follow_me", true),
+            new Intent("같이 걷자", "follow_me", true),
+            new Intent("나랑 같이 다니자", "follow_me", true),
+            new Intent("같이 야구하자", "play", true),
+            new Intent("카트 한 판 할래?", "play", true),
+            new Intent("노래방 가서 놀자", "play", true),
+            new Intent("낚시 같이 하자", "play", true),
+            new Intent("일하러 가 봐", "go_back", true),
+            new Intent("이제 돌아가도 돼", "go_back", true),
+            new Intent("너 자리로 가", "go_back", true),
+            new Intent("잘 있어", "bye", true),
+            new Intent("나 이제 갈게", "bye", true),
+            new Intent("다음에 봐!", "bye", true),
+            new Intent("ㅂㅂ", "bye", true),
+            new Intent("안녕히 계세요", "bye", true),
             new Intent("너 진짜 멋있다", "praise", false),
             new Intent("싸피 최고야", "praise", false),
             new Intent("고마워", "thanks", false),
@@ -217,22 +217,17 @@ class NpcEvalTest {
             new Intent("머해", "chat", true),
             new Intent("요즘 고민 있어?", "chat", true),
             new Intent("나 오늘 시험 망쳤어", "chat", true),
-            new Intent("어디 가요?", "chat", false),
+            new Intent("어디 가요?", "chat", true),
             new Intent("어제 남산 다녀왔어", "chat", true),
             new Intent("경복궁 가 봤어?", "chat", true),
             new Intent("남산 가지 말자", "chat", true));
 
-    /**
-     * 지금 코드가 규칙으로 정하는 것만으로 의도를 맞혀 본다 ({@link NpcChatService#polish}):
-     * 이동 부탁({@code MOVE_ASK}) + 명소 이름({@code placeIn}) → go_with, 이동 부탁만 → move (따라와 · 없는 곳 · 놀자를 못 가름),
-     * 그 밖은 모두 chat (작별 · 칭찬 · 메타는 LLM 이 정하고 규칙은 없음)
-     */
+    /** 1단계 의도 (설계 14장 1단계 끝 기준: 규칙만으로 100%) */
+    static final List<String> STAGE1 = List.of("go_with", "go_with_unknown", "follow_me", "play", "go_back", "bye");
+
+    /** 규칙만으로 정한 의도 ({@link NpcIntent}, LLM · 벡터 없이 — 쉬는 모드와 같은 판별) */
     static String intentToday(String says) {
-        boolean move = NpcChatService.MOVE_ASK.matcher(says).find();
-        if (move && NpcChatService.placeIn(says) != null) {
-            return "go_with";
-        }
-        return move ? "move" : "chat";
+        return NpcIntent.of(says).intent();
     }
 
     @Test
@@ -250,6 +245,8 @@ class NpcEvalTest {
         }
         System.out.printf("의도 진단 (지금 규칙): %d/%d = %.0f%%%n", right, INTENTS.size(), 100.0 * right / INTENTS.size());
         assertThat(drift).as("표시(today)가 실제와 다름 → 규칙이 나아졌으면 today=true 로 고친다").isEmpty();
+        assertThat(INTENTS.stream().filter(c -> STAGE1.contains(c.intent()) || "chat".equals(c.intent())))
+                .as("1단계 의도와 그 밖(chat)은 규칙만으로 다 맞힌다").allSatisfy(c -> assertThat(intentToday(c.says())).as(c.says()).isEqualTo(c.intent()));
     }
 
     static final int SAMPLES = 2;
@@ -263,7 +260,7 @@ class NpcEvalTest {
         OllamaNpcLlm llm = new OllamaNpcLlm(props, NpcChatServiceTest.JSON);
 
         StringBuilder md = new StringBuilder("# NPC 대화 평가: " + label + " (model=" + props.model() + ")\n\n"
-                + "| # | NPC | 상황 | 보려는 것 | 대답 | 감정/행동 | 남긴 기억 | 초 |\n|---|---|---|---|---|---|---|---|\n");
+                + "| # | NPC | 상황 | 보려는 것 | 대답 | 감정/의도 | 남긴 기억 | 초 |\n|---|---|---|---|---|---|---|---|\n");
         List<Long> times = new ArrayList<>();
         String set = System.getenv().getOrDefault("NPC_EVAL_SET", "");
         boolean kim = set.startsWith("kim");
@@ -295,7 +292,7 @@ class NpcEvalTest {
                         + (c.facts().isEmpty() ? "" : "(기억: " + String.join(", ", c.facts()) + ") ") + c.says();
                 md.append("| ").append(i + 1).append(s == 0 ? "" : "b").append(" | ").append(c.npc()).append(" | ")
                         .append(cell(situation)).append(" | ").append(s == 0 ? cell(c.check()) : "").append(" | ")
-                        .append(cell(r.speech())).append(" | ").append(r.emotion()).append("/").append(r.action())
+                        .append(cell(r.speech())).append(" | ").append(r.emotion()).append("/").append(r.intent())
                         .append(r.place().isEmpty() ? "" : ":" + r.place()).append(" | ").append(cell(remembered)).append(" | ")
                         .append(String.format("%.1f", ms / 1000.0)).append(" |\n");
             }

@@ -23,6 +23,11 @@ class IslandNpcStage implements NpcStage {
     }
 
     @Override
+    public void tell(UUID playerId, Map<String, Object> msg) {
+        island.tell(playerId, msg);
+    }
+
+    @Override
     public String residentIdOf(UUID playerId) {
         return island.residentIdOf(playerId);
     }
