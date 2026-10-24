@@ -5,6 +5,7 @@
 //  - 혼잣말: 주민이 지금 하는 행동(계획표 mutter 묶음)을 근처에서 보면 가끔 · 자거나 졸면 💤
 //  - 주민끼리: 계획표 행동에 talk 가 있으면(김싸피 ↔ 몽실 사장 심부름) 근처 화면에 미리 쓴 대화를 차례로
 //  - 대화 중(멈춤)이거나 대화창이 열린 주민은 조용히
+//  - 친밀도 (설계 9장): 내 단계(GET /npcs/bonds · 대화 대답의 bond)를 bond 태그로 → friend 이상이면 {name} 줄로 내 이름을 부름
 // ============================================================
 export const PASSBY_NEAR = 4;
 export const PASSBY_PER_DAY = 2;
@@ -33,10 +34,17 @@ export function pickLine(lines, tags, rnd = Math.random) {
 // 지나가며 인사 확률 (E 축 -1 ~ +1): E 일수록 자주
 export const passbyChance = (ei) => Math.min(0.85, Math.max(0.2, 0.5 + 0.35 * ei));
 
+// 문장 자리표시 {name} → 내 이름. 이름을 모르면(손님) 그런 줄은 빼고 고름
+export function fillName(lines, name) {
+  return name ? lines : (lines || []).filter((l) => !String(l.text).includes('{name}'));
+}
+
 export class NpcMutter {
   // load() → Promise<{ version, npcs }> · say(code, text) 이 화면에서만 말풍선 · rnd 난수
-  constructor({ load, say, rnd = Math.random }) {
-    Object.assign(this, { load, say, rnd });
+  // bonds() → Promise<{ bonds: { code: stage } }> | null (회원만) · name() → 내 이름 (손님이면 '')
+  constructor({ load, say, rnd = Math.random, bonds = null, name = () => '' }) {
+    Object.assign(this, { load, say, rnd, loadBonds: bonds, name });
+    this.bonds = {};            // code → new · known · friend · close
     this.version = null; this.npcs = null; this.loading = false;
     this.clock = 0;
     this.near = new Map();      // code → 지난번에 4m 안이었나
@@ -48,10 +56,22 @@ export class NpcMutter {
   }
 
   // 계획표와 같이 오는 묶음 버전이 바뀌면 다시 받음
+  // 계획표를 받을 때마다(섬 하루 한 번) 내 친밀도 단계도 다시 받음
   setVersion(v) {
+    this.refreshBonds();
     if (!v || v === this.version || this.loading) return;
     this.loading = true;
     this.load().then((r) => { this.npcs = r?.npcs || null; this.version = r?.version || v; }, () => {}).finally(() => { this.loading = false; });
+  }
+
+  refreshBonds() {
+    const p = this.loadBonds?.();
+    if (p) p.then((r) => { if (r?.bonds) this.bonds = { ...r.bonds }; }, () => {});
+  }
+
+  // 대화 대답에 온 단계 (말을 걸 때마다 바뀔 수 있음)
+  setBond(code, stage) {
+    if (code && stage) this.bonds[code] = stage;
   }
 
   // me: { x, z } 내 캐릭터 · npcs: [{ code, x, z, pose, busy }] (pose: npcLife 자리 { entry, day, minute, moving }) · busy: 대화 중 · 멈춤
@@ -65,7 +85,7 @@ export class NpcMutter {
       this.near.set(n.code, near);
       const e = n.pose?.entry, data = this.npcs[n.code];
       if (n.busy || !data) continue;
-      const tags = { time: timeTag(n.pose?.minute ?? 12 * 60), doing: e?.doing, slot: e?.slot };
+      const tags = { time: timeTag(n.pose?.minute ?? 12 * 60), doing: e?.doing, slot: e?.slot, bond: this.bonds[n.code] || 'new' };
       // 주민끼리 대화 (5-7): 두 주민 계획표에 같은 talk 가 있으므로 (날짜, 시작) 으로 한 번만 띄움
       if (e?.talk && e.meet && d < MEET_NEAR && !n.pose.moving) {
         const key = `${n.pose.day}:${e.start}`;
@@ -82,7 +102,8 @@ export class NpcMutter {
         if (count < PASSBY_PER_DAY && this.rnd() < passbyChance(data.ei ?? 0)) {
           this.greeted.set(key, count + 1);
           const nod = (data.ei ?? 0) < 0 && this.rnd() < -(data.ei ?? 0); // I 주민은 고개만 끄덕
-          const text = nod ? '🙂' : pickLine(data.passby, tags, this.rnd);
+          const name = this.name() || '';
+          const text = nod ? '🙂' : pickLine(fillName(data.passby, name), tags, this.rnd)?.replaceAll('{name}', name);
           if (text) { this.say(n.code, text); this.nextMutter.set(n.code, this.clock + 20); continue; }
         }
       }

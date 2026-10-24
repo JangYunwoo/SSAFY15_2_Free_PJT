@@ -8,7 +8,8 @@ import { gaEvent, gaOnSuccess } from '../lib/ga.js';
 const npc = (code) => `/npcs/${encodeURIComponent(code)}`;
 
 export const npcApi = {
-  // POST /api/v1/npcs/{code}/chat { message, history, clock } → 200 { npcCode, speech, emotion, intent, place, buttons[], end, speechId, mode, voice }
+  // POST /api/v1/npcs/{code}/chat { message, history, clock } → 200 { npcCode, speech, emotion, intent, place, buttons[], end, speechId, mode, voice, bond }
+  //  bond: 이 말까지 반영한 그 주민과의 친밀도 단계 (new · known · friend · close)
   //  clock: 섬 시계 "HH:mm" (NPC 가 아침인지 밤인지 알게)
   //  mode: talk(대화 모드, LLM) · rest(쉬는 모드: GPU 가 꺼졌거나 줄 → 미리 써 둔 노트로 바로 대답, 같이 하기 버튼 숨김)
   //  voice: 쉬는 모드 대답의 미리 만든 목소리 주소 (없으면 null → 브라우저 목소리)
@@ -30,6 +31,9 @@ export const npcApi = {
 
   // GET /api/v1/npcs/lines → 200 { version, npcs: { code: { ei, mutter: { 묶음: [{ text, when }] }, passby: [...] } } } (혼잣말 · 지나가며 인사, 손님도)
   lines: () => call('GET', '/npcs/lines', null, undefined, 10000),
+
+  // GET /api/v1/npcs/bonds → 200 { bonds: { rangi: 'friend', mongsil: 'new' } } (내 친밀도 단계, 회원만 — 친구 이상이면 지나가며 이름을 부름)
+  bonds: () => call('GET', '/npcs/bonds', null, undefined, 10000),
 
   // POST /api/v1/npcs/{code}/hold → 200 { held, until } (대화창을 열면 모든 화면에서 주민이 멈춤, 설계 5-5). 한 사람 몫 3분 · 그 뒤 5분은 held=false
   hold: (code) => call('POST', `${npc(code)}/hold`, null, undefined, 5000),

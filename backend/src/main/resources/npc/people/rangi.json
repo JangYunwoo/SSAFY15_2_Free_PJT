@@ -21,6 +21,7 @@
     { "if": { "doing": ["sleep"], "bond_below": "close" }, "note": "refuse.sleepy" },
     { "if": { "place_tag": ["water"] }, "note": "refuse.water", "dislike": true },
     { "if": { "mood": ["down"], "action": ["PLAY"] }, "note": "refuse.not_in_mood" },
-    { "if": { "doing": ["work"], "action": ["GO_WALK", "GO_RIDE"], "bond_below": "friend", "chance_by": "0.1 - jp * 0.2" }, "note": "refuse.working" }
+    { "if": { "doing": ["work"], "action": ["GO_WALK", "GO_RIDE"], "bond_below": "friend", "chance_by": "0.1 - jp * 0.2" }, "note": "refuse.working" },
+    { "if": { "action": ["FOLLOW"], "bond_below": "known", "chance_by": "0.3 - ei * 0.2" }, "note": "refuse.shy" }
   ]
 }

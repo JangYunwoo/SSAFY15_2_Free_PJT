@@ -86,24 +86,29 @@ public class NpcChatService {
      * @param speechId 이 대사를 목소리로 받을 id ({@link NpcVoiceService}). 컨트롤러가 붙인다
      * @param mode     talk(대화 모드, LLM) · rest(쉬는 모드, 노트) — rest 면 화면이 같이 하기 버튼을 숨긴다 (D9)
      * @param voice    미리 만든 목소리 주소 (쉬는 모드 노트 대답, 설계 6-5). 서비스는 "{code}/{파일 이름}" 을 넣고 컨트롤러가 파일이 있을 때만 주소로 바꾼다
+     * @param bond     이 말을 반영한 친밀도 단계 (new · known · friend · close, 설계 9장) — 화면이 지나가며 인사에 쓴다
      */
     public record ChatReply(String npcCode, String speech, String emotion, String intent, String place,
-            List<NpcIntent.Button> buttons, boolean end, String speechId, String mode, String voice) {
+            List<NpcIntent.Button> buttons, boolean end, String speechId, String mode, String voice, String bond) {
         public ChatReply(String npcCode, String speech, String emotion, String intent, String place,
                 List<NpcIntent.Button> buttons, boolean end, String speechId) {
-            this(npcCode, speech, emotion, intent, place, buttons, end, speechId, TALK, null);
+            this(npcCode, speech, emotion, intent, place, buttons, end, speechId, TALK, null, null);
         }
 
         ChatReply withSpeechId(String id) {
-            return new ChatReply(npcCode, speech, emotion, intent, place, buttons, end, id, mode, voice);
+            return new ChatReply(npcCode, speech, emotion, intent, place, buttons, end, id, mode, voice, bond);
         }
 
         ChatReply withVoice(String url) {
-            return new ChatReply(npcCode, speech, emotion, intent, place, buttons, end, speechId, mode, url);
+            return new ChatReply(npcCode, speech, emotion, intent, place, buttons, end, speechId, mode, url, bond);
+        }
+
+        ChatReply withBond(String stage) {
+            return new ChatReply(npcCode, speech, emotion, intent, place, buttons, end, speechId, mode, voice, stage);
         }
 
         ChatReply rest(String voiceKey) {
-            return new ChatReply(npcCode, speech, emotion, intent, place, List.of(), end, speechId, REST, voiceKey);
+            return new ChatReply(npcCode, speech, emotion, intent, place, List.of(), end, speechId, REST, voiceKey, bond);
         }
 
         boolean resting() {
@@ -152,6 +157,8 @@ public class NpcChatService {
 
     private final NpcStage stage;
     private final NpcMemoryStore memories;
+    /** 친밀도 (설계 9장, DB) */
+    private final NpcBondStore bonds;
     private final NpcSeats seats;
     private final NpcScene scene = new NpcScene();
     /** 주민 상태 · 기분 (설계 4장). 기분은 서버 메모리라 다시 켜면 바탕 기분에서 시작 */
@@ -171,16 +178,24 @@ public class NpcChatService {
     private final AtomicLong seq = new AtomicLong(System.currentTimeMillis());
 
     @Autowired
-    public NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories) {
-        this(props, llm, json, stage, memories, Clock.systemUTC());
+    public NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories,
+            NpcBondStore bonds) {
+        this(props, llm, json, stage, memories, bonds, Clock.systemUTC());
     }
 
+    /** 테스트용: 친밀도는 메모리에 */
     NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories, Clock clock) {
+        this(props, llm, json, stage, memories, new NpcBondStore.Local(clock), clock);
+    }
+
+    NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories, NpcBondStore bonds,
+            Clock clock) {
         this.props = props;
         this.llm = llm;
         this.json = json;
         this.stage = stage;
         this.memories = memories;
+        this.bonds = bonds;
         this.clock = clock;
         this.seats = new NpcSeats(clock);
         this.state = new NpcState(clock);
@@ -189,6 +204,36 @@ public class NpcChatService {
     /** 주민 상태 (테스트 · 관리용) */
     NpcState state() {
         return state;
+    }
+
+    /** 친밀도 (테스트 · 관리용) */
+    NpcBondStore bonds() {
+        return bonds;
+    }
+
+    /** 친밀도에 일을 반영하고 지금 단계를 돌려준다 (설계 9장). kinds 가 비면 읽기만. DB 가 안 되면 new — 대답은 그대로 준다 */
+    private String bond(UUID player, String npcCode, List<String> kinds, long day) {
+        try {
+            return (kinds.isEmpty() ? bonds.load(player, npcCode) : bonds.record(player, npcCode, kinds, day)).stage(clock.instant());
+        } catch (RuntimeException e) {
+            log.warn("NPC 친밀도 읽기/저장 실패 npc={}: {}", npcCode, e.getMessage());
+            return NpcBondStore.STAGES.getFirst();
+        }
+    }
+
+    /** 이 회원과 주민들의 친밀도 단계 (화면의 지나가며 인사 · 이름 부르기, 설계 5-6). 만난 적 없는 주민은 new */
+    public Map<String, String> bondStages(PlayerPrincipal me) {
+        Map<String, String> known = Map.of();
+        try {
+            known = bonds.stages(me.playerId());
+        } catch (RuntimeException e) {
+            log.warn("NPC 친밀도 읽기 실패: {}", e.getMessage());
+        }
+        Map<String, String> out = new LinkedHashMap<>();
+        for (String code : NpcNotes.NPCS) {
+            out.put(code, known.getOrDefault(code, NpcBondStore.STAGES.getFirst()));
+        }
+        return out;
     }
 
     public ChatReply chat(PlayerPrincipal me, String npcCode, ChatRequest req) {
@@ -213,8 +258,15 @@ public class NpcChatService {
         state.talked(npcCode, me.playerId());
         hold(me, npcCode, now); // 말이 이어지면 멈춤을 늘린다 (설계 5-5)
         state.event(npcCode, me.playerId(), intent.intent()); // 칭찬 · 고마워 · 놀림만 기분을 민다
+        // 친밀도 (설계 9장): 대화 +2 (섬 하루 1번) · 칭찬 +1 · 무례 −3 — 두 모드 똑같이 (GPU 상태가 관계를 바꾸지 않게)
+        List<String> kinds = new ArrayList<>(List.of(NpcBondStore.TALK));
+        if (NpcIntent.PRAISE.equals(intent.intent()) || NpcIntent.INSULT.equals(intent.intent())) {
+            kinds.add(intent.intent());
+        }
+        String bond = bond(me.playerId(), npcCode, kinds, now.day());
+        now = now.with("bond", bond);
         if (!talkMode(me)) {
-            return rest(me, npcCode, player, message, intent, now);
+            return rest(me, npcCode, player, message, intent, now).withBond(bond);
         }
 
         List<Message> messages = new ArrayList<>();
@@ -240,7 +292,7 @@ public class NpcChatService {
         NpcMemoryStore.Memory memory = memories.load(me.playerId(), npcCode);
         boolean full = GREETING.matcher(message).find() || SCENE_ASK.matcher(message).find();
         String world = scene.describe(now, stage.population(), clock.instant(), full, me.playerId());
-        messages.add(new Message("user", world + " " + NpcPersonas.userLine(player, context(memory, message), message)));
+        messages.add(new Message("user", world + " " + NpcPersonas.userLine(player, context(memory, message, bond), message)));
 
         // 형식이 틀리거나 한자 · 영어 낱말이 섞이면 한 번만 다시 묻는다. 연결 실패는 다시 묻지 않는다 (대기 시간이 두 배가 됨)
         for (int attempt = 1; ; attempt++) {
@@ -280,7 +332,7 @@ public class NpcChatService {
                     said = polish(said, message, player);
                 }
                 {
-                    ChatReply reply = say(me, npcCode, player, said, intent);
+                    ChatReply reply = say(me, npcCode, player, said, intent).withBond(bond);
                     if (reply.end()) {
                         seats.release(me.playerId()); // 대화를 맺으면 자리를 다음 사람에게
                     }
@@ -564,10 +616,11 @@ public class NpcChatService {
         String game = req.game() == null ? "" : req.game().strip();
         String key = npcCode + ":" + me.playerId();
         Instant now = clock.instant();
-        NpcState.Snapshot st = state.now(npcCode);
+        // 친밀도 단계로 거절 조건(bond_below) · 버튼 대사 변형이 바뀐다 (설계 9장: 친구는 거절하던 것 일부 수락)
+        NpcState.Snapshot st = state.now(npcCode).with("bond", bond(me.playerId(), npcCode, List.of(), 0));
         Companion with = companions.get(key);
         if (with != null && !with.until().isAfter(now)) {
-            companions.remove(key, with);
+            finish(key, with);
             with = null;
         }
         String refuse = null;
@@ -607,7 +660,7 @@ public class NpcChatService {
         switch (action) {
             case GO_WALK, GO_RIDE -> companions.put(key, new Companion(action, place, now.plus(WALK_FOR)));
             case FOLLOW -> companions.put(key, new Companion(action, "", now.plus(FOLLOW_FOR)));
-            case GO_BACK -> companions.remove(key);
+            case GO_BACK -> finish(key, with);
             default -> {
             }
         }
@@ -670,18 +723,35 @@ public class NpcChatService {
      * 30분 안에 다시 말하면 같은 만남 ("지금 이야기 중"), 더 쉬었다 오면 새 만남 (NpcMemories 도 같은 기준으로 센다)
      */
     String context(NpcMemoryStore.Memory m, String message) {
+        return context(m, message, null);
+    }
+
+    /**
+     * bond: 친밀도 단계 (설계 9장) — 아는 사이 이상이면 "친구 사이" 처럼 붙인다. 새 만남의 인사(단짝이면 아무 첫 말)엔 기억을 다 주고
+     * 하나를 먼저 꺼내 안부를 묻게 한다 (설계 14장 5단계: "시험은 잘 봤어?")
+     */
+    String context(NpcMemoryStore.Memory m, String message, String bond) {
+        String ties = BOND_WORDS.containsKey(bond) ? " · " + BOND_WORDS.get(bond) : "";
         if (m.talks() == 0 || m.lastTalkedAt() == null) {
-            return "처음 만남";
+            return "처음 만남" + ties;
         }
         List<String> related = relevant(m.facts(), message);
         String facts = related.isEmpty() ? "" : " · 네 기억: " + String.join(" / ", related);
         if (m.lastTalkedAt().isAfter(clock.instant().minus(NpcMemoryStore.SAME_MEETING))) {
-            return (m.talks() == 1 ? "처음 만남" : m.talks() + "번째 만남") + " · 지금 이야기 중" + facts;
+            return (m.talks() == 1 ? "처음 만남" : m.talks() + "번째 만남") + ties + " · 지금 이야기 중" + facts;
         }
         long days = ChronoUnit.DAYS.between(m.lastTalkedAt().atZone(SEOUL).toLocalDate(), clock.instant().atZone(SEOUL).toLocalDate());
         String ago = days <= 0 ? "오늘" : days == 1 ? "어제" : days + "일 전";
-        return (m.talks() + 1) + "번째 만남 · 마지막 대화 " + ago + facts;
+        if (!m.facts().isEmpty() && (GREETING.matcher(message).find() || "close".equals(bond))) {
+            facts = " · 네 기억: " + String.join(" / ", m.facts()) + " · " + RECALL;
+        }
+        return (m.talks() + 1) + "번째 만남" + ties + " · 마지막 대화 " + ago + facts;
     }
+
+    /** 친밀도 단계 → 상황 줄 말 (new 는 안 붙임) */
+    static final Map<String, String> BOND_WORDS = Map.of("known", "아는 사이", "friend", "친구 사이", "close", "단짝");
+    /** 새 만남 인사에서 기억을 꺼내게 하는 말 (대화 모드) */
+    static final String RECALL = "인사하며 기억 하나를 먼저 꺼내 그 뒤 어떻게 됐는지 물어봐";
 
     /** 시간 · 오늘 · 주변 사람을 묻는 말 (이때만 지금 세상을 다 준다, {@link NpcScene#describe}) */
     static final Pattern SCENE_ASK = Pattern.compile(
@@ -778,8 +848,26 @@ public class NpcChatService {
 
     @Scheduled(fixedDelay = 60_000)
     void sweep() {
-        Instant cutoff = clock.instant().minus(props.chatWindow());
+        Instant now = clock.instant();
+        Instant cutoff = now.minus(props.chatWindow());
         windows.entrySet().removeIf(e -> e.getValue().startedAt.isBefore(cutoff));
+        companions.forEach((key, c) -> {
+            if (!c.until().isAfter(now)) {
+                finish(key, c); // 동행이 시간이 다 돼 끝남 → 친밀도 +5
+            }
+        });
+    }
+
+    /**
+     * 동행이 끝남 ([그래, 가 봐] · 시간이 다 됨): 지우고 친밀도 +5 (설계 9장 동행 완료). 지운 쪽만 세서 한 동행에 한 번.
+     * 6단계 동행 세션이 생기면 그 끝에서 부른다
+     */
+    void finish(String key, Companion c) {
+        if (c == null || !companions.remove(key, c)) {
+            return;
+        }
+        int at = key.indexOf(':');
+        bond(UUID.fromString(key.substring(at + 1)), key.substring(0, at), List.of(NpcBondStore.COMPANION), NpcState.day(clock.instant()));
     }
 
     private static final class Window {

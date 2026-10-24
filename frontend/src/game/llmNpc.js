@@ -140,8 +140,9 @@ export function buildLlmNpcs(world, { whereIs = () => null, life = null } = {}) 
 
 // 한 NPC 와 나누는 대화: 최근 몇 줄을 들고 있다가 서버에 같이 보냄
 export class NpcTalk {
-  constructor(def, { member }) {
-    this.def = def; this.member = member;
+  // onBond(code, stage): 대답에 온 친밀도 단계 (지나가며 인사가 이름을 부를지)
+  constructor(def, { member, onBond = null }) {
+    this.def = def; this.member = member; this.onBond = onBond;
     this.history = []; // { who: 'player' | 'npc', text }
     this.busy = false;
     this.miss = 0;
@@ -175,6 +176,7 @@ export class NpcTalk {
       this.history = this.history.slice(-HISTORY);
       this.mode = r.mode === 'rest' ? 'rest' : 'talk'; // 대화 중에 모드가 바뀌면 다음 버튼 줄부터 바뀜
       this.track(r.mode === 'rest' ? 'notes' : 'llm', r.intent);
+      if (r.bond) this.onBond?.(this.def.code, r.bond);
       return r;
     } catch (e) {
       if (e?.code === 'RATE_LIMITED') { this.track('limited'); return { speech: this.def.busy, emotion: 'sad' }; }

@@ -424,7 +424,7 @@ class NpcChatServiceTest {
         ChatReply reply = service(llm, true, 20).chat(ME, "rangi",
                 new ChatRequest("  너 게임 캐릭터야  ", List.of(new Turn("player", "안녕"), new Turn("npc", "어흥! 안녕!"))));
 
-        assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "meta", "", List.of(), false, null));
+        assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "meta", "", List.of(), false, null).withBond("new"));
         List<Message> sent = llm.calls.getFirst();
         assertThat(sent.getFirst().role()).isEqualTo("system");
         assertThat(sent.getFirst().content()).contains("너는 '김싸피'야", "파란 셔츠의 스무 살 청년", "약속하지 마", "scared").doesNotContain("주민하나");
@@ -511,7 +511,8 @@ class NpcChatServiceTest {
         memory.now = memory.now.plus(Duration.ofDays(2)); // 이틀 뒤 다시 옴
         s.chat(ME, "rangi", say("안녕"));
         assertThat(llm.calls.getLast().getLast().content())
-                .endsWith("(말 건 주민: 주민하나 · 2번째 만남 · 마지막 대화 2일 전 · 네 기억: 내일 시험이 있다고 했음) 안녕");
+                .endsWith("(말 건 주민: 주민하나 · 2번째 만남 · 마지막 대화 2일 전 · 네 기억: 내일 시험이 있다고 했음 · "
+                        + NpcChatService.RECALL + ") 안녕"); // 새 만남 인사엔 기억을 먼저 꺼낸다 (5단계)
         assertThat(memory.load(ME.playerId(), "rangi").talks()).isEqualTo(2);
 
         // 다른 회원에게는 이 기억이 보이지 않는다

@@ -32,7 +32,12 @@
     {"text": "안녕! 불빛 켜졌어, 같이 구경할래?", "emotion": "happy", "when": {"doing": ["watch_lights"]}},
     {"text": "으음, 안녕… 이 밤에 웬일이야?", "emotion": "surprised", "when": {"doing": ["sleep"]}},
     {"text": "…어, 안녕. 오늘은 좀 조용히 있고 싶었는데, 그래도 반가워.", "emotion": "neutral", "when": {"mood": ["down"]}},
-    {"text": "안녕! 오늘따라 왠지 기분이 좋아.", "emotion": "happy", "when": {"mood": ["good", "great"]}}
+    {"text": "안녕! 오늘따라 왠지 기분이 좋아.", "emotion": "happy", "when": {"mood": ["good", "great"]}},
+    {"text": "어, 처음 보는 얼굴이네. 안녕, 나는 이 광장 지키는 김싸피야.", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "어, {name} 또 왔네. 오늘은 무슨 일이야?", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name}, 왔구나! 안 그래도 심심했는데 잘 왔다.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "왔어? 너 오면 광장이 좀 덜 조용해서 좋아.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "어, 너구나! 지난번에 해 준 얘기 생각나, 그 뒤로 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}}
   ], "polish": "allow"},
   {"id": "rangi.call_me.1", "kind": "reply", "topic": "call_me", "says": ["싸피야", "김싸피"], "keys": ["싸피야", "싸피", "김싸피"], "replies": [
     {"text": "응, 왜 불러? 나 여기 있어.", "emotion": "neutral"},
@@ -40,7 +45,9 @@
   ], "polish": "allow"},
   {"id": "rangi.long_time.1", "kind": "reply", "topic": "long_time", "says": ["오랜만이야", "오랜만"], "keys": ["오랜만", "오래간만", "보고싶었"], "replies": [
     {"text": "오랜만이다! 그동안 광장은 별일 없었어.", "emotion": "happy"},
-    {"text": "어디 갔었어? 한동안 안 보여서 궁금했잖아.", "emotion": "happy"}
+    {"text": "어디 갔었어? 한동안 안 보여서 궁금했잖아.", "emotion": "happy"},
+    {"text": "오랜만이야! 지난번에 해 준 얘기, 가끔 생각났어.", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "{name}! 진짜 오랜만이다, 광장 돌 때마다 너 왔나 봤어.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
   ], "polish": "allow"},
   {"id": "rangi.bye.6", "kind": "reply", "topic": "bye", "says": ["잘 있어", "나 갈게", "다음에 봐", "또 봐"], "keys": ["다음에봐", "또봐", "안녕히", "갈게"], "replies": [
     {"text": "그래, 조심히 가. 또 광장에서 보자.", "emotion": "happy"},

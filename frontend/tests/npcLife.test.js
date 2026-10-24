@@ -189,6 +189,30 @@ test('passby: only when I walk into 4m, at most 2 per NPC per island day · I re
   assert.deepEqual(said, [], 'quiet while talking / held');
 });
 
+test('passby by bond: friend+ calls my name ({name}), new gets the stranger line, guests never get name lines', async () => {
+  const said = [];
+  let name = '도윤';
+  const npcs = { rangi: { ei: 0.5, passby: [{ text: '처음 보네', when: { bond: ['new'] } }, { text: '{name}, 안녕!', when: { bond: ['friend', 'close'] } }], mutter: {} } };
+  const m = new NpcMutter({ load: async () => ({ version: 'v1', npcs }), say: (code, text) => said.push(text), rnd: () => 0,
+    bonds: () => Promise.resolve({ bonds: { rangi: 'friend' } }), name: () => name });
+  m.npcs = npcs;
+  const pose = (day) => ({ entry: PLAN[2], day, minute: 600, moving: true });
+  const pass = (day) => { m.update(0.1, { x: 20, z: 0 }, [{ code: 'rangi', x: 0, z: 0, pose: pose(day) }]); m.update(0.1, { x: 1, z: 0 }, [{ code: 'rangi', x: 0, z: 0, pose: pose(day) }]); };
+  pass(1);
+  assert.deepEqual(said, ['처음 보네'], 'before bonds load → new');
+  m.setVersion('v1');
+  await flush();
+  pass(2);
+  assert.deepEqual(said.slice(1), ['도윤, 안녕!']);
+  m.setBond('rangi', 'new');
+  pass(3);
+  assert.equal(said.at(-1), '처음 보네', 'chat reply bond updates the stage');
+  m.setBond('rangi', 'close'); name = '';
+  const before = said.length;
+  pass(4);
+  assert.equal(said.length, before, 'no name → no {name} line');
+});
+
 test('mutter once per action nearby · meet talk plays the pre-written lines once in order', () => {
   const said = [];
   const m = new NpcMutter({ load: async () => ({}), say: (code, text) => said.push([code, text]), rnd: () => 0.99 });
