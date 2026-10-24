@@ -3,7 +3,7 @@
   "tiers": [
     {
       "id": "silver",
-      "name": "실버",
+      "name": "Z카트",
       "car": "카트",
       "body": "kart",
       "cls": "kart",
@@ -17,8 +17,8 @@
     },
     {
       "id": "gold",
-      "name": "골드",
-      "car": "승용차",
+      "name": "GT 클래스",
+      "car": "GT카",
       "body": "sedan",
       "cls": "street",
       "color": "#e8b931",
@@ -31,8 +31,8 @@
     },
     {
       "id": "platinum",
-      "name": "플래티넘",
-      "car": "스포츠카",
+      "name": "프로 GT 클래스",
+      "car": "프로 GT카",
       "body": "sports",
       "cls": "sports",
       "color": "#5ec8c8",
@@ -45,7 +45,7 @@
     },
     {
       "id": "diamond",
-      "name": "다이아",
+      "name": "F1",
       "car": "F1",
       "body": "f1",
       "cls": "formula",

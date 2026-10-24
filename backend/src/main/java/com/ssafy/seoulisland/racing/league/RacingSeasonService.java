@@ -41,7 +41,7 @@ import tools.jackson.databind.JsonNode;
 @Service
 public class RacingSeasonService {
     private static final Logger log = LoggerFactory.getLogger(RacingSeasonService.class);
-    static final Map<String, String> TIER_NAME = Map.of("silver", "실버", "gold", "골드", "platinum", "플래티넘", "diamond", "다이아");
+    static final Map<String, String> TIER_NAME = Map.of("silver", "Z카트", "gold", "GT 클래스", "platinum", "프로 GT 클래스", "diamond", "F1");
 
     private final JdbcClient db;
     private final TransactionTemplate tx;
@@ -173,7 +173,7 @@ public class RacingSeasonService {
             case "racing_helmet_gold" -> "황금 헬멧";
             case "racing_helmet_silver" -> "은 헬멧";
             case "racing_helmet_bronze" -> "동 헬멧";
-            case "racing_trophy_season" -> "다이아 트로피";
+            case "racing_trophy_season" -> "F1 트로피";
             default -> id;
         };
     }
