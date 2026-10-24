@@ -288,11 +288,10 @@ public class RacingLeagueService {
                 throw RacingLeagueException.invalid(List.of(new FieldError("finishTime", "마지막 구간 시간과 같아야 합니다.")));
             if (last.compareTo(elapsed.add(CLOCK_SLACK)) > 0)
                 throw RacingLeagueException.tooFast("경기 시간 " + last + "초가 출발 뒤 지난 서버 시간 " + elapsed + "초보다 깁니다.");
-            if (!t.ranked() && (req.finishRank() == null || req.finishRank() < 1 || req.finishRank() > t.aiCount() + 1))
-                throw RacingLeagueException.invalid(List.of(new FieldError("finishRank", "1~" + (t.aiCount() + 1) + " 위입니다.")));
             finish = scale(last);
-            rank = req.finishRank();
         }
+        // 순위는 서버가 정한 것만 남긴다: 랭크전 = 서버 AI 기록으로 계산, 그 밖(AI 레이스 · 연습)은 AI 가 브라우저에서 달려
+        // 서버가 확인할 수 없으므로 클라이언트가 보낸 finishRank 는 무시하고 비워 둔다 (기록 · 랭킹은 시간으로만).
         // 랭크전: 순위는 서버 AI 기록으로 (클라이언트 순위는 무시) · RP 반영
         Ranked ranked = t.ranked() ? applyRanked(playerId, t, finish) : null;
         if (ranked != null) rank = ranked.rank();
