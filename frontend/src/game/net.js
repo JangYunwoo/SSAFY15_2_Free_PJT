@@ -15,9 +15,19 @@
 //    · 탭이 숨으면 마지막 자세 + {t:away,on:true} 후 보내기 멈춤, 보이면 {t:away,on:false} + 자세 (다른 사람에겐 💤)
 //    · 서버 {t:reconnect,in} (배포 전환) → in ms 뒤 조용히 다시 붙음 · 내 "연결이 끊겼어요" 는 3초 넘게 못 붙을 때만
 //    · 끊길 때 마지막 자세를 hello 에 실음 (새 프로세스엔 이전 위치가 없음)
+//  - 바이너리 v2 (서버 다듬기 S6, 설계 B-2 · B-3 · netWire.js): hello 에 v:2 → 서버 welcome 에 v:2 가 오면
+//    state 는 바이너리 프레임(짧은 번호 · 양자화 · 바뀐 칸만)으로 받고, move 도 바이너리(9B)로 보냄. 장소가 바뀐 한 번은 JSON move.
+//    welcome 에 v 가 없으면(옛 서버 · 서버 플래그 끔) 예전 JSON 그대로. 이 브라우저만 끄기: localStorage 'seoulisland.proto' = '1'
 // ============================================================
 import { ui, toast } from './ui.js';
 import { gaEvent } from '../lib/ga.js';
+import { PROTO_V2, StateTable, encodeMove } from './netWire.js';
+
+// 바이너리 v2 를 청할지: 빌드 플래그 VITE_ISLAND_PROTO=1 이면 끔 · 이 브라우저에서만 끄기 localStorage seoulisland.proto=1
+function wantV2() {
+  if (import.meta.env?.VITE_ISLAND_PROTO === '1') return false;
+  try { return localStorage.getItem('seoulisland.proto') !== '1'; } catch { return true; }
+}
 
 function socketUrl() {
   const base = import.meta.env.VITE_WS_BASE || import.meta.env.VITE_API_BASE;
@@ -59,6 +69,9 @@ export class IslandNet {
     this.hidden = false;  // 탭이 뒤에 있음 (자리 비움)
     this.sleeping = false; // 자리 비움이 길어 서버가 정리함 → 탭이 다시 보이면 다시 들어감
     this.lostT = 0; this.moveT = 0;
+    this.v2 = false;            // 서버가 welcome 에 v:2 → state 바이너리 · move 바이너리
+    this.table = new StateTable(); // 짧은 번호 → 주민 마지막 값 (v2)
+    this.sentPl = null;         // 마지막으로 JSON move 로 보낸 장소 (바뀌면 JSON 으로 한 번)
     this.onVisibility = () => this.visibility();
     this.status('off');
   }
@@ -93,13 +106,22 @@ export class IslandNet {
     let ws;
     try { ws = new WebSocket(socketUrl()); } catch { this.later(); return; }
     this.ws = ws;
+    ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
-      this.last = '';
+      this.last = ''; this.v2 = false; this.sentPl = null;
       // resume: 이 탭에서 들어와 있다가 다시 붙음 → 서버가 같은 번호로 조용히 이어 붙임 (옛 서버는 모르는 필드라 무시)
-      this.send({ t: 'hello', gk: guestKey(), rt: resumeToken(), resume: this.wasIn || undefined, ...this.hello() });
+      this.send({ t: 'hello', gk: guestKey(), rt: resumeToken(), resume: this.wasIn || undefined, v: wantV2() ? PROTO_V2 : undefined, ...this.hello() });
       if (this.hidden) this.send({ t: 'away', on: true });
     };
-    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } this.receive(m); };
+    ws.onmessage = (e) => {
+      if (typeof e.data !== 'string') { // 바이너리 v2 state
+        if (!this.v2) return;
+        let ps; try { ps = this.table.decode(e.data); } catch { return; }
+        if (ps.length) this.on.state?.(ps);
+        return;
+      }
+      let m; try { m = JSON.parse(e.data); } catch { return; } this.receive(m);
+    };
     ws.onclose = () => {
       if (this.ws !== ws) return;
       const was = !!this.me;
@@ -172,6 +194,9 @@ export class IslandNet {
     const key = JSON.stringify(msg), now = performance.now();
     if (key === this.last && now - this.lastAt < KEEPALIVE) return;
     this.last = key; this.lastAt = now;
+    // v2: 장소가 그대로면 바이너리 9B (차 14B). 장소가 바뀐 한 번은 JSON (바이너리에는 장소 칸이 없음)
+    if (this.v2 && msg.pl === this.sentPl && this.ws?.readyState === WebSocket.OPEN) { this.ws.send(encodeMove(msg)); return; }
+    this.sentPl = msg.pl;
     this.send(msg);
   }
 
@@ -182,14 +207,18 @@ export class IslandNet {
         clearTimeout(this.lostT); this.lostT = 0;
         keepResumeToken(m.rt);
         this.offset = m.now - Date.now();
+        this.v2 = m.v === PROTO_V2; this.sentPl = null;
+        this.table.reset();
+        for (const p of m.players || []) this.table.learn(p);
         this.chat = (m.chat || []).map((c) => this.chatLine(c, true));
         ui.set({ chat: this.chat });
         this.status('online', { max: m.max });
         this.on.welcome?.(m);
         gaEvent('game_start', {}, 'game_start'); // 이 탭에서 섬에 처음 들어왔을 때 한 번
         break;
-      case 'join': this.on.join?.(m.p, !!m.q); break;   // q: 배포 전환 뒤 다시 붙음 → 알림 없이
-      case 'leave': this.on.leave?.(m.id, !!m.q); break; // q: 자리 비움 정리 → 알림 없이
+      case 'join': this.table.learn(m.p); this.on.join?.(m.p, !!m.q); break;   // q: 배포 전환 뒤 다시 붙음 → 알림 없이
+      case 'leave': this.table.forget(m.id); this.on.leave?.(m.id, !!m.q); break; // q: 자리 비움 정리 → 알림 없이
+      case 'pl': this.table.places(m.ps); break;         // v2: 장소 · 동승 바뀜 (같은 tick 의 바이너리 state 보다 먼저 옴)
       case 'away': this.on.away?.(m.id, !!m.on); break;  // 💤 자리 비움
       case 'reconnect': this.moveLater(m.in); break;     // 배포 전환: 조용히 새 서버로
       case 'state': this.on.state?.(m.ps); break;

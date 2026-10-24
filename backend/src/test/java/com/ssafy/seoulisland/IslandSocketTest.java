@@ -25,7 +25,6 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
-import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.ops.RealtimeMeters;
@@ -53,8 +52,10 @@ class IslandSocketTest {
     final List<Client> clients = new ArrayList<>();
 
     /** 받은 메시지를 큐에 모아 두는 테스트용 접속 */
-    class Client extends TextWebSocketHandler {
+    class Client extends org.springframework.web.socket.handler.AbstractWebSocketHandler {
         final BlockingQueue<JsonNode> inbox = new LinkedBlockingQueue<>();
+        /** 받은 바이너리 v2 state 프레임 (S6) */
+        final BlockingQueue<byte[]> frames = new LinkedBlockingQueue<>();
         /** 받은 모든 메시지 (await 가 건너뛴 것도) */
         final List<JsonNode> all = new java.util.concurrent.CopyOnWriteArrayList<>();
         WebSocketSession session;
@@ -97,6 +98,14 @@ class IslandSocketTest {
             JsonNode m = mapper.readTree(message.getPayload());
             all.add(m);
             inbox.add(m);
+        }
+
+        @Override
+        protected void handleBinaryMessage(WebSocketSession s, org.springframework.web.socket.BinaryMessage message) {
+            java.nio.ByteBuffer b = message.getPayload();
+            byte[] bytes = new byte[b.remaining()];
+            b.get(bytes);
+            frames.add(bytes);
         }
 
         @Override
@@ -166,6 +175,63 @@ class IslandSocketTest {
         b.session.close();
         JsonNode leave = a.await("leave");
         assertThat(leave.path("id").stringValue()).isEqualTo(wb.path("you").stringValue());
+    }
+
+    @Test
+    void 바이너리_v2_와_JSON_v1_주민이_한_섬에서_서로_움직임을_본다() throws Exception {
+        Client old = guest("옛날");
+        String oldId = old.await("welcome").path("you").stringValue();
+        Client neo = new Client().open();
+        neo.send(Map.of("t", "hello", "name", "새것", "look", Map.of(), "x", 3.0, "z", -2.0, "v", 2));
+        JsonNode welcome = neo.await("welcome");
+        assertThat(welcome.path("v").asInt()).as("서버가 v2 로 받음").isEqualTo(2);
+        String neoId = welcome.path("you").stringValue();
+        int oldSid = 0;
+        for (JsonNode p : welcome.path("players")) {
+            if (p.path("id").stringValue().equals(oldId)) {
+                oldSid = p.path("s").asInt();
+            }
+        }
+        assertThat(oldSid).as("welcome 의 짧은 번호").isPositive();
+
+        // v2 → 바이너리 move (9B) → v1 은 JSON state 로
+        neo.session.sendMessage(new org.springframework.web.socket.BinaryMessage(
+                new byte[] {2, 2, 0x02, 0x69, 0, 100, (byte) 0xFE, (byte) 0xED, 41})); // run · x 12.34 · y 1.00 · z −5.5 · yaw 41칸
+        JsonNode moved = null;
+        while (moved == null) {
+            for (JsonNode p : old.await("state").path("ps")) {
+                if (p.path("id").stringValue().equals(neoId)) {
+                    moved = p;
+                }
+            }
+        }
+        assertThat(moved.path("x").asDouble()).isEqualTo(12.34);
+        assertThat(moved.path("y").asDouble()).isEqualTo(1.0);
+        assertThat(moved.path("z").asDouble()).isEqualTo(-5.5);
+        assertThat(moved.path("a").stringValue()).isEqualTo("run");
+
+        // v1 → JSON move → v2 는 바이너리 state 로 (짧은 번호 · x 0.02m 단위)
+        old.send(Map.of("t", "move", "x", 7.5, "y", 0, "z", 8.25, "yaw", 0, "a", "walk", "pl", "world"));
+        int want = oldSid;
+        long until = System.currentTimeMillis() + 5_000;
+        boolean seen = false;
+        while (!seen && System.currentTimeMillis() < until) {
+            byte[] f = neo.frames.poll(100, TimeUnit.MILLISECONDS);
+            if (f == null) {
+                continue;
+            }
+            assertThat(f[0]).as("state 프레임").isEqualTo((byte) 1);
+            java.nio.ByteBuffer in = java.nio.ByteBuffer.wrap(f, 1, f.length - 1);
+            int sid = in.getShort() & 0xFFFF;
+            int flags = in.get() & 0xFF;
+            if (sid == want && (flags & 1) != 0) {
+                assertThat(in.getShort() * 0.02).isCloseTo(7.5, org.assertj.core.api.Assertions.within(0.011));
+                assertThat(in.getShort() * 0.02).isCloseTo(8.25, org.assertj.core.api.Assertions.within(0.011));
+                seen = true;
+            }
+        }
+        assertThat(seen).as("v2 가 v1 의 움직임을 바이너리로 받음").isTrue();
+        assertNone(neo, 300, "state");
     }
 
     @Test

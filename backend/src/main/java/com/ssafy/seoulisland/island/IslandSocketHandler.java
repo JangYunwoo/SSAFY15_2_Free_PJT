@@ -1,20 +1,24 @@
 package com.ssafy.seoulisland.island;
 
 import org.springframework.stereotype.Component;
+import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
-import org.springframework.web.socket.handler.TextWebSocketHandler;
+import org.springframework.web.socket.handler.AbstractWebSocketHandler;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** /ws/island WebSocket: JSON 글자 메시지를 읽어서 섬(Island)에 넘김 */
+/** /ws/island WebSocket: JSON 글자 메시지 · 바이너리 v2 move(S6)를 읽어서 섬(Island)에 넘김 */
 @Component
-public class IslandSocketHandler extends TextWebSocketHandler {
+public class IslandSocketHandler extends AbstractWebSocketHandler {
+
+    /** 바이너리 v2 는 move(9 · 14B)뿐이다. 넘으면 Tomcat 이 1009 로 닫는다 */
+    static final int BINARY_LIMIT = 64;
 
     static final String BLOCKING_SEND_TIMEOUT = "org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT";
     static final long SEND_TIMEOUT_MS = 10_000L;
@@ -30,6 +34,7 @@ public class IslandSocketHandler extends TextWebSocketHandler {
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         session.setTextMessageSizeLimit(8 * 1024);
+        session.setBinaryMessageSizeLimit(BINARY_LIMIT);
         // 보내기 작업(IslandOutbox)이 막힌 소켓에 기다리는 최대 시간 (Tomcat 기본 20초). 넘으면 그 접속만 닫고 퇴장 유예로
         if (session instanceof NativeWebSocketSession nat) {
             jakarta.websocket.Session ws = nat.getNativeSession(jakarta.websocket.Session.class);
@@ -57,6 +62,12 @@ public class IslandSocketHandler extends TextWebSocketHandler {
         if (m != null && m.isObject()) {
             island.receive(session.getId(), m);
         }
+    }
+
+    /** 바이너리 v2 move (hello 에서 v:2 로 정한 접속만, 아니면 섬이 무시) */
+    @Override
+    protected void handleBinaryMessage(WebSocketSession session, BinaryMessage message) {
+        island.receiveBinary(session.getId(), message.getPayload());
     }
 
     @Override

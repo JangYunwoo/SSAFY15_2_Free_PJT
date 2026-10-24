@@ -254,17 +254,18 @@ JSON 글자 메시지, `t`가 종류예요. 서버는 받은 위치를 모아 �
 
 | 방향 | t | 내용 |
 |---|---|---|
-| → 서버 | `hello` | `{ name, look, x, y, z, yaw, a, pl, vehicle?, car?, gk?, rt?, resume? }` 들어가기. 로그인 세션 쿠키가 붙어 오면 이름은 세션 회원 기준. `rt`: 손님 다시 붙기 표(welcome 에서 받음) · `resume`: 이 탭에서 들어와 있다가 다시 붙음 → 같은 번호로 조용히 이어 붙음 (S1) |
+| → 서버 | `hello` | `{ name, look, x, y, z, yaw, a, pl, vehicle?, car?, gk?, rt?, resume?, v? }` 들어가기. `v:2` = 바이너리 v2 를 원함 (아래, S6). 로그인 세션 쿠키가 붙어 오면 이름은 세션 회원 기준. `rt`: 손님 다시 붙기 표(welcome 에서 받음) · `resume`: 이 탭에서 들어와 있다가 다시 붙음 → 같은 번호로 조용히 이어 붙음 (S1) |
 | → 서버 | `away` · `bye` | `{ on }` 탭 숨김(💤) · 보임 / `{}` 직접 나감 (유예 없이 바로 퇴장) |
 | → 서버 | `move` | `{ x, y, z, yaw, a, pl, car }` 0.1초마다(바뀌었을 때만, 아니면 2초마다) · `a`: idle·walk·run·air·sit · `pl`: world·boat·train·tour·shop:가게·mini:게임 · `car`: 내 차 자리 `{ x, z, h, d(타는 중) }` 또는 `null` |
 | → 서버 | `vehicle` | `{ id }` 내 AI 차 자산 id (`null` = 기본 차). 서버가 로그인 회원 소유 · 서울섬 활성 차량 · ACTIVE 인지 DB로 확인. 아니면 보낸 사람에게만 `denied` |
 | → 서버 | `chat` | `{ text }` 80자까지, 0.5초에 한 번 |
 | → 서버 | `emote` | `{ e }` wave·heart·laugh·wow |
 | → 서버 | `look` | 모습이 바뀜 (저장된 주민은 서버가 DB에서 다시 읽음) |
-| ← 서버 | `welcome` | `{ you, name, now, max, players: [주민], chat: [최근 채팅], vehicle, rt? }` · 주민 = `{ id, …위치, car, name, look, m, v, aw? }` (`id`: 공개 번호 — 회원은 늘 같고 손님은 `rt` 로 이어짐 · `aw`: 자리 비움) (`m`: 로그인 회원의 전체 닉네임, 손님이면 `null` → 폰에서 친구 신청 · 찾아가기) |
+| ← 서버 | `welcome` | `{ you, name, now, max, players: [주민], chat: [최근 채팅], vehicle, rt?, v? }` (`v:2` = 이 접속은 바이너리 v2) · 주민 = `{ id, s, …위치, car, name, look, m, v, aw? }` (`s`: 섬 안 짧은 번호) (`id`: 공개 번호 — 회원은 늘 같고 손님은 `rt` 로 이어짐 · `aw`: 자리 비움) (`m`: 로그인 회원의 전체 닉네임, 손님이면 `null` → 폰에서 친구 신청 · 찾아가기) |
 | ← 서버 | `join` · `leave` | `{ p: 주민, q? }` · `{ id, q? }` (leave 면 그 주민의 차도 지움 · `q`: 알림 없이 목록만 — 배포 전환 뒤 다시 붙음 · 자리 비움 정리) |
 | ← 서버 | `away` · `reconnect` | `{ id, on }` 그 주민 💤 · `{ in }` 배포 전환: `in` ms 뒤 조용히 다시 붙기 |
 | ← 서버 | `state` | `{ ps: [{ id, x, y, z, yaw, a, pl, car, hz? }] }` — 거리로 거르기: 80m 안은 0.1초마다, 200m 안은 0.5초마다(`hz:2`), 더 멀면 안 옴 · 같은 실내 장소끼리만 |
+| ← 서버 | `pl` | `{ ps: [{ id, pl, on }] }` — v2 접속에만: 장소 · 동승이 바뀐 주민 (같은 tick 의 바이너리 state 보다 먼저) |
 | ← 서버 | `roster` | `{ ps: [{ id, x, z, pl, c?: [x, z, h] }] }` — 5초마다, 나에게 먼 주민의 대강 자리 (화면은 사람을 숨기고 미니맵 · 목록만) |
 | ← 서버 | `vehicle` | `{ id, v }` 주민이 탈 차가 바뀜 · `v` = `{ id, glb, tpl }` 또는 `null`(기본 차). `glb` 는 보낼 때마다 새로 서명한 주소, 검사 통과 모델이 아니면 `null`(기본 차 모양) |
 | ← 서버 | `denied` | `{ what: vehicle, reason: not-owner·login·busy·invalid }` 차 바꿈 거절 (예전 차 유지) |
@@ -273,6 +274,10 @@ JSON 글자 메시지, `t`가 종류예요. 서버는 받은 위치를 모아 �
 | ← 서버 | `friend` | `{ kind: request·accept·remove, from: { playerId, nickname } }` 📱 친구 신청·수락·끊기 (그 회원에게만, 저장이 커밋된 뒤) |
 | ← 서버 | `mail` | `{ mail: { id, kind, title, body, data, at, read } }` 📱 새 메일 (그 회원에게만, 저장이 커밋된 뒤). 목록·읽음은 REST `/api/v1/me/mail` |
 | ← 서버 | `dm` | `{ from: { playerId, nickname }, msg: { id, mine, text, at } }` 📱 1:1 메시지 (받는 회원에게만). 친구·메시지 자체는 REST `/api/v1/me/friends` · `/api/v1/me/messages/{playerId}` |
+
+바이너리 v2 (서버 다듬기 S6, [설계 B-2 · B-3](docs/designs/server-scale-and-admin.md)): `hello` 에 `v:2` 를 실은 접속에는 `state` 를 **바이너리 프레임**으로 보내요
+(주민마다 짧은 번호 2B · 표시 1B · x·z int16 0.02m · y 1B 0.25m · yaw 1B · 상태 1B · 차 5B, 받는 사람이 이미 가진 값과 같은 칸은 뺌). 그 접속은 `move` 도 바이너리 9B(차 14B)로 보내고, 장소가 바뀐 한 번만 JSON `move`.
+모양은 `backend/.../island/IslandWire.java` · `frontend/src/game/netWire.js` 머리말. JSON(v1) 접속과 한 섬에서 섞여도 서로 보여요. 끄기: 서버 `ISLAND_PROTO_V2=false`(모두 JSON) · 브라우저 하나만 `localStorage['seoulisland.proto']='1'`.
 
 접속 안정 (서버 다듬기 S1, [설계 A장](docs/designs/server-scale-and-admin.md)): 서버가 15초마다 WS ping 을 보내고 pong 으로도 살아 있음을 봐요 (탭이 뒤에 있어도).
 메시지도 pong 도 45초 없으면 소켓을 닫지만, 소켓이 끊겨도 **20초 동안은 그 자리에 남겨** 두고 그 안에 다시 붙으면 같은 번호로 이어 붙어요 (다른 사람에게 입장 · 퇴장 알림 없음).

@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PingMessage;
 import org.springframework.web.socket.TextMessage;
@@ -42,7 +43,7 @@ final class IslandOutbox {
     private final RealtimeMeters.Channel net;
     private final ConcurrentLinkedQueue<WebSocketMessage<?>> events = new ConcurrentLinkedQueue<>();
     private final AtomicInteger queued = new AtomicInteger();
-    private final AtomicReference<TextMessage> state = new AtomicReference<>();
+    private final AtomicReference<WebSocketMessage<?>> state = new AtomicReference<>();
     private final AtomicBoolean draining = new AtomicBoolean();
     private volatile boolean ping;
     private volatile CloseStatus closeAfterFlush;
@@ -78,8 +79,11 @@ final class IslandOutbox {
         return true;
     }
 
-    /** 위치 묶음: 아직 못 보낸 이전 state 는 버리고 이것으로. 버린 것이 있으면 true (거리 거르기는 다음 tick 에 전원을 다시 보냄) */
-    boolean state(TextMessage message) {
+    /**
+     * 위치 묶음 (JSON 또는 바이너리 v2): 아직 못 보낸 이전 state 는 버리고 이것으로.
+     * 버린 것이 있으면 true (거리 거르기 · v2 는 다음 tick 에 전원을 모든 칸으로 다시 보냄)
+     */
+    boolean state(WebSocketMessage<?> message) {
         if (dead) {
             return false;
         }
@@ -145,7 +149,7 @@ final class IslandOutbox {
                     send(new PingMessage(ByteBuffer.allocate(0)));
                     continue;
                 }
-                TextMessage s = state.getAndSet(null);
+                WebSocketMessage<?> s = state.getAndSet(null);
                 if (s != null) {
                     send(s);
                     continue;
@@ -171,10 +175,12 @@ final class IslandOutbox {
             dead = true;
             return;
         }
+        // 바이너리는 보내면서 ByteBuffer 를 읽어 버리므로 길이를 먼저 잰다
+        int bytes = m instanceof TextMessage || m instanceof BinaryMessage ? m.getPayloadLength() : -1;
         try {
             session.sendMessage(m);
-            if (m instanceof TextMessage t) {
-                net.sent(t.getPayloadLength());
+            if (bytes >= 0) {
+                net.sent(bytes);
             }
         } catch (Exception e) {
             // 보내기가 시간 제한을 넘었거나 소켓이 깨짐 → 이 접속만 닫는다 (섬이 퇴장 유예로 처리)
