@@ -1,0 +1,69 @@
+[
+  {"id": "fashion.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "그냥… 빛 보고 있었어.", "emotion": "neutral"},
+    {"text": "아침 빛 찾으러 골목 도는 중이야. 이 시간 그림자가 제일 길어냥.", "emotion": "neutral", "when": {"slot": ["light"]}},
+    {"text": "카페거리에서 오가는 사람들 옷차림 찍고 있어.", "emotion": "neutral", "when": {"slot": ["snap"]}},
+    {"text": "음냐, 자고 있었어. 작업실 다락에서.", "emotion": "surprised", "when": {"slot": ["sleep"]}},
+    {"text": "노을 찍는 중. 지금 하늘이 분홍색이다냥.", "emotion": "happy", "when": {"slot": ["sunset"]}},
+    {"text": "오늘 찍은 사진 고르는 중이야. 버릴 걸 고르는 게 제일 어려워.", "emotion": "neutral", "when": {"slot": ["sorting"]}},
+    {"text": "사진기만 만지작거리고 있었어. 오늘은 셔터가 잘 안 눌려.", "emotion": "sad", "when": {"mood": ["down"], "slot": ["snap", "light", "sunset"]}},
+    {"text": "그냥 앉아 있었어. 오늘은 아무것도 찍고 싶지 않네.", "emotion": "sad", "when": {"mood": ["down"], "slot": ["sorting"]}}
+  ]},
+  {"id": "fashion.busy.1", "topic": "busy", "replies": [
+    {"text": "괜찮아. 빛 기다리는 중이라 시간 있어.", "emotion": "neutral"},
+    {"text": "조금, 지금 사람들 지나가는 중이라. 그래도 말해.", "emotion": "neutral", "when": {"slot": ["snap"]}},
+    {"text": "노을 금방 져서 조금 바빠냥. 보면서 얘기하자.", "emotion": "neutral", "when": {"slot": ["sunset"]}}
+  ]},
+  {"id": "fashion.where_going.1", "topic": "where_going", "replies": [
+    {"text": "빛 좋은 쪽으로. 정해 놓은 데는 없어.", "emotion": "neutral"},
+    {"text": "서울숲 쪽으로 노을 찍으러 가냥.", "emotion": "happy", "when": {"time": ["afternoon", "evening"]}},
+    {"text": "작업실로. 오늘 찍은 거 골라야 해.", "emotion": "neutral", "when": {"time": ["night"]}}
+  ]},
+  {"id": "fashion.today.1", "topic": "today", "replies": [
+    {"text": "골목 돌고, 사람 찍고, 노을 기다렸어. 늘 그래.", "emotion": "neutral"},
+    {"text": "오늘은 카페 창에 비친 빨간 목도리를 찍었어. 마음에 들어냥.", "emotion": "happy"},
+    {"text": "아까 누구랑 카트 탔는데 내가 이겼어. …조금 신났어.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 누구랑 카트 탔는데 졌어. 앞만 보느라 정신없었어.", "emotion": "neutral", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "fashion.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "몰라. 내일 빛 보고 정할래.", "emotion": "neutral"},
+    {"text": "날 맑으면 아침 일찍 나갈 거야. 흐리면, 그때 생각할래냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meal.1", "topic": "meal", "replies": [
+    {"text": "아직… 찍다 보면 자꾸 까먹어.", "emotion": "neutral"},
+    {"text": "카페거리 빵 하나 먹었어. 크림이 노을 색이었어냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "카페거리 끝 빵집 가 봐. 아침에 갓 구운 거 나와.", "emotion": "neutral"},
+    {"text": "배고프면 얼른 뭐 먹어. 나처럼 까먹지 말고.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 들어가서 자. 나도 밤엔 다락에서 금방 잠들어.", "emotion": "neutral"},
+    {"text": "그늘에 잠깐 앉아 있어. 바람 좋다냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "그래 보여? 사진 고르느라 늦게 잤어.", "emotion": "neutral"},
+    {"text": "하루 종일 서서 빛 기다렸더니 다리가 좀 아파.", "emotion": "sad"},
+    {"text": "응, 눈이 자꾸 감겨. 셔터 소리도 멀게 들려냥.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "fashion.bored.1", "topic": "bored", "replies": [
+    {"text": "그럼 골목 그림자 구경해 봐. 시간마다 모양이 달라.", "emotion": "neutral"},
+    {"text": "카페거리 창문들 봐. 다 다른 색이야냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.weather.1", "topic": "weather", "replies": [
+    {"text": "응, 하늘이 맑아서 그림자가 진해. 찍기 좋은 날이야.", "emotion": "happy"},
+    {"text": "이런 날은 노을도 예뻐. 이따 서울숲 갈래냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 사진기 젖는데… 오늘은 처마 밑에 있어야겠다.", "emotion": "scared"},
+    {"text": "비 오는 날 유리창은 예쁜데, 나가기는 싫어냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.cold.1", "topic": "cold", "replies": [
+    {"text": "추우면 카페 안에 들어가. 창가 자리가 따뜻해.", "emotion": "neutral"},
+    {"text": "나도 발이 시려. 그래도 겨울 빛은 파래서 좋아냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.hot.1", "topic": "hot", "replies": [
+    {"text": "그늘로 와. 골목 안쪽은 시원해.", "emotion": "neutral"},
+    {"text": "털이 까매서 나는 더 더워. 해 질 때까지 숨어 있을래.", "emotion": "sad"}
+  ]}
+]

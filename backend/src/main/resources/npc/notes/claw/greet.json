@@ -1,0 +1,38 @@
+[
+  {"id": "claw.greet.1", "topic": "greet", "replies": [
+    {"text": "어, 왔냥? 인형뽑기 한 판 할래, 아니면 내 이론부터 들을래?", "emotion": "happy"},
+    {"text": "안녕! 마침 심심했는데 잘 왔다, 말싸움 상대가 필요했거든.", "emotion": "happy"},
+    {"text": "오, 손님이다. 오늘 집게 상태 괜찮으니까 구경하고 가.", "emotion": "happy"},
+    {"text": "으아암… 안녕, 아직 잠이 덜 깼으니까 천천히 말해 줘.", "emotion": "neutral", "when": {"slot": ["stretch"]}},
+    {"text": "이 새벽에 누구야? …뭐, 공책 쓰던 중이니까 같이 떠들자냥.", "emotion": "surprised", "when": {"slot": ["theory"]}},
+    {"text": "으음… 자다 깼잖아, 무슨 일인데?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보는 얼굴이네? 나는 홍대 인형뽑기 탕탕이다냥.", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "어, {name}! 또 왔네, 이번엔 무슨 얘기로 붙어 볼까?", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name} 왔냥? 마침 새 이론 생겼는데 너한테 제일 먼저 말해 주려고 했어.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 오늘은 내가 말싸움 져 줄 수도 있어. 아마도.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "어, 왔네! 지난번에 한 얘기, 그거 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}}
+  ]},
+  {"id": "claw.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오랜만이다냥! 그동안 재밌는 거 있었으면 다 말해 봐.", "emotion": "happy"},
+    {"text": "어디 갔었어? 반대로 생각해 보면, 내가 너무 가게만 지켰나.", "emotion": "happy"},
+    {"text": "오랜만! 지난번 얘기 궁금했어, 그거 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "{name}! 너 없어서 말싸움이 하나도 재미없었다냥.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "claw.bye.1", "topic": "bye", "replies": [
+    {"text": "그래, 또 와. 다음엔 내 이론이 맞는다는 걸 보여 줄게.", "emotion": "happy"},
+    {"text": "벌써? 아쉽네, 다음에 또 붙자냥.", "emotion": "neutral"},
+    {"text": "잘 가! 오다가 재밌는 거 보면 기억해 둬.", "emotion": "happy"}
+  ]},
+  {"id": "claw.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자. 나는 이제부터 공책 쓸 시간이다냥.", "emotion": "neutral"},
+    {"text": "벌써 자? 밤이 제일 머리 잘 돌아가는데, 그래도 잘 자.", "emotion": "happy"}
+  ]},
+  {"id": "claw.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "새로 왔구나! 홍대부터 구경해, 시끄럽고 재밌는 건 다 여기 있다냥.", "emotion": "happy"},
+    {"text": "어서 와. 섬 처음이면 인형뽑기부터 해 봐, 첫 판은 운이 좋대.", "emotion": "happy"}
+  ]},
+  {"id": "claw.call_me.1", "kind": "reply", "topic": "call_me", "says": ["탕탕아", "탕탕"], "keys": ["탕탕아", "탕탕씨", "탕탕이"], "replies": [
+    {"text": "응, 불렀어? 무슨 일인데.", "emotion": "neutral"},
+    {"text": "왜, 나 찾았어? 이론 얘기면 언제든 환영이야.", "emotion": "happy"}
+  ], "polish": "allow"}
+]

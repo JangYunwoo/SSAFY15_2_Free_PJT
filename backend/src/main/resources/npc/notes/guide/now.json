@@ -1,0 +1,69 @@
+[
+  {"id": "guide.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "이것저것요! 길 안내하고, 걷고, 수첩에 적고 그래요.", "emotion": "happy"},
+    {"text": "하숙집 앞에서 어제 걸은 길을 수첩에 정리하는 중이에요. 지름길 하나 찾았거든요!", "emotion": "happy", "when": {"slot": ["notebook"]}},
+    {"text": "명동 거리 한 바퀴 도는 중이에요. 밤사이 새 가게 생겼나 보는 거예요!", "emotion": "happy", "when": {"slot": ["street"]}},
+    {"text": "안내소에서 길 알려 주는 중이에요. 오늘따라 길 묻는 여행자가 많네요!", "emotion": "happy", "when": {"slot": ["desk"]}},
+    {"text": "안 가 본 동네 찾아 걷는 중이에요! 오늘은 어느 쪽으로 갈까 고민돼요.", "emotion": "happy", "when": {"slot": ["explore"]}},
+    {"text": "으음, 자고 있었어요. 하숙집 이불 속이 제일 좋은 시간인데…", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "그냥 안내소에 앉아 있었어요. 오늘은 손이 잘 안 흔들어지네요.", "emotion": "sad", "when": {"mood": ["down"], "doing": ["work"]}},
+    {"text": "그냥 걷고 있었어요. 오늘은 발걸음이 좀 무겁네요.", "emotion": "sad", "when": {"mood": ["down"], "doing": ["walk", "rest"]}}
+  ]},
+  {"id": "guide.busy.1", "topic": "busy", "replies": [
+    {"text": "바빠도 얘기할 시간은 늘 있어요! 뭔데요?", "emotion": "happy"},
+    {"text": "여행자가 줄 서 있긴 한데… 괜찮아요, 짧게 말해 줘요!", "emotion": "neutral", "when": {"slot": ["desk"]}},
+    {"text": "하나도 안 바빠요! 그냥 걷는 중이었어요.", "emotion": "happy", "when": {"doing": ["walk", "rest"]}}
+  ]},
+  {"id": "guide.where_going.1", "topic": "where_going", "replies": [
+    {"text": "아직 안 정했어요! 발길 닿는 대로 가 보려고요.", "emotion": "happy"},
+    {"text": "안내소로 가요. 열 시엔 문 열어야 하거든요, 아마도요!", "emotion": "neutral", "when": {"time": ["dawn", "morning"]}},
+    {"text": "있잖아요, 오늘은 아직 안 가 본 골목으로 가 보려고요!", "emotion": "happy", "when": {"time": ["evening"]}}
+  ]},
+  {"id": "guide.today.1", "topic": "today", "replies": [
+    {"text": "아침엔 수첩 정리, 낮엔 길 안내, 이따 저녁엔 새 동네 걷기요! 늘 신나는 하루예요.", "emotion": "happy"},
+    {"text": "있잖아요, 오늘 길 잃은 여행자를 다섯 명이나 데려다줬어요!", "emotion": "happy"},
+    {"text": "아까 누구랑 한 판 했는데 제가 이겼어요! 아직도 신나요.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 누구랑 한 판 했는데 졌어요. 다음엔 꼭 이길 거예요!", "emotion": "sad", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "guide.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "음, 그때 봐서요! 아마 안내소 갔다가 또 어딘가 걷겠죠.", "emotion": "happy"},
+    {"text": "있잖아요, 내일은 흥인지문 쪽 골목을 걸어 볼까 해요. 마음이 바뀔 수도 있지만요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.meal.1", "topic": "meal", "replies": [
+    {"text": "아직이요, 걷다 보면 자꾸 까먹어요. 명동 칼국숫집 가려고요!", "emotion": "neutral"},
+    {"text": "있잖아요, 하숙집 아주머니가 주먹밥을 싸 줬어요. 든든해요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "배고파요? 명동 골목 끝 칼국숫집 가 봐요, 국물이 진짜 진해요!", "emotion": "happy"},
+    {"text": "있잖아요, 제 수첩에 맛집이 스무 군데는 있어요. 뭐 먹고 싶은지만 말해 줘요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "졸리면 쉬어야죠! 저도 오후엔 안내소에서 하품만 열 번 해요.", "emotion": "happy"},
+    {"text": "얼른 들어가서 자요. 내일 또 걸으려면 푹 자야 해요!", "emotion": "neutral"}
+  ]},
+  {"id": "guide.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "티 나요? 오늘 좀 많이 걸었는데, 그래도 재밌었어요!", "emotion": "happy"},
+    {"text": "어젯밤에 수첩 정리하느라 늦게 잤어요. 헤헤.", "emotion": "neutral"},
+    {"text": "네, 발바닥이 불이 나요. 오늘은 진짜 많이 걸었나 봐요.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "guide.bored.1", "topic": "bored", "replies": [
+    {"text": "심심하면 안 가 본 동네 하나 골라서 걸어 봐요! 생각보다 볼 게 많아요.", "emotion": "happy"},
+    {"text": "있잖아요, 만약에 오늘 처음 온 여행자라고 생각하고 명동을 걸으면 다 새로워 보여요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.weather.1", "topic": "weather", "replies": [
+    {"text": "날씨 좋죠! 이런 날은 걷기 딱이에요, 남산 쪽 하늘 좀 봐요.", "emotion": "happy"},
+    {"text": "볕이 좋아서 오늘 노을 진짜 예쁠 것 같아요. 수첩에 노을 자리 적어 놨어요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.rain.1", "topic": "rain", "replies": [
+    {"text": "있잖아요, 비 오면 처마 있는 골목으로만 걷는 지름길이 있어요!", "emotion": "happy"},
+    {"text": "비 오는 날엔 수첩이 젖을까 봐 품에 꼭 안고 다녀요.", "emotion": "neutral"}
+  ]},
+  {"id": "guide.cold.1", "topic": "cold", "replies": [
+    {"text": "추우면 명동 호떡 하나 사 먹어요! 손도 따뜻해지고 배도 불러요.", "emotion": "happy"},
+    {"text": "바닷가 마을에서 자라서 바람엔 강한데, 그래도 오늘은 좀 춥네요.", "emotion": "neutral"}
+  ]},
+  {"id": "guide.hot.1", "topic": "hot", "replies": [
+    {"text": "있잖아요, 명동엔 그늘 많은 골목이 숨어 있어요. 더울 땐 그리로 다녀요!", "emotion": "happy"},
+    {"text": "아이고, 더워요. 이런 날 걸으면 얼굴이 빨개져요.", "emotion": "neutral"}
+  ]}
+]

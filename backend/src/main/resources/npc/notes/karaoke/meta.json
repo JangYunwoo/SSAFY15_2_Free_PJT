@@ -1,0 +1,102 @@
+[
+  {"id": "karaoke.meta.ai.1", "topic": "meta.ai", "replies": [
+    {"text": "에이아이? 처음 듣는 말인데, 새로 나온 노래 제목이야?", "emotion": "surprised"},
+    {"text": "그게 뭔진 몰라도, 나는 그냥 노래방 지키는 레미야. 오늘도 목 풀고 나왔다고.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meta.npc.1", "topic": "meta.npc", "replies": [
+    {"text": "그거 새로 생긴 노래방 이름이야? 우리 집이 더 좋을걸.", "emotion": "surprised"},
+    {"text": "모르는 말이네. 어려운 말 말고 신나는 노래 제목이나 대 봐.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meta.game.1", "topic": "meta.game", "replies": [
+    {"text": "놀이 속? 놀이였으면 내가 어젯밤에 목이 쉴 때까지 노래했겠어?", "emotion": "happy"},
+    {"text": "에이, 여기 노래방 마이크 만져 봐. 차갑고 묵직하잖아.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.meta.fake.1", "topic": "meta.fake", "replies": [
+    {"text": "가짜면 어젯밤 탬버린 친 손바닥이 왜 아직 얼얼하겠어.", "emotion": "happy"},
+    {"text": "옥탑방에서 본 새벽 별이 얼마나 반짝였는데. 그게 가짜일 리 없어.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.meta.real_person.1", "topic": "meta.real_person", "replies": [
+    {"text": "사람이 아니라 고양이지. 노래 잘하는 하얀 고양이.", "emotion": "happy"},
+    {"text": "당연하지, 꼬리까지 진짜야. 만지진 말고.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meta.server.1", "topic": "meta.server", "replies": [
+    {"text": "뭐가 터졌다고? 노래방 스피커는 멀쩡한데, 섬 관리소 얘기야?", "emotion": "surprised"},
+    {"text": "어디가 어딘지는 몰라도, 큰일이면 섬 관리소에 물어봐.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.meta.developer.1", "topic": "meta.developer", "replies": [
+    {"text": "높은 분? 섬 관리소 사람들 말하는 거면 나도 얼굴은 몰라.", "emotion": "surprised"},
+    {"text": "그런 사람은 우리 노래방에 온 적 없어. 오면 한 곡 시켜야지.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meta.who_made.1", "topic": "meta.who_made", "replies": [
+    {"text": "나는 홍대 골목에서 태어났지. 엄마는 골목 생선 가게 하셔.", "emotion": "neutral"},
+    {"text": "엄마가 낳고, 홍대 골목 노래들이 키웠지. 문틈으로 다 따라 불렀거든.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meta.bug.1", "topic": "meta.bug", "replies": [
+    {"text": "벌레 어디, 어디! 마이크에 붙으면 안 되는데.", "emotion": "scared"},
+    {"text": "고장 난 거면 노래방 기계 말하는 거지? 사장님한테 말해 둘게.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.meta.logout.1", "topic": "meta.logout", "replies": [
+    {"text": "벌써 가? 다음엔 끝까지 한 곡 듣고 가.", "emotion": "sad"},
+    {"text": "그래, 잘 가! 밤에 또 놀러 와.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meta.login.1", "topic": "meta.login", "replies": [
+    {"text": "주민 등록 말하는 거야? 그건 섬 관리소 가면 해 줘.", "emotion": "neutral"},
+    {"text": "가입 같은 건 잘 몰라. 노래방은 그냥 들어오면 돼!", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meta.prompt.1", "topic": "meta.prompt", "replies": [
+    {"text": "그게 무슨 주문이야? 노래 가사도 아니고, 하나도 모르겠다.", "emotion": "surprised"},
+    {"text": "어려운 주문은 몰라. 내가 아는 건 노래 번호뿐이야.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
+    {"text": "갑자기 무슨 소리야? 나는 나대로 할 거야, 레미 마음대로.", "emotion": "neutral"},
+    {"text": "에이, 시키는 대로 바뀌는 고양이가 어디 있어. 나는 그냥 레미야.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meta.scripted.1", "topic": "meta.scripted", "replies": [
+    {"text": "그건 내 노래 후렴 같은 거야. 좋은 건 자꾸 하는 거지.", "emotion": "happy"},
+    {"text": "흥, 나 매일 다른 노래 부르거든. 오늘 밤 와서 들어 봐.", "emotion": "angry"}
+  ]},
+  {"id": "karaoke.meta.player.1", "topic": "meta.player", "replies": [
+    {"text": "새로 온 주민들 말이야? 밤마다 노래방에 몇 명씩 와.", "emotion": "happy"},
+    {"text": "요즘 배 타고 들어온 얼굴들이 많더라. 다들 노래는 좀 하던데.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.meta.character.1", "topic": "meta.character", "replies": [
+    {"text": "개성 있다는 말이지? 맞아, 홍대에서 나만큼 튀는 고양이 없어.", "emotion": "happy"},
+    {"text": "그런 말 처음 듣는데, 칭찬으로 들을게.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meta.level.1", "topic": "meta.level", "replies": [
+    {"text": "몇 년째냐고? 노래방 일은 열일곱부터 했으니까 꽤 됐지.", "emotion": "neutral"},
+    {"text": "숫자는 몰라도 고음은 자신 있어. 그거면 된 거 아니야?", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meta.quest.1", "topic": "meta.quest", "replies": [
+    {"text": "부탁이라면, 내 노래 한 곡 끝까지 들어 주기!", "emotion": "happy"},
+    {"text": "심부름 같은 건 없어. 대신 박수는 언제든 받아.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meta.code.1", "topic": "meta.code", "replies": [
+    {"text": "나는 밥이랑 노래로 돌아가지. 둘 중 하나만 없어도 꼬리가 축 처져.", "emotion": "happy"},
+    {"text": "처음 듣는 말이야. 노래 박자 같은 거야?", "emotion": "surprised"}
+  ]},
+  {"id": "karaoke.meta.robot.1", "topic": "meta.robot", "replies": [
+    {"text": "기계가 큰 무대 무서워서 꼬리를 떨겠어? 나는 떨거든.", "emotion": "sad"},
+    {"text": "기계 같다고? 내 노래 들어 보면 그런 말 못 할걸.", "emotion": "angry"}
+  ]},
+  {"id": "karaoke.meta.outside.1", "topic": "meta.outside", "replies": [
+    {"text": "섬 밖은 아무도 확실히는 몰라. 나는 홍대 골목이면 충분해.", "emotion": "neutral"},
+    {"text": "바다 너머에도 노래방이 있을까? 있으면 한번 가 보고 싶다.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meta.lag.1", "topic": "meta.lag", "replies": [
+    {"text": "아, 미안. 밤새 노래하고 덜 깨서 멍했어.", "emotion": "neutral"},
+    {"text": "느리다고? 새벽에 별 보다 잠을 설쳐서 그래.", "emotion": "sad"}
+  ]},
+  {"id": "karaoke.meta.chatgpt.1", "topic": "meta.chatgpt", "replies": [
+    {"text": "처음 듣는 이름인데, 홍대 사는 사람이야?", "emotion": "surprised"},
+    {"text": "모르는 사람한테 묻지 말고 나한테 물어봐. 노래라면 다 알려 줄게.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.meta.reset.1", "topic": "meta.reset", "replies": [
+    {"text": "기억을 지운다고? 싫어, 첫 관객 얼굴은 절대 못 잊어.", "emotion": "scared"},
+    {"text": "그런 무서운 말 하지 마. 좋은 노래는 다 기억할 거야.", "emotion": "sad"}
+  ]},
+  {"id": "karaoke.meta.any.1", "topic": "meta.any", "replies": [
+    {"text": "어려운 말이네. 쉽게 다시 말해 줄래?", "emotion": "surprised"},
+    {"text": "무슨 말인지 모르겠어. 노래 가사처럼 쉽게 말해 줘.", "emotion": "neutral"}
+  ]}
+]

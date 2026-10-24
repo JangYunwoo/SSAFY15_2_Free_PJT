@@ -51,13 +51,13 @@
     {"text": "바다는 멀리서 보는 게 좋아. 깊은 물은 무서워.", "emotion": "scared"},
     {"text": "수영은 못 해. 비밀로 해 줘.", "emotion": "sad"}
   ], "polish": "allow"},
-  {"id": "rangi.about_byeol.1", "kind": "reply", "topic": "about_byeol", "says": ["별이 알아?"], "keys": ["별이"], "replies": [
+  {"id": "rangi.about_guide.1", "kind": "reply", "topic": "about_guide", "says": ["별이 알아?"], "keys": ["별이"], "replies": [
     {"text": "별이는 동생 같아. 섬 동네를 다 걸어 보겠다고 늘 수첩 들고 다녀.", "emotion": "happy"}
   ], "polish": "allow"},
-  {"id": "rangi.about_chumbung.1", "kind": "reply", "topic": "about_chumbung", "says": ["첨벙 아저씨 알아?"], "keys": ["첨벙"], "replies": [
+  {"id": "rangi.about_fish.1", "kind": "reply", "topic": "about_fish", "says": ["첨벙 아저씨 알아?"], "keys": ["첨벙"], "replies": [
     {"text": "첨벙 아저씨는 만날 물 얘기로 나를 놀려. 내가 물 무서워하는 걸 알거든.", "emotion": "neutral"}
   ], "polish": "allow"},
-  {"id": "rangi.about_remi.1", "kind": "reply", "topic": "about_remi", "says": ["레미 알아?"], "keys": ["레미"], "replies": [
+  {"id": "rangi.about_karaoke.1", "kind": "reply", "topic": "about_karaoke", "says": ["레미 알아?"], "keys": ["레미"], "replies": [
     {"text": "레미 노래는 내가 처음 들은 관객이야. 언젠가 광장에서 공연했으면 좋겠어.", "emotion": "happy"}
   ], "polish": "allow"}
 ]

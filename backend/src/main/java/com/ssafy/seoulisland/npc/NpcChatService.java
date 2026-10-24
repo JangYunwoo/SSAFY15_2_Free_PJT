@@ -497,6 +497,17 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     /** 계획표를 줄 수 있는 날짜 폭 (오늘 ± 이만큼) */
     static final int PLAN_DAYS = 2;
+    /** 화면에 알리는 주민 목록: code → { name, ui } (화면 문구, people/{code}.json). 화면은 이 목록에 있는 미니 놀이 주인에게 [이야기하기] 를 단다 */
+    static final Map<String, Object> PEOPLE_WIRE = peopleWire();
+
+    private static Map<String, Object> peopleWire() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (String code : NpcNotes.NPCS) {
+            NpcPeople.Person p = NpcPeople.of(code);
+            out.put(code, Map.of("name", p.name(), "ui", p.ui()));
+        }
+        return java.util.Collections.unmodifiableMap(out);
+    }
 
     /**
      * 하루 계획표 (설계 5-4): 그 날과 다음 날, 주민마다 {@code [{ id, at, from, anim, start, end, slot, doing, mutter?, meet?, talk? }]}.
@@ -524,6 +535,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         out.put("holds", holds());
         out.put("linesVersion", NpcLines.VERSION);
         out.put("days", days);
+        out.put("spots", NpcPeople.SPOTS); // 데이터 생활 지점 (8단계: 주민을 늘려도 화면 코드를 안 고침)
+        out.put("people", PEOPLE_WIRE);
         return out;
     }
 

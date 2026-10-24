@@ -8,6 +8,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import tools.jackson.core.type.TypeReference;
@@ -15,9 +18,11 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 주민 데이터 (설계 4-1 · 5-1 · 10-3, {@code resources/npc/people/{code}.json}): 성격 숫자 · 기운 곡선 · 하루 시간표 · 버튼 거절 조건.
- * 코드 대신 이 데이터를 고쳐 주민을 다듬는다 (원칙 5). 계산은 {@link NpcState} 가 한다.
- * 장소 꼬리표(물가 · 먼 곳 …)는 모든 주민 공용이라 {@code npc/world.json} 의 {@code place_tags} 에 둔다.
+ * 주민 데이터 (설계 4-1 · 5-1 · 8장 · 10-3, {@code resources/npc/people/{code}.json}): 이름 · 말씨 · 목소리 · 성격 글 · 고정 예시 ·
+ * 성격 숫자 · 말버릇 · 기운 곡선 · 하루 시간표 · 버튼 거절 조건 · 화면 문구.
+ * 코드 대신 이 데이터를 고쳐 주민을 다듬는다 (원칙 5). <b>주민은 이 폴더의 파일로 정해진다</b> — 파일 하나 + 노트 폴더를 보태면
+ * 코드 변경 없이 주민이 늘어난다 (8단계 끝 기준). 계산은 {@link NpcState} 가 한다.
+ * 장소 꼬리표(물가 · 먼 곳 …) · 생활 지점 · 관계표는 모든 주민 공용이라 {@code npc/world.json} 에 둔다.
  */
 final class NpcPeople {
 
@@ -25,8 +30,8 @@ final class NpcPeople {
     record Axes(double ei, double sn, double tf, double jp) {
     }
 
-    /** 말버릇 (설계 8-3): 낱말 · 쓰는 비율 */
-    record Tic(String word, double rate) {
+    /** 말버릇 (설계 8-3): 낱말 · 쓰는 비율 (대답 중 몇 할에 넣나) · 자리 (end 말끝 · start 말 앞 · any 아무 데나, 없으면 end). 노트도 이 비율로 쓴다 */
+    record Tic(String word, double rate, String at) {
     }
 
     /**
@@ -80,13 +85,37 @@ final class NpcPeople {
     /**
      * 주민 한 명.
      *
-     * @param base     성격의 바탕 기분 (설계 4-3, 칸의 mood 를 더해 −0.3 ~ +0.3)
+     * @param name     이름 (대사 · 상황 줄 · 화면 이름표)
+     * @param aliases  사람들이 이 주민을 부르는 말 (다른 주민 노트 {@code about_<code>} 의 키워드, {@link NpcNotes})
+     * @param style    말씨 (반말 · 존댓말(해요체) …, LLM 규칙)
+     * @param persona  성격 글 줄들 (살아온 이야기 · 성격 · 무서운 것 · 관계 · 바람과 걱정 · 말투). 유형 이름(MBTI)은 쓰지 않는다 (설계 4-1)
+     * @param examples LLM 고정 예시 (말투 · 감정 고르는 법)
+     * @param ui       화면 문구 (대화창 첫마디 · 손님 · 줄 · 쉼 · 못 들음 …, 프런트 llmNpc.js 가 계획표와 같이 받음)
+     * @param base    성격의 바탕 기분 (설계 4-3, 칸의 mood 를 더해 −0.3 ~ +0.3)
      * @param restless 섬 날짜마다 잠을 설칠 확률 (씨앗 난수, 그날 바탕 기분 −0.1)
      * @param energy   기운 곡선 [[섬 시각(시), 기운 0~1] …] — 사이는 직선으로 잇고 24시에서 0시로 돈다
      * @param play     같이 할 수 있는 놀이 id ({@link NpcIntent#GAMES}, 설계 10-3 PLAY 사전조건). 없는 놀이는 {@code refuse.play_no}
      */
-    record Person(String code, String home, String mbti, Axes axes, double timid, double pride, List<String> fears, Tic tic,
-            double base, double restless, List<List<Double>> energy, List<Slot> day, List<Refuse> refuse, List<String> play) {
+    record Person(String code, String name, List<String> aliases, String style, NpcPersonas.Voice voice, List<String> persona,
+            List<NpcPersonas.Example> examples, Map<String, String> ui, String home, String mbti, Axes axes, double timid, double pride,
+            List<String> fears, Tic tic, double base, double restless, List<List<Double>> energy, List<Slot> day, List<Refuse> refuse,
+            List<String> play) {
+        public List<String> aliases() {
+            return aliases == null ? List.of() : aliases;
+        }
+
+        public List<NpcPersonas.Example> examples() {
+            return examples == null ? List.of() : examples;
+        }
+
+        public Map<String, String> ui() {
+            return ui == null ? Map.of() : ui;
+        }
+
+        public List<String> persona() {
+            return persona == null ? List.of() : persona;
+        }
+
         public List<Refuse> refuse() {
             return refuse == null ? List.of() : refuse;
         }
@@ -101,45 +130,78 @@ final class NpcPeople {
     }
 
     private static final JsonMapper JSON = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build(); // 데이터 칸 오타를 바로 잡는다
-    private static final Map<String, Person> PEOPLE = new LinkedHashMap<>();
+    private static final Map<String, Person> PEOPLE = readAll();
+    /** 주민 code (people 폴더의 파일 이름 순) — 노트 · 계획표 · 혼잣말 · 친밀도가 모두 이 목록을 돈다 */
+    static final List<String> CODES = List.copyOf(PEOPLE.keySet());
+    private static final Map<String, Object> WORLD = readWorld();
     /** 명소 · 놀이 id → 꼬리표 */
     static final Map<String, List<String>> PLACE_TAGS = placeTags();
+    /** 생활 지점 (설계 5-2 at): 지점 이름 → { near: [랜드마크, x, z] } — 화면이 계획표와 같이 받아 자리로 바꾼다 (frontend npcLife.js lifeSpot) */
+    static final Map<String, Object> SPOTS = section("spots");
+    /** 관계표 (설계 8-3): 주민 → 가까운 사이 [{ with, how }] */
+    static final Map<String, Object> RELATIONS = section("relations");
 
-    static {
-        for (String code : NpcNotes.NPCS) {
-            PEOPLE.put(code, read("/npc/people/" + code + ".json"));
-        }
-    }
-
-    private static Person read(String path) {
-        try (InputStream in = NpcPeople.class.getResourceAsStream(path)) {
-            if (in == null) {
-                throw new IllegalStateException("없음: " + path);
-            }
-            Map<String, Object> raw = JSON.readValue(in, new TypeReference<Map<String, Object>>() { });
-            raw.remove("_about");
-            return JSON.convertValue(raw, Person.class);
-        } catch (IOException e) {
-            throw new IllegalStateException("주민 데이터를 읽지 못함: " + path, e);
-        }
-    }
-
-    private static Map<String, List<String>> placeTags() {
-        try (InputStream in = NpcPeople.class.getResourceAsStream("/npc/world.json")) {
-            Map<String, Object> world = JSON.readValue(in, new TypeReference<Map<String, Object>>() { });
-            Map<String, List<String>> out = new LinkedHashMap<>();
-            Object raw = world.get("place_tags");
-            if (raw instanceof Map<?, ?> m) {
-                m.forEach((k, v) -> {
-                    if (!String.valueOf(k).startsWith("_")) {
-                        out.put(String.valueOf(k), ((List<?>) v).stream().map(String::valueOf).toList());
+    private static Map<String, Person> readAll() {
+        Map<String, Person> out = new LinkedHashMap<>();
+        try {
+            Resource[] files = new PathMatchingResourcePatternResolver().getResources("classpath*:npc/people/*.json");
+            java.util.Arrays.sort(files, java.util.Comparator.comparing(r -> String.valueOf(r.getFilename())));
+            for (Resource f : files) {
+                String code = String.valueOf(f.getFilename()).replaceFirst("\\.json$", "");
+                try (InputStream in = f.getInputStream()) {
+                    Map<String, Object> raw = JSON.readValue(in, new TypeReference<Map<String, Object>>() { });
+                    raw.remove("_about");
+                    Person p = JSON.convertValue(raw, Person.class);
+                    if (!code.equals(p.code())) {
+                        throw new IllegalStateException("파일 이름과 code 가 다름: " + f.getFilename() + " ≠ " + p.code());
                     }
-                });
+                    out.put(code, p);
+                } catch (RuntimeException e) {
+                    throw new IllegalStateException("주민 데이터를 읽지 못함: " + f.getFilename(), e);
+                }
             }
-            return out;
+        } catch (IOException e) {
+            throw new IllegalStateException("주민 데이터를 읽지 못함", e);
+        }
+        if (out.isEmpty()) {
+            throw new IllegalStateException("주민 데이터가 없음: npc/people/*.json");
+        }
+        return out;
+    }
+
+    private static Map<String, Object> readWorld() {
+        try (InputStream in = NpcPeople.class.getResourceAsStream("/npc/world.json")) {
+            return JSON.readValue(in, new TypeReference<Map<String, Object>>() { });
         } catch (IOException e) {
             throw new IllegalStateException("npc/world.json 을 읽지 못함", e);
         }
+    }
+
+    /** world.json 한 묶음 ({@code _} 로 시작하는 설명 칸은 뺌) */
+    private static Map<String, Object> section(String name) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (WORLD.get(name) instanceof Map<?, ?> m) {
+            m.forEach((k, v) -> {
+                if (!String.valueOf(k).startsWith("_")) {
+                    out.put(String.valueOf(k), v);
+                }
+            });
+        }
+        return java.util.Collections.unmodifiableMap(out);
+    }
+
+    private static Map<String, List<String>> placeTags() {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        section("place_tags").forEach((k, v) -> out.put(k, ((List<?>) v).stream().map(String::valueOf).toList()));
+        return out;
+    }
+
+    /** 이 주민과 가까운 사이 (관계표, 설계 8-3): 상대 code 목록 */
+    static List<String> relations(String code) {
+        if (!(RELATIONS.get(code) instanceof List<?> list)) {
+            return List.of();
+        }
+        return list.stream().map(o -> o instanceof Map<?, ?> m ? String.valueOf(m.get("with")) : String.valueOf(o)).toList();
     }
 
     static Optional<Person> find(String code) {

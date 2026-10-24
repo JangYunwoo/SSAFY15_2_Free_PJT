@@ -34,7 +34,7 @@ import com.ssafy.seoulisland.npc.NpcChatService.ChatRequest;
  *       말로는 주민이 움직이지 않는다 — 의도에 맞는 제안 버튼만 돌려준다 (D5). mode: talk(LLM) · rest(GPU 가 없거나 줄 → 노트, 같이 하기 버튼 숨김 · D9).
  *       voice: 쉬는 모드 대답의 미리 만든 목소리 주소 (없으면 null → 브라우저 목소리).
  *       대화 모드에서 Ollama 가 꺼져 있으면 {@code 503 NPC_UNAVAILABLE}, 프런트는 고정 대사를 보여 준다</li>
- *   <li>{@code GET /api/v1/npcs/plan?day=N} → {@code 200 { day, now, holds, linesVersion, days: { N: { rangi: [...] }, N+1: {...} } }}: 하루 계획표 (설계 5-4, 손님도 — 모든 화면이 같은 주민을 봄).
+ *   <li>{@code GET /api/v1/npcs/plan?day=N} → {@code 200 { day, now, holds, linesVersion, days: { N: { rangi: [...] }, N+1: {...} }, spots, people }}: 하루 계획표 (설계 5-4, 손님도 — 모든 화면이 같은 주민을 봄) · 데이터 생활 지점 · 주민 목록(이름 · 화면 문구, 8단계).
  *       오늘에서 2일 넘게 떨어진 날 {@code 400 INVALID_DAY}</li>
  *   <li>{@code GET /api/v1/npcs/lines} → {@code 200 { version, npcs }}: 혼잣말 · 지나가며 인사 묶음 (설계 5-6, 손님도)</li>
  *   <li>{@code GET /api/v1/npcs/bonds} → {@code 200 { bonds: { rangi: "friend", mongsil: "new" } }}: 내 친밀도 단계 (설계 9장, 지나가며 인사 이름 부르기).

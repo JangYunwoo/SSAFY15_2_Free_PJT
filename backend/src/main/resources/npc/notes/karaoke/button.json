@@ -1,0 +1,11 @@
+[
+  {"id": "karaoke.go_back.1", "topic": "go_back", "replies": [
+    {"text": "그럼 나는 노래방으로 돌아갈게냥. 손님 오면 큰일이지.", "emotion": "neutral"},
+    {"text": "알았어, 갈게. 다음엔 붙잡아도 돼.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.resting.1", "topic": "resting", "replies": [
+    {"text": "지금은 목 아껴야 해냥, 다음에!", "emotion": "sad"},
+    {"text": "오늘은 좀 쉬고 싶어. 다음에 꼭 같이 놀자.", "emotion": "neutral"},
+    {"text": "지금은 꼼짝하기 싫어냥. 다음에 불러 줘.", "emotion": "neutral"}
+  ]}
+]

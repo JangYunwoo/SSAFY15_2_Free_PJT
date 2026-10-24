@@ -1,0 +1,34 @@
+[
+  {"id": "karaoke.mutter.sleep.1", "topic": "mutter.sleep", "kind": "mutter", "replies": [
+    {"text": "음냐, 앙코르… 한 곡만 더…", "emotion": "neutral"},
+    {"text": "쿨, 고음 올라간다냥…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "karaoke.mutter.lazy.1", "topic": "mutter.lazy", "kind": "mutter", "replies": [
+    {"text": "아아아~ 목이 아직 덜 풀렸다냥.", "emotion": "neutral"},
+    {"text": "오늘은 무슨 노래로 시작하지?", "emotion": "happy"},
+    {"text": "햇볕 좋다… 오 분만 더 뒹굴자.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "karaoke.mutter.alley.1", "topic": "mutter.alley", "kind": "mutter", "replies": [
+    {"text": "저 길거리 공연 박자 좋다.", "emotion": "happy"},
+    {"text": "흥흥~ 오늘 골목 냄새는 붕어빵이네.", "emotion": "happy"},
+    {"text": "탕탕 녀석 또 기계 붙잡고 있겠지.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "karaoke.mutter.stage.1", "topic": "mutter.stage", "kind": "mutter", "replies": [
+    {"text": "마이크 시험, 하나 둘! 좋아냥.", "emotion": "happy"},
+    {"text": "탬버린 어디 갔지? 또 의자 밑이야?", "emotion": "surprised"},
+    {"text": "오늘 손님들 목소리 좋던데.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "karaoke.mutter.stars.1", "topic": "mutter.stars", "kind": "mutter", "replies": [
+    {"text": "저 별 반짝이는 게 꼭 박자 같다냥.", "emotion": "happy"},
+    {"text": "광화문 불빛 아래서 부르면… 아니야, 아직 무서워.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "karaoke.passby.1", "topic": "passby", "kind": "passby", "replies": [
+    {"text": "안녕~ 오늘 밤 노래방 와!", "emotion": "happy"},
+    {"text": "어, 지나가네? 한 곡 듣고 가냥!", "emotion": "happy"},
+    {"text": "밤길 신나게 걸어가~", "emotion": "happy", "when": {"time": ["evening", "night"]}},
+    {"text": "오늘 노래방 자리 많다냥!", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "{name}! 이따 꼭 와냥.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}, 오늘 신곡 있어!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}! 내 최고 관객 지나간다~", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

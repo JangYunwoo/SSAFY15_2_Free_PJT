@@ -34,17 +34,24 @@ export const LIFE_SPOTS = {
   'gyeongbok.wall': { near: ['gyeongbok', -2.0, -7.0] },           // 경복궁 담장 밑 (김싸피 잠자리)
 };
 
+// 미니 놀이 주인의 원래 자리 (npcs.js buildVillagers 가 it.hostSpot 에 둠): host.<주민 code> — 주민 데이터가 '일터'로 씀 (8단계)
+export const HOST_SPOT = 'host.';
+
 // 지점 이름 → 월드 자리 { x, z } (걸을 수 있는 가장 가까운 칸으로 붙임). 같이 가기 명소 id 는 그 명소 입구 (interactables 의 at)
-export function lifeSpot(world, id, cache = new Map()) {
+// extra: 서버 데이터 지점 (world.json spots, 계획표와 같이 옴 — 주민을 늘려도 여기 코드를 안 고침). 못 찾으면 캐시하지 않음 (지점이 나중에 올 수 있음)
+export function lifeSpot(world, id, cache = new Map(), extra = null) {
   if (cache.has(id)) return cache.get(id);
-  const d = LIFE_SPOTS[id];
+  const d = LIFE_SPOTS[id] || extra?.[id];
   let raw = null;
   if (d?.spawn) raw = { x: world.spawn.x + d.spawn[0], z: world.spawn.z + d.spawn[1] };
   else if (d?.near) { const [x, z] = nearLandmark(...d.near); raw = { x, z }; }
-  else { const it = world.interactables.find((i) => i.at === id); if (it) raw = { x: it.x, z: it.z }; }
+  else if (id.startsWith(HOST_SPOT)) {
+    const it = world.interactables.find((i) => i.kind === 'minigame' && i.game === id.slice(HOST_SPOT.length));
+    if (it?.hostSpot) raw = { x: it.hostSpot.x, z: it.hostSpot.z };
+  } else { const it = world.interactables.find((i) => i.at === id); if (it) raw = { x: it.x, z: it.z }; }
   const spot = raw ? (world.canWalk(raw.x, raw.z) ? raw : nearestWalkable((x, z) => world.canWalk(x, z), raw.x, raw.z) || raw) : null;
   const out = spot ? { x: spot.x, z: spot.z } : null;
-  cache.set(id, out);
+  if (out) cache.set(id, out);
   return out;
 }
 
@@ -74,9 +81,11 @@ export class NpcLife {
   // load(day) → Promise<{ day, days: { [day]: { code: entries } }, holds, linesVersion }> · spot(id) → {x,z}|null
   // canWalk · route(canWalk, from, to) → [{x,z}]|null · speed: 초당 거리 · now() → 서버 시각 ms
   // onHolds({ code: until }) · onLines(version): 계획표와 같이 오는 멈춤 · 혼잣말 버전 (늦게 들어온 화면)
+  // onPeople({ code: { name, ui } }): 계획표와 같이 오는 주민 목록 (8단계 — 미니 놀이 주인을 주민으로 세움) · spots: 데이터 생활 지점 (world.json)
   // ready() → 지도가 다 지어졌나 (섬을 짓는 동안은 장식이 길을 막아 화면마다 길이 달라질 수 있음 → 그동안은 길을 안 만듦)
-  constructor({ load, spot, canWalk, route, speed, now, onHolds, onLines, ready = () => true }) {
-    Object.assign(this, { load, spot, canWalk, route, speed, now, onHolds, onLines, ready });
+  constructor({ load, spot, canWalk, route, speed, now, onHolds, onLines, onPeople, ready = () => true }) {
+    Object.assign(this, { load, spot, canWalk, route, speed, now, onHolds, onLines, onPeople, ready });
+    this.spots = {};         // 데이터 생활 지점 (계획표와 같이 옴)
     this.days = new Map();   // 섬 날짜 → { code: entries }
     this.pending = new Set();
     this.failedAt = new Map(); // 날짜 → 실패한 서버 시각 (잠시 뒤 다시)
@@ -90,6 +99,8 @@ export class NpcLife {
     if (failed && this.now() - failed < 20000) return;
     this.pending.add(day);
     this.load(day).then((r) => {
+      if (r?.spots) this.spots = { ...this.spots, ...r.spots };
+      if (r?.people) this.onPeople?.(r.people);
       for (const [k, v] of Object.entries(r?.days || {})) this.days.set(Number(k), v);
       for (const k of [...this.days.keys()]) if (k < day - 1) this.days.delete(k);
       if (r?.holds) this.onHolds?.(r.holds);

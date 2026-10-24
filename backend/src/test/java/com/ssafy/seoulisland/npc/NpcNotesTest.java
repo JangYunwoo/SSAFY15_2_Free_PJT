@@ -37,8 +37,9 @@ class NpcNotesTest {
     static final Pattern PLACEHOLDER = Pattern.compile("\\{(name|place|game|time|npc:[a-z]+)}");
     /** 주민마다 꼭 있어야 할 주제 */
     static final List<String> REQUIRED = List.of("fallback", "resting", "bye", "greet", "praise", "thanks", "insult", "sorry", "go_back");
-    /** 2단계 노트 초안 목표 수 (설계 14장) */
+    /** 노트 초안 목표 수 (설계 14장 · 8-4): 김싸피 150 · 나머지는 핵심 80 */
     static final Map<String, Integer> AT_LEAST = Map.of("rangi", 150, "mongsil", 80);
+    static final int CORE_NOTES = 80;
     /** 버튼 수락 · 거절 대사 주제 (설계 10-3, 3단계에 NpcAction.LINES 에서 옮김). 주민 거절 조건의 note 도 있어야 한다 ({@link #actLines}) */
     static final List<String> ACT_TOPICS = List.of("accept.go_walk", "accept.go_ride", "accept.follow", "accept.go_back", "accept.end",
             "accept.play", "refuse.sleepy", "refuse.water", "refuse.play", "refuse.play_no", "refuse.busy", "refuse.together", "button.leave", "refuse.away", "refuse.nowhere", "refuse.here", "resting");
@@ -206,11 +207,11 @@ class NpcNotesTest {
     @Test
     @DisplayName("쉬는 모드: 대답 · 세계관 노트는 키워드가 있고, 꼭 있어야 할 주제 · 세계관 25 · 노트 수가 있다")
     void restModeNeeds() {
-        Set<String> skeleton = new HashSet<>(NpcNotes.skeleton().stream().map(NpcNotes.Skeleton::topic).toList());
+        Set<String> skeleton = new HashSet<>(NpcNotes.metaSkeleton().stream().map(NpcNotes.Skeleton::topic).toList());
         assertThat(skeleton).as("세계관 공통 뼈대 25").hasSize(25).contains(NpcNotes.META_ANY);
         for (String code : NPCS) {
             List<NpcNotes.Note> notes = NpcNotes.all(code);
-            assertThat(notes).as(code + " 노트 수").hasSizeGreaterThanOrEqualTo(AT_LEAST.get(code));
+            assertThat(notes).as(code + " 노트 수").hasSizeGreaterThanOrEqualTo(AT_LEAST.getOrDefault(code, CORE_NOTES));
             assertThat(notes.stream().filter(n -> List.of("reply", "meta").contains(n.kind()) && n.keys().isEmpty()
                     && !NpcNotes.META_ANY.equals(n.topic())).map(NpcNotes.Note::id)).as(code + " 키워드 빠짐").isEmpty();
             Set<String> topics = new HashSet<>(notes.stream().map(NpcNotes.Note::topic).toList());
