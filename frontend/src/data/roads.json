@@ -212,6 +212,14 @@
     {"kind":"connector","name":"연결로 (역 시청)","grade":"connector","real":true,"lanes":2,"halfWidth":0.95,"points":[[-14.708,5.152],[-11.5,6.5]],"id":132,"from":"-14.708,5.152","to":"-11.5,6.5"},
     {"kind":"connector","name":"연결로 (역 왕십리)","grade":"connector","real":true,"lanes":2,"halfWidth":0.95,"points":[[52.784,-13.951],[52.5,-9.5]],"id":133,"from":"52.784,-13.951","to":"52.5,-9.5"},
     {"kind":"link","name":"실제 하위 도로","grade":"link","real":true,"lanes":2,"halfWidth":0.95,"points":[[-12.466,-1.425],[-3.232,6.096]],"id":134,"from":"-12.466,-1.425","to":"-3.232,6.096"},
-    {"kind":"link","name":"실제 하위 도로","grade":"link","real":true,"lanes":2,"halfWidth":0.95,"points":[[-80.5,86.5],[-88.075,108.123]],"id":135,"from":"-80.5,86.5","to":"-88.075,108.123"}
+    {"kind":"link","name":"실제 하위 도로","grade":"link","real":true,"lanes":2,"halfWidth":0.95,"points":[[-80.5,86.5],[-88.075,108.123]],"id":135,"from":"-80.5,86.5","to":"-88.075,108.123"},
+    {"kind":"expressway","name":"강변북로","grade":"expressway","lanes":2,"halfWidth":0.95,"riverside":true,"points":[[53,19],[43.9,21.3],[40.071,23.214],[24,38.5],[15.481,46.03]],"id":136,"from":"53,19","to":"15.481,46.03"},
+    {"kind":"expressway","name":"강변북로","grade":"expressway","lanes":2,"halfWidth":0.95,"riverside":true,"points":[[15.481,46.03],[6,49],[2.1,50.7],[-4.682,49.017]],"id":137,"from":"15.481,46.03","to":"-4.682,49.017"},
+    {"kind":"expressway","name":"강변북로","grade":"expressway","lanes":2,"halfWidth":0.95,"riverside":true,"points":[[-4.682,49.017],[-11.969,44.328],[-16.5,39],[-29.762,24.124]],"id":138,"from":"-4.682,49.017","to":"-29.762,24.124"},
+    {"kind":"expressway","name":"강변북로","grade":"expressway","lanes":2,"halfWidth":0.95,"riverside":true,"points":[[-29.762,24.124],[-35.333,21.833],[-37.5,19.5],[-44.1,20.7],[-60.094,14.111]],"id":139,"from":"-29.762,24.124","to":"-60.094,14.111"},
+    {"kind":"expressway","name":"강변북로","grade":"expressway","lanes":2,"halfWidth":0.95,"riverside":true,"points":[[55.369,13.392],[57.5,20.5],[65.929,26.214],[71.9,27.7],[85.9,35.7],[92,37],[96.1,36.7],[101.843,33.125]],"id":140,"from":"55.369,13.392","to":"101.843,33.125"},
+    {"kind":"expressway","name":"올림픽대로","grade":"expressway","lanes":2,"halfWidth":0.95,"riverside":true,"points":[[53,66.75],[49,64.5],[45,67],[43.75,69.75],[40.217,75.862],[35.667,82.214],[31.278,83.944],[22.677,90.957]],"id":141,"from":"53,66.75","to":"22.677,90.957"},
+    {"kind":"expressway","name":"올림픽대로","grade":"expressway","lanes":2,"halfWidth":0.95,"riverside":true,"points":[[22.677,90.957],[14.5,89.5],[8,93],[-11.997,94.178]],"id":142,"from":"22.677,90.957","to":"-11.997,94.178"},
+    {"kind":"expressway","name":"올림픽대로","grade":"expressway","lanes":2,"halfWidth":0.95,"riverside":true,"points":[[-11.997,94.178],[-19.929,88.786],[-28,81.5],[-29.214,79.071],[-28.214,75.929],[-30.5,70],[-36.25,64.25],[-38.5,62.643],[-44.971,62.737]],"id":143,"from":"-11.997,94.178","to":"-44.971,62.737"}
   ]
 }
