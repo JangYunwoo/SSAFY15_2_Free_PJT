@@ -14,7 +14,8 @@
 //   2) 그림 파일 올리기 (피카츄 · 공 · 변기 모양 PNG) → 각각 3D 미리보기
 //   3) 빈 판 → 기본 3D 실루엣 폴백 + 안내 (오류 화면 아님)
 //   4) 확장자만 .png 인 SVG 파일 → 업로드 거절 안내 (그림으로 쓰지 않음)
-//   5) 앞모습(2판): 앞모습 고르기 → 피카츄 올리기 → 부풀린 몸 + 받침 미리보기 → 모양(통통함) → 섬에서 타기 · 달리기
+//   5) 앞모습(2판): 앞모습 고르기 → 피카츄 올리기 → 부풀린 몸(받침 · 바퀴 없음) 미리보기 → 모양(통통함) → 섬에서 타기 · 달리기
+//      (--front-image <png>: 그 그림으로 — 윤곽선만 그린 그림 확인용)
 //   6) 자동차(2판): 자동차 고르기 → 손님은 슈퍼카 잠김 → 그림 올리기 → 카트 차체 + 그림 색 → 차체 칩 → 섬에서 타기
 //  결과는 JSON 한 줄씩 stdout. 실패하면 종료 코드 1
 // ============================================================
@@ -422,7 +423,7 @@ try {
     check('front view guide', /정면/.test(guide) && !(await evaluate(`!!${buttonByText('AI로 정교하게 만들기')}`)), { guide });
     const { root } = await send('DOM.getDocument');
     const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#garage input[type=file]' });
-    await send('DOM.setFileInputFiles', { nodeId, files: [resolve(files.pikachu)] });
+    await send('DOM.setFileInputFiles', { nodeId, files: [resolve(opt('front-image', files.pikachu))] });
     await waitFor(q('.drawn-upload img'), 10000);
     await click('3D 탈것 만들기');
     await waitFor(q('[data-testid="drawn-preview"] canvas'), 20000);
@@ -440,7 +441,7 @@ try {
     await sleep(600);
     let fc = await carState();
     const parts = await evaluate(`__game.car.body.children.map((c) => c.userData.meshTag)`);
-    check('front ride: base + body on the kart chassis', !fc.garage && fc.parked && fc.body === 'drawn-vehicle-body' && fc.wheels === 4 && parts.join() === 'drawn-base,body', { ...fc, parts });
+    check('front ride: the drawn body itself, no base, no visible wheels', !fc.garage && fc.parked && fc.body === 'drawn-vehicle-body' && fc.wheels === 0 && parts.join() === 'body', { ...fc, parts });
     // 주민이 옆으로 걸어오면 E 가 말 걸기가 된다 → 대화를 닫고 차를 다시 불러 타기 (최대 4번)
     await press('KeyE'); await sleep(300);
     for (let t = 0; t < 4 && !(await carState()).driving; t++) {

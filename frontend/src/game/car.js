@@ -104,7 +104,8 @@ export class Car {
     this.tpl = tpl;
     for (const w of this.wheels) this.root.remove(w);
     const a = tpl.attachment, r = a.wheelRadius;
-    this.wheels = a.wheels.map(([x, z]) => { const w = makeWheel(r, a.hub); w.position.set(x, r, z); w.userData.front = z > 0; this.root.add(w); return w; });
+    // hideWheels: 그린 앞모습 캐릭터처럼 바퀴 없이 달리는 몸 (조향 계산용 바퀴는 남기고 안 보이게)
+    this.wheels = a.wheels.map(([x, z]) => { const w = makeWheel(r, a.hub); w.position.set(x, r, z); w.userData.front = z > 0; w.visible = !a.hideWheels; this.root.add(w); return w; });
   }
   // 겉모습 바꾸기 (AI 생성 GLB 의 scene). 앞이 +z, 바닥이 y=0 이어야 함
   setBody(obj) { this.root.remove(this.body); this.body = obj; this.root.add(obj); }

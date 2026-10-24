@@ -11,11 +11,11 @@
 // ============================================================
 import * as THREE from 'three';
 import { finishMat, applyFinish } from './finish.js';
-import { composeLook, regionColor } from './look.js';
+import { composeLook } from './look.js';
 import { makeTexture } from './paintTexture.js';
 import { fitBody } from './extrude.js';
 
-export const FRONT_MAX = { width: 1.30, height: 1.08, depth: 1.30 };   // 앞모습 몸 (받침 위, 받침 + 몸 ≤ 1.36)
+export const FRONT_MAX = { width: 1.40, height: 1.30, depth: 1.30 };   // 앞모습 몸 (받침 없이, 띄움 0.03 + 몸 ≤ 1.36 · 폭 < 충돌 폭 1.5)
 // 통통함: 두께 = k·d_max × (min(d / (r·d_max), 1))^0.5  (d = 윤곽까지 거리, d_max = 가장 안쪽의 거리)
 //  제곱근이라 윤곽에서는 수직으로 솟아 둥글고, 가는 곳(d 작음)은 얇다. 원판을 통통(round)하게 하면 거의 공,
 //  납작(flat)은 금방 평평한 꼭대기에 닿아 모서리만 둥근 두꺼운 판
@@ -181,15 +181,6 @@ export function backLabels(paint) {
   return out;
 }
 
-/** 뒷면에서 가장 넓은 영역 (받침 색 · 대표 몸 색) */
-export function mainBackRegion(back, count) {
-  const a = new Float64Array(count);
-  for (const v of back) a[v]++;
-  let best = 0;
-  for (let i = 1; i < count; i++) if (a[i] > a[best]) best = i;
-  return best;
-}
-
 /**
  * 앞 장 재질: 그림(map) 과 뒷면 색(uBackMap)을 꼭짓점 aFront 로 섞는다 (툰 · 가장자리 빛 패치 위에 덧붙임)
  */
@@ -212,17 +203,13 @@ export function blendMat(map, backMap) {
   return m;
 }
 
-/** 꾸미기(look) → 앞 · 뒤 텍스처 다시 그림 · 재질 마감 · 받침 색 (메시는 그대로) */
+/** 꾸미기(look) → 앞 · 뒤 텍스처 다시 그림 · 재질 마감 (메시는 그대로) */
 export function applyInflateLook(model, look, stock) {
   const { paint, back } = model;
   composeLook(paint, look, stock, model.texture.image.data);
   composeLook(back, { ...look, stickers: [] }, undefined, model.backTexture.image.data);   // 스티커는 앞(그림)에만
   model.texture.needsUpdate = true; model.backTexture.needsUpdate = true;
   for (const m of model.mesh.material) applyFinish(m, look.finish);
-  if (model.base) {
-    model.base.material.color.set(regionColor(paint, look, model.baseRegion)).multiplyScalar(0.8);
-    applyFinish(model.base.material, look.finish);
-  }
 }
 
 // 어느 쪽 그림인지 → 그림 크기(m) · 한쪽 두께 상한 · (그림 쪽 : 반대쪽) 두께 배율
@@ -243,7 +230,7 @@ const sizeOf = (geometry) => { const s = geometry.boundingBox.getSize(new THREE.
 
 /**
  * 부풀린 몸 Mesh 를 만든다. 반환 { mesh, backTexture, back, size, cells }
- * 몸 좌표: 바닥 y=0 · 좌우 가운데 x=0 · 앞 +z. 앞모습은 받침 위 자리를, 옆모습은 1판처럼 몸통 자체 섀시를 chassis.js 가 정한다
+ * 몸 좌표: 바닥 y=0 · 좌우 가운데 x=0 · 앞 +z. 바퀴 · 좌석 · 충돌은 chassis.js 가 정한다 (앞모습은 바퀴를 숨긴 몸 자체)
  */
 export function inflateBody(parts, aspect, paint, texture, { puff = 'normal', view = 'front' } = {}) {
   const o = viewOpts(view, parts, aspect);

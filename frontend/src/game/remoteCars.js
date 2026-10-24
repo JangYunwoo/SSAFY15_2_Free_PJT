@@ -186,7 +186,7 @@ export class RemoteCar {
     this.modelId = null;
     this.swapBody(mountBody(model, tpl));
     this.setWheels(tpl.attachment.wheels, tpl.attachment.wheelRadius);
-    showTemplateWheels(this.wheels, 'template');
+    showTemplateWheels(this.wheels, tpl.attachment.hideWheels ? 'none' : 'template');   // 앞모습 캐릭터는 바퀴 없이
   }
 
   // 외형 알림 { v, r, p }: 지금 이 차이고 리비전이 더 클 때만. 못 읽거나 늦은 · 같은 알림이면 false (예전 색 유지)

@@ -141,7 +141,7 @@ export function showTemplateWheels(wheels, policy) {
 // 미리보기용 템플릿 바퀴 한 벌 (섬에서 car.setTemplate 이 다는 것과 같은 자리·크기)
 export function templateWheels(tpl = DEFAULT_TEMPLATE) {
   const g = new THREE.Group(), r = tpl.attachment.wheelRadius;
-  for (const [x, z] of tpl.attachment.wheels) { const w = makeWheel(r); w.position.set(x, r, z); g.add(w); }
+  for (const [x, z] of tpl.attachment.wheels) { const w = makeWheel(r); w.position.set(x, r, z); w.visible = !tpl.attachment.hideWheels; g.add(w); }
   return g;
 }
 

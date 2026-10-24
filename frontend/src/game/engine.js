@@ -1344,7 +1344,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     drawnRide.base ??= { body: car.body, tpl: car.tpl, wheels: car.wheels.map((w) => w.visible) };
     const tpl = chassisFor(model, physics ? { physics } : undefined);
     car.setTemplate(tpl); car.setBody(mountBody(model, tpl));
-    showTemplateWheels(car.wheels, 'template');
+    showTemplateWheels(car.wheels, tpl.attachment.hideWheels ? 'none' : 'template');   // 앞모습 캐릭터는 바퀴 없이
   }
   function unmountDrawn() {
     const b = drawnRide?.base;
