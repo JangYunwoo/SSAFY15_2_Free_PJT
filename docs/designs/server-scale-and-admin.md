@@ -491,7 +491,7 @@ S10 (언제든) ─────────────────────�
 - 표: `feedback_screenshots` · `feedback_tickets` · `ticket_notes` · `qa_checklist_results` (`V20261024145417`). 설계의 `screenshot_key` 대신 `screenshot_id → feedback_screenshots` (고아 정리 때문에 업로드 기록이 따로 필요).
 - 테스트: `FeedbackApiTest` (회원만 401 · 시간당 5건 429 · 서버 가리기 500자×20줄 · 스크린샷 · 상태 옮기기 · 공개 답장 메일 · 일반 회원 403 · 체크리스트) · `FeedbackScreenshotCleanupTest` · `FeedbackContextTest` · `AdminGuardApiTest` 에 새 API 8줄 · 프론트 `consoleRing.test.js`.
 
-**S4 결과 (2026-10-25, MR !MR_NUM)**
+**S4 결과 (2026-10-25, MR !447)**
 
 - 게임: 다른 주민에게 🚩 신고 — 주민 목록(👥)의 🚩 · 채팅 줄(채팅 창을 열고 오른쪽 클릭 · 길게 누르기) · 회원 말풍선(오른쪽 클릭 · 길게 누르기). 까닭 5개(욕설 `ABUSE` · 도배 `SPAM` · 사기 `SCAM` · 부적절한 그림/이름 `INAPPROPRIATE` · 기타 `OTHER`) + 한 줄 설명(300자). 손님은 "로그인한 회원만" 안내.
 - API `POST /api/v1/player-reports {targetPublicId | targetPlayerId, reason, note?}` (회원만): 시간당 10건(최근 1시간 `player_reports` 수 · 플레이어 행 잠금, 429 `REPORT_RATE_LIMITED`) · 자기 자신 409 `SELF_REPORT` · 손님/없는 번호 404 · **같은 사람을 10분 안에 다시 신고하면 앞 신고에 합침**(`repeat_count`+1, 설명 이어 붙임, 증거 새로 복사, 수에 안 셈).
