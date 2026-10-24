@@ -1,5 +1,5 @@
 {
-  "_about": "공장장 철이 (설계 8-1 · 8-2, 8c). 성격 글 · 성격 숫자 · 말버릇 · 기운 곡선 · 하루 시간표 · 버튼 거절 조건 · 같이 할 수 있는 놀이 · 화면 문구. 시간은 섬 시계. 잠 칸은 섬 4~5시간 (4단계 규칙, 8-2 카드 21~6 잠을 21~24 내일 준비 · 0~5 잠으로). 쉬는 날(섬 날짜 이레마다, 거절 식의 dayoff) 오후 두 시~다섯 시만 같이 하기 수락. 사실은 world.json facts.factory",
+  "_about": "공장장 철이 (설계 8-1 · 8-2, 8c). 성격 글 · 성격 숫자 · 말버릇 · 기운 곡선 · 하루 시간표 · 버튼 거절 조건 · 같이 할 수 있는 놀이 · 화면 문구. 시간은 섬 시계. 잠 칸은 섬 4~5시간 (4단계 규칙, 8-2 카드 21~6 잠을 21~24 내일 준비 · 0~5 잠으로). 쉬는 날(섬 날짜 이레마다, 거절 조건 dayoff — 확률 상한 0.45 를 받지 않게 식 대신 조건으로, 9단계) 오후 두 시~다섯 시만 같이 하기 수락. 사실은 world.json facts.factory",
   "code": "factory",
   "name": "공장장 철이",
   "aliases": ["철이", "공장장", "공장장 철이", "철이 공장장"],
@@ -64,8 +64,8 @@
   "refuse": [
     { "if": { "doing": ["sleep"], "bond_below": "close" }, "note": "refuse.sleepy" },
     { "if": { "mood": ["down"], "action": ["PLAY"] }, "note": "refuse.not_in_mood" },
-    { "if": { "doing": ["work"], "action": ["GO_WALK", "GO_RIDE", "FOLLOW", "PLAY"], "chance_by": "1 - dayoff" }, "note": "refuse.working" },
-    { "if": { "action": ["GO_WALK", "GO_RIDE", "FOLLOW", "PLAY"], "chance_by": "1 - dayoff" }, "note": "refuse.workday" },
+    { "if": { "doing": ["work"], "action": ["GO_WALK", "GO_RIDE", "FOLLOW", "PLAY"], "dayoff": false }, "note": "refuse.working" },
+    { "if": { "action": ["GO_WALK", "GO_RIDE", "FOLLOW", "PLAY"], "dayoff": false }, "note": "refuse.workday" },
     { "if": { "time": ["night", "dawn", "morning", "noon", "evening"], "action": ["GO_WALK", "GO_RIDE", "FOLLOW", "PLAY"] }, "note": "refuse.dayoff_hours" }
   ]
 }

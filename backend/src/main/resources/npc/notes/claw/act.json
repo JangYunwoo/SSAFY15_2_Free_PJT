@@ -26,7 +26,8 @@
   ]},
   {"id": "claw.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
     {"text": "으음… 지금은 자는 시간이야, 이론상 아무것도 못 해.", "emotion": "sad"},
-    {"text": "{name}, 미안, 눈이 안 떠져. 일어나면 꼭 가자냥.", "emotion": "sad", "when": {"bond": ["friend"]}}
+    {"text": "{name}, 미안, 눈이 안 떠져. 일어나면 꼭 가자냥.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "이론상 지금은 자는 시간이야. {until}쯤 일어나면 가자냥.", "emotion": "sad", "when": {"until": ["set"]}}
   ]},
   {"id": "claw.refuse.water.1", "topic": "refuse.water", "replies": [
     {"text": "물가? 털 젖는 건 절대 안 돼, 다른 데로 가자냥.", "emotion": "angry"},
@@ -37,10 +38,12 @@
   ]},
   {"id": "claw.refuse.reason.1", "kind": "refuse", "topic": "refuse.reason", "replies": [
     {"text": "왜 가야 되는데? 재밌는 이유 하나만 대 봐, 그럼 다음엔 바로 간다냥.", "emotion": "neutral"},
-    {"text": "이유가 없잖아. 재밌는 이유 하나 들고 다시 와.", "emotion": "happy"}
+    {"text": "이유가 없잖아. 재밌는 이유 하나 들고 다시 와.", "emotion": "happy"},
+    {"text": "이유가 아직 약해. 조금 더 친해지면 이유 없이도 따라간다냥.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ], "polish": "never"},
   {"id": "claw.refuse.shy.1", "topic": "refuse.shy", "replies": [
-    {"text": "처음 본 사이에 졸졸 따라가는 건 좀 그렇다. 얘기 좀 더 하고 가자.", "emotion": "neutral"}
+    {"text": "처음 본 사이에 졸졸 따라가는 건 좀 그렇다. 얘기 좀 더 하고 가자.", "emotion": "neutral"},
+    {"text": "처음 본 사이엔 좀 그래. 조금 더 친해지면 졸졸 따라간다.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ]},
   {"id": "claw.refuse.play.1", "topic": "refuse.play", "replies": [
     {"text": "{game}? 하고는 싶은데 지금은 준비가 안 돼, 다음에 꼭 붙자냥.", "emotion": "sad"},
@@ -71,5 +74,14 @@
     {"text": "여기까지! 새 이론 떠올랐으니 공책 쓰러 가야겠다.", "emotion": "happy"},
     {"text": "이제 골목 마저 구경할게. 또 불러.", "emotion": "happy", "when": {"doing": ["walk"]}},
     {"text": "으아암, 이제 진짜 자야겠다. 잘 가.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
-  ]}
+  ]},
+  {"id": "claw.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "좋아, {until}에 {place}! 시간 되면 내가 먼저 부를게냥.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "claw.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속 시간이다! {place} 가자, 가는 길에 재밌는 얘기 해 줄게.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "claw.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목이 좀 잠겼어. 짧게만 떠들자냥.", "emotion": "neutral"}
+  ], "polish": "never"}
 ]

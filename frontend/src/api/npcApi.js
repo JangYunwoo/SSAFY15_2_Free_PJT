@@ -43,8 +43,13 @@ export const npcApi = {
   // POST /api/v1/npcs/{code}/hold → 200 { held, until } (대화창을 열면 모든 화면에서 주민이 멈춤, 설계 5-5). 한 사람 몫 3분 · 그 뒤 5분은 held=false
   hold: (code) => call('POST', `${npc(code)}/hold`, null, undefined, 5000),
 
-  // GET /api/v1/npcs/{code}/mode → 200 { mode: talk | rest }. 대화창을 열 때 같이 하기 버튼을 보일지 (자리는 안 잡음)
+  // GET /api/v1/npcs/{code}/mode → 200 { mode: talk | rest, now, buttons: { go_walk | go_ride | follow | play: { state: ok | soon | no, until, clock, when, doing, note, speech } }, promise }
+  //  대화창을 열 때 (자리는 안 잡음). soon: 잠 · 일 칸 → 회색 + 풀리는 시각 · no: GPU 쉼 등 → 회색 + 주민다운 이유 한 줄 (설계 14-2 9단계)
   mode: (code) => call('GET', `${npc(code)}/mode`, null, undefined, 5000),
+
+  // POST /api/v1/npcs/{code}/promise { action: 'go_walk', place } → 200 { action, place, at, clock, when, speech, emotion }
+  //  [🤙 약속 잡기 ▸ 장소]: 그 버튼이 soon 일 때만 (아니면 409 NPC_NO_PROMISE). 약속 시각에 섬에 있으면 주민이 먼저 말 걸고 같이 감
+  promise: (code, body) => call('POST', `${npc(code)}/promise`, body, undefined, 10000),
 
   // 미리 만든 노트 목소리 (대답의 voice 주소, "/api/v1/npcs/{code}/voice/{파일}") → Blob. 파일이 없으면 404
   prebaked: (url) => call('GET', String(url).replace(/^\/api\/v1/, ''), null, undefined, 10000, { responseType: 'blob' }),

@@ -3,7 +3,7 @@
 #   powershell -ExecutionPolicy Bypass -File setup-laptop.ps1 -Name laptop-1             # 설치 + 속도 측정 + 실행 파일 생성
 #   powershell -ExecutionPolicy Bypass -File setup-laptop.ps1 -BenchOnly                 # 속도만 재 보기 (아무것도 안 바꿈)
 #
-# 하는 일: 그래픽카드 확인 → 프로그램 확인(git · Python 3.11 · Ollama · Docker) → qwen3:8b 받기 → 대답 속도 측정
+# 하는 일: 그래픽카드 확인 → 프로그램 확인(git · Python 3.11 · Ollama · Docker) → 모델 받기(kanana 면 kanana.Modelfile 로 다시 만듦) → 대답 속도 측정
 #          → 저장소 받기/최신화 → 이 노트북 전용 자격 증명 만들기 → 바탕화면에 "NPC 릴레이 켜기" 만들기
 # 자격 증명은 저장소 밖(%USERPROFILE%\.seoulisland-relay.env)에 둔다. 저장소 .env(로컬 개발용)는 건드리지 않는다.
 # 마지막에 EC2 WORKER_CREDENTIALS 에 넣을 값을 한 번 보여 준다. EC2 에 넣고 백엔드를 재시작해야 연결된다.
@@ -12,12 +12,14 @@ param(
     [string]$Server = "https://k15b206.p.ssafy.io",
     [string]$RepoDir = "C:\S15P31B206",
     [string]$RepoUrl = "https://lab.ssafy.com/s15-final/S15P31B206.git",
-    [string]$Model = "qwen3:8b",
+    [string]$Model = "hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M",  # 서버 기본 모델 (application.yml npc.model)
     [switch]$BenchOnly,
     [switch]$SkipVoice
 )
 $ErrorActionPreference = "Stop"
 $OllamaUrl = "http://127.0.0.1:11434"
+# kanana 를 확인한 Ollama 버전 (README "Ollama 버전"). 다르면 경고만 — 업데이트 뒤 형식 오류가 나면 이 스크립트를 다시 돌린다
+$OllamaChecked = "0.40.6"
 $EnvFile = Join-Path $env:USERPROFILE ".seoulisland-relay.env"
 
 function Step($msg) { Write-Host ""; Write-Host "== $msg ==" -ForegroundColor Cyan }
@@ -94,8 +96,22 @@ if (-not (Ollama-Up)) {
     if (-not (Ollama-Up)) { Fail "Ollama 가 켜지지 않아요. 작업 표시줄 오른쪽 아래 Ollama 아이콘을 눌러 켠 뒤 다시 실행" }
 }
 Ok "Ollama 켜짐"
+$ollamaVersion = try { (Invoke-RestMethod "$OllamaUrl/api/version" -TimeoutSec 2).version } catch { "" }
+if ($ollamaVersion -eq $OllamaChecked) { Ok "Ollama $ollamaVersion (확인한 버전)" }
+else { Warn "Ollama $ollamaVersion — 확인한 버전은 $OllamaChecked 예요. 대답이 '형식 오류(peg-native format)'로 실패하면 이 스크립트를 다시 돌려 주세요" }
 & $ollama pull $Model
 if ($LASTEXITCODE -ne 0) { Fail "모델을 받지 못했어요. 인터넷 연결을 확인하고 다시 실행" }
+# kanana(HF GGUF)는 GGUF 안의 jinja 템플릿 그대로면 Ollama 0.40 에서 JSON 대답이 깨진다 → Llama 3 표준 틀 · 멈춤 토큰으로 같은 이름에 다시 만든다
+if ($Model -like "*kanana*") {
+    $modelfile = Join-Path $PSScriptRoot "kanana.Modelfile"
+    if ($BenchOnly) { Warn "속도만 재는 중이라 kanana 를 다시 만들지 않아요 (형식 오류가 나면 -BenchOnly 없이 실행)" }
+    elseif (-not (Test-Path $modelfile)) { Fail "kanana.Modelfile 이 없어요: $modelfile" }
+    else {
+        & $ollama create $Model -f $modelfile
+        if ($LASTEXITCODE -ne 0) { Fail "kanana 를 다시 만들지 못했어요 (ollama create). Ollama 를 다시 켠 뒤 다시 실행" }
+        Ok "kanana 템플릿 고침 (kanana.Modelfile)"
+    }
+}
 Ok "$Model 준비"
 
 # ---------------------------------------------------------------- 4. 속도 측정 (실제 NPC 요청과 같은 설정)

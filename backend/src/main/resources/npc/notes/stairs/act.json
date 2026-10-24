@@ -26,7 +26,8 @@
   ]},
   {"id": "stairs.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
     {"text": "음, 지금은 자는 시간이에요. 다섯 시에 일어나면 그때 가요.", "emotion": "sad"},
-    {"text": "{name}, 미안해요, 눈이 안 떠져요. 내일 아침 첫 일정으로 넣을게요.", "emotion": "sad", "when": {"bond": ["friend"]}}
+    {"text": "{name}, 미안해요, 눈이 안 떠져요. 내일 아침 첫 일정으로 넣을게요.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "음, 지금은 자는 시간이에요. {until}에 일어나면 그때 가요.", "emotion": "sad", "when": {"until": ["set"]}}
   ]},
   {"id": "stairs.refuse.water.1", "topic": "refuse.water", "replies": [
     {"text": "물가는 오래 있으면 기록 연습을 못 해요. 다른 데로 가요!", "emotion": "neutral"},
@@ -39,10 +40,13 @@
   {"id": "stairs.refuse.working.1", "topic": "refuse.working", "replies": [
     {"text": "지금은 계단 손님 받는 중이에요. 여섯 시에 끝나니까 그때 가요!", "emotion": "neutral"},
     {"text": "일하는 중이라 못 비워요. 저녁 달리기 시간에 같이 가요.", "emotion": "neutral"},
-    {"text": "{name}, 아쉽지만 여섯 시까지는 계단 지켜야 해요. 끝나면 바로 갈게요!", "emotion": "sad", "when": {"bond": ["known"]}}
+    {"text": "{name}, 아쉽지만 여섯 시까지는 계단 지켜야 해요. 끝나면 바로 갈게요!", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금은 계단 손님 받는 중이에요. {until}에 끝나니까 그때 가요!", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "일할 땐 아직 못 빠져요. 조금 더 친해지면 쉬는 틈에 같이 가요.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ]},
   {"id": "stairs.refuse.shy.1", "topic": "refuse.shy", "replies": [
-    {"text": "처음 보는 사이에 따라가긴 좀 그래요. 얘기부터 조금 더 해요!", "emotion": "neutral"}
+    {"text": "처음 보는 사이에 따라가긴 좀 그래요. 얘기부터 조금 더 해요!", "emotion": "neutral"},
+    {"text": "아직은 서로 잘 몰라요. 조금 더 친해지면 따라갈게요, 한 칸 더!", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ]},
   {"id": "stairs.refuse.play.1", "topic": "refuse.play", "replies": [
     {"text": "{game}은 하고 싶은데 지금은 준비가 안 돼요. 다음에 날 잡아요!", "emotion": "sad"},
@@ -73,5 +77,14 @@
     {"text": "여기까지! 남은 목표 하러 가야겠어요, 또 불러 줘요.", "emotion": "happy"},
     {"text": "이제 마저 달릴게요. 다음에 또 같이 뛰어요!", "emotion": "happy", "when": {"doing": ["walk"]}},
     {"text": "으아암, 이제 진짜 자야겠어요. 잘 가요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
-  ]}
+  ]},
+  {"id": "stairs.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}에 {place}, 일정에 넣었어요! 시간 되면 제가 먼저 갈게요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "stairs.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이에요! {place}까지 같이 가요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "stairs.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목이 쉬어서 짧게만 얘기할게요. 같이 뛰는 건 다음에!", "emotion": "neutral"}
+  ], "polish": "never"}
 ]

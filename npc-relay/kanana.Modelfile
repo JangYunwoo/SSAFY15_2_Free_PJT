@@ -1,0 +1,17 @@
+# kanana 1.5 8B (HF GGUF) 를 Llama 3 표준 대화 틀 · 멈춤 토큰으로 다시 만든다 (설계 npc-life-companion 14-2 R8 · 9단계).
+# GGUF 에 든 jinja 템플릿 그대로면 Ollama 0.40.6 에서 JSON 형식(format) 대답이
+#   "The model produced output that does not match the expected peg-native format" 로 실패하고 <|eot_id|> 가 새어 나왔다 (2026-10-24 노트북).
+# 같은 이름으로 다시 만들면 서버 설정(모델 이름)은 그대로 둔다:
+#   ollama pull hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M
+#   ollama create hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M -f npc-relay/kanana.Modelfile
+# setup-laptop.ps1 이 모델을 받은 뒤 이걸 자동으로 한다.
+FROM hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M
+TEMPLATE """{{- range .Messages }}<|start_header_id|>{{ .Role }}<|end_header_id|>
+
+{{ .Content }}<|eot_id|>
+{{- end }}<|start_header_id|>assistant<|end_header_id|>
+
+"""
+PARAMETER stop "<|eot_id|>"
+PARAMETER stop "<|start_header_id|>"
+PARAMETER stop "<|end_of_text|>"

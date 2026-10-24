@@ -26,7 +26,8 @@
   ], "polish": "never"},
   {"id": "feed.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
     {"text": "음, 지금 자는 중이에요. 아침 여섯 시에 먹이 준비해야 해서요.", "emotion": "sad"},
-    {"text": "{name}, 미안해요. 눈이 안 떠져요, 내일 와요.", "emotion": "sad", "when": {"bond": ["friend"]}}
+    {"text": "{name}, 미안해요. 눈이 안 떠져요, 내일 와요.", "emotion": "sad", "when": {"bond": ["friend"]}},
+    {"text": "음, 지금 자는 중이에요. {until}쯤 일어나면 그때 같이 가요.", "emotion": "sad", "when": {"until": ["set"]}}
   ]},
   {"id": "feed.refuse.water.1", "topic": "refuse.water", "replies": [
     {"text": "물가는 좀 그래요. 펭귄 우리 물이면 몰라도요.", "emotion": "neutral"}
@@ -37,11 +38,14 @@
   {"id": "feed.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
     {"text": "지금 먹이 시간이라 못 가요. 여섯 시에 끝나니까 그때 다시 물어봐요.", "emotion": "neutral"},
     {"text": "펭귄들이 줄 서서 기다려요. 저녁 여섯 시 넘어서 가요!", "emotion": "neutral"},
-    {"text": "{name}, 아쉽다. 먹이 다 주고 여섯 시에 꼭 같이 가요.", "emotion": "sad", "when": {"bond": ["known"]}}
+    {"text": "{name}, 아쉽다. 먹이 다 주고 여섯 시에 꼭 같이 가요.", "emotion": "sad", "when": {"bond": ["known"]}},
+    {"text": "지금 먹이 시간이라 못 가요. {until}쯤 끝나니까 그때 다시 물어봐요.", "emotion": "neutral", "when": {"until": ["set"]}},
+    {"text": "먹이 주는 중엔 아직 자리를 못 비워요. 조금 더 친해지면 잠깐 맡기고라도 갈게요.", "emotion": "neutral", "when": {"refused": ["chance"]}}
   ], "polish": "never"},
   {"id": "feed.refuse.late.1", "kind": "refuse", "topic": "refuse.late", "replies": [
     {"text": "지금은 동물들 자야 해요. 저도 곁에 있어야 하고요.", "emotion": "neutral"},
-    {"text": "밤이 늦었어요. {name}도 이제 들어가서 쉬어요, 내일 같이 가요.", "emotion": "neutral"}
+    {"text": "밤이 늦었어요. {name}도 이제 들어가서 쉬어요, 내일 같이 가요.", "emotion": "neutral"},
+    {"text": "밤이 늦었어요. {until}쯤 동물들 깨면 그때 같이 가요.", "emotion": "neutral", "when": {"until": ["set"]}}
   ], "polish": "never"},
   {"id": "feed.refuse.shy.1", "topic": "refuse.shy", "replies": [
     {"text": "어머, 우리 아직 인사만 한 사이잖아요. 조금 더 알고 나서요.", "emotion": "neutral"}
@@ -75,5 +79,14 @@
     {"text": "여기까지요. 먹이 시간이 다 됐어요.", "emotion": "neutral", "when": {"doing": ["work"]}},
     {"text": "숙소 가서 콩이 · 팥이 밥 줄게요. 잘 가요.", "emotion": "neutral", "when": {"doing": ["rest"]}},
     {"text": "이제 진짜 자야겠어요. 잘 자요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
-  ]}
+  ]},
+  {"id": "feed.accept.promise.1", "kind": "accept", "topic": "accept.promise", "replies": [
+    {"text": "{until}에 {place}, 시간 되면 제가 먼저 찾아갈게요. 밥은 먹었어요?", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "feed.button.promise.1", "kind": "button", "topic": "button.promise", "replies": [
+    {"text": "약속한 시간이에요! {place} 같이 가요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "feed.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
+    {"text": "오늘은 목이 쉬어서 짧게만 얘기할게요. 같이 다니는 건 다음에 해요.", "emotion": "neutral"}
+  ], "polish": "never"}
 ]

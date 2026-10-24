@@ -51,7 +51,10 @@ final class NpcNotes {
             "bond", List.of("new", "known", "friend", "close"),
             "memo", List.of("has_memory"),
             // 오늘 같이 놀이를 했나 · 이번 판 결과 (설계 12장, 주민 쪽에서 본 결과: won 주민이 이김 · lost 짐)
-            "played", List.of("won", "lost"));
+            "played", List.of("won", "lost"),
+            // 버튼 거절 (설계 14-2 9단계): until 풀리는 섬 시각을 알 때 ({until} 자리표시 변형) · refused 확률 거절일 때 ("조금 더 친해지면…" 단서 변형)
+            "until", List.of("set"),
+            "refused", List.of("chance"));
     /** 의도 → 대답 주제 (의도가 잡히면 그 주제 노트에서만 고른다) */
     static final Map<String, String> INTENT_TOPIC = Map.of(
             NpcIntent.BYE, "bye", NpcIntent.GO_BACK, "go_back", NpcIntent.PRAISE, "praise", NpcIntent.THANKS, "thanks",
