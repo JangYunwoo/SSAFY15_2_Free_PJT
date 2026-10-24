@@ -21,6 +21,7 @@ export const racingLeagueApi = {
   profile: () => call('GET', '/racing/profile', null, null, 8000),
   /** 보상함 (6a): { season{id, startsAt, endsAt}, items[{ code, kind, ref, label, season, coins, expiresAt, grantedAt }] } */
   rewards: () => call('GET', '/racing/rewards', null, null, 8000),
+  rewardsSeen: () => call('POST', '/racing/rewards/seen', null, null, 8000),
   rankings: (tier, scope = 'all') => call('GET', `/racing/rankings?tier=${encodeURIComponent(tier)}&scope=${encodeURIComponent(scope)}&size=20`, null, null, 8000),
   mapRankings: (tier, mapId, scope = 'all') =>
     call('GET', `/racing/rankings/maps?tier=${encodeURIComponent(tier)}&mapId=${encodeURIComponent(mapId)}&scope=${encodeURIComponent(scope)}&size=20`, null, null, 8000),

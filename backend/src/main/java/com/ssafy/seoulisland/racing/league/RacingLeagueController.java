@@ -73,6 +73,12 @@ public class RacingLeagueController {
                 "items", rewards.list(me.playerId()));
     }
 
+    @PostMapping("/rewards/seen")
+    ResponseEntity<Void> rewardsSeen(@CurrentPlayer PlayerPrincipal me) {
+        rewards.markSeen(me.playerId());
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/public/titles")
     List<RacingRewardService.TitleView> titles() {
         return rewards.titles(Instant.now());

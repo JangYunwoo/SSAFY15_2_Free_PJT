@@ -4,6 +4,9 @@
  * full centerline length forward since crossing the start line.
  * Using the reset key marks the current lap invalid (no record).
  */
+/** 최고 랩 (키 = 맵 · 차, 이번 접속 동안). */
+const bestLaps = new Map<string, number>();
+
 export class LapTimer {
   /** Current lap time (s); null before crossing the start line the first time. */
   current: number | null = null;
@@ -22,7 +25,7 @@ export class LapTimer {
   /**
    * @param sampleCount number of centerline samples
    * @param startIndex  spawn position on the centerline (just behind the line)
-   * @param storageKey  where the best lap is remembered between visits
+   * @param storageKey  key of the best lap (remembered while the page is open)
    */
   constructor(
     private readonly sampleCount: number,
@@ -74,22 +77,13 @@ export class LapTimer {
     if (this.current !== null) this.valid = false;
   }
 
+  // 최고 랩은 브라우저에 저장하지 않는다 (기록은 서버 racing_results): 이번 접속 동안만 기억.
   private load(): number | null {
-    try {
-      const raw = localStorage.getItem(this.storageKey);
-      const v = raw === null ? NaN : Number(raw);
-      return Number.isFinite(v) ? v : null;
-    } catch {
-      return null;
-    }
+    return bestLaps.get(this.storageKey) ?? null;
   }
 
   private save(v: number): void {
-    try {
-      localStorage.setItem(this.storageKey, String(v));
-    } catch {
-      /* storage unavailable (private mode) — keep in memory only */
-    }
+    bestLaps.set(this.storageKey, v);
   }
 }
 

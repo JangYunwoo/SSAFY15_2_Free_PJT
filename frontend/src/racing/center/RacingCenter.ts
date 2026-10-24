@@ -96,7 +96,7 @@ interface SeriesView { kind: 'promotion' | 'relegation'; games: number; wins: nu
 interface RankChange { tierBefore: TierId; rpBefore: number; tier: TierId; rp: number; delta: number; event?: string; series?: SeriesView; rewards?: string[] }
 interface ProfileView { season: number; tier: TierId; rp: number; rpMax: number; series?: SeriesView; peakTier: TierId; rankedGames: number; rank?: number; seasonEndsAt?: string }
 /** 보상함 한 줄 (6a, GET /racing/rewards). */
-interface RewardRow { code: string; kind: 'item' | 'livery' | 'vehicle' | 'title' | 'badge' | 'coins'; ref?: string; label: string; season?: number; coins: number; expiresAt?: string; grantedAt: string }
+interface RewardRow { code: string; kind: 'item' | 'livery' | 'vehicle' | 'title' | 'badge' | 'coins'; ref?: string; label: string; season?: number; coins: number; expiresAt?: string; grantedAt: string; seen: boolean }
 interface RankingRow { rank: number; nickname: string; rp: number; series?: string | null; me: boolean }
 interface MapRow { rank: number; nickname: string; bestLap: number; bestFinish: number | null; me: boolean }
 type Scope = 'all' | 'friends' | 'me';
@@ -290,7 +290,7 @@ export class RacingCenter {
 
   /** 홈 랭킹 패널: 내 티어 상위 3명 + 나 (null = 아직). */
   private homeTop: { rows: RankingRow[]; mine: RankingRow | null } | null = null;
-  /** 홈 보상함: 마지막으로 연 뒤 새로 받은 보상 수 (null = 아직 · 못 받음). */
+  /** 홈 보상함: 아직 안 본 새 보상 수 (서버가 기억, null = 아직 · 못 받음). */
   private newGifts: number | null = null;
 
   private async loadHomeTop(tier: TierId): Promise<void> {
@@ -306,8 +306,7 @@ export class RacingCenter {
   private async loadNewGifts(): Promise<void> {
     try {
       const page = (await racingLeagueApi.rewards()) as { items: RewardRow[] };
-      const seen = readGiftsSeen();
-      this.newGifts = page.items.filter((r) => Date.parse(r.grantedAt) > seen).length;
+      this.newGifts = page.items.filter((r) => !r.seen).length;
       if (!this.closed && this.screen === 'home') this.show('home');
     } catch {
       /* 배지 없이 */
@@ -908,7 +907,7 @@ export class RacingCenter {
   private async openRewards(): Promise<void> {
     this.rewards = { rows: null, error: '' };
     this.newGifts = 0;
-    saveGiftsSeen();
+    racingLeagueApi.rewardsSeen().catch(() => {}); // 못 보내면 다음에 들어올 때 배지가 다시 보임
     this.show('rewards');
     try {
       const page = (await racingLeagueApi.rewards()) as { items: RewardRow[] };
@@ -1297,13 +1296,6 @@ function newSeed(): number {
   return 100000 + Math.floor(Math.random() * 900000);
 }
 
-const GIFTS_SEEN_KEY = 'racing.center.giftsSeen';
-function readGiftsSeen(): number {
-  try { return Number(localStorage.getItem(GIFTS_SEEN_KEY)) || 0; } catch { return 0; }
-}
-function saveGiftsSeen(): void {
-  try { localStorage.setItem(GIFTS_SEEN_KEY, String(Date.now())); } catch { /* 다음에도 새 보상으로 보임 */ }
-}
 function card(act: string, title: string, sub: string, cls = ''): string {
   const disabled = cls === 'disabled' ? ' disabled aria-disabled="true"' : '';
   return `<button type="button" class="rc-card ${cls}"${act ? ` data-act="${act}"` : ''}${disabled}><strong>${title}</strong><span>${sub}</span></button>`;

@@ -58,7 +58,7 @@ public class RacingRewardService {
     }
 
     /** 보상함 한 줄 (회원 GET /racing/rewards). */
-    public record RewardView(String code, String kind, String ref, String label, Integer season, long coins, String expiresAt, String grantedAt) {
+    public record RewardView(String code, String kind, String ref, String label, Integer season, long coins, String expiresAt, String grantedAt, boolean seen) {
     }
 
     /** 이름표 위 칭호 (손님도 GET /racing/public/titles). */
@@ -131,10 +131,15 @@ public class RacingRewardService {
     }
 
     public List<RewardView> list(UUID player) {
-        return db.sql("SELECT code, kind, ref, label, season, coins, expires_at, granted_at FROM racing_rewards WHERE player_id=? ORDER BY granted_at DESC, code")
+        return db.sql("SELECT code, kind, ref, label, season, coins, expires_at, granted_at, seen_at IS NOT NULL FROM racing_rewards WHERE player_id=? ORDER BY granted_at DESC, code")
                 .param(player).query((rs, i) -> new RewardView(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                        (Integer) rs.getObject(5, Integer.class), rs.getLong(6), iso(rs.getObject(7, OffsetDateTime.class)), iso(rs.getObject(8, OffsetDateTime.class))))
+                        (Integer) rs.getObject(5, Integer.class), rs.getLong(6), iso(rs.getObject(7, OffsetDateTime.class)), iso(rs.getObject(8, OffsetDateTime.class)), rs.getBoolean(9)))
                 .list();
+    }
+
+    /** 보상함을 열었다: 지금까지 받은 보상을 모두 본 것으로 (홈 "새 보상" 배지가 꺼짐). */
+    public void markSeen(UUID player) {
+        db.sql("UPDATE racing_rewards SET seen_at = now() WHERE player_id = ? AND seen_at IS NULL").param(player).update();
     }
 
     /** 지금 보이는 칭호: 사람마다 가장 최근에 받은 것 하나. */
