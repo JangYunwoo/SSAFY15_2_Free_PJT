@@ -20,6 +20,7 @@ import { ui } from './ui.js';
 import { ModelCache, RemoteCar, lerpCar } from './remoteCars.js';
 import { isRace, sameRaceSpace } from './raceSpace.js';
 import { racingTitleOf } from './racingTitles.js';
+import { bindReport } from './reportTarget.js';
 
 const DELAY = 150;          // ms: 이만큼 지난 위치를 보여 줌
 const SNAP = 12;            // 한 번에 이만큼 넘게 움직이면 순간이동(택시·지하철)으로 보고 바로 옮김
@@ -54,6 +55,10 @@ export class Others {
     const r = { id: p.id, name: p.name, member: p.m || null, vk: p.vk || null, look: p.look, buf: [], anim: 'idle', place: 'world', waveUntil: 0, boat: null, away: !!p.aw };
     r.av = this.makeAvatar(p.look);
     r.tag = this.makeTag(p.name);
+    if (r.member) { // 🚨 회원의 말풍선: 오른쪽 클릭 · 길게 누르기 → 신고
+      r.tag.el.classList.add('reportable');
+      bindReport(r.tag.bubble, () => (r.tag.bubble.textContent ? { id: r.id, name: r.name } : null));
+    }
     r.car = new RemoteCar(this.world.scene, this.models);
     r.car.setVehicle(p.v ?? null);
     r.car.setDrawn(p.dv ?? null);

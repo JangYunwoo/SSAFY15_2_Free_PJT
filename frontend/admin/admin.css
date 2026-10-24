@@ -64,3 +64,9 @@ textarea { font: inherit; resize: vertical; }
 tr.qa-pass td:first-child { border-left: 4px solid var(--good); }
 tr.qa-fail td:first-child { border-left: 4px solid var(--bad); }
 tr.qa-skip td:first-child { border-left: 4px solid var(--muted); }
+/* 🚨 신고함 */
+button.danger { background: var(--bad); border-color: var(--bad); }
+.report-group { gap: 4px; }
+.report-group table { margin: 4px 0 0; }
+.report-chat td { font-size: 13px; }
+.report-chat tr.target td { background: rgba(198, 40, 40, .08); }

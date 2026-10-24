@@ -434,7 +434,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | **S1** ✅ | 접속 안정: ping/pong · 유예 20초 · 고정 공개 번호 · resume 토큰 · 자리 비움 · 알림 규칙 · 느린 클라이언트 덮어쓰기 · 배포 때 조용한 재접속 · nginx 설정 확인 + B-5 의 "tick 밖에서 보내기" — **완료** (아래 S1 결과) | A · B-5 일부 | S0 |
 | **S2** ✅ | 관리자 ①: 유저 한 화면 + 바로 조치(우편 · 내보내기 · 닉네임 초기화 등) + 감사 필터 + 점검 배너 — **완료** (아래 S2 결과) | F-3 · F-7 | — |
 | **S3** ✅ | 관리자 ②: 버그 · QA 신고 + QA 보드 + 체크리스트 — **완료** (아래 S3 결과) | F-1 | S2 |
-| **S4** | 관리자 ③: 플레이어 신고 + 채팅 증거 + 신고함 원클릭 제재 | F-2 | S2 |
+| **S4** ✅ | 관리자 ③: 플레이어 신고 + 채팅 증거 + 신고함 원클릭 제재 — **완료** (아래 S4 결과) | F-2 | S2 |
 | **S5** | 네트워크 ①: tick 스레드 · 세션별 보내기 + 거리로 거르기 | B-1 · B-5 | S1 |
 | **S6** | 네트워크 ②: 바이너리 v2 양자화 + 바뀐 칸만 | B-2 · B-3 | S5 |
 | **S7** | 미니게임 ①: 공통 방 뼈대 + RoomSocket, 축구부터 다섯 게임 | D-1 | S5 |
@@ -490,6 +490,15 @@ S10 (언제든) ─────────────────────�
 - 관리자 [QA 체크리스트]: `docs/qa/checklist.json`(7묶음 23항목)을 배포 버전마다 통과 · 실패 · 건너뜀 · 메모(`qa_checklist_results`). 실패 항목 [티켓 만들기] → TRIAGED 티켓(담당 = 누른 관리자, `context.source=QA_CHECKLIST`), 두 번 눌러도 하나 (`QA_FAIL_TICKET`).
 - 표: `feedback_screenshots` · `feedback_tickets` · `ticket_notes` · `qa_checklist_results` (`V20261024145417`). 설계의 `screenshot_key` 대신 `screenshot_id → feedback_screenshots` (고아 정리 때문에 업로드 기록이 따로 필요).
 - 테스트: `FeedbackApiTest` (회원만 401 · 시간당 5건 429 · 서버 가리기 500자×20줄 · 스크린샷 · 상태 옮기기 · 공개 답장 메일 · 일반 회원 403 · 체크리스트) · `FeedbackScreenshotCleanupTest` · `FeedbackContextTest` · `AdminGuardApiTest` 에 새 API 8줄 · 프론트 `consoleRing.test.js`.
+
+**S4 결과 (2026-10-25, MR !447)**
+
+- 게임: 다른 주민에게 🚩 신고 — 주민 목록(👥)의 🚩 · 채팅 줄(채팅 창을 열고 오른쪽 클릭 · 길게 누르기) · 회원 말풍선(오른쪽 클릭 · 길게 누르기). 까닭 5개(욕설 `ABUSE` · 도배 `SPAM` · 사기 `SCAM` · 부적절한 그림/이름 `INAPPROPRIATE` · 기타 `OTHER`) + 한 줄 설명(300자). 손님은 "로그인한 회원만" 안내.
+- API `POST /api/v1/player-reports {targetPublicId | targetPlayerId, reason, note?}` (회원만): 시간당 10건(최근 1시간 `player_reports` 수 · 플레이어 행 잠금, 429 `REPORT_RATE_LIMITED`) · 자기 자신 409 `SELF_REPORT` · 손님/없는 번호 404 · **같은 사람을 10분 안에 다시 신고하면 앞 신고에 합침**(`repeat_count`+1, 설명 이어 붙임, 증거 새로 복사, 수에 안 셈).
+- 증거: `island/IslandChatLog` — 회원마다 최근 50줄 메모리 링버퍼(10분 지나면 1분마다 지움, 사람별 잠금 · `compute` 로 정리와 겹쳐도 안전). `Island.chat` 이 실제로 보낸 줄만 담는다(집 안 · 레이스 방 포함). 신고 순간 대상의 최근 줄 + 신고자가 지금 있는 곳(섬에 없으면 대상이 말한 곳)의 최근 2분 대화(최대 40줄)를 `evidence` 에 복사 — 제3자는 `주민A` · `주민B`, 신고자는 `신고자`. 대상의 닉네임 · 공개 번호 · 장소 · 접속 여부도. 비면 `note: NO_CHAT_IN_BUFFER`. **채팅을 따로 저장하는 곳은 없다.**
+- 관리자 [신고함]: 대상별 묶음(신고 수 · 까닭별 수 · 최근 시각) · 상태/까닭 거르기 · 증거 보기(대상 줄 빨간 띠) · 버튼 [경고] [채팅 금지 1시간/1일/7일] [정지 1일/7일/영구] [기각] → `POST /admin/player-reports/{id}/resolve` 가 기존 `SanctionService.issue` 를 사유 · `reportId` 채워 부르고 신고를 RESOLVED(+`resolution_sanction_id`) / DISMISSED. "다른 열린 신고도 같이 처리" (기본 켬, 제재는 한 번). 신고마다 감사 `REPORT_RESOLVE` · `REPORT_DISMISS` + 신고자 폰 메일("확인하고 조치했어요", 무슨 제재인지는 안 알림). [유저 화면 →] 으로 S2 한 화면. 두 번째 탭 = NPC 대사 신고(기존 `/admin/npc/reports`, 읽기만).
+- 표: `V20261024151113__player_report_reasons` — 까닭 CHECK 에 새 5개 추가(옛 값은 남김) · `repeat_count` · `updated_at`.
+- 테스트: `PlayerReportApiTest` (실제 섬 소켓으로 말한 줄이 증거로 · 제3자 별명 · 빈 버퍼 · 404/400 · 자기 자신 409 · 합치기 · 시간당 429 · 원클릭 채팅 금지 = 제재 reportId + 묶음 2건 + 감사 + 신고자 메일 · 기각 · 일반 회원 403) · `IslandChatLogTest` (50줄 · 10분 정리 · 장소별 주변 · 동시 쓰기) · `AdminGuardApiTest` 4줄 · 프론트 `playerReport.test.js`.
 
 ## 5. 위험과 대응
 

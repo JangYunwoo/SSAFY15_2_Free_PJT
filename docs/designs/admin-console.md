@@ -604,8 +604,8 @@ Lane A: P0 기록 / Lane B: AdminGuard → 코인 · 공지 · 점검 / Lane C: 
 - [x] **T3 (P1, human: ~1d / CC: ~30min)** — admin — `admin_actions` 감사 로그 + 코인 조정 API(멱등 · 행 잠금 · 예산) (E10)
 - [x] **T4 (P2, human: ~1d / CC: ~30min)** — admin/ops — 공지(`Island.announce` 재사용) · 점검 모드(DB 상태 + 필터 + `PlayerDisconnector`)
 - [x] **T5 (P1, human: ~2d / CC: ~1h)** — admin/sanction — 제재 3종, `SanctionFilter`, 모든 소켓 `PlayerDisconnector`, LiveKit 내보내기 (E9)
-- [ ] **T6 (P2, human: ~1d / CC: ~30min)** — admin/report — `/api/v1/player-reports` + 장소별 채팅 버퍼 증거 (E4)
-- [ ] **T7 (P2, human: ~3d / CC: ~1.5h)** — admin-web — 별도 React 앱 + nginx `/admin/` + 화면들 (디자이너 시안 기반) — 반쯤: `frontend/admin/` 앱 · 유저 한 화면 · 우편 · 감사 필터 · 점검 배너는 됨 (server-scale-and-admin S2). 버그 · 의견(QA 보드) · QA 체크리스트 탭도 됨 (S3). 대시보드 · 신고함 · 디자인 심사 탭은 남음
+- [x] **T6 (P2, human: ~1d / CC: ~30min)** — admin/report — `/api/v1/player-reports` + 채팅 버퍼 증거 (E4) — server-scale-and-admin S4. 버퍼는 장소별 대신 **사람별 50줄**(`IslandChatLog`)로 하고 "장소 + 최근 2분" 을 모아 주변 대화를 만든다. 한도는 시간당 10건 · 같은 사람 10분 안은 합침 (설계의 24시간 1번 · 하루 20건 대신)
+- [ ] **T7 (P2, human: ~3d / CC: ~1.5h)** — admin-web — 별도 React 앱 + nginx `/admin/` + 화면들 (디자이너 시안 기반) — 반쯤: `frontend/admin/` 앱 · 유저 한 화면 · 우편 · 감사 필터 · 점검 배너는 됨 (server-scale-and-admin S2). 버그 · 의견(QA 보드) · QA 체크리스트 탭도 됨 (S3). 신고함(주민 신고 + NPC 대사 신고 탭, 원클릭 제재)도 됨 (S4). 대시보드 · 디자인 심사(콘텐츠 신고) 탭은 남음
 
 ### TODO 제안 (TODOS.md 에는 아직 안 씀)
 - **공통 코인 원장 서비스로 20곳 통합** — What: `players.coin_balance` 를 직접 바꾸는 20곳을 한 서비스로. Why: 경제 동결 · 원장 감사를 한 곳에서 하려면 필요. Cons: 큰 리팩터, 회귀 위험. Depends on: 없음, 단 동결 기능의 선행 조건.

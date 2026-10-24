@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { EMOTES } from '../game/others.js';
+import { canReport } from '../api/playerReportApi.js';
+import { reportHandlers } from '../game/reportTarget.js';
 
 const FADE_MS = 15000;
 const EMOTE_LABEL = { wave: '인사', heart: '하트', laugh: '웃음', wow: '놀람' };
@@ -34,7 +36,9 @@ export default function ChatBox({ engine }) {
       {lines.length > 0 && (
         <ul className="chat-log" ref={logRef} aria-live="polite">
           {lines.map((c) => (
-            <li key={c.key} className={c.mine ? 'mine' : ''}><b>{c.name}</b>{c.text}</li>
+            // 남의 줄: 오른쪽 클릭 · 길게 누르기 → 🚨 신고
+            <li key={c.key} className={c.mine ? 'mine' : ''} title={!c.mine && canReport(c.id) ? '오른쪽 클릭 · 길게 눌러 신고' : undefined}
+              {...(!c.mine && canReport(c.id) ? reportHandlers(c.id, c.name) : {})}><b>{c.name}</b>{c.text}</li>
           ))}
         </ul>
       )}
