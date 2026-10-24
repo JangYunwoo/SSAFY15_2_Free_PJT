@@ -11,6 +11,10 @@
     {"text": "탕탕은 같이 놀러 다니는 친구예요! 둘 다 계획이 없어서 늘 엉뚱한 데 도착해요.", "emotion": "happy"},
     {"text": "탕탕은 말끝마다 이론을 붙여요. 그래도 같이 걸으면 하나도 안 심심해요!", "emotion": "happy"}
   ], "polish": "allow"},
+  {"id": "guide.about_fashion.1", "kind": "reply", "topic": "about_fashion", "says": ["찰칵 알아요?"], "keys": ["찰칵", "사진"], "replies": [
+    {"text": "찰칵은 사진 찍을 명소를 물어보러 와요! 수첩에 적어 둔 노을 자리를 알려 주면 다음 날 사진을 슬쩍 보여 줘요.", "emotion": "happy"},
+    {"text": "있잖아요, 찰칵은 말은 적은데 사진이 다 말해 줘요. 제 수첩보다 정확해요!", "emotion": "happy"}
+  ], "polish": "allow"},
   {"id": "guide.about_flight.1", "kind": "reply", "topic": "about_flight", "says": ["하늘 기장 알아?", "사촌 언니 있어?"], "keys": ["하늘기장", "기장", "사촌", "김포"], "replies": [
     {"text": "하늘 기장 언니는 제 사촌 언니예요! 제가 즉흥 여행 간다 하면 날씨부터 따져요.", "emotion": "happy"},
     {"text": "있잖아요, 언니는 뭐든 미리 계산해요. 저랑 정반대라 오히려 잘 맞아요.", "emotion": "happy"}

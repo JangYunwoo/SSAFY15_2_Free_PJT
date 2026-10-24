@@ -1,5 +1,6 @@
 import { clearSegment, nearestWalkable } from './navigation.js';
 import { nearLandmark } from './seoulMap.js';
+import { hostCode } from './npcResidents.js';
 
 // ============================================================
 //  🗓️ 주민 하루 생활 (설계 npc-life-companion 5-4, D1): 계획은 서버, 경로는 화면
@@ -46,7 +47,7 @@ export function lifeSpot(world, id, cache = new Map(), extra = null) {
   if (d?.spawn) raw = { x: world.spawn.x + d.spawn[0], z: world.spawn.z + d.spawn[1] };
   else if (d?.near) { const [x, z] = nearLandmark(...d.near); raw = { x, z }; }
   else if (id.startsWith(HOST_SPOT)) {
-    const it = world.interactables.find((i) => i.kind === 'minigame' && i.game === id.slice(HOST_SPOT.length));
+    const it = world.interactables.find((i) => i.kind === 'minigame' && hostCode(i) === id.slice(HOST_SPOT.length));
     if (it?.hostSpot) raw = { x: it.hostSpot.x, z: it.hostSpot.z };
   } else { const it = world.interactables.find((i) => i.at === id); if (it) raw = { x: it.x, z: it.z }; }
   const spot = raw ? (world.canWalk(raw.x, raw.z) ? raw : nearestWalkable((x, z) => world.canWalk(x, z), raw.x, raw.z) || raw) : null;

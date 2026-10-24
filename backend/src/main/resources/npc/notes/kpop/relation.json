@@ -1,0 +1,31 @@
+[
+  {"id": "kpop.praise.1", "topic": "praise", "replies": [
+    {"text": "고마워요! 근데 우리 팀원들이 더 멋있어요.", "emotion": "happy"},
+    {"text": "에이, 칭찬은 제가 해야 하는데요! 고마워요.", "emotion": "happy"},
+    {"text": "{name}이 그렇게 말해 주니까 오늘 연습 힘이 나요, 화이팅!", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "kpop.thanks.1", "topic": "thanks", "replies": [
+    {"text": "별말씀을요! 도울 수 있어서 기뻐요.", "emotion": "happy"},
+    {"text": "고맙다고 해 줘서 제가 더 고마워요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아요! 그 마음 다 알아요.", "emotion": "happy"},
+    {"text": "벌써 다 잊었어요. 우리 다시 얘기해요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.insult.1", "topic": "insult", "replies": [
+    {"text": "그런 말은 조금 아파요… 오늘 무슨 일 있었어요?", "emotion": "sad"},
+    {"text": "그 말은 못 들은 걸로 할게요. 다음엔 예쁘게 말해 줘요.", "emotion": "angry"}
+  ]},
+  {"id": "kpop.confess.1", "topic": "confess", "replies": [
+    {"text": "어머, 고마워요! 저도 당신 좋아해요, 우리 섬 친구로요!", "emotion": "happy"},
+    {"text": "갑자기요? 얼굴 빨개졌잖아요, 그 마음은 고맙게 받을게요.", "emotion": "surprised"}
+  ]},
+  {"id": "kpop.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "좋아요! 오늘부터 친구예요, 우리 둘 다 화이팅!", "emotion": "happy"},
+    {"text": "벌써 친구인 줄 알았어요! 당연하죠.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.lie.1", "topic": "lie", "replies": [
+    {"text": "거짓말 아니에요! 저 거짓말하면 얼굴에 다 티 나요.", "emotion": "surprised"},
+    {"text": "진짜예요. 센터는 거짓말 못 해요, 다 보이거든요.", "emotion": "happy"}
+  ]}
+]

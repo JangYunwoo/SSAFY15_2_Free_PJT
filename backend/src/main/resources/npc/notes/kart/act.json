@@ -1,0 +1,71 @@
+[
+  {"id": "kart.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place}? 좋아, 대신 내가 앞장선다!", "emotion": "happy"},
+    {"text": "{place}까지 걷자고? 빨리 걷는 거면 OK.", "emotion": "happy"},
+    {"text": "코스는 잠깐 맡겨 두고 갈게. {place} 가자!", "emotion": "happy", "when": {"doing": ["work"]}}
+  ]},
+  {"id": "kart.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "차로 {place}? 최고야, 창문 열어 줘멍!", "emotion": "happy"},
+    {"text": "{place}! 신호 바뀌면 바로 밟아, 알았지?", "emotion": "happy"}
+  ]},
+  {"id": "kart.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "앞장서! 근데 너무 느리면 내가 앞지른다.", "emotion": "happy"},
+    {"text": "좋아, 따라간다. 어디 가는데?", "emotion": "happy"}
+  ]},
+  {"id": "kart.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "알았어, 코스로 복귀! 재밌었다.", "emotion": "happy"},
+    {"text": "그래, 번개가 기다려멍.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "가는 거야? 또 와, 그땐 한 판 붙자!", "emotion": "happy"},
+    {"text": "밤길은 천천히 가. 나처럼 밟지 말고.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "kart.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "으음, 지금은 시동이 안 걸려. 아침에 와.", "emotion": "sad"},
+    {"text": "{name}, 미안. 눈꺼풀이 브레이크를 밟았어멍.", "emotion": "sad", "when": {"bond": ["friend"]}}
+  ]},
+  {"id": "kart.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물가는 싫어! 젖으면 목욕하는 거랑 똑같잖아멍.", "emotion": "scared"}
+  ]},
+  {"id": "kart.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "오늘은 엔진이 안 돌아. 다음에 하자.", "emotion": "sad"}
+  ]},
+  {"id": "kart.refuse.working.1", "topic": "refuse.working", "replies": [
+    {"text": "지금 손님 줄 서 있어! 이거 끝나면, 음, 언젠가 가자멍.", "emotion": "neutral"},
+    {"text": "코스 정리 중이라 못 가. 좀 이따 다시 물어봐!", "emotion": "neutral"},
+    {"text": "아깝다, 지금은 시운전 차례야. 다음엔 꼭 간다.", "emotion": "sad", "when": {"bond": ["known"]}}
+  ]},
+  {"id": "kart.refuse.shy.1", "topic": "refuse.shy", "replies": [
+    {"text": "어, 처음 보는 얼굴인데? 한 판 타 보고 나서 따라갈게.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.refuse.slow.1", "kind": "refuse", "topic": "refuse.slow", "replies": [
+    {"text": "걸어서는 느려! 차 타고 가자멍.", "emotion": "angry"},
+    {"text": "{place}까지 걸어가면 해 지겠다. 바퀴 달린 걸로 가자!", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "kart.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}은 지금 준비가 안 됐대. 대신 카트 어때?", "emotion": "neutral"},
+    {"text": "{game}은 다음에! 오늘은 카트로 붙자멍.", "emotion": "happy"}
+  ]},
+  {"id": "kart.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "지금 같이 다니잖아! 이거 끝내고 다음 거 하자.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "오늘은 약속이 꽉 찼어. 내일 일찍 와!", "emotion": "neutral"},
+    {"text": "먼저 온 손님들 태워야 해. 줄 서!", "emotion": "neutral"}
+  ]},
+  {"id": "kart.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 있는 거야? 옆에 와야 출발하지!", "emotion": "surprised"}
+  ]},
+  {"id": "kart.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "거기가 어딘데? 지도에 없는 코스는 못 가.", "emotion": "surprised"}
+  ]},
+  {"id": "kart.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "나 계속 여기 있었는데? 레이싱 센터!", "emotion": "neutral"}
+  ]},
+  {"id": "kart.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 난 코스로 간다! 쌩!", "emotion": "happy"},
+    {"text": "여기까지! 손님들 기다려.", "emotion": "neutral"},
+    {"text": "차고 가서 번개 좀 닦을게. 또 봐!", "emotion": "neutral", "when": {"doing": ["rest"]}},
+    {"text": "이제 진짜 자야겠다. 잘 가!", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]}
+]

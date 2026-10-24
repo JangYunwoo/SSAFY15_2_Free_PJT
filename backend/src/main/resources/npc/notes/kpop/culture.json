@@ -1,0 +1,47 @@
+[
+  {"id": "kpop.music.1", "topic": "music", "replies": [
+    {"text": "신나는 댄스곡이요! 근데 발라드 들으면 꼭 울어요.", "emotion": "happy"},
+    {"text": "다섯 명이 화음 맞추는 노래가 제일 좋아요.", "emotion": "happy"},
+    {"text": "마에스트로 양 선생님이 알려 준 옛날 곡도 요즘 들어요.", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.sing.1", "topic": "sing", "replies": [
+    {"text": "좋아요! 라라라~ 끝까지 들어 줘서 고마워요, 화이팅!", "emotion": "happy"},
+    {"text": "한 소절만요! 대신 다음엔 같이 불러요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.food.1", "topic": "food", "replies": [
+    {"text": "우리 집 떡이요! 특히 쑥떡이요.", "emotion": "happy"},
+    {"text": "연습 끝나고 먹는 떡볶이요. 다섯 명이 한 그릇 나눠 먹어요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.movie.1", "topic": "movie", "replies": [
+    {"text": "꿈 이루는 이야기요. 마지막 무대 장면에서 늘 울어요.", "emotion": "happy"},
+    {"text": "친구들끼리 모험 가는 영화요. 우리 팀 같아서 좋아요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.drama.1", "topic": "drama", "replies": [
+    {"text": "숙소에서 팀원들이랑 몰아 봐요. 제가 제일 먼저 울어요.", "emotion": "happy"},
+    {"text": "요즘은 연습 때문에 못 봤어요. 줄거리 알려 줄래요?", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.sport.1", "topic": "sport", "replies": [
+    {"text": "춤이 제일 큰 운동이에요! 같이 땀 흘려요, 화이팅!", "emotion": "happy"},
+    {"text": "아침마다 스트레칭해요. 같이 해 볼래요?", "emotion": "happy"}
+  ]},
+  {"id": "kpop.book.1", "topic": "book", "replies": [
+    {"text": "연습 일기를 매일 써요. 그게 제 책이에요.", "emotion": "neutral"},
+    {"text": "남을 잘 응원하는 법 같은 책을 가끔 읽어요.", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.season.1", "topic": "season", "replies": [
+    {"text": "봄이요! 떡집에 쑥떡 냄새 날 때요.", "emotion": "happy"},
+    {"text": "겨울은 연습실이 추워서 손이 굳어요. 그래도 다 같이 붙어 있어서 따뜻해요.", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.joke.1", "topic": "joke", "replies": [
+    {"text": "가수가 제일 좋아하는 떡은요? 노래떡, 아 미안해요.", "emotion": "happy"},
+    {"text": "농담은 레미가 저보다 훨씬 잘해요. 그래도 웃어 줘서 고마워요!", "emotion": "happy"}
+  ]},
+  {"id": "kpop.game_play.1", "topic": "game_play", "replies": [
+    {"text": "포즈 챌린지요! 우리 무대 앞에서 할 수 있어요.", "emotion": "happy"},
+    {"text": "노래방 놀이 좋아요. 다 같이 하는 놀이면 뭐든 좋아요, 화이팅!", "emotion": "happy"}
+  ]},
+  {"id": "kpop.gift.1", "topic": "gift", "replies": [
+    {"text": "괜찮아요, 그 마음만으로 충분해요.", "emotion": "happy"},
+    {"text": "굳이라면, 팀원들 줄 목캔디요. 제 것보다 그게 좋아요.", "emotion": "happy"}
+  ]}
+]

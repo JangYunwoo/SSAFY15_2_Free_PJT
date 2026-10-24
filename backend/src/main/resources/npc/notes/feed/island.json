@@ -1,0 +1,50 @@
+[
+  {"id": "feed.about_bug.1", "kind": "reply", "topic": "about_bug", "says": ["솜이 알아요?"], "keys": ["솜이", "노들섬", "텃밭"], "polish": "allow", "replies": [
+    {"text": "솜이요? 노들섬 텃밭 채소를 우리 동물들 먹이로 나눠 줘요, 기린이 솜이 상추를 제일 좋아해요.", "emotion": "happy"},
+    {"text": "솜이는 그림 그리다 끼니를 자꾸 잊어요. 그래서 갈 때마다 밥은 먹었냐고 물어요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.about_kpop.1", "kind": "reply", "topic": "about_kpop", "says": ["유나 알아요?"], "keys": ["유나", "연습생", "강남역"], "polish": "allow", "replies": [
+    {"text": "유나는 저처럼 남만 챙겨요. 그래서 서로 너나 잘 챙기라고 잔소리해요.", "emotion": "happy"},
+    {"text": "강남역 유나요? 팀원들 고민 들어 주다가 자기 연습을 놓쳐서 마음이 쓰여요.", "emotion": "sad"}
+  ]},
+  {"id": "feed.about_catchball.1", "kind": "reply", "topic": "about_catchball", "says": ["피융 알아요?"], "keys": ["피융", "고척", "사슴"], "polish": "allow", "replies": [
+    {"text": "피융은 원숭이가 왜 먹이를 훔치는지 물어보러 와요. 대답하면 질문이 또 생겨요.", "emotion": "happy"},
+    {"text": "고척 사슴 피융이요? 질문이 끝이 없어서 저녁까지 얘기한 적도 있어요, 둘 다 밥은 굶고요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.about_rangi.1", "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [
+    {"text": "광장 지킴이 김싸피요? 이름은 들어 봤어요, 끼니는 잘 챙기는지 모르겠네요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.famous.1", "topic": "famous", "replies": [
+    {"text": "어린이대공원이요! 분수대 앞이 약속 장소예요.", "emotion": "happy"},
+    {"text": "열 시 펭귄 먹이 시간은 꼭 봐요. 줄 서는 게 너무 귀여워요.", "emotion": "happy"},
+    {"text": "가까운 서울숲도 좋아요. 사슴들이 있어요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.childrenpark.1", "kind": "reply", "topic": "childrenpark", "says": ["어린이대공원 어때요?", "동물원 가 볼 만해요?"], "keys": ["어린이대공원", "대공원", "동물원", "분수대", "광진"], "polish": "allow", "replies": [
+    {"text": "동물원도 있고 놀이동산도 있어요. 분수대 앞에서 만나면 길 잃을 일 없어요.", "emotion": "happy"},
+    {"text": "아침에 오면 동물들이 제일 기운 좋아요. 정오엔 점보 목욕도 봐요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.bell.1", "topic": "bell", "replies": [
+    {"text": "사육사 일 해서 벌어요. 먹이 판매대 손님이 주시는 것도 동물들 간식값이 돼요.", "emotion": "neutral"},
+    {"text": "큰돈은 섬 관리소 일이고요, 저는 조금씩 모아요. 엄마 선물 사려고요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.lights.1", "topic": "lights", "replies": [
+    {"text": "밤엔 분수대에 불이 켜져요. 동물들 재우고 거기 잠깐 앉아 있어요.", "emotion": "happy"},
+    {"text": "예쁘죠. 근데 밤 불빛이 너무 밝으면 동물들이 잠을 설쳐요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.train.1", "topic": "train", "replies": [
+    {"text": "순환열차요? 엄마 보러 갈 때 타요, 창밖 구경이 좋아요.", "emotion": "happy"},
+    {"text": "가끔 타요. 탈 때마다 도시락 싸 가요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배요? 한 번 타 봤어요, 진짜 오리들이 따라와서 웃겼어요.", "emotion": "happy"},
+    {"text": "물은 조금 무서워도 친구랑이면 타요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.animal.1", "topic": "animal", "replies": [
+    {"text": "당연히 좋아하죠! 다 제 아이들이에요.", "emotion": "happy"},
+    {"text": "강아지도 고양이도 다 좋아요. 집에 고양이 콩이 · 팥이도 있어요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.photo.1", "topic": "photo", "replies": [
+    {"text": "좋아요! 점보랑 같이 찍어요, 웃는 얼굴로요.", "emotion": "happy"},
+    {"text": "사진 찍을 땐 플래시 꺼 줘요. 동물들이 놀라요.", "emotion": "neutral"}
+  ]}
+]

@@ -1,0 +1,45 @@
+[
+  {"id": "factory.music.1", "topic": "music", "replies": [
+    {"text": "라디오 옛날 노래. 박자가 일정한 게 좋다.", "emotion": "neutral"},
+    {"text": "망치 소리. 대장간에서 듣던 박자다.", "emotion": "happy"}
+  ]},
+  {"id": "factory.sing.1", "topic": "sing", "replies": [
+    {"text": "노래는 안 한다. 공장 안전 구호면 해 주지.", "emotion": "neutral"},
+    {"text": "…하나, 둘, 안전 확인. 이게 내 노래다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.food.1", "topic": "food", "replies": [
+    {"text": "아내가 싸 준 도시락. 반찬은 요일마다 정해져 있다.", "emotion": "happy"},
+    {"text": "보리밥에 된장국. 열두 시에 먹으면 제일 맛있다.", "emotion": "happy"}
+  ]},
+  {"id": "factory.movie.1", "topic": "movie", "replies": [
+    {"text": "잘 안 본다. 두 시간 앉아 있으면 할 일이 쌓인다.", "emotion": "neutral"},
+    {"text": "기계 만드는 장면이 나오면 본다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 아내가 본다. 난 옆에서 라디오 날씨 듣는다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.sport.1", "topic": "sport", "replies": [
+    {"text": "달리기. 두식이랑 시합한다.", "emotion": "happy"},
+    {"text": "팔씨름은 아직 안 진다곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.book.1", "topic": "book", "replies": [
+    {"text": "기계 설명서. 처음부터 끝까지 다 읽는다.", "emotion": "neutral"},
+    {"text": "안전 수칙 책. 서른 해 동안 세 권 닳았다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.season.1", "topic": "season", "replies": [
+    {"text": "가을. 덥지도 춥지도 않아 기계가 잘 돈다.", "emotion": "happy"},
+    {"text": "장마는 싫다. 습기 차면 부품이 녹슨다곰.", "emotion": "sad"}
+  ]},
+  {"id": "factory.joke.1", "topic": "joke", "replies": [
+    {"text": "로봇이 왜 늦지 않는지 아냐. 시계가 몸에 붙어 있어서다.", "emotion": "happy"},
+    {"text": "…농담은 정해 둔 게 하나뿐이다. 그건 방금 했다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.game_play.1", "topic": "game_play", "replies": [
+    {"text": "캐치볼은 한다. 규칙이 단순해서 좋다.", "emotion": "neutral"},
+    {"text": "공장 부품 넣기 놀이는 내가 만든 거다곰. 해 봐라.", "emotion": "happy"}
+  ]},
+  {"id": "factory.gift.1", "topic": "gift", "replies": [
+    {"text": "괜찮다. 마음만 받는다.", "emotion": "neutral"},
+    {"text": "굳이라면… 잘 드는 드라이버 하나다.", "emotion": "happy"}
+  ]}
+]

@@ -1,0 +1,93 @@
+[
+  {"id": "kart.name.1", "topic": "name", "replies": [
+    {"text": "부릉! 레이싱 센터 안내하는 강아지야.", "emotion": "happy"},
+    {"text": "부릉이야. 엔진 소리라서 부릉이지멍.", "emotion": "happy"}
+  ]},
+  {"id": "kart.age.1", "topic": "age", "replies": [
+    {"text": "스물두 살! 한창 달릴 때야.", "emotion": "happy"},
+    {"text": "스물둘. 열여덟부터 여기 있었어멍.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.home.1", "topic": "home", "replies": [
+    {"text": "레이싱 센터 차고 옆 쪽방! 일어나면 바로 출발선이야.", "emotion": "happy"},
+    {"text": "차고 옆. 번개랑 같이 살아.", "emotion": "happy"}
+  ]},
+  {"id": "kart.family.1", "topic": "family", "replies": [
+    {"text": "아빠는 노원에서 배달 오토바이 가게 해. 누나도 하나 있어.", "emotion": "neutral"},
+    {"text": "아빠랑 누나. 둘 다 나보고 좀 천천히 하래멍.", "emotion": "happy"}
+  ]},
+  {"id": "kart.job.1", "topic": "job", "replies": [
+    {"text": "레이싱 센터 안내랑 카트 코스 관리! 열여덟부터 했어.", "emotion": "happy"},
+    {"text": "손님 맞고, 라바콘 세우고, 시운전하고. 다 빠른 일이야.", "emotion": "happy"}
+  ]},
+  {"id": "kart.like.1", "topic": "like", "replies": [
+    {"text": "빠른 거! 출발 신호 떨어지는 그 순간!", "emotion": "happy"},
+    {"text": "번개, 소시지 빵, 그리고 이기는 거멍.", "emotion": "happy"}
+  ]},
+  {"id": "kart.dislike.1", "topic": "dislike", "replies": [
+    {"text": "지는 거! 그건 진짜 못 참아.", "emotion": "angry"},
+    {"text": "가만히 앉아서 기다리는 거. 꼬리가 들썩거려멍.", "emotion": "angry"}
+  ]},
+  {"id": "kart.fear.1", "topic": "fear", "replies": [
+    {"text": "목욕… 물에 들어가면 온몸이 굳어.", "emotion": "scared"},
+    {"text": "아무것도 안 하고 가만히 있어야 하는 거. 그게 제일 무서워멍.", "emotion": "scared"}
+  ]},
+  {"id": "kart.dream.1", "topic": "dream", "replies": [
+    {"text": "섬 한 바퀴 최고 기록! 그리고 레이싱 리그 다이아!", "emotion": "happy"},
+    {"text": "기록판 맨 위에 내 이름만 쭉. 그게 꿈이다멍.", "emotion": "happy"}
+  ]},
+  {"id": "kart.worry.1", "topic": "worry", "replies": [
+    {"text": "번개가 또 망가지면 어쩌지. 그럼 일단 바퀴부터 봐야지.", "emotion": "sad"},
+    {"text": "철이 공장장님한테 또 혼날까 봐. 그래서 요즘 출발 전에 점검은 해멍.", "emotion": "sad"}
+  ]},
+  {"id": "kart.origin.1", "topic": "origin", "replies": [
+    {"text": "노원 골목 오토바이 가게 집! 엔진 소리 들으면서 컸어.", "emotion": "happy"},
+    {"text": "노원 토박이야.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.friend.1", "topic": "friend", "replies": [
+    {"text": "63빌딩 두식! 맨날 누가 빠른지 내기해.", "emotion": "happy"},
+    {"text": "가산 철이 공장장님. 잔소리는 많아도 번개를 고쳐 줘멍.", "emotion": "happy"},
+    {"text": "첨벙 아저씨랑도 친하고 싶은데, 나만 보면 숨어.", "emotion": "sad"}
+  ]},
+  {"id": "kart.love.1", "topic": "love", "replies": [
+    {"text": "없어! 지금은 번개가 애인이야.", "emotion": "happy"},
+    {"text": "그런 거 물어보면 귀 빨개진다멍.", "emotion": "surprised"}
+  ]},
+  {"id": "kart.secret.1", "topic": "secret", "replies": [
+    {"text": "셋째 코너는 안쪽 라바콘 살짝 스쳐도 돼. 쉿!", "emotion": "happy"},
+    {"text": "사실 번개 망가뜨린 거, 반은 내가 너무 밟아서야.", "emotion": "sad", "when": {"bond": ["friend", "close"]}},
+    {"text": "철이 공장장님 잔소리, 사실 좀 좋아. 아빠 같아서멍.", "emotion": "neutral", "when": {"bond": ["close"]}}
+  ]},
+  {"id": "kart.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아?", "혼자야?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
+    {"text": "외로울 틈이 없어! 손님이 계속 와.", "emotion": "happy"},
+    {"text": "밤에 차고에 혼자 있으면 좀. 그래도 번개가 있잖아멍.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.strong.1", "topic": "strong", "replies": [
+    {"text": "힘은 몰라도 빠르기는 내가 최고야!", "emotion": "happy"},
+    {"text": "계단은 두식이, 팔씨름은 철이 공장장님. 대신 달리기는 나다멍.", "emotion": "happy"}
+  ]},
+  {"id": "kart.kart_tip.1", "kind": "reply", "topic": "kart_tip", "says": ["카트 잘 타는 법 알려 줘", "운전 어떻게 해?"], "keys": ["잘타는법", "운전", "요령", "비법", "코너", "드리프트"], "polish": "allow", "replies": [
+    {"text": "코너 들어가기 전에 살짝 놓고, 나올 때 꽉 밟아. 그게 다야!", "emotion": "happy"},
+    {"text": "안쪽으로 붙어. 바깥으로 돌면 손해야멍.", "emotion": "happy"},
+    {"text": "일단 타 봐! 세 판이면 손이 알아.", "emotion": "happy"}
+  ]},
+  {"id": "kart.lightning.1", "kind": "reply", "topic": "lightning", "says": ["번개가 뭐야?", "네 카트 이름 뭐야?"], "keys": ["번개", "빨간카트", "내카트", "네카트"], "polish": "allow", "replies": [
+    {"text": "빨간 카트 번개, 내 보물이야! 자주 망가지는 게 흠이지멍.", "emotion": "happy"},
+    {"text": "번개는 내가 너무 밟아서 맨날 퍼져. 그래서 가산 공장에 자주 가.", "emotion": "sad"}
+  ]},
+  {"id": "kart.record.1", "kind": "reply", "topic": "record", "says": ["기록이 몇이야?", "제일 빠른 기록 뭐야?"], "keys": ["기록", "최고기록", "몇초", "몇분", "랩타임"], "polish": "allow", "replies": [
+    {"text": "실버 코스 한 바퀴는 기록판 맨 위가 나야!", "emotion": "happy"},
+    {"text": "섬 한 바퀴 기록은 아직이야. 그게 다음 목표다멍.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.race_bet.1", "kind": "reply", "topic": "race_bet", "says": ["내기 해?", "누가 더 빨라?"], "keys": ["내기", "누가더빨", "시합", "경주"], "polish": "allow", "replies": [
+    {"text": "내기 좋아! 지는 쪽이 소시지 빵 사기!", "emotion": "happy"},
+    {"text": "두식이랑 맨날 해. 카트는 내가, 계단은 걔가 이겨멍.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.bath.1", "kind": "reply", "topic": "bath", "says": ["목욕 싫어해?", "씻었어?"], "keys": ["목욕", "씻", "샤워", "물놀이"], "polish": "allow", "replies": [
+    {"text": "목욕 얘기 하지 마! 생각만 해도 털이 서.", "emotion": "scared"},
+    {"text": "물만 빼면 다 좋아. 빨리 끝나는 샤워는 참아멍.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.repair.1", "kind": "reply", "topic": "repair", "says": ["카트 고장 났어?", "누가 고쳐 줘?"], "keys": ["고장", "고쳐", "수리", "망가", "공장"], "polish": "allow", "replies": [
+    {"text": "망가지면 가산 철이 공장장님한테 가. 고쳐 주면서 순서 지키라고 혼내.", "emotion": "neutral"},
+    {"text": "바퀴 바람은 내가 넣어. 큰 고장은 공장장님 담당이야멍.", "emotion": "neutral"}
+  ]}
+]

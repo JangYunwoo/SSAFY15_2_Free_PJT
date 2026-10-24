@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { NpcLife, LIFE_SPOTS, HOST_SPOT, lifeSpot, entryAt, pointAlong, islandTotal, islandDay, ISLAND_PER_SEC, DAY_MIN } from '../src/game/npcLife.js';
-import { residentDef, HOST_CHOICES, HOST_KEYS, choiceKey, UI_DEFAULT } from '../src/game/npcResidents.js';
+import { residentDef, HOST_CHOICES, HOST_KEYS, choiceKey, UI_DEFAULT, hostCode } from '../src/game/npcResidents.js';
 import { NpcWalker, CATCHUP_SPEED } from '../src/game/npcWalker.js';
 import { NpcMutter, pickLine, timeTag, passbyChance, PASSBY_PER_DAY } from '../src/game/npcMutter.js';
 
@@ -117,6 +117,14 @@ test('lifeSpot: data spots from the plan · host.<code> = that minigame host spo
   assert.equal(cache.has('hongdae.alley'), false);
   const spot = lifeSpot(world, 'hongdae.alley', cache, { 'hongdae.alley': { near: ['karaoke', -33.0, 9.2] } });
   assert.ok(spot && Number.isFinite(spot.x) && Number.isFinite(spot.z));
+});
+
+test('hostCode: 레이싱 센터 입구의 주인은 부릉(kart) — host.kart 는 레이싱 센터 옆 자리, 다른 입구는 놀이 id 그대로', () => {
+  assert.equal(hostCode({ game: 'racing' }), 'kart');
+  assert.equal(hostCode({ game: 'karaoke' }), 'karaoke');
+  const world = { spawn: { x: 0, z: 0 }, canWalk: () => true, interactables: [{ kind: 'minigame', game: 'racing', x: 5, z: 5, hostSpot: { x: 8, z: 9 } }] };
+  assert.deepEqual(lifeSpot(world, 'host.kart', new Map()), { x: 8, z: 9 });
+  assert.equal(lifeSpot(world, 'host.racing', new Map()), null);
 });
 
 test('NpcLife: people · spots that come with the plan are handed over (residents are adopted from server data)', async () => {

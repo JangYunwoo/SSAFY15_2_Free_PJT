@@ -395,7 +395,13 @@ final class NpcState {
 
     static Map<String, Double> vars(NpcPeople.Person p, Snapshot st) {
         return Map.of("ei", p.axes().ei(), "sn", p.axes().sn(), "tf", p.axes().tf(), "jp", p.axes().jp(),
-                "timid", p.timid(), "pride", p.pride(), "energy", st == null ? 0.5 : st.energy(), "mood", st == null ? 0 : st.mood());
+                "timid", p.timid(), "pride", p.pride(), "energy", st == null ? 0.5 : st.energy(), "mood", st == null ? 0 : st.mood(),
+                "dayoff", st != null && dayOff(st.day()) ? 1.0 : 0.0);
+    }
+
+    /** 쉬는 날 (섬 날짜 이레마다 하루, 거절 확률 식 {@code dayoff}) */
+    static boolean dayOff(long day) {
+        return Math.floorMod(day, 7) == 0;
     }
 
     private static boolean in(List<String> allowed, String value) {

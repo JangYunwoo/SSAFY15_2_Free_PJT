@@ -1,0 +1,11 @@
+[
+  {"id": "kpop.go_back.1", "topic": "go_back", "replies": [
+    {"text": "네, 무대로 돌아갈게요. 응원해 줘서 고마워요!", "emotion": "happy"},
+    {"text": "알았어요. 팀원들한테 가 볼게요!", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.resting.1", "topic": "resting", "replies": [
+    {"text": "가고 싶은데 오늘은 연습이 밀렸어요. 다음에 꼭 같이 가요!", "emotion": "sad"},
+    {"text": "지금은 팀원들 챙겨야 해서요. 다음엔 제가 먼저 말할게요.", "emotion": "neutral"},
+    {"text": "목이 좀 쉬어서 오늘은 숙소에 있을래요. 미안해요.", "emotion": "sad"}
+  ]}
+]
