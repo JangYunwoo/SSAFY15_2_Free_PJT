@@ -59,6 +59,8 @@ export interface RacingCenterOptions {
   member?: () => boolean;
   /** 섬 주민과 같이 달리기 (NPC 7단계): 메뉴 없이 바로 그 주민과 한 판, 끝나면 섬으로. */
   companion?: CompanionRace;
+  /** 내 섬 캐릭터 외형 (카트 · 그린 차 운전석에 앉힘). */
+  look?: () => unknown;
 }
 
 /**
@@ -751,6 +753,7 @@ export class RacingCenter {
         stats,
         livery: s.goldLivery && s.tier === 'diamond' && this.hasGoldLivery() ? GOLD_LIVERY : s.drawn?.livery ?? null,
         drawnBody: drawnBodyOf(s.drawn?.model ?? null, await mountBodyFn()),
+        driverLook: this.opts.look?.(),
         ai,
         laps,
         items: s.mode === 'arcade',

@@ -60,6 +60,10 @@ export interface RacingSessionOptions {
   stats?: Stats | null;
   /** 내 차 색 · 무늬 (그린 차에서). */
   livery?: Livery | null;
+  /** 내 섬 캐릭터 외형 (있으면 카트 · 그린 차 자리에 앉힘, game/character.js Avatar). */
+  driverLook?: unknown;
+  /** create() 가 driverLook 으로 만든 앉은 캐릭터 (밖에서 넘기지 않음). */
+  driverAvatar?: THREE.Object3D | null;
   /** 내가 그린 차 몸통 (있으면 틀 대신 이 모양으로, 부를 때마다 새 복제). */
   drawnBody?: (() => THREE.Object3D) | null;
   /** AI 상대 수 (0 = 혼자 연습). */
@@ -234,7 +238,9 @@ export class RacingSession {
     const total = opponents + 1;
     const playerSlot = grid ? grid.findIndex((g) => g.driver === 'me') : Math.floor(total / 2);
     const playerPose = opponents > 0 ? track.gridPose(playerSlot) : track.getSpawnPose();
-    this.player = new Vehicle(physics, car.physics, car.createVisual(undefined, 0), playerPose, car.gearbox);
+    const myVisual = car.createVisual(undefined, 0, !!opts.driverAvatar);
+    if (opts.driverAvatar) seatDriver(myVisual, opts.driverAvatar);
+    this.player = new Vehicle(physics, car.physics, myVisual, playerPose, car.gearbox);
     this.scene.add(this.player.object3D);
     this.vehicles.push(this.player);
     const tierDef = (this.tier = opts.tier ? findTier(opts.tier) : tierForBody(car.spec.body));
@@ -367,6 +373,8 @@ export class RacingSession {
   static async create(container: HTMLElement, opts: RacingSessionOptions): Promise<RacingSession> {
     const entry = findTrack(opts.trackId);
     const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery, opts.drawnBody);
+    // 내 캐릭터는 자리가 있는 차(카트 · 그린 차)에만: 닫힌 차체(GT · 프로 GT) · F1 조종석은 원래 운전자
+    if (opts.driverLook && (car.spec.body === 'kart' || opts.drawnBody)) opts = { ...opts, driverAvatar: await seatedAvatar(opts.driverLook, car.spec.body === 'kart' ? 1.15 : 1.1) };
     const [layout, physics] = await Promise.all([
       entry.load(),
       PhysicsWorld.create(PHYSICS_DT),
@@ -747,4 +755,35 @@ function racer(name: string, vehicle: Vehicle, ai: AIDriver | null, isPlayer: bo
 
 function colorOf(def: CarDefinition): number {
   return liveryFor(def.id, def.spec.color, def.spec.accent ?? 0xffffff).primary;
+}
+
+/** 섬 캐릭터를 앉은 자세로 (다리 · 팔 앞으로 = 핸들 잡기). 캐릭터는 +Z 를 보고, 차는 -Z 가 앞. */
+async function seatedAvatar(look: unknown, height: number): Promise<THREE.Object3D | null> {
+  try {
+    const { Avatar } = await import('../../game/character.js');
+    const a = new Avatar(look, { height }) as { root: THREE.Object3D; joints: Record<string, THREE.Object3D> };
+    const J = a.joints;
+    for (const leg of [J.legL, J.legR]) if (leg) leg.rotation.x = -Math.PI / 2;
+    for (const arm of [J.armL, J.armR]) if (arm) arm.rotation.x = -1.15;
+    a.root.rotation.y = Math.PI;
+    a.root.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.castShadow = true;
+    });
+    // 앉은 자세의 맨 아래(엉덩이 · 다리)가 자리 높이에 오게
+    const seat = new THREE.Group();
+    seat.add(a.root);
+    a.root.updateMatrixWorld(true);
+    a.root.position.y = -new THREE.Box3().setFromObject(a.root).min.y;
+    return seat;
+  } catch (e) {
+    console.warn('driver avatar failed', e);
+    return null;
+  }
+}
+
+/** 앉은 캐릭터를 차 자리(seatPoint)에. 자리가 없는 차면 안 붙인다. */
+function seatDriver(visual: { root: THREE.Object3D; seatPoint?: THREE.Vector3 }, avatar: THREE.Object3D): void {
+  if (!visual.seatPoint) return;
+  avatar.position.copy(visual.seatPoint);
+  visual.root.add(avatar);
 }

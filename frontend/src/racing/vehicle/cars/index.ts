@@ -21,11 +21,14 @@ export interface CarDefinition extends CarInfo {
   physics: VehicleConfig;
   gearbox: GearboxConfig;
   engine: EngineSoundProfile;
-  /** Builds the car body; `color` overrides the default paint, `driver` (0/1) picks the race number. */
-  createVisual(color?: number, driver?: number): VehicleVisual;
+  /**
+   * Builds the car body; `color` overrides the default paint, `driver` (0/1) picks the race number.
+   * `seated`: my own character sits in it (kart · drawn car leave the seat empty and report `seatPoint`).
+   */
+  createVisual(color?: number, driver?: number, seated?: boolean): VehicleVisual;
 }
 
-function visualFor(spec: CarSpec, physics: VehicleConfig, color?: number, driver = 0, accent = spec.accent, f1?: F1Livery): VehicleVisual {
+function visualFor(spec: CarSpec, physics: VehicleConfig, color?: number, driver = 0, accent = spec.accent, f1?: F1Livery, seated = false): VehicleVisual {
   if (spec.body === 'f1' && f1ModelReady()) return new GltfF1Visual(physics, f1 ?? liveryFor(spec.id, color ?? spec.color, accent ?? 0xf2f2f2), driver);
   if (spec.cls === 'formula') {
     const [, width, , wheelbase] = spec.dims;
@@ -33,7 +36,7 @@ function visualFor(spec: CarSpec, physics: VehicleConfig, color?: number, driver
     const scale: [number, number, number] = [(width / 2 - 0.15) / 0.81, Math.min(1, 0.9 + width * 0.05), wheelbase / 3.5];
     return new FormulaCarVisual(physics, color ?? spec.color, accent ?? 0xf2f2f2, { scale, aeroscreen: spec.body === 'indy' }).optimize();
   }
-  if (spec.body === 'kart') return new KartVisual(physics, spec, color ?? spec.color, accent).optimize();
+  if (spec.body === 'kart') return new KartVisual(physics, spec, color ?? spec.color, accent, !seated).optimize();
   return new ParametricCarVisual(physics, spec, color ?? spec.color, accent).optimize();
 }
 
@@ -44,7 +47,7 @@ function define(spec: CarSpec): CarDefinition {
     physics,
     gearbox: buildGearbox(spec),
     engine: buildSound(spec),
-    createVisual: (color, driver) => visualFor(spec, physics, color, driver),
+    createVisual: (color, driver, seated) => visualFor(spec, physics, color, driver, spec.accent, undefined, seated),
   };
 }
 
@@ -64,13 +67,13 @@ export function customCar(base: CarDefinition, stats?: Stats | null, livery?: Li
     ...base,
     physics,
     gearbox: mods ? buildGearbox(spec, mods) : base.gearbox,
-    createVisual: (color, driver) => {
+    createVisual: (color, driver, seated) => {
       // 그린 몸통은 나만 (같은 차 AI 팀메이트는 driver 1 → 틀 + 색)
       if (body && !driver) return new DrawnBodyVisual(physics, spec, body());
       const paint = color ?? livery?.color ?? spec.color;
       // F1: 팀 리버리 대신 그린 차 색 · 옆면 그림으로 만든 F1 리버리 (6b). 다른 틀: 도장 재질에 무늬 · 옆면 그림
       const f1 = livery && spec.body === 'f1' ? drawnF1Livery(paint, livery.accent ?? spec.accent ?? 0xf2f2f2, livery.art ?? null) : undefined;
-      const v = visualFor(spec, physics, paint, driver, livery?.accent ?? spec.accent, f1);
+      const v = visualFor(spec, physics, paint, driver, livery?.accent ?? spec.accent, f1, seated);
       if (livery && spec.body !== 'f1') applyLook(v.root, paint, livery);
       return v;
     },
