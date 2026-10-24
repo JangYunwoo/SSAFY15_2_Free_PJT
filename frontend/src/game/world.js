@@ -21,11 +21,12 @@ import { bridgePlaces } from './bridgePlaces.js';
 import { fountainJets, strayGlows, lampMapTexture } from './glowSpots.js';
 import { BanpoFountain } from './banpoFountain.js';
 import { clearOfResidences, RESIDENCE_LAMPS } from '../data/residences.js';
+import { clearOfLots } from '../data/propertyLots.js';
 import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 import { buildRoadSurface } from './roadSurface.js';
 import { smoothRoads, bakeRoads, junctions } from './roadNetwork.js';
 import { roadBridges } from './roadBridges.js';
-import { terrain } from './terrainHeight.js';
+import { terrain, minimapShade } from './terrainHeight.js';
 import { terrainPlane, placePlane } from './terrainMesh.js';
 import ROADS from '../data/roads.json';
 
@@ -666,7 +667,7 @@ export class World {
       if (taken.has(ck) || (tx * 7 + tz * 13) % 5) continue;
       const x = tx + 0.5 - HX - dir[0] * 0.3, z = tz + 0.5 - HZ - dir[1] * 0.3;
       if (nearRoadTile(m, x, z, LAMP_ROAD_CLEAR) || this.roadEdge(x, z) < LAMP_EDGE_CLEAR) continue;
-      if (!clearOfResidences(x, z, 0.3)) continue; // 주거 건물 바닥·출입구 앞 (src/data/residences.js)
+      if (!clearOfResidences(x, z, 0.3) || !clearOfLots(x, z, 0.3)) continue; // 주거 건물·부동산 필지 바닥·출입구 앞 (residences.js · propertyLots.js)
       if (nearTrack(x, z, TRACK_PROP_CLEAR)) continue; // 2호선 선로(고가 포함) 바로 옆·밑
       // 안내판 바로 앞에 서서 글씨를 가리지 않게
       if (this.signSpots.some((p) => Math.hypot(x - p.x, z - p.z) < (p.r ?? LAMP_SIGN_CLEAR))) continue;
@@ -775,7 +776,7 @@ export class World {
       return cell.some((c) => (c.type === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r + rad : x > c.x0 - rad && x < c.x1 + rad && z > c.z0 - rad && z < c.z1 + rad));
     };
     const plant = (x, z, kind, sc) => {
-      if (blocked(x, z, 0.6) || !clearOfResidences(x, z, 0.5)) return; // 주거 건물 바닥·출입구 앞도 비움
+      if (blocked(x, z, 0.6) || !clearOfResidences(x, z, 0.5) || !clearOfLots(x, z, 1.2)) return; // 주거 건물·부동산 필지 바닥·출입구 앞도 비움 (필지는 잎이 벽에 안 걸치게 조금 더)
       this.treeList.push({ x, z, kind, s: sc, ry: r() * 3 });
       this.addCollider({ type: 'c', x, z, r: 0.42 * sc, decor: true });
     };
@@ -819,7 +820,7 @@ export class World {
       if (!m.inb(tx, tz)) continue;
       const k = m.i(tx, tz);
       if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK) continue;
-      if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k) || !clearOfResidences(x, z, 0.4)) continue; // 세 송이가 ±0.35 퍼짐
+      if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k) || !clearOfResidences(x, z, 0.4) || !clearOfLots(x, z, 0.4)) continue; // 세 송이가 ±0.35 퍼짐
       // 송이마다 그린 차도 경계(연석 포함)에서 PROP_ROAD_EDGE 넘게 떨어진 자리만 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 들어옴)
       for (let j = 0; j < 3; j++) { const fx = x + (r() - 0.5) * 0.7, fz = z + (r() - 0.5) * 0.7; if (this.roadEdge(fx, fz) >= PROP_ROAD_EDGE) fpos.push([fx, fz]); }
     }
@@ -940,7 +941,8 @@ export class World {
       if (dry && t === T.GRASS && m.zone[k] === ZN.FOREST) cc = forest;
       if (dry && m.zone[k] === ZN.LANDMARK && t !== T.BRIDGE) cc = lm;
       if (dry && m.express[k] && t === T.ROAD && !m.roadClass[k]) cc = col[T.GRASS]; // 예전 강변도로 띠는 그리지 않음
-      img.data.set([...cc, 255], k * 4);
+      const sh = dry ? minimapShade(this.terrain, x, z) : 1; // 언덕·산: 음영 + 등고선
+      img.data.set([Math.min(255, cc[0] * sh), Math.min(255, cc[1] * sh), Math.min(255, cc[2] * sh), 255], k * 4);
     }
     // ?transportDebug: 선로 예약대(연두) · 간선/지선 차도(진회색/회색) · 입체교차 개구부(자홍)를 한 장에
     if (typeof location !== 'undefined' && /transportDebug/.test(location.search)) {

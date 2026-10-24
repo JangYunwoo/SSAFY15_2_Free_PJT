@@ -4,6 +4,7 @@ import { T, ACTOR } from './seoulMap.js';
 import { nearSmallBridge } from './terrainSurface.js';
 import { sfx } from './sfx.js';
 import { carSpeedLimit, isShiftHeld, movementSteps, TRAVEL_SCALE } from './movementSpeed.js';
+import { driveSlopeFactor } from './terrainHeight.js';
 
 // ============================================================
 //  내 차 (MVP 3): 섬 위를 달리는 자동차
@@ -162,7 +163,9 @@ export class Car {
     const m = this.world.map;
     const surface = m.surfaceAt ? m.surfaceAt(this.pos.x, this.pos.z) : (m.roadSpeedAt(this.pos.x, this.pos.z) ? 'road' : 'offroad');
     const road = surface !== 'offroad';
-    const maxV = carSpeedLimit(P, { turbo: boost, surface });
+    const L = this.tpl.size.length / 2 * ACTOR, hx0 = Math.sin(this.heading), hz0 = Math.cos(this.heading);
+    const grade = (this.world.groundY(this.pos.x + hx0 * L, this.pos.z + hz0 * L) - this.world.groundY(this.pos.x - hx0 * L, this.pos.z - hz0 * L)) / (2 * L) * Math.sign(this.v || 1);
+    const maxV = carSpeedLimit(P, { turbo: boost, surface }) * driveSlopeFactor(grade); // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게
     if (thr > 0) this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? P.accel : 3));
     else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * P.brake) : Math.max(-P.reverse, this.v - dt * 6);
     else { this.v *= Math.exp(-dt * (road ? P.coast : P.coast * 2.5)); if (Math.abs(this.v) < 0.05) this.v = 0; }
