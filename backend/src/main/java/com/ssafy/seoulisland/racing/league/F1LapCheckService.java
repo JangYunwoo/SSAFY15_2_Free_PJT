@@ -32,7 +32,10 @@ import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.FieldError;
  *   <li>각자 브라우저는 자기 랩을 {@code source=SELF, peerId(내 피어), lapKey} 로 보고 — 그 피어는 처음 보고한 회원에게 묶인다</li>
  *   <li>같은 판 · 같은 피어의 HOST · SELF 랩이 {@link #TOLERANCE} 안이면 둘 다 verified, 그 회원의 최고 랩도 verified 로</li>
  * </ol>
- * 방장 자기 랩은 보고하는 브라우저가 하나뿐이라 검증되지 않는다 (혼자 달린 판도). 트랙별 최소 랩 아래는 어느 경로든 거절.
+ * 방장 자기 랩 · 혼자 달린 판(화면이 출발할 때 같은 {@code POST /races} 로 판을 받음)은 따로 보는 사람이 없어
+ * 카트 혼자 티켓처럼 서버 시간으로 본다: 그 판에서 검증된 내 랩 합 + 이 랩 ≤ 판을 만든 뒤 지난 서버 시간 + {@link #CLOCK_SLACK},
+ * 검증된 랩 수 &lt; {@link #MAX_OWN_LAPS}. 통과하면 verified (같은 시간을 두 번 쓸 수 없어 한 판에서 낼 수 있는 랩이 정해진다).
+ * 트랙별 최소 랩 아래는 어느 경로든 거절.
  * 순위({@link #ranking})에는 verified 만, 아닌 기록은 내 화면(state)에만.
  */
 @Service
@@ -44,6 +47,10 @@ public class F1LapCheckService {
     static final Duration RACE_TTL = Duration.ofHours(6);
     /** 사람이 낼 수 없는 평균 속도 (km/h). 실제 F1 랩 기록 평균은 약 160(모나코)~265(몬차). */
     static final int MAX_AVG_KMH = 360;
+    /** 방장 · 혼자 랩 시간 검사의 여유 (초): 화면 시계와 서버 시계 차이 · 요청 지연. */
+    static final BigDecimal CLOCK_SLACK = new BigDecimal("2");
+    /** 한 판에서 서버 시간으로 검증하는 내 랩 수 상한 (78랩 모나코 + 연습 여유). */
+    static final int MAX_OWN_LAPS = 120;
     /**
      * 서킷 길이(km), 화면 racing/f1gp/world/tracks/index.ts 의 lengthKm 와 같아야 한다.
      * 최소 랩 = max(20초, 길이 / 360km/h). 예: 모나코 3.3km → 33초 (실제 기록 72초), 스파 7.0km → 70초.
@@ -144,6 +151,10 @@ public class F1LapCheckService {
             db.sql("INSERT INTO f1_race_laps(id, race_id, peer_id, source, reporter_id, lap_key, lap_time, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
                     .params(id, raceId, body.peerId(), source, me, lapKey, lap, at).update();
 
+            // 방장 자기 랩 (혼자 달린 판 포함): 증인이 없으니 서버 시간으로 (카트 혼자 티켓과 같은 방식)
+            if ("SELF".equals(source) && race.host().equals(me))
+                return ownLap(me, raceId, race, id, lapKey, lap, Instant.now(), at);
+
             // 반대쪽 보고 중 아직 짝이 없고 오차 안에서 가장 가까운 것. 방장 자기 랩(SELF 보고자 = 방장)은 짝짓지 않는다.
             String other = "HOST".equals(source) ? "SELF" : "HOST";
             Optional<LapRow> match = db.sql("""
@@ -156,14 +167,38 @@ public class F1LapCheckService {
             LapRow self = match.map(m -> "SELF".equals(other) ? m : new LapRow(id, me, body.lapKey(), lap)).orElse(null);
             if (self == null || self.reporter().equals(race.host())) return new LapResult(false);
             db.sql("UPDATE f1_race_laps SET verified=true WHERE id IN (?, ?)").params(id, match.get().id()).update();
-            db.sql("""
-                    INSERT INTO f1_best_laps(player_id, lap_key, lap_time, updated_at, verified) VALUES (?, ?, ?, ?, true)
-                    ON CONFLICT (player_id, lap_key) DO UPDATE SET lap_time = EXCLUDED.lap_time, updated_at = EXCLUDED.updated_at, verified = true
-                    WHERE EXCLUDED.lap_time < f1_best_laps.lap_time OR (EXCLUDED.lap_time = f1_best_laps.lap_time AND NOT f1_best_laps.verified)
-                    """).params(self.reporter(), self.lapKey(), self.lap(), at).update();
+            saveVerifiedBest(self.reporter(), self.lapKey(), self.lap(), at);
             log.info("f1 lap verified race={} peer={} player={} lap={}", raceId, body.peerId(), self.reporter(), self.lap());
             return new LapResult(true);
         });
+    }
+
+    /**
+     * 방장 자기 랩 · 혼자 랩: 이 판에서 이미 검증된 내 랩 합 + 이 랩 ≤ 판을 만든 뒤 지난 서버 초 + 여유, 랩 수 상한 안이면 verified.
+     * 거절된 랩은 합에 넣지 않는다 (진짜 랩이 나중에 막히지 않게). 판 잠금(FOR UPDATE) 안에서 불린다.
+     */
+    private LapResult ownLap(UUID me, UUID raceId, RaceRow race, UUID id, String lapKey, BigDecimal lap, Instant now, OffsetDateTime at) {
+        record Sum(int count, BigDecimal total) {
+        }
+        Sum done = db.sql("SELECT count(*), coalesce(sum(lap_time), 0) FROM f1_race_laps WHERE race_id=? AND reporter_id=? AND source='SELF' AND verified")
+                .params(raceId, me).query((rs, i) -> new Sum(rs.getInt(1), rs.getBigDecimal(2))).single();
+        BigDecimal elapsed = BigDecimal.valueOf(Duration.between(race.createdAt().toInstant(), now).toMillis()).movePointLeft(3);
+        if (done.count() >= MAX_OWN_LAPS || done.total().add(lap).compareTo(elapsed.add(CLOCK_SLACK)) > 0) {
+            log.warn("f1 own lap rejected race={} player={} lap={} sum={} elapsed={} count={}", raceId, me, lap, done.total(), elapsed, done.count());
+            return new LapResult(false);
+        }
+        db.sql("UPDATE f1_race_laps SET verified=true WHERE id=?").param(id).update();
+        saveVerifiedBest(me, lapKey, lap, at);
+        log.info("f1 own lap verified race={} player={} lap={}", raceId, me, lap);
+        return new LapResult(true);
+    }
+
+    private void saveVerifiedBest(UUID player, String lapKey, BigDecimal lap, OffsetDateTime at) {
+        db.sql("""
+                INSERT INTO f1_best_laps(player_id, lap_key, lap_time, updated_at, verified) VALUES (?, ?, ?, ?, true)
+                ON CONFLICT (player_id, lap_key) DO UPDATE SET lap_time = EXCLUDED.lap_time, updated_at = EXCLUDED.updated_at, verified = true
+                WHERE EXCLUDED.lap_time < f1_best_laps.lap_time OR (EXCLUDED.lap_time = f1_best_laps.lap_time AND NOT f1_best_laps.verified)
+                """).params(player, lapKey, lap, at).update();
     }
 
     /** 검증된 최고 랩 순위 (차 · 서킷 키마다). 검증 안 된 기록은 넣지 않는다. */

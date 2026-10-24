@@ -25,7 +25,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** S9: F1 그랑프리 방장 보고 × 본인 보고 교차 검증 · 서킷별 최소 랩 · 검증된 기록만 순위. */
+/** S9: F1 그랑프리 방장 보고 × 본인 보고 교차 검증 · 방장 · 혼자 랩은 서버 시간 · 서킷별 최소 랩 · 검증된 기록만 순위. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
@@ -112,14 +112,54 @@ class F1LapCheckApiTest {
         assertThat(send("GET", "/api/v1/racing/f1/rankings?key=" + key, null, guest).body().toString()).doesNotContain(guest.nick());
     }
 
+    /** 판을 만든 시각을 seconds 초 전으로 (서버 시간 검사용) */
+    void startedAgo(UUID race, int seconds) {
+        db.sql("UPDATE f1_races SET created_at = now() - make_interval(secs => ?) WHERE id=?").params(seconds, race).update();
+    }
+
     @Test
-    void 방장_자기_랩은_검증되지_않는다() throws Exception {
-        Who host = join();
+    void 방장_자기_랩은_서버_시간으로_검증된다() throws Exception {
+        Who host = join(), guest = join();
         UUID race = race(host, "suzuka");
         String key = "best:f1-ferrari:suzuka";
+        startedAgo(race, 100);
         lap(host, race, "HOST", "p-host", null, "95.000");
-        assertThat(lap(host, race, "SELF", "p-host", key, "95.000").body().path("verified").asBoolean()).isFalse();
-        assertThat(bestVerified(host, key)).isNull();
+        assertThat(lap(host, race, "SELF", "p-host", key, "95.000").body().path("verified").asBoolean()).isTrue();
+        assertThat(bestVerified(host, key)).isTrue();
+        // 남은 시간(약 5초)보다 긴 랩은 검증 안 됨
+        assertThat(lap(host, race, "SELF", "p-host", key, "94.000").body().path("verified").asBoolean()).isFalse();
+        // 다른 사람 랩은 그대로 교차 검증
+        assertThat(lap(guest, race, "SELF", "p-guest", key, "96.000").body().path("verified").asBoolean()).isFalse();
+        assertThat(lap(host, race, "HOST", "p-guest", null, "96.200").body().path("verified").asBoolean()).isTrue();
+        assertThat(send("GET", "/api/v1/racing/f1/rankings?key=" + key + "&size=50", null, host).body().toString())
+                .contains(host.nick()).contains(guest.nick());
+    }
+
+    @Test
+    void 혼자_달린_랩은_지난_서버_시간_안이면_검증된다() throws Exception {
+        Who solo = join();
+        String key = "best:f1-ferrari:monza";
+        UUID race = race(solo, "monza");
+        startedAgo(race, 170);
+        assertThat(lap(solo, race, "SELF", "solo", key, "84.000").body().path("verified").asBoolean()).isTrue();
+        assertThat(lap(solo, race, "SELF", "solo", key, "83.500").body().path("verified").asBoolean()).isTrue();
+        // 두 랩(167.5초)으로 지난 시간을 다 씀 → 세 번째 랩은 거절 (같은 시간을 두 번 못 씀)
+        assertThat(lap(solo, race, "SELF", "solo", key, "82.000").body().path("verified").asBoolean()).isFalse();
+        assertThat(db.sql("SELECT lap_time FROM f1_best_laps WHERE player_id=? AND lap_key=?").params(solo.id(), key)
+                .query(BigDecimal.class).single()).isEqualByComparingTo("83.500");
+        assertThat(send("GET", "/api/v1/racing/f1/rankings?key=" + key + "&size=50", null, solo).body().toString()).contains(solo.nick());
+    }
+
+    @Test
+    void 혼자_달린_판을_막_열고_낸_랩은_거절된다() throws Exception {
+        Who solo = join();
+        String key = "best:f1-ferrari:spa";
+        UUID race = race(solo, "spa");
+        Res r = lap(solo, race, "SELF", "solo", key, "100.000");
+        assertThat(r.status()).isEqualTo(200);
+        assertThat(r.body().path("verified").asBoolean()).isFalse();
+        assertThat(bestVerified(solo, key)).isNull();
+        assertThat(send("GET", "/api/v1/racing/f1/rankings?key=" + key + "&size=50", null, solo).body().toString()).doesNotContain(solo.nick());
     }
 
     @Test
