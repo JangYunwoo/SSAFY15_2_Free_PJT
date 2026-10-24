@@ -41,6 +41,7 @@ public class BattleStore {
     }
     @Transactional
     public void started(BattleMatch match){
+        BattleMatch.require(!match.practice,"봇 연습 경기는 대전 기록에 저장하지 않아요");
         int changed=db.sql("UPDATE battle_matches SET status='playing',server_run_id=:run,started_at=now(),finished_at=NULL WHERE id=:id AND status<>'finished'").param("id",match.id).param("run",runId).update();
         if(changed==0)changed=db.sql("INSERT INTO battle_matches(id,rule_version,server_run_id,status) VALUES(:id,:v,:run,'playing') ON CONFLICT DO NOTHING")
           .param("id",match.id).param("v",BattleRules.DATA.path("version").asText()).param("run",runId).update();
@@ -50,6 +51,7 @@ public class BattleStore {
     public void aborted(UUID id){db.sql("UPDATE battle_matches SET status='aborted',finished_at=now() WHERE id=:id AND status='playing'").param("id",id).update();}
     @Transactional
     public void finished(BattleMatch match){
+        BattleMatch.require(!match.practice,"봇 연습 경기는 대전 기록에 저장하지 않아요");
         String status=db.sql("SELECT status FROM battle_matches WHERE id=:id FOR UPDATE").param("id",match.id).query(String.class).single();
         if(status.equals("finished"))return;
         BattleMatch.require(status.equals("playing"),"종료된 경기를 다시 확정할 수 없어요");

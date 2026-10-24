@@ -16,6 +16,7 @@ public class BattleController {
     @GetMapping("/rooms") public Object rooms(){return Map.of("items",service.list());}
     @GetMapping("/me") public Object me(@CurrentPlayer PlayerPrincipal me){Object value=service.mine(me.playerId());return value==null?ResponseEntity.noContent().build():value;}
     @PostMapping("/rooms") public Object queue(@CurrentPlayer PlayerPrincipal me,@RequestBody JsonNode body){return service.queue(me,body.path("look"));}
+    @PostMapping("/practice") public Object practice(@CurrentPlayer PlayerPrincipal me,@RequestBody JsonNode body){return service.practice(me,body.path("look"));}
     @PostMapping("/rooms/{id}/leave") public Object leave(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id){service.leave(me.playerId(),id);return Map.of("ok",true);}
     @GetMapping("/artworks") public Object artworks(@CurrentPlayer PlayerPrincipal me){return Map.of("items",store.artworks(me.playerId()));}
     @PutMapping("/artworks/{category}") public Object save(@CurrentPlayer PlayerPrincipal me,@PathVariable String category,@RequestBody JsonNode body){return Map.of("items",store.saveArt(me.playerId(),category,body.path("art"),body.path("revision").asInt(0)));}

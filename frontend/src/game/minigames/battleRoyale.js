@@ -61,6 +61,10 @@ export class BattleRoyaleGame extends SurvivalGame {
   paintWorkshop() {
     const panel = node('section', '', 'panel battle-workshop'); panel.setAttribute('aria-label', '배틀로얄 작업실');
     panel.append(node('h2', '내 그림으로 마지막까지'), node('p', '총·탄약·회복 없이 출발해요. 맵에서 총을 주우면 내 카테고리 그림이 적용돼요.'));
+    const solo=node('section','','battle-solo');solo.setAttribute('aria-label','혼자 한 판 테스트');
+    solo.append(node('span','BOT 연습 경기','battle-mode-stamp'),node('h3','혼자, 끝까지 한 판'),node('p','나 1명 + 봇 7명 · 빈손 출발 · 최대 8분 · 대전 기록과 보상 없음'));
+    const lineup=node('div','','battle-lineup');lineup.setAttribute('aria-label','나 1명과 봇 7명');for(let i=0;i<8;i++)lineup.append(node('span',i?'BOT '+i:'나',i?'':'is-human'));solo.append(lineup);
+    const practice=button(this.workshopLoading?'작품 불러오는 중…':'봇 7명과 한 판 시작',()=>this.enterQueue(true));practice.disabled=this.workshopLoading;solo.append(practice);panel.append(solo);
     const classes = node('div', '', 'battle-class-grid');
     for (const [id, c] of Object.entries(RULES.categories)) {
       const card = node('div', '', 'battle-class-card');
@@ -108,27 +112,30 @@ export class BattleRoyaleGame extends SurvivalGame {
       panel.append(button('작업실로', () => this.paintWorkshop())); document.getElementById('miniOverlay').replaceChildren(panel);
     } catch (e) { toast(e.message); }
   }
-  async enterQueue() {
+  async enterQueue(practice = false) {
     this.training = null;
     if (this.busy) return; this.busy = true; this.editor?.dispose(); this.editor = null;
+    this.practiceRequested=practice;
     const epoch = ++this.epoch, previous = this.client; this.client = this.makeClient(epoch); this.state = 'lobby'; this.firstPerson = false; this.firing = false; this.localMenu = false; this.resultKey = null; this.releaseLook(); this.viewRig.visible = false; this.clearBattleMeshes(); this.snapshot = null; this.error = ''; this.paintLobby(true);
     try {
       await previous?.leave().catch(() => {}); if (epoch !== this.epoch) return;
       const current = await this.client.mine(); if (epoch !== this.epoch) return;
-      if (current && current.phase !== 'finished') this.client.connect(current);
+      if (current && current.phase !== 'finished' && !!current.practice === practice) this.client.connect(current);
+      else if(practice) await this.client.practice({look:this.ctx.save.look});
       else await this.client.create({ look: this.ctx.save.look });
     } catch (e) { if (epoch === this.epoch) { this.error = e.message; this.paintLobby(true); } }
     finally { if (epoch === this.epoch) this.busy = false; }
   }
   paintLobby(force = false) {
     const r = this.snapshot, signature = [r?.players.length, Math.ceil(r?.queueIn || 0), this.error, this.connection].join(':'); if (!force && signature === this.lobbySignature) return; this.lobbySignature = signature;
-    const panel = node('section', '', 'panel battle-workshop'); panel.append(node('h2', '빈손 출발 준비'), node('p', '실제 참가자 ' + (r?.players.length || 0) + '/8명 · 최소 4명'));
+    const isPractice=r?.practice || this.practiceRequested;
+    const panel = node('section', '', 'panel battle-workshop'); panel.append(node('h2', isPractice?'봇 연습 준비':'빈손 출발 준비'), node('p', isPractice?'나 1명 + 봇 7명 · 연결되면 3초 후 시작 · 기록/보상 없음':'실제 참가자 ' + (r?.players.length || 0) + '/8명 · 최소 4명'));
     if (r) {
       for (const p of r.players) panel.append(node('p', p.name + (p.id === r.you ? ' (나)' : '') + ' · ' + (p.connected ? '연결됨' : '접속 확인 중')));
-      panel.append(node('p', r.players.length < 4 ? '참가자를 기다리고 있어요. 봇은 자동으로 채우지 않아요.' : Math.ceil(r.queueIn) + '초 후 자동 시작 · 모두 연결되어야 해요.'));
-      if (r.host === r.you) { const start = button('4명 이상 연결 · 지금 시작', () => this.client.send({ t: 'start' })); start.disabled = r.players.length < 4 || r.players.some((p) => !p.connected); panel.append(start); }
+      if(!isPractice) panel.append(node('p', r.players.length < 4 ? '참가자를 기다리고 있어요. 봇은 자동으로 채우지 않아요.' : Math.ceil(r.queueIn) + '초 후 자동 시작 · 모두 연결되어야 해요.'));
+      if (!isPractice && r.host === r.you) { const start = button('4명 이상 연결 · 지금 시작', () => this.client.send({ t: 'start' })); start.disabled = r.players.length < 4 || r.players.some((p) => !p.connected); panel.append(start); }
     }
-    if (this.error) { panel.append(node('p', this.error, 'battle-error'), button('다시 매칭', () => this.enterQueue())); }
+    if (this.error) { panel.append(node('p', this.error, 'battle-error'), button('다시 연결', () => this.enterQueue(!!isPractice))); }
     panel.append(button('매칭 취소 · 작업실', () => this.openWorkshop())); document.getElementById('miniOverlay').replaceChildren(panel);
   }
   receiveBattle(room) {
@@ -155,7 +162,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     if (!this.hud || !this.me) return;
     const r = this.snapshot, me = this.me, eye = r.players.find((p) => p.id === r.observer) || me, gun = eye.weapon, c = battleCategory(gun?.category);
     const alive = r.players.filter((p) => p.alive).length, remaining = r.duration - r.elapsed;
-    this.hud.querySelector('.battle-top').textContent = this.training ? '로컬 사격 연습 · 적중 ' + this.training.hits + ' · 피해 ' + Math.round(me.damage) + ' · 기록/보상 없음' : '생존 ' + alive + '명 · ' + survivalClock(remaining) + ' · 안전지대 ' + Math.round(r.zone[0]) + 'm · 다음 단계 ' + Math.ceil(r.zone[2]) + '초' + (r.supplyIn >= 0 && r.supplyIn <= 30 ? ' · 중앙 보급 ' + Math.ceil(r.supplyIn) + '초' : '') + (me.alive ? '' : ' · 관전 중');
+    this.hud.querySelector('.battle-top').textContent = this.training ? '로컬 사격 연습 · 적중 ' + this.training.hits + ' · 피해 ' + Math.round(me.damage) + ' · 기록/보상 없음' : (r.practice?'BOT 연습 · 기록/보상 없음 · ':'') + '생존 ' + alive + '명 · ' + survivalClock(remaining) + ' · 안전지대 ' + Math.round(r.zone[0]) + 'm · 다음 단계 ' + Math.ceil(r.zone[2]) + '초' + (r.supplyIn >= 0 && r.supplyIn <= 30 ? ' · 중앙 보급 ' + Math.ceil(r.supplyIn) + '초' : '') + (me.alive ? '' : ' · 관전 중');
     this.hud.querySelector('.battle-health').textContent = '체력 ' + Math.ceil(eye.hp || 0) + '/100 · 회복 ' + (me.heals || 0) + ' · 강화 칩 ' + (me.chips || 0) + (me.healMs > 0 ? ' · 회복 ' + (me.healMs / 1000).toFixed(1) + '초' : '');
     this.hud.querySelector('.battle-inventory').textContent = (eye.guns || []).map((g, i) => (i === eye.slot ? '▶ ' : '') + (i + 1) + ' ' + (g ? battleCategory(g.category).name + ' ' + g.magazine + '/' + (eye.ammo?.[g.category] || 0) : '무기 없음')).join('  |  ') + (eye.reloadMs > 0 ? ' · 장전 중' : '');
     const item = nearestBattleLoot(r, me); this.pickup = item;
@@ -177,7 +184,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.viewButton.textContent = '시점: ' + (this.cameraMode === 'third' ? '3인칭' : '1인칭') + ' [V]'; this.viewButton.setAttribute('aria-pressed', String(this.cameraMode === 'first'));
     this.paintMinimap(eye);
     if (me.choices?.length) this.showUpgrade(); else if (this.upgradePanel) { this.upgradePanel.remove(); this.upgradePanel = null; this.upgradeVisible = false; }
-    if (this.resultPanel && r.phase === 'finished') this.resultPanel.querySelector('[data-result-state]').textContent = r.resultSaved ? '경기 기록 저장 완료' : '경기 기록 저장 중…';
+    if (this.resultPanel && r.phase === 'finished') this.resultPanel.querySelector('[data-result-state]').textContent = r.practice?'봇 연습 종료 · 대전 기록과 보상에 반영하지 않아요':r.resultSaved ? '경기 기록 저장 완료' : '경기 기록 저장 중…';
   }
   artFor(player, category) { return player.art?.[category]?.art || this.sampleArt; }
   paintMinimap(me) {
@@ -203,9 +210,9 @@ export class BattleRoyaleGame extends SurvivalGame {
   showBattleResult() {
     this.resultPanel?.remove(); this.upgradePanel?.remove(); this.upgradeVisible = false; this.localMenu = true; this.releaseLook(); this.setScoped(false);
     const survivors = this.snapshot.players.filter(p => p.alive).length;
-    const panel = node('section', '', 'panel battle-result'); panel.append(node('h2', this.me.alive ? (survivors > 1 ? '제한 시간 종료 · 공동 1위' : '최후 생존 · 경기 종료') : '탈락 · ' + this.me.placement + '위'), node('p', '처치 ' + this.me.kills + ' · 피해 ' + this.me.damage + ' · 다음 판은 다시 빈손으로 시작해요.'));
+    const panel = node('section', '', 'panel battle-result'); if(this.snapshot.practice)panel.append(node('span','BOT 연습 경기','battle-mode-stamp')); panel.append(node('h2', this.me.alive ? (survivors > 1 ? '제한 시간 종료 · 공동 1위' : '최후 생존 · 경기 종료') : '탈락 · ' + this.me.placement + '위'), node('p', '처치 ' + this.me.kills + ' · 피해 ' + this.me.damage + ' · 다음 판은 다시 빈손으로 시작해요.'));
     const status = node('p', this.snapshot.phase === 'finished' ? '경기 기록 저장 중…' : '남은 참가자를 관전할 수 있어요.'); status.dataset.resultState = ''; panel.append(status);
-    panel.append(button('바로 다음 판', () => { this.localMenu = false; void this.enterQueue(); }), button('관전 계속', () => { panel.remove(); this.resultPanel = null; this.localMenu = false; }), button('그림 수정 · 작업실', () => this.openWorkshop()));
+    panel.append(button(this.snapshot.practice?'봇과 다시 한 판':'바로 다음 판', () => { this.localMenu = false; void this.enterQueue(!!this.snapshot.practice); }), button('관전 계속', () => { panel.remove(); this.resultPanel = null; this.localMenu = false; }), button('그림 수정 · 작업실', () => this.openWorkshop()));
     this.resultPanel = panel; document.getElementById('miniOverlay').append(panel);
   }
   setScoped(on) { this.scoped = !!on && !!this.me?.weapon && this.me.alive && !this.localMenu; this.camera.fov = this.scoped ? battleCategory(this.me.weapon.category).zoom : 72; this.camera.updateProjectionMatrix(); this.mountViewWeapon(); }
@@ -325,6 +332,6 @@ export class BattleRoyaleGame extends SurvivalGame {
     for (const [id, mesh] of this.bulletMeshes) if (!shots.has(id)) { mesh.removeFromParent(); this.bulletMeshes.delete(id); }
   }
   clearBattleMeshes() { for (const mesh of this.lootMeshes?.values() || []) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); } this.lootMeshes?.clear(); for (const peer of this.opponents?.values() || []) { peer.label.remove(); peer.weapon?.dispose(); peer.avatar.dispose(); peer.avatar.root.removeFromParent(); } this.opponents?.clear(); this.clearCombat(); this.mountedArt = null; this.mountedCategory = null; }
-  restart() { void this.enterQueue(); }
+  restart() { void this.enterQueue(!!this.snapshot?.practice); }
   leave() { ++this.epoch; this.sendStop(); void this.client?.leave().catch(() => {}); this.client = null; this.training = null; this.clearBattleMeshes(); this.pending = []; this.snapshot = null; this.hud = null; this.resultPanel = null; this.localMenu = false; super.leave(); }
 }

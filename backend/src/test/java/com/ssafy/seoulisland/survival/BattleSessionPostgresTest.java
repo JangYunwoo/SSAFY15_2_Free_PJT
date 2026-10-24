@@ -126,4 +126,30 @@ class BattleSessionPostgresTest {
             System.out.printf("BATTLE_SESSION_QA participants=%d wallSeconds=%d simulationSeconds=%.2f results=%d reconnect=true requeue=true%n",count,TimeUnit.NANOSECONDS.toSeconds(System.nanoTime()-began),host.state.path("elapsed").asDouble(),count);
         }finally{for(Participant c:clients){if(c.socket!=null)c.socket.abort();if(c.room!=null)try{c.call("POST","/survival/battle/rooms/"+c.room+"/leave",null,200);}catch(Exception ignored){}}}
     }
+
+    @org.junit.jupiter.api.Test
+    @org.junit.jupiter.api.Timeout(value=10,unit=TimeUnit.MINUTES)
+    void authenticatedSoloBotRoundFinishesWithoutCompetitiveRecordsOrCurrency() throws Exception {
+        Participant c=new Participant();long began=System.nanoTime();
+        try {
+            c.login();c.player=c.call("GET","/me",null,200).path("player").path("id").asText();
+            long balance=c.call("GET","/me/wallet",null,200).path("coinBalance").asLong();
+            JsonNode joined=c.call("POST","/survival/battle/practice",Map.of("look",Map.of()),200);
+            c.room=joined.path("id").asText();assertThat(joined.path("practice").asBoolean()).isTrue();
+            assertThat(joined.path("players").size()).isEqualTo(8);
+            int bots=0;for(JsonNode row:joined.path("players"))if(row.path("bot").asBoolean())bots++;
+            assertThat(bots).isEqualTo(7);c.connect();
+            await(()->c.state.path("phase").asText().equals("playing"),15,"practice playing");c.reconnect();
+            await(()->c.state.path("phase").asText().equals("finished"),510,"natural bot round finish");
+            assertThat(c.failure).isNull();assertThat(c.saved).isFalse();
+            UUID match=UUID.fromString(c.room);
+            assertThat(db.sql("SELECT COUNT(*) FROM battle_matches WHERE id=?").param(match).query(Integer.class).single()).isZero();
+            assertThat(db.sql("SELECT COUNT(*) FROM battle_results WHERE match_id=?").param(match).query(Integer.class).single()).isZero();
+            assertThat(c.call("GET","/survival/battle/history",null,200).path("items").size()).isZero();
+            assertThat(c.call("GET","/me/wallet",null,200).path("coinBalance").asLong()).isEqualTo(balance);
+            String old=c.room;JsonNode next=c.call("POST","/survival/battle/practice",Map.of("look",Map.of()),200);
+            c.room=next.path("id").asText();assertThat(c.room).isNotEqualTo(old);assertThat(next.path("practice").asBoolean()).isTrue();
+            System.out.printf("BATTLE_BOT_QA humans=1 bots=7 wallSeconds=%d simulationSeconds=%.2f competitiveRows=0 walletUnchanged=true reconnect=true replay=true%n",TimeUnit.NANOSECONDS.toSeconds(System.nanoTime()-began),c.state.path("elapsed").asDouble());
+        }finally{if(c.socket!=null)c.socket.abort();if(c.room!=null)c.call("POST","/survival/battle/rooms/"+c.room+"/leave",null,200);}
+    }
 }

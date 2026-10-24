@@ -24,14 +24,21 @@ public class BattleService {
     public BattleService(BattleStore store,JsonMapper mapper){this.store=store;this.mapper=mapper;}
     @EventListener(ApplicationReadyEvent.class) public void recover(){store.abortPreviousRun();}
     BattleMatch room(UUID id){BattleMatch r=rooms.get(id);if(r==null)throw new ApiProblem(404,"BATTLE_ROOM_NOT_FOUND","경기방이 없어요. 다시 매칭해 주세요");return r;}
-    public List<Object> list(){return rooms.values().stream().filter(r->r.phase.equals("waiting")).map(BattleMatch::summary).toList();}
+    public List<Object> list(){return rooms.values().stream().filter(r->!r.practice&&r.phase.equals("waiting")).map(BattleMatch::summary).toList();}
     public synchronized Object queue(PlayerPrincipal me,JsonNode look){
         UUID existing=membership.get(me.playerId());
         if(existing!=null){BattleMatch old=rooms.get(existing);if(old!=null&&!old.member(me.playerId()).left&&!old.phase.equals("finished"))return old.view(me.playerId(),System.currentTimeMillis(),true);leave(me.playerId(),existing);}
         long now=System.currentTimeMillis();
-        BattleMatch r=rooms.values().stream().filter(v->v.phase.equals("waiting")&&v.players.size()<8).min(Comparator.comparingLong(v->v.created)).orElse(null);
+        BattleMatch r=rooms.values().stream().filter(v->!v.practice&&v.phase.equals("waiting")&&v.players.size()<8).min(Comparator.comparingLong(v->v.created)).orElse(null);
         if(r==null){if(rooms.size()>=16)throw new ApiProblem(503,"BATTLE_BUSY","경기방이 가득 찼어요. 잠시 후 다시 시도해 주세요");r=new BattleMatch(now,new Random());rooms.put(r.id,r);}
         synchronized(r){r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);membership.put(me.playerId(),r.id);return r.view(me.playerId(),now,true);}
+    }
+    public synchronized Object practice(PlayerPrincipal me,JsonNode look){
+        UUID existing=membership.get(me.playerId());if(existing!=null)leave(me.playerId(),existing);
+        if(rooms.size()>=16)throw new ApiProblem(503,"BATTLE_BUSY","경기방이 가득 찼어요. 잠시 후 다시 시도해 주세요");
+        long now=System.currentTimeMillis();BattleMatch r=new BattleMatch(now,new Random());
+        r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);r.addPracticeBots(now);
+        rooms.put(r.id,r);membership.put(me.playerId(),r.id);return r.view(me.playerId(),now,true);
     }
     public Object mine(UUID player){UUID id=membership.get(player);BattleMatch r=id==null?null:rooms.get(id);return r==null?null:r.view(player,System.currentTimeMillis(),true);}
     public synchronized void leave(UUID player,UUID expected){
@@ -60,19 +67,19 @@ public class BattleService {
             }
         }catch(IllegalArgumentException ex){send(c.socket,BattleMatch.map("t","denied","message",ex.getMessage()));}}
     }
-    void start(BattleMatch r,long now){BattleMatch.require(r.canStart(),"4명 이상 연결한 뒤 시작해 주세요");store.started(r);r.start(now);}
+    void start(BattleMatch r,long now){BattleMatch.require(r.canStart(),"참가자의 연결을 확인한 뒤 시작해 주세요");if(!r.practice)store.started(r);r.start(now);}
     @Scheduled(fixedRate=50)
     public void tick(){
         long now=System.currentTimeMillis();
         for(BattleMatch r:rooms.values())synchronized(r){
             try {
-                if(r.canStart()&&now-r.created>=45_000)start(r,now);
+                if(r.canStart()&&(r.practice||now-r.created>=45_000))start(r,now);
                 String previous=r.phase;r.tick(now);
-                if(previous.equals("countdown")&&r.phase.equals("waiting"))store.aborted(r.id);
-                if(r.phase.equals("finished")&&!recorded.contains(r.id)){store.finished(r);recorded.add(r.id);}
-                if(now-r.lastBroadcast>=100){r.lastBroadcast=now;for(Connection c:connections.values())if(c.room==r)send(c.socket,BattleMatch.map("t","state","room",r.view(c.player,now,false),"resultSaved",recorded.contains(r.id)));}
+                if(!r.practice&&previous.equals("countdown")&&r.phase.equals("waiting"))store.aborted(r.id);
+                if(r.phase.equals("finished")&&!recorded.contains(r.id)){if(!r.practice)store.finished(r);recorded.add(r.id);}
+                if(now-r.lastBroadcast>=100){r.lastBroadcast=now;for(Connection c:connections.values())if(c.room==r)send(c.socket,BattleMatch.map("t","state","room",r.view(c.player,now,false),"resultSaved",!r.practice&&recorded.contains(r.id)));}
                 membership.entrySet().removeIf(e->e.getValue().equals(r.id)&&(!r.players.containsKey(e.getKey())||r.players.get(e.getKey()).left));
-                if(r.players.isEmpty()||(r.phase.equals("finished")&&recorded.contains(r.id)&&now-r.finishedAt>60_000)||(r.phase.equals("waiting")&&now-r.created>600_000)){
+                if(r.players.isEmpty()||(r.practice&&r.players.values().stream().noneMatch(p->!p.bot&&!p.left))||(r.phase.equals("finished")&&recorded.contains(r.id)&&now-r.finishedAt>60_000)||(r.phase.equals("waiting")&&now-r.created>600_000)){
                     rooms.remove(r.id);recorded.remove(r.id);for(UUID p:r.players.keySet())membership.remove(p,r.id);
                     for(Connection c:new ArrayList<>(connections.values()))if(c.room==r){connections.remove(c.socket.getId());SurvivalService.close(c.socket,1000,"경기방이 종료됐어요");}
                 }

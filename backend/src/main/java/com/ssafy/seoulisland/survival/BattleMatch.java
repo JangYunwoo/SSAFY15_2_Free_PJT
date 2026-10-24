@@ -18,6 +18,8 @@ final class BattleMatch {
     int nextId,rosterVersion;
     final Set<Integer> supplies=new HashSet<>();
     final List<double[]> zoneCenters=new ArrayList<>();
+    boolean practice;
+    BattleBots bots;
 
     static final class Gun {
         final String id=UUID.randomUUID().toString(),category;
@@ -40,7 +42,7 @@ final class BattleMatch {
         final Gun[] guns=new Gun[2];
         final Map<String,Integer> ammo=new LinkedHashMap<>(Map.of("pistol",0,"rifle",0,"shotgun",0));
         double x,z,yaw,pitch,hp=100,damage,survived,ix,iz,fireAt;
-        boolean alive=true,left,fire;
+        boolean alive=true,left,fire,bot;
         int slot,heals,chips,kills,placement;
         long detachedAt,inputAt,lastSeq=-1,processedSeq=-1,reloadUntil,healUntil,upgradeUntil;
         String socket,reloadGun,upgradeGun,upgradeToken;
@@ -48,7 +50,7 @@ final class BattleMatch {
         final ArrayDeque<Map<String,Object>> events=new ArrayDeque<>();
         Fighter(UUID id,String name,JsonNode art,JsonNode look,long now){this.id=id;this.name=name;this.art=art;this.look=look;detachedAt=now;}
         Gun gun(){return guns[slot];}
-        boolean connected(){return socket!=null;}
+        boolean connected(){return bot||socket!=null;}
         void event(String type,String text){if(events.size()<20)events.add(map("type",type,"text",text));}
     }
     static final class Item {
@@ -64,6 +66,13 @@ final class BattleMatch {
         require(phase.equals("waiting")&&players.size()<8,"참가할 수 없는 방이에요");
         if(players.containsKey(id))return;
         players.put(id,new Fighter(id,name,art,look,now));if(host==null)host=id;rosterVersion++;
+    }
+    synchronized void addPracticeBots(long now){
+        require(phase.equals("waiting")&&players.size()==1,"혼자 시작하는 연습방에서만 봇을 추가할 수 있어요");
+        practice=true;
+        JsonNode empty=new tools.jackson.databind.json.JsonMapper().readTree("{}");
+        for(int i=1;i<=7;i++){UUID botId=UUID.randomUUID();Fighter p=new Fighter(botId,"[BOT] 연습봇 "+i,empty,null,now);p.bot=true;players.put(botId,p);}
+        bots=new BattleBots(this);rosterVersion++;
     }
     synchronized void attach(UUID id,String socket,long now){
         Fighter p=member(id);require(!p.left,"이미 퇴장했어요");require(p.connected()||now-p.detachedAt<30_000,"재접속 시간이 끝났어요");
@@ -197,6 +206,7 @@ final class BattleMatch {
     }
     void step(double dt,long now){
         if(!phase.equals("playing"))return;elapsed+=dt;
+        if(bots!=null)bots.update(now);
         for(Fighter p:players.values()){
             if(!p.alive||p.left)continue;
             if(!p.connected()||now-p.inputAt>350)stop(p);
@@ -267,14 +277,14 @@ final class BattleMatch {
         Fighter eye=observer;List<Object> rows=new ArrayList<>();
         for(Fighter p:players.values()){
             boolean own=p.id.equals(you),seen=own||!phase.equals("playing")||p.id.equals(eye.id)||(p.alive&&Math.hypot(p.x-eye.x,p.z-eye.z)<90&&visible(eye.x,eye.z,p.x,p.z));
-            Map<String,Object> row=map("id",p.id,"name",p.name,"alive",p.alive,"connected",p.connected(),"visible",seen&&!p.left,"placement",p.placement);
+            Map<String,Object> row=map("id",p.id,"name",p.name,"alive",p.alive,"bot",p.bot,"connected",p.connected(),"visible",seen&&!p.left,"placement",p.placement);
             if(seen){row.putAll(map("x",p.x,"z",p.z,"yaw",p.yaw,"pitch",p.pitch,"weapon",p.gun()==null?null:p.gun().view()));}
             if(own||p.id.equals(eye.id))row.putAll(map("hp",p.hp,"guns",Arrays.stream(p.guns).map(g->g==null?null:g.view()).toList(),"slot",p.slot,"ammo",new LinkedHashMap<>(p.ammo),"heals",p.heals,"chips",p.chips,"kills",p.kills,"damage",Math.round(p.damage),"ack",p.processedSeq,"reloadMs",Math.max(0,p.reloadUntil-now),"healMs",Math.max(0,p.healUntil-now)));
             if(own)row.putAll(map("choices",p.choices,"upgradeToken",p.upgradeToken,"upgradeMs",Math.max(0,p.upgradeUntil-now)));
             if(roster)row.putAll(map("art",p.art,"look",p.look));rows.add(row);
         }
         List<Map<String,Object>> events=new ArrayList<>(me.events);me.events.clear();
-        return map("id",id,"you",you,"observer",eye.id,"host",host,"phase",phase,"elapsed",elapsed,"duration",480*scale,"countdown",Math.max(0,(startsAt-now)/1000.0),"queueIn",Math.max(0,45-(now-created)/1000.0),"players",rows,"rosterVersion",rosterVersion,"zone",BattleRules.zone(elapsed,scale),"zoneCenter",zoneCenter(),"nextZone",nextZone(),"supplyIn",Arrays.stream(new int[]{150,270}).mapToDouble(at->at*scale-elapsed).filter(v->v>0).min().orElse(-1),"loot",loot.stream().filter(i->Math.hypot(i.x-eye.x,i.z-eye.z)<45).map(Item::view).toList(),"bullets",bullets.stream().filter(b->Math.hypot(b.x-eye.x,b.z-eye.z)<90).map(Bullet::view).toList(),"events",events);
+        return map("id",id,"you",you,"observer",eye.id,"host",host,"practice",practice,"phase",phase,"elapsed",elapsed,"duration",480*scale,"countdown",Math.max(0,(startsAt-now)/1000.0),"queueIn",Math.max(0,45-(now-created)/1000.0),"players",rows,"rosterVersion",rosterVersion,"zone",BattleRules.zone(elapsed,scale),"zoneCenter",zoneCenter(),"nextZone",nextZone(),"supplyIn",Arrays.stream(new int[]{150,270}).mapToDouble(at->at*scale-elapsed).filter(v->v>0).min().orElse(-1),"loot",loot.stream().filter(i->Math.hypot(i.x-eye.x,i.z-eye.z)<45).map(Item::view).toList(),"bullets",bullets.stream().filter(b->Math.hypot(b.x-eye.x,b.z-eye.z)<90).map(Bullet::view).toList(),"events",events);
     }
     Object summary(){return map("id",id,"name","그림 총 배틀로얄","count",players.size(),"capacity",8);}
     static boolean visible(double x,double z,double tx,double tz){return !Double.isFinite(BattleRules.coverHit(new double[]{x,1.25,z},new double[]{tx,1.25,tz}));}

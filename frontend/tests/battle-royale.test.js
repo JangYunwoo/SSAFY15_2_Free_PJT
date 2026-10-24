@@ -41,7 +41,7 @@ function fixture() {
   const sockets=[],calls=[],updates=[]; let account=1;
   class Socket { readyState=1;sent=[];constructor(url){this.url=url;sockets.push(this);}send(v){this.sent.push(JSON.parse(v));}close(){this.readyState=3;} }
   const room={id:'test',you:'a',rosterVersion:1,players:[{id:'a',ack:6,art:{}}]};
-  const request=async (...args)=>{calls.push(args);return args[0]==='POST'&&args[1].endsWith('/rooms')?room:{items:{}};};
+  const request=async (...args)=>{calls.push(args);return args[0]==='POST'&&(/\/(rooms|practice)$/).test(args[1])?room:{items:{}};};
   const client=new BattleClient({request,Socket,url:id=>'ws://test/'+id,epoch:()=>account,onRoom:r=>updates.push(r)});
   return {client,sockets,calls,updates,room,changeAccount:()=>account++};
 }
@@ -56,6 +56,12 @@ test('account changes discard battle frames and late room entry', async () => {
   const h=fixture();await h.client.create({});const count=h.updates.length;h.changeAccount();
   h.sockets[0].onmessage({data:JSON.stringify({t:'state',room:h.room})});
   assert.equal(h.updates.length,count);assert.equal(h.client.socket,null);
+});
+
+test('solo practice uses its own protected entry and the same session-bound transport', async () => {
+  const h=fixture();await h.client.practice({look:{}});
+  assert.equal(h.calls[0][1],'/survival/battle/practice');assert.equal(h.sockets.length,1);
+  h.changeAccount();h.sockets[0].onmessage({data:JSON.stringify({t:'state',room:h.room})});assert.equal(h.client.socket,null);
 });
 
 test('local range uses category fire cadence, ammunition and canonical target hits', () => {

@@ -13,6 +13,8 @@
   "upgradeToken": "offered",
   "spectatePanelClosed": true,
   "trainingHits": 1,
+  "practiceBotCount": 7,
+  "practiceReplay": true,
   "pageErrors": [],
   "passed": true
 }

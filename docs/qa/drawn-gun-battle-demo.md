@@ -118,3 +118,8 @@ BATTLE_SESSION_QA participants=8 wallSeconds=223 simulationSeconds=215.25 result
 ```
 
 이 추가 검증도 자동 클라이언트 검사다. 사람의 브라우저 교전/강화·시점 선호·멀미·접근성·WAN/부하 검증으로 취급하지 않는다. Java deprecated/unchecked·JVM class sharing 경고와 Vite 대형 번들 경고를 통과 결과와 구분한다. 최신 main의 기존 `spring.flyway.out-of-order: true` 정책을 유지하고 배틀 마이그레이션의 버전/내용은 바꾸지 않았다.
+
+
+## 7봇 연습 후속 검증 (2026-10-24 14시)
+
+[봇 연습 검증](drawn-gun-battle-bots.md)의 최신 main 통합 절을 따른다. 서버63+실제 PostgreSQL9, 프론트857 및 양쪽 빌드가 통과했다. 사람 대전 4인/8인 저장·재매칭을 재확인했고, 1명+7봇 연습은 실제 세션에서 완주·재접속·재시작하면서 대전 테이블0건·재화불변을 확인했다. 에셋 제작 자료와 실제 계정 화면은 제외했다.

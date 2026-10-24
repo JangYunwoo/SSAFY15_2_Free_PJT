@@ -26,4 +26,5 @@ export class BattleClient extends SurvivalClient {
   artworks() { return this.request('GET', '/survival/artworks'); }
   saveArtwork(category, art, revision) { return this.request('PUT', '/survival/artworks/' + category, { art, revision }); }
   history() { return this.request('GET', '/survival/history'); }
+  practice(payload) { return this.enter('/survival/practice', payload); }
 }
