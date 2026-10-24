@@ -517,7 +517,7 @@ S10 (언제든) ─────────────────────�
 - 테스트: `IslandAoiTest` (거리 등급 · 칸 경계 · 실내 · 세워 둔 차 · 열차 · 격자 = 전수 비교 300명) · `IslandInterestTest` (가까움 매 tick · 중간 20 tick 에 4번 · 처음 들어오면 바로 · 가게로 나가면 마지막 한 번 · roster 1초 뒤 + 5초마다 · 끄면 예전처럼) · `IslandSocketTest` 에 실제 소켓으로 300m 떨어진 둘(state 안 옴 · roster 옴 · 다가가면 바로 옴) · 프론트 `othersAoi.test.js`.
 - 사람이 볼 것: 두 브라우저로 80~200m 거리에서 상대가 부드럽게 움직이는지, 멀리 갔다 돌아올 때 튀거나 "집에 갔어요" 가 뜨지 않는지 (★).
 
-**S6 결과 (2026-10-25, 로컬 숫자, MR !MRNUM)** — 자세히: [S6 전후](../perf/results/S6-2026-10-25.md)
+**S6 결과 (2026-10-25, 로컬 숫자, MR !454)** — 자세히: [S6 전후](../perf/results/S6-2026-10-25.md)
 
 - 협상: `hello` 에 `v:2` → 서버 `welcome` 에 `v:2` 가 오면 그 접속은 v2. 서버 플래그 `app.island.proto-v2`(`ISLAND_PROTO_V2`, 기본 켬)를 끄면 `v` 를 무시하고 모두 JSON,
   브라우저 하나만 끄기는 `localStorage['seoulisland.proto']='1'` (빌드 `VITE_ISLAND_PROTO=1`). welcome 에 `v` 가 없으면 프론트는 예전 JSON 그대로 → 옛 서버 · 옛 클라이언트와 섞여도 됨 (원칙 5).
