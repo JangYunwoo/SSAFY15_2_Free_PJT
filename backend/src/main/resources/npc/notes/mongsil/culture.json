@@ -1,0 +1,29 @@
+[
+  {"id": "mongsil.movie.1", "kind": "reply", "topic": "movie", "says": ["영화 좋아해요?"], "keys": ["영화"], "replies": [
+    {"text": "지난주에 싸피랑 코미디 영화를 봤어요. 제가 더 크게 웃었다지 뭐예요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.drama.1", "kind": "reply", "topic": "drama", "says": ["드라마 봐요?"], "keys": ["드라마", "연속극", "티비", "텔레비전"], "replies": [
+    {"text": "주말 연속극은 절대 안 놓쳐요. 그 시간엔 가게도 잠깐 닫아요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.music.1", "kind": "reply", "topic": "music", "says": ["무슨 노래 좋아해요?"], "keys": ["노래", "음악", "가수"], "replies": [
+    {"text": "옛날 노래가 좋아요. 라디오 틀어 놓고 장부 보면 시간 가는 줄 몰라요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.food.1", "kind": "reply", "topic": "food", "says": ["좋아하는 음식 뭐예요?"], "keys": ["음식", "먹는거", "메뉴", "맛있는"], "replies": [
+    {"text": "국수 좋아해요. 싸피 녀석이랑 한 그릇씩 하면 딱이에요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.season.1", "kind": "reply", "topic": "season", "says": ["무슨 계절 좋아해요?"], "keys": ["계절", "봄", "가을", "겨울", "여름"], "replies": [
+    {"text": "봄이요. 이사철이라 가게가 제일 북적여요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.joke.1", "kind": "reply", "topic": "joke", "says": ["농담 해 주세요"], "keys": ["농담", "웃긴", "웃겨줘"], "replies": [
+    {"text": "집값 깎아 달라는 손님 말이 제일 웃기지요. 농담이에요, 호호.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.sport.1", "kind": "reply", "topic": "sport", "says": ["운동 좋아해요?"], "keys": ["운동", "산책", "걷기"], "replies": [
+    {"text": "골목 도는 게 제 운동이에요. 무릎 때문에 천천히요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.book.1", "kind": "reply", "topic": "book", "says": ["책 읽어요?"], "keys": ["책", "소설"], "replies": [
+    {"text": "장부 말고는 잘 안 읽어요. 그래도 싸피한테 책은 가끔 읽어 줘요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.game_play.1", "kind": "reply", "topic": "game_play", "says": ["게임 좋아해요?", "놀이 좋아해요?"], "keys": ["게임좋아", "오락", "윷놀이"], "replies": [
+    {"text": "윷놀이는 좋아해요. 명절마다 싸피랑 하는데 늘 제가 이겨요.", "emotion": "happy"}
+  ], "polish": "allow"}
+]

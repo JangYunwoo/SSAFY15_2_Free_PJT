@@ -67,9 +67,9 @@ public class SecurityConfig {
         boolean legacyOpen = environment.acceptsProfiles(Profiles.of("local", "test"));
         var paths=org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults();
         var marketPaths=new org.springframework.security.web.util.matcher.OrRequestMatcher(
-            paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"), paths.matcher("/api/v1/survival/**"), paths.matcher("/api/v1/soccer/**"),
+            paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"), paths.matcher("/api/v1/survival/**"), paths.matcher("/api/v1/soccer/**"), paths.matcher("/api/v1/duckboat/**"), paths.matcher("/api/v1/racing/**"),
             paths.matcher("/api/v1/me/design-applications/**"), paths.matcher("/api/v1/reports"),
-            paths.matcher("/api/v1/admin/design-versions/**"), paths.matcher("/api/v1/admin/players/**"), paths.matcher("/api/v1/admin/race-seasons/**"),
+            paths.matcher("/api/v1/admin/**"),
             paths.matcher("/api/v1/property-visits"),
             paths.matcher("/api/v1/spaces/{spaceId}/invitations"), paths.matcher("/api/v1/me/properties/{propertyId}/build"));
         http
@@ -89,8 +89,16 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/coop/sites").permitAll()
                         // 차종 · 등급 성능 상점 목록: 손님도 둘러본다 (보유 여부는 회원만, 구매는 아래 인증 구간)
                         .requestMatchers(HttpMethod.GET, "/api/v1/vehicle-models").permitAll()
+                        // 점검 · 공지 배너 (로그인 화면에서도 보여야 함)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/status").permitAll()
+                        // 관리자 GitLab 로그인 (로그인 전에 부름)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/auth/**").permitAll()
                         // 다른 주민이 소환 중인 그린 탈것 몸통: 손님도 섬에서 그 차 모습을 같이 본다 (읽기 전용)
                         .requestMatchers(HttpMethod.GET, "/api/v1/drawn-vehicles/*/shared").permitAll()
+                        // 레이싱 리그 칭호(이름표 위) · 명예의 전당 동상: 손님도 섬에서 같이 본다 (읽기 전용)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/racing/public/**").permitAll()
+                        // 주민(NPC) 하루 계획표 · 혼잣말 묶음: 손님도 같은 자리의 주민을 본다 (읽기 전용, 설계 npc-life-companion 5-4)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/npcs/plan", "/api/v1/npcs/lines").permitAll()
                         // 2. AI worker 전용 구간. 사용자 세션이 아니라 service identity 로 인증한다.
                         //    4단계에서 들어오는 worker 전용 필터가 이 경로의 인증을 직접 소유하므로
                         //    세션 기준으로는 열어 둔다 (docs/erd-api-design.md:653).

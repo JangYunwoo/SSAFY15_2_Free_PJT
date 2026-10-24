@@ -19,7 +19,9 @@ import { field, softField, sample, groundMasks, visibleTerrain, wangsimniStreamW
 import { passableAt, clearOfColliders } from './collision.js';
 import { bridgePlaces } from './bridgePlaces.js';
 import { fountainJets, strayGlows, lampMapTexture } from './glowSpots.js';
+import { BanpoFountain } from './banpoFountain.js';
 import { clearOfResidences, RESIDENCE_LAMPS } from '../data/residences.js';
+import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 import { buildRoadSurface } from './roadSurface.js';
 import { smoothRoads, bakeRoads, junctions } from './roadNetwork.js';
 import ROADS from '../data/roads.json';
@@ -243,6 +245,13 @@ export class World {
     if (m.wk[k] === WK.HAN || m.tile[k] === T.BRIDGE) return '한강';
     const gi = m.gu[k];
     return gi >= 0 ? (GU[gi].north ? '강북' : '강남') : '서울섬';
+  }
+
+  // 충돌체 빼기 (미니 놀이 주인이 걸어 다니는 주민이 되면 제자리 충돌체를 치움, llmNpc.js adoptHostResident)
+  removeCollider(c) {
+    const i = this.colliders.indexOf(c);
+    if (i >= 0) this.colliders.splice(i, 1);
+    for (const cell of this.cgrid.values()) { const j = cell.indexOf(c); if (j >= 0) cell.splice(j, 1); }
   }
 
   addCollider(c) {
@@ -573,6 +582,7 @@ export class World {
       const banner = new THREE.Mesh(rbox(2.6, 0.5, 0.08), toonMat({ map: signTexture('오리배 레이스', { w: 112, h: 22, size: 13, bg: '#ffd166' }) }));
       for (const gx of [-1.4, 1.4]) box(0.18, 2.2, 0.18, '#fff8ec', gx, 1.1, 0.4, dock);
       banner.position.set(0, 2.0, 0.4); dock.add(banner);
+      this.duckSign = { banner, x: ox, z: oz, text: '오리배 레이스', maps: new Map() }; // 같이 하기 대기 인원을 띄움 (setDuckboatWaiting)
       s.add(dock);
       this.walkRects.push({ x0: ox - 2.1, x1: ox + 2.1, z0: oz + 0.4, z1: oz + 1.7 });
       this.addCollider({ type: 'c', x: ox - 1.4, z: oz + 0.4, r: 0.25 }); this.addCollider({ type: 'c', x: ox + 1.4, z: oz + 0.4, r: 0.25 });
@@ -582,23 +592,25 @@ export class World {
     this.buildFountain();
     this.landmarkPins?.push(...bridgePlaces(m, this.groundY));
   }
+  // 오리배 선착장 현수막: 같이 하기 방에 기다리는 사람이 있으면 'N/6', 없으면 원래 이름 (engine 이 10초마다 알려 줌)
+  setDuckboatWaiting(n) {
+    const sign = this.duckSign; if (!sign) return;
+    const text = n > 0 ? `같이 하기 대기 ${n}/6` : '오리배 레이스';
+    if (text === sign.text) return;
+    sign.text = text;
+    if (!sign.maps.has(text)) sign.maps.set(text, signTexture(text, { w: 112, h: 22, size: 13, bg: n > 0 ? '#7fd14f' : '#ffd166' }));
+    sign.banner.material.map = sign.maps.get(text); sign.banner.material.needsUpdate = true;
+  }
 
   // ---------- 반포한강공원 달빛무지개분수 (원래 서울섬 반포 무지개다리) ----------
   // 다리 양옆에서 강으로 떨어지는 물줄기: 낮엔 하얀 물, 노을이 지면 무지개색으로 빛남
   buildFountain() {
     const b = this.map.bridgeInfo.find((x) => x.name === '반포대교');
     if (!b) return;
-    this.fountain = [];
-    // 물줄기를 놓은 뒤 그 자리에서 빛 (강 위일 때만 · glowSpots.js fountainJets)
-    for (const j of fountainJets(this.map, b)) {
-      const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(...j.start), new THREE.Vector3(...j.ctrl), new THREE.Vector3(...j.end));
-      const m = basic({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false });
-      m.defines = { NO_GRADE: '' };
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.08, 5, false), m);
-      this.scene.add(tube);
-      this.fountain.push({ m, col: new THREE.Color(j.col), ph: j.k * 0.7 + j.side });
-      if (j.glow) this.glowSpots.push(j.glow);
-    }
+    // 물줄기: 흐르는 물결·물방울·물보라 (banpoFountain.js) · 빛은 강 위일 때만 (glowSpots.js fountainJets)
+    const jets = fountainJets(this.map, b);
+    this.fountain = new BanpoFountain(this.scene, jets);
+    for (const j of jets) if (j.glow) this.glowSpots.push(j.glow);
     // 안내판 (남쪽 강변)
     const sx = b.x1 + 1.6, sz = b.z1 + 1.6;
     if (this.canWalk(sx, sz, 0.6)) {
@@ -610,7 +622,7 @@ export class World {
 
   // ---------- 가로등: 길가에 띄엄띄엄, 밤에 불이 켜짐 · 차도 칸에서 LAMP_ROAD_CLEAR 넘게 떨어진 자리만 ----------
   buildLamps(wideAt) {
-    const m = this.map, spots = [];
+    const m = this.map, spots = [], nearTrack = trackNear(m.transport.railSamples);
     const taken = new Set();
     for (let tz = 1; tz < NZ - 1; tz++) for (let tx = 1; tx < NX - 1; tx++) {
       const k = m.i(tx, tz), t = m.tile[k];
@@ -623,6 +635,7 @@ export class World {
       const x = tx + 0.5 - HX - dir[0] * 0.3, z = tz + 0.5 - HZ - dir[1] * 0.3;
       if (nearRoadTile(m, x, z, LAMP_ROAD_CLEAR) || this.roadEdge(x, z) < LAMP_EDGE_CLEAR) continue;
       if (!clearOfResidences(x, z, 0.3)) continue; // 주거 건물 바닥·출입구 앞 (src/data/residences.js)
+      if (nearTrack(x, z, TRACK_PROP_CLEAR)) continue; // 2호선 선로(고가 포함) 바로 옆·밑
       // 안내판 바로 앞에 서서 글씨를 가리지 않게
       if (this.signSpots.some((p) => Math.hypot(x - p.x, z - p.z) < (p.r ?? LAMP_SIGN_CLEAR))) continue;
       taken.add(ck);
@@ -631,16 +644,19 @@ export class World {
     }
     // 주거 단지 길 가로등 (src/data/residences.js · 앞마당 밖에 직접 놓은 자리)
     for (const p of RESIDENCE_LAMPS) { spots.push({ x: p.x, z: p.z, ry: 0 }); this.addCollider({ type: 'c', x: p.x, z: p.z, r: 0.14 }); }
+    // 중랑 장미공원 돌길 교차점 가로등 (roseGarden.js 가 정한 자리·모양 · 부지 안이라 위 길가 규칙엔 안 걸림)
+    for (const p of this.gardenLamps || []) { spots.push(p); this.addCollider({ type: 'c', x: p.x, z: p.z, r: 0.14 }); }
     // 가로등 3종 (nature.js lampGeometries): 기본은 등 하나짜리 고풍스러운 가로등,
     //  중랑 장미공원 근처는 등 셋 + 빨간 장미 넝쿨 화분, 시청 근처는 등 셋 + 깃발
     //  유리 등(glass)만 따로 그려서 밤에 불빛 색이 바뀜. 노을이 지면 주황빛이 번짐
     const near = (p, cx, cz, rad) => Math.hypot(p.x - cx, p.z - cz) < rad;
-    const kindOf = (p) => (near(p, wide(60.5), wide(-34), wide(13)) ? 'rose' : near(p, wide(-17), wide(-1), wide(16)) ? 'hall' : 'basic');
+    const rose = LANDMARKS.find((l) => l.id === 'rosepark');
+    const kindOf = (p) => p.kind || (near(p, rose.x, rose.z, rose.hw + wide(6)) ? 'rose' : near(p, wide(-17), wide(-1), wide(16)) ? 'hall' : 'basic');
     const L = lampGeometries();
     this.lampBulb = basic({ color: '#ffe7a8' });
     const dummy = new THREE.Object3D();
     this.lampMeshes = [];
-    for (const kind of ['basic', 'rose', 'hall']) {
+    for (const kind of ['basic', 'rose', 'hall', 'garden']) {
       const list = spots.filter((p) => kindOf(p) === kind);
       if (!list.length) continue;
       for (const [g, mt] of [[L[kind].body, vcMat()], [L[kind].glass, this.lampBulb]]) {
@@ -652,7 +668,7 @@ export class World {
       }
       for (const p of list) for (const [lx, ly] of L[kind].lights) {
         const c = Math.cos(p.ry || 0), sn = Math.sin(p.ry || 0);
-        this.glowSpots.push([p.x + lx * c, ly, p.z - lx * sn, kind === 'basic' ? 3.0 : 2.6, '#ffb867', [p.x, p.z]]);
+        this.glowSpots.push([p.x + lx * c, ly, p.z - lx * sn, kind === 'basic' ? 3.0 : kind === 'garden' ? 2.4 : 2.6, '#ffb867', [p.x, p.z]]);
       }
     }
   }
@@ -936,10 +952,13 @@ export class World {
     }
     this.railway?.update(dt);
     for (const tex of this.spinners || []) tex.offset.y = (tex.offset.y - dt * 0.6) % 1; // 미용실 기둥
+    for (const tick of this.landmarkTicks || []) tick(dt, t, playerPos); // 랜드마크 움직임 (장미공원 분수)
     for (const mk of this.markers) { mk.position.y = mk.userData.y + Math.sin(t * 3) * 0.15; mk.rotation.y = t * 2; }
-    if (this.fountain) {
+    this.fountain?.update(t, THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9)); // 노을이 지면 무지개색
+    // 세빛섬 밤 불빛 (landmarks.js): 분수와 같이 노을이 지면 켜지고 무지개색이 천천히 돌아감
+    if (this.sebitLights) {
       const k = THREE.MathUtils.smoothstep(U.uDusk.value, 0.3, 0.9);
-      for (const f of this.fountain) { f.m.color.setRGB(1, 1, 1).lerp(f.col, k); f.m.opacity = (0.62 + 0.25 * Math.sin(t * 3 + f.ph)) * (0.85 + 0.15 * k); }
+      for (const s of this.sebitLights) { s.mesh.visible = k > 0.01; if (!s.mesh.visible) continue; s.m.color.setHSL((t * 0.06 + s.ph) % 1, 0.85, 0.66); s.m.opacity = k * (0.5 + 0.15 * Math.sin(t * 2.4 + s.ph * 9)); }
     }
     for (const b of this.duckBoats || []) { b.position.y = -0.12 + Math.sin(t * 1.6 + b.position.x) * 0.05; b.rotation.z = Math.sin(t * 1.2 + b.position.x) * 0.05; }
     // 닭

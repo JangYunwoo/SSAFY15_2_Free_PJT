@@ -72,13 +72,23 @@ export function fallbackModels() {
   return out;
 }
 
+// 상점에서 파는 차 = 기본 카트(starter) + 슈퍼카 하나 (서버 V20261023055153). 서버가 없을 때 상점 폴백
+export const SUPERCAR = 'super-italia';
+export function shopFallbackModels() {
+  const all = fallbackModels(), kart = all.find((m) => m.starter), elite = all.find((m) => m.modelCode === 'sports-elite');
+  return [
+    { ...kart, name: '기본 카트' },
+    { ...elite, modelCode: SUPERCAR, name: '이탈리아 V8', appearance: { ...elite.appearance, realModel: 'italia' }, sortOrder: 30 },
+  ];
+}
+
 /** 지금 모델 대비 능력치 차이 (+ 좋아짐 / − 나빠짐 / 0 같음) */
 export function statDiff(model, current) {
   return Object.fromEntries(STAT_KEYS.map((k) => [k, (model?.stats?.[k] ?? 0) - (current?.stats?.[k] ?? 0)]));
 }
 
 /**
- * 다음 목표 (스펙 §5.3): 지금 차종의 다음 등급(이미 가진 등급은 건너뜀) → 다 가졌으면 아직 없는 다른 차종 일반.
+ * 다음 목표 (스펙 §5.3): 지금 차종의 다음 등급(이미 가진 등급은 건너뜀) → 없으면 아직 없는 가장 싼 모델 (지금 상점: 슈퍼카).
  * 반환 { model, remaining, days } 또는 null (전부 가짐)
  */
 export function nextGoal(models, currentCode, balance, dailyCoins = 640) {
@@ -90,7 +100,7 @@ export function nextGoal(models, currentCode, balance, dailyCoins = 640) {
     goal = models.filter((m) => m.bodyClass === current.bodyClass && gi(m) > gi(current) && !m.owned)
       .sort((a, b) => gi(a) - gi(b) || byOrder(a, b))[0] ?? null;
   }
-  goal ??= models.filter((m) => m.grade.code === 'COMMON' && !m.owned).sort(byOrder)[0] ?? null;
+  goal ??= models.filter((m) => !m.owned).sort((a, b) => a.price - b.price || byOrder(a, b))[0] ?? null;
   if (!goal) return null;
   const remaining = Math.max(0, goal.price - (balance ?? 0));
   return { model: goal, remaining, days: remaining === 0 ? 0 : Math.ceil(remaining / dailyCoins) };

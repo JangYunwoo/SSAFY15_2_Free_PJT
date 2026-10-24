@@ -213,7 +213,7 @@ export class RemoteCar {
   //  원본 업로드는 받지 않는다. 늦게 온 결과(그사이 차 · 꾸미기 바뀜)는 버리고, 실패하면 색만 남긴다
   async useArt(bodyClass, grade, look, token, realModel = null) {
     try {
-      const template = chassisTemplateFor(bodyClass, await this.art.template());
+      const template = chassisTemplateFor(bodyClass, await this.art.template(), realModel);
       const [left, right] = await Promise.all([look.art.left, look.art.right].map((s) =>
         artImage(s, template.size, this.art.load)));
       if (token !== this.token || this.disposed) return false;

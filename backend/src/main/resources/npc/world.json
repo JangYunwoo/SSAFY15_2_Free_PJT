@@ -1,0 +1,117 @@
+{
+  "_about": "서울섬 주민 세계 사실 표 (설계 docs/designs/npc-life-companion.md 7-2 · 8-3). 금칙어 · 장소 꼬리표 · 주민 사실 · 관계표 · 생활 지점. 성격 글 · 노트는 이 사실과 어긋나면 안 된다 (검수 기준)",
+  "forbidden": {
+    "_about": "주민 대사(노트 · 고정 예시 · LLM 출력)에 나오면 안 되는 말. 묶음 이름 → 같은 뜻으로 보는 표기들. block: 막음 (상대가 이번에 그 말을 했고 대사가 되묻는 꼴이면 통과). record: 기록만 (섬 문화 안에서도 자연스러워서 막지 않고 로그로 모아 본다)",
+    "block": {
+      "NPC": ["NPC", "npc", "엔피시", "엔피씨"],
+      "AI": ["AI", "에이아이"],
+      "인공지능": ["인공지능"],
+      "서버": ["서버"],
+      "프롬프트": ["프롬프트"],
+      "플레이어": ["플레이어"],
+      "유저": ["유저"],
+      "로그인": ["로그인"],
+      "개발자": ["개발자"],
+      "시스템 메시지": ["시스템 메시지", "시스템메시지"]
+    },
+    "record": {
+      "게임": ["게임"],
+      "캐릭터": ["캐릭터"],
+      "레벨": ["레벨"],
+      "퀘스트": ["퀘스트"],
+      "버그": ["버그"]
+    }
+  },
+  "place_tags": {
+    "_about": "같이 가기 명소 · 놀이 id → 꼬리표 (거절 조건 place_tag, 설계 10-3). far: 광화문광장에서 멀어 오래 걸어야 함 · high: 높은 곳 · water: 물가",
+    "bugak": ["far", "high"],
+    "namsan": ["far", "high"],
+    "museum": ["far"],
+    "itaewon": ["far"],
+    "seoulforest": ["far"],
+    "ddp": ["far"],
+    "fish": ["water"],
+    "myeongdong": ["crowded"],
+    "itaewon": ["far", "crowded"],
+    "ddp": ["far", "crowded"]
+  },
+  "facts": {
+    "_about": "주민 사실 (설계 7-2 사실 표, 6-4 검수표 '다른 노트와 사실이 어긋나지 않나'). 나이 · 사는 곳 · 출신 · 가족 · 일. 성격 글 · 노트 · 고정 예시는 이걸 따른다",
+    "rangi": { "age": "스무 살", "home": "광화문광장 (밤엔 경복궁 담장 밑)", "origin": "아주 어릴 때 경복궁 담장 아래에서 혼자 발견됨", "family": "부모를 모름 · 광장 사람들이 밥을 나눠 주며 키움", "work": "광화문광장 지킴이 (순찰 · 길 안내 · 몽실 사장 심부름)" },
+    "mongsil": { "age": "복덕방 삼십 년째 (나이는 말하지 않음)", "home": "광화문 골목 복덕방 뒷방", "origin": "섬 동쪽 목장", "family": "남편은 몇 해 전 먼저 떠남 · 김싸피를 아들처럼", "work": "몽실 복덕방 (값은 지어내지 않음, 부동산 창이 정함)" },
+    "guide": { "age": "스물네 살", "home": "명동 골목 하숙집", "origin": "섬 동쪽 끝 바닷가 마을", "family": "부모님은 바닷가 마을에서 고깃배를 탐 · 사촌 언니가 김포 하늘 기장", "work": "명동 관광안내소 안내원 (열여덟에 시작, 여섯 해째)", "walked": "섬 스물다섯 동네 중 열아홉 곳을 걸어 봄 · 맛집 · 지름길 · 노을 자리를 적은 낡은 수첩", "money": "하숙집을 나오려고 보증금을 모으는 중 (몽실 복덕방에 상담)" },
+    "karaoke": { "age": "스물한 살", "home": "홍대 코인노래방 뒤 옥탑방", "origin": "홍대 골목", "family": "엄마는 홍대 골목 생선 가게 · 어린 동생 둘", "work": "홍대 코인노래방 밤 가게 (열일곱에 시작, 사장님 대신 밤을 맡음)", "first_audience": "노래를 처음 끝까지 들어 준 사람은 김싸피" },
+    "claw": { "age": "스물세 살", "home": "인형뽑기 가게 뒷방", "origin": "홍대 골목 오락실 집", "family": "오락실 집 막내 · 형 둘", "work": "홍대 인형뽑기 가게 (열아홉에 물려받음, 기계 여섯 대)", "notebooks": "집게 각도 · 확률 · 인형 무게중심을 적은 공책 세 권 · 황금 해치는 한 번도 못 뽑음" },
+    "fashion": { "age": "열아홉 살", "home": "성수동 카페거리 뒤 구두 공방 다락 (작업실)", "origin": "성수동 구두 공방", "family": "구두 공방 할아버지 (사진기를 물려줌)", "work": "카페거리 거리 사진 (오가는 사람들 옷차림)", "camera": "열네 살 생일에 받은 낡은 사진기 · 요즘 셔터가 가끔 걸림" }
+  },
+  "relations": {
+    "_about": "관계표 (설계 8-3): 주민마다 가까운 사이 2~4명. how 는 사이의 결 (축 차이). 다른 주민 이야기 노트 about_<code> 는 이 표를 따른다 — 아직 노트가 없는 주민(8b · 8c)은 데이터만 먼저 둔다. 표에 없는 주민은 '이름은 들어 봤어' 정도로만",
+    "rangi": [
+      { "with": "mongsil", "how": "엄마 같음" }, { "with": "guide", "how": "동생 같음 (별이는 '광장 오빠')" },
+      { "with": "fish", "how": "물 얘기로 놀리는 아저씨" }, { "with": "karaoke", "how": "레미의 첫 관객" }
+    ],
+    "mongsil": [
+      { "with": "rangi", "how": "아들 같음" }, { "with": "guide", "how": "보증금 모으는 단골 손님" },
+      { "with": "factory", "how": "장부 맞추는 오랜 거래처 (둘 다 J)" }
+    ],
+    "guide": [
+      { "with": "rangi", "how": "광장 오빠" }, { "with": "mongsil", "how": "집 상담 · 보증금" },
+      { "with": "claw", "how": "계획 없이 같이 놀러 다님 (둘 다 NP)" }, { "with": "flight", "how": "즉흥 여행을 말리는 사촌 언니 (J ↔ P)" }
+    ],
+    "fish": [
+      { "with": "rangi", "how": "물 얘기로 놀림" }, { "with": "catchball", "how": "말없이 같이 낚시 (둘 다 I)" }, { "with": "kart", "how": "시끄러워서 피함" }
+    ],
+    "karaoke": [
+      { "with": "rangi", "how": "첫 관객" }, { "with": "kpop", "how": "무대 선후배, 무대 공포를 다독여 줌" },
+      { "with": "claw", "how": "홍대 이웃, 맨날 투닥" }, { "with": "fashion", "how": "공연 사진 담당" }
+    ],
+    "bug": [
+      { "with": "feed", "how": "텃밭 채소를 동물 먹이로" }, { "with": "fashion", "how": "텃밭 사진, 둘 다 조용함" }, { "with": "conductor", "how": "같은 양, 먼 친척" }
+    ],
+    "conductor": [
+      { "with": "bug", "how": "먼 친척" }, { "with": "kpop", "how": "음악 얘기" }, { "with": "flight", "how": "둘 다 NJ, 말이 적어도 편함" }
+    ],
+    "factory": [
+      { "with": "mongsil", "how": "장부 거래처" }, { "with": "stairs", "how": "운동 시합 맞수" }, { "with": "kart", "how": "카트 고장 수리, 맨날 혼냄 (J ↔ P)" }
+    ],
+    "kpop": [
+      { "with": "karaoke", "how": "무대 후배" }, { "with": "conductor", "how": "음악 얘기" }, { "with": "feed", "how": "서로 남만 챙긴다고 걱정 (둘 다 F)" }
+    ],
+    "kart": [
+      { "with": "factory", "how": "카트 수리 · 잔소리" }, { "with": "fish", "how": "피함" }, { "with": "stairs", "how": "누가 더 빠른지 내기" }
+    ],
+    "feed": [
+      { "with": "bug", "how": "채소" }, { "with": "kpop", "how": "서로 걱정" }, { "with": "catchball", "how": "동물 행동이 왜 그런지 물어보러 옴" }
+    ],
+    "stairs": [
+      { "with": "factory", "how": "맞수" }, { "with": "kart", "how": "내기" }, { "with": "flight", "how": "꼭대기 얘기 (둘 다 NTJ)" }
+    ],
+    "flight": [
+      { "with": "guide", "how": "사촌 동생" }, { "with": "conductor", "how": "말이 적어도 편함" }, { "with": "stairs", "how": "꼭대기 얘기" }
+    ],
+    "fashion": [
+      { "with": "bug", "how": "텃밭 사진, 둘 다 조용함" }, { "with": "guide", "how": "사진 찍을 명소를 물어봄" }, { "with": "karaoke", "how": "공연 사진 담당" }
+    ],
+    "claw": [
+      { "with": "guide", "how": "같이 놀러 다님" }, { "with": "karaoke", "how": "홍대 이웃, 맨날 투닥" }, { "with": "catchball", "how": "이론 말싸움 상대 (둘 다 NT)" }
+    ],
+    "catchball": [
+      { "with": "fish", "how": "말없이 낚시" }, { "with": "feed", "how": "동물 행동 질문" }, { "with": "claw", "how": "이론 말싸움" }
+    ]
+  },
+  "spots": {
+    "_about": "주민 생활 지점 (설계 5-2 at, 이미 있는 장소 안의 자리만 — 새 건물 없음). near: [랜드마크 id, 넓히기 전 x, z] (frontend seoulMap.nearLandmark). 계획표와 같이 화면에 내려간다. 김싸피 · 몽실 사장 광장 지점은 frontend npcLife.js LIFE_SPOTS 에 있고, host.<code> 는 그 주민의 미니 놀이 입구 옆 원래 자리 · 같이 가기 명소 id 는 그 명소 입구",
+    "myeongdong.street_w": { "near": ["myeongdong", 4.6, 5.2] },
+    "myeongdong.street_e": { "near": ["myeongdong", 11.4, 5.2] },
+    "myeongdong.shops": { "near": ["myeongdong", 8.0, 5.6] },
+    "myeongdong.boarding": { "near": ["myeongdong", 11.2, 1.2] },
+    "hongdae.alley": { "near": ["karaoke", -33.0, 9.2] },
+    "hongdae.salon": { "near": ["salon", -31.8, 4.9] },
+    "karaoke.back": { "near": ["karaoke", -36.8, 5.2] },
+    "clawshop.side": { "near": ["clawshop", -29.4, 6.6] },
+    "seongsu.alley_w": { "near": ["seongsu", 43.8, 14.9] },
+    "seongsu.alley_e": { "near": ["seongsu", 51.2, 14.9] },
+    "seongsu.cafe": { "near": ["seongsu", 45.6, 15.0] },
+    "seongsu.workshop": { "near": ["seongsu", 47.5, 10.2] }
+  }
+}

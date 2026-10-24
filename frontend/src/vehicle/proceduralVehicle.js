@@ -4,13 +4,14 @@
 //  - 같은 preset·version 은 한 번만 만든다 (GLB 캐시와 같은 생각: signed URL 은 매번 달라도 id+version 은 같음)
 //  - 실패는 기억하지 않는다 (다음 장착 때 다시)
 //  - 차종(성능 모델 bodyClass · grade)이 OPEN 이 아니면 그 차종 차체 + 그 차종 옆면 템플릿으로 스티커 (chassisSides.js)
+//    OPEN(기본 카트)은 색만
 // ============================================================
 import { validateCustomization } from './schema.js';
 import { defaultCustomization } from './customization.js';
 import { safeCustomization } from './presets.js';
 import { fetchBytes, loadUploadDecals, sharedTemplate } from './template.js';
 import { compositeBoth } from './compositor.js';
-import { buildChassisColoredBody, buildCustomizedBody } from './vehicleAppearance.js';
+import { buildChassisColoredBody } from './vehicleAppearance.js';
 import { buildLookBody } from './lookBody.js';
 import { chassisOf } from '../game/vehicleChassis.js';
 import { chassisTemplateFor } from './chassisSides.js';
@@ -33,10 +34,11 @@ function checkedLook(detail) {
 }
 const marked = (body, fallback) => { if (fallback) body.userData.lookFallback = fallback; return body; };
 
-/** JSON → { template, doc, sides } (합성까지) */
-export async function composeLook(detail, { templateLoader = sharedTemplate, loadBytes = fetchBytes } = {}) {
+/** JSON → { template, doc, sides } (합성까지). chassis 를 주면 그 차의 옆면 템플릿 (OPEN 실제 차 모델) */
+export async function composeLook(detail, { templateLoader = sharedTemplate, loadBytes = fetchBytes, chassis = null } = {}) {
   const { doc, decalFiles, fallback } = checkedLook(detail);
-  const template = await templateLoader();
+  const base = await templateLoader();
+  const template = chassis ? chassisTemplateFor(chassis.bodyClass, base, chassis.realModel) : base;
   const uploads = await loadUploadDecals(doc, decalFiles, { loadBytes });
   return { template, doc, sides: compositeBoth(template, doc, { uploads }), fallback };
 }
@@ -49,13 +51,13 @@ export async function composeLook(detail, { templateLoader = sharedTemplate, loa
 export async function chassisLook(detail, chassis, { templateLoader = sharedTemplate, loadBytes = fetchBytes } = {}) {
   const { doc, decalFiles, fallback } = checkedLook(detail);
   if (!doc.decals.length) return marked(buildChassisColoredBody(chassis.bodyClass, chassis.grade, doc, chassis.realModel), fallback);
-  const fit = decalFit(doc, chassis.bodyClass, decalFiles);
+  const fit = decalFit(doc, chassis.bodyClass, decalFiles, chassis.realModel);
   if (!fit.ok) {
     const g = buildChassisColoredBody(chassis.bodyClass, chassis.grade, doc, chassis.realModel);
     g.userData.decalBlocked = { bodyClass: chassis.bodyClass, problems: fit.problems, message: fitMessage(chassis.bodyClass, fit) };
     return g;
   }
-  const template = chassisTemplateFor(chassis.bodyClass, await templateLoader());
+  const template = chassisTemplateFor(chassis.bodyClass, await templateLoader(), chassis.realModel);
   const uploads = await loadUploadDecals(doc, decalFiles, { loadBytes });
   return buildLookBody(template, doc, { uploads, grade: chassis.grade, realModel: chassis.realModel }); // 편집기 "주행 모습" 과 같은 함수
 }
@@ -63,8 +65,12 @@ export async function chassisLook(detail, chassis, { templateLoader = sharedTemp
 /** 캐시 없이 새 몸체 하나 (카트 레이스처럼 섬 차와 따로 쓰고 따로 버릴 때 — 14단계) */
 export function buildProceduralBody(detail, opts = {}) {
   const chassis = chassisOf(detail.vehicleTemplate?.model);
-  return chassis.bodyClass !== 'OPEN' ? chassisLook(detail, chassis, opts)
-    : composeLook(detail, opts).then(({ template, doc, sides, fallback }) => marked(buildCustomizedBody(template, doc, sides), fallback));
+  if (chassis.bodyClass !== 'OPEN') return chassisLook(detail, chassis, opts);
+  // 기본 카트: 색 · 마감만 (스티커는 상점 슈퍼카를 사야 붙는다 · lookBody 와 같은 규칙)
+  const { doc, fallback } = checkedLook(detail);
+  const g = buildChassisColoredBody('OPEN', chassis.grade, doc);
+  if (doc.decals.length) g.userData.decalBlocked = { bodyClass: 'OPEN', problems: [], message: '기본 카트에는 스티커를 붙일 수 없어요' };
+  return Promise.resolve(marked(g, fallback));
 }
 
 const MAX = 4;

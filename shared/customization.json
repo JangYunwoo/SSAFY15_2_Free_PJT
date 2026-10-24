@@ -306,6 +306,92 @@
       },
       "price": 250,
       "kind": "face"
+    },
+    {
+      "id": "racing_suit",
+      "kind": "top",
+      "name": "레이싱 슈트",
+      "price": 0,
+      "style": "racesuit",
+      "colors": [
+        "#f2c14e",
+        "#1f2a44"
+      ],
+      "reward": true,
+      "slot": "top"
+    },
+    {
+      "id": "racing_helmet_gold",
+      "kind": "hat",
+      "name": "황금 헬멧",
+      "price": 0,
+      "style": "helmet",
+      "colors": [
+        "#f2c14e",
+        "#ffffff"
+      ],
+      "reward": true,
+      "slot": "hat"
+    },
+    {
+      "id": "racing_helmet_silver",
+      "kind": "hat",
+      "name": "은 헬멧",
+      "price": 0,
+      "style": "helmet",
+      "colors": [
+        "#c9d1d9",
+        "#ffffff"
+      ],
+      "reward": true,
+      "slot": "hat"
+    },
+    {
+      "id": "racing_helmet_bronze",
+      "kind": "hat",
+      "name": "동 헬멧",
+      "price": 0,
+      "style": "helmet",
+      "colors": [
+        "#cd7f32",
+        "#ffffff"
+      ],
+      "reward": true,
+      "slot": "hat"
+    },
+    {
+      "id": "racing_trophy",
+      "kind": "furniture",
+      "name": "플래티넘 승급 트로피",
+      "price": 0,
+      "style": "trophy",
+      "colors": [
+        "#c8d3e0",
+        "#3b3b44"
+      ],
+      "size": [
+        0.8,
+        0.8
+      ],
+      "reward": true,
+      "slot": "furniture"
+    },
+    {
+      "id": "racing_trophy_season",
+      "kind": "furniture",
+      "name": "시즌 다이아 트로피",
+      "price": 0,
+      "style": "trophy",
+      "colors": [
+        "#7fd3ff",
+        "#1f2a44"
+      ],
+      "size": [
+        0.8,
+        0.8
+      ],
+      "reward": true,
+      "slot": "furniture"
     }
   ]
 }

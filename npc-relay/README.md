@@ -17,7 +17,7 @@
 
 ## 실행
 
-1. Ollama 를 켜 두세요 (`ollama list` 에 `qwen3:8b`). 말로 대화하려면 npc-voice 도 켜 두세요 (기본 `http://127.0.0.1:8790`, 바꾸려면 `NPC_RELAY_VOICE`).
+1. Ollama 를 켜 두세요 (`ollama list` 에 `hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M` · 말 벡터용 `bge-m3`). 말로 대화하려면 npc-voice 도 켜 두세요 (기본 `http://127.0.0.1:8790`, 바꾸려면 `NPC_RELAY_VOICE`).
    대답 1개 · 목소리 1개를 동시에 받아요 (`NPC_RELAY_CHAT_WORKERS` · `NPC_RELAY_VOICE_WORKERS`). Ollama 나 npc-voice 가
    꺼져 있으면 그 일은 안 가져가요 (30초마다 다시 확인).
 2. 프로젝트 루트 `.env` 에 EC2 주소를 넣어요. `WORKER_CREDENTIALS` 는 EC2 와 같은 값이어야 해요.
@@ -51,7 +51,7 @@
 
 노트북에서 켜는 법:
 
-1. Ollama 설치 → `ollama pull qwen3:8b` (서버가 정한 모델 이름이 PC 에 있어야 해요)
+1. Ollama 설치 → `ollama pull hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M` · `ollama pull bge-m3` (서버가 정한 모델 이름이 PC 에 있어야 해요)
 2. 프로젝트를 받고 루트 `.env` 에 데스크탑과 같은 두 줄:
    ```
    NPC_RELAY_SERVER=https://<배포 서버 주소>
@@ -61,9 +61,19 @@
    빠른 PC 가 놀고 있으면 그쪽이 먼저 받아요. 바꾸려면 `NPC_RELAY_BACKUP_DELAY_MS`)
 4. `py -3.11 npc-relay/relay.py` (또는 그 PC 에서 로컬 서버를 켜면 같이 켜져요)
 
-붙이기 전에 속도부터 재 보세요: `ollama run qwen3:8b --verbose "안녕"` 의 `eval rate` 가 데스크탑(RTX 4060)보다 많이
-낮으면 보조로 두는 게 좋아요. 6GB GPU(RTX 4050 노트북)는 `qwen3:8b` 가 GPU 에 다 안 들어가 꽤 느릴 수 있어요.
+붙이기 전에 속도부터 재 보세요: `ollama run hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M --verbose "안녕"` 의 `eval rate` 가 데스크탑(RTX 4060)보다 많이
+낮으면 보조로 두는 게 좋아요. 6GB GPU(RTX 4050 노트북)는 8B 모델(4.9GB)이 GPU 에 다 안 들어가 꽤 느릴 수 있어요.
 서버 로그에는 `NPC 릴레이 연결됨: <PC 이름>-xxxx kinds=[chat, stt, tts]` 처럼 PC 마다 한 줄씩 찍혀요 (`NPC_RELAY_NAME` 으로 이름 지정).
+
+## 대화 자리 (GPU 가 감당하는 만큼만)
+
+- PC 마다 동시에 받을 대화 수를 `.env` 에 적어요: `NPC_RELAY_SLOTS` (글 대답) · `NPC_RELAY_VOICE_SLOTS` (서버 목소리). 기본 4 · 2,
+  데스크탑 RTX 4060 은 8 · 2 ([부하 테스트 결과](../docs/ops/npc-capacity-desk.md)). 새 PC 는 `tools/npc-load-test.py` 로 재서 정해요
+- 서버는 붙어 있는 PC 들의 자리를 더해서 그만큼만 동시에 대화를 받고, 꽉 차면 "지금 다른 주민이랑 얘기 중이야 (대기 N번째)"로 줄을 세워요.
+  이미 대화 중인 사람은 끝까지 대화해요. 목소리 자리를 넘으면 새 대화는 브라우저 목소리로
+- PC 가 버거우면(최근 대답 4초 넘음 · GPU 남은 메모리 500MB 미만 · 메모리 부족 오류) 그 PC 는 새 대화를 안 받고,
+  모든 PC 가 그러면 김싸피는 "잠깐 숨 좀 돌릴게"로 대화를 맺어요. 1분 동안 괜찮으면 다시 받아요
+- 관리자 화면: `GET /api/v1/admin/npc/relays` → 붙어 있는 PC 마다 GPU · 메모리 · 자리 · 최근 처리 시간
 
 ## 서버 쪽
 

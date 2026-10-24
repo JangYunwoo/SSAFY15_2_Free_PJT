@@ -34,7 +34,7 @@ test('lamp light map is not flipped (pools land under their lamps, not mirrored 
 
 // 철길 옆 초록 불빛(등 없이 빛만)은 뺌 · 빛을 넣는 곳은 모두 실물 자리를 같이 적음
 test('every glowSpots push records the real object it belongs to', () => {
-  for (const f of ['world.js', 'city.js', 'railway.js', 'residenceBuildings.js']) {
+  for (const f of ['world.js', 'city.js', 'railway.js', 'residenceBuildings.js', 'roseGarden.js']) {
     const src = readFileSync(new URL(`../src/game/${f}`, import.meta.url), 'utf8');
     for (const line of src.split('\n').filter((l) => /glowSpots\??\.push\(\[/.test(l))) assert.match(line, /, \[[^\]]+\]\]\)/, `${f}: ${line.trim()}`);
   }

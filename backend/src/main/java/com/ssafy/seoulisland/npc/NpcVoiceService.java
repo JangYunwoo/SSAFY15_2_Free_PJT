@@ -78,10 +78,14 @@ public class NpcVoiceService {
         }
         NpcPersonas.Voice v = NpcPersonas.find(speech.npcCode()).map(NpcPersonas.Persona::voice).orElse(new NpcPersonas.Voice(1.2, 1.0));
         try {
+            long started = System.nanoTime();
             byte[] wav = voice.speak(text, v.speed(), v.pitch());
             if (wav == null) {
                 throw unavailable();
             }
+            // 목소리 기다림 (첫 문장이 나올 때까지의 대기 = part 0). 운영 기록 npc.turn 과 같이 본다
+            log.info("npc.voice npc={} part={} chars={} ms={}", speech.npcCode(), part == null ? "all" : part, text.length(),
+                    (System.nanoTime() - started) / 1_000_000);
             return wav;
         } catch (NpcVoiceException e) {
             log.warn("NPC 말하기 실패: {}", e.getMessage());

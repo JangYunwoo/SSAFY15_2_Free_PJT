@@ -13,31 +13,51 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 꾸미기 스티커가 차종(OPEN · KEI · SEDAN · SUV · SPORTS)에 맞는가 — 로드맵 7단계.
+ * 꾸미기 스티커가 차종(OPEN · KEI · SEDAN · SUV · SPORTS) · 실제 차 모델에 맞는가 — 로드맵 7단계.
  *
- * <p>규칙과 영역은 {@code shared/vehicle-customization/templates/chassis-sides.v1.json} 하나다
+ * <p>규칙과 영역은 {@code shared/vehicle-customization/templates/chassis-sides.v2.json} 하나다
  * (프런트 {@code frontend/src/vehicle/decalFit.js} 가 같은 파일 · 같은 식). 스티커 사각형을 16×16 칸 중심점으로 나눠
  * 캔버스로 정변환하고, 점이 차체 패널 안 · 아치/아치 테두리/창/범퍼/등 밖이면 보인다. 보이는 비율이 0.5 미만이면
- * 그 차종에는 맞지 않는다. 서버는 렌더링하지 않고 이 판정만 한다.
+ * 그 차에는 맞지 않는다. 서버는 렌더링하지 않고 이 판정만 한다.
+ *
+ * <p>섬의 차는 실제 차 모델 차체로 그려진다. 그래서 판정 영역은 성능 모델의 {@code appearance.realModel} 이 정한 모델,
+ * 없으면 그 차종 기본 모델({@code classDefault})의 영역(차체 GLB 에서 뽑은 {@code runs} 모양)이다.
+ * 차종 박스 영역({@code classes}, v1 과 같음)은 모델 영역이 없을 때만 쓴다.
  */
 @Component
 public class ChassisFit {
 
     public static final List<String> CLASSES = List.of("OPEN", "KEI", "SEDAN", "SUV", "SPORTS");
-    static final String RESOURCE = CustomizationContract.ROOT + "templates/chassis-sides.v1.json";
+    static final String RESOURCE = CustomizationContract.ROOT + "templates/chassis-sides.v2.json";
 
     /** 맞지 않는 스티커 하나: 배열 index · 면 · 보이는 비율 · 가장 많이 가린 것(outside|wheel|window|bumper|light|unknown) */
     public record Problem(int index, String side, double ratio, String reason) {
     }
 
-    public record Fit(String bodyClass, boolean ok, List<Problem> problems) {
+    /** realModel: 판정에 쓴 실제 차 모델 열쇠 (박스 영역이면 null) */
+    public record Fit(String bodyClass, String realModel, boolean ok, List<Problem> problems) {
     }
 
+    // rows/ry0: 'runs' 모양 — rows[i] 는 픽셀 행 ry0 + i 의 [x0, x1) 구간을 이어 쓴 목록
     private record Shape(String kind, double x0, double y0, double x1, double y1, double cx, double cy, double r,
-            double r0, double r1) {
+            double r0, double r1, int ry0, int[][] rows) {
 
         boolean inside(double x, double y) {
             switch (kind) {
+                case "runs": {
+                    int i = (int) Math.floor(y) - ry0;
+                    if (i < 0 || i >= rows.length) {
+                        return false;
+                    }
+                    int[] row = rows[i];
+                    int px = (int) Math.floor(x);
+                    for (int k = 0; k + 1 < row.length; k += 2) {
+                        if (px >= row[k] && px < row[k + 1]) {
+                            return true;
+                        }
+                    }
+                    return false;
+                }
                 case "rect":
                     return x >= x0 && x < x1 && y >= y0 && y < y1;
                 case "circle": {
@@ -63,9 +83,21 @@ public class ChassisFit {
 
         static Shape of(JsonNode n) {
             String kind = n.path("shape").asString();
+            int[][] rows = new int[0][];
+            if ("runs".equals(kind)) {
+                JsonNode list = n.path("rows");
+                rows = new int[list.size()][];
+                for (int i = 0; i < rows.length; i++) {
+                    JsonNode row = list.get(i);
+                    rows[i] = new int[row.size()];
+                    for (int k = 0; k < row.size(); k++) {
+                        rows[i][k] = row.get(k).asInt();
+                    }
+                }
+            }
             return new Shape(kind, n.path("x0").asDouble(), n.path("y0").asDouble(), n.path("x1").asDouble(),
                     n.path("y1").asDouble(), n.path("cx").asDouble(), n.path("cy").asDouble(),
-                    n.path("radius").asDouble(), n.path("r0").asDouble(), n.path("r1").asDouble());
+                    n.path("radius").asDouble(), n.path("r0").asDouble(), n.path("r1").asDouble(), n.path("y0").asInt(), rows);
         }
     }
 
@@ -102,6 +134,9 @@ public class ChassisFit {
     }
 
     private final Map<String, Regions> classes;
+    private final Map<String, Regions> models;
+    private final Map<String, String> modelClass;
+    private final Map<String, String> classDefault;
     private final int width;
     private final int height;
     private final int samples;
@@ -119,11 +154,25 @@ public class ChassisFit {
             if (r.isMissingNode()) {
                 throw new IllegalStateException("chassis-sides 에 " + cls + " 가 없습니다");
             }
-            map.put(cls, new Regions(shapes(r.path("bodyPanels")), shapes(r.path("wheelArches")),
-                    shapes(r.path("archTrims")), shapes(r.path("windows")), shapes(r.path("bumpers")),
-                    shapes(r.path("lights"))));
+            map.put(cls, regions(r));
         }
         this.classes = Collections.unmodifiableMap(map);
+        Map<String, Regions> byModel = new LinkedHashMap<>();
+        Map<String, String> classOf = new LinkedHashMap<>();
+        doc.path("models").properties().forEach(e -> {
+            byModel.put(e.getKey(), regions(e.getValue().path("regions")));
+            classOf.put(e.getKey(), e.getValue().path("bodyClass").asString());
+        });
+        this.models = Collections.unmodifiableMap(byModel);
+        this.modelClass = Collections.unmodifiableMap(classOf);
+        Map<String, String> defaults = new LinkedHashMap<>();
+        doc.path("classDefault").properties().forEach(e -> defaults.put(e.getKey(), e.getValue().asString()));
+        this.classDefault = Collections.unmodifiableMap(defaults);
+    }
+
+    private static Regions regions(JsonNode r) {
+        return new Regions(shapes(r.path("bodyPanels")), shapes(r.path("wheelArches")), shapes(r.path("archTrims")),
+                shapes(r.path("windows")), shapes(r.path("bumpers")), shapes(r.path("lights")));
     }
 
     private static List<Shape> shapes(JsonNode list) {
@@ -137,14 +186,47 @@ public class ChassisFit {
         return bodyClass != null && CLASSES.contains(bodyClass) ? bodyClass : "OPEN";
     }
 
+    /** 계약 파일에 영역이 있는 실제 차 모델 열쇠인가 (cache PNG 의 realModel 검사) */
+    public boolean knownModel(String realModel) {
+        return realModel != null && models.containsKey(realModel);
+    }
+
+    /** 이 차의 판정 모델: 아는 realModel 이면 그것, 아니면 차종 기본 모델, 그것도 없으면 null (박스 영역) */
+    public String modelKey(String bodyClass, String realModel) {
+        if (knownModel(realModel)) {
+            return realModel;
+        }
+        String key = classDefault.get(normalize(bodyClass));
+        return knownModel(key) ? key : null;
+    }
+
+    /** 실제 차 모델의 차종 (모르면 null) */
+    public String modelClass(String realModel) {
+        return modelClass.get(realModel);
+    }
+
+    /** data 의 스티커가 차종 bodyClass 기본 모델에 맞는가 */
+    public Fit fit(JsonNode data, String bodyClass, Function<JsonNode, int[]> sizeOf) {
+        return fit(data, bodyClass, null, sizeOf);
+    }
+
     /**
-     * data(Customization v1)의 스티커가 bodyClass 에 맞는가.
+     * data(Customization v1)의 스티커가 차종 bodyClass · 실제 차 모델 realModel(없으면 차종 기본)에 맞는가.
      *
      * @param sizeOf 스티커 노드 → {width, height}. 모르면 null (그 스티커는 reason "unknown" 으로 맞지 않음)
      */
-    public Fit fit(JsonNode data, String bodyClass, Function<JsonNode, int[]> sizeOf) {
+    public Fit fit(JsonNode data, String bodyClass, String realModel, Function<JsonNode, int[]> sizeOf) {
+        String cls = normalize(bodyClass), key = modelKey(cls, realModel);
+        return check(data, cls, key, key == null ? classes.get(cls) : models.get(key), sizeOf);
+    }
+
+    /** 차종 박스 영역으로 (v1 · 모델을 못 받은 화면과 같은 답) */
+    Fit fitBox(JsonNode data, String bodyClass, Function<JsonNode, int[]> sizeOf) {
         String cls = normalize(bodyClass);
-        Regions regions = classes.get(cls);
+        return check(data, cls, null, classes.get(cls), sizeOf);
+    }
+
+    private Fit check(JsonNode data, String cls, String key, Regions regions, Function<JsonNode, int[]> sizeOf) {
         List<Problem> problems = new ArrayList<>();
         int index = 0;
         for (JsonNode decal : data.path("decals")) {
@@ -178,10 +260,10 @@ public class ChassisFit {
             }
             index++;
         }
-        return new Fit(cls, problems.isEmpty(), List.copyOf(problems));
+        return new Fit(cls, key, problems.isEmpty(), List.copyOf(problems));
     }
 
-    /** 이 꾸미기가 맞는 차종 (CLASSES 순서) */
+    /** 이 꾸미기가 맞는 차종 (CLASSES 순서 · 차종마다 기본 모델로 판정) */
     public List<String> compatible(JsonNode data, Function<JsonNode, int[]> sizeOf) {
         List<String> out = new ArrayList<>();
         for (String cls : CLASSES) {

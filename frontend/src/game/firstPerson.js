@@ -3,7 +3,8 @@
 //  - F 로 켜고 끔 · 휠을 끝까지 당긴 채 더 굴리면 1인칭, 1인칭에서 휠을 밀면 3인칭
 //  - 걸을 때만: 차·수상택시·열차·옷장·망원경에선 3인칭으로 돌아갔다가 내리면 다시 1인칭
 // ============================================================
-export const FP_EYE = 1.5;                  // 눈높이 (주민 키 1.7 기준 · ACTOR 곱하기 전)
+export const FP_EYE = 1.155;                // 눈높이 (주민 키 1.7 기준 · ACTOR 곱하기 전) · 캐릭터의 그려진 눈 높이 EYE_HEIGHT 와 같게
+export const FP_FWD = 0.2;                  // 눈을 목 축보다 앞으로 (ACTOR 곱하기 전) · 큰 머리라 목 위에 두면 내려다볼 때 어깨만 보임 → 끝까지 내려다보면 배·흔드는 손·신발이 보임
 export const FP_LOOK = { min: -1.2, max: 1.2, start: 0.12 }; // 위아래 보기 (+ 가 아래)
 export const FP_CURVE = 0.35;               // 지평선 휨 배율 (팔각정 망원경과 같음 · 눈높이에선 멀리가 덜 가라앉게)
 export const FP_WHEEL_PUSH = 240;           // 가장 가까이 당긴 뒤 휠을 이만큼 더 굴리면 1인칭
@@ -12,8 +13,9 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // 눈 위치와 바라보는 점. yaw 는 3인칭 카메라와 같은 값이라 앞 = (-sin yaw, -cos yaw) (WASD 이동 방향과 같음)
 export function fpEye(pos, yaw, look, actor) {
-  const ey = pos.y + FP_EYE * actor, cl = Math.cos(look);
-  return { x: pos.x, y: ey, z: pos.z, lx: pos.x - Math.sin(yaw) * cl, ly: ey - Math.sin(look), lz: pos.z - Math.cos(yaw) * cl };
+  const ey = pos.y + FP_EYE * actor, cl = Math.cos(look), fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  const ex = pos.x + fx * FP_FWD * actor, ez = pos.z + fz * FP_FWD * actor;
+  return { x: ex, y: ey, z: ez, lx: ex + fx * cl, ly: ey - Math.sin(look), lz: ez + fz * cl };
 }
 
 // 1인칭일 때 몸은 보는 쪽을 향함 (Math.atan2(이동 x, 이동 z) 와 같은 기준)

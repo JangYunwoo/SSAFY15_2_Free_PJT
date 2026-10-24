@@ -7,7 +7,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,16 +30,12 @@ class OllamaNpcLlm implements NpcLlm {
     static final Map<String, Object> FORMAT = Map.of(
             "type", "object",
             "properties", properties(),
-            "required", List.of("emotion", "action", "place", "speech", "memory"));
+            "required", List.of("emotion", "speech", "memory"));
 
-    /** 감정 · 행동을 먼저 고르고 그에 맞는 대사를 쓰게 칸 순서를 고정한다 (Ollama 는 이 순서대로 만든다) */
+    /** 감정을 먼저 고르고 그에 맞는 대사를 쓰게 칸 순서를 고정한다 (Ollama 는 이 순서대로 만든다). 행동 칸은 없다 — 행동은 버튼 (D5) */
     private static Map<String, Object> properties() {
-        List<String> places = new ArrayList<>(List.of(""));
-        places.addAll(NpcPersonas.PLACES.keySet());
         Map<String, Object> p = new LinkedHashMap<>();
         p.put("emotion", Map.of("type", "string", "enum", NpcChatService.EMOTIONS));
-        p.put("action", Map.of("type", "string", "enum", NpcPersonas.ACTIONS));
-        p.put("place", Map.of("type", "string", "enum", places));
         p.put("speech", Map.of("type", "string"));
         p.put("memory", Map.of("type", "string"));
         return p;
@@ -62,14 +57,16 @@ class OllamaNpcLlm implements NpcLlm {
 
     @Override
     public String complete(List<Message> messages) {
-        Map<String, Object> body = Map.of(
+        Map<String, Object> body = new java.util.HashMap<>(Map.of(
                 "model", props.model(),
                 "stream", false,
                 "think", false,
                 "keep_alive", props.keepAlive(),
-                "format", FORMAT,
                 "options", OPTIONS,
-                "messages", messages);
+                "messages", messages));
+        if (structured(props.model())) {
+            body.put("format", FORMAT);
+        }
         JsonNode content = json.readTree(post("/api/chat", body, props.timeout())).path("message").path("content");
         if (!content.isString()) {
             throw new NpcLlmException("Ollama 응답에 message.content 가 없음", null);
@@ -85,6 +82,44 @@ class OllamaNpcLlm implements NpcLlm {
     }
 
     static final Duration WARMUP_TIMEOUT = Duration.ofMinutes(3);
+
+    /**
+     * 응답 모양을 JSON schema 로 강제할 수 있는 모델인가. Kanana GGUF 는 Ollama(llama.cpp)의 형식 강제에서 500 을 내서 강제하지 않는다 —
+     * 예시 · 규칙만으로도 다섯 칸 JSON 을 낸다 (진단 80개 모두 통과). 뒤에 붙는 특수 토큰은 {@link NpcChatService#parse} 가 걸러 낸다
+     */
+    static boolean structured(String model) {
+        return model == null || !model.toLowerCase().contains("kanana");
+    }
+    /** 말 벡터는 CPU 로 50ms 안팎. 처음 모델을 올릴 때만 길다 */
+    static final Duration EMBED_TIMEOUT = Duration.ofSeconds(5);
+    /** 말 벡터 모델은 CPU 로 (GPU 의 대화 모델을 밀어내지 않게) */
+    static final Map<String, Object> EMBED_OPTIONS = Map.of("num_gpu", 0);
+
+    @Override
+    public java.util.Optional<float[]> embed(String text) {
+        try {
+            String body = post("/api/embed", Map.of("model", NpcExamples.EMBED_MODEL, "input", text, "keep_alive", props.keepAlive(),
+                    "options", EMBED_OPTIONS), EMBED_TIMEOUT);
+            return vector(json.readTree(body).path("embeddings").path(0));
+        } catch (RuntimeException e) {
+            return java.util.Optional.empty(); // 모범 대답 없이 대답한다
+        }
+    }
+
+    /** JSON 숫자 배열 → float[] (비었거나 숫자가 아니면 빈 값) */
+    static java.util.Optional<float[]> vector(tools.jackson.databind.JsonNode node) {
+        if (!node.isArray() || node.isEmpty()) {
+            return java.util.Optional.empty();
+        }
+        float[] v = new float[node.size()];
+        for (int i = 0; i < v.length; i++) {
+            if (!node.get(i).isNumber()) {
+                return java.util.Optional.empty();
+            }
+            v[i] = node.get(i).floatValue();
+        }
+        return java.util.Optional.of(v);
+    }
 
     private String post(String path, Map<String, Object> body, Duration timeout) {
         HttpRequest req = HttpRequest.newBuilder(URI.create(props.ollamaUrl() + path))

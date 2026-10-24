@@ -292,7 +292,7 @@ test('roulette waits for the initial room state instead of flashing an empty whe
   const loadingGuard = panel.indexOf('if (state.loading) return');
   const failureGuard = panel.indexOf('if (!state.phase) return');
   assert.ok(loadingGuard > 0 && failureGuard > loadingGuard && failureGuard < panel.indexOf('const { phase, members'), 'initial response is required before the game view');
-  const loadingMarkup = panel.slice(loadingGuard, failureGuard);
+  const loadingMarkup = panel.slice(loadingGuard, panel.indexOf('if (state.lobby)', loadingGuard));
   assert.match(loadingMarkup, /className="roulette-loading" role="status">룰렛 정보를 불러오는 중/);
   assert.doesNotMatch(loadingMarkup, /roulette-panel|RouletteWheel/, 'loading only shows a compact message');
   const css = readFileSync(new URL('../src/styles/roulette.css', import.meta.url), 'utf8');
@@ -318,6 +318,14 @@ test('roulette accepts a typed wager and keeps the host spin control visible but
   assert.doesNotMatch(panel, /\{!wager && <button/);
 });
 
+test('roulette has no fixed 10,000-bell betting cap in the UI or server', () => {
+  const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
+  const service = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/casino/roulette/RouletteService.java', import.meta.url), 'utf8');
+  assert.doesNotMatch(panel, /state\.maxBet|max=\{/);
+  assert.doesNotMatch(service, /result\.put\("maxBet"|1~10,000/);
+  assert.match(panel, /betAmount <= Number\(state\.coinBalance \?\? 0\)/);
+});
+
 test('roulette reveals the latest result and wallet only after the wheel finishes', () => {
   const panel = readFileSync(new URL('../src/components/RoulettePanel.jsx', import.meta.url), 'utf8');
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
@@ -328,6 +336,7 @@ test('roulette reveals the latest result and wallet only after the wheel finishe
   assert.doesNotMatch(panel, /className="roulette-outcome"/);
   assert.match(engine, /rouletteUnrevealedSpin = spinKey/);
   assert.match(engine, /rouletteUnrevealedSpin !== spinKey/);
+  assert.match(engine, /revealRouletteResult\(spinKey\)[\s\S]*?toast\(`\$\{Number\(current\.payout\)/);
 });
 
 test('roulette keeps five older results during a spin, then adds the new one', () => {
@@ -346,11 +355,11 @@ test('roulette seats show a participant wager after it is placed', () => {
   assert.match(panel, /베팅 \{Number\(seat\.wager\)\.toLocaleString\(\)\}벨/);
 });
 
-test('roulette archives an empty room and starts a fresh first round without deleting history', () => {
+test('roulette removes an empty room from the lobby and each new room starts at round one without deleting history', () => {
   const service = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/casino/roulette/RouletteService.java', import.meta.url), 'utf8');
-  assert.match(service, /if \(removed > 0\) room = rotateIfEmpty\(room\)/);
-  assert.match(service, /UPDATE casino_roulette_rooms SET machine_code=/);
-  assert.match(service, /INSERT INTO casino_roulette_rooms\(machine_code\)/);
+  assert.match(service, /if \(removed > 0\) closeIfEmpty\(room\)/);
+  assert.match(service, /UPDATE casino_roulette_rooms SET active=false/);
+  assert.match(service, /INSERT INTO casino_roulette_rooms\(id,machine_code,room_name,password_hash\)/);
   assert.match(service, /displayRoundNo\(/);
   assert.doesNotMatch(service, /DELETE FROM casino_roulette_rounds/);
 });
@@ -399,7 +408,7 @@ test('the casino slot GLB contains one connected bank with separately named cont
 function casinoRoom({ position = new THREE.Vector3(), cameraYaw = 0, canWalk = () => true, animate = () => {} } = {}) {
   const proto = CasinoInterior.prototype;
   const room = {
-    player: { position, visible: true }, avatar: { animate }, camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(),
+    player: { position, visible: true }, avatar: { animate, setFirstPerson() {} }, camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(),
     spots: [], canWalk, yaw: Math.PI, cameraRoom: proto.cameraRoom, cameraWalls: proto.cameraWalls, baseFov: proto.baseFov,
   };
   room.view = new InteriorView(room);

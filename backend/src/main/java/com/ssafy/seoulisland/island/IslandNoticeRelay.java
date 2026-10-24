@@ -23,4 +23,10 @@ class IslandNoticeRelay {
     void onNotice(IslandNotice notice) {
         island.tell(notice.to(), notice.message());
     }
+
+    /** 친구를 끊으면 같이 타기도 끝 (커밋 뒤에만: 롤백된 끊기로 내리지 않게) */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    void onFriendRemoved(IslandFriendRemoved event) {
+        island.friendRemoved(event.a(), event.b());
+    }
 }

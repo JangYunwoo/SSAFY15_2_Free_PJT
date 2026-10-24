@@ -56,3 +56,16 @@ MeloTTS 가 없거나 못 불러오면 `/tts` 는 503 이고, 게임은 **브라
 - 4~5초 녹음 → 글: 약 1.5초 (모델 준비 약 22초, 한 번만)
 - "안녕, 랑이야. 나 내일 수학 시험 있어." → 그대로 들음. 이름은 `HINT` 로 미리 알려 줘야 '강의'로 잘못 듣지 않음
 - 1~2초짜리 아주 짧은 말은 자주 틀림
+
+## 쉬는 모드 목소리 미리 만들기 (설계 npc-life-companion 6-5)
+
+GPU 가 꺼진 쉬는 모드에서 주민은 미리 써 둔 노트로 대답하고, 그 목소리는 미리 만든 파일을 틀어요 (목소리 자리를 안 씀).
+
+```bash
+docker compose --profile npc up -d npc-voice      # TTS 가 켜져 있어야 함 (/health 의 "tts": true)
+py -3.11 tools/npc-voice-prebake.py               # 빠진 것만 → npc-voice/prebaked/{code}/{변형 id}-{문장 해시}.ogg (ffmpeg 없으면 .wav)
+py -3.11 tools/npc-voice-prebake.py --clean       # 노트를 고쳐서 안 쓰게 된 파일 지우기
+```
+
+- 저장소에는 안 올려요 (`.gitignore`). 백엔드는 `NPC_VOICE_PREBAKED_DIR` (로컬 기본 `../npc-voice/prebaked`) 폴더를 `GET /api/v1/npcs/{code}/voice/{파일}` 로 내줘요.
+- 운영: 만든 폴더를 서버로 복사해 백엔드 컨테이너에 붙이고 `NPC_VOICE_PREBAKED_DIR` 를 그 경로로. 파일이 없으면 화면은 브라우저 목소리로 읽어요.

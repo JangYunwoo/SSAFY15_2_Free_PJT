@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 
@@ -21,19 +22,20 @@ class RouletteRulesTest {
         assertEquals(2, RouletteService.displayRoundNo("START", 1));
     }
 
-    @Test void archivedRoomsGetDistinctMachineCodesWithoutExceedingTheDatabaseColumn() {
-        UUID first = UUID.randomUUID();
-        UUID second = UUID.randomUUID();
-        assertNotEquals(RouletteService.archivedMachineCode(first), RouletteService.archivedMachineCode(second));
-        assertTrue(RouletteService.archivedMachineCode(first).length() <= 80);
+    @Test void roomNameUsesACreatorDefaultAndRejectsOverlongNames() {
+        assertEquals("민수의 룰렛", RouletteService.roomName(" ", "민수"));
+        assertEquals("친구방", RouletteService.roomName(" 친구방 ", "민수"));
+        assertThrows(RuntimeException.class, () -> RouletteService.roomName("가".repeat(31), "민수"));
     }
 
-    @Test void variableWagerIsAnIntegerWithinTheServerLimit() {
+    @Test void variableWagerHasNoFixedGameCapButCannotOverflowATwentyTimesPrize() {
         assertTrue(RouletteRules.validWager(1L));
         assertTrue(RouletteRules.validWager(10_000L));
+        assertTrue(RouletteRules.validWager(10_001L));
+        assertTrue(RouletteRules.validWager(RouletteRules.MAX_SAFE_WAGER));
         assertFalse(RouletteRules.validWager(null));
         assertFalse(RouletteRules.validWager(0L));
-        assertFalse(RouletteRules.validWager(10_001L));
+        assertFalse(RouletteRules.validWager(RouletteRules.MAX_SAFE_WAGER + 1));
     }
 
     @Test void warningCountStartsAfterTheMostRecentThirtyMinuteBlock() {
@@ -41,7 +43,7 @@ class RouletteRulesTest {
         UUID player = UUID.randomUUID();
         when(db.sql(contains("max(blocked_until)")).params(player, player).query(Long.class).single()).thenReturn(0L);
         RouletteService service = new RouletteService(db, mock(BusinessOperations.class), mock(Island.class),
-                mock(PlatformTransactionManager.class), true);
+                mock(PlatformTransactionManager.class), mock(PasswordEncoder.class), true);
         assertEquals(0L, service.warningCount(player));
         verify(db).sql(contains("w.warned_at > coalesce"));
     }

@@ -1,0 +1,23 @@
+{
+  "_doc": "레이싱 리그 보상 (docs/designs/racing-league.md 7장). 서버(racing/league/RacingRewards.java)가 주고, 프런트 보상함은 보여 주기만 한다. item = shared/customization.json · items.json 아이템 id (reward: true — 상점에서 팔지 않음). seasonWeeks = 시즌 길이, compress = 시즌 전환 RP = rp × keep + add (티어 유지).",
+  "seasonWeeks": 6,
+  "compress": { "keep": 0.5, "add": 250 },
+  "promotion": {
+    "gold": { "kind": "item", "ref": "racing_suit", "label": "레이싱 슈트", "emoji": "🏁" },
+    "platinum": { "kind": "item", "ref": "racing_trophy", "label": "플래티넘 승급 트로피", "emoji": "🏆" },
+    "diamond": { "kind": "vehicle", "ref": "racing-f1", "label": "레이싱 리그 F1 (섬 차고)", "emoji": "🏎️" }
+  },
+  "season": {
+    "podium": [
+      { "rank": 1, "helmet": "racing_helmet_gold", "title": "🏆 시즌 챔피언", "livery": "gold" },
+      { "rank": 2, "helmet": "racing_helmet_silver", "title": "🥈 시즌 준우승" },
+      { "rank": 3, "helmet": "racing_helmet_bronze", "title": "🥉 시즌 3위" }
+    ],
+    "diamondTop": 10,
+    "diamondTopItem": "racing_trophy_season",
+    "tierTopShare": 0.1,
+    "badgeEmoji": { "silver": "⚪", "gold": "🟡", "platinum": "💠", "diamond": "💎" }
+  },
+  "daily": { "title": "👑 오늘의 서킷 왕", "coins": 500 },
+  "liveries": { "gold": { "label": "황금 F1 리버리", "colors": ["#f2c14e", "#7a5a12"] } }
+}

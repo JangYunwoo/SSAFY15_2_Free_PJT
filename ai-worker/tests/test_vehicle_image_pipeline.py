@@ -26,6 +26,7 @@ from vehicle_image_fixtures import (
 
 from seoulisland_worker.vehicle_image.candidates import CandidateInvalid, JobTarget, validate_candidates
 from seoulisland_worker.vehicle_image.color import delta_e, hex_to_lab
+from seoulisland_worker.vehicle_image.design import DESIGN_VERSION
 from seoulisland_worker.vehicle_image.errors import AnalysisFailure
 from seoulisland_worker.vehicle_image.intake import load_photo
 from seoulisland_worker.vehicle_image.pipeline import STAGES, analyze
@@ -324,7 +325,7 @@ class CandidateTests(unittest.TestCase):
         self.assertLess(chroma["future"], chroma["dominant"])
         for key in ("toy", "racing", "future"):
             self.assertEqual(by_id[key]["metrics"]["style"], key)
-            self.assertEqual(by_id[key]["metrics"]["designVersion"], 1)
+            self.assertEqual(by_id[key]["metrics"]["designVersion"], DESIGN_VERSION)
             self.assertTrue(all(d["ref"]["kind"] == "stock" for d in doc[key]["decals"]), "only stock stickers")
             self.assertEqual({d["side"] for d in doc[key]["decals"]}, {"left", "right"})
 

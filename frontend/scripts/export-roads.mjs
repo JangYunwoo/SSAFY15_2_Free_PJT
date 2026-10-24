@@ -11,13 +11,16 @@ import { buildFromSource, networkStats, roadsSourceHash } from '../src/game/road
 
 const read = (rel) => JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
 const src = read('../../shared/seoul-roads.src.json'), minor = read('../../shared/seoul-roads-minor.src.json');
-const map = new SeoulMap(2026, { roads: null }); // 도로 없는 지도 (선로까지) 위에서 만듦
+const out = fileURLToPath(new URL('../src/data/roads.json', import.meta.url));
+// 1) 큰 도로(trunk): 도로·선로 없는 지도에서 원본을 섬에 맞춰 자른 노선만 → 2호선 순환열차가 비켜 갈 도로 (정류장 자리)
+const trunk = buildFromSource(new SeoulMap(2026, { roads: null, tramRoads: null }), src, { trunkOnly: true }).roads;
+// 2) 도로 없는 지도 (선로·정류장까지) 위에서 전체 도로망 (연결로가 정류장 출구까지)
+const map = new SeoulMap(2026, { roads: null, tramRoads: trunk });
 const t0 = performance.now();
 const { roads, report } = buildFromSource(map, src, { skyway: SKYWAY, minor: minor.lines });
 const ms = performance.now() - t0;
-const out = fileURLToPath(new URL('../src/data/roads.json', import.meta.url));
-const body = roads.map((r) => `    ${JSON.stringify(r)}`).join(',\n');
-writeFileSync(out, `{\n  "version": 2,\n  "source": "${src.source} ${src.extractDate} · ${src.license}",\n  "sourceHash": "${roadsSourceHash(src, minor)}",\n  "roads": [\n${body}\n  ]\n}\n`);
+const lines = (list) => list.map((r) => `    ${JSON.stringify(r)}`).join(',\n');
+writeFileSync(out, `{\n  "version": 2,\n  "source": "${src.source} ${src.extractDate} · ${src.license}",\n  "sourceHash": "${roadsSourceHash(src, minor)}",\n  "trunk": [\n${lines(trunk)}\n  ],\n  "roads": [\n${lines(roads)}\n  ]\n}\n`);
 
 const st = networkStats(map, roads), kinds = {};
 for (const r of roads) kinds[r.kind] = (kinds[r.kind] || 0) + 1;

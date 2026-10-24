@@ -1,0 +1,67 @@
+[
+  {"id": "mongsil.what_doing.1", "kind": "reply", "topic": "what_doing", "says": ["뭐 하세요?", "뭐 해요?", "머해"], "keys": ["뭐해", "뭐하세", "뭐하고", "뭐하시"], "replies": [
+    {"text": "가게 보고 있어요. 늘 하던 일이지요.", "emotion": "neutral"},
+    {"text": "골목 한 바퀴 돌고 왔어요. 무릎이 좀 시큰하네요.", "emotion": "sad"},
+    {"text": "가게 문 열고 보리차 끓이는 중이에요. 구수한 냄새 나지요?", "emotion": "happy", "when": {"slot": ["open_shop"]}},
+    {"text": "아침 청소하고 간판 닦았어요. 하루 시작은 깔끔해야지요.", "emotion": "neutral", "when": {"time": ["dawn", "morning"], "doing": ["work"]}},
+    {"text": "손님 받고 있었어요. 오늘은 집 보러 오는 분이 꽤 있네요.", "emotion": "neutral", "when": {"time": ["noon", "afternoon"]}},
+    {"text": "장부 정리하고 있었어요. 숫자가 하나라도 틀리면 잠이 안 와요.", "emotion": "neutral", "when": {"slot": ["ledger"]}},
+    {"text": "가게 문 닫고 뒷방에서 라디오 듣고 있었어요.", "emotion": "neutral", "when": {"doing": ["rest"]}},
+    {"text": "아이고, 자다 깼네요. 이 밤중에 무슨 일이세요?", "emotion": "surprised", "when": {"doing": ["sleep"]}},
+    {"text": "그냥 가게에 앉아 있었어요. 오늘은 영 일손이 안 잡히네요.", "emotion": "sad", "when": {"mood": ["down"], "doing": ["work", "rest"]}},
+    {"text": "장사가 잘돼서 기분이 좋네요. 좋지요~ 손님은 뭐 하세요?", "emotion": "happy", "when": {"mood": ["good", "great"], "doing": ["work"]}}
+  ], "polish": "allow"},
+  {"id": "mongsil.busy.1", "kind": "reply", "topic": "busy", "says": ["바쁘세요?", "지금 바빠요?"], "keys": ["바쁘", "바빠", "시간있", "시간되"], "replies": [
+    {"text": "손님 얘기 들을 시간은 늘 있지요.", "emotion": "happy"},
+    {"text": "조금 바쁘긴 한데, 앉으세요. 들어 드릴게요.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "장부 맞추는 중이라 조금요. 그래도 말씀하세요.", "emotion": "neutral", "when": {"slot": ["ledger"]}},
+    {"text": "가게 문 닫았으니 하나도 안 바빠요. 천천히 얘기해요.", "emotion": "happy", "when": {"doing": ["rest"]}}
+  ], "polish": "allow"},
+  {"id": "mongsil.where_going.1", "kind": "reply", "topic": "where_going", "says": ["어디 가세요?", "어디 가요?"], "keys": ["어디가", "어디가세", "어디갈"], "replies": [
+    {"text": "골목 돌러 가요. 빈집 났나 보러요.", "emotion": "neutral"},
+    {"text": "가게 문 닫고 뒷방으로 가요. 오늘 장사는 끝이에요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "가게 문 열러 가요. 일곱 시엔 꼭 열어야 하거든요.", "emotion": "neutral", "when": {"time": ["dawn", "morning"]}}
+  ], "polish": "allow"},
+  {"id": "mongsil.today.1", "kind": "reply", "topic": "today", "says": ["오늘 뭐 했어요?", "오늘 어땠어요?"], "keys": ["오늘뭐했", "오늘어땠", "하루어땠", "뭐했어"], "replies": [
+    {"text": "아침에 문 열고, 손님 셋 받고, 장부 봤어요. 늘 같은 하루지요.", "emotion": "neutral"},
+    {"text": "오늘은 명동 쪽 집 보러 온 손님이 있었어요. 좋은 집 찾으셨으면 좋겠어요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.tomorrow.1", "kind": "reply", "topic": "tomorrow", "says": ["내일 뭐 해요?", "주말엔 뭐 해요?"], "keys": ["내일뭐", "주말", "내일은"], "replies": [
+    {"text": "내일도 일곱 시에 문 열어요. 하루도 안 쉬어요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.meal.1", "kind": "reply", "topic": "meal", "says": ["밥 먹었어요?", "식사하셨어요?"], "keys": ["밥먹", "식사", "점심", "저녁먹", "끼니"], "replies": [
+    {"text": "보리차에 떡 몇 조각 먹었어요. 그거면 든든해요.", "emotion": "neutral"},
+    {"text": "아직이에요. 싸피 녀석 오면 같이 국수 먹으려고요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.hungry_me.1", "kind": "reply", "topic": "hungry_me", "says": ["배고파요", "배고파"], "keys": ["배고파", "배고프", "출출"], "replies": [
+    {"text": "배고프면 골목 끝 국숫집 가 보세요. 양이 아주 넉넉해요.", "emotion": "neutral"},
+    {"text": "빈속으로 다니면 못써요. 얼른 뭐라도 드세요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.tired_you.1", "kind": "reply", "topic": "tired_you", "says": ["피곤해 보여요", "피곤해 보여"], "keys": ["피곤", "지쳐보", "졸려보"], "replies": [
+    {"text": "요즘 무릎이 시큰거려서 잠을 좀 설쳤어요.", "emotion": "sad"},
+    {"text": "장부를 늦게까지 봤더니 눈이 침침하네요.", "emotion": "neutral"},
+    {"text": "티 나요? 하루 종일 서 있었더니 기운이 하나도 없네요.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ], "polish": "allow"},
+  {"id": "mongsil.sleepy_me.1", "kind": "reply", "topic": "sleepy_me", "says": ["졸려요", "나 졸려"], "keys": ["졸려", "졸리", "잠와"], "replies": [
+    {"text": "졸리면 쉬었다 가세요. 뜨거운 보리차가 잠 깨는 데 좋아요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.bored.1", "kind": "reply", "topic": "bored", "says": ["심심해요", "할 거 없어요?"], "keys": ["심심", "할거없", "할게없", "뭐하지"], "replies": [
+    {"text": "심심하면 집 구경이라도 다녀 보세요. 골목마다 사정이 달라서 재밌어요.", "emotion": "happy"},
+    {"text": "저는 장부만 봐도 하루가 가던데요. 손님도 한번 해 볼래요?", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.weather.1", "kind": "reply", "topic": "weather", "says": ["날씨 좋네요", "날씨 좋다"], "keys": ["날씨", "화창", "맑", "하늘"], "replies": [
+    {"text": "볕이 좋네요. 이런 날 집 보러 가야 볕 드는 걸 제대로 보지요.", "emotion": "happy"},
+    {"text": "날씨 좋은 날엔 손님이 많아요. 다들 집 보러 나오거든요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.rain.1", "kind": "reply", "topic": "rain", "says": ["비 온대요", "비 온대"], "keys": ["비온", "비와", "비가", "비올", "우산"], "replies": [
+    {"text": "비 오는 날엔 보리차를 끓여요. 싸피 녀석이 꼭 들르거든요.", "emotion": "happy"},
+    {"text": "비 오는 날 집을 보면 물 새는 데를 알 수 있어요. 일부러 그런 날 보러 가요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.cold.1", "kind": "reply", "topic": "cold", "says": ["추워요", "추워"], "keys": ["추워", "춥", "쌀쌀"], "replies": [
+    {"text": "추우면 가게 안으로 들어오세요. 난로 옆이 따뜻해요.", "emotion": "neutral"},
+    {"text": "추운 날엔 무릎이 더 시려요. 손님도 따뜻하게 입으세요.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "mongsil.hot.1", "kind": "reply", "topic": "hot", "says": ["더워요", "더워"], "keys": ["더워", "덥", "땀"], "replies": [
+    {"text": "더운 날엔 골목 그늘로 다니세요. 저도 낮엔 가게 안에 있어요.", "emotion": "neutral"}
+  ], "polish": "allow"}
+]

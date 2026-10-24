@@ -23,10 +23,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record NpcProperties(Boolean enabled, String ollamaUrl, String model, Duration timeout,
         Integer chatLimit, Duration chatWindow, String keepAlive, Boolean warmup) {
 
+    /**
+     * 기본 대화 모델: 카카오 Kanana 1.5 8B (Apache 2.0). 같은 진단 질문에서 qwen3:8b 보다 한국어 문맥이 훨씬 자연스러웠다
+     * (어색한 대답 20개 중 qwen3 10 · EXAONE 3.5 3 · Kanana 3~4, EXAONE 은 비상업 라이선스). 릴레이 PC 에 같은 이름으로 받아 둬야 한다
+     */
+    static final String DEFAULT_MODEL = "hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M";
+
     public NpcProperties {
         enabled = enabled != null && enabled;
         ollamaUrl = ollamaUrl == null || ollamaUrl.isBlank() ? "http://127.0.0.1:11434" : ollamaUrl.strip().replaceAll("/+$", "");
-        model = model == null || model.isBlank() ? "qwen3:8b" : model.strip();
+        model = model == null || model.isBlank() ? DEFAULT_MODEL : model.strip();
         timeout = timeout == null ? Duration.ofSeconds(30) : timeout;
         chatLimit = chatLimit == null ? 20 : chatLimit;
         chatWindow = chatWindow == null ? Duration.ofMinutes(1) : chatWindow;

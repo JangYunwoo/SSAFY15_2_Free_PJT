@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { basic, rbox, toonMat } from './toon.js';
 import { Merger, vcMat, lmat } from './city.js';
-import { LANDMARKS, GU } from './seoulMap.js';
+import { LANDMARKS, GU, T } from './seoulMap.js';
 import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
-import { roseGeometry, roseLeafGeometry } from './nature.js';
+import { buildRoseGarden } from './roseGarden.js';
 import { giraffeGeometry } from './animalModels.js';
+import { hallOfFame } from './racingTitles.js';
 import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
 import { addBuildingAsset, CAFE_BUILDERS } from './seoulBuildingModels.js';
@@ -15,6 +16,8 @@ import { buildJamsilBallpark } from './jamsilBallpark.js';
 import { buildGocheokDome } from './gocheokDome.js';
 import { createBaseball } from './minigames/baseball.js';
 import { hanokHouse } from './hanokHouse.js';
+import { SEBIT_ISLANDS, SEBIT_WALKS, sebitParts, sebitWalkArea, floatingBoatBlocks, onIsland } from './floatingIslands.js';
+import { FOUNTAIN_RAINBOW } from './glowSpots.js';
 
 const RED = '#a8322d', DAN = '#3d8a6e', GIWA = '#4a4f58', STONE = '#c9c1b2', STONE2 = '#b3ab9b', WHITE = '#f1ece2';
 let VC; // 공용 정점색 재질
@@ -248,8 +251,8 @@ const B = {
   },
   // ── 중구: 남산서울타워 ──
   namsan({ M, col, sign, tree, l, marker, mini }) {
-    // 타워만 T 배 (부지는 1.0 그대로 · 둘레 1.5배 건물 사이에서 작아 보이지 않게)
-    const T = 1.4;
+    // 타워만 T 배 (부지는 1.0 그대로) · 1.4 에서 30% 낮춤 (높이 약 22 → 15.6 · 굵기도 같은 배율이라 모양 비율 그대로 · 가까이서 꼭대기가 덜 잘리게)
+    const T = 1.4 * 0.7;
     M.box(2.6 * T, 0.9 * T, 2.2 * T, '#e8e2d6', 0, 0.45 * T, 0); M.box(2.8 * T, 0.12 * T, 2.4 * T, '#b9b3a6', 0, 0.96 * T, 0);
     M.cyl(0.36 * T, 0.5 * T, 9.2 * T, '#f4f4f2', 0, 5.5 * T, 0, 8);
     M.cyl(0.38 * T, 0.38 * T, 0.25 * T, '#e8413a', 0, 3.2 * T, 0, 8);
@@ -422,8 +425,23 @@ const B = {
     const bsg = new THREE.Mesh(rbox(2.2, 0.32, 0.06), toonMat({ map: signTexture('운전면허시험장', { w: 112, h: 18, size: 12, bg: '#ffffff', fg: '#1f4f9a' }) }));
     bsg.position.set(0, 1.25, 0.02); add(bsg);
     marker(0, 2.4, 2.4);
-    mini('kart', '카트 레이싱', 0, 2.4, 0, 3.4, 1.7);
-    sign('운전면허시험장', '도봉운전면허시험장 (노원구)', ['노원구 상계동에 있는 도봉운전면허시험장이에요.\n기능시험 코스에서 오늘은 카트를 타 봐요!'], -2.6, 3.0);
+    mini('racing', '레이싱 센터', 0, 2.4, 0, 3.4, 1.7); // 레이싱 리그 (src/racing) — 전체 화면 전환
+    sign('운전면허시험장', '도봉운전면허시험장 (노원구)', ['노원구 상계동에 있는 도봉운전면허시험장이에요.\n레이싱 센터에서 카트부터 F1까지 달려 봐요!'], -2.6, 3.0);
+    // 명예의 전당 동상: 지난 시즌 레이싱 리그 다이아 1위 (레이싱 리그 6a) — 이름판은 서버에서 받아 바꿈
+    const hof = new THREE.Group(); hof.position.set(-3.2, 0, -1.4);
+    const gold = '#f2c14e';
+    box(0.9, 0.5, 0.9, '#e8e4dc', 0, 0.25, 0, hof);
+    box(0.24, 0.5, 0.18, gold, 0, 0.78, 0, hof); // 몸
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), toonMat(gold)); head.position.set(0, 1.16, 0); hof.add(head);
+    box(0.42, 0.1, 0.2, gold, 0.25, 0.56, 0.22, hof); // 옆에 놓인 황금 F1
+    const plate = new THREE.Mesh(rbox(0.86, 0.2, 0.04), toonMat({ map: signTexture('명예의 전당', { w: 80, h: 18, size: 11, bg: '#1f2a44', fg: '#f2c14e' }) }));
+    plate.position.set(0, 0.28, 0.47); hof.add(plate);
+    add(hof);
+    hallOfFame().then((h) => {
+      if (!h?.nickname) return;
+      plate.material.map = signTexture(`🏆 S${h.season} ${h.nickname}`, { w: 96, h: 18, size: 10, bg: '#1f2a44', fg: '#f2c14e' });
+      plate.material.needsUpdate = true;
+    });
   },
   // ── 동대문구: 경동시장 (과일 받기) ──
   gyeongdong({ M, col, sign, marker, mini, add }) {
@@ -456,57 +474,10 @@ const B = {
     mini('fruit', '과일 받기 시작', 0, 1.0, 0, 2.2, 1.9);
     sign('경동시장', '경동시장 (동대문구)', ['과일, 채소, 약재가 가득한 경동시장이에요.\n노란 마름모 앞에서 과일 받기를 할 수 있어요!'], 3.0, 1.4);
   },
-  rosepark({ M, col, sign }) {
-    // 장미 터널: 둥근 철 아치 8개를 장미 넝쿨(잎 + 겹꽃잎 장미)이 덮고, 아래 양옆엔 장미 덤불
-    const rose = roseGeometry(), leafG = roseLeafGeometry(), V = THREE.Vector3;
-    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const ROSES = ['#ff8fb8', '#f772a3', '#ffa9c8', '#e8415a', '#ff8fb8', '#fff0f3'];
-    const LEAVES = ['#3f8a3c', '#4c9a44', '#367a35'];
-    const _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
-    // 장미 한 송이: 위치 p, 바깥 방향 n 쪽으로 꽃이 향함
-    const bloom = (p, n, size, color) => {
-      _q.setFromUnitVectors(new V(0, 1, 0), n.clone().normalize());
-      M.add(rose, color, _m.compose(p, _q, new V(size, size, size)));
-    };
-    // 잎 한 장: p 에서 바깥(n)으로 뻗고 끝은 살짝 아래로
-    const leaf = (p, n, size, color) => {
-      const down = n.clone().add(new V(0, -0.6, 0)).normalize(); // 바깥으로 뻗고 끝이 처짐
-      const y = down.clone().negate(), z = new V().crossVectors(down, new V(0, 1, 0)).cross(down).normalize();
-      if (z.dot(n) < 0) z.negate();
-      const x = new V().crossVectors(y, z).normalize();
-      M.add(leafG, color, _m.makeBasis(x.multiplyScalar(size * 0.75), y.multiplyScalar(size), z).setPosition(p));
-    };
-    // 넝쿨 덩어리: 가운데 짙은 공 + 둘레 잎 + 장미 몇 송이
-    const clump = (c, r, nRose) => {
-      M.sphere(r * 0.55, '#2f6e30', c.x, c.y, c.z); // 잎 사이로 비치는 짙은 속
-      for (let i = 0; i < 16; i++) {
-        const a = rnd() * Math.PI * 2, e = (rnd() - 0.35) * 1.5, n = new V(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
-        leaf(c.clone().addScaledVector(n, r * 0.45), n, r * (0.7 + rnd() * 0.3), LEAVES[(rnd() * 3) | 0]);
-      }
-      for (let i = 0; i < nRose; i++) {
-        const a = rnd() * Math.PI * 2, e = 0.1 + rnd() * 0.9, n = new V(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
-        bloom(c.clone().addScaledVector(n, r * 0.6), n, r * (0.5 + rnd() * 0.15), ROSES[(rnd() * ROSES.length) | 0]);
-      }
-    };
-    for (let i = 0; i < 8; i++) {
-      const z = -4.2 + i * 1.2;
-      // 아치: 곧은 기둥 두 개 + 위가 둥근 반원 (짙은 녹색 철)
-      for (const sx of [-1, 1]) M.cyl(0.05, 0.06, 1.15, '#2f4a33', sx * 1.0, 0.575, z, 8);
-      const pts = [];
-      for (let j = 0; j <= 10; j++) { const a = (j / 10) * Math.PI; pts.push(new V(Math.cos(a) * 1.0, 1.15 + Math.sin(a) * 0.85, z)); }
-      for (let j = 0; j < 10; j++) {
-        const a = pts[j], b = pts[j + 1], mid = a.clone().add(b).multiplyScalar(0.5), d = b.clone().sub(a);
-        _q.setFromUnitVectors(new V(0, 1, 0), d.clone().normalize());
-        M.add(new THREE.CylinderGeometry(0.045, 0.045, d.length() + 0.02, 6), '#2f4a33', _m.compose(mid, _q, new V(1, 1, 1)));
-      }
-      // 아치를 따라 넝쿨 덩어리 (기둥 아래쪽부터 꼭대기까지)
-      for (const sx of [-1, 1]) for (const y of [0.35, 0.8]) clump(new V(sx * 1.0, y, z + (rnd() - 0.5) * 0.15), 0.22, 2);
-      for (let j = 0; j <= 10; j += 2) clump(pts[j].clone().add(new V(0, 0.02, (rnd() - 0.5) * 0.2)), 0.25, 3);
-      // 아래 양옆 장미 덤불 (아치 바깥쪽)
-      for (const sx of [-1, 1]) clump(new V(sx * 1.3, 0.22, z + 0.55), 0.24, 4);
-    }
-    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) col(s * 1.0 - 0.12, s * 1.0 + 0.12, -4.32 + i * 1.2, -4.08 + i * 1.2);
-    sign('장미터널', '중랑장미공원 (중랑구)', ['중랑천 따라 5km나 이어지는 장미 터널이에요.\n5월이면 장미 축제가 열려요.'], 1.4, 4.4);
+  // ── 중랑구: 중랑 장미공원 ── 대칭 정원 (분수 · 돌길 · 장미 화단 · 벤치 · 서쪽 장미 아치 입구) · roseGarden.js
+  rosepark(ctx) {
+    buildRoseGarden(ctx);
+    ctx.sign('중랑장미공원', '중랑장미공원 (중랑구)', ['중랑천 따라 장미 터널이 5km나 이어지는 중랑장미공원이에요.\n5월이면 장미 축제가 열려요.', '가운데 분수에서 사방으로 돌길이 뻗어 있어요.\n벤치에 앉아 장미 향기를 맡아 보세요!'], -9, 0);
   },
   korea_univ({ M, col, sign }) {
     M.box(5.4, 1.8, 1.8, '#b9b3a6', 0, 0.9, -0.3);
@@ -857,13 +828,81 @@ const B = {
     sign('노들섬 텃밭', '노들섬 (용산구)', ['한강대교 가운데 있는 섬, 노들섬이에요.\n텃밭에 벌레가 생겼대요! 노란 마름모에서 잡아 줘요.'], 0.9, 0.6);
     void l; void map;
   },
-  sebitseom({ M, add, l }) {
+  // ── 서초구: 세빛섬 (반포대교 남단 서쪽 강가에 떠 있는 섬 세 개 · floatingIslands.js) ── 칸은 물 그대로 · 섬·다리는 걷는 판 (walkRects)
+  //  세빛섬(반포대교 쪽) · 솔빛섬(작은 섬, 북서) · 가빛섬(가장 큰 섬, 남서) 을 보행 다리로 잇고, 세빛섬·가빛섬에서 강둑으로 · 출입구(l.door)는 세빛섬 다리 끝 강둑
+  //  배는 섬·다리에 부딪힘 (world.bridgePiers 에 둥근 범위로) · scale 1.0 이라 좌표는 랜드마크 가운데 기준 월드 칸
+  sebitseom({ M, colC, sign, world, map, l, add }) {
+    const RAIL = '#ffffff', WOOD = '#c98a50', PONTOON = '#8d99a6', DECK = '#e9edf1';
+    const len = (w) => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    // 다리가 섬 가장자리를 지나는 자리 (난간을 비움)
+    const exits = SEBIT_ISLANDS.map((i) => SEBIT_WALKS.flatMap((w) => {
+      const out = [];
+      for (const [p, q] of [[w.a, w.b], [w.b, w.a]]) {
+        if (!onIsland(i, p[0], p[1])) continue;
+        for (let t = 0; t <= 1; t += 0.01) { const x = p[0] + (q[0] - p[0]) * t, z = p[1] + (q[1] - p[1]) * t; if (!onIsland(i, x, z)) { out.push({ x, z, r: w.hw + 0.2 }); break; } }
+      }
+      return out;
+    }));
+    // 섬: 물에 잠긴 회색 부교 + 밝은 상판 (윗면이 걷는 높이 0) + 가장자리 흰 난간 (다리 자리는 비움)
+    SEBIT_ISLANDS.forEach((i, n) => {
+      M.cyl(1, 1, 0.5, PONTOON, i.x, -0.3, i.z, 24, i.rx, i.rz);
+      M.cyl(1, 1, 0.14, DECK, i.x, -0.07, i.z, 24, i.rx - 0.05, i.rz - 0.05);
+      const per = Math.max(16, Math.round((Math.PI * (i.rx + i.rz)) / 0.45)), pts = [];
+      for (let k = 0; k < per; k++) { const a = (k / per) * Math.PI * 2, x = i.x + Math.cos(a) * (i.rx - 0.08), z = i.z + Math.sin(a) * (i.rz - 0.08); pts.push(exits[n].some((e) => Math.hypot(x - e.x, z - e.z) < e.r) ? null : [x, z]); }
+      pts.forEach((p, k) => {
+        const q = pts[(k + 1) % per];
+        if (!p) return;
+        M.box(0.05, 0.32, 0.05, RAIL, p[0], 0.16, p[1]);
+        if (q) M.box(0.05, 0.05, Math.hypot(q[0] - p[0], q[1] - p[1]), RAIL, (p[0] + q[0]) / 2, 0.32, (p[1] + q[1]) / 2, Math.atan2(q[0] - p[0], q[1] - p[1]));
+      });
+    });
+    // 보행 다리: 나무 상판 + 양옆 흰 난간 + 물속 기둥 (섬 위 부분은 섬 상판이 덮음 · 난간·기둥은 강 위에서만, 강둑에 닿으면 끝)
+    const river = (x, z) => map.tileAt(l.x + x, l.z + z) === T.WATER;
+    for (const w of SEBIT_WALKS) {
+      const L = len(w), ry = Math.atan2(w.b[0] - w.a[0], w.b[1] - w.a[1]), ux = (w.b[0] - w.a[0]) / L, uz = (w.b[1] - w.a[1]) / L, cx = (w.a[0] + w.b[0]) / 2, cz = (w.a[1] + w.b[1]) / 2;
+      M.box(w.hw * 2, 0.1, L, WOOD, cx, -0.06, cz, ry);
+      for (const side of [-1, 1]) {
+        const ox = -uz * side * w.hw, oz = ux * side * w.hw;
+        // 위 난간은 물 위 부분만 (섬 위로 건너가지 않게 · 섬 가장자리 난간에서 끊김)
+        const at = (d) => [w.a[0] + ux * d + ox, w.a[1] + uz * d + oz], wet = (d) => river(...at(d)) && !SEBIT_ISLANDS.some((i) => onIsland(i, ...at(d), 0.06));
+        let d0 = 0, d1 = L;
+        while (d0 < L && !wet(d0)) d0 += 0.02;
+        while (d1 > d0 && !wet(d1)) d1 -= 0.02;
+        if (d1 > d0) { const [x0, z0] = at(d0), [x1, z1] = at(d1); M.box(0.05, 0.05, d1 - d0, RAIL, (x0 + x1) / 2, 0.32, (z0 + z1) / 2, ry); }
+        for (let d = 0; d <= L + 1e-6; d += L / Math.max(2, Math.round(L / 1.2))) {
+          const x = w.a[0] + ux * d + ox, z = w.a[1] + uz * d + oz;
+          if (!river(x, z) || SEBIT_ISLANDS.some((i) => onIsland(i, x, z, -0.05))) continue;
+          M.box(0.05, 0.32, 0.05, RAIL, x, 0.16, z); M.cyl(0.06, 0.06, 0.6, PONTOON, x, -0.35, z, 6);
+        }
+      }
+    }
+    // 유리 건물: 가빛섬이 가장 크고 솔빛섬이 가장 작음 (다리가 들어오는 쪽은 비움)
     const g = new THREE.SphereGeometry(1, 8, 4).toNonIndexed();
-    M.box(3.2, 0.12, 2.0, '#d6d8dc', 0, -0.15, 0);
-    M.geom(g, '#9fd0e8', -0.8, 0.3, 0, 0.3, 0.9, 0.9, 0.8);
-    M.geom(g, '#b8e3f2', 0.6, 0.25, 0.3, -0.4, 0.7, 0.75, 0.6);
-    M.geom(g, '#cfeef8', 0.9, 0.2, -0.5, 0.8, 0.5, 0.5, 0.45);
-    void add; void l;
+    const [sebit, solbit, gabit] = SEBIT_ISLANDS;
+    const glowMat = () => { const m = basic({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }); m.defines = { NO_GRADE: '' }; return m; };
+    const lights = { push(mesh, at) { if (at) { mesh.position.set(at.x, at.y, at.z); mesh.scale.set(at.sx, at.sy, at.sz); mesh.rotation.y = 0.3; } mesh.visible = false; (world.sebitLights ||= []).push({ m: mesh.material, mesh, ph: world.sebitLights.length * 0.17 }); } };
+    for (const [i, dx, dz, r, h, rz, c] of [
+      [sebit, 0.2, -0.4, 1.0, 1.15, 0.85, '#b8e3f2'], [sebit, 1.4, -0.45, 0.5, 0.65, 0.45, '#cfeef8'],
+      [solbit, -0.35, -0.25, 0.55, 0.75, 0.5, '#cfeef8'],
+      [gabit, 0, 0.4, 1.2, 1.5, 1.55, '#9fd0e8'],
+    ]) {
+      M.geom(g, c, i.x + dx, 0, i.z + dz, 0.3, r, h, rz);
+      M.cyl(1, 1, 0.08, '#d6d8dc', i.x + dx, 0.04, i.z + dz, 12, r * 1.02, rz * 1.02);
+      for (let o = -(rz - r * 0.9); o <= rz - r * 0.9 + 1e-6; o += Math.max(0.3, rz - r * 0.9)) colC(i.x + dx, i.z + dz + o, Math.min(r, rz) + 0.05);
+      lights.push(add(new THREE.Mesh(g, glowMat())), { x: i.x + dx, y: 0, z: i.z + dz, sx: r * 1.03, sy: h * 1.03, sz: rz * 1.03 });
+    }
+    // 밤 불빛 (달빛무지개분수처럼): 유리 건물이 무지개색으로 빛나고 섬 가장자리에 무지개 띠 · 물 위 빛 고임 (World.update 가 노을에 맞춰 켬)
+    SEBIT_ISLANDS.forEach((i, n) => {
+      const pts = Array.from({ length: 40 }, (_, k) => new THREE.Vector3(i.x + Math.cos((k / 40) * Math.PI * 2) * (i.rx - 0.02), 0.02, i.z + Math.sin((k / 40) * Math.PI * 2) * (i.rz - 0.02)));
+      lights.push(add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 60, 0.045, 5, true), glowMat())), null);
+      world.glowSpots?.push([l.x + i.x, 1.2, l.z + i.z, Math.max(i.rx, i.rz) + 1.4, FOUNTAIN_RAINBOW[(n * 2) % FOUNTAIN_RAINBOW.length], [l.x + i.x, l.z + i.z]]);
+    });
+    // 걷는 판·배 충돌 (월드 좌표)
+    const parts = sebitParts(l);
+    world.walkRects.push(sebitWalkArea(parts));
+    world.bridgePiers?.push(...floatingBoatBlocks(parts));
+    world.signSpots?.push({ x: l.x + l.door[0], z: l.z + l.door[1], r: 1.6 }, ...parts.walks.filter((w) => w.bank).map((w) => ({ x: w.b[0], z: w.b[1], r: 1.4 }))); // 강둑 다리 끝 나무·소품 비움
+    sign('세빛섬', '세빛섬 (서초구)', ['반포대교 남쪽 끝 옆 한강 위에 떠 있는 섬 세 개, 세빛섬이에요.\n가장 큰 가빛섬, 반포대교 쪽 세빛섬, 작은 솔빛섬이 다리로 이어져 있어요.', '해가 지면 반포대교 무지개분수와 함께 반짝여요!'], l.door[0], 1.5);
   },
 };
 

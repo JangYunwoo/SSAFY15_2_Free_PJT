@@ -54,6 +54,46 @@ class NpcRelay implements NpcLlm {
     static final Duration ONLINE = Duration.ofSeconds(30);
     /** 한꺼번에 기다릴 수 있는 질문 수 */
     static final int QUEUE_MAX = 32;
+    /**
+     * 상태를 안 보내는 예전 릴레이의 자리 수. 데스크탑 RTX 4060 부하 테스트(docs/ops/npc-capacity-desk.md): 글 대답은 10명까지
+     * 느린 10%도 3초 안 → 자리 8 (80%). 노트북 등은 모르니 보수적으로 4, 데스크탑은 NPC_RELAY_SLOTS=8
+     */
+    static final int DEFAULT_SLOTS = 4;
+    /** 서버 목소리 자리 (CPU MeloTTS 는 한 문장씩이라 3명부터 첫 목소리가 4초를 넘었다 → 2) */
+    static final int DEFAULT_VOICE_SLOTS = 2;
+    /** 최근 대답이 이보다 느리면 그 PC 는 새 자리를 안 받는다 */
+    static final int SLOW_CHAT_MS = 4000;
+    /** 최근 목소리가 이보다 느리면 새 대화는 브라우저 목소리로 */
+    static final int SLOW_VOICE_MS = 3000;
+    /** GPU 남은 메모리가 이보다 적으면 그 PC 는 자리 0 */
+    static final int MIN_FREE_VRAM_MB = 500;
+
+    /**
+     * 릴레이가 claim 때 함께 보내는 PC 상태. slots 그 PC 가 감당하는 동시 대화 수 · chatMs/voiceMs 최근 평균 처리 시간 ·
+     * oom 최근 1분 안에 GPU 메모리 부족이 났나
+     */
+    record Health(String gpu, Integer vramTotalMb, Integer vramUsedMb, Integer slots, Integer voiceSlots, Integer chatMs, Integer voiceMs,
+            Boolean oom) {
+        /** 새 자리를 받아도 되나 */
+        boolean healthy() {
+            boolean vramOk = vramTotalMb == null || vramUsedMb == null || vramTotalMb - vramUsedMb >= MIN_FREE_VRAM_MB;
+            return !Boolean.TRUE.equals(oom) && vramOk && (chatMs == null || chatMs <= SLOW_CHAT_MS);
+        }
+
+        int seats() {
+            return slots == null || slots < 0 ? DEFAULT_SLOTS : slots;
+        }
+
+        int voiceSeats() {
+            return voiceSlots == null || voiceSlots < 0 ? DEFAULT_VOICE_SLOTS : voiceSlots;
+        }
+    }
+
+    /** PC 이름 → 마지막으로 받은 상태 · 받은 때 */
+    private final Map<String, Health> health = new ConcurrentHashMap<>();
+
+    /** 말 벡터는 대답보다 먼저 만드므로 짧게 기다린다 (넘으면 모범 대답 없이 대답) */
+    static final Duration EMBED_TIMEOUT = Duration.ofSeconds(3);
     /** 실패한 작업을 다른 PC 에 다시 맡기는 횟수 */
     static final int RETRY_MAX = 1;
     static final Set<String> ALL_KINDS = Set.of("chat", "stt", "tts");
@@ -65,9 +105,6 @@ class NpcRelay implements NpcLlm {
             Set<String> failedBy) {
     }
 
-    /** PC 하나가 마지막으로 claim 하러 온 때와 그때 할 수 있다고 한 작업 종류 */
-    private record Seen(Set<String> kinds, Instant at) {
-    }
 
     private final NpcProperties props;
     private final Clock clock;
@@ -75,7 +112,11 @@ class NpcRelay implements NpcLlm {
     private final Condition arrived = lock.newCondition();
     private final Deque<Job> pending = new ArrayDeque<>();
     private final Map<String, Job> open = new ConcurrentHashMap<>();
-    private final Map<String, Seen> relays = new ConcurrentHashMap<>();
+    /**
+     * PC 이름 → 작업 종류 → 그 종류로 마지막에 claim 하러 온 때. PC 하나가 종류별 줄(대답 · 목소리 · 말 벡터)을 따로 돌리므로
+     * 종류마다 따로 센다 (예전엔 PC 마다 하나만 기억해서 마지막에 온 줄의 종류만 붙어 있는 것으로 보였다 → 목소리 503 이 가끔 남)
+     */
+    private final Map<String, Map<String, Instant>> relays = new ConcurrentHashMap<>();
 
     @Autowired
     NpcRelay(NpcProperties props) {
@@ -87,6 +128,71 @@ class NpcRelay implements NpcLlm {
         this.clock = clock;
     }
 
+    /** 붙어 있는 대답(chat) PC 들 중 건강한 PC 의 자리 합. 하나도 없으면 0 (그동안 NPC 는 미리 쓴 대사로 쉰다) */
+    @Override
+    public int capacity() {
+        Instant since = clock.instant().minus(ONLINE);
+        int total = 0;
+        for (var e : relays.entrySet()) {
+            if (!e.getValue().getOrDefault("chat", Instant.EPOCH).isAfter(since)) {
+                continue;
+            }
+            Health h = health.get(e.getKey());
+            total += h == null ? DEFAULT_SLOTS : h.healthy() ? h.seats() : 0;
+        }
+        return total;
+    }
+
+    /** 붙어 있는 목소리(tts) PC 들의 목소리 자리 합 */
+    @Override
+    public int voiceCapacity() {
+        Instant since = clock.instant().minus(ONLINE);
+        int total = 0;
+        for (var e : relays.entrySet()) {
+            if (e.getValue().getOrDefault("tts", Instant.EPOCH).isAfter(since)) {
+                Health h = health.get(e.getKey());
+                total += h == null ? DEFAULT_VOICE_SLOTS : h.voiceSeats();
+            }
+        }
+        return total;
+    }
+
+    /** 목소리 PC 가 모두 느리거나 없나 */
+    @Override
+    public boolean voiceSlow() {
+        Instant since = clock.instant().minus(ONLINE);
+        return relays.entrySet().stream()
+                .filter(e -> e.getValue().getOrDefault("tts", Instant.EPOCH).isAfter(since))
+                .map(e -> health.get(e.getKey()))
+                .noneMatch(h -> h == null || h.voiceMs() == null || h.voiceMs() <= SLOW_VOICE_MS);
+    }
+
+    /** 관리자 화면: 붙어 있는 PC 마다 GPU · 메모리 · 자리 · 최근 처리 시간 · 건강 */
+    List<Map<String, Object>> relayList() {
+        Instant since = clock.instant().minus(ONLINE);
+        List<Map<String, Object>> out = new java.util.ArrayList<>();
+        relays.forEach((id, kinds) -> {
+            List<String> online = kinds.entrySet().stream().filter(k -> k.getValue().isAfter(since)).map(Map.Entry::getKey).sorted().toList();
+            if (online.isEmpty()) {
+                return;
+            }
+            Health h = health.get(id);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", id);
+            m.put("kinds", online);
+            m.put("gpu", h == null ? null : h.gpu());
+            m.put("vramUsedMb", h == null ? null : h.vramUsedMb());
+            m.put("vramTotalMb", h == null ? null : h.vramTotalMb());
+            m.put("slots", online.contains("chat") ? (h == null ? DEFAULT_SLOTS : h.healthy() ? h.seats() : 0) : 0);
+            m.put("voiceSlots", online.contains("tts") ? (h == null ? DEFAULT_VOICE_SLOTS : h.voiceSeats()) : 0);
+            m.put("chatMs", h == null ? null : h.chatMs());
+            m.put("voiceMs", h == null ? null : h.voiceMs());
+            m.put("healthy", h == null || h.healthy());
+            out.add(m);
+        });
+        return out;
+    }
+
     /** 아무 릴레이나 붙어 있나 */
     boolean online() {
         return ALL_KINDS.stream().anyMatch(kind -> online(kind, null));
@@ -96,13 +202,34 @@ class NpcRelay implements NpcLlm {
     private boolean online(String kind, String except) {
         Instant since = clock.instant().minus(ONLINE);
         return relays.entrySet().stream().anyMatch(e -> !e.getKey().equals(except)
-                && e.getValue().kinds().contains(kind) && e.getValue().at().isAfter(since));
+                && e.getValue().getOrDefault(kind, Instant.EPOCH).isAfter(since));
     }
 
     @Override
     public String complete(List<Message> messages) {
         Object content = submit("chat", Map.of("messages", List.copyOf(messages)), props.timeout()).get("content");
         return content instanceof String s ? s : "";
+    }
+
+    /** 말 벡터 작업 (embed: { text, model } → { vector }). 하는 릴레이가 없거나 실패하면 빈 값 → 모범 대답 없이 대답 */
+    @Override
+    public Optional<float[]> embed(String text) {
+        if (!online("embed", null)) {
+            return Optional.empty();
+        }
+        try {
+            Object v = submit("embed", Map.of("text", text, "model", NpcExamples.EMBED_MODEL), EMBED_TIMEOUT).get("vector");
+            if (!(v instanceof List<?> list) || list.isEmpty() || !list.stream().allMatch(Number.class::isInstance)) {
+                return Optional.empty();
+            }
+            float[] out = new float[list.size()];
+            for (int i = 0; i < out.length; i++) {
+                out[i] = ((Number) list.get(i)).floatValue();
+            }
+            return Optional.of(out);
+        } catch (NpcLlmException e) {
+            return Optional.empty();
+        }
     }
 
     /** 목소리 작업 (stt: { audio(base64), contentType } → { text } · tts: { text, speed, pitch } → { audio(base64) } | { unavailable }) */
@@ -165,8 +292,16 @@ class NpcRelay implements NpcLlm {
      * wait 동안 없으면 빈 값.
      */
     Optional<Job> claim(String relayId, Collection<String> kinds, Duration minAge, Duration wait) throws InterruptedException {
+        return claim(relayId, kinds, minAge, wait, null);
+    }
+
+    /** status: 그 PC 의 상태 (있으면 저장해서 자리 수 · 관리자 화면에 쓴다) */
+    Optional<Job> claim(String relayId, Collection<String> kinds, Duration minAge, Duration wait, Health status) throws InterruptedException {
         Set<String> can = kinds == null || kinds.isEmpty() ? ALL_KINDS : Set.copyOf(kinds);
         String id = relayId == null || relayId.isBlank() ? ANONYMOUS : relayId;
+        if (status != null) {
+            health.put(id, status);
+        }
         touch(id, can);
         long deadline = System.nanoTime() + wait.toNanos();
         lock.lock();
@@ -241,7 +376,9 @@ class NpcRelay implements NpcLlm {
         if ("chat".equals(job.kind())) {
             m.put("model", props.model());
             m.put("keepAlive", props.keepAlive());
-            m.put("format", OllamaNpcLlm.FORMAT);
+            if (OllamaNpcLlm.structured(props.model())) {
+                m.put("format", OllamaNpcLlm.FORMAT);
+            }
             m.put("options", OllamaNpcLlm.OPTIONS);
         }
         m.putAll(job.body());
@@ -250,10 +387,15 @@ class NpcRelay implements NpcLlm {
 
     private void touch(String relayId, Set<String> kinds) {
         Instant now = clock.instant();
-        Seen before = relays.put(relayId, new Seen(kinds, now));
-        if (before == null || before.at().isBefore(now.minus(ONLINE)) || !before.kinds().equals(kinds)) {
-            log.info("NPC 릴레이 연결됨: {} kinds={} (model={})", relayId, kinds, props.model());
+        Map<String, Instant> seen = relays.computeIfAbsent(relayId, id -> new ConcurrentHashMap<>());
+        for (String kind : kinds) {
+            Instant before = seen.put(kind, now);
+            if (before == null || before.isBefore(now.minus(ONLINE))) {
+                log.info("NPC 릴레이 연결됨: {} kind={} (model={})", relayId, kind, props.model());
+            }
         }
-        relays.entrySet().removeIf(e -> e.getValue().at().isBefore(now.minus(ONLINE.multipliedBy(10))));
+        Instant stale = now.minus(ONLINE.multipliedBy(10));
+        relays.values().forEach(m -> m.values().removeIf(at -> at.isBefore(stale)));
+        relays.values().removeIf(Map::isEmpty);
     }
 }

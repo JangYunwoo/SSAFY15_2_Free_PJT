@@ -1,0 +1,80 @@
+[
+  {"id": "fashion.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place}? 응, 가자, 사진기 챙길게.", "emotion": "happy"},
+    {"text": "{place}면 노을 예쁘겠다. 같이 가냥.", "emotion": "happy", "when": {"time": ["afternoon", "evening"]}},
+    {"text": "{name}랑이면 좋아. {place}까지 천천히 걷자.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "fashion.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "차로 {place}까지? 창밖 찍어도 돼?", "emotion": "happy"},
+    {"text": "응, 타자. 사진기 꼭 안고 있을게냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "…응, 따라갈게.", "emotion": "neutral"},
+    {"text": "어디 가? 예쁜 데면 좋겠다냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "응, 나 다시 찍으러 갈게. 고마웠어.", "emotion": "happy"},
+    {"text": "그럼 작업실 갈게. 오늘 사진 고를 게 많아냥.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "fashion.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "응, 잘 가.", "emotion": "neutral"},
+    {"text": "잘 가냥. 밤길 어두우니까 조심해.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "fashion.accept.play.1", "topic": "accept.play", "replies": [
+    {"text": "{game}…? 한 판만이야.", "emotion": "neutral"},
+    {"text": "{game} 좋아. 대신 너무 빨리 가면 사진 못 찍어냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "음냐, 지금은 졸려. 날 밝으면 가자.", "emotion": "sad"},
+    {"text": "{name}이어도, 지금은 눈이 안 떠져. 아침 빛 좋을 때 가자냥.", "emotion": "sad", "when": {"bond": ["friend"]}}
+  ]},
+  {"id": "fashion.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물가는 싫어. 사진기 젖으면 끝이야.", "emotion": "scared"},
+    {"text": "물은, 무서워냥. 다른 데 가자.", "emotion": "scared"}
+  ]},
+  {"id": "fashion.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "오늘은, 그럴 기분이 아니야. 미안.", "emotion": "sad"}
+  ]},
+  {"id": "fashion.refuse.working.1", "topic": "refuse.working", "replies": [
+    {"text": "지금 빛이 딱 좋아서 못 가. 조금 있다가.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.refuse.shy.1", "topic": "refuse.shy", "replies": [
+    {"text": "…처음 보는 사람 따라가는 건 좀. 미안.", "emotion": "neutral"},
+    {"text": "조금 더 친해지면… 그때 따라갈게냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.refuse.crowded.1", "kind": "refuse", "topic": "refuse.crowded", "replies": [
+    {"text": "{place}는 사람 너무 많잖아. 숨 막혀.", "emotion": "scared"},
+    {"text": "거긴 북적여서, 사진기만 꼭 안고 있을 것 같아. 조용한 데 가자냥.", "emotion": "sad"}
+  ], "polish": "never"},
+  {"id": "fashion.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}은 지금 같이 못 해. 다음에.", "emotion": "sad"},
+    {"text": "{game} 하자고? 오늘은 사진 고를 게 많아서 미안냥.", "emotion": "sad"}
+  ]},
+  {"id": "fashion.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 할 줄 몰라. 옆에서 찍기만 할게.", "emotion": "neutral"},
+    {"text": "그런 시끄러운 건 좀… 나는 구경할래냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "지금 같이 다니는 중이잖아. 여기서 먼저 헤어지자.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "오늘은 벌써 약속이 꽉 찼어. 다음에.", "emotion": "sad"},
+    {"text": "먼저 약속한 사람들이 있어. 그거 끝나면 같이 가냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 있어…? 가까이 와야 같이 가지.", "emotion": "sad"}
+  ]},
+  {"id": "fashion.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "거긴 처음 들어. 아는 데로 가자.", "emotion": "surprised"},
+    {"text": "그런 곳은 못 봤어. 별이한테 물어볼까냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "나 계속 여기 있었는데?", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 나 다시 찍으러 갈게. 덕분에 좋은 빛 봤어.", "emotion": "happy"},
+    {"text": "여기까지. 고마웠어냥.", "emotion": "neutral"},
+    {"text": "작업실 가서 사진 고를게. 오늘 거 좋을 것 같아.", "emotion": "happy", "when": {"doing": ["rest"]}},
+    {"text": "이제 자러 갈게… 잘 가.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]}
+]

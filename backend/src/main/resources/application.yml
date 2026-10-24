@@ -151,13 +151,13 @@ app:
     bonus-pool: 60
     bonus-cap: 30
     recruit-gap-ms: 180000
-    # 현장 좌표는 프론트 seoulMap.js 의 LANDMARKS 'coopsite' 최종 중심(실제 위치로 옮긴 뒤, landmarkSites.js 광화문광장 옆)과 같아야 한다
+    # 현장 좌표는 프론트 seoulMap.js 의 LANDMARKS 'coopsite' 최종 중심(landmarkSites.js · 시청 정류장 남쪽)과 같아야 한다
     # 납품함 · 조립대 · 자재 자리는 중심 기준이고 넓히지 않는다 (coopsite 크기 배율 1.0)
     sites:
       - id: gwanghwa-site
-        name: 광화문 공사 현장
-        x: -9.0
-        z: 4.0
+        name: 중랑 공사 현장
+        x: 106.0
+        z: -34.0
         zone-radius: 6.0
         bin: { x: 0.0, z: 0.9 }
         slots:
@@ -255,7 +255,7 @@ app:
     # direct: 이 서버 PC 의 Ollama 를 직접 부름 (로컬 개발) · relay: GPU PC 의 npc-relay/relay.py 가 질문을 가져가 답함 (EC2)
     mode: ${NPC_MODE:direct}
     ollama-url: ${NPC_OLLAMA_URL:http://127.0.0.1:11434}
-    model: ${NPC_MODEL:qwen3:8b}
+    model: ${NPC_MODEL:hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M}
     timeout: ${NPC_TIMEOUT:30s}
     chat-limit: ${NPC_CHAT_LIMIT:20}
     chat-window: ${NPC_CHAT_WINDOW:1m}
@@ -266,6 +266,9 @@ app:
     # NPC 와 말로 대화 (npc-voice/server.py: faster-whisper · MeloTTS). 꺼져 있으면 말로 걸기만 503, 목소리는 브라우저 기본 목소리
     url: ${NPC_VOICE_URL:http://127.0.0.1:8790}
     timeout: ${NPC_VOICE_TIMEOUT:20s}
+    # 쉬는 모드 노트 대답의 미리 만든 목소리 폴더 (tools/npc-voice-prebake.py 가 {폴더}/{code}/{변형 id}-{문장 해시}.ogg 로 만든다).
+    # 없거나 파일이 빠지면 브라우저 목소리로 읽는다. 운영은 호스트 폴더를 백엔드 컨테이너에 붙이고 이 값을 그 경로로
+    prebaked: ${NPC_VOICE_PREBAKED_DIR:../npc-voice/prebaked}
 
   analytics:
     # 베타 분석 이벤트 (생성 -> 저장 -> 운전 퍼널). 문제가 생기면 기능은 두고 기록만 끈다.
@@ -281,6 +284,17 @@ app:
     lease-duration: ${WORKER_LEASE_DURATION:5m}
     heartbeat-timeout: ${WORKER_HEARTBEAT_TIMEOUT:2m}
 
+  admin:
+    # 관리자 콘솔 (docs/designs/admin-console.md). 코인 한도는 AdminProperties 기본값
+    gitlab:
+      # 관리자 화면 GitLab 로그인. ID · Secret · Redirect URI 가 모두 있어야 켜진다 (없으면 예전처럼 role=ADMIN 계정)
+      base-url: ${ADMIN_GITLAB_BASE_URL:https://lab.ssafy.com}
+      client-id: ${ADMIN_GITLAB_CLIENT_ID:}
+      client-secret: ${ADMIN_GITLAB_CLIENT_SECRET:}
+      # GitLab 앱에 등록한 값과 같아야 한다. 운영 nginx 가 /api/ 만 넘기므로 /api/ 아래
+      redirect-uri: ${ADMIN_GITLAB_REDIRECT_URI:}
+      # 관리자로 들일 GitLab 아이디 (쉼표)
+      allowed-users: ${ADMIN_GITLAB_USERS:}
   ops:
     # 베타 운영 감시 기준 (8/12, docs/ops/RUNBOOK.md)
     # worker 마지막 활동이 이보다 오래되면 죽은 것으로 본다 (health aiWorker)

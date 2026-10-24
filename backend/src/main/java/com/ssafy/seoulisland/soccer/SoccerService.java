@@ -12,7 +12,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Service
-public class SoccerService {
+public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisconnector {
     record Connection(UUID player,SoccerMatch room,WebSocketSession socket) {}
     final Map<UUID,SoccerMatch> rooms=new ConcurrentHashMap<>();
     final Map<UUID,UUID> membership=new ConcurrentHashMap<>();
@@ -72,4 +72,18 @@ public class SoccerService {
     void send(WebSocketSession s,Object value){try{if(s.isOpen())s.sendMessage(new TextMessage(mapper.writeValueAsString(value)));}catch(Exception e){detach(s.getId());close(s,1011,"연결이 끊겼어요");}}
     static void close(WebSocketSession s,int code,String reason){try{s.close(new CloseStatus(code,reason));}catch(Exception ignored){}}
     static JsonNode cleanLook(JsonNode look){return look!=null&&look.isObject()&&look.toString().length()<12_000?look.deepCopy():null;}
+    /** 이용 정지: 이 회원의 연결을 모두 끊는다 */
+    @Override
+    public int disconnect(UUID playerId, String reason, String message) {
+        int n = 0;
+        for (Connection c : List.copyOf(connections.values())) {
+            if (c.player().equals(playerId)) {
+                connections.remove(c.socket().getId());
+                close(c.socket(), 4403, "banned"); // 닫는 이유는 123바이트 제한이라 짧게
+                n++;
+            }
+        }
+        return n;
+    }
+
 }

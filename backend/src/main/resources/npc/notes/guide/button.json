@@ -1,0 +1,11 @@
+[
+  {"id": "guide.go_back.1", "topic": "go_back", "replies": [
+    {"text": "그럼 저는 안내소로 돌아갈게요! 여행자들이 기다리겠어요.", "emotion": "neutral"},
+    {"text": "있잖아요, 마저 걸으러 갈게요! 또 봐요.", "emotion": "happy"}
+  ]},
+  {"id": "guide.resting.1", "topic": "resting", "replies": [
+    {"text": "앗, 오늘은 다리가 너무 아파서요… 다음에 꼭 같이 가요!", "emotion": "sad"},
+    {"text": "오늘은 안내소를 비우기 어렵겠어요. 다음에 같이 걸어요!", "emotion": "neutral"},
+    {"text": "있잖아요, 오늘은 좀 쉬어야 할 것 같아요. 다음에 지름길로 데려갈게요!", "emotion": "neutral"}
+  ]}
+]

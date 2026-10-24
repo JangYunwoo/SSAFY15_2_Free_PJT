@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
 // 원래 서울섬 말풍선 + 이름표, 미니게임 주민은 마지막에 "할래? / 다음에" 고르기 (퀘스트는 choices 로 문구를 바꿈)
+// 주민이 된 미니게임 주인은 [할래! · 이야기하기 · 다음에] (keys 로 무엇을 골랐는지 알림, 설계 npc-life-companion 8단계)
 // LLM NPC(talk)는 마지막 줄에서 입력칸이 열려 아무 말이나 걸 수 있음 (Enter 보내기 · Esc 닫기)
 // 🎤 를 누르면 말로 걸기 (다시 누르면 보냄) · 🔊 는 NPC 목소리 켜고 끄기
+// LLM NPC 행동은 버튼뿐 (말로는 안 움직임): 대답 위에 뜨는 제안 버튼 + 입력칸 위 늘 있는 버튼 줄 (▸ 는 목록을 펼침)
 export default function Dialog({ engine, dialog }) {
   return (
     <div id="dialog">
@@ -12,7 +14,14 @@ export default function Dialog({ engine, dialog }) {
         <div id="dialogChoice">
           {(dialog.choices || ['할래!', '다음에']).map((t, i) => (
             <button key={t} type="button" className={`choice${dialog.pick === i ? ' on' : ''}`}
-              onMouseEnter={() => engine.pickChoice(i)} onClick={() => engine.choose(i ? 'no' : 'yes')}>{t}</button>
+              onMouseEnter={() => engine.pickChoice(i)} onClick={() => engine.choose(dialog.keys ? dialog.keys[i] : i ? 'no' : 'yes')}>{t}</button>
+          ))}
+        </div>
+      )}
+      {dialog.npc?.suggest.length > 0 && (
+        <div id="dialogChoice" className="trip-choice">
+          {dialog.npc.suggest.map((b) => (
+            <button key={`${b.action}:${b.place || b.game || ''}`} type="button" className="choice" onClick={() => engine.npcButton(b)}>{b.label}</button>
           ))}
         </div>
       )}
@@ -36,6 +45,7 @@ function TalkInput({ engine, dialog }) {
   return (
     <div id="dialogTalk">
       {dialog.heard && <p className="heard"><b>나</b>{dialog.heard}</p>}
+      {dialog.npc && <NpcRow engine={engine} npc={dialog.npc} />}
       <p className="talk-note">{dialog.name.split(' ')[0]}의 대답은 근처 주민에게도 말풍선으로 보여요 (내가 한 말은 안 보여요)</p>
       <div className="chat-input pill">
         <input ref={inputRef} type="text" maxLength={80} autoComplete="off" spellCheck={false} disabled={dialog.thinking || dialog.listening}
@@ -50,5 +60,26 @@ function TalkInput({ engine, dialog }) {
         <button type="button" className="btn green" disabled={dialog.thinking || dialog.listening} onMouseDown={(e) => e.preventDefault()} onClick={send}>말하기</button>
       </div>
     </div>
+  );
+}
+
+// 늘 있는 버튼 줄 (4개) + 펼친 목록 (같이 갈 곳 · 같이 할 놀이 · 고른 곳에 어떻게 갈지)
+function NpcRow({ engine, npc }) {
+  return (
+    <>
+      {npc.list && (
+        <div className="npc-list" role="group" aria-label={npc.open === 'games' ? '같이 할 놀이' : '같이 갈 곳'}>
+          {npc.list.map((b) => (
+            <button key={`${b.action}:${b.place || b.game || ''}`} type="button" className="chip" onMouseDown={(e) => e.preventDefault()} onClick={() => engine.npcButton(b)}>{b.label}</button>
+          ))}
+        </div>
+      )}
+      <div className="npc-row">
+        {npc.row.map((b) => (
+          <button key={b.action} type="button" className={`chip${npc.open === b.action ? ' on' : ''}`} aria-expanded={b.label.endsWith('▸') ? npc.open === b.action : undefined}
+            onMouseDown={(e) => e.preventDefault()} onClick={() => engine.npcButton(b)}>{b.label}</button>
+        ))}
+      </div>
+    </>
   );
 }

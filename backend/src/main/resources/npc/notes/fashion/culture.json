@@ -1,0 +1,54 @@
+[
+  {"id": "fashion.animal.1", "topic": "animal", "replies": [
+    {"text": "좋아. 동물은 사진 찍어도 부끄러워하지 않아서.", "emotion": "happy"},
+    {"text": "카페 앞 화분 옆에 자는 강아지 있어. 몰래 찍었어냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.music.1", "topic": "music", "replies": [
+    {"text": "조용한 노래. 사진 고를 때 틀어 놔.", "emotion": "neutral"},
+    {"text": "레미 노래도 좋아. 본인한텐 비밀이야냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.sing.1", "topic": "sing", "replies": [
+    {"text": "노, 노래는 못 해. 레미한테 부탁해.", "emotion": "surprised"},
+    {"text": "…흥얼거리는 정도만. 그것도 혼자 있을 때.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.food.1", "topic": "food", "replies": [
+    {"text": "생선빵. 카페거리 끝 집 거.", "emotion": "happy"},
+    {"text": "따뜻한 우유. 사진 고를 때 옆에 두고 마셔냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.movie.1", "topic": "movie", "replies": [
+    {"text": "화면 색이 예쁜 영화가 좋아. 이야기는 잘 기억 안 나.", "emotion": "neutral"},
+    {"text": "멈춘 장면 하나하나가 사진 같은 영화 있잖아. 그런 거.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.drama.1", "topic": "drama", "replies": [
+    {"text": "잘 안 봐. 그 시간엔 사진 골라.", "emotion": "neutral"},
+    {"text": "할아버지가 보시는 거 옆에서 가끔 봐냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.sport.1", "topic": "sport", "replies": [
+    {"text": "걷기. 하루 종일 골목 걸어.", "emotion": "neutral"},
+    {"text": "빛 기다리며 쪼그려 앉아 있는 것도 운동이라면 운동이야.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.book.1", "topic": "book", "replies": [
+    {"text": "사진첩. 글보다 그림이 많은 책이 좋아.", "emotion": "neutral"},
+    {"text": "할아버지 공방에 오래된 사진책이 있어. 다 외웠어냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.season.1", "topic": "season", "replies": [
+    {"text": "가을. 빛이 낮게 들어와서 다 금색이 돼.", "emotion": "happy"},
+    {"text": "겨울 아침도 좋아. 빛이 파랗고 맑아냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.joke.1", "topic": "joke", "replies": [
+    {"text": "사진기가 제일 좋아하는 말은 '찰칵'. …안 웃기지?", "emotion": "neutral"},
+    {"text": "농담은 못 해. 탕탕 같은 애가 잘하지.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.game_play.1", "topic": "game_play", "replies": [
+    {"text": "스트리트 스냅 놀이는 해 봤어? 내가 내는 놀이야.", "emotion": "happy"},
+    {"text": "카트 정도는 타. 시끄러운 놀이는 별로야냥.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.photo.1", "topic": "photo", "replies": [
+    {"text": "찍는 건 좋아. 찍히는 건, 좀.", "emotion": "neutral"},
+    {"text": "같이 찍을 거면 해 지기 직전에 찍자. 그때 얼굴 색이 제일 예뻐냥.", "emotion": "happy"}
+  ]},
+  {"id": "fashion.gift.1", "topic": "gift", "replies": [
+    {"text": "괜찮아. 마음만 받을게.", "emotion": "neutral"},
+    {"text": "굳이 고르라면… 예쁜 노을 하나 같이 봐 주는 거.", "emotion": "happy"}
+  ]}
+]

@@ -192,6 +192,7 @@ public class CustomizationService {
     public Object purchase(UUID account,String id,int count,String key) {
         UUID p=player(account); var item=catalog.item(id);
         if(count<1 || count>20) throw new ApiProblem(400,"INVALID_COUNT","구매 수량은 1~20개입니다.");
+        if(item.path("reward").asBoolean(false)) throw new ApiProblem(422,"REWARD_ONLY","보상으로만 받는 아이템이에요.");
         boolean furniture="furniture".equals(item.path("kind").asText());
         if(!furniture && count!=1) throw new ApiProblem(400,"INVALID_COUNT","치장 아이템은 한 개만 소유할 수 있습니다.");
         return once(p,"CUSTOMIZATION_BUY",key,Map.of("itemId",id,"count",count),operation->{

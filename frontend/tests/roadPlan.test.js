@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { SeoulMap, LANDMARKS, T, RC, EX, NX, NZ, HX, HZ, ACTOR, nearLandmark } from '../src/game/seoulMap.js';
 import { isMovingSurface } from '../src/game/mapConst.js';
 import { DIRS, gridPath, isRoadSpeedTile, surfaceKind, findDriveRoute, isDrivableTile } from '../src/game/roadPlan.js';
-import { PORTAL_H, DECK, CLEARANCE, FLAT_XZ, RESERVE_R, railSupports, isSite } from '../src/game/railPlan.js';
+import { DECK, CLEARANCE, railSupports } from '../src/game/railPlan.js';
+import { bridgePierRows } from '../src/game/bridgePiers.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
 import { findWalkingRoute } from '../src/game/navigation.js';
 import { Car, DEFAULT_TEMPLATE, DEFAULT_LOOK } from '../src/game/car.js';
@@ -38,66 +39,19 @@ test('search order is fixed: E W S N SE NE SW NW and ties by tile index', () => 
   }
 });
 
-// 평면 공유: 상판 아래와 지상 이동면의 수직 간격 < 0.35 이면서 XZ 거리 < 1.9 → 포털 밖에서 0칸 (예전 고정 시드: 선로 370칸 중 237칸)
-test('rail never shares ground with roads, paths, plazas, bridges or the expressway', () => {
-  const shared = new Set();
+// 2호선 순환열차: 땅 위 전용 선로 · 도로·길·광장은 고가로 넘음 (예약대·포털 없음) · 지상 이동면과 같은 높이로 만나지 않음
+test('the tram never shares ground with roads, paths or plazas: it rises over them', () => {
+  assert.equal(plan.railReserve.reduce((a, b) => a + b, 0), 0);
+  assert.equal(plan.portalMask.reduce((a, b) => a + b, 0), 0);
+  assert.deepEqual(plan.railCrossings, []);
   for (const s of plan.railSamples) {
-    if (s.h - DECK >= CLEARANCE) continue;
-    const [tx, tz] = map.t(s.x, s.z);
-    for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
-      if (!map.inb(tx + dx, tz + dz)) continue;
-      const k = map.i(tx + dx, tz + dz), c = center(k);
-      if (isMovingSurface(map, k) && Math.hypot(c.x - s.x, c.z - s.z) < FLAT_XZ) shared.add(k);
-    }
-  }
-  assert.equal(shared.size, 0, `${shared.size} tiles share the ground with the rail`);
-  assert.equal(plan.metrics.flatOverlapCount, 0);
-  // 선로가 이동면 칸 위를 지나는 곳(한강 수교의 강변도로·자전거길)은 전부 고가
-  for (const s of plan.railSamples) {
-    const [tx, tz] = map.t(s.x, s.z);
-    if (isMovingSurface(map, map.i(tx, tz))) assert.ok(s.h - DECK >= CLEARANCE, `rail at grade over a surface at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
+    const k = map.i(...map.t(s.x, s.z));
+    if (isMovingSurface(map, k)) assert.ok(s.h - DECK >= CLEARANCE, `tram at ${s.h.toFixed(2)} over a surface at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
   }
 });
 
-test('roads enter the rail reserve only through the registered crossing portals', () => {
-  let inReserve = 0;
-  for (let k = 0; k < NX * map.tile.length / NX; k++) {
-    if (!plan.roadClass[k] || !plan.railReserve[k]) continue;
-    inReserve++;
-    assert.ok(plan.portalMask[k], `road tile in the rail reserve outside a portal at ${center(k).x}, ${center(k).z}`);
-  }
-  assert.ok(inReserve > 0);
-  // 예약대 = 선로 칸에서 체비쇼프 2칸 (랜드마크·공원 부지 칸은 뺌 — 선로는 부지를 안 지나고 도로도 원래 부지를 안 지나감)
-  for (const k of plan.railTiles) for (let dz = -RESERVE_R; dz <= RESERVE_R; dz++) for (let dx = -RESERVE_R; dx <= RESERVE_R; dx++) {
-    const x = (k % NX) + dx, z = Math.floor(k / NX) + dz;
-    if (map.inb(x, z)) assert.equal(plan.railReserve[map.i(x, z)], isSite(map, map.i(x, z)) ? 0 : 1);
-  }
-});
-
-// 철도 교차: 실제 도로가 철도를 건너는 곳 (2차선은 건너지 않음 · 4차선만 포털) — 12곳 이하, 45° 이상
-test('at most 12 grade-separated crossings, all registered, high and square enough', () => {
-  const c = plan.railCrossings;
-  assert.ok(c.length >= 1 && c.length <= 12, `${c.length} crossings`);
-  for (const x of c) {
-    assert.ok(x.angleDeg >= 45, `crossing angle ${x.angleDeg}`);
-    assert.ok(x.railHeight >= 1.4, `rail height ${x.railHeight}`);
-    assert.ok(plan.roadEdges[x.roadEdgeId], 'crossing has no road');
-    assert.ok(plan.railSamples[x.railSample].over, 'crossing sample is not marked as an overpass');
-  }
-  // 선로 아래를 XZ 로 지나는 차도 칸은 전부 어느 포털의 도로 줄에 속함
-  const registered = new Set(c.flatMap((x) => x.line));
-  for (const s of plan.railSamples) {
-    const [tx, tz] = map.t(s.x, s.z), k = map.i(tx, tz);
-    if (plan.roadClass[k]) assert.ok(registered.has(k), `unregistered road crossing at ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`);
-  }
-  // 상판 아래 · 차 꼭대기 사이 여유 0.35 이상 (차 높이 = 기본 차 모양 × ACTOR)
-  const carH = DEFAULT_LOOK.height * ACTOR;
-  assert.ok(PORTAL_H >= Math.max(1.4, carH + 0.75));
-  assert.ok(PORTAL_H - DECK - carH >= CLEARANCE, `clearance ${(PORTAL_H - DECK - carH).toFixed(2)}`);
-});
-
-test('no rail pier or collider stands on a road under the overpass', () => {
-  const { pillars, colliders } = railSupports(plan.railSamples);
+test('no tram bridge pier or collider stands on a road', () => {
+  const { pillars, colliders } = railSupports(plan.railSamples, bridgePierRows(map));
   for (const p of [...pillars, ...colliders]) {
     const [tx, tz] = map.t(p.x, p.z);
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
@@ -112,7 +66,7 @@ test('no rail pier or collider stands on a road under the overpass', () => {
 const TARGET_GAP = 5;      // 출입구·역 출구에서 가장 가까운 차도 칸까지 (칸)
 const CONNECTOR_LIMIT = 35; // 가장 긴 연결로 (칸, 지금 DDP 출입구 34.2 — 공원 부지를 돌아감)
 test('every landmark door and station exit is next to a cement road', () => {
-  const doors = LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).length;
+  const doors = LANDMARKS.filter((L) => !L.island && L.door).length; // 물 위 세빛섬도 보행 다리 끝 강둑 출입구가 있음
   assert.equal(plan.targets.filter((t) => t.type === 'door').length, doors);
   assert.equal(plan.targets.filter((t) => t.type === 'station').length, plan.stationAnchors.length);
   for (const t of plan.targets) assert.ok(t.k >= 0 && t.dist <= TARGET_GAP, `${t.type} ${t.name} is ${t.dist} tiles from a road`);
@@ -132,11 +86,6 @@ test('cars reach every door and station from the spawn along roads', () => {
     const route = findDriveRoute(map, plan, start.k, t.k, { roadsOnly: true });
     assert.ok(route, `no drive route to ${t.type} ${t.name} (${t.x.toFixed(1)}, ${t.z.toFixed(1)})`);
   }
-  // 포털 개구부는 차가 설 수 있고, 예약대 다른 칸은 못 감
-  const p = plan.railCrossings[0];
-  assert.ok(p.line.filter((k) => plan.railReserve[k]).every((k) => isDrivableTile(map, plan, k)));
-  const blocked = [...plan.railTiles].find((k) => !plan.portalMask[k] && map.express[k] === EX.NONE);
-  assert.equal(isDrivableTile(map, plan, blocked), false);
 });
 
 test('a real car body fits on straights, corners, bottlenecks and under every overpass', () => {
@@ -167,7 +116,7 @@ test('every landmark door and station exit is walkable to the spawn', () => {
     return memo.get(key);
   };
   const targets = [
-    ...LANDMARKS.filter((L) => !L.island && !L.inRiver && L.door).map((L) => ({ name: L.id, x: L.x + L.door[0], z: L.z + L.door[1] })),
+    ...LANDMARKS.filter((L) => !L.island && L.door).map((L) => ({ name: L.id, x: L.x + L.door[0], z: L.z + L.door[1] })),
     ...plan.stationAnchors.map((s) => ({ name: `${s.name}역`, x: s.exitX, z: s.exitZ })),
   ];
   for (const t of targets) {

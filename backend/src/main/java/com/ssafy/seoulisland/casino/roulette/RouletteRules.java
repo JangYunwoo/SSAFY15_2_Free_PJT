@@ -4,7 +4,7 @@ package com.ssafy.seoulisland.casino.roulette;
 public final class RouletteRules {
     public static final long WAGER = 100;
     public static final long MIN_WAGER = 1;
-    public static final long MAX_WAGER = 10_000;
+    public static final long MAX_SAFE_WAGER = Long.MAX_VALUE / 20;
     public static final int SEGMENTS = 30;
     public static final int TOTAL_WEIGHT = 1000;
     private static final int[] OUTCOMES = {0, 1, 3, 5, 10, 20};
@@ -21,7 +21,7 @@ public final class RouletteRules {
     private RouletteRules() {}
 
     public static boolean validWager(Long wager) {
-        return wager != null && wager >= MIN_WAGER && wager <= MAX_WAGER;
+        return wager != null && wager >= MIN_WAGER && wager <= MAX_SAFE_WAGER;
     }
 
     public static int multiplier(int segment) {

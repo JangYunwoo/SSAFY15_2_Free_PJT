@@ -26,7 +26,8 @@ public class ItemCatalog {
 
     public static final List<String> WEAR_SLOTS = List.of("top", "bottom", "hat", "acc");
 
-    public record Item(String id, String kind, String name, int price, double width, double depth) {
+    /** reward = 레이싱 리그 보상 같은 받기 전용 물건 (상점에서 팔지 않음) */
+    public record Item(String id, String kind, String name, int price, double width, double depth, boolean reward) {
         public boolean furnitureKind() {
             return "furniture".equals(kind);
         }
@@ -50,7 +51,7 @@ public class ItemCatalog {
             JsonNode size = n.path("size");
             Item item = new Item(n.path("id").asString(), n.path("kind").asString(), n.path("name").asString(), n.path("price").asInt(),
                     size.isArray() && size.size() == 2 ? size.get(0).asDouble() : 0,
-                    size.isArray() && size.size() == 2 ? size.get(1).asDouble() : 0);
+                    size.isArray() && size.size() == 2 ? size.get(1).asDouble() : 0, n.path("reward").asBoolean(false));
             items.put(item.id(), item);
         }
         root.path("services").properties().forEach(e -> services.put(e.getKey(), e.getValue().path("price").asInt()));

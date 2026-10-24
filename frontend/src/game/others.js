@@ -7,6 +7,7 @@
 //  - 주민의 차(서버가 확인한 AI 차 또는 기본 차)도 같은 식으로 따라감. 주인이 가게에 들어가도 세워 둔 차는 섬에 보임
 //    주민이 나가면(leave · 연결 끊김 · 다시 접속) 차도 같이 지움 → 유령 차가 남지 않음
 //  - 주민이 그린 탈것을 소환 중이면(dv) 그 몸통으로 그림 (RemoteCar.setDrawn)
+//  - 친구 차에 동승 중인 주민(on = 운전자 id)은 숨기고, 운전자 이름표를 "🚗 운전자 · 동승자" 로 합침 (rideAlong.js)
 //  - 로그인 주민은 vk(보이스 identity = player:<uuid>)를 가짐. 접속마다 바뀌는 id 와 달리 다시 접속해도 같음
 // ============================================================
 import * as THREE from 'three';
@@ -17,6 +18,7 @@ import { U } from './toon.js';
 import { ui } from './ui.js';
 import { ModelCache, RemoteCar, lerpCar } from './remoteCars.js';
 import { isRace, sameRaceSpace } from './raceSpace.js';
+import { racingTitleOf } from './racingTitles.js';
 
 const DELAY = 150;          // ms: 이만큼 지난 위치를 보여 줌
 const SNAP = 12;            // 한 번에 이만큼 넘게 움직이면 순간이동(택시·지하철)으로 보고 바로 옮김
@@ -142,6 +144,7 @@ export class Others {
     if (r.buf.length > 24) r.buf.splice(0, r.buf.length - 24);
     if (p.a) r.anim = p.a;
     if (p.pl) r.place = p.pl;
+    if ('on' in p) r.on = p.on ?? null;
   }
 
   sample(r, now) {
@@ -163,22 +166,29 @@ export class Others {
     const now = performance.now();
     this.layer?.classList.toggle('hidden', !show);
     camera.updateMatrixWorld();
+    const riders = new Map(); // 운전자 id → 동승자 이름
+    for (const r of this.list.values()) if (r.on) riders.set(r.on, r.name);
     for (const r of this.list.values()) {
       const s = this.sample(r, now), root = r.av.root;
+      r.carNow = s?.c ?? null;
       if (root.parent !== scene) scene.add(root);
       root.scale.setScalar(space ? 1 : ACTOR);
       const onIsland = space ? r.place === `space:${space}` : sameRaceSpace(me?.place, r.place) ?? SEEN_ON_ISLAND.has(r.place);
       if (s) root.position.set(s.x, s.y, s.z);
       const far = !me || Math.hypot(root.position.x - me.x, root.position.z - me.z) > HIDE_FAR;
       root.visible = show && onIsland && !!s && !far;
-      r.av.setRiderHidden(!!s?.c?.d);   // 차를 타고 가는 중(car.d)이면 차만 보이게 · 내리면(d=false · car=null) 바로 다시
+      r.av.setRiderHidden(!!s?.c?.d || !!r.on);   // 차를 타고 가는 중(car.d) · 동승 중(on)이면 차만 보이게 · 내리면 바로 다시
       if (root.visible) {
         const moving = r.anim === 'walk' || r.anim === 'run';
         r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, fidget: true });
       }
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !space && (sameRaceSpace(me?.place, r.place) ?? !isRace(r.place)), s?.c, me);
-      this.placeTag(r.tag, root.position, camera, root.visible, now, me, !!space);
+      const title = racingTitleOf(r.member); // 레이싱 리그 칭호 (시즌 챔피언 · 오늘의 서킷 왕)
+      const label = (title ? `${title} · ` : '') + (riders.has(r.id) ? `🚗 ${r.name} · ${riders.get(r.id)}` : r.name);
+      if (r.tag.label.textContent !== label) r.tag.label.textContent = label;
+      // 다른 주민 차에 탄 동승자는 운전자 이름표에 합쳐 보여 줌 (내 차에 탔으면 그대로 따로)
+      this.placeTag(r.tag, root.position, camera, root.visible && !(r.on && this.list.has(r.on)), now, me, !!space);
     }
     if (this.me.tag) this.placeTag(this.me.tag, me, camera, show && meVisible, now, me, !!space);
     for (const n of this.npcTags.values()) this.placeTag(n.tag, n.pos(), camera, show && !space, now, me);
@@ -201,6 +211,13 @@ export class Others {
     const car = r.car;
     car.root.visible = !!(show && c && me && Math.hypot(c.x - me.x, c.z - me.z) <= HIDE_FAR);
     if (car.root.visible) car.place(c.x, this.world.groundY(c.x, c.z), c.z, c.h);
+  }
+
+  // 같이 타기 (rideAlong.js): 지금 보이는 차 자리 { x, z, h } · 타기 후보 목록
+  carOf(id) { return this.list.get(id)?.carNow ?? null; }
+  rideCandidates() {
+    const taken = new Set([...this.list.values()].map((r) => r.on).filter(Boolean));
+    return [...this.list.values()].map((r) => ({ id: r.id, name: r.name, member: r.member, place: r.place, car: r.carNow, hasRider: taken.has(r.id) || !!r.on }));
   }
 
   // 장소 라벨의 "근처 주민 수" — 섬에 보이는 주민만

@@ -1,0 +1,32 @@
+{
+  "course": { "length": 220, "halfWidth": 7, "boatMargin": 0.75 },
+  "speed": 1.1,
+  "userPower": 1.25,
+  "botPower": 0.9,
+  "maxSpeed": 9.5,
+  "kick": 1.2,
+  "kickOver": 1.0,
+  "drag": 0.75,
+  "finishedDrag": 1.6,
+  "accel": 9.8,
+  "tapWindow": 1.0,
+  "tapGrace": 1.3,
+  "tapCurve": [[0, 0], [1, 2.0], [2, 3.8], [3, 5.3], [4, 6.75], [5, 7.3], [6, 7.7], [7, 8.1], [8, 8.7], [10, 9.5]],
+  "steer": { "base": 2.6, "perSpeed": 0.25 },
+  "bot": {
+    "skillBase": 6.2, "skillRange": 1.4, "strongestBonus": 0.4, "wobble": 0.6, "wobbleRate": 0.7,
+    "aheadGap": -12, "aheadMul": 0.9, "behindGap": 10, "behindMul": 1.12, "sprintMul": 1.03, "missBuoy": 0.2
+  },
+  "items": {
+    "start": -14, "endMargin": 6, "gapMin": 5, "gapRange": 4, "xMargin": 1.2,
+    "obstacleChance": 0.62, "logChance": 0.4, "buoyRadius": 0.8, "boostRadius": 1.0, "hitDepth": 1.2, "hitPad": 0.5
+  },
+  "bump": { "speedMul": 0.6, "seconds": 0.6, "push": 0.6 },
+  "boost": { "seconds": 0.7, "extra": 2.5, "accel": 9 },
+  "duration": 70,
+  "countdown": 3,
+  "maxBoats": 6,
+  "maxTapsPerSecond": 12,
+  "room": { "fillSeconds": 30, "fullSeconds": 5, "reconnectSeconds": 20, "waitingLeaveSeconds": 30, "maxRooms": 40 },
+  "rewards": { "coins": [60, 40, 20], "minHumans": 2 }
+}

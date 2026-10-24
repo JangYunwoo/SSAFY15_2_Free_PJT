@@ -44,11 +44,13 @@ public class CustomizationFileService {
     private final StorageProperties storageProperties;
     private final GenerationProperties generation;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final ChassisFit chassisFit;
 
     public CustomizationFileService(JdbcClient db, CustomizationStore store, CustomizationContract contract,
             ObjectStorage storage, StorageProperties storageProperties, GenerationProperties generation,
-            org.springframework.context.ApplicationEventPublisher events) {
+            org.springframework.context.ApplicationEventPublisher events, ChassisFit chassisFit) {
         this.db = db;
+        this.chassisFit = chassisFit;
         this.events = events;
         this.store = store;
         this.contract = contract;
@@ -224,6 +226,11 @@ public class CustomizationFileService {
             throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "bodyClass 는 OPEN · KEI · SEDAN · SUV · SPORTS 입니다.",
                     "field", "bodyClass");
         }
+        String realModel = request.realModel();
+        if (realModel != null && !(chassisFit.knownModel(realModel) && bodyClass.equals(chassisFit.modelClass(realModel)))) {
+            throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "realModel 은 그 차종의 실제 차 모델 열쇠여야 합니다.",
+                    "field", "realModel");
+        }
         String claimed = request.rawRgbaSha256().trim().toLowerCase(Locale.ROOT);
         if (!claimed.matches("[0-9a-f]{64}")) {
             throw ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, "rawRgbaSha256 은 SHA-256 hex 입니다.",
@@ -278,9 +285,9 @@ public class CustomizationFileService {
         insertServerFile(fileId, playerId, "CUSTOMIZATION_PREVIEW", key, body, width, height, null);
         db.sql("""
                 INSERT INTO vehicle_customization_artifacts (customization_id, side, template_version,
-                                                             customization_version, raw_rgba_sha256, file_id, body_class)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """).params(preset.id(), side, preset.templateVersion(), preset.version(), actual, fileId, bodyClass)
+                                                             customization_version, raw_rgba_sha256, file_id, body_class, real_model)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """).params(preset.id(), side, preset.templateVersion(), preset.version(), actual, fileId, bodyClass, realModel)
                 .update();
         storage.write(key, body, "image/png");
         if (preset.id().equals(vehicle.activeCustomizationId())) {

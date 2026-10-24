@@ -46,11 +46,20 @@ final class Resident {
     double carHeading;
     boolean carDriving;
 
+    /** 같이 타기: 내가 동승 중이면 그 운전자 (위치는 서버가 운전자 차 자리로 정함) */
+    Resident seatOf;
+    /** 같이 타기: 내 차 조수석에 탄 주민 */
+    Resident rider;
+
     /** 위치가 바뀌어서 다음 틱에 다른 사람들에게 보내야 함 */
     volatile boolean dirty;
     volatile long lastSeen = System.currentTimeMillis();
     long lastChat;
     long lastEmote;
+    /** 손님 브라우저가 처음 만든 무작위 키 (통계용 · IP 와 무관). 회원이면 null */
+    java.util.UUID guestKey;
+    /** 섬에서 나간 이유 (통계): CLOSE · TIMEOUT · KICK */
+    String endReason = "CLOSE";
 
     Resident(String id, WebSocketSession session, PlayerPrincipal member) {
         this.id = id;
@@ -81,6 +90,7 @@ final class Resident {
         p.put("a", anim);
         p.put("pl", place);
         p.put("car", carOn ? car() : null);
+        p.put("on", seatOf == null ? null : seatOf.id); // 동승 중이면 운전자 id (보는 쪽은 그 차에 붙여 그림)
         return p;
     }
 

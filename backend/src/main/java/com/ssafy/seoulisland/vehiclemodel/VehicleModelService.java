@@ -183,12 +183,13 @@ public class VehicleModelService {
         Model m = find(code == null ? STARTER : code)
                 .orElseThrow(() -> new ApiProblem(404, "VEHICLE_MODEL_NOT_FOUND", "없는 모델이에요."));
         if (!owns(player, m.code())) throw new ApiProblem(403, "VEHICLE_MODEL_NOT_OWNED", "먼저 상점에서 이 모델을 사 주세요.");
-        // 절차형 차의 장착 꾸미기 스티커가 새 차종 옆면에 맞아야 한다 (창 · 바퀴 · 범퍼에 가리면 409 + 이유)
+        // 절차형 차의 장착 꾸미기 스티커가 새 차종 · 실제 차 모델 옆면에 맞아야 한다 (창 · 바퀴 · 범퍼에 가리면 409 + 이유)
         db.sql("""
             SELECT c.data_json::text FROM vehicle_instances vi JOIN vehicle_customizations c ON c.id = vi.active_customization_id
             WHERE vi.owned_asset_id = ? AND vi.appearance_kind = 'PROCEDURAL'
             """).param(vehicleAssetId).query(String.class).optional().ifPresent(text -> {
-                ChassisFit.Fit fit = chassis.check(json.readTree(text), m.bodyClass());
+                Object real = m.appearance() == null ? null : m.appearance().get("realModel");
+                ChassisFit.Fit fit = chassis.check(json.readTree(text), m.bodyClass(), real instanceof String s ? s : null);
                 if (!fit.ok()) {
                     ChassisFit.Problem p = fit.problems().get(0);
                     throw new ApiProblem(409, "CHASSIS_INCOMPATIBLE", CustomizationChassisGuard.message(fit),

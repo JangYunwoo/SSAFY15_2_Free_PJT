@@ -237,7 +237,7 @@ public class CustomizationService {
             }
             UUID activeId = vehicle.activeCustomizationId();
             if (Boolean.TRUE.equals(request.activate())) {
-                chassis.require(validated.data(), chassis.bodyClassOf(vehicle.id())); // 지금 차종에 안 맞으면 409 (저장 전 롤백)
+                chassis.require(validated.data(), chassis.targetOf(vehicle.id())); // 지금 차종에 안 맞으면 409 (저장 전 롤백)
                 store.setActive(vehicle.id(), presetId);
                 activeId = presetId;
                 events.publishEvent(new CustomizationChanged(vehicle.id()));
@@ -280,7 +280,7 @@ public class CustomizationService {
             store.replaceDecalRefs(preset.id(), playerId, validated.uploadFileIds());
             if (preset.id().equals(vehicle.activeCustomizationId())) {
                 // 장착 중인 꾸미기를 고치면 지금 차종에 맞아야 한다 (안 맞으면 저장하지 않음)
-                chassis.require(data, chassis.bodyClassOf(vehicle.id()));
+                chassis.require(data, chassis.targetOf(vehicle.id()));
             }
         }
         store.updatePreset(preset.id(), name, data);
@@ -397,7 +397,7 @@ public class CustomizationService {
             store.setLicense(presetId, licenseId);
             UUID activeId = vehicle.activeCustomizationId();
             if (Boolean.TRUE.equals(request.activate())) {
-                chassis.require(validated.data(), chassis.bodyClassOf(vehicle.id()));
+                chassis.require(validated.data(), chassis.targetOf(vehicle.id()));
                 store.setActive(vehicle.id(), presetId);
                 activeId = presetId;
                 events.publishEvent(new CustomizationChanged(vehicle.id()));
@@ -427,7 +427,7 @@ public class CustomizationService {
             throw ApiV1Exception.detailed(ErrorCode.INCOMPATIBLE_TEMPLATE, "이 차의 템플릿과 맞지 않습니다.",
                     "templateCode", preset.templateCode(), "templateVersion", preset.templateVersion());
         }
-        chassis.require(preset.data(), chassis.bodyClassOf(vehicle.id()));
+        chassis.require(preset.data(), chassis.targetOf(vehicle.id()));
         store.setActive(vehicle.id(), preset.id());
         events.publishEvent(new CustomizationChanged(vehicle.id()));
         return new ActivateResponse(vehicle.id(), preset.id(), preset.version(), Instant.now());

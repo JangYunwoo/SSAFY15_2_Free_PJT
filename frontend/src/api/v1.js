@@ -17,7 +17,7 @@ export function expireSession() { invalidateSession(); expired?.(); }
 export const newKey = () => randomId(); // IP 로 접속한 http 에서도 됨 (secureCrypto)
 const AUTH_PATHS = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/csrf', '/me'];
 const needsCsrf = (method, path) => !['GET', 'HEAD'].includes(method)
-  && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|survival(?:\/|$)|soccer(?:\/|$)|reports(?:\?|$)|me\/design-applications(?:\/|$)|admin\/(design-versions|players|race-seasons)(?:\/|$)|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/build(?:\/|$))/.test(path);
+  && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|survival(?:\/|$)|soccer(?:\/|$)|duckboat(?:\/|$)|racing\/|reports(?:\?|$)|me\/design-applications(?:\/|$)|admin\/|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/build(?:\/|$))/.test(path);
 
 async function request(method, path, body, key, timeout, token, options = {}) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeout);
@@ -32,6 +32,7 @@ async function request(method, path, body, key, timeout, token, options = {}) {
     let data = null;
     try { data = text ? JSON.parse(text) : null; }
     catch { if (res.ok) throw new V1Error(0, 'INVALID_RESPONSE', '서버가 올바른 응답을 보내지 않았어요. 다시 연결해 주세요.'); }
+    if (res.status === 503 && data?.code === 'MAINTENANCE') globalThis.dispatchEvent?.(new Event('seoulisland:maintenance'));
     if (!res.ok) throw new V1Error(res.status, data?.code || (res.status >= 500 ? 'NETWORK' : 'ERROR'), data?.message || `서버 오류 (${res.status})`, data?.details);
     return options.withHeaders ? { data, etag: res.headers.get('ETag') } : data;
   } catch (e) {
@@ -68,6 +69,7 @@ export async function call(method, path, body, key, timeout = 5000, options = {}
       if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
       if (attempt === 0 && needsCsrf(method, path) && e.status === 403 && ['NOT_OWNER', 'CSRF_OR_ACCESS_DENIED'].includes(e.code)) { csrf = null; continue; }
       if (e.code === 'SESSION_CHANGED' || e.status === 401 && !AUTH_PATHS.includes(path)) expireSession();
+      else if (e.code === 'ACCOUNT_BANNED' && !AUTH_PATHS.includes(path)) expireSession(); // 이용 정지: 서버가 세션을 끝냄
       throw e;
     }
   }

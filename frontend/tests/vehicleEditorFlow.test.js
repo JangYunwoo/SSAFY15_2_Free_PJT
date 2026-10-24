@@ -111,7 +111,7 @@ test('the editor "driving look" and the car on the island are built by the same 
       vehicleTemplate: { model: { bodyClass: cls, grade: { code: 'RARE' } } },
     }, { templateLoader: template });
     const a = await texHashes(preview.userData.lookBody), b = await texHashes(island);
-    assert.equal(Object.keys(a).length, 2, cls);
+    assert.equal(Object.keys(a).length, cls === 'OPEN' ? 0 : 2, cls); // 기본 카트는 색만
     assert.deepEqual(a, b, `${cls} editor ≠ island`);
     // 차체 · 칠 색도 같음
     const paint = (root) => collect(root).filter((o) => o.userData.meshTag === 'body').map((o) => o.material.color.getHexString()).sort().join();

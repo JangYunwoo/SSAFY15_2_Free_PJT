@@ -1,0 +1,9 @@
+[
+  {"id": "claw.fallback.1", "topic": "fallback", "replies": [
+    {"text": "응? 공책 보느라 못 들었어, 다시 말해 줄래?", "emotion": "neutral"},
+    {"text": "그건 내 이론 밖의 얘기네. 다르게 말해 봐냥.", "emotion": "neutral"},
+    {"text": "기계 소리 때문에 잘 못 들었어. 한 번만 더.", "emotion": "neutral", "when": {"slot": ["claw"]}},
+    {"text": "으음… 잠결이라 못 들었어, 뭐라고?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "골목이 시끄러워서 놓쳤다. 다시 말해 줘.", "emotion": "neutral", "when": {"slot": ["wander"]}}
+  ]}
+]

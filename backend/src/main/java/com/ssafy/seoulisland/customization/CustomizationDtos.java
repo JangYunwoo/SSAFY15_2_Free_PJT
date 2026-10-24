@@ -112,8 +112,11 @@ public final class CustomizationDtos {
     public record ActivateResponse(UUID vehicleAssetId, UUID customizationId, long version, Instant updatedAt) {
     }
 
-    /** bodyClass 가 없으면 OPEN (예전 클라이언트) */
-    public record ArtifactRequest(Long version, UUID fileId, String rawRgbaSha256, String bodyClass) {
+    /**
+     * bodyClass 가 없으면 OPEN (예전 클라이언트). realModel: 어느 실제 차 모델 옆면 마스크로 합성했는가
+     * (chassis-sides.v2.json models 열쇠 · 없으면 차종 박스 영역으로 합성한 것)
+     */
+    public record ArtifactRequest(Long version, UUID fileId, String rawRgbaSha256, String bodyClass, String realModel) {
     }
 
     public record ArtifactResponse(String side, String rawRgbaSha256, String url) {
