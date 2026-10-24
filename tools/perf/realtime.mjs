@@ -319,6 +319,7 @@ export async function runRealtime(args) {
       closed: await closedByReason(),
       sendLimit: (await metric('ws.send.limit', { game: 'island' }))?.COUNT ?? 0,
       sendFailed: (await metric('ws.send.failed', { game: 'island' }))?.COUNT ?? 0,
+      resumed: (await metric('island.resume', { game: 'island' }))?.COUNT ?? 0, // S1: 유예 안에 같은 번호로 다시 붙음
       gcPause: await metric('jvm.gc.pause'),
     };
   }
@@ -412,6 +413,7 @@ export async function runRealtime(args) {
       serverClosed: diff(before.closed, after.closed),
       sendLimit: after.sendLimit - before.sendLimit,
       sendFailed: after.sendFailed - before.sendFailed,
+      resumed: after.resumed - before.resumed,
     },
     clients: {
       wsOpened: c.wsOpened, wsFailed: c.wsFailed, signupFail: c.signupFail, closedByServer: c.closedByServer, closeCodes: c.closeCodes,

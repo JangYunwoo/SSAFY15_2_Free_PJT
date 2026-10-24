@@ -51,6 +51,7 @@ class SessionRecorderTest {
     void close() throws Exception {
         for (WebSocketSession s : sockets) {
             if (s.isOpen()) {
+                s.sendMessage(new TextMessage("{\"t\":\"bye\"}")); // 직접 나감: 퇴장 유예 없이
                 s.close();
             }
         }

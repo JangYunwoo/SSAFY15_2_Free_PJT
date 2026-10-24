@@ -52,8 +52,10 @@ spring:
     scheduling:
       # @Scheduled 는 기본 스레드 1개를 나눠 쓴다. 섬 0.1초 틱이 정리·회수 작업(스토리지 호출)
       # 뒤에 줄을 서면 그동안 모든 사람의 위치가 멈춘다. 틱이 밀리지 않게 넉넉히 둔다 (9/12).
+      # 게임 tick 수(섬 · 카트 · 축구 · 서바이벌 · 오리배 · 레이싱 · 협동 · 포커/룰렛 = 8) + 2 (S1, 설계 B-5).
+      # 섬 tick 은 소켓에 쓰지 않는다 (IslandOutbox 가 접속마다 따로 보냄)
       pool:
-        size: ${SCHEDULING_POOL_SIZE:4}
+        size: ${SCHEDULING_POOL_SIZE:10}
       shutdown:
         await-termination: true
         await-termination-period: ${SHUTDOWN_TIMEOUT:30s}
@@ -115,6 +117,17 @@ app:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   island:
     max-players: ${ISLAND_MAX_PLAYERS:50}
+    # 접속 안정 (서버 다듬기 S1, docs/designs/server-scale-and-admin.md A장)
+    # 소켓이 끊겨도 이만큼은 자리에 남긴다. 그 안에 다시 붙으면 같은 번호 · 입장/퇴장 알림 없음
+    leave-grace: ${ISLAND_LEAVE_GRACE:20s}
+    # 탭을 숨긴 채(자리 비움 💤) 이만큼 지나면 조용히 정리
+    away-cleanup: ${ISLAND_AWAY_CLEANUP:10m}
+    # 서버 WS ping 간격 · 메시지도 pong 도 없으면 소켓을 닫는 시간 (닫아도 위 유예 뒤에 퇴장)
+    ping-interval: ${ISLAND_PING_INTERVAL:15s}
+    timeout: ${ISLAND_TIMEOUT:45s}
+    # 공개 번호 · 손님 resumeToken 서명 비밀. blue/green 두 프로세스가 같은 값이어야 배포 뒤에도 같은 번호.
+    # 비어 있으면 프로세스마다 무작위 (경고 로그). 로컬 프로필은 개발용 기본값이 있다 (application-local.properties)
+    resume-secret: ${ISLAND_RESUME_SECRET:}
   # 서울섬 은행 로또. 기본은 매일 21:00(서울) 추첨. 개발 중 빨리 보려면 LOTTERY_ROUND_MINUTES=5 처럼 줄인다
   lottery:
     draw-time: ${LOTTERY_DRAW_TIME:21:00}

@@ -98,6 +98,7 @@ import { walkSlopeFactor } from './terrainHeight.js';
 import { upscaleMinimap } from './minimapUpscale.js';
 import { layoutMinimapLabels } from './minimapLabels.js';
 import { stickKeys } from './joystick.js';
+import { PeopleToasts } from './peopleToasts.js';
 
 export { WALK_SPEED } from './movementSpeed.js';
 const CAB_MIN_FARE = 5;
@@ -381,6 +382,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const others = new Others(world, tags, { where });
   const placeLabels = new PlaceLabels(world, tags);
   let sharedVehicle = null; // 다른 주민에게 보여 줄 내 AI 차 id (그린 차·기본 차면 null) · 서버가 다시 확인함
+  const peopleToasts = new PeopleToasts(toast); // 입장 · 퇴장 알림: 3초 안에 여럿이면 "○○님 외 N명" (S1, 설계 A-4)
   const net = new IslandNet({
     hello: () => ({ playerId: save.online ? S.playerId : null, name: S.name, look: S.look, ...myPose(), vehicle: sharedVehicle }),
     pose: () => (mode === 'make' ? null : myPose()),
@@ -395,8 +397,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           if (net.online) toast(n ? `서울섬에 주민 ${n}명이 같이 있어요! Enter로 인사해 보세요` : '지금은 혼자예요. 친구가 들어오면 여기서 같이 놀 수 있어요');
         }, 2800);
       },
-      join: (p) => { others.add(p); toast(`${p.name}님이 서울섬에 놀러 왔어요`); },
-      leave: (id) => { const r = others.list.get(id); others.remove(id); if (r) toast(`${r.name}님이 집에 갔어요`); },
+      // quiet: 배포 전환 뒤 다시 붙음 · 자리 비움 정리 → 목록만 바꾸고 알림 없음 (잠깐 끊김은 서버가 아예 안 보냄)
+      join: (p, quiet) => { const known = others.list.has(p.id); others.add(p); if (!quiet && !known) peopleToasts.join(p.name); },
+      leave: (id, quiet) => { const r = others.list.get(id); others.remove(id); if (r && !quiet) peopleToasts.leave(r.name); },
+      away: (id, on) => others.away(id, on), // 💤
       state: (ps) => others.state(ps),
       look: (id, look) => others.look(id, look),
       vehicle: (id, v) => others.vehicle(id, v),

@@ -209,7 +209,7 @@ class PropertyPostgresTest {
             }
             throw new AssertionError("missing socket event: "+type);
         }
-        public void close() { socket.abort(); }
+        public void close() { try { socket.sendText("{\"t\":\"bye\"}",true).join(); } catch (RuntimeException ignored) { } socket.abort(); }
     }
 
     @Test void home_socket_uses_authorized_space_and_keeps_home_chat_out_of_world() throws Exception {

@@ -31,6 +31,7 @@ import io.micrometer.core.instrument.Timer;
  *   <li>{@code ws.send.limit{game}} — 보내기 한도(2초 · 버퍼)를 넘은 세션 수. 이 세션은 닫히지 않고 그 뒤로 아무것도 못 받는다</li>
  *   <li>{@code ws.send.failed{game}} — 보내기 예외 수 (한도 초과 제외)</li>
  *   <li>{@code ws.sent.bytes{game}} · {@code ws.sent.messages{game}} — 소켓에 넘긴 바이트 · 메시지 수. 초당 값은 두 번 읽어 뺀다</li>
+ *   <li>{@code island.resume{game}} · {@code island.away{game}} — 유예 안에 다시 붙은 수 · 자리 비움 수 (S1)</li>
  * </ul>
  *
  * <p>비용: tick 한 번에 nanoTime 두 번 + Timer 기록 두 번. 보내기 한 번에 카운터 두 번.
@@ -47,6 +48,10 @@ public class RealtimeMeters {
     public static final String WS_SEND_FAILED = "ws.send.failed";
     public static final String WS_SENT_BYTES = "ws.sent.bytes";
     public static final String WS_SENT_MESSAGES = "ws.sent.messages";
+    /** 퇴장 유예 안에 같은 공개 번호로 이어 붙은 수 (S1, 설계 A-8) */
+    public static final String RESUMED = "island.resume";
+    /** 자리 비움(탭 숨김)으로 바뀐 수 (S1) */
+    public static final String AWAY = "island.away";
 
     private final MeterRegistry meters;
     private final Map<String, AtomicInteger> open = new ConcurrentHashMap<>();
@@ -179,6 +184,18 @@ public class RealtimeMeters {
         public void sendFailed() {
             if (failed != null) {
                 failed.increment();
+            }
+        }
+
+        public void resumed() {
+            if (meters != null) {
+                meters.counter(RESUMED, "game", game).increment();
+            }
+        }
+
+        public void away() {
+            if (meters != null) {
+                meters.counter(AWAY, "game", game).increment();
             }
         }
 

@@ -2,6 +2,8 @@ package com.ssafy.seoulisland.island;
 
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.adapter.NativeWebSocketSession;
+import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
@@ -14,6 +16,9 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class IslandSocketHandler extends TextWebSocketHandler {
 
+    static final String BLOCKING_SEND_TIMEOUT = "org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT";
+    static final long SEND_TIMEOUT_MS = 10_000L;
+
     private final Island island;
     private final JsonMapper mapper;
 
@@ -25,7 +30,20 @@ public class IslandSocketHandler extends TextWebSocketHandler {
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         session.setTextMessageSizeLimit(8 * 1024);
+        // 보내기 작업(IslandOutbox)이 막힌 소켓에 기다리는 최대 시간 (Tomcat 기본 20초). 넘으면 그 접속만 닫고 퇴장 유예로
+        if (session instanceof NativeWebSocketSession nat) {
+            jakarta.websocket.Session ws = nat.getNativeSession(jakarta.websocket.Session.class);
+            if (ws != null) {
+                ws.getUserProperties().put(BLOCKING_SEND_TIMEOUT, SEND_TIMEOUT_MS);
+            }
+        }
         island.connect(session);
+    }
+
+    /** WS pong: 브라우저가 서버 ping 에 자동으로 답함 → 살아 있음 (탭 타이머와 무관, 설계 A-1) */
+    @Override
+    protected void handlePongMessage(WebSocketSession session, PongMessage message) {
+        island.pong(session.getId());
     }
 
     @Override
