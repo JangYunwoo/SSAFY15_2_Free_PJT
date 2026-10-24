@@ -58,9 +58,9 @@ function fallbackPaint(color) {
 }
 
 /** model 조립 (메시 + 텍스처). 겉모습은 look(꾸미기 문서) 하나로: 꾸미기는 applyLook 으로 텍스처·재질만 바꾼다
- *  view 'front' = 부풀린 몸 + 받침 (2판), 그 밖 = 1판 압출 */
-export function assemble({ parts, aspect, paint, source, reason = null, view = 'side', puff = 'normal' }) {
-  if (view === 'front') return assembleInflate({ parts, aspect, paint, source, reason, puff });
+ *  kind 'inflate' = 부풀린 몸 (2판 · 앞모습은 받침 위), 'extrude' = 1판 압출 (저장된 v1 · 기본 3D 실루엣 폴백) */
+export function assemble({ parts, aspect, paint, source, reason = null, kind = 'extrude', view = 'side', puff = 'normal' }) {
+  if (kind === 'inflate') return assembleInflate({ parts, aspect, paint, source, reason, view: view === 'front' ? 'front' : 'side', puff });
   const look = defaultLook(paint);
   const texture = makeTexture(composeLook(paint, look), paint.width, paint.height);
   const { mesh, length, height, width } = bodyMesh(parts, aspect, texture, edgeColor(paint, look));
@@ -74,11 +74,11 @@ export function assemble({ parts, aspect, paint, source, reason = null, view = '
   return model;
 }
 
-function assembleInflate({ parts, aspect, paint, source, reason, puff }) {
+function assembleInflate({ parts, aspect, paint, source, reason, view, puff }) {
   const look = defaultLook(paint);
   const texture = makeTexture(composeLook(paint, look), paint.width, paint.height);
   let body;
-  try { body = inflateBody(parts, aspect, paint, texture, { puff }); }
+  try { body = inflateBody(parts, aspect, paint, texture, { puff, view }); }
   catch (e) { texture.dispose(); throw e; }
   const { mesh, backTexture, back, size } = body;
   if (![size.length, size.height, size.width].every((v) => Number.isFinite(v) && v > 0.05)) {
@@ -87,8 +87,8 @@ function assembleInflate({ parts, aspect, paint, source, reason, puff }) {
   }
   const baseRegion = mainBackRegion(back.labels, paint.regions.length);
   const model = {
-    version: INFLATE_VERSION, kind: 'inflate', view: 'front', puff, source, reason, fallback: false, parts, aspect, paint, back, baseRegion,
-    look, initialLook: look, texture, backTexture, mesh, base: makeBase(), bodySize: { width: size.width, height: size.height }, size,
+    version: INFLATE_VERSION, kind: 'inflate', view, puff, source, reason, fallback: false, parts, aspect, paint, back, baseRegion,
+    look, initialLook: look, texture, backTexture, mesh, base: view === 'front' ? makeBase() : null, size,
   };
   applyLook(model, look);
   return model;
@@ -136,7 +136,8 @@ export async function generateVehicle(image, { onStep = () => {}, signal = null,
     const aspect = (x1 - x0) / (y1 - y0);
     await step('style');
     const paint = buildPaintSource(sil, image);
-    return assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', view, puff });
+    // 새 그림은 앞 · 옆 모두 부풀린 몸 (2판). 윤곽을 못 찾은 폴백만 1판 기본 실루엣
+    return assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: 'inflate', view, puff });
   } catch (e) {
     if (e?.cancelled) return { cancelled: true };
     return fallbackModel('mesh-error', color);

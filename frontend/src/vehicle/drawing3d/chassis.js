@@ -85,7 +85,7 @@ export function centroid(parts) {
  * safe=false 면 계산을 못 해서 기본 차 배치를 쓴 것
  */
 export function layout(model) {
-  if (model?.kind === 'inflate') return baseLayout(model);
+  if (model?.kind === 'inflate' && model.view === 'front') return baseLayout(model);
   const D = DEFAULT_TEMPLATE.attachment;
   const fallback = { wheels: D.wheels.map((w) => [...w]), wheelRadius: D.wheelRadius, wheelbase: 1.7, comZ: 0, comY: 0.5, ride: 0.12, seat: [0, 0.9, -0.2], length: DEFAULT_TEMPLATE.size.length, safe: false };
   try {
@@ -116,8 +116,9 @@ export function layout(model) {
     const seatZ = clamp(seatTop.z - comZ, -0.6, 0.4);   // 몸통을 무게중심 기준으로 옮긴 뒤의 자리
     const seatY = clamp(ride + seatTop.y - SEAT_SINK, 0.3, MAX_TOP);
     const half = wheelbase / 2;
+    const track = model.kind === 'inflate' ? trackOf(model) : TRACK;
     const out = {
-      wheels: [[-TRACK, half], [TRACK, half], [-TRACK, -half], [TRACK, -half]],
+      wheels: [[-track, half], [track, half], [-track, -half], [track, -half]],
       wheelRadius, wheelbase, comZ, comY: ride + y(com.v), ride,
       seat: [0, seatY, seatZ],
       length: clamp(Math.max(front - back, wheelbase + wheelRadius * 2), ...COLLIDER_LENGTH),
@@ -127,6 +128,18 @@ export function layout(model) {
   } catch {
     return fallback;
   }
+}
+
+/**
+ * 부풀린 옆모습 몸의 바퀴 좌우 자리: 바닥 20% 높이에서의 몸 반폭 + 0.05 (몸이 좁으면 바퀴도 안쪽 → 떠 보이지 않음)
+ * 범위 0.45 ~ 0.72 (기본 차). 지오메트리가 없으면 기본 차 자리
+ */
+export function trackOf(model) {
+  const pos = model.mesh?.geometry?.attributes?.position, h = model.size?.height;
+  if (!pos || !(h > 0)) return TRACK;
+  let half = 0;
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) <= h * 0.2) half = Math.max(half, Math.abs(pos.getX(i)));
+  return clamp(half + 0.05, 0.45, TRACK);
 }
 
 /** 앞모습 몸 + 받침: 바퀴 · 충돌 · 좌석 높이 = 기본 카트, 좌석은 몸 뒤 */
@@ -164,7 +177,7 @@ export function mountBody(model, template = chassisFor(model)) {
   g.name = 'drawn-vehicle-body';
   const body = model.mesh.clone();
   const lay = template.layout ?? layout(model);
-  if (model.kind === 'inflate') {
+  if (model.base) {
     body.position.set(0, BODY_ON_BASE.y, BODY_ON_BASE.z);
     g.add(model.base.clone(), body);
   } else {

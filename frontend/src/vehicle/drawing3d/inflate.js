@@ -6,12 +6,14 @@
 //  - 칠하기: 앞(그림) 장 = 그림 텍스처, 뒤 장 = "비슷한 색" 텍스처(눈 · 입 · 윤곽선 같은 작은 · 어두운 영역을 지운 영역 지도)
 //    앞 장도 둥근 가장자리(옆을 보는 면)로 갈수록 뒷면 색으로 섞는다 → 그림이 가장자리에서 길게 늘어지지 않음
 //  - 그림 평면 좌표: px 오른쪽 · py 위 · pz 그림 밖(보는 사람 쪽). 앞모습은 (x, y, z) = (px, py, pz) → 얼굴이 앞(+z)
+//    옆모습은 (x, y, z) = (pz, py, −px): 그림 왼쪽 = 앞(+z), 그림 쪽 = 오른쪽 옆(+x), 반대쪽 옆 = 뒷면 색
 //  - DOM 없이 돈다 (node 테스트). 같은 입력 = 같은 메시
 // ============================================================
 import * as THREE from 'three';
 import { finishMat, applyFinish } from './finish.js';
 import { composeLook, regionColor } from './look.js';
 import { makeTexture } from './paintTexture.js';
+import { fitBody } from './extrude.js';
 
 export const FRONT_MAX = { width: 1.30, height: 1.08, depth: 1.30 };   // 앞모습 몸 (받침 위, 받침 + 몸 ≤ 1.36)
 // 통통함: 두께 = k·d_max × (min(d / (r·d_max), 1))^0.5  (d = 윤곽까지 거리, d_max = 가장 안쪽의 거리)
@@ -24,6 +26,7 @@ export const PUFF = {
 };
 export const PUFFS = Object.keys(PUFF);
 export const FRONT_SPLIT = [0.8, 1.2];   // 앞모습 앞 : 뒤 두께 — 얼굴은 덜 튀어나오고 뒤가 통통
+export const SIDE_MAX_WIDTH = 1.40;      // 옆모습 좌우 폭 (1판 압출 상한과 같음 · 충돌 폭 1.5 안)
 const GRID = [96, 72];                   // 긴 변 칸 수 (칸이 MAX_CELLS 를 넘으면 다음 값)
 const MAX_CELLS = 6000;                  // → 삼각형 ≤ 칸 × 2 × 앞뒤 2 ≈ 24k
 export const MIN_HALF = 0.03;            // 한쪽 최소 두께: 가는 선이 종잇장처럼 안 보이게
@@ -222,25 +225,44 @@ export function applyInflateLook(model, look, stock) {
   }
 }
 
+// 어느 쪽 그림인지 → 그림 크기(m) · 한쪽 두께 상한 · (그림 쪽 : 반대쪽) 두께 배율
+function viewOpts(view, parts, aspect) {
+  if (view === 'front') return { size: frontSize(aspect), maxHalf: FRONT_MAX.depth / (FRONT_SPLIT[0] + FRONT_SPLIT[1]), split: FRONT_SPLIT };
+  // 옆모습: 1판과 같은 길이 · 높이 (짧은 몸통은 앞뒤로 늘림 → 바퀴 · 충돌이 1판과 같은 범위)
+  const { length, height } = fitBody(parts, aspect);
+  return { size: { width: length, height }, maxHalf: SIDE_MAX_WIDTH / 2, split: [1, 1] };
+}
+// 옆모습은 Y 축 90°: (px, py, pz) → (pz, py, −px). 윤곽 보간으로 바닥이 살짝 뜨거나 묻히니 바닥을 y=0 에 맞춤
+const orient = (geometry, view) => {
+  if (view !== 'front') geometry.rotateY(Math.PI / 2);
+  geometry.computeBoundingBox();
+  geometry.translate(0, -geometry.boundingBox.min.y, 0);
+  geometry.computeBoundingBox();
+};
+const sizeOf = (geometry) => { const s = geometry.boundingBox.getSize(new THREE.Vector3()); return { width: s.x, height: s.y, length: s.z }; };
+
 /**
- * 부풀린 몸 Mesh 를 만든다. view 'front' 만 (옆모습은 3단계). 반환 { mesh, backTexture, back, size, depth }
- * 몸 좌표: 바닥 y=0 · 좌우 가운데 x=0 · 얼굴 +z. 받침 위 자리는 chassis.js 가 정한다
+ * 부풀린 몸 Mesh 를 만든다. 반환 { mesh, backTexture, back, size, cells }
+ * 몸 좌표: 바닥 y=0 · 좌우 가운데 x=0 · 앞 +z. 앞모습은 받침 위 자리를, 옆모습은 1판처럼 몸통 자체 섀시를 chassis.js 가 정한다
  */
-export function inflateBody(parts, aspect, paint, texture, { puff = 'normal' } = {}) {
-  const size = frontSize(aspect);
-  const built = inflateGeometry(parts, size, { puff, maxHalf: FRONT_MAX.depth / (FRONT_SPLIT[0] + FRONT_SPLIT[1]), split: FRONT_SPLIT });
+export function inflateBody(parts, aspect, paint, texture, { puff = 'normal', view = 'front' } = {}) {
+  const o = viewOpts(view, parts, aspect);
+  const built = inflateGeometry(parts, o.size, { puff, maxHalf: o.maxHalf, split: o.split });
+  orient(built.geometry, view);
   const back = { ...paint, labels: backLabels(paint) };
   const backTexture = makeTexture(new Uint8ClampedArray(paint.width * paint.height * 4), paint.width, paint.height);
   const mesh = new THREE.Mesh(built.geometry, [blendMat(texture, backTexture), finishMat({ map: backTexture })]);
   mesh.castShadow = true;
   mesh.userData.meshTag = 'body';
-  return { mesh, backTexture, back, size: { width: size.width, height: size.height, length: built.depth }, cells: built.cells };
+  return { mesh, backTexture, back, size: sizeOf(built.geometry), cells: built.cells };
 }
 
 /** 통통함만 바꿔 같은 Mesh 의 지오메트리를 새로 채운다 (미리보기 · 섬에서 복제한 몸통도 같은 지오메트리라 같이 바뀜) */
 export function setPuff(model, puff) {
   if (model.kind !== 'inflate' || !PUFF[puff] || model.puff === puff) return false;
-  const built = inflateGeometry(model.parts, model.bodySize, { puff, maxHalf: FRONT_MAX.depth / (FRONT_SPLIT[0] + FRONT_SPLIT[1]), split: FRONT_SPLIT });
+  const o = viewOpts(model.view, model.parts, model.aspect);
+  const built = inflateGeometry(model.parts, o.size, { puff, maxHalf: o.maxHalf, split: o.split });
+  orient(built.geometry, model.view);
   const g = model.mesh.geometry;
   g.dispose();   // GPU 버퍼만 놓는다 (같은 객체를 다시 채우면 다음 그리기 때 다시 올라감)
   for (const name of Object.keys(g.attributes)) g.deleteAttribute(name);
@@ -250,6 +272,6 @@ export function setPuff(model, puff) {
   for (const gr of built.geometry.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
   g.boundingBox = built.geometry.boundingBox; g.boundingSphere = null; g.computeBoundingSphere();
   model.puff = puff;
-  model.size = { ...model.size, length: built.depth };
+  model.size = sizeOf(built.geometry);
   return true;
 }
