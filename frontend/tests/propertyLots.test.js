@@ -83,7 +83,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 강변북로·올림픽대로를 옛 강변 전용 띠 위에 2차선으로 (다리 끝 노드로 들어갔다 나옴)
   //  · 가양대교(서쪽 끝) · 천호대교(동쪽 끝) · 강변북로·올림픽대로가 새 다리 끝까지
   //  · 석촌호수·롯데월드를 넓히고 2호선을 호수 남쪽으로 · 송파 주거 단지를 송파구 남쪽 끝으로
-  assert.equal(planHash(map.transport), 'bc0eb170');
+  //  · 한강공원 6곳 (강변북로·올림픽대로를 공원 너머로 · 양화·마포·반포대교 남단은 공원 위 고가)
+  assert.equal(planHash(map.transport), '21878b4d');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {

@@ -22,6 +22,7 @@ export const deckHeight = (z0, z1, z) => BRIDGE_H * smooth(0, Math.min(BRIDGE_RA
 
 // 상판: 한강 다리(map.bridgeInfo)마다 기울어진 틀 그대로 · decks [{ name, cx, cz, ux, uz, vx, vz, hw, s0, s1, sA, sB, x0..z1 }]
 //  s = 다리 길이 방향(북 → 남) · a = 옆 방향 · 곡면 구간 s0..s1 (모든 줄이 물 위) 밖은 땅 높이의 진입로
+//  높이 구간 h0..h1: 보통 s0..s1 · 한강공원에 닿는 끝은 공원 위 고가까지 (seoulMap.hanBridges) → 높이·그리기는 이 구간으로
 //  cut: 진입로 끝 { lo(a), hi(a) } (approachCut — 강둑을 따라 비스듬히)
 //  heightAt(k, x, z): 그 칸(한강 다리 칸)에서 걷는 높이 · deckOf: 칸 → 다리 번호 (없으면 -1)
 export const alongOf = (d, x, z) => (x - d.cx) * d.ux + (z - d.cz) * d.uz;
@@ -31,7 +32,7 @@ export function bridgeDeckSpans(map) {
   const isB = (tx, tz) => tx >= 0 && tz >= 0 && tx < NX && tz < NZ && map.tile[tz * NX + tx] === T.BRIDGE && map.bkind[tz * NX + tx] === 1;
   const onDeck = new Uint8Array(NX * NZ), deckOf = new Int16Array(NX * NZ).fill(-1), decks = [];
   (map.bridgeInfo || []).forEach((b, n) => {
-    const d = { name: b.name, cx: b.cx, cz: b.cz, ux: b.ux, uz: b.uz, vx: b.vx, vz: b.vz, hw: b.hw, s0: b.s0, s1: b.s1, sA: b.sA, sB: b.sB, lines: b.lines, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 };
+    const d = { name: b.name, cx: b.cx, cz: b.cz, ux: b.ux, uz: b.uz, vx: b.vx, vz: b.vz, hw: b.hw, s0: b.s0, s1: b.s1, h0: b.h0 ?? b.s0, h1: b.h1 ?? b.s1, sA: b.sA, sB: b.sB, lines: b.lines, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 };
     decks.push(d);
     const wet = [];
     for (const k of b.tiles) {
@@ -46,7 +47,7 @@ export function bridgeDeckSpans(map) {
     }
     d.cut = approachCut(d, wet); // 진입로 끝 (그리기 · city.js)
   });
-  const heightAt = (k, x, z) => { const n = deckOf[k]; if (n < 0) return 0; const d = decks[n]; return deckHeight(d.s0, d.s1, alongOf(d, x, z)); };
+  const heightAt = (k, x, z) => { const n = deckOf[k]; if (n < 0) return 0; const d = decks[n]; return deckHeight(d.h0, d.h1, alongOf(d, x, z)); };
   return { onDeck, decks, isB, deckOf, heightAt };
 }
 
@@ -58,7 +59,7 @@ export function bridgeDeckSpans(map) {
 export const APPROACH_OUT = 1.5;
 export function approachCut(d, wet = []) {
   const L = d.lines || [];
-  if (L.length < 2) return { lo: () => d.sA, hi: () => d.sB, bankN: () => [d.s0, d.s0], bankS: () => [d.s1, d.s1] };
+  if (L.length < 2) return { lo: () => (d.h0 < d.s0 - 0.01 ? d.h0 - 0.25 : d.sA), hi: () => (d.h1 > d.s1 + 0.01 ? d.h1 + 0.25 : d.sB), bankN: () => [d.s0, d.s0], bankS: () => [d.s1, d.s1] };
   const ma = L.reduce((t, l) => t + l.a, 0) / L.length, va = L.reduce((t, l) => t + (l.a - ma) ** 2, 0);
   const slope = (key) => { const ms = L.reduce((t, l) => t + l[key], 0) / L.length; return L.reduce((t, l) => t + (l.a - ma) * (l[key] - ms), 0) / va; };
   const kN = slope('sN'), kS = slope('sS');
@@ -68,7 +69,8 @@ export function approachCut(d, wet = []) {
   const mean = (v) => v.reduce((t, x) => t + x, 0) / v.length;
   const offN = L.map((l) => l.sN - kN * l.a), offS = L.map((l) => l.sS - kS * l.a);
   return {
-    lo: (a) => Math.max(d.sA, cN + kN * a), hi: (a) => Math.min(d.sB, cS + kS * a),
+    // 고가 진입로(h0 < s0 · h1 > s1)는 비탈이 땅에 닿는 곳까지 곧게 (강둑 따라 비스듬히 자르지 않음)
+    lo: (a) => Math.max(d.sA, d.h0 < d.s0 - 0.01 ? d.h0 - 0.25 : cN + kN * a), hi: (a) => Math.min(d.sB, d.h1 > d.s1 + 0.01 ? d.h1 + 0.25 : cS + kS * a),
     bankN: (a) => [Math.min(...offN) + kN * a, mean(offN) + kN * a], bankS: (a) => [mean(offS) + kS * a, Math.max(...offS) + kS * a],
   };
 }

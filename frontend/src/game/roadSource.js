@@ -147,6 +147,12 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   }
   const keepWaterNear = new Uint8Array(N); // 지천 보존 물길 칸의 옆 칸 (8방향)
   for (let k = 0; k < N; k++) if (map.tile[k] === T.WATER && keepAt(k % NX, (k / NX) | 0)) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const x = (k % NX) + dx, z = ((k / NX) | 0) + dz; if (x >= 0 && z >= 0 && x < NX && z < NZ) keepWaterNear[z * NX + x] = 1; }
+  // 한강공원 고가 진입로 밑 (높은 상판 구간 · seoulMap.hanBridges h0..s0 · s1..h1): 잇는 길·연결로가 고가 밑으로 지나가지 않게
+  const underViaduct = new Uint8Array(N);
+  for (const b of map.bridgeInfo || []) for (const [lo, hi] of [[b.h0, b.s0], [b.s1, b.h1]]) {
+    if (!(hi - lo > 0.01)) continue;
+    for (let s = lo; s <= hi; s += 0.5) for (let a = -b.hw - 0.5; a <= b.hw + 0.5; a += 0.5) { const [tx, tz] = tileOf(b.cx + b.ux * s + b.vx * a, b.cz + b.uz * s + b.vz * a); if (tx >= 0 && tz >= 0 && tx < NX && tz < NZ) underViaduct[tz * NX + tx] = 1; }
+  }
   let crossStream = false; // 출입구 연결로를 낼 때만: 지천을 짧은 다리로 건너도 됨 (실제 하위 도로가 없어도)
   const walk = (k) => {
     const t = map.tile[k];
@@ -158,6 +164,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
     if (keepAt(k % NX, (k / NX) | 0)) return false;
     if (keepWaterNear[k]) return false; // 차도 띠(반폭 0.95)가 옆 지천 보존 물길 칸을 덮으면 그리기에서 끊김
     if (stopTrack[k]) return false;
+    if (underViaduct[k]) return false;
     return true;
   };
   const stepCost = (k) => (minorMask[k] ? 0.35 : 1.6);
@@ -299,7 +306,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   for (const st of map.transport?.stationAnchors || []) starts.push({ what: `역 ${st.name}`, x: st.exitX, z: st.exitZ });
   // 다리 끝: 상판 가운데 줄을 따라 바깥으로 강변 띠·건널목을 지나 처음 나오는 땅 칸에서 출발 (건널목은 도착으로 치지 않음)
   //  다리 방향 그대로 (기울어진 다리는 가운데 줄을 따라 0.5칸씩)
-  for (const b of map.bridgeInfo) for (const [i, s0, ds] of [[0, b.s0 - 0.5, -0.5], [1, b.s1 + 0.5, 0.5]]) {
+  for (const b of map.bridgeInfo) for (const [i, s0, ds] of [[0, Math.min(b.s0, b.h0 ?? b.s0) - 0.5, -0.5], [1, Math.max(b.s1, b.h1 ?? b.s1) + 0.5, 0.5]]) { // 한강공원 고가 진입로는 비탈 끝에서
     let s = s0, x = 0, z = 0;
     for (let n = 0; n < 40; n++, s += ds) {
       x = b.cx + b.ux * s; z = b.cz + b.uz * s;
@@ -1064,6 +1071,7 @@ export function riversideRoads(map, bridges = [], others = []) {
       const n = nearOnLine(e, pts);
       if (n.d < 1e-6 || n.d > NODE_R) continue;
       if (Math.hypot(e[0] - pts[0][0], e[1] - pts[0][1]) < 1.5 || Math.hypot(e[0] - pts.at(-1)[0], e[1] - pts.at(-1)[1]) < 1.5) continue;
+      if ([pts[0], pts.at(-1)].some((p) => Math.hypot(n.q[0] - p[0], n.q[1] - p[1]) < 1e-6)) continue; // 끝 너머 점 (끝에서 지나쳤다 되돌아오는 꺾임)
       pts.splice(n.i + 1, 0, e.slice());
       // 넣은 점 바로 옆 꼭짓점은 빼서 지그재그가 안 생기게 (양 끝은 그대로)
       for (let j = pts.length - 2; j >= 1; j--) if (pts[j] !== pts[n.i + 1] && Math.hypot(pts[j][0] - e[0], pts[j][1] - e[1]) < 2.5 && !(pts[j][0] === e[0] && pts[j][1] === e[1])) pts.splice(j, 1);

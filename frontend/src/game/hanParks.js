@@ -1,0 +1,39 @@
+// ============================================================
+//  한강공원 (순수 데이터 — three 없이, node --test 로 검사)
+//  - 강가 한 토막을 공원으로: 물가 → 안쪽 depth 칸까지 (그 너머로 강변북로·올림픽대로가 옮겨 감 · seoulMap.expressways)
+//  - 공원 가운데에서 r 칸 안은 깊이 그대로, 그 밖 TAPER 칸 동안 원래 강변도로 자리(2칸)로 부드럽게 돌아옴
+//  - 공원을 지나는 한강 다리 끝은 공원 위를 고가로 건너 안쪽에서 땅에 닿음 (seoulMap.hanBridges · bridgePiers)
+//  - 모양(벤치·계단·물놀이장…)은 hanParkScene.js 가 style 대로
+// ============================================================
+
+export const HAN_ROAD_D = 2;   // 공원 밖 강변도로 자리 (한강에서 칸 · 예전 자전거길 바로 안쪽)
+export const PARK_TAPER = 6;   // 공원 끝에서 강변도로가 원래 자리로 돌아오는 길이 (칸)
+export const VIADUCT_MIN_D = 4; // 다리 끝 강가가 이만큼 깊은 공원이면 공원 위를 고가로 (seoulMap.hanBridges)
+
+// 공원: 이름 · 강가 가운데 (x, z) · 반길이 r · 끝 비탈 taper (없으면 PARK_TAPER) · 깊이 depth (물가에서 강변도로 앞까지) · 모양 style
+export const HAN_PARKS = Object.freeze([
+  { id: 'gangseo', name: '강서한강공원', x: -114, z: 12, r: 9, depth: 8, style: 'meadow' },    // 가양대교 남단 서쪽 · 억새 들판과 나무 데크 길
+  { id: 'yanghwa', name: '양화한강공원', x: -79, z: 48, r: 9, depth: 8, style: 'willow' },     // 안양천 하구 ~ 양화대교 남단 (다리는 공원 위 고가) · 버드나무 · 돌 강둑
+  { id: 'yeouido', name: '여의도한강공원', x: -39, z: 62, r: 4, taper: 3, depth: 5, style: 'terrace' }, // 마포대교 남단 · 서쪽 국회의사당·동쪽 63빌딩 부지 사이라 짧게 (강변도로가 부지를 지나지 않게) · 물가 곡선 계단 · 넓은 산책 광장
+  { id: 'banpo', name: '반포한강공원', x: 14, z: 92, r: 9, depth: 8, style: 'amphi' },          // 세빛섬 앞 · 반원 계단 광장
+  { id: 'jamsil', name: '잠실한강공원', x: 98, z: 81, r: 8, depth: 8, style: 'pool' },          // 탄천과 잠실대교 남단 사이 · 야외 수영장
+  { id: 'gwangnaru', name: '광나루한강공원', x: 90, z: 31, r: 8, depth: 8, style: 'lawn' },    // 광진구 강가 (잠실대교 북단 서쪽 · 어린이대공원 남쪽) · 잔디밭과 굽은 산책로
+].map((p) => Object.freeze(p)));
+
+const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+
+// (x, z) 의 공원 무게 0..1 (가운데 r 안 1 · 끝에서 TAPER 칸 동안 0 으로) 와 그 공원
+export function hanParkAt(x, z) {
+  let best = null, wBest = 0;
+  for (const p of HAN_PARKS) {
+    const w = 1 - smooth(p.r, p.r + (p.taper ?? PARK_TAPER), Math.hypot(x - p.x, z - p.z));
+    if (w > wBest) { wBest = w; best = p; }
+  }
+  return best ? { park: best, w: wBest } : null;
+}
+
+// 강변도로가 지나는 한강에서 거리 (칸): 공원 밖 HAN_ROAD_D · 공원 안 depth
+export function hanRoadDist(x, z) {
+  const hit = hanParkAt(x, z);
+  return hit ? Math.round(HAN_ROAD_D + (hit.park.depth - HAN_ROAD_D) * hit.w) : HAN_ROAD_D;
+}

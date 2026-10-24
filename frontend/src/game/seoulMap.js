@@ -8,6 +8,7 @@ import { isRoadSpeedTile, surfaceKind } from './roadPlan.js';
 import { CAFE_SITES } from './buildingAssets.js';
 import { LANDMARK_SITES, BUILDING_SCALE } from '../data/landmarkSites.js';
 import { paintFarmIsland } from './farmIsland.js';
+import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist } from './hanParks.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
 import { roseTunnelPlan, onRoseTunnel } from './roseTunnelPlan.js';
 const ROSE_TUNNEL_CLEAR = 1.0; // 장미터널·둘레 돌길 둘레로 나무·길가 소품을 비우는 폭 (칸)
@@ -151,6 +152,8 @@ export const STYLE_RECTS = [
 
 const EXPRESS_MIN = Math.round(W(24)); // 이보다 짧게 끊긴 강변도로 조각(작은 섬 둘레 등)은 만들지 않음
 const HAN_WIDEN = 1;
+// 한강공원 고가 진입로: 공원 위를 높게 건너 비탈(BRIDGE_RAMP 3칸)로 내려와 옮긴 강변도로(공원 깊이 칸)에서 땅에 닿음 · 그 너머 땅 위 진입로
+const VIADUCT_OVER = 1, VIADUCT_LAND = 2;
 export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차선) · 인도 1
 // 실제 위치로 옮김 (src/data/landmarkSites.js): 경위도 → geo · 다리 동쪽 규칙 · 개별 보정 dx·dz · 게임 전용은 anchor 옆
 //  x0·z0(넓히기 전 좌표)는 그대로 → nearLandmark 로 붙인 자리(NPC·과일·스폰)도 랜드마크가 옮겨 간 만큼 같이 옮겨짐
@@ -218,6 +221,7 @@ export class SeoulMap {
     this.protectLandmarkGround();
     this.pruneDeadEndBridges();
     this.expressways();
+    this.paintHanParks();
     this.nodeulFootbridge();
     // 교통 계획 입력: 비섬 랜드마크 출입구 (물 위 세빛섬은 보행 다리 끝 강둑, landmarks.js) · 구 중심
     this.doors = LANDMARKS.filter((L) => !L.island && L.door && !LANDMARK_SITES[L.id]?.footOnly).map((L) => ({ id: L.id, x: L.x + L.door[0], z: L.z + L.door[1] }));
@@ -427,7 +431,7 @@ export class SeoulMap {
     const bfs = (d, q) => {
       for (let h = 0; h < q.length; h++) {
         const k = q[h], tx = k % NX, tz = (k / NX) | 0;
-        if (d[k] >= 3) continue;
+        if (d[k] >= 12) continue; // 한강공원 깊이(hanParks.js)까지
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
           const nx = tx + dx, nz = tz + dz;
           if (!this.inb(nx, nz)) continue;
@@ -482,7 +486,12 @@ export class SeoulMap {
         lines.push({ a, sN, sS });
       }
       const s0 = Math.max(...lines.map((l) => l.sN)), s1 = Math.min(...lines.map((l) => l.sS)); // 상판 곡면: 모든 줄이 물 위
-      const sA = Math.min(...lines.map((l) => l.sN)) - APPROACH, sB = Math.max(...lines.map((l) => l.sS)) + APPROACH;
+      // 한강공원(hanParks.js)에 닿는 끝: 공원 위를 고가로 건너 옮긴 강변도로 자리에서 땅에 닿음 (높은 상판 구간 h0..h1 · 비탈 BRIDGE_RAMP 칸)
+      const sNmin = Math.min(...lines.map((l) => l.sN)), sSmax = Math.max(...lines.map((l) => l.sS));
+      const dN = hanRoadDist(...P(sNmin - 1, 0)), dS = hanRoadDist(...P(sSmax + 1, 0));
+      const vN = dN >= VIADUCT_MIN_D ? dN + VIADUCT_OVER : 0, vS = dS >= VIADUCT_MIN_D ? dS + VIADUCT_OVER : 0;
+      const h0 = vN ? sNmin - vN : s0, h1 = vS ? sSmax + vS : s1;
+      const sA = vN ? h0 - VIADUCT_LAND : sNmin - APPROACH, sB = vS ? h1 + VIADUCT_LAND : sSmax + APPROACH;
       const lineOf = (a) => lines[Math.max(0, Math.min(lines.length - 1, Math.floor((a + hw) / 0.5)))];
       // 칸: 띠 안 점(칸마다 4×4)이 하나라도 있으면 · 그 점이 강 위면 상판, 강둑 너머면 진입로
       const tiles = [], kind = new Map(); // k → 'deck' | 'approach'
@@ -497,7 +506,7 @@ export class SeoulMap {
           if (Math.abs(a) > hw || s < sA || s > sB) continue;
           const l = lineOf(a);
           if (s >= l.sN && s <= l.sS) { deck = true; break; }
-          if (s >= l.sN - APPROACH && s <= l.sS + APPROACH) appr = true;
+          if (s >= (vN ? sA : l.sN - APPROACH) && s <= (vS ? sB : l.sS + APPROACH)) appr = true;
         }
         const k = this.i(tx, tz);
         if (deck && wet(k)) kind.set(k, 'deck');
@@ -515,7 +524,7 @@ export class SeoulMap {
       const nEnd = tileAt(sA + 0.5, 0), sEnd = tileAt(sB - 1.5, 0);
       const box = [P(s0, -hw), P(s0, hw), P(s1, -hw), P(s1, hw)];
       this.bridgeInfo.push({
-        name, tilt, cx, cz, ux, uz, vx, vz, hw, s0, s1, sA, sB, lines, north: P(s0, 0), south: P(s1, 0),
+        name, tilt, cx, cz, ux, uz, vx, vz, hw, s0, s1, h0, h1, sA, sB, lines, north: P(s0, 0), south: P(s1, 0),
         x0: Math.min(...box.map((p) => p[0])), x1: Math.max(...box.map((p) => p[0])), z0: Math.min(...box.map((p) => p[1])), z1: Math.max(...box.map((p) => p[1])),
         tiles, nEnd, sEnd,
       });
@@ -643,7 +652,9 @@ export class SeoulMap {
     this.express = new Uint8Array(n);
     for (let k = 0; k < n; k++) {
       const d = this.dHan[k], t = this.tile[k];
-      if ((d !== 2 && d !== 3) || this.wk[k] === WK.HAN || this.wk[k] === WK.OUT || this.zone[k] === ZN.LANDMARK) continue;
+      // 한강공원 자리는 공원 너머로 (hanParks.js) · 깊이가 바뀌는 곳은 이웃 칸 깊이까지 띠를 두껍게 (네 방향으로 끊기지 않게)
+      const tx = k % NX, tz = (k / NX) | 0, Ds = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => hanRoadDist(tx + dx + 0.5 - HX, tz + dz + 0.5 - HZ));
+      if (d < Math.min(...Ds) || d > Math.max(...Ds) + 1 || this.wk[k] === WK.HAN || this.wk[k] === WK.OUT || this.zone[k] === ZN.LANDMARK) continue;
       if (t === T.WATER && (this.wk[k] !== WK.STREAM || this.nextToHanBridge(k))) continue;
       band[k] = 1;
     }
@@ -678,6 +689,66 @@ export class SeoulMap {
         const dx = x - b.cx, dz = z - b.cz, s = dx * b.ux + dz * b.uz, a = dx * b.vx + dz * b.vz;
         if (Math.abs(a) < b.hw && s >= b.sA - 6 && s <= b.sB + 6 && this.express[k] === EX.ROAD) this.express[k] = EX.CROSS;
       });
+    }
+  }
+
+  // 한강공원 (hanParks.js): 물가 → 옮긴 강변도로 앞까지 땅을 공원 구역으로 (차도·랜드마크·다리 진입로는 그대로)
+  //  물가 모래·자전거길(riverside)은 그대로 · 나머지는 잔디 · hanParkOf: 칸 → 공원 번호 (모양은 hanParkScene.js)
+  //  공원 안에 출입구가 있는 랜드마크(세빛섬): 출입구에서 강 반대쪽으로 옮긴 강변도로까지 3칸 폭은 비우고 강변도로에 건널목 (출입구 연결로가 지나감)
+  paintHanParks() {
+    this.hanParkOf = new Int8Array(NX * NZ).fill(-1);
+    const lane = new Uint8Array(NX * NZ);
+    for (const L of LANDMARKS) {
+      if (!L.door || LANDMARK_SITES[L.id]?.footOnly) continue;
+      let [tx, tz] = this.t(L.x + L.door[0], L.z + L.door[1]);
+      if (!this.inb(tx, tz) || !hanParkAt(L.x + L.door[0], L.z + L.door[1])) continue;
+      for (let step = 0, crossed = false; step < 20; step++) {
+        const k = this.i(tx, tz);
+        if (this.express[k]) { this.openCrossing(tx + 0.5 - HX, tz + 0.5 - HZ, 1.2); crossed = true; } // 강변도로를 건널목으로 건너 그 너머 길까지
+        else if (crossed) break;
+        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (this.inb(tx + dx, tz + dz)) lane[this.i(tx + dx, tz + dz)] = 1;
+        const up = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => this.inb(tx + dx, tz + dz)).sort((p, q) => this.dHan[this.i(tx + q[0], tz + q[1])] - this.dHan[this.i(tx + p[0], tz + p[1])])[0];
+        tx += up[0]; tz += up[1];
+      }
+    }
+    // 한강 다리 땅 위 진입로 둘레 2칸도 비움 (다리 끝 갈림길 차도가 공원 칸을 덮지 않게 · 고가 구간 밑은 공원)
+    const nearApproach = (x, z) => this.bridgeInfo.some((b) => {
+      const dx = x - b.cx, dz = z - b.cz, s = dx * b.ux + dz * b.uz, a = dx * b.vx + dz * b.vz;
+      return Math.abs(a) <= b.hw + 2 && ((s >= b.sA - 3 && s <= Math.min(b.s0, b.h0 + 3)) || (s >= Math.max(b.s1, b.h1 - 3) && s <= b.sB + 3));
+    });
+    for (let k = 0; k < NX * NZ; k++) {
+      if (!this.isLand(k) || this.zone[k] !== ZN.NONE || this.express[k] || this.tile[k] === T.ROAD || lane[k]) continue;
+      if (nearApproach((k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ)) continue;
+      const d = this.dHan[k], x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ;
+      if (d < 1 || d >= hanRoadDist(x, z)) continue;
+      const hit = hanParkAt(x, z);
+      if (!hit) continue;
+      this.zone[k] = ZN.PARK;
+      this.hanParkOf[k] = HAN_PARKS.indexOf(hit.park);
+    }
+    // 공원마다 틀: 가운데 · 강둑을 따라 u · 강 쪽 n (물가 칸 무게중심 - 안쪽 칸 무게중심) → 모양대로 길·광장 칸 (hanParkScene.js 가 같은 틀로 그림)
+    this.hanParkFrames = HAN_PARKS.map((p, i) => {
+      const ks = []; for (let k = 0; k < NX * NZ; k++) if (this.hanParkOf[k] === i) ks.push(k);
+      if (!ks.length) return null;
+      const P = (k) => [(k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ], mean = (l) => l.reduce((a, k) => [a[0] + P(k)[0] / l.length, a[1] + P(k)[1] / l.length], [0, 0]);
+      const D = Math.max(...ks.map((k) => this.dHan[k])), wet = mean(ks.filter((k) => this.dHan[k] === 1)), dry = mean(ks.filter((k) => this.dHan[k] >= D - 1));
+      let nx = wet[0] - dry[0], nz = wet[1] - dry[1]; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
+      const [cx, cz] = mean(ks), ux = -nz, uz = nx;
+      const us = ks.map((k) => (P(k)[0] - cx) * ux + (P(k)[1] - cz) * uz);
+      return { id: p.id, name: p.name, style: p.style, cx, cz, ux, uz, nx, nz, D, u0: Math.min(...us), u1: Math.max(...us), tiles: ks };
+    });
+    for (const f of this.hanParkFrames) {
+      if (!f) continue;
+      for (const k of f.tiles) {
+        const d = this.dHan[k], x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ, u = (x - f.cx) * f.ux + (z - f.cz) * f.uz;
+        if (this.tile[k] !== T.GRASS && this.tile[k] !== T.SAND && this.tile[k] !== T.PATH) continue;
+        if (f.style === 'terrace') { if (d <= 3) this.tile[k] = T.PLAZA; continue; }           // 물가 곡선 계단 · 산책 광장
+        if (f.style === 'amphi') { if (d <= 2 || (Math.abs(u) <= 5 && d <= 6)) this.tile[k] = T.PLAZA; continue; } // 반원 계단 광장 + 물가 광장
+        if (f.style === 'pool') { if (d >= 3 && d <= f.D - 1 && Math.abs(u) <= 6) this.tile[k] = T.PLAZA; continue; } // 야외 수영장 마당
+        // 잔디밭 사이 굽은 산책로 (자전거길과 나란히 물결치며 · 10칸마다 자전거길로 이어지는 샛길)
+        const mid = 2.5 + (f.D - 3) * 0.5 + 1.2 * Math.sin(u * 0.33);
+        if (d >= 3 && (Math.abs(d - mid) < 0.6 || Math.abs(((u % 10) + 10) % 10 - 5) < 0.5)) this.tile[k] = T.PATH;
+      }
     }
   }
 

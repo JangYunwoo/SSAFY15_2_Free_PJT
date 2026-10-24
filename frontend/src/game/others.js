@@ -210,7 +210,7 @@ export class Others {
   carFor(r, show, c, me) {
     const car = r.car;
     car.root.visible = !!(show && c && me && Math.hypot(c.x - me.x, c.z - me.z) <= HIDE_FAR);
-    if (car.root.visible) car.place(c.x, this.world.groundY(c.x, c.z), c.z, c.h);
+    if (car.root.visible) car.place(c.x, this.world.levelY ? this.world.levelY(c.x, c.z, car.root.position.y) : this.world.groundY(c.x, c.z), c.z, c.h); // 고가 진입로 밑·위 (city.js levelY)
   }
 
   // 같이 타기 (rideAlong.js): 지금 보이는 차 자리 { x, z, h } · 타기 후보 목록
