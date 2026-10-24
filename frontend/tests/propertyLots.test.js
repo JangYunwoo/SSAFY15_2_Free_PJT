@@ -87,7 +87,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 코엑스를 잠실야구장 서쪽 · 봉은사 바로 남쪽으로 (사이 도로 없앰) · 봉은사 10×8칸
   //  · 서울숲 서쪽 중랑천 둘레 차도를 뺌 (roadCuts.js · 강변북로만 성수대교 북단으로) · 보행 다리 둘
   //  · 광화문광장·독립문으로 갈라져 들어가던 차도를 뺌 (걸어서만 · 통일로 하나가 시청 앞을 위아래로)
-  assert.equal(planHash(map.transport), '26a55624');
+  //  · 역으로 가는 막다른 진입로를 뺌 (trimStationStubs)
+  assert.equal(planHash(map.transport), '68940e94');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
