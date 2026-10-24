@@ -356,6 +356,7 @@ export class RacingCenter {
   show(screen: Screen): void {
     this.screen = screen;
     this.root.dataset.screen = screen;
+    this.root.dataset.class = this.selection.tier; // 섬 → F1 분위기 (center.css data-class)
     this.root.hidden = screen === 'race';
     if (screen === 'race') return;
     const back = BACK[screen] || screen === 'home' ? `<button type="button" class="rc-back" data-act="back">← ${screen === 'home' ? '섬으로' : '뒤로'} <small>Esc</small></button>` : '';

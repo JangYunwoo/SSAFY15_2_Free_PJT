@@ -302,3 +302,31 @@
 }
 .racing-root .racing-item.empty { opacity: 0.45; border-color: rgba(255, 255, 255, 0.5); cursor: default; }
 .racing-root .racing-item.boost { box-shadow: 0 0 18px #ff7b2e; }
+
+/* 클래스별 HUD: Z카트는 섬처럼 귀엽게(크림 · 갈색 · Jua · 둥글게) → GT · 프로 GT 로 갈수록 어둡고 각지게 → F1 은 위 기본(실제 F1 중계 화면).
+   root[data-class] = RacingSession 의 tier. */
+.racing-root[data-class='silver'], .racing-root[data-class='gold'] { font-family: 'Jua', system-ui, sans-serif; }
+.racing-root[data-class='silver'] .laps, .racing-root[data-class='silver'] .race-pos, .racing-root[data-class='silver'] .board,
+.racing-root[data-class='silver'] .speedo, .racing-root[data-class='silver'] .toast, .racing-root[data-class='silver'] .help {
+  background: rgba(255, 250, 234, 0.94); color: #6b4f2e; border: 2px solid rgba(107, 79, 46, 0.25); border-radius: 20px;
+  box-shadow: 0 2px 4px rgba(107, 79, 46, 0.15), 0 8px 20px rgba(107, 79, 46, 0.18); text-shadow: none; font-family: 'Jua', system-ui, sans-serif;
+}
+.racing-root[data-class='silver'] .minimap { background: rgba(255, 250, 234, 0.85); border-radius: 20px; border: 2px solid rgba(107, 79, 46, 0.25); }
+.racing-root[data-class='silver'] .speedo .gear { border-color: rgba(107, 79, 46, 0.45); background: #fff3d6; }
+.racing-root[data-class='silver'] .speedo .rpm { background: rgba(107, 79, 46, 0.15); }
+.racing-root[data-class='silver'] .speedo .rpm > div { background: #f2a73b; }
+.racing-root[data-class='silver'] .speedo .rpm > div.high { background: #e8323c; }
+.racing-root[data-class='silver'] .trackname { color: #fff; text-shadow: 0 2px 0 #6b4f2e, 0 4px 10px rgba(107, 79, 46, 0.4); }
+.racing-root[data-class='silver'] .countdown { color: #fff; text-shadow: 0 5px 0 #e8323c, 0 10px 24px rgba(107, 79, 46, 0.45); font-family: 'Jua', sans-serif; font-weight: 400; }
+.racing-root[data-class='gold'] .laps, .racing-root[data-class='gold'] .race-pos, .racing-root[data-class='gold'] .board,
+.racing-root[data-class='gold'] .speedo, .racing-root[data-class='gold'] .toast {
+  background: rgba(58, 42, 26, 0.86); color: #fff3d6; border: 1.5px solid rgba(255, 210, 122, 0.45); border-radius: 16px; font-family: 'Jua', system-ui, sans-serif;
+}
+.racing-root[data-class='gold'] .speedo .rpm > div { background: #f2a73b; }
+.racing-root[data-class='platinum'] .laps, .racing-root[data-class='platinum'] .race-pos, .racing-root[data-class='platinum'] .board,
+.racing-root[data-class='platinum'] .speedo, .racing-root[data-class='platinum'] .toast {
+  background: rgba(18, 22, 34, 0.86); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px; font-family: system-ui, 'Segoe UI', sans-serif;
+}
+.racing-root[data-class='silver'] .board li.board-head { background: #fff3d6; color: #6b4f2e; }
+.racing-root[data-class='silver'] .board-head span { color: #8a6b45; }
+.racing-root[data-class='silver'] .board li.me { background: linear-gradient(90deg, rgba(232, 50, 60, 0.22), rgba(242, 193, 78, 0.22)); color: #6b4f2e; }

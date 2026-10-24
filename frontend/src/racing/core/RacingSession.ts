@@ -199,6 +199,7 @@ export class RacingSession {
 
     const root = (this.root = document.createElement('div'));
     root.className = 'racing-root';
+    if (opts.tier) root.dataset.class = opts.tier; // 클래스별 HUD (racing.css data-class)
     container.append(root);
 
     // --- renderer -----------------------------------------------------
