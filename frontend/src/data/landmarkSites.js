@@ -51,7 +51,7 @@ export const LANDMARK_SITES = Object.freeze({
   snu: { name: '서울대 정문', lon: 126.9512, lat: 37.4660 },
   // 강남·서초·송파·강동
   artscenter: { name: '예술의전당', lon: 127.0137, lat: 37.4787, dx: 2, dz: 2 },
-  coex: { name: '코엑스', lon: 127.0590, lat: 37.5115, dx: 2.5 },
+  coex: { name: '코엑스', lon: 127.0590, lat: 37.5115, size: [6, 4.5], dx: 1.5, dz: 13 }, // 잠실야구장 서쪽 빈 땅 (봉은사 남쪽 · 정문 광장은 북쪽) · 12×9칸
   bongeunsa: { name: '봉은사', lon: 127.0573, lat: 37.5150, dx: -5.5 },
   gangnamstn: { name: '강남역', lon: 127.0276, lat: 37.4979 },
   ballpark: { name: '잠실야구장', lon: 127.0719, lat: 37.5122, dx: 1.5, dz: 12.5, fixed: true }, // 코엑스 남동쪽 모서리 아래로 (잠실대교 남쪽 끝 연결로가 모서리 틈에서 굽이치지 않게 · 자리 고정)
