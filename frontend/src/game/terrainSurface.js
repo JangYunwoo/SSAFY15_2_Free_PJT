@@ -1,4 +1,5 @@
 import { NX, NZ, HX, HZ, T, WK, ZN, W } from './seoulMap.js';
+import { footBridges } from './footBridges.js';
 
 // The ground texture, movement and minimap must all sample the same masks.
 export function field(pred, rad = 1) {
@@ -130,11 +131,15 @@ export function visibleTerrain(map, land, stream, x, z) {
 
 export function walkableSurface(map, land, stream, x, z) {
   if (x < -HX || x >= NX - HX || z < -HZ || z >= NZ - HZ) return false;
+  // 보행 다리: 강둑 → 강둑 곧은 띠 (footBridges.js · city.js 가 그리는 상판과 같은 띠) · 띠 끝은 둑 가장자리 흐린 땅까지 덮음
+  const foot = map.bkind ? footBridges(map) : null;
+  if (foot?.at(x, z)) return true;
   if (visibleTerrain(map, land, stream, x, z)) return true;
   if (map.tileAt(x, z) !== T.BRIDGE) return false;
+  const [tx, tz] = map.t(x, z), k = map.i(tx, tz);
+  if (map.bkind[k] === 2 && foot?.of[k] >= 0) return false; // 띠 밖 다리 칸 (칸대로면 계단꼴 모서리)
   // 한강 다리 칸: 기울어진 다리는 칸 일부만 상판이라 상판 띠 안만 (seoulMap.hanDeckAt · 다리 정보 없는 지도는 칸 그대로)
-  const [tx, tz] = map.t(x, z);
-  return map.bkind[map.i(tx, tz)] !== 1 || !map.hanDeckAt || !!map.hanDeckAt(x, z);
+  return map.bkind[k] !== 1 || !map.hanDeckAt || !!map.hanDeckAt(x, z);
 }
 
 // 걷기·운전 땅 판정 (World.passable 이 충돌체 검사 앞에 그대로 씀 · 테스트도 같은 규칙)
