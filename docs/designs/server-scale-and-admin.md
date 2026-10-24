@@ -481,7 +481,7 @@ S10 (언제든) ─────────────────────�
 - 점검 중이면 모든 관리자 화면 위에 빨간 띠 (`/api/v1/status` 30초마다).
 - 테스트: `AdminActionApiTest` (우편 한도 · 멱등 · 감사, 내보내기 온라인/오프라인 · 다시 들어오기, 닉네임 초기화 · 세션 삭제, 주민 별명, 감사 필터) + `AdminGuardApiTest` 에 새 API 7줄 (일반 회원 403).
 
-**S3 결과 (2026-10-25, MR !MR_NO)**
+**S3 결과 (2026-10-25, MR !445)**
 
 - 게임: 폰 [🐞 버그 · 의견] 앱 — 종류(버그 · 아이디어 · 질문 · 이의 신청) · 제목 80자 · 내용 2000자 · [📷 지금 화면 붙이기](3D 화면만, 긴 변 1280px JPEG ≤2MB) · 자동 첨부(빌드 `VITE_BUILD_VERSION`(없으면 git 커밋 · 날짜) · 브라우저 · 화면 크기 · 장소 · 좌표 · FPS · 최근 콘솔 오류 20줄)를 보내기 전에 펼쳐 볼 수 있다. [내 문의] 에 상태와 공개 답장. 답장 메일(`TICKET_REPLY`)을 누르면 이 앱이 열린다.
 - 콘솔 링버퍼 `src/lib/consoleRing.js`: console.error · window error · unhandledrejection 을 담을 때 URL 쿼리 · token/key/secret/session/password 값 · 이메일을 `***` 로. 서버 `FeedbackContext` 가 아는 칸만 남기고 같은 규칙 + `LogMasker` 로 다시 가리고 한 줄 500자 · 20줄로 자른다.
