@@ -9,7 +9,7 @@ import { signTexture } from './textures.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { toonify } from './myVehicle.js';
 import { addBuildingAsset } from './seoulBuildingModels.js';
-import { shopFront, easel, wateringCan, planterBox, gumball, basket, cart } from './shopFront.js';
+import { shopFront, easel, wateringCan, planterBox, gumball, basket, cart, SEONGSU, brickCourses } from './shopFront.js';
 
 const W = 4.4, D = 3.4;
 
@@ -121,15 +121,16 @@ export const SHOP_BUILDERS = {
     registerDoor(ctx.world, ctx.l, 'noryangjin', '노량진 수산시장 들어가기', ...ctx.l.door);
     ctx.sign('노량진수산시장', '노량진수산시장 (동작구)', ['활어 판매장과 2층 전망 통로를 둘러보세요.\n입구의 낚시 안내소에서 한강 낚시 부두도 안내해 드려요.'], -3.5, 2);
   },
-  // ── 성동구: 성수동 편집샵 (분홍 부티크 · 덩굴 · 줄무늬 차양 · 문 앞 뽑기 기계·장바구니·카트) ──
+  // ── 성동구: 성수동 편집샵 (카페거리와 같은 붉은 벽돌 창고 · 검은 철골 · 담쟁이 · 문 앞 뽑기 기계·장바구니·카트) ──
   boutique(ctx) {
     const { M, add, sign, colC } = ctx;
     acShop(ctx, {
-      shop: 'boutique', label: '편집샵 들어가기', wall: '#f0a2a4', wainscot: '#e0878d', roof: '#e3727f', seam: '#c45a68', trim: '#fff3ea',
-      door: '#f2d7a6', glass: '#cfe8f3', awnings: ['#ff7b6b', '#ffd166'], vines: true,
-      sign: { text: 'SEONGSU SELECT\n성수 편집샵', bg: '#fff3ea', fg: '#c45a63', rim: '#c45a63', w: 2.9, h: 1.05 },
+      shop: 'boutique', label: '편집샵 들어가기', wall: SEONGSU.brick, wainscot: SEONGSU.brickDk, roof: SEONGSU.roof, seam: SEONGSU.steel, trim: SEONGSU.steel,
+      door: SEONGSU.steel, glass: SEONGSU.glass, awnings: [SEONGSU.steel, SEONGSU.cream], vines: true, bunting: false,
+      sign: { text: 'SEONGSU SELECT\n성수 편집샵', bg: SEONGSU.cream, fg: SEONGSU.brick, rim: SEONGSU.steel, w: 2.9, h: 1.05 },
       items: [[['#ffd166', 'tall'], ['#fff8ec', 'ball'], ['#7bc8f6', 'box']], [['#c3a6ff', 'tall'], ['#ff8fa3', 'box'], ['#fff8ec', 'ball']]],
     });
+    brickCourses(M, { w: W, d: D, y0: 0.75, y1: 2.5 }); // 아래 벽판(0.2~0.75) 위로 줄눈
     // 창 안의 마네킹 (머리 + 원피스)
     for (const sx of [-1.45, 1.45]) { M.sphere(0.13, '#fff8ec', sx, 1.72, D / 2 - 0.2); M.cyl(0.16, 0.26, 0.55, sx < 0 ? '#ffd166' : '#c3a6ff', sx, 1.35, D / 2 - 0.2, 10); }
     // 문 앞: 뽑기 기계 · 물뿌리개 튤립 · 노란·분홍 장바구니 · 카트 · 칠판
