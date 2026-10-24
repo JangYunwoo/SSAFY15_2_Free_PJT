@@ -59,7 +59,7 @@ export const LANDMARK_SITES = Object.freeze({
   olympic: { name: '올림픽공원', lon: 127.1214, lat: 37.5207, scale: 1.1, dx: 2.5, dz: -0.5 }, // 잠실철교 남쪽 비탈 자리
   amsa: { name: '암사동 유적', lon: 127.1302, lat: 37.5602, dz: 1 },
   // 한강 위
-  nodeul: { name: '노들섬', lon: 126.9585, lat: 37.5176, scale: 1.0 },
+  nodeul: { name: '노들섬', lon: 126.9585, lat: 37.5176, scale: 1.0, size: [7, 3.2], dx: -5.2, dz: 8.1 }, // 넓힌 한강 가운데로 (한강대교 서쪽 · 동서로 긴 섬) · 남북 강둑에서 걸어 오는 나무 보행교 (seoulMap.nodeulFootbridge)
   sebitseom: { name: '세빛섬', lon: 126.9954, lat: 37.5115, scale: 1.0, size: [2, 1.5], door: [1.5, 5.5], dx: -6.5, dz: 13.75 }, // 반포대교 남단 바로 서쪽 강가 물 위 (기울어진 반포대교 상판에서 5칸 · 분수 물줄기 밖) · 섬 세 개(세빛·솔빛·가빛, floatingIslands.js)는 이 가운데(세빛섬) 기준 · 출입구는 세빛섬 보행 다리 끝 강둑
   // 게임 전용 · 이름에 동네가 있는 곳: 그 동네
   clinic: { name: '압구정 로데오 (압구정 성형외과)', lon: 127.0400, lat: 37.5270, dx: 4, dz: 5.5 },

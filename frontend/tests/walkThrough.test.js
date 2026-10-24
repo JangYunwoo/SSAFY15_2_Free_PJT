@@ -116,9 +116,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 화랑대 철도공원 아스팔트 연결로를 지우고 장미공원 둘레 돌길·화랑대 돌길을 깔음: 잔디 칸 1978 → 1979 · 길가 장식 732 → 743개
   // 장미터널 아치를 촘촘하게(0.8칸) · 터널·둘레 돌길 둘레 1칸을 나무·길가 소품 없이 비움: 길가 장식 743 → 758개
   // 비스듬한 한강 다리(main)와 장미터널·둘레 돌길을 합쳐 도로를 다시 뽑음: 잔디 칸 1988 · 길가 장식 734개
-  assert.equal(seeded, 1988);
-  assert.equal(props.length, 734);
-  assert.equal((h >>> 0).toString(16), '96a90a6e');
+  // 노들섬을 넓힌 한강 가운데로 옮기고 크게 · 남북 강둑으로 나무 보행교: 잔디 칸 1988 → 1991 · 길가 장식 734 → 746개
+  assert.equal(seeded, 1991);
+  assert.equal(props.length, 746);
+  assert.equal((h >>> 0).toString(16), '4e24f7aa');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)
