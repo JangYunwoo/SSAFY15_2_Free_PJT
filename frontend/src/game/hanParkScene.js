@@ -1,16 +1,14 @@
 // ============================================================
 //  한강공원 모양 (hanParks.js · seoulMap.paintHanParks 의 틀 hanParkFrames 대로)
 //  - 틀: 가운데 (cx, cz) · 강둑을 따라 u · 강 쪽 n · 깊이 D (dHan: 물가 1칸 → 강변도로 앞 D칸)
-//  - 공통: 이름 안내판 · 자전거길 벤치·가로등 · 지도·검색 핀
+//  - 공통: 자전거길 벤치(앉을 만한 크기)·가로등 · 지도·검색 핀 (이름 팻말은 세우지 않음)
 //  - style: terrace 물가 곡선 계단(여의도) · amphi 반원 계단 광장(반포) · pool 야외 수영장(잠실)
 //           willow 버드나무·돌 강둑(양화) · meadow 억새 들판·나무 데크(강서) · lawn 잔디밭 피크닉(광나루)
 //           nanji 잔디·캠핑장·습지 연못(난지) · ttukseom 음악분수·자벌레 전망대(뚝섬)
-//  - 계단·데크는 발목 높이(0.25 아래)라 걷는 높이는 땅 그대로 · 파라솔·안내판 기둥만 장식 충돌체(나무·소품이 비킴)
+//  - 계단·데크는 발목 높이(0.25 아래)라 걷는 높이는 땅 그대로 · 파라솔 기둥 등은 장식 충돌체(나무·소품이 비킴)
 // ============================================================
 import * as THREE from 'three';
 import { Merger, vcMat } from './city.js';
-import { toonMat, rbox } from './toon.js';
-import { signTexture } from './textures.js';
 import { NX, HX, HZ, T } from './mapConst.js';
 
 const STONE = '#e3ddd1', STONE_DK = '#cfc7b8', CONC = '#d8d6d0', WOOD = '#b98a5a', WOOD_DK = '#8a5f38', POLE = '#4c5560';
@@ -53,27 +51,23 @@ function buildPark(world, m, f, M) {
   const style = STYLES[f.style];
   if (style) style({ world, m, f, M, r, tiles, at, ry, face, deco });
 
-  // 이름 안내판: 공원 안쪽 가장자리 가운데 (강변도로에서 보이게 안쪽을 봄 · 수영장·자벌레가 있는 곳은 옆으로 비켜)
-  // 자리는 마른 땅만 (물·다리·차도 칸이 아닌 곳): 원하는 u 에서 양옆으로 찾고, 안쪽 가장자리에서 조금씩 공원 안으로
-  const dry = (x, z) => { const k = m.i(...m.t(x, z)); return m.tile[k] !== T.WATER && m.tile[k] !== T.BRIDGE && !m.roadClass?.[k]; };
-  const us = f.style === 'pool' || f.style === 'ttukseom' ? [-7.5, -8, -7, 7.5, 8, 7] : [0, 1, -1, 2, -2, 3, -3, 4, -4]; // 수영장·자벌레가 있는 곳은 양 끝 옆으로
-  let spot = null;
-  for (let dn = 0; dn <= 2 && !spot; dn += 0.5) for (const u of us) {
-    const [x, z] = at(u, -(f.D - 1.6 - dn));
-    if ([-1.2, 0, 1.2].every((t) => dry(x + f.ux * t, z + f.uz * t))) { spot = [x, z]; break; }
-  }
-  const [sx, sz] = spot || at(0, -(f.D - 1.6)), board = new THREE.Mesh(rbox(2.4, 0.5, 0.08), toonMat({ map: signTexture(f.name, { w: 120, h: 24, size: 13, bg: '#2f7d4f', fg: '#ffffff' }) }));
-  board.position.set(sx, 1.05, sz); board.rotation.y = face + Math.PI; world.scene.add(board);
-  for (const s of [-1, 1]) { const [px, pz] = [sx + f.ux * s * 1.0, sz + f.uz * s * 1.0]; M.box(0.1, 1.2, 0.1, WOOD_DK, px, 0.6, pz); deco(px, pz, 0.1); }
+  // 이름 팻말은 세우지 않음 · 지도·검색 핀만 (공원 가운데, 마른 땅)
+  const dry = (x, z) => { const k = m.i(...m.t(x, z)); return m.tile[k] !== T.WATER && m.tile[k] !== T.BRIDGE; };
+  const [sx, sz] = [0, 0.5, -0.5, 1, -1].map((dn) => at(0, -(f.D / 2) + dn)).find(([x, z]) => dry(x, z)) || at(0, -(f.D / 2));
   const a = { x: f.cx, z: f.cz, y: 1.2, hw: (f.u1 - f.u0) / 4, hd: f.D / 2 };
-  world.landmarkPins?.push({ id: `park:${f.id}`, name: f.name, x: sx - f.nx * 0.8, z: sz - f.nz * 0.8, a });
+  world.landmarkPins?.push({ id: `park:${f.id}`, name: f.name, x: sx, z: sz, a });
 }
 
+// 벤치: 주민이 앉을 만한 크기 (앉는 판 높이 0.45 · 폭 1.5 · 등받이 · 팔걸이)
 function bench(M, x, z, ry) {
   const c = Math.cos(ry), s = Math.sin(ry), off = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
-  M.box(0.9, 0.07, 0.32, WOOD, x, 0.36, z, ry);
-  { const [bx, bz] = off(0, -0.15); M.box(0.9, 0.28, 0.06, WOOD, bx, 0.55, bz, ry); }
-  for (const lx of [-0.38, 0.38]) { const [lx2, lz2] = off(lx, 0); M.box(0.07, 0.36, 0.3, WOOD_DK, lx2, 0.18, lz2, ry); }
+  for (const lz of [-0.12, 0.06, 0.24]) { const [bx, bz] = off(0, lz); M.box(1.5, 0.07, 0.16, WOOD, bx, 0.45, bz, ry); } // 앉는 판 세 줄
+  for (const y of [0.68, 0.88]) { const [bx, bz] = off(0, -0.26); M.box(1.5, 0.14, 0.06, WOOD, bx, y, bz, ry); } // 등받이 두 줄
+  for (const lx of [-0.68, 0.68]) {
+    const [fx, fz] = off(lx, 0.05); M.box(0.08, 0.45, 0.5, WOOD_DK, fx, 0.225, fz, ry); // 다리
+    const [ax, az] = off(lx, 0.02); M.box(0.08, 0.06, 0.5, WOOD_DK, ax, 0.62, az, ry);  // 팔걸이
+    const [px, pz] = off(lx, -0.26); M.box(0.08, 0.95, 0.07, WOOD_DK, px, 0.475, pz, ry); // 등받이 기둥
+  }
 }
 
 const STYLES = {
