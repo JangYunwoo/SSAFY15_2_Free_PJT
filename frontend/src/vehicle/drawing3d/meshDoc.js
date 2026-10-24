@@ -4,7 +4,8 @@
 //  - 지도는 RLE: labels = [값, 개수, …], mask = [0 개수, 1 개수, 0 개수, …] (서버 DrawnVehicleRules 와 같은 모양 · 한도)
 //  - 불러오기 실패 복구: 문서가 깨졌으면 원본 그림에서 다시 만들고, 그것도 안 되면 기본 3D 실루엣 (오류로 멈추지 않음)
 // ============================================================
-import { applyLook, assemble, fallbackModel, generateVehicle, GENERATOR_VERSION } from './generate.js';
+import { applyLook, assemble, fallbackModel, generateVehicle, GENERATOR_VERSION, INFLATE_VERSION, VIEWS } from './generate.js';
+import { PUFFS } from './inflate.js';
 import { validateLook } from './look.js';
 import { MAX_REGIONS } from './paintTexture.js';
 
@@ -46,11 +47,13 @@ export function decodeMask(runs, cells) {
   return out;
 }
 
-/** model → 저장 문서 */
+/** model → 저장 문서. 부풀린 몸(2판)은 version 2 + 어느 쪽 그림 · 통통함 */
 export function toMeshDoc(model) {
   const p = model.paint;
+  const v2 = model.kind === 'inflate' ? { view: model.view, kind: 'inflate', puff: model.puff ?? 'normal', chassisClass: null } : null;
   return {
-    version: GENERATOR_VERSION,
+    version: v2 ? INFLATE_VERSION : GENERATOR_VERSION,
+    ...v2,
     aspect: r4(model.aspect),
     source: model.fallback ? 'fallback' : 'silhouette',
     reason: model.reason ?? null,
@@ -68,7 +71,12 @@ export function toMeshDoc(model) {
 export function checkMeshDoc(d) {
   const e = [];
   if (!d || typeof d !== 'object') return ['mesh'];
-  if (d.version !== GENERATOR_VERSION) e.push('version');
+  if (d.version !== GENERATOR_VERSION && d.version !== INFLATE_VERSION) e.push('version');
+  if (d.version === INFLATE_VERSION) {
+    if (!VIEWS.includes(d.view)) e.push('view');
+    if (d.kind !== 'inflate') e.push('kind');     // 차체(kind: chassis)는 4단계
+    else if (!PUFFS.includes(d.puff)) e.push('puff');
+  }
   if (!(d.aspect > 0.05 && d.aspect <= 20)) e.push('aspect');
   if (!Array.isArray(d.parts) || !d.parts.length || d.parts.length > MAX_PARTS) e.push('parts');
   else d.parts.forEach((pt, i) => {
@@ -93,7 +101,12 @@ export function fromMeshDoc(d) {
     mask: decodeMask(d.paint.mask, cells),
   };
   for (const v of paint.labels) if (v < 0 || v >= paint.regions.length) throw new Error('labels-range');
-  return assemble({ parts: d.parts, aspect: d.aspect, paint, source: d.source === 'fallback' ? 'fallback' : 'silhouette', reason: d.reason ?? null });
+  return assemble({ parts: d.parts, aspect: d.aspect, paint, source: d.source === 'fallback' ? 'fallback' : 'silhouette', reason: d.reason ?? null, ...buildOptions(d) });
+}
+
+/** 저장 문서 → 생성 옵션 (v1 = 옆모습 압출) */
+function buildOptions(d) {
+  return d?.version === INFLATE_VERSION ? { view: d.view, puff: d.puff } : { view: 'side' };
 }
 
 /**
@@ -107,7 +120,7 @@ export async function modelFromSaved(saved, { loadSource = null, stock = undefin
     recovered = 'regenerated';
     try {
       const image = loadSource ? await loadSource() : null;
-      model = image ? await generateVehicle(image) : null;
+      model = image ? await generateVehicle(image, buildOptions(saved.mesh)) : null;
     } catch { model = null; }
     if (!model || model.cancelled) { model = fallbackModel('mesh-error'); recovered = 'fallback'; }
   }

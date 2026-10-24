@@ -1,6 +1,6 @@
 # 그린 탈것 2판 — 앞모습 · 무엇을 그렸나 · 통통한 3D
 
-2026-10-24 · 상태: 구현 중 (1단계 완료) · 1판: [`drawn-vehicle.md`](drawn-vehicle.md)
+2026-10-24 · 상태: 구현 중 (2단계 완료) · 1판: [`drawn-vehicle.md`](drawn-vehicle.md)
 
 > 한 줄: 그리기 전에 **무엇을 그렸는지(자동차 · 캐릭터/물건)** 와 **어느 쪽에서 봤는지(옆 · 앞)** 를 고른다.
 > 캐릭터 · 물건은 납작한 압출(지우개) 대신 **둥글게 부풀린 3D** 로 만들고, 앞모습이면 얼굴이 달리는 쪽을 본다.
@@ -146,7 +146,7 @@
 | `generate.js` | `assemble` 이 `kind` · `view` 로 압출 / 부풀리기 / 차체를 고름. `GENERATOR_VERSION = 2` | 1 |
 | `chassis.js` `chassisFor` · `mountBody` | 앞모습 = OPEN 받침 템플릿 + 캐릭터 자리 · 좌석 고정값, 자동차 = 차종 템플릿 | 2 · 4 |
 | 다른 주민 화면 (`remoteCars.js`) | 생성기를 같이 쓰므로 코드 변경 없음 — v2 문서로 E2E 만 | 2 |
-| 레이싱 (`RacingCenter` `mountBody` · `stats.ts` · `DrawnArt.ts`) | 몸통은 `mountBody` 를 따라감. 추천 스탯 `shapeOfMesh` 는 앞모습이면 몸의 옆 윤곽(높이장 가운데 줄)으로. 옆면 그림은 옆모습만, 앞모습 · 자동차는 색만 | 2 · 4 |
+| 레이싱 (`RacingCenter` `mountBody` · `stats.ts` · `DrawnArt.ts`) | 몸통은 `mountBody` 를 따라감(받침 포함). 추천 스탯 `shapeOfMesh` 는 앞모습이면 null(= 균형 분배). 옆면 그림은 옆모습만, 앞모습 · 자동차는 색만 | 2 · 4 |
 | `DrawCanvas.jsx` · `drawGuide.js` | 선택 칩 · 가이드 상자 · 밑그림 · 문구 | 1 |
 | `DrawnVehicleCustomizer.jsx` | 모양 탭(통통함), 부풀리기면 두께 면 칩 숨김, 자동차면 영역 2칩 | 1 · 3 · 4 |
 | `drawn-vehicle.md` §1.6 | "정면 그림은 받지 않음" → 이 문서 링크 | 1 |
@@ -199,3 +199,10 @@
 | 내 캐릭터가 뒤 카메라에서 캐릭터 뒷모습을 가림 | 작은 캐릭터면 좌석을 더 뒤로 · ★ 단계 2 확인 |
 | 그림 슈퍼카 겉모습이 상점과 겹침 | 슈퍼카 칩은 산 사람만 (§1-6) |
 | v2 를 모르는 예전 탭(배포 직후 새로고침 안 한 사람) | 다른 주민 v2 탈것은 생성 실패 → 1판 폴백(기본 실루엣)으로 보임. 멈추지 않음 |
+
+**2단계 ✅** — 저장 mesh v2: `toMeshDoc` 이 부풀린 몸이면 `version 2 · view · kind 'inflate' · puff · chassisClass null`, `checkMeshDoc` · `fromMeshDoc` · 원본 그림 복구(`modelFromSaved`)가 view · puff 를 따라감.
+백엔드 `DrawnVehicleRules` 가 v1 · v2 를 받음(v2 키 4개 목록 검사, v1 에 v2 키가 있으면 거절, `kind=chassis` 는 `chassisClass` OPEN · SPORTS 만 — 4단계용). DB 변경 없음.
+차고 저장 · "저장하고 섬에서 타기" 를 앞모습에도 열었다. 다른 주민 화면은 같은 생성기(`modelFromSaved`)라 코드 변경 없음. 레이싱: 앞모습은 옆면 그림(`DrawnArt`) 없이 색만, 추천 스탯은 균형.
+- 설계와 다른 점: 앞모습 추천 스탯을 "높이장 옆 윤곽" 대신 **균형**으로 — 받침이 카트라 몸 모양이 주행과 무관하고, 옆 윤곽을 지어내면 근거 없는 추천이 됨.
+- 스모크: 백엔드 `DrawnVehicleRulesTest` 5개 통과(v2 정상 · 잘못된 쪽/종류/통통함/차체 · v1 에 v2 키 · 모르는 버전). `DrawnVehicleApiTest` 는 Postgres(도커)가 없어 이 PC 에서 못 돌림.
+  프런트 `npm test` 884개 통과(저장 왕복 · v2 검사 · v1 그대로 · 레이싱 균형 3개 추가), `vite build` 통과, E2E 앞모습 흐름 그대로 통과(옆모습 "D 조향" 기존 실패 1개 그대로).

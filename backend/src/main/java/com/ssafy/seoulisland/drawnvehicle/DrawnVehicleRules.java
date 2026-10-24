@@ -20,6 +20,12 @@ public final class DrawnVehicleRules {
     private DrawnVehicleRules() {}
 
     public static final int GENERATOR_VERSION = 1;
+    /** 2판(docs/designs/drawn-vehicle-front-view.md): 앞/옆 · 부풀린 몸 또는 차체 + 그림 색. v1 은 그대로 받는다 */
+    public static final int GENERATOR_VERSION_2 = 2;
+    public static final Set<String> VIEWS = Set.of("side", "front");
+    public static final Set<String> KINDS = Set.of("inflate", "chassis");
+    public static final Set<String> PUFFS = Set.of("flat", "normal", "round");
+    public static final Set<String> CHASSIS_CLASSES = Set.of("OPEN", "SPORTS");
     public static final int MAX_MESH_BYTES = 256 * 1024;
     public static final int MAX_LOOK_BYTES = 16 * 1024;
     public static final int MAX_PARTS = 4;
@@ -33,6 +39,7 @@ public final class DrawnVehicleRules {
     private static final Pattern HEX = Pattern.compile("^#[0-9a-f]{6}$");
     private static final Pattern REASON = Pattern.compile("^[a-z-]{1,20}$");
     private static final Set<String> MESH_KEYS = Set.of("version", "aspect", "parts", "paint", "source", "reason");
+    private static final Set<String> MESH_KEYS_V2 = Set.of("version", "aspect", "parts", "paint", "source", "reason", "view", "kind", "puff", "chassisClass");
     private static final Set<String> PAINT_KEYS = Set.of("width", "height", "regions", "edge", "labels", "mask");
     private static final Set<String> LOOK_KEYS = Set.of("version", "regions", "edge", "pattern", "stickers", "finish");
     private static final Set<String> STICKER_KEYS = Set.of("stockId", "u", "v", "size", "rotation", "color", "flip");
@@ -46,8 +53,10 @@ public final class DrawnVehicleRules {
         List<String> e = new ArrayList<>();
         if (rawBytes > MAX_MESH_BYTES) e.add("mesh.size");
         if (m == null || !m.isObject()) return new MeshCheck(List.of("mesh"), 0);
-        unknown(m, MESH_KEYS, "mesh", e);
-        if (!m.path("version").isInt() || m.path("version").asInt() != GENERATOR_VERSION) e.add("mesh.version");
+        int version = m.path("version").isInt() ? m.path("version").asInt() : -1;
+        if (version != GENERATOR_VERSION && version != GENERATOR_VERSION_2) e.add("mesh.version");
+        unknown(m, version == GENERATOR_VERSION_2 ? MESH_KEYS_V2 : MESH_KEYS, "mesh", e);
+        if (version == GENERATOR_VERSION_2) checkV2(m, e);
         double aspect = m.path("aspect").isNumber() ? m.path("aspect").asDouble() : Double.NaN;
         if (!(aspect > 0.05 && aspect <= 20)) e.add("mesh.aspect");
         String source = m.path("source").isString() ? m.path("source").asString() : "";
@@ -90,6 +99,21 @@ public final class DrawnVehicleRules {
             if (!runsOk(paint.path("mask"), cells, 2, false)) e.add("mesh.paint.mask");
         }
         return new MeshCheck(e, regionCount);
+    }
+
+    // v2: 어느 쪽 그림인지 · 몸 종류. 부풀린 몸은 통통함만, 차체는 차체 종류만
+    private static void checkV2(JsonNode m, List<String> e) {
+        if (!oneOf(m.get("view"), VIEWS)) e.add("mesh.view");
+        String kind = m.path("kind").isString() ? m.path("kind").asString() : "";
+        if (!KINDS.contains(kind)) { e.add("mesh.kind"); return; }
+        JsonNode puff = m.get("puff"), cls = m.get("chassisClass");
+        boolean inflate = kind.equals("inflate");
+        if (inflate ? !oneOf(puff, PUFFS) : !(puff == null || puff.isNull())) e.add("mesh.puff");
+        if (inflate ? !(cls == null || cls.isNull()) : !oneOf(cls, CHASSIS_CLASSES)) e.add("mesh.chassisClass");
+    }
+
+    private static boolean oneOf(JsonNode n, Set<String> allowed) {
+        return n != null && n.isString() && allowed.contains(n.asString());
     }
 
     /**
