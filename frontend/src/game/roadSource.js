@@ -503,6 +503,26 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
       if (r.kind === 'connector' && /대교 [남북]쪽 끝\)$/.test(r.name) && [r.points[0], r.points.at(-1)].some((p) => riverEnds.has(key(p)))) { report.bridgeJoins?.push(`${r.name}: 강변도로가 이어져 뺌`); roads.splice(i, 1); }
     }
   }
+  // 다른 길과 안 만나는 실제 도로 끝이 강변도로 가까이(RIVERSIDE_DEAD_R)에 있으면 곧게 이어 붙임 (강변도로엔 그 자리에 꼭짓점 · 내부순환로가 난지 북쪽에서 끝남)
+  if (!trunkOnly) {
+    const river = roads.filter((r) => r.riverside), uses = new Map(), joins = [];
+    for (const r of roads) for (const p of r.points) uses.set(key(p), (uses.get(key(p)) || 0) + 1);
+    for (const r of roads) {
+      if (r.riverside || r.kind === 'connector' || r.kind === 'bridge') continue;
+      for (const last of [false, true]) {
+        const e = last ? r.points.at(-1) : r.points[0];
+        if (uses.get(key(e)) !== 1) continue;
+        let best = null;
+        for (const rv of river) { const n = nearOnLine(e, rv.points); if (n.d > 0.05 && n.d <= RIVERSIDE_DEAD_R && (!best || n.d < best.n.d)) best = { rv, n }; }
+        if (!best) continue;
+        const q = best.n.q.map((v) => Math.round(v * 1000) / 1000);
+        best.rv.points.splice(best.n.i + 1, 0, q);
+        joins.push({ kind: 'link', name: '인공 연결로', grade: 'local', lanes: 2, halfWidth: HALF[RC.LOCAL], riverside: true, points: [e.slice(), q] }); // 강변도로처럼 띠 옆 공원 가장자리 칸에도 칠함
+        uses.set(key(q), 2); report.bridgeJoins?.push(`${r.name}: 막다른 끝을 강변도로에 이음 ${best.n.d.toFixed(1)}칸`);
+      }
+    }
+    for (const j of joins) push(j);
+  }
   if (!trunkOnly) trimStationStubs(roads, map.transport?.stationAnchors || [], report);
   // 자르고 꺾은 뒤의 끝점으로 번호·이음 이름을 다시
   roads.forEach((r, i) => { r.points = r.points.map(([x, z]) => [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000]); r.id = i; r.from = key(r.points[0]); r.to = key(r.points.at(-1)); });
@@ -1028,6 +1048,7 @@ function intersect(a, b, c, d) {
 //  조각 안 한쪽 끝 → 반대 끝 걸음 수(BFS)로 2칸씩 묶어 칸 가운데 평균 → 단순화 · 강 북쪽 구면 강변북로, 남쪽이면 올림픽대로
 //  한강 다리를 만나면 다리 옆구리가 아니라 그 강둑 쪽 다리 끝 노드로 들어갔다 나옴 (나들목처럼 · 다리 차도 띠 안 점은 뺌)
 //  조각 양 끝: 가까운 다리 끝 노드(NODE_R 칸 안)로 잇거나, 가까운 일반 도로(ATTACH_R 칸 안 · 물·랜드마크·선로 예약을 안 지나는 곧은 길)에 T자로 · 둘 다 없으면 마지막 다리 끝 노드까지만
+export const RIVERSIDE_DEAD_R = 6;
 export const RIVERSIDE_MIN = 20, RIVERSIDE_ATTACH_R = 14, RIVERSIDE_NODE_R = 9; // 이보다 짧은 띠 조각은 길로 안 만듦 · 끝을 이을 일반 도로를 찾는 거리 · 끝 가까이 다리 끝 노드가 있으면 그리로
 export function riversideRoads(map, bridges = [], others = []) {
   const N = NX * NZ, seen = new Uint8Array(N), out = [];

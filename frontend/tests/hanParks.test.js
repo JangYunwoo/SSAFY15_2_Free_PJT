@@ -17,7 +17,7 @@ test('eight Han river parks sit between the water and the moved riverside road',
     for (const k of ks) {
       assert.equal(map.zone[k], ZN.PARK, `${p.name}: park zone`);
       assert.equal(map.express[k], EX.NONE, `${p.name}: riverside road inside the park at ${P(k)}`);
-      if (map.roadClass[k]) assert.ok([1, -1, NX, -NX].some((o) => map.express[k + o]), `${p.name}: road inside the park at ${P(k)}`); // 강변도로 곡선이 덮은 가장자리 칸만
+      if (map.roadClass[k] && !map.viaduct[k]) assert.ok([1, -1, NX, -NX].some((o) => map.express[k + o]), `${p.name}: road inside the park at ${P(k)}`); // 강변도로 곡선이 덮은 가장자리 칸만 (고가 진입로 밑은 위 상판이 차도)
       assert.ok(map.dHan[k] >= 1 && map.dHan[k] < hanRoadDist(...P(k)), `${p.name}: park tile beyond the road line`);
     }
   });
@@ -37,7 +37,7 @@ test('the riverside road runs inland of each park and back to the bank beyond it
 // 공원에 닿는 다리 끝은 공원 위를 고가로 (상판 높이 그대로) 건넌 뒤 비탈로 강변도로 자리에 내려옴
 test('bridges reaching a park cross it on a viaduct and ramp down at the moved road', () => {
   const { decks } = bridgeDeckSpans(map), elevated = decks.filter((d) => d.h1 > d.s1 + 0.01 || d.h0 < d.s0 - 0.01);
-  assert.deepEqual(elevated.map((d) => d.name).sort(), ['마포대교', '반포대교', '양화대교'].sort());
+  assert.deepEqual(elevated.map((d) => d.name).sort(), ['가양대교', '마포대교', '반포대교', '양화대교'].sort()); // 가양대교 북단은 넓힌 난지한강공원 위
   for (const d of elevated) {
     const [lo, hi] = d.h1 > d.s1 ? [d.s1, d.h1] : [d.h0, d.s0];
     assert.ok(hi - lo >= VIADUCT_MIN_D, `${d.name}: viaduct ${(hi - lo).toFixed(1)} tiles`);
@@ -51,7 +51,7 @@ test('bridges reaching a park cross it on a viaduct and ramp down at the moved r
   for (const name of ['양화대교', '마포대교', '반포대교']) {
     const b = map.bridgeInfo.find((q) => q.name === name), under = [];
     for (let s = b.s1; s < b.h1; s += 0.5) { const k = map.i(...map.t(b.cx + b.ux * s, b.cz + b.uz * s)); if (map.viaduct[k]) under.push(k); }
-    assert.ok(under.some((k) => map.tile[k] !== T.ROAD && map.zone[k] === ZN.PARK), `${name}: park ground under the viaduct`);
-    assert.ok(under.every((k) => map.tile[k] !== T.WATER && (map.tile[k] !== T.ROAD || map.express[k] || map.roadClass[k])), `${name}: only roads crossing beneath (no approach asphalt)`);
+    assert.ok(under.some((k) => map.zone[k] === ZN.PARK), `${name}: park ground under the viaduct`); // 위 상판이 차도라 판정 칸(roadClass)은 칠해지지만 밑은 공원
+    assert.ok(under.every((k) => map.tile[k] !== T.WATER), `${name}: no water under the land viaduct`);
   }
 });

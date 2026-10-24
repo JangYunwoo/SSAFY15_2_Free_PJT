@@ -76,7 +76,8 @@ export function paintRoads(m, rail, roads) {
     for (const k of raster[ri]) {
       // 강변북로·올림픽대로(riverside)는 옛 강변 전용 띠 위에 깔리는 길 → 그 띠 칸 · 띠에 붙은 공원 가장자리 칸에도 칠함 (랜드마크 부지는 안 됨)
       const riverOk = r.riverside && (m.express[k] === EX.ROAD || m.zone[k] === ZN.PARK) && m.zone[k] !== ZN.LANDMARK && m.tile[k] !== T.WATER && (!reserve[k] || portalMask[k] === 1);
-      if (!paveOk(k) && !riverOk) { blocked++; continue; }
+      const viaOk = r.kind === 'bridge' && !!m.viaduct?.[k]; // 한강공원 위 고가 진입로 (밑은 공원 땅 · 위 상판이 차도)
+      if (!paveOk(k) && !riverOk && !viaOk) { blocked++; continue; }
       if (roadClass[k] < cls) roadClass[k] = cls;
     }
   });

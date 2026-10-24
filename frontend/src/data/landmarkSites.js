@@ -39,7 +39,7 @@ export const LANDMARK_SITES = Object.freeze({
   license: { name: '도봉운전면허시험장', lon: 127.0472, lat: 37.6675, dx: -10 },
   // 마포·서부
   karaoke: { name: '홍대 코인노래방', lon: 126.9237, lat: 37.5563, dz: 4 },
-  worldcup: { name: '서울월드컵경기장', lon: 126.8972, lat: 37.5683, dx: -10, dz: -9, fixed: true }, // 1.5배 · 강가를 난지한강공원에 내주고 북서쪽 (불광천 서쪽) · 남쪽 출입구는 옮긴 강변북로 쪽
+  worldcup: { name: '서울월드컵경기장', lon: 126.8972, lat: 37.5683, dx: 14, dz: -15, fixed: true }, // 1.5배 · 난지한강공원 북쪽 빈 땅 (불광천 동쪽 · 내부순환로 서쪽 · 북서쪽 좁은 해안은 피함) · 남쪽 출입구는 공원 북쪽 강변북로 쪽
   botanic: { name: '서울식물원', lon: 126.8345, lat: 37.5695, door: [-3.3, 0] }, // 출입구 서쪽 면 (동쪽 문은 마곡 카페 부지를 돌아 들어오는 연결로가 38칸)
   gimpo: { name: '김포공항 국내선', lon: 126.8027, lat: 37.5584, dx: -4 },
   mokdong: { name: '목동', lon: 126.8746, lat: 37.5263, dx: 2.5, dz: -2.5 },
