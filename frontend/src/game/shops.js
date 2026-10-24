@@ -52,14 +52,14 @@ function registerDoor(world, l, shop, label, dx, dz) {
 // 공통 건물: 벽 · 문 · 창 · 지붕 · 차양
 function building(ctx, o) {
   const { M, col, world, l } = ctx;
-  const h = o.h || 2.4;
+  const h = o.h || 2.6; // 문(1.85)이 주민 키 1.7 보다 높고 그 위로 처마·이름판이 들어갈 벽 높이
   M.box(W + 0.3, 0.2, D + 0.3, o.base || '#e8dcc8', 0, 0.1, 0);
   M.box(W, h, D, o.wall, 0, h / 2 + 0.2, 0);
   if (o.trim) M.box(W + 0.12, 0.18, D + 0.12, o.trim, 0, h + 0.2, 0);
   // 문 + 문 앞 돌계단
-  M.box(1.0, 1.55, 0.12, o.door || '#c99468', 0, 0.98, D / 2 + 0.02);
-  M.box(1.16, 0.08, 0.16, o.trim || '#fff8ec', 0, 1.79, D / 2 + 0.06); // 문 위 인방
-  M.sphere(0.07, '#ffd166', 0.32, 0.95, D / 2 + 0.1);
+  M.box(1.0, 1.85, 0.12, o.door || '#c99468', 0, 1.13, D / 2 + 0.02);
+  M.box(1.16, 0.08, 0.16, o.trim || '#fff8ec', 0, 2.09, D / 2 + 0.06); // 문 위 인방
+  M.sphere(0.07, '#ffd166', 0.32, 1.1, D / 2 + 0.1);
   M.box(1.5, 0.1, 0.42, '#d9ccb4', 0, 0.05, D / 2 + 0.36);
   // 창문 (양옆): 흰 창틀 + 창살 · 창턱 · 밤에 불 켜지는 유리
   for (const sx of [-1, 1]) {
@@ -78,8 +78,8 @@ function building(ctx, o) {
     aw.position.set(0, 2.15, D / 2 + 0.45); aw.rotation.x = 0.28; ctx.add(aw);
   } else if (o.porch) {
     // 차양 대신 문 위 작은 지붕 (집)
-    M.box(1.6, 0.08, 0.7, o.porch, 0, 2.0, D / 2 + 0.33, 0, 0.26);
-    for (const sx of [-0.68, 0.68]) M.box(0.07, 0.3, 0.07, o.trim || '#fff8ec', sx, 1.86, D / 2 + 0.58);
+    M.box(1.6, 0.08, 0.7, o.porch, 0, 2.3, D / 2 + 0.33, 0, 0.26);
+    for (const sx of [-0.68, 0.68]) M.box(0.07, 0.3, 0.07, o.trim || '#fff8ec', sx, 2.16, D / 2 + 0.58);
   }
   col(-W / 2 - 0.15, W / 2 + 0.15, -D / 2 - 0.15, D / 2 + 0.15);
   // 문 앞에서 E → 가게 안
@@ -196,11 +196,11 @@ export const SHOP_BUILDERS = {
   myhome(ctx) {
     const { M, add, sign, world } = ctx;
     building(ctx, { shop: 'home', label: '내 집 들어가기', wall: '#fff8ec', trim: '#ff8fa3', roof: 'hip', roofCol: '#ff8fa3', door: '#c99468', glass: '#bfe6f7', porch: '#ff8fa3' });
-    M.box(0.4, 1.0, 0.4, '#c99468', 1.2, 3.6, -0.6); // 굴뚝
+    M.box(0.4, 1.0, 0.4, '#c99468', 1.2, 3.8, -0.6); // 굴뚝
     // 우체통 + 이름표 (이름은 들어올 때 바꿈)
     M.cyl(0.05, 0.05, 0.9, '#c99468', -2.6, 0.45, D / 2 + 0.7, 6);
     M.box(0.45, 0.32, 0.3, '#ff8fa3', -2.6, 1.0, D / 2 + 0.7);
-    const plate = signboard(add, '우리 집', { w: 1.8, h: 0.42, y: 2.62 });
+    const plate = signboard(add, '우리 집', { w: 1.8, h: 0.42, y: 2.72 });
     world.homePlate = plate;
     // 꽃밭
     for (let i = 0; i < 6; i++) M.sphere(0.13, ['#ff8fa3', '#ffd166', '#ffffff'][i % 3], -2.1 + i * 0.25 + (i > 2 ? 3.0 : 0), 0.3, D / 2 + 0.35);
