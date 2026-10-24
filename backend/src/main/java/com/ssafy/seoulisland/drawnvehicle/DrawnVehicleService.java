@@ -61,7 +61,8 @@ public class DrawnVehicleService {
     }
 
     /** 만들기 · 고치기 본문. 고치기는 name · look · modelCode 중 보낸 것만 바꾸고 revision 필수 */
-    public record Body(String name, UUID sourceFileId, JsonNode mesh, JsonNode look, String modelCode, Long revision) {}
+    /** sideSourceFileId: 앞 + 옆 두 장(mesh view both)일 때 옆모습 원본 그림 (그 밖에는 보내면 거절) */
+    public record Body(String name, UUID sourceFileId, JsonNode mesh, JsonNode look, String modelCode, Long revision, UUID sideSourceFileId) {}
 
     /** 다른 주민에게 보여 줄 소환 중인 그린 탈것 (id · 꾸미기 revision). 보는 쪽은 revision 이 바뀌면 다시 받는다 */
     public record Shared(UUID id, long revision) {}
@@ -88,18 +89,25 @@ public class DrawnVehicleService {
                 throw new ApiProblem(403, "DRAWN_VEHICLE_SUPERCAR_LOCKED", "슈퍼카 차체는 성능 상점에서 슈퍼카를 산 뒤에 쓸 수 있어요.");
             if (body.sourceFileId() == null) throw invalid(List.of("sourceFileId"));
             requireSource(player, body.sourceFileId());
+            boolean twoView = "both".equals(body.mesh().path("view").asString(""));
+            if (body.sideSourceFileId() != null) {
+                if (!twoView || body.sideSourceFileId().equals(body.sourceFileId())) throw invalid(List.of("sideSourceFileId"));
+                requireSource(player, body.sideSourceFileId());
+            }
             UUID id = UUID.randomUUID();
             try {
                 db.sql("""
-                    INSERT INTO drawn_vehicles(id, owner_player_id, name, source_file_id, generator_version, mesh_json, look_json, model_code, business_operation_id)
-                    VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?)
-                    """).params(id, player, name, body.sourceFileId(), body.mesh().path("version").asInt(),
+                    INSERT INTO drawn_vehicles(id, owner_player_id, name, source_file_id, side_source_file_id, generator_version, mesh_json, look_json, model_code, business_operation_id)
+                    VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?)
+                    """).params(id, player, name, body.sourceFileId(), body.sideSourceFileId(), body.mesh().path("version").asInt(),
                         json.writeValueAsString(body.mesh()), json.writeValueAsString(body.look()), model.code(), operation).update();
             } catch (org.springframework.dao.DuplicateKeyException e) {
                 throw new ApiProblem(409, "DRAWN_VEHICLE_SOURCE_USED", "이 그림은 이미 다른 탈것으로 저장했어요.");
             }
             // 저장된 원본 그림은 보관 (기한 해제 · 정리 작업 대상에서 빠짐)
             db.sql("UPDATE uploaded_files SET expires_at = NULL WHERE id = ?").param(body.sourceFileId()).update();
+            if (body.sideSourceFileId() != null)
+                db.sql("UPDATE uploaded_files SET expires_at = NULL WHERE id = ?").param(body.sideSourceFileId()).update();
             return view(player, row(player, id).orElseThrow(), true);
         });
     }
@@ -164,8 +172,8 @@ public class DrawnVehicleService {
         Row r = row(player, id).orElseThrow(DrawnVehicleService::notFound);
         db.sql("DELETE FROM player_drawn_vehicle_selections WHERE player_id = ? AND drawn_vehicle_id = ?").params(player, id).update();
         db.sql("UPDATE drawn_vehicles SET deleted_at = now(), updated_at = now() WHERE id = ?").param(id).update();
-        if (r.sourceFileId() != null)
-            db.sql("UPDATE uploaded_files SET expires_at = now() WHERE id = ? AND purged_at IS NULL").param(r.sourceFileId()).update();
+        for (UUID file : java.util.Arrays.asList(r.sourceFileId(), r.sideSourceFileId()))
+            if (file != null) db.sql("UPDATE uploaded_files SET expires_at = now() WHERE id = ? AND purged_at IS NULL").param(file).update();
         events.publishEvent(new SelectionChanged(player));
     }
 
@@ -229,12 +237,14 @@ public class DrawnVehicleService {
     // ---------- 내부 ----------
 
     record Row(UUID id, String name, UUID sourceFileId, String storageKey, JsonNode mesh, JsonNode look, String modelCode,
-            long revision, java.time.Instant createdAt, java.time.Instant updatedAt) {}
+            long revision, java.time.Instant createdAt, java.time.Instant updatedAt, UUID sideSourceFileId, String sideStorageKey) {}
 
     private static final String SELECT = """
         SELECT d.id, d.name, d.source_file_id, u.storage_key, u.purged_at, d.mesh_json::text AS mesh, d.look_json::text AS look,
-               d.model_code, d.revision, d.created_at, d.updated_at
+               d.model_code, d.revision, d.created_at, d.updated_at,
+               d.side_source_file_id, s.storage_key AS side_storage_key, s.purged_at AS side_purged_at
         FROM drawn_vehicles d LEFT JOIN uploaded_files u ON u.id = d.source_file_id
+             LEFT JOIN uploaded_files s ON s.id = d.side_source_file_id
         WHERE d.owner_player_id = ? AND d.deleted_at IS NULL
         """;
 
@@ -242,7 +252,8 @@ public class DrawnVehicleService {
         String key = rs.getTimestamp("purged_at") == null ? rs.getString("storage_key") : null;
         return new Row(rs.getObject("id", UUID.class), rs.getString("name"), rs.getObject("source_file_id", UUID.class), key,
                 json.readTree(rs.getString("mesh")), json.readTree(rs.getString("look")), rs.getString("model_code"),
-                rs.getLong("revision"), rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant());
+                rs.getLong("revision"), rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(),
+                rs.getObject("side_source_file_id", UUID.class), rs.getTimestamp("side_purged_at") == null ? rs.getString("side_storage_key") : null);
     }
 
     private Optional<Row> row(UUID player, UUID id) {
@@ -272,6 +283,7 @@ public class DrawnVehicleService {
             v.put("mesh", r.mesh());
             v.put("look", r.look());
             v.put("sourceUrl", r.storageKey() == null ? null : storage.presignDownload(r.storageKey(), previewTtl).toString());
+            v.put("sideSourceUrl", r.sideStorageKey() == null ? null : storage.presignDownload(r.sideStorageKey(), previewTtl).toString());
         }
         v.put("active", activeId(player).map(r.id()::equals).orElse(false));
         v.put("createdAt", r.createdAt());

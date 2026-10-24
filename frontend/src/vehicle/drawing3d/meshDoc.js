@@ -139,14 +139,16 @@ function buildOptions(d) {
  * 저장된 탈것 → model. 실패 복구 사다리: 문서 → 원본 그림으로 다시 만들기 → 기본 3D 실루엣.
  * loadSource: () => Promise<ImageData 모양> (원본 그림 서명 URL 에서) · stock: 스티커 이미지. recovered 로 어떤 길을 탔는지 알림
  */
-export async function modelFromSaved(saved, { loadSource = null, stock = undefined } = {}) {
+export async function modelFromSaved(saved, { loadSource = null, loadSide = null, stock = undefined } = {}) {
   let model, recovered = null;
   try { model = fromMeshDoc(saved.mesh); }
   catch {
     recovered = 'regenerated';
     try {
       const image = loadSource ? await loadSource() : null;
-      model = image ? await generateVehicle(image, buildOptions(saved.mesh)) : null;
+      // 앞 + 옆이면 보관한 옆모습 원본도 (없거나 못 읽으면 앞모습 한 장으로)
+      const sideImage = loadSide ? await loadSide().catch(() => null) : null;
+      model = image ? await generateVehicle(image, { ...buildOptions(saved.mesh), sideImage }) : null;
     } catch { model = null; }
     if (!model || model.cancelled) { model = fallbackModel('mesh-error'); recovered = 'fallback'; }
   }
