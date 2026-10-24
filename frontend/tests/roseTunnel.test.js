@@ -94,5 +94,5 @@ test('vines join the arches, roses gather up high, and the walkway stays clear',
   }
   for (const t of D.strands) { const { side } = local(t); if (Math.abs(side) < TUNNEL_CLEAR.side) assert.ok(t.y - t.len >= TUNNEL_CLEAR.head, 'hanging vine above head height'); }
   assert.ok(D.petals.length >= arches.length, 'fallen petals');
-  assert.ok(tunnelStats(plan).tris < 260000, `${tunnelStats(plan).tris} triangles`);
+  assert.ok(tunnelStats(plan).tris < 300000, `${tunnelStats(plan).tris} triangles`);
 });

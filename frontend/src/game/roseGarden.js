@@ -410,7 +410,7 @@ export function tunnelDressing(plan) {
   const rose = (p, n, h, s) => {
     const color = roseColor(hash(p[0], p[2], h), hash(p[2], p[0], h + 1)), q = { c, x: p[0] + n[0] * 0.09, y: p[1] + n[1] * 0.09, z: p[2] + n[2] * 0.09, nx: n[0], ny: n[1], nz: n[2], s, color };
     florets.push({ ...q, s: s * (1.45 + hash(h, p[1], 3) * 0.6), spin: hash(p[0], h, 4) * 6.3 });
-    if (hash(h, p[0], 5) < 0.33) roses.push({ ...q, s: s * 1.15 });
+    if (hash(h, p[0], 5) < 0.27) roses.push({ ...q, s: s * 1.15 });
   };
   arches.forEach((a, ai) => {
     c = Math.floor(ai / TUNNEL_CHUNK);
@@ -422,8 +422,12 @@ export function tunnelDressing(plan) {
       const r = 0.16 + h * 0.1 + hash(a.x, i, 7) * 0.06, out = r * 0.55, along = (hash(i, a.z, 9) - 0.5) * 0.22;
       const n = [-a.tz * P.ns, P.ny, a.tx * P.ns], p = W(a, P.side + P.ns * out, P.y + P.ny * out);
       clumps.push({ c, x: p[0] + a.tx * along, y: p[1], z: p[2] + a.tz * along, s: r, ry: hash(a.x, a.z, i + 20) * 6.3, v: (ai + i) % 3 });
-      if (hash(a.x, a.z, i + 40) < 0.1 + h * 0.8) rose([p[0] + a.tx * along, p[1], p[2] + a.tz * along], n, ai * 31 + i, 0.065 + hash(i, a.x, 41) * 0.05 + h * 0.02);
-      if (h > 0.6 && hash(a.z, i, 42) < 0.55) rose([p[0] - a.tx * along, p[1], p[2] - a.tz * along], n, ai * 37 + i, 0.06 + hash(a.z, i, 43) * 0.045);
+      if (hash(a.x, a.z, i + 40) < 0.25 + h * 0.75) rose([p[0] + a.tx * along, p[1], p[2] + a.tz * along], n, ai * 31 + i, 0.065 + hash(i, a.x, 41) * 0.05 + h * 0.02);
+      if (h > 0.5 && hash(i, a.x, 44) < 0.7) { // 터널 안쪽(천장)을 보는 꽃다발: 안에서 올려다봐도 장미가 보이게
+        const q = [p[0] - n[0] * out * 1.6, p[1] - n[1] * out * 1.6, p[2] - n[2] * out * 1.6];
+        florets.push({ c, x: q[0], y: q[1], z: q[2], nx: -n[0], ny: -n[1], nz: -n[2], s: 0.11 + hash(a.z, i, 45) * 0.06, spin: hash(i, a.z, 46) * 6.3, color: roseColor(hash(q[0], i, 47), hash(i, q[2], 48)) });
+      }
+      if (h > 0.45 && hash(a.z, i, 42) < 0.8) rose([p[0] - a.tx * along, p[1], p[2] - a.tz * along], n, ai * 37 + i, 0.06 + hash(a.z, i, 43) * 0.045);
     }
     // 다음 아치와 잇기 (같은 줄에서 바로 옆 아치일 때만)
     const b = arches[ai + 1];
@@ -435,7 +439,7 @@ export function tunnelDressing(plan) {
       if (hash(a.x, a.z, j + 60) < 0.14) continue;
       const pa = W(a, P.side + P.ns * out, P.y + P.ny * out), pb = W(b, P.side + P.ns * out, P.y + P.ny * out), p = mid(pa, pb, 0.35 + hash(a.z, j, 61) * 0.3);
       clumps.push({ c, x: p[0], y: p[1] + 0.03, z: p[2], s: 0.2 + hash(j, a.x, 62) * 0.08, ry: hash(a.z, a.x, j + 63) * 6.3, v: (ai + j + 1) % 3 });
-      if (hash(a.x, j, 64) < 0.7) rose(p, [-a.tz * P.ns, P.ny, a.tx * P.ns], ai * 41 + j, 0.07 + hash(j, a.z, 65) * 0.05);
+      if (hash(a.x, j, 64) < 0.92) rose(p, [-a.tz * P.ns, P.ny, a.tx * P.ns], ai * 41 + j, 0.07 + hash(j, a.z, 65) * 0.05);
       if (hash(j, a.x, 66) < 0.3) { strands.push({ c, x: p[0], y: p[1] - 0.05, z: p[2], len: 0.18 + hash(a.z, j, 67) * 0.12, ry: hash(j, a.z, 68) * 6.3 }); } // 지붕 밑으로 살짝 늘어짐 (머리 위)
     }
     // 옆면: 아치 사이로 대각선으로 걸친 덩굴 (한쪽 높은 곳 → 다음 아치 낮은 곳 · 밖으로) + 늘어진 줄기 끝 장미
