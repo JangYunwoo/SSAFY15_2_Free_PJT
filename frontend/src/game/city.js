@@ -5,6 +5,7 @@ import { U, toonMat, soft, rbox, stylize, blobShadow } from './toon.js';
 import { rng } from './rng.js';
 import { LANE_OFFSET, LINE_HW, YELLOW, DASH, GAP } from './roadNetwork.js';
 import { footBridges, FOOT_EXT } from './footBridges.js';
+import { DECK_PAD, RAIL_OUT } from './roadBridges.js';
 import { bridgeDeckSpans, bridgePierRows, pierColumns, deckHeight, deckPoint, PIER_R, PIER_COL_R } from './bridgePiers.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -389,16 +390,7 @@ export function buildBridges(world, map) {
     if (map.bkind[k] === 1) {
       continue; // 상판 곡면·양 끝 진입로는 아래에서 다리 하나로 그림 (단면을 땅 높이로 이어 씀)
     } else if (map.roadClass?.[k]) {
-      // 차도용 작은 다리 (지천을 건너는 차도): 한강 다리와 같은 톤 — 상판 위는 땅 위 차도 겉면이 그대로 이어지고(world.js 가 안 막음),
-      //  그 밑에 벽돌 옆면 상판 · 물 쪽 가장자리에 벽돌 난간 + 크림색 갓돌 (판자·나무 난간은 보행 다리만)
-      const water = (dx, dz) => { const nx = tx + dx, nz = tz + dz; return nx >= 0 && nz >= 0 && nx < NX && nz < NZ && map.tile[nz * NX + nx] === T.WATER; };
-      small.box(1, 0.32, 1, BRICK_DK, x, -0.175, z);
-      for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-        if (!water(dx, dz)) continue;
-        const ex = x + dx * 0.43, ez = z + dz * 0.43, along = dz !== 0;
-        small.box(along ? 1 : 0.16, 0.4, along ? 0.16 : 1, (tx + tz) % 2 ? BRICK : BRICK_DK, ex, 0.2, ez);
-        small.box(along ? 1.02 : 0.22, 0.08, along ? 0.22 : 1.02, STONE, ex, 0.44, ez);
-      }
+      continue; // 차도용 작은 다리: 칸 대신 그린 차도 곡선을 따라 아래에서 다리 하나로 그림 (roadBridges.js)
     } else if (foot.of[k] >= 0) {
       continue; // 보행 다리: 강둑 → 강둑 곧은 띠로 아래에서 다리 하나로 그림 (footBridges.js)
     } else {
@@ -437,6 +429,27 @@ export function buildBridges(world, map) {
         small.box(dx ? 0.26 : 1.04, 0.22, dx ? 1.04 : 0.26, STONE_DK, x + dx * 0.44, -0.16, z + dz * 0.44);
       }
     }
+  }
+  // 차도용 작은 다리 (지천을 건너는 차도): 그린 차도 곡선을 따라 (roadBridges.js · world.js 가 같은 상판 위에 차도 겉면을 그림)
+  //  상판 = 차도 폭 + 양옆 DECK_PAD 벽돌 판 · 양쪽 가장자리가 물 위인 구간에 벽돌 난간 + 크림색 갓돌 (끊김 없이 한 줄) · 난간 양 끝은 벽돌 기둥 + 갓돌
+  //  예전엔 칸마다 네모 판·난간이라 곡선 차도와 어긋나 끊기고 차도 위로 튀어나왔음
+  for (const rb of world.roadBridges?.bridges || []) {
+    const { pts, hw } = rb, seg = (i) => { const p = pts[i], q = pts[i + 1]; return { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, len: Math.hypot(q.x - p.x, q.z - p.z), ry: Math.atan2(q.x - p.x, q.z - p.z), nx: (p.nx + q.nx) / 2, nz: (p.nz + q.nz) / 2 }; };
+    for (let i = rb.deck[0]; i < rb.deck[1]; i++) { const g = seg(i); small.box((hw + DECK_PAD) * 2, 0.32, g.len + 0.03, BRICK_DK, g.x, -0.175, g.z, g.ry); }
+    rb.sides.forEach((sd, n) => {
+      if (!sd) return;
+      const sg = n ? 1 : -1, off = sg * (hw + RAIL_OUT);
+      for (let i = sd[0]; i < sd[1]; i++) {
+        const g = seg(i), x = g.x + g.nx * off, z = g.z + g.nz * off;
+        small.box(0.16, 0.4, g.len + 0.04, i % 4 < 2 ? BRICK : BRICK_DK, x, 0.2, z, g.ry);
+        small.box(0.24, 0.08, g.len + 0.05, STONE, x, 0.44, z, g.ry);
+      }
+      for (const i of [sd[0], sd[1]]) {
+        const p = pts[i], x = p.x + p.nx * off, z = p.z + p.nz * off, ry = Math.atan2(p.nz, -p.nx); // 차도 진행 방향
+        small.box(0.3, 0.58, 0.3, BRICK_DK, x, 0.29, z, ry);
+        small.box(0.36, 0.08, 0.36, STONE, x, 0.62, z, ry);
+      }
+    });
   }
   // 보행 다리 (지천·노들섬): 칸 묶음마다 강둑 → 강둑 곧은 나무 다리 하나 (footBridges.js · 걷는 띠와 같은 모양)
   //  판자는 건너는 방향에 수직 · 양옆 받침 보 + 난간(손잡이·가운데 가로대·0.5칸마다 기둥) · 양 끝은 굵은 끝기둥 + 머리와 둑에 걸친 돌 받침
