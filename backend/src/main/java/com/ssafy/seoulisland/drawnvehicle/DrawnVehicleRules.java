@@ -112,6 +112,12 @@ public final class DrawnVehicleRules {
         if (inflate ? !(cls == null || cls.isNull()) : !oneOf(cls, CHASSIS_CLASSES)) e.add("mesh.chassisClass");
     }
 
+    /** 슈퍼카 차체(그린 자동차 · chassisClass SPORTS)는 상점에서 SPORTS 모델을 산 사람만 */
+    public static boolean needsSupercar(JsonNode m) {
+        return m != null && m.path("version").asInt() == GENERATOR_VERSION_2 && "chassis".equals(m.path("kind").asString(""))
+                && "SPORTS".equals(m.path("chassisClass").asString(""));
+    }
+
     private static boolean oneOf(JsonNode n, Set<String> allowed) {
         return n != null && n.isString() && allowed.contains(n.asString());
     }

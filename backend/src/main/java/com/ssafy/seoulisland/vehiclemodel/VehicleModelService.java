@@ -92,6 +92,11 @@ public class VehicleModelService {
         return codes;
     }
 
+    /** 이 차종(bodyClass) 모델을 하나라도 가졌는지 — 그린 자동차의 슈퍼카 차체 잠금 */
+    public boolean ownsBodyClass(UUID player, String bodyClass) {
+        return owned(player).stream().map(this::find).flatMap(Optional::stream).anyMatch(m -> bodyClass.equals(m.bodyClass()));
+    }
+
     public boolean owns(UUID player, String code) {
         if (STARTER.equals(code)) return true;
         return db.sql("SELECT count(*) FROM player_vehicle_models WHERE player_id = ? AND model_code = ?")

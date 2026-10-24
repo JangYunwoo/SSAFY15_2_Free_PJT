@@ -15,6 +15,7 @@
 //   3) 빈 판 → 기본 3D 실루엣 폴백 + 안내 (오류 화면 아님)
 //   4) 확장자만 .png 인 SVG 파일 → 업로드 거절 안내 (그림으로 쓰지 않음)
 //   5) 앞모습(2판): 앞모습 고르기 → 피카츄 올리기 → 부풀린 몸 + 받침 미리보기 → 모양(통통함) → 섬에서 타기 · 달리기
+//   6) 자동차(2판): 자동차 고르기 → 손님은 슈퍼카 잠김 → 그림 올리기 → 카트 차체 + 그림 색 → 차체 칩 → 섬에서 타기
 //  결과는 JSON 한 줄씩 stdout. 실패하면 종료 코드 1
 // ============================================================
 import { spawn, execFileSync } from 'node:child_process';
@@ -197,8 +198,9 @@ try {
   await waitFor(`document.querySelector('#view') && !document.querySelector('#makeScreen')`, 30000, 250);
   await sleep(1500);
 
-  // 1) 직접 그리기 → 3D
+  // 1) 직접 그리기 → 3D (옆모습 캐릭터 · 물건 = 부풀린 몸)
   await openGarage();
+  await click('🐱 캐릭터 · 물건'); await click('➡️ 옆모습');
   const car = [[0.18, 0.7], [0.2, 0.45], [0.35, 0.4], [0.45, 0.25], [0.65, 0.25], [0.75, 0.42], [0.85, 0.45], [0.86, 0.7], [0.18, 0.7]];
   await stroke(car);
   for (const cx of [0.32, 0.7]) await stroke(Array.from({ length: 13 }, (_, i) => [cx + 0.05 * Math.cos(i / 12 * Math.PI * 2), 0.72 + 0.075 * Math.sin(i / 12 * Math.PI * 2)]));
@@ -455,6 +457,37 @@ try {
     await backToBoard().catch(() => {});
     await click('올린 그림 빼고 판에 그리기').catch(() => {});
     await click('➡️ 옆모습');
+  }
+
+  // 6) 자동차: 카트 차체 + 그림 색 (손님은 슈퍼카 잠김)
+  {
+    await click('🚗 자동차');
+    await waitFor(`!!${buttonByText('🏎️ 슈퍼카 🔒')}`, 10000);
+    check('car: supercar is locked for a guest', await evaluate(`${buttonByText('🏎️ 슈퍼카 🔒')}.disabled === true`));
+    const { root } = await send('DOM.getDocument');
+    const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#garage input[type=file]' });
+    await send('DOM.setFileInputFiles', { nodeId, files: [resolve(files.pikachu)] });
+    await waitFor(q('.drawn-upload img'), 10000);
+    await click('3D 탈것 만들기');
+    await waitFor(q('[data-testid="drawn-preview"] canvas'), 20000);
+    await sleep(800);
+    s = await previewState();
+    const chips = await evaluate(`[...document.querySelectorAll('#garage .drawn-region')].map((b) => b.textContent.trim())`);
+    const tabs = await evaluate(`[...document.querySelectorAll('#garage [role=tab]')].map((b) => b.textContent.trim())`);
+    check('car: kart body painted with the drawing colours', s.ok && s.litPixels > 20 && chips[0] === '차체' && tabs.join() === '색칠,재질', { ...s, chips, tabs });
+    await shot('6-car-preview');
+    await click('꾸미기 완료');
+    await evaluate(`__game.warp(__game.player.position.x + 6, __game.player.position.z + 6)`);
+    await click('🚗 섬에서 타기');
+    await sleep(600);
+    const cc = await carState();
+    const tags = await evaluate(`(() => { const t = new Set(); __game.car.body.traverse((o) => { if (o.isMesh) t.add(o.userData.meshTag); }); return [...t]; })()`);
+    check('car: rides as a kart body', !cc.garage && cc.parked && cc.body === 'drawn-vehicle-body' && cc.wheels === 4 && tags.includes('body') && tags.includes('secondary'), { ...cc, tags });
+    await shot('6-car-island');
+    await openGarage();
+    await backToBoard().catch(() => {});
+    await click('올린 그림 빼고 판에 그리기').catch(() => {});
+    await click('🐱 캐릭터 · 물건'); await click('➡️ 옆모습');
   }
 
   // 4) 가짜 PNG(SVG) → 거절

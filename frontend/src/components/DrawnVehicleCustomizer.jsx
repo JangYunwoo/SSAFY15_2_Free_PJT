@@ -26,13 +26,15 @@ const previewHeight = () => (typeof window !== 'undefined' && window.innerWidth 
 export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸미기 완료', children }) {
   const [s, dispatch] = useReducer(lookReducer, model, (m) => initLookEditor(m.look, m.initialLook ?? m.look));
   const [tab, setTab] = useState('color');
-  const [target, setTarget] = useState(0);     // 색칠할 곳: 영역 번호 또는 'edge'
+  const [target, setTarget] = useState(model.kind === 'chassis' ? model.slots.body : 0);     // 색칠할 곳: 영역 번호 또는 'edge'
   const [stock, setStock] = useState(null);    // 스티커 이미지 (처음 쓸 때 받음)
   const [stockError, setStockError] = useState(false);
   const [armed, setArmed] = useState(STICKER_IDS[0]); // 몸통을 누르면 붙일 스티커
   const L = s.look, sel = s.selected, sticker = sel >= 0 ? L.stickers[sel] : null;
   const inflated = model.kind === 'inflate';
-  const tabs = inflated ? [...TABS, SHAPE_TAB] : TABS;
+  const car = model.kind === 'chassis';   // 자동차: 차체 · 보조 색과 재질만 (무늬 · 스티커는 차종 옆면 템플릿 연결 뒤)
+  const tabs = car ? TABS.filter(([id]) => id === 'color' || id === 'finish') : inflated ? [...TABS, SHAPE_TAB] : TABS;
+  const carChips = car ? [['body', '차체', model.slots.body], ...(model.slots.secondary === null ? [] : [['secondary', '보조', model.slots.secondary]])] : null;
   const [puff, setPuffState] = useState(model.puff ?? 'normal');
 
   useEffect(() => {
@@ -66,6 +68,7 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
       return;
     }
     if (p.side === 'edge') { setTarget('edge'); setTab('color'); return; }
+    if (p.side === 'slot') { const id = p.slot === 'secondary' ? model.slots.secondary : model.slots.body; if (id !== null) { setTarget(id); setTab('color'); } return; }
     const { width: w, height: h } = model.paint;
     const labels = p.side === 'back' ? model.back.labels : model.paint.labels;   // 뒤 장은 작은 무늬를 지운 지도
     const x = Math.min(w - 1, Math.floor(p.u * w)), y = Math.min(h - 1, Math.floor(p.v * h));
@@ -108,12 +111,16 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
             <section className="vc-section" aria-label="색칠">
               <h3>칠할 곳 <small>그림에서 찾은 색 영역</small></h3>
               <div className="vc-chips">
-                {model.paint.regions.map((r) => (
+                {car ? carChips.map(([key, label, id]) => (
+                  <button key={key} type="button" className={`vc-chip drawn-region${target === id ? ' sel' : ''}`} onClick={() => setTarget(id)}>
+                    <i style={{ background: regionColor(model.paint, L, id) }} />{label}
+                  </button>
+                )) : model.paint.regions.map((r) => (
                   <button key={r.id} type="button" className={`vc-chip drawn-region${target === r.id ? ' sel' : ''}`} onClick={() => setTarget(r.id)}>
                     <i style={{ background: regionColor(model.paint, L, r.id) }} />영역 {r.id + 1}
                   </button>
                 ))}
-                {!inflated && <button type="button" className={`vc-chip drawn-region${target === 'edge' ? ' sel' : ''}`} onClick={() => setTarget('edge')}>
+                {!inflated && !car && <button type="button" className={`vc-chip drawn-region${target === 'edge' ? ' sel' : ''}`} onClick={() => setTarget('edge')}>
                   <i style={{ background: edgeColor(model.paint, L) }} />두께 면
                 </button>}
               </div>
@@ -127,13 +134,13 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
                 <label>직접 고르기 <input type="color" value={targetColor} onChange={(e) => hexOk(e.target.value) && paint(e.target.value.toLowerCase())} /></label>
                 {target === 'edge' && L.edge && <button type="button" className="btn" onClick={() => dispatch({ type: 'edgeColor', color: null })}>가장자리 색 따라가기</button>}
               </div>
-              <h3>한 벌로 칠하기 <small>넓은 영역부터</small></h3>
+              {!car && <><h3>한 벌로 칠하기 <small>넓은 영역부터</small></h3>
               <div className="vc-palette">
                 {PALETTE.map(([b, c]) => (
                   <button key={b + c} type="button" className="vc-swatch" style={{ background: `linear-gradient(135deg, ${b} 60%, ${c} 60%)` }} aria-label={`팔레트 ${b} ${c}`}
                     onClick={() => dispatch({ type: 'palette', colors: [b.toLowerCase(), c.toLowerCase()] })} />
                 ))}
-              </div>
+              </div></>}
             </section>
           )}
 

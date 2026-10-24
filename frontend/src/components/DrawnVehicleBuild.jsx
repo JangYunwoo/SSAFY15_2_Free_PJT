@@ -24,7 +24,7 @@ export default function DrawnVehicleBuild({ request, onBack, onModel, actions })
       if (ac.signal.aborted) return;
       // 그림을 못 읽어도 (빈 이미지로) 진행 → 생성기가 기본 실루엣으로 바꾼다
       const model = await generateVehicle(image ?? { width: 1, height: 1, data: new Uint8ClampedArray(4) }, {
-        signal: ac.signal, view: request.view ?? 'side',
+        signal: ac.signal, view: request.view ?? 'side', category: request.category ?? 'character', chassisClass: request.chassisClass ?? 'OPEN',
         onStep: (_, i) => setState((s) => ({ ...s, step: i })),
       });
       if (model.cancelled || ac.signal.aborted) { if (!model.cancelled) disposeModel(model); return; }

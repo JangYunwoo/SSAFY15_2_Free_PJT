@@ -254,3 +254,75 @@ test('side view saves as v2 side and reloads the same body; puff changes rebuild
   assert.ok(model.size.width < w, 'flat is thinner');
   assert.ok(Math.abs(model.mesh.geometry.boundingBox.min.y) < 1e-6);
 });
+
+// ---------- 자동차 = 차체 + 그림 색 (4단계) ----------
+import { carSlots } from '../src/vehicle/drawing3d/carBody.js';
+import { disposeModel } from '../src/vehicle/drawing3d/generate.js';
+import { chassisTemplate } from '../src/game/vehicleChassis.js';
+
+const BLUE = [60, 110, 230, 255], WHITE_STRIPE = [250, 250, 250, 255];
+function blueCar() {
+  const img = sideCar();                                   // 빨간 차 옆모습
+  img.fill((x, y) => x > 60 && x < 540 && y > 140 && y < 240, BLUE);
+  img.fill((x, y) => x > 200 && x < 420 && y > 70 && y <= 140, RED);   // 지붕 = 보조
+  img.fill(inE(160, 245, 30, 30), BLACK); img.fill(inE(440, 245, 30, 30), BLACK);   // 바퀴
+  return img;
+}
+const carOf = (img, chassisClass = 'OPEN') => generateVehicle(img, { category: 'car', chassisClass });
+
+test('car: the drawing paints a kart body — body = widest light colour, secondary = next, black wheels ignored', async () => {
+  const model = await carOf(blueCar());
+  assert.equal(model.kind, 'chassis');
+  assert.equal(model.chassisClass, 'OPEN');
+  const { body, secondary } = model.slots;
+  const hex = (id) => model.paint.regions[id].color;
+  assert.ok(parseInt(hex(body).slice(5, 7), 16) > 150, `body is the blue ${hex(body)}`);
+  assert.ok(parseInt(hex(secondary).slice(1, 3), 16) > 150, `secondary is the red roof ${hex(secondary)}`);
+  const tags = [];
+  model.body.traverse((o) => { if (o.isMesh) tags.push([o.userData.meshTag, o.material]); });
+  assert.ok(tags.filter(([t]) => t === 'body').every(([, m]) => m === model.mats.body));
+  assert.ok(tags.filter(([t]) => t === 'secondary').every(([, m]) => m === model.mats.sec));
+  // 꾸미기: 차체 색이 칠 재질로, 다른 차와 같이 쓰는 툰 재질 캐시는 그대로
+  applyLook(model, { ...model.look, regions: { ...model.look.regions, [body]: '#123456' } });
+  assert.equal(model.mats.body.color.getHexString(), '123456');
+  // 섀시 = 카트 템플릿 그대로
+  const tpl = chassisFor(model), K = chassisTemplate('OPEN');
+  assert.deepEqual(tpl.attachment.wheels, K.attachment.wheels);
+  assert.deepEqual(tpl.size, K.size);
+  const mounted = mountBody(model, tpl);
+  assert.equal(mounted.children[0].children.length, model.body.children.length);
+  disposeModel(model);
+});
+
+test('car: slot picking skips dark and paper-white regions', () => {
+  const regions = [{ id: 0, color: '#101010' }, { id: 1, color: '#fafafa' }, { id: 2, color: '#3366cc' }];
+  assert.deepEqual(carSlots({ regions }), { body: 2, secondary: null });
+});
+
+test('car: supercar body saves as v2 chassis and reloads; unknown bodies are rejected', async () => {
+  const model = await carOf(blueCar(), 'SPORTS');
+  assert.equal(model.chassisClass, 'SPORTS');
+  const doc = toMeshDoc(model);
+  assert.deepEqual([doc.version, doc.kind, doc.chassisClass, doc.puff], [2, 'chassis', 'SPORTS', null]);
+  assert.deepEqual(checkMeshDoc(doc), []);
+  assert.ok(checkMeshDoc({ ...doc, chassisClass: 'SUV' }).includes('chassisClass'));
+  const again = fromMeshDoc(JSON.parse(JSON.stringify(doc)));
+  assert.equal(again.kind, 'chassis');
+  assert.equal(again.chassisClass, 'SPORTS');
+  assert.deepEqual(again.slots, model.slots);
+});
+
+test('car: an empty drawing still makes a car (one colour), not the fallback silhouette', async () => {
+  const model = await carOf(canvas(200, 100));
+  assert.equal(model.kind, 'chassis');
+  assert.equal(model.fallback, false);
+  assert.ok(model.notice);
+});
+
+test('car drives with the real Car', async () => {
+  const model = await carOf(blueCar());
+  const car = new Car(world()), tpl = chassisFor(model);
+  car.setTemplate(tpl); car.setBody(mountBody(model, tpl)); car.place(0, 0, 0); car.enter();
+  for (let i = 0; i < 60; i++) car.update(1 / 60, i / 60, new Set(['KeyW']));
+  assert.ok(car.pos.z > 1);
+});

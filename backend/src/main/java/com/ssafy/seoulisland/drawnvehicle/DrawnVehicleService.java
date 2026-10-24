@@ -84,6 +84,8 @@ public class DrawnVehicleService {
             var lookErrors = DrawnVehicleRules.checkLook(body.look(), mesh.regionCount(), bytes(body.look()), contract::isStock);
             if (!lookErrors.isEmpty()) throw invalid(lookErrors);
             var model = models.requireOwned(player, body.modelCode());
+            if (DrawnVehicleRules.needsSupercar(body.mesh()) && !models.ownsBodyClass(player, "SPORTS"))
+                throw new ApiProblem(403, "DRAWN_VEHICLE_SUPERCAR_LOCKED", "슈퍼카 차체는 성능 상점에서 슈퍼카를 산 뒤에 쓸 수 있어요.");
             if (body.sourceFileId() == null) throw invalid(List.of("sourceFileId"));
             requireSource(player, body.sourceFileId());
             UUID id = UUID.randomUUID();
