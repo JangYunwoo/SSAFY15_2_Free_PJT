@@ -4,6 +4,7 @@ import { PALETTE } from './vehicleCustomization/ColorPanel.jsx';
 import { SWATCHES } from '../game/paintDraft.js';
 import { STOCK_URLS } from '../vehicle/template.js';
 import { applyLook } from '../vehicle/drawing3d/generate.js';
+import { PUFF, PUFFS, setPuff } from '../vehicle/drawing3d/inflate.js';
 import { FINISH_LABEL, FINISHES, MAX_STICKERS, PATTERN_LABEL, PATTERNS, PATTERN_SCALE, STICKER_IDS, STICKER_SIZE, edgeColor, regionColor, stickerInfo } from '../vehicle/drawing3d/look.js';
 import { canRedo, canUndo, initLookEditor, isChanged, lookReducer } from '../vehicle/drawing3d/lookEditor.js';
 import { sharedStickers } from '../vehicle/drawing3d/stickers.js';
@@ -17,6 +18,7 @@ import '../styles/vehicleCustomization.css';
 //  - 모양은 차 꾸미기(.vc-*) 그대로: 넓으면 미리보기 | 도구 두 칸, 좁으면(모바일) 한 칸
 // ============================================================
 const TABS = [['color', '색칠'], ['pattern', '무늬'], ['sticker', '스티커'], ['finish', '재질']];
+const SHAPE_TAB = ['shape', '모양'];   // 부풀린 몸(앞모습)만: 통통함
 const hexOk = (c) => /^#[0-9a-f]{6}$/i.test(c);
 // 좁은 화면(모바일)은 미리보기를 낮게: 도구가 한 화면에 더 보이게
 const previewHeight = () => (typeof window !== 'undefined' && window.innerWidth < 720 ? 240 : 320);
@@ -29,6 +31,9 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
   const [stockError, setStockError] = useState(false);
   const [armed, setArmed] = useState(STICKER_IDS[0]); // 몸통을 누르면 붙일 스티커
   const L = s.look, sel = s.selected, sticker = sel >= 0 ? L.stickers[sel] : null;
+  const inflated = model.kind === 'inflate';
+  const tabs = inflated ? [...TABS, SHAPE_TAB] : TABS;
+  const [puff, setPuffState] = useState(model.puff ?? 'normal');
 
   useEffect(() => {
     let live = true;
@@ -61,7 +66,8 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
       return;
     }
     if (p.side === 'edge') { setTarget('edge'); setTab('color'); return; }
-    const { width: w, height: h, labels } = model.paint;
+    const { width: w, height: h } = model.paint;
+    const labels = p.side === 'back' ? model.back.labels : model.paint.labels;   // 뒤 장은 작은 무늬를 지운 지도
     const x = Math.min(w - 1, Math.floor(p.u * w)), y = Math.min(h - 1, Math.floor(p.v * h));
     setTarget(labels[y * w + x]); setTab('color');
   }, [tab, sel, armed, model]);
@@ -93,7 +99,7 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
 
         <div className="vc-side">
           <div className="vc-chips" role="tablist" aria-label="꾸미기 도구">
-            {TABS.map(([id, label]) => (
+            {tabs.map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} className={`vc-chip${tab === id ? ' sel' : ''}`} onClick={() => setTab(id)}>{label}</button>
             ))}
           </div>
@@ -107,9 +113,9 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
                     <i style={{ background: regionColor(model.paint, L, r.id) }} />영역 {r.id + 1}
                   </button>
                 ))}
-                <button type="button" className={`vc-chip drawn-region${target === 'edge' ? ' sel' : ''}`} onClick={() => setTarget('edge')}>
+                {!inflated && <button type="button" className={`vc-chip drawn-region${target === 'edge' ? ' sel' : ''}`} onClick={() => setTarget('edge')}>
                   <i style={{ background: edgeColor(model.paint, L) }} />두께 면
-                </button>
+                </button>}
               </div>
               <h3>게임 팔레트</h3>
               <div className="vc-palette">
@@ -214,6 +220,19 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
                 ))}
               </div>
               <p className="vc-cap">유광은 윤기, 메탈릭은 또렷한 명암과 차가운 가장자리 빛이 나요. 섬 그림체에 맞춰 거울 반사는 쓰지 않아요.</p>
+            </section>
+          )}
+
+          {tab === 'shape' && inflated && (
+            <section className="vc-section" aria-label="모양">
+              <h3>통통함</h3>
+              <div className="vc-row" role="radiogroup" aria-label="통통함">
+                {PUFFS.map((p) => (
+                  <button key={p} type="button" role="radio" aria-checked={puff === p} className={`btn${puff === p ? ' green' : ''}`}
+                    onClick={() => { setPuff(model, p); setPuffState(p); }}>{PUFF[p].label}</button>
+                ))}
+              </div>
+              <p className="vc-cap">납작은 모서리만 둥근 두꺼운 판, 통통은 거의 공처럼 부풀어요. 앞뒤 두께만 바뀌고 그림 · 색은 그대로예요.</p>
             </section>
           )}
 

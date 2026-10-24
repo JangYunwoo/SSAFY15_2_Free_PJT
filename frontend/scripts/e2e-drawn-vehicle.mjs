@@ -14,6 +14,7 @@
 //   2) 그림 파일 올리기 (피카츄 · 공 · 변기 모양 PNG) → 각각 3D 미리보기
 //   3) 빈 판 → 기본 3D 실루엣 폴백 + 안내 (오류 화면 아님)
 //   4) 확장자만 .png 인 SVG 파일 → 업로드 거절 안내 (그림으로 쓰지 않음)
+//   5) 앞모습(2판): 앞모습 고르기 → 피카츄 올리기 → 부풀린 몸 + 받침 미리보기 → 모양(통통함) → 섬에서 타기 · 달리기
 //  결과는 JSON 한 줄씩 stdout. 실패하면 종료 코드 1
 // ============================================================
 import { spawn, execFileSync } from 'node:child_process';
@@ -154,8 +155,8 @@ async function tapPreview(fx = 0.5, fy = 0.5) {
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
 }
 // 실제 키보드 입력 (엔진은 window 의 keydown/keyup 을 듣는다)
-const KEY = { KeyE: ['e', 69], KeyW: ['w', 87], KeyD: ['d', 68], KeyV: ['v', 86], KeyS: ['s', 83] };
-async function keyDown(code) { const [key, vk] = KEY[code]; await send('Input.dispatchKeyEvent', { type: 'keyDown', code, key, windowsVirtualKeyCode: vk, text: key }); }
+const KEY = { KeyE: ['e', 69], KeyW: ['w', 87], KeyD: ['d', 68], KeyV: ['v', 86], KeyS: ['s', 83], Escape: ['Escape', 27] };
+async function keyDown(code) { const [key, vk] = KEY[code]; await send('Input.dispatchKeyEvent', { type: 'keyDown', code, key, windowsVirtualKeyCode: vk, ...(key.length === 1 ? { text: key } : {}) }); }
 async function keyUp(code) { const [key, vk] = KEY[code]; await send('Input.dispatchKeyEvent', { type: 'keyUp', code, key, windowsVirtualKeyCode: vk }); }
 async function press(code) { await keyDown(code); await sleep(60); await keyUp(code); }
 async function hold(codes, ms) { for (const c of codes) await keyDown(c); await sleep(ms); for (const c of codes) await keyUp(c); }
@@ -411,6 +412,50 @@ try {
   check('blank drawing falls back to default 3D silhouette', s.ok && s.litPixels > 20 && /기본 3D 실루엣/.test(s.note ?? ''), s);
   await shot('3-fallback');
   await backToBoard();
+
+  // 5) 앞모습: 부풀린 몸 + 카트 받침 → 통통함 바꾸기 → 섬에서 타기
+  {
+    await click('😀 앞모습');
+    const guide = await evaluate(`${q('[data-testid="draw-guide"] .draw-guide-text')}?.textContent ?? ''`);
+    check('front view guide', /정면/.test(guide) && !(await evaluate(`!!${buttonByText('AI로 정교하게 만들기')}`)), { guide });
+    const { root } = await send('DOM.getDocument');
+    const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#garage input[type=file]' });
+    await send('DOM.setFileInputFiles', { nodeId, files: [resolve(files.pikachu)] });
+    await waitFor(q('.drawn-upload img'), 10000);
+    await click('3D 탈것 만들기');
+    await waitFor(q('[data-testid="drawn-preview"] canvas'), 20000);
+    await sleep(800);
+    s = await previewState();
+    check('front pikachu→inflated 3D preview', s.ok && s.litPixels > 20 && !s.note, s);
+    await shot('5-front-preview');
+    await click('모양'); await click('통통'); await sleep(400);
+    check('puff can be changed', await isChecked('통통'));
+    await shot('5-front-round');
+    await click('꾸미기 완료');
+    // 시작 광장 지킴이가 따라와 E 가 말 걸기가 되지 않게 몇 걸음 떨어진 곳에서 소환
+    await evaluate(`__game.warp(__game.player.position.x - 8, __game.player.position.z - 6)`);
+    await click('🚗 섬에서 타기');
+    await sleep(600);
+    let fc = await carState();
+    const parts = await evaluate(`__game.car.body.children.map((c) => c.userData.meshTag)`);
+    check('front ride: base + body on the kart chassis', !fc.garage && fc.parked && fc.body === 'drawn-vehicle-body' && fc.wheels === 4 && parts.join() === 'drawn-base,body', { ...fc, parts });
+    // 주민이 옆으로 걸어오면 E 가 말 걸기가 된다 → 대화를 닫고 차를 다시 불러 타기 (최대 4번)
+    await press('KeyE'); await sleep(300);
+    for (let t = 0; t < 4 && !(await carState()).driving; t++) {
+      await press('Escape'); await sleep(300); await press('KeyV'); await sleep(400); await press('KeyE'); await sleep(400);
+    }
+    const f0 = await carState();
+    await hold(['KeyW'], 1500);
+    fc = await carState();
+    check('front vehicle drives', f0.driving && Math.hypot(fc.x - f0.x, fc.z - f0.z) > 0.5, { moved: Math.hypot(fc.x - f0.x, fc.z - f0.z) });
+    await shot('5-front-driving');
+    await sleep(1200);
+    await press('KeyE'); await sleep(300);
+    await openGarage();
+    await backToBoard().catch(() => {});
+    await click('올린 그림 빼고 판에 그리기').catch(() => {});
+    await click('➡️ 옆모습');
+  }
 
   // 4) 가짜 PNG(SVG) → 거절
   {

@@ -42,7 +42,7 @@ export default function DrawnVehiclePreview({ model, template = null, height = 3
     const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
     camera.position.set(reach * 1.5, reach * 0.9, reach * 1.8);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, (model.size?.height ?? DEFAULT_LOOK.height) * 0.5, 0);
+    controls.target.set(0, ((model.size?.height ?? DEFAULT_LOOK.height) + (model.kind === 'inflate' ? 0.28 : 0)) * 0.5, 0);
     controls.enablePan = false; controls.enableDamping = true;
     controls.minDistance = reach * 0.9; controls.maxDistance = reach * 4;
     controls.maxPolarAngle = Math.PI * 0.49; // 땅 아래로는 안 내려감
@@ -64,9 +64,10 @@ export default function DrawnVehiclePreview({ model, template = null, height = 3
       const r = renderer.domElement.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
-      const hit = ray.intersectObject(pivot.children[0], true)[0];
+      const hit = ray.intersectObject(pivot.children[0], true).find((h) => !h.object.userData.drawnBase);   // 받침은 고르지 않음
       if (!hit) return;
-      if (hit.face?.materialIndex === 1) onPickRef.current({ side: 'edge' });
+      // 부풀린 몸(2판)의 1번 재질은 뒤 장(뒷면 색), 압출 몸통은 두께 면
+      if (hit.face?.materialIndex === 1) onPickRef.current(model.kind === 'inflate' && hit.uv ? { side: 'back', u: hit.uv.x, v: hit.uv.y } : { side: 'edge' });
       else if (hit.uv) onPickRef.current({ side: 'face', u: hit.uv.x, v: hit.uv.y });
     };
     renderer.domElement.addEventListener('pointerdown', onDown);

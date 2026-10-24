@@ -29,6 +29,8 @@ export default function DrawnRideActions({ model, blob, member, onRide }) {
   }, []);
 
   const pick = owned?.find((m) => m.modelCode === code) ?? owned?.[0] ?? null;
+  // 앞모습(부풀린 몸, 2판) 저장은 서버가 새 문서 형식을 받은 뒤에 연다 → 지금은 이번 판에서만 탐
+  const savable = model.kind !== 'inflate';
 
   // 저장한 탈것 { id, … } 또는 실패하면 null
   async function save() {
@@ -59,8 +61,8 @@ export default function DrawnRideActions({ model, blob, member, onRide }) {
   // 섬에서 타기: 회원이면 저장(안 했으면)부터 → 소환 선택이 서버에 남아 다른 주민에게도 이 모습으로 보임
   async function ride() {
     const perf = pick ? { modelCode: pick.modelCode, physics: pick.physics } : null;
-    const id = saved?.id ?? (member ? (await save())?.id ?? null : null);
-    if (member && !id && !window.confirm('저장하지 못해서 다른 주민에게는 기본 차로 보여요. 그래도 탈까요?')) return;
+    const id = saved?.id ?? (member && savable ? (await save())?.id ?? null : null);
+    if (member && savable && !id && !window.confirm('저장하지 못해서 다른 주민에게는 기본 차로 보여요. 그래도 탈까요?')) return;
     onRide(perf, id);
   }
 
@@ -73,13 +75,14 @@ export default function DrawnRideActions({ model, blob, member, onRide }) {
           {(owned ?? []).map((m) => <option key={m.modelCode} value={m.modelCode}>{m.name} (속도 {m.stats.speed} · 가속 {m.stats.accel} · 조향 {m.stats.steer})</option>)}
         </select>
       </label>
-      {member && !saved && <>
+      {!savable && <span className="vc-cap">앞모습 탈것 저장은 곧 열려요. 지금은 이번 판에서만 탈 수 있어요.</span>}
+      {member && savable && !saved && <>
         <input className="vc-name" value={name} maxLength={30} placeholder="탈것 이름" aria-label="탈것 이름" onChange={(e) => setName(e.target.value)} />
         <button type="button" className="btn" disabled={saving || !owned} onClick={save}>{saving ? '저장하는 중…' : '💾 저장'}</button>
       </>}
-      {!member && <span className="vc-cap">로그인하면 저장해서 다음에도 타고, 다른 주민에게도 이 모습으로 보여요.</span>}
+      {!member && savable && <span className="vc-cap">로그인하면 저장해서 다음에도 타고, 다른 주민에게도 이 모습으로 보여요.</span>}
       <button type="button" className="btn green big" disabled={!owned || saving} onClick={ride}>
-        {saving ? '저장하는 중…' : member && !saved ? '💾 저장하고 섬에서 타기' : '🚗 섬에서 타기'}</button>
+        {saving ? '저장하는 중…' : member && savable && !saved ? '💾 저장하고 섬에서 타기' : '🚗 섬에서 타기'}</button>
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { BACK_LABEL, FRONT_LABEL, GUIDE_TEXT, guideRect, inkBounds, isTooSmall } from './drawGuide.js';
+import { BACK_LABEL, FRONT_GUIDE_TEXT, FRONT_LABEL, GUIDE_TEXT, guideRect, inkBounds, isTooSmall } from './drawGuide.js';
 
 // ============================================================
 //  내 차 그리기 판
@@ -13,14 +13,19 @@ import { BACK_LABEL, FRONT_LABEL, GUIDE_TEXT, guideRect, inkBounds, isTooSmall }
 const COLORS = ['#2b2b33', '#ff6b6b', '#ff8fa3', '#ffb703', '#6ad28a', '#5aa9e6', '#9b7ede', '#8b5e3c', '#ffffff'];
 const SIZES = [{ id: 'thin', label: '가늘게', px: 4 }, { id: 'mid', label: '보통', px: 10 }, { id: 'bold', label: '굵게', px: 22 }];
 const W = 768, H = 512;   // 가로로 긴 판: 차는 옆·앞에서 보면 가로가 길다
-const G = guideRect(W, H);
+const GUIDES = { side: guideRect(W, H, 'side'), front: guideRect(W, H, 'front') };
 
 // 가이드 박스 안에 흐리게 깔 옆모습 (판 좌표, 박스 77~691 × 115~397 안에 들어감)
 const CAR_BODY = 'M112 338 L112 296 Q116 268 152 262 L250 250 L318 192 Q334 178 362 177 L522 177 Q548 177 564 194 L616 250 L646 256 Q666 262 666 290 L666 338 Z';
 const HEADLIGHT = { cx: 124, cy: 286, r: 9 };   // 실루엣 앞(왼쪽) 끝의 전조등
 const CAR_WINDOWS = 'M272 250 L326 202 Q336 194 352 194 L430 194 L430 250 Z M446 194 L516 194 Q534 194 546 208 L586 250 L446 250 Z';
+// 앞모습 밑그림: 동그란 몸 + 귀 두 개 + 눈 (가운데 정사각 192~576 × 64~448 안)
+const FRONT_BODY = 'M384 168 C470 168 530 236 530 318 C530 396 466 440 384 440 C302 440 238 396 238 318 C238 236 298 168 384 168 Z';
+const FRONT_EARS = 'M300 196 L272 84 L338 176 Z M468 196 L496 84 L430 176 Z';
 
-export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, label = '자동차' }) {
+export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, label = '자동차', view = 'side' }) {
+  const G = GUIDES[view] ?? GUIDES.side;
+  const front = vehicleGuide && view === 'front';
   const canvasRef = useRef(null);
   const drawing = useRef(false);
   const strokes = useRef([]);          // [{ color, px, erase, points: [[x,y], ...] }]
@@ -90,7 +95,7 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
     const ctx = canvasRef.current?.getContext('2d');
     const bounds = ctx ? inkBounds(ctx.getImageData(0, 0, W, H).data, W, H) : null;
     return { bounds, guide: G, tooSmall: isTooSmall(bounds, G) };
-  }, []);
+  }, [G]);
   useEffect(() => {
     onReady?.({ toBlob, measure, isEmpty: () => strokes.current.length === 0 });
   }, [onReady, toBlob, measure, count]);
@@ -129,8 +134,10 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
           className={`draw-guide${down || count ? ' faded' : ''}`} viewBox={`0 0 ${W} ${H}`}
           aria-hidden="true" data-testid="draw-guide"
         >
-          <text x={W / 2} y={G.y - 22} textAnchor="middle" className="draw-guide-text">{vehicleGuide ? GUIDE_TEXT : '점선 상자 안에 자유롭게 그려 주세요.'}</text>
-          {vehicleGuide && <><path d={CAR_BODY} className="draw-guide-car" />
+          <text x={W / 2} y={Math.max(24, G.y - 22)} textAnchor="middle" className="draw-guide-text">{front ? FRONT_GUIDE_TEXT : vehicleGuide ? GUIDE_TEXT : '점선 상자 안에 자유롭게 그려 주세요.'}</text>
+          {front && <><path d={FRONT_BODY} className="draw-guide-car" /><path d={FRONT_EARS} className="draw-guide-car" />
+          <circle cx="342" cy="300" r="12" className="draw-guide-glass" /><circle cx="426" cy="300" r="12" className="draw-guide-glass" /></>}
+          {vehicleGuide && !front && <><path d={CAR_BODY} className="draw-guide-car" />
           <path d={CAR_WINDOWS} className="draw-guide-glass" />
           <circle cx="214" cy="338" r="40" className="draw-guide-car" />
           <circle cx="566" cy="338" r="40" className="draw-guide-car" />
@@ -138,13 +145,14 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
           <rect x={G.x} y={G.y} width={G.w} height={G.h} rx="14" className="draw-guide-box" />
           <text x={G.x + 12} y={G.y + G.h - 12} className="draw-guide-label">권장 영역</text>
         </svg>
-        {vehicleGuide && <svg className="draw-heading" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" data-testid="draw-heading">
+        {vehicleGuide && !front && <svg className="draw-heading" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" data-testid="draw-heading">
           <text x={G.x / 2} y={H / 2} textAnchor="middle" className="draw-heading-front">{FRONT_LABEL}</text>
           <text x={W - G.x / 2} y={H / 2} textAnchor="middle" className="draw-heading-back">{BACK_LABEL}</text>
         </svg>}
       </div>
       <p className="draw-tip" id={tipId}>
-        {vehicleGuide ? <>{GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이고, <b>왼쪽이 차 앞</b>이에요. 바탕은 흰색으로 두세요.</> : <>판 가운데 <b>점선 상자</b> 안에 {label}을 자유롭게 그려 주세요. 바탕은 흰색으로 두세요.</>}
+        {front ? <>{FRONT_GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이에요. 그림을 둥글게 부풀려 3D 로 만들고, 뒤쪽은 그림 색으로 칠해요. 바탕은 흰색으로 두세요.</>
+          : vehicleGuide ? <>{GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이고, <b>왼쪽이 차 앞</b>이에요. 바탕은 흰색으로 두세요.</> : <>판 가운데 <b>점선 상자</b> 안에 {label}을 자유롭게 그려 주세요. 바탕은 흰색으로 두세요.</>}
       </p>
     </div>
   );

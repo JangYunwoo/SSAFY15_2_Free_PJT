@@ -6,7 +6,7 @@ import DrawnRideActions from './DrawnRideActions.jsx';
 import VehicleModelShop from './VehicleModelShop.jsx';
 import DrawnVehicleList from './DrawnVehicleList.jsx';
 import { ACCEPT, checkImageFile, readImage, UPLOAD_ERRORS } from '../vehicle/drawing3d/imageInput.js';
-import { SMALL_TEXT } from './drawGuide.js';
+import { SMALL_TEXT, VIEW_LABEL } from './drawGuide.js';
 import VehiclePreview from './VehiclePreview.jsx';
 import VehicleCustomizationPanel from './vehicleCustomization/VehicleCustomizationPanel.jsx';
 import VehiclePaintEditor from './VehiclePaintEditor.jsx';
@@ -46,6 +46,10 @@ const THIN_WIDTH_HINT = '차량의 좌우 폭이 너무 얇게 생성됐어요. 
 let lastAiSource = null;
 let drawnSeq = 0;
 const blobImage = (blob) => async () => { const r = await readImage(blob); if (!r.ok) throw new Error(r.code); return r.image; };
+// 그린 탈것을 어느 쪽에서 본 그림인지 (2판 · 앞모습 = 부풀린 몸 + 받침). 다음 방문에도 남김 (실패해도 기본값)
+const PICK_KEY = 'drawn:pick:v1';
+const readView = () => { try { return JSON.parse(localStorage.getItem(PICK_KEY))?.view === 'front' ? 'front' : 'side'; } catch { return 'side'; } };
+const saveView = (view) => { try { localStorage.setItem(PICK_KEY, JSON.stringify({ view })); } catch { /* 저장 못 해도 이번 판은 그대로 */ } };
 
 export default function GaragePanel({ engine }) {
   const garage = useUi((s) => s.garage);
@@ -59,7 +63,9 @@ export default function GaragePanel({ engine }) {
   const [mine, setMine] = useState(null);
   const [painting, setPainting] = useState(null); // 색을 바꾸는 중인 내 차 (목록 항목)
   const [upload, setUpload] = useState(null);     // 올린 그림 { blob, url, image } (판 대신 씀)
-  const [drawn, setDrawn] = useState(null);       // 그린 탈것 만들기 요청 { id, load, reason }
+  const [drawn, setDrawn] = useState(null);       // 그린 탈것 만들기 요청 { id, load, reason, view }
+  const [view, setViewState] = useState(readView); // 'side' | 'front'
+  const setView = (v) => { setViewState(v); saveView(v); };
   const fileRef = useRef(null);
   const note = hint || jobNote;
 
@@ -140,11 +146,11 @@ export default function GaragePanel({ engine }) {
 
   // 그린 탈것 만들기 (브라우저에서 바로): 올린 그림이 있으면 그것, 없으면 판
   async function buildDrawn() {
-    if (upload) { const image = upload.image; setDrawn({ id: ++drawnSeq, load: async () => image, blob: upload.blob }); return; }
+    if (upload) { const image = upload.image; setDrawn({ id: ++drawnSeq, load: async () => image, blob: upload.blob, view }); return; }
     if (!board || board.isEmpty()) { setHint('먼저 탈것을 그리거나 그림을 올려 주세요.'); return; }
     setHint(''); setSmall(false);
     const blob = await board.toBlob();
-    setDrawn({ id: ++drawnSeq, load: blobImage(blob), blob });
+    setDrawn({ id: ++drawnSeq, load: blobImage(blob), blob, view });
   }
 
   // 그린 탈것에서 돌아가기: 판(그림)은 그대로. AI 실패에서 넘어왔으면 그 작업 화면도 닫음
@@ -227,7 +233,15 @@ export default function GaragePanel({ engine }) {
                 <button type="button" className="btn" onClick={() => setUpload(null)}>올린 그림 빼고 판에 그리기</button>
               </div>
             )}
-            {phase === 'idle' && <div className={upload ? 'hidden' : ''}><DrawCanvas onReady={setBoard} /></div>}
+            {phase === 'idle' && (
+              <div className="vc-chips drawn-view" role="radiogroup" aria-label="어느 쪽에서 본 그림인가요">
+                <span className="drawn-view-q">어느 쪽에서 봤나요?</span>
+                {['front', 'side'].map((v) => (
+                  <button key={v} type="button" role="radio" aria-checked={view === v} className={`vc-chip${view === v ? ' sel' : ''}`} onClick={() => setView(v)}>{VIEW_LABEL[v]}</button>
+                ))}
+              </div>
+            )}
+            {phase === 'idle' && <div className={upload ? 'hidden' : ''}><DrawCanvas onReady={setBoard} view={view} /></div>}
             {phase === 'idle' && small && (
               <div className="draw-warn" role="alert">
                 <p>{SMALL_TEXT}</p>
@@ -270,7 +284,7 @@ export default function GaragePanel({ engine }) {
               {phase === 'idle' && <>
                 <input ref={fileRef} type="file" accept={ACCEPT} className="hidden" onChange={pickFile} aria-label="그림 파일 고르기" />
                 <button type="button" className="btn" onClick={() => fileRef.current?.click()}>📁 그림 올리기</button>
-                <button type="button" className="btn" onClick={() => make()}>AI로 정교하게 만들기</button>
+                {view === 'side' && <button type="button" className="btn" onClick={() => make()}>AI로 정교하게 만들기</button>}
                 <button type="button" className="btn green big" onClick={buildDrawn}>3D 탈것 만들기</button>
               </>}
               {phase === 'working' && <>
