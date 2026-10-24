@@ -554,7 +554,7 @@ const ACTION_LABEL = {
   NPC_NICKNAMES_RESET: '주민 별명 초기화', PII_REVEAL: '로그인 아이디 보기', SANCTION_ISSUE: '제재', SANCTION_REVOKE: '제재 해제', REPORT_RESOLVE: '신고 처리', REPORT_DISMISS: '신고 기각',
   ANNOUNCE: '공지', ANNOUNCE_CANCEL: '공지 내리기', MAINTENANCE_SCHEDULE: '점검 예약', MAINTENANCE_END: '점검 끝',
   DESIGN_MODERATE: '디자인 심사', DESIGN_TARGET_PROVISION: '디자인 대상 만들기',
-  TICKET_UPDATE: 'QA 티켓 바꾸기', BETA_TESTER_SET: '베타 테스터 켜기 · 끄기', TICKET_REPLY: '문의 공개 답장', QA_FAIL_TICKET: 'QA 실패 → 티켓',
+  TICKET_UPDATE: 'QA 티켓 바꾸기', BETA_TESTER_SET: '베타 테스터 켜기 · 끄기', QA_TODO_RUN: 'qatodo 다시 만들기', TICKET_REPLY: '문의 공개 답장', QA_FAIL_TICKET: 'QA 실패 → 티켓',
   RACE_SEASON_CREATE: '레이스 시즌 만들기', RACE_SEASON_ACTIVATE: '레이스 시즌 켜기', RACE_SEASON_END: '레이스 시즌 끝',
 };
 const actionLabel = (a) => ACTION_LABEL[a] || a;

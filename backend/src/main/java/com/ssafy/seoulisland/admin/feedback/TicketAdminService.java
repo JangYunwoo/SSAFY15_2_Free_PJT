@@ -16,6 +16,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,12 +32,15 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>DUPLICATE 는 원본(duplicateOf)이 있어야 하고, 원본은 자기 자신 · 다른 중복이면 안 된다. DUPLICATE 에서 나가면 원본 연결을 푼다</li>
  *   <li>RESOLVED 가 되면 신고한 유저에게 폰 메일 (TICKET_REPLY, 티켓마다 한 번)</li>
  *   <li>공개 답장은 폰 메일로 간다. 내부 메모는 관리자만 본다</li>
+ *   <li>받아들인 버그 · 제안은 GitLab 이슈로 미러되고({@link QaGitLabSync}), 이슈가 닫히면 {@link #resolveFromIssue}</li>
  *   <li>[👍 좋은 신고](good) 는 받아들인 상태({@link QaRewards#ACCEPTED})에서만 켤 수 있다. 바꾼 뒤 {@link QaRewards#settle} 로 베타 테스터 보상</li>
  * </ul>
  * 바꾸는 일은 모두 감사 로그 한 줄 (사유를 비우면 "QA 보드").
  */
 @Service
 public class TicketAdminService {
+
+    private static final Logger log = LoggerFactory.getLogger(TicketAdminService.class);
 
     static final Set<String> STATUSES = Set.of("NEW", "TRIAGED", "IN_PROGRESS", "RESOLVED", "WONTFIX", "DUPLICATE");
     static final Set<String> PRIORITIES = Set.of("P0", "P1", "P2", "P3");
@@ -51,9 +56,10 @@ public class TicketAdminService {
     private final AdminAuditLog audit;
     private final AdminGuard admins;
     private final QaRewards rewards;
+    private final QaGitLabProperties gitlab;
 
     public TicketAdminService(JdbcClient db, JsonMapper json, ObjectStorage storage, MailService mail, AdminAuditLog audit,
-                              AdminGuard admins, QaRewards rewards) {
+                              AdminGuard admins, QaRewards rewards, QaGitLabProperties gitlab) {
         this.db = db;
         this.json = json;
         this.storage = storage;
@@ -61,6 +67,7 @@ public class TicketAdminService {
         this.audit = audit;
         this.admins = admins;
         this.rewards = rewards;
+        this.gitlab = gitlab;
     }
 
     public record Filter(String status, String category, String priority, String assignee, UUID me) {}
@@ -68,7 +75,7 @@ public class TicketAdminService {
     private static final String SELECT = """
             SELECT t.id, t.player_id, t.category, t.title, t.body, t.status, t.priority, t.assignee_player_id,
                    t.duplicate_of, t.screenshot_id, t.created_at, t.updated_at, t.context::text AS context,
-                   t.good, t.reward_base_coins, t.reward_bonus_coins,
+                   t.good, t.reward_base_coins, t.reward_bonus_coins, t.gitlab_issue_iid, t.gitlab_error,
                    p.nickname AS reporter, p.beta_tester AS reporter_beta_tester, a.nickname AS assignee,
                    (SELECT count(*) FROM ticket_notes n WHERE n.ticket_id = t.id) AS notes
               FROM feedback_tickets t
@@ -216,9 +223,7 @@ public class TicketAdminService {
                     .params(duplicateOf, id).update();
         }
         if ("RESOLVED".equals(status) && !"RESOLVED".equals(cur.status())) {
-            mail.send(cur.player(), MailService.Kind.TICKET_REPLY, "🐞 보내 주신 문의가 해결됐어요",
-                    "「" + cur.title() + "」 — 알려 주셔서 고마워요! 폰 [버그 · 의견] 에서 볼 수 있어요.",
-                    Map.of("type", "TICKET_RESOLVED", "ticketId", id), "ticket-resolved:" + id);
+            resolvedMail(cur.player(), cur.title(), id);
         }
         Map<String, Integer> paid = rewards.settle(id);
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -229,6 +234,24 @@ public class TicketAdminService {
         }
         audit.record(new AdminAuditLog.Entry(admin, "TICKET_UPDATE", "TICKET", id.toString(), reason(in.reason()), payload, null, ip));
         return detail(id);
+    }
+
+    /**
+     * GitLab 이슈가 닫혔다 (수정 MR 의 Closes #n 등). 열린 티켓을 RESOLVED 로 — 해결 메일 한 번.
+     * 관리자가 한 일이 아니라 감사 로그 대신 서버 로그에 남는다. 이슈는 이미 닫혀 있으니 gitlab_closed 도 맞춘다.
+     */
+    @Transactional
+    public void resolveFromIssue(UUID id, int iid) {
+        Current cur = lock(id);
+        db.sql("UPDATE feedback_tickets SET status = 'RESOLVED', gitlab_closed = true, updated_at = now() WHERE id = ?").param(id).update();
+        resolvedMail(cur.player(), cur.title(), id);
+        log.info("qa.ticket.resolved_from_gitlab ticket={} iid={}", id, iid);
+    }
+
+    private void resolvedMail(UUID player, String title, UUID id) {
+        mail.send(player, MailService.Kind.TICKET_REPLY, "🐞 보내 주신 문의가 해결됐어요",
+                "「" + title + "」 — 알려 주셔서 고마워요! 폰 [버그 · 의견] 에서 볼 수 있어요.",
+                Map.of("type", "TICKET_RESOLVED", "ticketId", id), "ticket-resolved:" + id);
     }
 
     public record Note(Boolean isPublic, String body) {}
@@ -404,6 +427,16 @@ public class TicketAdminService {
         m.put("hasScreenshot", rs.getObject("screenshot_id") != null);
         m.put("notes", rs.getLong("notes"));
         m.put("good", rs.getBoolean("good"));
+        Integer iid = (Integer) rs.getObject("gitlab_issue_iid");
+        if (iid != null) {
+            Map<String, Object> issue = new LinkedHashMap<>();
+            issue.put("iid", iid);
+            issue.put("url", gitlab.issueUrl(iid));
+            m.put("gitlabIssue", issue);
+        } else {
+            m.put("gitlabIssue", null);
+        }
+        m.put("gitlabError", rs.getString("gitlab_error"));
         m.put("rewardCoins", rewardCoins(rs));
         m.put("createdAt", rs.getTimestamp("created_at").toInstant());
         m.put("updatedAt", rs.getTimestamp("updated_at").toInstant());

@@ -1469,6 +1469,7 @@ body.dusk .phone-screen { color: #3A3150; }
 .fb-form .btn { margin: 0; }
 .fb-shot { display: flex; align-items: center; gap: 8px; }
 .fb-shot img { width: 120px; border-radius: 10px; box-shadow: var(--shadow-sm); }
+.fb-shot-note { display: block; opacity: 0.75; line-height: 1.4; }
 .fb-ctx-toggle { border: none; background: none; text-align: left; color: var(--sub); font-size: 13px; cursor: pointer; padding: 2px 4px; }
 .fb-ctx { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; background: #fff; border-radius: 12px; padding: 8px 10px; font-size: 12px; }
 .fb-ctx dt { color: var(--sub); }
