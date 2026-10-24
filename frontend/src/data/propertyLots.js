@@ -15,11 +15,12 @@ export const PROPERTY_CLASS_LAYOUTS = Object.freeze({
 });
 
 export const PROPERTY_LOTS = Object.freeze([
-  Object.freeze({ parcelCode: 'JONGNO-101', name: '종로 한옥 101호', propertyClass: 'SMALL_GARAGE', x: 18, z: -6.75, rotY: Math.PI }),
+  // 101·301: 광화문광장 동쪽을 비우려고 경복궁 북쪽 102·202호 뒤 잔디로 (정면은 북쪽 빈 잔디) · 북쪽엔 문 앞 찻길 자리가 없어 걸어서 들어감 (walkIn · 택시는 문 앞으로 순간 이동)
+  Object.freeze({ parcelCode: 'JONGNO-101', name: '종로 한옥 101호', propertyClass: 'SMALL_GARAGE', x: -5, z: -62.75, rotY: Math.PI, walkIn: true }),
   Object.freeze({ parcelCode: 'JONGNO-102', name: '종로 한옥 102호', propertyClass: 'SMALL_GARAGE', x: -1, z: -57, rotY: 0 }),
   Object.freeze({ parcelCode: 'JONGNO-201', name: '흥인지문뷰 201호', propertyClass: 'WORKSHOP', x: 2.5, z: -37.25, rotY: Math.PI }),
   Object.freeze({ parcelCode: 'JONGNO-202', name: '흥인지문뷰 202호', propertyClass: 'WORKSHOP', x: 6.25, z: -58.25, rotY: 0 }),
-  Object.freeze({ parcelCode: 'JONGNO-301', name: '종로 하늘아파트 301호', propertyClass: 'APARTMENT', x: 19.25, z: -13.5, rotY: 0 }),
+  Object.freeze({ parcelCode: 'JONGNO-301', name: '종로 하늘아파트 301호', propertyClass: 'APARTMENT', x: 3, z: -64.5, rotY: Math.PI, walkIn: true }),
 ]);
 
 export const PROPERTY_LOT_BY_CODE = new Map(PROPERTY_LOTS.map((lot) => [lot.parcelCode, lot]));

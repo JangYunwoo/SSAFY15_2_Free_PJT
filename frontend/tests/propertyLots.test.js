@@ -17,7 +17,7 @@ function footprint(lot) {
   return points;
 }
 
-test('all seeded parcels have one class-specific Jongno lot beside a road', () => {
+test('all seeded parcels have one class-specific Jongno lot beside a road (or a walk-in lot on open ground)', () => {
   assert.deepEqual(PROPERTY_LOTS.map((lot) => lot.parcelCode).sort(), [
     'JONGNO-101', 'JONGNO-102', 'JONGNO-201', 'JONGNO-202', 'JONGNO-301',
   ]);
@@ -40,7 +40,8 @@ test('all seeded parcels have one class-specific Jongno lot beside a road', () =
       assert.ok(gap >= 0.1, `${lot.parcelCode}: building touches the road at ${x}, ${z}`);
     }
     const door = propertyLotDoor(lot), doorTile = map.i(...map.t(door.x, door.z));
-    assert.ok(map.roadClass[doorTile] > 0, `${lot.parcelCode}: entrance is not beside a road`);
+    if (lot.walkIn) assert.ok(map.tile[doorTile] === T.GRASS || map.tile[doorTile] === T.PATH, `${lot.parcelCode}: walk-in entrance is not on open ground`); // 찻길 없는 북쪽 잔디 (걸어서 들어감)
+    else assert.ok(map.roadClass[doorTile] > 0, `${lot.parcelCode}: entrance is not beside a road`);
   }
 });
 
