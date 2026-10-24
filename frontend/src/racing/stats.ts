@@ -125,33 +125,22 @@ export interface CarBuild {
   updatedAt: string;
 }
 
-const STORE_KEY = 'racing:builds:v1';
-
-function readAll(): Record<string, CarBuild> {
-  try {
-    const v = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}');
-    return v && typeof v === 'object' ? v : {};
-  } catch {
-    return {};
-  }
-}
+/**
+ * 분배는 브라우저에 저장하지 않는다: 회원은 서버(GET · PUT /racing/builds)가 원본이고 여기는 이번 접속 동안의 사본,
+ * 손님은 페이지를 닫으면 사라진다.
+ */
+const builds = new Map<string, CarBuild>();
 
 export function loadBuild(tier: TierId, carKey: string): CarBuild | null {
-  const b = readAll()[`${tier}:${carKey}`];
+  const b = builds.get(`${tier}:${carKey}`);
   return b && isValidStats(b.stats) ? b : null;
 }
 
-/** 회원: 서버에 저장한 분배로 이 브라우저 저장을 덮어씀 (다른 기기에서 바꾼 것). */
+/** 회원: 서버에 저장한 분배를 받아 둠 (다른 기기에서 바꾼 것 포함). */
 export function mergeBuilds(items: CarBuild[]): void {
   for (const b of items) if (isValidStats(b.stats)) saveBuild(b);
 }
 
 export function saveBuild(build: CarBuild): void {
-  try {
-    const all = readAll();
-    all[`${build.tier}:${build.carKey}`] = build;
-    localStorage.setItem(STORE_KEY, JSON.stringify(all));
-  } catch {
-    /* 저장 못 하는 브라우저: 이번 판만 */
-  }
+  builds.set(`${build.tier}:${build.carKey}`, build);
 }
