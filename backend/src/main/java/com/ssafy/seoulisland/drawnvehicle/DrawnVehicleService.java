@@ -204,13 +204,13 @@ public class DrawnVehicleService {
         return activeId(player).flatMap(id -> row(player, id)).map(r -> view(player, r, true));
     }
 
-    /** 섬: 이 플레이어가 지금 소환 중인 그린 탈것 (지운 것 · 선택 없음이면 빈 값) */
+    /** 섬: 이 플레이어가 지금 소환 중인 그린 탈것 (지운 것 · 관리자가 숨긴 것 · 선택 없음이면 빈 값) */
     @Transactional(readOnly = true)
     public Optional<Shared> shared(UUID player) {
         return db.sql("""
             SELECT d.id, d.revision FROM player_drawn_vehicle_selections s
             JOIN drawn_vehicles d ON d.id = s.drawn_vehicle_id AND d.owner_player_id = s.player_id
-            WHERE s.player_id = ? AND d.deleted_at IS NULL
+            WHERE s.player_id = ? AND d.deleted_at IS NULL AND d.hidden_at IS NULL
             """).param(player).query((rs, i) -> new Shared(rs.getObject("id", UUID.class), rs.getLong("revision"))).optional();
     }
 
@@ -223,7 +223,7 @@ public class DrawnVehicleService {
         return db.sql("""
             SELECT d.id, d.revision, d.mesh_json::text AS mesh, d.look_json::text AS look FROM drawn_vehicles d
             JOIN player_drawn_vehicle_selections s ON s.drawn_vehicle_id = d.id AND s.player_id = d.owner_player_id
-            WHERE d.id = ? AND d.deleted_at IS NULL
+            WHERE d.id = ? AND d.deleted_at IS NULL AND d.hidden_at IS NULL
             """).param(id).query((rs, i) -> {
                 Map<String, Object> v = new LinkedHashMap<>();
                 v.put("id", rs.getObject("id", UUID.class));

@@ -359,6 +359,14 @@ app:
       redirect-uri: ${ADMIN_GITLAB_REDIRECT_URI:}
       # 관리자로 들일 GitLab 아이디 (쉼표)
       allowed-users: ${ADMIN_GITLAB_USERS:}
+    # 서버 전체 하루 관리자 발행 예산 (단건 + 우편 첨부 + 보상 캠페인, admin-console.md §3)
+    daily-issue-budget: ${ADMIN_DAILY_ISSUE_BUDGET:50000000}
+    # 읽기 전용 SQL 창 (server-scale-and-admin.md F-4). 쓸 수 있는 GitLab 아이디 (쉼표) — 비면 SQL 창 꺼짐 (사람이 나중에 채움)
+    sql-console-admins: ${ADMIN_SQL_CONSOLE_ADMINS:}
+    # DB 역할 admin_readonly 의 비밀번호. 사람이 ALTER ROLE admin_readonly PASSWORD '…' 로 정한 값과 같게. 비면 SQL 창 꺼짐
+    readonly-db-password: ${ADMIN_READONLY_DB_PASSWORD:}
+    # 비면 spring.datasource.url
+    readonly-db-url: ${ADMIN_READONLY_DB_URL:}
   ops:
     # 베타 운영 감시 기준 (8/12, docs/ops/RUNBOOK.md)
     # worker 마지막 활동이 이보다 오래되면 죽은 것으로 본다 (health aiWorker)
