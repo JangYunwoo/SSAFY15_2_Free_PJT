@@ -32,6 +32,8 @@ import io.micrometer.core.instrument.Timer;
  *   <li>{@code ws.send.failed{game}} — 보내기 예외 수 (한도 초과 제외)</li>
  *   <li>{@code ws.sent.bytes{game}} · {@code ws.sent.messages{game}} — 소켓에 넘긴 바이트 · 메시지 수. 초당 값은 두 번 읽어 뺀다</li>
  *   <li>{@code island.resume{game}} · {@code island.away{game}} — 유예 안에 다시 붙은 수 · 자리 비움 수 (S1)</li>
+ *   <li>{@code room.count{game}} · {@code room.players{game}} · {@code room.tick.errors{game}} — 게임방 수 · 방에 속한 사람 · 방 tick 예외 (S7).
+ *       방 tick 지연은 {@code tick.lag{game}} 그대로</li>
  * </ul>
  *
  * <p>비용: tick 한 번에 nanoTime 두 번 + Timer 기록 두 번. 보내기 한 번에 카운터 두 번.
@@ -52,6 +54,10 @@ public class RealtimeMeters {
     public static final String RESUMED = "island.resume";
     /** 자리 비움(탭 숨김)으로 바뀐 수 (S1) */
     public static final String AWAY = "island.away";
+    /** 게임방 (S7): 열린 방 수 · 방에 속한 사람 수 · 방 tick 예외 수 */
+    public static final String ROOM_COUNT = "room.count";
+    public static final String ROOM_PLAYERS = "room.players";
+    public static final String ROOM_TICK_ERRORS = "room.tick.errors";
 
     private final MeterRegistry meters;
     private final Map<String, AtomicInteger> open = new ConcurrentHashMap<>();
@@ -67,6 +73,22 @@ public class RealtimeMeters {
         Timer time = Timer.builder(TICK_TIME).tag("game", game).description("tick 처리 시간")
                 .publishPercentiles(0.5, 0.99).register(meters);
         return new Tick(lag, time, TimeUnit.MILLISECONDS.toNanos(periodMs), fixedRate);
+    }
+
+    /**
+     * 게임방 허브 하나의 지표 (S7, 설계 D-1): {@code room.count{game}} 열린 방 수 · {@code room.players{game}} 방에 속한 사람 수.
+     * 방 tick 지연은 따로 만들지 않고 S0 의 {@code tick.lag{game}} 을 그대로 쓴다 (허브가 tick 을 잰다).
+     */
+    public void rooms(String game, java.util.function.Supplier<Number> rooms, java.util.function.Supplier<Number> players) {
+        io.micrometer.core.instrument.Gauge.builder(ROOM_COUNT, rooms).tag("game", game).description("열린 게임방 수")
+                .strongReference(true).register(meters);
+        io.micrometer.core.instrument.Gauge.builder(ROOM_PLAYERS, players).tag("game", game).description("게임방에 속한 사람 수")
+                .strongReference(true).register(meters);
+    }
+
+    /** 방 하나의 tick 이 예외로 끝난 수 (그 방만 건너뛰고 다른 방은 계속, S7) */
+    public Counter roomErrors(String game) {
+        return meters.counter(ROOM_TICK_ERRORS, "game", game);
     }
 
     /** 게임 하나의 WebSocket 보내기 · 닫기 계측 */

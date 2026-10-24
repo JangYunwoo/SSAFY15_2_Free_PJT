@@ -1,8 +1,8 @@
 import { SurvivalClient } from './survivalClient.js';
+import { roomSocketUrl } from '../../net/RoomSocket.js';
 
 export function soccerSocketUrl(room, env = import.meta.env, loc = location) {
-  const base = env?.VITE_WS_BASE || env?.VITE_API_BASE || `${loc.protocol === 'https:' ? 'wss:' : 'ws:'}//${loc.host}`;
-  return `${base.replace(/^http/, 'ws').replace(/\/$/, '')}/ws/soccer/${encodeURIComponent(room)}`;
+  return roomSocketUrl('soccer', room, env, loc);
 }
 export class SoccerClient extends SurvivalClient {
   constructor(options) { super({ ...options, basePath: '/soccer', url: options.url || soccerSocketUrl }); }

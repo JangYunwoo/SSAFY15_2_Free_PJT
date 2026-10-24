@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,11 +22,12 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.socket.CloseStatus;
-import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
-import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 
+import com.ssafy.seoulisland.game.room.RoomGame;
+import com.ssafy.seoulisland.game.room.RoomHub;
+import com.ssafy.seoulisland.game.room.RoomRuntime;
+import com.ssafy.seoulisland.game.room.RoomSocketHandler;
 import com.ssafy.seoulisland.identity.PlayerDisconnector;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.racing.league.RacingLeagueData.Ref;
@@ -42,13 +44,16 @@ import tools.jackson.databind.json.JsonMapper;
  * 랭크방은 같은 트랜잭션에서 RP 반영 (RacingRank.apply, 인원 = 출발한 사람 수). 같은 줄이 이미 있으면 다시 반영하지 않는다.
  */
 @Service
-public class RacingRoomService implements PlayerDisconnector {
-    /** 지표 (S0): tick 지연 · 처리 시간. 테스트에서 직접 만들면 기록 안 함 */
-    private com.ssafy.seoulisland.ops.RealtimeMeters.Tick tickMeter = com.ssafy.seoulisland.ops.RealtimeMeters.Tick.NOOP;
+public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.Endpoint {
+    /** 방 · 소켓 · 보내기 · tick 은 공통 RoomHub (S7). 다시 붙기 20초 = RacingRoomMatch.RECONNECT_MS (완주 못 함 처리는 방 tick 이) */
+    static final RoomHub.Spec SPEC = new RoomHub.Spec("racing", 50, RacingRoomService.MAX_ROOMS, java.time.Duration.ofMillis(RacingRoomMatch.RECONNECT_MS), null, false);
+    /** 보내기 줄 칸: 위치 묶음 · 방 보기 (둘 다 최신 하나만) */
+    static final int SLOT_CARS = 0, SLOT_ROOM = 1;
 
+    /** 스프링: 보내기 실행기 + 지표 (테스트에서 직접 만들면 부른 스레드에서 보내고 기록 안 함) */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    void realtimeMeters(com.ssafy.seoulisland.ops.RealtimeMeters meters) {
-        this.tickMeter = meters.tick("racing", 50, false);
+    void roomRuntime(RoomRuntime runtime) {
+        hub.bind(runtime);
     }
 
     private static final Logger log = LoggerFactory.getLogger(RacingRoomService.class);
@@ -60,12 +65,10 @@ public class RacingRoomService implements PlayerDisconnector {
     record Car(String carId, String carKey, Map<String, Integer> stats) {
     }
 
-    record Connection(UUID player, RacingRoomMatch room, WebSocketSession socket) {
-    }
-
-    final Map<UUID, RacingRoomMatch> rooms = new ConcurrentHashMap<>();
-    final Map<UUID, UUID> membership = new ConcurrentHashMap<>();
-    final Map<String, Connection> connections = new ConcurrentHashMap<>();
+    final RoomHub<RacingRoomMatch> hub;
+    final Map<UUID, RacingRoomMatch> rooms;
+    final Map<UUID, UUID> membership;
+    final Map<String, RoomHub.Conn<RacingRoomMatch>> connections;
     private final Map<UUID, Integer> sentVersion = new ConcurrentHashMap<>();
     private final JsonMapper json;
     private final JdbcClient db;
@@ -74,6 +77,8 @@ public class RacingRoomService implements PlayerDisconnector {
     private final RacingLeagueService league;
     private final SecureRandom random = new SecureRandom();
     private long ticks;
+    /** 이번 tick 이 0.5초마다의 방 보기 tick 인지 */
+    private volatile boolean slow;
 
     public RacingRoomService(JsonMapper json, JdbcClient db, PlatformTransactionManager txManager, RacingRankService rank, RacingLeagueService league) {
         this.json = json;
@@ -81,10 +86,14 @@ public class RacingRoomService implements PlayerDisconnector {
         this.tx = txManager == null ? null : new TransactionTemplate(txManager);
         this.rank = rank;
         this.league = league;
+        this.hub = new RoomHub<>(SPEC, new Rules(), json);
+        this.rooms = hub.rooms;
+        this.membership = hub.membership;
+        this.connections = hub.connections;
     }
 
     RacingRoomMatch room(UUID id) {
-        RacingRoomMatch r = rooms.get(id);
+        RacingRoomMatch r = hub.room(id);
         if (r == null) throw RacingLeagueException.roomNotFound();
         return r;
     }
@@ -141,12 +150,11 @@ public class RacingRoomService implements PlayerDisconnector {
         Car car = car(tier, body);
         String title = body.get("name") instanceof String s && !s.isBlank() ? s.strip() : me.nickname() + (ranked ? "의 랭크방" : "의 친선방");
         if (title.length() > 30) throw RacingLeagueException.invalid(List.of(new FieldError("name", "30자까지예요.")));
-        if (rooms.size() >= MAX_ROOMS) throw RacingLeagueException.roomBusy();
+        hub.requireSlot(RacingLeagueException::roomBusy);
         long now = System.currentTimeMillis();
         RacingRoomMatch r = new RacingRoomMatch(newCode(), title, kind, tier, mapId, ref, laps, capacity, !ranked && Boolean.TRUE.equals(body.get("aiFill")), now);
         r.join(me.playerId(), me.nickname(), car.carId(), car.carKey(), car.stats(), now);
-        rooms.put(r.id, r);
-        membership.put(me.playerId(), r.id);
+        hub.opened(r, me.playerId());
         return r.view(me.playerId(), now);
     }
 
@@ -173,7 +181,7 @@ public class RacingRoomService implements PlayerDisconnector {
         } catch (IllegalArgumentException ex) {
             throw RacingLeagueException.room(ex.getMessage());
         }
-        membership.put(me.playerId(), id);
+        hub.joined(me.playerId(), id);
         return r.view(me.playerId(), now);
     }
 
@@ -192,55 +200,26 @@ public class RacingRoomService implements PlayerDisconnector {
 
     public synchronized void leave(UUID player, UUID expected) {
         UUID id = expected == null ? membership.get(player) : expected;
-        if (id == null || !membership.remove(player, id)) return;
-        RacingRoomMatch r = rooms.get(id);
-        if (r != null) r.leave(player, System.currentTimeMillis());
-        for (Connection c : connections.values())
-            if (c.player.equals(player) && c.room == r) { connections.remove(c.socket.getId()); close(c.socket, 1000, "방에서 나갔어요"); }
+        hub.leave(player, id, "방에서 나갔어요");
     }
 
     // --- WebSocket ----------------------------------------------------------
 
+    @Override
     public void attach(UUID id, PlayerPrincipal me, WebSocketSession raw) {
         RacingRoomMatch r = room(id);
         RacingRoomMatch.require(id.equals(membership.get(me.playerId())), "먼저 방에 참가해 주세요");
-        WebSocketSession socket = new ConcurrentWebSocketSessionDecorator(raw, 2_000, 256 * 1024);
-        long now = System.currentTimeMillis();
-        synchronized (r) {
-            String old = r.member(me.playerId()).socket;
-            r.attach(me.playerId(), raw.getId(), now);
-            if (old != null) { Connection prev = connections.remove(old); if (prev != null) close(prev.socket, 4009, "다른 창에서 접속했어요"); }
-            connections.put(raw.getId(), new Connection(me.playerId(), r, socket));
-        }
-        send(socket, Map.of("t", "welcome", "room", r.view(me.playerId(), now)));
+        hub.attach(r, me.playerId(), raw);
     }
 
+    @Override
     public void detach(String socket) {
-        Connection c = connections.remove(socket);
-        if (c != null) c.room.detach(c.player, socket, System.currentTimeMillis());
+        hub.detach(socket);
     }
 
-    /** pos { slot, seq, p:[x,y,z], q:[x,y,z,w], v:[x,y,z], s } · ready { ready } · start · loaded · leave */
+    @Override
     public void receive(String socket, JsonNode m) {
-        Connection c = connections.get(socket);
-        if (c == null) return;
-        long now = System.currentTimeMillis();
-        try {
-            switch (m.path("t").asString()) {
-                case "pos" -> {
-                    Map<String, Object> snap = c.room.position(c.player, m.path("slot").asInt(-1), m.path("seq").asInt(0),
-                            nums(m.path("p"), 3), nums(m.path("q"), 4), nums(m.path("v"), 3), num(m.path("s")), now);
-                    if (snap != null) send(c.socket, snap);
-                }
-                case "ready" -> c.room.ready(c.player, m.path("ready").asBoolean(false));
-                case "start" -> c.room.start(c.player, now);
-                case "loaded" -> c.room.loaded(c.player, now);
-                case "leave" -> leave(c.player, c.room.id);
-                default -> { }
-            }
-        } catch (IllegalArgumentException ex) {
-            send(c.socket, Map.of("t", "denied", "message", ex.getMessage()));
-        }
+        hub.receive(socket, m);
     }
 
     static double num(JsonNode v) {
@@ -257,40 +236,67 @@ public class RacingRoomService implements PlayerDisconnector {
     /** 50ms: 경주 중 방은 위치 묶음(20Hz), 방 상태는 바뀌었거나 0.5초마다. */
     @Scheduled(fixedDelay = 50, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public void tick() {
-        long started = tickMeter.begin();
-        try {
-            tickNow();
-        } finally {
-            tickMeter.end(started);
-        }
+        slow = ticks++ % 10 == 0;
+        hub.tick();
     }
 
-    private void tickNow() {
-        long now = System.currentTimeMillis();
-        boolean slow = ticks++ % 10 == 0;
-        for (RacingRoomMatch r : rooms.values()) {
-            r.tick(now);
-            if ("finished".equals(r.phase) && !r.settled) settle(r);
+    /** 레이싱 규칙: 화면이 위치를 보내면 RacingRoomMatch 가 검사(받지 않은 위치 → snap) */
+    final class Rules implements RoomGame<RacingRoomMatch> {
+        @Override public UUID id(RacingRoomMatch r) { return r.id; }
+        @Override public boolean member(RacingRoomMatch r, UUID player) { RacingRoomMatch.Racer p = r.players.get(player); return p != null && !p.left; }
+        @Override public Collection<UUID> players(RacingRoomMatch r) { return r.players.keySet(); }
+        @Override public String attach(RacingRoomMatch r, UUID player, String session, long now) {
+            String old = r.member(player).socket;
+            r.attach(player, session, now);
+            return old;
+        }
+        @Override public void detach(RacingRoomMatch r, UUID player, String session, long now) { r.detach(player, session, now); }
+        @Override public void leave(RacingRoomMatch r, UUID player, long now) { r.leave(player, now); }
+        /** 다시 붙기 시간이 지나면 완주 못 함 — RacingRoomMatch.tick 이 한다 */
+        @Override public void expired(RacingRoomMatch r, UUID player, long now) { }
+        @Override public Object welcome(RacingRoomMatch r, UUID player, long now) { return Map.of("t", "welcome", "room", r.view(player, now)); }
+
+        /** pos { slot, seq, p:[x,y,z], q:[x,y,z,w], v:[x,y,z], s } · ready { ready } · start · loaded · leave */
+        @Override public void onInput(RoomHub.Conn<RacingRoomMatch> c, JsonNode m, long now) {
+            switch (m.path("t").asString()) {
+                case "pos" -> {
+                    Map<String, Object> snap = c.room.position(c.player, m.path("slot").asInt(-1), m.path("seq").asInt(0),
+                            nums(m.path("p"), 3), nums(m.path("q"), 4), nums(m.path("v"), 3), num(m.path("s")), now);
+                    if (snap != null) hub.event(c, snap);
+                }
+                case "ready" -> c.room.ready(c.player, m.path("ready").asBoolean(false));
+                case "start" -> c.room.start(c.player, now);
+                case "loaded" -> c.room.loaded(c.player, now);
+                case "leave" -> RacingRoomService.this.leave(c.player, c.room.id);
+                default -> { }
+            }
+        }
+
+        @Override public void tick(RacingRoomMatch r, long now) { r.tick(now); }
+        @Override public void result(RacingRoomMatch r) { if ("finished".equals(r.phase) && !r.settled) settle(r); }
+        @Override public Object snapshot(RacingRoomMatch r, UUID player, long now) { return Map.of("t", "room", "room", r.view(player, now)); }
+
+        /** 경주 중엔 위치 묶음(모두 같은 것이라 JSON 한 번), 방 보기는 바뀌었거나 0.5초마다 */
+        @Override public void publish(RoomHub<RacingRoomMatch> h, RacingRoomMatch r, long now) {
             String phase;
             int version;
             synchronized (r) { phase = r.phase; version = r.rosterVersion; }
+            var conns = h.conns(r);
             if ("countdown".equals(phase) || "racing".equals(phase)) {
-                Map<String, Object> states = Map.of("t", "s", "time", now, "cars", r.states());
-                for (Connection c : connections.values()) if (c.room == r) send(c.socket, states);
+                var states = h.text(Map.of("t", "s", "time", now, "cars", r.states()));
+                for (var c : conns) h.state(c, SLOT_CARS, states);
             }
             Integer last = sentVersion.put(r.id, version);
             if (slow || last == null || last != version)
-                for (Connection c : connections.values()) if (c.room == r) send(c.socket, Map.of("t", "room", "room", r.view(c.player, now)));
-            synchronized (r) {
-                boolean empty = r.players.values().stream().allMatch(p -> p.left);
-                if (empty || ("finished".equals(r.phase) && now - r.finishedAt > 60_000) || ("waiting".equals(r.phase) && now - r.created > RacingRoomMatch.WAIT_MS)) {
-                    rooms.remove(r.id, r);
-                    sentVersion.remove(r.id);
-                    for (UUID p : r.players.keySet()) membership.remove(p, r.id);
-                    for (Connection c : connections.values()) if (c.room == r) { connections.remove(c.socket.getId()); close(c.socket, 1000, "방이 끝났어요"); }
-                }
-            }
+                for (var c : conns) h.state(c, SLOT_ROOM, snapshot(r, c.player, now));
         }
+
+        @Override public String closeReason(RacingRoomMatch r, long now) {
+            boolean empty = r.players.values().stream().allMatch(p -> p.left);
+            return empty || ("finished".equals(r.phase) && now - r.finishedAt > 60_000) || ("waiting".equals(r.phase) && now - r.created > RacingRoomMatch.WAIT_MS) ? "방이 끝났어요" : null;
+        }
+
+        @Override public void closed(RacingRoomMatch r) { sentVersion.remove(r.id); }
     }
 
     // --- 정산 ---------------------------------------------------------------
@@ -361,30 +367,9 @@ public class RacingRoomService implements PlayerDisconnector {
 
     // ------------------------------------------------------------------------
 
-    void send(WebSocketSession socket, Object value) {
-        try {
-            if (socket.isOpen()) socket.sendMessage(new TextMessage(json.writeValueAsString(value)));
-        } catch (Exception ex) {
-            detach(socket.getId());
-            close(socket, 1011, "연결이 끊겼어요");
-        }
-    }
-
-    static void close(WebSocketSession socket, int code, String message) {
-        try { socket.close(new CloseStatus(code, message)); } catch (Exception ignored) { }
-    }
-
     /** 이용 정지: 이 회원의 연결을 모두 끊는다 */
     @Override
     public int disconnect(UUID playerId, String reason, String message) {
-        int n = 0;
-        for (Connection c : List.copyOf(connections.values())) {
-            if (c.player().equals(playerId)) {
-                connections.remove(c.socket().getId());
-                close(c.socket(), 4403, "banned");
-                n++;
-            }
-        }
-        return n;
+        return hub.disconnect(playerId);
     }
 }
