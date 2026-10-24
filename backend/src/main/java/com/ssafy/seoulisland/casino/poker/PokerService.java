@@ -56,7 +56,7 @@ public class PokerService {
         if(!membership.remove(me.playerId(),id))return;
         PokerTable r=rooms.get(id);seen.remove(me.playerId());if(r!=null){r.leave(me.playerId(),System.currentTimeMillis());if(r.host==null)rooms.remove(id);}
     }
-    @Scheduled(fixedDelay=1000)
+    @Scheduled(fixedDelay=1000, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public synchronized void tick(){
         long started = tickMeter.begin();
         try {

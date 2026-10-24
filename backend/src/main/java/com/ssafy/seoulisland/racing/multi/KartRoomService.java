@@ -210,7 +210,7 @@ public class KartRoomService implements com.ssafy.seoulisland.identity.PlayerDis
         return v.isNumber() ? v.asDouble() : Double.NaN;
     }
 
-    @Scheduled(fixedDelay = 100)
+    @Scheduled(fixedDelay = 100, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public void tick() {
         long started = tickMeter.begin();
         try {

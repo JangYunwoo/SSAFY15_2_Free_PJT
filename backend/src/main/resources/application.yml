@@ -50,12 +50,11 @@ spring:
     timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:30s}
   task:
     scheduling:
-      # @Scheduled 는 기본 스레드 1개를 나눠 쓴다. 섬 0.1초 틱이 정리·회수 작업(스토리지 호출)
-      # 뒤에 줄을 서면 그동안 모든 사람의 위치가 멈춘다. 틱이 밀리지 않게 넉넉히 둔다 (9/12).
-      # 게임 tick 수(섬 · 카트 · 축구 · 서바이벌 · 오리배 · 레이싱 · 협동 · 포커/룰렛 = 8) + 2 (S1, 설계 B-5).
-      # 섬 tick 은 소켓에 쓰지 않는다 (IslandOutbox 가 접속마다 따로 보냄)
+      # 일반 @Scheduled 작업(정리 · 회수 · 메일 · 통계 …) 풀. 게임 tick 9개(섬 · 카트 · 축구 · 서바이벌 · 오리배 · 레이싱 · 협동 · 포커 · 룰렛)는
+      # 여기를 쓰지 않고 따로 app.realtime.tick-threads 풀에서 돈다 (ops.TickSchedulers, 서버 다듬기 S5 · 설계 B-5) —
+      # 느린 정리 작업이 겹쳐도 tick 이 줄을 서지 않는다. 섬 tick 은 소켓에 쓰지 않는다 (IslandOutbox 가 접속마다 따로 보냄)
       pool:
-        size: ${SCHEDULING_POOL_SIZE:10}
+        size: ${SCHEDULING_POOL_SIZE:6}
       shutdown:
         await-termination: true
         await-termination-period: ${SHUTDOWN_TIMEOUT:30s}
@@ -115,6 +114,9 @@ app:
     min-interval-ms: 300
   cors:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  # 게임 tick 전용 스케줄러 스레드 수 (ops.TickSchedulers). 게임 tick 9개 + 1
+  realtime:
+    tick-threads: ${REALTIME_TICK_THREADS:10}
   island:
     max-players: ${ISLAND_MAX_PLAYERS:50}
     # 접속 안정 (서버 다듬기 S1, docs/designs/server-scale-and-admin.md A장)
@@ -128,6 +130,12 @@ app:
     # 공개 번호 · 손님 resumeToken 서명 비밀. blue/green 두 프로세스가 같은 값이어야 배포 뒤에도 같은 번호.
     # 비어 있으면 프로세스마다 무작위 (경고 로그). 로컬 프로필은 개발용 기본값이 있다 (application-local.properties)
     resume-secret: ${ISLAND_RESUME_SECRET:}
+    # 거리로 거르기 (서버 다듬기 S5, 설계 B-1): 받는 사람 기준 가까움(m) 은 0.1초마다 · 중간(~far m) 은 0.5초마다 · 더 멀면 위치 안 보냄
+    # (대신 roster 간격마다 대강의 자리만). 끄면 예전처럼 움직인 사람을 모두에게
+    aoi-enabled: ${ISLAND_AOI_ENABLED:true}
+    aoi-near: ${ISLAND_AOI_NEAR:80}
+    aoi-far: ${ISLAND_AOI_FAR:200}
+    aoi-roster: ${ISLAND_AOI_ROSTER:5s}
   # 서울섬 은행 로또. 기본은 매일 21:00(서울) 추첨. 개발 중 빨리 보려면 LOTTERY_ROUND_MINUTES=5 처럼 줄인다
   lottery:
     draw-time: ${LOTTERY_DRAW_TIME:21:00}

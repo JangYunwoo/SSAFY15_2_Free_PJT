@@ -193,6 +193,7 @@ export class IslandNet {
       case 'away': this.on.away?.(m.id, !!m.on); break;  // 💤 자리 비움
       case 'reconnect': this.moveLater(m.in); break;     // 배포 전환: 조용히 새 서버로
       case 'state': this.on.state?.(m.ps); break;
+      case 'roster': this.on.roster?.(m.ps); break; // 먼 주민의 대강 자리 (5초마다, 서버 다듬기 S5) → 사람은 숨기고 미니맵 · 목록만
       case 'look': this.on.look?.(m.id, m.look); break;
       case 'vehicle': this.on.vehicle?.(m.id, m.v); break;
       case 'drawn': this.on.drawn?.(m.id, m.dv); break; // 그린 탈것 소환 · 내림 · 꾸밈 (서버가 소환 선택으로 확인)

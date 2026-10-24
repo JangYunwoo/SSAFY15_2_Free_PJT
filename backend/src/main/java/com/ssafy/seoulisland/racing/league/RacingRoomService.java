@@ -255,7 +255,7 @@ public class RacingRoomService implements PlayerDisconnector {
     }
 
     /** 50ms: 경주 중 방은 위치 묶음(20Hz), 방 상태는 바뀌었거나 0.5초마다. */
-    @Scheduled(fixedDelay = 50)
+    @Scheduled(fixedDelay = 50, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public void tick() {
         long started = tickMeter.begin();
         try {

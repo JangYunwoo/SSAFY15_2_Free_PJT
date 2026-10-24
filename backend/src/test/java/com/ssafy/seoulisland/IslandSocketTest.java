@@ -55,6 +55,8 @@ class IslandSocketTest {
     /** 받은 메시지를 큐에 모아 두는 테스트용 접속 */
     class Client extends TextWebSocketHandler {
         final BlockingQueue<JsonNode> inbox = new LinkedBlockingQueue<>();
+        /** 받은 모든 메시지 (await 가 건너뛴 것도) */
+        final List<JsonNode> all = new java.util.concurrent.CopyOnWriteArrayList<>();
         WebSocketSession session;
         volatile CloseStatus closed;
 
@@ -92,7 +94,9 @@ class IslandSocketTest {
 
         @Override
         protected void handleTextMessage(WebSocketSession s, TextMessage message) {
-            inbox.add(mapper.readTree(message.getPayload()));
+            JsonNode m = mapper.readTree(message.getPayload());
+            all.add(m);
+            inbox.add(m);
         }
 
         @Override
@@ -453,6 +457,57 @@ class IslandSocketTest {
         JsonNode farJoin = watcher.await("join");
         assertThat(farJoin.path("q").isMissingNode()).isTrue();
         assertThat(farJoin.path("p").path("x").asDouble()).as("지도 밖 hello 좌표는 버림").isEqualTo(0.0);
+    }
+
+    // ---------- 거리로 거르기 (S5, 설계 B-1) ----------
+
+    @Test
+    void 멀리_떨어진_두_주민은_서로_위치를_안_받고_roster_로_대강의_자리만_받는다() throws Exception {
+        Client west = new Client().open();
+        west.send(Map.of("t", "hello", "name", "서쪽", "look", Map.of(), "x", -150.0, "z", 0.0));
+        String westId = west.await("welcome").path("you").stringValue();
+        Client east = new Client().open();
+        east.send(Map.of("t", "hello", "name", "동쪽", "look", Map.of(), "x", 150.0, "z", 0.0));
+        String eastId = east.await("welcome").path("you").stringValue();
+        west.await("join"); // 입장 알림 · 목록은 거리와 상관없이 모두에게
+
+        for (int i = 0; i < 8; i++) {
+            east.send(Map.of("t", "move", "x", 150.0 + i, "y", 0, "z", 0.0, "yaw", 0.0, "a", "walk", "pl", "world"));
+            Thread.sleep(120);
+        }
+        JsonNode roster = west.await("roster"); // 들어오고 1초 뒤 첫 roster
+        List<String> ids = new ArrayList<>();
+        JsonNode eastCoarse = null;
+        for (JsonNode p : roster.path("ps")) {
+            ids.add(p.path("id").stringValue());
+            if (eastId.equals(p.path("id").stringValue())) {
+                eastCoarse = p;
+            }
+        }
+        assertThat(eastCoarse).as("먼 주민은 roster 에").isNotNull();
+        assertThat(eastCoarse.path("x").asDouble()).isBetween(150.0, 158.0);
+        assertThat(ids).doesNotContain(westId);
+        for (JsonNode m : west.all) {
+            if ("state".equals(m.path("t").stringValue())) {
+                for (JsonNode p : m.path("ps")) {
+                    assertThat(p.path("id").stringValue()).as("300m 밖 주민의 위치는 안 온다").isNotEqualTo(eastId);
+                }
+            }
+        }
+
+        // 다가가면 (가까움 안) 바로 그 주민의 자세가 온다
+        west.send(Map.of("t", "move", "x", 100.0, "y", 0, "z", 0.0, "yaw", 0.0, "a", "run", "pl", "world"));
+        JsonNode seen = null;
+        long until = System.currentTimeMillis() + 3_000;
+        while (seen == null && System.currentTimeMillis() < until) {
+            for (JsonNode p : west.await("state").path("ps")) {
+                if (eastId.equals(p.path("id").stringValue())) {
+                    seen = p;
+                }
+            }
+        }
+        assertThat(seen).isNotNull();
+        assertThat(seen.path("x").asDouble()).isEqualTo(157.0);
     }
 
     double counter(String name) {

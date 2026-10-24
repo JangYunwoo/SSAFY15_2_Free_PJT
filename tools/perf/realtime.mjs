@@ -7,6 +7,8 @@
 //    D  느린 클라이언트 A + 받기를 안 읽는 봇 --slow 명 (TCP 를 멈춰 둔다. 2초마다 keepalive 는 보냄)
 //    F  백그라운드 흉내 봇 절반이 --silent 초 동안 아무것도 안 보냄 (받기는 계속). 서버가 끊으면 1초 뒤 다시 붙음
 //
+//  봇 위치 (--spread): grid = 예전(S0 · S1) 30m 네모 안에 모두 모임 (거리 거르기에는 최악 — 모두가 가까움)
+//                     clusters = 섬 곳곳 모임 8곳 + 흩어진 사람 (서버 다듬기 S5, 아래 SPOTS · 결과 문서에 분포 기록)
 //  봇은 모두 회원(가입 · 로그인 세션)이다. 위치 전송 규칙은 브라우저 net.js 와 같다 (바뀌면 0.1초마다, 아니면 2초마다).
 //
 //  측정 (서버 actuator, 첫 봇의 로그인 세션으로 읽음 — S0 에서 넣은 지표):
@@ -31,6 +33,8 @@ export async function runRealtime(args) {
   const DURATION_S = Number(args.duration ?? 150);
   const WARMUP_S = Number(args.warmup ?? 15);
   const MOVING = Number(args.moving ?? 1);
+  const SPREAD = String(args.spread ?? 'grid');
+  if (!['grid', 'clusters'].includes(SPREAD)) throw new Error(`--spread 는 grid|clusters (받은 값 ${SPREAD})`);
   const ROOMS = SCEN === 'C' ? parseRooms(args.rooms ?? 'soccer:2,survival:2,kart:2') : [];
   const SLOW = SCEN === 'D' ? Number(args.slow ?? 5) : 0;
   const SILENT_S = Number(args.silent ?? 60);
@@ -47,7 +51,7 @@ export async function runRealtime(args) {
 
   const c = {
     signupFail: 0, wsOpened: 0, wsFailed: 0, closedByServer: 0, closeCodes: {},
-    bytes: 0, msgs: 0, stateMsgs: 0, reconnects: 0,
+    bytes: 0, msgs: 0, stateMsgs: 0, rosterMsgs: 0, reconnects: 0,
     leaveSeen: 0, leaveIds: new Set(), joinSeen: 0, byeReasons: {},
     rooms: { created: 0, failed: 0, failures: {}, started: 0, finished: 0, bytes: 0, msgs: 0, denied: 0 },
     slow: { opened: 0, closed: 0, failed: 0 },
@@ -83,7 +87,8 @@ export async function runRealtime(args) {
 
   // ---------- 섬 봇 ----------
   function islandBot(u, { walker, silent }) {
-    let x = (u.i % 10) * 3, z = Math.floor(u.i / 10) * 3, step = 0;
+    let [x, z] = SPREAD === 'clusters' ? clusterSpot(u.i) : [(u.i % 10) * 3, Math.floor(u.i / 10) * 3];
+    let step = 0;
     let you = null;
     const loop = () => new Promise((resolve) => {
       let ws, timer = 0, last = '', lastAt = 0, closing = false;
@@ -111,6 +116,7 @@ export async function runRealtime(args) {
           if (!silent) windowState++;
           return;
         }
+        if (d.startsWith('{"t":"roster"')) { c.rosterMsgs++; return; }
         let m; try { m = JSON.parse(d); } catch { return; }
         if (m.t === 'welcome') you = m.you;
         else if (m.t === 'leave' && !silent && Date.now() >= measureFrom && running()) { c.leaveSeen++; c.leaveIds.add(m.id); }
@@ -325,7 +331,7 @@ export async function runRealtime(args) {
   }
 
   // ---------- 실행 ----------
-  console.log(`[${LABEL}] scenario=${SCEN} base=${BASE} users=${USERS} duration=${DURATION_S}s moving=${MOVING} rooms=${JSON.stringify(ROOMS)} slow=${SLOW} silent=${SCEN === 'F' ? SILENT_S : 0}s`);
+  console.log(`[${LABEL}] scenario=${SCEN} base=${BASE} users=${USERS} duration=${DURATION_S}s moving=${MOVING} spread=${SPREAD} rooms=${JSON.stringify(ROOMS)} slow=${SLOW} silent=${SCEN === 'F' ? SILENT_S : 0}s`);
   const islandUsers = await loginAll(USERS, 'r');
   const roomUsers = ROOMS.length ? await loginAll(ROOMS.reduce((n, r) => n + r.count * 2, 0), 'g') : [];
   const slowUsers = SLOW ? await loginAll(SLOW, 's') : [];
@@ -395,7 +401,7 @@ export async function runRealtime(args) {
   const diff = (a, b) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, (b[k] ?? 0) - (a[k] ?? 0)]).filter(([, v]) => v));
   const steadyWindows = windows.filter((w) => w.at >= measureFrom + 5000 && w.at <= stopAt);
   const summary = {
-    label: LABEL, scenario: SCEN, local: true, cpuCores: cpus().length, users: USERS, loggedIn: islandUsers.length, moving: MOVING,
+    label: LABEL, scenario: SCEN, local: true, cpuCores: cpus().length, users: USERS, loggedIn: islandUsers.length, moving: MOVING, spread: SPREAD,
     rooms: ROOMS, slow: SLOW, silentS: SCEN === 'F' ? SILENT_S : 0, durationS: DURATION_S, elapsedS: +elapsed.toFixed(1),
     steadyWindowS: +span.toFixed(1),
     tick, allTicks,
@@ -421,6 +427,7 @@ export async function runRealtime(args) {
       recvKBPerClientPerSec: islandUsers.length ? +(c.bytes / 1024 / islandUsers.length / elapsed).toFixed(2) : 0,
       statePerBotPerSecAvg: steadyWindows.length ? +avg(steadyWindows.map((w) => w.statePerBotPerSec)).toFixed(2) : null,
       statePerBotPerSecMin: steadyWindows.length ? Math.min(...steadyWindows.map((w) => w.statePerBotPerSec)) : null,
+      rosterPerBotPerMin: islandUsers.length ? +(c.rosterMsgs / islandUsers.length / (elapsed / 60)).toFixed(2) : 0,
       leaveSeen: c.leaveSeen, leaveUniqueIds: c.leaveIds.size, joinSeenAfterStart: c.joinSeen,
       slow: c.slow, rooms: c.rooms,
     },
@@ -431,6 +438,32 @@ export async function runRealtime(args) {
   const row = markdownRow(summary);
   console.log('\n' + MD_HEAD + '\n' + row);
   if (MD) appendFileSync(MD, row + '\n');
+}
+
+// 섬 곳곳의 모임 자리 (x, z, 반경 m, 비율). 서울 본섬 약 ±160 · 강원 섬 (255, −93) · 농장 섬 (255, 60) — 설계 B-2 좌표 조사.
+// 모임끼리 거리: 가운데 ↔ 네 귀퉁이 약 140~150m(중간), 귀퉁이끼리 200m 넘음(멂), 두 섬은 본섬 가운데에서 250m 넘음.
+export const SPOTS = [
+  { name: '가운데 광장', x: 0, z: 0, r: 25, w: 0.22 },
+  { name: '북서', x: -110, z: -95, r: 25, w: 0.12 },
+  { name: '북동', x: 110, z: -100, r: 25, w: 0.10 },
+  { name: '남서', x: -115, z: 100, r: 25, w: 0.12 },
+  { name: '남동', x: 95, z: 110, r: 25, w: 0.12 },
+  { name: '남쪽 강가', x: -20, z: 150, r: 20, w: 0.08 },
+  { name: '강원 섬', x: 255, z: -93, r: 25, w: 0.08 },
+  { name: '농장 섬', x: 255, z: 60, r: 20, w: 0.06 },
+  { name: '흩어짐', x: 0, z: 0, r: 0, w: 0.10 }, // 본섬 아무 데나
+];
+
+/** i 번째 봇의 시작 자리 (같은 i 면 늘 같은 자리). 비율대로 차례로 나눠 담아 인원이 적어도 분포가 같다 */
+export function clusterSpot(i) {
+  let h = (i + 1) * 2654435761 >>> 0;
+  const rnd = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
+  const pick = ((i * 0.6180339887) % 1); // 골고루 (저불일치 수열)
+  let acc = 0, spot = SPOTS[SPOTS.length - 1];
+  for (const s of SPOTS) { acc += s.w; if (pick < acc) { spot = s; break; } }
+  if (spot.r === 0) return [+(rnd() * 300 - 150).toFixed(2), +(rnd() * 300 - 150).toFixed(2)];
+  const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * spot.r;
+  return [+(spot.x + Math.cos(a) * d).toFixed(2), +(spot.z + Math.sin(a) * d).toFixed(2)];
 }
 
 function parseRooms(spec) {

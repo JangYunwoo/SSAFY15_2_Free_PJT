@@ -73,6 +73,16 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** 탭을 숨긴 채(자리 비움) 이만큼 지나면 조용히 정리 */
     private long awayCleanupMs = 10 * 60_000;
 
+    // ---------- 거리로 거르기 (S5, 설계 B-1) — 값은 app.island.aoi-* ----------
+    /** 중간 거리 주민은 이만큼의 tick 에 한 번 (0.1초 tick × 5 = 2Hz) */
+    static final int MID_EVERY = 5;
+    private boolean aoiEnabled = true;
+    private IslandAoi aoi = new IslandAoi(80, 200);
+    /** roster 간격 (tick 수) */
+    private long rosterTicks = 50;
+    private long tickNo;
+    private final java.util.Random phases = new java.util.Random();
+
     private final Map<String, Resident> residents = new LinkedHashMap<>(); // WebSocket 세션 id → 주민
     private final Deque<Map<String, Object>> recentChat = new ArrayDeque<>();
     /** 차 모습 순서 번호 (12단계): 보낼 때마다 커지고, 서버를 다시 켜도 시계 기준이라 줄지 않는다. 보는 쪽은 더 작은 번호를 버린다 */
@@ -104,7 +114,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * Java 21 가상 스레드는 블로킹 쓰기 중 캐리어를 붙잡을 수 있다 (EC2 4코어면 느린 접속 4개로 전부 멈춤).
      * 동시에 보내는 접속 수만큼까지만 늘고, 쉬면 60초 뒤 줄어든다.
      */
-    private final ExecutorService sender = Executors.newCachedThreadPool(r -> {
+    private ExecutorService sender = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "island-send");
         t.setDaemon(true);
         return t;
@@ -167,6 +177,21 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
     }
 
+    /** 거리로 거르기 (S5): 끄면 예전처럼 움직인 주민을 모두에게 보낸다 */
+    @Autowired
+    void interest(@Value("${app.island.aoi-enabled:true}") boolean enabled, @Value("${app.island.aoi-near:80}") double near,
+            @Value("${app.island.aoi-far:200}") double far, @Value("${app.island.aoi-roster:5s}") Duration roster) {
+        this.aoiEnabled = enabled;
+        this.aoi = new IslandAoi(near, far);
+        this.rosterTicks = Math.max(1, roster.toMillis() / 100);
+    }
+
+    /** 테스트: 보내기를 부른 스레드에서 바로 (tick 뒤 받은 것을 기다리지 않고 확인) */
+    void sendWith(ExecutorService executor) {
+        sender.shutdownNow();
+        sender = executor;
+    }
+
     @PreDestroy
     void stopSender() {
         sender.shutdownNow();
@@ -176,7 +201,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     synchronized void connect(WebSocketSession raw) {
         // 보내기는 접속마다의 줄(IslandOutbox)로: 느린 접속이 tick · 다른 접속을 막지 않음 (S1)
-        residents.put(raw.getId(), new Resident(raw, new IslandOutbox(raw, sender, net), member(raw.getPrincipal())));
+        Resident r = new Resident(raw, new IslandOutbox(raw, sender, net), member(raw.getPrincipal()));
+        r.aoiPhase = phases.nextInt(MID_EVERY);
+        residents.put(raw.getId(), r);
     }
 
     /** WebSocket 을 열 때 붙어 온 로그인 세션의 회원. 손님이면 null */
@@ -390,6 +417,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             join.put("q", true); // 배포 전환 · 서버 재시작 뒤 다시 붙음: 화면은 알림 없이 목록에만
         }
         broadcast(join, r);
+        for (Resident o : residents.values()) {
+            if (o != r && o.joined && aoi.level(o, r) != null) {
+                o.aoiSent.put(r, tickNo); // 내 범위 안이면 join 의 profile 자세로 받은 것으로 (다음 tick 에 또 보내지 않음)
+            }
+        }
         if (r.member != null) {
             UUID pid = r.member.playerId();
             listeners.forEach(l -> l.memberJoined(pid));
@@ -464,11 +496,17 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     private void welcome(Resident r) {
         List<Map<String, Object>> others = new ArrayList<>();
+        r.aoiSent = new java.util.IdentityHashMap<>();
         for (Resident o : residents.values()) {
             if (o != r && o.joined) {
                 others.add(profile(o));
+                if (aoi.level(r, o) != null) {
+                    r.aoiSent.put(o, tickNo); // welcome 의 자세로 받은 것으로. 범위 밖 주민은 넣지 않는다 (나간 것으로 보고 마지막 자세를 보내지 않게)
+                }
             }
         }
+        r.aoiResync = false;
+        r.nextRosterTick = tickNo + 10; // 1초 뒤 첫 roster (먼 주민을 "멂" 으로)
         Map<String, Object> welcome = new LinkedHashMap<>();
         welcome.put("t", "welcome");
         welcome.put("you", r.id);
@@ -851,9 +889,14 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * 0.1초마다: 움직인 주민 위치만 모아서 보낸다.
      *
      * <p>자기 위치는 자기에게 보내지 않는다(브라우저는 자기 id 를 버린다). 주민 하나의 위치 JSON 은
-     * 한 번만 만들고, 받는 사람마다 자기 것만 빼고 이어 붙인다. 자기만 움직였으면 아무것도 안 보낸다.
+     * 한 번만 만들고, 받는 사람마다 이어 붙인다. 보낼 것이 없으면 아무것도 안 보낸다.
+     *
+     * <p>거리로 거르기 (S5, 설계 B-1 · {@link IslandAoi}): 받는 사람마다 가까움(≤ aoi-near)은 바뀔 때마다,
+     * 중간(≤ aoi-far)은 5 tick 에 한 번(끝에 {@code "hz":2} — 화면이 보간을 늦춤), 멂은 안 보냄.
+     * 내 범위에 처음 들어온 주민은 바뀌지 않았어도 그 tick 에 바로 전체 자세, 막 나간 주민은 못 보낸 마지막 자세 한 번.
+     * 5초마다 멂인 주민의 대강 자리를 {@code roster} 로.
      */
-    @Scheduled(fixedRate = 100)
+    @Scheduled(fixedRate = 100, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public synchronized void tick() {
         long started = tickMeter.begin();
         try {
@@ -865,11 +908,123 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     private void tickNow() {
         rides.tick(System.currentTimeMillis());
+        long now = ++tickNo;
+        if (!aoiEnabled) {
+            tickAll(now);
+            return;
+        }
+        List<Resident> joined = new ArrayList<>(residents.size());
+        for (Resident r : residents.values()) {
+            if (r.joined) {
+                joined.add(r);
+                serialize(r, now);
+            }
+        }
+        if (joined.size() < 2) {
+            return;
+        }
+        aoi.rebuild(joined);
+        Map<Resident, IslandAoi.Level> set = new java.util.IdentityHashMap<>();
+        Map<Resident, String> coarse = null;
+        for (Resident to : joined) {
+            IslandOutbox out = to.outbox;
+            if (out == null) {
+                continue;
+            }
+            aoi.around(to, set);
+            boolean midTurn = (now + to.aoiPhase) % MID_EVERY == 0;
+            boolean resync = to.aoiResync;
+            to.aoiResync = false;
+            Map<Resident, Long> sent = to.aoiSent;
+            Map<Resident, Long> next = new java.util.IdentityHashMap<>(set.size() * 2);
+            StringBuilder ps = new StringBuilder();
+            for (Map.Entry<Resident, IslandAoi.Level> e : set.entrySet()) {
+                Resident o = e.getKey();
+                IslandAoi.Level level = e.getValue();
+                Long last = sent.get(o);
+                boolean send = last == null // 처음 내 범위에 들어옴: 바로 전체 자세 (튀어나오는 지연 없음)
+                        || (resync && level != IslandAoi.Level.GLANCE)
+                        || (level == IslandAoi.Level.NEAR && o.changedTick > last)
+                        || (level == IslandAoi.Level.MID && midTurn && o.changedTick > last);
+                if (send) {
+                    ps.append(ps.isEmpty() ? "" : ",").append(level == IslandAoi.Level.MID ? o.stateJsonMid : o.stateJson);
+                    next.put(o, now);
+                } else {
+                    next.put(o, last);
+                }
+            }
+            // 내 범위를 막 벗어난 주민: 못 보낸 마지막 자세 한 번 (장소가 바뀌어 나갔으면 그 장소가 가야 화면이 숨긴다)
+            for (Map.Entry<Resident, Long> e : sent.entrySet()) {
+                Resident o = e.getKey();
+                if (!set.containsKey(o) && o.changedTick > e.getValue() && residents.get(o.session.getId()) == o) {
+                    ps.append(ps.isEmpty() ? "" : ",").append(o.stateJson);
+                }
+            }
+            to.aoiSent = next;
+            if (!ps.isEmpty() && out.state(new TextMessage("{\"t\":\"state\",\"ps\":[" + ps + "]}"))) {
+                to.aoiResync = true; // 느린 접속: 덮어쓴 묶음의 내용을 다음 tick 에 다시
+            }
+            if (now >= to.nextRosterTick) {
+                to.nextRosterTick = now + rosterTicks;
+                if (coarse == null) {
+                    coarse = new java.util.IdentityHashMap<>();
+                }
+                roster(to, joined, set, coarse);
+            }
+        }
+    }
+
+    /**
+     * 가벼운 접속자 자리 { t:roster, ps:[{ id, x, z, pl, c?:[x,z,h] }] } — 5초마다, 받는 사람에게 <b>멂</b>(가까움 · 중간 밖)인 주민만.
+     * 이름 · 모습은 join · welcome 이 이미 모두에게 주므로 싣지 않는다. 화면은 여기 있는 주민을 "멂" 으로 보고 사람을 숨긴 채
+     * 미니맵 · 주민 목록 자리만 고친다 (퇴장 알림 없음). 위치는 1m 단위.
+     */
+    private void roster(Resident to, List<Resident> joined, Map<Resident, IslandAoi.Level> set, Map<Resident, String> coarse) {
+        StringBuilder ps = new StringBuilder();
+        for (Resident o : joined) {
+            IslandAoi.Level level = set.get(o);
+            if (o == to || level == IslandAoi.Level.NEAR || level == IslandAoi.Level.MID) {
+                continue;
+            }
+            ps.append(ps.isEmpty() ? "" : ",").append(coarse.computeIfAbsent(o, this::coarseJson));
+        }
+        if (!ps.isEmpty()) {
+            send(to, new TextMessage("{\"t\":\"roster\",\"ps\":[" + ps + "]}"));
+        }
+    }
+
+    private String coarseJson(Resident o) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("id", o.id);
+        p.put("x", Math.round(o.x));
+        p.put("z", Math.round(o.z));
+        p.put("pl", o.place);
+        if (o.carOn) {
+            p.put("c", List.of(Math.round(o.carX), Math.round(o.carZ), Math.round(o.carHeading * 10) / 10.0));
+        }
+        return mapper.writeValueAsString(p);
+    }
+
+    /** 바뀐 주민의 위치 JSON 을 한 번만 만든다 (받는 사람마다 이어 붙이기만) */
+    private void serialize(Resident r, long now) {
+        if (r.dirty || r.stateJson == null) {
+            if (r.dirty) {
+                r.changedTick = now;
+            }
+            r.dirty = false;
+            String json = mapper.writeValueAsString(r.state());
+            r.stateJson = json;
+            r.stateJsonMid = json.substring(0, json.length() - 1) + ",\"hz\":2}";
+        }
+    }
+
+    /** 거리 거르기를 끈 때 (app.island.aoi-enabled=false): 예전처럼 움직인 주민을 모두에게 */
+    private void tickAll(long now) {
         Map<Resident, String> moved = new LinkedHashMap<>();
         for (Resident r : residents.values()) {
             if (r.joined && r.dirty) {
-                r.dirty = false;
-                moved.put(r, mapper.writeValueAsString(r.state()));
+                serialize(r, now);
+                moved.put(r, r.stateJson);
             }
         }
         if (moved.isEmpty()) {

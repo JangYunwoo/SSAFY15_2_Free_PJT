@@ -210,7 +210,7 @@ public class CoopService implements IslandListener {
 
     // ---------- 서버 틱 · 정리 ----------
 
-    @Scheduled(fixedRate = 100)
+    @Scheduled(fixedRate = 100, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public void tick() {
         long started = tickMeter.begin();
         try {

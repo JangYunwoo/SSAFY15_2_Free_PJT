@@ -64,7 +64,7 @@ public class SurvivalService implements com.ssafy.seoulisland.identity.PlayerDis
         }}catch(IllegalArgumentException ex){send(c.socket,Map.of("t","denied","message",ex.getMessage()));}
     }
     static double num(JsonNode n,String key){JsonNode v=n.path(key);return v.isNumber()?v.asDouble():0;}
-    @Scheduled(fixedDelay=50)
+    @Scheduled(fixedDelay=50, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public void tick(){
         long started = tickMeter.begin();
         try {

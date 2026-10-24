@@ -264,7 +264,8 @@ JSON 글자 메시지, `t`가 종류예요. 서버는 받은 위치를 모아 �
 | ← 서버 | `welcome` | `{ you, name, now, max, players: [주민], chat: [최근 채팅], vehicle, rt? }` · 주민 = `{ id, …위치, car, name, look, m, v, aw? }` (`id`: 공개 번호 — 회원은 늘 같고 손님은 `rt` 로 이어짐 · `aw`: 자리 비움) (`m`: 로그인 회원의 전체 닉네임, 손님이면 `null` → 폰에서 친구 신청 · 찾아가기) |
 | ← 서버 | `join` · `leave` | `{ p: 주민, q? }` · `{ id, q? }` (leave 면 그 주민의 차도 지움 · `q`: 알림 없이 목록만 — 배포 전환 뒤 다시 붙음 · 자리 비움 정리) |
 | ← 서버 | `away` · `reconnect` | `{ id, on }` 그 주민 💤 · `{ in }` 배포 전환: `in` ms 뒤 조용히 다시 붙기 |
-| ← 서버 | `state` | `{ ps: [{ id, x, y, z, yaw, a, pl, car }] }` |
+| ← 서버 | `state` | `{ ps: [{ id, x, y, z, yaw, a, pl, car, hz? }] }` — 거리로 거르기: 80m 안은 0.1초마다, 200m 안은 0.5초마다(`hz:2`), 더 멀면 안 옴 · 같은 실내 장소끼리만 |
+| ← 서버 | `roster` | `{ ps: [{ id, x, z, pl, c?: [x, z, h] }] }` — 5초마다, 나에게 먼 주민의 대강 자리 (화면은 사람을 숨기고 미니맵 · 목록만) |
 | ← 서버 | `vehicle` | `{ id, v }` 주민이 탈 차가 바뀜 · `v` = `{ id, glb, tpl }` 또는 `null`(기본 차). `glb` 는 보낼 때마다 새로 서명한 주소, 검사 통과 모델이 아니면 `null`(기본 차 모양) |
 | ← 서버 | `denied` | `{ what: vehicle, reason: not-owner·login·busy·invalid }` 차 바꿈 거절 (예전 차 유지) |
 | ← 서버 | `chat` · `emote` · `look` | `{ id, name, text, at }` · `{ id, e }` · `{ id, look }` |

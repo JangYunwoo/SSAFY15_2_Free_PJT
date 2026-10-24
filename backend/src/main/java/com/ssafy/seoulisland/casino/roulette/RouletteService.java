@@ -433,7 +433,7 @@ public class RouletteService {
     }
 
     /** A scheduled transaction keeps the 60-second deadline running even if every window closes. */
-    @Scheduled(fixedDelay = 1000)
+    @Scheduled(fixedDelay = 1000, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public void tick() {
         long started = tickMeter.begin();
         try {
