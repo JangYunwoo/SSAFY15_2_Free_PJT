@@ -157,7 +157,7 @@ export function vcMat() {
 }
 
 // ---------- 나무 (잎이 겹겹이 쌓인 둥근 나무, 인스턴싱) ----------
-//  round: 초록 잎 나무 · maple: 벚꽃 나무 · ginkgo: 노란 은행나무 · pine: 둥근 비늘 잎 층이 촘촘히 처진 침엽수 (동숲 삼나무 느낌)
+//  round: 초록 잎 나무 · maple: 벚꽃 나무 · ginkgo: 노란 은행나무 · pine: 길쭉한 잎 다발이 치마처럼 처진 층이 겹겹이 쌓인 침엽수 (동숲 삼나무 느낌)
 //  잎 덩어리: 둥근 덩어리 몇 개(속은 짙은 색) 표면에 납작한 잎을 비늘처럼 겹쳐 붙임
 //   잎 꼭지는 덩어리 속에 묻히고 끝은 아래로 처지며 살짝 들려서 위 잎이 아래 잎을 덮음
 //   잎마다 색을 조금씩 다르게, 꼭지 쪽은 어둡고 끝은 밝게 → 한 장 한 장 보이는 잎
@@ -166,7 +166,7 @@ const TREE_COLS = {
   maple: { core: '#e48aa6', leaf: ['#ffb2c6', '#ffc4d3', '#f69ab5'], top: '#ffe0e8' },
   ginkgo: { core: '#d49616', leaf: ['#f3bd28', '#ffcd3c', '#e6a91b'], top: '#ffe07a' },
 };
-const PINE = { core: '#22604a', leaf: ['#357d60', '#3d8968', '#307259'], edge: '#66a886', top: '#579a76' };
+const PINE = { core: '#2c5634', leaf: ['#4e8a4b', '#5a9853', '#457f44'], edge: '#78ab63', top: '#6aa25c' };
 const TRUNK = '#b0835a';
 // 잎 모양 (꼭지 (0, 0) → 끝 (0, -1), 폭 ±0.5)
 const leafShape = (pts) => {
@@ -186,7 +186,13 @@ const LEAF = {
     }
     return new THREE.ShapeGeometry(sh);
   },
-  needle: () => leafShape([[0.24, -0.06], [0.38, -0.28], [0.46, -0.58], [0.43, -0.8], [0.3, -0.95], [0.13, -1.0], [0, -1.0]]), // 끝이 둥근 침엽수 비늘 잎 (숟가락 모양)
+  // 침엽수 잎 다발: 가늘고 긴 깃털 모양 · 끝이 둥글고 바깥(+z, 잎 면 쪽)으로 휘어 들림
+  needle: () => {
+    const g = leafShape([[0.3, -0.12], [0.42, -0.4], [0.44, -0.72], [0.34, -0.92], [0.16, -1.0], [0, -1.0]]), pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.36 * pos.getY(i) ** 2);
+    g.computeVertexNormals();
+    return g;
+  },
 };
 
 // 정점색 조각을 모아 하나로 합치는 도우미 (나무 · 덤불)
@@ -201,11 +207,11 @@ function leafKit(seed, shapeKey) {
   };
   const flat = (g, color, m) => { g = g.clone(); if (m) g.applyMatrix4(m); const c0 = soft(color); tint(g, (c) => c.copy(c0)); };
   // 잎 한 장: 꼭지를 p 에 두고 끝이 down 쪽, 면은 n 쪽을 봄. 꼭지 쪽은 어둡게, 끝은 밝게
-  const leaf = (p, n, down, len, wid, base, k) => {
+  const leaf = (p, n, down, len, wid, base, k, dark = 0.8, light = 1.12) => {
     const y = down.clone().negate(), z = n.clone(), x = new V().crossVectors(y, z).normalize();
     const g = leafGeo.clone().applyMatrix4(new THREE.Matrix4().makeBasis(x.multiplyScalar(wid), y.multiplyScalar(len), z).setPosition(p));
     const c0 = soft(base).multiplyScalar(k), d = down.clone();
-    tint(g, (c, gx, gy, gz) => { const v = Math.min(1, Math.max(0, ((gx - p.x) * d.x + (gy - p.y) * d.y + (gz - p.z) * d.z) / len)); c.copy(c0).multiplyScalar(0.8 + 0.32 * v); });
+    tint(g, (c, gx, gy, gz) => { const v = Math.min(1, Math.max(0, ((gx - p.x) * d.x + (gy - p.y) * d.y + (gz - p.z) * d.z) / len)); c.copy(c0).multiplyScalar(dark + (light - dark) * v); });
   };
   // 둥근 덩어리(lobes: [x, y, z, rx, ry, rz]) 표면을 잎으로 덮음. 덩어리 속은 짙은 색 공, 다른 덩어리 속에 묻히는 잎은 뺌
   const crown = (lobes, pal, len, wid, lo, hi) => {
@@ -240,40 +246,40 @@ export function treeGeometry(kind) {
   if (treeCache[kind]) return treeCache[kind];
   const K = leafKit(kind.length * 97 + 13, kind === 'maple' ? 'blossom' : kind === 'pine' ? 'needle' : 'leaf');
   const { r, V, tint, flat, leaf } = K;
-  // 줄기: 아래가 넓게 퍼진 원기둥 + 바닥에 뿌리 혹 4개
-  const trunkH = kind === 'pine' ? 2.4 : 1.75;
-  const trunk = new THREE.LatheGeometry([[0, 0], [0.38, 0], [0.3, 0.08], [0.24, 0.26], [0.2, 0.6], [0.19, trunkH * 0.7], [0.21, trunkH * 0.92], [0, trunkH]].map(([x, y]) => new THREE.Vector2(x, y)), 10);
+  // 줄기: 아래가 넓게 퍼진 원기둥 + 바닥에 뿌리 혹 4개 (침엽수는 굵고 길게 · 잎 층 아래로 줄기가 드러남)
+  const pine = kind === 'pine', tw = pine ? 1.35 : 1, trunkH = pine ? 2.6 : 1.75;
+  const trunk = new THREE.LatheGeometry([[0, 0], [0.38, 0], [0.3, 0.08], [0.24, 0.26], [0.2, 0.6], [0.19, trunkH * 0.7], [0.21, trunkH * 0.92], [0, trunkH]].map(([x, y]) => new THREE.Vector2(x * tw, y)), 10);
   const tc = soft(TRUNK);
   tint(trunk, (c, x, y, z) => c.copy(tc).multiplyScalar(0.82 + 0.18 * Math.min(1, y / trunkH) + 0.06 * Math.sin(Math.atan2(z, x) * 3)));
   const root = new THREE.SphereGeometry(1, 8, 6);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + 0.4;
-    flat(root, '#a07650', new THREE.Matrix4().compose(new V(Math.cos(a) * 0.26, 0.05, Math.sin(a) * 0.26), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -a, 0)), new V(0.2, 0.11, 0.12)));
+    flat(root, '#a07650', new THREE.Matrix4().compose(new V(Math.cos(a) * 0.26 * tw, 0.05, Math.sin(a) * 0.26 * tw), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -a, 0)), new V(0.2 * tw, 0.11 * tw, 0.12 * tw)));
   }
-  if (kind === 'pine') {
-    // 침엽수: 아래 줄기가 보이고, 위로 갈수록 좁아지는 층 9개가 촘촘히 겹침 (가늘고 긴 고깔 실루엣)
-    //  층마다 짙은 고깔 속 + 둘레에 끝이 둥근 비늘 잎이 아래로 처져 치마처럼 (위 층 잎이 아래 층 잎 위를 덮음) · 잎 끝은 밝은 초록
-    const pal = PINE, N = 9, y0 = 1.45, y1 = 4.05, r0 = 1.25, r1 = 0.24;
-    const cone = new THREE.ConeGeometry(1, 1, 10, 1);
+  if (pine) {
+    // 침엽수 (동숲 삼나무): 줄기 위로 층 6개가 고깔처럼 쌓임 — 아래 층일수록 넓고, 위 층 치마 끝이 아래 층 윗부분을 덮음
+    //  층마다 짙은 고깔 속 + 둘레에 가늘고 긴 잎 다발이 두 겹(안쪽은 짧고 어둡게) 거의 곧게 처지고 끝은 바깥으로 들림
+    //  잎 끝이 층 아래 끝에 가지런히 모여 층마다 물결 테가 또렷함 · 꼭대기도 작은 층
+    const pal = PINE, N = 7, yb0 = 1.4, top = 5.0, R0 = 1.42, S = (top - 0.45 - yb0) / N;
+    const cone = new THREE.ConeGeometry(1, 1, 12, 1);
     for (let ti = 0; ti < N; ti++) {
-      const u = ti / (N - 1), y = y0 + (y1 - y0) * u, rad = r0 + (r1 - r0) * u ** 0.9;
-      flat(cone, pal.core, new THREE.Matrix4().compose(new V(0, y + 0.18, 0), new THREE.Quaternion(), new V(rad * 0.86, 0.62, rad * 0.86)));
-      const n = Math.max(8, Math.round(rad * 10)), phi = 1.08; // 잎이 수평에서 아래로 처진 각
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + ti * 0.62 + r() * 0.16;
-        const d = new V(Math.cos(a) * Math.cos(phi), -Math.sin(phi), Math.sin(a) * Math.cos(phi));
-        const nrm = new V(Math.cos(a) * Math.sin(phi), Math.cos(phi), Math.sin(a) * Math.sin(phi));
-        const len = 0.42 + rad * 0.62, p = new V(Math.cos(a) * rad * 0.42, y + 0.5, Math.sin(a) * rad * 0.42);
-        const col = r() < 0.18 ? pal.edge : pal.leaf[(r() * 3) | 0];
-        leaf(p, nrm, d, len, len * 0.78, col, (0.8 + 0.3 * THREE.MathUtils.smoothstep(y, 1.2, 4.0)) * (0.94 + r() * 0.1));
+      const u = ti / (N - 1), yb = yb0 + S * ti, R = R0 * (1 - u * 0.8) ** 1.08; // 층 아래 끝 높이 · 반지름 (위로 갈수록 좁게)
+      const h = S * 1.5, yt = yb + h, ra = R * 0.72; // 치마 높이 (위 층 치마가 이 층 윗부분을 덮음) · 잎 다발이 붙는 둘레
+      flat(cone, pal.core, new THREE.Matrix4().compose(new V(0, yb + h * 0.7, 0), new THREE.Quaternion(), new V(R * 0.84, h, R * 0.84)));
+      for (const [row, k] of [[1, 0.8], [0, 1]]) { // 1 안쪽 겹 (짧고 어둡게, 틈을 메움) · 0 바깥 겹
+        const dr = (R - ra) * k, dy = h * (row ? 0.82 : 1), len = Math.hypot(dr, dy), wid = Math.min(0.34, 0.13 + R * 0.15);
+        const n = Math.max(6, Math.round((2 * Math.PI * (ra + dr * 0.55)) / (wid * 0.62)));
+        for (let i = 0; i < n; i++) {
+          const a = ((i + row * 0.5) / n) * Math.PI * 2 + ti * 0.9 + (r() - 0.5) * 0.08;
+          const ca = Math.cos(a), sa = Math.sin(a), droop = Math.atan2(dy, dr) + (r() - 0.5) * 0.08;
+          const d = new V(ca * Math.cos(droop), -Math.sin(droop), sa * Math.cos(droop));
+          const nrm = new V(ca * Math.sin(droop), Math.cos(droop), sa * Math.sin(droop));
+          const col = !row && r() < 0.22 ? pal.edge : pal.leaf[(r() * 3) | 0];
+          leaf(new V(ca * ra, yt, sa * ra), nrm, d, len * (0.97 + r() * 0.06), wid, col, (row ? 0.78 : 1) * (0.86 + 0.22 * THREE.MathUtils.smoothstep(yb, 1.3, 4.5)) * (0.95 + r() * 0.08), 0.5, 1.18); // 꼭지(위 층에 가려진 쪽)는 짙게 → 층마다 그늘 띠
+        }
       }
     }
-    // 꼭대기: 작은 고깔 + 위로 모인 잎 몇 장
-    flat(cone, pal.top, new THREE.Matrix4().compose(new V(0, y1 + 0.55, 0), new THREE.Quaternion(), new V(0.2, 0.62, 0.2)));
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2, d = new V(Math.cos(a) * 0.35, -0.94, Math.sin(a) * 0.35).normalize();
-      leaf(new V(0, y1 + 0.82, 0), new V(Math.cos(a), 0.3, Math.sin(a)).normalize(), d, 0.42, 0.3, pal.leaf[1], 1.05);
-    }
+    flat(cone, pal.top, new THREE.Matrix4().compose(new V(0, top - 0.12, 0), new THREE.Quaternion(), new V(0.13, 0.42, 0.13))); // 뾰족한 꼭대기
   } else {
     // 둥근 나무: 가운데 큰 덩어리 + 아래 양옆·뒤 덩어리 + 위 덩어리 (몽글몽글 갈래진 수관)
     const blossom = kind === 'maple';
