@@ -1,0 +1,35 @@
+[
+  {"id": "rangi.mutter.patrol.1", "kind": "mutter", "topic": "mutter.patrol", "replies": [
+    {"text": "어디 보자, 밤새 별일 없었나…", "emotion": "neutral"},
+    {"text": "분수대 옆은 깨끗하고, 계단도 괜찮고. 좋아.", "emotion": "happy"},
+    {"text": "아침 공기 좋다. 한 바퀴만 더 돌자.", "emotion": "happy", "when": {"time": ["dawn", "morning"]}}
+  ], "polish": "allow"},
+  {"id": "rangi.mutter.feed_cat.1", "kind": "mutter", "topic": "mutter.feed_cat", "replies": [
+    {"text": "천천히 먹어, 아무도 안 뺏어 가.", "emotion": "happy"},
+    {"text": "오늘은 삼색이가 먼저 왔네. 착하다.", "emotion": "happy"},
+    {"text": "쉿, 놀라니까 조용히…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "rangi.mutter.guide.1", "kind": "mutter", "topic": "mutter.guide", "replies": [
+    {"text": "경복궁은 저쪽 북쪽이에요. 쭉 가시면 돼요.", "emotion": "neutral"},
+    {"text": "길 잃은 사람 없나… 오늘은 조용하네.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "rangi.mutter.nap.1", "kind": "mutter", "topic": "mutter.nap", "replies": [
+    {"text": "으음… 딱 오 분만…", "emotion": "neutral"},
+    {"text": "볕이 너무 좋아서 눈이 감기네…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "rangi.mutter.lights.1", "kind": "mutter", "topic": "mutter.lights", "replies": [
+    {"text": "불 켜지니까 광장이 또 다르네.", "emotion": "happy"},
+    {"text": "오늘 하루도 무사히 지나갔다. 아싸!", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "rangi.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "쿨… 쿨…", "emotion": "neutral"},
+    {"text": "으음… 천둥은 싫어…", "emotion": "scared"}
+  ], "polish": "allow"},
+  {"id": "rangi.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "어, 안녕.", "emotion": "happy"},
+    {"text": "조심히 다녀.", "emotion": "neutral"},
+    {"text": "일찍 나왔네. 좋은 아침.", "emotion": "happy", "when": {"time": ["dawn", "morning"]}},
+    {"text": "어두우니까 길 조심해.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "어, 왔어? 나 지금 순찰 중이라.", "emotion": "neutral", "when": {"doing": ["patrol"]}}
+  ], "polish": "allow"}
+]

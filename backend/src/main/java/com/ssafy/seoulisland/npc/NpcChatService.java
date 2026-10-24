@@ -156,6 +156,8 @@ public class NpcChatService {
     private final NpcScene scene = new NpcScene();
     /** 주민 상태 · 기분 (설계 4장). 기분은 서버 메모리라 다시 켜면 바탕 기분에서 시작 */
     private final NpcState state;
+    /** 대화 멈춤 (설계 5-5): 말을 걸면 모든 화면에서 멈춤 · 한 사람 몫 3분 · 그 뒤 5분 쉼 */
+    private final NpcHolds holds = new NpcHolds();
     /** "{npc}:{playerId}" → 같이 다니는 중 */
     private final Map<String, Companion> companions = new ConcurrentHashMap<>();
     /** "{npc}:{playerId}" → 최근 쓴 노트 변형 id (오래된 것부터, {@value #RECENT}개까지). 서버 메모리에만 둔다 */
@@ -209,6 +211,7 @@ public class NpcChatService {
         // 지금 상태는 이번 말을 듣기 전 것 (칭찬은 가려는 기분만 조금 밀고, 대답은 몇 분 뒤부터 달라진다 — 설계 4-3)
         NpcState.Snapshot now = state.now(npcCode);
         state.talked(npcCode, me.playerId());
+        hold(me, npcCode, now); // 말이 이어지면 멈춤을 늘린다 (설계 5-5)
         state.event(npcCode, me.playerId(), intent.intent()); // 칭찬 · 고마워 · 놀림만 기분을 민다
         if (!talkMode(me)) {
             return rest(me, npcCode, player, message, intent, now);
@@ -377,6 +380,101 @@ public class NpcChatService {
         seats.release(me.playerId());
     }
 
+    /** 대화창을 닫음 → 자리를 비우고, 이 사람이 주민을 붙잡고 있었으면 놓는다 (마지막 사람이면 모든 화면에서 다시 움직임, 설계 5-5) */
+    public void leave(PlayerPrincipal me, String npcCode) {
+        leave(me);
+        if (NpcPersonas.find(npcCode).isEmpty()) {
+            return;
+        }
+        NpcHolds.Result r = holds.release(npcCode, me.playerId(), clock.instant());
+        if (r.changed()) {
+            announceHold(me, npcCode, r.until(), null);
+        }
+    }
+
+    /** 대화 멈춤 대답: held 이 사람 말이 주민을 멈췄나 · until 주민이 멈춰 있는 끝 (서버 시각 ms, 0 이면 안 멈춤) */
+    public record HoldReply(boolean held, long until) {
+    }
+
+    /**
+     * 대화창을 열거나 말이 이어짐 → 주민을 모든 화면에서 멈춘다 (설계 5-5). 섬 알림 {@code { t:"npc", code, hold: until(ms, 0 = 풀림), by, wake }}.
+     * 같이 다니는 중인 사람의 말은 공용 주민을 멈추지 않는다 (그 사람 화면의 주민은 같이 걷는 중 · 다른 화면은 하던 일을 계속).
+     * 한 사람 몫을 다 썼으면 멈추지 않고 대화만 이어진다 (주민은 하던 일을 하며 듣는다)
+     */
+    public HoldReply hold(PlayerPrincipal me, String npcCode) {
+        NpcPersonas.find(npcCode).orElseThrow(() -> new ApiProblem(404, "NPC_NOT_FOUND", "그런 NPC 는 없어요."));
+        return hold(me, npcCode, state.now(npcCode));
+    }
+
+    private HoldReply hold(PlayerPrincipal me, String npcCode, NpcState.Snapshot st) {
+        Instant now = clock.instant();
+        Companion with = companions.get(npcCode + ":" + me.playerId());
+        if (with != null && with.until().isAfter(now)) {
+            return new HoldReply(false, 0);
+        }
+        NpcHolds.Result r = holds.hold(npcCode, me.playerId(), now, NpcHolds.scale(NpcPeople.of(npcCode), st.doing()));
+        if (r.changed()) {
+            announceHold(me, npcCode, r.until(), st);
+        }
+        return new HoldReply(r.held(), r.until() == null ? 0 : r.until().toEpochMilli());
+    }
+
+    /** 계획표를 줄 수 있는 날짜 폭 (오늘 ± 이만큼) */
+    static final int PLAN_DAYS = 2;
+
+    /**
+     * 하루 계획표 (설계 5-4): 그 날과 다음 날, 주민마다 {@code [{ id, at, from, anim, start, end, slot, doing, mutter?, meet?, talk? }]}.
+     * day 가 없으면 오늘. 오늘에서 {@value #PLAN_DAYS}일 넘게 떨어진 날은 {@code 400 INVALID_DAY}.
+     * now(서버 시각 ms) · holds(지금 멈춰 있는 주민 → 끝 ms) · linesVersion(혼잣말 묶음 버전) 을 같이 준다
+     */
+    public Map<String, Object> plan(Long day) {
+        Instant now = clock.instant();
+        long today = NpcState.day(now);
+        long d = day == null ? today : day;
+        if (Math.abs(d - today) > PLAN_DAYS) {
+            throw new ApiProblem(400, "INVALID_DAY", "그 날의 계획표는 없어요.");
+        }
+        Map<String, Object> days = new LinkedHashMap<>();
+        for (long x = d; x <= d + 1; x++) {
+            Map<String, Object> npcs = new LinkedHashMap<>();
+            for (String code : NpcNotes.NPCS) {
+                npcs.put(code, NpcPlan.of(code, x).stream().map(NpcPlan::wire).toList());
+            }
+            days.put(String.valueOf(x), npcs);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("day", d);
+        out.put("now", now.toEpochMilli());
+        out.put("holds", holds());
+        out.put("linesVersion", NpcLines.VERSION);
+        out.put("days", days);
+        return out;
+    }
+
+    /** 지금 멈춰 있는 주민들 (늦게 들어온 화면이 계획표와 같이 받는다) → code → 끝 시각 ms */
+    public Map<String, Long> holds() {
+        Instant now = clock.instant();
+        Map<String, Long> out = new LinkedHashMap<>();
+        for (String code : NpcNotes.NPCS) {
+            Instant until = holds.until(code, now);
+            if (until != null) {
+                out.put(code, until.toEpochMilli());
+            }
+        }
+        return out;
+    }
+
+    /** 섬 모두에게 멈춤 · 풀림 (자는 중이면 wake: 일어나 앉음) */
+    private void announceHold(PlayerPrincipal me, String npcCode, Instant until, NpcState.Snapshot st) {
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("t", "npc");
+        msg.put("code", npcCode);
+        msg.put("hold", until == null ? 0 : until.toEpochMilli());
+        msg.put("by", stage.residentIdOf(me.playerId()));
+        msg.put("wake", st != null && "sleep".equals(st.doing()));
+        stage.announce(msg);
+    }
+
     /** 이번 대답에 서버 목소리를 붙여도 되나: 대화 중인 사람이 목소리 자리 안이고 목소리가 밀리지 않을 때 (목소리가 병목) */
     public boolean voiceOk() {
         return !llm.voiceSlow() && seats.used() <= llm.voiceCapacity();
@@ -515,6 +613,13 @@ public class NpcChatService {
         }
         if (action == NpcAction.END) {
             seats.release(me.playerId()); // 대화를 맺으면 자리를 다음 사람에게
+        }
+        if (action == NpcAction.END || action.together) {
+            // 마무리 · 같이 가기: 이 사람의 멈춤을 놓는다 (같이 가는 건 이 사람 화면에서만, 다른 화면은 하던 일로 돌아감)
+            NpcHolds.Result released = holds.release(npcCode, me.playerId(), now);
+            if (released.changed()) {
+                announceHold(me, npcCode, released.until(), null);
+            }
         }
         // 누른 사람에게만 알린다 (D10). 같은 사람의 다른 창(탭)도 같이 움직인다
         long n = seq.incrementAndGet();

@@ -61,15 +61,44 @@ export const NPC_GAMES = [{ id: 'catchball', name: '야구' }, { id: 'kart', nam
 export const EMOTION_ICON = { happy: '😆', surprised: '😲', scared: '😨', angry: '😤', sad: '😢', neutral: '' };
 const HISTORY = 6; // 서버에 같이 보내는 최근 대화 줄 수 (서버도 6줄까지만 씀)
 
-// 걸어 다니는 LLM NPC: 자리는 npcWalker 가 정하고, 말 걸기 자리도 같이 따라감
+// 하루 생활 걷기 빠르기 (npcLife 경로 위 시간 비례 · 따라잡기 기준) — 모든 화면이 같은 값
+export const NPC_WALK_SPEED = WALK_SPEED * ACTOR * 0.9;
+
+// 생활 동작 (5-2 anim): 다리 · 무릎 · 고개 각도와 몸을 내리는 정도(엉덩이 높이 비율). 눕기는 없음 → 자기도 앉아서 고개 숙임 + 💤 (npcMutter)
+const POSES = {
+  sit: { legs: -1.45, knee: 0.1, head: 0, drop: 0.78 },
+  crouch: { legs: -1.15, knee: 2.0, head: 0.3, drop: 0.45 },
+  doze: { legs: -1.45, knee: 0.1, head: 0.5, drop: 0.78 },
+  sleep: { legs: -1.45, knee: 0.1, head: 0.65, drop: 0.78 },
+};
+const mix = (a, b, w) => a + (b - a) * w;
+
+// 걸어 다니는 LLM NPC: 자리는 npcWalker 가 정하고 (하루 계획표 · 같이 다니기 · 대화 멈춤), 말 걸기 자리도 같이 따라감
 class WalkingNpc extends Villager {
-  constructor(world, def, x, z, face, { whereIs }) {
+  constructor(world, def, x, z, face, { whereIs, life }) {
     super(world, def, x, z, face, { solid: false });
     this.walker = new NpcWalker({
-      home: { x, z }, speed: WALK_SPEED * ACTOR * 0.9, canWalk: (px, pz) => world.canWalk(px, pz), route: routeTo,
+      home: { x, z }, speed: NPC_WALK_SPEED, canWalk: (px, pz) => world.canWalk(px, pz), route: routeTo,
       placeSpot: (id) => world.interactables.find((i) => i.at === id) || null, whereIs,
+      life: () => life?.(def.code) || null,
     });
+    this.whereIs = whereIs;
     this.it = null;
+    this.poseW = 0; this.poseCur = null; this.hip = null;
+  }
+
+  // 앉기 · 쪼그려 앉기 · 졸기 · 자기: animate 뒤에 다리 · 고개를 덮어쓰고, 몸을 내릴 높이를 돌려줌
+  applyPose(anim, dt) {
+    const J = this.av.joints, target = POSES[anim];
+    if (target) this.poseCur = target;
+    this.poseW += ((target ? 1 : 0) - this.poseW) * Math.min(1, dt * 5);
+    if (this.poseW < 0.001 || !this.poseCur || !J?.legL) return 0;
+    if (this.hip === null) { const v = J.legL.getWorldPosition(this.av.root.position.clone()); this.hip = Math.max(0, v.y - this.av.root.position.y); }
+    const P = this.poseCur, w = this.poseW;
+    for (const leg of [J.legL, J.legR]) leg.rotation.x = mix(leg.rotation.x, P.legs, w);
+    for (const knee of [J.kneeL, J.kneeR]) if (knee) knee.rotation.x = mix(knee.rotation.x, P.knee, w);
+    if (J.head) J.head.rotation.x = mix(J.head.rotation.x, P.head, w);
+    return P.drop * this.hip * w;
   }
 
   command(m) { return this.walker.command(m); }
@@ -83,19 +112,23 @@ class WalkingNpc extends Villager {
     this.av.root.position.set(w.x, 0, w.z);
     if (this.it) { this.it.x = w.x; this.it.z = w.z; }
     const near = p && Math.hypot(p.x - w.x, p.z - w.z) < 6;
-    const yaw = w.heading ?? (near ? Math.atan2(p.x - w.x, p.z - w.z) : w.mode === 'home' ? this.face : this.av.root.rotation.y);
+    const by = w.held && w.holdBy ? this.whereIs?.(w.holdBy) : null; // 멈춤: 말 건 사람 쪽을 봄
+    const anim = w.anim, still = !!anim && anim !== 'stand';
+    const yaw = w.heading ?? (by ? Math.atan2(by.x - w.x, by.z - w.z) : near && (!still || w.held) ? Math.atan2(p.x - w.x, p.z - w.z) : w.mode === 'home' ? this.face : this.av.root.rotation.y);
     const close = p && Math.hypot(p.x - w.x, p.z - w.z) < 3;
-    this.av.animate(dt, t + this.ph, { yaw, moving: w.moving, wave: w.waving || (!w.moving && close && Math.sin(t * 0.9 + this.ph) > 0.55), fidget: !w.moving });
+    this.av.animate(dt, t + this.ph, { yaw, moving: w.moving, wave: w.waving || (!w.moving && !still && close && Math.sin(t * 0.9 + this.ph) > 0.55), fidget: !w.moving && !still });
+    this.av.root.position.y = -this.applyPose(w.moving ? null : anim, dt);
   }
 }
 
 // 시작 지점(world.spawn) 둘레에 세우고 말 걸기 자리를 만듦 → Map(code → { def, npc, it }). whereIs(섬 주민 id) → 그 주민 자리 (따라가기)
-export function buildLlmNpcs(world, { whereIs = () => null } = {}) {
+// life(code) → 하루 계획표 자리 (npcLife.js NpcLife.pose) — 계획표를 받기 전 · 못 받으면 제자리
+export function buildLlmNpcs(world, { whereIs = () => null, life = null } = {}) {
   const out = new Map();
   for (const def of LLM_NPCS) {
     const x = world.spawn.x + def.offset[0], z = world.spawn.z + def.offset[1];
     const face = Math.atan2(world.spawn.x - x, world.spawn.z - z);
-    const npc = new WalkingNpc(world, def, x, z, face, { whereIs });
+    const npc = new WalkingNpc(world, def, x, z, face, { whereIs, life });
     world.villagers.push(npc);
     const it = { x, z, r: 1.8, label: `${def.name}에게 말 걸기`, kind: 'dialog', name: def.name, tag: def.tag, lines: def.lines, llm: def.code };
     world.interactables.push(it);

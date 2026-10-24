@@ -1,0 +1,30 @@
+[
+  {"id": "mongsil.mutter.shop.1", "kind": "mutter", "topic": "mutter.shop", "replies": [
+    {"text": "오늘은 손님이 좀 오시려나. 좋지요~", "emotion": "happy"},
+    {"text": "간판 먼지 좀 털어야겠네.", "emotion": "neutral"},
+    {"text": "가게 앞이 깨끗해야 복이 들어오지요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.mutter.tea.1", "kind": "mutter", "topic": "mutter.tea", "replies": [
+    {"text": "보리차는 푹 우려야 제맛이지요.", "emotion": "happy"},
+    {"text": "아이고 뜨거라. 조금 식혀야겠네.", "emotion": "surprised"}
+  ], "polish": "allow"},
+  {"id": "mongsil.mutter.ledger.1", "kind": "mutter", "topic": "mutter.ledger", "replies": [
+    {"text": "어디 보자, 오늘 계약이 몇 건이었더라…", "emotion": "neutral"},
+    {"text": "숫자가 딱 맞으니 속이 다 시원하네.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.mutter.backroom.1", "kind": "mutter", "topic": "mutter.backroom", "replies": [
+    {"text": "라디오에서 옛날 노래가 나오네.", "emotion": "happy"},
+    {"text": "한 코, 두 코… 어이쿠, 졸았네.", "emotion": "surprised"}
+  ], "polish": "allow"},
+  {"id": "mongsil.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음냐… 계약금은 내일…", "emotion": "neutral"},
+    {"text": "쿨… 쿨…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "어서 오세요~ 구경하고 가요.", "emotion": "happy"},
+    {"text": "어머, 또 왔네요. 좋지요~", "emotion": "happy"},
+    {"text": "일찍도 나왔네요. 보리차 한 잔 할래요?", "emotion": "happy", "when": {"time": ["dawn", "morning"]}},
+    {"text": "밤길 조심해서 들어가요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "집 보러 왔으면 언제든 말해요.", "emotion": "neutral", "when": {"doing": ["work"]}}
+  ], "polish": "allow"}
+]

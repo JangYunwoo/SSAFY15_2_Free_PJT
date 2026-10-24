@@ -34,6 +34,10 @@ import com.ssafy.seoulisland.npc.NpcChatService.ChatRequest;
  *       말로는 주민이 움직이지 않는다 — 의도에 맞는 제안 버튼만 돌려준다 (D5). mode: talk(LLM) · rest(GPU 가 없거나 줄 → 노트, 같이 하기 버튼 숨김 · D9).
  *       voice: 쉬는 모드 대답의 미리 만든 목소리 주소 (없으면 null → 브라우저 목소리).
  *       대화 모드에서 Ollama 가 꺼져 있으면 {@code 503 NPC_UNAVAILABLE}, 프런트는 고정 대사를 보여 준다</li>
+ *   <li>{@code GET /api/v1/npcs/plan?day=N} → {@code 200 { day, now, holds, linesVersion, days: { N: { rangi: [...] }, N+1: {...} } }}: 하루 계획표 (설계 5-4, 손님도 — 모든 화면이 같은 주민을 봄).
+ *       오늘에서 2일 넘게 떨어진 날 {@code 400 INVALID_DAY}</li>
+ *   <li>{@code GET /api/v1/npcs/lines} → {@code 200 { version, npcs }}: 혼잣말 · 지나가며 인사 묶음 (설계 5-6, 손님도)</li>
+ *   <li>{@code POST /api/v1/npcs/{code}/hold} → {@code 200 { held, until }}: 대화창을 열면 모든 화면에서 주민이 멈춤 (설계 5-5). 한 사람 몫 3분 · 그 뒤 5분 쉼 (held=false)</li>
  *   <li>{@code GET /api/v1/npcs/{code}/mode} → {@code 200 { mode }}: 대화창을 열 때 같이 하기 버튼을 보일지 (자리를 잡지는 않음)</li>
  *   <li>{@code GET /api/v1/npcs/{code}/voice/{file}} → {@code audio/ogg | audio/wav}: 미리 만든 노트 목소리 (설계 6-5, 이름에 문장 해시 → 오래 캐시)</li>
  *   <li>{@code POST /api/v1/npcs/{code}/act { action, place?, game?, clock? }} → {@code 200 { ok, action, walk, place, followId, seq, speech, emotion, buttons[], end, speechId }}:
@@ -91,6 +95,24 @@ public class NpcController {
         String speechId = serverVoice ? voice.remember(me, code, reply.speech()) : null;
         logTurn(code, "llm", started, serverVoice, reply.intent());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId).withVoice(null));
+    }
+
+    /** 하루 계획표 (손님도 받는다 — SecurityConfig) */
+    @GetMapping("/plan")
+    public ResponseEntity<Map<String, Object>> plan(@RequestParam(required = false) Long day) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(chat.plan(day));
+    }
+
+    /** 혼잣말 · 지나가며 인사 묶음 (손님도). 내용이 바뀌면 version 이 바뀌고, 화면은 계획표의 linesVersion 으로 알아챈다 */
+    @GetMapping("/lines")
+    public ResponseEntity<Map<String, Object>> lines() {
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(10))).body(NpcLines.ALL);
+    }
+
+    /** 대화창을 열 때: 모든 화면에서 주민을 멈춤 (설계 5-5) */
+    @PostMapping("/{code}/hold")
+    public ResponseEntity<NpcChatService.HoldReply> hold(@CurrentPlayer PlayerPrincipal me, @PathVariable String code) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(chat.hold(me, code));
     }
 
     /** 대화창을 열 때: 지금 대화 모드인지 (쉬는 모드면 화면이 같이 하기 버튼을 숨긴다, D9) */
@@ -153,7 +175,7 @@ public class NpcController {
     /** 대화창을 닫음 → 대화 자리를 다음 사람에게 (안 불러도 1분 지나면 비워짐) */
     @org.springframework.web.bind.annotation.DeleteMapping("/{code}/seat")
     public ResponseEntity<Void> leave(@CurrentPlayer PlayerPrincipal me, @PathVariable String code) {
-        chat.leave(me);
+        chat.leave(me, code); // 자리 · 대화 멈춤을 놓는다
         return ResponseEntity.noContent().build();
     }
 

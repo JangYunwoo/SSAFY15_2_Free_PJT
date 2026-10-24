@@ -46,6 +46,25 @@ class NpcApiTest {
     }
 
     @Test
+    @DisplayName("하루 계획표 · 혼잣말 묶음은 손님도 (모든 화면이 같은 주민) · 대화 멈춤은 회원만 · 너무 먼 날 400")
+    void 계획표() {
+        ApiClient api = new ApiClient(port);
+        Res plan = api.send("GET", "/api/v1/npcs/plan", null, null);
+        assertThat(plan.status()).isEqualTo(200);
+        assertThat(plan.body()).containsKeys("day", "now", "holds", "linesVersion", "days");
+        long day = ((Number) plan.body().get("day")).longValue();
+        assertThat(api.send("GET", "/api/v1/npcs/plan?day=" + (day + 9), null, null).code()).isEqualTo("INVALID_DAY");
+        Res lines = api.send("GET", "/api/v1/npcs/lines", null, null);
+        assertThat(lines.status()).isEqualTo(200);
+        assertThat(lines.body()).containsEntry("version", plan.body().get("linesVersion"));
+        assertThat(api.send("POST", "/api/v1/npcs/rangi/hold", null, null).code()).isEqualTo("AUTH_REQUIRED");
+        String cookie = api.newSession();
+        Res hold = api.send("POST", "/api/v1/npcs/rangi/hold", null, cookie);
+        assertThat(hold.status()).isEqualTo(200);
+        assertThat(hold.body()).containsEntry("held", true);
+    }
+
+    @Test
     @DisplayName("회원: 모르는 NPC 404 · 빈 말 400 · Ollama 가 꺼져 있으면 503 NPC_UNAVAILABLE")
     void 회원_검사와_LLM_꺼짐() {
         ApiClient api = new ApiClient(port);

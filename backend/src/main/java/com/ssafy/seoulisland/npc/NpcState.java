@@ -59,10 +59,16 @@ final class NpcState {
      * @param day       섬 날짜 번호 (floor(섬 분 / 1440))
      * @param minute    섬 시계 분 (0~1439)
      * @param slotIndex 오늘 시간표에서 몇 번째 칸
-     * @param tags      노트 조건 · 상황 줄에 쓰는 태그 (설계 4-4): time · doing · mood · energy · bond (친밀도는 5단계 전까지 늘 new)
+     * @param tags      노트 조건 · 상황 줄에 쓰는 태그 (설계 4-4): time · doing · mood · energy · bond (친밀도는 5단계 전까지 늘 new) · activity (계획표 행동 id)
+     * @param activity  지금 하는 작은 행동 (하루 계획표 {@link NpcPlan}, 4단계) — 있는 곳 · 상황 줄 말
      */
     record Snapshot(String code, long day, int minute, int slotIndex, NpcPeople.Slot slot, double energy, double base,
-            double target, double mood, Map<String, String> tags) {
+            double target, double mood, Map<String, String> tags, NpcPlan.Entry activity) {
+        /** 상황 줄에 쓰는 '지금 하는 일' 말: 계획표 행동 → 없으면 칸 */
+        String about() {
+            return activity != null && activity.about() != null ? activity.about() : slot.about();
+        }
+
         String doing() {
             return slot.doing();
         }
@@ -75,7 +81,7 @@ final class NpcState {
         Snapshot with(String name, String value) {
             Map<String, String> t = new LinkedHashMap<>(tags);
             t.put(name, value);
-            return new Snapshot(code, day, minute, slotIndex, slot, energy, base, target, mood, Map.copyOf(t));
+            return new Snapshot(code, day, minute, slotIndex, slot, energy, base, target, mood, Map.copyOf(t), activity);
         }
     }
 
@@ -97,6 +103,8 @@ final class NpcState {
     private final Map<String, Mood> moods = new ConcurrentHashMap<>();
     /** "{npc}:{playerId}" → 그 사람 몫 */
     private final Map<String, Ledger> ledgers = new ConcurrentHashMap<>();
+    /** 주민 → 마지막으로 본 계획표 행동 ("{날짜}:{시작 분}") — 행동이 바뀌면 끝난 행동의 joy 만큼 기분 + (설계 4-3 자기 일) */
+    private final Map<String, NpcPlan.Entry> lastActivity = new ConcurrentHashMap<>();
     /** 주민 → 최근 말 건 플레이어와 시각 (사교 기운) */
     private final Map<String, Map<UUID, Instant>> visitors = new ConcurrentHashMap<>();
 
@@ -139,6 +147,14 @@ final class NpcState {
         int slotIndex = slotIndex(p, minute);
         NpcPeople.Slot slot = p.day().get(slotIndex);
         double energy = energy(p, minute / 60.0);
+        NpcPlan.Entry activity = NpcPlan.at(code, day, minute);
+        NpcPlan.Entry before = lastActivity.put(code, activity);
+        if (before != null && !before.equals(activity)) {
+            Double joy = NpcPlan.ACTIVITIES.get(before.id()) == null ? null : NpcPlan.ACTIVITIES.get(before.id()).joy();
+            if (joy != null && joy > 0) {
+                nudge(code, joy); // 고양이 밥 줌 · 심부름 끝냄 (읽을 때 한 번, 그사이 행동 여럿이 지나갔어도 마지막 하나만)
+            }
+        }
         double target, mood;
         int level;
         Mood m = mood(code);
@@ -155,7 +171,8 @@ final class NpcState {
         tags.put("mood", MOOD_TAGS.get(level));
         tags.put("energy", energy < 0.35 ? "tired" : energy > 0.75 ? "lively" : "ok");
         tags.put("bond", "new"); // 친밀도는 5단계 (npc_bonds)
-        return new Snapshot(code, day, minute, slotIndex, slot, energy, base(p, now), target, mood, Map.copyOf(tags));
+        tags.put("activity", activity.id());
+        return new Snapshot(code, day, minute, slotIndex, slot, energy, base(p, now), target, mood, Map.copyOf(tags), activity);
     }
 
     static int slotIndex(NpcPeople.Person p, int minute) {
@@ -314,7 +331,7 @@ final class NpcState {
     }
 
     /**
-     * 주민 자기 하루에서 생긴 일 (설계 4-3: 고양이 밥 줌 · 심부름 끝냄 +0.05 ~ +0.1). 4단계 작은 행동이 끝날 때 부른다 — 지금은 부르는 곳 없음.
+     * 주민 자기 하루에서 생긴 일 (설계 4-3: 고양이 밥 줌 · 심부름 끝냄 +0.05 ~ +0.1). 계획표 작은 행동({@code joy})이 끝나면 부른다 ({@link #snapshot}).
      * 한 사람 몫 상한과 상관없다
      */
     void nudge(String code, double size) {
