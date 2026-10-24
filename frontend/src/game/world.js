@@ -24,6 +24,7 @@ import { clearOfResidences, RESIDENCE_LAMPS } from '../data/residences.js';
 import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 import { buildRoadSurface } from './roadSurface.js';
 import { smoothRoads, bakeRoads, junctions } from './roadNetwork.js';
+import { roadBridges } from './roadBridges.js';
 import ROADS from '../data/roads.json';
 
 // ============================================================
@@ -371,6 +372,7 @@ export class World {
     const RQ = 4, RW = NX * RQ, RH = NZ * RQ, curves = smoothRoads(ROADS.roads);
     const baked = bakeRoads(curves, RW, RH, RQ, { extraTiles: apron });
     this.roadCurves = curves; // 미니맵이 차도를 곡선 그대로 선으로 그림
+    this.roadBridges = roadBridges(m, curves, F.land, STREAM); // 지천을 건너는 차도 다리 (차도 곡선을 따라 · city.js 가 상판·난간을 그림)
     this.roadBakeMs = performance.now() - t0;
     // 그린 차도 경계까지 거리 (칸 · 차도 안쪽은 음수 · 0.6 넘게 떨어지면 0.6): 소품·가로등·나무가 곡선 차도를 침범하지 않게
     //  판정 칸(roadClass)은 칸 네모라 곡선 차도가 칸 밖으로 최대 0.5칸 나옴 → 길가 자리는 이 값으로 거름
@@ -381,7 +383,8 @@ export class World {
     // 막는 픽셀: 땅이 안 보이는 곳(물·다리 상판) — 땅 그림과 같은 판정이라 경계가 맞물림
     //  예전 강변도로 띠(m.express)는 칸 데이터로만 남고 땅에는 그리지 않음 (아래 바닥 그대로)
     const block = new Uint8Array(W * H);
-    const roadDeck = (fx, fz) => { const tx = Math.floor(fx), tz = Math.floor(fz); if (tx < 0 || tz < 0 || tx >= NX || tz >= NZ) return false; const k = tz * NX + tx; return m.tile[k] === T.BRIDGE && m.bkind[k] === 2 && m.roadClass[k] > 0; };
+    // 차도용 작은 다리 상판 위 (roadBridges · 차도 곡선을 따라 칸 밖 물 위까지) → 차도 겉면이 끊기지 않고 이어짐
+    const roadDeck = (fx, fz) => this.roadBridges.deckAt(fx - HX, fz - HZ);
     for (let py = 0; py < H; py++) {
       const fz = (py + 0.5) / P;
       for (let px = 0; px < W; px++) {
