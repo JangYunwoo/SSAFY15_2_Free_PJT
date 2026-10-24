@@ -239,6 +239,7 @@ export class SeoulMap {
     this.streamFootbridges();
     if (roads) paintDowntown(this); // 강남 도심 블록 바닥 (gangnamCity.js · 도로를 깐 뒤)
     if (roads) this.dropStrayStreamBridges();
+    if (roads) this.clearStrayApron();
     this.paintGangwonIsland();
     paintFarmIsland(this);
   }
@@ -275,6 +276,11 @@ export class SeoulMap {
       if (!run) continue;
       for (const k of run) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; this.footOnly[k] = 1; }
     }
+  }
+
+  // 판정 차도가 아닌데 차도로 남은 칸 (부지 밖 · 예전 출입구 연결로·다리 진입로 자리): 그림에서 둥근 네모 조각으로 튀어나와 잔디로 되돌림
+  clearStrayApron() {
+    for (let k = 0; k < NX * NZ; k++) if (this.tile[k] === T.ROAD && this.zone[k] === ZN.NONE && !this.roadClass[k] && this.express[k] === EX.NONE && !this.viaduct[k]) this.tile[k] = T.GRASS;
   }
 
   // 차도가 지나지 않는 작은 다리 칸이 차도 다리 바로 옆에 남으면 (차도 곡선이 비켜 간 칸) 물로 되돌림 → 차도 다리 밑에 나무 보행 다리 토막이 삐져나오지 않게 (중랑천 하구)

@@ -95,7 +95,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 성수동·서울숲·어린이대공원 재배치 · 뚝섬한강공원을 강을 메운 땅으로 · 광나루 넓힘
   //  · 성수대교 북단 중랑천 하구 · 아차산로 · 잠실~천호 강변북로 하나로
   //  · 도로 폭 통일 · 출입구 연결로 없앰(운전면허시험장만) · 갈림길·고리 합침 · 율곡로·소월로·올림픽로 · 강남 도심 · 4.19묘지·고려대·서울대 뺌
-  assert.equal(planHash(map.transport), 'b3573b27');
+  //  · 튀어나온 도로 조각·세모 길·두 갈래 정리 · 잠실로·천호대로 돌림 · 성북 사거리 · 언주로
+  assert.equal(planHash(map.transport), '9b2c055e');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
