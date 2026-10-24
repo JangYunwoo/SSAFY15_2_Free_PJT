@@ -107,7 +107,12 @@ def main():
             made += 1
             if args.dry:
                 continue
-            wav = tts(text, speed, pitch)
+            try:
+                wav = tts(text, speed, pitch)
+            except urllib.error.HTTPError as e:  # MeloTTS 가 못 읽는 글자 (ㅋㅋ 같은 낱자모) → 그 문장만 브라우저 목소리
+                print(f"  건너뜀 ({e.code}): {variant} {text}")
+                made -= 1
+                continue
             if ogg:
                 to_ogg(wav, have[0])
             else:
