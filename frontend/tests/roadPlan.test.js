@@ -81,8 +81,8 @@ test('the road network is one piece (with the riverside expressway) and connecto
 });
 
 test('cars reach every door and station from the spawn along roads', () => {
-  const start = plan.targets.find((t) => t.name === 'gwanghwamun');
-  assert.ok(start, 'gwanghwamun door');
+  const start = plan.targets.find((t) => t.name === 'gyeongbok'); // 광화문광장은 걸어서만 (차도 연결로 없음) → 바로 뒤 경복궁 출입구에서
+  assert.ok(start, 'gyeongbok door');
   for (const t of plan.targets) {
     const route = findDriveRoute(map, plan, start.k, t.k, { roadsOnly: true });
     assert.ok(route, `no drive route to ${t.type} ${t.name} (${t.x.toFixed(1)}, ${t.z.toFixed(1)})`);

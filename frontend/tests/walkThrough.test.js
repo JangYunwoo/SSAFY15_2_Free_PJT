@@ -132,9 +132,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 코엑스를 잠실야구장 서쪽 · 봉은사 바로 남쪽으로 (12×11칸 · 사이 도로 없앰) · 봉은사 10×8칸: 잔디 칸 1936 → 1930 · 길가 장식 834 → 806개
   // 서울숲 서쪽 차도를 빼고 중랑천 보행 다리 둘 (항목 1): 잔디 칸 1930 → 1931 · 길가 장식 806 → 808개
   // 흥인지문뷰 201호(정비소)를 강동구로 (예전 종로 자리 길가 장식이 돌아옴) (항목 2): 잔디 칸 1931 → 1931 · 길가 장식 808 → 814개
+  // 광화문·독립문 쪽 갈래 차도를 뺌 (항목 3): 잔디 칸 1931 → 1931 · 길가 장식 814 → 827개
   assert.equal(seeded, 1931);
-  assert.equal(props.length, 814);
-  assert.equal((h >>> 0).toString(16), 'bb6f644');
+  assert.equal(props.length, 827);
+  assert.equal((h >>> 0).toString(16), 'dc959189');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)
