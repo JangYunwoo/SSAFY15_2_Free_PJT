@@ -23,7 +23,7 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1500,
-    // 관리자 콘솔은 게임과 따로 묶는다 (/admin/ · three.js 를 안 불러옴)
-    rollupOptions: { input: { main: 'index.html', admin: 'admin/index.html' } },
+    // 관리자 콘솔은 게임과 따로 묶는다 (/admin/ · three.js 를 안 불러옴) · F1 그랑프리는 독립 페이지 (/f1/, 센터가 iframe 으로)
+    rollupOptions: { input: { main: 'index.html', admin: 'admin/index.html', f1: 'f1/index.html' } },
   },
 });
