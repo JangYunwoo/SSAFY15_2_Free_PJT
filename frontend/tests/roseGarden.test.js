@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GARDEN, gardenLayout, gardenStats, borderHedge, paved, bed } from '../src/game/roseGarden.js';
+import { GARDEN, gardenLayout, gardenStats, borderHedge, paved, bed, buildRoseGarden } from '../src/game/roseGarden.js';
+import * as THREE from 'three';
+import { Merger } from '../src/game/city.js';
 import { SeoulMap, LANDMARKS, T, EX } from '../src/game/seoulMap.js';
 import ROADS from '../src/data/roads.json' with { type: 'json' };
 
@@ -17,9 +19,9 @@ test('the rose garden is mirror-symmetric left-right and top-bottom', () => {
       if (p.color) assert.equal(q.color, p.color, `${name} mirror color`);
     }
   }
-  // 바깥 생울타리는 서쪽 입구 틈만 빼고 대칭
+  // 바깥 생울타리도 대칭 (네 변 가운데 출입구 틈)
   const hedge = new Set(borderHedge().map((p) => key(p.x, p.z)));
-  for (const p of borderHedge()) if (Math.abs(p.z) >= GARDEN.gate) assert.ok(hedge.has(key(-p.x, p.z)) && hedge.has(key(p.x, -p.z)), `border ${key(p.x, p.z)}`);
+  for (const p of borderHedge()) assert.ok(Math.min(Math.abs(p.x), Math.abs(p.z)) >= GARDEN.gate, 'entrance gap'), assert.ok(hedge.has(key(-p.x, p.z)) && hedge.has(key(p.x, -p.z)), `border ${key(p.x, p.z)}`);
 });
 
 test('roses and edging hedges sit on lawn beds, benches on the paths face the fountain', () => {
@@ -52,11 +54,11 @@ test('stone paths connect the west entrance to the fountain plaza and every benc
 // 장미가 많아도 렉이 없게: InstancedMesh 세 개 · 삼각형 합계 제한 (예전 장미 터널 하나가 약 40만 개)
 test('instanced roses, hedges and stones stay within the triangle budget', () => {
   const s = gardenStats();
-  assert.ok(s.counts.roses >= 600, `${s.counts.roses} roses`);
-  assert.ok(s.total < 600000, `${s.total} triangles`);
+  assert.ok(s.counts.roses >= 1000 && s.counts.bushes >= 500, `${s.counts.roses} roses · ${s.counts.bushes} bushes`);
+  assert.ok(s.total < 800000, `${s.total} triangles`);
 });
 
-// 자리: 18×18칸 정사각형 · 화랑대 철도공원 남쪽 · 도로·선로·물·강변도로·다른 부지와 겹치지 않음 · 서쪽 출입구 앞까지 연결로
+// 자리: 18×18칸 정사각형 · 화랑대 철도공원 남쪽 · 도로·선로·물·강변도로·다른 부지와 겹치지 않음 · 출입구는 서쪽
 test('the rose garden site is a large square south of Hwarangdae, clear of roads, rails, water and other sites', () => {
   const map = new SeoulMap(), site = LANDMARKS.find((l) => l.id === 'rosepark'), hwa = LANDMARKS.find((l) => l.id === 'hwarangdae');
   assert.deepEqual([site.hw, site.hd, site.scale], [GARDEN.half, GARDEN.half, 1]);
@@ -71,8 +73,38 @@ test('the rose garden site is a large square south of Hwarangdae, clear of roads
     const gap = Math.max(Math.abs(o.x - site.x) - o.hw - site.hw, Math.abs(o.z - site.z) - o.hd - site.hd);
     assert.ok(gap >= 3, `${o.id} is ${gap} tiles from the garden`);
   }
-  const door = [site.x + site.door[0], site.z + site.door[1]];
-  assert.ok(site.door[0] < -site.hw, 'entrance on the west side (toward the Jungnangcheon bank road)');
-  const conn = ROADS.roads.find((r) => r.name === '연결로 (출입구 rosepark)');
-  assert.ok(conn && Math.hypot(conn.points.at(-1)[0] - door[0], conn.points.at(-1)[1] - door[1]) < 5, 'connector road reaches the entrance');
+  assert.ok(site.door[0] < -site.hw, 'entrance on the west side (장미터널 T자 가지로 들어옴 · tests/roseTunnel.test.js)');
+});
+
+// 네 출입구 (각 변 가운데 · 사방 돌길과 일직선) · 바깥 생울타리는 막힘 (걷기·점프 모두 같은 충돌 판정)
+//  공원 안 걸을 수 있는 곳은 전부 네 출입구에서 닿음 (화단·생울타리·분수·벤치·가로등 사이에 갇히는 곳 없음)
+test('four entrances in line with the cross paths, a solid border hedge, and nowhere to get stuck inside', () => {
+  const cols = [], ctx = {
+    M: new Merger(), g: new THREE.Group(), l: { x: 0, z: 0 },
+    world: { glowSpots: [], addCollider: (c) => cols.push(c) },
+    col: (x0, x1, z0, z1) => cols.push({ type: 'r', x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1) }),
+    colC: (x, z, r) => cols.push({ type: 'c', x, z, r }),
+  };
+  buildRoseGarden(ctx);
+  for (const p of ctx.world.gardenLamps) cols.push({ type: 'c', x: p.x, z: p.z, r: 0.14 }); // world.buildLamps 와 같은 기둥
+  const R = 0.3, blocked = (x, z) => cols.some((c) => !c.decor && (c.type === 'c' ? Math.hypot(x - c.x, z - c.z) < c.r + R
+    : x > c.x0 - R && x < c.x1 + R && z > c.z0 - R && z < c.z1 + R));
+  for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+    for (const t of [GARDEN.ring[1] + 0.1, GARDEN.half - 0.05]) assert.ok(paved(dx * t, dz * t), `entrance ${dx},${dz} is paved`);
+    for (const u of [-GARDEN.cross + 0.3, 0, GARDEN.cross - 0.3]) assert.ok(!blocked(dx * GARDEN.hedge + dz * u, dz * GARDEN.hedge + dx * u), `entrance ${dx},${dz} open at ${u}`);
+  }
+  for (const u of [-6, -3, 3, 6]) for (const [x, z] of [[u, GARDEN.hedge], [u, -GARDEN.hedge], [GARDEN.hedge, u], [-GARDEN.hedge, u]]) assert.ok(blocked(x, z), `border hedge at ${x},${z} blocks`);
+  // 0.2칸 격자: 네 출입구 바깥에서 출발해 걸어서 닿는 칸 = 부지 안 막히지 않은 칸 전부
+  const S = 0.2, n = Math.round((2 * GARDEN.half) / S), at = (i, j) => [-GARDEN.half + (i + 0.5) * S, -GARDEN.half + (j + 0.5) * S];
+  const open = (i, j) => i >= 0 && j >= 0 && i < n && j < n && !blocked(...at(i, j));
+  const seen = new Set(), q = [];
+  for (const [i, j] of [[0, n / 2], [n - 1, n / 2], [n / 2, 0], [n / 2, n - 1]]) if (open(i, j)) { seen.add(i * n + j); q.push([i, j]); }
+  assert.equal(q.length, 4, 'all four entrances walkable');
+  while (q.length) {
+    const [i, j] = q.pop();
+    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (open(a, b) && !seen.has(a * n + b)) { seen.add(a * n + b); q.push([a, b]); }
+  }
+  const stuck = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (open(i, j) && !seen.has(i * n + j)) { const [x, z] = at(i, j); if (Math.max(Math.abs(x), Math.abs(z)) < GARDEN.hedge - 0.4) stuck.push(`${x.toFixed(1)},${z.toFixed(1)}`); }
+  assert.deepEqual(stuck.slice(0, 5), [], `${stuck.length} walkable spots cannot be reached`);
 });

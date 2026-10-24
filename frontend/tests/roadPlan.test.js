@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SeoulMap, LANDMARKS, T, RC, EX, NX, NZ, HX, HZ, ACTOR, nearLandmark } from '../src/game/seoulMap.js';
+import { LANDMARK_SITES } from '../src/data/landmarkSites.js';
 import { isMovingSurface } from '../src/game/mapConst.js';
 import { DIRS, gridPath, isRoadSpeedTile, surfaceKind, findDriveRoute, isDrivableTile } from '../src/game/roadPlan.js';
 import { DECK, CLEARANCE, railSupports } from '../src/game/railPlan.js';
@@ -66,7 +67,7 @@ test('no tram bridge pier or collider stands on a road', () => {
 const TARGET_GAP = 5;      // 출입구·역 출구에서 가장 가까운 차도 칸까지 (칸)
 const CONNECTOR_LIMIT = 35; // 가장 긴 연결로 (칸, 지금 DDP 출입구 34.2 — 공원 부지를 돌아감)
 test('every landmark door and station exit is next to a cement road', () => {
-  const doors = LANDMARKS.filter((L) => !L.island && L.door).length; // 물 위 세빛섬도 보행 다리 끝 강둑 출입구가 있음
+  const doors = LANDMARKS.filter((L) => !L.island && L.door && !LANDMARK_SITES[L.id]?.footOnly).length; // 물 위 세빛섬도 보행 다리 끝 강둑 출입구가 있음 · 걸어서만 들어가는 곳(중랑 장미공원 = 장미터널)은 빼고
   assert.equal(plan.targets.filter((t) => t.type === 'door').length, doors);
   assert.equal(plan.targets.filter((t) => t.type === 'station').length, plan.stationAnchors.length);
   for (const t of plan.targets) assert.ok(t.k >= 0 && t.dist <= TARGET_GAP, `${t.type} ${t.name} is ${t.dist} tiles from a road`);
