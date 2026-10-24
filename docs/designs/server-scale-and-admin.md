@@ -651,7 +651,7 @@ S10 (언제든) ─────────────────────�
 - **사람이 할 일**: 노트북 `setx OLLAMA_FLASH_ATTENTION 1` · `setx OLLAMA_KV_CACHE_TYPE q8_0` → Ollama 다시 켜기 → `%USERPROFILE%\.seoulisland-relay.env` 에
   `NPC_RELAY_MODEL=hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q3_K_M` · `NPC_RELAY_BACKUP=false` · `NPC_RELAY_SLOTS=2` → 릴레이 다시 켜기. 블라인드 20개 판정.
 
-**S11 결과 (2026-10-25, MR !S11MR)**
+**S11 결과 (2026-10-25, MR !470)**
 
 - **대시보드** (관리자 첫 화면) `GET /admin/dashboard`: 지금 접속(회원 · 손님 · 장소별, `SessionRecorder` 메모리) · 오늘(원본에서 바로) · 최근 7일 표 + DAU 선 · 동접 24시간 선(`presence_snapshots` 10분 최대) · 장소 · 미니게임 인기 막대(7일) · 열린 신고 · 버그 수 ·
   서버(게임별 `tick.lag` p99 · 서버가 닫은 WS 이유별 · 송신 바이트/초(10초마다 누적값 차이) · 생성 대기열 · NPC 대화/쉬는 모드 비율 · 거절된 점수 제출 `game.submit.rejected`). 그래프는 라이브러리 없이 SVG.
