@@ -30,3 +30,16 @@ test('people walk the whole strip and not the stair-step tile corners outside it
     }
   }
 });
+
+// 중랑천 보행 다리 둘 (STREAM_FOOTBRIDGES): 사람만 건너는 나무 다리 (차도·연결로 없음) · 양쪽 강둑을 잇는 곧은 띠로 끝까지 걸어서 건넘
+test('two more Jungnangcheon footbridges cross the stream on foot only', async () => {
+  const { STREAM_FOOTBRIDGES } = await import('../src/game/seoulMap.js');
+  assert.equal(STREAM_FOOTBRIDGES.length, 2);
+  for (const [x, z] of STREAM_FOOTBRIDGES) {
+    const k = map.i(...map.t(x, z));
+    assert.ok(map.tile[k] === T.BRIDGE && map.footOnly[k] === 1 && !map.roadClass[k], `footbridge at ${x}, ${z}`);
+    const f = foot.strips[foot.of[k]];
+    assert.ok(f, `strip at ${x}, ${z}`);
+    for (let s = 0.1; s < f.len - 0.1; s += 0.2) assert.ok(walkableSurface(map, land, stream, ...P(f, s)), `walk across at ${x}, ${z}`);
+  }
+});

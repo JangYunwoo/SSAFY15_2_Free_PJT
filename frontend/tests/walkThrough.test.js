@@ -128,9 +128,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 석촌호수(18×15칸)·롯데월드(12×11칸)를 넓히고 2호선을 호수 남쪽으로 · 송파 주거 단지를 송파구 남쪽 끝으로: 잔디 칸 1961 → 1945 · 길가 장식 743 → 751개
   // 한강공원 6곳 (공원 구역 · 강변도로를 공원 너머로 · 공원 안 길·광장): 잔디 칸 1945 → 1930 · 길가 장식 751 → 790개
   // 한강공원 고가 밑을 차도 칸 대신 공원 땅으로 · 세빛섬 출입구 차도 연결로를 뺌: 길가 장식 790 → 820개
-  assert.equal(seeded, 1930);
-  assert.equal(props.length, 820);
-  assert.equal((h >>> 0).toString(16), 'c3bfc80d');
+  // 난지·뚝섬한강공원 · 서울숲을 넓혀 중랑천 동쪽으로 · 월드컵경기장·성수 카페거리·편집샵을 옮김 · 중랑천 보행 다리 둘: 잔디 칸 1930 → 1936 · 길가 장식 820 → 834개
+  assert.equal(seeded, 1936);
+  assert.equal(props.length, 834);
+  assert.equal((h >>> 0).toString(16), '5b8b14be');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)

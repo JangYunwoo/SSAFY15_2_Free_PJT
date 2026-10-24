@@ -12,11 +12,13 @@ export const VIADUCT_MIN_D = 4; // 다리 끝 강가가 이만큼 깊은 공원�
 
 // 공원: 이름 · 강가 가운데 (x, z) · 반길이 r · 끝 비탈 taper (없으면 PARK_TAPER) · 깊이 depth (물가에서 강변도로 앞까지) · 모양 style
 export const HAN_PARKS = Object.freeze([
+  { id: 'nanji', name: '난지한강공원', x: -75, z: 8, r: 11, depth: 11, style: 'nanji' },    // 가양대교 북단 ~ 양화대교 북단 사이 강북 강가 (월드컵경기장은 북서쪽으로) · 넓은 잔디·캠핑장·습지 연못 · 가양대교 북단은 공원 위 고가
   { id: 'gangseo', name: '강서한강공원', x: -114, z: 12, r: 9, depth: 8, style: 'meadow' },    // 가양대교 남단 서쪽 · 억새 들판과 나무 데크 길
   { id: 'yanghwa', name: '양화한강공원', x: -79, z: 48, r: 9, depth: 8, style: 'willow' },     // 안양천 하구 ~ 양화대교 남단 (다리는 공원 위 고가) · 버드나무 · 돌 강둑
   { id: 'yeouido', name: '여의도한강공원', x: -39, z: 62, r: 4, taper: 3, depth: 5, style: 'terrace' }, // 마포대교 남단 · 서쪽 국회의사당·동쪽 63빌딩 부지 사이라 짧게 (강변도로가 부지를 지나지 않게) · 물가 곡선 계단 · 넓은 산책 광장
   { id: 'banpo', name: '반포한강공원', x: 14, z: 92, r: 9, depth: 8, style: 'amphi' },          // 세빛섬 앞 · 반원 계단 광장
   { id: 'jamsil', name: '잠실한강공원', x: 98, z: 81, r: 8, depth: 8, style: 'pool' },          // 탄천과 잠실대교 남단 사이 · 야외 수영장
+  { id: 'ttukseom', name: '뚝섬한강공원', x: 69, z: 28, r: 8, depth: 6, style: 'ttukseom' },   // 성수대교 북단 동쪽 · 서울숲 바로 남쪽 강가 · 음악분수 광장 · 자벌레 전망대
   { id: 'gwangnaru', name: '광나루한강공원', x: 90, z: 31, r: 8, depth: 8, style: 'lawn' },    // 광진구 강가 (잠실대교 북단 서쪽 · 어린이대공원 남쪽) · 잔디밭과 굽은 산책로
 ].map((p) => Object.freeze(p)));
 

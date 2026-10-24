@@ -191,6 +191,8 @@ export const SEOKCHON_LAKES = [{ x: -5, z: 0.1, rx: 3.6, rz: 5.6 }, { x: 5, z: 0
 export const SEOKCHON_WALK = 1.38;
 export const SEOKCHON_ISLAND = [-5, 0.5]; // 서호 매직아일랜드 (성 · 자이로드롭) 가운데 · 북쪽 산책로에서 나무다리로 건너감
 export const seokchonLake = (lx, lz) => Math.min(...SEOKCHON_LAKES.map((e) => Math.hypot((lx - e.x) / e.rx, (lz - e.z) / e.rz)));
+// 중랑천 보행 다리 자리 (섬 좌표 · 물길 가운데): 동대문구 · 중랑구 사이 건널 곳이 없던 구간 (seoulMap.streamFootbridges)
+export const STREAM_FOOTBRIDGES = [[86, -36], [77, -17]];
 // 북악스카이웨이 길 (x, z) — 북악산 숲 속 고갯길 (팔각정은 잘 보이게 경복궁 동쪽으로 옮김)
 export const SKYWAY = [[-5.6, -23.2], [-4.2, -25.6], [-2.0, -26.2], [-0.8, -27.6], [1.0, -27.5], [5.8, -27.5], [7.2, -28.8], [9.0, -29.2], [10.6, -27.4], [12.6, -26.6], [14.6, -28.0], [16.8, -27.6]].map(WXZ);      // 한강을 양쪽으로 이만큼(칸) 넓힘
 
@@ -205,6 +207,7 @@ export class SeoulMap {
     this.wk = new Uint8Array(n);
     this.zone = new Uint8Array(n);
     this.bkind = new Uint8Array(n); // 1 한강다리 2 작은 다리
+    this.footOnly = new Uint8Array(n); // 사람만 건너는 다리 칸 (중랑천 보행 다리 · 잇는 길·연결로가 지나가지 않음)
     this.viaduct = new Uint8Array(n); // 한강공원 고가 진입로 밑 땅 (공원 그대로 · 차도 칸 아님 · 위 상판은 차도 속도)
     this.bridgeInfo = [];
     // 1) 기반 지형: 해안·한강·지천·숲·랜드마크·한강 다리·강변도로 (교통망 없음)
@@ -232,6 +235,7 @@ export class SeoulMap {
     this.roadClass = this.transport.roadClass;
     this.railReserve = this.transport.railReserve;
     if (roads) this.paintRoseTunnel(roads);
+    this.streamFootbridges();
     this.paintGangwonIsland();
     paintFarmIsland(this);
   }
@@ -248,6 +252,21 @@ export class SeoulMap {
       if (!run.length || run.length > W(28) || this.tile[this.i(tx, tz)] === T.WATER) continue; // 강둑에 못 닿으면 놓지 않음
       for (const k of run) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; }
       if (dz < 0) this.openCrossing(tx + 0.5 - HX, tz + 0.5 - HZ - 2, 2.5); // 북쪽 강변도로만 건널목 (남쪽은 건널목을 열면 한강대교 남쪽 끝 연결로가 그리로 굽이침 · 사람은 강변도로를 그냥 걸어서 건넘)
+    }
+  }
+
+  // 중랑천 보행 다리 (STREAM_FOOTBRIDGES): 건널 곳이 60칸 넘게 없던 구간에 사람만 건너는 나무 다리 두 개 · 도로를 다 깐 뒤 (차도가 이 다리로 오지 않게)
+  //  자리에서 동서로 물 칸을 이어 깔고 양쪽 강둑에 닿으면 놓음 (모양·걷는 띠는 footBridges.js)
+  streamFootbridges() {
+    for (const [x, z] of STREAM_FOOTBRIDGES) {
+      const [tx0, tz] = this.t(x, z), run = [];
+      if (this.tile[this.i(tx0, tz)] !== T.WATER || this.wk[this.i(tx0, tz)] !== WK.STREAM) continue;
+      let a = tx0, b = tx0;
+      while (a > 0 && this.tile[this.i(a - 1, tz)] === T.WATER && this.wk[this.i(a - 1, tz)] === WK.STREAM) a--;
+      while (b < NX - 1 && this.tile[this.i(b + 1, tz)] === T.WATER && this.wk[this.i(b + 1, tz)] === WK.STREAM) b++;
+      if (b - a > 6 || !this.isLand(this.i(a - 1, tz)) || !this.isLand(this.i(b + 1, tz))) continue;
+      for (let tx = a; tx <= b; tx++) run.push(this.i(tx, tz));
+      for (const k of run) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; this.footOnly[k] = 1; }
     }
   }
 
@@ -733,6 +752,7 @@ export class SeoulMap {
         if (this.tile[k] !== T.GRASS && this.tile[k] !== T.SAND && this.tile[k] !== T.PATH) continue;
         if (f.style === 'terrace') { if (d <= 3) this.tile[k] = T.PLAZA; continue; }           // 물가 곡선 계단 · 산책 광장
         if (f.style === 'amphi') { if (d <= 2 || (Math.abs(u) <= 5 && d <= 6)) this.tile[k] = T.PLAZA; continue; } // 반원 계단 광장 + 물가 광장
+        if (f.style === 'ttukseom') { if (d >= 2 && d <= f.D - 1 && Math.abs(u) <= 4) this.tile[k] = T.PLAZA; continue; } // 음악분수 광장
         if (f.style === 'pool') { if (d >= 3 && d <= f.D - 1 && Math.abs(u) <= 6) this.tile[k] = T.PLAZA; continue; } // 야외 수영장 마당
         // 잔디밭 사이 굽은 산책로 (자전거길과 나란히 물결치며 · 10칸마다 자전거길로 이어지는 샛길)
         const mid = 2.5 + (f.D - 3) * 0.5 + 1.2 * Math.sin(u * 0.33);
