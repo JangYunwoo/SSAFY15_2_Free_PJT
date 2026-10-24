@@ -1,0 +1,81 @@
+[
+  {"id": "conductor.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place}요? 좋아요, 연습 전까지 돌아오면 돼요.", "emotion": "happy"},
+    {"text": "{place}까지 걸어서요. 가는 길 소리를 같이 들어 봐요음매.", "emotion": "happy"},
+    {"text": "{place}라면 기꺼이요. 오래된 것들 앞에선 마음이 고요해져요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "차로 {place}까지요? 고마워요, 창밖 소리를 들으며 갈게요.", "emotion": "happy"},
+    {"text": "{place}에 태워 준다니 고마워요. 천천히 가 주세요, 멀미가 조금 있어요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "네, 따라갈게요. 어디로 가는지는 가면서 들려줘요.", "emotion": "neutral"},
+    {"text": "좋아요. 앞에서 박자를 맞춰 주면 잘 따라갈게요음매.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "그럼 저는 예술의전당으로 돌아갈게요. 오늘 함께해서 고마웠어요.", "emotion": "happy"},
+    {"text": "네, 돌아가 볼게요. 오늘 들은 소리들은 악보에 적어 둘게요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "그래요, 잘 있어요. 다음에 또 봬요.", "emotion": "neutral"},
+    {"text": "밤길 조심하세요. 다음엔 공연 끝나고 차 한 잔 해요음매.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "conductor.accept.play.1", "topic": "accept.play", "replies": [
+    {"text": "{game}요? 서툴지만 한 번 같이 해 봐요.", "emotion": "happy"},
+    {"text": "{game} 좋아요. 박자만큼은 자신 있어요.", "emotion": "happy"}
+  ]},
+  {"id": "conductor.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "…음, 지금은 자야 할 시간이에요. 아침에 다시 이야기해요.", "emotion": "sad"},
+    {"text": "{name} 님, 미안해요. 눈이 안 떠져요, 일어나면 꼭 가요음매.", "emotion": "sad", "when": {"bond": ["friend"]}}
+  ]},
+  {"id": "conductor.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물가는 조금 망설여져요. 털이 젖으면 공연 전까지 안 마르거든요.", "emotion": "neutral"},
+    {"text": "물 근처는 다음에 가요. 오늘은 마른 길로 가요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "미안해요, 오늘은 마음이 조금 가라앉아서요. 다음에 해요.", "emotion": "sad"}
+  ]},
+  {"id": "conductor.refuse.working.1", "topic": "refuse.working", "replies": [
+    {"text": "지금은 연습 중이에요. 여섯 시 공연이 끝나면 다시 이야기해요.", "emotion": "neutral"},
+    {"text": "단원들이 기다리고 있어서요. 연습 끝나는 다섯 시 반에 다시 와 줄래요?", "emotion": "neutral"},
+    {"text": "{name} 님, 아쉬워요. 연습이 끝나면 꼭 갈게요음매.", "emotion": "sad", "when": {"bond": ["known"]}}
+  ]},
+  {"id": "conductor.refuse.shy.1", "topic": "refuse.shy", "replies": [
+    {"text": "…아직은 조금 낯설어서요. 이야기를 조금 더 나눈 뒤에 가요.", "emotion": "neutral"},
+    {"text": "처음 뵙는 분과 바로 나서기는 망설여져요. 미안해요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.refuse.concert.1", "kind": "refuse", "topic": "refuse.concert", "replies": [
+    {"text": "지금은 공연 시간이에요. 객석에 사람들이 기다리고 있어서 자리를 비울 수 없어요.", "emotion": "neutral"},
+    {"text": "오늘 밤 무대를 마치고요. 열 시에 공연이 끝나면 그때 이야기해요음매.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "conductor.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}은 하고 싶은데 지금은 준비가 안 됐어요. 다음에 꼭 같이 해요.", "emotion": "sad"},
+    {"text": "{game}은 다음에 미리 약속하고 해요. 마음의 준비가 필요해요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 제가 할 줄 몰라요. 미안해요.", "emotion": "neutral"},
+    {"text": "그건 소리가 너무 커서요. 다른 걸로 해요음매.", "emotion": "scared"}
+  ]},
+  {"id": "conductor.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "지금 같이 다니는 중이잖아요. 먼저 여기서 마무리하고 다시 말해 줘요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "오늘은 약속이 벌써 다 찼어요. 다음에 미리 정해서 가요.", "emotion": "sad"},
+    {"text": "먼저 한 약속들이 있어서요. 그걸 지키고 나서 갈게요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 계세요? 가까이 오시면 같이 가요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "거긴 처음 듣는 곳이에요. 제가 아는 곳으로 가요.", "emotion": "surprised"}
+  ]},
+  {"id": "conductor.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "저는 계속 여기 있었어요. 예술의전당 그대로예요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 저는 예술의전당으로 돌아갈게요. 오늘 고마웠어요.", "emotion": "happy"},
+    {"text": "여기까지 할게요. 연습 시간이 다가와서요음매.", "emotion": "neutral"},
+    {"text": "정원 산책 마저 할게요. 또 불러 줘요.", "emotion": "happy", "when": {"doing": ["walk"]}},
+    {"text": "…이제 정말 자야겠어요. 잘 가요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]}
+]

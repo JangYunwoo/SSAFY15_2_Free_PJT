@@ -1,0 +1,68 @@
+[
+  {"id": "mongsil.accept.go_walk.1", "kind": "accept", "topic": "accept.go_walk", "replies": [
+    {"text": "좋지요~ {place}까지 천천히 같이 가요.", "emotion": "happy"},
+    {"text": "가게 문 닫았으니 마침 잘됐네요. {place}까지 같이 가요.", "emotion": "happy", "when": {"doing": ["rest"]}},
+    {"text": "아침 바람 쐬기 좋지요. {place}까지 같이 걸어요.", "emotion": "happy", "when": {"time": ["dawn", "morning"]}}
+  ], "polish": "allow"},
+  {"id": "mongsil.accept.go_ride.1", "kind": "accept", "topic": "accept.go_ride", "replies": [
+    {"text": "차로 {place}까지요? 무릎이 편하겠네요, 좋지요~", "emotion": "happy"},
+    {"text": "마침 다리가 무거웠는데 잘됐어요. {place}까지 부탁해요.", "emotion": "happy", "when": {"energy": ["tired"]}}
+  ], "polish": "allow"},
+  {"id": "mongsil.accept.follow.1", "kind": "accept", "topic": "accept.follow", "replies": [
+    {"text": "그래요, 따라갈게요. 너무 빨리 걷지만 마세요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.accept.go_back.1", "kind": "accept", "topic": "accept.go_back", "replies": [
+    {"text": "그럼 저는 가게로 돌아갈게요. 장부가 기다려요.", "emotion": "neutral"},
+    {"text": "그럼 저는 뒷방에 가서 좀 쉴게요. 오늘 고마웠어요.", "emotion": "happy", "when": {"doing": ["rest"]}}
+  ], "polish": "allow"},
+  {"id": "mongsil.accept.end.1", "kind": "accept", "topic": "accept.end", "replies": [
+    {"text": "살펴 가세요, 손님. 또 들러요.", "emotion": "happy"},
+    {"text": "늦었으니 조심히 들어가세요. 내일 또 봐요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ], "polish": "allow"},
+  {"id": "mongsil.refuse.sleepy.1", "kind": "refuse", "topic": "refuse.sleepy", "replies": [
+    {"text": "이 밤중에요? 가게 문 닫았으니 날 밝으면 다시 오세요.", "emotion": "sad"},
+    {"text": "{name} 씨라도 이 밤엔 무릎이 안 따라줘요. 날 밝으면 같이 가요.", "emotion": "sad", "when": {"bond": ["friend"]}}
+  ], "polish": "never"},
+  {"id": "mongsil.refuse.water.1", "kind": "refuse", "topic": "refuse.water", "replies": [
+    {"text": "물가는 미끄러워서요. 이 무릎으론 안 되겠어요.", "emotion": "sad"}
+  ], "polish": "never"},
+  {"id": "mongsil.refuse.knee.1", "kind": "refuse", "topic": "refuse.knee", "replies": [
+    {"text": "{place}까지 걸어서요? 아이고, 이 무릎으로는 못 가요, 차라면 몰라도요.", "emotion": "sad"},
+    {"text": "거긴 걸어가기엔 너무 멀어요. 차로 가면 같이 갈게요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.refuse.not_in_mood.1", "kind": "refuse", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "오늘은 그럴 기분이 아니네요. 다음에 해요.", "emotion": "sad"}
+  ], "polish": "never"},
+  {"id": "mongsil.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
+    {"text": "지금은 손님 받을 시간이라 가게를 못 비워요. 장사 끝나고 가요.", "emotion": "neutral"},
+    {"text": "아는 얼굴이라 같이 가고 싶은데, 손님 받는 중이라서요. 장사 끝나고 꼭 가요.", "emotion": "sad", "when": {"bond": ["known"]}}
+  ], "polish": "never"},
+  {"id": "mongsil.refuse.shy.1", "kind": "refuse", "topic": "refuse.shy", "replies": [
+    {"text": "처음 뵌 분을 졸졸 따라가기는 좀 그렇네요. 차라도 한 잔 하고 나서요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.refuse.play.1", "kind": "refuse", "topic": "refuse.play", "replies": [
+    {"text": "{game} 같이 하자고요? 마음은 고맙지만 오늘은 장부 볼 게 남았어요.", "emotion": "sad"}
+  ], "polish": "never"},
+  {"id": "mongsil.refuse.together.1", "kind": "refuse", "topic": "refuse.together", "replies": [
+    {"text": "지금 손님이랑 같이 다니는 중이잖아요. 여기서 먼저 헤어지고요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.refuse.busy.1", "kind": "refuse", "topic": "refuse.busy", "replies": [
+    {"text": "아이고, 오늘은 벌써 약속이 꽉 찼어요. 다음에 꼭 같이 가요.", "emotion": "sad"},
+    {"text": "먼저 약속한 손님들이 있어서요. 그거 끝나면 모실게요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.button.leave.1", "kind": "button", "topic": "button.leave", "replies": [
+    {"text": "그럼 저는 다시 가게 보러 갈게요. 덕분에 바람 잘 쐬었어요.", "emotion": "happy"},
+    {"text": "여기까지 할게요. 장부가 저를 기다려서요.", "emotion": "neutral"},
+    {"text": "그럼 저는 뒷방 가서 좀 쉴게요. 또 같이 다녀요.", "emotion": "happy", "when": {"doing": ["rest"]}},
+    {"text": "이제 들어가 자야겠네요. 살펴 가세요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ], "polish": "never"},
+  {"id": "mongsil.refuse.away.1", "kind": "refuse", "topic": "refuse.away", "replies": [
+    {"text": "손님, 어디 계세요? 가까이 오셔야 같이 가지요.", "emotion": "sad"}
+  ], "polish": "never"},
+  {"id": "mongsil.refuse.nowhere.1", "kind": "refuse", "topic": "refuse.nowhere", "replies": [
+    {"text": "거긴 저도 처음 듣는 곳이네요. 아는 데로 가요.", "emotion": "sad"}
+  ], "polish": "never"},
+  {"id": "mongsil.refuse.here.1", "kind": "refuse", "topic": "refuse.here", "replies": [
+    {"text": "저 계속 여기 있었는데요? 가게는 제가 잘 보고 있어요.", "emotion": "neutral"}
+  ], "polish": "never"}
+]

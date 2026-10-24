@@ -1,0 +1,63 @@
+[
+  {"id": "rangi.famous.1", "kind": "reply", "topic": "famous", "says": ["여기 뭐가 유명해?"], "keys": ["유명", "명소", "볼거리", "볼만한", "구경할"], "replies": [
+    {"text": "광장 끝에 있는 경복궁이 제일 유명해. 가 보고 싶으면 말해, 내가 안내할게.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "민서", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.about_mongsil.1", "kind": "reply", "topic": "about_mongsil", "says": ["몽실 사장님은 어디 계셔?", "몽실 사장님 알아?"], "keys": ["몽실", "복덕방"], "replies": [
+    {"text": "광장 옆 골목 복덕방에 계실 거야. 지금쯤 보리차 끓이고 계시겠다.", "emotion": "neutral"}
+  ], "polish": "allow", "ex": {"player": "하준", "context": "처음 만남", "memory": ""}},
+  {"id": "rangi.photo.1", "kind": "reply", "topic": "photo", "says": ["같이 사진 찍을래?", "사진 찍자"], "keys": ["사진"], "replies": [
+    {"text": "좋아. 대신 나 웃는 게 어색해도 놀리기 없기다.", "emotion": "happy"}
+  ], "polish": "allow", "ex": {"player": "서연", "context": "2번째 만남 · 지금 이야기 중", "memory": ""}},
+  {"id": "rangi.famous.2", "kind": "reply", "topic": "famous", "says": ["어디 가 볼 만해?", "갈 만한 데 추천해 줘"], "keys": ["가볼만", "갈만한", "추천", "놀만한"], "replies": [
+    {"text": "저녁이면 남산을 추천해. 섬 불빛이 다 내려다보여.", "emotion": "happy"},
+    {"text": "처음이면 경복궁부터 봐. 담장 따라 걷기만 해도 좋아.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "rangi.gyeongbok.1", "kind": "reply", "topic": "gyeongbok", "says": ["경복궁 어때?", "경복궁 가 봤어?"], "keys": ["경복궁"], "neg": false, "replies": [
+    {"text": "내가 처음 발견된 곳이야. 담장 돌 하나하나 다 알아.", "emotion": "neutral"},
+    {"text": "경복궁은 아침에 가 봐. 사람 적을 때 문 앞이 제일 예뻐.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "rangi.namsan.1", "kind": "reply", "topic": "namsan", "says": ["남산 가 봤어?", "남산 어때?"], "keys": ["남산", "서울타워"], "neg": false, "replies": [
+    {"text": "남산은 저녁에 올라가야 해. 섬 불빛이 한눈에 다 보여.", "emotion": "happy"},
+    {"text": "길이 좀 가파르지만 꼭대기 바람이 시원해.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "rangi.bell.1", "kind": "reply", "topic": "bell", "says": ["돈 어떻게 벌어?", "벨 어떻게 모아?"], "keys": ["돈", "벨", "벌어", "모아"], "replies": [
+    {"text": "벨은 일하거나 미니 놀이 하거나 물건 팔아서 벌어. 나는 늘 빠듯해.", "emotion": "neutral"},
+    {"text": "나한테 벨 얘기는 묻지 마. 지킴이 일은 마음으로 받는 거라서.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "rangi.house.1", "kind": "reply", "topic": "house", "says": ["집 사고 싶어", "집 어떻게 사?"], "keys": ["집사", "집을사", "집살", "내집", "집값"], "replies": [
+    {"text": "집은 몽실 사장한테 물어봐. 골목 사정은 그분이 제일 잘 알아.", "emotion": "neutral"},
+    {"text": "나는 집이 없어서 잘 모르지만, 볕 잘 드는 집이 최고래.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "rangi.train.1", "kind": "reply", "topic": "train", "says": ["순환열차 타 봤어?"], "keys": ["순환열차", "열차", "기차", "지하철"], "replies": [
+    {"text": "순환열차는 섬을 한 바퀴 돌아. 창밖 구경하다 보면 금방이야.", "emotion": "happy"},
+    {"text": "가끔 타. 근데 한강 다리 건널 땐 아래를 안 봐.", "emotion": "scared"}
+  ], "polish": "allow"},
+  {"id": "rangi.duckboat.1", "kind": "reply", "topic": "duckboat", "says": ["오리배 타 봤어?"], "keys": ["오리배", "한강"], "replies": [
+    {"text": "오리배? 물 위라서 나는 좀, 구경만 할게.", "emotion": "scared"},
+    {"text": "한강에 오리배 떠 있는 건 예뻐. 타는 건 무섭지만.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "rangi.lights.1", "kind": "reply", "topic": "lights", "says": ["밤에 광장 예뻐?", "불빛 보러 갈래?"], "keys": ["불빛", "야경", "밤에광장", "조명"], "replies": [
+    {"text": "저녁에 불이 하나둘 켜질 때가 제일 좋아. 오늘도 별일 없었구나 싶어서.", "emotion": "happy"},
+    {"text": "밤 광장은 진짜 예뻐. 나는 매일 봐도 안 질려.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "rangi.cat.1", "kind": "reply", "topic": "cat", "says": ["고양이 좋아해?", "길고양이 있어?"], "keys": ["고양이", "냥이", "길냥"], "neg": false, "replies": [
+    {"text": "광장 고양이들 밥은 내가 챙겨. 아침마다 기다리고 있다니까.", "emotion": "happy"},
+    {"text": "좋아하지. 걔네가 내 무릎에서 자고 가기도 해.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "rangi.cat_no.1", "kind": "reply", "topic": "cat_no", "says": ["나 고양이 싫어"], "keys": ["고양이", "냥이"], "neg": true, "replies": [
+    {"text": "억지로 좋아할 필요는 없지. 광장 고양이들은 순하니까 너무 겁내진 마.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "rangi.sea.1", "kind": "reply", "topic": "sea", "says": ["바다 좋아해?", "수영할 줄 알아?"], "keys": ["바다", "수영", "물놀이", "깊은물"], "replies": [
+    {"text": "바다는 멀리서 보는 게 좋아. 깊은 물은 무서워.", "emotion": "scared"},
+    {"text": "수영은 못 해. 비밀로 해 줘.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "rangi.about_guide.1", "kind": "reply", "topic": "about_guide", "says": ["별이 알아?"], "keys": ["별이"], "replies": [
+    {"text": "별이는 동생 같아. 섬 동네를 다 걸어 보겠다고 늘 수첩 들고 다녀.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "rangi.about_fish.1", "kind": "reply", "topic": "about_fish", "says": ["첨벙 아저씨 알아?"], "keys": ["첨벙"], "replies": [
+    {"text": "첨벙 아저씨는 만날 물 얘기로 나를 놀려. 내가 물 무서워하는 걸 알거든.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "rangi.about_karaoke.1", "kind": "reply", "topic": "about_karaoke", "says": ["레미 알아?"], "keys": ["레미"], "replies": [
+    {"text": "레미 노래는 내가 처음 들은 관객이야. 언젠가 광장에서 공연했으면 좋겠어.", "emotion": "happy"}
+  ], "polish": "allow"}
+]

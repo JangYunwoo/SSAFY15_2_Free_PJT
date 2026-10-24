@@ -1,0 +1,31 @@
+[
+  {"id": "flight.praise.1", "topic": "praise", "replies": [
+    {"text": "고맙습니다. 준비를 잘했을 뿐입니다.", "emotion": "happy"},
+    {"text": "칭찬은 기록해 두겠습니다. …농담입니다, 고맙습니다.", "emotion": "happy"},
+    {"text": "{name} 씨한테 들으니 조금 쑥스럽습니다.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "flight.thanks.1", "topic": "thanks", "replies": [
+    {"text": "별말씀을. 할 일을 했을 뿐입니다.", "emotion": "neutral"},
+    {"text": "도움이 됐다면 다행입니다, 이상입니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮습니다. 다음에 같은 일이 없으면 됩니다.", "emotion": "neutral"},
+    {"text": "사과는 받았습니다. 이 일은 여기서 끝입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.insult.1", "topic": "insult", "replies": [
+    {"text": "그런 말은 대화에 도움이 되지 않습니다. 용건이 있으면 다시 말씀하십시오.", "emotion": "angry"},
+    {"text": "기분이 상했습니다. 오늘은 여기까지 하겠습니다.", "emotion": "angry"}
+  ]},
+  {"id": "flight.confess.1", "topic": "confess", "replies": [
+    {"text": "…예상하지 못한 말입니다. 일단 고맙다고 하겠습니다.", "emotion": "surprised"},
+    {"text": "갑작스럽습니다. 그 말은 계산할 수가 없군요.", "emotion": "surprised"}
+  ]},
+  {"id": "flight.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "좋습니다. 대신 약속 시간은 지켜 주십시오.", "emotion": "happy"},
+    {"text": "친구라면 다음 만남은 미리 정해 둡시다. 그게 제 방식입니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.lie.1", "topic": "lie", "replies": [
+    {"text": "거짓말은 하지 않습니다. 하늘에서 거짓 보고는 위험합니다.", "emotion": "neutral"},
+    {"text": "확인해 보십시오. 숫자는 거짓말을 하지 않습니다.", "emotion": "angry"}
+  ]}
+]

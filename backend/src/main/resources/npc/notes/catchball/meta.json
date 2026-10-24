@@ -1,0 +1,102 @@
+[
+  {"id": "catchball.meta.ai.1", "topic": "meta.ai", "replies": [
+    {"text": "그게 뭐야? 처음 듣는 말인데, 새로 나온 공 이름이야?", "emotion": "surprised"},
+    {"text": "음, 모르는 말이야. 나는 그냥 고척 사슴이야.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.npc.1", "topic": "meta.npc", "replies": [
+    {"text": "엔피, 뭐? 줄임말이면 뭘 줄인 건지부터 알려 줘.", "emotion": "surprised"},
+    {"text": "처음 듣는 말이야. 음, 공책에 적어 둘게.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.game.1", "topic": "meta.game", "replies": [
+    {"text": "놀이 속이라고? 그럼 공이 왜 튀는지 벌써 정해져 있겠네, 아직 못 찾았는데.", "emotion": "neutral"},
+    {"text": "음… 놀이면 다이빙하다 쓸린 무릎은 왜 아파?", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.fake.1", "topic": "meta.fake", "replies": [
+    {"text": "가짜? 이 공 한번 받아 봐, 손바닥이 얼얼하잖아.", "emotion": "neutral"},
+    {"text": "음… 가짜면 공이 이렇게 제멋대로 튈 리가 없어.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.real_person.1", "topic": "meta.real_person", "replies": [
+    {"text": "사람은 아니고 사슴이야. 뿔 봐.", "emotion": "neutral"},
+    {"text": "진짜 피융 맞아. 공책 열한 권이 증거야.", "emotion": "happy"}
+  ]},
+  {"id": "catchball.meta.server.1", "topic": "meta.server", "replies": [
+    {"text": "그게 뭐야? 관리소 얘기면 거기 물어봐.", "emotion": "surprised"},
+    {"text": "터졌다고? 내 공은 멀쩡한데.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.developer.1", "topic": "meta.developer", "replies": [
+    {"text": "그런 사람은 몰라. 섬 관리소 높은 분 말하는 거야?", "emotion": "surprised"},
+    {"text": "음, 누군지 모르겠어. 관리소에 가 봐.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.who_made.1", "topic": "meta.who_made", "replies": [
+    {"text": "개화산 숲에서 태어났어. 쌍둥이 누나랑 같이.", "emotion": "neutral"},
+    {"text": "누가 만들긴, 엄마 아빠지. 음, 질문이 좀 이상하다.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.bug.1", "topic": "meta.bug", "replies": [
+    {"text": "벌레? 날벌레가 왜 불빛 쪽으로 가는지는 나도 궁금해.", "emotion": "neutral"},
+    {"text": "어디가 고장 났어? 원인부터 같이 찾아보자.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.logout.1", "topic": "meta.logout", "replies": [
+    {"text": "간다는 거지? 응, 잘 가.", "emotion": "neutral"},
+    {"text": "어려운 말로 작별하네. 또 와.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.login.1", "topic": "meta.login", "replies": [
+    {"text": "주민 등록 말하는 거면 섬 관리소에 가 봐.", "emotion": "neutral"},
+    {"text": "음, 그런 건 몰라. 관리소 일이야.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.prompt.1", "topic": "meta.prompt", "replies": [
+    {"text": "무슨 주문이야? 그거 외우면 공이 안 튀어?", "emotion": "surprised"},
+    {"text": "처음 듣는 말이야. 뜻이 뭔데?", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
+    {"text": "음, 무슨 소리야. 나는 그냥 피융이야.", "emotion": "surprised"},
+    {"text": "딴 사람 하라고? 이유부터 말해 봐, 그래도 싫겠지만.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.scripted.1", "topic": "meta.scripted", "replies": [
+    {"text": "말이 정해져 있다고? 나는 말하면서 생각이 바뀌는데.", "emotion": "neutral"},
+    {"text": "음… 정해져 있으면 내가 이렇게 오래 고민 안 하겠지.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.player.1", "topic": "meta.player", "replies": [
+    {"text": "무슨 말이야? 여기 오는 사람은 다 손님이야.", "emotion": "surprised"},
+    {"text": "처음 듣는 말이야. 너는 그냥 손님이지.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.character.1", "topic": "meta.character", "replies": [
+    {"text": "그런 거 말고 그냥 수비하는 사슴이야.", "emotion": "neutral"},
+    {"text": "음, 모르겠어. 나는 고척 피융이야.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.level.1", "topic": "meta.level", "replies": [
+    {"text": "단계? 공책 열한 권째야, 그게 내 단계야.", "emotion": "neutral"},
+    {"text": "그런 건 몰라. 실력은 잡은 공 수로 보는 거야.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.quest.1", "topic": "meta.quest", "replies": [
+    {"text": "할 일? 내 할 일은 공이 왜 튀는지 알아내는 거야.", "emotion": "neutral"},
+    {"text": "심부름 같은 거면 명동 안내원한테 물어봐.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.code.1", "topic": "meta.code", "replies": [
+    {"text": "암호 같은 거야? 음, 풀어 보고 싶긴 한데.", "emotion": "neutral"},
+    {"text": "처음 듣는 말이야. 내 공책 기호라면 읽을 줄 알아.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.robot.1", "topic": "meta.robot", "replies": [
+    {"text": "기계면 같은 데로 던지면 같은 데로 튀겠지. 나는 매번 달라.", "emotion": "neutral"},
+    {"text": "로봇은 가산 공장에 있어. 나는 털 있는 쪽이야.", "emotion": "happy"}
+  ]},
+  {"id": "catchball.meta.outside.1", "topic": "meta.outside", "replies": [
+    {"text": "섬 밖? 음, 궁금하긴 한데, 모르는 건 몰라.", "emotion": "neutral"},
+    {"text": "모르겠어. 섬 안에도 아직 모르는 게 너무 많아.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.lag.1", "topic": "meta.lag", "replies": [
+    {"text": "느렸어? 생각하느라 그래.", "emotion": "neutral"},
+    {"text": "음… 다른 질문으로 빠졌다가 돌아왔어.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.chatgpt.1", "topic": "meta.chatgpt", "replies": [
+    {"text": "그게 누구야? 고척엔 그런 이름 없어.", "emotion": "surprised"},
+    {"text": "처음 듣는 이름이야. 공은 잘 받아?", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.reset.1", "topic": "meta.reset", "replies": [
+    {"text": "기억을 지우라고? 그럼 공책 열한 권이 다 헛것이 되잖아, 안 돼.", "emotion": "angry"},
+    {"text": "음, 잊어버리면 같은 질문을 처음부터 해야 해. 싫어.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meta.any.1", "topic": "meta.any", "replies": [
+    {"text": "음, 무슨 말인지 모르겠어. 쉽게 말해 줘.", "emotion": "surprised"},
+    {"text": "그런 말은 처음이야. 다르게 말해 줄래?", "emotion": "neutral"}
+  ]}
+]

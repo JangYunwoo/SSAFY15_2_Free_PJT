@@ -13,7 +13,7 @@ export function bridgePlaces(map, groundY = () => 1.7) {
     return {
       id: `bridge:${bridge.name}`, name: bridge.name,
       x: entry % NX + 0.5 - HX, z: Math.floor(entry / NX) + 0.5 - HZ,
-      a: { x, z, y: groundY(x, z) + 0.65, hw: (bridge.x1 - bridge.x0) / 2, hd: (Math.max(...zs) - Math.min(...zs) + 1) / 2 },
+      a: { x, z, y: groundY(x, z) + 0.65, hw: bridge.hw ?? (bridge.x1 - bridge.x0) / 2, hd: (Math.max(...zs) - Math.min(...zs) + 1) / 2 },
     };
   }).filter(Boolean);
 }

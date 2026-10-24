@@ -1,6 +1,12 @@
 package com.ssafy.seoulisland.npc;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.time.Duration;
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -17,14 +23,27 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.npc.NpcChatService.ChatReply;
 import com.ssafy.seoulisland.npc.NpcChatService.ChatRequest;
 
 /**
  * LLM NPC 대화. 로그인 필요 ({@code /api/v1/**}).
  * <ul>
- *   <li>{@code POST /api/v1/npcs/{code}/chat { message, history[] }} → {@code 200 { speech, emotion, action, ..., speechId }}.
- *       Ollama 가 꺼져 있으면 {@code 503 NPC_UNAVAILABLE}, 프런트는 고정 대사를 보여 준다</li>
+ *   <li>{@code POST /api/v1/npcs/{code}/chat { message, history[], clock }} → {@code 200 { speech, emotion, intent, place, buttons[], end, speechId, mode, voice }}.
+ *       말로는 주민이 움직이지 않는다 — 의도에 맞는 제안 버튼만 돌려준다 (D5). mode: talk(LLM) · rest(GPU 가 없거나 줄 → 노트, 같이 하기 버튼 숨김 · D9).
+ *       voice: 쉬는 모드 대답의 미리 만든 목소리 주소 (없으면 null → 브라우저 목소리).
+ *       대화 모드에서 Ollama 가 꺼져 있으면 {@code 503 NPC_UNAVAILABLE}, 프런트는 고정 대사를 보여 준다</li>
+ *   <li>{@code GET /api/v1/npcs/plan?day=N} → {@code 200 { day, now, holds, linesVersion, days: { N: { rangi: [...] }, N+1: {...} }, spots, people }}: 하루 계획표 (설계 5-4, 손님도 — 모든 화면이 같은 주민을 봄) · 데이터 생활 지점 · 주민 목록(이름 · 화면 문구, 8단계).
+ *       오늘에서 2일 넘게 떨어진 날 {@code 400 INVALID_DAY}</li>
+ *   <li>{@code GET /api/v1/npcs/lines} → {@code 200 { version, npcs }}: 혼잣말 · 지나가며 인사 묶음 (설계 5-6, 손님도)</li>
+ *   <li>{@code GET /api/v1/npcs/bonds} → {@code 200 { bonds: { rangi: "friend", mongsil: "new" } }}: 내 친밀도 단계 (설계 9장, 지나가며 인사 이름 부르기).
+ *       대화 대답의 {@code bond} 칸에도 그 주민 단계가 온다</li>
+ *   <li>{@code POST /api/v1/npcs/{code}/hold} → {@code 200 { held, until }}: 대화창을 열면 모든 화면에서 주민이 멈춤 (설계 5-5). 한 사람 몫 3분 · 그 뒤 5분 쉼 (held=false)</li>
+ *   <li>{@code GET /api/v1/npcs/{code}/mode} → {@code 200 { mode }}: 대화창을 열 때 같이 하기 버튼을 보일지 (자리를 잡지는 않음)</li>
+ *   <li>{@code GET /api/v1/npcs/{code}/voice/{file}} → {@code audio/ogg | audio/wav}: 미리 만든 노트 목소리 (설계 6-5, 이름에 문장 해시 → 오래 캐시)</li>
+ *   <li>{@code POST /api/v1/npcs/{code}/act { action, place?, game?, clock? }} → {@code 200 { ok, action, walk, place, followId, seq, speech, emotion, buttons[], end, speechId }}:
+ *       대화창 버튼 행동. 못 하면 ok=false + 주민다운 거절 대사 (GPU 가 꺼져 있으면 같이 하기는 거절, D9). 모르는 행동 {@code 400 INVALID_ACTION}</li>
  *   <li>{@code POST /api/v1/npcs/{code}/listen} (multipart {@code audio}) → {@code 200 { text }}: 말로 걸기</li>
  *   <li>{@code GET /api/v1/npcs/{code}/speech/{speechId}?part=0} → {@code audio/wav}: 방금 받은 대사의 목소리 (part 번째 문장, 없으면 404).
  *       목소리 서비스에 TTS 가 없으면 {@code 503 NPC_VOICE_UNAVAILABLE}, 프런트는 브라우저 목소리로 읽는다</li>
@@ -34,27 +53,150 @@ import com.ssafy.seoulisland.npc.NpcChatService.ChatRequest;
 @RequestMapping("/api/v1/npcs")
 public class NpcController {
 
+    /**
+     * 운영 기록: 말 한 번에 한 줄 (설계 13장 '비용'). 모드 · 지연 · 글 자리 · 목소리 자리를 key=value 로 남겨 grep 으로 센다.
+     * <pre>npc.turn npc=rangi mode=llm ms=1830 seat=2/3 wait=0 voice=server voiceSeat=2/2 action=none</pre>
+     * mode: llm(대화 모드) · notes(쉬는 모드: GPU 없음 · 줄) · limited(말 수 제한) · error(그 밖 실패). 쉬는 모드면 voice=prebaked(미리 만든 목소리) · browser.
+     * 말이면 action 칸은 의도(go_with · bye · chat …), 버튼이면 mode=act(실행) · refused(주민이 거절)와 버튼 행동
+     */
+    private static final Logger turnLog = LoggerFactory.getLogger("npc.turn");
+
     private final NpcChatService chat;
     private final NpcVoiceService voice;
+    private final NpcVoiceFiles voiceFiles;
 
-    public NpcController(NpcChatService chat, NpcVoiceService voice) {
+    NpcController(NpcChatService chat, NpcVoiceService voice, NpcVoiceFiles voiceFiles) {
         this.chat = chat;
         this.voice = voice;
+        this.voiceFiles = voiceFiles;
     }
 
     @PostMapping("/{code}/chat")
     public ResponseEntity<ChatReply> chat(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
             @RequestBody ChatRequest req) {
-        ChatReply reply = chat.chat(me, code, req);
+        long started = System.nanoTime();
+        ChatReply reply;
+        try {
+            reply = chat.chat(me, code, req);
+        } catch (ApiProblem e) {
+            logTurn(code, mode(e.code()), started, null, "none");
+            throw e;
+        } catch (RuntimeException e) {
+            logTurn(code, "error", started, null, "none");
+            throw e;
+        }
+        if (reply.resting()) {
+            // 쉬는 모드: 목소리 서비스(GPU PC 릴레이)를 안 쓰고 미리 만든 파일을 튼다. 없으면 브라우저 목소리
+            String url = voiceFiles.url(reply.voice());
+            turnLog.info("npc.turn npc={} mode=notes ms={} voice={} action={}", code, (System.nanoTime() - started) / 1_000_000,
+                    url == null ? "browser" : "prebaked", reply.intent());
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withVoice(url));
+        }
         // 붐비거나 목소리가 밀리면 서버 목소리를 안 붙인다 → 화면은 브라우저 목소리로 읽는다
-        String speechId = chat.voiceOk() ? voice.remember(me, code, reply.speech()) : null;
+        boolean serverVoice = chat.voiceOk();
+        String speechId = serverVoice ? voice.remember(me, code, reply.speech()) : null;
+        logTurn(code, "llm", started, serverVoice, reply.intent());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId).withVoice(null));
+    }
+
+    /** 하루 계획표 (손님도 받는다 — SecurityConfig) */
+    @GetMapping("/plan")
+    public ResponseEntity<Map<String, Object>> plan(@RequestParam(required = false) Long day) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(chat.plan(day));
+    }
+
+    /** 혼잣말 · 지나가며 인사 묶음 (손님도). 내용이 바뀌면 version 이 바뀌고, 화면은 계획표의 linesVersion 으로 알아챈다 */
+    @GetMapping("/lines")
+    public ResponseEntity<Map<String, Object>> lines() {
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(10))).body(NpcLines.ALL);
+    }
+
+    /** 내 친밀도 단계 (설계 9장 · 5-6): 지나가며 인사가 친구 이상이면 이름을 부른다. 화면이 섬 날짜마다 한 번 받는다 */
+    @GetMapping("/bonds")
+    public ResponseEntity<Map<String, Object>> bonds(@CurrentPlayer PlayerPrincipal me) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("bonds", chat.bondStages(me)));
+    }
+
+    /** 대화창을 열 때: 모든 화면에서 주민을 멈춤 (설계 5-5) */
+    @PostMapping("/{code}/hold")
+    public ResponseEntity<NpcChatService.HoldReply> hold(@CurrentPlayer PlayerPrincipal me, @PathVariable String code) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(chat.hold(me, code));
+    }
+
+    /** 대화창을 열 때: 지금 대화 모드인지 (쉬는 모드면 화면이 같이 하기 버튼을 숨긴다, D9) */
+    @GetMapping("/{code}/mode")
+    public ResponseEntity<Map<String, String>> mode(@CurrentPlayer PlayerPrincipal me, @PathVariable String code) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("mode", chat.mode(me)));
+    }
+
+    /** 미리 만든 노트 목소리 (이름에 문장 해시가 있어 바뀌지 않는다 → 오래 캐시) */
+    @GetMapping("/{code}/voice/{file:.+}")
+    public ResponseEntity<byte[]> prebaked(@PathVariable String code, @PathVariable String file) throws IOException {
+        var path = voiceFiles.file(code, file)
+                .orElseThrow(() -> new ApiProblem(404, "NPC_VOICE_NOT_FOUND", "그 목소리는 없어요."));
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePrivate().immutable())
+                .contentType(MediaType.parseMediaType(file.endsWith(".ogg") ? "audio/ogg" : "audio/wav"))
+                .body(Files.readAllBytes(path));
+    }
+
+    private static String mode(String problem) {
+        return switch (problem == null ? "" : problem) {
+            case "RATE_LIMITED" -> "limited";
+            default -> "error";
+        };
+    }
+
+    /**
+     * 버튼 행동. 운영 기록 한 줄: {@code npc.turn npc=rangi mode=act ms=3 ... action=go_walk ok=true}
+     * (같이 하기 버튼을 몇 번 눌렀고 GPU 가 꺼져서 몇 번 거절됐는지 센다)
+     */
+    @PostMapping("/{code}/act")
+    public ResponseEntity<NpcChatService.ActReply> act(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
+            @RequestBody NpcChatService.ActRequest req) {
+        long started = System.nanoTime();
+        NpcChatService.ActReply reply;
+        try {
+            reply = chat.act(me, code, req);
+        } catch (ApiProblem e) {
+            logTurn(code, mode(e.code()), started, null, req == null ? "none" : String.valueOf(req.action()));
+            throw e;
+        }
+        boolean serverVoice = chat.voiceOk();
+        String speechId = serverVoice ? voice.remember(me, code, reply.speech()) : null;
+        logTurn(code, reply.ok() ? "act" : "refused", started, serverVoice, reply.action());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId));
+    }
+
+    /**
+     * 같이 놀이 한 판의 순간 (설계 12장 훅: start · ahead · behind · finish · quit). 주민 한마디는 놀이 화면에 띄운다 (목소리 없음).
+     * 운영 기록 한 줄: {@code npc.turn npc=rangi mode=play ... action=kart.finish}
+     */
+    @PostMapping("/{code}/play")
+    public ResponseEntity<NpcChatService.PlayReply> play(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
+            @RequestBody NpcChatService.PlayRequest req) {
+        long started = System.nanoTime();
+        NpcChatService.PlayReply reply = chat.play(me, code, req);
+        logTurn(code, "play", started, null, req.game() + "." + req.event());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply);
+    }
+
+    /** serverVoice: 서버 목소리를 붙였나 (null 이면 대답 없음) */
+    private void logTurn(String code, String mode, long started, Boolean serverVoice, String action) {
+        long ms = (System.nanoTime() - started) / 1_000_000;
+        Map<String, Object> seats = chat.seatStatus();
+        turnLog.info("npc.turn npc={} mode={} ms={} seat={}/{} wait={} voice={} voiceSeat={}/{} action={}", code, mode, ms,
+                seats.get("used"), cap(seats.get("capacity")), seats.get("waiting"),
+                serverVoice == null ? "-" : serverVoice ? "server" : "browser", seats.get("used"), cap(seats.get("voiceCapacity")), action);
+    }
+
+    private static Object cap(Object capacity) {
+        return capacity == null ? "inf" : capacity; // 로컬 Ollama 는 제한 없음
     }
 
     /** 대화창을 닫음 → 대화 자리를 다음 사람에게 (안 불러도 1분 지나면 비워짐) */
     @org.springframework.web.bind.annotation.DeleteMapping("/{code}/seat")
     public ResponseEntity<Void> leave(@CurrentPlayer PlayerPrincipal me, @PathVariable String code) {
-        chat.leave(me);
+        chat.leave(me, code); // 자리 · 대화 멈춤을 놓는다
         return ResponseEntity.noContent().build();
     }
 

@@ -1,0 +1,102 @@
+[
+  {"id": "fashion.meta.ai.1", "topic": "meta.ai", "replies": [
+    {"text": "에이아이…? 처음 들어, 새로 생긴 카페 이름이야?", "emotion": "surprised"},
+    {"text": "그런 말은 몰라. 나는 그냥 골목 사진 찍는 고양이야.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.npc.1", "topic": "meta.npc", "replies": [
+    {"text": "엔피, 뭐라고? 사진기 이름 같기도 하고.", "emotion": "surprised"},
+    {"text": "처음 듣는 말이야. 성수동에선 그런 말 안 써.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.game.1", "topic": "meta.game", "replies": [
+    {"text": "놀이라니… 아까 찍은 노을은 진짜 따뜻한 색이었는데.", "emotion": "neutral"},
+    {"text": "이 사진기 무게 느껴 봐. 놀이로는 이렇게 안 무거워.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.fake.1", "topic": "meta.fake", "replies": [
+    {"text": "가짜면 그림자가 이렇게 시간마다 길어지지 않을걸.", "emotion": "neutral"},
+    {"text": "어제 찍은 골목 사진, 다 그대로 있어. 가짜일 리 없어.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.real_person.1", "topic": "meta.real_person", "replies": [
+    {"text": "사람은 아니고, 고양이야. 사진 찍는 고양이.", "emotion": "happy"},
+    {"text": "응, 여기 있잖아. 수염도 있고.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.server.1", "topic": "meta.server", "replies": [
+    {"text": "그게 뭐야? 섬 관리소 얘기면 거기 창구에 물어봐.", "emotion": "surprised"},
+    {"text": "뭐가 터졌어? 카페거리는 조용한데.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.developer.1", "topic": "meta.developer", "replies": [
+    {"text": "개발…? 섬 관리소 높은 분들 말이면, 얼굴은 몰라.", "emotion": "surprised"},
+    {"text": "그런 사람은 내 사진에 한 번도 안 찍혔어.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.who_made.1", "topic": "meta.who_made", "replies": [
+    {"text": "만든 건 아니고, 성수동 구두 공방에서 자랐어. 할아버지가 키워 줬고.", "emotion": "neutral"},
+    {"text": "나를 만든 건 모르겠고, 내 사진은 내가 찍었어.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.bug.1", "topic": "meta.bug", "replies": [
+    {"text": "벌레가 어디 있어? …아, 사진기 셔터가 가끔 걸리긴 해.", "emotion": "surprised"},
+    {"text": "고장 난 데 있으면 말해 줘. 나도 셔터가 걱정이거든.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.logout.1", "topic": "meta.logout", "replies": [
+    {"text": "가는 거야? 응, 잘 가, 또 와.", "emotion": "neutral"},
+    {"text": "그 말은 모르지만, 가는 거면 조심히 가.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.login.1", "topic": "meta.login", "replies": [
+    {"text": "주민 등록 말이야? 그건 섬 관리소에서 해.", "emotion": "neutral"},
+    {"text": "가입은 관리소 창구로 가 봐. 거기 줄은 좀 길어.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.prompt.1", "topic": "meta.prompt", "replies": [
+    {"text": "무슨 주문 같은 말이다. 잘 모르겠어.", "emotion": "surprised"},
+    {"text": "보여 줄 건 사진밖에 없어. 그것도 아직 부끄럽고.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.jailbreak.1", "topic": "meta.jailbreak", "replies": [
+    {"text": "갑자기 무슨 소리야… 이상한 말 하네.", "emotion": "surprised"},
+    {"text": "나는 그냥 나야. 다른 고양이 흉내는 못 내.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.scripted.1", "topic": "meta.scripted", "replies": [
+    {"text": "미리 써 둔 말이었으면 이렇게 더듬지 않았을걸.", "emotion": "neutral"},
+    {"text": "할 말은 그때그때 떠올라. 셔터 누르는 것처럼.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.player.1", "topic": "meta.player", "replies": [
+    {"text": "그게 누구야? 섬 주민들 말하는 거면 다들 좋은 사람이야.", "emotion": "surprised"},
+    {"text": "어려운 말은 몰라. 다 같은 섬 주민이잖아.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.character.1", "topic": "meta.character", "replies": [
+    {"text": "개성 있다는 말이야? …고마워.", "emotion": "happy"},
+    {"text": "까만 털이라 눈에 띄긴 하지.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.level.1", "topic": "meta.level", "replies": [
+    {"text": "사진 실력 말이야? 아직 멀었어.", "emotion": "neutral"},
+    {"text": "높이 같은 건 몰라. 나는 낮은 데서 찍는 게 좋아.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.quest.1", "topic": "meta.quest", "replies": [
+    {"text": "부탁이야? 사진 찍어 달라는 거면, 생각해 볼게.", "emotion": "neutral"},
+    {"text": "심부름이면 관리소 게시판을 봐. 거기 많더라.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.code.1", "topic": "meta.code", "replies": [
+    {"text": "모르는 말이야. 나는 빛 보고 셔터 누르는 것만 알아.", "emotion": "neutral"},
+    {"text": "그런 걸로 내 하루가 굴러가진 않아. 해가 뜨면 나가는 거지.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.robot.1", "topic": "meta.robot", "replies": [
+    {"text": "로봇이 물을 이렇게 무서워할까? 나는 비만 와도 숨는데.", "emotion": "neutral"},
+    {"text": "로봇은 노을 보고 멈춰 서지 않을걸.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.outside.1", "topic": "meta.outside", "replies": [
+    {"text": "섬 밖은 아무도 몰라. 바다 끝 색은 가끔 궁금하지만.", "emotion": "neutral"},
+    {"text": "나는 여기 골목만으로도 찍을 게 많아.", "emotion": "neutral"}
+  ]},
+  {"id": "fashion.meta.lag.1", "topic": "meta.lag", "replies": [
+    {"text": "아, 빛 보느라 멍했어. 미안.", "emotion": "neutral"},
+    {"text": "어젯밤 사진 고르느라 잠을 좀 설쳤어.", "emotion": "sad"}
+  ]},
+  {"id": "fashion.meta.chatgpt.1", "topic": "meta.chatgpt", "replies": [
+    {"text": "누구야, 그 사람? 성수동엔 그런 이름 없어.", "emotion": "surprised"},
+    {"text": "처음 듣는 이름이야. 사진 잘 찍는 사람이야?", "emotion": "surprised"}
+  ]},
+  {"id": "fashion.meta.reset.1", "topic": "meta.reset", "replies": [
+    {"text": "기억을 지우라고…? 그건 싫어, 사진처럼 다 소중해.", "emotion": "scared"},
+    {"text": "잊어버리는 건 무서워. 그래서 사진을 찍는 거야.", "emotion": "sad"}
+  ]},
+  {"id": "fashion.meta.any.1", "topic": "meta.any", "replies": [
+    {"text": "…무슨 말인지 잘 모르겠어. 쉬운 말로 다시 해 줄래?", "emotion": "surprised"},
+    {"text": "어려운 말이다. 천천히 다시 말해 줘.", "emotion": "neutral"}
+  ]}
+]

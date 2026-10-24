@@ -4,7 +4,7 @@ import { warpZ } from './mapConst.js';
 import { U, toonMat, soft, rbox, stylize, blobShadow } from './toon.js';
 import { rng } from './rng.js';
 import { LANE_OFFSET, LINE_HW, YELLOW, DASH, GAP } from './roadNetwork.js';
-import { bridgeDeckSpans, bridgePierRows, pierColumns, deckHeight, PIER_R, PIER_COL_R } from './bridgePiers.js';
+import { bridgeDeckSpans, bridgePierRows, pierColumns, deckHeight, deckPoint, PIER_R, PIER_COL_R } from './bridgePiers.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // 서울섬엔 쓸모없는 빌딩·주택을 채우지 않아요. 여기엔 합친 지오메트리 도우미·나무·다리만 있어요.
@@ -333,25 +333,25 @@ export function buildBridges(world, map) {
   const deco = new Merger(), small = new Merger({ round: false });
   const isB = (tx, tz, kind) => tx >= 0 && tz >= 0 && tx < NX && tz < NZ && map.tile[tz * NX + tx] === T.BRIDGE && map.bkind[tz * NX + tx] === kind;
   // 상판 구간·높이는 bridgePiers.js (모든 줄이 같은 곡률·단차 · 더 길게 뻗은 줄의 끝 칸은 땅 높이 진입로)
-  const { span0, span1, onDeck, decks } = bridgeDeckSpans(map);
-  const hAt = (k, z) => deckHeight(span0[k], span1[k], z);
+  const { decks, heightAt } = bridgeDeckSpans(map);
   world.groundY = (x, z) => {
     const tx = Math.floor(x + HX), tz = Math.floor(z + HZ);
-    return isB(tx, tz, 1) ? hAt(tz * NX + tx, z) : 0;
+    return isB(tx, tz, 1) ? heightAt(tz * NX + tx, x, z) : 0;
   };
   // 교각: 다리마다 줄 몇 개만 (bridgePiers.js — 줄 사이 빈 물 PIER_CLEAR 칸 이상, 모든 다리 같은 규칙)
   //  한 줄 = 상판 양끝 아래 굵은 둥근 벽돌 기둥 2개 + 물에 닿는 돌 받침 + 상판 폭 전체 머리 보 (크림색 갓돌)
   //  world.bridgePiers: 배 충돌용 기둥 자리 { x, z, r } (철교 기둥도 railway.js 가 같이 넣음)
   world.bridgePiers = [];
-  for (const row of bridgePierRows(map, decks)) for (const z of row.rows) {
-    const top = deckHeight(row.z0, row.z1, z) - 0.34, bot = -1.2, cx = (row.x0 + row.x1) / 2;
-    for (const c of pierColumns({ ...row, rows: [z] })) {
-      deco.cyl(PIER_COL_R, PIER_COL_R + 0.06, top - bot, BRICK, c.x, (top + bot) / 2, z, 14);
-      deco.cyl(PIER_R, PIER_R + 0.08, 0.5, STONE_DK, c.x, -0.2, z, 14); // 물에 닿는 받침
+  //  다리 방향 그대로 (기울어진 다리는 머리 보도 다리를 가로질러 놓임)
+  for (const row of bridgePierRows(map, decks)) for (const s of row.rows) {
+    const top = deckHeight(row.s0, row.s1, s) - 0.34, bot = -1.2, [cx, cz] = deckPoint(row, s), ry = Math.atan2(row.ux, row.uz);
+    for (const c of pierColumns({ ...row, rows: [s] })) {
+      deco.cyl(PIER_COL_R, PIER_COL_R + 0.06, top - bot, BRICK, c.x, (top + bot) / 2, c.z, 14);
+      deco.cyl(PIER_R, PIER_R + 0.08, 0.5, STONE_DK, c.x, -0.2, c.z, 14); // 물에 닿는 받침
       world.bridgePiers.push(c);
     }
-    deco.box(row.x1 - row.x0 - 0.3, 0.32, 1.1, BRICK_DK, cx, top - 0.16, z); // 머리 보
-    deco.box(row.x1 - row.x0 - 0.1, 0.08, 1.24, STONE, cx, top - 0.36, z);   // 머리 보 밑 갓돌 띠
+    deco.box(row.hw * 2 - 0.3, 0.32, 1.1, BRICK_DK, cx, top - 0.16, cz, ry); // 머리 보
+    deco.box(row.hw * 2 - 0.1, 0.08, 1.24, STONE, cx, top - 0.36, cz, ry);   // 머리 보 밑 갓돌 띠
   }
   for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
     const k = tz * NX + tx;
@@ -404,73 +404,74 @@ export function buildBridges(world, map) {
   const tri = (a, b, cc, color) => { for (const v of [a, b, cc]) { pos.push(v[0], v[1], v[2]); col.push(color.r, color.g, color.b); } };
   const quad = (a, b, cc, d, color) => { tri(a, b, cc, color); tri(a, cc, d, color); tri(a, cc, b, color); tri(a, d, cc, color); }; // 양면
   for (const d of decks) {
-    // 진입로: 상판 곡면 밖으로 더 뻗은 다리 칸(물가 끝) — 곡면 단면(차도·인도·난간·차선)을 땅 높이로 그대로 이어 그림
-    //  가장 멀리 뻗은 줄까지 네모나게 (땅 칸 위는 APPROACH_UP 만큼 띄워 땅과 안 겹침) · 끝은 인도 끝기둥으로 마무리
-    const tx0 = Math.floor(d.x0 + HX), tx1 = Math.floor(d.x1 + HX), tzN = Math.floor(d.z0 + HZ), tzS = Math.floor(d.z1 + HZ);
-    let aN = tzN, aS = tzS;
-    for (let tx = tx0; tx < tx1; tx++) { let a = tzN; while (isB(tx, a - 1, 1)) a--; aN = Math.min(aN, a); let e = tzS; while (isB(tx, e, 1)) e++; aS = Math.max(aS, e); }
-    const zA = aN - HZ, zB = aS - HZ;
-    const H = (z) => (z < d.z0 || z > d.z1 ? APPROACH_UP : Math.max(APPROACH_UP, deckHeight(d.z0, d.z1, z)));
-    const N = Math.round((zB - zA) * 4), xs = [];
-    for (let x = d.x0; x <= d.x1 + 1e-6; x += 0.5) xs.push(x);
-    const pl = d.x0 + 0.16, pr = d.x1 - 0.16; // 난간 가운데
+    // 다리 틀 (bridgePiers.js): a = 옆(−hw 서쪽 ~ +hw) · s = 길이 방향(북 → 남) · W(a, 높이, s) → 세계 좌표 · ry = 상자를 다리 방향으로 돌리는 각
+    const W = (a, h, s) => [d.cx + d.vx * a + d.ux * s, h, d.cz + d.vz * a + d.uz * s], ry = Math.atan2(d.ux, d.uz);
+    const at = (a, s) => { const p = W(a, 0, s); return [p[0], p[2]]; };
+    // 진입로: 상판 곡면 밖으로 더 뻗은 자리(강둑 너머 sA..sB) — 곡면 단면(차도·인도·난간·차선)을 땅 높이로 그대로 이어 그림
+    //  끝은 네모나게 (땅 위는 APPROACH_UP 만큼 띄워 땅과 안 겹침) · 끝은 인도 끝기둥으로 마무리
+    const sA = d.sA, sB = d.sB, hw = d.hw;
+    const H = (s) => (s < d.s0 || s > d.s1 ? APPROACH_UP : Math.max(APPROACH_UP, deckHeight(d.s0, d.s1, s)));
+    const N = Math.round((sB - sA) * 4), as = [];
+    for (let a = -hw; a <= hw + 1e-6; a += 0.5) as.push(a);
+    const pl = -hw + 0.16, pr = hw - 0.16; // 난간 가운데
     for (let i = 0; i < N; i++) {
-      const za = zA + i / 4, zb = za + 0.25, ha = H(za), hb = H(zb);
+      const sa = sA + i / 4, sb = sa + 0.25, ha = H(sa), hb = H(sb);
       // 상판: 양옆 1칸은 돌판 인도 (가로 0.5 · 세로 0.25, 줄마다 반 칸 엇갈린 색), 가운데는 땅의 차도와 같은 아스팔트
-      for (let j = 0; j < xs.length - 1; j++) {
-        const walk = xs[j] < d.x0 + 1 - 1e-6 || xs[j + 1] > d.x1 - 1 + 1e-6;
+      for (let j = 0; j < as.length - 1; j++) {
+        const walk = as[j] < -hw + 1 - 1e-6 || as[j + 1] > hw - 1 + 1e-6;
         soft(walk ? ((i + j + (i % 2 ? 1 : 0)) % 3 ? STONE : STONE_DK) : ASPHALT, c0);
-        quad([xs[j], ha, za], [xs[j + 1], ha, za], [xs[j + 1], hb, zb], [xs[j], hb, zb], c0);
+        quad(W(as[j], ha, sa), W(as[j + 1], ha, sa), W(as[j + 1], hb, sb), W(as[j], hb, sb), c0);
       }
       soft(BRICK_DK, c1);
-      for (const x of [d.x0, d.x1]) quad([x, ha, za], [x, ha - 0.34, za], [x, hb - 0.34, zb], [x, hb, zb], c1);       // 옆면
-      soft('#b88a63', c1); quad([d.x0, ha - 0.34, za], [d.x1, ha - 0.34, za], [d.x1, hb - 0.34, zb], [d.x0, hb - 0.34, zb], c1); // 바닥
+      for (const a of [-hw, hw]) quad(W(a, ha, sa), W(a, ha - 0.34, sa), W(a, hb - 0.34, sb), W(a, hb, sb), c1);       // 옆면
+      soft('#b88a63', c1); quad(W(-hw, ha - 0.34, sa), W(hw, ha - 0.34, sa), W(hw, hb - 0.34, sb), W(-hw, hb - 0.34, sb), c1); // 바닥
       // 난간: 벽돌 벽 (반 칸마다 색을 번갈아 벽돌 줄) + 크림색 갓돌
       soft(i % 2 ? BRICK : BRICK_DK, c0); soft(STONE, c1);
       for (const pc of [pl, pr]) {
-        for (const [x0, x1] of [[pc - 0.1, pc - 0.1], [pc + 0.1, pc + 0.1]]) quad([x0, ha, za], [x1, ha + 0.42, za], [x1, hb + 0.42, zb], [x0, hb, zb], c0);
-        quad([pc - 0.14, ha + 0.42, za], [pc + 0.14, ha + 0.42, za], [pc + 0.14, hb + 0.42, zb], [pc - 0.14, hb + 0.42, zb], c1);
-        quad([pc - 0.14, ha + 0.5, za], [pc + 0.14, ha + 0.5, za], [pc + 0.14, hb + 0.5, zb], [pc - 0.14, hb + 0.5, zb], c1);
-        for (const x of [pc - 0.14, pc + 0.14]) quad([x, ha + 0.42, za], [x, ha + 0.5, za], [x, hb + 0.5, zb], [x, hb + 0.42, zb], c1);
+        for (const a of [pc - 0.1, pc + 0.1]) quad(W(a, ha, sa), W(a, ha + 0.42, sa), W(a, hb + 0.42, sb), W(a, hb, sb), c0);
+        quad(W(pc - 0.14, ha + 0.42, sa), W(pc + 0.14, ha + 0.42, sa), W(pc + 0.14, hb + 0.42, sb), W(pc - 0.14, hb + 0.42, sb), c1);
+        quad(W(pc - 0.14, ha + 0.5, sa), W(pc + 0.14, ha + 0.5, sa), W(pc + 0.14, hb + 0.5, sb), W(pc - 0.14, hb + 0.5, sb), c1);
+        for (const a of [pc - 0.14, pc + 0.14]) quad(W(a, ha + 0.42, sa), W(a, ha + 0.5, sa), W(a, hb + 0.5, sb), W(a, hb + 0.42, sb), c1);
       }
     }
-    // 차선: 땅 위 차도(roadSurface.js)와 같은 자리·굵기 · 노란 겹실선 + 흰 점선 (점선 위치는 세계 z 로 재서 땅 위 점선과 이어짐)
-    //  선 띠는 0.25칸 마디로 상판 곡면을 따라가고, 점선 끝은 정확한 자리에서 자름 · 상판 위로 살짝 띄움
-    if (d.x1 - d.x0 >= 6) {
-      const cx = (d.x0 + d.x1) / 2, up = 0.012;
-      const strip = (x0, x1, z0, z1, c) => {
+    // 차선: 땅 위 차도(roadSurface.js)와 같은 굵기 · 노란 겹실선 + 흰 점선 · 선 띠는 0.25칸 마디로 상판 곡면을 따라가고 점선 끝은 정확한 자리에서 자름
+    if (hw * 2 >= 6) {
+      const up = 0.012;
+      const strip = (a0, a1, s0, s1, c) => {
         soft(c, c1);
-        for (let z = z0; z < z1 - 1e-6;) { const zn = Math.min(z1, Math.floor(z * 4 + 1e-6) / 4 + 0.25), a = H(z) + up, b = H(zn) + up; quad([x0, a, z], [x1, a, z], [x1, b, zn], [x0, b, zn], c1); z = zn; }
+        for (let s = s0; s < s1 - 1e-6;) { const sn = Math.min(s1, Math.floor(s * 4 + 1e-6) / 4 + 0.25), ha = H(s) + up, hb = H(sn) + up; quad(W(a0, ha, s), W(a1, ha, s), W(a1, hb, sn), W(a0, hb, sn), c1); s = sn; }
       };
-      for (const s of [-1, 1]) strip(cx + s * YELLOW[0], cx + s * YELLOW[1], zA, zB, LANE_YELLOW);
+      for (const sg of [-1, 1]) strip(sg * YELLOW[0], sg * YELLOW[1], sA, sB, LANE_YELLOW);
       const P = DASH + GAP;
-      for (let z0 = Math.floor(zA / P) * P; z0 < zB; z0 += P) {
-        const a = Math.max(zA, z0), b = Math.min(zB, z0 + DASH);
-        if (b > a) for (const s of [-1, 1]) strip(cx + s * LANE_OFFSET - LINE_HW, cx + s * LANE_OFFSET + LINE_HW, a, b, LANE_WHITE);
+      for (let s0 = Math.floor(sA / P) * P; s0 < sB; s0 += P) {
+        const a = Math.max(sA, s0), b = Math.min(sB, s0 + DASH);
+        if (b > a) for (const sg of [-1, 1]) strip(sg * LANE_OFFSET - LINE_HW, sg * LANE_OFFSET + LINE_HW, a, b, LANE_WHITE);
       }
     }
     // 4칸마다 네모난 벽돌 기둥 머리 + 가로등 (난간 위)
-    for (let z = Math.ceil(d.z0 + HZ) - HZ + 0.5; z < d.z1; z += 1) {
-      if ((Math.floor(z + HZ)) % 4 || H(z) < 0.3) continue;
-      const h = H(z);
+    for (let s = Math.ceil(d.s0) + 0.5; s < d.s1; s += 4) {
+      const h = H(s);
+      if (h < 0.3) continue;
       for (const pc of [pl, pr]) {
-        deco.box(0.3, 0.62, 0.3, BRICK, pc, h + 0.31, z);
-        deco.box(0.36, 0.1, 0.36, STONE, pc, h + 0.66, z);
-        deco.sphere(0.12, '#ffe7a8', pc, h + 0.82, z); world.glowSpots?.push([pc, h + 0.82, z, 1.8, '#ffb867', [pc, z]]);
+        const [x, z] = at(pc, s);
+        deco.box(0.3, 0.62, 0.3, BRICK, x, h + 0.31, z, ry);
+        deco.box(0.36, 0.1, 0.36, STONE, x, h + 0.66, z, ry);
+        deco.sphere(0.12, '#ffe7a8', x, h + 0.82, z); world.glowSpots?.push([x, h + 0.82, z, 1.8, '#ffb867', [x, z]]);
       }
     }
     // 진입로 끝: 인도·난간 끝에 끝기둥 (땅 위 차도엔 인도가 없어서 인도는 여기서 끝남) — 조금 굵은 벽돌 기둥 + 갓돌 + 등
-    for (const z of [zA + 0.18, zB - 0.18]) for (const pc of [pl, pr]) {
-      deco.box(0.4, 0.78, 0.4, BRICK_DK, pc, APPROACH_UP + 0.39, z);
-      deco.box(0.48, 0.1, 0.48, STONE, pc, APPROACH_UP + 0.83, z);
-      deco.sphere(0.13, '#ffe7a8', pc, APPROACH_UP + 1.0, z); world.glowSpots?.push([pc, APPROACH_UP + 1.0, z, 1.8, '#ffb867', [pc, z]]);
+    for (const s of [sA + 0.18, sB - 0.18]) for (const pc of [pl, pr]) {
+      const [x, z] = at(pc, s);
+      deco.box(0.4, 0.78, 0.4, BRICK_DK, x, APPROACH_UP + 0.39, z, ry);
+      deco.box(0.48, 0.1, 0.48, STONE, x, APPROACH_UP + 0.83, z, ry);
+      deco.sphere(0.13, '#ffe7a8', x, APPROACH_UP + 1.0, z); world.glowSpots?.push([x, APPROACH_UP + 1.0, z, 1.8, '#ffb867', [x, z]]);
     }
     // 교대: 상판 끝마다 강가에서 물속까지 돌 옹벽 (상판보다 조금 넓게) → 상판 밑 틈·둑 흙 단면·떠 있는 진입로가 안 보임
     //  상판 밑면(높이 - 0.34)이 물 높이에 닿는 곳(끝에서 ABUT_INTO 칸)까지
-    for (const [za, zb] of [[zA, d.z0 + ABUT_INTO], [d.z1 - ABUT_INTO, zB]]) {
-      const w = d.x1 - d.x0 + 0.3, cx = (d.x0 + d.x1) / 2, zc = (za + zb) / 2, len = zb - za;
-      deco.box(w, 1.15, len, STONE_DK, cx, -0.62, zc);
-      deco.box(w + 0.06, 0.1, len + 0.04, STONE, cx, -0.06, zc); // 물 위로 보이는 갓돌 띠
+    for (const [sa, sb] of [[sA, d.s0 + ABUT_INTO], [d.s1 - ABUT_INTO, sB]]) {
+      const [x, z] = at(0, (sa + sb) / 2), len = sb - sa;
+      deco.box(hw * 2 + 0.3, 1.15, len, STONE_DK, x, -0.62, z, ry);
+      deco.box(hw * 2 + 0.36, 0.1, len + 0.04, STONE, x, -0.06, z, ry); // 물 위로 보이는 갓돌 띠
     }
   }
   if (pos.length) {

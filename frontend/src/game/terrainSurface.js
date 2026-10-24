@@ -130,7 +130,11 @@ export function visibleTerrain(map, land, stream, x, z) {
 
 export function walkableSurface(map, land, stream, x, z) {
   if (x < -HX || x >= NX - HX || z < -HZ || z >= NZ - HZ) return false;
-  return visibleTerrain(map, land, stream, x, z) || map.tileAt(x, z) === T.BRIDGE;
+  if (visibleTerrain(map, land, stream, x, z)) return true;
+  if (map.tileAt(x, z) !== T.BRIDGE) return false;
+  // 한강 다리 칸: 기울어진 다리는 칸 일부만 상판이라 상판 띠 안만 (seoulMap.hanDeckAt · 다리 정보 없는 지도는 칸 그대로)
+  const [tx, tz] = map.t(x, z);
+  return map.bkind[map.i(tx, tz)] !== 1 || !map.hanDeckAt || !!map.hanDeckAt(x, z);
 }
 
 // 걷기·운전 땅 판정 (World.passable 이 충돌체 검사 앞에 그대로 씀 · 테스트도 같은 규칙)

@@ -1,0 +1,38 @@
+[
+  {"id": "karaoke.sing.1", "topic": "sing", "replies": [
+    {"text": "좋아, 한 소절만! 라라라~ 랄라~ 어때, 소름 돋았지냥?", "emotion": "happy"},
+    {"text": "노래 신청 받았다! 흠흠, 라~ 이 뒤는 노래방 와서 들어.", "emotion": "happy"},
+    {"text": "쉿, 자다 깼는데 노래라니… 음냐, 라라…", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]},
+  {"id": "karaoke.music.1", "topic": "music", "replies": [
+    {"text": "신나는 노래! 손님들이 다 같이 떼창하는 거 제일 좋아냥.", "emotion": "happy"},
+    {"text": "발라드도 좋아해. 새벽 별 볼 땐 조용한 노래가 딱이야.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.animal.1", "topic": "animal", "replies": [
+    {"text": "나도 고양이잖아! 동물 친구들은 다 좋아냥.", "emotion": "happy"},
+    {"text": "강아지도 좋아. 내 노래에 맞춰 짖어 주면 합창이야.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.food.1", "topic": "food", "replies": [
+    {"text": "생선! 엄마 가게 생선구이가 세상에서 제일 맛있다냥.", "emotion": "happy"},
+    {"text": "골목 붕어빵. 노래 끝나고 먹는 붕어빵은 반칙이야.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.season.1", "topic": "season", "replies": [
+    {"text": "여름밤! 옥탑방에서 별 보면서 노래하기 딱 좋아냥.", "emotion": "happy"},
+    {"text": "겨울은 싫어. 목이 금방 잠기거든.", "emotion": "sad"}
+  ]},
+  {"id": "karaoke.joke.1", "topic": "joke", "replies": [
+    {"text": "고양이가 노래방 가면 뭐 부르게? 냥냥 펀치 송이지!", "emotion": "happy"},
+    {"text": "탕탕이 황금 해치 뽑았다는 거, 그게 제일 웃긴 농담이야.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.photo.1", "topic": "photo", "replies": [
+    {"text": "사진? 좋아, 제일 예쁜 쪽 얼굴로 찍어 줘.", "emotion": "happy"},
+    {"text": "사진은 찰칵이 최고야. 내 공연 사진도 다 찰칵 거야.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.movie.1", "topic": "movie", "replies": [
+    {"text": "노래 많이 나오는 영화가 좋아. 따라 부르다 혼나기도 해냥.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.game_play.1", "topic": "game_play", "replies": [
+    {"text": "놀이? 노래방 박자 맞추기라면 섬에서 내가 제일 잘할걸.", "emotion": "happy"},
+    {"text": "지는 건 싫지만 노는 건 좋아. 한 판 하자냥!", "emotion": "happy"}
+  ]}
+]

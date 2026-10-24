@@ -47,14 +47,23 @@ class NpcChatServiceTest {
         }
     }
 
-    /** 알린 행동을 모아 두는 가짜 섬. online 이면 말 건 회원이 섬에 있다 */
+    /** 알린 대사 · 한 사람에게 보낸 행동을 모아 두는 가짜 섬. online 이면 말 건 회원이 섬에 있다. 대화 멈춤(hold) 알림은 따로 모은다 */
     static final class FakeStage implements NpcStage {
         final List<Map<String, Object>> announced = new ArrayList<>();
+        final List<Map<String, Object>> holds = new ArrayList<>();
+        final List<Map<String, Object>> told = new ArrayList<>();
+        final List<UUID> toldTo = new ArrayList<>();
         boolean online = true;
 
         @Override
         public void announce(Map<String, Object> msg) {
-            announced.add(msg);
+            (msg.containsKey("hold") ? holds : announced).add(msg);
+        }
+
+        @Override
+        public void tell(UUID playerId, Map<String, Object> msg) {
+            toldTo.add(playerId);
+            told.add(msg);
         }
 
         @Override
@@ -75,7 +84,8 @@ class NpcChatServiceTest {
     /** 메모리에 두는 기억 저장소 (NpcMemories 와 같은 규칙: 같은 사실은 한 번 · 최근 5개) */
     static final class FakeMemory implements NpcMemoryStore {
         final Map<String, Memory> rows = new java.util.HashMap<>();
-        Instant now = Instant.parse("2026-10-22T03:00:00Z");
+        /** 섬 저녁 7시 (서울 2026-10-22 목요일 낮 12시 13분쯤) — 김싸피 불빛 구경 칸: 확률 거절 조건이 없는 칸 */
+        Instant now = island(19 * 60);
         boolean broken = false;
 
         @Override
@@ -97,6 +107,23 @@ class NpcChatServiceTest {
             rows.put(playerId + npcCode, new Memory(List.copyOf(facts.subList(Math.max(0, facts.size() - MAX_FACTS), facts.size())),
                     same ? m.talks() : m.talks() + 1, now));
         }
+    }
+
+    /** 2026-10-22 의 섬 날짜에서 섬 시계 minute 분 */
+    /** 시험 시각(섬 저녁 7시)에 김싸피가 계획표에서 하는 작은 행동의 말 (4단계: 상황 줄은 칸 대신 계획표 행동) */
+    static String eveningAbout() {
+        Instant t = island(19 * 60);
+        return NpcPlan.at("rangi", NpcState.day(t), NpcState.minuteOfDay(t)).about();
+    }
+
+    static Instant island(double minute) {
+        return NpcState.at(NpcState.day(Instant.parse("2026-10-22T03:00:00Z")), minute);
+    }
+
+    /** 이 주제 노트의 모든 대사 (버튼 대사는 상태 · 되풀이 막기에 따라 변형이 바뀐다) */
+    static List<String> lines(String code, String topic) {
+        return NpcNotes.all(code).stream().filter(n -> topic.equals(n.topic()))
+                .flatMap(n -> n.replies().stream().map(NpcNotes.Reply::text)).toList();
     }
 
     static NpcChatService service(NpcLlm llm, boolean enabled, int limit, NpcStage stage) {
@@ -124,6 +151,12 @@ class NpcChatServiceTest {
                 stage, memory, clock);
     }
 
+    /** 계획표 · 대화 멈춤 시험용 (NpcPlanTest): 시계를 손으로 돌림 */
+    static NpcChatService service(NpcStage stage, Clock clock) {
+        return new NpcChatService(new NpcProperties(true, null, null, null, 20, Duration.ofMinutes(1), null, true),
+                new FakeLlm(m -> reply("neutral", "none", "", "응")), JSON, stage, new FakeMemory(), clock);
+    }
+
     static String reply(String emotion, String action, String place, String speech) {
         return "{\"emotion\":\"" + emotion + "\",\"action\":\"" + action + "\",\"place\":\"" + place + "\",\"speech\":\"" + speech + "\"}";
     }
@@ -132,8 +165,12 @@ class NpcChatServiceTest {
         return new ChatRequest(text, List.of());
     }
 
-    static NpcChatService.Said said(String speech, String action, String place) {
-        return new NpcChatService.Said(speech, "neutral", action, place, "");
+    static NpcChatService.Said said(String speech) {
+        return new NpcChatService.Said(speech, "neutral", "");
+    }
+
+    static NpcChatService.ActRequest press(String action, String place) {
+        return new NpcChatService.ActRequest(action, place, null, "12:00");
     }
 
     @Test
@@ -144,15 +181,16 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("지도에 없는 곳으로 따라나서려 하면 '없는 곳'이라고 알려 주고 한 번 더 묻는다")
-    void nowhereRetries() {
-        FakeLlm llm = new FakeLlm(m -> m.getLast().content().equals(NpcChatService.NOWHERE)
-                ? reply("neutral", "none", "", "광장시장은 이 섬에선 못 봤어. 남산은 어때?")
-                : reply("happy", "go_to", "dongnimmun", "좋아, 흥인지문 쪽에서 만나자!"));
-        ChatReply r = service(llm, true, 20).chat(ME, "rangi", say("광장시장 같이 가자"));
-        assertThat(r.speech()).isEqualTo("광장시장은 이 섬에선 못 봤어. 남산은 어때?");
-        assertThat(r.action()).isEqualTo("none");
-        assertThat(llm.calls).hasSize(2);
+    @DisplayName("지도에 없는 곳으로 가자고 하면 다시 묻지 않고 [같이 갈 곳 고르기] 버튼만 띄운다 (모델이 action 을 내도 쓰지 않음)")
+    void nowhereShowsPlaces() {
+        FakeLlm llm = new FakeLlm(m -> reply("happy", "go_to", "dongnimmun", "광장시장은 이 섬에선 못 봤어. 남산은 어때?"));
+        FakeStage stage = new FakeStage();
+        ChatReply r = service(llm, true, 20, stage).chat(ME, "rangi", say("광장시장 같이 가자"));
+        assertThat(r.intent()).isEqualTo("go_with_unknown");
+        assertThat(r.buttons()).extracting(NpcIntent.Button::action).containsExactly("places");
+        assertThat(llm.calls).hasSize(1);
+        assertThat(stage.told).isEmpty();
+        assertThat(stage.announced).singleElement().satisfies(m -> assertThat(m).doesNotContainKeys("act", "place", "seq"));
     }
 
     /** 자리 수를 정해 주는 가짜 모델 */
@@ -171,19 +209,27 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("자리가 꽉 차면 NPC_BUSY(줄 순서) · GPU 가 다 쉬면 NPC_RESTING · 대화를 맺거나 창을 닫으면 자리를 넘긴다 · 목소리는 목소리 자리 안에서만")
+    @DisplayName("자리가 꽉 차면 줄에 선 사람은 쉬는 모드(노트)로 바로 대답 · GPU 가 다 쉬면 쉬는 모드 · 자리가 나면 대화 모드로 · 목소리는 목소리 자리 안에서만")
     void seatsLimitConversations() {
-        NpcChatService s = service(seated(1, 1), true, 20);
+        FakeLlm llm = seated(1, 1);
+        NpcChatService s = service(llm, true, 20);
         PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
-        s.chat(ME, "rangi", say("안녕"));
+        assertThat(s.chat(ME, "rangi", say("안녕")).mode()).isEqualTo("talk");
         assertThat(s.voiceOk()).isTrue();
-        assertThatThrownBy(() -> s.chat(other, "rangi", say("안녕")))
-                .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.code()).isEqualTo("NPC_BUSY"));
+        assertThat(s.mode(other)).isEqualTo("rest");
+        ChatReply waiting = s.chat(other, "rangi", say("안녕"));
+        assertThat(waiting.mode()).as("줄에 선 사람은 기다리지 않고 노트로 대답").isEqualTo("rest");
+        assertThat(waiting.speech()).isNotEqualTo("응.");
+        assertThat(llm.calls).hasSize(1);
         s.leave(ME);
-        assertThat(s.chat(other, "rangi", say("안녕")).speech()).isEqualTo("응.");
+        assertThat(s.mode(other)).isEqualTo("talk");
+        assertThat(s.chat(other, "rangi", say("안녕")).speech()).as("자리가 나면 다음 말부터 대화 모드").isEqualTo("응.");
 
-        assertThatThrownBy(() -> service(seated(0, 0), true, 20).chat(ME, "rangi", say("안녕")))
-                .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.code()).isEqualTo("NPC_RESTING"));
+        FakeLlm off = seated(0, 0);
+        ChatReply resting = service(off, true, 20).chat(ME, "rangi", say("안녕"));
+        assertThat(resting.mode()).isEqualTo("rest");
+        assertThat(resting.end()).as("쉬는 모드도 대화를 맺지 않는다 (예전 NPC_RESTING)").isFalse();
+        assertThat(off.calls).isEmpty();
 
         NpcChatService two = service(seated(5, 1), true, 20);
         two.chat(ME, "rangi", say("안녕"));
@@ -192,46 +238,145 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("같이 가기는 제안(offer) → 고른 방법(trip): 걸어서면 go_to, 내 차 타고면 ride (그 주민이 섬에 있어야), 행동 번호는 재배포에도 계속 커진다")
-    void tripChoice() {
-        FakeLlm llm = new FakeLlm(m -> reply("happy", "go_to", "namsan", "좋아, 남산 같이 갈래?"));
-        NpcChatService s = service(llm, true, 20);
-        ChatReply offer = s.chat(ME, "rangi", say("남산 가자"));
-        assertThat(offer.action()).isEqualTo("offer");
-        assertThat(offer.place()).isEqualTo("namsan");
-        assertThat(offer.seq()).isGreaterThan(1_700_000_000_000L); // 0 부터 세면 재배포 뒤 열려 있던 화면이 새 행동을 무시했다
-
-        FakeLlm ok = new FakeLlm(m -> reply("happy", "none", "", "좋아, 출발하자!"));
-        NpcChatService walk = service(ok, true, 20);
-        ChatReply go = walk.chat(ME, "rangi", new ChatRequest("좋아, 걸어서 같이 가자", List.of(), null, new NpcChatService.Trip("namsan", "walk")));
-        assertThat(go.action()).isEqualTo("go_to");
+    @DisplayName("말로는 절대 안 움직인다: 같이 가자 · 따라와에도 섬 알림에 행동이 없고, 의도에 맞는 제안 버튼만 돌려준다 (D5)")
+    void speechNeverMoves() {
+        FakeStage stage = new FakeStage();
+        NpcChatService s = service(new FakeLlm(m -> reply("happy", "go_to", "namsan", "좋아, 남산 같이 갈래?")), true, 20, stage);
+        ChatReply go = s.chat(ME, "rangi", say("남산 가자"));
+        assertThat(go.intent()).isEqualTo("go_with");
         assertThat(go.place()).isEqualTo("namsan");
-        ChatReply ride = walk.chat(ME, "rangi", new ChatRequest("내 차 타고 같이 가자", List.of(), null, new NpcChatService.Trip("namsan", "ride")));
-        assertThat(ride.action()).isEqualTo("ride");
-        assertThat(ride.followId()).isNotNull();
-        // 고른 뒤 모델이 다시 go_to 를 골라도 '없는 곳' 재질문을 하지 않는다 ("내 차 타고 같이 가자"엔 명소 이름이 없을 수 있음)
-        FakeLlm again = new FakeLlm(m -> reply("happy", "go_to", "namsan", "좋아, 옆자리 탈게!"));
-        ChatReply rideAgain = service(again, true, 20).chat(ME, "rangi", new ChatRequest("내 차 타고 같이 가자", List.of(), null, new NpcChatService.Trip("namsan", "ride")));
-        assertThat(rideAgain.action()).isEqualTo("ride");
-        assertThat(again.calls).hasSize(1);
-        ChatReply nowhere = walk.chat(ME, "rangi", new ChatRequest("가자", List.of(), null, new NpcChatService.Trip("busan", "walk")));
-        assertThat(nowhere.action()).isEqualTo("none"); // 지도에 없는 곳은 무시
-
-        FakeStage away = new FakeStage();
-        away.online = false;
-        ChatReply noCar = service(ok, true, 20, away).chat(ME, "rangi", new ChatRequest("내 차 타고 가자", List.of(), null, new NpcChatService.Trip("namsan", "ride")));
-        assertThat(noCar.action()).isEqualTo("none"); // 섬에 없는 주민 차엔 못 탄다
+        assertThat(go.buttons()).extracting(NpcIntent.Button::action).containsExactly("go_walk", "go_ride", "talk");
+        assertThat(go.buttons()).extracting(NpcIntent.Button::place).startsWith("namsan", "namsan");
+        ChatReply follow = s.chat(ME, "rangi", say("나 따라와"));
+        assertThat(follow.intent()).isEqualTo("follow_me");
+        assertThat(follow.buttons()).extracting(NpcIntent.Button::action).contains("follow");
+        assertThat(stage.told).as("말로는 아무에게도 움직임을 보내지 않음").isEmpty();
+        assertThat(stage.announced).hasSize(2).allSatisfy(m -> assertThat(m).doesNotContainKeys("act", "follow", "seq"));
     }
 
     @Test
-    @DisplayName("대화 마무리(end)는 그대로 섬에 알리고, 갈 수 있는 곳은 지도에 있는 근처 명소들")
+    @DisplayName("버튼: 걸어서 · 내 차 · 따라와는 누른 사람에게만 알리고 (D10), 행동 번호는 재배포에도 계속 커진다")
+    void buttonsTellOnlyOwner() {
+        FakeStage stage = new FakeStage();
+        NpcChatService s = service(new FakeLlm(m -> reply("happy", "none", "", "응")), true, 20, stage);
+        NpcChatService.ActReply walk = s.act(ME, "rangi", press("go_walk", "namsan"));
+        assertThat(walk.ok()).isTrue();
+        assertThat(walk.walk()).isEqualTo("go_to");
+        assertThat(walk.place()).isEqualTo("namsan");
+        assertThat(walk.speech()).contains("남산");
+        assertThat(walk.seq()).isGreaterThan(1_700_000_000_000L); // 0 부터 세면 재배포 뒤 열려 있던 화면이 새 행동을 무시했다
+        assertThat(stage.announced).as("섬 전체에는 안 보냄").isEmpty();
+        assertThat(stage.toldTo).containsExactly(ME.playerId());
+        assertThat(stage.told.getFirst()).containsEntry("act", "go_to").containsEntry("place", "namsan").containsEntry("seq", walk.seq())
+                .containsEntry("from", "r-" + ME.playerId().toString().substring(0, 4));
+
+        // 같이 다니는 중엔 다른 곳을 못 고름 → [헤어지자] → 다시 고를 수 있음
+        NpcChatService.ActReply busy = s.act(ME, "rangi", press("go_ride", "myeongdong"));
+        assertThat(busy.ok()).isFalse();
+        assertThat(busy.walk()).isEqualTo("none");
+        assertThat(busy.buttons()).extracting(NpcIntent.Button::action).containsExactly("go_back");
+        NpcChatService.ActReply back = s.act(ME, "rangi", press("go_back", null));
+        assertThat(back.ok()).isTrue();
+        assertThat(back.walk()).isEqualTo("go_home");
+        assertThat(s.act(ME, "rangi", press("go_back", null)).ok()).as("같이 다니지 않으면 돌아갈 것도 없음").isFalse();
+
+        NpcChatService.ActReply ride = s.act(ME, "rangi", press("go_ride", "myeongdong"));
+        assertThat(ride.ok()).isTrue();
+        assertThat(ride.walk()).isEqualTo("ride");
+        assertThat(ride.followId()).isEqualTo("r-" + ME.playerId().toString().substring(0, 4));
+        assertThat(ride.seq()).isGreaterThan(walk.seq());
+        s.act(ME, "rangi", press("go_back", null));
+
+        NpcChatService.ActReply follow = s.act(ME, "rangi", press("follow", null));
+        assertThat(follow.ok()).isTrue();
+        assertThat(follow.walk()).isEqualTo("follow");
+        assertThat(stage.told.getLast()).containsEntry("follow", follow.followId());
+
+        // 따라가기는 70초 뒤 끝난 것으로 본다 → 새로 고를 수 있음
+        FakeMemory memory = new FakeMemory();
+        FakeStage stage2 = new FakeStage();
+        NpcChatService timed = service(new FakeLlm(m -> "{}"), true, 20, stage2, memory);
+        timed.act(ME, "rangi", press("follow", null));
+        memory.now = memory.now.plus(NpcChatService.FOLLOW_FOR).plusSeconds(1);
+        assertThat(timed.act(ME, "rangi", press("go_walk", "gyeongbok")).ok()).isTrue();
+    }
+
+    @Test
+    @DisplayName("버튼 사전조건: 지도에 없는 곳 · 섬에 없는 사람의 차 · 자는 칸(섬 시계, 서버 계산) · 물가 · 봇 없는 놀이 · 안 하는 놀이는 주민다운 말로 거절 · 모르는 행동은 400")
+    void buttonPreconditions() {
+        FakeStage stage = new FakeStage();
+        FakeMemory memory = new FakeMemory();
+        NpcChatService s = service(new FakeLlm(m -> "{}"), true, 20, stage, memory);
+        NpcChatService.ActReply nowhere = s.act(ME, "rangi", press("go_walk", "busan"));
+        assertThat(nowhere.ok()).isFalse();
+        assertThat(nowhere.speech()).isIn(lines("rangi", "refuse.nowhere"));
+        memory.now = island(2 * 60 + 30); // 섬 새벽 2시 반: 김싸피는 담장 밑에서 자는 칸 (브라우저가 보낸 "12:00" 은 믿지 않음)
+        NpcChatService.ActReply night = s.act(ME, "rangi", new NpcChatService.ActRequest("go_walk", "namsan", null, "12:00"));
+        assertThat(night.ok()).isFalse();
+        assertThat(night.speech()).isIn(lines("rangi", "refuse.sleepy"));
+        memory.now = island(19 * 60);
+        NpcChatService.ActReply water = s.act(ME, "rangi", new NpcChatService.ActRequest("play", null, "fish", "12:00"));
+        assertThat(water.speech()).contains("물");
+        NpcChatService.ActReply play = s.act(ME, "rangi", new NpcChatService.ActRequest("play", null, "karaoke", "12:00"));
+        assertThat(play.ok()).as("봇이 없는 놀이는 주민다운 말로 미룸").isFalse();
+        assertThat(play.speech()).contains("노래방");
+        NpcChatService.ActReply noKart = s.act(ME, "mongsil", new NpcChatService.ActRequest("play", null, "kart", "12:00"));
+        assertThat(noKart.ok()).as("몽실 사장은 카트를 안 함 (people play 목록)").isFalse();
+        assertThat(noKart.speech()).isIn(lines("mongsil", "refuse.play_no").stream().map(t -> t.replace("{game}", "카트")).toList());
+        assertThat(stage.told).as("거절은 아무에게도 움직임을 안 보냄").isEmpty();
+
+        stage.online = false;
+        assertThat(s.act(ME, "rangi", press("go_ride", "namsan")).speech()).isIn(lines("rangi", "refuse.away"));
+        assertThat(s.act(ME, "rangi", press("follow", null)).ok()).isFalse();
+        assertThatThrownBy(() -> s.act(ME, "rangi", press("fly", null))).extracting("code").isEqualTo("INVALID_ACTION");
+        assertThatThrownBy(() -> s.act(ME, "nobody", press("end", null))).extracting("code").isEqualTo("NPC_NOT_FOUND");
+    }
+
+    @Test
+    @DisplayName("GPU 가 꺼져 있으면(자리 0) 같이 하기 버튼은 거절 대사 · [잘 있어]와 헤어지기는 된다 (D9)")
+    void togetherNeedsGpu() {
+        FakeStage stage = new FakeStage();
+        NpcChatService s = service(seated(0, 0), true, 20, stage);
+        for (String action : List.of("go_walk", "go_ride", "follow", "play")) {
+            NpcChatService.ActReply r = s.act(ME, "mongsil", new NpcChatService.ActRequest(action, "namsan", "kart", "12:00"));
+            assertThat(r.ok()).as(action).isFalse();
+            assertThat(r.speech()).as(action).isIn(lines("mongsil", "resting"));
+        }
+        NpcChatService.ActReply end = s.act(ME, "mongsil", press("end", null));
+        assertThat(end.ok()).isTrue();
+        assertThat(end.end()).isTrue();
+        assertThat(end.walk()).isEqualTo("end");
+        assertThat(stage.told).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("버튼 문구 · 수락 · 거절 대사(노트 accept.* · refuse.*)는 섬 안의 말만 (금칙어 0, 7장)")
+    void actionLinesStayInWorld() {
+        NpcNotesTest.Forbidden forbidden = NpcNotesTest.forbidden();
+        for (String code : NpcNotes.NPCS) {
+            for (String topic : NpcNotesTest.ACT_TOPICS) {
+                assertThat(lines(code, topic)).as(code + " " + topic).isNotEmpty();
+                for (String line : lines(code, topic)) {
+                    assertThat(NpcNotesTest.blocked(forbidden, "", line)).as(line).isEmpty();
+                }
+            }
+        }
+        for (String says : List.of("남산 가자", "어디 놀러 갈래?", "나 따라와", "같이 야구하자", "일하러 가 봐")) {
+            for (NpcIntent.Button b : NpcIntent.of(says).buttons()) {
+                assertThat(NpcNotesTest.blocked(forbidden, "", b.label())).as(b.label()).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("작별 인사엔 end 로 대화를 맺고 자리를 넘긴다 · 갈 수 있는 곳은 지도에 있는 근처 명소들")
     void endAndPlaces() {
-        NpcChatService s = service(new FakeLlm(m -> reply("happy", "end", "", "그래, 다음에 또 이야기하자!")), true, 20);
-        assertThat(s.chat(ME, "rangi", say("나 이제 갈게")).action()).isEqualTo("end");
+        NpcChatService s = service(seated(1, 1), true, 20);
+        assertThat(s.chat(ME, "rangi", say("나 이제 갈게")).end()).isTrue();
+        PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
+        assertThat(s.chat(other, "rangi", say("안녕")).end()).as("자리를 넘겨받음").isFalse();
         assertThat(NpcPersonas.PLACES).containsKeys("gyeongbok", "namsan", "museum", "heunginjimun", "ddp", "itaewon", "seoulforest")
                 .doesNotContainKey("gwangjang_market");
-        NpcChatService walk = service(new FakeLlm(m -> reply("happy", "go_to", "namsan", "좋아, 내가 앞장설게.")), true, 20);
-        assertThat(walk.chat(ME, "rangi", say("남산 같이 가자")).place()).isEqualTo("namsan");
     }
 
     @Test
@@ -247,36 +392,18 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("다듬기: 인사가 아니면 '어, 지민이야.' 머리를 떼고, 2문장까지만, 부탁 없이는 따라가거나 걸어가지 않는다")
+    @DisplayName("다듬기: 인사가 아니면 '어, 지민이야.' 머리를 떼고, 2문장까지만, '네는' → '너는'")
     void polishesReply() {
-        assertThat(NpcChatService.polish(said("어, 지민이야. 광장에 사람이 좀 많아.", "none", ""), "광장에 볼 거 있어?", "지민").speech())
+        assertThat(NpcChatService.polish(said("어, 지민이야. 광장에 사람이 좀 많아."), "광장에 볼 거 있어?", "지민").speech())
                 .isEqualTo("광장에 사람이 좀 많아.");
-        assertThat(NpcChatService.polish(said("지민이구나! 오랜만이야.", "none", ""), "안녕", "지민").speech())
+        assertThat(NpcChatService.polish(said("지민이구나! 오랜만이야."), "안녕", "지민").speech())
                 .isEqualTo("지민이구나! 오랜만이야."); // 인사면 그대로
-        assertThat(NpcChatService.polish(said("어, 지민이야.", "none", ""), "뭐해", "지민").speech()).isEqualTo("어, 지민이야."); // 다 지워지면 그대로
-        assertThat(NpcChatService.polish(said("아직 안 먹었어. 이따 몽실 사장네 가려고. 너는 어디 가?", "none", ""), "밥 먹었어?", "지민").speech())
+        assertThat(NpcChatService.polish(said("어, 지민이야."), "뭐해", "지민").speech()).isEqualTo("어, 지민이야."); // 다 지워지면 그대로
+        assertThat(NpcChatService.polish(said("아직 안 먹었어. 이따 몽실 사장네 가려고. 너는 어디 가?"), "밥 먹었어?", "지민").speech())
                 .isEqualTo("아직 안 먹었어. 이따 몽실 사장네 가려고.");
-        assertThat(NpcChatService.polish(said("뭐? 어디! 아무것도 없잖아.", "none", ""), "귀신이다", "지민").speech())
+        assertThat(NpcChatService.polish(said("뭐? 어디! 아무것도 없잖아."), "귀신이다", "지민").speech())
                 .isEqualTo("뭐? 어디! 아무것도 없잖아."); // 짧은 조각은 붙여서 센다
-        // 같이 간다고 말해 놓고 행동을 안 고르면 말한 곳으로 걷게 고친다 ("갈까?" · "가 보자" · "가고 싶어" · "놀러 가자")
-        for (String ask : List.of("남산 갈까?", "남산 가 보자", "남산 가고 싶어", "남산 놀러 가자", "남산으로 데려가 줘")) {
-            NpcChatService.Said go = NpcChatService.polish(said("좋아, 내가 앞장설게.", "none", ""), ask, "지민");
-            assertThat(go.action()).as(ask).isEqualTo("go_to");
-            assertThat(go.place()).as(ask).isEqualTo("namsan");
-        }
-        assertThat(NpcChatService.polish(said("남산은 경치가 좋아.", "none", ""), "남산 가 봤어?", "지민").action()).isEqualTo("none"); // 같이 간다는 말이 없으면 그대로
-        // 플레이어가 말한 곳으로만 (지도에 없는 곳을 말하면 안 걸어감 · 모델이 다른 곳을 골라도 말한 곳으로)
-        assertThat(NpcChatService.polish(said("흥인지문 쪽에서 만나자!", "go_to", "dongnimmun"), "광장시장 같이 가자", "지민").action()).isEqualTo("none");
-        assertThat(NpcChatService.polish(said("좋아, 가자.", "go_to", "dongnimmun"), "동대문 같이 가자", "지민").place()).isEqualTo("heunginjimun");
-        assertThat(NpcChatService.polish(said("좋아.", "go_to", "heunginjimun"), "동대문디자인플라자 가 볼래?", "지민").place()).isEqualTo("ddp");
-        assertThat(NpcChatService.polish(said("좋아.", "go_to", "museum"), "박물관 구경 가자", "지민").place()).isEqualTo("museum");
-        NpcChatService.Said walk = NpcChatService.polish(said("같이 경복궁 가자.", "go_to", "gyeongbok"), "지루하다", "지민");
-        assertThat(walk.action()).isEqualTo("none");
-        assertThat(walk.place()).isEmpty();
-        assertThat(NpcChatService.polish(said("좋아, 따라와.", "go_to", "gyeongbok"), "경복궁 가 볼래?", "지민").action()).isEqualTo("go_to");
-        assertThat(NpcChatService.polish(said("알았어.", "follow", ""), "나 따라와 봐", "지민").action()).isEqualTo("follow");
-        assertThat(NpcChatService.polish(said("나 자리로 갈게.", "go_home", ""), "바보", "지민").action()).isEqualTo("go_home");
-        assertThat(NpcChatService.polish(said("아침은 먹었어. 네는?", "none", ""), "밥 먹었어?", "지민").speech()).isEqualTo("아침은 먹었어. 너는?");
+        assertThat(NpcChatService.polish(said("아침은 먹었어. 네는?"), "밥 먹었어?", "지민").speech()).isEqualTo("아침은 먹었어. 너는?");
     }
 
     @org.junit.jupiter.api.Test
@@ -300,7 +427,7 @@ class NpcChatServiceTest {
         ChatReply reply = service(llm, true, 20).chat(ME, "rangi",
                 new ChatRequest("  너 게임 캐릭터야  ", List.of(new Turn("player", "안녕"), new Turn("npc", "어흥! 안녕!"))));
 
-        assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "none", "", null, reply.seq(), null));
+        assertThat(reply).isEqualTo(new ChatReply("rangi", "어흥! 나 진짜 여기 살아!", "surprised", "meta", "", List.of(), false, null).withBond("new"));
         List<Message> sent = llm.calls.getFirst();
         assertThat(sent.getFirst().role()).isEqualTo("system");
         assertThat(sent.getFirst().content()).contains("너는 '김싸피'야", "파란 셔츠의 스무 살 청년", "약속하지 마", "scared").doesNotContain("주민하나");
@@ -310,7 +437,7 @@ class NpcChatServiceTest {
         assertThat(sent.subList(1 + examples, sent.size()).stream().map(Message::role)).containsExactly("user", "assistant", "user");
         assertThat(sent.get(1 + examples).content()).isEqualTo("(말 건 주민: 주민하나) 안녕");
         assertThat(sent.getLast().content()).endsWith("(말 건 주민: 주민하나 · 처음 만남) 너 게임 캐릭터야")
-                .startsWith("(지금 세상: 너는 지금 네 자리에 있음)").doesNotContain("섬에 주민"); // 시간 · 주변과 상관없는 말엔 있는 곳만
+                .startsWith("(지금 세상: 너는 지금 " + eveningAbout() + ")").doesNotContain("섬에 주민"); // 시간 · 주변과 상관없는 말엔 하는 일만
     }
 
     @Test
@@ -370,50 +497,6 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("go_to 는 정해진 장소만 섬에 알리고, 모르는 장소 · 모르는 행동은 none 으로 바꾼다")
-    void goToOnlyKnownPlaces() {
-        FakeStage stage = new FakeStage();
-        // 고른 방법(trip)이 있어야 실제로 걷는다 (없으면 offer 제안만 — tripChoice)
-        ChatReply go = service(new FakeLlm(m -> reply("happy", "go_to", "gyeongbok", "가자!")), true, 20, stage)
-                .chat(ME, "rangi", new ChatRequest("경복궁 가자", List.of(), null, new NpcChatService.Trip("gyeongbok", "walk")));
-        assertThat(go.action()).isEqualTo("go_to");
-        assertThat(go.place()).isEqualTo("gyeongbok");
-        assertThat(go.seq()).isPositive();
-        assertThat(stage.announced).singleElement().satisfies(m -> {
-            assertThat(m).containsEntry("t", "npc").containsEntry("code", "rangi").containsEntry("act", "go_to")
-                    .containsEntry("place", "gyeongbok").containsEntry("seq", go.seq()).containsEntry("by", "주민하나")
-                    .containsEntry("say", "가자!").containsEntry("emo", "happy")
-                    .containsEntry("from", "r-" + ME.playerId().toString().substring(0, 4));
-            assertThat(m).doesNotContainValue("경복궁 가자"); // 플레이어가 한 말은 다른 주민에게 보내지 않는다
-        });
-
-        ChatReply far = service(new FakeLlm(m -> reply("happy", "go_to", "jeju", "가자!")), true, 20, stage).chat(ME, "rangi", say("제주 가자"));
-        ChatReply fly = service(new FakeLlm(m -> reply("happy", "fly", "", "날자!")), true, 20, stage).chat(ME, "rangi", say("날아"));
-        assertThat(far.action()).isEqualTo("none");
-        assertThat(far.speech()).isEqualTo("가자!");
-        assertThat(fly.action()).isEqualTo("none");
-        assertThat(stage.announced).hasSize(3); // 행동이 없어도 대사는 말풍선으로 알린다
-        assertThat(stage.announced.get(1)).containsEntry("act", "none").containsEntry("say", "가자!");
-    }
-
-    @Test
-    @DisplayName("follow 는 말 건 회원이 섬에 있을 때만 그 주민 id 로 알린다")
-    void followOnlyWhenOnline() {
-        FakeStage stage = new FakeStage();
-        NpcChatService s = service(new FakeLlm(m -> reply("neutral", "follow", "", "따라갈게!")), true, 20, stage);
-        ChatReply on = s.chat(ME, "rangi", say("따라와"));
-        assertThat(on.action()).isEqualTo("follow");
-        assertThat(on.followId()).isEqualTo("r-" + ME.playerId().toString().substring(0, 4));
-        assertThat(stage.announced.getFirst()).containsEntry("follow", on.followId());
-
-        stage.online = false;
-        ChatReply off = s.chat(ME, "rangi", say("따라와"));
-        assertThat(off.action()).isEqualTo("none");
-        assertThat(off.followId()).isNull();
-        assertThat(stage.announced.getLast()).containsEntry("act", "none").containsEntry("from", null);
-    }
-
-    @Test
     @DisplayName("기억: 모델이 고른 사실을 저장하고, 다음 만남에 몇 번째 · 며칠 만 · 기억을 이번 말 앞에 붙인다")
     void remembersFactsAcrossMeetings() {
         FakeMemory memory = new FakeMemory();
@@ -431,7 +514,8 @@ class NpcChatServiceTest {
         memory.now = memory.now.plus(Duration.ofDays(2)); // 이틀 뒤 다시 옴
         s.chat(ME, "rangi", say("안녕"));
         assertThat(llm.calls.getLast().getLast().content())
-                .endsWith("(말 건 주민: 주민하나 · 2번째 만남 · 마지막 대화 2일 전 · 네 기억: 내일 시험이 있다고 했음) 안녕");
+                .endsWith("(말 건 주민: 주민하나 · 2번째 만남 · 마지막 대화 2일 전 · 네 기억: 내일 시험이 있다고 했음 · "
+                        + NpcChatService.RECALL + ") 안녕"); // 새 만남 인사엔 기억을 먼저 꺼낸다 (5단계)
         assertThat(memory.load(ME.playerId(), "rangi").talks()).isEqualTo(2);
 
         // 다른 회원에게는 이 기억이 보이지 않는다
@@ -468,40 +552,45 @@ class NpcChatServiceTest {
         service(llm, true, 20).chat(ME, "mongsil", say("안녕하세요"));
         String system = llm.calls.getFirst().getFirst().content();
         assertThat(system).contains("몽실 사장", "존댓말(해요체)", "부동산 창").doesNotContain("파란 셔츠의 스무 살 청년");
-        assertThat(NpcPersonas.find("rangi").orElseThrow().systemPrompt()).contains("반말로", "gyeongbok(경복궁)", "서울섬 이야기", "로그인 → 주민 등록");
+        assertThat(NpcPersonas.find("rangi").orElseThrow().systemPrompt()).contains("반말로", "경복궁", "서울섬 이야기", "로그인 → 주민 등록")
+                .doesNotContain("action", "go_to", "place");
         for (String code : List.of("rangi", "mongsil")) {
             for (NpcPersonas.Example ex : NpcPersonas.find(code).orElseThrow().examples()) {
-                assertThat(NpcPersonas.ACTIONS).contains(ex.action());
-                assertThat(ex.place().isEmpty() || NpcPersonas.PLACES.containsKey(ex.place())).isTrue();
                 assertThat(NpcChatService.EMOTIONS).contains(ex.emotion());
             }
         }
     }
 
     @Test
-    @DisplayName("지금 세상: 섬 시계 · 날짜 · 주민 수 · 지금 있는 곳 · 오늘 한 일(누구와인지는 빼고)을 말 앞에 붙인다")
+    @DisplayName("지금 세상: 섬 시계(서버 계산) · 날짜 · 주민 수 · 지금 하는 일(주민 상태) · 있는 곳 · 오늘 한 일(누구와인지는 빼고)을 말 앞에 붙인다")
     void sceneAwareness() {
-        FakeMemory memory = new FakeMemory(); // 2026-10-22T03:00Z = 서울 낮 12시, 목요일
+        FakeMemory memory = new FakeMemory(); // 섬 저녁 7시 = 서울 2026-10-22 낮 12시쯤, 목요일
         FakeLlm llm = new FakeLlm(m -> m.getLast().content().endsWith("명동 가자") ? reply("happy", "go_to", "myeongdong", "가자")
                 : reply("happy", "none", "", "응"));
         NpcChatService s = service(llm, true, 20, new FakeStage(), memory);
 
-        s.chat(ME, "rangi", new ChatRequest("안녕", List.of(), "19:40"));
+        s.chat(ME, "rangi", new ChatRequest("안녕", List.of(), "08:40")); // 브라우저 시계는 믿지 않는다
         assertThat(llm.calls.getLast().getLast().content())
-                .startsWith("(지금 세상: 저녁 7시 무렵 · 10월 22일 목요일 · 섬에 주민 3명 · 너는 지금 네 자리에 있음)");
+                .startsWith("(지금 세상: 저녁 7시 무렵 · 10월 22일 목요일 · 섬에 주민 3명 · 너는 지금 " + eveningAbout() + ")");
 
-        s.chat(ME, "rangi", new ChatRequest("명동 가자", List.of(), "아무거나", new NpcChatService.Trip("myeongdong", "walk")));
+        s.chat(ME, "rangi", say("명동 가자"));
+        assertThat(s.act(ME, "rangi", new NpcChatService.ActRequest("go_walk", "myeongdong", null, "아무거나")).ok()).isTrue();
         s.chat(ME, "rangi", new ChatRequest("여기 어디야?", List.of(), null));
         String now = llm.calls.getLast().getLast().content();
-        assertThat(now).contains("한낮 12시 무렵", "너는 지금 명동 앞에 있음", "오늘 있었던 일: 조금 전 누군가와 명동에 다녀왔음")
+        assertThat(now).contains("저녁 7시 무렵", "너는 지금 명동 앞에 있음", "오늘 있었던 일: 조금 전 누군가와 명동에 다녀왔음")
                 .doesNotContain("주민하나와");
+        // 명동에 같이 간 건 그 사람 화면에서만 (D10): 다른 사람에겐 하던 일을 하는 중이고, 다녀온 일만 안다
+        PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
+        s.chat(other, "rangi", new ChatRequest("여기 어디야?", List.of(), null));
+        assertThat(llm.calls.getLast().getLast().content()).contains("너는 지금 " + eveningAbout(), "조금 전 누군가와 명동에 다녀왔음");
 
-        s.chat(ME, "rangi", say("너 몇 살이야?")); // 시간 · 오늘 · 주변을 묻지 않으면 있는 곳만 (상관없는 말에 "지금은 낮인데"를 끼워 넣지 않게)
-        assertThat(llm.calls.getLast().getLast().content()).startsWith("(지금 세상: 너는 지금 명동 앞에 있음)").doesNotContain("12시", "섬에 주민");
+        s.chat(ME, "rangi", say("너 몇 살이야?")); // 시간 · 오늘 · 주변을 묻지 않으면 있는 곳 · 하는 일만 (상관없는 말에 "지금은 낮인데"를 끼워 넣지 않게)
+        assertThat(llm.calls.getLast().getLast().content()).startsWith("(지금 세상: 너는 지금 명동 앞에 있음)").doesNotContain("7시", "섬에 주민");
 
-        memory.now = memory.now.plus(Duration.ofMinutes(5)); // 명소에서 돌아온 뒤
+        memory.now = memory.now.plus(Duration.ofMinutes(5)); // 실제 5분 = 섬 7시간 남짓 → 새벽 2시, 자는 칸
         s.chat(ME, "rangi", say("안녕"));
-        assertThat(llm.calls.getLast().getLast().content()).contains("너는 지금 네 자리에 있음", "조금 전 누군가와 명동에 다녀왔음");
+        assertThat(llm.calls.getLast().getLast().content()).contains("깊은 밤 2시 무렵", "너는 지금 경복궁 담장 밑에서 자는 중",
+                "조금 전 누군가와 명동에 다녀왔음");
     }
 
     @Test
@@ -541,5 +630,70 @@ class NpcChatServiceTest {
         s.chat(ME, "rangi", say("하나"));
         s.chat(ME, "rangi", say("둘"));
         assertThatThrownBy(() -> s.chat(ME, "rangi", say("셋"))).extracting("code").isEqualTo("RATE_LIMITED");
+    }
+
+    @Test
+    @DisplayName("같이 놀기 카트 (7단계): 수락 → 섬 알림 없이 놀이 세션 · 출발 · 앞지르기 · 끝마다 노트 한마디 · 끝나면 오늘 한 일 · 친밀도 +5 · 다음 대화에 꺼냄")
+    void playKart() {
+        FakeStage stage = new FakeStage();
+        FakeMemory memory = new FakeMemory();
+        FakeLlm llm = new FakeLlm(m -> reply("happy", "none", "", "응, 재밌었어"));
+        NpcChatService s = service(llm, true, 40, stage, memory);
+        NpcChatService.ActReply ok = s.act(ME, "rangi", new NpcChatService.ActRequest("play", null, "kart", "12:00"));
+        assertThat(ok.ok()).isTrue();
+        assertThat(ok.action()).isEqualTo("play");
+        assertThat(ok.seq()).as("섬에서는 안 걷는다").isZero();
+        assertThat(ok.speech()).isIn(lines("rangi", "accept.play").stream().map(t -> t.replace("{game}", "카트")).toList());
+        assertThat(stage.told).as("놀이는 누른 사람 화면이 레이싱으로 들어감 — 섬 알림 없음").isEmpty();
+        assertThat(s.companionOf("rangi", ME.playerId()).action()).isEqualTo(NpcAction.PLAY);
+        assertThat(s.act(ME, "rangi", press("go_walk", "namsan")).speech()).as("놀이 중엔 다른 같이 하기 안 됨")
+                .isIn(lines("rangi", "refuse.together"));
+
+        assertThat(s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "start", null)).speech()).isIn(lines("rangi", "play.kart.start"));
+        assertThat(s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "ahead", null)).speech()).isIn(lines("rangi", "play.kart.ahead"));
+        assertThat(s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "behind", null)).speech()).as("엎치락뒤치락 4초 안엔 말없이").isEmpty();
+        memory.now = memory.now.plusSeconds(5);
+        assertThat(s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "behind", null)).speech()).isIn(lines("rangi", "play.kart.behind"));
+        assertThat(llm.calls).as("노트가 있는 순간은 LLM 을 안 부름").isEmpty();
+        assertThat(s.bonds().load(ME.playerId(), "rangi").score()).isZero();
+
+        NpcChatService.PlayReply end = s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "finish", false));
+        assertThat(end.ended()).isTrue();
+        assertThat(end.speech()).isEqualTo("졌다, 너 진짜 빠르네. 다음엔 안 질 거야!");
+        assertThat(s.companionOf("rangi", ME.playerId())).isNull();
+        assertThat(s.bonds().load(ME.playerId(), "rangi").score()).as("같이 놀이 +5").isEqualTo(5);
+        assertThat(s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "finish", false)).speech()).as("한 판에 한 번").isEmpty();
+        assertThat(s.bonds().load(ME.playerId(), "rangi").score()).isEqualTo(5);
+        assertThat(stage.told).as("끝나도 섬 알림 없음 (분신이 없었음)").isEmpty();
+
+        // 다음에 말 걸면: 대화 모드는 상황 줄의 오늘 한 일, 쉬는 모드는 played 변형
+        memory.now = memory.now.plusSeconds(60);
+        s.chat(ME, "rangi", say("오늘 뭐 했어?"));
+        assertThat(llm.calls.getLast().getLast().content()).contains("누군가와 카트 타서 졌음");
+        Map<String, String> tags = new java.util.HashMap<>(s.state().now("rangi").tags());
+        tags.put("played", "lost");
+        NpcNotes.Pick today = NpcNotes.pick("rangi", "오늘 뭐 했어?", NpcIntent.of("오늘 뭐 했어?"), List.of(), tags);
+        assertThat(today.reply().text()).as("쉬는 모드 노트도 오늘 한 놀이를 꺼냄").contains("카트", "졌어");
+    }
+
+    @Test
+    @DisplayName("같이 놀기: 중간에 그만두면 친밀도 · 오늘 한 일 없음 · 노트가 없는 순간은 LLM 한마디 · 모르는 순간은 400")
+    void playQuitAndLlmLine() {
+        FakeStage stage = new FakeStage();
+        FakeMemory memory = new FakeMemory();
+        FakeLlm llm = new FakeLlm(m -> reply("happy", "none", "", "좋아, 한 판 해 보자"));
+        NpcChatService s = service(llm, true, 40, stage, memory);
+        assertThat(s.act(ME, "rangi", new NpcChatService.ActRequest("play", null, "kart", "12:00")).ok()).isTrue();
+        assertThat(s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "quit", null)).ended()).isTrue();
+        assertThat(s.companionOf("rangi", ME.playerId())).isNull();
+        assertThat(s.bonds().load(ME.playerId(), "rangi").score()).isZero();
+        assertThat(s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "start", null)).speech()).as("세션 없으면 말 없음").isEmpty();
+        assertThatThrownBy(() -> s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "dance", null))).extracting("code")
+                .isEqualTo("INVALID_PLAY_EVENT");
+
+        NpcState.Snapshot st = s.state().now("mongsil");
+        NpcChatService.Said line = s.playLine(ME.playerId(), NpcPersonas.find("mongsil").orElseThrow(), "kart", "start", "주민하나", st, false);
+        assertThat(line.speech()).isEqualTo("좋아, 한 판 해 보자");
+        assertThat(llm.calls.getLast().getLast().content()).contains("카트 하는 중", "출발");
     }
 }

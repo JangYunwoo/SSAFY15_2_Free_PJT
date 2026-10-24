@@ -266,6 +266,9 @@ app:
     # NPC 와 말로 대화 (npc-voice/server.py: faster-whisper · MeloTTS). 꺼져 있으면 말로 걸기만 503, 목소리는 브라우저 기본 목소리
     url: ${NPC_VOICE_URL:http://127.0.0.1:8790}
     timeout: ${NPC_VOICE_TIMEOUT:20s}
+    # 쉬는 모드 노트 대답의 미리 만든 목소리 폴더 (tools/npc-voice-prebake.py 가 {폴더}/{code}/{변형 id}-{문장 해시}.ogg 로 만든다).
+    # 없거나 파일이 빠지면 브라우저 목소리로 읽는다. 운영은 호스트 폴더를 백엔드 컨테이너에 붙이고 이 값을 그 경로로
+    prebaked: ${NPC_VOICE_PREBAKED_DIR:../npc-voice/prebaked}
 
   analytics:
     # 베타 분석 이벤트 (생성 -> 저장 -> 운전 퍼널). 문제가 생기면 기능은 두고 기록만 끈다.

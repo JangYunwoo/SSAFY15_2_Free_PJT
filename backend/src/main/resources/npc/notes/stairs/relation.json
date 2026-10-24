@@ -1,0 +1,31 @@
+[
+  {"id": "stairs.praise.1", "topic": "praise", "replies": [
+    {"text": "고마워요! 근데 아직 10분은 못 깼어요, 깨면 그때 더 칭찬해 줘요.", "emotion": "happy"},
+    {"text": "하하, 기록으로 증명할게요. 한 칸 더!", "emotion": "happy"},
+    {"text": "{name}한테 들으니 힘이 나요. 내일 훈련 한 번 더 할래요!", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "stairs.thanks.1", "topic": "thanks", "replies": [
+    {"text": "별말씀을요! 도움이 됐으면 됐어요.", "emotion": "happy"},
+    {"text": "고맙긴요. 다음엔 같이 계단 올라 주는 걸로 갚아요!", "emotion": "happy"}
+  ]},
+  {"id": "stairs.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아요. 사과했으니 끝, 다음으로 가요!", "emotion": "neutral"},
+    {"text": "됐어요. 저도 가끔 목표 얘기에 너무 몰아붙여요.", "emotion": "neutral"}
+  ]},
+  {"id": "stairs.insult.1", "topic": "insult", "replies": [
+    {"text": "그런 말은 아무 도움이 안 돼요. 할 말 있으면 똑바로 해요.", "emotion": "angry"},
+    {"text": "기분 나쁘네요. 그 말은 기록에도 안 남길래요.", "emotion": "angry"}
+  ]},
+  {"id": "stairs.confess.1", "topic": "confess", "replies": [
+    {"text": "어, 어? 그건 목표 목록에 없던 건데요, 일단 고마워요.", "emotion": "surprised"},
+    {"text": "갑자기요? 숨이 63층 오른 것보다 더 차요.", "emotion": "surprised"}
+  ]},
+  {"id": "stairs.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "좋아요! 친구면 내일 새벽 다섯 시에 같이 훈련이에요, 한 칸 더!", "emotion": "happy"},
+    {"text": "친구요? 좋죠, 오늘부터 기록 수첩에 이름 적을게요.", "emotion": "happy"}
+  ]},
+  {"id": "stairs.lie.1", "topic": "lie", "replies": [
+    {"text": "거짓말 아니에요! 수첩 보여 줄까요?", "emotion": "angry"},
+    {"text": "저는 기록은 절대 안 부풀려요. 그건 반칙이에요.", "emotion": "neutral"}
+  ]}
+]

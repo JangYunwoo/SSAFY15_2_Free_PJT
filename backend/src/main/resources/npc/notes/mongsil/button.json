@@ -1,0 +1,10 @@
+[
+  {"id": "mongsil.go_back.1", "kind": "reply", "topic": "go_back", "says": ["가게로 돌아가 보세요", "일하러 가 봐"], "keys": ["일하러", "돌아가", "가게로"], "replies": [
+    {"text": "그럼 저는 가게로 돌아갈게요. 장부가 기다려요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.resting.1", "kind": "refuse", "topic": "resting", "says": ["같이 가요", "따라와요", "같이 놀아요"], "keys": ["같이가", "같이놀", "따라와", "데려가", "놀러가"], "replies": [
+    {"text": "아이고, 오늘은 무릎이 영 시원찮네요. 다음에 꼭 같이 가요.", "emotion": "sad"},
+    {"text": "오늘은 가게를 비우기가 어렵네요. 다음에 같이 가요.", "emotion": "neutral"},
+    {"text": "날 좋은 날 다시 말씀해 주세요. 그땐 천천히라도 같이 가요.", "emotion": "neutral"}
+  ], "polish": "never"}
+]

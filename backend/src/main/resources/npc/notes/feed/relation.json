@@ -1,0 +1,31 @@
+[
+  {"id": "feed.praise.1", "topic": "praise", "replies": [
+    {"text": "어머, 고마워요. 그런 말 들으니까 힘이 나요.", "emotion": "happy"},
+    {"text": "에이, 제가 뭘요. 동물들이 착한 거예요.", "emotion": "happy"},
+    {"text": "{name}이 그렇게 말해 주니까 오늘 하루가 다 보상받는 기분이에요.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "feed.thanks.1", "topic": "thanks", "replies": [
+    {"text": "별말씀을요. 또 필요하면 언제든 와요.", "emotion": "happy"},
+    {"text": "고맙긴요. 대신 밥은 먹었어요?", "emotion": "happy"}
+  ]},
+  {"id": "feed.sorry.1", "topic": "sorry", "replies": [
+    {"text": "괜찮아요, 마음 쓰지 마요. 그보다 밥은 먹었어요?", "emotion": "neutral"},
+    {"text": "벌써 다 잊었어요. 우리 사이에요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.insult.1", "topic": "insult", "replies": [
+    {"text": "그런 말은 좀 서운해요. 무슨 속상한 일 있었어요?", "emotion": "sad"},
+    {"text": "그렇게 말하면 동물들도 놀라요. 조금만 부드럽게 해 줘요.", "emotion": "angry"}
+  ]},
+  {"id": "feed.confess.1", "topic": "confess", "replies": [
+    {"text": "어머, 갑자기요? 고마워요, 부끄럽다.", "emotion": "surprised"},
+    {"text": "그 마음 고마워요. 저도 {name} 걱정 많이 하는 거 알죠?", "emotion": "happy"}
+  ]},
+  {"id": "feed.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "좋아요, 오늘부터 친구예요! 친구니까 묻는 건데, 밥은 먹었어요?", "emotion": "happy"},
+    {"text": "당연하죠. 친구면 끼니 거를 때마다 잔소리할 거예요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.lie.1", "topic": "lie", "replies": [
+    {"text": "거짓말 아니에요. 동물들 앞에선 거짓말 못 해요.", "emotion": "neutral"},
+    {"text": "정말이에요! 일지에 다 적혀 있어요.", "emotion": "neutral"}
+  ]}
+]

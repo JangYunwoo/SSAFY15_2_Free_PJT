@@ -8,13 +8,19 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** 모범 대답 노트: 뜻이 비슷한 노트를 고르고, 노트 자체가 규칙(감정 · 행동 · 길이 · 기억)을 지키고, 벡터가 노트와 맞는지 */
+/** 대화 모드 예시: 뜻이 비슷한 노트를 고르고, 노트 자체가 규칙(감정 · 길이 · 기억)을 지키고, 벡터가 노트와 맞는지 */
 class NpcExamplesTest {
 
     @Test
-    @DisplayName("노트를 고치면 벡터도 다시 만들어야 한다 (py -3.11 tools/npc-examples-embed.py)")
+    @DisplayName("노트를 고치면 벡터도 다시 만들어야 한다 (py -3.11 tools/npc-examples-embed.py): 옛 말 벡터 0 · 모범 대답에서 옮긴 노트는 벡터가 있음")
     void vectorsMatchNotes() {
-        assertThat(NpcExamples.ready("rangi")).as("rangi.vectors.json 이 rangi.json 과 안 맞음 → tools/npc-examples-embed.py").isTrue();
+        assertThat(NpcExamples.ready("rangi")).isTrue();
+        for (String code : NpcNotes.NPCS) {
+            assertThat(NpcExamples.stale(code)).as(code + ".vectors.json 에 노트에 없는 말 → tools/npc-examples-embed.py").isEmpty();
+            long curated = NpcNotes.all(code).stream().filter(n -> n.ex() != null).count();
+            assertThat(NpcExamples.vectorized(code)).as(code + " 모범 대답에서 옮긴 노트(ex 있음)는 벡터가 있어야 함").isGreaterThanOrEqualTo((int) curated);
+            System.out.printf("%s 예시 벡터 %d/%d (나머지는 도구를 다시 돌리면 예시로 쓰임)%n", code, NpcExamples.vectorized(code), NpcExamples.all(code).size());
+        }
     }
 
     @Test
@@ -34,14 +40,12 @@ class NpcExamplesTest {
     }
 
     @Test
-    @DisplayName("노트의 모범 대답은 정해진 감정 · 행동만, 1~2문장 · 160자 이하, 기억은 저장 검사를 통과")
+    @DisplayName("예시로 쓰는 노트는 정해진 감정만 (행동 칸 없음, D5), 1~2문장 · 160자 이하, 기억은 저장 검사를 통과")
     void notesFollowRules() {
         List<NpcPersonas.Example> notes = NpcExamples.all("rangi");
         assertThat(notes).hasSizeGreaterThanOrEqualTo(30);
         for (NpcPersonas.Example ex : notes) {
             assertThat(NpcChatService.EMOTIONS).as(ex.says()).contains(ex.emotion());
-            assertThat(NpcPersonas.ACTIONS).as(ex.says()).contains(ex.action());
-            assertThat(ex.place()).as(ex.says()).isEqualTo(ex.action().equals("go_to") ? ex.place() : "");
             assertThat(ex.speech()).as(ex.says()).isNotBlank().hasSizeLessThanOrEqualTo(160);
             assertThat(ex.speech().split("(?<=[.?!…])\\s+")).as(ex.speech()).hasSizeLessThanOrEqualTo(2);
             assertThat(NpcChatService.fact(ex.memory())).as(ex.says()).isEqualTo(ex.memory());
@@ -52,7 +56,7 @@ class NpcExamplesTest {
 
     /** 노트에 있는 말의 벡터 (파일에서 꺼냄) */
     static float[] vectorOf(String says) {
-        try (var in = NpcExamplesTest.class.getResourceAsStream("/npc/examples/rangi.vectors.json")) {
+        try (var in = NpcExamplesTest.class.getResourceAsStream("/npc/notes/rangi.vectors.json")) {
             NpcExamples.Vectors v = tools.jackson.databind.json.JsonMapper.builder().build()
                     .readValue(in, new tools.jackson.core.type.TypeReference<NpcExamples.Vectors>() { });
             return v.vectors().get(v.says().indexOf(says));

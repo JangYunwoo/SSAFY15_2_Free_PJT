@@ -122,3 +122,13 @@ function generatedTrack(id: string): TrackEntry | null {
     load: async () => (await import('./random')).loadGeneratedLayout(id).then((l) => l!),
   };
 }
+
+/** 메뉴 배경용 중심선만 (실제 서킷은 CSV 하나만 받고 주변 건물 · 숲은 안 받음). */
+export async function loadOutline(id: string): Promise<[number, number][]> {
+  const c = CIRCUITS[id];
+  if (c) {
+    const csv = await loadFile(`${c.file}.csv`);
+    if (csv) return parseTumCsv(id, c.name, csv).points;
+  }
+  return (await findTrack(id).load()).points;
+}

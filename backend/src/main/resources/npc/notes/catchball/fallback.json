@@ -1,0 +1,9 @@
+[
+  {"id": "catchball.fallback.1", "topic": "fallback", "replies": [
+    {"text": "음, 그러니까, 다른 생각 하느라 못 들었어. 다시 말해 줘사슴.", "emotion": "neutral"},
+    {"text": "그건 잘 모르겠어. 조금 쉽게 말해 줄래사슴?", "emotion": "neutral"},
+    {"text": "공 소리에 놓쳤어. 한 번 더.", "emotion": "neutral", "when": {"slot": ["defense", "toss"]}},
+    {"text": "으음, 잠결이라 못 들었어. 뭐라고?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "공책에 적느라 못 들었어. 다시 말해 줘.", "emotion": "neutral", "when": {"slot": ["notebook"]}}
+  ]}
+]

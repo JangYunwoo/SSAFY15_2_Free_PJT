@@ -1,0 +1,79 @@
+[
+  {"id": "feed.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place}요? 좋아요, 같이 걸어가요!", "emotion": "happy"},
+    {"text": "{place}까지 걸어가면 배고프겠다. 가다가 뭐 좀 먹어요.", "emotion": "happy"},
+    {"text": "먹이 통만 내려놓고 갈게요. {place} 가요!", "emotion": "happy", "when": {"doing": ["work"]}}
+  ]},
+  {"id": "feed.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "차로 {place}요? 고마워요, 다리가 좀 쉬겠네요.", "emotion": "happy"},
+    {"text": "{place}까지 태워 줘요. 운전하는 동안 간식 까 줄게요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "앞장서요, 따라갈게요. 근데 밥은 먹었어요?", "emotion": "happy"},
+    {"text": "알았어요. 천천히 가요, 넘어지지 말고요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "그럴게요. 동물들이 기다리겠다.", "emotion": "neutral"},
+    {"text": "오늘 같이 다녀서 좋았어요. 들어가서 꼭 밥은 먹었어요?", "emotion": "happy"}
+  ]},
+  {"id": "feed.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "그래요, 조심히 가요! 밥은 먹었어요?", "emotion": "happy"},
+    {"text": "어두워요. 큰길로 가고, 집에 가면 따뜻한 거 먹어요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "feed.accept.play.1", "kind": "accept", "topic": "accept.play", "replies": [
+    {"text": "{game}요? 좋아요, 근데 저 잘 못해도 웃지 마요.", "emotion": "happy"},
+    {"text": "{game} 한 판 해요! 끝나면 같이 간식 먹어요.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "feed.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "음, 지금 자는 중이에요. 아침 여섯 시에 먹이 준비해야 해서요.", "emotion": "sad"},
+    {"text": "{name}, 미안해요. 눈이 안 떠져요, 내일 와요.", "emotion": "sad", "when": {"bond": ["friend"]}}
+  ]},
+  {"id": "feed.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물가는 좀 그래요. 펭귄 우리 물이면 몰라도요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "미안해요, 오늘은 놀 기분이 아니에요. 아픈 아이가 있어서요.", "emotion": "sad"}
+  ]},
+  {"id": "feed.refuse.working.1", "kind": "refuse", "topic": "refuse.working", "replies": [
+    {"text": "지금 먹이 시간이라 못 가요. 여섯 시에 끝나니까 그때 다시 물어봐요.", "emotion": "neutral"},
+    {"text": "펭귄들이 줄 서서 기다려요. 저녁 여섯 시 넘어서 가요!", "emotion": "neutral"},
+    {"text": "{name}, 아쉽다. 먹이 다 주고 여섯 시에 꼭 같이 가요.", "emotion": "sad", "when": {"bond": ["known"]}}
+  ], "polish": "never"},
+  {"id": "feed.refuse.late.1", "kind": "refuse", "topic": "refuse.late", "replies": [
+    {"text": "지금은 동물들 자야 해요. 저도 곁에 있어야 하고요.", "emotion": "neutral"},
+    {"text": "밤이 늦었어요. {name}도 이제 들어가서 쉬어요, 내일 같이 가요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "feed.refuse.shy.1", "topic": "refuse.shy", "replies": [
+    {"text": "어머, 우리 아직 인사만 한 사이잖아요. 조금 더 알고 나서요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}은 지금 같이 못 해요. 준비가 되면 꼭 해요.", "emotion": "neutral"},
+    {"text": "{game}은 다음에 해요. 오늘은 먹이 통 정리가 남았어요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 제가 해 본 적이 없어서요. 공 던지기면 같이 해요.", "emotion": "neutral"},
+    {"text": "그건 잘 몰라요. 미안해요, 다른 걸로 놀아요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "우리 지금 같이 다니고 있잖아요. 여기서 먼저 헤어지고요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "오늘은 벌써 약속이 꽉 찼어요. 다음에 꼭 가요.", "emotion": "neutral"},
+    {"text": "먼저 약속한 손님이 있어요. 미안해요, 다음엔 {name}부터요.", "emotion": "sad"}
+  ]},
+  {"id": "feed.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 있어요? 가까이 와야 같이 가죠.", "emotion": "surprised"}
+  ]},
+  {"id": "feed.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "거긴 처음 듣는 곳이에요. 아는 데로 가요.", "emotion": "surprised"}
+  ]},
+  {"id": "feed.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "저 계속 여기 있었어요. 어린이대공원이요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 저는 동물들한테 갈게요. 또 와요!", "emotion": "happy"},
+    {"text": "여기까지요. 먹이 시간이 다 됐어요.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "숙소 가서 콩이 · 팥이 밥 줄게요. 잘 가요.", "emotion": "neutral", "when": {"doing": ["rest"]}},
+    {"text": "이제 진짜 자야겠어요. 잘 자요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]}
+]

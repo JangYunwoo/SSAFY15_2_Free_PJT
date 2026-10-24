@@ -46,6 +46,25 @@ class NpcApiTest {
     }
 
     @Test
+    @DisplayName("하루 계획표 · 혼잣말 묶음은 손님도 (모든 화면이 같은 주민) · 대화 멈춤은 회원만 · 너무 먼 날 400")
+    void 계획표() {
+        ApiClient api = new ApiClient(port);
+        Res plan = api.send("GET", "/api/v1/npcs/plan", null, null);
+        assertThat(plan.status()).isEqualTo(200);
+        assertThat(plan.body()).containsKeys("day", "now", "holds", "linesVersion", "days");
+        long day = ((Number) plan.body().get("day")).longValue();
+        assertThat(api.send("GET", "/api/v1/npcs/plan?day=" + (day + 9), null, null).code()).isEqualTo("INVALID_DAY");
+        Res lines = api.send("GET", "/api/v1/npcs/lines", null, null);
+        assertThat(lines.status()).isEqualTo(200);
+        assertThat(lines.body()).containsEntry("version", plan.body().get("linesVersion"));
+        assertThat(api.send("POST", "/api/v1/npcs/rangi/hold", null, null).code()).isEqualTo("AUTH_REQUIRED");
+        String cookie = api.newSession();
+        Res hold = api.send("POST", "/api/v1/npcs/rangi/hold", null, cookie);
+        assertThat(hold.status()).isEqualTo(200);
+        assertThat(hold.body()).containsEntry("held", true);
+    }
+
+    @Test
     @DisplayName("회원: 모르는 NPC 404 · 빈 말 400 · Ollama 가 꺼져 있으면 503 NPC_UNAVAILABLE")
     void 회원_검사와_LLM_꺼짐() {
         ApiClient api = new ApiClient(port);
@@ -56,6 +75,21 @@ class NpcApiTest {
         Res down = api.send("POST", "/api/v1/npcs/rangi/chat", say("안녕"), cookie);
         assertThat(down.status()).isEqualTo(503);
         assertThat(down.code()).isEqualTo("NPC_UNAVAILABLE");
+    }
+
+    @Test
+    @DisplayName("버튼 행동: 손님 401 · 모르는 행동 400 · [잘 있어]는 Ollama 가 꺼져 있어도 된다 · 섬에 없으면 차엔 못 탐(거절 대사)")
+    void 버튼_행동() {
+        ApiClient api = new ApiClient(port);
+        assertThat(api.send("POST", "/api/v1/npcs/rangi/act", Map.of("action", "end"), null).code()).isEqualTo("AUTH_REQUIRED");
+        String cookie = api.newSession();
+        assertThat(api.send("POST", "/api/v1/npcs/rangi/act", Map.of("action", "fly"), cookie).code()).isEqualTo("INVALID_ACTION");
+        Res end = api.send("POST", "/api/v1/npcs/rangi/act", Map.of("action", "end"), cookie);
+        assertThat(end.status()).isEqualTo(200);
+        assertThat(end.body()).containsEntry("ok", true).containsEntry("end", true).containsEntry("walk", "end");
+        Res ride = api.send("POST", "/api/v1/npcs/rangi/act", Map.of("action", "go_ride", "place", "namsan", "clock", "12:00"), cookie);
+        assertThat(ride.status()).isEqualTo(200);
+        assertThat(ride.body()).containsEntry("ok", false).containsEntry("walk", "none");
     }
 
     @Test

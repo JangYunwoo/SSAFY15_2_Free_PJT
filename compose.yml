@@ -12,7 +12,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?.env 에 DB_PASSWORD 를 설정하세요 (.env.example 참고)}
       TZ: Asia/Seoul
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"   # 이 컴퓨터에서만 (밖에서 DB 로 바로 못 붙게)
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -37,7 +37,7 @@ services:
       root: /data
       retainFilesOnExit: "true"
     ports:
-      - "9000:9090"   # S3 API (호스트 9000 -> 컨테이너 9090)
+      - "127.0.0.1:9000:9090"   # S3 API (호스트 9000 -> 컨테이너 9090, 이 컴퓨터에서만)
     volumes:
       - objectstorage-data:/data
     healthcheck:

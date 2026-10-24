@@ -95,6 +95,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/admin/auth/**").permitAll()
                         // 다른 주민이 소환 중인 그린 탈것 몸통: 손님도 섬에서 그 차 모습을 같이 본다 (읽기 전용)
                         .requestMatchers(HttpMethod.GET, "/api/v1/drawn-vehicles/*/shared").permitAll()
+                        // 레이싱 리그 칭호(이름표 위) · 명예의 전당 동상: 손님도 섬에서 같이 본다 (읽기 전용)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/racing/public/**").permitAll()
+                        // 주민(NPC) 하루 계획표 · 혼잣말 묶음: 손님도 같은 자리의 주민을 본다 (읽기 전용, 설계 npc-life-companion 5-4)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/npcs/plan", "/api/v1/npcs/lines").permitAll()
                         // 2. AI worker 전용 구간. 사용자 세션이 아니라 service identity 로 인증한다.
                         //    4단계에서 들어오는 worker 전용 필터가 이 경로의 인증을 직접 소유하므로
                         //    세션 기준으로는 열어 둔다 (docs/erd-api-design.md:653).
@@ -111,7 +115,11 @@ public class SecurityConfig {
                         //    메트릭처럼 내부 사정을 드러내는 것은 로그인한 사람만 본다.
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/actuator/**").authenticated()
-                        .anyRequest().permitAll())
+                        // 6. 오류 응답 (컨트롤러 밖 예외 → /error 로 넘어감) 은 막으면 401 · 403 으로 바뀌어 원래 오류가 가려진다.
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/error").permitAll()
+                        // 7. 위 목록에 없는 주소는 전부 막는다 (기본 차단). 새 주소는 여기 위에 허용 규칙을 같이 추가할 것.
+                        .anyRequest().denyAll())
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(authenticationEntryPoint())
                         .accessDeniedHandler(accessDeniedHandler()));

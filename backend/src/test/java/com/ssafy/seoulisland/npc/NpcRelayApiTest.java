@@ -78,7 +78,8 @@ class NpcRelayApiTest {
         // 이 컨텍스트에서는 아직 아무 릴레이도 claim 하지 않았다 (401 테스트는 인증에서 막혀 연결로 치지 않음)
         long started = System.nanoTime();
         Res offline = api.send("POST", "/api/v1/npcs/rangi/chat", say, cookie);
-        assertThat(offline.code()).isEqualTo("NPC_UNAVAILABLE");
+        assertThat(offline.status()).isEqualTo(200); // 붙은 GPU 자리가 0 → 쉬는 모드: 노트로 바로 대답 (2단계, 예전엔 NPC_RESTING)
+        assertThat(offline.body()).containsEntry("mode", "rest").containsKey("speech");
         assertThat(System.nanoTime() - started).isLessThan(TimeUnit.SECONDS.toNanos(3)); // 기다리지 않음
 
         CompletableFuture<HttpResponse<String>> claimed = CompletableFuture.supplyAsync(() -> {
@@ -103,7 +104,7 @@ class NpcRelayApiTest {
 
         Res res = chat.get(15, TimeUnit.SECONDS);
         assertThat(res.status()).isEqualTo(200);
-        assertThat(res.body()).containsEntry("speech", "어흥! 반가워!").containsEntry("action", "wave");
+        assertThat(res.body()).containsEntry("speech", "어흥! 반가워!").containsEntry("intent", "chat").doesNotContainKey("action"); // 모델이 action 을 내도 쓰지 않음 (D5)
         assertThat(internal("/" + j.path("jobId").stringValue() + "/complete", Map.of("content", content), true).statusCode()).isEqualTo(404);
     }
 }

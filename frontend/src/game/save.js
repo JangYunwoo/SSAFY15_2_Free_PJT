@@ -163,22 +163,6 @@ export class Save {
     return { best: d.best[gameId], isBest: score > prev, myRank: null };
   }
 
-  // 손님 카트 결과: 서버를 부르지 않고 이번 세션의 벨·최고 기록만 (KartRecorder 가 경기마다 한 번만 부름)
-  kartGuestResult({ reward, summary }) {
-    if (this.member) return null;
-    // 최고 기록은 트랙·모드마다 따로 (예전 손님 기록 kartBest 는 초보 코스 그랑프리 기록)
-    const d = this.data, key = `${summary.trackId ?? 'rookie'}:${summary.mode ?? 'GRAND_PRIX'}`, all = d.kartBests || (d.kartBests = {});
-    if (!all[key] && key === 'rookie:GRAND_PRIX' && d.kartBest) all[key] = d.kartBest;
-    const best = all[key] || (all[key] = { finishTime: null, lapTime: null });
-    const newBestFinish = summary.finishTime != null && (best.finishTime == null || summary.finishTime < best.finishTime);
-    const newBestLap = summary.bestLapTime != null && (best.lapTime == null || summary.bestLapTime < best.lapTime);
-    if (newBestFinish) best.finishTime = summary.finishTime;
-    if (newBestLap) best.lapTime = summary.bestLapTime;
-    d.coins += reward;
-    this.publish();
-    return { newBestFinish, newBestLap, best: { ...best } };
-  }
-
   // 손님 도로 레이스: 서버 없이 이번 접속에서만 보상·코스별 최고 기록 (회원은 서버가 기준)
   roadRaceGuestResult({ courseId, reward, time }) {
     if (this.member) return null;

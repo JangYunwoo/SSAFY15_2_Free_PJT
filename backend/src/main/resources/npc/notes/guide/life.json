@@ -1,0 +1,32 @@
+[
+  {"id": "guide.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음냐… 스무 번째 동네…", "emotion": "neutral"},
+    {"text": "쿨… 벌레 저리 가…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "guide.mutter.notebook.1", "kind": "mutter", "topic": "mutter.notebook", "replies": [
+    {"text": "어제 그 골목은 별 네 개… 아니, 다섯 개!", "emotion": "happy"},
+    {"text": "지름길 하나 추가! 수첩이 또 두꺼워졌네.", "emotion": "happy"},
+    {"text": "하나, 둘, 쭉쭉! 오늘도 많이 걸어야지.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "guide.mutter.street.1", "kind": "mutter", "topic": "mutter.street", "replies": [
+    {"text": "어, 저 가게 새로 생겼네? 적어 둬야지.", "emotion": "surprised"},
+    {"text": "명동 아침 공기는 늘 좋아.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "guide.mutter.desk.1", "kind": "mutter", "topic": "mutter.desk", "replies": [
+    {"text": "남산은 이쪽, 숭례문은 저쪽… 오늘도 바쁘다!", "emotion": "happy"},
+    {"text": "길 잃은 얼굴 없나? 다들 잘 찾아가고 있겠지.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "guide.mutter.explore.1", "kind": "mutter", "topic": "mutter.explore", "replies": [
+    {"text": "이 골목 끝엔 뭐가 있을까? 두근두근!", "emotion": "happy"},
+    {"text": "와, 여기 노을 자리로 딱이다. 수첩에 적자!", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "guide.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "안녕하세요! 길 모르면 물어봐요~", "emotion": "happy"},
+    {"text": "어, 반가워요! 오늘 어디 가요?", "emotion": "happy"},
+    {"text": "일찍 나왔네요! 좋은 아침이에요!", "emotion": "happy", "when": {"time": ["dawn", "morning"]}},
+    {"text": "밤길 조심해요, 큰길로 가요!", "emotion": "neutral", "when": {"time": ["evening", "night"]}},
+    {"text": "{name} 씨! 오늘도 만났네요!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 씨, 이따 같이 걸어요!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "앗, {name} 씨! 마침 새 지름길 찾았어요!", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

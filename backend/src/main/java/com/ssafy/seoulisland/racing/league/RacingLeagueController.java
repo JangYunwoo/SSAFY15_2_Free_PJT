@@ -1,5 +1,10 @@
 package com.ssafy.seoulisland.racing.league;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -39,6 +44,11 @@ import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.StartResponse;
  * GET  /api/v1/racing/profile      { season, tier, rp, rpMax, series?, peakTier, rankedGames, rank? }
  * GET  /api/v1/racing/rankings     ?tier=&scope=all|friends|me&size= → 티어 RP 순위 (이번 시즌)
  * GET  /api/v1/racing/rankings/maps ?tier=&mapId=&scope=&size= → 맵 최고 랩
+ *
+ * 시즌 · 보상 (6a)
+ * GET  /api/v1/racing/rewards              내 보상함 { season{id, startsAt, endsAt}, items[{code, kind, ref, label, season, coins, expiresAt, grantedAt}] }
+ * GET  /api/v1/racing/public/titles        이름표 위 칭호 [{playerId, nickname, title, expiresAt}] (손님도)
+ * GET  /api/v1/racing/public/hall-of-fame  명예의 전당 동상 {season, playerId, nickname, rp} 또는 204 (손님도)
  * </pre>
  */
 @RestController
@@ -46,10 +56,38 @@ import com.ssafy.seoulisland.racing.league.RacingLeagueDtos.StartResponse;
 public class RacingLeagueController {
     private final RacingLeagueService service;
     private final RacingRankService rank;
+    private final RacingRewardService rewards;
+    private final RacingSeasonService seasons;
 
-    public RacingLeagueController(RacingLeagueService service, RacingRankService rank) {
+    public RacingLeagueController(RacingLeagueService service, RacingRankService rank, RacingRewardService rewards, RacingSeasonService seasons) {
         this.service = service;
         this.rank = rank;
+        this.rewards = rewards;
+        this.seasons = seasons;
+    }
+
+    @GetMapping("/rewards")
+    Map<String, Object> rewards(@CurrentPlayer PlayerPrincipal me) {
+        var s = seasons.current();
+        return Map.of("season", Map.of("id", s.id(), "startsAt", s.startsAt().toString(), "endsAt", s.endsAt().toString()),
+                "items", rewards.list(me.playerId()));
+    }
+
+    @PostMapping("/rewards/seen")
+    ResponseEntity<Void> rewardsSeen(@CurrentPlayer PlayerPrincipal me) {
+        rewards.markSeen(me.playerId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/public/titles")
+    List<RacingRewardService.TitleView> titles() {
+        return rewards.titles(Instant.now());
+    }
+
+    @GetMapping("/public/hall-of-fame")
+    ResponseEntity<RacingRewardService.HallOfFame> hallOfFame() {
+        var h = rewards.hallOfFame();
+        return h == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(h);
     }
 
     @GetMapping("/profile")

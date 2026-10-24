@@ -60,7 +60,7 @@ export const LANDMARK_SITES = Object.freeze({
   amsa: { name: '암사동 유적', lon: 127.1302, lat: 37.5602, dz: 1 },
   // 한강 위
   nodeul: { name: '노들섬', lon: 126.9585, lat: 37.5176, scale: 1.0 },
-  sebitseom: { name: '세빛섬', lon: 126.9954, lat: 37.5115, scale: 1.0, size: [2, 1.5], door: [1.5, 5.5], dx: -8.5, dz: 13.75 }, // 반포대교 남단 바로 서쪽 강가 물 위 · 섬 세 개(세빛·솔빛·가빛, floatingIslands.js)는 이 가운데(세빛섬) 기준 · 출입구는 세빛섬 보행 다리 끝 강둑 (반포대로 옆)
+  sebitseom: { name: '세빛섬', lon: 126.9954, lat: 37.5115, scale: 1.0, size: [2, 1.5], door: [1.5, 5.5], dx: -6.5, dz: 13.75 }, // 반포대교 남단 바로 서쪽 강가 물 위 (기울어진 반포대교 상판에서 5칸 · 분수 물줄기 밖) · 섬 세 개(세빛·솔빛·가빛, floatingIslands.js)는 이 가운데(세빛섬) 기준 · 출입구는 세빛섬 보행 다리 끝 강둑
   // 게임 전용 · 이름에 동네가 있는 곳: 그 동네
   clinic: { name: '압구정 로데오 (압구정 성형외과)', lon: 127.0400, lat: 37.5270, dx: 4, dz: 5.5 },
   boutique: { name: '성수동 (성수 편집샵)', lon: 127.0600, lat: 37.5445, dx: 5, dz: 7 },

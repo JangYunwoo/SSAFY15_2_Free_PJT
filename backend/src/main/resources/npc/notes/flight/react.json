@@ -1,0 +1,64 @@
+[
+  {"id": "flight.sad_me.1", "topic": "sad_me", "replies": [
+    {"text": "무슨 일이 있었습니까? 이유를 알면 할 수 있는 일이 보입니다.", "emotion": "neutral"},
+    {"text": "오늘은 일찍 주무십시오. 판단은 내일 아침에 해도 늦지 않습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.hard_day.1", "topic": "hard_day", "replies": [
+    {"text": "무엇이 가장 힘듭니까? 하나씩 적어 보면 먼저 할 일이 보입니다.", "emotion": "neutral"},
+    {"text": "그럼 이렇게 해 봅시다. 오늘 할 일을 셋으로 줄이고, 나머지는 내일 순서로 미루십시오.", "emotion": "neutral"},
+    {"text": "짐이 무거우면 덜어 내는 방법부터 찾아야 합니다. 제일 큰 것 하나만 말해 보십시오.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.exam_bad.1", "topic": "exam_bad", "replies": [
+    {"text": "어디서 틀렸는지 기록해 두십시오. 다음 시험의 지도가 됩니다.", "emotion": "neutral"},
+    {"text": "한 번 실패한 비행은 다음 비행을 안전하게 만듭니다. 너무 마음 쓰지 마십시오.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.good_news.1", "topic": "good_news", "replies": [
+    {"text": "축하합니다. 준비한 만큼 나온 결과입니다.", "emotion": "happy"},
+    {"text": "잘하셨습니다. 이제 다음 목표를 정할 차례입니다, 이상입니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.work_bad.1", "topic": "work_bad", "replies": [
+    {"text": "무엇 때문에 혼났습니까? 고칠 수 있는 것과 없는 것부터 나눠 봅시다.", "emotion": "neutral"},
+    {"text": "같은 일이 또 생기지 않게 순서를 하나 정해 두십시오. 그걸로 충분합니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.birthday_me.1", "topic": "birthday_me", "replies": [
+    {"text": "생일 축하합니다. 오늘 하늘이 맑은 건 우연이 아닐지도 모릅니다.", "emotion": "happy"},
+    {"text": "축하합니다. 기록장에 날짜를 적어 두겠습니다, 내년엔 잊지 않게.", "emotion": "happy"}
+  ]},
+  {"id": "flight.listen.1", "topic": "listen", "replies": [
+    {"text": "말씀하십시오. 끝까지 듣고, 정리해서 답하겠습니다.", "emotion": "neutral"},
+    {"text": "좋습니다. 무엇이 문제인지부터 차례로 말해 주십시오.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.pet_me.1", "topic": "pet_me", "replies": [
+    {"text": "강아지를 키우십니까. 비 오기 전에 어떻게 구는지 한번 보십시오, 날씨를 압니다.", "emotion": "happy"},
+    {"text": "잘 챙기십시오. 산책 시간을 정해 두면 서로 편합니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.praise_me.1", "topic": "praise_me", "replies": [
+    {"text": "약속 시간에 맞춰 오셨습니다. 그건 쉽지 않은 일입니다.", "emotion": "happy"},
+    {"text": "질문이 정확합니다. 그런 사람은 길을 잘 찾습니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.remember_me.1", "topic": "remember_me", "replies": [
+    {"text": "얼굴은 기억합니다. 이름을 한 번 더 말해 주시면 기록해 두겠습니다.", "emotion": "neutral"},
+    {"text": "물론입니다, {name} 씨. 기록장에도 있습니다.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name} 씨 맞지요. 지난번에 바람 얘기를 했습니다.", "emotion": "neutral", "when": {"bond": ["known"]}}
+  ]},
+  {"id": "flight.laugh.1", "topic": "laugh", "replies": [
+    {"text": "웃으셨군요. 제 농담이 통한 건 드문 일입니다.", "emotion": "happy"},
+    {"text": "무엇이 그렇게 재미있습니까?", "emotion": "neutral"}
+  ]},
+  {"id": "flight.agree.1", "topic": "agree", "replies": [
+    {"text": "그렇습니다. 계산이 맞았습니다.", "emotion": "neutral"},
+    {"text": "좋습니다. 그럼 그렇게 정하겠습니다.", "emotion": "happy"}
+  ]},
+  {"id": "flight.disagree.1", "topic": "disagree", "replies": [
+    {"text": "아니라면 근거를 말씀해 주십시오. 맞으면 제가 고치겠습니다.", "emotion": "neutral"},
+    {"text": "그렇습니까. 다시 계산해 보겠습니다.", "emotion": "surprised"}
+  ]},
+  {"id": "flight.really.1", "topic": "really", "replies": [
+    {"text": "사실입니다. 기록장에 적혀 있습니다, 이상입니다.", "emotion": "neutral"},
+    {"text": "정말입니다. 저는 확인하지 않은 말은 하지 않습니다, 이상입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.pardon.1", "topic": "pardon", "replies": [
+    {"text": "혼잣말이었습니다. 바람 계산입니다.", "emotion": "neutral"},
+    {"text": "다시 말하겠습니다. 오늘 바람은 서풍입니다, 이상입니다.", "emotion": "neutral"}
+  ]}
+]

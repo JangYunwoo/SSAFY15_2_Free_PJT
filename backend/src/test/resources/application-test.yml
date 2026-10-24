@@ -16,6 +16,13 @@ spring:
       initialize-schema: never
 
 app:
+  # 레이싱 리그 시즌 전환 · 오늘의 서킷 정산은 테스트가 직접 부른다 (정기 작업 끔)
+  racing:
+    season-job:
+      enabled: false
+  # 옛 카트 기록 쓰기(운영은 꺼짐 · 410)를 기존 카트 · 랭킹 · 시즌 테스트가 그대로 쓰도록 켠다
+  kart:
+    legacy-writes: true
   # 테스트는 한 IP 에서 수백 번 호출한다. 빈도 제한은 전용 테스트에서만 낮춰 확인한다.
   rate-limit:
     max-requests: 100000

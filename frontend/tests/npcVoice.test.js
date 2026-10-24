@@ -73,3 +73,17 @@ test('reveal: no server voice → whole line revealed at once with the browser v
   assert.deepEqual(shown, ['안녕, 반가워.'.length]);
   assert.deepEqual(log, ['browser 안녕, 반가워.']);
 });
+
+test('rest mode: plays the prebaked voice file for the whole line', async () => {
+  log.length = 0;
+  npcApi.prebaked = async (url) => ({ name: url });
+  await new NpcSpeaker().sayFile('/api/v1/npcs/rangi/voice/rangi.greet.1.0-abc.ogg', '어, 안녕!', 0.7);
+  assert.deepEqual(log, ['play /api/v1/npcs/rangi/voice/rangi.greet.1.0-abc.ogg']);
+});
+
+test('rest mode: prebaked voice missing (404) → browser voice reads the line', async () => {
+  log.length = 0;
+  npcApi.prebaked = async () => { throw Object.assign(new Error('없음'), { code: 'NPC_VOICE_NOT_FOUND' }); };
+  await new NpcSpeaker().sayFile('/api/v1/npcs/rangi/voice/x.ogg', '어, 안녕!', 0.7);
+  assert.deepEqual(log, ['browser 어, 안녕!']);
+});

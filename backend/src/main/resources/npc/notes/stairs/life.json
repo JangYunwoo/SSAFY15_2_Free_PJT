@@ -1,0 +1,35 @@
+[
+  {"id": "stairs.mutter.sleep.1", "kind": "mutter", "topic": "mutter.sleep", "replies": [
+    {"text": "음냐, 60층, 61층…", "emotion": "neutral"},
+    {"text": "쿨… 10분 안으로…", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "stairs.mutter.train.1", "kind": "mutter", "topic": "mutter.train", "replies": [
+    {"text": "하나, 둘, 숨. 하나, 둘, 숨.", "emotion": "neutral"},
+    {"text": "40층 통과, 아까보다 이 초 빨라요, 한 칸 더!", "emotion": "happy"},
+    {"text": "마지막 다섯 층… 한 칸 더!", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "stairs.mutter.host.1", "kind": "mutter", "topic": "mutter.host", "replies": [
+    {"text": "오늘 손님 열두 명째. 스무 명까지 여덟 명 남았어요.", "emotion": "neutral"},
+    {"text": "층수 표시 하나 지워졌네. 오후에 고쳐 둬야지.", "emotion": "neutral"},
+    {"text": "저 손님은 30층까지 갈 수 있겠다.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "stairs.mutter.run.1", "kind": "mutter", "topic": "mutter.run", "replies": [
+    {"text": "강바람 좋다. 오 킬로 채우고 한 칸 더!", "emotion": "happy"},
+    {"text": "첨벙 아저씨 지금 낚시하시려나. 들러 볼까.", "emotion": "happy"},
+    {"text": "숨 고르고… 다리 아직 괜찮아요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "stairs.mutter.plan.1", "kind": "mutter", "topic": "mutter.plan", "replies": [
+    {"text": "내일은 다섯 시 기상, 계단 세 번, 그다음 손님.", "emotion": "neutral"},
+    {"text": "11분 42초, 어디서 줄이지. 30층 구간인가.", "emotion": "neutral"},
+    {"text": "오늘 목표 셋 다 지웠다. 좋아요!", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "stairs.passby.1", "kind": "passby", "topic": "passby", "replies": [
+    {"text": "안녕하세요! 오늘 목표는 정했어요?", "emotion": "happy"},
+    {"text": "어, 반가워요! 계단 한번 올라 볼래요?", "emotion": "happy"},
+    {"text": "저녁 바람 좋죠! 같이 뛰어요!", "emotion": "happy", "when": {"time": ["evening"]}},
+    {"text": "계단 손님 받아요! 꼭대기까지 같이 가요.", "emotion": "happy", "when": {"doing": ["work"]}},
+    {"text": "{name}! 오늘도 왔네요, 반가워요!", "emotion": "happy", "when": {"bond": ["known", "friend", "close"]}},
+    {"text": "{name}, 이따 기록 재 줄래요?", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}! 오늘 한 칸 더 간 얘기 들려줄게요.", "emotion": "happy", "when": {"bond": ["close"]}}
+  ], "polish": "allow"}
+]

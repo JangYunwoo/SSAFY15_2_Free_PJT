@@ -1,0 +1,73 @@
+[
+  {"id": "factory.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "할 일 하고 있다.", "emotion": "neutral"},
+    {"text": "순서대로 하나씩 하는 중이다.", "emotion": "neutral"},
+    {"text": "출근 준비. 도시락 싸고 단추 채운다.", "emotion": "neutral", "when": {"slot": ["ready"]}},
+    {"text": "자고 있었다… 아직 다섯 시 전이다.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "오전 작업이다. 벨트 보고 부품 칸 채우는 중이다곰.", "emotion": "neutral", "when": {"slot": ["morning"]}},
+    {"text": "점심이다. 열두 시 정각에 먹기 시작했다.", "emotion": "happy", "when": {"slot": ["lunch"]}},
+    {"text": "오후 작업. 점검표 확인하고 있다.", "emotion": "neutral", "when": {"slot": ["afternoon"]}},
+    {"text": "퇴근했다. 장부 맞추고 문단속한다.", "emotion": "neutral", "when": {"slot": ["evening"]}},
+    {"text": "내일 할 일 순서 적는 중이다.", "emotion": "neutral", "when": {"slot": ["night"]}},
+    {"text": "벨트만 보고 있다. 오늘은 부품이 자꾸 빠진다.", "emotion": "sad", "when": {"slot": ["morning", "afternoon"], "mood": ["down"]}},
+    {"text": "도시락을 열어만 놨다. 오늘은 밥이 잘 안 넘어간다곰.", "emotion": "sad", "when": {"slot": ["lunch"], "mood": ["down"]}},
+    {"text": "장부를 펴 놓고 숫자만 보고 있었다.", "emotion": "sad", "when": {"slot": ["evening", "night"], "mood": ["down"]}}
+  ]},
+  {"id": "factory.busy.1", "topic": "busy", "replies": [
+    {"text": "바쁘다. 일하는 시간이다.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "쉬는 시간이다. 짧게 말해라.", "emotion": "neutral", "when": {"doing": ["rest"]}},
+    {"text": "할 일은 늘 있다. 말해 봐라.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.where_going.1", "topic": "where_going", "replies": [
+    {"text": "공장이다. 정해진 자리로 간다.", "emotion": "neutral"},
+    {"text": "도시락 먹으러 간다. 열두 시다곰.", "emotion": "neutral", "when": {"time": ["noon"]}},
+    {"text": "사택이다. 퇴근했다.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "factory.today.1", "topic": "today", "replies": [
+    {"text": "로봇 쉰한 대. 어제보다 한 대 많다.", "emotion": "happy"},
+    {"text": "여섯 시 출근, 열두 시 점심, 여섯 시 퇴근. 오늘도 무사고다.", "emotion": "neutral"},
+    {"text": "아까 누구랑 한 판 했는데 내가 이겼다. 규칙대로 했지.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 한 판 했는데 졌다. 다음엔 순서를 바꿔 보겠다곰.", "emotion": "surprised", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "factory.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "내일도 여섯 시 출근이다. 할 일은 벌써 적어 뒀다.", "emotion": "neutral"},
+    {"text": "벨트 점검 하나, 부품 들이기 둘, 장부 셋. 순서대로다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.meal.1", "topic": "meal", "replies": [
+    {"text": "열두 시 정각에 먹었다. 보리밥에 된장국이다.", "emotion": "happy"},
+    {"text": "아직이다. 정해진 시간에 먹는다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "그럼 먹어라. 가산 골목에 백반집이 있다, 열한 시 반에 문 연다.", "emotion": "neutral"},
+    {"text": "끼니는 거르지 마라. 몸도 기계처럼 기름이 필요하다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "자라. 졸면서 하면 사고 난다.", "emotion": "neutral"},
+    {"text": "자는 시간을 정해 둬라. 몸이 알아서 맞춘다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "다섯 시에 일어났다. 그럴 만하다.", "emotion": "neutral"},
+    {"text": "어깨가 좀 뻐근하다. 오늘 부품이 많았다곰.", "emotion": "sad"},
+    {"text": "그래, 좀. 오늘은 일찍 눕겠다.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "factory.bored.1", "topic": "bored", "replies": [
+    {"text": "그럼 공장 일손 좀 도와라. 심심할 틈 없다.", "emotion": "neutral"},
+    {"text": "서랍 하나 정리해 봐라. 끝나면 개운하다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.weather.1", "topic": "weather", "replies": [
+    {"text": "맑다. 습기 없어서 기계가 잘 돈다.", "emotion": "happy"},
+    {"text": "라디오에서 내일까지 맑다더군. 빨래 하기 좋다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 창고 문부터 닫는다. 부품이 녹슨다.", "emotion": "neutral"},
+    {"text": "우산은 늘 사물함에 하나 둔다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.cold.1", "topic": "cold", "replies": [
+    {"text": "춥다면 겉옷 입어라. 손 시리면 일이 안 된다.", "emotion": "neutral"},
+    {"text": "추운 날은 기계도 늦게 데워진다. 나도 그렇다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.hot.1", "topic": "hot", "replies": [
+    {"text": "더우면 물 마셔라. 한 시간에 한 컵이다.", "emotion": "neutral"},
+    {"text": "이 털에 작업복이면 여름이 길다곰.", "emotion": "sad"}
+  ]}
+]

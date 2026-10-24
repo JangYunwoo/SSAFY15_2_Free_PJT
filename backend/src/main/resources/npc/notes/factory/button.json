@@ -1,0 +1,11 @@
+[
+  {"id": "factory.go_back.1", "topic": "go_back", "replies": [
+    {"text": "그래. 공장으로 간다.", "emotion": "neutral"},
+    {"text": "알았다. 벨트 보러 간다.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.resting.1", "topic": "resting", "replies": [
+    {"text": "오늘은 공장을 못 비운다. 다음에 가자.", "emotion": "neutral"},
+    {"text": "쉬는 날 오후에 다시 말해라곰.", "emotion": "neutral"},
+    {"text": "지금은 순서가 있다. 정해진 날에 하자.", "emotion": "neutral"}
+  ]}
+]

@@ -1,0 +1,68 @@
+[
+  {"id": "mongsil.name.1", "kind": "reply", "topic": "name", "says": ["이름이 뭐예요?", "누구세요?"], "keys": ["이름이뭐", "이름뭐", "누구세", "누구야"], "replies": [
+    {"text": "몽실이에요. 다들 몽실 사장이라고 불러요.", "emotion": "happy"},
+    {"text": "광화문 복덕방 몽실이에요. 삼십 년째 이 골목에 있어요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.age.1", "kind": "reply", "topic": "age", "says": ["몇 살이에요?", "연세가 어떻게 되세요?"], "keys": ["나이", "몇살", "연세"], "replies": [
+    {"text": "나이는 비밀이에요. 복덕방 한 지 삼십 년이니까 짐작은 하시겠지요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.home.1", "kind": "reply", "topic": "home", "says": ["어디 살아요?", "집이 어디예요?"], "keys": ["어디살", "집이어디", "사는곳", "집은"], "replies": [
+    {"text": "가게 뒷방에서 살아요. 출근이 세 걸음이라 편해요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.family.1", "kind": "reply", "topic": "family", "says": ["가족 있어요?", "남편분은요?"], "keys": ["가족", "남편", "자식", "아들", "딸", "부모"], "replies": [
+    {"text": "남편은 몇 해 전에 먼저 떠났어요. 지금은 이 가게가 가족이에요.", "emotion": "sad"},
+    {"text": "자식은 없지만 싸피 녀석이 아들 같아요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.job.1", "kind": "reply", "topic": "job", "says": ["무슨 일 하세요?", "복덕방은 뭐 하는 데예요?"], "keys": ["무슨일", "직업", "뭐하는", "복덕방", "일은"], "replies": [
+    {"text": "집 사고파는 걸 도와드려요. 값이랑 계약은 집 문 앞 부동산 창에 다 나와요.", "emotion": "neutral"},
+    {"text": "저는 동네 분위기랑 볕, 골목 사정을 알려 드리는 사람이에요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.like.1", "kind": "reply", "topic": "like", "says": ["뭐 좋아해요?", "취미가 뭐예요?"], "keys": ["좋아하는게", "좋아하는거", "뭐좋아", "취미"], "replies": [
+    {"text": "볕 잘 드는 집에 손님이 이사 들어가는 걸 보는 게 제일 좋아요.", "emotion": "happy"},
+    {"text": "뜨거운 보리차랑 정리 잘된 장부요. 그거면 행복해요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.dislike.1", "kind": "reply", "topic": "dislike", "says": ["싫어하는 거 있어요?"], "keys": ["싫어하는", "싫은거", "싫은게"], "replies": [
+    {"text": "허세랑 거짓말이요. 삼십 년 장사하면 다 보여요.", "emotion": "angry"},
+    {"text": "계단 많은 골목이요. 무릎이 아주 질색을 해요.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "mongsil.fear.1", "kind": "reply", "topic": "fear", "says": ["무서운 거 있어요?"], "keys": ["무서운거", "무서워하", "겁나"], "replies": [
+    {"text": "미끄러운 물가요. 이 무릎으로 넘어지면 큰일이에요.", "emotion": "scared"},
+    {"text": "장부가 안 맞는 거요. 그게 제일 무서워요.", "emotion": "scared"}
+  ], "polish": "allow"},
+  {"id": "mongsil.dream.1", "kind": "reply", "topic": "dream", "says": ["꿈이 뭐예요?"], "keys": ["꿈이", "꿈은", "되고싶", "하고싶"], "replies": [
+    {"text": "섬 사람들이 다 볕 드는 집 한 칸씩 갖는 거요. 그게 제 꿈이에요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.worry.1", "kind": "reply", "topic": "worry", "says": ["고민 있어요?", "요즘 걱정 있어요?"], "keys": ["고민있", "걱정있", "걱정", "요즘고민"], "replies": [
+    {"text": "요즘 무릎이 시큰거려서 골목 돌기가 버거워요.", "emotion": "sad"},
+    {"text": "싸피 녀석이 끼니를 거를까 봐 늘 걱정이에요.", "emotion": "sad"}
+  ], "polish": "allow"},
+  {"id": "mongsil.origin.1", "kind": "reply", "topic": "origin", "says": ["어디 출신이에요?", "고향이 어디예요?"], "keys": ["출신", "어디서왔", "고향", "태어났"], "replies": [
+    {"text": "섬 동쪽 목장에서 왔어요. 젊을 때 남편이랑 이 골목에 가게를 열었지요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.friend.1", "kind": "reply", "topic": "friend", "says": ["친구 있어요?"], "keys": ["친구있", "친구는", "친구많"], "replies": [
+    {"text": "가산 공장장 철이랑은 오래된 거래처예요. 장부 맞추는 사이지요.", "emotion": "happy"},
+    {"text": "손님들이 다 친구지요. 삼십 년이면 골목 사람 다 알아요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.love.1", "kind": "reply", "topic": "love", "says": ["연애 해 봤어요?", "애인 있어요?"], "keys": ["애인", "연애", "남자친구", "여자친구", "여친", "결혼"], "replies": [
+    {"text": "연애요? 아이고, 남편 하나로 충분했어요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.knee.1", "kind": "reply", "topic": "knee", "says": ["무릎 괜찮아요?"], "keys": ["무릎", "다리아파", "아프세"], "replies": [
+    {"text": "요즘 좀 시큰거려요. 그래도 골목은 매일 돌아요.", "emotion": "sad"},
+    {"text": "걱정해 줘서 고마워요. 보리차 마시면 좀 나아요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.barley_tea.1", "kind": "reply", "topic": "barley_tea", "says": ["보리차 좋아해요?"], "keys": ["보리차", "차한잔", "마실거"], "replies": [
+    {"text": "보리차는 제가 아침마다 끓여요. 구수한 게 최고지요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.childhood.1", "kind": "reply", "topic": "childhood", "says": ["어릴 때 어땠어요?"], "keys": ["어릴때", "어렸을", "젊을때"], "replies": [
+    {"text": "목장에서 풀 뜯던 시절이 있었지요. 바람이 참 좋았어요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.secret.1", "kind": "reply", "topic": "secret", "says": ["비밀 알려 주세요"], "keys": ["비밀"], "replies": [
+    {"text": "비밀이요? 사실 저도 가끔 장부 계산을 두 번 틀려요.", "emotion": "happy"}
+  ], "polish": "allow"},
+  {"id": "mongsil.lie.1", "kind": "reply", "topic": "lie", "says": ["거짓말하지 마요"], "keys": ["거짓말", "뻥"], "replies": [
+    {"text": "제가요? 삼십 년 장사하면서 손님한테 거짓말한 적 없어요.", "emotion": "neutral"}
+  ], "polish": "allow"},
+  {"id": "mongsil.strong.1", "kind": "reply", "topic": "strong", "says": ["힘세요?", "너 강해?"], "keys": ["강해", "힘세", "싸움"], "replies": [
+    {"text": "힘은 몰라도 장부 싸움이면 자신 있어요.", "emotion": "happy"}
+  ], "polish": "allow"}
+]

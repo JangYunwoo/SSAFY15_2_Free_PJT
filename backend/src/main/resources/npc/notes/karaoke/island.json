@@ -1,0 +1,38 @@
+[
+  {"id": "karaoke.famous.1", "topic": "famous", "replies": [
+    {"text": "홍대 골목! 밤마다 길거리 공연이 열려.", "emotion": "happy"},
+    {"text": "우리 코인노래방이지. 한 곡 부르고 나면 섬이 다 내 거 같아.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.bell.1", "topic": "bell", "replies": [
+    {"text": "노래방 일해서 벌지. 많진 않아도 노래하며 버니까 좋아냥.", "emotion": "happy"},
+    {"text": "벨? 버는 족족 붕어빵이랑 목캔디로 나가.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.lights.1", "topic": "lights", "replies": [
+    {"text": "홍대 밤 불빛은 노래방 간판이 반이야. 반짝반짝 예쁘다냥.", "emotion": "happy"},
+    {"text": "광화문 불빛이 제일 예뻐. 거기서 노래하는 상상을 자주 해.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.train.1", "topic": "train", "replies": [
+    {"text": "순환열차? 창밖 보면서 노래 흥얼거리기 좋아.", "emotion": "happy"},
+    {"text": "한 바퀴 다 타 본 적 있어. 덜컹거리는 소리가 박자 같더라.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.duckboat.1", "topic": "duckboat", "replies": [
+    {"text": "오리배는 물 위잖아, 나는 사양할래냥.", "emotion": "scared"},
+    {"text": "한강은 멀리서 보는 게 제일 예뻐. 물 튀는 건 싫거든.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.about_rangi.1", "kind": "reply", "polish": "allow", "topic": "about_rangi", "replies": [
+    {"text": "싸피는 내 첫 관객이야! 내 노래를 처음 끝까지 들어 줬어.", "emotion": "happy"},
+    {"text": "광장 지킴이 싸피 말이지? 덩치는 큰데 박수는 제일 다정하게 쳐 줘냥.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.about_claw.1", "kind": "reply", "polish": "allow", "topic": "about_claw", "replies": [
+    {"text": "탕탕은 옆 가게 말 많은 고양이야. 만나기만 하면 투닥거려.", "emotion": "angry"},
+    {"text": "탕탕은 맨날 내 박자를 따져. 그래도 끝까지 듣긴 하더라냥.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.about_fashion.1", "kind": "reply", "polish": "allow", "topic": "about_fashion", "replies": [
+    {"text": "찰칵은 내 공연 사진 찍어 주는 조용한 친구야. 사진이 진짜 예뻐.", "emotion": "happy"},
+    {"text": "찰칵은 말이 적은데, 사진 보면 다 알겠더라냥.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.about_kpop.1", "kind": "reply", "topic": "about_kpop", "says": ["유나 알아?", "연습생 유나 알아?"], "keys": ["유나", "연습생"], "replies": [
+    {"text": "유나 선배! 내가 무대 앞에서 떨 때마다 다독여 줘.", "emotion": "happy"},
+    {"text": "강남역 무대 연습생 유나 선배야. 남만 챙기다가 자기 연습을 놓쳐서 걱정이다냥.", "emotion": "neutral"}
+  ], "polish": "allow"}
+]

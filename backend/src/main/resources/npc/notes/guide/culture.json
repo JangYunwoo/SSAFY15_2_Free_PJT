@@ -1,0 +1,45 @@
+[
+  {"id": "guide.animal.1", "topic": "animal", "replies": [
+    {"text": "동물 좋아요! 명동 골목에 사는 길고양이들 이름도 다 지어 줬어요.", "emotion": "happy"},
+    {"text": "있잖아요, 명동 길고양이들 이름은 제가 다 지어 줬어요. 벌레만 빼고 다 좋아요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.music.1", "topic": "music", "replies": [
+    {"text": "걸을 때 흥얼거리기 좋은 신나는 노래요! 발걸음이 저절로 빨라져요.", "emotion": "happy"},
+    {"text": "홍대 레미 노래 들어 봤어요? 골목까지 들리는데 진짜 잘해요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.sing.1", "topic": "sing", "replies": [
+    {"text": "있잖아요, 걷기 노래 한 소절만 할게요! 랄라, 골목 돌아 또 골목~", "emotion": "happy"},
+    {"text": "노래는 홍대 레미한테 부탁해요. 저는 박수 담당이에요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.food.1", "topic": "food", "replies": [
+    {"text": "칼국수요! 걷고 나서 먹는 뜨끈한 국물은 못 이겨요.", "emotion": "happy"},
+    {"text": "있잖아요, 바닷가 마을 출신이라 생선구이도 엄청 좋아해요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.movie.1", "topic": "movie", "replies": [
+    {"text": "여행 영화 좋아해요! 주인공이 낯선 길에 들어설 때 제 마음이 다 설레요.", "emotion": "happy"},
+    {"text": "있잖아요, 영화에 나오는 골목을 수첩에 적어요. 섬에도 그런 데가 있을까 싶어서요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.drama.1", "topic": "drama", "replies": [
+    {"text": "드라마는 하숙집 아주머니랑 같이 봐요. 아주머니가 저보다 더 울어요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.sport.1", "topic": "sport", "replies": [
+    {"text": "걷기요, 하루에 만 보는 기본이에요! 이것도 운동 맞죠?", "emotion": "happy"},
+    {"text": "뛰는 건 별로고 걷는 건 자신 있어요. 섬 끝까지도 걸을 수 있어요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.book.1", "topic": "book", "replies": [
+    {"text": "여행기 좋아해요! 남이 걸은 길을 읽으면 나도 걷고 싶어져요.", "emotion": "happy"},
+    {"text": "책보다 제 수첩을 더 자주 읽어요, 헤헤. 언젠가 이것도 책이 되면 좋겠어요.", "emotion": "happy"}
+  ]},
+  {"id": "guide.season.1", "topic": "season", "replies": [
+    {"text": "가을이요! 걷기 좋고, 노을이 제일 길게 예뻐요.", "emotion": "happy"},
+    {"text": "있잖아요, 봄엔 골목마다 꽃이 달라서 같은 길도 새 길 같아요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.joke.1", "topic": "joke", "replies": [
+    {"text": "길치가 안내원 되면 다 같이 여행하는 거래요! 아, 제 얘기 아니에요.", "emotion": "happy"},
+    {"text": "있잖아요, 명동에서 제일 바쁜 동물이 뭔지 알아요? 길고양이요, 다들 길 묻거든요!", "emotion": "happy"}
+  ]},
+  {"id": "guide.game_play.1", "topic": "game_play", "replies": [
+    {"text": "명동 길 안내 놀이 해 봐요! 제가 직접 문제 내요.", "emotion": "happy"},
+    {"text": "탕탕네 인형뽑기도 재밌어요. 저는 한 번도 못 뽑았지만요!", "emotion": "happy"}
+  ]}
+]

@@ -1,0 +1,83 @@
+[
+  {"id": "karaoke.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place}? 좋아, 가는 길에 콧노래 불러 줄게냥!", "emotion": "happy"},
+    {"text": "가자 가자! {place}까지 걸어가는 것도 공연 같은 거야.", "emotion": "happy"},
+    {"text": "마침 골목 산책하던 참이야. {place}까지 같이 가자냥.", "emotion": "happy", "when": {"slot": ["alley"]}},
+    {"text": "가게는 잠깐 닫아 두지 뭐. {place} 갔다 와서 다시 부르면 돼.", "emotion": "happy", "when": {"slot": ["stage"]}}
+  ]},
+  {"id": "karaoke.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "차 타고 {place}? 창문 열고 노래 틀자냥!", "emotion": "happy"},
+    {"text": "좋아, {place}까지! 조수석은 내 자리다.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "어디 가는데? 재밌는 데면 끝까지 따라간다냥.", "emotion": "happy"},
+    {"text": "좋아, 앞장서. 나는 뒤에서 박자 맞춰 걸을게.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "그럼 나는 노래방으로 돌아갈게. 오늘 재밌었어냥!", "emotion": "happy"},
+    {"text": "알았어, 다음에 또 놀자. 마이크가 날 기다려.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "벌써 가? 그래, 다음엔 한 곡 듣고 가냥!", "emotion": "happy"},
+    {"text": "잘 가! 밤에 노래방 불 켜져 있으면 들러.", "emotion": "happy"},
+    {"text": "늦었다, 조심히 가. 나는 아직 한창이야.", "emotion": "neutral", "when": {"time": ["night"]}}
+  ]},
+  {"id": "karaoke.accept.play.1", "topic": "accept.play", "replies": [
+    {"text": "{game}? 좋아, 지는 사람이 노래 한 곡이다냥!", "emotion": "happy"},
+    {"text": "{game} 한 판 콜! 근데 나 지면 좀 삐칠 수도 있어.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "으음, 지금 자는 시간이야. 해 지면 다시 와냥.", "emotion": "sad"},
+    {"text": "밤새 노래해서 졸려 죽겠어. 이따 저녁에 가자.", "emotion": "sad"},
+    {"text": "{name}, 미안한데 지금은 눈이 안 떠져… 저녁에 꼭 가자.", "emotion": "sad", "when": {"bond": ["friend"]}}
+  ]},
+  {"id": "karaoke.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물가? 싫어, 털 젖는 거 진짜 질색이야.", "emotion": "angry"},
+    {"text": "거긴 안 가냥. 물 튀면 하루 종일 기분 망쳐.", "emotion": "angry"}
+  ]},
+  {"id": "karaoke.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "오늘은 그럴 기분이 아니야. 다음에 놀자.", "emotion": "sad"},
+    {"text": "미안, 오늘은 목소리도 기분도 가라앉았어냥.", "emotion": "sad"}
+  ]},
+  {"id": "karaoke.refuse.working.1", "topic": "refuse.working", "replies": [
+    {"text": "지금 가게 보는 중이라 못 비워. 손님 끊기면 가자.", "emotion": "neutral"},
+    {"text": "노래방 문 열어 놨거든. 새벽에 문 닫고 놀자냥.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.refuse.shy.1", "topic": "refuse.shy", "replies": [
+    {"text": "처음 보는데 바로 따라가긴 좀 그렇다. 노래 한 곡 같이 부르고 나서 생각해 볼게.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.refuse.lazy.1", "kind": "refuse", "polish": "never", "topic": "refuse.lazy", "replies": [
+    {"text": "지금은 뒹굴뒹굴하는 시간이야. 조금만 이따 가자냥.", "emotion": "neutral"},
+    {"text": "아직 목도 안 풀렸어. 오후에 골목에서 만나자.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game} 하고 싶은데 지금은 같이 할 준비가 안 됐어. 다음에 꼭 하자냥.", "emotion": "sad"},
+    {"text": "{game}은 다음에! 오늘은 목 아껴야 해.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 내 체질이 아니야. 노래라면 몰라도.", "emotion": "neutral"},
+    {"text": "{game}은 못 해냥. 대신 응원가는 불러 줄게.", "emotion": "happy"}
+  ]},
+  {"id": "karaoke.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "우리 지금 같이 다니는 중이잖아. 여기서 먼저 헤어지고 다시 말해.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "오늘은 벌써 약속이 꽉 찼어냥. 다음에 꼭 같이 가자!", "emotion": "sad"},
+    {"text": "먼저 약속한 사람들이 있어서. 그거 끝나면 불러.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 있어? 가까이 와야 같이 가지냥.", "emotion": "sad"}
+  ]},
+  {"id": "karaoke.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "거긴 처음 듣는 데야. 내가 아는 데로 가자.", "emotion": "surprised"}
+  ]},
+  {"id": "karaoke.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "나 계속 여기 있었는데? 노래방은 내가 잘 지키고 있어.", "emotion": "neutral"}
+  ]},
+  {"id": "karaoke.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 나는 다시 노래방 지키러 갈게. 오늘 재밌었다냥!", "emotion": "happy"},
+    {"text": "여기까지! 마이크가 날 부르고 있어.", "emotion": "happy"},
+    {"text": "이제 골목 산책 마저 할래. 또 놀자.", "emotion": "happy", "when": {"doing": ["walk"]}},
+    {"text": "졸려서 이만 옥탑방 갈게냥… 잘 가.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]}
+]
