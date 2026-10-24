@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import DrawnVehiclePreview from './DrawnVehiclePreview.jsx';
+import DrawnRegionMap from './DrawnRegionMap.jsx';
 import { PALETTE } from './vehicleCustomization/ColorPanel.jsx';
 import { SWATCHES } from '../game/paintDraft.js';
 import { STOCK_URLS } from '../vehicle/template.js';
@@ -124,6 +125,10 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = '꾸
                   <i style={{ background: edgeColor(model.paint, L) }} />두께 면
                 </button>}
               </div>
+              {!car && typeof target === 'number' && <>
+                <DrawnRegionMap model={model} look={L} target={target} />
+                <p className="vc-cap">고른 영역이 그림에서 진하게 보여요. 3D 몸통을 눌러도 그 부분 영역이 골라져요.</p>
+              </>}
               <h3>게임 팔레트</h3>
               <div className="vc-palette">
                 {SWATCHES.map((c) => (

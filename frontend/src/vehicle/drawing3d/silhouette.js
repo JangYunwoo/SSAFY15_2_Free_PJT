@@ -11,13 +11,17 @@ export const WORK_MAX = 192;          // 작업 격자 긴 변 (칸). 윤곽 정
 const BG_TOLERANCE = 46;              // 가장자리 색과의 RGB 거리. 종이 얼룩·JPEG 잡음은 배경으로
 const BG_TOLERANCE_TIGHT = 12;        // 위로 아무것도 안 남을 때 다시 볼 좁은 거리 (흰 바탕의 흰 물건)
 const ALPHA_BG = 16;                  // 이보다 투명하면 무조건 배경 (투명 PNG 업로드)
+const ALPHA_BORDER = 0.25;            // 가장자리의 이만큼이 투명하면 오려 낸 PNG: 투명한 곳만 배경
+const BORDER_SHARE = 0.15;            // 가장자리 칸의 이만큼은 차지해야 배경색 후보
 const MIN_AREA_RATIO = 0.004;         // 전경이 작업 격자의 0.4% 보다 작으면 "빈 그림"
 const MAX_AREA_RATIO = 0.97;          // 거의 전부가 전경이면 배경을 못 찾은 것 (복잡한 사진)
 const MIN_FILL = 0.14;                // 윤곽 상자 대비 칠한 비율. 이보다 낮으면 선이 안 닫힌 낙서
 const KEEP_PART = 0.06;               // 가장 큰 덩어리 대비 이만큼은 되어야 따로 남김 (따로 그린 바퀴 등)
 const MAX_PARTS = 4;
 const MAX_POINTS = 240;               // 덩어리 하나의 윤곽 점 상한 (메시 크기 · 서버 저장 한도와 같음)
-const CLOSE_STEPS = [0, 0.025, 0.03];  // 닫기 반경 (작업 격자 긴 변 대비, 0 → 1칸)
+const CLOSE_STEPS = [0, 0.025, 0.03, 0.045, 0.06, 0.08];  // 닫기 반경 (작업 격자 긴 변 대비, 0 → 1칸)
+const WIDE_FROM = 3;                  // 이 번째 반경부터는 "닫힌 안쪽" 이 생길 때만 (낙서 줄이 한 덩어리로 붙지 않게)
+const HOLE_SHARE = 0.4;               // 큰 반경을 쓸 조건: 채운 몸 중 이만큼이 구멍 메우기로 생긴 안쪽
 const LINE_ART_GAIN = 2;              // 가장 넓게 닫았을 때 넓이가 이만큼 늘면 윤곽선만 그린 그림
 const LINE_ART_KEEP = 0.85;           // 그때 쓸 반경: 가장 넓게 닫은 넓이의 85% 를 채우는 가장 작은 것
 
@@ -47,6 +51,14 @@ export function downscale(img, max = WORK_MAX) {
 
 const dist2 = (d, i, c) => (d[i] - c[0]) ** 2 + (d[i + 1] - c[1]) ** 2 + (d[i + 2] - c[2]) ** 2;
 
+// RGB 점 → 두 색을 잇는 선분까지 거리²
+function segDist2(d, i, a, b) {
+  const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [d[i] - a[0], d[i + 1] - a[1], d[i + 2] - a[2]];
+  const L = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+  const t = L > 0 ? Math.min(1, Math.max(0, (w[0] * v[0] + w[1] * v[1] + w[2] * v[2]) / L)) : 0;
+  return (w[0] - t * v[0]) ** 2 + (w[1] - t * v[1]) ** 2 + (w[2] - t * v[2]) ** 2;
+}
+
 /** 가장자리 불투명 칸들의 색 중앙값 = 배경색 추정. 가장자리가 전부 투명이면 null */
 export function borderColor(img) {
   const { width: w, height: h, data } = img, rs = [], gs = [], bs = [];
@@ -58,11 +70,60 @@ export function borderColor(img) {
   return [med(rs), med(gs), med(bs)];
 }
 
-/** 배경 칸 = 1 인 마스크. 가장자리에서 배경색과 비슷하거나 투명한 칸만 따라 퍼진다 */
+/**
+ * 가장자리에서 많이 보이는 색들 (최대 3가지) = 배경색 후보.
+ *  한 가지 바탕(흰 종이)은 1색, "투명 배경" 을 흉내 낸 체크무늬 그림(JPG 에 회색 · 흰 칸이 박힘)은 2~3색이 나온다.
+ *  가장자리 칸의 15% 넘게 차지하는 색만 (가장자리에 조금 걸친 그림은 배경이 되지 않게). 가장자리가 전부 투명이면 []
+ */
+export function borderColors(img) {
+  const { width: w, height: h, data } = img, buckets = new Map();
+  let total = 0;
+  const take = (x, y) => {
+    const i = (y * w + x) * 4;
+    if (data[i + 3] < ALPHA_BG) return;
+    const key = ((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4);   // 16단계로 묶음
+    const b = buckets.get(key) ?? { n: 0, r: 0, g: 0, b: 0 };
+    b.n++; b.r += data[i]; b.g += data[i + 1]; b.b += data[i + 2];
+    buckets.set(key, b); total++;
+  };
+  for (let x = 0; x < w; x++) { take(x, 0); take(x, h - 1); }
+  for (let y = 1; y < h - 1; y++) { take(0, y); take(w - 1, y); }
+  if (!total) return [];
+  const colors = [];
+  for (const b of [...buckets.values()].sort((p, q) => q.n - p.n)) {
+    if (colors.length >= 3 || b.n < total * BORDER_SHARE) break;
+    const c = [b.r / b.n, b.g / b.n, b.b / b.n];
+    if (!colors.some((d) => dist2(c, 0, d) < 16 * 16)) colors.push(c);   // 묶음 경계로 갈린 같은 색은 하나로
+  }
+  return colors.length ? colors : [borderColor(img)];
+}
+
+/** 가장자리 칸 중 투명한 칸의 비율 (오려 낸 투명 PNG 판별) */
+function transparentBorder(img) {
+  const { width: w, height: h, data } = img;
+  let t = 0, n = 0;
+  const take = (x, y) => { n++; if (data[(y * w + x) * 4 + 3] < ALPHA_BG) t++; };
+  for (let x = 0; x < w; x++) { take(x, 0); take(x, h - 1); }
+  for (let y = 1; y < h - 1; y++) { take(0, y); take(w - 1, y); }
+  return n ? t / n : 0;
+}
+
+/**
+ * 배경 칸 = 1 인 마스크. 가장자리에서 배경색과 비슷하거나 투명한 칸만 따라 퍼진다
+ *  - 오려 낸 투명 PNG(가장자리의 25% 넘게 투명): 투명한 칸만 배경, 색은 보지 않는다
+ *    (머리카락처럼 가장자리에 닿은 그림 색을 배경색으로 잘못 잡아 그 색이 통째로 지워지던 문제)
+ *  - 그 밖: 가장자리에서 많이 보이는 색들(borderColors) 중 아무것과 비슷하면 배경 (체크무늬 바탕도 지워짐)
+ */
 export function backgroundMask(img, tolerance = BG_TOLERANCE) {
   const { width: w, height: h, data } = img, n = w * h, bg = new Uint8Array(n);
-  const c = borderColor(img), tol2 = tolerance * tolerance;
-  const isBg = (p) => { const i = p * 4; return data[i + 3] < ALPHA_BG || (c && dist2(data, i, c) <= tol2); };
+  const cs = transparentBorder(img) >= ALPHA_BORDER ? [] : borderColors(img).filter(Boolean), tol2 = tolerance * tolerance;
+  // 배경색 두 가지가 섞인 색(작은 체크 칸을 줄이면 생기는 중간 회색)도 배경: 두 색을 잇는 선분까지 거리로 본다
+  const pairs = [];
+  for (let a = 0; a < cs.length; a++) for (let b = a + 1; b < cs.length; b++) pairs.push([cs[a], cs[b]]);
+  const isBg = (p) => {
+    const i = p * 4;
+    return data[i + 3] < ALPHA_BG || cs.some((c) => dist2(data, i, c) <= tol2) || pairs.some(([c0, c1]) => segDist2(data, i, c0, c1) <= tol2);
+  };
   const stack = [];
   const seed = (p) => { if (!bg[p] && isBg(p)) { bg[p] = 1; stack.push(p); } };
   for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); }
@@ -231,7 +292,14 @@ export function extractSilhouette(img) {
   for (const k of CLOSE_STEPS) {
     const r = Math.max(1, Math.round(Math.max(w, h) * k));
     if (tries.some((t) => t.r === r)) continue;
-    const solid = fillHoles(close(fg, w, h, r), w, h);
+    const closed = close(fg, w, h, r), solid = fillHoles(closed, w, h);
+    // 큰 반경은 윤곽선 그림일 때만: 틈이 메워져 닫힌 안쪽(구멍 메우기로 생긴 넓이)이 몸의 큰 몫이어야 한다
+    //  (나란히 그은 낙서 줄은 닫기 자체로 줄 사이가 번질 뿐 닫힌 안쪽이 거의 없다)
+    if (tries.length >= WIDE_FROM) {
+      let a = 0, b = 0;
+      for (let i = 0; i < solid.length; i++) { a += solid[i]; b += closed[i]; }
+      if (!(a > 0 && (a - b) / a >= HOLE_SHARE)) continue;
+    }
     const { labels, parts } = components(solid, w, h);
     if (!parts.length) continue;
     const main = parts[0];

@@ -92,6 +92,10 @@
 .drawn-custom .veh-preview { width: 100%; }
 .drawn-region { display: inline-flex; align-items: center; gap: 6px; }
 .drawn-region i { width: 16px; height: 16px; border-radius: 50%; border: var(--edge); flex: none; }
+.drawn-region-maps { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 2px; }
+.drawn-region-map { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.drawn-region-map canvas { width: 140px; max-width: 42vw; height: auto; image-rendering: auto; border-radius: 10px; border: var(--edge); background: repeating-conic-gradient(#f1ede4 0 25%, #fffaf0 0 50%) 0 0 / 14px 14px; }
+.drawn-region-map figcaption { font-size: 12px; color: var(--sub); }
 .vc-stock-item.drawn-armed { border-color: var(--green); }
 .vc-stock-item:disabled { opacity: .5; cursor: not-allowed; }
 
