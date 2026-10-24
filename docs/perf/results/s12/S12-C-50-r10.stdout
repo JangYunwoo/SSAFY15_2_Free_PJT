@@ -1,0 +1,280 @@
+[S12-C-50-r10] scenario=C base=http://localhost:18080 users=50 duration=180s moving=1 spread=clusters proto=v2 rooms=[{"game":"soccer","count":4},{"game":"survival","count":3},{"game":"kart","count":3}] slow=0 silent=0s
+{
+  "label": "S12-C-50-r10",
+  "scenario": "C",
+  "local": true,
+  "cpuCores": 22,
+  "users": 50,
+  "loggedIn": 50,
+  "moving": 1,
+  "spread": "clusters",
+  "proto": "v2",
+  "rooms": [
+    {
+      "game": "soccer",
+      "count": 4
+    },
+    {
+      "game": "survival",
+      "count": 3
+    },
+    {
+      "game": "kart",
+      "count": 3
+    }
+  ],
+  "slow": 0,
+  "silentS": 0,
+  "durationS": 180,
+  "elapsedS": 184.3,
+  "steadyWindowS": 163.3,
+  "tick": {
+    "island": {
+      "lagP99EndMs": 3.4,
+      "lagP99MaxMs": 3.9,
+      "timeP99EndMs": 3,
+      "timeP99MaxMs": 6.8
+    },
+    "soccer": {
+      "lagP99EndMs": 16.3,
+      "lagP99MaxMs": 16.8,
+      "timeP99EndMs": 1.4,
+      "timeP99MaxMs": 3.3
+    },
+    "survival": {
+      "lagP99EndMs": 16.3,
+      "lagP99MaxMs": 16.8,
+      "timeP99EndMs": 1.2,
+      "timeP99MaxMs": 2.9
+    },
+    "kart": {
+      "lagP99EndMs": 16.3,
+      "lagP99MaxMs": 17.8,
+      "timeP99EndMs": 1.1,
+      "timeP99MaxMs": 2.8
+    }
+  },
+  "allTicks": {
+    "island": {
+      "count": 1871,
+      "lagMaxMs": 14.4,
+      "timeMeanMs": 1.12,
+      "timeMaxMs": 4.4
+    },
+    "soccer": {
+      "count": 3162,
+      "lagMaxMs": 22.7,
+      "timeMeanMs": 0.46,
+      "timeMaxMs": 3.7
+    },
+    "survival": {
+      "count": 3162,
+      "lagMaxMs": 22.2,
+      "timeMeanMs": 0.51,
+      "timeMaxMs": 3.8
+    },
+    "kart": {
+      "count": 1728,
+      "lagMaxMs": 18.4,
+      "timeMeanMs": 0.33,
+      "timeMaxMs": 44
+    },
+    "duckboat": {
+      "count": 3218,
+      "lagMaxMs": 24.1,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.2
+    },
+    "racing": {
+      "count": 3220,
+      "lagMaxMs": 24.1,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.3
+    },
+    "coop": {
+      "count": 1873,
+      "lagMaxMs": 14.4,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.4
+    },
+    "poker": {
+      "count": 185,
+      "lagMaxMs": 15.7,
+      "timeMeanMs": 0.03,
+      "timeMaxMs": 0.3
+    },
+    "roulette": {
+      "count": 185,
+      "lagMaxMs": 15.7,
+      "timeMeanMs": 3.36,
+      "timeMaxMs": 17.9
+    }
+  },
+  "server": {
+    "islandSentKBps": 52.3,
+    "islandSentMsgsPerSec": 508.9,
+    "cpuAvgPct": 1.5,
+    "cpuMaxPct": 2.6,
+    "systemCpuAvgPct": 9.6,
+    "heapMaxMB": 141,
+    "liveDataAfterGcMB": 85,
+    "gcPauseCount": 77,
+    "gcPauseMaxMs": 3,
+    "wsOpenIslandMax": 50,
+    "serverClosed": {},
+    "sendLimit": 0,
+    "sendFailed": 2,
+    "resumed": 0
+  },
+  "clients": {
+    "wsOpened": 50,
+    "wsFailed": 0,
+    "signupFail": 0,
+    "closedByServer": 0,
+    "closeCodes": {},
+    "reconnects": 0,
+    "byeReasons": {},
+    "recvKBPerClientPerSec": 1.08,
+    "byProto": {
+      "v2": {
+        "bots": 50,
+        "recvKBPerClientPerSec": 1.08,
+        "binaryFrames": 89140,
+        "welcomeV2": 50
+      }
+    },
+    "statePerBotPerSecAvg": 9.92,
+    "statePerBotPerSecMin": 9.73,
+    "rosterPerBotPerMin": 11.72,
+    "leaveSeen": 0,
+    "leaveUniqueIds": 0,
+    "joinSeenAfterStart": 0,
+    "slow": {
+      "opened": 0,
+      "closed": 0,
+      "failed": 0
+    },
+    "rooms": {
+      "created": 37,
+      "failed": 0,
+      "failures": {},
+      "started": 37,
+      "finished": 27,
+      "bytes": 110962033,
+      "msgs": 61595,
+      "denied": 0
+    }
+  },
+  "api": {
+    "POST /auth/signup": {
+      "n": 70,
+      "fail": 0,
+      "p50": 100.5,
+      "p95": 291.3,
+      "p99": 311.9,
+      "max": 311.9
+    },
+    "POST /auth/login": {
+      "n": 70,
+      "fail": 0,
+      "p50": 103.3,
+      "p95": 216.9,
+      "p99": 217.6,
+      "max": 217.6
+    },
+    "GET /auth/csrf": {
+      "n": 20,
+      "fail": 0,
+      "p50": 25.3,
+      "p95": 31.9,
+      "p99": 31.9,
+      "max": 31.9
+    },
+    "POST /soccer/rooms": {
+      "n": 8,
+      "fail": 0,
+      "p50": 34.2,
+      "p95": 37,
+      "p99": 37,
+      "max": 37
+    },
+    "POST /survival/rooms": {
+      "n": 23,
+      "fail": 0,
+      "p50": 27.5,
+      "p95": 46.2,
+      "p99": 50.1,
+      "max": 50.1
+    },
+    "POST /kart-rooms": {
+      "n": 6,
+      "fail": 0,
+      "p50": 30.3,
+      "p95": 35.9,
+      "p99": 35.9,
+      "max": 35.9
+    },
+    "POST /soccer/rooms/{id}/join": {
+      "n": 8,
+      "fail": 0,
+      "p50": 17.5,
+      "p95": 19.3,
+      "p99": 19.3,
+      "max": 19.3
+    },
+    "POST /kart-rooms/{id}/join": {
+      "n": 6,
+      "fail": 0,
+      "p50": 17.7,
+      "p95": 20.8,
+      "p99": 20.8,
+      "max": 20.8
+    },
+    "POST /survival/rooms/{id}/join": {
+      "n": 23,
+      "fail": 0,
+      "p50": 18.3,
+      "p95": 48.6,
+      "p99": 49.6,
+      "max": 49.6
+    },
+    "POST /survival/rooms/{id}/leave": {
+      "n": 46,
+      "fail": 0,
+      "p50": 16.9,
+      "p95": 36,
+      "p99": 40.6,
+      "max": 40.6
+    },
+    "POST /soccer/rooms/{id}/leave": {
+      "n": 16,
+      "fail": 0,
+      "p50": 17,
+      "p95": 22.5,
+      "p99": 22.5,
+      "max": 22.5
+    },
+    "POST /kart-rooms/{id}/leave": {
+      "n": 12,
+      "fail": 0,
+      "p50": 9.5,
+      "p95": 12.4,
+      "p99": 12.4,
+      "max": 12.4
+    },
+    "(전체)": {
+      "n": 308,
+      "fail": 0,
+      "p50": 36.9,
+      "p95": 216.6,
+      "p99": 291.3,
+      "max": 311.9
+    }
+  },
+  "windows": "35개 (파일에)",
+  "samples": "35개 (파일에)"
+}
+
+| 판 | 시나리오 | 섬 인원 | 섬 tick 지연 p99 (ms) | 섬 tick 처리 p99 (ms) | 섬 송신 KB/s | 봇당 state/s (평균·최소) | 서버가 닫음 | 보내기 한도 넘음 | F: 본 leave · join | 게임방 tick 지연 p99 (ms) | CPU 평균·최대 % | heap 최대 · GC 뒤 MB |
+|---|---|---:|---:|---:|---:|---|---|---:|---|---|---|---|
+| S12-C-50-r10 | C | 50 +방 soccer4·survival3·kart3 | 3.9 | 6.8 | 52.3 | 9.92 · 9.73 | 0 | 0 | - | soccer 16.8 · survival 16.8 · kart 17.8 | 1.5 · 2.6 | 141 · 85 |

@@ -116,7 +116,7 @@ docker compose ps       # postgres 가 (healthy) 면 준비 끝
 | `WORKER_GPU_CHECK_TIMEOUT` · `WORKER_STARTUP_GRACE` | 로컬 기동 전 GPU 확인 제한 시간 · Worker 즉시 종료 감시 시간 | 기본 3분 / 15초 |
 | `WORKER_LEASE_DURATION` · `WORKER_HEARTBEAT_TIMEOUT` | 작업 임대·heartbeat 만료 | 기본 5분 / 2분 |
 | `APP_CORS_ORIGINS` | 프론트 주소 허용 목록 (쿠키를 쓰므로 `*` 금지) | 기본 Vite 주소 |
-| `ISLAND_MAX_PLAYERS` | 섬 최대 인원 | 기본 50 |
+| `ISLAND_MAX_PLAYERS` | 섬 최대 인원 | 기본 100 (2026-10-25 S12 부하 측정 뒤 50 → 100) |
 | `ISLAND_RESUME_SECRET` | 섬 공개 번호 · 손님 다시 붙기 표 서명 비밀. blue/green 두 프로세스가 같은 값 | 운영 필수 (없으면 프로세스마다 무작위 · 경고). 로컬 프로필은 개발용 기본값 |
 | `VOICE_ENABLED` | 🎙️ 근접 보이스 켜기 (끄면 secret 없이 기동, 토큰 API 503 `VOICE_DISABLED`) | 기본 false |
 | `LIVEKIT_URL` · `LIVEKIT_API_KEY` · `LIVEKIT_API_SECRET` | LiveKit 주소(프런트에 응답으로 전달) · 토큰 서명 키(백엔드 전용) | 보이스를 켜면 필수 |
@@ -146,7 +146,7 @@ docker compose ps       # postgres 가 (healthy) 면 준비 끝
   - 🎙️ **근접 보이스 (회원):** 왼쪽 위 보이스 버튼으로 켜고 **B 를 누르는 동안** 말해요. 섬(밖)에서 가까운 주민(약 18m)만 들리고, 가게 · 미니게임 안에서는 꺼져요. 녹음하지 않고, 비밀 대화도 아니에요. 👥 목록에서 주민별 음소거. 음성은 LiveKit 서버로 따로 오가요 — [docs/voice-proximity-mvp.md](docs/voice-proximity-mvp.md)
   - 👥 주민 목록: 누가 어디 있는지 (📍 명소 · 🛍️ 가게 안 · 🎮 미니게임 중 · 🚃 열차 · 🚤 수상택시). 가게 안·미니게임·열차 안에 있는 주민은 섬에서는 안 보여요.
   - 섬 시계도 모두 같아요 (서버 시각 기준, 해 지는 때가 같음). 그래서 서버에 연결돼 있으면 택시·지하철을 타도 시간이 건너뛰지 않아요.
-  - 한 섬 최대 인원은 `ISLAND_MAX_PLAYERS`(기본 50명). 가게 안 · 미니게임은 아직 각자 따로예요.
+  - 한 섬 최대 인원은 `ISLAND_MAX_PLAYERS`(기본 100명). 가게 안 · 미니게임은 아직 각자 따로예요.
 - **맵:** 서울 구 경계를 따라 만든 섬, 한강과 다리 6개(양화·마포·한강·반포·성수·잠실), 지천과 석촌호수, 반포 달빛무지개분수, 명소 안내판 43곳.
 - **미니게임 23종:** 노란 별 옆 주민에게 말을 걸면 시작해요. 점수만큼 벨을 받고, 결과 화면과 🏆 랭킹 창에서 순위를 볼 수 있어요.
 - **교통:** 땅 위로 다니는 초록 순환열차(2호선 6개 역, 길 위로 깔린 선로 · 한강은 당산·잠실 철교 자리에서 고가로 건넘), 한강 수상택시 직접 운전, 벨을 내는 택시.

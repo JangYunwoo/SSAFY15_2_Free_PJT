@@ -134,7 +134,7 @@ app:
       # 켜면 칩 1,000 = 바이인 벨, 일어날 때 남은 칩만큼 돌려받음 — 벨이 걸리는 게임이 되므로 기획 결정 뒤에
       buy-in: ${POKER_BUY_IN:0}
   island:
-    max-players: ${ISLAND_MAX_PLAYERS:50}
+    max-players: ${ISLAND_MAX_PLAYERS:100}
     # 접속 안정 (서버 다듬기 S1, docs/designs/server-scale-and-admin.md A장)
     # 소켓이 끊겨도 이만큼은 자리에 남긴다. 그 안에 다시 붙으면 같은 번호 · 입장/퇴장 알림 없음
     leave-grace: ${ISLAND_LEAVE_GRACE:20s}
