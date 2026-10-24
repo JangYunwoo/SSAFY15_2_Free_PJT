@@ -7,7 +7,7 @@ export const ROSE_TUNNEL = Object.freeze({
   z: Object.freeze([-80, -20]), // 터널을 찾는 구간 (북 → 남) · 실제 길이는 출입구에서 양쪽으로 같은 수만큼 (다른 길·부지에 닿기 전까지)
   gap: 0.55,  // 차도 끝에서 터널 기둥까지 (칸)
   half: 1.0,  // 터널 반폭 (기둥 사이 2칸)
-  step: 1.1,  // 아치 간격 (칸)
+  step: 0.8,  // 아치 간격 (칸)
   clear: 0.5, // 다른 길·부지에서 터널 기둥까지 이만큼은 띄움
   walk: Object.freeze({ ring: 9.6, half: 0.6 }),
 });

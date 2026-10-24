@@ -383,20 +383,53 @@ export function buildRoseGarden(ctx) {
 }
 
 // ---------- 중랑 장미터널 (roseTunnelPlan.js 자리 · 중랑천 동쪽 동부간선도로를 따라 + 공원 서쪽 출입구로 T자) ----------
-//  아치마다: 짙은 녹색 철 기둥 둘 + 반원 · 기둥과 반원을 장미 넝쿨 덩어리가 덮음 · 아래엔 판석 길 띠
-//  넝쿨·장미는 터널을 몇 토막(TUNNEL_CHUNK 아치)으로 나눠 InstancedMesh 로 · 토막마다 멀면 안 그림
-const TUNNEL_CHUNK = 10, VINE_BLOOMS = 2;
+//  아치마다: 짙은 녹색 철 기둥 둘 + 반원 · 기둥부터 반원 끝까지 장미 넝쿨 두 겹(잎·장미 그림을 입힌 관 · 잎 사이로 빈틈)이 감싸고 입체 장미가 군데군데 · 아래엔 판석 길 띠
+//  넝쿨은 터널을 몇 토막(TUNNEL_CHUNK 아치)으로 나눠 한 덩어리로 · 장미는 InstancedMesh · 토막마다 멀면 안 그림
+const VINE_PX = 230; // 넝쿨 그림 밀도 (1칸당 픽셀)
+const TUNNEL_CHUNK = 12, ARCH_ROSES = 6, VINE_LAYERS = [[0.13, 1, 0], [0.2, 0.8, 0.37]], VINE_SEG = [32, 6]; // 넝쿨 겹: [관 반지름, 그림 반복 배율, 그림 밀기]
 export function tunnelArches(plan) { return plan ? [...plan.spine.filter((p) => p.open), ...plan.spur] : []; }
-// 아치 하나의 넝쿨 덩어리 자리 (기둥 두 곳 + 반원 네 곳) · p = 자리, n = 바깥 방향
-export function archClumps(a) {
-  const H = ROSE_TUNNEL.half, sx = -a.tz, sz = a.tx, out = [];
-  for (const s of [-1, 1]) out.push({ x: a.x + sx * s * H, y: 0.5, z: a.z + sz * s * H, nx: sx * s, ny: 0.25, nz: sz * s });
-  for (const j of [1, 3, 5, 7]) { const t = (j / 8) * Math.PI, c = Math.cos(t), sn = Math.sin(t); out.push({ x: a.x + sx * c * H, y: 1.15 + sn * 0.85, z: a.z + sz * c * H, nx: sx * c, ny: sn, nz: sz * c }); }
-  return out;
+// 아치 하나가 그리는 줄 (왼쪽 기둥 밑 → 위 → 반원 → 오른쪽 기둥 밑) · 넝쿨 관이 이 줄을 따라감
+export function archCurve(a) {
+  const H = ROSE_TUNNEL.half, sx = -a.tz, sz = a.tx, pts = [];
+  for (const y of [0.08, 0.45, 0.8, 1.15]) pts.push(new THREE.Vector3(a.x - sx * H, y, a.z - sz * H));
+  for (let j = 1; j < 12; j++) { const t = Math.PI - (j / 12) * Math.PI; pts.push(new THREE.Vector3(a.x + sx * Math.cos(t) * H, 1.15 + Math.sin(t) * 0.85, a.z + sz * Math.cos(t) * H)); }
+  for (const y of [1.15, 0.8, 0.45, 0.08]) pts.push(new THREE.Vector3(a.x + sx * H, y, a.z + sz * H));
+  return new THREE.CatmullRomCurve3(pts, false, 'centripetal');
 }
 export function tunnelStats(plan) {
-  const S = gardenShapes(), n = tunnelArches(plan).length * 6;
-  return { arches: tunnelArches(plan).length, clumps: n, roses: n * VINE_BLOOMS, tris: n * (tris(S.vine) + VINE_BLOOMS * tris(S.roseLite)) };
+  const S = gardenShapes(), n = tunnelArches(plan).length, vine = VINE_LAYERS.length * VINE_SEG[0] * VINE_SEG[1] * 2;
+  return { arches: n, roses: n * ARCH_ROSES, tris: n * (vine + ARCH_ROSES * tris(S.roseLite)) };
+}
+// 넝쿨 그림 (가로 = 관을 따라 · 세로 = 관 둘레 · 위아래·좌우로 이어 붙음): 짙고 밝은 잎을 겹쳐 깔고 핑크·빨강 장미 송이를 무리 지어 · 빈 곳은 투명 (잎 사이로 빈틈)
+function garlandTexture() {
+  const W = 512, Hh = 128, c = document.createElement('canvas'); c.width = W; c.height = Hh;
+  const ctx = c.getContext('2d'), wrap = (fn) => { for (const ox of [-W, 0, W]) for (const oy of [-Hh, 0, Hh]) fn(ox, oy); };
+  const LEAF = ['#2f6e30', '#3f8a3c', '#4f9a44', '#5aa84a', '#6cb85a'];
+  for (let i = 0; i < 170; i++) { // 잎: 뾰족한 타원 + 잎맥
+    const x = hash(i, 1, 60) * W, y = hash(i, 2, 60) * Hh, r = 10 + hash(i, 3, 60) * 8, a = hash(i, 4, 60) * Math.PI * 2, col = LEAF[(hash(i, 5, 60) * LEAF.length) | 0];
+    wrap((ox, oy) => {
+      ctx.save(); ctx.translate(x + ox, y + oy); ctx.rotate(a);
+      ctx.beginPath(); ctx.moveTo(-r, 0); ctx.quadraticCurveTo(0, -r * 0.62, r, 0); ctx.quadraticCurveTo(0, r * 0.62, -r, 0); ctx.fillStyle = col; ctx.fill();
+      ctx.strokeStyle = 'rgba(30,70,30,0.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-r * 0.8, 0); ctx.lineTo(r * 0.8, 0); ctx.stroke();
+      ctx.restore();
+    });
+  }
+  const ROSE = ['#ff7fae', '#f45f98', '#ffa3c4', '#e8415a', '#d92b3a', '#c8263c', '#ff8fb8'];
+  for (let i = 0; i < 46; i++) { // 장미 무리: 몇 송이씩 모여 핌
+    const cx = hash(i, 1, 70) * W, cy = hash(i, 2, 70) * Hh, col = ROSE[(hash(i, 3, 70) * ROSE.length) | 0], n = 2 + ((hash(i, 4, 70) * 3) | 0);
+    for (let k = 0; k < n; k++) {
+      const x = cx + (hash(i, k, 71) - 0.5) * 30, y = cy + (hash(i, k, 72) - 0.5) * 26, r = 7.5 + hash(i, k, 73) * 4.5;
+      const base = new THREE.Color(col), dk = base.clone().multiplyScalar(0.68), lt = base.clone().lerp(new THREE.Color('#ffffff'), 0.28);
+      wrap((ox, oy) => {
+        ctx.beginPath(); ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2); ctx.fillStyle = '#' + base.getHexString(); ctx.fill();
+        ctx.strokeStyle = '#' + dk.getHexString(); ctx.lineWidth = 1.4; // 겹겹이 말린 꽃잎 (소용돌이)
+        for (const [rr, a0] of [[r * 0.75, 0.3], [r * 0.5, 2.2], [r * 0.25, 4.1]]) { ctx.beginPath(); ctx.arc(x + ox, y + oy, rr, a0, a0 + 4.2); ctx.stroke(); }
+        ctx.fillStyle = '#' + lt.getHexString(); ctx.beginPath(); ctx.arc(x + ox - r * 0.3, y + oy - r * 0.35, r * 0.28, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+  }
+  const tex = canvasTexture(c, true); tex.anisotropy = 8;
+  return tex;
 }
 // 터널 바닥 판석 띠 그림 (가로 1칸 × 세로 터널 폭 · 가로로 이어 붙임 · 양쪽 끝은 경계석)
 function stripTexture(width = 2) {
@@ -424,7 +457,7 @@ export function buildRoseTunnel(world, plan) {
   for (const a of arches) {
     const sx = -a.tz, sz = a.tx;
     for (const s of [-1, 1]) { M.cyl(0.05, 0.06, 1.15, ARCH, a.x + sx * s * H, 0.575, a.z + sz * s * H, 8); world.addCollider({ type: 'c', x: a.x + sx * s * H, z: a.z + sz * s * H, r: 0.08 }); }
-    const pts = []; for (let j = 0; j <= 8; j++) { const t = (j / 8) * Math.PI; pts.push(new V(a.x + sx * Math.cos(t) * H, 1.15 + Math.sin(t) * 0.85, a.z + sz * Math.cos(t) * H)); }
+    const pts = []; for (let j = 0; j <= 8; j++) { const t = (j / 8) * Math.PI; pts.push(new V(a.x + sx * Math.cos(t) * H, 1.15 + Math.sin(t) * 0.85, a.z + sz * Math.cos(t) * H)); } // 철 아치 (넝쿨 사이로 보임)
     for (let j = 0; j < 8; j++) {
       const p = pts[j], q = pts[j + 1], d = q.clone().sub(p);
       _q.setFromUnitVectors(UP, d.clone().normalize());
@@ -459,27 +492,34 @@ export function buildRoseTunnel(world, plan) {
     ribbon(plan.spurLine, H, false, 0.04);
     for (const w of plan.walks || []) ribbon(w.pts, w.half, w.closed, 0.033);
   }
-  // 넝쿨 덩어리 + 장미 (토막마다 InstancedMesh)
-  const mat = toonMat({ vertexColors: true, side: THREE.DoubleSide });
+  // 넝쿨 두 겹(토막마다 한 덩어리) + 입체 장미 (토막마다 InstancedMesh)
+  const roseMat = toonMat({ vertexColors: true, side: THREE.DoubleSide });
+  const vineMat = typeof document !== 'undefined' ? toonMat({ map: garlandTexture(), alphaTest: 0.5, side: THREE.DoubleSide }) : null;
   world.treeMeshes ||= [];
   for (let c0 = 0; c0 < arches.length; c0 += TUNNEL_CHUNK) {
-    const part = arches.slice(c0, c0 + TUNNEL_CHUNK), clumps = part.flatMap(archClumps);
+    const part = arches.slice(c0, c0 + TUNNEL_CHUNK), out = [];
     const cx = part.reduce((a, p) => a + p.x, 0) / part.length, cz = part.reduce((a, p) => a + p.z, 0) / part.length;
-    const vine = new THREE.InstancedMesh(S.vine, mat, clumps.length), rose = new THREE.InstancedMesh(S.roseLite, mat, clumps.length * VINE_BLOOMS);
-    clumps.forEach((k, i) => {
-      const r = 0.2 + hash(k.x, k.z, 50) * 0.04;
-      vine.setMatrixAt(i, m4.compose(_v.set(k.x, k.y - 0.85 * r, k.z), _q.setFromAxisAngle(UP, k.x * 3 + k.z), sc.setScalar(r)));
-      vine.setColorAt(i, _c.setScalar(0.92 + hash(k.x, k.z, 51) * 0.14));
-      const n = new V(k.nx, k.ny, k.nz).normalize(), t1 = new V().crossVectors(n, UP); if (t1.lengthSq() < 0.01) t1.set(1, 0, 0); t1.normalize();
-      const t2 = new V().crossVectors(n, t1);
-      for (let b = 0; b < VINE_BLOOMS; b++) {
-        const ang = b * Math.PI + hash(k.x, k.z, 52) * 3, off = n.clone().multiplyScalar(r * 0.75).addScaledVector(t1, Math.cos(ang) * r * 0.6).addScaledVector(t2, Math.sin(ang) * r * 0.6);
-        _q.setFromUnitVectors(UP, n.clone().add(off.clone().normalize()).normalize());
-        rose.setMatrixAt(i * VINE_BLOOMS + b, m4.compose(new V(k.x, k.y, k.z).add(off), _q, sc.setScalar(0.09 + hash(k.x, k.z, 53 + b) * 0.02)));
-        rose.setColorAt(i * VINE_BLOOMS + b, _c.set(roseColor(hash(k.x, k.z, 54 + b), hash(k.x, k.z, 56 + b))));
+    const rose = new THREE.InstancedMesh(S.roseLite, roseMat, part.length * ARCH_ROSES);
+    part.forEach((a, ai) => {
+      const curve = archCurve(a), len = curve.getLength();
+      if (vineMat) for (const [r, rep, shift] of VINE_LAYERS) {
+        const g = new THREE.TubeGeometry(curve, VINE_SEG[0], r, VINE_SEG[1], false), uv = g.attributes.uv, o = hash(a.x, a.z, 80 + r * 10);
+        const ur = (len * VINE_PX) / 512, vr = Math.max(1, Math.round((2 * Math.PI * r * VINE_PX) / 128)); // 길이·둘레 모두 1칸 = VINE_PX 픽셀 (늘어나 줄무늬가 되지 않게 · 둘레는 이어 붙게 정수 번)
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ur * rep + o + shift, uv.getY(i) * vr + shift); // 아치마다 그림 자리를 밀어 다르게
+        out.push(g);
+      }
+      for (let b = 0; b < ARCH_ROSES; b++) { // 넝쿨 겉에 입체 장미 (기둥 중간부터 꼭대기까지 고르게)
+        const u = 0.12 + ((b + hash(a.x, a.z, 90 + b) * 0.8) / ARCH_ROSES) * 0.76, p = curve.getPointAt(u), t = curve.getTangentAt(u);
+        const side = new V(-a.tz, 0, a.tx), out2 = new V().crossVectors(t, side).normalize(); if (out2.y < 0 && Math.abs(t.y) < 0.9) out2.negate(); // 아치 바깥쪽
+        const n = (Math.abs(t.y) > 0.9 ? side.clone().multiplyScalar(p.clone().sub(new V(a.x, p.y, a.z)).dot(side) > 0 ? 1 : -1) : out2).add(new V(a.tx, 0, a.tz).multiplyScalar((hash(a.x, a.z, 95 + b) - 0.5) * 1.2)).normalize();
+        _q.setFromUnitVectors(UP, n);
+        rose.setMatrixAt(ai * ARCH_ROSES + b, m4.compose(p.clone().addScaledVector(n, 0.17), _q, sc.setScalar(0.085 + hash(a.x, a.z, 97 + b) * 0.025)));
+        rose.setColorAt(ai * ARCH_ROSES + b, _c.set(roseColor(hash(a.x, a.z, 98 + b), hash(a.x, a.z, 99 + b))));
       }
     });
-    for (const im of [vine, rose]) {
+    const meshes = [rose];
+    if (out.length) meshes.push(new THREE.Mesh(mergeGeometries(out), vineMat));
+    for (const im of meshes) {
       im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true;
       im.userData.c = [cx, cz]; im.userData.far = 80; im.userData.shadowSet = true;
       world.scene.add(im); world.treeMeshes.push(im);

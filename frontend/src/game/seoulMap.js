@@ -10,6 +10,7 @@ import { LANDMARK_SITES, BUILDING_SCALE } from '../data/landmarkSites.js';
 import { paintFarmIsland } from './farmIsland.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
 import { roseTunnelPlan, onRoseTunnel } from './roseTunnelPlan.js';
+const ROSE_TUNNEL_CLEAR = 1.0; // 장미터널·둘레 돌길 둘레로 나무·길가 소품을 비우는 폭 (칸)
 
 export { NX, NZ, GU, HX, HZ, T, WK, ZN, EX, RC, geo, W, WXZ, WORLD_SCALE };
 // 맵 배율: 맵(칸·건물·나무)은 그대로 두고 섬 위의 사람·차·카메라를 1/MAP_SCALE 로 줄여서
@@ -235,7 +236,7 @@ export class SeoulMap {
     const plan = (this.roseTunnel = roseTunnelPlan(roads, LANDMARKS.filter((l) => !l.inRiver && !l.island), [L.x + L.door[0], L.z + L.door[1]]));
     const pts = [...plan.spine, ...plan.spur].map((p) => [p.x, p.z]).concat(...(plan.walks || []).map((w) => w.pts)), xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
     this.each(Math.min(...xs) - 2, Math.max(...xs) + 2, Math.min(...zs) - 2, Math.max(...zs) + 2, (k, x, z) => {
-      if (this.tile[k] === T.GRASS && !this.roadClass[k] && this.zone[k] === ZN.NONE && onRoseTunnel(plan, x, z)) this.zone[k] = ZN.LANDMARK;
+      if (this.tile[k] === T.GRASS && !this.roadClass[k] && this.zone[k] === ZN.NONE && onRoseTunnel(plan, x, z, ROSE_TUNNEL_CLEAR)) this.zone[k] = ZN.LANDMARK; // 둘레 여유까지 (나무 그늘이 터널·돌길을 덮지 않게)
     });
   }
 
