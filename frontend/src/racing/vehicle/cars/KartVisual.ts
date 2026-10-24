@@ -8,7 +8,10 @@ import { PrimitiveCarVisual } from '../VehicleVisual';
  * 상자 · 원통 조각으로 만든 간단한 외형 (차 좌표: +X 오른쪽, +Y 위, -Z 앞).
  */
 export class KartVisual extends PrimitiveCarVisual {
-  constructor(config: VehicleConfig, spec: CarSpec, color = spec.color, accent = spec.accent ?? 0x1c1c1c) {
+  /** 내 캐릭터가 앉는 자리 (차 좌표, 엉덩이 높이). `withDriver` 가 false 일 때 RacingSession 이 씀. */
+  readonly seatPoint: THREE.Vector3;
+
+  constructor(config: VehicleConfig, spec: CarSpec, color = spec.color, accent = spec.accent ?? 0x1c1c1c, withDriver = true) {
     super(config, { width: 0.2, segments: 20, tyreColor: 0x121212, rimColor: 0xc9ced4, rimRatio: 0.6, spokes: 5 });
     const [L, W, , WB] = spec.dims;
     const paint = this.paint(color, 0.3, 0.35);
@@ -47,6 +50,8 @@ export class KartVisual extends PrimitiveCarVisual {
     const wheel = this.part(new THREE.TorusGeometry(0.13, 0.018, 8, 20), seat, 0, floor + 0.34, seatZ - 0.3);
     wheel.rotation.x = -1.1;
 
+    this.seatPoint = new THREE.Vector3(0, floor + 0.09, seatZ + 0.02);
+    if (!withDriver) return;
     // Driver: legs forward, torso, arms, helmet.
     this.box(0.3, 0.12, 0.5, suit, 0, floor + 0.13, seatZ - 0.36);
     this.box(0.36, 0.42, 0.24, suit, 0, floor + 0.34, seatZ + 0.06);
