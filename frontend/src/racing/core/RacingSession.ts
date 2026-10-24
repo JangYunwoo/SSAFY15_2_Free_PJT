@@ -25,6 +25,7 @@ import { customCar, findCar, opponentsFor, type CarDefinition } from '../vehicle
 import type { Livery } from '../vehicle/cars/Livery';
 import type { Stats } from '../stats';
 import { liveryFor } from '../vehicle/cars/F1Livery';
+import { seatDriver } from './seat';
 import { F1_MODEL_CREDIT, f1ModelReady, GltfF1Visual, loadF1Model } from '../vehicle/cars/GltfF1Visual';
 import { Vehicle } from '../vehicle/Vehicle';
 import { Environment } from '../world/Environment';
@@ -781,9 +782,4 @@ export async function seatedAvatar(look: unknown, height: number): Promise<THREE
   }
 }
 
-/** 앉은 캐릭터를 차 자리(seatPoint)에. 자리가 없는 차면 안 붙인다. */
-export function seatDriver(visual: { root: THREE.Object3D; seatPoint?: THREE.Vector3 }, avatar: THREE.Object3D): void {
-  if (!visual.seatPoint) return;
-  avatar.position.copy(visual.seatPoint);
-  visual.root.add(avatar);
-}
+export { seatDriver };
