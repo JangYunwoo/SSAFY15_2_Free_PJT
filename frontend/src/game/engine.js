@@ -66,7 +66,9 @@ import { preloadRealCars } from './realCars.js';
 import { chassisFor, mountBody } from '../vehicle/drawing3d/chassis.js';
 import { disposeModel } from '../vehicle/drawing3d/generate.js';
 import { applyVehicleModel } from '../api/vehicleModelApi.js';
-import { activeDrawnVehicle, clearDrawnSelection, selectDrawnVehicle, updateDrawnVehicle } from '../api/drawnVehicleApi.js';
+import { activeDrawnVehicle, clearDrawnSelection, getDrawnVehicle, selectDrawnVehicle, updateDrawnVehicle } from '../api/drawnVehicleApi.js';
+import { LookBook, lookName, bodyKey, lookError } from './npcLooks.js';
+import { NpcBodies, characterBody } from './npcLookBody.js';
 import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
 import { STARTER as STARTER_MODEL } from './vehicleModels.js';
 import { RoadRaces } from './roadRaceSession.js';
@@ -162,8 +164,47 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!r) continue;
       llmNpcs.set(code, r);
       npcTalks[code] = new NpcTalk(r.def, { member: npcMember, onBond: (c, stage) => npcMutter.setBond(c, stage) });
+      applyNpcLook(code);
     }
   }
+  // 🎨 내 화면에서만 주민 꾸미기 (설계 14-3): 몸(내 앞모습 캐릭터 탈것) · 별명. 섬에 알리지 않음 — 이 화면의 주민(같이 다니는 분신 포함)만 바뀜
+  //  별명은 화면 글자만 (말 걸기 안내 · 대화창 제목 · 수첩). 주민 대사 · 노트 · 목소리 · LLM 은 원래 이름
+  const npcLookBook = new LookBook({ api: npcApi, member: npcMember });
+  const npcBodies = new NpcBodies({ load: (id) => getDrawnVehicle(id) });
+  const npcNick = (code) => npcLookBook.nick(code);
+  const npcShown = (code, name) => npcNick(code) || name; // 짧은 이름 (대화창 제목 · 안내 문장)
+  function applyNpcLook(code) {
+    const r = llmNpcs.get(code);
+    if (!r) return;
+    const full = lookName(r.def.name, npcNick(code));
+    r.it.label = `${full}에게 말 걸기`;
+    const post = r.npc.post;
+    if (post) post.label = `${full}에게 말 걸기 · ${post.title}`;
+    void applyNpcBody(r, npcLookBook.get(code));
+  }
+  // 몸 바꾸기: 새 몸을 다 받은 뒤 바꾸고 옛 몸 자원을 놓음 (빨리 여러 번 바꿔도 마지막 것만)
+  async function applyNpcBody(r, look) {
+    const key = bodyKey(look);
+    if (r.bodyWant === key) return;
+    r.bodyWant = key;
+    if (!key) { swapNpcBody(r, null, null); return; }
+    let model;
+    try { model = await npcBodies.acquire(key, look.vehicleId); }
+    catch (e) { console.warn('주민 꾸미기 몸을 못 불러옴', e?.code || e); if (r.bodyWant === key) { r.bodyWant = null; swapNpcBody(r, null, null); } return; }
+    if (r.bodyWant !== key) { npcBodies.release(key); return; }
+    swapNpcBody(r, key, characterBody(model));
+  }
+  function swapNpcBody(r, key, group) {
+    r.npc.setLookBody(group);
+    const old = r.bodyHeld;
+    r.bodyHeld = key;
+    if (old) npcBodies.release(old);
+  }
+  async function refreshNpcLooks() {
+    try { for (const code of await npcLookBook.refresh()) applyNpcLook(code); }
+    catch (e) { console.warn('주민 꾸미기를 못 불러옴', e?.code || e); }
+  }
+  function clearNpcLooks() { for (const code of npcLookBook.clear()) applyNpcLook(code); }
   // 말로 대화 (🎤 녹음 → 글 → 대답 → 목소리). 마이크는 🎤 를 누를 때만 열림
   const npcMic = new NpcMic({ onTimeout: () => api.npcMic() }), npcSpeaker = new NpcSpeaker();
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 벨 잔액
@@ -380,7 +421,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         if (m.hold !== undefined) n.npc.walker.hold(m.hold ? (m.hold - serverNow()) / 1000 : 0, { by: m.by || null, wake: !!m.wake });
         if (m.say && (m.from !== net.me || m.promise)) others.npcSay(m.code, `${m.by ? `(${m.by}에게) ` : ''}${m.say}`, () => ({ x: n.npc.x, y: 0, z: n.npc.z }));
         // 약속 시각 (설계 14-2 9단계, 내 화면에만): 분신이 내 옆에 나타나 먼저 말 걸고 같이 감
-        if (m.promise && m.say) { sfx.talk(); toast(`🤙 ${n.def.name}: ${m.say}`); }
+        if (m.promise && m.say) { sfx.talk(); toast(`🤙 ${npcShown(m.code, n.def.name)}: ${m.say}`); }
       },
       lotto: (m) => {
         if (!Array.isArray(m.numbers)) return;
@@ -665,6 +706,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       return;
     }
     if (ui.get().phone) return; // 폰 창이 Esc·P 를 받음 (섬에서 걷지 않게)
+    if (ui.get().npcLook) return; // 주민 꾸미기 창이 Esc 를 받음 (설계 14-3)
     if (ui.get().photo) {
       // 사진 모드: 걷기·시점은 그대로, Space 찰칵 · Esc·P 그만
       if (['Escape', 'KeyP'].includes(e.code) && !e.repeat) { e.preventDefault(); api.closePhoto(); return; }
@@ -810,7 +852,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!dialog) { ui.set({ dialog: null }); return; }
     const line = dialog.lines[dialog.i];
     const last = dialog.i === dialog.lines.length - 1 && dialog.shown >= line.length;
-    ui.set({ dialog: { name: dialog.name, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choices || dialog.choice?.choices, keys: dialog.keys || null, npc: npcButtons(dialog, last),
+    ui.set({ dialog: { name: dialog.name, sub: dialog.sub || '', look: dialog.lookCode || null, tag: dialog.tag, text: line.slice(0, Math.floor(dialog.shown)), ask: !!dialog.choice && last, pick: dialog.pick, choices: dialog.choices || dialog.choice?.choices, keys: dialog.keys || null, npc: npcButtons(dialog, last),
       talk: !!dialog.talk && (last || dialog.thinking), thinking: !!dialog.thinking, heard: dialog.heard || '',
       listening: !!dialog.listening, mic: !!dialog.talk && micSupported() && save.member && save.authenticated, voice: voiceOn(),
       npcMode: dialog.talk?.mode || null, ai: !!dialog.talk,
@@ -839,6 +881,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   function openDialog(it) {
     dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after, talk: npcTalks[it.llm] || null };
+    // 내 화면 주민 별명 (설계 14-3): 제목은 별명 + 작은 원래 이름 (말 걸기 창 · 주민이 된 미니 놀이 주인의 입구 창)
+    const lookCode = it.llm || (it.kind === 'minigame' && it.resident) || null;
+    if (lookCode && npcNick(lookCode) && dialog.name === llmNpcs.get(lookCode)?.def.name) { dialog.sub = dialog.name; dialog.name = npcNick(lookCode); }
+    dialog.lookCode = it.llm || null;
     dialog.baseName = dialog.name;
     if (it.kind === 'minigame' && it.resident && llmNpcs.has(it.resident)) { dialog.choices = HOST_CHOICES; dialog.keys = HOST_KEYS; } // 주민이 된 미니 놀이 주인 (8단계)
     const opened = dialog;
@@ -870,7 +916,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     setTimeout(() => {
       if (dialog === d) closeDialog();
       if (mode !== 'world' || racing) { void play.on({ kind: 'quit' }); return; }
-      enterRacing({ game: 'racing', ret: [player.position.x, player.position.z] }, { name: def.name, color: def.tag, onEvent: (e) => play.on(e) });
+      enterRacing({ game: 'racing', ret: [player.position.x, player.position.z] }, { name: npcShown(def.code, def.name), color: def.tag, onEvent: (e) => play.on(e) });
     }, PLAY_ENTER_MS);
   }
   function showNpcReply(d, r) {
@@ -2466,21 +2512,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 시작 화면 · 주민 만들기
     async adoptAccount(me) {
       marketAppearance.clear();
-      dropDrawn(); clearLocalModel(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능을 내려놓음
+      dropDrawn(); clearLocalModel(); clearNpcLooks(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능 · 주민 꾸미기를 내려놓음
       quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset();
       housing.reset(); clearPropertyBuildings(); ui.set({ home: null });
       await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
       voice.setMutedList(prefs.get(VOICE_MUTED));
-      ui.set({ authExpired: false, quest: null, bag: null, questLog: null, npcBook: null, result: null, ranking: null });
+      ui.set({ authExpired: false, quest: null, bag: null, questLog: null, npcBook: null, npcLook: null, result: null, ranking: null });
       market.refresh(api.me()); // 내 작품 · 산 작품 표시가 회원마다 다름
       void refreshPropertyBuildings();
     },
     endSession() {
       marketAppearance.clear();
-      dropDrawn(); clearLocalModel(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능을 내려놓음
+      dropDrawn(); clearLocalModel(); clearNpcLooks(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능 · 주민 꾸미기를 내려놓음
       quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset(); save.guest(); housing.reset(); ui.set({ home: null });
       voice.setMutedList([]);
-      makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, npcBook: null, authExpired: false });
+      makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, npcBook: null, npcLook: null, authExpired: false });
       market.refresh(null); clearPropertyBuildings();
     },
     saved: () => (S.name && (!save.member || save.configured) ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
@@ -2517,6 +2563,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       story.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       transition(() => { setMode('world'); placeAtLastPos(); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 다시 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); });
       equipMyCar();
+      void refreshNpcLooks();
       // 집 안에서 창을 닫았으면 그 집 안에서 이어감 (나가면 들어가기 전 자리로)
       if (save.member && save.authenticated) {
         const here = await housing.presence();
@@ -2535,6 +2582,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       story.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       transition(() => { setMode('world'); resetView(); snapCamera(); setTimeout(() => toast(`${S.name}, 서울섬에 온 걸 환영해요!${save.member ? '' : GUEST_NOTE}`), 500); });
       equipMyCar();
+      void refreshNpcLooks();
     },
     interact, choose, closeDialog,
     // LLM NPC 에게 말하기: 대답이 올 때까지 "…" → 대답을 한 글자씩 (목소리가 켜져 있으면 목소리에 맞춰) · 이름표 옆에 감정
@@ -2645,12 +2693,47 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계): J · 폰 [주민]. code: 펼 때 그 주민 카드로
     openNpcNotebook(code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ npcBook: { code }, bag: null, questLog: null }); },
     closeNpcNotebook() { ui.set({ npcBook: null }); canvas.focus({ preventScroll: true }); },
+    // 🎨 내 화면에서만 주민 꾸미기 (설계 14-3): 대화창 🎨 · 수첩 카드 [꾸미기] → 고르기 창 (ui.npcLook = { code })
+    openNpcLook(code) {
+      if (!llmNpcs.has(code) && !LLM_NPCS.some((d) => d.code === code)) { toast('그 주민은 섬에서 아직 안 보여요'); return; }
+      sfx.click(); ui.set({ npcLook: { code } });
+    },
+    closeNpcLook() { ui.set({ npcLook: null }); if (!dialog) canvas.focus({ preventScroll: true }); },
+    // 고르기 창이 보여 줄 것: 원래 이름 · 지금 별명 · 지금 몸 · 회원인지 (손님은 별명만)
+    npcLookOf(code) {
+      const r = llmNpcs.get(code), look = npcLookBook.get(code);
+      return { code, name: r?.def.name || code, tag: r?.def.tag || '#C9A77A', nick: look?.nickname || '', vehicleId: look?.vehicleId || null, member: npcMember() };
+    },
+    // 주민 몸으로 고를 수 있는 내 앞모습 캐릭터 탈것 (회원만) → [{ id, name, revision, thumbUrl, colors }]
+    async npcLookVehicles() { return npcMember() ? (await npcApi.lookVehicles()).items || [] : []; },
+    // 저장 → { ok, message }. 처음 별명이면 주민이 대화창에서 한 번 반응 (대화창이 닫혀 있으면 토스트)
+    async saveNpcLook(code, { vehicleId = null, nickname = '' } = {}) {
+      let r;
+      try { r = await npcLookBook.save(code, { vehicleId, nickname }); }
+      catch (e) { return { ok: false, message: lookError(e) }; }
+      applyNpcLook(code);
+      if (dialog?.lookCode === code) {
+        const name = llmNpcs.get(code)?.def.name || code, nick = npcNick(code);
+        dialog.sub = nick ? name : ''; dialog.baseName = nick || name; dialog.name = dialog.baseName;
+        if (r.reaction && !dialog.thinking) { dialog.heard = ''; showNpcReply(dialog, { speech: r.reaction.speech, emotion: r.reaction.emotion }); return { ok: true }; }
+        pushDialog();
+      }
+      if (r.reaction) { sfx.talk(); toast(`💬 ${npcShown(code, code)}: ${r.reaction.speech}`); }
+      return { ok: true };
+    },
+    async resetNpcLook(code) {
+      try { await npcLookBook.reset(code); }
+      catch (e) { return { ok: false, message: lookError(e) }; }
+      applyNpcLook(code);
+      if (dialog?.lookCode === code) { const name = llmNpcs.get(code)?.def.name || code; dialog.sub = ''; dialog.baseName = name; dialog.name = name; pushDialog(); }
+      return { ok: true };
+    },
     // 수첩 카드의 지금 자리: 섬에 세운 주민(계획표대로 걷는 주민)의 자리 · 동네 이름 · 생김새
     npcNotebookLive() {
       const out = {};
       for (const [code, { def, npc }] of llmNpcs) {
         if (!npc || !Number.isFinite(npc.x)) continue;
-        out[code] = { x: npc.x, z: npc.z, area: world.areaName(npc.x, npc.z) || zoneAt(npc.x, npc.z), look: def?.look || null, name: def?.name };
+        out[code] = { x: npc.x, z: npc.z, area: world.areaName(npc.x, npc.z) || zoneAt(npc.x, npc.z), look: def?.look || null, name: def?.name, nick: npcNick(code) };
       }
       return out;
     },
@@ -2659,7 +2742,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const r = llmNpcs.get(code);
       if (!r?.npc) { toast('그 주민은 섬에서 아직 안 보여요'); return; }
       if (mode !== 'world') { toast('밖으로 나가면 길 안내를 시작할 수 있어요'); return; }
-      const name = r.def?.name || '주민';
+      const name = npcShown(code, r.def?.name || '주민');
       const result = startNavigationTo({ x: r.npc.x, z: r.npc.z, name: `${name} 있는 곳` }, automatic);
       if (result.ok) { ui.set({ npcBook: null }); toast(`${name}에게 ${automatic ? '자동이동' : '길 안내'}를 시작해요`); }
     },
@@ -3351,8 +3434,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!save.member) return;
     if (ui.get().casino?.kind === 'roulette') stopRoulette();
     marketAppearance.clear(); quest.stop(); story.stop(); save.expire(); net.close(); voice.disable(); others.clear(); market.refresh(null);
-    clearPropertyBuildings();
-    ui.set({ authExpired: true, bag: null, questLog: null, npcBook: null, result: null, ranking: null, casino: null });
+    clearPropertyBuildings(); clearNpcLooks();
+    ui.set({ authExpired: true, npcLook: null, bag: null, questLog: null, npcBook: null, result: null, ranking: null, casino: null });
   });
   // 내가 올린 작품의 검수 결과 알림
   const offReviewed = onReviewed((l) => {

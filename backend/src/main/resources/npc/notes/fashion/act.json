@@ -89,5 +89,8 @@
   ], "polish": "never"},
   {"id": "fashion.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
     {"text": "오늘은 목이 좀 잠겨서… 짧게만 얘기하자냥.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "fashion.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 나를 그렇게 부를 거야? 응, 좋아.", "emotion": "happy"}
   ], "polish": "never"}
 ]

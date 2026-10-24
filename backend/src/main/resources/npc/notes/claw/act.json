@@ -83,5 +83,8 @@
   ], "polish": "never"},
   {"id": "claw.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
     {"text": "오늘은 목이 좀 잠겼어. 짧게만 떠들자냥.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "claw.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 나 말하는 거냥? 좋다냥, 앞으로 그렇게 불러 줘!", "emotion": "happy"}
   ], "polish": "never"}
 ]

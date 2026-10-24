@@ -91,5 +91,8 @@
   ], "polish": "never"},
   {"id": "catchball.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
     {"text": "오늘은 생각이 많아서 말이 짧게 나와. 같이 다니는 건 다음에사슴.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "catchball.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 나를 그렇게 부르는 거야? 좋아, 왠지 수비도 더 잘될 것 같아!", "emotion": "happy"}
   ], "polish": "never"}
 ]

@@ -91,5 +91,8 @@
   ], "polish": "never"},
   {"id": "conductor.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
     {"text": "오늘은 목을 아껴야 해서 짧게만 이야기할게요. 나들이는 다음에 해요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "conductor.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 저를 그렇게 불러 주는 거예요? 좋아요, 음악 제목 같아서 마음에 들어요.", "emotion": "happy"}
   ], "polish": "never"}
 ]

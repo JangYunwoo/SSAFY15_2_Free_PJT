@@ -90,5 +90,8 @@
   ], "polish": "never"},
   {"id": "flight.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
     {"text": "오늘은 목이 쉬어 짧게만 말씀드리겠습니다. 동행은 다음 일정으로 잡읍시다.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "flight.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 저를 그렇게 부르시겠다는 겁니까? 좋습니다, 기쁘게 받겠습니다.", "emotion": "happy"}
   ], "polish": "never"}
 ]

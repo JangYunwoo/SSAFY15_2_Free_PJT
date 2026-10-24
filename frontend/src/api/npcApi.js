@@ -80,4 +80,15 @@ export const npcApi = {
 
   // GET /api/v1/npcs/{code}/speech/{speechId}?part=n → audio/wav (방금 받은 대사의 n 번째 문장). 없는 문장 404 SPEECH_PART_NOT_FOUND · TTS 가 없으면 503
   speech: (code, speechId, part) => call('GET', `${npc(code)}/speech/${encodeURIComponent(speechId)}?part=${part}`, null, undefined, 30000, { responseType: 'blob' }),
+
+  // ---- 내 화면에서만 주민 꾸미기 (설계 14-3, 회원만 · 섬에 안 알림) ----
+  // GET /api/v1/npcs/looks → 200 { looks: [{ code, vehicleId, vehicleRevision, nickname }] } (꾸민 주민만)
+  looks: () => call('GET', '/npcs/looks', null, undefined, 10000),
+  // GET /api/v1/npcs/looks/vehicles → 200 { items: [{ id, name, revision, thumbUrl, colors }] } (주민 몸으로 고를 수 있는 내 앞모습 캐릭터 탈것)
+  lookVehicles: () => call('GET', '/npcs/looks/vehicles', null, undefined, 10000),
+  // PUT /api/v1/npcs/{code}/look { vehicleId, nickname } → 200 { look, reaction: { speech, emotion } | null } (처음 별명이면 주민 한마디)
+  //  400 INVALID_NPC_NICKNAME · 400 NPC_LOOK_NOT_CHARACTER · 404 DRAWN_VEHICLE_NOT_FOUND (남의 것 · 지운 것)
+  saveLook: (code, body) => call('PUT', `${npc(code)}/look`, body, undefined, 10000),
+  // DELETE /api/v1/npcs/{code}/look → 204 ([원래대로])
+  resetLook: (code) => call('DELETE', `${npc(code)}/look`, null, undefined, 10000),
 };

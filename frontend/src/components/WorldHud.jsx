@@ -6,6 +6,7 @@ import ElevatorPanel from './ElevatorPanel.jsx';
 import BagPanel from './BagPanel.jsx';
 import QuestLog from './QuestLog.jsx';
 import NpcNotebook from './NpcNotebook.jsx';
+import NpcLookPicker from './NpcLookPicker.jsx';
 import QuestTracker from './QuestTracker.jsx';
 import ShopPanel from './ShopPanel.jsx';
 import PropertyPanel from './PropertyPanel.jsx';
@@ -180,6 +181,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
       <BagPanel engine={engine} />
       <QuestLog engine={engine} />
       <NpcNotebook engine={engine} />
+      <NpcLookPicker engine={engine} />
       <ShopPanel engine={engine} />
       <PropertyPanel engine={engine} inside={inside} />
       <GaragePanel engine={engine} />

@@ -34,7 +34,7 @@ class NpcNotesTest {
     static final Set<String> FIELDS = Set.of("id", "kind", "topic", "says", "keys", "neg", "when", "replies", "memory", "polish", "ex", "reveals");
     static final Set<String> REPLY_FIELDS = Set.of("text", "emotion", "when");
     /** 자리표시 (설계 6-1) */
-    static final Pattern PLACEHOLDER = Pattern.compile("\\{(name|place|game|time|until|npc:[a-z]+)}");
+    static final Pattern PLACEHOLDER = Pattern.compile("\\{(name|place|game|time|until|nick|npc:[a-z]+)}");
     /** 주민마다 꼭 있어야 할 주제 */
     static final List<String> REQUIRED = List.of("fallback", "resting", "bye", "greet", "praise", "thanks", "insult", "sorry", "go_back");
     /** 노트 초안 목표 수 (설계 14장 · 8-4): 김싸피 150 · 나머지는 핵심 80 */
@@ -43,7 +43,7 @@ class NpcNotesTest {
     /** 버튼 수락 · 거절 대사 주제 (설계 10-3, 3단계에 NpcAction.LINES 에서 옮김). 주민 거절 조건의 note 도 있어야 한다 ({@link #actLines}) */
     static final List<String> ACT_TOPICS = List.of("accept.go_walk", "accept.go_ride", "accept.follow", "accept.go_back", "accept.end",
             "accept.play", "refuse.sleepy", "refuse.water", "refuse.play", "refuse.play_no", "refuse.busy", "refuse.together", "button.leave", "refuse.away", "refuse.nowhere", "refuse.here", "resting",
-            "accept.promise", "button.promise", "button.resting");
+            "accept.promise", "button.promise", "button.resting", "button.nickname");
 
     /** 예전 검사와 같은 모양 (NpcEvalTest 가 쓴다) */
     record Forbidden(Map<String, List<String>> block, Map<String, List<String>> record) {

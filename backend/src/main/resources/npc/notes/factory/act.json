@@ -92,5 +92,8 @@
   ], "polish": "never"},
   {"id": "factory.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
     {"text": "오늘은 목이 쉬었다. 짧게 말하자곰.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "factory.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 나를 그렇게 부르겠다고? 나쁘지 않네, 그렇게 불러.", "emotion": "neutral"}
   ], "polish": "never"}
 ]

@@ -92,5 +92,8 @@
   ], "polish": "never"},
   {"id": "fish.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
     {"text": "오늘은 목이 쉬었어. 짧게만 하자첨벙.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "fish.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "‘{nick}’, 나를 그렇게 부른다고? 좋다, 마음에 든다.", "emotion": "happy"}
   ], "polish": "never"}
 ]

@@ -77,5 +77,8 @@
   ], "polish": "never"},
   {"id": "mongsil.button.resting.1", "kind": "button", "topic": "button.resting", "replies": [
     {"text": "오늘은 목이 좀 잠겨서 짧게만 얘기할게요. 나들이는 다음에 해요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.button.nickname.1", "kind": "button", "topic": "button.nickname", "replies": [
+    {"text": "어머, ‘{nick}’ 저를 그렇게 불러 주시게요? 좋지요~ 마음에 쏙 들어요.", "emotion": "happy"}
   ], "polish": "never"}
 ]

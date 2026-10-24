@@ -81,6 +81,29 @@ class WalkingNpc extends Villager {
     this.it = null;
     this.post = null; // 미니 놀이 주인이면 그 입구 (8단계) — 입구 옆에선 입구 말 걸기 창([이야기하기])으로 대화
     this.poseW = 0; this.poseCur = null; this.hip = null;
+    this.lookBody = null; this.lookT = 0; // 내 화면 꾸미기 몸 (설계 14-3, npcLookBody.characterBody)
+  }
+
+  // 내 화면에서만 주민 몸을 내 그린 캐릭터로 (null 이면 원래 몸). 원래 몸은 숨기기만 (관절 · 앉기 계산은 그대로)
+  setLookBody(group) {
+    if (this.lookBody) this.av.root.remove(this.lookBody);
+    this.lookBody = group || null;
+    for (const c of this.av.root.children) c.visible = !group;
+    if (group) this.av.root.add(group);
+  }
+
+  // 팔다리 없는 몸: 걸으면 통통 튀며 좌우로 흔들고, 서 있으면 숨 쉬듯 부풀고, 자거나 졸면 살짝 숙임
+  animateLookBody(dt, t, moving, anim) {
+    const b = this.lookBody, k = 1 - Math.exp(-dt * 10);
+    this.lookT += dt * (moving ? 9 : 2.2);
+    const sway = moving ? Math.sin(this.lookT) * 0.12 : 0;
+    const hop = moving ? Math.abs(Math.sin(this.lookT)) * 0.14 : 0;
+    const nod = anim === 'sleep' || anim === 'doze' ? 0.22 : anim === 'sit' || anim === 'crouch' ? 0.08 : 0;
+    b.position.y += (hop - b.position.y) * k;
+    b.rotation.z += (sway - b.rotation.z) * k;
+    b.rotation.x += (nod - b.rotation.x) * k;
+    const breathe = moving ? 1 : 1 + Math.sin(t * 2.2 + this.ph) * 0.025;
+    b.scale.set(2 - breathe, breathe, 2 - breathe);
   }
 
   // 앉기 · 쪼그려 앉기 · 졸기 · 자기: animate 뒤에 다리 · 고개를 덮어쓰고, 몸을 내릴 높이를 돌려줌
@@ -119,6 +142,7 @@ class WalkingNpc extends Villager {
     const yaw = w.heading ?? (by ? Math.atan2(by.x - w.x, by.z - w.z) : near && (!still || w.held) ? Math.atan2(p.x - w.x, p.z - w.z) : w.mode === 'home' ? this.face : this.av.root.rotation.y);
     const close = p && Math.hypot(p.x - w.x, p.z - w.z) < 3;
     this.av.animate(dt, t + this.ph, { yaw, moving: w.moving, wave: w.waving || (!w.moving && !still && close && Math.sin(t * 0.9 + this.ph) > 0.55), fidget: !w.moving && !still });
+    if (this.lookBody) { this.animateLookBody(dt, t, w.moving, w.moving ? null : anim); this.av.root.position.y = this.gy(w.x, w.z); return; }
     this.av.root.position.y = this.gy(w.x, w.z) - this.applyPose(w.moving ? null : anim, dt);
   }
 }
