@@ -1,6 +1,10 @@
 package com.ssafy.seoulisland.npc;
 
 import java.io.IOException;
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -17,6 +21,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.npc.NpcChatService.ChatReply;
 import com.ssafy.seoulisland.npc.NpcChatService.ChatRequest;
 
@@ -34,6 +39,13 @@ import com.ssafy.seoulisland.npc.NpcChatService.ChatRequest;
 @RequestMapping("/api/v1/npcs")
 public class NpcController {
 
+    /**
+     * 운영 기록: 말 한 번에 한 줄 (설계 13장 '비용'). 모드 · 지연 · 글 자리 · 목소리 자리를 key=value 로 남겨 grep 으로 센다.
+     * <pre>npc.turn npc=rangi mode=llm ms=1830 seat=2/3 wait=0 voice=server voiceSeat=2/2 action=none</pre>
+     * mode: llm(대화 모드) · resting(GPU 없음) · busy(줄) · limited(말 수 제한) · error(그 밖 실패) — 2단계에서 notes(쉬는 모드)가 생긴다
+     */
+    private static final Logger turnLog = LoggerFactory.getLogger("npc.turn");
+
     private final NpcChatService chat;
     private final NpcVoiceService voice;
 
@@ -45,10 +57,44 @@ public class NpcController {
     @PostMapping("/{code}/chat")
     public ResponseEntity<ChatReply> chat(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
             @RequestBody ChatRequest req) {
-        ChatReply reply = chat.chat(me, code, req);
+        long started = System.nanoTime();
+        ChatReply reply;
+        try {
+            reply = chat.chat(me, code, req);
+        } catch (ApiProblem e) {
+            logTurn(code, mode(e.code()), started, null, "none");
+            throw e;
+        } catch (RuntimeException e) {
+            logTurn(code, "error", started, null, "none");
+            throw e;
+        }
         // 붐비거나 목소리가 밀리면 서버 목소리를 안 붙인다 → 화면은 브라우저 목소리로 읽는다
-        String speechId = chat.voiceOk() ? voice.remember(me, code, reply.speech()) : null;
+        boolean serverVoice = chat.voiceOk();
+        String speechId = serverVoice ? voice.remember(me, code, reply.speech()) : null;
+        logTurn(code, "llm", started, serverVoice, reply.action());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId));
+    }
+
+    private static String mode(String problem) {
+        return switch (problem == null ? "" : problem) {
+            case "NPC_RESTING" -> "resting";
+            case "NPC_BUSY" -> "busy";
+            case "RATE_LIMITED" -> "limited";
+            default -> "error";
+        };
+    }
+
+    /** serverVoice: 서버 목소리를 붙였나 (null 이면 대답 없음) */
+    private void logTurn(String code, String mode, long started, Boolean serverVoice, String action) {
+        long ms = (System.nanoTime() - started) / 1_000_000;
+        Map<String, Object> seats = chat.seatStatus();
+        turnLog.info("npc.turn npc={} mode={} ms={} seat={}/{} wait={} voice={} voiceSeat={}/{} action={}", code, mode, ms,
+                seats.get("used"), cap(seats.get("capacity")), seats.get("waiting"),
+                serverVoice == null ? "-" : serverVoice ? "server" : "browser", seats.get("used"), cap(seats.get("voiceCapacity")), action);
+    }
+
+    private static Object cap(Object capacity) {
+        return capacity == null ? "inf" : capacity; // 로컬 Ollama 는 제한 없음
     }
 
     /** 대화창을 닫음 → 대화 자리를 다음 사람에게 (안 불러도 1분 지나면 비워짐) */

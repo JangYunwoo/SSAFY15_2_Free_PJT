@@ -45,6 +45,7 @@ import { createNavigator, nearestWalkable, routeProgress, reachedDestination, wa
 import { createTapTracker, mapTapAction, mapToWorld } from './mapPick.js';
 import { call, onSessionExpired, invalidateSession, sessionVersion, newKey } from '../api/v1.js';
 import { casinoApi } from '../api/casinoApi.js';
+import { gaEvent } from '../lib/ga.js';
 import { rouletteApi } from '../api/rouletteApi.js';
 import { interactionProximity } from './interactionZone.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
@@ -771,6 +772,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   function openDialog(it) {
     dialog = { name: it.name || it.host?.name, tag: it.tag || it.host?.tag || '#C9A77A', lines: it.lines || it.host.lines, i: 0, shown: 0, choice: it.kind === 'minigame' || it.choices ? it : null, pick: 0, after: it.after, talk: npcTalks[it.llm] || null };
     dialog.baseName = dialog.name;
+    dialog.talk?.begin();
     pushDialog();
   }
   function closeDialog() {
@@ -2440,6 +2442,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const place = d.trip.place;
       const name = (world.interactables.find((i) => i.at === place)?.name || '').replace(/ \(.+\)$/, ''); // 어디로 가는지 말에 넣어야 엉뚱한 곳을 말하지 않음
       const to = name ? `${name}까지 ` : '';
+      gaEvent('npc_action', { npc_code: d.talk.def.code, action: how === 'walk' ? 'go_walk' : how === 'ride' ? 'go_ride' : 'talk', place: how === 'talk' ? '' : place }); // 버튼 행동 (1단계에서 늘어남)
       if (how === 'walk') api.npcSay(`좋아, ${to}걸어서 같이 가자`, { place, mode: 'walk' });
       else if (how === 'ride') api.npcSay(`내 차 타고 ${to}같이 가자`, { place, mode: 'ride' });
       else api.npcSay('아니, 다른 얘기 하자');

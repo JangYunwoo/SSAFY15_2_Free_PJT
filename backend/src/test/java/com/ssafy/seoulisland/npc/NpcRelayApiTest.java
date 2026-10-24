@@ -78,7 +78,7 @@ class NpcRelayApiTest {
         // 이 컨텍스트에서는 아직 아무 릴레이도 claim 하지 않았다 (401 테스트는 인증에서 막혀 연결로 치지 않음)
         long started = System.nanoTime();
         Res offline = api.send("POST", "/api/v1/npcs/rangi/chat", say, cookie);
-        assertThat(offline.code()).isEqualTo("NPC_UNAVAILABLE");
+        assertThat(offline.code()).isEqualTo("NPC_RESTING"); // 붙은 GPU 자리가 0 → 쉬는 중 (대화 자리 도입 뒤)
         assertThat(System.nanoTime() - started).isLessThan(TimeUnit.SECONDS.toNanos(3)); // 기다리지 않음
 
         CompletableFuture<HttpResponse<String>> claimed = CompletableFuture.supplyAsync(() -> {

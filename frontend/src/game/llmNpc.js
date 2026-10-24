@@ -1,6 +1,7 @@
 import { npcLook } from './character.js';
 import { Villager } from './npcs.js';
 import { npcApi } from '../api/npcApi.js';
+import { gaEvent } from '../lib/ga.js';
 import { routeTo } from './navigation.js';
 import { WALK_SPEED } from './movementSpeed.js';
 import { ACTOR } from './seoulMap.js';
@@ -95,6 +96,16 @@ export class NpcTalk {
     this.history = []; // { who: 'player' | 'npc', text }
     this.busy = false;
     this.miss = 0;
+    this.turns = 0; // 이번 대화창에서 한 말 수 (GA4 npc_turn · 대화 한 번에 몇 마디)
+  }
+
+  // 대화창을 열 때마다: 말 수를 다시 센다 (지난 대화 줄은 그대로 들고 있음)
+  begin() { this.turns = 0; }
+
+  // GA4 npc_turn: 말 한 번마다. mode llm(대화 모드) · resting(쉼) · busy(줄) · limited(말 수 제한) · fallback(고정 대사)
+  track(mode, action) {
+    this.turns++;
+    gaEvent('npc_turn', { npc_code: this.def.code, mode, turn: this.turns, action: action || 'none' });
   }
 
   // 말 한 마디 → { speech, emotion, action, place, followId, seq } (실패해도 고정 대사로 대답을 돌려줌)
@@ -109,13 +120,15 @@ export class NpcTalk {
       const r = await npcApi.chat(this.def.code, message, this.history.slice(-HISTORY), clock, trip);
       this.history.push({ who: 'player', text: message }, { who: 'npc', text: r.speech });
       this.history = this.history.slice(-HISTORY);
+      this.track('llm', r.action);
       return r;
     } catch (e) {
-      if (e?.code === 'RATE_LIMITED') return { speech: this.def.busy, emotion: 'sad' };
+      if (e?.code === 'RATE_LIMITED') { this.track('limited'); return { speech: this.def.busy, emotion: 'sad' }; }
       // 자리가 꽉 참 → 줄 순서 (다시 말 걸면 순서대로 들어감) · GPU 가 버거워 쉼 → 대화를 맺음
-      if (e?.code === 'NPC_BUSY') return { speech: this.def.queue(e.details?.position ?? 1), emotion: 'neutral' };
-      if (e?.code === 'NPC_RESTING') return { speech: this.def.resting, emotion: 'neutral', action: 'end' };
+      if (e?.code === 'NPC_BUSY') { this.track('busy'); return { speech: this.def.queue(e.details?.position ?? 1), emotion: 'neutral' }; }
+      if (e?.code === 'NPC_RESTING') { this.track('resting', 'end'); return { speech: this.def.resting, emotion: 'neutral', action: 'end' }; }
       if (e?.code !== 'NPC_UNAVAILABLE' && e?.code !== 'NPC_DISABLED') console.warn('NPC 대화 실패', e?.code || e);
+      this.track('fallback');
       return { speech: this.def.fallback[this.miss++ % this.def.fallback.length], emotion: 'neutral' };
     } finally {
       this.busy = false;
