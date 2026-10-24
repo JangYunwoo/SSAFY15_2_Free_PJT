@@ -20,6 +20,7 @@ export const deckHeight = (z0, z1, z) => BRIDGE_H * smooth(0, Math.min(BRIDGE_RA
 
 // 상판: 한강 다리(map.bridgeInfo)마다 기울어진 틀 그대로 · decks [{ name, cx, cz, ux, uz, vx, vz, hw, s0, s1, sA, sB, x0..z1 }]
 //  s = 다리 길이 방향(북 → 남) · a = 옆 방향 · 곡면 구간 s0..s1 (모든 줄이 물 위) 밖은 땅 높이의 진입로
+//  cut: 진입로 끝 { lo(a), hi(a) } (approachCut — 강둑을 따라 비스듬히)
 //  heightAt(k, x, z): 그 칸(한강 다리 칸)에서 걷는 높이 · deckOf: 칸 → 다리 번호 (없으면 -1)
 export const alongOf = (d, x, z) => (x - d.cx) * d.ux + (z - d.cz) * d.uz;
 export const acrossOf = (d, x, z) => (x - d.cx) * d.vx + (z - d.cz) * d.vz;
@@ -28,17 +29,46 @@ export function bridgeDeckSpans(map) {
   const isB = (tx, tz) => tx >= 0 && tz >= 0 && tx < NX && tz < NZ && map.tile[tz * NX + tx] === T.BRIDGE && map.bkind[tz * NX + tx] === 1;
   const onDeck = new Uint8Array(NX * NZ), deckOf = new Int16Array(NX * NZ).fill(-1), decks = [];
   (map.bridgeInfo || []).forEach((b, n) => {
-    const d = { name: b.name, cx: b.cx, cz: b.cz, ux: b.ux, uz: b.uz, vx: b.vx, vz: b.vz, hw: b.hw, s0: b.s0, s1: b.s1, sA: b.sA, sB: b.sB, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 };
+    const d = { name: b.name, cx: b.cx, cz: b.cz, ux: b.ux, uz: b.uz, vx: b.vx, vz: b.vz, hw: b.hw, s0: b.s0, s1: b.s1, sA: b.sA, sB: b.sB, lines: b.lines, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 };
     decks.push(d);
+    const wet = [];
     for (const k of b.tiles) {
       if (map.tile[k] !== T.BRIDGE || map.bkind[k] !== 1) continue;
       deckOf[k] = n;
-      const s = alongOf(d, (k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ);
+      const x = (k % NX) - HX, z = ((k / NX) | 0) - HZ, s = alongOf(d, x + 0.5, z + 0.5);
       if (s >= d.s0 && s <= d.s1) onDeck[k] = 1;
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+        const px = x + (i + 0.5) / 4, pz = z + (j + 0.5) / 4, a = acrossOf(d, px, pz);
+        if (Math.abs(a) <= d.hw) wet.push([alongOf(d, px, pz), a]);
+      }
     }
+    d.cut = approachCut(d, wet); // 진입로 끝 (그리기 · city.js)
   });
   const heightAt = (k, x, z) => { const n = deckOf[k]; if (n < 0) return 0; const d = decks[n]; return deckHeight(d.s0, d.s1, alongOf(d, x, z)); };
   return { onDeck, decks, isB, deckOf, heightAt };
+}
+
+// 진입로 끝: 강둑을 따라 비스듬히 자름 (다리가 강둑에 비스듬하면 sA·sB 네모 끝의 한쪽 모서리가 땅 위로 몇 칸 튀어나옴)
+//  줄마다 강둑 자리(lines 의 sN·sS)를 옆 방향 a 에 대한 직선 하나로 맞추고, 모든 줄의 강둑보다 APPROACH_OUT 칸 바깥으로 민 선
+//  wet: 다리 칸(물 위) 안 점 [s, a] — 진입로 밑 물(바로 앞 지천 등)도 상판이 덮게 선을 그만큼 더 밀어냄
+//  → { lo(a), hi(a) }: 옆 a 에서 그리는 상판의 북·남 끝 (sA..sB 안) · 그 너머 땅은 땅 위 차도가 이어짐
+//    bankN(a)·bankS(a): 그 옆 자리 강둑 띠 [s 작은 쪽, 큰 쪽] (북쪽은 [땅, 강] · 남쪽은 [강, 땅])
+export const APPROACH_OUT = 1.5;
+export function approachCut(d, wet = []) {
+  const L = d.lines || [];
+  if (L.length < 2) return { lo: () => d.sA, hi: () => d.sB, bankN: () => [d.s0, d.s0], bankS: () => [d.s1, d.s1] };
+  const ma = L.reduce((t, l) => t + l.a, 0) / L.length, va = L.reduce((t, l) => t + (l.a - ma) ** 2, 0);
+  const slope = (key) => { const ms = L.reduce((t, l) => t + l[key], 0) / L.length; return L.reduce((t, l) => t + (l.a - ma) * (l[key] - ms), 0) / va; };
+  const kN = slope('sN'), kS = slope('sS');
+  const cN = Math.min(...L.map((l) => l.sN - kN * l.a - APPROACH_OUT), ...wet.map(([s, a]) => s - kN * a - 0.25));
+  const cS = Math.max(...L.map((l) => l.sS - kS * l.a + APPROACH_OUT), ...wet.map(([s, a]) => s - kS * a + 0.25));
+  // 강둑 띠: 맞춘 강둑 선의 가장 땅 쪽 ~ 가운데 (교대 옹벽 자리 · 가장 강 쪽까지 가면 강둑이 들쭉날쭉한 다리에서 옹벽이 물 위로 삐져나옴)
+  const mean = (v) => v.reduce((t, x) => t + x, 0) / v.length;
+  const offN = L.map((l) => l.sN - kN * l.a), offS = L.map((l) => l.sS - kS * l.a);
+  return {
+    lo: (a) => Math.max(d.sA, cN + kN * a), hi: (a) => Math.min(d.sB, cS + kS * a),
+    bankN: (a) => [Math.min(...offN) + kN * a, mean(offN) + kN * a], bankS: (a) => [mean(offS) + kS * a, Math.max(...offS) + kS * a],
+  };
 }
 
 // 교각 줄: 다리마다 { ...상판, water: [w0, w1], rows: [s…] } · 상판 밑 강(한강 물·한강 다리 칸) 구간을 가운데 줄에서 잼 (s = 길이 방향)

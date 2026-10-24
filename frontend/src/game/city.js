@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { T, NX, NZ, HX, HZ, W } from './seoulMap.js';
-import { warpZ } from './mapConst.js';
+import { warpZ, WK } from './mapConst.js';
 import { U, toonMat, soft, rbox, stylize, blobShadow } from './toon.js';
 import { rng } from './rng.js';
 import { LANE_OFFSET, LINE_HW, YELLOW, DASH, GAP } from './roadNetwork.js';
@@ -329,9 +329,9 @@ export function buildTrees(world, map, list) {
 // ---------- 다리 ----------
 // 한강 다리: 물 위로 BRIDGE_H만큼 떠 있고, 양 끝은 비탈 → 수상택시가 다리 밑으로 지나감
 // 벽돌 돌다리: 아스팔트 4차선 + 양옆 돌판 인도 + 벽돌 난간 + 크림색 갓돌 + 벽돌 교각 (폭 6칸, 모양은 하나로)
-// 작은 다리: 나무 판자 다리 (궁궐 근처는 빨간 난간 다리)
+// 작은 다리: 나무 판자 보행 다리 (궁궐 근처는 빨간 난간) · 지천을 건너는 차도는 벽돌 다리
 export { BRIDGE_H, BRIDGE_RAMP } from './bridgePiers.js';
-const APPROACH_UP = 0.02, ABUT_INTO = 0.9; // 진입로를 땅 위로 띄우는 높이 · 교대가 상판 밑으로 들어가는 길이
+const APPROACH_UP = 0.02; // 진입로를 땅 위로 띄우는 높이
 const STONE = '#f1dcbc', STONE_DK = '#e2c6a0', BRICK = '#d9946a', BRICK_DK = '#c47f57';
 const WOOD = '#c99464', WOOD_DK = '#a87448', RED = '#d8423a', RED_DK = '#a8302c';
 const ASPHALT = '#6f737c', LANE_YELLOW = '#f2c14e', LANE_WHITE = '#f6f3ec'; // 땅 위 차도(roadSurface.js)와 같은 색
@@ -361,6 +361,26 @@ export function buildBridges(world, map) {
     deco.box(row.hw * 2 - 0.3, 0.32, 1.1, BRICK_DK, cx, top - 0.16, cz, ry); // 머리 보
     deco.box(row.hw * 2 - 0.1, 0.08, 1.24, STONE, cx, top - 0.36, cz, ry);   // 머리 보 밑 갓돌 띠
   }
+  // 보행 다리가 건너는 방향: 이어진 칸 묶음마다 하나 (물이 x 쪽에 더 많이 닿으면 z 로 건넘 · 같으면 긴 쪽)
+  //  칸마다 따로 정하면 비스듬한 계단꼴 다리에서 판자 방향이 칸마다 뒤섞임
+  const walkOf = new Map();
+  const walkAxis = (k0) => {
+    if (walkOf.has(k0)) return walkOf.get(k0);
+    const ped = (k) => map.tile[k] === T.BRIDGE && map.bkind[k] === 2 && !map.roadClass?.[k], comp = [k0], seen = new Set(comp);
+    let wx = 0, wz = 0;
+    for (let i = 0; i < comp.length; i++) {
+      const q = comp[i], qx = q % NX, qz = (q / NX) | 0;
+      for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const nx = qx + dx, nz = qz + dz; if (nx < 0 || nz < 0 || nx >= NX || nz >= NZ) continue;
+        const n = nz * NX + nx;
+        if (map.tile[n] === T.WATER) { if (dx) wx++; else wz++; } else if (ped(n) && !seen.has(n)) { seen.add(n); comp.push(n); }
+      }
+    }
+    const xs = comp.map((q) => q % NX), zs = comp.map((q) => (q / NX) | 0);
+    const along = wx !== wz ? wx > wz : Math.max(...zs) - Math.min(...zs) >= Math.max(...xs) - Math.min(...xs);
+    for (const q of comp) walkOf.set(q, along);
+    return along;
+  };
   for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
     const k = tz * NX + tx;
     if (map.tile[k] !== T.BRIDGE) continue;
@@ -379,30 +399,39 @@ export function buildBridges(world, map) {
         small.box(along ? 1.02 : 0.22, 0.08, along ? 0.22 : 1.02, STONE, ex, 0.44, ez);
       }
     } else {
-      // 작은 다리: 건너는 방향(물이 없는 쪽)에 수직으로 판자를 깔고, 물 쪽 가장자리에 난간
+      // 보행 다리 (지천·노들섬): 나무 판자 상판 + 물 쪽 가장자리에 받침 보·난간 (궁궐 근처는 빨간 난간)
+      //  판자는 다리 하나(이어진 칸 묶음)가 건너는 방향에 수직 · 난간 기둥은 0.5칸마다 (칸이 바뀌어도 같은 간격)
+      //  땅에 닿는 끝은 돌 받침 + 굵은 끝기둥 · 지천 위는 물속 말뚝 (한강 위 노들섬 보행교는 배가 지나가서 말뚝 없음)
       const water = (dx, dz) => { const nx = tx + dx, nz = tz + dz; return nx >= 0 && nz >= 0 && nx < NX && nz < NZ && map.tile[nz * NX + nx] === T.WATER; };
-      const acrossX = water(-1, 0) || water(1, 0); // 물이 양옆(x)에 있으면 z 방향으로 건너감 → 판자는 x 로 길게
-      const red = RED_NEAR.some(([cx, cz, rr]) => Math.hypot(x - cx, z - cz) < rr);
+      const land = (dx, dz) => { const nx = tx + dx, nz = tz + dz; if (nx < 0 || nz < 0 || nx >= NX || nz >= NZ) return false; const t = map.tile[nz * NX + nx]; return t !== T.WATER && t !== T.BRIDGE; };
+      const alongZ = walkAxis(k), red = RED_NEAR.some(([cx, cz, rr]) => Math.hypot(x - cx, z - cz) < rr);
+      const rail = red ? RED : WOOD_DK, post = red ? RED_DK : WOOD, cap = red ? STONE : WOOD_DK;
       for (let i = 0; i < 4; i++) {
-        const o = -0.375 + i * 0.25, c = red ? (i % 2 ? RED : '#e24c42') : (i + tx + tz) % 3 ? WOOD : '#d6a273';
-        if (acrossX) small.box(1, 0.16, 0.235, c, x, -0.02, z + o); else small.box(0.235, 0.16, 1, c, x + o, -0.02, z);
+        const o = -0.375 + i * 0.25, h = ((tx * 7 + tz * 13 + i * 5) % 5) / 5, c = h < 0.4 ? WOOD : h < 0.8 ? '#d6a273' : '#bf8a5a';
+        if (alongZ) small.box(1, 0.1, 0.22, c, x, -0.01, z + o); else small.box(0.22, 0.1, 1, c, x + o, -0.01, z);
       }
-      for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-        if (!water(dx, dz)) continue;
+      const sides = [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([dx, dz]) => water(dx, dz));
+      for (const [dx, dz] of sides) {
         const ex = x + dx * 0.45, ez = z + dz * 0.45, along = dz !== 0; // 난간이 x 방향으로 놓이면 along
-        if (red) {
-          // 빨간 난간: 기둥 + 위·아래 두 줄 가로대 + 기둥 머리
-          small.box(along ? 1 : 0.07, 0.07, along ? 0.07 : 1, RED, ex, 0.62, ez);
-          small.box(along ? 1 : 0.06, 0.05, along ? 0.06 : 1, RED, ex, 0.34, ez);
-          for (const t of [-0.5, 0]) {
-            const px = along ? x + t + 0.25 : ex, pz = along ? ez : z + t + 0.25;
-            small.box(0.09, 0.62, 0.09, RED_DK, px, 0.31, pz);
-          }
-        } else {
-          // 나무 난간: 낮은 통나무 테두리 + 칸 끝에 둥근 말뚝
-          small.box(along ? 1 : 0.13, 0.15, along ? 0.13 : 1, WOOD_DK, ex, 0.13, ez);
-          small.cyl(0.08, 0.08, 0.42, WOOD, along ? x - 0.42 : ex, 0.15, along ? ez : z - 0.42, 8);
+        const P = (t) => (along ? [x + t, ez] : [ex, z + t]); // 이 가장자리를 따라 t (−0.5 ~ 0.5)
+        small.box(along ? 1 : 0.16, 0.14, along ? 0.16 : 1, WOOD_DK, x + dx * 0.47, -0.12, z + dz * 0.47); // 받침 보
+        small.box(along ? 1.02 : 0.08, 0.07, along ? 0.08 : 1.02, rail, ex, 0.56, ez); // 손잡이
+        small.box(along ? 1 : 0.05, 0.05, along ? 0.05 : 1, rail, ex, 0.3, ez);       // 가운데 가로대
+        for (const t of [-0.25, 0.25]) { const [px, pz] = P(t); small.box(0.08, 0.56, 0.08, post, px, 0.28, pz); }
+        if (map.wk[k] === WK.STREAM && (tx + tz) % 2 === 0) small.cyl(0.07, 0.08, 0.6, WOOD_DK, x + dx * 0.47, -0.45, z + dz * 0.47, 8); // 물속 말뚝
+        // 이 가장자리 양 끝: 땅에 닿으면 굵은 끝기둥 + 머리 · 옆 가장자리도 난간이면 모서리 기둥
+        for (const t of [-0.5, 0.5]) {
+          const [cx, cz] = P(t * 0.9), [ox, oz] = along ? [Math.sign(t), 0] : [0, Math.sign(t)];
+          if (land(ox, oz)) {
+            small.box(0.14, 0.72, 0.14, post, cx, 0.34, cz);
+            small.box(0.2, 0.06, 0.2, cap, cx, 0.73, cz);
+          } else if (water(ox, oz)) small.box(0.08, 0.56, 0.08, post, cx, 0.28, cz);
         }
+      }
+      // 땅에 닿는 끝: 판자 밑 돌 받침 (둑에 걸쳐 놓인 것처럼)
+      for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        if (!land(dx, dz) || (dx !== 0) === alongZ) continue;
+        small.box(dx ? 0.26 : 1.04, 0.22, dx ? 1.04 : 0.26, STONE_DK, x + dx * 0.44, -0.16, z + dz * 0.44);
       }
     }
   }
@@ -415,31 +444,39 @@ export function buildBridges(world, map) {
     // 다리 틀 (bridgePiers.js): a = 옆(−hw 서쪽 ~ +hw) · s = 길이 방향(북 → 남) · W(a, 높이, s) → 세계 좌표 · ry = 상자를 다리 방향으로 돌리는 각
     const W = (a, h, s) => [d.cx + d.vx * a + d.ux * s, h, d.cz + d.vz * a + d.uz * s], ry = Math.atan2(d.ux, d.uz);
     const at = (a, s) => { const p = W(a, 0, s); return [p[0], p[2]]; };
-    // 진입로: 상판 곡면 밖으로 더 뻗은 자리(강둑 너머 sA..sB) — 곡면 단면(차도·인도·난간·차선)을 땅 높이로 그대로 이어 그림
-    //  끝은 네모나게 (땅 위는 APPROACH_UP 만큼 띄워 땅과 안 겹침) · 끝은 인도 끝기둥으로 마무리
-    const sA = d.sA, sB = d.sB, hw = d.hw;
+    // 진입로: 상판 곡면 밖으로 더 뻗은 자리(강둑 너머) — 곡면 단면(차도·인도·난간·차선)을 땅 높이로 그대로 이어 그림
+    //  끝은 강둑을 따라 비스듬히 (d.cut: 옆 a 에서 lo(a)..hi(a) · 강둑에서 조금만 땅 위로) · 땅 위는 APPROACH_UP 만큼 띄워 땅과 안 겹침
+    //  끝은 인도 끝기둥으로 마무리 · 그 너머는 땅 위 차도가 이어짐
+    const hw = d.hw, { lo, hi } = d.cut;
+    const sA = Math.min(lo(-hw), lo(hw)), sB = Math.max(hi(-hw), hi(hw));
     const H = (s) => (s < d.s0 || s > d.s1 ? APPROACH_UP : Math.max(APPROACH_UP, deckHeight(d.s0, d.s1, s)));
-    const N = Math.round((sB - sA) * 4), as = [];
+    // 길이 방향 s 구간 [sa, sb] 를 옆 a0 → a1 로 쓴 면 (높이는 상판 + y0 → y1) · 끝은 옆 자리마다 lo..hi 로 잘림 (비스듬한 끝)
+    const sweep = (a0, y0, a1, y1, sa, sb, color) => {
+      const c = (a, s) => Math.max(lo(a), Math.min(hi(a), s)), p0 = c(a0, sa), q0 = c(a0, sb), p1 = c(a1, sa), q1 = c(a1, sb);
+      if (q0 - p0 < 1e-6 && q1 - p1 < 1e-6) return;
+      quad(W(a0, H(p0) + y0, p0), W(a1, H(p1) + y1, p1), W(a1, H(q1) + y1, q1), W(a0, H(q0) + y0, q0), color);
+    };
+    const N = Math.ceil((sB - sA) * 4), as = [];
     for (let a = -hw; a <= hw + 1e-6; a += 0.5) as.push(a);
     const pl = -hw + 0.16, pr = hw - 0.16; // 난간 가운데
     for (let i = 0; i < N; i++) {
-      const sa = sA + i / 4, sb = sa + 0.25, ha = H(sa), hb = H(sb);
+      const sa = sA + i / 4, sb = sa + 0.25;
       // 상판: 양옆 1칸은 돌판 인도 (가로 0.5 · 세로 0.25, 줄마다 반 칸 엇갈린 색), 가운데는 땅의 차도와 같은 아스팔트
       for (let j = 0; j < as.length - 1; j++) {
         const walk = as[j] < -hw + 1 - 1e-6 || as[j + 1] > hw - 1 + 1e-6;
         soft(walk ? ((i + j + (i % 2 ? 1 : 0)) % 3 ? STONE : STONE_DK) : ASPHALT, c0);
-        quad(W(as[j], ha, sa), W(as[j + 1], ha, sa), W(as[j + 1], hb, sb), W(as[j], hb, sb), c0);
+        sweep(as[j], 0, as[j + 1], 0, sa, sb, c0);
       }
       soft(BRICK_DK, c1);
-      for (const a of [-hw, hw]) quad(W(a, ha, sa), W(a, ha - 0.34, sa), W(a, hb - 0.34, sb), W(a, hb, sb), c1);       // 옆면
-      soft('#b88a63', c1); quad(W(-hw, ha - 0.34, sa), W(hw, ha - 0.34, sa), W(hw, hb - 0.34, sb), W(-hw, hb - 0.34, sb), c1); // 바닥
+      for (const a of [-hw, hw]) sweep(a, 0, a, -0.34, sa, sb, c1);       // 옆면
+      soft('#b88a63', c1); sweep(-hw, -0.34, hw, -0.34, sa, sb, c1); // 바닥
       // 난간: 벽돌 벽 (반 칸마다 색을 번갈아 벽돌 줄) + 크림색 갓돌
       soft(i % 2 ? BRICK : BRICK_DK, c0); soft(STONE, c1);
       for (const pc of [pl, pr]) {
-        for (const a of [pc - 0.1, pc + 0.1]) quad(W(a, ha, sa), W(a, ha + 0.42, sa), W(a, hb + 0.42, sb), W(a, hb, sb), c0);
-        quad(W(pc - 0.14, ha + 0.42, sa), W(pc + 0.14, ha + 0.42, sa), W(pc + 0.14, hb + 0.42, sb), W(pc - 0.14, hb + 0.42, sb), c1);
-        quad(W(pc - 0.14, ha + 0.5, sa), W(pc + 0.14, ha + 0.5, sa), W(pc + 0.14, hb + 0.5, sb), W(pc - 0.14, hb + 0.5, sb), c1);
-        for (const a of [pc - 0.14, pc + 0.14]) quad(W(a, ha + 0.42, sa), W(a, ha + 0.5, sa), W(a, hb + 0.5, sb), W(a, hb + 0.42, sb), c1);
+        for (const a of [pc - 0.1, pc + 0.1]) sweep(a, 0, a, 0.42, sa, sb, c0);
+        sweep(pc - 0.14, 0.42, pc + 0.14, 0.42, sa, sb, c1);
+        sweep(pc - 0.14, 0.5, pc + 0.14, 0.5, sa, sb, c1);
+        for (const a of [pc - 0.14, pc + 0.14]) sweep(a, 0.42, a, 0.5, sa, sb, c1);
       }
     }
     // 차선: 땅 위 차도(roadSurface.js)와 같은 굵기 · 노란 겹실선 + 흰 점선 · 선 띠는 0.25칸 마디로 상판 곡면을 따라가고 점선 끝은 정확한 자리에서 자름
@@ -447,7 +484,7 @@ export function buildBridges(world, map) {
       const up = 0.012;
       const strip = (a0, a1, s0, s1, c) => {
         soft(c, c1);
-        for (let s = s0; s < s1 - 1e-6;) { const sn = Math.min(s1, Math.floor(s * 4 + 1e-6) / 4 + 0.25), ha = H(s) + up, hb = H(sn) + up; quad(W(a0, ha, s), W(a1, ha, s), W(a1, hb, sn), W(a0, hb, sn), c1); s = sn; }
+        for (let s = s0; s < s1 - 1e-6;) { const sn = Math.min(s1, Math.floor(s * 4 + 1e-6) / 4 + 0.25); sweep(a0, up, a1, up, s, sn, c1); s = sn; }
       };
       for (const sg of [-1, 1]) strip(sg * YELLOW[0], sg * YELLOW[1], sA, sB, LANE_YELLOW);
       const P = DASH + GAP;
@@ -468,18 +505,22 @@ export function buildBridges(world, map) {
       }
     }
     // 진입로 끝: 인도·난간 끝에 끝기둥 (땅 위 차도엔 인도가 없어서 인도는 여기서 끝남) — 조금 굵은 벽돌 기둥 + 갓돌 + 등
-    for (const s of [sA + 0.18, sB - 0.18]) for (const pc of [pl, pr]) {
+    for (const pc of [pl, pr]) for (const s of [lo(pc) + 0.18, hi(pc) - 0.18]) {
       const [x, z] = at(pc, s);
       deco.box(0.4, 0.78, 0.4, BRICK_DK, x, APPROACH_UP + 0.39, z, ry);
       deco.box(0.48, 0.1, 0.48, STONE, x, APPROACH_UP + 0.83, z, ry);
       deco.sphere(0.13, '#ffe7a8', x, APPROACH_UP + 1.0, z); world.glowSpots?.push([x, APPROACH_UP + 1.0, z, 1.8, '#ffb867', [x, z]]);
     }
-    // 교대: 상판 끝마다 강가에서 물속까지 돌 옹벽 (상판보다 조금 넓게) → 상판 밑 틈·둑 흙 단면·떠 있는 진입로가 안 보임
-    //  상판 밑면(높이 - 0.34)이 물 높이에 닿는 곳(끝에서 ABUT_INTO 칸)까지
-    for (const [sa, sb] of [[sA, d.s0 + ABUT_INTO], [d.s1 - ABUT_INTO, sB]]) {
-      const [x, z] = at(0, (sa + sb) / 2), len = sb - sa;
-      deco.box(hw * 2 + 0.3, 1.15, len, STONE_DK, x, -0.62, z, ry);
-      deco.box(hw * 2 + 0.36, 0.1, len + 0.04, STONE, x, -0.06, z, ry); // 물 위로 보이는 갓돌 띠
+    // 교대: 상판 끝마다 강둑을 따라 비스듬히 놓인 돌 옹벽 (상판 밑면 아래 · 상판 폭 그대로) → 상판 밑 둑 흙 단면이 안 보임
+    //  강둑 띠(bankN·bankS)에만 · 예전처럼 다리 방향 네모 상자면 강둑이 비스듬한 쪽에서 돌 덩어리가 물 위로 몇 칸 튀어나옴
+    soft(STONE_DK, c1);
+    for (const [band, out] of [[d.cut.bankN, -1], [d.cut.bankS, 1]]) {
+      const ends = (a) => { const [l, r] = band(a); return out < 0 ? [l - 0.6, r + 0.3] : [l - 0.3, r + 0.6]; }; // 땅 쪽으로 0.6 더 · 물 쪽 0.3
+      const [p0, p1] = ends(-hw), [q0, q1] = ends(hw), top = -0.34 + APPROACH_UP - 0.02, bot = -1.2;
+      const box = (s0a, s1a, s0b, s1b) => [[-hw, s0a], [hw, s0b], [hw, s1b], [-hw, s1a]];
+      const ring = box(p0, p1, q0, q1), Wp = ([a, s], h) => W(a, h, s);
+      quad(Wp(ring[0], top), Wp(ring[1], top), Wp(ring[2], top), Wp(ring[3], top), c1);
+      for (let i = 0; i < 4; i++) { const u = ring[i], v = ring[(i + 1) % 4]; quad(Wp(u, top), Wp(v, top), Wp(v, bot), Wp(u, bot), c1); }
     }
   }
   if (pos.length) {
