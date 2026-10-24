@@ -959,7 +959,7 @@ frontend/src/game/
   - [x] 결과 기억 · 친밀도 — finish: 오늘 한 일 "누군가와 카트 타서 졌음/이겼음"(`NpcScene`) · 세션 닫고 친밀도 `play` +5 (owner + 일행) · 기분 together. quit · 시간 다 됨은 둘 다 없음. 쉬는 모드도 태그 `played: won | lost` 로 오늘 · 인사 노트 변형
 - 끝 기준: 같이 한 판 끝까지 · 이벤트마다 한마디 · 다음에 말 걸면 "아까 노래 잘하더라" (오늘 한 일)
 
-#### 7단계 결과 (2026-10-24, MR !__MR__)
+#### 7단계 결과 (2026-10-24, MR !383)
 
 | 무엇 | 값 (`NpcChatServiceTest.playKart · playQuitAndLlmLine` · `tests/npcPlay.test.js`) |
 |---|---|
