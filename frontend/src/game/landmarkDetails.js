@@ -75,6 +75,55 @@ export function lotteTower({ M, add }) {
   beacon.position.set(0, top + CH + 1.1, 0); add(beacon);
 }
 
+// ── 롯데월드 어드벤처: 실내 놀이공원 (크림색 몸채 · 알록달록 띠 · 지붕 전체를 덮는 둥근 유리 돔 + 흰 갈비뼈) + 남쪽 정문 ──
+//  (x, z) 가운데 · w 동서 폭 · d 남북 깊이 (배율 전) · 돔은 남북으로 길게
+export function lotteAdventure({ M, add }, x, z, w, d) {
+  const H = 1.25, R = w / 2 - 0.15;
+  M.box(w, H, d, '#f6ecd9', x, H / 2, z);
+  for (const [y, c] of [[0.35, '#ff8fb1'], [0.55, '#ffd23f'], [0.75, '#7cc7f0']]) { M.box(w + 0.04, 0.07, d + 0.04, c, x, y, z); }
+  for (const sx of [-1, 1]) windowRow(M, 'x', x + sx * (w / 2 + 0.01), z - d / 2 + 0.3, z + d / 2 - 0.3, 6, 1.0, 0.3, 0.42);
+  M.box(w + 0.1, 0.1, d + 0.1, '#e9dcc4', x, H + 0.05, z);
+  // 유리 돔 (반원통 · 남북 축) + 흰 갈비뼈 + 양 끝 반원 벽
+  const dome = new THREE.CylinderGeometry(R, R, d - 0.3, 20, 1, true, Math.PI / 2, Math.PI).toNonIndexed();
+  M.geom(dome, '#bfe3f2', x, H + 0.1, z, 0, 1, 1, 0.62, Math.PI / 2);
+  const cap = new THREE.CircleGeometry(R, 20, 0, Math.PI).toNonIndexed();
+  for (const sz of [-1, 1]) M.geom(cap, '#d6eef7', x, H + 0.1, z + sz * (d - 0.3) / 2, sz < 0 ? Math.PI : 0, 1, 0.62, 1);
+  for (let i = 0; i <= 6; i++) {
+    const zz = z - (d - 0.3) / 2 + ((d - 0.3) * i) / 6;
+    for (let k = 0; k < 10; k++) {
+      const a0 = (k / 10) * Math.PI, a1 = ((k + 1) / 10) * Math.PI;
+      beam(M, [x + Math.cos(a0) * R, H + 0.1 + Math.sin(a0) * R * 0.62, zz], [x + Math.cos(a1) * R, H + 0.1 + Math.sin(a1) * R * 0.62, zz], 0.07, '#ffffff');
+    }
+  }
+  beam(M, [x, H + 0.1 + R * 0.62, z - (d - 0.3) / 2], [x, H + 0.1 + R * 0.62, z + (d - 0.3) / 2], 0.08, '#ffffff');
+  // 돔 안 열기구 (유리 너머로 보임)
+  for (const [bx, by, bz, c] of [[x - 0.4, H + 0.9, z - 0.6, '#ff6b6b'], [x + 0.45, H + 0.7, z + 0.7, '#ffd23f']]) { M.sphere(0.3, c, bx, by, bz, 1, 1.15, 1); M.box(0.18, 0.14, 0.18, '#a0703a', bx, by - 0.45, bz); }
+  // 남쪽 정문: 성 모양 탑 둘 + 아치 + 이름판
+  const gz = z + d / 2 + 0.05;
+  for (const sx of [-1, 1]) { M.cyl(0.22, 0.24, 1.9, '#fbf6fb', x + sx * 0.75, 0.95, gz, 10); M.geom(cone(0.3, 0.6), sx < 0 ? '#ff9cbf' : '#5b8fe6', x + sx * 0.75, 2.2, gz); M.sphere(0.05, '#f2c94c', x + sx * 0.75, 2.53, gz); }
+  M.box(1.3, 0.3, 0.3, '#fbf6fb', x, 1.55, gz); M.box(0.9, 0.95, 0.08, '#5a4a7a', x, 0.48, gz + 0.02);
+  board(add, 'LOTTE WORLD', 1.5, 0.26, x, 1.85, gz + 0.17, { bg: '#ffe9f1', fg: '#d6336c' });
+}
+
+// ── 자이로드롭: 높은 기둥 + 둥근 의자 고리 (매직아일랜드) ──
+export function gyroDrop(M, x, z, h = 6, y0 = 0.4) {
+  M.cyl(0.13, 0.18, h, '#f4f1ea', x, y0 + h / 2, z, 10);
+  for (let i = 1; i < 6; i++) M.cyl(0.15, 0.15, 0.05, i % 2 ? '#ff6b6b' : '#ffd23f', x, y0 + (h * i) / 6, z, 10);
+  M.cyl(0.55, 0.55, 0.2, '#5b8fe6', x, y0 + h * 0.72, z, 16); // 위로 올라간 의자 고리
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; M.box(0.14, 0.18, 0.14, '#ffd23f', x + Math.cos(a) * 0.5, y0 + h * 0.72 - 0.17, z + Math.sin(a) * 0.5); }
+  M.cyl(0.24, 0.16, 0.3, '#ff6b6b', x, y0 + h + 0.15, z, 10); M.sphere(0.08, '#ffffff', x, y0 + h + 0.38, z);
+}
+
+// ── 러버덕: 석촌호수에 떠 있던 커다란 노란 고무 오리 ──
+export function rubberDuck(M, x, z, s = 1, ry = 0) {
+  const c = Math.cos(ry), sn = Math.sin(ry), P = (lx, lz) => [x + lx * c * s + lz * sn * s, z - lx * sn * s + lz * c * s];
+  const [bx, bz] = P(0, 0); M.sphere(1.0 * s, '#ffd83a', bx, 0.25 * s, bz, 1.25, 0.6, 1.0);
+  const [hx, hz] = P(0, -0.55); M.sphere(0.62 * s, '#ffd83a', hx, 1.05 * s, hz);
+  const [kx, kz] = P(0, -1.12); M.sphere(0.28 * s, '#ff8a1e', kx, 0.95 * s, kz, 1, 0.45, 1.1);
+  for (const e of [-1, 1]) { const [ex, ez] = P(e * 0.3, -1.0); M.sphere(0.09 * s, '#1f1f1f', ex, 1.22 * s, ez); }
+  const [tx, tz] = P(0, 0.95); M.sphere(0.35 * s, '#ffd83a', tx, 0.6 * s, tz, 1, 0.8, 1);
+}
+
 // ── 석촌호수 매직아일랜드: 하얀 성(뾰족 파란·분홍 지붕 · 금빛 꼭지 · 깃발) + 물 위 둥근 섬 + 풍선 묶음 ──
 export function magicCastle({ M }) {
   const WALL = '#fbf6fb', TRIM = '#e7dcef', BLUE = '#5b8fe6', PINK = '#ff9cbf', GOLD = '#f2c94c';

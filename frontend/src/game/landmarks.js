@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { basic, rbox, toonMat } from './toon.js';
 import { Merger, vcMat, lmat } from './city.js';
-import { LANDMARKS, GU, T } from './seoulMap.js';
+import { LANDMARKS, GU, T, SEOKCHON_LAKES, SEOKCHON_WALK, SEOKCHON_ISLAND, seokchonLake } from './seoulMap.js';
 import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
 import { buildRoseGarden, buildRoseTunnel } from './roseGarden.js';
@@ -17,7 +17,7 @@ import { buildJamsilBallpark } from './jamsilBallpark.js';
 import { buildGocheokDome } from './gocheokDome.js';
 import { createBaseball } from './minigames/baseball.js';
 import { hanokHouse } from './hanokHouse.js';
-import { lotteTower, magicCastle, ddpGarden, itaewonStreet, coexComplex, gangnamTower, b63Building, assemblyHall, mokdongApts, gasanTowers } from './landmarkDetails.js';
+import { lotteTower, lotteAdventure, gyroDrop, rubberDuck, magicCastle, ddpGarden, itaewonStreet, coexComplex, gangnamTower, b63Building, assemblyHall, mokdongApts, gasanTowers } from './landmarkDetails.js';
 import { SEBIT_ISLANDS, SEBIT_WALKS, sebitParts, sebitWalkArea, floatingBoatBlocks, onIsland } from './floatingIslands.js';
 import { FOUNTAIN_RAINBOW } from './glowSpots.js';
 
@@ -934,18 +934,51 @@ const B = {
     sign('강남역', '강남역 (강남구)', ['하루 수십만 명이 오가는 강남역 사거리예요.\n강남은 길이 바둑판처럼 반듯해요!'], -1.3, 1.3);
   },
   // ── 송파구: 롯데월드타워 · 석촌호수 · 올림픽공원 ──
-  lotte({ M, col, sign, add }) {
-    lotteTower({ M, add }); // 롯데월드몰 받침 + 가늘어지는 몸통·이음선·열린 왕관 (landmarkDetails.js)
-    col(-2.1, 2.1, -2.1, 2.1);
-    sign('롯데월드타워', '롯데월드타워 (송파구)', ['123층, 555m! 우리나라에서 가장 높은 롯데월드타워예요.\n(이 섬에서도 제일 높아요)', '남쪽 석촌호수엔 놀이공원의 성이 떠 있어요.'], 2.5, 2.0);
+  //  롯데월드 (부지 12×11칸 · 배율 1.5 → 모델 ±4 × ±3.67): 동쪽 롯데월드타워·몰 · 서쪽 롯데월드 어드벤처 유리 돔 · 남쪽 앞마당 (석촌호수와 사이 길)
+  lotte({ M, col, sign, add, tree }) {
+    const tg = new THREE.Group(), TM = new Merger(); tg.position.set(1.85, 0, -1.25); // 타워는 가운데 기준 모델이라 따로 옮겨 그림
+    lotteTower({ M: TM, add: (o) => tg.add(o) });
+    tg.add(TM.build(VC)); add(tg);
+    col(1.85 - 2.1, 1.85 + 2.1, -1.25 - 2.1, -1.25 + 2.1);
+    lotteAdventure({ M, add }, -2.0, -0.95, 3.6, 4.3);
+    col(-3.85, -0.15, -3.15, 1.2); col(-2.95, -1.05, 1.2, 1.45);
+    // 앞마당: 화단 + 벚나무 (정문·남쪽 출입구 앞은 비움)
+    for (const [x, z] of [[-3.6, 2.6], [-0.4, 2.0], [1.0, 2.9], [3.5, 1.8], [3.6, 3.1]]) tree(x, z, 'maple', 0.8);
+    for (const x of [-3.0, 2.6]) { M.box(1.2, 0.18, 0.5, '#c9b28a', x, 0.09, 3.2); M.box(1.1, 0.06, 0.4, '#ff9cbf', x, 0.2, 3.2); }
+    sign('롯데월드', '롯데월드 (송파구)', ['123층, 555m! 우리나라에서 가장 높은 롯데월드타워예요.\n(이 섬에서도 제일 높아요)', '유리 돔 아래는 실내 놀이공원 롯데월드 어드벤처!\n남쪽 석촌호수엔 매직아일랜드 성이 떠 있어요.'], 0, 3.6);
   },
-  seokchon({ M, col, sign, tree, l }) {
-    // 호수 가운데 '매직아일랜드' 성 (landmarkDetails.js)
-    magicCastle({ M });
-    col(-0.6, 0.6, -1.8, 1.8);
-    for (const [x, z] of [[-3.6, -2.4], [-1.8, -2.6], [1.8, -2.6], [3.6, -2.4], [-3.8, 2.4], [3.8, 2.4], [0, 2.6]]) tree(x, z, 'round', 0.8);
-    sign('석촌호수', '석촌호수 (송파구)', ['롯데월드타워 아래 석촌호수예요.\n봄엔 벚꽃, 가을엔 단풍이 예뻐요.'], 1.6, -2.6, Math.PI);
-    void l;
+  //  석촌호수 (부지 18×15칸 · 배율 1.0 = 칸): 물·둘레 산책로 칸은 seoulMap.paintSeokchon · 서호 매직아일랜드(성·자이로드롭) + 나무다리 · 동호 러버덕 · 산책로 밖 벚나무
+  seokchon({ M, col, colC, sign, tree, add, l }) {
+    const [ix, iz] = SEOKCHON_ISLAND;
+    const CM = new Merger(); magicCastle({ M: CM }); const castle = CM.build(VC); castle.scale.setScalar(1.6); castle.position.set(ix, 0, iz - 0.4); add(castle);
+    col(ix - 0.9, ix + 0.9, iz - 3.4, iz + 2.6);
+    gyroDrop(M, ix, iz + 2.2, 7.5);
+    // 매직아일랜드 나무다리 (북쪽 산책로 → 섬)
+    const z0 = iz - 3.2, z1 = -l.hd + 2.4;
+    M.box(1.0, 0.12, z0 - z1, '#b98a5a', ix, 0.32, (z0 + z1) / 2);
+    for (const sx of [-1, 1]) { M.box(0.07, 0.4, z0 - z1, '#8a5f38', ix + sx * 0.5, 0.55, (z0 + z1) / 2); for (let z = z1; z <= z0; z += 0.8) M.box(0.1, 0.5, 0.1, '#8a5f38', ix + sx * 0.5, 0.45, z); }
+    for (const sx of [-1, 1]) col(ix + sx * 0.5 - 0.05, ix + sx * 0.5 + 0.05, z1, z0);
+    rubberDuck(M, SEOKCHON_LAKES[1].x, SEOKCHON_LAKES[1].z + 0.3, 1.5);
+    // 산책로 밖 벚나무 (호수 둘레를 따라 · 가운데 남북 산책로와 출입구 앞은 비움) · 산책로 안쪽 가장자리 벤치
+    for (let a = 0; a < Math.PI * 2; a += 0.3) for (const e of SEOKCHON_LAKES) {
+      const k = SEOKCHON_WALK - 0.08, x = e.x + Math.cos(a) * e.rx * k, z = e.z + Math.sin(a) * e.rz * k; // 산책로 바깥 가장자리 (벚꽃길)
+      if (Math.abs(x) > l.hw - 0.4 || Math.abs(z) > l.hd - 0.4 || Math.abs(x) < 1.8 || seokchonLake(x, z) < k - 0.02) continue;
+      tree(x, z, 'maple', 0.7);
+    }
+    for (const [x, z] of [[-l.hw + 0.7, -l.hd + 0.7], [l.hw - 0.7, -l.hd + 0.7], [-l.hw + 0.7, l.hd - 0.7], [l.hw - 0.7, l.hd - 0.7]]) tree(x, z, 'round', 0.9);
+    for (const e of SEOKCHON_LAKES) for (const a of [0.5, 2.6, 3.7, 5.6]) {
+      const x = e.x + Math.cos(a) * e.rx * 1.1, z = e.z + Math.sin(a) * e.rz * 1.1, ry = Math.atan2(Math.cos(a) * e.rz, Math.sin(a) * e.rx);
+      M.box(0.9, 0.08, 0.3, '#a0703a', x, 0.36, z, ry); M.box(0.9, 0.3, 0.06, '#8a5f38', x - Math.sin(ry) * 0.15, 0.55, z - Math.cos(ry) * 0.15, ry);
+      colC(x, z, 0.4);
+    }
+    // 산책로 가로등 (벤치 사이 · 호수 쪽 가장자리)
+    for (const e of SEOKCHON_LAKES) for (const a of [1.57, 3.14, 4.71, 0]) {
+      const x = e.x + Math.cos(a) * e.rx * 1.05, z = e.z + Math.sin(a) * e.rz * 1.05;
+      if (Math.abs(x) < 1.2) continue;
+      M.cyl(0.05, 0.07, 1.7, '#3f4a52', x, 0.85, z, 6); M.box(0.22, 0.06, 0.22, '#3f4a52', x, 1.72, z); M.sphere(0.12, '#fff3cf', x, 1.84, z);
+      colC(x, z, 0.15);
+    }
+    sign('석촌호수', '석촌호수 (송파구)', ['롯데월드 남쪽 석촌호수예요. 서호·동호를 한 바퀴 도는 산책로가 있어요.\n봄엔 벚꽃, 가을엔 단풍이 예뻐요.', '서호의 매직아일랜드 성은 나무다리로 건너가요.\n동호엔 커다란 러버덕이 둥둥!'], 0, -l.hd + 0.4, Math.PI);
   },
   olympic({ M, col, sign, tree, l }) {
     // 세계평화의 문 (서쪽 입구)

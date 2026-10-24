@@ -82,7 +82,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 성수 스타벅스 커브 DT 를 목동 서쪽 빈 들판으로 · 성수 편집샵을 그 자리(카페거리 북쪽)로 옮기고 도로를 다시 뽑음
   //  · 강변북로·올림픽대로를 옛 강변 전용 띠 위에 2차선으로 (다리 끝 노드로 들어갔다 나옴)
   //  · 가양대교(서쪽 끝) · 천호대교(동쪽 끝) · 강변북로·올림픽대로가 새 다리 끝까지
-  assert.equal(planHash(map.transport), '6b2fe839');
+  //  · 석촌호수·롯데월드를 넓히고 2호선을 호수 남쪽으로 · 송파 주거 단지를 송파구 남쪽 끝으로
+  assert.equal(planHash(map.transport), 'bc0eb170');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {

@@ -125,9 +125,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 길가 장식이 부동산 필지 바닥·출입구 앞도 비움 (종로 201호를 경복궁 남동쪽 큰길가로): 잔디 칸 1971 그대로 · 길가 장식 778 → 765개
   // 강변북로·올림픽대로를 옛 강변 전용 띠 위에 2차선으로: 잔디 칸 1971 → 1967 · 길가 장식 765 → 763개
   // 가양대교 · 천호대교 + 강변도로가 새 다리 끝까지: 잔디 칸 1967 → 1961 · 길가 장식 763 → 743개
-  assert.equal(seeded, 1961);
-  assert.equal(props.length, 743);
-  assert.equal((h >>> 0).toString(16), 'e5815c85');
+  // 석촌호수(18×15칸)·롯데월드(12×11칸)를 넓히고 2호선을 호수 남쪽으로 · 송파 주거 단지를 송파구 남쪽 끝으로: 잔디 칸 1961 → 1945 · 길가 장식 743 → 751개
+  assert.equal(seeded, 1945);
+  assert.equal(props.length, 751);
+  assert.equal((h >>> 0).toString(16), 'db2583cf');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)

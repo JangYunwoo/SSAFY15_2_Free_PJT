@@ -183,6 +183,11 @@ export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차
   const snap = (c, h) => Math.round(c - h) + h;
   for (const L of LANDMARKS) { const p = moved.get(L.id); if (p) { L.x = L.island ? p[0] : snap(p[0], L.hw); L.z = L.island ? p[1] : snap(p[1], L.hd); } } // 물 위 랜드마크(세빛섬)도 칸에 맞춤 (보행 다리·출입구가 칸 가운데)
 }
+// 석촌호수 물 (부지 가운데 기준 칸): 서호·동호 타원 · 1 이하면 물, SEOKCHON_WALK 이하면 둘레 산책로 (seoulMap.paintSeokchon · landmarks.js seokchon 도 같은 모양)
+export const SEOKCHON_LAKES = [{ x: -5, z: 0.1, rx: 3.6, rz: 5.6 }, { x: 5, z: 0.1, rx: 3.6, rz: 5.6 }];
+export const SEOKCHON_WALK = 1.38;
+export const SEOKCHON_ISLAND = [-5, 0.5]; // 서호 매직아일랜드 (성 · 자이로드롭) 가운데 · 북쪽 산책로에서 나무다리로 건너감
+export const seokchonLake = (lx, lz) => Math.min(...SEOKCHON_LAKES.map((e) => Math.hypot((lx - e.x) / e.rx, (lz - e.z) / e.rz)));
 // 북악스카이웨이 길 (x, z) — 북악산 숲 속 고갯길 (팔각정은 잘 보이게 경복궁 동쪽으로 옮김)
 export const SKYWAY = [[-5.6, -23.2], [-4.2, -25.6], [-2.0, -26.2], [-0.8, -27.6], [1.0, -27.5], [5.8, -27.5], [7.2, -28.8], [9.0, -29.2], [10.6, -27.4], [12.6, -26.6], [14.6, -28.0], [16.8, -27.6]].map(WXZ);      // 한강을 양쪽으로 이만큼(칸) 넓힘
 
@@ -376,14 +381,21 @@ export class SeoulMap {
         }
       }
     }
-    // 석촌호수
-    const L = LANDMARKS.find((l) => l.id === 'seokchon');
-    const ls = L.scale || 1; // 랜드마크 크기 배율만큼 호수도
-    this.each(L.x - 4 * ls, L.x + 4 * ls, L.z - 3 * ls, L.z + 3 * ls, (k, x, z) => {
-      const dx = (x - L.x) / (3.4 * ls), dz = (z - L.z) / (1.9 * ls);
-      if (dx * dx + dz * dz <= 1 && Math.abs(x - L.x) > 0.6 * ls) { this.tile[k] = T.WATER; this.wk[k] = WK.STREAM; }
-    });
+    this.paintSeokchon();
     void r;
+  }
+
+  // 석촌호수: 부지(16×12칸)를 꽉 채운 서호·동호 + 둘레 산책로(황토 길) · 두 호수 사이 남북 산책로 (북쪽 출입구 · 롯데월드 쪽)
+  //  서호 매직아일랜드·나무다리 칸은 땅 (걸어서 건너감) · 산책로 밖 네 모서리는 잔디 (벚나무 · landmarks.js seokchon)
+  paintSeokchon() {
+    const L = LANDMARKS.find((l) => l.id === 'seokchon');
+    this.each(L.x - L.hw, L.x + L.hw - 0.01, L.z - L.hd, L.z + L.hd - 0.01, (k, x, z) => {
+      const lx = x - L.x, lz = z - L.z, d = seokchonLake(lx, lz);
+      if (this.tile[k] === T.WATER) return;
+      const [ix, iz] = SEOKCHON_ISLAND, island = ((lx - ix) / 1.3) ** 2 + ((lz - iz) / 3.2) ** 2 <= 1, walkway = Math.abs(lx - ix) < 0.6 && lz < iz;
+      if (d <= 1 && !island && !walkway) { this.tile[k] = T.WATER; this.wk[k] = WK.STREAM; }
+      else if (d <= SEOKCHON_WALK || Math.abs(lx) < 1.2) this.tile[k] = T.PATH;
+    });
   }
 
   paintZones() {
