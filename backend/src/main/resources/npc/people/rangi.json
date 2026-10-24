@@ -1,5 +1,5 @@
 {
-  "_about": "김싸피 성격 숫자 · 기운 곡선 · 하루 시간표 · 버튼 거절 조건 (설계 4-1 · 5-1 · 10-3). 시간은 섬 시계. pick 은 작은 행동 id (npc/activities.json, 4단계 계획표 추첨)",
+  "_about": "김싸피 성격 숫자 · 기운 곡선 · 하루 시간표 · 버튼 거절 조건 · 같이 할 수 있는 놀이 (설계 4-1 · 5-1 · 10-3). 시간은 섬 시계. pick 은 작은 행동 id (npc/activities.json, 4단계 계획표 추첨)",
   "code": "rangi",
   "home": "gwanghwamun.post",
   "mbti": "ISFJ",
@@ -17,6 +17,7 @@
     { "slot": "work",           "from": "09:00", "to": "17:00", "doing": "work",         "mood": 0.0,  "about": "광장에서 길 안내 · 몽실 사장 심부름 하는 중", "pick": ["guide_plaza", "errand_mongsil", "nap_stairs", "watch_arcade"] },
     { "slot": "evening",        "from": "17:00", "to": "24:00", "doing": "watch_lights", "mood": 0.15, "about": "광장 불빛 구경 · 저녁 산책 하는 중",       "pick": ["lights_center", "walk_gyeongbok", "walk_bugak"] }
   ],
+  "play": ["kart", "catchball", "karaoke"],
   "refuse": [
     { "if": { "doing": ["sleep"], "bond_below": "close" }, "note": "refuse.sleepy" },
     { "if": { "place_tag": ["water"] }, "note": "refuse.water", "dislike": true },

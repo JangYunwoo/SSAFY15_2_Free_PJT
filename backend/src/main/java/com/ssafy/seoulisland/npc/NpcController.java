@@ -167,6 +167,19 @@ public class NpcController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId));
     }
 
+    /**
+     * 같이 놀이 한 판의 순간 (설계 12장 훅: start · ahead · behind · finish · quit). 주민 한마디는 놀이 화면에 띄운다 (목소리 없음).
+     * 운영 기록 한 줄: {@code npc.turn npc=rangi mode=play ... action=kart.finish}
+     */
+    @PostMapping("/{code}/play")
+    public ResponseEntity<NpcChatService.PlayReply> play(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
+            @RequestBody NpcChatService.PlayRequest req) {
+        long started = System.nanoTime();
+        NpcChatService.PlayReply reply = chat.play(me, code, req);
+        logTurn(code, "play", started, null, req.game() + "." + req.event());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply);
+    }
+
     /** serverVoice: 서버 목소리를 붙였나 (null 이면 대답 없음) */
     private void logTurn(String code, String mode, long started, Boolean serverVoice, String action) {
         long ms = (System.nanoTime() - started) / 1_000_000;

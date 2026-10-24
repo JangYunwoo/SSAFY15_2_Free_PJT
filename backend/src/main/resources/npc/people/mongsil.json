@@ -1,5 +1,5 @@
 {
-  "_about": "몽실 사장 성격 숫자 · 기운 곡선 · 하루 시간표 · 버튼 거절 조건 (설계 4-1 · 5-1 · 8-2 · 10-3). 시간은 섬 시계. pick 은 작은 행동 id (npc/activities.json, 4단계 계획표 추첨)",
+  "_about": "몽실 사장 성격 숫자 · 기운 곡선 · 하루 시간표 · 버튼 거절 조건 · 같이 할 수 있는 놀이 (설계 4-1 · 5-1 · 8-2 · 10-3). 시간은 섬 시계. pick 은 작은 행동 id (npc/activities.json, 4단계 계획표 추첨)",
   "code": "mongsil",
   "home": "gwanghwamun.realty",
   "mbti": "ESTJ",
@@ -18,6 +18,7 @@
     { "slot": "ledger",    "from": "17:00", "to": "20:00", "doing": "work",  "mood": -0.05, "about": "가게에서 장부 맞추는 중",            "pick": ["ledger", "count_bells"] },
     { "slot": "backroom",  "from": "20:00", "to": "24:00", "doing": "rest",  "mood": 0.1,   "about": "가게 문 닫고 뒷방에서 쉬는 중",       "pick": ["radio_backroom", "knit"] }
   ],
+  "play": ["karaoke"],
   "refuse": [
     { "if": { "doing": ["sleep"], "bond_below": "close" }, "note": "refuse.sleepy" },
     { "if": { "place_tag": ["water"] }, "note": "refuse.water", "dislike": true },

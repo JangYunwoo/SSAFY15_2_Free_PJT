@@ -302,7 +302,7 @@ class NpcChatServiceTest {
     }
 
     @Test
-    @DisplayName("버튼 사전조건: 지도에 없는 곳 · 섬에 없는 사람의 차 · 자는 칸(섬 시계, 서버 계산) · 물가 · 놀이(7단계 전)는 주민다운 말로 거절 · 모르는 행동은 400")
+    @DisplayName("버튼 사전조건: 지도에 없는 곳 · 섬에 없는 사람의 차 · 자는 칸(섬 시계, 서버 계산) · 물가 · 봇 없는 놀이 · 안 하는 놀이는 주민다운 말로 거절 · 모르는 행동은 400")
     void buttonPreconditions() {
         FakeStage stage = new FakeStage();
         FakeMemory memory = new FakeMemory();
@@ -317,9 +317,12 @@ class NpcChatServiceTest {
         memory.now = island(19 * 60);
         NpcChatService.ActReply water = s.act(ME, "rangi", new NpcChatService.ActRequest("play", null, "fish", "12:00"));
         assertThat(water.speech()).contains("물");
-        NpcChatService.ActReply play = s.act(ME, "rangi", new NpcChatService.ActRequest("play", null, "kart", "12:00"));
-        assertThat(play.ok()).isFalse();
-        assertThat(play.speech()).contains("카트");
+        NpcChatService.ActReply play = s.act(ME, "rangi", new NpcChatService.ActRequest("play", null, "karaoke", "12:00"));
+        assertThat(play.ok()).as("봇이 없는 놀이는 주민다운 말로 미룸").isFalse();
+        assertThat(play.speech()).contains("노래방");
+        NpcChatService.ActReply noKart = s.act(ME, "mongsil", new NpcChatService.ActRequest("play", null, "kart", "12:00"));
+        assertThat(noKart.ok()).as("몽실 사장은 카트를 안 함 (people play 목록)").isFalse();
+        assertThat(noKart.speech()).isIn(lines("mongsil", "refuse.play_no").stream().map(t -> t.replace("{game}", "카트")).toList());
         assertThat(stage.told).as("거절은 아무에게도 움직임을 안 보냄").isEmpty();
 
         stage.online = false;
@@ -627,5 +630,70 @@ class NpcChatServiceTest {
         s.chat(ME, "rangi", say("하나"));
         s.chat(ME, "rangi", say("둘"));
         assertThatThrownBy(() -> s.chat(ME, "rangi", say("셋"))).extracting("code").isEqualTo("RATE_LIMITED");
+    }
+
+    @Test
+    @DisplayName("같이 놀기 카트 (7단계): 수락 → 섬 알림 없이 놀이 세션 · 출발 · 앞지르기 · 끝마다 노트 한마디 · 끝나면 오늘 한 일 · 친밀도 +5 · 다음 대화에 꺼냄")
+    void playKart() {
+        FakeStage stage = new FakeStage();
+        FakeMemory memory = new FakeMemory();
+        FakeLlm llm = new FakeLlm(m -> reply("happy", "none", "", "응, 재밌었어"));
+        NpcChatService s = service(llm, true, 40, stage, memory);
+        NpcChatService.ActReply ok = s.act(ME, "rangi", new NpcChatService.ActRequest("play", null, "kart", "12:00"));
+        assertThat(ok.ok()).isTrue();
+        assertThat(ok.action()).isEqualTo("play");
+        assertThat(ok.seq()).as("섬에서는 안 걷는다").isZero();
+        assertThat(ok.speech()).isIn(lines("rangi", "accept.play").stream().map(t -> t.replace("{game}", "카트")).toList());
+        assertThat(stage.told).as("놀이는 누른 사람 화면이 레이싱으로 들어감 — 섬 알림 없음").isEmpty();
+        assertThat(s.companionOf("rangi", ME.playerId()).action()).isEqualTo(NpcAction.PLAY);
+        assertThat(s.act(ME, "rangi", press("go_walk", "namsan")).speech()).as("놀이 중엔 다른 같이 하기 안 됨")
+                .isIn(lines("rangi", "refuse.together"));
+
+        assertThat(s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "start", null)).speech()).isIn(lines("rangi", "play.kart.start"));
+        assertThat(s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "ahead", null)).speech()).isIn(lines("rangi", "play.kart.ahead"));
+        assertThat(s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "behind", null)).speech()).as("엎치락뒤치락 4초 안엔 말없이").isEmpty();
+        memory.now = memory.now.plusSeconds(5);
+        assertThat(s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "behind", null)).speech()).isIn(lines("rangi", "play.kart.behind"));
+        assertThat(llm.calls).as("노트가 있는 순간은 LLM 을 안 부름").isEmpty();
+        assertThat(s.bonds().load(ME.playerId(), "rangi").score()).isZero();
+
+        NpcChatService.PlayReply end = s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "finish", false));
+        assertThat(end.ended()).isTrue();
+        assertThat(end.speech()).isEqualTo("졌다, 너 진짜 빠르네. 다음엔 안 질 거야!");
+        assertThat(s.companionOf("rangi", ME.playerId())).isNull();
+        assertThat(s.bonds().load(ME.playerId(), "rangi").score()).as("같이 놀이 +5").isEqualTo(5);
+        assertThat(s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "finish", false)).speech()).as("한 판에 한 번").isEmpty();
+        assertThat(s.bonds().load(ME.playerId(), "rangi").score()).isEqualTo(5);
+        assertThat(stage.told).as("끝나도 섬 알림 없음 (분신이 없었음)").isEmpty();
+
+        // 다음에 말 걸면: 대화 모드는 상황 줄의 오늘 한 일, 쉬는 모드는 played 변형
+        memory.now = memory.now.plusSeconds(60);
+        s.chat(ME, "rangi", say("오늘 뭐 했어?"));
+        assertThat(llm.calls.getLast().getLast().content()).contains("누군가와 카트 타서 졌음");
+        Map<String, String> tags = new java.util.HashMap<>(s.state().now("rangi").tags());
+        tags.put("played", "lost");
+        NpcNotes.Pick today = NpcNotes.pick("rangi", "오늘 뭐 했어?", NpcIntent.of("오늘 뭐 했어?"), List.of(), tags);
+        assertThat(today.reply().text()).as("쉬는 모드 노트도 오늘 한 놀이를 꺼냄").contains("카트", "졌어");
+    }
+
+    @Test
+    @DisplayName("같이 놀기: 중간에 그만두면 친밀도 · 오늘 한 일 없음 · 노트가 없는 순간은 LLM 한마디 · 모르는 순간은 400")
+    void playQuitAndLlmLine() {
+        FakeStage stage = new FakeStage();
+        FakeMemory memory = new FakeMemory();
+        FakeLlm llm = new FakeLlm(m -> reply("happy", "none", "", "좋아, 한 판 해 보자"));
+        NpcChatService s = service(llm, true, 40, stage, memory);
+        assertThat(s.act(ME, "rangi", new NpcChatService.ActRequest("play", null, "kart", "12:00")).ok()).isTrue();
+        assertThat(s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "quit", null)).ended()).isTrue();
+        assertThat(s.companionOf("rangi", ME.playerId())).isNull();
+        assertThat(s.bonds().load(ME.playerId(), "rangi").score()).isZero();
+        assertThat(s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "start", null)).speech()).as("세션 없으면 말 없음").isEmpty();
+        assertThatThrownBy(() -> s.play(ME, "rangi", new NpcChatService.PlayRequest("kart", "dance", null))).extracting("code")
+                .isEqualTo("INVALID_PLAY_EVENT");
+
+        NpcState.Snapshot st = s.state().now("mongsil");
+        NpcChatService.Said line = s.playLine(ME.playerId(), NpcPersonas.find("mongsil").orElseThrow(), "kart", "start", "주민하나", st, false);
+        assertThat(line.speech()).isEqualTo("좋아, 한 판 해 보자");
+        assertThat(llm.calls.getLast().getLast().content()).contains("카트 하는 중", "출발");
     }
 }

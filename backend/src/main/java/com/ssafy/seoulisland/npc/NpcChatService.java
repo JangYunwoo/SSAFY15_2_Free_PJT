@@ -146,12 +146,22 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     record Said(String speech, String emotion, String memory) {
     }
 
+    /** 봇이 있어 같이 할 수 있는 놀이 (설계 12장 · 17-4: 첫 놀이는 카트 = 레이싱 센터 AI). 나머지 놀이는 주민다운 말로 미룬다 */
+    static final Set<String> PLAYABLE = Set.of("kart");
+    /** 같이 놀이 한 판의 세션 시간 (카트 2랩은 몇 분 — 화면이 끝/그만을 못 보내도 이 뒤엔 닫힘, 친밀도 없음) */
+    static final Duration PLAY_FOR = Duration.ofMinutes(10);
+    /** 놀이 이벤트 (설계 12장 훅): start 출발 · ahead 주민이 앞질러 선두 · behind 플레이어가 앞지름 · finish 끝 (won) · quit 중간에 그만둠 */
+    static final List<String> PLAY_EVENTS = List.of("start", "ahead", "behind", "finish", "quit");
+    /** 앞지르기 한마디 사이 최소 간격 (서로 몇 번 엎치락뒤치락해도 말이 쏟아지지 않게) */
+    static final Duration PLAY_GAP = Duration.ofSeconds(4);
     /** 동행이 이어진다고 보는 시간 (npcWalker.js: 걷기 · 머묾 최대 3분 + 돌아오기 · 차 5분 · 따라가기 60초) */
     static final Duration WALK_FOR = Duration.ofMinutes(5), FOLLOW_FOR = Duration.ofSeconds(70);
     /** 같이 걷던 일행으로 보는 거리 (세션을 열 때 owner 옆 이 안에 있던 회원, npcWalker STAY_NEAR 와 같음) */
     static final double PARTY_RADIUS = 6;
     /** 세션이 끝난 까닭 (설계 10-4): back [그래, 가 봐] · timeout 행동 시간이 다 됨 · left owner 가 섬을 나감 */
-    static final String BACK = "back", TIMEOUT = "timeout", LEFT = "left";
+    static final String BACK = "back", TIMEOUT = "timeout", LEFT = "left", FINISH = "finish", QUIT = "quit";
+    /** 놀이 세션 번호 → 마지막 앞지르기 한마디 시각 (간격) */
+    private final Map<Long, Instant> playEvents = new ConcurrentHashMap<>();
 
     static final int MAX_FACT = 40;
     static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
@@ -266,6 +276,10 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         String bond = bond(me.playerId(), npcCode, kinds, now.day());
         now = now.with("bond", bond);
+        String played = scene.playedToday(npcCode, clock.instant());
+        if (played != null) {
+            now = now.with("played", played); // 쉬는 모드 노트 "아까 카트 탔어" (대화 모드는 상황 줄의 오늘 한 일)
+        }
         if (!talkMode(me)) {
             return rest(me, npcCode, player, message, intent, now).withBond(bond);
         }
@@ -611,7 +625,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
      *   <li>주민다운 거절 조건은 데이터 ({@code people/{code}.json} 의 refuse, {@link NpcState#refuse}): 자는 칸 · 물가 · 먼 길 · 기분 · 일 칸 확률 …
      *       싫은 걸 시킨 거절이면 주민 기분이 조금 가라앉는다 (설계 4-3)</li>
      *   <li>같이 가기는 지도의 명소만 · 이미 같이 다니는 중이면 먼저 헤어져야 · 차 · 따라가기는 그 플레이어가 섬에 있어야</li>
-     *   <li>놀이는 아직 봇이 없어서 (7단계) 다음으로 미룬다</li>
+     *   <li>놀이는 주민이 할 수 있는 놀이({@code people/{code}.json} 의 play)만 — 아니면 {@code refuse.play_no}. 봇이 있는 놀이({@link #PLAYABLE})만 같이 하고
+     *       나머지는 주민다운 말로 미룬다 ({@code refuse.play}). 놀이 입구 대신: 누른 사람이 섬에 있어야 한다 (화면이 바로 놀이로 데려간다)</li>
      * </ul>
      * 실행 알림은 누른 사람에게만 보낸다 (D10): 그 사람 화면에서만 주민이 같이 걷고, 다른 화면의 주민은 제자리에 있다.
      */
@@ -646,18 +661,22 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             } else if (action == NpcAction.PLAY ? !NpcIntent.GAMES.containsKey(game)
                     : action != NpcAction.FOLLOW && !NpcPersonas.PLACES.containsKey(place)) {
                 refuse = "refuse.nowhere";
-            } else if (with != null && action != NpcAction.PLAY) {
-                refuse = "refuse.together"; // 이미 같이 다니는 중 → 먼저 헤어져야
-            } else if (action != NpcAction.PLAY && companions.count(npcCode, now) >= NpcCompanions.CAP) {
+            } else if (with != null) {
+                refuse = "refuse.together"; // 이미 같이 다니는 중 (놀이 중) → 먼저 헤어져야
+            } else if (companions.count(npcCode, now) >= NpcCompanions.CAP) {
                 refuse = "refuse.busy"; // 동시 동행 상한 (설계 10-4)
             } else if ((rule = state.refuse(st, me.playerId(), action, action == NpcAction.PLAY ? game : place)).isPresent()) {
                 refuse = rule.get().note();
                 if (rule.get().disliked()) {
                     state.event(npcCode, me.playerId(), "dislike");
                 }
-            } else if (action == NpcAction.PLAY) {
-                refuse = "refuse.play"; // 놀이 봇은 7단계
-            } else if (action != NpcAction.GO_WALK && (followId = stage.residentIdOf(me.playerId())) == null) {
+            } else if (action == NpcAction.PLAY && !NpcPeople.of(npcCode).play().contains(game)) {
+                refuse = "refuse.play_no"; // 이 주민은 안 하는 놀이 (데이터, 8-2 버튼 성향)
+            } else if (action == NpcAction.PLAY && !PLAYABLE.contains(game)) {
+                refuse = "refuse.play"; // 봇이 아직 없는 놀이 → 다음으로 미룸
+            } else if (action == NpcAction.PLAY && stage.residentIdOf(me.playerId()) == null) {
+                refuse = "refuse.away"; // 놀이는 누른 사람 화면에서 바로 시작 → 섬에 있어야
+            } else if (action != NpcAction.GO_WALK && action != NpcAction.PLAY && (followId = stage.residentIdOf(me.playerId())) == null) {
                 refuse = "refuse.away"; // 차에 같이 타거나 따라가려면 그 주민이 지금 섬에 있어야 한다
             }
         } else if (action == NpcAction.GO_BACK && with == null) {
@@ -671,11 +690,13 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         NpcCompanions.Session opened = null;
         if (refuse == null && action.together) {
             // 동행 세션 열기: 일행 = 같은 차 · 같은 놀이 방 · 옆에서 같이 걷던 회원 (섬은 세션 잠금 밖에서 부른다)
+            // 놀이는 누른 사람 화면에서만 한 판 (주민 = 그 놀이 봇) → 일행 없음, 세션 place 칸에 놀이 id
             n = seq.incrementAndGet();
+            boolean play = action == NpcAction.PLAY;
             String from = followId != null ? followId : stage.residentIdOf(me.playerId());
-            Set<UUID> party = stage.companionsOf(me.playerId(), PARTY_RADIUS);
-            opened = companions.open(npcCode, me.playerId(), party, action, place, now,
-                    now.plus(action == NpcAction.FOLLOW ? FOLLOW_FOR : WALK_FOR), from, followId, n);
+            Set<UUID> party = play ? Set.of() : stage.companionsOf(me.playerId(), PARTY_RADIUS);
+            opened = companions.open(npcCode, me.playerId(), party, action, play ? game : place, now,
+                    now.plus(play ? PLAY_FOR : action == NpcAction.FOLLOW ? FOLLOW_FOR : WALK_FOR), from, followId, n);
             if (opened == null) {
                 refuse = "refuse.busy"; // 동시에 눌러 상한이 막 참
             }
@@ -699,6 +720,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         if (action == NpcAction.GO_BACK) {
             // [그래, 가 봐]: owner 면 세션을 닫아 모두의 분신이 돌아감 · 일행이면 그 사람 분신만 돌아감
             n = with.owner().equals(me.playerId()) ? end(with, BACK) : leaveParty(with, me.playerId());
+        } else if (opened != null && action == NpcAction.PLAY) {
+            n = 0; // 놀이: 섬에서는 안 걷는다 — 화면이 대답(action=play)을 보고 놀이로 들어간다
+            playEvents.remove(opened.seq());
         } else if (opened != null) {
             // 동행 알림은 owner + 일행에게만 (D10 · 설계 10-4). 같은 사람의 다른 창(탭)도 같이 움직인다
             Map<String, Object> msg = companionMsg(opened, false);
@@ -751,12 +775,18 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         if (s == null || companions.close(s.npc(), s.owner(), s) == null) {
             return 0;
         }
-        if (!LEFT.equals(why)) {
+        boolean play = s.action() == NpcAction.PLAY;
+        playEvents.remove(s.seq());
+        // 같이 다녀옴: [그래, 가 봐] · 시간 다 됨 → +5. 같이 놀이: 한 판 끝까지 했을 때만 +5 (설계 9장 · 12장)
+        if (play ? FINISH.equals(why) : !LEFT.equals(why)) {
             long day = NpcState.day(clock.instant());
             for (UUID p : s.audience()) {
-                bond(p, s.npc(), List.of(NpcBondStore.COMPANION), day);
+                bond(p, s.npc(), List.of(play ? NpcBondStore.PLAY : NpcBondStore.COMPANION), day);
             }
             state.event(s.npc(), s.owner(), "together");
+        }
+        if (play) {
+            return 0; // 놀이는 섬에 분신이 없었다 → 돌아가는 알림 없음 (화면이 놀이에서 나오면 공용 주민이 그대로 있음)
         }
         long n = seq.incrementAndGet();
         Map<String, Object> msg = new LinkedHashMap<>();
@@ -776,6 +806,102 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         }
         scene.record(s.npc(), NpcAction.GO_BACK.walk, "", clock.instant(), s.owner());
         return n;
+    }
+
+    /** 같이 놀이 이벤트 (설계 12장 훅): game 놀이 id · event {@link #PLAY_EVENTS} 중 하나 · won 주민이 이겼나 (finish 만) */
+    public record PlayRequest(String game, String event, Boolean won) {
+    }
+
+    /**
+     * 놀이 이벤트 대답.
+     *
+     * @param speech 주민 한마디 (없으면 빈 문자열 — 앞지르기가 너무 잦음 · 놀이 세션 없음 · 그만둠 · LLM 실패)
+     * @param ended  이 이벤트로 놀이 세션이 닫힘 (finish · quit · 시간 다 됨)
+     */
+    public record PlayReply(String npcCode, String speech, String emotion, boolean ended) {
+    }
+
+    /**
+     * 같이 놀이 한 판의 순간들 (설계 12장). [같이 놀자 ▸ 카트] 를 받아들여 열린 놀이 세션의 owner 만 부른다.
+     * <ul>
+     *   <li>한마디: 노트 {@code play.<game>.<event>} ({@code kind: button}) — 없는 순간은 LLM 한마디 (같이 놀이는 대화 모드에서만 시작하므로 LLM 이 있다)</li>
+     *   <li>앞지르기(ahead · behind)는 {@link #PLAY_GAP} 안에 또 오면 말없이 넘긴다</li>
+     *   <li>finish: 주민의 오늘 한 일 "누군가와 카트 타서 졌음" ({@link NpcScene}) · 세션을 닫고 친밀도 +5 (owner + 일행) · 기분 together</li>
+     *   <li>quit: 중간에 그만둠 → 세션만 닫음 (친밀도 · 오늘 한 일 없음)</li>
+     * </ul>
+     */
+    public PlayReply play(PlayerPrincipal me, String npcCode, PlayRequest req) {
+        if (!props.enabled()) {
+            throw new ApiProblem(503, "NPC_DISABLED", "NPC 대화가 꺼져 있어요.");
+        }
+        NpcPersonas.Persona persona = NpcPersonas.find(npcCode)
+                .orElseThrow(() -> new ApiProblem(404, "NPC_NOT_FOUND", "그런 NPC 는 없어요."));
+        String event = req == null || req.event() == null ? "" : req.event().strip();
+        if (!PLAY_EVENTS.contains(event)) {
+            throw new ApiProblem(400, "INVALID_PLAY_EVENT", "그런 놀이 순간은 없어요.");
+        }
+        String game = req.game() == null ? "" : req.game().strip();
+        Instant now = clock.instant();
+        NpcCompanions.Session s = companions.owned(npcCode, me.playerId());
+        if (s == null || s.action() != NpcAction.PLAY || !s.place().equals(game)) {
+            return new PlayReply(npcCode, "", "neutral", true); // 같이 놀고 있지 않음 (다시 켠 서버 · 시간 다 됨)
+        }
+        if (!s.live(now)) {
+            end(s, TIMEOUT);
+            return new PlayReply(npcCode, "", "neutral", true);
+        }
+        if (QUIT.equals(event)) {
+            end(s, QUIT);
+            return new PlayReply(npcCode, "", "neutral", true);
+        }
+        boolean finish = FINISH.equals(event);
+        if ("ahead".equals(event) || "behind".equals(event)) {
+            Instant last = playEvents.get(s.seq());
+            if (last != null && now.isBefore(last.plus(PLAY_GAP))) {
+                return new PlayReply(npcCode, "", "neutral", false);
+            }
+            playEvents.put(s.seq(), now);
+        }
+        boolean won = Boolean.TRUE.equals(req.won());
+        NpcState.Snapshot st = state.now(npcCode).with("bond", bond(me.playerId(), npcCode, List.of(), 0));
+        if (finish) {
+            st = st.with("played", won ? "won" : "lost");
+        }
+        Said line = playLine(me.playerId(), persona, game, event, clean(me.nickname()), st, won);
+        if (finish) {
+            scene.record(npcCode, won ? "play_won" : "play_lost", game, now, me.playerId());
+            end(s, FINISH);
+        }
+        return new PlayReply(npcCode, line.speech(), line.emotion(), finish);
+    }
+
+    /** 놀이 순간 한마디: 노트가 있으면 노트, 없으면 LLM 한 줄. 못 만들면 빈 대사 (놀이는 그대로) */
+    Said playLine(UUID me, NpcPersonas.Persona persona, String game, String event, String player, NpcState.Snapshot st, boolean won) {
+        String npcCode = st.code();
+        String key = "play." + game + "." + event;
+        if (NpcNotes.line(npcCode, key, List.of(), st.tags()) != null) {
+            return line(me, npcCode, key, "", game, player, st);
+        }
+        String gameName = NpcIntent.GAME_NAMES.getOrDefault(game, game);
+        String what = switch (event) {
+            case "start" -> gameName + " 경주가 막 출발했음";
+            case "ahead" -> "네가 " + player + "을(를) 앞질러 앞서 나감";
+            case "behind" -> player + "이(가) 너를 앞질렀음";
+            default -> won ? "경주가 끝났고 네가 이겼음" : "경주가 끝났고 " + player + "이(가) 이겼음";
+        };
+        try {
+            List<Message> messages = List.of(new Message("system", persona.systemPrompt()),
+                    new Message("user", "(지금 세상: 너는 지금 " + player + "와(과) 같이 " + gameName + " 하는 중 · 방금 " + what + ") "
+                            + NpcPersonas.userLine(player, "(이 순간에 어울리는 아주 짧은 한마디)")));
+            Said said = parse(npcCode, llm.complete(messages));
+            if (!NpcGuard.blocked("", said.speech()).isEmpty() || FOREIGN.matcher(said.speech()).find()) {
+                return new Said("", "neutral", "");
+            }
+            return new Said(said.speech(), said.emotion(), "");
+        } catch (NpcLlmException | ApiProblem e) {
+            log.warn("NPC 놀이 한마디 실패 npc={} event={}: {}", npcCode, event, e.getMessage());
+            return new Said("", "neutral", "");
+        }
     }
 
     /** 일행 한 사람이 [그래, 가 봐]: 그 사람만 빼고 그 사람 화면의 분신만 돌아간다 */
@@ -815,6 +941,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     void companionTick() {
         Instant now = clock.instant();
         for (NpcCompanions.Session s : companions.live(now)) {
+            if (s.action() == NpcAction.PLAY) {
+                continue; // 놀이는 누른 사람 화면에서만 한 판
+            }
             Set<UUID> fresh = companions.add(s.npc(), s.owner(), stage.companionsOf(s.owner(), 0), now);
             if (!fresh.isEmpty()) {
                 NpcCompanions.Session cur = companions.owned(s.npc(), s.owner());
