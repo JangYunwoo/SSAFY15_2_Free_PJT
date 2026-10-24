@@ -1,3 +1,4 @@
+import ROADS from '../src/data/roads.json' with { type: 'json' };
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SeoulMap, LANDMARKS, T, RC, EX, NX, NZ, HX, HZ, ACTOR, nearLandmark } from '../src/game/seoulMap.js';
@@ -70,7 +71,18 @@ test('every landmark door and station exit is next to a cement road', () => {
   const doors = LANDMARKS.filter((L) => !L.island && L.door && !LANDMARK_SITES[L.id]?.footOnly).length; // 물 위 세빛섬도 보행 다리 끝 강둑 출입구가 있음 · 걸어서만 들어가는 곳(중랑 장미공원 = 장미터널)은 빼고
   assert.equal(plan.targets.filter((t) => t.type === 'door').length, doors);
   assert.equal(plan.targets.filter((t) => t.type === 'station').length, plan.stationAnchors.length);
-  for (const t of plan.targets) assert.ok(t.k >= 0 && t.dist <= TARGET_GAP, `${t.type} ${t.name} is ${t.dist} tiles from a road`);
+  for (const t of plan.targets.filter((q) => q.type === 'door')) assert.ok(t.k >= 0 && t.dist <= TARGET_GAP, `${t.type} ${t.name} is ${t.dist} tiles from a road`);
+  // 역(2호선 정류장)은 차도 진입로 없이 걸어서 (roadSource.trimStationStubs) · 그래도 도로망 근처
+  for (const t of plan.targets.filter((q) => q.type === 'station')) assert.ok(t.k >= 0 && t.dist <= 16, `station ${t.name} is ${t.dist} tiles from a road`);
+});
+
+// 역으로 가는 막다른 진입로가 없음: 역 출구 가까이에서 끝나는 짧은 막다른 토막 · 역 연결로
+test('no dead-end access roads lead to a station platform', () => {
+  const exits = plan.stationAnchors.map((s) => [s.exitX, s.exitZ]), key = (p) => p.map((v) => Math.round(v * 1000) / 1000).join();
+  const uses = new Map(); for (const r of ROADS.roads) for (const p of new Set(r.points.map(key))) uses.set(p, (uses.get(p) || 0) + 1);
+  const len = (pts) => pts.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+  const stubs = ROADS.roads.filter((r) => [r.points[0], r.points.at(-1)].some((e) => uses.get(key(e)) === 1 && exits.some((x) => Math.hypot(e[0] - x[0], e[1] - x[1]) <= 4.5)) && len(r.points) <= 12);
+  assert.deepEqual(stubs.map((r) => r.name), []);
 });
 
 test('the road network is one piece (with the riverside expressway) and connectors stay short', () => {

@@ -503,9 +503,39 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
       if (r.kind === 'connector' && /대교 [남북]쪽 끝\)$/.test(r.name) && [r.points[0], r.points.at(-1)].some((p) => riverEnds.has(key(p)))) { report.bridgeJoins?.push(`${r.name}: 강변도로가 이어져 뺌`); roads.splice(i, 1); }
     }
   }
+  if (!trunkOnly) trimStationStubs(roads, map.transport?.stationAnchors || [], report);
   // 자르고 꺾은 뒤의 끝점으로 번호·이음 이름을 다시
   roads.forEach((r, i) => { r.points = r.points.map(([x, z]) => [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000]); r.id = i; r.from = key(r.points[0]); r.to = key(r.points.at(-1)); });
   return { roads, report };
+}
+
+// 역(2호선 정류장)으로 가는 막다른 진입로를 뺌: 역 출구 가까이(STATION_STUB_R)에서 끝나고 그 끝에 다른 길이 없는 토막은
+//  그 길에서 다른 길이 붙은 가장 가까운 꼭짓점(갈림길)까지 잘라냄 (길 전체가 진입로면 통째로) · 새로 막다른 끝이 생기면 되풀이
+//  역을 지나 이어지는 길(그 출구에서 두 길이 만남)은 그대로 · 역(승강장·표지판·계단·시계)은 그대로, 사람은 걸어서 감
+export const STATION_STUB_R = 4.5, STATION_STUB_MAX = 12; // 역 연결로는 출구 둘레 2~4칸 칸에서 출발 · 잘라낼 진입로 길이 상한
+function trimStationStubs(roads, stations, report) {
+  const exits = stations.map((s) => [s.exitX, s.exitZ]), near = (p) => exits.some((e) => Math.hypot(p[0] - e[0], p[1] - e[1]) <= STATION_STUB_R);
+  const k = ([x, z]) => `${Math.round(x * 1000) / 1000},${Math.round(z * 1000) / 1000}`;
+  let cut = 0;
+  for (let changed = true, pass = 0; changed && pass < 8; pass++) {
+    changed = false;
+    const uses = new Map();
+    for (const r of roads) for (const p of new Set(r.points.map(k))) uses.set(p, (uses.get(p) || 0) + 1);
+    for (let i = roads.length - 1; i >= 0; i--) {
+      const r = roads[i];
+      for (const fromEnd of [false, true]) {
+        const pts = fromEnd ? r.points.slice().reverse() : r.points;
+        if (!near(pts[0]) || uses.get(k(pts[0])) !== 1) continue;
+        const j = pts.findIndex((p, n) => n > 0 && uses.get(k(p)) >= 2), stub = pts.slice(0, j < 0 ? pts.length : j + 1);
+        if (roadLenOf(stub) > STATION_STUB_MAX) continue; // 긴 실제 도로가 마침 역 옆에서 끝나는 것 (남부순환로 · 사당역)은 그대로
+        if (j < 0) { roads.splice(i, 1); cut++; changed = true; break; } // 다른 길과 만나지 않는 토막 (역 연결로 등) 통째로
+        const keep = pts.slice(j);
+        r.points = fromEnd ? keep.reverse() : keep; cut++; changed = true;
+        if (r.points.length < 2) { roads.splice(i, 1); break; }
+      }
+    }
+  }
+  if (cut) report.stationStubs = cut;
 }
 
 export const NODE_PASSES = 8, BACK_DEG = 45, TERMINUS_GAP = 2;
