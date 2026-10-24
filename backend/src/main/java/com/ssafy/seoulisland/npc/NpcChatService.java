@@ -292,6 +292,11 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         return stats;
     }
 
+    /** 운영 숫자 묶음 (관리자 대시보드: 대화 · 쉬는 모드 비율) */
+    public Map<String, Object> statsSnapshot() {
+        return stats.snapshot();
+    }
+
     /** 대사 신고 저장소 (관리자 목록) */
     NpcReportStore reports() {
         return reports;

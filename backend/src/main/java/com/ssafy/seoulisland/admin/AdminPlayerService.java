@@ -39,10 +39,12 @@ public class AdminPlayerService {
     private final AdminProperties limits;
     private final JsonMapper json;
     private final ObjectProvider<Island> island;
+    private final AdminBudget budget;
 
     public AdminPlayerService(JdbcClient db, BusinessOperations operations, AdminAuditLog audit, MailService mail,
-                              AdminProperties limits, JsonMapper json, ObjectProvider<Island> island) {
+                              AdminProperties limits, JsonMapper json, ObjectProvider<Island> island, AdminBudget budget) {
         this.island = island;
+        this.budget = budget;
         this.db = db;
         this.operations = operations;
         this.audit = audit;
@@ -269,17 +271,16 @@ public class AdminPlayerService {
      */
     CoinMove applyCoin(UUID adminPlayerId, UUID targetId, long amount, UUID op) {
         // 관리자 여러 명이 동시에 예산을 보지 않게 줄 세운다
-        db.sql("SELECT pg_advisory_xact_lock(hashtext('admin-coin-budget'))").query().listOfRows();
+        budget.lock();
         Timestamp dayStart = Timestamp.from(QuestService.periodStart(Instant.now()));
+        // 보상 캠페인 지급(ADMIN_CAMPAIGN)은 관리자 한 명 한도가 아니라 서버 예산에서만 센다
         long adminUsed = db.sql("""
                 SELECT COALESCE(SUM(ABS(ct.amount)), 0) FROM coin_transactions ct
                   JOIN business_operations bo ON bo.id = ct.business_operation_id
-                 WHERE bo.actor_player_id = ? AND ct.reason_type = 'ADMIN_ADJUSTMENT' AND ct.created_at >= ?
+                 WHERE bo.actor_player_id = ? AND bo.operation_type <> 'ADMIN_CAMPAIGN'
+                   AND ct.reason_type = 'ADMIN_ADJUSTMENT' AND ct.created_at >= ?
                 """).params(adminPlayerId, dayStart).query(Long.class).single();
-        long issued = db.sql("""
-                SELECT COALESCE(SUM(amount), 0) FROM coin_transactions
-                 WHERE reason_type = 'ADMIN_ADJUSTMENT' AND amount > 0 AND created_at >= ?
-                """).param(dayStart).query(Long.class).single();
+        long issued = budget.usedToday();
         CoinLimits.check(limits, amount, adminUsed, issued);
 
         Long before = db.sql("SELECT coin_balance FROM players WHERE id = ? FOR UPDATE").param(targetId)

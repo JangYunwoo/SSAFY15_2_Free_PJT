@@ -69,7 +69,23 @@ class AdminGuardApiTest {
             new String[] {"GET", "/api/v1/admin/player-reports"},
             new String[] {"GET", "/api/v1/admin/player-reports?status=ALL&reason=ABUSE"},
             new String[] {"GET", "/api/v1/admin/player-reports/00000000-0000-0000-0000-000000000000"},
-            new String[] {"POST", "/api/v1/admin/player-reports/00000000-0000-0000-0000-000000000000/resolve"});
+            new String[] {"POST", "/api/v1/admin/player-reports/00000000-0000-0000-0000-000000000000/resolve"},
+            new String[] {"GET", "/api/v1/admin/dashboard"},
+            new String[] {"GET", "/api/v1/admin/metrics/daily"},
+            new String[] {"POST", "/api/v1/admin/metrics/daily/rebuild"},
+            new String[] {"GET", "/api/v1/admin/reward-campaigns"},
+            new String[] {"POST", "/api/v1/admin/reward-campaigns"},
+            new String[] {"GET", "/api/v1/admin/reward-campaigns/00000000-0000-0000-0000-000000000000"},
+            new String[] {"POST", "/api/v1/admin/reward-campaigns/00000000-0000-0000-0000-000000000000/preview"},
+            new String[] {"POST", "/api/v1/admin/reward-campaigns/00000000-0000-0000-0000-000000000000/run"},
+            new String[] {"POST", "/api/v1/admin/reward-campaigns/00000000-0000-0000-0000-000000000000/cancel"},
+            new String[] {"GET", "/api/v1/admin/queries"},
+            new String[] {"GET", "/api/v1/admin/queries/top-coins"},
+            new String[] {"POST", "/api/v1/admin/sql-console"},
+            new String[] {"GET", "/api/v1/admin/drawn-vehicles"},
+            new String[] {"POST", "/api/v1/admin/drawn-vehicles/00000000-0000-0000-0000-000000000000/hide"},
+            new String[] {"POST", "/api/v1/admin/drawn-vehicles/00000000-0000-0000-0000-000000000000/unhide"},
+            new String[] {"GET", "/api/v1/admin/race-seasons"});
 
     @Value("${local.server.port}")
     int port;

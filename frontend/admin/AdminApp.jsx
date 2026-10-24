@@ -1,7 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call, newKey } from '../src/api/v1.js';
 import { QaBoard, QaChecklist } from './QaBoard.jsx';
 import Reports from './Reports.jsx';
+import Dashboard from './Dashboard.jsx';
+import Campaigns from './Campaigns.jsx';
+import Queries from './Queries.jsx';
+import Seasons from './Seasons.jsx';
+import { ContentReports, DesignReview, DrawnVehicles } from './Content.jsx';
+import { adminApi, gateFromError } from './adminApi.js';
 
 // ============================================================
 //  서울섬 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
@@ -10,11 +16,17 @@ import Reports from './Reports.jsx';
 // ============================================================
 
 const TABS = [
+  ['dashboard', '대시보드'],
   ['players', '유저'],
   ['reports', '신고함'],
+  ['content', '콘텐츠 신고'],
+  ['design', '디자인 심사'],
   ['qa', '버그 · 의견'],
   ['checklist', 'QA 체크리스트'],
+  ['campaigns', '보상 캠페인'],
   ['notices', '공지 · 점검'],
+  ['queries', 'DB 조회'],
+  ['seasons', '레이스 시즌'],
   ['audit', '감사 로그'],
   ['ops', '운영 상태'],
   ['npc', '주민 (NPC)'],
@@ -26,16 +38,17 @@ const why = (e) => e?.message || '요청에 실패했어요';
 
 export default function AdminApp() {
   const [gate, setGate] = useState('checking'); // checking · login · denied · ok
-  const [tab, setTab] = useState('players');
+  const [tab, setTab] = useState('dashboard');
+  const api = useMemo(() => adminApi(call, newKey), []);
   const [ticket, setTicket] = useState(null); // 체크리스트에서 누른 티켓을 QA 보드에서 열기
   const clearTicket = useCallback(() => setTicket(null), []);
   const [player, setPlayer] = useState(null); // 신고함에서 누른 유저를 유저 화면에서 열기
 
   const check = useCallback(() => {
-    call('GET', '/admin/audit?limit=1')
+    api.check()
       .then(() => setGate('ok'))
-      .catch((e) => setGate(e.status === 401 ? 'login' : e.status === 403 ? 'denied' : 'login'));
-  }, []);
+      .catch((e) => setGate(gateFromError(e)));
+  }, [api]);
   useEffect(check, [check]);
 
   // 점검 중이면 모든 관리자 화면 위에 빨간 띠 (30초마다 확인)
@@ -69,7 +82,13 @@ export default function AdminApp() {
             <button type="button" className="ghost" onClick={() => setTab('notices')}>점검 화면으로</button>
           </div>
         )}
-        {tab === 'players' && <Players focus={player} />}
+        {tab === 'dashboard' && <Dashboard api={api} />}
+        {tab === 'players' && <Players focus={player} api={api} />}
+        {tab === 'content' && <ContentReports api={api} />}
+        {tab === 'design' && <DesignReview api={api} />}
+        {tab === 'campaigns' && <Campaigns api={api} />}
+        {tab === 'queries' && <Queries api={api} />}
+        {tab === 'seasons' && <Seasons api={api} />}
         {tab === 'reports' && <Reports onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
         {tab === 'qa' && <QaBoard focus={ticket} onFocused={clearTicket} />}
         {tab === 'checklist' && <QaChecklist onOpenTicket={(id) => { setTicket(id); setTab('qa'); }} />}
@@ -133,7 +152,7 @@ function Logout({ onDone }) {
 
 // ---------- 유저 ----------
 
-function Players({ focus }) {
+function Players({ focus, api }) {
   const [q, setQ] = useState('');
   const [list, setList] = useState(null);
   const [selected, setSelected] = useState(focus || null);
@@ -166,7 +185,7 @@ function Players({ focus }) {
           </table>
         )}
       </div>
-      <div>{selected ? <PlayerDetail id={selected} /> : <p className="muted">왼쪽에서 유저를 고르세요.</p>}</div>
+      <div>{selected ? <PlayerDetail id={selected} api={api} /> : <p className="muted">왼쪽에서 유저를 고르세요.</p>}</div>
     </section>
   );
 }
@@ -195,7 +214,7 @@ function useAction(onDone) {
   return [msg, run];
 }
 
-function PlayerDetail({ id }) {
+function PlayerDetail({ id, api }) {
   const [p, setP] = useState(null);
   const [error, setError] = useState('');
   const [identity, setIdentity] = useState(null);
@@ -296,7 +315,7 @@ function PlayerDetail({ id }) {
 
       <h3>자산</h3>
       <p>AI 차 {a.aiCars} · 그린 차 {a.drawnCars} · 산 차 {a.boughtCars} · 집 {a.houses} · 아이템 {a.items}개</p>
-      <p className="muted">그린 차 · 그림 숨기기는 아직 없어요 (콘텐츠 신고 숨김이 생기면 붙일게요).</p>
+      {a.drawnCars > 0 && <DrawnVehicles api={api} playerId={id} compact />}
     </div>
   );
 }
@@ -556,6 +575,8 @@ const ACTION_LABEL = {
   DESIGN_MODERATE: '디자인 심사', DESIGN_TARGET_PROVISION: '디자인 대상 만들기',
   TICKET_UPDATE: 'QA 티켓 바꾸기', BETA_TESTER_SET: '베타 테스터 켜기 · 끄기', QA_TODO_RUN: 'qatodo 다시 만들기', TICKET_REPLY: '문의 공개 답장', QA_FAIL_TICKET: 'QA 실패 → 티켓',
   RACE_SEASON_CREATE: '레이스 시즌 만들기', RACE_SEASON_ACTIVATE: '레이스 시즌 켜기', RACE_SEASON_END: '레이스 시즌 끝',
+  CAMPAIGN_CREATE: '보상 캠페인 만들기', CAMPAIGN_RUN: '보상 캠페인 실행', CAMPAIGN_DONE: '보상 캠페인 끝', CAMPAIGN_CANCEL: '보상 캠페인 취소',
+  SQL_CONSOLE: '읽기 전용 SQL', METRICS_REBUILD: '하루 숫자 다시 계산', DRAWN_VEHICLE_HIDE: '그린 차 숨기기', DRAWN_VEHICLE_UNHIDE: '그린 차 되돌리기',
 };
 const actionLabel = (a) => ACTION_LABEL[a] || a;
 

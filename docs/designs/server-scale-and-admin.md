@@ -466,7 +466,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | **S8** ✅ | 미니게임 ②: 배포 drain(인스턴스 경로) + 포커 · 룰렛 escrow — **완료** (아래 S8 결과, 운영 적용은 사람 · D-2) | D-2 · D-3 | S7 |
 | **S9** ✅ | 미니게임 ③: 판 티켓 · 서버 코인 계산 · 하루 상한 · F1 교차 검증 — **완료** (아래 S9 결과) | D-4 | S7 |
 | **S10** ✅ | AI 모델 양자화 평가 + 릴레이별 판 선택 — **완료** (아래 S10 결과) | C | — |
-| **S11** | 관리자 ④: 대시보드 + 보상 캠페인 + DB 프리셋 · 읽기 전용 SQL + 빠진 탭 | F-4 · F-5 · F-6 · F-7 | S2 |
+| **S11** ✅ | 관리자 ④: 대시보드 + 보상 캠페인 + DB 프리셋 · 읽기 전용 SQL + 빠진 탭 — **완료** (아래 S11 결과, SQL 창 켜기는 사람) | F-4 · F-5 · F-6 · F-7 | S2 |
 | **S12** | 100명 본 측정(로컬 → EC2) · 정원 100 · 결과 보고 · 분리 필요 판단(D-5) | E | S1 · S6 · S7 |
 
 ```text
@@ -630,7 +630,7 @@ S10 (언제든) ─────────────────────�
 - 테스트: `GameTicketApiTest` 9 (서버 코인 · 화면 코인 무시 · 한 번만/재전송 · 남의/다른 게임/밀린 티켓 · 만료 · 최소 시간 · 초당 점수 · 하루 한도 · 옛 클라이언트 유예/끝 · 400/401) ·
   `GameCatalogRulesTest` 30 (22개 표 · 공식 표) · `F1LapCheckApiTest` 5 · 프론트 `minigameTickets.test.js` 3. 스모크 `*Record* *Game* *F1* *Kart*` + 마이그레이션 170개 통과.
 - 정할 것 · 한계: ① 회원 미니게임 벨이 새로 생김 (하루 3000 한도 공유) — 경제상 줄이려면 `maxCoins` 나 별도 한도. ② ~~F1 방장 자기 랩 · 혼자 달린 랩은 증인이 없어 검증되지 않음~~ → 아래 후속 수정에서 서버 시간으로 검증.
-  ③ 관리자 이상치 프리셋(S11)은 `minigame_runs` 로 — `MinigameService` TODO.
+  ③ ~~관리자 이상치 프리셋(S11)은 `minigame_runs` 로~~ → S11 의 프리셋 `minigame-outliers` · `game-rejections` 로 됨.
 - **후속 수정 (2026-10-25, `fix/f1-solo-lap-verify`)**: S9 뒤 혼자 달린 랩 · 방장 자기 랩이 순위에서 사라지던 문제. 증인이 없는 랩은 카트 혼자 티켓처럼 서버 시간으로 본다 —
   혼자 판도 화면이 출발할 때 `POST /racing/f1/races` 로 판(티켓, 서버 시각)을 받고(`Game.soloRaceId`, 피어 id `solo`), 방장 · 혼자의 SELF 보고는
   서킷 최소 랩 ∧ 그 판에서 검증된 내 랩 합 + 이 랩 ≤ 판을 만든 뒤 지난 서버 초 + 2초 ∧ 검증된 랩 수 < 120 이면 verified (거절된 랩은 합에 안 넣음 → 같은 시간을 두 번 못 씀, 마이그레이션 없음).
@@ -650,6 +650,37 @@ S10 (언제든) ─────────────────────�
 - 테스트: `NpcRelayTest.reportedModel` (계열 이름 · 작업의 modelFamily · 알린 판이 관리자 목록에) · `npc-relay/test_relay.py` 6 (덮어쓰기 · 다른 계열 무시 · 예전 서버 · 상태 model).
 - **사람이 할 일**: 노트북 `setx OLLAMA_FLASH_ATTENTION 1` · `setx OLLAMA_KV_CACHE_TYPE q8_0` → Ollama 다시 켜기 → `%USERPROFILE%\.seoulisland-relay.env` 에
   `NPC_RELAY_MODEL=hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q3_K_M` · `NPC_RELAY_BACKUP=false` · `NPC_RELAY_SLOTS=2` → 릴레이 다시 켜기. 블라인드 20개 판정.
+
+**S11 결과 (2026-10-25, MR !S11MR)**
+
+- **대시보드** (관리자 첫 화면) `GET /admin/dashboard`: 지금 접속(회원 · 손님 · 장소별, `SessionRecorder` 메모리) · 오늘(원본에서 바로) · 최근 7일 표 + DAU 선 · 동접 24시간 선(`presence_snapshots` 10분 최대) · 장소 · 미니게임 인기 막대(7일) · 열린 신고 · 버그 수 ·
+  서버(게임별 `tick.lag` p99 · 서버가 닫은 WS 이유별 · 송신 바이트/초(10초마다 누적값 차이) · 생성 대기열 · NPC 대화/쉬는 모드 비율 · 거절된 점수 제출 `game.submit.rejected`). 그래프는 라이브러리 없이 SVG.
+- **하루 숫자** `daily_metrics` (`V20261024195426`): DAU 회원/손님 · 가입 · 최대 동접 · 세션 · 평균/중앙 체류 · 장소별(체류 분 상위 40) · 미니게임별(판 · 사람 · 벨) · D1/D7 리텐션.
+  한국 날짜, 자정 넘는 세션은 그날 몫만, 3초 미만 세션 뺌. 매일 00:05 KST 에 최근 8일 다시(리텐션이 늦게 채워짐), 기동 때 비어 있는 지난 날(원본 90일 안) 채움. UPSERT 라 다시 돌려도 같음.
+  `GET /admin/metrics/daily?from&to` · `POST /admin/metrics/daily/rebuild {from,to,reason}` (감사 `METRICS_REBUILD`).
+- **보상 캠페인** (admin-console §3 그대로): `reward_campaigns` · `campaign_recipients`. 대상 `ALL_MEMBERS` · `ACTIVE_SINCE`(최근 N일 접속)만 · 일반 회원(USER · ACTIVE)만(운영 계정 · 정지 · 비활성 제외) · 1인 ≤ 단건 한도.
+  [미리보기] "N명 · 총 X벨 · 오늘 남은 예산" → [실행] 이 명단을 고정 — 미리 본 인원과 다르면 0명 지급 409 `PREVIEW_CHANGED`(새 숫자), 오늘 남은 서버 예산 `app.admin.daily-issue-budget` 을 넘으면 0명 지급 409 · DRAFT 그대로.
+  예산은 단건 · 우편 첨부 · 캠페인이 하나(`AdminBudget`: 오늘 관리자 지급 + 실행 중 캠페인이 아직 안 준 몫). 지급은 한 사람씩 따로 트랜잭션 · 멱등 키 `campaign:{id}:{playerId}` (원장 `ADMIN_ADJUSTMENT`, `reason_id` = 캠페인) ·
+  지급 순간 정지 · 비활성이면 SKIPPED · 폰 메일. 멈추면(RUNNING) [이어하기] 가 PENDING 만. 감사: 실행 한 줄(`CAMPAIGN_RUN` 인원 · 총액) + 끝(`CAMPAIGN_DONE`) · 만들기 · 취소.
+- **DB 조회 프리셋 16개** `GET /admin/queries` · `/admin/queries/{id}?…` (매개변수는 정수만 · 읽기 전용 트랜잭션 · 5초 · 500줄, 화면에서 표 + CSV): 최근 가입 · 코인 상위 · 코인 급증 · 미니게임 점수 상위 0.1% · 미니게임 하루 코인 상위 ·
+  점수 제출 거절(까닭별 · 사람별) · 오래 처리 안 된 주민 신고 · 버그 · 열린 디자인 신고 · 실패한 생성 작업 · 신고 많은 NPC 노트 · 주민별 대사 신고 · 지금 유효한 제재 · 관리자 지급 · 회수 · 아주 긴 접속. (같은 IP 다계정은 IP 를 저장하지 않아 없음)
+- **읽기 전용 SQL 창** `POST /admin/sql-console {sql}`: DB 역할 `admin_readonly` 로 **따로 접속** — `admin_ro` 스키마의 개인정보 뺀 뷰 20개에만 SELECT (로그인 아이디 · 비밀번호 해시 · 손님 키 · 관리자 IP · 응답 본문 · 피드백 자동 첨부 없음, 원본 표는 권한 없음).
+  `SET TRANSACTION READ ONLY` · `statement_timeout 5s` · 한 문장만 · 500줄 · 늘 롤백 · **실행 전에 원문 그대로 감사**(`SQL_CONSOLE`). `app.admin.sql-console-admins` 의 GitLab 아이디만 — **기본 비어 있음 = 꺼짐**.
+  마이그레이션이 역할을 만들고(이미 있으면 그대로, 권한이 없으면 건너뜀) 기본 검색 경로 · 읽기 전용 · 5초도 역할에 박음. 비밀번호는 정하지 않는다.
+- **빠진 탭**: [콘텐츠 신고] 디자인 신고 → 숨기기(SUSPENDED) · 거절(기존 심사 API + reportId) + **그린 차 숨기기 · 되돌리기** `POST /admin/drawn-vehicles/{id}/hide|unhide` (`drawn_vehicles.hidden_at`, 다른 주민 화면 · 공유 몸통 API 에서 빠짐, 주인은 그대로 갖고 메일 받음, 감사 `DRAWN_VEHICLE_HIDE` · `UNHIDE`, 유저 한 화면에도 붙음 — S2 에서 건너뛴 것) ·
+  [디자인 심사] 검수 대기 → 승인 · 거절 · [레이스 시즌] 목록(`GET /admin/race-seasons`) · 만들기 · 켜기 · 끝내기 · [보상 캠페인] · [DB 조회] · [대시보드]. "그림"(그림 초안 `player_creations`)은 본인만 보는 것이라 숨길 곳이 없고, 그린 차의 원본 그림이 함께 숨는다.
+- 테스트: `CampaignApiTest` 6 (실행 · 정지자/운영 계정 제외 · 메일 · 감사 총액 · 미리보기 바뀜 0명 · 예산 초과 0명(단건도 같은 예산) · 한도와 대상 · 이어하기 두 번 안 줌 + 그 사이 정지 SKIPPED · 취소 · 403) ·
+  `SqlConsoleApiTest` 5 (조회 · 원문 감사 · 가린 칼럼 · 원본 표 권한 없음 · INSERT/UPDATE/DELETE/DDL/CTE 쓰기 거절 · 이어 붙이기 거절 · 5초 · 500줄 · 명단 밖 403) · `AdminQueryApiTest` 4 (프리셋 모두 200 · 회원 403 · 매개변수 · 이상치 · 거절 까닭 · **명단이 비면 SQL 창 꺼짐**) ·
+  `DailyMetricsApiTest` 3 (하루 집계 · 다시 돌려도 같음 · 채우기 · 대시보드 API) · `AdminContentApiTest` 2 · `AdminGuardApiTest` 에 새 API 16줄 · 프론트 `adminConsole.test.js` 6 (로그인 가드 401/403 · CSRF · 버튼 → API · CSV · 캠페인 입력).
+- **사람이 할 일 (운영)**:
+  1. SQL 창을 쓸 사람을 정해 `ADMIN_SQL_CONSOLE_ADMINS=<gitlab-id>,…` (비우면 꺼진 채, 정할 것 5).
+  2. 운영 DB 에서 비밀번호를 정한다 (값은 사람이 만들고 어디에도 커밋하지 않음):
+     `docker exec -it seoulisland-postgres psql -U <앱 DB 사용자> -d seoulisland -c "ALTER ROLE admin_readonly WITH LOGIN PASSWORD '<새 비밀번호>'"` → 같은 값을 백엔드 환경 변수 `ADMIN_READONLY_DB_PASSWORD` 에 넣고 다시 켠다.
+  3. 기동 로그에 "admin_readonly 역할을 만들 권한이 없어 건너뜀" 이 보이면 (앱 DB 사용자에 CREATEROLE 이 없을 때) 슈퍼유저로 한 번:
+     `CREATE ROLE admin_readonly LOGIN NOINHERIT CONNECTION LIMIT 3; GRANT CONNECT ON DATABASE seoulisland TO admin_readonly; GRANT USAGE ON SCHEMA admin_ro TO admin_readonly; GRANT SELECT ON ALL TABLES IN SCHEMA admin_ro TO admin_readonly;`
+     `ALTER ROLE admin_readonly SET search_path = admin_ro; ALTER ROLE admin_readonly SET default_transaction_read_only = on; ALTER ROLE admin_readonly SET statement_timeout = '5s';`
+  4. (선택) 하루 발행 예산을 바꾸려면 `ADMIN_DAILY_ISSUE_BUDGET` (기본 5천만 벨).
+- 한계: 캠페인 지급은 요청 안에서 한 사람씩이라 회원 수천 명이면 수십 초 (화면 제한 2분, 끊겨도 [이어하기]). `admin_ro` 에 새 뷰를 더하면 그 마이그레이션에서 `GRANT SELECT` 를 다시 해야 한다.
 
 ## 5. 위험과 대응
 
@@ -680,5 +711,5 @@ S10 (언제든) ─────────────────────�
 2. **채팅 로그 저장**: 신고 증거만(지금 안, 개인정보 부담 최소) vs 최근 7일 전부 저장(관리자 조회 편함, 개인정보 처리 방침 갱신 필요)
 3. **거리 거르기 값** 가까움 80m · 중간 200m (E장 측정 후 조정)
 4. **옛 클라이언트 점수 제출** 1주 유예 뒤 끊기 (지금 안)
-5. **읽기 전용 SQL 창**을 쓸 최고 관리자 명단
+5. **읽기 전용 SQL 창**을 쓸 최고 관리자 명단 — S11 에서 기능은 됨, 명단(`ADMIN_SQL_CONSOLE_ADMINS`)은 비어 있어 꺼진 채 (사람이 채움)
 6. **운영 부하 측정 시간대** (사용자 적은 시간)
