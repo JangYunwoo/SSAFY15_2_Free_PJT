@@ -142,3 +142,19 @@ test('companion: true while walking to / staying at a place, riding or following
   assert.equal(w.command({ act: 'wave' }), false, 'island-wide notices (no seq) do not stop a companion walk');
   assert.equal(w.mode, 'follow');
 });
+
+test('companion session (10-4): a party member who joins midway sees the clone next to the owner; end() sends it home once', () => {
+  const owner = { x: 3, z: 4 };
+  const w = walker({ whereIs: (id) => (id === 'r-a' ? owner : null) });
+  assert.equal(w.command({ act: 'follow', follow: 'r-a', from: 'r-a', seq: 10, join: true }), true);
+  assert.deepEqual([w.x, w.z], [3, 4], 'clone appears beside the owner');
+  assert.equal(w.companion, true);
+  assert.equal(w.hold(30), false, 'clone ignores the public hold');
+  assert.equal(w.end(11), true, 'server closed the session → walks back');
+  assert.equal(w.companion, false);
+  assert.equal(w.end(11), false, 'same end once');
+  const solo = walker();
+  solo.command({ act: 'go_to', place: 'gyeongbok', seq: 1 });
+  solo.command({ act: 'go_home', seq: 2 }); // owner pressed [그래, 가 봐] → HTTP reply first
+  assert.equal(solo.end(2), false, 'end broadcast with the same seq does nothing (no second leave line)');
+});

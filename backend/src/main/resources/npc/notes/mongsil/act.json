@@ -43,8 +43,18 @@
   {"id": "mongsil.refuse.play.1", "kind": "refuse", "topic": "refuse.play", "replies": [
     {"text": "{game} 같이 하자고요? 마음은 고맙지만 오늘은 장부 볼 게 남았어요.", "emotion": "sad"}
   ], "polish": "never"},
-  {"id": "mongsil.refuse.busy.1", "kind": "refuse", "topic": "refuse.busy", "replies": [
+  {"id": "mongsil.refuse.together.1", "kind": "refuse", "topic": "refuse.together", "replies": [
     {"text": "지금 손님이랑 같이 다니는 중이잖아요. 여기서 먼저 헤어지고요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.refuse.busy.1", "kind": "refuse", "topic": "refuse.busy", "replies": [
+    {"text": "아이고, 오늘은 벌써 약속이 꽉 찼어요. 다음에 꼭 같이 가요.", "emotion": "sad"},
+    {"text": "먼저 약속한 손님들이 있어서요. 그거 끝나면 모실게요.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "mongsil.button.leave.1", "kind": "button", "topic": "button.leave", "replies": [
+    {"text": "그럼 저는 다시 가게 보러 갈게요. 덕분에 바람 잘 쐬었어요.", "emotion": "happy"},
+    {"text": "여기까지 할게요. 장부가 저를 기다려서요.", "emotion": "neutral"},
+    {"text": "그럼 저는 뒷방 가서 좀 쉴게요. 또 같이 다녀요.", "emotion": "happy", "when": {"doing": ["rest"]}},
+    {"text": "이제 들어가 자야겠네요. 살펴 가세요.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
   ], "polish": "never"},
   {"id": "mongsil.refuse.away.1", "kind": "refuse", "topic": "refuse.away", "replies": [
     {"text": "손님, 어디 계세요? 가까이 오셔야 같이 가지요.", "emotion": "sad"}

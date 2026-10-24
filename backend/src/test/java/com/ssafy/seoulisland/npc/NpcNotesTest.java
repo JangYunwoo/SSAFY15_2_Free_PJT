@@ -41,7 +41,7 @@ class NpcNotesTest {
     static final Map<String, Integer> AT_LEAST = Map.of("rangi", 150, "mongsil", 80);
     /** 버튼 수락 · 거절 대사 주제 (설계 10-3, 3단계에 NpcAction.LINES 에서 옮김). 주민 거절 조건의 note 도 있어야 한다 ({@link #actLines}) */
     static final List<String> ACT_TOPICS = List.of("accept.go_walk", "accept.go_ride", "accept.follow", "accept.go_back", "accept.end",
-            "refuse.sleepy", "refuse.water", "refuse.play", "refuse.busy", "refuse.away", "refuse.nowhere", "refuse.here", "resting");
+            "refuse.sleepy", "refuse.water", "refuse.play", "refuse.busy", "refuse.together", "button.leave", "refuse.away", "refuse.nowhere", "refuse.here", "resting");
 
     /** 예전 검사와 같은 모양 (NpcEvalTest 가 쓴다) */
     record Forbidden(Map<String, List<String>> block, Map<String, List<String>> record) {

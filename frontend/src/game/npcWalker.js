@@ -8,6 +8,9 @@ import { walkingStep, clearSegment } from './navigation.js';
 //  같이 다니기가 끝나면(머묾 · 차 · 따라가기 시간이 다 됨) 계획표 자리로 따라잡기 걸음 (계획표가 없으면 제자리로)
 //  대화 멈춤 hold (5-5): 섬 모두에게 오는 알림 → 그 자리에 멈춰 말 건 사람을 봄 (자는 중이면 일어나 앉음) → 풀리면 계획표 자리로 1.3배 따라잡기
 //  같이 다니는 동안(companion)은 hold 를 받지 않음 — 다른 사람이 말을 걸어도 이 화면의 주민은 계속 걸음 (5-5)
+//  동행 세션 (6단계, 10-4): 같이 다니는 동안 이 화면의 주민은 공용 주민이 아니라 owner + 일행 화면에만 있는 '분신' (한 화면에 둘을 그리지 않고
+//   같은 주민 그림이 분신으로 바뀜 → 공용 주민은 이 화면에서 안 보임). 세션 중간에 일행이 되면(같은 차에 탐, join) owner 옆에서 나타남.
+//   서버가 세션을 닫으면(companion:end) 분신이 button.leave 한마디 하고 계획표 자리로 따라잡아 공용 주민과 합류
 // ============================================================
 export const STAY_SECONDS = 30;    // 명소에 도착한 뒤 머무는 시간
 export const STAY_MAX_SECONDS = 180; // 같이 온 주민이 옆에 있으면 이만큼까지 더 머묾 (거기서 이어서 이야기하게)
@@ -59,9 +62,10 @@ export class NpcWalker {
   // 서버가 알린 행동. 누른 사람 화면은 HTTP 대답과 섬 알림(나에게만)을 둘 다 받으므로 seq 로 한 번만 함
   // from: 행동을 부탁한 주민 (go_to 로 같이 간 사람 — 그 사람이 옆에 있으면 도착한 곳에서 더 머묾)
   // 번호(seq) 없는 섬 전체 알림(대화 멈춤 hold 등, 4단계)은 같이 다니는 동안 받지 않음 (5-5)
-  command({ act, place, follow, seq, from }) {
+  command({ act, place, follow, seq, from, join = false }) {
     if (!seq && this.companion) return false;
     if (seq) { if (seq <= this.seq) return false; this.seq = seq; }
+    if (join && act !== 'ride') { const c = from && this.whereIs(from); if (c) { this.x = c.x; this.z = c.z; this.path = null; } } // 중간 합류: owner 옆에 분신
     if (act === 'wave' || act === 'end') { this.waveUntil = this.clock + WAVE_SECONDS; return true; }
     if (act === 'go_home') { this.goHome(); return true; }
     if (act === 'go_to') {
@@ -84,6 +88,14 @@ export class NpcWalker {
       return true;
     }
     return false;
+  }
+
+  // 동행 세션 끝 (서버 companion:end, 10-4): 분신이면 계획표 자리로 돌아가며 true (그때만 button.leave 말풍선) · 이미 혼자 돌아왔으면 false
+  end(seq) {
+    if (seq) { if (seq <= this.seq) return false; this.seq = seq; }
+    if (!this.companion) return false;
+    this.goHome();
+    return true;
   }
 
   // 대화 멈춤 (섬 알림, 5-5): seconds 동안 그 자리에 멈춤 · by(말 건 사람 id) 쪽을 봄 · wake 자던 중이면 일어나 앉음.

@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.npc;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
@@ -35,5 +36,10 @@ class IslandNpcStage implements NpcStage {
     @Override
     public int population() {
         return island.joinedCount();
+    }
+
+    @Override
+    public Set<UUID> companionsOf(UUID playerId, double radius) {
+        return island.companionsOf(playerId, radius);
     }
 }
