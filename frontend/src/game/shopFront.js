@@ -96,7 +96,7 @@ export function awning(M, add, { x = 0, top, zWall, w, depth = 0.7, slope = 0.38
 }
 
 // 쌍여닫이 문: style 'window'(위쪽 네 칸 유리) | 'x'(유리 + X 살) · 문틀 · 손잡이
-export function doubleDoor(M, { x = 0, z, w = 1.2, h = 1.65, y0 = 0.2, color, frame = CREAM, style = 'window', glass = '#fff3c4' }) {
+export function doubleDoor(M, { x = 0, z, w = 1.2, h = 1.85, y0 = 0.2, color, frame = CREAM, style = 'window', glass = '#fff3c4' }) {
   const lw = w / 2 - 0.04;
   M.box(w + 0.2, h + 0.14, 0.1, frame, x, y0 + (h + 0.14) / 2, z); // 문틀
   for (const sx of [-1, 1]) {
