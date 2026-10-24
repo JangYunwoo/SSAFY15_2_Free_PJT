@@ -12,7 +12,9 @@ param(
     [string]$Server = "https://k15b206.p.ssafy.io",
     [string]$RepoDir = "C:\S15P31B206",
     [string]$RepoUrl = "https://lab.ssafy.com/s15-final/S15P31B206.git",
-    [string]$Model = "hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M",  # 서버 기본 모델 (application.yml npc.model)
+    # 노트북(6GB) 기본은 Q3_K_M: KV 캐시 q8_0 + flash attention 이면 GPU 100% · 대답 느린 10% 1.7초, 품질 기준 통과 (docs/ops/npc-quant-2026-10-25.md).
+    # 8GB 이상(데스크탑)은 서버 기본 판 그대로: -Model hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M
+    [string]$Model = "hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q3_K_M",
     [switch]$BenchOnly,
     [switch]$SkipVoice
 )
@@ -50,7 +52,16 @@ $gpu = (nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits |
 $gpuName = $gpu[0].Trim()
 $vramGb = [math]::Round([int]$gpu[1].Trim() / 1024, 1)
 Ok "$gpuName ($vramGb GB)"
-if ($vramGb -lt 7.5) { Warn "그래픽카드 메모리가 8GB 보다 작아 모델 일부가 CPU 에서 돌아요. 대답이 느릴 수 있어요 (아래 측정 참고)." }
+if ($vramGb -lt 7.5) {
+    Warn "그래픽카드 메모리가 8GB 보다 작아요. 작은 판($($Model.Split(':')[-1])) + KV 캐시 q8_0 · flash attention 으로 GPU 에 다 올려요."
+    if (-not $BenchOnly) {
+        # Ollama 서버 설정 (사용자 환경 변수): 작업 표시줄 Ollama · 켜기 파일 모두 이걸 읽는다. 이미 켜진 Ollama 는 껐다 켜야 적용
+        [Environment]::SetEnvironmentVariable("OLLAMA_FLASH_ATTENTION", "1", "User")
+        [Environment]::SetEnvironmentVariable("OLLAMA_KV_CACHE_TYPE", "q8_0", "User")
+        $env:OLLAMA_FLASH_ATTENTION = "1"; $env:OLLAMA_KV_CACHE_TYPE = "q8_0"
+        Warn "OLLAMA_FLASH_ATTENTION=1 · OLLAMA_KV_CACHE_TYPE=q8_0 저장. Ollama 가 이미 켜져 있었다면 작업 표시줄에서 끄고 다시 켜 주세요 ('ollama ps' 가 100% GPU)."
+    }
+}
 
 # ---------------------------------------------------------------- 2. 프로그램
 Step "2/7 필요한 프로그램"
@@ -107,7 +118,11 @@ if ($Model -like "*kanana*") {
     if ($BenchOnly) { Warn "속도만 재는 중이라 kanana 를 다시 만들지 않아요 (형식 오류가 나면 -BenchOnly 없이 실행)" }
     elseif (-not (Test-Path $modelfile)) { Fail "kanana.Modelfile 이 없어요: $modelfile" }
     else {
-        & $ollama create $Model -f $modelfile
+        # 받은 판(-Model)에 같은 틀을 씌운다: Modelfile 의 FROM 만 그 판으로 바꾼 임시 파일
+        $tmpModelfile = Join-Path $env:TEMP "kanana-$($Model.Split(':')[-1]).Modelfile"
+        (Get-Content $modelfile -Encoding UTF8) -replace '^FROM .*', "FROM $Model" | Set-Content -Encoding UTF8 $tmpModelfile
+        & $ollama create $Model -f $tmpModelfile
+        Remove-Item $tmpModelfile -ErrorAction SilentlyContinue
         if ($LASTEXITCODE -ne 0) { Fail "kanana 를 다시 만들지 못했어요 (ollama create). Ollama 를 다시 켠 뒤 다시 실행" }
         Ok "kanana 템플릿 고침 (kanana.Modelfile)"
     }
@@ -189,6 +204,7 @@ if (-not $secret) {
     "NPC_RELAY_SERVER=$Server"
     "WORKER_CREDENTIALS=$Name`:$secret"
     "NPC_RELAY_NAME=$Name"
+    "NPC_RELAY_MODEL=$Model"
     "NPC_RELAY_BACKUP=" + $(if ($verdict -eq "fast") { "false" } else { "true" })
 ) | Set-Content -Encoding ASCII $EnvFile
 icacls $EnvFile /inheritance:r /grant:r "$(whoami):F" | Out-Null

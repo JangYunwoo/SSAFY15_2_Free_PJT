@@ -62,6 +62,10 @@
 3. 데스크탑보다 느린 PC 는 보조로: `.env` 에 `NPC_RELAY_BACKUP=true` (다른 PC 가 0.5초 안에 안 가져간 작업만 맡아요 →
    빠른 PC 가 놀고 있으면 그쪽이 먼저 받아요. 바꾸려면 `NPC_RELAY_BACKUP_DELAY_MS`)
 4. `py -3.11 npc-relay/relay.py` (또는 그 PC 에서 로컬 서버를 켜면 같이 켜져요)
+5. GPU 메모리가 작은 PC(6GB)는 같은 계열의 작은 판을 써요: `NPC_RELAY_MODEL=hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q3_K_M`
+   + Ollama 환경 변수 `OLLAMA_FLASH_ATTENTION=1` · `OLLAMA_KV_CACHE_TYPE=q8_0` (Ollama 를 껐다 켜기). 그 판도 `kanana.Modelfile` 의 FROM 만 바꿔
+   같은 이름으로 다시 만들어야 해요 (`setup-laptop.ps1` 이 해 줌). 서버가 보낸 모델 계열과 다르면 무시하고 서버 이름을 써요.
+   실제 판은 관리자 NPC 탭 '릴레이 PC' 에 보여요. 측정: [`docs/ops/npc-quant-2026-10-25.md`](../docs/ops/npc-quant-2026-10-25.md)
 
 붙이기 전에 속도부터 재 보세요: `ollama run hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M --verbose "안녕"` 의 `eval rate` 가 데스크탑(RTX 4060)보다 많이
 낮으면 보조로 두는 게 좋아요. 6GB GPU(RTX 4050 노트북)는 8B 모델(4.9GB)이 GPU 에 다 안 들어가 꽤 느릴 수 있어요.
