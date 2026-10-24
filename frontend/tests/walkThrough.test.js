@@ -111,9 +111,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 명동을 2호선 철길 남쪽으로 (광화문 둘레를 비움): 잔디 칸 1963 → 1961 · 길가 장식 736 → 740개
   // 세빛섬을 반포대교 남단 서쪽 강가로 옮기고 보행 다리 끝 출입구 연결로(반포대로 끝 → 강둑)를 냄: 길가 장식 740 → 745개
   // 중랑 장미공원을 화랑대 철도공원 남쪽 18×18칸 잔디 정원으로 (옛 흙길 장미 터널 자리가 잔디가 되고 동부간선도로가 이어짐): 길가 장식 745 → 776개
-  assert.equal(seeded, 1961);
-  assert.equal(props.length, 776);
-  assert.equal((h >>> 0).toString(16), '5e486d7b');
+  // 한강 다리를 강둑에 직각으로 기울이고(진입로·다리 끝 도로) 당산·잠실철교 경로를 바꿔 도로를 다시 뽑음: 잔디 칸 1961 → 1969 · 길가 장식 776 → 749개
+  assert.equal(seeded, 1969);
+  assert.equal(props.length, 749);
+  assert.equal((h >>> 0).toString(16), '2cb6a36');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)
