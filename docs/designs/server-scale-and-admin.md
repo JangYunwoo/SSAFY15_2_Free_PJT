@@ -578,7 +578,7 @@ S10 (언제든) ─────────────────────�
   다섯 게임 기존 테스트 그대로 통과 (바꾼 테스트 없음) + 프론트 `roomSocket.test.js` 6개. 스모크에서 실패는 main 에서도 실패하는 레이싱 리그 2개(`honestRaceIsStoredAndReplayed` · `abandonedRankedTicketIsForfeitedAndTierIsChecked`) 뿐.
 - 사람이 볼 것 (★): 두 브라우저로 한 판씩 — 축구(골 · 시간이 같게), 오리배(같이 하기), 서바이벌(강화 카드), 카트 같이 달리기, 레이싱 리그 친선방. 한 창에서 같은 방을 다른 탭으로 열면 이전 탭에 "다른 창에서 접속했어요", 와이파이를 잠깐 끊었다 켜면 같은 자리로 이어지는지.
 
-**S8 결과 (2026-10-25, MR !MR_NO)**
+**S8 결과 (2026-10-25, MR !464)**
 
 - 서버 `game/room/RoomDrain`: 인스턴스 색 `APP_INSTANCE_COLOR`(blue|green, 없으면 예전 그대로) · drain 상태 · 남은 방 수.
   `RoomHub` 가 drain 에 참여 — `requireSlot` 이 drain 중이면 503 `ROOMS_DRAINING` "서버 점검 준비 중이에요", 방 입장 응답(만들기 · 참가 · 내 방, 다섯 게임)에 `ws` = `/ws/<색>/<게임>/{방}`.
