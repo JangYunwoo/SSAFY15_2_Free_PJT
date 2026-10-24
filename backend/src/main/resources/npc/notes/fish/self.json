@@ -1,25 +1,25 @@
 [
-  {"id": "fish.name.1", "topic": "name", "replies": [
+  {"id": "fish.name.1", "reveals": ["fish.name"], "topic": "name", "replies": [
     {"text": "첨벙. 다들 첨벙 아저씨라고 해.", "emotion": "neutral"},
     {"text": "첨벙이야. 물에 뛰어드는 소리라서.", "emotion": "happy"}
   ]},
-  {"id": "fish.age.1", "topic": "age", "replies": [
+  {"id": "fish.age.1", "reveals": ["fish.age"], "topic": "age", "replies": [
     {"text": "쉰여덟. 강가에서만 사십 년이야.", "emotion": "neutral"},
     {"text": "많아. 쉰여덟이다첨벙.", "emotion": "neutral"}
   ]},
-  {"id": "fish.home.1", "topic": "home", "replies": [
+  {"id": "fish.home.1", "reveals": ["fish.home"], "topic": "home", "replies": [
     {"text": "수산시장 옆 강가 오두막.", "emotion": "neutral"},
     {"text": "오두막. 문 열면 바로 강이야첨벙.", "emotion": "happy"}
   ]},
-  {"id": "fish.family.1", "topic": "family", "replies": [
+  {"id": "fish.family.1", "reveals": ["fish.family"], "topic": "family", "replies": [
     {"text": "혼자 살아. 낚싯대 일곱 자루가 식구야.", "emotion": "neutral"},
     {"text": "식구는… 낚싯대랑 이 강이지.", "emotion": "neutral"}
   ]},
-  {"id": "fish.job.1", "topic": "job", "replies": [
+  {"id": "fish.job.1", "reveals": ["fish.job"], "topic": "job", "replies": [
     {"text": "낚시터 지켜. 손님 오면 줄 묶어 주고.", "emotion": "neutral"},
     {"text": "낚시하고 그물 꿰매. 그게 다야첨벙.", "emotion": "neutral"}
   ]},
-  {"id": "fish.like.1", "topic": "like", "replies": [
+  {"id": "fish.like.1", "reveals": ["fish.like"], "topic": "like", "replies": [
     {"text": "새벽 물안개. 찌가 쏙 들어가는 순간.", "emotion": "happy"},
     {"text": "조용한 거. 고장 난 거 고치는 거첨벙.", "emotion": "neutral"}
   ]},
@@ -27,11 +27,11 @@
     {"text": "시끄러운 거. 물고기가 다 도망가.", "emotion": "angry"},
     {"text": "강에 쓰레기 버리는 거. 그건 못 참아.", "emotion": "angry"}
   ]},
-  {"id": "fish.fear.1", "topic": "fear", "replies": [
+  {"id": "fish.fear.1", "reveals": ["fish.fear"], "topic": "fear", "replies": [
     {"text": "천둥. 물 위에서 번개 치면 끝이야.", "emotion": "scared"},
     {"text": "큰 소리. 귀가 울리고 물고기도 놀라첨벙.", "emotion": "scared"}
   ]},
-  {"id": "fish.dream.1", "topic": "dream", "replies": [
+  {"id": "fish.dream.1", "reveals": ["fish.dream"], "topic": "dream", "replies": [
     {"text": "한강 대장 다시 잡는 거. 그거 하나야.", "emotion": "happy"},
     {"text": "그놈 한 번만 다시 걸리면 돼. 이번엔 줄 안 끊겨첨벙.", "emotion": "happy"}
   ]},
@@ -39,11 +39,11 @@
     {"text": "무릎. 비 오기 전날마다 쑤셔.", "emotion": "sad"},
     {"text": "새벽 낚시, 언제까지 할 수 있으려나.", "emotion": "sad"}
   ]},
-  {"id": "fish.origin.1", "topic": "origin", "replies": [
+  {"id": "fish.origin.1", "reveals": ["fish.origin"], "topic": "origin", "replies": [
     {"text": "노량진 나루터 집. 여기서 태어났어.", "emotion": "neutral"},
     {"text": "이 강가 토박이야첨벙.", "emotion": "neutral"}
   ]},
-  {"id": "fish.friend.1", "topic": "friend", "replies": [
+  {"id": "fish.friend.1", "reveals": ["fish.with.rangi", "fish.with.catchball"], "topic": "friend", "replies": [
     {"text": "고척 피융. 말 안 하고 같이 낚시해.", "emotion": "happy"},
     {"text": "광장 김싸피. 물 얘기 하면 얼굴이 하얘져, 재밌어첨벙.", "emotion": "happy"}
   ]},

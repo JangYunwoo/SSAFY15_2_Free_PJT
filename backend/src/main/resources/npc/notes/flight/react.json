@@ -60,5 +60,12 @@
   {"id": "flight.pardon.1", "topic": "pardon", "replies": [
     {"text": "혼잣말이었습니다. 바람 계산입니다.", "emotion": "neutral"},
     {"text": "다시 말하겠습니다. 오늘 바람은 서풍입니다, 이상입니다.", "emotion": "neutral"}
+  ]},
+  {"id": "flight.life_event.1", "topic": "life_event", "replies": [
+    {"text": "알겠습니다. 기억해 두겠습니다.", "emotion": "neutral"},
+    {"text": "시험이군요. 전날 점검하고 일찍 주무십시오, 이상입니다.", "emotion": "neutral", "when": {"event": ["exam"]}},
+    {"text": "면접이군요. 예상 질문을 미리 세 개만 준비하십시오.", "emotion": "neutral", "when": {"event": ["interview"]}},
+    {"text": "아프시다니, 오늘은 출발하지 말고 쉬십시오.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사군요. 짐은 무거운 것부터 아래에 싣는 게 순서입니다.", "emotion": "neutral", "when": {"event": ["moving"]}}
   ]}
 ]

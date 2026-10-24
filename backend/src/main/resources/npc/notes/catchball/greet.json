@@ -10,7 +10,13 @@
     {"text": "{name}, 또 왔네사슴.", "emotion": "happy", "when": {"bond": ["known"]}},
     {"text": "{name} 왔어? 마침 너한테 물어볼 게 있었어.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
     {"text": "{name}. 기다렸어, 어제 공책에 네 얘기도 적었어.", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "왔어. 지난번 그 얘기, 그 뒤로 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["has_memory"]}}
+    {"text": "왔어. 지난번 그 얘기, 그 뒤로 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "생일은 잘 보냈어? 초를 몇 개 불었는지 궁금해.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "어, 왔어? 시험 답은 찾았어사슴?", "emotion": "neutral", "when": {"memo": ["exam"]}},
+    {"text": "어, 왔네. 면접은 어떻게 됐어?", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "어, 왔어? 몸은 좀 괜찮아?", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "이사는 잘 했어? 새 동네는 어때사슴?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "어, 왔네. 지난번 좋은 일, 다시 생각해도 좋다.", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "catchball.long_time.1", "topic": "long_time", "replies": [
     {"text": "오랜만이네. 음, 그동안 뭐가 달라졌어사슴?", "emotion": "happy"},

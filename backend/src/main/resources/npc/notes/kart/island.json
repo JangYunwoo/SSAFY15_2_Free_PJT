@@ -1,13 +1,13 @@
 [
-  {"id": "kart.about_factory.1", "kind": "reply", "topic": "about_factory", "polish": "allow", "replies": [
+  {"id": "kart.about_factory.1", "reveals": ["kart.with.factory"], "kind": "reply", "topic": "about_factory", "polish": "allow", "replies": [
     {"text": "철이 공장장님은 번개 망가지면 제일 먼저 달려가는 데야. 고쳐 주면서 맨날 혼내지만멍.", "emotion": "happy"},
     {"text": "순서 지켜라, 천천히 해라, 잔소리 대장이야. 그래도 섬에서 제일 믿어.", "emotion": "neutral"}
   ]},
-  {"id": "kart.about_fish.1", "kind": "reply", "topic": "about_fish", "polish": "allow", "replies": [
+  {"id": "kart.about_fish.1", "reveals": ["kart.with.fish"], "kind": "reply", "topic": "about_fish", "polish": "allow", "replies": [
     {"text": "첨벙 아저씨는 내가 가면 오두막으로 쏙 들어가. 왜 그러지멍?", "emotion": "surprised"},
     {"text": "인사하려고 뛰어가면 물고기 도망간대. 나 그렇게 시끄러워?", "emotion": "sad"}
   ]},
-  {"id": "kart.about_stairs.1", "kind": "reply", "topic": "about_stairs", "polish": "allow", "replies": [
+  {"id": "kart.about_stairs.1", "reveals": ["kart.with.stairs"], "kind": "reply", "topic": "about_stairs", "polish": "allow", "replies": [
     {"text": "두식이랑 누가 더 빠른지 매번 내기해! 카트는 내가 이겨멍.", "emotion": "happy"},
     {"text": "계단은 걔가 이기는데, 그건 다리가 짧아서 그런 거야. 다음엔 내가 이긴다!", "emotion": "angry"}
   ]},

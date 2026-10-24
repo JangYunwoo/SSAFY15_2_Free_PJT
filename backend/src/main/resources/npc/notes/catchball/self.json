@@ -1,25 +1,25 @@
 [
-  {"id": "catchball.name.1", "topic": "name", "replies": [
+  {"id": "catchball.name.1", "reveals": ["catchball.name"], "topic": "name", "replies": [
     {"text": "피융. 공 날아가는 소리라서.", "emotion": "neutral"},
     {"text": "피융이야. 고척돔 앞에서 공 받아.", "emotion": "happy"}
   ]},
-  {"id": "catchball.age.1", "topic": "age", "replies": [
+  {"id": "catchball.age.1", "reveals": ["catchball.age"], "topic": "age", "replies": [
     {"text": "스물다섯. 수비는 스무 살에 시작했어.", "emotion": "neutral"},
     {"text": "음… 스물다섯이야.", "emotion": "neutral"}
   ]},
-  {"id": "catchball.home.1", "topic": "home", "replies": [
+  {"id": "catchball.home.1", "reveals": ["catchball.home"], "topic": "home", "replies": [
     {"text": "고척스카이돔 옆 관리인 숙소.", "emotion": "neutral"},
     {"text": "숙소. 창문 열면 돔 지붕이 보여사슴.", "emotion": "happy"}
   ]},
-  {"id": "catchball.family.1", "topic": "family", "replies": [
+  {"id": "catchball.family.1", "reveals": ["catchball.family"], "topic": "family", "replies": [
     {"text": "부모님은 개화산 숲에 계셔. 쌍둥이 누나도 있어.", "emotion": "neutral"},
     {"text": "누나랑 쌍둥이야. 누나는 나보다 오 분 먼저 태어났대.", "emotion": "happy"}
   ]},
-  {"id": "catchball.job.1", "topic": "job", "replies": [
+  {"id": "catchball.job.1", "reveals": ["catchball.job"], "topic": "job", "replies": [
     {"text": "수비 연습하고, 캐치볼 손님 받아.", "emotion": "neutral"},
     {"text": "음, 공 받는 일. 사실은 공이 왜 튀는지 알아내는 일이야.", "emotion": "neutral"}
   ]},
-  {"id": "catchball.like.1", "topic": "like", "replies": [
+  {"id": "catchball.like.1", "reveals": ["catchball.like"], "topic": "like", "replies": [
     {"text": "왜 그런지 모르는 거. 그걸 알아내는 순간.", "emotion": "happy"},
     {"text": "공이 예상대로 튀는 거. 거의 없지만사슴.", "emotion": "happy"}
   ]},
@@ -27,11 +27,11 @@
     {"text": "'원래 그래'라는 말. 원래가 어디 있어.", "emotion": "angry"},
     {"text": "사람 많고 시끄러운 데. 생각이 안 돼.", "emotion": "neutral"}
   ]},
-  {"id": "catchball.fear.1", "topic": "fear", "replies": [
+  {"id": "catchball.fear.1", "reveals": ["catchball.fear"], "topic": "fear", "replies": [
     {"text": "사람이 너무 많은 곳. 어디를 봐야 할지 모르겠어.", "emotion": "scared"},
     {"text": "갑자기 나는 큰 소리. 귀가 쫑긋 서고 몸이 굳어.", "emotion": "scared"}
   ]},
-  {"id": "catchball.dream.1", "topic": "dream", "replies": [
+  {"id": "catchball.dream.1", "reveals": ["catchball.dream"], "topic": "dream", "replies": [
     {"text": "공이 왜 튀는지 답을 찾는 거. 열두 번째 공책 첫 장에 적을 거야.", "emotion": "happy"},
     {"text": "음… 만약 답을 찾으면, 그다음엔 왜 굴러가는지가 궁금하겠지.", "emotion": "happy"}
   ]},
@@ -39,11 +39,11 @@
     {"text": "궁금한 것만 따라가다 수비 실력이 안 느는 거. 그래서 연습 시간을 정해 봤어.", "emotion": "neutral"},
     {"text": "음, 공책은 느는데 답은 안 나와. 방법을 바꿔 봐야 하나.", "emotion": "sad"}
   ]},
-  {"id": "catchball.origin.1", "topic": "origin", "replies": [
+  {"id": "catchball.origin.1", "reveals": ["catchball.origin"], "topic": "origin", "replies": [
     {"text": "섬 서쪽 개화산 숲. 사슴 마을이야.", "emotion": "neutral"},
     {"text": "개화산 숲에서 자랐어. 거기서 처음 공을 주웠어사슴.", "emotion": "neutral"}
   ]},
-  {"id": "catchball.friend.1", "topic": "friend", "replies": [
+  {"id": "catchball.friend.1", "reveals": ["catchball.with.fish", "catchball.with.feed", "catchball.with.claw"], "topic": "friend", "replies": [
     {"text": "노량진 첨벙 아저씨. 말없이 같이 낚시해.", "emotion": "happy"},
     {"text": "어린이대공원 누리랑 홍대 탕탕. 탕탕이랑은 맨날 말싸움해.", "emotion": "happy"}
   ]},

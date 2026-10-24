@@ -193,6 +193,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     private final NpcMemoryStore memories;
     /** 친밀도 (설계 9장, DB) */
     private final NpcBondStore bonds;
+    /** 주민 수첩 '알게 된 것' (설계 14-2 10단계, DB) */
+    private final NpcFactStore facts;
     private final NpcSeats seats;
     private final NpcScene scene = new NpcScene();
     /** 주민 상태 · 기분 (설계 4장). 기분은 서버 메모리라 다시 켜면 바탕 기분에서 시작 */
@@ -213,8 +215,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     @Autowired
     public NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories,
-            NpcBondStore bonds) {
-        this(props, llm, json, stage, memories, bonds, Clock.systemUTC());
+            NpcBondStore bonds, NpcFactStore facts) {
+        this(props, llm, json, stage, memories, bonds, facts, Clock.systemUTC());
     }
 
     /** 테스트용: 친밀도는 메모리에 */
@@ -224,6 +226,12 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories, NpcBondStore bonds,
             Clock clock) {
+        this(props, llm, json, stage, memories, bonds, new NpcFactStore.Local(), clock);
+    }
+
+    NpcChatService(NpcProperties props, NpcLlm llm, JsonMapper json, NpcStage stage, NpcMemoryStore memories, NpcBondStore bonds,
+            NpcFactStore facts, Clock clock) {
+        this.facts = facts;
         this.props = props;
         this.llm = llm;
         this.json = json;
@@ -243,6 +251,26 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     /** 친밀도 (테스트 · 관리용) */
     NpcBondStore bonds() {
         return bonds;
+    }
+
+    /** 수첩 '알게 된 것' (테스트 · 관리용) */
+    NpcFactStore facts() {
+        return facts;
+    }
+
+    /**
+     * 고른 노트가 말하는 주민 사실을 수첩에 남긴다 (설계 14-2 10단계). fallback 노트는 아무것도 말하지 않은 것으로 본다.
+     * DB 가 안 되면 남기지 않는다 — 대답은 그대로 준다
+     */
+    private void learn(UUID player, String npcCode, NpcNotes.Pick pick) {
+        if (pick == null || pick.fallback() || pick.note().reveals().isEmpty()) {
+            return;
+        }
+        try {
+            facts.learn(player, npcCode, pick.note().reveals());
+        } catch (RuntimeException e) {
+            log.warn("NPC 수첩 저장 실패 npc={}: {}", npcCode, e.getMessage());
+        }
     }
 
     /** 친밀도에 일을 반영하고 지금 단계를 돌려준다 (설계 9장). kinds 가 비면 읽기만. DB 가 안 되면 new — 대답은 그대로 준다 */
@@ -268,6 +296,80 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             out.put(code, known.getOrDefault(code, NpcBondStore.STAGES.getFirst()));
         }
         return out;
+    }
+
+    /**
+     * 주민 수첩 (설계 14-2 10단계 R4): 16명마다 지금 하는 일 · 있는 곳(계획표 {@link NpcPlan#at} — 계획표 API 와 같은 칸) · 친밀도 단계와 다음 단계까지 ·
+     * 알게 된 것 (사실 표 {@link NpcKnown} 전부, 아직 모르는 칸은 text 없이 known=false — 몇 칸 남았는지 보이게).
+     * 화면은 at 지점(같은 계획표로 걷는 주민)의 자리로 [길 안내] 를 한다. DB 가 안 되면 친밀도 new · 알게 된 것 없음으로 준다
+     */
+    public Map<String, Object> notebook(PlayerPrincipal me) {
+        Instant now = clock.instant();
+        long day = NpcState.day(now);
+        int minute = NpcState.minuteOfDay(now);
+        Map<String, java.util.Set<String>> learned = Map.of();
+        try {
+            learned = facts.known(me.playerId());
+        } catch (RuntimeException e) {
+            log.warn("NPC 수첩 읽기 실패: {}", e.getMessage());
+        }
+        List<Map<String, Object>> residents = new ArrayList<>();
+        for (String code : NpcNotes.NPCS) {
+            NpcPlan.Entry e = NpcPlan.at(code, day, minute);
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("code", code);
+            r.put("name", NpcPeople.of(code).name());
+            r.put("doing", e.about());
+            r.put("state", e.doing());
+            r.put("at", e.at());
+            r.put("start", e.start());
+            r.put("end", e.end());
+            r.put("bond", bondCard(me.playerId(), code, now));
+            java.util.Set<String> mine = learned.getOrDefault(code, java.util.Set.of());
+            List<Map<String, Object>> known = new ArrayList<>();
+            for (NpcKnown.Fact f : NpcKnown.of(code)) {
+                Map<String, Object> k = new LinkedHashMap<>();
+                k.put("id", f.id());
+                k.put("label", f.label());
+                k.put("known", mine.contains(f.id()));
+                if (mine.contains(f.id())) {
+                    k.put("text", f.text());
+                }
+                known.add(k);
+            }
+            r.put("facts", known);
+            residents.add(r);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("day", day);
+        out.put("minute", minute);
+        out.put("now", now.toEpochMilli());
+        out.put("residents", residents);
+        return out;
+    }
+
+    /** 수첩의 친밀도 칸: 단계 · 다음 단계 · 다음 단계까지 얼마나 왔나 (0~1, 단짝이면 1). 점수 숫자는 보이지 않는다 */
+    private Map<String, Object> bondCard(UUID player, String code, Instant now) {
+        NpcBondStore.Bond b;
+        try {
+            b = bonds.load(player, code);
+        } catch (RuntimeException e) {
+            log.warn("NPC 친밀도 읽기 실패 npc={}: {}", code, e.getMessage());
+            b = NpcBondStore.Bond.NONE;
+        }
+        int level = b.level(now);
+        int score = Math.min(b.score(), level + 1 < NpcBondStore.FLOORS.length ? NpcBondStore.FLOORS[level + 1] : b.score());
+        if (level < NpcBondStore.levelOf(b.score())) {
+            score = NpcBondStore.FLOORS[level]; // 오래 안 만나 내려간 단계
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("stage", NpcBondStore.STAGES.get(level));
+        boolean top = level + 1 >= NpcBondStore.STAGES.size();
+        m.put("next", top ? null : NpcBondStore.STAGES.get(level + 1));
+        m.put("progress", top ? 1.0 : Math.round(100.0 * (score - NpcBondStore.FLOORS[level])
+                / (NpcBondStore.FLOORS[level + 1] - NpcBondStore.FLOORS[level])) / 100.0);
+        m.put("met", b.metCount());
+        return m;
     }
 
     public ChatReply chat(PlayerPrincipal me, String npcCode, ChatRequest req) {
@@ -382,6 +484,8 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
                     } catch (RuntimeException e) {
                         log.warn("NPC 기억 저장 실패 npc={}: {}", npcCode, e.getMessage()); // 대답은 그대로 준다
                     }
+                    // 수첩 (10단계): 쉬는 모드 규칙이 이 말에 고를 노트가 자기 사실을 말하는 노트면 남긴다 (주민은 그 노트를 예시 삼아 같은 사실을 말함)
+                    learn(me.playerId(), npcCode, NpcNotes.pick(npcCode, message, intent, List.of(), now.tags()));
                     return reply;
                 }
             } catch (ApiProblem e) {
@@ -409,23 +513,49 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     }
 
     /**
-     * 쉬는 모드 대답 (설계 6-3): 노트에서 규칙으로 고른다. LLM · 벡터 · 대화 자리를 안 쓰고, 기억도 남기지 않는다 (읽기만: 기억이 있으면 {@code memo: has_memory}).
+     * 쉬는 모드 대답 (설계 6-3): 노트에서 규칙으로 고른다. LLM · 벡터 · 대화 자리를 안 쓴다. 기억이 있으면 {@code memo: has_memory},
+     * 아직 안 물어본 중요한 일이 있으면 {@code memo: exam} 같은 그 일 (설계 14-2 10단계). 중요한 일(life_event)을 들으면 정해진 틀로 기억 한 줄을 남긴다 ({@link NpcLifeEvents}).
      * 노트 · 변형은 지금 상태 태그(시간 · 하는 일 · 기분 · 기운, 설계 4-4)에 맞는 것 중 조건이 구체적인 것부터 고른다 (D3).
      * 같이 하기 제안 버튼은 띄우지 않고 (D9), 같이 가자는 말엔 주민다운 미룸 노트({@code topic: resting})로 대답한다.
      */
     ChatReply rest(PlayerPrincipal me, String npcCode, String player, String message, NpcIntent.Result intent, NpcState.Snapshot now) {
+        String pending = null; // 아직 안 물어본 중요한 일 (10단계: 다음 만남에 "시험은 어땠어?")
         try {
-            if (!memories.load(me.playerId(), npcCode).facts().isEmpty()) {
+            NpcMemoryStore.Memory memory = memories.load(me.playerId(), npcCode);
+            if (!memory.facts().isEmpty()) {
                 now = now.with("memo", "has_memory");
+                String kind = NpcLifeEvents.pending(memory.facts());
+                // 같은 만남(30분 안)에 방금 들은 일을 되묻지 않는다
+                if (kind != null && memory.lastTalkedAt() != null
+                        && memory.lastTalkedAt().isBefore(clock.instant().minus(NpcMemoryStore.SAME_MEETING))) {
+                    pending = kind;
+                    now = now.with("memo", kind);
+                }
             }
         } catch (RuntimeException e) {
             log.warn("NPC 기억 읽기 실패 npc={}: {}", npcCode, e.getMessage()); // 기억 없이 대답한다
+        }
+        NpcLifeEvents.Event life = NpcIntent.LIFE_EVENT.equals(intent.intent()) ? NpcLifeEvents.detect(NpcIntent.normalize(message)) : null;
+        if (life != null) {
+            now = now.with("event", life.kind()); // life_event 노트의 그 일 변형 ("시험이라고? 잘 볼 거야")
         }
         NpcNotes.Pick pick = NpcNotes.pick(npcCode, message, intent, recentOf(me, npcCode), now.tags());
         if (pick == null) {
             throw unavailable();
         }
         used(me, npcCode, pick.variant());
+        learn(me.playerId(), npcCode, pick);
+        // 쉬는 모드 기억 (10단계 R5): 중요한 일은 LLM 없이 정해진 틀로 한 줄 · 그 일을 물어본 인사를 했으면 물어봤다고 한 줄 (같은 일을 또 안 물음)
+        String line = life != null ? life.memory()
+                : pending != null && pick.reply().when() != null && pick.reply().when().getOrDefault("memo", List.of()).contains(pending)
+                        ? NpcLifeEvents.asked(pending) : null;
+        if (line != null) {
+            try {
+                memories.remember(me.playerId(), npcCode, line);
+            } catch (RuntimeException e) {
+                log.warn("NPC 기억 저장 실패 npc={}: {}", npcCode, e.getMessage()); // 대답은 그대로 준다
+            }
+        }
         if (pick.fallback()) {
             restLog.info("npc.rest npc={} how=fallback says=\"{}\"", npcCode, message.replace('"', '\''));
         }

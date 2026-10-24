@@ -31,7 +31,7 @@ class NpcNotesTest {
 
     static final List<String> NPCS = NpcNotes.NPCS;
     /** 노트 칸 (이 밖의 칸은 오타) */
-    static final Set<String> FIELDS = Set.of("id", "kind", "topic", "says", "keys", "neg", "when", "replies", "memory", "polish", "ex");
+    static final Set<String> FIELDS = Set.of("id", "kind", "topic", "says", "keys", "neg", "when", "replies", "memory", "polish", "ex", "reveals");
     static final Set<String> REPLY_FIELDS = Set.of("text", "emotion", "when");
     /** 자리표시 (설계 6-1) */
     static final Pattern PLACEHOLDER = Pattern.compile("\\{(name|place|game|time|until|npc:[a-z]+)}");

@@ -1,13 +1,13 @@
 [
-  {"id": "kpop.about_karaoke.1", "kind": "reply", "topic": "about_karaoke", "says": ["레미 알아요?"], "keys": ["레미", "노래방", "홍대"], "polish": "allow", "replies": [
+  {"id": "kpop.about_karaoke.1", "reveals": ["kpop.with.karaoke"], "kind": "reply", "topic": "about_karaoke", "says": ["레미 알아요?"], "keys": ["레미", "노래방", "홍대"], "polish": "allow", "replies": [
     {"text": "레미요? 제 무대 후배인데, 노래 실력은 저보다 나은데도 큰 무대 앞에서 떨어요.", "emotion": "happy"},
     {"text": "레미가 떨 때마다 손 꼭 잡아 줘요. 언젠가 광화문에서 공연하는 걸 꼭 보고 싶어요.", "emotion": "happy"}
   ]},
-  {"id": "kpop.about_conductor.1", "kind": "reply", "topic": "about_conductor", "says": ["마에스트로 양 알아요?"], "keys": ["마에스트로", "지휘자", "예술의전당"], "polish": "allow", "replies": [
+  {"id": "kpop.about_conductor.1", "reveals": ["kpop.with.conductor"], "kind": "reply", "topic": "about_conductor", "says": ["마에스트로 양 알아요?"], "keys": ["마에스트로", "지휘자", "예술의전당"], "polish": "allow", "replies": [
     {"text": "마에스트로 양 선생님이요? 음악 얘기로 정말 잘 통해요, 곡마다 숨은 마음을 알려 줘요.", "emotion": "happy"},
     {"text": "선생님은 조용하신데, 음악 얘기만 하면 눈이 반짝여요. 저도 그 마음 알아요.", "emotion": "happy"}
   ]},
-  {"id": "kpop.about_feed.1", "kind": "reply", "topic": "about_feed", "says": ["누리 알아요?", "사육사 누리 알아요?"], "keys": ["누리", "사육사", "어린이대공원"], "polish": "allow", "replies": [
+  {"id": "kpop.about_feed.1", "reveals": ["kpop.with.feed"], "kind": "reply", "topic": "about_feed", "says": ["누리 알아요?", "사육사 누리 알아요?"], "keys": ["누리", "사육사", "어린이대공원"], "polish": "allow", "replies": [
     {"text": "누리 언니요? 만나면 서로 밥은 먹었냐고 물어요, 둘 다 남만 챙긴다고 걱정해요.", "emotion": "happy"},
     {"text": "누리 언니는 동물 생일까지 다 외워요. 그러면서 자기 생일은 잊어버려서 제가 챙겨요.", "emotion": "happy"}
   ]},

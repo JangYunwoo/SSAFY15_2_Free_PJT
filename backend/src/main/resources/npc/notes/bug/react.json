@@ -56,5 +56,12 @@
   {"id": "bug.pardon.1", "topic": "pardon", "replies": [
     {"text": "아, 혼잣말이야. 벌레한테 한 말.", "emotion": "neutral"},
     {"text": "음냐… 졸면서 한 말이라 나도 몰라음매.", "emotion": "neutral"}
+  ]},
+  {"id": "bug.life_event.1", "topic": "life_event", "replies": [
+    {"text": "그런 일이 있구나… 잊지 않을게음매.", "emotion": "neutral"},
+    {"text": "시험이구나, 전날엔 푹 자. 그게 제일이야음매.", "emotion": "neutral", "when": {"event": ["exam"]}},
+    {"text": "면접… 떨려도 천천히 말하면 돼.", "emotion": "neutral", "when": {"event": ["interview"]}},
+    {"text": "아프구나… 따뜻하게 덮고 푹 자음매.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가… 새 집 창가에 화분 하나 놓아 봐.", "emotion": "neutral", "when": {"event": ["moving"]}}
   ]}
 ]

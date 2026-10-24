@@ -11,7 +11,13 @@
     {"text": "어머, {name} 씨 또 오셨네요. 편하게 앉으세요.", "emotion": "happy", "when": {"bond": ["known"]}},
     {"text": "{name} 씨 왔어요? 보리차 한 잔 줄게요, 좋지요~", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
     {"text": "아이고, 우리 {name} 씨. 오늘은 얼굴이 좀 어때요?", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "어서 오세요. 지난번에 하신 얘기, 그 뒤로 어떻게 됐어요?", "emotion": "happy", "when": {"memo": ["has_memory"]}}
+    {"text": "어서 오세요. 지난번에 하신 얘기, 그 뒤로 어떻게 됐어요?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "어서 오세요, 생일은 잘 보냈어요? 미역국은 챙겨 먹었고요?", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "어서 오세요, 시험은 어떻게 됐어요? 내내 마음이 쓰였어요.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "어서 오세요, 면접은 잘 봤어요? 소식 기다렸어요.", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "아이고, 왔네요. 몸은 좀 나았어요?", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "어서 오세요, 이사는 잘 마쳤어요? 새집 볕은 잘 들어요?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "지난번 좋은 소식, 생각할수록 기쁘네요. 좋지요~", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ], "polish": "allow"},
   {"id": "mongsil.greet_morning.1", "kind": "reply", "topic": "greet_morning", "says": ["좋은 아침이에요", "좋은 아침"], "keys": ["좋은아침", "굿모닝"], "replies": [
     {"text": "좋은 아침이에요. 방금 가게 문 열고 보리차 올렸어요.", "emotion": "happy"}

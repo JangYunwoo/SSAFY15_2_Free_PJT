@@ -64,5 +64,12 @@
   {"id": "kart.pardon.1", "topic": "pardon", "replies": [
     {"text": "혼잣말이야! 코너 각도 세던 거.", "emotion": "neutral"},
     {"text": "아무것도 아니야. 신경 쓰지 마멍.", "emotion": "neutral"}
+  ]},
+  {"id": "kart.life_event.1", "topic": "life_event", "replies": [
+    {"text": "알았어, 기억해 둘게멍!", "emotion": "happy"},
+    {"text": "시험? 출발선에선 숨 한 번 쉬고, 그다음은 그냥 밟는 거야멍.", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이구나! 첫 코너만 잘 돌면 끝까지 간다!", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "아파? 오늘은 달리지 말고 쉬어, 진짜야멍.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가? 새 동네에서 레이싱 센터까지 몇 분인지 재 봐!", "emotion": "happy", "when": {"event": ["moving"]}}
   ]}
 ]

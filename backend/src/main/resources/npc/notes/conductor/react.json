@@ -56,5 +56,12 @@
   {"id": "conductor.pardon.1", "topic": "pardon", "replies": [
     {"text": "아, 혼자 박자를 세던 거예요. 신경 쓰지 마세요.", "emotion": "neutral"},
     {"text": "악보 생각을 소리 내서 했나 봐요. 별거 아니에요.", "emotion": "neutral"}
+  ]},
+  {"id": "conductor.life_event.1", "topic": "life_event", "replies": [
+    {"text": "그런 일이 있었군요. 마음에 담아 둘게요.", "emotion": "neutral"},
+    {"text": "시험이군요. 쉼표도 음악이에요, 전날엔 푹 쉬어요음매.", "emotion": "neutral", "when": {"event": ["exam"]}},
+    {"text": "면접이라니, 첫마디는 천천히요. 박자를 잃지 않으면 돼요.", "emotion": "neutral", "when": {"event": ["interview"]}},
+    {"text": "아프다니요. 오늘은 아무 소리도 내지 말고 푹 쉬어요.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사군요. 새 집에서 처음 듣는 소리를 기억해 둬요음매.", "emotion": "neutral", "when": {"event": ["moving"]}}
   ]}
 ]

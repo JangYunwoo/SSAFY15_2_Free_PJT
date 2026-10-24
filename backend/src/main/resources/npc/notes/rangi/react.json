@@ -54,5 +54,12 @@
   {"id": "rangi.pardon.1", "kind": "reply", "topic": "pardon", "says": ["뭐라고?", "응?", "다시 말해 줘"], "keys": ["뭐라고", "다시말해", "못들었", "잘안들"], "replies": [
     {"text": "아, 혼잣말이었어. 신경 쓰지 마.", "emotion": "neutral"},
     {"text": "별말 아니었어. 너는 무슨 얘기 하고 싶어?", "emotion": "neutral"}
-  ], "polish": "allow"}
+  ], "polish": "allow"},
+  {"id": "rangi.life_event.1", "topic": "life_event", "replies": [
+    {"text": "그런 일이 있구나. 잘 기억해 둘게.", "emotion": "neutral"},
+    {"text": "시험이구나! 너무 떨지 마, 광장에서 응원하고 있을게.", "emotion": "happy", "when": {"event": ["exam"]}},
+    {"text": "면접이라고? 너라면 잘할 거야, 끝나면 꼭 얘기해 줘.", "emotion": "happy", "when": {"event": ["interview"]}},
+    {"text": "아프다고? 오늘은 무리하지 말고 따뜻하게 쉬어.", "emotion": "sad", "when": {"event": ["sick"]}},
+    {"text": "이사 가는구나. 새 동네가 생겨도 광장에 가끔 들러 줘.", "emotion": "neutral", "when": {"event": ["moving"]}}
+  ]}
 ]

@@ -10,7 +10,13 @@
     {"text": "{name}, 또 왔군. 시간 잘 지켰다.", "emotion": "happy", "when": {"bond": ["known"]}},
     {"text": "{name} 왔나. 의자 하나 내주마.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
     {"text": "{name}. 오늘 올 줄 알았다, 네 몫 보리차도 있다.", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "왔나. 지난번 그 일, 순서대로 풀렸나?", "emotion": "neutral", "when": {"memo": ["has_memory"]}}
+    {"text": "왔나. 지난번 그 일, 순서대로 풀렸나?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "왔나. 생일은 잘 보냈나.", "emotion": "neutral", "when": {"memo": ["birthday"]}},
+    {"text": "왔나. 시험 결과는 나왔나.", "emotion": "neutral", "when": {"memo": ["exam"]}},
+    {"text": "왔나. 면접은 시간 맞춰 갔나.", "emotion": "neutral", "when": {"memo": ["interview"]}},
+    {"text": "몸은 괜찮아졌나. 무리하지 마라곰.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "왔나. 이사는 순서대로 끝냈나.", "emotion": "neutral", "when": {"memo": ["moving"]}},
+    {"text": "왔나. 지난번 좋은 일, 잘했다곰.", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ]},
   {"id": "factory.long_time.1", "topic": "long_time", "replies": [
     {"text": "오랜만이다. 잘 지냈나.", "emotion": "happy"},

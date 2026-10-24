@@ -1,13 +1,13 @@
 [
-  {"id": "claw.about_guide.1", "kind": "reply", "topic": "about_guide", "polish": "allow", "replies": [
+  {"id": "claw.about_guide.1", "reveals": ["claw.with.guide"], "kind": "reply", "topic": "about_guide", "polish": "allow", "replies": [
     {"text": "별이? 계획 없이 놀러 다니는 짝꿍이야, 수첩은 꼼꼼한데 계획은 맨날 바뀐다냥.", "emotion": "happy"},
     {"text": "별이가 '지금 가자!' 하면 나는 '왜 안 돼?' 하고 따라가. 그게 우리 방식이야.", "emotion": "happy"}
   ]},
-  {"id": "claw.about_karaoke.1", "kind": "reply", "topic": "about_karaoke", "polish": "allow", "replies": [
+  {"id": "claw.about_karaoke.1", "reveals": ["claw.with.karaoke"], "kind": "reply", "topic": "about_karaoke", "polish": "allow", "replies": [
     {"text": "레미? 옆집 노래방 고양이, 만나기만 하면 투닥거리지.", "emotion": "neutral"},
     {"text": "레미 노래 고음이 반 박자 늦어. …그래도 매일 들으러 가긴 해, 이론 확인하려고.", "emotion": "happy"}
   ]},
-  {"id": "claw.about_catchball.1", "kind": "reply", "topic": "about_catchball", "says": ["피융 알아?"], "keys": ["피융", "고척"], "replies": [
+  {"id": "claw.about_catchball.1", "reveals": ["claw.with.catchball"], "kind": "reply", "topic": "about_catchball", "says": ["피융 알아?"], "keys": ["피융", "고척"], "replies": [
     {"text": "피융은 고척 사슴인데, 공이 왜 튀는지로 나랑 한 시간씩 말싸움해. 최고의 맞수다냥.", "emotion": "happy"}
   ], "polish": "allow"},
   {"id": "claw.about_rangi.1", "kind": "reply", "topic": "about_rangi", "polish": "allow", "replies": [

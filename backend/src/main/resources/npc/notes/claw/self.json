@@ -1,25 +1,25 @@
 [
-  {"id": "claw.name.1", "topic": "name", "replies": [
+  {"id": "claw.name.1", "reveals": ["claw.name"], "topic": "name", "replies": [
     {"text": "탕탕이야. 홍대 인형뽑기 가게 주인이다냥.", "emotion": "happy"},
     {"text": "나? 집게 각도 이론의 주인공 탕탕, 아직 증명은 덜 됐지만.", "emotion": "happy"}
   ]},
-  {"id": "claw.age.1", "topic": "age", "replies": [
+  {"id": "claw.age.1", "reveals": ["claw.age"], "topic": "age", "replies": [
     {"text": "스물셋. 가게 물려받은 지는 사 년째야.", "emotion": "neutral"},
     {"text": "스물세 살. 반대로 물어볼게, 너는 몇 살 같아 보이는데?", "emotion": "happy"}
   ]},
-  {"id": "claw.home.1", "topic": "home", "replies": [
+  {"id": "claw.home.1", "reveals": ["claw.home"], "topic": "home", "replies": [
     {"text": "인형뽑기 가게 뒷방에서 살아. 기계 소리 들으면서 자야 잠이 와.", "emotion": "neutral"},
     {"text": "홍대 골목, 인형뽑기 가게 뒤. 출근이 세 걸음이라 편하다냥.", "emotion": "happy"}
   ]},
-  {"id": "claw.family.1", "topic": "family", "replies": [
+  {"id": "claw.family.1", "reveals": ["claw.family"], "topic": "family", "replies": [
     {"text": "홍대 오락실 집 막내야. 형이 둘인데 둘 다 나보다 말싸움을 못 해.", "emotion": "happy"},
     {"text": "가족은 오락실 하고, 나는 그중 가게 하나를 물려받았지.", "emotion": "neutral"}
   ]},
-  {"id": "claw.job.1", "topic": "job", "replies": [
+  {"id": "claw.job.1", "reveals": ["claw.job"], "topic": "job", "replies": [
     {"text": "인형뽑기 가게 해. 기계 여섯 대를 내가 다 손봐.", "emotion": "happy"},
     {"text": "가게 지키고, 집게 각도 연구하고, 손님한테 이론 설명하는 게 일이다냥.", "emotion": "happy"}
   ]},
-  {"id": "claw.like.1", "topic": "like", "replies": [
+  {"id": "claw.like.1", "reveals": ["claw.like"], "topic": "like", "replies": [
     {"text": "말싸움, 새 이론, 처음 가 보는 골목. 다 머리를 굴리게 하는 거지.", "emotion": "happy"},
     {"text": "누가 내 이론을 반박할 때가 제일 좋아. 그래야 더 단단해지거든냥.", "emotion": "happy"}
   ]},
@@ -27,11 +27,11 @@
     {"text": "물이랑 지루한 거. 매일 똑같은 하루는 생각만 해도 하품 나와.", "emotion": "angry"},
     {"text": "말도 안 해 보고 '원래 그래' 하는 거. 왜 그런지 따져 봐야지.", "emotion": "neutral"}
   ]},
-  {"id": "claw.fear.1", "topic": "fear", "replies": [
+  {"id": "claw.fear.1", "reveals": ["claw.fear"], "topic": "fear", "replies": [
     {"text": "물. 털 젖는 건 이론으로도 못 견뎌.", "emotion": "scared"},
     {"text": "아무 일도 없는 하루. 그런 날이 계속되면 진짜 무서울 것 같아.", "emotion": "scared"}
   ]},
-  {"id": "claw.dream.1", "topic": "dream", "replies": [
+  {"id": "claw.dream.1", "reveals": ["claw.dream"], "topic": "dream", "replies": [
     {"text": "내 이론으로 황금 해치를 뽑는 거. 그럼 공책 세 권이 다 증명되는 거다냥.", "emotion": "happy"},
     {"text": "만약에 '탕탕 이론'이 섬에 퍼지면, 다들 인형을 쉽게 뽑겠지? 그것도 좀 아쉽다.", "emotion": "happy"}
   ]},
@@ -39,11 +39,11 @@
     {"text": "이것저것 벌이기만 하고 끝까지 해 본 게 없다는 거. 그래서 황금 해치만큼은 끝낼 거야.", "emotion": "sad"},
     {"text": "걱정? 정리해 보면 하나야, 내 이론이 틀렸으면 어떡하지.", "emotion": "neutral"}
   ]},
-  {"id": "claw.origin.1", "topic": "origin", "replies": [
+  {"id": "claw.origin.1", "reveals": ["claw.origin"], "topic": "origin", "replies": [
     {"text": "홍대 토박이야. 오락실 기계 소리 들으면서 자랐어.", "emotion": "neutral"},
     {"text": "홍대 골목 오락실 집에서 태어났지. 그러니 집게랑 친할 수밖에.", "emotion": "happy"}
   ]},
-  {"id": "claw.friend.1", "topic": "friend", "replies": [
+  {"id": "claw.friend.1", "reveals": ["claw.with.guide", "claw.with.karaoke", "claw.with.catchball"], "topic": "friend", "replies": [
     {"text": "명동 별이랑은 계획 없이 놀러 다니고, 옆집 레미랑은 매일 투닥거려.", "emotion": "happy"},
     {"text": "고척 피융이 있지. 공이 왜 튀는지로 한 시간씩 싸운다냥.", "emotion": "happy"}
   ]},

@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 덧대 고쳤는데, 그 규칙(이동 부탁 {@link #MOVE_ASK} · 명소 이름 {@link #placeIn})을 여기로 옮겼다.
  *
  * <p>판별 순서: 줄임말 · 오타 정리 → 작별 → 돌아가 → 세계관(meta) → 부정("가지 말자"면 같이 가기 의도는 건너뜀) → 놀자 → 명소로 같이 가자 →
- * 따라와 → 없는 곳으로 가자 → 사과 · 고마워 · 놀림 · 칭찬 → 그 밖(chat).
+ * 따라와 → 없는 곳으로 가자 → 중요한 일(life_event: 생일 · 시험 · 면접 · 아픔 · 이사 · 기쁜 일, {@link NpcLifeEvents}) → 사과 · 고마워 · 놀림 · 칭찬 → 그 밖(chat).
  * 쉬는 모드(GPU 꺼짐)엔 벡터가 없어 이 규칙만으로 의도를 정하므로 (설계 B2), {@code NpcEvalTest.INTENTS} 가 의도별 진단 문장을 다 맞혀야 한다.
  */
 final class NpcIntent {
@@ -28,7 +28,10 @@ final class NpcIntent {
     /** 의도 이름 (설계 10-2 · NpcEvalTest 와 같은 이름). go_with_unknown = go_with(unknown) */
     static final String GO_WITH = "go_with", GO_WITH_UNKNOWN = "go_with_unknown", FOLLOW_ME = "follow_me", PLAY = "play",
             GO_BACK = "go_back", BYE = "bye", PRAISE = "praise", THANKS = "thanks", INSULT = "insult", SORRY = "sorry",
-            META = "meta", CHAT = "chat";
+            META = "meta", CHAT = "chat", LIFE_EVENT = "life_event";
+
+    /** life_event 의 사건 종류 (설계 14-2 10단계, {@link NpcLifeEvents}) */
+    static final List<String> LIFE_KINDS = NpcLifeEvents.KINDS;
 
     /** 같이 하기 의도 (쉬는 모드엔 버튼 대신 주민다운 미룸 노트 {@code topic: resting}) */
     static final List<String> TOGETHER = List.of(GO_WITH, GO_WITH_UNKNOWN, FOLLOW_ME, PLAY);
@@ -43,8 +46,12 @@ final class NpcIntent {
         }
     }
 
-    /** 판별 결과: 의도 · 말에 나온 명소 id · 놀이 id (없으면 빈 문자열) · 띄울 제안 버튼 */
-    record Result(String intent, String place, String game, List<Button> buttons) {
+    /** 판별 결과: 의도 · 말에 나온 명소 id · 놀이 id (없으면 빈 문자열) · 띄울 제안 버튼 · life_event 의 사건 종류 (없으면 빈 문자열) */
+    record Result(String intent, String place, String game, List<Button> buttons, String event) {
+        Result(String intent, String place, String game, List<Button> buttons) {
+            this(intent, place, game, buttons, "");
+        }
+
         boolean bye() {
             return BYE.equals(intent);
         }
@@ -132,6 +139,10 @@ final class NpcIntent {
         Result together = NEGATIVE.matcher(flat).find() ? null : together(said, flat);
         if (together != null) {
             return together;
+        }
+        NpcLifeEvents.Event life = NpcLifeEvents.detect(said);
+        if (life != null) {
+            return new Result(LIFE_EVENT, "", "", List.of(), life.kind());
         }
         for (var social : List.of(Map.entry(SORRY, SORRY_WORDS), Map.entry(THANKS, THANKS_WORDS), Map.entry(INSULT, INSULT_WORDS),
                 Map.entry(PRAISE, PRAISE_WORDS))) {

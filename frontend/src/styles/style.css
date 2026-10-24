@@ -1758,3 +1758,18 @@ body:has(#garage) #phoneBtn { display: none; }
 #maintenancePanel { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(20, 24, 32, .72); }
 #maintenancePanel .panel { max-width: min(90vw, 440px); text-align: center; }
 #maintenancePanel .hint { opacity: .75; font-size: 14px; }
+/* 🗒️ 주민 수첩 (npc-life-companion 10단계) */
+#npcBook { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(480px, calc(100vw - 32px)); max-height: min(620px, calc(100vh - 120px)); display: flex; flex-direction: column; gap: 10px; pointer-events: auto; z-index: 6; }
+#npcBook h2 { margin: 0; font-size: 22px; font-weight: var(--weight); }
+.npc-book-sum { margin: 0; font-size: 13px; color: var(--sub); }
+.npc-card-top { display: flex; align-items: center; gap: 10px; }
+.npc-card-top .portrait { flex: none; border-radius: 50%; background: var(--panel); }
+.npc-card-face { flex: none; width: 44px; height: 44px; display: grid; place-items: center; font-size: 26px; border-radius: 50%; background: var(--panel); }
+.npc-card-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.npc-card-who b { font-weight: var(--weight); font-size: 17px; }
+.npc-card-who small { font-size: 13px; color: var(--sub); }
+.npc-card-bond { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.npc-card-bond small { color: var(--sub); font-size: 12px; }
+.npc-card-facts { align-self: flex-start; padding-left: 0; }
+.npc-facts li span { text-align: left; }
+.npc-facts li b { font-weight: var(--weight); margin-right: 4px; }

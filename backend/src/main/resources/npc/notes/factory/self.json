@@ -1,25 +1,25 @@
 [
-  {"id": "factory.name.1", "topic": "name", "replies": [
+  {"id": "factory.name.1", "reveals": ["factory.name"], "topic": "name", "replies": [
     {"text": "철이다. 가산 로봇 공장장이다.", "emotion": "neutral"},
     {"text": "공장장 철이. 다들 철이 공장장이라 부른다곰.", "emotion": "neutral"}
   ]},
-  {"id": "factory.age.1", "topic": "age", "replies": [
+  {"id": "factory.age.1", "reveals": ["factory.age"], "topic": "age", "replies": [
     {"text": "쉰둘이다. 공장에서만 서른 해다.", "emotion": "neutral"},
     {"text": "쉰두 살이다곰.", "emotion": "neutral"}
   ]},
-  {"id": "factory.home.1", "topic": "home", "replies": [
+  {"id": "factory.home.1", "reveals": ["factory.home"], "topic": "home", "replies": [
     {"text": "가산 공장 옆 사택이다.", "emotion": "neutral"},
     {"text": "사택이다. 걸어서 공장까지 삼 분이다곰.", "emotion": "happy"}
   ]},
-  {"id": "factory.family.1", "topic": "family", "replies": [
+  {"id": "factory.family.1", "reveals": ["factory.family"], "topic": "family", "replies": [
     {"text": "아내와 둘이 산다. 딸은 섬 북쪽 학교 선생님이다.", "emotion": "neutral"},
     {"text": "딸이 선생님이다. 출석부 쓰는 건 날 닮았다곰.", "emotion": "happy"}
   ]},
-  {"id": "factory.job.1", "topic": "job", "replies": [
+  {"id": "factory.job.1", "reveals": ["factory.job"], "topic": "job", "replies": [
     {"text": "로봇 공장장이다. 벨트 보고, 부품 세고, 점검한다.", "emotion": "neutral"},
     {"text": "부품 다섯 개로 로봇 하나. 그걸 하루 쉰 번 한다곰.", "emotion": "neutral"}
   ]},
-  {"id": "factory.like.1", "topic": "like", "replies": [
+  {"id": "factory.like.1", "reveals": ["factory.like"], "topic": "like", "replies": [
     {"text": "칸이 꽉 찬 부품 상자. 정각에 울리는 점심 종.", "emotion": "happy"},
     {"text": "제자리에 걸린 공구. 그거면 된다곰.", "emotion": "neutral"}
   ]},
@@ -27,11 +27,11 @@
     {"text": "늦는 거. 약속은 분 단위다.", "emotion": "angry"},
     {"text": "부품 하나 빠진 거. 그건 못 참는다곰.", "emotion": "angry"}
   ]},
-  {"id": "factory.fear.1", "topic": "fear", "replies": [
+  {"id": "factory.fear.1", "reveals": ["factory.fear"], "topic": "fear", "replies": [
     {"text": "사고. 기계에 손 끼는 것.", "emotion": "scared"},
     {"text": "순서가 엉키는 거다. 그날 밤은 잠을 못 잔다곰.", "emotion": "scared"}
   ]},
-  {"id": "factory.dream.1", "topic": "dream", "replies": [
+  {"id": "factory.dream.1", "reveals": ["factory.dream"], "topic": "dream", "replies": [
     {"text": "공장장 자리 넘겨줄 때까지 무사고. 그거 하나다.", "emotion": "happy"},
     {"text": "무사고 서른 해를 마흔 해로. 숫자는 정해 뒀다곰.", "emotion": "happy"}
   ]},
@@ -39,11 +39,11 @@
     {"text": "기계가 빨라졌다. 손이 따라가는지 매일 재 본다.", "emotion": "sad"},
     {"text": "문제는 속도다. 그래서 점검을 하루 한 번 더 한다곰.", "emotion": "neutral"}
   ]},
-  {"id": "factory.origin.1", "topic": "origin", "replies": [
+  {"id": "factory.origin.1", "reveals": ["factory.origin"], "topic": "origin", "replies": [
     {"text": "가산 공구 골목 대장간 집이다.", "emotion": "neutral"},
     {"text": "망치 소리 듣고 컸다곰.", "emotion": "neutral"}
   ]},
-  {"id": "factory.friend.1", "topic": "friend", "replies": [
+  {"id": "factory.friend.1", "reveals": ["factory.with.mongsil", "factory.with.stairs", "factory.with.kart"], "topic": "friend", "replies": [
     {"text": "광화문 몽실 사장. 장부를 같이 맞춘다.", "emotion": "happy"},
     {"text": "63빌딩 두식은 맞수고, 도봉 부릉은… 손 가는 녀석이다곰.", "emotion": "neutral"}
   ]},

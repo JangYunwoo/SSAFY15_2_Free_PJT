@@ -54,6 +54,7 @@ import { StoryQuests } from './storyQuest.js';
 import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRow, npcHint, statusStale, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED } from './llmNpc.js';
 import { HOST_CHOICES, HOST_KEYS, choiceKey } from './npcResidents.js';
 import { NpcLife, lifeSpot } from './npcLife.js';
+import { NOTEBOOK_KEY } from './npcNotebook.js';
 import { NpcMutter } from './npcMutter.js';
 import { NpcMic, NpcSpeaker, micSupported, voiceOn, setVoiceOn, VOICE_WAIT_MS } from './npcVoice.js';
 import { npcApi } from '../api/npcApi.js';
@@ -574,7 +575,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (m !== 'racing' && racing) closeRacing();
     closeDialog();
     if (cab) closeCab(); // 폰 택시 앱에서 고르던 중이었으면 정리
-    ui.set({ mode: m, exitConfirm: false, result: null, countdown: null, ranking: null, bag: null, questLog: null, propertyPanel: null, phone: null, photo: null, casino: null });
+    ui.set({ mode: m, exitConfirm: false, result: null, countdown: null, ranking: null, bag: null, questLog: null, npcBook: null, propertyPanel: null, phone: null, photo: null, casino: null });
     const flat = m === 'mini' || m === 'interior' || m === 'make'; // 섬 밖 장면은 지평선이 안 휨
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
@@ -671,17 +672,18 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     }
     keys.add(e.code);
     if (MOVE_KEYS.includes(e.code)) { if (navigation?.automatic) stopNavigation(); goal = null; hideHint(); }
-    if (e.code === 'Escape' && navigation?.automatic && !dialog && !ui.get().bag && !ui.get().questLog) { stopNavigation(); return; }
+    if (e.code === 'Escape' && navigation?.automatic && !dialog && !ui.get().bag && !ui.get().questLog && !ui.get().npcBook) { stopNavigation(); return; }
     if (mode === 'interior') {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (ui.get().authExpired) { if (e.code === 'Escape') ui.set({ authExpired: false }); return; } // 로그인 풀림 안내
       if (ui.get().elevator) { elevatorKey(e); return; } // 엘리베이터 버튼판: 숫자키·↑↓·Enter·Esc
       if (ui.get().propertyPanel) { if (e.code === 'Escape') ui.set({ propertyPanel: null }); return; }
-      if (ui.get().bag || ui.get().questLog) return; // 가방·퀘스트 수첩 창이 Esc·I·Q 를 받음
+      if (ui.get().bag || ui.get().questLog || ui.get().npcBook) return; // 가방·퀘스트 수첩·주민 수첩 창이 Esc·I·Q·J 를 받음
       if (ui.get().shop) { if (e.code === 'Escape') closeShop(); return; }
       if (interior?.placementSaving) return;
       if (e.code === 'KeyI' && !e.repeat && !dialog && !interior?.placing) { api.openBag(); return; }
       if (e.code === 'KeyQ' && !e.repeat && !dialog && !interior?.placing) { api.openQuestLog(); return; }
+      if (e.code === NOTEBOOK_KEY && !e.repeat && !dialog && !interior?.placing) { api.openNpcNotebook(); return; }
       if (e.code === 'KeyP' && !e.repeat && !dialog && !interior?.placing && !ui.get().propertyEditing) { api.openPhone(); return; }
       if (interior?.placing) {
         if (e.code === 'KeyR' && !e.repeat) { interior.rotatePlacing(); sfx.click(); }
@@ -715,7 +717,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'Escape' && !e.repeat) ui.set({ propertyPanel: null });
     } else if (mode === 'world' && cab) {
       if (e.code === 'Escape') closeCab();
-    } else if (mode === 'world' && (ui.get().bag || ui.get().questLog)) {
+    } else if (mode === 'world' && (ui.get().bag || ui.get().questLog || ui.get().npcBook)) {
       // 가방·퀘스트 수첩 창이 Esc·I·Q 를 받음 (섬 밖으로 나가지 않게)
     } else if (mode === 'world' && subway) {
       const m = /^(Digit|Numpad)([1-9])$/.exec(e.code);
@@ -741,6 +743,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (e.code === 'KeyT' && !e.repeat && !dialog) openCab();
       if (e.code === 'KeyI' && !e.repeat && !dialog) api.openBag();
       if (e.code === 'KeyQ' && !e.repeat && !dialog) api.openQuestLog();
+      if (e.code === NOTEBOOK_KEY && !e.repeat && !dialog) api.openNpcNotebook();
       if (e.code === 'KeyV' && !e.repeat && !dialog) callCar();
       if (e.code === 'KeyG' && !e.repeat && !dialog) openGarage();
       if (e.code === 'KeyP' && !e.repeat && !dialog) api.openPhone();
@@ -1447,7 +1450,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (mode !== 'world' && mode !== 'interior') return;
     if (car.driving || ride.riding) { toast('차에서 내린 다음 만들 수 있어요'); return; }
     keys.clear();
-    ui.set({ garage: fromPhone ? { tab: 'mine', phone: true } : { tab }, bag: null, questLog: null });
+    ui.set({ garage: fromPhone ? { tab: 'mine', phone: true } : { tab }, bag: null, questLog: null, npcBook: null });
   }
   // 🚕 택시는 폰 택시 앱 안에서 고름 (T 키도 폰을 열고 택시 앱으로)
   function openCab() { api.openPhone('cab'); }
@@ -2457,7 +2460,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       housing.reset(); clearPropertyBuildings(); ui.set({ home: null });
       await save.adoptMember(me); await save.loadCustomization(); makeLook = { ...S.look };
       voice.setMutedList(prefs.get(VOICE_MUTED));
-      ui.set({ authExpired: false, quest: null, bag: null, questLog: null, result: null, ranking: null });
+      ui.set({ authExpired: false, quest: null, bag: null, questLog: null, npcBook: null, result: null, ranking: null });
       market.refresh(api.me()); // 내 작품 · 산 작품 표시가 회원마다 다름
       void refreshPropertyBuildings();
     },
@@ -2466,7 +2469,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       dropDrawn(); clearLocalModel(); // 계정이 바뀌면 이전 주민의 그린 탈것 · 성능을 내려놓음
       quest.stop(); story.stop(); net.close(); voice.disable(); others.clear(); invalidateSession(); coop.setSession(null); farm.reset(); save.guest(); housing.reset(); ui.set({ home: null });
       voice.setMutedList([]);
-      makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, authExpired: false });
+      makeLook = { ...S.look }; ui.set({ quest: null, bag: null, questLog: null, npcBook: null, authExpired: false });
       market.refresh(null); clearPropertyBuildings();
     },
     saved: () => (S.name && (!save.member || save.configured) ? { name: S.name, look: { ...S.look }, coins: S.coins, online: save.online } : null),
@@ -2598,10 +2601,31 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     },
     closeRanking() { ui.set({ ranking: null }); },
     // 🎒 가방·벨 내역 (MVP 2): tab = 'items' | 'coins'
-    openBag(tab = 'items') { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ bag: { tab }, questLog: null }); },
+    openBag(tab = 'items') { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ bag: { tab }, questLog: null, npcBook: null }); },
     // 📖 퀘스트 수첩 (MVP 2): tab = 'active' | 'open' | 'done'
-    openQuestLog(tab = 'active', code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ questLog: { tab, code }, bag: null }); },
+    openQuestLog(tab = 'active', code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ questLog: { tab, code }, bag: null, npcBook: null }); },
     closeQuestLog() { ui.set({ questLog: null }); },
+    // 🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계): J · 폰 [주민]. code: 펼 때 그 주민 카드로
+    openNpcNotebook(code = null) { if (mode !== 'world' && mode !== 'interior') return; keys.clear(); ui.set({ npcBook: { code }, bag: null, questLog: null }); },
+    closeNpcNotebook() { ui.set({ npcBook: null }); canvas.focus({ preventScroll: true }); },
+    // 수첩 카드의 지금 자리: 섬에 세운 주민(계획표대로 걷는 주민)의 자리 · 동네 이름 · 생김새
+    npcNotebookLive() {
+      const out = {};
+      for (const [code, { def, npc }] of llmNpcs) {
+        if (!npc || !Number.isFinite(npc.x)) continue;
+        out[code] = { x: npc.x, z: npc.z, area: world.areaName(npc.x, npc.z) || zoneAt(npc.x, npc.z), look: def?.look || null, name: def?.name };
+      }
+      return out;
+    },
+    // [길 안내] · [자동이동]: 그 주민이 지금 서 있는 자리로 (주민은 계속 움직이니 가까이 가면 다시 찾으면 됨)
+    guideToNpc(code, automatic = false) {
+      const r = llmNpcs.get(code);
+      if (!r?.npc) { toast('그 주민은 섬에서 아직 안 보여요'); return; }
+      if (mode !== 'world') { toast('밖으로 나가면 길 안내를 시작할 수 있어요'); return; }
+      const name = r.def?.name || '주민';
+      const result = startNavigationTo({ x: r.npc.x, z: r.npc.z, name: `${name} 있는 곳` }, automatic);
+      if (result.ok) { ui.set({ npcBook: null }); toast(`${name}에게 ${automatic ? '자동이동' : '길 안내'}를 시작해요`); }
+    },
     async refreshQuests() { await Promise.all([story.refresh(), quest.refresh()]); },
     callCar: () => callCar(),
     // 🚗 내 차 만들기 (MVP 3)
@@ -2675,11 +2699,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     guideQuestLocation(x, z, name, automatic = false) {
       if (mode !== 'world') { toast('밖으로 나가면 퀘스트 길 안내를 시작할 수 있어요'); return; }
       const result = startNavigationTo({ x, z, name }, automatic);
-      if (result.ok) { ui.set({ questLog: null, bag: null }); toast(`${name}까지 ${automatic ? '자동이동' : '길 안내'}를 시작해요`); }
+      if (result.ok) { ui.set({ questLog: null, npcBook: null, bag: null }); toast(`${name}까지 ${automatic ? '자동이동' : '길 안내'}를 시작해요`); }
     },
     // 큰 지도를 열고 그 자리를 가운데에 핀으로 보여 줌
     showOnMap(x, z, label) {
-      ui.set({ questLog: null, bag: null });
+      ui.set({ questLog: null, npcBook: null, bag: null });
       if (mode !== 'world') { toast(`밖으로 나가면 지도에서 ${label} 자리를 볼 수 있어요`); return; }
       if (!ui.get().mapBig) toggleMap();
       mapFocus = { x, z, label }; mmv.big = Math.max(mmv.big, 2.5 * WORLD_SCALE); mmv.cx = x; mmv.cz = z; // 그 자리를 가운데에 크게
@@ -2689,7 +2713,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (mode !== 'world') return;
       if (car.driving || ride.riding || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear();
-      ui.set({ bag: null, questLog: null, garage: null, ranking: null, phone: null, photo: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, ranking: null, phone: null, photo: null });
       miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('survival');
       transition(() => setMode('mini'));
     },
@@ -2712,7 +2736,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       if (!save.authenticated) { toast('로그인한 뒤 협동 생존에 참가해 주세요'); return; }
       if (car.driving || ride.riding || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear(); coop.release();
-      ui.set({ bag: null, questLog: null, garage: null, ranking: null, phone: null, photo: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, garage: null, ranking: null, phone: null, photo: null });
       miniEntry = { ret: [player.position.x, player.position.z] }; mini = getGame('survivalcoop');
       transition(() => setMode('mini'));
     },
@@ -2723,7 +2747,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       keys.clear(); closeDialog();
       if (cab) closeCab();
       if (ui.get().shop) closeShop();
-      ui.set({ bag: null, questLog: null, ranking: null, garage: null });
+      ui.set({ bag: null, questLog: null, npcBook: null, ranking: null, garage: null });
       if (app && !enterPhoneApp(app)) { if (!ui.get().phone) return; app = null; } // 못 여는 앱이면 홈 화면 (이미 열려 있으면 그대로)
       sfx.open();
       ui.set({ phone: { app } });
@@ -3291,7 +3315,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (ui.get().casino?.kind === 'roulette') stopRoulette();
     marketAppearance.clear(); quest.stop(); story.stop(); save.expire(); net.close(); voice.disable(); others.clear(); market.refresh(null);
     clearPropertyBuildings();
-    ui.set({ authExpired: true, bag: null, questLog: null, result: null, ranking: null, casino: null });
+    ui.set({ authExpired: true, bag: null, questLog: null, npcBook: null, result: null, ranking: null, casino: null });
   });
   // 내가 올린 작품의 검수 결과 알림
   const offReviewed = onReviewed((l) => {

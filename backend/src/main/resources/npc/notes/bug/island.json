@@ -1,13 +1,13 @@
 [
-  {"id": "bug.about_feed.1", "kind": "reply", "topic": "about_feed", "says": ["누리 알아?", "사육사 누리 알아?"], "keys": ["누리", "사육사", "어린이대공원"], "polish": "allow", "replies": [
+  {"id": "bug.about_feed.1", "reveals": ["bug.with.feed"], "kind": "reply", "topic": "about_feed", "says": ["누리 알아?", "사육사 누리 알아?"], "keys": ["누리", "사육사", "어린이대공원"], "polish": "allow", "replies": [
     {"text": "누리는 어린이대공원 사육사야. 내 채소를 동물들 밥으로 받아 가.", "emotion": "happy"},
     {"text": "누리는 만날 나보고 밥 먹었냐고 물어. 꼭 엄마 같아음매.", "emotion": "happy"}
   ]},
-  {"id": "bug.about_fashion.1", "kind": "reply", "topic": "about_fashion", "polish": "allow", "replies": [
+  {"id": "bug.about_fashion.1", "reveals": ["bug.with.fashion"], "kind": "reply", "topic": "about_fashion", "polish": "allow", "replies": [
     {"text": "찰칵은 가끔 텃밭 사진 찍으러 와. 둘 다 말이 없어서 편해.", "emotion": "happy"},
     {"text": "찰칵이 찍은 이슬 사진, 꼭 내 꿈속 같았어음매.", "emotion": "happy"}
   ]},
-  {"id": "bug.about_conductor.1", "kind": "reply", "topic": "about_conductor", "polish": "allow", "replies": [
+  {"id": "bug.about_conductor.1", "reveals": ["bug.with.conductor"], "kind": "reply", "topic": "about_conductor", "polish": "allow", "replies": [
     {"text": "마에스트로 양 아저씨는 같은 양 마을 먼 친척이야. 가끔 내 걱정을 해 줘.", "emotion": "happy"},
     {"text": "아저씨 음악 들으면 텃밭 바람 소리가 생각나음매.", "emotion": "happy"}
   ]},

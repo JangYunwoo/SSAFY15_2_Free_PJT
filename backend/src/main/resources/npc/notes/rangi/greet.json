@@ -38,7 +38,13 @@
     {"text": "어, {name} 또 왔네. 오늘은 무슨 일이야?", "emotion": "happy", "when": {"bond": ["known"]}},
     {"text": "{name}, 왔구나! 안 그래도 심심했는데 잘 왔다.", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
     {"text": "왔어? 너 오면 광장이 좀 덜 조용해서 좋아.", "emotion": "happy", "when": {"bond": ["close"]}},
-    {"text": "어, 너구나! 지난번에 해 준 얘기 생각나, 그 뒤로 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}}
+    {"text": "어, 너구나! 지난번에 해 준 얘기 생각나, 그 뒤로 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}},
+    {"text": "왔구나, 생일은 잘 보냈어? 축하한다는 말 꼭 하고 싶었어.", "emotion": "happy", "when": {"memo": ["birthday"]}},
+    {"text": "왔구나, 시험은 어땠어? 계속 궁금했어.", "emotion": "happy", "when": {"memo": ["exam"]}},
+    {"text": "어, 왔네! 면접은 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["interview"]}},
+    {"text": "왔구나, 몸은 좀 괜찮아졌어? 걱정했어.", "emotion": "neutral", "when": {"memo": ["sick"]}},
+    {"text": "어서 와, 이사는 잘 끝났어? 새 동네는 어때?", "emotion": "happy", "when": {"memo": ["moving"]}},
+    {"text": "아싸, 너 왔다! 지난번 그 좋은 일, 다시 생각해도 기쁘다.", "emotion": "happy", "when": {"memo": ["good_news"]}}
   ], "polish": "allow"},
   {"id": "rangi.call_me.1", "kind": "reply", "topic": "call_me", "says": ["싸피야", "김싸피"], "keys": ["싸피야", "싸피", "김싸피"], "replies": [
     {"text": "응, 왜 불러? 나 여기 있어.", "emotion": "neutral"},
