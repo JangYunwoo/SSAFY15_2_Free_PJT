@@ -1154,7 +1154,7 @@ frontend/src/game/
   - 검수 표가 16명 노트 전부에 대해 나옴
   - 관리자 stats 가 숫자를 돌려줌 · 신고가 저장됨
 
-#### 11단계 결과 (2026-10-24, MR !MRNUM)
+#### 11단계 결과 (2026-10-24, MR !415)
 
 | 무엇 | 값 (`NpcRequestsTest` · `NpcRequestsDbTest` · `NpcBondsTest` · `tests/npcButtons.test.js` · `tests/npcNotebook.test.js`, 시계를 손으로 돌림) |
 |---|---|
