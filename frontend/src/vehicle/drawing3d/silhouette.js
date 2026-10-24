@@ -17,6 +17,9 @@ const MIN_FILL = 0.14;                // 윤곽 상자 대비 칠한 비율. 이
 const KEEP_PART = 0.06;               // 가장 큰 덩어리 대비 이만큼은 되어야 따로 남김 (따로 그린 바퀴 등)
 const MAX_PARTS = 4;
 const MAX_POINTS = 240;               // 덩어리 하나의 윤곽 점 상한 (메시 크기 · 서버 저장 한도와 같음)
+const CLOSE_STEPS = [0, 0.025, 0.03];  // 닫기 반경 (작업 격자 긴 변 대비, 0 → 1칸)
+const LINE_ART_GAIN = 2;              // 가장 넓게 닫았을 때 넓이가 이만큼 늘면 윤곽선만 그린 그림
+const LINE_ART_KEEP = 0.85;           // 그때 쓸 반경: 가장 넓게 닫은 넓이의 85% 를 채우는 가장 작은 것
 
 /** 큰 그림을 긴 변 max 칸으로 줄인다 (상자 평균). 투명 칸은 흰 배경으로 섞지 않고 알파를 평균 */
 export function downscale(img, max = WORK_MAX) {
@@ -220,9 +223,14 @@ export function extractSilhouette(img) {
   if (count < w * h * MIN_AREA_RATIO) return { ok: false, reason: 'empty' };
   if (count > w * h * MAX_AREA_RATIO) return { ok: false, reason: 'no-background' };
 
-  // 끊긴 선 이어 붙이기: 작게 시도하고, 그래도 성기면 크게 한 번 더
-  let best = null;
-  for (const r of [1, Math.max(2, Math.round(Math.max(w, h) * 0.025))]) {
+  // 끊긴 선 이어 붙이기: 닫기 반경을 몇 단계로 키워 본다
+  //  - 보통 그림은 가장 작은 반경 (성기면 = 열린 선이면 다음 반경)
+  //  - 윤곽선만 그린 그림(흰 몸 · 선 사이 틈)은 작은 반경에서 선만 남고, 틈이 메워지는 반경에서 안쪽이 통째로 채워져
+  //    넓이가 몇 배로 뛴다 → 안쪽을 거의 다 채운 가장 작은 반경을 쓴다 (선만 남은 철사 같은 몸통 대신 속이 찬 몸)
+  const tries = [];
+  for (const k of CLOSE_STEPS) {
+    const r = Math.max(1, Math.round(Math.max(w, h) * k));
+    if (tries.some((t) => t.r === r)) continue;
     const solid = fillHoles(close(fg, w, h, r), w, h);
     const { labels, parts } = components(solid, w, h);
     if (!parts.length) continue;
@@ -231,9 +239,12 @@ export function extractSilhouette(img) {
     const box = keep.reduce((b, p) => [Math.min(b[0], p.box[0]), Math.min(b[1], p.box[1]), Math.max(b[2], p.box[2]), Math.max(b[3], p.box[3])], [w, h, 0, 0]);
     const area = keep.reduce((s, p) => s + p.area, 0);
     const fill = area / ((box[2] - box[0]) * (box[3] - box[1]));
-    best = { labels, keep, box, fill, solid };
-    if (fill >= MIN_FILL) break;
+    tries.push({ r, labels, keep, box, fill, solid, area });
   }
+  let best = tries[0] ?? null;
+  const widest = tries[tries.length - 1];
+  if (best && widest.area > best.area * LINE_ART_GAIN) best = tries.find((t) => t.area >= widest.area * LINE_ART_KEEP) ?? widest;
+  else if (best && best.fill < MIN_FILL) best = tries.slice(0, 2).find((t) => t.fill >= MIN_FILL) ?? best;
   if (!best || best.fill < MIN_FILL) return { ok: false, reason: 'scribble' };
 
   const { labels, keep, box, solid } = best;

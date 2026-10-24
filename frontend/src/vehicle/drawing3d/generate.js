@@ -10,8 +10,7 @@ import { buildPaintSource, makeTexture, softRgb } from './paintTexture.js';
 import { bodyMesh, FALLBACK_ASPECT, FALLBACK_PARTS } from './extrude.js';
 import { composeLook, defaultLook, edgeColor } from './look.js';
 import { applyFinish } from './finish.js';
-import { applyInflateLook, inflateBody, mainBackRegion } from './inflate.js';
-import { makeBase } from './chassis.js';
+import { applyInflateLook, inflateBody } from './inflate.js';
 import { applyCarLook, buildCarBody, CAR_BODIES, carSlots } from './carBody.js';
 
 export const GENERATOR_VERSION = 1;
@@ -89,10 +88,9 @@ function assembleInflate({ parts, aspect, paint, source, reason, view, puff }) {
     mesh.geometry.dispose(); texture.dispose(); backTexture.dispose();
     throw new Error('mesh-invalid');
   }
-  const baseRegion = mainBackRegion(back.labels, paint.regions.length);
   const model = {
-    version: INFLATE_VERSION, kind: 'inflate', view, puff, source, reason, fallback: false, parts, aspect, paint, back, baseRegion,
-    look, initialLook: look, texture, backTexture, mesh, base: view === 'front' ? makeBase() : null, size,
+    version: INFLATE_VERSION, kind: 'inflate', view, puff, source, reason, fallback: false, parts, aspect, paint, back,
+    look, initialLook: look, texture, backTexture, mesh, size,
   };
   applyLook(model, look);
   return model;
@@ -174,7 +172,6 @@ export function disposeModel(model) {
   [model?.mesh?.material].flat().forEach((m) => m?.dispose?.());
   model?.texture?.dispose?.();
   model?.backTexture?.dispose?.();
-  model?.base?.material?.dispose?.();
   // 자동차 차체: 지오메트리는 차체 캐시 · GLB 와 같이 쓰므로 놓지 않고 이 탈것 전용 칠 재질만
   if (model?.mats) Object.values(model.mats).forEach((m) => m?.dispose?.());
 }

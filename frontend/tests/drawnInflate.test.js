@@ -5,7 +5,8 @@ import { Car } from '../src/game/car.js';
 import { EX, T } from '../src/game/seoulMap.js';
 import { applyLook, generateVehicle } from '../src/vehicle/drawing3d/generate.js';
 import { backLabels, FRONT_MAX, inflateGeometry, PUFF, setPuff, signedDistance } from '../src/vehicle/drawing3d/inflate.js';
-import { BASE, chassisFor, MAX_TOP, mountBody } from '../src/vehicle/drawing3d/chassis.js';
+import { chassisFor, FRONT_COLLIDER, MAX_TOP, mountBody } from '../src/vehicle/drawing3d/chassis.js';
+import { extractSilhouette } from '../src/vehicle/drawing3d/silhouette.js';
 import { CHASSIS } from '../src/game/vehicleChassis.js';
 import { composeLook, defaultLook } from '../src/vehicle/drawing3d/look.js';
 
@@ -88,7 +89,7 @@ test('puff: flat is thinner than normal, round is the thickest; setPuff rebuilds
   assert.equal(setPuff(m, 'round'), true);
   assert.equal(m.mesh.geometry, geo, 'same geometry object');
   assert.ok(Math.abs(m.size.length - depth.round) < 1e-6);
-  assert.equal(copy.children[1].geometry, geo, 'mounted copies follow');
+  assert.equal(copy.children[0].geometry, geo, 'mounted copies follow');
   assert.equal(openEdges(geo), 0);
 });
 
@@ -98,7 +99,6 @@ test('back colours: small and dark regions (eyes, cheeks, outline) are gone, bod
   const lum = (hex) => parseInt(hex.slice(1, 3), 16) * 0.3 + parseInt(hex.slice(3, 5), 16) * 0.59 + parseInt(hex.slice(5, 7), 16) * 0.11;
   for (const id of kept) assert.ok(lum(model.paint.regions[id].color) >= 70, 'no dark region on the back');
   assert.ok(![...kept].some((id) => /^#e/.test(model.paint.regions[id].color) && model.paint.regions[id].color.slice(3, 5) < '80'), 'no red cheek');
-  assert.equal(model.paint.regions[model.baseRegion].color.slice(0, 2), '#f', 'base follows the yellow body');
   // 남길 영역이 없어도 한 색으로 채움
   const one = backLabels({ width: 2, height: 1, labels: Int16Array.from([0, 1]), mask: Uint8Array.from([1, 1]), regions: [{ id: 0, color: '#101010' }, { id: 1, color: '#202020' }] });
   assert.equal(new Set(one).size, 1);
@@ -115,19 +115,19 @@ test('look: region colour reaches both sides; stickers only on the drawing side'
   assert.deepEqual(Array.from(model.backTexture.image.data), Array.from(withSticker));
 });
 
-test('front body rides on the kart base: kart wheels and collider, seat behind the body, under the height limit', async () => {
+test('front body is the vehicle itself: no base, hidden wheels, collider follows the body, seat behind', async () => {
   const model = await front(pikachu());
-  const tpl = chassisFor(model), K = CHASSIS.OPEN;
-  assert.equal(tpl.size.length, K.size.length);
-  assert.equal(tpl.attachment.wheelRadius, K.wheelRadius);
-  assert.deepEqual(tpl.attachment.wheels.map(([x]) => Math.abs(x)), [K.wheelX, K.wheelX, K.wheelX, K.wheelX]);
+  const tpl = chassisFor(model);
+  assert.equal(tpl.attachment.hideWheels, true);
+  assert.equal(tpl.attachment.wheels.length, 4, 'steering still uses wheel positions');
+  assert.ok(tpl.size.length >= FRONT_COLLIDER[0] && tpl.size.length <= FRONT_COLLIDER[1]);
+  assert.ok(tpl.size.length >= model.size.length, 'collider covers the body');
   const body = mountBody(model, tpl);
+  assert.equal(body.children.length, 1, 'just the body');
   const bb = new THREE.Box3().setFromObject(body);
   assert.ok(bb.max.y <= MAX_TOP + 1e-6, `top ${bb.max.y}`);
-  assert.ok(bb.min.z >= -BASE.length / 2 - 1e-6 && bb.max.z <= BASE.length / 2 + 1e-6, 'body stays on the base');
-  const char = new THREE.Box3().setFromObject(body.children[1]);
-  assert.ok(tpl.attachment.seat[2] < char.min.z, 'seat is behind the body');
-  assert.ok(Math.abs(tpl.attachment.seat[2]) <= BASE.length / 2);
+  assert.ok(Math.abs(bb.min.z + bb.max.z) < 0.02, 'centred on the wheels');
+  assert.ok(tpl.attachment.seat[2] < bb.min.z, 'seat is behind the body');
 });
 
 function world() {
@@ -210,7 +210,7 @@ test('side view: new drawings are inflated across the width, front on the left, 
   const model = await generateVehicle(sideCar());
   assert.equal(model.kind, 'inflate');
   assert.equal(model.view, 'side');
-  assert.equal(model.base, null, 'side bodies are their own chassis (no kart base)');
+  assert.notEqual(chassisFor(model).attachment.hideWheels, true, 'side bodies keep their wheels');
   const g = model.mesh.geometry;
   assert.equal(openEdges(g), 0);
   g.computeBoundingBox();
@@ -325,4 +325,30 @@ test('car drives with the real Car', async () => {
   car.setTemplate(tpl); car.setBody(mountBody(model, tpl)); car.place(0, 0, 0); car.enter();
   for (let i = 0; i < 60; i++) car.update(1 / 60, i / 60, new Set(['KeyW']));
   assert.ok(car.pos.z > 1);
+});
+
+// 윤곽선만 그린 그림(흰 몸 · 선 사이 틈): 선만 남은 철사 몸이 아니라 속이 찬 몸 (사용자 보고 2026-10-24)
+function outlineBlob() {
+  const img = canvas(300, 300);
+  for (let y = 0; y < 300; y++) for (let x = 0; x < 300; x++) {
+    const r = Math.hypot(x - 150, y - 160), a = Math.atan2(y - 160, x - 150);
+    const gap = Math.abs(a - Math.PI / 2) < 0.05 || Math.abs(a) < 0.04;   // 아래 · 오른쪽에 틈 (선 끊김 정도)
+    if (r > 98 && r < 110 && !gap) img.data.set(BLACK, (y * 300 + x) * 4);
+  }
+  img.fill(inE(120, 140, 6, 8), BLACK); img.fill(inE(180, 140, 6, 8), BLACK);   // 눈
+  return img;
+}
+
+test('outline-only drawing with gaps becomes a solid, thick body', async () => {
+  const sil = extractSilhouette(outlineBlob());
+  assert.ok(sil.ok);
+  assert.ok(sil.fill > 0.6, `filled inside (fill ${sil.fill})`);
+  const model = await front(outlineBlob());
+  assert.ok(model.size.length > 0.5, `thick, not a wire (${model.size.length})`);
+});
+
+test('a solid drawing is not changed by the line-art fill', () => {
+  const sil = extractSilhouette(pikachu());
+  assert.ok(sil.ok && sil.parts.length >= 1);
+  assert.ok(sil.fill < 0.95);
 });

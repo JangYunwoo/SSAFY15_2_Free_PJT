@@ -11,10 +11,8 @@
 // ============================================================
 import * as THREE from 'three';
 import { DEFAULT_TEMPLATE } from '../../game/car.js';
-import { rbox } from '../../game/toon.js';
 import { CHASSIS, chassisTemplate } from '../../game/vehicleChassis.js';
 import { fitBody } from './extrude.js';
-import { finishMat } from './finish.js';
 
 export const CHASSIS_CODE = 'drawn-silhouette';
 export const COLLIDER_WIDTH = 1.5;           // 모든 차 같은 폭 (vehicle-visual-style-spec §4)
@@ -26,22 +24,10 @@ export const MAX_TOP = 1.36;                 // 몸통 + 띄움 상한 (고가 �
 const COLUMNS = 48;
 const SEAT_SINK = 0.28;                      // 윗면에서 이만큼 파묻혀 앉음: 다리가 몸통에 가려 '타고 있는' 모습 (위에 서 있지 않게)
 
-// 앞모습 몸(2판)은 기본 카트(OPEN) 위에 올린다: 바퀴 · 충돌 · 좌석 높이가 이미 도로 · 고가 · 다리에서 검증된 값
-//  카트 몸통 대신 낮은 둥근 판(받침)만 그리고, 몸은 판 위 앞쪽 · 내 캐릭터는 몸 뒤에 앉는다 (타고 다니는 탈것)
-export const BASE = { length: 2.3, width: 1.3, thick: 0.16, lift: 0.12 };
-export const BODY_ON_BASE = { y: BASE.lift + BASE.thick, z: 0.35 };   // 몸 바닥 · 몸 앞뒤 가운데
-const SEAT_BEHIND = [-0.75, -0.85];                                   // 내 캐릭터 좌석 z: 보통 · 작은 몸(머리가 몸 뒤를 덜 가리게)
-const SMALL_BODY = 0.7;
-
-/** 받침 Mesh (지오메트리는 rbox 공유 · 재질은 몸마다) */
-export function makeBase(color = '#c8b89a') {
-  const m = new THREE.Mesh(rbox(BASE.width, BASE.thick, BASE.length), finishMat({ color }));
-  m.position.set(0, BASE.lift + BASE.thick / 2, 0);
-  m.castShadow = true;
-  m.userData.meshTag = 'drawn-base';
-  m.userData.drawnBase = true;
-  return m;
-}
+// 앞모습 몸(2판)은 받침 · 바퀴 없이 몸 자체가 탈것 (그림이 그대로 입체 캐릭터가 되어 달린다)
+//  바퀴는 조향 계산에만 쓰고 보이지 않는다(hideWheels). 충돌 상자는 몸 크기 따라 짧게 — 기본 차보다 작으니 길은 다 간다
+export const FRONT_LIFT = 0.03;                  // 바닥에서 살짝 띄움 (풀 · 길 턱에 묻히지 않게)
+export const FRONT_COLLIDER = [1.5, 2.6];        // 충돌 길이: 몸 앞뒤 + 0.3, 이 범위
 
 const finite = (...v) => v.every((x) => Number.isFinite(x));
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -86,7 +72,7 @@ export function centroid(parts) {
  */
 export function layout(model) {
   if (model?.kind === 'chassis') return carLayout(model);
-  if (model?.kind === 'inflate' && model.view === 'front') return baseLayout(model);
+  if (model?.kind === 'inflate' && model.view === 'front') return frontLayout(model);
   const D = DEFAULT_TEMPLATE.attachment;
   const fallback = { wheels: D.wheels.map((w) => [...w]), wheelRadius: D.wheelRadius, wheelbase: 1.7, comZ: 0, comY: 0.5, ride: 0.12, seat: [0, 0.9, -0.2], length: DEFAULT_TEMPLATE.size.length, safe: false };
   try {
@@ -153,15 +139,15 @@ export function carLayout(model) {
   };
 }
 
-/** 앞모습 몸 + 받침: 바퀴 · 충돌 · 좌석 높이 = 기본 카트, 좌석은 몸 뒤 */
-export function baseLayout(model) {
-  const K = CHASSIS.OPEN, h = model.size?.height ?? 1;
-  const back = BODY_ON_BASE.z - (model.mesh?.geometry?.boundingBox ? -model.mesh.geometry.boundingBox.min.z : 0.6);
-  const seatZ = Math.min(h < SMALL_BODY ? SEAT_BEHIND[1] : SEAT_BEHIND[0], back - 0.15);
+/** 앞모습 몸: 받침 없이 몸이 탈것. 바퀴(보이지 않음) · 좌석 높이는 기본 카트, 좌석은 몸 뒤, 충돌 길이는 몸 따라 */
+export function frontLayout(model) {
+  const K = CHASSIS.OPEN, h = model.size?.height ?? 1, depth = model.size?.length ?? 1;
+  const bb = model.mesh?.geometry?.boundingBox, mid = bb ? (bb.min.z + bb.max.z) / 2 : 0;
   return {
     wheels: [[-K.wheelX, K.wheelZ[0]], [K.wheelX, K.wheelZ[0]], [-K.wheelX, K.wheelZ[1]], [K.wheelX, K.wheelZ[1]]],
-    wheelRadius: K.wheelRadius, wheelbase: K.wheelZ[0] - K.wheelZ[1], comZ: 0, comY: BODY_ON_BASE.y + h * 0.45, ride: 0,
-    seat: [0, K.seat[1], clamp(seatZ, -1.05, -0.6)], length: K.size.length, safe: true, base: true,
+    wheelRadius: K.wheelRadius, wheelbase: K.wheelZ[0] - K.wheelZ[1], hideWheels: true,
+    comZ: mid, comY: FRONT_LIFT + h * 0.45, ride: FRONT_LIFT,
+    seat: [0, K.seat[1], -depth / 2 - 0.1], length: clamp(depth + 0.3, ...FRONT_COLLIDER), safe: true, front: true,
   };
 }
 
@@ -176,7 +162,7 @@ export function chassisFor(model, { physics = DEFAULT_TEMPLATE.physics } = {}) {
     version: 'v1',
     physics: { ...D.physics, ...physics },
     size: { width: g.width ?? COLLIDER_WIDTH, length: g.length },
-    attachment: { seat: g.seat, wheels: g.wheels, wheelRadius: g.wheelRadius, ...(g.hub ? { hub: g.hub } : {}) },
+    attachment: { seat: g.seat, wheels: g.wheels, wheelRadius: g.wheelRadius, ...(g.hub ? { hub: g.hub } : {}), ...(g.hideWheels ? { hideWheels: true } : {}) },
     lean: g.car ? 1 : clamp(0.6 + g.comY, 0.8, 1.8),
     layout: g,
   };
@@ -193,13 +179,8 @@ export function mountBody(model, template = chassisFor(model)) {
   }
   const body = model.mesh.clone();
   const lay = template.layout ?? layout(model);
-  if (model.base) {
-    body.position.set(0, BODY_ON_BASE.y, BODY_ON_BASE.z);
-    g.add(model.base.clone(), body);
-  } else {
-    body.position.set(0, lay.ride, -lay.comZ);
-    g.add(body);
-  }
+  body.position.set(0, lay.ride, -lay.comZ);
+  g.add(body);
   g.userData.chassis = template.code;
   return g;
 }
