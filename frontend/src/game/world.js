@@ -400,6 +400,7 @@ export class World {
         const i = py * W + px;
         // 땅이 안 보이는 곳(물·다리 상판)은 차도 겉면도 막음 — 차도용 작은 다리(지천을 건너는 차도 칸)는 차도가 그대로 이어지게 안 막음 (상판은 city.js)
         if (!visibleTerrain(m, F.land, STREAM, fx - HX, fz - HZ)) { d[o + 3] = 0; if (!roadDeck(fx, fz)) block[i] = 1; continue; }
+        if (m.viaduct?.[Math.floor(fz) * NX + Math.floor(fx)]) block[i] = 1; // 한강공원 고가 밑: 다리 도로를 땅에 그리지 않음 (상판은 city.js · 밑은 공원)
         let pt = PT.grass, kind = 'grass';
         for (const [name, thr] of order) {
           const v = World.sample(F[name], fx, fz);
@@ -798,7 +799,7 @@ export class World {
     const GINKGO = new Set(['종로구', '중구', '성북구', '강남구', '서초구']);
     for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
       const k = m.i(tx, tz);
-      if (m.tile[k] !== T.GRASS) continue;
+      if (m.tile[k] !== T.GRASS || m.viaduct[k]) continue; // 한강공원 고가 밑엔 나무 없음 (상판을 뚫음)
       const zone = m.zone[k];
       if (zone === ZN.LANDMARK) continue;
       const x = tx + 0.5 - HX + (r() - 0.5) * 0.6, z = tz + 0.5 - HZ + (r() - 0.5) * 0.6;
@@ -823,7 +824,7 @@ export class World {
       const [tx, tz] = m.t(x, z);
       if (!m.inb(tx, tz)) continue;
       const k = m.i(tx, tz);
-      if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK) continue;
+      if (m.tile[k] !== T.GRASS || m.zone[k] === ZN.LANDMARK || m.viaduct[k]) continue;
       if (!this.canWalk(x, z, 0.3) || this.trackCells?.has(k) || !clearOfResidences(x, z, 0.4) || !clearOfLots(x, z, 0.4)) continue; // 세 송이가 ±0.35 퍼짐
       // 송이마다 그린 차도 경계(연석 포함)에서 PROP_ROAD_EDGE 넘게 떨어진 자리만 (판정 칸 옆 풀밭이라도 곡선 차도가 칸 안까지 들어옴)
       for (let j = 0; j < 3; j++) { const fx = x + (r() - 0.5) * 0.7, fz = z + (r() - 0.5) * 0.7; if (this.roadEdge(fx, fz) >= PROP_ROAD_EDGE) fpos.push([fx, fz]); }

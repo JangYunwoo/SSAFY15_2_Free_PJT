@@ -39,13 +39,13 @@ test('roads.json entries are well formed', () => {
 
 // 그린 차도(곡선화한 중심선 ± 반폭)가 판정 칸(roadClass) 띠에서 0.5칸 넘게 벗어나지 않음
 //  판정 칸 가운데는 그린 차도에서 0.5칸 안 (e <= 0.5), 판정 칸이 아닌 땅 칸 가운데는 그린 차도 안쪽으로 0.5칸 넘게 들어가지 않음 (e > -0.5)
-//  다리 상판·물·강변도로 칸은 땅 위 차도 겉면이 그리지 않으므로 뺌
+//  다리 상판·물·강변도로·한강공원 고가 밑 칸은 땅 위 차도 겉면이 그리지 않으므로 뺌
 test('drawn roads stay within 0.5 tile of the judgement tiles', () => {
   const e = edgeDistanceAtTiles(smoothRoads(ROADS.roads).map((r) => ({ ...r, points: r.curve })));
   const bad = [];
   for (let k = 0; k < NX * NZ; k++) {
     const t = map.tile[k];
-    if (t === T.WATER || t === T.BRIDGE || map.express[k] !== EX.NONE) continue;
+    if (t === T.WATER || t === T.BRIDGE || map.express[k] !== EX.NONE || map.viaduct[k]) continue; // 고가 밑 (상판이 그림)
     if (map.roadClass[k] && !(e[k] <= 0.5)) bad.push(['road tile outside drawn road', k % NX, (k / NX) | 0, +e[k].toFixed(2)]);
     if (!map.roadClass[k] && e[k] <= -0.5) bad.push(['drawn road covers non-road tile', k % NX, (k / NX) | 0, +e[k].toFixed(2)]);
   }

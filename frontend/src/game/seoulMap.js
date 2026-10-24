@@ -205,6 +205,7 @@ export class SeoulMap {
     this.wk = new Uint8Array(n);
     this.zone = new Uint8Array(n);
     this.bkind = new Uint8Array(n); // 1 한강다리 2 작은 다리
+    this.viaduct = new Uint8Array(n); // 한강공원 고가 진입로 밑 땅 (공원 그대로 · 차도 칸 아님 · 위 상판은 차도 속도)
     this.bridgeInfo = [];
     // 1) 기반 지형: 해안·한강·지천·숲·랜드마크·한강 다리·강변도로 (교통망 없음)
     this.decode();
@@ -518,6 +519,9 @@ export class SeoulMap {
         //  작은 다리(2)로 두면 지천 양쪽 땅이 바로 옆에서 이어진 곳은 막다른 다리로 지워짐 (pruneDeadEndBridges) · 예전 남북 다리도 줄을 늘려 덮었음
         if (this.tile[k] === T.WATER && this.wk[k] !== WK.OUT) { this.tile[k] = T.BRIDGE; this.bkind[k] = 1; this.wk[k] = WK.HAN; tiles.push(k); continue; }
         if (this.tile[k] === T.WATER || this.zone[k] === ZN.LANDMARK) continue;
+        // 고가(높은 상판·비탈 위쪽) 밑 땅은 차도로 깔지 않고 그대로 (공원이 이어짐) · 비탈이 땅에 닿는 끝만 땅 위 차도
+        const kx = (k % NX) + 0.5 - HX - cx, kz = ((k / NX) | 0) + 0.5 - HZ - cz, ks = kx * ux + kz * uz;
+        if ((vS && ks > s1 && ks < h1 - 1.5) || (vN && ks < s0 && ks > h0 + 1.5)) { this.viaduct[k] = 1; tiles.push(k); continue; }
         this.tile[k] = T.ROAD; tiles.push(k);
       }
       // 양 끝 (간선도로 앵커): 가운데 줄 진입로 끝 칸
@@ -692,32 +696,17 @@ export class SeoulMap {
     }
   }
 
-  // 한강공원 (hanParks.js): 물가 → 옮긴 강변도로 앞까지 땅을 공원 구역으로 (차도·랜드마크·다리 진입로는 그대로)
+  // 한강공원 (hanParks.js): 물가 → 옮긴 강변도로 앞까지 땅을 공원 구역으로 (차도·랜드마크·다리 진입로는 그대로 · 공원 안으로 들어오는 차도는 없음, 걸어서)
   //  물가 모래·자전거길(riverside)은 그대로 · 나머지는 잔디 · hanParkOf: 칸 → 공원 번호 (모양은 hanParkScene.js)
-  //  공원 안에 출입구가 있는 랜드마크(세빛섬): 출입구에서 강 반대쪽으로 옮긴 강변도로까지 3칸 폭은 비우고 강변도로에 건널목 (출입구 연결로가 지나감)
   paintHanParks() {
     this.hanParkOf = new Int8Array(NX * NZ).fill(-1);
-    const lane = new Uint8Array(NX * NZ);
-    for (const L of LANDMARKS) {
-      if (!L.door || LANDMARK_SITES[L.id]?.footOnly) continue;
-      let [tx, tz] = this.t(L.x + L.door[0], L.z + L.door[1]);
-      if (!this.inb(tx, tz) || !hanParkAt(L.x + L.door[0], L.z + L.door[1])) continue;
-      for (let step = 0, crossed = false; step < 20; step++) {
-        const k = this.i(tx, tz);
-        if (this.express[k]) { this.openCrossing(tx + 0.5 - HX, tz + 0.5 - HZ, 1.2); crossed = true; } // 강변도로를 건널목으로 건너 그 너머 길까지
-        else if (crossed) break;
-        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (this.inb(tx + dx, tz + dz)) lane[this.i(tx + dx, tz + dz)] = 1;
-        const up = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => this.inb(tx + dx, tz + dz)).sort((p, q) => this.dHan[this.i(tx + q[0], tz + q[1])] - this.dHan[this.i(tx + p[0], tz + p[1])])[0];
-        tx += up[0]; tz += up[1];
-      }
-    }
     // 한강 다리 땅 위 진입로 둘레 2칸도 비움 (다리 끝 갈림길 차도가 공원 칸을 덮지 않게 · 고가 구간 밑은 공원)
     const nearApproach = (x, z) => this.bridgeInfo.some((b) => {
       const dx = x - b.cx, dz = z - b.cz, s = dx * b.ux + dz * b.uz, a = dx * b.vx + dz * b.vz;
       return Math.abs(a) <= b.hw + 2 && ((s >= b.sA - 3 && s <= Math.min(b.s0, b.h0 + 3)) || (s >= Math.max(b.s1, b.h1 - 3) && s <= b.sB + 3));
     });
     for (let k = 0; k < NX * NZ; k++) {
-      if (!this.isLand(k) || this.zone[k] !== ZN.NONE || this.express[k] || this.tile[k] === T.ROAD || lane[k]) continue;
+      if (!this.isLand(k) || this.zone[k] !== ZN.NONE || this.express[k] || this.tile[k] === T.ROAD) continue;
       if (nearApproach((k % NX) + 0.5 - HX, ((k / NX) | 0) + 0.5 - HZ)) continue;
       const d = this.dHan[k], x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ;
       if (d < 1 || d >= hanRoadDist(x, z)) continue;
