@@ -1124,7 +1124,7 @@ frontend/src/game/
   - 대화에서 들은 사실이 수첩에 채워짐 (테스트)
   - GPU 꺼진 채 "나 내일 시험이야" → 다음 대화에서 "시험 어땠어?" (테스트)
 
-#### 10단계 결과 (2026-10-24, MR !MRNO)
+#### 10단계 결과 (2026-10-24, MR !409)
 
 | 무엇 | 값 (`NpcNotebookTest` · `NpcKnownFactsDbTest` · `NpcNotesTest` · `tests/npcNotebook.test.js`, 시계를 손으로 돌림) |
 |---|---|
