@@ -500,7 +500,7 @@ S10 (언제든) ─────────────────────�
 - 표: `V20261024151113__player_report_reasons` — 까닭 CHECK 에 새 5개 추가(옛 값은 남김) · `repeat_count` · `updated_at`.
 - 테스트: `PlayerReportApiTest` (실제 섬 소켓으로 말한 줄이 증거로 · 제3자 별명 · 빈 버퍼 · 404/400 · 자기 자신 409 · 합치기 · 시간당 429 · 원클릭 채팅 금지 = 제재 reportId + 묶음 2건 + 감사 + 신고자 메일 · 기각 · 일반 회원 403) · `IslandChatLogTest` (50줄 · 10분 정리 · 장소별 주변 · 동시 쓰기) · `AdminGuardApiTest` 4줄 · 프론트 `playerReport.test.js`.
 
-**S5 결과 (2026-10-25, 로컬 숫자, MR !MRNO)** — 자세히: [S5 전후](../perf/results/S5-2026-10-25.md)
+**S5 결과 (2026-10-25, 로컬 숫자, MR !452)** — 자세히: [S5 전후](../perf/results/S5-2026-10-25.md)
 
 - 서버 거리 거르기 `island/IslandAoi`: tick 마다 64m 격자, 받는 사람마다 가까움(≤ `app.island.aoi-near` 80m) 바뀔 때마다 · 중간(≤ `aoi-far` 200m) 5 tick 에 한 번(받는 사람마다 차례를 흩음, 끝에 `"hz":2`) · 멂은 안 보냄.
   같은 실내 장소(`shop:` · `space:` · `race:` · `mini:` · 열차)는 그 안 사람끼리만, 열차 안 사람은 바깥도 봄. 주인이 실내 · 멀리 있어도 **세워 둔 차가 200m 안이면** 들어올 때 자세 한 번(차 자리를 알게).
