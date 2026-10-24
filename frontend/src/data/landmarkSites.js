@@ -14,14 +14,14 @@ export const LANDMARK_SITES = Object.freeze({
   // 강북 도심
   gyeongbok: { name: '경복궁 근정전', lon: 126.9770, lat: 37.5796, scale: 1.0, size: [11, 11], dz: -3.2 }, // 22×22칸 궁궐 (광화문 → 흥례문 → 영제교 → 근정문 → 근정전 · 경회루 · 향원정) · 남쪽 끝(광화문)은 그대로, 북쪽·동서로 넓힘 (모델은 칸 단위 그대로)
   bugak: { name: '북악 팔각정', lon: 126.9817, lat: 37.6010, dz: -1 },
-  gwanghwamun: { name: '광화문광장', lon: 126.9769, lat: 37.5725, southOf: 'gyeongbok', gap: 1, fixed: true, size: [7.5, 6] }, // 실제처럼 궁 앞에 이어짐 · 앞(시청 쪽)을 비우고 넓게 트인 광장 (15×12칸)
+  gwanghwamun: { name: '광화문광장', lon: 126.9769, lat: 37.5725, southOf: 'gyeongbok', gap: 1, fixed: true, size: [7.5, 6], footOnly: true }, // 차도 연결로 없음 (시청 앞 통일로에서 갈라져 들어가던 세종대로 토막을 뺌 · 걸어서) // 실제처럼 궁 앞에 이어짐 · 앞(시청 쪽)을 비우고 넓게 트인 광장 (15×12칸)
   cheonggye: { name: '청계광장', lon: 126.9784, lat: 37.5694, scale: 1.0, size: [4, 3], footOnly: true, dx: 10.85, dz: 7.26 }, // 청계천이 시작되는 광장 · 광화문광장 바로 동쪽 (1칸 띄움 · 서쪽 출입구가 그 틈) · 스프링(소라탑) · 2단 폭포 → 청계천
   heunginjimun: { name: '흥인지문', lon: 127.0098, lat: 37.5711, dx: -3, dz: -3.5 },
   ddp: { name: 'DDP', lon: 127.0096, lat: 37.5664 },
   sungnyemun: { name: '숭례문', lon: 126.9752, lat: 37.5600, door: [0, -2], dz: 6.5 }, // 문루라 남북으로 통함 · 남쪽 문은 남산 부지와 틈이 좁아 연결로가 굽이침
   namsan: { name: 'N서울타워', lon: 126.9882, lat: 37.5512, scale: 1.0, dx: -6, dz: 6.5 }, // 광화문광장 앞을 비우려고 이태원 쪽(남서)으로
   museum: { name: '국립중앙박물관', lon: 126.9804, lat: 37.5240 },
-  dongnimmun: { name: '독립문', lon: 126.9597, lat: 37.5726, dx: -1.5, dz: 4.5 },
+  dongnimmun: { name: '독립문', lon: 126.9597, lat: 37.5726, dx: -1.5, dz: 4.5, footOnly: true }, // 차도 연결로 없음 (통일로에서 갈라져 들어가던 막다른 길을 뺌 · 걸어서)
   myeongdong: { name: '명동', lon: 126.9857, lat: 37.5636, dx: 9, dz: 12.5 }, // 2호선 철길 남쪽 (광화문광장 둘레를 넓게 비움) · 출입구 남쪽
   itaewon: { name: '이태원', lon: 126.9946, lat: 37.5345, dx: 1, dz: -1.5 },
   // 성동·광진
