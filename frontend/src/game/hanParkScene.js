@@ -54,7 +54,15 @@ function buildPark(world, m, f, M) {
   if (style) style({ world, m, f, M, r, tiles, at, ry, face, deco });
 
   // 이름 안내판: 공원 안쪽 가장자리 가운데 (강변도로에서 보이게 안쪽을 봄 · 수영장·자벌레가 있는 곳은 옆으로 비켜)
-  const [sx, sz] = at(f.style === 'pool' || f.style === 'ttukseom' ? -7.5 : 0, -(f.D - 1.6)), board = new THREE.Mesh(rbox(2.4, 0.5, 0.08), toonMat({ map: signTexture(f.name, { w: 120, h: 24, size: 13, bg: '#2f7d4f', fg: '#ffffff' }) }));
+  // 자리는 마른 땅만 (물·다리·차도 칸이 아닌 곳): 원하는 u 에서 양옆으로 찾고, 안쪽 가장자리에서 조금씩 공원 안으로
+  const dry = (x, z) => { const k = m.i(...m.t(x, z)); return m.tile[k] !== T.WATER && m.tile[k] !== T.BRIDGE && !m.roadClass?.[k]; };
+  const us = f.style === 'pool' || f.style === 'ttukseom' ? [-7.5, -8, -7, 7.5, 8, 7] : [0, 1, -1, 2, -2, 3, -3, 4, -4]; // 수영장·자벌레가 있는 곳은 양 끝 옆으로
+  let spot = null;
+  for (let dn = 0; dn <= 2 && !spot; dn += 0.5) for (const u of us) {
+    const [x, z] = at(u, -(f.D - 1.6 - dn));
+    if ([-1.2, 0, 1.2].every((t) => dry(x + f.ux * t, z + f.uz * t))) { spot = [x, z]; break; }
+  }
+  const [sx, sz] = spot || at(0, -(f.D - 1.6)), board = new THREE.Mesh(rbox(2.4, 0.5, 0.08), toonMat({ map: signTexture(f.name, { w: 120, h: 24, size: 13, bg: '#2f7d4f', fg: '#ffffff' }) }));
   board.position.set(sx, 1.05, sz); board.rotation.y = face + Math.PI; world.scene.add(board);
   for (const s of [-1, 1]) { const [px, pz] = [sx + f.ux * s * 1.0, sz + f.uz * s * 1.0]; M.box(0.1, 1.2, 0.1, WOOD_DK, px, 0.6, pz); deco(px, pz, 0.1); }
   const a = { x: f.cx, z: f.cz, y: 1.2, hw: (f.u1 - f.u0) / 4, hd: f.D / 2 };

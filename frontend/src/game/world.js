@@ -13,7 +13,7 @@ import { buildGangwonCasino } from './gangwonCasino.js';
 import { buildFarmIsland } from './farmIslandScene.js';
 import { buildRealtyOffice } from './realtyOffice.js';
 import { buildHanParks } from './hanParkScene.js';
-import { HAN_PARKS } from './hanParks.js';
+import { HAN_PARKS, hanParkAt } from './hanParks.js';
 import { onFarmIsland } from './farmIsland.js';
 import { buildVillagers } from './npcs.js';
 import { buildProps, PROP_ROAD_EDGE } from './props.js';
@@ -809,9 +809,10 @@ export class World {
         if (r() < 0.11) plant(x, z, r() < 0.45 ? 'pine' : 'round', 0.9 + r() * 0.35);
         continue;
       }
-      if (zone === ZN.PARK) { if (r() < 0.05) plant(x, z, pick(), 0.85 + r() * 0.3); continue; }
-      if (nearWide(tx, tz)) { if ((tx + tz) % 7 === 0 && r() < 0.45) plant(x, z, pick(), 0.8 + r() * 0.15); continue; }
-      if (r() < 0.006) plant(x, z, pick(), 0.85 + r() * 0.35);
+      const noBlossom = !!hanParkAt(x, z)?.park.noBlossom, pickTree = () => { const kd = pick(); return noBlossom && kd === 'maple' ? 'round' : kd; }; // 벚나무 없는 한강공원 둘레 (잠실)
+      if (zone === ZN.PARK) { if (r() < 0.05) plant(x, z, pickTree(), 0.85 + r() * 0.3); continue; }
+      if (nearWide(tx, tz)) { if ((tx + tz) % 7 === 0 && r() < 0.45) plant(x, z, pickTree(), 0.8 + r() * 0.15); continue; }
+      if (r() < 0.006) plant(x, z, pickTree(), 0.85 + r() * 0.35);
     }
   }
 
