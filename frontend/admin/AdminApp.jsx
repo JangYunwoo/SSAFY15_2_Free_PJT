@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call, newKey } from '../src/api/v1.js';
 import { QaBoard, QaChecklist } from './QaBoard.jsx';
+import Reports from './Reports.jsx';
 
 // ============================================================
 //  서울섬 관리자 콘솔 (/admin/) — docs/designs/admin-console.md §5
@@ -10,6 +11,7 @@ import { QaBoard, QaChecklist } from './QaBoard.jsx';
 
 const TABS = [
   ['players', '유저'],
+  ['reports', '신고함'],
   ['qa', '버그 · 의견'],
   ['checklist', 'QA 체크리스트'],
   ['notices', '공지 · 점검'],
@@ -27,6 +29,7 @@ export default function AdminApp() {
   const [tab, setTab] = useState('players');
   const [ticket, setTicket] = useState(null); // 체크리스트에서 누른 티켓을 QA 보드에서 열기
   const clearTicket = useCallback(() => setTicket(null), []);
+  const [player, setPlayer] = useState(null); // 신고함에서 누른 유저를 유저 화면에서 열기
 
   const check = useCallback(() => {
     call('GET', '/admin/audit?limit=1')
@@ -66,7 +69,8 @@ export default function AdminApp() {
             <button type="button" className="ghost" onClick={() => setTab('notices')}>점검 화면으로</button>
           </div>
         )}
-        {tab === 'players' && <Players />}
+        {tab === 'players' && <Players focus={player} />}
+        {tab === 'reports' && <Reports onOpenPlayer={(id) => { setPlayer(id); setTab('players'); }} />}
         {tab === 'qa' && <QaBoard focus={ticket} onFocused={clearTicket} />}
         {tab === 'checklist' && <QaChecklist onOpenTicket={(id) => { setTicket(id); setTab('qa'); }} />}
         {tab === 'notices' && <Notices />}
@@ -129,10 +133,11 @@ function Logout({ onDone }) {
 
 // ---------- 유저 ----------
 
-function Players() {
+function Players({ focus }) {
   const [q, setQ] = useState('');
   const [list, setList] = useState(null);
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(focus || null);
+  useEffect(() => { if (focus) setSelected(focus); }, [focus]);
   const [error, setError] = useState('');
   const search = (e) => {
     e?.preventDefault();
@@ -542,7 +547,7 @@ function MaintenanceForm({ open, onDone, act }) {
 
 const ACTION_LABEL = {
   COIN_ADJUST: '벨 지급 · 회수', MAIL_SEND: '우편', PLAYER_KICK: '섬에서 내보내기', NICKNAME_RESET: '닉네임 초기화',
-  NPC_NICKNAMES_RESET: '주민 별명 초기화', PII_REVEAL: '로그인 아이디 보기', SANCTION_ISSUE: '제재', SANCTION_REVOKE: '제재 해제',
+  NPC_NICKNAMES_RESET: '주민 별명 초기화', PII_REVEAL: '로그인 아이디 보기', SANCTION_ISSUE: '제재', SANCTION_REVOKE: '제재 해제', REPORT_RESOLVE: '신고 처리', REPORT_DISMISS: '신고 기각',
   ANNOUNCE: '공지', ANNOUNCE_CANCEL: '공지 내리기', MAINTENANCE_SCHEDULE: '점검 예약', MAINTENANCE_END: '점검 끝',
   DESIGN_MODERATE: '디자인 심사', DESIGN_TARGET_PROVISION: '디자인 대상 만들기',
   TICKET_UPDATE: 'QA 티켓 바꾸기', TICKET_REPLY: '문의 공개 답장', QA_FAIL_TICKET: 'QA 실패 → 티켓',

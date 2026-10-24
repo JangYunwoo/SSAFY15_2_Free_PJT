@@ -18,6 +18,7 @@ import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL } from '../data/mapAttr
 import CasinoPanel from './CasinoPanel.jsx';
 import ExitConfirm from './ExitConfirm.jsx';
 import ChatBox from './ChatBox.jsx';
+import ReportDialog from './ReportDialog.jsx';
 import { MARKET_CAMERAS } from '../game/marketCamera.js';
 import Phone from './Phone.jsx';
 import CoopPanel from './CoopPanel.jsx';
@@ -197,6 +198,7 @@ export default function WorldHud({ engine, mapRef, visible, inside }) {
         <span className="phone-mini-label">{phone ? '닫기' : '휴대폰'}</span>
       </button>
       <ExitConfirm engine={engine} />
+      <ReportDialog />
       {visible && engine && <ChatBox engine={engine} />}
       {placing && (
         <div id="placingBar" className="pill">

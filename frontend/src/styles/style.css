@@ -1822,3 +1822,10 @@ body:has(#garage) #phoneBtn { display: none; }
 .npc-look-thumb .drawn-swatches { display: flex; gap: 3px; }
 .npc-look-thumb .drawn-swatches i { width: 12px; height: 12px; border-radius: 50%; }
 #npcLook .chat-input input { flex: 1; }
+/* 🚨 주민 신고 (말풍선 · 채팅 줄 · 주민 목록에서) */
+.ntag.reportable .nbubble { pointer-events: auto; cursor: context-menu; -webkit-touch-callout: none; user-select: none; }
+.resident-report { background: none; border: 0; cursor: pointer; font-size: 14px; padding: 0 4px; opacity: .7; }
+.resident-report:hover { opacity: 1; }
+.report-dialog form { display: flex; flex-direction: column; gap: 10px; }
+.report-reasons { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.report-dialog textarea { font: inherit; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--chip); resize: vertical; background: var(--panel); color: var(--fg); }

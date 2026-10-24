@@ -137,6 +137,14 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         this.propertyVisits = propertyVisits;
     }
 
+    /** 신고 증거용 채팅 메모리 (S4). 테스트에서 직접 만들면 혼자 쓰는 것 */
+    private IslandChatLog chatLog = new IslandChatLog();
+
+    @Autowired(required = false)
+    void chatLog(IslandChatLog chatLog) {
+        this.chatLog = chatLog;
+    }
+
     @Autowired(required = false)
     void realtimeMeters(RealtimeMeters meters) {
         this.tickMeter = meters.tick("island", 100, true);
@@ -793,6 +801,12 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         msg.put("name", r.name);
         msg.put("text", text);
         msg.put("at", now);
+        // 신고 증거: 회원별 최근 50줄 메모리만 (DB 에 안 남김). 집 · 레이스 방 대화도 신고할 수 있게 담는다
+        boolean delivered = !r.place.startsWith("space:")
+                || propertyVisits.present(r.member.playerId(), UUID.fromString(r.place.substring(6)));
+        if (delivered) {
+            chatLog.record(new IslandChatLog.Line(r.member.playerId(), r.id, r.name, r.place, text, now));
+        }
         if (r.place.startsWith("race:")) { // 같이 달리기 방: 같은 방 사람에게만
             TextMessage message=new TextMessage(mapper.writeValueAsString(msg));
             for (Resident to : List.copyOf(residents.values())) if (to.joined && r.place.equals(to.place)) send(to,message);

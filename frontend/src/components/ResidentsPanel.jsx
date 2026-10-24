@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useUi } from '../game/ui.js';
+import { openReport } from '../game/reportTarget.js';
 
 const STATUS = {
   off: '멀티플레이 준비 중',
@@ -41,6 +42,10 @@ export default function ResidentsPanel({ engine }) {
                   <b>{r.name}{r.me && <small> (나)</small>}{voiceOn && speaking && <em className="voice-speaking" role="img" aria-label="말하는 중" title="말하는 중">🔊</em>}</b>
                   <span>{r.where}</span>
                   {/* 목록 열기·닫기 버튼과 따로: 클릭이 위로 번지지 않게 */}
+                  {!r.me && r.member && (
+                    <button type="button" className="resident-report" aria-label={`${r.name} 신고`} title="이 주민 신고"
+                      onClick={(e) => { e.stopPropagation(); openReport(r.id, r.name); }}>🚩</button>
+                  )}
                   {voiceOn && !r.me && r.vk && (
                     <button type="button" className={`voice-mute${muted ? ' on' : ''}`} aria-pressed={muted}
                       aria-label={muted ? `${r.name} 음소거 풀기` : `${r.name} 음소거`} title={muted ? '이 주민 소리 다시 듣기' : '이 주민 소리 끄기'}
