@@ -9,7 +9,7 @@
 // ============================================================
 import { NX, NZ, HX, HZ, T, WK, ZN, EX, RC } from './mapConst.js';
 import { rasterizeRoad } from './roadData.js';
-import { railHits, prepareRailSegments, portalPlateau, stationClash, siteAt } from './roadSource.js';
+import { railHits, prepareRailSegments, portalPlateau, stationClash, plotAt } from './roadSource.js';
 import { streamGuard } from './roadPlan.js';
 
 const N = NX * NZ;
@@ -31,7 +31,7 @@ export function paintRoads(m, rail, roads) {
   const paveOk = (k) => {
     const t = m.tile[k];
     if (t === T.WATER) return m.wk[k] === WK.STREAM && !guard[k];
-    if (siteAt(m, k) || m.express[k] === EX.ROAD) return false;
+    if (plotAt(m, k) || m.express[k] === EX.ROAD) return false;
     return !reserve[k] || portalMask[k] === 1;
   };
   const raster = roads.map((r) => rasterizeRoad(r));
@@ -72,7 +72,7 @@ export function paintRoads(m, rail, roads) {
   // ---------- 2) 차도 칸 ----------
   let blocked = 0;
   roads.forEach((r, ri) => {
-    const cls = r.lanes >= 4 ? RC.ARTERIAL : RC.LOCAL;
+    const cls = r.lanes >= 4 || r.kind === 'arterial' || r.kind === 'expressway' ? RC.ARTERIAL : RC.LOCAL; // 큰길은 2차선 폭이어도 큰길 (레이스 코스 · 차선 폭은 모두 2차선으로 통일)
     for (const k of raster[ri]) {
       // 강변북로·올림픽대로(riverside)는 옛 강변 전용 띠 위에 깔리는 길 → 그 띠 칸 · 띠에 붙은 공원 가장자리 칸에도 칠함 (랜드마크 부지는 안 됨)
       const riverOk = r.riverside && (m.express[k] === EX.ROAD || m.zone[k] === ZN.PARK) && m.zone[k] !== ZN.LANDMARK && m.tile[k] !== T.WATER && (!reserve[k] || portalMask[k] === 1);
@@ -98,7 +98,7 @@ export function paintRoads(m, rail, roads) {
   for (const d of m.doors || []) { const [k, dist] = nearestRoad(d.x, d.z); targets.push({ type: 'door', name: d.id, x: d.x, z: d.z, k, dist: +dist.toFixed(2) }); }
   for (const s of rail.stations) { const [k, dist] = nearestRoad(s.exitX, s.exitZ); targets.push({ type: 'station', name: s.id, x: s.exitX, z: s.exitZ, k, dist: +dist.toFixed(2) }); }
 
-  const edges = roads.map((r, ri) => ({ id: ri, kind: r.kind, name: r.name, from: r.from, to: r.to, class: r.lanes >= 4 ? RC.ARTERIAL : RC.LOCAL, tiles: Int32Array.from(raster[ri].filter((k) => roadClass[k])), real: !!r.real }));
+  const edges = roads.map((r, ri) => ({ id: ri, kind: r.kind, name: r.name, from: r.from, to: r.to, class: r.lanes >= 4 || r.kind === 'arterial' || r.kind === 'expressway' ? RC.ARTERIAL : RC.LOCAL, tiles: Int32Array.from(raster[ri].filter((k) => roadClass[k])), real: !!r.real }));
   const connectors = roads.filter((r) => r.kind === 'connector').map((r) => { let L = 0; for (let i = 1; i < r.points.length; i++) L += Math.hypot(r.points[i][0] - r.points[i - 1][0], r.points[i][1] - r.points[i - 1][1]); return L; });
   const metrics = {
     roadCount: roads.length, portalCount: portals.length, blockedTiles: blocked,

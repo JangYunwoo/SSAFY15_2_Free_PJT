@@ -172,6 +172,7 @@ export class Others {
       if (root.visible) {
         const moving = r.anim === 'walk' || r.anim === 'run';
         r.av.animate(dt, t, { moving, run: r.anim === 'run', air: r.anim === 'air', yaw: s.yaw, wave: now < r.waveUntil && !moving, fidget: true });
+        r.av.seatPose(dt, r.anim === 'bench'); // 벤치에 앉은 주민 (자리 높이는 보내 온 y 그대로)
       }
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !space && (sameRaceSpace(me?.place, r.place) ?? !isRace(r.place)), s?.c, me);

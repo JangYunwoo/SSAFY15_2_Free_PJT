@@ -64,7 +64,7 @@ export function roseTunnelPlan(roads, sites, door) {
   for (const k of [-1, 0, 1]) spine.push({ ...pointAt(line, cum, sj + k * RT.step), k, open: false, pave: true });
   for (let k = 2; ; k++) {
     const sn = sj - k * RT.step, ss = sj + k * RT.step;
-    if (sn < 0 || ss > cum.at(-1)) break;
+    if (sn < 0 || ss > cum.at(-1) || k - 1 > (RT.maxPairs ?? Infinity)) break;
     const a = pointAt(line, cum, sn), b = pointAt(line, cum, ss);
     if (!free(a) || !free(b)) break;
     spine.unshift({ ...a, k: -k, open: true, pave: true }); spine.push({ ...b, k, open: true, pave: true });

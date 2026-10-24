@@ -8,6 +8,7 @@ export const ROSE_TUNNEL = Object.freeze({
   gap: 0.55,  // 차도 끝에서 터널 기둥까지 (칸)
   half: 1.0,  // 터널 반폭 (기둥 사이 2칸)
   step: 0.8,  // 아치 간격 (칸)
+  maxPairs: 24, // 출입구 양쪽 아치 쌍 수 상한 (건물 출입구 차도가 없어져 막아 주던 길이 사라져도 터널 길이는 그대로)
   clear: 0.5, // 다른 길·부지에서 터널 기둥까지 이만큼은 띄움
   walk: Object.freeze({ ring: 9.6, half: 0.6 }),
 });

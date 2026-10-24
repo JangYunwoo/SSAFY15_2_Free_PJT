@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { Merger, vcMat } from './city.js';
 import { NX, HX, HZ, T } from './mapConst.js';
+import { benchSpot, BENCH_W } from './props.js';
 
 const STONE = '#e3ddd1', STONE_DK = '#cfc7b8', CONC = '#d8d6d0', WOOD = '#b98a5a', WOOD_DK = '#8a5f38', POLE = '#4c5560';
 const rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -44,7 +45,7 @@ function buildPark(world, m, f, M) {
       deco(x, z, 0.12);
     } else if (t.u - lastBench >= 6) {
       lastBench = t.u;
-      bench(M, t.x - f.nx * 0.55, t.z - f.nz * 0.55, face);
+      bench(M, t.x - f.nx * 0.55, t.z - f.nz * 0.55, face, world);
     }
   }
 
@@ -58,12 +59,13 @@ function buildPark(world, m, f, M) {
   world.landmarkPins?.push({ id: `park:${f.id}`, name: f.name, x: sx, z: sz, a });
 }
 
-// 벤치: 주민이 앉을 만한 크기 (앉는 판 높이 0.45 · 폭 1.5 · 등받이 · 팔걸이)
-function bench(M, x, z, ry) {
-  const c = Math.cos(ry), s = Math.sin(ry), off = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
-  for (const lz of [-0.12, 0.06, 0.24]) { const [bx, bz] = off(0, lz); M.box(1.5, 0.07, 0.16, WOOD, bx, 0.45, bz, ry); } // 앉는 판 세 줄
-  for (const y of [0.68, 0.88]) { const [bx, bz] = off(0, -0.26); M.box(1.5, 0.14, 0.06, WOOD, bx, y, bz, ry); } // 등받이 두 줄
-  for (const lx of [-0.68, 0.68]) {
+// 벤치: 두 사람이 나란히 앉는 크기 (앉는 판 높이 0.45 · 폭 BENCH_W · 등받이 · 팔걸이) · 가까이 가서 E 로 앉음 (props.benchSpot)
+function bench(M, x, z, ry, world) {
+  const c = Math.cos(ry), s = Math.sin(ry), off = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c], W = BENCH_W, E = W / 2 - 0.07;
+  for (const lz of [-0.12, 0.06, 0.24]) { const [bx, bz] = off(0, lz); M.box(W, 0.07, 0.16, WOOD, bx, 0.45, bz, ry); } // 앉는 판 세 줄
+  for (const y of [0.68, 0.88]) { const [bx, bz] = off(0, -0.26); M.box(W, 0.14, 0.06, WOOD, bx, y, bz, ry); } // 등받이 두 줄
+  world?.interactables?.push(benchSpot(x, z, ry, 0.45, [-0.42, 0.42]));
+  for (const lx of [-E, E]) {
     const [fx, fz] = off(lx, 0.05); M.box(0.08, 0.45, 0.5, WOOD_DK, fx, 0.225, fz, ry); // 다리
     const [ax, az] = off(lx, 0.02); M.box(0.08, 0.06, 0.5, WOOD_DK, ax, 0.62, az, ry);  // 팔걸이
     const [px, pz] = off(lx, -0.26); M.box(0.08, 0.95, 0.07, WOOD_DK, px, 0.475, pz, ry); // 등받이 기둥
@@ -100,7 +102,14 @@ const STYLES = {
     }
   },
   // 잠실: 물놀이장 (넓은 얕은 물 + 둥근 아기 풀 · 하얀 테두리 · 파란 바닥) + 파라솔 줄 · 선베드
-  pool({ world, f, M, at, ry, deco, r }) {
+  pool({ world, f, M, deco, r, tiles }) {
+    // 강둑 방향 틀: 물가 칸(d = 1)들이 늘어선 방향 (공원 틀 u 가 강둑과 비스듬해 파라솔 줄이 탄천 위로 나가던 것) · n 은 강 쪽
+    const wet = tiles.filter((t) => t.d === 1), mx = wet.reduce((a, t) => a + t.x, 0) / wet.length, mz = wet.reduce((a, t) => a + t.z, 0) / wet.length;
+    let sxx = 0, sxz = 0, szz = 0; for (const t of wet) { sxx += (t.x - mx) ** 2; sxz += (t.x - mx) * (t.z - mz); szz += (t.z - mz) ** 2; }
+    const th = 0.5 * Math.atan2(2 * sxz, sxx - szz); let ux = Math.cos(th), uz = Math.sin(th), nx = -uz, nz = ux;
+    if (nx * f.nx + nz * f.nz < 0) { nx = -nx; nz = -nz; }
+    const at = (u, n) => [f.cx + ux * u + nx * n, f.cz + uz * u + nz * n], ry = Math.atan2(ux, uz);
+    const onPark = (x, z) => tiles.some((t) => Math.abs(t.x - x) < 0.5 && Math.abs(t.z - z) < 0.5); // 공원 땅 위만 (탄천·강 위엔 안 놓음)
     const nC = -(f.D / 2 + 0.3);
     const basin = (u, n, w, d, round) => {
       const [x, z] = at(u, n);
@@ -118,6 +127,7 @@ const STYLES = {
     for (let u = -5.5; u <= 5.5; u += 1.6) for (const n of [nC + 2.0, nC - 1.7]) {
       if (u > 2.6 && n < nC) continue;
       const [x, z] = at(u + (r() - 0.5) * 0.3, n), c = i++ % 2 ? '#2f6fd8' : '#ffd23f';
+      if (!onPark(x, z) || !onPark(...at(u + 0.45, n))) continue;
       M.cyl(0.03, 0.03, 1.3, '#f4f1ea', x, 0.65, z, 6); M.geom(new THREE.ConeGeometry(0.75, 0.32, 10).toNonIndexed(), c, x, 1.4, z);
       const [bx, bz] = at(u + 0.45, n); M.box(0.8, 0.08, 0.32, i % 3 ? '#ffffff' : '#9fd8f5', bx, 0.18, bz, ry);
       deco(x, z, 0.08);
@@ -207,7 +217,7 @@ const STYLES = {
       world.treeList.push({ x, z, kind: 'poplar', s: 0.85 + r() * 0.15, ry: r() * 3 });
       deco(x, z, 0.35);
     }
-    for (let u = f.u0 + 3; u <= f.u1 - 3; u += 5) { const [x, z] = at(u, nOut - 1.6); if (onPark(x, z)) bench(M, x, z, face); } // 물가 벤치 (강을 바라봄)
+    for (let u = f.u0 + 3; u <= f.u1 - 3; u += 5) { const [x, z] = at(u, nOut - 1.6); if (onPark(x, z)) bench(M, x, z, face, world); } // 물가 벤치 (강을 바라봄)
     for (const u of [f.u0 + 2, f.u1 - 2.5]) for (let i = 0; i < 4; i++) { // 끝 쪽 둥근 덤불
       const [x, z] = at(u + (r() - 0.5) * 2.4, nIn + 3 + (r() - 0.5) * 1.6);
       if (!onPark(x, z)) continue;
