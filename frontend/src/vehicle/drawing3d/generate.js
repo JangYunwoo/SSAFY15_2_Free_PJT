@@ -12,10 +12,12 @@ import { composeLook, defaultLook, edgeColor } from './look.js';
 import { applyFinish } from './finish.js';
 import { applyInflateLook, inflateBody, mainBackRegion } from './inflate.js';
 import { makeBase } from './chassis.js';
+import { applyCarLook, buildCarBody, CAR_BODIES, carSlots } from './carBody.js';
 
 export const GENERATOR_VERSION = 1;
 export const INFLATE_VERSION = 2;   // 2판: 부풀린 몸 (앞모습) — docs/designs/drawn-vehicle-front-view.md
 export const VIEWS = ['side', 'front'];
+export const CATEGORIES = ['character', 'car'];   // 무엇을 그렸나: 캐릭터 · 물건 = 부풀린 몸, 자동차 = 차체 + 그림 색
 export const STEPS = [
   { id: 'check', label: '그림 확인' },
   { id: 'background', label: '배경 지우기' },
@@ -32,6 +34,7 @@ export const FALLBACK_TEXT = {
   'ai-failed': 'AI 생성이 실패해서 같은 그림으로 3D 실루엣 탈것을 만들었어요.',
 };
 export const DEFAULT_FALLBACK_COLOR = '#ff8fa3'; // 기본 차 색
+export const CAR_FALLBACK_TEXT = '그림에서 모양을 찾지 못해서 그림의 대표 색으로 차를 칠했어요.';
 
 const frame = () => new Promise((r) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
 
@@ -59,7 +62,8 @@ function fallbackPaint(color) {
 
 /** model 조립 (메시 + 텍스처). 겉모습은 look(꾸미기 문서) 하나로: 꾸미기는 applyLook 으로 텍스처·재질만 바꾼다
  *  kind 'inflate' = 부풀린 몸 (2판 · 앞모습은 받침 위), 'extrude' = 1판 압출 (저장된 v1 · 기본 3D 실루엣 폴백) */
-export function assemble({ parts, aspect, paint, source, reason = null, kind = 'extrude', view = 'side', puff = 'normal' }) {
+export function assemble({ parts, aspect, paint, source, reason = null, kind = 'extrude', view = 'side', puff = 'normal', chassisClass = 'OPEN' }) {
+  if (kind === 'chassis') return assembleCar({ parts, aspect, paint, source, reason, view: view === 'front' ? 'front' : 'side', chassisClass });
   if (kind === 'inflate') return assembleInflate({ parts, aspect, paint, source, reason, view: view === 'front' ? 'front' : 'side', puff });
   const look = defaultLook(paint);
   const texture = makeTexture(composeLook(paint, look), paint.width, paint.height);
@@ -94,12 +98,26 @@ function assembleInflate({ parts, aspect, paint, source, reason, view, puff }) {
   return model;
 }
 
+// 자동차: 차체 + 그림 색 (메시 · 텍스처 없음 — 색 영역 지도는 저장 · 꾸미기 · 레이싱 색에 그대로 씀)
+function assembleCar({ parts, aspect, paint, source, reason, view, chassisClass }) {
+  const look = defaultLook(paint), slots = carSlots(paint);
+  const cls = CAR_BODIES.includes(chassisClass) ? chassisClass : 'OPEN';
+  const { body, mats, size } = buildCarBody(cls, paint, slots);
+  const model = {
+    version: INFLATE_VERSION, kind: 'chassis', view, chassisClass: cls, source, reason, fallback: false, parts, aspect, paint, slots,
+    look, initialLook: look, body, mats, size,
+  };
+  applyLook(model, look);
+  return model;
+}
+
 /**
  * 꾸미기 적용: 옆면 텍스처를 다시 그리고 두께 면 색·재질 마감을 바꾼다 (메시·셰이더는 그대로 → 실시간)
  * stock = 스티커 이미지 Map (stickers.js). 미리보기 · 섬의 몸통이 같은 재질을 공유하므로 둘 다 바로 바뀐다
  */
 export function applyLook(model, look, stock) {
   if (model.kind === 'inflate') { applyInflateLook(model, look, stock); model.look = look; return; }
+  if (model.kind === 'chassis') { applyCarLook(model, look); model.look = look; return; }
   const { paint, texture, mesh } = model;
   composeLook(paint, look, stock, texture.image.data);
   texture.needsUpdate = true;
@@ -117,7 +135,8 @@ export function fallbackModel(reason, color = DEFAULT_FALLBACK_COLOR) {
  * 그림(ImageData 모양) → model. 절대 throw 하지 않는다 (취소만 예외: signal.aborted → { cancelled:true })
  * onStep(stepId, index) 로 진행을 알린다
  */
-export async function generateVehicle(image, { onStep = () => {}, signal = null, view = 'side', puff = 'normal' } = {}) {
+export async function generateVehicle(image, { onStep = () => {}, signal = null, view = 'side', puff = 'normal', category = 'character', chassisClass = 'OPEN' } = {}) {
+  const car = category === 'car';
   const step = async (id) => {
     if (signal?.aborted) throw Object.assign(new Error('cancelled'), { cancelled: true });
     onStep(id, STEPS.findIndex((s) => s.id === id));
@@ -130,14 +149,19 @@ export async function generateVehicle(image, { onStep = () => {}, signal = null,
     await step('background');
     const sil = extractSilhouette(image);
     await step('silhouette');
-    if (!sil.ok) { await step('mesh'); await step('style'); return fallbackModel(sil.reason, color); }
+    if (!sil.ok) {
+      await step('mesh'); await step('style');
+      // 자동차는 모양을 안 쓰므로 윤곽을 못 찾아도 차체에 칠한 색(없으면 기본 색)으로
+      if (car) return Object.assign(assemble({ parts: FALLBACK_PARTS, aspect: FALLBACK_ASPECT, paint: fallbackPaint(color), source: 'fallback', reason: sil.reason, kind: 'chassis', view, chassisClass }), { notice: CAR_FALLBACK_TEXT });
+      return fallbackModel(sil.reason, color);
+    }
     await step('mesh');
     const [x0, y0, x1, y1] = sil.crop;
     const aspect = (x1 - x0) / (y1 - y0);
     await step('style');
     const paint = buildPaintSource(sil, image);
     // 새 그림은 앞 · 옆 모두 부풀린 몸 (2판). 윤곽을 못 찾은 폴백만 1판 기본 실루엣
-    return assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: 'inflate', view, puff });
+    return assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: car ? 'chassis' : 'inflate', view, puff, chassisClass });
   } catch (e) {
     if (e?.cancelled) return { cancelled: true };
     return fallbackModel('mesh-error', color);
@@ -151,4 +175,6 @@ export function disposeModel(model) {
   model?.texture?.dispose?.();
   model?.backTexture?.dispose?.();
   model?.base?.material?.dispose?.();
+  // 자동차 차체: 지오메트리는 차체 캐시 · GLB 와 같이 쓰므로 놓지 않고 이 탈것 전용 칠 재질만
+  if (model?.mats) Object.values(model.mats).forEach((m) => m?.dispose?.());
 }

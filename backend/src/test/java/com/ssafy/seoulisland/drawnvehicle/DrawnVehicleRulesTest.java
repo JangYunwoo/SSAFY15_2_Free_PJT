@@ -120,4 +120,14 @@ class DrawnVehicleRulesTest {
         v3.put("version", 3);
         assertThat(check(v3).errors()).contains("mesh.version");
     }
+
+    @Test
+    void 슈퍼카_차체만_보유_확인이_필요하다() {
+        ObjectNode car = meshV2("chassis");
+        assertThat(DrawnVehicleRules.needsSupercar(car)).isFalse();
+        car.put("chassisClass", "SPORTS");
+        assertThat(DrawnVehicleRules.needsSupercar(car)).isTrue();
+        assertThat(DrawnVehicleRules.needsSupercar(meshV2("inflate"))).isFalse();
+        assertThat(DrawnVehicleRules.needsSupercar(mesh())).isFalse();
+    }
 }

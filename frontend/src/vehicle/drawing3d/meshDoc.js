@@ -6,6 +6,7 @@
 // ============================================================
 import { applyLook, assemble, fallbackModel, generateVehicle, GENERATOR_VERSION, INFLATE_VERSION, VIEWS } from './generate.js';
 import { PUFFS } from './inflate.js';
+import { CAR_BODIES } from './carBody.js';
 import { validateLook } from './look.js';
 import { MAX_REGIONS } from './paintTexture.js';
 
@@ -50,7 +51,8 @@ export function decodeMask(runs, cells) {
 /** model → 저장 문서. 부풀린 몸(2판)은 version 2 + 어느 쪽 그림 · 통통함 */
 export function toMeshDoc(model) {
   const p = model.paint;
-  const v2 = model.kind === 'inflate' ? { view: model.view, kind: 'inflate', puff: model.puff ?? 'normal', chassisClass: null } : null;
+  const v2 = model.kind === 'inflate' ? { view: model.view, kind: 'inflate', puff: model.puff ?? 'normal', chassisClass: null }
+    : model.kind === 'chassis' ? { view: model.view, kind: 'chassis', puff: null, chassisClass: model.chassisClass } : null;
   return {
     version: v2 ? INFLATE_VERSION : GENERATOR_VERSION,
     ...v2,
@@ -74,8 +76,9 @@ export function checkMeshDoc(d) {
   if (d.version !== GENERATOR_VERSION && d.version !== INFLATE_VERSION) e.push('version');
   if (d.version === INFLATE_VERSION) {
     if (!VIEWS.includes(d.view)) e.push('view');
-    if (d.kind !== 'inflate') e.push('kind');     // 차체(kind: chassis)는 4단계
-    else if (!PUFFS.includes(d.puff)) e.push('puff');
+    if (d.kind === 'inflate') { if (!PUFFS.includes(d.puff)) e.push('puff'); }
+    else if (d.kind === 'chassis') { if (!CAR_BODIES.includes(d.chassisClass)) e.push('chassisClass'); }
+    else e.push('kind');
   }
   if (!(d.aspect > 0.05 && d.aspect <= 20)) e.push('aspect');
   if (!Array.isArray(d.parts) || !d.parts.length || d.parts.length > MAX_PARTS) e.push('parts');
@@ -106,7 +109,8 @@ export function fromMeshDoc(d) {
 
 /** 저장 문서 → 생성 옵션 (v1 = 옆모습 압출 그대로. 원본 그림으로 다시 만들 때는 생성기가 언제나 부풀림) */
 function buildOptions(d) {
-  return d?.version === INFLATE_VERSION ? { kind: 'inflate', view: d.view, puff: d.puff } : { kind: 'extrude', view: 'side' };
+  if (d?.version !== INFLATE_VERSION) return { kind: 'extrude', view: 'side' };
+  return d.kind === 'chassis' ? { kind: 'chassis', category: 'car', view: d.view, chassisClass: d.chassisClass } : { kind: 'inflate', view: d.view, puff: d.puff };
 }
 
 /**

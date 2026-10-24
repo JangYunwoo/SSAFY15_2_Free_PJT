@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { DEFAULT_TEMPLATE } from '../../game/car.js';
 import { rbox } from '../../game/toon.js';
-import { CHASSIS } from '../../game/vehicleChassis.js';
+import { CHASSIS, chassisTemplate } from '../../game/vehicleChassis.js';
 import { fitBody } from './extrude.js';
 import { finishMat } from './finish.js';
 
@@ -85,6 +85,7 @@ export function centroid(parts) {
  * safe=false 면 계산을 못 해서 기본 차 배치를 쓴 것
  */
 export function layout(model) {
+  if (model?.kind === 'chassis') return carLayout(model);
   if (model?.kind === 'inflate' && model.view === 'front') return baseLayout(model);
   const D = DEFAULT_TEMPLATE.attachment;
   const fallback = { wheels: D.wheels.map((w) => [...w]), wheelRadius: D.wheelRadius, wheelbase: 1.7, comZ: 0, comY: 0.5, ride: 0.12, seat: [0, 0.9, -0.2], length: DEFAULT_TEMPLATE.size.length, safe: false };
@@ -142,6 +143,16 @@ export function trackOf(model) {
   return clamp(half + 0.05, 0.45, TRACK);
 }
 
+/** 자동차(차체 + 그림 색): 그 차종 차와 같은 바퀴 · 충돌 · 좌석 (슈퍼카는 받아 둔 실제 차 치수) */
+export function carLayout(model) {
+  const t = chassisTemplate(model.chassisClass);
+  const [, zf] = t.attachment.wheels[0], [, zb] = t.attachment.wheels[2];
+  return {
+    wheels: t.attachment.wheels.map((w) => [...w]), wheelRadius: t.attachment.wheelRadius, hub: t.attachment.hub, wheelbase: zf - zb,
+    comZ: 0, comY: 0.5, ride: 0, seat: [...t.attachment.seat], length: t.size.length, width: t.size.width, safe: true, car: true,
+  };
+}
+
 /** 앞모습 몸 + 받침: 바퀴 · 충돌 · 좌석 높이 = 기본 카트, 좌석은 몸 뒤 */
 export function baseLayout(model) {
   const K = CHASSIS.OPEN, h = model.size?.height ?? 1;
@@ -164,9 +175,9 @@ export function chassisFor(model, { physics = DEFAULT_TEMPLATE.physics } = {}) {
     code: CHASSIS_CODE,
     version: 'v1',
     physics: { ...D.physics, ...physics },
-    size: { width: COLLIDER_WIDTH, length: g.length },
-    attachment: { seat: g.seat, wheels: g.wheels, wheelRadius: g.wheelRadius },
-    lean: clamp(0.6 + g.comY, 0.8, 1.8),
+    size: { width: g.width ?? COLLIDER_WIDTH, length: g.length },
+    attachment: { seat: g.seat, wheels: g.wheels, wheelRadius: g.wheelRadius, ...(g.hub ? { hub: g.hub } : {}) },
+    lean: g.car ? 1 : clamp(0.6 + g.comY, 0.8, 1.8),
     layout: g,
   };
 }
@@ -175,6 +186,11 @@ export function chassisFor(model, { physics = DEFAULT_TEMPLATE.physics } = {}) {
 export function mountBody(model, template = chassisFor(model)) {
   const g = new THREE.Group();
   g.name = 'drawn-vehicle-body';
+  if (model.kind === 'chassis') {   // 차체는 그대로 (재질 · 지오메트리 공유)
+    g.add(model.body.clone());
+    g.userData.chassis = template.code;
+    return g;
+  }
   const body = model.mesh.clone();
   const lay = template.layout ?? layout(model);
   if (model.base) {
