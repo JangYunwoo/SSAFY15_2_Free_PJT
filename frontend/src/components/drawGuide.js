@@ -11,7 +11,8 @@
 export const GUIDE_TEXT = '앞이 왼쪽을 보게, 점선 영역을 채우도록 옆모습을 크게 그려 주세요.';
 // 앞모습(2판): 정면 그림을 부풀려 3D 로. 얼굴이 달리는 쪽을 본다 (docs/designs/drawn-vehicle-front-view.md)
 export const FRONT_GUIDE_TEXT = '정면에서 본 모습을 점선 영역 가운데에 크게 그려 주세요. 얼굴이 달리는 쪽을 봐요.';
-export const VIEW_LABEL = { front: '😀 앞모습', side: '➡️ 옆모습' };
+export const VIEW_LABEL = { front: '😀 앞모습', side: '➡️ 옆모습', both: '🔄 앞+옆' };
+export const SLOT_LABEL = { front: '앞모습 판', side: '옆모습 판' };   // 앞+옆: 지금 그리는 판
 export const FRONT_LABEL = '◀ 앞';
 export const BACK_LABEL = '뒤 ▶';
 export const SMALL_TEXT = '그림이 너무 작아요. 자동차를 점선 영역에 맞춰 더 크게 그려 주세요.';

@@ -6,7 +6,7 @@ import DrawnRideActions from './DrawnRideActions.jsx';
 import VehicleModelShop from './VehicleModelShop.jsx';
 import DrawnVehicleList from './DrawnVehicleList.jsx';
 import { ACCEPT, checkImageFile, readImage, UPLOAD_ERRORS } from '../vehicle/drawing3d/imageInput.js';
-import { SMALL_TEXT, VIEW_LABEL } from './drawGuide.js';
+import { SLOT_LABEL, SMALL_TEXT, VIEW_LABEL } from './drawGuide.js';
 import VehiclePreview from './VehiclePreview.jsx';
 import VehicleCustomizationPanel from './vehicleCustomization/VehicleCustomizationPanel.jsx';
 import VehiclePaintEditor from './VehiclePaintEditor.jsx';
@@ -46,10 +46,10 @@ const THIN_WIDTH_HINT = '차량의 좌우 폭이 너무 얇게 생성됐어요. 
 let lastAiSource = null;
 let drawnSeq = 0;
 const blobImage = (blob) => async () => { const r = await readImage(blob); if (!r.ok) throw new Error(r.code); return r.image; };
-// 그린 탈것을 어느 쪽에서 본 그림인지 (앞모습 · 옆모습 = 부풀린 몸). 다음 방문에도 남김 (실패해도 기본값: 앞모습)
+// 그린 탈것을 어느 쪽에서 본 그림인지 (앞모습 · 옆모습 = 부풀린 몸, 앞+옆 = 두 장을 합친 몸). 다음 방문에도 남김 (실패해도 기본값: 앞모습)
 //  (자동차 차체에 그림 색 입히기는 2026-10-24 피드백으로 뺐다 — 저장된 것은 불러오기만 됨)
 const PICK_KEY = 'drawn:pick:v1';
-const readPick = () => { try { return { view: JSON.parse(localStorage.getItem(PICK_KEY))?.view === 'side' ? 'side' : 'front' }; } catch { return { view: 'front' }; } };
+const readPick = () => { try { const v = JSON.parse(localStorage.getItem(PICK_KEY))?.view; return { view: v === 'side' || v === 'both' ? v : 'front' }; } catch { return { view: 'front' }; } };
 const savePick = (pick) => { try { localStorage.setItem(PICK_KEY, JSON.stringify(pick)); } catch { /* 저장 못 해도 이번 판은 그대로 */ } };
 
 export default function GaragePanel({ engine }) {
@@ -63,7 +63,10 @@ export default function GaragePanel({ engine }) {
   const [small, setSmall] = useState(false);   // 그림이 권장 크기보다 작다는 경고 (막지는 않음)
   const [mine, setMine] = useState(null);
   const [painting, setPainting] = useState(null); // 색을 바꾸는 중인 내 차 (목록 항목)
-  const [upload, setUpload] = useState(null);     // 올린 그림 { blob, url, image } (판 대신 씀)
+  const [upload, setUpload] = useState(null);     // 올린 그림 { blob, url, image } (판 대신 씀) · 앞+옆이면 앞모습
+  const [sideBoard, setSideBoard] = useState(null);   // 앞+옆: 옆모습 판
+  const [sideUpload, setSideUpload] = useState(null); // 앞+옆: 옆모습 올린 그림
+  const [slot, setSlot] = useState('front');          // 앞+옆: 지금 그리는 판
   const [drawn, setDrawn] = useState(null);       // 그린 탈것 만들기 요청 { id, load, reason, view }
   const [{ view }, setPickState] = useState(readPick);  // { view: 'front' | 'side' }
   const setView = (v) => { setPickState({ view: v }); savePick({ view: v }); };
@@ -110,6 +113,7 @@ export default function GaragePanel({ engine }) {
 
   // 올린 그림 미리보기 주소는 바뀌거나 창이 사라질 때 놓는다
   useEffect(() => () => { if (upload?.url) URL.revokeObjectURL(upload.url); }, [upload]);
+  useEffect(() => () => { if (sideUpload?.url) URL.revokeObjectURL(sideUpload.url); }, [sideUpload]);
 
   if (!open) return null;
 
@@ -142,12 +146,22 @@ export default function GaragePanel({ engine }) {
     const head = await checkImageFile(file);
     const r = head.ok ? await readImage(file, { checked: head }) : head;
     if (!r.ok) { setHint(UPLOAD_ERRORS[r.code] || UPLOAD_ERRORS.decode); return; }
-    setUpload({ blob: file, url: URL.createObjectURL(file), image: r.image });
+    const picked = { blob: file, url: URL.createObjectURL(file), image: r.image };
+    if (view === 'both' && slot === 'side') setSideUpload(picked); else setUpload(picked);
   }
 
   // 그린 탈것 만들기 (브라우저에서 바로): 올린 그림이 있으면 그것, 없으면 판
   async function buildDrawn() {
     const what = { view };
+    if (view === 'both') {
+      // 앞+옆: 판마다 올린 그림이 있으면 그것, 없으면 그 판 그림. 둘 다 있어야 함
+      const take = async (up, bd) => (up ? { blob: up.blob, load: async () => up.image } : bd && !bd.isEmpty() ? (async (blob) => ({ blob, load: blobImage(blob) }))(await bd.toBlob()) : null);
+      const f = await take(upload, board), sd = await take(sideUpload, sideBoard);
+      if (!f || !sd) { setHint('앞모습과 옆모습을 둘 다 그리거나 올려 주세요.'); setSlot(f ? 'side' : 'front'); return; }
+      setHint(''); setSmall(false);
+      setDrawn({ id: ++drawnSeq, load: f.load, loadSide: sd.load, blob: f.blob, ...what });
+      return;
+    }
     if (upload) { const image = upload.image; setDrawn({ id: ++drawnSeq, load: async () => image, blob: upload.blob, ...what }); return; }
     if (!board || board.isEmpty()) { setHint('먼저 탈것을 그리거나 그림을 올려 주세요.'); return; }
     setHint(''); setSmall(false);
@@ -194,6 +208,8 @@ export default function GaragePanel({ engine }) {
   }
 
   const artifact = job?.artifact;
+  const onSide = view === 'both' && slot === 'side';
+  const shownUpload = onSide ? sideUpload : upload;
 
   return (
     <div id="garage" className="panel-back" role="dialog" aria-label="내 차 만들기">
@@ -229,21 +245,32 @@ export default function GaragePanel({ engine }) {
         {/* 그린 탈것을 보는 동안에도 판은 숨기기만 한다 (다시 그리기로 돌아오면 그림이 그대로) */}
         {tab === 'draw' && (
           <div className={`garage-body${drawn ? ' hidden' : ''}`}>
-            {phase === 'idle' && upload && (
+            {phase === 'idle' && shownUpload && (
               <div className="drawn-upload">
-                <img src={upload.url} alt="올린 그림" />
-                <button type="button" className="btn" onClick={() => setUpload(null)}>올린 그림 빼고 판에 그리기</button>
+                <img src={shownUpload.url} alt="올린 그림" />
+                <button type="button" className="btn" onClick={() => (onSide ? setSideUpload(null) : setUpload(null))}>올린 그림 빼고 판에 그리기</button>
               </div>
             )}
             {phase === 'idle' && (
               <div className="vc-chips drawn-view" role="radiogroup" aria-label="어느 쪽에서 본 그림인가요">
                 <span className="drawn-view-q">어느 쪽에서 봤나요?</span>
-                {['front', 'side'].map((v) => (
+                {['front', 'side', 'both'].map((v) => (
                   <button key={v} type="button" role="radio" aria-checked={view === v} className={`vc-chip${view === v ? ' sel' : ''}`} onClick={() => setView(v)}>{VIEW_LABEL[v]}</button>
                 ))}
               </div>
             )}
-            {phase === 'idle' && <div className={upload ? 'hidden' : ''}><DrawCanvas onReady={setBoard} view={view} /></div>}
+            {phase === 'idle' && view === 'both' && (
+              <div className="vc-chips drawn-view" role="radiogroup" aria-label="지금 그리는 판">
+                {['front', 'side'].map((sl) => (
+                  <button key={sl} type="button" role="radio" aria-checked={slot === sl} className={`vc-chip${slot === sl ? ' sel' : ''}`} onClick={() => setSlot(sl)}>
+                    {SLOT_LABEL[sl]}{(sl === 'front' ? upload || (board && !board.isEmpty()) : sideUpload || (sideBoard && !sideBoard.isEmpty())) ? ' ✓' : ''}
+                  </button>
+                ))}
+                <span className="vc-cap">앞에서 본 모양과 옆에서 본 모양을 합쳐 입체로 만들어요.</span>
+              </div>
+            )}
+            {phase === 'idle' && <div className={onSide || upload ? 'hidden' : ''}><DrawCanvas onReady={setBoard} view={view === 'both' ? 'front' : view} /></div>}
+            {phase === 'idle' && view === 'both' && <div className={!onSide || sideUpload ? 'hidden' : ''}><DrawCanvas onReady={setSideBoard} view="side" /></div>}
             {phase === 'idle' && small && (
               <div className="draw-warn" role="alert">
                 <p>{SMALL_TEXT}</p>

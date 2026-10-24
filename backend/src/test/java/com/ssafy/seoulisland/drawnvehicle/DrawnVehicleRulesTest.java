@@ -130,4 +130,23 @@ class DrawnVehicleRulesTest {
         assertThat(DrawnVehicleRules.needsSupercar(meshV2("inflate"))).isFalse();
         assertThat(DrawnVehicleRules.needsSupercar(mesh())).isFalse();
     }
+
+    @Test
+    void 앞_옆_두장은_옆그림도_같은_한도로_검사한다() {
+        ObjectNode both = meshV2("inflate");
+        both.put("view", "both");
+        assertThat(check(both).errors()).contains("mesh.side");
+        ObjectNode side = JSON.createObjectNode();
+        side.put("aspect", 1.8);
+        side.set("parts", mesh().get("parts").deepCopy());
+        side.set("paint", mesh().get("paint").deepCopy());
+        both.set("side", side);
+        assertThat(check(both).errors()).isEmpty();
+        ((ObjectNode) side.get("paint")).put("width", 4096);
+        side.put("evil", 1);
+        assertThat(check(both).errors()).contains("mesh.side.paint.size", "mesh.side.unknown:evil");
+        ObjectNode front = meshV2("inflate");
+        front.set("side", side);
+        assertThat(check(front).errors()).contains("mesh.side");
+    }
 }

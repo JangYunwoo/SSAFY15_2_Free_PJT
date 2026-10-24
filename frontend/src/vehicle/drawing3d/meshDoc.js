@@ -48,9 +48,22 @@ export function decodeMask(runs, cells) {
   return out;
 }
 
-/** model → 저장 문서. 부풀린 몸(2판)은 version 2 + 어느 쪽 그림 · 통통함 */
+const encodeParts = (parts) => parts.map(({ polygon }) => ({ polygon: polygon.map(([u, v]) => [r4(u), r4(v)]) }));
+const encodePaint = (p) => ({
+  width: p.width, height: p.height, edge: p.edge ?? 0,
+  regions: p.regions.map((r) => ({ id: r.id, color: r.color, soft: r.soft })),
+  labels: encodeLabels(p.labels),
+  mask: encodeMask(p.mask ?? new Uint8Array(p.width * p.height).fill(1)),
+});
+function decodePaint(d) {
+  const { width: w, height: h } = d, cells = w * h;
+  const paint = { width: w, height: h, edge: d.edge ?? 0, regions: d.regions.map((r) => ({ id: r.id, color: r.color, soft: r.soft })), labels: decodeLabels(d.labels, cells), mask: decodeMask(d.mask, cells) };
+  for (const v of paint.labels) if (v < 0 || v >= paint.regions.length) throw new Error('labels-range');
+  return paint;
+}
+
+/** model → 저장 문서. 부풀린 몸(2판)은 version 2 + 어느 쪽 그림 · 통통함, 앞 + 옆이면 옆 그림(side)도 */
 export function toMeshDoc(model) {
-  const p = model.paint;
   const v2 = model.kind === 'inflate' ? { view: model.view, kind: 'inflate', puff: model.puff ?? 'normal', chassisClass: null }
     : model.kind === 'chassis' ? { view: model.view, kind: 'chassis', puff: null, chassisClass: model.chassisClass } : null;
   return {
@@ -59,20 +72,31 @@ export function toMeshDoc(model) {
     aspect: r4(model.aspect),
     source: model.fallback ? 'fallback' : 'silhouette',
     reason: model.reason ?? null,
-    parts: model.parts.map(({ polygon }) => ({ polygon: polygon.map(([u, v]) => [r4(u), r4(v)]) })),
-    paint: {
-      width: p.width, height: p.height, edge: p.edge ?? 0,
-      regions: p.regions.map((r) => ({ id: r.id, color: r.color, soft: r.soft })),
-      labels: encodeLabels(p.labels),
-      mask: encodeMask(p.mask ?? new Uint8Array(p.width * p.height).fill(1)),
-    },
+    parts: encodeParts(model.parts),
+    paint: encodePaint(model.paint),
+    ...(model.view === 'both' && model.side ? { side: { aspect: r4(model.side.aspect), parts: encodeParts(model.side.parts), paint: encodePaint(model.side.paint) } } : {}),
   };
 }
 
 /** 저장 문서 검사 (서버와 같은 한도). 오류 목록 */
 export function checkMeshDoc(d) {
-  const e = [];
   if (!d || typeof d !== 'object') return ['mesh'];
+  const e = checkShape(d, '');
+  if (d.version === INFLATE_VERSION && d.view === 'both') {
+    if (!d.side || typeof d.side !== 'object') e.push('side');
+    else e.push(...checkShape(d.side, 'side.'));
+  } else if (d.side !== undefined) e.push('side');
+  return e;
+}
+
+// 윤곽 · 칠 재료 한 벌 (본문 · 옆 그림 같은 규칙)
+function checkShape(d, at) {
+  const e = [];
+  if (at) {
+    if (!(d.aspect > 0.05 && d.aspect <= 20)) e.push(`${at}aspect`);
+    checkPartsPaint(d, at, e);
+    return e;
+  }
   if (d.version !== GENERATOR_VERSION && d.version !== INFLATE_VERSION) e.push('version');
   if (d.version === INFLATE_VERSION) {
     if (!VIEWS.includes(d.view)) e.push('view');
@@ -81,30 +105,28 @@ export function checkMeshDoc(d) {
     else e.push('kind');
   }
   if (!(d.aspect > 0.05 && d.aspect <= 20)) e.push('aspect');
-  if (!Array.isArray(d.parts) || !d.parts.length || d.parts.length > MAX_PARTS) e.push('parts');
+  checkPartsPaint(d, '', e);
+  return e;
+}
+
+function checkPartsPaint(d, at, e) {
+  if (!Array.isArray(d.parts) || !d.parts.length || d.parts.length > MAX_PARTS) e.push(`${at}parts`);
   else d.parts.forEach((pt, i) => {
     const poly = pt?.polygon;
-    if (!Array.isArray(poly) || poly.length < 3 || poly.length > MAX_POINTS || !poly.every((q) => Array.isArray(q) && q.length === 2 && q.every((x) => x >= 0 && x <= 1))) e.push(`parts.${i}`);
+    if (!Array.isArray(poly) || poly.length < 3 || poly.length > MAX_POINTS || !poly.every((q) => Array.isArray(q) && q.length === 2 && q.every((x) => x >= 0 && x <= 1))) e.push(`${at}parts.${i}`);
   });
   const p = d.paint;
-  if (!p || !(Number.isInteger(p.width) && p.width >= 2 && p.width <= MAX_SIDE && Number.isInteger(p.height) && p.height >= 2 && p.height <= MAX_SIDE)) e.push('paint.size');
-  else if (!Array.isArray(p.regions) || !p.regions.length || p.regions.length > MAX_REGIONS || !p.regions.every((r, i) => r.id === i && HEX.test(r.color) && HEX.test(r.soft))) e.push('paint.regions');
-  return e;
+  if (!p || !(Number.isInteger(p.width) && p.width >= 2 && p.width <= MAX_SIDE && Number.isInteger(p.height) && p.height >= 2 && p.height <= MAX_SIDE)) e.push(`${at}paint.size`);
+  else if (!Array.isArray(p.regions) || !p.regions.length || p.regions.length > MAX_REGIONS || !p.regions.every((r, i) => r.id === i && HEX.test(r.color) && HEX.test(r.soft))) e.push(`${at}paint.regions`);
 }
 
 /** 저장 문서 → model (메시 · 텍스처). 문서가 깨졌으면 throw */
 export function fromMeshDoc(d) {
   const errs = checkMeshDoc(d);
   if (errs.length) throw Object.assign(new Error('mesh-invalid'), { errors: errs });
-  const { width: w, height: h } = d.paint, cells = w * h;
-  const paint = {
-    width: w, height: h, edge: d.paint.edge ?? 0,
-    regions: d.paint.regions.map((r) => ({ id: r.id, color: r.color, soft: r.soft })),
-    labels: decodeLabels(d.paint.labels, cells),
-    mask: decodeMask(d.paint.mask, cells),
-  };
-  for (const v of paint.labels) if (v < 0 || v >= paint.regions.length) throw new Error('labels-range');
-  return assemble({ parts: d.parts, aspect: d.aspect, paint, source: d.source === 'fallback' ? 'fallback' : 'silhouette', reason: d.reason ?? null, ...buildOptions(d) });
+  const paint = decodePaint(d.paint);
+  const side = d.side ? { aspect: d.side.aspect, parts: d.side.parts, paint: decodePaint(d.side.paint) } : null;
+  return assemble({ side, parts: d.parts, aspect: d.aspect, paint, source: d.source === 'fallback' ? 'fallback' : 'silhouette', reason: d.reason ?? null, ...buildOptions(d) });
 }
 
 /** 저장 문서 → 생성 옵션 (v1 = 옆모습 압출 그대로. 원본 그림으로 다시 만들 때는 생성기가 언제나 부풀림) */

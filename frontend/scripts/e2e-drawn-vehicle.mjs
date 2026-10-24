@@ -16,6 +16,7 @@
 //   4) 확장자만 .png 인 SVG 파일 → 업로드 거절 안내 (그림으로 쓰지 않음)
 //   5) 앞모습(2판): 앞모습 고르기 → 피카츄 올리기 → 부풀린 몸(받침 · 바퀴 없음) 미리보기 → 모양(통통함) → 섬에서 타기 · 달리기
 //      (--front-image <png>: 그 그림으로 — 윤곽선만 그린 그림 확인용)
+//   6) 앞+옆(2판): 앞+옆 고르기 → 앞모습 판에 공 · 옆모습 판에 피카츄 올리기 → 합친 입체 미리보기 → 섬에서 타기 · 달리기
 //  결과는 JSON 한 줄씩 stdout. 실패하면 종료 코드 1
 // ============================================================
 import { spawn, execFileSync } from 'node:child_process';
@@ -457,6 +458,39 @@ try {
     await backToBoard().catch(() => {});
     await click('올린 그림 빼고 판에 그리기').catch(() => {});
     await click('➡️ 옆모습');
+  }
+
+  // 6) 앞+옆: 두 장을 합친 입체
+  {
+    await click('🔄 앞+옆');
+    const put = async (file) => {
+      const { root } = await send('DOM.getDocument');
+      const { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#garage input[type=file]' });
+      await send('DOM.setFileInputFiles', { nodeId, files: [resolve(file)] });
+      await waitFor(q('.drawn-upload img'), 10000);
+    };
+    await click('앞모습 판'); await put(opt('front-image', files.ball));
+    await click('3D 탈것 만들기');
+    const asked = await evaluate(`${q('#garage .garage-note')}?.textContent ?? ''`);
+    check('two views: asks for the side drawing too', /둘 다/.test(asked), { asked });
+    await click('옆모습 판'); await put(opt('side-image', files.pikachu));
+    await click('3D 탈것 만들기');
+    await waitFor(q('[data-testid="drawn-preview"] canvas'), 20000);
+    await sleep(800);
+    s = await previewState();
+    check('two views → one 3D body', s.ok && s.litPixels > 20 && !s.note, s);
+    await shot('6-two-view-preview');
+    await click('꾸미기 완료');
+    await evaluate(`__game.warp(__game.player.position.x + 6, __game.player.position.z + 6)`);
+    await click('🚗 섬에서 타기');
+    await sleep(600);
+    const tc = await carState();
+    check('two views: rides as the body itself (no wheels shown)', !tc.garage && tc.parked && tc.body === 'drawn-vehicle-body' && tc.wheels === 0, tc);
+    await shot('6-two-view-island');
+    await openGarage();
+    await backToBoard().catch(() => {});
+    await click('➡️ 옆모습');
+    await click('올린 그림 빼고 판에 그리기').catch(() => {});
   }
 
   // 4) 가짜 PNG(SVG) → 거절
