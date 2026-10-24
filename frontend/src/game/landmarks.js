@@ -10,6 +10,7 @@ import { giraffeGeometry } from './animalModels.js';
 import { hallOfFame } from './racingTitles.js';
 import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
 import { SHOP_BUILDERS } from './shops.js';
+import { SEONGSU, brickCourses } from './shopFront.js';
 import { addBuildingAsset, CAFE_BUILDERS } from './seoulBuildingModels.js';
 import { buildWorldcupStadium } from './worldcupStadium.js';
 import { buildJamsilBallpark } from './jamsilBallpark.js';
@@ -580,17 +581,24 @@ const B = {
   },
   // ── 성동구: 성수동 카페거리 (스트리트 스냅) ──
   seongsu({ M, col, sign, marker, mini, add }) {
-    // 빨간 벽돌 공장을 고친 카페·팝업 가게
-    for (const [x, w, c, name] of [[-1.7, 2.2, '#a8452f', '카페'], [0.9, 1.6, '#3a3f4a', 'POP-UP'], [2.3, 1.0, '#b5563a', '편집숍']]) {
-      M.box(w, 2.0, 1.4, c, x, 1.0, -1.0);
-      if (c !== '#3a3f4a') for (let y = 0.35; y < 2; y += 0.35) M.box(w + 0.02, 0.04, 1.42, '#7a2f22', x, y, -1.0);
-      M.box(w * 0.7, 0.8, 0.04, '#bfe6fa', x, 0.65, -0.29);
-      const sg = new THREE.Mesh(rbox(Math.min(1.4, w - 0.1), 0.3, 0.05), toonMat({ map: signTexture(name, { w: 64, h: 14, size: 10, bg: '#fff8e6' }) }));
-      sg.position.set(x, 1.65, -0.27); add(sg);
+    // 빨간 벽돌 공장을 고친 카페·팝업 가게 — 편집샵(shops.js)과 같은 벽돌·검은 철골·크림 간판 (shopFront.js SEONGSU)
+    const S = SEONGSU;
+    for (const [x, w, h, name] of [[-1.7, 2.2, 2.0, '카페'], [0.9, 1.6, 2.3, 'POP-UP'], [2.3, 1.0, 1.8, '편집숍']]) {
+      M.box(w, h, 1.4, S.brick, x, h / 2, -1.0);
+      M.box(w + 0.04, 0.4, 1.44, S.brickDk, x, 0.2, -1.0); // 아래 벽판
+      brickCourses(M, { x, z: -1.0, w, d: 1.4, y0: 0.4, y1: h });
+      M.box(w + 0.1, 0.1, 1.5, S.steel, x, h + 0.05, -1.0); // 옥상 철골 테
+      M.box(w * 0.7 + 0.1, 0.9, 0.05, S.steel, x, 0.7, -0.3); // 철골 창틀
+      M.pane(w * 0.7, 0.8, 0.04, S.glass, x, 0.7, -0.27);
+      M.box(w * 0.7 + 0.1, 0.05, 0.3, S.steel, x, 1.2, -0.17); // 창 위 철판 차양
+      const sw = Math.min(1.4, w - 0.1);
+      M.box(sw + 0.08, 0.38, 0.04, S.steel, x, h - 0.35, -0.29);
+      const sg = new THREE.Mesh(rbox(sw, 0.3, 0.05), toonMat({ map: signTexture(name, { w: 64, h: 14, size: 10, bg: S.cream, fg: S.brick }) }));
+      sg.position.set(x, h - 0.35, -0.25); add(sg);
     }
     col(-2.9, 2.9, -1.75, -0.3);
     // 길가 포토존 액자
-    M.box(0.1, 1.3, 0.1, '#2a2a2e', -0.55, 0.65, 0.7); M.box(0.1, 1.3, 0.1, '#2a2a2e', 0.55, 0.65, 0.7); M.box(1.2, 0.1, 0.1, '#2a2a2e', 0, 1.3, 0.7);
+    M.box(0.1, 1.3, 0.1, S.steel, -0.55, 0.65, 0.7); M.box(0.1, 1.3, 0.1, S.steel, 0.55, 0.65, 0.7); M.box(1.2, 0.1, 0.1, S.steel, 0, 1.3, 0.7);
     marker(0, 2.1, 0.9);
     mini('fashion', '성수동 스트리트 스냅', 0, 1.1, 0, 1.7, 1.5);
     sign('성수동', '성수동 (성동구)', ['낡은 공장과 창고가 카페·팝업스토어로 바뀐 성수동이에요.\n멋쟁이들이 가득해요!', '오늘의 옷차림을 한 사람을 찾아 사진을 찍어 볼까요?'], 2.5, 1.2);

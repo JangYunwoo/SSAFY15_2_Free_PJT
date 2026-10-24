@@ -120,9 +120,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 2호선 잠실·송파 구간을 석촌호수 동쪽으로 크게 돌아 잠실야구장 남쪽으로 · 올림픽공원 출입구를 남쪽으로: 잔디 칸 1988 → 1985 (길가 장식 734개 그대로)
   // main(노들섬을 한강 가운데로 등)과 합쳐 도로를 다시 뽑음: 잔디 칸 1988 · 길가 장식 735개
   // 내 집 · 성수 편집샵을 건물형 1.5배에서 1.0배로 줄임 (은행보다 커 보여서): 잔디 칸 1988 → 1990 · 길가 장식 735 → 752개
-  assert.equal(seeded, 1990);
-  assert.equal(props.length, 752);
-  assert.equal((h >>> 0).toString(16), '9b53dec5');
+  // 성수 스타벅스 커브 DT 를 목동 서쪽 빈 들판으로 · 성수 편집샵을 그 자리(카페거리 북쪽)로: 잔디 칸 1990 → 1982 · 길가 장식 752 → 789개
+  assert.equal(seeded, 1982);
+  assert.equal(props.length, 789);
+  assert.equal((h >>> 0).toString(16), '81c79963');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)
