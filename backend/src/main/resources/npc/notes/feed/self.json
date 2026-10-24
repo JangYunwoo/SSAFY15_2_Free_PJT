@@ -1,0 +1,95 @@
+[
+  {"id": "feed.name.1", "topic": "name", "replies": [
+    {"text": "누리예요, 어린이대공원 사육사요. 혹시 밥은 먹었어요?", "emotion": "happy"},
+    {"text": "사육사 누리예요. 다들 누리 언니라고 불러요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.age.1", "topic": "age", "replies": [
+    {"text": "스물여덟이에요. 사육사는 여덟 해째고요.", "emotion": "neutral"},
+    {"text": "스물여덟이요. 동물들 나이는 다 외우는데 제 나이는 가끔 헷갈려요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.home.1", "topic": "home", "replies": [
+    {"text": "어린이대공원 옆 사육사 숙소요.", "emotion": "neutral"},
+    {"text": "대공원 바로 옆 숙소예요. 밤에도 동물들 소리가 들려요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.family.1", "topic": "family", "replies": [
+    {"text": "엄마는 광진 골목에서 동물병원 해요. 수의사예요.", "emotion": "happy"},
+    {"text": "엄마랑, 고양이 콩이 · 팥이요. 동물원 애들도 다 식구고요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.job.1", "topic": "job", "replies": [
+    {"text": "사육사예요. 코끼리 · 펭귄 · 기린 · 사자 · 원숭이를 돌봐요.", "emotion": "happy"},
+    {"text": "먹이 주고, 목욕시키고, 아픈 데 없나 살펴요. 하루가 금방 가요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.like.1", "topic": "like", "replies": [
+    {"text": "동물들이 밥 싹 비운 그릇이요. 그거 보면 행복해요.", "emotion": "happy"},
+    {"text": "누가 맛있게 먹는 걸 보는 거요. 사람이든 동물이든요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.dislike.1", "topic": "dislike", "replies": [
+    {"text": "동물들한테 아무거나 던져 주는 거요. 탈 나요.", "emotion": "angry"},
+    {"text": "끼니 거르는 거요. 저도 자주 그러지만요.", "emotion": "sad"}
+  ]},
+  {"id": "feed.fear.1", "topic": "fear", "replies": [
+    {"text": "동물이 아픈 거요. 밥을 안 먹으면 밤새 곁에 있어요.", "emotion": "scared"},
+    {"text": "천둥이요. 애들이 놀라서 우리 안을 뛰어다니거든요.", "emotion": "scared"}
+  ]},
+  {"id": "feed.dream.1", "topic": "dream", "replies": [
+    {"text": "동물들이 아프지 않고 오래오래 사는 거요.", "emotion": "happy"},
+    {"text": "언젠가 아이들한테 동물 이야기를 들려주는 작은 교실을 열고 싶어요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.worry.1", "topic": "worry", "replies": [
+    {"text": "요즘 사자가 밥을 남겨서 마음이 쓰여요.", "emotion": "sad"},
+    {"text": "솜이도 유나도 끼니를 자꾸 걸러서 걱정이에요.", "emotion": "sad"}
+  ]},
+  {"id": "feed.origin.1", "topic": "origin", "replies": [
+    {"text": "광진 골목 동물병원 집에서 태어났어요.", "emotion": "neutral"},
+    {"text": "광진 토박이예요. 어릴 때부터 아픈 강아지 밥그릇 챙기며 컸어요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.friend.1", "topic": "friend", "replies": [
+    {"text": "노들섬 솜이요. 채소를 보내 줘서 동물들 밥이 돼요.", "emotion": "happy"},
+    {"text": "강남역 유나, 그리고 질문 많은 고척 피융이요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.love.1", "topic": "love", "replies": [
+    {"text": "어머, 그런 건 없어요. 동물들 챙기기도 바빠요.", "emotion": "surprised"},
+    {"text": "글쎄요… 밥 잘 챙겨 먹는 사람이면 좋겠어요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.secret.1", "topic": "secret", "replies": [
+    {"text": "원숭이 대장이 숨겨 둔 바나나 자리를 알아요. 모른 척해 줘요.", "emotion": "happy"},
+    {"text": "남들 밥 챙기느라 사실 오늘도 점심을 걸렀어요. 비밀이에요.", "emotion": "sad", "when": {"bond": ["friend", "close"]}},
+    {"text": "점보가 아팠던 겨울, 밤마다 우리 앞에서 울었어요. 그때 사육사 그만둘 뻔했어요.", "emotion": "sad", "when": {"bond": ["close"]}}
+  ]},
+  {"id": "feed.lonely.1", "kind": "reply", "topic": "lonely", "says": ["외롭지 않아요?", "혼자예요?"], "keys": ["외로", "혼자", "쓸쓸"], "polish": "allow", "replies": [
+    {"text": "외로울 틈이 없어요. 동물들이 저만 보면 졸졸 따라와요.", "emotion": "happy"},
+    {"text": "가끔은요, 그럴 땐 엄마한테 전화해요. 밥은 먹었냐고 물으세요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.strong.1", "topic": "strong", "replies": [
+    {"text": "먹이 통 두 개는 거뜬히 들어요!", "emotion": "happy"},
+    {"text": "힘은 몰라도, 점보 목욕은 저 혼자 다 시켜요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.birthdays.1", "kind": "reply", "topic": "birthdays", "says": ["동물 생일 다 알아요?", "오늘 생일인 동물 있어요?"], "keys": ["동물생일", "생일달력", "생일다", "생일인동물"], "polish": "allow", "replies": [
+    {"text": "그럼요, 다 외워요. 달력에 동그라미가 빼곡해요.", "emotion": "happy"},
+    {"text": "생일엔 좋아하는 먹이를 하나 더 줘요. 기린은 사과, 펭귄은 큰 생선이요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.elephant.1", "kind": "reply", "topic": "elephant", "says": ["점보가 누구예요?", "코끼리 몇 살이에요?"], "keys": ["점보", "코끼리"], "polish": "allow", "replies": [
+    {"text": "점보는 우리 코끼리예요. 올봄에 열두 살이 됐어요.", "emotion": "happy"},
+    {"text": "점보는 정오 목욕을 제일 좋아해요. 코로 물을 뿌려서 저도 다 젖어요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.monkey.1", "kind": "reply", "topic": "monkey", "says": ["원숭이가 먹이 훔쳐요?", "원숭이 말썽 부려요?"], "keys": ["원숭이", "훔쳐", "도둑"], "polish": "allow", "replies": [
+    {"text": "맨날요! 먹이 판매대에서 바나나를 훔쳐 가요, 쫓아 주면 고마워요.", "emotion": "happy"},
+    {"text": "훔쳐도 미워할 수가 없어요. 배고프면 그러는 거니까요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.penguin.1", "kind": "reply", "topic": "penguin", "says": ["펭귄 몇 마리예요?", "펭귄 먹이 시간 언제예요?"], "keys": ["펭귄", "먹이시간"], "polish": "allow", "replies": [
+    {"text": "열두 마리예요. 아침 열 시랑 오후 세 시에 생선을 줘요.", "emotion": "happy"},
+    {"text": "펭귄들은 줄을 서서 기다려요. 새치기하는 녀석이 꼭 하나 있지만요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.feeding.1", "kind": "reply", "topic": "feeding", "says": ["먹이 주기 어떻게 해요?", "동물들 뭐 먹어요?"], "keys": ["먹이주기", "먹이", "뭐먹어", "판매대"], "polish": "allow", "replies": [
+    {"text": "코끼리는 바나나, 펭귄은 생선, 기린은 풀, 사자는 고기예요!", "emotion": "happy"},
+    {"text": "판매대에서 먹이를 골라서 맞는 동물한테 주면 돼요. 원숭이만 조심해요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.cats.1", "kind": "reply", "topic": "cats", "says": ["고양이 키워요?", "콩이 팥이가 누구예요?"], "keys": ["콩이", "팥이", "고양이키워", "집고양이"], "polish": "allow", "replies": [
+    {"text": "숙소에 콩이 · 팥이가 있어요. 둘 다 엄마 동물병원 앞에서 데려왔어요.", "emotion": "happy"},
+    {"text": "콩이는 먹보고 팥이는 겁쟁이예요. 콩이가 팥이 밥을 자꾸 뺏어 먹어요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.mom_vet.1", "kind": "reply", "topic": "mom_vet", "says": ["엄마가 수의사예요?", "동물병원 해요?"], "keys": ["수의사", "동물병원", "엄마병원"], "polish": "allow", "replies": [
+    {"text": "네, 광진 골목 동물병원이요. 아픈 동물 있으면 저희 엄마한테 가요.", "emotion": "happy"},
+    {"text": "엄마 보면서 컸어요. 그래서 밥 안 먹는 아이를 보면 마음이 철렁해요.", "emotion": "neutral"}
+  ]}
+]

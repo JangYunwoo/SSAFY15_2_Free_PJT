@@ -1,0 +1,30 @@
+[
+  {"id": "kart.accept.play.1", "kind": "accept", "topic": "accept.play", "replies": [
+    {"text": "{game} 좋아, 봐주는 거 없다! 출발선으로 와멍.", "emotion": "happy"},
+    {"text": "{game} 한 판! 지는 건 못 참으니까 각오해.", "emotion": "happy"},
+    {"text": "너랑 {game}, 기다렸어! 이번엔 내가 이긴다멍.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ], "polish": "never"},
+  {"id": "kart.refuse.play_no.1", "kind": "refuse", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 바퀴가 없잖아. 카트면 바로 한다!", "emotion": "neutral"},
+    {"text": "그건 내 거 아니야. 달리는 거면 다 해멍.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "kart.play.kart.start.1", "kind": "button", "topic": "play.kart.start", "replies": [
+    {"text": "초록불! 밟아, 밟아멍!", "emotion": "happy"},
+    {"text": "출발! 내 꼬리만 보게 될걸.", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "kart.play.kart.ahead.1", "kind": "button", "topic": "play.kart.ahead", "replies": [
+    {"text": "앞자리는 내 거다멍!", "emotion": "happy"},
+    {"text": "봤지? 코너는 안쪽으로 붙는 거야!", "emotion": "happy"},
+    {"text": "쌩! 따라와 봐!", "emotion": "happy"}
+  ], "polish": "never"},
+  {"id": "kart.play.kart.behind.1", "kind": "button", "topic": "play.kart.behind", "replies": [
+    {"text": "뭐야, 언제 앞질렀어?!", "emotion": "surprised"},
+    {"text": "안 돼, 안 돼! 금방 따라잡는다멍!", "emotion": "angry"},
+    {"text": "좋아, 이제 진짜 밟는다.", "emotion": "angry"}
+  ], "polish": "never"},
+  {"id": "kart.play.kart.finish.1", "kind": "button", "topic": "play.kart.finish", "replies": [
+    {"text": "끝! 같이 달리니까 꼬리가 멈추질 않네.", "emotion": "happy"},
+    {"text": "이겼다멍! 한 판 더 해도 또 이길걸?", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "졌어, 진짜 분하다. 한 판 더 해, 지금 당장!", "emotion": "angry", "when": {"played": ["lost"]}}
+  ], "polish": "never"}
+]

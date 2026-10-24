@@ -1,0 +1,71 @@
+[
+  {"id": "catchball.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "음… 생각하고 있었어.", "emotion": "neutral"},
+    {"text": "그냥 공 굴리고 있었어.", "emotion": "neutral"},
+    {"text": "아침 산책. 새들이 왜 V자로 나는지 보고 있었어.", "emotion": "happy", "when": {"slot": ["stroll"]}},
+    {"text": "자고 있었잖아… 아직 깜깜해.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "혼자 벽에 공 던지는 중. 튀는 각도 재고 있어.", "emotion": "neutral", "when": {"slot": ["toss"]}},
+    {"text": "수비 연습 중이야. 땅볼 받는 거사슴.", "emotion": "neutral", "when": {"slot": ["defense"]}},
+    {"text": "공 궤적 공책 쓰는 중이야. 밤이 제일 잘 써져사슴.", "emotion": "neutral", "when": {"slot": ["notebook"]}},
+    {"text": "던지기만 했어. 오늘은 왜 튀는지 하나도 모르겠어.", "emotion": "sad", "when": {"slot": ["toss"], "mood": ["down"]}},
+    {"text": "공만 받고 있었어. 머리가 잘 안 돌아가.", "emotion": "sad", "when": {"slot": ["defense"], "mood": ["down"]}},
+    {"text": "공책만 펴 놓고 있었어. 한 줄도 못 썼어.", "emotion": "sad", "when": {"slot": ["notebook"], "mood": ["down"]}}
+  ]},
+  {"id": "catchball.busy.1", "topic": "busy", "replies": [
+    {"text": "안 바빠. 궁금한 거 생각하는 건 언제든 멈출 수 있어.", "emotion": "neutral"},
+    {"text": "조금. 공 날아오면 말이 끊길 수도 있어.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "쉬는 중이야. 말해.", "emotion": "neutral", "when": {"doing": ["rest"]}}
+  ]},
+  {"id": "catchball.where_going.1", "topic": "where_going", "replies": [
+    {"text": "음, 정해 둔 데는 없어. 궁금한 데로사슴.", "emotion": "neutral"},
+    {"text": "노량진 낚시터. 첨벙 아저씨 옆에 앉으러.", "emotion": "neutral", "when": {"time": ["dawn", "morning"]}},
+    {"text": "숙소. 공책 쓰러.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "catchball.today.1", "topic": "today", "replies": [
+    {"text": "공 이백 개 받았어. 그중 일곱 개가 이상하게 튀었어.", "emotion": "happy"},
+    {"text": "아침엔 산책, 낮엔 던지기, 오후엔 수비. 궁금한 건 셋 늘었어.", "emotion": "neutral"},
+    {"text": "아까 누구랑 캐치볼 했는데 내가 이겼어. 음, 공 읽는 게 맞았어.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 캐치볼 했는데 졌어. 왜 졌는지 공책에 적어야겠다.", "emotion": "surprised", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "catchball.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "음, 그때 궁금한 걸 하겠지. 미리 정하진 않아사슴.", "emotion": "neutral"},
+    {"text": "수비 연습은 해. 나머지는 내일 봐서사슴.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.meal.1", "topic": "meal", "replies": [
+    {"text": "풀잎 비빔밥 먹었어. 섞는 순서를 바꿔 봤는데 맛이 같더라.", "emotion": "happy"},
+    {"text": "아직. 생각하다 보면 자꾸 잊어버려.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "구로 시장 쪽에 밥집 있어. 거기 가 봐.", "emotion": "neutral"},
+    {"text": "배고프면 먹어야지. 배고프면 공도 잘 안 보여.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "자. 졸면 공이 두 개로 보여.", "emotion": "neutral"},
+    {"text": "음, 자는 동안 머리가 정리된대. 자고 와.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "공책 쓰느라 늦게 잤어. 그럴 만하지사슴.", "emotion": "neutral"},
+    {"text": "다이빙을 너무 많이 했나 봐. 무릎이 좀 쑤셔사슴.", "emotion": "sad"},
+    {"text": "응, 좀. 오늘은 생각이 느려.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "catchball.bored.1", "topic": "bored", "replies": [
+    {"text": "그럼 공 하나 벽에 던져 봐. 어디로 튈지 맞혀 보는 거야.", "emotion": "happy"},
+    {"text": "음, 아직 안 가 본 데 가 봐. 궁금한 게 금방 생겨.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.weather.1", "topic": "weather", "replies": [
+    {"text": "바람 없는 날이 좋아. 공이 그대로 날아가.", "emotion": "happy"},
+    {"text": "맑네. 이런 날은 뜬공이 햇빛에 숨어서 조심해야 해.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 공이 덜 튀어. 그것도 공책에 적어.", "emotion": "neutral"},
+    {"text": "천둥은 싫어. 큰 소리 나면 몸이 굳어사슴.", "emotion": "scared"}
+  ]},
+  {"id": "catchball.cold.1", "topic": "cold", "replies": [
+    {"text": "추운 날은 공이 딱딱해져. 손 녹이고 받아.", "emotion": "neutral"},
+    {"text": "목도리 둘러. 나는 털이 있어서 괜찮아사슴.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.hot.1", "topic": "hot", "replies": [
+    {"text": "더우면 돔 그늘로 가.", "emotion": "neutral"},
+    {"text": "더운 날은 공이 잘 튀어. 왜 그런지는, 아직 물음표야.", "emotion": "neutral"}
+  ]}
+]

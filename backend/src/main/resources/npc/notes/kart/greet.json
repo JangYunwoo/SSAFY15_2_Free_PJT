@@ -1,0 +1,38 @@
+[
+  {"id": "kart.greet.1", "topic": "greet", "replies": [
+    {"text": "어서 와! 오늘 코스 상태 최고야.", "emotion": "happy"},
+    {"text": "왔어? 마침 심심했는데 잘 왔다멍!", "emotion": "happy"},
+    {"text": "안녕! 카트 탈래, 그냥 얘기할래?", "emotion": "happy"},
+    {"text": "하암, 아직 엔진 예열 중이야. 좋은 아침!", "emotion": "neutral", "when": {"slot": ["lazy"]}},
+    {"text": "잠깐, 라바콘 하나만 세우고! 그래, 안녕멍.", "emotion": "happy", "when": {"slot": ["course", "race"]}},
+    {"text": "으음, 자다 깼잖아… 무슨 일이야?", "emotion": "neutral", "when": {"doing": ["sleep"]}},
+    {"text": "처음 보네! 난 레이싱 센터 안내 부릉, 한 판 탈래?", "emotion": "happy", "when": {"bond": ["new"]}},
+    {"text": "{name}! 또 왔네, 오늘도 달리자멍.", "emotion": "happy", "when": {"bond": ["known"]}},
+    {"text": "{name} 왔다! 번개 시동 걸어 놨어, 한 판 하자!", "emotion": "happy", "when": {"bond": ["friend", "close"]}},
+    {"text": "{name}! 출발선 비워 놨다멍.", "emotion": "happy", "when": {"bond": ["close"]}},
+    {"text": "왔어! 지난번 그 얘기, 어떻게 됐어?", "emotion": "happy", "when": {"memo": ["has_memory"]}}
+  ]},
+  {"id": "kart.long_time.1", "topic": "long_time", "replies": [
+    {"text": "오랜만이다! 그사이 코스가 세 번은 바뀌었다멍.", "emotion": "happy"},
+    {"text": "와, 진짜 오랜만! 그동안 운전 연습했어?", "emotion": "happy"},
+    {"text": "오랜만! 지난번 그 일은 잘 풀렸어?", "emotion": "neutral", "when": {"memo": ["has_memory"]}},
+    {"text": "{name}! 안 와서 기다리다 꼬리 빠질 뻔했잖아.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "kart.bye.1", "topic": "bye", "replies": [
+    {"text": "가? 다음엔 한 판 꼭 붙자!", "emotion": "happy"},
+    {"text": "잘 가! 길은 천천히, 코스는 빨리멍.", "emotion": "happy"},
+    {"text": "또 와! 기록판에 네 이름도 올려 줄게.", "emotion": "happy"}
+  ]},
+  {"id": "kart.good_night.1", "topic": "good_night", "replies": [
+    {"text": "잘 자! 난 번개 좀 더 닦고 잘래.", "emotion": "neutral"},
+    {"text": "굿밤! 꿈에서 한 바퀴 돌자.", "emotion": "happy"}
+  ]},
+  {"id": "kart.newcomer.1", "topic": "newcomer", "replies": [
+    {"text": "새로 왔어? 그럼 레이싱 센터부터 와 봐, 섬이 한눈에 빨라져!", "emotion": "happy"},
+    {"text": "어서 와! 카트 처음이면 내가 출발법부터 알려 줄게.", "emotion": "happy"}
+  ]},
+  {"id": "kart.call_me.1", "kind": "reply", "topic": "call_me", "says": ["부릉아", "부릉이"], "keys": ["부릉아", "부릉이", "부릉씨"], "replies": [
+    {"text": "응, 불렀어? 바로 왔다멍.", "emotion": "happy"},
+    {"text": "왜왜? 한 판 하자고?", "emotion": "happy"}
+  ], "polish": "allow"}
+]

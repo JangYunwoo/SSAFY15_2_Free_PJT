@@ -894,7 +894,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (it?.onChoose) { sfx.click(); it.onChoose(c); return; }
     // [이야기하기]: 미니 놀이 주인(주민)과 대화창으로 (LLM · 노트 대화, 미니 놀이 입장은 그대로 [할래!])
     if (c === 'talk' && it?.resident) { const r = llmNpcs.get(it.resident); if (r) { sfx.click(); openDialog(r.it); return; } }
-    if (c === 'yes' && it) { sfx.open(); miniEntry = it; mini = getGame(it.game); transition(() => setMode('mini')); }
+    if (c === 'yes' && it?.game === 'racing') { sfx.open(); enterRacing(it); } // 레이싱 센터는 전체 화면 (주인 부릉이 입구 창을 받음)
+    else if (c === 'yes' && it) { sfx.open(); miniEntry = it; mini = getGame(it.game); transition(() => setMode('mini')); }
     else { sfx.click(); toast('다음에 또 놀자!'); }
   }
 

@@ -214,8 +214,8 @@ final class NpcPeople {
 
     /** 친밀도 단계 (설계 9장, 낮은 것부터) */
     static final List<String> BONDS = List.of("new", "known", "friend", "close");
-    /** 거절 확률 식에 쓸 수 있는 이름 */
-    static final Set<String> VARS = Set.of("ei", "sn", "tf", "jp", "timid", "pride", "energy", "mood");
+    /** 거절 확률 식에 쓸 수 있는 이름. dayoff: 섬 날짜 이레마다 1 (쉬는 날, 8-2 철이), 아니면 0 */
+    static final Set<String> VARS = Set.of("ei", "sn", "tf", "jp", "timid", "pride", "energy", "mood", "dayoff");
 
     /**
      * 거절 확률 식 계산 (설계 10-3 {@code chance_by}): 숫자 · 이름({@link #VARS}) · + − × ÷ · 괄호.

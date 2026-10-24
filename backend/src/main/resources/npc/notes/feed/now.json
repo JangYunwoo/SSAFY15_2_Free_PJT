@@ -1,0 +1,72 @@
+[
+  {"id": "feed.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "동물들 돌보고 있어요. 그쪽은 밥은 먹었어요?", "emotion": "happy"},
+    {"text": "잠깐 숨 돌리는 중이에요. 밥은 먹었어요?", "emotion": "neutral"},
+    {"text": "먹이 준비 중이에요. 바나나는 점보, 풀은 기린 몫이에요.", "emotion": "happy", "when": {"slot": ["prep"]}},
+    {"text": "음, 자고 있었어요. 아직 깜깜하잖아요.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "아침 먹으면서 오늘 먹이 시간표 보고 있어요.", "emotion": "neutral", "when": {"slot": ["dawn"]}},
+    {"text": "동물원 돌고 있어요. 이따 점보 목욕시킬 거예요!", "emotion": "happy", "when": {"slot": ["zoo"]}},
+    {"text": "동물 일지 쓰는 중이에요. 오늘 누가 뭘 얼마나 먹었는지요.", "emotion": "neutral", "when": {"slot": ["log"]}},
+    {"text": "숙소에서 콩이 · 팥이 밥 주고 있어요.", "emotion": "happy", "when": {"slot": ["home"]}},
+    {"text": "사자가 밥을 안 먹어서 옆에 앉아 있었어요… 걱정돼요.", "emotion": "sad", "when": {"slot": ["zoo"], "mood": ["down"]}},
+    {"text": "그냥 먹이 통만 만지작거리고 있었어요. 기운이 좀 없네요.", "emotion": "sad", "when": {"slot": ["prep"], "mood": ["down"]}},
+    {"text": "일지를 펴 놓고 멍하니 있었어요.", "emotion": "sad", "when": {"slot": ["log", "home"], "mood": ["down"]}}
+  ]},
+  {"id": "feed.busy.1", "topic": "busy", "replies": [
+    {"text": "조금요. 그래도 얘기는 들을 수 있어요, 밥은 먹었어요?", "emotion": "neutral"},
+    {"text": "먹이 시간이라 바빠요. 저녁 여섯 시엔 한가해요.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "쉬는 중이에요. 편하게 말해요.", "emotion": "happy", "when": {"doing": ["rest"]}}
+  ]},
+  {"id": "feed.where_going.1", "topic": "where_going", "replies": [
+    {"text": "펭귄 우리요. 먹이 시간이 다 됐어요.", "emotion": "neutral"},
+    {"text": "분수대 옆 벤치요. 늦은 점심 먹으러요.", "emotion": "neutral", "when": {"time": ["noon"]}},
+    {"text": "숙소요. 콩이 · 팥이가 기다려요.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "feed.today.1", "topic": "today", "replies": [
+    {"text": "펭귄 열두 마리 다 잘 먹었어요. 점보 목욕도 시켰고요.", "emotion": "happy"},
+    {"text": "원숭이가 또 바나나를 훔쳐 갔어요. 그래도 다들 배불리 먹었어요.", "emotion": "happy"},
+    {"text": "아까 누구랑 공 던지기 했는데 제가 이겼어요! 신기하죠?", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 공 던지기 했는데 졌어요. 그래도 재밌었어요.", "emotion": "happy", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "feed.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "여섯 시 먹이 준비, 열 시 펭귄, 정오 점보 목욕이에요. 늘 같아요.", "emotion": "neutral"},
+    {"text": "내일은 기린 생일이라 사과를 더 챙길 거예요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.meal.1", "topic": "meal", "replies": [
+    {"text": "아직이요, 동물들 먼저 주다 보니 또 놓쳤어요. 그쪽은 밥은 먹었어요?", "emotion": "sad"},
+    {"text": "분수대 옆에서 도시락 먹었어요. 원숭이한테 안 뺏기고요!", "emotion": "happy"}
+  ]},
+  {"id": "feed.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "어머, 얼른 먹어야죠! 대공원 정문 앞에 김밥집이 있어요.", "emotion": "surprised"},
+    {"text": "배고픈 건 참으면 안 돼요. 가까운 식당부터 가요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "그럼 쉬어야죠. 근데 자기 전에 밥은 먹었어요?", "emotion": "neutral"},
+    {"text": "어제 늦게 잤어요? 오늘은 일찍 자요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "새벽 다섯 시에 일어나서 그래요. 괜찮아요.", "emotion": "neutral"},
+    {"text": "먹이 통이 좀 무거웠어요. 그래도 애들이 잘 먹어서 좋아요.", "emotion": "happy"},
+    {"text": "네, 좀 지쳤어요. 오늘은 저도 일찍 잘래요.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "feed.bored.1", "topic": "bored", "replies": [
+    {"text": "그럼 동물원 와요! 근데 심심하기 전에, 밥은 먹었어요?", "emotion": "happy"},
+    {"text": "먹이 주기 해 볼래요? 판매대에서 할 수 있어요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.weather.1", "topic": "weather", "replies": [
+    {"text": "이런 날은 동물들도 밖에 나와서 해바라기해요.", "emotion": "happy"},
+    {"text": "좋네요. 점보 목욕시키기 딱 좋은 날이에요.", "emotion": "happy"}
+  ]},
+  {"id": "feed.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 동물들 우리 안으로 들여보내야 해요. 바빠지겠다.", "emotion": "neutral"},
+    {"text": "천둥만 안 치면 좋겠어요. 애들이 놀라서 뛰어다녀요.", "emotion": "scared"}
+  ]},
+  {"id": "feed.cold.1", "topic": "cold", "replies": [
+    {"text": "목도리 둘러요! 따뜻한 거 먹어야 해요, 밥은 먹었어요?", "emotion": "neutral"},
+    {"text": "추운 날엔 기린 우리에 볏짚을 더 깔아요. 따뜻한 거 먹어요.", "emotion": "neutral"}
+  ]},
+  {"id": "feed.hot.1", "topic": "hot", "replies": [
+    {"text": "물 자주 마셔요. 펭귄들은 이럴 때 얼음을 받아요.", "emotion": "neutral"},
+    {"text": "그늘로 가요. 더위 먹으면 밥맛도 없어져요.", "emotion": "neutral"}
+  ]}
+]

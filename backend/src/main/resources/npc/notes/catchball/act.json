@@ -1,0 +1,82 @@
+[
+  {"id": "catchball.accept.go_walk.1", "topic": "accept.go_walk", "replies": [
+    {"text": "{place}? 음, 가 보면 궁금한 게 생기겠지, 가자.", "emotion": "happy"},
+    {"text": "{place}까지 걸어서. 가는 길에 이것저것 물어봐도 돼?", "emotion": "happy"},
+    {"text": "공 정리하고 갈게. {place}, 처음 보는 게 있으면 좋겠다사슴.", "emotion": "neutral", "when": {"doing": ["work"]}}
+  ]},
+  {"id": "catchball.accept.go_ride.1", "topic": "accept.go_ride", "replies": [
+    {"text": "차로 {place}? 좋아, 바퀴가 왜 안 튀는지 보면서 갈래.", "emotion": "happy"},
+    {"text": "{place}. 태워 줘, 창밖 풍경 흘러가는 속도 재 볼게.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.accept.follow.1", "topic": "accept.follow", "replies": [
+    {"text": "음, 어디 가는지 궁금하네. 따라갈게.", "emotion": "neutral"},
+    {"text": "앞장서. 가다가 멈춰서 뭐 보면 기다려 줘.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.accept.go_back.1", "topic": "accept.go_back", "replies": [
+    {"text": "그래. 돔으로 돌아가서 오늘 본 거 적을게.", "emotion": "neutral"},
+    {"text": "응. 덕분에 궁금한 게 하나 늘었어사슴.", "emotion": "happy"}
+  ]},
+  {"id": "catchball.accept.end.1", "topic": "accept.end", "replies": [
+    {"text": "응, 잘 가. 다음엔 궁금한 거 하나 들고 와.", "emotion": "neutral"},
+    {"text": "어두워. 큰길로 가, 발밑 조심하고사슴.", "emotion": "neutral", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "catchball.accept.play.1", "topic": "accept.play", "replies": [
+    {"text": "{game}? 좋아, 네 공이 어떻게 휘는지 보고 싶었어.", "emotion": "happy"},
+    {"text": "{game} 한 판. 놓친 공은 다 공책에 적을 거야.", "emotion": "happy"}
+  ]},
+  {"id": "catchball.refuse.sleepy.1", "topic": "refuse.sleepy", "replies": [
+    {"text": "음, 자는 중이야. 아침에 와.", "emotion": "sad"},
+    {"text": "{name}, 미안. 눈이 안 떠져사슴.", "emotion": "sad", "when": {"bond": ["friend"]}}
+  ]},
+  {"id": "catchball.refuse.water.1", "topic": "refuse.water", "replies": [
+    {"text": "물살 센 데는 좀, 공도 못 던지잖아. 다른 데 가자.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.refuse.not_in_mood.1", "topic": "refuse.not_in_mood", "replies": [
+    {"text": "오늘은 공이 손에 안 붙어. 다음에 하자.", "emotion": "sad"}
+  ]},
+  {"id": "catchball.refuse.working.1", "topic": "refuse.working", "replies": [
+    {"text": "지금 수비 연습 중이야. 일곱 시 지나면 다시 물어봐.", "emotion": "neutral"},
+    {"text": "음, 공 받는 중이라. 끝나고 가자사슴.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.refuse.shy.1", "topic": "refuse.shy", "replies": [
+    {"text": "음, 아직 너를 잘 몰라서. 조금 더 얘기해 보고.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.refuse.noisy.1", "kind": "refuse", "topic": "refuse.noisy", "replies": [
+    {"text": "{place}는 사람이 너무 많아. 어디를 봐야 할지 모르겠어.", "emotion": "scared"},
+    {"text": "북적이는 데는 귀가 쫑긋해서 힘들어. 조용한 데면 갈게.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "catchball.refuse.hesitate.1", "kind": "refuse", "topic": "refuse.hesitate", "replies": [
+    {"text": "음, 거기 가면 뭐가 궁금할까. 박물관이면 바로 갈 텐데사슴.", "emotion": "neutral"},
+    {"text": "그러니까, 거긴 아직 궁금한 게 안 떠올라. 다음에 생각해 볼게.", "emotion": "neutral"}
+  ], "polish": "never"},
+  {"id": "catchball.refuse.play.1", "topic": "refuse.play", "replies": [
+    {"text": "{game}? 음, 지금은 같이 못 해, 다음에.", "emotion": "neutral"},
+    {"text": "{game}은 아직 준비가 안 됐대. 나중에 하자.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.refuse.play_no.1", "topic": "refuse.play_no", "replies": [
+    {"text": "{game}은 잘 몰라. 공 던지는 거면 해 줄게사슴.", "emotion": "neutral"},
+    {"text": "음, 그건 안 해 봤어. 캐치볼이면 같이 하자.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.refuse.together.1", "topic": "refuse.together", "replies": [
+    {"text": "지금 같이 다니잖아. 여기서 먼저 헤어지고.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.refuse.busy.1", "topic": "refuse.busy", "replies": [
+    {"text": "오늘은 약속이 꽉 찼어. 다음에.", "emotion": "neutral"},
+    {"text": "음, 먼저 온 손님들이 있어. 그거 끝나고.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.refuse.away.1", "topic": "refuse.away", "replies": [
+    {"text": "어디 있어? 옆에 와야 같이 가지.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.refuse.nowhere.1", "topic": "refuse.nowhere", "replies": [
+    {"text": "음, 거긴 처음 듣는 데야. 아는 데로 가자.", "emotion": "surprised"}
+  ]},
+  {"id": "catchball.refuse.here.1", "topic": "refuse.here", "replies": [
+    {"text": "나 계속 여기 있었어. 고척돔 앞이야사슴.", "emotion": "neutral"}
+  ]},
+  {"id": "catchball.button.leave.1", "topic": "button.leave", "replies": [
+    {"text": "그럼 난 돔으로 갈게.", "emotion": "neutral"},
+    {"text": "여기까지. 오늘 본 거 공책에 적어야 해사슴.", "emotion": "neutral"},
+    {"text": "숙소 가서 궤적 정리할게. 또 와.", "emotion": "neutral", "when": {"doing": ["rest"]}},
+    {"text": "음, 이제 진짜 자야겠다. 잘 가.", "emotion": "neutral", "when": {"doing": ["sleep"]}}
+  ]}
+]

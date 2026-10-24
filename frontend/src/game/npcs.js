@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Avatar, npcLook } from './character.js';
 import { ACTOR } from './seoulMap.js';
 import { PROP_ROAD_EDGE } from './props.js';
+import { hostCode } from './npcResidents.js';
 
 // ============================================================
 //  서울섬 주민: 미니게임마다 놀이를 준비해 둔 주민이 입구 옆에 서 있어요
@@ -69,7 +70,7 @@ function nearRoad(m, x, z, r) {
 export function buildVillagers(world) {
   for (const it of world.interactables) {
     if (it.kind !== 'minigame') continue;
-    const def = HOSTS[it.game];
+    const def = HOSTS[hostCode(it)];
     if (!def) continue;
     // 입구 옆 걸을 수 있는 자리 (돌아오는 자리·입구 바로 앞은 피함) · 차도 위·바로 옆은 먼저 피함 (차가 걸리지 않게)
     let spot = null;

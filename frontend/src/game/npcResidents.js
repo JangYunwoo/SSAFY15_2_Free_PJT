@@ -18,6 +18,10 @@ export const UI_DEFAULT = {
   fallback: '음… 잠깐 딴생각했어. 다시 말해 줄래?',
 };
 
+// 놀이 입구 → 주인 code (HOSTS 키). 대부분 놀이 id 그대로, 레이싱 센터(옛 카트 입구)는 부릉(kart)이 지킴 — 레이싱 리그 1에서 입구 id 가 racing 으로 바뀐 뒤 부릉이 안 서 있었음
+export const HOST_OF_GAME = { racing: 'kart' };
+export const hostCode = (it) => HOST_OF_GAME[it.game] || it.game;
+
 // 미니 놀이 주인 말 걸기 창의 고르기: 놀이 입장 · 이야기하기(주민일 때만) · 다음에
 export const HOST_CHOICES = ['할래!', '이야기하기', '다음에'];
 export const HOST_KEYS = ['yes', 'talk', 'no'];

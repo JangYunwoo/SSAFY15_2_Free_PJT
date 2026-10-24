@@ -97,7 +97,7 @@ class NpcPlanTest {
                     }
                 }
                 if ("sleep".equals(s.doing())) {
-                    int len = s.toMinute() - s.fromMinute();
+                    int len = Math.floorMod(s.toMinute() - s.fromMinute(), 24 * 60); // 자정을 넘는 칸(22~03)도 길이대로
                     assertThat(len).as(code + " 잠 칸").isBetween(4 * 60, 5 * 60);
                 }
             }
@@ -216,20 +216,27 @@ class NpcPlanTest {
     }
 
     @Test
-    @DisplayName("8a · 8b: 새 주민은 people 폴더에서 찾아지고, 각자 섬 날짜마다 같은 계획표 · 하루를 자기 시간표대로 (잠 → 일 → …)")
+    @DisplayName("8a · 8b · 8c: 새 주민은 people 폴더에서 찾아지고, 각자 섬 날짜마다 같은 계획표 · 하루를 자기 시간표대로 (잠 → 일 → …)")
     void newResidentsLiveTheirDay() {
-        assertThat(NpcNotes.NPCS).contains("rangi", "mongsil", "guide", "karaoke", "claw", "fashion", "fish", "bug", "stairs", "flight", "conductor");
-        Map<String, List<String>> doing = Map.of(
-                "guide", List.of("sleep", "rest", "walk", "work", "walk"),
-                "karaoke", List.of("work", "rest", "sleep", "rest", "walk", "work"),
-                "claw", List.of("rest", "sleep", "rest", "walk", "work"),
-                "fashion", List.of("rest", "sleep", "walk", "work", "walk", "rest"),
+        assertThat(NpcNotes.NPCS).contains("rangi", "mongsil", "guide", "karaoke", "claw", "fashion", "fish", "bug", "stairs", "flight", "conductor",
+                "factory", "kpop", "kart", "feed", "catchball");
+        Map<String, List<String>> doing = Map.ofEntries(
+                Map.entry("guide", List.of("sleep", "rest", "walk", "work", "walk")),
+                Map.entry("karaoke", List.of("work", "rest", "sleep", "rest", "walk", "work")),
+                Map.entry("claw", List.of("rest", "sleep", "rest", "walk", "work")),
+                Map.entry("fashion", List.of("rest", "sleep", "walk", "work", "walk", "rest")),
                 // 8b
-                "fish", List.of("sleep", "work", "rest", "work", "rest"),
-                "bug", List.of("sleep", "rest", "work", "rest", "work", "walk", "rest"),
-                "stairs", List.of("sleep", "walk", "work", "walk", "rest"),
-                "flight", List.of("rest", "sleep", "work", "rest"),
-                "conductor", List.of("rest", "sleep", "walk", "rest", "work", "rest"));
+                Map.entry("fish", List.of("sleep", "work", "rest", "work", "rest")),
+                Map.entry("bug", List.of("sleep", "rest", "work", "rest", "work", "walk", "rest")),
+                Map.entry("stairs", List.of("sleep", "walk", "work", "walk", "rest")),
+                Map.entry("flight", List.of("rest", "sleep", "work", "rest")),
+                Map.entry("conductor", List.of("rest", "sleep", "walk", "rest", "work", "rest")),
+                // 8c
+                Map.entry("factory", List.of("sleep", "rest", "work", "rest", "work", "rest")),
+                Map.entry("kpop", List.of("rest", "sleep", "rest", "work", "rest", "work", "walk", "rest")),
+                Map.entry("kart", List.of("rest", "sleep", "rest", "work", "rest", "work", "walk", "rest")),
+                Map.entry("feed", List.of("sleep", "rest", "work", "rest")),
+                Map.entry("catchball", List.of("rest", "sleep", "walk", "rest", "work", "rest")));
         doing.forEach((code, expected) -> {
             NpcPlanTest.clear();
             List<NpcPlan.Entry> a = NpcPlan.of(code, DAY);
@@ -251,7 +258,7 @@ class NpcPlanTest {
     }
 
     @Test
-    @DisplayName("주민끼리 (5-7, 데이터만): 만남 행동이 뽑힌 날은 상대도 같은 시각 · 자리 · 대화 (자는 칸이 아니면) — 탕탕 ↔ 레미 · 두식 ↔ 첨벙 포함")
+    @DisplayName("주민끼리 (5-7, 데이터만): 만남 행동이 뽑힌 날은 상대도 같은 시각 · 자리 · 대화 (자는 칸이 아니면) — 탕탕 ↔ 레미 · 두식 ↔ 첨벙 · 철이 ↔ 두식 · 피융 ↔ 첨벙 포함")
     void everyMeetLinesUp() {
         Map<String, Integer> met = new java.util.HashMap<>();
         for (String code : NpcNotes.NPCS) {
@@ -273,7 +280,7 @@ class NpcPlanTest {
             }
         }
         System.out.println("30일 만남: " + met);
-        assertThat(met).containsKeys("errand_mongsil", "tang_visit_remi", "dusik_pass_pier");
+        assertThat(met).containsKeys("errand_mongsil", "tang_visit_remi", "dusik_pass_pier", "cheol_match_dusik", "piyung_fish_with_chum");
     }
 
     static void clear() {

@@ -1,0 +1,73 @@
+[
+  {"id": "kpop.what_doing.1", "topic": "what_doing", "replies": [
+    {"text": "포즈 동작 맞추고 있었어요! 오늘도 화이팅!", "emotion": "happy"},
+    {"text": "무대 옆에서 잠깐 쉬고 있었어요.", "emotion": "neutral"},
+    {"text": "숙소 앞에서 스트레칭하고 팀원들 깨우는 중이에요!", "emotion": "happy", "when": {"slot": ["wake"]}},
+    {"text": "으음, 자고 있었어요. 아직 깜깜하잖아요.", "emotion": "neutral", "when": {"slot": ["sleep"]}},
+    {"text": "오전 연습 중이에요. 열두 시까지 동작 맞춰요!", "emotion": "happy", "when": {"slot": ["practice"]}},
+    {"text": "팀원들 도시락 나눠 주고 고민 들어 주는 중이에요.", "emotion": "happy", "when": {"slot": ["team"]}},
+    {"text": "오후 무대 연습이요. 센터 자리 다시 맞춰 보고 있어요, 화이팅!", "emotion": "happy", "when": {"slot": ["stage"]}},
+    {"text": "강남 거리 산책해요. 오늘 하루 정리하면서요.", "emotion": "happy", "when": {"slot": ["stroll"]}},
+    {"text": "숙소 앞에서 연습 일기 쓰고 있었어요.", "emotion": "neutral", "when": {"slot": ["dorm"]}},
+    {"text": "팀원들 챙기고는 있는데… 오늘은 저도 좀 지쳤어요.", "emotion": "sad", "when": {"slot": ["team"], "mood": ["down"]}},
+    {"text": "연습은 하는데 동작이 자꾸 엉켜요. 오늘은 잘 안 되네요.", "emotion": "sad", "when": {"slot": ["practice", "stage"], "mood": ["down"]}},
+    {"text": "그냥 걷고 있었어요. 생각이 좀 많아서요.", "emotion": "sad", "when": {"slot": ["stroll", "dorm"], "mood": ["down"]}}
+  ]},
+  {"id": "kpop.busy.1", "topic": "busy", "replies": [
+    {"text": "바빠도 얘기할 시간은 있어요! 말해요.", "emotion": "happy"},
+    {"text": "조금요. 연습 중이라 여덟 시까지는 짧게만 얘기할 수 있어요.", "emotion": "neutral", "when": {"doing": ["work"]}},
+    {"text": "지금은 쉬는 시간이에요. 천천히 말해요.", "emotion": "happy", "when": {"doing": ["rest"]}}
+  ]},
+  {"id": "kpop.where_going.1", "topic": "where_going", "replies": [
+    {"text": "무대로 가요! 팀원들이 기다려요.", "emotion": "happy"},
+    {"text": "도시락 받으러 가요. 다섯 개요!", "emotion": "happy", "when": {"time": ["noon"]}},
+    {"text": "코엑스 앞까지 산책 가요. 같이 걸을래요?", "emotion": "happy", "when": {"time": ["evening", "night"]}}
+  ]},
+  {"id": "kpop.today.1", "topic": "today", "replies": [
+    {"text": "아침엔 팀원들 깨우고, 하루 종일 연습했어요. 막내가 처음으로 동작 다 맞췄어요!", "emotion": "happy"},
+    {"text": "오전 연습, 도시락, 오후 연습이요. 제 연습은 조금 밀렸지만 괜찮아요.", "emotion": "neutral"},
+    {"text": "아까 누구랑 같이 놀았는데 제가 이겼어요! 근데 둘 다 잘했어요.", "emotion": "happy", "when": {"played": ["won"]}},
+    {"text": "아까 같이 놀았는데 졌어요. 그래도 너무 재밌었어요!", "emotion": "happy", "when": {"played": ["lost"]}}
+  ]},
+  {"id": "kpop.tomorrow.1", "topic": "tomorrow", "replies": [
+    {"text": "여섯 시에 일어나서 여덟 시부터 연습이요. 계획표에 다 적어 놨어요!", "emotion": "happy"},
+    {"text": "내일은 제 연습 시간을 꼭 지킬 거예요. …아마도요.", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.meal.1", "topic": "meal", "replies": [
+    {"text": "팀원들 도시락 나눠 주고 남은 거 먹었어요. 당신은요, 밥 먹었어요?", "emotion": "happy"},
+    {"text": "아직이요. 팀원들 먼저 먹이느라 깜빡했어요.", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.hungry_me.1", "topic": "hungry_me", "replies": [
+    {"text": "어머, 얼른 먹어요! 강남역 뒤에 떡볶이집이 맛있어요.", "emotion": "surprised"},
+    {"text": "배고프면 아무것도 안 돼요. 코엑스 쪽 가면 먹을 데 많아요!", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.sleepy_me.1", "topic": "sleepy_me", "replies": [
+    {"text": "많이 피곤했구나. 오늘은 일찍 자요, 꼭이요.", "emotion": "neutral"},
+    {"text": "졸리면 쉬어야 해요. 저도 연습 중에 졸면 동작이 다 꼬여요.", "emotion": "neutral"}
+  ]},
+  {"id": "kpop.tired_you.1", "topic": "tired_you", "replies": [
+    {"text": "그래 보여요? 아침부터 팀원들 깨우느라 그런가 봐요.", "emotion": "neutral"},
+    {"text": "괜찮아요! 웃으면 기운 나요, 화이팅!", "emotion": "happy"},
+    {"text": "솔직히 조금요… 오늘은 말 천천히 할게요.", "emotion": "sad", "when": {"energy": ["tired"]}}
+  ]},
+  {"id": "kpop.bored.1", "topic": "bored", "replies": [
+    {"text": "그럼 포즈 챌린지 해 봐요! 처음 해도 재밌어요.", "emotion": "happy"},
+    {"text": "코엑스 앞까지 걸어 봐요. 처음 보는 가게가 늘 있어요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.weather.1", "topic": "weather", "replies": [
+    {"text": "날씨 좋으면 무대 연습할 맛 나요! 화이팅!", "emotion": "happy"},
+    {"text": "이런 날은 사람들이 많이 와서 박수도 커요.", "emotion": "happy"}
+  ]},
+  {"id": "kpop.rain.1", "topic": "rain", "replies": [
+    {"text": "비 오면 무대가 미끄러워서 지붕 밑에서 연습해요.", "emotion": "neutral"},
+    {"text": "우산 챙겼어요? 감기 걸리면 큰일이에요!", "emotion": "surprised"}
+  ]},
+  {"id": "kpop.cold.1", "topic": "cold", "replies": [
+    {"text": "목도리 둘러요! 목 따뜻하게 하는 게 제일 중요해요.", "emotion": "neutral"},
+    {"text": "추울 땐 몸을 먼저 풀어요. 같이 팔 돌려 볼래요?", "emotion": "happy"}
+  ]},
+  {"id": "kpop.hot.1", "topic": "hot", "replies": [
+    {"text": "물 꼭 마셔요! 저도 연습할 때 물병 두 개 들고 다녀요.", "emotion": "neutral"},
+    {"text": "더우면 무대 옆 그늘로 와요. 거기 바람 불어요.", "emotion": "happy"}
+  ]}
+]

@@ -1,0 +1,31 @@
+[
+  {"id": "factory.praise.1", "topic": "praise", "replies": [
+    {"text": "…별거 아니다. 할 일 했을 뿐이다.", "emotion": "neutral"},
+    {"text": "그래? 고맙다곰.", "emotion": "happy"},
+    {"text": "{name}이 그러니까 좀 낫군.", "emotion": "happy", "when": {"bond": ["friend", "close"]}}
+  ]},
+  {"id": "factory.thanks.1", "topic": "thanks", "replies": [
+    {"text": "됐다.", "emotion": "neutral"},
+    {"text": "고맙긴. 다음엔 시간 맞춰 와라곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.sorry.1", "topic": "sorry", "replies": [
+    {"text": "알았다. 다음엔 안 그러면 된다.", "emotion": "neutral"},
+    {"text": "됐다. 장부에서 지웠다곰.", "emotion": "neutral"}
+  ]},
+  {"id": "factory.insult.1", "topic": "insult", "replies": [
+    {"text": "그런 말은 공장 밖에서 해라. 여긴 일하는 데다.", "emotion": "angry"},
+    {"text": "무례하다. 할 말 없으면 가라곰.", "emotion": "angry"}
+  ]},
+  {"id": "factory.confess.1", "topic": "confess", "replies": [
+    {"text": "…어. 갑자기 왜 그러냐.", "emotion": "surprised"},
+    {"text": "고맙다, 그 말은 받아 두겠다. 난 아내가 있다곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.friend_ask.1", "topic": "friend_ask", "replies": [
+    {"text": "좋다. 대신 약속 시간은 지켜라.", "emotion": "happy"},
+    {"text": "그래. 친구면 쉬는 날 오후를 비워 두마곰.", "emotion": "happy"}
+  ]},
+  {"id": "factory.lie.1", "topic": "lie", "replies": [
+    {"text": "거짓말 안 한다. 숫자도 안 부풀린다.", "emotion": "neutral"},
+    {"text": "진짜다. 장부 보여 줄까곰.", "emotion": "neutral"}
+  ]}
+]
