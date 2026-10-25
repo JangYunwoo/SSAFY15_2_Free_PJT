@@ -3193,7 +3193,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       ui.set({ casino: { loading: true } });
       try {
         const rules = await casinoApi.status();
-        if (ui.get().casino) ui.set({ casino: { ...rules, reels: ['7', '7', '7'], spinning: [false, false, false], payout: null, busy: false } });
+        if (ui.get().casino) ui.set({ casino: { ...rules, reels: [null, null, null], spinning: [false, false, false], payout: null, busy: false } });
       } catch (e) {
         if (ui.get().casino) ui.set({ casino: { error: e.message || '카지노에 연결하지 못했어요' } });
       }

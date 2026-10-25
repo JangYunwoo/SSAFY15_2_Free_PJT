@@ -16,6 +16,14 @@ import { visibleRouletteResults } from '../src/game/roulettePresentation.js';
 import { InteriorView } from '../src/game/interiorCamera.js';
 import { groundMasks, surfacePassable } from '../src/game/terrainSurface.js';
 
+test('slot reels show an idle placeholder until a server spin returns', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const panel = readFileSync(new URL('../src/components/CasinoPanel.jsx', import.meta.url), 'utf8');
+  assert.match(engine, /reels:\s*\[null, null, null\]/);
+  assert.match(panel, /const reels = state\.reels \|\| \[null, null, null\]/);
+  assert.match(panel, /digit == null && !spinning/);
+});
+
 const m = new SeoulMap();
 const at = (x, z) => { const [tx, tz] = m.t(x, z); return m.i(tx, tz); };
 

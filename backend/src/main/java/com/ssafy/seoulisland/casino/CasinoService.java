@@ -43,8 +43,7 @@ public class CasinoService {
     @Transactional
     public BusinessOperations.Result spin(UUID account, String key) {
         requireEnabled();
-        if (!island.atGangwonCasino(account))
-            throw new ApiProblem(403, "CASINO_TOO_FAR", "강원 아일랜드 카지노 입구에서 이용해 주세요.");
+        requireInsideCasino(account);
         UUID player = db.sql("SELECT id FROM players WHERE account_id=? FOR UPDATE").param(account).query(UUID.class).optional()
                 .orElseThrow(() -> new ApiProblem(401, "AUTH_REQUIRED", "플레이어를 찾을 수 없습니다."));
         return operations.execute(player, "CASINO_SPIN", key, "casino:777:v1:100", 201, operation -> {
@@ -85,5 +84,10 @@ public class CasinoService {
 
     private void requireEnabled() {
         if (!enabled) throw new ApiProblem(503, "CASINO_DISABLED", "카지노는 현재 개발 테스트에서만 열려 있어요.");
+    }
+
+    void requireInsideCasino(UUID account) {
+        if (!island.atPokerCasino(account))
+            throw new ApiProblem(403, "CASINO_TOO_FAR", "강원 아일랜드 카지노 안에서 이용해 주세요.");
     }
 }
