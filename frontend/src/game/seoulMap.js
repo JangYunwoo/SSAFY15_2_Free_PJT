@@ -831,6 +831,7 @@ export class SeoulMap {
         if (f.style === 'amphi') { if (d <= 2 || (Math.abs(u) <= 5 && d <= 6)) this.tile[k] = T.PLAZA; continue; } // 반원 계단 광장 + 물가 광장
         if (f.style === 'ttukseom') { if (d >= 2 && Math.hypot(u, (x - f.cx) * f.nx + (z - f.cz) * f.nz - f.nIn * 0.45) <= 3.6) this.tile[k] = T.PLAZA; continue; } // 음악분수 둥근 광장 (분수 자리는 hanParkScene 과 같게)
         if (f.style === 'poplar') { if (this.tile[k] === T.PATH) this.tile[k] = T.GRASS; continue; } // 탁 트인 잔디밭 (자전거길·산책로 포장 없음)
+        if (f.style === 'willow') { if (this.tile[k] === T.PATH || this.tile[k] === T.SAND) this.tile[k] = T.GRASS; continue; } // 바닥은 다 잔디 (물가 돌 강둑 · 연회색 산책로는 hanParkScene 이 그림)
         if (f.style === 'pool') { if (d >= 3 && d <= f.D - 1 && Math.abs(u) <= 6) this.tile[k] = T.PLAZA; continue; } // 야외 수영장 마당
         // 잔디밭 사이 굽은 산책로 (자전거길과 나란히 물결치며 · 10칸마다 자전거길로 이어지는 샛길)
         const mid = 2.5 + (f.D - 3) * 0.5 + 1.2 * Math.sin(u * 0.33);
