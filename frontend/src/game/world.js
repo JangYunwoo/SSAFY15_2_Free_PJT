@@ -519,6 +519,7 @@ export class World {
       ...this.markers.map((mk) => ({ x: mk.position.x, z: mk.position.z, r: SIGN_CLEAR })),
       ...this.villagers.map((v) => ({ x: v.x, z: v.z, r: 2.4 })),
       ...(this.trackClear || []),
+      ...(this.viewClear || []), // 트인 시야 (난지 물놀이장 → 강 · hanParkScene)
       { x: this.spawn.x, z: this.spawn.z, r: SPAWN_CLEAR },
     ];
     const gone = new Set(), m = this.map;

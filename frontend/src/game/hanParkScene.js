@@ -234,6 +234,10 @@ const STYLES = {
     let uc = f.u0 + span / 2, n0 = shoreAt(uc), best = -1;
     for (let u = f.u0 + RU + 0.5; u <= f.u1 - RU - 0.5; u += 0.5) { const nn = shoreAt(u); const c = tiles.filter((t) => Math.abs(t.u - u) < RU && N(t.x, t.z) > nn - RN && N(t.x, t.z) < nn).length; if (c > best) { best = c; uc = u; n0 = nn; } }
     const inPool = (u, n, k = 1) => n <= n0 + 0.01 && ((u - uc) / (RU * k)) ** 2 + ((n0 - n) / (RN * k)) ** 2 <= 1;
+    // 물놀이장에서 강을 바라보는 앞쪽(물놀이장 폭 · 강 쪽 물가까지)은 나무를 비움 → 시야가 트임 (흩어 심는 나무도 world.viewClear 로 비움)
+    const VIEW_U = RU * 1.35, inView = (u, n) => Math.abs(u - uc) < VIEW_U && n > n0 - RN * 0.35;
+    world.viewClear ||= [];
+    for (let u = uc - VIEW_U; u <= uc + VIEW_U; u += 0.8) for (let n = n0 - RN * 0.35; n <= nOut + 1.5; n += 0.8) { const [x, z] = at(u, n); world.viewClear.push({ x, z, r: 0.9 }); }
     // 물: 반타원 부채꼴 (곧은 변 = 강둑 쪽) · 가운데로 갈수록 짙은 물색 두 겹 · 흰 테두리
     const fan = (k, y, color) => {
       const pos = [], seg = 28, P = (u, n) => { const [x, z] = at(u, n); return [x, y, z]; };
@@ -276,7 +280,7 @@ const STYLES = {
     const placed = [];
     for (const t of tiles.filter((q) => q.t === T.GRASS && q.d >= 2).sort((a, b) => a.u - b.u)) {
       const x = t.x + (r() - 0.5) * 0.6, z = t.z + (r() - 0.5) * 0.6, u = (x - f.cx) * f.ux + (z - f.cz) * f.uz;
-      if (r() < 0.5 || inPool(u, N(x, z), 1.6) || onPath(x, z, 0.9) || placed.some(([px, pz]) => Math.hypot(px - x, pz - z) < 2.8 + r() * 0.8)) continue;
+      if (r() < 0.5 || inPool(u, N(x, z), 1.6) || inView(u, N(x, z)) || onPath(x, z, 0.9) || placed.some(([px, pz]) => Math.hypot(px - x, pz - z) < 2.8 + r() * 0.8)) continue;
       placed.push([x, z]);
       const p = r();
       if (p < 0.4) world.treeList.push({ x, z, kind: 'poplar', s: 1.0 + r() * 0.3, ry: r() * 3 });
