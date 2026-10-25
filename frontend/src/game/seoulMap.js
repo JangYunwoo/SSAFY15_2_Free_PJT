@@ -187,9 +187,19 @@ export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차
   for (const L of LANDMARKS) { const p = moved.get(L.id); if (p) { L.x = L.island ? p[0] : snap(p[0], L.hw); L.z = L.island ? p[1] : snap(p[1], L.hd); } } // 물 위 랜드마크(세빛섬)도 칸에 맞춤 (보행 다리·출입구가 칸 가운데)
 }
 // 석촌호수 물 (부지 가운데 기준 칸): 서호·동호 타원 · 1 이하면 물, SEOKCHON_WALK 이하면 둘레 산책로 (seoulMap.paintSeokchon · landmarks.js seokchon 도 같은 모양)
-export const SEOKCHON_LAKES = [{ x: -5, z: 0.1, rx: 3.6, rz: 5.6 }, { x: 5, z: 0.1, rx: 3.6, rz: 5.6 }];
-export const SEOKCHON_WALK = 1.38;
-export const SEOKCHON_ISLAND = [-5, 0.5]; // 서호 매직아일랜드 (성 · 자이로드롭) 가운데 · 북쪽 산책로에서 나무다리로 건너감
+export const SEOKCHON_LAKES = [{ x: -5, z: 0.3, rx: 3.9, rz: 6.1 }, { x: 5, z: 0.3, rx: 3.9, rz: 6.1 }];
+export const SEOKCHON_WALK = 1.16;
+export const SEOKCHON_ISLAND = [-5, 0.6];
+// 석촌호수 물가를 칸 대신 타원 그대로 (terrainSurface.visibleTerrain · 땅 그림·물가 절벽·걷기 판정이 같은 모양): 부지 밖이면 null
+//  칸(tile)은 칸 가운데로 칠한 그대로 (길찾기·미니맵)
+let seokchonSite = null;
+export function seokchonWaterAt(x, z) {
+  const L = seokchonSite ??= LANDMARKS.find((l) => l.id === 'seokchon'); // 자리는 모듈을 읽을 때 칸에 맞춰 둔 뒤라 그대로
+  const lx = x - L.x, lz = z - L.z;
+  if (Math.abs(lx) >= L.hw || Math.abs(lz) >= L.hd) return null;
+  const [ix, iz] = SEOKCHON_ISLAND, island = ((lx - ix) / 1.3) ** 2 + ((lz - iz) / 3.2) ** 2 <= 1, walkway = Math.abs(lx - ix) < 0.6 && lz < iz;
+  return seokchonLake(lx, lz) <= 1 && !island && !walkway;
+} // 서호 매직아일랜드 (성 · 자이로드롭) 가운데 · 북쪽 산책로에서 나무다리로 건너감
 export const seokchonLake = (lx, lz) => Math.min(...SEOKCHON_LAKES.map((e) => Math.hypot((lx - e.x) / e.rx, (lz - e.z) / e.rz)));
 // 중랑천 보행 다리 자리 (섬 좌표 · 물길 가운데): 동대문구 · 중랑구 사이 건널 곳이 없던 구간 (seoulMap.streamFootbridges)
 export const STREAM_FOOTBRIDGES = [[86, -36], [77, -17], [61, 8], [58, 15.5], [37, 0.2]]; // 동대문구·중랑구 사이 둘 · 서울숲 서쪽 둘 (예전 동부간선도로·잇는 길이 건너던 자리 · 차도는 roadCuts.js 로 뺌)
@@ -239,6 +249,7 @@ export class SeoulMap {
     this.streamFootbridges();
     if (roads) paintDowntown(this); // 강남 도심 블록 바닥 (gangnamCity.js · 도로를 깐 뒤)
     if (roads) this.dropStrayStreamBridges();
+    if (roads) this.clearStrayApron();
     this.paintGangwonIsland();
     paintFarmIsland(this);
   }
@@ -275,6 +286,11 @@ export class SeoulMap {
       if (!run) continue;
       for (const k of run) { this.tile[k] = T.BRIDGE; this.bkind[k] = 2; this.footOnly[k] = 1; }
     }
+  }
+
+  // 판정 차도가 아닌데 차도로 남은 칸 (부지 밖 · 예전 출입구 연결로·다리 진입로 자리): 그림에서 둥근 네모 조각으로 튀어나와 잔디로 되돌림
+  clearStrayApron() {
+    for (let k = 0; k < NX * NZ; k++) if (this.tile[k] === T.ROAD && this.zone[k] === ZN.NONE && !this.roadClass[k] && this.express[k] === EX.NONE && !this.viaduct[k]) this.tile[k] = T.GRASS;
   }
 
   // 차도가 지나지 않는 작은 다리 칸이 차도 다리 바로 옆에 남으면 (차도 곡선이 비켜 간 칸) 물로 되돌림 → 차도 다리 밑에 나무 보행 다리 토막이 삐져나오지 않게 (중랑천 하구)

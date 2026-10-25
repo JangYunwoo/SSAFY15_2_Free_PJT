@@ -27,7 +27,7 @@ import { clearOfResidences, RESIDENCE_LAMPS } from '../data/residences.js';
 import { clearOfLots } from '../data/propertyLots.js';
 import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 import { buildRoadSurface } from './roadSurface.js';
-import { smoothRoads, bakeRoads, junctions, trimTEnds } from './roadNetwork.js';
+import { smoothRoads, bakeRoads, junctions, trimTEnds, bridgeTapers } from './roadNetwork.js';
 import { roadBridges } from './roadBridges.js';
 import { terrain, minimapShade } from './terrainHeight.js';
 import { terrainPlane, placePlane } from './terrainMesh.js';
@@ -382,7 +382,7 @@ export class World {
     for (let k = 0; k < NX * NZ; k++) if (m.tile[k] === T.ROAD && m.express[k] === EX.NONE && !m.roadClass[k]) apron.push(k);
     // 차도 텍스처는 1칸 RQ px (거리값은 선형이라 땅 그림보다 낮은 해상도로도 경계·차선이 정확)
     const RQ = 4, RW = NX * RQ, RH = NZ * RQ, curves = trimTEnds(smoothRoads(ROADS.roads)); // T 자 끝 넓은 길은 덜 그림 (roadNetwork.trimTEnds)
-    const baked = bakeRoads(curves, RW, RH, RQ, { extraTiles: apron });
+    const baked = bakeRoads([...curves, ...bridgeTapers(curves)], RW, RH, RQ, { extraTiles: apron }); // 다리 끝 깔때기는 그리기만
     this.roadCurves = curves; // 미니맵이 차도를 곡선 그대로 선으로 그림
     this.roadBridges = roadBridges(m, curves, F.land, STREAM); // 지천을 건너는 차도 다리 (차도 곡선을 따라 · city.js 가 상판·난간을 그림)
     this.roadBakeMs = performance.now() - t0;

@@ -19,7 +19,7 @@ export const HAN_PARKS = Object.freeze([
   { id: 'yeouido', name: '여의도한강공원', x: -39, z: 62, r: 4, taper: 3, depth: 5, style: 'terrace' }, // 마포대교 남단 · 서쪽 국회의사당·동쪽 63빌딩 부지 사이라 짧게 (강변도로가 부지를 지나지 않게) · 물가 곡선 계단 · 넓은 산책 광장
   { id: 'banpo', name: '반포한강공원', x: 14, z: 92, r: 9, depth: 8, style: 'amphi' },          // 세빛섬 앞 · 반원 계단 광장
   { id: 'jamsil', name: '잠실한강공원', x: 98, z: 81, r: 8, depth: 8, style: 'pool', noBlossom: true }, // 탄천과 잠실대교 남단 사이 (탄천은 공원 서쪽 끝으로 꺾음) · 야외 수영장 · 공원과 둘레에 벚나무 없음 (world.scatter)
-  { id: 'ttukseom', name: '뚝섬한강공원', x: 89, z: 42, r: 9, depth: 11, style: 'ttukseom', fill: { x: 89, z: 38.5, rx: 7.5, rz: 10, rects: [[77, 85, 42.5, 46.5]] } }, // 성수동 강변북로 남쪽 강을 메운 땅 (뚝섬 수상택시 선착장 동쪽 ~ 잠실대교 서쪽) · 음악분수 광장 · 자벌레 전망대 · 강변도로는 옛 강둑 그대로
+  { id: 'ttukseom', name: '뚝섬한강공원', x: 89, z: 42, r: 9, depth: 11, style: 'ttukseom', fill: { x: 87, z: 41, rx: 10.5, rz: 12, rects: [[77, 85, 42.5, 46.5]] } }, // 성수동 강변북로 남쪽 강을 둥글게 메운 땅 (서쪽 끝 물가에 뚝섬 수상택시 선착장 ~ 잠실대교 서쪽 2칸 앞까지) · 음악분수 광장 · 자벌레 전망대 · 강변도로는 옛 강둑 그대로
   { id: 'gwangnaru', name: '광나루한강공원', x: 132, z: 53, r: 9, taper: 3, depth: 8, style: 'poplar', open: true }, // 강동구 천호동 강가 (천호대교 남단 남쪽 ~ 잠실철교 남단 너머까지 길게 · 다리 끝은 공원 밖이라 고가 없음) · 탁 트인 잔디밭 + 미루나무 줄 (open: 흩어 심는 나무 없음) · 잠실철교 남단 북쪽 사이 동쪽 강둑) · 잔디밭과 굽은 산책로
 ].map((p) => Object.freeze(p)));
 

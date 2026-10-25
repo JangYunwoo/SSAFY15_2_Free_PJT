@@ -16,7 +16,7 @@ import { PORTAL_H, RAMP_SAMPLES } from './railPlan.js';
 import { deadEnds, terminiOf, nearOnLine, HAIRPIN_DEG, SHORT_FOUR, wavy, linkTurns, junctionClusters, endGroups, hairpins, shortFourLane } from './roadQuality.js';
 import { simplify, rasterizeRoad, segDist } from './roadData.js';
 import { RESIDENCE_LANES, RESIDENCES, residenceLotBounds } from '../data/residences.js';
-import { inRoadCut, STREAM_ROAD_CROSSINGS, FIXED_ROADS, LATE_CUTS } from '../data/roadCuts.js';
+import { inRoadCut, STREAM_ROAD_CROSSINGS, FIXED_ROADS, LATE_CUTS, LATE_CLIPS, LATE_MERGES } from '../data/roadCuts.js';
 import { ROSE_TUNNEL } from '../data/roseTunnel.js';
 
 // 원본이 바뀌었는지 알아보는 지문 (FNV-1a, 원본 JSON 문자열)
@@ -516,6 +516,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
       for (const last of [false, true]) {
         const e = last ? r.points.at(-1) : r.points[0];
         if (uses.get(key(e)) !== 1) continue;
+        if (FIXED_ROADS.some((f) => f.points.some((p) => Math.hypot(p[0] - e[0], p[1] - e[1]) < 0.3))) continue; // 직접 놓는 길이 그 끝을 이음
         let best = null;
         for (const rv of river) { const n = nearOnLine(e, rv.points); if (n.d > 0.05 && n.d <= RIVERSIDE_DEAD_R && (!best || n.d < best.n.d)) best = { rv, n }; }
         if (!best) continue;
@@ -528,6 +529,8 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
     for (const j of joins) push(j);
   }
   if (!trunkOnly) for (let i = roads.length - 1; i >= 0; i--) if (lateCut(roads[i])) roads.splice(i, 1); // 다 만든 뒤 빼는 길 (src/data/roadCuts.js)
+  if (!trunkOnly) lateClip(roads); // 다 만든 뒤 길 일부만 잘라 냄 (src/data/roadCuts.js LATE_CLIPS)
+  if (!trunkOnly) lateMerge(roads); // 다 만든 뒤 갈림목을 합침 (src/data/roadCuts.js LATE_MERGES)
   if (!trunkOnly) mergeWedges(roads, report);
   if (!trunkOnly) trimStationStubs(roads, map.transport?.stationAnchors || [], report);
   // 자르고 꺾은 뒤의 끝점으로 번호·이음 이름을 다시
@@ -597,7 +600,6 @@ function mergeWedges(roads, report) {
             A.points = [...A.points.slice(0, m.i + 1), q];
             roads.push(a2);
           }
-          if (process.env.DBG) console.log('WEDGE', B.name, first, JSON.stringify(e), '->', JSON.stringify(q), 'A', A.name); merged++; did = true; break search;
         }
       }
     }
@@ -1178,6 +1180,45 @@ function intersect(a, b, c, d) {
 //  조각 양 끝: 가까운 다리 끝 노드(NODE_R 칸 안)로 잇거나, 가까운 일반 도로(ATTACH_R 칸 안 · 물·랜드마크·선로 예약을 안 지나는 곧은 길)에 T자로 · 둘 다 없으면 마지막 다리 끝 노드까지만
 export const RIVERSIDE_DEAD_R = 6;
 export const RIVERSIDE_MIN = 20, RIVERSIDE_ATTACH_R = 14, RIVERSIDE_NODE_R = 9; // 이보다 짧은 띠 조각은 길로 안 만듦 · 끝을 이을 일반 도로를 찾는 거리 · 끝 가까이 다리 끝 노드가 있으면 그리로
+// 다 만든 뒤 길 일부만 잘라 냄 (LATE_CLIPS): rect 밖 조각만 남기고 · 잘린 끝은 가까운 직접 놓는 길 꼭짓점에 붙임
+function lateClip(roads) {
+  const fixedPts = roads.filter((r) => r.fixed).flatMap((r) => r.points);
+  for (const { rect: [x0, x1, z0, z1], names } of LATE_CLIPS) for (let i = roads.length - 1; i >= 0; i--) {
+    const r = roads[i];
+    if (r.fixed || r.kind === 'bridge' || r.riverside || (names && !names.includes(r.name))) continue;
+    const inR = ([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1, dense = densify(r.points);
+    if (!dense.some(inR)) continue;
+    const pieces = []; let cur = [];
+    for (const p of dense) { if (inR(p)) { if (cur.length > 1) pieces.push(cur); cur = []; } else cur.push(p); }
+    if (cur.length > 1) pieces.push(cur);
+    const keep = pieces.map((pc) => simplify(pc, 0.05)).filter((pc) => pc.slice(1).reduce((t, p, j) => t + Math.hypot(p[0] - pc[j][0], p[1] - pc[j][1]), 0) >= 1.5).map((pc) => {
+      for (const at of [0, pc.length - 1]) { const e = pc[at], f = fixedPts.reduce((b, q) => (Math.hypot(q[0] - e[0], q[1] - e[1]) < Math.hypot(b[0] - e[0], b[1] - e[1]) ? q : b), [Infinity, Infinity]); if (Math.hypot(f[0] - e[0], f[1] - e[1]) <= 1.5) pc[at] = f.slice(); }
+      return { ...r, points: pc };
+    });
+    roads.splice(i, 1, ...keep);
+    // 잘린 끝이 다른 길과 안 만나면 4칸 안 강변도로에 곧게 이어 붙임 (그 자리에 강변도로 꼭짓점)
+    for (const pc of keep) for (const last of [false, true]) {
+      const e = last ? pc.points.at(-1) : pc.points[0];
+      if (roads.some((o) => o !== pc && nearOnLine(e, o.points).d < 0.1)) continue;
+      let best = null;
+      for (const rv of roads) if (rv.riverside || rv.name === '올림픽대로' || rv.name === '강변북로') { const n = nearOnLine(e, rv.points); if (n.d <= 5 && (!best || n.d < best.n.d)) best = { rv, n }; }
+      if (!best) continue;
+      const q = best.n.q.map((v) => Math.round(v * 1000) / 1000);
+      best.rv.points.splice(best.n.i + 1, 0, q);
+      if (last) pc.points.push(q); else pc.points.unshift(q);
+    }
+  }
+}
+
+// 다 만든 뒤 갈림목 합치기 (LATE_MERGES): from 자리 점을 to 로 옮기고(있으면) drop 꼭짓점은 지움 · 겹친 점은 하나로 · 두 점이 안 남는 길은 뺌
+function lateMerge(roads) {
+  const at = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.05;
+  for (const { from, to, drop = [] } of LATE_MERGES) for (let i = roads.length - 1; i >= 0; i--) {
+    const pts = roads[i].points.filter((p) => !drop.some((d) => at(p, d))).map((p) => (from && at(p, from) ? to.slice() : p)).filter((p, j, a) => !j || !at(p, a[j - 1]));
+    if (pts.length < 2) roads.splice(i, 1); else roads[i].points = pts;
+  }
+}
+
 // 다 만든 뒤 뺄 길 (src/data/roadCuts.js LATE_CUTS 안에만 있는 일반 길)
 const lateCut = (r) => !r.riverside && !r.fixed && r.kind !== 'bridge' && r.kind !== 'expressway' && LATE_CUTS.some(({ rect: [x0, x1, z0, z1] }) => r.points.every(([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1));
 

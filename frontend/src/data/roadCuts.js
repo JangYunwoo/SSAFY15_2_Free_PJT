@@ -2,6 +2,10 @@
 //  roadSource.siteAt 이 랜드마크 부지처럼 다룸: 노선은 잘리고, 잇는 길·연결로도 지나가지 않음 → 끊긴 끝은 막다른 길 정리(fixDeadEnds)가 걷어냄
 //  사람은 그대로 걸어 다님 (칸·충돌 판정은 바꾸지 않음)
 export const ROAD_CUTS = Object.freeze([
+  // 독립문 앞: 율곡로 갈림목에서 광화문 쪽으로 비스듬히 가던 통일로 끝 (곧게 내린 의주로가 대신 · 남아 있으면 정리하며 의주로 끝이 그 위로 붙음)
+  Object.freeze({ id: 'tongil-diagonal-early', rect: Object.freeze([-12.2, -6.8, -9.6, -2.2]) }),
+  // 석촌호수 동쪽: 부지 옆을 바짝 지나던 하위 도로·송파대로 끝 (철길 안쪽으로 옮긴 석촌호수로가 대신 · 나란히 남으면 겹침 정리가 새 길을 깎음)
+  Object.freeze({ id: 'seokchon-east-early', rect: Object.freeze([128, 131.6, 92.5, 108.5]) }),
   // 서울숲 서쪽 중랑천 둘레: 성수대교 북단에서 서울숲으로 들어가던 동부간선도로·잇는 길 (강변북로만 남김 · 하천 위쪽은 보행 다리)
   Object.freeze({ id: 'seoulforest', rect: Object.freeze([54, 67, 3, 18.5]) }),
   // 서울숲 동쪽 · 어린이대공원 서북쪽: 천호대로에서 내려와 어린이대공원 모서리를 돌던 하위 도로·연결로 (동부간선도로 끝 → 동일로는 곧게)
@@ -10,14 +14,36 @@ export const ROAD_CUTS = Object.freeze([
   Object.freeze({ id: 'seoulforest-se', rect: Object.freeze([70, 82, 15, 30]) }),
   // 숭례문 남쪽 · 남산 북쪽: 한강대로 끝에서 갈고리처럼 꺾여 숭례문 쪽으로 들어가던 짧은 길들 (남산을 돌아 내려가는 길로 바꿈)
   Object.freeze({ id: 'sungnyemun-hook', rect: Object.freeze([-2.4, 10, 6.5, 13.2]) }),
+  // 강남역: 남부순환로 북쪽으로 ㄱ자로 튀어나왔던 강남대로 끝 · 경부고속도로로 꺾이던 잇는 길 (처음부터 잘라 트램 고가·승강장 높이가 같은 길로 정해지게)
+  Object.freeze({ id: 'gangnamstn-north', rect: Object.freeze([48, 55, 100, 111]) }),
 ]);
 
 // 직접 놓는 차도 (섬 좌표 꺾은선): 잘라 낸 자리를 곧게 다시 잇는 길 · 끝은 정리 때 옮기지 않음 (roadSource snapNodes)
 export const FIXED_ROADS = Object.freeze([
   // 잠실역 사거리: 양재대로에서 잠실역 옆 · 롯데월드 남쪽(석촌호수 북쪽)을 지나 잠실대교 남단 길까지 (롯데·올림픽공원 출입구 연결로가 없어져 역 둘레에 차도가 없던 곳)
-  Object.freeze({ name: '올림픽로', points: Object.freeze([[138, 79.5], [129.5, 84.5], [124, 86.6], [107.5, 86.5]]) }),
+  Object.freeze({ name: '올림픽로', points: Object.freeze([[138, 79.5], [129.5, 84.5], [124, 86.6], [107.4, 86.5]]) }),
+  // 잠실대교 남단: 다리 방향 그대로 내려와 롯데월드몰 쪽으로 꺾이지 않고 서쪽(남부순환로)으로 부드럽게 휨 (예전 다리 끝 연결로 대신)
+  Object.freeze({ name: '잠실로', points: Object.freeze([[109.978, 77.891], [110.6, 82], [109.6, 84.8], [107.4, 86.5], [103, 89.8], [97, 95], [93.5, 98.2]]) }),
+  // 천호대로: 어린이대공원 북동쪽 모서리를 스치던 길을 2호선 철길 바깥(북동쪽)으로 크게 돌려 천호대교 북단까지
+  Object.freeze({ name: '천호대로', points: Object.freeze([[85.8, 1.9], [92, -2.4], [100, -3.4], [108, -0.6], [113.5, 5], [114.2, 11], [112.442, 18.038]]) }),
+  // 가양대교 북단: 다리에서 나온 길은 강변북로 하나로 · 북쪽 내부순환로는 난지한강공원 북동쪽에서 강변북로에 삼거리로
+  Object.freeze({ name: '내부순환로', points: Object.freeze([[-61.3, -4.9], [-63.6, -4.6], [-66, -4.7]]) }),
+  // 양화대교 남단: 서부간선도로 끝을 다리 끝 옆구리가 아닌 서쪽에서 올림픽대로에 T자로
+  Object.freeze({ name: '서부간선도로', points: Object.freeze([[-80.2, 63.9], [-81.4, 57.2]]) }),
+  // 언주로: 코엑스 남서쪽에서 끊겼던 토막을 남부순환로까지 곧게 (한 줄로)
+  Object.freeze({ name: '언주로', points: Object.freeze([[64.5, 103.6], [65, 109.1]]) }),
+  // 성북구 내부순환로·북부간선도로 갈림목: 도봉로를 남쪽에서 곧게 올려 한 점에서 만나는 사거리로 (비스듬히 잇던 짧은 길 대신)
+  Object.freeze({ name: '도봉로', points: Object.freeze([[49, -53.1], [56.5, -51], [57.8, -44.3]]) }),
   // 광화문: 경복궁 남쪽 담을 따라 통일로에서 동쪽으로 가로지르는 길 (광장은 그 남쪽 · 흥인지문·DDP 북쪽을 지나 동쪽 하위 도로까지)
-  Object.freeze({ name: '율곡로', points: Object.freeze([[-13.4, -10.5], [-8, -10.8], [40, -10.8], [53.2, -15.5]]) }),
+  // 독립문 앞: 통일로 끝 율곡로 갈림목에서 곧장 남쪽으로 의주로 (이름이 같으면 자를 때 옛 통일로와 섞임) (광화문 쪽으로 비스듬히 가로질러 세모를 만들던 구간 대신 · ROAD_CUTS tongil-diagonal-early)
+  Object.freeze({ name: '의주로', points: Object.freeze([[-13.4, -10.5], [-12.4, -9.3], [-12.4, -4], [-14.104, 3.822]]) }), // 독립문 부지(x -13 까지) 동쪽 칸 위로
+  // 석촌호수 동쪽: 부지 옆을 바짝 지나던 길을 철길 안쪽을 따라 바깥으로 (남쪽 송파대로 → 올림픽로 끝 · LATE_CLIPS seokchon-east)
+  Object.freeze({ name: '석촌호수로', points: Object.freeze([[130.5, 112.63], [130.3, 108], [130.4, 104.5], [130.9, 99.6], [132.7, 96.1], [134.1, 92.4], [134.8, 89], [135.6, 85], [138, 79.5]]) }),
+  // 가산 안양천 다리 동쪽: 다리를 건너 곧장 철길 밑 남부순환로까지 (이름이 같으면 자를 때 옛 남부순환로와 섞임) (오각형으로 돌던 하위 도로·서부간선도로·시흥대로 대신 · LATE_CUTS·LATE_CLIPS gasan-pentagon)
+  Object.freeze({ name: '가산디지털1로', points: Object.freeze([[-83.68, 121.29], [-78.5, 120], [-72.98, 119.07]]) }),
+  // 고척돔 동쪽 안양천가: 가산 다리 끝에서 서부간선도로까지 한 곡선으로 (ㄹ자로 꺾여 되돌던 하위 도로 대신 · LATE_CLIPS anyang-zigzag)
+  Object.freeze({ name: '안양천로', points: Object.freeze([[-83.68, 121.29], [-87.2, 120.4], [-88.6, 117.5], [-88.4, 113], [-88.9, 109], [-90.6, 104.5], [-90.9, 100], [-87.3, 91.71]]) }),
+  Object.freeze({ name: '율곡로', points: Object.freeze([[-13.4, -10.5], [-8, -10.8], [40, -10.8], [48, -11.7], [55.5, -13.8]]) }), // 동쪽 끝은 경동시장 앞 내부순환로에 완만하게 (뾰족하게 되접히지 않게)
   // 숭례문 남쪽 한강대로 끝에서 남산 북쪽 · 동쪽을 돌아 녹사평대로까지 (숭례문으로 들어가던 짧은 길 대신)
   Object.freeze({ name: '소월로', points: Object.freeze([[-3.2, 11.2], [3, 11.5], [9.5, 11.6], [12.7, 13.4], [13, 22], [11.6, 28], [10.1, 31.1]]) }),
   // 서울숲 동쪽 곧은 길: 천호대로(동부간선도로 끝)에서 숲 동쪽 가장자리를 따라 곧게 남쪽 강변북로까지 (끝은 강변북로에 이어 붙음 · 길 동쪽은 어린이대공원 · 성수동)
@@ -31,6 +57,53 @@ export const FIXED_ROADS = Object.freeze([
 export const LATE_CUTS = Object.freeze([
   // 잠실대교 북단 ~ 천호대교 북단: 강변북로와 나란히 두 갈래로 가던 하위 도로 (강변북로 하나로)
   Object.freeze({ id: 'jamsil-cheonho-n', rect: Object.freeze([101, 113, 17.5, 34]) }),
+  // 잠실야구장 옆 2호선 밑: 남부순환로·영동대로 사이에 세모로 돌던 잇는 길 둘 (한 길로)
+  Object.freeze({ id: 'ballpark-triangle', rect: Object.freeze([75.5, 84, 94.5, 102.3]) }),
+  // 잠실대교 남쪽 끝 연결로 (잠실로로 바꿈) · 천호대교 북단 옆 짧은 잇는 길 (천호대로를 돌림)
+  Object.freeze({ id: 'jamsil-s-connector', rect: Object.freeze([93, 112, 77.5, 99]) }),
+  Object.freeze({ id: 'cheonho-n-link', rect: Object.freeze([107.5, 113, 15.5, 18.5]) }),
+  // 성수대교 북쪽 끝 연결로: 강변북로 바로 북쪽에 나란히 두 겹으로 가던 길
+  Object.freeze({ id: 'seongsu-n-connector', rect: Object.freeze([12.5, 54, 18, 22]) }),
+  // 가양대교 북쪽 끝 연결로 (내부순환로를 강변북로에 삼거리로) · 양화대교 남단 지그재그 잇는 길 (서부간선도로 끝은 올림픽대로에 T자로 저절로 붙음)
+  Object.freeze({ id: 'gayang-n-connector', rect: Object.freeze([-85, -61, -16, -4.5]) }),
+  Object.freeze({ id: 'yanghwa-s-link', rect: Object.freeze([-78.5, -75, 59, 63]) }),
+  // 성북구 갈림목 옆 비스듬한 잇는 길
+  Object.freeze({ id: 'seongbuk-diagonal', rect: Object.freeze([48.5, 60.5, -53.6, -45.5]) }),
+  // 강남 언주로·남부순환로 사거리: 북동쪽 모서리를 비스듬히 질러 세모를 만들던 잇는 길 (사거리만)
+  // 가산 안양천 다리 동쪽 오각형의 남쪽 두 변 (시흥대로 토막 · 서부간선도로 끝을 잇던 하위 도로)
+  Object.freeze({ id: 'gasan-pentagon-s', rect: Object.freeze([-79, -68.5, 118, 129.5]) }),
+  Object.freeze({ id: 'eonju-triangle', rect: Object.freeze([63, 72.5, 101, 106.5]) }),
+]);
+
+// 다 만든 뒤 길의 일부만 잘라 냄 (이름이 names 인 일반 길에서 rect 안 구간) · 잘린 끝이 직접 놓는 길 꼭짓점 1.5칸 안이면 그 점에 붙임
+export const LATE_CLIPS = Object.freeze([
+  // 서울숲 동쪽: 천호대로·동일로 갈림목을 비스듬히 가로질러 숲 쪽으로 갈고리처럼 꺾이던 동부간선도로 끝
+  Object.freeze({ id: 'forest-east-hook', names: Object.freeze(['동부간선도로']), rect: Object.freeze([78, 85.6, 1.95, 12]) }),
+  // 어린이대공원 북동쪽: 공원 모서리를 스치던 옛 천호대로 (철길 바깥으로 돌린 천호대로가 대신)
+  Object.freeze({ id: 'childrenpark-ne', names: Object.freeze(['천호대로']), rect: Object.freeze([85.9, 111, 1.0, 17]) }),
+  // 양화대교 남단: 다리 끝 서쪽으로 둥글게 튀어나왔다 돌아오는 잇는 길 (서부간선도로 끝은 올림픽대로에 T자)
+  Object.freeze({ id: 'yanghwa-s-bulge', names: Object.freeze(['실제 하위 도로', '서부간선도로']), rect: Object.freeze([-80, -74.5, 58.5, 64]) }),
+  // 이태원 서쪽: 소월로 옆으로 나란히 올라가다 갈고리처럼 꺾여 붙던 녹사평대로 끝 (소월로 끝 삼거리에서 끝남)
+  // 석촌호수 동쪽: 부지 옆을 바짝 지나던 옛 길 (철길 옆으로 옮긴 양재대로가 대신)
+  Object.freeze({ id: 'seokchon-east', names: Object.freeze(['양재대로', '실제 하위 도로']), rect: Object.freeze([127.5, 138.5, 79, 108.5]) }),
+  // 가산 안양천 다리 동쪽 오각형의 나머지 변 (다리에서 곧게 낸 남부순환로가 대신)
+  Object.freeze({ id: 'gasan-pentagon', names: Object.freeze(['실제 하위 도로', '남부순환로', '서부간선도로']), rect: Object.freeze([-83.2, -73.3, 116.5, 130]) }),
+  // 고척돔 동쪽 안양천가 지그재그 (곧게 편 안양천로가 대신)
+  Object.freeze({ id: 'anyang-zigzag', names: Object.freeze(['실제 하위 도로']), rect: Object.freeze([-92, -84.2, 92.5, 121.6]) }),
+  Object.freeze({ id: 'noksapyeong-hook', names: Object.freeze(['녹사평대로']), rect: Object.freeze([9.5, 13, 24.5, 30.3]) }),
+]);
+
+// 다 만든 뒤 갈림목 하나를 다른 갈림목으로 합침 (from 에 닿는 모든 길 끝·꼭짓점을 to 로 · 없으면 안 옮김) · drop 꼭짓점은 지움 · 길이가 없어진 길은 뺌
+export const LATE_MERGES = Object.freeze([
+  // 양화대교 북단: 양화로 첫 꼭짓점이 강변북로와 16° 로 붙어 나가 쐐기 정리가 3칸 옆에서 두 번 갈라지게 만들던 곳
+  //  → 꼭짓점을 빼서 양화로가 다리 끝에서 곧장 북동쪽으로 · 다리 끝 한 점에서 네 갈래 (다리 · 강변북로 북·동 · 양화로)
+  // 석촌호수 남동쪽 철길 밑: 정리하며 2칸 동쪽으로 밀린 석촌호수로·하위 도로 갈림목을 송파대로 자리로 (ㄹ자 꺾임 없이)
+  Object.freeze({ id: 'seokchon-se-node', from: Object.freeze([132.925, 112.632]), to: Object.freeze([130.5, 112.63]), drop: Object.freeze([Object.freeze([130.5, 112.5])]) }),
+  // 가산 안양천 다리 동쪽: 철길 앞에서 끊긴 남부순환로 끝을 다리에서 온 길 끝에 이음 (한 길로)
+  Object.freeze({ id: 'gasan-join', from: Object.freeze([-73.216, 119.113]), to: Object.freeze([-78.182, 119.946]) }),
+  // 이태원 서쪽: 잘라 낸 녹사평대로 끝이 소월로 끝으로 되접히던 꼭짓점
+  Object.freeze({ id: 'noksapyeong-end', drop: Object.freeze([Object.freeze([9.903, 30.819])]) }),
+  Object.freeze({ id: 'yanghwa-n-cross', drop: Object.freeze([Object.freeze([-58.054, 14.857])]) }),
 ]);
 
 export const inRoadCut = (x, z) => ROAD_CUTS.some(({ rect: [x0, x1, z0, z1] }) => x >= x0 && x < x1 && z >= z0 && z < z1);
