@@ -60,7 +60,7 @@ function buildPark(world, m, f, M) {
 }
 
 // 벤치: 두 사람이 나란히 앉는 크기 (앉는 판 높이 0.45 · 폭 BENCH_W · 등받이 · 팔걸이) · 가까이 가서 E 로 앉음 (props.benchSpot)
-function bench(M, x, z, ry, world) {
+export function bench(M, x, z, ry, world) {
   const c = Math.cos(ry), s = Math.sin(ry), off = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c], W = BENCH_W, E = W / 2 - 0.07;
   for (const lz of [-0.12, 0.06, 0.24]) { const [bx, bz] = off(0, lz); M.box(W, 0.07, 0.16, WOOD, bx, 0.45, bz, ry); } // 앉는 판 세 줄
   for (const y of [0.68, 0.88]) { const [bx, bz] = off(0, -0.26); M.box(W, 0.14, 0.06, WOOD, bx, y, bz, ry); } // 등받이 두 줄

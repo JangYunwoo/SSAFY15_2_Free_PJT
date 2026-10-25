@@ -144,9 +144,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 도로 다듬기(잔디로 되돌린 차도 조각): 잔디 칸 1929 → 1928 · 길가 장식 1089 → 1056개
   // 도로 다듬기 2 · 뚝섬한강공원 넓힘 · 석촌호수 벚꽃길: 잔디 칸 1928 → 1941 · 길가 장식 1056 → 1053개
   // 가산디지털단지 산업단지 바닥(포장): 잔디 칸 1941 → 1919 · 길가 장식 1053 → 1048개
-  assert.equal(seeded, 1919);
-  assert.equal(props.length, 1048);
-  assert.equal((h >>> 0).toString(16), '7197ddbc');
+  // 서울창포원 정원 (남서쪽 빈 잔디까지 · 연못): 잔디 칸 1919 → 1916 · 길가 장식 1048 → 1063개
+  assert.equal(seeded, 1916);
+  assert.equal(props.length, 1063);
+  assert.equal((h >>> 0).toString(16), 'dc59d6f2');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)
