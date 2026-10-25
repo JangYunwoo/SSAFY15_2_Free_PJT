@@ -1,4 +1,4 @@
-import { NX, NZ, HX, HZ, T, WK, ZN, W, seokchonWaterAt } from './seoulMap.js';
+import { NX, NZ, HX, HZ, T, WK, ZN, W, seokchonWaterAt, inLandFill } from './seoulMap.js';
 import { footBridges } from './footBridges.js';
 
 // The ground texture, movement and minimap must all sample the same masks.
@@ -117,6 +117,7 @@ export function nearSmallBridge(map, x, z, reach) {
 export function visibleTerrain(map, land, stream, x, z) {
   if (x < -HX || x >= NX - HX || z < -HZ || z >= NZ - HZ) return false;
   if (wangsimniStreamWater(x, z)) return false;
+  if (inLandFill(x, z) && map.wk[map.i(...map.t(x, z))] !== WK.STREAM) return true; // 파인 물가 메움 (seoulMap LAND_FILLS)
   const sk = seokchonWaterAt(x, z); // 석촌호수: 칸 계단 대신 타원 물가
   if (sk !== null) return !sk;
   const [tx, tz] = map.t(x, z);
