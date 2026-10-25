@@ -1,15 +1,13 @@
 // 서울창포원 정원 모양 (자리는 changpowonGarden.js · 정원 칸 map.changpo · 연못 POND · 아치 다리 ARCH)
 //  큰 연못 + 돌 테두리 · 연잎 · 남북으로 가로지르는 나무 아치 다리 (걸어서 건넘: walkRects + 높이 archY)
-//  징검돌 길 · 바위 · 나무 울타리 · 벤치 · 꽃: 보라 창포(붓꽃)가 주인공 + 파란 수국 · 분홍·보라 코스모스 · 주황·빨간 꽃 · 라벤더 꽃대
+//  징검돌 길 · 바위 · 벤치 · 꽃: 보라·분홍 아네모네가 주인공 + 보라 히아신스 꽃대 · 짙은 보라 튤립 · 연보라 버베나 · 파란 수국 (바깥 울타리 없음)
 import * as THREE from 'three';
 import { Merger, vcMat } from './city.js';
-import { NX, HX, HZ, T } from './mapConst.js';
 import { POND, ARCH, GARDEN_CORE, pondD, pondEdge, archY } from './changpowonGarden.js';
 import { bench } from './hanParkScene.js';
 
 const STONE = ['#dcd8d0', '#c9c4ba', '#e6e2da'], ROCK = ['#9c978f', '#8a867f', '#a9a49b'];
 const WOOD = '#b9834e', WOOD_DK = '#8a5a32', LEAF = '#4f9a3a', LEAF_DK = '#3f8530';
-const IRIS = ['#7a54c8', '#8e6be0', '#6a48bd', '#9a78e8'];
 
 const rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 // 칸 단위로 고정된 잡음 (꽃 무리 종류를 덩어리로)
@@ -107,10 +105,7 @@ export function buildChangpowonGarden(ctx) {
     clear.push({ x, z, r: 1.2 });
   }
 
-  // ── 나무 울타리: 정원 칸 바깥 가장자리 (물·모래 쪽은 빼고 · 출입구 앞은 비움) ──
-  buildFence(world, map, garden, M, clear, door);
-
-  // ── 꽃: 0.5칸 격자 · 연못가 띠와 부지 안은 보라 창포가 가득 · 덩어리마다 다른 꽃 섞음 ──
+  // ── 꽃: 0.5칸 격자 · 연못가 띠와 부지 안은 보라·분홍 아네모네(창포원 꽃밭 주인공)가 가득 · 덩어리마다 히아신스·튤립·버베나·수국 ──
   for (let z = -150; z < -125; z += 0.5) for (let x = 34; x < 72; x += 0.5) {
     const jx = x + (r() - 0.5) * 0.3, jz = z + (r() - 0.5) * 0.3;
     if (!inGarden(jx, jz) || !inGarden(jx + 0.3, jz) || !inGarden(jx - 0.3, jz) || !inGarden(jx, jz + 0.3) || !inGarden(jx, jz - 0.3)) continue;
@@ -118,11 +113,11 @@ export function buildChangpowonGarden(ctx) {
     if (pd < 1.16 || onPath(jx, jz, 0.42) || clear.some((c) => Math.hypot(c.x - jx, c.z - jz) < c.r) || archY(jx, jz) !== null) continue;
     const outer = jx < GARDEN_CORE.x0 || jz > GARDEN_CORE.z1; // 넓힌 들판: 꽃 듬성 · 창포 덩어리 사이 풀밭
     if (r() > (pd < 1.9 ? 0.85 : outer ? 0.32 : 0.6)) continue;
-    const n0 = cellNoise(jx, jz), kind = pd < 1.75 || n0 < 0.45 ? 'iris' : n0 < 0.58 ? 'hydrangea' : n0 < 0.72 ? 'cosmos' : n0 < 0.86 ? 'lavender' : 'orange';
+    const n0 = cellNoise(jx, jz), kind = pd < 1.75 || n0 < 0.42 ? 'anemone' : n0 < 0.58 ? 'hyacinth' : n0 < 0.7 ? 'tulip' : n0 < 0.84 ? 'pom' : 'hydrangea';
     flower(F, kind, jx, jz, r);
   }
 
-  // ── 나무: 정원 네 귀퉁이 쪽 둥근 나무 · 소나무 (울타리 안쪽) ──
+  // ── 나무: 정원 네 귀퉁이 쪽 둥근 나무 · 소나무 ──
   // 넓힌 서쪽·남쪽 들판에도 나무 무리 (소나무 · 둥근 나무 · 단풍)
   const outerTrees = [[38.5, -142.5, 'pine'], [41.5, -139, 'round'], [39, -134.5, 'maple'], [44.5, -143.5, 'round'], [46.5, -136.5, 'pine'], [42.5, -130, 'round'], [37.5, -128.5, 'pine'], [47.5, -128, 'maple'], [55, -128, 'round'], [61.5, -128.2, 'pine']];
   for (const [x, z, kind] of [[51.5, -143.5, 'pine'], [51.6, -131.6, 'round'], [66.8, -132.2, 'round'], [53.6, -140.2, 'round'], [64.6, -131.4, 'pine'], ...outerTrees]) {
@@ -133,56 +128,41 @@ export function buildChangpowonGarden(ctx) {
   for (const [mesh, shadow] of [[M.build(vcMat()), true], [F.build(vcMat()), false]]) { mesh.castShadow = shadow; mesh.receiveShadow = true; world.scene.add(mesh); }
 }
 
-// 울타리: 정원 칸 중 이웃(4방향)이 정원 밖 땅인 변을 따라 낮은 나무 울타리 (물·모래 쪽 변은 없음 · 북쪽 출입구 앞 · 아치 다리 남쪽 끝은 비움)
-function buildFence(world, map, garden, M, clear, door) {
-  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  for (let k = 0; k < garden.length; k++) {
-    if (garden[k] !== 1) continue;
-    const tx = k % NX, tz = (k / NX) | 0, cx = tx + 0.5 - HX, cz = tz + 0.5 - HZ;
-    for (const [dx, dz] of N4) {
-      if (!map.inb(tx + dx, tz + dz)) continue;
-      const j = map.i(tx + dx, tz + dz);
-      if (garden[j] === 1) continue;
-      const t = map.tile[j];
-      if (t === T.WATER || t === T.SAND || t === T.BRIDGE) continue; // 물·모래 쪽은 울타리 없음
-      const ex = cx + dx * 0.42, ez = cz + dz * 0.42;
-      if (Math.hypot(ex - door[0], ez - door[1]) < 2.2 || Math.hypot(ex - ARCH.x, ez - ARCH.z1) < 1.6) continue; // 북쪽 출입구 · 아치 다리 남쪽 끝(남쪽 출입구)
-      const along = dx ? 'z' : 'x', ry = along === 'z' ? 0 : Math.PI / 2;
-      for (const o of [-0.5, 0]) { const px = ex + (along === 'x' ? o : 0), pz = ez + (along === 'z' ? o : 0); M.cyl(0.07, 0.08, 0.5, WOOD_DK, px, 0.25, pz, 6); M.sphere(0.075, WOOD, px, 0.5, pz); }
-      for (const y of [0.18, 0.36]) M.box(0.06, 0.07, 1.0, WOOD, ex, y, ez, ry);
-      world.addCollider(along === 'z' ? { type: 'r', x0: ex - 0.06, x1: ex + 0.06, z0: ez - 0.5, z1: ez + 0.5 } : { type: 'r', x0: ex - 0.5, x1: ex + 0.5, z0: ez - 0.06, z1: ez + 0.06 });
-      clear.push({ x: ex, z: ez, r: 0.35 });
-    }
-  }
+// 꽃 하나 (F: 판판한 Merger) · 꽃잎은 납작한 팔면체 (낮은 다각형 · 꽃잎 모양 마름모)
+//  anemone: 꽃잎 여섯 장이 위로 살짝 벌어진 큰 꽃 — 보라(짙은 가운데) 또는 연분홍 + 진분홍 안쪽 고리 + 검은 가운데 (참고 그림)
+//  hyacinth: 작은 꽃송이가 층층이 쌓인 보라 꽃대 · tulip: 짙은 보라 컵 꽃 · pom: 연보라 동글동글 버베나 · hydrangea: 파란 수국
+const PETAL = new THREE.OctahedronGeometry(1, 0).toNonIndexed();
+const ANEMONE = [['#5a3db6', '#3d2a86'], ['#6a4bc8', '#43308f'], ['#f7cfe0', '#d6417f'], ['#f9dbe8', '#e0538d']]; // [꽃잎, 안쪽 고리]
+function petals(F, x, y, z, n, off, sx, sz, tilt, color, a0 = 0) {
+  for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2; F.geom(PETAL, color, x + Math.cos(a) * off, y, z - Math.sin(a) * off, a, sx, 0.016, sz, 0, tilt); }
 }
-
-// 꽃 하나 (F: 판판한 상자 Merger)
 function flower(F, kind, x, z, r) {
   const h = 0.3 + r() * 0.16;
-  if (kind === 'iris') {
-    // 칼처럼 곧은 잎 셋 + 꽃대 + 보라 꽃잎 셋(아래로 늘어진 둘 · 위로 선 하나) + 노란 무늬
-    for (let i = 0; i < 3; i++) { const a = i * 2.1 + r(); F.box(0.035, h * 0.9, 0.09, i % 2 ? LEAF : LEAF_DK, x + Math.cos(a) * 0.05, h * 0.45, z + Math.sin(a) * 0.05, a, 0.12 * (i - 1), 0); }
-    F.box(0.025, h, 0.025, LEAF_DK, x, h / 2, z);
-    const c = IRIS[(r() * IRIS.length) | 0];
-    for (let i = 0; i < 3; i++) { const a = i * 2.09 + r() * 0.3; F.box(0.13, 0.03, 0.07, c, x + Math.cos(a) * 0.06, h + 0.02, z + Math.sin(a) * 0.06, -a, 0, -0.5); }
-    F.box(0.05, 0.1, 0.05, c, x, h + 0.08, z);
-    F.box(0.035, 0.012, 0.035, '#ffd84a', x, h + 0.045, z);
-  } else if (kind === 'hydrangea') {
+  const stem = (hh, ox = 0, oz = 0) => F.box(0.022, hh, 0.022, LEAF_DK, x + ox, hh / 2, z + oz);
+  const leaves = (n, len) => { for (let i = 0; i < n; i++) { const a = i * 2.4 + r(); F.geom(PETAL, i % 2 ? LEAF : LEAF_DK, x + Math.cos(a) * len * 0.6, 0.06, z - Math.sin(a) * len * 0.6, a, len, 0.015, len * 0.35, 0, 0.25); } };
+  if (kind === 'anemone') {
+    const [pc, ring] = ANEMONE[(r() * ANEMONE.length) | 0], y = h + 0.02, a0 = r();
+    leaves(3, 0.12); stem(h);
+    petals(F, x, y, z, 6, 0.115, 0.13, 0.09, 0.32, pc, a0);             // 큰 꽃잎 여섯
+    petals(F, x, y + 0.014, z, 6, 0.06, 0.075, 0.05, 0.3, ring, a0 + 0.5); // 안쪽 고리
+    F.geom(PETAL, '#241730', x, y + 0.03, z, 0, 0.05, 0.028, 0.05);       // 검은 가운데
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; F.box(0.016, 0.016, 0.016, '#2e1f3c', x + Math.cos(a) * 0.068, y + 0.034, z - Math.sin(a) * 0.068); } // 가운데 둘레 점
+  } else if (kind === 'hyacinth') {
+    leaves(3, 0.1); stem(h * 0.7);
+    const c = r() < 0.6 ? ['#8a6fe0', '#7558d0'] : ['#a58ae8', '#8f72d6'];
+    for (let k = 0; k < 6; k++) { const y = h * 0.62 + k * 0.045, rr = 0.045 - k * 0.004; for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + k * 0.6; F.geom(PETAL, c[(i + k) % 2], x + Math.cos(a) * rr, y, z - Math.sin(a) * rr, a, 0.024, 0.024, 0.024); } }
+  } else if (kind === 'tulip') {
+    leaves(2, 0.13); stem(h);
+    const c = r() < 0.7 ? '#5b2fa0' : '#7a3fc0';
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; F.geom(PETAL, c, x + Math.cos(a) * 0.028, h + 0.05, z - Math.sin(a) * 0.028, a, 0.035, 0.065, 0.03, 0, -0.18); }
+    F.geom(PETAL, '#4a2585', x, h + 0.04, z, 0, 0.03, 0.05, 0.03);
+  } else if (kind === 'pom') {
+    leaves(3, 0.1); stem(h * 0.8);
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; F.geom(PETAL, i % 2 ? '#b07ae0' : '#c79aee', x + Math.cos(a) * 0.045, h * 0.8 + 0.02 + (i % 3) * 0.012, z - Math.sin(a) * 0.045, a, 0.035, 0.03, 0.035); }
+    F.geom(PETAL, '#9a62d6', x, h * 0.8 + 0.05, z, 0, 0.04, 0.035, 0.04);
+  } else {
     F.sphere(0.2, LEAF, x, 0.16, z, 1.2, 0.8, 1.2);
     const c = r() < 0.75 ? '#6f8fe8' : '#8fa8f0';
     for (let i = 0; i < 3; i++) { const a = i * 2.1 + r(); F.sphere(0.12, i ? c : '#5a78d8', x + Math.cos(a) * 0.1, 0.32 + r() * 0.06, z + Math.sin(a) * 0.1); }
-  } else if (kind === 'cosmos') {
-    for (let i = 0; i < 2; i++) {
-      const ox = (r() - 0.5) * 0.18, oz = (r() - 0.5) * 0.18, hh = h + 0.12 + r() * 0.1, c = r() < 0.55 ? '#f28dc2' : r() < 0.5 ? '#c27ae6' : '#ffb3d6';
-      F.box(0.02, hh, 0.02, LEAF, x + ox, hh / 2, z + oz);
-      F.cyl(0.11, 0.11, 0.02, c, x + ox, hh, z + oz, 8);
-      F.cyl(0.035, 0.035, 0.03, '#ffd23f', x + ox, hh + 0.01, z + oz, 6);
-    }
-  } else if (kind === 'lavender') {
-    for (let i = 0; i < 3; i++) { const ox = (i - 1) * 0.06, hh = h + 0.1 + r() * 0.1; F.box(0.02, hh, 0.02, LEAF_DK, x + ox, hh / 2, z + (r() - 0.5) * 0.06); F.box(0.05, 0.18, 0.05, i % 2 ? '#a58ae0' : '#8f72d6', x + ox, hh - 0.02, z); }
-  } else {
-    // 주황·빨간 꽃 (메리골드·양귀비 느낌): 둥근 덤불 잎 + 꽃송이 둘
-    F.sphere(0.13, LEAF, x, 0.1, z, 1.2, 0.7, 1.2);
-    for (let i = 0; i < 2; i++) { const c = r() < 0.5 ? '#f08a3c' : '#e5483a', ox = (r() - 0.5) * 0.16, oz = (r() - 0.5) * 0.16; F.box(0.02, h * 0.7, 0.02, LEAF, x + ox, h * 0.35, z + oz); F.sphere(0.075, c, x + ox, h * 0.72, z + oz, 1, 0.75, 1); F.sphere(0.03, '#5a3a1a', x + ox, h * 0.76, z + oz); }
   }
 }
