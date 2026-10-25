@@ -10,6 +10,7 @@ import { LANDMARK_SITES, BUILDING_SCALE } from '../data/landmarkSites.js';
 import { paintFarmIsland } from './farmIsland.js';
 import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill } from './hanParks.js';
 import { paintDowntown } from './gangnamCity.js';
+import { paintIndustrial } from './gasanIndustrial.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
 import { roseTunnelPlan, onRoseTunnel } from './roseTunnelPlan.js';
 const ROSE_TUNNEL_CLEAR = 1.0; // 장미터널·둘레 돌길 둘레로 나무·길가 소품을 비우는 폭 (칸)
@@ -253,6 +254,7 @@ export class SeoulMap {
     if (roads) this.paintRoseTunnel(roads);
     this.streamFootbridges();
     if (roads) paintDowntown(this); // 강남 도심 블록 바닥 (gangnamCity.js · 도로를 깐 뒤)
+    if (roads) paintIndustrial(this); // 가산디지털단지 산업단지 바닥 (gasanIndustrial.js · 도로를 깐 뒤)
     if (roads) this.dropStrayStreamBridges();
     if (roads) this.clearStrayApron();
     this.paintGangwonIsland();
