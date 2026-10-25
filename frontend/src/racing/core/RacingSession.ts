@@ -274,6 +274,7 @@ export class RacingSession {
           pace: 0.97 - (slot / total) * 0.07 + (rand - 0.5) * 0.04,
           lane: (rand - 0.5) * 2.4,
           aggression: rand,
+          seed: slot + 1,
         });
         const name = g ? g.name : def.cls === 'formula' ? def.spec.brand.slice(0, 3).toUpperCase() : def.spec.model;
         racers.push(racer(name, v, ai, false, colorOf(def)));
