@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BACK_LABEL, FRONT_GUIDE_TEXT, FRONT_LABEL, GUIDE_TEXT, guideRect, inkBounds, isTooSmall } from './drawGuide.js';
 
 // ============================================================
@@ -8,6 +9,8 @@ import { BACK_LABEL, FRONT_GUIDE_TEXT, FRONT_LABEL, GUIDE_TEXT, guideRect, inkBo
 //  - 포인터 이벤트 하나로 마우스·터치·펜을 같이 받음
 //  - 권장 영역 점선·실루엣은 판 위에 겹친 SVG. 캔버스에 안 그려서 PNG 에는 선과 흰 바탕만 남음
 //  - 앞·뒤 표시는 그리는 중에도 흐려지지 않게 따로 겹친 SVG (실루엣도 왼쪽을 봄)
+//  - toolsTo 를 주면(차고 그리기 탭) 도구·안내를 그 칸으로 옮겨 그리고, 판만 제자리에 둔다.
+//    판이 두 장(앞+옆)이면 active 인 판의 도구만 보인다
 // ============================================================
 
 const COLORS = ['#2b2b33', '#ff6b6b', '#ff8fa3', '#ffb703', '#6ad28a', '#5aa9e6', '#9b7ede', '#8b5e3c', '#ffffff'];
@@ -23,7 +26,7 @@ const CAR_WINDOWS = 'M272 250 L326 202 Q336 194 352 194 L430 194 L430 250 Z M446
 const FRONT_BODY = 'M384 168 C470 168 530 236 530 318 C530 396 466 440 384 440 C302 440 238 396 238 318 C238 236 298 168 384 168 Z';
 const FRONT_EARS = 'M300 196 L272 84 L338 176 Z M468 196 L496 84 L430 176 Z';
 
-export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, label = '자동차', view = 'side' }) {
+export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, label = '자동차', view = 'side', toolsTo, active = true }) {
   const G = GUIDES[view] ?? GUIDES.side;
   const front = vehicleGuide && view === 'front';
   const canvasRef = useRef(null);
@@ -100,33 +103,45 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
     onReady?.({ toBlob, measure, isEmpty: () => strokes.current.length === 0 });
   }, [onReady, toBlob, measure, count]);
 
-  return (
-    <div className="draw">
-      <div className="draw-tools">
-        <div className="draw-colors">
-          {COLORS.map((c) => (
-            <button
-              key={c} type="button" title={c === '#ffffff' ? '흰색' : c}
-              className={`draw-swatch${!erase && color === c ? ' sel' : ''}`}
-              style={{ background: c }}
-              onClick={() => { setColor(c); setErase(false); }}
-            />
-          ))}
-        </div>
-        <div className="draw-sizes">
-          {SIZES.map((s) => (
-            <button key={s.id} type="button" className={`btn${!erase && px === s.px ? ' green' : ''}`}
-              onClick={() => { setPx(s.px); setErase(false); }}>{s.label}</button>
-          ))}
-          <button type="button" className={`btn${erase ? ' green' : ''}`} onClick={() => setErase((v) => !v)}>지우개</button>
-          <button type="button" className="btn" onClick={undo} disabled={!count}>되돌리기</button>
-          <button type="button" className="btn" onClick={clear} disabled={!count}>전부 지우기</button>
-        </div>
+  const tip = (
+    <p className="draw-tip" id={tipId}>
+      {front ? <>{FRONT_GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이에요. 그림을 둥글게 부풀려 3D 로 만들고, 뒤쪽은 그림 색으로 칠해요. 바탕은 흰색으로 두세요.</>
+        : vehicleGuide ? <>{GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이고, <b>왼쪽이 차 앞</b>이에요. 바탕은 흰색으로 두세요.</> : <>판 가운데 <b>점선 상자</b> 안에 {label}을 자유롭게 그려 주세요. 바탕은 흰색으로 두세요.</>}
+    </p>
+  );
+  const tools = (
+    <div className="draw-tools">
+      <div className="draw-colors">
+        {COLORS.map((c) => (
+          <button
+            key={c} type="button" title={c === '#ffffff' ? '흰색' : c}
+            className={`draw-swatch${!erase && color === c ? ' sel' : ''}`}
+            style={{ background: c }}
+            onClick={() => { setColor(c); setErase(false); }}
+          />
+        ))}
       </div>
+      <div className="draw-sizes">
+        {SIZES.map((s) => (
+          <button key={s.id} type="button" className={`btn${!erase && px === s.px ? ' green' : ''}`}
+            onClick={() => { setPx(s.px); setErase(false); }}>{s.label}</button>
+        ))}
+        <button type="button" className={`btn${erase ? ' green' : ''}`} onClick={() => setErase((v) => !v)}>지우개</button>
+        <button type="button" className="btn" onClick={undo} disabled={!count}>되돌리기</button>
+        <button type="button" className="btn" onClick={clear} disabled={!count}>전부 지우기</button>
+      </div>
+    </div>
+  );
+  const fit = toolsTo !== undefined;
+
+  return (
+    <div className={`draw${fit ? ' fit' : ''}`}>
+      {!fit && tools}
+      {fit && active && toolsTo && createPortal(<>{tools}{tip}</>, toolsTo)}
       <div className="draw-stage">
         <canvas
           ref={canvasRef} width={W} height={H} className="draw-board"
-          aria-label={`${label} 그리기 판`} aria-describedby={tipId}
+          aria-label={`${label} 그리기 판`} aria-describedby={!fit || (active && toolsTo) ? tipId : undefined}
           onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerLeave={end} onPointerCancel={end}
         />
         {/* viewBox 가 판과 같은 768×512 라서 화면이 줄면 점선·글자도 같은 비율로 줄어든다 */}
@@ -150,10 +165,7 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
           <text x={W - G.x / 2} y={H / 2} textAnchor="middle" className="draw-heading-back">{BACK_LABEL}</text>
         </svg>}
       </div>
-      <p className="draw-tip" id={tipId}>
-        {front ? <>{FRONT_GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이에요. 그림을 둥글게 부풀려 3D 로 만들고, 뒤쪽은 그림 색으로 칠해요. 바탕은 흰색으로 두세요.</>
-          : vehicleGuide ? <>{GUIDE_TEXT} 판 가운데 <b>점선 상자</b>가 권장 영역이고, <b>왼쪽이 차 앞</b>이에요. 바탕은 흰색으로 두세요.</> : <>판 가운데 <b>점선 상자</b> 안에 {label}을 자유롭게 그려 주세요. 바탕은 흰색으로 두세요.</>}
-      </p>
+      {!fit && tip}
     </div>
   );
 }

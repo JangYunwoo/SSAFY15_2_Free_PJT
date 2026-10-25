@@ -1294,6 +1294,52 @@ button.lotto-ball:hover { opacity: 0.85; }
   .garage-tabs { flex-wrap: wrap; gap: 6px; }
   .panel.garage .vc-section { padding: 8px; }
 }
+/* 그리기 탭: 창 높이를 고정하고 판이 남은 칸에 맞춰 줄어든다 → 창 안 스크롤 없음.
+   판 칸은 크기 컨테이너라 판 폭 = min(칸 폭, 칸 높이 × 3/2) (판이 3:2) */
+.panel.garage.draw-fit { width: min(1040px, calc(var(--hud-width, 100vw) - 32px)); height: min(720px, calc(var(--hud-height, 100vh) - 60px)); }
+.garage-body.garage-draw { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 260px; grid-template-rows: minmax(0, 1fr); gap: 14px; }
+.garage-draw-boards { container-type: size; min-width: 0; min-height: 0; }
+.garage-draw-cells { height: 100%; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 10px; }
+/* 앞+옆: 칸이 가로로 넓으면 나란히, 아니면 위아래 (둘 중 판이 더 커지는 쪽) */
+@container (min-aspect-ratio: 3 / 2) { .garage-draw-boards.two .garage-draw-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.garage-draw-cell { container-type: size; min-width: 0; min-height: 0; display: grid; place-items: center; border-radius: 22px; }
+.garage-draw-boards.two .garage-draw-cell.on .draw-board { border-color: var(--green); }
+.garage-draw-pad { width: min(100cqw, 150cqh); }
+.garage-draw-cell .drawn-upload { width: 100%; height: 100%; min-height: 0; }
+.garage-draw-cell .drawn-upload img { flex: 1 1 0; min-height: 0; max-height: none; }
+.garage-draw-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
+.garage-draw-side .drawn-view { justify-content: flex-start; margin: 0; }
+.garage-draw-side .drawn-view-q { flex: 1 1 100%; }
+.panel.garage .garage-draw-side .btn { padding: 7px 14px; font-size: 14px; }
+.panel.garage .garage-draw-side .btn.big { flex: 1 1 100%; font-size: 17px; padding: 10px 16px; }
+.garage-draw-side .garage-actions { justify-content: flex-start; margin-top: auto; }
+.garage-draw-tools { display: flex; flex-direction: column; gap: 10px; }
+.garage-draw-tools .draw-tools { flex-direction: column; align-items: stretch; }
+.garage-draw-tools .draw-colors { flex-wrap: wrap; gap: 4px; }
+.garage-draw-tools .draw-swatch { width: 24px; height: 24px; }
+.panel.garage .garage-draw-tools .btn { padding: 6px 11px; font-size: 13px; }
+.garage-draw-tools .draw-tip { font-size: 13px; }
+@media (max-height: 760px) { .garage-draw-tools .draw-tip, .garage-draw-side .vc-cap { display: none; } }
+/* 폰 · 좁은 창: 보기 방향 → 한 줄 도구(옆으로 밀기) → 판(남은 높이) → 버튼. 앞+옆은 고른 판만 (탭 전환) */
+@media (max-width: 560px) {
+  .panel.garage.draw-fit { width: calc(var(--hud-width, 100vw) - 12px); height: auto; max-height: calc(var(--hud-height, 100vh) - 24px); }
+  .garage-body.garage-draw { flex: 0 1 auto; display: flex; flex-direction: column; gap: 8px; }
+  .garage-draw-side { display: contents; }
+  .garage-draw-side > * { flex: none; }   /* 모자라면 판만 줄어든다 */
+  .garage-draw-side .drawn-view { order: -2; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .garage-draw-side .drawn-view-q, .garage-draw-side .vc-cap { display: none; }
+  .garage-draw-tools { order: -1; }
+  .garage-draw-tools .draw-tools { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+  .garage-draw-tools .draw-colors, .garage-draw-tools .draw-sizes { flex-wrap: nowrap; gap: 4px; }
+  .garage-draw-tools .draw-swatch { width: 22px; height: 22px; flex: none; }
+  .panel.garage .garage-draw-tools .btn { padding: 5px 9px; font-size: 12px; }
+  .garage-draw-tools .draw-tip { display: none; }
+  .garage-draw-boards { flex: 0 1 auto; aspect-ratio: 3 / 2; min-height: 120px; }  /* 폭만큼 3:2, 창이 모자라면 줄어듦 */
+  .garage-draw-boards.two .garage-draw-cells { grid-template-columns: none; }
+  .garage-draw-boards.two .garage-draw-cell:not(.on) { display: none; }
+  .garage-draw-side .garage-actions { margin-top: 0; }
+  .panel.garage .garage-draw-side .btn.big { flex: 1 1 auto; font-size: 15px; padding: 9px 12px; }
+}
 .paint-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(0, 0, 0, 0.2); display: inline-block; }
 .paint-editor { display: flex; flex-direction: column; gap: 10px; }
 .paint-swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
