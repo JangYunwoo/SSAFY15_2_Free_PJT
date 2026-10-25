@@ -164,6 +164,50 @@ class IslandProtoV2Test {
     }
 
     @Test
+    @DisplayName("움직임 줄(S17): move 는 잠금 없이 줄에 들어가 다음 tick 에 마지막 자세만 반영 · 여러 스레드가 동시에 보내도 깨지지 않음")
+    void 움직임_줄() throws Exception {
+        island.singleWriter(true);
+        Guest old = new Guest(0, 0, false);
+        Guest neo = new Guest(10, 0, true);
+        ticks(1);
+        int before = old.statesOf(neo).size();
+        neo.moveBinary(11, 0, 1, 0.1);
+        neo.moveBinary(12, 0, 2, 0.2);
+        neo.moveBinary(13, 0, 3, 0.3);
+        old.moveJson(1, 1, "world");
+        assertThat(old.statesOf(neo)).as("tick 전에는 아무것도 안 바뀜").hasSize(before);
+        ticks(1);
+        Map<String, Object> last = old.lastOf(neo);
+        assertThat(((Number) last.get("x")).doubleValue()).as("마지막 자세만").isEqualTo(13.0);
+        assertThat(((Number) last.get("z")).doubleValue()).isEqualTo(3.0);
+        assertThat(neo.lastOf(old)).as("JSON move 도 다음 tick 에").isNotNull();
+
+        // 소켓 스레드 8개가 move 를 쏟아붓는 동안 tick 이 돌아도 예외 없이, 끝나고 한 번 더 tick 하면 각자 마지막 자세
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        var errors = new java.util.concurrent.atomic.AtomicInteger();
+        for (int t = 0; t < 8; t++) {
+            int k = t;
+            pool.submit(() -> {
+                try {
+                    for (int i = 0; i <= 500; i++) {
+                        if (k % 2 == 0) neo.moveBinary(20 + i * 0.02, 0, 0, 0);
+                        else old.moveJson(30 + i * 0.01, 0, "world");
+                    }
+                } catch (RuntimeException e) {
+                    errors.incrementAndGet();
+                }
+            });
+        }
+        for (int i = 0; i < 50; i++) ticks(1);
+        pool.shutdown();
+        assertThat(pool.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        ticks(1);
+        assertThat(errors.get()).isZero();
+        assertThat(((Number) old.lastOf(neo).get("x")).doubleValue()).isEqualTo(30.0);
+        assertThat(((Number) neo.lastOf(old).get("x")).doubleValue()).isEqualTo(35.0);
+    }
+
+    @Test
     @DisplayName("v1 과 v2 가 한 섬에서 서로 보인다: v2 의 바이너리 move 를 v1 이 JSON 으로, v1 의 JSON move 를 v2 가 바이너리로")
     void 섞인_섬() throws Exception {
         Guest old = new Guest(0, 0, false);

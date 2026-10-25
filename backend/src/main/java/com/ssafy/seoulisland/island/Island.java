@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
@@ -88,6 +89,14 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     // ---------- 바이너리 v2 (S6, 설계 B-2 · B-3) — 값은 app.island.proto-v2 ----------
     /** 끄면 hello 의 v:2 를 무시하고 모두 JSON (v1) */
     private boolean protoV2 = true;
+    /**
+     * 움직임 줄 (S17, 1025 다음 작업 C): 소켓 스레드는 섬 잠금을 기다리지 않고 접속마다 마지막 move 만 여기에 넣고,
+     * tick 이 잠금 안에서 한꺼번에 반영한다. 100명이 초당 10번씩 보내는 move 가 섬 잠금을 두고 tick 과 다투던 것
+     * (JFR: 잠금 대기 최대 0.4초 · tick 스레드도 76ms 기다림)을 없앤다. move 는 자세 전체라 마지막 것만 남겨도 된다.
+     * 값: JSON move 는 JsonNode, 바이너리 v2 는 {@link IslandWire.Move}. 끄면({@code app.island.single-writer=false}) 예전처럼 바로.
+     */
+    private final Map<String, Object> pendingMoves = new ConcurrentHashMap<>();
+    private boolean singleWriter;
     /** 섬 안 짧은 번호: 다음에 줄 번호 · 지금 쓰는 번호 */
     private int nextSid = 1;
     private final Set<Integer> sids = new java.util.HashSet<>();
@@ -203,6 +212,12 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         this.protoV2 = v2;
     }
 
+    /** 움직임 줄 (S17): 서버는 기본 켬. 직접 만든 섬(단위 테스트)은 꺼져 있어 receive 가 바로 반영된다 */
+    @Autowired
+    void singleWriter(@Value("${app.island.single-writer:true}") boolean on) {
+        this.singleWriter = on;
+    }
+
     /** 테스트: 보내기를 부른 스레드에서 바로 (tick 뒤 받은 것을 기다리지 않고 확인) */
     void sendWith(ExecutorService executor) {
         sender.shutdownNow();
@@ -297,7 +312,15 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         return residents.values().stream().anyMatch(o -> o.joined && o.member != null && o.member.playerId().equals(playerId));
     }
 
-    synchronized void receive(String sessionId, JsonNode m) {
+    void receive(String sessionId, JsonNode m) {
+        if (singleWriter && "move".equals(text(m, "t"))) {
+            pendingMoves.put(sessionId, m); // 잠금 없이 마지막 자세만 → 다음 tick 이 반영
+            return;
+        }
+        receiveNow(sessionId, m);
+    }
+
+    private synchronized void receiveNow(String sessionId, JsonNode m) {
         Resident r = residents.get(sessionId);
         if (r == null) {
             return;
@@ -583,13 +606,21 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * 바이너리 v2 move (S6, {@link IslandWire#readMove}): hello 에서 v:2 로 정한 접속만. 장소는 싣지 않으므로 그대로 둔다.
      * 모양이 틀린 프레임(길이 · 종류 · 비트)은 무시한다. 값은 int16 · 256단계라 NaN · 무한대가 없고 섬 범위(±655m) 안이다.
      */
-    synchronized void receiveBinary(String sessionId, java.nio.ByteBuffer payload) {
-        Resident r = residents.get(sessionId);
-        if (r == null || !r.joined || !r.v2 || !protoV2 || !r.session.getId().equals(sessionId)) {
+    void receiveBinary(String sessionId, java.nio.ByteBuffer payload) {
+        IslandWire.Move mv = IslandWire.readMove(payload); // 바이트만 읽음 (섬 상태를 안 만짐)
+        if (mv == null) {
             return;
         }
-        IslandWire.Move mv = IslandWire.readMove(payload);
-        if (mv == null) {
+        if (singleWriter) {
+            pendingMoves.put(sessionId, mv);
+            return;
+        }
+        receiveBinaryNow(sessionId, mv);
+    }
+
+    private synchronized void receiveBinaryNow(String sessionId, IslandWire.Move mv) {
+        Resident r = residents.get(sessionId);
+        if (r == null || !r.joined || !r.v2 || !protoV2 || !r.session.getId().equals(sessionId)) {
             return;
         }
         r.lastSeen = System.currentTimeMillis();
@@ -966,6 +997,21 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     // ---------- 틱 ----------
 
+    /** 움직임 줄을 비우며 반영 (tick 안 · 섬 잠금 안). 그사이 나간 접속 · 아직 안 들어온 접속은 receive*Now 가 거른다 */
+    private void drainMoves() {
+        if (pendingMoves.isEmpty()) {
+            return;
+        }
+        for (String sessionId : pendingMoves.keySet()) {
+            Object mv = pendingMoves.remove(sessionId); // 반영하는 사이 새로 온 것은 다음 tick 에
+            if (mv instanceof JsonNode m) {
+                receiveNow(sessionId, m);
+            } else if (mv instanceof IslandWire.Move b) {
+                receiveBinaryNow(sessionId, b);
+            }
+        }
+    }
+
     /**
      * 0.1초마다: 움직인 주민 위치만 모아서 보낸다.
      *
@@ -988,6 +1034,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     private void tickNow() {
+        drainMoves();
         rides.tick(System.currentTimeMillis());
         long now = ++tickNo;
         if (!aoiEnabled) {
