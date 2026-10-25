@@ -16,6 +16,7 @@ import { buildHanParks } from './hanParkScene.js';
 import { buildDowntown } from './gangnamCityScene.js';
 import { buildIndustrial } from './gasanIndustrialScene.js';
 import { buildLicenseYard } from './licenseYardScene.js';
+import { buildBotanicPark } from './botanicParkScene.js';
 import { HAN_PARKS, hanParkAt } from './hanParks.js';
 import { onFarmIsland } from './farmIsland.js';
 import { buildVillagers } from './npcs.js';
@@ -229,6 +230,7 @@ export class World {
     buildDowntown(this); // 강남 도심 빌딩 (gangnamCity.js · 나무·소품보다 먼저 자리를 잡음)
     buildIndustrial(this); // 가산디지털단지 산업단지 건물 (gasanIndustrial.js · 같은 까닭으로 먼저)
     buildLicenseYard(this); // 운전면허시험장 연습 코스 마당 (licenseYard.js)
+    buildBotanicPark(this); // 서울식물원 정원 (botanicPark.js · 나무·소품보다 먼저)
     buildHanParks(this); // 한강공원 6곳 모양 (hanParkScene.js) · 나무·소품보다 먼저 (장식 충돌체로 자리를 잡음)
     this.buildRiverSpots();
     this.scatter();

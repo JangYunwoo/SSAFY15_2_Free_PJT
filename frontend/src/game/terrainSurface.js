@@ -1,6 +1,7 @@
 import { NX, NZ, HX, HZ, T, WK, ZN, W, seokchonWaterAt, inLandFill } from './seoulMap.js';
 import { footBridges } from './footBridges.js';
 import { changpowonWaterAt } from './changpowonGarden.js';
+import { botanicWaterAt } from './botanicPark.js';
 
 // The ground texture, movement and minimap must all sample the same masks.
 export function field(pred, rad = 1) {
@@ -119,6 +120,8 @@ export function visibleTerrain(map, land, stream, x, z) {
   if (x < -HX || x >= NX - HX || z < -HZ || z >= NZ - HZ) return false;
   if (wangsimniStreamWater(x, z)) return false;
   if (inLandFill(x, z) && map.wk[map.i(...map.t(x, z))] !== WK.STREAM) return true; // 파인 물가 메움 (seoulMap LAND_FILLS)
+  const bw = botanicWaterAt(map, x, z); // 서울식물원 연못·물길: 곡선 물가
+  if (bw !== null) return !bw;
   const cp = changpowonWaterAt(map, x, z); // 서울창포원 연못: 칸 계단 대신 물결 진 곡선 물가
   if (cp !== null) return !cp;
   const sk = seokchonWaterAt(x, z); // 석촌호수: 칸 계단 대신 타원 물가
