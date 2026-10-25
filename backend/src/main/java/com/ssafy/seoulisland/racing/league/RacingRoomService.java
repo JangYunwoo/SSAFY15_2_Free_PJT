@@ -59,7 +59,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     private static final Logger log = LoggerFactory.getLogger(RacingRoomService.class);
     static final int MAX_ROOMS = 40, MAX_FRIENDLY_LAPS = 5;
     /** 티어 → 차 id 앞부분 (프런트 racing/vehicle/cars 티어 차 · racing-tiers.json body). */
-    static final Map<String, String> CAR_PREFIX = Map.of("silver", "kart-", "gold", "sedan-", "platinum", "sports-", "diamond", "f1-");
+    static final Map<String, String> CAR_PREFIX = Map.of("silver", "kart-", "gold", "gt4-", "platinum", "gt3-", "diamond", "f1-");
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     record Car(String carId, String carKey, Map<String, Integer> stats) {

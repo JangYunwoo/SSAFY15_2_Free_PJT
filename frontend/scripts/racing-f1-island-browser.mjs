@@ -145,13 +145,13 @@ try {
     const renderer = __game.renderer, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1.6, 0.1, 100);
     scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2)); cam.position.set(6, 2, 0); cam.lookAt(0, 0.5, 0);
     const gl = renderer.getContext(), res = [];
-    for (const body of ['kart', 'sedan', 'sports', 'f1']) {
+    for (const body of ['kart', 'gt4', 'gt3', 'f1']) {
       const def = CARS.find((c) => c.spec.body === body);
       const v = customCar(def, null, livery).createVisual();
       scene.add(v.root);
       const target = new THREE.WebGLRenderTarget(320, 200);
       renderer.setRenderTarget(target); renderer.render(scene, cam); renderer.setRenderTarget(null);
-      // 그림이 실제로 들어갔는지: 카트 · 세단 · 스포츠 = 옆면 그림 셰이더 재질 수 · F1 = 리버리에 그림
+      // 그림이 실제로 들어갔는지: 카트 · GT4 · GT3 = 옆면 그림 셰이더 재질 수 · F1 = 리버리에 그림
       let artMats = 0;
       v.root.traverse((o) => { for (const m of [].concat(o.material ?? [])) if (m.customProgramCacheKey?.().includes('-art')) artMats++; });
       res.push({ body, car: def.id, visual: v.constructor.name, art: body === 'f1' ? 'decal' : artMats, glError: gl.getError() });

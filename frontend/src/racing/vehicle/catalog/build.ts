@@ -58,7 +58,10 @@ const BODY: Record<BodyType, BodyTemplate> = {
   // 2a 에서 횡 g 가 골드 세단(0.87)과 비슷해(1.03) 그립 · 다운포스를 올림.
   sports: { ...ROAD, mu: 1.32, downforce: 0.2, wheelRadius: 0.34, halfY: 0.26, wheelY: -0.12, rest: 0.37, springPerKg: 24, damperPerKg: 2.1, steer: [0.56, 0.095, 52], cgHeight: 0.42 },
   mid: { ...ROAD, mu: 1.18, downforce: 0.14, wheelRadius: 0.34, halfY: 0.27, wheelY: -0.12, rest: 0.38, springPerKg: 23, steer: [0.56, 0.1, 50] },
-  gt3: { mu: 1.45, downforce: 0.95, wheelRadius: 0.35, halfY: 0.26, wheelY: -0.12, rest: 0.38, springPerKg: 26, damperPerKg: 2.2, grip: [0.88, 0.92], steer: [0.55, 0.085, 55] },
+  // 레이싱 리그 골드 GT4: 공도용 스포츠카 기반 — 레이스 타이어 · 작은 윙(다운포스 적음).
+  gt4: { ...ROAD, mu: 1.28, downforce: 0.3, wheelRadius: 0.34, halfY: 0.27, wheelY: -0.12, rest: 0.38, springPerKg: 24, damperPerKg: 2.1, grip: [0.86, 0.9], steer: [0.56, 0.095, 52], cgHeight: 0.44 },
+  // 레이싱 리그 플래티넘 GT3: 슬릭 · 큰 리어 윙 · 디퓨저 — 고속 코너에서 GT4 보다 확실히 빠르고 F1 보다는 느림.
+  gt3: { mu: 1.42, downforce: 0.85, wheelRadius: 0.35, halfY: 0.26, wheelY: -0.12, rest: 0.36, springPerKg: 28, damperPerKg: 2.3, grip: [0.88, 0.92], steer: [0.55, 0.085, 55], cgHeight: 0.4, antiRollPerKg: [20, 16] },
   supercar: { mu: 1.28, downforce: 0.35, wheelRadius: 0.355, halfY: 0.25, wheelY: -0.11, rest: 0.36, springPerKg: 26, damperPerKg: 2.2, grip: [0.88, 0.92], steer: [0.54, 0.085, 58] },
   lmp: { mu: 1.6, downforce: 2.0, wheelRadius: 0.36, halfY: 0.22, wheelY: -0.04, rest: 0.32, springPerKg: 45, damperPerKg: 3, grip: [0.9, 0.95], steer: [0.5, 0.072, 66] },
   // CoG 0.33 m (TUMFTM F1: 0.335); very stiff anti-roll bars (front stiffer): ~1° of roll at 4 g.
@@ -80,6 +83,8 @@ function comShift(spec: CarSpec): number {
   if (spec.cls === 'formula' || spec.body === 'lmp') return 0.15;
   if (spec.body === 'kart') return 0.12; // engine behind the seat
   if (spec.body === 'mid' || spec.body === 'supercar' || spec.body === 'sports') return 0.18;
+  // League GT cars: one physics per tier whatever the look (front, mid or rear engine).
+  if (spec.body === 'gt4' || spec.body === 'gt3') return 0.1;
   if (spec.brand === 'Porsche' && spec.body !== 'gt3') return 0.22; // rear engine
   if (spec.drive === 'FWD') return -0.12;
   return 0.05;

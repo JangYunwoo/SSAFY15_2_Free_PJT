@@ -375,7 +375,7 @@ export class RacingSession {
   static async create(container: HTMLElement, opts: RacingSessionOptions): Promise<RacingSession> {
     const entry = findTrack(opts.trackId);
     const car = customCar(findCar(opts.carId ?? 'f1-ferrari'), opts.stats, opts.livery, opts.drawnBody);
-    // 내 캐릭터는 자리가 있는 차(카트 · 그린 차)에만: 닫힌 차체(GT · 프로 GT) · F1 조종석은 원래 운전자
+    // 내 캐릭터는 자리가 있는 차(카트 · 그린 차)에만: 닫힌 차체(GT4 · GT3) · F1 조종석은 원래 운전자
     if (opts.driverLook && (car.spec.body === 'kart' || opts.drawnBody)) opts = { ...opts, driverAvatar: await seatedAvatar(opts.driverLook, car.spec.body === 'kart' ? 1.15 : 1.1) };
     const [layout, physics] = await Promise.all([
       entry.load(),
