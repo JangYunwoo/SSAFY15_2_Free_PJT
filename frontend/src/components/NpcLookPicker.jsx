@@ -4,8 +4,8 @@ import { sfx } from '../game/sfx.js';
 import { NICK_MAX, cleanNick, lookName } from '../game/npcLooks.js';
 
 // 🎨 내 화면에서만 주민 꾸미기 (설계 npc-life-companion 14-3): 대화창 🎨 · 주민 수첩 [꾸미기] 로 열림 · ui.npcLook = { code }
-//  내 앞모습 캐릭터 탈것 그림(원본 그림) 중 하나 + 별명 → [저장] · [원래대로]. 다른 사람 화면에는 안 보임
-//  손님은 별명만 (그린 탈것을 서버에 저장하지 못함) — 이번 탭에서만
+//  내 앞모습 캐릭터 그림(원본 그림) 중 하나 + 별명 → [저장] · [원래대로]. 다른 사람 화면에는 안 보임
+//  손님은 별명만 (그린 캐릭터를 서버에 저장하지 못함) — 이번 탭에서만
 export default function NpcLookPicker({ engine }) {
   const open = useUi((s) => s.npcLook);
   const owner = useUi((s) => s.player?.id);
@@ -25,7 +25,7 @@ function Picker({ engine, code }) {
 
   useEffect(() => {
     if (!info.member) return;
-    engine.npcLookVehicles().then((list) => alive.current && setItems(list), () => alive.current && (setItems([]), setNote('내 탈것 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.')));
+    engine.npcLookVehicles().then((list) => alive.current && setItems(list), () => alive.current && (setItems([]), setNote('내 캐릭터 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.')));
   }, [engine, info.member]);
 
   useEffect(() => {
@@ -52,7 +52,7 @@ function Picker({ engine, code }) {
     if (r.ok) { sfx.click(); engine.closeNpcLook(); } else setNote(r.message);
   };
 
-  // 지금 고른 탈것이 목록에 없으면(지웠거나 아직 못 받음) 원래 몸으로 보이게
+  // 지금 고른 캐릭터가 목록에 없으면(지웠거나 아직 못 받음) 원래 몸으로 보이게
   const known = !pick || !items || items.some((v) => v.id === pick);
   return (
     <div id="npcLook" className="panel" role="dialog" aria-label={`${info.name} 꾸미기`}>
@@ -62,11 +62,11 @@ function Picker({ engine, code }) {
       </div>
       <p className="npc-look-cap">내 화면에서만 바뀌어요. 다른 주민에게는 원래 모습 · 이름 그대로 보여요.</p>
 
-      <h3>몸</h3>
-      {!info.member ? <p className="npc-look-cap">로그인하면 내가 그린 캐릭터(앞모습으로 그린 탈것)로 바꿀 수 있어요.</p>
+      <h3>어떤 모습으로 바꿀까요?</h3>
+      {!info.member ? <p className="npc-look-cap">로그인하면 내가 그린 캐릭터로 바꿀 수 있어요.</p>
         : items === null ? <p className="npc-look-cap">내 캐릭터를 불러오는 중…</p>
           : (
-            <div className="npc-look-grid" role="radiogroup" aria-label="주민 몸">
+            <div className="npc-look-grid" role="radiogroup" aria-label="내가 그린 캐릭터">
               <button type="button" role="radio" aria-checked={!pick || !known} className={`npc-look-item${!pick || !known ? ' on' : ''}`} onClick={() => setPick(null)}>
                 <span className="npc-look-thumb">🙂</span><small>원래 몸</small>
               </button>
@@ -76,12 +76,12 @@ function Picker({ engine, code }) {
                     {v.thumbUrl ? <img src={v.thumbUrl} alt="" loading="lazy" />
                       : <span className="drawn-swatches" aria-hidden="true">{(v.colors || []).slice(0, 4).map((c, i) => <i key={i} style={{ background: c }} />)}</span>}
                   </span>
-                  <small>{v.name}</small>
+                  <small>{v.name?.trim() && !/차량|탈것/.test(v.name) ? v.name : '이름 없는 캐릭터'}</small>
                 </button>
               ))}
             </div>
           )}
-      {info.member && items?.length === 0 && <p className="npc-look-cap">아직 앞모습으로 그린 캐릭터가 없어요. 차고(G) 그리기에서 ‘앞모습’으로 그려 저장해 보세요.</p>}
+      {info.member && items?.length === 0 && <p className="npc-look-cap">아직 그린 캐릭터가 없어요 — G 키 → 앞모습으로 그려 보세요.</p>}
 
       <h3>별명</h3>
       <div className="chat-input pill">
