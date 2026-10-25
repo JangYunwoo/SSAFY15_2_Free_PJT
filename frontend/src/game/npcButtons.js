@@ -96,3 +96,15 @@ export function firstAiNotice(storage = globalThis.localStorage) {
   return true;
 }
 export const resetAiNoticeForTest = () => { shownThisTab = false; };
+
+// ---- 주민 제안 고르기 두 버튼 (1025 #8) ----
+// 주민 대답에 부탁(퀘스트) · 같이 가기 제안이 있으면 서버가 close 버튼 두 개를 준다:
+//  [수락하기](request: 부탁 받기) · [같이 가기](go_walk · play · follow) · [다음에 하기](end: 짧은 인사)
+//  어느 쪽을 눌러도 대답을 보여 준 뒤 대화창을 닫고, 버튼이 떠 있는 동안 입력칸은 흐리게 (대화가 끝없이 이어지지 않게)
+export const hasOffer = (buttons) => !!buttons?.some((b) => b?.close);
+
+// 고르기 버튼 누르기: request 면 부탁 받기, 나머지는 버튼 행동 (talk: NpcTalk). close 버튼이면 대답에 end 를 붙여 대화를 닫게 함
+export async function pressOffer(talk, b, clock) {
+  const r = b.action === 'request' ? await talk.request() : await talk.act(b, clock);
+  return r && b.close ? { ...r, end: true } : r;
+}

@@ -479,6 +479,7 @@ button, input { font-family: inherit; color: inherit; }
 #dialogName .ai-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 4px; font-size: 10px; font-style: normal; vertical-align: middle; background: #00000033; color: #ffffffcc; }
 #dialogTalk .npc-row .chip.npc-ask { background: #fff4d6; border-color: #e5b94a; }
 #dialogTalk .npc-ask-line { font-size: 12px; }
+#dialogTalk .chat-input.offer-dim { opacity: .45; filter: grayscale(.5); } /* 주민 제안 고르기 버튼이 떠 있는 동안 (1025 #8) */
 #dialogTalk .talk-note .npc-report { margin-left: 8px; font-size: 12px; opacity: 1; }
 #dialogTalk .chat-input { display: flex; align-items: center; }
 #dialogTalk .talk-icon { flex: none; width: 36px; height: 36px; border: none; border-radius: 50%; background: var(--chip); font-size: 18px; cursor: pointer; }

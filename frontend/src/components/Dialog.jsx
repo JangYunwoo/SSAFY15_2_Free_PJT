@@ -8,6 +8,7 @@ import { MODE_DOT, AI_NOTICE } from '../game/npcButtons.js';
 // LLM NPC 행동은 버튼뿐 (말로는 안 움직임): 대답 위에 뜨는 제안 버튼 + 입력칸 위 늘 있는 버튼 줄 (▸ 는 목록을 펼침)
 // 늘 있는 버튼은 자리가 그대로: 지금 안 되면 회색 + 줄 아래 이유 한 줄 · 이름 옆 작은 점은 수다(대화 모드) · 조용(쉬는 모드) (설계 npc-life-companion 14-2 9단계)
 // 11단계: [🙋 부탁 있어?] 단추 · 받은 부탁 한 줄 · 주민 대답 [🚩 신고] · 이름표 오른쪽 회색 `AI 대사` (캐릭터 밖 고지, 문구 초안)
+// 1025 #8: 주민이 부탁 · 같이 가기를 제안하면 [수락하기 | 같이 가기] [다음에 하기] 두 버튼 (누르면 대화를 맺음) · 그동안 입력칸은 흐리게
 // 14-3: 이름표 끝 작은 "편집" 칩 = 내 화면에서만 주민 꾸미기 (버튼 줄 4칸은 그대로) · 별명이면 이름표에 작은 (원래 이름)
 export default function Dialog({ engine, dialog }) {
   return (
@@ -49,7 +50,9 @@ function TalkInput({ engine, dialog }) {
   const inputRef = useRef(null);
   useEffect(() => { if (!dialog.thinking) inputRef.current?.focus(); }, [dialog.thinking]);
 
-  const send = () => { if (!text.trim() || dialog.thinking) return; engine.npcSay(text); setText(''); };
+  // 주민 제안 고르기 두 버튼이 떠 있으면 입력칸은 흐리게 · 읽기 전용 (Esc 는 그대로 닫기) — 버튼으로 고르고 대화를 맺게 (1025 #8)
+  const offer = !!dialog.offer;
+  const send = () => { if (!text.trim() || dialog.thinking || offer) return; engine.npcSay(text); setText(''); };
   const onKey = (e) => {
     if (e.nativeEvent.isComposing) return; // 한글 입력 중 Enter는 글자 확정
     if (e.key === 'Enter') { e.preventDefault(); send(); }
@@ -63,17 +66,17 @@ function TalkInput({ engine, dialog }) {
       <p className="talk-note">{dialog.name.split(' ')[0]}의 대답은 근처 주민에게도 말풍선으로 보여요 (내가 한 말은 안 보여요)
         {dialog.report && <button type="button" className="link-btn npc-report" title="이상한 대사를 운영팀에 알려요" onMouseDown={(e) => e.preventDefault()} onClick={() => engine.npcReport()}>🚩 신고</button>}
       </p>
-      <div className="chat-input pill">
-        <input ref={inputRef} type="text" maxLength={80} autoComplete="off" spellCheck={false} disabled={dialog.thinking || dialog.listening}
-          placeholder={dialog.listening ? '듣고 있어요… 다 말하면 🎤 를 다시 눌러 주세요' : dialog.thinking ? `${dialog.name}가 생각하는 중…` : `${dialog.name}에게 말하기 (Enter 보내기 · Esc 닫기)`}
+      <div className={`chat-input pill${offer ? ' offer-dim' : ''}`} aria-disabled={offer || undefined}>
+        <input ref={inputRef} type="text" maxLength={80} autoComplete="off" spellCheck={false} disabled={dialog.thinking || dialog.listening} readOnly={offer}
+          placeholder={offer ? '위 버튼으로 골라 주세요 (Esc 닫기)' : dialog.listening ? '듣고 있어요… 다 말하면 🎤 를 다시 눌러 주세요' : dialog.thinking ? `${dialog.name}가 생각하는 중…` : `${dialog.name}에게 말하기 (Enter 보내기 · Esc 닫기)`}
           value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
         {dialog.mic && (
-          <button type="button" className={`talk-icon${dialog.listening ? ' on' : ''}`} disabled={dialog.thinking} title={dialog.listening ? '다 말했으면 눌러서 보내기' : '말로 걸기'}
+          <button type="button" className={`talk-icon${dialog.listening ? ' on' : ''}`} disabled={dialog.thinking || offer} title={dialog.listening ? '다 말했으면 눌러서 보내기' : '말로 걸기'}
             aria-label={dialog.listening ? '말하기 끝' : '말로 걸기'} aria-pressed={dialog.listening} onMouseDown={(e) => e.preventDefault()} onClick={() => engine.npcMic()}>🎤</button>
         )}
         <button type="button" className="talk-icon" title={dialog.voice ? '목소리 끄기' : '목소리 켜기'} aria-label={dialog.voice ? '목소리 끄기' : '목소리 켜기'}
           onMouseDown={(e) => e.preventDefault()} onClick={() => engine.npcVoiceToggle()}>{dialog.voice ? '🔊' : '🔇'}</button>
-        <button type="button" className="btn green" disabled={dialog.thinking || dialog.listening} onMouseDown={(e) => e.preventDefault()} onClick={send}>말하기</button>
+        <button type="button" className="btn green" disabled={dialog.thinking || dialog.listening || offer} onMouseDown={(e) => e.preventDefault()} onClick={send}>말하기</button>
       </div>
     </div>
   );

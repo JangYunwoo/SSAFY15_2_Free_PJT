@@ -40,7 +40,11 @@ final class NpcIntent {
      * 대화창에 띄울 버튼 하나. action 은 {@link NpcAction} 의 소문자 이름, 또는 화면에서만 쓰는 것:
      * {@code talk}(다른 얘기 — 버튼만 치움) · {@code places}(같이 갈 곳 목록 펼치기) · {@code games}(놀이 목록 펼치기)
      */
-    record Button(String action, String place, String game, String label) {
+    record Button(String action, String place, String game, String label, boolean close) {
+        Button(String action, String place, String game, String label) {
+            this(action, place, game, label, false);
+        }
+
         static Button of(String action, String label) {
             return new Button(action, "", "", label);
         }
@@ -172,6 +176,81 @@ final class NpcIntent {
             return new Result(GO_WITH_UNKNOWN, "", "", List.of(Button.of("places", "📍 같이 갈 곳 고르기")));
         }
         return null;
+    }
+
+    // ---- 주민이 먼저 한 제안 → 고르기 두 버튼 (1025 #8) ----
+
+    /** 주민 대답의 제안 종류: 부탁(퀘스트) · 같이 가기 */
+    static final String OFFER_QUEST = "quest", OFFER_TOGETHER = "together";
+
+    /** 부탁(퀘스트) 제안: "부탁 하나 들어줄래?" · "좀 도와줄래?" · "심부름 하나 해 줄래?" · "이것 좀 가져다줄래?" (띄어쓰기를 지운 말). "도와줄게" 같은 주민의 도움 약속은 아니다 */
+    static final Pattern OFFER_QUEST_WORDS = Pattern.compile("부탁(하나|한가지|좀|이하나|이있는데|있는데|해도|할게|할까|들어)|"
+            + "(도와|가져다|갖다|전해|찾아|구해다|사다|챙겨다)(줄래|줄수있|주실|주겠|주라|줬으면|주면좋|줄거지)|심부름(좀|하나|한번|해|부탁)|퀘스트");
+    /** 같이 가기 · 놀기 제안: "같이 갈래?" · "같이 걸을까?" · "같이 놀러 가자" · "산책할래?" · "한 판 할래?" (띄어쓰기를 지운 말) */
+    static final Pattern OFFER_TOGETHER_WORDS = Pattern.compile("(같이|함께)(한번|좀|놀러|산책|구경)?(가|갈|놀|걷|걸|산책|구경|돌|다니|다닐|한판)[^.!?~]{0,2}?(래|까|자)|"
+            + "(같이|함께)가요|(놀러|산책|구경)(갈|가|할|하)(래|자|까)|한판(할|하|해볼)(래|자|까)|한판어때");
+    /** 명소와 같이 나오면 제안: "남산 갈래?" · "서울숲 가 볼까?" */
+    static final Pattern OFFER_GO = Pattern.compile("가자|갈래|갈까|가볼래|가볼까|가보자|가실래|가실까");
+    /** 놀이와 같이 나오면 제안: "낚시 할래?" · "카트 한 판?" */
+    static final Pattern OFFER_PLAY = Pattern.compile("하자|할래|할까|한판|해볼래|해볼까");
+    /** 지금이 아닌 제안: 미룸 ("다음에 같이 가자" · "나중에 부탁할게") */
+    static final Pattern OFFER_LATER = Pattern.compile("다음에|나중에|담에|언젠가|다음번");
+    /** 같이 가기 거절 ("오늘은 같이 못 가" · "가지 말자") */
+    static final Pattern OFFER_NOT = Pattern.compile("못가|못갈|안갈래|안갈거|못놀|말자");
+
+    /**
+     * 주민 대답에 든 제안 → 고르기 두 버튼 (1025 #8). 누르면 행동하고 대화를 닫는다 ({@link Button#close}).
+     * <ul>
+     *   <li>부탁(퀘스트) → [수락하기]({@code request}: 부탁 받기) [다음에 하기]({@code end})</li>
+     *   <li>같이 가기 · 놀기 → [같이 가기]({@code go_walk} 명소 · 놀이면 {@code play} · 둘 다 없으면 {@code follow}) [다음에 하기]({@code end})</li>
+     * </ul>
+     * 플레이어가 먼저 같이 하자고 했거나(그 말의 버튼이 이미 있음) 작별이면 손대지 않는다. 제안이 없으면 원래 버튼 그대로.
+     */
+    static List<Button> offer(Result intent, String speech) {
+        if (intent.bye() || intent.together() || GO_BACK.equals(intent.intent())) {
+            return intent.buttons();
+        }
+        String kind = offerIn(speech);
+        if (OFFER_QUEST.equals(kind)) {
+            return List.of(new Button("request", "", "", "수락하기", true), later());
+        }
+        if (OFFER_TOGETHER.equals(kind)) {
+            String said = normalize(speech);
+            String place = placeIn(said);
+            String game = gameIn(said);
+            Button go = place != null ? new Button("go_walk", place, "", "같이 가기", true)
+                    : game != null ? new Button("play", "", game, "같이 가기", true)
+                    : new Button("follow", "", "", "같이 가기", true);
+            return List.of(go, later());
+        }
+        return intent.buttons();
+    }
+
+    /** 주민 말의 제안 종류 ({@link #OFFER_QUEST} · {@link #OFFER_TOGETHER}). 없으면 null */
+    static String offerIn(String speech) {
+        if (speech == null || speech.isBlank()) {
+            return null;
+        }
+        String said = normalize(speech);
+        String flat = said.replaceAll("\\s+", "");
+        if (OFFER_LATER.matcher(flat).find()) {
+            return null;
+        }
+        if (OFFER_QUEST_WORDS.matcher(flat).find()) {
+            return OFFER_QUEST;
+        }
+        if (OFFER_NOT.matcher(flat).find()) {
+            return null;
+        }
+        if (OFFER_TOGETHER_WORDS.matcher(flat).find()
+                || (placeIn(said) != null && OFFER_GO.matcher(flat).find()) || (gameIn(said) != null && OFFER_PLAY.matcher(flat).find())) {
+            return OFFER_TOGETHER;
+        }
+        return null;
+    }
+
+    private static Button later() {
+        return new Button("end", "", "", "다음에 하기", true);
     }
 
     private static Result chat() {
