@@ -7,6 +7,7 @@ import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
 import { buildRoseGarden, buildRoseTunnel } from './roseGarden.js';
 import { buildChangpowonGarden } from './changpowonScene.js';
+import { buildHongdaePlayground } from './hongdaePlayground.js';
 import { giraffeGeometry } from './animalModels.js';
 import { hallOfFame } from './racingTitles.js';
 import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
@@ -714,6 +715,8 @@ const B = {
     mini('parade', '지구촌 축제 퍼레이드', 0, 0.8, 0, 1.5, 1.6);
     sign('이태원', '이태원 (용산구)', ['세계 여러 나라 음식점과 사람들이 모이는 이태원이에요.\n해마다 지구촌 축제가 열려요!'], 2.4, 0.9);
   },
+  // ── 마포구: 홍대 놀이터 (홍대 거리 동쪽 끝) ──
+  hongdaePark(ctx) { buildHongdaePlayground(ctx); },
   // ── 마포구: 홍대 코인노래방 (리듬게임) ──
   karaoke({ M, col, sign, marker, mini, add }) {
     // 2층 코인노래방: 짙은 보라 몸체 · 1층 유리 가게 앞(네온 테두리) · 2층 방 창문(분홍·하늘 네온 띠) · 옥상 세로 간판 · 마이크 조형 · 입구 계단·차양

@@ -71,6 +71,8 @@ export const LATE_CUTS = Object.freeze([
   // 강남 언주로·남부순환로 사거리: 북동쪽 모서리를 비스듬히 질러 세모를 만들던 잇는 길 (사거리만)
   // 가산 안양천 다리 동쪽 오각형의 남쪽 두 변 (시흥대로 토막 · 서부간선도로 끝을 잇던 하위 도로)
   Object.freeze({ id: 'gasan-pentagon-s', rect: Object.freeze([-79, -68.5, 118, 129.5]) }),
+  // 홍대: 인형뽑기 옛 자리 남쪽에서 북쪽 내부순환로로 가던 잇는 길 (홍대 거리를 한 줄로 옮기며 뺌 · 양 끝은 양화로·내부순환로라 막다른 끝 없음)
+  Object.freeze({ id: 'hongdae-west-link', rect: Object.freeze([-58.2, -48.8, -5.4, 8.3]) }),
   Object.freeze({ id: 'eonju-triangle', rect: Object.freeze([63, 72.5, 101, 106.5]) }),
 ]);
 
