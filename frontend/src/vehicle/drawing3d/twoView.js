@@ -16,6 +16,7 @@ import { applyFinish, finishMat } from './finish.js';
 import { composeLook } from './look.js';
 import { makeTexture } from './paintTexture.js';
 import { backLabels, signedDistance } from './inflate.js';
+import { sectionN, widthScale } from './thickness.js';
 
 export const TWO_MAX = { width: 1.40, height: 1.30, length: 2.6 };   // 폭 < 충돌 폭 1.5 · 띄움 포함 ≤ 1.36 · 기본 차 길이
 const GRID = 64;                    // 3D 격자 긴 변 칸 수
@@ -37,8 +38,10 @@ export function twoViewSize(frontAspect, sideAspect) {
  * 두 윤곽 → 지오메트리 (그룹 없음, 재질 하나). 속성: position · normal · uv(앞 그림) · aSideUv(옆 그림) · aFrontW · aSideW
  * front/side: { parts, aspect } (parts 는 crop 0~1 · v 아래로, 옆 그림은 왼쪽 = 앞)
  */
-export function twoViewGeometry(front, side, { puff = 'normal' } = {}) {
-  const { width: W, height: H, length: L } = twoViewSize(front.aspect, side.aspect);
+//  thickness(꾸미기 두께 배율): 몸 폭(앞 그림 가로, 폭 상한 안) · 단면 지수(두꺼울수록 꽉 찬 상자)
+export function twoViewGeometry(front, side, { puff = 'normal', thickness = 1 } = {}) {
+  const base = twoViewSize(front.aspect, side.aspect);
+  const W = Math.min(TWO_MAX.width, base.width * widthScale(thickness)), H = base.height, L = base.length;
   const c = Math.max(W, H, L) / GRID;
   const nx = Math.ceil(W / c) + 4, ny = Math.ceil(H / c) + 4, nz = Math.ceil(L / c) + 4;
   const xs = Float32Array.from({ length: nx }, (_, i) => -W / 2 - 2 * c + i * c);
@@ -55,7 +58,7 @@ export function twoViewGeometry(front, side, { puff = 'normal' } = {}) {
     for (let k = 0; k < nz; k++) rowS[j] = Math.max(rowS[j], dS[j * nz + k]);
   }
   if (!(Math.max(...rowF) > 0 && Math.max(...rowS) > 0)) throw new Error('two-view-empty');
-  const n = ROUND_N[puff] ?? ROUND_N.normal;
+  const n = sectionN(ROUND_N[puff] ?? ROUND_N.normal, thickness);
   const at = (i, j, k) => (k * ny + j) * nx + i;
   const field = new Float32Array(nx * ny * nz).fill(-1);
   for (let j = 0; j < ny; j++) {
@@ -191,8 +194,8 @@ export function threeWayMat(map, sideMap, backMap) {
  * 두 장 몸 Mesh. front/side: { parts, aspect, paint } · texture = 앞 그림 텍스처(꾸미기가 다시 그림)
  * 반환 { mesh, back, sideTexture, backTexture, sideFront(앞 영역 번호로 바꾼 옆 칠 재료), size }
  */
-export function twoViewBody(front, side, texture, { puff = 'normal' } = {}) {
-  const { geometry, size } = twoViewGeometry(front, side, { puff });
+export function twoViewBody(front, side, texture, { puff = 'normal', thickness = 1 } = {}) {
+  const { geometry, size } = twoViewGeometry(front, side, { puff, thickness });
   const back = { ...front.paint, labels: backLabels(front.paint) };
   const sideFront = sideAsFront(side.paint, front.paint);
   const backTexture = makeTexture(new Uint8ClampedArray(front.paint.width * front.paint.height * 4), front.paint.width, front.paint.height);

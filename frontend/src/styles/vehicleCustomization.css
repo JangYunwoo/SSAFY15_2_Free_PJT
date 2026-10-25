@@ -97,6 +97,9 @@
 .drawn-region-map canvas { width: 140px; max-width: 42vw; height: auto; image-rendering: auto; border-radius: 10px; border: var(--edge); background: repeating-conic-gradient(#f1ede4 0 25%, #fffaf0 0 50%) 0 0 / 14px 14px; }
 .drawn-region-map figcaption { font-size: 12px; color: var(--sub); }
 .vc-stock-item.drawn-armed { border-color: var(--green); }
+.drawn-stepper { display: inline-flex; align-items: center; gap: 8px; }
+.drawn-stepper .btn { min-width: 44px; font-size: 20px; line-height: 1; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.drawn-stepper output { min-width: 52px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .vc-stock-item:disabled { opacity: .5; cursor: not-allowed; }
 
 /* 🏁 성능 상점 (스펙 §5.3) — .vc-* 위에 카드 · 등급 배지 · 능력치 막대만 */

@@ -8,6 +8,7 @@ import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 그린 탈것 저장 검증 (클라이언트 값을 믿지 않는다). 프론트 {@code vehicle/drawing3d/look.js validateLook} ·
@@ -26,6 +27,8 @@ public final class DrawnVehicleRules {
     public static final Set<String> KINDS = Set.of("inflate", "chassis");
     public static final Set<String> PUFFS = Set.of("flat", "normal", "round");
     public static final Set<String> CHASSIS_CLASSES = Set.of("OPEN", "SPORTS");
+    /** 부풀린 몸 두께 배율 (꾸미기 모양 탭 − / +). 없으면 1 */
+    public static final double MIN_THICKNESS = 0.3, MAX_THICKNESS = 1.5;
     public static final int MAX_MESH_BYTES = 256 * 1024;
     public static final int MAX_LOOK_BYTES = 16 * 1024;
     public static final int MAX_PARTS = 4;
@@ -39,7 +42,7 @@ public final class DrawnVehicleRules {
     private static final Pattern HEX = Pattern.compile("^#[0-9a-f]{6}$");
     private static final Pattern REASON = Pattern.compile("^[a-z-]{1,20}$");
     private static final Set<String> MESH_KEYS = Set.of("version", "aspect", "parts", "paint", "source", "reason");
-    private static final Set<String> MESH_KEYS_V2 = Set.of("version", "aspect", "parts", "paint", "source", "reason", "view", "kind", "puff", "chassisClass", "side");
+    private static final Set<String> MESH_KEYS_V2 = Set.of("version", "aspect", "parts", "paint", "source", "reason", "view", "kind", "puff", "chassisClass", "side", "thickness", "wheels");
     private static final Set<String> SIDE_KEYS = Set.of("aspect", "parts", "paint");
     private static final Set<String> PAINT_KEYS = Set.of("width", "height", "regions", "edge", "labels", "mask");
     private static final Set<String> LOOK_KEYS = Set.of("version", "regions", "edge", "pattern", "stickers", "finish");
@@ -119,7 +122,7 @@ public final class DrawnVehicleRules {
         return regionCount;
     }
 
-    // v2: 어느 쪽 그림인지 · 몸 종류. 부풀린 몸은 통통함만, 차체는 차체 종류만
+    // v2: 어느 쪽 그림인지 · 몸 종류. 부풀린 몸은 통통함 · 두께 · 바퀴, 차체는 차체 종류만
     private static void checkV2(JsonNode m, List<String> e) {
         if (!oneOf(m.get("view"), VIEWS)) e.add("mesh.view");
         String kind = m.path("kind").isString() ? m.path("kind").asString() : "";
@@ -128,6 +131,30 @@ public final class DrawnVehicleRules {
         boolean inflate = kind.equals("inflate");
         if (inflate ? !oneOf(puff, PUFFS) : !(puff == null || puff.isNull())) e.add("mesh.puff");
         if (inflate ? !(cls == null || cls.isNull()) : !oneOf(cls, CHASSIS_CLASSES)) e.add("mesh.chassisClass");
+        // 두께 배율 · 바퀴 보이기: 부풀린 몸만, 없으면 1 · false (예전 저장본)
+        JsonNode thick = m.get("thickness"), wheels = m.get("wheels");
+        boolean noThick = thick == null || thick.isNull(), noWheels = wheels == null || wheels.isNull();
+        if (inflate ? !(noThick || (thick.isNumber() && thick.asDouble() >= MIN_THICKNESS && thick.asDouble() <= MAX_THICKNESS)) : !noThick) e.add("mesh.thickness");
+        if (inflate ? !(noWheels || wheels.isBoolean()) : !noWheels) e.add("mesh.wheels");
+    }
+
+    private static final Set<String> SHAPE_KEYS = Set.of("thickness", "wheels");
+
+    /**
+     * 꾸미기 모양 탭(두께 · 바퀴)만 바꾼 mesh. 저장된 부풀린 몸(v2 inflate)에만 되고, 윤곽 · 칠 재료는 그대로.
+     * 바꾼 mesh 를 checkMesh 로 다시 검사해 오류를 errors 에 담는다 (오류가 있으면 돌려준 값은 쓰지 않는다)
+     */
+    public static ObjectNode withShape(JsonNode mesh, JsonNode shape, List<String> errors) {
+        if (shape == null || !shape.isObject()) { errors.add("shape"); return null; }
+        unknown(shape, SHAPE_KEYS, "shape", errors);
+        if (mesh == null || !mesh.isObject() || mesh.path("version").asInt() != GENERATOR_VERSION_2 || !"inflate".equals(mesh.path("kind").asString(""))) {
+            errors.add("shape.kind");
+            return null;
+        }
+        ObjectNode m = (ObjectNode) mesh.deepCopy();
+        for (String k : SHAPE_KEYS) if (shape.has(k)) m.set(k, shape.get(k));
+        errors.addAll(checkMesh(m, 0).errors());
+        return m;
     }
 
     /** 슈퍼카 차체(그린 자동차 · chassisClass SPORTS)는 상점에서 SPORTS 모델을 산 사람만 */

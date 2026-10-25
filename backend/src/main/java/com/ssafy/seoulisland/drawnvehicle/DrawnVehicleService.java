@@ -61,8 +61,9 @@ public class DrawnVehicleService {
     }
 
     /** 만들기 · 고치기 본문. 고치기는 name · look · modelCode 중 보낸 것만 바꾸고 revision 필수 */
-    /** sideSourceFileId: 앞 + 옆 두 장(mesh view both)일 때 옆모습 원본 그림 (그 밖에는 보내면 거절) */
-    public record Body(String name, UUID sourceFileId, JsonNode mesh, JsonNode look, String modelCode, Long revision, UUID sideSourceFileId) {}
+    /** sideSourceFileId: 앞 + 옆 두 장(mesh view both)일 때 옆모습 원본 그림 (그 밖에는 보내면 거절)
+     *  shape: 고치기에서만 — 꾸미기 모양 탭 { thickness, wheels } (부풀린 몸 mesh 의 그 두 값만 바꿈) */
+    public record Body(String name, UUID sourceFileId, JsonNode mesh, JsonNode look, String modelCode, Long revision, UUID sideSourceFileId, JsonNode shape) {}
 
     /** 다른 주민에게 보여 줄 소환 중인 그린 탈것 (id · 꾸미기 revision). 보는 쪽은 revision 이 바뀌면 다시 받는다 */
     public record Shared(UUID id, long revision) {}
@@ -156,11 +157,18 @@ public class DrawnVehicleService {
             if (!errors.isEmpty()) throw invalid(errors);
             look = body.look();
         }
+        JsonNode mesh = r.mesh();
+        if (body.shape() != null) {
+            List<String> errors = new ArrayList<>();
+            JsonNode changed = DrawnVehicleRules.withShape(mesh, body.shape(), errors);
+            if (!errors.isEmpty()) throw invalid(errors);
+            mesh = changed;
+        }
         String modelCode = body.modelCode() == null ? r.modelCode() : models.requireOwned(player, body.modelCode()).code();
         db.sql("""
-            UPDATE drawn_vehicles SET name = ?, look_json = CAST(? AS jsonb), model_code = ?, revision = revision + 1, updated_at = now()
+            UPDATE drawn_vehicles SET name = ?, look_json = CAST(? AS jsonb), mesh_json = CAST(? AS jsonb), model_code = ?, revision = revision + 1, updated_at = now()
             WHERE id = ?
-            """).params(name, json.writeValueAsString(look), modelCode, id).update();
+            """).params(name, json.writeValueAsString(look), json.writeValueAsString(mesh), modelCode, id).update();
         events.publishEvent(new SelectionChanged(player));
         return view(player, row(player, id).orElseThrow(), true);
     }
