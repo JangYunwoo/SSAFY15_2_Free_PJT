@@ -1,0 +1,280 @@
+[S16-C-200-r10] scenario=C base=http://localhost:18080 users=200 duration=180s moving=1 spread=clusters proto=v2 rooms=[{"game":"soccer","count":4},{"game":"survival","count":3},{"game":"kart","count":3}] slow=0 silent=0s
+{
+  "label": "S16-C-200-r10",
+  "scenario": "C",
+  "local": true,
+  "cpuCores": 12,
+  "users": 200,
+  "loggedIn": 200,
+  "moving": 1,
+  "spread": "clusters",
+  "proto": "v2",
+  "rooms": [
+    {
+      "game": "soccer",
+      "count": 4
+    },
+    {
+      "game": "survival",
+      "count": 3
+    },
+    {
+      "game": "kart",
+      "count": 3
+    }
+  ],
+  "slow": 0,
+  "silentS": 0,
+  "durationS": 180,
+  "elapsedS": 186,
+  "steadyWindowS": 162.1,
+  "tick": {
+    "island": {
+      "lagP99EndMs": 0,
+      "lagP99MaxMs": 1879,
+      "timeP99EndMs": 39.6,
+      "timeP99MaxMs": 50.3
+    },
+    "soccer": {
+      "lagP99EndMs": 17.8,
+      "lagP99MaxMs": 21,
+      "timeP99EndMs": 3.8,
+      "timeP99MaxMs": 6.6
+    },
+    "survival": {
+      "lagP99EndMs": 17.8,
+      "lagP99MaxMs": 21,
+      "timeP99EndMs": 4.7,
+      "timeP99MaxMs": 6.8
+    },
+    "kart": {
+      "lagP99EndMs": 16.2,
+      "lagP99MaxMs": 17.8,
+      "timeP99EndMs": 4.7,
+      "timeP99MaxMs": 7.1
+    }
+  },
+  "allTicks": {
+    "island": {
+      "count": 2057,
+      "lagMaxMs": 0,
+      "timeMeanMs": 12.47,
+      "timeMaxMs": 77.6
+    },
+    "soccer": {
+      "count": 3378,
+      "lagMaxMs": 38.2,
+      "timeMeanMs": 0.68,
+      "timeMaxMs": 22.1
+    },
+    "survival": {
+      "count": 3382,
+      "lagMaxMs": 39.6,
+      "timeMeanMs": 0.72,
+      "timeMaxMs": 14.7
+    },
+    "kart": {
+      "count": 1883,
+      "lagMaxMs": 24,
+      "timeMeanMs": 1.29,
+      "timeMaxMs": 1263
+    },
+    "duckboat": {
+      "count": 3404,
+      "lagMaxMs": 40.5,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 3.6
+    },
+    "racing": {
+      "count": 3407,
+      "lagMaxMs": 40.6,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 1.5
+    },
+    "coop": {
+      "count": 2064,
+      "lagMaxMs": 0,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 3.4
+    },
+    "poker": {
+      "count": 204,
+      "lagMaxMs": 14.8,
+      "timeMeanMs": 0.06,
+      "timeMaxMs": 1
+    },
+    "roulette": {
+      "count": 202,
+      "lagMaxMs": 15.9,
+      "timeMeanMs": 14.99,
+      "timeMaxMs": 112.9
+    }
+  },
+  "server": {
+    "islandSentKBps": 850.3,
+    "islandSentMsgsPerSec": 2115.8,
+    "cpuAvgPct": 8.7,
+    "cpuMaxPct": 12.2,
+    "systemCpuAvgPct": 77.2,
+    "heapMaxMB": 164,
+    "liveDataAfterGcMB": 99,
+    "gcPauseCount": 229,
+    "gcPauseMaxMs": 31,
+    "wsOpenIslandMax": 200,
+    "serverClosed": {},
+    "sendLimit": 0,
+    "sendFailed": 46,
+    "resumed": 0
+  },
+  "clients": {
+    "wsOpened": 200,
+    "wsFailed": 0,
+    "signupFail": 0,
+    "closedByServer": 0,
+    "closeCodes": {},
+    "reconnects": 0,
+    "byeReasons": {},
+    "recvKBPerClientPerSec": 4.29,
+    "byProto": {
+      "v2": {
+        "bots": 200,
+        "recvKBPerClientPerSec": 4.29,
+        "binaryFrames": 353522,
+        "welcomeV2": 200
+      }
+    },
+    "statePerBotPerSecAvg": 10,
+    "statePerBotPerSecMin": 9.73,
+    "rosterPerBotPerMin": 11.62,
+    "leaveSeen": 0,
+    "leaveUniqueIds": 0,
+    "joinSeenAfterStart": 0,
+    "slow": {
+      "opened": 0,
+      "closed": 0,
+      "failed": 0
+    },
+    "rooms": {
+      "created": 36,
+      "failed": 0,
+      "failures": {},
+      "started": 35,
+      "finished": 26,
+      "bytes": 109042568,
+      "msgs": 59784,
+      "denied": 0
+    }
+  },
+  "api": {
+    "POST /auth/signup": {
+      "n": 220,
+      "fail": 0,
+      "p50": 264.5,
+      "p95": 666.1,
+      "p99": 963.4,
+      "max": 1395.5
+    },
+    "POST /auth/login": {
+      "n": 220,
+      "fail": 0,
+      "p50": 316.1,
+      "p95": 567.4,
+      "p99": 758.6,
+      "max": 763.2
+    },
+    "GET /auth/csrf": {
+      "n": 20,
+      "fail": 0,
+      "p50": 145,
+      "p95": 162.6,
+      "p99": 162.6,
+      "max": 162.6
+    },
+    "POST /survival/rooms": {
+      "n": 22,
+      "fail": 0,
+      "p50": 89.2,
+      "p95": 149,
+      "p99": 200,
+      "max": 200
+    },
+    "POST /soccer/rooms": {
+      "n": 8,
+      "fail": 0,
+      "p50": 130.9,
+      "p95": 144.2,
+      "p99": 144.2,
+      "max": 144.2
+    },
+    "POST /kart-rooms": {
+      "n": 6,
+      "fail": 0,
+      "p50": 132.3,
+      "p95": 138.9,
+      "p99": 138.9,
+      "max": 138.9
+    },
+    "POST /survival/rooms/{id}/join": {
+      "n": 22,
+      "fail": 0,
+      "p50": 79.4,
+      "p95": 141.6,
+      "p99": 156.4,
+      "max": 156.4
+    },
+    "POST /soccer/rooms/{id}/join": {
+      "n": 8,
+      "fail": 0,
+      "p50": 107.8,
+      "p95": 184.8,
+      "p99": 184.8,
+      "max": 184.8
+    },
+    "POST /kart-rooms/{id}/join": {
+      "n": 6,
+      "fail": 0,
+      "p50": 82.7,
+      "p95": 133.7,
+      "p99": 133.7,
+      "max": 133.7
+    },
+    "POST /survival/rooms/{id}/leave": {
+      "n": 44,
+      "fail": 0,
+      "p50": 66.4,
+      "p95": 185.7,
+      "p99": 798.9,
+      "max": 798.9
+    },
+    "POST /soccer/rooms/{id}/leave": {
+      "n": 16,
+      "fail": 0,
+      "p50": 132.9,
+      "p95": 204,
+      "p99": 204,
+      "max": 204
+    },
+    "POST /kart-rooms/{id}/leave": {
+      "n": 12,
+      "fail": 0,
+      "p50": 76.9,
+      "p95": 119.2,
+      "p99": 119.2,
+      "max": 119.2
+    },
+    "(전체)": {
+      "n": 604,
+      "fail": 0,
+      "p50": 261.1,
+      "p95": 567.4,
+      "p99": 951.5,
+      "max": 1395.5
+    }
+  },
+  "windows": "31개 (파일에)",
+  "samples": "31개 (파일에)"
+}
+
+| 판 | 시나리오 | 섬 인원 | 섬 tick 지연 p99 (ms) | 섬 tick 처리 p99 (ms) | 섬 송신 KB/s | 봇당 state/s (평균·최소) | 서버가 닫음 | 보내기 한도 넘음 | F: 본 leave · join | 게임방 tick 지연 p99 (ms) | CPU 평균·최대 % | heap 최대 · GC 뒤 MB |
+|---|---|---:|---:|---:|---:|---|---|---:|---|---|---|---|
+| S16-C-200-r10 | C | 200 +방 soccer4·survival3·kart3 | 1879 | 50.3 | 850.3 | 10 · 9.73 | 0 | 0 | - | soccer 21 · survival 21 · kart 17.8 | 8.7 · 12.2 | 164 · 99 |
