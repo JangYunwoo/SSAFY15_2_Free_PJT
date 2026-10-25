@@ -97,7 +97,8 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 도로 폭 통일 · 출입구 연결로 없앰(운전면허시험장만) · 갈림길·고리 합침 · 율곡로·소월로·올림픽로 · 강남 도심 · 4.19묘지·고려대·서울대 뺌
   //  · 튀어나온 도로 조각·세모 길·두 갈래 정리 · 잠실로·천호대로 돌림 · 성북 사거리 · 언주로
   //  · 도로 다듬기 2 (양화대교 북단 네 갈래 · 의주로 · 가산 오각형 · 안양천로 · 석촌호수로 · 뚝섬한강공원 넓힘)
-  assert.equal(planHash(map.transport), '535484ac');
+  //  · 홍대 거리 한 줄 (코인노래방·인형뽑기·헤어살롱 옮김 · 홍대 놀이터 · 인형뽑기 옆 잇는 길 뺌)
+  assert.equal(planHash(map.transport), 'deb9159b');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {

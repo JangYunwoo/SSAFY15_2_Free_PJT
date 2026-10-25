@@ -6,6 +6,8 @@ import { LANDMARKS, GU, T, SEOKCHON_LAKES, SEOKCHON_WALK, SEOKCHON_ISLAND, seokc
 import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
 import { buildRoseGarden, buildRoseTunnel } from './roseGarden.js';
+import { buildChangpowonGarden } from './changpowonScene.js';
+import { buildHongdaePlayground } from './hongdaePlayground.js';
 import { giraffeGeometry } from './animalModels.js';
 import { hallOfFame } from './racingTitles.js';
 import { signTexture, stripeTexture, plankTexture, roofTexture, waterTexture } from './textures.js';
@@ -713,6 +715,8 @@ const B = {
     mini('parade', '지구촌 축제 퍼레이드', 0, 0.8, 0, 1.5, 1.6);
     sign('이태원', '이태원 (용산구)', ['세계 여러 나라 음식점과 사람들이 모이는 이태원이에요.\n해마다 지구촌 축제가 열려요!'], 2.4, 0.9);
   },
+  // ── 마포구: 홍대 놀이터 (홍대 거리 동쪽 끝) ──
+  hongdaePark(ctx) { buildHongdaePlayground(ctx); },
   // ── 마포구: 홍대 코인노래방 (리듬게임) ──
   karaoke({ M, col, sign, marker, mini, add }) {
     // 2층 코인노래방: 짙은 보라 몸체 · 1층 유리 가게 앞(네온 테두리) · 2층 방 창문(분홍·하늘 네온 띠) · 옥상 세로 간판 · 마이크 조형 · 입구 계단·차양
@@ -847,14 +851,10 @@ const B = {
     buildRoseTunnel(ctx.world, ctx.map.roseTunnel); // 중랑천 동쪽 동부간선도로를 따라 + 서쪽 출입구로 T자 (roseTunnelPlan.js)
     ctx.sign('중랑장미공원', '중랑장미공원 (중랑구)', ['중랑천 따라 장미 터널이 5km나 이어지는 중랑장미공원이에요.\n5월이면 장미 축제가 열려요.', '가운데 분수에서 사방으로 돌길이 뻗어 있어요.\n벤치에 앉아 장미 향기를 맡아 보세요!'], -9, 0);
   },
-  changpowon({ M, col, sign, tree }) {
-    M.box(4.6, 0.04, 3.0, '#4fa8e0', 0, 0.02, -0.4); // 습지 연못
-    for (let i = 0; i < 28; i++) M.box(0.14, 0.32, 0.14, i % 3 ? '#7a54c8' : '#9b7be0', -2.1 + ((i * 7) % 21) * 0.2, 0.16, -1.7 + ((i * 11) % 13) * 0.2);
-    for (let i = 0; i < 28; i++) M.box(0.08, 0.3, 0.08, '#4f9a35', -2.0 + ((i * 5) % 21) * 0.2, 0.15, -1.6 + ((i * 3) % 13) * 0.2);
-    M.box(0.9, 0.12, 3.2, '#b5763b', 0, 0.12, -0.4); // 나무 데크
-    col(-2.35, -0.45, -1.95, 1.15); col(0.45, 2.35, -1.95, 1.15);
-    for (const [x, z] of [[-3, 2], [3, 2], [-3, -2.4], [3, -2.4]]) tree(x, z, 'round');
-    sign('창포원', '서울창포원 (도봉구)', ['보랏빛 붓꽃(창포)이 가득한 서울창포원이에요.\n도봉산이 바로 뒤에 있어요.'], 1.4, 2.4);
+  // 서울창포원: 부지 + 남서쪽 빈 잔디까지 정원 (changpowonGarden.js 칸 · changpowonScene.js 모양) · 큰 연못과 나무 아치 다리 · 보라 창포꽃
+  changpowon(ctx) {
+    buildChangpowonGarden(ctx);
+    ctx.sign('창포원', '서울창포원 (도봉구)', ['보랏빛 붓꽃(창포)이 가득한 서울창포원이에요.\n도봉산이 바로 뒤에 있어요.'], 1.4, 2.4);
   },
   // ── 노원구: 화랑대 철도공원 ──
   hwarangdae({ M, col, sign }) {

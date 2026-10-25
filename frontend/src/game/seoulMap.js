@@ -10,6 +10,8 @@ import { LANDMARK_SITES, BUILDING_SCALE } from '../data/landmarkSites.js';
 import { paintFarmIsland } from './farmIsland.js';
 import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill } from './hanParks.js';
 import { paintDowntown } from './gangnamCity.js';
+import { paintIndustrial } from './gasanIndustrial.js';
+import { paintChangpowon } from './changpowonGarden.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
 import { roseTunnelPlan, onRoseTunnel } from './roseTunnelPlan.js';
 const ROSE_TUNNEL_CLEAR = 1.0; // 장미터널·둘레 돌길 둘레로 나무·길가 소품을 비우는 폭 (칸)
@@ -92,6 +94,7 @@ export const LANDMARKS = [
   { id: 'itaewon', gu: '용산구', x: 11.5, z: 21, hw: 2.6, hd: 1.7, zone: 1, ground: 'plaza', door: [0, -2] },     // 이태원 지구촌 축제 (퍼레이드)
   { id: 'karaoke', gu: '마포구', x: -34.5, z: 6.8, hw: 1.7, hd: 1.4, zone: 1, ground: 'plaza', door: [0, 1.6] },      // 홍대 코인노래방 (리듬게임)
   { id: 'clawshop', gu: '마포구', x: -31.2, z: 6.6, hw: 1.2, hd: 1.2, zone: 1, ground: 'plaza', door: [0, 1.4] },     // 홍대 인형뽑기 가게
+  { id: 'hongdaePark', gu: '마포구', x: -24.5, z: 13, hw: 3.5, hd: 3, zone: 1, ground: 'plaza', door: [0, 3.2] },   // 홍대 놀이터 (홍대 거리 동쪽 끝 · 그래피티 벽 · 놀이 타워 · hongdaePlayground.js)
   { id: 'license', gu: '노원구', x: 54, z: -77, hw: 4.6, hd: 3.4, zone: 1, ground: 'plaza', door: [0, 3.6] },          // 도봉운전면허시험장 (카트 레이싱)
   { id: 'worldcup', gu: '마포구', x: -46, z: -4, hw: 4.8, hd: 4, zone: 1, ground: 'plaza', door: [0, 4.3] },
   // 상점·내 집 (가게 안으로 들어갈 수 있음 — interior.js)
@@ -253,6 +256,8 @@ export class SeoulMap {
     if (roads) this.paintRoseTunnel(roads);
     this.streamFootbridges();
     if (roads) paintDowntown(this); // 강남 도심 블록 바닥 (gangnamCity.js · 도로를 깐 뒤)
+    if (roads) paintIndustrial(this); // 가산디지털단지 산업단지 바닥 (gasanIndustrial.js · 도로를 깐 뒤)
+    if (roads) paintChangpowon(this, LANDMARKS.find((l) => l.id === 'changpowon')); // 서울창포원 정원을 남서쪽 빈 잔디까지 (changpowonGarden.js · 도로를 깐 뒤)
     if (roads) this.dropStrayStreamBridges();
     if (roads) this.clearStrayApron();
     this.paintGangwonIsland();
@@ -827,6 +832,7 @@ export class SeoulMap {
         if (f.style === 'amphi') { if (d <= 2 || (Math.abs(u) <= 5 && d <= 6)) this.tile[k] = T.PLAZA; continue; } // 반원 계단 광장 + 물가 광장
         if (f.style === 'ttukseom') { if (d >= 2 && Math.hypot(u, (x - f.cx) * f.nx + (z - f.cz) * f.nz - f.nIn * 0.45) <= 3.6) this.tile[k] = T.PLAZA; continue; } // 음악분수 둥근 광장 (분수 자리는 hanParkScene 과 같게)
         if (f.style === 'poplar') { if (this.tile[k] === T.PATH) this.tile[k] = T.GRASS; continue; } // 탁 트인 잔디밭 (자전거길·산책로 포장 없음)
+        if (f.style === 'willow') { if (this.tile[k] === T.PATH || this.tile[k] === T.SAND) this.tile[k] = T.GRASS; continue; } // 바닥은 다 잔디 (물가 돌 강둑 · 연회색 산책로는 hanParkScene 이 그림)
         if (f.style === 'pool') { if (d >= 3 && d <= f.D - 1 && Math.abs(u) <= 6) this.tile[k] = T.PLAZA; continue; } // 야외 수영장 마당
         // 잔디밭 사이 굽은 산책로 (자전거길과 나란히 물결치며 · 10칸마다 자전거길로 이어지는 샛길)
         const mid = 2.5 + (f.D - 3) * 0.5 + 1.2 * Math.sin(u * 0.33);

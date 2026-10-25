@@ -503,6 +503,8 @@ export function buildBridges(world, map) {
   // 차도용 작은 다리 (지천을 건너는 차도): 그린 차도 곡선을 따라 (roadBridges.js · world.js 가 같은 상판 위에 차도 겉면을 그림)
   //  상판 = 차도 폭 + 양옆 DECK_PAD 벽돌 판 · 양쪽 가장자리가 물 위인 구간에 벽돌 난간 + 크림색 갓돌 (끊김 없이 한 줄) · 난간 양 끝은 벽돌 기둥 + 갓돌
   //  예전엔 칸마다 네모 판·난간이라 곡선 차도와 어긋나 끊기고 차도 위로 튀어나왔음
+  //  끝기둥은 다 모은 뒤 POST_MERGE 안에 겹친 것은 하나만 (한 다리를 두 도로가 나눠 건너는 곳: 갈림목이 다리 위 · 두 토막 끝기둥이 나란히 겹쳐 튀어나왔음)
+  const POST_MERGE = 1.1, posts = [];
   for (const rb of world.roadBridges?.bridges || []) {
     const { pts, hw } = rb, seg = (i) => { const p = pts[i], q = pts[i + 1]; return { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, len: Math.hypot(q.x - p.x, q.z - p.z), ry: Math.atan2(q.x - p.x, q.z - p.z), nx: (p.nx + q.nx) / 2, nz: (p.nz + q.nz) / 2 }; };
     for (let i = rb.deck[0]; i < rb.deck[1]; i++) { const g = seg(i); small.box((hw + DECK_PAD) * 2, 0.32, g.len + 0.03, BRICK_DK, g.x, -0.175, g.z, g.ry); }
@@ -516,10 +518,13 @@ export function buildBridges(world, map) {
       }
       for (const i of [sd[0], sd[1]]) {
         const p = pts[i], x = p.x + p.nx * off, z = p.z + p.nz * off, ry = Math.atan2(p.nz, -p.nx); // 차도 진행 방향
-        small.box(0.3, 0.58, 0.3, BRICK_DK, x, 0.29, z, ry);
-        small.box(0.36, 0.08, 0.36, STONE, x, 0.62, z, ry);
+        if (!posts.some((q) => Math.hypot(q.x - x, q.z - z) < POST_MERGE)) posts.push({ x, z, ry });
       }
     });
+  }
+  for (const { x, z, ry } of posts) {
+    small.box(0.3, 0.58, 0.3, BRICK_DK, x, 0.29, z, ry);
+    small.box(0.36, 0.08, 0.36, STONE, x, 0.62, z, ry);
   }
   // 보행 다리 (지천·노들섬): 칸 묶음마다 강둑 → 강둑 곧은 나무 다리 하나 (footBridges.js · 걷는 띠와 같은 모양)
   //  판자는 건너는 방향에 수직 · 양옆 받침 보 + 난간(손잡이·가운데 가로대·0.5칸마다 기둥) · 양 끝은 굵은 끝기둥 + 머리와 둑에 걸친 돌 받침

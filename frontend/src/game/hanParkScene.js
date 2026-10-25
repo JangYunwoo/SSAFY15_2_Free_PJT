@@ -60,7 +60,7 @@ function buildPark(world, m, f, M) {
 }
 
 // 벤치: 두 사람이 나란히 앉는 크기 (앉는 판 높이 0.45 · 폭 BENCH_W · 등받이 · 팔걸이) · 가까이 가서 E 로 앉음 (props.benchSpot)
-function bench(M, x, z, ry, world) {
+export function bench(M, x, z, ry, world) {
   const c = Math.cos(ry), s = Math.sin(ry), off = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c], W = BENCH_W, E = W / 2 - 0.07;
   for (const lz of [-0.12, 0.06, 0.24]) { const [bx, bz] = off(0, lz); M.box(W, 0.07, 0.16, WOOD, bx, 0.45, bz, ry); } // 앉는 판 세 줄
   for (const y of [0.68, 0.88]) { const [bx, bz] = off(0, -0.26); M.box(W, 0.14, 0.06, WOOD, bx, y, bz, ry); } // 등받이 두 줄
@@ -135,18 +135,42 @@ const STYLES = {
     void world;
   },
   // 양화: 물가 돌 강둑 (납작한 회색 돌) + 강둑 따라 버드나무 (늘어진 가지)
-  willow({ f, M, tiles, r, deco }) {
-    for (const t of tiles.filter((q) => q.d === 1)) for (let i = 0; i < 3; i++) {
-      const x = t.x + (r() - 0.5) * 0.8 + f.nx * 0.2, z = t.z + (r() - 0.5) * 0.8 + f.nz * 0.2, s = 0.18 + r() * 0.16;
-      M.sphere(s, ['#a7a39b', '#8f8b84', '#bcb7ae'][i], x, s * 0.35, z, 1.2, 0.6, 1);
+  // 양화: 바닥은 잔디 · 물가를 따라 크고 작은 돌을 쌓은 돌 강둑 · 바로 안쪽에 강을 따라 이어지는 연회색 산책로 (매끈한 띠)
+  //  크고 작은 나무(버드나무 · 둥근 나무)를 자연스럽게 섞어 심음 · 벤치·보도블록 없음 (seoulMap 이 길 칸을 잔디로)
+  willow({ world, m, f, M, tiles, r, deco }) {
+    // 돌 강둑: 물가 칸마다 물 쪽 가장자리에 둥근 다면체 돌 여럿 (물에 반쯤 잠긴 큰 돌 + 위에 작은 돌)
+    const rock = new THREE.DodecahedronGeometry(1, 0), ROCK = ['#a7a39b', '#8f8b84', '#bcb7ae', '#9b978f'];
+    const wet = (x, z) => { const k = m.i(...m.t(x, z)); return m.tile[k] === T.WATER; };
+    for (const t of tiles.filter((q) => q.d === 1)) for (let i = 0; i < 6; i++) {
+      const a = (r() - 0.5) * 0.95, x = t.x + f.ux * a + f.nx * (0.25 + r() * 0.35), z = t.z + f.uz * a + f.nz * (0.25 + r() * 0.35), s = i < 3 ? 0.24 + r() * 0.14 : 0.12 + r() * 0.08;
+      M.geom(rock, ROCK[(i + (t.k & 3)) % 4], x, i < 3 ? s * 0.1 - 0.12 : s * 0.55, z, r() * 6, s * 1.25, s * 0.8, s, r() * 0.5, r() * 0.5);
     }
-    const spots = tiles.filter((q) => q.d === 3 && q.t === T.GRASS).sort((a, b) => a.u - b.u);
-    let last = -99;
+    // 돌 강둑이 물 쪽 끝까지 이어지게 물가 바로 밖 물 위에도 반쯤 잠긴 돌 한 줄
+    for (const t of tiles.filter((q) => q.d === 1)) { const x = t.x + f.nx * 0.85, z = t.z + f.nz * 0.85; if (wet(x, z)) { const s = 0.26 + r() * 0.1; M.geom(rock, ROCK[t.k % 4], x, -0.3, z, r() * 6, s * 1.3, s * 0.8, s); } }
+    // 연회색 산책로: 물가 둘째 칸(d=2) 가운데를 u 순서로 이은 선을 부드럽게 · 폭 1칸 띠 (가장자리 연석 살짝 진하게)
+    const band = tiles.filter((q) => q.d === 2), line = [];
+    for (let u = f.u0; u <= f.u1; u += 0.5) {
+      const near = band.filter((q) => Math.abs(q.u - u) < 0.75);
+      if (!near.length) continue;
+      line.push([near.reduce((a, q) => a + q.x, 0) / near.length, near.reduce((a, q) => a + q.z, 0) / near.length]);
+    }
+    const sm = line.map((_, i) => { const w = line.slice(Math.max(0, i - 2), i + 3); return [w.reduce((a, p) => a + p[0], 0) / w.length, w.reduce((a, p) => a + p[1], 0) / w.length]; });
+    for (let i = 0; i < sm.length - 1; i++) {
+      const [ax, az] = sm[i], [bx, bz] = sm[i + 1], len = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az);
+      if (len < 0.05 || len > 2) continue;
+      M.box(1.0, 0.035, len + 0.06, '#d9dbd8', (ax + bx) / 2, 0.018, (az + bz) / 2, ry);
+      for (const sg of [-1, 1]) M.box(0.07, 0.045, len + 0.06, '#bfc3c0', (ax + bx) / 2 + Math.cos(ry) * sg * 0.52, 0.022, (az + bz) / 2 - Math.sin(ry) * sg * 0.52, ry);
+    }
+    const onWalk = (x, z, d) => sm.some(([px, pz]) => Math.hypot(px - x, pz - z) < d);
+    // 나무: 산책로 안쪽 잔디에 크고 작은 버드나무·둥근 나무를 엇갈려 (간격 1.8칸 안팎 · 강변도로 쪽 끝 칸은 비움)
+    const spots = tiles.filter((q) => q.d >= 3 && q.d <= f.D - 1 && q.t === T.GRASS).sort((a, b) => a.u - b.u || a.d - b.d), placed = [];
     for (const t of spots) {
-      if (t.u - last < 3.2) continue;
-      last = t.u;
-      willowTree(M, t.x, t.z, 0.9 + r() * 0.3, r);
-      deco(t.x, t.z, 0.3);
+      const x = t.x + (r() - 0.5) * 0.6, z = t.z + (r() - 0.5) * 0.6;
+      if (r() < 0.35 || onWalk(x, z, 1.1) || placed.some(([px, pz]) => Math.hypot(px - x, pz - z) < 1.8 + r() * 0.6)) continue;
+      placed.push([x, z]);
+      if (r() < 0.5) willowTree(M, x, z, 0.75 + r() * 0.5, r);
+      else world.treeList.push({ x, z, kind: 'round', s: 0.6 + r() * 0.45, ry: r() * 3 });
+      deco(x, z, 0.3);
     }
   },
   // 강서: 억새·갈대 들판 (잔디 칸마다 키 큰 풀 무더기) + 굽은 산책로 위 나무 데크
