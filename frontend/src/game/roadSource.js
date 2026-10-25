@@ -16,7 +16,7 @@ import { PORTAL_H, RAMP_SAMPLES } from './railPlan.js';
 import { deadEnds, terminiOf, nearOnLine, HAIRPIN_DEG, SHORT_FOUR, wavy, linkTurns, junctionClusters, endGroups, hairpins, shortFourLane } from './roadQuality.js';
 import { simplify, rasterizeRoad, segDist } from './roadData.js';
 import { RESIDENCE_LANES, RESIDENCES, residenceLotBounds } from '../data/residences.js';
-import { inRoadCut, STREAM_ROAD_CROSSINGS, FIXED_ROADS, LATE_CUTS, LATE_CLIPS } from '../data/roadCuts.js';
+import { inRoadCut, STREAM_ROAD_CROSSINGS, FIXED_ROADS, LATE_CUTS, LATE_CLIPS, LATE_MERGES } from '../data/roadCuts.js';
 import { ROSE_TUNNEL } from '../data/roseTunnel.js';
 
 // 원본이 바뀌었는지 알아보는 지문 (FNV-1a, 원본 JSON 문자열)
@@ -530,6 +530,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   }
   if (!trunkOnly) for (let i = roads.length - 1; i >= 0; i--) if (lateCut(roads[i])) roads.splice(i, 1); // 다 만든 뒤 빼는 길 (src/data/roadCuts.js)
   if (!trunkOnly) lateClip(roads); // 다 만든 뒤 길 일부만 잘라 냄 (src/data/roadCuts.js LATE_CLIPS)
+  if (!trunkOnly) lateMerge(roads); // 다 만든 뒤 갈림목을 합침 (src/data/roadCuts.js LATE_MERGES)
   if (!trunkOnly) mergeWedges(roads, report);
   if (!trunkOnly) trimStationStubs(roads, map.transport?.stationAnchors || [], report);
   // 자르고 꺾은 뒤의 끝점으로 번호·이음 이름을 다시
@@ -599,7 +600,6 @@ function mergeWedges(roads, report) {
             A.points = [...A.points.slice(0, m.i + 1), q];
             roads.push(a2);
           }
-          if (process.env.DBG) console.log('WEDGE', B.name, first, JSON.stringify(e), '->', JSON.stringify(q), 'A', A.name); merged++; did = true; break search;
         }
       }
     }
@@ -1207,6 +1207,15 @@ function lateClip(roads) {
       best.rv.points.splice(best.n.i + 1, 0, q);
       if (last) pc.points.push(q); else pc.points.unshift(q);
     }
+  }
+}
+
+// 다 만든 뒤 갈림목 합치기 (LATE_MERGES): from 자리 점을 to 로 옮기고(있으면) drop 꼭짓점은 지움 · 겹친 점은 하나로 · 두 점이 안 남는 길은 뺌
+function lateMerge(roads) {
+  const at = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.05;
+  for (const { from, to, drop = [] } of LATE_MERGES) for (let i = roads.length - 1; i >= 0; i--) {
+    const pts = roads[i].points.filter((p) => !drop.some((d) => at(p, d))).map((p) => (from && at(p, from) ? to.slice() : p)).filter((p, j, a) => !j || !at(p, a[j - 1]));
+    if (pts.length < 2) roads.splice(i, 1); else roads[i].points = pts;
   }
 }
 

@@ -1106,7 +1106,7 @@ const B = {
     sign('롯데월드', '롯데월드 (송파구)', ['123층, 555m! 우리나라에서 가장 높은 롯데월드타워예요.\n(이 섬에서도 제일 높아요)', '유리 돔 아래는 실내 놀이공원 롯데월드 어드벤처!\n남쪽 석촌호수엔 매직아일랜드 성이 떠 있어요.'], 0, 3.6);
   },
   //  석촌호수 (부지 18×15칸 · 배율 1.0 = 칸): 물·둘레 산책로 칸은 seoulMap.paintSeokchon · 서호 매직아일랜드(성·자이로드롭) + 나무다리 · 동호 러버덕 · 산책로 밖 벚나무
-  seokchon({ M, col, colC, sign, tree, add, l }) {
+  seokchon({ M, col, colC, sign, tree, add, l, map }) {
     const [ix, iz] = SEOKCHON_ISLAND;
     const CM = new Merger(); magicCastle({ M: CM }); const castle = CM.build(VC); castle.scale.setScalar(1.6); castle.position.set(ix, 0, iz - 0.4); add(castle);
     col(ix - 0.9, ix + 0.9, iz - 3.4, iz + 2.6);
@@ -1117,13 +1117,13 @@ const B = {
     for (const sx of [-1, 1]) { M.box(0.07, 0.4, z0 - z1, '#8a5f38', ix + sx * 0.5, 0.55, (z0 + z1) / 2); for (let z = z1; z <= z0; z += 0.8) M.box(0.1, 0.5, 0.1, '#8a5f38', ix + sx * 0.5, 0.45, z); }
     for (const sx of [-1, 1]) col(ix + sx * 0.5 - 0.05, ix + sx * 0.5 + 0.05, z1, z0);
     rubberDuck(M, SEOKCHON_LAKES[1].x, SEOKCHON_LAKES[1].z + 0.3, 1.5);
-    // 산책로 밖 벚나무 (호수 둘레를 따라 · 가운데 남북 산책로와 출입구 앞은 비움) · 산책로 안쪽 가장자리 벤치
-    for (let a = 0; a < Math.PI * 2; a += 0.3) for (const e of SEOKCHON_LAKES) {
-      const k = SEOKCHON_WALK - 0.08, x = e.x + Math.cos(a) * e.rx * k, z = e.z + Math.sin(a) * e.rz * k; // 산책로 바깥 가장자리 (벚꽃길)
-      if (Math.abs(x) > l.hw - 0.4 || Math.abs(z) > l.hd - 0.4 || Math.abs(x) < 1.8 || seokchonLake(x, z) < k - 0.02) continue;
-      tree(x, z, 'maple', 0.7);
+    // 산책로 밖 벚꽃길: 산책로 바깥부터 부지 둘레 잔디(부지 밖 1~1.5칸)까지 벚나무를 촘촘히 (엇갈린 줄 · 가운데 남북 산책로와 출입구 앞은 비움) · 산책로 안쪽 가장자리 벤치
+    //  부지 밖은 잔디 칸만 (차도 옆은 world 가 다시 거름)
+    const grassOut = (x, z) => (Math.abs(x) < l.hw && Math.abs(z) < l.hd) || map.tileAt(l.x + x, l.z + z) === T.GRASS;
+    for (let z = -l.hd - 0.6, row = 0; z <= l.hd + 0.6; z += 1.05, row++) for (let x = -l.hw - 1.1 + (row % 2) * 0.55; x <= l.hw + 1.1; x += 1.1) {
+      if (Math.abs(x) < 1.7 || seokchonLake(x, z) < SEOKCHON_WALK + 0.05 || !grassOut(x, z)) continue;
+      tree(x, z, 'maple', 0.62 + ((row * 7 + Math.round(x * 3)) % 3) * 0.06);
     }
-    for (const [x, z] of [[-l.hw + 0.7, -l.hd + 0.7], [l.hw - 0.7, -l.hd + 0.7], [-l.hw + 0.7, l.hd - 0.7], [l.hw - 0.7, l.hd - 0.7]]) tree(x, z, 'round', 0.9);
     for (const e of SEOKCHON_LAKES) for (const a of [0.5, 2.6, 3.7, 5.6]) {
       const x = e.x + Math.cos(a) * e.rx * 1.1, z = e.z + Math.sin(a) * e.rz * 1.1, ry = Math.atan2(Math.cos(a) * e.rz, Math.sin(a) * e.rx);
       M.box(0.9, 0.08, 0.3, '#a0703a', x, 0.36, z, ry); M.box(0.9, 0.3, 0.06, '#8a5f38', x - Math.sin(ry) * 0.15, 0.55, z - Math.cos(ry) * 0.15, ry);
