@@ -1,4 +1,17 @@
 /* 낚시 */
+.sea-fishing-hud { position: fixed; left: 50%; bottom: 11%; transform: translateX(-50%); z-index: 21; width: min(480px, 88vw); text-align: center; pointer-events: none; }
+.sea-fishing-hud[hidden], .sea-fishing-meter[hidden] { display: none; }
+.sea-fishing-message { display: inline-block; max-width: 100%; padding: 9px 15px; background: var(--panel); border: var(--edge); border-radius: var(--r-md); box-shadow: var(--shadow-md); font-weight: var(--weight); }
+.sea-fishing-meter { width: 220px; height: 14px; margin: 8px auto 0; background: #6b3a1a; border: var(--edge); border-radius: 999px; overflow: hidden; }
+.sea-fishing-meter i { display: block; height: 100%; background: linear-gradient(90deg, #7fd14f, #ffd23f 70%, #e8413a); }
+.sea-fishing-reel { display: flex; justify-content: center; gap: 8px; height: 150px; margin: 10px auto 0; }
+.sea-fishing-reel[hidden] { display: none; }
+.sea-fishing-track, .sea-fishing-progress { position: relative; height: 100%; border: var(--edge); border-radius: var(--r-sm); background: #3d7fb8; }
+.sea-fishing-track { width: 46px; }
+.sea-fishing-bar { position: absolute; left: 2px; right: 2px; height: 30%; box-sizing: border-box; background: rgba(127, 209, 79, .75); border: 2px solid #4f9a35; border-radius: var(--r-sm); }
+.sea-fishing-fish { position: absolute; left: 7px; font-size: 23px; line-height: 1; transform: translateY(50%); }
+.sea-fishing-progress { width: 14px; background: #6b3a1a; overflow: hidden; }
+.sea-fishing-progress i { position: absolute; inset: auto 0 0; background: #7fd14f; }
 .fish-msg { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); background: var(--panel); border: var(--edge); padding: 8px 16px; font-weight: var(--weight); font-size: 16px; box-shadow: var(--shadow-md); white-space: nowrap; }
 .fish-msg.bad { color: #b0302a; }
 .fish-msg.bite { font-size: 26px; color: #e05a1a; animation: shake .3s ease-out infinite; }
