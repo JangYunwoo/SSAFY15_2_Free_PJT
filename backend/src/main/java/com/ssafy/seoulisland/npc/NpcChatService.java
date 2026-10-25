@@ -850,7 +850,9 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         } else {
             stage.announce(msg);
         }
-        return new ChatReply(npcCode, said.speech(), said.emotion(), intent.intent(), intent.place(), intent.buttons(), intent.bye(), null);
+        // 주민이 먼저 부탁 · 같이 가기를 제안했으면 고르기 두 버튼 (1025 #8, 쉬는 모드 대답은 rest() 가 버튼을 비운다)
+        return new ChatReply(npcCode, said.speech(), said.emotion(), intent.intent(), intent.place(), NpcIntent.offer(intent, said.speech()),
+                intent.bye(), null);
     }
 
     /**

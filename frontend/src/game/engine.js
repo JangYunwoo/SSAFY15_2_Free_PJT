@@ -51,7 +51,7 @@ import { interactionProximity } from './interactionZone.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
-import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRow, npcHint, statusStale, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED, npcRequestChip, requestHint, requestToast, AI_NOTICE, firstAiNotice } from './llmNpc.js';
+import { buildLlmNpcs, adoptHostResident, NpcTalk, LLM_NPCS, EMOTION_ICON, npcRow, npcHint, statusStale, NPC_PLACES, NPC_GAMES, NPC_WALK_SPEED, npcRequestChip, requestHint, requestToast, AI_NOTICE, firstAiNotice, hasOffer, pressOffer } from './llmNpc.js';
 import { HOST_CHOICES, HOST_KEYS, choiceKey } from './npcResidents.js';
 import { NpcLife, lifeSpot } from './npcLife.js';
 import { NOTEBOOK_KEY } from './npcNotebook.js';
@@ -877,6 +877,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       talk: !!dialog.talk && (last || dialog.thinking), thinking: !!dialog.thinking, heard: dialog.heard || '',
       listening: !!dialog.listening, mic: !!dialog.talk && micSupported() && save.member && save.authenticated, voice: voiceOn(),
       npcMode: dialog.talk?.mode || null, ai: !!dialog.talk,
+      // 주민 제안 고르기 두 버튼이 떠 있으면 입력칸을 흐리게 (1025 #8)
+      offer: !!dialog.talk && last && !dialog.thinking && dialog.talk.mode === 'talk' && hasOffer(dialog.buttons),
       // [🚩 신고] (설계 14-2 11단계): 서버가 준 주민 대답에만 · 한 대답에 한 번
       report: !!dialog.talk && last && !dialog.thinking && !!dialog.lastReply && !dialog.lastReply.reported && save.member && save.authenticated } });
   }
@@ -2657,7 +2659,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         d.buttons = null; d.expand = null;
         d.thinking = true; d.heard = b.label.replace(/^\P{L}+/u, ''); d.lines = ['…']; d.i = 0; d.shown = 1;
         d.revealTo = undefined; d.rate = undefined; d.quiet = false; npcSpeaker.stop(); pushDialog();
-        const r = await d.talk.request();
+        const r = await pressOffer(d.talk, b, islandClock()); // [수락하기] (close) 면 대답 뒤 대화창을 닫음 (1025 #8)
         if (!r) { d.thinking = false; pushDialog(); return; }
         d.talk.stale = true;
         if (Number.isFinite(r.coinBalance)) save.setCoins(r.coinBalance);
@@ -2670,7 +2672,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       d.buttons = null; d.expand = null;
       d.thinking = true; d.heard = b.action === 'promise' ? `${b.label} 같이 가기로 약속하자` : b.action === 'play' && !b.label.includes('같이') ? `같이 ${b.label} 하자` : b.label.replace(/^\P{L}+/u, '').replace(/ ▸$/, ''); d.lines = ['…']; d.i = 0; d.shown = 1;
       d.revealTo = undefined; d.rate = undefined; d.quiet = false; npcSpeaker.stop(); pushDialog();
-      const r = b.action === 'promise' ? await d.talk.promise(b.place) : await d.talk.act(b, islandClock());
+      // 주민 제안 고르기 버튼([같이 가기] · [다음에 하기], close)은 대답을 보여 준 뒤 대화창을 닫음 (1025 #8)
+      const r = b.action === 'promise' ? await d.talk.promise(b.place) : await pressOffer(d.talk, b, islandClock());
       if (!r) { d.thinking = false; pushDialog(); return; }
       d.talk.stale = true; // 버튼 상태가 바뀌었을 수 있음 (같이 다니는 중 · 약속 · 거절) → 다음 버튼 줄에서 다시 물음
       if (b.action === 'promise') { if (dialog === d) showNpcReply(d, r); return; }
