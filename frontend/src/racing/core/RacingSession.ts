@@ -27,6 +27,8 @@ import type { Stats } from '../stats';
 import { liveryFor } from '../vehicle/cars/F1Livery';
 import { seatDriver } from './seat';
 import { F1_MODEL_CREDIT, f1ModelReady, GltfF1Visual, loadF1Model } from '../vehicle/cars/GltfF1Visual';
+import { GltfGtVisual, gtModelCredit, loadGtModels } from '../vehicle/cars/GltfGtVisual';
+import { CAR_SPECS } from '../vehicle/catalog/specs';
 import { Vehicle } from '../vehicle/Vehicle';
 import { Environment } from '../world/Environment';
 import { RacingLine } from '../world/RacingLine';
@@ -332,7 +334,11 @@ export class RacingSession {
       (label) => this.hud.toast(`그래픽 자동 조절: ${label}`),
     );
 
-    const credits = [layout.attribution, f1ModelReady() && this.vehicles.some((v) => v.visual instanceof GltfF1Visual) ? F1_MODEL_CREDIT : ''];
+    const credits = [
+      layout.attribution,
+      f1ModelReady() && this.vehicles.some((v) => v.visual instanceof GltfF1Visual) ? F1_MODEL_CREDIT : '',
+      gtModelCredit(this.vehicles.flatMap((v) => (v.visual instanceof GltfGtVisual ? [v.visual.glb] : []))),
+    ];
     this.hud = new HUD(track.name, credits.filter(Boolean).join(' · '), root);
     this.minimap = new Minimap(track.getCenterline(), root);
     if (opts.items && this.race && !opts.net) {
@@ -381,6 +387,8 @@ export class RacingSession {
       entry.load(),
       PhysicsWorld.create(PHYSICS_DT),
       car.cls === 'formula' ? loadF1Model(assetBase()).catch((e) => console.warn('F1 model failed', e)) : null,
+      // 리그 GT4 · GT3: 같은 티어 차(상대 포함)의 차체 모델만 · 레이스에 들어올 때 받는다
+      car.spec.glb ? loadGtModels(assetBase(), CAR_SPECS.filter((s) => s.body === car.spec.body && s.glb).map((s) => s.glb!)) : null,
     ]);
     const track = new ProceduralTrack(physics, layout, { treesPerKm: 0, scenery: layout.scenery });
     const session = new RacingSession(container, physics, car, track, layout, opts, isTouchDevice());

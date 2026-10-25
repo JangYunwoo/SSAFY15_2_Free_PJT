@@ -34,8 +34,10 @@ export interface CarSpec {
   /** Length, width, height, wheelbase (m). */
   dims: [number, number, number, number];
   engine: EngineType;
-  /** League GT car shape (gt4 · gt3 bodies). */
+  /** League GT car shape (gt4 · gt3 bodies): the code-built fallback while `glb` loads (or if it fails). */
   look?: GtLook;
+  /** League GT car body model: public/racing/models/gt/<glb>.glb (open-source model, invented name · no logos). */
+  glb?: string;
   /** Body color, accent (wings, stripes). */
   color: number;
   accent?: number;
@@ -185,12 +187,14 @@ export const KARTS = [...tierCars('kart', '카트', 'kart', 'kart', 15, 165, 90,
 /**
  * GT4 · GT3: 차 모양 3가지 × 색 2가지. 이름은 실제 차(포르쉐 · BMW · 페라리 …)를 떠올리게 하는 가상 이름 — 로고 · 실제 차 이름 없음.
  * 티어 안에서는 모양 · 엔진 소리만 다르고 성능은 같다.
+ * 차체는 오픈소스 모델 GLB `<접두>-<key>` (public/racing/models/gt, 출처 public/racing/CREDITS.md):
+ *   gt4-strada · gt4-media · gt4-gran · gt3-corsa · gt3-centro · gt3-boxer. look 은 GLB 를 받기 전 · 못 받았을 때의 코드 모양.
  */
 const GT_COLOR_NAMES: Record<string, string> = { red: '레드', blue: '블루', yellow: '옐로', green: '그린', white: '화이트', silver: '실버', black: '블랙', orange: '오렌지' };
 type GtModel = [key: string, name: string, look: GtLook, engine: EngineType, colors: [suffix: string, color: number, accent: number][]];
 const gtCars = (prefix: string, body: 'gt4' | 'gt3', kw: number, kg: number, top: number, dims: [number, number, number, number], models: GtModel[]): CarSpec[] =>
   models.flatMap(([key, name, look, engine, colors]) => colors.map(([suffix, color, accent]): CarSpec => ({
-    id: `${prefix}-${key}-${suffix}`, brand: name, model: GT_COLOR_NAMES[suffix] ?? suffix, cls: 'gt', body, kw, kg, top, drive: 'RWD', dims, engine, look, color, accent,
+    id: `${prefix}-${key}-${suffix}`, brand: name, model: GT_COLOR_NAMES[suffix] ?? suffix, cls: 'gt', body, kw, kg, top, drive: 'RWD', dims, engine, look, glb: `${prefix}-${key}`, color, accent,
   })));
 export const GT4_CARS = gtCars('gt4', 'gt4', 320, 1480, 235, GT4_DIMS, [
   ['strada', '스트라다 GT4', 'front', 'i6', [['red', 0xd8312b, 0x1c1c1c], ['white', 0xeeeeee, 0x2766d6]]],

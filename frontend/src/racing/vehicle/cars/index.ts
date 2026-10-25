@@ -15,6 +15,7 @@ import { applyLook, type Livery } from './Livery';
 import { statMods, type Stats } from '../../stats';
 import { tierForBody } from '../../tiers';
 import { f1ModelReady, GltfF1Visual } from './GltfF1Visual';
+import { GltfGtVisual, gtModelReady } from './GltfGtVisual';
 
 /** Everything that makes one selectable car. Swap any part independently. */
 export interface CarDefinition extends CarInfo {
@@ -37,6 +38,8 @@ function visualFor(spec: CarSpec, physics: VehicleConfig, color?: number, driver
     return new FormulaCarVisual(physics, color ?? spec.color, accent ?? 0xf2f2f2, { scale, aeroscreen: spec.body === 'indy' }).optimize();
   }
   if (spec.body === 'kart') return new KartVisual(physics, spec, color ?? spec.color, accent, !seated).optimize();
+  // 리그 GT4 · GT3: 오픈소스 모델 차체 (아직 안 받았으면 아래 코드 모양)
+  if (spec.glb && gtModelReady(spec.glb)) return new GltfGtVisual(physics, spec, spec.glb, color ?? spec.color, accent).optimize();
   return new ParametricCarVisual(physics, spec, color ?? spec.color, accent).optimize();
 }
 
