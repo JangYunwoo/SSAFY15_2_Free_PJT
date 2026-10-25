@@ -150,7 +150,8 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 운전면허시험장 연습 코스 마당 · 창포원 정원 넓힘: 잔디 칸 1922 → 1903 · 길가 장식 1055 → 1082개
   // 난지·강서 한강공원 바닥 잔디 (보도블록·모래 → 잔디): 잔디 칸 1903 → 1909 · 길가 장식 1082 → 1055개
   // 서울식물원 정원 · 스타벅스 가든 DT 남쪽으로: 잔디 칸 1909 → 1905 · 길가 장식 1055 → 1048개
-  assert.equal(seeded, 1905);
+  // 석촌호수 불규칙한 둥근 호수: 잔디 칸 1905 → 1903 · 길가 장식 1048 → 1048개
+  assert.equal(seeded, 1903);
   assert.equal(props.length, 1048);
   assert.equal((h >>> 0).toString(16), 'efad8192');
 });

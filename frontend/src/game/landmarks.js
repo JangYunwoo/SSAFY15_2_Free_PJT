@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { basic, rbox, toonMat } from './toon.js';
 import { Merger, vcMat, lmat } from './city.js';
-import { LANDMARKS, GU, T, SEOKCHON_LAKES, SEOKCHON_WALK, SEOKCHON_ISLAND, seokchonLake } from './seoulMap.js';
+import { LANDMARKS, GU, T, SEOKCHON_LAKES, SEOKCHON_WALK, SEOKCHON_ISLAND, seokchonLake, seokchonLakePoint } from './seoulMap.js';
 import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
 import { buildRoseGarden, buildRoseTunnel } from './roseGarden.js';
@@ -1140,14 +1140,15 @@ const B = {
       tree(x, z, 'maple', 0.62 + ((row * 7 + Math.round(x * 3)) % 3) * 0.06);
     }
     for (const e of SEOKCHON_LAKES) for (const a of [0.5, 2.6, 3.7, 5.6]) {
-      const x = e.x + Math.cos(a) * e.rx * 1.1, z = e.z + Math.sin(a) * e.rz * 1.1, ry = Math.atan2(Math.cos(a) * e.rz, Math.sin(a) * e.rx);
+      const [x, z, nx, nz] = seokchonLakePoint(e, a, 1.07), ry = Math.atan2(-nx, -nz); // 물가 산책로 위 · 호수를 바라봄 (등받이는 바깥)
+      if (Math.abs(x) < 1.4 || Math.abs(x) > l.hw - 0.4 || Math.abs(z) > l.hd - 0.4) continue;
       M.box(0.9, 0.08, 0.3, '#a0703a', x, 0.36, z, ry); M.box(0.9, 0.3, 0.06, '#8a5f38', x - Math.sin(ry) * 0.15, 0.55, z - Math.cos(ry) * 0.15, ry);
       colC(x, z, 0.4);
     }
     // 산책로 가로등 (벤치 사이 · 호수 쪽 가장자리)
     for (const e of SEOKCHON_LAKES) for (const a of [1.57, 3.14, 4.71, 0]) {
-      const x = e.x + Math.cos(a) * e.rx * 1.05, z = e.z + Math.sin(a) * e.rz * 1.05;
-      if (Math.abs(x) < 1.2) continue;
+      const [x, z] = seokchonLakePoint(e, a, 1.04);
+      if (Math.abs(x) < 1.2 || Math.abs(x) > l.hw - 0.3 || Math.abs(z) > l.hd - 0.3) continue;
       M.cyl(0.05, 0.07, 1.7, '#3f4a52', x, 0.85, z, 6); M.box(0.22, 0.06, 0.22, '#3f4a52', x, 1.72, z); M.sphere(0.12, '#fff3cf', x, 1.84, z);
       colC(x, z, 0.15);
     }
