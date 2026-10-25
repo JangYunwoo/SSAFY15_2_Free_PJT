@@ -21,8 +21,15 @@
 //  측정 (봇 쪽): 받은 바이트 · 초당 state 수 (섬이 멈추면 줄어든다) · 서버가 끊은 소켓 · 본 leave / join 방송
 //
 //  로컬에서 잰 숫자는 로컬 숫자다. 부하 발생기와 서버가 같은 PC 에서 CPU 를 나눠 쓴다.
+//
+//  운영(EC2) 판 (1025 TODO 14번, docs/perf/EC2-부하테스트.md):
+//    --base https://… 면 wss 로 붙는다 (느린 봇도 TLS).
+//    --bot-prefix p  봇 아이디를 p + 역할 + 번호로 고정 (다시 돌리면 같은 계정 재사용 · 끝나고 한 번에 지우기). 먼저 로그인, 없을 때만 가입
+//    --login-per-min n  분당 로그인할 봇 수 (운영은 IP 당 POST 60회/분 제한 — 가입 + 로그인이면 25, 재사용이면 50 이하)
+//    --metrics-base url  서버 지표(actuator)를 읽을 주소. 운영은 밖에서 안 열려 있으니 SSH 터널(-L) 로 연 로컬 주소
 // ============================================================
 import { connect } from 'node:net';
+import { connect as tlsConnect } from 'node:tls';
 import { randomBytes } from 'node:crypto';
 import { writeFileSync, appendFileSync } from 'node:fs';
 import { cpus } from 'node:os';
@@ -50,6 +57,9 @@ export async function runRealtime(args) {
   const MD = args.md;
   const RUN = Date.now().toString(36).slice(-5);
   const WS_BASE = BASE.replace(/^http/, 'ws');
+  const BOT_PREFIX = args['bot-prefix'] && args['bot-prefix'] !== 'true' ? String(args['bot-prefix']) : '';
+  const LOGIN_PER_MIN = Number(args['login-per-min'] ?? 0);
+  const METRICS_BASE = args['metrics-base'] && args['metrics-base'] !== 'true' ? String(args['metrics-base']) : null;
   // E 접속 폭주 (S12): --burst 초 안에 고르게 로그인 · 입장. --base2 가 있으면 --switch-at 초에 첫 서버를 정상 종료(/actuator/shutdown)
   //   → 첫 서버가 보낸 {t:reconnect,in} 대로 in ms 뒤 base2(같은 DB · 같은 ISLAND_RESUME_SECRET) 로 resume:true 다시 붙음 (배포 전환 흉내)
   const BURST_S = Number(args.burst ?? 30);
@@ -57,7 +67,7 @@ export async function runRealtime(args) {
   const SWITCH_AT_S = Number(args['switch-at'] ?? 90);
   let switched = false;
   const wsBase = () => (switched && BASE2 ? BASE2 : BASE).replace(/^http/, 'ws');
-  const metricBase = () => (switched && BASE2 ? BASE2 : BASE);
+  const metricBase = () => (switched && BASE2 ? BASE2 : (METRICS_BASE ?? BASE));
 
   let stopAt = 0;
   const running = () => Date.now() < stopAt;
@@ -92,15 +102,21 @@ export async function runRealtime(args) {
 
   // ---------- 로그인 ----------
   async function login(i, prefix = 'r') {
-    const loginId = `${prefix}${RUN}${i}`.slice(0, 20);
+    // --bot-prefix: 고정 아이디 (재사용 · 정리용). 없으면 판마다 새 아이디
+    const loginId = (BOT_PREFIX ? `${BOT_PREFIX}${prefix}${i}` : `${prefix}${RUN}${i}`).slice(0, 20);
     const password = 'perf-password-1';
-    const nickname = `${prefix}${i}`.slice(0, 8);
-    await timed('POST /auth/signup', fetch(BASE + '/api/v1/auth/signup', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loginId, password, nickname }),
-    }).then(async (r) => { await r.text(); return r; })).catch(() => { });
-    const res = await timed('POST /auth/login', fetch(BASE + '/api/v1/auth/login', {
+    const nickname = (BOT_PREFIX ? `${BOT_PREFIX}${prefix}${i}` : `${prefix}${i}`).slice(0, 8);
+    const signIn = () => timed('POST /auth/login', fetch(BASE + '/api/v1/auth/login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loginId, password }),
     }));
+    let res = BOT_PREFIX ? await signIn().catch(() => null) : null;
+    if (!res?.ok) {
+      await res?.text().catch(() => { });
+      await timed('POST /auth/signup', fetch(BASE + '/api/v1/auth/signup', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ loginId, password, nickname }),
+      }).then(async (r) => { await r.text(); return r; })).catch(() => { });
+      res = await signIn();
+    }
     const cookie = (res.headers.getSetCookie?.() ?? []).map((x) => x.split(';')[0]).join('; ');
     await res.text();
     if (!res.ok || !cookie) { c.signupFail++; throw new Error(`login ${res.status}`); }
@@ -115,6 +131,8 @@ export async function runRealtime(args) {
   async function loginAll(n, prefix) {
     const out = [];
     for (let k = 0; k < n; k += 10) {
+      // 운영 IP 당 요청 제한: 10명 묶음 사이를 벌린다 (--login-per-min)
+      if (LOGIN_PER_MIN > 0 && k > 0) await sleep((10 / LOGIN_PER_MIN) * 60_000);
       const batch = await Promise.allSettled(Array.from({ length: Math.min(10, n - k) }, (_, j) => login(k + j, prefix)));
       for (const b of batch) if (b.status === 'fulfilled') out.push(b.value);
     }
@@ -212,7 +230,9 @@ export async function runRealtime(args) {
   function slowBot(u) {
     return new Promise((resolve) => {
       const url = new URL(WS_BASE + '/ws/island');
-      const sock = connect(Number(url.port || 80), url.hostname);
+      const tls = url.protocol === 'wss:';
+      const sock = tls ? tlsConnect({ port: Number(url.port || 443), host: url.hostname, servername: url.hostname })
+        : connect(Number(url.port || 80), url.hostname);
       let upgraded = false, head = '', keep = 0;
       const frame = (text) => {
         const payload = Buffer.from(text);
@@ -223,7 +243,7 @@ export async function runRealtime(args) {
         for (let k = 0; k < len; k++) body[k] = payload[k] ^ mask[k % 4];
         return Buffer.concat([hdr, mask, body]);
       };
-      sock.on('connect', () => {
+      sock.on(tls ? 'secureConnect' : 'connect', () => {
         sock.write(`GET ${url.pathname} HTTP/1.1\r\nHost: ${url.host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n`
           + `Sec-WebSocket-Key: ${randomBytes(16).toString('base64')}\r\nSec-WebSocket-Version: 13\r\nCookie: ${u.cookie}\r\n\r\n`);
       });
