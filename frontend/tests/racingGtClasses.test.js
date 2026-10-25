@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -56,4 +56,65 @@ test('GT 차 모양: 폴리곤 적당(모바일) · 도색 영역 분리 · GT3 
   }
   const max = (a, k) => Math.max(...a.map((v) => v[k]));
   assert.ok(max(gt3, 'width') > max(gt4, 'width'), 'GT3 wider');
+});
+
+// ---- 오픈소스 차체 모델 (public/racing/models/gt, scripts/build-racing-gt.mjs) ----
+const GT_DIR = join(root, 'public/racing/models/gt');
+/** GLB 의 JSON 덩어리 · 메시별 삼각형 수 (three 없이). */
+function glbInfo(file) {
+  const buf = readFileSync(file);
+  assert.equal(buf.readUInt32LE(0), 0x46546c67, 'GLB');
+  const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
+  const tris = Object.fromEntries(json.meshes.map((m) => [m.name, m.primitives.reduce((n, p) => n + json.accessors[p.indices].count / 3, 0)]));
+  return { json, tris, size: buf.length, extras: json.scenes[0].extras?.seoulislandRacingGt };
+}
+
+test('GT 차마다 모델 GLB: 1MB 이하 · 가까이 ≤15k · 멀리 ≤4k 삼각형 · 텍스처 없음 · 바퀴 자리가 물리 바퀴와 같음', () => {
+  for (const tier of ['gold', 'platinum']) {
+    for (const c of R.tierCars(tier)) {
+      assert.ok(c.glb, `${c.id}: glb`);
+      const file = join(GT_DIR, `${c.glb}.glb`);
+      assert.ok(existsSync(file), file);
+      const { json, tris, size, extras } = glbInfo(file);
+      assert.ok(size <= 1024 * 1024, `${c.glb}: ${size} bytes`);
+      assert.ok(!json.images?.length && !json.textures?.length, `${c.glb}: 텍스처 없음 (로고 · 번호)`);
+      const near = Object.entries(tris).filter(([n]) => !n.endsWith('_far')).reduce((a, [, n]) => a + n, 0);
+      const far = Object.entries(tris).filter(([n]) => n.endsWith('_far')).reduce((a, [, n]) => a + n, 0);
+      assert.ok(near <= 15000 && near > 4000, `${c.glb}: 가까이 ${near}`);
+      assert.ok(far <= 4000 && far > 500, `${c.glb}: 멀리 ${far}`);
+      assert.ok(tris.body && tris.body_far, `${c.glb}: 차체색 자리`);
+      // 이름에 실제 차 · 브랜드 없음 (메시 · 재질 = 칠할 자리)
+      for (const n of [...json.meshes.map((m) => m.name), ...json.materials.map((m) => m.name)]) assert.match(n, /^(body|secondary|trim|glass|light-head|light-tail)(_far)?$/);
+      assert.ok(extras, `${c.glb}: extras`);
+      const [, W, , WB] = c.dims;
+      assert.ok(Math.abs(extras.wheelZ[0] + WB / 2) < 0.01 && Math.abs(extras.wheelZ[1] - WB / 2) < 0.01, `${c.glb}: wheelZ ${extras.wheelZ}`);
+      assert.ok(Math.abs(extras.wheelX - (W / 2 - 0.15)) < 0.01, `${c.glb}: wheelX ${extras.wheelX}`);
+      assert.ok(Math.abs(extras.wheelRadius - c.wheelRadius) < 0.01, `${c.glb}: wheelRadius ${extras.wheelRadius}`);
+      assert.ok(extras.look.length > 4 && extras.look.length < 5 && extras.look.width < 2.5 && extras.look.height < 1.5, JSON.stringify(extras.look));
+    }
+    assert.equal(new Set(R.tierCars(tier).map((c) => c.glb)).size, 3, `${tier}: 모델 3개`);
+  }
+});
+
+test('GT 모델을 받으면 모델 차체 · 받기 전에는 코드 모양 · 지오메트리는 같은 모델끼리 공유 · 출처 줄', async () => {
+  const id = R.tierCars('platinum')[0].id;
+  assert.equal(R.visualOf(id).kind, 'code', '받기 전: 코드 모양');
+  const glbs = [...new Set(['gold', 'platinum'].flatMap((t) => R.tierCars(t).map((c) => c.glb)))];
+  for (const g of glbs) await R.loadGtGlb(g, readFileSync(join(GT_DIR, `${g}.glb`)));
+  for (const tier of ['gold', 'platinum']) {
+    const cars = R.tierCars(tier);
+    for (const c of cars) {
+      const near = R.visualOf(c.id), far = R.visualOf(c.id, true);
+      assert.equal(near.kind, 'glb', c.id);
+      assert.ok(near.draws <= 24, `${c.id}: ${near.draws} draws`);
+      assert.ok(near.paintMeshes >= 1, `${c.id}: 차체색`);
+      assert.ok(near.tris < 30000 && far.tris < near.tris, `${c.id}: ${near.tris} / ${far.tris}`);
+      assert.ok(Math.abs(near.length - c.dims[0]) < 0.5, `${c.id}: 길이 ${near.length}`);
+    }
+    // 같은 모델 두 색 = 같은 지오메트리
+    const [a, b] = cars.filter((c) => c.glb === cars[0].glb);
+    assert.deepEqual(R.visualOf(a.id).bodyGeometries, R.visualOf(b.id).bodyGeometries);
+  }
+  assert.match(R.gtModelCredit(['gt3-corsa', 'gt4-gran']), /ddiaz-design.*supercarmodels.*CC-BY-4\.0/);
+  assert.equal(R.gtModelCredit([]), '');
 });

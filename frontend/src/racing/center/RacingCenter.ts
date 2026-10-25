@@ -16,6 +16,7 @@ import { drawnArtFromSaved } from '../vehicle/cars/DrawnArt';
 import { racingRoomApi } from '../../api/racingRoomApi.js';
 import { CircuitBackdrop } from './CircuitBackdrop';
 import { CarPreview } from './CarPreview';
+import { loadGtModels } from '../vehicle/cars/GltfGtVisual';
 import type { RoomClient, RoomView } from '../net/RoomClient';
 
 /**
@@ -390,7 +391,10 @@ export class RacingCenter {
     const look = this.opts.look?.();
     preview.show(`${s.carId}|${drawn?.id ?? 'default'}|${drawn?.model ? 'model' : 'paint'}|${look ? 'me' : ''}`, async () => {
       const body = drawnBodyOf(drawn?.model ?? null, await mountBodyFn());
-      const def = customCar(findCar(s.carId), null, drawn?.livery ?? null, body);
+      const base = findCar(s.carId);
+      // GT4 · GT3 차고 미리보기도 모델 차체로 (레이싱 센터에 들어와 차고를 열 때 받음)
+      if (base.spec.glb && !body) await loadGtModels(`${import.meta.env.BASE_URL}racing/`, [base.spec.glb]);
+      const def = customCar(base, null, drawn?.livery ?? null, body);
       const seated = !!look && (def.spec.body === 'kart' || !!body);
       const visual = def.createVisual(undefined, 0, seated);
       if (seated) {
