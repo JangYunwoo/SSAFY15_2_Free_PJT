@@ -19,6 +19,7 @@ const GREEN = '#3cb44a', BED = '#fff4dc', SLEEPER = '#c99468', WOOD_DK = '#c9946
 const RAIL_FENCE_H = 0.6; // 이보다 높은 고가 구간에 난간
 const CAR_GAP = 3.1;       // 열차 칸 사이
 const TRAINS = 3;          // 선로 위 열차 수 (탈 수 있는 열차 하나 + 같은 간격으로 도는 열차들)
+const MIN_GAP = 0.75;      // 열차 사이 최소 간격 (선로를 TRAINS 등분한 길이의 비율) · 이보다 가까우면 뒤 열차가 기다림
 const TRAM_V = 11 * WORLD_SCALE;    // 달리는 속도
 const VIADUCT_CLIMB = 0.6; // 한 걸음에 오를 수 있는 높이 (계단·비탈은 조금씩 · 고가 밑에서 상판으로 뛰어오르지 않게)
 const COURSE_R = 2.5, LOOK = 8, AT_GRADE = 0.35; // 레이스 코스에서 이 안이면 코스 위 · 이만큼(칸) 앞을 보고 멈춤 · 이보다 낮으면 땅 높이
@@ -62,7 +63,7 @@ export class Railway {
 
   placeTrain() {
     this.placeCars(this.cars, this.head, this.dir);
-    for (const o of this.others) this.placeCars(o.cars, o.head, 1);
+    for (const o of this.others) this.placeCars(o.cars, o.head, this.dir);
   }
   placeCars(cars, head, dir) {
     for (let i = 0; i < 3; i++) {
@@ -85,8 +86,14 @@ export class Railway {
   // 평소: 경로를 천천히 빙글빙글
   update(dt) {
     const step = dt * 5;
-    if (!this.ride) { this.held = this.blockedByRace(step); if (!this.held) this.head = this.wrap(this.head + step * this.dir); }
-    for (const o of this.others) if (!tramHeldByRace((d) => this.at(d), o.head, 1, 2 * CAR_GAP, (x, z, h) => h < AT_GRADE && !!this.cells?.has(`${Math.floor(x)},${Math.floor(z)}`), step, LOOK)) o.head = this.wrap(o.head + step);
+    // 열차 간격: 달리는 쪽으로 다른 열차(맨 앞 칸 기준)가 MIN_GAP 안이면 그 자리에서 기다림 → 역에 서는 탈 수 있는 열차를 뒤 열차가 따라붙지 않음
+    const minGap = this.len / TRAINS * MIN_GAP, heads = [this.head, ...this.others.map((o) => o.head)];
+    const gapAhead = (h, dir, self) => Math.min(...heads.filter((_, i) => i !== self).map((q) => this.wrap((q - h) * dir)));
+    if (!this.ride) { this.held = this.blockedByRace(step) || gapAhead(this.head, this.dir, 0) < minGap; if (!this.held) this.head = this.wrap(this.head + step * this.dir); }
+    this.others.forEach((o, n) => {
+      if (gapAhead(o.head, this.dir, n + 1) < minGap) return; // 다른 열차도 탈 수 있는 열차와 같은 방향 (엇갈려 서로 기다리다 멈추지 않게)
+      if (!tramHeldByRace((d) => this.at(d), o.head, this.dir, 2 * CAR_GAP, (x, z, h) => h < AT_GRADE && !!this.cells?.has(`${Math.floor(x)},${Math.floor(z)}`), step, LOOK)) o.head = this.wrap(o.head + step * this.dir);
+    });
     this.placeTrain();
   }
 
@@ -154,6 +161,7 @@ export function buildRailway(world) {
   };
   const rail = new Railway(world, samples, stationIdx);
   rail.head = stationIdx[STATIONS[0].id] * STEP;
+  rail.others.forEach((o, n) => { o.head = rail.wrap(rail.head + ((n + 1) * rail.len) / TRAINS); }); // 다른 열차는 탈 수 있는 열차 자리에서 선로를 3등분한 곳부터
   rail.placeTrain();
   return rail;
 }
