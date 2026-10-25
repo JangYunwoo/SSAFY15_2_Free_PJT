@@ -74,6 +74,17 @@ class FeedbackApiTest {
     }
 
     @Test
+    @DisplayName("이의 신청(APPEAL)은 더 받지 않는다: 400")
+    void 이의신청_안_받음() {
+        Who m = fx().member();
+        Map<String, Object> appeal = bug("이의 있어요");
+        appeal.put("category", "APPEAL");
+        Res r = submit(m, appeal);
+        assertThat(r.status()).isEqualTo(400);
+        assertThat(r.code()).isEqualTo("INVALID_REQUEST");
+    }
+
+    @Test
     @DisplayName("보내는 건수 제한 없음: 한 시간에 8건도 다 받는다")
     void 건수_제한_없음() {
         Who m = fx().member();

@@ -34,7 +34,8 @@ public class FeedbackService {
     static final long SHOT_MAX_BYTES = 2 * 1024 * 1024;
     static final int TITLE_MAX = 80;
     static final int BODY_MAX = 2000;
-    static final Set<String> CATEGORIES = Set.of("BUG", "IDEA", "QUESTION", "APPEAL");
+    /** 새로 받는 종류. 이의 신청(APPEAL)은 뺐다 (1025 TODO 12번) — 예전 APPEAL 티켓은 DB · 관리자 화면에 그대로 남는다 */
+    static final Set<String> CATEGORIES = Set.of("BUG", "IDEA", "QUESTION");
     private static final Map<String, String> EXT = Map.of("image/png", "png", "image/jpeg", "jpg");
 
     private final JdbcClient db;
