@@ -262,6 +262,29 @@ dev 도구 경로가 열립니다. 이때 기동 로그에 `event=default_profil
 4. 새는 것 같으면 GitLab 에서 바로 Revoke → 새로 만들어 2번. 만료 전에 같은 방법으로 교체
 5. 확인: 관리자 콘솔 QA 보드 → [📋 qatodo.md] 가 "GitLab 꺼짐" 이 아니고, [지금 다시 만들기] 가 커밋에 성공
 
+### 관리자 콘솔 GitLab 로그인 (1025 TODO 13번)
+
+넷 다 있어야 켜진다. 켜지면 `/admin/` 로그인 화면에 **GitLab 버튼만** 나오고 아이디 · 비밀번호 칸은 사라진다.
+없으면 예전처럼 게임 계정(role=ADMIN) 로그인. 확인: `curl https://k15b206.p.ssafy.io/api/v1/admin/auth/config` → `{"gitlab":true}`
+
+| 환경 변수 | 값 |
+|---|---|
+| `ADMIN_GITLAB_CLIENT_ID` | GitLab 앱의 Application ID |
+| `ADMIN_GITLAB_CLIENT_SECRET` | GitLab 앱의 Secret |
+| `ADMIN_GITLAB_REDIRECT_URI` | `https://k15b206.p.ssafy.io/api/v1/admin/auth/gitlab/callback` (운영 nginx 가 `/api/` 만 넘기므로 이 주소) |
+| `ADMIN_GITLAB_USERS` | 관리자로 들일 GitLab 아이디, 쉼표로 (예: `sa051,teammate2`) |
+| `ADMIN_GITLAB_BASE_URL` | 기본 `https://lab.ssafy.com` (안 넣어도 됨) |
+
+앱 등록 · 켜기:
+
+1. lab.ssafy.com → 오른쪽 위 프로필 → **Edit profile → Applications → Add new application**
+   - Name `서울섬 관리자`, Redirect URI 위 표의 값, **Confidential 체크**, Scopes **`read_user` 만**
+2. 나온 Application ID · Secret 을 EC2 백엔드 환경 변수에 넣는다. **blue · green 두 색 모두** (배포 때 색이 바뀌어도 유지).
+   값은 채팅 · 이슈 · 커밋에 붙이지 않는다
+3. 백엔드 재시작(또는 main 배포) → 위 `curl` 로 `{"gitlab":true}` 확인
+4. `/admin/` → [GitLab 으로 로그인] → 허용한 아이디는 들어가지고, 목록에 없는 아이디는 "관리자로 등록된 GitLab 계정이 아니에요"
+5. 관리자를 늘리거나 줄일 때는 `ADMIN_GITLAB_USERS` 만 고치고 재시작. Secret 이 샌 것 같으면 GitLab 앱에서 Renew secret → 2번
+
 ---
 
 ## 6. 로그와 민감정보
