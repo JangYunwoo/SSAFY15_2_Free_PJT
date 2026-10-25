@@ -56,7 +56,9 @@ function SendForm({ engine, onSent }) {
     <form className="fb-form" onSubmit={submit}>
       <div className="fb-kinds">
         {CATEGORIES.map(([v, l]) => (
-          <button key={v} type="button" className={category === v ? 'on' : ''} aria-pressed={category === v} onClick={() => setCategory(v)}>{l}</button>
+          <button key={v} type="button" className={category === v ? 'on' : ''} aria-pressed={category === v} onClick={() => setCategory(v)}>
+            <span aria-hidden="true">{l.split(' ')[0]}</span>{l.split(' ').slice(1).join(' ')}
+          </button>
         ))}
       </div>
       <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="한 줄 제목" aria-label="제목" />

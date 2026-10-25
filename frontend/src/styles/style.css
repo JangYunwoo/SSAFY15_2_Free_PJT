@@ -1463,6 +1463,10 @@ body.dusk .phone-screen { color: #3A3150; }
 .fb-tabs, .fb-kinds { display: flex; gap: 6px; flex-wrap: wrap; }
 .fb-tabs button, .fb-kinds button { flex: 1; border: none; border-radius: 999px; padding: 8px 10px; background: #fff; box-shadow: var(--shadow-sm); font-size: 14px; cursor: pointer; color: var(--fg); }
 .fb-tabs button.on, .fb-kinds button.on { background: linear-gradient(160deg, #FFC0A3, #F08765); color: #fff; }
+/* 종류: 아이콘 위 · 글자 아래, 글자는 한 줄 (좁은 폰에서 "아/이디어" 처럼 꺾이지 않게) */
+.fb-kinds { flex-wrap: nowrap; }
+.fb-kinds button { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 16px; padding: 6px 4px; font-size: 13px; white-space: nowrap; }
+.fb-kinds button span { font-size: 18px; line-height: 1; }
 .fb-form { display: flex; flex-direction: column; gap: 8px; }
 .fb-form input, .fb-form textarea { width: 100%; box-sizing: border-box; border: var(--edge); border-radius: 14px; padding: 9px 12px; background: #fff; font: inherit; font-size: 15px; -webkit-user-select: text; user-select: text; resize: vertical; }
 .fb-form input:focus-visible, .fb-form textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
