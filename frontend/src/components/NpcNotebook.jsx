@@ -6,7 +6,7 @@ import { NOTEBOOK_KEY, notebookCards, sortCards } from '../game/npcNotebook.js';
 import Portrait from './Portrait.jsx';
 
 // 🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계): J 키나 폰의 [주민] 으로 열고 Esc · J 로 닫음 · ui.npcBook = { code? }
-//  16명 카드 — 생김새 · 이름 · 지금 하는 일 · 있는 곳 · 친밀도와 다음 단계까지 · 알게 된 것 · [길 안내] [자동이동] · [편집] (내 화면만, 14-3)
+//  16명 카드 — 생김새 · 이름 · 지금 하는 일 · 있는 곳 · 친밀도와 다음 단계까지 · 알게 된 것 · [길 안내] [자동이동] [지도에서 보기] · [편집] (내 화면만, 14-3)
 //  있는 곳 · 길 안내는 지금 섬에서 그 주민이 서 있는 자리 (서버 계획표대로 걷는 주민, engine.npcNotebookLive)
 const why = (e) => (e?.status === 401 ? '주민 등록을 하고 오면 수첩을 쓸 수 있어요.' : e?.message || '수첩을 펴지 못했어요');
 
@@ -100,6 +100,7 @@ function Card({ card, engine }) {
         {card.canGuide ? <>
           <button type="button" className="link-btn" onClick={() => engine.guideToNpc(card.code)}>길 안내</button>
           <button type="button" className="link-btn" onClick={() => engine.guideToNpc(card.code, true)}>자동이동</button>
+          <button type="button" className="link-btn" onClick={() => { sfx.click(); engine.showNpcOnMap(card.code); }}>지도에서 보기</button>
         </> : <small>섬에서 아직 안 보여요</small>}
         <button type="button" className="npc-edit-chip" aria-label="주민 편집" title="내 화면에서만 몸 · 별명을 바꿔요" onClick={() => engine.openNpcLook(card.code)}>편집</button>
       </span>

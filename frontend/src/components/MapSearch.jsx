@@ -30,7 +30,7 @@ export default function MapSearch({ engine }) {
   return (
     <div className="map-search" onKeyDown={keyDown}>
       <div className="map-search-bar">
-        <input aria-label="지도 요소 검색" type="search" placeholder="명소·미니게임·상점 검색 (예: DDP, 축구, 미용실)"
+        <input aria-label="지도 요소 검색" type="search" placeholder="명소·상점·주민 검색 (예: DDP, 미용실, 김싸피)"
           autoComplete="off" spellCheck={false} value={query}
           aria-controls={searching ? 'map-search-results' : undefined}
           onFocus={() => engine.stopMapMovement()}
