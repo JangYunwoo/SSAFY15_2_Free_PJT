@@ -312,7 +312,7 @@ export class FishingGame extends MiniGame {
   quit() { this.hideReel(); this.powerBar(null); this.msg(''); super.quit(); }
   resultRows() {
     const best = this.caughtList.slice().sort((a, b) => b.f.value - a.f.value || b.size - a.size)[0];
-    const dexCount = Object.keys(this.ctx.save.dex || {}).length;
+    const dexCount = FISH.filter((f) => this.ctx.save.dex?.[f.name]).length;
     return [
       ['낚은 물고기', `${this.caughtList.length}마리`],
       ['최고의 한 마리', best ? `${best.f.name} ${best.size}cm` : '-'],
