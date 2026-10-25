@@ -6,9 +6,12 @@
 import { call } from './v1.js';
 import { recentErrors } from '../lib/consoleRing.js';
 
+// 보내기 화면의 종류 (이의 신청은 뺌, 1025 TODO 12번)
 export const CATEGORIES = [
-  ['BUG', '🐞 버그'], ['IDEA', '💡 아이디어'], ['QUESTION', '❓ 질문'], ['APPEAL', '⚖️ 이의 신청'],
+  ['BUG', '🐞 버그'], ['IDEA', '💡 아이디어'], ['QUESTION', '❓ 질문'],
 ];
+// [내 문의] 이름표: 예전에 보낸 이의 신청도 보이게
+export const CATEGORY_LABEL = { ...Object.fromEntries(CATEGORIES), APPEAL: '⚖️ 이의 신청' };
 export const STATUS_LABEL = {
   NEW: '접수됨', TRIAGED: '확인함', IN_PROGRESS: '고치는 중', RESOLVED: '해결됨', WONTFIX: '그대로 두기로 함', DUPLICATE: '같은 문의가 있어요',
 };
