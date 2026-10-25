@@ -4,7 +4,7 @@
   "compress": { "keep": 0.5, "add": 250 },
   "promotion": {
     "gold": { "kind": "item", "ref": "racing_suit", "label": "레이싱 슈트", "emoji": "🏁" },
-    "platinum": { "kind": "item", "ref": "racing_trophy", "label": "프로 GT 승급 트로피", "emoji": "🏆" },
+    "platinum": { "kind": "item", "ref": "racing_trophy", "label": "GT3 승급 트로피", "emoji": "🏆" },
     "diamond": { "kind": "vehicle", "ref": "racing-f1", "label": "레이싱 리그 F1 (섬 차고)", "emoji": "🏎️" }
   },
   "season": {

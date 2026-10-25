@@ -19,3 +19,8 @@ F1 레포(`github.com/jngbnss/f1`, 커밋 `293e417`)의 `public/` 에서 옮긴 
 같은 ODbL 조건으로 배포한다. 만드는 법: `npm run racing:seoul` (Overpass API).
 
 F1 레포 `public/audio/b206/*`(재배포 불가 음성 팩)은 옮기지 않는다.
+
+레이싱 리그 골드 GT4 · 플래티넘 GT3 차(1025 #5) — 외부 모델 없음. `src/racing/vehicle/catalog/ParametricCarVisual.ts` 가
+코드로 만든 모양(클래스마다 앞 엔진 · 롱 보닛 GT · 미드십 · 리어 엔진 중 3가지)이고, 이름(스트라다 GT4 · 코르사 GT3 …)은
+실제 차를 떠올리게 하는 가상 이름이다. 실제 브랜드 로고 · 차 이름은 쓰지 않는다.
+CC0 / CC-BY GT 모델을 들여오면 여기에 F1 모델처럼 출처 · 작가 · 라이선스 · 변경 내용을 적는다.

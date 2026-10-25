@@ -225,10 +225,10 @@ class RacingRoomApiTest {
     @Test
     void friendlyRoomOverWebSocketWithAiSnapAndStates() throws Exception {
         Who host = join();
-        Res bad = send("POST", "/api/v1/racing/rooms", Map.of("kind", "FRIENDLY", "tier", "gold", "mapId", "random-gold-1", "carId", "sedan-red", "carKey", "default", "stats", BALANCED), host);
+        Res bad = send("POST", "/api/v1/racing/rooms", Map.of("kind", "FRIENDLY", "tier", "gold", "mapId", "random-gold-1", "carId", "gt4-strada-red", "carKey", "default", "stats", BALANCED), host);
         assertThat(bad.status()).isEqualTo(400); // 시드 풀 밖 맵
         Res created = send("POST", "/api/v1/racing/rooms", Map.of("kind", "FRIENDLY", "tier", "gold", "capacity", 3, "laps", 1, "aiFill", true,
-                "carId", "sedan-red", "carKey", "default", "stats", BALANCED), host);
+                "carId", "gt4-strada-red", "carKey", "default", "stats", BALANCED), host);
         assertThat(created.status()).as(created.body().toString()).isEqualTo(200);
         UUID roomId = UUID.fromString(created.body().path("id").asString());
 

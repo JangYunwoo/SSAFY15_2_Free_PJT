@@ -27,7 +27,7 @@ function frontBlob() {
   return { width: w, height: h, data };
 }
 
-for (const carId of ['kart-red', 'sedan-red', 'sports-red', 'f1-ferrari']) {
+for (const carId of ['kart-red', 'gt4-strada-red', 'gt3-corsa-red', 'f1-ferrari']) {
   test(`${carId}: a front-view drawn body fits the class box and only the driver's head shows`, async () => {
     const model = await generateVehicle(frontBlob(), { view: 'front' });
     const r = R.measure(carId, () => mountBody(model));
@@ -40,7 +40,7 @@ for (const carId of ['kart-red', 'sedan-red', 'sports-red', 'f1-ferrari']) {
   });
 }
 
-for (const carId of ['kart-red', 'sedan-red', 'sports-red', 'f1-ferrari']) {
+for (const carId of ['kart-red', 'gt4-strada-red', 'gt3-corsa-red', 'f1-ferrari']) {
   test(`${carId}: headOnly 면 머리 외 메시 숨김`, async () => {
     const model = await generateVehicle(frontBlob(), { view: 'front' });
     const r = R.seatedVisibility(carId, () => mountBody(model));

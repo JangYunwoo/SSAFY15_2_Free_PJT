@@ -41,7 +41,7 @@ import tools.jackson.databind.JsonNode;
 @Service
 public class RacingSeasonService {
     private static final Logger log = LoggerFactory.getLogger(RacingSeasonService.class);
-    static final Map<String, String> TIER_NAME = Map.of("silver", "Z카트", "gold", "GT 클래스", "platinum", "프로 GT 클래스", "diamond", "F1");
+    static final Map<String, String> TIER_NAME = Map.of("silver", "Z카트", "gold", "GT4 클래스", "platinum", "GT3 클래스", "diamond", "F1");
 
     private final JdbcClient db;
     private final TransactionTemplate tx;

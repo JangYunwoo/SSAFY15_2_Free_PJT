@@ -1,5 +1,5 @@
 {
-  "_doc": "레이싱 리그 티어 (docs/designs/racing-league.md 3장). body = 차체 틀(frontend/src/racing/vehicle/catalog/build.ts BODY), assist = 플레이어 주행 보조(0..1: corner 코너 속도 보조 · 조향 우선, stability 스핀 방지, traction 견인력 제어), topSpeedKmh = 목표 최고속도(handling 스크립트로 확인, ±12% 허용), drift = 사이드 브레이크 드리프트 부스트",
+  "_doc": "레이싱 리그 티어 (docs/designs/racing-league.md 3장). body = 차체 틀(frontend/src/racing/vehicle/catalog/build.ts BODY), assist = 플레이어 주행 보조(0..1: corner 코너 속도 보조 · 조향 우선, stability 스핀 방지, traction 견인력 제어), topSpeedKmh = 목표 최고속도(handling 스크립트로 확인, ±12% 허용), drift = 사이드 브레이크 드리프트 부스트. 골드 = GT4(공도 스포츠카 기반 입문 · 작은 윙 · 다운포스 적음), 플래티넘 = GT3(레이스 전용 · 큰 리어 윙 · 다운포스 큼) — 차 모양 3가지씩, 성능은 티어 안에서 같음",
   "tiers": [
     {
       "id": "silver",
@@ -17,28 +17,28 @@
     },
     {
       "id": "gold",
-      "name": "GT 클래스",
-      "car": "GT카",
-      "body": "sedan",
-      "cls": "street",
+      "name": "GT4 클래스",
+      "car": "GT4",
+      "body": "gt4",
+      "cls": "gt",
       "color": "#e8b931",
       "assist": { "corner": 0.6, "stability": 0.8, "traction": 0.8, "abs": true },
       "assistOptional": false,
-      "topSpeedKmh": 180,
+      "topSpeedKmh": 235,
       "laps": 3,
       "drift": false,
       "record": { "minLapFactor": 0.85, "minSectorFactor": 0.7 }
     },
     {
       "id": "platinum",
-      "name": "프로 GT 클래스",
-      "car": "프로 GT카",
-      "body": "sports",
-      "cls": "sports",
+      "name": "GT3 클래스",
+      "car": "GT3",
+      "body": "gt3",
+      "cls": "gt",
       "color": "#5ec8c8",
       "assist": { "corner": 0.3, "stability": 0.5, "traction": 0.5, "abs": false },
       "assistOptional": false,
-      "topSpeedKmh": 280,
+      "topSpeedKmh": 285,
       "laps": 3,
       "drift": false,
       "record": { "minLapFactor": 0.85, "minSectorFactor": 0.7 }

@@ -952,7 +952,7 @@ export class RacingCenter {
 
   private rewardsBody(): string {
     const r = this.rewards;
-    const guide = `<p class="rc-note">승급 보상은 처음 오를 때 한 번 · 강등돼도 그대로예요. Z카트→GT 🏁 레이싱 슈트 · GT→프로 GT 🏆 트로피 · 프로 GT→F1 🏎️ 섬 차고 F1.
+    const guide = `<p class="rc-note">승급 보상은 처음 오를 때 한 번 · 강등돼도 그대로예요. Z카트→GT4 🏁 레이싱 슈트 · GT4→GT3 🏆 트로피 · GT3→F1 🏎️ 섬 차고 F1.
       시즌 끝 F1 클래스 1~3위 헬멧 · 칭호, 상위 10명 트로피, 티어 상위 10% 배지 · 오늘의 서킷 1위는 다음날 칭호 + 코인.</p>`;
     if (r.error) return `${guide}<p class="rc-note">${esc(r.error)}</p>`;
     if (!r.rows) return `${guide}<p class="rc-loading">불러오는 중…</p>`;

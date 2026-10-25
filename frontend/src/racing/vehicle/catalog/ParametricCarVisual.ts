@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { VehicleConfig } from '../VehicleConfig';
 import { PrimitiveCarVisual } from '../VehicleVisual';
 import { airfoil, bump, extrudeProfile, smooth } from '../cars/shapes';
-import type { BodyType, CarSpec } from './specs';
+import type { BodyType, CarSpec, GtLook } from './specs';
 
 /** Proportions per closed-body archetype (fractions of height / wheelbase). */
 interface BodyStyle {
@@ -22,8 +22,11 @@ interface BodyStyle {
   cabinWidth: number;
   /** Share of the overhang in front of the front axle. */
   frontOverhang: number;
-  wing: 'none' | 'lip' | 'ducktail' | 'gt' | 'lmp';
+  /** 'gt4': small wing on short pylons below the roof; 'swan': big wing hung from swan-neck mounts (rear-engine GT3). */
+  wing: 'none' | 'lip' | 'ducktail' | 'gt' | 'gt4' | 'swan' | 'lmp';
   race: boolean;
+  /** Wheel-arch flare (share of the width), default 0.11 race / 0.07 road. */
+  flare?: number;
 }
 
 const STYLES: Partial<Record<BodyType, BodyStyle>> = {
@@ -42,6 +45,36 @@ const STYLES: Partial<Record<BodyType, BodyStyle>> = {
 };
 
 /**
+ * League GT cars (레이싱 리그 골드 GT4 · 플래티넘 GT3): three road-car layouts per class.
+ * GT4 stays close to the road car (small wing, mild flares); GT3 is wide and low with a big wing,
+ * canards, a deep splitter and diffuser fins.
+ */
+const GT_STYLES: Record<'gt4' | 'gt3', Partial<Record<GtLook, BodyStyle>>> = {
+  gt4: {
+    // Front-engine coupe with a boot lid (2+2 sports coupe class).
+    front: { rideHeight: 0.09, nose: 0.44, belt: 0.62, cowl: 0.4, rake: 1.8, roof: 0.36, rear: 'notch', cabinWidth: 0.82, frontOverhang: 0.5, wing: 'gt4', race: true, flare: 0.08 },
+    // Long-bonnet front-engine GT.
+    gt: { rideHeight: 0.09, nose: 0.54, belt: 0.68, cowl: 0.52, rake: 2.0, roof: 0.22, rear: 'fast', cabinWidth: 0.78, frontOverhang: 0.44, wing: 'gt4', race: true, flare: 0.08 },
+    // Mid-engine two-seater.
+    mid: { rideHeight: 0.09, nose: 0.38, belt: 0.57, cowl: 0.3, rake: 2.0, roof: 0.3, rear: 'engine', cabinWidth: 0.8, frontOverhang: 0.5, wing: 'gt4', race: true, flare: 0.08 },
+  },
+  gt3: {
+    front: { rideHeight: 0.06, nose: 0.5, belt: 0.66, cowl: 0.5, rake: 2.0, roof: 0.24, rear: 'fast', cabinWidth: 0.76, frontOverhang: 0.46, wing: 'gt', race: true, flare: 0.14 },
+    mid: { rideHeight: 0.06, nose: 0.34, belt: 0.55, cowl: 0.3, rake: 2.0, roof: 0.28, rear: 'engine', cabinWidth: 0.78, frontOverhang: 0.5, wing: 'gt', race: true, flare: 0.14 },
+    // Rear-engine: short nose, long sloping roof, swan-neck wing far back.
+    rear: { rideHeight: 0.06, nose: 0.4, belt: 0.58, cowl: 0.36, rake: 1.8, roof: 0.34, rear: 'fast', cabinWidth: 0.8, frontOverhang: 0.4, wing: 'swan', race: true, flare: 0.15 },
+  },
+};
+
+function styleFor(spec: CarSpec): BodyStyle {
+  if (spec.body === 'gt4' || spec.body === 'gt3') {
+    const looks = GT_STYLES[spec.body];
+    return (spec.look && looks[spec.look]) || looks.front || looks.mid!;
+  }
+  return STYLES[spec.body] ?? STYLES.coupe!;
+}
+
+/**
  * Closed-body car built from real dimensions (length, width, height,
  * wheelbase): side profile with wheel arches, glass house, roof, lights and
  * body-type specific aero (GT3 wing, LMP fin, ducktail). One code path for
@@ -49,7 +82,7 @@ const STYLES: Partial<Record<BodyType, BodyStyle>> = {
  */
 export class ParametricCarVisual extends PrimitiveCarVisual {
   constructor(config: VehicleConfig, spec: CarSpec, color = spec.color, accent = spec.accent ?? 0x1c1c1c) {
-    const style = STYLES[spec.body] ?? STYLES.coupe!;
+    const style = styleFor(spec);
     super(config, {
       width: style.race ? 0.33 : 0.27,
       segments: 28,
@@ -100,7 +133,7 @@ export class ParametricCarVisual extends PrimitiveCarVisual {
     body.quadraticCurveTo((cowlU + rear) / 2, deckV + 0.02, rear + 0.3, deckV - 0.04);
     body.quadraticCurveTo(rear - 0.02, deckV - 0.06, rear, (deckV + bottom) / 2 + 0.02);
     body.quadraticCurveTo(rear + 0.02, bottom + 0.04, rear + 0.05, bottom);
-    const flare = style.race ? 0.11 : 0.07;
+    const flare = style.flare ?? (style.race ? 0.11 : 0.07);
     this.mesh(
       extrudeProfile(body, {
         width: W,
@@ -174,10 +207,49 @@ export class ParametricCarVisual extends PrimitiveCarVisual {
       this.box(W * 0.96, 0.03, 0.3, carbon, 0, bottom + 0.015, -(front - 0.12)); // splitter
       for (const side of [-1, 1]) this.box(0.05, 0.08, WB * 0.75, carbon, side * (W / 2 - 0.02), bottom + 0.04, 0); // skirts
     }
+    if (spec.body === 'gt3') {
+      // GT3 race parts: splitter lip sticking out, canards on the bumper corners, diffuser fins, roof scoop.
+      this.box(W * 0.9, 0.025, 0.12, carbon, 0, bottom + 0.01, -(front + 0.04));
+      for (const side of [-1, 1]) {
+        for (const [dv, du] of [[0.1, 0.12], [0.2, 0.2]]) {
+          const canard = this.box(0.16, 0.015, 0.12, carbon, side * (W / 2 - 0.08), bottom + dv, -(front - du));
+          canard.rotation.z = side * 0.25;
+        }
+        this.box(0.02, 0.12, 0.3, carbon, side * W * 0.18, bottom + 0.08, -(rear + 0.14)); // diffuser fins
+      }
+      this.box(0.22, 0.06, 0.4, carbon, 0, top + 0.01, -(cowlU - WB * 0.12 - (top - beltV) * style.rake)); // roof scoop
+    } else if (spec.body === 'gt4') {
+      // GT4: road-car bumper with a small splitter lip and tow-strap mounts.
+      this.box(W * 0.8, 0.02, 0.08, carbon, 0, bottom + 0.01, -(front + 0.02));
+    }
 
     // --- aero ---------------------------------------------------------------
     const wingU = rear + 0.25;
-    if (style.wing === 'gt' || style.wing === 'lmp') {
+    if (style.wing === 'gt4') {
+      // Small fixed wing on two short pylons, below the roofline.
+      const h = deckV + (roofV - deckV) * 0.5;
+      const span = W * 0.74;
+      this.mesh(airfoil(span, 0.24, 0.04, wingU + 0.12, h, 0.1), carbon);
+      for (const side of [-1, 1]) {
+        this.box(0.015, 0.16, 0.26, carbon, side * span * 0.5, h - 0.03, -(wingU - 0.01));
+        this.box(0.03, h - deckV, 0.08, carbon, side * W * 0.2, (h + deckV) / 2, -(wingU + 0.04));
+      }
+    } else if (style.wing === 'swan') {
+      // Big wing hung from swan-neck mounts that curve over it from the engine lid, far back.
+      const u = rear + 0.12;
+      const h = roofV + 0.02;
+      const span = W * 0.9;
+      this.mesh(airfoil(span, 0.4, 0.055, u + 0.2, h, 0.14), carbon);
+      for (const side of [-1, 1]) {
+        this.box(0.02, 0.32, 0.5, carbon, side * span * 0.5, h - 0.06, -(u - 0.02)); // end plates
+        const neck = new THREE.Shape();
+        neck.moveTo(u + 0.45, deckV - 0.02);
+        neck.quadraticCurveTo(u + 0.3, h + 0.12, u + 0.05, h + 0.06);
+        neck.lineTo(u + 0.05, h + 0.01);
+        neck.quadraticCurveTo(u + 0.25, h + 0.06, u + 0.33, deckV - 0.02);
+        this.mesh(extrudeProfile(neck, { width: 0.035, x: side * W * 0.2, bevel: 0.006 }), carbon);
+      }
+    } else if (style.wing === 'gt' || style.wing === 'lmp') {
       const span = W * (style.wing === 'lmp' ? 0.92 : 0.86);
       const h = style.wing === 'lmp' ? deckV + 0.2 : roofV - 0.02;
       this.mesh(airfoil(span, 0.34, 0.05, wingU + 0.17, h, 0.12), carbon);
