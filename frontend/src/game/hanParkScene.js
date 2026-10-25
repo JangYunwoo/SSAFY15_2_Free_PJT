@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { Merger, vcMat } from './city.js';
 import { NX, HX, HZ, T } from './mapConst.js';
 import { benchSpot, BENCH_W } from './props.js';
+import { visibleTerrain } from './terrainSurface.js';
 
 const STONE = '#e3ddd1', STONE_DK = '#cfc7b8', CONC = '#d8d6d0', WOOD = '#b98a5a', WOOD_DK = '#8a5f38', POLE = '#4c5560';
 const rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -138,15 +139,40 @@ const STYLES = {
   // 양화: 바닥은 잔디 · 물가를 따라 크고 작은 돌을 쌓은 돌 강둑 · 바로 안쪽에 강을 따라 이어지는 연회색 산책로 (매끈한 띠)
   //  크고 작은 나무(버드나무 · 둥근 나무)를 자연스럽게 섞어 심음 · 벤치·보도블록 없음 (seoulMap 이 길 칸을 잔디로)
   willow({ world, m, f, M, tiles, r, deco }) {
-    // 돌 강둑: 물가 칸마다 물 쪽 가장자리에 둥근 다면체 돌 여럿 (물에 반쯤 잠긴 큰 돌 + 위에 작은 돌)
+    // 돌 강둑: 물가 흙 절벽 앞에 땅 끝 → 물 속으로 완만하게 내려가는 비탈(자갈색 판)을 깔고 그 위에 크고 작은 돌을 쌓음
+    //  비탈 윗변 = 땅 그림이 끝나는 물가 (공원 칸 가운데에서 강 쪽으로 땅 판정을 따라가 찾음) · 아랫변은 물 밑 · 돌은 비탈 높이에 붙음 (떠 보이지 않게)
     const rock = new THREE.DodecahedronGeometry(1, 0), ROCK = ['#a7a39b', '#8f8b84', '#bcb7ae', '#9b978f'];
-    const wet = (x, z) => { const k = m.i(...m.t(x, z)); return m.tile[k] === T.WATER; };
-    for (const t of tiles.filter((q) => q.d === 1)) for (let i = 0; i < 6; i++) {
-      const a = (r() - 0.5) * 0.95, x = t.x + f.ux * a + f.nx * (0.25 + r() * 0.35), z = t.z + f.uz * a + f.nz * (0.25 + r() * 0.35), s = i < 3 ? 0.24 + r() * 0.14 : 0.12 + r() * 0.08;
-      M.geom(rock, ROCK[(i + (t.k & 3)) % 4], x, i < 3 ? s * 0.1 - 0.12 : s * 0.55, z, r() * 6, s * 1.25, s * 0.8, s, r() * 0.5, r() * 0.5);
+    const land = (x, z) => visibleTerrain(m, world.landField, world.streamField, x, z);
+    const SLOPE = 1.25, DROP = 0.62; // 비탈 길이 (물 쪽) · 내려가는 높이 (물 높이 -0.55 밑까지)
+    const shore = [];
+    for (let u = f.u0; u <= f.u1; u += 0.4) {
+      const near = tiles.filter((q) => q.d === 1 && Math.abs(q.u - u) < 0.6);
+      if (!near.length) { shore.push(null); continue; }
+      let x = near.reduce((acc, q) => acc + q.x, 0) / near.length, z = near.reduce((acc, q) => acc + q.z, 0) / near.length, k = 0;
+      x += f.ux * (u - near.reduce((acc, q) => acc + q.u, 0) / near.length); z += f.uz * (u - near.reduce((acc, q) => acc + q.u, 0) / near.length);
+      while (k < 40 && land(x + f.nx * 0.05, z + f.nz * 0.05)) { x += f.nx * 0.05; z += f.nz * 0.05; k++; }
+      shore.push(k < 40 && !land(x + f.nx * 0.05, z + f.nz * 0.05) ? [x, z] : null);
     }
-    // 돌 강둑이 물 쪽 끝까지 이어지게 물가 바로 밖 물 위에도 반쯤 잠긴 돌 한 줄
-    for (const t of tiles.filter((q) => q.d === 1)) { const x = t.x + f.nx * 0.85, z = t.z + f.nz * 0.85; if (wet(x, z)) { const s = 0.26 + r() * 0.1; M.geom(rock, ROCK[t.k % 4], x, -0.3, z, r() * 6, s * 1.3, s * 0.8, s); } }
+    const pos = [], P = (x, y, z) => pos.push(x, y, z);
+    for (let i = 0; i < shore.length - 1; i++) {
+      const a0 = shore[i], a1 = shore[i + 1];
+      if (!a0 || !a1 || Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) > 1.2) continue;
+      const b0 = [a0[0] + f.nx * SLOPE, a0[1] + f.nz * SLOPE], b1 = [a1[0] + f.nx * SLOPE, a1[1] + f.nz * SLOPE];
+      P(a0[0] - f.nx * 0.08, 0.005, a0[1] - f.nz * 0.08); P(b0[0], -DROP, b0[1]); P(a1[0] - f.nx * 0.08, 0.005, a1[1] - f.nz * 0.08);
+      P(a1[0] - f.nx * 0.08, 0.005, a1[1] - f.nz * 0.08); P(b0[0], -DROP, b0[1]); P(b1[0], -DROP, b1[1]);
+      // 비탈 위 돌: 위쪽 작은 돌 · 가운데 · 물가 큰 돌 (비탈 높이에 반쯤 묻힘)
+      for (let j = 0; j < 4; j++) {
+        const t = 0.12 + j * 0.27 + (r() - 0.5) * 0.08, w = r(), x = a0[0] + (a1[0] - a0[0]) * w + f.nx * SLOPE * t, z = a0[1] + (a1[1] - a0[1]) * w + f.nz * SLOPE * t;
+        const s = 0.13 + j * 0.05 + r() * 0.08, y = -DROP * t;
+        M.geom(rock, ROCK[(i + j) % 4], x, y + s * 0.25, z, r() * 6, s * 1.3, s * 0.75, s, r() * 0.4, r() * 0.4);
+      }
+    }
+    if (pos.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2)); g.computeVertexNormals();
+      if (g.attributes.normal.getY(0) < 0) { for (let i = 0; i < pos.length; i += 9) for (let j = 0; j < 3; j++) [pos[i + 3 + j], pos[i + 6 + j]] = [pos[i + 6 + j], pos[i + 3 + j]]; g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); }
+      M.add(g, '#8f877a', new THREE.Matrix4());
+    }
     // 연회색 산책로: 물가 둘째 칸(d=2) 가운데를 u 순서로 이은 선을 부드럽게 · 폭 1칸 띠 (가장자리 연석 살짝 진하게)
     const band = tiles.filter((q) => q.d === 2), line = [];
     for (let u = f.u0; u <= f.u1; u += 0.5) {
