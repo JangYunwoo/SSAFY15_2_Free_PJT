@@ -7,7 +7,8 @@
 // ============================================================
 import { NX, NZ, HX, HZ, T, ZN, EX } from './mapConst.js';
 
-export const GARDEN = Object.freeze({ x0: 50, x1: 68.5, z0: -145.5, z1: -130.2 }); // 정원 칸 범위 (섬 좌표 · 땅·빈 잔디 칸만)
+export const GARDEN = Object.freeze({ x0: 36, x1: 68.5, z0: -145.5, z1: -126.5 }); // 정원 칸 범위 (섬 좌표 · 땅·빈 잔디 칸만) · 서쪽 물가와 운전면허시험장 북쪽 앞까지
+export const GARDEN_CORE = Object.freeze({ x0: 50, z1: -130.2 }); // 연못 둘레 안쪽 정원 (그 바깥 서쪽·남쪽은 꽃이 듬성한 들판 + 나무)
 export const POND = Object.freeze({ x: 58.5, z: -134.8, rx: 5.3, rz: 3.15 });         // 연못 가운데·반지름 (물결: pondEdge)
 export const ARCH = Object.freeze({ x: 58.6, z0: -138.9, z1: -130.8, hw: 0.62, h: 0.85 }); // 아치 다리: 남북 · 반폭 · 가운데 높이
 const ROAD_CLEAR = 1;   // 차도 칸에서 이만큼은 정원으로 안 칠함

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { Merger, vcMat } from './city.js';
 import { NX, HX, HZ, T } from './mapConst.js';
-import { POND, ARCH, pondD, pondEdge, archY } from './changpowonGarden.js';
+import { POND, ARCH, GARDEN_CORE, pondD, pondEdge, archY } from './changpowonGarden.js';
 import { bench } from './hanParkScene.js';
 
 const STONE = ['#dcd8d0', '#c9c4ba', '#e6e2da'], ROCK = ['#9c978f', '#8a867f', '#a9a49b'];
@@ -111,18 +111,21 @@ export function buildChangpowonGarden(ctx) {
   buildFence(world, map, garden, M, clear, door);
 
   // ── 꽃: 0.5칸 격자 · 연못가 띠와 부지 안은 보라 창포가 가득 · 덩어리마다 다른 꽃 섞음 ──
-  for (let z = -150; z < -125; z += 0.5) for (let x = 45; x < 72; x += 0.5) {
+  for (let z = -150; z < -125; z += 0.5) for (let x = 34; x < 72; x += 0.5) {
     const jx = x + (r() - 0.5) * 0.3, jz = z + (r() - 0.5) * 0.3;
     if (!inGarden(jx, jz) || !inGarden(jx + 0.3, jz) || !inGarden(jx - 0.3, jz) || !inGarden(jx, jz + 0.3) || !inGarden(jx, jz - 0.3)) continue;
     const pd = pondD(jx, jz);
     if (pd < 1.16 || onPath(jx, jz, 0.42) || clear.some((c) => Math.hypot(c.x - jx, c.z - jz) < c.r) || archY(jx, jz) !== null) continue;
-    if (r() > (pd < 1.9 ? 0.85 : 0.6)) continue;
+    const outer = jx < GARDEN_CORE.x0 || jz > GARDEN_CORE.z1; // 넓힌 들판: 꽃 듬성 · 창포 덩어리 사이 풀밭
+    if (r() > (pd < 1.9 ? 0.85 : outer ? 0.32 : 0.6)) continue;
     const n0 = cellNoise(jx, jz), kind = pd < 1.75 || n0 < 0.45 ? 'iris' : n0 < 0.58 ? 'hydrangea' : n0 < 0.72 ? 'cosmos' : n0 < 0.86 ? 'lavender' : 'orange';
     flower(F, kind, jx, jz, r);
   }
 
   // ── 나무: 정원 네 귀퉁이 쪽 둥근 나무 · 소나무 (울타리 안쪽) ──
-  for (const [x, z, kind] of [[51.5, -143.5, 'pine'], [51.6, -131.6, 'round'], [66.8, -132.2, 'round'], [53.6, -140.2, 'round'], [64.6, -131.4, 'pine']]) {
+  // 넓힌 서쪽·남쪽 들판에도 나무 무리 (소나무 · 둥근 나무 · 단풍)
+  const outerTrees = [[38.5, -142.5, 'pine'], [41.5, -139, 'round'], [39, -134.5, 'maple'], [44.5, -143.5, 'round'], [46.5, -136.5, 'pine'], [42.5, -130, 'round'], [37.5, -128.5, 'pine'], [47.5, -128, 'maple'], [55, -128, 'round'], [61.5, -128.2, 'pine']];
+  for (const [x, z, kind] of [[51.5, -143.5, 'pine'], [51.6, -131.6, 'round'], [66.8, -132.2, 'round'], [53.6, -140.2, 'round'], [64.6, -131.4, 'pine'], ...outerTrees]) {
     if (!inGarden(x, z) || onPath(x, z, 0.8) || pondD(x, z) < 1.3) continue;
     tree(x - l.x, z - l.z, kind, 0.85);
   }

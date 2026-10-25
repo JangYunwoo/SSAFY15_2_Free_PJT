@@ -12,6 +12,8 @@ import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill } from './
 import { paintDowntown } from './gangnamCity.js';
 import { paintIndustrial } from './gasanIndustrial.js';
 import { paintChangpowon } from './changpowonGarden.js';
+import { paintLicenseYard } from './licenseYard.js';
+import { paintBotanicPark } from './botanicPark.js';
 import ROADS from '../data/roads.json' with { type: 'json' };
 import { roseTunnelPlan, onRoseTunnel } from './roseTunnelPlan.js';
 const ROSE_TUNNEL_CLEAR = 1.0; // 장미터널·둘레 돌길 둘레로 나무·길가 소품을 비우는 폭 (칸)
@@ -194,10 +196,25 @@ export const BRIDGE_W = 6; // 한강 다리 폭 (칸): 인도 1 · 차도 4(4차
 //  고척돔 북동쪽 서해 물가: 안양천로 서쪽 가장자리가 물 위로 나가던 홈
 export const LAND_FILLS = [{ x: -89.7, z: 112, rx: 2.7, rz: 2.4 }];
 export const inLandFill = (x, z) => LAND_FILLS.some((f) => ((x - f.x) / f.rx) ** 2 + ((z - f.z) / f.rz) ** 2 <= 1);
-// 석촌호수 물 (부지 가운데 기준 칸): 서호·동호 타원 · 1 이하면 물, SEOKCHON_WALK 이하면 둘레 산책로 (seoulMap.paintSeokchon · landmarks.js seokchon 도 같은 모양)
-export const SEOKCHON_LAKES = [{ x: -5, z: 0.3, rx: 3.9, rz: 6.1 }, { x: 5, z: 0.3, rx: 3.9, rz: 6.1 }];
-export const SEOKCHON_WALK = 1.16;
-export const SEOKCHON_ISLAND = [-5, 0.6];
+// 석촌호수 물 (부지 가운데 기준 칸): 서호·동호 — 살짝 기운 타원에 물결 진 둘레 (불규칙한 둥근 호수) · 1 이하면 물, SEOKCHON_WALK 이하면 둘레 산책로
+//  (seoulMap.paintSeokchon · landmarks.js seokchon 도 같은 모양) · 서호 = 매직아일랜드(롯데월드 성) · 동호 = 러버덕 · 동호 북쪽 끝은 롯데월드몰 바로 아래
+//  rot: 기운 각 (라디안) · w: 둘레 물결 [진폭, 위상] 셋
+export const SEOKCHON_LAKES = [
+  { x: -5.6, z: 0.7, rx: 4.0, rz: 6.6, rot: -0.14, w: [[0.07, 0.4], [0.05, 2.2], [0.03, 1.1]] },
+  { x: 5.6, z: -0.5, rx: 4.0, rz: 6.9, rot: 0.16, w: [[0.06, 1.7], [0.05, 0.3], [0.035, 2.6]] },
+];
+export const SEOKCHON_WALK = 1.12;
+export const SEOKCHON_ISLAND = [-5.6, 0.9]; // 서호 매직아일랜드 (성 · 자이로드롭) 가운데 · 북쪽 산책로에서 나무다리로 건너감
+// 호수 하나의 정규 거리 (1 = 물가) · 둘레 물결 · 기운 좌표
+const lakeEdge = (e, a) => 1 + e.w[0][0] * Math.sin(3 * a + e.w[0][1]) + e.w[1][0] * Math.sin(5 * a + e.w[1][1]) + e.w[2][0] * Math.sin(2 * a + e.w[2][1]);
+const lakeLocal = (e, lx, lz) => { const dx = lx - e.x, dz = lz - e.z, c = Math.cos(e.rot), s = Math.sin(e.rot); return [(dx * c + dz * s) / e.rx, (-dx * s + dz * c) / e.rz]; };
+export const seokchonLakeD = (e, lx, lz) => { const [u, v] = lakeLocal(e, lx, lz); return Math.hypot(u, v) / lakeEdge(e, Math.atan2(v, u)); };
+// 호수 e 둘레(각 a)를 k 배 한 자리 [x, z] (부지 가운데 기준 칸) · 바깥쪽 법선 [nx, nz]
+export function seokchonLakePoint(e, a, k = 1) {
+  const r = lakeEdge(e, a) * k, u = Math.cos(a) * e.rx * r, v = Math.sin(a) * e.rz * r, c = Math.cos(e.rot), s = Math.sin(e.rot);
+  const x = e.x + u * c - v * s, z = e.z + u * s + v * c, n = Math.hypot(x - e.x, z - e.z) || 1;
+  return [x, z, (x - e.x) / n, (z - e.z) / n];
+}
 // 석촌호수 물가를 칸 대신 타원 그대로 (terrainSurface.visibleTerrain · 땅 그림·물가 절벽·걷기 판정이 같은 모양): 부지 밖이면 null
 //  칸(tile)은 칸 가운데로 칠한 그대로 (길찾기·미니맵)
 let seokchonSite = null;
@@ -207,8 +224,8 @@ export function seokchonWaterAt(x, z) {
   if (Math.abs(lx) >= L.hw || Math.abs(lz) >= L.hd) return null;
   const [ix, iz] = SEOKCHON_ISLAND, island = ((lx - ix) / 1.3) ** 2 + ((lz - iz) / 3.2) ** 2 <= 1, walkway = Math.abs(lx - ix) < 0.6 && lz < iz;
   return seokchonLake(lx, lz) <= 1 && !island && !walkway;
-} // 서호 매직아일랜드 (성 · 자이로드롭) 가운데 · 북쪽 산책로에서 나무다리로 건너감
-export const seokchonLake = (lx, lz) => Math.min(...SEOKCHON_LAKES.map((e) => Math.hypot((lx - e.x) / e.rx, (lz - e.z) / e.rz)));
+}
+export const seokchonLake = (lx, lz) => Math.min(...SEOKCHON_LAKES.map((e) => seokchonLakeD(e, lx, lz)));
 // 중랑천 보행 다리 자리 (섬 좌표 · 물길 가운데): 동대문구 · 중랑구 사이 건널 곳이 없던 구간 (seoulMap.streamFootbridges)
 export const STREAM_FOOTBRIDGES = [[86, -36], [77, -17], [61, 8], [58, 15.5], [37, 0.2]]; // 동대문구·중랑구 사이 둘 · 서울숲 서쪽 둘 (예전 동부간선도로·잇는 길이 건너던 자리 · 차도는 roadCuts.js 로 뺌)
 // 북악스카이웨이 길 (x, z) — 북악산 숲 속 고갯길 (팔각정은 잘 보이게 경복궁 동쪽으로 옮김)
@@ -257,7 +274,9 @@ export class SeoulMap {
     this.streamFootbridges();
     if (roads) paintDowntown(this); // 강남 도심 블록 바닥 (gangnamCity.js · 도로를 깐 뒤)
     if (roads) paintIndustrial(this); // 가산디지털단지 산업단지 바닥 (gasanIndustrial.js · 도로를 깐 뒤)
-    if (roads) paintChangpowon(this, LANDMARKS.find((l) => l.id === 'changpowon')); // 서울창포원 정원을 남서쪽 빈 잔디까지 (changpowonGarden.js · 도로를 깐 뒤)
+    if (roads) paintChangpowon(this, LANDMARKS.find((l) => l.id === 'changpowon'));
+    if (roads) paintBotanicPark(this, LANDMARKS.find((l) => l.id === 'botanic')); // 서울식물원 정원 (botanicPark.js · 도로를 깐 뒤)
+    if (roads) paintLicenseYard(this); // 운전면허시험장 연습 코스 마당 (licenseYard.js · 창포원 정원 다음 · 도로를 깐 뒤) // 서울창포원 정원을 남서쪽 빈 잔디까지 (changpowonGarden.js · 도로를 깐 뒤)
     if (roads) this.dropStrayStreamBridges();
     if (roads) this.clearStrayApron();
     this.paintGangwonIsland();
@@ -832,6 +851,7 @@ export class SeoulMap {
         if (f.style === 'amphi') { if (d <= 2 || (Math.abs(u) <= 5 && d <= 6)) this.tile[k] = T.PLAZA; continue; } // 반원 계단 광장 + 물가 광장
         if (f.style === 'ttukseom') { if (d >= 2 && Math.hypot(u, (x - f.cx) * f.nx + (z - f.cz) * f.nz - f.nIn * 0.45) <= 3.6) this.tile[k] = T.PLAZA; continue; } // 음악분수 둥근 광장 (분수 자리는 hanParkScene 과 같게)
         if (f.style === 'poplar') { if (this.tile[k] === T.PATH) this.tile[k] = T.GRASS; continue; } // 탁 트인 잔디밭 (자전거길·산책로 포장 없음)
+        if (f.style === 'nanji' || f.style === 'meadow') { if (this.tile[k] === T.PATH || this.tile[k] === T.SAND) this.tile[k] = T.GRASS; continue; } // 난지(물놀이장·풀밭·흙길) · 강서(긴 풀밭) 바닥은 다 잔디 (보도블록·모래 없음 · 모양은 hanParkScene)
         if (f.style === 'willow') { if (this.tile[k] === T.PATH || this.tile[k] === T.SAND) this.tile[k] = T.GRASS; continue; } // 바닥은 다 잔디 (물가 돌 강둑 · 연회색 산책로는 hanParkScene 이 그림)
         if (f.style === 'pool') { if (d >= 3 && d <= f.D - 1 && Math.abs(u) <= 6) this.tile[k] = T.PLAZA; continue; } // 야외 수영장 마당
         // 잔디밭 사이 굽은 산책로 (자전거길과 나란히 물결치며 · 10칸마다 자전거길로 이어지는 샛길)

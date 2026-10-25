@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { basic, rbox, toonMat } from './toon.js';
 import { Merger, vcMat, lmat } from './city.js';
-import { LANDMARKS, GU, T, SEOKCHON_LAKES, SEOKCHON_WALK, SEOKCHON_ISLAND, seokchonLake } from './seoulMap.js';
+import { LANDMARKS, GU, T, SEOKCHON_LAKES, SEOKCHON_WALK, SEOKCHON_ISLAND, seokchonLake, seokchonLakePoint } from './seoulMap.js';
 import { box, mat, makeChicken } from './world.js';
 import { placeFruitModel } from './fruitModels.js';
 import { buildRoseGarden, buildRoseTunnel } from './roseGarden.js';
@@ -136,10 +136,20 @@ const B = {
   },
   // ── 강서구: 마곡 서울식물원 (물 주기) ── 문은 동쪽(+x)
   botanic({ M, col, sign, marker, mini, add }) {
-    M.cyl(1.6, 2.0, 1.6, '#bfe6fa', -0.8, 0.8, 0, 12);                       // 유리 온실
-    M.cyl(0.6, 1.6, 0.8, '#d8f0fb', -0.8, 2.0, 0, 12);
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; M.box(0.06, 1.6, 0.06, '#ffffff', -0.8 + Math.cos(a) * 1.85, 0.8, Math.sin(a) * 1.85); }
-    col(-2.8, 1.2, -2.0, 2.0);
+    // 온실: 아래 짙은 유리 원통(삼각 격자 창살) + 위로 넓게 벌어진 접시 지붕(반투명 판 · 흰 꽃잎 갈비 여덟 · 가운데 고리) + 흰 Y 기둥 · 동쪽 흰 별관
+    const gx = -0.7, GL = '#6f9fb8', GL2 = '#8fbcd0', W = '#f6f6f2';
+    M.cyl(2.25, 2.1, 1.7, GL, gx, 0.85, 0, 28);
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, x = gx + Math.cos(a) * 2.2, z = Math.sin(a) * 2.2; M.box(0.04, 1.7, 0.04, W, x, 0.85, z, -a, 0.42 * (i % 2 ? 1 : -1)); } // 비스듬한 창살 (삼각 격자)
+    for (const y of [0.45, 0.95, 1.45]) M.cyl(2.27, 2.27, 0.04, W, gx, y, 0, 28);
+    M.cyl(3.1, 2.3, 0.45, GL2, gx, 1.95, 0, 32); // 접시 지붕 (유리 판)
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; M.box(0.03, 0.03, 2.8, '#d6eef8', gx + Math.cos(a) * 1.6, 2.19, Math.sin(a) * 1.6, Math.PI / 2 - a); } // 가는 유리 줄눈
+    M.geom(new THREE.TorusGeometry(3.12, 0.07, 6, 40), W, gx, 2.18, 0, 0, 1, 1, 1, Math.PI / 2, 0); // 지붕 테두리 (고리)
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; M.box(0.08, 0.12, 3.0, W, gx + Math.cos(a) * 1.55, 2.08, Math.sin(a) * 1.55, Math.PI / 2 - a, 0, 0); } // 꽃잎 갈비
+    M.cyl(0.55, 0.5, 0.18, W, gx, 2.2, 0, 18); M.cyl(0.42, 0.42, 0.2, '#d8eef7', gx, 2.22, 0, 18); // 가운데 고리
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8, x = gx + Math.cos(a) * 2.75, z = Math.sin(a) * 2.75; M.box(0.12, 2.0, 0.12, W, x, 1.0, z); } // 흰 기둥
+    M.box(1.3, 2.4, 2.0, W, 3.3, 1.2, -1.9); M.box(1.1, 0.5, 1.6, '#9fc4d4', 3.3, 2.6, -1.9); for (let y = 0.5; y < 2.2; y += 0.55) M.box(1.32, 0.18, 2.02, '#b7d7e4', 3.3, y, -1.9); // 별관
+    col(2.6, 4.0, -2.95, -0.85);
+    col(gx - 2.3, gx + 2.3, -2.3, 2.3);
     for (const [x, z, c] of [[1.8, -1.5, '#ff7aa8'], [1.8, 1.5, '#ffd23f'], [2.6, -1.5, '#b07cff'], [2.6, 1.5, '#ff8a5c']]) { M.box(0.7, 0.2, 0.5, '#8a5428', x, 0.1, z); M.box(0.6, 0.12, 0.4, c, x, 0.26, z); }
     marker(2.2, 2.0, 0);
     mini('garden', '서울식물원 물 주기', 2.2, 0, 3.6, 0, 1.4);
@@ -305,7 +315,7 @@ const B = {
     sign('경복궁', '경복궁 (종로구)', ['조선의 법궁, 경복궁이에요.\n1395년 태조 때 처음 지어졌어요.', '광화문 → 흥례문 → 영제교 → 근정문을 지나면\n왕이 나랏일을 보던 근정전이 나와요.', '서쪽 연못 위 누각은 경회루,\n북쪽 둥근 연못 속 정자는 향원정이에요.'], 0, hd + 0.8);
   },
   // ── 광화문광장 (남북으로 긴 광장 · 북쪽 끝이 광화문) ──
-  //  가운데 세종대왕 동상(꽃밭 둘) · 남쪽 이순신 장군 동상과 둘레 명량분수 · 북쪽 육조마당 잔디 · 서쪽 역사물길과 나무 그늘 · 동쪽 바닥분수(12.23 분수)
+  //  가운데 세종대왕 동상(꽃밭 둘) · 남쪽 이순신 장군 동상 · 북쪽 육조마당 잔디 · 서쪽 역사물길과 나무 그늘
   //  남서쪽 해치마당 내려가는 길 · 동쪽 가장자리는 세종대로 쪽 낮은 돌 턱 (모델 단위 · 그룹이 BUILDING_SCALE 배)
   gwanghwamun(ctx) {
     const { M, sign, tree, world, l, s } = ctx;
@@ -323,18 +333,6 @@ const B = {
     for (const sx of [-1, 1]) {
       M.box(1.0, 0.14, 1.4, '#8a6a48', sx * 1.95, 0.07, -1.2); M.box(0.9, 0.06, 1.3, '#6aa84f', sx * 1.95, 0.16, -1.2);
       for (let i = 0; i < 12; i++) M.sphere(0.06, FLOWER[i % 5], sx * 1.95 - 0.33 + (i % 4) * 0.22, 0.22, -1.7 + Math.floor(i / 4) * 0.5);
-    }
-    // 명량분수: 이순신 동상 둘레 바닥 물줄기
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2, x = Math.cos(a) * 1.3, z = 2 + Math.sin(a) * 1.1;
-      const h = 0.42 + (i % 3) * 0.1;
-      M.cyl(0.08, 0.08, 0.02, '#8aa0b0', x, 0.035, z, 8); M.cyl(0.025, 0.05, h, '#e3f6ff', x, 0.04 + h / 2, z, 6); M.sphere(0.06, '#f4fbff', x, 0.06 + h, z);
-    }
-    // 12.23 분수 (동쪽 바닥분수 · 3줄 × 6)
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 6; j++) {
-      const x = 2.9 + i * 0.5, z = -0.2 + j * 0.6;
-      const h = 0.22 + ((i + j) % 3) * 0.08;
-      M.cyl(0.05, 0.05, 0.02, '#8aa0b0', x, 0.035, z, 8); M.cyl(0.018, 0.035, h, '#e3f6ff', x, 0.04 + h / 2, z, 6); M.sphere(0.04, '#f4fbff', x, 0.05 + h, z);
     }
     // 역사물길 (서쪽 가장자리 얕은 물길 · 돌 표석)
     M.box(0.5, 0.05, 7.8, '#bfb6a4', -4.55, 0.026, 0); M.box(0.26, 0.06, 7.8, '#6fbfe8', -4.55, 0.035, 0);
@@ -357,27 +355,44 @@ const B = {
       M.cyl(0.035, 0.05, 1.15, '#3b3f45', x, 0.58, z, 6); M.box(0.16, 0.05, 0.16, '#3b3f45', x, 1.17, z); M.sphere(0.08, '#fff2c4', x, 1.24, z);
       world.glowSpots?.push([l.x + x * s, 1.24 * s, l.z + z * s, 1.5, '#ffb867', [l.x + x * s, l.z + z * s]]);
     }
-    sign('광화문광장', '광화문광장', ['세종대왕 동상과 이순신 장군 동상이 있는\n서울의 한가운데 광장이에요.', '이순신 장군 동상 둘레 물줄기는 명량분수,\n서쪽 가장자리 얕은 물길은 역사물길이에요.', '북쪽으로 가면 경복궁, 동쪽엔 청계천이\n시작되는 청계광장이 있어요.'], 1.7, 0.4);
+    sign('광화문광장', '광화문광장', ['세종대왕 동상과 이순신 장군 동상이 있는\n서울의 한가운데 광장이에요.', '서쪽 가장자리 얕은 물길은 역사물길이에요.', '북쪽으로 가면 경복궁, 동쪽엔 청계천이\n시작되는 청계광장이 있어요.'], 1.7, 0.4);
   },
   // ── 청계광장 (청계천이 시작되는 곳 · 광화문광장 동쪽) ──
-  //  스프링(소라탑): 붉은·파란 리본이 소라 껍데기처럼 감겨 올라간 탑 · 동쪽 끝 2단 폭포에서 떨어진 물이 청계천으로 흐름
+  //  스프링(소라탑): 파랑·빨강 고리가 겹겹이 쌓여 좁아지며 솟은 소라 껍데기 조형물 (아래 몸통에 둥근 입) · 동쪽 끝 2단 폭포에서 떨어진 물이 청계천으로 흐름
   //  팔석담(팔도에서 가져온 돌 여덟) · 화강석 바닥 · 꽃 화분 · 가로등 (모델은 칸 단위 그대로)
   cheonggye({ M, col, colC, sign, world, l }) {
     M.box(8, 0.03, 6, '#e2dbcc', 0, 0.015, 0);
     for (let x = -3; x <= 3; x++) M.box(0.025, 0.032, 6, '#d1c8b6', x, 0.016, 0);
     for (let z = -2; z <= 2; z++) M.box(8, 0.032, 0.025, '#d1c8b6', 0, 0.016, z);
-    // 스프링 (소라탑)
-    const sx = -1.4, sz = -0.6, H = 4.3;
+    // 스프링 (소라탑): 실제 작품처럼 꽉 찬 소라 껍데기 — 아래 둥근 몸통(입이 옆으로 뚫림) 위로 좁아지며 솟은 나선 탑
+    //  고리마다 짙은 파랑 띠 + 붉은 테두리 · 고리 사이 틈으로 안쪽 크림색 심이 보임 · 위로 갈수록 살짝 기울며 꼬임
+    const sx = -1.4, sz = -0.6, H = 4.7, BLUE = '#2f3f9a', BLUE_DK = '#25327c', RED = '#c8323c', CREAM = '#efe2bd';
     M.cyl(1.05, 1.12, 0.2, '#cfc8bc', sx, 0.1, sz, 28); M.cyl(0.95, 0.95, 0.04, '#b9b1a3', sx, 0.22, sz, 28);
-    const helix = (r0, phase, turns, n) => Array.from({ length: n + 1 }, (_, i) => {
-      const t = i / n, a = phase + t * turns * Math.PI * 2, r = r0 * Math.pow(1 - t, 1.25) + 0.05; // 아래는 넓게 벌어진 소라 입 · 위로 갈수록 빠르게 좁아짐
-      return new THREE.Vector3(sx + Math.cos(a) * r, 0.24 + t * H + Math.sin(a * 0.5) * 0.04, sz + Math.sin(a) * r);
-    });
-    for (const [r0, phase, rad, c] of [[1.0, 0, 0.1, '#d8333b'], [0.84, Math.PI * 0.8, 0.075, '#2c4da6']]) {
-      const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helix(r0, phase, 3.8, 160)), 320, rad, 6, false);
-      M.geom(g, c); g.dispose();
+    const ring = new THREE.TorusGeometry(1, 0.06, 6, 28); // 반지름 1 · 얇은 관 (배율은 x·y 만 → 굵기 그대로)
+    const R = (t) => 0.86 * Math.pow(1 - t, 1.15) + 0.035;            // 높이 비율 t 의 반지름
+    const lean = (t) => [Math.sin(t * 2.4) * 0.12 * t, Math.cos(t * 2.4) * 0.06 * t]; // 위로 갈수록 살짝 기운 꼬임
+    const y0 = 0.95, N = 30;
+    M.cyl(0.02, R(0) * 0.78, (H - y0) * 0.86, CREAM, sx, y0 + (H - y0) * 0.43, sz, 16); // 안쪽 심 (원뿔 · 고리 사이 틈으로 보임)
+    for (let i = 0; i < N; i++) {
+      const t0 = i / N, t1 = (i + 0.78) / N, ya = y0 + t0 * (H - y0), yb = y0 + t1 * (H - y0), [lx, lz] = lean(t0);
+      M.cyl(R(t1), R(t0), yb - ya, i % 2 ? BLUE : BLUE_DK, sx + lx, (ya + yb) / 2, sz + lz, 20);
+      const rr = R(t0);
+      M.geom(ring, RED, sx + lx, ya + 0.01, sz + lz, 0, rr * 1.02, rr * 1.02, 0.35, Math.PI / 2, 0); // 붉은 테두리 (고리 아래 가장자리 · 고리 판은 xy → 눕힘)
     }
-    M.sphere(0.12, '#d8333b', sx, 0.24 + H + 0.05, sz);
+    M.cyl(0.02, 0.05, 0.3, BLUE, sx + lean(1)[0], H + 0.12, sz + lean(1)[1], 8); // 뾰족한 끝
+    // 아래 몸통: 둥글게 부푼 고리 몇 겹 (파랑 + 붉은 테)
+    for (let i = 0; i < 4; i++) {
+      const y = 0.32 + i * 0.17, r = 0.98 - Math.abs(i - 1.2) * 0.1;
+      M.sphere(r, i % 2 ? BLUE : BLUE_DK, sx, y + 0.08, sz, 1, 0.16 / r, 1);
+      M.geom(ring, RED, sx, y, sz, 0, r * 1.0, r * 1.0, 0.5, Math.PI / 2, 0);
+    }
+    // 소라 입: 몸통 남동쪽으로 뚫린 둥근 구멍 (크림색 안쪽 · 톱니 테두리)
+    const ma = Math.PI * 0.25, mx = sx + Math.cos(ma) * 0.82, mz = sz + Math.sin(ma) * 0.82, my = 0.62;
+    const tubeZ = (rt, rb, h) => new THREE.CylinderGeometry(rt, rb, h, 22).rotateX(Math.PI / 2); // 축을 z 로 눕힌 원통 (ry 로 입 방향)
+    M.geom(tubeZ(0.5, 0.56, 0.55), BLUE, mx, my, mz, -ma + Math.PI / 2);
+    M.geom(tubeZ(0.44, 0.44, 0.04), CREAM, mx + Math.cos(ma) * 0.28, my, mz + Math.sin(ma) * 0.28, -ma + Math.PI / 2);
+    M.geom(ring, '#e9d9a8', mx + Math.cos(ma) * 0.29, my, mz + Math.sin(ma) * 0.29, -ma + Math.PI / 2, 0.5, 0.5, 1.5);
+    for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2, ox = -Math.sin(ma) * Math.cos(a) * 0.55, oz = Math.cos(ma) * Math.cos(a) * 0.55; M.sphere(0.06, '#e9d9a8', mx + Math.cos(ma) * 0.3 + ox, my + Math.sin(a) * 0.55, mz + Math.sin(ma) * 0.3 + oz); }
     colC(sx, sz, 1.1);
     // 2단 폭포 → 못 → 청계천 (동쪽 끝 · 청계천이 칸 밖 바로 동쪽에서 이어짐)
     const fx = 2.95, fz = 1.0;
@@ -1125,14 +1140,15 @@ const B = {
       tree(x, z, 'maple', 0.62 + ((row * 7 + Math.round(x * 3)) % 3) * 0.06);
     }
     for (const e of SEOKCHON_LAKES) for (const a of [0.5, 2.6, 3.7, 5.6]) {
-      const x = e.x + Math.cos(a) * e.rx * 1.1, z = e.z + Math.sin(a) * e.rz * 1.1, ry = Math.atan2(Math.cos(a) * e.rz, Math.sin(a) * e.rx);
+      const [x, z, nx, nz] = seokchonLakePoint(e, a, 1.07), ry = Math.atan2(-nx, -nz); // 물가 산책로 위 · 호수를 바라봄 (등받이는 바깥)
+      if (Math.abs(x) < 1.4 || Math.abs(x) > l.hw - 0.4 || Math.abs(z) > l.hd - 0.4) continue;
       M.box(0.9, 0.08, 0.3, '#a0703a', x, 0.36, z, ry); M.box(0.9, 0.3, 0.06, '#8a5f38', x - Math.sin(ry) * 0.15, 0.55, z - Math.cos(ry) * 0.15, ry);
       colC(x, z, 0.4);
     }
     // 산책로 가로등 (벤치 사이 · 호수 쪽 가장자리)
     for (const e of SEOKCHON_LAKES) for (const a of [1.57, 3.14, 4.71, 0]) {
-      const x = e.x + Math.cos(a) * e.rx * 1.05, z = e.z + Math.sin(a) * e.rz * 1.05;
-      if (Math.abs(x) < 1.2) continue;
+      const [x, z] = seokchonLakePoint(e, a, 1.04);
+      if (Math.abs(x) < 1.2 || Math.abs(x) > l.hw - 0.3 || Math.abs(z) > l.hd - 0.3) continue;
       M.cyl(0.05, 0.07, 1.7, '#3f4a52', x, 0.85, z, 6); M.box(0.22, 0.06, 0.22, '#3f4a52', x, 1.72, z); M.sphere(0.12, '#fff3cf', x, 1.84, z);
       colC(x, z, 0.15);
     }

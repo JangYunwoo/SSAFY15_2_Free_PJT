@@ -68,7 +68,7 @@ export const LANDMARK_SITES = Object.freeze({
   furniture: { name: '학동 가구거리 (논현 가구점)', lon: 127.0300, lat: 37.5160, scale: 1.0, size: [4, 3.5], dx: -2.5, dz: 4 }, // 건물만 1.0 으로 줄임 (은행보다 커 보여서) · 부지는 1.5배 그대로 둬서 강남 레이싱 코스 도로가 안 바뀜
   cafe_curve: { name: '화곡 (스타벅스 커브 DT)', lon: 126.8550, lat: 37.5350, dx: -1, dz: 7 }, // 성수동 건물들과 섞여 보여서 목동 서쪽 · 고척돔 북쪽의 빈 들판 가운데로
   cafe_timber: { name: '은평 (스타벅스 팀버 DT)', lon: 126.9333, lat: 37.6355, dx: 7.5, dz: 6 },
-  cafe_garden: { name: '마곡 (스타벅스 가든 DT)', lon: 126.8345, lat: 37.5660, dz: 4.5 },
+  cafe_garden: { name: '마곡 (스타벅스 가든 DT)', lon: 126.8345, lat: 37.5660, dz: 18 }, // 서울식물원 정원 남쪽 끝 (식물원이 북쪽 넓은 땅을 다 씀)
   // 게임 전용 · 이름에 동네가 없는 곳: 가까운 랜드마크 옆 (지금 상대 위치)
   coopsite: { name: '협동 공사 현장', anchor: 'gwanghwamun', scale: 1.0, dx: 116, dz: -39.5 }, // 광화문광장을 2칸 남쪽으로 옮겨도 그 자리 그대로 (application.yml gwanghwa-site) · // 강북 중랑구의 넓은 빈 땅 (중랑천 동쪽 · 도로·선로·물·다른 부지에서 12칸 넘게)
   myhome: { name: '내 집', anchor: 'heunginjimun', scale: 1.0 }, // 기본 1.5 는 은행보다 커 보여서 사람 키에 맞게 줄임
