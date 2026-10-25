@@ -15,7 +15,7 @@ function CasinoReel({ digit, spinning, index }) {
     const element = drum.current;
     if (!element) return undefined;
     cancelAnimationFrame(frame.current);
-    const shownDigit = Number.isInteger(digit) ? digit : 7;
+    const shownDigit = Number.isInteger(Number(digit)) ? Number(digit) : 7;
     const setAngle = (value) => { angle.current = value; element.style.transform = `rotateX(${value}deg)`; };
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setAngle(-shownDigit * 36);
@@ -51,10 +51,6 @@ function CasinoReel({ digit, spinning, index }) {
     return () => cancelAnimationFrame(frame.current);
   }, [digit, spinning, index]);
 
-  if (digit == null && !spinning) return <div className="casino-reel" aria-hidden="true">
-    <span className="casino-reel-face">?</span>
-  </div>;
-
   return <div className={`casino-reel${spinning ? ' is-spinning' : ''}`} aria-hidden="true">
     <div className="casino-reel-drum" ref={drum}>
       {REEL_DIGITS.map((number) => <span className="casino-reel-face" key={number}
@@ -69,7 +65,7 @@ export default function CasinoPanel({ engine }) {
   if (!state) return null;
   if (state.kind === 'poker') return <PokerPanel engine={engine} />;
   if (state.kind === 'roulette') return <RoulettePanel engine={engine} />;
-  const reels = state.reels || [null, null, null];
+  const reels = state.reels || ['7', '7', '7'];
   const spinning = state.spinning || [false, false, false];
   const hasRules = Number.isFinite(state.wager);
   const canSpin = hasRules && !state.busy && coins >= state.wager;
@@ -80,7 +76,7 @@ export default function CasinoPanel({ engine }) {
     <div className="casino-brand">CRIMSON CASINO</div>
     <div className="casino-cabinet">
       <div className="casino-crown"><span>✦</span><strong>777 SLOT</strong><span>✦</span></div>
-      <div className="casino-reel-frame" role="img" aria-label={state.busy ? '세 릴이 순서대로 회전 중' : reels.every(Number.isInteger) ? `슬롯 결과 ${reels.join(' ')}` : '슬롯 결과 대기 중'}>
+      <div className="casino-reel-frame" role="img" aria-label={state.busy ? '세 릴이 순서대로 회전 중' : `슬롯 결과 ${reels.join(' ')}`}>
         <span className="casino-payline" aria-hidden="true" />
         {reels.map((digit, index) => <CasinoReel key={index} digit={digit} spinning={spinning[index]} index={index} />)}
       </div>
