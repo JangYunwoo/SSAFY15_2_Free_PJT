@@ -32,6 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 class RacingRankApiTest {
     @LocalServerPort int port;
     @Autowired JdbcClient db;
+    @Autowired RacingRankService rankService;
     @Autowired JsonMapper json;
     final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
@@ -213,10 +214,20 @@ class RacingRankApiTest {
         assertThat(profile(w).path("rp").asInt()).isEqualTo(472);
         Res late = send("POST", "/api/v1/racing/races", body(abandoned, WIN), w, "k-" + abandoned.raceId());
         assertThat(late.status()).isEqualTo(409);
-        Res wrongTier = send("POST", "/api/v1/racing/races/start",
+        // 데모(app.racing.demo-unlock, 기본 켬)면 다른 클래스 차도 받고, 끄면(정식 시즌) 내 클래스만
+        Res demo = send("POST", "/api/v1/racing/races/start",
                 Map.of("mode", "ranked", "tier", "diamond", "raceId", UUID.randomUUID(), "carId", "kart-red", "carKey", "default", "stats", BALANCED), w, null);
-        assertThat(wrongTier.status()).isEqualTo(409);
-        assertThat(wrongTier.body().path("code").asString()).isEqualTo("RACING_RANKED_TIER");
+        assertThat(demo.status()).as(demo.body().toString()).isEqualTo(200);
+        assertThat(demo.body().path("tier").asString()).isEqualTo("diamond");
+        rankService.setDemoUnlock(false);
+        try {
+            Res wrongTier = send("POST", "/api/v1/racing/races/start",
+                    Map.of("mode", "ranked", "tier", "diamond", "raceId", UUID.randomUUID(), "carId", "kart-red", "carKey", "default", "stats", BALANCED), w, null);
+            assertThat(wrongTier.status()).isEqualTo(409);
+            assertThat(wrongTier.body().path("code").asString()).isEqualTo("RACING_RANKED_TIER");
+        } finally {
+            rankService.setDemoUnlock(true);
+        }
     }
 
     @Test
